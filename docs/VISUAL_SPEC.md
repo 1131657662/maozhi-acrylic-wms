@@ -60,6 +60,8 @@
 | 边框 | `token.colorBorderSecondary` |
 | 次要文字 | `token.colorTextSecondary` |
 
+Ant Design Typography 的次级文本使用别名 `colorTextDescription`，其源 Token 为 `colorTextTertiary`；两个次级文字 Token 均须显式设置为实色，并满足白底及浅色页面底 ≥4.5:1，不依赖透明度派生。`colorTextTertiary` 仅用于非关键辅助内容，层级差异通过字号或字重表达。
+
 规则：
 - 页面里不出现裸色值；
 - 状态色只用于标签、圆点、左侧色条，不整行染色；
@@ -114,6 +116,49 @@
 | 操作列 | 右固定，最多 3 个入口 |
 | 空态 | 插画或图标 + 一句说明 + 一个动作 |
 | 加载 | 表内骨架，不整页白屏 |
+
+## 6.1 图表
+
+本节为全局图表规范，适用于工作台、看板、报表及其他页面的全部图表；具体业务色位与数据语义仍遵循对应页面规格。
+
+**折线平滑**（解决“太硬”，但不伪造数据）：
+
+| 图表 | 平滑 | 原因 |
+|---|---|---|
+| 趋势类，点数 ≥6 | ✅ `smooth: 0.2` + `smoothMonotone: 'x'` | 看趋势，不看单点 |
+| 周转天数趋势 | ✅ 同上 | 连续量 |
+| 柱状、排行、类别对比 | ❌ | 柱是精确值 |
+| 点数 <6 | ❌ | 平滑会造出不存在的凸起 |
+| 跨 null 断点 | ❌ | 跨越缺失值的曲线是假的 |
+
+规则：
+- 不用 `smooth: true`——它会过冲，在两个真实值之间拱出峰值；
+- 必须有 `smoothMonotone: 'x'`，保证曲线在相邻点之间不越界；
+- 平滑只改变观感，不改变数值、tooltip 与数据标签。
+
+**线、点、网格、轴**：
+
+| 项 | 标准 |
+|---|---|
+| 折线宽度 | 1.5px |
+| 数据点 | 默认不画，悬停显示 |
+| 网格线 | 只保留横向，浅灰虚线，不用实线密网 |
+| 坐标轴 | 文字 12px 次要色，隐藏轴线 |
+| 面积填充 | 仅单系列趋势，主色 8% 透明度 |
+| 柱状 | 圆角 4px，不描边 |
+
+**颜色**：只用 `chartPalette` 与语义色 token，不写裸值；色位含义见 `PAGE_REDESIGN_SPEC`。
+
+**状态**：
+- 空：一行说明，不画空坐标轴；
+- 不可核验：显示原因，不填 0；
+- 加载：区块内骨架，保留标题与容器高度。
+
+**验收**：
+- 点数 <6 时不得平滑；
+- 曲线在相邻点之间的极值不得超过两端真实值；
+- 灰度下仍能区分系列；
+- 平滑前后 tooltip 数值一致。
 
 ## 7. 表单
 
@@ -232,7 +277,7 @@ CSS 变量由同一模块输出变量对象及 `:root` CSS 文本，长度带 px
 
 **B7c 暂行主题补充（方案 A）：** `apps/web/src/theme/design-tokens.ts` 仍在扫描范围。仅其顶层 `export const` 声明有两种颜色定义位置可直接写六位十六进制纯色字符串：
 
-1. `T1_THEME_TOKENS` 对象必须恰好包含以下 15 个直接静态字段，不得缺失、增加、嵌套、使用计算键或 spread；每个字段值必须是直接静态六位十六进制色值：`colorPrimary`、`colorBgLayout`、`colorBgContainer`、`colorBorder`、`colorBorderSecondary`、`colorText`、`colorTextSecondary`、`colorSuccess`、`colorSuccessBg`、`colorWarning`、`colorWarningBg`、`colorError`、`colorErrorBg`、`colorInfo`、`colorInfoBg`。
+1. `T1_THEME_TOKENS` 对象必须恰好包含以下 16 个直接静态字段，不得缺失、增加、嵌套、使用计算键或 spread；每个字段值必须是直接静态六位十六进制色值：`colorPrimary`、`colorBgLayout`、`colorBgContainer`、`colorBorder`、`colorBorderSecondary`、`colorText`、`colorTextSecondary`、`colorTextTertiary`、`colorSuccess`、`colorSuccessBg`、`colorWarning`、`colorWarningBg`、`colorError`、`colorErrorBg`、`colorInfo`、`colorInfoBg`。
 2. `chartPalette` 的直接数组初始化值，恰好六项、各项均为静态纯色字符串。多一项即不符合例外。
 
 规则按 AST 位置识别，不按色值或整文件放行，不新增 allowlist。动态调用、变量引用、非六位值、函数内、嵌套对象、其他字段、页面复制同色和所有原有尺寸检查仍按 §13.3 处理。
