@@ -1,5 +1,7 @@
 export const analysisCopy = {
   missingMovementDay: '有效收发流水缺少可核验日期；此期间不填零',
+  heatmapBeforeGoLive: '系统可核验起点之前的日期不可核验',
+  heatmapNoGoLive: '不可核验：无法确定有效的系统启用日或最早入账流水日',
   missingSource: '存在无法判定库存资格的流水，收发数量无法完整核验',
   missingPartyCode: '部分有效收发流水缺少往来方编码，相关 Top 结果不完整',
   missingDurationEvidence: '部分已完成单据缺少确认或发货时间证据',

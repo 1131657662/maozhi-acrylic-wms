@@ -33537,9 +33537,22 @@
                                       "maxItems": 183,
                                       "minItems": 183,
                                       "type": "array"
+                                    },
+                                    "goLiveDate": {
+                                      "$ref": "#/components/schemas/S_a630ba4610555c3a"
+                                    },
+                                    "goLiveSource": {
+                                      "enum": [
+                                        "configured",
+                                        "earliest-movement",
+                                        "unavailable"
+                                      ],
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
+                                    "goLiveDate",
+                                    "goLiveSource",
                                     "days"
                                   ],
                                   "type": "object"

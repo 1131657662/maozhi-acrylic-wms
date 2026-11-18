@@ -55,16 +55,19 @@ const source = `WITH history AS (
 
 export async function movementGroups(db: Database, query: AnalysisQuery, snapshot: ReportSnapshot) {
   const rows = await db.all(
-    `${source}
+    `${source}, grouped AS (
     SELECT MIN(id) AS id,CONCAT(day,' 00:00:00') AS reportLocalTime,productCode,documentPartyCode,
       operation_type,source_business_type,IF(source_id IS NULL,NULL,'historical') AS source_id,
       IF(correctionInboundId IS NULL,NULL,'inbound') AS correctionInboundId,
       IF(correctionOutboundId IS NULL,NULL,'outbound') AS correctionOutboundId,
       SUM(packages_delta) AS packages_delta,SUM(tonnes_delta) AS tonnes_delta,
-      CAST(0 AS DECIMAL(18,4)) AS correctionOffsetTonnes
+      CAST(0 AS DECIMAL(18,4)) AS correctionOffsetTonnes, MIN(LEFT(posted,10)) AS firstPostedDay
     FROM daily GROUP BY day,productCode,documentPartyCode,operation_type,source_business_type,
       IF(source_id IS NULL,NULL,'historical'),IF(correctionInboundId IS NULL,NULL,'inbound'),
-      IF(correctionOutboundId IS NULL,NULL,'outbound')`,
+      IF(correctionOutboundId IS NULL,NULL,'outbound'))
+    SELECT grouped.*, meta.configuredDate FROM
+      (SELECT (SELECT value FROM app_meta WHERE meta_key='go_live_date') AS configuredDate) meta
+      LEFT JOIN grouped ON TRUE`,
     [
       snapshot.watermarks.journalMaxId,
       snapshot.watermarks.journalMaxId,
@@ -73,5 +76,13 @@ export async function movementGroups(db: Database, query: AnalysisQuery, snapsho
       snapshotLocalTime(snapshot),
     ],
   );
-  return rows.map(normalizeEvent);
+  let firstPostedDay: string | null = null;
+  for (const { firstPostedDay: day } of rows) {
+    if (typeof day === 'string' && (firstPostedDay === null || day < firstPostedDay)) firstPostedDay = day;
+  }
+  return {
+    events: rows.filter((row) => row.id != null).map(normalizeEvent),
+    configuredDate: rows[0]?.configuredDate,
+    firstPostedDay,
+  };
 }

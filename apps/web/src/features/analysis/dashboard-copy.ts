@@ -48,6 +48,7 @@ export const dashboardCopy = {
   heatmapUnknown: '未知',
   heatmapMissingDay: '该日缺少可核验的收发记录',
   heatmapMerged: (count: number) => `本窗口分位点重合，合并为 ${count} 档`,
+  heatmapTotal: '日合计',
   heatmapIntensity: '相对强度，按当前窗口分布',
   heatmapSingle: '不同正值不足 5 个，合并为单档',
   duration: '单据时效',
@@ -72,6 +73,6 @@ export const dashboardCopy = {
     suppliers: '按有效入库吨数排序的供应商排行，悬停查看入库和出库量',
     aging: '按库存停留天数显示各库龄段库存吨数',
     turnover: '显示最近六个月周转次数和周转天数',
-    heatmap: '近一百八十三日收发热力图，悬停查看入库和出库量',
+    heatmap: '近一百八十三日收发热力图，悬停查看日合计、入库和出库量',
   },
 } as const;

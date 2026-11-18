@@ -136,7 +136,8 @@ export function heatmapOption(data: HeatmapWindow, token: GlobalToken): ChartOpt
         if (!point) return '';
         if (point.grams === null || point.inboundGrams === null || point.outboundGrams === null)
           return `${point.day}\n${dashboardCopy.heatmapUnknown}：${data.unknownReason}`;
-        return `${point.day}\n${copy.inbound}：${chartTonnes(point.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(point.outboundGrams)} ${copy.tonnes}`;
+        const total = `${point.grams > 0 ? '+' : ''}${chartTonnes(point.grams)}`;
+        return `${dashboardCopy.heatmapTotal}：${total} ${copy.tonnes}\n${copy.inbound}：${chartTonnes(point.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(point.outboundGrams)} ${copy.tonnes}\n${point.day}`;
       },
     },
   };
