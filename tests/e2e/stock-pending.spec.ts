@@ -6,6 +6,7 @@ import { e2eDatabase, inventoryCell } from './inventory-helpers';
 import { revealTableCell } from './column-helpers';
 import { pendingPlan } from '../../apps/api/tests/stock-pending-fixture';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
+import { T1_THEME_TOKENS } from '../../apps/web/src/theme/design-tokens';
 
 test('50 行待发/可发仅一次库存列表请求，无逐商品附加请求', async ({ page }) => {
   const db = e2eDatabase();
@@ -44,12 +45,12 @@ test('可发负值保留负号、主题错误色与提示，1440/1280 无页面�
   await expect(page.getByTestId('stock-pending')).toHaveText('9 包2.3000 吨');
   await expect(page.getByTestId('stock-available-packages')).toHaveText('-3 包');
   await expect(page.getByTestId('stock-available-tonnes')).toHaveText('-0.5000 吨');
-  // The active ConfigProvider keeps Ant Design's default error token.
+  // Match the active ConfigProvider's error token from the shared T1 config.
   const errorColor = await page.evaluate((color) => {
     const probe = document.createElement('span');
     probe.style.color = color;
     return probe.style.color;
-  }, theme.getDesignToken().colorError);
+  }, theme.getDesignToken({ token: T1_THEME_TOKENS }).colorError);
   await expect(page.getByTestId('stock-available-packages')).toHaveCSS('color', errorColor);
   await expect(page.getByTestId('stock-available-tonnes')).toHaveCSS('color', errorColor);
   for (const width of [1440, 1280]) {

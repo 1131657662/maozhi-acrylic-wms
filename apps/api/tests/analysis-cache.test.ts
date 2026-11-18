@@ -18,7 +18,7 @@ test('analysis coalesces and clones, keys by range/basis, expires and invalidate
     const [a, b] = await Promise.all([analysis(c.db, query), analysis(c.db, query)]);
     assert.equal(spy.mock.callCount(), 1);
     a.heatmap.data!.days[0]!.value = 123;
-    assert.equal(b.heatmap.data!.days[0]!.value, 0);
+    assert.equal(b.heatmap.data!.days[0]!.value, null);
     await analysis(c.db, { ...query, basis: 'restated' });
     await analysis(c.db, { ...query, fromDay: query.fromDay.slice(0, 7) + '-01' });
     assert.equal(spy.mock.callCount(), query.fromDay.endsWith('-01') ? 2 : 3);

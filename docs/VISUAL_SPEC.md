@@ -230,6 +230,13 @@ CSS 变量由同一模块输出变量对象及 `:root` CSS 文本，长度带 px
 - allowlist 每项必须记录 `file`、`kind`、`value`、`reason`、`batch`（计划批次）。路径必须为精确 Web 源文件，不接受目录、glob 或批量豁免；同一值每次出现消耗一个条目，复制出新的同值违规仍失败。
 - 现有已登记项逐条报告且不失败；新增未登记项退出码非零。已消失的 allowlist 项提示清理，不自动扩充基线。旧全局主题中的裸值也逐项登记，不给整个主题文件免检。
 
+**B7c 暂行主题补充（方案 A）：** `apps/web/src/theme/design-tokens.ts` 仍在扫描范围。仅其顶层 `export const` 声明有两种颜色定义位置可直接写六位十六进制纯色字符串：
+
+1. `T1_THEME_TOKENS` 对象必须恰好包含以下 15 个直接静态字段，不得缺失、增加、嵌套、使用计算键或 spread；每个字段值必须是直接静态六位十六进制色值：`colorPrimary`、`colorBgLayout`、`colorBgContainer`、`colorBorder`、`colorBorderSecondary`、`colorText`、`colorTextSecondary`、`colorSuccess`、`colorSuccessBg`、`colorWarning`、`colorWarningBg`、`colorError`、`colorErrorBg`、`colorInfo`、`colorInfoBg`。
+2. `chartPalette` 的直接数组初始化值，恰好六项、各项均为静态纯色字符串。多一项即不符合例外。
+
+规则按 AST 位置识别，不按色值或整文件放行，不新增 allowlist。动态调用、变量引用、非六位值、函数内、嵌套对象、其他字段、页面复制同色和所有原有尺寸检查仍按 §13.3 处理。
+
 ### 13.4 验证与交付
 
 - 检查脚本的检出、豁免、重复违规、精确 allowlist、Web 边界与错误退出需通过隔离临时文件测试；运行既有单测及严格类型检查/Web 构建。
