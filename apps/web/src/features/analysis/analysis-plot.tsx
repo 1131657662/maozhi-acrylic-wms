@@ -13,15 +13,17 @@ export function AnalysisPlot({
   description,
   hasVisibleData,
   onPointClick,
+  presentation,
 }: {
   block: AnalysisBlock<unknown>;
   option: ChartOption | null;
   description: string;
   hasVisibleData: boolean;
+  presentation?: { state: ReturnType<typeof chartState>; message: string };
   onPointClick?: (event: { name: string; seriesIndex?: number; dataIndex?: number }) => void;
 }) {
-  const state = chartState(block, hasVisibleData),
-    message = state === 'ready' ? '' : chartCopy[state],
+  const state = presentation?.state ?? chartState(block, hasVisibleData),
+    message = presentation?.message ?? (state === 'ready' ? '' : chartCopy[state]),
     height = state === 'ready' ? componentSize.reportChart : componentSize.compactEmpty;
   return (
     <AfterPaint>

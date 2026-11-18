@@ -10,15 +10,15 @@
 }
 .principle {
   padding: 18px 22px;
-  background: #e6f0ed;
-  border-left: 3px solid var(--brand);
+  background: var(--wms-color-info-bg);
+  border-left: 3px solid var(--wms-color-primary);
   display: flex;
   gap: 22px;
   font-size: 13px;
   margin-bottom: 26px;
 }
 .principle span {
-  color: var(--muted);
+  color: var(--wms-color-text-secondary);
 }
 .metrics {
   display: grid;
@@ -27,7 +27,7 @@
   margin: 20px 0;
 }
 .line-summary {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--wms-color-border-secondary);
   padding-top: 14px;
 }
 .confirm-bar {
@@ -35,19 +35,19 @@
   align-items: center;
   justify-content: space-between;
   padding: 24px;
-  background: white;
-  border-top: 1px solid var(--line);
+  background: var(--wms-color-bg-container);
+  border-top: 1px solid var(--wms-color-border-secondary);
   gap: 20px;
 }
 .confirm-bar > span {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--wms-color-text-secondary);
 }
 .pro-brand {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: var(--ink);
+  color: var(--wms-color-text);
   text-decoration: none;
   line-height: 1.1;
 }
@@ -67,17 +67,17 @@
   width: 30px;
   height: 30px;
   place-items: center;
-  color: #fff;
-  background: var(--brand);
+  color: var(--wms-color-text-light-solid);
+  background: var(--wms-color-primary);
   border-radius: 7px;
   font-weight: 700;
 }
 .environment-label {
-  color: var(--muted);
+  color: var(--wms-color-text-secondary);
   font-size: 12px;
 }
 .pro-footer {
-  color: var(--muted);
+  color: var(--wms-color-text-secondary);
   font-size: 12px;
   text-align: center;
 }

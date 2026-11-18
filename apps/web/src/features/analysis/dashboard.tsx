@@ -67,7 +67,7 @@ export function AnalysisDashboard() {
         <DashboardFilters state={filters} />
         {filters.query && query.isError && <QueryStatus onRetry={() => void query.refetch()} />}
         {filters.query && query.data && <AnalysisContent query={query.data} />}
-        {filters.query && query.isPending && <LoadingSections />}
+        {filters.query && query.isPending && !query.data && <LoadingSections />}
       </Space>
     </PageShell>
   );

@@ -8,7 +8,7 @@ import { ResizeEnabled, ResizeHeader } from './resize-header';
 import { useMatchedExpansion } from './use-matched-expansion';
 import { COLUMN_WIDTH } from './column-settings';
 import { useMemo, type Key, type KeyboardEvent } from 'react';
-import { Button, ConfigProvider, Spin, theme } from 'antd';
+import { Button, Spin, theme } from 'antd';
 import { ProTable } from '@ant-design/pro-components';
 import { useLocation, useNavigate } from '@umijs/max';
 import { BatchReverseActions, type BatchRow } from './batch-actions';
@@ -88,12 +88,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
       data-testid={`${name}-table-shell`}
     >
       <ResizeEnabled value={layout.canResize}>
-        <ConfigProvider
-          theme={{
-            components: { Table: { rowSelectedBg: token.colorBgLayout, rowSelectedHoverBg: token.colorBgLayout } },
-          }}
-        >
-          <ProTable<Row>
+        <ProTable<Row>
             rowKey="id"
             columns={layout.columns}
             components={{ header: { cell: ResizeHeader } }}
@@ -212,8 +207,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
               showTotal: (total) => `共 ${total} 条`,
             }}
             onChange={tableChange<Row>(state, layout.root)}
-          />
-        </ConfigProvider>
+        />
       </ResizeEnabled>
     </div>
   );

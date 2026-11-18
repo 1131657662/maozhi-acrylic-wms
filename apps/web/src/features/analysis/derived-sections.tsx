@@ -4,6 +4,7 @@ import type { Analysis } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { AnalysisSection } from './analysis-section';
 import { AnalysisPlot } from './analysis-plot';
+import { heatmapWindow } from './heatmap-window';
 import { dashboardCopy as copy } from './dashboard-copy';
 import { chartCopy } from '../reports/chart-copy';
 import { MovementSummary, SummaryValue } from './analysis-summaries';
@@ -79,10 +80,17 @@ export function TurnoverSection({ block }: { block: Analysis['turnover'] }) {
 
 export function HeatmapSection({ block }: { block: Analysis['heatmap'] }) {
   const { token } = theme.useToken(),
-    option = useMemo(() => (block.data ? heatmapOption(block.data, token) : null), [block.data, token]),
-    hasData = Boolean(block.data?.days.some((point) => point.value !== null && point.value !== 0));
+    view = useMemo(() => heatmapWindow(block), [block]),
+    option = useMemo(() => heatmapOption(view, token), [view, token]);
+  const section =
+    view.state === 'unverifiable'
+      ? { ...block, verification: 'unverifiable' as const, reason: block.reason || copy.heatmapUnavailable }
+      : view.state === 'error'
+        ? { ...block, reason: block.reason || copy.dataFailed }
+        : block;
+  const message = view.state === 'empty' ? (view.partial ? copy.heatmapPartial : copy.heatmapEmpty) : section.reason;
   return (
-    <AnalysisSection title={copy.heatmap} block={block}>
+    <AnalysisSection title={copy.heatmap} block={section}>
       {(data) => (
         <>
           <MovementSummary points={data.days} />
@@ -90,11 +98,11 @@ export function HeatmapSection({ block }: { block: Analysis['heatmap'] }) {
             block={block}
             option={option}
             description={copy.chartDescription.heatmap}
-            onPointClick={(event) => {
-              const day = data.days[event.dataIndex ?? -1]?.day;
-              if (day) openReport(analysisLink('day', block, day));
+            onPointClick={({ name }) => {
+              if (name) openReport(analysisLink('day', block, name));
             }}
-            hasVisibleData={hasData}
+            hasVisibleData={view.state === 'ready'}
+            presentation={{ state: view.state, message: message ?? '' }}
           />
         </>
       )}

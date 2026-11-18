@@ -1,15 +1,20 @@
 import type { GlobalToken } from 'antd';
 import type { ChartOption } from '../../components/ui/chart-runtime';
-import { spacing } from '../../theme/design-tokens';
+import { chartPalette, spacing } from '../../theme/design-tokens';
 
 export function chartTheme(token: GlobalToken) {
   return {
-    inbound: token.colorSuccess,
-    outbound: token.colorPrimary,
-    net: token.colorWarning,
-    ages: [token.colorSuccess, token.colorPrimary, token.colorWarning, token.colorErrorBorderHover, token.colorError],
-    unaged: token.colorTextQuaternary,
-    heatmap: [token.colorFillSecondary, token.colorInfoBg, token.colorInfo, token.colorSuccess, token.colorError],
+    inbound: chartPalette[0],
+    outbound: chartPalette[1],
+    otherSeries: chartPalette.slice(2),
+    ages: [
+      token.colorPrimaryBg,
+      token.colorPrimaryBgHover,
+      token.colorPrimaryBorder,
+      token.colorPrimaryHover,
+      token.colorPrimary,
+    ],
+    unaged: token.colorFillSecondary,
   };
 }
 export function chartBase(token: GlobalToken): ChartOption {

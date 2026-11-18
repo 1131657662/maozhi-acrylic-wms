@@ -1,5 +1,25 @@
 import type { GlobalToken } from 'antd';
 
+export const T1_THEME_TOKENS = {
+  colorPrimary: '#315A78',
+  colorBgLayout: '#F3F6F8',
+  colorBgContainer: '#FFFFFF',
+  colorBorder: '#667786',
+  colorBorderSecondary: '#D8E0E5',
+  colorText: '#202C36',
+  colorTextSecondary: '#52616D',
+  colorSuccess: '#226047',
+  colorSuccessBg: '#EDF4ED',
+  colorWarning: '#775012',
+  colorWarningBg: '#F9F1DF',
+  colorError: '#983F42',
+  colorErrorBg: '#F9ECEC',
+  colorInfo: '#315A78',
+  colorInfoBg: '#ECF2F9',
+} as const;
+
+export const chartPalette = ['#2D526D', '#92541C', '#514277', '#337568', '#86536C', '#505B64'] as const;
+
 // Target values for B6j-2. Importing this module never changes the active theme.
 export const radius = { card: 12, control: 8 } as const;
 export const spacing = { 4: 4, 8: 8, 16: 16, 24: 24 } as const;
@@ -12,7 +32,7 @@ export type StatusTone = 'default' | 'processing' | 'success' | 'warning' | 'err
 export function statusColors(token: GlobalToken) {
   return {
     default: { color: token.colorText, background: token.colorFillAlter, borderColor: token.colorBorder },
-    processing: { color: token.colorPrimary, background: token.colorPrimaryBg, borderColor: token.colorPrimaryBorder },
+    processing: { color: token.colorInfo, background: token.colorInfoBg, borderColor: token.colorInfoBorder },
     success: { color: token.colorSuccess, background: token.colorSuccessBg, borderColor: token.colorSuccessBorder },
     warning: { color: token.colorWarning, background: token.colorWarningBg, borderColor: token.colorWarningBorder },
     error: { color: token.colorError, background: token.colorErrorBg, borderColor: token.colorErrorBorder },
