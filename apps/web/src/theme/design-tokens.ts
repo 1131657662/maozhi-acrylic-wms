@@ -8,6 +8,7 @@ export const T1_THEME_TOKENS = {
   colorBorderSecondary: '#D8E0E5',
   colorText: '#202C36',
   colorTextSecondary: '#52616D',
+  colorTextTertiary: '#52616D',
   colorSuccess: '#226047',
   colorSuccessBg: '#EDF4ED',
   colorWarning: '#775012',
@@ -47,6 +48,7 @@ type ColorName =
   | 'border'
   | 'text'
   | 'textSecondary'
+  | 'textTertiary'
   | 'background'
   | 'surface'
   | 'textOnSolid';
@@ -62,6 +64,7 @@ export function color(token: GlobalToken): DesignColors {
     border: token.colorBorderSecondary,
     text: token.colorText,
     textSecondary: token.colorTextSecondary,
+    textTertiary: token.colorTextTertiary,
     background: token.colorBgLayout,
     surface: token.colorBgContainer,
     textOnSolid: token.colorTextLightSolid,

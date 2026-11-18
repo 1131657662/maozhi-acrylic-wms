@@ -12,6 +12,7 @@ const themeColorFields = new Set([
   'colorBorderSecondary',
   'colorText',
   'colorTextSecondary',
+  'colorTextTertiary',
   'colorSuccess',
   'colorSuccessBg',
   'colorWarning',

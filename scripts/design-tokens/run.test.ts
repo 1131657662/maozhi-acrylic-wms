@@ -79,6 +79,7 @@ const themeColorFields = [
   'colorBorderSecondary',
   'colorText',
   'colorTextSecondary',
+  'colorTextTertiary',
   'colorSuccess',
   'colorSuccessBg',
   'colorWarning',
@@ -108,12 +109,12 @@ test('the scanner accepts literal definitions in the canonical token module with
   assert.match(output.at(-1) ?? '', /Web 文件 1；现有 0；新增 0/);
 });
 
-test('the canonical fixture contains exactly the 15 required static theme fields and six palette swatches', async (t) => {
+test('the canonical fixture contains exactly the 16 required static theme fields and six palette swatches', async (t) => {
   const root = await fixture({ [tokenModule]: `${sampleTheme}\n${paletteSource(sampleSwatches)}` });
   t.after(() => removeFixture(root));
   const output: string[] = [];
   assert.equal(await runCheck(root, (line) => output.push(line)), 0);
-  assert.equal(themeColorFields.length, 15);
+  assert.equal(themeColorFields.length, 16);
   assert.equal(sampleSwatches.length, 6);
 });
 
@@ -204,7 +205,7 @@ for (const [description, file, source, evidence] of [
   });
 }
 
-test('each of the 15 required theme fields fails when missing', async (t) => {
+test('each required theme field fails when missing', async (t) => {
   const root = await fixture({ [tokenModule]: canonicalSource() });
   t.after(() => removeFixture(root));
   for (const missingField of themeColorFields) {
