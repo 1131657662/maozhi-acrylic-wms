@@ -1,3 +1,4 @@
+import { rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backfillSearchText } from '../src/features/master-data/search-text-backfill.ts';
@@ -97,14 +98,7 @@ test('NULL 回填可重复执行且有数据时拒绝回退 022', async () => {
     const second = await backfillSearchText(db);
     assert.equal(first.products, 1);
     assert.deepEqual(second, { products: 0, customers: 0, suppliers: 0, vehicles: 0 });
-    await migrateDown(db);
-    await migrateDown(db); // Remove empty 029 before the previous migration boundary.
-    await migrateDown(db); // Remove empty 028 before the previous migration boundary.
-    await migrateDown(db); // Remove empty 027 before the previous migration boundary.
-    await migrateDown(db); // Remove empty 026 before the previous migration boundary.
-    await migrateDown(db); // Remove empty 025 before the previous migration boundary.
-    await migrateDown(db); // Remove empty 024 before testing the 022 nonempty guard.
-    await migrateDown(db); // Remove empty 023 before testing the 022 nonempty guard.
+    await rewindTo(db, '022_master_search_text');
     await assert.rejects(migrateDown(db), /master_.*search_text 已有数据/);
     for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
       assert.ok(await db.get(`SHOW COLUMNS FROM ${table} LIKE 'search_text'`));

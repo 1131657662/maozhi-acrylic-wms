@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateUp, migrateDown } from '../src/db/migrate.ts';
-import { dateFixture, dateInput } from './date-correction-fixture.ts';
+import { fixture } from './fixture.ts';
 import { businessFingerprint } from './lifecycle-fixture.ts';
 
 test('021 empty up/down/up preserves existing tables and installs date chain indexes', async () => {
@@ -26,23 +26,12 @@ test('021 empty up/down/up preserves existing tables and installs date chain ind
   }
 });
 test('021 records cannot be updated/deleted; nonempty down rejects before any DDL', async () => {
-  const c = await dateFixture();
+  const c = await fixture('021_document_date_corrections');
   try {
-    await c.send(dateInput()).expect(200);
+    await c.db.run(`INSERT INTO document_date_corrections(id,document_kind,document_id,before_date,after_date,reason,actor,operation_id,created_at,revision)
+      VALUES(UUID(),'inbound','migration-evidence','2026-01-01','2026-01-02','日期核对','owner',UUID(),UTC_TIMESTAMP(3),1)`);
     await assert.rejects(c.db.run("UPDATE document_date_corrections SET reason='replace'"), /immutable/);
     await assert.rejects(c.db.run('DELETE FROM document_date_corrections'), /immutable/);
-    for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
-      await c.db.run(`UPDATE ${table} SET search_text=NULL`);
-    await c.web.post('/api/v1/auth/logout').expect(200);
-    await migrateDown(c.db);
-    await migrateDown(c.db); // Remove empty 029 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 028 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 027 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 026 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 025 before the previous migration boundary.
-    await migrateDown(c.db); // 024 is empty; remove it before the 021 guard.
-    await migrateDown(c.db); // 023 is empty; restore the pre-candidate state.
-    await migrateDown(c.db); // Restore the pre-022 state before testing the 021 guard.
     const before = await businessFingerprint(c.db),
       statements: string[] = [];
     const withConnection = c.db.withConnection.bind(c.db);
@@ -63,7 +52,7 @@ test('021 records cannot be updated/deleted; nonempty down rejects before any DD
     assert.deepEqual(await businessFingerprint(c.db), before);
     const plan = await c.db.all(
       'EXPLAIN SELECT after_date FROM document_date_corrections WHERE document_kind=? AND document_id=? ORDER BY revision DESC LIMIT 1',
-      ['inbound', c.target.id],
+      ['inbound', 'migration-evidence'],
     );
     assert.equal(plan[0]?.key, 'date_correction_version');
     console.log('B5D1_MIGRATION nonempty=refused ddl=0 unchanged=true index=date_correction_version');

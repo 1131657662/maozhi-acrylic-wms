@@ -1,3 +1,4 @@
+import { rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
@@ -31,18 +32,7 @@ test('018 down refuses new evidence before DDL without changing schema', async (
     for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
-    await migrateDown(c.db);
-    await migrateDown(c.db); // Remove empty 029 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 028 after normal logout.
-    await migrateDown(c.db); // Remove empty 027 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 026 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 025 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 024 before testing the 018 evidence guard.
-    await migrateDown(c.db); // Remove empty 023 before testing the 018 evidence guard.
-    await migrateDown(c.db); // Remove 022 before testing the 018 evidence guard.
-    await migrateDown(c.db); // Empty 021 date corrections, then 020 and 019 before the intended 018 guard.
-    await migrateDown(c.db);
-    await migrateDown(c.db);
+    await rewindTo(c.db, '018_scan_workbench');
     const plan = await c.db.all("EXPLAIN SELECT id FROM scan_facts WHERE plan_id='DEMO-001' AND barcode='DEMO-032-11'");
     assert.equal(plan[0]?.key, 'fact_order_barcode');
     console.log('B4G_018 populated_lookup=' + JSON.stringify(plan));

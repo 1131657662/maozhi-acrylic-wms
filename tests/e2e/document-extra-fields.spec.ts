@@ -31,7 +31,7 @@ test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕�
     page.locator('.ant-form-item').filter({ has: page.getByLabel('单据类型', { exact: true }) }),
   ).toContainText('采购入库');
   await selectType(page, '退货入库');
-  await page.getByLabel('柜号', { exact: true }).fill('B4E-入柜');
+  await page.getByLabel('柜号（选填）', { exact: true }).fill('B4E-入柜');
   await page.getByLabel('行备注', { exact: true }).fill('B4E-入库行备注');
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: '.local/evidence/b4e-inbound-form-1440.png', fullPage: true, animations: 'disabled' });

@@ -1,4 +1,4 @@
-import { Button, Form, Space } from 'antd';
+import { Button, Form, Popconfirm, Space } from 'antd';
 import { tonnes as formatTonnes } from '@wms/contracts';
 import { receiptEditorCopy as text } from './editor-copy';
 import type { ReceiptLine } from './editor-lines';
@@ -20,15 +20,22 @@ export function ReceiptTotals() {
 export function ReceiptFooter({
   busy,
   submitLabel,
+  resetPrompt,
   onCancel,
+  onReset,
 }: {
   busy: boolean;
   submitLabel: string;
+  resetPrompt: string;
   onCancel: () => void;
+  onReset: () => void;
 }) {
   const form = Form.useFormInstance();
   return (
     <footer className="receipt-submit">
+      <Popconfirm disabled={busy} title={resetPrompt} okText={text.confirmReset} cancelText={text.cancel} onConfirm={() => { if (!busy) onReset(); }}>
+        <Button type="text" disabled={busy}>{text.reset}</Button>
+      </Popconfirm>
       <ReceiptTotals />
       <Space>
         <Button disabled={busy} onClick={onCancel}>

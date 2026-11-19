@@ -1,10 +1,13 @@
 import { ProForm, ProFormDigit, ProFormList, ProFormText } from '@ant-design/pro-components';
 import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundLineInputSchema } from '@wms/contracts';
+import { CopyOutlined, DeleteOutlined } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { masterDataKeys } from '../master-data/keys';
+import { useMasterItem } from '../master-data/use-master-item';
 import { Button, Form, Popconfirm } from 'antd';
 import { tonnesToGrams } from '../../lib/weight-input';
 import { MasterSelect } from '../master-data/select';
 import { receiptEditorCopy as text } from './editor-copy';
-import { ReceiptTotals } from './editor-footer';
 
 export interface ReceiptLine {
   productCode?: string;
@@ -17,19 +20,28 @@ const tonneStep = 0.0001;
 const maxTonnes = 99999999.9999;
 function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   const form = Form.useFormInstance();
+  const code = Form.useWatch(['lines', index, 'productCode'], form);
+  const product = useMasterItem('products', code);
+  const client = useQueryClient();
   return (
     <>
-      <div role="cell">
+      <div role="cell" onKeyDownCapture={(event) => {
+        if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLInputElement)) return;
+        event.preventDefault();
+        form.scrollToField(['lines', index, 'packages'], { focus: true, block: 'nearest' });
+      }}>
         <ProForm.Item
           name="productCode"
           label={text.product}
+          extra={product.data && !product.data.active ? <strong className="receipt-inactive">{text.inactiveProduct}</strong> : undefined}
           rules={[
             { required: true, message: text.choose },
             {
               validator: async (_, code) => {
-                const lines: ReceiptLine[] = form.getFieldValue('lines') ?? [];
-                if (code && lines.slice(0, index).some((line) => line?.productCode === code))
-                  throw new Error(text.duplicate);
+                if (!code) return;
+                const query = { ...masterDataKeys.detail('products', code), networkMode: 'always' as const, retry: false };
+                const item = navigator.onLine ? await client.fetchQuery(query) : await client.ensureQueryData(query);
+                if (!item.active) throw new Error(text.inactiveProduct);
               },
             },
           ]}
@@ -40,6 +52,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
       <div role="cell">
         <ProFormDigit
           name="packages"
+          placeholder={text.piecesHint}
           label={text.packages}
           rules={[
             { required: true, message: text.enterPackages },
@@ -56,6 +69,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
       <div role="cell">
         <ProFormDigit
           name="weightTonnes"
+          placeholder="0.0000"
           label={text.tonnes}
           rules={[
             { required: true, message: text.enterTonnes },
@@ -72,6 +86,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
       <div role="cell">
         <ProFormText
           name="memo"
+          placeholder={text.optional}
           label={documentExtraCopy.lineMemo}
           fieldProps={{
             maxLength: DOCUMENT_EXTRA_LIMITS.memo,
@@ -114,7 +129,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
           >
             {(_field, index, actions, count) => (
               <div className="receipt-columns receipt-line" role="row">
-                <span role="rowheader">{text.row(index)}</span>
+                <span role="rowheader">{index + 1}</span>
                 <LineFields
                   index={index}
                   onAdd={() => {
@@ -125,7 +140,9 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                     );
                   }}
                 />
-                <div role="cell">
+                <div role="cell" className="receipt-actions">
+                  <Button type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines} title={text.copyRow(index)}
+                    aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />
                   <Popconfirm
                     title={text.confirmRemoval(index)}
                     okText={text.confirmDelete}
@@ -135,15 +152,13 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                       if (!busy && count > 1) actions.remove(index);
                     }}
                   >
-                    <Button type="link" disabled={busy || count <= 1} aria-label={text.remove(index)}>
-                      {text.delete}
-                    </Button>
+                    <Button type="text" className="receipt-delete" icon={<DeleteOutlined />} disabled={busy || count <= 1} title={text.remove(index)} aria-label={text.remove(index)} />
                   </Popconfirm>
                 </div>
               </div>
             )}
           </ProFormList>
-          <ReceiptTotals />
+
         </div>
       </div>
     </section>

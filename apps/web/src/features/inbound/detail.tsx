@@ -2,7 +2,9 @@ import { DateCorrectionPanel } from '../date-corrections/panel';
 import { documentExtraCopy } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { Button, Result, Skeleton, Space, theme } from 'antd';
-import { useParams } from '@umijs/max';
+import { templatePath } from './receipt-template';
+import { receiptEditorCopy as text } from './editor-copy';
+import { Link, useParams } from '@umijs/max';
 import { PageContainer, ProDescriptions, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { billTypeText, tonnes, snapshotText, type InboundReceipt } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
@@ -34,6 +36,7 @@ export function InboundDetail() {
       token={{ paddingInlinePageContainerContent: token.paddingLG }}
       extra={
         <Space>
+          {data && !error && <Link to={templatePath(data.id)}>{text.copyDetail}</Link>}
           <ListBackLink fallback="/inbound">返回入库记录</ListBackLink>
           {data && <StatusTag status={data.status} kind="inbound" />}
         </Space>
@@ -65,6 +68,7 @@ export function InboundDetail() {
               { title: '仓库', dataIndex: 'warehouseName' },
               { title: documentExtraCopy.billType, render: () => billTypeText('inbound', data.billType) },
               { title: documentExtraCopy.containerNo, render: () => snapshotText(data.containerNo) },
+              { title: text.deliveryNo, render: () => snapshotText(data.deliveryNo) },
               { title: '送货人', render: () => snapshotText(data.deliveryName) },
               { title: '电话', render: () => snapshotText(data.deliveryPhone) },
               { title: '地址', render: () => snapshotText(data.deliveryAddress) },

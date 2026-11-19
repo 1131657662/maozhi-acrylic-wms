@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from '@playwright/test';
+import { test } from './list-test';
+import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
+
+for (const entry of ['list', 'detail'] as const)
+  test('从' + entry + '复制入库单，保留业务字段而不复用原单身份', async ({ page }) => {
+    const db = e2eDatabase();
+    try {
+      const cell = await inventoryCell(db);
+      const line = { productCode: cell.productCode, packages: 3, weightGrams: 432100, memo: '原行备注' };
+      const sourceKey = randomUUID();
+      const source = (
+        await (
+          await post(
+            page,
+            '/inbound',
+            {
+              supplierCode: 'DEMO-SUPPLIER',
+              warehouseCode: cell.warehouseCode,
+              deliveryNo: '送货-样本',
+              billType: 'return',
+              memo: '整单备注',
+              containerNo: '箱-01',
+              lines: [line],
+            },
+            sourceKey,
+          )
+        ).json()
+      ).data;
+      const fingerprint = async () => [
+        await db.get('SELECT * FROM inbound_receipts WHERE id=?', [source.id]),
+        await db.all('SELECT * FROM inbound_lines WHERE receipt_id=?', [source.id]),
+        await db.all('SELECT * FROM operation_log WHERE target_id=? ORDER BY id', [source.id]),
+        await db.get('SELECT * FROM stock WHERE product_code=?', [cell.productCode]),
+      ];
+      const before = await fingerprint();
+      await page.goto(entry === 'list' ? '/inbound?keyword=' + source.receiptNo : '/inbound/' + source.id);
+      await page.getByRole('link', { name: entry === 'list' ? '复制为新单' : '以此单为模板新建', exact: true }).click();
+      await expect(page).toHaveURL('/inbound/new?from=' + source.id);
+      await expect(page.getByLabel('随货单号（选填）')).toHaveValue('送货-样本');
+      await expect(page.getByLabel('单据备注（选填）')).toHaveValue('整单备注');
+      await page.getByRole('button', { name: '复制第 1 行' }).click();
+      await expect(page.getByRole('rowheader')).toHaveText(['1', '2']);
+      await expect(page.getByLabel('行备注', { exact: true }).nth(1)).toHaveValue('原行备注');
+      const saved = page.waitForResponse(
+        (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/inbound',
+      );
+      await page.getByRole('button', { name: '创建待确认入库单' }).click();
+      const response = await saved;
+      expect(response.request().postDataJSON()).not.toHaveProperty('receiptNo');
+      const copy = (await response.json()).data;
+      expect(copy).toMatchObject({
+        status: 'pending',
+        postingState: 'pending',
+        deliveryNo: source.deliveryNo,
+        packages: 6,
+        weightGrams: 864200,
+      });
+      const copyKey = response.request().headers()['idempotency-key'];
+      expect(copyKey).toBeTruthy();
+      expect(copyKey).not.toBe(sourceKey);
+      expect(copy.receiptNo).not.toBe(source.receiptNo);
+      await expect(page).toHaveURL('/inbound/' + copy.id);
+      await expect(page.getByText('送货-样本', { exact: true })).toBeVisible();
+      expect(new Set([...source.lines, ...copy.lines].map((row) => row.id)).size).toBe(3);
+      expect(await fingerprint()).toEqual(before);
+    } finally {
+      await db.close();
+    }
+  });
+
+test('已停用的模板商品保留在原行且阻止提交', async ({ page }) => {
+  const db = e2eDatabase();
+  try {
+    const cell = await inventoryCell(db);
+    const source = (
+      await (
+        await post(page, '/inbound', {
+          supplierCode: 'DEMO-SUPPLIER',
+          warehouseCode: cell.warehouseCode,
+          lines: [{ productCode: cell.productCode, packages: 1, weightGrams: 100000 }],
+        })
+      ).json()
+    ).data;
+    await db.run('UPDATE master_products SET active=0 WHERE code=?', [cell.productCode]);
+    await page.goto('/inbound/new?from=' + source.id);
+    const row = page.getByRole('row').nth(1);
+    await expect(row.locator('.receipt-inactive')).toHaveText('已停用，请替换或删除该行');
+    let requests = 0;
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/inbound') requests++;
+    });
+    await page.getByRole('button', { name: '创建待确认入库单' }).click();
+    await expect(row.locator('.ant-form-item-explain-error')).toHaveText('已停用，请替换或删除该行');
+    await expect(row.getByRole('combobox')).toBeFocused();
+    expect(requests).toBe(0);
+  } finally {
+    await db.close();
+  }
+});
+
+test('五行相同商品全键盘录入并累计', async ({ page }) => {
+  await page.goto('/inbound/new');
+  await page.getByLabel('商品', { exact: true }).focus();
+  for (let index = 0; index < 5; index++) {
+    const row = page.locator('.receipt-line').nth(index);
+    await expect(row.getByRole('combobox')).toBeFocused();
+    await page.keyboard.type('ACR-032');
+    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option').first()).toContainText('ACR-032');
+    await page.keyboard.press('Enter');
+    for (const [label, value] of [
+      ['包数', '1'],
+      ['本次总重量（吨）', '0.2000'],
+      ['行备注', 'sample'],
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(row.getByLabel(label!, { exact: true })).toBeFocused();
+      await page.keyboard.type(value!);
+    }
+    if (index < 4) await page.keyboard.press('Enter');
+  }
+  await expect(page.locator('.receipt-totals')).toHaveText(/5 包1.0000 吨/);
+});
+
+for (const status of [403, 404])
+  test('模板读取失败 ' + status + ' 时保留列表返回入口', async ({ page }) => {
+    await page.route('**/api/v1/inbound/unavailable-source', (route) =>
+      route.fulfill({ status, json: { message: '模板不可用' } }),
+    );
+    await page.goto('/inbound/new?from=unavailable-source');
+    await expect(page.getByRole('link', { name: '返回入库记录' })).toHaveAttribute('href', '/inbound');
+    await expect(page.getByRole('button', { name: '创建待确认入库单' })).toHaveCount(0);
+  });

@@ -4,7 +4,7 @@ import { fillReceipt } from './web-ux-b-helpers';
 
 test('B 草稿：离开确认、恢复全部选择及商品数量、提交清除', async ({ page }) => {
   await fillReceipt(page);
-  await page.getByLabel('备注', { exact: true }).fill('本机草稿验收');
+  await page.getByLabel('单据备注（选填）', { exact: true }).fill('本机草稿验收');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new')))
     .toContain('本机草稿验收');
@@ -19,7 +19,7 @@ test('B 草稿：离开确认、恢复全部选择及商品数量、提交清除
   await expect(page).toHaveURL(/\/outbound$/);
   await page.goto('/inbound/new');
   await page.getByRole('button', { name: /^恢\s*复$/ }).click();
-  await expect(page.getByLabel('备注', { exact: true })).toHaveValue('本机草稿验收');
+  await expect(page.getByLabel('单据备注（选填）', { exact: true })).toHaveValue('本机草稿验收');
   await expect(page.getByLabel('包数', { exact: true })).toHaveValue('1');
   await expect(page.getByLabel('本次总重量（吨）')).toHaveValue('0.3025');
   await expect(page.getByTitle('合成供应商 · DEMO-SUPPLIER')).toBeVisible();
@@ -48,8 +48,8 @@ test('B 草稿：刷新原生提示，恢复日期；丢弃草稿不再提示', 
 });
 test('B 草稿：还原到初始值不拦截，身份及单据隔离', async ({ page }) => {
   await page.goto('/inbound/new');
-  await page.getByLabel('备注', { exact: true }).fill('临时修改');
-  await page.getByLabel('备注', { exact: true }).fill('');
+  await page.getByLabel('单据备注（选填）', { exact: true }).fill('临时修改');
+  await page.getByLabel('单据备注（选填）', { exact: true }).fill('');
   await page.evaluate(() =>
     localStorage.setItem(
       'wms-form-draft:someone:inbound:new',

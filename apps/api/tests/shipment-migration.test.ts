@@ -1,3 +1,4 @@
+import { rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
@@ -88,19 +89,7 @@ test('016 nonempty down refuses before DDL and keeps structure and evidence', as
     });
     for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
-    await migrateDown(c.db);
-    await migrateDown(c.db); // Remove empty 029 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 028 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 027 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 026 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 025 before the previous migration boundary.
-    await migrateDown(c.db); // 024 is empty; restore the pre-blind state.
-    await migrateDown(c.db); // 023 is empty; restore the pre-candidate state.
-    await migrateDown(c.db); // 022: restore the pre-search-text migration state.
-    await migrateDown(c.db); // 021: no date corrections.
-    await migrateDown(c.db); // 020: no quantity corrections.
-    await migrateDown(c.db); // 019: no short-close evidence.
-    await migrateDown(c.db); // 018: no counting provenance in this shipment-only fixture.
+    await rewindTo(c.db, '017_document_extra_fields');
     await migrateDown(c.db);
     const fingerprints = await tableFingerprints(c.db);
     const structure = await c.db.get('SHOW CREATE TABLE outbound_lines');

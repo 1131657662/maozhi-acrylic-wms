@@ -117,8 +117,7 @@
   --receipt-columns: 5em minmax(14em, 2fr) minmax(6em, .8fr) minmax(10em, 1fr) minmax(10em, 1.5fr) 5em;
   min-width: 0;
 }
-.receipt-columns,
-.receipt-table .receipt-totals {
+.receipt-columns {
   display: grid;
   grid-template-columns: var(--receipt-columns);
   gap: var(--wms-space-8);
@@ -151,7 +150,35 @@
 }
 .receipt-line .ant-select { flex: 1; min-width: 0; }
 .receipt-line .ant-input-number { width: 100%; }
-.receipt-table .receipt-totals strong { grid-column: span 2; }
+
 @media (max-width: 1280px) {
   .receipt-table { min-width: 66rem; }
+}
+.receipt-submit { box-shadow: var(--receipt-shadow); }
+.receipt-submit .receipt-totals { margin-inline-start: auto; }
+.receipt-actions { display: flex; }
+.receipt-actions .ant-btn { color: var(--wms-color-text-secondary); }
+.receipt-actions .receipt-delete:not(:disabled):hover, .receipt-inactive { color: var(--wms-color-error); }
+.receipt-columns > :is(:nth-child(3), :nth-child(4)), .receipt-line .ant-input-number-input { text-align: right; }
+.receipt-fields .ant-picker, .receipt-fields .ant-select, .receipt-fields .ant-input-affix-wrapper { width: 100%; }
+.receipt-editor :is(.ant-picker,.ant-select,.ant-input:not(textarea),.ant-input-number) { border-radius: var(--wms-radius-control); }
+.receipt-section > .ant-form-item { margin: var(--wms-space-8) 0 0; }
+@media (min-width: 1281px) {
+  .receipt-basic { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .receipt-group + .receipt-group { margin-block-start: var(--wms-space-8); }
+  .receipt-fields .ant-form-item-control-input-content { display: flex; align-items: center; flex-wrap: wrap; }
+  .receipt-fields .ant-form-item-control-input-content > .ant-select:has(+ .ant-btn) { flex: 1; }
+}
+@media (min-width: 1281px) and (max-height: 850px) {
+  .receipt-editor .ant-page-header { padding-block: var(--wms-space-4); }
+  .receipt-context { flex-direction: row; gap: var(--wms-space-16); }
+  .receipt-group .ant-form-item-row { flex-flow: row nowrap; align-items: flex-start; }
+  .receipt-group .ant-form-item-label { flex: none; padding: var(--wms-space-4) var(--wms-space-8) 0 0; }
+  .receipt-group .ant-form-item-control { flex: 1; min-width: 0; }
+  .receipt-section h2 { margin-block-end: var(--wms-space-4); }
+}
+.receipt-fields .ant-form-item-control-input-content:has(> .ant-select + .ant-btn) { display: block; }
+.receipt-fields .ant-form-item-control-input-content > .ant-select { width: 100%; }
+@media (min-width: 1281px) and (max-height: 850px) {
+  .receipt-group .ant-form-item-label { min-width: 8em; text-align: left; }
 }

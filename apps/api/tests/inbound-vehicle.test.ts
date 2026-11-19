@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { rewindTo } from './migration-boundary.ts';
 import test from 'node:test';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { dashboardVehicles } from '../src/features/workbench/vehicles.ts';
@@ -105,6 +106,7 @@ test('030 空迁移可往返，关联或任一车号列非空时在 DDL 前拒�
   const context = await numberingFixture();
   const { db, web } = context;
   try {
+    await rewindTo(db, '030_inbound_vehicle');
     await migrateDown(db);
     assert.equal(await db.get("SHOW TABLES LIKE 'inbound_vehicle_uses'"), undefined);
     await migrateUp(db);
@@ -117,6 +119,7 @@ test('030 空迁移可往返，关联或任一车号列非空时在 DDL 前拒�
         .expect(200)
     ).body.data;
     await db.run('UPDATE inbound_receipts SET vehicle_id=NULL,vehicle_no=NULL WHERE id=?', [receipt.id]);
+    await rewindTo(db, '030_inbound_vehicle');
     await assert.rejects(migrateDown(db), /inbound_vehicle_uses.*含有数据/);
     const link = await db.get('SELECT vehicle_id FROM inbound_vehicle_uses WHERE receipt_id=?', [receipt.id]);
     await db.run('DELETE FROM inbound_vehicle_uses WHERE receipt_id=?', [receipt.id]);

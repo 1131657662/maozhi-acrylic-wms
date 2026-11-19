@@ -1,3 +1,4 @@
+import { rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -35,12 +36,7 @@ test('B6e-1 024 已有盲盘即拒绝 down 且数据、迁移状态均不变', a
   const c = await fixture();
   try {
     await createStocktake(c.db, { warehouseCode: 'DEMO-WH', mode: 'blind' }, randomUUID(), actor);
-    await migrateDown(c.db);
-    await migrateDown(c.db); // Remove empty 029 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 028 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 027 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 026 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 025 before the nonempty 024 guard.
+    await rewindTo(c.db, '024_stocktake_blind');
     const before = await businessFingerprint(c.db);
     await assert.rejects(migrateDown(c.db), /拒绝回退.*盲盘/);
     assert.deepEqual(await businessFingerprint(c.db), before);

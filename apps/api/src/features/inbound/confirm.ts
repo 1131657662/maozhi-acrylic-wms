@@ -4,7 +4,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
-import { postInventory } from '../inventory/posting.ts';
+import { postInboundLines } from '../inventory/posting.ts';
 import { getInbound } from './repository.ts';
 
 export async function confirmInbound(db: Database, id: string, key: string, actor: Actor) {
@@ -26,11 +26,12 @@ export async function confirmInbound(db: Database, id: string, key: string, acto
     );
     const operation = await createOperation(tx, 'inbound.confirm', id, '明确确认入库', actor);
     const changes = before.lines.map((line) => ({
+      sourceLineId: line.id,
       productCode: line.productCode,
       packagesDelta: line.packages,
       weightDeltaGrams: line.weightGrams,
     }));
-    await postInventory(tx, operation, before.warehouseCode, changes);
+    await postInboundLines(tx, { operation, warehouse: before.warehouseCode, changes });
     await tx.run(
       "UPDATE inbound_receipts SET status='confirmed',posting_state='confirmed',confirmation_operation_id=? WHERE id=?",
       [operation.id, id],
