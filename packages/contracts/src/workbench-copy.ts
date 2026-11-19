@@ -25,6 +25,13 @@ export const workbenchCopy = {
   missingLock: '盘点暂停窗口依据不足，请进入盘点核实',
   missingScan: '历史结束扫码时间未记录',
   inboundPending: '待确认入库',
+  inboundVehicleStatus: {
+    pending: '待确认',
+    confirmed: '已入账',
+    reversed: '已撤销',
+    voided: '已作废（未入账）',
+    legacy: '历史记录',
+  },
   outboundPending: '待发货',
   planning: '计划中',
   scanned: '已扫码，待确认',

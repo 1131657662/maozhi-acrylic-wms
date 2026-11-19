@@ -5,7 +5,7 @@ import {
   vehicleSchema,
   createVehicleSchema,
   updateVehicleSchema,
-  masterListQuerySchema,
+  vehicleListQuerySchema,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
@@ -33,9 +33,11 @@ export async function readVehicle(db: Database, id: string) {
   return vehicle(row);
 }
 export async function listVehicles(db: Database, input: unknown) {
-  const query = masterListQuerySchema.parse(input),
-    pattern = `%${normalizePlate(query.q ?? query.keyword).replace(/[!%_]/g, '!$&')}%`;
-  const filter = `plate_normalized LIKE ? ESCAPE '!'${query.status === 'all' ? '' : ` AND active=${Number(query.status === 'active')}`}`;
+  const query = vehicleListQuerySchema.parse(input);
+  const normalized = normalizePlate(query.q ?? query.keyword);
+  const pattern = query.match === 'exact' ? normalized : `%${normalized.replace(/[!%_]/g, '!$&')}%`;
+  const comparison = query.match === 'exact' ? '= ?' : "LIKE ? ESCAPE '!'";
+  const filter = `plate_normalized ${comparison}${query.status === 'all' ? '' : ` AND active=${Number(query.status === 'active')}`}`;
   return db.readSnapshot(async (tx) => ({
     items: (
       await tx.all(`SELECT * FROM master_vehicles WHERE ${filter} ORDER BY plate_normalized LIMIT ? OFFSET ?`, [

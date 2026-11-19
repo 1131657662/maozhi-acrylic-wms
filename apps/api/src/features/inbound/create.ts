@@ -7,6 +7,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
+import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
 import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
@@ -27,9 +28,10 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
       const id = randomUUID();
       const createdAt = sqlDate(new Date().toISOString());
       const receiptNo = await allocateNumber(tx, 'inbound', payload.receiptNo, date.businessDate.replaceAll('-', ''));
+      const vehicle = payload.vehicleNo ? await resolveDocumentVehicle(tx, payload.vehicleNo, actor) : null;
       await tx.run(
-        `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,bill_type,container_no,memo,created_by,created_at,business_date,status,posting_state)
-        VALUES(?,?,?,?,?,?,?,?,?,?,'pending','pending')`,
+        `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,bill_type,container_no,memo,created_by,created_at,business_date,vehicle_id,vehicle_no,status,posting_state)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'pending','pending')`,
         [
           id,
           receiptNo,
@@ -41,9 +43,12 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
           actor.username,
           createdAt,
           date.businessDate,
+          vehicle?.id ?? null,
+          vehicle?.plate ?? null,
         ],
       );
       await addLines(tx, id, payload, products);
+      if (vehicle) await recordInboundVehicleUse(tx, vehicle.id, id);
       await captureInboundSnapshots(tx, id, payload);
       const after = await getInbound(tx, id);
       await audit(tx, actor, {
@@ -59,6 +64,17 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
     if (duplicate(error)) throw new AppError('RECEIPT_NO_EXISTS', '入库单号已存在');
     throw error;
   }
+}
+async function recordInboundVehicleUse(db: Database, vehicleId: string, receiptId: string) {
+  const params = [vehicleId, receiptId];
+  if (await db.get('SELECT 1 FROM inbound_vehicle_uses WHERE vehicle_id=? AND receipt_id=?', params)) return;
+  await db.run(
+    'INSERT INTO inbound_vehicle_uses(vehicle_id,receipt_id,created_at) VALUES(?,?,UTC_TIMESTAMP(3))',
+    params,
+  );
+  await db.run('UPDATE master_vehicles SET use_count=use_count+1,last_used_at=UTC_TIMESTAMP(3) WHERE id=?', [
+    vehicleId,
+  ]);
 }
 async function addLines(
   db: Database,

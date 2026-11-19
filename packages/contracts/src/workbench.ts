@@ -84,6 +84,7 @@ export const workbenchVehiclesSchema = z.object({
   items: z.array(
     z.object({
       vehicle: z.string(),
+      kind: z.enum(['inbound', 'outbound']),
       number: z.string(),
       label: z.string(),
       href: z.string(),
