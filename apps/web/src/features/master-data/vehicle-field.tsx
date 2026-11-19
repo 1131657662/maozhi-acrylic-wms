@@ -14,7 +14,7 @@ export function VehicleField() {
     </ProForm.Item>
   );
 }
-function VehicleInput(props: { value?: string; onChange?: (value: string) => void; id?: string }) {
+export function VehicleInput(props: { value?: string; onChange?: (value: string) => void; id?: string }) {
   const search = useMasterSearch();
   const {
     data: vehicles,

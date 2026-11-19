@@ -42,6 +42,7 @@ function useReceiptEditor() {
         contactId: values.contactId,
         warehouseCode: values.warehouseCode,
         containerNo: values.containerNo,
+        vehicleNo: values.vehicleNo?.trim() || undefined,
         backdateConfirmed: true,
         lines: values.lines.map((line) => ({
           productCode: line.productCode!,

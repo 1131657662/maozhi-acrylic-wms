@@ -8,6 +8,7 @@ import { numberingKeys } from '../document-numbering/queries';
 import { PartyFields } from '../master-data/party-fields';
 import { MasterSelect } from '../master-data/select';
 import { receiptEditorCopy as text } from './editor-copy';
+import { InboundVehicleField } from './editor-vehicle';
 
 export function ReceiptNumberPreview({ form }: { form: FormInstance }) {
   const date = Form.useWatch('businessDate', form);
@@ -57,6 +58,7 @@ export function ReceiptFields() {
       <section className="receipt-section">
         <h2>{text.transport}</h2>
         <div className="receipt-fields">
+          <InboundVehicleField />
           <ProFormText
             name="containerNo"
             label={documentExtraCopy.containerNo}

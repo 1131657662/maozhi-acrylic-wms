@@ -5,6 +5,7 @@ import { Button, Form, Typography } from 'antd';
 import { tonnesToGrams } from '../../lib/weight-input';
 import { MasterSelect } from '../master-data/select';
 import { receiptEditorCopy as text } from './editor-copy';
+import { ReceiptTotals } from './editor-footer';
 
 export interface ReceiptLine {
   productCode?: string;
@@ -105,6 +106,7 @@ export function ReceiptLines() {
           </div>
         )}
       </ProFormList>
+      <ReceiptTotals />
     </section>
   );
 }

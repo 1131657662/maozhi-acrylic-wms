@@ -13,15 +13,15 @@
 }
 .receipt-editor form {
   --receipt-bar: calc(var(--wms-space-16) * 4);
+  background: var(--wms-color-background);
 }
 .receipt-section {
-  padding: var(--wms-space-16);
+  padding: var(--wms-space-24);
   background: var(--wms-color-surface);
-  border-block-end: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
 }
-.receipt-section:first-of-type {
-  border-start-start-radius: var(--wms-radius-card);
-  border-start-end-radius: var(--wms-radius-card);
+.receipt-section + .receipt-section {
+  margin-block-start: var(--wms-space-16);
 }
 .receipt-context {
   display: flex;
@@ -31,6 +31,8 @@
 }
 .receipt-section h2 {
   font-size: var(--wms-font-size-card-title);
+  line-height: var(--wms-line-height-card-title);
+  font-weight: var(--wms-font-weight-semibold);
   margin-block-end: var(--wms-space-16);
 }
 .receipt-fields,
@@ -50,7 +52,8 @@
 .receipt-full {
   grid-column: 1 / -1;
 }
-.receipt-line-fields {
+.receipt-line-fields,
+.receipt-totals {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
 }
 .receipt-line {
@@ -58,23 +61,22 @@
   border-block-start: 1px solid var(--wms-color-border);
 }
 .receipt-line-heading,
-.receipt-submit,
-.receipt-totals {
+.receipt-submit {
   display: flex;
   align-items: center;
   gap: var(--wms-space-16);
 }
-.receipt-line-heading,
-.receipt-submit {
+.receipt-line-heading {
   justify-content: space-between;
 }
 .receipt-line-heading {
   margin-block-end: var(--wms-space-8);
 }
 .receipt-editor .receipt-section:last-of-type {
-  padding-block-end: var(--receipt-bar);
+  margin-block-end: var(--receipt-bar);
 }
 .receipt-submit {
+  justify-content: flex-end;
   box-sizing: border-box;
   position: sticky;
   bottom: 0;
@@ -85,15 +87,27 @@
   border-block-start: 1px solid var(--wms-color-border);
 }
 .receipt-totals {
-  flex-wrap: wrap;
+  display: grid;
+  gap: var(--wms-space-16);
+  margin-block-start: var(--wms-space-16);
+  padding-block-start: var(--wms-space-16);
+  border-block-start: 1px solid var(--wms-color-border);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 1280px) {
   .receipt-fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .receipt-line-fields {
+  .receipt-line-fields,
+  .receipt-totals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .receipt-totals strong {
+    grid-column: 1 / -1;
+  }
+  .receipt-line-fields > :first-child,
+  .receipt-line-fields > :last-child {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 767px) {
