@@ -102,7 +102,7 @@ export function InboundEditor() {
         >
           {create.error && <RequestError error={create.error} retry={() => form.submit()} />}
           <ReceiptFields />
-          <ReceiptLines />
+          <ReceiptLines busy={busy} />
           <ReceiptFooter
             busy={busy}
             submitLabel={lock.text(text.submit)}

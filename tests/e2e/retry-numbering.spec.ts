@@ -21,6 +21,7 @@ async function fillReceipt(page: Page) {
   const add = page.getByRole('button', { name: '添加商品' });
   await add.click();
   await page.getByRole('button', { name: '删除第 2 行' }).click();
+  await page.getByRole('button', { name: '确认删除' }).click();
   await expect(page.getByLabel('包数', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '删除第 1 行' })).toBeDisabled();
   await add.click();
