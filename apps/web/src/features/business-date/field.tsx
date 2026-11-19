@@ -1,3 +1,4 @@
+import { QuestionCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { ProFormDatePicker } from '@ant-design/pro-components';
 import { shanghaiToday } from '@wms/contracts';
@@ -11,8 +12,16 @@ export function BusinessDateField({ compact = false }: { compact?: boolean } = {
       label="业务日期"
       initialValue={today}
       rules={[{ required: true }]}
-      fieldProps={{ maxDate: dayjs(today), allowClear: false }}
-      tooltip={compact ? hint : undefined}
+      fieldProps={{ 'aria-label': '业务日期', maxDate: dayjs(today), allowClear: false }}
+      tooltip={
+        compact
+          ? {
+              title: hint,
+              trigger: ['hover', 'focus'],
+              icon: <QuestionCircleOutlined tabIndex={0} aria-label={hint} />,
+            }
+          : undefined
+      }
       extra={compact ? undefined : hint}
     />
   );

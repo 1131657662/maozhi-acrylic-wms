@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Modal } from 'antd';
+import { Alert, Button, Modal, Tooltip } from 'antd';
 import { stocktakeCopy as copy, type PublicStocktake } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
@@ -10,14 +10,13 @@ export function StocktakeReveal({ take }: { take: PublicStocktake }) {
   const incomplete = take.recordedCount !== take.lineCount;
   return (
     <>
-      <Button
-        type="primary"
-        disabled={incomplete}
-        title={incomplete ? copy.incomplete : undefined}
-        onClick={() => setOpen(true)}
-      >
-        {copy.reveal}
-      </Button>
+      <Tooltip title={incomplete ? copy.incomplete : undefined} trigger={['hover', 'focus']}>
+        <span tabIndex={incomplete ? 0 : undefined}>
+          <Button type="primary" disabled={incomplete} onClick={() => setOpen(true)}>
+            {copy.reveal}
+          </Button>
+        </span>
+      </Tooltip>
       {open && <RevealDialog take={take} onClose={() => setOpen(false)} />}
     </>
   );

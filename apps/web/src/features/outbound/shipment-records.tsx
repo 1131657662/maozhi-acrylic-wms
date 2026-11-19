@@ -8,8 +8,8 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
     <Card
       title={text.records}
       extra={
-        <Tooltip title={text.printUnavailable}>
-          <span>
+        <Tooltip trigger={['hover', 'focus']} title={text.printUnavailable}>
+          <span tabIndex={0}>
             <Button disabled>{text.print}</Button>
           </span>
         </Tooltip>

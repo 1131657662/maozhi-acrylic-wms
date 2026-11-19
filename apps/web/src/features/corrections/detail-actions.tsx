@@ -30,8 +30,8 @@ export function CorrectionDetailActions({
         >
           数量更正
         </Button>
-        <Tooltip title={businessCopy.correctionsDetailActions1}>
-          <span>
+        <Tooltip trigger={['hover', 'focus']} title={businessCopy.correctionsDetailActions1}>
+          <span tabIndex={0}>
             <Button disabled>打印</Button>
           </span>
         </Tooltip>

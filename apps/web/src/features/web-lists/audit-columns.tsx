@@ -1,3 +1,4 @@
+import { OverflowText } from '../../components/OverflowText';
 import type { ProColumns } from '@ant-design/pro-components';
 import { type WebAuditRow, listTime } from '@wms/contracts';
 import { Button } from 'antd';
@@ -21,11 +22,18 @@ export function auditColumns(onOpen: (id: string) => void): ProColumns<WebAuditR
       title: t.object,
       dataIndex: 'objectLabel',
       width: 220,
-      ellipsis: true,
+      ellipsis: { showTitle: false },
       sorter: true,
-      render: (_, row) => (row.href ? <Link to={row.href}>{row.objectLabel}</Link> : row.objectLabel),
+      render: (_, row) =>
+        row.href ? (
+          <Link to={row.href}>
+            <OverflowText text={row.objectLabel} />
+          </Link>
+        ) : (
+          <OverflowText text={row.objectLabel} />
+        ),
     },
-    { title: t.summary, dataIndex: 'summary', width: 260, ellipsis: true },
+    { title: t.summary, dataIndex: 'summary', width: 260, ellipsis: { showTitle: false } },
     { title: t.channel, dataIndex: 'channel', width: 120 },
     { title: t.result, dataIndex: 'result', width: 140, render: (_, row) => <AuditResultLabel result={row.result} /> },
     { title: t.actor, dataIndex: 'actor', width: 120, sorter: true, hideInTable: true },

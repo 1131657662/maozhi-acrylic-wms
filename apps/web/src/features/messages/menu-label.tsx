@@ -10,8 +10,10 @@ export function MessageMenuLabel({ children }: { children: ReactNode }) {
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: token.marginXS }}>
       {children}
       {countError ? (
-        <Tooltip title={t.unknown}>
-          <span aria-label={t.unknown}>—</span>
+        <Tooltip trigger={['hover', 'focus']} title={t.unknown}>
+          <span tabIndex={0} aria-label={t.unknown}>
+            —
+          </span>
         </Tooltip>
       ) : loadingCount ? (
         <span aria-label={t.unknown}>…</span>

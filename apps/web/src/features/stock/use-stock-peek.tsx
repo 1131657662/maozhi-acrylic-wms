@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from 'antd';
+import { HintIconButton } from '../../components/HintIconButton';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { stockPairKey, type WebStockRow } from '@wms/contracts';
 import type { TableProps } from 'antd';
@@ -35,7 +35,7 @@ export function useStockPeek(props: {
     expandedRowKeys: active && expanded?.id ? [expanded.id] : [],
     onExpand: (open, row) => setExpanded({ scope: props.scope, id: open ? row.id : null }),
     expandIcon: ({ expanded: isOpen, onExpand, record }) => (
-      <Button
+      <HintIconButton
         type="text"
         size="small"
         aria-label={isOpen ? copy.collapse : copy.expand}

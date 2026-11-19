@@ -68,9 +68,9 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     render: (_, row) => <StatusTag status={row.status} />,
   },
-  { title: '客户', dataIndex: 'customerName', width: 180, ellipsis: true, sorter: true },
-  { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: true, sorter: true },
-  { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: true, sorter: true },
+  { title: '客户', dataIndex: 'customerName', width: 180, ellipsis: { showTitle: false }, sorter: true },
+  { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
+  { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
   {
     title: '建单时间',
     dataIndex: 'createdAt',

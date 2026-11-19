@@ -1,5 +1,7 @@
 import type { ProColumns } from '@ant-design/pro-components';
 import { listFields, listCellText, type ReportKind } from '@wms/contracts';
+import { Tooltip } from 'antd';
+import { OverflowText } from '../../components/OverflowText';
 import { Link } from '@umijs/max';
 import type { ListParams } from '../web-lists/keys';
 import { rowDrilldown } from './drilldown';
@@ -40,15 +42,22 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
       const drillColumn = kind === 'report-details' ? 'orderNo' : kind === 'report-monthly' ? 'period' : 'productName';
       if (f.key === drillColumn) {
         const href = rowDrilldown(kind, params, record);
-        if (href) return <Link to={href}>{text}</Link>;
+        if (href)
+          return (
+            <Link to={href}>
+              <OverflowText text={text} />
+            </Link>
+          );
         if (kind === 'report-aging')
           return (
-            <span aria-disabled="true" title={copy.historicalStock}>
-              {text}
-            </span>
+            <Tooltip title={copy.historicalStock} trigger={['hover', 'focus']}>
+              <span aria-disabled="true" tabIndex={0}>
+                {text}
+              </span>
+            </Tooltip>
           );
       }
-      return text;
+      return <OverflowText text={text} />;
     },
   }));
 }

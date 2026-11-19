@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Result, Skeleton, Space } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
+import { OverflowText } from '../../components/OverflowText';
 import { ProTable } from '@ant-design/pro-components';
 import { ApiError } from '../../api/client';
 import { handoffKeys } from './handoff-keys';
@@ -60,7 +61,14 @@ export function HandoffPanel() {
                 pagination={{ pageSize: 5 }}
                 scroll={{ x: 1100 }}
                 columns={[
-                  { title: '设备', dataIndex: 'deviceId', width: 180, ellipsis: true, fixed: 'left' },
+                  {
+                    title: '设备',
+                    dataIndex: 'deviceId',
+                    width: 180,
+                    ellipsis: { showTitle: false },
+                    fixed: 'left',
+                    render: (_, device) => <OverflowText text={device.deviceId} />,
+                  },
                   { title: '完整清单', render: (_, r) => `${r.registered}/${r.expectedCount}`, width: 100 },
                   { title: '已收妥 / 未收妥', render: (_, r) => `${r.received} / ${r.unresolved}`, width: 150 },
                   { title: '待归属', dataIndex: 'missingContext', width: 90 },

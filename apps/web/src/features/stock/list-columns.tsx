@@ -13,7 +13,7 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void): ProColum
       title: '商品名称',
       dataIndex: 'productName',
       width: 240,
-      ellipsis: true,
+      ellipsis: { showTitle: false },
       fixed: 'left',
       sorter: true,
       hideInSetting: true,

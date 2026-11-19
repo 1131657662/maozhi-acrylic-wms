@@ -1,6 +1,7 @@
 import { useState, type Key } from 'react';
 import type { ProColumns } from '@ant-design/pro-components';
-import { Button, Space } from 'antd';
+import { HintIconButton } from '../HintIconButton';
+import { Space } from 'antd';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import type { WebMatchedLine } from '@wms/contracts';
 import { MatchedLines, matchedSummary } from './matched-lines';
@@ -22,7 +23,7 @@ export function useMatchedExpansion<Row extends { id: Key }>(columns: ProColumns
                 ...column,
                 render: (_: unknown, row: Row & Matched) => (
                   <Space size="small">
-                    <Button
+                    <HintIconButton
                       size="small"
                       type="text"
                       aria-label={keys.includes(row.id) ? '收起命中行' : '展开命中行'}

@@ -86,7 +86,7 @@ function searchColumns(onTrace: (barcode: string) => void, versionId?: number): 
       render: (_: string, row) => (
         <Space size={spacing[4]}>
           <span>{row.barcode}</span>
-          <Tooltip title={catalogQueryCopy.traceAction}>
+          <Tooltip trigger={['hover', 'focus']} title={`${catalogQueryCopy.traceAction} ${row.barcode}`}>
             <Button
               aria-label={`${catalogQueryCopy.traceAction} ${row.barcode}`}
               icon={<HistoryOutlined />}

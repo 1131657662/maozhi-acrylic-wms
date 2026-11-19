@@ -1,7 +1,8 @@
 import { RequestError } from '../../components/RequestError';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Select } from 'antd';
+import { HintIconButton } from '../../components/HintIconButton';
+import { Button, Select, Tooltip, Typography } from 'antd';
 import type { MasterCatalog } from '@wms/contracts';
 import { MasterLabel } from './master-label';
 import { useMasterItems } from './use-master-items';
@@ -24,6 +25,8 @@ interface Props {
 }
 export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
   const [creating, setCreating] = useState(false);
+  const valueText = useRef<HTMLSpanElement>(null);
+  const [hintOpen, setHintOpen] = useState(false);
   const search = useMasterSearch();
   const {
     data: page,
@@ -47,72 +50,88 @@ export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
       ? (page?.items ?? []).filter((item) => item.active && (catalog !== 'products' || item.inventoryEligible))
       : [];
   const rows = new Map([...(selected ? [selected] : []), ...candidates].map((item) => [item.code, item]));
+  const current = rows.get(props.value ?? '');
   const options = candidates.map((item) => ({
     value: item.code,
-    label: `${item.name} · ${item.code}`,
+    label: (
+      <>
+        {item.name} · {item.code}
+      </>
+    ),
+    'aria-label': `${item.name} · ${item.code}`,
   }));
   return (
     <>
       {compactEntry && !props.disabled && (
-        <Button
-          type="text"
-          icon={<PlusOutlined />}
-          aria-label={t.newItem}
-          title={t.newItem}
-          onClick={() => setCreating(true)}
-        />
+        <HintIconButton type="text" icon={<PlusOutlined />} aria-label={t.newItem} onClick={() => setCreating(true)} />
       )}
-      <Select<string>
-        {...props}
-        allowClear
-        loading={loading}
-        options={options}
-        optionRender={(option) => {
-          const item = rows.get(String(option.value));
-          return item ? <MasterOptionLabel item={item} /> : option.label;
+      <Tooltip
+        title={current ? `${current.name} · ${current.code}` : undefined}
+        trigger={['hover', 'focus']}
+        open={hintOpen && Boolean(current)}
+        onOpenChange={(next) => {
+          const element = valueText.current;
+          setHintOpen(Boolean(next && element && element.scrollWidth > element.clientWidth));
         }}
-        labelRender={(option) => {
-          const item = rows.get(String(option.value));
-          return item ? (
-            <span title={`${item.name} · ${item.code}`}>
-              <MasterLabel item={item} />
-            </span>
-          ) : (
-            `${option.value} · ${selectedError ? searchText.unavailable : searchText.selectedLoading}`
-          );
-        }}
-        showSearch={{ filterOption: false, onSearch: search.onSearch }}
-        placeholder={props.placeholder ?? searchText.placeholder}
-        notFoundContent={
-          <SearchFeedback catalog={catalog} loading={loading} hasInput={search.hasInput} error={error} />
-        }
-        popupRender={(menu) => (
-          <>
-            {menu}
-            {search.enabled && error && (
-              <RequestError
-                type="error"
-                error={error}
-                action={
-                  <Button
-                    aria-label={t.retry}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => void refetch()}
-                  >
-                    {t.retry}
-                  </Button>
-                }
+      >
+        <Select<string>
+          {...props}
+          allowClear
+          loading={loading}
+          options={options}
+          optionRender={(option) => {
+            const item = rows.get(String(option.value));
+            return item ? <MasterOptionLabel item={item} /> : option.label;
+          }}
+          labelRender={(option) => {
+            const item = rows.get(String(option.value));
+            return item ? (
+              <Typography.Text
+                ref={valueText}
+                ellipsis
+                style={{ display: 'block', maxWidth: '100%', color: 'inherit' }}
+              >
+                <MasterLabel item={item} />
+              </Typography.Text>
+            ) : (
+              <span>
+                {option.value} · {selectedError ? searchText.unavailable : searchText.selectedLoading}
+              </span>
+            );
+          }}
+          showSearch={{ filterOption: false, onSearch: search.onSearch }}
+          placeholder={props.placeholder ?? searchText.placeholder}
+          notFoundContent={
+            <SearchFeedback catalog={catalog} loading={loading} hasInput={search.hasInput} error={error} />
+          }
+          popupRender={(menu) => (
+            <>
+              {menu}
+              {search.enabled && error && (
+                <RequestError
+                  type="error"
+                  error={error}
+                  action={
+                    <Button
+                      aria-label={t.retry}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => void refetch()}
+                    >
+                      {t.retry}
+                    </Button>
+                  }
+                />
+              )}
+              <SearchPagination
+                page={search.query.page}
+                total={page?.total ?? 0}
+                disabled={!search.enabled || loading || !!error}
+                onChange={search.changePage}
               />
-            )}
-            <SearchPagination
-              page={search.query.page}
-              total={page?.total ?? 0}
-              disabled={!search.enabled || loading || !!error}
-              onChange={search.changePage}
-            />
-          </>
-        )}
-      />
+            </>
+          )}
+        />
+      </Tooltip>
       {!compactEntry && !props.disabled && (
         <Button type="link" onClick={() => setCreating(true)}>
           {t.newItem}

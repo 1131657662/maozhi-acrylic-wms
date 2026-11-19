@@ -4,8 +4,9 @@ import { CopyOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { masterDataKeys } from '../master-data/keys';
 import { useMasterItem } from '../master-data/use-master-item';
-import { Button, Form, Popconfirm } from 'antd';
+import { Form, Popconfirm } from 'antd';
 import { tonnesToGrams } from '../../lib/weight-input';
+import { HintIconButton } from '../../components/HintIconButton';
 import { MasterSelect } from '../master-data/select';
 import { receiptEditorCopy as text } from './editor-copy';
 
@@ -141,7 +142,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                   }}
                 />
                 <div role="cell" className="receipt-actions">
-                  <Button type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines} title={text.copyRow(index)}
+                  <HintIconButton type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines}
                     aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />
                   <Popconfirm
                     title={text.confirmRemoval(index)}
@@ -152,7 +153,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                       if (!busy && count > 1) actions.remove(index);
                     }}
                   >
-                    <Button type="text" className="receipt-delete" icon={<DeleteOutlined />} disabled={busy || count <= 1} title={text.remove(index)} aria-label={text.remove(index)} />
+                    <HintIconButton type="text" className="receipt-delete" icon={<DeleteOutlined />} disabled={busy || count <= 1} aria-label={text.remove(index)} />
                   </Popconfirm>
                 </div>
               </div>

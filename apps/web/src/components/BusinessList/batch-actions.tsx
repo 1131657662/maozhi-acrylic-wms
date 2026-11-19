@@ -86,8 +86,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
     >
       {visible ? (
         <Space size="small">
-          <Tooltip title={excluded.map((row) => `${row.number}：${row.reason}`).join('；')}>
-            <span role="status">
+          <Tooltip trigger={['hover', 'focus']} title={excluded.map((row) => `${row.number}：${row.reason}`).join('；')}>
+            <span role="status" tabIndex={excluded.length ? 0 : undefined}>
               {batchText.counts(rows.length, excluded.length)}
               {excluded.length > 0 && excluded.every((row) => row.reason === batchText.history)
                 ? `（${batchText.history}）`
@@ -97,8 +97,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
           <Button type="link" onClick={onClear}>
             清空选择
           </Button>
-          <Tooltip title={!rows.length ? batchText.none : undefined}>
-            <span>
+          <Tooltip trigger={['hover', 'focus']} title={!rows.length ? batchText.none : undefined}>
+            <span tabIndex={!rows.length ? 0 : undefined}>
               <Button danger disabled={!rows.length || refreshing} onClick={() => void openModal()}>
                 批量撤销
               </Button>
