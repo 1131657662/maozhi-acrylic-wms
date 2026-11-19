@@ -37,3 +37,24 @@
 | `npm run check:design-tokens` | 0 | 扫描 444 个 Web 文件，既有 10 项，新增 0 项。[检查日志](../.local/evidence/layout-c-inbound/tokens-final.log) |
 
 最终构建后，在原预览克隆与原登录态上按相同条件重拍两张改后图，未提交表单。四张图片的 SHA-256 均与各自同名 JSON 一致，两张改前图与开工时的哈希一致。截图、浏览器登录态、原始日志均留在 `.local/`，不进 Git。
+
+## B-01：建单请求未结束时禁止删除明细
+
+返工基线：`codex/layout-c-inbound-pilot@2fdf452`，开工时工作区干净，`master@39c4f47`，最高迁移 `029`。原删除按钮在多行时显式传入 `disabled=false`，覆盖了表单的禁用状态。修复仅让多行继承表单状态；最后一行仍强制禁用。没有改变建单或确认入账的业务行为。
+
+| 核对点 | 隔离 E2E 实测 |
+|---|---|
+| 空闲时删行 | 从两行删除第二行，剩一行且不能再删；重新添加明细后可继续填写。 |
+| 首次 POST 已发出、响应未释放 | 真实测试 API 已返回建单 ID，浏览器响应由用例暂缓，不使用固定等待。商品 `ACR-032`（3 包／0.4321 吨）与 `SRC-ERP-A`（5 包／1.2345 吨）共 2 行、8 包、1.6666 吨。**同一断言**要求 2 个删除按钮均禁用：修前实际 0 个，修后 2 个。 |
+| 模拟响应丢失，再原样重试 | 释放响应并模拟连接中断后，两行商品、数量、重量和合计均保留，两个删除按钮及两行数量、重量输入恢复可用。未编辑重试前后共 2 次 POST，幂等键非空且相同，原始请求正文完全一致；最终打开首次建单 ID 的详情。 |
+
+定向命令：`npx --no-install playwright test tests/e2e/retry-numbering.spec.ts --workers=1`。两次仅附加 `--output` 分开存放运行产物；用例与断言相同。仅使用测试框架自建随机库，未向预览克隆或开发样本源库发送建单请求。
+
+| 验证 | 通过数 | 退出码 | 日志 |
+|---|---:|---:|---|
+| 修前定向 Playwright | 0/1 | 1 | [失败断言：预期 2，实际 0](../.local/evidence/layout-c-inbound/b01-red.log) |
+| 修后定向 Playwright | 1/1 | 0 | [提交锁、失败恢复、原样重试](../.local/evidence/layout-c-inbound/b01-green.log) |
+| `npm run build` | 构建通过 | 0 | [构建日志](../.local/evidence/layout-c-inbound/b01-build.log) |
+| `git diff --check` | 无空白错误 | 0 | [差异检查](../.local/evidence/layout-c-inbound/b01-diff-check.log) |
+
+本次为交互修复，沿用本页已有双视口改前、改后四张截图，不重拍；请求期间行为以定向 E2E 为证。

@@ -94,7 +94,7 @@ export function ReceiptLines() {
               <Button
                 type="text"
                 icon={<DeleteOutlined />}
-                disabled={count <= 1}
+                disabled={count <= 1 ? true : undefined}
                 aria-label={text.remove(index)}
                 onClick={() => actions.remove(index)}
               >
