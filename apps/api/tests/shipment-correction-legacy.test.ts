@@ -1,3 +1,4 @@
+import { rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -55,14 +56,7 @@ for (const replenish of [false, true])
         for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
           await c.db.run(`UPDATE ${table} SET search_text=NULL`);
         await c.web.post('/api/v1/auth/logout').expect(200);
-        await migrateDown(c.db); // Remove empty 028 before the previous migration boundary.
-        await migrateDown(c.db); // Remove empty 027 before the previous migration boundary.
-        await migrateDown(c.db); // Remove empty 026 before the previous migration boundary.
-        await migrateDown(c.db); // Remove empty 025 before the previous migration boundary.
-        await migrateDown(c.db); // Remove empty 024 before exercising the 020 migration roundtrip.
-        await migrateDown(c.db); // Remove empty 023 before exercising the 020 migration roundtrip.
-        await migrateDown(c.db); // 022: restore the pre-search-text migration state.
-        await migrateDown(c.db); // Empty 021 before the intended 020 migration.
+        await rewindTo(c.db, '020_correction_shipment_line');
         await migrateDown(c.db);
         await migrateUp(c.db);
         await c.web

@@ -1,3 +1,4 @@
+import { rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -55,13 +56,7 @@ test('023 正数CHECK、父版本FK、操作号唯一约束与不可变触发器
 test('023 非空 down 在任何DDL及迁移状态改变之前拒绝', async () => {
   const c = await catalogFixture();
   try {
-    await migrateDown(c.db);
-    await migrateDown(c.db); // Remove empty 029 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 028 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 027 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 026 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 025 before the previous migration boundary.
-    await migrateDown(c.db); // Remove empty 024 before checking the 023 evidence guard.
+    await rewindTo(c.db, '023_catalog_candidate_abandons');
     const v = (await upload(c.db, '')).version!;
     await abandonCandidate(c.db, { versionId: v.versionId, key: randomUUID(), reason: '保留证据', actor });
     const before = await c.db.all('SELECT * FROM catalog_candidate_abandons'),

@@ -19,7 +19,7 @@ function evidence(name: string, value: unknown) {
 async function prepare(page: Page) {
   await fillReceipt(page);
   const memo = `B防重复-${randomUUID()}`;
-  await page.getByLabel('备注', { exact: true }).fill(memo);
+  await page.getByLabel('单据备注（选填）', { exact: true }).fill(memo);
   return memo;
 }
 test('B 提交：同一轮连点 10 次只创建一单，提交中禁用', async ({ page }) => {

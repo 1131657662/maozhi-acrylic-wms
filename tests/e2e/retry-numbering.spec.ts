@@ -39,10 +39,9 @@ async function expectTwoLines(page: Page) {
   await expect(tonnes.nth(0)).toHaveValue('0.4321');
   await expect(packages.nth(1)).toHaveValue('5');
   await expect(tonnes.nth(1)).toHaveValue('1.2345');
-  for (const scope of [page.getByRole('table', { name: '商品明细' }), page.locator('.receipt-submit')]) {
-    await expect(scope.getByText('8 包', { exact: true })).toBeVisible();
-    await expect(scope.getByText('1.6666 吨', { exact: true })).toBeVisible();
-  }
+  await expect(page.locator('.receipt-totals')).toHaveCount(1);
+  await expect(page.locator('.receipt-submit').getByText('8 包', { exact: true })).toBeVisible();
+  await expect(page.locator('.receipt-submit').getByText('1.6666 吨', { exact: true })).toBeVisible();
 }
 test('B1a 创建入库已成功但响应丢失，同表单重试使用原键和正文', async ({ page }) => {
   await login(page);
