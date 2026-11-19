@@ -115,11 +115,17 @@ Ant Design Typography 的次级文本使用别名 `colorTextDescription`，其�
 |---|---|
 | 行高 | 标准 44px，紧凑 36px |
 | 表头 | 12px 次要色，不换行 |
-| 单元格 | 14px，超出省略 + tooltip |
+| 单元格 | 14px；全文仅在实际省略时用 antd Tooltip 展示，未省略时不弹出 |
 | 数字列 | 右对齐、等宽 |
 | 操作列 | 右固定，最多 3 个入口 |
 | 空态 | 插画或图标 + 一句说明 + 一个动作 |
 | 加载 | 表内骨架，不整页白屏 |
+
+### 悬浮提示
+
+- 业务说明、操作名称和禁用原因用 antd `Tooltip`，同时支持 `hover`、`focus`；内容不依赖文本是否截断。禁用控件保持禁用，由可聚焦的外层说明原因。图标按钮的可访问名称与提示文案一致。
+- 截断全文不是业务说明。共享文本列使用 `ellipsis: { showTitle: false }`，由 `Typography.Text` 的 `ellipsis={{ tooltip }}` 判断是否实际溢出；宽度恢复后，未省略的文本不弹提示。链接仍可导航，状态及业务原因不变成纯文本。
+- `Card`、`Modal`、`Alert`、`Popconfirm` 等组件的可见标题或确认问题保留。原生元素的 `title` 不作提示；唯一语义例外为 `iframe` 的无障碍名称。用 `npm run check:hover-tooltip` 检查应用 TSX；组件透传和第三方生成的属性另以实际 DOM 核验。
 
 ## 6.1 图表
 
