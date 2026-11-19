@@ -6,7 +6,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
-import { postPreparedInventory } from '../inventory/posting.ts';
+import { postInboundLines, postPreparedInventory } from '../inventory/posting.ts';
 import { prepareCorrection } from './prepare.ts';
 import { readCorrection } from './read.ts';
 import { settleCorrectedOutbound } from './settle-outbound.ts';
@@ -69,7 +69,18 @@ async function execute(db: Database, command: Command) {
   const prepared = await prepareCorrection(db, command, command.input);
   const { id, operation } = await saveHeader(db, command, prepared);
   await saveLines(db, { kind: command.kind, correctionId: id }, prepared.lines);
-  await postPreparedInventory(db, { operation, warehouse: prepared.warehouse, changes: prepared.posted });
+  if (command.kind === 'inbound') {
+    await postInboundLines(db, {
+      operation,
+      warehouse: prepared.warehouse,
+      changes: prepared.lines.map((line) => ({
+        productCode: line.productCode,
+        sourceLineId: line.originalLineId,
+        packagesDelta: line.delta.packages,
+        weightDeltaGrams: line.delta.weightGrams,
+      })),
+    });
+  } else await postPreparedInventory(db, { operation, warehouse: prepared.warehouse, changes: prepared.posted });
   const table = command.kind === 'inbound' ? 'inbound_receipts' : 'outbound_orders';
   const version = command.kind === 'outbound' ? ',revision=revision+1' : '';
   await db.run(`UPDATE ${table} SET correction_revision=correction_revision+1${version} WHERE id=?`, [command.id]);

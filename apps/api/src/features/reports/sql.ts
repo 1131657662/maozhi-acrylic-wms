@@ -16,7 +16,8 @@ export const balanceFields = `s.id,s.warehouse_code AS warehouseCode,w.name AS w
   s.packages_delta,s.tonnes_delta,s.packages_before,s.packages_after,s.tonnes_before,s.tonnes_after,
   s.operation_id,o.operation_type,o.reason,o.actor,c.original_operation_id AS originalOperationId,
   sc.inbound_receipt_id AS correctionInboundId,sc.outbound_order_id AS correctionOutboundId,
-  COALESCE(co.packages,0) AS correctionOffsetPackages,COALESCE(co.tonnes,0) AS correctionOffsetTonnes,
+  COALESCE(IF(s.source_line_id IS NULL,co.packages,coline.packages),0) AS correctionOffsetPackages,
+  COALESCE(IF(s.source_line_id IS NULL,co.tonnes,coline.tonnes),0) AS correctionOffsetTonnes,
   ${postedLocal} AS reportLocalTime`;
 export const ledgerFields = `${balanceFields},
   COALESCE(i.receipt_no,hi.receipt_no,b.order_no,hb.order_no,s.source_order_no,'') AS orderNo,
@@ -39,7 +40,12 @@ export const balanceFrom = `FROM stock_journal s
     SUM(CASE WHEN h.inbound_receipt_id IS NOT NULL THEN -l.tonnes_delta ELSE l.tonnes_delta END) AS tonnes
     FROM document_corrections h JOIN document_correction_lines l ON l.correction_id=h.id
     WHERE h.offset_operation_id IS NOT NULL GROUP BY h.offset_operation_id,l.product_code
-  ) co ON co.offset_operation_id=o.id AND co.product_code=s.product_code`;
+  ) co ON co.offset_operation_id=o.id AND co.product_code=s.product_code
+  LEFT JOIN (SELECT h.offset_operation_id,l.original_line_id,
+    -SUM(l.packages_delta) AS packages,-SUM(l.tonnes_delta) AS tonnes
+    FROM document_corrections h JOIN document_correction_lines l ON l.correction_id=h.id
+    WHERE h.inbound_receipt_id IS NOT NULL AND h.offset_operation_id IS NOT NULL GROUP BY h.offset_operation_id,l.original_line_id
+  ) coline ON coline.offset_operation_id=o.id AND coline.original_line_id=s.source_line_id`;
 export const ledgerFrom = `${balanceFrom}
   LEFT JOIN inbound_receipts i ON i.id=COALESCE(s.inbound_receipt_id,sc.inbound_receipt_id)
   LEFT JOIN inbound_receipts hi ON hi.receipt_no=s.source_order_no AND s.source_id IS NOT NULL AND s.source_business_type='inbound'

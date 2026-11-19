@@ -3,6 +3,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
 import type { LifecycleDocument } from './document.ts';
 import { correctedReversalRows } from '../corrections/reversal.ts';
+import { inboundReversalProof } from './inbound-proof.ts';
 import { shipmentReversalRows } from './shipment-proof.ts';
 
 const incomplete = {
@@ -117,6 +118,7 @@ export async function reversalProof(db: Database, doc: LifecycleDocument) {
     `SELECT id FROM stock_journal WHERE ${journalRef}=? AND (operation_id IS NULL OR operation_id<>?) LIMIT 1`,
     [doc.id, originalOperationId],
   );
+  if (doc.kind === 'inbound' && !unrelated) return inboundReversalProof(db, doc, originalOperationId);
   if (!matches(doc, rows) || unrelated || rows.some((r) => r[journalRef] !== doc.id))
     return { originalOperationId, lines, blockers: [incomplete] };
   return inspectRows(db, doc, { originalOperationId, rows });

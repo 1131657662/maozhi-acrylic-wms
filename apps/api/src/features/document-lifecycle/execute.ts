@@ -10,7 +10,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
-import { postInventory } from '../inventory/posting.ts';
+import { postInventory, postInboundLines } from '../inventory/posting.ts';
 import { documentTables, lockDocument, type DocumentTarget } from './document.ts';
 import { lifecyclePreview } from './preview.ts';
 
@@ -29,6 +29,24 @@ async function compensate(db: Database, command: CloseCommand, before: Lifecycle
     command.input.reason,
     command.actor,
   );
+  if (command.kind === 'inbound') {
+    const rows = await db.all('SELECT id,source_line_id FROM stock_journal WHERE operation_id=?', [
+      before.originalOperationId,
+    ]);
+    const refs = new Map(rows.map((row) => [Number(row.id), String(row.source_line_id)]));
+    await postInboundLines(db, {
+      operation,
+      warehouse: before.lines[0]!.warehouseCode,
+      changes: before.lines.map((line) => ({
+        sourceLineId: refs.get(line.journalId)!,
+        productCode: line.productCode,
+        packagesDelta: line.packagesDelta,
+        weightDeltaGrams: line.weightDeltaGrams,
+        expected: { packages: line.packagesBefore, weightGrams: line.weightBeforeGrams },
+      })),
+    });
+    return operation.id;
+  }
   await postInventory(
     db,
     operation,

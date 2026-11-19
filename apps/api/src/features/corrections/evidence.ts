@@ -17,10 +17,37 @@ export async function assertOriginalEvidence(
   db: Database,
   target: CorrectionTarget,
   original: { operationId: string; warehouse: string; summary: CorrectionSummary },
+  requested?: string[],
 ) {
   const sign = target.kind === 'inbound' ? 1 : -1;
   const rows = await db.all('SELECT * FROM stock_journal WHERE operation_id=?', [original.operationId]);
-  const ref = target.kind === 'inbound' ? 'inbound_receipt_id' : 'order_id';
+  if (target.kind === 'inbound') {
+    const selected = original.summary.lines.filter((line) => !requested || requested.includes(line.originalLineId));
+    const valid = selected.every((line) => {
+      const linked = rows.filter((row) => row.source_line_id === line.originalLineId);
+      const row = linked[0];
+      return (
+        linked.length === 1 &&
+        row &&
+        row.inbound_receipt_id === target.id &&
+        row.order_id == null &&
+        row.product_code === line.productCode &&
+        row.warehouse_code === original.warehouse &&
+        row.source_del_flag === 0 &&
+        row.correction_id == null &&
+        balanced(row) &&
+        Number(row.packages_delta) === line.original.packages &&
+        decimalToGrams(row.tonnes_delta) === line.original.weightGrams
+      );
+    });
+    ensure(
+      valid && (requested || rows.length === selected.length),
+      'ORIGINAL_EVIDENCE_MISSING',
+      '缺少可核验的原明细行流水',
+    );
+    return;
+  }
+  const ref = 'order_id';
   ensure(
     rows.length ===
       grouped(original.summary.lines.map((l) => ({ productCode: l.productCode, ...l.original }))).length &&
@@ -46,6 +73,7 @@ export async function assertPriorCorrectionEvidence(
   db: Database,
   target: CorrectionTarget,
   original: { warehouse: string; summary: CorrectionSummary },
+  requested?: string[],
 ) {
   const sign = target.kind === 'inbound' ? 1 : -1;
   const records = original.summary.records;
@@ -55,6 +83,42 @@ export async function assertPriorCorrectionEvidence(
     JOIN inventory_operations o ON o.id=j.operation_id WHERE j.operation_id IN (${records.map(() => '?').join(',')})`,
     records.map((r) => r.operationId),
   );
+  if (target.kind === 'inbound') {
+    const relevant = (lineId: string) => !requested || requested.includes(lineId);
+    const valid = records.every((record) =>
+      record.lines
+        .filter((line) => relevant(line.originalLineId))
+        .every((line) => {
+          const linked = rows.filter(
+            (row) => row.operation_id === record.operationId && row.source_line_id === line.originalLineId,
+          );
+          const row = linked[0];
+          return (
+            linked.length === 1 &&
+            row &&
+            row.correction_id === record.id &&
+            row.operation_type === 'stock.correct' &&
+            row.target_id === record.id &&
+            row.product_code === line.productCode &&
+            row.warehouse_code === original.warehouse &&
+            row.source_del_flag === 0 &&
+            balanced(row) &&
+            Number(row.packages_delta) === line.delta.packages &&
+            decimalToGrams(row.tonnes_delta) === line.delta.weightGrams
+          );
+        }),
+    );
+    const expected = records.reduce(
+      (sum, record) => sum + record.lines.filter((line) => relevant(line.originalLineId)).length,
+      0,
+    );
+    ensure(
+      valid && rows.filter((row) => relevant(String(row.source_line_id))).length === expected,
+      'CORRECTION_EVIDENCE_INVALID',
+      '前序更正明细流水不一致',
+    );
+    return;
+  }
   ensure(
     rows.length ===
       records.reduce(

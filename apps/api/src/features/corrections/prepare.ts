@@ -8,7 +8,7 @@ import { correctionLines } from './attribution.ts';
 import { originalShipmentEvidence } from './shipment-evidence.ts';
 import { assertOriginalEvidence, assertPriorCorrectionEvidence } from './evidence.ts';
 
-async function document(db: Database, target: CorrectionTarget) {
+async function document(db: Database, target: CorrectionTarget, input: CorrectionInput) {
   const table = target.kind === 'inbound' ? 'inbound_receipts' : 'outbound_orders';
   const raw = await db.get(`SELECT * FROM ${table} WHERE id=? FOR UPDATE`, [target.id]);
   ensure(raw, 'NOT_FOUND', '原单不存在');
@@ -47,8 +47,9 @@ async function document(db: Database, target: CorrectionTarget) {
     'ORIGINAL_EVIDENCE_MISSING',
     '原单入账操作引用不一致，不能更正',
   );
-  if (!shipment) await assertOriginalEvidence(db, target, evidence);
-  await assertPriorCorrectionEvidence(db, target, evidence);
+  const requested = input.lines.map((line) => line.originalLineId);
+  if (!shipment) await assertOriginalEvidence(db, target, evidence, requested);
+  await assertPriorCorrectionEvidence(db, target, evidence, requested);
   return {
     warehouse: data.warehouseCode,
     summary: data.corrections,
@@ -60,7 +61,7 @@ async function document(db: Database, target: CorrectionTarget) {
   };
 }
 export async function prepareCorrection(db: Database, target: CorrectionTarget, input: CorrectionInput) {
-  const original = await document(db, target);
+  const original = await document(db, target, input);
   ensure(
     original.summary.revision === input.expectedCorrectionRevision &&
       (original.summary.latest?.id ?? null) === input.previousCorrectionId,
@@ -70,6 +71,7 @@ export async function prepareCorrection(db: Database, target: CorrectionTarget, 
   const lines = await correctionLines(db, target, { summary: original.summary, input });
   if (!lines.length) throw new AppError('CORRECTION_NO_CHANGE', '包数和吨数均未变化', 422);
   const sign = target.kind === 'inbound' ? 1 : -1;
+  if (target.kind === 'inbound') return { ...original, lines, posted: [] };
   const posted = await prepareInventory(
     db,
     original.warehouse,

@@ -10,6 +10,7 @@ export interface StockChange {
   productCode: string;
   packagesDelta: number;
   weightDeltaGrams: number;
+  sourceLineId?: string;
   expected?: StockBalance;
 }
 export interface PostedChange extends StockChange {
@@ -63,8 +64,8 @@ async function writeChange(db: Database, operation: InventoryOperation, warehous
   );
   await db.run(
     `INSERT INTO stock_journal(operation_id,order_id,inbound_receipt_id,warehouse_code,product_code,
-    packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,correction_id,created_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
+    packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,correction_id,source_line_id,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
     [
       operation.id,
       operation.type.startsWith('outbound.') ? operation.targetId : null,
@@ -78,8 +79,20 @@ async function writeChange(db: Database, operation: InventoryOperation, warehous
       gramsToDecimal(change.before.weightGrams),
       gramsToDecimal(change.after.weightGrams),
       operation.type === 'stock.correct' ? operation.targetId : null,
+      change.sourceLineId ?? null,
     ],
   );
+}
+export async function postInboundLines(
+  db: Database,
+  input: { operation: InventoryOperation; warehouse: string; changes: StockChange[] },
+) {
+  await assertWarehouseOpen(db, input.warehouse);
+  await activeMaster(db, 'warehouses', input.warehouse);
+  for (const change of input.changes) {
+    const balance = await balances(db, input.warehouse, change);
+    await writeChange(db, input.operation, input.warehouse, { ...change, ...balance });
+  }
 }
 // Caller owns the transaction and has acquired lockInventoryWriter before any document locks.
 export async function prepareInventory(
