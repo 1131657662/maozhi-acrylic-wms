@@ -81,7 +81,7 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
   return (
     <PageContainer
       className="receipt-editor"
-      style={createDesignCssVariables(token) as CSSProperties}
+      style={{ ...createDesignCssVariables(token), '--receipt-shadow': token.boxShadowTertiary } as CSSProperties}
       title={
         <h1>
           <InboxOutlined />
@@ -112,10 +112,12 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
           onFinish={(values) => lock.run(() => submit(values))}
         >
           {create.error && <RequestError error={create.error} retry={() => form.submit()} />}
-          <ReceiptFields busy={busy} onReset={() => { form.resetFields(); draft.change(); }} />
+          <ReceiptFields />
           <ReceiptLines busy={busy} />
           <ReceiptFooter
             busy={busy}
+            resetPrompt={template ? text.resetTemplatePrompt : text.resetPrompt}
+            onReset={() => { form.resetFields(); draft.change(); }}
             submitLabel={lock.text(text.submit)}
             onCancel={() => navigate('/inbound')}
           />

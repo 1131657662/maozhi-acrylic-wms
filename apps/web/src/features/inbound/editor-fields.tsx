@@ -1,7 +1,7 @@
-import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { ProForm, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundBillTypeOptions } from '@wms/contracts';
-import { Button, Form, Popconfirm, Typography, type FormInstance } from 'antd';
+import { Form, Typography, type FormInstance } from 'antd';
 import dayjs from 'dayjs';
 import { BusinessDateField } from '../business-date/field';
 import { numberingKeys } from '../document-numbering/queries';
@@ -19,34 +19,28 @@ export function ReceiptNumberPreview({ form }: { form: FormInstance }) {
   return <strong>{text.candidate(rule.preview)}</strong>;
 }
 
-export function ReceiptFields({ onReset, busy }: { onReset: () => void; busy: boolean }) {
+export function ReceiptFields() {
+  const memo = Form.useWatch<string>('memo') ?? '';
   return (
     <section className="receipt-section">
-      <div className="receipt-card-title"><h2>{text.info}</h2>
-        <Popconfirm disabled={busy} title={text.resetPrompt} okText={text.confirmReset} cancelText={text.cancel}
-          onConfirm={() => { if (!busy) onReset(); }}><Button type="text" disabled={busy}>{text.reset}</Button></Popconfirm>
-      </div>
+      <h2>{text.info}</h2>
       <section className="receipt-group">
         <h3>{text.basic}</h3>
-        <div className="receipt-fields">
-          <BusinessDateField />
+        <div className="receipt-fields receipt-basic">
+          <BusinessDateField compact />
           <ProFormSelect
             name="billType"
             label={documentExtraCopy.billType}
             options={[...inboundBillTypeOptions]}
             rules={[{ required: true }]}
           />
-            <ProFormText
-              name="memo"
-              label={text.memo}
-              fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo }}
-            />
+
         </div>
       </section>
       <section className="receipt-group">
         <h3>{text.party}</h3>
         <div className="receipt-fields">
-          <PartyFields partyType="supplier" placeholder={text.searchMaster} />
+          <PartyFields awaitingContact={text.awaitingContact} partyType="supplier" placeholder={text.searchMaster} />
           <ProForm.Item name="warehouseCode" label={text.warehouse} rules={[{ required: true }]}>
             <MasterSelect catalog="warehouses" placeholder={text.searchMaster} />
           </ProForm.Item>
@@ -58,12 +52,14 @@ export function ReceiptFields({ onReset, busy }: { onReset: () => void; busy: bo
           <InboundVehicleField />
           <ProFormText
             name="containerNo"
-            label={documentExtraCopy.containerNo}
+            label={text.container}
             placeholder={text.containerHint}
             fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.containerNo }}
           />
+          <ProFormText name="deliveryNo" label={text.deliveryNo} placeholder={text.optional} fieldProps={{ maxLength: 100 }} />
         </div>
       </section>
+      <ProFormTextArea name="memo" label={text.memo} fieldProps={{ rows: 2, maxLength: DOCUMENT_EXTRA_LIMITS.memo, showCount: memo.length >= DOCUMENT_EXTRA_LIMITS.memo * 0.9 }} />
     </section>
   );
 }

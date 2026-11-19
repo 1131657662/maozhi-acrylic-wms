@@ -8,7 +8,6 @@ import { Button, Form, Popconfirm } from 'antd';
 import { tonnesToGrams } from '../../lib/weight-input';
 import { MasterSelect } from '../master-data/select';
 import { receiptEditorCopy as text } from './editor-copy';
-import { ReceiptTotals } from './editor-footer';
 
 export interface ReceiptLine {
   productCode?: string;
@@ -26,7 +25,11 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   const client = useQueryClient();
   return (
     <>
-      <div role="cell">
+      <div role="cell" onKeyDownCapture={(event) => {
+        if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLInputElement)) return;
+        event.preventDefault();
+        form.scrollToField(['lines', index, 'packages'], { focus: true, block: 'nearest' });
+      }}>
         <ProForm.Item
           name="productCode"
           label={text.product}
@@ -36,7 +39,8 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
             {
               validator: async (_, code) => {
                 if (!code) return;
-                const item = await client.fetchQuery(masterDataKeys.detail('products', code));
+                const query = { ...masterDataKeys.detail('products', code), networkMode: 'always' as const, retry: false };
+                const item = navigator.onLine ? await client.fetchQuery(query) : await client.ensureQueryData(query);
                 if (!item.active) throw new Error(text.inactiveProduct);
               },
             },
@@ -48,6 +52,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
       <div role="cell">
         <ProFormDigit
           name="packages"
+          placeholder={text.piecesHint}
           label={text.packages}
           rules={[
             { required: true, message: text.enterPackages },
@@ -64,6 +69,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
       <div role="cell">
         <ProFormDigit
           name="weightTonnes"
+          placeholder="0.0000"
           label={text.tonnes}
           rules={[
             { required: true, message: text.enterTonnes },
@@ -80,6 +86,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
       <div role="cell">
         <ProFormText
           name="memo"
+          placeholder={text.optional}
           label={documentExtraCopy.lineMemo}
           fieldProps={{
             maxLength: DOCUMENT_EXTRA_LIMITS.memo,
@@ -122,7 +129,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
           >
             {(_field, index, actions, count) => (
               <div className="receipt-columns receipt-line" role="row">
-                <span role="rowheader">{text.row(index)}</span>
+                <span role="rowheader">{index + 1}</span>
                 <LineFields
                   index={index}
                   onAdd={() => {
@@ -151,7 +158,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
               </div>
             )}
           </ProFormList>
-          <ReceiptTotals />
+
         </div>
       </div>
     </section>

@@ -8,7 +8,7 @@ import { contactKeys } from './contact-keys';
 import { ContactDrawer } from './contact-drawer';
 import { MasterSelect } from './select';
 import { masterCopy as t } from './copy';
-export function PartyFields({ partyType, placeholder }: { partyType: PartyOwner['partyType']; placeholder?: string }) {
+export function PartyFields({ partyType, placeholder, awaitingContact }: { partyType: PartyOwner['partyType']; placeholder?: string; awaitingContact?: string }) {
   const form = Form.useFormInstance(),
     field = partyType === 'customer' ? 'customerCode' : 'supplierCode';
   const code = Form.useWatch<string | undefined>(field, form);
@@ -21,6 +21,9 @@ export function PartyFields({ partyType, placeholder }: { partyType: PartyOwner[
           onChange={() => form.setFieldValue('contactId', undefined)}
         />
       </ProForm.Item>
+      {!code && awaitingContact && <ProForm.Item label={t.deliverer}>
+        <Select disabled placeholder={awaitingContact} aria-label={t.deliverer} />
+      </ProForm.Item>}
       {code && (
         <ProForm.Item name="contactId" label={partyType === 'customer' ? t.receiver : t.deliverer}>
           <ContactPicker key={`${partyType}:${code}`} owner={{ partyType, partyCode: code }} />
