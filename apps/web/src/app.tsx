@@ -18,6 +18,7 @@ import { RepeatKeyGuard } from './components/form-protection/RepeatKeyGuard';
 import { workbenchKeys } from './features/workbench/keys';
 import { analysisKeys } from './features/analysis/queries';
 import { MessageMenuLabel } from './features/messages/menu-label';
+import { T1_THEME_TOKENS } from './theme/design-tokens';
 
 const client = new QueryClient({
   mutationCache: new MutationCache({
@@ -46,11 +47,11 @@ export function rootContainer(container: ReactNode) {
         <ConfigProvider
           locale={zhCN}
           theme={{
+            cssVar: { prefix: 'wms', key: 't1-theme' },
             token: {
-              colorPrimary: '#105957',
+              ...T1_THEME_TOKENS,
               borderRadius: 8,
               fontFamily: 'Inter, Microsoft YaHei, sans-serif',
-              colorBgLayout: '#f3f6f5',
             },
           }}
         >

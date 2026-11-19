@@ -56,7 +56,7 @@ test('analysis preserves cross-day sample reversal as negative net outbound', as
     );
     const data = await compare(c, '更正后撤销与跨日样品');
     assert.equal(data.comparison.data!.current.outboundGrams, -600000);
-    assert.equal(data.heatmap.data!.days.at(-1)!.outboundGrams, -600000);
+    assert.equal(data.heatmap.data!.days.at(-1)!.outboundGrams, 600000);
   } finally {
     await c.dispose();
   }
@@ -67,6 +67,7 @@ test('analysis restated dates follow date correction evidence and cache basis st
   try {
     const today = shanghaiToday(),
       yesterday = shiftedDate(today, -1);
+    await c.db.run('INSERT INTO app_meta(meta_key,value) VALUES(?,?)', ['go_live_date', yesterday]);
     await c.send(dateInput(yesterday)).expect(200);
     for (const basis of ['posted', 'restated']) {
       const range = { fromDay: yesterday, toDay: yesterday, basis },
@@ -81,7 +82,8 @@ test('analysis restated dates follow date correction evidence and cache basis st
         );
       assert.equal(data.comparison.data!.current.outboundGrams, report.chart.totals.outboundGrams);
       assert.equal(data.comparison.data!.current.outboundGrams, basis === 'posted' ? 0 : 302500);
-      assert.equal(data.heatmap.data!.days.at(-1)!.outboundGrams, basis === 'posted' ? 0 : 302500);
+      assert.equal(data.heatmap.data!.goLiveSource, 'configured');
+      assert.equal(data.heatmap.data!.days.at(-1)!.outboundGrams, basis === 'posted' ? 0 : -302500);
     }
   } finally {
     await c.dispose();

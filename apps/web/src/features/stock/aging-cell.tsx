@@ -1,6 +1,7 @@
 import { WarningOutlined } from '@ant-design/icons';
 import { theme, Tooltip } from 'antd';
 import { tonnes, type StockAging } from '@wms/contracts';
+import { chartTheme } from '../reports/chart-theme';
 import { stockPageCopy } from './stock-copy';
 
 function AgingDetails({ agingBuckets, unagingGrams }: StockAging) {
@@ -21,13 +22,7 @@ function AgingDetails({ agingBuckets, unagingGrams }: StockAging) {
 
 export function StockAgingCell(props: StockAging) {
   const { token } = theme.useToken();
-  const colors = [
-    token.colorSuccess,
-    token.colorPrimary,
-    token.colorWarning,
-    token.colorWarningActive,
-    token.colorError,
-  ];
+  const colors = chartTheme(token).ages;
   const aged = props.agingBuckets.reduce((sum, grams) => sum + grams, 0);
   return (
     <Tooltip title={<AgingDetails {...props} />} trigger={['hover', 'focus']}>

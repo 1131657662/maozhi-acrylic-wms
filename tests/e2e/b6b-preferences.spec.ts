@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import type { ListPreferenceColumns } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -11,8 +12,26 @@ async function openList(page: Page) {
   await page.goto(url);
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(50);
 }
-async function savedColumns(page: Page) {
+async function savedColumns(page: Page): Promise<ListPreferenceColumns> {
   return (await (await page.request.get(endpoint)).json()).data.columns;
+}
+async function savedHeaderOrder(page: Page, headerKeys: string[]) {
+  const columns = await savedColumns(page);
+  const ranked = [];
+  for (const key of headerKeys) {
+    const column = columns[key];
+    if (!column) return { missing: key };
+    if (column.show === false) return { hidden: key };
+    if (column.order === undefined) return { missingOrder: key };
+    const group = column.fixed === 'left' ? 0 : column.fixed === 'right' ? 2 : 1;
+    ranked.push({ key, group, order: column.order });
+  }
+  ranked.sort((left, right) => left.group - right.group || left.order - right.order);
+  const tied = ranked.find(
+    (column, index) => column.group === ranked[index - 1]?.group && column.order === ranked[index - 1]?.order,
+  );
+  if (tied) return { ambiguousOrder: tied.key };
+  return ranked.map((column) => column.key);
 }
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -34,9 +53,7 @@ test('B6b 服务端列偏好：拖宽/显隐/顺序，清缓存与新浏览器�
   await expect.poll(async () => (await savedColumns(page)).receiptNo?.width).toBe(320);
   await expect.poll(async () => (await savedColumns(page)).productModels?.show).toBe(true);
   const saved = await columnMetrics(page, 'inbound');
-  await expect
-    .poll(async () => (await savedColumns(page)).weightGrams?.order)
-    .toBeGreaterThan((await savedColumns(page)).packages.order);
+  await expect.poll(() => savedHeaderOrder(page, saved.order)).toEqual(saved.order);
   await page.reload();
   await expect.poll(async () => (await columnMetrics(page, 'inbound')).widths).toEqual(saved.widths);
   expect((await columnMetrics(page, 'inbound')).order).toEqual(saved.order);
@@ -52,7 +69,7 @@ test('B6b 服务端列偏好：拖宽/显隐/顺序，清缓存与新浏览器�
     const other = await fresh.newPage();
     await other.goto('http://127.0.0.1:5174' + url);
     await expect.poll(async () => (await columnMetrics(other, 'inbound')).widths).toEqual(saved.widths);
-    expect((await columnMetrics(other, 'inbound')).order).toEqual(saved.order);
+    await expect.poll(async () => (await columnMetrics(other, 'inbound')).order).toEqual(saved.order);
   } finally {
     await fresh.close();
   }

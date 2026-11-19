@@ -29,8 +29,8 @@ export function monthlyOption(chart: ReportMonthlyChart, token: GlobalToken): Ch
       {
         name: copy.net,
         type: 'line',
-        itemStyle: { color: colors.net },
-        lineStyle: { color: colors.net },
+        itemStyle: { color: colors.otherSeries[0] },
+        lineStyle: { color: colors.otherSeries[0] },
         data: chart.points.map((point) => tons(point.netGrams)),
       },
     ],
@@ -48,6 +48,7 @@ export function monthlyOption(chart: ReportMonthlyChart, token: GlobalToken): Ch
 }
 
 export function turnoverOption(chart: ReportTurnoverChart, token: GlobalToken): ChartOption {
+  const colors = chartTheme(token);
   return {
     ...chartBase(token),
     xAxis: { ...chartAxis(token), type: 'category', data: chart.points.map((point) => point.month) },
@@ -57,8 +58,8 @@ export function turnoverOption(chart: ReportTurnoverChart, token: GlobalToken): 
         name: copy.turnoverDays,
         type: 'line',
         connectNulls: false,
-        itemStyle: { color: token.colorPrimary },
-        lineStyle: { color: token.colorPrimary },
+        itemStyle: { color: colors.otherSeries[0] },
+        lineStyle: { color: colors.otherSeries[0] },
         data: chart.points.map((point) => (point.turnoverDays === null ? null : Number(point.turnoverDays))),
       },
     ],
@@ -86,7 +87,7 @@ export function agingOption(chart: ReportAgingChart, token: GlobalToken): ChartO
       name,
       type: 'bar',
       stack: 'stock',
-      itemStyle: { color: [...colors.ages, colors.unaged][index] },
+      itemStyle: { color: index < colors.ages.length ? colors.ages[index] : colors.unaged },
       data: [tons(values[index] ?? null)],
     })),
   };

@@ -1,8 +1,19 @@
 import { ANALYSIS, type AnalysisQuery } from '@wms/contracts';
+import { z } from 'zod';
 import { addExact } from '../reports/arithmetic.ts';
 import { shiftDay } from '../reports/derived-common.ts';
 
 import { aggregateEvents, rank, type Event, type Flow, type AggregationState } from './movement-accumulator.ts';
+
+export function resolveGoLiveDate(configured: unknown, firstPostedDay: string | null) {
+  if (configured != null) {
+    const parsed = z.iso.date().safeParse(configured);
+    return parsed.success
+      ? { date: parsed.data, source: 'configured' as const }
+      : { date: null, source: 'unavailable' as const };
+  }
+  return { date: firstPostedDay, source: firstPostedDay ? ('earliest-movement' as const) : ('unavailable' as const) };
+}
 
 type PeriodMovement = {
   month: string;
@@ -89,13 +100,19 @@ export function movementAggregation(events: Event[], query: AnalysisQuery) {
   };
 }
 
-export function heatmapSeries(movement: ReturnType<typeof movementAggregation>) {
+export function heatmapSeries(
+  movement: ReturnType<typeof movementAggregation>,
+  start: ReturnType<typeof resolveGoLiveDate>,
+) {
   return {
+    goLiveDate: start.date,
+    goLiveSource: start.source,
     days: Array.from({ length: ANALYSIS.heatmapDays }, (_, index) => {
       const day = shiftDay(movement.heatmapStart, index),
         flow = movement.daily.get(day),
-        inboundGrams = movement.missingMovementDay ? null : (flow?.inboundGrams ?? 0),
-        outboundGrams = movement.missingMovementDay ? null : (flow?.outboundGrams ?? 0);
+        verifiable = !movement.missingMovementDay && start.date !== null && day >= start.date,
+        inboundGrams = verifiable ? (flow?.inboundGrams ?? 0) : null,
+        outboundGrams = verifiable ? (flow?.outboundGrams ? -flow.outboundGrams : 0) : null;
       return {
         day,
         inboundGrams,

@@ -36,6 +36,27 @@ test('B7b eight blocks, one shared request, responsive first screen and deferred
   }
   expect(errors).toEqual([]);
 });
+
+test('T1 secondary typography uses solid token colors on workbench and dashboard', async ({ page }) => {
+  for (const route of ['/', '/dashboard?fromDay=2026-04-01&toDay=2026-04-06&basis=posted']) {
+    await page.goto(route);
+    await expect(page.getByTestId(route === '/' ? 'workbench-content' : 'analysis-content')).toBeVisible();
+    const colors = await page.evaluate(() => {
+      const allElements = Array.from(document.querySelectorAll<HTMLElement>('*'));
+      const secondary = allElements
+        .filter((element) => element.classList.contains('ant-typography-secondary'))
+        .map((element) => getComputedStyle(element).color);
+      const alphaDerived = allElements
+        .map((element) => getComputedStyle(element).color.replace(/\s/g, ''))
+        .filter((value) => /^rgba\(0,0,0,0?\.45\)$/i.test(value));
+      return { secondary, alphaDerived };
+    });
+    expect(colors.secondary.length, route).toBeGreaterThan(0);
+    expect(new Set(colors.secondary), route).toEqual(new Set(['rgb(82, 97, 109)']));
+    expect(colors.alphaDerived, route).toEqual([]);
+  }
+});
+
 test('B7b missing and failed data retain reasons; refresh recovers', async ({ page }) => {
   let failed = true;
   await page.route('**/api/v1/web/dashboard', async (route) => {

@@ -5,7 +5,7 @@ import { reportSnapshot } from '../reports/snapshot.ts';
 import { buildProjection } from '../reports/projection.ts';
 import { restatedEventsFromProjection } from '../reports/restated-events.ts';
 import { shanghaiToday } from '../reports/derived-common.ts';
-import { movementAggregation } from './aggregate.ts';
+import { movementAggregation, resolveGoLiveDate } from './aggregate.ts';
 import { durationSummary } from './duration.ts';
 import { movementGroups } from './movement-query.ts';
 import { shiftMonth, projectionQuery, buildDerived } from './derived.ts';
@@ -25,8 +25,9 @@ export async function readAnalysis(db: Database, query: AnalysisQuery): Promise<
   if (grouped.status === 'rejected') throw grouped.reason;
   const projection = projected.value,
     restated = query.basis === 'restated' ? restatedEventsFromProjection(projection) : undefined,
-    movement = movementAggregation(grouped.value, query),
+    movement = movementAggregation(grouped.value.events, query),
+    start = resolveGoLiveDate(grouped.value.configuredDate, grouped.value.firstPostedDay),
     derived = buildDerived(projection, query, restated),
     duration = await durationSummary(db, query, snapshot);
-  return analysisResponse({ query, projection, movement, derived, duration });
+  return analysisResponse({ query, projection, movement, start, derived, duration });
 }

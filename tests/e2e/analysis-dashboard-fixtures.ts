@@ -32,6 +32,8 @@ function initializeChartSamples(data: Analysis) {
   };
   data.tops.data ??= { products: [], customers: [], suppliers: [] };
   data.heatmap.data ??= {
+    goLiveDate: data.heatmap.period.fromDay,
+    goLiveSource: 'configured',
     days: Array.from({ length: 183 }, (_, index) => ({
       day: new Date(end.getTime() - (182 - index) * 86400000).toISOString().slice(0, 10),
       value: 0,
@@ -39,6 +41,8 @@ function initializeChartSamples(data: Analysis) {
       outboundGrams: 0,
     })),
   };
+  data.heatmap.data.goLiveDate = data.heatmap.period.fromDay;
+  data.heatmap.data.goLiveSource = 'configured';
   for (const key of ['monthly', 'comparison', 'tops', 'heatmap'] as const) {
     data[key].verification = 'verified';
     data[key].reason = null;
@@ -81,7 +85,7 @@ function setDashboardChartSamples(data: Analysis) {
   data.tops.reason = null;
   const firstDay = data.heatmap.data.days[0];
   if (!firstDay) throw new Error('Heatmap fixture has no days');
-  data.heatmap.data.days[0] = { ...firstDay, inboundGrams: 1_000_000, outboundGrams: 2_000_000, value: 3_000_000 };
+  data.heatmap.data.days[0] = { ...firstDay, inboundGrams: 5_000_000, outboundGrams: -2_000_000, value: 3_000_000 };
 }
 
 export async function fulfillAnalysisWithCharts(route: Route) {

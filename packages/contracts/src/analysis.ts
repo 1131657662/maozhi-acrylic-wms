@@ -90,7 +90,10 @@ const turnover = z.array(
     reasons: z.array(z.string()),
   }),
 );
+const heatmapGoLiveSource = z.enum(['configured', 'earliest-movement', 'unavailable']);
 const heatmap = z.strictObject({
+  goLiveDate: day.nullable(),
+  goLiveSource: heatmapGoLiveSource,
   days: z
     .array(
       z.strictObject({

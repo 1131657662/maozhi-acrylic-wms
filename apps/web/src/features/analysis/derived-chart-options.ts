@@ -5,9 +5,11 @@ import { chartAxis, chartBase, chartTheme } from '../reports/chart-theme';
 import { chartTonnes } from '../reports/chart-options';
 import { chartCopy as copy } from '../reports/chart-copy';
 import { spacing } from '../../theme/design-tokens';
+import { heatmapSeries } from './heatmap-series';
+import type { HeatmapWindow } from './heatmap-window';
+import { dashboardCopy } from './dashboard-copy';
 
 type TurnoverData = NonNullable<Analysis['turnover']['data']>;
-type HeatmapData = NonNullable<Analysis['heatmap']['data']>;
 type AgingData = NonNullable<Analysis['aging']['data']>;
 
 export function agingOption(data: AgingData, token: GlobalToken): ChartOption {
@@ -28,8 +30,10 @@ export function agingOption(data: AgingData, token: GlobalToken): ChartOption {
       {
         name: copy.distribution,
         type: 'bar',
-        itemStyle: { color: colors.inbound },
-        data: values.map((grams) => (grams === null ? null : grams / 1_000_000)),
+        data: values.map((grams, index) => ({
+          value: grams === null ? null : grams / 1_000_000,
+          itemStyle: { color: index < colors.ages.length ? colors.ages[index] : colors.unaged },
+        })),
       },
     ],
     tooltip: {
@@ -60,8 +64,8 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
         type: 'line',
         yAxisIndex: 0,
         connectNulls: false,
-        itemStyle: { color: colors.inbound },
-        lineStyle: { color: colors.inbound },
+        itemStyle: { color: colors.otherSeries[0] },
+        lineStyle: { color: colors.otherSeries[0] },
         data: data.map((point) => (point.turns === null ? null : Number(point.turns))),
       },
       {
@@ -69,8 +73,8 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
         type: 'line',
         yAxisIndex: 1,
         connectNulls: false,
-        itemStyle: { color: colors.outbound },
-        lineStyle: { color: colors.outbound },
+        itemStyle: { color: colors.otherSeries[1] },
+        lineStyle: { color: colors.otherSeries[1] },
         data: data.map((point) => (point.turnoverDays === null ? null : Number(point.turnoverDays))),
       },
     ],
@@ -87,16 +91,29 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
   };
 }
 
-export function heatmapOption(data: HeatmapData, token: GlobalToken): ChartOption {
-  const colors = chartTheme(token),
-    values = data.days.map((point) => (point.value ?? 0) / 1_000_000),
-    max = Math.max(1, ...values),
-    min = Math.min(0, ...values);
+export function heatmapOption(data: HeatmapWindow, token: GlobalToken): ChartOption | null {
+  if (data.state !== 'ready') return null;
+  const byDay = new Map(data.days.map((point) => [point.day, point])),
+    heatmap = heatmapSeries(data, token);
   const { grid: _grid, ...base } = chartBase(token);
   return {
     ...base,
+    title: data.bands.length
+      ? {
+          text: [dashboardCopy.heatmapIntensity, data.mergeNote].filter(Boolean).join(' · '),
+          left: 'center',
+          top: spacing[24],
+          textStyle: { fontWeight: 'normal', fontSize: token.fontSizeSM, color: token.colorTextSecondary },
+        }
+      : undefined,
+    legend: {
+      type: 'scroll',
+      top: 0,
+      selectedMode: false,
+      textStyle: { color: token.colorTextSecondary },
+    },
     calendar: {
-      top: spacing[24] * 3,
+      top: spacing[24] * 4,
       left: spacing[24] * 2,
       right: spacing[24],
       bottom: spacing[16],
@@ -109,34 +126,18 @@ export function heatmapOption(data: HeatmapData, token: GlobalToken): ChartOptio
       itemStyle: { color: token.colorFillSecondary, borderWidth: 1, borderColor: token.colorBgContainer },
       splitLine: { lineStyle: { color: token.colorBorderSecondary } },
     },
-    visualMap: {
-      type: 'continuous',
-      min,
-      max,
-      left: 'center',
-      top: 0,
-      orient: 'horizontal',
-      calculable: false,
-      formatter: (value) => `${value} ${copy.tonnes}`,
-      inRange: { color: colors.heatmap },
-      textStyle: { color: token.colorTextSecondary },
-    },
-    series: [
-      {
-        type: 'heatmap',
-        coordinateSystem: 'calendar',
-        data: data.days.map((point) => [point.day, point.value === null ? null : point.value / 1_000_000]),
-      },
-    ],
+    ...heatmap,
     tooltip: {
       ...chartBase(token).tooltip,
       trigger: 'item',
       formatter: (params) => {
         const first = Array.isArray(params) ? params[0] : params,
-          point = first && data.days[first.dataIndex];
-        return point
-          ? `${point.day}\n${copy.inbound}：${chartTonnes(point.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(point.outboundGrams)} ${copy.tonnes}`
-          : '';
+          point = first && byDay.get(first.name);
+        if (!point) return '';
+        if (point.grams === null || point.inboundGrams === null || point.outboundGrams === null)
+          return `${point.day}\n${dashboardCopy.heatmapUnknown}：${data.unknownReason}`;
+        const total = `${point.grams > 0 ? '+' : ''}${chartTonnes(point.grams)}`;
+        return `${dashboardCopy.heatmapTotal}：${total} ${copy.tonnes}\n${copy.inbound}：${chartTonnes(point.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(point.outboundGrams)} ${copy.tonnes}\n${point.day}`;
       },
     },
   };

@@ -4,6 +4,7 @@ import proxy from './proxy';
 import { startWorkbenchRequest } from '../src/features/workbench/initial-request';
 import { startAnalysisRequest } from '../src/features/analysis/initial-request';
 import { WEB_REQUEST_TIMEOUT_MS } from '../src/text';
+import { T1_THEME_TOKENS } from '../src/theme/design-tokens';
 
 const { UMI_ENV = 'dev' } = process.env;
 
@@ -22,7 +23,7 @@ export default defineConfig({
   layout: {
     locale: false,
     navTheme: 'light',
-    colorPrimary: '#105957',
+    colorPrimary: T1_THEME_TOKENS.colorPrimary,
   },
   title: '茂智云仓 · 腈纶仓储管理系统',
   define: {

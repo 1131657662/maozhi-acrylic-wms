@@ -1,7 +1,7 @@
 import { analysisSchema, ANALYSIS, type AnalysisQuery } from '@wms/contracts';
 import { hash } from '../../shared/hash.ts';
 import type { Projection } from '../reports/types.ts';
-import { heatmapSeries, type movementAggregation } from './aggregate.ts';
+import { heatmapSeries, type movementAggregation, type resolveGoLiveDate } from './aggregate.ts';
 import { analysisCopy as copy } from './copy.ts';
 import type { durationSummary } from './duration.ts';
 import { shiftMonth, type buildDerived } from './derived.ts';
@@ -22,16 +22,19 @@ export function analysisResponse({
   query,
   projection,
   movement,
+  start,
   derived,
   duration,
 }: {
   query: AnalysisQuery;
   projection: Projection;
   movement: ReturnType<typeof movementAggregation>;
+  start: ReturnType<typeof resolveGoLiveDate>;
   derived: ReturnType<typeof buildDerived>;
   duration: Awaited<ReturnType<typeof durationSummary>>;
 }) {
   const snapshot = projection.snapshot;
+  movement.missingMovementDay ||= Boolean(projection.metadata.unassignedRows);
   const monthlyReason = projection.metadata.unassignedRows
       ? copy.missingSource
       : movement.missingMovementDay
@@ -58,8 +61,14 @@ export function analysisResponse({
           ]
             .filter(Boolean)
             .join('；') || null,
-    asOf = snapshot.watermarks.asOf;
-  movement.missingMovementDay ||= Boolean(projection.metadata.unassignedRows);
+    asOf = snapshot.watermarks.asOf,
+    heatmapReason =
+      monthlyReason ??
+      (start.date === null
+        ? copy.heatmapNoGoLive
+        : movement.heatmapStart < start.date
+          ? copy.heatmapBeforeGoLive
+          : null);
   const response = {
     asOf,
     watermark: hash(
@@ -71,6 +80,7 @@ export function analysisResponse({
         movement.tops,
         derived,
         duration,
+        start,
       ]),
     ),
     fromDay: query.fromDay,
@@ -131,13 +141,13 @@ export function analysisResponse({
       turnoverReason,
     ),
     heatmap: block(
-      heatmapSeries(movement),
+      heatmapSeries(movement, start),
       '克',
       movement.heatmapStart,
       query.toDay,
       query.basis,
-      movement.missingMovementDay ? 'unverifiable' : 'verified',
-      monthlyReason,
+      heatmapReason ? 'unverifiable' : 'verified',
+      heatmapReason,
     ),
     duration: block(
       {
