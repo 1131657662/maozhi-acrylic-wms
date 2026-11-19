@@ -14,7 +14,7 @@ export function VehicleField() {
     </ProForm.Item>
   );
 }
-function VehicleInput(props: { value?: string; onChange?: (value: string) => void; id?: string }) {
+export function VehicleInput(props: { value?: string; onChange?: (value: string) => void; id?: string; placeholder?: string }) {
   const search = useMasterSearch();
   const {
     data: vehicles,
@@ -33,7 +33,7 @@ function VehicleInput(props: { value?: string; onChange?: (value: string) => voi
       {...props}
       showSearch={{ filterOption: false, onSearch: search.onSearch }}
       options={options}
-      placeholder={masterSearchCopy.vehiclePlaceholder}
+      placeholder={props.placeholder ?? masterSearchCopy.vehiclePlaceholder}
       suffix={loading ? <Spin size="small" /> : null}
       notFoundContent={<SearchFeedback catalog="vehicles" loading={loading} hasInput={search.hasInput} error={error} />}
       popupRender={(menu) => (

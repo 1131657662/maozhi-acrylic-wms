@@ -137,6 +137,7 @@ const migrations = [
   { id: '027_restore_baselines', guardedTables: ['restore_verifications'] },
   { id: '028_auth_extensions', guardedTables: [] },
   { id: '029_notifications', guardedTables: ['notifications', 'notification_scan_state'] },
+  { id: '030_inbound_vehicle', guardedTables: ['inbound_vehicle_uses'] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -222,6 +223,13 @@ export async function migrateDown(db: Database): Promise<void> {
         const previous = await connection.get('SELECT state FROM schema_migrations WHERE id=?', [migration.id]);
         if (!previous) continue;
         if (previous.state !== 'applied') throw new Error(`迁移 ${migration.id} 不完整，拒绝盲目回退`);
+        if (
+          migration.id === '030_inbound_vehicle' &&
+          (await connection.get(
+            'SELECT id FROM inbound_receipts WHERE vehicle_id IS NOT NULL OR vehicle_no IS NOT NULL LIMIT 1',
+          ))
+        )
+          throw new Error('拒绝回退：入库车号已有数据');
         if (migration.id === '028_auth_extensions') await guardAuthDown(connection);
         if (
           migration.id === '027_restore_baselines' &&

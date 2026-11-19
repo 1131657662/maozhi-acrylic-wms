@@ -6,11 +6,11 @@ import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { notificationFixture } from './messages-fixture.ts';
 
 test('029空表往返且两表非空均在DDL前拒绝down', async () => {
-  const c = await fixture();
+  const c = await fixture('029_notifications');
   try {
     await migrateDown(c.db);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'notifications'"), undefined);
-    await migrateUp(c.db);
+    await migrateUp(c.db, '029_notifications');
     await c.db.run("INSERT INTO notification_scan_state VALUES('scan',UTC_TIMESTAMP(3),'succeeded','{}')");
     await assert.rejects(migrateDown(c.db), /notification_scan_state.*含有数据/);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'notifications'"));

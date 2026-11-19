@@ -1,5 +1,6 @@
 import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
+import { PlusOutlined } from '@ant-design/icons';
 import { Button, Select } from 'antd';
 import type { MasterCatalog } from '@wms/contracts';
 import { MasterLabel } from './master-label';
@@ -18,8 +19,10 @@ interface Props {
   value?: string;
   onChange?: (value: string | undefined) => void;
   disabled?: boolean;
+  placeholder?: string;
+  compactEntry?: boolean;
 }
-export function MasterSelect({ catalog, ...props }: Props) {
+export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
   const [creating, setCreating] = useState(false);
   const search = useMasterSearch();
   const {
@@ -50,6 +53,15 @@ export function MasterSelect({ catalog, ...props }: Props) {
   }));
   return (
     <>
+      {compactEntry && !props.disabled && (
+        <Button
+          type="text"
+          icon={<PlusOutlined />}
+          aria-label={t.newItem}
+          title={t.newItem}
+          onClick={() => setCreating(true)}
+        />
+      )}
       <Select<string>
         {...props}
         allowClear
@@ -70,7 +82,7 @@ export function MasterSelect({ catalog, ...props }: Props) {
           );
         }}
         showSearch={{ filterOption: false, onSearch: search.onSearch }}
-        placeholder={searchText.placeholder}
+        placeholder={props.placeholder ?? searchText.placeholder}
         notFoundContent={
           <SearchFeedback catalog={catalog} loading={loading} hasInput={search.hasInput} error={error} />
         }
@@ -101,7 +113,7 @@ export function MasterSelect({ catalog, ...props }: Props) {
           </>
         )}
       />
-      {!props.disabled && (
+      {!compactEntry && !props.disabled && (
         <Button type="link" onClick={() => setCreating(true)}>
           {t.newItem}
         </Button>

@@ -8,7 +8,7 @@ import { contactKeys } from './contact-keys';
 import { ContactDrawer } from './contact-drawer';
 import { MasterSelect } from './select';
 import { masterCopy as t } from './copy';
-export function PartyFields({ partyType }: { partyType: PartyOwner['partyType'] }) {
+export function PartyFields({ partyType, placeholder }: { partyType: PartyOwner['partyType']; placeholder?: string }) {
   const form = Form.useFormInstance(),
     field = partyType === 'customer' ? 'customerCode' : 'supplierCode';
   const code = Form.useWatch<string | undefined>(field, form);
@@ -17,6 +17,7 @@ export function PartyFields({ partyType }: { partyType: PartyOwner['partyType'] 
       <ProForm.Item name={field} label={partyType === 'customer' ? '客户' : '供应商'} rules={[{ required: true }]}>
         <MasterSelect
           catalog={partyType === 'customer' ? 'customers' : 'suppliers'}
+          placeholder={placeholder}
           onChange={() => form.setFieldValue('contactId', undefined)}
         />
       </ProForm.Item>

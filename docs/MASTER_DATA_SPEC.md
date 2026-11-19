@@ -57,8 +57,9 @@ code、name、address、status、memo。编码由系统生成（`W` + 2 位流�
 字段：`master_vehicles` 的 id、plate_original、plate_normalized（去空白、转大写、去特殊符号，保留中文与字母数字；唯一；1–100字符）、driver、phone、status、source（manual/auto）、use_count、last_used_at、memo。归一化后为空拒绝。
 
 规则：
-- 唯一允许隐式建档的对象：出库保存/允许状态下改选车牌时按归一化唯一键查找或创建（source=auto），并发冲突复用，与单据快照、审计、幂等同一事务。
+- 车辆是唯一允许隐式建档的对象。入库登记可不填车号；填入时与出库保存/允许状态下改选使用同一归一化唯一键，复用或自动建档（source=auto）。建档、单据快照、审计与幂等在同一事务内。联想按归一化车牌模糊搜索，已有/新车提示按包含停用档案的精确匹配判断。
 - vehicle_document_uses 的(vehicle_id,document_id)唯一；首次关联才累计次数和最近使用时间，重放不更新。
+- 入库以独立的 `inbound_vehicle_uses(vehicle_id, receipt_id)` 关联；空车号不关联，不为历史单据回填，使用次数只在首次关联时增加。030 回退必须确认入库车号两列均无非空值且关联表为空。
 - 停用车牌要求显式启用，不静默接受。车辆页支持维护、停用。
 - 本批不建车辆别名表、不做合并；出现实际同车多写法证据后另议。
 

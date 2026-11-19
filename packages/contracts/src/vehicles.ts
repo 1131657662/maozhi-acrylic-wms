@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { masterListQuerySchema } from './master-data.ts';
+
+export const vehicleListQuerySchema = masterListQuerySchema.extend({ match: z.literal('exact').optional() });
 export function normalizePlate(value: string): string {
   return value.toUpperCase().replace(/[^\p{Script=Han}A-Z0-9]/gu, '');
 }

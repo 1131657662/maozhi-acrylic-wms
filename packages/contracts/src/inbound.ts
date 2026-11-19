@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDateFields } from './business-date.ts';
+import { plateSchema } from './vehicles.ts';
 import { correctionSummarySchema } from './corrections.ts';
 import { inboundBillTypeSchema, DOCUMENT_EXTRA_LIMITS } from './document-types.ts';
 
@@ -20,6 +21,7 @@ export const createInboundSchema = z.strictObject({
   ...businessDateFields,
   contactId: z.uuid().nullable().optional(),
   receiptNo: z.string().trim().min(1).max(100).optional(),
+  vehicleNo: z.union([plateSchema, z.string().trim().length(0)]).optional(),
   supplierCode: codeSchema,
   warehouseCode: codeSchema,
   billType: inboundBillTypeSchema.default('purchase'),
@@ -41,6 +43,7 @@ export const inboundLineSchema = inboundLineInputSchema.extend({
 export const inboundReceiptSchema = z.object({
   id: codeSchema,
   receiptNo: z.string(),
+  vehicleNo: z.string().nullable().default(null),
   status: z.string().nullable().default(null),
   postingState: z.enum(['legacy', 'pending', 'confirmed', 'reversed', 'voided']).default('legacy'),
   confirmationOperationId: z.uuid().nullable().default(null),

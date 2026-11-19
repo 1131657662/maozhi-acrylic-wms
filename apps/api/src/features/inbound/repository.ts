@@ -16,7 +16,7 @@ const headerSql = `SELECT r.id,r.receipt_no AS receiptNo,r.status,r.posting_stat
   r.confirmation_operation_id AS confirmationOperationId,r.supplier_code AS supplierCode,COALESCE(NULLIF(r.supplier_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS supplierName,
   r.warehouse_code AS warehouseCode,COALESCE(NULLIF(r.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,r.memo,r.created_by AS createdBy,r.created_at AS createdAt,
   r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
-  r.bill_type AS billType,r.container_no AS containerNo,r.source_id AS sourceId,r.contact_id AS contactId,
+  r.bill_type AS billType,r.container_no AS containerNo,r.vehicle_no AS vehicleNo,r.source_id AS sourceId,r.contact_id AS contactId,
   r.delivery_name AS deliveryName,r.delivery_phone AS deliveryPhone,r.delivery_address AS deliveryAddress
   FROM inbound_receipts r`;
 export async function getInbound(db: Database, id: string): Promise<InboundReceipt> {

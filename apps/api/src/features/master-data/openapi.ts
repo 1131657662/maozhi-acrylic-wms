@@ -13,6 +13,7 @@ import {
   updateContactSchema,
   vehicleSchema,
   vehiclePageSchema,
+  vehicleListQuerySchema,
   createVehicleSchema,
   updateVehicleSchema,
 } from '@wms/contracts';
@@ -93,7 +94,7 @@ const routes: Operation[] = [
     method: 'get',
     path: '/vehicles',
     summary: '按归一化车牌分页查询车辆',
-    query: masterListQuerySchema,
+    query: vehicleListQuerySchema,
     response: vehiclePageSchema,
     channel: 'web',
   },
