@@ -32,12 +32,20 @@ export const test = base.extend<{ identityUser: string }>({
   },
 });
 
-export async function loginIdentity(page: Page, username: string, password = identityPassword) {
+export async function loginIdentity(
+  page: Page,
+  username: string,
+  {
+    password = identityPassword,
+    expectedUrl = '/me',
+  }: { password?: string; expectedUrl?: '/me' | '/me?password=required' } = {},
+) {
   await page.goto('/user/login?redirect=/me');
   await page.getByLabel('用户名', { exact: true }).fill(username);
   await page.getByLabel('密码', { exact: true }).fill(password);
   await page.getByRole('button', { name: /登\s*录/ }).click();
-  await expect(page.getByRole('heading', { name: '个人中心' })).toBeVisible();
+  await expect(page).toHaveURL(expectedUrl);
+  await expect(page.getByRole('heading', { name: '个人中心', exact: true })).toBeVisible();
 }
 
 export async function fillPasswords(page: Page, oldPassword = identityPassword, newPassword = identityNextPassword) {
