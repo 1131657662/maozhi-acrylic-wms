@@ -75,7 +75,7 @@ test('B8b改密清空表单、不落草稿、三端旧会话失效并回登录',
       (await page.request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })).status(),
     ).toBe(401);
   }
-  await loginIdentity(page, identityUser, identityNextPassword);
+  await loginIdentity(page, identityUser, { password: identityNextPassword });
   await expect(page.getByTestId('identity-sessions').getByRole('row').filter({ hasText: '当前会话' })).toHaveCount(1);
   await page.getByRole('button', { name: '退出登录', exact: true }).last().click();
   await page.getByRole('dialog').getByRole('button', { name: '退出登录', exact: true }).click();
@@ -87,7 +87,7 @@ test('B8b旧超长密码提示改密，锁定登录显示剩余秒数', async ({
   const db = e2eDatabase();
   try {
     await db.run('UPDATE owner SET password_hash=? WHERE username=?', [await bcrypt.hash(legacy, 4), identityUser]);
-    await loginIdentity(page, identityUser, legacy);
+    await loginIdentity(page, identityUser, { password: legacy, expectedUrl: '/me?password=required' });
     await expect(page.getByText(AUTH_TEXT.legacyPassword, { exact: true })).toBeVisible();
     await db.run(
       'UPDATE owner SET failed_attempts=5,locked_until=DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 15 MINUTE) WHERE username=?',

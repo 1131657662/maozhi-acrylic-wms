@@ -37,6 +37,7 @@ export async function loginInventory(page: Page) {
     await db.close();
   }
   await page.goto('/');
+  await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible();
 }
 export async function inventoryCell(db: Database) {

@@ -8,7 +8,8 @@ async function login(page: Page): Promise<void> {
   await page.getByLabel('用户名', { exact: true }).fill('owner');
   await page.getByLabel('密码', { exact: true }).fill('e2e-only-password');
   await page.getByRole('button', { name: /登\s*录/ }).click();
-  await expect(page.getByRole('heading', { name: '出库列表' })).toBeVisible();
+  await expect(page).toHaveURL('/outbound');
+  await expect(page.getByRole('heading', { name: '出库列表', exact: true })).toBeVisible();
 }
 async function freezeViaPda(api: APIRequestContext): Promise<void> {
   const base = 'http://127.0.0.1:4311/api/v1';
@@ -59,7 +60,7 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
   await login(page);
   await page.screenshot({ path: '.local/evidence/web-list-1440.png', fullPage: true });
   await page.getByRole('link', { name: 'DEMO-OUT-20261107-001', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'DEMO-OUT-20261107-001' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'DEMO-OUT-20261107-001', exact: true })).toBeVisible();
   await expect(page.getByText('0.3025', { exact: true })).toBeVisible();
   await expect(page.getByText('0.2975', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.local/evidence/web-detail-1440.png', fullPage: true });
