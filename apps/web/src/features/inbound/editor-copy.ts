@@ -1,4 +1,10 @@
 export const receiptEditorCopy = {
+  copyList: '复制为新单',
+  copyDetail: '以此单为模板新建',
+  copyRow: (index: number) => `复制第 ${index + 1} 行`,
+  inactiveProduct: '已停用，请替换或删除该行',
+  templateUnavailable: '无法读取原入库单，请返回入库记录',
+  deliveryNo: '随货单号（选填）',
   title: '登记入库',
   uncreated: '未创建',
   back: '返回入库记录',

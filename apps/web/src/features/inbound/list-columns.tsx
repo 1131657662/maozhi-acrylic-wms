@@ -2,7 +2,10 @@ import { dateCorrectionCopy as dateText, DATE_CORRECTION_UI } from '../date-corr
 import { documentExtraCopy } from '@wms/contracts';
 import type { ProColumns } from '@ant-design/pro-components';
 import { billTypeText, tonnes, postingText, type WebInboundRow } from '@wms/contracts';
-import { Tag } from 'antd';
+import { Space, Tag } from 'antd';
+import { Link } from '@umijs/max';
+import { templatePath } from './receipt-template';
+import { receiptEditorCopy as text } from './editor-copy';
 import { StatusTag } from '../../components/StatusTag';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
@@ -95,12 +98,13 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     fixed: 'right',
     hideInSetting: true,
     render: (_, row) => (
+      <Space><Link to={templatePath(row.id)}>{text.copyList}</Link>
       <CorrectionRowActions
         kind="inbound"
         id={row.id}
         number={row.receiptNo}
         eligible={row.postingState === 'confirmed'}
-      />
+      /></Space>
     ),
   },
 ];

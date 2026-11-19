@@ -1,8 +1,8 @@
 import { InboxOutlined } from '@ant-design/icons';
 import { PageContainer, ProForm } from '@ant-design/pro-components';
-import { Link, useNavigate } from '@umijs/max';
-import type { CreateInbound } from '@wms/contracts';
-import { Form, Result, Tag, theme } from 'antd';
+import { Link, useLocation, useNavigate } from '@umijs/max';
+import type { CreateInbound, InboundReceipt } from '@wms/contracts';
+import { Form, Result, Skeleton, Tag, theme } from 'antd';
 import type { CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { ApiError } from '../../api/client';
@@ -17,17 +17,19 @@ import { ReceiptFields, ReceiptNumberPreview } from './editor-fields';
 import { ReceiptFooter } from './editor-footer';
 import { ReceiptLines, type ReceiptLine } from './editor-lines';
 import { useCreateReceipt } from './use-create-receipt';
+import { templateValues } from './receipt-template';
+import { useReceipt } from './use-receipt';
 import './editor.css';
 
 interface ReceiptFormValues extends Omit<CreateInbound, 'lines' | 'receiptNo'> {
   lines: ReceiptLine[];
 }
 
-function useReceiptEditor() {
+function useReceiptEditor(draftId: string) {
   const navigate = useNavigate();
   const create = useCreateReceipt();
   const [form] = Form.useForm<ReceiptFormValues>();
-  const draft = useFormDraft(form, 'inbound', 'new');
+  const draft = useFormDraft(form, 'inbound', draftId);
   const lock = useSubmitLock();
   const confirmBackdate = useBackdateConfirmation();
   useFormErrors(create.error, form);
@@ -42,6 +44,7 @@ function useReceiptEditor() {
         contactId: values.contactId,
         warehouseCode: values.warehouseCode,
         containerNo: values.containerNo,
+        deliveryNo: values.deliveryNo?.trim() || undefined,
         vehicleNo: values.vehicleNo?.trim() || undefined,
         backdateConfirmed: true,
         lines: values.lines.map((line) => ({
@@ -62,7 +65,15 @@ function useReceiptEditor() {
 }
 
 export function InboundEditor() {
-  const { form, create, draft, lock, submit } = useReceiptEditor();
+  const from = new URLSearchParams(useLocation().search).get('from');
+  const query = useReceipt(from ?? '');
+  if (from !== null && (query.isError || !from)) return <Result status="error" title={text.templateUnavailable} extra={<Link to="/inbound">{text.back}</Link>} />;
+  if (from && !query.data) return <Skeleton active />;
+  return <ReceiptEntry key={from ?? 'new'} template={from ? query.data : undefined} />;
+}
+
+function ReceiptEntry({ template }: { template?: InboundReceipt }) {
+  const { form, create, draft, lock, submit } = useReceiptEditor(template ? 'copy-' + template.id : 'new');
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const busy = lock.busy || create.isPending;
@@ -97,7 +108,7 @@ export function InboundEditor() {
           submitter={false}
           onValuesChange={draft.change}
           scrollToFirstError={{ focus: true, behavior: 'instant', block: 'center' }}
-          initialValues={{ billType: 'purchase' }}
+          initialValues={template ? templateValues(template) : { billType: 'purchase' }}
           onFinish={(values) => lock.run(() => submit(values))}
         >
           {create.error && <RequestError error={create.error} retry={() => form.submit()} />}
