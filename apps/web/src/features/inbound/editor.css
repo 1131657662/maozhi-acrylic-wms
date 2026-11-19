@@ -1,0 +1,106 @@
+.receipt-editor h1,
+.receipt-editor h2 {
+  margin: 0;
+}
+.receipt-editor h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  font-size: var(--wms-font-size-page-title);
+}
+.receipt-editor h1 .anticon {
+  font-size: var(--wms-font-size-card-title);
+}
+.receipt-editor form {
+  --receipt-bar: calc(var(--wms-space-16) * 4);
+}
+.receipt-section {
+  padding: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border-block-end: 1px solid var(--wms-color-border);
+}
+.receipt-section:first-of-type {
+  border-start-start-radius: var(--wms-radius-card);
+  border-start-end-radius: var(--wms-radius-card);
+}
+.receipt-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wms-space-16);
+  color: var(--wms-color-text-secondary);
+}
+.receipt-section h2 {
+  font-size: var(--wms-font-size-card-title);
+  margin-block-end: var(--wms-space-16);
+}
+.receipt-fields,
+.receipt-line-fields {
+  display: grid;
+  gap: var(--wms-space-16);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.receipt-fields > *,
+.receipt-line-fields > * {
+  min-width: 0;
+}
+.receipt-fields .ant-form-item,
+.receipt-line-fields .ant-form-item {
+  margin-block-end: 0;
+}
+.receipt-full {
+  grid-column: 1 / -1;
+}
+.receipt-line-fields {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+}
+.receipt-line {
+  padding-block: var(--wms-space-8) var(--wms-space-16);
+  border-block-start: 1px solid var(--wms-color-border);
+}
+.receipt-line-heading,
+.receipt-submit,
+.receipt-totals {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-16);
+}
+.receipt-line-heading,
+.receipt-submit {
+  justify-content: space-between;
+}
+.receipt-line-heading {
+  margin-block-end: var(--wms-space-8);
+}
+.receipt-editor .receipt-section:last-of-type {
+  padding-block-end: var(--receipt-bar);
+}
+.receipt-submit {
+  box-sizing: border-box;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  min-height: var(--receipt-bar);
+  padding: var(--wms-space-8) var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border-block-start: 1px solid var(--wms-color-border);
+}
+.receipt-totals {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1280px) {
+  .receipt-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .receipt-line-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .receipt-submit {
+    flex-wrap: wrap;
+  }
+  .receipt-line-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
