@@ -1,7 +1,7 @@
-import { ProForm, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
+import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundBillTypeOptions } from '@wms/contracts';
-import { Form, Space, Typography, type FormInstance } from 'antd';
+import { Button, Form, Popconfirm, Typography, type FormInstance } from 'antd';
 import dayjs from 'dayjs';
 import { BusinessDateField } from '../business-date/field';
 import { numberingKeys } from '../document-numbering/queries';
@@ -16,19 +16,18 @@ export function ReceiptNumberPreview({ form }: { form: FormInstance }) {
   const rule = query.data?.find((entry) => entry.kind === 'inbound');
   if (!date || query.isError || !rule?.preview || rule.previewError || dayjs(date).format('YYYYMMDD') !== rule.dateKey)
     return <Typography.Text type="secondary">{text.noPreview}</Typography.Text>;
-  return (
-    <Space wrap>
-      <strong>{text.candidate(rule.preview)}</strong>
-      <Typography.Text type="secondary">{text.numberHint}</Typography.Text>
-    </Space>
-  );
+  return <strong>{text.candidate(rule.preview)}</strong>;
 }
 
-export function ReceiptFields() {
+export function ReceiptFields({ onReset, busy }: { onReset: () => void; busy: boolean }) {
   return (
-    <>
-      <section className="receipt-section">
-        <h2>{text.basic}</h2>
+    <section className="receipt-section">
+      <div className="receipt-card-title"><h2>{text.info}</h2>
+        <Popconfirm disabled={busy} title={text.resetPrompt} okText={text.confirmReset} cancelText={text.cancel}
+          onConfirm={() => { if (!busy) onReset(); }}><Button type="text" disabled={busy}>{text.reset}</Button></Popconfirm>
+      </div>
+      <section className="receipt-group">
+        <h3>{text.basic}</h3>
         <div className="receipt-fields">
           <BusinessDateField />
           <ProFormSelect
@@ -37,35 +36,34 @@ export function ReceiptFields() {
             options={[...inboundBillTypeOptions]}
             rules={[{ required: true }]}
           />
-          <div className="receipt-full">
-            <ProFormTextArea
+            <ProFormText
               name="memo"
               label={text.memo}
-              fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo, rows: 2 }}
+              fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo }}
             />
-          </div>
         </div>
       </section>
-      <section className="receipt-section">
-        <h2>{text.party}</h2>
+      <section className="receipt-group">
+        <h3>{text.party}</h3>
         <div className="receipt-fields">
-          <PartyFields partyType="supplier" />
+          <PartyFields partyType="supplier" placeholder={text.searchMaster} />
           <ProForm.Item name="warehouseCode" label={text.warehouse} rules={[{ required: true }]}>
-            <MasterSelect catalog="warehouses" />
+            <MasterSelect catalog="warehouses" placeholder={text.searchMaster} />
           </ProForm.Item>
         </div>
       </section>
-      <section className="receipt-section">
-        <h2>{text.transport}</h2>
+      <section className="receipt-group">
+        <h3>{text.transport}</h3>
         <div className="receipt-fields">
           <InboundVehicleField />
           <ProFormText
             name="containerNo"
             label={documentExtraCopy.containerNo}
+            placeholder={text.containerHint}
             fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.containerNo }}
           />
         </div>
       </section>
-    </>
+    </section>
   );
 }

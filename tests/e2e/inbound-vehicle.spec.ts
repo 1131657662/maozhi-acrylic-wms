@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
 
-for (const width of [1440, 1280]) {
-  test(`入库四卡与吸底区在 ${width} 宽度对齐，车号区分已有与将新建`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+for (const width of [1440, 1280, 2560]) {
+  test(`入库两卡与明细表在 ${width} 宽度对齐，车号区分已有与将新建`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 1280 ? 800 : 960 });
     const plate = `沪A${randomUUID().slice(0, 8).toUpperCase()}`;
     const added = await page.request.post('/api/v1/master/vehicles', {
       headers: { Origin: 'http://127.0.0.1:5174' },
@@ -13,13 +13,14 @@ for (const width of [1440, 1280]) {
     expect(added.ok()).toBe(true);
     await page.goto('/inbound/new');
     const cards = page.locator('section.receipt-section');
-    await expect(cards.locator('h2')).toHaveText(['基本信息', '往来与仓库', '运输', '商品明细']);
+    await expect(cards.locator('h2')).toHaveText(['单据信息', '商品明细']);
+    await expect(cards.first().locator('h3')).toHaveText(['基本信息', '往来与仓库', '运输']);
     const input = page.getByLabel('车号', { exact: true });
     await input.fill(plate.toLowerCase());
-    await expect(cards.nth(2).getByText('已有', { exact: true })).toBeVisible();
+    await expect(cards.first().getByText('已有', { exact: true })).toBeVisible();
     await input.press('Escape');
     await input.fill(`${plate}9`);
-    await expect(cards.nth(2).getByText('将新建车牌', { exact: true })).toBeVisible();
+    await expect(cards.first().getByText('将新建车牌', { exact: true })).toBeVisible();
     await expect(cards.last().getByText('本单登记合计（未入账）')).toBeVisible();
     const sizes = await cards.evaluateAll((elements) =>
       elements.map((element, index) => {
@@ -33,25 +34,66 @@ for (const width of [1440, 1280]) {
         };
       }),
     );
-    expect(sizes).toEqual([0, 16, 16, 16].map((gap) => ({ padding: '24px', radius: '12px', gap })));
+    expect(sizes).toEqual([0, 16].map((gap) => ({ padding: '24px', radius: '12px', gap })));
     expect(
       await page
         .locator('.receipt-fields')
         .first()
         .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
-    ).toBe(width === 1440 ? 2 : 1);
+    ).toBe(width === 1280 ? 1 : 3);
+    await input.press('Escape');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const viewport = page.locator('.receipt-table-scroll');
+    expect(await viewport.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(width === 1280);
+    const editor = (await page.locator('.receipt-editor').boundingBox())!;
+    expect(editor.width).toBeLessThanOrEqual(1400);
+    const table = page.getByRole('table', {name: '商品明细'});
+    await expect(table.getByRole('columnheader')).toHaveText(['序号','商品','包数','本次总重量（吨）','行备注','操作']);
+    if (width === 1440) {
+      const header = (await table.getByRole('row').first().boundingBox())!;
+      const firstRow = (await table.getByRole('row').nth(1).boundingBox())!;
+      const submit = (await page.locator('.receipt-submit').boundingBox())!;
+      expect(header.y).toBeGreaterThanOrEqual(0);
+      expect(firstRow.y).toBeGreaterThanOrEqual(header.y + header.height);
+      expect(firstRow.y + firstRow.height).toBeLessThanOrEqual(Math.min(submit.y, 960));
+      expect(firstRow.height).toBeCloseTo(56, 0);
+    }
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const totals = await cards.last().locator('.receipt-totals').boundingBox();
-    const quantities = page.locator('.receipt-line-fields').first().locator(':scope > *');
+    const quantities = table.getByRole('row').nth(1).getByRole('cell');
     const summaries = cards.last().locator('.receipt-totals span');
     for (const [index, field] of [1, 2].entries()) {
-      expect((await summaries.nth(index).boundingBox())!.x).toBe((await quantities.nth(field).boundingBox())!.x);
+      expect((await summaries.nth(index).boundingBox())!.x).toBeCloseTo((await quantities.nth(field).boundingBox())!.x, 0);
     }
     const footer = await page.locator('.receipt-submit').boundingBox();
     expect(totals!.y + totals!.height).toBeLessThanOrEqual(footer!.y);
   });
 }
+
+test('明细键盘增行、删除首行及重置均保留正确的确认边界', async ({ page }) => {
+  await page.goto('/inbound/new');
+  const field = (label: string) => page.getByLabel(label, {exact: true});
+  await field('包数').fill('3');
+  await field('行备注').press('Enter');
+  await expect(field('商品').nth(1)).toBeFocused();
+  await field('商品').nth(1).press('Tab');
+  await expect(field('包数').nth(1)).toBeFocused();
+  await field('包数').nth(1).fill('5');
+  await page.getByRole('button', {name:'删除第 1 行'}).click();
+  await expect(field('包数')).toHaveCount(2);
+  await page.getByRole('button', {name:'确认删除'}).click();
+  await expect(field('包数')).toHaveValue('5');
+  await expect(page.getByRole('rowheader')).toHaveText(['第 1 行']);
+  await expect(page.getByRole('button', {name:'删除第 1 行'})).toBeDisabled();
+  await page.getByRole('button', {name:'重置表单'}).click();
+  await page.getByRole('tooltip', { name: /清空本次登记/ }).getByRole('button', {name:/^取\s*消$/}).click();
+  await expect(field('包数')).toHaveValue('5');
+  await page.getByRole('button', {name:'重置表单'}).click();
+  await page.getByRole('button', {name:'确认重置'}).click();
+  await expect(field('包数')).toHaveValue('');
+  await expect(page.locator('.receipt-submit')).toContainText('0.0000 吨');
+});
 
 test('工作台车号单据链接进入实际入库详情', async ({ page }) => {
   const plate = `A${randomUUID().slice(0, 8)}`;

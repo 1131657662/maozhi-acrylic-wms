@@ -29,6 +29,7 @@ export function ReceiptFooter({
   const form = Form.useFormInstance();
   return (
     <footer className="receipt-submit">
+      <ReceiptTotals />
       <Space>
         <Button disabled={busy} onClick={onCancel}>
           {text.cancel}

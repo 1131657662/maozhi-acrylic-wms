@@ -101,7 +101,7 @@ export function InboundEditor() {
           onFinish={(values) => lock.run(() => submit(values))}
         >
           {create.error && <RequestError error={create.error} retry={() => form.submit()} />}
-          <ReceiptFields />
+          <ReceiptFields busy={busy} onReset={() => { form.resetFields(); draft.change(); }} />
           <ReceiptLines busy={busy} />
           <ReceiptFooter
             busy={busy}

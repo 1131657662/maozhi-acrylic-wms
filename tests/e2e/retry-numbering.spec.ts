@@ -14,7 +14,7 @@ async function fillReceipt(page: Page) {
   await page.getByTitle('合成供应商 · DEMO-SUPPLIER', { exact: true }).click();
   await page.getByLabel('仓库').fill('DEMO-WH');
   await page.getByTitle('合成仓库 · DEMO-WH', { exact: true }).click();
-  await page.getByLabel('商品').fill('ACR-032');
+  await page.getByLabel('商品', { exact: true }).fill('ACR-032');
   await page.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('包数', { exact: true }).fill('3');
   await page.getByLabel('本次总重量（吨）').fill('0.4321');
@@ -39,8 +39,10 @@ async function expectTwoLines(page: Page) {
   await expect(tonnes.nth(0)).toHaveValue('0.4321');
   await expect(packages.nth(1)).toHaveValue('5');
   await expect(tonnes.nth(1)).toHaveValue('1.2345');
-  await expect(page.getByText('8 包', { exact: true })).toBeVisible();
-  await expect(page.getByText('1.6666 吨', { exact: true })).toBeVisible();
+  for (const scope of [page.getByRole('table', { name: '商品明细' }), page.locator('.receipt-submit')]) {
+    await expect(scope.getByText('8 包', { exact: true })).toBeVisible();
+    await expect(scope.getByText('1.6666 吨', { exact: true })).toBeVisible();
+  }
 }
 test('B1a 创建入库已成功但响应丢失，同表单重试使用原键和正文', async ({ page }) => {
   await login(page);

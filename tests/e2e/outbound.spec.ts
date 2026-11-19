@@ -98,12 +98,12 @@ test('Web 可登记独立包数与总吨数的入库单并维护基础资料', a
   await login(page);
   await page.goto('/inbound/new');
   await expect(page.getByRole('heading', { name: '登记入库' })).toBeVisible();
-  await expect(page.getByText('确认保存后自动生成 RK 单号')).toBeVisible();
+  await expect(page.getByText(/^预计单号 RK-\d{8}-\d+（未占用）$/)).toBeVisible();
   await page.getByLabel('供应商').fill('DEMO-SUPPLIER');
   await page.getByTitle('合成供应商 · DEMO-SUPPLIER', { exact: true }).click();
   await page.getByLabel('仓库').fill('DEMO-WH');
   await page.getByTitle('合成仓库 · DEMO-WH', { exact: true }).click();
-  await page.getByLabel('商品').fill('ACR-032');
+  await page.getByLabel('商品', { exact: true }).fill('ACR-032');
   await page.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('包数').fill('2');
   await page.getByLabel('本次总重量（吨）').fill('0.7150');

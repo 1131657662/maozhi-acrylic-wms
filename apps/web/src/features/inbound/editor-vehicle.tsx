@@ -33,7 +33,7 @@ export function InboundVehicleField() {
         },
       ]}
     >
-      <VehicleInput />
+      <VehicleInput placeholder={text.vehicleHint} />
     </ProForm.Item>
   );
 }
