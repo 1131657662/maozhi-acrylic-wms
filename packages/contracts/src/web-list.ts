@@ -21,7 +21,7 @@ export const webMatchedTotalsSchema = z.strictObject({
 });
 export type WebMatchedTotals = z.infer<typeof webMatchedTotalsSchema>;
 export const webInboundRowSchema = inboundReceiptSchema
-  .omit({ lines: true, corrections: true, vehicleNo: true })
+  .omit({ lines: true, corrections: true, vehicleNo: true, deliveryNo: true })
   .extend({
     products: z.array(z.string()),
     productModels: z.array(z.string()),

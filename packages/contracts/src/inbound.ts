@@ -21,17 +21,14 @@ export const createInboundSchema = z.strictObject({
   ...businessDateFields,
   contactId: z.uuid().nullable().optional(),
   receiptNo: z.string().trim().min(1).max(100).optional(),
+  deliveryNo: z.string().trim().max(100).nullable().optional(),
   vehicleNo: z.union([plateSchema, z.string().trim().length(0)]).optional(),
   supplierCode: codeSchema,
   warehouseCode: codeSchema,
   billType: inboundBillTypeSchema.default('purchase'),
   containerNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.containerNo).nullable().optional(),
   memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).optional(),
-  lines: z
-    .array(inboundLineInputSchema)
-    .min(1)
-    .max(50)
-    .refine((lines) => new Set(lines.map((line) => line.productCode)).size === lines.length, '商品不能重复'),
+  lines: z.array(inboundLineInputSchema).min(1).max(50),
 });
 export const inboundLineSchema = inboundLineInputSchema.extend({
   id: codeSchema,
@@ -44,6 +41,7 @@ export const inboundReceiptSchema = z.object({
   id: codeSchema,
   receiptNo: z.string(),
   vehicleNo: z.string().nullable().default(null),
+  deliveryNo: z.string().nullable().default(null),
   status: z.string().nullable().default(null),
   postingState: z.enum(['legacy', 'pending', 'confirmed', 'reversed', 'voided']).default('legacy'),
   confirmationOperationId: z.uuid().nullable().default(null),
