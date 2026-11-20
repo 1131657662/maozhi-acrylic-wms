@@ -30,7 +30,10 @@ export function CorrectionDetailActions({
         >
           数量更正
         </Button>
-        <Tooltip trigger={['hover', 'focus']} title={businessCopy.correctionsDetailActions1}>
+        <Tooltip
+          trigger={['hover', 'focus']}
+          title={kind === 'inbound' ? businessCopy.inboundPrintUnavailable : businessCopy.correctionsDetailActions1}
+        >
           <span tabIndex={0}>
             <Button disabled>打印</Button>
           </span>

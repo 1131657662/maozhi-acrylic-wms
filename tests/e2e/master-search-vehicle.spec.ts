@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
@@ -8,14 +9,14 @@ test('B6g-2 车辆 q 联想只含启用项，键盘选择回填车牌并允许�
   const plates = [`浙 B ${marker}1`, `浙 B ${marker}2`];
   for (const [index, plate] of plates.entries()) {
     const response = await page.request.post('/api/v1/master/vehicles', {
-      headers: { Origin: 'http://127.0.0.1:5174' },
+      headers: { Origin: E2E_WEB_ORIGIN },
       data: { plate },
     });
     expect(response.ok()).toBe(true);
     if (index === 1) {
       const row = (await response.json()).data;
       const disabled = await page.request.patch(`/api/v1/master/vehicles/${row.id}`, {
-        headers: { Origin: 'http://127.0.0.1:5174' },
+        headers: { Origin: E2E_WEB_ORIGIN },
         data: { active: false },
       });
       expect(disabled.ok()).toBe(true);

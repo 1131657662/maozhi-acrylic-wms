@@ -1,10 +1,31 @@
-import { expect } from '@playwright/test';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { expect, type APIRequestContext } from '@playwright/test';
+import { restoreDetailSchema } from '@wms/contracts';
 import { randomUUID } from 'node:crypto';
 import { test } from './list-test';
 import { e2eDatabase, screenshotWidths } from './inventory-helpers';
 import { artifactFixture } from '../../apps/api/tests/maintenance-fixture';
 import { localMaintenanceOptions } from '../../apps/api/src/features/maintenance/options';
 import { adminConfig } from '../../scripts/mysql/local-config';
+
+async function waitForRestoreReport(request: APIRequestContext, jobId: string, outcome: 'passed' | 'limited') {
+  const read = async () => {
+    const response = await request.get(`/api/v1/maintenance/restores/${jobId}`);
+    expect(response.ok()).toBe(true);
+    return restoreDetailSchema.parse((await response.json()).data);
+  };
+  await expect
+    .poll(async () => (await read()).job.status, { timeout: test.info().timeout })
+    .not.toMatch(/^(queued|running)$/);
+  const detail = await read();
+  expect(detail).toMatchObject({
+    job: { status: 'succeeded' },
+    stage: 'report',
+    report: { outcome },
+    accountLocked: true,
+  });
+  return detail;
+}
 
 test('B8a-2 确认词、防连点、真实阶段与核验报告双宽验收', async ({ page }) => {
   await page.goto('/maintenance');
@@ -39,12 +60,9 @@ test('B8a-2 确认词、防连点、真实阶段与核验报告双宽验收', as
   const response = await accepted;
   expect(response.status()).toBe(202);
   const jobId = (await response.json()).data.jobId;
+  const detail = await waitForRestoreReport(page.request, jobId, 'passed');
   await expect(page.getByTestId('restore-report').getByText('核验通过', { exact: true })).toBeVisible();
-  await expect
-    .poll(async () => (await (await page.request.get(`/api/v1/maintenance/restores/${jobId}`)).json()).data.job.status)
-    .toBe('succeeded');
   expect(requests).toBe(1);
-  const detail = (await (await page.request.get(`/api/v1/maintenance/restores/${jobId}`)).json()).data;
   expect([...new Set(detail.evidence.map((entry: { stage: string }) => entry.stage))]).toEqual([
     'backup',
     'provision',
@@ -65,7 +83,7 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
   const db = e2eDatabase();
   try {
     const response = await page.request.post('/api/v1/maintenance/backups', {
-      headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: {},
     });
     expect(response.status()).toBe(202);
@@ -85,7 +103,13 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
     const modal = page.getByRole('dialog');
     await expect(modal.getByText('无基线，仅核验结构与可读性', { exact: true })).toBeVisible();
     await modal.getByLabel('输入 RECOVER 确认').fill('RECOVER');
+    const accepted = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().endsWith('/maintenance/restores'),
+    );
     await modal.getByRole('button', { name: '开始隔离恢复', exact: true }).click();
+    const restore = await accepted;
+    expect(restore.status()).toBe(202);
+    await waitForRestoreReport(page.request, (await restore.json()).data.jobId, 'limited');
     const report = page.getByTestId('restore-report');
     await expect(report.getByText('无基线，仅核验结构与可读性', { exact: true })).toBeVisible();
     await expect(report.getByRole('row').filter({ hasText: '库存总包数' })).toContainText('未验证');
@@ -111,7 +135,7 @@ test('B8a-2 失败后可重开报告查看隔离副本及阶段记录', async ({
     });
     await page.goto('/maintenance');
     const response = await page.request.post('/api/v1/maintenance/restores', {
-      headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: { artifactId: file.id, confirmation: 'RECOVER' },
     });
     expect(response.status()).toBe(202);

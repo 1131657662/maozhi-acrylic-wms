@@ -47,6 +47,14 @@ for (const item of pages) {
     const table = page.getByTestId(item.kind + '-list');
     await table.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
     await expect(table.getByRole('status').filter({ hasText: '变更筛选将清空选择' })).toContainText('已选择 1 条');
+    if (item.kind === 'inbound') {
+      await table.evaluate((root) => {
+        const left = root.querySelector('th[data-column-key="receiptNo"]')!.getBoundingClientRect().right;
+        const right = root.querySelector('th[data-column-key="status"]')!.getBoundingClientRect().left;
+        const date = root.querySelector('th[data-column-key="createdAt"]')!.getBoundingClientRect();
+        root.querySelector('.ant-table-body')!.scrollBy({ left: date.left + date.width / 2 - (left + right) / 2 });
+      });
+    }
     const sorted = page.waitForResponse((res) => res.url().includes('/api/v1/web/lists/' + item.kind + '?'));
     await table.getByRole('columnheader', { name: item.sort, exact: true }).click();
     await expect(page).toHaveURL(/sortBy=/);

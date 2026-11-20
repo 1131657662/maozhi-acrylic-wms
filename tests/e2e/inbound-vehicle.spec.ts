@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
@@ -7,7 +8,7 @@ for (const width of [1440, 1366, 1280, 2560]) {
     await page.setViewportSize({ width, height: width === 1280 ? 800 : width === 1366 ? 768 : width === 2560 ? 1440 : 960 });
     const plate = `沪A${randomUUID().slice(0, 8).toUpperCase()}`;
     const added = await page.request.post('/api/v1/master/vehicles', {
-      headers: { Origin: 'http://127.0.0.1:5174' },
+      headers: { Origin: E2E_WEB_ORIGIN },
       data: { plate },
     });
     expect(added.ok()).toBe(true);

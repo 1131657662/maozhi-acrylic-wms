@@ -36988,6 +36988,9 @@
                               "deliveryName": {
                                 "$ref": "#/components/schemas/S_174e29b899b9ef91"
                               },
+                              "deliveryNo": {
+                                "$ref": "#/components/schemas/S_159887cb35a9898b"
+                              },
                               "deliveryPhone": {
                                 "$ref": "#/components/schemas/S_174e29b899b9ef91"
                               },
@@ -37030,6 +37033,9 @@
                               "supplierName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "vehicleNo": {
+                                "$ref": "#/components/schemas/S_159887cb35a9898b"
+                              },
                               "warehouseCode": {
                                 "$ref": "#/components/schemas/S_8be39a00885cebc9"
                               },
@@ -37043,6 +37049,8 @@
                             "required": [
                               "id",
                               "receiptNo",
+                              "vehicleNo",
+                              "deliveryNo",
                               "status",
                               "postingState",
                               "confirmationOperationId",

@@ -4,7 +4,7 @@ import type { ListParams } from '../../features/web-lists/keys';
 import type { ListState } from './use-list-state';
 import { AdvancedFilters } from './advanced-filters';
 
-function filterValues(params: ListParams): Record<string, unknown> {
+export function filterValues(params: ListParams): Record<string, unknown> {
   const date = (value: string) => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
   const names = [
     'keyword',
@@ -32,7 +32,7 @@ function filterValues(params: ListParams): Record<string, unknown> {
     dateRange: params.from && params.to ? [date(params.from), date(params.to)] : undefined,
   };
 }
-function toParams(values: Record<string, unknown>): ListParams {
+export function toParams(values: Record<string, unknown>): ListParams {
   const { dateRange, statusChoice, ...fields } = values;
   const result: ListParams = Object.fromEntries(
     Object.entries(fields)

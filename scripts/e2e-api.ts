@@ -1,6 +1,7 @@
 import { createTestDatabase } from './mysql/test-database.ts';
 import { seedDemo } from '../apps/api/src/db/seed-test.ts';
-import { createApp, localOrigins } from '../apps/api/src/app.ts';
+import { createApp } from '../apps/api/src/app.ts';
+import { E2E_API_ORIGIN, E2E_API_PORT, E2E_WEB_ORIGIN } from './e2e-endpoints.ts';
 import { seedNumberingEvidence } from './e2e-numbering-fixtures.ts';
 import { seedSourceEvidence } from './e2e-source-fixtures.ts';
 import { seedReportEvidence } from './report-fixtures.ts';
@@ -31,10 +32,10 @@ const scheduler = new MaintenanceScheduler(maintenance);
 if (scheduleEnabled({ ...process.env, NODE_ENV: 'test' })) scheduler.start();
 const server = createApp(
   db,
-  [...localOrigins, 'http://localhost:5174', 'http://127.0.0.1:5174'],
+  [E2E_WEB_ORIGIN, E2E_API_ORIGIN],
   undefined,
   maintenance,
-).listen(Number(process.env.TEST_PORT ?? 4311), '127.0.0.1');
+).listen(Number(process.env.TEST_PORT ?? E2E_API_PORT), '127.0.0.1');
 
 let closing = false;
 async function shutdown(): Promise<void> {

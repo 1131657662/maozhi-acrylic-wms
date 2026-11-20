@@ -48,7 +48,7 @@ npm run setup:sample # 导入忽略目录中的只读样本；仅空库，已存
 npm run dev
 ```
 
-Web：`http://127.0.0.1:5173`；API：`http://127.0.0.1:4310/api/v1`。
+本机长期预览：[入库列表](http://127.0.0.1:5174/inbound)、[API 健康检查](http://127.0.0.1:4311/api/v1/health)。上述 `npm run dev` 是独立开发命令，不替代常驻预览。常驻预览使用本机 `.local/fixed-preview.mts`、已构建的 Web 和独立样本克隆，无需再次导入或改密。换分支或改代码后在原端口重启，核对页面、API、库名、账号与来源、分支和 HEAD；不随回归测试关闭。
 用户名与随机密码写在 `.local/demo-access.txt`；仅本机使用，该文件已被 Git 忽略。
 样本库使用 `maozhi_dev_sample`；如需继续使用原型测试库，执行 `npm run setup:demo`。原始 CSV 只在 `.local/prod-sample/`，由 Git 忽略。
 
@@ -118,7 +118,7 @@ npm run test:e2e
 npm run openapi
 ```
 
-E2E 使用独立临时 MySQL 库；既有用例为 4311/5174，目录用例为每例独立库与 4312/5175，运行结束后自动删除临时库，不更改开发库。
+E2E 使用独立临时 MySQL 库：主套件为 4313/5176，目录用例为每例独立库与 4312/5175；不复用预览服务、样本库或登录态。
 Android 仪器测试使用单独测试库。`ScanIntegrationTest` 需要启动 `scripts/e2e-api.ts` 的独立测试 API，详见验收文档。
 
 ## B1c-1 条码目录

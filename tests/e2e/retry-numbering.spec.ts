@@ -1,14 +1,7 @@
 import { masterOption } from './master-search-helpers';
+import { loginInventory } from './inventory-helpers';
 import { test, expect, type Page } from '@playwright/test';
 
-async function login(page: Page) {
-  await page.goto('/user/login');
-  await page.getByLabel('用户名', { exact: true }).fill('owner');
-  await page.getByLabel('密码', { exact: true }).fill('e2e-only-password');
-  await page.getByRole('button', { name: /登\s*录/ }).click();
-  await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible();
-}
 async function fillReceipt(page: Page) {
   await page.goto('/inbound/new');
   await page.getByLabel('供应商').fill('DEMO-SUPPLIER');
@@ -45,7 +38,7 @@ async function expectTwoLines(page: Page) {
   await expect(page.locator('.receipt-submit').getByText('1.6666 吨', { exact: true })).toBeVisible();
 }
 test('B1a 创建入库已成功但响应丢失，同表单重试使用原键和正文', async ({ page }) => {
-  await login(page);
+  await loginInventory(page);
   await fillReceipt(page);
   const attempts: { key: string | undefined; body: string | null }[] = [];
   let createdId = '';

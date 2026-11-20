@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
@@ -55,7 +56,7 @@ export async function inventoryCell(db: Database) {
 export async function post(page: Page, path: string, data: unknown, key = randomUUID()) {
   return page.request.post(`/api/v1${path}`, {
     data,
-    headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': key },
+    headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': key },
   });
 }
 export async function receipt(page: Page, cell: { productCode: string; warehouseCode: string }) {

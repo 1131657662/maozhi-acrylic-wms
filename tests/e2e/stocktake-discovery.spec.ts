@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { masterOption } from './master-search-helpers';
 import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -48,7 +49,7 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
     const detail = (await (await page.request.get(`/api/v1/stocktakes/${take.id}`)).json()).data;
     const line = detail.discoveries.items[0];
     const concurrent = await page.request.patch(`/api/v1/stocktake/${take.id}/discoveries/${line.id}`, {
-      headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: { version: line.version, packages: 5, weightGrams: 812300, reason: '其他窗口重新核对' },
     });
     expect(concurrent.status()).toBe(200);

@@ -99,11 +99,11 @@ export async function reorderColumn(page: Page, kind: string) {
   );
   const source = page
     .getByRole('treeitem')
-    .filter({ hasText: kind === 'inbound' ? /^总重量（吨）$/ : /^实发重量（吨）$/ })
+    .filter({ hasText: kind === 'inbound' ? /^仓库$/ : /^实发重量（吨）$/ })
     .locator('.ant-tree-node-content-wrapper');
   const target = page
     .getByRole('treeitem')
-    .filter({ hasText: kind === 'inbound' ? /^供应商$/ : /^仓库$/ })
+    .filter({ hasText: kind === 'inbound' ? /^单据类型$/ : /^仓库$/ })
     .locator('.ant-tree-node-content-wrapper');
   await source.hover();
   const start = (await source.boundingBox())!;

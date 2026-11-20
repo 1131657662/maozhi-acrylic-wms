@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { post, screenshotWidths } from './inventory-helpers';
@@ -92,7 +93,7 @@ test('B5c-3 改计划归零后显式完成，不新增发货记录', async ({ pa
   await sendShipment(page);
   const records = await shipmentRecords(page, order.id);
   const response = await page.request.patch(`/api/v1/outbound/${order.id}/plan`, {
-    headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': crypto.randomUUID() },
+    headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': crypto.randomUUID() },
     data: {
       revision: records.revision,
       digest: records.digest,
