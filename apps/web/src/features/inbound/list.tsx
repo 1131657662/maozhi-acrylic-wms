@@ -1,17 +1,9 @@
-import { documentExtraCopy } from '@wms/contracts';
+import { InboundListFilters } from './list-filters';
+import './list.css';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button, Empty } from 'antd';
-import { ProFormText, ProFormSelect } from '@ant-design/pro-components';
-import { inboundBillTypeOptions } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
-import {
-  ListFilters,
-  ListDateFilter,
-  ProductReverseFilters,
-  WarehouseFilter,
-} from '../../components/BusinessList/filters';
-import { StatusFilter } from '../../components/BusinessList/status-filter';
 import { ImportOutlined } from '@ant-design/icons';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { webListKeys } from '../web-lists/keys';
@@ -43,39 +35,7 @@ export function InboundList() {
           </Link>
         ),
       }}
-      filters={
-        <ListFilters state={state} documentKind="inbound">
-          <ProFormText
-            name="keyword"
-            label="入库单号"
-            placeholder="支持部分单号"
-            fieldProps={{ type: 'search', 'aria-label': '搜索入库单' }}
-          />
-          <ProFormSelect
-            name="billType"
-            label={documentExtraCopy.billType}
-            placeholder={documentExtraCopy.allTypes}
-            options={[...inboundBillTypeOptions]}
-          />
-          <ListDateFilter key="dateRange" label="登记时间" />
-          <ProFormText name="supplier" label="供应商" placeholder="名称或编码" />
-          <WarehouseFilter key="warehouse" />
-          <ProductReverseFilters key="productCodes" />
-          <StatusFilter key="statusChoice" kind="inbound" />
-          <ProFormSelect
-            name="postingState"
-            label="入账状态"
-            placeholder="全部入账状态"
-            options={[
-              { value: 'pending', label: '待确认入账' },
-              { value: 'confirmed', label: '已确认入账' },
-              { value: 'reversed', label: '已反向补偿' },
-              { value: 'voided', label: '已作废（未入账）' },
-              { value: 'legacy', label: '历史记录（只读）' },
-            ]}
-          />
-        </ListFilters>
-      }
+      filters={<InboundListFilters state={state} />}
     />
   );
 }

@@ -10,7 +10,7 @@ import { billTypeText, tonnes, snapshotText, type InboundReceipt } from '@wms/co
 import { formatTime } from '../../lib/format-time';
 import { useReceipt } from './use-receipt';
 import { StatusNotice, StatusTag } from '../../components/StatusTag';
-import { InboundConfirmation } from './confirm';
+import { ConfirmationRegion } from './confirmation-region';
 import { ApiError } from '../../api/client';
 import { ListBackLink } from '../../components/BusinessList/navigation';
 import { LifecyclePanel } from '../document-lifecycle/panel';
@@ -58,7 +58,7 @@ export function InboundDetail() {
       ) : (
         <Space orientation="vertical" size={token.margin} style={{ width: '100%' }}>
           <StatusNotice status={data.status} kind="inbound" />
-          <InboundConfirmation key={data.id} receipt={data} />
+          <ConfirmationRegion key={data.id} receipt={data} />
           <ProDescriptions<InboundReceipt>
             title="入库信息"
             column={3}

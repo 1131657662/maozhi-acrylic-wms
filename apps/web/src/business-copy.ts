@@ -15,6 +15,7 @@ export const businessCopy = {
     '每行：规格描述、条码、重量 kg；支持 UTF-8 / GB18030，最大 5 MiB。空文件代表空条码目录，发布前需确认。',
   catalogVersionHistory1: '检查时间',
   correctionsDetailActions1: '打印暂不可用',
+  inboundPrintUnavailable: '待接入积木报表',
   masterDataCatalogTable1: '搜索基础资料',
   masterDataCatalogTable2: '基础资料目录',
   masterDataCatalogTable3: '暂无基础资料',
