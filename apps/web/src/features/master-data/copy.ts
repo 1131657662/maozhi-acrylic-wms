@@ -55,10 +55,13 @@ export const masterCopy = {
   vehicleSource: { manual: '手工建档', auto: '自动建档' },
 };
 export const MASTER_PAGE_SIZE = 20;
+export const MASTER_FIRST_PAGE_TTL = 60_000;
+export const MASTER_OPTION_HEIGHT = 36;
 export const MASTER_PAGE_SIZES = [20, 50, 100, 200];
 export const MASTER_DRAWER_SIZE = 640;
 export const MASTER_SEARCH = { debounceMs: 300, minLength: 1, vehicleMaxLength: 100 } as const;
 export const masterSearchCopy = {
+  browseHint: '输入编码或名称可搜索',
   placeholder: '输入编码、名称或型号搜索',
   vehiclePlaceholder: '输入车牌搜索或填写新车牌',
   prompt: '请输入至少 1 个字符搜索',
@@ -69,7 +72,7 @@ export const masterSearchCopy = {
   previous: '上一页资料',
   next: '下一页资料',
   empty: {
-    products: '没有匹配的商品，换个关键词试试',
+    products: '暂无匹配商品',
     customers: '没有匹配的客户，换个关键词试试',
     suppliers: '没有匹配的供应商，换个关键词试试',
     warehouses: '没有匹配的仓库，换个关键词试试',

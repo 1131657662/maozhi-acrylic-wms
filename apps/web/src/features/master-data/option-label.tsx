@@ -1,16 +1,13 @@
 import { Typography } from 'antd';
 import type { MasterItem } from '@wms/contracts';
-import { MasterLabel } from './master-label';
+import { masterCopy as text } from './copy';
 
 export function MasterOptionLabel({ item }: { item: MasterItem }) {
-  return (
-    <div>
-      <MasterLabel item={item} />
-      {item.model && (
-        <div>
-          <Typography.Text type="secondary">{item.model}</Typography.Text>
-        </div>
-      )}
-    </div>
-  );
+  return <div className="master-select-option">
+    <span className="master-select-name">{item.name}</span>
+    {item.model && <span className="master-select-model">{item.model}</span>}
+    <Typography.Text className="master-select-code" copyable={{ text: item.code, tooltips: [text.copyCode, text.copiedCode] }}>
+      <span>{item.code}</span>
+    </Typography.Text>
+  </div>;
 }

@@ -19,7 +19,7 @@ test('B6g-2 商品全拼、首字母、编码片段、型号通过 q 匹配，20
   await page.screenshot({ path: '.local/evidence/b6g-2/product-options-1440.png', fullPage: true });
 });
 
-test('B6g-2 300ms 防抖合并快速输入，空白不查，1 字符起查', async ({ page }) => {
+test('B6g-2 300ms 防抖合并快速输入，仅主动展开读取首页，60 秒内复用，1 字符起查', async ({ page }) => {
   const requests: { q: string | null; time: number }[] = [];
   await page.route('**/api/v1/master/products?**', async (route) => {
     requests.push({ q: new URL(route.request().url()).searchParams.get('q'), time: Date.now() });
@@ -27,20 +27,33 @@ test('B6g-2 300ms 防抖合并快速输入，空白不查，1 字符起查', asy
   });
   await page.goto('/inbound/new');
   const input = page.getByLabel('商品', { exact: true });
-  await input.fill(' ');
-  await page.waitForTimeout(400);
-  expect(requests).toEqual([]);
+  await input.focus();
   await page.clock.install();
+  await page.clock.runFor(400);
+  expect(requests).toEqual([]);
+  await input.press('ArrowDown');
+  await expect(searchPopup(page).getByText('暂无匹配商品')).toBeVisible();
+  expect(requests.map(r => r.q)).toEqual(['']);
+  await input.press('Escape');
+  await page.clock.fastForward(59_000);
+  await input.click();
+  await expect(searchPopup(page).getByText('暂无匹配商品')).toBeVisible();
+  expect(requests.map(r => r.q)).toEqual(['']);
+  await input.press('Escape');
+  await page.clock.fastForward(1_001);
+  await input.click();
+  await expect.poll(() => requests.map(r => r.q)).toEqual(['', '']);
+  await expect(searchPopup(page).getByText('暂无匹配商品')).toBeVisible();
   await input.fill('j');
   await page.clock.runFor(100);
   await input.fill('jl');
   await page.clock.runFor(299);
-  expect(requests).toEqual([]);
+  expect(requests.map(r => r.q)).toEqual(['', '']);
   await page.clock.runFor(1);
-  await expect.poll(() => requests.map((r) => r.q)).toEqual(['jl']);
+  await expect.poll(() => requests.map((r) => r.q)).toEqual(['', '', 'jl']);
   await input.fill('x');
   await page.clock.runFor(300);
-  await expect.poll(() => requests.map((r) => r.q)).toEqual(['jl', 'x']);
+  await expect.poll(() => requests.map((r) => r.q)).toEqual(['', '', 'jl', 'x']);
   console.log('B6G2_DEBOUNCE rapid_inputs=2 requests=1 before_300ms=0 min_characters=1');
 });
 
@@ -56,10 +69,10 @@ test('B6g-2 加载显示小 Spin，零结果显示商品空态', async ({ page }
   await page.goto('/inbound/new');
   await page.getByLabel('商品', { exact: true }).fill('查不到');
   await expect(searchPopup(page).getByRole('status', { name: '正在搜索' })).toBeVisible();
-  await expect(searchPopup(page)).not.toContainText('没有匹配的商品');
+  await expect(searchPopup(page)).not.toContainText('暂无匹配商品');
   await page.screenshot({ path: '.local/evidence/b6g-2/product-loading-1440.png', fullPage: true });
   release();
-  await expect(searchPopup(page)).toContainText('没有匹配的商品，换个关键词试试');
+  await expect(searchPopup(page)).toContainText('暂无匹配商品');
   await expect(searchPopup(page).getByRole('status', { name: '正在搜索' })).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/b6g-2/product-empty-1440.png', fullPage: true });
 });
@@ -102,7 +115,7 @@ test('B6g-2 停用和无库存资格商品不进入候选，旧 keyword 列表�
   await page.goto('/inbound/new');
   for (const word of [product.code, 'SRC-LOCAL']) {
     await page.getByLabel('商品', { exact: true }).fill(word);
-    await expect(searchPopup(page)).toContainText('没有匹配的商品，换个关键词试试');
+    await expect(searchPopup(page)).toContainText('暂无匹配商品');
     await expect(searchOptions(page)).toHaveCount(0);
   }
   await page.goto('/master-data');
@@ -136,7 +149,7 @@ test('B6g-2 键盘上下选择回车确认，表单值保留，重开草稿回�
   await page.getByRole('button', { name: /^恢\s*复$/ }).click();
   await expect(field).toContainText(product.name);
   await input.fill(product.code);
-  await expect(searchPopup(page)).toContainText('没有匹配的商品，换个关键词试试');
+  await expect(searchPopup(page)).toContainText('暂无匹配商品');
   await expect(searchOptions(page)).toHaveCount(0);
   await input.press('Escape');
   await expect(searchPopup(page)).toHaveCount(0);

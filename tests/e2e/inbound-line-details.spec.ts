@@ -20,7 +20,8 @@ test('入库三个下拉内建档，商品回填发起行', async ({ page }) => 
   await popup.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByRole('button', { name: '添加商品' }).click();
   const product = rows.nth(1).getByRole('combobox');
-  await product.click();
+  await product.fill('待新建-' + randomUUID());
+  await expect(popup.getByText('暂无匹配商品')).toBeVisible();
   await product.press('Tab');
   const create = popup.getByRole('button', { name: '新建商品档案', exact: true });
   await expect(create).toBeFocused();

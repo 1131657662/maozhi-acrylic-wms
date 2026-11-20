@@ -20,9 +20,9 @@ export function useCreateMasterItem() {
         headers: { 'Idempotency-Key': intent.value() },
       });
     },
-    onSuccess: () => {
+    onSuccess: (_, { catalog }) => {
       intent.clear();
-      return client.invalidateQueries({ queryKey: masterDataKeys._def });
+      return client.invalidateQueries({ queryKey: masterDataKeys._def, predicate: query => query.queryKey[2] === catalog });
     },
   });
 }
