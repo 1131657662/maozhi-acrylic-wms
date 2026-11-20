@@ -75,11 +75,15 @@ for (const item of pages) {
     await input.press('Enter');
     await expect(
       page.getByText(
-        item.kind === 'audit' ? '该时间范围内没有操作记录' : '没有符合条件的记录，可调整筛选条件或重置后重试',
+        item.kind === 'audit'
+          ? '该时间范围内没有操作记录'
+          : item.kind === 'inbound'
+            ? '暂无匹配单据'
+            : '没有符合条件的记录，可调整筛选条件或重置后重试',
       ),
     ).toBeVisible();
     await expect(page.getByText(/已选择 1 条/)).toHaveCount(0);
-    await page.getByRole('button', { name: /重\s*置/ }).click();
+    await page.getByRole('button', { name: item.kind === 'inbound' ? '重置筛选' : /^重\s*置$/ }).click();
     await expect(
       page
         .getByTestId(item.kind + '-list')

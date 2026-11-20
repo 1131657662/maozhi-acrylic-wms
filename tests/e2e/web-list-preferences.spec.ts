@@ -68,7 +68,7 @@ test('B1b1 多条件筛选与未知状态/空状态原文查询', async ({ page 
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
   await drawer.getByRole('textbox', { name: /^供应商/ }).fill('不存在');
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
-  await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
+  await expect(page.getByText('暂无匹配单据')).toBeVisible();
   await page.goto('/inbound?keyword=WL-RK-&statusMissing=true');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(list.getByTestId('status-tag')).toHaveText('—');

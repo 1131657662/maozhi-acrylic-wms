@@ -14,9 +14,11 @@ export async function screenRows(page: Page, kind: string) {
             const key = cell.getAttribute('data-export-field')!;
             // These two cells display package/tonne values on separate lines; XLSX uses a slash.
             const text =
-              pageKind === 'stock' && ['pending', 'available'].includes(key)
-                ? cell.innerText.trim().replace(/\r?\n/g, ' / ')
-                : (cell.textContent ?? '').trim();
+              pageKind === 'inbound' && key === 'receiptNo'
+                ? cell.querySelector('a')!.textContent!.trim()
+                : pageKind === 'stock' && ['pending', 'available'].includes(key)
+                  ? cell.innerText.trim().replace(/\r?\n/g, ' / ')
+                  : (cell.textContent ?? '').trim();
             return { key, text };
           }),
         })),

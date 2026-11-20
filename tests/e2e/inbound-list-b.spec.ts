@@ -7,6 +7,7 @@ import { commandFor } from '../../apps/api/tests/lifecycle-fixture';
 import { createInbound } from '../../apps/api/src/features/inbound/create';
 import { confirmInbound } from '../../apps/api/src/features/inbound/confirm';
 import { executeLifecycle } from '../../apps/api/src/features/document-lifecycle/execute';
+import { verifyPaint } from './inbound-row-colors';
 
 const states = ['pending', 'confirmed', 'reversed', 'voided'] as const;
 const postingLabels = {
@@ -167,8 +168,22 @@ for (const width of [1440, 1280])
       }),
     ).toBe(true);
     expect(before).toMatchObject({ height: 44, nowrap: true, separated: true, pageOverflow: 0 });
+    await page.screenshot({ path: `.local/evidence/inbound-list-chips/default-${width}.png`, animations: 'disabled' });
+    await row.getByRole('checkbox').hover();
+    const hoveredContrast = await verifyPaint(row, 4);
     await row.getByRole('checkbox').check();
     expect((await geometry(row)).top).toBe(before.top);
+    const selectedContrast = await verifyPaint(row, 8);
+    await page.screenshot({
+      path: `.local/evidence/inbound-list-chips/default-selected-${width}.png`,
+      animations: 'disabled',
+    });
+    console.log('INBOUND_PAINT', {
+      width,
+      hoveredContrast,
+      selectedContrast,
+      displacement: (await geometry(row)).top - before.top,
+    });
     await row.getByRole('checkbox').uncheck();
     await page.screenshot({ path: `.local/evidence/inbound-list-b/list-${width}.png`, animations: 'disabled' });
     await page.getByRole('button', { name: /^筛选（/ }).click();
