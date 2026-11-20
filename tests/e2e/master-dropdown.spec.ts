@@ -49,6 +49,14 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 1280, height: 800
     await expect(popup.getByRole('separator').first()).toHaveCSS('margin-top', '6px');
     await expect(popup.getByRole('separator').last()).toHaveCSS('margin-bottom', '6px');
     await capture(page, 'multi');
+    await input.press('Escape');
+    expect(await page.locator('.master-select-footer button').evaluateAll(buttons => buttons.every(button => {
+      (button as HTMLButtonElement).focus();
+      return document.activeElement !== button;
+    }))).toBe(true);
+    await input.click();
+    await input.fill('腈纶');
+    await expect(next).toBeEnabled();
     const holder = popup.locator('.ant-select-dropdown-list-holder');
     const footer = popup.locator('.master-select-footer');
     const top = (await footer.boundingBox())!.y;
@@ -86,9 +94,14 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 1280, height: 800
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('JL-01');
     await capture(page, 'copy');
     await input.hover();
-    await input.press('Tab');
+    await expect(rows.getByRole('button')).toHaveAttribute('tabindex', '-1');
+    await input.press('F2');
     await expect(rows.getByRole('button')).toBeFocused();
     await expect(rows.getByRole('button')).toHaveCSS('opacity', '1');
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('JL-01');
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
     await input.fill('无此商品');
     await expect(popup.getByText('暂无匹配商品')).toBeVisible();
     await expect(popup.getByRole('separator')).toHaveCount(1);

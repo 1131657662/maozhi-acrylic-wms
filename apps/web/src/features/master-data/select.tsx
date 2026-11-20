@@ -33,15 +33,25 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
   const { search, enabled, list, candidates, loading } = useMasterOptions(catalog, open && !props.disabled, browse);
   const { data: selected, error: selectedError } = useMasterItem(catalog, props.value);
   function changeOpen(next: boolean) {
+    if (panel.current) panel.current.inert = !next;
     setOpen(next);
     if (!next) { setBrowse(false); search.onSearch(''); }
   }
   function onTriggerKey(event: KeyboardEvent) {
     if (!open && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) setBrowse(true);
-    if (event.target instanceof HTMLInputElement && open && event.key === 'Tab' && !event.shiftKey) {
-      const first = panel.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-      if (first) { event.preventDefault(); event.stopPropagation(); first.focus(); }
+    const input = event.target;
+    if (!open || !panel.current || panel.current.inert || !(input instanceof HTMLInputElement)) return;
+    let action: HTMLButtonElement | null = null;
+    if (event.key === 'F2') {
+      const option = document.getElementById(input.getAttribute('aria-activedescendant') ?? '');
+      if (option && panel.current.contains(option)) action = option.querySelector('.master-select-code button');
+    } else if (event.key === 'Tab' && !event.shiftKey) {
+      action = panel.current.querySelector('button:not([tabindex="-1"]):not(:disabled)');
     }
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    action.focus();
   }
   const rows = new Map([...(selected ? [selected] : []), ...candidates].map((item) => [item.code, item]));
   const current = rows.get(props.value ?? '');
@@ -70,6 +80,8 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
           ref={select}
           open={open}
           onOpenChange={changeOpen}
+          onSelect={() => changeOpen(false)}
+          aria-keyshortcuts="F2"
           onMouseDown={() => { if (!open) setBrowse(true); }}
           onInputKeyDown={onTriggerKey}
           popupMatchSelectWidth
@@ -105,7 +117,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
             <SearchFeedback catalog={catalog} loading={loading} hasInput={search.hasInput || enabled} error={list.error} />
           }
           popupRender={menu => (
-            <div ref={panel} onKeyDown={event => {
+            <div ref={panel} inert={!open} onKeyDown={event => {
               if (event.key === 'Escape') { event.preventDefault(); changeOpen(false); select.current?.focus(); }
             }}>
               {!search.hasInput && browse && <span className="master-select-hint">{searchText.browseHint}</span>}
