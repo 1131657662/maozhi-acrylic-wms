@@ -113,6 +113,36 @@ async function geometry(row: Locator) {
   });
 }
 
+async function firstScreen(row: Locator, width: number) {
+  const keys = [
+    'receiptNo',
+    'packages',
+    'weightGrams',
+    ...(width === 1440 ? ['supplierName'] : []),
+    'status',
+    'postingState',
+    'action',
+  ];
+  return row.evaluate((element, keys) => {
+    const root = element.closest('.ant-table-wrapper')!;
+    const visible = (cell: Element) => {
+      const box = cell.getBoundingClientRect();
+      return [box.left + 2, box.right - 2].every((point) =>
+        cell.contains(document.elementFromPoint(point, box.top + box.height / 2)),
+      );
+    };
+    return {
+      scrollLeft: root.querySelector('.ant-table-body')!.scrollLeft,
+      covered: keys.filter((key) => {
+        const header = root.querySelector(`thead th[data-column-key="${key}"]`)!;
+        const data =
+          key === 'action' ? element.lastElementChild! : element.querySelector(`td[data-export-field="${key}"]`)!;
+        return !visible(header) || !visible(data);
+      }),
+    };
+  }, keys);
+}
+
 for (const width of [1440, 1280])
   test(`入库列表 ${width} 双宽和筛选分区`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
@@ -122,6 +152,20 @@ for (const width of [1440, 1280])
     const quick = page.locator('form').first();
     await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText(['登记时间', '入库单号']);
     const before = await geometry(row);
+    await expect.poll(() => firstScreen(row, width)).toEqual({ scrollLeft: 0, covered: [] });
+    const longestStatus = rowFor(page, 'voided').locator('td[data-export-field="postingState"]');
+    await expect(longestStatus).toHaveText('已作废（未入账）');
+    expect(
+      await longestStatus.evaluate((cell) => {
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        const insets = getComputedStyle(cell);
+        return (
+          text.getBoundingClientRect().width <=
+          cell.clientWidth - parseFloat(insets.paddingLeft) - parseFloat(insets.paddingRight)
+        );
+      }),
+    ).toBe(true);
     expect(before).toMatchObject({ height: 44, nowrap: true, separated: true, pageOverflow: 0 });
     await row.getByRole('checkbox').check();
     expect((await geometry(row)).top).toBe(before.top);

@@ -29,8 +29,9 @@ for (const kind of ['inbound', 'outbound'])
       const packagesKey = kind === 'inbound' ? 'packages' : 'plannedPackages';
       expect(defaults.widths[numberKey]).toBe(220);
       expect(defaults.widths[packagesKey]).toBe(100);
-      expect(defaults.widths.status).toBe(140);
-      expect(defaults.widths.action).toBe(180);
+      expect(defaults.widths.status).toBe(kind === 'inbound' ? 120 : 140);
+      expect(defaults.widths.action).toBe(kind === 'inbound' ? 150 : 180);
+      if (kind === 'inbound') expect(defaults.widths.postingState).toBe(120);
       await resizeColumn(page, packagesKey, 20);
       await expect
         .poll(async () => (await columnMetrics(page, kind)).widths[packagesKey])

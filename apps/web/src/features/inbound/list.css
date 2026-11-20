@@ -6,3 +6,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.business-list [data-testid='inbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td[data-export-field='postingState'] {
+  padding-inline: var(--wms-space-4);
+}
