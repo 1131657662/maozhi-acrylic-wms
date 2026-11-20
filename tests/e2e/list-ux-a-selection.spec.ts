@@ -27,7 +27,11 @@ async function rowRect(list: Locator) {
 async function selectText(page: Page, cell: Locator) {
   await revealTableCell(cell);
   const bounds = await cell.evaluate((element) => {
-    const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+    });
+    const text = walker.nextNode();
+    if (!text) throw new Error('单元格中没有可拖选的文字');
     const range = document.createRange();
     range.selectNodeContents(text);
     const { x, y, width, height } = range.getBoundingClientRect();
@@ -37,7 +41,11 @@ async function selectText(page: Page, cell: Locator) {
   await page.mouse.down();
   await page.mouse.move(bounds.x + bounds.width, bounds.y + bounds.height / 2, { steps: 10 });
   await page.mouse.up();
-  expect(await page.evaluate(() => window.getSelection()?.toString())).not.toBe('');
+  expect(await cell.evaluate(element => {
+    const selection = window.getSelection();
+    return selection && element.contains(selection.anchorNode) && element.contains(selection.focusNode)
+      ? selection.toString().trim() : '';
+  })).not.toBe('');
 }
 
 for (const kind of ['inbound', 'outbound'] as const) {

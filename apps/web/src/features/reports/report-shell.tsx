@@ -34,8 +34,8 @@ export function ReportShell({
           }}
         >
           <ReportFavoriteButton report={name} />
-          <Tooltip title={businessCopy.reportsPrintUnavailable}>
-            <span>
+          <Tooltip trigger={['hover', 'focus']} title={businessCopy.reportsPrintUnavailable}>
+            <span tabIndex={0}>
               <Button aria-label={businessCopy.reportsPrintUnavailable} disabled icon={<PrinterOutlined />} />
             </span>
           </Tooltip>

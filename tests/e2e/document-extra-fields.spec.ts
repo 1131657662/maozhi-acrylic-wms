@@ -1,3 +1,4 @@
+import { masterOption } from './master-search-helpers';
 import { expect, type Page } from '@playwright/test';
 import { detailSchema, inboundReceiptSchema } from '@wms/contracts';
 import { test } from './list-test';
@@ -59,7 +60,7 @@ async function fillPlan(page: Page) {
   await page.getByLabel('客户', { exact: true }).fill('DEMO-CUST-1');
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'DEMO-CUST-1' }).click();
   await page.getByLabel('仓库', { exact: true }).fill('DEMO-WH');
-  await page.getByTitle('合成仓库 · DEMO-WH', { exact: true }).click();
+  await masterOption(page, '合成仓库', 'DEMO-WH').click();
   await page.getByLabel('商品', { exact: true }).fill('ACR-032');
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('计划包数', { exact: true }).fill('1');

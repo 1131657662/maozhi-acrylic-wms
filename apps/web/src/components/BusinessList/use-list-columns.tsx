@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { OverflowText } from '../OverflowText';
 import type { ColumnsState, ProColumns } from '@ant-design/pro-components';
 import { listFields, type ExportKind } from '@wms/contracts';
 import { clampWidth, type ColumnStates } from './column-settings';
@@ -30,7 +31,7 @@ export function useListColumns<Row extends { id: React.Key }>(
   const configured = useMemo(
     () =>
       all.map((column) => ({
-        ...displayColumn(kind, column),
+        ...displayColumn(kind, column, (text) => <OverflowText text={text} />),
         width: value[columnKey(column)]!.width,
         // Query feedback and header sorting do not change the retained row objects.
         // The expansion summary is stateful and must still render when it opens.

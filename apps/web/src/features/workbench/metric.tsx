@@ -17,14 +17,14 @@ export function Metric({ metric, prominent = false }: { metric?: WorkbenchMetric
     : copy.failed;
   if (!prominent)
     return (
-      <Tooltip title={title}>
-        <span>{metricText(metric)}</span>
+      <Tooltip trigger={['hover', 'focus']} title={title}>
+        <span tabIndex={0}>{metricText(metric)}</span>
       </Tooltip>
     );
   const { value, unit } = metricParts(metric);
   return (
-    <Tooltip title={title}>
-      <span className="wms-workbench-kpi-readout">
+    <Tooltip trigger={['hover', 'focus']} title={title}>
+      <span tabIndex={0} className="wms-workbench-kpi-readout">
         <span>{value}</span>
         {unit && (
           <>

@@ -32,7 +32,7 @@ export function ReportFavoriteButton({ report }: { report: string }) {
   }
 
   return (
-    <Tooltip title={label}>
+    <Tooltip trigger={['hover', 'focus']} title={label}>
       <Button
         type="text"
         aria-label={label}

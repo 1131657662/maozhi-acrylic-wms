@@ -25,8 +25,8 @@ export function ShipmentCloseActions({ id, number, data }: { id: string; number:
   return (
     <Card size="small">
       <Flex vertical gap="small">
-        <Tooltip title={hasRemaining ? text.pendingHint : undefined}>
-          <span>
+        <Tooltip trigger={['hover', 'focus']} title={hasRemaining ? text.pendingHint : undefined}>
+          <span tabIndex={hasRemaining ? 0 : undefined}>
             <Button disabled={hasRemaining || modal.busy || !!shortSnapshot} onClick={askComplete}>
               {text.complete}
             </Button>

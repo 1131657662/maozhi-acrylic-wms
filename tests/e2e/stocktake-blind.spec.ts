@@ -1,3 +1,4 @@
+import { masterOption } from './master-search-helpers';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { publicStocktakeSchema } from '@wms/contracts';
@@ -15,7 +16,7 @@ test('B6e-1 Web盲盘创建、录入、打印隔离、导出、取消揭示及�
     const cell = await countCell(db);
     await page.goto('/stocktakes/new');
     await page.getByLabel('盘点仓库', { exact: true }).fill(cell.warehouseCode);
-    await page.getByTitle(`${cell.name} · ${cell.warehouseCode}`, { exact: true }).click();
+    await masterOption(page, cell.name, cell.warehouseCode).click();
     await page.getByLabel('盘点模式', { exact: true }).click();
     await page.getByTitle('盲盘', { exact: true }).click();
     await expect(

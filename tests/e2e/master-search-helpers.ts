@@ -3,6 +3,11 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { masterItemSchema, type MasterItem } from '@wms/contracts';
 
 export const searchOptions = (page: Page) => page.locator('.ant-select-dropdown:visible .ant-select-item-option');
+export function masterOption(page: Page, name: string, code: string) {
+  return searchOptions(page)
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .filter({ has: page.getByText(code, { exact: true }) });
+}
 export const searchPopup = (page: Page) => page.locator('.ant-select-dropdown:visible');
 
 export async function searchProduct(page: Page) {

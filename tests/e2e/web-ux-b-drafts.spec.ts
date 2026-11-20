@@ -22,7 +22,10 @@ test('B 草稿：离开确认、恢复全部选择及商品数量、提交清除
   await expect(page.getByLabel('单据备注（选填）', { exact: true })).toHaveValue('本机草稿验收');
   await expect(page.getByLabel('包数', { exact: true })).toHaveValue('1');
   await expect(page.getByLabel('本次总重量（吨）')).toHaveValue('0.3025');
-  await expect(page.getByTitle('合成供应商 · DEMO-SUPPLIER')).toBeVisible();
+  const supplier = page.locator('.ant-form-item').filter({ has: page.getByText('供应商', { exact: true }) });
+  await expect(supplier.getByText('合成供应商', { exact: true })).toBeVisible();
+  await expect(supplier.getByText('DEMO-SUPPLIER', { exact: true })).toBeVisible();
+  await expect(supplier.locator('.ant-select-content[title], .ant-select-content [title]')).toHaveCount(0);
   await page.getByRole('button', { name: '创建待确认入库单', exact: true }).click();
   await expect(page).toHaveURL(/\/inbound\/(?!new)[^/]+$/);
   expect(await page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new'))).toBeNull();

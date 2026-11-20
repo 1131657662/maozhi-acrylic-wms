@@ -1,3 +1,4 @@
+import { masterOption } from './master-search-helpers';
 import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { test } from './list-test';
@@ -29,7 +30,7 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
     await page.getByRole('button', { name: '登记发现商品', exact: true }).click();
     let drawer = page.getByRole('dialog');
     await drawer.getByLabel('商品', { exact: true }).fill(code);
-    await page.getByTitle(`${name} · ${code}`, { exact: true }).click();
+    await masterOption(page, name, code).click();
     await drawer.getByLabel('实盘包数', { exact: true }).fill('3');
     await drawer.getByLabel('实盘吨数', { exact: true }).fill('0.8123');
     await drawer.getByLabel('发现原因', { exact: true }).fill('现场发现未登记货物');
@@ -74,7 +75,7 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
     await page.getByRole('button', { name: '登记发现商品', exact: true }).click();
     drawer = page.getByRole('dialog');
     await drawer.getByLabel('商品', { exact: true }).fill(code);
-    await page.getByTitle(`${name} · ${code}`, { exact: true }).click();
+    await masterOption(page, name, code).click();
     await drawer.getByLabel('实盘包数', { exact: true }).fill('3');
     await drawer.getByLabel('实盘吨数', { exact: true }).fill('0.8123');
     await drawer.getByLabel('发现原因', { exact: true }).fill('重新登记实物');

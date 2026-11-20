@@ -1,11 +1,13 @@
 import { ProForm, ProFormDigit, ProFormList, ProFormText } from '@ant-design/pro-components';
 import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundLineInputSchema } from '@wms/contracts';
 import { CopyOutlined, DeleteOutlined } from '@ant-design/icons';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { masterDataKeys } from '../master-data/keys';
 import { useMasterItem } from '../master-data/use-master-item';
-import { Button, Form, Popconfirm } from 'antd';
+import { Form, Popconfirm } from 'antd';
 import { tonnesToGrams } from '../../lib/weight-input';
+import { HintIconButton } from '../../components/HintIconButton';
 import { MasterSelect } from '../master-data/select';
 import { receiptEditorCopy as text } from './editor-copy';
 
@@ -102,6 +104,21 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   );
 }
 
+function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabled: boolean; onRemove: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <Popconfirm
+      title={text.confirmRemoval(index)} okText={text.confirmDelete} cancelText={text.cancel}
+      disabled={disabled} onOpenChange={setConfirming} onConfirm={() => { if (!disabled) onRemove(); }}
+    >
+      <span>
+        <HintIconButton type="text" className="receipt-delete" icon={<DeleteOutlined />}
+          disabled={disabled} aria-label={text.remove(index)} hideHint={confirming} />
+      </span>
+    </Popconfirm>
+  );
+}
+
 export function ReceiptLines({ busy }: { busy: boolean }) {
   const form = Form.useFormInstance();
   const headings = [text.sequence, text.product, text.packages, text.tonnes, documentExtraCopy.lineMemo, text.action];
@@ -141,19 +158,9 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                   }}
                 />
                 <div role="cell" className="receipt-actions">
-                  <Button type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines} title={text.copyRow(index)}
+                  <HintIconButton type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines}
                     aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />
-                  <Popconfirm
-                    title={text.confirmRemoval(index)}
-                    okText={text.confirmDelete}
-                    cancelText={text.cancel}
-                    disabled={busy || count <= 1}
-                    onConfirm={() => {
-                      if (!busy && count > 1) actions.remove(index);
-                    }}
-                  >
-                    <Button type="text" className="receipt-delete" icon={<DeleteOutlined />} disabled={busy || count <= 1} title={text.remove(index)} aria-label={text.remove(index)} />
-                  </Popconfirm>
+                  <LineDeleteButton index={index} disabled={busy || count <= 1} onRemove={() => actions.remove(index)} />
                 </div>
               </div>
             )}

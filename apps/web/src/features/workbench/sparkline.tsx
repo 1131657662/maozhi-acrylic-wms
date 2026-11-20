@@ -1,4 +1,4 @@
-import { Typography, theme } from 'antd';
+import { Tooltip, Typography, theme } from 'antd';
 import { tonnes, workbenchCopy as copy, type Workbench } from '@wms/contracts';
 import { chartTheme } from '../reports/chart-theme';
 import { spacing } from '../../theme/design-tokens';
@@ -24,25 +24,27 @@ export function Sparkline({ points, kind }: { points: Points; kind?: 'inbound' |
     min = Math.min(...values, 0);
   if (values.every((v) => v === 0)) return <Typography.Text type="secondary">{copy.noTrend}</Typography.Text>;
   return (
-    <svg
-      role="img"
-      aria-label={copy.trend}
-      viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-      style={{ width: '100%', display: 'block' }}
-    >
-      <title>{trendTitle(points)}</title>
-      {(['inbound', 'outbound'] as const)
-        .filter((k) => !kind || k === kind)
-        .map((k) => (
-          <polyline
-            key={k}
-            points={line(points, k, { max, min })}
-            fill="none"
-            stroke={colors[k]}
-            strokeWidth={token.lineWidthBold}
-          />
-        ))}
-    </svg>
+    <Tooltip title={trendTitle(points)} trigger={['hover', 'focus']}>
+      <svg
+        tabIndex={0}
+        role="img"
+        aria-label={copy.trend}
+        viewBox={`0 0 ${geometry.width} ${geometry.height}`}
+        style={{ width: '100%', display: 'block' }}
+      >
+        {(['inbound', 'outbound'] as const)
+          .filter((k) => !kind || k === kind)
+          .map((k) => (
+            <polyline
+              key={k}
+              points={line(points, k, { max, min })}
+              fill="none"
+              stroke={colors[k]}
+              strokeWidth={token.lineWidthBold}
+            />
+          ))}
+      </svg>
+    </Tooltip>
   );
 }
 function trendTitle(points: NonNullable<Points>) {

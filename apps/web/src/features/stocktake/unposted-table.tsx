@@ -1,3 +1,4 @@
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { businessCopy } from '../../business-copy';
 import { ProTable } from '@ant-design/pro-components';
 import { Link } from '@umijs/max';
@@ -7,7 +8,11 @@ export function UnpostedTable({ rows }: { rows: StocktakePreview['unposted'] }) 
   return (
     <ProTable<StocktakePreview['unposted'][number]>
       headerTitle={`${stocktakeCopy.unpostedTitle} · ${rows.length} 张`}
-      tooltip={stocktakeCopy.offlineQueueUnknown}
+      tooltip={{
+        title: stocktakeCopy.offlineQueueUnknown,
+        trigger: ['hover', 'focus'],
+        icon: <InfoCircleOutlined tabIndex={0} aria-label={stocktakeCopy.offlineQueueUnknown} />,
+      }}
       rowKey={(r) => `${r.kind}/${r.id}`}
       dataSource={rows}
       search={false}

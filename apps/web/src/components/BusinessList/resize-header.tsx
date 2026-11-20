@@ -1,5 +1,5 @@
 import { createContext, useContext, type ThHTMLAttributes } from 'react';
-import { theme } from 'antd';
+import { theme, Tooltip } from 'antd';
 import { COLUMN_WIDTH, columnText } from './column-settings';
 import { useColumnResize } from './use-column-resize';
 import { useSortFeedback, type SortOrder } from './use-sort-feedback';
@@ -25,6 +25,7 @@ export function ResizeHeader({
   sort,
   children,
   style,
+  title: _nativeTitle,
   ...rest
 }: ResizeHeaderProps) {
   const enabled = useContext(ResizeEnabled);
@@ -46,35 +47,36 @@ export function ResizeHeader({
     >
       {children}
       {enabled && resize && (
-        <span
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={`${columnText.resize}：${columnLabel ?? columnText.resize}`}
-          aria-valuemin={columnMinWidth ?? COLUMN_WIDTH.min}
-          aria-valuemax={COLUMN_WIDTH.max}
-          aria-valuenow={columnWidth}
-          tabIndex={0}
-          title={columnText.handle}
-          data-testid={`resize-${columnKey}`}
-          className="business-list-resize-handle"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: COLUMN_WIDTH.handle,
-            cursor: 'col-resize',
-            touchAction: 'none',
-            zIndex: 1,
-            borderRight: `1px solid ${token.colorBorderSecondary}`,
-          }}
-          {...resizeEvents}
-          onClick={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => {
-            event.stopPropagation();
-            resetWidth?.();
-          }}
-        />
+        <Tooltip title={columnText.handle} trigger={['hover', 'focus']}>
+          <span
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={`${columnText.resize}：${columnLabel ?? columnText.resize}`}
+            aria-valuemin={columnMinWidth ?? COLUMN_WIDTH.min}
+            aria-valuemax={COLUMN_WIDTH.max}
+            aria-valuenow={columnWidth}
+            tabIndex={0}
+            data-testid={`resize-${columnKey}`}
+            className="business-list-resize-handle"
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: COLUMN_WIDTH.handle,
+              cursor: 'col-resize',
+              touchAction: 'none',
+              zIndex: 1,
+              borderRight: `1px solid ${token.colorBorderSecondary}`,
+            }}
+            {...resizeEvents}
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              resetWidth?.();
+            }}
+          />
+        </Tooltip>
       )}
     </th>
   );

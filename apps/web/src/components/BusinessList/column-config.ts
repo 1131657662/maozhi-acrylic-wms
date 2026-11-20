@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import type { ProColumns } from '@ant-design/pro-components';
 import { listFields, listCellText, type ExportKind } from '@wms/contracts';
 import { COLUMN_WIDTH, clampWidth, type ColumnStates } from './column-settings';
@@ -14,7 +14,7 @@ export function completeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[
     dataIndex: field.key,
     title: field.label,
     width: COLUMN_WIDTH.fallback,
-    ellipsis: true,
+    ellipsis: { showTitle: false },
   }));
   return [
     ...columns.filter((c) => c.valueType !== 'option'),
@@ -53,7 +53,11 @@ export function mergeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[], 
   );
 }
 
-export function displayColumn<Row>(kind: ExportKind, column: ProColumns<Row>): ProColumns<Row> {
+export function displayColumn<Row>(
+  kind: ExportKind,
+  column: ProColumns<Row>,
+  overflowText: (text: string) => ReactNode,
+): ProColumns<Row> {
   const field = listFields[kind].find((f) => f.key === column.dataIndex);
   if (!field) return column;
   const preserve =
@@ -65,9 +69,15 @@ export function displayColumn<Row>(kind: ExportKind, column: ProColumns<Row>): P
     ...column,
     hideInTable: false,
     title: field.label,
-    ellipsis: column.ellipsis ?? true,
+    ellipsis: column.ellipsis === false ? false : { showTitle: false },
     onCell: (row, index) =>
       ({ ...column.onCell?.(row, index), 'data-export-field': field.key }) as HTMLAttributes<HTMLElement>,
-    render: preserve ? column.render : (_, row) => listCellText(kind, field, row as Record<string, unknown>),
+    render:
+      preserve && column.render
+        ? column.render
+        : (_, row) => {
+            const text = listCellText(kind, field, row as Record<string, unknown>);
+            return column.ellipsis === false ? text : overflowText(text);
+          },
   };
 }

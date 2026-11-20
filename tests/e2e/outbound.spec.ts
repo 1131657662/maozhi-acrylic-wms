@@ -1,3 +1,4 @@
+import { masterOption } from './master-search-helpers';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { e2eDatabase } from './inventory-helpers';
@@ -100,9 +101,9 @@ test('Web 可登记独立包数与总吨数的入库单并维护基础资料', a
   await expect(page.getByRole('heading', { name: '登记入库' })).toBeVisible();
   await expect(page.getByText(/^预计单号 RK-\d{8}-\d+（未占用）$/)).toBeVisible();
   await page.getByLabel('供应商').fill('DEMO-SUPPLIER');
-  await page.getByTitle('合成供应商 · DEMO-SUPPLIER', { exact: true }).click();
+  await masterOption(page, '合成供应商', 'DEMO-SUPPLIER').click();
   await page.getByLabel('仓库').fill('DEMO-WH');
-  await page.getByTitle('合成仓库 · DEMO-WH', { exact: true }).click();
+  await masterOption(page, '合成仓库', 'DEMO-WH').click();
   await page.getByLabel('商品', { exact: true }).fill('ACR-032');
   await page.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('包数').fill('2');
@@ -129,9 +130,9 @@ test('Web 可新建并编辑尚未扫码的出库计划', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '新建出库计划' })).toBeVisible();
   await expect(page.getByText('创建成功后自动生成 CK 单号')).toBeVisible();
   await page.getByLabel('客户').fill('DEMO-CUST-1');
-  await page.getByTitle('合成客户 1 · DEMO-CUST-1', { exact: true }).click();
+  await masterOption(page, '合成客户 1', 'DEMO-CUST-1').click();
   await page.getByLabel('仓库').fill('DEMO-WH');
-  await page.getByTitle('合成仓库 · DEMO-WH', { exact: true }).click();
+  await masterOption(page, '合成仓库', 'DEMO-WH').click();
   await page.getByLabel('车牌').fill('E2E-VEHICLE');
   await page.getByLabel('商品').fill('ACR-032');
   await page.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();

@@ -107,7 +107,15 @@ test('B7a-3 turnover row explains numerator and aging band stays independent wit
   );
   await expect(recordRows(page, 'aging')).toHaveCount(1);
   const cell = recordRows(page, 'aging').first().locator('td[data-export-field="productName"]');
-  await expect(cell.locator('[aria-disabled="true"]')).toHaveAttribute('title', /仅截止日为今天/);
+  const historical = cell.locator('[aria-disabled="true"]');
+  const reason = '仅截止日为今天时可查看库存概览；库存概览显示当前库存';
+  await historical.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(reason);
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  await historical.focus();
+  await expect(historical).toBeFocused();
+  await expect(page.getByRole('tooltip')).toHaveText(reason);
   await expect(cell.getByRole('link')).toHaveCount(0);
   const bandTarget = await samePage(page, () => page.getByTestId('report-stat-cards').getByRole('link').nth(2).click());
   await expect(bandTarget).toHaveURL(/band=unagedGrams/);
