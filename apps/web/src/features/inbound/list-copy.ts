@@ -2,6 +2,9 @@ import { postingText } from '@wms/contracts';
 
 export const inboundListCopy = {
   statusChips: '入库状态快捷筛选',
+  historyBadge: '历史',
+  empty: '暂无匹配单据',
+  resetFilters: '重置筛选',
   confirm: '去确认',
   confirmRegion: '入库核对区',
   more: '更多 ▾',

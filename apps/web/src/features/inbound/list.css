@@ -2,6 +2,18 @@
   margin-block-start: var(--wms-space-8);
 }
 
+.inbound-receipt-label {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  min-width: 0;
+}
+
+.inbound-receipt-label > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .business-list [data-testid='inbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td.ant-table-cell {
   box-sizing: border-box;
   height: calc(2 * var(--wms-line-height-body));

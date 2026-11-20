@@ -4,6 +4,7 @@ import type { ProColumns } from '@ant-design/pro-components';
 import { billTypeText, tonnes, postingText, type WebInboundRow } from '@wms/contracts';
 import { Tag } from 'antd';
 import { InboundRowActions } from './list-actions';
+import { inboundListCopy as text } from './list-copy';
 import { StatusTag } from '../../components/StatusTag';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
@@ -18,7 +19,16 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     fixed: 'left',
     sorter: true,
     hideInSetting: true,
-    render: (_, row) => <ListDetailLink to={'/inbound/' + row.id}>{row.receiptNo}</ListDetailLink>,
+    render: (_, row) => {
+      const link = <ListDetailLink to={'/inbound/' + row.id}>{row.receiptNo}</ListDetailLink>;
+      if (row.postingState !== 'legacy') return link;
+      return (
+        <span className="inbound-receipt-label">
+          {link}
+          <Tag>{text.historyBadge}</Tag>
+        </span>
+      );
+    },
   },
   { title: '包数', dataIndex: 'packages', sorter: true, width: 100, align: 'right' },
   {
