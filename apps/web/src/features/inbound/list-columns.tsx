@@ -83,6 +83,8 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
   },
   { title: '供应商', dataIndex: 'supplierName', width: 180, ellipsis: { showTitle: false }, sorter: true },
   { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
+  { title: text.deliveryNo, dataIndex: 'deliveryNo', width: 160 },
+  { title: '车号', dataIndex: 'vehicleNo', width: 140 },
   {
     title: '登记时间',
     dataIndex: 'createdAt',
@@ -90,6 +92,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     sorter: true,
     render: (_, row) => formatTime(row.createdAt),
   },
+  { title: '登记人', dataIndex: 'createdBy', width: 120 },
   {
     title: '操作',
     valueType: 'option',

@@ -90,7 +90,10 @@ export const listFields: Record<ExportKind, ListField[]> = {
       defaultHidden: true,
     })),
     f('warehouseName', '仓库'),
+    f('deliveryNo', '随货单号'),
+    f('vehicleNo', '车号'),
     f('createdAt', '登记时间', 'date', 24),
+    f('createdBy', '登记人'),
   ],
   outbound: [
     f('orderNo', '出库单号'),
