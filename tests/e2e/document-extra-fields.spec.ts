@@ -19,6 +19,11 @@ async function exportFiltered(
   const list = page.getByTestId(input.kind + '-list');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(list.locator('td[data-export-field="billType"]')).toHaveText(input.label);
+  if (input.kind === 'inbound') {
+    await expect(list.locator('td[data-export-field="deliveryNo"]')).toHaveText('随货验收-01');
+    await expect(list.locator('td[data-export-field="vehicleNo"]')).toHaveText('沪A12345');
+    await expect(list.locator('td[data-export-field="createdBy"]')).toHaveText('owner');
+  }
   const expected = await screenRows(page, input.kind);
   await list.getByRole('button', { name: '导出', exact: true }).click();
   await page.getByRole('button', { name: '生成 XLSX', exact: true }).click();
@@ -32,6 +37,8 @@ test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕�
     page.locator('.ant-form-item').filter({ has: page.getByLabel('单据类型', { exact: true }) }),
   ).toContainText('采购入库');
   await selectType(page, '退货入库');
+  await page.getByLabel('随货单号（选填）').fill('随货验收-01');
+  await page.getByLabel('车号（选填）', { exact: true }).fill('沪A12345');
   await page.getByLabel('柜号（选填）', { exact: true }).fill('B4E-入柜');
   await page.getByLabel('行备注', { exact: true }).fill('B4E-入库行备注');
   await page.evaluate(() => window.scrollTo(0, 0));

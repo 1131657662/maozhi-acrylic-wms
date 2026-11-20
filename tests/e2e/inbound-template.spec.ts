@@ -36,6 +36,7 @@ for (const entry of ['list', 'detail'] as const)
       ];
       const before = await fingerprint();
       await page.goto(entry === 'list' ? '/inbound?keyword=' + source.receiptNo : '/inbound/' + source.id);
+      if (entry === 'list') await page.getByRole('button', { name: '更多 ▾' }).click();
       await page.getByRole('link', { name: entry === 'list' ? '复制为新单' : '以此单为模板新建', exact: true }).click();
       await expect(page).toHaveURL('/inbound/new?from=' + source.id);
       await expect(page.getByLabel('随货单号（选填）')).toHaveValue('送货-样本');
