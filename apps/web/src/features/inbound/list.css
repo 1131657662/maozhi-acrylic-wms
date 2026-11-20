@@ -14,3 +14,25 @@
 .business-list [data-testid='inbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td[data-export-field='postingState'] {
   padding-inline: var(--wms-space-4);
 }
+
+[data-testid='inbound-table-shell'] .ant-table-tbody > tr[data-row-key]:hover > td.ant-table-cell {
+  background-color: var(--wms-color-row-hover);
+}
+
+[data-testid='inbound-table-shell'] .ant-table-tbody > tr[data-row-key].ant-table-row-selected > td.ant-table-cell {
+  background-color: var(--wms-color-row-selected);
+}
+
+[data-testid='inbound-table-shell'] .ant-table-row-selected > td.ant-table-selection-column {
+  box-shadow: inset var(--wms-row-selection-stroke) 0 var(--wms-color-primary);
+}
+
+.business-list [data-testid='inbound-table-shell'] td[data-export-field='status'] {
+  padding-inline: var(--wms-space-4);
+}
+
+[data-testid='inbound-table-shell'] td[data-export-field='status'] .ant-tag {
+  margin-inline-end: 0;
+  padding-inline: var(--wms-space-4);
+  gap: var(--wms-space-4);
+}

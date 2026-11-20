@@ -1,11 +1,31 @@
 import { Alert, Tag } from 'antd';
+import { CheckOutlined, ClockCircleOutlined, DeleteOutlined, RollbackOutlined } from '@ant-design/icons';
 
 import { knownStatus as knownState, statusText } from '@wms/contracts';
 
-export function StatusTag({ status, kind = 'outbound' }: { status: string | null; kind?: 'inbound' | 'outbound' }) {
+const inboundIcons = new Map([
+  ['pending', <ClockCircleOutlined aria-hidden />],
+  ['confirmed', <CheckOutlined aria-hidden />],
+  ['voided', <DeleteOutlined aria-hidden />],
+  ['cancelled', <RollbackOutlined aria-hidden />],
+]);
+
+export function StatusTag({
+  status,
+  kind = 'outbound',
+  showIcon = false,
+}: {
+  status: string | null;
+  kind?: 'inbound' | 'outbound';
+  showIcon?: boolean;
+}) {
   const known = knownState(status, kind);
   return (
-    <Tag color={known?.color ?? 'default'} data-testid="status-tag">
+    <Tag
+      color={known?.color ?? 'default'}
+      icon={kind === 'inbound' && showIcon ? inboundIcons.get(status ?? '') : undefined}
+      data-testid="status-tag"
+    >
       {statusText(status, kind)}
     </Tag>
   );

@@ -40,7 +40,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     ellipsis: false,
     onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-    render: (_, row) => <StatusTag status={row.status} kind="inbound" />,
+    render: (_, row) => <StatusTag status={row.status} kind="inbound" showIcon />,
   },
   {
     title: '入账状态',
