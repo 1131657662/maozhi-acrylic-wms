@@ -1,6 +1,7 @@
 import { postingText } from '@wms/contracts';
 
 export const inboundListCopy = {
+  statusChips: '入库状态快捷筛选',
   confirm: '去确认',
   confirmRegion: '入库核对区',
   more: '更多 ▾',
@@ -21,3 +22,11 @@ export const postingOptions = Object.entries(postingText).map(([value, label]) =
   label: value === 'legacy' ? inboundListCopy.legacy : label,
 }));
 export const confirmationAnchor = 'receipt-confirmation';
+
+export const inboundStatusChoices = [
+  { value: '', posting: '', label: '全部' },
+  { value: 'pending', posting: 'pending', label: '待确认入账' },
+  { value: 'confirmed', posting: 'confirmed', label: '已入账' },
+  { value: 'voided', posting: 'voided', label: '已作废' },
+  { value: 'cancelled', posting: 'reversed', label: '已撤销' },
+];

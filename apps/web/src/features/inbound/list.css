@@ -1,3 +1,7 @@
+.inbound-status-chips {
+  margin-block-start: var(--wms-space-8);
+}
+
 .business-list [data-testid='inbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td.ant-table-cell {
   box-sizing: border-box;
   height: calc(2 * var(--wms-line-height-body));
