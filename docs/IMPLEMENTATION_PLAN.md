@@ -1,5 +1,11 @@
 # 四端重建 / 第一里程碑
 
+## 入库明细行与主数据下拉整改（2026-11-20，已合并本地 master）
+
+`5b5947e468d106364fb4b210ed79d85d2cd03857` 合并 `codex/inbound-line-details`（`a72c6ff`）。商品、供应商、仓库的建档入口移入下拉底栏，包数与重量去掉步进箭头。主数据下拉按结果数显示分页，主动展开空输入时读取第一页 20 条。仅聚焦或渲染时不请求，首页按资料类型缓存 60 秒。触发例外已登记于 [DECISION_LOG](DECISION_LOG.md)，交互口径见 [UX_STANDARDS §12.9](UX_STANDARDS.md)。
+
+合并前验收 **683/253+18/0**：完整测试 683/683，全站 E2E 主套件 253/253、目录套件 18/18，退出 0。构建通过，设计 token 新增违规 0。五行键盘录入在 `master@eba052c` 对照通过 3/3，整改版 `046267c` 通过 0/3，焦点修复后通过 3/3。浏览器复核五行合计 15 包、1.0000 吨。日志在 `wms-e2e-control` 工作树的 `.local/evidence/master-dropdown-20261120-133027/` 与 `.local/evidence/keyboard-focus-20261120-152325/`。
+
 ## 全站悬浮提示统一（2026-11-20，已合并本地 master）
 
 Tooltip 批次完成。本地合并提交为 `6314fc63b3224f97c0c2f774b3dd7e0b2afb70f5`，功能分支末笔为 `d843f68`。业务说明支持悬停与键盘聚焦，表格全文只在溢出时提示，拖宽仍执行 50 ms 门槛。规范见 [VISUAL_SPEC 悬浮提示](VISUAL_SPEC.md#悬浮提示)，性能对照见[本批验收记录](HOVER_TOOLTIP_ACCEPTANCE.md)。
