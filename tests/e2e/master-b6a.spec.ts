@@ -16,7 +16,8 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
     .locator('.ant-form-item')
     .filter({ has: page.getByLabel('商品', { exact: true }) })
     .first();
-  await productItem.getByRole('button', { name: '新增基础资料' }).click();
+  await productItem.getByRole('combobox').click();
+  await page.locator('.ant-select-dropdown:visible').getByRole('button', { name: '新建商品档案', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await drawer.getByLabel('编码', { exact: true }).fill(code);
   await drawer.getByLabel('名称', { exact: true }).fill('界面新建腈纶');

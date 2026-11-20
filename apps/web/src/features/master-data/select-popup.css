@@ -1,0 +1,32 @@
+.master-select-popup .ant-select-item-option {
+  box-sizing: border-box;
+  height: 36px;
+  align-items: center;
+}
+.master-select-option {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-margin-xs);
+  min-width: 0;
+}
+.master-select-option :is(.master-select-name, .master-select-model, .master-select-code > span:first-child) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.master-select-name { flex: 1 1 auto; font-size: var(--wms-font-size); }
+.master-select-model, .master-select-option .master-select-code, .master-select-hint, .master-select-pages {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-sm);
+}
+.master-select-model { max-width: 25%; }
+.master-select-code { max-width: 45%; display: inline-flex; align-items: center; }
+.master-select-code button { opacity: 0; flex: none; }
+.ant-select-item-option:is(:hover, :focus-within) .master-select-code button { opacity: 1; }
+.master-select-footer .ant-divider { margin-block: calc(var(--wms-margin-xxs) * 1.5); }
+.master-select-pages { display: flex; align-items: center; justify-content: center; gap: var(--wms-margin-xxs); user-select: none; }
+.master-select-pages .ant-btn:not(:disabled):is(:hover, :active) { background: none; color: inherit; }
+.master-select-pages .ant-btn:not(:disabled) { color: inherit; }
+.master-select-footer .master-select-create { color: var(--wms-color-primary); }
+.master-select-footer .master-select-create:not(:disabled):hover { color: var(--wms-color-primary); background: var(--wms-color-info-bg); }
+.master-select-hint { display: block; padding-inline: var(--wms-margin-xs); }

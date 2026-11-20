@@ -1,7 +1,7 @@
 import { ProForm, ProFormDigit, ProFormList, ProFormText } from '@ant-design/pro-components';
 import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundLineInputSchema } from '@wms/contracts';
 import { CopyOutlined, DeleteOutlined } from '@ant-design/icons';
-import { useState } from 'react';
+import { useState, type ClipboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { masterDataKeys } from '../master-data/keys';
 import { useMasterItem } from '../master-data/use-master-item';
@@ -20,6 +20,9 @@ export interface ReceiptLine {
 const maxLines = 50;
 const tonneStep = 0.0001;
 const maxTonnes = 99999999.9999;
+function rejectSignedOrExponentialPaste(event: ClipboardEvent<HTMLInputElement>) {
+  if (/[eE+-]/.test(event.clipboardData.getData('text/plain'))) event.preventDefault();
+}
 function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   const form = Form.useFormInstance();
   const code = Form.useWatch(['lines', index, 'productCode'], form);
@@ -29,6 +32,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
     <>
       <div role="cell" onKeyDownCapture={(event) => {
         if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLInputElement)) return;
+        if (event.target.getAttribute('aria-expanded') === 'true') return;
         event.preventDefault();
         form.scrollToField(['lines', index, 'packages'], { focus: true, block: 'nearest' });
       }}>
@@ -48,7 +52,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
             },
           ]}
         >
-          <MasterSelect catalog="products" placeholder={text.searchProduct} compactEntry />
+          <MasterSelect catalog="products" placeholder={text.searchProduct} dropdownCreateLabel={text.createProduct} />
         </ProForm.Item>
       </div>
       <div role="cell">
@@ -65,7 +69,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
               },
             },
           ]}
-          fieldProps={{ min: 1, precision: 0, step: 1 }}
+          fieldProps={{ controls: false, onPaste: rejectSignedOrExponentialPaste, min: 1, precision: 0, step: 1 }}
         />
       </div>
       <div role="cell">
@@ -82,7 +86,7 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
               },
             },
           ]}
-          fieldProps={{ min: tonneStep, max: maxTonnes, precision: 4, step: tonneStep }}
+          fieldProps={{ controls: false, onPaste: rejectSignedOrExponentialPaste, min: tonneStep, max: maxTonnes, precision: 4, step: tonneStep }}
         />
       </div>
       <div role="cell">

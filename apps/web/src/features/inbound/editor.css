@@ -114,7 +114,7 @@
   min-width: 0;
 }
 .receipt-table {
-  --receipt-columns: 5em minmax(14em, 2fr) minmax(6em, .8fr) minmax(10em, 1fr) minmax(10em, 1.5fr) 5em;
+  --receipt-columns: 56px minmax(240px, 2fr) 120px 150px minmax(160px, 1.5fr) 72px;
   min-width: 0;
 }
 .receipt-columns {
@@ -144,11 +144,7 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.receipt-line [role='cell']:nth-child(2) .ant-form-item-control-input-content {
-  display: flex;
-  align-items: center;
-}
-.receipt-line .ant-select { flex: 1; min-width: 0; }
+.receipt-line .ant-select { width: 100%; }
 .receipt-line .ant-input-number { width: 100%; }
 
 @media (max-width: 1280px) {

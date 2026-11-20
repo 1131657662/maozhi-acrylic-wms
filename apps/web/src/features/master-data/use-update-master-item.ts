@@ -18,6 +18,6 @@ export function useUpdateMasterItem() {
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: masterDataKeys._def }),
+    onSuccess: (_, { catalog }) => client.invalidateQueries({ queryKey: masterDataKeys._def, predicate: query => query.queryKey[2] === catalog }),
   });
 }
