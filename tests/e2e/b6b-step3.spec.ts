@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { test } from './list-test';
@@ -104,7 +105,7 @@ test('B6b Step 3 详情入口/批量撤销部分成功/无位移/重放幂等', 
     );
     const replay = await page.request.post('/api/v1/web/lifecycle/batch-reverse', {
       data: firstBody,
-      headers: { Origin: 'http://127.0.0.1:5174' },
+      headers: { Origin: E2E_WEB_ORIGIN },
     });
     const replayBody = (await replay.json()).data;
     expect(replay.status()).toBe(200);

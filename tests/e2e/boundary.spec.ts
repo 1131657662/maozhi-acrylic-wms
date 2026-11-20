@@ -1,3 +1,4 @@
+import { E2E_API_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, request } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,7 @@ import { hash } from '../../apps/api/src/shared/hash';
 
 test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page }) => {
   const db = e2eDatabase(),
-    pda = await request.newContext({ baseURL: 'http://127.0.0.1:4311/api/v1/' });
+    pda = await request.newContext({ baseURL: `${E2E_API_ORIGIN}/api/v1/` });
   try {
     const session = await login(
       db,

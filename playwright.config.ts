@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { E2E_API_ORIGIN, E2E_WEB_ORIGIN, E2E_WEB_PORT } from './scripts/e2e-endpoints';
 export default defineConfig({
   testDir: './tests/e2e',
   testIgnore: /catalog-.*\.spec\.ts/,
@@ -6,7 +7,7 @@ export default defineConfig({
   workers: 1,
   timeout: 30000,
   use: {
-    baseURL: 'http://127.0.0.1:5174',
+    baseURL: E2E_WEB_ORIGIN,
     headless: true,
     viewport: { width: 1440, height: 960 },
     trace: 'retain-on-failure',
@@ -14,15 +15,15 @@ export default defineConfig({
   webServer: [
     {
       command: 'npx tsx scripts/e2e-api.ts',
-      url: 'http://127.0.0.1:4311/api/v1/health',
+      url: `${E2E_API_ORIGIN}/api/v1/health`,
       reuseExistingServer: false,
       env: { LOG_LEVEL: 'silent' },
     },
     {
       command: 'npm run dev:e2e -w @wms/web',
-      url: 'http://127.0.0.1:5174',
+      url: E2E_WEB_ORIGIN,
       reuseExistingServer: false,
-      env: { API_TARGET: 'http://127.0.0.1:4311' },
+      env: { API_TARGET: E2E_API_ORIGIN, PORT: String(E2E_WEB_PORT) },
     },
   ],
 });

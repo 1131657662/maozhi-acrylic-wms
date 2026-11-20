@@ -71,8 +71,8 @@ const scheduler = new MaintenanceScheduler(
   (now) => scanMessages(db, now),
 );
 if (scheduleEnabled(process.env)) scheduler.start();
-const server = createApp(db, undefined, undefined, maintenance).listen(4310, '127.0.0.1', () =>
-  logger.info('MySQL 开发 API: http://127.0.0.1:4310'),
+const server = createApp(db, undefined, undefined, maintenance).listen(4311, '127.0.0.1', () =>
+  logger.info('MySQL 开发 API: http://127.0.0.1:4311'),
 );
 function shutdown(): void {
   server.close(() => {

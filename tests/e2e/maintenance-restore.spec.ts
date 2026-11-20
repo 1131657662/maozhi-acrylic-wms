@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type APIRequestContext } from '@playwright/test';
 import { restoreDetailSchema } from '@wms/contracts';
 import { randomUUID } from 'node:crypto';
@@ -82,7 +83,7 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
   const db = e2eDatabase();
   try {
     const response = await page.request.post('/api/v1/maintenance/backups', {
-      headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: {},
     });
     expect(response.status()).toBe(202);
@@ -134,7 +135,7 @@ test('B8a-2 失败后可重开报告查看隔离副本及阶段记录', async ({
     });
     await page.goto('/maintenance');
     const response = await page.request.post('/api/v1/maintenance/restores', {
-      headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: { artifactId: file.id, confirmation: 'RECOVER' },
     });
     expect(response.status()).toBe(202);

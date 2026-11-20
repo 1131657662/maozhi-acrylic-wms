@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type Page } from '@playwright/test';
 import type { ListPreferenceColumns } from '@wms/contracts';
 import { test } from './list-test';
@@ -62,12 +63,12 @@ test('B6b 服务端列偏好：拖宽/显隐/顺序，清缓存与新浏览器�
   await expect.poll(async () => (await columnMetrics(page, 'inbound')).widths).toEqual(saved.widths);
   const fresh = await browser.newContext();
   try {
-    const login = await fresh.request.post('http://127.0.0.1:5174/api/v1/auth/login', {
+    const login = await fresh.request.post(`${E2E_WEB_ORIGIN}/api/v1/auth/login`, {
       data: { username: 'owner', password: 'e2e-only-password', channel: 'web' },
     });
     expect(login.ok()).toBeTruthy();
     const other = await fresh.newPage();
-    await other.goto('http://127.0.0.1:5174' + url);
+    await other.goto(E2E_WEB_ORIGIN + url);
     await expect.poll(async () => (await columnMetrics(other, 'inbound')).widths).toEqual(saved.widths);
     await expect.poll(async () => (await columnMetrics(other, 'inbound')).order).toEqual(saved.order);
   } finally {

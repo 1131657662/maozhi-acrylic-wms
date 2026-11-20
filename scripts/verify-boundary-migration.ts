@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream, mkdirSync, readFileSync, writeFile
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { finished } from 'node:stream/promises';
-import { createConnection } from 'node:net';
+import { assertApiStopped } from './mysql/assert-api-stopped.ts';
 import { developmentConfig } from '../apps/api/src/db/config.ts';
 import { openDatabase } from '../apps/api/src/db/mysql.ts';
 import { migrateUp } from '../apps/api/src/db/migrate.ts';
@@ -11,16 +11,6 @@ import { assertBoundaryReady } from '../apps/api/src/db/boundary-readiness.ts';
 import { adminConfig, adminDatabase, quoteDatabase } from './mysql/local-config.ts';
 import { sha256, tableFingerprints } from './b4a-fingerprint.ts';
 
-async function assertApiStopped() {
-  await new Promise<void>((resolve, reject) => {
-    const socket = createConnection({ host: '127.0.0.1', port: 4310 });
-    socket.once('connect', () => {
-      socket.destroy();
-      reject(new Error('请先停止本地 API 4310'));
-    });
-    socket.once('error', (error: NodeJS.ErrnoException) => (error.code === 'ECONNREFUSED' ? resolve() : reject(error)));
-  });
-}
 async function transfer(database: string, path: string, direction: 'dump' | 'restore') {
   const config = adminConfig(),
     common = ['--host', config.host, '--port', String(config.port), '--user', config.user];

@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
@@ -78,7 +79,7 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
 test('B6a 收货档案默认切换停用，出库表单正确带出', async ({ page }) => {
   test.setTimeout(90000);
   const created = await page.request.post('/api/v1/master/customers', {
-    headers: { Origin: 'http://127.0.0.1:5174' },
+    headers: { Origin: E2E_WEB_ORIGIN },
     data: { name: '收货档案验收客户' },
   });
   expect(created.status()).toBe(200);

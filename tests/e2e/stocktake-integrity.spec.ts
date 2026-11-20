@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
@@ -46,7 +47,7 @@ test('B6e-3 部分发货ACK显示未收妥；计划变化拒绝回写，刷新�
     const ack = page.getByRole('checkbox', { name: /按盘点开始时的数量回写/ });
     await ack.check();
     const changed = await page.request.patch(`/api/v1/outbound/${order.id}/plan`, {
-      headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: { revision: partial.revision, digest: partial.digest, plan: { memo: '预览后计划备注变更' } },
     });
     expect(changed.status()).toBe(200);

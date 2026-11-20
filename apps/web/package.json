@@ -4,8 +4,8 @@
   "version": "0.2.0",
   "description": "Maozhi Acrylic Fiber WMS — official Ant Design Pro v6.0.3",
   "scripts": {
-    "dev": "cross-env UMI_ENV=dev MOCK=none PORT=5173 HOST=127.0.0.1 max dev",
-    "dev:e2e": "cross-env UMI_ENV=test MOCK=none PORT=5174 HOST=127.0.0.1 max dev",
+    "dev": "cross-env UMI_ENV=dev MOCK=none PORT=5174 HOST=127.0.0.1 max dev",
+    "dev:e2e": "cross-env UMI_ENV=test MOCK=none HOST=127.0.0.1 max dev",
     "build": "max build",
     "setup": "max setup",
     "typecheck": "tsc --noEmit",

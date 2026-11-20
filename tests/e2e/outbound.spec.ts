@@ -1,3 +1,4 @@
+import { E2E_API_ORIGIN } from '../../scripts/e2e-endpoints';
 import { masterOption } from './master-search-helpers';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +14,7 @@ async function login(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: '出库列表', exact: true })).toBeVisible();
 }
 async function freezeViaPda(api: APIRequestContext): Promise<void> {
-  const base = 'http://127.0.0.1:4311/api/v1';
+  const base = `${E2E_API_ORIGIN}/api/v1`;
   const auth = await api.post(`${base}/auth/login`, {
     data: { username: 'owner', password: 'e2e-only-password', channel: 'pda' },
   });

@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { stocktakeSchema, stocktakePreviewSchema } from '@wms/contracts';
@@ -28,7 +29,7 @@ export async function takeFor(page: Page, warehouseCode: string) {
 }
 export async function readCount(page: Page, id: string, productCode: string) {
   const response = await page.request.put(`/api/v1/stocktakes/${id}/lines/${productCode}`, {
-    headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+    headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
     data: { expectedRevision: 0, actual: { packages: 5, weightGrams: 1523100 } },
   });
   expect(response.status()).toBe(200);

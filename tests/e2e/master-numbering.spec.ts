@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
@@ -68,7 +69,7 @@ test('B6a-num 三类基础资料系统发号、只读编码、改名、复制与
 test('B6a-num 历史四位单号从列表可打开', async ({ page }) => {
   const number = 'RK-20260101-0088';
   const result = await page.request.post('/api/v1/inbound', {
-    headers: { Origin: 'http://127.0.0.1:5174', 'Idempotency-Key': randomUUID() },
+    headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
     data: {
       receiptNo: number,
       supplierCode: 'DEMO-SUPPLIER',

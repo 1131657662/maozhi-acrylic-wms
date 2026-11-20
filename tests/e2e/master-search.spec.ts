@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { searchOptions, searchPopup, searchProduct, mockProduct, masterPage } from './master-search-helpers';
@@ -108,7 +109,7 @@ test('B6g-2 旧搜索响应晚到不覆盖新词，防抖期间不展示旧候�
 test('B6g-2 停用和无库存资格商品不进入候选，旧 keyword 列表仍可搜索', async ({ page }) => {
   const product = await searchProduct(page);
   const response = await page.request.patch(`/api/v1/master/products/${product.code}`, {
-    headers: { Origin: 'http://127.0.0.1:5174' },
+    headers: { Origin: E2E_WEB_ORIGIN },
     data: { active: false },
   });
   expect(response.ok()).toBe(true);
@@ -141,7 +142,7 @@ test('B6g-2 键盘上下选择回车确认，表单值保留，重开草稿回�
     .poll(() => page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new')))
     .toContain(product.code);
   await page.request.patch(`/api/v1/master/products/${product.code}`, {
-    headers: { Origin: 'http://127.0.0.1:5174' },
+    headers: { Origin: E2E_WEB_ORIGIN },
     data: { active: false },
   });
   page.once('dialog', (dialog) => dialog.accept());

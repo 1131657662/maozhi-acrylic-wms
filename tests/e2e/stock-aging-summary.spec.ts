@@ -1,3 +1,4 @@
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type Page } from '@playwright/test';
 import { tonnes, webStockListSchema, WEB_LIST_VIEW_SCHEMA_VERSION, type WebStockRow } from '@wms/contracts';
 import { test } from './list-test';
@@ -111,7 +112,7 @@ test('库龄明细五档与未知单列，调整后库龄和本页合计同步�
 
 test('合计行跟随列显隐、重排、宽度和固定列；其他列表没有合计行', async ({ page }) => {
   const saved = await page.request.put('/api/v1/me/list-preferences/stock', {
-    headers: { Origin: 'http://127.0.0.1:5174' },
+    headers: { Origin: E2E_WEB_ORIGIN },
     data: {
       schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
       columns: {

@@ -1,3 +1,4 @@
+import { E2E_API_ORIGIN } from '../../scripts/e2e-endpoints';
 import { test as base, expect, type Page } from '@playwright/test';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
@@ -7,7 +8,7 @@ import { loginResultSchema } from '@wms/contracts';
 export const identityPassword = 'Identity-test-password-123';
 export const identityNextPassword = 'Identity-next-password-456';
 export async function mobileSession(page: Page, username: string, channel: 'pda' | 'miniapp') {
-  const response = await page.request.post('http://127.0.0.1:4311/api/v1/auth/login', {
+  const response = await page.request.post(`${E2E_API_ORIGIN}/api/v1/auth/login`, {
     data: { username, password: identityPassword, channel },
   });
   expect(response.status()).toBe(200);
