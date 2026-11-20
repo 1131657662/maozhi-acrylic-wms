@@ -11,7 +11,8 @@ import {
 import { filterText } from '../../components/BusinessList/filter-text';
 import { StatusFilter } from '../../components/BusinessList/status-filter';
 import type { ListState } from '../../components/BusinessList/use-list-state';
-import { inboundListCopy as text, postingOptions } from './list-copy';
+import { inboundListCopy as text, inboundStatusChoices, postingOptions } from './list-copy';
+import { InboundStatusChips } from './status-chips';
 
 const quick = new Set(['from', 'to', 'keyword']);
 function submitted(state: ListState, values: Record<string, unknown>, isQuick: boolean) {
@@ -20,7 +21,18 @@ function submitted(state: ListState, values: Record<string, unknown>, isQuick: b
     ([key]) => Object.hasOwn(filterText.fields, key) && !matches(key),
   );
   const applied = Object.entries(toParams(values)).filter(([key]) => matches(key));
-  return Object.fromEntries([...retained, ...applied]);
+  const next = Object.fromEntries([...retained, ...applied]);
+  const previousChip = inboundStatusChoices.find((choice) => choice.value && choice.value === state.params.status);
+  if (
+    !isQuick &&
+    previousChip &&
+    next.status === previousChip.value &&
+    next.postingState &&
+    next.postingState !== state.params.postingState &&
+    next.postingState !== previousChip.posting
+  )
+    delete next.status;
+  return next;
 }
 
 function Advanced({ state }: { state: ListState }) {
@@ -76,6 +88,7 @@ export function InboundListFilters({ state }: { state: ListState }) {
         />
       </QueryFilter>
       <Advanced state={state} />
+      <InboundStatusChips state={state} />
     </>
   );
 }

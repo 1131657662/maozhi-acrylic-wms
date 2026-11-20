@@ -87,6 +87,9 @@ export function createDesignCssVariables(token: GlobalToken): DesignCssVariables
     }
   }
   variables['--wms-size-compact-empty'] = `${componentSize.compactEmpty}px`;
+  variables['--wms-color-row-selected'] = `color-mix(in srgb, ${token.colorPrimary} 8%, ${token.colorBgContainer})`;
+  variables['--wms-color-row-hover'] = `color-mix(in srgb, ${token.colorPrimary} 4%, ${token.colorBgContainer})`;
+  variables['--wms-row-selection-stroke'] = `${token.lineWidthBold}px`;
   for (const [name, value] of Object.entries(color(token))) {
     const suffix = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
     variables[`--wms-color-${suffix}`] = value;

@@ -8,6 +8,7 @@ import { ImportOutlined } from '@ant-design/icons';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { webListKeys } from '../web-lists/keys';
 import { inboundColumns } from './list-columns';
+import { inboundListCopy as text } from './list-copy';
 
 export function InboundList() {
   const state = useListState();
@@ -25,8 +26,8 @@ export function InboundList() {
         columns: inboundColumns,
         description: '按登记时间查询。包数与总吨数独立记录；创建后须明确确认才入账。',
         emptyText: (
-          <Empty description="没有符合条件的记录，可调整筛选条件或重置后重试">
-            <Link to="/inbound/new">登记入库</Link>
+          <Empty description={text.empty}>
+            <Button onClick={state.reset}>{text.resetFilters}</Button>
           </Empty>
         ),
         extra: (
