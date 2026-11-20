@@ -1,7 +1,6 @@
 import { RequestError } from '../../components/RequestError';
-import { useRef, useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { PlusOutlined } from '@ant-design/icons';
-import { HintIconButton } from '../../components/HintIconButton';
 import { Button, Select, Tooltip, Typography } from 'antd';
 import type { MasterCatalog } from '@wms/contracts';
 import { MasterLabel } from './master-label';
@@ -21,10 +20,12 @@ interface Props {
   onChange?: (value: string | undefined) => void;
   disabled?: boolean;
   placeholder?: string;
-  compactEntry?: boolean;
+  dropdownCreateLabel?: string;
 }
-export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
+export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) {
   const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
   const valueText = useRef<HTMLSpanElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
   const search = useMasterSearch();
@@ -62,9 +63,6 @@ export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
   }));
   return (
     <>
-      {compactEntry && !props.disabled && (
-        <HintIconButton type="text" icon={<PlusOutlined />} aria-label={t.newItem} onClick={() => setCreating(true)} />
-      )}
       <Tooltip
         title={current ? `${current.name} · ${current.code}` : undefined}
         trigger={['hover', 'focus']}
@@ -76,6 +74,17 @@ export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
       >
         <Select<string>
           {...props}
+          {...(dropdownCreateLabel && {
+            open,
+            onOpenChange: setOpen,
+            onKeyDownCapture: (event: KeyboardEvent) => {
+              if (open && event.key === 'Tab' && !event.shiftKey && createButton.current) {
+                event.preventDefault();
+                event.stopPropagation();
+                createButton.current.focus();
+              }
+            },
+          })}
           allowClear
           loading={loading}
           options={options}
@@ -128,11 +137,18 @@ export function MasterSelect({ catalog, compactEntry, ...props }: Props) {
                 disabled={!search.enabled || loading || !!error}
                 onChange={search.changePage}
               />
+              {dropdownCreateLabel && !props.disabled && (
+                <Button block type="text" icon={<PlusOutlined aria-hidden />} ref={createButton}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => { setOpen(false); setCreating(true); }}>
+                  {dropdownCreateLabel}
+                </Button>
+              )}
             </>
           )}
         />
       </Tooltip>
-      {!compactEntry && !props.disabled && (
+      {!dropdownCreateLabel && !props.disabled && (
         <Button type="link" onClick={() => setCreating(true)}>
           {t.newItem}
         </Button>

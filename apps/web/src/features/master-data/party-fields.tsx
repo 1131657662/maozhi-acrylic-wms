@@ -8,7 +8,9 @@ import { contactKeys } from './contact-keys';
 import { ContactDrawer } from './contact-drawer';
 import { MasterSelect } from './select';
 import { masterCopy as t } from './copy';
-export function PartyFields({ partyType, placeholder, awaitingContact }: { partyType: PartyOwner['partyType']; placeholder?: string; awaitingContact?: string }) {
+export function PartyFields({ partyType, placeholder, awaitingContact, dropdownCreateLabel }: {
+  partyType: PartyOwner['partyType']; placeholder?: string; awaitingContact?: string; dropdownCreateLabel?: string;
+}) {
   const form = Form.useFormInstance(),
     field = partyType === 'customer' ? 'customerCode' : 'supplierCode';
   const code = Form.useWatch<string | undefined>(field, form);
@@ -18,6 +20,7 @@ export function PartyFields({ partyType, placeholder, awaitingContact }: { party
         <MasterSelect
           catalog={partyType === 'customer' ? 'customers' : 'suppliers'}
           placeholder={placeholder}
+          dropdownCreateLabel={dropdownCreateLabel}
           onChange={() => form.setFieldValue('contactId', undefined)}
         />
       </ProForm.Item>
