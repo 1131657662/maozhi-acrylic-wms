@@ -63,7 +63,7 @@ async function sample(page, bundle, rich) {
       scrollDistance: element.scrollTop,
     };
   });
-  return { mode: rich ? 'Typography' : 'plain', rows: 1000, columns: 4, mountMs, ...scroll };
+  return { mode: rich ? 'OverflowText' : 'plain', rows: 1000, columns: 4, mountMs, ...scroll };
 }
 
 const result = await build({

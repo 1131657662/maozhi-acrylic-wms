@@ -63,6 +63,23 @@ for (const { kind, key, query } of samples) {
       await page.screenshot({ path: info.outputPath(`${kind}-${width}.png`) });
       await entire.hover();
       await expect(bubble).toHaveCount(0);
+      await clipped.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(clipped).toBeFocused();
+      await expect(bubble).toHaveText(longText);
+      await clipped.evaluate((element) => {
+        element.style.maxWidth = 'none';
+        element.style.width = `${element.scrollWidth}px`;
+      });
+      await expect(bubble).toHaveCount(0);
+      await clipped.evaluate((element) => {
+        element.style.maxWidth = '100%';
+        element.style.removeProperty('width');
+      });
+      await entire.focus();
+      await expect(bubble).toHaveCount(0);
+      await entire.blur();
       console.log(JSON.stringify({ kind, width, clippedBox, entireBox, nativeTitles: 0 }));
     }
   });

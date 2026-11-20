@@ -5,9 +5,11 @@ import { internalDestination, listDestination } from '../../features/outbound/li
 
 export function ListDetailLink({ to, children }: { to: string; children: ReactNode }) {
   const location = useLocation();
+  const state = { listReturn: internalDestination(location.pathname + location.search + location.hash) };
+  if (typeof children === 'string') return <OverflowText text={children} link={<Link to={to} state={state} />} />;
   return (
-    <Link to={to} state={{ listReturn: internalDestination(location.pathname + location.search + location.hash) }}>
-      {typeof children === 'string' ? <OverflowText text={children} /> : children}
+    <Link to={to} state={state}>
+      {children}
     </Link>
   );
 }

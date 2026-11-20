@@ -2,6 +2,25 @@
 
 基线 `master@47aed42`；工作分支 `codex/hover-tooltip`。仅改变 Web 的提示与测试，不改业务、查询、接口或列表分页。完整改前清单见 [277 项源码位置与分类](HOVER_TOOLTIP_INVENTORY.md)。规范见 [VISUAL_SPEC §6](VISUAL_SPEC.md)。
 
+## 连续拖宽归因与轻量化复验
+
+同一 `b6i4-resize-performance.spec.ts` 在入库和出库列表各加载 50 行，每页连续拖宽 10 次。每轮使用单个 worker、零重试、默认 `retain-on-failure`。表中每格为「超过 50 ms 的次数 / 该轮观测到的最长任务（ms）」，`—` 表示观察器没有记录长任务。
+
+| 版本 | 页面 | 第一轮 | 第二轮 | 第三轮 |
+|---|---|---:|---:|---:|
+| `47aed42` | 入库 | 0 / — | 0 / — | 0 / — |
+| `47aed42` | 出库 | 0 / — | 0 / — | 0 / — |
+| `431a68e` 逐格 Typography | 入库 | 4 / 68 | 3 / 74 | 2 / 71 |
+| `431a68e` 逐格 Typography | 出库 | 6 / 74 | 3 / 68 | 4 / 69 |
+| 按需测量 | 入库 | 0 / — | 0 / — | 0 / — |
+| 按需测量 | 出库 | 0 / — | 0 / — | 0 / — |
+
+22 个超限任务都始于拖动过程中、松手前。每组的 10 次保存均完成，列宽与对齐断言均通过。按三轮对照判定，本批逐格挂载 Typography 引入拖宽退化。原始日志与每个任务的时间戳保存在 `.local/evidence/tooltip-attribution-20261120-081749/measure-{base,tip}-{1,2,3}/`，单独录制的 Chromium trace 在同目录的 `trace-tip/`。
+
+最终修复三轮各 2/2，退出码均为 0。三页双视口验证：短文本无提示、长文本悬停或 Tab 聚焦可读全文、放宽到可显示全文时即使未失焦也关闭提示。1000 行 × 4 列滚动到底的两轮 p95 均为 16.7 ms，超过 50 ms 的帧和长任务均为 0；首次挂载从 2775 / 2755 ms 降至 513 / 517 ms。完整 `test` 683/683，`build`、裸 title 和 token 检查均退出 0。相关 E2E 主配置 11/11、目录交接 1/1，未跑全站 E2E。
+
+修后证据在同目录 `lightweight-hover/`：`release-{1,2,3}/run.log`、`scroll-release.log`、`related.log`、`catalog.log`、`test.log`、`build-release.log`，三页及图标截图在 `related-results/`。复验使用当前 worktree 的 MySQL 数据目录与专属随机测试库，连接 `127.0.0.1:3308`，保留原 3307 实例。下文为逐格 Typography 版本的历史验收。
+
 ## 清单与运行时证据
 
 | 项 | 核验 |

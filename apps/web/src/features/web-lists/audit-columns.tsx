@@ -26,9 +26,7 @@ export function auditColumns(onOpen: (id: string) => void): ProColumns<WebAuditR
       sorter: true,
       render: (_, row) =>
         row.href ? (
-          <Link to={row.href}>
-            <OverflowText text={row.objectLabel} />
-          </Link>
+          <OverflowText text={row.objectLabel} link={<Link to={row.href} />} />
         ) : (
           <OverflowText text={row.objectLabel} />
         ),

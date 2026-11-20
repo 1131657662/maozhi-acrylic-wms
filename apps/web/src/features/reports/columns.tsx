@@ -42,12 +42,7 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
       const drillColumn = kind === 'report-details' ? 'orderNo' : kind === 'report-monthly' ? 'period' : 'productName';
       if (f.key === drillColumn) {
         const href = rowDrilldown(kind, params, record);
-        if (href)
-          return (
-            <Link to={href}>
-              <OverflowText text={text} />
-            </Link>
-          );
+        if (href) return <OverflowText text={text} link={<Link to={href} />} />;
         if (kind === 'report-aging')
           return (
             <Tooltip title={copy.historicalStock} trigger={['hover', 'focus']}>
