@@ -10,26 +10,30 @@ export function CorrectionDetailActions({
   number,
   allowed,
   primary = true,
+  hideUnavailable = false,
 }: {
   kind: CorrectionKind;
   id: string;
   number: string;
   allowed: boolean;
   primary?: boolean;
+  hideUnavailable?: boolean;
 }) {
   const target = { kind, id },
     correction = useOpenCorrection(target);
   return (
     <Card title="单据操作" data-testid="document-bottom-actions">
       <Space>
-        <Button
-          type={allowed && primary ? 'primary' : 'default'}
-          disabled={!allowed}
-          loading={correction.loading}
-          onClick={() => void correction.open()}
-        >
-          数量更正
-        </Button>
+        {(!hideUnavailable || allowed) && (
+          <Button
+            type={allowed && primary ? 'primary' : 'default'}
+            disabled={!allowed}
+            loading={correction.loading}
+            onClick={() => void correction.open()}
+          >
+            数量更正
+          </Button>
+        )}
         <Tooltip
           trigger={['hover', 'focus']}
           title={kind === 'inbound' ? businessCopy.inboundPrintUnavailable : businessCopy.correctionsDetailActions1}
