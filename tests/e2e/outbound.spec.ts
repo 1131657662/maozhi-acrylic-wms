@@ -139,8 +139,8 @@ test('Web 可新建并编辑尚未扫码的出库计划', async ({ page }) => {
   await page.getByLabel('商品').fill('ACR-032');
   await page.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('计划包数').fill('1');
-  await page.getByLabel('计划重量（吨）').fill('0.3025');
-  await page.getByRole('button', { name: '创建计划' }).click();
+  await page.getByLabel('计划吨数').fill('0.3025');
+  await page.getByRole('button', { name: '创建出库计划' }).click();
   await expect(page.getByRole('heading', { name: /^CK-\d{8}-\d+$/ })).toBeVisible();
   const orderNo = await page.getByRole('heading', { name: /^CK-\d{8}-\d+$/ }).innerText();
   await page.getByRole('button', { name: '编辑计划' }).click();

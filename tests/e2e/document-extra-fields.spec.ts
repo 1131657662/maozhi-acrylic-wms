@@ -73,7 +73,7 @@ async function fillPlan(page: Page) {
   await page.getByLabel('商品', { exact: true }).fill('ACR-032');
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('计划包数', { exact: true }).fill('1');
-  await page.getByLabel('计划重量（吨）', { exact: true }).fill('0.3025');
+  await page.getByLabel('计划吨数', { exact: true }).fill('0.3025');
   await page.getByLabel('车牌', { exact: true }).fill('B4E-出库车');
   await page.getByLabel('柜号', { exact: true }).fill('B4E-出柜');
   await page.getByLabel('合同号', { exact: true }).fill('B4E-合同');
@@ -84,7 +84,7 @@ test('B4e 出库表单与编辑保存扩展信息，保留商品和数量，导�
   test.setTimeout(60000);
   await fillPlan(page);
   const creating = page.waitForResponse((r) => r.url().endsWith('/api/v1/outbound') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: '创建计划', exact: true }).click();
+  await page.getByRole('button', { name: '创建出库计划', exact: true }).click();
   const response = await creating;
   expect(response.status()).toBe(200);
   const plan = detailSchema.parse((await response.json()).data);
