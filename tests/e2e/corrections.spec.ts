@@ -69,6 +69,10 @@ for (const kind of ['inbound', 'outbound'] as const)
       expect(attempts[1]).toEqual(attempts[0]);
       const detail = (await (await page.request.get(`/api/v1/${kind}/${doc.id}`)).json()).data;
       const panel = page.getByTestId('correction-summary');
+      if (kind === 'inbound') {
+        await expect(panel).toContainText('更正记录与当前有效数量');
+        await expect(panel).toContainText('B5a 只修正包数，吨数保持原值');
+      }
       await expect(panel).toContainText('有效数量');
       await expect(panel).toContainText('2 包 / 0.3025 吨');
       await expect(panel).toContainText('+1 包 / +0.0000 吨');

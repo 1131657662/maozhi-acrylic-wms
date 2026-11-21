@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Dropdown, Skeleton } from 'antd';
+import { Button, Card, Dropdown, Flex, Skeleton } from 'antd';
 import type { CorrectionTarget, DateCorrectionHistory } from '@wms/contracts';
 import { notifyError } from '../../api/error-events';
 import { RequestError } from '../../components/RequestError';
@@ -9,7 +9,15 @@ import { DateHistory } from './history';
 import { DateCorrectionDrawer } from './drawer';
 import { dateCorrectionCopy as text } from './copy';
 
-export function DateCorrectionPanel({ target, readOnly = false }: { target: CorrectionTarget; readOnly?: boolean }) {
+export function DateCorrectionPanel({
+  target,
+  readOnly = false,
+  collapseEmpty = false,
+}: {
+  target: CorrectionTarget;
+  readOnly?: boolean;
+  collapseEmpty?: boolean;
+}) {
   const client = useQueryClient(),
     query = useQuery(dateCorrectionKeys.history(target.kind, target.id));
   const [snapshot, setSnapshot] = useState<DateCorrectionHistory | null>(null);
@@ -40,24 +48,28 @@ export function DateCorrectionPanel({ target, readOnly = false }: { target: Corr
         action={<Button onClick={() => void query.refetch()}>{text.retry}</Button>}
       />
     );
+  const action = !readOnly && query.data.allowed && (
+    <Dropdown trigger={['click']} menu={{ items: [{ key: 'date', label: text.edit, onClick: () => void open() }] }}>
+      <Button loading={opening}>{text.more}</Button>
+    </Dropdown>
+  );
+  const drawer = snapshot && (
+    <DateCorrectionDrawer target={target} initial={snapshot} onClose={() => setSnapshot(null)} />
+  );
+  if (collapseEmpty && !query.data.records.length)
+    return (
+      <Flex gap="small" align="start" data-testid="date-correction-panel">
+        <div style={{ flex: 1 }}>
+          <DateHistory data={query.data} label={text.title} />
+        </div>
+        {action}
+        {drawer}
+      </Flex>
+    );
   return (
-    <Card
-      title={text.title}
-      data-testid="date-correction-panel"
-      extra={
-        !readOnly &&
-        query.data.allowed && (
-          <Dropdown
-            trigger={['click']}
-            menu={{ items: [{ key: 'date', label: text.edit, onClick: () => void open() }] }}
-          >
-            <Button loading={opening}>{text.more}</Button>
-          </Dropdown>
-        )
-      }
-    >
+    <Card title={text.title} data-testid="date-correction-panel" extra={action}>
       <DateHistory data={query.data} />
-      {snapshot && <DateCorrectionDrawer target={target} initial={snapshot} onClose={() => setSnapshot(null)} />}
+      {drawer}
     </Card>
   );
 }
