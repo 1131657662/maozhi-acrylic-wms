@@ -10,9 +10,9 @@ const columns: TableColumnsType<InboundReceipt['lines'][number]> = [
     key: 'product',
     render: (_, line) => (
       <>
-        {detailValue(line.productName)}
+        <span>{detailValue(line.productName)}</span>
         <br />
-        {line.productCode}
+        <span>{line.productCode}</span>
       </>
     ),
   },

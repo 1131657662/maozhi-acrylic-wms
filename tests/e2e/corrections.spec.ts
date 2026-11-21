@@ -21,7 +21,8 @@ for (const kind of ['inbound', 'outbound'] as const)
         .locator('..')
         .hover();
       await expect(page.getByRole('tooltip')).toHaveText(kind === 'inbound' ? '待接入积木报表' : '打印暂不可用');
-      await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(1);
+      const expectedPrimary = kind === 'inbound' ? 0 : 1;
+      await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(expectedPrimary);
       await footer.getByRole('button', { name: '数量更正' }).click();
       const drawer = page.getByRole('dialog', { name: /数量更正/ });
       await expect(drawer.getByText('原单值：1 包 / 0.3025 吨')).toBeVisible();
@@ -95,7 +96,7 @@ for (const kind of ['inbound', 'outbound'] as const)
           cumulativeDelta: detail.corrections.delta,
           latest: detail.corrections.latest,
           originalUnchanged: true,
-          primaryButtons: 1,
+          primaryButtons: expectedPrimary,
           printDisabled: true,
           pageErrors: errors,
         }),

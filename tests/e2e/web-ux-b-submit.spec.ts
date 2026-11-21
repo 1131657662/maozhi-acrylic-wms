@@ -137,6 +137,8 @@ test('B 提交：确认失败保留中文提示，重试同键且无未处理异
   await page.getByRole('button', { name: '核对并确认入库' }).click();
   await page.getByRole('button', { name: '确认入账', exact: true }).click();
   await expect(page.locator('.ant-alert').filter({ hasText: '服务暂时不可用，请稍后重试' })).toBeVisible();
+  await expect(page).toHaveURL(`/inbound/${item.id}`);
+  await expect(page.getByRole('region', { name: '入库核对区' })).toContainText('0.3025');
   await expect(page.getByRole('button', { name: '确认入账', exact: true })).toBeHidden();
   await page.getByRole('button', { name: '核对并确认入库' }).click();
   await page.getByRole('button', { name: '确认入账', exact: true }).click();

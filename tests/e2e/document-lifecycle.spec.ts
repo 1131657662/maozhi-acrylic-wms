@@ -72,6 +72,12 @@ for (const kind of ['inbound', 'outbound'] as const) {
         ),
       ).toBe(1);
       await expect(page.getByText('已撤销确认 · 原单已终结', { exact: true })).toBeVisible();
+      if (kind === 'inbound') {
+        await expect(page.getByRole('alert').filter({ hasText: '原单已终结' })).toContainText(
+          /误点确认，复核原操作后冲回；不涉及实物退货；操作人：owner；时间：\d{4}-\d{2}-\d{2}/,
+        );
+        await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
+      }
       await expect(page.getByRole('button', { name: /核对并确认|核对撤销|编辑计划/ })).toHaveCount(0);
       await screenshotWidths(page, `b2a-${kind}-cancelled`);
       expect(await db.all('SELECT * FROM scan_facts WHERE plan_id=?', [doc.id])).toEqual(original);
@@ -164,6 +170,10 @@ test('B2a 下游依赖可见且零写入；未入账作废不占库存/不复用
     await screenshotWidths(page, 'b2a-void-preview');
     await page.getByRole('button', { name: '确认作废', exact: true }).click();
     await expect(page.getByText('已作废 · 未入账', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: '已作废 · 未入账' })).toContainText(
+      /重复登记，尚未确认入账；操作人：owner；时间：\d{4}-\d{2}-\d{2}/,
+    );
+    await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
     expect(
       Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal WHERE inbound_receipt_id=?', [pending.id]))?.n),
     ).toBe(0);
