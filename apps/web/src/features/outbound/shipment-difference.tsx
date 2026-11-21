@@ -52,27 +52,36 @@ export function ShipmentDifferenceValue({
   if (packages === null && grams === null) return <>{text.empty}</>;
   const overage = (packages ?? 0) > 0 || (grams ?? 0) > 0;
   const shortage = (packages ?? 0) < 0 || (grams ?? 0) < 0;
-  const status =
-    overage && shortage
-      ? text.mixedDifference(
-          packages! > 0 ? text.overageWord : text.shortageWord,
-          grams! > 0 ? text.overageWord : text.shortageWord,
-        )
-      : overage
-        ? text.overage
-        : shortage
-          ? text.shortage
-          : '';
+  const mixed = overage && shortage;
+  const tone = (value: number | null) => (value != null && value > 0 ? 'warning' : undefined);
+  const word = (value: number | null) => ((value ?? 0) > 0 ? text.overageWord : text.shortageWord);
   return (
-    <Typography.Text
-      style={{ whiteSpace: 'nowrap', fontSize: 'inherit' }}
-      type={overage ? 'warning' : shortage ? 'danger' : undefined}
-    >
-      <span>{signedQuantity(packages)}</span>
+    <Typography.Text style={{ whiteSpace: 'nowrap', fontSize: 'inherit' }}>
+      <Typography.Text type={tone(packages)} style={{ fontSize: 'inherit' }}>
+        {signedQuantity(packages)}
+      </Typography.Text>
       {separator}
       <span>
-        {signedQuantity(grams, true)}
-        {status}
+        <Typography.Text type={tone(grams)} style={{ fontSize: 'inherit' }}>
+          {signedQuantity(grams, true)}
+        </Typography.Text>
+        {mixed ? (
+          <>
+            （
+            <Typography.Text type={tone(packages)} style={{ fontSize: 'inherit' }}>
+              包{word(packages)}
+            </Typography.Text>
+            、
+            <Typography.Text type={tone(grams)} style={{ fontSize: 'inherit' }}>
+              吨{word(grams)}
+            </Typography.Text>
+            ）
+          </>
+        ) : (
+          <Typography.Text type={overage ? 'warning' : undefined} style={{ fontSize: 'inherit' }}>
+            {overage ? text.overage : shortage ? text.shortage : ''}
+          </Typography.Text>
+        )}
       </span>
     </Typography.Text>
   );
