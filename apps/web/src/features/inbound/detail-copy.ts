@@ -1,0 +1,35 @@
+import { SNAPSHOT_MISSING_TEXT } from '@wms/contracts';
+
+export const detailCopy = {
+  title: '入库单详情',
+  back: '返回入库记录',
+  loading: '正在加载入库单',
+  forbidden: '当前账号无权查看此入库单',
+  retry: '重试',
+  rawStatus: '原始状态',
+  posting: '入账状态',
+  info: '入库信息',
+  supplier: '供应商',
+  warehouse: '仓库',
+  date: '业务日期',
+  deliveryNo: '随货单号',
+  vehicleNo: '车号',
+  memo: '备注',
+  sender: '送货人',
+  phone: '电话',
+  address: '地址',
+  creator: '登记人',
+  createdAt: '登记时间',
+  missing: '未记录',
+  model: '型号',
+  weight: '总重量（吨）',
+  totals: '单据核对合计',
+  rows: '明细行数',
+  packages: '总包数',
+  tonnes: '总吨数',
+  linesTitle: (count: number) => `商品明细 · ${count} 行`,
+};
+
+export function detailValue(value?: string | null) {
+  return !value?.trim() || value === SNAPSHOT_MISSING_TEXT ? detailCopy.missing : value;
+}
