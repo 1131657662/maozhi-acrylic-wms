@@ -8,6 +8,7 @@ import { createInbound } from '../../apps/api/src/features/inbound/create';
 import { confirmInbound } from '../../apps/api/src/features/inbound/confirm';
 import { executeLifecycle } from '../../apps/api/src/features/document-lifecycle/execute';
 import { verifyPaint } from './inbound-row-colors';
+import { showInboundTransport } from './inbound-toolbar-helpers';
 
 const states = ['pending', 'confirmed', 'reversed', 'voided'] as const;
 const postingLabels = {
@@ -84,6 +85,7 @@ test('四态、运输快照与只导航的去确认', async ({ page }) => {
   await page.goto(listUrl());
   for (const state of states) await checkMenu(page, state);
   const row = rowFor(page, 'pending');
+  await showInboundTransport(page);
   await expect(row.locator('[data-export-field="deliveryNo"]')).toHaveText('随货样本-01');
   await expect(row.locator('[data-export-field="vehicleNo"]')).toHaveText('沪A12345');
   await expect(row.locator('[data-export-field="createdBy"]')).toHaveText(actor.username);

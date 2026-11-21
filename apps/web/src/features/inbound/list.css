@@ -1,5 +1,58 @@
-.inbound-status-chips {
-  margin-block-start: var(--wms-space-8);
+.inbound-list-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wms-space-16);
+}
+
+.inbound-query-toolbar,
+.inbound-toolbar-conditions,
+.inbound-toolbar-actions,
+.inbound-toolbar-conditions .ant-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--wms-space-8);
+}
+
+.inbound-query-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-block-end: var(--wms-space-8);
+  border-block-end: thin solid var(--wms-color-border);
+}
+
+.inbound-toolbar-actions { margin-inline-start: auto; }
+.inbound-toolbar-conditions .ant-form-item { margin: 0; }
+.inbound-toolbar-conditions .ant-picker-range { width: calc(9 * var(--wms-space-24)); }
+.inbound-toolbar-conditions .ant-input-affix-wrapper { width: calc(6 * var(--wms-space-24)); }
+.inbound-query-toolbar :is(.ant-picker, .ant-input-affix-wrapper, .ant-btn) {
+  height: calc(2 * var(--wms-space-16));
+  border-radius: var(--wms-radius-control);
+  padding-inline: var(--wms-space-8);
+}
+.inbound-view-name {
+  max-width: calc(5 * var(--wms-space-24));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbound-status-chips .ant-btn {
+  height: var(--wms-line-height-page-title);
+  border-radius: var(--wms-radius-control);
+  padding-inline: var(--wms-space-16);
+}
+.inbound-query-toolbar .anticon { font-size: var(--wms-font-size-card-title); }
+.inbound-toolbar-actions .anticon-down { font-size: var(--wms-font-size-auxiliary); }
+.inbound-query-toolbar .anticon path {
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.inbound-list-layout .ant-pro-card { border: 0; box-shadow: none; background: none; }
+.inbound-list-layout .ant-pro-card-body { padding-inline: 0; }
+.inbound-list-layout td:is([data-export-field='receiptNo'], [data-export-field='packages'], [data-export-field='weightGrams']) {
+  font-variant-numeric: tabular-nums;
 }
 
 .inbound-list-guidance.ant-alert {

@@ -1,4 +1,5 @@
 import { masterOption } from './master-search-helpers';
+import { showInboundTransport } from './inbound-toolbar-helpers';
 import { expect, type Page } from '@playwright/test';
 import { detailSchema, inboundReceiptSchema } from '@wms/contracts';
 import { test } from './list-test';
@@ -20,6 +21,7 @@ async function exportFiltered(
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(list.locator('td[data-export-field="billType"]')).toHaveText(input.label);
   if (input.kind === 'inbound') {
+    await showInboundTransport(page);
     await expect(list.locator('td[data-export-field="deliveryNo"]')).toHaveText('随货验收-01');
     await expect(list.locator('td[data-export-field="vehicleNo"]')).toHaveText('沪A12345');
     await expect(list.locator('td[data-export-field="createdBy"]')).toHaveText('owner');

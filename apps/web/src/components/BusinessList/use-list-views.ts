@@ -57,7 +57,7 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
       /* Saved views remain available for this session. */
     }
   }
-  function save(name: string): void {
+  function save(name: string): ListView {
     const view: ListView = {
       schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
       name: name.trim(),
@@ -66,6 +66,7 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
       ...(state.params.unit ? { unit: state.params.unit } : {}),
     };
     persist([...views.filter((item) => item.name !== view.name), view].slice(-20));
+    return view;
   }
   function apply(view: ListView): void {
     state.searchFor(view.params);
@@ -74,5 +75,5 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
   function remove(name: string): void {
     persist(views.filter((item) => item.name !== name));
   }
-  return { views, save, apply, remove };
+  return { views, save, apply, remove, readColumns: columns, applyColumns };
 }
