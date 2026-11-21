@@ -51,7 +51,7 @@ test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page })
     await expect(page.getByText('客户、仓库、商品与计划数量不可修改')).toBeVisible();
     await expect(page.getByLabel('计划包数')).toHaveCount(0);
     await page.getByLabel('车牌').fill('B4A-Web改后车号');
-    await page.getByLabel('备注', { exact: true }).fill('离线期间仅改表头');
+    await page.getByLabel('单据备注（选填）', { exact: true }).fill('离线期间仅改表头');
     const updated = page.waitForResponse(
       (r) => r.url().endsWith(`/outbound/${plan.id}`) && r.request().method() === 'PATCH',
     );
