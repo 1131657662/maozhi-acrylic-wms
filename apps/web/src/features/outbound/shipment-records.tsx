@@ -20,6 +20,31 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
         dataSource={data.items}
         pagination={false}
         scroll={{ x: ui.recordWidth }}
+        expandable={{
+          expandedRowRender: (batch) => (
+            <Table
+              aria-label={text.history}
+              size="small"
+              rowKey="shipmentLineId"
+              dataSource={batch.lines}
+              pagination={false}
+              columns={[
+                { title: text.product, dataIndex: 'productName' },
+                {
+                  title: text.original,
+                  align: 'right',
+                  render: (_, line) => text.quantity(line.packages, line.weightGrams),
+                },
+                {
+                  title: text.effective,
+                  align: 'right',
+                  render: (_, line) => text.quantity(line.effectivePackages, line.effectiveWeightGrams),
+                },
+                { title: text.reason, render: (_, line) => line.overageReason || text.empty },
+              ]}
+            />
+          ),
+        }}
         locale={{ emptyText: text.recordEmpty }}
         data-testid="shipment-records"
         columns={[

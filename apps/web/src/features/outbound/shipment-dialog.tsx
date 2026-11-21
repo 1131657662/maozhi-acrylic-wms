@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/client';
 import { Form, Modal } from 'antd';
 import type { ActualQuantity, ShipmentList } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
@@ -13,13 +14,16 @@ interface Props {
   data: ShipmentList;
   lines: ActualQuantity[];
   saved: () => void;
+  awaitingResult: boolean;
+  stale: boolean;
+  trackResult: (pending: boolean) => void;
   close: () => void;
 }
 interface Reasons {
   vehicleNo: string;
 }
 
-export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
+export function ShipmentDialog({ open, id, data, lines, saved, close, awaitingResult, stale, trackResult }: Props) {
   const [form] = Form.useForm<Reasons>();
   const lock = useSubmitLock();
   const { mutateAsync: confirm, error: confirmError, reset } = useConfirm(saved);
@@ -28,6 +32,7 @@ export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
     try {
       await lock.run(async () => {
         const values = await form.validateFields();
+        trackResult(true);
         await confirm({
           id,
           input: {
@@ -38,8 +43,8 @@ export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
           },
         });
       });
-    } catch {
-      /* RequestError and field errors preserve the editable confirmation. */
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) trackResult(false);
     }
   }
   return (
@@ -50,7 +55,12 @@ export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
       onCancel={close}
       onOk={() => void submit()}
       okText={lock.text(text.confirm)}
-      okButtonProps={{ ...lock.button, 'aria-label': lock.text(text.confirm), 'aria-busy': lock.busy }}
+      okButtonProps={{
+        ...lock.button,
+        disabled: lock.busy || (stale && !awaitingResult),
+        'aria-label': lock.text(text.confirm),
+        'aria-busy': lock.busy,
+      }}
       cancelText={text.cancel}
       cancelButtonProps={{ disabled: lock.busy }}
       keyboard={!lock.busy}
@@ -60,7 +70,7 @@ export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
       <Form
         form={form}
         layout="vertical"
-        disabled={lock.busy}
+        disabled={lock.busy || awaitingResult}
         initialValues={{ vehicleNo: data.vehicleNo }}
         onValuesChange={reset}
       >

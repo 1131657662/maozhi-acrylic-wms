@@ -61,6 +61,22 @@ export function PlanReadOnlyLines({ order }: { order: Detail }) {
             {line.productCode} · {line.productName} — 计划 {line.plannedPackages} 包 / {tonnes(line.plannedWeightGrams)}{' '}
             吨
           </p>
+          {order.status === 'partially_shipped' && (
+            <>
+              <ProFormDigit
+                name={['lines', index, 'plannedPackages']}
+                label="计划包数"
+                rules={[{ required: true }]}
+                fieldProps={{ min: 1, precision: 0 }}
+              />
+              <ProFormDigit
+                name={['lines', index, 'plannedWeightTonnes']}
+                label="计划重量（吨）"
+                rules={[{ required: true }]}
+                fieldProps={{ min: 0.0001, precision: 4, step: 0.0001 }}
+              />
+            </>
+          )}
           <ProFormText
             name={['lineExtras', index, 'contractNo']}
             label={documentExtraCopy.contractNo}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from '@umijs/max';
 import { dispatchAnchor } from './list-copy';
 import { Alert, Button, Card, Flex, Skeleton } from 'antd';
@@ -13,20 +13,26 @@ import { ShipmentCloseActions } from './shipment-close-actions';
 import { ShipmentRecords } from './shipment-records';
 import { shipmentCopy as text } from './shipment-copy';
 
-export function Confirm({ order, readOnly }: { order: Detail; readOnly: boolean }) {
+export function Confirm({ order, readOnly, children }: { order: Detail; readOnly: boolean; children: ReactNode }) {
   const { data: shipments, error: shipmentError, refetch: reload } = useShipments(order.id);
   const [entry, setEntry] = useState<ShipmentList | null>(null);
+  const [awaitingResult, setAwaitingResult] = useState(false);
   const region = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   const ready = !!shipments;
   useEffect(() => {
     if (ready && hash === '#' + dispatchAnchor) {
       region.current?.focus({ preventScroll: true });
-      region.current?.scrollIntoView({ block: 'center' });
+      region.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [hash, order.id, ready]);
   if (!shipments)
-    return shipmentError ? <RequestError error={shipmentError} retry={() => void reload()} /> : <Skeleton active />;
+    return (
+      <>
+        {children}
+        {shipmentError ? <RequestError error={shipmentError} retry={() => void reload()} /> : <Skeleton active />}
+      </>
+    );
   const editable =
     !readOnly &&
     ['open', 'partially_shipped'].includes(shipments.status) &&
@@ -41,6 +47,7 @@ export function Confirm({ order, readOnly }: { order: Detail; readOnly: boolean 
   return (
     <Flex vertical gap="middle">
       <ShipmentMetrics data={shipments} />
+      {children}
       {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
       <section ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
         <Card
@@ -57,16 +64,26 @@ export function Confirm({ order, readOnly }: { order: Detail; readOnly: boolean 
             </Flex>
           }
         >
-          {stale && <Alert type="warning" title={text.stale} />}
-          {entry && !readOnly ? (
-            <ShipmentEntry id={order.id} snapshot={entry} close={() => setEntry(null)} />
+          {stale && <Alert type="warning" title={awaitingResult ? text.checkResult : text.stale} />}
+          {entry && !readOnly && (editable || awaitingResult) ? (
+            <ShipmentEntry
+              id={order.id}
+              snapshot={entry}
+              stale={!!stale}
+              awaitingResult={awaitingResult}
+              trackResult={setAwaitingResult}
+              close={() => {
+                setEntry(null);
+                setAwaitingResult(false);
+              }}
+            />
           ) : (
             <ActualLines lines={shipments.lines} />
           )}
         </Card>
       </section>
-      {editable && !entry && <ShipmentCloseActions id={order.id} number={order.orderNo} data={shipments} />}
       <ShipmentRecords data={shipments} />
+      {editable && !entry && <ShipmentCloseActions id={order.id} number={order.orderNo} data={shipments} />}
     </Flex>
   );
 }

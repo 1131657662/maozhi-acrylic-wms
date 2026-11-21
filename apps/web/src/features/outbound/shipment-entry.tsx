@@ -11,8 +11,11 @@ interface Props {
   id: string;
   snapshot: ShipmentList;
   close: () => void;
+  stale: boolean;
+  awaitingResult: boolean;
+  trackResult: (pending: boolean) => void;
 }
-export function ShipmentEntry({ id, snapshot, close }: Props) {
+export function ShipmentEntry({ id, snapshot, close, stale, awaitingResult, trackResult }: Props) {
   const [form] = Form.useForm<ActualForm>();
   const draft = useFormDraft(form, 'outbound-shipment', `${id}:${snapshot.revision}`);
   const [review, setReview] = useState<ActualQuantity[] | null>(null);
@@ -48,6 +51,7 @@ export function ShipmentEntry({ id, snapshot, close }: Props) {
   return (
     <Form
       form={form}
+      disabled={awaitingResult}
       onValuesChange={draft.change}
       initialValues={{
         lines: snapshot.lines.map((line) => ({
@@ -76,8 +80,10 @@ export function ShipmentEntry({ id, snapshot, close }: Props) {
             {text.total(active.length, text.quantity(packages, grams))}
           </Typography.Text>
           <Flex gap="small">
-            <Button onClick={() => void draft.leave(close)}>{text.leave}</Button>
-            <Button type="primary" disabled={!active.length} onClick={() => void ask()}>
+            <Button disabled={awaitingResult} onClick={() => void draft.leave(close)}>
+              {text.leave}
+            </Button>
+            <Button type="primary" disabled={!active.length || (stale && !awaitingResult)} onClick={() => void ask()}>
               {text.review}
             </Button>
           </Flex>
@@ -87,6 +93,9 @@ export function ShipmentEntry({ id, snapshot, close }: Props) {
         open={review !== null}
         id={id}
         data={snapshot}
+        awaitingResult={awaitingResult}
+        stale={stale}
+        trackResult={trackResult}
         lines={review ?? []}
         close={() => setReview(null)}
         saved={() => {

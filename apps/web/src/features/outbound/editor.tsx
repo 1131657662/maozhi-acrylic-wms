@@ -1,4 +1,5 @@
 import { documentExtraCopy, DOCUMENT_EXTRA_LIMITS, SNAPSHOT_MISSING_TEXT } from '@wms/contracts';
+import { useState } from 'react';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { businessCopy } from '../../business-copy';
@@ -36,7 +37,7 @@ export function OutboundPlanEditor() {
   const order = orderQuery.data;
   if (id && orderQuery.isLoading) return <Skeleton active />;
   if (orderQuery.error || (id && !order)) return <RequestError error={orderQuery.error} retry={orderQuery.refetch} />;
-  if (order && order.status !== 'open')
+  if (order && (order.historyReadOnly || !['open', 'partially_shipped'].includes(order.status)))
     return (
       <Alert
         type="warning"
@@ -47,7 +48,9 @@ export function OutboundPlanEditor() {
 
   return <LoadedPlanEditor key={id || 'new'} id={id} order={order} />;
 }
-function LoadedPlanEditor({ id, order }: { id: string; order?: Detail }) {
+function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail }) {
+  const [order] = useState(loaded);
+  const partial = order?.status === 'partially_shipped';
   const navigate = useNavigate();
   const create = useCreatePlan();
   const update = useUpdatePlan();
@@ -62,6 +65,7 @@ function LoadedPlanEditor({ id, order }: { id: string; order?: Detail }) {
       const saved = order
         ? await update.mutateAsync({
             id,
+            partial,
             revision: order.revision,
             digest: order.digest,
             plan: {
@@ -71,6 +75,10 @@ function LoadedPlanEditor({ id, order }: { id: string; order?: Detail }) {
               containerNo: values.containerNo,
               lines: order.lines.map((line, index) => ({
                 id: line.id,
+                ...(partial && {
+                  plannedPackages: values.lines[index]!.plannedPackages!,
+                  plannedWeightGrams: tonnesToGrams(values.lines[index]!.plannedWeightTonnes!),
+                }),
                 contractNo: values.lineExtras?.[index]?.contractNo ?? line.contractNo,
                 memo: values.lineExtras?.[index]?.memo ?? line.memo,
               })),
@@ -119,6 +127,10 @@ function LoadedPlanEditor({ id, order }: { id: string; order?: Detail }) {
                 memo: order.memo,
                 billType: order.billType ?? undefined,
                 containerNo: order.containerNo,
+                lines: order.lines.map((l) => ({
+                  plannedPackages: l.plannedPackages,
+                  plannedWeightTonnes: l.plannedWeightGrams / 1_000_000,
+                })),
                 lineExtras: order.lines.map(({ contractNo, memo }) => ({ contractNo, memo })),
               }
             : { billType: 'sales' }
