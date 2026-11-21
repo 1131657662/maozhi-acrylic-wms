@@ -1,94 +1,172 @@
-import { documentExtraCopy, DOCUMENT_EXTRA_LIMITS } from '@wms/contracts';
-import { ProForm, ProFormDigit, ProFormList, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
-import { tonnes, type Detail } from '@wms/contracts';
-import { PartyFields } from '../master-data/party-fields';
+import { CopyOutlined, DeleteOutlined } from '@ant-design/icons';
+import { ProForm, ProFormDigit, ProFormList, ProFormText } from '@ant-design/pro-components';
+import {
+  DOCUMENT_EXTRA_LIMITS,
+  OUTBOUND_MAX_LINES,
+  documentExtraCopy,
+  tonnes,
+  type Detail,
+  type ShipmentQuantity,
+} from '@wms/contracts';
+import { Button, Form, Popconfirm, Tooltip } from 'antd';
 import { MasterSelect } from '../master-data/select';
+import { planEditorCopy as text } from './editor-copy';
 
-export function PlanLinesFields() {
+type Name = string | (string | number)[];
+function PlanAmounts({ index, balance, editing }: { index: number; balance?: ShipmentQuantity; editing: boolean }) {
   return (
     <>
-      <PartyFields partyType="customer" />
-      <ProForm.Item name="warehouseCode" label="仓库" rules={[{ required: true }]}>
-        <MasterSelect catalog="warehouses" />
-      </ProForm.Item>
-      <ProFormList
-        name="lines"
-        label="计划明细"
-        initialValue={[{}]}
-        min={1}
-        max={50}
-        creatorButtonProps={{ creatorButtonText: '添加商品' }}
-      >
-        <ProForm.Item name="productCode" label="商品" rules={[{ required: true }]}>
-          <MasterSelect catalog="products" />
-        </ProForm.Item>
-        <ProFormDigit
-          name="plannedPackages"
-          label="计划包数"
-          rules={[{ required: true }]}
-          fieldProps={{ min: 1, precision: 0, step: 1 }}
-        />
-        <ProFormDigit
-          name="plannedWeightTonnes"
-          label="计划重量（吨）"
-          rules={[{ required: true }]}
-          fieldProps={{ min: 0.0001, max: 1000, precision: 4, step: 0.0001 }}
-        />
-        <ProFormText
-          name="contractNo"
-          label={documentExtraCopy.contractNo}
-          fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.contractNo }}
-        />
-        <ProFormTextArea
-          name="memo"
-          label={documentExtraCopy.lineMemo}
-          fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo, rows: 2 }}
-        />
-      </ProFormList>
+      {(['plannedPackages', 'plannedWeightTonnes'] as const).map((key) => {
+        const weight = key === 'plannedWeightTonnes';
+        const label = weight ? text.tonnes : text.packages;
+        const shipped = balance && (weight ? balance.effectiveWeightGrams : balance.effectivePackages);
+        const pending = balance && (weight ? balance.remainingWeightGrams : balance.remainingPackages);
+        return (
+          <div role="cell" key={key}>
+            <ProFormDigit
+              name={editing ? ['lines', index, key] : key}
+              label={label}
+              fieldProps={{
+                min: weight ? 0.0001 : 1,
+                max: weight ? 1000 : 1_000_000,
+                precision: weight ? 4 : 0,
+                step: weight ? 0.0001 : 1,
+                controls: false,
+              }}
+              rules={[
+                { required: true },
+                {
+                  validator: async (_, value) => {
+                    if (value != null && shipped != null && (weight ? Math.round(value * 1_000_000) : value) < shipped)
+                      throw new Error(text.minimum(index, label));
+                  },
+                },
+              ]}
+            />
+            {shipped != null && pending != null && (
+              <span className="plan-balance">
+                {text.balance(weight ? tonnes(shipped) : shipped, weight ? tonnes(pending) : pending)}
+              </span>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }
-
-export function PlanReadOnlyLines({ order }: { order: Detail }) {
+function Extras({ index }: { index?: number }) {
+  const name = (key: string): Name => (index === undefined ? key : ['lineExtras', index, key]);
   return (
-    <div className="line-summary">
-      <p>
-        客户：{order.customerCode} · {order.customerName}；仓库：{order.warehouseCode}
-      </p>
-      {order.lines.map((line, index) => (
-        <div key={line.id}>
-          <p>
-            {line.productCode} · {line.productName} — 计划 {line.plannedPackages} 包 / {tonnes(line.plannedWeightGrams)}{' '}
-            吨
-          </p>
-          {order.status === 'partially_shipped' && (
-            <>
-              <ProFormDigit
-                name={['lines', index, 'plannedPackages']}
-                label="计划包数"
-                rules={[{ required: true }]}
-                fieldProps={{ min: 1, precision: 0 }}
+    <>
+      <div role="cell">
+        <ProFormText
+          name={name('contractNo')}
+          label={documentExtraCopy.contractNo}
+          fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.contractNo }}
+        />
+      </div>
+      <div role="cell">
+        <ProFormText
+          name={name('memo')}
+          label={documentExtraCopy.lineMemo}
+          fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo }}
+        />
+      </div>
+    </>
+  );
+}
+function NewPlanLines() {
+  const form = Form.useFormInstance();
+  return (
+    <ProFormList
+      name="lines"
+      initialValue={[{}]}
+      min={1}
+      max={OUTBOUND_MAX_LINES}
+      creatorButtonProps={{ creatorButtonText: text.add }}
+      actionRender={() => []}
+      itemRender={({ listDom }) => listDom}
+    >
+      {(_field, index, action, count) => (
+        <div role="row" className="receipt-columns receipt-line">
+          <span role="rowheader">{index + 1}</span>
+          <div role="cell">
+            <ProForm.Item name="productCode" label={text.product} rules={[{ required: true }]}>
+              <MasterSelect catalog="products" />
+            </ProForm.Item>
+          </div>
+          <PlanAmounts index={index} editing={false} />
+          <Extras />
+          <div role="cell" className="receipt-actions">
+            <Tooltip title={text.copy}>
+              <Button
+                type="text"
+                icon={<CopyOutlined />}
+                aria-label={text.copy}
+                disabled={count >= OUTBOUND_MAX_LINES}
+                onClick={() => action.add({ ...form.getFieldValue(['lines', index]) }, index + 1)}
               />
-              <ProFormDigit
-                name={['lines', index, 'plannedWeightTonnes']}
-                label="计划重量（吨）"
-                rules={[{ required: true }]}
-                fieldProps={{ min: 0.0001, precision: 4, step: 0.0001 }}
+            </Tooltip>
+            <Popconfirm title={text.confirmRemove} disabled={count <= 1} onConfirm={() => action.remove(index)}>
+              <Button
+                type="text"
+                icon={<DeleteOutlined />}
+                aria-label={text.remove}
+                title={text.remove}
+                disabled={count <= 1}
               />
-            </>
-          )}
-          <ProFormText
-            name={['lineExtras', index, 'contractNo']}
-            label={documentExtraCopy.contractNo}
-            fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.contractNo }}
-          />
-          <ProFormTextArea
-            name={['lineExtras', index, 'memo']}
-            label={documentExtraCopy.lineMemo}
-            fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo, rows: 2 }}
-          />
+            </Popconfirm>
+          </div>
         </div>
-      ))}
-    </div>
+      )}
+    </ProFormList>
+  );
+}
+export function PlanLines({ order, balances }: { order?: Detail; balances?: ShipmentQuantity[] }) {
+  const headings: string[] = [
+    text.sequence,
+    text.product,
+    text.packages,
+    text.tonnes,
+    documentExtraCopy.contractNo,
+    documentExtraCopy.lineMemo,
+  ];
+  if (!order) headings.push(text.actions);
+  return (
+    <section className="receipt-section">
+      <h2>{text.detail}</h2>
+      <div className="receipt-table-scroll">
+        <div className={'plan-grid' + (order ? '' : ' plan-grid-new')} role="table" aria-label={text.detail}>
+          <div role="row" className="receipt-columns receipt-table-head">
+            {headings.map((h) => (
+              <span key={h} role="columnheader">
+                {h}
+              </span>
+            ))}
+          </div>
+          {order ? (
+            order.lines.map((line, index) => (
+              <div key={line.id} role="row" className="receipt-columns receipt-line">
+                <span role="rowheader">{index + 1}</span>
+                <span role="cell">
+                  {line.productCode} · {line.productName}
+                </span>
+                {order.status === 'partially_shipped' ? (
+                  <PlanAmounts index={index} editing balance={balances?.find((b) => b.lineId === line.id)} />
+                ) : (
+                  <>
+                    <span role="cell">{line.plannedPackages}</span>
+                    <span role="cell">{tonnes(line.plannedWeightGrams)}</span>
+                  </>
+                )}
+                <Extras index={index} />
+              </div>
+            ))
+          ) : (
+            <NewPlanLines />
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

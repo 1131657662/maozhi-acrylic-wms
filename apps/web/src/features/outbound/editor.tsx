@@ -1,22 +1,22 @@
-import { documentExtraCopy, DOCUMENT_EXTRA_LIMITS, SNAPSHOT_MISSING_TEXT } from '@wms/contracts';
+import { planEditorCopy as text } from './editor-copy';
 import { useState } from 'react';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
-import { businessCopy } from '../../business-copy';
+import { PlanFrame, PlanFooter } from './editor-frame';
+import { PlanInformation } from './editor-information';
 import { useFormErrors } from '../../components/use-form-errors';
+import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
-import { Alert, Button, Form, Skeleton, Space } from 'antd';
+import { Alert, Form, Skeleton } from 'antd';
 import { Link, useNavigate, useParams } from '@umijs/max';
-import { ProForm, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
+import { ProForm } from '@ant-design/pro-components';
 import type { Detail, OutboundPlanFields } from '@wms/contracts';
-import { outboundBillTypeOptions } from '@wms/contracts';
+import { useShipments } from './use-shipments';
 import { tonnesToGrams } from '../../lib/weight-input';
 import { useOrder } from './use-order';
 import { useCreatePlan } from './use-create-plan';
 import { useUpdatePlan } from './use-update-plan';
-import { PlanLinesFields, PlanReadOnlyLines } from './plan-fields';
-import { VehicleField } from '../master-data/vehicle-field';
-import { BusinessDateField } from '../business-date/field';
+import { PlanLines } from './plan-fields';
 import { useBackdateConfirmation } from '../business-date/use-backdate-confirmation';
 
 interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 'billType'> {
@@ -39,11 +39,7 @@ export function OutboundPlanEditor() {
   if (orderQuery.error || (id && !order)) return <RequestError error={orderQuery.error} retry={orderQuery.refetch} />;
   if (order && (order.historyReadOnly || !['open', 'partially_shipped'].includes(order.status)))
     return (
-      <Alert
-        type="warning"
-        title="当前计划已提交或处理完成，不能编辑。"
-        action={<Link to={`/outbound/${id}`}>返回计划详情</Link>}
-      />
+      <Alert type="warning" title={text.unavailable} action={<Link to={`/outbound/${id}`}>{text.backDetail}</Link>} />
     );
 
   return <LoadedPlanEditor key={id || 'new'} id={id} order={order} />;
@@ -51,39 +47,55 @@ export function OutboundPlanEditor() {
 function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail }) {
   const [order] = useState(loaded);
   const partial = order?.status === 'partially_shipped';
+  const balances = useShipments(partial ? id : '');
+  const stale =
+    order &&
+    (loaded?.digest !== order.digest ||
+      loaded?.revision !== order.revision ||
+      (partial &&
+        balances.data &&
+        (balances.data.digest !== order.digest || balances.data.revision !== order.revision)));
   const navigate = useNavigate();
   const create = useCreatePlan();
   const update = useUpdatePlan();
+  const retryCommand =
+    update.error && (!(update.error instanceof ApiError) || update.error.status >= 500 || update.error.status === 0)
+      ? update.variables
+      : undefined;
+  const blocked = !retryCommand && Boolean(stale || (partial && (!balances.data || balances.error)));
   const [form] = Form.useForm<PlanFormValues>();
   const draft = useFormDraft(form, 'outbound', id || 'new');
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
   const confirmBackdate = useBackdateConfirmation();
   async function submit(values: PlanFormValues): Promise<boolean> {
+    if (blocked) return false;
     try {
       if (!order && !(await confirmBackdate(values.businessDate))) return false;
       const saved = order
-        ? await update.mutateAsync({
-            id,
-            partial,
-            revision: order.revision,
-            digest: order.digest,
-            plan: {
-              vehicleNo: values.vehicleNo,
-              memo: values.memo ?? null,
-              billType: values.billType,
-              containerNo: values.containerNo,
-              lines: order.lines.map((line, index) => ({
-                id: line.id,
-                ...(partial && {
-                  plannedPackages: values.lines[index]!.plannedPackages!,
-                  plannedWeightGrams: tonnesToGrams(values.lines[index]!.plannedWeightTonnes!),
-                }),
-                contractNo: values.lineExtras?.[index]?.contractNo ?? line.contractNo,
-                memo: values.lineExtras?.[index]?.memo ?? line.memo,
-              })),
+        ? await update.mutateAsync(
+            retryCommand ?? {
+              id,
+              partial,
+              revision: order.revision,
+              digest: order.digest,
+              plan: {
+                vehicleNo: values.vehicleNo,
+                memo: values.memo ?? null,
+                billType: values.billType,
+                containerNo: values.containerNo,
+                lines: order.lines.map((line, index) => ({
+                  id: line.id,
+                  ...(partial && {
+                    plannedPackages: values.lines[index]!.plannedPackages!,
+                    plannedWeightGrams: tonnesToGrams(values.lines[index]!.plannedWeightTonnes!),
+                  }),
+                  contractNo: values.lineExtras?.[index]?.contractNo ?? line.contractNo,
+                  memo: values.lineExtras?.[index]?.memo ?? line.memo,
+                })),
+              },
             },
-          })
+          )
         : await create.mutateAsync({
             ...values,
             backdateConfirmed: true,
@@ -103,21 +115,22 @@ function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail })
     }
   }
   return (
-    <section>
-      <div className="page-title">
-        <div>
-          <span className="eyebrow">出库计划</span>
-          <h1>{order ? '编辑出库计划' : '新建出库计划'}</h1>
-          <p>{order ? documentExtraCopy.editHint : businessCopy.outboundEditor1}</p>
-        </div>
-      </div>
+    <PlanFrame order={order}>
+      {stale && !retryCommand && <Alert type="warning" title={text.changed} />}
+      {partial && balances.error && <RequestError error={balances.error} retry={balances.refetch} />}
       {(create.error || update.error) && (
         <RequestError error={create.error ?? update.error} retry={() => form.submit()} />
       )}
       <ProForm<PlanFormValues>
+        layout="vertical"
+        submitter={false}
+        scrollToFirstError={{ focus: true, block: 'center', behavior: 'instant', scrollMode: 'always' }}
         loading={lock.busy || create.isPending || update.isPending}
         form={form}
-        onValuesChange={draft.change}
+        onValuesChange={() => {
+          if (update.error) update.reset();
+          draft.change();
+        }}
         disabled={lock.busy || create.isPending || update.isPending}
         key={id || 'new-plan'}
         initialValues={
@@ -136,39 +149,20 @@ function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail })
             : { billType: 'sales' }
         }
         onFinish={(values) => lock.run(() => submit(values))}
-        submitter={{
-          submitButtonProps: lock.button,
-          searchConfig: { submitText: lock.text(order ? '保存修改' : '创建计划'), resetText: '取消' },
-          render: (_, dom) => (
-            <Space>
-              <Link to={order ? `/outbound/${order.id}` : '/outbound'}>
-                <Button>取消</Button>
-              </Link>
-              {dom[1]}
-            </Space>
-          ),
-        }}
       >
-        <ProForm.Item label="出库单号">
-          <span>{order?.orderNo ?? '创建成功后自动生成 CK 单号'}</span>
-        </ProForm.Item>
-        {order ? <PlanReadOnlyLines order={order} /> : <PlanLinesFields />}
-        {!order && <BusinessDateField />}
-        <VehicleField />
-        <ProFormSelect
-          name="billType"
-          label={documentExtraCopy.billType}
-          options={[...outboundBillTypeOptions]}
-          placeholder={order && order.billType == null ? SNAPSHOT_MISSING_TEXT : documentExtraCopy.chooseType}
-          rules={order && order.billType == null ? [] : [{ required: true }]}
+        <PlanInformation order={order} />
+        {partial && !balances.data ? (
+          <Skeleton active={balances.isLoading} />
+        ) : (
+          <PlanLines order={order} balances={stale ? undefined : balances.data?.lines} />
+        )}
+        <PlanFooter
+          order={order}
+          busy={lock.busy || create.isPending || update.isPending}
+          blocked={blocked}
+          cancel={() => navigate(order ? '/outbound/' + order.id : '/outbound')}
         />
-        <ProFormText
-          name="containerNo"
-          label={documentExtraCopy.containerNo}
-          fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.containerNo }}
-        />
-        <ProFormTextArea name="memo" label="备注" fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo, rows: 2 }} />
       </ProForm>
-    </section>
+    </PlanFrame>
   );
 }

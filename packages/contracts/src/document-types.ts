@@ -9,7 +9,6 @@ export const documentExtraCopy = {
   lineMemo: '行备注',
   allTypes: '全部类型',
   chooseType: '请选择',
-  editHint: '只能修改计划信息与明细备注，客户、仓库、商品和计划数量保持不变。',
 } as const;
 
 export const inboundBillTypeSchema = z.enum(['purchase', 'return', 'other']);
