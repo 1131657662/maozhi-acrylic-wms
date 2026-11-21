@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Dropdown, Flex, Skeleton } from 'antd';
 import type { CorrectionTarget, DateCorrectionHistory } from '@wms/contracts';
@@ -13,10 +14,12 @@ export function DateCorrectionPanel({
   target,
   readOnly = false,
   collapseEmpty = false,
+  renderHistory,
 }: {
   target: CorrectionTarget;
   readOnly?: boolean;
   collapseEmpty?: boolean;
+  renderHistory?: (data: DateCorrectionHistory, action: ReactNode) => ReactNode;
 }) {
   const client = useQueryClient(),
     query = useQuery(dateCorrectionKeys.history(target.kind, target.id));
@@ -56,6 +59,20 @@ export function DateCorrectionPanel({
   const drawer = snapshot && (
     <DateCorrectionDrawer target={target} initial={snapshot} onClose={() => setSnapshot(null)} />
   );
+  if (renderHistory)
+    return (
+      <div data-testid="date-correction-panel">
+        {renderHistory(
+          query.data,
+          !readOnly && query.data.allowed && (
+            <Button size="small" loading={opening} onClick={() => void open()}>
+              {text.edit}
+            </Button>
+          ),
+        )}
+        {drawer}
+      </div>
+    );
   if (collapseEmpty && !query.data.records.length)
     return (
       <Flex gap="small" align="start" data-testid="date-correction-panel">

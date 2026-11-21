@@ -12,6 +12,7 @@ export function CorrectionDetailActions({
   primary = true,
   hideUnavailable = false,
   hidePrint = false,
+  inline = false,
 }: {
   kind: CorrectionKind;
   id: string;
@@ -20,12 +21,13 @@ export function CorrectionDetailActions({
   primary?: boolean;
   hideUnavailable?: boolean;
   hidePrint?: boolean;
+  inline?: boolean;
 }) {
   const target = { kind, id },
     correction = useOpenCorrection(target);
   if (hidePrint && hideUnavailable && !allowed) return null;
-  return (
-    <Card title="单据操作" data-testid="document-bottom-actions">
+  const controls = (
+    <>
       <Space>
         {(!hideUnavailable || allowed) && (
           <Button
@@ -51,6 +53,13 @@ export function CorrectionDetailActions({
       {correction.snapshot && (
         <CorrectionDrawer target={target} number={number} initial={correction.snapshot} onClose={correction.close} />
       )}
+    </>
+  );
+  return inline ? (
+    controls
+  ) : (
+    <Card title="单据操作" data-testid="document-bottom-actions">
+      {controls}
     </Card>
   );
 }

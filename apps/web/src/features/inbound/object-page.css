@@ -91,6 +91,49 @@
   background: var(--wms-color-surface);
   border-top: 1px solid var(--wms-color-border);
 }
+.object-rail {
+  display: grid;
+  gap: var(--wms-space-16);
+  overflow-wrap: anywhere;
+}
+.object-rail > * {
+  min-width: 0;
+}
+.object-rail h2,
+.object-main h2 {
+  margin: 0 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-card-title);
+}
+.object-meta,
+.object-meta dd,
+.object-meta .ant-typography {
+  margin: 0;
+}
+.object-meta > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--wms-space-8);
+  padding-block: var(--wms-space-4);
+}
+.object-meta dt {
+  color: var(--wms-color-text-secondary);
+  font-size: calc((var(--wms-font-size-auxiliary) + var(--wms-font-size-body)) / 2);
+}
+.object-danger {
+  border-top: 1px solid var(--wms-color-border);
+  margin-top: var(--wms-space-8);
+  padding-top: var(--wms-space-8);
+}
+.object-rail summary {
+  cursor: pointer;
+  font-weight: var(--wms-font-weight-semibold);
+}
+.object-rail details[open] > summary {
+  margin-bottom: var(--wms-space-8);
+}
+.object-rail .ant-timeline {
+  margin-block: var(--wms-space-8);
+}
 @media (min-width: 1440px) {
   .object-columns {
     grid-template-columns: minmax(0, 1fr) 320px;

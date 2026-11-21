@@ -31,11 +31,13 @@ export function LifecyclePanel({
   id,
   readOnly = false,
   compactBlocked = false,
+  inline,
 }: {
   kind: LifecycleKind;
   id: string;
   readOnly?: boolean;
   compactBlocked?: boolean;
+  inline?: { emptyLabel?: string };
 }) {
   const {
     data: preview,
@@ -57,6 +59,13 @@ export function LifecyclePanel({
     );
   if (preview.closure) return <ClosedRecord data={preview} />;
   if (readOnly) return null;
+  if (inline && preview.blockers.length)
+    return (
+      <p>
+        {inline.emptyLabel && <strong>{inline.emptyLabel}。 </strong>}
+        {preview.blockers.map((b) => b.message).join('；')}
+      </p>
+    );
   if (compactBlocked && preview.blockers.length)
     return (
       <Alert
@@ -65,8 +74,8 @@ export function LifecyclePanel({
         title={<OverflowText text={`本单暂不能撤销或作废：${preview.blockers.map((b) => b.message).join('；')}`} />}
       />
     );
-  return (
-    <Card title="纠错与终结">
+  const controls = (
+    <>
       {preview.blockers.length > 0 ? (
         <Alert
           showIcon
@@ -93,6 +102,7 @@ export function LifecyclePanel({
         </>
       )}
       {selection && <LifecycleDrawer initial={selection} onClose={() => setSelection(null)} />}
-    </Card>
+    </>
   );
+  return inline ? <div className="object-danger">{controls}</div> : <Card title="纠错与终结">{controls}</Card>;
 }

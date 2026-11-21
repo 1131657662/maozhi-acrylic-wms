@@ -8,12 +8,14 @@ export function CorrectionSummaryPanel({
   createdAt,
   title = '更正与有效数量',
   emptyLabel,
+  inline = false,
 }: {
   summary: CorrectionSummary;
   number: string;
   createdAt: string;
   title?: string;
   emptyLabel?: string;
+  inline?: boolean;
 }) {
   const content = (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -83,6 +85,7 @@ export function CorrectionSummaryPanel({
       />
     </Space>
   );
+  if (inline) return <div data-testid="correction-summary">{content}</div>;
   if (emptyLabel && !summary.records.length)
     return (
       <Collapse
