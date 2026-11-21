@@ -10,12 +10,14 @@ import type { ListTableSummary } from './table-summary';
 import type { TableProps } from 'antd';
 import type { useListSelection } from './use-list-selection';
 import { listFeedback } from './list-feedback';
+import type { ListTableLabels } from './config';
 
 interface Props<Row extends { id: Key }> {
   name: ExportKind;
   rowHref?: (row: Row) => string | undefined;
   exportInHeader?: boolean;
   resultCardTitle?: ReactNode;
+  tableLabels?: ListTableLabels;
   skeleton?: boolean;
   emptyText?: ReactNode;
   query: {
@@ -42,6 +44,7 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
   if (query.isPending || !query.data)
     return (
       <div role="status" aria-label={listFeedback.loading}>
+        {props.tableLabels?.titleSuffix}
         {props.skeleton ? <Skeleton active /> : <Spin size="small" />}
       </div>
     );
@@ -54,6 +57,7 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
           data={query.data}
           state={props.state}
           selection={props.selection}
+          tableLabels={props.tableLabels}
           columnPrefs={props.columns}
           refreshing={query.isFetching}
           placeholder={query.isPlaceholderData ?? false}

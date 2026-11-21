@@ -46,7 +46,8 @@ for (const item of pages) {
     await screenshotWidths(page, 'b1b1-' + item.kind);
     const table = page.getByTestId(item.kind + '-list');
     await table.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
-    await expect(table.getByRole('status').filter({ hasText: '变更筛选将清空选择' })).toContainText('已选择 1 条');
+    const selectedLabel = item.kind === 'inbound' ? '已选 1 条' : '已选择 1 条；变更筛选将清空选择';
+    await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
     if (item.kind === 'inbound') {
       await table.evaluate((root) => {
         const left = root.querySelector('th[data-column-key="receiptNo"]')!.getBoundingClientRect().right;
@@ -64,7 +65,7 @@ for (const item of pages) {
       'data-row-key',
       String(expected.data.items[0].id),
     );
-    await expect(table.getByRole('status').filter({ hasText: '变更筛选将清空选择' })).toContainText('已选择 1 条');
+    await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
     const input =
       item.kind === 'audit'
         ? page.getByRole('textbox', { name: '关键字' })
@@ -82,7 +83,7 @@ for (const item of pages) {
             : '没有符合条件的记录，可调整筛选条件或重置后重试',
       ),
     ).toBeVisible();
-    await expect(page.getByText(/已选择 1 条/)).toHaveCount(0);
+    await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);
     await page.getByRole('button', { name: item.kind === 'inbound' ? '重置筛选' : /^重\s*置$/ }).click();
     await expect(
       page

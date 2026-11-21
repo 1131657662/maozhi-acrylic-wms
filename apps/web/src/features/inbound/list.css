@@ -2,6 +2,48 @@
   margin-block-start: var(--wms-space-8);
 }
 
+.inbound-list-guidance.ant-alert {
+  padding: 0 var(--wms-space-8);
+  border: 0;
+  align-items: center;
+  line-height: var(--wms-line-height-body);
+}
+
+.inbound-list-guidance.ant-alert-with-description .ant-alert-icon {
+  font-size: var(--wms-font-size-body);
+}
+
+.inbound-list-guidance .ant-alert-description,
+[data-testid='inbound-table-shell'] .business-list-title-group > span {
+  white-space: nowrap;
+}
+
+[data-testid='inbound-table-shell'] .ant-pro-table-list-toolbar-left,
+[data-testid='inbound-table-shell'] .ant-pro-table-list-toolbar-title {
+  min-width: 0;
+  flex: 1;
+}
+
+[data-testid='inbound-table-shell'] .ant-pro-table-list-toolbar-right {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+[data-testid='inbound-table-shell'] .business-list-title-group {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--wms-space-8);
+}
+
+.inbound-page-totals {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--wms-font-size-body);
+  font-weight: normal;
+}
+
 .inbound-receipt-label {
   display: flex;
   align-items: center;

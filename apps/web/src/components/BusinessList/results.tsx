@@ -8,6 +8,7 @@ import { SectionTitle } from '../ui';
 import { spacing } from '../../theme/design-tokens';
 import type { ListTableSummary } from './table-summary';
 import type { TableProps } from 'antd';
+import type { ListTableLabels } from './config';
 
 interface ResultsProps<Row extends { id: Key }> {
   config: { name: ExportKind; exportInHeader?: boolean; resultCardTitle?: ReactNode };
@@ -25,6 +26,7 @@ interface ResultsProps<Row extends { id: Key }> {
   reload: () => unknown;
   summary?: ReactNode;
   tableSummary?: ListTableSummary<Row>;
+  tableLabels?: ListTableLabels;
   expandable?: TableProps<Row>['expandable'];
   emptyText?: ReactNode;
   rowHref?: (row: Row) => string | undefined;
@@ -40,6 +42,7 @@ export function ListResults<Row extends { id: Key }>({
   reload,
   summary,
   tableSummary,
+  tableLabels,
   expandable,
   emptyText,
   rowHref,
@@ -58,6 +61,7 @@ export function ListResults<Row extends { id: Key }>({
       rowHref={rowHref}
       exportInHeader={config.exportInHeader}
       tableSummary={tableSummary}
+      tableLabels={tableLabels}
       expandable={expandable}
     />
   );

@@ -78,6 +78,9 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
   });
   const expansion = useMatchedExpansion(configured, reverseLookup && Boolean(state.params.productCodes));
   const layout = useColumnLayout(expansion.columns, columnPrefs, state);
+  const resultTitle = data.matchedTotals
+    ? `查询结果 · ${data.matchedTotals.documentCount} 单 · ${data.matchedTotals.lineCount} 行 · ${data.matchedTotals.packages} 包 · ${tonnes(data.matchedTotals.weightGrams)} 吨`
+    : `查询结果 · ${data.total} 条`;
   return (
     <div
       ref={layout.root}
@@ -110,9 +113,9 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
             search={false}
             sortDirections={['ascend', 'descend', null]}
             headerTitle={
-              data.matchedTotals
-                ? `查询结果 · ${data.matchedTotals.documentCount} 单 · ${data.matchedTotals.lineCount} 行 · ${data.matchedTotals.packages} 包 · ${tonnes(data.matchedTotals.weightGrams)} 吨`
-                : `查询结果 · ${data.total} 条`
+              props.tableLabels
+                ? <span className="business-list-title-group"><span>{resultTitle}</span>{props.tableLabels.titleSuffix}</span>
+                : resultTitle
             }
             loading={false}
             size="middle"
@@ -177,7 +180,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                 </span>
               ),
             }}
-            tableAlertRender={() => <span role="status">已选择 {selected.length} 条；变更筛选将清空选择</span>}
+            tableAlertRender={() => <span role="status">{props.tableLabels?.selection(selected.length) ?? `已选择 ${selected.length} 条；变更筛选将清空选择`}</span>}
             tableAlertOptionRender={() => (
               <Button type="link" onClick={() => setSelected([])}>
                 清空选择

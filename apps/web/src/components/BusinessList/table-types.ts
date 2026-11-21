@@ -5,6 +5,7 @@ import type { ListColumnPreferences } from './use-list-columns';
 import type { ListState } from './use-list-state';
 import type { ListSelectionRow, SelectionKeys } from './use-list-selection';
 import type { ListTableSummary } from './table-summary';
+import type { ListTableLabels } from './config';
 
 export interface ListData<Row> {
   items: Row[];
@@ -16,6 +17,7 @@ export interface ListData<Row> {
   matchedTotals?: WebMatchedTotals;
 }
 export interface ListTableProps<Row> {
+  tableLabels?: ListTableLabels;
   data: ListData<Row>;
   state: ListState;
   name: ExportKind;

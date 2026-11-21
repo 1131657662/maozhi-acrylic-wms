@@ -1,6 +1,11 @@
 import { postingText } from '@wms/contracts';
 
 export const inboundListCopy = {
+  guidance: '包数、总重量独立记录；创建后待确认，确认入账后才计入库存',
+  closeGuidance: '关闭入库提示',
+  pageTotals: (packages: number, weight: string) => `本页 ${packages} 包 · ${weight} 吨`,
+  pendingTotals: '—',
+  selection: (count: number) => (count ? `已选 ${count} 条` : '已选 0 条，切换筛选会清空选中'),
   statusChips: '入库状态快捷筛选',
   historyBadge: '历史',
   empty: '暂无匹配单据',
