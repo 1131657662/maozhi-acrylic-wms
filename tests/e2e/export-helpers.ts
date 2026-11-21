@@ -1,9 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
+import { postingText, statusText, type WebInboundRow } from '@wms/contracts';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 export async function screenRows(page: Page, kind: string) {
-  return page
+  const screen = await page
     .getByTestId(kind + '-list')
     .locator('tbody tr[data-row-key]')
     .evaluateAll(
@@ -24,6 +25,22 @@ export async function screenRows(page: Page, kind: string) {
         })),
       kind,
     );
+  if (kind === 'inbound') {
+    // XLSX retains the full status vocabulary even when the list uses short labels.
+    const response = await page.request.get('/api/v1/web/lists/inbound' + new URL(page.url()).search);
+    expect(response.ok()).toBe(true);
+    const items: WebInboundRow[] = (await response.json()).data.items;
+    const byId = new Map(items.map((item) => [item.id, item]));
+    for (const row of screen) {
+      const item = byId.get(row.id);
+      if (!item) throw new Error('导出对照缺少本页单据');
+      for (const cell of row.cells) {
+        if (cell.key === 'status') cell.text = statusText(item.status, 'inbound');
+        if (cell.key === 'postingState') cell.text = postingText[item.postingState];
+      }
+    }
+  }
+  return screen;
 }
 function excelText(cell: ExcelJS.Cell): string {
   if (cell.value instanceof Date) return cell.value.toISOString().slice(0, 19).replace('T', ' ');

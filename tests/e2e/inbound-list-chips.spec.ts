@@ -52,7 +52,8 @@ test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) 
   await total(page, 119);
   await expect(group(page).getByRole('button')).toHaveCount(5);
   await expect(group(page).getByRole('button', { name: /^全\s*部$/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(rows(page).getByText('历史', { exact: true })).toHaveCount(114);
+  await expect(rows(page).locator('td[data-export-field="receiptNo"]').getByText('历史', { exact: true })).toHaveCount(114);
+  await expect(rows(page).getByTestId('status-tag').filter({ hasText: /^历史$/ })).toHaveCount(114);
   for (const [label, status, count, icon] of [
     ['待确认入账', 'pending', 1, 'clock-circle'],
     ['已入账', 'confirmed', 2, 'check'],
