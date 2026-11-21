@@ -1,41 +1,78 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-const left = 'rgba(0, 0, 0, 0.15) 10px 0px 8px -8px inset';
-const right = 'rgba(0, 0, 0, 0.15) -10px 0px 8px -8px inset';
+type Position = 'left' | 'middle' | 'right' | 'fit';
 
-async function paintedEdges(row: Locator) {
-  return row.locator(':scope > :is(td, th)').evaluateAll((cells) =>
-    cells.flatMap((cell) => {
+async function boundaries(header: Locator) {
+  return header.locator('th').evaluateAll(cells => ({
+    left: cells.findLastIndex(cell => cell.classList.contains('ant-table-cell-fix-start')),
+    right: cells.findIndex(cell => cell.classList.contains('ant-table-cell-fix-end')),
+  }));
+}
+
+function paintedEdges(row: Locator) {
+  return row.locator(':scope > :is(td, th)').evaluateAll(cells =>
+    cells.flatMap((cell, index) => {
       const shadow = getComputedStyle(cell, '::after').boxShadow;
-      if (shadow === 'none') return [];
-      return [{
-        field: cell.getAttribute('data-export-field') ?? cell.getAttribute('data-column-key'),
-        shadow,
-        overflow: getComputedStyle(cell).overflowX,
-      }];
+      return shadow === 'none' ? [] : [{ index, shadow, overflow: getComputedStyle(cell).overflowX }];
     }),
   );
 }
 
-export async function checkFrozenColumns(page: Page, row: Locator, width: number) {
-  const table = page.getByTestId('inbound-table-shell');
+async function checkPosition(page: Page, row: Locator, width: number, position: Position) {
+  const table = page.getByTestId('inbound-table-shell').locator('.ant-table');
   const header = table.locator('.ant-table-header thead tr').last();
   const body = table.locator('.ant-table-body');
-  const maxScroll = () => body.evaluate((el) => el.scrollWidth - el.clientWidth);
-  const max = await maxScroll();
-  expect(max).toBeGreaterThan(1);
-  const start = { field: 'receiptNo', shadow: left, overflow: 'visible' };
-  const end = { field: 'status', shadow: right, overflow: 'visible' };
-  for (const [position, edges] of [[0, []], [max / 2, [start, end]], [max, [start]]] as const) {
-    await body.evaluate((el, x) => { el.scrollLeft = x; }, position);
-    await expect.poll(() => paintedEdges(header)).toEqual(edges);
-    await expect.poll(() => paintedEdges(row)).toEqual(edges);
-    if (position === max / 2)
-      await page.screenshot({ path: `.local/evidence/inbound-status-shadows/middle-${width}.png` });
+  const max = await body.evaluate(el => el.scrollWidth - el.clientWidth);
+  if (position === 'fit') expect(max).toBe(0);
+  else expect(max).toBeGreaterThan(1);
+  const x = position === 'right' ? max : position === 'middle' ? Math.round(max / 2) : 0;
+  await body.evaluate((el, x) => { el.scrollLeft = x; }, x);
+  await expect.poll(() => body.evaluate(el => el.scrollLeft)).toBe(x);
+
+  const start = x > 0;
+  const end = x < max;
+  await expect.poll(() => table.evaluate(el => [
+    el.classList.contains('ant-table-fix-start-shadow-show'),
+    el.classList.contains('ant-table-fix-end-shadow-show'),
+  ])).toEqual([start, end]);
+  const edge = await boundaries(header);
+  expect(edge.left).toBeGreaterThanOrEqual(0);
+  expect(edge.right).toBeGreaterThan(edge.left);
+  const expected = [
+    ...(start ? [{ index: edge.left, shadow: expect.stringMatching(/ 10px 0px 8px -8px inset$/), overflow: 'visible' }] : []),
+    ...(end ? [{ index: edge.right, shadow: expect.stringMatching(/ -10px 0px 8px -8px inset$/), overflow: 'visible' }] : []),
+  ];
+  await expect.poll(() => paintedEdges(header)).toEqual(expected);
+  await expect.poll(() => paintedEdges(row)).toEqual(expected);
+  const headerEdges = await paintedEdges(header);
+  await expect.poll(() => paintedEdges(row)).toEqual(headerEdges);
+  const keys = await header.locator('th').evaluateAll(cells => cells.map(cell => cell.getAttribute('data-column-key')));
+  console.log('NATIVE_SHADOWS', { width, position, x, max, visibleEdges: headerEdges.map(cell => keys[cell.index]) });
+  await page.screenshot({ path: `.local/evidence/inbound-native-shadows/${width}-${position}.png`, animations: 'disabled' });
+}
+
+export async function checkFrozenColumns(page: Page, row: Locator, width: number) {
+  const gear = page.getByTestId('inbound-list').getByRole('img', { name: 'setting', exact: true });
+  const closeSettings = () => page.getByRole('heading', { name: '入库记录' }).click();
+  if (width === 1280) {
+    // Exercise another user's pinning layout with only the action column fixed on the right.
+    await gear.click();
+    for (const label of ['原始状态', '入账状态']) {
+      const item = page.getByRole('treeitem').filter({ hasText: label });
+      await item.getByText(label, { exact: true }).hover();
+      await item.locator('.anticon-vertical-align-middle').click();
+    }
+    await closeSettings();
   }
-  // Widen the real viewport until all configured columns fit.
-  await page.setViewportSize({ width: width + max + 200, height: 960 });
-  await expect.poll(maxScroll).toBe(0);
-  await expect.poll(() => paintedEdges(header)).toEqual([]);
-  await expect.poll(() => paintedEdges(row)).toEqual([]);
+  for (const position of ['left', 'middle', 'right'] as const)
+    await checkPosition(page, row, width, position);
+  if (width === 1440) {
+    await gear.click();
+    const all = page.getByRole('checkbox', { name: '列展示', exact: true });
+    await all.check();
+    await all.uncheck();
+    await page.getByRole('treeitem').filter({ hasText: /^包数$/ }).locator('.ant-tree-checkbox').click();
+    await closeSettings();
+    await checkPosition(page, row, width, 'fit');
+  }
 }
