@@ -34,7 +34,7 @@ async function checkSummary(page: Page, receipt: InboundReceipt) {
   const totals = summary.getByLabel('单据核对合计');
   await expect(totals).toHaveText('2 行 · 6 包 · 0.8134 吨');
   await expect(totals).toBeInViewport({ ratio: 1 });
-  const information = page.locator('.ant-card').filter({has: page.getByText('入库信息', {exact:true})});
+  const information = page.locator('.ant-card').filter({ has: page.getByText('入库信息', { exact: true }) });
   await expect(information).toContainText(receipt.supplierName);
   await expect(information).toContainText(receipt.warehouseName);
 }
@@ -45,6 +45,19 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
   await expect(region(page)).toBeFocused();
   await checkSummary(page, receipt);
   await expect(submit(page)).toBeInViewport({ ratio: 1 });
+  const button = submit(page);
+  const totalsBox = await region(page).getByLabel('单据核对合计').boundingBox();
+  const buttonBox = await button.boundingBox();
+  expect(buttonBox!.y - (totalsBox!.y + totalsBox!.height)).toBeGreaterThanOrEqual(0);
+  expect(buttonBox!.y - (totalsBox!.y + totalsBox!.height)).toBeLessThanOrEqual(8);
+  const table = page.getByRole('table', { name: '商品明细' });
+  for (const [title, width] of [
+    ['商品', 200],
+    ['型号', 160],
+  ] as const) {
+    const header = table.getByRole('columnheader', { name: title, exact: true });
+    expect((await header.boundingBox())!.width).toBe(width);
+  }
   await submit(page).click({ trial: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await page.screenshot({ path: `.local/evidence/inbound-detail-c/detail-${width}.png`, animations: 'disabled' });
@@ -83,6 +96,14 @@ test('U06 两行合计、双宽定位只导航，同页入账刷新详情和本�
   await page.getByRole('button', { name: '确认入账', exact: true }).click();
   await expect(page.getByLabel('入账状态', { exact: true })).toHaveText('已确认入账');
   await expect(timeline(page)).toContainText('确认入库');
+  const emptySummary = page.getByTestId('correction-summary').getByRole('button', { name: '无更正记录' });
+  await expect(emptySummary).toHaveAttribute('aria-expanded', 'false');
+  await emptySummary.click();
+  await expect(page.getByTestId('correction-summary')).toContainText('有效数量');
+  const dateHistory = page.getByTestId('date-correction-panel').getByRole('button', { name: '业务日期', exact: true });
+  await expect(dateHistory).toHaveAttribute('aria-expanded', 'false');
+  await dateHistory.click();
+  await expect(page.getByText('暂无日期更正记录')).toBeVisible();
   await expect(submit(page)).toHaveCount(0);
   await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '数量更正' })).toBeEnabled();

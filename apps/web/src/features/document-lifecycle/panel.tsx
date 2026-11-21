@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Result, Skeleton } from 'antd';
 import type { LifecycleKind, LifecyclePreview } from '@wms/contracts';
 import { ApiError } from '../../api/client';
+import { OverflowText } from '../../components/OverflowText';
 import { lifecycleKeys } from './keys';
 import { LifecycleDrawer } from './drawer';
 import { formatTime } from '../../lib/format-time';
@@ -29,10 +30,12 @@ export function LifecyclePanel({
   kind,
   id,
   readOnly = false,
+  compactBlocked = false,
 }: {
   kind: LifecycleKind;
   id: string;
   readOnly?: boolean;
+  compactBlocked?: boolean;
 }) {
   const {
     data: preview,
@@ -54,6 +57,14 @@ export function LifecyclePanel({
     );
   if (preview.closure) return <ClosedRecord data={preview} />;
   if (readOnly) return null;
+  if (compactBlocked && preview.blockers.length)
+    return (
+      <Alert
+        type="info"
+        showIcon
+        title={<OverflowText text={`本单暂不能撤销或作废：${preview.blockers.map((b) => b.message).join('；')}`} />}
+      />
+    );
   return (
     <Card title="纠错与终结">
       {preview.blockers.length > 0 ? (

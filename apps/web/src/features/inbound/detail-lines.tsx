@@ -8,15 +8,17 @@ const columns: TableColumnsType<InboundReceipt['lines'][number]> = [
   {
     title: editor.product,
     key: 'product',
+    width: 200,
+    ellipsis: true,
     render: (_, line) => (
       <>
         <span>{detailValue(line.productName)}</span>
-        <br />
+        {' · '}
         <span>{line.productCode}</span>
       </>
     ),
   },
-  { title: text.model, key: 'model', render: (_, line) => detailValue(line.productModel) },
+  { title: text.model, key: 'model', width: 160, ellipsis: true, render: (_, line) => detailValue(line.productModel) },
   { title: editor.packages, dataIndex: 'packages', align: 'right' },
   { title: text.weight, key: 'weight', align: 'right', render: (_, line) => tonnes(line.weightGrams) },
   { title: documentExtraCopy.lineMemo, key: 'memo', render: (_, line) => detailValue(line.memo) },
@@ -42,6 +44,8 @@ export function ReceiptTotals({ receipt }: { receipt: InboundReceipt }) {
   const packages = receipt.lines.reduce((sum, line) => sum + line.packages, 0);
   const grams = receipt.lines.reduce((sum, line) => sum + line.weightGrams, 0);
   return (
-    <Typography.Text strong aria-label={text.totals}>{receipt.lines.length} 行 · {packages} 包 · {tonnes(grams)} 吨</Typography.Text>
+    <Typography.Text strong aria-label={text.totals}>
+      {receipt.lines.length} 行 · {packages} 包 · {tonnes(grams)} 吨
+    </Typography.Text>
   );
 }

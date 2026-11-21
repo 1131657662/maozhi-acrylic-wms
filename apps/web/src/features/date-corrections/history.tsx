@@ -3,13 +3,13 @@ import type { DateCorrectionHistory } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { dateCorrectionCopy as text, DATE_CORRECTION_UI as ui } from './copy';
 
-export function DateHistory({ data }: { data: DateCorrectionHistory }) {
+export function DateHistory({ data, label = text.history }: { data: DateCorrectionHistory; label?: string }) {
   return (
     <Collapse
       items={[
         {
           key: 'history',
-          label: text.history,
+          label,
           children: (
             <>
               <Descriptions

@@ -21,11 +21,16 @@ export function ConfirmationRegion({ receipt }: { receipt: InboundReceipt }) {
     <section ref={region} tabIndex={-1} id={confirmationAnchor} aria-label={inboundListCopy.confirmRegion}>
       <Card size="small">
         <Flex vertical align="start" gap={token.marginXS}>
-          {pending && <Alert type="info" showIcon title={text.pendingTitle} description={text.pendingImpact(receipt.warehouseName, receipt.packages, tonnes(receipt.weightGrams))} />}
-          <ReceiptTotals receipt={receipt} />
           {pending && (
-            <InboundConfirmation receipt={receipt} />
+            <Alert
+              type="info"
+              showIcon
+              title={text.pendingTitle}
+              description={text.pendingImpact(receipt.warehouseName, receipt.packages, tonnes(receipt.weightGrams))}
+            />
           )}
+          <ReceiptTotals receipt={receipt} />
+          {pending && <InboundConfirmation receipt={receipt} />}
         </Flex>
       </Card>
     </section>
