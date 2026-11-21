@@ -16,7 +16,7 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     width: 220,
     fixed: 'left',
     sorter: true,
-    hideInSetting: true,
+    disable: { checkbox: true },
     render: (_, row) => <ListDetailLink to={'/outbound/' + row.id}>{row.orderNo}</ListDetailLink>,
   },
   {
@@ -84,7 +84,7 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     key: 'action',
     width: 180,
     fixed: 'right',
-    hideInSetting: true,
+    disable: { checkbox: true },
     render: (_, row) => (
       <CorrectionRowActions kind="outbound" id={row.id} number={row.orderNo} eligible={row.status === 'confirmed'} />
     ),

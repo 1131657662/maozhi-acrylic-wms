@@ -151,8 +151,8 @@ export class XlsxWriter implements ExportWriter {
     await this.drain();
     const totals = this.totals();
     const row = this.sheet.addRow(
-      this.config.fields.map((f, i) =>
-        i === 0
+      this.config.fields.map((f) =>
+        f.key === (this.config.totalLabelKey ?? this.config.fields[0]?.key)
           ? `合计（${count} ${this.config.rowUnit ?? '条'}）`
           : totals[f.key] === undefined
             ? this.config.reportContext

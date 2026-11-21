@@ -1,9 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { exportFixture, exportInput, waitExport, workbook, evidence } from './export-fixture.ts';
 import { actor } from './fixture.ts';
 import type { WebListKind } from '@wms/contracts';
+
+test('入出库单号移动后 CSV 在单号列标合计，保留首列包数', async () => {
+  const f = await exportFixture(2);
+  try {
+    for (const kind of ['inbound', 'outbound'] as const) {
+      const { input } = await exportInput(f, kind);
+      const packages = kind === 'inbound' ? 'packages' : 'plannedPackages';
+      const number = kind === 'inbound' ? 'receiptNo' : 'orderNo';
+      await assert.rejects(f.service.create({ ...input, columns: [packages] }, actor), { code: 'EXPORT_COLUMNS' });
+      const job = await f.service.create({
+        ...input, requestId: randomUUID(), format: 'csv', columns: [packages, number],
+      }, actor);
+      const end = await waitExport(f, job.id);
+      assert.equal(end.state, 'ready', end.error ?? '');
+      const csv = await readFile((await f.service.download(job.id)).path, 'utf8');
+      assert.equal(csv.trimEnd().split('\r\n').at(-1), '4,合计（2 条）');
+    }
+  } finally {
+    await f.dispose();
+  }
+});
 
 for (const kind of ['inbound', 'outbound', 'stock', 'audit'] as WebListKind[]) {
   test(`B1b2 ${kind}: all/page/selected export exact records and typed cells`, async () => {
