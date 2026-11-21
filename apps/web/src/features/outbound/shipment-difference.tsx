@@ -1,4 +1,4 @@
-import { Form, Typography, type FormInstance } from 'antd';
+import { Form, Input, Typography, type FormInstance } from 'antd';
 import type { ReactNode } from 'react';
 import { tonnes, type ShipmentQuantity } from '@wms/contracts';
 import type { ActualForm } from './actual-lines';
@@ -22,6 +22,16 @@ export function ShipmentDifference({
   return (
     <div style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>
       <ShipmentDifferenceValue packages={packages} grams={grams} separator={<br />} />
+      {((packages ?? 0) > 0 || (grams ?? 0) > 0) && (
+        <Form.Item
+          name={['lines', index, 'overageReason']}
+          label={text.reason}
+          rules={[{ required: true, whitespace: true, message: text.missingReason }]}
+          layout="vertical"
+        >
+          <Input.TextArea aria-label={text.reason + ' ' + (index + 1)} maxLength={ui.reasonMax} autoSize />
+        </Form.Item>
+      )}
     </div>
   );
 }

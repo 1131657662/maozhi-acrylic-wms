@@ -2,6 +2,7 @@ import { useSubmissionKey } from '../../components/form-protection/use-submissio
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { detailSchema, type ShipmentInput } from '@wms/contracts';
 import { request } from '../../api/client';
+import { auditKeys } from '../audit/keys';
 import { refreshShipment } from './refresh-shipment';
 export function useConfirm(onConfirmed: () => void) {
   const client = useQueryClient();
@@ -14,9 +15,14 @@ export function useConfirm(onConfirmed: () => void) {
         body: JSON.stringify(input),
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
       intent.clear();
-      await refreshShipment(client);
+      await Promise.all([
+        refreshShipment(client),
+        client.invalidateQueries({
+          queryKey: [...auditKeys.object._def, 'outbound', id],
+        }),
+      ]);
       onConfirmed();
     },
   });

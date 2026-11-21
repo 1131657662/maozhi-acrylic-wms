@@ -7,6 +7,7 @@ import { webListKeys } from '../web-lists/keys';
 
 interface UpdatePlanInput {
   id: string;
+  partial?: boolean;
   revision: number;
   digest: string;
   plan: EditOutboundPlan['plan'];
@@ -16,8 +17,8 @@ export function useUpdatePlan() {
   const client = useQueryClient();
   const intent = useSubmissionKey();
   return useMutation({
-    mutationFn: ({ id, revision, digest, plan }: UpdatePlanInput) =>
-      request(`/outbound/${id}`, detailSchema, {
+    mutationFn: ({ id, partial, revision, digest, plan }: UpdatePlanInput) =>
+      request(`/outbound/${id}${partial ? '/plan' : ''}`, detailSchema, {
         method: 'PATCH',
         headers: { 'Idempotency-Key': intent.value() },
         body: JSON.stringify({ revision, digest, plan }),

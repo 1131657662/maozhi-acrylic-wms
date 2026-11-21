@@ -1,11 +1,10 @@
-import { Alert, Form, Input, Typography, Flex } from 'antd';
+import { Alert, Typography, Flex } from 'antd';
 import type { ActualQuantity, ShipmentList } from '@wms/contracts';
 import { VehicleField } from '../master-data/vehicle-field';
-import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
+import { shipmentCopy as text } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
 
 export function ActualConfirmContent({ data, lines }: { data: ShipmentList; lines: ActualQuantity[] }) {
-  const form = Form.useFormInstance();
   const active = lines.filter((line) => line.actualPackages || line.actualWeightGrams);
   const packages = lines.reduce((sum, line) => sum + line.actualPackages, 0);
   const grams = lines.reduce((sum, line) => sum + line.actualWeightGrams, 0);
@@ -29,14 +28,11 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
                 />
               </Typography.Text>
             </div>
-            <Form.Item name={['lines', index, 'overageReason']} label={text.reason}>
-              <Input.TextArea
-                autoSize
-                maxLength={ui.reasonMax}
-                placeholder={text.reasonHint}
-                onChange={() => form.setFields([{ name: ['lines', index, 'overageReason'], errors: [] }])}
-              />
-            </Form.Item>
+            {line.overageReason && (
+              <Typography.Text>
+                {text.reason}：{line.overageReason}
+              </Typography.Text>
+            )}
           </div>
         ) : null,
       )}

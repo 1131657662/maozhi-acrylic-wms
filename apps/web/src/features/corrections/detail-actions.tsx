@@ -11,6 +11,7 @@ export function CorrectionDetailActions({
   allowed,
   primary = true,
   hideUnavailable = false,
+  hidePrint = false,
 }: {
   kind: CorrectionKind;
   id: string;
@@ -18,9 +19,11 @@ export function CorrectionDetailActions({
   allowed: boolean;
   primary?: boolean;
   hideUnavailable?: boolean;
+  hidePrint?: boolean;
 }) {
   const target = { kind, id },
     correction = useOpenCorrection(target);
+  if (hidePrint && hideUnavailable && !allowed) return null;
   return (
     <Card title="单据操作" data-testid="document-bottom-actions">
       <Space>
@@ -34,14 +37,16 @@ export function CorrectionDetailActions({
             数量更正
           </Button>
         )}
-        <Tooltip
-          trigger={['hover', 'focus']}
-          title={kind === 'inbound' ? businessCopy.inboundPrintUnavailable : businessCopy.correctionsDetailActions1}
-        >
-          <span tabIndex={0}>
-            <Button disabled>打印</Button>
-          </span>
-        </Tooltip>
+        {!hidePrint && (
+          <Tooltip
+            trigger={['hover', 'focus']}
+            title={kind === 'inbound' ? businessCopy.inboundPrintUnavailable : businessCopy.correctionsDetailActions1}
+          >
+            <span tabIndex={0}>
+              <Button disabled>打印</Button>
+            </span>
+          </Tooltip>
+        )}
       </Space>
       {correction.snapshot && (
         <CorrectionDrawer target={target} number={number} initial={correction.snapshot} onClose={correction.close} />
