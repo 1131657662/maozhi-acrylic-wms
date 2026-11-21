@@ -1,0 +1,205 @@
+.receipt-object {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--wms-space-24) * 2);
+  width: 100%;
+  max-width: 1400px;
+  min-width: 0;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+}
+.object-header,
+.object-facts,
+.object-main {
+  margin-bottom: var(--wms-space-16);
+}
+.object-header {
+  display: grid;
+  gap: var(--wms-space-4);
+}
+.object-header > a,
+.object-header p,
+.object-facts dt {
+  color: var(--wms-color-text-secondary);
+}
+.object-header p,
+.object-heading h1,
+.object-facts dl,
+.object-facts dd {
+  margin: 0;
+}
+.object-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+.object-template {
+  margin-inline-start: auto;
+}
+.object-heading h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  font-size: var(--wms-font-size-page-title);
+  line-height: var(--wms-line-height-page-title);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.object-heading h1 .anticon {
+  font-size: var(--wms-font-size-card-title);
+}
+.object-facts,
+.object-main,
+.object-sections > * {
+  background: var(--wms-color-surface);
+  padding: var(--wms-space-16);
+}
+.object-facts dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wms-space-16);
+}
+.object-facts dl + dl {
+  margin-top: var(--wms-space-8);
+}
+.object-facts dl > div {
+  display: flex;
+  gap: var(--wms-space-8);
+  min-width: 0;
+  align-items: baseline;
+}
+.object-facts dt {
+  flex: none;
+}
+.object-facts dd {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.object-main,
+.object-sections {
+  min-width: 0;
+}
+.object-confirm {
+  margin-block-start: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding-inline: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border-top: 1px solid var(--wms-color-border);
+}
+.object-main .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 36px;
+}
+.object-main .ant-table-tbody > tr > td {
+  height: 44px;
+}
+.object-main .ant-table-summary {
+  font-weight: var(--wms-font-weight-semibold);
+}
+.object-main .ant-table-cell {
+  white-space: nowrap;
+}
+.object-main .ant-table-thead > tr > th,
+.object-main .ant-table-tbody > tr > td {
+  padding-block: var(--wms-space-4);
+}
+.object-sections {
+  display: grid;
+  gap: var(--wms-space-16);
+  overflow-wrap: anywhere;
+}
+.object-sections > * {
+  min-width: 0;
+}
+.object-sections h2,
+.object-main h2 {
+  margin: 0 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-card-title);
+}
+.object-meta,
+.object-meta dd,
+.object-meta .ant-typography {
+  margin: 0;
+}
+.object-meta > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--wms-space-8);
+  padding-block: var(--wms-space-4);
+}
+.object-meta dt {
+  color: var(--wms-color-text-secondary);
+  font-size: calc((var(--wms-font-size-auxiliary) + var(--wms-font-size-body)) / 2);
+}
+.object-danger {
+  border-top: 1px solid var(--wms-color-border);
+  margin-top: var(--wms-space-8);
+  padding-top: var(--wms-space-8);
+}
+.object-sections summary {
+  cursor: pointer;
+  font-weight: var(--wms-font-weight-semibold);
+}
+.object-sections details[open] > summary {
+  margin-bottom: var(--wms-space-8);
+}
+.object-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--wms-space-24);
+}
+.object-meta dd {
+  font-size: var(--wms-font-size-body);
+  overflow-wrap: anywhere;
+}
+.receipt-audit-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.receipt-audit-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receipt-audit-rows li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 160px minmax(130px, 1fr) minmax(120px, 1fr) minmax(0, 2fr);
+  align-items: baseline;
+  gap: var(--wms-space-16);
+  padding-block: var(--wms-space-8);
+  overflow-wrap: anywhere;
+}
+.receipt-audit-rows time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.object-danger p {
+  margin: 0 0 var(--wms-space-8);
+}
+@media (max-width: 767px) {
+  .object-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .receipt-audit-rows li {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .object-heading {
+    flex-wrap: wrap;
+  }
+  .object-facts dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

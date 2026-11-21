@@ -65,7 +65,7 @@ test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流
   await expect(page.getByTestId('pro-table').getByTestId('status-tag').filter({ hasText: '未识别' })).toBeVisible();
   await page.goto('/inbound/E2E-UNKNOWN-IN');
   await expect(page.getByTestId('status-tag')).toHaveText('未识别');
-  await expect(page.getByTestId('unknown-status-notice')).toContainText('不能据此判断是否已入库');
+  await expect(page.locator('.object-header')).toContainText('状态含义尚未确认，请按单号核对原始单据');
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.screenshot({ path: '.local/evidence/b1a2-unknown-inbound-1440.png', fullPage: true });
   await prepareRecentUnknownJournal();

@@ -70,7 +70,8 @@ for (const kind of ['inbound', 'outbound'] as const)
       const detail = (await (await page.request.get(`/api/v1/${kind}/${doc.id}`)).json()).data;
       const panel = page.getByTestId('correction-summary');
       if (kind === 'inbound') {
-        await expect(panel).toContainText('更正记录与当前有效数量');
+        await page.getByTestId('date-correction-panel').locator('summary').click();
+        await expect(panel).toBeVisible();
         await expect(panel).toContainText('B5a 只修正包数，吨数保持原值');
       }
       await expect(panel).toContainText('有效数量');

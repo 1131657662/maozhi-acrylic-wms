@@ -22,22 +22,30 @@ const posting: Record<WebInboundRow['postingState'], Label> = {
   legacy: { text: '历史记录', hint: '历史入库记录，仅供只读核对。' },
 };
 
-export function InboundOriginalStatus({ status }: Pick<WebInboundRow, 'status'>) {
+export function InboundOriginalStatus({
+  status,
+  accessible,
+}: Pick<WebInboundRow, 'status'> & { accessible?: boolean }) {
   const label = original.get(status ?? '');
   return (
     <Tooltip title={(label ?? unknown).hint} trigger={['hover', 'focus']}>
-      <span tabIndex={0}>
+      <span tabIndex={0} aria-label={accessible ? '原始状态：' + (label ?? unknown).text : undefined}>
         <StatusTag kind="inbound" status={label ? status : null} label={(label ?? unknown).text} showIcon />
       </span>
     </Tooltip>
   );
 }
 
-export function InboundPostingStatus({ postingState }: Pick<WebInboundRow, 'postingState'>) {
+export function InboundPostingStatus({
+  postingState,
+  accessible,
+}: Pick<WebInboundRow, 'postingState'> & { accessible?: boolean }) {
   const label = posting[postingState];
   return (
     <Tooltip title={label.hint} trigger={['hover', 'focus']}>
-      <Tag tabIndex={0}>{label.text}</Tag>
+      <Tag tabIndex={0} aria-label={accessible ? '入账状态：' + label.text : undefined}>
+        {label.text}
+      </Tag>
     </Tooltip>
   );
 }

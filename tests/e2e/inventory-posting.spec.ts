@@ -26,7 +26,7 @@ test('B1a3 入库明确确认与同键重试，创建不入账', async ({ page }
     );
     await confirmReceipt(page, created.id);
     const key = (await request).headers()['idempotency-key']!;
-    await expect(page.getByText('已确认入库', { exact: true })).toBeVisible();
+    await expect(page.getByText('已入账，只读；调整请用数量更正', { exact: true })).toBeVisible();
     expect((await post(page, `/inbound/${created.id}/confirm`, {}, key)).status()).toBe(200);
     expect((await db.get('SELECT packages FROM stock WHERE product_code=?', [cell.productCode]))?.packages).toBe(7);
     expect((await db.all('SELECT id FROM stock_journal WHERE inbound_receipt_id=?', [created.id])).length).toBe(1);

@@ -29,11 +29,18 @@ export async function dateDocument(page: Page, kind: 'inbound' | 'outbound') {
   return { path, number: order.receiptNo as string };
 }
 export async function openDateCorrection(page: Page) {
-  await page
-    .getByTestId('date-correction-panel')
-    .getByRole('button', { name: /^更\s*多$/ })
-    .click();
-  await page.getByRole('menuitem', { name: '更正业务日期', exact: true }).click();
+  if (new URL(page.url()).pathname.startsWith('/inbound/')) {
+    const panel = page.getByTestId('date-correction-panel');
+    if (!(await panel.locator('details').evaluate((el) => (el as HTMLDetailsElement).open)))
+      await panel.locator('summary').click();
+    await panel.getByRole('button', { name: '更正业务日期' }).click();
+  } else {
+    await page
+      .getByTestId('date-correction-panel')
+      .getByRole('button', { name: /^更\s*多$/ })
+      .click();
+    await page.getByRole('menuitem', { name: '更正业务日期', exact: true }).click();
+  }
   await expect(page.getByRole('dialog', { name: '更正业务日期', exact: true })).toBeVisible();
 }
 export async function fillDateCorrection(page: Page, date: string, reason: string) {
