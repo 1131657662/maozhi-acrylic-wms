@@ -39,7 +39,11 @@ export function requestedFields(request: ExportRequest): ListField[] {
       throw new AppError('EXPORT_COLUMNS', '命中行导出字段固定，请刷新后重试', 422);
   }
   const fields = request.columns.map((key) => allowed.find((f) => f.key === key));
-  if (fields.some((f) => !f) || new Set(request.columns).size !== fields.length || fields[0]?.key !== allowed[0]?.key)
+  const identityKey = allowed[0]!.key;
+  const hasIdentity = request.kind === 'inbound' || request.kind === 'outbound'
+    ? request.columns.includes(identityKey)
+    : request.columns[0] === identityKey;
+  if (fields.some((f) => !f) || new Set(request.columns).size !== fields.length || !hasIdentity)
     throw new AppError('EXPORT_COLUMNS', '导出列不合法，请刷新列设置', 422);
   return fields.filter((f): f is ListField => !!f);
 }

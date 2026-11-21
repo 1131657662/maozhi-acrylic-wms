@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { reportKindSchema, type ExportJob, type ExportRequest } from '@wms/contracts';
+import { listFields, reportKindSchema, type ExportJob, type ExportRequest } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { hash } from '../../shared/hash.ts';
@@ -137,6 +137,7 @@ export class WebExports {
         filename: this.files.file(job.id, 'part'),
         kind: request.kind,
         fields: requestedFields(request),
+        totalLabelKey: listFields[request.kind][0]!.key,
         rowUnit: job.schema === 'matched_lines' ? ('行' as const) : ('条' as const),
         ...(reportKind.success
           ? {

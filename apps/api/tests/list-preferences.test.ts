@@ -7,7 +7,7 @@ import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
 const path = '/api/v1/me/list-preferences/inbound';
 const settings = {
   schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
-  columns: { receiptNo: { width: 320 }, packages: { show: false, order: 3 } },
+  columns: { receiptNo: { width: 320 }, postingState: { fixed: null }, packages: { show: false, order: 3 } },
 };
 
 test('列偏好按登录身份/页面隔离，同一 PUT 重放保持一行，空值重置留标记', async () => {

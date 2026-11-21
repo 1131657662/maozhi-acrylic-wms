@@ -6,7 +6,7 @@ export const LIST_PREFERENCES = { debounceMs: 500, maxColumns: 128, maxKeyLength
 export const listPreferenceColumnSchema = z.strictObject({
   show: z.boolean().optional(),
   order: z.number().int().min(0).max(LIST_PREFERENCES.maxOrder).optional(),
-  fixed: z.enum(['left', 'right']).optional(),
+  fixed: z.enum(['left', 'right']).nullable().optional(),
   width: z.number().int().min(LIST_COLUMN_WIDTH.min).max(LIST_COLUMN_WIDTH.max).optional(),
 });
 export const listPreferenceColumnsSchema = z

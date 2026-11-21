@@ -30,6 +30,10 @@
   color: var(--list-sort-active);
 }
 /* Keep virtual tree scroll content inside its panel, away from the reset controls. */
+.ant-pro-table-column-setting-list-group > .ant-tree {
+  /* A scrolled virtual spacer must not intercept pin actions in a sibling group. */
+  clip-path: inset(0);
+}
 .ant-pro-table-column-setting-list .ant-tree-list-holder {
   position: relative;
   contain: paint;

@@ -12,7 +12,7 @@ export interface ListColumnPreferences<Row> {
   value: ColumnStates;
   read: () => ColumnStates;
   subscribe: (notify: () => void) => () => void;
-  state: { value: ColumnStates; onChange: (next: Record<string, ColumnsState>) => void };
+  state: { value: Record<string, ColumnsState>; onChange: (next: Record<string, ColumnsState>) => void };
   apply: (next: ColumnStates) => void;
   resize: (key: string, width: number) => void;
   resetWidth: (key: string) => void;
@@ -28,10 +28,16 @@ export function useListColumns<Row extends { id: React.Key }>(
   const all = useMemo(() => completeColumns(kind, columns), [kind, columns]);
   const value = useMemo(() => mergeColumns(kind, all, saved), [kind, all, saved]);
   const current = () => mergeColumns(kind, all, read());
+  const tableState = useMemo(() => Object.fromEntries(all.map((column) => {
+    const key = columnKey(column);
+    const settings = value[key]!;
+    return [key, { ...settings, fixed: settings.fixed ?? undefined, disable: column.disable }];
+  })), [all, value]);
   const configured = useMemo(
     () =>
       all.map((column) => ({
         ...displayColumn(kind, column, (text) => <OverflowText text={text} />),
+        fixed: value[columnKey(column)]!.fixed ?? undefined,
         width: value[columnKey(column)]!.width,
         // Query feedback and header sorting do not change the retained row objects.
         // The expansion summary is stateful and must still render when it opens.
@@ -65,7 +71,13 @@ export function useListColumns<Row extends { id: React.Key }>(
       kind,
       all,
       Object.fromEntries(
-        Object.entries(next).map(([key, settings]) => [key, { ...settings, width: latest[key]?.width }]),
+        Object.entries(next).map(([key, { show, order, fixed }]) => [key, {
+          show,
+          order,
+          // ProTable emits undefined for unpin. Keep null across later edits and JSON round trips.
+          fixed: fixed ?? (latest[key]?.fixed === undefined ? undefined : null),
+          width: latest[key]?.width,
+        }]),
       ),
     );
     if (JSON.stringify(merged) !== JSON.stringify(latest)) change(merged);
@@ -76,7 +88,7 @@ export function useListColumns<Row extends { id: React.Key }>(
     value,
     read: current,
     subscribe,
-    state: { value, onChange },
+    state: { value: tableState, onChange },
     apply: change,
     resize,
     resetWidth: (key) => {

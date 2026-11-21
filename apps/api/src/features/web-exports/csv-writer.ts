@@ -16,7 +16,7 @@ export class CsvWriter implements ExportWriter {
   private failure: Error | undefined;
   private sums = new Map<string, bigint>();
   private incompleteSums = new Set<string>();
-  constructor(readonly config: { filename: string; kind: ExportKind; fields: ListField[]; rowUnit?: '条' | '行' }) {
+  constructor(readonly config: { filename: string; kind: ExportKind; fields: ListField[]; totalLabelKey?: string; rowUnit?: '条' | '行' }) {
     this.output = createWriteStream(config.filename, { flags: 'wx' });
     this.output.on('error', (error) => {
       this.failure = error;
@@ -75,8 +75,9 @@ export class CsvWriter implements ExportWriter {
   }
   async finish(count: number): Promise<void> {
     const totals = this.totals();
-    const cells = this.config.fields.map((field, index) =>
-      index === 0 ? `合计（${count} ${this.config.rowUnit ?? '条'}）` : (totals[field.key] ?? ''),
+    const cells = this.config.fields.map((field) =>
+      field.key === (this.config.totalLabelKey ?? this.config.fields[0]?.key)
+        ? `合计（${count} ${this.config.rowUnit ?? '条'}）` : (totals[field.key] ?? ''),
     );
     this.output.write(
       cells.map((value, index) => csvCell(value, this.config.fields[index]!.type === 'text')).join(',') + '\r\n',

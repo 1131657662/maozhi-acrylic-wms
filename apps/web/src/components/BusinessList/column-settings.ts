@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ColumnsState } from '@ant-design/pro-components';
 import { LIST_COLUMN_WIDTH } from '@wms/contracts';
 
 export const COLUMN_WIDTH = {
@@ -22,11 +21,10 @@ export const columnStateSchema = z.record(
   z.object({
     show: z.boolean().optional(),
     order: z.number().int().nonnegative().optional(),
-    fixed: z.enum(['left', 'right']).optional(),
+    fixed: z.enum(['left', 'right']).nullable().optional(),
     width: z.number().int().min(COLUMN_WIDTH.min).max(COLUMN_WIDTH.max).optional(),
   }),
 );
-export type ColumnState = ColumnsState & { width?: number };
-export type ColumnStates = Record<string, ColumnState>;
+export type ColumnStates = z.infer<typeof columnStateSchema>;
 export const clampWidth = (width: number): number =>
   Math.round(Math.min(COLUMN_WIDTH.max, Math.max(COLUMN_WIDTH.min, width)));

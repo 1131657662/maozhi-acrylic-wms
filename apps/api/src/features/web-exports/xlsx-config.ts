@@ -7,6 +7,7 @@ export interface XlsxField extends Omit<ListField, 'type'> {
 export type XlsxConfig = ({ filename: string; stream?: never } | { stream: Writable; filename?: never }) & {
   kind?: ExportKind;
   fields: XlsxField[];
+  totalLabelKey?: string;
   rowUnit?: '条' | '行';
   reportContext?: import('./report-header.ts').ReportHeaderContext;
 };

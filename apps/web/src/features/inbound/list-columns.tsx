@@ -19,7 +19,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     width: 220,
     fixed: 'left',
     sorter: true,
-    hideInSetting: true,
+    disable: { checkbox: true },
     render: (_, row) => {
       const link = <ListDetailLink to={'/inbound/' + row.id}>{row.receiptNo}</ListDetailLink>;
       if (row.postingState !== 'legacy') return link;
@@ -107,7 +107,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     key: 'action',
     width: 150,
     fixed: 'right',
-    hideInSetting: true,
+    disable: { checkbox: true },
     render: (_, row) => <InboundRowActions row={row} />,
   },
 ];

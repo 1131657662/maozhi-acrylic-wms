@@ -47,7 +47,12 @@ export function mergeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[], 
         key,
         column.hideInSetting
           ? { ...defaults, width: saved[key]?.width ?? defaults.width }
-          : { ...defaults, ...saved[key], ...(['inbound', 'outbound'].includes(kind) ? { fixed } : {}) },
+          : {
+              ...defaults,
+              ...saved[key],
+              fixed: saved[key]?.fixed === undefined ? fixed : saved[key].fixed,
+              ...(typeof column.disable === 'object' && column.disable.checkbox ? { show: true } : {}),
+            },
       ];
     }),
   );

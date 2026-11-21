@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import type { ColumnsState } from '@ant-design/pro-components';
 import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
 import { z } from 'zod';
-import { columnStateSchema } from './column-settings';
+import { columnStateSchema, type ColumnStates } from './column-settings';
 import type { ListParams } from '../../features/web-lists/keys';
 import type { ListState } from './use-list-state';
 
@@ -22,8 +21,8 @@ interface Options {
   kind: string;
   identity: string;
   state: ListState;
-  columns: () => Record<string, ColumnsState>;
-  applyColumns: (next: Record<string, ColumnsState>) => void;
+  columns: () => ColumnStates;
+  applyColumns: (next: ColumnStates) => void;
 }
 
 function storageKey(kind: string, identity: string): string {
