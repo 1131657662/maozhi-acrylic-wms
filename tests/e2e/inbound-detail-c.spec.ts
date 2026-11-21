@@ -31,23 +31,12 @@ async function twoLineReceipt(page: Page) {
 
 async function checkSummary(page: Page, receipt: InboundReceipt) {
   const summary = region(page);
-  const value = (label: string) =>
-    summary
-      .locator('.ant-descriptions-item')
-      .filter({
-        has: page.getByText(label, { exact: true }),
-      })
-      .locator('.ant-descriptions-item-content');
-  for (const [label, expected] of [
-    ['明细行数', '2'],
-    ['总包数', '6'],
-    ['总吨数', '0.8134'],
-    ['供应商', receipt.supplierName],
-    ['仓库', receipt.warehouseName],
-  ]) {
-    await expect(value(label)).toHaveText(expected);
-    await expect(value(label)).toBeInViewport({ ratio: 1 });
-  }
+  const totals = summary.getByLabel('单据核对合计');
+  await expect(totals).toHaveText('2 行 · 6 包 · 0.8134 吨');
+  await expect(totals).toBeInViewport({ ratio: 1 });
+  const information = page.locator('.ant-card').filter({has: page.getByText('入库信息', {exact:true})});
+  await expect(information).toContainText(receipt.supplierName);
+  await expect(information).toContainText(receipt.warehouseName);
 }
 
 async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {

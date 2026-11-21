@@ -5,7 +5,9 @@ export const detailCopy = {
   historyTitle: '历史单据 · 仅供查阅',
   historyHint: '保留原始状态和库存，不在此重复确认入账。',
   postedTitle: '已确认入库',
-  postedHint: '库存已更新，入账记录已保存。原单只读；更正与撤销须分别核对资格。',
+  pendingTitle: '待确认 · 尚未计入库存',
+  pendingImpact: (warehouse: string, packages: number, weight: string) =>
+    `核对实物后确认，将向 ${warehouse} 增加 ${packages} 包、${weight} 吨；确认与流水同时入账。`,
   back: '返回入库记录',
   loading: '正在加载入库单',
   forbidden: '当前账号无权查看此入库单',

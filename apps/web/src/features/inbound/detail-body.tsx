@@ -19,7 +19,7 @@ export function ReceiptBody({ receipt }: { receipt: InboundReceipt }) {
     <Flex vertical gap={token.margin}>
       <StatusNotice status={receipt.status} kind="inbound" />
       {historical && <Alert type="info" showIcon title={text.historyTitle} description={text.historyHint} />}
-      {confirmed && <Alert type="success" showIcon title={text.postedTitle} description={text.postedHint} />}
+      {confirmed && <Alert type="success" showIcon title={text.postedTitle} />}
       <ReceiptInformation receipt={receipt} />
       <ReceiptLines lines={receipt.lines} />
       <ConfirmationRegion receipt={receipt} />

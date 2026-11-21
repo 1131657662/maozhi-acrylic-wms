@@ -1,4 +1,4 @@
-import { Card, Descriptions, Table, type TableColumnsType } from 'antd';
+import { Card, Typography, Table, type TableColumnsType } from 'antd';
 import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { receiptEditorCopy as editor } from './editor-copy';
 import { detailCopy as text, detailValue } from './detail-copy';
@@ -42,16 +42,6 @@ export function ReceiptTotals({ receipt }: { receipt: InboundReceipt }) {
   const packages = receipt.lines.reduce((sum, line) => sum + line.packages, 0);
   const grams = receipt.lines.reduce((sum, line) => sum + line.weightGrams, 0);
   return (
-    <Descriptions
-      title={text.totals}
-      size="small"
-      items={[
-        { key: 'rows', label: text.rows, children: receipt.lines.length },
-        { key: 'packages', label: text.packages, children: packages },
-        { key: 'tonnes', label: text.tonnes, children: tonnes(grams) },
-        { key: 'supplier', label: text.supplier, children: detailValue(receipt.supplierName) },
-        { key: 'warehouse', label: text.warehouse, children: detailValue(receipt.warehouseName) },
-      ]}
-    />
+    <Typography.Text strong aria-label={text.totals}>{receipt.lines.length} 行 · {packages} 包 · {tonnes(grams)} 吨</Typography.Text>
   );
 }
