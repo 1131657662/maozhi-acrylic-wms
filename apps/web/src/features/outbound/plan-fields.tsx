@@ -92,7 +92,7 @@ function NewPlanLines() {
           <span role="rowheader">{index + 1}</span>
           <div role="cell">
             <ProForm.Item name="productCode" label={text.product} rules={[{ required: true }]}>
-              <MasterSelect catalog="products" />
+              <MasterSelect catalog="products" dropdownCreateLabel={text.createProduct} />
             </ProForm.Item>
           </div>
           <PlanAmounts index={index} editing={false} />

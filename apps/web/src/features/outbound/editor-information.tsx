@@ -45,9 +45,9 @@ export function PlanInformation({ order }: { order?: Detail }) {
           </>
         ) : (
           <>
-            <PartyFields partyType="customer" />
+            <PartyFields partyType="customer" dropdownCreateLabel={text.createCustomer} />
             <ProForm.Item name="warehouseCode" label={text.warehouse} rules={[{ required: true }]}>
-              <MasterSelect catalog="warehouses" />
+              <MasterSelect catalog="warehouses" dropdownCreateLabel={text.createWarehouse} />
             </ProForm.Item>
           </>
         )}
