@@ -1,0 +1,106 @@
+.receipt-object {
+  width: 100%;
+  max-width: 1400px;
+  min-width: 0;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+}
+.object-header,
+.object-facts,
+.object-columns {
+  margin-bottom: var(--wms-space-16);
+}
+.object-header {
+  display: grid;
+  gap: var(--wms-space-4);
+}
+.object-header > a,
+.object-header p,
+.object-facts dt {
+  color: var(--wms-color-text-secondary);
+}
+.object-header p,
+.object-heading h1,
+.object-facts dl,
+.object-facts dd {
+  margin: 0;
+}
+.object-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+.object-template {
+  margin-inline-start: auto;
+}
+.object-heading h1 {
+  font-size: var(--wms-font-size-page-title);
+  line-height: var(--wms-line-height-page-title);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.object-heading h1 .anticon {
+  font-size: var(--wms-font-size-card-title);
+}
+.object-facts,
+.object-main,
+.object-rail {
+  background: var(--wms-color-surface);
+  padding: var(--wms-space-16);
+}
+.object-facts dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wms-space-16);
+}
+.object-facts dl + dl {
+  margin-top: var(--wms-space-8);
+}
+.object-facts dl > div {
+  display: flex;
+  gap: var(--wms-space-8);
+  min-width: 0;
+  align-items: baseline;
+}
+.object-facts dt {
+  flex: none;
+}
+.object-facts dd {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.object-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wms-space-24);
+  align-items: start;
+}
+.object-main,
+.object-rail {
+  min-width: 0;
+}
+.object-confirm {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding-inline: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border-top: 1px solid var(--wms-color-border);
+}
+@media (min-width: 1440px) {
+  .object-columns {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (max-width: 767px) {
+  .object-heading {
+    flex-wrap: wrap;
+  }
+  .object-facts dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

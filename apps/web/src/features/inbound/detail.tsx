@@ -1,53 +1,67 @@
-import { PageContainer } from '@ant-design/pro-components';
+import { ArrowLeftOutlined, ImportOutlined } from '@ant-design/icons';
 import { Link, useParams } from '@umijs/max';
-import { Button, Result, Skeleton, Space, Tag, theme } from 'antd';
-import { postingText, type InboundReceipt } from '@wms/contracts';
+import { Button, Result, Skeleton } from 'antd';
+import { knownStatus, type InboundReceipt } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { ListBackLink } from '../../components/BusinessList/navigation';
 import { RequestError } from '../../components/RequestError';
-import { StatusTag } from '../../components/StatusTag';
 import { receiptEditorCopy } from './editor-copy';
 import { templatePath } from './receipt-template';
 import { useReceipt } from './use-receipt';
 import { detailCopy as text } from './detail-copy';
 import { ReceiptBody } from './detail-body';
+import { InboundOriginalStatus, InboundPostingStatus } from './list-status';
+import './object-page.css';
 
-function DetailLinks({ receipt }: { receipt?: InboundReceipt }) {
+function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
+  const hints = {
+    confirmed: text.postedTitle,
+    pending: text.pendingTitle,
+    voided: text.voided,
+    reversed: text.reversed,
+    legacy: text.historyTitle,
+  };
   return (
-    <Space wrap>
-      <ListBackLink fallback="/inbound">{text.back}</ListBackLink>
-      {receipt && (
-        <>
-          <span aria-label={text.rawStatus}>
-            {text.rawStatus}：
-            <StatusTag status={receipt.status} kind="inbound" showIcon />
-          </span>
-          <span>
-            {text.posting}：<Tag aria-label={text.posting}>{postingText[receipt.postingState]}</Tag>
-          </span>
-          <Link to={templatePath(receipt.id)}>{receiptEditorCopy.copyDetail}</Link>
-        </>
-      )}
-    </Space>
+    <header className="object-header">
+      <ListBackLink fallback="/inbound">
+        <span aria-label={text.back}>
+          <ArrowLeftOutlined aria-hidden /> {text.list}
+        </span>
+      </ListBackLink>
+      <div className="object-heading">
+        <h1>
+          <ImportOutlined aria-hidden /> {receipt?.receiptNo ?? text.title}
+        </h1>
+        {receipt && (
+          <>
+            <InboundOriginalStatus status={receipt.status} accessible />
+            <InboundPostingStatus postingState={receipt.postingState} accessible />
+            <Link className="object-template" to={templatePath(receipt.id)}>
+              {receiptEditorCopy.copyDetail}
+            </Link>
+          </>
+        )}
+      </div>
+      {receipt && <p>{knownStatus(receipt.status, 'inbound') ? hints[receipt.postingState] : text.unknown}</p>}
+    </header>
   );
 }
-
 export function InboundDetail() {
   const { id = '' } = useParams();
   const { data, isLoading, error, refetch } = useReceipt(id);
-  const { token } = theme.useToken();
   return (
-    <PageContainer
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{data?.receiptNo ?? text.title}</h1>}
-      token={{ paddingInlinePageContainerContent: token.paddingLG }}
-      extra={<DetailLinks receipt={error ? undefined : data} />}
-    >
+    <div className="receipt-object">
+      <DetailHeader receipt={error ? undefined : data} />
       {isLoading ? (
         <div role="status" aria-label={text.loading}>
           <Skeleton active />
         </div>
       ) : error instanceof ApiError && error.status === 403 ? (
-        <Result status="403" title={text.forbidden} />
+        <Result
+          status="403"
+          title={text.forbidden}
+          extra={<Button onClick={() => void refetch()}>{text.retry}</Button>}
+        />
       ) : error || !data ? (
         <RequestError
           type="error"
@@ -58,6 +72,6 @@ export function InboundDetail() {
       ) : (
         <ReceiptBody key={data.id} receipt={data} />
       )}
-    </PageContainer>
+    </div>
   );
 }
