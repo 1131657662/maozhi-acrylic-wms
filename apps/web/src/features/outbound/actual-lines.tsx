@@ -10,7 +10,7 @@ import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { ShipmentDifference } from './shipment-difference';
 
 export interface ActualForm {
-  lines: { actualPackages?: number | null; actualWeightTonnes?: number | null }[];
+  lines: { actualPackages?: number | null; actualWeightTonnes?: number | null; overageReason?: string }[];
 }
 interface Props {
   lines: ShipmentQuantity[];

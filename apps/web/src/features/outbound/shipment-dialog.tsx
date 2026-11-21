@@ -17,7 +17,6 @@ interface Props {
 }
 interface Reasons {
   vehicleNo: string;
-  lines: { overageReason?: string }[];
 }
 
 export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
@@ -35,10 +34,7 @@ export function ShipmentDialog({ open, id, data, lines, saved, close }: Props) {
             revision: data.revision,
             digest: data.digest,
             vehicleNo: values.vehicleNo,
-            lines: lines.map((line, index) => ({
-              ...line,
-              overageReason: values.lines?.[index]?.overageReason?.trim(),
-            })),
+            lines,
           },
         });
       });

@@ -51,14 +51,14 @@ export function Confirm({ order, readOnly }: { order: Detail; readOnly: boolean 
               {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
               {editable && !entry && (
                 <Button type="primary" onClick={() => setEntry(shipments)}>
-                  {text.start}
+                  {order.status === 'partially_shipped' ? text.continueShipping : text.start}
                 </Button>
               )}
             </Flex>
           }
         >
           {stale && <Alert type="warning" title={text.stale} />}
-          {entry && editable ? (
+          {entry && !readOnly ? (
             <ShipmentEntry id={order.id} snapshot={entry} close={() => setEntry(null)} />
           ) : (
             <ActualLines lines={shipments.lines} />
