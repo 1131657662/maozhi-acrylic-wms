@@ -1,6 +1,8 @@
 import { ArrowLeftOutlined, ImportOutlined } from '@ant-design/icons';
 import { Link, useParams } from '@umijs/max';
-import { Button, Result, Skeleton } from 'antd';
+import { Button, Result, Skeleton, theme } from 'antd';
+import type { CSSProperties } from 'react';
+import { createDesignCssVariables } from '../../theme/design-tokens';
 import { knownStatus, type InboundReceipt } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { ListBackLink } from '../../components/BusinessList/navigation';
@@ -30,7 +32,8 @@ function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
       </ListBackLink>
       <div className="object-heading">
         <h1>
-          <ImportOutlined aria-hidden /> {receipt?.receiptNo ?? text.title}
+          <ImportOutlined aria-hidden />
+          {receipt?.receiptNo ?? text.title}
         </h1>
         {receipt && (
           <>
@@ -47,10 +50,11 @@ function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
   );
 }
 export function InboundDetail() {
+  const { token } = theme.useToken();
   const { id = '' } = useParams();
   const { data, isLoading, error, refetch } = useReceipt(id);
   return (
-    <div className="receipt-object">
+    <div className="receipt-object" style={createDesignCssVariables(token) as CSSProperties}>
       <DetailHeader receipt={error ? undefined : data} />
       {isLoading ? (
         <div role="status" aria-label={text.loading}>

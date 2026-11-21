@@ -17,6 +17,8 @@ export const detailCopy = {
   allFields: '展开全部',
   collapse: '收起',
   metadata: '单据信息',
+  actions: '单据操作',
+  allEvents: '查看全部',
   lineSum: (count: number) => `合计 · ${count} 行`,
   pendingTitle: '待确认 · 尚未计入库存',
   pendingImpact: (warehouse: string, packages: number, weight: string) =>

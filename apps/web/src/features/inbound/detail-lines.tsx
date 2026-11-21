@@ -1,4 +1,4 @@
-import { Table, Typography, type TableColumnsType } from 'antd';
+import { ConfigProvider, Table, Typography, theme, type TableColumnsType } from 'antd';
 import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { receiptEditorCopy as editor } from './editor-copy';
 import { detailCopy as text, detailValue } from './detail-copy';
@@ -44,42 +44,45 @@ function visibleColumns(lines: Line[]): TableColumnsType<Line> {
   return columns;
 }
 export function ReceiptLines({ lines }: { lines: Line[] }) {
+  const { token } = theme.useToken();
   const columns = visibleColumns(lines),
     sum = receiptAmounts(lines);
   return (
     <section>
       <h2>{text.linesTitle(lines.length)}</h2>
-      <Table
-        rowKey="id"
-        size="small"
-        aria-label={editor.detail}
-        columns={columns}
-        dataSource={lines}
-        tableLayout="fixed"
-        pagination={false}
-        locale={{ emptyText: text.emptyLines }}
-        summary={() =>
-          lines.length > 0 && (
-            <Table.Summary.Row>
-              {columns.map((c, i) => (
-                <Table.Summary.Cell
-                  key={c.key}
-                  index={i}
-                  align={c.key === 'packages' || c.key === 'weight' ? 'right' : 'left'}
-                >
-                  {i === 0
-                    ? text.lineSum(lines.length)
-                    : c.key === 'packages'
-                      ? sum.packages
-                      : c.key === 'weight'
-                        ? tonnes(sum.grams)
-                        : null}
-                </Table.Summary.Cell>
-              ))}
-            </Table.Summary.Row>
-          )
-        }
-      />
+      <ConfigProvider theme={{ components: { Table: { cellPaddingBlockSM: token.paddingXXS } } }}>
+        <Table
+          rowKey="id"
+          size="small"
+          aria-label={editor.detail}
+          columns={columns}
+          dataSource={lines}
+          tableLayout="fixed"
+          pagination={false}
+          locale={{ emptyText: text.emptyLines }}
+          summary={() =>
+            lines.length > 0 && (
+              <Table.Summary.Row>
+                {columns.map((c, i) => (
+                  <Table.Summary.Cell
+                    key={c.key}
+                    index={i}
+                    align={c.key === 'packages' || c.key === 'weight' ? 'right' : 'left'}
+                  >
+                    {i === 0
+                      ? text.lineSum(lines.length)
+                      : c.key === 'packages'
+                        ? sum.packages
+                        : c.key === 'weight'
+                          ? tonnes(sum.grams)
+                          : null}
+                  </Table.Summary.Cell>
+                ))}
+              </Table.Summary.Row>
+            )
+          }
+        />
+      </ConfigProvider>
     </section>
   );
 }
