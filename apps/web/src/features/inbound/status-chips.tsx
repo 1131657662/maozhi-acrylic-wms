@@ -24,9 +24,8 @@ export function InboundStatusChips({ state }: { state: ListState }) {
           return (
             <Button
               key={choice.value}
-              shape="round"
               color={selected ? 'primary' : 'default'}
-              variant={selected ? 'filled' : 'outlined'}
+              variant={selected ? 'solid' : 'outlined'}
               aria-pressed={selected}
               onClick={() => apply(choice)}
             >

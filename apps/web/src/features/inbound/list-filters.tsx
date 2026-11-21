@@ -1,4 +1,7 @@
-import { ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components';
+import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { Button } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
+import { useId, useState, type ReactNode } from 'react';
 import { documentExtraCopy, inboundBillTypeOptions } from '@wms/contracts';
 import { AdvancedFilters } from '../../components/BusinessList/advanced-filters';
 import {
@@ -12,7 +15,6 @@ import { filterText } from '../../components/BusinessList/filter-text';
 import { StatusFilter } from '../../components/BusinessList/status-filter';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { inboundListCopy as text, inboundStatusChoices, postingOptions } from './list-copy';
-import { InboundStatusChips } from './status-chips';
 
 const quick = new Set(['from', 'to', 'keyword']);
 function submitted(state: ListState, values: Record<string, unknown>, isQuick: boolean) {
@@ -38,6 +40,7 @@ function submitted(state: ListState, values: Record<string, unknown>, isQuick: b
 function Advanced({ state }: { state: ListState }) {
   return (
     <AdvancedFilters
+      tagsInDrawer
       state={state}
       kind="inbound"
       initialValues={filterValues(state.params)}
@@ -58,37 +61,49 @@ function Advanced({ state }: { state: ListState }) {
   );
 }
 
-export function InboundListFilters({ state }: { state: ListState }) {
+export function InboundListFilters({ state, viewMenu }: { state: ListState; viewMenu: ReactNode }) {
+  const id = useId();
+  const [resetCount, setResetCount] = useState(0);
   const initial = filterValues(state.params);
   return (
-    <>
-      <QueryFilter
-        key={JSON.stringify([initial.dateRange, initial.keyword])}
-        initialValues={initial}
-        labelWidth="auto"
-        span={8}
-        collapsed={false}
-        collapseRender={false}
-        dateFormatter="string"
-        searchText={filterText.query}
-        resetText={filterText.reset}
-        submitter={{ submitButtonProps: { type: 'default' } }}
-        onFinish={async (values) => {
-          state.searchFor(submitted(state, values, true));
-          return true;
-        }}
-        onReset={state.reset}
-      >
-        <ListDateFilter label={text.createdAt} />
-        <ProFormText
-          name="keyword"
-          label={text.keyword}
-          placeholder={text.keywordHint}
-          fieldProps={{ type: 'search', 'aria-label': text.keywordSearch }}
-        />
-      </QueryFilter>
-      <Advanced state={state} />
-      <InboundStatusChips state={state} />
-    </>
+    <div className="inbound-query-toolbar" data-testid="list-filters">
+      <div className="inbound-toolbar-conditions">
+        <ProForm
+          key={JSON.stringify([initial.dateRange, initial.keyword, resetCount])}
+          id={id}
+          layout="inline"
+          submitter={false}
+          initialValues={initial}
+          dateFormatter="string"
+          onFinish={async (values) => {
+            state.searchFor(submitted(state, values, true));
+            return true;
+          }}
+        >
+          <ListDateFilter label={text.createdAt} />
+          <ProFormText
+            name="keyword"
+            label={text.keyword}
+            placeholder={text.keywordHint}
+            fieldProps={{ type: 'search', 'aria-label': text.keywordSearch, prefix: <SearchOutlined aria-hidden /> }}
+          />
+        </ProForm>
+        <Advanced state={state} />
+      </div>
+      <div className="inbound-toolbar-actions">
+        {viewMenu}
+        <Button
+          onClick={() => {
+            setResetCount(count => count + 1);
+            state.reset();
+          }}
+        >
+          {filterText.reset}
+        </Button>
+        <Button form={id} htmlType="submit">
+          {filterText.query}
+        </Button>
+      </div>
+    </div>
   );
 }

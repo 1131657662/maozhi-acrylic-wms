@@ -90,8 +90,8 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     hideInSetting: true,
     render: (_, row) => <span data-testid="matched-summary">{matchedSummary(row.matchedLines)}</span>,
   },
-  { title: '随货单号', dataIndex: 'deliveryNo', width: 160 },
-  { title: '车号', dataIndex: 'vehicleNo', width: 140 },
+  { title: '随货单号', dataIndex: 'deliveryNo', width: 160, hideInTable: true },
+  { title: '车号', dataIndex: 'vehicleNo', width: 140, hideInTable: true },
   {
     title: '登记时间',
     dataIndex: 'createdAt',
@@ -99,7 +99,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     sorter: true,
     render: (_, row) => formatTime(row.createdAt),
   },
-  { title: '登记人', dataIndex: 'createdBy', width: 120 },
+  { title: '登记人', dataIndex: 'createdBy', width: 120, hideInTable: true },
   {
     title: '操作',
     valueType: 'option',

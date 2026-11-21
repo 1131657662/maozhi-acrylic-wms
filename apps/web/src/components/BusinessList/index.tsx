@@ -27,7 +27,7 @@ interface Props<Row> {
     isPlaceholderData?: boolean;
     refetch: () => unknown;
   };
-  filters: ReactNode;
+  filters: ReactNode | ((views: ReturnType<typeof useListViews>) => ReactNode);
   children?: ReactNode;
   summary?: ReactNode;
   tableSummary?: ListTableSummary<Row>;
@@ -72,7 +72,7 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
       token={token}
       exportAction={exportAction}
       beforeResults={props.beforeResults}
-      filters={
+      filters={typeof props.filters === 'function' ? props.filters(views) : (
         <BusinessListFilterContent
           identity={identity}
           scopeKey={scopeKey}
@@ -84,7 +84,7 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
         >
           {props.filters}
         </BusinessListFilterContent>
-      }
+      )}
       results={
         <BusinessListResults
           name={config.name}

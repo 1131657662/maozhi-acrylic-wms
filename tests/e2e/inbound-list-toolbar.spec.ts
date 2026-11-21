@@ -1,0 +1,106 @@
+import { expect, type Page } from '@playwright/test';
+import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
+import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
+import { e2eDatabase } from './inventory-helpers';
+import { test } from './list-test';
+import { showInboundTransport } from './inbound-toolbar-helpers';
+
+const url = '/inbound?keyword=WL-RK-&status=pending&page=2&pageSize=20&sortBy=receiptNo&direction=asc';
+const toolbar = (page: Page) => page.getByTestId('list-filters');
+const trigger = (page: Page) => toolbar(page).getByRole('button', { name: /视图/ });
+
+test.beforeAll(async () => {
+  const db = e2eDatabase();
+  try {
+    await seedListEvidence(db);
+  } finally {
+    await db.close();
+  }
+});
+
+for (const width of [1440, 1280])
+  test(`入库工具栏 ${width} 布局、按钮与分隔线`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await page.goto('/inbound');
+    await expect(page.getByTestId('inbound-page-totals')).not.toHaveText('—');
+    await expect(toolbar(page).locator('button:disabled')).toHaveCount(0);
+    const chips = page.getByRole('group', { name: '入库状态快捷筛选' });
+    const bounds = await toolbar(page).boundingBox();
+    const left = await toolbar(page).getByRole('searchbox').boundingBox();
+    const right = await trigger(page).boundingBox();
+    expect(bounds!.height).toBeLessThanOrEqual(88);
+    if (width === 1440) expect(Math.abs(left!.y + left!.height / 2 - right!.y - right!.height / 2)).toBeLessThan(3);
+    await expect(chips.getByRole('button').first()).toHaveCSS('height', '28px');
+    expect(
+      (await page.getByTestId('list-results').boundingBox())!.y -
+        (await chips.boundingBox())!.y -
+        (await chips.boundingBox())!.height,
+    ).toBe(16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.screenshot({
+      path: `.local/evidence/inbound-list-toolbar/toolbar-${width}.png`,
+      animations: 'disabled',
+    });
+    console.log('TOOLBAR', width, bounds!.height, left!.y, right!.y);
+  });
+
+test('入库视图首次保存、复制、删除和键盘焦点；条件、排序和列偏好恢复', async ({ page }) => {
+  await page.goto(url);
+  await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(20);
+  await showInboundTransport(page);
+  await trigger(page).press('Enter');
+  await expect(page.getByRole('menuitem', { name: '删除' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: '默认视图', exact: true }).press('Escape');
+  await expect(trigger(page)).toBeFocused();
+  await trigger(page).press('ArrowDown');
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).press('Enter');
+  await page.getByRole('dialog').press('Escape');
+  await expect(trigger(page)).toBeFocused();
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('待核对视图');
+  await page.getByRole('textbox', { name: '视图名称' }).press('Enter');
+  await expect(trigger(page)).toHaveText('待核对视图');
+  await expect(trigger(page)).toBeFocused();
+  await expect(page).toHaveURL(/page=1(?:&|$)/);
+  const stored = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!),
+    `b6b-list-views:owner:inbound:v${WEB_LIST_VIEW_SCHEMA_VERSION}`,
+  );
+  expect(stored[0].params).not.toHaveProperty('page');
+  expect(stored[0].params).toMatchObject({
+    keyword: 'WL-RK-',
+    status: 'pending',
+    sortBy: 'receiptNo',
+    direction: 'asc',
+  });
+  expect(stored[0].columns.vehicleNo.show).toBe(true);
+  const keyword = page.getByRole('searchbox');
+  await keyword.fill('TOOLBAR-NO-MATCH');
+  await keyword.press('Enter');
+  await expect(page.getByText('暂无匹配单据')).toBeVisible();
+  await toolbar(page).getByRole('button', {name:/重\s*置/}).click();
+  await expect(keyword).toHaveValue('');
+  await expect(page.getByRole('button', {name:/^全\s*部$/})).toHaveAttribute('aria-pressed','true');
+  await trigger(page).click();
+  await page.getByRole('menuitem', {name:'待核对视图'}).click();
+  await expect(keyword).toHaveValue('WL-RK-');
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '另存为…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('副本视图');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '删除' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /删\s*除/ })
+    .click();
+  await expect(trigger(page)).toHaveText('默认视图');
+  await trigger(page).click();
+  await expect(page.getByRole('menuitem', { name: '副本视图' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: '待核对视图' }).press('Enter');
+  await expect(page.getByRole('button', { name: '待确认入账', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('searchbox')).toHaveValue('WL-RK-');
+  await expect(page.getByRole('columnheader', { name: '车号', exact: true })).toBeVisible();
+  await expect(trigger(page)).toBeFocused();
+});

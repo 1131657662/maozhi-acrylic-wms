@@ -6,6 +6,7 @@ import type { ListState } from './use-list-state';
 import { FILTER_DRAWER_WIDTH, filterText, filterValue } from './filter-text';
 
 interface Props {
+  tagsInDrawer?: boolean;
   state: ListState;
   kind: 'inbound' | 'outbound';
   children: ReactNode;
@@ -65,7 +66,7 @@ function FilterTags({ state, kind }: Pick<Props, 'state' | 'kind'>) {
     ));
 }
 
-export function AdvancedFilters({ state, kind, children, initialValues, toParams }: Props) {
+export function AdvancedFilters({ state, kind, children, initialValues, toParams, tagsInDrawer }: Props) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -79,7 +80,7 @@ export function AdvancedFilters({ state, kind, children, initialValues, toParams
         <Button ref={trigger} icon={<FilterOutlined aria-hidden />} onClick={() => setOpen(true)}>
           {filterText.trigger}（{count}）
         </Button>
-        <FilterTags state={state} kind={kind} />
+        {!tagsInDrawer && <FilterTags state={state} kind={kind} />}
       </Space>
       <Drawer
         title={filterText.title}
@@ -90,6 +91,7 @@ export function AdvancedFilters({ state, kind, children, initialValues, toParams
         onClose={close}
         styles={{ wrapper: { maxWidth: '100vw' } }}
       >
+        {tagsInDrawer && <Space wrap><FilterTags state={state} kind={kind} /></Space>}
         <ProForm<Record<string, unknown>>
           key={JSON.stringify(initialValues)}
           initialValues={initialValues}
