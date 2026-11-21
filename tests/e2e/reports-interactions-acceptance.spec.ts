@@ -118,7 +118,7 @@ test('B7a-3 detail document link opens the original receipt with source conditio
     await expect(page).toHaveURL(new RegExp(`/inbound/${target.id}\\?`));
     await expect(page).toHaveURL(/basis=posted/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^RK-/);
-    await expect(page.getByRole('alert')).toContainText('已确认入库');
+    await expect(page.locator('.object-header')).toContainText('已入账，只读；调整请用数量更正');
     expect(page.context().pages()).toHaveLength(pages);
     await page.goBack();
     await expect(page).toHaveURL(source);

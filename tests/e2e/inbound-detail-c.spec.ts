@@ -34,13 +34,13 @@ async function checkSummary(page: Page, receipt: InboundReceipt) {
   const totals = summary.getByLabel('单据核对合计');
   await expect(totals).toHaveText('2 行 · 6 包 · 0.8134 吨');
   await expect(totals).toBeInViewport({ ratio: 1 });
-  const information = page.locator('.ant-card').filter({ has: page.getByText('入库信息', { exact: true }) });
+  const information = page.getByRole('region', { name: '关键信息' });
   await expect(information).toContainText(receipt.supplierName);
   await expect(information).toContainText(receipt.warehouseName);
 }
 
 async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
-  await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+  await page.setViewportSize({ width, height: width === 1440 ? 900 : 800 });
   await page.goto(`/inbound/${receipt.id}#receipt-confirmation`);
   await expect(region(page)).toBeFocused();
   await checkSummary(page, receipt);
@@ -48,21 +48,71 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
   const button = submit(page);
   const totalsBox = await region(page).getByLabel('单据核对合计').boundingBox();
   const buttonBox = await button.boundingBox();
-  expect(buttonBox!.y - (totalsBox!.y + totalsBox!.height)).toBeGreaterThanOrEqual(0);
-  expect(buttonBox!.y - (totalsBox!.y + totalsBox!.height)).toBeLessThanOrEqual(8);
-  const table = page.getByRole('table', { name: '商品明细' });
-  for (const [title, width] of [
-    ['商品', 200],
-    ['型号', 160],
-  ] as const) {
-    const header = table.getByRole('columnheader', { name: title, exact: true });
-    expect((await header.boundingBox())!.width).toBe(width);
+  expect(totalsBox!.x + totalsBox!.width).toBeLessThan(buttonBox!.x);
+  const metrics = await page.locator('.receipt-object').evaluate((root) => {
+    const rect = (q: string) => root.querySelector(q)!.getBoundingClientRect();
+    const actions = rect('[data-testid="document-bottom-actions"]'),
+      main = rect('.object-main');
+    const heads = Array.from(root.querySelectorAll('thead th')),
+      foot = [...root.querySelectorAll('tfoot td')];
+    const deltas = heads.map((h, i) =>
+      Math.abs(h.getBoundingClientRect().right - foot[i]!.getBoundingClientRect().right),
+    );
+    return {
+      header: rect('.object-header').height,
+      facts: rect('.object-facts').height,
+      fullWidth: actions.width === main.width && actions.left === main.left,
+      stacked: actions.top >= main.bottom,
+      row: rect('tbody tr').height,
+      th: heads[0]!.getBoundingClientRect().height,
+      gaps: deltas,
+      bar: rect('.object-confirm').height,
+    };
+  });
+  expect(metrics.header).toBeLessThanOrEqual(104);
+  expect(metrics.facts).toBeLessThanOrEqual(90);
+  expect(metrics.bar).toBe(64);
+  expect(metrics.th).toBe(36);
+  expect(metrics.row).toBe(44);
+  expect(Math.max(...metrics.gaps)).toBeLessThanOrEqual(1);
+  if (width === 1440) {
+    for (const selector of [
+      '.object-header',
+      '.object-facts',
+      '.object-main tfoot',
+      '[data-testid="document-bottom-actions"]',
+      '.object-confirm',
+    ])
+      await expect(page.locator(selector)).toBeInViewport({ ratio: 1 });
   }
+  expect(metrics.stacked && metrics.fullWidth).toBe(true);
+  const info = page.locator('.object-information');
+  await expect(info).not.toHaveAttribute('open', '');
+  await info.locator('summary').click();
+  await expect(info.getByText('未记录', { exact: true }).first()).toBeVisible();
+  const heights = await info.locator('dl > div').evaluateAll((items) => {
+    const cols = new Map<number, number[]>();
+    for (const item of items) {
+      const { left, top, bottom } = item.getBoundingClientRect();
+      cols.set(left, [...(cols.get(left) ?? []), top, bottom]);
+    }
+    return Array.from(cols.values(), (y) => Math.max(...y) - Math.min(...y));
+  });
+  expect(heights).toHaveLength(3);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(120);
+  await info.locator('summary').click();
+  const stamp = timeline(page).locator('time').first();
+  await expect(stamp).toHaveCSS('width', '160px');
+  await expect(stamp).toHaveCSS('white-space', 'nowrap');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.object-heading').getByRole('link')).toHaveCount(1);
+  await expect(page.getByTestId('document-bottom-actions').getByRole('button', { name: '核对并作废' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '核对并作废' })).toHaveCount(1);
   await submit(page).click({ trial: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-  await page.screenshot({ path: `.local/evidence/inbound-detail-c/detail-${width}.png`, animations: 'disabled' });
+  await page.screenshot({ path: `.local/evidence/inbound-object-page/detail-${width}.png`, animations: 'disabled' });
   await page.screenshot({
-    path: `.local/evidence/inbound-detail-c/full-${width}.png`,
+    path: `.local/evidence/inbound-object-page/full-${width}.png`,
     fullPage: true,
     animations: 'disabled',
   });
@@ -75,34 +125,33 @@ test('U06 两行合计、双宽定位只导航，同页入账刷新详情和本�
     if (req.method() === 'POST') writes.push(new URL(req.url()).pathname);
   });
   for (const width of [1440, 1280]) await checkWidth(page, receipt, width);
-  const rows = page
-    .getByRole('table', { name: '商品明细' })
-    .getByRole('row')
-    .filter({ has: page.getByRole('cell') });
+  const table = page.getByRole('table', { name: '商品明细' });
+  const rows = table.locator('tbody tr');
   await expect(rows).toHaveCount(2);
-  for (const [index, line] of receipt.lines.entries()) {
-    const cells = rows.nth(index).getByRole('cell');
-    await expect(cells.nth(0)).toHaveText(String(index + 1));
-    await expect(cells.nth(3)).toHaveText(String(line.packages));
-    await expect(cells.nth(4)).toHaveText((line.weightGrams / 1000000).toFixed(4));
-    await expect(cells.nth(4)).toHaveCSS('text-align', 'right');
+  const headers = await table.getByRole('columnheader').allTextContents();
+  for (const [i, line] of receipt.lines.entries()) {
+    const cells = rows.nth(i).getByRole('cell');
+    await expect(cells.first()).toHaveText(String(i + 1));
+    await expect(cells.nth(headers.indexOf('包数'))).toHaveText(String(line.packages));
+    await expect(cells.nth(headers.indexOf('总重量（吨）'))).toHaveText((line.weightGrams / 1000000).toFixed(4));
   }
-  await expect(page.getByText('沪A12345', { exact: true })).toBeVisible();
+  await expect(table.locator('tfoot')).toContainText('合计 · 2 行');
+  await expect(page.getByLabel('关键信息').getByText('沪A12345', { exact: true })).toBeVisible();
   await expect(page.getByText(/选填/)).toHaveCount(0);
   await expect(timeline(page)).toContainText('owner');
   await expect(timeline(page)).not.toContainText('确认入库');
   await submit(page).click();
   expect(writes).toEqual([]);
   await page.getByRole('button', { name: '确认入账', exact: true }).click();
-  await expect(page.getByLabel('入账状态', { exact: true })).toHaveText('已确认入账');
+  await expect(page.getByLabel('入账状态：已确认入账', { exact: true })).toHaveText('已确认入账');
   await expect(timeline(page)).toContainText('确认入库');
-  const emptySummary = page.getByTestId('correction-summary').getByRole('button', { name: '无更正记录' });
-  await expect(emptySummary).toHaveAttribute('aria-expanded', 'false');
-  await emptySummary.click();
+  const changes = page.getByTestId('date-correction-panel');
+  await expect(changes.locator('summary')).toHaveText('更正与业务日期 · 无更正');
+  await expect(changes.getByRole('button', { name: '更正业务日期' })).toBeHidden();
+  await changes.locator('summary').click();
+  await expect(changes.getByRole('button', { name: '更正业务日期' })).toBeVisible();
   await expect(page.getByTestId('correction-summary')).toContainText('有效数量');
-  const dateHistory = page.getByTestId('date-correction-panel').getByRole('button', { name: '业务日期', exact: true });
-  await expect(dateHistory).toHaveAttribute('aria-expanded', 'false');
-  await dateHistory.click();
+  await changes.getByText('原始业务日期与更正记录', { exact: true }).click();
   await expect(page.getByText('暂无日期更正记录')).toBeVisible();
   await expect(submit(page)).toHaveCount(0);
   await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
@@ -111,7 +160,7 @@ test('U06 两行合计、双宽定位只导航，同页入账刷新详情和本�
   expect(writes).toEqual([`/api/v1/inbound/${receipt.id}/confirm`]);
 });
 
-test('U06 历史单只供查阅，打印唯一且键盘可读', async ({ page }) => {
+test('U06 历史单只读，空明细与缺失字段按对象页规则显示', async ({ page }) => {
   const db = e2eDatabase(),
     id = randomUUID();
   try {
@@ -123,11 +172,13 @@ test('U06 历史单只供查阅，打印唯一且键盘可读', async ({ page })
     await page.goto(`/inbound/${id}`);
     await expect(page.getByText('历史单据 · 仅供查阅', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /核对并确认|更正|作废|撤销/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { disabled: true })).toHaveCount(1);
-    const print = page.getByRole('button', { name: /^打\s*印$/ });
-    await expect(print).toBeDisabled();
-    await print.locator('..').focus();
-    await expect(page.getByRole('tooltip')).toHaveText('待接入积木报表');
+    await expect(page.getByRole('button', { name: /打\s*印/ })).toHaveCount(0);
+    await expect(page.getByText('当前状态无可执行操作')).toBeVisible();
+    const table = page.getByRole('table', { name: '商品明细' });
+    await expect(table.getByText('无明细行')).toBeVisible();
+    await expect(table.locator('tfoot')).toHaveCount(0);
+    await expect(table.getByRole('columnheader', { name: /型号|行备注/ })).toHaveCount(0);
+    await expect(page.getByLabel('关键信息').getByText('车号')).toHaveCount(0);
     await expect(timeline(page)).toBeVisible();
   } finally {
     await db.close();

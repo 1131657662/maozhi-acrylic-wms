@@ -104,7 +104,7 @@ test('B 提交：双击确认入库只入账一次', async ({ page }) => {
     (button as HTMLButtonElement).click();
     (button as HTMLButtonElement).click();
   });
-  await expect(page.getByText('已确认入库', { exact: true })).toBeVisible();
+  await expect(page.getByText('已入账，只读；调整请用数量更正', { exact: true })).toBeVisible();
   const db = e2eDatabase();
   try {
     const operations = Number(
@@ -142,7 +142,7 @@ test('B 提交：确认失败保留中文提示，重试同键且无未处理异
   await expect(page.getByRole('button', { name: '确认入账', exact: true })).toBeHidden();
   await page.getByRole('button', { name: '核对并确认入库' }).click();
   await page.getByRole('button', { name: '确认入账', exact: true }).click();
-  await expect(page.getByText('已确认入库', { exact: true })).toBeVisible();
+  await expect(page.getByText('已入账，只读；调整请用数量更正', { exact: true })).toBeVisible();
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(1);
   expect(errors).toEqual([]);

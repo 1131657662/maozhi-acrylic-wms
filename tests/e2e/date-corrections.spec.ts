@@ -30,7 +30,8 @@ for (const kind of ['inbound', 'outbound'] as const)
     await confirmation.getByRole('button', { name: '确认更正', exact: true }).click();
     expect((await saved).status()).toBe(200);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText(old, { exact: true })).toBeVisible();
+    const facts = kind === 'inbound' ? page.getByRole('region', { name: '关键信息' }) : page;
+    await expect(facts.getByText(old, { exact: true })).toBeVisible();
     await page.getByText('原始业务日期与更正记录', { exact: true }).click();
     await expect(page.getByTestId('date-correction-panel')).toContainText(`${shanghaiToday()} → ${old}`);
     await expect(page.getByTestId('date-correction-panel')).toContainText('核对原始送货凭据');
