@@ -20,7 +20,9 @@ export function ConfirmationRegion({ receipt }: { receipt: InboundReceipt }) {
       <Card size="small">
         <Flex vertical gap={token.margin}>
           <ReceiptTotals receipt={receipt} />
-          <InboundConfirmation receipt={receipt} />
+          {receipt.status === 'pending' && receipt.postingState === 'pending' && (
+            <InboundConfirmation receipt={receipt} />
+          )}
         </Flex>
       </Card>
     </section>

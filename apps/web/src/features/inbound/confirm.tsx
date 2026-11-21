@@ -7,14 +7,6 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 export function InboundConfirmation({ receipt }: { receipt: InboundReceipt }) {
   const confirm = useConfirmReceipt(receipt.id);
   const lock = useSubmitLock();
-  if (['cancelled', 'voided'].includes(receipt.status ?? '')) return null;
-  if (receipt.postingState === 'legacy')
-    return (
-      <Alert type="info" showIcon title="历史单据 · 仅供查阅" description="保留原始状态和库存，不在此重复确认入账。" />
-    );
-  if (receipt.postingState === 'confirmed')
-    return <Alert type="success" showIcon title="已确认入库" description="库存已更新，入账记录已保存。" />;
-  const pending = receipt.status === 'pending';
   return (
     <Space orientation="vertical" size="middle">
       <Alert
@@ -39,9 +31,9 @@ export function InboundConfirmation({ receipt }: { receipt: InboundReceipt }) {
         cancelButtonProps={{ disabled: lock.busy }}
         cancelText="返回核对"
         onConfirm={() => lock.run(() => confirm.mutateAsync()).catch(() => undefined)}
-        disabled={!pending || confirm.isPending}
+        disabled={confirm.isPending}
       >
-        <Button type="primary" loading={lock.busy} disabled={!pending || lock.busy}>
+        <Button type="primary" loading={lock.busy} disabled={lock.busy}>
           {lock.text('核对并确认入库')}
         </Button>
       </Popconfirm>

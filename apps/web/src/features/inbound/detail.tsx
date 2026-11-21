@@ -19,9 +19,12 @@ function DetailLinks({ receipt }: { receipt?: InboundReceipt }) {
       {receipt && (
         <>
           <span aria-label={text.rawStatus}>
+            {text.rawStatus}：
             <StatusTag status={receipt.status} kind="inbound" showIcon />
           </span>
-          <Tag aria-label={text.posting}>{postingText[receipt.postingState]}</Tag>
+          <span>
+            {text.posting}：<Tag aria-label={text.posting}>{postingText[receipt.postingState]}</Tag>
+          </span>
           <Link to={templatePath(receipt.id)}>{receiptEditorCopy.copyDetail}</Link>
         </>
       )}

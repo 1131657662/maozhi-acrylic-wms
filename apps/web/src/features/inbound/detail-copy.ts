@@ -2,6 +2,10 @@ import { SNAPSHOT_MISSING_TEXT } from '@wms/contracts';
 
 export const detailCopy = {
   title: '入库单详情',
+  historyTitle: '历史单据 · 仅供查阅',
+  historyHint: '保留原始状态和库存，不在此重复确认入账。',
+  postedTitle: '已确认入库',
+  postedHint: '库存已更新，入账记录已保存。原单只读；更正与撤销须分别核对资格。',
   back: '返回入库记录',
   loading: '正在加载入库单',
   forbidden: '当前账号无权查看此入库单',
