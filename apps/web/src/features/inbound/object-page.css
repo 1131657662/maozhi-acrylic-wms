@@ -1,4 +1,7 @@
 .receipt-object {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--wms-space-24) * 2);
   width: 100%;
   max-width: 1400px;
   min-width: 0;
@@ -80,6 +83,7 @@
   min-width: 0;
 }
 .object-confirm {
+  margin-block-start: auto;
   position: sticky;
   bottom: 0;
   z-index: 3;
@@ -90,6 +94,25 @@
   padding-inline: var(--wms-space-16);
   background: var(--wms-color-surface);
   border-top: 1px solid var(--wms-color-border);
+}
+.object-main .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 36px;
+}
+.object-main .ant-table-tbody > tr > td {
+  height: 44px;
+}
+.object-main .ant-table-summary {
+  font-weight: var(--wms-font-weight-semibold);
+}
+.object-main .ant-table-cell {
+  white-space: nowrap;
+}
+.object-main .ant-table-thead > tr > th,
+.object-main .ant-table-tbody > tr > td {
+  padding-block: var(--wms-space-4);
 }
 .object-rail {
   display: grid;
