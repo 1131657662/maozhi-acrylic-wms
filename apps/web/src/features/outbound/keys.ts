@@ -1,5 +1,5 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
-import { detailSchema, listSchema, auditSchema, shipmentListSchema } from '@wms/contracts';
+import { webOutboundDetailSchema, listSchema, auditSchema, shipmentListSchema } from '@wms/contracts';
 import { request } from '../../api/client';
 export interface Filters {
   page: number;
@@ -20,7 +20,7 @@ export const outboundKeys = createQueryKeys('outbound', {
       return request(`/outbound?${query}`, listSchema);
     },
   }),
-  detail: (id: string) => ({ queryKey: [id], queryFn: () => request(`/outbound/${id}`, detailSchema) }),
+  detail: (id: string) => ({ queryKey: [id], queryFn: () => request(`/outbound/${id}`, webOutboundDetailSchema) }),
   shipments: (id: string) => ({
     queryKey: [id],
     queryFn: () => request(`/outbound/${id}/shipments`, shipmentListSchema),

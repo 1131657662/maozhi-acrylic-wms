@@ -1,3 +1,4 @@
+import { receiptAnchor } from './list-copy';
 import { webOutboundQuerySchema } from '@wms/contracts';
 
 const listKeys = new Set(Object.keys(webOutboundQuerySchema.shape));
@@ -15,4 +16,9 @@ export function listDestination(value: unknown, fallback: string): string {
   const path = fallback === '/outbound' && value === '/' ? fallback : internalDestination(value);
   const url = new URL(path, localOrigin);
   return url.pathname === fallback ? path : fallback;
+}
+
+export function outboundDetailPath(row: { id: string | number | bigint; status?: string; historyReadOnly?: boolean }) {
+  const receipt = row.historyReadOnly || ['short_closed', 'cancelled', 'voided'].includes(row.status ?? '');
+  return `/outbound/${row.id}${receipt ? '#' + receiptAnchor : ''}`;
 }

@@ -1,7 +1,7 @@
-import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
-import { Button } from 'antd';
+import { ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { DocumentToolbar } from '../../components/BusinessList/document-toolbar';
 import { SearchOutlined } from '@ant-design/icons';
-import { useId, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { documentExtraCopy, inboundBillTypeOptions } from '@wms/contracts';
 import { AdvancedFilters } from '../../components/BusinessList/advanced-filters';
 import {
@@ -62,48 +62,21 @@ function Advanced({ state }: { state: ListState }) {
 }
 
 export function InboundListFilters({ state, viewMenu }: { state: ListState; viewMenu: ReactNode }) {
-  const id = useId();
-  const [resetCount, setResetCount] = useState(0);
-  const initial = filterValues(state.params);
   return (
-    <div className="inbound-query-toolbar" data-testid="list-filters">
-      <div className="inbound-toolbar-conditions">
-        <ProForm
-          key={JSON.stringify([initial.dateRange, initial.keyword, resetCount])}
-          id={id}
-          layout="inline"
-          submitter={false}
-          initialValues={initial}
-          dateFormatter="string"
-          onFinish={async (values) => {
-            state.searchFor(submitted(state, values, true));
-            return true;
-          }}
-        >
-          <ListDateFilter label={text.createdAt} />
-          <ProFormText
-            name="keyword"
-            label={text.keyword}
-            placeholder={text.keywordHint}
-            fieldProps={{ type: 'search', 'aria-label': text.keywordSearch, prefix: <SearchOutlined aria-hidden /> }}
-          />
-        </ProForm>
-        <Advanced state={state} />
-      </div>
-      <div className="inbound-toolbar-actions">
-        {viewMenu}
-        <Button
-          onClick={() => {
-            setResetCount(count => count + 1);
-            state.reset();
-          }}
-        >
-          {filterText.reset}
-        </Button>
-        <Button form={id} htmlType="submit">
-          {filterText.query}
-        </Button>
-      </div>
-    </div>
+    <DocumentToolbar
+      quickKeys={['dateRange', 'keyword']}
+      state={state}
+      viewMenu={viewMenu}
+      advanced={<Advanced state={state} />}
+      quickParams={(values) => submitted(state, values, true)}
+    >
+      <ListDateFilter label={text.createdAt} />
+      <ProFormText
+        name="keyword"
+        label={text.keyword}
+        placeholder={text.keywordHint}
+        fieldProps={{ type: 'search', 'aria-label': text.keywordSearch, prefix: <SearchOutlined aria-hidden /> }}
+      />
+    </DocumentToolbar>
   );
 }

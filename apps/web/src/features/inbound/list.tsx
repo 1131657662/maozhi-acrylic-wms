@@ -1,7 +1,7 @@
 import { InboundListFilters } from './list-filters';
-import { InboundListLayout } from './list-layout';
+import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { InboundStatusChips } from './status-chips';
-import { InboundViewMenu } from './view-menu';
+import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
 import './list.css';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
@@ -24,7 +24,7 @@ export function InboundList() {
       query={query}
       config={{
         name: 'inbound',
-        layout: InboundListLayout,
+        layout: DocumentListLayout,
         icon: <ImportOutlined />,
         title: '入库记录',
         columns: inboundColumns,
@@ -47,7 +47,7 @@ export function InboundList() {
         ),
       }}
       filters={(views) => (
-        <InboundListFilters state={state} viewMenu={<InboundViewMenu model={views} state={state} />} />
+        <InboundListFilters state={state} viewMenu={<DocumentViewMenu model={views} state={state} />} />
       )}
       beforeResults={<InboundStatusChips state={state} />}
     />

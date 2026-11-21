@@ -1,17 +1,12 @@
-import { documentExtraCopy } from '@wms/contracts';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button } from 'antd';
-import { ProFormText, ProFormSelect } from '@ant-design/pro-components';
-import { outboundBillTypeOptions } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
-import {
-  ListFilters,
-  ListDateFilter,
-  ProductReverseFilters,
-  WarehouseFilter,
-} from '../../components/BusinessList/filters';
-import { StatusFilter } from '../../components/BusinessList/status-filter';
+import { DocumentListLayout } from '../../components/BusinessList/document-layout';
+import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
+import { OutboundFilters } from './list-filters';
+import { outboundListCopy as text } from './list-copy';
+import './list.css';
 import { ExportOutlined } from '@ant-design/icons';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { webListKeys } from '../web-lists/keys';
@@ -26,40 +21,23 @@ export function OrderList() {
       query={query}
       config={{
         name: 'outbound',
-        designShell: true,
-        designViewToolbar: true,
+        layout: DocumentListLayout,
         icon: <ExportOutlined />,
-        title: '出库列表',
+        title: text.title,
         columns: outboundColumns,
-        description: '扫码仅记录收发情况，核对并确认出库后才扣减库存。计划数量和扫码数量分别展示。',
+        description: text.guidance,
         extra: (
           <Link to="/outbound/new">
-            <Button type="primary">新建计划</Button>
+            <Button type="primary">{text.newPlan}</Button>
           </Link>
         ),
       }}
-      filters={
-        <ListFilters state={state} documentKind="outbound">
-          <ProFormText
-            name="keyword"
-            label="出库单号"
-            placeholder="支持部分单号"
-            fieldProps={{ type: 'search', 'aria-label': '搜索出库单' }}
-          />
-          <ProFormSelect
-            name="billType"
-            label={documentExtraCopy.billType}
-            placeholder={documentExtraCopy.allTypes}
-            options={[...outboundBillTypeOptions]}
-          />
-          <ListDateFilter key="dateRange" label="建单时间" />
-          <ProFormText name="customer" label="客户" placeholder="名称或编码" />
-          <WarehouseFilter key="warehouse" />
-          <ProductReverseFilters key="productCodes" />
-          <ProFormText name="vehicle" label="车牌" placeholder="支持部分车牌" />
-          <StatusFilter key="statusChoice" kind="outbound" />
-        </ListFilters>
-      }
+      filters={(views) => (
+        <OutboundFilters
+          state={state}
+          viewMenu={<DocumentViewMenu model={views} state={state} scope={text.viewScope} />}
+        />
+      )}
     />
   );
 }
