@@ -1,0 +1,20 @@
+.plan-editor .plan-grid {
+  --receipt-columns: 3em minmax(12em, 1.5fr) minmax(8em, 1fr) minmax(9em, 1fr) minmax(7em, 1fr) minmax(8em, 1fr);
+  min-width: 56em;
+}
+.plan-editor .plan-grid-new {
+  --receipt-columns: 3em minmax(12em, 1.5fr) minmax(7em, 1fr) minmax(8em, 1fr) minmax(7em, 1fr) minmax(8em, 1fr) 5em;
+}
+.plan-editor .receipt-line {
+  align-items: start;
+}
+.plan-editor .receipt-line :is(input, textarea) {
+  scroll-margin-block: var(--receipt-bar);
+}
+.plan-editor .plan-balance {
+  display: block;
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+}
+.plan-editor .receipt-fields .ant-picker { width: 100%; }
