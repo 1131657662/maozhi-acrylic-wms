@@ -1,4 +1,5 @@
 import { actualPackagesSql, actualGramsSql, outboundActuals } from './outbound-actual.ts';
+import { outboundListMetadata } from '../outbound/list-metadata.ts';
 import { z } from 'zod';
 import { webOutboundListSchema, SNAPSHOT_MISSING_TEXT, type WebOutboundQuery } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
@@ -19,7 +20,7 @@ import { reverseSummaryCache } from './reverse-summary-cache.ts';
 const fields = `o.id,o.order_no AS orderNo,o.customer_name AS customerName,o.warehouse_code AS warehouseCode,
   o.business_date AS businessDate,${effectiveBusinessDateSql('outbound', 'o')} AS effectiveBusinessDate,
   COALESCE(NULLIF(o.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,o.ship_to_name AS shipToName,o.ship_to_phone AS shipToPhone,o.ship_to_address AS shipToAddress,
-  o.bill_type AS billType,o.container_no AS containerNo,o.vehicle_no AS vehicleNo,o.status,o.created_at AS createdAt`;
+  o.bill_type AS billType,o.container_no AS containerNo,o.vehicle_no AS vehicleNo,o.status,o.created_at AS createdAt,${outboundListMetadata}`;
 const sortColumns = {
   createdAt: 'o.created_at',
   orderNo: 'o.order_no',
@@ -177,6 +178,13 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
       : undefined;
     const items = page.rows.map((row) => ({
       ...row,
+      historyReadOnly: Number(row.historyReadOnly) === 1,
+      remainingPackages: ['short_closed', 'cancelled', 'voided'].includes(String(row.status))
+        ? 0
+        : (sums.actual.get(String(row.id))?.remainingPackages ?? 0),
+      remainingWeightGrams: ['short_closed', 'cancelled', 'voided'].includes(String(row.status))
+        ? 0
+        : (sums.actual.get(String(row.id))?.remainingWeightGrams ?? 0),
       createdAt: isoDate(row.createdAt),
       products: sums.planned.get(String(row.id))?.products ?? [],
       productModels: sums.planned.get(String(row.id))?.productModels ?? [],

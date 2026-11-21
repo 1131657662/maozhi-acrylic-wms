@@ -1,4 +1,5 @@
 import type { Database } from '../../db/mysql.ts';
+import { outboundListMetadata } from './list-metadata.ts';
 import { z } from 'zod';
 import type { Detail, ListQuery } from '@wms/contracts';
 import { AppError } from '../../shared/errors.ts';
@@ -50,6 +51,13 @@ export async function getOrder(db: Database, id: string): Promise<Detail> {
         })),
       }),
     };
+  });
+}
+export async function getWebOrder(db: Database, id: string) {
+  return db.readSnapshot(async (tx) => {
+    const order = await getOrder(tx, id);
+    const meta = await tx.get(`SELECT ${outboundListMetadata} FROM outbound_orders o WHERE o.id=?`, [id]);
+    return { ...order, createdBy: meta?.createdBy ?? null, historyReadOnly: Number(meta?.historyReadOnly) === 1 };
   });
 }
 export async function listOrders(db: Database, query: ListQuery) {

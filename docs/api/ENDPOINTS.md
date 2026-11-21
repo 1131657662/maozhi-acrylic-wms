@@ -179,7 +179,7 @@
 | GET | /api/v1/outbound | any | 出库列表；单号前缀筛选、服务端分页 |
 | POST | /api/v1/outbound | web | 创建待扫码出库计划；不预占库存 |
 | PATCH | /api/v1/outbound/{id} | web | 本地 open 计划仅修改车号/备注；保留明细行 ID，已下发或已扫码同样禁止改明细 |
-| GET | /api/v1/outbound/{id} | any | 出库详情与逐包实重 |
+| GET | /api/v1/outbound/{id} | any | 出库详情与逐包实重（Web 含建单人与历史标识） |
 | POST | /api/v1/outbound/{id}/confirm | web | shipments 的兼容别名；本次实发扣库，发满自动结单，未发满为部分发货 |
 | GET | /api/v1/inbound | web | 入库记录分页查询 |
 | GET | /api/v1/inbound/{id} | web | 入库单详情及商品总重量 |

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import type { Database } from '../../db/mysql.ts';
 import { idSchema, listQuerySchema, listSchema, sessionSchema, outboundPrefillSchema } from '@wms/contracts';
-import { getOrder, listOrders } from './repository.ts';
+import { getOrder, getWebOrder, listOrders } from './repository.ts';
 import { ok } from '../../middleware/http.ts';
 import { exportScanRecords } from './scan-export.ts';
 import { pdaScanProjection } from '../scan/projection.ts';
@@ -29,7 +29,7 @@ export function outboundController(db: Database) {
         res,
         sessionSchema.parse(res.locals.session).channel === 'pda'
           ? await exposePlans(db, async (tx) => ({ result: pdaScanProjection(await getOrder(tx, id)), ids: [id] }))
-          : await getOrder(db, id),
+          : await getWebOrder(db, id),
       );
     },
     scanExport: async (req: Request, res: Response): Promise<void> => {
