@@ -14,10 +14,12 @@ export function StatusTag({
   status,
   kind = 'outbound',
   showIcon = false,
+  label,
 }: {
   status: string | null;
   kind?: 'inbound' | 'outbound';
   showIcon?: boolean;
+  label?: string;
 }) {
   const known = knownState(status, kind);
   return (
@@ -26,7 +28,7 @@ export function StatusTag({
       icon={kind === 'inbound' && showIcon ? inboundIcons.get(status ?? '') : undefined}
       data-testid="status-tag"
     >
-      {statusText(status, kind)}
+      {label ?? statusText(status, kind)}
     </Tag>
   );
 }

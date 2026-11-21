@@ -71,6 +71,6 @@ test('B1b1 多条件筛选与未知状态/空状态原文查询', async ({ page 
   await expect(page.getByText('暂无匹配单据')).toBeVisible();
   await page.goto('/inbound?keyword=WL-RK-&statusMissing=true');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
-  await expect(list.getByTestId('status-tag')).toHaveText('—');
+  await expect(list.getByTestId('status-tag')).toHaveText('未识别');
   console.log('B1B1_STATUS unknown_raw=visible null_status=1 combined_filter=0');
 });

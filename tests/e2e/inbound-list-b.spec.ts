@@ -8,6 +8,7 @@ import { createInbound } from '../../apps/api/src/features/inbound/create';
 import { confirmInbound } from '../../apps/api/src/features/inbound/confirm';
 import { executeLifecycle } from '../../apps/api/src/features/document-lifecycle/execute';
 import { verifyPaint } from './inbound-row-colors';
+import { checkFrozenColumns } from './inbound-fixed-columns';
 import { showInboundTransport } from './inbound-toolbar-helpers';
 
 const states = ['pending', 'confirmed', 'reversed', 'voided'] as const;
@@ -15,7 +16,7 @@ const postingLabels = {
   pending: '待确认入账',
   confirmed: '已确认入账',
   reversed: '已撤销',
-  voided: '已作废（未入账）',
+  voided: '未入账',
 } as const;
 const receipts = new Map<string, string>();
 const prefix = `LISTB-${randomUUID().slice(0, 6)}`;
@@ -56,6 +57,43 @@ function rowFor(page: Page, state: string) {
   return page.locator(`tr[data-row-key="${receipts.get(state)}"]`);
 }
 const listUrl = () => `/inbound?keyword=${prefix}&pageSize=20&sortBy=receiptNo&direction=asc`;
+
+for (const width of [1440, 1280]) {
+  test(`入库固定列边界与状态提示 ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await page.goto(listUrl());
+    const row = rowFor(page, 'voided');
+    const original = row.locator('[data-export-field="status"] [tabindex="0"]');
+    const posting = row.locator('[data-export-field="postingState"] [tabindex="0"]');
+    for (const [label, short, hint] of [
+      [original, '已作废', '入库单在确认入账前已作废。'],
+      [posting, '未入账', '单据已作废，入库数量未计入库存。'],
+    ] as const) {
+      await expect(label).toHaveText(short);
+      await label.hover();
+      await expect(page.getByRole('tooltip')).toHaveText(hint);
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+      await label.focus();
+      await expect(page.getByRole('tooltip')).toHaveText(hint);
+      await label.blur();
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    }
+    const tags = page.locator('td:is([data-export-field="status"], [data-export-field="postingState"]) .ant-tag');
+    await expect(tags).toHaveCount(8);
+    for (const tag of await tags.all()) {
+      expect(await tag.evaluate((el) => {
+        const cell = el.closest('td')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rect = range.getBoundingClientRect();
+        return cell.width === 120 && rect.left >= cell.left && rect.right <= cell.right &&
+          rect.height <= el.clientHeight && el.scrollWidth <= el.clientWidth;
+      })).toBe(true);
+    }
+    await checkFrozenColumns(page, row, width);
+  });
+}
 
 async function checkMenu(page: Page, state: (typeof states)[number]) {
   const row = rowFor(page, state);
@@ -156,8 +194,9 @@ for (const width of [1440, 1280])
     await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText(['登记时间', '入库单号']);
     const before = await geometry(row);
     await expect.poll(() => firstScreen(row, width)).toEqual({ scrollLeft: 0, covered: [] });
-    const longestStatus = rowFor(page, 'voided').locator('td[data-export-field="postingState"]');
-    await expect(longestStatus).toHaveText('已作废（未入账）');
+    await expect(rowFor(page, 'voided').getByTestId('status-tag')).toHaveText('已作废');
+    const longestStatus = rowFor(page, 'confirmed').locator('td[data-export-field="postingState"]');
+    await expect(longestStatus).toHaveText('已确认入账');
     expect(
       await longestStatus.evaluate((cell) => {
         const text = document.createRange();

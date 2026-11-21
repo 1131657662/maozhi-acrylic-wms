@@ -61,6 +61,7 @@ export function displayColumn<Row>(
   const field = listFields[kind].find((f) => f.key === column.dataIndex);
   if (!field) return column;
   const preserve =
+    (kind === 'inbound' && field.key === 'postingState') ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||
     ['receiptNo', 'orderNo', 'status'].includes(field.key) ||

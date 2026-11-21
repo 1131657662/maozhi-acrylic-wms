@@ -1,11 +1,12 @@
 import { dateCorrectionCopy as dateText, DATE_CORRECTION_UI } from '../date-corrections/copy';
 import { documentExtraCopy } from '@wms/contracts';
 import type { ProColumns } from '@ant-design/pro-components';
-import { billTypeText, tonnes, postingText, type WebInboundRow } from '@wms/contracts';
+import { billTypeText, tonnes, type WebInboundRow } from '@wms/contracts';
 import { Tag } from 'antd';
 import { InboundRowActions } from './list-actions';
 import { inboundListCopy as text } from './list-copy';
-import { StatusTag } from '../../components/StatusTag';
+import { InboundOriginalStatus, InboundPostingStatus } from './list-status';
+import { OverflowText } from '../../components/OverflowText';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
 import { matchedSummary } from '../../components/BusinessList/matched-lines';
@@ -50,7 +51,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     ellipsis: false,
     onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-    render: (_, row) => <StatusTag status={row.status} kind="inbound" showIcon />,
+    render: (_, row) => <InboundOriginalStatus status={row.status} />,
   },
   {
     title: '入账状态',
@@ -61,7 +62,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     ellipsis: false,
     onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-    render: (_, row) => <Tag>{postingText[row.postingState]}</Tag>,
+    render: (_, row) => <InboundPostingStatus postingState={row.postingState} />,
   },
   {
     title: dateText.title,
@@ -88,7 +89,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
     key: 'matchedSummary',
     width: 300,
     hideInSetting: true,
-    render: (_, row) => <span data-testid="matched-summary">{matchedSummary(row.matchedLines)}</span>,
+    render: (_, row) => <div data-testid="matched-summary"><OverflowText text={matchedSummary(row.matchedLines)} /></div>,
   },
   { title: '随货单号', dataIndex: 'deliveryNo', width: 160, hideInTable: true },
   { title: '车号', dataIndex: 'vehicleNo', width: 140, hideInTable: true },
