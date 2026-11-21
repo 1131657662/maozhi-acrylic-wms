@@ -32,6 +32,12 @@ for (const kind of ['inbound', 'outbound'] as const)
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const facts = kind === 'inbound' ? page.getByRole('region', { name: '关键信息' }) : page;
     await expect(facts.getByText(old, { exact: true })).toBeVisible();
+    if (kind === 'inbound') {
+      await expect(facts.getByText('当前有效')).toHaveCount(0);
+      await expect(page.getByTestId('date-correction-panel').locator('summary')).toHaveText(
+        '更正与业务日期 · 有日期更正',
+      );
+    }
     await page.getByText('原始业务日期与更正记录', { exact: true }).click();
     await expect(page.getByTestId('date-correction-panel')).toContainText(`${shanghaiToday()} → ${old}`);
     await expect(page.getByTestId('date-correction-panel')).toContainText('核对原始送货凭据');

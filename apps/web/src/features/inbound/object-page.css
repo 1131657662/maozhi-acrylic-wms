@@ -98,6 +98,20 @@
   z-index: 1;
   height: 36px;
 }
+.object-confirm {
+  gap: var(--wms-space-16);
+  padding-block: var(--wms-space-8);
+}
+.object-confirm > span {
+  flex: none;
+}
+.object-confirm > strong {
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+}
+.receipt-object:has(.object-confirm) .object-sections :focus-visible {
+  scroll-margin-bottom: calc(64px + var(--wms-space-16));
+}
 .object-main .ant-table-tbody > tr > td {
   height: 44px;
 }
@@ -118,6 +132,21 @@
 }
 .object-sections > * {
   min-width: 0;
+}
+.object-sections > .receipt-lookups {
+  padding-block: 0;
+}
+.receipt-lookups > * + * {
+  border-top: 1px solid var(--wms-color-border);
+}
+.receipt-lookups summary {
+  padding-block: var(--wms-space-8);
+}
+.receipt-lookups details[open] {
+  padding-bottom: var(--wms-space-8);
+}
+.object-facts dl:last-child {
+  grid-template-columns: max-content repeat(2, minmax(0, 1fr));
 }
 .object-sections h2,
 .object-main h2 {

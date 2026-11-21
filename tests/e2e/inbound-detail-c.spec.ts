@@ -32,7 +32,8 @@ async function twoLineReceipt(page: Page) {
 async function checkSummary(page: Page, receipt: InboundReceipt) {
   const summary = region(page);
   const totals = summary.getByLabel('单据核对合计');
-  await expect(totals).toHaveText('2 行 · 6 包 · 0.8134 吨');
+  await expect(summary.getByText('2 行', { exact: true })).toBeVisible();
+  await expect(totals).toHaveText(`仓库 ${receipt.warehouseName} · 确认后增加 6 包、0.8134 吨`);
   await expect(totals).toBeInViewport({ ratio: 1 });
   const information = page.getByRole('region', { name: '关键信息' });
   await expect(information).toContainText(receipt.supplierName);
@@ -55,9 +56,11 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
       main = rect('.object-main');
     const heads = Array.from(root.querySelectorAll('thead th')),
       foot = [...root.querySelectorAll('tfoot td')];
-    const deltas = heads.map((h, i) =>
-      Math.abs(h.getBoundingClientRect().right - foot[i]!.getBoundingClientRect().right),
-    );
+    let column = 0;
+    const deltas = foot.map((cell) => {
+      column += (cell as HTMLTableCellElement).colSpan;
+      return Math.abs(heads[column - 1]!.getBoundingClientRect().right - cell.getBoundingClientRect().right);
+    });
     return {
       header: rect('.object-header').height,
       facts: rect('.object-facts').height,
@@ -67,11 +70,13 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
       th: heads[0]!.getBoundingClientRect().height,
       gaps: deltas,
       bar: rect('.object-confirm').height,
+      collapsed: rect('.receipt-lookups').height,
     };
   });
   expect(metrics.header).toBeLessThanOrEqual(104);
   expect(metrics.facts).toBeLessThanOrEqual(90);
   expect(metrics.bar).toBe(64);
+  expect(metrics.collapsed).toBeLessThanOrEqual(78);
   expect(metrics.th).toBe(36);
   expect(metrics.row).toBe(44);
   expect(Math.max(...metrics.gaps)).toBeLessThanOrEqual(1);
@@ -135,7 +140,7 @@ test('U06 两行合计、双宽定位只导航，同页入账刷新详情和本�
     await expect(cells.nth(headers.indexOf('包数'))).toHaveText(String(line.packages));
     await expect(cells.nth(headers.indexOf('总重量（吨）'))).toHaveText((line.weightGrams / 1000000).toFixed(4));
   }
-  await expect(table.locator('tfoot')).toContainText('合计 · 2 行');
+  await expect(table.locator('tfoot')).toContainText('原单合计 · 2 行');
   await expect(page.getByLabel('关键信息').getByText('沪A12345', { exact: true })).toBeVisible();
   await expect(page.getByText(/选填/)).toHaveCount(0);
   await expect(timeline(page)).toContainText('owner');

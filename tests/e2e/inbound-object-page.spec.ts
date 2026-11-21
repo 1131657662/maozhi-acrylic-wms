@@ -65,6 +65,7 @@ test('对象页主读与分块读取各自重试，长明细滚动保留表头',
   await page.getByRole('button', { name: /重\s*试/ }).click();
   const sections = page.locator('.object-sections'),
     table = page.getByRole('table', { name: '商品明细' });
+  await page.getByTestId('date-correction-panel').locator('summary').click();
   await expect(sections.getByRole('button', { name: /重\s*试/ })).toHaveCount(3);
   await expect(table.getByRole('columnheader', { name: '行备注' })).toBeVisible();
   await expect(table.locator('tfoot')).toContainText('24 行');

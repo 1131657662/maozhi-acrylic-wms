@@ -1,4 +1,5 @@
 import { tonnes, type InboundReceipt } from '@wms/contracts';
+import { OverflowText } from '../../components/OverflowText';
 import { detailCopy as text, detailValue } from './detail-copy';
 
 export function receiptAmounts(lines: InboundReceipt['lines']) {
@@ -10,6 +11,7 @@ export function receiptAmounts(lines: InboundReceipt['lines']) {
 
 export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
   const sum = receiptAmounts(receipt.lines);
+  const corrected = receipt.corrections?.records.length ? receipt.corrections.effective : null;
   const rows = [
     [
       [text.supplier, receipt.supplierName],
@@ -19,8 +21,15 @@ export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
     ],
     [
       [text.rows, String(receipt.lines.length)],
-      [text.packages, String(sum.packages)],
-      [text.tonnes, tonnes(sum.grams)],
+      ...(corrected
+        ? [
+            [text.original, text.quantity(sum.packages, tonnes(sum.grams))],
+            [text.effective, text.quantity(corrected.packages, tonnes(corrected.weightGrams))],
+          ]
+        : [
+            [text.packages, String(sum.packages)],
+            [text.tonnes, tonnes(sum.grams)],
+          ]),
     ],
   ] as const;
   return (
@@ -32,7 +41,9 @@ export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
               detailValue(value) !== text.missing && (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd title={value ?? undefined}>{value}</dd>
+                  <dd>
+                    {label === text.supplier || label === text.warehouse ? <OverflowText text={value!} /> : value}
+                  </dd>
                 </div>
               ),
           )}

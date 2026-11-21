@@ -1,8 +1,9 @@
-import { ConfigProvider, Table, Typography, theme, type TableColumnsType } from 'antd';
+import { ConfigProvider, Table, theme, type TableColumnsType } from 'antd';
 import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { receiptEditorCopy as editor } from './editor-copy';
 import { detailCopy as text, detailValue } from './detail-copy';
 import { receiptAmounts } from './detail-facts';
+import { OverflowText } from '../../components/OverflowText';
 
 type Line = InboundReceipt['lines'][number];
 function visibleColumns(lines: Line[]): TableColumnsType<Line> {
@@ -11,14 +12,8 @@ function visibleColumns(lines: Line[]): TableColumnsType<Line> {
     {
       title: editor.product,
       key: 'product',
-      ellipsis: true,
-      render: (_, line) => (
-        <>
-          <span>{detailValue(line.productName)}</span>
-          {' · '}
-          <span>{line.productCode}</span>
-        </>
-      ),
+      ellipsis: { showTitle: false },
+      render: (_, line) => <OverflowText text={`${detailValue(line.productName)} · ${line.productCode}`} />,
     },
   ];
   if (lines.some((l) => detailValue(l.productModel) !== text.missing))
@@ -63,34 +58,29 @@ export function ReceiptLines({ lines }: { lines: Line[] }) {
           summary={() =>
             lines.length > 0 && (
               <Table.Summary.Row>
-                {columns.map((c, i) => (
-                  <Table.Summary.Cell
-                    key={c.key}
-                    index={i}
-                    align={c.key === 'packages' || c.key === 'weight' ? 'right' : 'left'}
-                  >
-                    {i === 0
-                      ? text.lineSum(lines.length)
-                      : c.key === 'packages'
-                        ? sum.packages
-                        : c.key === 'weight'
-                          ? tonnes(sum.grams)
-                          : null}
-                  </Table.Summary.Cell>
-                ))}
+                {columns.map((c, i) =>
+                  i === 1 ? null : (
+                    <Table.Summary.Cell
+                      key={c.key}
+                      index={i}
+                      colSpan={i === 0 ? 2 : 1}
+                      align={c.key === 'packages' || c.key === 'weight' ? 'right' : 'left'}
+                    >
+                      {i === 0
+                        ? text.lineSum(lines.length)
+                        : c.key === 'packages'
+                          ? sum.packages
+                          : c.key === 'weight'
+                            ? tonnes(sum.grams)
+                            : null}
+                    </Table.Summary.Cell>
+                  ),
+                )}
               </Table.Summary.Row>
             )
           }
         />
       </ConfigProvider>
     </section>
-  );
-}
-export function ReceiptTotals({ receipt }: { receipt: InboundReceipt }) {
-  const sum = receiptAmounts(receipt.lines);
-  return (
-    <Typography.Text strong aria-label={text.totals}>
-      {receipt.lines.length} 行 · {sum.packages} 包 · {tonnes(sum.grams)} 吨
-    </Typography.Text>
   );
 }
