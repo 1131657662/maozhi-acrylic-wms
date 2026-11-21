@@ -1,28 +1,35 @@
-import type { InboundReceipt } from '@wms/contracts';
+import type { DateCorrectionHistory, InboundReceipt } from '@wms/contracts';
 import { CorrectionDetailActions } from '../corrections/detail-actions';
 import { CorrectionSummaryPanel } from '../corrections/summary';
 import { DateCorrectionPanel } from '../date-corrections/panel';
-import { DateHistory } from '../date-corrections/history';
 import { LifecyclePanel } from '../document-lifecycle/panel';
 import { detailCopy as text } from './detail-copy';
 import { ReceiptInformation } from './detail-information';
 import { ReceiptAudit } from './receipt-audit';
+
+function changesLabel(receipt: InboundReceipt, history?: DateCorrectionHistory) {
+  const labels: string[] = [];
+  if (!receipt.corrections) labels.push(text.missingQuantities);
+  else if (receipt.corrections.records.length) labels.push(text.quantityChanges);
+  if (!history) labels.push(text.dateUnavailable);
+  else if (history.records.length) labels.push(text.dateChanges);
+  return labels.join('、') || text.noChanges;
+}
 function Changes({ receipt: r }: { receipt: InboundReceipt }) {
   return (
     <DateCorrectionPanel
       target={{ kind: 'inbound', id: r.id }}
       readOnly={r.postingState !== 'confirmed'}
-      renderHistory={(history, action) => (
+      renderHistory={(history, dateContent) => (
         <details>
           <summary>
             {text.changes}
-            {!history.records.length && !r.corrections?.records.length && ' · ' + text.noChanges}
+            {' · ' + changesLabel(r, history)}
           </summary>
           {r.corrections && (
             <CorrectionSummaryPanel inline summary={r.corrections} number={r.receiptNo} createdAt={r.createdAt} />
           )}
-          <DateHistory data={history} />
-          {action}
+          {dateContent}
         </details>
       )}
     />
@@ -64,8 +71,10 @@ export function ReceiptSections({ receipt }: { receipt: InboundReceipt }) {
   return (
     <div className="object-sections">
       <Actions receipt={receipt} />
-      {receipt.postingState !== 'legacy' && <Changes receipt={receipt} />}
-      <ReceiptInformation receipt={receipt} />
+      <div className="receipt-lookups">
+        {receipt.postingState !== 'legacy' && <Changes receipt={receipt} />}
+        <ReceiptInformation receipt={receipt} />
+      </div>
       <ReceiptAudit key={receipt.postingState} id={receipt.id} />
     </div>
   );

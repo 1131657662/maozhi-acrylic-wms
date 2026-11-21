@@ -119,6 +119,21 @@
 .object-sections > * {
   min-width: 0;
 }
+.object-sections > .receipt-lookups {
+  padding-block: 0;
+}
+.receipt-lookups > * + * {
+  border-top: 1px solid var(--wms-color-border);
+}
+.receipt-lookups summary {
+  padding-block: var(--wms-space-8);
+}
+.receipt-lookups details[open] {
+  padding-bottom: var(--wms-space-8);
+}
+.object-facts dl:last-child {
+  grid-template-columns: max-content repeat(2, minmax(0, 1fr));
+}
 .object-sections h2,
 .object-main h2 {
   margin: 0 0 var(--wms-space-8);

@@ -19,7 +19,7 @@ export function DateCorrectionPanel({
   target: CorrectionTarget;
   readOnly?: boolean;
   collapseEmpty?: boolean;
-  renderHistory?: (data: DateCorrectionHistory, action: ReactNode) => ReactNode;
+  renderHistory?: (data: DateCorrectionHistory | undefined, content: ReactNode) => ReactNode;
 }) {
   const client = useQueryClient(),
     query = useQuery(dateCorrectionKeys.history(target.kind, target.id));
@@ -37,19 +37,22 @@ export function DateCorrectionPanel({
       setOpening(false);
     }
   }
-  if (query.isLoading)
-    return (
-      <div role="status" aria-label={text.loading}>
-        <Skeleton active />
-      </div>
-    );
-  if (query.error || !query.data)
-    return (
-      <RequestError
-        type="error"
-        error={query.error}
-        action={<Button onClick={() => void query.refetch()}>{text.retry}</Button>}
-      />
+  const feedback = query.isLoading ? (
+    <div role="status" aria-label={text.loading}>
+      <Skeleton active />
+    </div>
+  ) : query.error || !query.data ? (
+    <RequestError
+      type="error"
+      error={query.error}
+      action={<Button onClick={() => void query.refetch()}>{text.retry}</Button>}
+    />
+  ) : null;
+  if (feedback || !query.data)
+    return renderHistory ? (
+      <div data-testid="date-correction-panel">{renderHistory(undefined, feedback)}</div>
+    ) : (
+      feedback
     );
   const action = !readOnly && query.data.allowed && (
     <Dropdown trigger={['click']} menu={{ items: [{ key: 'date', label: text.edit, onClick: () => void open() }] }}>
@@ -64,11 +67,14 @@ export function DateCorrectionPanel({
       <div data-testid="date-correction-panel">
         {renderHistory(
           query.data,
-          !readOnly && query.data.allowed && (
-            <Button size="small" loading={opening} onClick={() => void open()}>
-              {text.edit}
-            </Button>
-          ),
+          <>
+            <DateHistory data={query.data} />
+            {!readOnly && query.data.allowed && (
+              <Button size="small" loading={opening} onClick={() => void open()}>
+                {text.edit}
+              </Button>
+            )}
+          </>,
         )}
         {drawer}
       </div>
