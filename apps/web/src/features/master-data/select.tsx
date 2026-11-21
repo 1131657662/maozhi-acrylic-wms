@@ -1,7 +1,6 @@
 import { RequestError } from '../../components/RequestError';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { RefSelectProps } from 'antd/es/select';
-import './select-popup.css';
 import { Button, Select, Tooltip, Typography } from 'antd';
 import type { MasterCatalog } from '@wms/contracts';
 import { MasterLabel } from './master-label';
@@ -11,7 +10,7 @@ import { ItemEditor } from './item-editor';
 import { masterCopy as t, masterSearchCopy as searchText, MASTER_OPTION_HEIGHT } from './copy';
 import { SearchFeedback } from './search-feedback';
 import { SelectFooter } from './select-footer';
-import { MasterOptionLabel } from './option-label';
+import { focusOptionCopy, MasterOptionLabel } from './option-label';
 
 interface Props {
   catalog: MasterCatalog;
@@ -41,13 +40,12 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
     if (!open && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) setBrowse(true);
     const input = event.target;
     if (!open || !panel.current || panel.current.inert || !(input instanceof HTMLInputElement)) return;
-    let action: HTMLButtonElement | null = null;
     if (event.key === 'F2') {
-      const option = document.getElementById(input.getAttribute('aria-activedescendant') ?? '');
-      if (option && panel.current.contains(option)) action = option.querySelector('.master-select-code button');
-    } else if (event.key === 'Tab' && !event.shiftKey) {
-      action = panel.current.querySelector('button:not([tabindex="-1"]):not(:disabled)');
+      focusOptionCopy(event);
+      return;
     }
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    const action = panel.current.querySelector<HTMLButtonElement>('button:not([tabindex="-1"]):not(:disabled)');
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
@@ -93,7 +91,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
           options={options}
           optionRender={(option) => {
             const item = rows.get(String(option.value));
-            return item ? <MasterOptionLabel item={item} /> : option.label;
+            return item ? <MasterOptionLabel name={item.name} code={item.code} model={catalog === 'categories' ? null : item.model} /> : option.label;
           }}
           labelRender={(option) => {
             const item = rows.get(String(option.value));
