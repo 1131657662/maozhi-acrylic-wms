@@ -48,13 +48,15 @@ for (const item of pages) {
     await table.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
     const selectedLabel = item.kind === 'inbound' ? '已选 1 条' : '已选择 1 条；变更筛选将清空选择';
     await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
-    if (item.kind === 'inbound') {
-      await table.evaluate((root) => {
-        const left = root.querySelector('th[data-column-key="receiptNo"]')!.getBoundingClientRect().right;
+    if (item.kind === 'inbound' || item.kind === 'outbound') {
+      await table.evaluate((root, kind) => {
+        const left = root
+          .querySelector(kind === 'inbound' ? 'th[data-column-key="receiptNo"]' : 'th[data-column-key="orderNo"]')!
+          .getBoundingClientRect().right;
         const right = root.querySelector('th[data-column-key="status"]')!.getBoundingClientRect().left;
         const date = root.querySelector('th[data-column-key="createdAt"]')!.getBoundingClientRect();
         root.querySelector('.ant-table-body')!.scrollBy({ left: date.left + date.width / 2 - (left + right) / 2 });
-      });
+      }, item.kind);
     }
     const sorted = page.waitForResponse((res) => res.url().includes('/api/v1/web/lists/' + item.kind + '?'));
     await table.getByRole('columnheader', { name: item.sort, exact: true }).click();
@@ -72,6 +74,7 @@ for (const item of pages) {
         : item.field === 'keyword'
           ? page.getByRole('searchbox', { name: item.label })
           : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
+    if (item.kind === 'outbound') await page.getByRole('button', { name: /^筛选（/ }).click();
     await input.fill('NO-MATCH');
     await input.press('Enter');
     await expect(

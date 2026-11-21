@@ -9,15 +9,19 @@ export function documentNumber<Row extends { id: Key }>(name: ExportKind, row: R
 
 export function isEligible<Row>(name: ExportKind, row: Row): boolean {
   if (name === 'inbound') return (row as { postingState?: string }).postingState === 'confirmed';
-  if (name === 'outbound') return (row as { status?: string }).status === 'confirmed';
+  if (name === 'outbound') {
+    const order = row as { status?: string; historyReadOnly?: boolean };
+    return order.status === 'confirmed' && !order.historyReadOnly;
+  }
   return false;
 }
 
 export function exclusionReason<Row>(name: ExportKind, row: Row): string {
   const { status, postingState } = row as { status?: string; postingState?: string };
   const state = name === 'inbound' ? postingState : status;
+  if (name === 'outbound' && (row as { historyReadOnly?: boolean }).historyReadOnly) return batchText.history;
   if (state === 'legacy' || ['audited', 'submit'].includes(status ?? '')) return batchText.history;
-  if (state === 'reversed') return batchText.reversed;
+  if (state === 'reversed' || (name === 'outbound' && state === 'cancelled')) return batchText.reversed;
   if (state === 'voided') return batchText.voided;
   if (state === 'pending' || state === 'open' || state === 'frozen') return batchText.pending;
   return batchText.unsupported;

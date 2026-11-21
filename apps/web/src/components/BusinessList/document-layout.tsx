@@ -1,7 +1,8 @@
-import { PageShell } from '../../components/ui';
-import type { BusinessListLayoutProps } from '../../components/BusinessList/layout';
+import './document-toolbar.css';
+import { PageShell } from '../ui';
+import type { BusinessListLayoutProps } from './layout';
 
-export function InboundListLayout({
+export function DocumentListLayout({
   title,
   icon,
   description,
@@ -12,7 +13,7 @@ export function InboundListLayout({
 }: BusinessListLayoutProps) {
   return (
     <PageShell title={title} icon={icon} description={description} actions={actions}>
-      <div className="business-list inbound-list-layout">
+      <div className="business-list document-list-layout">
         {filters}
         {beforeResults}
         {results}

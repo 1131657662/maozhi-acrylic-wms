@@ -1,7 +1,7 @@
 import { DateCorrectionPanel } from '../date-corrections/panel';
 import { ExportOutlined } from '@ant-design/icons';
 import { documentExtraCopy } from '@wms/contracts';
-import { Link, useParams } from '@umijs/max';
+import { Link, useLocation, useParams } from '@umijs/max';
 import { Alert, Button, Card, Skeleton, Space, Tag, theme } from 'antd';
 import { ProDescriptions } from '@ant-design/pro-components';
 import { billTypeText, snapshotText } from '@wms/contracts';
@@ -15,9 +15,10 @@ import { LifecyclePanel } from '../document-lifecycle/panel';
 import { CorrectionSummaryPanel } from '../corrections/summary';
 import { CorrectionDetailActions } from '../corrections/detail-actions';
 import { ObjectAuditTimeline } from '../audit/events';
-import { shipmentCopy } from './shipment-copy';
+import { outboundListCopy, receiptAnchor } from './list-copy';
 
 export function OrderDetail() {
+  const { hash } = useLocation();
   const { token } = theme.useToken();
   const { id = '' } = useParams();
   const { data: order, isLoading: isLoadingOrder, error: orderError, refetch: reloadOrder } = useOrder(id);
@@ -30,8 +31,9 @@ export function OrderDetail() {
         action={<Button onClick={() => void reloadOrder()}>重试</Button>}
       />
     );
+  const readOnly = order.historyReadOnly || hash === `#${receiptAnchor}`;
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: token.marginMD }}>
+    <section id={receiptAnchor} style={{ display: 'flex', flexDirection: 'column', gap: token.marginMD }}>
       <ListBackLink fallback="/outbound">← 返回出库列表</ListBackLink>
       <div className="page-title">
         <div>
@@ -42,18 +44,13 @@ export function OrderDetail() {
           </h1>
         </div>
         <Space>
-          {order.status === 'open' && (
+          {!readOnly && order.status === 'open' && (
             <Link to={`/outbound/${order.id}/edit`}>
               <Button>编辑计划</Button>
             </Link>
           )}
-          {order.status === 'open' ? (
-            <Tag color="processing" data-testid="status-tag">
-              {shipmentCopy.plannedStatus}
-            </Tag>
-          ) : (
-            <StatusTag status={order.status} />
-          )}
+          <StatusTag status={order.status} />
+          {readOnly && <Tag>{order.historyReadOnly ? outboundListCopy.historyReceipt : outboundListCopy.readOnlyReceipt}</Tag>}
         </Space>
       </div>
       <StatusNotice status={order.status} kind="outbound" />
@@ -73,26 +70,29 @@ export function OrderDetail() {
             { title: '电话', render: () => snapshotText(order.shipToPhone) },
             { title: '地址', render: () => snapshotText(order.shipToAddress) },
 
+            { title: outboundListCopy.createdBy, render: () => order.createdBy ?? outboundListCopy.missing },
             { title: '建单时间', dataIndex: 'createdAt', render: () => formatTime(order.createdAt) },
             { title: '业务日期', render: () => order.effectiveBusinessDate ?? '未记录' },
           ]}
         />
       </Card>
-      <Confirm key={order.id} order={order} />
+      <Confirm key={order.id} order={order} readOnly={readOnly} />
       <Facts order={order} />
       {order.corrections && (
         <CorrectionSummaryPanel summary={order.corrections} number={order.orderNo} createdAt={order.createdAt} />
       )}
-      <DateCorrectionPanel target={{ kind: 'outbound', id: order.id }} />
-      <LifecyclePanel kind="outbound" id={order.id} />
+      <DateCorrectionPanel readOnly={readOnly} target={{ kind: 'outbound', id: order.id }} />
+      <LifecyclePanel readOnly={readOnly} kind="outbound" id={order.id} />
       <ObjectAuditTimeline kind="outbound" id={order.id} />
-      <CorrectionDetailActions
-        primary={order.status !== 'partially_shipped'}
-        kind="outbound"
-        id={order.id}
-        number={order.orderNo}
-        allowed={order.corrections?.allowed ?? false}
-      />
+      {!readOnly && (
+        <CorrectionDetailActions
+          primary={order.status !== 'partially_shipped'}
+          kind="outbound"
+          id={order.id}
+          number={order.orderNo}
+          allowed={order.corrections?.allowed ?? false}
+        />
+      )}
     </section>
   );
 }

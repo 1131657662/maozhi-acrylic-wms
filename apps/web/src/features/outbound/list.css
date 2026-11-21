@@ -1,0 +1,15 @@
+.business-list [data-testid='outbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td.ant-table-cell {
+  height: calc(2 * var(--wms-line-height-body));
+  padding-block: 0;
+  white-space: nowrap;
+}
+[data-testid='outbound-table-shell'] td:is([data-export-field='status'], :last-child) {
+  padding-inline: var(--wms-space-4);
+}
+[data-testid='outbound-table-shell'] td[data-export-field='orderNo'],
+.outbound-quantity { font-variant-numeric: tabular-nums; }
+.outbound-quantity { display: grid; line-height: var(--wms-line-height-auxiliary); }
+.outbound-quantity > span { overflow: hidden; text-overflow: ellipsis; }
+
+.outbound-number { display: flex; align-items: center; gap: var(--wms-space-4); min-width: 0; }
+.outbound-number > a { overflow: hidden; text-overflow: ellipsis; }

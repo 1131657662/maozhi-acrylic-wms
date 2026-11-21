@@ -53,9 +53,13 @@ async function verifyDrawer(page: Page, kind: string, width: number) {
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
   await expect(page).toHaveURL(/productCodes=WL-P000130/);
   await expect(page.getByTestId(kind + '-list').locator('tbody tr[data-row-key]')).toHaveCount(1);
-  await expect(page.getByText('商品编码：WL-P000130', { exact: true })).toBeVisible();
+  await trigger.click();
+  await expect(drawer.getByText('商品编码：WL-P000130', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.reload();
-  await expect(page.getByText('商品编码：WL-P000130', { exact: true })).toBeVisible();
+  await trigger.click();
+  await expect(drawer.getByText('商品编码：WL-P000130', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   return shot;
 }
 

@@ -30,6 +30,7 @@ const states = new Map([
   ['voided', { text: '已作废（未入账）', color: 'default' }],
 ]);
 export function knownStatus(status: string | null, kind: 'inbound' | 'outbound') {
+  if (kind === 'outbound' && status === 'open') return { text: '计划中', color: 'processing' };
   if (kind === 'inbound' && status === 'pending') return { text: '待入库确认', color: 'warning' };
   return status === null ? undefined : states.get(status);
 }
@@ -104,6 +105,9 @@ export const listFields: Record<ExportKind, ListField[]> = {
     f('plannedWeightGrams', '计划重量（吨）', 'tonnes', 20),
     f('actualPackages', '实发包数', 'integer', 14),
     f('actualWeightGrams', '实发重量（吨）', 'tonnes', 20),
+    f('remainingPackages', '待发包数', 'integer', 14),
+    f('remainingWeightGrams', '待发重量（吨）', 'tonnes', 20),
+    f('createdBy', '建单人'),
     f('status', '状态', 'text', 30),
     f('customerName', '客户'),
     ...[f('shipToName', '收货人'), f('shipToPhone', '收货电话'), f('shipToAddress', '收货地址')].map((field) => ({
@@ -144,6 +148,9 @@ export function matchedLineFields(kind: 'inbound' | 'outbound'): ListField[] {
 }
 export function listCellText(kind: ExportKind, field: ListField, row: Record<string, unknown>): string {
   const value = row[field.key];
+  if (kind === 'outbound' && field.key === 'createdBy') return value ? String(value) : '未记录';
+  if (kind === 'outbound' && field.key === 'status' && row.historyReadOnly && !['audited', 'submit'].includes(String(value)))
+    return statusText(String(value), 'outbound') + '（历史只读）';
   if (kind === 'stock' && ['pending', 'available'].includes(field.key)) {
     const quantity = webStockQuantitySchema.parse(value);
     return `${quantity.packages} ${stockBalanceCopy.packages} / ${(quantity.weightGrams / 1_000_000).toFixed(4)} ${stockBalanceCopy.tonnes}`;

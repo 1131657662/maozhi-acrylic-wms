@@ -88,6 +88,7 @@ test('1280 布局、空态和退出登录', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page);
   await page.screenshot({ path: '.local/evidence/web-list-1280.png', fullPage: true });
+  await page.getByRole('button', {name: /^筛选（/}).click();
   await page.getByRole('searchbox', { name: '搜索出库单' }).fill('NO-MATCH');
   await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();

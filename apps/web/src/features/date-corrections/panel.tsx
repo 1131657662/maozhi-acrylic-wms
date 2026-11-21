@@ -9,7 +9,7 @@ import { DateHistory } from './history';
 import { DateCorrectionDrawer } from './drawer';
 import { dateCorrectionCopy as text } from './copy';
 
-export function DateCorrectionPanel({ target }: { target: CorrectionTarget }) {
+export function DateCorrectionPanel({ target, readOnly = false }: { target: CorrectionTarget; readOnly?: boolean }) {
   const client = useQueryClient(),
     query = useQuery(dateCorrectionKeys.history(target.kind, target.id));
   const [snapshot, setSnapshot] = useState<DateCorrectionHistory | null>(null);
@@ -45,6 +45,7 @@ export function DateCorrectionPanel({ target }: { target: CorrectionTarget }) {
       title={text.title}
       data-testid="date-correction-panel"
       extra={
+        !readOnly &&
         query.data.allowed && (
           <Dropdown
             trigger={['click']}

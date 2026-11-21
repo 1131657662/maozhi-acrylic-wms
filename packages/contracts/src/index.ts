@@ -120,6 +120,10 @@ export const detailSchema = orderSchema.extend({
   facts: z.array(factSchema),
   digest: z.string(),
 });
+export const webOutboundDetailSchema = detailSchema.extend({
+  historyReadOnly: z.boolean(),
+  createdBy: z.string().nullable(),
+});
 export const listSchema = z.object({
   items: z.array(orderSchema),
   total: z.number().int(),

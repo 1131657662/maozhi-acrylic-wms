@@ -1,32 +1,47 @@
 import type { Database } from '../../db/mysql.ts';
 import { originalActualSql } from '../outbound/original-actual.ts';
 
-// Before migration 016, confirmed documents used immutable scan facts as their actual quantities.
-// An existing shipment always takes precedence, including an explicit zero quantity.
-const original = originalActualSql({ orderId: 'o.id' });
-export const actualPackagesSql = `(COALESCE(${original.packages},
-  CASE WHEN o.status IN ('confirmed','cancelled') THEN
-    (SELECT COUNT(*) FROM scan_facts f JOIN scan_fact_context c ON c.fact_id=f.id
-      JOIN outbound_lines l ON l.id=c.outbound_line_id AND l.source_del_flag=0 WHERE f.plan_id=o.id)
-  ELSE 0 END) + COALESCE((SELECT SUM(cl.packages_delta) FROM document_corrections c
-    JOIN document_correction_lines cl ON cl.correction_id=c.id
-    WHERE c.outbound_order_id=o.id AND c.offset_operation_id IS NULL),0))`;
-export const actualGramsSql = `(COALESCE(${original.grams},
-  CASE WHEN o.status IN ('confirmed','cancelled') THEN
-    (SELECT COALESCE(SUM(f.weight_tonnes)*1000000,0) FROM scan_facts f
-      JOIN scan_fact_context c ON c.fact_id=f.id
-      JOIN outbound_lines l ON l.id=c.outbound_line_id AND l.source_del_flag=0 WHERE f.plan_id=o.id)
-  ELSE 0 END) + COALESCE((SELECT SUM(cl.tonnes_delta)*1000000 FROM document_corrections c
-    JOIN document_correction_lines cl ON cl.correction_id=c.id
-    WHERE c.outbound_order_id=o.id AND c.offset_operation_id IS NULL),0))`;
+const original = originalActualSql({ orderId: 'l.order_id', lineId: 'l.id', productCode: 'l.product_code' });
+
+function effectiveLineSql(unit: 'packages' | 'grams') {
+  const scan = unit === 'packages' ? 'COUNT(*)' : 'SUM(f.weight_tonnes)*1000000';
+  const delta = unit === 'packages' ? 'cl.packages_delta' : 'cl.tonnes_delta*1000000';
+  // Only pre-shipment confirmations can fall back to the immutable, active scan evidence.
+  return `COALESCE(${original[unit]}, CASE WHEN o.status IN ('confirmed','cancelled') THEN
+    (SELECT ${scan} FROM scan_fact_context ctx JOIN scan_facts f ON f.id=ctx.fact_id
+      WHERE ctx.outbound_line_id=l.id AND f.plan_id=l.order_id AND f.revoked_at IS NULL) END, 0)
+    + COALESCE((SELECT SUM(${delta}) FROM document_correction_lines cl
+      JOIN document_corrections c ON c.id=cl.correction_id WHERE cl.outbound_line_id=l.id
+      AND c.outbound_order_id=l.order_id AND c.offset_operation_id IS NULL),0)`;
+}
+
+const packages = effectiveLineSql('packages');
+const grams = effectiveLineSql('grams');
+const orderTotal = (amount: string) =>
+  `(SELECT COALESCE(SUM(${amount}),0) FROM outbound_lines l WHERE l.order_id=o.id AND l.source_del_flag=0)`;
+export const actualPackagesSql = orderTotal(packages);
+export const actualGramsSql = orderTotal(grams);
 
 export async function outboundActuals(db: Database, ids: string[]) {
   const rows = await db.all(
-    `SELECT o.id,${actualPackagesSql} AS packages,${actualGramsSql} AS grams
-    FROM outbound_orders o WHERE o.id IN (${ids.map(() => '?').join(',')})`,
+    `SELECT id, SUM(packages) AS packages, SUM(grams) AS grams,
+       SUM(GREATEST(0,plannedPackages-packages)) AS remainingPackages,
+       SUM(GREATEST(0,plannedGrams-grams)) AS remainingGrams
+     FROM (SELECT l.order_id AS id, l.planned_packages AS plannedPackages,
+       l.planned_weight_tonnes*1000000 AS plannedGrams, ${packages} AS packages, ${grams} AS grams
+       FROM outbound_lines l JOIN outbound_orders o ON o.id=l.order_id
+       WHERE l.source_del_flag=0 AND l.order_id IN (${ids.map(() => '?').join(',')})) quantities GROUP BY id`,
     ids,
   );
   return new Map(
-    rows.map((row) => [String(row.id), { packages: Number(row.packages), weightGrams: Number(row.grams) }]),
+    rows.map((row) => [
+      String(row.id),
+      {
+        packages: Number(row.packages),
+        weightGrams: Number(row.grams),
+        remainingPackages: Number(row.remainingPackages),
+        remainingWeightGrams: Number(row.remainingGrams),
+      },
+    ]),
   );
 }

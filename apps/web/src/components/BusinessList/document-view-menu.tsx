@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { Button, Dropdown, Input, Modal, type MenuProps } from 'antd';
 import { DownOutlined } from '@ant-design/icons';
-import type { ColumnStates } from '../../components/BusinessList/column-settings';
-import type { ListState } from '../../components/BusinessList/use-list-state';
-import type { useListViews } from '../../components/BusinessList/use-list-views';
+import type { ColumnStates } from './column-settings';
+import type { ListState } from './use-list-state';
+import type { useListViews } from './use-list-views';
 import { viewCopy as text } from './view-copy';
 
 type Model = ReturnType<typeof useListViews>;
@@ -24,7 +24,7 @@ function viewItems(model: Model, custom: boolean): MenuProps['items'] {
   ];
 }
 
-export function InboundViewMenu({ model, state }: { model: Model; state: ListState }) {
+export function DocumentViewMenu({ model, state, scope = text.scope }: { model: Model; state: ListState; scope?: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const previousColumns = useRef<ColumnStates | null>(null);
   const [selected, select] = useState<string>();
@@ -113,7 +113,7 @@ export function InboundViewMenu({ model, state }: { model: Model; state: ListSta
             }
           }}
         >
-          <span className="inbound-view-name">{current?.name ?? text.default}</span>
+          <span className="document-view-name">{current?.name ?? text.default}</span>
           <DownOutlined />
         </Button>
       </Dropdown>
@@ -132,7 +132,7 @@ export function InboundViewMenu({ model, state }: { model: Model; state: ListSta
           current?.name
         ) : (
           <>
-            <p>{text.scope}</p>
+            <p>{scope}</p>
             <Input
               aria-label={text.name}
               autoFocus

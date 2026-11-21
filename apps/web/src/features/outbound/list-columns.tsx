@@ -1,3 +1,4 @@
+import { Tag } from 'antd';
 import { dateCorrectionCopy as dateText, DATE_CORRECTION_UI } from '../date-corrections/copy';
 import { documentExtraCopy } from '@wms/contracts';
 import type { ProColumns } from '@ant-design/pro-components';
@@ -5,9 +6,35 @@ import { billTypeText, tonnes, type WebOutboundRow } from '@wms/contracts';
 import { StatusTag } from '../../components/StatusTag';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
-import { CorrectionRowActions } from '../corrections/row-actions';
+import { OutboundRowActions } from './list-actions';
+import { outboundListCopy as text } from './list-copy';
+import { outboundDetailPath } from './list-route';
+import { QuantitySortMenu } from './quantity-sort-menu';
 import { matchedSummary } from '../../components/BusinessList/matched-lines';
 import { COLUMN_WIDTH } from '../../components/BusinessList/column-settings';
+
+type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
+type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
+function quantityColumn(label: string, packages: PackageField, weight: WeightField): ProColumns<WebOutboundRow> {
+  return {
+    title: label,
+    dataIndex: packages,
+    width: 100,
+    align: 'right',
+    ...(packages !== 'remainingPackages'
+      ? {
+          title: (_column, type) =>
+            type === 'table' ? <QuantitySortMenu label={label} packages={packages} weight={weight} /> : label,
+        }
+      : {}),
+    render: (_, row) => (
+      <span className="outbound-quantity">
+        <span>{row[packages]} 包</span>
+        <span>{tonnes(row[weight])} 吨</span>
+      </span>
+    ),
+  };
+}
 
 export const outboundColumns: ProColumns<WebOutboundRow>[] = [
   {
@@ -17,8 +44,18 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     fixed: 'left',
     sorter: true,
     disable: { checkbox: true },
-    render: (_, row) => <ListDetailLink to={'/outbound/' + row.id}>{row.orderNo}</ListDetailLink>,
+    render: (_, row) => (
+      <span className="outbound-number">
+        <ListDetailLink to={outboundDetailPath(row)}>{row.orderNo}</ListDetailLink>
+        {row.historyReadOnly && !['audited', 'submit'].includes(row.status) && <Tag>{text.history}</Tag>}
+      </span>
+    ),
   },
+  { title: text.customer, dataIndex: 'customerName', width: 120, ellipsis: { showTitle: false }, sorter: true },
+  quantityColumn(text.planned, 'plannedPackages', 'plannedWeightGrams'),
+  quantityColumn(text.shipped, 'actualPackages', 'actualWeightGrams'),
+  quantityColumn(text.remaining, 'remainingPackages', 'remainingWeightGrams'),
+  { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
   {
     title: dateText.title,
     dataIndex: 'effectiveBusinessDate',
@@ -39,28 +76,10 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     hideInSetting: true,
     render: (_, row) => <span data-testid="matched-summary">{matchedSummary(row.matchedLines)}</span>,
   },
-  { title: '计划包数', dataIndex: 'plannedPackages', sorter: true, width: 100, align: 'right' },
-  {
-    title: '计划重量（吨）',
-    dataIndex: 'plannedWeightGrams',
-    sorter: true,
-    width: 140,
-    align: 'right',
-    render: (_, row) => tonnes(row.plannedWeightGrams),
-  },
-  { title: '实发包数', dataIndex: 'actualPackages', sorter: true, width: 110, align: 'right' },
-  {
-    title: '实发重量（吨）',
-    dataIndex: 'actualWeightGrams',
-    sorter: true,
-    width: 150,
-    align: 'right',
-    render: (_, row) => tonnes(row.actualWeightGrams),
-  },
   {
     title: '状态',
     dataIndex: 'status',
-    width: COLUMN_WIDTH.status,
+    width: 112,
     minWidth: COLUMN_WIDTH.statusMin,
     fixed: 'right',
     ellipsis: false,
@@ -68,8 +87,6 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     render: (_, row) => <StatusTag status={row.status} />,
   },
-  { title: '客户', dataIndex: 'customerName', width: 180, ellipsis: { showTitle: false }, sorter: true },
-  { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
   { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
   {
     title: '建单时间',
@@ -78,15 +95,14 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
     sorter: true,
     render: (_, row) => formatTime(row.createdAt),
   },
+  { title: text.createdBy, dataIndex: 'createdBy', width: 120 },
   {
     title: '操作',
     valueType: 'option',
     key: 'action',
-    width: 180,
+    width: 120,
     fixed: 'right',
     disable: { checkbox: true },
-    render: (_, row) => (
-      <CorrectionRowActions kind="outbound" id={row.id} number={row.orderNo} eligible={row.status === 'confirmed'} />
-    ),
+    render: (_, row) => <OutboundRowActions row={row} />,
   },
 ];

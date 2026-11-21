@@ -2,6 +2,12 @@ import type { Key } from 'react';
 import type { ListTableProps } from './table-types';
 import { ExportPanel } from '../../features/web-exports/panel';
 
+const outboundWeightFields: Record<string, string> = {
+  plannedPackages: 'plannedWeightGrams',
+  actualPackages: 'actualWeightGrams',
+  remainingPackages: 'remainingWeightGrams',
+};
+
 export function ListExportPanel<Row extends { id: Key }>({
   data,
   state,
@@ -19,7 +25,12 @@ export function ListExportPanel<Row extends { id: Key }>({
         context={{
           kind: name,
           query: state.params,
-          columns: columnPrefs.visible,
+          columns:
+            name === 'outbound'
+              ? columnPrefs.visible.flatMap((key) => {
+                  return outboundWeightFields[key] ? [key, outboundWeightFields[key]!] : [key];
+                })
+              : columnPrefs.visible,
           viewToken: data.viewToken ?? '',
           selected: selection.keys.map((id) => ({ id: String(id), token: selection.tokens[String(id)] ?? '' })),
           total: data.total,

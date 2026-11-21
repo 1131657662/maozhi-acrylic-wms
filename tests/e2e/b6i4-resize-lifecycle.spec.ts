@@ -35,12 +35,10 @@ for (const kind of ['inbound', 'outbound'] as const) {
     expect((await columnMetrics(page, kind)).widths[key]).toBe(320);
     await page.getByTestId(`resize-${key}`).press('ArrowRight');
     expect((await columnMetrics(page, kind)).widths[key]).toBe(330);
-    if (kind === 'inbound') {
-      await page.getByRole('button', { name: '默认视图' }).click();
-      await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
-    }
+    await page.getByRole('button', { name: '默认视图' }).click();
+    await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
     await page.getByRole('textbox', { name: '视图名称' }).fill('拖宽后视图');
-    await page.getByRole('button', { name: kind === 'inbound' ? /确\s*定/ : '保存视图' }).click();
+    await page.getByRole('button', { name: /确\s*定/ }).click();
     const viewKey = `b6b-list-views:owner:${kind}:v${WEB_LIST_VIEW_SCHEMA_VERSION}`;
     expect(
       await page.evaluate(({ viewKey, key }) => JSON.parse(localStorage.getItem(viewKey)!)[0].columns[key].width, {
@@ -50,19 +48,8 @@ for (const kind of ['inbound', 'outbound'] as const) {
     ).toBe(330);
     await resetColumns(page, kind, true);
     expect((await columnMetrics(page, kind)).widths[key]).toBe(220);
-    if (kind === 'inbound') {
-      await page.getByRole('button', { name: '拖宽后视图' }).click();
-      await page.getByRole('menuitem', { name: '拖宽后视图' }).click();
-    } else {
-      await page
-        .getByRole('combobox', { name: '已保存视图' })
-        .locator('..')
-        .locator('..')
-        .getByRole('button', { name: '清除' })
-        .click();
-      await page.getByRole('combobox', { name: '已保存视图' }).click();
-      await page.getByTitle('拖宽后视图').last().click();
-    }
+    await page.getByRole('button', { name: '拖宽后视图' }).click();
+    await page.getByRole('menuitem', { name: '拖宽后视图' }).click();
     await expect.poll(async () => (await columnMetrics(page, kind)).widths[key]).toBe(330);
     await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
     expect((await columnMetrics(page, kind)).widths[key]).toBe(330);

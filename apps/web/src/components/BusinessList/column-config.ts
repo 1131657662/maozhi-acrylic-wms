@@ -65,7 +65,8 @@ export function displayColumn<Row>(
 ): ProColumns<Row> {
   const field = listFields[kind].find((f) => f.key === column.dataIndex);
   if (!field) return column;
-  const preserve =
+  const outboundQuantity = kind === 'outbound' && ['plannedPackages', 'actualPackages', 'remainingPackages'].includes(field.key);
+  const preserve = outboundQuantity ||
     (kind === 'inbound' && field.key === 'postingState') ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||
@@ -74,7 +75,7 @@ export function displayColumn<Row>(
   return {
     ...column,
     hideInTable: false,
-    title: field.label,
+    title: outboundQuantity ? column.title : field.label,
     ellipsis: column.ellipsis === false ? false : { showTitle: false },
     onCell: (row, index) =>
       ({ ...column.onCell?.(row, index), 'data-export-field': field.key }) as HTMLAttributes<HTMLElement>,

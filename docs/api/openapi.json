@@ -22285,7 +22285,162 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_b2a00ce9187a59fc"
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "$ref": "#/components/schemas/S_b4685c29266fd612"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "actualPackages": {
+                          "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                        },
+                        "actualWeightGrams": {
+                          "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                        },
+                        "billType": {
+                          "$ref": "#/components/schemas/S_84416bdec6dc8082"
+                        },
+                        "businessDate": {
+                          "$ref": "#/components/schemas/S_159887cb35a9898b"
+                        },
+                        "contactId": {
+                          "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
+                        },
+                        "containerNo": {
+                          "$ref": "#/components/schemas/S_159887cb35a9898b"
+                        },
+                        "corrections": {
+                          "$ref": "#/components/schemas/S_760e547f0d2a912c"
+                        },
+                        "createdAt": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "createdBy": {
+                          "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                        },
+                        "customerCode": {
+                          "$ref": "#/components/schemas/S_8be39a00885cebc9"
+                        },
+                        "customerName": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "digest": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "effectiveBusinessDate": {
+                          "$ref": "#/components/schemas/S_159887cb35a9898b"
+                        },
+                        "facts": {
+                          "$ref": "#/components/schemas/S_c52c8fe06d2e8c09"
+                        },
+                        "historyReadOnly": {
+                          "$ref": "#/components/schemas/S_7cb541e84f226754"
+                        },
+                        "id": {
+                          "$ref": "#/components/schemas/S_8be39a00885cebc9"
+                        },
+                        "lines": {
+                          "$ref": "#/components/schemas/S_c32234c7916979d0"
+                        },
+                        "memo": {
+                          "$ref": "#/components/schemas/S_2ec451924b02dcb8"
+                        },
+                        "orderNo": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "planVersion": {
+                          "$ref": "#/components/schemas/S_614bcf3353ba29cc"
+                        },
+                        "plannedPackages": {
+                          "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                        },
+                        "plannedWeightGrams": {
+                          "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                        },
+                        "revision": {
+                          "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                        },
+                        "scanClosedAt": {
+                          "$ref": "#/components/schemas/S_159887cb35a9898b"
+                        },
+                        "scanPackages": {
+                          "$ref": "#/components/schemas/S_28b5e739e258abe6"
+                        },
+                        "scanWeightGrams": {
+                          "$ref": "#/components/schemas/S_28b5e739e258abe6"
+                        },
+                        "shipToAddress": {
+                          "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                        },
+                        "shipToName": {
+                          "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                        },
+                        "shipToPhone": {
+                          "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/S_6c1ea734b7eea9f4"
+                        },
+                        "vehicleId": {
+                          "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
+                        },
+                        "vehicleNo": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "warehouseCode": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "warehouseName": {
+                          "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "orderNo",
+                        "customerName",
+                        "customerCode",
+                        "warehouseCode",
+                        "billType",
+                        "containerNo",
+                        "vehicleNo",
+                        "memo",
+                        "status",
+                        "scanClosedAt",
+                        "revision",
+                        "planVersion",
+                        "createdAt",
+                        "businessDate",
+                        "effectiveBusinessDate",
+                        "plannedPackages",
+                        "plannedWeightGrams",
+                        "scanPackages",
+                        "scanWeightGrams",
+                        "actualPackages",
+                        "actualWeightGrams",
+                        "corrections",
+                        "lines",
+                        "facts",
+                        "digest"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    },
+                    "traceId": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -22390,7 +22545,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "出库详情与逐包实重",
+        "summary": "出库详情与逐包实重（Web 含建单人与历史标识）",
         "x-client-channel": "any"
       },
       "patch": {
@@ -37414,11 +37569,17 @@
                               "createdAt": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "createdBy": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                              },
                               "customerName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
                               "effectiveBusinessDate": {
                                 "$ref": "#/components/schemas/S_159887cb35a9898b"
+                              },
+                              "historyReadOnly": {
+                                "$ref": "#/components/schemas/S_7cb541e84f226754"
                               },
                               "id": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
@@ -37443,6 +37604,12 @@
                               },
                               "products": {
                                 "$ref": "#/components/schemas/S_6f1049c85b09115d"
+                              },
+                              "remainingPackages": {
+                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                              },
+                              "remainingWeightGrams": {
+                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
                               "shipToAddress": {
                                 "$ref": "#/components/schemas/S_174e29b899b9ef91"
@@ -37481,6 +37648,10 @@
                               "vehicleNo",
                               "status",
                               "createdAt",
+                              "createdBy",
+                              "historyReadOnly",
+                              "remainingPackages",
+                              "remainingWeightGrams",
                               "plannedPackages",
                               "plannedWeightGrams",
                               "actualPackages",

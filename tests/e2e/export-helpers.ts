@@ -11,8 +11,15 @@ export async function screenRows(page: Page, kind: string) {
       (rows, pageKind) =>
         rows.map((row) => ({
           id: row.getAttribute('data-row-key')!,
-          cells: Array.from(row.querySelectorAll<HTMLElement>('td[data-export-field]')).map((cell) => {
+          cells: Array.from(row.querySelectorAll<HTMLElement>('td[data-export-field]')).flatMap((cell) => {
             const key = cell.getAttribute('data-export-field')!;
+            if (pageKind === 'outbound' && cell.querySelector('.outbound-quantity')) {
+              const parts = cell.innerText.trim().split(/\r?\n/);
+              return [
+                { key, text: parts[0]!.replace(/ 包$/, '') },
+                { key: key.replace('Packages', 'WeightGrams'), text: parts[1]!.replace(/ 吨$/, '') },
+              ];
+            }
             // These two cells display package/tonne values on separate lines; XLSX uses a slash.
             const text =
               pageKind === 'inbound' && key === 'receiptNo'

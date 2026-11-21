@@ -25,7 +25,15 @@ function ClosedRecord({ data }: { data: LifecyclePreview }) {
     />
   );
 }
-export function LifecyclePanel({ kind, id }: { kind: LifecycleKind; id: string }) {
+export function LifecyclePanel({
+  kind,
+  id,
+  readOnly = false,
+}: {
+  kind: LifecycleKind;
+  id: string;
+  readOnly?: boolean;
+}) {
   const {
     data: preview,
     isPending: isLoading,
@@ -45,6 +53,7 @@ export function LifecyclePanel({ kind, id }: { kind: LifecycleKind; id: string }
       />
     );
   if (preview.closure) return <ClosedRecord data={preview} />;
+  if (readOnly) return null;
   return (
     <Card title="纠错与终结">
       {preview.blockers.length > 0 ? (

@@ -25,6 +25,7 @@ import {
   listSchema,
   listQuerySchema,
   detailSchema,
+  webOutboundDetailSchema,
   scanRequestSchema,
   revisionSchema,
   shipmentInputSchema,
@@ -215,7 +216,7 @@ export const operations: Operation[] = [
     channel: 'web',
     idempotent: true,
   },
-  { method: 'get', path: '/outbound/{id}', summary: '出库详情与逐包实重', response: detailSchema, channel: 'any' },
+  { method: 'get', path: '/outbound/{id}', summary: '出库详情与逐包实重（Web 含建单人与历史标识）', response: webOutboundDetailSchema.partial({ historyReadOnly: true, createdBy: true }), channel: 'any' },
   {
     method: 'post',
     path: '/outbound/{id}/confirm',
