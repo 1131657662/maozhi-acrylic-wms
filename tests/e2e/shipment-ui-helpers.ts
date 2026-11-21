@@ -21,7 +21,7 @@ export async function shipmentOrder(page: Page, multi = false): Promise<Detail> 
   }
 }
 export async function inputShipment(page: Page, packages: number, tonnes: string): Promise<void> {
-  await page.getByRole('button', { name: '本次发货', exact: true }).click();
+  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill(String(packages));
   await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill(tonnes);
 }

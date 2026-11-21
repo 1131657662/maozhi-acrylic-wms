@@ -54,29 +54,25 @@ test('B5c-3 三次人工发货后短关，保留记录和未发证据', async ({
   await expect(page.getByRole('button', { name: '本次发货', exact: true })).toHaveCount(0);
 });
 
-test('B5c-3 空白按零且全零禁止，溢发由服务端要求逐行原因', async ({ page }) => {
+test('B5c-3 空白按零且全零禁止，逐行填写溢发原因并复核', async ({ page }) => {
   const order = await shipmentOrder(page, true);
   await page.goto(`/outbound/${order.id}`);
   await page.getByRole('button', { name: '本次发货', exact: true }).click();
-  await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
-  await expect(page.getByText('本次没有发货数量', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '确认本次发货', exact: true })).toBeDisabled();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill('101');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill('30.3');
   await expect(page.getByTestId('actual-lines')).toContainText(/\+1 包\s*\+0\.3000 吨（溢发）/);
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('溢发原因必填', { exact: true })).toBeVisible();
+  expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
+  await page.getByRole('textbox', { name: '溢发原因 1' }).fill('客户追加');
+  await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本次：1 行，共 101 包 / 30.3000 吨');
   await expect(dialog).toContainText('+1 包 / +0.3000 吨（溢发）');
-  await expect(dialog.getByRole('textbox', { name: '溢发原因', exact: true })).toHaveCount(1);
-  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
-  await expect(dialog.getByText('溢发原因必填', { exact: true })).toBeVisible();
-  expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
-  await dialog.getByRole('textbox', { name: /溢发原因/ }).fill('客户追加');
-  await expect(dialog.getByText('溢发原因必填', { exact: true })).toHaveCount(0);
-  await page.locator('.ant-notification-notice-close').click();
-  await expect(page.locator('.ant-notification-notice')).toHaveCount(0);
-  await expect(page.getByText('本次没有发货数量', { exact: true })).toHaveCount(0);
+  await expect(dialog).toContainText('溢发原因：客户追加');
   await shipmentDialogScreenshots(page, 'b5c-3-visual-confirm');
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   await expect(dialog).toHaveCount(0);

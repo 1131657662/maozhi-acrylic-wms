@@ -15,14 +15,11 @@ for (const kind of ['inbound', 'outbound'] as const)
       const before = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [doc.productCode]);
       await page.goto(`/${kind}/${doc.id}`);
       const footer = page.getByTestId('document-bottom-actions');
-      await expect(footer.getByRole('button', { name: /打\s*印/ })).toBeDisabled();
-      await footer
-        .getByRole('button', { name: /打\s*印/ })
-        .locator('..')
-        .hover();
-      await expect(page.getByRole('tooltip')).toHaveText(kind === 'inbound' ? '待接入积木报表' : '打印暂不可用');
-      const expectedPrimary = kind === 'inbound' ? 0 : 1;
-      await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(expectedPrimary);
+      const print = page.getByRole('button', { name: kind === 'inbound' ? /打\s*印/ : '打印送货单' });
+      await expect(print).toBeDisabled();
+      await print.locator('..').hover();
+      await expect(page.getByRole('tooltip')).toHaveText('待接入积木报表');
+      await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
       await footer.getByRole('button', { name: '数量更正' }).click();
       const drawer = page.getByRole('dialog', { name: /数量更正/ });
       await expect(drawer.getByText('原单值：1 包 / 0.3025 吨')).toBeVisible();
@@ -96,7 +93,7 @@ for (const kind of ['inbound', 'outbound'] as const)
           cumulativeDelta: detail.corrections.delta,
           latest: detail.corrections.latest,
           originalUnchanged: true,
-          primaryButtons: expectedPrimary,
+          primaryButtons: 0,
           printDisabled: true,
           pageErrors: errors,
         }),
@@ -128,7 +125,9 @@ for (const kind of ['inbound', 'outbound'] as const)
           });
         const before = await box();
         await row.getByRole('checkbox').check();
-        await expect(page.getByText(kind === 'inbound' ? '已选 1 条' : '已选择 1 条；变更筛选将清空选择', { exact: true })).toBeVisible();
+        await expect(
+          page.getByText(kind === 'inbound' ? '已选 1 条' : '已选择 1 条；变更筛选将清空选择', { exact: true }),
+        ).toBeVisible();
         const selected = await box();
         expect(selected).toEqual(before);
         await expect(row.getByRole('button', { name: '数量更正', exact: true })).toHaveCount(0);
