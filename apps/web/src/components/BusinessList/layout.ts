@@ -5,7 +5,7 @@ export interface BusinessListLayoutProps {
   name: ExportKind;
   title: string;
   icon?: ReactNode;
-  description: string;
+  description: ReactNode;
   actions?: ReactNode;
   filters: ReactNode;
   beforeResults?: ReactNode;

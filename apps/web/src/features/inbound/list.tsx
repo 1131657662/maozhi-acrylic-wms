@@ -9,9 +9,11 @@ import { useListState } from '../../components/BusinessList/use-list-state';
 import { webListKeys } from '../web-lists/keys';
 import { inboundColumns } from './list-columns';
 import { inboundListCopy as text } from './list-copy';
+import { InboundPageTotals, useInboundGuidance } from './list-header';
 
 export function InboundList() {
   const state = useListState();
+  const guidance = useInboundGuidance();
   const query = useQuery({ ...webListKeys.inbound(state.params), placeholderData: keepPreviousData });
   return (
     <BusinessList
@@ -24,7 +26,13 @@ export function InboundList() {
         icon: <ImportOutlined />,
         title: '入库记录',
         columns: inboundColumns,
-        description: '按登记时间查询。包数与总吨数独立记录；创建后须明确确认才入账。',
+        description: guidance,
+        tableLabels: {
+          titleSuffix: (
+            <InboundPageTotals rows={query.isFetching || query.isPlaceholderData ? undefined : query.data?.items} />
+          ),
+          selection: text.selection,
+        },
         emptyText: (
           <Empty description={text.empty}>
             <Button onClick={state.reset}>{text.resetFilters}</Button>

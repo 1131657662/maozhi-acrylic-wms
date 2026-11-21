@@ -7,7 +7,8 @@ export interface BusinessListConfig<Row> {
   name: ExportKind;
   title: string;
   icon?: ReactNode;
-  description: string;
+  description: ReactNode;
+  tableLabels?: ListTableLabels;
   extra?: ReactNode;
   columns: ProColumns<Row>[];
   rowHref?: (row: Row) => string | undefined;
@@ -20,4 +21,9 @@ export interface BusinessListConfig<Row> {
   resultCardTitle?: ReactNode;
   layout?: BusinessListLayout;
   chart?: ReactNode;
+}
+
+export interface ListTableLabels {
+  titleSuffix: ReactNode;
+  selection: (count: number) => string;
 }

@@ -106,14 +106,14 @@ test('跨页选择与禁用原因、切换范围及已入账全量 XLSX', async 
     .filter({ has: page.getByRole('link', { name: receiptNo(20) }) })
     .getByRole('checkbox')
     .check();
-  await expect(page.getByText(/已选择 2 条/)).toBeVisible();
+  await expect(page.getByText('已选 2 条', { exact: true })).toBeVisible();
   const reverse = page.getByRole('button', { name: '批量撤销', exact: true });
   await expect(reverse).toBeDisabled();
   await reverse.locator('..').focus();
   await expect(page.getByRole('tooltip')).toHaveText('选中单据均不可撤销');
   await group(page).getByRole('button', { name: '已入账' }).click();
   await total(page, 2);
-  await expect(page.getByText(/已选择 2 条/)).toHaveCount(0);
+  await expect(page.getByText('已选 0 条，切换筛选会清空选中', { exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('page')).toBe('1');
   await page.getByRole('button', { name: /^导\s*出$/ }).click();
   await page.getByRole('radio', { name: '全部筛选结果 · 2 条' }).check();
