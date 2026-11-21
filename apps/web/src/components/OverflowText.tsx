@@ -22,7 +22,7 @@ const ellipsis: CSSProperties = {
 };
 const anchor: CSSProperties = { position: 'absolute', inset: 0, pointerEvents: 'none' };
 type TriggerProps = HTMLAttributes<HTMLElement>;
-type Props = { text: string; children?: ReactNode; link?: ReactElement<TriggerProps> };
+type Props = { text: string; children?: ReactNode; link?: ReactElement<TriggerProps>; tabIndex?: 0 | -1 };
 type Measurement = { text: string; children: ReactNode; width: number; clipped: boolean; element: HTMLElement };
 
 function ActiveHint({
@@ -49,7 +49,7 @@ function ActiveHint({
   );
 }
 
-export const OverflowText = memo(function OverflowText({ text, children, link }: Props) {
+export const OverflowText = memo(function OverflowText({ text, children, link, tabIndex = 0 }: Props) {
   const cache = useRef<Measurement | null>(null);
   const [active, setActive] = useState<Measurement | null>(null);
   const id = useId();
@@ -71,7 +71,7 @@ export const OverflowText = memo(function OverflowText({ text, children, link }:
   const props: TriggerProps = {
     className: 'ellipsis',
     style: ellipsis,
-    tabIndex: 0,
+    tabIndex,
     'aria-describedby': open ? id : undefined,
     onMouseEnter: (event) => show(event.currentTarget),
     onFocus: (event) => show(event.currentTarget),

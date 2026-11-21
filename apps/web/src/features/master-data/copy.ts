@@ -14,6 +14,8 @@ export const masterCopy = {
   legacyCode: '原编码',
   copyCode: '复制编码',
   copiedCode: '编码已复制',
+  copyPlate: '复制车牌',
+  copiedPlate: '车牌已复制',
   model: '型号',
   category: '商品分类',
   packageType: '包装类型',
