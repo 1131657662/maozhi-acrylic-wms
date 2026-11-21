@@ -116,19 +116,6 @@
   white-space: nowrap;
 }
 
-/* The table marks the actual sticky boundaries for both header and body. */
-.inbound-list-layout .ant-table .ant-table-cell-fix::after {
-  box-shadow: none;
-}
-
-.inbound-list-layout .ant-table-fix-start-shadow-show .ant-table-cell-fix-start-shadow-show::after {
-  box-shadow: inset 10px 0 8px -8px var(--wms-color-fill);
-}
-
-.inbound-list-layout .ant-table-fix-start-shadow-show .ant-table-cell-fix-end-shadow-show::after {
-  box-shadow: inset -10px 0 8px -8px var(--wms-color-fill);
-}
-
 .business-list [data-testid='inbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td[data-export-field='postingState'] {
   padding-inline: var(--wms-space-4);
 }
