@@ -1,4 +1,4 @@
-import { ConfigProvider, Table, Typography, theme, type TableColumnsType } from 'antd';
+import { ConfigProvider, Table, theme, type TableColumnsType } from 'antd';
 import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { receiptEditorCopy as editor } from './editor-copy';
 import { detailCopy as text, detailValue } from './detail-copy';
@@ -82,13 +82,5 @@ export function ReceiptLines({ lines }: { lines: Line[] }) {
         />
       </ConfigProvider>
     </section>
-  );
-}
-export function ReceiptTotals({ receipt }: { receipt: InboundReceipt }) {
-  const sum = receiptAmounts(receipt.lines);
-  return (
-    <Typography.Text strong aria-label={text.totals}>
-      {receipt.lines.length} 行 · {sum.packages} 包 · {tonnes(sum.grams)} 吨
-    </Typography.Text>
   );
 }

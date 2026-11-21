@@ -58,6 +58,7 @@ export const detailCopy = {
   model: '型号',
   weight: '总重量（吨）',
   totals: '单据核对合计',
+  confirmImpact: (warehouse: string, quantity: string) => `仓库 ${warehouse} · 确认后增加 ${quantity}`,
   rows: '明细行数',
   packages: '总包数',
   tonnes: '总吨数',
