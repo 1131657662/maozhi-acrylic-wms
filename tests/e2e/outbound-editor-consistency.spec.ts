@@ -1,0 +1,93 @@
+import { expect, type Page } from '@playwright/test';
+import { DOCUMENT_EXTRA_LIMITS, detailSchema } from '@wms/contracts';
+import { randomUUID } from 'node:crypto';
+import { test } from './list-test';
+
+const memoLabel = '单据备注（选填）';
+
+async function checkLabels(page: Page) {
+  await expect(page.getByLabel(memoLabel, { exact: true })).toHaveAttribute(
+    'maxlength',
+    String(DOCUMENT_EXTRA_LIMITS.memo),
+  );
+  for (const label of ['车牌', '柜号', memoLabel]) {
+    const marker = page.locator('label').filter({ hasText: new RegExp('^' + label + '$') });
+    await expect(marker).toBeVisible();
+    const content = await marker.evaluate((el) => getComputedStyle(el, '::before').content);
+    if (label === '车牌') expect(content).toContain('*');
+    else expect(content).not.toContain('*');
+  }
+}
+
+async function captureWidths(page: Page, state: string) {
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.screenshot({
+      path: `.local/evidence/outbound-editor-consistency/${state}-${width}.png`,
+      animations: 'disabled',
+    });
+  }
+}
+
+async function createFromDropdown(page: Page, label: string, name: string, index = 0, code?: string) {
+  const fields = page.getByLabel(label, { exact: true });
+  await fields.nth(index).click();
+  const footer = page.locator('.ant-select-dropdown:visible .master-select-footer');
+  const create = footer.getByRole('button', { name: '新建' + label + '档案', exact: true });
+  await expect(create).toBeVisible();
+  if (label === '客户') await captureWidths(page, 'new');
+  await create.click();
+  const drawer = page.getByRole('dialog');
+  if (code) await drawer.getByLabel('编码', { exact: true }).fill(code);
+  await drawer.getByLabel('名称', { exact: true }).fill(name);
+  await drawer.getByRole('button', { name: /保\s*存/ }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.ant-select-content').filter({ has: fields }).nth(index)).toContainText(name);
+}
+
+test('下拉建档回填当前字段与第二行商品，保存及编辑保留原输入', async ({ page }) => {
+  test.setTimeout(90000);
+  const suffix = randomUUID().slice(0, 8);
+  const productCode = 'UI-' + suffix;
+  const customer = '表单客户' + suffix,
+    warehouse = '表单仓库' + suffix;
+  const vehicleNo = '苏F80807',
+    memo = '双行出库计划';
+  await page.goto('/outbound/new');
+  await checkLabels(page);
+  await expect(page.getByRole('button', { name: '新增基础资料' })).toHaveCount(0);
+  await page.getByLabel(memoLabel).fill(memo);
+  await page.getByLabel('车牌', { exact: true }).fill(vehicleNo);
+  const product = page.getByLabel('商品', { exact: true });
+  await product.fill('ACR-032');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
+  await page.getByLabel('计划包数').fill('3');
+  await page.getByLabel('计划吨数').fill('0.6000');
+  await page.getByRole('button', { name: '添加商品' }).click();
+  await page.getByLabel('计划包数').nth(1).fill('2');
+  await page.getByLabel('计划吨数').nth(1).fill('0.5000');
+
+  await createFromDropdown(page, '客户', customer);
+  await createFromDropdown(page, '仓库', warehouse);
+  await createFromDropdown(page, '商品', '分行腈纶', 1, productCode);
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/v1/outbound') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: '创建出库计划' }).click();
+  const saved = detailSchema.parse((await (await response).json()).data);
+  expect(saved).toMatchObject({
+    customerName: customer,
+    warehouseName: warehouse,
+    vehicleNo,
+    memo,
+    lines: [
+      { productCode: 'ACR-032', plannedPackages: 3, plannedWeightGrams: 600000 },
+      { productCode, plannedPackages: 2, plannedWeightGrams: 500000 },
+    ],
+  });
+  await expect(page).toHaveURL('/outbound/' + saved.id);
+  await page.goto('/outbound/' + saved.id + '/edit');
+  await checkLabels(page);
+  await expect(page.getByLabel(memoLabel)).toHaveValue(memo);
+  await expect(page.getByRole('combobox', { name: /^(客户|仓库|商品)$/ })).toHaveCount(0);
+  await captureWidths(page, 'edit');
+});

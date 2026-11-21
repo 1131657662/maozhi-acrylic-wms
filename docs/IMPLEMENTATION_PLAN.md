@@ -1,5 +1,9 @@
 # 四端重建 / 第一里程碑
 
+## 出库编辑器与入库一致性（本地合并）
+
+起点 `master@1c3992e`，实现及规格 `43feb82`，验收 `48bcd6a`。完整项目测试 686/686，相关 E2E 16/16，构建通过，Token 新增 0。[验收记录](OUTBOUND_EDITOR_CONSISTENCY_ACCEPTANCE.md)
+
 ## 入库详情收尾（本地合并）
 
 起点 `master@8f6a3bb`。提示与合计 `411e905`，信息分组与折叠 `75e473d`，验收 `c7ca72f`。已入账无更正样本在两档均减少 465px，默认展开卡片由 8 块变为 6 块。项目测试 686/686，相关 E2E 27/27，阻断专项复验 1/1。构建通过，Token 新增 0。[验收记录](INBOUND_DETAIL_FINISH_ACCEPTANCE.md)

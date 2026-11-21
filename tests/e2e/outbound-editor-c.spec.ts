@@ -115,7 +115,7 @@ test('编辑保存丢响应后轮询已更新，仍按原键原正文重试', as
   const order = await shipmentOrder(page);
   const path = '/api/v1/outbound/' + order.id;
   await page.goto('/outbound/' + order.id + '/edit');
-  await page.getByLabel('备注', { exact: true }).fill('本车计划已核对');
+  await page.getByLabel('单据备注（选填）', { exact: true }).fill('本车计划已核对');
   const sent: { key: string | undefined; body: string | null }[] = [];
   let savedRevision = 0;
   await page.route('**' + path, async (route) => {
