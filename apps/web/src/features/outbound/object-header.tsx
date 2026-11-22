@@ -27,15 +27,13 @@ export function OrderHeader({
   order,
   data,
   readOnly,
-  number,
 }: {
-  order?: OutboundDocument;
+  order: OutboundDocument;
   data?: ShipmentList;
   readOnly?: boolean;
-  number?: string;
 }) {
-  const status = order?.status ?? '';
-  const history = order?.historyReadOnly;
+  const status = order.status;
+  const history = order.historyReadOnly;
   const raw = history ? t.history : status === 'voided' ? t.voided : statusText(status, 'outbound');
   const progress = !history && progressLabels.get(status);
   let hint = readOnly
@@ -59,7 +57,7 @@ export function OrderHeader({
       <div className="object-heading">
         <h1>
           <ExportOutlined aria-hidden />
-          {order?.orderNo ?? number ?? t.title}
+          {order.orderNo}
         </h1>
         {order && (
           <>

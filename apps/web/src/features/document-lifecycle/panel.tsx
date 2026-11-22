@@ -63,7 +63,13 @@ export function LifecyclePanel({
     return (
       <p>
         {inline.emptyLabel && <strong>{inline.emptyLabel}。 </strong>}
-        {preview.blockers.map((b) => b.message).join('；')}
+        {preview.blockers
+          .map((b) =>
+            kind === 'outbound' && b.code === 'DOWNSTREAM_DEPENDENCY'
+              ? b.message.split('存在后续库存动作')[0] + '存在后续库存动作，禁止自动撤销。'
+              : b.message,
+          )
+          .join('；')}
       </p>
     );
   if (compactBlocked && preview.blockers.length)

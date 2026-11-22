@@ -4,18 +4,20 @@ import { objectCopy as t } from './object-copy';
 import type { OutboundDocument } from './object-header';
 import { shipmentCopy as text } from './shipment-copy';
 
-export function ShipmentMetrics({ data, order }: { data: ShipmentList; order: OutboundDocument }) {
+export function ShipmentMetrics({ data, order }: { data?: ShipmentList; order: OutboundDocument }) {
   const rows = [
     [t.customer, order.customerName],
     [t.warehouse, order.warehouseName],
     [t.date, order.effectiveBusinessDate],
     [t.plate, order.vehicleNo],
   ];
-  const quantities = [
-    [text.planned, data.plannedPackages, data.plannedWeightGrams],
-    [text.shipped, data.effectivePackages, data.effectiveWeightGrams],
-    [text.pending, data.remainingPackages, data.remainingWeightGrams],
-  ] as const;
+  const quantities = data
+    ? ([
+        [text.planned, data.plannedPackages, data.plannedWeightGrams],
+        [text.shipped, data.effectivePackages, data.effectiveWeightGrams],
+        [text.pending, data.remainingPackages, data.remainingWeightGrams],
+      ] as const)
+    : [];
   return (
     <section className="object-facts" aria-label={t.facts}>
       <dl>

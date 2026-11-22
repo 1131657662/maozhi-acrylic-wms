@@ -10,6 +10,9 @@
 .outbound-object .object-main th {
   white-space: nowrap;
 }
+.outbound-object .shipment-input-lines {
+  margin-inline: var(--wms-space-8);
+}
 .outbound-operations > [data-testid='document-bottom-actions'] {
   padding-bottom: var(--wms-space-16);
 }

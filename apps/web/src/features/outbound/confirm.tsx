@@ -10,11 +10,12 @@ import { useShipments } from './use-shipments';
 import { ShipmentEntry } from './shipment-entry';
 import { OrderHeader, type OutboundDocument } from './object-header';
 import { objectCopy as copy } from './object-copy';
+import { LifecyclePanel } from '../document-lifecycle/panel';
 import { OrderOperations, OrderLookups } from './object-sections';
-import { ObjectAuditTimeline } from '../audit/events';
+import { DocumentAudit } from '../inbound/receipt-audit';
 import { ShipmentMetrics } from './shipment-metrics';
 import { ShipmentCloseActions } from './shipment-close-actions';
-import { ShipmentRecords } from './shipment-records';
+import { ShipmentRecords, ClosureEvidence } from './shipment-records';
 import { shipmentCopy as text } from './shipment-copy';
 
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
@@ -30,18 +31,12 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
       region.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [hash, order.id, ready]);
-  if (!shipments)
-    return (
-      <>
-        <OrderHeader order={order} readOnly={readOnly} />
-        {shipmentError ? <RequestError error={shipmentError} retry={() => void reload()} /> : <Skeleton active />}
-      </>
-    );
   const editable =
+    !!shipments &&
     !readOnly &&
     ['open', 'partially_shipped'].includes(shipments.status) &&
     ['open', 'partially_shipped'].includes(order.status);
-  const stale = entry && (entry.revision !== shipments.revision || entry.digest !== shipments.digest);
+  const stale = shipments && entry && (entry.revision !== shipments.revision || entry.digest !== shipments.digest);
   async function prefill() {
     const result = await reload();
     if (!result.data || result.error || !['open', 'partially_shipped'].includes(result.data.status)) return false;
@@ -53,9 +48,10 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
       <ShipmentMetrics order={order} data={shipments} />
-      {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
       <section className="object-main" ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
         <h2>{copy.items}</h2>
+        {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
+        {!shipments && !shipmentError && <Skeleton active />}
         {stale && <Alert type="warning" title={awaitingResult ? text.checkResult : text.stale} />}
         {entering ? (
           <ShipmentEntry
@@ -70,7 +66,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
             }}
           />
         ) : (
-          <ActualLines lines={shipments.lines} />
+          shipments && <ActualLines lines={shipments.lines} />
         )}
       </section>
       <div className="object-sections">
@@ -78,16 +74,18 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           <div data-testid="document-bottom-actions">
             <h2>{copy.actions}</h2>
             <Flex wrap gap="small" align="center">
-              {!entry && !readOnly && <Workbench order={order} prefill={prefill} />}
+              {shipments && !entry && !readOnly && <Workbench order={order} prefill={prefill} />}
               {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
               {editable && !entry && <ShipmentCloseActions id={order.id} number={order.orderNo} data={shipments} />}
+              <OrderOperations order={order} readOnly={readOnly} />
             </Flex>
-            <OrderOperations order={order} readOnly={readOnly} />
+            {shipments && <ClosureEvidence data={shipments} />}
+            <LifecyclePanel inline={{}} kind="outbound" id={order.id} readOnly={readOnly} />
           </div>
-          <ShipmentRecords data={shipments} />
+          {shipments && <ShipmentRecords data={shipments} />}
         </section>
         <OrderLookups order={order} readOnly={readOnly} />
-        <ObjectAuditTimeline kind="outbound" id={order.id} />
+        <DocumentAudit kind="outbound" id={order.id} />
       </div>
       {editable && !entering && (
         <section className="object-confirm" aria-label={text.start}>

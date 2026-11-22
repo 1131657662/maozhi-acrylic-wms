@@ -31,9 +31,10 @@ function AuditRows({ rows }: { rows: AuditRow[] }) {
     </ol>
   );
 }
-function AuditPage({ id, all }: { id: string; all?: boolean }) {
+type Target = { id: string; kind: 'inbound' | 'outbound' };
+function AuditPage({ id, kind, all }: Target & { all?: boolean }) {
   const [cursor, setCursor] = useState('');
-  const query = useQuery(auditKeys.object('inbound', id, cursor));
+  const query = useQuery(auditKeys.object(kind, id, cursor));
   if (query.error)
     return (
       <RequestError error={query.error} action={<Button onClick={() => void query.refetch()}>{text.retry}</Button>} />
@@ -48,7 +49,7 @@ function AuditPage({ id, all }: { id: string; all?: boolean }) {
     </>
   );
 }
-export function ReceiptAudit({ id }: { id: string }) {
+export function DocumentAudit({ id, kind }: Target) {
   const [all, setAll] = useState(false);
   return (
     <section data-testid="object-audit-timeline">
@@ -58,7 +59,7 @@ export function ReceiptAudit({ id }: { id: string }) {
           {text.allEvents}
         </Button>
       </div>
-      <AuditPage id={id} />
+      <AuditPage kind={kind} id={id} />
       <Drawer
         open={all}
         onClose={() => setAll(false)}
@@ -66,7 +67,7 @@ export function ReceiptAudit({ id }: { id: string }) {
         size="min(100vw, 1100px)"
         destroyOnHidden
       >
-        {all && <AuditPage id={id} all />}
+        {all && <AuditPage kind={kind} id={id} all />}
       </Drawer>
     </section>
   );
