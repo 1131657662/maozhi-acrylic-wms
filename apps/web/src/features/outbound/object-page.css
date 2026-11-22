@@ -1,6 +1,3 @@
-.outbound-object .object-facts dl:last-child {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .outbound-object .object-main .ant-table-tbody > tr > td {
   padding-block: var(--wms-space-4);
 }

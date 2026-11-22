@@ -146,7 +146,9 @@
   padding-bottom: var(--wms-space-8);
 }
 .object-facts dl:last-child {
-  grid-template-columns: max-content repeat(2, minmax(0, 1fr));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .object-sections h2,
 .object-main h2 {
