@@ -32,17 +32,39 @@ async function assertEdges(page: Page, sidebar: number) {
   const box = (await header.boundingBox())!;
   expect(box.height).toBe(48);
   const first = trail(page).locator(':scope > :first-child');
-  const textLeft = await heading.evaluate((el) => {
+  const sidebarRight = await side(page).evaluate((el) => el.getBoundingClientRect().right);
+  const textLeft = await first.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return range.getBoundingClientRect().left;
   });
-  expect(Math.abs((await first.boundingBox())!.x - textLeft)).toBeLessThanOrEqual(1);
+  expect(Math.abs(textLeft - (sidebarRight + 24))).toBeLessThanOrEqual(1);
   const actions = (await header.locator('.content-header-actions').boundingBox())!;
   const crumb = (await trail(page).boundingBox())!;
   expect(crumb.x + crumb.width).toBeLessThan(actions.x);
   expect(Math.abs(crumb.y + crumb.height / 2 - (actions.y + actions.height / 2))).toBeLessThan(1);
   expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  return textLeft;
+}
+
+for (const width of [1920, 2560]) {
+  test('宽屏入库详情居中，面包屑固定在侧栏右侧 ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1080 });
+    await page.goto('/inbound');
+    const toggle = side(page).locator('[class*="sider-collapsed-button"]');
+    const listExpanded = await assertEdges(page, 208);
+    await toggle.click();
+    const listCollapsed = await assertEdges(page, 64);
+    await toggle.click();
+    await page.goto('/inbound/WL-R000001');
+    for (const [sidebar, listX] of [[208, listExpanded], [64, listCollapsed]]) {
+      if (sidebar === 64) await toggle.click();
+      expect(await assertEdges(page, sidebar)).toBe(listX);
+      const body = await page.locator('.receipt-object').boundingBox();
+      expect(body?.width).toBe(1400);
+      expect(body?.x).toBe((width + sidebar - 1400) / 2);
+    }
+  });
 }
 
 for (const width of [1280, 1440]) {

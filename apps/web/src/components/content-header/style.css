@@ -12,7 +12,6 @@
 .content-layout:has(.document-back-arrow) {
   --wms-title-prefix: calc(var(--wms-line-height-page-title) + var(--wms-font-size-card-title) + var(--wms-space-8));
 }
-.content-breadcrumbs,
 .wms-page-title-row,
 .object-heading:has(.document-back-arrow) {
   padding-inline-start: var(--wms-title-prefix);
@@ -30,7 +29,7 @@
   justify-content: space-between;
   gap: var(--wms-space-16);
   block-size: calc(2 * var(--wms-space-24));
-  padding-inline: var(--wms-page-gutter);
+  padding-inline: var(--wms-space-24);
   background: var(--wms-color-surface);
   border-block-end: thin solid var(--wms-color-border);
 }
