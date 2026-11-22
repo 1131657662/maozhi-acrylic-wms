@@ -110,7 +110,10 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
   await expect(stamp).toHaveCSS('width', '160px');
   await expect(stamp).toHaveCSS('white-space', 'nowrap');
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.locator('.object-heading').getByRole('link')).toHaveCount(1);
+  const titleLinks = page.locator('.object-heading').getByRole('link');
+  await expect(titleLinks).toHaveCount(2);
+  await expect(titleLinks.nth(0)).toHaveAccessibleName('返回入库记录');
+  await expect(titleLinks.nth(1)).toHaveAttribute('href', '/inbound/new?from=' + receipt.id);
   await expect(page.getByTestId('document-bottom-actions').getByRole('button', { name: '核对并作废' })).toBeVisible();
   await expect(page.getByRole('button', { name: '核对并作废' })).toHaveCount(1);
   await submit(page).click({ trial: true });
