@@ -58,3 +58,21 @@
   font-size: var(--wms-font-size-card-title);
   color: var(--wms-color-text-secondary);
 }
+.document-back-arrow {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--wms-line-height-page-title);
+  block-size: var(--wms-line-height-page-title);
+  color: var(--wms-color-text);
+  font-size: var(--wms-font-size-card-title);
+  border-radius: var(--wms-radius-control);
+}
+.document-back-arrow:hover {
+  color: var(--wms-color-text);
+  background: var(--wms-color-row-hover);
+}
+/* ProLayout puts the icon inside the title span that Menu fades on collapse. */
+.ant-pro-sider-collapsed .ant-menu-inline-collapsed > .ant-menu-item > .ant-menu-title-content:has(> a) {
+  opacity: 1;
+}

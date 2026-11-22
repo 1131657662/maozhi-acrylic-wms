@@ -1,6 +1,8 @@
 import { Link, useLocation } from '@umijs/max';
 import { OverflowText } from '../OverflowText';
 import type { ReactNode } from 'react';
+import { Tooltip } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
 import { internalDestination, listDestination } from '../../features/outbound/list-route';
 
 export function ListDetailLink({ to, children }: { to: string; children: ReactNode }) {
@@ -13,8 +15,23 @@ export function ListDetailLink({ to, children }: { to: string; children: ReactNo
     </Link>
   );
 }
-export function ListBackLink({ fallback, children }: { fallback: string; children: ReactNode }) {
+function useListDestination(fallback: string) {
   const { state }: { state: unknown } = useLocation();
   const value = state && typeof state === 'object' && 'listReturn' in state ? state.listReturn : undefined;
-  return <Link to={listDestination(value, fallback)}>{children}</Link>;
+  return listDestination(value, fallback);
+}
+
+export function ListBackLink({ fallback, children }: { fallback: string; children: ReactNode }) {
+  return <Link to={useListDestination(fallback)}>{children}</Link>;
+}
+
+export function DetailBackArrow({ fallback, label }: { fallback: string; label: string }) {
+  const to = useListDestination(fallback);
+  return (
+    <Tooltip title={label} placement="right" trigger={['hover', 'focus']}>
+      <Link className="document-back-arrow" to={to} aria-label={label}>
+        <ArrowLeftOutlined aria-hidden />
+      </Link>
+    </Tooltip>
+  );
 }

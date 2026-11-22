@@ -1,8 +1,8 @@
-import { ArrowLeftOutlined, ExportOutlined } from '@ant-design/icons';
+import { ExportOutlined } from '@ant-design/icons';
 import { Link } from '@umijs/max';
 import { Tag, Tooltip } from 'antd';
 import { knownStatus, statusText, type Detail, type ShipmentList } from '@wms/contracts';
-import { ListBackLink } from '../../components/BusinessList/navigation';
+import { DetailBackArrow } from '../../components/BusinessList/navigation';
 import { StatusNotice } from '../../components/StatusTag';
 import { outboundListCopy } from './list-copy';
 import { objectCopy as t, progressLabels } from './object-copy';
@@ -51,10 +51,8 @@ export function OrderHeader({
     hint = t.balance('短关时未发', data.shortClosure.packages, data.shortClosure.weightGrams);
   return (
     <header className="object-header">
-      <ListBackLink fallback="/outbound">
-        <ArrowLeftOutlined aria-hidden /> {t.back}
-      </ListBackLink>
       <div className="object-heading">
+        <DetailBackArrow fallback="/outbound" label={t.back} />
         <h1>
           <ExportOutlined aria-hidden />
           {order.orderNo}
