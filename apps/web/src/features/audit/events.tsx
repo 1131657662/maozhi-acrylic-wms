@@ -9,7 +9,7 @@ import { auditCopy as t } from './text';
 import { AuditActionLabel, AuditResultLabel } from './labels';
 import { EmptyState } from '../../components/ui';
 export function AuditEvents({ items, design = false }: { items: AuditRow[]; design?: boolean }) {
-  if (!items.length) return design ? <EmptyState description={t.empty} /> : <Empty description={t.empty} />;
+  if (!items.length) return design ? <EmptyState description={t.objectEmpty} /> : <Empty description={t.objectEmpty} />;
   return (
     <Timeline
       titleSpan={6}

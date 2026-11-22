@@ -13,7 +13,7 @@ import { detailCopy as text } from './detail-copy';
 const RECENT_EVENTS = 3;
 function AuditRows({ rows }: { rows: AuditRow[] }) {
   const { token } = theme.useToken();
-  if (!rows.length) return <p>{auditCopy.empty}</p>;
+  if (!rows.length) return <p>{auditCopy.objectEmpty}</p>;
   return (
     <ol className="receipt-audit-rows" style={createDesignCssVariables(token) as CSSProperties}>
       {rows.map((row) => (

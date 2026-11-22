@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { ExportOutlined } from '@ant-design/icons';
 import type { WebOutboundRow } from '@wms/contracts';
 import { webListKeys } from '../web-lists/keys';
 import { shipmentCopy as text } from './shipment-copy';
@@ -30,6 +31,7 @@ export function OrderDetail() {
         <header className="object-header">
           <div className="object-heading">
             <DetailBackArrow fallback="/outbound" label={objectCopy.back} />
+            <ExportOutlined aria-hidden />
             <h1>{order?.orderNo ?? cachedNo ?? '出库详情'}</h1>
           </div>
         </header>

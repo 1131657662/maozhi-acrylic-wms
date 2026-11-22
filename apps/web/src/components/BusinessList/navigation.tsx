@@ -5,6 +5,8 @@ import { Tooltip } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { internalDestination, listDestination } from '../../features/outbound/list-route';
 
+const RETURN_HOVER_DELAY_SECONDS = 0.3;
+
 export function ListDetailLink({ to, children }: { to: string; children: ReactNode }) {
   const location = useLocation();
   const state = { listReturn: internalDestination(location.pathname + location.search + location.hash) };
@@ -28,7 +30,7 @@ export function ListBackLink({ fallback, children }: { fallback: string; childre
 export function DetailBackArrow({ fallback, label }: { fallback: string; label: string }) {
   const to = useListDestination(fallback);
   return (
-    <Tooltip title={label} placement="right" trigger={['hover', 'focus']}>
+    <Tooltip title={label} placement="bottom" mouseEnterDelay={RETURN_HOVER_DELAY_SECONDS} trigger={['hover', 'focus']}>
       <Link className="document-back-arrow" to={to} aria-label={label}>
         <ArrowLeftOutlined aria-hidden />
       </Link>

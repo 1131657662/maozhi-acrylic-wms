@@ -1,9 +1,15 @@
+.content-layout:has(.receipt-object) {
+  --wms-document-max-width: 1400px;
+}
+.content-layout:has(.receipt-object) .content-breadcrumbs {
+  margin-inline-start: max(0px, calc((100% - var(--wms-document-max-width)) / 2));
+}
 .receipt-object {
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - var(--wms-space-24) * 2);
   width: 100%;
-  max-width: 1400px;
+  max-width: var(--wms-document-max-width);
   min-width: 0;
   margin-inline: auto;
   font-variant-numeric: tabular-nums;
@@ -44,7 +50,7 @@
   line-height: var(--wms-line-height-page-title);
   font-weight: var(--wms-font-weight-semibold);
 }
-.object-heading h1 .anticon {
+.object-heading > .anticon {
   font-size: var(--wms-font-size-card-title);
 }
 .object-facts,
@@ -146,7 +152,9 @@
   padding-bottom: var(--wms-space-8);
 }
 .object-facts dl:last-child {
-  grid-template-columns: max-content repeat(2, minmax(0, 1fr));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .object-sections h2,
 .object-main h2 {

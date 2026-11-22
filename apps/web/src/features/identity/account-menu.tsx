@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, Dropdown } from 'antd';
+import { useRef, useState } from 'react';
+import { Button, Dropdown, Tooltip } from 'antd';
 import { DownOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from '@umijs/max';
 import { useQuery } from '@tanstack/react-query';
@@ -20,6 +20,8 @@ const items = [
 
 export function AccountMenu() {
   const [open, setOpen] = useState(false);
+  const [showName, setShowName] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const session = useSession();
   const profile = useQuery({ ...identityKeys.profile, enabled: Boolean(session.data), retry: false });
@@ -31,10 +33,17 @@ export function AccountMenu() {
         trigger={['click']}
         placement="bottomRight"
         autoFocus
+        destroyOnHidden
         open={open}
         onOpenChange={setOpen}
         menu={{
           items,
+          onKeyDownCapture: (event) => {
+            if (event.key !== 'Escape') return;
+            event.stopPropagation();
+            setOpen(false);
+            trigger.current?.focus();
+          },
           onClick: ({ key }) => {
             setOpen(false);
             if (key === 'logout') logout.confirm();
@@ -43,11 +52,17 @@ export function AccountMenu() {
         }}
       >
         <Button
+          ref={trigger}
           type="text"
+          style={{ maxWidth: componentSize.identityName }}
           icon={<UserOutlined />}
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={name || t.title}
+          onMouseEnter={() => setShowName(true)}
+          onMouseLeave={() => setShowName(false)}
+          onFocus={() => setShowName(true)}
+          onBlur={() => setShowName(false)}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') {
               event.preventDefault();
@@ -55,9 +70,9 @@ export function AccountMenu() {
             }
           }}
         >
-          <span className="content-user-name" style={{ maxWidth: componentSize.identityName }}>
-            {name || t.title}
-          </span>
+          <Tooltip title={name || t.title} trigger={[]} placement="bottomRight" open={showName && !open}>
+            <span className="content-user-name">{name || t.title}</span>
+          </Tooltip>
           <DownOutlined aria-hidden />
         </Button>
       </Dropdown>

@@ -21,6 +21,7 @@ export const auditCopy = {
   timeline: '时间线',
   refresh: '刷新记录',
   empty: '该时间范围内没有操作记录',
+  objectEmpty: '暂无操作记录',
   adjust: '调整筛选',
   operations: '操作',
   today: '今日',

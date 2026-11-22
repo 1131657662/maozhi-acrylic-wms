@@ -17,8 +17,12 @@ export function PageShell({ title, icon, description, actions, children }: PageS
     <div className="wms-page-shell" style={{ ...createDesignCssVariables(token), ...styles.root } as CSSProperties}>
       <header style={styles.header}>
         <div>
-          <div style={styles.titleRow}>
-            {icon && <span style={styles.icon}>{icon}</span>}
+          <div className="wms-page-title-row" style={styles.titleRow}>
+            {icon && (
+              <span className="wms-page-title-icon" style={styles.icon}>
+                {icon}
+              </span>
+            )}
             <h1 style={{ ...styles.title, color: colors.text }}>{title}</h1>
           </div>
           {description && <div style={{ ...styles.description, color: colors.textSecondary }}>{description}</div>}
@@ -31,7 +35,12 @@ export function PageShell({ title, icon, description, actions, children }: PageS
 }
 
 const styles = {
-  root: { padding: spacing[24], minWidth: 0, maxWidth: '100%' },
+  root: {
+    paddingBlock: spacing[24],
+    paddingInline: 'var(--wms-page-gutter, var(--wms-space-24))',
+    minWidth: 0,
+    maxWidth: '100%',
+  },
   header: {
     display: 'flex',
     alignItems: 'flex-start',

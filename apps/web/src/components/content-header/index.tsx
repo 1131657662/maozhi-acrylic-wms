@@ -17,7 +17,12 @@ export function ContentLayout({ children }: { children: ReactNode }) {
         <RouteBreadcrumbs />
         <div className="content-header-actions">
           <Tooltip title={identityCopy.messages} trigger={['hover', 'focus']}>
-            <Link to="/messages" className="content-message">
+            <Link
+              to="/messages"
+              className="content-message"
+              aria-label={identityCopy.messages}
+              aria-describedby="header-unread-count"
+            >
               <MessageMenuLabel header>
                 <BellOutlined aria-label={identityCopy.messages} />
               </MessageMenuLabel>

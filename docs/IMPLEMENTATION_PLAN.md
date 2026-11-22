@@ -1,5 +1,9 @@
 # 四端重建 / 第一里程碑
 
+## 顶栏与详情补修（本地合并）
+
+起点 `master@6a9979b`，分支 `codex/app-header-detail-fixes` 至 `f7c758a`。双宽、侧栏展开与折叠的面包屑与单号误差均为 0px，箭头距单号 32px。详情空态与列表分开，真实登记与直接写入的夹具分别验证。项目测试 687/687、相关 E2E 35/35、构建通过，Token 新增 0。[验收与四组截图](APP_HEADER_DETAIL_FIXES_ACCEPTANCE.md)
+
 ## Web 内容顶栏与导航（本地合并）
 
 起点 `master@84fef52`，`codex/app-header` 五笔提交至 `e88f5fc`。本批交付 48px 内容区顶栏、可访问面包屑、详情返回、账号菜单与个人中心定位。项目测试 687/687、最终相关 E2E 42/42、构建通过，设计 Token 新增 0。1440 与 1280 的五页及折叠位移已验证。全量 E2E 留至推送前。[验收记录](APP_HEADER_ACCEPTANCE.md)

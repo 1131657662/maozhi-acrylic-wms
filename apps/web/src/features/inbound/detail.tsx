@@ -27,10 +27,8 @@ function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
     <header className="object-header">
       <div className="object-heading">
         <DetailBackArrow fallback="/inbound" label={text.back} />
-        <h1>
-          <ImportOutlined aria-hidden />
-          {receipt?.receiptNo ?? text.title}
-        </h1>
+        <ImportOutlined aria-hidden />
+        <h1>{receipt?.receiptNo ?? text.title}</h1>
         {receipt && (
           <>
             <InboundOriginalStatus status={receipt.status} accessible />
