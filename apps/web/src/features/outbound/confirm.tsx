@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from '@umijs/max';
 import { dispatchAnchor } from './list-copy';
-import { Alert, Button, Card, Flex, Skeleton } from 'antd';
-import type { Detail, ShipmentList } from '@wms/contracts';
+import { Alert, Button, Flex, Skeleton } from 'antd';
+import type { ShipmentList } from '@wms/contracts';
 import { Workbench } from '../scan-workbench/workbench';
 import { RequestError } from '../../components/RequestError';
 import { ActualLines } from './actual-lines';
 import { useShipments } from './use-shipments';
 import { ShipmentEntry } from './shipment-entry';
+import { OrderHeader, type OutboundDocument } from './object-header';
+import { objectCopy as copy } from './object-copy';
+import { OrderOperations, OrderLookups } from './object-sections';
+import { ObjectAuditTimeline } from '../audit/events';
 import { ShipmentMetrics } from './shipment-metrics';
 import { ShipmentCloseActions } from './shipment-close-actions';
 import { ShipmentRecords } from './shipment-records';
 import { shipmentCopy as text } from './shipment-copy';
 
-export function Confirm({ order, readOnly, children }: { order: Detail; readOnly: boolean; children: ReactNode }) {
+export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
   const { data: shipments, error: shipmentError, refetch: reload } = useShipments(order.id);
   const [entry, setEntry] = useState<ShipmentList | null>(null);
   const [awaitingResult, setAwaitingResult] = useState(false);
@@ -29,7 +33,7 @@ export function Confirm({ order, readOnly, children }: { order: Detail; readOnly
   if (!shipments)
     return (
       <>
-        {children}
+        <OrderHeader order={order} readOnly={readOnly} />
         {shipmentError ? <RequestError error={shipmentError} retry={() => void reload()} /> : <Skeleton active />}
       </>
     );
@@ -44,46 +48,62 @@ export function Confirm({ order, readOnly, children }: { order: Detail; readOnly
     setEntry(result.data);
     return true;
   }
+  const entering = entry && !readOnly && (editable || awaitingResult);
   return (
-    <Flex vertical gap="middle">
-      <ShipmentMetrics data={shipments} />
-      {children}
+    <>
+      <OrderHeader order={order} data={shipments} readOnly={readOnly} />
+      <ShipmentMetrics order={order} data={shipments} />
       {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
-      <section ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
-        <Card
-          title={text.title}
-          extra={
-            <Flex gap="small" wrap>
+      <section className="object-main" ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
+        <h2>{copy.items}</h2>
+        {stale && <Alert type="warning" title={awaitingResult ? text.checkResult : text.stale} />}
+        {entering ? (
+          <ShipmentEntry
+            id={order.id}
+            snapshot={entry}
+            stale={!!stale}
+            awaitingResult={awaitingResult}
+            trackResult={setAwaitingResult}
+            close={() => {
+              setEntry(null);
+              setAwaitingResult(false);
+            }}
+          />
+        ) : (
+          <ActualLines lines={shipments.lines} />
+        )}
+      </section>
+      <div className="object-sections">
+        <section className="outbound-operations">
+          <div data-testid="document-bottom-actions">
+            <h2>{copy.actions}</h2>
+            <Flex wrap gap="small" align="center">
               {!entry && !readOnly && <Workbench order={order} prefill={prefill} />}
               {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
-              {editable && !entry && (
-                <Button type="primary" onClick={() => setEntry(shipments)}>
-                  {order.status === 'partially_shipped' ? text.continueShipping : text.start}
-                </Button>
-              )}
+              {editable && !entry && <ShipmentCloseActions id={order.id} number={order.orderNo} data={shipments} />}
             </Flex>
-          }
-        >
-          {stale && <Alert type="warning" title={awaitingResult ? text.checkResult : text.stale} />}
-          {entry && !readOnly && (editable || awaitingResult) ? (
-            <ShipmentEntry
-              id={order.id}
-              snapshot={entry}
-              stale={!!stale}
-              awaitingResult={awaitingResult}
-              trackResult={setAwaitingResult}
-              close={() => {
-                setEntry(null);
-                setAwaitingResult(false);
-              }}
-            />
-          ) : (
-            <ActualLines lines={shipments.lines} />
-          )}
-        </Card>
-      </section>
-      <ShipmentRecords data={shipments} />
-      {editable && !entry && <ShipmentCloseActions id={order.id} number={order.orderNo} data={shipments} />}
-    </Flex>
+            <OrderOperations order={order} readOnly={readOnly} />
+          </div>
+          <ShipmentRecords data={shipments} />
+        </section>
+        <OrderLookups order={order} readOnly={readOnly} />
+        <ObjectAuditTimeline kind="outbound" id={order.id} />
+      </div>
+      {editable && !entering && (
+        <section className="object-confirm" aria-label={text.start}>
+          <strong>{copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}</strong>
+          <Button
+            type="primary"
+            onClick={() => {
+              setEntry(shipments);
+              region.current?.scrollIntoView({ block: 'nearest' });
+              region.current?.focus({ preventScroll: true });
+            }}
+          >
+            {text.start}
+          </Button>
+        </section>
+      )}
+    </>
   );
 }

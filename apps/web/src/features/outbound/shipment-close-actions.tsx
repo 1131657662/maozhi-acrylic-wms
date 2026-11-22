@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Flex, Tooltip, Typography } from 'antd';
+import { Button, Flex, Tooltip, Typography } from 'antd';
 import type { ShipmentList } from '@wms/contracts';
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { RequestError } from '../../components/RequestError';
@@ -23,8 +23,8 @@ export function ShipmentCloseActions({ id, number, data }: { id: string; number:
     });
   }
   return (
-    <Card size="small">
-      <Flex vertical gap="small">
+    <>
+      <Flex wrap align="center" gap="small">
         <Tooltip trigger={['hover', 'focus']} title={hasRemaining ? text.pendingHint : undefined}>
           <span tabIndex={hasRemaining ? 0 : undefined}>
             <Button disabled={hasRemaining || modal.busy || !!shortSnapshot} onClick={askComplete}>
@@ -45,6 +45,6 @@ export function ShipmentCloseActions({ id, number, data }: { id: string; number:
       {shortSnapshot && (
         <ShortCloseDialog id={id} number={number} snapshot={shortSnapshot} close={() => setShortSnapshot(null)} />
       )}
-    </Card>
+    </>
   );
 }

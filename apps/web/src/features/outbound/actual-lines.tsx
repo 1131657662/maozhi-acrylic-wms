@@ -1,3 +1,6 @@
+import { DocumentSummaryRow } from '../../components/DocumentSummaryRow';
+import { OverflowText } from '../../components/OverflowText';
+import { objectCopy as copy } from './object-copy';
 import { Form, InputNumber, Table, Typography, Flex, theme, type FormInstance } from 'antd';
 import {
   OUTBOUND_ACTUAL_MAX_GRAMS,
@@ -28,6 +31,24 @@ export function ActualLines({ lines, form }: Props) {
       scroll={{ x: ui.tableWidth }}
       style={{ minWidth: 0 }}
       data-testid="actual-lines"
+      size="small"
+      summary={() =>
+        lines.length > 0 && (
+          <DocumentSummaryRow
+            label={copy.total}
+            values={[
+              text.quantity(
+                lines.reduce((n, l) => n + l.plannedPackages, 0),
+                lines.reduce((n, l) => n + l.plannedWeightGrams, 0),
+              ),
+              null,
+              null,
+              null,
+              null,
+            ]}
+          />
+        )
+      }
       columns={[
         {
           title: text.product,
@@ -91,12 +112,10 @@ function ProductCell({ line }: { line: ShipmentQuantity }) {
     .join(' · ');
   return (
     <div>
-      <Typography.Text style={{ display: 'block' }} ellipsis={{ tooltip: line.productName }}>
-        {line.productName}
-      </Typography.Text>
+      <OverflowText text={line.productName} />
       {extras && (
-        <Typography.Text style={{ display: 'block' }} type="secondary" ellipsis={{ tooltip: extras }}>
-          {extras}
+        <Typography.Text type="secondary">
+          <OverflowText text={extras} />
         </Typography.Text>
       )}
     </div>

@@ -3,6 +3,7 @@ import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { receiptEditorCopy as editor } from './editor-copy';
 import { detailCopy as text, detailValue } from './detail-copy';
 import { receiptAmounts } from './detail-facts';
+import { DocumentSummaryRow } from '../../components/DocumentSummaryRow';
 import { OverflowText } from '../../components/OverflowText';
 
 type Line = InboundReceipt['lines'][number];
@@ -57,26 +58,13 @@ export function ReceiptLines({ lines }: { lines: Line[] }) {
           locale={{ emptyText: text.emptyLines }}
           summary={() =>
             lines.length > 0 && (
-              <Table.Summary.Row>
-                {columns.map((c, i) =>
-                  i === 1 ? null : (
-                    <Table.Summary.Cell
-                      key={c.key}
-                      index={i}
-                      colSpan={i === 0 ? 2 : 1}
-                      align={c.key === 'packages' || c.key === 'weight' ? 'right' : 'left'}
-                    >
-                      {i === 0
-                        ? text.lineSum(lines.length)
-                        : c.key === 'packages'
-                          ? sum.packages
-                          : c.key === 'weight'
-                            ? tonnes(sum.grams)
-                            : null}
-                    </Table.Summary.Cell>
-                  ),
-                )}
-              </Table.Summary.Row>
+              <DocumentSummaryRow
+                label={text.lineSum(lines.length)}
+                labelSpan={2}
+                values={columns
+                  .slice(2)
+                  .map((c) => (c.key === 'packages' ? sum.packages : c.key === 'weight' ? tonnes(sum.grams) : null))}
+              />
             )
           }
         />

@@ -1,26 +1,44 @@
-import { Col, Row, Typography, theme } from 'antd';
 import type { ShipmentList } from '@wms/contracts';
+import { OverflowText } from '../../components/OverflowText';
+import { objectCopy as t } from './object-copy';
+import type { OutboundDocument } from './object-header';
 import { shipmentCopy as text } from './shipment-copy';
 
-export function ShipmentMetrics({ data }: { data: ShipmentList }) {
-  const { token } = theme.useToken();
-  const metrics = [
+export function ShipmentMetrics({ data, order }: { data: ShipmentList; order: OutboundDocument }) {
+  const rows = [
+    [t.customer, order.customerName],
+    [t.warehouse, order.warehouseName],
+    [t.date, order.effectiveBusinessDate],
+    [t.plate, order.vehicleNo],
+  ];
+  const quantities = [
     [text.planned, data.plannedPackages, data.plannedWeightGrams],
     [text.shipped, data.effectivePackages, data.effectiveWeightGrams],
     [text.pending, data.remainingPackages, data.remainingWeightGrams],
   ] as const;
   return (
-    <Row gutter={[token.margin, token.margin]} data-testid="shipment-metrics">
-      {metrics.map(([label, packages, grams]) => (
-        <Col key={label} xs={24} md={8}>
-          <div>
-            <Typography.Text type="secondary">{label}</Typography.Text>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              {text.quantity(packages, grams)}
-            </Typography.Title>
+    <section className="object-facts" aria-label={t.facts}>
+      <dl>
+        {rows.map(
+          ([label, value]) =>
+            value && (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <OverflowText text={value} />
+                </dd>
+              </div>
+            ),
+        )}
+      </dl>
+      <dl data-testid="shipment-metrics">
+        {quantities.map(([label, packs, grams]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text.quantity(packs, grams)}</dd>
           </div>
-        </Col>
-      ))}
-    </Row>
+        ))}
+      </dl>
+    </section>
   );
 }
