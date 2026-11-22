@@ -8,7 +8,7 @@ import type { RunTimeLayoutConfig } from '@umijs/max';
 import { Link } from '@umijs/max';
 import { authKeys } from './features/auth/keys';
 import { ApiError } from './api/client';
-import { AccountActions } from './features/identity/account-actions';
+import { identityCopy } from './features/identity/copy';
 import './styles.css';
 import { ActiveStocktakeLink } from './features/stocktake/active-link';
 import { ErrorNotifications } from './components/ErrorNotifications';
@@ -91,6 +91,6 @@ export const layout: RunTimeLayoutConfig = () => ({
       dom
     ),
   menuExtraRender: () => <ActiveStocktakeLink />,
-  actionsRender: () => [<AccountActions key="account" />],
+  menuFooterRender: () => <span className="environment-label">{identityCopy.environment}</span>,
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

@@ -24,7 +24,14 @@ export function SessionsCard() {
     });
   }
   return (
-    <Card title={t.sessions} testId="identity-sessions">
+    <Card
+      title={
+        <h2 tabIndex={-1} style={{ font: 'inherit', margin: 0 }}>
+          {t.sessions}
+        </h2>
+      }
+      testId="identity-sessions"
+    >
       <Typography.Paragraph type="secondary">{t.sessionsHint}</Typography.Paragraph>
       {query.error && <RequestError error={query.error} retry={() => query.refetch()} />}
       {revoke.error && <RequestError error={revoke.error} />}

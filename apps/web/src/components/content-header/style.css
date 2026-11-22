@@ -34,3 +34,27 @@
 .content-page:has(.wms-page-shell, .ant-pro-page-container) {
   padding: 0;
 }
+.content-header-actions {
+  display: flex;
+  gap: var(--wms-space-8);
+  align-items: center;
+  max-inline-size: 50%;
+  white-space: nowrap;
+}
+.content-user-name {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.content-header-actions button {
+  min-inline-size: 0;
+}
+.content-message {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--wms-space-4);
+  font-size: var(--wms-font-size-card-title);
+  color: var(--wms-color-text-secondary);
+}
