@@ -13,17 +13,9 @@ export const errorCopy = {
 export const errorUi = {
   restoreTriggerPrerequisite: '需管理员开启 log_bin_trust_function_creators',
   kilograms: '千克',
-  details: '查看诊断信息',
-  time: '发生时间',
-  path: '请求位置',
-  status: '响应结果',
-  trace: '追踪编号',
-  copy: '复制诊断信息',
-  copied: '已复制',
-  unavailable: '未收到响应',
   invalid: '请检查此项填写内容',
   notSaved: '未提交成功，填写内容已保留。重试不会重复保存。',
-  repeated: '请联系开发并提供诊断信息中的编号。',
+  repeated: '多次提交未成功，请联系管理员。',
 };
 export const WEB_REQUEST_TIMEOUT_MS = 30_000;
 export const ERROR_DEDUPE_MS = 5_000;

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { App, Button } from 'antd';
 import { onRequestError } from '../api/error-events';
 import { ERROR_DEDUPE_MS, ERROR_HISTORY_LIMIT, ERROR_SUPPORT_THRESHOLD, errorCopy, errorUi } from '../text';
-import { ErrorDetails } from './RequestError';
 
 export function ErrorNotifications() {
   const { notification } = App.useApp();
@@ -27,7 +26,6 @@ export function ErrorNotifications() {
           <>
             <p>{errorUi.notSaved}</p>
             {failures >= ERROR_SUPPORT_THRESHOLD && <p>{errorUi.repeated}</p>}
-            <ErrorDetails error={error} />
           </>
         ),
         actions:

@@ -134,10 +134,15 @@ export function heatmapOption(data: HeatmapWindow, token: GlobalToken): ChartOpt
         const first = Array.isArray(params) ? params[0] : params,
           point = first && byDay.get(first.name);
         if (!point) return '';
-        if (point.grams === null || point.inboundGrams === null || point.outboundGrams === null)
+        if (point.throughputGrams === null || point.netGrams === null || point.inboundGrams === null || point.outboundGrams === null)
           return `${point.day}\n${dashboardCopy.heatmapUnknown}：${data.unknownReason}`;
-        const total = `${point.grams > 0 ? '+' : ''}${chartTonnes(point.grams)}`;
-        return `${dashboardCopy.heatmapTotal}：${total} ${copy.tonnes}\n${copy.inbound}：${chartTonnes(point.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(point.outboundGrams)} ${copy.tonnes}\n${point.day}`;
+        const net = `${point.netGrams > 0 ? '+' : ''}${chartTonnes(point.netGrams)}`;
+        return [
+          `${dashboardCopy.heatmapThroughput}：${chartTonnes(point.throughputGrams)} ${copy.tonnes}`,
+          `${copy.inbound}：${chartTonnes(point.inboundGrams)} ${copy.tonnes}`,
+          `${copy.outbound}：${chartTonnes(point.outboundGrams)} ${copy.tonnes}`,
+          `${dashboardCopy.heatmapNet}：${net} ${copy.tonnes}`,
+        ].join('\n');
       },
     },
   };

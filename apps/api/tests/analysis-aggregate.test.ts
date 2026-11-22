@@ -63,6 +63,35 @@ test('analysis aggregates effective flows and uses business-code tie breaks', ()
   assert.equal(result.monthly.length, 12);
 });
 
+test('all 183 verified days use unsigned throughput and retain the signed balance', () => {
+  for (const [inbound, outbound, throughput, net] of [
+    [67_262_500, 5_098_500, 72_361_000, 62_164_000],
+    [5_000_000, 5_000_000, 10_000_000, 0],
+    [-200, -300, 500, 100],
+  ] as const) {
+    const movement = movementAggregation(
+      [
+        event({ family: 'inbound', productCode: 'SKU', grams: inbound }),
+        event({ family: 'outbound', productCode: 'SKU', grams: outbound }),
+      ],
+      query,
+    );
+    const { days } = heatmapSeries(movement, resolveGoLiveDate('2025-01-01', null));
+    assert.equal(days.length, 183);
+    assert.ok(days.every((day) => day.throughputGrams !== null && day.throughputGrams >= 0));
+    assert.deepEqual(
+      days.find((day) => day.day === '2026-11-03'),
+      {
+        day: '2026-11-03',
+        inboundGrams: inbound,
+        outboundGrams: -outbound,
+        throughputGrams: throughput,
+        netGrams: net,
+      },
+    );
+  }
+});
+
 test('Top rankings remain stable when tied events arrive in a different order', () => {
   const rows = [
     event({ family: 'outbound', productCode: 'SKU-Z', grams: 500 }),
@@ -78,14 +107,14 @@ test('analysis heatmap preserves verified zero separately from unknown dates', (
   const start = resolveGoLiveDate('2025-01-01', null);
   const empty = heatmapSeries(movementAggregation([], query), start);
   assert.equal(empty.days.length, 183);
-  assert.ok(empty.days.every((point) => point.value === 0));
+  assert.ok(empty.days.every((point) => point.throughputGrams === 0 && point.netGrams === 0));
 
   const unknown = heatmapSeries(
     movementAggregation([event({ family: 'outbound', productCode: 'SKU-A', grams: 100, localTime: null })], query),
     start,
   );
   assert.equal(unknown.days.length, 183);
-  assert.ok(unknown.days.every((point) => point.value === null));
+  assert.ok(unknown.days.every((point) => point.throughputGrams === null && point.netGrams === null));
 });
 
 test('configured start wins; the inclusive boundary separates unknown, no movement and signed flows', () => {
@@ -97,10 +126,10 @@ test('configured start wins; the inclusive boundary separates unknown, no moveme
   const heatmap = heatmapSeries(movementAggregation(rows, query), start);
   assert.equal(heatmap.goLiveSource, 'configured');
   assert.deepEqual(heatmap.days.filter(({ day }) => day >= '2026-11-01').slice(0, 4), [
-    { day: '2026-11-01', inboundGrams: null, outboundGrams: null, value: null },
-    { day: '2026-11-02', inboundGrams: 0, outboundGrams: 0, value: 0 },
-    { day: '2026-11-03', inboundGrams: 400, outboundGrams: -700, value: -300 },
-    { day: '2026-11-04', inboundGrams: 0, outboundGrams: 0, value: 0 },
+    { day: '2026-11-01', inboundGrams: null, outboundGrams: null, throughputGrams: null, netGrams: null },
+    { day: '2026-11-02', inboundGrams: 0, outboundGrams: 0, throughputGrams: 0, netGrams: 0 },
+    { day: '2026-11-03', inboundGrams: 400, outboundGrams: -700, throughputGrams: 1100, netGrams: -300 },
+    { day: '2026-11-04', inboundGrams: 0, outboundGrams: 0, throughputGrams: 0, netGrams: 0 },
   ]);
 });
 
@@ -109,13 +138,13 @@ test('missing configuration falls back to the posted day even outside the window
   for (const start of [resolveGoLiveDate(null, null), resolveGoLiveDate('2026-02-30', '2024-01-01')]) {
     const heatmap = heatmapSeries(movementAggregation([], query), start);
     assert.equal(heatmap.goLiveSource, 'unavailable');
-    assert.ok(heatmap.days.every((day) => day.value === null));
+    assert.ok(heatmap.days.every((day) => day.throughputGrams === null && day.netGrams === null));
   }
   const reverse = event({ family: 'outbound', productCode: 'SKU', grams: -700 });
   assert.equal(
     heatmapSeries(movementAggregation([reverse], query), resolveGoLiveDate(null, '2024-01-01')).days.find(
       (row) => row.day === '2026-11-03',
-    )?.value,
+    )?.netGrams,
     700,
   );
 });

@@ -1,42 +1,8 @@
 import type { ReactNode } from 'react';
-import { Alert, Button, Collapse, Space, Typography, type AlertProps } from 'antd';
+import { Alert, Button, Space, type AlertProps } from 'antd';
 import { friendlyError } from '../api/errors';
-import { errorCopy, errorUi } from '../text';
+import { errorCopy } from '../text';
 
-export function ErrorDetails({ error }: { error: unknown }) {
-  const info = friendlyError(error);
-  const values = [
-    [errorUi.time, info.time],
-    [errorUi.path, info.path || '—'],
-    [errorUi.status, info.status || errorUi.unavailable],
-    [errorUi.trace, info.traceId || '—'],
-  ];
-  const diagnostic = values.map(([label, value]) => `${label}：${value}`).join('\n');
-  return (
-    <Collapse
-      size="small"
-      ghost
-      items={[
-        {
-          key: 'details',
-          label: errorUi.details,
-          children: (
-            <>
-              {values.map(([label, value]) => (
-                <div key={label}>
-                  {label}：{value}
-                </div>
-              ))}
-              <Typography.Text copyable={{ text: diagnostic, tooltips: [errorUi.copy, errorUi.copied] }}>
-                {errorUi.copy}
-              </Typography.Text>
-            </>
-          ),
-        },
-      ]}
-    />
-  );
-}
 export function RequestError({
   error,
   retry,
@@ -62,11 +28,14 @@ export function RequestError({
       showIcon
       title={title ?? info.message}
       description={
-        <>
-          {title && <p>{info.message}</p>}
-          {description}
-          <ErrorDetails error={info} />
-        </>
+        title ? (
+          <>
+            {info.message}
+            {description && <div>{description}</div>}
+          </>
+        ) : (
+          description
+        )
       }
       action={
         action ?? (

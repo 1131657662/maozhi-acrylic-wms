@@ -13,9 +13,10 @@ export function snapshot(values: (number | null)[]): Analysis {
     const day = new Date(Date.parse(period.fromDay) + index * ANALYSIS.dayMs).toISOString().slice(0, 10);
     return {
       day,
-      value,
-      inboundGrams: value === null || value === 0 ? value : 4_000_000 + Math.max(value, 0),
-      outboundGrams: value === null || value === 0 ? value : -4_000_000 + Math.min(value, 0),
+      netGrams: value,
+      throughputGrams: value === null ? null : Math.abs(value),
+      inboundGrams: value === null || value === 0 ? value : Math.max(value, 0),
+      outboundGrams: value === null || value === 0 ? value : Math.min(value, 0),
     };
   });
   const block = { data: null, unit: '克', period, basis: 'posted', verification: 'verified', reason: null };
@@ -32,11 +33,11 @@ export function snapshot(values: (number | null)[]): Analysis {
     duration: { ...block, unit: '小时' },
     heatmap: {
       ...block,
-      reason: days.some((day) => day.value === null) ? unknownReason : null,
-      verification: days.some((day) => day.value === null) ? 'unverifiable' : 'verified',
+      reason: days.some((day) => day.throughputGrams === null) ? unknownReason : null,
+      verification: days.some((day) => day.throughputGrams === null) ? 'unverifiable' : 'verified',
       data: {
         days,
-        goLiveDate: days.find((point) => point.value !== null)?.day ?? '2026-04-07',
+        goLiveDate: days.find((point) => point.throughputGrams !== null)?.day ?? '2026-04-07',
         goLiveSource: 'configured',
       },
     },

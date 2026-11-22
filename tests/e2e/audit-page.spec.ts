@@ -41,6 +41,7 @@ test('B6c-3 audit page statistics, outcomes, lazy raw and XLSX match visible bus
   await auditPageScreenshots(page, 'detail');
   await page.getByRole('dialog').getByText('原始数据', { exact: true }).click();
   await expect(page.getByTestId('audit-raw')).toContainText('[已隐藏]');
+  await expect(page.getByTestId('audit-raw')).toContainText(f.trace);
   expect(rawRequests).toHaveLength(1);
   expect(await page.getByTestId('audit-raw').innerText()).not.toContain('SECRET-TOKEN');
   await page

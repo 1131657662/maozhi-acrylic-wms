@@ -23,7 +23,7 @@ test('analysis dashboard matches monthly report totals and has fixed ranges', as
     assert.equal(data.comparison.data?.current.outboundGrams, report.chart.totals.outboundGrams);
     assert.ok(data.duration.data?.longestPending);
     assert.ok(data.duration.data?.longestPending?.createdAt.includes('T'));
-    assert.ok(data.heatmap.data?.days.some((day) => day.value === 0));
+    assert.ok(data.heatmap.data?.days.some((day) => day.throughputGrams === 0));
     assert.ok(data.tops.data);
     assert.ok(data.tops.data.products.length <= 10);
 
