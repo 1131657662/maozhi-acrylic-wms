@@ -1,20 +1,19 @@
-import { Button, Card, Descriptions, Table, Tooltip } from 'antd';
+import { Button, Descriptions, Table, Tooltip } from 'antd';
 import type { ShipmentList } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 
 export function ShipmentRecords({ data }: { data: ShipmentList }) {
   return (
-    <Card
-      title={text.records}
-      extra={
+    <section className="outbound-batches">
+      <div className="receipt-audit-heading">
+        <h2>{text.records}</h2>
         <Tooltip trigger={['hover', 'focus']} title={text.printUnavailable}>
           <span tabIndex={0}>
             <Button disabled>{text.print}</Button>
           </span>
         </Tooltip>
-      }
-    >
+      </div>
       <Table
         rowKey="id"
         dataSource={data.items}
@@ -22,27 +21,42 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
         scroll={{ x: ui.recordWidth }}
         expandable={{
           expandedRowRender: (batch) => (
-            <Table
-              aria-label={text.history}
-              size="small"
-              rowKey="shipmentLineId"
-              dataSource={batch.lines}
-              pagination={false}
-              columns={[
-                { title: text.product, dataIndex: 'productName' },
-                {
-                  title: text.original,
-                  align: 'right',
-                  render: (_, line) => text.quantity(line.packages, line.weightGrams),
-                },
-                {
-                  title: text.effective,
-                  align: 'right',
-                  render: (_, line) => text.quantity(line.effectivePackages, line.effectiveWeightGrams),
-                },
-                { title: text.reason, render: (_, line) => line.overageReason || text.empty },
-              ]}
-            />
+            <div>
+              <dl className="object-meta">
+                {[
+                  [text.sequence, text.batch(batch.seq)],
+                  [text.vehicle, batch.vehicleNo],
+                  [text.date, formatTime(batch.shippedAt)],
+                  [text.operator, batch.operator],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Table
+                aria-label={text.history}
+                size="small"
+                rowKey="shipmentLineId"
+                dataSource={batch.lines}
+                pagination={false}
+                columns={[
+                  { title: text.product, dataIndex: 'productName' },
+                  {
+                    title: text.original,
+                    align: 'right',
+                    render: (_, line) => text.quantity(line.packages, line.weightGrams),
+                  },
+                  {
+                    title: text.effective,
+                    align: 'right',
+                    render: (_, line) => text.quantity(line.effectivePackages, line.effectiveWeightGrams),
+                  },
+                  { title: text.reason, render: (_, line) => line.overageReason || text.empty },
+                ]}
+              />
+            </div>
           ),
         }}
         locale={{ emptyText: text.recordEmpty }}
@@ -60,12 +74,12 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
           { title: text.operator, dataIndex: 'operator' },
         ]}
       />
-      <ClosureEvidence data={data} />
-    </Card>
+    </section>
   );
 }
-function ClosureEvidence({ data }: { data: ShipmentList }) {
+export function ClosureEvidence({ data }: { data: ShipmentList }) {
   const closed = data.shortClosure;
+  if (!data.completedAt && !closed) return null;
   return (
     <Descriptions
       column={1}

@@ -9,7 +9,7 @@ for (const [state, label] of Object.entries({
   confirmed: '已出库',
   short_closed: '已短关',
   cancelled: '已撤销',
-  voided: '已作废（未入账）',
+  voided: '已作废',
   audited: '历史单据',
 })) {
   test('U07 普通详情状态 ' + label, async ({ page }) => {
@@ -22,10 +22,26 @@ for (const [state, label] of Object.entries({
     }
     await page.goto('/outbound/' + order.id);
     await expect(page.getByTestId('status-tag')).toHaveText(label);
+    const progress = {
+      open: '待发货',
+      partially_shipped: '部分已发',
+      confirmed: '已发清',
+      short_closed: '已终结',
+      voided: '未出库',
+    }[state];
+    const raw = page.getByLabel('原始状态：' + label, { exact: true });
+    await raw.focus();
+    await expect(page.getByRole('tooltip')).toHaveText('原始状态：' + label);
+    const tag = page.getByTestId('outbound-progress');
+    if (progress) {
+      await expect(tag).toHaveText(progress);
+      await tag.focus();
+      await expect(tag).toHaveAccessibleName('出库状态：' + progress);
+    } else await expect(tag).toHaveCount(0);
     await expect(page.getByTestId('shipment-metrics')).toBeVisible();
     await expect(page.getByTestId('date-correction-panel')).toBeVisible();
     const editable = ['open', 'partially_shipped'].includes(state);
-    await expect(page.getByRole('button', { name: '编辑计划' })).toHaveCount(editable ? 1 : 0);
+    await expect(page.getByRole('link', { name: '编辑计划' })).toHaveCount(editable ? 1 : 0);
     await expect(page.getByRole('button', { name: /^(本次发货|继续发货)$/ })).toHaveCount(editable ? 1 : 0);
     await expect(page.getByRole('button', { name: /^短\s*关$/ })).toHaveCount(state === 'partially_shipped' ? 1 : 0);
     await expect(page.getByRole('button', { name: '数量更正' })).toHaveCount(
@@ -37,7 +53,7 @@ for (const [state, label] of Object.entries({
       await expect(page.getByText(state === 'audited' ? '历史只读回执' : '只读回执', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /核对撤销误确认|核对并作废|清点工作台/ })).toHaveCount(0);
     }
-    await expect(page.locator('#outbound-receipt > :last-child')).toHaveAttribute(
+    await expect(page.locator('.object-sections > :last-child')).toHaveAttribute(
       'data-testid',
       'object-audit-timeline',
     );

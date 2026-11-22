@@ -1,0 +1,21 @@
+.outbound-object .object-facts dl:last-child {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.outbound-object .object-main .ant-table-tbody > tr > td {
+  padding-block: var(--wms-space-4);
+}
+.outbound-object .object-main .ant-table-summary td {
+  padding-block: var(--wms-space-4);
+}
+.outbound-object .object-main th {
+  white-space: nowrap;
+}
+.outbound-object .shipment-input-lines {
+  margin-inline: var(--wms-space-8);
+}
+.outbound-operations > [data-testid='document-bottom-actions'] {
+  padding-bottom: var(--wms-space-16);
+}
+.outbound-object .object-confirm > strong {
+  margin-inline-start: 0;
+}

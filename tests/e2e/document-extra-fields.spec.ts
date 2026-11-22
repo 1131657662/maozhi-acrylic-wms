@@ -52,6 +52,7 @@ test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕�
   const receipt = inboundReceiptSchema.parse((await response.json()).data);
   expect(receipt).toMatchObject({ billType: 'return', containerNo: 'B4E-入柜', lines: [{ memo: 'B4E-入库行备注' }] });
   await expect(page).toHaveURL(`/inbound/${receipt.id}`);
+  await page.locator('.object-information summary').click();
   await expect(page.getByText('退货入库', { exact: true })).toBeVisible();
   await expect(page.getByText('B4E-入柜', { exact: true })).toBeVisible();
   await expect(page.getByText('B4E-入库行备注', { exact: true })).toBeVisible();
@@ -94,7 +95,7 @@ test('B4e 出库表单与编辑保存扩展信息，保留商品和数量，导�
     lines: [{ contractNo: 'B4E-合同', memo: 'B4E-出库行备注' }],
   });
   await expect(page).toHaveURL(`/outbound/${plan.id}`);
-  await page.getByRole('button', { name: '编辑计划', exact: true }).click();
+  await page.getByRole('link', { name: '编辑计划', exact: true }).click();
   await expect(page.getByLabel('计划包数', { exact: true })).toHaveCount(0);
   await selectType(page, '样品出库');
   await page.getByLabel('柜号', { exact: true }).fill('B4E-新柜号');

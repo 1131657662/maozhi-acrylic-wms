@@ -51,6 +51,8 @@ test('B5c-3 三次人工发货后短关，保留记录和未发证据', async ({
   const records = await shipmentRecords(page, order.id);
   expect(records.items.map((item) => item.packages)).toEqual([40, 30, 20]);
   expect([records.effectivePackages, records.remainingPackages, records.shortClosure?.packages]).toEqual([90, 0, 10]);
+  await expect(page.locator('.object-header p')).toHaveText('短关时未发 10 包 · 3.0000 吨');
+  await expect(page.getByLabel('出库状态：已终结')).toBeVisible();
   await expect(page.getByRole('button', { name: '本次发货', exact: true })).toHaveCount(0);
 });
 

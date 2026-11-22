@@ -69,8 +69,8 @@ for (const kind of ['inbound', 'outbound'] as const)
       expect(attempts[1]).toEqual(attempts[0]);
       const detail = (await (await page.request.get(`/api/v1/${kind}/${doc.id}`)).json()).data;
       const panel = page.getByTestId('correction-summary');
+      await page.getByTestId('date-correction-panel').locator('summary').click();
       if (kind === 'inbound') {
-        await page.getByTestId('date-correction-panel').locator('summary').click();
         await expect(panel).toBeVisible();
         await expect(panel).toContainText('B5a 只修正包数，吨数保持原值');
       }
