@@ -1,5 +1,6 @@
 import { LIST_PREFERENCES, type ExportKind, type ListPreferenceColumns, type ListPreferences } from '@wms/contracts';
 import { clearCache, preferenceCache, preferenceKey, readCache, writeCache, type PreferenceCache } from './cache';
+import { restoreColumns, serverColumns } from './column-sync';
 
 type Save = (columns: ListPreferenceColumns) => Promise<ListPreferences>;
 
@@ -73,9 +74,10 @@ export class PreferenceStore {
   received(record: ListPreferences | undefined, readRevision: number) {
     this.ready = true;
     if (record && !this.snapshot.dirty && this.revision === readRevision) {
-      if (record.updatedAt !== null)
-        this.publish(preferenceCache(record.columns, false, !Object.keys(record.columns).length));
-      else if (Object.keys(this.snapshot.columns).length) this.change(this.snapshot.columns);
+      if (record.updatedAt !== null) {
+        const columns = restoreColumns(this.kind, this.snapshot.columns, record.columns);
+        this.publish(preferenceCache(columns, false, !Object.keys(columns).length));
+      } else if (Object.keys(this.snapshot.columns).length) this.change(this.snapshot.columns);
     }
     this.schedule();
   }
@@ -90,10 +92,11 @@ export class PreferenceStore {
     const pending = this.snapshot;
     this.writing = true;
     try {
-      const record = await this.save(pending.columns);
+      const record = await this.save(serverColumns(this.kind, pending.columns));
       if (this.revision === revision) {
         this.revision += 1; // Fence GET requests that started before this successful PUT.
-        this.cache(preferenceCache(record.columns, false, pending.reset && !Object.keys(record.columns).length));
+        const columns = restoreColumns(this.kind, pending.columns, record.columns);
+        this.cache(preferenceCache(columns, false, pending.reset && !Object.keys(columns).length));
       }
     } catch {
       // Keep the latest dirty cache. Retry on the next entry, not in an endless network loop.

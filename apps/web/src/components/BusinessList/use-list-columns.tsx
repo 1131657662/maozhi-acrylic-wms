@@ -42,7 +42,8 @@ export function useListColumns<Row extends { id: React.Key }>(
         // Query feedback and header sorting do not change the retained row objects.
         // The expansion summary is stateful and must still render when it opens.
         shouldCellUpdate:
-          columnKey(column) === 'matchedSummary' ? undefined : (row: Row, previous: Row) => row !== previous,
+          column.shouldCellUpdate ??
+          (columnKey(column) === 'matchedSummary' ? undefined : (row: Row, previous: Row) => row !== previous),
       })),
     [kind, all, value],
   );
@@ -63,7 +64,8 @@ export function useListColumns<Row extends { id: React.Key }>(
   const defaultWidth = (key: string) => Number(all.find((column) => columnKey(column) === key)!.width);
   const resize = (key: string, width: number) => {
     const latest = current();
-    saveWidth({ ...latest, [key]: { ...latest[key], width: clampWidth(width) } });
+    const column = all.find((item) => columnKey(item) === key)!;
+    saveWidth({ ...latest, [key]: { ...latest[key], width: clampWidth(width, column.minWidth) } });
   };
   const onChange = (next: Record<string, ColumnsState>) => {
     const latest = current();
@@ -89,7 +91,7 @@ export function useListColumns<Row extends { id: React.Key }>(
     read: current,
     subscribe,
     state: { value: tableState, onChange },
-    apply: change,
+    apply: (next) => change(mergeColumns(kind, all, next)),
     resize,
     resetWidth: (key) => {
       const latest = current();

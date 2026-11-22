@@ -7,7 +7,7 @@ import {
 } from '@wms/contracts';
 import { columnStateSchema } from '../../components/BusinessList/column-settings';
 
-const cacheSchema = listPreferencesInputSchema.extend({ dirty: z.boolean(), reset: z.boolean() });
+const cacheSchema = listPreferencesInputSchema.extend({ columns: columnStateSchema, dirty: z.boolean(), reset: z.boolean() });
 export type PreferenceCache = z.infer<typeof cacheSchema>;
 export const preferenceKey = (identity: string, kind: ExportKind) =>
   `b6b-list-preferences:${encodeURIComponent(identity)}:${kind}`;

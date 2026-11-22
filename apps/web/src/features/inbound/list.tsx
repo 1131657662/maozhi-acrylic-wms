@@ -3,6 +3,7 @@ import { DocumentListLayout } from '../../components/BusinessList/document-layou
 import { InboundStatusChips } from './status-chips';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
 import './list.css';
+import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button, Empty } from 'antd';
@@ -18,6 +19,8 @@ export function InboundList() {
   const state = useListState();
   const guidance = useInboundGuidance();
   const query = useQuery({ ...webListKeys.inbound(state.params), placeholderData: keepPreviousData });
+  const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
+  const columns = useMemo(() => inboundColumns(offset), [offset]);
   return (
     <BusinessList
       state={state}
@@ -27,7 +30,7 @@ export function InboundList() {
         layout: DocumentListLayout,
         icon: <ImportOutlined />,
         title: '入库记录',
-        columns: inboundColumns,
+        columns,
         description: guidance,
         tableLabels: {
           titleSuffix: (

@@ -25,6 +25,10 @@ test('列设置按 key 合并：隐藏列缺省120，新列补默认，未知列
 test('列宽边界80–600，重置以列默认值恢复隐藏列', () => {
   assert.equal(clampWidth(10), 80);
   assert.equal(clampWidth(1000), 600);
+  assert.equal(clampWidth(20, 48), 48);
+  const compact = completeColumns('inbound', [{ key: 'compact', width: 50, minWidth: 48 }]);
+  assert.equal(mergeColumns('inbound', compact, {}).compact?.width, 50);
+  assert.equal(mergeColumns('inbound', compact, { compact: { width: 45 } }).compact?.width, 48);
   const columns = completeColumns('inbound', [{ dataIndex: 'receiptNo', width: 220 }]);
   assert.equal(mergeColumns('inbound', columns, {}).productModels?.width, 120);
 });

@@ -12,6 +12,7 @@ import { outboundDetailPath } from './list-route';
 import { QuantitySortMenu } from './quantity-sort-menu';
 import { matchedSummary } from '../../components/BusinessList/matched-lines';
 import { COLUMN_WIDTH } from '../../components/BusinessList/column-settings';
+import { rowNumberColumn } from '../../components/BusinessList/row-number-column';
 
 type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
 type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
@@ -36,7 +37,7 @@ function quantityColumn(label: string, packages: PackageField, weight: WeightFie
   };
 }
 
-export const outboundColumns: ProColumns<WebOutboundRow>[] = [
+export const outboundColumns = (offset: number): ProColumns<WebOutboundRow>[] => [
   {
     title: '出库单号',
     dataIndex: 'orderNo',
@@ -51,6 +52,7 @@ export const outboundColumns: ProColumns<WebOutboundRow>[] = [
       </span>
     ),
   },
+  rowNumberColumn(offset),
   { title: text.customer, dataIndex: 'customerName', width: 120, ellipsis: { showTitle: false }, sorter: true },
   quantityColumn(text.planned, 'plannedPackages', 'plannedWeightGrams'),
   quantityColumn(text.shipped, 'actualPackages', 'actualWeightGrams'),
