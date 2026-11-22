@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dropdown } from 'antd';
+import { Button, Dropdown, Tooltip } from 'antd';
 import { DownOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from '@umijs/max';
 import { useQuery } from '@tanstack/react-query';
@@ -27,40 +27,41 @@ export function AccountMenu() {
   const name = profile.data?.displayName || profile.data?.username || session.data?.username;
   return (
     <>
-      <Dropdown
-        trigger={['click']}
-        placement="bottomRight"
-        autoFocus
-        open={open}
-        onOpenChange={setOpen}
-        menu={{
-          items,
-          onClick: ({ key }) => {
-            setOpen(false);
-            if (key === 'logout') logout.confirm();
-            else navigate(key);
-          },
-        }}
-      >
-        <Button
-          type="text"
-          icon={<UserOutlined />}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-label={name || t.title}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') {
-              event.preventDefault();
-              setOpen(true);
-            }
+      <Tooltip title={open ? null : name || t.title} trigger={['hover', 'focus']} placement="bottomRight">
+        <Dropdown
+          trigger={['click']}
+          placement="bottomRight"
+          autoFocus
+          open={open}
+          onOpenChange={setOpen}
+          menu={{
+            items,
+            onClick: ({ key }) => {
+              setOpen(false);
+              if (key === 'logout') logout.confirm();
+              else navigate(key);
+            },
           }}
         >
-          <span className="content-user-name" style={{ maxWidth: componentSize.identityName }}>
-            {name || t.title}
-          </span>
-          <DownOutlined aria-hidden />
-        </Button>
-      </Dropdown>
+          <Button
+            type="text"
+            style={{ maxWidth: componentSize.identityName }}
+            icon={<UserOutlined />}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-label={name || t.title}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setOpen(true);
+              }
+            }}
+          >
+            <span className="content-user-name">{name || t.title}</span>
+            <DownOutlined aria-hidden />
+          </Button>
+        </Dropdown>
+      </Tooltip>
       {logout.error && <RequestError error={logout.error} />}
     </>
   );

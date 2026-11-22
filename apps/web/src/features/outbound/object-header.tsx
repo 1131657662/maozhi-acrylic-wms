@@ -53,10 +53,8 @@ export function OrderHeader({
     <header className="object-header">
       <div className="object-heading">
         <DetailBackArrow fallback="/outbound" label={t.back} />
-        <h1>
-          <ExportOutlined aria-hidden />
-          {order.orderNo}
-        </h1>
+        <ExportOutlined aria-hidden />
+        <h1>{order.orderNo}</h1>
         {order && (
           <>
             <Badge label={t.raw} value={raw} status={history ? 'audited' : status} />

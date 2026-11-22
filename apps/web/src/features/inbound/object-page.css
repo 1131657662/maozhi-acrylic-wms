@@ -44,7 +44,7 @@
   line-height: var(--wms-line-height-page-title);
   font-weight: var(--wms-font-weight-semibold);
 }
-.object-heading h1 .anticon {
+.object-heading > .anticon {
   font-size: var(--wms-font-size-card-title);
 }
 .object-facts,
