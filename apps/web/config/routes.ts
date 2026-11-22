@@ -6,8 +6,8 @@ export default [
   { path: '/reports/turnover', name: '周转率', icon: 'dashboard', component: './reports/turnover' },
   { path: '/reports/aging', name: '库存库龄', icon: 'history', component: './reports/aging' },
   { path: '/stocktakes', name: '库存盘点', icon: 'audit', component: './stocktakes/index' },
-  { path: '/stocktakes/new', hideInMenu: true, component: './stocktakes/new' },
-  { path: '/stocktakes/:id', hideInMenu: true, component: './stocktakes/detail' },
+  { path: '/stocktakes/new', name: '新建盘点', hideInMenu: true, component: './stocktakes/new' },
+  { path: '/stocktakes/:id', name: '盘点详情', hideInMenu: true, component: './stocktakes/detail' },
   { path: '/catalog', name: '条码目录', icon: 'barcode', component: './catalog/index' },
   { path: '/maintenance', name: '系统维护', icon: 'tool', component: './maintenance' },
   { path: '/messages', name: '消息中心', icon: 'bell', component: './messages' },
@@ -31,11 +31,13 @@ export default [
   },
   {
     path: '/inbound/new',
+    name: '登记入库',
     hideInMenu: true,
     component: './inbound/new',
   },
   {
     path: '/inbound/:id',
+    name: '入库详情',
     hideInMenu: true,
     component: './inbound/detail',
   },
@@ -47,11 +49,13 @@ export default [
   },
   {
     path: '/outbound/new',
+    name: '新建出库计划',
     hideInMenu: true,
     component: './outbound/edit',
   },
   {
     path: '/outbound/:id/edit',
+    name: '编辑出库计划',
     hideInMenu: true,
     component: './outbound/edit',
   },

@@ -1,11 +1,11 @@
-import { ArrowLeftOutlined, ImportOutlined } from '@ant-design/icons';
+import { ImportOutlined } from '@ant-design/icons';
 import { Link, useParams } from '@umijs/max';
 import { Button, Result, Skeleton, theme } from 'antd';
 import type { CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { knownStatus, type InboundReceipt } from '@wms/contracts';
 import { ApiError } from '../../api/client';
-import { ListBackLink } from '../../components/BusinessList/navigation';
+import { DetailBackArrow } from '../../components/BusinessList/navigation';
 import { RequestError } from '../../components/RequestError';
 import { receiptEditorCopy } from './editor-copy';
 import { templatePath } from './receipt-template';
@@ -25,12 +25,8 @@ function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
   };
   return (
     <header className="object-header">
-      <ListBackLink fallback="/inbound">
-        <span aria-label={text.back}>
-          <ArrowLeftOutlined aria-hidden /> {text.list}
-        </span>
-      </ListBackLink>
       <div className="object-heading">
+        <DetailBackArrow fallback="/inbound" label={text.back} />
         <h1>
           <ImportOutlined aria-hidden />
           {receipt?.receiptNo ?? text.title}

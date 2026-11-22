@@ -2,6 +2,9 @@ import { AUTH_TEXT } from '@wms/contracts';
 
 export const identityCopy = {
   title: '个人中心',
+  personalInfo: '个人信息',
+  devices: '登录设备',
+  messages: '消息中心',
   environment: '本地验证环境',
   sessionChannel: '登录渠道',
   description: '管理个人资料、登录会话与账号安全。',

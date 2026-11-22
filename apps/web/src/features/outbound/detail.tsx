@@ -10,7 +10,8 @@ import { useLocation, useParams } from '@umijs/max';
 import { Alert, Button, Skeleton, theme } from 'antd';
 import { useOrder } from './use-order';
 import { Confirm } from './confirm';
-import { ListBackLink } from '../../components/BusinessList/navigation';
+import { DetailBackArrow } from '../../components/BusinessList/navigation';
+import { objectCopy } from './object-copy';
 import { receiptAnchor } from './list-copy';
 
 export function OrderDetail() {
@@ -19,7 +20,6 @@ export function OrderDetail() {
   const { token } = theme.useToken();
   const { id = '' } = useParams();
   const { data: order, isLoading: isLoadingOrder, error: orderError, refetch: reloadOrder } = useOrder(id);
-  const back = <ListBackLink fallback="/outbound">← 返回出库列表</ListBackLink>;
   if (orderError || !order) {
     const cachedNo = client
       .getQueriesData<{ items: WebOutboundRow[] }>({ queryKey: webListKeys.outbound._def })
@@ -27,8 +27,12 @@ export function OrderDetail() {
       .find((row) => row.id === id)?.orderNo;
     return (
       <section>
-        {back}
-        <h1>{order?.orderNo ?? cachedNo ?? '出库详情'}</h1>
+        <header className="object-header">
+          <div className="object-heading">
+            <DetailBackArrow fallback="/outbound" label={objectCopy.back} />
+            <h1>{order?.orderNo ?? cachedNo ?? '出库详情'}</h1>
+          </div>
+        </header>
         {isLoadingOrder ? (
           <Skeleton active />
         ) : (

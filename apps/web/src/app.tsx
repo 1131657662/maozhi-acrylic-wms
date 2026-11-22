@@ -8,7 +8,7 @@ import type { RunTimeLayoutConfig } from '@umijs/max';
 import { Link } from '@umijs/max';
 import { authKeys } from './features/auth/keys';
 import { ApiError } from './api/client';
-import { AccountActions } from './features/identity/account-actions';
+import { identityCopy } from './features/identity/copy';
 import './styles.css';
 import { ActiveStocktakeLink } from './features/stocktake/active-link';
 import { ErrorNotifications } from './components/ErrorNotifications';
@@ -19,6 +19,7 @@ import { workbenchKeys } from './features/workbench/keys';
 import { analysisKeys } from './features/analysis/queries';
 import { MessageMenuLabel } from './features/messages/menu-label';
 import { T1_THEME_TOKENS } from './theme/design-tokens';
+import { ContentLayout } from './components/content-header';
 
 const client = new QueryClient({
   mutationCache: new MutationCache({
@@ -71,23 +72,29 @@ export function rootContainer(container: ReactNode) {
 
 export const layout: RunTimeLayoutConfig = () => ({
   siderWidth: 208,
+  contentStyle: { padding: 0 },
+  childrenRender: (children) => <ContentLayout>{children}</ContentLayout>,
   title: '茂智腈纶仓',
-  menuHeaderRender: () => (
-    <Link to="/" className="pro-brand">
+  menuHeaderRender: (_, __, props) => (
+    <Link to="/" className="pro-brand" aria-label="茂智腈纶仓">
       <span className="pro-brand-mark">M</span>
-      <span>
-        <strong>茂智腈纶仓</strong>
-        <small>Maozhi Acrylic Fiber WMS</small>
-      </span>
+      {!props?.collapsed && (
+        <span>
+          <strong>茂智腈纶仓</strong>
+          <small>Maozhi Acrylic Fiber WMS</small>
+        </span>
+      )}
     </Link>
   ),
-  menuItemRender: (item, dom) =>
+  menuItemRender: (item, dom, props) =>
     item.path ? (
-      <Link to={item.path}>{item.path === '/messages' ? <MessageMenuLabel>{dom}</MessageMenuLabel> : dom}</Link>
+      <Link to={item.path} aria-label={props?.collapsed ? item.name : undefined}>
+        {item.path === '/messages' ? <MessageMenuLabel>{dom}</MessageMenuLabel> : dom}
+      </Link>
     ) : (
       dom
     ),
-  menuExtraRender: () => <ActiveStocktakeLink />,
-  actionsRender: () => [<AccountActions key="account" />],
+  menuExtraRender: ({ collapsed }) => <ActiveStocktakeLink collapsed={collapsed} />,
+  menuFooterRender: () => <span className="environment-label">{identityCopy.environment}</span>,
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

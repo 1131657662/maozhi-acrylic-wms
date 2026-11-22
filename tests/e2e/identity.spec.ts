@@ -16,7 +16,7 @@ test('B8b个人资料、三端会话、撤销和双宽截图', async ({ page, id
   await loginIdentity(page, identityUser);
   await page.getByLabel('显示名', { exact: true }).fill('仓库管理员');
   await page.getByRole('button', { name: '保存资料' }).click();
-  await expect(page.getByRole('link', { name: '仓库管理员', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '仓库管理员', exact: true })).toBeVisible();
   await expect(page.getByTestId('identity-sessions').getByRole('row').filter({ hasText: '当前会话' })).toHaveCount(1);
   await expect(page.getByTestId('identity-sessions').getByRole('row').filter({ hasText: '手持终端' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '保存资料' })).toBeEnabled();
