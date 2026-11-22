@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button } from 'antd';
@@ -15,6 +16,8 @@ import { outboundColumns } from './list-columns';
 export function OrderList() {
   const state = useListState();
   const query = useQuery({ ...webListKeys.outbound(state.params), placeholderData: keepPreviousData });
+  const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
+  const columns = useMemo(() => outboundColumns(offset), [offset]);
   return (
     <BusinessList
       state={state}
@@ -24,7 +27,7 @@ export function OrderList() {
         layout: DocumentListLayout,
         icon: <ExportOutlined />,
         title: text.title,
-        columns: outboundColumns,
+        columns,
         description: text.guidance,
         extra: (
           <Link to="/outbound/new">

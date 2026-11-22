@@ -1,6 +1,6 @@
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type Page } from '@playwright/test';
-import type { ListPreferenceColumns } from '@wms/contracts';
+import { listFields, type ListPreferenceColumns } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -54,7 +54,8 @@ test('B6b 服务端列偏好：拖宽/显隐/顺序，清缓存与新浏览器�
   await expect.poll(async () => (await savedColumns(page)).receiptNo?.width).toBe(320);
   await expect.poll(async () => (await savedColumns(page)).productModels?.show).toBe(true);
   const saved = await columnMetrics(page, 'inbound');
-  await expect.poll(() => savedHeaderOrder(page, saved.order)).toEqual(saved.order);
+  const businessOrder = saved.order.filter(key => listFields.inbound.some(field => field.key === key));
+  await expect.poll(() => savedHeaderOrder(page, businessOrder)).toEqual(businessOrder);
   await page.reload();
   await expect.poll(async () => (await columnMetrics(page, 'inbound')).widths).toEqual(saved.widths);
   expect((await columnMetrics(page, 'inbound')).order).toEqual(saved.order);

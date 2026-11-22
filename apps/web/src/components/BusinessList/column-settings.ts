@@ -10,6 +10,7 @@ export const COLUMN_WIDTH = {
   keyboardStep: 10,
 } as const;
 export const columnText = {
+  rowNumber: '序号',
   resetLabel: '重置',
   resetWidths: '重置列宽',
   resetAll: '重置列设置',
@@ -22,9 +23,9 @@ export const columnStateSchema = z.record(
     show: z.boolean().optional(),
     order: z.number().int().nonnegative().optional(),
     fixed: z.enum(['left', 'right']).nullable().optional(),
-    width: z.number().int().min(COLUMN_WIDTH.min).max(COLUMN_WIDTH.max).optional(),
+    width: z.number().int().positive().max(COLUMN_WIDTH.max).optional(),
   }),
 );
 export type ColumnStates = z.infer<typeof columnStateSchema>;
-export const clampWidth = (width: number): number =>
-  Math.round(Math.min(COLUMN_WIDTH.max, Math.max(COLUMN_WIDTH.min, width)));
+export const clampWidth = (width: number, minimum: number = COLUMN_WIDTH.min): number =>
+  Math.round(Math.min(COLUMN_WIDTH.max, Math.max(minimum, width)));

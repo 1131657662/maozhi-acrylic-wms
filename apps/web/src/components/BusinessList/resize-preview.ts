@@ -64,7 +64,7 @@ export function createResizePreview(header: HTMLTableCellElement, width: number,
   };
   return {
     move(value: number) {
-      next = Math.max(minimum, clampWidth(value));
+      next = clampWidth(value, minimum);
       if (!frame) frame = requestAnimationFrame(paint);
     },
     finish() {

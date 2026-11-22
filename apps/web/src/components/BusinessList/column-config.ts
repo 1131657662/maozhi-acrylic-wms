@@ -23,7 +23,7 @@ export function completeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[
   ].map((column) => ({
     ...column,
     key: columnKey(column),
-    width: typeof column.width === 'number' ? clampWidth(column.width) : COLUMN_WIDTH.fallback,
+    width: clampWidth(typeof column.width === 'number' ? column.width : COLUMN_WIDTH.fallback, column.minWidth),
   }));
 }
 
@@ -41,15 +41,16 @@ export function mergeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[], 
         show: !column.hideInTable && !listFields[kind].find((field) => field.key === key)?.defaultHidden,
         fixed,
         order: index,
-        width: Number(column.width),
+        width: clampWidth(saved[key]?.width ?? Number(column.width), column.minWidth),
       };
       return [
         key,
         column.hideInSetting
-          ? { ...defaults, width: saved[key]?.width ?? defaults.width }
+          ? defaults
           : {
               ...defaults,
               ...saved[key],
+              width: defaults.width,
               fixed: saved[key]?.fixed === undefined ? fixed : saved[key].fixed,
               ...(typeof column.disable === 'object' && column.disable.checkbox ? { show: true } : {}),
             },

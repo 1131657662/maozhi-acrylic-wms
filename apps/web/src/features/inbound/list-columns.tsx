@@ -11,8 +11,9 @@ import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
 import { matchedSummary } from '../../components/BusinessList/matched-lines';
 import { COLUMN_WIDTH } from '../../components/BusinessList/column-settings';
+import { rowNumberColumn } from '../../components/BusinessList/row-number-column';
 
-export const inboundColumns: ProColumns<WebInboundRow>[] = [
+export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
   {
     title: '入库单号',
     dataIndex: 'receiptNo',
@@ -31,6 +32,7 @@ export const inboundColumns: ProColumns<WebInboundRow>[] = [
       );
     },
   },
+  rowNumberColumn(offset),
   { title: '包数', dataIndex: 'packages', sorter: true, width: 100, align: 'right' },
   {
     title: '总重量（吨）',

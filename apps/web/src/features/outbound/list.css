@@ -13,3 +13,14 @@
 
 .outbound-number { display: flex; align-items: center; gap: var(--wms-space-4); min-width: 0; }
 .outbound-number > a { overflow: hidden; text-overflow: ellipsis; }
+
+/* Default columns through remaining quantity, plus the pinned status and actions. */
+[data-testid='outbound-table-shell'] .ant-table-wrapper:has(th.business-list-row-number) {
+  --outbound-quantity-viewport: 976px;
+  max-inline-size: none;
+  margin-inline: clamp(
+    calc(-1 * var(--wms-space-16)),
+    calc((100% - var(--outbound-quantity-viewport)) / 2),
+    0px
+  );
+}

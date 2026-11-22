@@ -7,6 +7,10 @@
 .business-list-results {
   width: 100%;
 }
+.business-list .ant-table-wrapper .ant-table-cell.business-list-row-number {
+  padding-inline: var(--wms-space-8);
+  font-variant-numeric: tabular-nums;
+}
 /* Numeric column widths must remain exact even when the viewport is wider. */
 .business-list .ant-table-header > table,
 .business-list .ant-table-body > table,

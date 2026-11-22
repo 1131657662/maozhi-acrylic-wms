@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { listFields } from '@wms/contracts';
 import { test } from './list-test';
 import { resetColumns } from './column-helpers';
 import { downloadAndCompare, screenRows } from './export-helpers';
@@ -62,8 +63,8 @@ test('入库单号移入右侧后表头、数据行与导出文件列序一致',
   const fields = expected[0]!.cells.map((cell) => cell.key);
   expect(fields.indexOf('receiptNo')).toBeGreaterThan(fields.indexOf('createdAt'));
   const headers = await list.locator('thead th[data-column-key]').evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute('data-column-key')).filter((key) => key !== 'action'));
-  expect(headers).toEqual(fields);
+    nodes.map((node) => node.getAttribute('data-column-key')));
+  expect(headers.filter(key => listFields.inbound.some(field => field.key === key))).toEqual(fields);
   await list.getByRole('button', { name: '导出', exact: true }).click();
   await page.getByRole('radio', { name: /^当前页/ }).check();
   await page.getByRole('button', { name: '生成 XLSX' }).click();
