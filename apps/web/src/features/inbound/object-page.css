@@ -1,9 +1,15 @@
+.content-layout:has(.receipt-object) {
+  --wms-document-max-width: 1400px;
+}
+.content-layout:has(.receipt-object) .content-breadcrumbs {
+  margin-inline-start: max(0px, calc((100% - var(--wms-document-max-width)) / 2));
+}
 .receipt-object {
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - var(--wms-space-24) * 2);
   width: 100%;
-  max-width: 1400px;
+  max-width: var(--wms-document-max-width);
   min-width: 0;
   margin-inline: auto;
   font-variant-numeric: tabular-nums;

@@ -40,7 +40,8 @@ test('B5a 新建业务日期上海默认与超过三个月二次确认', async (
   expect(saved.status()).toBe(200);
   expect(saved.request().postDataJSON()).toMatchObject({ businessDate: old, backdateConfirmed: true });
   await expect(page).toHaveURL(/\/inbound\/[a-f0-9-]+$/);
-  await expect(page.getByText(old, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('object-audit-timeline').getByText('登记入库', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '关键信息' }).getByText(old, { exact: true })).toBeVisible();
   console.log(
     'B5A_UI_DATE',
     JSON.stringify({

@@ -9,7 +9,11 @@ export function MessageMenuLabel({ children, header = false }: { children: React
   const unread = countError || loadingCount ? undefined : count?.unreadCount;
   if (header) {
     return (
-      <span data-testid="header-unread-badge" aria-label={unread === undefined ? t.unknown : t.unreadCount(unread)}>
+      <span
+        id="header-unread-count"
+        data-testid="header-unread-badge"
+        aria-label={unread === undefined ? t.unknown : t.unreadCount(unread)}
+      >
         <Badge count={unread} size="small" offset={[2, -2]} overflowCount={MESSAGES.badgeMax}>
           {children}
         </Badge>

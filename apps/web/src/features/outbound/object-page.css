@@ -1,3 +1,6 @@
+.outbound-object .object-facts {
+  padding-block: var(--wms-space-8);
+}
 .outbound-object .object-main .ant-table-tbody > tr > td {
   padding-block: var(--wms-space-4);
 }

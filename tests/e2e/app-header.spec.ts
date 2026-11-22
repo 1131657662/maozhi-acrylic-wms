@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { e2eDatabase } from './inventory-helpers';
 import { test } from './list-test';
+import { assertDetailGeometry } from './header-detail-geometry';
 
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -14,7 +15,7 @@ test.beforeAll(async () => {
 
 const trail = (page: Page) => page.getByRole('navigation', { name: '面包屑' });
 const side = (page: Page) => page.locator('aside.ant-layout-sider');
-const evidence = '.local/evidence/app-header/';
+const evidence = '.local/evidence/app-header-detail-fixes/';
 const routes = [
   ['/', '工作台', ''],
   ['/inbound', '入库记录', '工作台'],
@@ -27,13 +28,16 @@ async function assertEdges(page: Page, sidebar: number) {
   const header = page.locator('.content-header');
   const heading = page.getByRole('heading', { level: 1 }).first();
   await expect(heading).toBeVisible();
-  // The title group starts with its 16px page icon or 28px return control.
-  const titleGroup = heading.locator('..');
   await expect.poll(async () => (await header.boundingBox())?.x).toBe(sidebar);
   const box = (await header.boundingBox())!;
   expect(box.height).toBe(48);
-  expect((await trail(page).boundingBox())!.x).toBe(sidebar + 24);
-  expect((await titleGroup.boundingBox())!.x).toBe(sidebar + 24);
+  const first = trail(page).locator(':scope > :first-child');
+  const textLeft = await heading.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().left;
+  });
+  expect(Math.abs((await first.boundingBox())!.x - textLeft)).toBeLessThanOrEqual(1);
   const actions = (await header.locator('.content-header-actions').boundingBox())!;
   const crumb = (await trail(page).boundingBox())!;
   expect(crumb.x + crumb.width).toBeLessThan(actions.x);
@@ -46,6 +50,9 @@ for (const width of [1280, 1440]) {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: width === 1280 ? 800 : 960 });
     const longName = '仓储业务验证账号'.repeat(10);
+    await page.route('**/api/v1/messages/unread-count', (route) =>
+      route.fulfill({ json: { code: 'OK', message: '成功', data: { unreadCount: 7 } } }),
+    );
     await page.route('**/api/v1/me', async (route) => {
       const response = await route.fetch();
       const body = await response.json();
@@ -61,7 +68,12 @@ for (const width of [1280, 1440]) {
         await nav.getByRole('link', { name: parent }).focus();
         await expect(nav.getByRole('link')).toBeFocused();
       }
-      await expect(page.getByRole('button', { name: longName })).toBeVisible();
+      const account = page.getByRole('button', { name: longName });
+      await expect(account).toBeVisible();
+      expect((await account.boundingBox())!.width).toBeLessThanOrEqual(160);
+      await account.hover();
+      await expect(page.getByRole('tooltip', { name: longName })).toBeVisible();
+      await page.mouse.move(0, 0);
       expect(await page.locator('.content-user-name').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
       await expect(nav.locator('[aria-current]')).toHaveCSS('white-space', 'nowrap');
       await expect(nav.locator('[aria-current]')).toHaveCSS('text-overflow', 'ellipsis');
@@ -77,9 +89,11 @@ for (const width of [1280, 1440]) {
       }
       const toggle = side(page).locator('[class*="sider-collapsed-button"]');
       await assertEdges(page, 208);
+      if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'expanded');
       await page.screenshot({ path: evidence + current + '-' + width + '.png', animations: 'disabled' });
       await toggle.click();
       await assertEdges(page, 64);
+      if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'collapsed');
       const inboundLink = side(page).getByRole('link', { name: '入库记录', exact: true });
       await expect(inboundLink.locator('..')).toHaveCSS('opacity', '1');
       const stocktakeLink = side(page).getByRole('link', { name: /进行中盘点/ });
