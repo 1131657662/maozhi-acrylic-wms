@@ -1,66 +1,75 @@
 import { expect } from '@playwright/test';
 import { test } from './list-test';
-import { fillReceipt } from './web-ux-b-helpers';
 
-test('B 草稿：离开确认、恢复全部选择及商品数量、提交清除', async ({ page }) => {
-  await fillReceipt(page);
-  await page.getByLabel('单据备注（选填）', { exact: true }).fill('本机草稿验收');
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new')))
-    .toContain('本机草稿验收');
-  await page.getByRole('menuitem').filter({ hasText: '出库列表' }).click();
-  await expect(page.locator('.ant-modal-confirm-title')).toHaveText('有未保存的修改');
-  await expect.poll(() => page.locator('.ant-modal').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(410);
-  await page.screenshot({ path: '.local/evidence/web-ux-b/leave-confirm-1440.png', fullPage: true });
-  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
-  await expect(page).toHaveURL(/\/inbound\/new$/);
-  await page.getByRole('menuitem').filter({ hasText: '出库列表' }).click();
-  await page.getByRole('button', { name: '放弃修改', exact: true }).click();
-  await expect(page).toHaveURL(/\/outbound$/);
-  await page.goto('/inbound/new');
-  await page.getByRole('button', { name: /^恢\s*复$/ }).click();
-  await expect(page.getByLabel('单据备注（选填）', { exact: true })).toHaveValue('本机草稿验收');
-  await expect(page.getByLabel('包数', { exact: true })).toHaveValue('1');
-  await expect(page.getByLabel('本次总重量（吨）')).toHaveValue('0.3025');
-  const supplier = page.locator('.ant-form-item').filter({ has: page.getByText('供应商', { exact: true }) });
-  await expect(supplier.getByText('合成供应商', { exact: true })).toBeVisible();
-  await expect(supplier.getByText('DEMO-SUPPLIER', { exact: true })).toBeVisible();
-  await expect(supplier.locator('.ant-select-content[title], .ant-select-content [title]')).toHaveCount(0);
-  await page.getByRole('button', { name: '创建待确认入库单', exact: true }).click();
-  await expect(page).toHaveURL(/\/inbound\/(?!new)[^/]+$/);
-  expect(await page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new'))).toBeNull();
-});
-test('B 草稿：刷新原生提示，恢复日期；丢弃草稿不再提示', async ({ page }) => {
-  await fillReceipt(page);
-  let seen = false;
-  page.once('dialog', async (dialog) => {
-    seen = dialog.type() === 'beforeunload';
-    await dialog.accept();
+for (const kind of ['inbound', 'outbound'] as const) {
+  test(kind + ' 两行、备注、日期、合计在列表续填；提交清槽', async ({ page }) => {
+    test.setTimeout(90000);
+    const inbound = kind === 'inbound';
+    const width = inbound ? 1440 : 1280;
+    await page.setViewportSize({ width, height: inbound ? 960 : 800 });
+    const action = page.getByRole('button', { name: inbound ? '登记入库' : '新建计划', exact: true });
+    await page.goto('/' + kind);
+    await action.click();
+    await expect(page.locator('.receipt-editor h1')).toHaveText(inbound ? '登记入库' : '新建出库计划');
+    const party = inbound ? '供应商' : '客户';
+    const partyCode = inbound ? 'DEMO-SUPPLIER' : 'DEMO-CUST-1';
+    for (const [label, code] of [
+      [party, partyCode],
+      ['仓库', 'DEMO-WH'],
+      ['商品', 'ACR-032'],
+    ]) {
+      await page.getByLabel(label!, { exact: true }).fill(code!);
+      await page
+        .locator('.ant-select-dropdown:visible .ant-select-item-option')
+        .filter({ hasText: code })
+        .first()
+        .click();
+    }
+    if (!inbound) await page.getByLabel('车牌', { exact: true }).fill('苏F80807');
+    const quantity = page.getByLabel(inbound ? '包数' : '计划包数', { exact: true });
+    const weight = page.getByLabel(inbound ? '本次总重量（吨）' : '计划吨数', { exact: true });
+    const rowMemo = page.getByLabel('行备注', { exact: true });
+    await quantity.fill('3');
+    await weight.fill('0.4321');
+    await rowMemo.fill('第一行');
+    await page.getByRole('button', { name: inbound ? '复制第 1 行' : '复制行', exact: true }).click();
+    await quantity.nth(1).fill('5');
+    await weight.nth(1).fill('1.2345');
+    await rowMemo.nth(1).fill('第二行');
+    const memo = page.getByLabel('单据备注（选填）', { exact: true });
+    await memo.fill('两行草稿');
+    const date = await page.getByLabel('业务日期', { exact: true }).inputValue();
+    await page.getByRole('link', { name: inbound ? '返回入库记录' : '返回出库列表', exact: true }).click();
+    await expect(action).toBeVisible();
+    await expect(action.locator('xpath=..').locator('.ant-badge-dot')).toBeVisible();
+    await action.click();
+    const resume = page.getByRole('button', { name: /继续上次填写（\d{2}:\d{2}）/ });
+    await expect(resume).toBeFocused();
+    await expect(page.getByText('草稿已保存在本机', { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: '.local/evidence/form-drafts/resume-' + width + '.png' });
+    await resume.click();
+    await expect(memo).toHaveValue('两行草稿');
+    await expect(page.getByLabel('业务日期', { exact: true })).toHaveValue(date);
+    await expect(quantity).toHaveCount(2);
+    await expect(quantity.first()).toHaveValue('3');
+    await expect(quantity.last()).toHaveValue('5');
+    await expect(weight.first()).toHaveValue('0.4321');
+    await expect(weight.last()).toHaveValue('1.2345');
+    await expect(rowMemo.first()).toHaveValue('第一行');
+    await expect(rowMemo.last()).toHaveValue('第二行');
+    await expect(page.locator('.receipt-totals')).toContainText('8 包');
+    await expect(page.locator('.receipt-totals')).toContainText('1.6666 吨');
+    await expect(page.getByText(/^草稿已保存 \d{2}:\d{2}$/)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('heading', { level: 1 }).first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: '.local/evidence/form-drafts/saved-' + width + '.png' });
+    await page.getByRole('button', { name: inbound ? '创建待确认入库单' : '创建出库计划', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp('/' + kind + '/(?!new)[^/]+$'));
+    await page.goto('/' + kind);
+    await expect(action.locator('xpath=../..').locator('.ant-badge-dot')).toHaveCount(0);
+    await action.click();
+    await expect(memo).toHaveValue('');
+    await expect(quantity).toHaveCount(1);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
-  await page.reload();
-  expect(seen).toBeTruthy();
-  await page.getByRole('button', { name: /^恢\s*复$/ }).click();
-  await expect(page.getByLabel('业务日期')).not.toHaveValue('');
-  await page.getByRole('menuitem').filter({ hasText: '出库列表' }).click();
-  await page.getByRole('button', { name: '放弃修改', exact: true }).click();
-  await page.goto('/inbound/new');
-  await page.getByRole('button', { name: /^丢\s*弃$/ }).click();
-  expect(await page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new'))).toBeNull();
-  await page.getByRole('menuitem').filter({ hasText: '出库列表' }).click();
-  await expect(page).toHaveURL(/\/outbound$/);
-});
-test('B 草稿：还原到初始值不拦截，身份及单据隔离', async ({ page }) => {
-  await page.goto('/inbound/new');
-  await page.getByLabel('单据备注（选填）', { exact: true }).fill('临时修改');
-  await page.getByLabel('单据备注（选填）', { exact: true }).fill('');
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'wms-form-draft:someone:inbound:new',
-      JSON.stringify({ values: '{"memo":"其他人"}', time: '10:00' }),
-    ),
-  );
-  await page.getByRole('menuitem').filter({ hasText: '出库列表' }).click();
-  await expect(page).toHaveURL(/\/outbound$/);
-  await page.goto('/outbound/new');
-  await expect(page.getByText(/发现未提交的草稿/)).toHaveCount(0);
-});
+}

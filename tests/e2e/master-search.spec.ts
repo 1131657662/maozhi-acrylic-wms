@@ -139,7 +139,7 @@ test('B6g-2 键盘上下选择回车确认，表单值保留，重开草稿回�
   const field = page.locator('.ant-form-item').filter({ has: input }).first();
   await expect(field).toContainText(product.name);
   await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('wms-form-draft:owner:inbound:new')))
+    .poll(() => page.evaluate(() => localStorage.getItem('wms-form-draft:owner:v1:inbound-new')))
     .toContain(product.code);
   await page.request.patch(`/api/v1/master/products/${product.code}`, {
     headers: { Origin: E2E_WEB_ORIGIN },
@@ -147,7 +147,7 @@ test('B6g-2 键盘上下选择回车确认，表单值保留，重开草稿回�
   });
   page.once('dialog', (dialog) => dialog.accept());
   await page.reload();
-  await page.getByRole('button', { name: /^恢\s*复$/ }).click();
+  await page.getByRole('button', { name: /^继续上次填写/ }).click();
   await expect(field).toContainText(product.name);
   await input.fill(product.code);
   await expect(searchPopup(page)).toContainText('暂无匹配商品');
