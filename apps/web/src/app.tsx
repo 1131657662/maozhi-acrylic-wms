@@ -19,6 +19,7 @@ import { workbenchKeys } from './features/workbench/keys';
 import { analysisKeys } from './features/analysis/queries';
 import { MessageMenuLabel } from './features/messages/menu-label';
 import { T1_THEME_TOKENS } from './theme/design-tokens';
+import { ContentLayout } from './components/content-header';
 
 const client = new QueryClient({
   mutationCache: new MutationCache({
@@ -71,6 +72,8 @@ export function rootContainer(container: ReactNode) {
 
 export const layout: RunTimeLayoutConfig = () => ({
   siderWidth: 208,
+  contentStyle: { padding: 0 },
+  childrenRender: (children) => <ContentLayout>{children}</ContentLayout>,
   title: '茂智腈纶仓',
   menuHeaderRender: () => (
     <Link to="/" className="pro-brand">

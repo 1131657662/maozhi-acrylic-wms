@@ -14,7 +14,7 @@ export function PageShell({ title, icon, description, actions, children }: PageS
   const { token } = theme.useToken();
   const colors = color(token);
   return (
-    <div style={{ ...createDesignCssVariables(token), ...styles.root } as CSSProperties}>
+    <div className="wms-page-shell" style={{ ...createDesignCssVariables(token), ...styles.root } as CSSProperties}>
       <header style={styles.header}>
         <div>
           <div style={styles.titleRow}>
