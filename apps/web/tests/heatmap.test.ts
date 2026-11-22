@@ -17,7 +17,8 @@ function fixture(
     day: `2026-04-${String(index + 1).padStart(2, '0')}`,
     inboundGrams: grams === null ? null : Math.max(grams, 0),
     outboundGrams: grams === null ? null : Math.min(grams, 0),
-    value: grams,
+    throughputGrams: grams === null ? null : Math.abs(grams),
+    netGrams: grams,
   }));
   return {
     data: { days, goLiveDate: days[0]!.day, goLiveSource: 'configured' },
@@ -30,7 +31,7 @@ function fixture(
 }
 
 test('nearest ranks count positive days with repetitions; shared observed bounds yield one interval', () => {
-  const view = heatmapWindow(fixture([7, 1, 1, 1, 1, 1, 8, 10, 11, 12, -60, 0, null]));
+  const view = heatmapWindow(fixture([7, 1, 1, 1, 1, 1, 8, 10, 11, 12, 0, null]));
   assert.deepEqual(view.bands, [
     { lower: 0, upper: 1 },
     { lower: 1, upper: 7 },
@@ -41,24 +42,16 @@ test('nearest ranks count positive days with repetitions; shared observed bounds
   const { series, visualMap } = heatmapSeries(view, token);
   assert.deepEqual(
     series.map((item) => item.name),
-    [
-      '净减少',
-      '零',
-      '(0, 0.000001] 吨',
-      '(0.000001, 0.000007] 吨',
-      '(0.000007, 0.00001] 吨',
-      '(0.00001, 0.000012] 吨',
-      '未知',
-    ],
+    ['零', '(0, 0.000001] 吨', '(0.000001, 0.000007] 吨', '(0.000007, 0.00001] 吨', '(0.00001, 0.000012] 吨', '未知'],
   );
-  assert.deepEqual(visualMap.seriesIndex, [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(visualMap.seriesIndex, [0, 1, 2, 3, 4]);
   assert.deepEqual(
-    series[2]?.data?.map((point) => point.value[1]),
+    series[1]?.data?.map((point) => point.value[1]),
     [1, 1, 1, 1, 1],
   );
-  assert.deepEqual(series.at(-1)?.data, [{ name: '2026-04-13', value: ['2026-04-13'] }]);
-  assert.ok(series[0]?.itemStyle?.decal && series.at(-1)?.itemStyle?.decal);
-  assert.equal(series[1]?.itemStyle?.decal, undefined);
+  assert.deepEqual(series.at(-1)?.data, [{ name: '2026-04-12', value: ['2026-04-12'] }]);
+  assert.ok(series.at(-1)?.itemStyle?.decal);
+  assert.equal(series[0]?.itemStyle?.decal, undefined);
 });
 
 test('non-integral nearest ranks round up without interpolation', () => {
@@ -77,19 +70,25 @@ test('the single positive peak retains its range, units and zero legend', () => 
   );
 });
 
-test('negative-only window shows only the decrease legend and preserves the signed movement tooltip', () => {
+test('throughput selects the band and the tooltip retains signed flows and net balance', () => {
   const block = fixture([-3_000_000, -7_000_000]);
-  block.data!.days[0] = { day: '2026-04-01', inboundGrams: 4_000_000, outboundGrams: -7_000_000, value: -3_000_000 };
+  block.data!.days[0] = {
+    day: '2026-04-01',
+    inboundGrams: 67_262_500,
+    outboundGrams: -5_098_500,
+    throughputGrams: 72_361_000,
+    netGrams: 62_164_000,
+  };
   const view = heatmapWindow(block);
   assert.equal(view.state, 'ready');
   assert.deepEqual(
     heatmapSeries(view, token).series.map((series) => series.name),
-    ['净减少'],
+    ['(0, 72.361] 吨'],
   );
   const option = heatmapOption(view, token)!;
   assert.equal(
     option.tooltip.formatter({ name: '2026-04-01', dataIndex: 1 }),
-    '日合计：-3.0000 吨\n入库：4.0000 吨\n出库：-7.0000 吨\n2026-04-01',
+    '吞吐量：72.3610 吨\n入库：67.2625 吨\n出库：-5.0985 吨\n净额：+62.1640 吨',
   );
 });
 

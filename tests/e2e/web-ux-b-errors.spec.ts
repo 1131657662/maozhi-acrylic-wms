@@ -2,14 +2,16 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { fillReceipt, expectRetained } from './web-ux-b-helpers';
 
-test('B 错误：服务不可用可重试，诊断默认折叠', async ({ page }) => {
+test('B 错误：服务不可用可重试，请求路径和追踪编号不出现在业务页面', async ({ page }) => {
   await page.route('**/api/v1/web/lists/inbound?**', (route) =>
-    route.fulfill({ status: 502, body: 'ECONNREFUSED SQL stack' }),
+    route.fulfill({ status: 502, headers: { 'x-request-id': 'af063-read' }, body: 'ECONNREFUSED SQL stack' }),
   );
   await page.goto('/inbound');
   await expect(page.getByText('服务暂时不可用，请稍后重试', { exact: true })).toBeVisible();
   await expect(page.getByText('502', { exact: true })).not.toBeVisible();
-  await expect(page.getByText(/ECONNREFUSED|SQL|stack/)).toHaveCount(0);
+  await expect(
+    page.getByText(/ECONNREFUSED|SQL|stack|af063-read|查看诊断信息|请求位置|追踪编号|\/web\/lists\/inbound/),
+  ).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/web-ux-b/error-1440.png', fullPage: true });
   await page.unroute('**/api/v1/web/lists/inbound?**');
   await page.getByRole('button', { name: /重\s*试/ }).click();
@@ -45,6 +47,8 @@ test('B 错误：422 定位商品重量并高亮', async ({ page }) => {
   await expect(page.locator('.ant-form-item-has-error').filter({ hasText: '本次总重量' })).toContainText(
     '重量必须大于零',
   );
+  await expect(page.locator('.ant-notification-notice')).toContainText('填写有误');
+  await expect(page.locator('body')).not.toContainText(/查看诊断信息|请求位置|追踪编号|b-validation|\/inbound/);
   await expectRetained(page);
 });
 test('B 错误：409 显示刷新动作且不暴露服务异常', async ({ page }) => {

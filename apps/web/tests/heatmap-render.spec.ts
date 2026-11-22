@@ -6,40 +6,52 @@ test.beforeEach(async ({ page }) => {
   await observeHeatmap(page);
 });
 
-test('all negative: calendar cells are striped, only decrease is labelled, and hovering shows signed tonnes', async ({
-  page,
-}) => {
+test('outbound-only days use solid throughput bands and show signed net tonnes', async ({ page }) => {
   await serveDashboard(page, () => snapshot([-3_000_000]));
   await page.goto(origin + path);
-  await expect.poll(() => legend(page)).toEqual(['净减少']);
+  await expect.poll(() => legend(page)).toEqual(['(0, 3] 吨']);
   const day = await calendarCell(page, 0);
-  expect(day.colors).toBeGreaterThan(1);
+  expect(day.colors).toBe(1);
   await day.hover();
   await expect
-    .poll(async () => (await drawn(page)).filter((text) => /^(日合计：|入库：|出库：|\d{4}-)/.test(text)))
-    .toEqual(['日合计：-3.0000 吨', '入库：4.0000 吨', '出库：-7.0000 吨', '2025-10-06']);
+    .poll(async () => (await drawn(page)).filter((text) => /^(吞吐量：|入库：|出库：|净额：)/.test(text)))
+    .toEqual(['吞吐量：3.0000 吨', '入库：0.0000 吨', '出库：-3.0000 吨', '净额：-3.0000 吨']);
 });
 
 test('mixed window: ordered legend, merged quantiles, unknown stripes and solid zero are rendered', async ({
   page,
 }) => {
-  const values = [null, -3, 0, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 0].map((value) =>
+  const values = [null, null, 0, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 0].map((value) =>
     value === null ? null : value * 1_000_000,
   );
   await serveDashboard(page, () => snapshot(values));
   await page.goto(origin + path);
-  await expect
-    .poll(() => legend(page))
-    .toEqual(['净减少', '零', '(0, 1] 吨', '(1, 2] 吨', '(2, 4] 吨', '(4, 6] 吨', '未知']);
+  await expect.poll(() => legend(page)).toEqual(['零', '(0, 1] 吨', '(1, 2] 吨', '(2, 4] 吨', '(4, 6] 吨', '未知']);
   await expect.poll(() => drawn(page)).toContain('相对强度，按当前窗口分布 · 本窗口分位点重合，合并为 4 档');
   const unknown = await calendarCell(page, 0);
   expect(unknown.colors).toBeGreaterThan(1);
   expect((await calendarCell(page, 2)).colors).toBe(1);
   await unknown.hover();
   await expect.poll(() => drawn(page)).toContain('未知：系统可核验起点之前的日期不可核验');
-  expect((await drawn(page)).filter((text) => /^(日合计：|入库：|出库：)/.test(text))).toEqual([]);
+  expect((await drawn(page)).filter((text) => /^(吞吐量：|入库：|出库：|净额：)/.test(text))).toEqual([]);
   await (await calendarCell(page, 3)).hover();
-  await expect.poll(() => drawn(page)).toContain('日合计：+1.0000 吨');
+  await expect.poll(() => drawn(page)).toContain('吞吐量：1.0000 吨');
+});
+
+test('equal inbound and outbound remain visible even when the net amount is zero', async ({ page }) => {
+  const data = snapshot([0]);
+  Object.assign(data.heatmap.data!.days[0]!, {
+    inboundGrams: 5_000_000,
+    outboundGrams: -5_000_000,
+    throughputGrams: 10_000_000,
+    netGrams: 0,
+  });
+  await serveDashboard(page, () => data);
+  await page.goto(origin + path);
+  await expect.poll(() => legend(page)).toEqual(['零', '(0, 10] 吨']);
+  await (await calendarCell(page, 0)).hover();
+  await expect.poll(() => drawn(page)).toContain('吞吐量：10.0000 吨');
+  await expect.poll(() => drawn(page)).toContain('净额：0.0000 吨');
 });
 
 for (const [state, value, reason] of [
@@ -72,7 +84,7 @@ test('no cache shows an error; failed background refresh preserves cached calend
   await expect(page.getByTestId('analysis-content')).toHaveCount(0);
   result = snapshot([-3_000_000]);
   await retry.click();
-  await expect.poll(() => legend(page)).toEqual(['净减少']);
+  await expect.poll(() => legend(page)).toEqual(['(0, 3] 吨']);
   result = null;
   await page.clock.fastForward(31_000);
   await page.evaluate(() => {

@@ -36,7 +36,8 @@ function initializeChartSamples(data: Analysis) {
     goLiveSource: 'configured',
     days: Array.from({ length: 183 }, (_, index) => ({
       day: new Date(end.getTime() - (182 - index) * 86400000).toISOString().slice(0, 10),
-      value: 0,
+      throughputGrams: 0,
+      netGrams: 0,
       inboundGrams: 0,
       outboundGrams: 0,
     })),
@@ -49,7 +50,8 @@ function initializeChartSamples(data: Analysis) {
   }
   data.heatmap.data.days = data.heatmap.data.days.map((day) => ({
     ...day,
-    value: 0,
+    throughputGrams: 0,
+    netGrams: 0,
     inboundGrams: 0,
     outboundGrams: 0,
   }));
@@ -85,7 +87,13 @@ function setDashboardChartSamples(data: Analysis) {
   data.tops.reason = null;
   const firstDay = data.heatmap.data.days[0];
   if (!firstDay) throw new Error('Heatmap fixture has no days');
-  data.heatmap.data.days[0] = { ...firstDay, inboundGrams: 5_000_000, outboundGrams: -2_000_000, value: 3_000_000 };
+  data.heatmap.data.days[0] = {
+    ...firstDay,
+    inboundGrams: 5_000_000,
+    outboundGrams: -2_000_000,
+    throughputGrams: 7_000_000,
+    netGrams: 3_000_000,
+  };
 }
 
 export async function fulfillAnalysisWithCharts(route: Route) {
@@ -114,7 +122,8 @@ function setAnalysisToZero(data: Analysis) {
   data.tops.reason = null;
   data.heatmap.data.days = data.heatmap.data.days.map((point) => ({
     ...point,
-    value: 0,
+    throughputGrams: 0,
+    netGrams: 0,
     inboundGrams: 0,
     outboundGrams: 0,
   }));

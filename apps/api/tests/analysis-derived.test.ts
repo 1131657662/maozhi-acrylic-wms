@@ -55,7 +55,7 @@ test('analysis never turns unknown source evidence into a verified zero or a mis
     }
     assert.equal(data.tops.data, null);
     assert.equal(data.heatmap.data!.days.length, 183);
-    assert.ok(data.heatmap.data!.days.every((day) => day.value === null));
+    assert.ok(data.heatmap.data!.days.every((day) => day.throughputGrams === null));
   } finally {
     await f.dispose();
   }
