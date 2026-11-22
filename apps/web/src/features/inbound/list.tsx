@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button, Empty } from 'antd';
+import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
 import { ImportOutlined } from '@ant-design/icons';
 import { useListState } from '../../components/BusinessList/use-list-state';
@@ -45,7 +46,7 @@ export function InboundList() {
         ),
         extra: (
           <Link to="/inbound/new">
-            <Button type="primary">登记入库</Button>
+            <DraftBadge kind="inbound"><Button type="primary">登记入库</Button></DraftBadge>
           </Link>
         ),
       }}

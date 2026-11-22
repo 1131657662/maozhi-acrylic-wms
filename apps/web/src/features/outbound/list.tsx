@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button } from 'antd';
+import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
 import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
@@ -31,7 +32,7 @@ export function OrderList() {
         description: text.guidance,
         extra: (
           <Link to="/outbound/new">
-            <Button type="primary">{text.newPlan}</Button>
+            <DraftBadge kind="outbound"><Button type="primary">{text.newPlan}</Button></DraftBadge>
           </Link>
         ),
       }}

@@ -12,6 +12,7 @@ export function UnsavedNavigation() {
     let asking = false,
       disposed = false;
     let stopListening = () => {};
+    let rearmTimer = 0;
     const arm = () =>
       history.block(async (transition) => {
         if (asking) return;
@@ -41,21 +42,30 @@ export function UnsavedNavigation() {
         });
         transition.retry();
       });
-    let unblock = arm();
+    let unblock = () => {};
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const dirty = unsavedEntries();
-      if (!dirty.length) return;
       const results = dirty.map((entry) => entry.flush());
-      if (dirty.every((entry) => entry.localSlot) && !results.includes(false)) return;
+      if (dirty.every((entry) => entry.localSlot) && !results.includes(false)) {
+        // Remove history's unconditional prompt before its listener sees this event.
+        unblock();
+        window.clearTimeout(rearmTimer);
+        rearmTimer = window.setTimeout(() => {
+          if (!disposed && hasUnsaved()) unblock = arm();
+        }, 0);
+        return;
+      }
       event.preventDefault();
       event.returnValue = '';
     };
-    window.addEventListener('beforeunload', beforeUnload);
+    window.addEventListener('beforeunload', beforeUnload, true);
+    unblock = arm();
     return () => {
       disposed = true;
       unblock();
       stopListening();
-      window.removeEventListener('beforeunload', beforeUnload);
+      window.clearTimeout(rearmTimer);
+      window.removeEventListener('beforeunload', beforeUnload, true);
     };
   }, [modal, message, dirty]);
   return null;

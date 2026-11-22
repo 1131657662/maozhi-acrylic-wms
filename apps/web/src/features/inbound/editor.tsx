@@ -7,7 +7,8 @@ import type { CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
-import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { useDocumentDraft } from '../../components/form-protection/use-document-draft';
+import { DocumentDraftPanel } from '../../components/form-protection/DocumentDraftPanel';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
 import { tonnesToGrams } from '../../lib/weight-input';
@@ -25,11 +26,11 @@ interface ReceiptFormValues extends Omit<CreateInbound, 'lines' | 'receiptNo'> {
   lines: ReceiptLine[];
 }
 
-function useReceiptEditor(draftId: string) {
+function useReceiptEditor(sourceNo?: string) {
   const navigate = useNavigate();
   const create = useCreateReceipt();
   const [form] = Form.useForm<ReceiptFormValues>();
-  const draft = useFormDraft(form, 'inbound', draftId);
+  const draft = useDocumentDraft(form, 'inbound', sourceNo);
   const lock = useSubmitLock();
   const confirmBackdate = useBackdateConfirmation();
   useFormErrors(create.error, form);
@@ -73,11 +74,14 @@ export function InboundEditor() {
 }
 
 function ReceiptEntry({ template }: { template?: InboundReceipt }) {
-  const { form, create, draft, lock, submit } = useReceiptEditor(template ? 'copy-' + template.id : 'new');
+  const { form, create, draft, lock, submit } = useReceiptEditor(template?.receiptNo);
   const { token } = theme.useToken();
   const navigate = useNavigate();
-  const busy = lock.busy || create.isPending;
-  const back = <Link to="/inbound">{text.back}</Link>;
+  const busy = lock.busy || create.isPending || !draft.ready;
+  const restart = () => {
+    if (draft.session.restart() && template) navigate('/inbound/new', { replace: true });
+  };
+  const back = <Link key="back" to="/inbound">{text.back}</Link>;
   return (
     <PageContainer
       className="receipt-editor"
@@ -96,7 +100,7 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
           <span>{text.effect}</span>
         </div>
       }
-      extra={back}
+      extra={[<DocumentDraftPanel key="draft" draft={draft} restart={restart} busy={busy} />, back]}
     >
       {create.error instanceof ApiError && create.error.status === 403 ? (
         <Result status="403" title="当前账号无权登记入库" extra={back} />
@@ -107,6 +111,7 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
           disabled={busy}
           submitter={false}
           onValuesChange={draft.change}
+          onBlurCapture={draft.blur}
           scrollToFirstError={{ focus: true, behavior: 'instant', block: 'center' }}
           initialValues={template ? templateValues(template) : { billType: 'purchase' }}
           onFinish={(values) => lock.run(() => submit(values))}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useSyncExternalStore, type FocusEvent } from 'react';
 import type { FormInstance } from 'antd';
 import { useSession } from '../../features/auth/use-session';
 import { DocumentDraftSession } from './document-draft-session';
@@ -12,6 +12,10 @@ export function useDocumentDraft(form: FormInstance, kind: DocumentKind, sourceN
   );
   useLayoutEffect(() => session.connect(), [session]);
   const view = useSyncExternalStore(session.subscribe, session.snapshot);
-  return { session, view, ready: Boolean(username), change: session.change, saved: session.submitted };
+  const blur = (event: FocusEvent) => {
+    if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-load-document-draft]')) return;
+    session.flush();
+  };
+  return { session, view, blur, ready: Boolean(username), change: session.change, saved: session.submitted };
 }
 export type NewDocumentDraft = ReturnType<typeof useDocumentDraft>;
