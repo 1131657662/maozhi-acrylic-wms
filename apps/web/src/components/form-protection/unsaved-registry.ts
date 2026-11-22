@@ -1,6 +1,7 @@
 export interface UnsavedEntry {
   dirty: () => boolean;
-  flush: () => void;
+  flush: () => void | boolean;
+  localSlot?: boolean;
 }
 const entries = new Set<UnsavedEntry>();
 const listeners = new Set<() => void>();

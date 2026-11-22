@@ -11,4 +11,19 @@ export const formCopy = {
   submitting: '提交中…',
 };
 export const DRAFT_DELAY_MS = 2_000;
+export const slotCopy = {
+  saved: (time: string) => '草稿已保存 ' + time,
+  resume: (origin: string) => '继续上次填写（' + origin + '）',
+  copied: (number: string) => '复制自 ' + number,
+  restart: '重新开始（清空草稿）',
+  stale: '这份草稿已超过 30 天未更新，可以继续填写或清空草稿。',
+  changed: '草稿已在其他标签页更新',
+  removed: '草稿已在其他标签页清空',
+  latest: '载入最新',
+  leave: '草稿已保存在本机',
+  hasDraft: '有本机草稿',
+  abandon: '放弃草稿',
+  confirmAbandon: '清空草稿并打开空白表单？',
+  unknownTime: '保存时间未知',
+};
 export const SUBMIT_LOCK_MS = 500;

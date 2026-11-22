@@ -2,10 +2,10 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { history } from '@umijs/max';
 import { App } from 'antd';
 import { unsavedEntries, hasUnsaved, subscribeUnsaved } from './unsaved-registry';
-import { formCopy } from './copy';
+import { formCopy, slotCopy } from './copy';
 
 export function UnsavedNavigation() {
-  const { modal } = App.useApp();
+  const { modal, message } = App.useApp();
   const dirty = useSyncExternalStore(subscribeUnsaved, hasUnsaved, () => false);
   useEffect(() => {
     if (!dirty) return;
@@ -16,7 +16,7 @@ export function UnsavedNavigation() {
       history.block(async (transition) => {
         if (asking) return;
         const dirty = unsavedEntries();
-        if (dirty.length) {
+        if (dirty.some((entry) => !entry.localSlot)) {
           asking = true;
           const ok = await modal.confirm({
             title: formCopy.unsaved,
@@ -27,8 +27,10 @@ export function UnsavedNavigation() {
           });
           asking = false;
           if (!ok || disposed) return;
-          dirty.forEach((entry) => entry.flush());
         }
+        const results = dirty.map((entry) => entry.flush());
+        if (results.includes(false)) return;
+        if (dirty.some((entry) => entry.localSlot)) void message.info(slotCopy.leave);
         unblock();
         // POP retries complete asynchronously; rearm only after history applied it.
         stopListening = history.listen(() => {
@@ -43,7 +45,8 @@ export function UnsavedNavigation() {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const dirty = unsavedEntries();
       if (!dirty.length) return;
-      dirty.forEach((entry) => entry.flush());
+      const results = dirty.map((entry) => entry.flush());
+      if (dirty.every((entry) => entry.localSlot) && !results.includes(false)) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -54,6 +57,6 @@ export function UnsavedNavigation() {
       stopListening();
       window.removeEventListener('beforeunload', beforeUnload);
     };
-  }, [modal, dirty]);
+  }, [modal, message, dirty]);
   return null;
 }
