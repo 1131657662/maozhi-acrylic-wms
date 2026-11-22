@@ -1,5 +1,20 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### AF-064 至 AF-069｜全量 E2E 基线失败，阻塞 push
+
+以下六项均为待修。2026-11-22 在草稿分支和起点 `master@c859244` 使用相同用例、断言与阈值逐项复验，失败位置及实际值相同。级别反映各项影响；六项均阻塞 push。**push 前必须清零这 6 项。** 后续另行立批处理。
+
+| 编号 | 级别与影响 | 用例名 | 失败断言 | master 实测 |
+| --- | --- | --- | --- | --- |
+| AF-064 | P3，全文提示残留 | outbound：实际截断才展示全文，不产生原生 title | 放宽已聚焦的单号文本后，`getByRole('tooltip')` 数量应为 0 | 仍有 1 个全文提示。[用例](../tests/e2e/hover-tooltip.spec.ts) |
+| AF-065 | P2，行选择回归缺口 | 体验A outbound 行点击/键盘/交互与文本选择排除，勾选零位移 | 首行独立吨数单元格 `td[data-export-field="plannedWeightGrams"]` 应可见 | 匹配 0 个。计划吨数和包数在同一单元格，无法执行该步选中文字的断言。[用例](../tests/e2e/list-ux-a-selection.spec.ts) |
+| AF-066 | P2，改名后快照的界面回归缺口 | B6a 新建商品立即回填入出库，改名后开始时库存保留；1440/1280资料抽屉 | 入库详情应能精确定位到可见的「界面新建腈纶」 | 精确匹配 0 个；详情单元格为「界面新建腈纶 · UI-680bc65a」。[用例](../tests/e2e/master-b6a.spec.ts) |
+| AF-067 | P2，消息列表重试恢复未通过验收 | B8c加载、列表错误与未知角标分开，重试恢复 | 解除故障后点击重试，`getByRole('table')` 应可见 | 表格匹配 0 个，页面显示「暂无消息」。[用例](../tests/e2e/messages.spec.ts) |
+| AF-068 | P3，标签样式断言依赖组件类名 | B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流程 | 状态标签应匹配 `/ant-tag-default/` | 实际类名为 `ant-tag ant-tag-filled css-dev-only-do-not-override-2wmhmh t1-theme`。[用例](../tests/e2e/numbering.spec.ts) |
+| AF-069 | P3，窄屏发货明细列宽偏差 | AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动 | 1280px 视口下，商品列表头宽度应满足 `toBeCloseTo(200, 0)` | 实测 226px，偏差 26px，断言允许偏差小于 0.5px。[用例](../tests/e2e/shipment-layout.spec.ts) |
+
+草稿批单测 687/687、相关 E2E 26/26。用户仅批准本地合并，功能合并为 `3ef3fa7`。全量主套件 305/329，目录套件 18/18；主套件首轮失败的 24 项中，18 项独立复验通过。[验收记录](FORM_DRAFTS_ACCEPTANCE.md) · [分支复验](../.local/evidence/form-drafts/recheck.log) · [master 对照](../.local/evidence/form-drafts/control.log)
+
 ### 顶栏、详情标题与对象空态（已修）
 
 上批测量标题组外框，现测可见页题文字。四种组合均对齐，返回提示在下方避开单号与标签，账号按钮整宽受限，铃铛使用角标。数量行按实际项数等宽。夹具 WL-RK-000001 直接写入，无登记审计属正常；真实登记待确认单能查到登记事件。对象空态现为「暂无操作记录」。[本批验收](APP_HEADER_DETAIL_FIXES_ACCEPTANCE.md)
