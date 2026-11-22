@@ -63,6 +63,7 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
   await page.screenshot({ path: '.local/evidence/web-list-1440.png', fullPage: true });
   await page.getByRole('link', { name: 'DEMO-OUT-20261107-001', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'DEMO-OUT-20261107-001', exact: true })).toBeVisible();
+  await page.locator('.object-information summary').click();
   await expect(page.getByText('0.3025', { exact: true })).toBeVisible();
   await expect(page.getByText('0.2975', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.local/evidence/web-detail-1440.png', fullPage: true });
@@ -88,7 +89,7 @@ test('1280 布局、空态和退出登录', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page);
   await page.screenshot({ path: '.local/evidence/web-list-1280.png', fullPage: true });
-  await page.getByRole('button', {name: /^筛选（/}).click();
+  await page.getByRole('button', { name: /^筛选（/ }).click();
   await page.getByRole('searchbox', { name: '搜索出库单' }).fill('NO-MATCH');
   await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
@@ -143,7 +144,7 @@ test('Web 可新建并编辑尚未扫码的出库计划', async ({ page }) => {
   await page.getByRole('button', { name: '创建出库计划' }).click();
   await expect(page.getByRole('heading', { name: /^CK-\d{8}-\d+$/ })).toBeVisible();
   const orderNo = await page.getByRole('heading', { name: /^CK-\d{8}-\d+$/ }).innerText();
-  await page.getByRole('button', { name: '编辑计划' }).click();
+  await page.getByRole('link', { name: '编辑计划' }).click();
   await page.getByLabel('车牌').fill('E2E-VEHICLE-UPDATED');
   await page.getByRole('button', { name: '保存修改' }).click();
   await expect(page.getByText('E2E-VEHICLE-UPDATED', { exact: true })).toBeVisible();

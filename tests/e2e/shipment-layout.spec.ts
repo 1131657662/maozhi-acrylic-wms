@@ -5,7 +5,7 @@ import { shipmentOrder, inputShipment } from './shipment-ui-helpers';
 
 test('AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动', async ({ page }) => {
   const order = await shipmentOrder(page, true);
-  const name = '腈纶纤维长商品名称用于验证表格单行省略与完整提示';
+  const name = '腈纶纤维长商品名称用于验证表格单行省略与完整提示'.repeat(3);
   const extras = '合同号：AF054-长合同编号-20261112 · 行备注：这是一条用于验证第二行省略与完整提示的较长备注';
   await page.route(`**/api/v1/outbound/${order.id}/shipments`, async (route) => {
     const response = await route.fetch();
@@ -22,8 +22,8 @@ test('AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动'
   await inputShipment(page, 40, '12');
   const table = page.getByTestId('actual-lines');
   const products = table.locator('tbody tr[data-row-key] td:first-child');
-  await expect(products.nth(0).locator('.ant-typography')).toHaveCount(2);
-  await expect(products.nth(1).locator('.ant-typography')).toHaveCount(1);
+  await expect(products.nth(0).locator('.ellipsis')).toHaveCount(2);
+  await expect(products.nth(1).locator('.ellipsis')).toHaveCount(1);
   await expect(products.nth(1)).not.toContainText('历史未记录');
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
@@ -67,7 +67,7 @@ test('AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动'
     expect(differenceFits.fits).toBe(true);
     expect(differenceFits.twoLines).toBe(true);
     for (const [index, content] of [name, extras].entries()) {
-      const text = products.first().locator('.ant-typography').nth(index);
+      const text = products.first().locator('.ellipsis').nth(index);
       await expect(text).toHaveCSS('white-space', 'nowrap');
       await text.hover();
       await expect(page.getByRole('tooltip')).toHaveText(content);

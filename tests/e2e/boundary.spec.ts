@@ -86,7 +86,7 @@ test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page })
     expect(retry.status()).toBe(200);
     expect((await retry.json()).data).toEqual(received);
     await page.reload();
-    await expect(page.getByRole('button', { name: '编辑计划' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '编辑计划' })).toBeVisible();
     await page.screenshot({ path: '.local/evidence/b4a-r1-offline.png', fullPage: true });
     const evidence = {
       download: download.status(),

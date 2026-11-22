@@ -30,7 +30,7 @@ for (const kind of ['inbound', 'outbound'] as const)
     await confirmation.getByRole('button', { name: '确认更正', exact: true }).click();
     expect((await saved).status()).toBe(200);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const facts = kind === 'inbound' ? page.getByRole('region', { name: '关键信息' }) : page;
+    const facts = page.getByRole('region', { name: '关键信息' });
     await expect(facts.getByText(old, { exact: true })).toBeVisible();
     if (kind === 'inbound') {
       await expect(facts.getByText('当前有效')).toHaveCount(0);

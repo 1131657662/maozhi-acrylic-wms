@@ -51,10 +51,10 @@ test('U07 双宽首屏核对、批次展开与部分发货改计划', async ({ p
       line.overageReason || '—',
     ]);
   }
-  await page.getByRole('button', { name: '编辑计划' }).click();
+  await page.getByRole('link', { name: '编辑计划' }).click();
   await page.getByLabel('计划包数', { exact: true }).first().fill('110');
   await page.getByRole('button', { name: '保存修改' }).click();
-  await expect(page.getByText('第 2 行计划包数不能小于已发数量', {exact:true})).toBeVisible();
+  await expect(page.getByText('第 2 行计划包数不能小于已发数量', { exact: true })).toBeVisible();
   await page.getByLabel('计划包数', { exact: true }).nth(1).fill('11');
   await page.getByRole('button', { name: '保存修改' }).click();
   await expect(page.getByTestId('shipment-metrics')).toContainText('121 包');

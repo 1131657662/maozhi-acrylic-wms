@@ -46,6 +46,7 @@ test('B4d 预填、修改实发、确认及扫码清单导出', async ({ page })
     const saved = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [cell.productCode]);
     expect(saved).toEqual({ packages: 5, weight_tonnes: '1.6000' });
     const downloadPromise = page.waitForEvent('download');
+    await page.locator('.object-information summary').click();
     await page.getByRole('button', { name: '导出扫码清单', exact: true }).click();
     const download = await downloadPromise;
     const path = '.local/evidence/b4d-scan-list.xlsx';
