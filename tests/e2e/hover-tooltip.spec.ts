@@ -2,9 +2,9 @@ import { expect, type Locator } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
+import { COLUMN_WIDTH } from '../../apps/web/src/components/BusinessList/column-settings';
 
 const shortText = '腈纶';
-const longText = '合成验收：' + '腈纶仓储批次规格'.repeat(5) + '（全文结束）';
 const samples = [
   { kind: 'inbound', key: 'receiptNo', query: 'keyword=WL-RK-' },
   { kind: 'outbound', key: 'orderNo', query: 'keyword=WL-CK-' },
@@ -26,6 +26,8 @@ test.beforeAll(async () => {
 
 for (const { kind, key, query } of samples) {
   test(`${kind}：实际截断才展示全文，不产生原生 title`, async ({ page }, info) => {
+    // The outbound sample must fit when the user widens the column (maximum 600px).
+    const longText = '合成验收：' + '腈纶仓储批次规格'.repeat(kind === 'outbound' ? 3 : 5) + '（全文结束）';
     await page.route(`**/api/v1/web/lists/${kind}?**`, async (route) => {
       const response = await route.fetch();
       const json = await response.json();
@@ -72,6 +74,23 @@ for (const { kind, key, query } of samples) {
         element.style.maxWidth = 'none';
         element.style.width = `${element.scrollWidth}px`;
       });
+      if (kind === 'outbound') {
+        const after = await dimensions(clipped);
+        expect(after.content).toBeGreaterThan(after.visible);
+        await expect(bubble).toHaveCount(1);
+        await expect(bubble).toHaveText(longText);
+        await expect(clipped).toHaveAccessibleDescription(longText);
+        await expect(entire).not.toHaveAttribute('aria-describedby', /.+/);
+        const handle = page.getByTestId(`resize-${key}`);
+        // Keep the link focused to check dismissal on resize independently of blur.
+        const steps = Math.ceil((after.content - after.visible) / COLUMN_WIDTH.keyboardStep) + 1;
+        for (let i = 0; i < steps; i++) await handle.dispatchEvent('keydown', { key: 'ArrowRight' });
+        await expect(clipped).toBeFocused();
+      }
+      await expect.poll(async () => {
+        const box = await dimensions(clipped);
+        return box.content <= box.visible;
+      }).toBe(true);
       await expect(bubble).toHaveCount(0);
       await clipped.evaluate((element) => {
         element.style.maxWidth = '100%';
@@ -80,6 +99,11 @@ for (const { kind, key, query } of samples) {
       await entire.focus();
       await expect(bubble).toHaveCount(0);
       await entire.blur();
+      if (kind === 'outbound') {
+        await page.getByTestId(`resize-${key}`).press('Home');
+        await page.getByTestId(`resize-${key}`).blur();
+        await page.mouse.move(0, 0);
+      }
       console.log(JSON.stringify({ kind, width, clippedBox, entireBox, nativeTitles: 0 }));
     }
   });

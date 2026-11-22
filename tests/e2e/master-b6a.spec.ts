@@ -68,8 +68,12 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
     .getByRole('button', { name: /保\s*存/ })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('cell').filter({ hasText: code })).toContainText('界面改名腈纶');
   await page.goto(`/inbound/${receipt.data.id}`);
-  await expect(page.getByText('界面新建腈纶', { exact: true })).toBeVisible();
+  const snapshotCell = page.getByRole('cell').filter({ hasText: code });
+  await expect(snapshotCell).toBeVisible();
+  await expect(snapshotCell).toHaveText(`界面新建腈纶 · ${code}`);
+  await expect(snapshotCell).not.toContainText('界面改名腈纶');
   console.log(
     'B6A_UI_PRODUCT',
     JSON.stringify({ code, inbound: receipt.data.receiptNo, outboundSelectable: true, oldNamePreserved: true }),
