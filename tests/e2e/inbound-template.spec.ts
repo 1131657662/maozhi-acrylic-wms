@@ -36,14 +36,25 @@ for (const entry of ['list', 'detail'] as const)
       ];
       const before = await fingerprint();
       await page.goto(entry === 'list' ? '/inbound?keyword=' + source.receiptNo : '/inbound/' + source.id);
+      const slot = 'wms-form-draft:owner:v1:inbound-new';
+      const ordinary = JSON.stringify({source:'new', updatedAt:Date.now(), values:JSON.stringify({memo:'另一张草稿',lines:[{}]})});
+      await page.evaluate(([key, data]) => localStorage.setItem(key!, data!), [slot, ordinary]);
       if (entry === 'list') await page.getByRole('button', { name: '更多 ▾' }).click();
       await page.getByRole('link', { name: entry === 'list' ? '复制为新单' : '以此单为模板新建', exact: true }).click();
       await expect(page).toHaveURL('/inbound/new?from=' + source.id);
       await expect(page.getByLabel('随货单号（选填）')).toHaveValue('送货-样本');
       await expect(page.getByLabel('单据备注（选填）')).toHaveValue('整单备注');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(await page.evaluate(k => localStorage.getItem(k),slot)).toBe(ordinary);
       await page.getByRole('button', { name: '复制第 1 行' }).click();
       await expect(page.getByRole('rowheader')).toHaveText(['1', '2']);
       await expect(page.getByLabel('行备注', { exact: true }).nth(1)).toHaveValue('原行备注');
+      await page.getByRole('link', {name:'返回入库记录'}).click();
+      const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), slot);
+      expect(stored).toMatchObject({source:'copy', sourceNo:source.receiptNo, updatedAt:expect.any(Number)});
+      await page.getByRole('button', {name:'登记入库', exact:true}).click();
+      await page.getByRole('button', {name:'继续上次填写（复制自 ' + source.receiptNo + '）', exact:true}).click();
+      await expect(page.getByRole('rowheader')).toHaveText(['1', '2']);
       const saved = page.waitForResponse(
         (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/inbound',
       );
@@ -63,6 +74,7 @@ for (const entry of ['list', 'detail'] as const)
       expect(copyKey).not.toBe(sourceKey);
       expect(copy.receiptNo).not.toBe(source.receiptNo);
       await expect(page).toHaveURL('/inbound/' + copy.id);
+      await page.locator('summary').filter({hasText:'单据信息'}).click();
       await expect(page.getByText('送货-样本', { exact: true })).toBeVisible();
       expect(new Set([...source.lines, ...copy.lines].map((row) => row.id)).size).toBe(3);
       expect(await fingerprint()).toEqual(before);

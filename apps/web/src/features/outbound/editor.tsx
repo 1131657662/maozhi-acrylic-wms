@@ -1,13 +1,15 @@
 import { planEditorCopy as text } from './editor-copy';
-import { useState } from 'react';
+import { useState, type ReactNode, type FocusEventHandler } from 'react';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { useDocumentDraft } from '../../components/form-protection/use-document-draft';
+import { DocumentDraftPanel } from '../../components/form-protection/DocumentDraftPanel';
 import { PlanFrame, PlanFooter } from './editor-frame';
 import { PlanInformation } from './editor-information';
 import { useFormErrors } from '../../components/use-form-errors';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
-import { Alert, Form, Skeleton } from 'antd';
+import { Alert, Form, Skeleton, type FormInstance } from 'antd';
 import { Link, useNavigate, useParams } from '@umijs/max';
 import { ProForm } from '@ant-design/pro-components';
 import type { Detail, OutboundPlanFields } from '@wms/contracts';
@@ -42,9 +44,25 @@ export function OutboundPlanEditor() {
       <Alert type="warning" title={text.unavailable} action={<Link to={`/outbound/${id}`}>{text.backDetail}</Link>} />
     );
 
-  return <LoadedPlanEditor key={id || 'new'} id={id} order={order} />;
+  return order ? <ExistingPlanEditor key={id} order={order} /> : <NewPlanEditor />;
 }
-function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail }) {
+function ExistingPlanEditor({ order }: { order: Detail }) {
+  const [form] = Form.useForm<PlanFormValues>();
+  const draft = useFormDraft(form, 'outbound', order.id);
+  return <LoadedPlanEditor id={order.id} order={order} form={form} draft={draft} />;
+}
+function NewPlanEditor() {
+  const [form] = Form.useForm<PlanFormValues>();
+  const draft = useDocumentDraft(form, 'outbound');
+  return <LoadedPlanEditor id="" form={form} draft={draft} onBlur={draft.blur} ready={draft.ready}
+    panel={busy => <DocumentDraftPanel key="draft" draft={draft} restart={draft.session.restart} busy={busy} />} />;
+}
+interface EditorProps {
+  id: string; order?: Detail; form: FormInstance<PlanFormValues>;
+  draft: { change: () => void; saved: () => void }; onBlur?: FocusEventHandler;
+  ready?: boolean; panel?: (busy: boolean) => ReactNode;
+}
+function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true, panel }: EditorProps) {
   const [order] = useState(loaded);
   const partial = order?.status === 'partially_shipped';
   const balances = useShipments(partial ? id : '');
@@ -63,8 +81,6 @@ function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail })
       ? update.variables
       : undefined;
   const blocked = !retryCommand && Boolean(stale || (partial && (!balances.data || balances.error)));
-  const [form] = Form.useForm<PlanFormValues>();
-  const draft = useFormDraft(form, 'outbound', id || 'new');
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
   const confirmBackdate = useBackdateConfirmation();
@@ -115,7 +131,7 @@ function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail })
     }
   }
   return (
-    <PlanFrame order={order}>
+    <PlanFrame order={order} draftPanel={panel?.(!ready || lock.busy || create.isPending)}>
       {stale && !retryCommand && <Alert type="warning" title={text.changed} />}
       {partial && balances.error && <RequestError error={balances.error} retry={balances.refetch} />}
       {(create.error || update.error) && (
@@ -127,11 +143,12 @@ function LoadedPlanEditor({ id, order: loaded }: { id: string; order?: Detail })
         scrollToFirstError={{ focus: true, block: 'center', behavior: 'instant', scrollMode: 'always' }}
         loading={lock.busy || create.isPending || update.isPending}
         form={form}
+        onBlurCapture={onBlur}
         onValuesChange={() => {
           if (update.error) update.reset();
           draft.change();
         }}
-        disabled={lock.busy || create.isPending || update.isPending}
+        disabled={!ready || lock.busy || create.isPending || update.isPending}
         key={id || 'new-plan'}
         initialValues={
           order

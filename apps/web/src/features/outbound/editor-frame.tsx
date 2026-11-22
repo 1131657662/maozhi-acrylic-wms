@@ -11,7 +11,7 @@ import { planEditorCopy as text } from './editor-copy';
 import '../inbound/editor.css';
 import './editor.css';
 
-export function PlanFrame({ order, children }: { order?: Detail; children: ReactNode }) {
+export function PlanFrame({ order, children, draftPanel }: { order?: Detail; children: ReactNode; draftPanel?: ReactNode }) {
   const { token } = theme.useToken();
   const hint = order?.status === 'partially_shipped' ? text.partial : order ? text.open : businessCopy.outboundEditor1;
   return (
@@ -25,7 +25,7 @@ export function PlanFrame({ order, children }: { order?: Detail; children: React
         </h1>
       }
       tags={order ? <StatusTag status={order.status} /> : <Tag>{text.newState}</Tag>}
-      extra={<Link to={order ? '/outbound/' + order.id : '/outbound'}>{order ? text.backDetail : text.backList}</Link>}
+      extra={[draftPanel, <Link key="back" to={order ? '/outbound/' + order.id : '/outbound'}>{order ? text.backDetail : text.backList}</Link>]}
       content={
         <div className="receipt-context">
           <strong>{order?.orderNo ?? text.number}</strong>
