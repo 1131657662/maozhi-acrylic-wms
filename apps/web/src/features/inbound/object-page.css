@@ -1,9 +1,6 @@
 .content-layout:has(.receipt-object) {
   --wms-document-max-width: 1400px;
 }
-.content-layout:has(.receipt-object) .content-breadcrumbs {
-  margin-inline-start: max(0px, calc((100% - var(--wms-document-max-width)) / 2));
-}
 .receipt-object {
   display: flex;
   flex-direction: column;
