@@ -1,4 +1,6 @@
 import { expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { MESSAGES, messageListSchema, type SystemMessage } from '@wms/contracts';
 import { test } from './list-test';
 import { browserMessageSources } from './messages-fixture';
 import { e2eDatabase, screenshotWidths } from './inventory-helpers';
@@ -56,18 +58,27 @@ test('B8c类型/未读筛选、真实分页和全部已读', async ({ page }) =>
 });
 
 test('B8c加载、列表错误与未知角标分开，重试恢复', async ({ page }) => {
+  const item: SystemMessage = {
+    id: randomUUID(), type: 'pending', title: '重试验收出库单', body: '请核对人工实发',
+    linkPath: '/outbound/DEMO-001', createdAt: new Date().toISOString(), readAt: null, resolvedAt: null,
+  };
+  const list = (items: SystemMessage[]) => ({
+    code: 'OK', message: '成功', data: { items, total: items.length, unreadCount: items.length, page: 1, pageSize: MESSAGES.pageSize },
+  });
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route('**/api/v1/messages?*', async (route) => {
     await pending;
-    await route.continue();
+    await route.fulfill({ json: list([]) });
   });
   await page.goto('/messages');
   await expect(page.getByTestId('messages-loading')).toBeVisible();
   release();
   await expect(page.getByTestId('messages-loading')).toHaveCount(0);
+  await expect(page.getByText('暂无消息', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
   await page.unroute('**/api/v1/messages?*');
   const failure = { status: 503, json: { code: 'TEST_UNAVAILABLE', message: '合成读取失败', data: null } };
   await page.route('**/api/v1/messages?*', (route) => route.fulfill(failure));
@@ -78,8 +89,16 @@ test('B8c加载、列表错误与未知角标分开，重试恢复', async ({ pa
   await expect(page.getByText('暂无消息', { exact: true })).toHaveCount(0);
   await page.unroute('**/api/v1/messages?*');
   await page.unroute('**/api/v1/messages/unread-count');
+  await page.route('**/api/v1/messages?*', (route) => route.fulfill({ json: list([item]) }));
+  const retry = page.waitForResponse(response => response.request().method() === 'GET' &&
+    new URL(response.url()).pathname === '/api/v1/messages' && response.status() === 200);
   await page.getByRole('button', { name: /重\s*试/ }).click();
-  await expect(page.getByRole('table')).toBeVisible();
+  expect(messageListSchema.parse((await (await retry).json()).data).items).toEqual([item]);
+  const table = page.getByRole('table');
+  await expect(table).toBeVisible();
+  await expect(table.locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await expect(table.getByRole('link', { name: item.title, exact: true })).toBeVisible();
+  await expect(page.getByText('暂无消息', { exact: true })).toHaveCount(0);
 });
 
 test('B8c侧栏60秒轮询刷新，已读失败保留当前位置和未读', async ({ page }) => {

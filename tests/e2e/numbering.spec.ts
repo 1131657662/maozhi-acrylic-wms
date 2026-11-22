@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
+import { randomUUID } from 'node:crypto';
 
 async function noPageOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
@@ -9,8 +10,11 @@ async function prepareRecentUnknownJournal() {
   const db = e2eDatabase();
   try {
     // The widget intentionally shows only the latest 20 entries. Own this fixture instead of depending on suite order.
+    const type = `legacy_${randomUUID().slice(0, 8)}`;
     await db.run(`INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type)
-      VALUES('DEMO-WH','ACR-032',0,'0.0000',UTC_TIMESTAMP(3),'legacy_journal_type_current_case')`);
+      VALUES('DEMO-WH','ACR-032',0,'0.0000',UTC_TIMESTAMP(3),?)`, [type]);
+    const row = await db.get('SELECT id FROM stock_journal WHERE source_business_type=?', [type]);
+    return String(row!.id);
   } finally {
     await db.close();
   }
@@ -54,7 +58,8 @@ test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流
   await expect(tag).toHaveText('未识别');
   await expect(page.getByTestId('unknown-status-notice')).toContainText('不能据此判断是否已出库');
   await expect(page.getByTestId('unknown-status-notice')).toContainText('请按单号核对原始单据');
-  await expect(tag).toHaveClass(/ant-tag-default/);
+  await expect(tag).toHaveClass(/\bant-tag-filled\b/);
+  await expect(tag).not.toHaveClass(/\bant-tag-(success|error|warning|processing)\b/);
   await expect(page.getByText('PDA 扫码', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '本次发货', exact: true })).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/b1a2-unknown-status-1440.png', fullPage: true });
@@ -68,12 +73,14 @@ test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流
   await expect(page.locator('.object-header')).toContainText('状态含义尚未确认，请按单号核对原始单据');
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.screenshot({ path: '.local/evidence/b1a2-unknown-inbound-1440.png', fullPage: true });
-  await prepareRecentUnknownJournal();
+  const journalId = await prepareRecentUnknownJournal();
   await page.goto('/stock');
   await expect(page.getByRole('tab')).toHaveCount(0);
-  const journal = page.getByTestId('journal-type-tag').filter({ hasText: '未识别' });
+  const journal = page.getByTestId('stock-recent-movements').locator(`tr[data-row-key="${journalId}"]`).getByTestId('journal-type-tag');
   await expect(journal).toBeVisible();
-  await expect(journal).toHaveClass(/ant-tag-default/);
+  await expect(journal).toHaveText('未识别');
+  await expect(journal).toHaveClass(/\bant-tag-filled\b/);
+  await expect(journal).not.toHaveClass(/\bant-tag-(success|error|warning|processing)\b/);
   await expect(page.locator('.ant-spin-blur')).toHaveCount(0);
   await page.screenshot({
     path: '.local/evidence/erp-inventory-unknown-journal-1440.png',

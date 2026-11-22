@@ -30,22 +30,26 @@ async function selectText(page: Page, cell: Locator) {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
       acceptNode: node => node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
     });
-    const text = walker.nextNode();
-    if (!text) throw new Error('单元格中没有可拖选的文字');
+    const first = walker.nextNode();
+    if (!first) throw new Error('单元格中没有可拖选的文字');
+    let last = first;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) last = node;
     const range = document.createRange();
-    range.selectNodeContents(text);
-    const { x, y, width, height } = range.getBoundingClientRect();
-    return { x, y, width, height };
+    range.selectNodeContents(first);
+    const start = range.getBoundingClientRect();
+    range.selectNodeContents(last);
+    const end = range.getBoundingClientRect();
+    return { startX: start.left, startY: start.y + start.height / 2, endX: end.right, endY: end.y + end.height / 2 };
   });
-  await page.mouse.move(bounds.x, bounds.y + bounds.height / 2);
+  await page.mouse.move(bounds.startX, bounds.startY);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width, bounds.y + bounds.height / 2, { steps: 10 });
+  await page.mouse.move(bounds.endX, bounds.endY, { steps: 10 });
   await page.mouse.up();
-  expect(await cell.evaluate(element => {
+  return cell.evaluate(element => {
     const selection = window.getSelection();
     return selection && element.contains(selection.anchorNode) && element.contains(selection.focusNode)
       ? selection.toString().trim() : '';
-  })).not.toBe('');
+  });
 }
 
 for (const kind of ['inbound', 'outbound'] as const) {
@@ -79,8 +83,13 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await page.waitForTimeout(350);
     await expect(checkbox).toBeChecked();
     await checkbox.uncheck();
-    const text = row.locator(`td[data-export-field="${kind === 'inbound' ? 'weightGrams' : 'plannedWeightGrams'}"]`);
-    await selectText(page, text);
+    const text = kind === 'inbound' ? row.locator('td[data-export-field="weightGrams"]') : blank;
+    const selected = (await selectText(page, text)).replace(/\s+/g, ' ');
+    expect(selected).not.toBe('');
+    if (kind === 'outbound') {
+      expect(selected).toMatch(/^\d+ 包 \d+\.\d{4} 吨$/);
+      expect(selected).toBe((await text.innerText()).trim().replace(/\s+/g, ' '));
+    }
     await page.waitForTimeout(350);
     await expect(checkbox).not.toBeChecked();
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
