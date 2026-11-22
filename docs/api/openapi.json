@@ -33725,20 +33725,56 @@
                                             "$ref": "#/components/schemas/S_d66426f1d7997a59"
                                           },
                                           "inboundGrams": {
-                                            "$ref": "#/components/schemas/S_e48bc3464562b65b"
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                                              },
+                                              {
+                                                "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+                                              }
+                                            ],
+                                            "description": "入库（克，库存方向）"
+                                          },
+                                          "netGrams": {
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                                              },
+                                              {
+                                                "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+                                              }
+                                            ],
+                                            "description": "净额（克）"
                                           },
                                           "outboundGrams": {
-                                            "$ref": "#/components/schemas/S_e48bc3464562b65b"
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                                              },
+                                              {
+                                                "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+                                              }
+                                            ],
+                                            "description": "出库（克，库存方向）"
                                           },
-                                          "value": {
-                                            "$ref": "#/components/schemas/S_e48bc3464562b65b"
+                                          "throughputGrams": {
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                              },
+                                              {
+                                                "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+                                              }
+                                            ],
+                                            "description": "吞吐量（克）"
                                           }
                                         },
                                         "required": [
                                           "day",
-                                          "value",
+                                          "throughputGrams",
                                           "inboundGrams",
-                                          "outboundGrams"
+                                          "outboundGrams",
+                                          "netGrams"
                                         ],
                                         "type": "object"
                                       },

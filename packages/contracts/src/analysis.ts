@@ -98,9 +98,10 @@ const heatmap = z.strictObject({
     .array(
       z.strictObject({
         day,
-        value: integer.nullable(),
-        inboundGrams: integer.nullable(),
-        outboundGrams: integer.nullable(),
+        throughputGrams: integer.nonnegative().nullable().describe('吞吐量（克）'),
+        inboundGrams: integer.nullable().describe('入库（克，库存方向）'),
+        outboundGrams: integer.nullable().describe('出库（克，库存方向）'),
+        netGrams: integer.nullable().describe('净额（克）'),
       }),
     )
     .length(ANALYSIS.heatmapDays),

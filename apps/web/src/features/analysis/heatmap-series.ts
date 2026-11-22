@@ -17,7 +17,7 @@ function unknownSeries(view: HeatmapWindow, token: GlobalToken): CustomSeriesOpt
     itemStyle: { color: token.colorFillAlter, decal },
     dimensions: [{ name: 'day', type: 'time' }],
     encode: { time: 0 },
-    data: view.days.filter((point) => point.grams === null).map(({ day }) => ({ name: day, value: [day] })),
+    data: view.days.filter((point) => point.throughputGrams === null).map(({ day }) => ({ name: day, value: [day] })),
     renderItem: (_params, api) => {
       const layout = api.layout?.([api.value(0)]);
       const shape = layout?.contentRect ?? layout?.rect;
@@ -30,13 +30,6 @@ function unknownSeries(view: HeatmapWindow, token: GlobalToken): CustomSeriesOpt
 export function heatmapSeries(view: HeatmapWindow, token: GlobalToken) {
   const shades = chartTheme(token).ages;
   const categories = [
-    {
-      name: copy.heatmapDecrease,
-      color: token.colorText,
-      decal: stripes(token.colorBgContainer),
-      piece: { lt: 0 },
-      matches: (grams: number) => grams < 0,
-    },
     {
       name: copy.heatmapZero,
       color: token.colorFillSecondary,
@@ -56,7 +49,7 @@ export function heatmapSeries(view: HeatmapWindow, token: GlobalToken) {
     })),
   ];
   const known = categories.flatMap((category) => {
-    const data = view.days.flatMap(({ day, grams }) =>
+    const data = view.days.flatMap(({ day, throughputGrams: grams }) =>
       grams !== null && category.matches(grams) ? [{ name: day, value: [day, grams] }] : [],
     );
     if (!data.length) return [];
@@ -65,7 +58,7 @@ export function heatmapSeries(view: HeatmapWindow, token: GlobalToken) {
       name: category.name,
       coordinateSystem: 'calendar',
       data,
-      itemStyle: 'decal' in category ? { color: category.color, decal: category.decal } : { color: category.color },
+      itemStyle: { color: category.color },
     };
     return [{ series, piece: { ...category.piece, color: category.color } }];
   });

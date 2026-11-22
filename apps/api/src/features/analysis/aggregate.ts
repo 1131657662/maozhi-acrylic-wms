@@ -110,14 +110,16 @@ export function heatmapSeries(
     days: Array.from({ length: ANALYSIS.heatmapDays }, (_, index) => {
       const day = shiftDay(movement.heatmapStart, index),
         flow = movement.daily.get(day),
-        verifiable = !movement.missingMovementDay && start.date !== null && day >= start.date,
-        inboundGrams = verifiable ? (flow?.inboundGrams ?? 0) : null,
-        outboundGrams = verifiable ? (flow?.outboundGrams ? -flow.outboundGrams : 0) : null;
+        verifiable = !movement.missingMovementDay && start.date !== null && day >= start.date;
+      if (!verifiable) return { day, inboundGrams: null, outboundGrams: null, throughputGrams: null, netGrams: null };
+      const inboundGrams = flow?.inboundGrams ?? 0;
+      const outboundGrams = flow?.outboundGrams ? -flow.outboundGrams : 0;
       return {
         day,
         inboundGrams,
         outboundGrams,
-        value: inboundGrams === null || outboundGrams === null ? null : addExact(inboundGrams, outboundGrams),
+        throughputGrams: addExact(Math.abs(inboundGrams), Math.abs(outboundGrams)),
+        netGrams: addExact(inboundGrams, outboundGrams),
       };
     }),
   };

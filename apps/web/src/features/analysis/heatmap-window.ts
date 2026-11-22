@@ -2,14 +2,7 @@ import type { Analysis } from '@wms/contracts';
 import { dashboardCopy as copy } from './dashboard-copy';
 
 type HeatmapBlock = Analysis['heatmap'];
-type Day = NonNullable<HeatmapBlock['data']>['days'][number];
 const percentiles = [20, 40, 60, 80] as const;
-
-function signedDay(day: Day) {
-  const { inboundGrams, outboundGrams, value } = day;
-  const grams = inboundGrams === null || outboundGrams === null ? null : value;
-  return { ...day, grams };
-}
 
 function positiveBands(values: number[]) {
   const ordered = values.filter((value) => value > 0).sort((left, right) => left - right);
@@ -29,8 +22,8 @@ function positiveBands(values: number[]) {
 }
 
 export function heatmapWindow(block: HeatmapBlock) {
-  const days = (block.data?.days ?? []).map(signedDay);
-  const values = days.flatMap(({ grams }) => (grams === null ? [] : [grams]));
+  const days = block.data?.days ?? [];
+  const values = days.flatMap(({ throughputGrams }) => (throughputGrams === null ? [] : [throughputGrams]));
   const state =
     block.verification === 'failed'
       ? 'error'
