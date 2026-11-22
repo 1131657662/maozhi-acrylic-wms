@@ -29,6 +29,8 @@
 | 未知状态中文回退 | 测试要求 `ant-tag-default`，实际为 Ant Design 的 filled 标签类。 |
 | 发货明细商品宽度 | 断言预期 200px，实际量得 226px。 |
 
-日志位于本机 [全量主套件](../.local/evidence/form-drafts/full-e2e.log)、[目录套件](../.local/evidence/form-drafts/catalog-e2e.log)、[分支复验](../.local/evidence/form-drafts/recheck.log)及[起点对照](../.local/evidence/form-drafts/control.log)。当前分支完成验收记录，因全量门槛未通过，尚未合并或推送。
+日志位于本机 [全量主套件](../.local/evidence/form-drafts/full-e2e.log)、[目录套件](../.local/evidence/form-drafts/catalog-e2e.log)、[分支复验](../.local/evidence/form-drafts/recheck.log)及[起点对照](../.local/evidence/form-drafts/control.log)。
+
+用户确认本批相关 E2E 26/26、单测 687/687，且复验的 6 项与草稿改动无关，授权本地合并。功能合并提交为 `3ef3fa7a8c0bbe9bf82c7899fd6ec58fcace71d6`。六项以「全量 E2E 基线失败，阻塞 push」登记；push 前必须清零 AF-064 至 AF-069。收尾沿用上述测试证据，断言与阈值均保留。[问题台账](AUDIT_FINDINGS.md)
 
 项目测试 687/687，失败与跳过均为 0。严格类型检查与 Web 构建通过。Token 扫描 493 个文件，既有 10 项、新增 0 项。浏览器首轮复验发现路由库注册的原生提示仍会阻断成功保存后的刷新；按浏览器监听器实际顺序修正，固定预览已验证失败提示和成功放行。常驻预览使用独立克隆与克隆带入的演示账号。未做设备或生产验收。
