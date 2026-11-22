@@ -60,9 +60,24 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
   page.on('pageerror', (error) => errors.push(error.message));
   await freezeViaPda(request);
   await login(page);
+  const orderNo = 'DEMO-OUT-20261107-001';
+  await page.getByRole('button', { name: /^筛选（/ }).click();
+  const search = page.getByRole('searchbox', { name: '搜索出库单' });
+  await search.fill(orderNo);
+  const [filtered] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' &&
+        url.pathname === '/api/v1/web/lists/outbound' && url.searchParams.get('keyword') === orderNo;
+    }),
+    search.press('Enter'),
+  ]);
+  expect(filtered.status()).toBe(200);
+  const result = page.getByTestId('outbound-list').getByRole('link', { name: orderNo, exact: true });
+  await expect(result).toBeVisible();
   await page.screenshot({ path: '.local/evidence/web-list-1440.png', fullPage: true });
-  await page.getByRole('link', { name: 'DEMO-OUT-20261107-001', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'DEMO-OUT-20261107-001', exact: true })).toBeVisible();
+  await result.click();
+  await expect(page.getByRole('heading', { name: orderNo, exact: true })).toBeVisible();
   await page.locator('.object-information summary').click();
   await expect(page.getByText('0.3025', { exact: true })).toBeVisible();
   await expect(page.getByText('0.2975', { exact: true })).toBeVisible();
@@ -83,6 +98,16 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
   ).toBeVisible();
   await page.getByText('操作记录', { exact: true }).click();
   await expect(page.getByTestId('audit-list').getByText('确认出库', { exact: true }).first()).toBeVisible();
+  const journal = e2eDatabase();
+  try {
+    const entries = await journal.all(
+      'SELECT packages_delta, tonnes_delta FROM stock_journal WHERE order_id=? AND warehouse_code=? AND product_code=?',
+      ['DEMO-001', 'DEMO-WH', 'ACR-032'],
+    );
+    expect(entries).toEqual([{ packages_delta: -2, tonnes_delta: '-0.6000' }]);
+  } finally {
+    await journal.close();
+  }
   expect(errors).toEqual([]);
 });
 test('1280 布局、空态和退出登录', async ({ page }) => {
