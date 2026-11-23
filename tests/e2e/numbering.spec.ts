@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { randomUUID } from 'node:crypto';
+import { newReceipt } from '../../apps/api/tests/numbering-fixture';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
 async function noPageOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
@@ -21,7 +23,7 @@ async function prepareRecentUnknownJournal() {
 }
 test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async ({ page }) => {
   await page.goto('/system/document-numbering');
-  await expect(page.getByText(/预览不占号/)).toBeVisible();
+  await expect(page.getByText('刷新只预览，不占用号码；已生成单号不变')).toBeVisible();
   await expect(page.getByText(/^RK-\d{8}-\d{3}$/)).toBeVisible();
   await expect(page.getByText(/固定 3 位，只读/)).toBeVisible();
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
@@ -44,8 +46,28 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await noPageOverflow(page);
-    await page.screenshot({ path: `.local/evidence/b6a-num-numbering-${width}.png`, fullPage: true });
+    await expect(page.getByTestId('numbering-preview').getByText('未占用')).toBeInViewport();
+    await page.screenshot({ path: `.local/evidence/layout-d-1/numbering-${width}.png`, fullPage: true });
   }
+});
+
+test('编号刷新不占号，创建成功后下一号才推进', async ({ page }) => {
+  await page.goto('/system/document-numbering');
+  const preview = page.getByTestId('numbering-preview').getByText(/^RK-\d{8}-\d{3}$/);
+  const before = await preview.innerText();
+  const refresh = () => Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/document-numbering') && response.ok()),
+    page.getByRole('button', { name: '刷新预览' }).click(),
+  ]);
+  await refresh();
+  await expect(preview).toHaveText(before);
+  const created = await page.request.post('/api/v1/inbound', {
+    headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() }, data: newReceipt(),
+  });
+  expect(created.ok()).toBeTruthy();
+  expect((await created.json()).data.receiptNo).toBe(before);
+  await refresh();
+  await expect(preview).toHaveText(before.slice(0, -3) + String(Number(before.slice(-3)) + 1).padStart(3, '0'));
 });
 
 test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流程', async ({ page }) => {

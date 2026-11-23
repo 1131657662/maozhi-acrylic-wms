@@ -18,7 +18,6 @@ test('B8c六类真实扫描、逐条跳转已读、共享角标即时减少与�
       await page.getByRole('combobox', { name: '阅读状态' }).click();
       await page.locator('.ant-select-dropdown:visible').getByText('仅未读', { exact: true }).click();
       await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(c.messages.length - index);
-      if (index === 0) await screenshotWidths(page, 'b8c/messages');
       const before = (await (await page.request.get('/api/v1/messages/unread-count')).json()).data.unreadCount;
       await page.locator(`tr[data-row-key="${row.id}"]`).getByRole('link').click();
       await expect(page).toHaveURL(new RegExp(`${String(row.link_path)}$`));
@@ -38,7 +37,7 @@ test('B8c六类真实扫描、逐条跳转已读、共享角标即时减少与�
 test('B8c类型/未读筛选、真实分页和全部已读', async ({ page }) => {
   const db = e2eDatabase();
   try {
-    for (let i = 0; i < 51; i++)
+    for (let i = 0; i < 52; i++)
       await notificationFixture(db, { type: 'backup_failed', createdAt: '2099-01-01 00:00:00' });
     await page.goto('/messages');
     await page.getByRole('combobox', { name: '消息类型' }).click();
@@ -49,6 +48,19 @@ test('B8c类型/未读筛选、真实分页和全部已读', async ({ page }) =>
     await page.getByRole('combobox', { name: '阅读状态' }).click();
     await page.locator('.ant-select-dropdown:visible').getByText('仅未读', { exact: true }).click();
     await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(50);
+    await expect(page.getByText('消息类型', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('阅读状态', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('当前全部活动未读，不受筛选影响')).toBeVisible();
+    await page.locator('.ant-pagination-item-2').click();
+    const filteredUrl = page.url();
+    const params = new URL(filteredUrl).searchParams;
+    expect(Object.fromEntries(params)).toEqual({ type: 'backup_failed', unread: 'true', page: '2' });
+    await expect(page.getByRole('table').locator('tbody tr')).not.toHaveCount(50);
+    await page.getByRole('table').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/outbound\/DEMO-001$/);
+    await page.goBack();
+    await expect(page).toHaveURL(filteredUrl);
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('2');
     await page.getByRole('button', { name: '全部已读', exact: true }).click();
     await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', '未读 0 条');
     await expect(page.getByText('暂无消息', { exact: true })).toBeVisible();
@@ -101,7 +113,7 @@ test('B8c加载、列表错误与未知角标分开，重试恢复', async ({ pa
   await expect(page.getByText('暂无消息', { exact: true })).toHaveCount(0);
 });
 
-test('B8c侧栏60秒轮询刷新，已读失败保留当前位置和未读', async ({ page }) => {
+test('侧栏轮询，点击先跳转，异步标读失败在目标页提示', async ({ page }) => {
   await page.clock.install();
   await page.goto('/messages');
   const db = e2eDatabase();
@@ -112,12 +124,22 @@ test('B8c侧栏60秒轮询刷新，已读失败保留当前位置和未读', asy
     await page.clock.runFor(60001);
     await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', `未读 ${before + 1} 条`);
     await page.reload();
-    await page.route(`**/api/v1/messages/${id}/read`, (route) =>
-      route.fulfill({ status: 503, json: { code: 'TEST_WRITE_FAILED', message: '合成已读失败', data: null } }),
-    );
-    await page.getByRole('link', { name: '待确认出库单', exact: true }).first().click();
+    const blocked = page.waitForEvent('request', request => request.url().endsWith(`/messages/${id}/read`));
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/v1/messages/${id}/read`, async route => {
+      await gate;
+      await route.fulfill({ status: 503, json: { code: 'TEST_WRITE_FAILED', message: '合成已读失败', data: null } });
+    });
+    await page.locator(`tr[data-row-key="${id}"]`).getByRole('link').click();
+    await blocked;
+    try {
+      await expect(page).toHaveURL(/\/outbound\/DEMO-001$/);
+    } finally {
+      release();
+    }
     await expect(page.getByRole('alert').filter({ hasText: errorCopy.UNAVAILABLE[0] }).first()).toBeVisible();
-    await expect(page).toHaveURL(/\/messages$/);
+    await expect(page).toHaveURL(/\/outbound\/DEMO-001$/);
     expect((await db.get('SELECT read_at FROM notifications WHERE id=?', [id]))?.read_at).toBeNull();
   } finally {
     await db.close();
