@@ -44,6 +44,16 @@ export function inboundPredicate(query: Omit<WebInboundQuery, 'pageSize'> & { pa
   textFilter(parts, ['r.receipt_no'], query.keyword);
   textFilter(parts, ['r.supplier_code', 'r.supplier_name_snapshot'], query.supplier);
   textFilter(parts, ['r.warehouse_code', 'r.warehouse_name_snapshot'], query.warehouse);
+  for (const [column, value] of [['r.delivery_no', query.deliveryNo], ['r.vehicle_no', query.vehicleNo]] as const) {
+    if (!value) continue;
+    parts.sql += ` AND ${column} LIKE ? ESCAPE '!'`;
+    parts.values.push(value.replace(/[!%_]/g, '!$&') + '%');
+  }
+  if (query.createdBy) {
+    parts.sql += ' AND r.created_by=?';
+    parts.values.push(query.createdBy);
+  }
+  if (query.quickStatus) statusFilter(parts, 'r.status', { status: query.quickStatus });
   statusFilter(parts, 'r.status', query);
   dateFilter(parts, 'r.created_at', query);
   if (query.postingState) {

@@ -1,5 +1,5 @@
 import { actualPackagesSql, actualGramsSql, outboundActuals } from './outbound-actual.ts';
-import { outboundListMetadata } from '../outbound/list-metadata.ts';
+import { outboundCreatorSql, outboundListMetadata } from '../outbound/list-metadata.ts';
 import { z } from 'zod';
 import { webOutboundListSchema, SNAPSHOT_MISSING_TEXT, type WebOutboundQuery } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
@@ -46,6 +46,10 @@ export function outboundPredicate(query: Omit<WebOutboundQuery, 'pageSize'> & { 
   textFilter(parts, ['o.customer_code', 'o.customer_name'], query.customer);
   textFilter(parts, ['o.warehouse_code', 'o.warehouse_name_snapshot'], query.warehouse);
   textFilter(parts, ['o.vehicle_no'], query.vehicle);
+  if (query.createdBy) {
+    parts.sql += ` AND ${outboundCreatorSql}=?`;
+    parts.values.push(query.createdBy);
+  }
   statusFilter(parts, 'o.status', query);
   dateFilter(parts, 'o.created_at', query);
   if (query.billType) {
