@@ -1,20 +1,14 @@
 import { Button, Space } from 'antd';
-import { filterText } from '../../components/BusinessList/filter-text';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { inboundListCopy as text, inboundStatusChoices as choices } from './list-copy';
 
 export function InboundStatusChips({ state }: { state: ListState }) {
-  const { status, statusMissing, postingState } = state.params;
-  const active =
-    !statusMissing && choices.find((item) => item.value === status && (!postingState || item.posting === postingState));
+  const active = choices.find((item) => item.value === state.params.quickStatus);
   function apply(choice: (typeof choices)[number]) {
-    const retained = Object.entries(state.params).filter(
-      ([key]) => Object.hasOwn(filterText.fields, key) && key !== 'status' && key !== 'statusMissing',
-    );
-    state.searchFor({
-      ...Object.fromEntries(retained),
-      ...(choice.value && (!postingState || choice.posting === postingState) ? { status: choice.value } : {}),
-    });
+    const next = { ...state.params };
+    if (choice.value) next.quickStatus = choice.value;
+    else delete next.quickStatus;
+    state.searchFor(next);
   }
   return (
     <div className="inbound-status-chips" role="group" aria-label={text.statusChips}>

@@ -24,7 +24,15 @@ function viewItems(model: Model, custom: boolean): MenuProps['items'] {
   ];
 }
 
-export function DocumentViewMenu({ model, state, scope = text.scope }: { model: Model; state: ListState; scope?: string }) {
+export function DocumentViewMenu({
+  model,
+  state,
+  scope = text.scope,
+}: {
+  model: Model;
+  state: ListState;
+  scope?: string;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const previousColumns = useRef<ColumnStates | null>(null);
   const [selected, select] = useState<string>();
@@ -113,7 +121,7 @@ export function DocumentViewMenu({ model, state, scope = text.scope }: { model: 
             }
           }}
         >
-          <span className="document-view-name">{current?.name ?? text.default}</span>
+          <span className="document-view-name">{text.trigger}</span>
           <DownOutlined />
         </Button>
       </Dropdown>

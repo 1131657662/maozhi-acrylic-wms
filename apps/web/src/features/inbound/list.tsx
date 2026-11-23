@@ -1,4 +1,5 @@
 import { InboundListFilters } from './list-filters';
+import { DocumentConditions } from '../../components/BusinessList/document-conditions';
 import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { InboundStatusChips } from './status-chips';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
@@ -46,14 +47,21 @@ export function InboundList() {
         ),
         extra: (
           <Link to="/inbound/new">
-            <DraftBadge kind="inbound"><Button type="primary">登记入库</Button></DraftBadge>
+            <DraftBadge kind="inbound">
+              <Button type="primary">登记入库</Button>
+            </DraftBadge>
           </Link>
         ),
       }}
       filters={(views) => (
         <InboundListFilters state={state} viewMenu={<DocumentViewMenu model={views} state={state} />} />
       )}
-      beforeResults={<InboundStatusChips state={state} />}
+      beforeResults={
+        <>
+          <InboundStatusChips state={state} />
+          <DocumentConditions state={state} kind="inbound" />
+        </>
+      }
     />
   );
 }

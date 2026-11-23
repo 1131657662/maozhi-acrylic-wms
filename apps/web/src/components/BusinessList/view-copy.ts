@@ -1,4 +1,5 @@
 export const viewCopy = {
+  trigger: '视图',
   default: '默认视图',
   save: '保存当前视图…',
   copy: '另存为…',
