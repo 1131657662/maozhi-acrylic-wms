@@ -1,5 +1,9 @@
 # 四端重建 / 第一里程碑
 
+## 入库与出库列表筛选补全（本地验证完成）
+
+起点 `master@5da777b`，分支 `codex/list-filters`。顶部/抽屉共享条件，状态 AND、前缀条件、双宽布局和三范围导出按 DECISION_LOG/WEB_UX_SPEC 验收。已加入 `deliveryNo`、`vehicleNo`、`createdBy` 查询，无新迁移。构建、相关 56 项 E2E、单测与 Token 记录见 [验收](LIST_FILTERS_ACCEPTANCE.md)。用户已授权完成后本地 `--no-ff` 合并，不推送。
+
 ## 顶栏面包屑位置固定（已本地合并）
 
 从 `master@6cf0cf1` 开工，`codex/header-breadcrumb-pin@568a740` 以 `--no-ff` 合入本地 master。四档视口、两种侧栏状态、入库两页共 16 点均为侧栏右缘 + 24px，页面间差值为 0。项目单测 687/687，构建通过，Token 新增 0。最终主套件 330 项首次通过、账号菜单焦点 1 项重试通过，目录 18/18，退出 0。[本批验收](HEADER_BREADCRUMB_PIN_ACCEPTANCE.md)
