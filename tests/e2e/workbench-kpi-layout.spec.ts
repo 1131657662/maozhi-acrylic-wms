@@ -42,10 +42,10 @@ for (const [width, height] of [
     await expect(side).toHaveCSS('width', '208px');
     const content = page.getByTestId('workbench-content');
     const inbound = page.getByTestId('workbench-inbound');
-    const value = inbound.getByText('2143.3142', { exact: true });
+    const value = inbound.getByText('2143.31', { exact: true });
     const unit = inbound.getByText('吨', { exact: true });
-    await expect(value).toHaveCSS('font-size', '28px');
-    await expect(value).toHaveCSS('line-height', '36px');
+    await expect(value).toHaveCSS('font-size', '32px');
+    await expect(value).toHaveCSS('line-height', '40px');
     await expect(value).toHaveCSS('font-weight', '600');
     await expect(unit).toHaveCSS('font-size', '12px');
     await expect(unit).toHaveCSS('line-height', '20px');

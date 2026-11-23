@@ -2,6 +2,7 @@ import type { GlobalToken } from 'antd';
 import { tonnes, type Workbench } from '@wms/contracts';
 import type { ChartOption } from '../../components/ui/chart-runtime';
 import { chartBase, chartTheme } from '../reports/chart-theme';
+import { spacing } from '../../theme/design-tokens';
 import { text, viewLimits } from './display';
 
 export type TrendPoints = NonNullable<Workbench['trend14d']['data']>;
@@ -73,6 +74,7 @@ export function trendOptions(points: TrendPoints, token: GlobalToken): ChartOpti
       data: points.map((p) => p.day),
       axisLabel: { interval: 1, formatter: (day) => day.slice(5), color: token.colorTextSecondary },
     },
+    grid: { left: spacing[16], right: spacing[24], top: spacing[24] * 2, bottom: spacing[16], outerBoundsMode: 'same' },
     yAxis: yAxis(points, token),
     series: (['inbound', 'outbound'] as const).map((kind) => ({
       type: 'line',

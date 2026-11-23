@@ -1,0 +1,131 @@
+import { expect, type Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import type { Workbench, WorkbenchTodo } from '@wms/contracts';
+import { test } from './list-test';
+
+const evidence = '.local/evidence/workbench-refine';
+async function sample(page: Page, zero = false) {
+  await page.route('**/api/v1/web/dashboard', async (route) => {
+    const response = await route.fetch(),
+      body = await response.json(),
+      data: Workbench = body.data;
+    const today = data.today.data!,
+      pending = data.pending.data!;
+    today.inbound.grams.value = 653217600;
+    today.outbound.grams.value = 8500;
+    today.inbound.packages.value = 1330;
+    today.outbound.packages.value = 2;
+    today.inboundChange.value = 12.5;
+    today.outboundChange.value = -2;
+    const item = (n: number): WorkbenchTodo => ({
+      href: '/outbound/' + n,
+      number: 'CK20261123-' + n,
+      label: '计划中',
+      at: data.asOf,
+      warehouse: '成品仓',
+      elapsedHours: 170 + n,
+      overdue: true,
+    });
+    pending.stale.items = [1, 2, 3, 4, 5].map(item);
+    pending.stale.count.value = 8;
+    for (const [i, p] of data.trend14d.data!.entries()) {
+      p.inbound.grams.value = zero ? 0 : (30 + i * 5) * 1_000_000;
+      p.outbound.grams.value = zero ? 0 : (12 + i) * 1_000_000;
+    }
+    const row = data.recent.data![0];
+    if (!row) throw new Error('缺少审计夹具');
+    data.recent.data = Array.from({ length: 10 }, (_, i) => ({
+      ...row,
+      id: 'event:' + (i + 1),
+      objectType: i < 6 ? '入库单' : '系统维护',
+      action: i < 6 ? '登记入库' : '备份完成',
+      objectLabel: i < 6 ? '成品仓' : '本地备份',
+      summary: '已完成',
+      href: null,
+    }));
+    await route.fulfill({ response, json: body });
+  });
+}
+for (const [width, height] of [
+  [1440, 960],
+  [1280, 800],
+  [2560, 1440],
+  [1024, 768],
+]) {
+  test(`工作台 ${width} 密度、真实悬停与四档截图`, async ({ page }) => {
+    await sample(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const content = page.getByTestId('workbench-content'),
+      trend = page.getByTestId('workbench-trend');
+    await expect(trend.locator('canvas')).toHaveCount(1);
+    await expect(page.locator('polyline')).toHaveCount(0);
+    await expect(content.locator('canvas')).toHaveCount(1);
+    await expect(content.locator('.wb-card-link')).toHaveCount(4);
+    await expect(page.getByTestId('workbench-inbound')).toContainText('653.22');
+    await expect(page.getByTestId('workbench-outbound')).toContainText('0.0085');
+    await expect(page.getByTestId('workbench-pending').getByRole('link', { name: /出库/ })).toHaveAttribute(
+      'href',
+      '/outbound?status=open',
+    );
+    await expect(page.getByRole('tab', { name: '作业' })).toHaveAttribute('aria-selected', 'true');
+    await expect(content.locator('.wb-log:visible')).toHaveCount(5);
+    const firstGroup = content.locator('.wb-group').first();
+    await expect(firstGroup).toContainText('已展示 5 条，共 8 条');
+    await expect(firstGroup.locator('.ant-tag-error')).toHaveCount(5);
+    const dims = await content.evaluate((node) => ({
+      content: node.getBoundingClientRect().width,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      heights: Array.from(node.querySelectorAll('.wb-kpi'), (el) => el.getBoundingClientRect().height),
+      evidence: Array.from(node.querySelectorAll('.wb-evidence > section'), (el) => el.getBoundingClientRect().height),
+      changeColors: Array.from(node.querySelectorAll('.wb-change'), (el) => getComputedStyle(el).color),
+    }));
+    expect(dims.content).toBeLessThanOrEqual(1400);
+    expect(dims.overflow).toBe(0);
+    for (const heights of [dims.heights, dims.evidence])
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
+    expect(new Set(dims.changeColors)).toEqual(new Set(['rgb(82, 97, 109)']));
+    await mkdir(evidence, { recursive: true });
+    await page.screenshot({ path: `${evidence}/workbench-${width}.png`, fullPage: true });
+    await writeFile(`${evidence}/layout-${width}.json`, JSON.stringify(dims, null, 2));
+    await trend.locator('canvas').scrollIntoViewIfNeeded();
+    const box = (await trend.locator('canvas').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const tip = trend.locator('.wb-point-tip:visible');
+    await expect(tip.locator('div')).toHaveCount(4);
+    const lines = await tip.locator('div').allTextContents();
+    expect(lines[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const numeric = lines.slice(1).map((line) => Number(line.match(/-?[\d.]+/)![0]));
+    expect(numeric[2]).toBeCloseTo(numeric[0] - numeric[1], 4);
+    if (width === 1440) await trend.screenshot({ path: `${evidence}/trend-hover.png` });
+    await page.getByRole('tab', { name: '系统' }).click();
+    await expect(page.locator('.wb-log:visible')).toHaveCount(4);
+  });
+}
+test('待确认副链接分别应用入库入账状态与出库计划中筛选', async ({ page }) => {
+  for (const [kind, label, key, value] of [
+    ['inbound', '入库', 'postingState', 'pending'],
+    ['outbound', '出库', 'status', 'open'],
+  ] as const) {
+    await page.goto('/');
+    const pending = page.getByTestId('workbench-pending');
+    await pending.getByRole('button', { name: /统计说明/ }).focus();
+    await expect(page.getByRole('tooltip')).toContainText('点击只打开计划中');
+    const result = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/web/lists/' + kind) && url.searchParams.get(key) === value && response.ok();
+    });
+    await pending.getByRole('link', { name: new RegExp('^' + label + ' ') }).click();
+    await result;
+    expect(new URL(page.url()).searchParams.get(key)).toBe(value);
+  }
+});
+test('全零趋势保留画布、空态与每日零值', async ({ page }) => {
+  await sample(page, true);
+  await page.goto('/');
+  const trend = page.getByTestId('workbench-trend');
+  await expect(trend.getByRole('status')).toHaveText('暂无数据');
+  await expect(trend.locator('canvas')).toBeVisible();
+  await trend.getByText('每日明细').click();
+  await expect(trend.locator('details div').first()).toContainText('0.0000 吨');
+});
