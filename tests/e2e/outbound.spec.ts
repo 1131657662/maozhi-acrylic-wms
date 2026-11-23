@@ -61,14 +61,16 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
   await freezeViaPda(request);
   await login(page);
   const orderNo = 'DEMO-OUT-20261107-001';
-  await page.getByRole('button', { name: /^筛选（/ }).click();
   const search = page.getByRole('searchbox', { name: '搜索出库单' });
   await search.fill(orderNo);
   const [filtered] = await Promise.all([
     page.waitForResponse((response) => {
       const url = new URL(response.url());
-      return response.request().method() === 'GET' &&
-        url.pathname === '/api/v1/web/lists/outbound' && url.searchParams.get('keyword') === orderNo;
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname === '/api/v1/web/lists/outbound' &&
+        url.searchParams.get('keyword') === orderNo
+      );
     }),
     search.press('Enter'),
   ]);
@@ -114,7 +116,6 @@ test('1280 布局、空态和退出登录', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page);
   await page.screenshot({ path: '.local/evidence/web-list-1280.png', fullPage: true });
-  await page.getByRole('button', { name: /^筛选（/ }).click();
   await page.getByRole('searchbox', { name: '搜索出库单' }).fill('NO-MATCH');
   await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();

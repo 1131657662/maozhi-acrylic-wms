@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { QueryFilter, ProFormDateRangePicker, ProFormText, ProFormSelect } from '@ant-design/pro-components';
 import type { ListParams } from '../../features/web-lists/keys';
 import type { ListState } from './use-list-state';
-import { AdvancedFilters } from './advanced-filters';
 
 export function filterValues(params: ListParams): Record<string, unknown> {
   const date = (value: string) => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
@@ -12,6 +11,9 @@ export function filterValues(params: ListParams): Record<string, unknown> {
     'customer',
     'warehouse',
     'vehicle',
+    'vehicleNo',
+    'deliveryNo',
+    'createdBy',
     'postingState',
     'billType',
     'product',
@@ -29,7 +31,10 @@ export function filterValues(params: ListParams): Record<string, unknown> {
       : params.status !== undefined
         ? JSON.stringify(params.status)
         : undefined,
-    dateRange: params.from && params.to ? [date(params.from), date(params.to)] : undefined,
+    dateRange:
+      params.from || params.to
+        ? [params.from ? date(params.from) : null, params.to ? date(params.to) : null]
+        : undefined,
   };
 }
 export function toParams(values: Record<string, unknown>): ListParams {
@@ -39,23 +44,29 @@ export function toParams(values: Record<string, unknown>): ListParams {
       .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== '')
       .map(([key, value]) => [key, value.trim()]),
   );
-  if (Array.isArray(dateRange) && dateRange.length === 2 && dateRange.every((date) => typeof date === 'string')) {
-    result.from = `${dateRange[0]}T00:00:00+08:00`;
-    result.to = `${dateRange[1]}T23:59:59.999+08:00`;
+  if (Array.isArray(dateRange)) {
+    if (dateRange[0]) result.from = `${dateRange[0]}T00:00:00+08:00`;
+    if (dateRange[1]) result.to = `${dateRange[1]}T23:59:59.999+08:00`;
+  }
+  if (result.productCodes) {
+    result.productCodes = [
+      ...new Set(
+        result.productCodes
+          .split(',')
+          .map((code) => code.trim())
+          .filter(Boolean),
+      ),
+    ].join(',');
+  }
+  if (!result.productCodes) {
+    delete result.productCodes;
+    delete result.productMode;
   }
   if (statusChoice === 'null') result.statusMissing = 'true';
   else if (typeof statusChoice === 'string') result.status = String(JSON.parse(statusChoice));
   return result;
 }
-export function ListFilters({
-  state,
-  children,
-  documentKind,
-}: {
-  state: ListState;
-  children: ReactNode;
-  documentKind?: 'inbound' | 'outbound';
-}) {
+export function ListFilters({ state, children }: { state: ListState; children: ReactNode }) {
   return (
     <>
       <QueryFilter<Record<string, unknown>>
@@ -76,16 +87,6 @@ export function ListFilters({
       >
         {children}
       </QueryFilter>
-      {documentKind && (
-        <AdvancedFilters
-          state={state}
-          kind={documentKind}
-          initialValues={filterValues(state.params)}
-          toParams={toParams}
-        >
-          {children}
-        </AdvancedFilters>
-      )}
     </>
   );
 }

@@ -14,29 +14,40 @@ const selector = (key: string) => `th[data-column-key="${key}"], tr[data-row-key
 async function pin(page: Page, label: string, icon: 'top' | 'middle') {
   const item = row(page, label);
   if (!(await item.count())) {
-    await panel(page).locator('.ant-tree-list-holder').evaluateAll((nodes) => {
-      for (const node of nodes) node.scrollTop = node.scrollHeight;
-    });
+    await panel(page)
+      .locator('.ant-tree-list-holder')
+      .evaluateAll((nodes) => {
+        for (const node of nodes) node.scrollTop = node.scrollHeight;
+      });
   }
   await item.getByText(label, { exact: true }).hover();
   await item.locator('.anticon-vertical-align-' + icon).click();
 }
 
 async function positions(page: Page, key: string) {
-  return page.locator(selector(key)).evaluateAll((nodes) => nodes.slice(0, 2).map((node) => node.getBoundingClientRect().x));
+  return page
+    .locator(selector(key))
+    .evaluateAll((nodes) => nodes.slice(0, 2).map((node) => node.getBoundingClientRect().x));
 }
 
 async function checkScroll(page: Page, width: number) {
   const body = page.locator('.ant-table-body');
-  await body.evaluate((el) => { el.scrollLeft = 0; });
-  await expect.poll(() => page.locator('.ant-table-header, .ant-table-body')
-    .evaluateAll((nodes) => nodes.map((node) => node.scrollLeft))).toEqual([0, 0]);
+  await body.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  await expect
+    .poll(() =>
+      page.locator('.ant-table-header, .ant-table-body').evaluateAll((nodes) => nodes.map((node) => node.scrollLeft)),
+    )
+    .toEqual([0, 0]);
   await expect(page.locator(selector('createdAt')).first()).toHaveCSS('position', 'sticky');
   const pinned = await positions(page, 'createdAt');
   const free = await positions(page, 'postingState');
   expect(pinned).toHaveLength(2);
   expect(free).toHaveLength(2);
-  await body.evaluate((el) => { el.scrollLeft = 160; });
+  await body.evaluate((el) => {
+    el.scrollLeft = 160;
+  });
   await expect.poll(() => positions(page, 'postingState')).toEqual(free.map((x) => x - 160));
   expect(await positions(page, 'createdAt')).toEqual(pinned);
   await page.screenshot({ path: `.local/evidence/list-column-fixing/scroll-${width}.png` });
@@ -62,9 +73,10 @@ test('入库单号移入右侧后表头、数据行与导出文件列序一致',
   expect(expected[0]!.cells.find((cell) => cell.key === 'packages')?.text).toBe('2');
   const fields = expected[0]!.cells.map((cell) => cell.key);
   expect(fields.indexOf('receiptNo')).toBeGreaterThan(fields.indexOf('createdAt'));
-  const headers = await list.locator('thead th[data-column-key]').evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute('data-column-key')));
-  expect(headers.filter(key => listFields.inbound.some(field => field.key === key))).toEqual(fields);
+  const headers = await list
+    .locator('thead th[data-column-key]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-column-key')));
+  expect(headers.filter((key) => listFields.inbound.some((field) => field.key === key))).toEqual(fields);
   await list.getByRole('button', { name: '导出', exact: true }).click();
   await page.getByRole('radio', { name: /^当前页/ }).check();
   await page.getByRole('button', { name: '生成 XLSX' }).click();
@@ -83,13 +95,18 @@ for (const width of [1440, 1280]) {
     await pin(page, '入账状态', 'middle');
     await pin(page, '登记时间', 'top');
     await expect(panel(page).getByRole('tree').first()).toContainText('登记时间');
-    await panel(page).getByRole('tree').nth(1).locator('.ant-tree-list-holder').evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
+    await panel(page)
+      .getByRole('tree')
+      .nth(1)
+      .locator('.ant-tree-list-holder')
+      .evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
     await expect(panel(page).getByRole('tree').nth(1)).toContainText('入账状态');
     await page.getByRole('heading', { name: '入库记录' }).click();
     await checkScroll(page, width);
-    const saved = async () => (await (await page.request.get('/api/v1/me/list-preferences/inbound')).json()).data.columns;
+    const saved = async () =>
+      (await (await page.request.get('/api/v1/me/list-preferences/inbound')).json()).data.columns;
     await expect.poll(saved).toMatchObject({ postingState: { fixed: null }, createdAt: { fixed: 'left' } });
     await page.reload();
     await expect(page.locator('tr[data-row-key]').first()).toBeVisible();
@@ -99,8 +116,8 @@ for (const width of [1440, 1280]) {
     await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
     await page.getByRole('textbox', { name: '视图名称' }).fill('固定列视图');
     await page.getByRole('textbox', { name: '视图名称' }).press('Enter');
-    await expect(view).toHaveText('固定列视图');
     await view.click();
+    await expect(page.getByRole('menuitem', { name: '固定列视图' })).toHaveClass(/selected/);
     await page.getByRole('menuitem', { name: '默认视图' }).click();
     await resetColumns(page, 'inbound');
     await expect(page.locator(selector('postingState')).first()).toHaveCSS('position', 'sticky');

@@ -45,6 +45,10 @@ export const webInboundQuerySchema = z
     ...productReverse,
     keyword: text,
     supplier: text,
+    deliveryNo: text,
+    vehicleNo: text,
+    createdBy: text,
+    quickStatus: z.enum(['pending', 'confirmed', 'voided', 'cancelled']).optional(),
     warehouse: text,
     postingState: z.enum(['legacy', 'pending', 'confirmed', 'reversed', 'voided']).optional(),
     billType: inboundBillTypeSchema.optional(),
@@ -71,6 +75,7 @@ export const webOutboundQuerySchema = z
     billType: outboundBillTypeSchema.optional(),
     keyword: text,
     customer: text,
+    createdBy: text,
     warehouse: text,
     vehicle: text,
     sortBy: z

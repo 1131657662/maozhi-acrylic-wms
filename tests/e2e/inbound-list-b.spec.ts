@@ -82,14 +82,21 @@ for (const width of [1440, 1280]) {
     const tags = page.locator('td:is([data-export-field="status"], [data-export-field="postingState"]) .ant-tag');
     await expect(tags).toHaveCount(8);
     for (const tag of await tags.all()) {
-      expect(await tag.evaluate((el) => {
-        const cell = el.closest('td')!.getBoundingClientRect();
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const rect = range.getBoundingClientRect();
-        return cell.width === 120 && rect.left >= cell.left && rect.right <= cell.right &&
-          rect.height <= el.clientHeight && el.scrollWidth <= el.clientWidth;
-      })).toBe(true);
+      expect(
+        await tag.evaluate((el) => {
+          const cell = el.closest('td')!.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rect = range.getBoundingClientRect();
+          return (
+            cell.width === 120 &&
+            rect.left >= cell.left &&
+            rect.right <= cell.right &&
+            rect.height <= el.clientHeight &&
+            el.scrollWidth <= el.clientWidth
+          );
+        }),
+      ).toBe(true);
     }
     await checkFrozenColumns(page, row, width);
   });
@@ -191,7 +198,12 @@ for (const width of [1440, 1280])
     const row = rowFor(page, 'pending');
     await expect(row).toBeVisible();
     const quick = page.locator('form').first();
-    await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText(['登记时间', '入库单号']);
+    await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
+      '登记时间',
+      '入库单号',
+      '供应商',
+      '车号',
+    ]);
     const before = await geometry(row);
     await expect.poll(() => firstScreen(row, width)).toEqual({ scrollLeft: 0, covered: [] });
     await expect(rowFor(page, 'voided').getByTestId('status-tag')).toHaveText('已作废');
@@ -227,18 +239,20 @@ for (const width of [1440, 1280])
     });
     await row.getByRole('checkbox').uncheck();
     await page.screenshot({ path: `.local/evidence/inbound-list-b/list-${width}.png`, animations: 'disabled' });
-    await page.getByRole('button', { name: /^筛选（/ }).click();
+    await quick.getByRole('textbox', { name: '供应商' }).fill('DEMO-SUPPLIER');
+    await page.getByRole('button', { name: /^筛选 / }).click();
     const drawer = page.getByRole('dialog', { name: '高级筛选' });
     await expect(drawer.locator('label[title]:visible')).toHaveText([
       '单据类型',
       '原始状态',
       '入账状态',
+      '仓库',
       '商品编码',
       '匹配方式',
-      '供应商',
-      '仓库',
+      '随货单号',
+      '登记人',
     ]);
-    await drawer.getByRole('textbox', { name: '供应商' }).fill('DEMO-SUPPLIER');
+    await expect(drawer.getByRole('textbox', { name: '供应商' })).toHaveCount(0);
     await drawer.getByRole('button', { name: /查\s*询/ }).click();
     await expect(page).toHaveURL(/supplier=DEMO-SUPPLIER/);
     await expect(quick.getByRole('searchbox')).toHaveValue(prefix);

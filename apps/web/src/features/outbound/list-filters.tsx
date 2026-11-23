@@ -1,73 +1,49 @@
 import type { ReactNode } from 'react';
-import { ProFormText, ProFormSelect } from '@ant-design/pro-components';
+import { ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { SearchOutlined } from '@ant-design/icons';
 import { documentExtraCopy, outboundBillTypeOptions } from '@wms/contracts';
 import { DocumentToolbar } from '../../components/BusinessList/document-toolbar';
-import { AdvancedFilters } from '../../components/BusinessList/advanced-filters';
-import { filterText } from '../../components/BusinessList/filter-text';
-import {
-  filterValues,
-  ListDateFilter,
-  ProductReverseFilters,
-  toParams,
-  WarehouseFilter,
-} from '../../components/BusinessList/filters';
+import { FilterGroup } from '../../components/BusinessList/advanced-filters';
+import { ProductReverseFilters, WarehouseFilter } from '../../components/BusinessList/filters';
+import { filterText as copy } from '../../components/BusinessList/filter-text';
 import { StatusFilter } from '../../components/BusinessList/status-filter';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { outboundListCopy as text } from './list-copy';
 
-const quick = new Set(['from', 'to', 'vehicle', 'customer']);
+function DrawerFields() {
+  return (
+    <>
+      <FilterGroup group="document">
+        <ProFormSelect
+          name="billType"
+          label={documentExtraCopy.billType}
+          placeholder={documentExtraCopy.allTypes}
+          options={[...outboundBillTypeOptions]}
+        />
+        <StatusFilter kind="outbound" />
+      </FilterGroup>
+      <FilterGroup group="product">
+        <WarehouseFilter />
+        <ProductReverseFilters />
+      </FilterGroup>
+      <FilterGroup group="other">
+        <ProFormText name="createdBy" label={copy.outboundCreator} placeholder={copy.accountHint} />
+      </FilterGroup>
+    </>
+  );
+}
+
 export function OutboundFilters({ state, viewMenu }: { state: ListState; viewMenu: ReactNode }) {
-  function submit(values: Record<string, unknown>, quickForm: boolean) {
-    const retained = Object.entries(state.params).filter(
-      ([key]) => Object.hasOwn(filterText.fields, key) && quick.has(key) !== quickForm,
-    );
-    const applied = Object.entries(toParams(values)).filter(([key]) => quick.has(key) === quickForm);
-    return Object.fromEntries([...retained, ...applied]);
-  }
-  const advanced = (
-    <AdvancedFilters
-      tagsInDrawer
-      state={state}
-      kind="outbound"
-      initialValues={filterValues(state.params)}
-      toParams={(values) => submit(values, false)}
-    >
+  return (
+    <DocumentToolbar kind="outbound" state={state} viewMenu={viewMenu} advanced={<DrawerFields />}>
       <ProFormText
         name="keyword"
-        label={text.keyword}
+        label={copy.outboundKeyword}
         placeholder={text.keywordHint}
-        fieldProps={{
-          type: 'search',
-          'aria-label': text.search,
-          onPressEnter: (event) => {
-            if (event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          },
-        }}
+        fieldProps={{ type: 'search', 'aria-label': text.search, prefix: <SearchOutlined aria-hidden /> }}
       />
-      <ProFormSelect
-        name="billType"
-        label={documentExtraCopy.billType}
-        placeholder={documentExtraCopy.allTypes}
-        options={[...outboundBillTypeOptions]}
-      />
-      <StatusFilter key="statusChoice" kind="outbound" />
-      <WarehouseFilter key="warehouse" />
-      <ProductReverseFilters key="productCodes" />
-    </AdvancedFilters>
-  );
-  return (
-    <DocumentToolbar
-      quickKeys={['dateRange', 'vehicle', 'customer']}
-      state={state}
-      advanced={advanced}
-      viewMenu={viewMenu}
-      quickParams={(values) => submit(values, true)}
-    >
-      <ListDateFilter label={text.createdAt} />
-      <ProFormText name="vehicle" label={text.vehicle} placeholder={text.vehicleHint} />
       <ProFormText name="customer" label={text.customer} placeholder={text.customerHint} />
+      <ProFormText name="vehicle" label={copy.fields.vehicle} placeholder={text.vehicleHint} />
     </DocumentToolbar>
   );
 }

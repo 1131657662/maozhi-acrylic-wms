@@ -46,10 +46,8 @@ for (const kind of ['inbound', 'outbound'] as const)
     expect(detail.businessDate).toBe(shanghaiToday());
     expect(detail.effectiveBusinessDate).toBe(old);
     await page.goto(kind === 'inbound' ? '/inbound' : '/outbound');
-    if (kind === 'outbound') await page.getByRole('button', { name: /^筛选（/ }).click();
     await page.getByRole('searchbox', { name: kind === 'inbound' ? '搜索入库单' : '搜索出库单' }).fill(target.number);
-    const filter =
-      kind === 'outbound' ? page.getByRole('dialog', { name: '高级筛选' }) : page.getByTestId('list-filters');
+    const filter = page.getByTestId('list-filters');
     await filter.getByRole('button', { name: /查\s*询/, exact: true }).click();
     await expect(
       page.getByRole('row').filter({ hasText: target.number }).getByText(old, { exact: true }),

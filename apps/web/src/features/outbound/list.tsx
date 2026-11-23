@@ -4,6 +4,7 @@ import { Link } from '@umijs/max';
 import { Button } from 'antd';
 import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
+import { DocumentConditions } from '../../components/BusinessList/document-conditions';
 import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
 import { OutboundFilters } from './list-filters';
@@ -32,10 +33,13 @@ export function OrderList() {
         description: text.guidance,
         extra: (
           <Link to="/outbound/new">
-            <DraftBadge kind="outbound"><Button type="primary">{text.newPlan}</Button></DraftBadge>
+            <DraftBadge kind="outbound">
+              <Button type="primary">{text.newPlan}</Button>
+            </DraftBadge>
           </Link>
         ),
       }}
+      beforeResults={<DocumentConditions state={state} kind="outbound" />}
       filters={(views) => (
         <OutboundFilters
           state={state}

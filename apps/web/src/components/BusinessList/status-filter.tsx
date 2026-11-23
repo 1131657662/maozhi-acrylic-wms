@@ -16,7 +16,14 @@ export function StatusFilter({ kind, hidden }: { kind: 'inbound' | 'outbound'; h
         value: JSON.stringify(status),
         label: <StatusTag status={status} kind={kind} />,
       }))}
-      fieldProps={{ loading: isLoading, 'aria-label': '状态筛选', allowClear: true }}
+      fieldProps={{
+        loading: isLoading,
+        'aria-label': '状态筛选',
+        allowClear: true,
+        labelRender: ({ value }) => (
+          <StatusTag kind={kind} status={typeof value === 'string' ? JSON.parse(value) : null} />
+        ),
+      }}
       extra={
         statusError ? (
           <Button type="link" onClick={() => void reload()}>
