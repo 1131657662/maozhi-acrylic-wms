@@ -74,7 +74,6 @@ for (const item of pages) {
         : item.field === 'keyword'
           ? page.getByRole('searchbox', { name: item.label })
           : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
-    if (item.kind === 'outbound') await page.getByRole('button', { name: /^筛选（/ }).click();
     await input.fill('NO-MATCH');
     await input.press('Enter');
     await expect(

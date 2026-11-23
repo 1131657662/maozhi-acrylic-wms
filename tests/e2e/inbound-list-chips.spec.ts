@@ -52,8 +52,14 @@ test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) 
   await total(page, 119);
   await expect(group(page).getByRole('button')).toHaveCount(5);
   await expect(group(page).getByRole('button', { name: /^全\s*部$/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(rows(page).locator('td[data-export-field="receiptNo"]').getByText('历史', { exact: true })).toHaveCount(114);
-  await expect(rows(page).getByTestId('status-tag').filter({ hasText: /^历史$/ })).toHaveCount(114);
+  await expect(rows(page).locator('td[data-export-field="receiptNo"]').getByText('历史', { exact: true })).toHaveCount(
+    114,
+  );
+  await expect(
+    rows(page)
+      .getByTestId('status-tag')
+      .filter({ hasText: /^历史$/ }),
+  ).toHaveCount(114);
   for (const [label, status, count, icon] of [
     ['待确认入账', 'pending', 1, 'clock-circle'],
     ['已入账', 'confirmed', 2, 'check'],
@@ -64,7 +70,7 @@ test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) 
     await chip.press('Space');
     await total(page, count);
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    expect(new URL(page.url()).searchParams.get('status')).toBe(status);
+    expect(new URL(page.url()).searchParams.get('quickStatus')).toBe(status);
     await expect(rows(page).getByText('历史', { exact: true })).toHaveCount(0);
     await expect(rows(page).locator(`[data-testid="status-tag"] .anticon-${icon}`)).toHaveCount(count);
   }
@@ -79,16 +85,16 @@ test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) 
   await total(page, 1);
 });
 
-test('高级筛选覆盖快捷状态，空结果重置全部条件', async ({ page }) => {
-  await page.goto(`${listUrl}&status=pending`);
-  await page.getByRole('button', { name: /^筛选（/ }).click();
+test('高级筛选叠加快捷状态，空结果重置全部条件', async ({ page }) => {
+  await page.goto(`${listUrl}&quickStatus=pending`);
+  await page.getByRole('button', { name: /^筛选 / }).click();
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
   await drawer.getByRole('combobox', { name: '入账状态' }).click();
   await page.locator('.ant-select-item-option').getByText('历史记录（只读）', { exact: true }).click();
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
-  await total(page, 114);
-  await expect(group(page).getByRole('button', { name: /^全\s*部$/ })).toHaveAttribute('aria-pressed', 'true');
-  expect(new URL(page.url()).searchParams.has('status')).toBe(false);
+  await total(page, 0);
+  await expect(group(page).getByRole('button', { name: '待确认入账' })).toHaveAttribute('aria-pressed', 'true');
+  expect(new URL(page.url()).searchParams.get('quickStatus')).toBe('pending');
   await expect(page).toHaveURL(/postingState=legacy/);
   await page.getByRole('searchbox').fill('NO-MATCH-' + prefix);
   await page.getByRole('searchbox').press('Enter');

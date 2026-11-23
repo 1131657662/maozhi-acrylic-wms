@@ -30,7 +30,6 @@ test('B1b1 列显隐持久化，排序/分页保留选择，改筛选清空', as
   await expect(list.getByRole('status').filter({ hasText: '变更筛选将清空选择' })).toContainText('已选择 1 条');
   await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
   await expect(list.getByRole('status').filter({ hasText: '变更筛选将清空选择' })).toContainText('已选择 2 条');
-  await page.getByRole('button', { name: /^筛选（/ }).click();
   await page.getByRole('searchbox', { name: '搜索出库单' }).fill('WL-CK-000001');
   await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
@@ -50,13 +49,13 @@ test('B6b 默认页大小与视图按用户/页面/schema隔离，失效视图�
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
   expect(await page.evaluate((key) => localStorage.getItem(key), invalidKey)).toBeNull();
 
-  await page.getByRole('button', { name: '默认视图' }).click();
+  await page.getByRole('button', { name: '视图' }).click();
   await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
   await page.getByRole('textbox', { name: '视图名称' }).fill('出库待查');
   await page.getByRole('button', { name: /确\s*定/ }).click();
   await page.goto('/?keyword=NO-MATCH');
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
-  await page.getByRole('button', { name: '默认视图' }).click();
+  await page.getByRole('button', { name: '视图' }).click();
   await page.getByRole('menuitem', { name: '出库待查' }).press('Enter');
   await expect(page).toHaveURL(/keyword=WL-CK-/);
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
@@ -66,8 +65,7 @@ test('B1b1 多条件筛选与未知状态/空状态原文查询', async ({ page 
   const list = page.getByTestId('inbound-list');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
   await expect(list.getByTestId('status-tag').first()).toHaveText('未识别');
-  await page.getByRole('button', { name: /^筛选（/ }).click();
-  const drawer = page.getByRole('dialog', { name: '高级筛选' });
+  const drawer = page.getByTestId('list-filters');
   await drawer.getByRole('textbox', { name: /^供应商/ }).fill('不存在');
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
   await expect(page.getByText('暂无匹配单据')).toBeVisible();

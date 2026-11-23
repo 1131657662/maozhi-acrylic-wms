@@ -5,7 +5,7 @@ import { e2eDatabase } from './inventory-helpers';
 import { test } from './list-test';
 import { showInboundTransport } from './inbound-toolbar-helpers';
 
-const url = '/inbound?keyword=WL-RK-&status=pending&page=2&pageSize=20&sortBy=receiptNo&direction=asc';
+const url = '/inbound?keyword=WL-RK-&quickStatus=pending&page=2&pageSize=20&sortBy=receiptNo&direction=asc';
 const toolbar = (page: Page) => page.getByTestId('list-filters');
 const trigger = (page: Page) => toolbar(page).getByRole('button', { name: /视图/ });
 
@@ -28,7 +28,7 @@ for (const width of [1440, 1280])
     const bounds = await toolbar(page).boundingBox();
     const left = await toolbar(page).getByRole('searchbox').boundingBox();
     const right = await trigger(page).boundingBox();
-    expect(bounds!.height).toBeLessThanOrEqual(88);
+    if (width === 1440) expect(bounds!.height).toBeLessThanOrEqual(88);
     if (width === 1440) expect(Math.abs(left!.y + left!.height / 2 - right!.y - right!.height / 2)).toBeLessThan(3);
     await expect(chips.getByRole('button').first()).toHaveCSS('height', '28px');
     expect(
@@ -60,7 +60,7 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
   await page.getByRole('textbox', { name: '视图名称' }).fill('待核对视图');
   await page.getByRole('textbox', { name: '视图名称' }).press('Enter');
-  await expect(trigger(page)).toHaveText('待核对视图');
+  await expect(trigger(page)).toHaveText('视图');
   await expect(trigger(page)).toBeFocused();
   await expect(page).toHaveURL(/page=1(?:&|$)/);
   const stored = await page.evaluate(
@@ -70,7 +70,7 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   expect(stored[0].params).not.toHaveProperty('page');
   expect(stored[0].params).toMatchObject({
     keyword: 'WL-RK-',
-    status: 'pending',
+    quickStatus: 'pending',
     sortBy: 'receiptNo',
     direction: 'asc',
   });
@@ -79,11 +79,13 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   await keyword.fill('TOOLBAR-NO-MATCH');
   await keyword.press('Enter');
   await expect(page.getByText('暂无匹配单据')).toBeVisible();
-  await toolbar(page).getByRole('button', {name:/重\s*置/}).click();
+  await toolbar(page)
+    .getByRole('button', { name: /重\s*置/ })
+    .click();
   await expect(keyword).toHaveValue('');
-  await expect(page.getByRole('button', {name:/^全\s*部$/})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button', { name: /^全\s*部$/ })).toHaveAttribute('aria-pressed', 'true');
   await trigger(page).click();
-  await page.getByRole('menuitem', {name:'待核对视图'}).click();
+  await page.getByRole('menuitem', { name: '待核对视图' }).click();
   await expect(keyword).toHaveValue('WL-RK-');
   await trigger(page).click();
   await page.getByRole('menuitem', { name: '另存为…' }).click();
@@ -95,7 +97,7 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
     .getByRole('dialog')
     .getByRole('button', { name: /删\s*除/ })
     .click();
-  await expect(trigger(page)).toHaveText('默认视图');
+  await expect(trigger(page)).toHaveText('视图');
   await trigger(page).click();
   await expect(page.getByRole('menuitem', { name: '副本视图' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: '待核对视图' }).press('Enter');

@@ -35,7 +35,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
     expect((await columnMetrics(page, kind)).widths[key]).toBe(320);
     await page.getByTestId(`resize-${key}`).press('ArrowRight');
     expect((await columnMetrics(page, kind)).widths[key]).toBe(330);
-    await page.getByRole('button', { name: '默认视图' }).click();
+    await page.getByRole('button', { name: '视图' }).click();
     await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
     await page.getByRole('textbox', { name: '视图名称' }).fill('拖宽后视图');
     await page.getByRole('button', { name: /确\s*定/ }).click();
@@ -48,7 +48,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
     ).toBe(330);
     await resetColumns(page, kind, true);
     expect((await columnMetrics(page, kind)).widths[key]).toBe(220);
-    await page.getByRole('button', { name: '拖宽后视图' }).click();
+    await page.getByRole('button', { name: '视图' }).click();
     await page.getByRole('menuitem', { name: '拖宽后视图' }).click();
     await expect.poll(async () => (await columnMetrics(page, kind)).widths[key]).toBe(330);
     await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
