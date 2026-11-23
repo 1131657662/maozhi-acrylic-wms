@@ -1,9 +1,11 @@
-import { Col, Row, Space, Typography } from 'antd';
+import { Tabs, Space, Typography } from 'antd';
 import { Link } from '@umijs/max';
-import { workbenchCopy as copy, type Workbench } from '@wms/contracts';
+import { auditObjectNames, auditResultText, type Workbench, type AuditRow } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { Section } from './section';
 import { Metric, timeText } from './metric';
+import { text as copy, viewLimits } from './display';
+import './rows.css';
 
 export function Vehicles({ block }: { block: Workbench['vehicleOrders'] }) {
   return (
@@ -22,49 +24,102 @@ export function Vehicles({ block }: { block: Workbench['vehicleOrders'] }) {
               ))}
             </Space>
           ) : (
-            <Typography.Text type="secondary">{copy.noVehicles}</Typography.Text>
+            <span className="wb-empty">{copy.noTrend}</span>
           )}
         </>
       )}
     </Section>
   );
 }
+
+const systemTypes = new Set(['account', 'auth', 'message', 'maintenance'].map((key) => auditObjectNames[key]));
+const operationTypes = new Set(
+  [
+    'inbound',
+    'outbound',
+    'stocktake',
+    'correction',
+    'inventory_operation',
+    'stock',
+    'master',
+    'master.customers',
+    'master.suppliers',
+    'master.warehouses',
+    'master.products',
+    'master.categories',
+    'contact',
+    'vehicle',
+    'catalog',
+    'handoff',
+    'export',
+    'batch',
+  ].map((key) => auditObjectNames[key]),
+);
+
+function RecentRows({ rows }: { rows: AuditRow[] }) {
+  if (!rows.length) return <span className="wb-empty">{copy.noTrend}</span>;
+  return (
+    <div>
+      {rows.slice(0, viewLimits.activity).map((row) => (
+        <div key={row.id} className="wb-log">
+          <time dateTime={row.createdAt}>{timeText(row.createdAt)}</time>
+          <span className="wb-log-event">
+            {row.action} · {row.href ? <Link to={row.href}>{row.objectLabel}</Link> : row.objectLabel} · {row.summary}
+          </span>
+          <span
+            className={
+              row.result === auditResultText('success')
+                ? 'wb-success'
+                : row.result === auditResultText('failed')
+                  ? 'wb-error'
+                  : undefined
+            }
+          >
+            {row.result}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 export function Activity({ data }: { data: Workbench }) {
   return (
-    <Row gutter={[spacing[16], spacing[16]]}>
-      <Col xs={24} lg={16}>
-        <Section title={copy.recent} block={data.recent} href="/audit" action={copy.viewAudit}>
-          {(rows) => <RecentRows rows={rows} />}
-        </Section>
-      </Col>
-      <Col xs={24} lg={8}>
-        <Section title={copy.shortcuts} block={data.shortcuts} href="/inbound/new" action={copy.registerInbound}>
-          {(links) => (
-            <Space orientation="vertical" size={spacing[16]}>
+    <div className="wb-activity">
+      <Section title={copy.recent} block={data.recent} href="/audit" action={copy.all}>
+        {(rows) => (
+          <Tabs
+            defaultActiveKey="operations"
+            size="small"
+            items={[
+              {
+                key: 'operations',
+                label: copy.operations,
+                children: <RecentRows rows={rows.filter((row) => operationTypes.has(row.objectType))} />,
+              },
+              {
+                key: 'system',
+                label: copy.system,
+                children: <RecentRows rows={rows.filter((row) => systemTypes.has(row.objectType))} />,
+              },
+            ]}
+          />
+        )}
+      </Section>
+      <Section title={copy.shortcuts} block={data.shortcuts}>
+        {(links) =>
+          links.length ? (
+            <div className="wb-shortcuts">
               {links.map((link) => (
                 <Link key={link.href} to={link.href}>
                   {link.label}
                 </Link>
               ))}
-            </Space>
-          )}
-        </Section>
-      </Col>
-    </Row>
-  );
-}
-
-function RecentRows({ rows }: { rows: NonNullable<Workbench['recent']['data']> }) {
-  if (!rows.length) return <Typography.Text type="secondary">{copy.noRecent}</Typography.Text>;
-  return (
-    <>
-      {rows.map((row) => (
-        <div key={row.id} style={{ paddingBlock: spacing[4], overflowWrap: 'anywhere' }}>
-          <Typography.Text type="secondary">{timeText(row.createdAt)} · </Typography.Text>
-          {row.action} · {row.href ? <Link to={row.href}>{row.objectLabel}</Link> : row.objectLabel} · {row.summary} ·{' '}
-          {row.result}
-        </div>
-      ))}
-    </>
+            </div>
+          ) : (
+            <span className="wb-empty">{copy.noTrend}</span>
+          )
+        }
+      </Section>
+    </div>
   );
 }

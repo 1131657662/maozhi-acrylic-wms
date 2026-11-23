@@ -1,0 +1,132 @@
+.wb-todos,
+.wb-activity,
+.wb-shortcuts {
+  display: grid;
+  gap: var(--wms-space-16);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wb-activity {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.wb-group {
+  min-width: 0;
+}
+.wb-group h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  margin: 0 0 var(--wms-space-4);
+  font-size: var(--wms-font-size-body);
+}
+.wb-group h3 a {
+  color: var(--wms-color-text);
+}
+.wb-group small,
+.wb-chevron,
+.wb-empty-group,
+.wb-log time {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-group > small {
+  display: block;
+}
+.wb-empty-group {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.wb-pill {
+  background: var(--wms-color-row-hover);
+  color: var(--wms-color-text-secondary);
+  border-radius: var(--wms-radius-control);
+  padding-inline: var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-todo,
+.wb-log {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  padding-inline: var(--wms-space-8);
+  min-width: 0;
+}
+.wb-todo {
+  height: 44px;
+  border-inline-start: 3px solid var(--wb-tone);
+  color: var(--wms-color-text);
+}
+.wb-tone-error {
+  --wb-tone: var(--wms-color-error);
+}
+.wb-tone-info {
+  --wb-tone: var(--wms-color-primary);
+}
+.wb-tone-warning {
+  --wb-tone: var(--wms-color-warning);
+}
+.wb-todo-identity {
+  display: grid;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.wb-todo strong {
+  font-weight: 500;
+  color: var(--wms-color-text);
+}
+.wb-todo strong,
+.wb-todo small,
+.wb-log-event {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-elapsed {
+  text-align: end;
+  white-space: nowrap;
+  font-size: var(--wms-font-size-auxiliary);
+  color: var(--wms-color-text-secondary);
+}
+.wb-tone-error .wb-elapsed,
+.wb-error {
+  color: var(--wms-color-error);
+}
+.wb-success {
+  color: var(--wms-color-success);
+}
+.wb-log {
+  height: 36px;
+}
+.wb-log time,
+.wb-log > span:last-child {
+  flex-shrink: 0;
+}
+.wb-log-event {
+  flex: 1;
+}
+.wb-shortcuts {
+  gap: var(--wms-space-8);
+}
+.wb-shortcuts a {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border-radius: var(--wms-radius-control);
+  padding-inline: var(--wms-space-8);
+  background: var(--wms-color-surface);
+}
+.wb-todo:hover,
+.wb-log:hover,
+.wb-shortcuts a:hover {
+  background: var(--wms-color-row-hover);
+}
+@media (max-width: 900px) {
+  .wb-activity {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .wb-todos {
+    grid-template-columns: 1fr;
+  }
+}
