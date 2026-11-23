@@ -6,6 +6,18 @@
   max-width: 1400px;
   margin-inline: auto;
 }
+.wb-plot {
+  position: relative;
+}
+.wb-plot-message {
+  position: absolute;
+  top: var(--wms-space-24);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  pointer-events: none;
+}
 .wb-content,
 .wb-evidence {
   display: grid;
