@@ -6,6 +6,7 @@ import { messageKeys } from './keys';
 export function useReadMessage() {
   const client = useQueryClient();
   return useMutation({
+    scope: { id: 'message-read' },
     mutationFn: (id: string | undefined) =>
       request(id ? `/messages/${id}/read` : '/messages/read-all', unreadCountSchema, { method: 'POST', body: '{}' }),
     meta: { skipWorkbenchRefresh: true },

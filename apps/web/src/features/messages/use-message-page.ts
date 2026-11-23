@@ -1,25 +1,26 @@
-import { useState, type MouseEvent } from 'react';
-import { history } from '@umijs/max';
+import type { MouseEvent } from 'react';
+import { history, useSearchParams } from '@umijs/max';
 import { messageCopy as t, type SystemMessage } from '@wms/contracts';
 import { useMessages } from './use-messages';
 import { useReadMessage } from './use-read-message';
 import { useUnread } from './use-unread';
-import type { MessageFilters } from './keys';
+import { messageFilters, messageParams, type MessageFilters } from './keys';
 
 export function useMessagePage() {
-  const [filters, setFilters] = useState<MessageFilters>({ page: 1 });
+  const [search, setSearch] = useSearchParams();
+  const filters = messageFilters(search);
+  const setFilters = (next: MessageFilters) => setSearch(messageParams(next), { replace: true });
   const query = useMessages(filters);
   const { data: count, error: countError } = useUnread();
   const { mutateAsync: read, isPending: reading, error: readError } = useReadMessage();
   const open = (row: SystemMessage, event: MouseEvent<HTMLAnchorElement>) => {
     const native = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
-    if (!native) event.preventDefault();
-    if (reading) return;
-    void read(row.id)
-      .then(() => {
-        if (!native) history.push(row.linkPath);
-      })
-      .catch(() => {});
+    if (!native) {
+      event.preventDefault();
+      history.push(row.linkPath);
+    }
+    // The shared request layer surfaces write errors even after this page unmounts.
+    void read(row.id).catch(() => {});
   };
   return {
     filters,

@@ -1,5 +1,6 @@
 import { Table, Tag, theme } from 'antd';
 import { Link } from '@umijs/max';
+import { fontWeight } from '../../theme/design-tokens';
 import type { MouseEvent } from 'react';
 import { listTime, messageCopy as t, messageTypeText, MESSAGES, type SystemMessage } from '@wms/contracts';
 
@@ -8,7 +9,6 @@ interface Props {
   total: number;
   page: number;
   loading: boolean;
-  busy: boolean;
   onPage: (page: number) => void;
   onOpen: (row: SystemMessage, event: MouseEvent<HTMLAnchorElement>) => void;
 }
@@ -35,7 +35,11 @@ export function MessageTable(props: Props) {
           key: 'content',
           render: (_, row) => (
             <div>
-              <Link to={row.linkPath} aria-disabled={props.busy} onClick={(event) => props.onOpen(row, event)}>
+              <Link
+                to={row.linkPath}
+                style={{ fontWeight: row.readAt || row.resolvedAt ? fontWeight.regular : fontWeight.semibold }}
+                onClick={(event) => props.onOpen(row, event)}
+              >
                 {row.title}
               </Link>
               <div style={{ color: token.colorTextSecondary, marginTop: token.marginXXS }}>{row.body}</div>
