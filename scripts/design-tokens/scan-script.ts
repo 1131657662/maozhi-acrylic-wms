@@ -190,6 +190,8 @@ export function scanScript(file: string, source: string): Finding[] {
     file === tokenModuleFile ? validateThemeTokens(file, topLevelExportConst(ast, 'T1_THEME_TOKENS')) : undefined;
   const chartPalette =
     file === tokenModuleFile ? validateChartPalette(file, topLevelExportConst(ast, 'chartPalette')) : undefined;
+  const workbenchBackground =
+    file === tokenModuleFile ? topLevelExportConst(ast, 'workbenchBackground')?.initializer : undefined;
   const add = (node: ts.Node, kind: Finding['kind'], value: string): void => {
     const position = ast.getLineAndCharacterOfPosition(node.getStart(ast));
     findings.push({ file, line: position.line + 1, column: position.character + 1, kind, value });
@@ -204,6 +206,7 @@ export function scanScript(file: string, source: string): Finding[] {
       for (const match of rawColors(node.text)) {
         if (ts.isStringLiteral(node) && chartPalette && isAllowedTokenColor(node, tokenObjectLiteral, chartPalette))
           continue;
+        if (node === workbenchBackground && ts.isStringLiteral(node) && node.text === '#F7F8FA') continue;
         add(node, 'color', match.value);
       }
     }

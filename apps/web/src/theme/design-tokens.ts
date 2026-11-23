@@ -1,5 +1,7 @@
 import type { GlobalToken } from 'antd';
 
+export const workbenchBackground = '#F7F8FA';
+
 export const T1_THEME_TOKENS = {
   colorPrimary: '#315A78',
   colorBgLayout: '#F3F6F8',

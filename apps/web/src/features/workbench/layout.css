@@ -1,0 +1,64 @@
+.wb-page {
+  min-height: 100%;
+  width: 100%;
+}
+.wb-frame {
+  max-width: 1400px;
+  margin-inline: auto;
+}
+.wb-content,
+.wb-evidence {
+  display: grid;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+.wb-panel,
+.wb-evidence,
+.wb-page .wb-kpi {
+  min-width: 0;
+  background: var(--wms-color-surface);
+  border: 0;
+  border-radius: var(--wms-radius-control);
+  box-shadow: none;
+}
+.wb-panel,
+.wb-evidence,
+.wb-page .wb-kpi .ant-card-body {
+  padding: var(--wms-space-16);
+}
+.wb-page .wb-kpi:hover,
+.wb-page .wb-kpi:focus-within {
+  background: var(--wms-color-row-hover);
+}
+.wb-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-8);
+  margin-bottom: var(--wms-space-8);
+}
+.wb-heading h2 {
+  margin: 0;
+  font-size: var(--wms-font-size-card-title);
+  line-height: var(--wms-line-height-card-title);
+}
+.wb-heading > a,
+.wb-empty {
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-empty {
+  display: block;
+  margin-block-start: var(--wms-space-24);
+  color: var(--wms-color-text-secondary);
+}
+.wb-evidence {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wb-evidence > .wb-panel {
+  padding: 0;
+}
+@media (max-width: 700px) {
+  .wb-evidence {
+    grid-template-columns: 1fr;
+  }
+}
