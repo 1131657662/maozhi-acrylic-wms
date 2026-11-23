@@ -1,51 +1,69 @@
-import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, Segmented, Skeleton, Result, Space } from 'antd';
-import { PageContainer } from '@ant-design/pro-components';
+import { Alert, Button, Empty, Flex, Result, Segmented, Skeleton, Tag, Typography } from 'antd';
+import { NumberOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { DocumentKind } from '@wms/contracts';
 import { ApiError } from '../../api/client';
+import { RequestError } from '../../components/RequestError';
+import { Card, PageShell } from '../../components/ui';
+import { fontSize, spacing } from '../../theme/design-tokens';
+import { numberingCopy as t } from './copy';
 import { numberingKeys } from './queries';
 import { RuleForm } from './rule-form';
 
 export function NumberingPage() {
+  return (
+    <PageShell title={t.title} icon={<NumberOutlined />} description={t.description}>
+      <NumberingPreview />
+    </PageShell>
+  );
+}
+
+function NumberingPreview() {
   const [kind, setKind] = useState<DocumentKind>('inbound');
   const query = useQuery(numberingKeys.rules);
-  if (query.isLoading) return <Skeleton active />;
-  if (query.error instanceof ApiError && query.error.status === 403)
-    return <Result status="403" title="无权查看编号规则" />;
-  if (query.error && !query.data)
-    return (
-      <RequestError
-        type="error"
-        error={query.error}
-        action={<Button onClick={() => void query.refetch()}>重试</Button>}
-      />
-    );
   const rule = query.data?.find((item) => item.kind === kind);
+  const refresh = () => void query.refetch();
+  const error = query.error && (
+    <RequestError error={query.error} action={<Button onClick={refresh}>{t.retry}</Button>} />
+  );
+  if (query.error instanceof ApiError && query.error.status === 403) return <Result status="403" title={t.forbidden} />;
+  if (query.isLoading) return <Skeleton active />;
+  if (!query.data) return error;
   return (
-    <PageContainer title="单据编号配置" subTitle="预览不占号；以创建成功返回的单号为准。">
-      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        {query.error && (
-          <RequestError
-            type="error"
-            error={query.error}
-            action={<Button onClick={() => void query.refetch()}>重试</Button>}
-          />
-        )}
-        <Space>
+    <Flex vertical gap={spacing[24]}>
+      <Card testId="numbering-preview">
+        <Flex vertical gap={spacing[16]}>
           <Segmented<DocumentKind>
+            aria-label={t.category}
+            style={{ alignSelf: 'flex-start' }}
             value={kind}
             onChange={setKind}
             options={[
-              { label: '入库 RK', value: 'inbound' },
-              { label: '出库 CK', value: 'outbound' },
+              { label: t.inboundChoice, value: 'inbound' },
+              { label: t.outboundChoice, value: 'outbound' },
             ]}
           />
-          <Button onClick={() => void query.refetch()}>刷新预览</Button>
-        </Space>
-        {rule ? <RuleForm key={kind} rule={rule} /> : <Empty description="暂无编号规则，请刷新重试" />}
-      </Space>
-    </PageContainer>
+          <Flex align="center" gap={spacing[8]} wrap>
+            {rule && (
+              <>
+                <Typography.Text type="secondary">{t.preview}</Typography.Text>
+                <Typography.Text strong style={{ fontSize: fontSize.pageTitle, fontVariantNumeric: 'tabular-nums' }}>
+                  {rule.preview ?? t.unavailable}
+                </Typography.Text>
+                {rule.preview && <Tag>{t.unreserved}</Tag>}
+              </>
+            )}
+            <Button icon={<ReloadOutlined />} loading={query.isFetching} onClick={refresh}>
+              {t.refresh}
+            </Button>
+          </Flex>
+          {error}
+          {rule?.previewError && <Alert type="warning" title={rule.previewError} />}
+          {!rule && <Empty description={t.empty} />}
+        </Flex>
+      </Card>
+      {rule && <RuleForm rule={rule} />}
+    </Flex>
   );
 }
