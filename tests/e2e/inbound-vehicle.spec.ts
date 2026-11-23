@@ -138,8 +138,8 @@ test('工作台车号单据链接进入实际入库详情', async ({ page }) => 
   await expect(page).toHaveURL(`/inbound/${receipt.id}`);
   await page.goto('/');
   const link = page
-    .locator('.ant-card')
-    .filter({ has: page.getByText('今日车号关联单据', { exact: true }) })
+    .locator('.wb-panel')
+    .filter({ has: page.getByRole('heading', { name: '今日车号关联单据', exact: true }) })
     .getByRole('link', { name: receipt.receiptNo, exact: true });
   await expect(link).toHaveAttribute('href', `/inbound/${receipt.id}`);
   await link.click();

@@ -1,5 +1,9 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 工作台首次失败重试与视图测试（已关闭）
+
+工作台与侧栏订阅首次失败后保留错误供手动刷新。车号关联测试使用工作台区块定位；两条列表测试在视图菜单核验选中态。用户确认范围内的测试修订各连续三次通过，最终完整主套件 344/344、目录 18/18。已随 `codex/workbench-refine@a695b60` 合入本地 master。[验收记录](WORKBENCH_REFINE_ACCEPTANCE.md)
+
 ### 入库随货单号、车号前缀计数（跟踪中）
 
 MySQL 8.0.46 独立合成库 10,000 张入库单，两字段各命中 10 单。包含及字面前缀的 COUNT 均为 ALL（估算 9,822 行），分页按 inbound_created 顺序扫描后过滤。vehicle_id 外键索引不能覆盖车号快照。接受当前计数全扫；当入库单行数 >50,000 或该查询 p95 >300ms 时补索引，按实际查询复验 EXPLAIN。本批已随 `codex/list-filters@a6352c9` 合入本地 master，迁移仍到 031。该性能事项继续跟踪。[验收记录](LIST_FILTERS_ACCEPTANCE.md)

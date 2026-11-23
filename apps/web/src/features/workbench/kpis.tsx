@@ -1,58 +1,96 @@
-import { lazy, Suspense } from 'react';
-import { Col, Row, Typography } from 'antd';
+import type { ReactNode } from 'react';
+import { Card, Tooltip } from 'antd';
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { Link } from '@umijs/max';
-import { workbenchCopy as copy, type Workbench } from '@wms/contracts';
-import { Card } from '../../components/ui/Card';
-import { spacing } from '../../theme/design-tokens';
-import { Metric, metricText } from './metric';
-import { AfterPaint } from './after-paint';
+import type { Workbench } from '@wms/contracts';
+import { kpiTonnes, paths, text } from './display';
 import './kpis.css';
 
-const Sparkline = lazy(() => import('./sparkline').then((module) => ({ default: module.Sparkline })));
-function MovementKpi({ data, kind }: { data: Workbench; kind: 'inbound' | 'outbound' }) {
-  const movement = data.today.data;
+interface KpiProps {
+  kind: 'inbound' | 'outbound' | 'pending' | 'stocktake';
+  href: string;
+  help: string;
+  value: string;
+  unit?: string;
+  change?: number | null;
+  children?: ReactNode;
+}
+function Kpi({ kind, href, help, value, unit, change, children }: KpiProps) {
   return (
-    <Card title={<Link to={`/${kind}`}>{copy[kind]}</Link>} testId={`workbench-${kind}`}>
-      <Metric prominent metric={movement?.[kind].grams} />
-      <div>
-        <Metric metric={movement?.[kind].packages} />
+    <Card variant="borderless" className="wb-kpi" data-testid={`workbench-${kind}`}>
+      <div className="wb-kpi-label">
+        <Link className="wb-card-link" to={href}>
+          {text[kind]}
+        </Link>
+        <Tooltip title={help} trigger={['hover', 'focus']}>
+          <button type="button" className="wb-kpi-info" aria-label={`${text[kind]} · ${text.info}`}>
+            <InfoCircleOutlined />
+          </button>
+        </Tooltip>
       </div>
-      <Typography.Text type="secondary">
-        {data.today.reason ??
-          (movement?.[`${kind}Change`].reason || `${copy.previous} ${metricText(movement?.[`${kind}Change`])}`)}
-      </Typography.Text>
-      <AfterPaint>
-        <Suspense fallback={null}>
-          <Sparkline points={data.trend14d.data} kind={kind} />
-        </Suspense>
-      </AfterPaint>
+      <div className="wms-workbench-kpi-readout">
+        <span>{value}</span>
+        {unit && <span className="wms-workbench-kpi-unit">{unit}</span>}
+      </div>
+      <div className="wb-kpi-sub">{children}</div>
+      <div className="wb-change">
+        {text.previous}{' '}
+        {change == null ? text.unknown : `${change > 0 ? '↑' : change < 0 ? '↓' : '→'} ${Math.abs(change)}%`}
+      </div>
     </Card>
+  );
+}
+function Movement({ data, kind }: { data: Workbench; kind: 'inbound' | 'outbound' }) {
+  const movement = data.today.data,
+    quantity = movement?.[kind],
+    grams = quantity?.grams.value;
+  const help = kind === 'inbound' ? text.openInbound : text.openOutbound;
+  return (
+    <Kpi
+      kind={kind}
+      href={`/${kind}`}
+      help={[help, data.today.reason, quantity?.grams.reason].filter(Boolean).join(' ')}
+      value={grams == null ? text.unknown : kpiTonnes(grams)}
+      unit={grams == null ? undefined : text.tonnes}
+      change={movement?.[`${kind}Change`].value}
+    >
+      {quantity?.packages.value == null
+        ? text.unknown
+        : `${quantity.packages.value.toLocaleString('zh-CN')} ${text.packages}`}
+    </Kpi>
   );
 }
 export function Kpis({ data }: { data: Workbench }) {
   const pending = data.pending.data;
+  const count = (value?: number | null) => value?.toLocaleString('zh-CN') ?? text.unknown;
+  const pendingValue = pending?.total.value,
+    stocktakeValue = pending?.stocktake.count.value;
   return (
-    <Row className="wms-workbench-kpis" gutter={[spacing[16], spacing[16]]}>
-      <Col xs={24} sm={12} xl={6}>
-        <MovementKpi data={data} kind="inbound" />
-      </Col>
-      <Col xs={24} sm={12} xl={6}>
-        <MovementKpi data={data} kind="outbound" />
-      </Col>
-      <Col xs={24} sm={12} xl={6}>
-        <Card title={<a href="#workbench-todos">{copy.pending}</a>}>
-          <Metric prominent metric={pending?.total} />
-          <Typography.Paragraph type="secondary">{copy.pendingHelp}</Typography.Paragraph>
-          <Typography.Text type="secondary">{data.pending.reason ?? copy.history}</Typography.Text>
-        </Card>
-      </Col>
-      <Col xs={24} sm={12} xl={6}>
-        <Card title={<Link to="/stocktakes?status=counting">{copy.stocktake}</Link>}>
-          <Metric prominent metric={pending?.stocktake.count} />
-          <Typography.Paragraph type="secondary">{copy.lockHelp}</Typography.Paragraph>
-          <Typography.Text type="secondary">{data.pending.reason ?? copy.history}</Typography.Text>
-        </Card>
-      </Col>
-    </Row>
+    <div className="wms-workbench-kpis">
+      <Movement kind="inbound" data={data} />
+      <Movement kind="outbound" data={data} />
+      <Kpi
+        kind="pending"
+        href={paths.pending}
+        help={[text.openPending, data.pending.reason].filter(Boolean).join(' ')}
+        value={count(pendingValue)}
+        unit={pendingValue == null ? undefined : text.documents}
+      >
+        <Link to={paths.pending}>
+          {text.inboundLine} {count(pending?.inbound.count.value)}
+        </Link>{' '}
+        ·{' '}
+        <Link to={paths.planning}>
+          {text.outboundLine} {count(pending?.outbound.count.value)}
+        </Link>
+      </Kpi>
+      <Kpi
+        kind="stocktake"
+        href={paths.counting}
+        help={[text.openStocktake, data.pending.reason].filter(Boolean).join(' ')}
+        value={count(stocktakeValue)}
+        unit={stocktakeValue == null ? undefined : text.documents}
+      />
+    </div>
   );
 }

@@ -1,23 +1,18 @@
-import { Col, Descriptions, Row, Alert, Typography } from 'antd';
+import { Descriptions, Alert, Typography } from 'antd';
 import { workbenchCopy as copy, type Workbench } from '@wms/contracts';
-import { spacing } from '../../theme/design-tokens';
 import { Metric, timeText } from './metric';
 import { Section } from './section';
 
 export function Evidence({ data }: { data: Workbench }) {
   return (
-    <Row gutter={[spacing[16], spacing[16]]}>
-      <Col xs={24} lg={12}>
-        <Section title={copy.catalog} block={data.catalogHealth} href="/catalog" action={copy.viewCatalog}>
-          {(catalog) => <CatalogEvidence catalog={catalog} />}
-        </Section>
-      </Col>
-      <Col xs={24} lg={12}>
-        <Section title={copy.handoff} block={data.handoffEvidence} href="/catalog" action={copy.viewHandoff}>
-          {(handoff) => <HandoffEvidence handoff={handoff} />}
-        </Section>
-      </Col>
-    </Row>
+    <div className="wb-evidence">
+      <Section title={copy.catalog} block={data.catalogHealth} href="/catalog" action={copy.viewCatalog}>
+        {(catalog) => <CatalogEvidence catalog={catalog} />}
+      </Section>
+      <Section title={copy.handoff} block={data.handoffEvidence} href="/catalog" action={copy.viewHandoff}>
+        {(handoff) => <HandoffEvidence handoff={handoff} />}
+      </Section>
+    </div>
   );
 }
 

@@ -1,5 +1,11 @@
 # 四端重建 / 第一里程碑
 
+## 工作台信息密度与图表统一（已本地合并）
+
+起点 master@556592e，分支 codex/workbench-refine。工作台 Web、测试、规格与本地验收，共五笔分支提交。前置为列表筛选补全。沿用聚合契约、既有统计、单用户权限以及库存写入规则，本批不含数据库、其他端、看板、菜单与推送。
+
+本地 master 以非快进方式合入 `codex/workbench-refine@a695b60` 五笔提交。项目测试 688/688、工作台专项单测 2/2、视图专项 6/6、完整主套件 344/344、目录 18/18，构建通过，Token 新增 0。[验收与四档截图](WORKBENCH_REFINE_ACCEPTANCE.md)
+
 ## 入库与出库列表筛选补全（已本地合并）
 
 起点 `master@5da777b`，分支 `codex/list-filters`。顶部/抽屉共享条件，状态 AND、前缀条件、双宽布局和三范围导出按 DECISION_LOG/WEB_UX_SPEC 验收。已加入 `deliveryNo`、`vehicleNo`、`createdBy` 查询，无新迁移。构建、相关 56 项 E2E、单测与 Token 记录见 [验收](LIST_FILTERS_ACCEPTANCE.md)。本地 `master` 以 `--no-ff` 合入 `codex/list-filters@a6352c9` 四笔提交，单测 688/688，相关 E2E 56/56、专项复跑 7/7，构建通过，Token 新增 0；本批交付止于本地合并。

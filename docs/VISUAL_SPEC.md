@@ -139,6 +139,8 @@ Ant Design Typography 的次级文本使用别名 `colorTextDescription`，其�
 - 共享文本列使用 `ellipsis: { showTitle: false }` 和 CSS 单行省略。鼠标移入或键盘聚焦时按需测量当前单元格，仅在 `scrollWidth > clientWidth` 时挂载 antd Tooltip。按内容及可见宽度缓存结果。列宽恢复后，完整可见的文本不弹提示。单号链接保留原焦点与导航。
 - `Card`、`Modal`、`Alert`、`Popconfirm` 等组件的可见标题或确认问题保留。原生元素的 `title` 不作提示；唯一语义例外为 `iframe` 的无障碍名称。用 `npm run check:hover-tooltip` 检查应用 TSX；组件透传和第三方生成的属性另以实际 DOM 核验。
 
+工作台专用页面底色、指标字号、低密度卡面以及趋势线宽、平滑度和全零坐标的局部规则见 WORKBENCH_SPEC「工作台信息密度与图表统一」。其余页面继续使用全局规则。
+
 ## 6.1 图表
 
 本节为全局图表规范，适用于工作台、看板、报表及其他页面的全部图表；具体业务色位与数据语义仍遵循对应页面规格。

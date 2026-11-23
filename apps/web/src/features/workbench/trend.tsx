@@ -1,61 +1,52 @@
-import { Typography, theme } from 'antd';
+import { Alert, theme } from 'antd';
 import { Link } from '@umijs/max';
-import { workbenchCopy as copy, type Workbench } from '@wms/contracts';
-import { Card } from '../../components/ui/Card';
-import { spacing } from '../../theme/design-tokens';
-import { chartTheme } from '../reports/chart-theme';
-import { metricText } from './metric';
+import type { Workbench } from '@wms/contracts';
+import { Chart } from '../../components/ui/Chart';
+import { text, viewLimits } from './display';
+import { hasMovement, trendLines, trendOptions, type TrendPoints } from './trend-options';
 
-import { Sparkline, type Points } from './sparkline';
-export { Sparkline } from './sparkline';
-export default function Trend({ block }: { block: Workbench['trend14d'] }) {
-  return (
-    <Card
-      title={copy.trend}
-      extra={<Link to="/reports/monthly?scope=inventory&basis=posted">{copy.viewReports}</Link>}
-      testId="workbench-trend"
-    >
-      {block.reason ? (
-        <Typography.Text type="secondary">{block.reason}</Typography.Text>
-      ) : (
-        <TrendValues points={block.data} />
-      )}
-    </Card>
-  );
-}
-
-function TrendValues({ points }: { points: Points }) {
-  const { token } = theme.useToken(),
-    colors = chartTheme(token);
+function TrendValues({ points }: { points: TrendPoints }) {
+  const { token } = theme.useToken();
+  const unknown = points.flatMap((p) => [p.inbound.grams, p.outbound.grams]).find((m) => m.value === null);
   return (
     <>
-      <div style={{ display: 'flex', gap: spacing[16] }}>
-        <span style={{ color: colors.inbound }}>
-          {copy.inboundLine} · {copy.tonnes}
-        </span>
-        <span style={{ color: colors.outbound }}>
-          {copy.outboundLine} · {copy.tonnes}
-        </span>
+      <div className="wb-plot">
+        <Chart
+          height={viewLimits.trendHeight}
+          state="ready"
+          option={trendOptions(points, token)}
+          description={text.trend}
+          message={text.noTrend}
+        />
+        {!hasMovement(points) && (
+          <span role="status" className="wb-plot-message">
+            {unknown?.reason ?? text.noTrend}
+          </span>
+        )}
       </div>
-      <Sparkline points={points} />
-      <Typography.Paragraph type="secondary">
-        {points?.[0]?.day} — {points?.at(-1)?.day}
-      </Typography.Paragraph>
-      <DailyValues points={points} />
+      {points.length > 0 && (
+        <details>
+          <summary>{text.daily}</summary>
+          {points.map((p) => (
+            <div key={p.day}>{trendLines(p).join(' · ')}</div>
+          ))}
+        </details>
+      )}
     </>
   );
 }
-
-function DailyValues({ points }: { points: Points }) {
+export default function Trend({ block }: { block: Workbench['trend14d'] }) {
   return (
-    <details>
-      <summary>{copy.dailyValues}</summary>
-      {points?.map((p) => (
-        <div key={p.day}>
-          {p.day} · {copy.inboundLine} {metricText(p.inbound.grams)} / {copy.outboundLine}{' '}
-          {metricText(p.outbound.grams)}
-        </div>
-      ))}
-    </details>
+    <section className="wb-panel" data-testid="workbench-trend">
+      <header className="wb-heading">
+        <h2>{text.trend}</h2>
+        <Link to="/reports/monthly?scope=inventory&basis=posted">{text.viewReports}</Link>
+      </header>
+      {block.data !== null ? (
+        <TrendValues points={block.data} />
+      ) : (
+        <Alert type={block.verification === 'failed' ? 'error' : 'info'} title={block.reason ?? text.failed} showIcon />
+      )}
+    </section>
   );
 }

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Alert } from 'antd';
 import { Link } from '@umijs/max';
 import { workbenchCopy as copy, type WorkbenchBlock } from '@wms/contracts';
-import { Card } from '../../components/ui/Card';
 
 export function Section<T>({
   title,
@@ -13,17 +12,21 @@ export function Section<T>({
 }: {
   title: string;
   block: WorkbenchBlock<T>;
-  href: string;
-  action: string;
+  href?: string;
+  action?: string;
   children: (data: T) => ReactNode;
 }) {
   return (
-    <Card title={title} extra={<Link to={href}>{action}</Link>}>
+    <section className="wb-panel">
+      <header className="wb-heading">
+        <h2>{title}</h2>
+        {href && <Link to={href}>{action}</Link>}
+      </header>
       {block.data !== null ? (
         children(block.data)
       ) : (
         <Alert type={block.verification === 'failed' ? 'error' : 'info'} title={block.reason ?? copy.failed} showIcon />
       )}
-    </Card>
+    </section>
   );
 }

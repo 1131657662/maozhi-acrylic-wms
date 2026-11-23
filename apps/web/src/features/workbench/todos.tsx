@@ -1,75 +1,74 @@
-import { Col, Row, Tag, Typography } from 'antd';
+import { Tag } from 'antd';
+import { RightOutlined } from '@ant-design/icons';
 import { Link } from '@umijs/max';
-import { workbenchCopy as copy, type Workbench, type WorkbenchTodo } from '@wms/contracts';
-import { lineHeight, spacing } from '../../theme/design-tokens';
+import type { Workbench, WorkbenchTodo } from '@wms/contracts';
 import { Section } from './section';
-import { Metric } from './metric';
+import { paths, text, viewLimits } from './display';
 
-function Todo({ item }: { item: WorkbenchTodo }) {
+const groups = [
+  { key: 'stale', label: text.stale, href: '/outbound' },
+  { key: 'inbound', label: text.inboundPending, href: paths.pending },
+  { key: 'outbound', label: text.outboundPending, href: '/outbound' },
+  { key: 'stocktake', label: text.stocktake, href: paths.counting },
+] as const;
+type Group = (typeof groups)[number];
+
+function Todo({ item, kind }: { item: WorkbenchTodo; kind: Group['key'] }) {
+  const tone = item.overdue ? 'error' : kind === 'stocktake' ? 'info' : 'warning';
   return (
-    <div style={{ paddingBlock: spacing[8], overflowWrap: 'anywhere' }}>
-      <Link to={item.href}>{item.number}</Link>
-      <div>
-        <Typography.Text type="secondary">
+    <Link to={item.href} className={`wb-todo wb-tone-${tone}`}>
+      <span className="wb-todo-identity">
+        <strong>{item.number}</strong>
+        <small>
           {item.warehouse} · {item.label}
-        </Typography.Text>
-      </div>
-      {item.elapsedHours !== null && (
-        <div>
-          {copy.elapsed} {item.elapsedHours.toFixed(1)} {copy.hours}{' '}
-          {item.overdue && <Tag color="warning">{copy.overdue}</Tag>}
-        </div>
-      )}
-    </div>
+        </small>
+      </span>
+      <span className="wb-elapsed">
+        {item.elapsedHours === null ? text.unknown : `${item.elapsedHours.toFixed(1)} ${text.hours}`}
+      </span>
+      {item.overdue && <Tag color="error">{text.overdue}</Tag>}
+      <RightOutlined className="wb-chevron" />
+    </Link>
   );
 }
-const groups = [
-  { key: 'inbound', label: copy.inboundPending, href: '/inbound?postingState=pending' },
-  { key: 'outbound', label: copy.outboundPending, href: '/outbound' },
-  { key: 'stocktake', label: copy.stocktake, href: '/stocktakes?status=counting' },
-  { key: 'stale', label: copy.stale, href: '/outbound' },
-] as const;
-
+function TodoGroup({ group, data }: { group: Group; data: NonNullable<Workbench['pending']['data']> }) {
+  const { items, count } = data[group.key];
+  const unique = Array.from(new Map(items.map((item) => [item.href, item])).values());
+  const visible = group.key === 'stale' ? unique : unique.slice(0, viewLimits.regularTodos);
+  return (
+    <section className="wb-group" data-group={group.key}>
+      <h3>
+        <Link to={group.href}>{group.label}</Link>
+        <span className="wb-pill">{count.value ?? text.unknown}</span>
+      </h3>
+      {visible.length ? (
+        visible.map((item) => <Todo key={item.href} item={item} kind={group.key} />)
+      ) : (
+        <span className="wb-empty-group">{text.emptyGroup}</span>
+      )}
+      {group.key === 'stale' && count.value !== null && count.value > visible.length && (
+        <small>{text.shown(visible.length, count.value)}</small>
+      )}
+      {group.key === 'stale' && (data.missingScanTime.value ?? 0) > 0 && (
+        <small>
+          {text.missingScan} · {data.missingScanTime.value} {text.documents}
+        </small>
+      )}
+    </section>
+  );
+}
 export function Todos({ block }: { block: Workbench['pending'] }) {
   return (
     <div id="workbench-todos" data-testid="workbench-todos">
-      <Section title={copy.todos} block={block} href="/outbound" action={copy.viewOutbound}>
+      <Section title={text.todos} block={block} href="/outbound" action={text.viewOutbound}>
         {(data) => (
-          <Row gutter={[spacing[16], spacing[16]]}>
+          <div className="wb-todos">
             {groups.map((group) => (
-              <TodoGroup key={group.key} data={data} group={group} />
+              <TodoGroup key={group.key} group={group} data={data} />
             ))}
-          </Row>
+          </div>
         )}
       </Section>
     </div>
-  );
-}
-
-function TodoGroup({
-  data,
-  group,
-}: {
-  data: NonNullable<Workbench['pending']['data']>;
-  group: (typeof groups)[number];
-}) {
-  return (
-    <Col xs={24} sm={12} lg={6}>
-      <strong>
-        <Link to={group.href}>{group.label}</Link> · <Metric metric={data[group.key].count} />
-      </strong>
-      <div style={{ maxHeight: lineHeight.body * 12, overflowY: 'auto' }}>
-        {data[group.key].items.length ? (
-          data[group.key].items.map((item) => <Todo key={item.href} item={item} />)
-        ) : (
-          <Typography.Paragraph type="secondary">{copy.noTodos}</Typography.Paragraph>
-        )}
-      </div>
-      {group.key === 'stale' && (data.missingScanTime.value ?? 0) > 0 && (
-        <Typography.Text type="warning">
-          {copy.missingScan} · <Metric metric={data.missingScanTime} />
-        </Typography.Text>
-      )}
-    </Col>
   );
 }
