@@ -22,6 +22,7 @@ export function CatalogPage() {
   const [candidate, setCandidate] = useState<CatalogUploadResult | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const { data: overview, error, isLoading, refetch } = useQuery(catalogKeys.overview);
+  const unauthorized = error instanceof ApiError && error.status === 401;
   if (error instanceof ApiError && error.status === 403)
     return (
       <PageShell title="条码目录" icon={<DatabaseOutlined />} description="全量上传 · 差异核对 · 整版发布">
@@ -47,7 +48,7 @@ export function CatalogPage() {
           <RequestError
             type="error"
             error={error}
-            action={<Button onClick={() => void refetch()}>重试目录状态</Button>}
+            action={unauthorized ? undefined : <Button onClick={() => void refetch()}>重试目录状态</Button>}
           />
         )}
         {overview && <CatalogOverview overview={overview} />}

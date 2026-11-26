@@ -54,3 +54,27 @@ test('catalog-four-states：错误可重试、无权限可理解、零条版显�
   await page.getByRole('button', { name: '刷新状态', exact: true }).click();
   await expect(page.getByText('请在网页端登录后管理条码目录')).toBeVisible();
 });
+
+test('F07 匿名直达目录走统一登录门禁并回原页', async ({ page, context }) => {
+  await context.clearCookies();
+  await page.goto('/catalog');
+  await expect(page).toHaveURL(/\/user\/login\?redirect=%2Fcatalog$/);
+  await expect(page.getByRole('button', { name: '重试目录状态' })).toHaveCount(0);
+  await page.getByLabel('用户名', { exact: true }).fill('owner');
+  await page.getByLabel('密码', { exact: true }).fill('e2e-only-password');
+  await page.getByRole('button', { name: /登\s*录/ }).click();
+  await expect(page).toHaveURL('/catalog');
+  await expect(page.getByText('服务端当前目录', { exact: true })).toBeVisible();
+});
+
+test('F07 会话过期重新登录回目录', async ({ page, context }) => {
+  await loginCatalog(page);
+  await context.clearCookies();
+  await page.getByRole('button', { name: '刷新状态', exact: true }).click();
+  await expect(page).toHaveURL(/\/user\/login\?redirect=%2Fcatalog/);
+  await page.getByLabel('用户名', { exact: true }).fill('owner');
+  await page.getByLabel('密码', { exact: true }).fill('e2e-only-password');
+  await page.getByRole('button', { name: /登\s*录/ }).click();
+  await expect(page).toHaveURL('/catalog');
+  await expect(page.getByText('服务端当前目录', { exact: true })).toBeVisible();
+});

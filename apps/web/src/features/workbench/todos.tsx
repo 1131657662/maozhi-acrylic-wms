@@ -16,7 +16,11 @@ type Group = (typeof groups)[number];
 function Todo({ item, kind }: { item: WorkbenchTodo; kind: Group['key'] }) {
   const tone = item.overdue ? 'error' : kind === 'stocktake' ? 'info' : 'warning';
   return (
-    <Link to={item.href} className={`wb-todo wb-tone-${tone}`}>
+    <Link
+      to={item.href}
+      state={kind === 'stocktake' ? { listReturn: paths.counting } : undefined}
+      className={`wb-todo wb-tone-${tone}`}
+    >
       <span className="wb-todo-identity">
         <strong>{item.number}</strong>
         <small>

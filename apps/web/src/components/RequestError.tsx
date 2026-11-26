@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { useLocation } from '@umijs/max';
 import { Alert, Button, Space, type AlertProps } from 'antd';
 import { friendlyError } from '../api/errors';
 import { errorCopy } from '../text';
+import { internalDestination } from '../features/outbound/list-route';
 
 export function RequestError({
   error,
@@ -15,9 +17,13 @@ export function RequestError({
   retry?: () => unknown;
   title?: ReactNode;
 }) {
+  const location = useLocation();
   const info = friendlyError(error);
+  const loginPath = `/user/login?redirect=${encodeURIComponent(
+    internalDestination(location.pathname + location.search + location.hash),
+  )}`;
   const act = () => {
-    if (info.kind === 'UNAUTHORIZED') window.location.assign('/user/login');
+    if (info.kind === 'UNAUTHORIZED') window.location.assign(loginPath);
     else if (info.kind === 'NOT_FOUND') window.history.back();
     else retry?.();
   };

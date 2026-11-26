@@ -37,7 +37,7 @@
 | HTTP | `GET /api/v1/catalog/search`、`lookup`、`barcode-trace`、`spec-summary`、`export` | 查询、反查、轨迹、规格汇总、导出 |
 | HTTP | `GET /api/v1/scan/catalog/manifest`、`/scan/catalog/versions/:id/entries` | PDA 清单与分页条目（小程序拒绝） |
 | HTTP | `GET /api/v1/scan/plans/:id/fact-contexts` | 事实上下文增量 |
-| Web 页面 | `apps/web/src/pages/catalog/index.tsx` | 目录管理 |
+| Web 页面 | `apps/web/src/pages/catalog/index.tsx` | 目录管理；经 `AuthGate` 登录门禁，匿名直达带目的地址跳转登录 |
 | Web 交互 | `apps/web/src/features/catalog/*` | 上传、差异、版本、查询 |
 
 ### 2.3 PDA 交接
@@ -115,7 +115,6 @@
 ## 7. 已知缺口 / 待确认
 
 - `CATALOG_PUBLISH_ENABLED` 默认关闭（`app.ts:33`），本地默认不能发布目录。
-- `docs/FULLSTACK_AUDIT.md` F07：未登录直达条码目录停在重试态（P2，Web 登录恢复路径不一致）。
 - 条码目录的查询/轨迹/候选放弃/差异导出增强仍属 UI-6 后续批次（`docs/README.md` 状态表）。
 - 打印条码/单据未实现。
 - 车辆与联系人的字段全集以 `contracts/vehicles.ts`、`party-contacts.ts` 为准，本文件未逐字段列出。

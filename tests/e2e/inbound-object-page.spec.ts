@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
 
@@ -89,4 +90,36 @@ test('对象页主读与分块读取各自重试，长明细滚动保留表头',
   const header = table.getByRole('columnheader').first();
   await expect(header).toBeInViewport({ ratio: 1 });
   expect(Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
+});
+
+test('F15 入库详情标题左侧为 16px 线性图标且无底色', async ({ page }) => {
+  const response = await post(page, '/inbound', {
+    supplierCode: 'DEMO-SUPPLIER',
+    warehouseCode: 'DEMO-WH',
+    lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 300000 }],
+  });
+  expect(response.status()).toBe(200);
+  const { id } = (await response.json()).data;
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/inbound/' + id);
+  const icon = page.locator('.object-heading > .anticon').first();
+  await expect(icon).toBeVisible();
+  await expect(icon.locator('svg')).toHaveCount(1);
+  const style = await icon.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return { fontSize: computed.fontSize, background: computed.backgroundColor, image: computed.backgroundImage };
+  });
+  expect(style.fontSize).toBe('16px');
+  expect(style.background).toBe('rgba(0, 0, 0, 0)');
+  expect(style.image).toBe('none');
+  const title = page.locator('.object-heading h1');
+  const iconBox = await icon.boundingBox();
+  const titleBox = await title.boundingBox();
+  expect(iconBox!.x).toBeLessThan(titleBox!.x);
+  await mkdir('.local/evidence/f15', { recursive: true });
+  await page.screenshot({
+    path: '.local/evidence/f15/inbound-detail-title-1440.png',
+    fullPage: true,
+    animations: 'disabled',
+  });
 });

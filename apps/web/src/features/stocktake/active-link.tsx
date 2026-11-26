@@ -12,12 +12,13 @@ export function ActiveStocktakeLink({ collapsed }: { collapsed?: boolean }) {
   const active = data?.pending.data?.stocktake;
   if (!session) return null;
   const target = active?.count.value === 1 ? active.items[0]!.href : '/stocktakes?status=counting';
+  const state = target.startsWith('/stocktakes/') ? { listReturn: '/stocktakes?status=counting' } : undefined;
   const label =
     error || (data && !active) ? copy.stocktakeUnknown : `${copy.stocktake}（${active?.count.value ?? '…'}）`;
   if (collapsed)
     return (
       <Tooltip title={label} placement="right" trigger={['hover', 'focus']}>
-        <Link to={target} aria-label={label} data-testid="active-stocktakes">
+        <Link to={target} state={state} aria-label={label} data-testid="active-stocktakes">
           <AuditOutlined aria-hidden />
         </Link>
       </Tooltip>
@@ -25,6 +26,7 @@ export function ActiveStocktakeLink({ collapsed }: { collapsed?: boolean }) {
   return (
     <Link
       to={target}
+      state={state}
       data-testid="active-stocktakes"
       style={{ display: 'block', padding: token.paddingSM, fontWeight: token.fontWeightStrong, whiteSpace: 'normal' }}
     >
