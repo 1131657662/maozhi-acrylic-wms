@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Database } from '../../apps/api/src/db/mysql';
 import { e2eDatabase } from './inventory-helpers';
 import { createInbound } from '../../apps/api/src/features/inbound/create';
 import { createOutboundPlan } from '../../apps/api/src/features/outbound/plans';
@@ -9,6 +10,13 @@ import { insertBackup } from '../../apps/api/src/features/maintenance/jobs';
 import { newPlan, newReceipt } from '../../apps/api/tests/numbering-fixture';
 import { oldTime } from '../../apps/api/tests/messages-scan-fixture';
 import { actor } from '../../apps/api/tests/fixture';
+
+/** 只造一条到期前的待确认入库，不调用扫描；只有调度轮才能把它变成提醒。 */
+export async function duePendingSource(db: Database) {
+  const receipt = await createInbound(db, newReceipt(), randomUUID(), actor);
+  await db.run("UPDATE inbound_receipts SET created_at='2020-01-01 00:00:00.000' WHERE id=?", [receipt.id]);
+  return receipt;
+}
 
 export async function browserMessageSources() {
   const db = e2eDatabase();
