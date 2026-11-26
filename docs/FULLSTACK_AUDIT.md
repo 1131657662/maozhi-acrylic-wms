@@ -2,7 +2,7 @@
 
 **P0：0 条 · P1：5 条 · P2：7 条 · P3：5 条，共 17 条。**
 
-上述计数为修前审计基线。F01、F04、F05、F03、F02 的修前复现、逐项修后验证、完整回归结果及未覆盖环境，见 [本批修复记录](FULLSTACK_P1_ACCEPTANCE.md)。F06、F07、F13、F15 已在 Web 缺陷清理批处理：前三项改代码并补 E2E，F15 复核为对象页改版后已满足、未改代码；证据见 [Web 缺陷清理批验收](WEB_AUDIT_UX_ACCEPTANCE.md)。F08、F09、F14、F17 已在审计 F08/F09 批处理：F08 改合计换算并补单测，F09 补启动器接线与端到端 E2E，F14 补文档披露，F17 按既有决定关闭；证据见 [审计 F08/F09 验收](AUDIT_F08_F09_ACCEPTANCE.md)。其余 P2/P3 未在本批处理；后文的发现与优先级建议保留为历史证据。
+上述计数为修前审计基线。F01、F04、F05、F03、F02 的修前复现、逐项修后验证、完整回归结果及未覆盖环境，见 [本批修复记录](FULLSTACK_P1_ACCEPTANCE.md)。F06、F07、F13、F15 已在 Web 缺陷清理批处理：前三项改代码并补 E2E，F15 复核为对象页改版后已满足、未改代码；证据见 [Web 缺陷清理批验收](WEB_AUDIT_UX_ACCEPTANCE.md)。F08、F09、F14、F17 已在审计 F08/F09 批处理：F08 改合计换算并补单测，F09 补启动器接线与端到端 E2E，F14 补文档披露，F17 按既有决定关闭；证据见 [审计 F08/F09 验收](AUDIT_F08_F09_ACCEPTANCE.md)。F10、F11、F12 已按最小规模在本机合成库量测，数字与限制见 [量测报告](MEASUREMENT_F10_F12.md)；未改代码，F16 未量测。其余 P2/P3 未在本批处理；后文的发现与优先级建议保留为历史证据。
 
 | 证据状态 | P0 | P1 | P2 | P3 | 合计 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -38,11 +38,11 @@
 
 **F09｜P2｜已证实问题｜通知定时触发到 Web 角标之间缺一段端到端验证。** 正式入口注入通知扫描回调，E2E 启动器没有注入该回调；消息夹具直接调用扫描，页面测试验证轮询，另有调度器单测。两端分别有证据，但不能证明启动后的时钟会触发扫描并刷新角标。证据：`apps/api/src/server.ts:68`、`scripts/e2e-api.ts:30`、`tests/e2e/messages-fixture.ts:46`、`tests/e2e/messages.spec.ts:85`、`apps/api/tests/messages-scheduler.test.ts:7`。这是覆盖缺口，不是已证实的定时器故障。
 
-**F10｜P2｜疑似风险｜备份持读锁的时长可能随数据量增长，影响正常写入。** 当前库表读锁覆盖导出和基线采集，表指纹按 OFFSET 分页；获取锁的等待上限不等于持锁总时长上限。证据：`apps/api/src/features/maintenance/backup-snapshot.ts:17`、`apps/api/src/features/maintenance/baseline-tables.ts:53`、`docs/DECISION_LOG.md:26`。没有持锁时长和并行业务写入延迟数据；应在授权隔离环境分量级测两者。直接取消一致性锁**与既有决定冲突**。
+**F10｜P2｜疑似风险｜备份持读锁的时长可能随数据量增长，影响正常写入。** 当前库表读锁覆盖导出和基线采集，表指纹按 OFFSET 分页；获取锁的等待上限不等于持锁总时长上限。证据：`apps/api/src/features/maintenance/backup-snapshot.ts:17`、`apps/api/src/features/maintenance/baseline-tables.ts:53`、`docs/DECISION_LOG.md:26`。没有持锁时长和并行业务写入延迟数据；应在授权隔离环境分量级测两者。直接取消一致性锁**与既有决定冲突**。已量测：10 万行 `operation_log` 时备份读锁约 8.2 s、并发写等待同量级，基线指纹占约 7.86 s；见 [量测报告](MEASUREMENT_F10_F12.md)。未改代码。
 
-**F11｜P2｜疑似风险｜粘贴清点候选逐条串行校验，大批次等待可能过长。** 每条候选均等待一次接口，服务端候选查询再次读取计划和计数；到 200 条时往返次数随条数增长。证据：`apps/web/src/features/scan-workbench/paste-check.ts:25`、`apps/api/src/features/scan-workbench/queries.ts:15`、`packages/contracts/src/scan-workbench.ts:17`。未测真实网络和尾延迟；按 1、50、200 条分别记录请求数和用时，再决定是否优化，不能牺牲逐条失败原因。
+**F11｜P2｜疑似风险｜粘贴清点候选逐条串行校验，大批次等待可能过长。** 每条候选均等待一次接口，服务端候选查询再次读取计划和计数；到 200 条时往返次数随条数增长。证据：`apps/web/src/features/scan-workbench/paste-check.ts:25`、`apps/api/src/features/scan-workbench/queries.ts:15`、`packages/contracts/src/scan-workbench.ts:17`。未测真实网络和尾延迟；按 1、50、200 条分别记录请求数和用时，再决定是否优化，不能牺牲逐条失败原因。已量测：请求数严格 1:1，本机回环 200 条约 0.80–0.87 s；见 [量测报告](MEASUREMENT_F10_F12.md)。未改代码。
 
-**F12｜P2｜疑似风险｜通知扫描用整类候选和锚点集合协调状态，积压时容量未验。** 同轮装载候选，整批传给 JSON_TABLE，并把每类当前集合存为扫描状态；活跃对象数升高时，数据库报文、应用内存或事务时长可能先成为瓶颈。证据：`apps/api/src/features/notifications/scan.ts:18`、`apps/api/src/features/notifications/reconcile.ts:12`、`apps/api/src/features/notifications/reconcile.ts:34`、`apps/api/src/features/notifications/reconcile.ts:46`。因未获容量数据或执行计划，不断言慢查询；量测须保留整轮原子性和锚点去重。
+**F12｜P2｜疑似风险｜通知扫描用整类候选和锚点集合协调状态，积压时容量未验。** 同轮装载候选，整批传给 JSON_TABLE，并把每类当前集合存为扫描状态；活跃对象数升高时，数据库报文、应用内存或事务时长可能先成为瓶颈。证据：`apps/api/src/features/notifications/scan.ts:18`、`apps/api/src/features/notifications/reconcile.ts:12`、`apps/api/src/features/notifications/reconcile.ts:34`、`apps/api/src/features/notifications/reconcile.ts:46`。因未获容量数据或执行计划，不断言慢查询；量测须保留整轮原子性和锚点去重。已量测：1,000 个活跃对象稳态一轮约 1.48 s、扫描状态 120 KB；见 [量测报告](MEASUREMENT_F10_F12.md)。未改代码。
 
 ### P3：操作体验、维护与口径
 
