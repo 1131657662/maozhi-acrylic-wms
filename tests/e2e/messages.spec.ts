@@ -2,10 +2,11 @@ import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { MESSAGES, messageListSchema, type SystemMessage } from '@wms/contracts';
 import { test } from './list-test';
-import { browserMessageSources } from './messages-fixture';
+import { browserMessageSources, duePendingSource } from './messages-fixture';
 import { e2eDatabase, screenshotWidths } from './inventory-helpers';
 import { notificationFixture } from '../../apps/api/tests/messages-fixture';
 import { errorCopy } from '../../apps/web/src/text';
+import { E2E_CONTROL_ORIGIN } from '../../scripts/e2e-endpoints';
 
 test('B8c六类真实扫描、逐条跳转已读、共享角标即时减少与双宽截图', async ({ page }) => {
   test.setTimeout(120000);
@@ -142,6 +143,52 @@ test('侧栏轮询，点击先跳转，异步标读失败在目标页提示', as
     await expect(page).toHaveURL(/\/outbound\/DEMO-001$/);
     expect((await db.get('SELECT read_at FROM notifications WHERE id=?', [id]))?.read_at).toBeNull();
   } finally {
+    await db.close();
+  }
+});
+
+test('F09 启动器注入扫描回调：调度时钟扫描后未读角标增加', async ({ page }) => {
+  test.setTimeout(120000);
+  const db = e2eDatabase();
+  const control = (path: string) => page.request.post(`${E2E_CONTROL_ORIGIN}${path}`);
+  const scanMark = async () =>
+    String(
+      (
+        await db.get(
+          "SELECT DATE_FORMAT(last_run_at,'%Y-%m-%d %H:%i:%s.%f') AS mark FROM notification_scan_state WHERE `key`='scan'",
+        )
+      )?.mark ?? '',
+    );
+  const unread = async () =>
+    (await (await page.request.get('/api/v1/messages/unread-count')).json()).data.unreadCount as number;
+  let running = false;
+  try {
+    await page.clock.install();
+    await page.goto('/messages');
+    const badge = page.getByTestId('message-unread-badge');
+    await expect(badge).toHaveAttribute('aria-label', /未读 \d+ 条/);
+    // 第一轮由调度时钟结算既有提醒；夹具不直接调用扫描。
+    const settled = await scanMark();
+    await control('/notifications/start?intervalMs=500');
+    running = true;
+    await expect.poll(scanMark, { timeout: 15000 }).not.toBe(settled);
+    const baseline = await unread();
+    const receipt = await duePendingSource(db);
+    await expect
+      .poll(async () => Boolean(await db.get('SELECT id FROM notifications WHERE object_id=?', [receipt.id])), {
+        timeout: 15000,
+      })
+      .toBe(true);
+    await expect.poll(unread, { timeout: 15000 }).toBe(baseline + 1);
+    expect(
+      String((await db.get("SELECT last_status FROM notification_scan_state WHERE `key`='scan'"))?.last_status),
+    ).toBe('succeeded');
+    await control('/notifications/stop');
+    running = false;
+    await page.clock.runFor(60001);
+    await expect(badge).toHaveAttribute('aria-label', `未读 ${baseline + 1} 条`);
+  } finally {
+    if (running) await control('/notifications/stop').catch(() => {});
     await db.close();
   }
 });

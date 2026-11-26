@@ -100,7 +100,7 @@ middleware/     trace、鉴权、渠道、错误响应
 
 ### 4.4 金额/重量与日期
 
-- 重量单位：内部 `weightGrams` 整数，落库 `weight_tonnes DECIMAL`；`db/weight.ts` 提供 `gramsToDecimal`/`decimalToGrams`，避免浮点误差。
+- 重量单位：内部 `weightGrams` 整数，落库 `weight_tonnes DECIMAL`；`db/weight.ts` 提供 `gramsToDecimal` / `decimalToGrams`（单格）与 `decimalSumToGrams`（合计），避免浮点误差。
 - 业务日期：`Asia/Shanghai`，`YYYYMMDD` 作为单号日期键；入账口径按上海日（`document-numbering/repository.ts:5-14`）。
 - 月份/区间统计另加 `+8h` 偏移（如 `reports/read.ts:10`）。
 

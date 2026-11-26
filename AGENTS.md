@@ -68,7 +68,7 @@
 - 本机常驻预览：Web `http://127.0.0.1:5174/inbound`、API `http://127.0.0.1:4311/api/v1/health`。使用 `maozhi_dev_sample` 的独立本地克隆，不复制有效会话、不向源库造数或重置密码；常驻预览使用本机 `.local/fixed-preview.mts`，不启动直连开发库的 `npm run dev`。未经用户明确要求不关闭预览。换分支或改代码后重新构建并在原端口重启；每次报告页面与 API 地址、实际库名、登录账号及来源（演示账号／重置／克隆带入）、服务分支、HEAD 与工作区是否干净。验收登录用本机 `.local/demo-access.txt`，不回显密码、哈希或会话。
 - `npm run test`：API 与小程序测试。
 - `npm run build`：严格类型检查与 Web 构建。
-- `npm run test:e2e`：主套件独立临时 MySQL、API 4313 + Web 5176；目录套件 4312/5175。不得复用预览的服务、数据库或登录会话。
+- `npm run test:e2e`：主套件独立临时 MySQL、API 4313 + Web 5176；目录套件 4312/5175。不得复用预览的服务、数据库或登录会话。启动会新建并播种独立临时库，正常结束删除该库（异常终止可能残留 `maozhi_test_*`）。
 - `npm run miniapp:prepare`：准备小程序依赖发行资源。
 - `npm run openapi`：更新生成契约文档。
 - `apps/pda/gradlew.bat -p apps/pda assembleDebug testDebugUnitTest lintDebug`：Android 验证。
