@@ -1,0 +1,93 @@
+import { expect } from '@playwright/test';
+import { test } from './list-test';
+import { randomUUID } from 'node:crypto';
+import type { Database } from '../../apps/api/src/db/mysql';
+import { e2eDatabase, post } from './inventory-helpers';
+import { countCell, takeFor } from './stocktake-helpers';
+
+const contextPrefix = () => `E2E-CTX-${randomUUID().slice(0, 8)}`;
+
+async function seedCompleted(db: Database, warehouseCode: string, prefix: string) {
+  for (let index = 1; index <= 21; index++) {
+    await db.run(
+      `INSERT INTO stocktakes
+        (id,number,warehouse_code,scope_kind,status,mode,snapshot_at,journal_watermark,snapshot_hash,revision,line_count,created_by,closed_at)
+       VALUES (?,?,?,'warehouse','completed','open',UTC_TIMESTAMP(3),0,?,0,0,'owner',UTC_TIMESTAMP(3))`,
+      [randomUUID(), `${prefix}-${String(index).padStart(2, '0')}`, warehouseCode, 'a'.repeat(64)],
+    );
+  }
+}
+
+test('F06 工作台盘点入口进详情后返回恢复筛选与页码', async ({ page }) => {
+  const db = e2eDatabase();
+  let take: Awaited<ReturnType<typeof takeFor>> | undefined;
+  try {
+    const cell = await countCell(db);
+    take = await takeFor(page, cell.warehouseCode);
+    await page.goto('/');
+    await page.getByTestId('workbench-stocktake').getByRole('link', { name: '进行中盘点', exact: true }).click();
+    await expect(page).toHaveURL('/stocktakes?status=counting');
+    await page.getByRole('link', { name: take.number, exact: true }).click();
+    await expect(page).toHaveURL(`/stocktakes/${take.id}`);
+    await page.getByRole('button', { name: '返回盘点列表' }).click();
+    await expect(page).toHaveURL('/stocktakes?status=counting');
+    await expect(page.locator('.ant-select').filter({ hasText: '进行中 · 仓库暂停确认' })).toBeVisible();
+    await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
+  } finally {
+    if (take) {
+      await post(page, `/stocktakes/${take.id}/void`, {
+        expectedRevision: take.revision,
+        reason: 'E2E 盘点上下文用例收尾',
+      }).catch(() => {});
+    }
+    await db.close();
+  }
+});
+
+test('F06 浏览器返回恢复详情来源的筛选与页码', async ({ page }) => {
+  const db = e2eDatabase();
+  const prefix = contextPrefix();
+  try {
+    const cell = await countCell(db);
+    await seedCompleted(db, cell.warehouseCode, prefix);
+    await page.goto(`/stocktakes?keyword=${prefix}`);
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+    await page.locator('.ant-pagination-next button').click();
+    await expect(page).toHaveURL(`/stocktakes?page=2&pageSize=20&keyword=${prefix}`);
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('2');
+    await page.getByRole('link', { name: new RegExp(`^${prefix}-`) }).click();
+    await expect(page).toHaveURL(/\/stocktakes\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await expect(page).toHaveURL(`/stocktakes?page=2&pageSize=20&keyword=${prefix}`);
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('2');
+    await expect(page.getByLabel('盘点单号')).toHaveValue(prefix);
+  } finally {
+    await db.run('DELETE FROM stocktakes WHERE number LIKE ?', [`${prefix}-%`]);
+    await db.close();
+  }
+});
+
+test('F06 复制带筛选和页码的 URL 直接恢复', async ({ page, context }) => {
+  const db = e2eDatabase();
+  const prefix = contextPrefix();
+  try {
+    const cell = await countCell(db);
+    await seedCompleted(db, cell.warehouseCode, prefix);
+    await page.goto('/stocktakes');
+    await page.getByLabel('盘点单号').fill(prefix);
+    await page.getByRole('button', { name: /查\s*询/ }).click();
+    await expect(page).toHaveURL(`/stocktakes?page=1&pageSize=20&keyword=${prefix}`);
+    await page.locator('.ant-pagination-next button').click();
+    await expect(page).toHaveURL(`/stocktakes?page=2&pageSize=20&keyword=${prefix}`);
+    const copied = page.url();
+    const opened = await context.newPage();
+    await opened.goto(copied);
+    await expect(opened.getByLabel('盘点单号')).toHaveValue(prefix);
+    await expect(opened.locator('.ant-pagination-item-active')).toHaveText('2');
+    await expect(opened.getByRole('link', { name: new RegExp(`^${prefix}-`) })).toBeVisible();
+    await opened.close();
+  } finally {
+    await db.run('DELETE FROM stocktakes WHERE number LIKE ?', [`${prefix}-%`]);
+    await db.close();
+  }
+});
