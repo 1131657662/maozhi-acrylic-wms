@@ -101,7 +101,7 @@
 - 备份：单事务导出 + 表指纹/基线；产物登记到 `backup_artifacts`，不暴露命令/路径/凭证。
 - 恢复：先校验预备份 → 创建随机隔离库与专用账号 → 导入 → 逐项核验 → 报告；**不覆盖当前开发库、不自动切换**；失败保留隔离库与证据。
 - 保留：`MAINTENANCE.dailyDays=30` 天内全部 + 近 `monthlyMonths=12` 个上海自然月各最新产物（`contracts/maintenance.ts`、`retention-policy.ts`）。
-- 调度：`scheduleEnabled()` 默认非 test 环境启用；`MAINTENANCE_SCHEDULER_ENABLED` 可覆盖；调度器同时触发通知扫描（`server.ts:68-73`）。
+- 调度：`scheduleEnabled()` 默认非 test 环境启用；`MAINTENANCE_SCHEDULER_ENABLED` 可覆盖；调度器同时触发通知扫描（`server.ts:68-73`）。`scripts/e2e-api.ts` 同样注入扫描回调，并用仅监听 `127.0.0.1:4314` 的测试开关 `startNotifications(intervalMs)` / `stopNotifications()` 按可配置间隔启动/停止通知轮次；生产间隔仍为 60 秒。
 
 ## 3. 数据流与表
 
@@ -135,9 +135,9 @@
 
 ## 6. 已知缺口 / 待确认
 
-- `docs/FULLSTACK_AUDIT.md` F09：通知定时触发到 Web 角标之间缺少端到端验证（P2 覆盖缺口）。
+- `docs/FULLSTACK_AUDIT.md` F09：通知定时触发到 Web 角标的端到端验证已补（E2E 启动器注入扫描回调 + 可控间隔），见 `docs/AUDIT_F08_F09_ACCEPTANCE.md`。
 - 同审计 F10：备份持读锁时长可能随数据量增长（P2 疑似风险）。
-- 同审计 F17：消息「先已读再跳转」是否也约束修饰键打开，待业务确认。
+- 同审计 F17：已按既有决定关闭——普通点击先跳转再异步标读，修饰键保留浏览器原生动作。
 - 同审计 F02：`docs/CUTOVER_PLAN.md` 内部存在与决策冲突的旧指令（P1，文档问题，不影响本代码）。
 - 打印能力未实现；切换演练/生产验收未进行。
 - 维护调度的具体小时/间隔来自 contracts 的 `MAINTENANCE` 常量，本文件未展开。
