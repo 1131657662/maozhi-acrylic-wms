@@ -1,0 +1,137 @@
+# 功能：库存与盘点
+
+> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
+
+## 1. 职责
+
+库存是本系统的账实核心：以 `(仓库, 商品)` 为库存格，所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存。
+
+## 2. 入口
+
+### 2.1 库存查询
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `GET /api/v1/stock` | 旧版库存读取（所有渠道可读） |
+| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影 |
+| HTTP | `GET /api/v1/stock/by-source`、`journal` | 按来源（scope/source）反查库存与流水 |
+| HTTP | `GET /api/v1/stock/journal` | 最近流水（`limit`） |
+| HTTP | `GET /api/v1/stock/movements` | 流水分页（仓库/商品精确过滤，只读快照） |
+| HTTP | `POST /api/v1/stock/peek` | 最多 200 个仓品、各取最近 3 条流水（单条 SQL） |
+| HTTP | `POST /api/v1/stock/adjustments` | 手工调整（原因必填、幂等、乐观校验） |
+| Web 页面 | `apps/web/src/pages/stock.tsx`、`pages/stock-journal.tsx` | 库存概览、流水 |
+| Web 交互 | `apps/web/src/features/stock/*` | 表格、流水抽屉、调整弹窗、库龄投影 |
+
+### 2.2 盘点
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `POST /api/v1/stocktakes` | 建单（仓库/可选商品范围、明盘/盲盘） |
+| HTTP | `GET /api/v1/stocktakes`、`/stocktakes/:id`、`/stocktakes/:id/lines` | 列表、详情、行 |
+| HTTP | `GET /api/v1/stocktakes/options/products` | 可选商品（仅库存资格 + 启用） |
+| HTTP | `PUT /api/v1/stocktakes/:id/lines/:product` | 保存单行实盘（可空，表示未录） |
+| HTTP | `POST /api/v1/stocktakes/:id/reveal` | 盲盘揭示系统数 |
+| HTTP | `GET /api/v1/stocktakes/:id/preview` | 差异预览、阻断项、token |
+| HTTP | `GET /api/v1/stocktakes/:id/export` | 导出盘点表 |
+| HTTP | `POST/PATCH/DELETE /api/v1/stocktakes/:id/discoveries[/:lineId]` | 盘盈发现行 |
+| HTTP | `POST /api/v1/stocktakes/:id/post` | 按差异回写并结束 |
+| HTTP | `POST /api/v1/stocktakes/:id/void` | 作废并释放锁仓 |
+| Web 页面 | `apps/web/src/pages/stocktakes/{index,new,detail}.tsx` | 盘点清单、建单、详情 |
+| Web 交互 | `apps/web/src/features/stocktake/*` | 录入、预览、揭示、发现行、回写 |
+
+## 3. 执行流程
+
+### 3.1 库存写入主通道（`inventory/posting.ts`）
+
+`postInventory` / `postInboundLines` / `postPreparedInventory` 的共同步骤：
+
+1. `assertWarehouseOpen`：该仓库若在盘点窗口内，拒绝确认、调整、撤销与更正。
+2. `activeMaster(warehouse)` 校验仓库启用。
+3. `balances`：`requireInventoryProduct`（有资格、启用）→ 锁定库存行 → 读取 before → 校验 `expected`（防止陈旧值）→ 计算 after → 非负 → 不超数据库精度。
+4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock`；插 `stock_journal`（delta、before/after、operation、来源单据/行、correction）。
+5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单。
+
+### 3.2 手工调整（`stock/adjust.ts`）
+
+- body：仓库、商品、包数/重量差额、原因、可选 `expected` 当前值。
+- 事务 + 全局锁 + 幂等（`stock.adjust`）+ `createOperation('stock.adjust')` → `postInventory` → 审计。
+- 当前值与 `expected` 不符返回 `STALE_STOCK`（保留输入，提示刷新）。
+
+### 3.3 盘点建单（`stocktake/create.ts:14-98`）
+
+1. 事务 + 全局锁 + 幂等（`stocktake.create`）；模式 `open`（明盘，默认）或 `blind`（盲盘）。
+2. 仓库必须启用且没有进行中的盘点窗口（`assertWarehouseOpen`）。
+3. 生成单号 `PD-YYYYMMDD-<uuid13>`；记录 `snapshot_at`、`journal_watermark`（该仓当前最大流水 id）。
+4. 快照 `stocktake_snapshots`：
+   - 指定商品：必须全部有库存资格；可生成零库存快照。
+   - 整仓：仅取「有库存行且（商品启用 或 库存非零）」的有资格商品。
+   - 快照为空 → `EMPTY_STOCKTAKE`。
+5. 写 `snapshot_hash`、`line_count`；初始化 `stocktake_readings`（每商品一行，实盘可空）。
+6. 写 `stocktake_windows(active_warehouse, started_at)`：该仓进入「盘点暂停」。
+7. 审计（盲盘时用 `publicHeader` 隐藏系统数）。
+
+### 3.4 录入与揭示
+
+- `PUT /stocktakes/:id/lines/:product` 保存实盘包数/重量；**未录不是零**（`NULL` 保留）。
+- 盲盘：`visibility.ts` 判断是否隐藏系统数；`POST reveal` 记录揭示动作并切换可见性，留审计。
+- 发现行：快照外新出现的库存格，通过 discoveries 增/改/删；回写时与盘点差异一起入账。
+
+### 3.5 预览（`stocktake/preview.ts`）
+
+- 返回差异行、`changedCount`、`blockers`、`unposted`、`token`。
+- 阻断项包括：库存相对快照漂移、快照后存在未入账收发货（需显式确认）、状态/窗口异常。
+- `unposted` 列出快照时点之后的未入账单据，默认禁止回写。
+
+### 3.6 回写（`stocktake/post.ts:48-75`）
+
+1. 事务 + 全局锁 + 锁盘点单行。
+2. `lockUnpostedOrders` 锁定相关单据；幂等（`stocktake.post`）。
+3. `lockCounting`：状态必须 `counting`，且窗口归属本单。
+4. 重新预览：`blockers` 必须为空、`token` 必须匹配（防陈旧预览）。
+5. 存在 `unposted` 时，必须 `acknowledgeSnapshotBasis=true`，并写审计 `stocktake.snapshot-basis.acknowledge`。
+6. `createOperation('stocktake.post')`；`postCountedInventory`（差异）+ `postDiscoveredInventory`（盘盈）。
+7. 断言实际变化行数 == 预览的 `changedCount`，否则回滚（`STOCKTAKE_CHANGE_MISMATCH`）。
+8. 置 `completed`、`closed_at`、`close_reason`、`operation_id`；释放窗口；写审计与幂等结果。
+
+### 3.7 作废（`stocktake/void.ts`）
+
+- 仅 `counting` 可作废；校验 `revision`；置 `voided`、记录原因、释放窗口；写审计。
+- 作废不回写任何库存。
+
+## 4. 数据流与表
+
+| 表 | 用途 | 关键点 |
+|---|---|---|
+| `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
+| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源 |
+| `inventory_operations` | 操作台账 | `stock.adjust`、`stocktake.post`、`inbound.confirm` 等 |
+| `stocktakes` | 盘点单 | 状态 `counting/completed/voided`、`snapshot_hash`、`journal_watermark`、`mode` |
+| `stocktake_snapshots` | 固定快照 | 建单时冻结系统数；之后不随库存变化 |
+| `stocktake_readings` | 实盘 | 可空；未录不等于 0 |
+| `stocktake_windows` | 锁仓窗口 | `warehouse_code` + 生成列 `active_warehouse`（释放后为 NULL）唯一；释放后恢复写入 |
+| `stocktake_discoveries` | 盘盈发现行 | 快照外新库存格 |
+| `outbound_orders` | 未入账检查 | 预览/回写时判断快照后是否有未入账收发货 |
+
+## 5. 依赖
+
+- 上游：主数据（商品资格/启用、仓库）、业务日期、单据编号（盘点单号内部生成）。
+- 下游：盘点回写调用 `inventory/posting.ts`；`stocktake/window.ts` 被入库/出库/调整/更正共同调用；报表与库龄读取 `stock_journal`。
+- 契约：`stock-journal.ts`、`stock-movements.ts`、`stock-source.ts`、`stock-aging.ts`、`inventory-scope.ts`、`stocktake*.ts`、`inventory-posting.ts`。
+
+## 6. 关键不变量与易错点
+
+1. 库存只能通过明确确认链路（入库确认、发货确认、调整、撤销、更正、盘点回写）改变；扫码与条码目录不参与。
+2. 同一事务内：操作台账 + 库存 + 流水 + 单据状态 + 审计 + 幂等，缺一不可。
+3. 全局写锁 `lockInventoryWriter` 是单用户设计下的串行化手段；不要绕过它直接写 `stock`。
+4. 盘点期间该仓暂停库存写入；窗口释放只能由回写或作废触发。
+5. 快照固定：预览会校验漂移，不能用预览之外的数值强行覆盖。
+6. 未录入的实盘不是 0；差异 = 实盘 − 系统数，仅在明确录入后成立。快照表由触发器禁止 UPDATE/DELETE（迁移 009），不可改写。
+7. 库存非负、不超精度；调整和陈旧值校验在 `balances` 内统一执行。
+
+## 7. 已知缺口 / 待确认
+
+- `docs/FULLSTACK_AUDIT.md` F01：盘前已存在的停用商品可能被误判为盘中新增，导致预览漂移（P1，需按最新代码复核）。
+- 同审计 F08：多格合计可能沿用单格吨数上限，极端数据会抛错（P2）。
+- 盘点单导出与报表的列口径以 `docs/STOCKTAKE_SPEC.md` 为准，本文件未逐列核对。
+- 库龄/待发的具体分档阈值来自 contracts 常量，不在本文件展开。

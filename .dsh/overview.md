@@ -1,0 +1,132 @@
+# 项目总览：maozhi-acrylic-wms
+
+> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+
+## 1. 一句话定位
+
+**茂智云仓 · 腈纶仓储管理系统**（简称「茂智腈纶仓」，英文 **Maozhi Acrylic Fiber WMS**）是四端全新实现的腈纶仓储管理系统，用本地 MySQL 8 合成样本跑通「入库 → 扫码 → Web 人工确认出库 → 库存/流水/报表」闭环，并配套盘点、主数据、条码目录、操作日志、备份恢复与只读查询端。它**不是生产版**，也不承接旧系统历史单据。
+
+名称与「腈纶」用词约束见 `AGENTS.md:3`（中文不得误写为亚克力）。
+
+## 2. 仓库里有什么
+
+| 目录 | 角色 | 技术栈 |
+|---|---|---|
+| `apps/api` | 唯一后端，所有写入与查询 | Express 5、TypeScript、Zod 4、mysql2 原生参数化 SQL、pino、ExcelJS |
+| `apps/web` | Web 工作台（业务操作主入口） | Umi Max 4.7.3、React 19.3.1、antd 6.7.0、ProComponents 3.1.15-9、TanStack Query 5、ECharts 6 |
+| `apps/miniapp` | 微信小程序，只读查询 | 原生小程序 + Vant Weapp 1.11.7，3 个页面（登录、出库列表、详情） |
+| `apps/pda` | Android PDA，只写扫码记录 | Kotlin、Room 2.7.1、WorkManager、OkHttp；`compileSdk 36`、`minSdk 28`、包名 `cn.maozhi.wms.pda`（debug 后缀 `.debug`） |
+| `packages/contracts` | 请求/响应契约、文案、常量、状态映射 | Zod schema + TS 常量，前后端与 PDA/小程序共享 |
+| `scripts` | 初始化、迁移/备份、性能与迁移验证、E2E 测试服务 | tsx 脚本 + Node |
+| `tests/e2e` | Playwright 浏览器验收 | 两套配置：主套件与目录套件 |
+| `docs` | 规格、决策台账、验收记录 | Markdown；`docs/api` 为生成的 OpenAPI 与接口清单 |
+
+工作区只登记三个：`apps/api`、`apps/web`、`packages/contracts`（`package.json:6-10`）；`apps/miniapp` 与 `apps/pda` 有独立依赖体系，不是 npm workspace。
+
+## 3. 边界：这个仓库做什么、不做什么
+
+### 3.1 做
+
+- 入库：只录包数与总吨数，不扫码；登记后需 Web 明确「确认」才入账。
+- 出库：Web 建计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存）→ Web 按**人工实发**确认 → 同一事务扣库存、写流水与审计；支持分批、短关、完成。
+- 库存：库存格、流水、来源反查、手工调整、库龄；库存只能由 Web 确认链路或盘点回写改变。
+- 盘点：固定快照、锁仓、明盘/盲盘、差异预览与回写、作废。
+- 主数据：商品/分类/仓库/客户/供应商/车辆/往来联系人，系统编码、停用引用守卫、单据快照。
+- 条码目录：整版快照上传、版本化、候选放弃、PDA 离线同步与交接。
+- 报表与工作台：出入库明细、月度汇总、周转率、库龄、数据看板、统一导出。
+- 运维：操作日志（含失败尝试与脱敏原始数据）、单据编号、业务日期与日期更正、消息中心、备份/恢复演练/健康检查。
+- 端能力：Web 全功能；PDA 扫码与离线补传；小程序只读查询。
+
+### 3.2 不做（明确范围外）
+
+来自 `docs/README.md` §4.1 与 `AGENTS.md`：
+
+| 不做 | 原因 |
+|---|---|
+| 往来对账、应收应付 | 只做仓储账 |
+| 库存预警（上下限） | 无业务场景；字段虽存在于主数据，未作为功能实现 |
+| 多仓调拨、借出、客户退货 RMA | 单仓作业，后置 |
+| 多用户、角色权限、多级审批 | 单用户，只保留认证与审计 |
+| 暗色模式、无限滚动、行内编辑单据、AI 自动填单 | 无价值或与确认链路冲突 |
+| 批次/序列号、库存金额/成本 | 按包管理，成本未同步 |
+| 历史单据迁移、未完成单据承接 | 上线切换策略明确禁止 |
+| 打印（入库单/出库单/套打） | `docs/PRINT_SPEC.md` 已定义，代码未实现（计划 B9） |
+
+## 4. 必须守住的不变量（红线）
+
+1. **扫码不参与库存**：库存只认 Web 人工填写的实发；PDA「结束扫码」不等于出库。
+2. **入库不扫码**：入库只录包数和总吨数，不用统一件重推算总重量。
+3. **扫码记录不可变**：每条记录 UUID 与正文不可变；重试保留原 UUID/正文；离线与冲突记录不静默丢弃。
+4. **单用户**：保留身份验证、操作日志、数据校验、备份恢复；不建多租户/RBAC。
+5. **只连本地合成库**：不配置生产连接、不执行生产写入、不修改 warehouse 系统。
+6. **`frozen` 仅兼容历史**，不得新增写入（`AGENTS.md:44`）。
+7. **不迁移历史单据、不承接未完成单据**（`AGENTS.md:42`）。
+
+这 7 条在功能文件中会各自落到具体代码位置。
+
+## 5. 运行形态与端口
+
+| 形态 | 地址 / 命令 | 依据 |
+|---|---|---|
+| API（开发） | `http://127.0.0.1:4311`，`GET /api/v1/health` | `apps/api/src/server.ts:74` |
+| Web（开发） | `http://127.0.0.1:5174`，`npm run dev` | `apps/web/package.json` 的 `dev`；README |
+| Web 生产构建预览 | `max preview --port 4173` | `apps/web/package.json` |
+| PDA 默认端点 | `http://127.0.0.1:4310`（允许 `10.0.2.2:4310`、`localhost:4310`） | `apps/pda/.../SessionStore.kt:21`、`ApiClient.kt:23` |
+| 小程序 API | `http://127.0.0.1:4310/api/v1` | `apps/miniapp/config.js` |
+| E2E 主套件 | API 4313 + Web 5176 | `AGENTS.md:71`、`playwright.config.ts` |
+| E2E 目录套件 | API 4312 + Web 5175（每例独立库） | `AGENTS.md:71` |
+| 数据库 | `127.0.0.1:3307`，库名必须匹配 `maozhi_(dev\|dev_sample\|test_*\|restore_*)` | `apps/api/src/db/config.ts:4-8` |
+
+注意：PDA/小程序代码里写的是 4310，而 API 服务监听 4311；设备联调通过 `adb reverse` 把设备端口映射到测试 API（`scripts/pda/README.md:16`）。本库只记录该事实，不推断现场部署方式。
+
+## 6. 数据与样本
+
+- 本地 MySQL 8，单库单实例；连接信息从被 Git 忽略的 `.local/mysql/dev.json` 读取（`apps/api/src/db/config.ts:9-13`）。
+- 生产被显式禁止：`NODE_ENV=production` 时直接抛错（`db/config.ts:10`）。
+- 样本由 `sku.txt` 的 9018 条包级条码与 ERP `wms` 只读副本生成（README:39）；`npm run setup:sample` 只允许空库。
+- 种子/夹具：`apps/api/src/db/seed*.ts`、`scripts/setup-sample.ts`、`scripts/setup-demo.ts`。
+- 启动即校验库身份：`app_meta.identity = 'maozhi-local-mysql8-v1'`，且必须是 MySQL 8（`server.ts:24-33`）。
+
+## 7. 成熟度声明（不要混为一谈）
+
+仓库文档反复强调：**代码完成 ≠ 构建通过 ≠ 模拟器验证 ≠ 实体设备验收 ≠ 生产验收**（`AGENTS.md:12`）。
+
+- 已具备：可运行的本地闭环、自动化测试与 Playwright 套件、API 契约生成、迁移体系。
+- 未具备：打印、真实模板联调、切换演练、实体 PDA/微信真机验证、生产部署。
+- 已知未达标项：周转率冷启动性能（README / `docs/README.md` §4），以及 `docs/FULLSTACK_AUDIT.md` 中记录的 P1/P2 问题（部分未修复）。
+
+## 8. 与 docs/ 的关系
+
+`.dsh` 是**代码导航**；`docs/` 是**权威规格与证据**。
+
+- 业务规则：`docs/DOMAIN_RULES.md`。
+- 决策是否生效：`docs/DECISION_LOG.md`。
+- 批次范围与状态：`docs/IMPLEMENTATION_PLAN.md`、`docs/ACCEPTANCE.md`。
+- 接口清单：`docs/api/ENDPOINTS.md`、`docs/api/openapi.json`（由 `npm run openapi` 生成）。
+
+本仓库没有 `.codex/` 目录；所谓「Codex 痕迹」实际是 `AGENTS.md`、大量 `codex/*` 分支、`docs/FULLSTACK_AUDIT.md`/`PARITY_MATRIX.md` 等由前序 agent 产出的文档，以及被 `.gitignore` 忽略的本地 `.agents/` 审查技能。
+
+## 9. 待确认
+
+- 仓库没有 `pnpm-workspace.yaml`，实际使用 npm workspaces；若后续迁移 pnpm，本节的命令需同步更新。
+- `docs/README.md` 的批次状态表停留在较早日期的快照，当前分支已推进到 `codex/layout-d-1`；以 git 历史与 `docs/IMPLEMENTATION_PLAN.md` 最新记录为准。
+
+## 10. 知识库索引与维护
+
+| 文件 | 内容 |
+|---|---|
+| `overview.md` | 本文件：是什么、边界、运行形态、红线、成熟度 |
+| `architecture.md` | 本仓库结构：workspaces、API 分层与请求链路、Web/PDA/小程序、迁移、脚本与测试 |
+| `features/README.md` | 功能点索引（只列本仓业务能力） |
+| `features/inbound.md` | 入库登记/确认/撤销/更正 |
+| `features/outbound.md` | 出库计划、扫码记录、清点、分批发货、短关、完成 |
+| `features/inventory.md` | 库存格/流水/来源/调整/库龄、盘点 |
+| `features/master-data.md` | 基础资料、编码、快照、条码目录、PDA 交接 |
+| `features/reporting.md` | 工作台、看板、四类报表、列表与导出 |
+| `features/system.md` | 认证、操作日志、单据编号、业务日期、消息、系统维护 |
+
+**权威顺序（冲突时从上到下）**：`AGENTS.md` → `docs/DOMAIN_RULES.md` → `docs/UX_STANDARDS.md` / `WEB_UX_SPEC.md` / `VISUAL_SPEC.md` → 各页面规格与专项规格 → 本知识库 → 源码。本知识库只帮助定位；与源码冲突时以源码为准，并回来修正。
+
+**维护约定**：修改前先重读目标文件，只增量补充事实；新增结论必须能落到相对路径（可带行号），推断标「待确认」。功能或结构变化时同步更新对应文件与索引，不搬运批次验收记录。本目录随仓库入库（`.gitignore` 未忽略），多个 agent 共用。
+
+**未覆盖**：`docs/references/**`（只读参考资产，未引用）；打印实现（计划 B9）；实体设备、微信真机与生产验收。

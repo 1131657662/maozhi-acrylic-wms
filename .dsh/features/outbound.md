@@ -1,0 +1,156 @@
+# 功能：出库
+
+> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
+
+## 1. 职责
+
+Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；扫码记录永不参与库存计算。
+
+## 2. 入口
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `POST /api/v1/outbound` | 新建计划（`createOutboundPlanSchema`，`Idempotency-Key`） |
+| HTTP | `PATCH /api/v1/outbound/:id` | 编辑计划表头/行备注（`editOutboundPlanSchema`） |
+| HTTP | `GET /api/v1/outbound`、`GET /api/v1/outbound/:id` | 列表/详情；PDA 渠道返回 `pdaScanProjection` 并写曝光表 |
+| HTTP（PDA） | `POST /api/v1/scan/plans/:id/facts` | 上报扫码事实（`pda` 渠道） |
+| HTTP（PDA） | `POST /api/v1/scan/plans/:id/submit` | 结束扫码（冻结扫码状态，不是出库） |
+| HTTP | `POST /api/v1/outbound/:id/scan-reopen` | 重新开启扫码 |
+| HTTP | `GET /api/v1/outbound/:id/scan-candidates`、`scan-summary` | Web 清点候选 / 汇总 |
+| HTTP | `POST /api/v1/outbound/:id/scan-records`、`.../batch`、`DELETE .../:recordId` | 清点记录增/批量/撤销 |
+| HTTP | `GET /api/v1/outbound/:id/prefill` | 按扫码汇总预填实发 |
+| HTTP | `GET/POST /api/v1/outbound/:id/shipments` | 发货记录 / 本次发货确认 |
+| HTTP | `POST /api/v1/outbound/:id/confirm` | 与 `POST /shipments` 同处理器（兼容旧入口） |
+| HTTP | `POST /api/v1/outbound/:id/complete`、`short-close` | 完成 / 短关 |
+| HTTP | `PATCH /api/v1/outbound/:id/plan` | 部分发货后修改计划行 |
+| HTTP | `GET /api/v1/outbound/:id/scan-records.xlsx` | 本单扫码清单导出 |
+| HTTP | `POST /api/v1/outbound/:id/reverse`、`void` | 撤销（已入账）/ 作废（未入账） |
+| HTTP | `POST /api/v1/outbound/:id/corrections` | 数量更正 |
+| HTTP | `PATCH /api/v1/outbound/:id/business-date`、`POST .../date-corrections` | 业务日期 / 日期更正 |
+| Web 页面 | `apps/web/src/pages/outbound/{list,detail,edit}.tsx` | 列表、详情、编辑器 |
+| Web 交互 | `apps/web/src/features/outbound/*`、`/shipments/*`、`/scan-workbench/*` | 计划、发货、清点 |
+
+## 3. 执行流程
+
+### 3.1 新建计划（`outbound/plans.ts:24-69`）
+
+1. 事务 + 全局创建锁（`app_meta.identity FOR UPDATE`）。
+2. 幂等重放（`outbound.create`）。
+3. 业务日期校验；客户/仓库/商品必须启用，商品必须有库存资格。
+4. 生成单号 `CK-YYYYMMDD-NNN`（容量 999）；写 `outbound_orders` 与 `outbound_lines`（`line_position` 从 1 开始）。
+5. 快照：客户名、仓库名、联系人/地址、商品名/型号/包装；车辆按需建档。
+6. 审计 + 幂等结果。
+
+### 3.2 编辑计划（`plans.ts:70-108`）
+
+- 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库不可改；明细只能改 `contract_no`/`memo`，商品与计划数量不可改（`edit-policy.ts`）。
+- 使用 `revision + digest` 乐观锁（`checkRevision`）；成功后 `revision+1`。
+
+### 3.3 扫码事实（`scan/service.ts:42-98`）
+
+1. `lockPlan` 锁出库单。
+2. 以 `hash({planId, fact})` 判定幂等：同 UUID 同正文返回当前单据；同 UUID 不同正文 409；上下文哈希不同也 409。
+3. 允许状态：`open` 且未结束扫码；或已有发货记录的单据（`partially_shipped`/`confirmed`/`short_closed`）接受迟到记录，但**不产生库存变化**。
+4. 解析作业上下文（原单 ERP 行/目录版本），校验条码与计划行归属。
+5. 写 `scan_facts`（barcode、重量、目录版本、重量来源、设备、扫描时间、payload hash、source、attribution），写 `scan_fact_context`。
+6. `revision+1` + 审计。
+
+### 3.4 结束扫码 / 重新扫码
+
+- 结束（`scan/freeze.ts`）：要求 `status='open'` 且未结束；置 `scan_closed_at`，`revision+1`。**不扣库存、不改变出库状态**。
+- 重新扫码（`scan/reopen.ts`）：要求 `status='open'`、无发货记录、已结束扫码；清空 `scan_closed_at`。
+
+### 3.5 Web 清点（`scan-workbench/*`）
+
+- 可写条件（`record.ts:13-21`）：`status='open'`、非历史来源、无发货记录；追加记录还要求未结束扫码。
+- 单条/批量记录复用 `scan/recordFact`：`deviceId='web-counting'`、`weightSource='catalog'`、来源 `scanner|search|paste|manual`、归属 `catalog|manual`。
+- 同单据同条码只能有一条未撤销记录；撤销保留原始证据（`revoked_at`）。
+- 批量接口逐条独立提交，允许部分成功。
+
+### 3.6 预填（`outbound/controller.ts:43-58`）
+
+- 返回 `revision`、`digest` 和每行的 `scanPackages`/`scanWeightGrams`；仅预填，不扣库存。
+- 分配逻辑在 `scan-allocation.ts`：按商品汇总，再按计划行顺序分配包数，重量按包数比例四舍五入到精度。
+
+### 3.7 本次发货确认（`shipments/create.ts:28-67`）
+
+1. 事务内 `lockInventoryWriter` + `lockPlan`。
+2. 幂等重放（`confirm` 作用域，`/shipments` 与 `/confirm` 共用键）。
+3. `checkRevision` 校验版本。
+4. `assertShipmentOrder`：非历史来源；状态 `open`/`partially_shipped`。
+5. `validateActuals`：必须覆盖本单**每一行**、不可重复/串单；**全单全零拒绝**（`ACTUAL_EMPTY`）。
+6. `validateOverages`：某行实发超过待发时必须填溢发原因（422，返回具体行）。
+7. 写 `outbound_shipments`（`seq` 递增、车辆、`business_date` 默认上海日）+ `outbound_shipment_lines`。
+8. `postInventory`：按商品汇总**负数** delta 扣库存并写流水。
+9. `settleStatus`：待发为 0 → `confirmed`；否则 `partially_shipped`；同时 `COALESCE` 写入 `scan_closed_at`。
+10. 审计 + 幂等结果。
+
+### 3.8 短关 / 完成（`shipments/short-close.ts`、`complete.ts`）
+
+- 短关：仅 `partially_shipped` 可短关；必须填原因；记录剩余包数/重量与 `short_close_reason`；**不额外扣库存**。
+- 完成：所有行待发为零才可完成；`partially_shipped → confirmed`；已是 `confirmed` 时幂等返回。
+- 待发计算在 `shipments/policy.ts:14-37`：计划量减去有效实发（有更正时用更正后的 effective）。
+
+### 3.9 部分发货后改计划（`shipments/plan.ts`）
+
+- 允许状态：`open`、`partially_shipped`；非历史来源；版本校验。
+- 可改表头车辆/备注/单据类型/柜号与计划行（`updatePlanLines`）；已发记录不变。
+
+### 3.10 撤销 / 作废 / 更正 / 日期
+
+- 撤销：仅已入账；按原流水补偿（正数回补库存），不改原流水；写 `document_closures`。
+- 作废：仅未入账；不改库存。
+- 数量更正：`document_corrections` + delta 入账，并重算有效实发（`settle-corrected-outbound`）。
+- 业务日期：未入账/未发货前可直接改；已入账走后端日期更正（不产生数量差额）。
+
+## 4. 数据流与表
+
+| 表 | 用途 | 关键点 |
+|---|---|---|
+| `outbound_orders` | 计划表头 | `status`、`revision`、`source_id`、`scan_closed_at`、`short_close_*`、客户/仓库快照 |
+| `outbound_lines` | 计划明细 | 计划包数/重量、`scan_packages`/`scan_weight_grams`、合同号/备注 |
+| `scan_facts` | 扫码记录 | UUID 主键、条码、重量、目录版本、设备、payload hash；不可变 |
+| `scan_fact_context` | 事实上下文 | 作业行归属、目录规格、context hash |
+| `outbound_shipments` / `outbound_shipment_lines` | 分批发货 | `seq`、车辆、业务日、操作人、每行实发与溢发原因 |
+| `outbound_plan_exposures` | PDA 曝光 | 计划下发即记录，防止丢响应后误判 |
+| `stock` / `stock_journal` | 库存与流水 | 仅 `inventory/posting.ts` 写入 |
+| `inventory_operations` | 操作台账 | `outbound.confirm`、`outbound.reverse`、`stock.correct` |
+| `document_corrections` / `document_closures` | 更正/撤销记录 | 引用原单，保留历史链 |
+| `idempotent_commands` | 幂等 | `outbound.create`、`outbound.edit`、`confirm`、`freeze` 等 |
+
+状态机（代码事实）：
+
+```text
+open --(发货, 未发完)--> partially_shipped --(发完/complete)--> confirmed
+open --(发货且发完)--> confirmed
+open/partially_shipped --(短关)--> short_closed
+open --(作废)--> voided
+confirmed --(撤销)--> cancelled
+frozen：仅历史兼容，不得新增写入
+scan_closed_at 独立于 status，只表示「结束扫码」
+```
+
+## 5. 依赖
+
+- 上游：主数据、业务日期、单据编号、条码目录/事实上下文、库存资格。
+- 下游：`inventory/posting.ts` 扣减；`document-lifecycle` / `corrections` / `date-corrections`；`stocktake/window.ts` 锁仓阻断；`audit`。
+- 契约：`outbound-plan.ts`、`outbound-actual.ts`、`outbound-shipments.ts`、`scan-context.ts`、`scan-workbench.ts`、`inventory-posting.ts`、`document-lifecycle.ts`、`corrections.ts`。
+
+## 6. 关键不变量与易错点
+
+1. **扫码不扣库存**：`scan_facts` 只有计数与凭证意义；库存变化只发生在发货确认/撤销/更正/盘点。
+2. **实发以人工填写为准**：不由扫码自动折算；`prefill` 只是建议值。
+3. 每次发货都要锁计划 + 校验 `revision/digest`，防止并发写旧版本。
+4. 全单全零发货拒绝；超过待发必须写溢发原因。
+5. 短关不扣库存、不改已发记录；短关后不能再发货。
+6. 已入账不能作废；只能撤销并留补偿流水。
+7. 单号、客户、仓库、计划商品与数量在创建后不可改（部分发货后只能改计划行与表头有限字段）。
+8. 历史单（`source_id` 非空）只读：不能再次扣库存、不能作为扫码/清点对象。
+
+## 7. 已知缺口 / 待确认
+
+- 打印（出库单/套打）未实现（B9）。
+- `docs/FULLSTACK_AUDIT.md` 记录：Web 清点粘贴候选逐条串行校验，200 条时往返次数多（F11，疑似风险）。
+- 「部分发货后可修改计划行」的字段范围由 `shipmentPlanSchema` 与 `updatePlanLines` 决定，本文件未逐字段核对；修改前先读这两处。
+- 扫码记录的 `payload_hash` 只覆盖 `{planId, fact}`；若上下文（作业行归属）变化，另由 `context_hash` 拦截。

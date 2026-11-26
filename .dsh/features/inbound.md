@@ -1,0 +1,107 @@
+# 功能：入库
+
+> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 权威规格：`docs/DOMAIN_RULES.md`、`docs/INBOUND_*`、`docs/UX_STANDARDS.md`。
+
+## 1. 职责
+
+Web 端登记入库单（仓库、供应商、业务日期、车辆、多行商品），**只录包数和总吨数**，不扫码、不用统一件重推算总重量；登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。
+
+## 2. 入口
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `POST /api/v1/inbound` | 登记入库，body 由 `createInboundSchema` 校验，`Idempotency-Key` 必填 UUID |
+| HTTP | `POST /api/v1/inbound/:id/confirm` | 明确确认入账 |
+| HTTP | `GET /api/v1/inbound`、`GET /api/v1/inbound/:id` | 列表/详情（`inboundListQuerySchema`、`inboundReceiptSchema`） |
+| HTTP | `POST /api/v1/inbound/:id/reverse`、`POST /api/v1/inbound/:id/void` | 撤销（已入账）/ 作废（未入账），见 `document-lifecycle` |
+| HTTP | `POST /api/v1/inbound/:id/corrections` | 已入账数量更正，见 `corrections` |
+| HTTP | `PATCH /api/v1/inbound/:id/business-date` | 未入账前直接改业务日期 |
+| Web 页面 | `apps/web/src/pages/inbound/{index,new,detail}.tsx` | 列表、登记、详情 |
+| Web 交互 | `apps/web/src/features/inbound/*` | 表单、明细行、详情操作 |
+
+渠道：全部写操作要求 `web` 渠道（`routes.ts:75-78`）。
+
+## 3. 执行流程
+
+### 3.1 登记（`create.ts:17-68`）
+
+1. 开启事务，先对 `app_meta.identity` 行 `FOR UPDATE`（全局创建锁）。
+2. `replayCommand('inbound.create', key, payload)`：同键同正文直接返回首次结果；同键不同正文 409。
+3. `validateBusinessDate` 校验业务日期。
+4. `activeMaster` 校验供应商、仓库、每个商品存在且启用。
+5. 生成 `id`（UUID）与单号：`allocateNumber(tx,'inbound', payload.receiptNo, 上海日)`；`RK-YYYYMMDD-NNN`，容量 999。
+6. 解析车辆（`resolveDocumentVehicle`），必要时建档并记 `inbound_vehicle_uses`。
+7. 写 `inbound_receipts`（状态 `pending`/`pending`）与 `inbound_lines`（行 ID `${receiptId}-NN`）。
+8. 行级 `requireInventoryProduct`：商品必须有库存资格（`inventory_eligible=1`）且启用。
+9. `captureInboundSnapshots`：写入供应商名、仓库名、联系人、商品名/型号/包装类型快照。
+10. 读回详情 → 写 `operation_log`（含业务日期确认信息）→ 保存幂等结果。
+
+### 3.2 确认（`confirm.ts:10-43`）
+
+1. 事务内先 `lockInventoryWriter`（`app_meta.identity FOR UPDATE`）。
+2. `replayCommand('inbound.confirm', key, {id})`。
+3. `SELECT ... FOR UPDATE` 锁单据；`source_id !== null` 或 `posting_state='legacy'` 一律拒绝（历史单只读）。
+4. 要求 `posting_state='pending'` 且 `status='pending'`，否则 `ALREADY_CONFIRMED`。
+5. `createOperation('inbound.confirm', ...)` 写 `inventory_operations`。
+6. `postInboundLines`：逐行校验仓库未处于盘点窗口、商品有资格、余额不变（如带 expected）、非负、不超精度，然后更新 `stock` 并写 `stock_journal`（含 before/after）。
+7. 更新单据 `status='confirmed'`、`posting_state='confirmed'`、记录 `confirmation_operation_id`。
+8. 写审计、保存幂等结果。
+
+### 3.3 撤销 / 作废（`document-lifecycle/execute.ts`）
+
+- 作废（`void`）：仅未入账；不改库存，只置终态并写 `document_closures`。
+- 撤销（`reverse`）：已入账；按原流水逐行生成**补偿流水**（负数 delta），不改原流水/原单号；写 `document_corrections.offset_operation_id` 关联。
+- 执行前 `lifecyclePreview` 校验允许性、token（防陈旧预览）；事务内先锁库存写入者与单据。
+
+### 3.4 数量更正（`corrections/create.ts`）
+
+- 生成 `document_corrections`（单号 `GZ-...`）+ `document_correction_lines`，记录 before/after/delta。
+- 通过 `postInboundLines` 按差额入账；不覆盖原值；单据 `correction_revision+1`。
+- 同一订单行在一张更正单中不能重复（422 `CORRECTION_ORDER_LINE_DUPLICATE`）。
+
+## 4. 数据流与表
+
+| 表 | 用途 | 关键点 |
+|---|---|---|
+| `inbound_receipts` | 表头 | `receipt_no` 唯一；`status`、`posting_state`、`source_id`（历史来源）、`confirmation_operation_id`、快照字段 |
+| `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注 |
+| `inbound_vehicle_uses` / `master_vehicles` | 车辆使用记录 | 首次使用建档并累计 `use_count` |
+| `stock` | 库存格 | 主键逻辑为 `(warehouse_code, product_code)` + 软删标识；由 `inventory/posting.ts` 写入 |
+| `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行 |
+| `inventory_operations` | 操作台账 | 类型 `inbound.confirm`、`inbound.reverse`、`stock.correct` 等 |
+| `operation_log` | 审计 | before/after 投影 |
+| `idempotent_commands` | 幂等 | `inbound.create`、`inbound.confirm` 等作用域 |
+| `document_closures` | 撤销/作废记录 | 原操作、补偿操作、原因、操作人 |
+| `document_corrections` | 更正记录 | 引用原单，保留历史链 |
+
+状态机（代码事实）：
+
+```text
+pending(--confirm--> confirmed
+pending(--void--> voided
+confirmed(--reverse--> cancelled（posting_state=reversed）
+legacy 只读：source_id 非空 / posting_state='legacy'
+```
+
+## 5. 依赖
+
+- 上游：主数据（`master-data/catalogs.ts`、`vehicles.ts`）、业务日期策略、单据编号、商品库存资格。
+- 下游：`inventory/posting.ts` 写库存与流水；`document-lifecycle` 撤销；`corrections` 更正；`audit` 写日志；`stocktake/window.ts` 在库存写入时阻断盘点中的仓库。
+- 契约：`packages/contracts/src/inbound.ts`、`document-types.ts`、`snapshots.ts`。
+
+## 6. 关键不变量与易错点
+
+1. 登记**不写库存**；只有 `confirm` 才入账。
+2. 入库**不扫码**；不要从条码目录或统一件重推算重量。
+3. 历史单（`source_id` 非空或 `posting_state='legacy'`）不能再次确认。
+4. 确认必须在同一事务内完成：操作、库存、流水、状态、审计、幂等结果，缺一不可。
+5. 撤销用补偿流水，**不改原流水、不复用原单号**；作废只允许未入账。
+6. 盘点进行中的仓库禁止入库确认（`assertWarehouseOpen`）。
+7. 行 ID 是 `${receiptId}-NN` 的字符串，不是 UUID；下游按 `source_line_id` 引用。
+
+## 7. 已知缺口 / 待确认
+
+- `docs/FULLSTACK_AUDIT.md` F04 记录：合法多行入库请求可能超过全局 10KB JSON 限额；代码中 `/api/v1/inbound` 已被标记为 `bulkJson` 路由（`app.ts:37-40`），但该审计结论是否已随后续修复失效，需按最新测试确认。
+- 打印入库单未实现（计划 B9，`docs/PRINT_SPEC.md`）。
+- 入库单的「退货入库」等单据类型已落库（`inboundBillType`），但对应业务分支未在本文件范围内核实。
