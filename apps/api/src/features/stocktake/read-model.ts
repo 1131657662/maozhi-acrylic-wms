@@ -1,7 +1,7 @@
 import { stocktakeSchema, stocktakeLineSchema, type StocktakeQuery } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
-import { decimalToGrams } from '../../db/weight.ts';
+import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
 import { discoveryMetadata, discoveryTotals } from './discovery-read.ts';
 import { combinedLines } from './combined-lines.ts';
@@ -37,11 +37,11 @@ function header(row: Row) {
     closeReason: row.close_reason,
     operationId: row.operation_id,
     snapshotPackages: Number(row.sp ?? 0),
-    snapshotWeightGrams: decimalToGrams(row.sw ?? '0.0000'),
+    snapshotWeightGrams: decimalSumToGrams(row.sw ?? '0.0000'),
     actualPackages: Number(row.ap ?? 0) + Number(row.discovery_packages ?? 0),
-    actualWeightGrams: decimalToGrams(row.aw ?? '0.0000') + Number(row.discovery_grams ?? 0),
+    actualWeightGrams: decimalSumToGrams(row.aw ?? '0.0000') + Number(row.discovery_grams ?? 0),
     packagesDelta: Number(row.dp ?? 0) + Number(row.discovery_packages ?? 0),
-    weightDeltaGrams: decimalToGrams(row.dw ?? '0.0000') + Number(row.discovery_grams ?? 0),
+    weightDeltaGrams: decimalSumToGrams(row.dw ?? '0.0000') + Number(row.discovery_grams ?? 0),
   });
 }
 export async function getStocktake(db: Database, id: string) {

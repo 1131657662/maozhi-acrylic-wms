@@ -10,6 +10,7 @@ export class MaintenanceScheduler {
   private timer: ReturnType<typeof setInterval> | undefined;
   private startupPending = false;
   private notificationPending: Promise<void> | undefined;
+  private notificationTimer: ReturnType<typeof setInterval> | undefined;
   constructor(
     private readonly service: MaintenanceService,
     private readonly clock = () => new Date(),
@@ -51,9 +52,23 @@ export class MaintenanceScheduler {
     this.timer = setInterval(() => void this.check(), MAINTENANCE.schedulerIntervalMs);
     this.timer.unref();
   }
+  /**
+   * 仅启动通知扫描轮次，供测试以可控间隔证明「时钟 → 扫描」。
+   * 生产入口仍用 start() 的 60 秒语义，本方法不进产品路由。
+   */
+  startNotifications(intervalMs: number = MAINTENANCE.schedulerIntervalMs): void {
+    if (this.notificationTimer) return;
+    this.notificationTimer = setInterval(() => void this.checkNotifications(), intervalMs);
+    this.notificationTimer.unref();
+  }
+  stopNotifications(): void {
+    if (this.notificationTimer) clearInterval(this.notificationTimer);
+    this.notificationTimer = undefined;
+  }
   async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    this.stopNotifications();
     await Promise.all([this.pending, this.notificationPending]);
   }
   private async checkDue(startup: boolean): Promise<void> {
