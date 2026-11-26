@@ -1,9 +1,8 @@
 import { AuditOutlined } from '@ant-design/icons';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from '@umijs/max';
+import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { Button, Tag } from 'antd';
 import {
   PageContainer,
@@ -16,16 +15,22 @@ import {
 import { listTime, stocktakeCopy, type PublicStocktake } from '@wms/contracts';
 import { stocktakeKeys } from './keys';
 import { StocktakeQueryState } from './query-state';
+import { internalDestination } from '../outbound/list-route';
 import '../../components/BusinessList/style.css';
 
 export const stocktakeStatus = { counting: '进行中 · 仓库暂停确认', completed: '已回写完成', voided: '已作废' };
-const columns: ProColumns<PublicStocktake>[] = [
+const DEFAULT_PAGE_SIZE = '20';
+const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => [
   {
     title: '盘点单号',
     dataIndex: 'number',
     width: 270,
     fixed: 'left',
-    render: (_, r) => <Link to={`/stocktakes/${r.id}`}>{r.number}</Link>,
+    render: (_, r) => (
+      <Link to={`/stocktakes/${r.id}`} state={{ listReturn }}>
+        {r.number}
+      </Link>
+    ),
   },
   { title: '仓库', dataIndex: 'warehouseName', width: 160 },
   {
@@ -46,16 +51,35 @@ const columns: ProColumns<PublicStocktake>[] = [
   { title: '实盘进度', width: 140, render: (_, r) => `${r.recordedCount} / ${r.lineCount} 行` },
   { title: '差异行', width: 90, render: (_, r) => (r.visibility === 'visible' ? r.changedCount : '—') },
   { title: businessCopy.stocktakeList1, width: 180, render: (_, r) => listTime(r.snapshotAt) },
-  { title: '操作', width: 90, fixed: 'right', render: (_, r) => <Link to={`/stocktakes/${r.id}`}>查看</Link> },
+  {
+    title: '操作',
+    width: 90,
+    fixed: 'right',
+    render: (_, r) => (
+      <Link to={`/stocktakes/${r.id}`} state={{ listReturn }}>
+        查看
+      </Link>
+    ),
+  },
 ];
+const listParams = (search: string) => ({
+  page: '1',
+  pageSize: DEFAULT_PAGE_SIZE,
+  ...Object.fromEntries(new URLSearchParams(search)),
+});
+const nonEmpty = (values: Record<string, unknown>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(values)
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
+      .map(([key, value]) => [key, String(value)]),
+  );
 export function StocktakeList() {
   const location = useLocation();
-  const [params, setParams] = useState<Record<string, string>>({
-    page: '1',
-    pageSize: '20',
-    ...Object.fromEntries(new URLSearchParams(location.search)),
-  });
+  const [, setSearch] = useSearchParams();
+  const params = listParams(location.search);
+  const filters = Object.fromEntries(Object.entries(params).filter(([key]) => !['page', 'pageSize'].includes(key)));
   const query = useQuery(stocktakeKeys.list(params));
+  const listReturn = internalDestination(location.pathname + location.search + location.hash);
   return (
     <PageContainer
       title={
@@ -75,13 +99,9 @@ export function StocktakeList() {
       <QueryFilter
         initialValues={params}
         onFinish={async (values) => {
-          setParams({
-            page: '1',
-            pageSize: params.pageSize!,
-            ...Object.fromEntries(Object.entries(values).filter(([, v]) => v)),
-          });
+          setSearch({ page: '1', pageSize: params.pageSize, ...nonEmpty(values) });
         }}
-        onReset={() => setParams({ page: '1', pageSize: '20' })}
+        onReset={() => setSearch({ page: '1', pageSize: DEFAULT_PAGE_SIZE })}
       >
         <ProFormText name="keyword" label="盘点单号" />
         <ProFormSelect
@@ -93,7 +113,7 @@ export function StocktakeList() {
       <StocktakeQueryState query={query}>
         <ProTable<PublicStocktake>
           rowKey="id"
-          columns={columns}
+          columns={stocktakeColumns(listReturn)}
           dataSource={query.data?.items ?? []}
           headerTitle="盘点记录"
           search={false}
@@ -107,7 +127,8 @@ export function StocktakeList() {
             total: query.data?.total,
             showSizeChanger: true,
             pageSizeOptions: [20, 50, 100, 200],
-            onChange: (page, pageSize) => setParams({ ...params, page: String(page), pageSize: String(pageSize) }),
+            onChange: (page, pageSize) =>
+              setSearch({ page: String(page), pageSize: String(pageSize), ...nonEmpty(filters) }),
           }}
         />
       </StocktakeQueryState>

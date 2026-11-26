@@ -3,7 +3,7 @@ import { fontSize } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@umijs/max';
+import { useParams } from '@umijs/max';
 import { Alert, Button, Space, Tag } from 'antd';
 import { PageContainer, ProDescriptions } from '@ant-design/pro-components';
 import { tonnes, listTime, stocktakeCopy } from '@wms/contracts';
@@ -17,6 +17,7 @@ import { ObjectAuditTimeline } from '../audit/events';
 import { StocktakeReveal } from './reveal';
 import { StocktakeExports } from './exports';
 import { DiscoveryCreate } from './discovery-create';
+import { ListBackLink } from '../../components/BusinessList/navigation';
 import { spacing } from '../../theme/design-tokens';
 
 export function StocktakeDetail() {
@@ -34,9 +35,9 @@ export function StocktakeDetail() {
       }
       className="business-list"
       extra={
-        <Link to="/stocktakes">
+        <ListBackLink fallback="/stocktakes">
           <Button>返回盘点列表</Button>
-        </Link>
+        </ListBackLink>
       }
     >
       <StocktakeQueryState query={query}>
