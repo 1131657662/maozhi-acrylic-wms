@@ -1,0 +1,121 @@
+# 功能：主数据、条码目录与 PDA 交接
+
+> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
+
+## 1. 职责
+
+维护仓储业务依赖的基础资料（商品、分类、仓库、客户、供应商、车辆、往来联系人），提供系统编码、停用守卫和单据快照；同时维护**条码目录**（PDA 扫码实重来源，整版快照、版本化）与 PDA 离线队列交接。条码目录只服务扫码，不参与库存、单据或报表。
+
+## 2. 入口
+
+### 2.1 基础资料
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `GET /api/v1/master/:catalog`（别名 `/master-data`） | 分页搜索；`q` 优先、`keyword` 兼容；`scope=inventory` 仅库存资格商品 |
+| HTTP | `GET /api/v1/master/:catalog/:code` | 按编码读取（含停用） |
+| HTTP | `POST /api/v1/master/:catalog` | 新建；客户/供应商/仓库禁止传编码，商品/分类手工编码 |
+| HTTP | `PATCH /api/v1/master/:catalog/:code` | 更新/启停；停用检查四类进行中引用 |
+| HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
+| HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
+| Web 页面 | `apps/web/src/pages/master-data/index.tsx` | 六页签共用一路由 |
+| Web 交互 | `apps/web/src/features/master-data/*` | 表格、表单、搜索、快照提示 |
+
+`catalog` 取值：`products`、`categories`、`warehouses`、`customers`、`suppliers`（`contracts/master-data.ts:4`）。
+
+### 2.2 条码目录
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `GET /api/v1/catalog` | 目录概览（发布开关状态） |
+| HTTP | `GET /api/v1/catalog/versions`、`/versions/:id`、`/versions/:id/diff` | 版本历史、单版、差异 |
+| HTTP | `POST /api/v1/catalog/uploads` | 上传 txt 全量快照（`application/octet-stream`，≤5 MiB，`gb18030`/`utf-8`） |
+| HTTP | `GET /api/v1/catalog/uploads/:id` | 上传结果与差异统计 |
+| HTTP | `POST /api/v1/catalog/versions/:id/publish` | 发布候选版本 |
+| HTTP | `POST /api/v1/catalog/versions/:id/abandon`、`/rebuild` | 放弃候选 / 同内容重建 |
+| HTTP | `GET /api/v1/catalog/search`、`lookup`、`barcode-trace`、`spec-summary`、`export` | 查询、反查、轨迹、规格汇总、导出 |
+| HTTP | `GET /api/v1/scan/catalog/manifest`、`/scan/catalog/versions/:id/entries` | PDA 清单与分页条目（小程序拒绝） |
+| HTTP | `GET /api/v1/scan/plans/:id/fact-contexts` | 事实上下文增量 |
+| Web 页面 | `apps/web/src/pages/catalog/index.tsx` | 目录管理 |
+| Web 交互 | `apps/web/src/features/catalog/*` | 上传、差异、版本、查询 |
+
+### 2.3 PDA 交接
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP（PDA） | `POST /api/v1/scan/handoffs`、`.../:id/records`、`GET .../:id` | 发起交接、登记记录、读详情 |
+| HTTP（Web） | `GET /api/v1/catalog/handoffs`、`.../:id`、`POST .../:id/bind`、`clients`、`confirm` | 查看、绑定原单行、关联客户端、确认收妥 |
+| PDA 代码 | `apps/pda/.../sync/HandoffRepository.kt` | 设备侧交接 |
+
+## 3. 执行流程
+
+### 3.1 主数据新建与编码
+
+- 生成类（客户/供应商/仓库）：事务内 `INSERT IGNORE master_code_counters(prefix,0)` → `SELECT ... FOR UPDATE` → 自增 → 按规则拼码 → 尝试插入，遇到已存在则继续下一个序号；用尽抛 `MASTER_CODE_EXHAUSTED`（`code-allocation.ts:11-31`）。
+- 规则（`contracts/numbering-policy.ts:4-8`）：客户 `C` + 5 位（容量 99,999）；供应商 `S` + 4 位（9,999）；仓库 `W` + 2 位（99）。
+- 手工类（商品/分类）：编码必填，正则 `^[a-zA-Z0-9_-]+$`，≤64 字符。
+- 幂等：可选 `Idempotency-Key`，同键同内容返回首次结果。
+
+### 3.2 停用守卫与引用
+
+- 停用前检查四类进行中引用（入库/出库/盘点等）；存在引用返回 422，`data.references` 带单号（`master-data/references.ts`）。
+- 停用不隐藏已有库存余额（`docs/MASTER_DATA_SPEC.md` 约定）。
+
+### 3.3 单据快照
+
+- 入库：`supplier_name_snapshot`、`warehouse_name_snapshot`、联系人/电话/地址、商品名/型号/包装类型；`snapshot_origin='created'`、`snapshot_captured_at`。
+- 出库：客户名、仓库名、联系人、商品、车辆使用；部分字段在建单时捕获。
+- 缺失快照统一显示「历史未记录」（`contracts/snapshots.ts`）。
+
+### 3.4 条码目录上传与发布
+
+1. `uploadCatalog`：按编码解析 txt → 字节 SHA + 内容 SHA（`catalog/hash.ts`）。
+2. 若内容与已有非 staging 版本一致且未指定重建 → 返回「与第 N 版内容一致」，默认不建版。
+3. 否则以当前 head 为基线生成候选：计算 diff（新增/消失/重量变更）→ 写 `catalog_versions(status='validated')` 与 `catalog_entries` → 审计。
+4. 发布：全局锁 + 幂等；校验候选状态、`baseRevision`、`contentSha256`、条数、门禁（`CATALOG_PUBLISH_ENABLED`）→ 新版 `status='published'`，`catalog_head.active_version_id` 指向新版、`revision+1`；旧版本保留但不再是 head。
+5. 候选放弃/重建：`abandon`/`rebuild`，保留历史证据。
+
+### 3.5 PDA 同步与交接
+
+- 清单：`manifest` 给当前版本与校验信息；`entries` 分页（`afterBarcode` + limit ≤1000）。
+- 设备下载后按条数/唯一条码/SHA 校验，Room 事务整体切换；断网保留旧版继续扫。
+- 交接：设备发起 `handoff`（绑定 `X-Device-Id`，记录 previous session hashes）→ 上传原 UUID/正文/版本上下文 → Web 绑定原单 ERP 行 → 关联客户端 → 确认收妥；计数不清零，旧请求再次出现会重新阻断。
+
+## 4. 数据流与表
+
+| 表 | 用途 | 关键点 |
+|---|---|---|
+| `master_products` | 商品 | `inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
+| `master_product_categories` | 商品分类 | 编码手工 |
+| `master_warehouses` / `master_customers` / `master_suppliers` | 仓库/客户/供应商 | 系统编码、`legacy_code`、启停 |
+| `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
+| `party_contacts` / `party_contact_defaults` | 往来联系人 | 每个归属唯一默认 |
+| `master_code_counters` | 编码计数器 | 前缀 + 当前序号；不回收 |
+| `catalog_versions` / `catalog_entries` / `catalog_head` | 目录版本 | 整版快照；`status`（staging/validated/abandoned…）；内容 SHA |
+| `catalog_client_activity` | 客户端活动水位 | 交接确认依据 |
+| `pda_handoffs` / `pda_handoff_records` / `pda_handoff_clients` | 交接 | 设备绑定、原记录、客户端关联 |
+| `scan_catalog_v1_archive` | 旧 v1 目录 | 只读兼容 |
+
+## 5. 依赖
+
+- 上游：无（基础资料是最底层）；搜索文本由迁移 022 与 `search-text-*.ts` 维护（商品/客户/供应商支持拼音）。
+- 下游：入库/出库/盘点读取主数据与快照；PDA 扫码读取目录与事实上下文；报表按主数据口径聚合。
+- 契约：`master-data.ts`、`party-contacts.ts`、`vehicles.ts`、`catalog*.ts`、`handoff.ts`、`scan-context.ts`。
+
+## 6. 关键不变量与易错点
+
+1. 条码目录**不是库存**：`sku-spec` 只属于目录用途；不能据此建立 ERP 商品映射或库存。
+2. 商品必须 `inventory_eligible=1` 且启用才能进入库存/单据；无资格商品只出现在目录诊断中。
+3. 系统编码不回收、不复用；容量用尽明确报错，不静默换规则。
+4. 目录版本不可变；发布只能向前，不能倒退发布或重复发布。
+5. 历史单据保留当时快照；主数据改名/停用不改历史显示。
+6. 交接不做「猜测式」补全：缺归属的事实必须人工确认，不能静默丢弃。
+
+## 7. 已知缺口 / 待确认
+
+- `CATALOG_PUBLISH_ENABLED` 默认关闭（`app.ts:33`），本地默认不能发布目录。
+- `docs/FULLSTACK_AUDIT.md` F07：未登录直达条码目录停在重试态（P2，Web 登录恢复路径不一致）。
+- 条码目录的查询/轨迹/候选放弃/差异导出增强仍属 UI-6 后续批次（`docs/README.md` 状态表）。
+- 打印条码/单据未实现。
+- 车辆与联系人的字段全集以 `contracts/vehicles.ts`、`party-contacts.ts` 为准，本文件未逐字段列出。

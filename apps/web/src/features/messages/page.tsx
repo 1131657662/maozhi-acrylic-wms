@@ -1,4 +1,4 @@
-import { Alert, Button, theme } from 'antd';
+import { Alert, Button, Typography, theme } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import { messageCopy as t } from '@wms/contracts';
 import { PageShell, Card } from '../../components/ui';
@@ -15,9 +15,12 @@ export function MessagesPage() {
       title={t.title}
       description={page.description}
       actions={
-        <Button type="primary" loading={page.reading} disabled={page.disableAll} onClick={page.readAll}>
-          {t.allRead}
-        </Button>
+        <>
+          <Typography.Text type="secondary">{t.allReadScope}</Typography.Text>
+          <Button type="primary" loading={page.reading} disabled={page.disableAll} onClick={page.readAll}>
+            {t.allRead}
+          </Button>
+        </>
       }
     >
       <Card>
@@ -25,13 +28,7 @@ export function MessagesPage() {
         {page.readError && (
           <Alert type="error" showIcon title={page.readError.message} style={{ marginBottom: token.margin }} />
         )}
-        <MessageResults
-          query={page.query}
-          page={page.filters.page}
-          busy={page.reading}
-          onPage={page.changePage}
-          onOpen={page.open}
-        />
+        <MessageResults query={page.query} page={page.filters.page} onPage={page.changePage} onOpen={page.open} />
       </Card>
     </PageShell>
   );

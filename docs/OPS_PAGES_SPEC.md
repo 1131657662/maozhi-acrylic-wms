@@ -33,7 +33,7 @@ notification_scan_state含key、last_run_at、last_status、detail，保存六�
 
 四接口均要求登录Web会话，写操作校验Origin并拒绝Bearer。GET /messages?type=&unread=&page=按created_at DESC、id DESC返回items/total/unreadCount/page/pageSize；unread=true仅read_at和resolved_at均为空。GET /messages/unread-count返回全局活动未读数。POST /messages/:id/read及/read-all幂等；不存在id返回404；全部已读覆盖全部活动未读。
 
-/messages提供类型筛选、未读筛选、分页和全部已读，点击先标已读再跳转。空态、加载、错误分开，标题使用16px线性图标，颜色/间距使用既有token。侧栏消息菜单Badge每60秒刷新，已读成功后立即更新共享计数；读取失败不得显示0。健康页增加消息扫描状态卡片。
+/messages 常显「消息类型」「阅读状态」与当前选项，type、unread、page 随 URL 恢复，修改筛选回第 1 页。活动未读标题加粗，全部已读旁说明覆盖全部活动未读。普通点击先跳转，再异步标读，写入失败在目标页提示。修饰键点击保留原生动作并异步标读。同一页面会话的标读操作顺序执行。空态、加载、错误分开，标题使用 16px 线性图标，颜色与间距沿用既有 token。角标每 60 秒刷新，成功标读后更新共享计数，读取失败显示未知。健康页保留消息扫描状态卡片。
 
 AF-067 验收分别准备空列表和一条合成消息。成功返回零条时显示「暂无消息」。列表请求失败后点击重试，须观察到新的列表请求；成功返回一条时，表格和该条消息均可见。
 

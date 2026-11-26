@@ -1,6 +1,7 @@
 export const messageCopy = {
   title: '消息中心',
   allRead: '全部已读',
+  allReadScope: '当前全部活动未读，不受筛选影响',
   allTypes: '全部类型',
   allMessages: '全部消息',
   onlyUnread: '仅未读',

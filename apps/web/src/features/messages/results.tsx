@@ -4,7 +4,7 @@ import { messageCopy as t } from '@wms/contracts';
 import { MessageTable } from './table';
 import type { useMessages } from './use-messages';
 
-type Props = Pick<ComponentProps<typeof MessageTable>, 'page' | 'busy' | 'onPage' | 'onOpen'> & {
+type Props = Pick<ComponentProps<typeof MessageTable>, 'page' | 'onPage' | 'onOpen'> & {
   query: ReturnType<typeof useMessages>;
 };
 export function MessageResults({ query, ...props }: Props) {
