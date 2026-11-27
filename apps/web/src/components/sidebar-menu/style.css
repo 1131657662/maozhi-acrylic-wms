@@ -17,16 +17,27 @@
 }
 
 .ant-pro-sider:not(.ant-pro-sider-collapsed) .ant-pro-sider-menu .ant-menu-submenu-title {
-  height: 24px;
-  line-height: 24px;
+  height: 22px;
+  line-height: 22px;
   margin-block: 2px;
+}
+
+/* WEB_UX_SPEC §1.1: 8px between groups (2px item + 4px group + 2px title), 4px from title to first item. */
+.ant-pro-sider:not(.ant-pro-sider-collapsed) .ant-pro-sider-menu .ant-menu-submenu + .ant-menu-submenu {
+  padding-top: 4px;
 }
 
 .ant-pro-sider:not(.ant-pro-sider-collapsed)
   .ant-pro-sider-menu
   .ant-menu-submenu-title
   .ant-pro-base-menu-inline-item-title {
-  height: 24px;
+  height: 22px;
+}
+
+/* The collapsed count must not be clipped by the 64px menu title box. */
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-item,
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-title-content {
+  overflow: visible;
 }
 
 .stocktake-menu-label {
@@ -43,7 +54,7 @@
 .stocktake-menu-collapsed-badge {
   position: absolute;
   top: -6px;
-  right: -10px;
+  right: -4px;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;

@@ -82,7 +82,9 @@ export function SidebarMenuHost({ collapsed, children }: { collapsed?: boolean; 
   const menu = child.props.menu ?? {};
   const menuProps = child.props.menuProps ?? {};
   const persistKeys = (keys: string[]) => {
-    if (identity) saveOpenKeys(identity, keys);
+    // A 64px sider flattens the groups and rc-menu reports an empty open-key list while collapsed;
+    // persisting that would erase the user's remembered groups on the next reload.
+    if (identity && !collapsed) saveOpenKeys(identity, keys);
   };
   return cloneElement(child, {
     // Remount once the login identity is known so its stored open state becomes the initial state.
