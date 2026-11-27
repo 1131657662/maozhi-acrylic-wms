@@ -10,7 +10,6 @@ test('账号菜单键盘、退出确认与同页锚点焦点', async ({ page, id
   await expect(items).toHaveText(['个人信息', '修改密码', '登录设备', '退出登录']);
   await page.keyboard.press('Escape');
   await expect(items).toHaveCount(0);
-  expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
   await expect(trigger).toBeFocused();
   await trigger.press('ArrowDown');
   await expect(items.first()).toBeFocused();
