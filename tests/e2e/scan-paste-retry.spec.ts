@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
 
-test('F04 二百条粘贴逐批展示，第二批响应失败后复用原键、原正文', async ({ page }) => {
+test('F11 二百条粘贴：校验两批、失败只重试该批；计入仍每批 100 条并复用原键', async ({ page }) => {
   test.setTimeout(120000);
   const result = await post(page, '/outbound', {
     warehouseCode: 'DEMO-WH',
@@ -13,22 +13,28 @@ test('F04 二百条粘贴逐批展示，第二批响应失败后复用原键、�
   expect(result.status()).toBe(200);
   const { id } = (await result.json()).data;
   const barcodes = Array.from({ length: 200 }, (_, index) => `PASTE-${String(index).padStart(6, '0')}`);
-  const requests: { key: string | undefined; body: string | null }[] = [];
-  await page.route(`**/outbound/${id}/scan-candidates?**`, (route) => {
-    const barcode = new URL(route.request().url()).searchParams.get('query');
+  const checks: string[] = [];
+  await page.route(`**/outbound/${id}/scan-candidates/check`, (route) => {
+    const body = route.request().postData() ?? '';
+    checks.push(body);
+    if (checks.length === 2) return route.fulfill({ status: 413, body: '' });
+    const sent: string[] = JSON.parse(body).barcodes;
     return route.fulfill({
       json: {
         code: 'OK',
         message: '成功',
         data: {
-          total: 1,
-          page: 1,
-          pageSize: 20,
-          items: [{ barcode, sourceSpec: null, weightGrams: 300000, status: 'available', attribution: 'catalog' }],
+          items: sent.map((barcode) => ({
+            barcode,
+            acceptable: true,
+            reasonCode: 'available',
+            reason: '有效',
+          })),
         },
       },
     });
   });
+  const requests: { key: string | undefined; body: string | null }[] = [];
   await page.route(`**/outbound/${id}/scan-records/batch`, async (route) => {
     const req = route.request();
     requests.push({ key: req.headers()['idempotency-key'], body: req.postData() });
@@ -44,6 +50,14 @@ test('F04 二百条粘贴逐批展示，第二批响应失败后复用原键、�
   await drawer.getByText('批量粘贴', { exact: true }).click();
   await drawer.getByLabel('每行一个条码', { exact: true }).fill(barcodes.join('\n'));
   await drawer.getByRole('button', { name: '检查并加入待录' }).click();
+  await expect(page.getByText('提交内容过大，请分批提交', { exact: true }).first()).toBeVisible();
+  expect(checks).toHaveLength(2);
+  expect(checks.map((body) => JSON.parse(body).barcodes.length)).toEqual([100, 100]);
+  await expect(drawer.getByRole('button', { name: '仅计入有效 100 条' })).toBeDisabled();
+  await drawer.getByRole('button', { name: '检查并加入待录' }).click();
+  await expect(drawer.getByRole('button', { name: '仅计入有效 200 条' })).toBeEnabled();
+  expect(checks).toHaveLength(3);
+  expect(checks[2]).toEqual(checks[1]);
   await drawer.getByRole('button', { name: '仅计入有效 200 条' }).click();
   await expect(page.getByText('提交内容过大，请分批提交', { exact: true }).first()).toBeVisible();
   await expect(drawer.getByText('已计入', { exact: true }).first()).toBeVisible();

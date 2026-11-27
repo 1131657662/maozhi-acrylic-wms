@@ -1,5 +1,12 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
-import { scanCandidatesSchema, scanSummarySchema, type ScanCandidateQuery } from '@wms/contracts';
+import {
+  scanCandidatesSchema,
+  scanCandidateCheckResultSchema,
+  scanSummarySchema,
+  type ScanCandidateCheckInput,
+  type ScanCandidateCheckResult,
+  type ScanCandidateQuery,
+} from '@wms/contracts';
 import { request } from '../../api/client';
 
 export function fetchCandidates(id: string, query: ScanCandidateQuery) {
@@ -7,6 +14,13 @@ export function fetchCandidates(id: string, query: ScanCandidateQuery) {
     `/outbound/${id}/scan-candidates?${new URLSearchParams({ ...query, page: String(query.page) })}`,
     scanCandidatesSchema,
   );
+}
+
+export function fetchCandidateCheck(id: string, input: ScanCandidateCheckInput): Promise<ScanCandidateCheckResult> {
+  return request(`/outbound/${id}/scan-candidates/check`, scanCandidateCheckResultSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }
 export const countingKeys = createQueryKeys('scan-counting', {
   summary: (id: string) => ({

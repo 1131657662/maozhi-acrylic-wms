@@ -1,3 +1,5 @@
+import { scanCheckReasonText } from '@wms/contracts';
+
 export const COUNTING_DRAWER_WIDTH = 720;
 export const COUNTING_TABLE_WIDTH = 660;
 export const text = {
@@ -28,15 +30,16 @@ export const text = {
   pasteLabel: '每行一个条码',
   inspect: '检查并加入待录',
   clear: '清空待录',
-  valid: '有效',
+  valid: scanCheckReasonText.available,
   duplicate: '重复',
   invalid: '无效',
   failed: '未计入',
   saved: '已计入',
+  checking: '检查中…',
   result: '结果',
-  missing: '目录无此条码或不属于当前商品',
-  repeated: '已录入或在待录清单中重复',
-  bad: '条码格式不正确',
+  missing: scanCheckReasonText.not_in_order,
+  repeated: scanCheckReasonText.already_recorded,
+  bad: scanCheckReasonText.bad_format,
   all: '全部来源',
   prefill: '带入实发',
   export: '导出扫码清单',
