@@ -37,6 +37,8 @@
 
 **2026-11-27 t3 复核修复（R1/R2/R4/R8/R9，仍只改文档）**：P1_1 补全 `apps/api/src` **44 文件** stock/stock_journal 读写清单（38 直接 SQL + 6 写入口；`baseline.ts` 为 C 类只核对；逐项 owner 来源与改法，取消「约 16/20 文件」估算）；down 改为可执行 D1–D10（先恢复 `inbound.supplier_code` → 再删默认货主 → 再改回表名并重建 FK），条件 2 用 `legacy_code IS NULL` 区分新建货主、条件 5a/5b 拒绝默认货主联系人，统一拒绝口径并登记接受差异；契约 8 文件影响写入 P1_1 §2.4（Web 20 / E2E 16 spec + 2 helper 由 t5 写 P1_2，不重复）；032 放宽 `outbound_orders.customer_name` NULL 并定义存量不改写/显示「未填写客户」；登记 P1-3 迁移 033 收紧与过渡守卫 **G0–G5（方案 A：P1-1/P1-2 新单只允许默认货主 422，P1-3 先上线 G1 再放开）**（`MULTI_OWNER_SPEC` §15.7、P1_1 §3.6/§7.9）；P1-4 去掉盘点过滤、盘点留 P5-2；`IMPLEMENTATION_PLAN` 增 P1-1..P1-5 批次行（状态「文档就绪、待实现」）。未授权实现。
 
+**2026-11-28 用户选 A：down 接受 `legacy_code` 内部标记差异（生效，文档口径）**：032 步骤 4a 把**迁移来源**货主（014 后新建、`legacy_code` 为空）的 `legacy_code` 回填为自身 `code`，作为迁移来源标记；该列只作内部标记，库存包/吨、单据、流水、金额、客户、日期、状态均不变，界面不展示、API/客户端不得写入。`migrateDown` 的 D1–D10 **不回退该列**，登记为 P1-1 down 的**第 4 项已接受差异**（前 3 项：`S` 计数器 +1、`customer_name` NULL→`''`、FK/索引物理名）；演练报告只写回填行数、不逐行，其余数据逐项一致。落点：`P1_1_OWNER_BASE_SPEC.md` §5.4/§5.2 要点/§7.7/§9.3、`MULTI_OWNER_SPEC` §14.8 与修订记录、`IMPLEMENTATION_PLAN` P1-1 行。旧条款不删，未授权实现。
+
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
 2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。表头吸顶为后续批：`codex/web-header-sticky` 未合并，48px 视口偏移暂不生效，当前表格只使用 antd 表格自身滚动吸顶。

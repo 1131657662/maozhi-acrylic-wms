@@ -187,7 +187,7 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 | `default_customer_code` | `VARCHAR(80) NULL` + FK→`master_customers(code)` | 出库客户默认值 |
 | `preferred_measure_mode` | `VARCHAR(16) NULL` + CHECK ∈ {`package_tonne`,`piece_weight`} | 只作新建行预选 |
 | `preferred_pick_mode` | `VARCHAR(16) NULL` + CHECK ∈ {`scan`,`manual`} | 只作界面默认焦点 |
-| `memo`、`legacy_code`、`search_text`、`source_del_flag`、`source_row_json`、`created_at`、`updated_at` | 沿用 | 存量数据不动；`legacy_code` 除"老 ERP 编码"外，032 起兼作**迁移来源标记**（步骤 4a 回填为 `code`），API/客户端不得写入或改写 |
+| `memo`、`legacy_code`、`search_text`、`source_del_flag`、`source_row_json`、`created_at`、`updated_at` | 沿用 | **业务字段存量数据不动**；唯一例外是 `legacy_code`：除"老 ERP 编码"外，032 起兼作**迁移来源标记**，步骤 4a 仅把为空的补成 `code`（用户 2026-11-28 选 A，见 §5.4 ④），API/客户端不得写入或改写；其余列不写 |
 | 约束 | `UNIQUE owner_default_guard_uq(default_owner_guard)`；`CHECK owner_default_active_chk(NOT(is_default=1 AND active=0))` | 默认货主不可停用 |
 
 - "默认货主不可删除"没有 DB 级 DELETE 守卫，由 API 只提供停用/编辑、不提供删除落实（P1-3/P1-2）。
@@ -519,7 +519,8 @@ ALTER TABLE party_contact_defaults
 2. **D4/D5/D6 都先摘 FK**：D4 摘 `inbound_owner_fk`；D5 摘 `party_contact_default_fk`；D6 摘 `contact_owner_ref_fk`，否则 D7 删除默认货主会被外键拒绝。
 3. `customer_name` 的 `NULL → ''` 是 031 结构（NOT NULL）的必要归一，属**已接受差异**，写入演练报告（§5.4）。
 4. 索引/约束物理名允许与原自动名不同（MySQL 自动命名），但表、列、主键列序、唯一键、FK 目标与 `ON DELETE` 行为必须与 031 一致。
-5. down 只在克隆库演练或"无新数据"的本地库执行；开发样本库已有新业务时按前向修复，不盲目回退（§14.11）。
+5. **D1–D10 不回退 `legacy_code`**：032 步骤 4a 写入的迁移标记保留，属 §5.4 ④ 已接受差异；报告只写回填行数，不逐行，也不在 down 里补 `UPDATE ... SET legacy_code=NULL`。
+6. down 只在克隆库演练或"无新数据"的本地库执行；开发样本库已有新业务时按前向修复，不盲目回退（§14.11）。
 
 ### 5.3 口径澄清三：§14.2 第 12 步「已存在 owner 联系人先拒绝」的落地
 
@@ -535,15 +536,16 @@ ALTER TABLE party_contact_defaults
 
 克隆库必须完整跑一次 `migrateDown` 032（§7.7）：
 
-1. 演练前记录 031 基线指纹（表/列/主键/唯一键/FK/行数与关键合计）；
-2. 应用 032 → 跑 §7.1–§7.6 → 回退 032；
-3. 逐项比对：结构与数据回到 031；**只允许以下差异**并在报告单列：
-   - `master_code_counters.S` 比迁移前 +1（§5.5）；
-   - `customer_name` 中迁移后产生的 `NULL` 被归一为 `''`（D3）；
-   - FK/索引物理名与 031 的自动名不同（行为一致）；
+1. 演练前记录 031 基线指纹（表/列/主键/唯一键/FK/行数与关键合计），并单独记录 `master_suppliers` 中 `legacy_code IS NULL` 的**迁移来源**供应商行数（即步骤 4a 将回填的行数）；
+2. 应用 032 → 跑 §7.1–§7.9 → 回退 032；
+3. 逐项比对：结构与数据回到 031；**只允许以下 4 项差异**，并在报告单列（不逐行打印）：
+   - **①** `master_code_counters.S` 比迁移前 +1（§5.5）；
+   - **②** `customer_name` 中迁移后产生的 `NULL` 被归一为 `''`（D3）；
+   - **③** FK/索引物理名与 031 的自动名不同（行为一致）；
+   - **④（用户 2026-11-28 选 A 接受）** 迁移来源供应商的 `legacy_code` 由 `NULL` 变为自身 `code`：032 步骤 4a 一次性写入、**down 的 D1–D10 不回退该列**。只影响内部迁移标记（`legacy_code` 本就承载老 ERP 编码/迁移来源，不展示、不参与业务），**库存包/吨、单据、流水、金额、客户、日期、状态均不变**；报告只写"回填行数 = N（迁移前 `legacy_code IS NULL` 的非默认货主行数）"，不逐行列出；重跑 up 因条件 `legacy_code IS NULL` 不再命中，不会二次改写。
 4. 拒绝条件验证（逐条，中文原因）：①新建一个 `legacy_code` 为空的非默认货主 → 条件 2 拒绝；②把一张单/一行库存挂非默认货主，或把 owner 写成 NULL → 条件 3 拒绝；③给默认货主建一个联系人/默认项 → 条件 5a/5b 拒绝；④清空一张入库单的 `legacy_supplier_code` → 条件 4 拒绝；
 5. **不接受**"迁移后新建、无业务数据的货主随 down 丢失"：条件 2 直接拒绝，必须先由用户决定删除该货主或前向修复，不得静默丢主数据；
-6. 任何一项差异超出上述清单即视为 down 不合格，停止并修脚本，不得带病合入。
+6. 任何一项差异超出上述 4 项清单即视为 down 不合格，停止并修脚本，不得带病合入。
 
 ### 5.5 口径澄清四：编号计数器不回退
 
@@ -728,12 +730,25 @@ SELECT COUNT(*) FROM party_contact_defaults d LEFT JOIN master_owners o ON o.cod
 ### 7.7 回滚演练（down 必须成功）
 
 1. **演练数据来源**：克隆库必须含 014 之后经 API 新建、`legacy_code` 为空的存量供应商至少 1 条（否则验证不到 032 up 步骤 4a 的回填；迁移前记录 `is_default=0 AND legacy_code IS NULL` 行数，032 后应为 0，见 §7.3），并含默认货主、无联系人/默认项；再准备一组"032 后新建货主 + 一张挂该货主的草稿单"用于拒绝用例；
-2. 克隆库应用 032 → 跑完 §7.1–§7.6 → 记录指纹；
+2. 克隆库应用 032 → 跑完 §7.1–§7.9 → 记录指纹；
 3. 按 §5.2 `D1–D10` 执行 `migrateDown`，顺序不得调整（**先 D4 恢复 `inbound.supplier_code=legacy_supplier_code`，再 D7 删默认货主，再 D9/D10 改回表名并重建 FK**）；
 4. 结构核对回 031：`master_suppliers` 存在、`inbound_receipts.supplier_code` NOT NULL + FK、`party_contacts.supplier_code` + 旧生成列/CHECK/UNIQUE/索引、`stock` 主键 `(warehouse_code,product_code,source_del_flag)`、`outbound_orders` 无货主列且 `customer_name` NOT NULL；
-5. 数据与迁移前指纹比对：只允许 §5.4 列出的三项差异（计数器 +1、`customer_name` NULL→`''`、FK/索引物理名）；其余逐项一致；
+5. 数据与迁移前指纹比对：**除 §5.4 四项已接受差异外逐项一致**（①计数器 +1；②`customer_name` NULL→`''`；③FK/索引物理名；④迁移来源供应商 `legacy_code` NULL→`code`）；校验 SQL：
+
+```sql
+-- ④-1 回填规模：N=迁移前记录 "is_default=0 AND legacy_code IS NULL" 的行数（本次被 4a 回填的数量）；
+--     M=迁移后 "legacy_code=code" 的行数（全部迁移来源，含 014 已回填者）。报告写 N 与 M，不逐行；N≤M。
+SELECT COUNT(*) AS legacy_equal_code FROM master_suppliers WHERE legacy_code=code;
+-- ④-2 业务表指纹不变（迁移前后各跑一次，逐项相等；示例为库存与服务单据）
+SELECT 'stock' k,COUNT(*) c,COALESCE(SUM(packages),0) pk,COALESCE(SUM(weight_tonnes),0) t FROM stock
+UNION ALL SELECT 'inbound',COUNT(*),0,0 FROM inbound_receipts
+UNION ALL SELECT 'outbound',COUNT(*),0,0 FROM outbound_orders
+UNION ALL SELECT 'journal',COUNT(*),0,0 FROM stock_journal;
+-- ④-3 legacy_code 只被步骤 4a 改写：值必须等于 code，不存在其它值
+SELECT COUNT(*) FROM master_suppliers WHERE legacy_code IS NOT NULL AND legacy_code<>code;
+```
 6. 拒绝条件验证（§5.1）：①新建 `legacy_code` 为空的非默认货主（或使用预置的"032 后新建货主"）→ 条件 2 拒绝；②把单据/库存挂非默认货主或 owner 写成 NULL → 条件 3 拒绝；③给默认货主建联系人/默认项 → 条件 5a/5b 拒绝；④清空 `legacy_supplier_code` → 条件 4 拒绝；
-7. 演练记录写 `P1_1_ACCEPTANCE.md`（实施批产出，本文件不代写），必须含 down 命令、exit code、结构与数据比对结果、步骤 4a 回填前后行数；**down 未成功即 P1-1 不合格，不得合入**。
+7. 演练记录写 `P1_1_ACCEPTANCE.md`（实施批产出，本文件不代写），必须含 down 命令、exit code、结构与数据比对结果、步骤 4a 回填前后行数（④）；**down 未成功或差异超出 4 项即 P1-1 不合格，不得合入**。
 
 ### 7.8 客户名称为空（R8）
 
@@ -767,9 +782,9 @@ WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 
 ## 8. 禁止项（032 交付红线）
 
-1. 不改任何单号、业务日期、状态、客户、商品、包数、吨数、`source_del_flag`、`source_id`、行号；只加货主与改名；
+1. 不改任何单号、业务日期、状态、客户、商品、包数、吨数、`source_del_flag`、`source_id`、行号；**只加货主与改名，唯一例外是步骤 4a 写 `legacy_code` 迁移标记**（补空、值为 `code`，只影响内部标记，业务字段仍不动；用户 2026-11-28 选 A，见 §5.4 ④）；
 2. 不删除任何历史行；不物理删除供应商→货主数据；不把默认货主当"临时脏数据"清理；
-3. 不改 `S` 前缀、不改编码格式、不重编存量编码；`legacy_code` 语义仍是老 ERP 编码，不得当货主关联列；
+3. 不改 `S` 前缀、不改编码格式、不重编存量编码；`legacy_code` 语义仍是老 ERP 编码 + 迁移来源标记，不得当货主关联列；除 032 步骤 4a 的一次性回填外，任何批次都不得改写 `legacy_code`；
 4. 不把 `master_products`/`product_batches`/`stock_buckets`/`outbound_pick_selections`/`pick_tasks`/`custom_field_*`/条码/盘点列塞进 032（§1.2）；
 5. 不迁移老 ERP 历史单据、不承接未完成单据；032 的"补默认货主"只作用于本系统存量；
 6. 不在 032 里做 Web/小程序/PDA 文案与界面，不删旧接口别名（P1-2 才加 owners、阶段 5 才删别名）；
@@ -805,7 +820,7 @@ WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 | 2 | `feat(api): adapt owner base` | 44 文件（§2.3）：A 类 13 个（032 合入即红的写链/种子/契约改名）必改，B 类 28 个保证「SQL 可执行 + owner 透传」（多货主盘点/过滤最迟 P1-3 G1/P1-4），C 类 3 个登记不改（含 baseline，P1-1 不改、027 基线重建时补 owner）；`db/migrate.ts`；**本笔同时实现 §3.6 G0 服务端限制**（P1-1/P1-2 新入库/出库只接受默认货主，422）；**REST 契约字段名本笔不变**，P1-2 才改契约与文案 | 1 |
 | 3 | `test(api,web): adapt owner base` | 单测夹具、种子与 `P1_2_OWNER_FILTER_SPEC.md` §8.1 的 E2E 影响表（16 spec + 2 helper，核心定位 13）适配；**补 §7.9 G0 负向用例**（非默认货主 422、默认货主成功）；不新增测试框架 | 2 |
 | 4 | `chore(scripts): 032 rehearsal & verify` | 迁移前后指纹 + §7 验收 SQL（含 §7.8 客户分布、§7.9 非默认库存=0）、克隆库 up/down 演练脚本（§5.2/§5.4） | 1 |
-| 5 | `docs(acceptance): P1_1_ACCEPTANCE` | 迁移/回填报告、down 演练记录、已接受差异（计数器 +1、NULL→''、FK/索引名）、§2.3 44 文件核对表、G0 负向用例结果 | 1–4 |
+| 5 | `docs(acceptance): P1_1_ACCEPTANCE` | 迁移/回填报告、down 演练记录、**§5.4 四项已接受差异**（计数器 +1、NULL→''、FK/索引名、迁移来源 `legacy_code` NULL→`code` 的行数）、§2.3 44 文件核对表、G0 负向用例结果 | 1–4 |
 
 > 为什么第 2 笔必须在本批：032 改名/改主键后 API 立即引用不存在的表或写入缺 owner 的行，构建、单测与库存写链都会红；把它算进 P1-1 是"可合入最小适配"，P1-2 仍负责契约、别名与文案。
 
@@ -820,7 +835,7 @@ WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 
 ### 9.3 验收门禁（全过才允许应用开发库）
 
-1. 克隆库（库名匹配 `maozhi_(dev|dev_sample|test_*|restore_*)`，独立临时库优先）up/down 各一次；down 按 §5.2 顺序**成功**并留下记录；§5.1 拒绝条件逐条验证（含默认货主联系人 5a/5b、`legacy_code` 空货主条件 2）；
+1. 克隆库（库名匹配 `maozhi_(dev|dev_sample|test_*|restore_*)`，独立临时库优先）up/down 各一次；down 按 §5.2 顺序**成功**并留下记录；**down 后仅允许 §5.4 四项已接受差异**（计数器 +1、`customer_name` NULL→`''`、FK/索引物理名、迁移来源 `legacy_code` NULL→`code`），并被 §7.7 的校验 SQL 与回填行数证明；§5.1 拒绝条件逐条验证（含默认货主联系人 5a/5b、`legacy_code` 空货主条件 2）；
 2. §7.1–§7.9 全部 0 或与期望一致；§7.2 指纹逐项相等；§7.8 存量客户三项计数不变；§7.9 非默认货主库存=0；`stock` 逐仓逐品差 0（含零余额/软删行）；
 3. `npm run test` 全绿、`npm run build` exit 0；涉及的 API/契约/Web 单测与相关 E2E 通过（文档批不跑，实施批必须跑）；**G0 负向用例（非默认货主 422）必须通过**；
 4. 44 文件核对表（§2.3）逐项签字：A 类改完、B 类 SQL 可执行且 owner 已透传、C 类有理由（baseline 为 C：P1-1 不改、只验证指纹不变，027 基线重建时补 owner）；不得用"全部货主"兜底写路径；
@@ -867,3 +882,4 @@ WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 - 2026-11-27（t4 修复，回应 t3 R1/R2/R4/R8/R9）：§2.3 改为 `apps/api/src` **43 文件全量清单**（39 直接 SQL + 4 写入口，逐项 owner 来源与改法，取消"约 16/20"）；§2.4 登记契约 8 文件逐项改法（Web 20/E2E 13 交 t5 写 P1_2）；§3.5/§6.3/§7.8 补 `customer_name` NULL 迁移与历史口径；§3.6 新增 G0–G5 过渡守卫（非默认货主库存 vs 盘点/报表）；§5 重写为可执行 down（D1–D10：先恢复 `inbound.supplier_code` → 再删默认货主 → 再改表名并重建 FK），统一 §5.1/§5.3 拒绝口径并新增 §5.4 演练与接受差异；§9.2.1 登记 033/P1-3 收紧；§9.3/§9.4/§10 更新门禁、go/no-go 与盘点过渡守卫。仍只改文档，未写代码/迁移。
 - 2026-11-27（t7 二次修复，回应 t6 复核）：§5.1 条件 2 改为「`is_default=0 AND legacy_code IS NULL` 才拒绝」以区分迁移来源与新建货主，条件 3 改为 `owner_code IS NULL OR owner_code<>默认货主`，新增 5a/5b 拒绝默认货主联系人/默认项并给中文原因，§5.3 改掉"全部可映射"表述；§3.6 采用**方案 A**：P1-1/P1-2 服务端只允许默认货主（422，新增 §7.9），P1-3 先上线 G1 再放开，§9.4 改为"go（有条件）"；§2.3 补入 `baseline.ts` 并按实际组成改写为 **44 = 38 直接 SQL + 6 写入口**（A13/B29/C2），删除重复的"2 个透传调用点"说明；§2.4 修正 `inbound.ts`（`supplierCode`/`supplierName`）与 `analysis.ts`（`tops.suppliers`，partner 另在报表 normalizer）两行；同步 MULTI_OWNER_SPEC §15.1/§15.7、IMPLEMENTATION_PLAN 与 P1_2 的契约归属/Q12 状态。仍只改文档，未写代码/迁移。
 - 2026-11-27（t9 三次修复，回应 t8 复核）：①**迁移标记可判定**——§2.2/§4.1 新增步骤 4a、§4.3 新增 `UPDATE master_owners SET legacy_code=code WHERE is_default=0 AND legacy_code IS NULL`（在插入默认货主前，覆盖 014 后新建、legacy_code 为空的存量供应商），§5.1 条件 2 说明同步、§7.3 增标记回填验收、§7.7 增演练数据来源与拒绝用例；②E2E 口径统一为 **16 spec + 2 helper（核心定位 13 见 P1_2 §8.1）**，§9.2 第 3 笔改引 P1_2 §8.1 影响表；③`baseline.ts` 改为 **C 类**（P1-1 不改、027 基线重建时补 owner），计数同步为 **A13/B28/C3**（§2.3/§9.2/§9.3/§9.4）；④P1_2 Q12 现状列改为「原 §15.1 P1-4 曾含盘点，已在 6a9fc8b 修订为不含盘点」、§2 盘点行改为「已修订（6a9fc8b，无待修项）」。仍只改文档，未写代码/迁移。
+- 2026-11-28（t11，用户选 A）：把 032 步骤 4a 的 `legacy_code` NULL→`code` 登记为 **§5.4 第 4 项已接受差异**——只影响内部迁移标记，库存/单据/流水/金额/客户/日期/状态不变；down 的 D1–D10 不回退该列，报告只写回填行数（不逐行）；§7.7 第 5 步改为「除 §5.4 四项外逐项一致」并补校验 SQL（回填行数、业务表指纹、`legacy_code=code` 一致性）；§9.3 门禁、§5.2 执行要点、§3.1/§8 #1/#3 例外说明、§9.2 验收记录清单同步；MULTI_OWNER_SPEC §14/§15、DECISION_LOG、IMPLEMENTATION_PLAN 同步该决定。仍只改文档，未写代码/迁移。
