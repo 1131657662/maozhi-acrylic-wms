@@ -210,6 +210,7 @@ E2E 执行口径：货主过滤批跑 `inbound*`、`outbound*`、`stock-*`、`re
 | Q8 | 条码目录 P1 阶段是否保持现状单目录 | `MULTI_OWNER_SPEC` §7.2 要求按货主 | P1 保持现状，P4-6 落地按货主 | 用户 |
 | Q9 | P1 是否就要改报表/盘点列结构（行号、计量模式、批次、等级、层） | 现无 | P1 只加货主列与筛选，列结构随 P3/P5 | 队长 |
 | Q10 | 本批范围外的专项规格（`STOCK_PAGE_SPEC`、`REPORTS_PAGE_SPEC`、`STOCKTAKE_SPEC`、`CATALOG_PAGE_SPEC`、`PDA_SCAN_SPEC`、`PRINT_SPEC`、`OUTBOUND_FACT_SPEC`、`CUTOVER_PLAN`）仍需按 `MULTI_OWNER_SPEC` §18 修订 | 本批合同未列入 | 另立文档批修订，避免本批范围外改动 | 队长 |
+| Q11 | 同名货主在列表/选择器如何区分：名称允许重复、编码唯一但界面不展示编码（`MASTER_DATA_SPEC` §「非默认货主与默认货主重名」） | 现有选择器只显示名称，重名时无法区分 | 候选与列表副标签用「默认联系人/默认客户 + 状态」，不回退编码；若仍不足，需用户决定是否允许人工区分后缀（如「XX（二号库）」） | 用户 |
 
 ## 12. 接口契约的界面消费口径（P1-2）
 
