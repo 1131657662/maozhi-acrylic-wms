@@ -5,7 +5,7 @@
 
 ## 1. 职责
 
-维护仓储业务依赖的基础资料（商品、分类、仓库、客户、供应商、车辆、往来联系人），提供系统编码、停用守卫和单据快照；同时维护**条码目录**（PDA 扫码实重来源，整版快照、版本化）与 PDA 离线队列交接。条码目录只服务扫码，不参与库存、单据或报表。
+维护仓储业务依赖的基础资料（商品、分类、仓库、客户、货主、车辆、往来联系人），提供系统编码、停用守卫和单据快照；同时维护**条码目录**（PDA 扫码实重来源，整版快照、版本化）与 PDA 离线队列交接。条码目录只服务扫码，不参与库存、单据或报表。货主自 032 起由原「供应商」档案原位改名而来（`master_owners`），是单用户内的货物/货权维度，不是登录或数据隔离主体。
 
 ## 2. 入口
 
@@ -15,14 +15,14 @@
 |---|---|---|
 | HTTP | `GET /api/v1/master/:catalog`（别名 `/master-data`） | 分页搜索；`q` 优先、`keyword` 兼容；`scope=inventory` 仅库存资格商品 |
 | HTTP | `GET /api/v1/master/:catalog/:code` | 按编码读取（含停用） |
-| HTTP | `POST /api/v1/master/:catalog` | 新建；客户/供应商/仓库禁止传编码，商品/分类手工编码 |
+| HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，商品/分类手工编码 |
 | HTTP | `PATCH /api/v1/master/:catalog/:code` | 更新/启停；停用检查四类进行中引用 |
 | HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
 | HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
 | Web 页面 | `apps/web/src/pages/master-data/index.tsx` | 六页签共用一路由 |
 | Web 交互 | `apps/web/src/features/master-data/*` | 表格、表单、搜索、快照提示 |
 
-`catalog` 取值：`products`、`categories`、`warehouses`、`customers`、`suppliers`（`contracts/master-data.ts:4`）。
+`catalog` 取值：`products`、`categories`、`warehouses`、`customers`、`owners`；`suppliers` 仅作一个兼容阶段的已废弃别名，写入与 `owners` 同表（`contracts/master-data.ts`）。
 
 ### 2.2 条码目录
 
@@ -52,10 +52,18 @@
 
 ### 3.1 主数据新建与编码
 
-- 生成类（客户/供应商/仓库）：事务内 `INSERT IGNORE master_code_counters(prefix,0)` → `SELECT ... FOR UPDATE` → 自增 → 按规则拼码 → 尝试插入，遇到已存在则继续下一个序号；用尽抛 `MASTER_CODE_EXHAUSTED`（`code-allocation.ts:11-31`）。
-- 规则（`contracts/numbering-policy.ts:4-8`）：客户 `C` + 5 位（容量 99,999）；供应商 `S` + 4 位（9,999）；仓库 `W` + 2 位（99）。
+- 生成类（客户/货主/仓库）：事务内 `INSERT IGNORE master_code_counters(prefix,0)` → `SELECT ... FOR UPDATE` → 自增 → 按规则拼码 → 尝试插入，遇到已存在则继续下一个序号；用尽抛 `MASTER_CODE_EXHAUSTED`（`code-allocation.ts:11-31`）。
+- 规则（`contracts/numbering-policy.ts`）：客户 `C` + 5 位（容量 99,999）；货主 `S` + 4 位（9,999）；仓库 `W` + 2 位（99）。
 - 手工类（商品/分类）：编码必填，正则 `^[a-zA-Z0-9_-]+$`，≤64 字符。
 - 幂等：可选 `Idempotency-Key`，同键同内容返回首次结果。
+
+### 3.1a 货主底座（迁移 032）
+
+- `master_suppliers` 改名为 `master_owners`：主键仍为 `code`（`S` + 4 位，内部标识、界面不展示），新增 `is_default`（生成列 + 唯一键保证至多一条）、`default_customer_code`、`preferred_measure_mode`、`preferred_pick_mode`。
+- 032 建一条默认货主（`S` 计数器 +1），把存量入库/出库/库存/流水 `owner_code` 回填为默认货主；入库原编码留在 `legacy_supplier_code`，名称快照改列 `owner_name_snapshot`。
+- 联系人：`party_type` 行值 `supplier`→`owner`，物理列 `supplier_code`→`owner_ref_code`，生成列 `owner_code=COALESCE(customer_code,owner_ref_code)` 重建。
+- 过渡 G0（`master-data/owners.ts`）：P1-1/P1-2 新建入库/出库只接受默认货主，其他货主返回 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`；P1-3 先上线盘点歧义守卫 G1 再放开。
+- 货主停用：默认货主不可停用（422 `DEFAULT_OWNER_REQUIRED`）；其他货主仍有库存时拒绝停用。
 
 ### 3.2 停用守卫与引用
 
@@ -64,7 +72,7 @@
 
 ### 3.3 单据快照
 
-- 入库：`supplier_name_snapshot`、`warehouse_name_snapshot`、联系人/电话/地址、商品名/型号/包装类型；`snapshot_origin='created'`、`snapshot_captured_at`。
+- 入库：`owner_name_snapshot`、`warehouse_name_snapshot`、联系人/电话/地址、商品名/型号/包装类型；`snapshot_origin='created'`、`snapshot_captured_at`。
 - 出库：客户名、仓库名、联系人、商品、车辆使用；部分字段在建单时捕获。
 - 缺失快照统一显示「历史未记录」（`contracts/snapshots.ts`）。
 
@@ -88,7 +96,7 @@
 |---|---|---|
 | `master_products` | 商品 | `inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
 | `master_product_categories` | 商品分类 | 编码手工 |
-| `master_warehouses` / `master_customers` / `master_suppliers` | 仓库/客户/供应商 | 系统编码、`legacy_code`、启停 |
+| `master_warehouses` / `master_customers` / `master_owners` | 仓库/客户/货主 | 系统编码、`legacy_code`、启停；货主另有 `is_default` 与默认属性 |
 | `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
 | `party_contacts` / `party_contact_defaults` | 往来联系人 | 每个归属唯一默认 |
 | `master_code_counters` | 编码计数器 | 前缀 + 当前序号；不回收 |
@@ -99,7 +107,7 @@
 
 ## 5. 依赖
 
-- 上游：无（基础资料是最底层）；搜索文本由迁移 022 与 `search-text-*.ts` 维护（商品/客户/供应商支持拼音）。
+- 上游：无（基础资料是最底层）；搜索文本由迁移 022 与 `search-text-*.ts` 维护（商品/客户/货主支持拼音）。
 - 下游：入库/出库/盘点读取主数据与快照；PDA 扫码读取目录与事实上下文；报表按主数据口径聚合。
 - 契约：`master-data.ts`、`party-contacts.ts`、`vehicles.ts`、`catalog*.ts`、`handoff.ts`、`scan-context.ts`。
 

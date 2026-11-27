@@ -27,7 +27,7 @@
 | 盘点 | 录入实盘 / 盲盘揭示 | `PUT /stocktakes/:id/lines/:product`、`POST /stocktakes/:id/reveal` | `save-reading.ts`、`reveal.ts` | [inventory.md](inventory.md) |
 | 盘点 | 差异预览 / 回写 / 作废 / 导出 | `GET /stocktakes/:id/preview`、`POST .../post`、`POST .../void`、`GET .../export` | `preview.ts`、`post.ts`、`void.ts`、`export.ts` | [inventory.md](inventory.md) |
 | 盘点 | 盘盈发现行 | `POST/PATCH/DELETE /stocktakes/:id/discoveries` | `features/stocktake/discovery-*.ts` | [inventory.md](inventory.md) |
-| 主数据 | 商品/分类/仓库/客户/供应商 | `GET/POST /master/{catalog}`、`PATCH /master/{catalog}/{code}` | `features/master-data/*` | [master-data.md](master-data.md) |
+| 主数据 | 商品/分类/仓库/客户/货主 | `GET/POST /master/{catalog}`、`PATCH /master/{catalog}/{code}` | `features/master-data/*` | [master-data.md](master-data.md) |
 | 主数据 | 系统编码（C/S/W 前缀） | 随新建接口生成 | `features/master-data/code-allocation.ts` | [master-data.md](master-data.md) |
 | 主数据 | 往来联系人 / 车辆 | `/master/contacts*`、`/master/vehicles*` | `contacts-*.ts`、`vehicles.ts` | [master-data.md](master-data.md) |
 | 条码目录 | 上传候选、差异、发布、放弃、重建 | `/catalog/*` | `features/catalog/*` | [master-data.md](master-data.md) |
