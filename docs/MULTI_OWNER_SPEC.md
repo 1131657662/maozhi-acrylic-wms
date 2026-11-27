@@ -648,7 +648,7 @@
 | 仓库 | `warehouse_code` | FK | 是 | 核心 | 不变 |
 | 业务日期 | `business_date` | DATE | 是 | 核心 | 不变 |
 | 单据类型 | `bill_type` | VARCHAR | 是 | 核心 | 销售出库/样品出库/其他；退货/调拨/借出保留禁用 |
-| 拣货通道 | `pick_channel` | ENUM | 是 | 核心 | `paper` / `pda`；建单二选一，互斥；§8.1 |
+| 拣货通道 | `pick_channel` | ENUM | 新单必填；历史可空（NULL 显示历史未记录） | 核心 | `paper` / `pda`；建单二选一，互斥；历史 NULL 不得猜测回填；§8.1/§14.3.1 |
 | 车号/柜号/封号 | `vehicle_no`、`container_no`、`seal_no` | VARCHAR | 否 | 核心 | 封号新增 |
 | 收货人/电话/地址 | `ship_to_name`、`ship_to_phone`、`ship_to_address` | VARCHAR | 否 | 核心 | 沿用/补全；从客户收货档案带出 |
 | 承运商/司机/电话 | `carrier_name`、`driver_name`、`driver_phone` | VARCHAR | 否 | 核心 | 新增；不建承运商主数据 |
