@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Dropdown, Tooltip } from 'antd';
 import { DownOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from '@umijs/max';
@@ -9,6 +9,7 @@ import { componentSize } from '../../theme/design-tokens';
 import { identityCopy as t } from './copy';
 import { identityKeys } from './queries';
 import { useConfirmedLogout } from './logout';
+import './account-menu.css';
 
 const items = [
   { key: '/me', label: t.personalInfo },
@@ -22,11 +23,22 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false);
   const [showName, setShowName] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const closedFromKeyboard = useRef(false);
+  const openRef = useRef(false);
   const navigate = useNavigate();
   const session = useSession();
   const profile = useQuery({ ...identityKeys.profile, enabled: Boolean(session.data), retry: false });
   const logout = useConfirmedLogout();
   const name = profile.data?.displayName || profile.data?.username || session.data?.username;
+  // 浮层打开时监听 Escape：焦点可能还停在触发器上（autoFocus 过渡帧未完成），不能只依赖菜单内事件。
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closedFromKeyboard.current = true;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open]);
   return (
     <>
       <Dropdown
@@ -35,15 +47,23 @@ export function AccountMenu() {
         autoFocus
         destroyOnHidden
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          openRef.current = next;
+          setOpen(next);
+          if (next) {
+            closedFromKeyboard.current = false;
+            return;
+          }
+          if (!closedFromKeyboard.current) return;
+          closedFromKeyboard.current = false;
+          // 关闭动画期间 rc-dropdown 的 autoFocus 过渡帧可能把焦点留在已关闭的浮层上；
+          // 等浮层卸载后再回焦触发器（期间若重新打开则放弃）。
+          window.setTimeout(() => {
+            if (!openRef.current) trigger.current?.focus();
+          }, 250);
+        }}
         menu={{
           items,
-          onKeyDownCapture: (event) => {
-            if (event.key !== 'Escape') return;
-            event.stopPropagation();
-            setOpen(false);
-            trigger.current?.focus();
-          },
           onClick: ({ key }) => {
             setOpen(false);
             if (key === 'logout') logout.confirm();
@@ -54,6 +74,7 @@ export function AccountMenu() {
         <Button
           ref={trigger}
           type="text"
+          className="account-menu-trigger"
           style={{ maxWidth: componentSize.identityName }}
           icon={<UserOutlined />}
           aria-haspopup="menu"
@@ -71,7 +92,7 @@ export function AccountMenu() {
           }}
         >
           <Tooltip title={name || t.title} trigger={[]} placement="bottomRight" open={showName && !open}>
-            <span className="content-user-name">{name || t.title}</span>
+            <span className="account-menu-name">{name || t.title}</span>
           </Tooltip>
           <DownOutlined aria-hidden />
         </Button>

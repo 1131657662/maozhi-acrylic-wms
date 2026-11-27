@@ -120,7 +120,7 @@ test('1280 布局、空态和退出登录', async ({ page }) => {
   await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-  await page.locator('.content-header button[aria-haspopup="menu"]').click();
+  await page.locator('.ant-pro-layout-header button[aria-haspopup="menu"]').click();
   await page.getByRole('menuitem', { name: '退出登录' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '退出登录' }).click();
   await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();

@@ -15,7 +15,8 @@ test.beforeAll(async () => {
 
 const trail = (page: Page) => page.getByRole('navigation', { name: '面包屑' });
 const side = (page: Page) => page.locator('aside.ant-layout-sider');
-const evidence = '.local/evidence/app-header-detail-fixes/';
+const header = (page: Page) => page.locator('.ant-pro-layout-header');
+const evidence = '.local/evidence/web-shell-mix/app-header/';
 const routes = [
   ['/', '工作台', ''],
   ['/inbound', '入库记录', '工作台'],
@@ -24,42 +25,82 @@ const routes = [
   ['/outbound/WL-O000001', '出库详情', '出库列表'],
 ] as const;
 
-async function assertEdges(page: Page, sidebar: number) {
-  const header = page.locator('.content-header');
-  const heading = page.getByRole('heading', { level: 1 }).first();
-  await expect(heading).toBeVisible();
-  await expect.poll(async () => (await header.boundingBox())?.x).toBe(sidebar);
-  const box = (await header.boundingBox())!;
+async function assertHeader(page: Page, sidebar: number) {
+  const bar = header(page);
+  await expect(bar).toHaveCount(1);
+  await expect(page.locator('.content-header')).toHaveCount(0);
+  const box = (await bar.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(box.y).toBe(0);
   expect(box.height).toBe(48);
+  expect(box.width).toBe(page.viewportSize()!.width);
+  await expect(bar).toHaveCSS('position', 'fixed');
+  await expect(side(page)).toHaveCSS('width', `${sidebar}px`);
+  await expect.poll(async () => Math.round((await page.locator('.content-page').boundingBox())!.x)).toBe(sidebar);
+  const sider = (await side(page).boundingBox())!;
+  expect(Math.round(sider.width)).toBe(sidebar);
+  expect(sider.y).toBe(48);
+  const mark = (await bar.locator('.pro-brand-mark').boundingBox())!;
+  expect(Math.abs(mark.x - 24)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mark.y + mark.height / 2 - 24)).toBeLessThanOrEqual(1);
   const first = trail(page).locator(':scope > :first-child');
-  const sidebarRight = await side(page).evaluate((el) => el.getBoundingClientRect().right);
+  await expect(first).toBeVisible();
   const textLeft = await first.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return range.getBoundingClientRect().left;
   });
-  expect(Math.abs(textLeft - (sidebarRight + 24))).toBeLessThanOrEqual(1);
-  const actions = (await header.locator('.content-header-actions').boundingBox())!;
-  const crumb = (await trail(page).boundingBox())!;
-  expect(crumb.x + crumb.width).toBeLessThan(actions.x);
-  expect(Math.abs(crumb.y + crumb.height / 2 - (actions.y + actions.height / 2))).toBeLessThan(1);
-  expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(textLeft).toBeGreaterThan(mark.x + mark.width);
+  const actions = (await bar.locator('.ant-pro-global-header-header-actions').boundingBox())!;
+  expect(actions.x + actions.width).toBeLessThanOrEqual(box.width - 24 + 1);
+  const firstBox = (await first.boundingBox())!;
+  expect(firstBox.x + firstBox.width).toBeLessThan(actions.x);
+  expect(Math.abs(firstBox.y + firstBox.height / 2 - (actions.y + actions.height / 2))).toBeLessThan(1);
+  expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const content = (await page.locator('.content-page').boundingBox())!;
+  expect(Math.round(content.x)).toBe(sidebar);
+  expect(Math.round(content.y)).toBe(48);
   return textLeft;
 }
 
+test('mix 壳：唯一官方 header 含 Logo、无自定义顶栏、滚动吸顶', async ({ page }) => {
+  await page.goto('/inbound');
+  const bar = header(page);
+  await expect(bar).toHaveCount(1);
+  await expect(page.locator('.content-header')).toHaveCount(0);
+  await expect(page.locator('.content-header-actions')).toHaveCount(0);
+  await expect(bar.locator('.pro-brand')).toBeVisible();
+  await expect(bar.locator('.pro-brand-mark')).toBeVisible();
+  await expect(page.getByRole('link', { name: '茂智腈纶仓' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: /消息中心/ })).toBeVisible();
+  await expect(bar.locator('button[aria-haspopup="menu"]')).toBeVisible();
+  const before = (await bar.boundingBox())!;
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect((await bar.boundingBox())!.y).toBe(0);
+  expect(before.height).toBe(48);
+});
+
 for (const width of [1920, 2560]) {
-  test('宽屏入库详情居中，面包屑固定在侧栏右侧 ' + width, async ({ page }) => {
+  test('宽屏入库详情居中，官方 header 与侧栏从顶栏下方开始 ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 1080 });
     await page.goto('/inbound');
     const toggle = side(page).locator('[class*="sider-collapsed-button"]');
-    const listExpanded = await assertEdges(page, 208);
+    const listExpanded = await assertHeader(page, 208);
+    const logoExpanded = (await header(page).locator('.pro-brand-mark').boundingBox())!;
     await toggle.click();
-    const listCollapsed = await assertEdges(page, 64);
+    const listCollapsed = await assertHeader(page, 64);
+    const logoCollapsed = (await header(page).locator('.pro-brand-mark').boundingBox())!;
+    expect(logoCollapsed).toEqual(logoExpanded);
     await toggle.click();
     await page.goto('/inbound/WL-R000001');
-    for (const [sidebar, listX] of [[208, listExpanded], [64, listCollapsed]]) {
+    for (const [sidebar, listX] of [
+      [208, listExpanded],
+      [64, listCollapsed],
+    ]) {
       if (sidebar === 64) await toggle.click();
-      expect(await assertEdges(page, sidebar)).toBe(listX);
+      expect(await assertHeader(page, sidebar)).toBe(listX);
       const body = await page.locator('.receipt-object').boundingBox();
       expect(body?.width).toBe(1400);
       expect(body?.x).toBe((width + sidebar - 1400) / 2);
@@ -68,7 +109,7 @@ for (const width of [1920, 2560]) {
 }
 
 for (const width of [1280, 1440]) {
-  test('顶栏五页对齐、当前页语义及长显示名 ' + width, async ({ page }) => {
+  test('官方 header 五页对齐、当前页语义及长显示名 ' + width, async ({ page }) => {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: width === 1280 ? 800 : 960 });
     const longName = '仓储业务验证账号'.repeat(10);
@@ -90,13 +131,13 @@ for (const width of [1280, 1440]) {
         await nav.getByRole('link', { name: parent }).focus();
         await expect(nav.getByRole('link')).toBeFocused();
       }
-      const account = page.getByRole('button', { name: longName });
+      const account = header(page).getByRole('button', { name: longName });
       await expect(account).toBeVisible();
       expect((await account.boundingBox())!.width).toBeLessThanOrEqual(160);
       await account.hover();
       await expect(page.getByRole('tooltip', { name: longName })).toBeVisible();
       await page.mouse.move(0, 0);
-      expect(await page.locator('.content-user-name').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      expect(await page.locator('.account-menu-name').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
       await expect(nav.locator('[aria-current]')).toHaveCSS('white-space', 'nowrap');
       await expect(nav.locator('[aria-current]')).toHaveCSS('text-overflow', 'ellipsis');
       await expect(side(page).getByText('本地验证环境')).toBeVisible();
@@ -110,19 +151,18 @@ for (const width of [1280, 1440]) {
         await expect(page.getByRole('tooltip', { name: '返回' + parent })).toBeVisible();
       }
       const toggle = side(page).locator('[class*="sider-collapsed-button"]');
-      await assertEdges(page, 208);
+      await assertHeader(page, 208);
+      const logoExpanded = (await header(page).locator('.pro-brand-mark').boundingBox())!;
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'expanded');
       await page.screenshot({ path: evidence + current + '-' + width + '.png', animations: 'disabled' });
       await toggle.click();
-      await assertEdges(page, 64);
+      await assertHeader(page, 64);
+      expect((await header(page).locator('.pro-brand-mark').boundingBox())!).toEqual(logoExpanded);
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'collapsed');
       const inboundLink = side(page).getByRole('link', { name: '入库记录', exact: true });
       await expect(inboundLink.locator('..')).toHaveCSS('opacity', '1');
       const stocktakeLink = side(page).getByRole('link', { name: '库存盘点', exact: true });
       await expect(stocktakeLink.locator('svg')).toBeVisible();
-      const logo = (await side(page).locator('.pro-brand-mark').boundingBox())!;
-      expect(logo.x).toBeGreaterThanOrEqual(0);
-      expect(logo.x + logo.width).toBeLessThanOrEqual(64);
       if (path === '/inbound')
         await page.screenshot({ path: evidence + 'collapsed-' + width + '.png', animations: 'disabled' });
       await toggle.click();

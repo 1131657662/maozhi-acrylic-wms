@@ -1,5 +1,13 @@
 # 四端重建 / 第一里程碑
 
+## Web 壳改用 ProLayout 官方 mix header（验收完成，待用户确认合并）
+
+起点 `master@2bcc60c`，分支 `codex/web-shell-mix`，提交 `ac48ff9`（规格与组件规则）、`e2f1018`（实现）、`f8bca2d`（E2E）、`c9a4fa2`（收回超范围 `.dsh`）、`7e3f473`（F1 账号菜单回焦）、`891ba2e`（F2–F4 官方开关与规格路径）。Web 壳改为 ProLayout 官方 mix header：Logo 用 `headerTitleRender` 进顶栏、面包屑 `headerContentRender`、铃铛 `actionsRender`、账号 `avatarProps`，`menuHeaderRender: false` 从源头关闭侧栏品牌；`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`，header 48px 由官方 token 固定；删除自定义 `ContentLayout` 顶栏，内容区仅保留 24px 内距与标题前缀。侧栏六组、15 项、折叠记忆与盘点角标保持 master 状态（菜单代码零改动）；27 条 path 与 master 全等同序，无 API/契约/迁移/小程序/PDA 改动。表头 48px 视口偏移依赖未合并的 `codex/web-header-sticky`（`5dc466f`/`f02abe2`），本批不生效、由本批取代，留后续批。
+
+验证：受影响 9 个 spec 31/31；账号菜单 `--repeat-each=20` 20/20；`npm run test` 706/706、`npm run build` exit 0；收口前用仓库启动器跑完整 `npm run test:e2e`（独立临时库、不复用预览）：主套件 361/361、目录套件 20/20、整体 exit 0（`.local/t5-full-e2e.log`）。t2 阶段完整主套件曾为 360/361，唯一失败 `list-ux-a-resize` 长任务 53ms>50ms 属性能抖动，单独重跑 4/4 通过，未写成一次全绿。1440×960 与 1280×800 截图、独立复验（t7 pass）与评审（t4 verdict=pass）见 [验收记录](SHELL_MIX_ACCEPTANCE.md)。
+
+**未合并、未推送，等待用户确认**；不声称已合并。
+
 ## Web 侧栏 IA 修订（已完成并合并推送）
 
 起点 `master@5ecdb3d`，分支 `codex/web-sidebar-ia`，提交 `e5bae77`（规格与决策）、`982f63f`（实现）、`74817e9`（E2E）、`c0d2c22`（复验修复）；已以 `--no-ff` 合并并推送 `master`（merge `23568eb`）。侧栏由 16 项平铺改为固定 6 组（总览/出入库作业/库存/报表分析/资料与配置/系统管理，共 15 项），分组可折叠并按登录身份记忆；「库存盘点」角标复用工作台待办聚合（>0 显示、0/读取失败隐藏），移除 `menuExtraRender` 顶部「进行中盘点」；消息中心退出侧栏，页头铃铛为唯一入口。只改菜单渲染：`config/routes.ts` 仅 `/messages` 加 `hideInMenu`，27 条 path 与 path⇒component 与 master 一致；不改 API、契约、迁移、库存写链、小程序/PDA。修复轮补 64px 折叠记忆、角标 overflow 与组间 8px 间距。验证：受影响 E2E 首轮 21/21、复验 9 文件 30/30、修复后 sidebar-ia + app-header 12/12；`npm run test` 706/706、`npm run build` exit 0；独立复验与评审 verdict=pass。1440×960 与 1280×800 截图见验收记录；未重跑全量主套件/目录套件，未做实体设备与生产验收。[验收记录](SIDEBAR_IA_ACCEPTANCE.md)

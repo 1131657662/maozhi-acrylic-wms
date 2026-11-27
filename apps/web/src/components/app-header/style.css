@@ -1,0 +1,47 @@
+/* Official ProLayout mix header: 48px, opaque surface, 1px divider, 24px inline padding (VISUAL_SPEC「内容区顶栏」). */
+.ant-pro-layout header.ant-layout-header.ant-pro-layout-header {
+  border-block-end: 1px solid var(--wms-color-border-secondary, #d8e0e5);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ant-pro-layout-header .ant-pro-global-header {
+  margin-inline: var(--wms-space-24, 24px);
+}
+
+.ant-pro-layout-header .ant-pro-global-header-logo {
+  margin-inline-end: var(--wms-space-16, 16px);
+}
+
+/* Keep the official avatar slot flush with the 24px header padding. */
+.ant-pro-layout-header .ant-pro-global-header-header-actions-avatar {
+  padding-inline-end: 0;
+}
+
+.app-header-breadcrumbs {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--wms-space-8, 8px);
+  font-size: var(--wms-font-size-body, 14px);
+  color: var(--wms-color-text, #202c36);
+  white-space: nowrap;
+}
+
+.app-header-breadcrumbs > :is(a, [aria-current]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-header-breadcrumbs > [aria-hidden] {
+  color: var(--wms-color-text-secondary, #52616d);
+}
+
+.app-header-message {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--wms-space-4, 4px);
+  font-size: var(--wms-font-size-card-title, 16px);
+  line-height: 1;
+  color: var(--wms-color-text-secondary, #52616d);
+}

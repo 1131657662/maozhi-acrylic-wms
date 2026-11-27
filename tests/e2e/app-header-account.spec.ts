@@ -3,7 +3,7 @@ import { loginIdentity, test } from './identity-fixture';
 
 test('账号菜单键盘、退出确认与同页锚点焦点', async ({ page, identityUser }) => {
   await loginIdentity(page, identityUser);
-  const header = page.locator('.content-header');
+  const header = page.locator('.ant-pro-layout-header');
   const trigger = header.getByRole('button', { name: identityUser });
   await trigger.press('Enter');
   const items = page.locator('.ant-dropdown').getByRole('menuitem');

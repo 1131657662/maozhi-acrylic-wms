@@ -6,28 +6,49 @@
 ## 1. 页面骨架
 
 ```
-┌ 侧栏 208px ┬ 内容区（padding 24） ─────────────┐
-│            │ 页头：标题 20px + 主操作           │
-│            │ 间距 16                          │
-│            │ 筛选/工具条                       │
-│            │ 间距 16                          │
-│            │ 卡片 / 表格 / 图表                │
-└────────────┴──────────────────────────────────┘
+┌ 顶栏 48px：Logo、面包屑 ················ 铃铛、账号 ┐
+├ 侧栏 208px ┬ 内容区（padding 24） ─────────────────┤
+│            │ 页头：标题 20px + 主操作               │
+│            │ 间距 16                                │
+│            │ 筛选/工具条                            │
+│            │ 间距 16                                │
+│            │ 卡片 / 表格 / 图表                     │
+└────────────┴────────────────────────────────────────┘
 ```
 
 - 侧栏宽 208px，折叠后 64px；
+- 顶栏横跨整行，侧栏从顶栏下方开始；
 
 ### 内容区顶栏
 
-顶栏铺满侧栏右侧的内容区，高 48px，白色容器底色、1px 底部分隔线，左右内距固定 24px。所有页面的面包屑首项文字左缘均为侧栏实际右缘 + 24px。208px 侧栏展开时为 232px，64px 侧栏折叠时为 88px。1280、1440、1920、2560 四档逐一检查，入库列表与详情的首项左缘差值为 0，相对目标误差 ≤1px。宽屏详情正文按 1400px 上限居中。标题行独立为图标和返回箭头留位。原「面包屑与标题文字对齐」已废弃，由「侧栏右缘 + 24px」取代。
+顶栏由 ProLayout 官方 header 渲染（`layout: 'mix'`，`splitMenus: false`），不再使用自定义 `ContentLayout` 顶栏；官方 header 横跨整行，侧栏从顶栏下方开始。顶栏高 48px（官方 header 高度 token），使用不透明容器底色（只用主题 token，不用半透明或毛玻璃）、1px 底部分隔线，左右内距固定 24px。顶栏左侧为 Logo 区（品牌标记 + 名称），其后是官方 header 内容槽位里的面包屑；右侧是官方 header 操作槽位里的铃铛与账号。吸顶由官方 header 承担（mix 布局默认 fixed header），页面内容在其下方滚动。表头吸顶为后续批（`codex/web-header-sticky` 未合并），48px 视口偏移暂不生效；当前表格只使用 antd 表格自身滚动吸顶。1280、1440、1920、2560 四档逐一检查：顶栏不横向溢出、不遮挡内容。宽屏详情正文按 1400px 上限居中。标题行独立为图标和返回箭头留位。旧「首项文字左缘 = 侧栏实际右缘 + 24px（232/88）」与「Logo 留在侧栏」的表述已废弃，由本段取代。
 
-Logo 留在侧栏顶部，折叠时显示品牌标记。折叠菜单图标可见，盘点快捷入口用图标并保留状态提示。底部仅放 12px 次要色「本地验证环境」。
+Logo 只在顶栏，侧栏顶部不再放 Logo。折叠菜单图标可见，盘点快捷入口用图标并保留状态提示。底部仅放 12px 次要色「本地验证环境」。
 
 返回箭头的负边距仅作用于自身，右缘距单号左缘至少 8px。键盘聚焦可读提示，悬停 300ms 后向下显示，浮层避开单号和状态标签。账号触发器含图标、姓名及下拉箭头整体最大 160px，姓名单行截断，悬停和键盘聚焦展示全名。未读数用包裹铃铛的小号 Badge，偏移 [2,-2]，超过 99 显示 99+，零未读隐藏。加载与失败沿用未知状态。
 
 面包屑跟随路由。工作台单段，列表为「工作台 › 入库记录」或「工作台 › 出库列表」，详情为对应列表及「入库详情」或「出库详情」。首段链接可键盘聚焦，末段为 14px 主文字色并标记 `aria-current="page"`。顶栏右侧仅含消息与用户菜单。长显示名优先省略，面包屑超长单行省略，1280 展开及折叠均不换行。
 
 详情标题行开头使用 28×28 返回箭头，透明无边框，悬停浅底；悬停及键盘聚焦提示「返回入库记录」或「返回出库列表」。所有列表入口在打开详情时快照来源 URL。箭头与面包屑首段读取同一来源及筛选、页码、排序；直接访问详情返回对应默认列表。侧栏进入新列表并清空查询，个人列偏好继续生效。
+
+### 壳改造影响面与回归口径（2026-11-27）
+
+| 类别 | 文件 | 受影响点 | 回归口径 |
+|---|---|---|---|
+| 壳入口 | `apps/web/src/app.tsx` | `layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`、header 48px 高度 token、`childrenRender` 去掉自定义顶栏、面包屑/铃铛/账号接入官方 header 槽位；`menuHeaderRender: false` 关闭侧栏品牌，Logo 只由 `headerTitleRender` 渲染 | 路由、页面标题、侧栏六组与菜单行为不变 |
+| 布局配置 | `apps/web/config/config.ts` | 只保留 antd/layout 基础配置（locale/navTheme/colorPrimary）；mix、`splitMenus` 与 48px header token 归 `apps/web/src/app.tsx` | 只影响壳，不改接口契约、URL 与页面内容 |
+| 顶栏组件 | `apps/web/src/components/app-header/index.tsx` | 铃铛入口（`HeaderMessageLink`）供官方 `actionsRender`；原自定义 `ContentLayout` 顶栏删除 | 铃铛可访问名称、未读角标与消息入口不变 |
+| 面包屑 | `apps/web/src/components/app-header/breadcrumbs.tsx` | 保留路由来源与 `aria-current`，作为官方 `headerContentRender` 的内容 | 工作台/列表/详情面包屑与来源 URL 行为不变 |
+| 顶栏样式 | `apps/web/src/components/app-header/style.css` | 官方 header 的 48px 不透明底、1px 分隔线、左右 24px 与右侧账号槽位对齐；侧栏品牌由官方开关关闭，CSS 不再兜底隐藏 | 顶栏不横向溢出、账号右缘 = 视口宽 − 24px |
+| 内容区 | `apps/web/src/components/app-shell/index.tsx`、`style.css`、`design-token-variables.tsx` | 内容区 `.content-layout` 24px 内距、标题前缀、返回箭头规则；`:root` 设计变量供官方 header 使用 | 内容区 24px 内距、标题前缀与返回箭头误差 ≤1px 不变 |
+| 侧栏 | `apps/web/src/components/sidebar-menu/` | 六组数据、折叠记忆与角标保留；官方 `menuHeaderRender: false` 关闭侧栏品牌 | 六组名称/顺序、折叠保持、库存盘点角标与 208/64 宽度不变 |
+| 页头 E2E | `tests/e2e/app-header.spec.ts`、`app-header-account.spec.ts`、`header-control-states.spec.ts`、`header-detail-geometry.ts` | `.content-header`、`.content-header-actions`、`.content-user-name` 等定位改为官方 header 容器与槽位 | 48px 高度、五页面包屑语义、账号 ≤160px、未读角标位置、无横向溢出；1440/1280 展开与折叠 |
+| 消息 E2E | `tests/e2e/messages.spec.ts`、`messages-layout.spec.ts` | 页头铃铛定位 | 未读角标、60 秒轮询与点击先跳转语义不变 |
+| 侧栏 E2E | `tests/e2e/sidebar-ia.spec.ts`、`sidebar-table-layout.spec.ts` | 侧栏未读角标/宽度断言中的顶栏上下文 | 六组、208/64 宽度与无侧栏 Logo 不变 |
+| 其他 E2E | `tests/e2e/outbound.spec.ts`（`.content-header` 账号菜单定位）、`tests/e2e/not-found.spec.ts`（404 无面包屑） | 定位改为官方 header；404 仍不套管理壳 | 账号菜单与 404 无面包屑语义不变 |
+| 布局截图 | `.local/evidence/`（不进 Git） | 1440×960 与 1280×800；工作台、入库列表与详情、出库列表与详情五页；展开 208 与折叠 64 各一次 | 顶栏底边、侧栏起点、面包屑与账号/铃铛位置、表头自身滚动吸顶状态目视核对；截图不代替断言 |
+
+回归口径：先跑上表专项（app-header、messages、sidebar、outbound、not-found 相关文件），`npm run build` 通过后、合并前跑完整主套件；只更新顶栏定位与槽位断言，不改业务断言、夹具与用例语义。本规格提交只改文档，不产出截图、不改代码与测试。
 
 - B7c U01 按实际侧栏 DOM 外宽验收：在 1280×800、1440×960 展开、折叠、恢复分别为 208、64、208px。1280 下入库表头、表体和固定列对齐，库存合计与各列对齐，待发/可发不被遮挡；允许宽表内部滚动，页面无横向溢出。
 - 内容区左右留白 24px，上下 24px；
