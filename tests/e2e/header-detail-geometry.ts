@@ -42,7 +42,7 @@ export async function assertDetailGeometry(page: Page, parent: string, width: nu
   await equalColumns(page.locator('.object-facts dl').last(), 3);
   if (parent === '入库记录') {
     await expect(page.getByTestId('object-audit-timeline')).toContainText('暂无操作记录');
-    const crumb = await box(page.locator('.content-breadcrumbs > :first-child'));
+    const crumb = await box(page.locator('.app-header-breadcrumbs > :first-child'));
     console.log('HEADER_GEOMETRY', JSON.stringify({ width, state, crumbX: crumb.x, titleX: title.x, gap }));
     await page.screenshot({
       path: `.local/evidence/app-header-detail-fixes/detail-${width}-${state}.png`,

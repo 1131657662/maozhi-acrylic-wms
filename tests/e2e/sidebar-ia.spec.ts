@@ -81,7 +81,7 @@ test('消息中心不在侧栏，页头铃铛是唯一入口', async ({ page }) 
   await expect(page.getByTestId('active-stocktakes')).toHaveCount(0);
 
   await page
-    .locator('.content-header')
+    .locator('.ant-pro-layout-header')
     .getByRole('link', { name: /消息中心/ })
     .click();
   await expect(page).toHaveURL('/messages');
