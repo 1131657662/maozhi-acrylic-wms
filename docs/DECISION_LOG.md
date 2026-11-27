@@ -8,6 +8,33 @@
 
 被取代/兼容旧行（保留不删，状态已按 AGENTS「推翻旧决定」规则改写，落到哪注明取代条目）：§1「入库只录包数与总吨数」（C1）、§3「商品编码手工不可重编」（C15）、「客户/供应商/仓库编码」（C3）、「客户/供应商收货送货档案」（C30）、§4「退货入库/出库类型可用」（Q2/C13）、「退货类型保留为分类」（Q2/C13）、§9「期初库存五字段」（C14，部分取代；切换窗口/停写按 §14.11/Q22）、§10「小程序只读」（C5/Q15）；兼容补充：§2「盘点锁仓含分批发货每次确认」（Q9：整仓锁 + 同仓串行）、§2「取样条码级标记」（C13：按货主隔离、`sample_marks` 由 B5c 建表）。
 
+## 多货主 P1 文档就绪与 032 交付口径（生效，文档口径）
+
+2026-11-27 用户确认多货主规格后，P1 文档就绪批（分支 `codex/multi-owner-doc-ready`，只改文档）按 [MULTI_OWNER_SPEC §18](MULTI_OWNER_SPEC.md) 把红线与专项规格对齐，并把 P1-1 的迁移 032 写成可实施规格 [P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)；界面批另出 [P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)。**状态：文档口径生效；产品代码、接口、迁移、页面均未实现（最高仍 031，下一号 032 未启用），本条不授权代码实施。** 台账同步行如下（旧行不删，状态按 AGENTS「推翻旧决定」规则改写）：
+
+| # | 决定（2026-11-27 生效，按阶段落地） | 落点 |
+|---|---|---|
+| C1 | 入库按明细行二选一：按包/吨 或 按件重（逐件人工重量、100 克）；都不扫码、不用统一件重推算总重量。旧「入库只录包数和总吨数」**已废弃被取代** | `AGENTS.md` 红线、`DOMAIN_RULES` §1.2 |
+| C3/C30 | 供应商表改货主表；界面、纸单、导出、错误提示零「供应商」；货主编码 `S`+4 位为**内部标识、界面不展示**（客户/仓库仍名称+编码辅助）；联系人 `party_type=owner` | `AGENTS.md`、`DOMAIN_RULES` §1.3、`MASTER_DATA_SPEC` §5/§6/§10、`NUMBERING_SPEC` §1/§3 |
+| C4 | 批次/等级纳入首版（批次 = 货主+商品+批号，等级为批次属性）；序列号/件级/标签打印仍不做。旧「批次/序列号管理不做」**已修订** | `AGENTS.md`、`DOMAIN_RULES` §1.5/§8、`README` §4.1、`MASTER_DATA_SPEC` §2 |
+| C5 | 小程序由「只读」改为「只读查询 + 仅对纸单提交发货选择」，不确认、不扣库存。旧「小程序只读」**已废弃被取代**（只读查询部分保留） | `AGENTS.md`、`DOMAIN_RULES` §5.3、`README` §3 |
+| C17 | 字段配置放「基础资料」第 7 个页签（`/master-data?tab=custom-fields`，P2），侧栏六组 15 项不变、不建三级菜单 | `MASTER_DATA_SPEC` §1、`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`/`VISUAL_SPEC`/`UX_STANDARDS`（界面批） |
+| C23 | 件重精度 100 克（0.1kg），界面 kg 显示 1 位小数，沿用 `%100`/`DECIMAL(12,4)`/016/025 CHECK，不新增克列、不为精度新增迁移 | `UX_STANDARDS`（kg 位数，界面批）、`AGENTS.md`、`MULTI_OWNER_SPEC` §5.1 |
+| C25/C26/C27 | 纸单/PDA 建单二选一互斥；纸单单不进 PDA、PDA 单不打印纸单；通道只提交选择，**唯一实发 = Web 逐行/逐桶录入并确认**；小程序只辅助纸单 | `AGENTS.md` 红线、`DOMAIN_RULES` §1.4/§5.3、`WEB_UX_SPEC`/`PDA_SCAN_SPEC`/`PRINT_SPEC`（按阶段） |
+| C15 | 商品改为 UUID 身份 + `external_code` 可空可改别名；旧「商品编码手工不可重编」**已废弃被取代**（P2 落地） | `MASTER_DATA_SPEC` §2、`NUMBERING_SPEC` §5 |
+| C13 | `sample_marks` 当前不存在，B5c 建表时带 `owner_code`；本阶段不回填不造表 | `DOMAIN_RULES` §6.1、`MULTI_OWNER_SPEC` §7.7 |
+| C2/C14/C24 | 老 ERP 历史单据仍不迁移、不承接；期初库存增加默认货主维度；切换运行手册按 §14.11（2 小时停写、对账失败回滚、用户签收） | `DOMAIN_RULES` §12、`CUTOVER_PLAN`（P5） |
+
+**迁移 032 交付口径澄清（本规格登记，实施按此执行；如需变更须回到用户确认）**：
+
+1. `master_owners` 沿用原 `master_suppliers.code` 作主键列名（与客户/仓库一致，对应 §2.3 字段表）；§2.2/§14.1 的「`supplier_code` 改名 `owner_code`」指**引用表**（`inbound_receipts`、`party_contacts`）的物理列，不是货主表主键列。
+2. `stock` 的 `owner_code` 进入主键（`warehouse_code, owner_code, product_code, source_del_flag`），否则 P1-3 起新货主与默认货主同商品会撞行；`stock→stock_aggregate` 改名与 `product_id` 键仍按 §15 P3-1 实施。
+3. `outbound_orders.owner_code` 在 032 先可空 + 回填默认货主 + 外键；**NOT NULL 收紧放到 P1-3 迁移 033**（Web 提供货主选择、API 强制后再收紧）；过渡期 P1-1 最小适配写默认货主，P1-3 删除该回退（Q21 的「不预选」在界面层与 P1-3 之后成立）。
+4. 历史名称快照按单据类型区分：入库历史单 `owner_name_snapshot` 保留原供应商名称 + `legacy_supplier_code`；出库历史单原本无供应商字段，只回填迁移时默认货主名称作快照，界面不写「原供应商」。
+5. 032 的回退（down）**不回退 `master_code_counters` 的 S 计数器**（沿用「号码不复用」），回滚演练报告须把该 1 行列为已接受差异；重跑 up 会得到新编码的默认货主。
+
+范围与冻结：本条只改文档，不改代码/接口/契约/迁移/数据库/页面；`npm run test`、`npm run build` 与既有验收不因本文档批自动通过或作废。实施顺序按 §15 P1-1 → P1-5，032 规格见 `P1_1_OWNER_BASE_SPEC.md`。同步把 `MULTI_OWNER_SPEC` 的状态表述由「待合并」改为「已合并（master）、实现按 §15 分批」，业务条款一字未改。
+
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
 2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。表头吸顶为后续批：`codex/web-header-sticky` 未合并，48px 视口偏移暂不生效，当前表格只使用 antd 表格自身滚动吸顶。

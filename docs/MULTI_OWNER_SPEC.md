@@ -1,12 +1,12 @@
 # 多货主模式正式规格（MULTI_OWNER_SPEC）
 
-> 状态：**用户已确认（2026-11-27），待合并**。本文业务条款自用户确认起生效；产品代码、接口与数据库迁移尚未实现，实施按 §15 分批。
+> 状态：**用户已确认（2026-11-27），已合并（master）**。本文业务条款自用户确认起生效；产品代码、接口与数据库迁移尚未实现（最高仍 031，下一号 032 未启用），实施按 §15 分批。P1 文档就绪与 P1-1 迁移 032 规格见 `docs/P1_1_OWNER_BASE_SPEC.md`，P1-2 货主过滤规格见 `docs/P1_2_OWNER_FILTER_SPEC.md`。
 >
 > 来源：`.local/multi-owner-requirements.md`（2026-11-27 第 1–19 轮）、`.local/multi-owner-flow.md`（v0.3）、`AGENTS.md`、`docs/DOMAIN_RULES.md`、`docs/MASTER_DATA_SPEC.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/CUTOVER_PLAN.md`、`docs/UX_STANDARDS.md`、`docs/WEB_UX_SPEC.md`、`docs/DECISION_LOG.md` 与当前 `apps/api/migrations/001–031`、`apps/api/src/db/weight.ts`。
 >
 > 权威关系：本文已由用户 2026-11-27 确认；实施前按 §18 同步修订 `AGENTS.md`、`docs/DOMAIN_RULES.md`、`docs/README.md`、`docs/DECISION_LOG.md`、`docs/MASTER_DATA_SPEC.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PRINT_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/UX_STANDARDS.md`、`docs/PAGE_REDESIGN_SPEC.md`、`docs/VISUAL_SPEC.md` 等被 §18 点名的文件。未列出的旧规则继续有效。
 >
-> 本文件按用户 2026-11-27 指示新增，已在 `docs/README.md` 登记；2026-11-27 第三稿按 t4 六条残余与用户 17 项决定定稿，用户已确认，待合并分支。
+> 本文件按用户 2026-11-27 指示新增，已在 `docs/README.md` 登记；2026-11-27 第三稿按 t4 六条残余与用户 17 项决定定稿，用户已确认并已合并；P1 文档就绪批按 §18 同步了 `AGENTS.md`、`DOMAIN_RULES.md`、`MASTER_DATA_SPEC.md`、`NUMBERING_SPEC.md`、`README.md`、`DECISION_LOG.md`，旧的「待合并」状态表述不再生效（保留在修订记录作历史）。
 
 ## 0. 阅读约定
 
@@ -1253,3 +1253,4 @@
 - 2026-11-27：初版，汇总第 1–19 轮需求与 v0.3 流程，形成待确认正式规格。
 - 2026-11-27 第二稿：按 t2 复核 R1–R20 与用户五项决定修订——通道纸单/PDA 二选一互斥、独立拣货任务状态机、100g 精度、质量/生产属性全自定义、小程序有限写入；修正 Web 唯一实发与通道选择关系、联系人 012 迁移、默认货主遗留条码、编码规则、纸单多批次、切换运行手册、历史名称、字段配置入口、盘点串行、扫描上下文、sample_marks 依赖、行号回填、桶层可占、面板/图片、10 货主样本；新增 Q19–Q22 与 R1–R20 处理索引。
 - 2026-11-27 第三稿：按 t4 六条残余与用户 17 项决定定稿——§14.2 先改 `party_type` 行值再加 CHECK；新增列回填规则（`pick_channel` 历史可空、`measure_mode=package_tonne`、`inventory_layer=aggregate`）；统一 Web 回录 paper_task 选择与 Web 实发口径；精度表述改为「不为精度新增迁移」；测试库名改 `maozhi_test_<hex>`；`superseded` 仅手工换选；Q2/Q3/Q7/Q8/Q9/Q10/Q11/Q12/Q13/Q14/Q16/Q17/Q18/Q19/Q20/Q21/Q22 全部按建议关闭。规格状态改为「用户已确认（2026-11-27），待合并」。
+- 2026-11-27 P1 文档就绪批：按 §18 同步修订 `AGENTS.md` 红线、`DOMAIN_RULES.md`、`MASTER_DATA_SPEC.md`、`NUMBERING_SPEC.md`、`README.md`、`DECISION_LOG.md`，新增 [P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)（迁移 032 DDL/回填/回滚/验收）与 [P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)（P1-2 过滤与契约）；本文件状态由「待合并」改为「已合并（master）、实现按 §15 分批」，不改任何业务条款。代码、接口、迁移与页面均未实现。
