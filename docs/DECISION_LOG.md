@@ -1,5 +1,19 @@
 # 决策台账（DECISION_LOG）
 
+## Web 侧栏信息架构（生效）
+
+2026-11-27 用户确认侧栏 IA 修订，规格见 [WEB_UX_SPEC §1–1.4](WEB_UX_SPEC.md)（页面地图、六组、角标、消息入口、实现边界与验收口径）。侧栏固定六组、组名与组内顺序固定：总览（工作台、数据看板）／出入库作业（入库记录、出库列表）／库存（库存概览、库存盘点）／报表分析（出入库明细、月度汇总、周转率、库存库龄）／资料与配置（基础资料、条码目录、单据编号配置）／系统管理（操作记录、系统维护）。层级只到「组 → 项」；分组可折叠，默认全展开，展开状态按登录身份在浏览器本地记忆。组名只用文字（12px、辅助文字色、无图标），不作导航。
+
+「库存盘点」菜单项在存在进行中盘点时显示数量角标：> 0 显示纯数字，0、加载中、读取失败均不显示；计数沿用现有工作台待办聚合，不新增接口。移除侧栏顶部由 `menuExtraRender` 注入的「进行中盘点（N）」单项；工作台页内「进行中盘点」待办卡保留，点击「库存盘点」仍进 `/stocktakes` 默认列表。
+
+消息中心从侧栏移除，页头铃铛（`/messages`）为唯一入口，未读角标只在页头显示；`/messages` 路由、URL、页面、筛选、分页、轮询与面包屑「工作台 › 消息中心」不变，侧栏菜单渲染层不再附加消息未读角标。个人中心仍只从页头账号菜单进入。
+
+范围与冻结：只改菜单渲染（含 `/messages` 的 `hideInMenu` 与分组所需元数据），不新增或删除路由，不改 path、component、URL、权限、API 契约、库存写链、页面内容，不动小程序与 PDA。同步修正 [WEB_UX_SPEC §1](WEB_UX_SPEC.md) 页面地图的三处旧路径：`/outbound` 由「出库工作台」更正为「出库列表」，`/stocktake` → `/stocktakes`，`/settings/numbering` → `/system/document-numbering`。
+
+受影响 E2E 与回归口径见 WEB_UX_SPEC §1.4：`app-header-account.spec.ts`、`messages.spec.ts` 的侧栏未读角标断言改用页头 `header-unread-badge`；`app-header.spec.ts` 折叠态「进行中盘点」链接改为「库存盘点」菜单项；`stocktake.spec.ts` 的 `active-stocktakes` 直达详情改为菜单角标 + 进入列表；`stocktake-context.spec.ts`、`workbench-kpi-layout.spec.ts` 的工作台待办断言不变。实现批必须同步更新定位后跑相关专项与完整 E2E。
+
+取代的旧表述：WEB_UX_SPEC §1 原平铺菜单与「出库工作台」、`/stocktake`、`/settings/numbering` 旧路径；`menuExtraRender` 顶部「进行中盘点（N）」入口。F06 条中「侧栏『盘点进行中』直达详情、以 `/stocktakes?status=counting` 为返回来源」的侧栏入口部分不再生效，工作台待办来源规则继续。`STOCKTAKE_SPEC` §2 同一句的侧栏入口描述待实现批同步修订一行；历史行不删。
+
 ## UI 组件与外部库引入规则（生效）
 
 2026-11-27 用户确认，适用于 Web 视觉方案实施阶段。默认**不引入新的 UI 库、图表库或字体**，继续使用现有 antd 6.7、ProComponents、ECharts 6（已装）；颜色与间距只用 token。
