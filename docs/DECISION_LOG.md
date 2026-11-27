@@ -1,5 +1,11 @@
 # 决策台账（DECISION_LOG）
 
+## 多货主正式规格（待用户确认，未生效）
+
+2026-11-27 用户要求把多货主模式写成只读正式规格，供确认后再实现。产出 [MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md)，覆盖货主化（供应商表改货主表、界面不显示供应商）、货主内 SKU（名称+规格，UUID，编码可空）、批次/等级、计量模式按入库/出库行、聚合层与件重桶层并存、订单行锚点（行号+货主+商品 UUID+批次/等级）、条码按货主辅助（不产生库存、不做标签打印）、纸单/PDA/小程序/Web 只提交选择与 Web 唯一确认、差异待复核、出入库字段、7 类对象自定义字段、老数据补默认货主、五阶段约 30 批计划及 18 个未决问题。
+
+状态：**待用户确认，未生效**。本条不改变任何现有「生效」决定，不授权产品代码、接口、迁移或数据库变更（最高仍 031，下一号 032 未启用）。确认后本条改为生效，并按规格 §18 同步修订 `AGENTS.md` 红线、`DOMAIN_RULES`、`README` 与各专项规格；未决项按 §19 逐项落台账。规格确认前，现有规则（含入库只录包数/总吨数、供应商命名、批次不做、小程序只读、条码全局唯一）继续生效。
+
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
 2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。表头吸顶为后续批：`codex/web-header-sticky` 未合并，48px 视口偏移暂不生效，当前表格只使用 antd 表格自身滚动吸顶。

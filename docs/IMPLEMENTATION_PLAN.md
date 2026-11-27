@@ -1,5 +1,9 @@
 # 四端重建 / 第一里程碑
 
+## 多货主正式规格（2026-11-27，待用户确认）
+
+按用户 2026-11-27 指示，把多货主模式的货主化、SKU/批次、聚合/件重桶双层库存、订单行锚点、条码按货主、Web 唯一确认、自定义字段、老数据迁移与五阶段分批计划写成只读正式规格 [MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md)。本批只写文档：无产品代码、无迁移（最高仍 031，下一号 032 未启用）、无接口/契约/数据库/页面改动。规格覆盖 12 项指定内容，另列 18 个未决问题（§19），未确认前不实施；确认后按 §15 分五阶段约 30 批执行，开工前先按 §18 修订 `AGENTS.md` 红线、`DECISION_LOG`、`README` 与各专项规格。
+
 ## Web 壳改用 ProLayout 官方 mix header（已合并推送）
 
 起点 `master@2bcc60c`，分支 `codex/web-shell-mix`，提交 `ac48ff9`（规格与组件规则）、`e2f1018`（实现）、`f8bca2d`（E2E）、`c9a4fa2`（收回超范围 `.dsh`）、`7e3f473`（F1 账号菜单回焦）、`891ba2e`（F2–F4 官方开关与规格路径）。Web 壳改为 ProLayout 官方 mix header：Logo 用 `headerTitleRender` 进顶栏、面包屑 `headerContentRender`、铃铛 `actionsRender`、账号 `avatarProps`，`menuHeaderRender: false` 从源头关闭侧栏品牌；`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`，header 48px 由官方 token 固定；删除自定义 `ContentLayout` 顶栏，内容区仅保留 24px 内距与标题前缀。侧栏六组、15 项、折叠记忆与盘点角标保持 master 状态（菜单代码零改动）；27 条 path 与 master 全等同序，无 API/契约/迁移/小程序/PDA 改动。表头 48px 视口偏移依赖未合并的 `codex/web-header-sticky`（`5dc466f`/`f02abe2`），本批不生效、由本批取代，留后续批。
