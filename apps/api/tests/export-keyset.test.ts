@@ -27,7 +27,7 @@ const cases = [
     sorts: [
       'receiptNo',
       'createdAt',
-      'supplierName',
+      'ownerName',
       'warehouseName',
       'status',
       'postingState',
@@ -69,8 +69,8 @@ for (const item of cases)
     try {
       if (item.kind === 'audit') await seedAttempts(f.db);
       if (item.kind === 'stock')
-        await f.db.run(`INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes)
-      SELECT 'OTHER-WH',product_code,3,'0.9000' FROM stock WHERE product_code LIKE 'WL-P%'`);
+        await f.db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)
+      SELECT 'OTHER-WH',owner_code,product_code,3,'0.9000' FROM stock WHERE product_code LIKE 'WL-P%'`);
       for (const sortBy of item.sorts)
         for (const direction of ['asc', 'desc'])
           for (const pageSize of ['20', '50', '200']) {

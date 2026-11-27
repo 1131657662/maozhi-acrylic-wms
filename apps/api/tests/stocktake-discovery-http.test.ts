@@ -58,7 +58,7 @@ test('B6e-2 快照内、当前非零与同单重复商品分别422', async () =>
       'DISCOVERY_IN_SNAPSHOT',
     );
     await c.db.run(
-      "INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH','DISC-001',0,0.0001)",
+      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'DISC-001',0,0.0001)",
     );
     assert.equal((await addDiscovery(c).expect(422)).body.message, discoveryCopy.existingStock);
     await c.db.run("UPDATE stock SET weight_tonnes=0,packages=1 WHERE product_code='DISC-001'");

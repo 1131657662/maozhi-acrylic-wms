@@ -20,7 +20,7 @@ test('F08 两格各到单格上限时合计可读，单格精度不放宽', asyn
       VALUES('AGG-002','合计边界合成商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1)`,
     );
     await db.run(
-      "INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH','AGG-002',1,?)",
+      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'AGG-002',1,?)",
       [maxCellTonnes],
     );
     await db.run("UPDATE stock SET packages=1,weight_tonnes=? WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'", [

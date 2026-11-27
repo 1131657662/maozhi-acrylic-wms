@@ -96,24 +96,36 @@ test('同商品第二行超限，整笔确认、审计及第一条流水回滚',
 
 for (const evidence of ['重复明细', '随货单号', '行级流水'] as const)
   test('031 单独存在' + evidence + '即拒绝回退且保留全部结构', async () => {
-    const { db, dispose } = await fixture();
+    const { db, dispose } = await fixture('031_inbound_line_evidence');
     try {
       await migrateDown(db);
       assert.equal(await db.get("SHOW COLUMNS FROM inbound_receipts LIKE 'delivery_no'"), undefined);
       assert.equal(await db.get("SHOW COLUMNS FROM stock_journal LIKE 'source_line_id'"), undefined);
-      await migrateUp(db);
-      const input = newReceipt();
-      const receipt = await createInbound(
-        db,
-        {
-          ...input,
-          lines: evidence === '重复明细' ? [...input.lines, ...input.lines] : input.lines,
-          deliveryNo: evidence === '随货单号' ? '独立证据' : undefined,
-        },
-        randomUUID(),
-        actor,
+      await migrateUp(db, '031_inbound_line_evidence');
+      // 032 的 down 不能承载迁移后新建入库单，031 守卫数据改为在 031 结构上直接造。
+      const id = `031-${randomUUID()}`;
+      await db.run(
+        `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,created_by,created_at,status,posting_state,delivery_no)
+        VALUES(?,?,'DEMO-SUPPLIER','DEMO-WH','owner',UTC_TIMESTAMP(3),'pending','pending',?)`,
+        [id, `RK-${id}`, evidence === '随货单号' ? '独立证据' : null],
       );
-      if (evidence === '行级流水') await confirmInbound(db, receipt.id, randomUUID(), actor);
+      await db.run(
+        `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,source_del_flag)
+        VALUES(?,?,'ACR-032',1,'0.3025',0)`,
+        [`${id}-01`, id],
+      );
+      if (evidence === '重复明细')
+        await db.run(
+          `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,source_del_flag)
+          VALUES(?,?,'ACR-032',2,'0.6050',0)`,
+          [`${id}-02`, id],
+        );
+      if (evidence === '行级流水')
+        await db.run(
+          `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,source_line_id)
+          VALUES('DEMO-WH','ACR-032',1,'0.3025',UTC_TIMESTAMP(3),?)`,
+          [`${id}-01`],
+        );
       const before = await businessFingerprint(db);
       await assert.rejects(migrateDown(db), /拒绝回退/);
       assert.deepEqual(await businessFingerprint(db), before);

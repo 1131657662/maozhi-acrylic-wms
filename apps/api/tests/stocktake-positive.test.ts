@@ -30,7 +30,7 @@ test('B3a 零库存盘盈独立包重入账；软删库存不被隐式覆盖', a
     });
     const command = postCommand(await stocktakePreview(db, take.id));
     await db.run(
-      "INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_del_flag) VALUES('DEMO-WH','COUNT-ZERO',0,0,1)",
+      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'COUNT-ZERO',0,0,1)",
     );
     const before = await businessFingerprint(db);
     await assert.rejects(postStocktake(db, command), /禁止覆盖/);

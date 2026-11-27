@@ -6,6 +6,7 @@ export async function seedStocktakeVolume(db: Database, count = 10000) {
   await db.run(
     "INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES('COUNT-WH','万行盘点验收仓',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
   );
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   for (let offset = 0; offset < count; offset += 500) {
     const codes = Array.from(
       { length: Math.min(500, count - offset) },
@@ -17,9 +18,9 @@ export async function seedStocktakeVolume(db: Database, count = 10000) {
       codes.flatMap((c) => [c, `合成盘点商品 ${c}`]),
     );
     await db.run(
-      `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES
-      ${codes.map(() => "('COUNT-WH',?,2,'0.6000')").join(',')}`,
-      codes,
+      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES
+      ${codes.map(() => "('COUNT-WH',?,?,2,'0.6000')").join(',')}`,
+      codes.flatMap((c) => [owner, c]),
     );
   }
 }

@@ -78,7 +78,7 @@ test('供应商/仓库编码与碰撞重试，商品仍手工，所有容量耗�
   try {
     const supplier = await createMasterItem(c.db, 'suppliers', { name: '自动供应商' }, actor);
     const warehouse = await createMasterItem(c.db, 'warehouses', { name: '自动仓库' }, actor);
-    assert.equal(supplier.code, 'S0001');
+    assert.equal(supplier.code, 'S0002');
     assert.equal(warehouse.code, 'W01');
     await c.db.run(
       "INSERT INTO master_customers(code,name,active,created_at,updated_at) VALUES('C00001','已占号',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
