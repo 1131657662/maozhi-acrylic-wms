@@ -157,7 +157,7 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 | `party-contacts.ts` | `partyType` 含 `supplier` | `owner` 枚举、`ownerCode` 字段、默认项约束；旧值仅迁移期兼容 |
 | `inbound.ts` | `supplierCode`/`supplierName`（契约字段，不是 `supplierNameSnapshot`；快照名在库表/读模型） | 改 `ownerCode`/`ownerName`；请求/响应保持向后兼容一阶段（旧字段读入映射，不双写） |
 | `list-display.ts` | 列/筛选标签「供应商」 | 改「货主」；货主编码列移除；历史名称列可选且默认不导出 |
-| `web-list-query.ts` | 列表查询参数无 `owner` | 增 `owner`（多值逗号）与 `includeInactiveOwners`；空值=全部；未知编码 422 |
+| `web-list-query.ts` | 列表查询参数无 `owner` | 只增 `owner`（多值逗号，可显式含停用货主编码供历史查询）；空值=全部**启用**货主；未知编码 422；不新增停用开关参数（用户 2026-11-28；`P1_2` §3/§12、`DECISION_LOG` Q6） |
 | `analysis.ts` | 排行契约键为 `tops.suppliers`（`tops = {products,customers,suppliers}`，元素 `{code,name,inboundGrams,outboundGrams,rankedGrams}`） | 改 `tops.owners`；Web 消费处 `data.suppliers` 随契约批改 `owners`；`partner` 字段在报表 normalizer/出库读模型另有位置，不在 analysis 排行键内，P1-2 不在此处改 partner |
 | `audit-registry.ts` | 审计对象类型含 `suppliers` | 类型改 `owners`，旧审计记录只读展示不改写 |
 | `numbering-policy.ts` | 主数据编码类别含供应商 | 改「货主」；`S` 前缀与位宽不变 |
