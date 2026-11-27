@@ -1,6 +1,6 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 代码事实摘要。最后核对：2026-11-27，提交 `99541b2`，分支 `codex/f11-paste-batch`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
@@ -17,7 +17,9 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 | HTTP（PDA） | `POST /api/v1/scan/plans/:id/facts` | 上报扫码事实（`pda` 渠道） |
 | HTTP（PDA） | `POST /api/v1/scan/plans/:id/submit` | 结束扫码（冻结扫码状态，不是出库） |
 | HTTP | `POST /api/v1/outbound/:id/scan-reopen` | 重新开启扫码 |
-| HTTP | `GET /api/v1/outbound/:id/scan-candidates`、`scan-summary` | Web 清点候选 / 汇总 |
+| HTTP | `GET /api/v1/outbound/:id/scan-candidates` | Web 清点片段搜索候选（≥4 字、每页 20 条） |
+| HTTP | `POST /api/v1/outbound/:id/scan-candidates/check` | 批量候选校验（每批 ≤100，逐条 `{barcode,acceptable,reasonCode,reason}`，只读） |
+| HTTP | `GET /api/v1/outbound/:id/scan-summary` | 清点计划/已录/差额与按商品汇总 |
 | HTTP | `POST /api/v1/outbound/:id/scan-records`、`.../batch`、`DELETE .../:recordId` | 清点记录增/批量/撤销 |
 | HTTP | `GET /api/v1/outbound/:id/prefill` | 按扫码汇总预填实发 |
 | HTTP | `GET/POST /api/v1/outbound/:id/shipments` | 发货记录 / 本次发货确认 |
@@ -67,6 +69,7 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 - 单条/批量记录复用 `scan/recordFact`：`deviceId='web-counting'`、`weightSource='catalog'`、来源 `scanner|search|paste|manual`、归属 `catalog|manual`。
 - 同单据同条码只能有一条未撤销记录；撤销保留原始证据（`revoked_at`）。
 - 批量接口逐条独立提交，允许部分成功。
+- 粘贴候选校验（`check.ts`）：只读端点，单读快照后按目录与本单已录各一次 `IN` 查询，逐条给 `available|already_recorded|duplicate_in_request|not_in_order|bad_format` 与中文原因，判定顺序「请求内重复 → 格式 → 目录/本单商品 → 本单已录 → 可计入」；每批 ≤100、走默认 10 KiB，不写 `scan_facts`/`operation_log`/`stock`。Web 每批顺序发送，失败只重试该批。
 
 ### 3.6 预填（`outbound/controller.ts:43-58`）
 
@@ -151,6 +154,6 @@ scan_closed_at 独立于 status，只表示「结束扫码」
 ## 7. 已知缺口 / 待确认
 
 - 打印（出库单/套打）未实现（B9）。
-- `docs/FULLSTACK_AUDIT.md` 记录：Web 清点粘贴候选逐条串行校验，200 条时往返次数多（F11，疑似风险）。
+- `docs/FULLSTACK_AUDIT.md` 记录的 F11「Web 清点粘贴候选逐条串行校验」已在本分支改为批量校验（`POST /outbound/:id/scan-candidates/check`，每批 ≤100），分支 `codex/f11-paste-batch` 尚未合并；F11/F12 台账状态见 `docs/AUDIT_FINDINGS.md`。
 - 「部分发货后可修改计划行」的字段范围由 `shipmentPlanSchema` 与 `updatePlanLines` 决定，本文件未逐字段核对；修改前先读这两处。
 - 扫码记录的 `payload_hash` 只覆盖 `{planId, fact}`；若上下文（作业行归属）变化，另由 `context_hash` 拦截。

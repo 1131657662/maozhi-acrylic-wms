@@ -4,7 +4,8 @@ import { Button, Flex, Input, Table, Typography } from 'antd';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { RequestError } from '../../components/RequestError';
 import { text } from './copy';
-import { checkPaste, type PasteRow } from './paste-check';
+import { PasteCheckError, inspectPaste, resumePasteCheck, type PasteRow } from './paste-check';
+import { fetchCandidateCheck } from './keys';
 import type { CountingCommand } from './use-counting-command';
 
 export function CountingPaste({
@@ -20,20 +21,41 @@ export function CountingPaste({
 }) {
   const [value, setValue] = useState('');
   const [rows, setRows] = useState<PasteRow[]>([]);
+  const [pending, setPending] = useState<string[]>([]);
   const [error, setError] = useState<unknown>();
   const [retryPending, setRetryPending] = useState(false);
   const lock = useSubmitLock();
   const valid = rows.filter((row) => row.state === 'valid');
+  const send = (barcodes: string[]) => fetchCandidateCheck(id, { productCode, barcodes });
   async function inspect() {
     setError(undefined);
+    const retry = pending.length > 0;
+    const base = rows;
     try {
       await lock.run(async () => {
-        const additions = await checkPaste(id, value, productCode, rows);
-        setRows([...rows, ...additions]);
+        if (retry) {
+          const updated = await resumePasteCheck({ pending, rows, send, onRows: setRows });
+          setRows(updated);
+        } else {
+          const additions = await inspectPaste({
+            input: value,
+            productCode,
+            previous: base,
+            send,
+            onRows: (next) => setRows([...base, ...next]),
+          });
+          setRows([...base, ...additions]);
+        }
+        setPending([]);
         setValue('');
       });
     } catch (e) {
       setError(e);
+      if (e instanceof PasteCheckError) {
+        setPending(e.pending);
+        setValue(e.pending.join('\n'));
+        setRows(retry ? e.rows : [...base, ...e.rows]);
+      }
     }
   }
   async function add() {
@@ -65,7 +87,7 @@ export function CountingPaste({
         aria-label={text.pasteLabel}
         placeholder={text.pasteLabel}
         value={value}
-        disabled={lock.busy || command.busy}
+        disabled={lock.busy || command.busy || pending.length > 0}
         onChange={(e) => setValue(e.target.value)}
         autoSize={{ minRows: 3, maxRows: 8 }}
       />
@@ -106,7 +128,11 @@ export function CountingPaste({
           ]}
         />
       )}
-      <Button disabled={!valid.length || command.busy || lock.busy} loading={command.busy} onClick={() => void add()}>
+      <Button
+        disabled={!valid.length || command.busy || lock.busy || pending.length > 0}
+        loading={command.busy}
+        onClick={() => void add()}
+      >
         {text.count(valid.length)}
       </Button>
     </Flex>
