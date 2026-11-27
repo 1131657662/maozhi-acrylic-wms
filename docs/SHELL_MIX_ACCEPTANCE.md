@@ -20,7 +20,7 @@
 | 面包屑 | 官方 `headerContentRender`（`components/app-header/breadcrumbs.tsx`），保留路由来源、`aria-current`、可键盘聚焦与来源 URL 行为。 |
 | 铃铛 | 官方 `actionsRender`（`components/app-header/index.tsx` 的 `HeaderMessageLink`），`header-unread-badge` 为唯一未读入口。 |
 | 账号 | 官方 `avatarProps`（`features/identity/account-menu.tsx` 的 `AccountMenu`），按钮 ≤160px；Escape 关闭后回焦触发器。 |
-| 内容区 | `childrenRender` 去掉自定义顶栏，只保留 `AppContent`：`.content-layout` 24px 内距、标题前缀、返回箭头规则与 `:root` 设计变量（`components/app-shell/`）。 |
+| 内容区 | `childrenRender` 去掉自定义顶栏，只保留 `AppContent`：`.content-page` 24px 内距、标题前缀、返回箭头规则与 `:root` 设计变量；`.content-layout` 只提供 `--wms-page-gutter` 变量（`components/app-shell/`）。 |
 | 侧栏 | `components/sidebar-menu/` 未改：六组、15 项、折叠记忆、库存盘点角标、64px 折叠图标与组标题行为保持 master 状态。 |
 
 ## 3. 六组、路由与边界不变
