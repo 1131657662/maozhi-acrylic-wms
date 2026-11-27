@@ -35,12 +35,13 @@ Logo 只在顶栏，侧栏顶部不再放 Logo。折叠菜单图标可见，盘�
 
 | 类别 | 文件 | 受影响点 | 回归口径 |
 |---|---|---|---|
-| 壳入口 | `apps/web/src/app.tsx` | `layout: 'mix'`、`splitMenus: false`、去掉 `childrenRender` 里的自定义顶栏、面包屑/铃铛/账号接入官方 header 槽位 | 路由、页面标题、侧栏六组与菜单行为不变 |
-| 布局配置 | `apps/web/config/config.ts` | 官方 layout 配置与 header 高度 token | 只影响壳，不改接口契约、URL 与页面内容 |
-| 顶栏组件 | `apps/web/src/components/content-header/index.tsx` | 删除自定义 `ContentLayout` 顶栏渲染 | 面包屑、铃铛、账号改由官方槽位承载，可访问名称与交互不变 |
-| 面包屑 | `apps/web/src/components/content-header/breadcrumbs.tsx` | 保留路由来源与 `aria-current`，作为官方 header 内容槽位的内容 | 工作台/列表/详情面包屑与来源 URL 行为不变 |
-| 顶栏样式 | `apps/web/src/components/content-header/style.css` | 删除 `.content-header`、`.content-header-actions` 等自定义顶栏样式；保留页面内距、标题前缀与返回箭头规则 | 内容区 24px 内距、标题前缀与返回箭头误差 ≤1px 不变 |
-| 侧栏 | `apps/web/src/components/sidebar-menu/` | 六组数据、折叠记忆与角标保留；侧栏顶部 Logo 移除 | 六组名称/顺序、折叠保持、库存盘点角标与 208/64 宽度不变 |
+| 壳入口 | `apps/web/src/app.tsx` | `layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`、header 48px 高度 token、`childrenRender` 去掉自定义顶栏、面包屑/铃铛/账号接入官方 header 槽位；`menuHeaderRender: false` 关闭侧栏品牌，Logo 只由 `headerTitleRender` 渲染 | 路由、页面标题、侧栏六组与菜单行为不变 |
+| 布局配置 | `apps/web/config/config.ts` | 只保留 antd/layout 基础配置（locale/navTheme/colorPrimary）；mix、`splitMenus` 与 48px header token 归 `apps/web/src/app.tsx` | 只影响壳，不改接口契约、URL 与页面内容 |
+| 顶栏组件 | `apps/web/src/components/app-header/index.tsx` | 铃铛入口（`HeaderMessageLink`）供官方 `actionsRender`；原自定义 `ContentLayout` 顶栏删除 | 铃铛可访问名称、未读角标与消息入口不变 |
+| 面包屑 | `apps/web/src/components/app-header/breadcrumbs.tsx` | 保留路由来源与 `aria-current`，作为官方 `headerContentRender` 的内容 | 工作台/列表/详情面包屑与来源 URL 行为不变 |
+| 顶栏样式 | `apps/web/src/components/app-header/style.css` | 官方 header 的 48px 不透明底、1px 分隔线、左右 24px 与右侧账号槽位对齐；侧栏品牌由官方开关关闭，CSS 不再兜底隐藏 | 顶栏不横向溢出、账号右缘 = 视口宽 − 24px |
+| 内容区 | `apps/web/src/components/app-shell/index.tsx`、`style.css`、`design-token-variables.tsx` | 内容区 `.content-layout` 24px 内距、标题前缀、返回箭头规则；`:root` 设计变量供官方 header 使用 | 内容区 24px 内距、标题前缀与返回箭头误差 ≤1px 不变 |
+| 侧栏 | `apps/web/src/components/sidebar-menu/` | 六组数据、折叠记忆与角标保留；官方 `menuHeaderRender: false` 关闭侧栏品牌 | 六组名称/顺序、折叠保持、库存盘点角标与 208/64 宽度不变 |
 | 页头 E2E | `tests/e2e/app-header.spec.ts`、`app-header-account.spec.ts`、`header-control-states.spec.ts`、`header-detail-geometry.ts` | `.content-header`、`.content-header-actions`、`.content-user-name` 等定位改为官方 header 容器与槽位 | 48px 高度、五页面包屑语义、账号 ≤160px、未读角标位置、无横向溢出；1440/1280 展开与折叠 |
 | 消息 E2E | `tests/e2e/messages.spec.ts`、`messages-layout.spec.ts` | 页头铃铛定位 | 未读角标、60 秒轮询与点击先跳转语义不变 |
 | 侧栏 E2E | `tests/e2e/sidebar-ia.spec.ts`、`sidebar-table-layout.spec.ts` | 侧栏未读角标/宽度断言中的顶栏上下文 | 六组、208/64 宽度与无侧栏 Logo 不变 |

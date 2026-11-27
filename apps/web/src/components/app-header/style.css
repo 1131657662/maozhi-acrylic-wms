@@ -13,11 +13,6 @@
   margin-inline-end: var(--wms-space-16, 16px);
 }
 
-/* In mix layout the brand lives in the top header only; drop the sider copy. */
-.ant-pro-sider-mix .ant-pro-sider-logo {
-  display: none;
-}
-
 /* Keep the official avatar slot flush with the 24px header padding. */
 .ant-pro-layout-header .ant-pro-global-header-header-actions-avatar {
   padding-inline-end: 0;

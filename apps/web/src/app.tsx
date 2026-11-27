@@ -104,7 +104,8 @@ export const layout: RunTimeLayoutConfig = () => ({
   childrenRender: (children) => <AppContent>{children}</AppContent>,
   title: '茂智腈纶仓',
   headerTitleRender: () => <Brand />,
-  menuHeaderRender: () => <Brand />,
+  // 品牌只由官方 headerTitleRender 渲染；menuHeaderRender 是移动端/侧栏入口，置 false 关闭侧栏品牌。
+  menuHeaderRender: false,
   headerContentRender: () => <RouteBreadcrumbs />,
   actionsRender: () => [<HeaderMessageLink key="messages" />],
   avatarProps: { render: () => <AccountMenu /> },

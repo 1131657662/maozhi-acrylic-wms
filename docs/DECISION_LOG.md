@@ -2,9 +2,9 @@
 
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
-2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `menuHeaderRender` 槽位，品牌标记 + 名称）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。
+2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。
 
-影响文件（实现批范围，不含路由/API/契约/迁移）：`apps/web/src/app.tsx`（布局入口与 header 槽位接线）、`apps/web/config/config.ts`（mix、`splitMenus: false` 与 header 高度）、`apps/web/src/components/content-header/index.tsx`（删除顶栏渲染，保留 `breadcrumbs.tsx` 与页面内距样式）、`apps/web/src/components/content-header/style.css`、`apps/web/src/components/sidebar-menu/`（六组数据、折叠记忆与角标行为不变，只去掉侧栏 Logo）。
+影响文件（实现批范围，不含路由/API/契约/迁移）：`apps/web/src/app.tsx`（`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`、header 48px 高度 token、`headerTitleRender`/`headerContentRender`/`actionsRender`/`avatarProps` 接线、`menuHeaderRender: false` 关闭侧栏品牌）、`apps/web/src/components/app-header/`（`index.tsx` 铃铛、`breadcrumbs.tsx` 面包屑、`style.css` 官方 header 样式）、`apps/web/src/components/app-shell/`（`index.tsx` 内容区、`style.css` 页面内距与标题前缀、`design-token-variables.tsx` `:root` 设计变量）、`apps/web/src/components/sidebar-menu/`（六组数据、折叠记忆与角标行为不变）。
 
 受影响测试与回归口径见 [VISUAL_SPEC「内容区顶栏」](VISUAL_SPEC.md#内容区顶栏) 及其「壳改造影响面与回归口径」表：`tests/e2e/app-header.spec.ts`、`app-header-account.spec.ts`、`header-control-states.spec.ts`、`header-detail-geometry.ts`、`messages.spec.ts`、`messages-layout.spec.ts`、`sidebar-ia.spec.ts`、`outbound.spec.ts`、`not-found.spec.ts` 的顶栏定位由 `.content-header` 改为官方 header 容器；48px 高度、面包屑语义、账号与铃铛槽位、侧栏宽度与六组、无横向溢出等断言口径不变。UI 改版另需 1440×960 与 1280×800 截图（工作台、入库列表与详情、出库列表与详情五页，展开/折叠各一次，存 `.local/evidence/`）；本规格提交只改文档，不产出截图、不改代码与测试。
 
