@@ -25,6 +25,8 @@
 - 页面标题左侧统一 16px 线性图标（`@ant-design/icons`），不使用 emoji、不放大、不加底色。
 - 每页最多 1 个主操作；危险操作不与主操作并排且需二次确认；勾选/批量切换不得造成表格位移。
 - 组件不够用时按「官方 → 成熟 UI 库 → 自定义」评估：优先用官方 antd 6.7 + ProComponents；官方不足时评估成熟 UI 库/无样式库（Radix、Ark UI、React Aria、TanStack Table、dnd-kit 等，须经用户批准并登记台账）；最后才自封装到 `apps/web/src/components/ui/`。官方已有 layout/header/菜单/表格等能力时，不得自写替代。整套设计系统（MUI、Mantine、shadcn）默认不混用。新库必须先出选型对比、经用户批准并登记台账，统一封装后页面才可用，页面不得直接依赖第三方组件库；图表复用现有 ECharts 封装，不画没有数据依据的趋势。
+- 查 antd 本体能力用 `antd info/demo/token --version 6.7.0`（@ant-design/cli），改完运行 `antd lint`。
+- ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（当前 3.1.15-9）；本地不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准。
 - 页面规范以 `docs/` 下的 `*_SPEC.md` 与 `docs/UX_STANDARDS.md` 为准；实现超出规格范围时先更新规格再写代码。
 - `docs/DOMAIN_RULES.md` 为业务规则总纲，优先级高于各批次实现方案。
 
@@ -83,3 +85,4 @@
 修订记录：2026-11-27 按用户确认登记常驻队长协作模式：主会话常驻当队长、每批新建团队且成员不复用、队长每 3 批做一次交接刷新；取代「每批合并后新开会话」「不跨 3 个批次连续开发」「批次进行中不换会话」三条旧表述。5 项只读核对、本批理解确认、合并与推送确认、红线均不变，见 `docs/DECISION_LOG.md`「常驻队长协作模式（生效）」。
 修订记录：2026-11-27 按用户确认登记「UI 组件与外部库引入规则」：默认不引入；确需时按选型顺序评估、经用户批准并登记台账后引入，一次一个、全站复用、页面不得直接依赖；见 `docs/DECISION_LOG.md`「UI 组件与外部库引入规则（生效）」。
 修订记录：2026-11-27 按用户确认把组件评估顺序改为「官方 antd/ProComponents → 成熟 UI 库/无样式库（经用户批准并登记）→ 最后自定义」，并明确官方已有 layout/header/菜单等能力时不得自写替代；见 `docs/DECISION_LOG.md`「UI 组件与外部库引入规则（生效）」与「Web 壳改用 ProLayout 官方 mix header（生效）」。
+修订记录：2026-11-27 按用户确认补充组件查询方式：antd 本体用 `antd info/demo/token --version 6.7.0` 查、改完运行 `antd lint`；ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（3.1.15-9），不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准；见 `docs/DECISION_LOG.md`「UI 组件与外部库引入规则（生效）」。

@@ -2,7 +2,7 @@
 
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
-2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。
+2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。表头吸顶为后续批：`codex/web-header-sticky` 未合并，48px 视口偏移暂不生效，当前表格只使用 antd 表格自身滚动吸顶。
 
 影响文件（实现批范围，不含路由/API/契约/迁移）：`apps/web/src/app.tsx`（`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`、header 48px 高度 token、`headerTitleRender`/`headerContentRender`/`actionsRender`/`avatarProps` 接线、`menuHeaderRender: false` 关闭侧栏品牌）、`apps/web/src/components/app-header/`（`index.tsx` 铃铛、`breadcrumbs.tsx` 面包屑、`style.css` 官方 header 样式）、`apps/web/src/components/app-shell/`（`index.tsx` 内容区、`style.css` 页面内距与标题前缀、`design-token-variables.tsx` `:root` 设计变量）、`apps/web/src/components/sidebar-menu/`（六组数据、折叠记忆与角标行为不变）。
 
@@ -36,6 +36,8 @@ antd 组件不够用时，按以下顺序评估（2026-11-27 修订：官方优�
 4. 整套设计系统（MUI、Mantine、shadcn）：与 antd 视觉语言冲突、包体与维护成本最高，默认不混用。
 
 例外流程（一次只引一个）：先出选型小报告（缺口、候选 2–3 个、成本/风险/主题/包体/许可证/维护活跃度）→ 用户拍板 → 登记本台账并同步修订 `AGENTS.md` 红线 → 统一封装后页面才可用，页面不得直接依赖第三方组件库 → 记录版本与升级责任。
+
+查询与校验（2026-11-27 用户确认）：antd 本体能力用 `antd info/demo/token --version 6.7.0`（@ant-design/cli）查询，改完运行 `antd lint`；ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（当前 3.1.15-9），本地不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准。
 
 图表：折线 / 曲线 / 柱状等复用现有 ECharts 封装；数据不足显示空状态，不画没有依据的趋势；图表需要新数据时接口**只增不改**，前端不重算业务数字（周转率、合计等以接口为准）。
 
@@ -528,7 +530,7 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 | 2026-11-10 | 复选框不受撤销资格限制，历史单也能选来导出 | 生效 | WEB_UX_SPEC §4 |
 | 2026-11-10 | 排序三态：升/降/取消，取消回默认 | 生效 | WEB_UX_SPEC §4 |
 | 2026-11-10 | 列宽可拖、总宽增长不挤压、按列 key 持久化到服务端 | 生效 | WEB_UX_SPEC §9.1 |
-| 2026-11-10 | 表头吸顶 | 生效 | LIST_UX_AUDIT P1（待实现） |
+| 2026-11-10 | 表头吸顶 | 生效（实现待后续批 `codex/web-header-sticky`，该分支未合并；48px 视口偏移暂不生效） | LIST_UX_AUDIT P1（待实现） |
 | 2026-11-10 | 密度切换、列宽自适应、单元格复制 | 生效 | LIST_UX_AUDIT P1（待实现） |
 | 2026-11-10 | 命令面板 Ctrl+K、行快速预览、滚动位置恢复 | 生效 | LIST_UX_AUDIT §7（P1） |
 | 2026-11-10 | 批量操作后给撤销 toast | 生效 | WEB_UX_SPEC §4（待实现） |
