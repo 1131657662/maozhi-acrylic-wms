@@ -32,7 +32,6 @@
 | POST | /api/v1/outbound/{id}/short-close | web | 记录剩余数量与原因并短关；不变库存 |
 | PATCH | /api/v1/outbound/{id}/plan | web | 计划中或部分发货时修改现有计划行；已发记录不变 |
 | GET | /api/v1/outbound/{id}/scan-candidates | web | 本单商品候选，片段至少四位；无可靠映射需人工确认归属 |
-| POST | /api/v1/outbound/{id}/scan-candidates/check | web | 批量候选校验：每批至多 100 条，逐条返回可计入性与原因，不写库 |
 | GET | /api/v1/outbound/{id}/scan-summary | web | 未撤销清点记录的计划、已录、差额及商品汇总 |
 | POST | /api/v1/outbound/{id}/scan-records | web | 按本单商品计入清点记录，不扣库存 |
 | POST | /api/v1/outbound/{id}/scan-records/batch | web | 逐条独立提交，允许同批多商品与部分成功 |
