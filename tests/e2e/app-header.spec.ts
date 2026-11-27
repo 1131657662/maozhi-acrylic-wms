@@ -118,7 +118,7 @@ for (const width of [1280, 1440]) {
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'collapsed');
       const inboundLink = side(page).getByRole('link', { name: '入库记录', exact: true });
       await expect(inboundLink.locator('..')).toHaveCSS('opacity', '1');
-      const stocktakeLink = side(page).getByRole('link', { name: /进行中盘点/ });
+      const stocktakeLink = side(page).getByRole('link', { name: '库存盘点', exact: true });
       await expect(stocktakeLink.locator('svg')).toBeVisible();
       const logo = (await side(page).locator('.pro-brand-mark').boundingBox())!;
       expect(logo.x).toBeGreaterThanOrEqual(0);
