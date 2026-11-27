@@ -52,7 +52,7 @@ P1 落地（本文验收范围）：
 | 13 | 操作记录 | `/audit` | 时间、类型 | P1 不加货主过滤，按单号/时间溯源 | — | §11 Q3 |
 | 14 | 消息中心 | `/messages` | 类型、阅读状态 | 不改 | — | 与货主维度无关 |
 
-**盘点不在 P1 页面清单内（t3 R3）**：`stocktakes.owner_code` 与盘点按货主快照属 **P5-2**（`MULTI_OWNER_SPEC` §15.5），P1 不改盘点列表/开单/详情的货主字段与筛选；盘点行移到下方「后续阶段」表，`MULTI_OWNER_SPEC` §15.1 P1-4 提到「盘点…货主过滤」的措辞由 t4 修订澄清（§11 Q12）。
+**盘点不在 P1 页面清单内（t3 R3）**：`stocktakes.owner_code` 与盘点按货主快照属 **P5-2**（`MULTI_OWNER_SPEC` §15.5），P1 不改盘点列表/开单/详情的货主字段与筛选；盘点行移到下方「后续阶段」表，`MULTI_OWNER_SPEC` §15.1 P1-4 提到「盘点…货主过滤」的措辞**已由 t4 修订**（§11 Q12）。
 
 后续阶段（不在本文验收，只登记依赖）：
 
@@ -67,8 +67,8 @@ P1 落地（本文验收范围）：
 
 | 位置 | 规则 |
 |---|---|
-| 入库登记 `/inbound/new` | 货主必选，初始为空，**不预选默认货主**；只列启用货主；保存后编辑不得改货主 |
-| 新建出库计划 `/outbound/new` | 同上；客户按货主默认带出，空值提示后允许保存 |
+| 入库登记 `/inbound/new` | 货主必选，初始为空，**不预选默认货主**；只列启用货主；保存后编辑不得改货主。**P1-1/P1-2 过渡限制（G0）**：候选只有默认货主，服务端对其他货主返回 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`；P1-3 上线 G1 后放开（`P1_1` §3.6/§7.9） |
+| 新建出库计划 `/outbound/new` | 同上（含 G0 默认货主限制）；客户按货主默认带出，空值提示后允许保存 |
 | 库存调整、库存流水来源抽屉 | 必须指定货主（P3 记录层） |
 | 条码导入 | 货主必选；不允许自动创建货主（P4-6） |
 | 盘点开单 `/stocktakes/new` | 货主必选，但属 **P5-2**（`stocktakes.owner_code`），不在 P1 验收；见上方后续阶段表 |
@@ -123,7 +123,7 @@ P1 落地（本文验收范围）：
 
 ## 8. 受影响 E2E 与断言
 
-### 8.1 「供应商」影响面（t3 R10：Web 20 + E2E 实测 16 spec + 2 helper；contracts 8 归 t4）
+### 8.1 「供应商」影响面（t3 R10：Web 20 + E2E 实测 16 spec + 2 helper；contracts 8 归 P1-2 契约批）
 
 口径：只改入口定位、文案与键名，不改业务断言、夹具数据口径与用例语义。行号为 2026-11-27 工作区只读核对结果，实施批按实际改动复核。
 
@@ -135,7 +135,7 @@ P1 落地（本文验收范围）：
 | 2 | `apps/web/src/components/BusinessList/filter-text.ts` | `supplier: '供应商'` | 可见文案 | 改「货主」（P1-3） |
 | 3 | `apps/web/src/components/BusinessList/filters.tsx` | 字段配置键 `'supplier'` | 参数/列键 | 改 `owner`（P1-4） |
 | 4 | `apps/web/src/features/analysis/dashboard-copy.ts` | 「供应商 Top 10」+ 排行说明 | 可见文案 | 改「货主 Top 10」+ 说明（P1-3） |
-| 5 | `apps/web/src/features/analysis/top-section.tsx` | 排行数据键 `data.suppliers` | 契约响应键 | 随契约批改 `owners`（P1-2 契约批/t4） |
+| 5 | `apps/web/src/features/analysis/top-section.tsx` | 排行数据键 `data.suppliers` | 契约响应键 | 随契约批改 `owners`（P1-2 契约批） |
 | 6 | `apps/web/src/features/inbound/detail-copy.ts` | 分组「供应商与仓库」、标签「供应商」 | 可见文案 | 改「货主与仓库」「货主」（P1-3） |
 | 7 | `apps/web/src/features/inbound/detail-facts.tsx` | `text.supplier`、`receipt.supplierName` | 字段/契约 | 改 `text.owner` / `receipt.ownerName` |
 | 8 | `apps/web/src/features/inbound/detail-information.tsx` | 同上 | 字段/契约 | 同上 |
@@ -152,7 +152,7 @@ P1 落地（本文验收范围）：
 | 19 | `apps/web/src/features/master-data/party-fields.tsx` | `supplierCode` 字段、标签「供应商」、`catalog='suppliers'` | 字段+文案+路由键 | 改 `ownerCode`/「货主」/`owners` |
 | 20 | `apps/web/src/features/workbench/activity.tsx` | 活动类型 `'master.suppliers'` | 审计/活动类型映射 | 改 `master.owners`（随契约批） |
 
-> `packages/contracts` 的 8 个文件（`analysis.ts`、`audit-registry.ts`、`inbound.ts`、`list-display.ts`、`master-data.ts`、`numbering-policy.ts`、`party-contacts.ts`、`web-list-query.ts`）含 `supplier` 契约键，改名由 **t4 的 P1-1 负责**，本文不重复列出、不改契约文件。
+> `packages/contracts` 的 8 个文件（`analysis.ts`、`audit-registry.ts`、`inbound.ts`、`list-display.ts`、`master-data.ts`、`numbering-policy.ts`、`party-contacts.ts`、`web-list-query.ts`）含 `supplier` 契约键，改名由 **P1-2 契约批负责**（`P1_1_OWNER_BASE_SPEC.md` §2.4 已列逐文件改法，P1-1 不改契约）；本文不重复列出、不改契约文件。
 
 #### 8.1.2 E2E 文件（16 个 spec + 2 个 helper/fixture）
 
@@ -231,7 +231,7 @@ E2E 执行口径：货主过滤批跑 `inbound*`、`outbound*`、`stock-*`、`re
 | §2.1 货主必选/不预选默认货主 | P1-3（入库/出库；盘点开单属 P5-2） | 与 P1-2 API 契约同步 |
 | §4 停用货主开关 `includeInactiveOwners` | P1-4 | 候选接口需支持状态过滤（§11 Q6） |
 | §7 按层对账/合计 | P3/P5 | 不在 P1 验收 |
-| §8.1 「供应商」影响面（Web 20 + E2E 16 spec/2 helper） | P1-3（文案/页签）+ P1-4（参数键）+ 契约批（响应键） | 按文件表逐项核对；`packages/contracts` 8 归 t4 |
+| §8.1 「供应商」影响面（Web 20 + E2E 16 spec/2 helper） | P1-3（文案/页签）+ P1-4（参数键）+ P1-2 契约批（响应键） | 按文件表逐项核对；`packages/contracts` 8 归 P1-2 契约批（`P1_1 §2.4` 已列改法，P1-1 不改契约） |
 | §12 接口契约的界面消费（端点、参数、错误映射、契约同步） | P1-2 契约批 | 与 `master/owners` 契约同批；`npm run openapi` 无未审阅差异 |
 | 字段配置页签（引用 `WEB_UX_SPEC` §14.3） | P2 | 不新增侧栏项 |
 
@@ -251,7 +251,7 @@ E2E 执行口径：货主过滤批跑 `inbound*`、`outbound*`、`stock-*`、`re
 | Q9 | P1 是否就要改报表/盘点列结构（行号、计量模式、批次、等级、层） | 现无 | P1 只加货主列与筛选，列结构随 P3/P5 | 队长 |
 | Q10 | 本批范围外的专项规格（`STOCK_PAGE_SPEC`、`REPORTS_PAGE_SPEC`、`STOCKTAKE_SPEC`、`CATALOG_PAGE_SPEC`、`PDA_SCAN_SPEC`、`PRINT_SPEC`、`OUTBOUND_FACT_SPEC`、`CUTOVER_PLAN`）仍需按 `MULTI_OWNER_SPEC` §18 修订 | 本批合同未列入 | 另立文档批修订，避免本批范围外改动 | 队长 |
 | Q11 | 同名货主在列表/选择器如何区分：名称允许重复、编码唯一但界面不展示编码（`MASTER_DATA_SPEC` §「非默认货主与默认货主重名」） | 现有选择器只显示名称，重名时无法区分 | 候选与列表副标签用「默认联系人/默认客户 + 状态」，不回退编码；若仍不足，需用户决定是否允许人工区分后缀（如「XX（二号库）」） | 用户 |
-| Q12 | 盘点货主的阶段归属：`stocktakes.owner_code` 属 P5-2，但 `MULTI_OWNER_SPEC` §15.1 P1-4 又写「入库/出库/库存/报表/盘点/看板货主过滤默认全部」 | 主规格两处口径不一致；t3 R3 判定盘点货主属 P5-2 | 本文按 t3 口径把盘点移出 P1（§2、§2.1、§8.2、§10），主规格措辞由 t4 修订澄清；不改 `MULTI_OWNER_SPEC` | t4 / 队长 |
+| Q12 | 盘点货主的阶段归属：`stocktakes.owner_code` 属 P5-2，但 `MULTI_OWNER_SPEC` §15.1 P1-4 又写「入库/出库/库存/报表/盘点/看板货主过滤默认全部」 | 主规格两处口径不一致；t3 R3 判定盘点货主属 P5-2 | **已关闭**（t4 6a9fc8b 已修订 `MULTI_OWNER_SPEC` §15.1 P1-4；盘点留 P5-2）。本文按 t3 口径把盘点移出 P1（§2、§2.1、§8.2、§10） | 已关闭 |
 
 ## 12. 接口契约的界面消费口径（P1-2）
 
@@ -260,7 +260,7 @@ E2E 执行口径：货主过滤批跑 `inbound*`、`outbound*`、`stock-*`、`re
 | 项 | 界面消费规则 |
 |---|---|
 | 端点 | 主数据统一 `/api/v1/master/owners`（列表/候选/详情/新建/编辑/停用）；Web **不得**调用旧别名 `/api/v1/master/suppliers`（阶段 1 仅为已废弃别名，阶段 5 删除，`MULTI_OWNER_SPEC` §2.5） |
-| 查询参数 | `q`（名称/拼音首字母）与 `keyword` 别名沿用；`status=active` 用于新单候选；`includeInactiveOwners=1` 仅历史查询/筛选开关使用 |
+| 查询参数 | `q`（名称/拼音首字母）与 `keyword` 别名沿用；`status=active` 用于新单候选；`includeInactiveOwners=1` 仅历史查询/筛选开关使用。**过渡限制（G0）**：P1-1/P1-2 新单候选只返回默认货主（`selectableForNewDocuments=true` 或等价过滤），服务端对新单非默认货主返回 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`；P1-3 上线 G1 后才放开（`P1_1_OWNER_BASE_SPEC.md` §3.6/§7.9） |
 | 过滤参数 | 列表/报表 `owner`，多值逗号分隔；缺省或空值即全部；未知编码返回 422，不由前端猜测回退全部 |
 | 响应字段 | 显示只用名称字段（货主名称/客户名称/快照名称）；`owner_code`、UUID、内部 ID、追踪号不上界面；客户名称为空映射「未填写客户」，快照为空映射「历史未记录」 |
 | 错误映射 | `OWNER_NOT_FOUND` → 「未识别的货主筛选」+清除动作；`OWNER_IN_USE`（停用被拒）→ 中文原因并列出引用单据；`CUSTOMER_MISSING` → 保存成功后的警告提示，不阻断；`BILL_TYPE_NOT_ENABLED` → 「该单据类型首版未启用」；`WEB_CONFIRM_ONLY`（P4）→ 「只能在网页端确认出库」。界面只显示中文 `message`，`code` 只用于定位与测试断言 |
@@ -270,5 +270,6 @@ E2E 执行口径：货主过滤批跑 `inbound*`、`outbound*`、`stock-*`、`re
 ## 13. 修订记录与证据边界
 
 - 2026-11-27：初版。按派发合同 t2 新增，覆盖界面货主过滤、默认全部与停用货主、URL/记忆、空态、权限、受影响 E2E、1440/1280 验收；与 `UX_STANDARDS` §12.10、`WEB_UX_SPEC` §6/§14、`VISUAL_SPEC` §17、`PAGE_REDESIGN_SPEC` 九交叉引用，不重复定义域规则。
-- 2026-11-27 第二稿（t5，按 t3 对 P1-2 的 conditional 项 R3/R5/R6/R10）：①R3 盘点列表/开单/详情移出 P1 页面清单，明确属 P5-2，并新增 Q12 记录 `MULTI_OWNER_SPEC` §15.1 与 §15.5 的口径不一致（不改主规格）；②R5 Q1（出库货主筛选项数/位置）与 Q5（报表/看板快捷条件超三项）改为待用户确认，列 A/B/C 选项与影响，正文不写死；③R6 基础资料页签口径改为「P1 六页签、P2 加字段配置为第七」，与 `MASTER_DATA_SPEC` 一致；④R10 补 Web 20 个文件、E2E 16 个 spec + 2 个 helper/fixture 的「供应商」定位/断言影响表，注明 `packages/contracts` 8 个文件由 t4 P1-1 负责、不重复改。
+- 2026-11-27 第二稿（t5，按 t3 对 P1-2 的 conditional 项 R3/R5/R6/R10）：①R3 盘点列表/开单/详情移出 P1 页面清单，明确属 P5-2，并新增 Q12 记录 `MULTI_OWNER_SPEC` §15.1 与 §15.5 的口径不一致（不改主规格）；②R5 Q1（出库货主筛选项数/位置）与 Q5（报表/看板快捷条件超三项）改为待用户确认，列 A/B/C 选项与影响，正文不写死；③R6 基础资料页签口径改为「P1 六页签、P2 加字段配置为第七」，与 `MASTER_DATA_SPEC` 一致；④R10 补 Web 20 个文件、E2E 16 个 spec + 2 个 helper/fixture 的「供应商」定位/断言影响表，注明 `packages/contracts` 8 个文件由 P1-2 契约批负责（`P1_1 §2.4` 已列改法，P1-1 不改契约），不重复改。
+- 2026-11-27 第三稿（t7，按 t6 复核）：契约 8 归属统一为 P1-2 契约批（`P1_1 §2.4` 已列改法、P1-1 不改契约）；§8.1.1 第 5 行去掉 t4 字样；Q12 改「已关闭（t4 6a9fc8b 已修订 §15.1 P1-4；盘点留 P5-2）」；§2 盘点行改「已由 t4 修订」；§12 查询参数补 G0 过渡限制（新单候选只返回默认货主、非默认 422，P1-3 放开）。
 - 证据边界：**只改文档。** 未写代码、未改迁移、未跑 `npm run test/build/test:e2e`、未产出截图；本文的 E2E 行号与「受影响断言」来自 2026-11-27 工作区只读核对，实施批需按当时代码复核。代码完成、构建通过、浏览器验证、实体设备与生产验收须分别记录，不得以本文替代验收。

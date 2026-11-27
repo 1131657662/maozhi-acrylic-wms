@@ -1,10 +1,10 @@
 # P1-1 货主底座与迁移 032 规格（P1_1_OWNER_BASE_SPEC）
 
-> 状态：**文档就绪（2026-11-27，含 t3 R1/R2/R4/R8/R9 修复），实现未开始**。本文件只把 [MULTI_OWNER_SPEC](MULTI_OWNER_SPEC.md) §14 与 P1-1 批次落成可执行的迁移规格；不改代码、不建 032 文件、不动数据库。开工前须按 `AGENTS.md` 只读核对实际最高迁移号（本文件核对时最高 `031_inbound_line_evidence`，下一号 `032`）。
+> 状态：**文档就绪（2026-11-27，含 t3 R1/R2/R4/R8/R9 修复与 t6 二次复核修正），实现未开始**。本文件只把 [MULTI_OWNER_SPEC](MULTI_OWNER_SPEC.md) §14 与 P1-1 批次落成可执行的迁移规格；不改代码、不建 032 文件、不动数据库。开工前须按 `AGENTS.md` 只读核对实际最高迁移号（本文件核对时最高 `031_inbound_line_evidence`，下一号 `032`）。
 >
 > 来源与权威：`MULTI_OWNER_SPEC` §2/§4/§14/§15/§18（用户 2026-11-27 确认）；`AGENTS.md` 红线；`docs/DOMAIN_RULES.md`；`docs/MASTER_DATA_SPEC.md`；`docs/NUMBERING_SPEC.md`；实测迁移 `001`–`031` 的表结构；`apps/api/src/db/migrate.ts` 的迁移驱动事实。冲突时：`AGENTS.md` → `DOMAIN_RULES` → `MULTI_OWNER_SPEC`（业务口径）→ 本文件（032 落地细节）。
 >
-> 本文件登记 5 条落地口径澄清（§2.5 货主表主键列名、§3.4 `stock` 主键含货主、§5.3 联系人回退口径、§5.5 计数器不回退、§6.4 出库历史名称）、过渡守卫（§3.6）与影响面清单（§2.3 API 43 文件、§2.4 契约 8 文件），都写在 `DECISION_LOG.md`「多货主 P1 文档就绪与 032 交付口径（生效）」；Web 20/E2E 13 由界面批 t5 写入 `P1_2_OWNER_FILTER_SPEC.md`。实施时不得自行改成别的做法。
+> 本文件登记 5 条落地口径澄清（§2.5 货主表主键列名、§3.4 `stock` 主键含货主、§5.3 联系人回退口径、§5.5 计数器不回退、§6.4 出库历史名称）、过渡守卫（§3.6 方案 A + G0–G5）与影响面清单（§2.3 API 44 文件、§2.4 契约 8 文件），都写在 `DECISION_LOG.md`「多货主 P1 文档就绪与 032 交付口径（生效）」；Web 20/E2E 13 由界面批 t5 写入 `P1_2_OWNER_FILTER_SPEC.md`。实施时不得自行改成别的做法。
 
 ## 0. 阅读约定
 
@@ -35,7 +35,8 @@
 4. 单据/库存/流水加货主列并回填：`inbound_receipts.owner_code`（改名）、`outbound_orders.owner_code`、`stock.owner_code`（进主键）、`stock_journal.owner_code`；
 5. 入库历史单据原供应商编码写入 `legacy_supplier_code`、供应商名称快照改名 `owner_name_snapshot` 并保值；
 6. 放宽 `outbound_orders.customer_name` 为 NULL（R8）：只放宽列、存量不改写、显示统一「未填写客户」（§3.5/§6.3）；
-7. 迁移验收 SQL、克隆库 up/down 演练与回填报告，含 §2.3 的 43 文件适配核对表。
+7. **过渡期服务端限制（方案 A）**：P1-1/P1-2 新建入库/出库只接受默认货主，其他货主返回 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`（中文原因），直到 P1-3 上线 G1 盘点歧义守卫后放开（§3.3/§3.6/§7.9）；
+8. 迁移验收 SQL、克隆库 up/down 演练与回填报告，含 §2.3 的 44 文件适配核对表。
 
 ### 1.2 P1-1 不做（本批严禁顺手做）
 
@@ -81,11 +82,11 @@
 | `scan_facts`/`scan_fact_context`/条码目录/盘点/自定义字段 | 032 **不改**，按 §1.2 归属后续阶段 |
 | `sample_marks` | **当前不存在**，032 不建、不回填（§18 C13） |
 
-### 2.3 代码影响面：`apps/api/src` 全量 43 个 stock/stock_journal 读写文件（R1）
+### 2.3 代码影响面：`apps/api/src` 全量 44 个 stock/stock_journal 读写文件（R1）
 
 **为什么必须全量适配**：032 把 `stock.owner_code` 放进主键并设 NOT NULL、`stock_journal.owner_code` 设 NOT NULL。所有"按 `(warehouse_code, product_code)` 读/锁/写库存"的 SQL 若不带货主，会出现三类错误：① `INSERT` 缺 NOT NULL 列直接失败；② `SELECT ... FOR UPDATE`/`ON DUPLICATE KEY UPDATE` 命中其他货主的行（读错余额、扣错库存、负库存校验失效）；③ 与 `stock` 按 `(warehouse, product)` 联表时多货主各行重复计数（盘点、对账、证据校验）。因此**不能用"全部货主"兜底**：可聚合的只有只读报表的合计；任何"当前余额、加锁、扣减、盘点快照、反查证据"都必须落到唯一货主。
 
-计数口径（2026-11-27 只读核对）：**43 = 39 个直接含 `stock`/`stock_journal` SQL 的文件 + 4 个无 SQL 但负责把 owner 传入写链的入口**；另 `db/migrate.ts` 因登记 032 与 down 守卫必改，计入 P1-1 但不算这 43。另有 2 个只透传调用点（`features/inbound/confirm.ts`、`features/corrections/prepare.ts`）不单独改 SQL，owner 由 posting 统一取，评审时须确认参数已透传。
+计数口径（2026-11-27 复核修正）：**44 = 38 个直接含 `stock`/`stock_journal` SQL 的文件 + 6 个无 SQL 但负责把 owner 传入写链的入口**（`corrections/create.ts`、`corrections/prepare.ts`、`shipments/create.ts`、`stock/adjust.ts`、`stocktake/post.ts`、`inbound/confirm.ts`）。t3 报 43、本次复核补入 `features/maintenance/baseline.ts`（备份基线逐格指纹）与计数修正；另有 `db/migrate.ts` 因登记 032 与 down 守卫必改（A，不计入 44）、`db/product-eligibility.ts` 只做商品资格全局计数（C，不计入 44，单列在表尾）。
 
 owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库单 `outbound_orders.owner_code`；`OA` 调整单请求 `ownerCode`（P1-2 契约；P1-1 过渡期写默认货主，P1-3 删除回退）；`OT` 盘点单 owner（P5-2 才有列；**过渡期取该仓该商品库存行的唯一 owner**）；`OS` 库存行自身 `owner_code`；`OD` 默认货主（种子/迁移）；`OG` 只读合计（全货主，仅报表）。
 
@@ -136,12 +137,13 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 | 41 | `features/notifications/source-alerts.ts` | 读 stock（负库存告警） | OS/OG | **B**：告警锚点带 owner，文案不显示编码 |
 | 42 | `features/master-data/references.ts` | 读 stock+journal（停用守卫） | OG + 单货主 | **B**：仓库停用仍按全货主合计；货主停用需按该 owner 检查（P1-3）；P1-1 保持仓库守卫语义并登记新守卫 |
 | 43 | `db/correction-migration.ts` | 读 journal（011 down 守卫） | 无 | **C**：只用 `correction_id`，与 owner 无关；登记不改 |
-| — | `db/migrate.ts` | 迁移注册/down 守卫/guardedTables | 无 | **A**：登记 `032_owner_base`、补 down 守卫函数（见 §5.1），不计入 43 |
-| — | `db/product-eligibility.ts` | 读 stock 计数（商品资格） | OG | **C**：商品资格是全局属性，不按货主；查询不破坏 |
+| 44 | `features/maintenance/baseline.ts` | 读 stock 合计与逐格指纹（备份/恢复基线） | OG | **B**（P1-3/P1-4 后）：P1-1 单默认货主下内容不变；多货主后逐格指纹必须含 `owner_code` 才能稳定区分，属 027 基线重建范围（§10 #10），P1-1 只登记不改 SQL |
+| — | `db/migrate.ts` | 迁移注册/down 守卫/guardedTables | 无 | **A**：登记 `032_owner_base`、补 down 守卫函数（见 §5.1），不计入 44 |
+| — | `db/product-eligibility.ts` | 读 stock 计数（商品资格） | OG | **C**：商品资格是全局属性，不按货主；查询不破坏。（不计入 44：仅全局资格计数，无 owner 语义） |
 
 > 说明：`features/stock/journal-row.ts`、`features/stock/movements.ts`、`features/stock/peek.ts`、`features/stock/pending.ts`、`features/stock/pending-query.ts`、`features/stock/source-service.ts`、`features/stock/source-controller.ts`、`features/stock/adjust-controller.ts` 只消费上述 SQL 常量或做路由/字段映射，不直接出现 `stock`/`stock_journal` 表名；其中 `journal-row.ts` 输出结构在 P1-4 加 owner 字段时随 27/28 一起改。
 
-**P1-1 实施文件数（实数）**：`apps/api/src` **43 个文件 = A 类 13（032 合入即红，P1-1 同批改）+ B 类 28（多货主正确性，最迟 P1-3 G1/P1-4 补）+ C 类 2 核对不改**（B 类在 P1-1 只保证"SQL 可执行 + owner 透传"，过滤/展示留 P1-4）＋ `db/migrate.ts` 1 个（A，不计入 43）＋迁移 `032_owner_base.up/down.sql` 2 个＋演练/验收脚本（`scripts/`，P1-1 第 4 笔）；`db/product-eligibility.ts` 为核对项 C、不计入 43。**不是"约 16/20 文件"**。契约 8 见 §2.4；Web 20 / E2E 13 由界面批 t5 写入 `P1_2_OWNER_FILTER_SPEC.md`（本文件只给计数与归属，不重复维护清单）。
+**P1-1 实施文件数（实数）**：`apps/api/src` **44 个文件 = A 类 13（032 合入即红，P1-1 同批改）+ B 类 29（多货主正确性，最迟 P1-3 G1/P1-4 补；含 baseline）+ C 类 2 核对不改**（B 类在 P1-1 只保证"SQL 可执行 + owner 透传"，过滤/展示留 P1-4）＋ `db/migrate.ts` 1 个（A，不计入 44）＋迁移 `032_owner_base.up/down.sql` 2 个＋演练/验收脚本（`scripts/`，P1-1 第 4 笔）；`db/product-eligibility.ts` 为核对项 C、不计入 44。**不是"约 16/20 文件"**。契约 8 见 §2.4；Web 20 / E2E 13 由界面批 t5 写入 `P1_2_OWNER_FILTER_SPEC.md`（本文件只给计数与归属，不重复维护清单）。
 
 > 复核锚点（t3 点名，实施时按此三处先改）：`features/inventory/posting.ts:36/61/66`（stock 余额 SELECT / stock INSERT / journal INSERT 均缺 owner）、`features/inventory/stocktake-posting.ts:30/46`（盘盈盘亏 stock / journal 批量 INSERT）、`features/inventory/discovery-posting.ts:49/64`（发现行 stock / journal INSERT）。三处都必须带 `owner_code`，否则 032 后 INSERT 缺 NOT NULL 列、SELECT/联表读错货主行。
 
@@ -153,10 +155,10 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 |---|---|---|
 | `master-data.ts` | 主数据枚举含 `suppliers` | 枚举/路由改 `owners`，保留旧 `suppliers` 仅作已废弃别名；货主字段 `code` 内部不出参 |
 | `party-contacts.ts` | `partyType` 含 `supplier` | `owner` 枚举、`ownerCode` 字段、默认项约束；旧值仅迁移期兼容 |
-| `inbound.ts` | `supplierCode`/`supplierNameSnapshot` | 改 `ownerCode`/`ownerNameSnapshot`；请求/响应保持向后兼容一阶段（旧字段读入映射，不双写） |
+| `inbound.ts` | `supplierCode`/`supplierName`（契约字段，不是 `supplierNameSnapshot`；快照名在库表/读模型） | 改 `ownerCode`/`ownerName`；请求/响应保持向后兼容一阶段（旧字段读入映射，不双写） |
 | `list-display.ts` | 列/筛选标签「供应商」 | 改「货主」；货主编码列移除；历史名称列可选且默认不导出 |
 | `web-list-query.ts` | 列表查询参数无 `owner` | 增 `owner`（多值逗号）与 `includeInactiveOwners`；空值=全部；未知编码 422 |
-| `analysis.ts` | 看板/分析返回 partner 字段 | partner 语义区分货主/客户；P5-1 才按货主拆分，P1-2 只改字段名与中文 |
+| `analysis.ts` | 排行契约键为 `tops.suppliers`（`tops = {products,customers,suppliers}`，元素 `{code,name,inboundGrams,outboundGrams,rankedGrams}`） | 改 `tops.owners`；Web 消费处 `data.suppliers` 随契约批改 `owners`；`partner` 字段在报表 normalizer/出库读模型另有位置，不在 analysis 排行键内，P1-2 不在此处改 partner |
 | `audit-registry.ts` | 审计对象类型含 `suppliers` | 类型改 `owners`，旧审计记录只读展示不改写 |
 | `numbering-policy.ts` | 主数据编码类别含供应商 | 改「货主」；`S` 前缀与位宽不变 |
 
@@ -203,10 +205,10 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 
 | 表 | 032 后 | 新写要求 |
 |---|---|---|
-| `inbound_receipts` | `owner_code VARCHAR(80) NOT NULL` FK→`master_owners`；`owner_name_snapshot`（原 `supplier_name_snapshot` 改名，值不动）；`legacy_supplier_code VARCHAR(80) NULL`（原 `supplier_code` 值） | 沿用现有"供货方"选择，字段名改 owner_code；新建必填 |
-| `outbound_orders` | `owner_code VARCHAR(80) NULL` FK→`master_owners`；`owner_name_snapshot VARCHAR(200) NULL`；`customer_name VARCHAR(200) NULL`（032 放宽，原 001 为 NOT NULL）；索引 `(owner_code,status,created_at DESC,id DESC)` | 过渡期（P1-1~P1-2）由最小适配写默认货主；**P1-3 迁移 033 收紧 owner_code NOT NULL** 并删除回退；空客户写 NULL，历史空串保留（§3.5） |
-| `stock` | `owner_code VARCHAR(80) NOT NULL` FK；PK 改为 `(warehouse_code,owner_code,product_code,source_del_flag)` | 由单据货主写入；不改包/吨值与 CHECK |
-| `stock_journal` | `owner_code VARCHAR(80) NOT NULL` FK | 由单据/操作货主写入；不改 before/after 与精度 |
+| `inbound_receipts` | `owner_code VARCHAR(80) NOT NULL` FK→`master_owners`；`owner_name_snapshot`（原 `supplier_name_snapshot` 改名，值不动）；`legacy_supplier_code VARCHAR(80) NULL`（原 `supplier_code` 值） | **过渡限制（方案 A）**：P1-1/P1-2 服务端只接受默认货主，其他货主返回 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`（中文「该货主暂不可用于新单，P1-3 起开放」）；**P1-3 起放开**到全部启用货主。字段名改 owner_code，新建必填 |
+| `outbound_orders` | `owner_code VARCHAR(80) NULL` FK→`master_owners`；`owner_name_snapshot VARCHAR(200) NULL`；`customer_name VARCHAR(200) NULL`（032 放宽，原 001 为 NOT NULL）；索引 `(owner_code,status,created_at DESC,id DESC)` | 同上：P1-1/P1-2 新单只允许默认货主（422 同上），服务端写默认货主；**P1-3 迁移 033 收紧 owner_code NOT NULL** 并删除回退；空客户写 NULL，历史空串保留（§3.5） |
+| `stock` | `owner_code VARCHAR(80) NOT NULL` FK；PK 改为 `(warehouse_code,owner_code,product_code,source_del_flag)` | 由单据货主写入（过渡期只能默认货主）；不改包/吨值与 CHECK |
+| `stock_journal` | `owner_code VARCHAR(80) NOT NULL` FK | 由单据/操作货主写入（过渡期只能默认货主）；不改 before/after 与精度 |
 
 > 032 后的临时状态：商品还没有货主（P2-1）、库存表还没改名 `stock_aggregate`（P3-1）、桶层不存在（P3-2）——这是**计划内的中间态**，不得为了"看起来完整"提前建列/建表。
 
@@ -237,16 +239,16 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 
 | # | 时间点/批次 | 必须成立 | 落地位置 |
 |---:|---|---|---|
-| G0 | P1-1（032） | 只有默认货主有库存；新货主只建主数据、不建单、不产生库存（P1-2 只做契约/主数据）。此阶段盘点/报表口径不变 | P1-1 验收：非默认货主 `stock` 行数 = 0 |
-| G1 | P1-3（首次允许非默认货主入库） | **盘点歧义守卫必须先于/同批上线**：创建盘点、继续录入、回写前检查该仓每个商品「有库存的货主数 ≤ 1」；超过 1 返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，提示先按货主分仓/清零或等 P5-2。守卫未上线时，P1-3 不得把非默认货主放进入库/出库可选候选（只能默认货主） | 盘点模块（`stocktake/create`、`preview`、`post`）＋ P1-3 发布门禁 |
+| G0 | P1-1～P1-2（方案 A：服务端限制） | **守卫**：新建入库/出库的单据服务端只接受默认货主；请求其他货主一律 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`（中文原因），不得只靠前端置灰。因此非默认货主库存恒为 0（作为验收断言，而非仅承诺）；P1-2 的主数据候选接口对"新单可用"只返回默认货主 | P1-1 最小适配（inbound/outbound create 校验）＋ P1-2 候选接口 ＋ P1-1 负向测试 |
+| G1 | P1-3（首次允许非默认货主建单） | **盘点歧义守卫必须先于/同批上线**：创建盘点、继续录入、回写前检查该仓每个商品「有库存的货主数 ≤ 1」；超过 1 返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，提示先按货主分仓/清零或等 P5-2。G1 未上线时不得放开 G0 的默认货主限制 | 盘点模块（`stocktake/create`、`preview`、`post`）＋ P1-3 发布门禁 |
 | G2 | P1-3～P1-4 | 所有列表/报表/导出/看板默认「全部货主」合计，合计口径正确；不得静默挑一个货主，也不得声称"按货主拆分"；P1-4 加 `owner` 过滤后才提供按货主查询 | P1-4 查询与页面 |
 | G3 | P1-4 | 货主过滤默认全部、可切单货主；历史停用货主手动可选；盘点列表不加货主过滤（留 P5-2） | P1-4 验收 |
 | G4 | P1-3 起 | 货主停用守卫按「该货主」库存/进行中引用检查（不是全货主合计）；仓库停用仍按全货主合计 | 主数据守卫 |
 | G5 | P5-2 | 盘点加 `stocktakes.owner_code` 与快照/读数货主键，盘点按货主隔离、同仓串行；**G1 守卫在 P5-2 迁移同批移除**，不得提前删 | P5-2 迁移与验收 |
 
-- **为什么不能"全部货主"兜底**：只读合计可以全货主；盘点快照、库存余额、扣减与证据必须唯一货主。G1 是唯一允许"先拒绝、后适配"的过渡手段，拒绝理由必须是中文且可操作（提示受影响商品与货主）。
-- **顺序约束**：P1-3（可选非默认货主建单）→ G1 上线 → P3（双层库存/入库件重）→ P4 → P5-1（报表按货主/层）→ P5-2（盘点按货主，移除 G1）。若 P5-2 提前，可提前移除 G1，但必须同批补盘点 owner 键并重跑盘点回归。
-- **验收**：G1 生效期间必须有一条负向用例（同仓同商品两货主库存 → 创建盘点 422、回写 422）；G0 阶段必须校验非默认货主库存为 0；G2 阶段必须有"全货主合计=各货主之和"的对账用例。
+- **为什么不能"全部货主"兜底**：只读合计可以全货主；盘点快照、库存余额、扣减与证据必须唯一货主。G0 用服务端限制把非默认货主库存挡在门外，G1 是放开后唯一允许"先拒绝、后适配"的过渡手段，拒绝理由必须是中文且可操作（提示受影响商品与货主）。
+- **顺序约束**：P1-1/P1-2（G0 服务端限制）→ P1-3（先上线 G1，再放开非默认货主建单，同批 033）→ P3（双层库存/入库件重）→ P4 → P5-1（报表按货主/层）→ P5-2（盘点按货主，移除 G1）。若 P5-2 提前，可提前移除 G1，但必须同批补盘点 owner 键并重跑盘点回归。
+- **验收**：G0 阶段必须有负向用例（新入库/出库选非默认货主 → 422 中文原因）并校验非默认货主 `stock` 行数 = 0；G1 生效期间必须有负向用例（同仓同商品两货主库存 → 创建盘点 422、回写 422）；G2 阶段必须有"全货主合计=各货主之和"的对账用例。
 
 ## 4. 迁移 032 up
 
@@ -410,13 +412,15 @@ down 只允许在"迁移后没有产生非默认货主业务数据"时执行；�
 | # | 检查 | SQL（示意） | 不满足时的含义 |
 |---:|---|---|---|
 | 1 | 默认货主存在且唯一 | `SELECT COUNT(*) FROM master_owners WHERE is_default=1` = 1 | 默认货主被改名/删除/重复，结构已不可逆 |
-| 2 | 无任何非默认货主 | `SELECT code FROM master_owners WHERE is_default=0 LIMIT 1` 为空 | P1-2/P1-3 已建新货主，回退会丢主数据 → 前向修复 |
-| 3 | 单据/库存/流水不挂非默认货主 | `inbound_receipts`、`outbound_orders`、`stock`、`stock_journal` 中 `owner_code<>(SELECT code FROM master_owners WHERE is_default=1)` 均空 | 已有非默认货主业务数据 → 前向修复 |
+| 2 | 无**迁移后新建**的货主 | `SELECT code FROM master_owners WHERE is_default=0 AND legacy_code IS NULL LIMIT 1` 为空。014 已为存量供应商回填 `legacy_code=code`，故 `legacy_code` 非空=迁移来源（可回退合并回供应商），为空=032 后经 API 新建（回退无供应商来源） | 已新建货主 → 回退会丢主数据；前向修复或由用户接受删除（本规格不接受，见 §5.4） |
+| 3 | 单据/库存/流水不挂非默认货主 | `inbound_receipts`、`outbound_orders`、`stock`、`stock_journal` 中 `owner_code IS NULL OR owner_code<>(SELECT code FROM master_owners WHERE is_default=1)` 均空 | 有非默认货主业务数据，或列被写成 NULL → 前向修复 |
 | 4 | 入库留证完整（回退必需） | `SELECT id FROM inbound_receipts WHERE legacy_supplier_code IS NULL LIMIT 1` 为空 | 无法恢复 `supplier_code`，回退会造空外键 |
-| 5 | 联系人无孤儿 | `party_type='owner'` 行的 `owner_ref_code` 均能在 `master_owners` 找到 | 回退会产生孤儿联系人 |
+| 5a | 默认货主**没有联系人** | `SELECT id FROM party_contacts WHERE party_type='owner' AND owner_ref_code=(SELECT code FROM master_owners WHERE is_default=1) LIMIT 1` 为空 | D6 会把默认货主编码写成 `supplier_code`，D7 删默认货主后成为孤儿 → D10 建 FK 失败；拒绝原因「拒绝回退：默认货主存在联系人，回退会丢失归属」 |
+| 5b | 默认货主**没有默认联系人** | `SELECT 1 FROM party_contact_defaults WHERE party_type='owner' AND party_code=(SELECT code FROM master_owners WHERE is_default=1) LIMIT 1` 为空 | 同上；拒绝原因「拒绝回退：默认货主存在默认联系人」 |
+| 5c | 迁移来源联系人无孤儿 | `party_type='owner'` 且 `owner_ref_code<>默认货主` 的行，其 `owner_ref_code` 均能在 `master_owners` 找到 | 回退会产生孤儿联系人 |
 | 6 | 无 032 之后的后续迁移 | 若已应用 033/P3/P4/P5 迁移（`product_id`、`stock_buckets`、`pick_channel` 等），先按各自 down 回退到 032 | 跨批回退不在本 down 职责内 |
 
-> **与 §5.3 的关系**：迁移本身必然产生 `party_type='owner'` 的联系人/默认项；条件 2/3 成立时它们全部属于默认货主或存量档案，可机械映射回 `supplier`，**不构成拒绝理由**。只有出现非默认货主（条件 2/3 失败）才拒绝。
+> **与 §5.3 的关系**：迁移来源货主（`legacy_code` 非空）的联系人可机械映射回 `supplier`；**默认货主的联系人/默认项不可映射**（回退后无对应供应商），因此由 5a/5b 明确拒绝并给中文原因，不留在 D6 之后才发现 FK 建不起来。条件 2 已拒绝所有迁移后新建货主，故其联系人不进入回退路径。
 
 ### 5.2 down 可执行顺序（R2）
 
@@ -518,9 +522,10 @@ ALTER TABLE party_contact_defaults
 `MULTI_OWNER_SPEC` §14.2 第 12 步写"若已存在 `party_type='owner'` 的联系人/默认项，先拒绝；否则逆序恢复"。但**迁移本身就产生 owner 联系人/默认项**（存量送货档案全部改 owner），照字面执行会让 032 永不可回退。落地口径：
 
 - 联系人可**机械映射回退**：`owner_ref_code → supplier_code`、`party_type='owner' → 'supplier'`、恢复生成列 `COALESCE(customer_code,supplier_code)`（D5/D6）；
-- 因此拒绝条件只保留 §5.1 的条件 1–6；"存在 owner 联系人/默认项"本身不是拒绝理由——它们全部可由默认货主与存量档案映射回 supplier；
-- 与 §5.1 一致：只要没有非默认货主及其业务数据，联系人/默认项数量与归属在回退前后必须逐项相等（§7.7 第 3 步核对）；
-- 该澄清已登记台账；若用户要求更严格（例如保留 owner 联系人就拒绝），则该 down 只能演练到"迁移后未创建任何联系人"，须在 P1-5 记录写明，不能假装可回退。
+- 但只有**迁移来源货主**（014 已回填 `legacy_code=code`，即原供应商档案）的联系人能这样映射；**默认货主的联系人/默认项没有对应供应商**，D6 后 `supplier_code` 会成为孤儿、D10 建 FK 失败，因此由 §5.1 条件 5a/5b **明确拒绝**并给中文原因，不再宣称"全部可映射"；
+- 迁移后新建货主（`legacy_code` 为空）由 §5.1 条件 2 拒绝，其联系人不进入回退路径；
+- 与 §5.1 一致：条件 1–6 全过时，迁移来源联系人与默认项的数量/归属在回退前后逐项相等（§7.7 第 3 步核对）；"存在 owner 联系人"本身不是拒绝理由，"存在默认货主联系人"才是；
+- 该澄清已登记台账；若用户要求更严格（例如保留任意 owner 联系人就拒绝），则 down 只能在"迁移后未创建任何联系人"的库演练，须在 P1-5 记录写明，不能假装可回退。
 
 ### 5.4 down 演练与已接受差异
 
@@ -532,8 +537,9 @@ ALTER TABLE party_contact_defaults
    - `master_code_counters.S` 比迁移前 +1（§5.5）；
    - `customer_name` 中迁移后产生的 `NULL` 被归一为 `''`（D3）；
    - FK/索引物理名与 031 的自动名不同（行为一致）；
-4. 拒绝条件验证：建一个非默认货主（或把一张单挂非默认货主）后执行 down，必须抛「拒绝回退：已有非默认货主或其业务数据」；
-5. 任何一项差异超出上述清单即视为 down 不合格，停止并修脚本，不得带病合入。
+4. 拒绝条件验证（逐条，中文原因）：①新建一个 `legacy_code` 为空的非默认货主 → 条件 2 拒绝；②把一张单/一行库存挂非默认货主，或把 owner 写成 NULL → 条件 3 拒绝；③给默认货主建一个联系人/默认项 → 条件 5a/5b 拒绝；④清空一张入库单的 `legacy_supplier_code` → 条件 4 拒绝；
+5. **不接受**"迁移后新建、无业务数据的货主随 down 丢失"：条件 2 直接拒绝，必须先由用户决定删除该货主或前向修复，不得静默丢主数据；
+6. 任何一项差异超出上述清单即视为 down 不合格，停止并修脚本，不得带病合入。
 
 ### 5.5 口径澄清四：编号计数器不回退
 
@@ -736,6 +742,19 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 
 - 032 验收只要求"列已放宽 + 存量三项计数不变 + 异常清单被记录"；"空客户可保存并显示未填写客户"属 P1-2/P1-3 功能验收（§6.3）。
 
+### 7.9 过渡期服务端限制（方案 A，G0）
+
+```sql
+-- 断言：P1-1/P1-2 期间非默认货主库存必须为 0（服务端限制的结果，不是承诺）
+SELECT COUNT(*) FROM stock
+WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
+-- 期望 0；若 >0 说明有新单绕过限制，停止发布并查创建入口
+```
+
+- 负向接口用例（P1-1 测试笔 / P1-2 API 测试）：`POST /inbound`、`POST /outbound` 传非默认货主 → 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`，中文原因「该货主暂不可用于新单，P1-3 起开放」；传默认货主 → 成功。
+- 候选接口（P1-2）：`/master/owners?status=active` 对"新单可用"只返回默认货主，或用独立 `selectableForNewDocuments=true` 过滤；P1-3 上线 G1 后放开。
+- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫。
+
 ## 8. 禁止项（032 交付红线）
 
 1. 不改任何单号、业务日期、状态、客户、商品、包数、吨数、`source_del_flag`、`source_id`、行号；只加货主与改名；
@@ -750,7 +769,8 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 10. 不在已迁移库上"补跑/改脚本重跑"；脚本变更必须整库恢复后重来（checksum 会拒绝）；
 11. 不用"全部货主"兜底任何**写路径或单货主读路径**（库存余额、加锁、扣减、盘点快照、证据反查必须唯一货主；只有只读合计可全货主），见 §2.3/§3.6；
 12. 不改写 `customer_name` 存量值（含空串）：032 只放宽列，空值显示在 P1-2/P1-3 统一映射「未填写客户」，见 §3.5；
-13. 不越批移除 §3.6 的 G1 盘点歧义守卫：P5-2 迁移同批才允许删除，P1-3 上线非默认货主建单前必须先有 G1。
+13. 不越批移除 §3.6 的 G1 盘点歧义守卫：P5-2 迁移同批才允许删除，P1-3 上线非默认货主建单前必须先有 G1；
+14. 不在 P1-3 的 G1 上线前放开 §3.6 G0 的默认货主限制（P1-1/P1-2 新单只允许默认货主），也不得用前端置灰代替服务端 422 校验。
 
 ## 9. 提交拆分与验收门禁
 
@@ -771,10 +791,10 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 | # | 提交 | 内容 | 依赖 |
 |---|---|---|---|
 | 1 | `feat(db): 032 owner base migration` | `032_owner_base.up.sql`/`.down.sql`（含 §5.2 D1–D10 的 down）、`migrate.ts` 登记迁移 + `guardOwnerBaseDown`（§5.1 六条） | 本规格 |
-| 2 | `feat(api): adapt owner base` | 43 文件（§2.3）：A 类 13 个（032 合入即红的写链/种子/契约改名）必改，B 类 28 个保证「SQL 可执行 + owner 透传」（多货主盘点/过滤最迟 P1-3 G1/P1-4），C 类 2 个登记不改；`db/migrate.ts`；**REST 契约字段名本笔不变**，P1-2 才改契约与文案 | 1 |
-| 3 | `test(api,web): adapt owner base` | 单测夹具、种子与 E2E 库存专项（§2.4 的 13 个）适配；不新增测试框架 | 2 |
-| 4 | `chore(scripts): 032 rehearsal & verify` | 迁移前后指纹 + §7 验收 SQL（含 §7.8 客户分布）、克隆库 up/down 演练脚本（§5.2/§5.4） | 1 |
-| 5 | `docs(acceptance): P1_1_ACCEPTANCE` | 迁移/回填报告、down 演练记录、已接受差异（计数器 +1、NULL→''、FK/索引名）、§2.3 43 文件核对表 | 1–4 |
+| 2 | `feat(api): adapt owner base` | 44 文件（§2.3）：A 类 13 个（032 合入即红的写链/种子/契约改名）必改，B 类 29 个保证「SQL 可执行 + owner 透传」（多货主盘点/过滤最迟 P1-3 G1/P1-4，含 baseline），C 类 2 个登记不改；`db/migrate.ts`；**本笔同时实现 §3.6 G0 服务端限制**（P1-1/P1-2 新入库/出库只接受默认货主，422）；**REST 契约字段名本笔不变**，P1-2 才改契约与文案 | 1 |
+| 3 | `test(api,web): adapt owner base` | 单测夹具、种子与 E2E 库存专项（§2.4 的 13 个）适配；**补 §7.9 G0 负向用例**（非默认货主 422、默认货主成功）；不新增测试框架 | 2 |
+| 4 | `chore(scripts): 032 rehearsal & verify` | 迁移前后指纹 + §7 验收 SQL（含 §7.8 客户分布、§7.9 非默认库存=0）、克隆库 up/down 演练脚本（§5.2/§5.4） | 1 |
+| 5 | `docs(acceptance): P1_1_ACCEPTANCE` | 迁移/回填报告、down 演练记录、已接受差异（计数器 +1、NULL→''、FK/索引名）、§2.3 44 文件核对表、G0 负向用例结果 | 1–4 |
 
 > 为什么第 2 笔必须在本批：032 改名/改主键后 API 立即引用不存在的表或写入缺 owner 的行，构建、单测与库存写链都会红；把它算进 P1-1 是"可合入最小适配"，P1-2 仍负责契约、别名与文案。
 
@@ -782,17 +802,17 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 
 | 批次 | 内容 | 迁移 | 前置 |
 |---|---|---|---|
-| P1-2 | `/master/owners`、旧别名、契约 8 文件与文案；`customer_name` 空值与 `ownerCode` 契约 | 无 | P1-1 应用 |
-| P1-3 | Web 货主页签/文案/纸单/导出；**033 收紧 `outbound_orders.owner_code NOT NULL` 并删除默认货主回退** | **033** | P1-2 完成且 Web 能显式选货主 |
+| P1-2 | `/master/owners`、旧别名、契约 8 文件与文案；`customer_name` 空值与 `ownerCode` 契约；**候选接口按 G0 只返回默认货主给新单，直到 P1-3** | 无 | P1-1 应用 |
+| P1-3 | Web 货主页签/文案/纸单/导出；**先上线 G1 盘点歧义守卫，再放开 G0 默认货主限制**；**033 收紧 `outbound_orders.owner_code NOT NULL` 并删除默认货主回退** | **033** | P1-2 完成且 G1 已上线 |
 | P1-4 | 入库/出库/库存/报表/看板货主过滤默认全部；**不含盘点**（盘点留 P5-2） | 无 | P1-3 |
 | P1-5 | 回归与迁移验收：`033` 已应用、owner 空值 0、聚合差 0、联系人约束、E2E | 无 | P1-1..P1-4 |
 
 ### 9.3 验收门禁（全过才允许应用开发库）
 
-1. 克隆库（库名匹配 `maozhi_(dev|dev_sample|test_*|restore_*)`，独立临时库优先）up/down 各一次；down 按 §5.2 顺序**成功**并留下记录；§5.1 拒绝条件逐条验证；
-2. §7.1–§7.6 全部 0 或与期望一致；§7.2 指纹逐项相等；§7.8 存量客户三项计数不变；`stock` 逐仓逐品差 0（含零余额/软删行）；
-3. `npm run test` 全绿、`npm run build` exit 0；涉及的 API/契约/Web 单测与相关 E2E 通过（文档批不跑，实施批必须跑）；
-4. 43 文件核对表（§2.3）逐项签字：A 类改完、B 类 SQL 可执行且 owner 已透传、C 类有理由；不得用"全部货主"兜底写路径；
+1. 克隆库（库名匹配 `maozhi_(dev|dev_sample|test_*|restore_*)`，独立临时库优先）up/down 各一次；down 按 §5.2 顺序**成功**并留下记录；§5.1 拒绝条件逐条验证（含默认货主联系人 5a/5b、`legacy_code` 空货主条件 2）；
+2. §7.1–§7.9 全部 0 或与期望一致；§7.2 指纹逐项相等；§7.8 存量客户三项计数不变；§7.9 非默认货主库存=0；`stock` 逐仓逐品差 0（含零余额/软删行）；
+3. `npm run test` 全绿、`npm run build` exit 0；涉及的 API/契约/Web 单测与相关 E2E 通过（文档批不跑，实施批必须跑）；**G0 负向用例（非默认货主 422）必须通过**；
+4. 44 文件核对表（§2.3）逐项签字：A 类改完、B 类 SQL 可执行且 owner 已透传（含 baseline 登记）、C 类有理由；不得用"全部货主"兜底写路径；
 5. 不新增设计 Token、不引入新库/字体、无迁移外代码顺手改；
 6. 验收记录区分「代码完成 / 构建通过 / 本地库演练 / 实体设备 / 生产验收」，未做的写未做；
 7. 应用开发库前备份 + 指纹；不得写 `maozhi_dev_sample` 以外的库，不得写生产。
@@ -804,10 +824,10 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 | 业务口径 | **go**：§18 C1/C3/C4/C5/C25–C27 已落到红线与领域规则；Q1–Q22 全关闭 |
 | 迁移设计 | **go**：up 顺序、联系人重建、回填、主键、FK、`customer_name` 放宽已写到可执行粒度；5 条口径澄清已登记 |
 | 回退（R2） | **go**：§5.2 D1–D10 可执行；先恢复 `inbound.supplier_code` 再删默认货主再重建 FK；§5.1/§5.3 口径一致；§5.4 已列接受差异；§7.7 要求 down 成功 |
-| 代码影响面（R1） | **go**：`apps/api/src` 43 文件逐项清单（§2.3）+ `db/migrate.ts` + 2 个迁移 SQL；A 类 13、B 类 28、C 类 2；不再用估算 |
+| 代码影响面（R1） | **go**：`apps/api/src` 44 文件逐项清单（§2.3：38 直接 SQL + 6 写入口）+ `db/migrate.ts` + 2 个迁移 SQL；A 类 13、B 类 29、C 类 2；不再用估算 |
 | 契约（R4） | **go**：契约 8 文件逐项改法（§2.4），归 P1-2；不在 P1-1 改契约 |
 | Web/E2E（R4） | **go（交接 t5）**：Web 20 / E2E 13 的文件清单与断言由 t5 写入 `P1_2_OWNER_FILTER_SPEC.md`，本文件只保留计数与归属，不重复维护 |
-| 过渡守卫（R4） | **go**：§3.6 G0–G5 定义批次顺序；P1-3 允许非默认货主建单前必须上线 G1 盘点歧义守卫，P5-2 同批移除；`MULTI_OWNER_SPEC` §15.7 同步 |
+| 过渡守卫（R4） | **go（有条件）**：采用方案 A——P1-1/P1-2 服务端只允许默认货主（422，§3.6 G0/§7.9），P1-3 先上线 G1 再放开并执行 033，P5-2 同批移除 G1；条件写死在 §3.6/§9.2.1/§9.3；`MULTI_OWNER_SPEC` §15.7 同步 |
 | 客户为空（R8） | **go**：032 只放宽列 + 存量不改写 + 显示统一「未填写客户」+ §7.8 计数门禁 |
 | 033 收紧（R9） | **go**：已写入 §3.3/§9.2.1 与 `MULTI_OWNER_SPEC` §15.1；P1-3 必须在 Web 能选货主后执行 |
 | 腈纶/品类通用性 | **go**：032 只加货主与批次/等级路径（P2）这类通用仓储维度，不新增旦数/孔数/光泽/色号/生产线/生产厂等腈纶专有列；专有属性一律走自定义字段（§18 C20/C21），换品类不需改 032 结构 |
@@ -825,7 +845,7 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 | 5 | 盘点多货主歧义（032 后、P5-2 前） | 过渡期以「该仓该商品库存行唯一 owner」运行；歧义返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`；P5-2 改 `stocktakes.owner_code` 后同批移除守卫（§3.6 G1/G5、§9.4） |
 | 6 | 货主编码不展示 vs 编码唯一但名称可重复 | 列表需靠状态/联系人等辨识；重名允许，不允许用编码列救场 |
 | 7 | `party_contacts` 旧 CHECK 名 `party_contacts_chk_1` 若在目标库不同 | 由 §4.3「实施注意 1」用 `SHOW CREATE TABLE` 落实名；顺序仍"先删索引/CHECK → 再删列" |
-| 8 | 过渡期出库单默认货主回退代码 | P1-1 临时口径，**P1-3 的 033 必须删除**；P1-1 验收记录写明 |
+| 8 | 过渡期出库单默认货主回退代码 | P1-1/P1-2 同时受 G0 服务端限制（只允许默认货主）；P1-3 先上线 G1 再放开并删除回退，033 收紧；P1-1 验收记录写明这是临时口径（§3.6/§7.9） |
 | 9 | 样本/种子数据 | 032 后 `seed*.ts` 必须写 `master_owners`、默认货主与 `stock.owner_code`；不得为新结构造两份主数据 |
 | 10 | 旧备份基线（027）与新 `stock` 主键 | 032 后指纹与 032 前基线不同；P1-1 需重建一次基线或在报告中标注旧基线不可比（`features/maintenance/baseline.ts` 只读不破） |
 
@@ -833,3 +853,4 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 
 - 2026-11-27：按 `MULTI_OWNER_SPEC` §14 与 P1-1 批次新建本规格；核对 001–031 实际结构（含 012 生成列/CHECK/FK、016 发货、031 证据列），写入 032 up/down、回填、验收 SQL、禁止项、提交拆分与 go/no-go；登记 5 条口径澄清（货主表主键列名、`stock` 主键含货主、outbound 过渡可空、计数器不回退、出库历史名称）。代码与迁移均未实现。
 - 2026-11-27（t4 修复，回应 t3 R1/R2/R4/R8/R9）：§2.3 改为 `apps/api/src` **43 文件全量清单**（39 直接 SQL + 4 写入口，逐项 owner 来源与改法，取消"约 16/20"）；§2.4 登记契约 8 文件逐项改法（Web 20/E2E 13 交 t5 写 P1_2）；§3.5/§6.3/§7.8 补 `customer_name` NULL 迁移与历史口径；§3.6 新增 G0–G5 过渡守卫（非默认货主库存 vs 盘点/报表）；§5 重写为可执行 down（D1–D10：先恢复 `inbound.supplier_code` → 再删默认货主 → 再改表名并重建 FK），统一 §5.1/§5.3 拒绝口径并新增 §5.4 演练与接受差异；§9.2.1 登记 033/P1-3 收紧；§9.3/§9.4/§10 更新门禁、go/no-go 与盘点过渡守卫。仍只改文档，未写代码/迁移。
+- 2026-11-27（t7 二次修复，回应 t6 复核）：§5.1 条件 2 改为「`is_default=0 AND legacy_code IS NULL` 才拒绝」以区分迁移来源与新建货主，条件 3 改为 `owner_code IS NULL OR owner_code<>默认货主`，新增 5a/5b 拒绝默认货主联系人/默认项并给中文原因，§5.3 改掉"全部可映射"表述；§3.6 采用**方案 A**：P1-1/P1-2 服务端只允许默认货主（422，新增 §7.9），P1-3 先上线 G1 再放开，§9.4 改为"go（有条件）"；§2.3 补入 `baseline.ts` 并按实际组成改写为 **44 = 38 直接 SQL + 6 写入口**（A13/B29/C2），删除重复的"2 个透传调用点"说明；§2.4 修正 `inbound.ts`（`supplierCode`/`supplierName`）与 `analysis.ts`（`tops.suppliers`，partner 另在报表 normalizer）两行；同步 MULTI_OWNER_SPEC §15.1/§15.7、IMPLEMENTATION_PLAN 与 P1_2 的契约归属/Q12 状态。仍只改文档，未写代码/迁移。
