@@ -52,12 +52,14 @@ async function addMovement(db: Database, wh: string, product: string, m: Movemen
         after_weight: tonnes(after.g),
       })
     : null;
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   await db.run(
-    `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,
+    `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
     source_id,source_business_type,source_del_flag,source_row_json,operation_id,packages_before,packages_after,tonnes_before,tonnes_after)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       wh,
+      owner,
       product,
       m.q,
       tonnes(m.g),
@@ -95,7 +97,7 @@ export async function seedReportEvidence(db: Database): Promise<void> {
       { q: 11, g: 3_300_000 },
     );
     await tx.run(
-      `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_row_json) VALUES('RPT-W1','RPT-GAP',12,'3.6000',?)`,
+      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES('RPT-W1',(SELECT code FROM master_owners WHERE is_default=1),'RPT-GAP',12,'3.6000',?)`,
       [JSON.stringify({ stock_qty: 12, stock_weight: '3.6000' })],
     );
   });
@@ -115,7 +117,7 @@ async function seedCell(db: Database, wh: string, product: string): Promise<void
     balance,
   );
   await db.run(
-    `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,?,?,?,?)`,
+    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,?,?,?)`,
     [
       wh,
       product,

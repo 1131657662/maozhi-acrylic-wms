@@ -8,6 +8,7 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
     inboundPerProduct = Math.ceil((count - productCount) / productCount),
     createdAt = new Date(`${day}T10:00:00+08:00`).toISOString().replace('T', ' ').slice(0, 23),
     openingAt = new Date(`${previousDay(day)}T10:00:00+08:00`).toISOString().replace('T', ' ').slice(0, 23);
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   await reportMasters(db, warehouse);
   await db.transaction(async (tx) => {
     for (let productNo = 1; productNo <= productCount; productNo++)
@@ -34,9 +35,9 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
           eventTime = opening ? openingAt : createdAt;
         operationValues.push('(?,?,?,?,?,?)');
         operations.push(id, 'inbound.confirm', `B3C-PERF-${index + 1}`, 'B3c 性能夹具', 'owner', eventTime);
-        journalValues.push('(?,?,?,?,?,?,?,?,?,?,?,?)');
+        journalValues.push('(?,?,?,?,?,?,?,?,?,?,?,?,?)');
         journals.push(
-          warehouse, product, 1, '0.1000', eventTime, id,
+          warehouse, owner, product, 1, '0.1000', eventTime, id,
           eventNo, eventNo + 1, (beforeGrams / 1_000_000).toFixed(4), (afterGrams / 1_000_000).toFixed(4),
           null, null,
         );
@@ -46,7 +47,7 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
         operations,
       );
       await tx.run(
-        `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,operation_id,
+        `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,operation_id,
           packages_before,packages_after,tonnes_before,tonnes_after,source_id,source_business_type) VALUES ${journalValues.join(',')}`,
         journals,
       );
@@ -55,8 +56,8 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
       const packages = 1 + Math.min(inboundPerProduct, count - productCount - (productNo - 1) * inboundPerProduct),
         tonnes = (packages / 10).toFixed(4);
       await tx.run(
-        `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,?,?,?,?)`,
-        [warehouse, productCode(productNo), packages, tonnes, JSON.stringify({ stock_qty: packages, stock_weight: tonnes })],
+        `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,?,?,?,?,?)`,
+        [warehouse, owner, productCode(productNo), packages, tonnes, JSON.stringify({ stock_qty: packages, stock_weight: tonnes })],
       );
     }
   });
