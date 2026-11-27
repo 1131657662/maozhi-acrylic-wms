@@ -77,8 +77,9 @@
 | HTTP | `GET /api/v1/messages`、`/unread-count` | 分页、活动未读数 |
 | HTTP | `POST /api/v1/messages/:id/read`、`/read-all` | 幂等已读 |
 | 后台 | `features/notifications/scan.ts` | 定时扫描六类来源 |
-| Web 页面 | `apps/web/src/pages/messages.tsx` + `features/messages/*` | 列表、筛选、角标 |
+| Web 页面 | `apps/web/src/pages/messages.tsx` + `features/messages/*` | 列表、筛选；未读角标在页头铃铛 |
 
+- 入口只有页头铃铛（`components/content-header`）及其未读角标；`config/routes.ts` 的 `/messages` 为 `hideInMenu`，侧栏不再有消息中心项与未读角标（`docs/WEB_UX_SPEC.md` §1.3）。
 - 六类来源：`pending`（待处理）、`shipment_overdue`（发货超时）、`stocktake_overdue`（盘点超时）、`catalog_stale`（目录过期）、`backup_failed`（备份失败）、`anomaly`（异常）。
 - 扫描：按库名 `GET_LOCK` 互斥 → 同一事务内六类协调 → 写 `notification_scan_state`；失败回滚并记录状态。
 - 清理只删除「已过期且已读或已解除」的通知；不静默清理活动项。

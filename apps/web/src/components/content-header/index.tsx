@@ -23,7 +23,7 @@ export function ContentLayout({ children }: { children: ReactNode }) {
               aria-label={identityCopy.messages}
               aria-describedby="header-unread-count"
             >
-              <MessageMenuLabel header>
+              <MessageMenuLabel>
                 <BellOutlined aria-label={identityCopy.messages} />
               </MessageMenuLabel>
             </Link>

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { MESSAGES, messageListSchema, type SystemMessage } from '@wms/contracts';
+import { MESSAGES, messageCopy, messageListSchema, type SystemMessage } from '@wms/contracts';
 import { test } from './list-test';
 import { browserMessageSources, duePendingSource } from './messages-fixture';
 import { e2eDatabase, screenshotWidths } from './inventory-helpers';
@@ -22,7 +22,7 @@ test('B8c六类真实扫描、逐条跳转已读、共享角标即时减少与�
       const before = (await (await page.request.get('/api/v1/messages/unread-count')).json()).data.unreadCount;
       await page.locator(`tr[data-row-key="${row.id}"]`).getByRole('link').click();
       await expect(page).toHaveURL(new RegExp(`${String(row.link_path)}$`));
-      await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', `未读 ${before - 1} 条`);
+      await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', `未读 ${before - 1} 条`);
       expect((await c.db.get('SELECT read_at FROM notifications WHERE id=?', [String(row.id)]))?.read_at).toBeTruthy();
       await expect(page.getByRole('main')).not.toContainText('对象不存在');
     }
@@ -63,7 +63,7 @@ test('B8c类型/未读筛选、真实分页和全部已读', async ({ page }) =>
     await expect(page).toHaveURL(filteredUrl);
     await expect(page.locator('.ant-pagination-item-active')).toHaveText('2');
     await page.getByRole('button', { name: '全部已读', exact: true }).click();
-    await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', '未读 0 条');
+    await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', '未读 0 条');
     await expect(page.getByText('暂无消息', { exact: true })).toBeVisible();
   } finally {
     await db.close();
@@ -98,7 +98,8 @@ test('B8c加载、列表错误与未知角标分开，重试恢复', async ({ pa
   await page.route('**/api/v1/messages/unread-count', (route) => route.fulfill(failure));
   await page.reload();
   await expect(page.getByText('消息读取失败，请重试', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('message-unread-badge')).toHaveCount(0);
+  await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', messageCopy.unknown);
+  await expect(page.getByTestId('header-unread-badge').locator('.ant-badge-count')).toHaveCount(0);
   await expect(page.getByText('暂无消息', { exact: true })).toHaveCount(0);
   await page.unroute('**/api/v1/messages?*');
   await page.unroute('**/api/v1/messages/unread-count');
@@ -114,16 +115,16 @@ test('B8c加载、列表错误与未知角标分开，重试恢复', async ({ pa
   await expect(page.getByText('暂无消息', { exact: true })).toHaveCount(0);
 });
 
-test('侧栏轮询，点击先跳转，异步标读失败在目标页提示', async ({ page }) => {
+test('页头轮询，点击先跳转，异步标读失败在目标页提示', async ({ page }) => {
   await page.clock.install();
   await page.goto('/messages');
   const db = e2eDatabase();
   try {
-    await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', /未读 \d+ 条/);
+    await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', /未读 \d+ 条/);
     const before = (await (await page.request.get('/api/v1/messages/unread-count')).json()).data.unreadCount;
     const id = await notificationFixture(db, { createdAt: '2099-01-02 00:00:00' });
     await page.clock.runFor(60001);
-    await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', `未读 ${before + 1} 条`);
+    await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', `未读 ${before + 1} 条`);
     await page.reload();
     const blocked = page.waitForEvent('request', request => request.url().endsWith(`/messages/${id}/read`));
     let release!: () => void;
@@ -165,7 +166,7 @@ test('F09 启动器注入扫描回调：调度时钟扫描后未读角标增加'
   try {
     await page.clock.install();
     await page.goto('/messages');
-    const badge = page.getByTestId('message-unread-badge');
+    const badge = page.getByTestId('header-unread-badge');
     await expect(badge).toHaveAttribute('aria-label', /未读 \d+ 条/);
     // 第一轮由调度时钟结算既有提醒；夹具不直接调用扫描。
     const settled = await scanMark();

@@ -32,10 +32,9 @@ test('账号菜单键盘、退出确认与同页锚点焦点', async ({ page, id
   await expect(page.getByLabel('显示名', { exact: true })).toBeFocused();
   await header.getByRole('link', { name: /消息中心/ }).click();
   await expect(page).toHaveURL('/messages');
-  await expect(page.getByTestId('header-unread-badge')).toHaveAttribute(
-    'aria-label',
-    (await page.getByTestId('message-unread-badge').getAttribute('aria-label'))!,
-  );
+  const unread = (await (await page.request.get('/api/v1/messages/unread-count')).json()).data.unreadCount as number;
+  await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', `未读 ${unread} 条`);
+  await expect(page.getByTestId('message-unread-badge')).toHaveCount(0);
   await trigger.click();
   await items.getByText('退出登录').click();
   await page

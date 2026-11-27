@@ -24,7 +24,7 @@ test('连续打开消息时，第二次跳转无需等待第一次标读', async
     await expect(page).toHaveURL(/\/outbound\/DEMO-001$/);
     expect((await db.get('SELECT read_at FROM notifications WHERE id=?', [second]))?.read_at).toBeNull();
     release();
-    await expect(page.getByTestId('message-unread-badge')).toHaveAttribute('aria-label', `未读 ${before - 2} 条`);
+    await expect(page.getByTestId('header-unread-badge')).toHaveAttribute('aria-label', `未读 ${before - 2} 条`);
   } finally {
     release();
     await db.close();

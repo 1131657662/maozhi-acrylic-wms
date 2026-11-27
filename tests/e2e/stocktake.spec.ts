@@ -106,11 +106,13 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
     await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
     await screenshotWidths(page, 'b3a-list');
     await page.goto('/');
-    await expect(page.getByTestId('active-stocktakes')).toContainText('1');
+    await expect(page.getByTestId('stocktake-menu-badge')).toHaveText('1');
     const denied = await post(page, `/inbound/${pending.id}/confirm`, {});
     expect(denied.status()).toBe(409);
     expect((await denied.json()).message).toContain(take.number);
-    await page.getByTestId('active-stocktakes').click();
+    await page.locator('aside.ant-layout-sider').getByRole('link', { name: /库存盘点/ }).click();
+    await expect(page).toHaveURL('/stocktakes');
+    await page.getByRole('link', { name: take.number, exact: true }).click();
     await expect(page).toHaveURL(`/stocktakes/${take.id}`);
     await expect(page.getByText(/盘点进行中只能作废后提前恢复/)).toBeVisible();
     await screenshotWidths(page, 'b3a-forgotten-window');
@@ -122,6 +124,7 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
     await expect(page.getByText('已作废', { exact: true })).toBeVisible();
     expect(await db.all('SELECT * FROM stock')).toEqual(before);
     expect(await db.all('SELECT * FROM stock_journal')).toEqual(journal);
+    await expect(page.getByTestId('stocktake-menu-badge')).toHaveCount(0);
     expect((await post(page, `/inbound/${pending.id}/confirm`, {})).status()).toBe(200);
     await page.goto('/stocktakes?status=counting');
     await expect(page.getByText('暂无盘点单，点击“新建盘点”开始。')).toBeVisible();

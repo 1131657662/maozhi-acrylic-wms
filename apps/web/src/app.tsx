@@ -10,14 +10,14 @@ import { authKeys } from './features/auth/keys';
 import { ApiError } from './api/client';
 import { identityCopy } from './features/identity/copy';
 import './styles.css';
-import { ActiveStocktakeLink } from './features/stocktake/active-link';
+import { StocktakeMenuLabel } from './features/stocktake/menu-badge';
+import { SidebarMenuHost, sidebarMenuDataRender } from './components/sidebar-menu';
 import { ErrorNotifications } from './components/ErrorNotifications';
 import { ERROR_MAX_VISIBLE } from './text';
 import { UnsavedNavigation } from './components/form-protection/UnsavedNavigation';
 import { RepeatKeyGuard } from './components/form-protection/RepeatKeyGuard';
 import { workbenchKeys } from './features/workbench/keys';
 import { analysisKeys } from './features/analysis/queries';
-import { MessageMenuLabel } from './features/messages/menu-label';
 import { T1_THEME_TOKENS } from './theme/design-tokens';
 import { ContentLayout } from './components/content-header';
 
@@ -86,15 +86,22 @@ export const layout: RunTimeLayoutConfig = () => ({
       )}
     </Link>
   ),
+  menu: { locale: false, autoClose: false },
+  menuDataRender: sidebarMenuDataRender,
   menuItemRender: (item, dom, props) =>
     item.path ? (
       <Link to={item.path} aria-label={props?.collapsed ? item.name : undefined}>
-        {item.path === '/messages' ? <MessageMenuLabel>{dom}</MessageMenuLabel> : dom}
+        {item.path === '/stocktakes' ? (
+          <StocktakeMenuLabel collapsed={props?.collapsed}>{dom}</StocktakeMenuLabel>
+        ) : (
+          dom
+        )}
       </Link>
     ) : (
       dom
     ),
-  menuExtraRender: ({ collapsed }) => <ActiveStocktakeLink collapsed={collapsed} />,
+  subMenuItemRender: (_, dom) => <span className="sidebar-group-title">{dom}</span>,
+  menuContentRender: (props, dom) => <SidebarMenuHost collapsed={props.collapsed}>{dom}</SidebarMenuHost>,
   menuFooterRender: () => <span className="environment-label">{identityCopy.environment}</span>,
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

@@ -114,14 +114,14 @@ middleware/     trace、鉴权、渠道、错误响应
 ## 6. Web 分层
 
 ```text
-config/routes.ts    路由与菜单（27 个路径、16 个可见菜单）
+config/routes.ts    路由与菜单（27 个路径；15 个侧栏项分 6 组 + 1 个页头入口，消息中心不在侧栏）
 config/config.ts    Umi Max 配置：antd、ProLayout、代理、mfsu 排除 contracts
 config/proxy.ts     开发/测试代理
 src/app.tsx         ConfigProvider + theme token + QueryClient + 布局（侧栏 208）+ 全局错误
 src/pages/          路由入口，只做组装
 src/features/<域>/  页面主体、hooks、query keys、文案、表格列
 src/api/            fetch 封装：envelope 校验、超时、ApiError、错误上报
-src/components/     BusinessList、content-header、form-protection、StatusTag、ui
+src/components/     BusinessList、content-header、sidebar-menu、form-protection、StatusTag、ui
 src/theme/          design tokens（T1_THEME_TOKENS）
 src/lib/            通用工具
 ```
@@ -130,6 +130,7 @@ src/lib/            通用工具
 - 401 时清空会话 query；`AuthGate` 保护业务页并保留目的地址。
 - 主题只用 token：`ConfigProvider` 注入 `T1_THEME_TOKENS` + `borderRadius 8` + `Inter, Microsoft YaHei`。
 - `headScripts` 提前发起工作台/看板请求，缩短首屏（`config/config.ts:13-16`）。
+- 侧栏菜单：`components/sidebar-menu` 把路由菜单聚成固定六组（组名、组内顺序见 `docs/WEB_UX_SPEC.md` §1.1），`menuContentRender` 注入 `defaultOpenKeys` 并按登录身份在 localStorage 记忆折叠状态；「库存盘点」角标取工作台待办聚合（>0 显示）；消息中心 `hideInMenu`，只从页头铃铛进 `/messages`。见 `docs/WEB_UX_SPEC.md` §1.2–1.3。
 
 ## 7. PDA（Android）
 

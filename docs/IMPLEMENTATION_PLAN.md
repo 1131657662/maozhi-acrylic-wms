@@ -1,5 +1,9 @@
 # 四端重建 / 第一里程碑
 
+## Web 侧栏 IA 修订（本地验收通过，待用户确认合并）
+
+起点 `master@5ecdb3d`，分支 `codex/web-sidebar-ia`，提交 `e5bae77`（规格与决策）、`982f63f`（实现）、`74817e9`（E2E）、`c0d2c22`（复验修复）；仅在本地，未 push、未 merge。侧栏由 16 项平铺改为固定 6 组（总览/出入库作业/库存/报表分析/资料与配置/系统管理，共 15 项），分组可折叠并按登录身份记忆；「库存盘点」角标复用工作台待办聚合（>0 显示、0/读取失败隐藏），移除 `menuExtraRender` 顶部「进行中盘点」；消息中心退出侧栏，页头铃铛为唯一入口。只改菜单渲染：`config/routes.ts` 仅 `/messages` 加 `hideInMenu`，27 条 path 与 path⇒component 与 master 一致；不改 API、契约、迁移、库存写链、小程序/PDA。修复轮补 64px 折叠记忆、角标 overflow 与组间 8px 间距。验证：受影响 E2E 首轮 21/21、复验 9 文件 30/30、修复后 sidebar-ia + app-header 12/12；`npm run test` 706/706、`npm run build` exit 0；独立复验与评审 verdict=pass。1440×960 与 1280×800 截图见验收记录；未重跑全量主套件/目录套件，未做实体设备与生产验收。合并与推送待用户确认，`master` 仍为 `5ecdb3d`。[验收记录](SIDEBAR_IA_ACCEPTANCE.md)
+
 ## F11 粘贴清点批量候选校验（已完成并合并推送）
 
 起点 `master@262b4de`，分支 `codex/f11-paste-batch`（已以 `--no-ff` 合并推送，merge `0bb4ebf`），提交 `16491f1`（契约）、`894b2aa`（API + API 测试）、`3c58979`（Web + 单测 + E2E 适配），复核后 `99541b2` 重新生成契约文档并让条码长度单一来源；分支另含前置规则 `6a2e917`、规格 `5b6ff9d` 与用户要求的 UI 组件规则 `5bf88dd`（非本批实现，合并说明需单列）。把 Web 粘贴清点的候选校验从「每候选 1 次 `GET /outbound/:id/scan-candidates`」改为只读 `POST /outbound/:id/scan-candidates/check`：`outboundId` 走路径、体 `{ productCode, barcodes }`、每批 ≤100（200 条即两请求），响应逐条 `{ barcode, acceptable, reasonCode, reason }`，原因码 5 个且与逐条 GET 精确命中语义等价；失败只重试该批、已返回批次不重发；旧逐条 GET 保留。服务端每批单读快照 + 目录/已录各一次 `IN`，走默认 10 KiB 限额（不进 256 KiB 白名单），清点只计数不扣库。本机回环实测 1 条 1 请求 7.03 ms、50 条 1 请求中位 7.36 ms、200 条 2 请求中位 13.08 ms（修前 200 请求 / 0.80–0.87 s），阈值 50 条 ≤150 ms、200 条 ≤300 ms 均达标。无迁移（最高仍 031，下一号 032 未使用），不改库存写链、鉴权、PDA/小程序与全局 JSON 限额。项目测试 706/706、构建 exit 0；受影响 E2E `scan-paste-retry`、`scan-workbench` 各 1 passed；未重跑全量主套件与目录套件，未做实体设备与生产验收。已按用户授权以 `--no-ff` 合并并推送 `master`（merge `0bb4ebf`）。[验收记录](F11_PASTE_BATCH_ACCEPTANCE.md)
