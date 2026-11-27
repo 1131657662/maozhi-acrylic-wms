@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   scanCandidatesSchema,
   scanCandidateQuerySchema,
+  scanCandidateCheckInputSchema,
+  scanCandidateCheckResultSchema,
   scanRecordInputSchema,
   scanRecordResultSchema,
   scanBatchInputSchema,
@@ -17,6 +19,14 @@ export const scanWorkbenchOperations: Operation[] = [
     summary: '本单商品候选，片段至少四位；无可靠映射需人工确认归属',
     query: scanCandidateQuerySchema,
     response: scanCandidatesSchema,
+    channel: 'web',
+  },
+  {
+    method: 'post',
+    path: '/outbound/{id}/scan-candidates/check',
+    summary: '批量候选校验：每批至多 100 条，逐条返回可计入性与原因，不写库',
+    body: scanCandidateCheckInputSchema,
+    response: scanCandidateCheckResultSchema,
     channel: 'web',
   },
   {
