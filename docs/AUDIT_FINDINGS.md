@@ -1,5 +1,12 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### Web 壳 mix header 收尾（F1/F2 文档项已处理；F3 测试脆点跟进）
+
+2026-11-27 合并推送 `codex/web-shell-mix`（merge `28c7dc0`）。收尾处理两条 low：
+- **F1**：`AGENTS.md` / `DECISION_LOG` 的 `antd info/demo/token`、`antd lint` 原按本地 bin 写，仓库未安装 `@ant-design/cli`；已改为优先本地、未安装用 `npx --yes @ant-design/cli@<版本>`，离线以本地类型为准。
+- **F2**：`SHELL_MIX_ACCEPTANCE:23` 将 24px 内距写成 `.content-layout`，实际在 `.content-page`；已改。
+- **F3（测试跟进）**：`tests/e2e/outbound.spec.ts:178` 全局文本断言在双处展示时 strict mode 歧义；出库页本批零改动、单独 `--repeat-each=3` 3/3、完整主套件通过，属既有 test-only 脆点，后续测试硬化。
+
 ### 全栈审计 P2 量测 F10/F11/F12（F10、F11 已修；F12 维持跟踪）
 
 本机合成数据量测，规模按最小集：F10 基础/5 万/10 万行 `operation_log`、F11 1/50/200 条粘贴候选、F12 基础/1,000 条待确认入库。关键数据：备份读锁窗口约 0.51 s → 2.54 s → **8.18 s**，时间主要花在逐表基线指纹（OFFSET 分页近似平方增长）；粘贴清点 **200 条 = 200 次请求**，本机回环 0.80–0.87 s；通知扫描 1,000 个活跃对象**稳态约 1.48 s**、扫描状态 120 KB（包上限 64 MiB）。量测批未改代码、未改锁/原子性/去重规则；F16 未量测。详见 [量测报告](MEASUREMENT_F10_F12.md)。

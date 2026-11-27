@@ -37,7 +37,7 @@ antd 组件不够用时，按以下顺序评估（2026-11-27 修订：官方优�
 
 例外流程（一次只引一个）：先出选型小报告（缺口、候选 2–3 个、成本/风险/主题/包体/许可证/维护活跃度）→ 用户拍板 → 登记本台账并同步修订 `AGENTS.md` 红线 → 统一封装后页面才可用，页面不得直接依赖第三方组件库 → 记录版本与升级责任。
 
-查询与校验（2026-11-27 用户确认）：antd 本体能力用 `antd info/demo/token --version 6.7.0`（@ant-design/cli）查询，改完运行 `antd lint`；ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（当前 3.1.15-9），本地不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准。
+查询与校验（2026-11-27 用户确认）：antd 本体能力优先用本地 `@ant-design/cli`（`antd info/demo/token --version 6.7.0`），仓库未安装时用 `npx --yes @ant-design/cli@<版本>`（与 antd 主版本匹配），改完运行 `antd lint`（同样可用 npx）；离线时以本地 `node_modules/antd` 类型与官方文档为准。ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（当前 3.1.15-9），本地不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准。
 
 图表：折线 / 曲线 / 柱状等复用现有 ECharts 封装；数据不足显示空状态，不画没有依据的趋势；图表需要新数据时接口**只增不改**，前端不重算业务数字（周转率、合计等以接口为准）。
 

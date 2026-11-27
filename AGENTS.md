@@ -25,7 +25,7 @@
 - 页面标题左侧统一 16px 线性图标（`@ant-design/icons`），不使用 emoji、不放大、不加底色。
 - 每页最多 1 个主操作；危险操作不与主操作并排且需二次确认；勾选/批量切换不得造成表格位移。
 - 组件不够用时按「官方 → 成熟 UI 库 → 自定义」评估：优先用官方 antd 6.7 + ProComponents；官方不足时评估成熟 UI 库/无样式库（Radix、Ark UI、React Aria、TanStack Table、dnd-kit 等，须经用户批准并登记台账）；最后才自封装到 `apps/web/src/components/ui/`。官方已有 layout/header/菜单/表格等能力时，不得自写替代。整套设计系统（MUI、Mantine、shadcn）默认不混用。新库必须先出选型对比、经用户批准并登记台账，统一封装后页面才可用，页面不得直接依赖第三方组件库；图表复用现有 ECharts 封装，不画没有数据依据的趋势。
-- 查 antd 本体能力用 `antd info/demo/token --version 6.7.0`（@ant-design/cli），改完运行 `antd lint`。
+- 查 antd 本体能力优先用本地 `@ant-design/cli`（`antd info/demo/token --version 6.7.0`）；仓库未安装时用 `npx --yes @ant-design/cli@<版本>`（版本与 antd 主版本匹配），改完运行 `antd lint`（同样可用 npx 等价调用）；离线时以本地 `node_modules/antd` 类型与官方文档为准。
 - ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（当前 3.1.15-9）；本地不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准。
 - 页面规范以 `docs/` 下的 `*_SPEC.md` 与 `docs/UX_STANDARDS.md` 为准；实现超出规格范围时先更新规格再写代码。
 - `docs/DOMAIN_RULES.md` 为业务规则总纲，优先级高于各批次实现方案。
