@@ -1,5 +1,25 @@
 # 决策台账（DECISION_LOG）
 
+## UI 组件与外部库引入规则（生效）
+
+2026-11-27 用户确认，适用于 Web 视觉方案实施阶段。默认**不引入新的 UI 库、图表库或字体**，继续使用现有 antd 6.7、ProComponents、ECharts 6（已装）；颜色与间距只用 token。
+
+antd 组件不够用时，按以下顺序评估：
+
+1. 组合现有组件（antd / ProComponents）；
+2. 自封装到 `apps/web/src/components/ui/`，全站复用；
+3. 无样式 / 行为库（Radix、Ark UI、React Aria）：只提供交互与无障碍，视觉走本项目 token；
+4. 专用库（TanStack Table、dnd-kit 等）：只解决一件事，限定使用范围；
+5. 整套设计系统（MUI、Mantine、shadcn）：与 antd 视觉语言冲突、包体与维护成本最高，默认不混用。
+
+例外流程（一次只引一个）：先出选型小报告（缺口、候选 2–3 个、成本/风险/主题/包体/许可证/维护活跃度）→ 用户拍板 → 登记本台账并同步修订 `AGENTS.md` 红线 → 统一封装后页面才可用，页面不得直接依赖第三方组件库 → 记录版本与升级责任。
+
+图表：折线 / 曲线 / 柱状等复用现有 ECharts 封装；数据不足显示空状态，不画没有依据的趋势；图表需要新数据时接口**只增不改**，前端不重算业务数字（周转率、合计等以接口为准）。
+
+范围与冻结：本条只约束 Web 组件与视觉实现；小程序、PDA 当前冻结，不因引入库而改动。本条不改变 F11 的实现范围；本提交为用户要求立即登记（2026-11-27），随 F11 分支提交，F11 收尾时在验收记录中注明。
+
+取代的旧表述：`AGENTS.md` 原文「不引入新 UI 库/字体」的绝对表述，自本条起改为「默认不引入 + 例外流程」；「颜色与间距只用 token」不变。
+
 ## F11 粘贴清点批量候选校验（生效）
 
 2026-11-27 用户确认：粘贴清点的候选校验由「每候选 1 次 `GET /outbound/:id/scan-candidates`」改为批量端点 `POST /outbound/:id/scan-candidates/check`（outboundId 走路径，请求体为 `{ productCode, barcodes }`，每批 ≤100），响应逐条 `{ barcode, acceptable, reasonCode, reason }`，`items` 与请求等长同序、不合并不丢弃；原因码固定 5 个：`available` / `already_recorded` / `duplicate_in_request` / `not_in_order` / `bad_format`，中文原因沿用 §5.1 既有文案。逐条语义与旧逐条 GET 的精确命中结果等价，失败原因逐条可定位。
