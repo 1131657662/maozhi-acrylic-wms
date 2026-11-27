@@ -9,9 +9,14 @@ import { Link } from '@umijs/max';
 import { authKeys } from './features/auth/keys';
 import { ApiError } from './api/client';
 import { identityCopy } from './features/identity/copy';
+import { AccountMenu } from './features/identity/account-menu';
 import './styles.css';
 import { StocktakeMenuLabel } from './features/stocktake/menu-badge';
 import { SidebarMenuHost, sidebarMenuDataRender } from './components/sidebar-menu';
+import { RouteBreadcrumbs } from './components/app-header/breadcrumbs';
+import { HeaderMessageLink } from './components/app-header';
+import { AppContent } from './components/app-shell';
+import { DesignTokenVariables } from './components/app-shell/design-token-variables';
 import { ErrorNotifications } from './components/ErrorNotifications';
 import { ERROR_MAX_VISIBLE } from './text';
 import { UnsavedNavigation } from './components/form-protection/UnsavedNavigation';
@@ -19,7 +24,6 @@ import { RepeatKeyGuard } from './components/form-protection/RepeatKeyGuard';
 import { workbenchKeys } from './features/workbench/keys';
 import { analysisKeys } from './features/analysis/queries';
 import { T1_THEME_TOKENS } from './theme/design-tokens';
-import { ContentLayout } from './components/content-header';
 
 const client = new QueryClient({
   mutationCache: new MutationCache({
@@ -56,6 +60,7 @@ export function rootContainer(container: ReactNode) {
             },
           }}
         >
+          <DesignTokenVariables />
           <AntApp notification={{ maxCount: ERROR_MAX_VISIBLE }} message={{ maxCount: ERROR_MAX_VISIBLE }}>
             <ErrorNotifications />
             <QueryClientProvider client={client}>
@@ -70,22 +75,39 @@ export function rootContainer(container: ReactNode) {
   );
 }
 
-export const layout: RunTimeLayoutConfig = () => ({
-  siderWidth: 208,
-  contentStyle: { padding: 0 },
-  childrenRender: (children) => <ContentLayout>{children}</ContentLayout>,
-  title: '茂智腈纶仓',
-  menuHeaderRender: (_, __, props) => (
+function Brand() {
+  return (
     <Link to="/" className="pro-brand" aria-label="茂智腈纶仓">
       <span className="pro-brand-mark">M</span>
-      {!props?.collapsed && (
-        <span>
-          <strong>茂智腈纶仓</strong>
-          <small>Maozhi Acrylic Fiber WMS</small>
-        </span>
-      )}
+      <span>
+        <strong>茂智腈纶仓</strong>
+        <small>Maozhi Acrylic Fiber WMS</small>
+      </span>
     </Link>
-  ),
+  );
+}
+
+export const layout: RunTimeLayoutConfig = () => ({
+  layout: 'mix',
+  splitMenus: false,
+  fixSiderbar: true,
+  fixedHeader: true,
+  siderWidth: 208,
+  contentStyle: { padding: 0 },
+  token: {
+    header: {
+      heightLayoutHeader: 48,
+      colorBgHeader: T1_THEME_TOKENS.colorBgContainer,
+      colorBgScrollHeader: T1_THEME_TOKENS.colorBgContainer,
+    },
+  },
+  childrenRender: (children) => <AppContent>{children}</AppContent>,
+  title: '茂智腈纶仓',
+  headerTitleRender: () => <Brand />,
+  menuHeaderRender: () => <Brand />,
+  headerContentRender: () => <RouteBreadcrumbs />,
+  actionsRender: () => [<HeaderMessageLink key="messages" />],
+  avatarProps: { render: () => <AccountMenu /> },
   menu: { locale: false, autoClose: false },
   menuDataRender: sidebarMenuDataRender,
   menuItemRender: (item, dom, props) =>

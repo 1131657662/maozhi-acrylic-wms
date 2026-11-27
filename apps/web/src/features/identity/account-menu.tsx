@@ -9,6 +9,7 @@ import { componentSize } from '../../theme/design-tokens';
 import { identityCopy as t } from './copy';
 import { identityKeys } from './queries';
 import { useConfirmedLogout } from './logout';
+import './account-menu.css';
 
 const items = [
   { key: '/me', label: t.personalInfo },
@@ -54,6 +55,7 @@ export function AccountMenu() {
         <Button
           ref={trigger}
           type="text"
+          className="account-menu-trigger"
           style={{ maxWidth: componentSize.identityName }}
           icon={<UserOutlined />}
           aria-haspopup="menu"
@@ -71,7 +73,7 @@ export function AccountMenu() {
           }}
         >
           <Tooltip title={name || t.title} trigger={[]} placement="bottomRight" open={showName && !open}>
-            <span className="content-user-name">{name || t.title}</span>
+            <span className="account-menu-name">{name || t.title}</span>
           </Tooltip>
           <DownOutlined aria-hidden />
         </Button>

@@ -23,61 +23,11 @@
   position: absolute;
   inset-inline-start: 0;
 }
-.content-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--wms-space-16);
-  block-size: calc(2 * var(--wms-space-24));
-  padding-inline: var(--wms-space-24);
-  background: var(--wms-color-surface);
-  border-block-end: thin solid var(--wms-color-border);
-}
-.content-breadcrumbs {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-  gap: var(--wms-space-8);
-  font-size: var(--wms-font-size-body);
-  color: var(--wms-color-text);
-  white-space: nowrap;
-}
-.content-breadcrumbs > :is(a, [aria-current]) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.content-breadcrumbs > [aria-hidden] {
-  color: var(--wms-color-text-secondary);
-}
 .content-page {
   padding: var(--wms-space-24) var(--wms-page-gutter);
 }
 .content-page:has(.wms-page-shell, .ant-pro-page-container) {
   padding: 0;
-}
-.content-header-actions {
-  display: flex;
-  gap: var(--wms-space-8);
-  align-items: center;
-  max-inline-size: 50%;
-  white-space: nowrap;
-}
-.content-user-name {
-  display: block;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.content-header-actions button {
-  min-inline-size: 0;
-}
-.content-message {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--wms-space-4);
-  font-size: var(--wms-font-size-card-title);
-  color: var(--wms-color-text-secondary);
 }
 .document-back-arrow {
   margin-inline-start: calc(-1 * (var(--wms-title-prefix) + var(--wms-space-8)));

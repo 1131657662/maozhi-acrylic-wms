@@ -117,11 +117,11 @@ middleware/     trace、鉴权、渠道、错误响应
 config/routes.ts    路由与菜单（27 个路径；15 个侧栏项分 6 组 + 1 个页头入口，消息中心不在侧栏）
 config/config.ts    Umi Max 配置：antd、ProLayout、代理、mfsu 排除 contracts
 config/proxy.ts     开发/测试代理
-src/app.tsx         ConfigProvider + theme token + QueryClient + 布局（侧栏 208）+ 全局错误
+src/app.tsx         ConfigProvider + theme token + QueryClient + ProLayout mix 壳（官方 header、侧栏 208）+ 全局错误
 src/pages/          路由入口，只做组装
 src/features/<域>/  页面主体、hooks、query keys、文案、表格列
 src/api/            fetch 封装：envelope 校验、超时、ApiError、错误上报
-src/components/     BusinessList、content-header、sidebar-menu、form-protection、StatusTag、ui
+src/components/     BusinessList、app-header（官方 header 槽位）、app-shell（内容区）、sidebar-menu、form-protection、StatusTag、ui
 src/theme/          design tokens（T1_THEME_TOKENS）
 src/lib/            通用工具
 ```

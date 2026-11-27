@@ -8,6 +8,7 @@ const documentParents = new Map([
   ['/outbound/:id', '/outbound'],
 ]);
 
+/** Route-driven breadcrumbs rendered inside the official ProLayout mix header (VISUAL_SPEC「内容区顶栏」). */
 export function RouteBreadcrumbs() {
   const { pathname } = useLocation();
   const current = routes.find((route) => matchPath(route.path, pathname));
@@ -15,7 +16,7 @@ export function RouteBreadcrumbs() {
   const listPath = documentParents.get(current.path);
   const list = listPath && routes.find((route) => route.path === listPath);
   return (
-    <nav className="content-breadcrumbs" aria-label="面包屑">
+    <nav className="app-header-breadcrumbs" aria-label="面包屑">
       {current !== home && (
         <>
           {list ? (
