@@ -1,0 +1,57 @@
+.sidebar-group-title .ant-pro-base-menu-inline-item-title {
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--wms-color-text-secondary);
+}
+
+.sidebar-group-title .ant-pro-base-menu-inline-item-icon {
+  display: none;
+}
+
+/* Six groups with 15 entries must stay reachable on a 1280×800 sider without scrolling. */
+.ant-pro-sider:not(.ant-pro-sider-collapsed) .ant-pro-sider-menu .ant-menu-item {
+  height: 32px;
+  line-height: 32px;
+  margin-block: 2px;
+}
+
+.ant-pro-sider:not(.ant-pro-sider-collapsed) .ant-pro-sider-menu .ant-menu-submenu-title {
+  height: 24px;
+  line-height: 24px;
+  margin-block: 2px;
+}
+
+.ant-pro-sider:not(.ant-pro-sider-collapsed)
+  .ant-pro-sider-menu
+  .ant-menu-submenu-title
+  .ant-pro-base-menu-inline-item-title {
+  height: 24px;
+}
+
+.stocktake-menu-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stocktake-menu-collapsed {
+  position: relative;
+  display: inline-flex;
+}
+
+.stocktake-menu-collapsed-badge {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--wms-color-error);
+  color: var(--wms-color-text-light-solid);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
