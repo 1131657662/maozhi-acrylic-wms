@@ -39,6 +39,19 @@
 
 **2026-11-28 用户选 A：down 接受 `legacy_code` 内部标记差异（生效，文档口径）**：032 步骤 4a 把**迁移来源**货主（014 后新建、`legacy_code` 为空）的 `legacy_code` 回填为自身 `code`，作为迁移来源标记；该列只作内部标记，库存包/吨、单据、流水、金额、客户、日期、状态均不变，界面不展示、API/客户端不得写入。`migrateDown` 的 D1–D10 **不回退该列**，登记为 P1-1 down 的**第 4 项已接受差异**（前 3 项：`S` 计数器 +1、`customer_name` NULL→`''`、FK/索引物理名）；演练报告只写回填行数、不逐行，其余数据逐项一致。落点：`P1_1_OWNER_BASE_SPEC.md` §5.4/§5.2 要点/§7.7/§9.3、`MULTI_OWNER_SPEC` §14.8 与修订记录、`IMPLEMENTATION_PLAN` P1-1 行。旧条款不删，未授权实现。
 
+**2026-11-28 六项界面/目录决定（生效，文档口径，用户确认）**：以下决定只落文档，代码/契约/迁移/页面未实现；落地按「文档批（t13 UI + t14 域/目录）→ P1-3/P1-4 → P4-6」推进，验收按本表口径，不再出现「待用户确认 A/B/C」残留。
+
+| 编号 | 决定（用户 2026-11-28 确认） | 落点 |
+|---|---|---|
+| Q1 | 出库列表货主筛选：**货主进顶部快捷区（保持四项），车号移入高级筛选**；1280 单行、无整页横向滚动（选项 B） | `P1_2` §2/§9/§11 Q1、`WEB_UX_SPEC` §6.1、`PAGE_REDESIGN_SPEC` §六/九、`VISUAL_SPEC`（t13） |
+| Q5 | 报表/看板/库龄：**顶部独立「货主」栏，快捷条件仍 3 项**，不破「其他页面最多三项」规则（选项 C） | `P1_2` §2/§9/§11 Q5、`WEB_UX_SPEC` §6.1/§14.2、`PAGE_REDESIGN_SPEC`、`VISUAL_SPEC`（t13） |
+| Q2 | **不记忆「上次货主」**：默认全部货主，URL 显式携带 `owner` 才生效 | `P1_2` §3/§4、`WEB_UX_SPEC`（t13） |
+| Q6 | 停用货主 URL：**允许显式带停用货主编码**（历史可查、标签「已停用」）；**候选默认不含停用**，`includeInactiveOwners=1` 才含 | `P1_2` §3/§12、`WEB_UX_SPEC`（t13）、P1-2 契约 |
+| Q8 | 条码目录：**P1 保持单目录**（默认货主遗留目录，无货主选择器、`catalog_*` 不加 owner 维度）；**P4-6 再按货主整版导入** | `CATALOG_PAGE_SPEC` §1/§13、`MULTI_OWNER_SPEC` §7.2/§15.4、`MASTER_DATA_SPEC` §6/§11、`IMPLEMENTATION_PLAN` P1/P4 行 |
+| Q11 | 同名货主：**允许重名**（`name` 不唯一、`S`+4 编码唯一且内部不展示）；以「名称 + 默认联系人（姓名/电话）+ 地址/默认客户 + 状态」区分，候选不得回退编码；缺字段显示「—/历史未记录」 | `MASTER_DATA_SPEC` §6/§11/§12、`MULTI_OWNER_SPEC` §2.5、`P1_2`/`WEB_UX_SPEC`（t13） |
+
+> 说明：Q1/Q5/Q2/Q6 的界面细则由 t13 写入 UI 文档，Q8/Q11 的域/目录口径由 t14 写入本表所列域文档；两批都只改 docs。旧「待用户确认」行保留在 `P1_2` 修订记录作历史，不删。
+
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
 2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。表头吸顶为后续批：`codex/web-header-sticky` 未合并，48px 视口偏移暂不生效，当前表格只使用 antd 表格自身滚动吸顶。

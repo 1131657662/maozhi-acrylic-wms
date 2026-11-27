@@ -18,6 +18,8 @@ P1 文档批（[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)、[P1_2_OWNER_
 
 出口条件按 `MULTI_OWNER_SPEC` §15.1：无「供应商」中文、所有单据/库存有货主、聚合库存逐仓逐品差 0、联系人无孤儿/默认唯一、相关单测/构建/E2E 通过；代码完成、构建通过、本地库演练、实体设备与生产验收分别记录，不得互相替代。
 
+**P1 已定界面/目录口径（用户 2026-11-28，详见 `DECISION_LOG`「六项界面/目录决定」）**：Q8 条码目录 **P1 保持单目录**（默认货主遗留目录，货主页签/目录页无货主切换，`catalog_*` 不加 owner 维度），**P4-6** 再按货主整版导入；Q11 同名货主 **允许重名**（`name` 不唯一、`S`+4 编码唯一且内部不展示），以「名称+默认联系人（姓名/电话）+地址/默认客户+状态」区分，候选不得回退编码。P1-3 落地文案/页签与同名区分，P4-6 落目录按货主；P1 验收不得按多目录或编码区分断言。Q1/Q5/Q2/Q6 的界面细则由 t13 写入 `P1_2`/`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`/`VISUAL_SPEC`，P1-3/P1-4 按决定验收。
+
 ## Web 壳改用 ProLayout 官方 mix header（已合并推送）
 
 起点 `master@2bcc60c`，分支 `codex/web-shell-mix`，提交 `ac48ff9`（规格与组件规则）、`e2f1018`（实现）、`f8bca2d`（E2E）、`c9a4fa2`（收回超范围 `.dsh`）、`7e3f473`（F1 账号菜单回焦）、`891ba2e`（F2–F4 官方开关与规格路径）。Web 壳改为 ProLayout 官方 mix header：Logo 用 `headerTitleRender` 进顶栏、面包屑 `headerContentRender`、铃铛 `actionsRender`、账号 `avatarProps`，`menuHeaderRender: false` 从源头关闭侧栏品牌；`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`，header 48px 由官方 token 固定；删除自定义 `ContentLayout` 顶栏，内容区仅保留 24px 内距与标题前缀。侧栏六组、15 项、折叠记忆与盘点角标保持 master 状态（菜单代码零改动）；27 条 path 与 master 全等同序，无 API/契约/迁移/小程序/PDA 改动。表头 48px 视口偏移依赖未合并的 `codex/web-header-sticky`（`5dc466f`/`f02abe2`），本批不生效、由本批取代，留后续批。
