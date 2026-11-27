@@ -1,6 +1,6 @@
 # 侧栏 IA 修订验收记录（2026-11-27）
 
-> 状态：本地实现、测试与独立复验通过，**待用户确认合并与推送**。分支 `codex/web-sidebar-ia` 仅在本地，`master` 仍为 `5ecdb3d`，未 push、未 merge。
+> 状态：本地实现、测试与独立复验通过，**已以 `--no-ff` 合并并推送 `master`（merge `23568eb`）**。功能分支 `codex/web-sidebar-ia` 保留在本地。
 >
 > 规格与决策：[WEB_UX_SPEC §1–§1.4](WEB_UX_SPEC.md)、[DECISION_LOG「Web 侧栏信息架构（生效）」](DECISION_LOG.md)、[PAGE_REDESIGN_SPEC「侧栏 IA 修订」](PAGE_REDESIGN_SPEC.md)。
 
@@ -82,7 +82,7 @@
 
 ## 8. 合并状态
 
-**待用户确认合并与推送**。分支 `codex/web-sidebar-ia` 本地提交：
+**已合并推送**：`codex/web-sidebar-ia` 已以 `--no-ff` 合入 `master`（merge `23568eb`）并推送 `origin/master`；本记录与批次表的合并后收尾经第二个 `--no-ff` 文档提交合入。功能分支提交：
 
 | 提交 | 内容 |
 |---|---|
@@ -91,4 +91,4 @@
 | `74817e9` | E2E 适配与新增 sidebar-ia 用例 |
 | `c0d2c22` | 复验修复（折叠记忆、64px 角标、组间距） |
 
-未 push、未 merge；`master` 仍为 `5ecdb3d`。合并前仍需用户确认，并按项目纪律更新批次表与本记录状态。
+已 push、已 merge；合并前 master 为 `5ecdb3d`，合并后见 `docs/IMPLEMENTATION_PLAN.md` 本批行。

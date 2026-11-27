@@ -1,8 +1,8 @@
 # 四端重建 / 第一里程碑
 
-## Web 侧栏 IA 修订（本地验收通过，待用户确认合并）
+## Web 侧栏 IA 修订（已完成并合并推送）
 
-起点 `master@5ecdb3d`，分支 `codex/web-sidebar-ia`，提交 `e5bae77`（规格与决策）、`982f63f`（实现）、`74817e9`（E2E）、`c0d2c22`（复验修复）；仅在本地，未 push、未 merge。侧栏由 16 项平铺改为固定 6 组（总览/出入库作业/库存/报表分析/资料与配置/系统管理，共 15 项），分组可折叠并按登录身份记忆；「库存盘点」角标复用工作台待办聚合（>0 显示、0/读取失败隐藏），移除 `menuExtraRender` 顶部「进行中盘点」；消息中心退出侧栏，页头铃铛为唯一入口。只改菜单渲染：`config/routes.ts` 仅 `/messages` 加 `hideInMenu`，27 条 path 与 path⇒component 与 master 一致；不改 API、契约、迁移、库存写链、小程序/PDA。修复轮补 64px 折叠记忆、角标 overflow 与组间 8px 间距。验证：受影响 E2E 首轮 21/21、复验 9 文件 30/30、修复后 sidebar-ia + app-header 12/12；`npm run test` 706/706、`npm run build` exit 0；独立复验与评审 verdict=pass。1440×960 与 1280×800 截图见验收记录；未重跑全量主套件/目录套件，未做实体设备与生产验收。合并与推送待用户确认，`master` 仍为 `5ecdb3d`。[验收记录](SIDEBAR_IA_ACCEPTANCE.md)
+起点 `master@5ecdb3d`，分支 `codex/web-sidebar-ia`，提交 `e5bae77`（规格与决策）、`982f63f`（实现）、`74817e9`（E2E）、`c0d2c22`（复验修复）；已以 `--no-ff` 合并并推送 `master`（merge `23568eb`）。侧栏由 16 项平铺改为固定 6 组（总览/出入库作业/库存/报表分析/资料与配置/系统管理，共 15 项），分组可折叠并按登录身份记忆；「库存盘点」角标复用工作台待办聚合（>0 显示、0/读取失败隐藏），移除 `menuExtraRender` 顶部「进行中盘点」；消息中心退出侧栏，页头铃铛为唯一入口。只改菜单渲染：`config/routes.ts` 仅 `/messages` 加 `hideInMenu`，27 条 path 与 path⇒component 与 master 一致；不改 API、契约、迁移、库存写链、小程序/PDA。修复轮补 64px 折叠记忆、角标 overflow 与组间 8px 间距。验证：受影响 E2E 首轮 21/21、复验 9 文件 30/30、修复后 sidebar-ia + app-header 12/12；`npm run test` 706/706、`npm run build` exit 0；独立复验与评审 verdict=pass。1440×960 与 1280×800 截图见验收记录；未重跑全量主套件/目录套件，未做实体设备与生产验收。[验收记录](SIDEBAR_IA_ACCEPTANCE.md)
 
 ## F11 粘贴清点批量候选校验（已完成并合并推送）
 
