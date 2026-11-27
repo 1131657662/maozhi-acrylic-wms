@@ -26,14 +26,14 @@ export async function hashReferences(db: Database, digest: Hash): Promise<void> 
     {
       table: 'inbound_receipts',
       key: 'id',
-      fields: 'id,receipt_no,status,source_row_json,created_at,created_by,memo,supplier_code',
+      fields: 'id,receipt_no,status,source_row_json,created_at,created_by,memo,owner_code',
     },
     {
       table: 'outbound_orders',
       key: 'id',
       fields: 'id,order_no,status,source_row_json,created_at,vehicle_no,customer_name',
     },
-    { table: 'master_suppliers', key: 'code', fields: 'code,name' },
+    { table: 'master_owners', key: 'code', fields: 'code,name' },
   ];
   for (const source of sources) {
     let cursor = '';

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 export const partyOwnerSchema = z.strictObject({
-  partyType: z.enum(['customer', 'supplier']),
+  // `supplier` is a deprecated alias of `owner` for migration compatibility.
+  partyType: z.enum(['customer', 'owner', 'supplier']),
   partyCode: z.string().min(1).max(80),
 });
 const fields = {

@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { hasGeneratedMasterCode } from './numbering-policy.ts';
 
-export const masterCatalogSchema = z.enum(['products', 'categories', 'warehouses', 'customers', 'suppliers']);
+// `suppliers` remains a deprecated alias of `owners` for one compatibility stage (P1_2).
+export const masterCatalogSchema = z.enum([
+  'products',
+  'categories',
+  'warehouses',
+  'customers',
+  'owners',
+  'suppliers',
+]);
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 export const masterEditableFields = {
   model: optionalText(200),

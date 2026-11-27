@@ -17,21 +17,38 @@ export function focusOptionCopy(event: KeyboardEvent) {
   }
 }
 
-type OptionFields = { name: string; model?: string | null } & ({ code: string } | { plate: string });
+type OptionFields = {
+  name: string;
+  model?: string | null;
+  note?: string | null;
+  hideCode?: boolean;
+} & ({ code: string } | { plate: string });
 
 export function MasterOptionLabel(props: OptionFields) {
   const vehicle = 'plate' in props;
-  const code = vehicle ? '' : props.code;
+  const code = vehicle || props.hideCode ? '' : props.code;
+  const note = props.note ?? props.model ?? '';
   return (
     <div className="master-select-option">
-      <span className="master-select-name"><OverflowText text={props.name} tabIndex={-1} /></span>
-      <span className="master-select-code"><OverflowText text={code} tabIndex={-1} /></span>
-      <span className="master-select-model"><OverflowText text={props.model ?? ''} tabIndex={-1} /></span>
-      <Typography.Text className="master-select-copy" copyable={{
-        text: vehicle ? props.plate : code,
-        tooltips: vehicle ? [t.copyPlate, t.copiedPlate] : [t.copyCode, t.copiedCode],
-        tabIndex: -1,
-      }} />
+      <span className="master-select-name">
+        <OverflowText text={props.name} tabIndex={-1} />
+      </span>
+      <span className="master-select-code">
+        <OverflowText text={code} tabIndex={-1} />
+      </span>
+      <span className="master-select-model">
+        <OverflowText text={note} tabIndex={-1} />
+      </span>
+      {!props.hideCode && (
+        <Typography.Text
+          className="master-select-copy"
+          copyable={{
+            text: vehicle ? props.plate : code,
+            tooltips: vehicle ? [t.copyPlate, t.copiedPlate] : [t.copyCode, t.copiedCode],
+            tabIndex: -1,
+          }}
+        />
+      )}
     </div>
   );
 }

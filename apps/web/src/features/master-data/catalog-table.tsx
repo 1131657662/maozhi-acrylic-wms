@@ -29,7 +29,17 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
       ? z.object({ references: z.array(z.object({ documentNo: z.string() })) }).safeParse(update.error.data)
       : null;
   const columns: ProColumns<MasterItem>[] = [
-    { title: t.name, dataIndex: 'name', render: (_, row) => <MasterLabel item={row} /> },
+    {
+      title: t.name,
+      dataIndex: 'name',
+      render: (_, row) => (
+        <MasterLabel
+          item={row}
+          hideCode={catalog === 'owners' || catalog === 'suppliers'}
+          note={catalog === 'owners' || catalog === 'suppliers' ? (row.contact ?? row.address ?? null) : null}
+        />
+      ),
+    },
     ...(catalog === 'products'
       ? [
           { title: t.source, render: (_: unknown, row: MasterItem) => t.origin[row.originKind ?? 'unknown'] },
@@ -51,7 +61,7 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
       width: 180,
       render: (_, row) => (
         <Space>
-          {(catalog === 'customers' || catalog === 'suppliers') && (
+          {(catalog === 'customers' || catalog === 'owners') && (
             <Button type="link" onClick={() => setContactOwner(row.code)}>
               {t.contacts}
             </Button>
@@ -146,7 +156,7 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
       )}
       {contactOwner && (
         <ContactDrawer
-          owner={{ partyType: catalog === 'customers' ? 'customer' : 'supplier', partyCode: contactOwner }}
+          owner={{ partyType: catalog === 'customers' ? 'customer' : 'owner', partyCode: contactOwner }}
           onClose={() => setContactOwner(null)}
         />
       )}

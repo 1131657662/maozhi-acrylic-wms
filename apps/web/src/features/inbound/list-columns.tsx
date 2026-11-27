@@ -42,7 +42,7 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
     align: 'right',
     render: (_, row) => tonnes(row.weightGrams),
   },
-  { title: '供应商', dataIndex: 'supplierName', width: 160, ellipsis: { showTitle: false }, sorter: true },
+  { title: '货主', dataIndex: 'ownerName', width: 160, ellipsis: { showTitle: false }, sorter: true },
   { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
   {
     title: '原始状态',

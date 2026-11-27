@@ -23,7 +23,7 @@ const routes: Operation[] = [
   {
     method: 'get',
     path: '/{catalog}',
-    summary: '分页搜索资料；q优先、keyword兼容；商品/客户/供应商支持持久化拼音检索；scope=inventory仅库存资格商品',
+    summary: '分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品',
     query: masterListQuerySchema,
     response: masterPageSchema,
     channel: 'web',
@@ -38,7 +38,7 @@ const routes: Operation[] = [
   ...masterCatalogSchema.options.map((catalog): Operation => ({
     method: 'post',
     path: `/${catalog}`,
-    summary: '新建资料；客户/供应商/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料',
+    summary: '新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料',
     body: masterCreateSchema(catalog),
     response: masterItemSchema,
     channel: 'web',
@@ -54,7 +54,7 @@ const routes: Operation[] = [
   {
     method: 'get',
     path: '/contacts',
-    summary: '客户/供应商收送货档案与默认建议',
+    summary: '客户/货主收送货档案与默认建议',
     query: partyOwnerSchema,
     response: contactListSchema,
     channel: 'web',

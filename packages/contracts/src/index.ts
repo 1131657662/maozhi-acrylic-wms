@@ -89,6 +89,8 @@ export const orderSchema = z.object({
   orderNo: z.string(),
   customerName: z.string(),
   customerCode: idSchema,
+  ownerCode: idSchema.nullable().optional(),
+  ownerName: z.string().nullable().optional(),
   warehouseCode: z.string(),
   warehouseName: z.string().nullable().optional(),
   contactId: z.uuid().nullable().optional(),

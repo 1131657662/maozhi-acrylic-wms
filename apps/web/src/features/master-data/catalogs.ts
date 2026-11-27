@@ -5,5 +5,5 @@ export const masterCatalogs: { key: MasterCatalog; label: string }[] = [
   { key: 'categories', label: '分类' },
   { key: 'warehouses', label: '仓库' },
   { key: 'customers', label: '客户' },
-  { key: 'suppliers', label: '供应商' },
+  { key: 'owners', label: '货主' },
 ];

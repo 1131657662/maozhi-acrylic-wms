@@ -76,7 +76,8 @@ export const masterSearchCopy = {
   empty: {
     products: '暂无匹配商品',
     customers: '没有匹配的客户，换个关键词试试',
-    suppliers: '没有匹配的供应商，换个关键词试试',
+    owners: '没有匹配的货主，换个关键词试试',
+    suppliers: '没有匹配的货主，换个关键词试试',
     warehouses: '没有匹配的仓库，换个关键词试试',
     categories: '没有匹配的分类，换个关键词试试',
     vehicles: '没有匹配的车辆，换个关键词试试',

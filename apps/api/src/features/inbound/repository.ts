@@ -13,7 +13,7 @@ const lineSchema = inboundReceiptSchema.shape.lines.element.extend({
   weightGrams: z.string().transform(decimalToGrams),
 });
 const headerSql = `SELECT r.id,r.receipt_no AS receiptNo,r.status,r.posting_state AS postingState,
-  r.confirmation_operation_id AS confirmationOperationId,r.supplier_code AS supplierCode,COALESCE(NULLIF(r.supplier_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS supplierName,
+  r.confirmation_operation_id AS confirmationOperationId,r.owner_code AS ownerCode,COALESCE(NULLIF(r.owner_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   r.warehouse_code AS warehouseCode,COALESCE(NULLIF(r.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,r.memo,r.created_by AS createdBy,r.created_at AS createdAt,
   r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
   r.bill_type AS billType,r.container_no AS containerNo,r.delivery_no AS deliveryNo,r.vehicle_no AS vehicleNo,r.source_id AS sourceId,r.contact_id AS contactId,

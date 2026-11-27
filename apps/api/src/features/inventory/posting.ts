@@ -7,6 +7,7 @@ import type { InventoryOperation } from './operation.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 
 export interface StockChange {
+  ownerCode: string;
   productCode: string;
   packagesDelta: number;
   weightDeltaGrams: number;
@@ -34,8 +35,8 @@ async function balances(db: Database, warehouse: string, change: StockChange) {
   await requireInventoryProduct(db, change.productCode);
   const row = await db.get(
     `SELECT packages,weight_tonnes FROM stock
-    WHERE warehouse_code=? AND product_code=? AND source_del_flag=0 FOR UPDATE`,
-    [warehouse, change.productCode],
+    WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0 FOR UPDATE`,
+    [warehouse, change.ownerCode, change.productCode],
   );
   const before = { packages: Number(row?.packages ?? 0), weightGrams: row ? decimalToGrams(row.weight_tonnes) : 0 };
   ensure(
@@ -58,19 +59,26 @@ async function balances(db: Database, warehouse: string, change: StockChange) {
 }
 async function writeChange(db: Database, operation: InventoryOperation, warehouse: string, change: PostedChange) {
   await db.run(
-    `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,0)
+    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,0)
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
-    [warehouse, change.productCode, change.after.packages, gramsToDecimal(change.after.weightGrams)],
+    [
+      warehouse,
+      change.ownerCode,
+      change.productCode,
+      change.after.packages,
+      gramsToDecimal(change.after.weightGrams),
+    ],
   );
   await db.run(
-    `INSERT INTO stock_journal(operation_id,order_id,inbound_receipt_id,warehouse_code,product_code,
+    `INSERT INTO stock_journal(operation_id,order_id,inbound_receipt_id,warehouse_code,owner_code,product_code,
     packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,correction_id,source_line_id,created_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
     [
       operation.id,
       operation.type.startsWith('outbound.') ? operation.targetId : null,
       operation.type.startsWith('inbound.') ? operation.targetId : null,
       warehouse,
+      change.ownerCode,
       change.productCode,
       change.packagesDelta,
       gramsToDecimal(change.weightDeltaGrams),
@@ -103,7 +111,10 @@ export async function prepareInventory(
   await assertWarehouseOpen(db, warehouse);
   await activeMaster(db, 'warehouses', warehouse);
   const posted: PostedChange[] = [];
-  for (const change of [...changes].sort((a, b) => a.productCode.localeCompare(b.productCode))) {
+  const ordered = [...changes].sort((a, b) =>
+    `${a.ownerCode}\u0000${a.productCode}`.localeCompare(`${b.ownerCode}\u0000${b.productCode}`),
+  );
+  for (const change of ordered) {
     const result = { ...change, ...(await balances(db, warehouse, change)) };
     posted.push(result);
   }

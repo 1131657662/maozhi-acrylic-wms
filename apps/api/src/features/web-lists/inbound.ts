@@ -17,7 +17,7 @@ import { reverseSummaryCache } from './reverse-summary-cache.ts';
 
 const fields = `r.id,r.receipt_no AS receiptNo,r.status,r.posting_state AS postingState,
   r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
-  r.confirmation_operation_id AS confirmationOperationId,r.supplier_code AS supplierCode,COALESCE(NULLIF(r.supplier_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS supplierName,
+  r.confirmation_operation_id AS confirmationOperationId,r.owner_code AS ownerCode,COALESCE(NULLIF(r.owner_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   r.warehouse_code AS warehouseCode,COALESCE(NULLIF(r.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,
   r.contact_id AS contactId,r.delivery_name AS deliveryName,r.delivery_phone AS deliveryPhone,r.delivery_address AS deliveryAddress,
   r.bill_type AS billType,r.container_no AS containerNo,r.delivery_no AS deliveryNo,r.vehicle_no AS vehicleNo,
@@ -25,7 +25,7 @@ const fields = `r.id,r.receipt_no AS receiptNo,r.status,r.posting_state AS posti
 const sortColumns = {
   createdAt: 'r.created_at',
   receiptNo: 'r.receipt_no',
-  supplierName: 'supplierName',
+  ownerName: 'ownerName',
   warehouseName: 'warehouseName',
   status: 'r.status',
   postingState: 'r.posting_state',
@@ -37,12 +37,28 @@ const sortColumns = {
 };
 export function inboundPredicate(query: Omit<WebInboundQuery, 'pageSize'> & { pageSize: number }) {
   const parts = {
-    sql: `FROM inbound_receipts r LEFT JOIN master_suppliers s ON s.code=r.supplier_code
+    sql: `FROM inbound_receipts r LEFT JOIN master_owners s ON s.code=r.owner_code
     LEFT JOIN master_warehouses w ON w.code=r.warehouse_code WHERE r.source_del_flag=0`,
     values: [] as (string | number)[],
   };
   textFilter(parts, ['r.receipt_no'], query.keyword);
-  textFilter(parts, ['r.supplier_code', 'r.supplier_name_snapshot'], query.supplier);
+  textFilter(parts, ['r.owner_code', 'r.owner_name_snapshot'], query.supplier);
+  const ownerCodes = (query.owner ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean);
+  if (ownerCodes.length) {
+    // The P1_2 contract passes owner codes; the legacy page filter still types a name.
+    if (ownerCodes.every((code) => /^[A-Za-z0-9_-]+$/.test(code))) {
+      parts.sql += ` AND r.owner_code IN (${ownerCodes.map(() => '?').join(',')})`;
+      parts.values.push(...ownerCodes);
+    } else {
+      for (const value of ownerCodes) textFilter(parts, ['r.owner_code', 'r.owner_name_snapshot'], value);
+    }
+  } else {
+    // Empty owner filter resolves to every enabled owner (P1_2 §3).
+    parts.sql += ' AND s.active=1';
+  }
   textFilter(parts, ['r.warehouse_code', 'r.warehouse_name_snapshot'], query.warehouse);
   for (const [column, value] of [['r.delivery_no', query.deliveryNo], ['r.vehicle_no', query.vehicleNo]] as const) {
     if (!value) continue;
@@ -163,8 +179,8 @@ export async function listWebInbound(db: Database, query: ListReadQuery<WebInbou
         fields,
         predicate,
         keys: [
-          query.sortBy === 'supplierName'
-            ? `COALESCE(NULLIF(r.supplier_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}')`
+          query.sortBy === 'ownerName'
+            ? `COALESCE(NULLIF(r.owner_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}')`
             : query.sortBy === 'warehouseName'
               ? `COALESCE(NULLIF(r.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}')`
               : sortColumns[query.sortBy],

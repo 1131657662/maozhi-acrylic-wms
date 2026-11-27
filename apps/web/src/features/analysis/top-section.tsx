@@ -92,11 +92,11 @@ export function TopSection({ block }: { block: Analysis['tops'] }) {
             description={copy.chartDescription.customers}
           />
           <TopChart
-            block={{ ...block, data: data.suppliers }}
-            title={copy.suppliers}
-            data={data.suppliers}
+            block={{ ...block, data: data.owners }}
+            title={copy.owners}
+            data={data.owners}
             metric="inbound"
-            description={copy.chartDescription.suppliers}
+            description={copy.chartDescription.owners}
           />
         </div>
       )}

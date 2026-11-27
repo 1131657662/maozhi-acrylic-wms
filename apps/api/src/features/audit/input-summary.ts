@@ -1,6 +1,6 @@
 import { redactAuditValue } from './sanitize.ts';
 
-const codes = ['warehouseCode', 'productCode', 'customerCode', 'supplierCode', 'receiptNo', 'orderNo', 'businessDate'];
+const codes = ['warehouseCode', 'productCode', 'customerCode', 'ownerCode', 'supplierCode', 'receiptNo', 'orderNo', 'businessDate'];
 const quantities = [
   'packages',
   'weightGrams',

@@ -91,7 +91,7 @@ export function movementAggregation(events: Event[], query: AnalysisQuery) {
   return {
     monthly,
     comparison,
-    tops: { products: rank(result.products), customers: rank(result.customers), suppliers: rank(result.suppliers) },
+    tops: { products: rank(result.products), customers: rank(result.customers), owners: rank(result.owners) },
     missingMovementDay: result.missingMovementDay,
     missingPartyCode: result.missingPartyCode,
     heatmapStart,

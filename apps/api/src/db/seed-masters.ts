@@ -5,7 +5,7 @@ export async function seedMasters(db: Database, now: string): Promise<void> {
   await seedProducts(db, readSampleCsv('product'), now);
   await seedSimpleMaster(db, readSampleCsv('warehouse'), 'master_warehouses', 'warehouse_code', 'warehouse_name', now);
   await seedSimpleMaster(db, readSampleCsv('customer'), 'master_customers', 'customer_code', 'customer_name', now);
-  await seedSimpleMaster(db, readSampleCsv('supplier'), 'master_suppliers', 'supplier_code', 'supplier_name', now);
+  await seedSimpleMaster(db, readSampleCsv('supplier'), 'master_owners', 'supplier_code', 'supplier_name', now);
 }
 
 async function seedProducts(db: Database, rows: SampleRow[], now: string): Promise<void> {

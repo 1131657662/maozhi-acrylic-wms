@@ -8,12 +8,13 @@ export function likePattern(value: string): string {
 export function masterListPredicate(catalog: MasterCatalog, query: MasterListQuery) {
   const clauses = ['source_del_flag=0'];
   const values: string[] = [];
+  const searchCatalog = catalog === 'suppliers' ? 'owners' : catalog;
   if (catalog === 'products') clauses.push("source_kind<>'sku-spec'");
   if (catalog === 'products' && query.scope === 'inventory') clauses.push('inventory_eligible=1');
   const keyword = query.q ?? query.keyword;
   if (keyword) {
     const normalized = normalizeSearchText(keyword);
-    const searchText = hasSearchText(catalog) && normalized !== '';
+    const searchText = hasSearchText(searchCatalog) && normalized !== '';
     clauses.push(
       `(${searchText ? "search_text LIKE ? ESCAPE '!' OR " : ''}code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!')`,
     );

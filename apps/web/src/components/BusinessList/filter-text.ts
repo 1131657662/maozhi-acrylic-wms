@@ -24,7 +24,7 @@ export const filterText = {
   groups: { document: '单据', product: '商品', party: '往来', other: '其他' },
   fields: {
     keyword: '单号',
-    supplier: '供应商',
+    owner: '货主',
     customer: '客户',
     warehouse: '仓库',
     vehicle: '车号',

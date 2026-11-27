@@ -20,7 +20,7 @@ export function conditions(params: ListParams, kind: DocumentKind) {
   const keys = inbound
     ? [
         'keyword',
-        'supplier',
+        'owner',
         'vehicleNo',
         'quickStatus',
         'billType',

@@ -26,6 +26,7 @@ export async function confirmInbound(db: Database, id: string, key: string, acto
     );
     const operation = await createOperation(tx, 'inbound.confirm', id, '明确确认入库', actor);
     const changes = before.lines.map((line) => ({
+      ownerCode: before.ownerCode,
       sourceLineId: line.id,
       productCode: line.productCode,
       packagesDelta: line.packages,

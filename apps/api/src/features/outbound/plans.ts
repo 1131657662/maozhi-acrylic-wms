@@ -13,6 +13,7 @@ import { AppError } from '../../shared/errors.ts';
 import { checkRevision, lockPlan } from '../../shared/command.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
+import { defaultOwner } from '../master-data/owners.ts';
 import { getOrder } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
@@ -29,18 +30,21 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
     if (replay) return replay;
     const date = validateBusinessDate(plan);
     const references = await validateReferences(tx, plan);
+    const owner = await defaultOwner(tx);
     const id = randomUUID();
     const createdAt = sqlDate(new Date().toISOString());
     const orderNo = await allocateNumber(tx, 'outbound', plan.orderNo, date.businessDate.replaceAll('-', ''));
     try {
       await tx.run(
-        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           id,
           orderNo,
           references.customer.name,
           references.customer.code,
+          owner.code,
+          owner.name,
           references.warehouse.code,
           plan.vehicleNo,
           plan.memo ?? null,

@@ -69,7 +69,7 @@ const topItem = z.strictObject({
 const tops = z.strictObject({
   products: z.array(topItem).max(ANALYSIS.topLimit),
   customers: z.array(topItem).max(ANALYSIS.topLimit),
-  suppliers: z.array(topItem).max(ANALYSIS.topLimit),
+  owners: z.array(topItem).max(ANALYSIS.topLimit),
 });
 const aging = z.strictObject({
   buckets: z.tuple([

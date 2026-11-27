@@ -4,7 +4,7 @@ export const templatePath = (id: string) => '/inbound/new?from=' + encodeURIComp
 
 export function templateValues(receipt: InboundReceipt) {
   return {
-    billType: receipt.billType ?? 'purchase', supplierCode: receipt.supplierCode,
+    billType: receipt.billType ?? 'purchase', ownerCode: receipt.ownerCode,
     contactId: receipt.contactId ?? null, warehouseCode: receipt.warehouseCode,
     vehicleNo: receipt.vehicleNo ?? undefined, containerNo: receipt.containerNo ?? undefined,
     deliveryNo: receipt.deliveryNo ?? undefined, memo: receipt.memo ?? undefined,

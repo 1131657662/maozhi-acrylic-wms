@@ -49,7 +49,7 @@ export function InboundListFilters({ state, viewMenu }: { state: ListState; view
         placeholder={text.keywordHint}
         fieldProps={{ type: 'search', 'aria-label': text.keywordSearch, prefix: <SearchOutlined aria-hidden /> }}
       />
-      <ProFormText name="supplier" label={text.supplier} placeholder={text.supplierHint} />
+      <ProFormText name="owner" label={text.owner} placeholder={text.ownerHint} />
       <ProFormText name="vehicleNo" label={copy.fields.vehicle} placeholder={copy.vehiclePrefix} />
     </DocumentToolbar>
   );

@@ -18,6 +18,7 @@ export const editableColumns: Record<MasterCatalog, Record<string, string>> = {
   categories: {},
   warehouses: { contact: 'contact', phone: 'phone', address: 'address', memo: 'memo' },
   customers: { memo: 'memo' },
+  owners: { memo: 'memo' },
   suppliers: { memo: 'memo' },
 };
 export function validateMasterFields(catalog: MasterCatalog, input: object): void {
@@ -33,6 +34,6 @@ export function masterItem(row: Row, catalog: MasterCatalog): MasterItem {
     extra.originKind = row.origin_kind;
     extra.inventoryEligible = Number(row.inventory_eligible) === 1;
   }
-  if (['customers', 'suppliers', 'warehouses'].includes(catalog)) extra.legacyCode = row.legacy_code ?? null;
+  if (['customers', 'owners', 'suppliers', 'warehouses'].includes(catalog)) extra.legacyCode = row.legacy_code ?? null;
   return masterItemSchema.parse({ code: row.code, name: row.name, active: Number(row.active) === 1, ...extra });
 }

@@ -3,8 +3,9 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { gramsToDecimal } from '../../db/weight.ts';
 import { ensure } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
+import { stocktakeOwner } from '../master-data/owners.ts';
 
-async function lockDiscoveries(db: Database, id: string, warehouse: string) {
+async function lockDiscoveries(db: Database, id: string, warehouse: string, owner: string) {
   const lines = await db.all(
     'SELECT id,product_code,warehouse_code FROM stocktake_discovery_lines WHERE stocktake_id=? ORDER BY id FOR UPDATE',
     [id],
@@ -16,8 +17,8 @@ async function lockDiscoveries(db: Database, id: string, warehouse: string) {
   );
   const balances = await db.all(
     `SELECT b.product_code,b.packages,b.weight_tonnes,b.source_del_flag FROM stock b JOIN stocktake_discovery_lines d ON d.product_code=b.product_code
-    WHERE d.stocktake_id=? AND b.warehouse_code=? ORDER BY b.product_code FOR UPDATE`,
-    [id, warehouse],
+    WHERE d.stocktake_id=? AND b.warehouse_code=? AND b.owner_code=? ORDER BY b.product_code FOR UPDATE`,
+    [id, warehouse, owner],
   );
   const overlap = await db.all(
     `SELECT s.product_code FROM stocktake_snapshots s
@@ -38,22 +39,30 @@ async function lockDiscoveries(db: Database, id: string, warehouse: string) {
     );
   ensure(!invalid, 'DISCOVERY_POSTING_INVALID', discoveryCopy.invalidPosting);
 }
-async function writeBatch(db: Database, operation: InventoryOperation, warehouse: string, rows: Row[]) {
+async function writeBatch(
+  db: Database,
+  operation: InventoryOperation,
+  warehouse: string,
+  owner: string,
+  rows: Row[],
+) {
   const values = rows.flatMap((row) => [
     warehouse,
+    owner,
     String(row.product_code),
     Number(row.packages),
     gramsToDecimal(Number(row.weight_grams)),
   ]);
   await db.run(
-    `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes)
-    VALUES ${rows.map(() => '(?,?,?,?)').join(',')}
+    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)
+    VALUES ${rows.map(() => '(?,?,?,?,?)').join(',')}
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
     values,
   );
   const journal = rows.flatMap((row) => [
     operation.id,
     warehouse,
+    owner,
     String(row.product_code),
     Number(row.packages),
     gramsToDecimal(Number(row.weight_grams)),
@@ -61,14 +70,15 @@ async function writeBatch(db: Database, operation: InventoryOperation, warehouse
     gramsToDecimal(Number(row.weight_grams)),
   ]);
   await db.run(
-    `INSERT INTO stock_journal(operation_id,warehouse_code,product_code,packages_delta,tonnes_delta,
+    `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
     packages_before,packages_after,tonnes_before,tonnes_after,created_at)
-    VALUES ${rows.map(() => '(?,?,?,?,?,0,?,0,?,UTC_TIMESTAMP(3))').join(',')}`,
+    VALUES ${rows.map(() => '(?,?,?,?,?,?,0,?,0,?,UTC_TIMESTAMP(3))').join(',')}`,
     journal,
   );
 }
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
-  await lockDiscoveries(db, operation.targetId, warehouse);
+  const owner = await stocktakeOwner(db, warehouse);
+  await lockDiscoveries(db, operation.targetId, warehouse, owner);
   let last = '',
     count = 0;
   for (;;) {
@@ -79,7 +89,7 @@ export async function postDiscoveredInventory(db: Database, operation: Inventory
       [operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],
     );
     if (!rows.length) return count;
-    await writeBatch(db, operation, warehouse, rows);
+    await writeBatch(db, operation, warehouse, owner, rows);
     last = String(rows.at(-1)!.product_code);
     count += rows.length;
   }

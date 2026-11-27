@@ -7,6 +7,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
+import { assertSelectableOwner } from '../master-data/owners.ts';
 import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
 import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
@@ -16,13 +17,15 @@ import { captureInboundSnapshots } from './snapshots.ts';
 
 export async function createInbound(db: Database, input: CreateInbound, key: string, actor: Actor) {
   const payload = createInboundSchema.parse(input);
+  const ownerCode = payload.ownerCode ?? payload.supplierCode!;
   try {
     return await db.transaction(async (tx) => {
       await tx.get("SELECT value FROM app_meta WHERE meta_key='identity' FOR UPDATE");
       const replay = await replayCommand(tx, 'inbound.create', key, payload, actor, inboundReceiptSchema);
       if (replay) return replay;
       const date = validateBusinessDate(payload);
-      const supplier = await activeMaster(tx, 'suppliers', payload.supplierCode);
+      await activeMaster(tx, 'owners', ownerCode);
+      const owner = await assertSelectableOwner(tx, ownerCode);
       const warehouse = await activeMaster(tx, 'warehouses', payload.warehouseCode);
       const products = await Promise.all(payload.lines.map((line) => activeMaster(tx, 'products', line.productCode)));
       const id = randomUUID();
@@ -30,12 +33,12 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
       const receiptNo = await allocateNumber(tx, 'inbound', payload.receiptNo, date.businessDate.replaceAll('-', ''));
       const vehicle = payload.vehicleNo ? await resolveDocumentVehicle(tx, payload.vehicleNo, actor) : null;
       await tx.run(
-        `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,bill_type,container_no,memo,created_by,created_at,business_date,vehicle_id,vehicle_no,delivery_no,status,posting_state)
+        `INSERT INTO inbound_receipts(id,receipt_no,owner_code,warehouse_code,bill_type,container_no,memo,created_by,created_at,business_date,vehicle_id,vehicle_no,delivery_no,status,posting_state)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','pending')`,
         [
           id,
           receiptNo,
-          supplier.code,
+          owner.code,
           warehouse.code,
           payload.billType,
           payload.containerNo || null,

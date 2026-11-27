@@ -85,7 +85,7 @@ export const listFields: Record<ExportKind, ListField[]> = {
     f('postingState', '入账状态'),
     f('products', '商品明细', 'text', 48),
     { ...f('productModels', '商品型号'), defaultHidden: true },
-    f('supplierName', '供应商'),
+    f('ownerName', '货主'),
     ...[f('deliveryName', '送货人'), f('deliveryPhone', '送货电话'), f('deliveryAddress', '送货地址')].map((field) => ({
       ...field,
       defaultHidden: true,
@@ -166,7 +166,7 @@ export function listCellText(kind: ExportKind, field: ListField, row: Record<str
   if (
     ['inbound', 'outbound'].includes(kind) &&
     [
-      'supplierName',
+      'ownerName',
       'customerName',
       'warehouseName',
       'shipToName',

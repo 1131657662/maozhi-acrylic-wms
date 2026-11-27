@@ -12,13 +12,13 @@ export function PartyFields({ partyType, placeholder, awaitingContact, dropdownC
   partyType: PartyOwner['partyType']; placeholder?: string; awaitingContact?: string; dropdownCreateLabel?: string;
 }) {
   const form = Form.useFormInstance(),
-    field = partyType === 'customer' ? 'customerCode' : 'supplierCode';
+    field = partyType === 'customer' ? 'customerCode' : 'ownerCode';
   const code = Form.useWatch<string | undefined>(field, form);
   return (
     <>
-      <ProForm.Item name={field} label={partyType === 'customer' ? '客户' : '供应商'} rules={[{ required: true }]}>
+      <ProForm.Item name={field} label={partyType === 'customer' ? '客户' : '货主'} rules={[{ required: true }]}>
         <MasterSelect
-          catalog={partyType === 'customer' ? 'customers' : 'suppliers'}
+          catalog={partyType === 'customer' ? 'customers' : 'owners'}
           placeholder={placeholder}
           dropdownCreateLabel={dropdownCreateLabel}
           onChange={() => form.setFieldValue('contactId', undefined)}

@@ -74,6 +74,7 @@ async function execute(db: Database, command: Command) {
       operation,
       warehouse: prepared.warehouse,
       changes: prepared.lines.map((line) => ({
+        ownerCode: prepared.owner,
         productCode: line.productCode,
         sourceLineId: line.originalLineId,
         packagesDelta: line.delta.packages,

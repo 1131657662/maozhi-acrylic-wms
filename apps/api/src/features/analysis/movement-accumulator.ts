@@ -12,7 +12,7 @@ export type AggregationState = {
   monthly: Map<string, MonthlyFlow>;
   products: Map<string, Ranked>;
   customers: Map<string, Ranked>;
-  suppliers: Map<string, Ranked>;
+  owners: Map<string, Ranked>;
   missingMovementDay: boolean;
   missingPartyCode: boolean;
 };
@@ -87,7 +87,7 @@ function addPartyRanks(state: AggregationState, event: Event, grams: number): vo
     addRanked(state.customers, event.partnerCode, event.family, 'outboundGrams', grams, null);
   else if (event.family === 'outbound') state.missingPartyCode = true;
   if (event.family === 'inbound' && event.partnerCode)
-    addRanked(state.suppliers, event.partnerCode, event.family, 'inboundGrams', grams, null);
+    addRanked(state.owners, event.partnerCode, event.family, 'inboundGrams', grams, null);
   else if (event.family === 'inbound') state.missingPartyCode = true;
 }
 
@@ -97,7 +97,7 @@ export function aggregateEvents(events: Event[], query: AnalysisQuery, fromDay: 
     monthly: new Map(),
     products: new Map(),
     customers: new Map(),
-    suppliers: new Map(),
+    owners: new Map(),
     missingMovementDay: false,
     missingPartyCode: false,
   };
