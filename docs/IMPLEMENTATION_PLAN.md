@@ -1,8 +1,8 @@
 # 四端重建 / 第一里程碑
 
-## F11 粘贴清点批量候选校验（代码完成，待验收/合并）
+## F11 粘贴清点批量候选校验（已完成并合并推送）
 
-起点 `master@262b4de`，分支 `codex/f11-paste-batch`（未合并、未推送），提交 `16491f1`（契约）、`894b2aa`（API + API 测试）、`3c58979`（Web + 单测 + E2E 适配），复核后 `99541b2` 重新生成契约文档并让条码长度单一来源；分支另含前置规则 `6a2e917`、规格 `5b6ff9d` 与用户要求的 UI 组件规则 `5bf88dd`（非本批实现，合并说明需单列）。把 Web 粘贴清点的候选校验从「每候选 1 次 `GET /outbound/:id/scan-candidates`」改为只读 `POST /outbound/:id/scan-candidates/check`：`outboundId` 走路径、体 `{ productCode, barcodes }`、每批 ≤100（200 条即两请求），响应逐条 `{ barcode, acceptable, reasonCode, reason }`，原因码 5 个且与逐条 GET 精确命中语义等价；失败只重试该批、已返回批次不重发；旧逐条 GET 保留。服务端每批单读快照 + 目录/已录各一次 `IN`，走默认 10 KiB 限额（不进 256 KiB 白名单），清点只计数不扣库。本机回环实测 1 条 1 请求 7.03 ms、50 条 1 请求中位 7.36 ms、200 条 2 请求中位 13.08 ms（修前 200 请求 / 0.80–0.87 s），阈值 50 条 ≤150 ms、200 条 ≤300 ms 均达标。无迁移（最高仍 031，下一号 032 未使用），不改库存写链、鉴权、PDA/小程序与全局 JSON 限额。项目测试 706/706、构建 exit 0；受影响 E2E `scan-paste-retry`、`scan-workbench` 各 1 passed；未重跑全量主套件与目录套件，未做实体设备与生产验收。合并与推送待用户确认。[验收记录](F11_PASTE_BATCH_ACCEPTANCE.md)
+起点 `master@262b4de`，分支 `codex/f11-paste-batch`（已以 `--no-ff` 合并推送，merge `0bb4ebf`），提交 `16491f1`（契约）、`894b2aa`（API + API 测试）、`3c58979`（Web + 单测 + E2E 适配），复核后 `99541b2` 重新生成契约文档并让条码长度单一来源；分支另含前置规则 `6a2e917`、规格 `5b6ff9d` 与用户要求的 UI 组件规则 `5bf88dd`（非本批实现，合并说明需单列）。把 Web 粘贴清点的候选校验从「每候选 1 次 `GET /outbound/:id/scan-candidates`」改为只读 `POST /outbound/:id/scan-candidates/check`：`outboundId` 走路径、体 `{ productCode, barcodes }`、每批 ≤100（200 条即两请求），响应逐条 `{ barcode, acceptable, reasonCode, reason }`，原因码 5 个且与逐条 GET 精确命中语义等价；失败只重试该批、已返回批次不重发；旧逐条 GET 保留。服务端每批单读快照 + 目录/已录各一次 `IN`，走默认 10 KiB 限额（不进 256 KiB 白名单），清点只计数不扣库。本机回环实测 1 条 1 请求 7.03 ms、50 条 1 请求中位 7.36 ms、200 条 2 请求中位 13.08 ms（修前 200 请求 / 0.80–0.87 s），阈值 50 条 ≤150 ms、200 条 ≤300 ms 均达标。无迁移（最高仍 031，下一号 032 未使用），不改库存写链、鉴权、PDA/小程序与全局 JSON 限额。项目测试 706/706、构建 exit 0；受影响 E2E `scan-paste-retry`、`scan-workbench` 各 1 passed；未重跑全量主套件与目录套件，未做实体设备与生产验收。已按用户授权以 `--no-ff` 合并并推送 `master`（merge `0bb4ebf`）。[验收记录](F11_PASTE_BATCH_ACCEPTANCE.md)
 
 ## F10 备份基线指纹键集分页（已本地合并）
 
