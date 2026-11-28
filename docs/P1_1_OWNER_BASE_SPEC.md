@@ -1,6 +1,6 @@
 # P1-1 货主底座与迁移 032 规格（P1_1_OWNER_BASE_SPEC）
 
-> 状态：**P1-1 已实现（代码 HEAD `747e36d`）、032 已启用、待合并；master 仍 031**。本文件是 [MULTI_OWNER_SPEC](MULTI_OWNER_SPEC.md) §14 与 P1-1 批次的 032 落地规格与验收口径；迁移与代码已落 `apps/api/migrations/032_owner_base.*`，开工/复核仍按 `AGENTS.md` 只读核对（当前最高 `032_owner_base`）。
+> 状态：**P1-1 已实现并合并 master（merge `f1e78ff`，origin/master 同步 `f1e78ff`；代码 HEAD `747e36d`）、032 已启用**。本文件是 [MULTI_OWNER_SPEC](MULTI_OWNER_SPEC.md) §14 与 P1-1 批次的 032 落地规格与验收口径；迁移与代码已落 `apps/api/migrations/032_owner_base.*`，复核按 `AGENTS.md` 只读核对（当前最高 `032_owner_base`）。
 >
 > 来源与权威：`MULTI_OWNER_SPEC` §2/§4/§14/§15/§18（用户 2026-11-27 确认）；`AGENTS.md` 红线；`docs/DOMAIN_RULES.md`；`docs/MASTER_DATA_SPEC.md`；`docs/NUMBERING_SPEC.md`；实测迁移 `001`–`032` 的表结构；`apps/api/src/db/migrate.ts` 的迁移驱动事实。冲突时：`AGENTS.md` → `DOMAIN_RULES` → `MULTI_OWNER_SPEC`（业务口径）→ 本文件（032 落地细节）。
 >
@@ -61,7 +61,7 @@
 
 | 事实 | 依据 |
 |---|---|
-| 最高迁移 `032_owner_base`，032 已启用（P1-1 实现，待合并）；master 仍 `031` | `apps/api/migrations/`、`apps/api/src/db/migrate.ts` |
+| 最高迁移 `032_owner_base`，032 已启用并合并 master（merge `f1e78ff`，origin/master 同步） | `apps/api/migrations/`、`apps/api/src/db/migrate.ts` |
 | 迁移按 `;` 拆分逐条执行，`multipleStatements: false`，**不能用 `DELIMITER`、存储过程、事件**；同一连接内可用会话变量，但优先用集合式 SQL | `apps/api/src/db/migrate.ts` `statements()`；`apps/api/src/db/mysql.ts` |
 | 032 必须同时登记到 `migrate.ts` 的 `migrations` 常量数组，否则 `migrateUp` 不会执行；`guardedTables` 用于"表非空即拒绝回退"，032 的表永远非空，因此改用**专用 down 守卫函数** | `migrate.ts` `migrations`/`migrateDown` |
 | up 前写入 `schema_migrations(state='applying')`，成功后 `applied`；down 前 `reverting`，成功后删行；SQL 内容变更会使 checksum 不匹配并报错 | `migrate.ts` |
