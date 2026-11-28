@@ -4,7 +4,7 @@
 
 按用户 2026-11-27 指示，把多货主模式的货主化、SKU/批次、聚合/件重桶双层库存、订单行锚点、条码按货主、Web 唯一确认、自定义字段、老数据迁移与五阶段分批计划写成正式规格 [MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md)。本批只写文档：无产品代码、无迁移（最高仍 031，下一号 032 未启用）、无接口/契约/数据库/页面改动。第三稿已按 t4 六条残余与用户 17 项决定定稿：纸单/PDA 二选一互斥、独立拣货任务、100g 精度、质量/生产属性自定义、小程序有限写入；Q1–Q22 已全部关闭；新增列回填（`pick_channel` 历史可空、`measure_mode=package_tonne`、`inventory_layer=aggregate`）与联系人迁移顺序已写入。规格已合并 master；尚未授权实现，按 §15 分五阶段约 30 批执行，开工前先按 §18 修订 `AGENTS.md` 红线、`DECISION_LOG`、`README` 与各专项规格。
 
-### 多货主 P1 批次（P1-1、P1-2、P1-3 已合并）
+### 多货主 P1/P2 批次（P1-1、P1-2、P1-3 已合并；P1-5 回归执行中；P2 设计收口完成、未开工）
 
 P1 文档批（[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)）已完成。P1-1 实现批（分支 `codex/multi-owner-p1-1`）已落迁移 `032_owner_base`、默认货主与回填、库存/流水/单据 owner 写链适配、契约 8 文件改名与「货主」档案 API/UI，并由用户授权以 `--no-ff` 合并 master（merge `f1e78ff`，代码 HEAD `747e36d` + 文档 `f1c40e0`）；**origin/master 同步 `f1e78ff`**。P1-2 实现批（分支 `codex/multi-owner-p1-2`，起点 `master@d4906e9`）已完成契约 `owner` 过滤、列表/流水/四报表/看板读模型、14 个 P1 页面货主筛选与显示、G0 候选限制与 E2E，验收见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)；已按用户授权以 `--no-ff` **合并 master（merge `f860510`，代码 HEAD `5226d0d`）**，**origin/master 同步 `f860510`**；合并后收尾文档在 `codex/multi-owner-p1-2-closeout`（仅 docs/.dsh）。P1-3 实现与收口见下。
 
@@ -16,7 +16,15 @@ P1-3 实现批（分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`）已
 | P1-2 | API/契约：`web-list-query` 等只增 `owner`（多值逗号、可含停用编码、未知 422、空=全部启用；不启用 `includeInactiveOwners`）；列表/库存流水/四类报表/看板与 analysis/duration 读模型按 owner 过滤；`ownerName` 行字段；**候选接口按 G0 只返回默认货主给新单**；14 个 P1 页面货主筛选/URL/空态与 Q1/Q2/Q5/Q6/Q11；E2E 与双宽截图 | 无 | **已合并 master（merge `f860510`；代码 HEAD `5226d0d`；origin/master 同步 `f860510`）**；`npm run test` 709/709、`npm run build` 0、目录 E2E 20/20、主 E2E 两轮 369/371 + 失败项隔离重跑（如实记录见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)）；t2 验证、t3 评审、t5 修复 F1/F2/F3/F5/F7、t6/t7 复核 pass；audit 按 Q3 不加过滤；P1-3 已合并 |
 | P1-3 | Web 基础资料「货主」页签/全站文案/纸单/导出去供应商；**先上线盘点歧义守卫 G1，再放开 G0 默认货主限制**；**033 收紧 `outbound_orders.owner_code NOT NULL`、删除过渡默认货主回退**；**t3 ⑤：033 同批收紧可空过渡态**；G4 货主停用守卫按该货主；货主页签默认客户/计量/拣货列与 F4 空态 | **033** | **已合并 master（merge `580ee89`；代码 HEAD `6c509d9` + 收口提交 `20c6433`；origin/master 同步 `580ee89`）**：G1 → 放开 G0 → 033 顺序执行；`npm run test` **717/717**、`npm run build` 0、`npm run openapi` 已生成、迁移演练 PASS、t4 全量 E2E 主套件 **372/372** + 目录套件 **20/20**；t2/t3 的 O1/O2/T3-3、t7 的 T7-1、t8 的 T8-1 均已关闭；评审 t6/t7/t8 pass；详见 [P1_3_ACCEPTANCE.md](P1_3_ACCEPTANCE.md) |
 | P1-4 | 入库/出库/库存/报表/看板货主过滤默认全部、快照改货主名称；**盘点不加过滤，留 P5-2** | 无 | **查询/显示部分已随 P1-2 合同交付**（14 页过滤/URL/空态，见 P1_2_ACCEPTANCE）；剩余按层/按货主拆分归 P3/P5-1、盘点归 P5-2；原 E2E 16 spec + 2 helper 已在 P1-2 适配 |
-| P1-5 | 回归与迁移验收：单货主行为不变、聚合差 0、联系人约束、033 后 owner 空值 0、down 差异仅 §5.4 四项 | 无 | 待 P1-3/P1-4 剩余项（P1-2 查询与 E2E 已完成验收）；E2E 16 spec + 2 helper 见 P1_2 §8.1 |
+| P1-5 | 回归与迁移验收：单货主行为不变、聚合差 0、联系人约束、033 后 owner 空值 0、down 差异仅 §5.4 四项 | 无 | **回归执行中（2026-11-28 设计收口批独立成员执行，只读核对）**：核对 master `b29d333`、033 迁移与 up/down 演练、`owner_code` 空值、逐仓逐货主逐商品聚合差、联系人/默认项约束；结论写 P1-5 验收记录（含命令、SQL 与数字），失败项零或已登记接受才算通过。E2E 16 spec + 2 helper 见 P1_2 §8.1；按「测试分层」跑，不重复全量 |
+| P2-1 | `master_products` 增 `id`/`owner_code`/`external_code`，身份改 UUID，存量回填与重复清单 | **034**（P2 首号，未启用；实施前按 `MULTI_OWNER_SPEC` §14.9 取当时下一号） | **未开工**；前置：P1-5 回归无阻塞项 + `P2_SPEC` 已确认。规格 `P2_SPEC` §3.2/§4.3、`MASTER_DATA_SPEC` §14.2 |
+| P2-2 | `product_batches` 建表、批次创建/选择/停用、批号提示、等级建议值 | 034 同批或 035 | **未开工**；前置 P2-1。规格 `P2_SPEC` §3.3、`MASTER_DATA_SPEC` §14.3 |
+| P2-3 | `custom_field_defs` 建表 + 基础资料第 7 页签「字段配置」（含 `unit`/`decimal_places`/必填/可搜索/可导出/排序/启用） | 035/036 | **未开工**；前置 P2-1（需 SKU 身份定稿）。规格 `P2_SPEC` §3.4、`MASTER_DATA_SPEC` §14.4/§14.5 |
+| P2-4 | 7 类对象动态表单、服务端校验、`custom_fields` 落库（入/出库/商品/批次/货主） | 036 | **未开工**；前置 P2-2、P2-3。规格 `P2_SPEC` §3.5 |
+| P2-5 | `custom_field_index` + 可搜索筛选 + 导出 + 回填任务 | 037 | **未开工**；前置 P2-4 |
+| P2-6 | 商品/批次 Excel 导入、自动创建预览、P2 验收 | 037/038 | **未开工**；前置 P2-5。验收 `P2_SPEC` §4 |
+
+**P2 设计收口状态（2026-11-28，只改文档）**：P2 前设计收口已完成——D1–D10 写入 `DECISION_LOG`（生效）与 `MULTI_OWNER_SPEC` §20；P2 范围/页面/字段/不做项/验收/边界写入 [P2_SPEC.md](P2_SPEC.md) 与 `MASTER_DATA_SPEC` §14；测试分层写入 `AGENTS.md` 与台账。**P2 编码开工门禁**：①P1-5 回归无阻塞项（失败项清零或已登记接受，见上表）；②本规格与 `P2_SPEC` 经用户确认；③分支从当时 master 新建、不回补。P2 期间库存零变化（迁移差 0、业务差 0），不碰计量模式/桶层/通道/打印（那些属 P3/P4/B9）。
 
 出口条件按 `MULTI_OWNER_SPEC` §15.1：无「供应商」中文、所有单据/库存有货主、聚合库存逐仓逐品差 0、联系人无孤儿/默认唯一、相关单测/构建/E2E 通过；代码完成、构建通过、本地库演练、实体设备与生产验收分别记录，不得互相替代。
 
