@@ -1,5 +1,14 @@
 export const receiptAnchor = 'outbound-receipt';
 export const dispatchAnchor = 'shipment-entry';
+export const outboundStatusChoices = [
+  { value: '', label: '全部' },
+  { value: 'open', label: '计划中' },
+  { value: 'partially_shipped', label: '部分发货' },
+  { value: 'confirmed', label: '已出库' },
+  { value: 'short_closed', label: '已短关' },
+  { value: 'voided', label: '已作废（未入账）' },
+  { value: 'cancelled', label: '已撤销' },
+];
 export const outboundListCopy = {
   history: '历史',
   title: '出库列表',
@@ -29,4 +38,6 @@ export const outboundListCopy = {
   readOnlyReceipt: '只读回执',
   historyReceipt: '历史只读回执',
   viewScope: '保存当前条件、筛选、列设置和排序，不保存页码。',
+  statusChips: '出库状态快捷筛选',
+  empty: '暂无出库单',
 };

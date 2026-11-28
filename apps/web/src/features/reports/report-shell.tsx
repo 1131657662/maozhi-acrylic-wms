@@ -13,6 +13,7 @@ export function ReportShell({
   description,
   actions,
   filters,
+  ownerBar,
   beforeResults,
   chart,
   results,
@@ -44,6 +45,7 @@ export function ReportShell({
       }
     >
       <div style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
+        {ownerBar}
         <section
           aria-label={businessCopy.reportsFiltersLabel}
           data-testid="report-filter-section"

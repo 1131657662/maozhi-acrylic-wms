@@ -32,14 +32,17 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
     {
       title: t.name,
       dataIndex: 'name',
-      render: (_, row) => (
-        <MasterLabel
-          item={row}
-          hideCode={catalog === 'owners' || catalog === 'suppliers'}
-          note={catalog === 'owners' || catalog === 'suppliers' ? (row.contact ?? row.address ?? null) : null}
-        />
-      ),
+      render: (_, row) => <MasterLabel item={row} hideCode={catalog === 'owners' || catalog === 'suppliers'} />,
     },
+    ...(catalog === 'owners' || catalog === 'suppliers'
+      ? [
+          {
+            title: `${t.contact}/${t.phone}`,
+            render: (_: unknown, row: MasterItem) => row.contact ?? row.phone ?? '—',
+          },
+          { title: t.address, render: (_: unknown, row: MasterItem) => row.address ?? '—' },
+        ]
+      : []),
     ...(catalog === 'products'
       ? [
           { title: t.source, render: (_: unknown, row: MasterItem) => t.origin[row.originKind ?? 'unknown'] },

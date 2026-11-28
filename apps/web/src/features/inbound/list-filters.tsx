@@ -5,6 +5,7 @@ import { documentExtraCopy, inboundBillTypeOptions } from '@wms/contracts';
 import { DocumentToolbar } from '../../components/BusinessList/document-toolbar';
 import { FilterGroup } from '../../components/BusinessList/advanced-filters';
 import { ProductReverseFilters, WarehouseFilter } from '../../components/BusinessList/filters';
+import { OwnerFormField } from '../../components/owner-filter/owner-field';
 import { filterText as copy } from '../../components/BusinessList/filter-text';
 import { StatusFilter } from '../../components/BusinessList/status-filter';
 import type { ListState } from '../../components/BusinessList/use-list-state';
@@ -49,7 +50,7 @@ export function InboundListFilters({ state, viewMenu }: { state: ListState; view
         placeholder={text.keywordHint}
         fieldProps={{ type: 'search', 'aria-label': text.keywordSearch, prefix: <SearchOutlined aria-hidden /> }}
       />
-      <ProFormText name="owner" label={text.owner} placeholder={text.ownerHint} />
+      <OwnerFormField label={text.owner} />
       <ProFormText name="vehicleNo" label={copy.fields.vehicle} placeholder={copy.vehiclePrefix} />
     </DocumentToolbar>
   );

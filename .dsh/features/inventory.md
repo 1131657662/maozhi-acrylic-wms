@@ -14,10 +14,10 @@
 | 类型 | 位置 | 说明 |
 |---|---|---|
 | HTTP | `GET /api/v1/stock` | 旧版库存读取（所有渠道可读） |
-| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影 |
+| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影；`owner` 缺省仅启用货主，行返回 `ownerName` |
 | HTTP | `GET /api/v1/stock/by-source`、`journal` | 按来源（scope/source）反查库存与流水 |
 | HTTP | `GET /api/v1/stock/journal` | 最近流水（`limit`） |
-| HTTP | `GET /api/v1/stock/movements` | 流水分页（仓库/商品精确过滤，只读快照） |
+| HTTP | `GET /api/v1/stock/movements` | 流水分页（仓库/商品精确过滤 + 可选 `owner`，只读快照；行返回 `ownerName`） |
 | HTTP | `POST /api/v1/stock/peek` | 最多 200 个仓品、各取最近 3 条流水（单条 SQL） |
 | HTTP | `POST /api/v1/stock/adjustments` | 手工调整（原因必填、幂等、乐观校验） |
 | Web 页面 | `apps/web/src/pages/stock.tsx`、`pages/stock-journal.tsx` | 库存概览、流水 |

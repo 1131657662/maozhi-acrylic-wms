@@ -10,6 +10,7 @@ import { reportColumns } from './columns';
 import { Reconciliation } from './reconciliation';
 import { FileSearchOutlined, CalendarOutlined } from '@ant-design/icons';
 import { ReportContextBar } from './context-bar';
+import { ReportOwnerBar } from './owner-bar';
 import { ReportShell } from './report-shell';
 import { ReportChartPanel } from './chart-panel';
 import { reportDisplayQuery } from './display-query';
@@ -37,6 +38,7 @@ export function ReportDetails() {
         layout: ReportShell,
         exportInHeader: true,
         columns: reportColumns<ReportDetailRow>('report-details', state.params),
+        ownerBar: <ReportOwnerBar state={state} />,
         description: businessCopy.reportsDetailsBasis,
         extra: (
           <Link
@@ -91,6 +93,7 @@ export function ReportMonthly() {
         layout: ReportShell,
         exportInHeader: true,
         columns: reportColumns<ReportMonthlyRow>('report-monthly', state.params),
+        ownerBar: <ReportOwnerBar state={state} />,
         rowHref: (row) => rowDrilldown('report-monthly', state.params, row),
         chart: <ReportChartPanel kind="monthly" query={query} params={state.params} />,
         description: businessCopy.reportsMonthlyBasis,

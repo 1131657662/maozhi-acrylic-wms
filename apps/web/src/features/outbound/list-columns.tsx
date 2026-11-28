@@ -98,6 +98,7 @@ export const outboundColumns = (offset: number): ProColumns<WebOutboundRow>[] =>
     render: (_, row) => formatTime(row.createdAt),
   },
   { title: text.createdBy, dataIndex: 'createdBy', width: 120 },
+  { title: '货主', dataIndex: 'ownerName', width: 140, ellipsis: { showTitle: false } },
   {
     title: '操作',
     valueType: 'option',

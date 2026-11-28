@@ -3,7 +3,12 @@ import { ApiError, parseResponse, request } from '../../api/client';
 import type {} from './initial-request';
 
 export async function loadAnalysis(params: AnalysisQuery) {
-  const query = new URLSearchParams(params).toString(),
+  const search = new URLSearchParams(
+    Object.entries(params).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, Array.isArray(value) ? value.join(',') : String(value)]],
+    ),
+  );
+  const query = search.toString(),
     path = '/web/analysis?' + query,
     initial = window.__wmsAnalysisRequest;
   delete window.__wmsAnalysisRequest;

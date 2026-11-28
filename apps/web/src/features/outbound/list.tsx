@@ -4,10 +4,12 @@ import { Link } from '@umijs/max';
 import { Button } from 'antd';
 import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
+import { ownerEmpty } from '../../components/owner-filter/owner-state';
 import { DocumentConditions } from '../../components/BusinessList/document-conditions';
 import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
 import { OutboundFilters } from './list-filters';
+import { OutboundStatusChips } from './status-chips';
 import { outboundListCopy as text } from './list-copy';
 import './list.css';
 import { ExportOutlined } from '@ant-design/icons';
@@ -31,6 +33,7 @@ export function OrderList() {
         title: text.title,
         columns,
         description: text.guidance,
+        emptyText: ownerEmpty(state, undefined, '该货主暂无出库单'),
         extra: (
           <Link to="/outbound/new">
             <DraftBadge kind="outbound">
@@ -39,7 +42,12 @@ export function OrderList() {
           </Link>
         ),
       }}
-      beforeResults={<DocumentConditions state={state} kind="outbound" />}
+      beforeResults={
+        <>
+          <OutboundStatusChips state={state} />
+          <DocumentConditions state={state} kind="outbound" />
+        </>
+      }
       filters={(views) => (
         <OutboundFilters
           state={state}

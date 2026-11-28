@@ -1,9 +1,11 @@
 import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { HistoryOutlined } from '@ant-design/icons';
-import { Alert, Card, Space } from 'antd';
+import { Alert, Card, Space, Tag } from 'antd';
 import { STOCK_MOVEMENT_PAGE_SIZE, WEB_LIST_PAGE_SIZES } from '@wms/contracts';
 import { PageShell, SectionTitle } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
+import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
+import { ownerLabel } from '../../components/owner-filter/owner-state';
 import { MovementFilter } from './movement-filter';
 import { MovementTable } from './movement-table';
 import { movementCopy as copy } from './movement-copy';
@@ -30,11 +32,14 @@ export function StockMovementPage() {
       ? location.state.returnTo
       : undefined;
   const query = useStockMovements(parsed.success ? parsed.data : undefined);
+  const { byCode } = useOwnerDirectory();
+  const ownerUrl = parsed.data?.owner?.join(',');
   const updateFilters = (warehouse: string, product: string) =>
     setSearch(
       movementUrl({
         ...(warehouse.trim() ? { warehouseCode: warehouse.trim() } : {}),
         ...(product.trim() ? { productCode: product.trim() } : {}),
+        ...(ownerUrl ? { owner: ownerUrl } : {}),
         page: '1',
         pageSize: parsed.data?.pageSize ?? STOCK_MOVEMENT_PAGE_SIZE,
       }),
@@ -45,6 +50,7 @@ export function StockMovementPage() {
       movementUrl({
         ...(parsed.data?.warehouseCode ? { warehouseCode: parsed.data.warehouseCode } : {}),
         ...(parsed.data?.productCode ? { productCode: parsed.data.productCode } : {}),
+        ...(ownerUrl ? { owner: ownerUrl } : {}),
         page,
         pageSize,
       }),
@@ -57,6 +63,11 @@ export function StockMovementPage() {
         extra={<Link to={returnTo ?? '/stock'}>{copy.returnToStock}</Link>}
       >
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+          <div data-testid="movement-owner-scope">
+            <Tag>
+              {copy.owner}：{parsed.data?.owner?.length ? ownerLabel(parsed.data.owner, byCode) : copy.allOwners}
+            </Tag>
+          </div>
           <MovementFilter
             key={search.toString()}
             initialWarehouse={parsed.data?.warehouseCode ?? ''}

@@ -1,7 +1,8 @@
 import type { Key, ReactNode } from 'react';
-import type { ExportKind } from '@wms/contracts';
-import { Spin, Skeleton } from 'antd';
+import { ownerFilterCopy, type ExportKind } from '@wms/contracts';
+import { Alert, Button, Spin, Skeleton } from 'antd';
 import { RequestError } from '../RequestError';
+import { clearOwnerFilter } from '../owner-filter/owner-state';
 import { ListResults } from './results';
 import type { ListData } from './table';
 import type { ListColumnPreferences } from './use-list-columns';
@@ -40,7 +41,19 @@ interface Props<Row extends { id: Key }> {
 
 export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) {
   const { query } = props;
-  if (query.error) return <RequestError error={query.error} retry={query.refetch} />;
+  if (query.error) {
+    // Unknown owner codes must not silently fall back to all owners (P1_2 §5).
+    if (query.error.message === ownerFilterCopy.unknown)
+      return (
+        <Alert
+          type="error"
+          showIcon
+          title={ownerFilterCopy.unknown}
+          action={<Button onClick={() => clearOwnerFilter(props.state)}>{ownerFilterCopy.clear}</Button>}
+        />
+      );
+    return <RequestError error={query.error} retry={query.refetch} />;
+  }
   if (query.isPending || !query.data)
     return (
       <div role="status" aria-label={listFeedback.loading}>

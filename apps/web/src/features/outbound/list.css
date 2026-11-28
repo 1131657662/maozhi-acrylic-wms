@@ -1,3 +1,9 @@
+.outbound-status-chips .ant-btn {
+  height: var(--wms-line-height-page-title);
+  border-radius: var(--wms-radius-control);
+  padding-inline: var(--wms-space-16);
+}
+
 .business-list [data-testid='outbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td.ant-table-cell {
   height: calc(2 * var(--wms-line-height-body));
   padding-block: 0;

@@ -2,7 +2,7 @@ import { RequestError } from '../../components/RequestError';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { RefSelectProps } from 'antd/es/select';
 import { Button, Select, Tooltip, Typography } from 'antd';
-import type { MasterCatalog } from '@wms/contracts';
+import { ownerDisplayNote, type MasterCatalog } from '@wms/contracts';
 import { MasterLabel } from './master-label';
 import { useMasterOptions } from './use-master-options';
 import { useMasterItem } from './use-master-item';
@@ -20,11 +20,13 @@ interface Props {
   disabled?: boolean;
   placeholder?: string;
   dropdownCreateLabel?: string;
+  newDocumentOnly?: boolean;
 }
 export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
-  const note = (item: { contact?: string | null; address?: string | null; model?: string | null }) =>
-    hideCode ? (item.contact ?? item.address ?? null) : (item.model ?? null);
+  // Owner rows and candidates show name + default contact + address so duplicate names stay distinguishable (Q11).
+  const note = (item: { contact?: string | null; phone?: string | null; address?: string | null; model?: string | null }) =>
+    hideCode ? ownerDisplayNote(item) : (item.model ?? null);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState(false);
@@ -32,7 +34,12 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
   const panel = useRef<HTMLDivElement>(null);
   const valueText = useRef<HTMLSpanElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
-  const { search, enabled, list, candidates, loading } = useMasterOptions(catalog, open && !props.disabled, browse);
+  const { search, enabled, list, candidates, loading } = useMasterOptions(
+    catalog,
+    open && !props.disabled,
+    browse,
+    props.newDocumentOnly,
+  );
   const { data: selected, error: selectedError } = useMasterItem(catalog, props.value);
   function changeOpen(next: boolean) {
     if (panel.current) panel.current.inert = !next;

@@ -66,6 +66,12 @@
 .document-toolbar-conditions .ant-picker {
   width: 50%;
 }
+.document-toolbar-conditions .ant-select {
+  width: 100%;
+}
+.document-toolbar-conditions .ant-select-selector {
+  align-items: center;
+}
 .document-toolbar-conditions .ant-input-affix-wrapper {
   width: 100%;
 }

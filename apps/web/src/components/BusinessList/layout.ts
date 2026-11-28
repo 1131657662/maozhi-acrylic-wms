@@ -8,6 +8,7 @@ export interface BusinessListLayoutProps {
   description: ReactNode;
   actions?: ReactNode;
   filters: ReactNode;
+  ownerBar?: ReactNode;
   beforeResults?: ReactNode;
   chart?: ReactNode;
   results: ReactNode;

@@ -5,6 +5,8 @@ import { ProFormText } from '@ant-design/pro-components';
 import type { WebStockRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { ListFilters, WarehouseFilter } from '../../components/BusinessList/filters';
+import { OwnerFormField } from '../../components/owner-filter/owner-field';
+import { ownerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
 import { useListState, type ListState } from '../../components/BusinessList/use-list-state';
 import { businessCopy } from '../../business-copy';
@@ -53,7 +55,7 @@ export function StockWorkspace() {
       <BusinessList
         state={state}
         query={stockListQuery}
-        config={stockListConfig(setSelected)}
+        config={stockListConfig(state, setSelected)}
         filters={<StockFilters state={state} />}
         summary={
           <>
@@ -84,21 +86,22 @@ export function StockWorkspace() {
 
 function StockFilters({ state }: { state: ListState }) {
   return (
-    <ListFilters state={state}>
+    <ListFilters state={state} collapsed={false}>
+      <OwnerFormField />
       <ProFormText name="product" label="商品" placeholder="商品名称或编码" />
       <WarehouseFilter />
     </ListFilters>
   );
 }
 
-function stockListConfig(onAdjust: (row: WebStockRow) => void) {
+function stockListConfig(state: ListState, onAdjust: (row: WebStockRow) => void) {
   return {
     name: 'stock' as const,
     title: stockPageCopy.title,
     icon: <InboxOutlined />,
     description: stockPageCopy.description,
     columns: stockListColumns(onAdjust),
-    emptyText: <EmptyState description={stockPageCopy.emptyList} />,
+    emptyText: ownerEmpty(state, <EmptyState description={stockPageCopy.emptyList} />, '该货主暂无库存'),
     extra: (
       <Toolbar>
         <span data-testid="stock-source-label">

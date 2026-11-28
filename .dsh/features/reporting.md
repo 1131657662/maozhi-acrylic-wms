@@ -1,7 +1,7 @@
 # 功能：工作台、报表、列表与导出
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
-> 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`。
+> 代码事实摘要。最后核对：2026-11-28，分支 `codex/multi-owner-p1-2`（P1-2 货主过滤）。
+> 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/P1_2_OWNER_FILTER_SPEC.md`。
 
 ## 1. 职责
 
@@ -12,9 +12,9 @@
 | 类型 | 位置 | 说明 |
 |---|---|---|
 | HTTP | `GET /api/v1/web/dashboard` | 工作台：多区块 + 一致性校验标记 |
-| HTTP | `GET /api/v1/web/analysis` | 数据看板聚合；`no-store`，按查询缓存 |
-| HTTP | `GET /api/v1/web/reports/:kind` | `details`、`monthly`、`turnover`、`aging` |
-| HTTP | `GET /api/v1/web/lists/inbound`、`outbound`、`stock`、`/web/lists/:kind/statuses` | Web 列表读模型、状态映射、筛选合计 |
+| HTTP | `GET /api/v1/web/analysis` | 数据看板聚合；`no-store`，按查询（含 `owner`）缓存 |
+| HTTP | `GET /api/v1/web/reports/:kind` | `details`、`monthly`、`turnover`、`aging`；均接受 `owner` 过滤 |
+| HTTP | `GET /api/v1/web/lists/inbound`、`outbound`、`stock`、`/web/lists/:kind/statuses` | Web 列表读模型、状态映射、筛选合计；接受 `owner` 过滤 |
 | HTTP | `POST /api/v1/web/exports`、`GET /web/exports/active`、`/:id`、`/:id/download`、`POST /:id/cancel` | 异步导出 |
 | HTTP | `GET/PUT /api/v1/me/list-preferences/:kind` | 列偏好（按用户 + 列表类型） |
 | Web 页面 | `apps/web/src/pages/{workbench,dashboard}.tsx`、`pages/reports/{details,monthly,turnover,aging}.tsx` | 工作台、看板、报表 |
@@ -37,7 +37,8 @@
 ### 3.3 报表（`reports/*`）
 
 1. 参数经 `reportQuerySchema` 等校验；`validateQuery` 拒绝未来截止日（422 `REPORT_FUTURE`）。
-2. `reportSnapshot`：在只读事务内固化基础数据；`interactionModel` 计算表格、图表、对账与分页。
+2. `owner` 只接受已存在的货主编码（多值逗号）；未知编码 422 `OWNER_NOT_FOUND`；缺省为全部启用货主，显式编码可含停用货主（`master-data/owner-filter.ts`）。
+3. `reportSnapshot`：在只读事务内固化基础数据；`interactionModel` 计算表格、图表、对账与分页。
 3. 返回 `rows`、元数据、视图字段与 `viewToken`（用于导出复用同一快照）。
 4. 周转率/库龄走 `derivedReportReader`（`db.readSnapshot`）；明细/月度走 `readReport`。
 5. 更正后的「重述」口径在 `restated*.ts` 中计算，不覆盖原流水。
@@ -45,6 +46,7 @@
 ### 3.4 列表读模型（`web-lists/*`）
 
 - 入库/出库/库存三类列表：筛选、排序、分页、列设置、状态映射。
+- `owner` 过滤与报表同口径：缺省只查启用货主，显式编码可含停用货主，未知编码 422；出库另支持顶部快捷状态 `quickStatus`。行内返回 `ownerName`（货主名称当前值，缺失「历史未记录」）。
 - 合计覆盖**当前筛选的全部匹配行**，不是当前页。
 - 反查缓存 `reverse-summary-cache.ts`；状态中文映射集中在 contracts 的 `list-display.ts`。
 
@@ -77,7 +79,7 @@
 
 - 上游：库存/单据/主数据/更正/条码目录（仅工作台健康区块）。
 - 下游：Web 页面与导出；不写业务表。
-- 契约：`reports.ts`、`report-fields.ts`、`report-query.ts`、`report-view.ts`、`report-derived.ts`、`report-charts.ts`、`report-metadata.ts`、`report-interactions.ts`、`report-reconciliation.ts`、`analysis.ts`、`workbench.ts`、`web-list*.ts`、`web-export.ts`、`export-kind.ts`、`list-display.ts`。
+- 契约：`reports.ts`、`report-fields.ts`、`report-query.ts`、`report-view.ts`、`report-derived.ts`、`report-charts.ts`、`report-metadata.ts`、`report-interactions.ts`、`report-reconciliation.ts`、`analysis.ts`、`workbench.ts`、`web-list*.ts`、`web-export.ts`、`export-kind.ts`、`list-display.ts`、`owner-filter.ts`。
 
 ## 6. 关键不变量与易错点
 
@@ -88,6 +90,7 @@
 5. 导出必须复用同一只读快照；不允许跨快照拼接。
 6. 报表/看板的缓存有失效边界（写后失效、时间窗口），不要假设实时。
 7. 界面只显示业务中文；原始值仅审计详情折叠区例外。
+8. 货主过滤只改变读范围，不改变库存写链与确认链路；看板下钻与报表互跳必须保留 `owner`。
 
 ## 7. 已知缺口 / 待确认
 
