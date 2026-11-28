@@ -4,17 +4,17 @@
 
 按用户 2026-11-27 指示，把多货主模式的货主化、SKU/批次、聚合/件重桶双层库存、订单行锚点、条码按货主、Web 唯一确认、自定义字段、老数据迁移与五阶段分批计划写成正式规格 [MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md)。本批只写文档：无产品代码、无迁移（最高仍 031，下一号 032 未启用）、无接口/契约/数据库/页面改动。第三稿已按 t4 六条残余与用户 17 项决定定稿：纸单/PDA 二选一互斥、独立拣货任务、100g 精度、质量/生产属性自定义、小程序有限写入；Q1–Q22 已全部关闭；新增列回填（`pick_channel` 历史可空、`measure_mode=package_tonne`、`inventory_layer=aggregate`）与联系人迁移顺序已写入。规格已合并 master；尚未授权实现，按 §15 分五阶段约 30 批执行，开工前先按 §18 修订 `AGENTS.md` 红线、`DECISION_LOG`、`README` 与各专项规格。
 
-### 多货主 P1 批次（P1-1 已合并；P1-2 起待开工）
+### 多货主 P1 批次（P1-1 已合并；P1-2 已验收待合并）
 
-P1 文档批（[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)）已完成。P1-1 实现批（分支 `codex/multi-owner-p1-1`）已落迁移 `032_owner_base`、默认货主与回填、库存/流水/单据 owner 写链适配、契约 8 文件改名与「货主」档案 API/UI，并由用户授权以 `--no-ff` 合并 master（merge `f1e78ff`，代码 HEAD `747e36d` + 文档 `f1c40e0`）；**origin/master 同步 `f1e78ff`**。页面货主过滤不作，仍属 P1-4。P1-2 起待开工。
+P1 文档批（[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)）已完成。P1-1 实现批（分支 `codex/multi-owner-p1-1`）已落迁移 `032_owner_base`、默认货主与回填、库存/流水/单据 owner 写链适配、契约 8 文件改名与「货主」档案 API/UI，并由用户授权以 `--no-ff` 合并 master（merge `f1e78ff`，代码 HEAD `747e36d` + 文档 `f1c40e0`）；**origin/master 同步 `f1e78ff`**。P1-2 实现批（分支 `codex/multi-owner-p1-2`，起点 `master@d4906e9`）已完成契约 `owner` 过滤、列表/流水/四报表/看板读模型、14 个 P1 页面货主筛选与显示、G0 候选限制与 E2E，验收见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)；**未合并 master**，P1-3 待开工。
 
 | 批次 | 内容 | 迁移 | 状态/前置 |
 |---|---|---|---|
 | P1-1 | 规格/台账/红线修订；032 建货主表、默认货主、联系人重建、单据/库存/流水（含 `customer_name` NULL）货主列回填；`apps/api/src` 45 个 stock/stock_journal 读写文件最小适配；**G0 服务端限制：P1-1/P1-2 新单只允许默认货主（其他 422）**；**down 第 4 项已接受差异：迁移来源 `legacy_code` NULL→`code`，只影响内部标记、业务数据不变（用户 2026-11-28 选 A）** | **032**（已启用/已合并） | **已合并 master（merge `f1e78ff`；代码 HEAD `747e36d` + 文档 `f1c40e0`；origin/master 同步 `f1e78ff`）**；迁移 up/down 演练、G0 负向用例、单测、完整 test（708/708）、完整 E2E（360/361 + boundary 抖动修复 12/12）与构建见 [P1_1_ACCEPTANCE.md](P1_1_ACCEPTANCE.md)；P1-2 起待开工 |
-| P1-2 | API/契约：`master/owners`、旧别名；响应/错误文案改货主；契约 8 文件 + 过滤参数；**候选接口按 G0 只返回默认货主给新单**；**t3 ③④ 后续：盘点唯一 owner 解析改为按商品（P1-3 G1 同批）；新单货主候选接口只返回默认货主（P1-2）** | 无 | P1-1 已合并；契约/API 改名、`master/owners` 与旧别名、G0 候选限制已随 P1-1 落地；剩余 P1-2 工作与页面过滤（P1-4）待开工 |
+| P1-2 | API/契约：`web-list-query` 等只增 `owner`（多值逗号、可含停用编码、未知 422、空=全部启用；不启用 `includeInactiveOwners`）；列表/库存流水/四类报表/看板与 analysis/duration 读模型按 owner 过滤；`ownerName` 行字段；**候选接口按 G0 只返回默认货主给新单**；14 个 P1 页面货主筛选/URL/空态与 Q1/Q2/Q5/Q6/Q11；E2E 与双宽截图 | 无 | **分支 `codex/multi-owner-p1-2` 已完成验收待合并**（实现 HEAD `18c6d61`；见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)）；t2 验证、t3 评审、t5 修复 F1/F2/F3/F5/F7、t6 复核 pass；audit 按 Q3 不加过滤；**未合并 master**；P1-3 待开工 |
 | P1-3 | Web 基础资料「货主」页签/全站文案/纸单/导出去供应商；**先上线盘点歧义守卫 G1，再放开 G0 默认货主限制**；**033 收紧 `outbound_orders.owner_code NOT NULL`、删除过渡默认货主回退**；**t3 ⑤：033 同批收紧可空过渡态** | **033** | 待 P1-2；先 G1 后放开再 033（`MULTI_OWNER_SPEC` §15.7、P1_1 §3.6） |
-| P1-4 | 入库/出库/库存/报表/看板货主过滤默认全部、快照改货主名称；**盘点不加过滤，留 P5-2** | 无 | 待 P1-3；Web 20 / E2E 16 spec + 2 helper（核心定位 13）由 t5 在 `P1_2_OWNER_FILTER_SPEC.md` §8.1 维护 |
-| P1-5 | 回归与迁移验收：单货主行为不变、聚合差 0、联系人约束、033 后 owner 空值 0、down 差异仅 §5.4 四项 | 无 | 待 P1-1..P1-4；E2E 16 spec + 2 helper 见 P1_2 §8.1 |
+| P1-4 | 入库/出库/库存/报表/看板货主过滤默认全部、快照改货主名称；**盘点不加过滤，留 P5-2** | 无 | **查询/显示部分已随 P1-2 合同交付**（14 页过滤/URL/空态，见 P1_2_ACCEPTANCE）；剩余按层/按货主拆分归 P3/P5-1、盘点归 P5-2；原 E2E 16 spec + 2 helper 已在 P1-2 适配 |
+| P1-5 | 回归与迁移验收：单货主行为不变、聚合差 0、联系人约束、033 后 owner 空值 0、down 差异仅 §5.4 四项 | 无 | 待 P1-3/P1-4 剩余项（P1-2 查询与 E2E 已完成验收）；E2E 16 spec + 2 helper 见 P1_2 §8.1 |
 
 出口条件按 `MULTI_OWNER_SPEC` §15.1：无「供应商」中文、所有单据/库存有货主、聚合库存逐仓逐品差 0、联系人无孤儿/默认唯一、相关单测/构建/E2E 通过；代码完成、构建通过、本地库演练、实体设备与生产验收分别记录，不得互相替代。
 

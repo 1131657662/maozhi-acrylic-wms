@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
+> 代码事实摘要。最后核对：2026-11-28，分支 `codex/multi-owner-p1-2`，P1-2 实现 HEAD `18c6d61`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责
@@ -14,7 +14,7 @@
 | 类型 | 位置 | 说明 |
 |---|---|---|
 | HTTP | `GET /api/v1/stock` | 旧版库存读取（所有渠道可读） |
-| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影；`owner` 缺省仅启用货主，行返回 `ownerName` |
+| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影；`owner` 缺省仅启用货主，行返回 `ownerName`，表格默认显示货主列（名称） |
 | HTTP | `GET /api/v1/stock/by-source`、`journal` | 按来源（scope/source）反查库存与流水 |
 | HTTP | `GET /api/v1/stock/journal` | 最近流水（`limit`） |
 | HTTP | `GET /api/v1/stock/movements` | 流水分页（仓库/商品精确过滤 + 可选 `owner`，只读快照；行返回 `ownerName`） |
