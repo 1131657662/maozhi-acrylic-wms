@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ownerFilterFields } from './owner-filter.ts';
 
 const integer = z.number().int().safe();
 const basis = z.enum(['posted', 'restated']);
@@ -20,6 +21,7 @@ export const analysisQuerySchema = z
     fromDay: day,
     toDay: day,
     basis: basis.default('posted'),
+    ...ownerFilterFields,
   })
   .refine(
     (query) =>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { journalSchema } from './stock-journal.ts';
 import { WEB_LIST_PAGE_SIZES } from './list-display.ts';
+import { ownerFilterFields } from './owner-filter.ts';
 
 export const STOCK_PEEK_MAX_PAIRS = 200;
 export const STOCK_PEEK_LIMIT = 3;
@@ -18,6 +19,7 @@ export const stockPeekInputSchema = z
   .max(STOCK_PEEK_MAX_PAIRS)
   .refine((pairs) => new Set(pairs.map(stockPairKey)).size === pairs.length, '仓库商品组合不能重复');
 export const stockMovementQuerySchema = stockPairSchema.partial().extend({
+  ...ownerFilterFields,
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce
     .number()
@@ -41,6 +43,7 @@ export const stockPeekSchema = z.array(
 export const stockMovementSchema = journalSchema.element.extend({
   productName: z.string().nullable(),
   warehouseName: z.string().nullable(),
+  ownerName: z.string(),
   evidence: stockEvidenceSchema,
 });
 export const stockMovementPageSchema = z.strictObject({

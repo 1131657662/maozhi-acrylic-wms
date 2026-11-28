@@ -78,7 +78,7 @@ test('analysis waits for independent reads before rolling back a failed snapshot
         t.mock.method(tx, 'all', async (sql: string, values?: Parameters<Database['all']>[1]) => {
           if (sql.includes('s.packages_delta,s.tonnes_delta,s.source_row_json')) throw new Error('projection failure');
           const rows = await all(sql, values);
-          if (sql.startsWith('WITH history')) movementFinished = true;
+          if (sql.includes('history AS')) movementFinished = true;
           return rows;
         });
         t.mock.method(tx, 'run', async (sql: string, values?: Parameters<Database['run']>[1]) => {

@@ -199,7 +199,7 @@ test('G0 新单只接受默认货主，货主档案 API 原位改货主且旧别
       })
       .expect(200);
     assert.equal(plan.body.data.ownerCode, defaultCode);
-    assert.equal(plan.body.data.ownerName, '合成供应商');
+    assert.equal(plan.body.data.ownerName, '合成货主');
     assert.equal(
       (await db.get('SELECT owner_code FROM outbound_orders WHERE id=?', [plan.body.data.id]))?.owner_code,
       defaultCode,

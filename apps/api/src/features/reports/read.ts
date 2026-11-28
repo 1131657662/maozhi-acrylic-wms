@@ -5,6 +5,7 @@ import { hash } from '../../shared/hash.ts';
 import { pageResult } from '../web-lists/query.ts';
 import { reportSnapshot, rememberReportSnapshot, reportQueryFingerprint } from './snapshot.ts';
 import { interactionModel } from './interaction-model.ts';
+import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 
 function validateQuery(query: ReportQuery): void {
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -16,6 +17,8 @@ export function reportReader(kind: ReportKind, query: ReportQuery, exportViewTok
   let model: Awaited<ReturnType<typeof interactionModel>> | undefined;
   let snapshot: Awaited<ReturnType<typeof reportSnapshot>> | undefined;
   return async (db: Database, batch?: { page: number; size: number }) => {
+    // Unknown owner codes fail loudly instead of silently returning an empty report (P1_2 §4/§5), including exports.
+    await resolveOwnerScope(db, query.owner);
     snapshot ??= await reportSnapshot(db, query, exportViewToken);
     model ??= await interactionModel(db, { kind, query, snapshot });
     const paging = { ...query, page: batch?.page ?? query.page, pageSize: batch?.size ?? query.pageSize };

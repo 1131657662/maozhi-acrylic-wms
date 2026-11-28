@@ -16,8 +16,10 @@ import {
 } from './query.ts';
 import { outboundMatchedTotals } from './outbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
+import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 
 const fields = `o.id,o.order_no AS orderNo,o.customer_name AS customerName,o.warehouse_code AS warehouseCode,
+  o.owner_code AS ownerCode,COALESCE(NULLIF(o.owner_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   o.business_date AS businessDate,${effectiveBusinessDateSql('outbound', 'o')} AS effectiveBusinessDate,
   COALESCE(NULLIF(o.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,o.ship_to_name AS shipToName,o.ship_to_phone AS shipToPhone,o.ship_to_address AS shipToAddress,
   o.bill_type AS billType,o.container_no AS containerNo,o.vehicle_no AS vehicleNo,o.status,o.created_at AS createdAt,${outboundListMetadata}`;
@@ -36,7 +38,10 @@ const sortColumns = {
   actualPackages: actualPackagesSql,
   actualWeightGrams: actualGramsSql,
 };
-export function outboundPredicate(query: Omit<WebOutboundQuery, 'pageSize'> & { pageSize: number }) {
+export function outboundPredicate(
+  query: Omit<WebOutboundQuery, 'pageSize'> & { pageSize: number },
+  owners: OwnerScope,
+) {
   const parts = {
     sql: `FROM outbound_orders o LEFT JOIN master_warehouses w ON w.code=o.warehouse_code
     WHERE o.source_del_flag=0`,
@@ -44,6 +49,7 @@ export function outboundPredicate(query: Omit<WebOutboundQuery, 'pageSize'> & { 
   };
   textFilter(parts, ['o.order_no'], query.keyword);
   textFilter(parts, ['o.customer_code', 'o.customer_name'], query.customer);
+  ownerScopeFilter(parts, 'o.owner_code', owners);
   textFilter(parts, ['o.warehouse_code', 'o.warehouse_name_snapshot'], query.warehouse);
   textFilter(parts, ['o.vehicle_no'], query.vehicle);
   if (query.createdBy) {
@@ -51,6 +57,7 @@ export function outboundPredicate(query: Omit<WebOutboundQuery, 'pageSize'> & { 
     parts.values.push(query.createdBy);
   }
   statusFilter(parts, 'o.status', query);
+  if (query.quickStatus) statusFilter(parts, 'o.status', { status: query.quickStatus });
   dateFilter(parts, 'o.created_at', query);
   if (query.billType) {
     parts.sql += ' AND o.bill_type=?';
@@ -141,7 +148,8 @@ async function matchedLineMap(db: Database, ids: string[], productCodes?: string
 }
 export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutboundQuery>) {
   return db.transaction(async (tx) => {
-    const predicate = outboundPredicate(query);
+    const owners = await resolveOwnerScope(tx, query.owner);
+    const predicate = outboundPredicate(query, owners);
     const cache =
       query.reuseSummary && query.productCodes?.length ? await reverseSummaryCache(tx, predicate) : undefined;
     const cachedTotals = cache?.get();
@@ -150,7 +158,7 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
         (await outboundMatchedTotals(
           tx,
           query,
-          query.productMode === 'all' ? predicate : outboundPredicate({ ...query, productCodes: undefined }),
+          query.productMode === 'all' ? predicate : outboundPredicate({ ...query, productCodes: undefined }, owners),
         )))
       : undefined;
     if (!cachedTotals && matchedTotals) cache?.put(matchedTotals);

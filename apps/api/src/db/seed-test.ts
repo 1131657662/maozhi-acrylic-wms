@@ -25,12 +25,12 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
     );
     if (ownerBase)
       await tx.run(
-        "UPDATE master_owners SET code='DEMO-SUPPLIER',name='合成供应商',updated_at='2026-11-07 00:00:00.000' WHERE is_default=1",
+        "UPDATE master_owners SET code='DEMO-SUPPLIER',name='合成货主',updated_at='2026-11-07 00:00:00.000' WHERE is_default=1",
       );
     else
       await tx.run(
         'INSERT INTO master_suppliers(code,name,active,created_at,updated_at,source_del_flag) VALUES(?,?,?,?,?,?)',
-        ['DEMO-SUPPLIER', '合成供应商', 1, '2026-11-07 00:00:00.000', '2026-11-07 00:00:00.000', 0],
+        ['DEMO-SUPPLIER', '合成货主', 1, '2026-11-07 00:00:00.000', '2026-11-07 00:00:00.000', 0],
       );
     for (let n = 1; n <= 3; n++)
       await tx.run(
@@ -66,7 +66,7 @@ async function seedPlan(db: Database, n: number, ownerBase: boolean): Promise<Ca
         `合成客户 ${n}`,
         `DEMO-CUST-${n}`,
         'DEMO-SUPPLIER',
-        '合成供应商',
+        '合成货主',
         'DEMO-WH',
         `测试车辆 ${n}`,
         '2026-11-07 00:00:00.000',

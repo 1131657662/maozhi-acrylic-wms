@@ -58,6 +58,7 @@ export const reportDetailRowSchema = z.strictObject({
   confirmedAt: z.string().nullable(),
   warehouseCode: z.string(),
   warehouseName: z.string(),
+  ownerName: z.string(),
   productCode: z.string(),
   productName: z.string(),
   productModel: z.string(),

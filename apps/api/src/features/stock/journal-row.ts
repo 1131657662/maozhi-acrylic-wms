@@ -48,6 +48,7 @@ export function journalItem(row: Record<string, unknown>) {
     type,
     warehouseCode: row.warehouse_code,
     productCode: row.product_code,
+    ownerName: row.owner_name == null ? '历史未记录' : String(row.owner_name),
     packagesDelta: Number(row.packages_delta),
     weightDeltaGrams: decimalToGrams(row.tonnes_delta),
     createdAt: isoDate(row.created_at),
@@ -59,5 +60,6 @@ export function journalItem(row: Record<string, unknown>) {
     evidenceKind: row.operation_id ? 'transaction' : historical ? 'source-snapshot' : 'legacy-unrecorded',
   };
 }
-export const journalOperationJoin = 'LEFT JOIN inventory_operations o ON o.id=j.operation_id';
-export const journalFields = `j.*,o.operation_type,o.reason`;
+export const journalOperationJoin =
+  'LEFT JOIN inventory_operations o ON o.id=j.operation_id LEFT JOIN master_owners ow ON ow.code=j.owner_code';
+export const journalFields = `j.*,o.operation_type,o.reason,ow.name AS owner_name`;

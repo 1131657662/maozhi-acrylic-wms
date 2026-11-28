@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { inventoryScopeFields, validInventoryScope } from './inventory-scope.ts';
 import { reportViewQueryFields } from './report-view.ts';
 import { reportDimensionFields, reportMovementFields, agingBandSchema } from './report-interactions.ts';
+import { ownerFilterFields } from './owner-filter.ts';
 
 export const reportKindSchema = z.enum(['report-details', 'report-monthly', 'report-turnover', 'report-aging']);
 export type ReportKind = z.infer<typeof reportKindSchema>;
@@ -13,6 +14,7 @@ export const reportQuerySchema = z
     ...reportViewQueryFields,
     ...reportDimensionFields,
     ...reportMovementFields,
+    ...ownerFilterFields,
     fromDay: day,
     toDay: day,
     warehouse: z.string().trim().max(200).default(''),
@@ -36,6 +38,7 @@ const derivedEnvelope = {
   ...inventoryScopeFields,
   ...reportViewQueryFields,
   ...reportDimensionFields,
+  ...ownerFilterFields,
   warehouse: z.string().trim().max(200).default(''),
   product: z.string().trim().max(200).default(''),
   page: z.coerce.number().int().min(1).max(100000).default(1),

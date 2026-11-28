@@ -7,6 +7,7 @@ export const journalSchema = z.array(
     type: z.string().nullable(),
     warehouseCode: z.string(),
     productCode: z.string(),
+    ownerName: z.string().default('历史未记录'),
     packagesDelta: z.number().int(),
     weightDeltaGrams: z.number().int(),
     createdAt: z.string(),

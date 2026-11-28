@@ -73,7 +73,7 @@ function consumeRow(state: ProjectionState, row: Row, event = normalizeEvent(row
 async function readEvents(db: Database, state: ProjectionState, query: ReportQuery): Promise<void> {
   const filter = dimensionFilter(query);
   if (state.analysis) {
-    for (const event of await analysisLedger(db, state.snapshot)) consumeRow(state, {}, event);
+    for (const event of await analysisLedger(db, state.snapshot, query.owner ?? null)) consumeRow(state, {}, event);
     return;
   }
   for (;;) {

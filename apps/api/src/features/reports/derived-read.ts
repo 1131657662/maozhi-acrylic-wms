@@ -13,6 +13,7 @@ import { agingChart, turnoverChart } from './derived-chart.ts';
 import { warehouseFacets } from './facets.ts';
 import { matchesBand } from './aging-band.ts';
 import { bandProjection } from './band-projection.ts';
+import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 
 type DerivedQuery = ReportTurnoverQuery | ReportAgingQuery;
 type DerivedRow = ReportTurnoverRow | ReportAgingRow;
@@ -29,6 +30,7 @@ function projectionQuery(query: DerivedQuery) {
     product: query.product,
     warehouseCodes: query.warehouseCodes,
     productCode: query.productCode,
+    owner: query.owner,
     movement: 'all' as const,
     page: query.page,
     pageSize: query.pageSize,
@@ -103,6 +105,7 @@ export function derivedReportReader(
   let chart: ReturnType<typeof turnoverChart> | ReturnType<typeof agingChart> | undefined;
   let facets: ReturnType<typeof warehouseFacets> | undefined;
   return async (db: Database, batch?: { page: number; size: number }) => {
+    await resolveOwnerScope(db, query.owner);
     projection ??= await buildProjection(db, projectionQuery(query), {
       captureEvents: true,
       turnoverOnly: kind === 'report-turnover',

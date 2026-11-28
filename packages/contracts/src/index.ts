@@ -23,6 +23,7 @@ export * from './master-data.ts';
 export * from './party-contacts.ts';
 export * from './vehicles.ts';
 export * from './snapshots.ts';
+export * from './owner-filter.ts';
 export * from './inbound.ts';
 export * from './outbound-plan.ts';
 export * from './outbound-actual.ts';

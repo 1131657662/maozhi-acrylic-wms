@@ -109,6 +109,7 @@ export const listFields: Record<ExportKind, ListField[]> = {
     f('remainingWeightGrams', '待发重量（吨）', 'tonnes', 20),
     f('createdBy', '建单人'),
     f('status', '状态', 'text', 30),
+    f('ownerName', '货主'),
     f('customerName', '客户'),
     ...[f('shipToName', '收货人'), f('shipToPhone', '收货电话'), f('shipToAddress', '收货地址')].map((field) => ({
       ...field,
@@ -124,6 +125,7 @@ export const listFields: Record<ExportKind, ListField[]> = {
     f('weightGrams', '库存重量（吨）', 'tonnes', 20),
     f('pending', stockBalanceCopy.pending, 'text', 32),
     f('available', stockBalanceCopy.available, 'text', 32),
+    f('ownerName', '货主'),
     f('productCode', '商品编码'),
     f('warehouseCode', '仓库', 'text', 32),
   ],
@@ -149,7 +151,12 @@ export function matchedLineFields(kind: 'inbound' | 'outbound'): ListField[] {
 export function listCellText(kind: ExportKind, field: ListField, row: Record<string, unknown>): string {
   const value = row[field.key];
   if (kind === 'outbound' && field.key === 'createdBy') return value ? String(value) : '未记录';
-  if (kind === 'outbound' && field.key === 'status' && row.historyReadOnly && !['audited', 'submit'].includes(String(value)))
+  if (
+    kind === 'outbound' &&
+    field.key === 'status' &&
+    row.historyReadOnly &&
+    !['audited', 'submit'].includes(String(value))
+  )
     return statusText(String(value), 'outbound') + '（历史只读）';
   if (kind === 'stock' && ['pending', 'available'].includes(field.key)) {
     const quantity = webStockQuantitySchema.parse(value);

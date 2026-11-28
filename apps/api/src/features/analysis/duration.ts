@@ -6,6 +6,7 @@ import type { ReportSnapshot } from '../reports/snapshot.ts';
 import { businessText } from '../audit/projection.ts';
 import { analysisCopy as copy } from './copy.ts';
 import { durationQuery } from './duration-query.ts';
+import type { OwnerScope } from '../master-data/owner-filter.ts';
 
 const exclusionReasons = [
   ['inbound', 'inboundReversed', copy.excludedInboundReversed],
@@ -34,13 +35,28 @@ function oldestPending(row: Row, asOf: string) {
   };
 }
 
-export async function durationSummary(db: Database, query: AnalysisQuery, snapshot: ReportSnapshot) {
+export async function durationSummary(
+  db: Database,
+  query: AnalysisQuery,
+  snapshot: ReportSnapshot,
+  scope: OwnerScope = null,
+) {
   const start = utcBoundary(query.fromDay),
     end = utcBoundary(shiftDay(query.toDay, 1)),
     asOf = snapshot.watermarks.asOf.replace('T', ' ').replace('Z', '');
   const period = [start, end, asOf],
-    cutoff = [end, asOf];
-  const row = await db.get(durationQuery, [...period, asOf, asOf, ...period, ...period, ...cutoff, ...cutoff]);
+    cutoff = [end, asOf],
+    statement = durationQuery(scope);
+  const row = await db.get(statement.sql, [
+    ...statement.values,
+    ...period,
+    asOf,
+    asOf,
+    ...period,
+    ...period,
+    ...cutoff,
+    ...cutoff,
+  ]);
   return {
     inboundAverageHours:
       row?.inboundAverageHours == null || Number(row.inboundMissing) > 0 ? null : Number(row.inboundAverageHours),
