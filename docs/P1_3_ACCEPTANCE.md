@@ -1,6 +1,6 @@
 # P1-3 实现验收记录（P1_3_ACCEPTANCE）
 
-> 状态：**评审通过（t6 复核 pass、t7 最终评审 pass）并完成 t4 收口（2026-11-28）；分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`，HEAD `6c509d9`；未合并 master（按纪律待用户确认）。**
+> 状态：**已按用户授权以 `--no-ff` 合并 master（merge `580ee89`，代码 HEAD `6c509d9` + 收口提交 `20c6433`），`origin/master` 同步 `580ee89`；合并后收尾在 `codex/multi-owner-p1-3-closeout`（仅 docs/.dsh，T8-1 已关闭）。评审记录：t6 复核 pass、t7 最终评审 pass、t8 最终复核 pass、t4 收口完成。**
 > 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §3.3/§3.6/§9.2.1/§9.3、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md) §2.1、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.7、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P1-3 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → 本记录。
 
@@ -88,7 +88,7 @@ WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望
 |---|---|---|
 | 完整测试 | `npm run test` | **717/717 pass，exit 0**（本批新增 8 条：G1 4 + 033/G4/调整货主口径/页签 4；其余为 P1-1/P1-2 既有用例适配；含 API、小程序与 design-tokens）|
 | 构建 | `npm run build` | **exit 0**（严格 typecheck + Umi 生产构建）|
-| 全量 E2E | `npm run test:e2e` | 主套件 **372/372 pass（39.5m）**；目录套件 **20/20 pass（4.5m）**（首轮 3 项测试遗留已修，见 §5.7）|
+| 全量 E2E | `npx playwright test`（主套件）+ `npx playwright test -c playwright.catalog.config.ts`（目录套件） | 主套件 **372/372 pass（39.5m）**；目录套件 **20/20 pass（4.5m）**（首轮 3 项测试遗留已修，见 §5.7；`&&` 链首轮中止后分轮执行）|
 | 空白/冲突 | `git diff --check` | **exit 0** |
 | 契约 | `npm run openapi` | 已生成，无未审阅差异（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）|
 
@@ -104,6 +104,8 @@ WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望
 | t6 复核 | **pass**（不依赖 t5 自述） | 独立 HTTP 复核 O1/O2 状态码与中文、显式/隐式货主行为、T3-3 口径；全量 717/717、build 0 |
 | t7 最终评审（round 2） | **pass，可进入 t4 收口** | T3-1/T3-2/T3-3 全部关闭；范围/不变量/回归复核通过；非阻塞 **T7-1**：`.dsh/features/inventory.md` 仍写「无行默认货主」 |
 | t4 收口 | 本记录 | T7-1 已在 `.dsh/features/inventory.md` 修正；首轮全量 E2E 3 项测试遗留/布局问题已修（§5.7）；补 IMPLEMENTATION_PLAN/AUDIT_FINDINGS 收口 |
+| t8 最终复核（合并门禁） | **pass，可进入合并** | 复核 `6c509d9..20c6433` 的 10 个文件范围、t4 证据与 HEAD 对应、T7-1 关闭；提非阻塞 **T8-1**：三处文档 HEAD 仍写 `6c509d9`，未含收口提交 `20c6433`/merge `580ee89` |
+| t9 合并后收尾 | 本记录（`codex/multi-owner-p1-3-closeout`，仅 docs/.dsh） | 状态改「已合并 master（merge `580ee89`，origin/master 同步）」；三处 HEAD 引用统一为「代码 HEAD `6c509d9` / 收口提交 `20c6433` / merge `580ee89`」，**T8-1 关闭**；`.dsh/overview` 时点与 `features/inventory.md` 合并态同步 |
 
 ### 5.6 复核修复记录（t2 O1/O2、t3 T3-3、t7 T7-1，2026-11-28）
 
@@ -113,8 +115,9 @@ WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望
 | O2 | 库存调整「无任何库存行且未传 `ownerCode`」回退默认货主，与 P1-3 删除回退矛盾（t2） | 改为 **422 `STOCK_ADJUST_OWNER_REQUIRED`**（中文「库存调整必须指定货主」）；同用例断言 **status=422 + code**、无库存行写入；显式 `ownerCode` 仍按所选货主入账（同用例断言与另一货主库存互不影响）；`defaultOwner` 帮助函数随回退删除 |
 | T3-3 | `scripts/sql/verify-owner-base.sql §7.9` 仍断言「非默认货主库存必须为 0」，G0 已放开（t3） | §7.9 改为历史/**信息项**（P1-3 起允许非默认货主数据，不再断言为 0），§7.5 的 `*_non_default` 计数同样标注信息项，与 `scripts/verify-owner-base.ts` 的 informational 口径一致 |
 | T7-1 | `.dsh/features/inventory.md:53` 仍写「无行默认货主」（t6/t7，非阻塞，转收口） | t4 已改为「未传时只取该库存格唯一货主；多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；无任何库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`，均不回退默认货主」，并在 §3.2 补显式 `ownerCode` 与两种 422 |
+| T8-1 | `P1_3_ACCEPTANCE.md`/`AUDIT_FINDINGS.md`/`IMPLEMENTATION_PLAN.md` 三处 HEAD 仍写 `6c509d9`，未含收口提交 `20c6433` 与 merge `580ee89`（t8，非阻塞，转合并后收尾） | t9 已统一为「代码 HEAD `6c509d9` / 收口提交 `20c6433` / merge `580ee89`」，并写明 origin/master 同步；写在 `codex/multi-owner-p1-3-closeout`（仅 docs/.dsh） |
 
-- O1/O2/T3-3 修复只动 `apps/api/src`（owners/adjust）、`apps/api/tests/owner-p1-3.test.ts` 与 `scripts/sql/verify-owner-base.sql` + 文档；T7-1 只动 `.dsh`；未改 Web/契约/迁移，未合并 master。
+- O1/O2/T3-3 修复只动 `apps/api/src`（owners/adjust）、`apps/api/tests/owner-p1-3.test.ts` 与 `scripts/sql/verify-owner-base.sql` + 文档；T7-1 只动 `.dsh`；T8-1 只动 docs/.dsh；未改 Web/契约/迁移，未再合并 master。
 - 复核后全量结果见 §5.4：**717/717 pass（exit 0）**，新增 1 条调整货主用例（O1/O2 同一用例内断言 status+code）。
 
 ### 5.7 全量 E2E（t4 收口，主套件 + 目录套件）
@@ -134,13 +137,13 @@ WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望
 
 ### 5.8 证据边界
 
-- **代码完成**：是（分支提交见文首，未合并 master）。
+- **代码完成**：是（已合并 master：merge `580ee89`；收口提交 `20c6433`）。
 - **构建通过**：是（`npm run build` exit 0）。
 - **本地库演练**：是（迁移演练脚本 + 独立随机测试库）；**生产/实体设备/微信真机**：未做，不属本批。
 - 截图只存 `.local/evidence/`，不入 Git；本记录不以「代码完成」替代生产验收。
 
 ## 6. 未做与后续
 
-- **未做**：P2/P3/P4/P5；`stocktakes.owner_code` 与盘点按货主（P5-2 同批移除 G1）；G5；出库默认客户自动带出（`default_customer_code` 只展示不预填）；实体设备/小程序真机与生产验收；未写样本库 `maozhi_dev_sample`；未合并 master。
+- **未做**：P2/P3/P4/P5；`stocktakes.owner_code` 与盘点按货主（P5-2 同批移除 G1）；G5；出库默认客户自动带出（`default_customer_code` 只展示不预填）；实体设备/小程序真机与生产验收；未写样本库 `maozhi_dev_sample`。P1-3 已合并 master（merge `580ee89`），合并后收尾仅 docs/.dsh（`codex/multi-owner-p1-3-closeout`）。
 - **后续**：P1-4 按货主过滤剩余项（查询/显示部分 P1-2 已交付）；P1-5 回归与迁移验收（033 已应用、owner 空值 0、聚合差 0）；P5-2 盘点按货主并移除 G1。
 - **证据边界**：代码完成与本地自动化验证不等于生产验收；本记录不使用「真实设备已验收」等表述。截图只存 `.local/evidence/`，不入 Git。
