@@ -9,6 +9,7 @@ export const objectCopy = {
   voided: '已作废',
   facts: '关键信息',
   customer: '客户',
+  owner: '货主',
   warehouse: '仓库',
   date: '业务日期',
   plate: '车牌',
