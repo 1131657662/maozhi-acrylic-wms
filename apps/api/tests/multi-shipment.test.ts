@@ -128,6 +128,7 @@ test('B5c-1 overage requires per-line reason in either unit and stock shortage r
     const created = await c
       .send('/outbound', {
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: '库存不足验收',
         lines: [{ productCode: 'ACR-032', plannedPackages: 100, plannedWeightGrams: 30000000 }],

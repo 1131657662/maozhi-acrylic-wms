@@ -40,7 +40,7 @@ export function ReceiptFields() {
       <section className="receipt-group">
         <h3>{text.party}</h3>
         <div className="receipt-fields">
-          <PartyFields awaitingContact={text.awaitingContact} partyType="owner" placeholder={text.searchMaster} dropdownCreateLabel={text.createOwner} newDocumentOnly />
+          <PartyFields awaitingContact={text.awaitingContact} partyType="owner" placeholder={text.searchMaster} dropdownCreateLabel={text.createOwner} />
           <ProForm.Item name="warehouseCode" label={text.warehouse} rules={[{ required: true }]}>
             <MasterSelect catalog="warehouses" placeholder={text.searchMaster} dropdownCreateLabel={text.createWarehouse} />
           </ProForm.Item>

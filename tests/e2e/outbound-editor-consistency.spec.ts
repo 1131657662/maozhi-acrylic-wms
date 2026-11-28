@@ -57,6 +57,9 @@ test('下拉建档回填当前字段与第二行商品，保存及编辑保留�
   await page.goto('/outbound/new');
   await checkLabels(page);
   await expect(page.getByRole('button', { name: '新增基础资料' })).toHaveCount(0);
+  // P1-3 (Q21): the plan requires an explicit owner before customer/warehouse.
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).click();
   await page.getByLabel(memoLabel).fill(memo);
   await page.getByLabel('车牌', { exact: true }).fill(vehicleNo);
   const product = page.getByLabel('商品', { exact: true });

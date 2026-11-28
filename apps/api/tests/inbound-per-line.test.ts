@@ -70,6 +70,8 @@ for (const second of [3, 5])
       const reversed = await monthly();
       assert.equal(reversed.inboundPackages, 0);
       assert.equal(reversed.correctionPackages, 0);
+      // 033 在 032 之上；先回退 033 才能验证 032 的 down 守卫（迁移后新建入库单缺原货主留证）。
+      await migrateDown(db);
       await assert.rejects(migrateDown(db), /拒绝回退/);
     } finally {
       await dispose();

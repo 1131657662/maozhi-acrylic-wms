@@ -20,6 +20,8 @@ export const outboundPlanFieldsSchema = z.strictObject({
   contactId: z.uuid().nullable().optional(),
   orderNo: z.string().trim().min(1).max(100).optional(),
   customerCode: codeSchema,
+  // P1-3 (Q21): a new plan must name its owner; the default owner is never preselected or written.
+  ownerCode: codeSchema,
   warehouseCode: codeSchema,
   vehicleNo: plateSchema,
   memo: outboundMemoSchema,

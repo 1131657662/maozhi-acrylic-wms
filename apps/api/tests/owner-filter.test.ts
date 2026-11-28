@@ -86,14 +86,18 @@ test('P1_2 列表/报表/看板货主过滤：未知编码 422、默认启用货
       '报表明细显示货主名称',
     );
 
+    await db.run('UPDATE master_owners SET active=1 WHERE code=?', [second.code]);
     const candidates = await web
       .get('/api/v1/master/owners?status=active&selectableForNewDocuments=true&pageSize=50')
       .expect(200);
-    assert.deepEqual(
-      candidates.body.data.items.map((row: { code: string }) => row.code),
-      [defaultCode],
-      'G0：新单候选只返回默认货主',
+    const candidateCodes = candidates.body.data.items.map((row: { code: string }) => row.code);
+    assert.ok(candidateCodes.includes(defaultCode));
+    assert.ok(candidateCodes.includes(second.code), 'P1-3：新单候选返回全部启用货主');
+    assert.ok(
+      candidates.body.data.items.every((row: { active: boolean }) => row.active),
+      '候选只含启用货主',
     );
+    await db.run('UPDATE master_owners SET active=0 WHERE code=?', [second.code]);
     const all = await web.get('/api/v1/master/owners?status=all&pageSize=50').expect(200);
     assert.ok(all.body.data.items.some((row: { code: string }) => row.code === second.code));
   } finally {

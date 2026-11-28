@@ -26,6 +26,7 @@ async function createHistoricalDetails(context: Awaited<ReturnType<typeof fixtur
     {
       orderNo: 'B4E-HISTORY-OUT',
       customerCode: 'DEMO-CUST-1',
+      ownerCode: 'DEMO-SUPPLIER',
       warehouseCode: 'DEMO-WH',
       vehicleNo: 'B4E-HISTORY',
       lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 100000 }],

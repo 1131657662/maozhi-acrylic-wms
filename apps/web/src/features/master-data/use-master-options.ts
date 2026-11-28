@@ -4,7 +4,7 @@ import { MASTER_FIRST_PAGE_TTL, MASTER_PAGE_SIZE } from './copy';
 import { masterDataKeys } from './keys';
 import { useMasterSearch } from './use-master-search';
 
-export function useMasterOptions(catalog: MasterCatalog, open: boolean, browse: boolean, newDocumentOnly = false) {
+export function useMasterOptions(catalog: MasterCatalog, open: boolean, browse: boolean) {
   const search = useMasterSearch();
   const enabled = open && (search.enabled || (!search.hasInput && browse));
   const list = useQuery({
@@ -13,9 +13,6 @@ export function useMasterOptions(catalog: MasterCatalog, open: boolean, browse: 
       pageSize: MASTER_PAGE_SIZE,
       status: 'active',
       ...(catalog === 'products' ? { scope: 'inventory' as const } : {}),
-      ...(newDocumentOnly && (catalog === 'owners' || catalog === 'suppliers')
-        ? { selectableForNewDocuments: 'true' as const }
-        : {}),
     }),
     enabled,
     subscribed: open,

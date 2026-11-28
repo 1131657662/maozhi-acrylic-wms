@@ -39,12 +39,15 @@ export function PlanInformation({ order }: { order?: Detail }) {
       <Group title={text.party}>
         {order ? (
           <>
+            <Snapshot label={text.owner} value={order.ownerName} />
             <Snapshot label={text.customer} value={order.customerName} />
             <Snapshot label={text.receiver} value={order.shipToName} />
             <Snapshot label={text.warehouse} value={order.warehouseName} />
           </>
         ) : (
           <>
+            {/* P1-3 (Q21): the owner must be chosen explicitly; the default owner is never preselected. */}
+            <PartyFields partyType="owner" dropdownCreateLabel={text.createOwner} />
             <PartyFields partyType="customer" dropdownCreateLabel={text.createCustomer} />
             <ProForm.Item name="warehouseCode" label={text.warehouse} rules={[{ required: true }]}>
               <MasterSelect catalog="warehouses" dropdownCreateLabel={text.createWarehouse} />

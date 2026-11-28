@@ -23,8 +23,9 @@ export async function prepareHandoff(db: Database, original?: { payload: string;
     ['pda-offline-plan', 'pda-offline-line', 102, '30.6000'],
   ] as const) {
     await db.run(
-      `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,warehouse_code,vehicle_no,created_at,status,source_del_flag)
-      VALUES(?,?,'隔离验证','DEMO-CUST-1','DEMO-WH','TEST',UTC_TIMESTAMP(3),'open',0)`,
+      `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,created_at,status,source_del_flag)
+      VALUES(?,?,'隔离验证','DEMO-CUST-1',(SELECT code FROM master_owners WHERE is_default=1),
+        (SELECT name FROM master_owners WHERE is_default=1),'DEMO-WH','TEST',UTC_TIMESTAMP(3),'open',0)`,
       [id, id],
     );
     await db.run(

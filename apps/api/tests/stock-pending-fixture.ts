@@ -15,8 +15,9 @@ interface PendingPlan {
 export async function pendingPlan(db: Database, input: PendingPlan = {}): Promise<string> {
   const id = randomUUID();
   await db.run(
-    `INSERT INTO outbound_orders(id,order_no,customer_name,warehouse_code,vehicle_no,status,created_at,source_del_flag)
-    VALUES(?,?,'待发验收客户',?,'待发验收',?,UTC_TIMESTAMP(3),?)`,
+    `INSERT INTO outbound_orders(id,order_no,customer_name,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,status,created_at,source_del_flag)
+    VALUES(?,?,'待发验收客户',(SELECT code FROM master_owners WHERE is_default=1),
+      (SELECT name FROM master_owners WHERE is_default=1),?,'待发验收',?,UTC_TIMESTAMP(3),?)`,
     [id, id, input.warehouse ?? 'DEMO-WH', input.status ?? 'open', input.deletedOrder ?? 0],
   );
   await db.run(

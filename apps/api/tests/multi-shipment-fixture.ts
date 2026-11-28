@@ -27,6 +27,7 @@ export async function shipmentFixture() {
       web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(input);
     const created = await send('/outbound', {
       customerCode: 'DEMO-CUST-1',
+      ownerCode: 'DEMO-SUPPLIER',
       warehouseCode: 'DEMO-WH',
       vehicleNo: '分批验收',
       lines: [{ productCode: 'ACR-032', plannedPackages: 100, plannedWeightGrams: 30000000 }],

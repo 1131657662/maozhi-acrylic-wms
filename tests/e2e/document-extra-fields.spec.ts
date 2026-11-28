@@ -67,6 +67,8 @@ test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕�
 
 async function fillPlan(page: Page) {
   await page.goto('/outbound/new');
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await masterOption(page, '合成货主').click();
   await page.getByLabel('客户', { exact: true }).fill('DEMO-CUST-1');
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'DEMO-CUST-1' }).click();
   await page.getByLabel('仓库', { exact: true }).fill('DEMO-WH');

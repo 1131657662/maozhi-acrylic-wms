@@ -7,6 +7,7 @@ import { inputShipment, shipmentOrder } from './shipment-ui-helpers';
 test('新建计划保留同商品两行并以两行合计进入详情', async ({ page }) => {
   await page.goto('/outbound/new');
   for (const [field, code] of [
+    ['货主', 'DEMO-SUPPLIER'],
     ['客户', 'DEMO-CUST-1'],
     ['仓库', 'DEMO-WH'],
     ['商品', 'ACR-032'],
@@ -14,7 +15,7 @@ test('新建计划保留同商品两行并以两行合计进入详情', async ({
     await page.getByLabel(field!, { exact: true }).fill(code!);
     await page
       .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: code })
+      .filter({ hasText: field === '货主' ? '合成货主' : code })
       .first()
       .click();
   }

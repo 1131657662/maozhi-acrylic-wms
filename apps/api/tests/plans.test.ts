@@ -8,6 +8,7 @@ import { recordFact } from '../src/features/scan/service.ts';
 const plan = {
   orderNo: 'OUT-TEST-001',
   customerCode: 'DEMO-CUST-1',
+  ownerCode: 'DEMO-SUPPLIER',
   warehouseCode: 'DEMO-WH',
   vehicleNo: '测试车辆',
   lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 302500 }],

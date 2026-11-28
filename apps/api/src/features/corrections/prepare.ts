@@ -3,7 +3,6 @@ import type { Database } from '../../db/mysql.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { getInbound } from '../inbound/repository.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { defaultOwner } from '../master-data/owners.ts';
 import { prepareInventory } from '../inventory/posting.ts';
 import { correctionLines } from './attribution.ts';
 import { originalShipmentEvidence } from './shipment-evidence.ts';
@@ -51,9 +50,13 @@ async function document(db: Database, target: CorrectionTarget, input: Correctio
   const requested = input.lines.map((line) => line.originalLineId);
   if (!shipment) await assertOriginalEvidence(db, target, evidence, requested);
   await assertPriorCorrectionEvidence(db, target, evidence, requested);
+  // 033 closed the nullable-owner transition: a document without an owner is a data-integrity stop,
+  // never a reason to borrow the default owner again.
+  const owner = data.ownerCode;
+  ensure(owner, 'OWNER_MISSING', '单据缺少货主，无法更正；请先核对迁移结果');
   return {
     warehouse: data.warehouseCode,
-    owner: data.ownerCode ?? (await defaultOwner(db)).code,
+    owner,
     summary: data.corrections,
     state: {
       status: String(raw.status),

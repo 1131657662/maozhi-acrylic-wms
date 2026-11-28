@@ -11,6 +11,7 @@ test('U05 逐行包克、建单证据与短关回执在列表、详情、导出�
     const created = await c
       .send('/outbound', {
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: '余量核对',
         lines: [line, line],

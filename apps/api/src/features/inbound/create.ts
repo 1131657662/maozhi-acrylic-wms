@@ -7,7 +7,6 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
-import { assertSelectableOwner } from '../master-data/owners.ts';
 import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
 import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
@@ -24,8 +23,8 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
       const replay = await replayCommand(tx, 'inbound.create', key, payload, actor, inboundReceiptSchema);
       if (replay) return replay;
       const date = validateBusinessDate(payload);
-      await activeMaster(tx, 'owners', ownerCode);
-      const owner = await assertSelectableOwner(tx, ownerCode);
+      // P1-3 releases G0: every active owner is selectable, and the request must name one.
+      const owner = await activeMaster(tx, 'owners', ownerCode);
       const warehouse = await activeMaster(tx, 'warehouses', payload.warehouseCode);
       const products = await Promise.all(payload.lines.map((line) => activeMaster(tx, 'products', line.productCode)));
       const id = randomUUID();
