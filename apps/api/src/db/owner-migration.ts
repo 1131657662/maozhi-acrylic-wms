@@ -44,3 +44,9 @@ export async function guardOwnerBaseDown(db: Database): Promise<void> {
   )
     throw new Error('拒绝回退：货主联系人存在孤儿归属');
 }
+
+// 033 up 回填 outbound_orders.owner_code 依赖唯一的默认货主；缺失时不静默跳过，直接拒绝迁移。
+export async function guardOutboundOwnerRequiredUp(db: Database): Promise<void> {
+  const defaults = Number((await db.get('SELECT COUNT(*) AS n FROM master_owners WHERE is_default=1'))?.n ?? 0);
+  if (defaults !== 1) throw new Error('拒绝迁移 033：默认货主不存在或不唯一，无法回填出库单货主');
+}

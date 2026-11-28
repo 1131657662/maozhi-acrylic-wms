@@ -65,6 +65,8 @@ async function run(): Promise<void> {
     );
 
     const rejections: string[] = [];
+    // 033 sits above 032; rewind it first so the rollback guards below describe 032.
+    await migrateDown(db);
     const expectReject = async (label: string, sql: string, pattern: RegExp, restore?: string) => {
       await db.run(sql);
       await assert.rejects(migrateDown(db), pattern);
@@ -87,7 +89,7 @@ async function run(): Promise<void> {
     await expectReject(
       'legacy supplier evidence',
       "UPDATE inbound_receipts SET legacy_supplier_code=NULL WHERE id='REH-IN'",
-      /原供应商编码留证/,
+      /原货主编码留证/,
       "UPDATE inbound_receipts SET legacy_supplier_code='DEMO-SUPPLIER' WHERE id='REH-IN'",
     );
 

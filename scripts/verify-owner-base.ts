@@ -8,8 +8,11 @@ const config = JSON.parse(readFileSync(new URL('../.local/mysql/dev.json', impor
 const db = openDatabase(config);
 try {
   const result = await verifyOwnerBase(db);
+  // After 033 the P1-1 G0 assertions (all documents/stock on the default owner) are historical
+  // evidence, not invariants: multi-owner data is allowed. Owner-null checks stay mandatory.
+  const informational = new Set(['docNonDefault', 'nonDefaultStock']);
   const failures = Object.entries(result.checks).filter(([key, value]) =>
-    key === 'newOwnerColumns' ? value !== 5 : value !== 0,
+    key === 'newOwnerColumns' ? value !== 5 : informational.has(key) ? false : value !== 0,
   );
   console.log(JSON.stringify({ database: config.database, result, failures }, null, 2));
   if (failures.length) process.exitCode = 1;

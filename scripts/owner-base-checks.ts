@@ -35,6 +35,13 @@ export async function verifyOwnerBase(db: Database) {
     'SELECT COUNT(*) AS n FROM party_contacts WHERE owner_code<>COALESCE(customer_code,owner_ref_code)',
   );
   await count('nonDefaultStock', `SELECT COUNT(*) AS n FROM stock WHERE owner_code<>${DEFAULT}`);
+  // 033 (P1-3): the nullable-owner transition is closed; no outbound order may miss its owner.
+  await count('outboundOwnerNull', 'SELECT COUNT(*) AS n FROM outbound_orders WHERE owner_code IS NULL');
+  await count(
+    'outboundOwnerNullable',
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='outbound_orders' AND column_name='owner_code' AND is_nullable='YES'`,
+  );
   await count('contactDefaultOrphan', `SELECT COUNT(*) AS n FROM party_contact_defaults d
     LEFT JOIN party_contacts c ON c.id=d.contact_id AND c.party_type=d.party_type AND c.owner_code=d.party_code
     WHERE c.id IS NULL`);
