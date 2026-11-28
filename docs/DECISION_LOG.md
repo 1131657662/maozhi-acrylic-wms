@@ -52,6 +52,19 @@
 
 > 说明：Q1/Q5/Q2/Q6 的界面细则由 t13 写入 UI 文档，Q8/Q11 的域/目录口径由 t14 写入本表所列域文档；两批都只改 docs。旧「待用户确认」行保留在 `P1_2` 修订记录作历史，不删。
 
+## 多货主 P1-3 实现批：G1 上线、放开 G0、033 收紧、G4 与货主页签（生效，实现口径）
+
+**状态：生效（2026-11-28 实现并验收；分支 `codex/multi-owner-p1-3`，未合并 master）。** 本批按派发合同固定顺序「先 G1 → 再放开 G0 → 同批 033」执行；产品代码、契约、迁移、Web 页面与测试已落地，E2E 与迁移演练证据见 [P1_3_ACCEPTANCE.md](P1_3_ACCEPTANCE.md)。决定如下（旧行不删）：
+
+| # | 决定（2026-11-28 生效） | 落点 |
+|---|---|---|
+| P1-3-G1 | **G1 盘点歧义守卫上线**：按「仓 + 商品」判定，创建盘点（本单范围商品）、继续录入（该行商品）、预览/回写（快照 + 发现行商品）先校验；同仓同商品「有库存货主数 > 1」或「多个货主库存行全为零、无法唯一确定货主」→ 422 `STOCKTAKE_OWNER_AMBIGUOUS`，中文消息与 `data.products` 列出受影响商品/货主（最多 3 个 + 总数）。盘点快照、账面差异核对与回写改为按商品解析唯一货主（有库存货主 > 唯一库存行货主 > 默认货主），不再整仓取单一 owner | `apps/api/src/features/stocktake/owner-guard.ts`、`create/save-reading/preview/discovery-validation/post`、`inventory/stocktake-posting.ts`、`inventory/discovery-posting.ts`；`MULTI_OWNER_SPEC` §15.7/`P1_1` §3.6 |
+| P1-3-G0 | **放开 G0**：删除 `assertSelectableOwner`/`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 与默认货主回退；入库新单接受全部启用货主；**出库新单契约新增必填 `ownerCode`，编辑不得改货主（422 `OWNER_NOT_EDITABLE`）**；`selectableForNewDocuments` 保留兼容但只过滤启用，不再只返回默认货主；corrections/lifecycle 的 `?? defaultOwner` 回退删除（033 后缺货主按数据完整性失败，不猜默认货主）；库存调整优先使用请求 `ownerCode`（`P1_1` §2.3 OA），仅在未传且该仓该商品有多个货主库存时 422 `STOCK_ADJUST_OWNER_AMBIGUOUS` | 契约 `outbound-plan.ts`/`inventory-posting.ts`；API `inbound/create`、`outbound/plans`、`master-data/{owners,search-query}`、`corrections/prepare`、`document-lifecycle/execute`、`stock/adjust`；Web 入库/出库新单与货主页签 |
+| P1-3-033 | **迁移 033**：`outbound_orders.owner_code` 回填默认货主后收紧 `NOT NULL`（`owner_code` 空值 = 0、列 `is_nullable=NO`）；up 前置守卫要求默认货主唯一存在，否则拒绝迁移；down 只放宽可空、不删数据；032 down 的六条守卫继续拒绝非默认货主数据 | `apps/api/migrations/033_outbound_owner_required.{up,down}.sql`、`db/migrate.ts`、`db/owner-migration.ts`、`scripts/owner-base-checks.ts` |
+| P1-3-G4 | **G4 货主停用守卫按该货主**：库存（有库存不能停用）与进行中入库/出库引用均按 `owner_code` 过滤，不按全货主合计；仓库停用仍按全仓全货主合计（`WAREHOUSE_HAS_STOCK`）。P1-1 已按此实现，本批补正向/负向测试证明 | `master-data/references.ts`（无代码改动）＋ `owner-p1-3.test.ts` |
+| P1-3-UI | **货主页签与文案**：货主页签新增「默认客户/计量方式/拣货方式」列（编码仍不展示；默认客户显示名称，缺失「—」；计量「按包/吨/按件重」、拣货「扫码/手工」）；启用 F4 `ownerFilterCopy.inactiveEmpty`（所选货主全部停用且无数据时显示「该货主已停用，历史无记录」，仍可「查看全部货主」）；全站代码零「供应商」由 P1-2 达成，本批回归确认 | `master-data/{catalog-table,copy,fields}`、`master-data.ts`、`owner-filter/owner-state.tsx` |
+| P1-3-不做 | 不做 P2/P3/P4/P5；不做 `stocktakes.owner_code` 与盘点按货主（P5-2，G1 那时移除）；不做 G5；**出库默认客户自动带出（`default_customer_code` 预填）未在本批 6 项内，留 P1-4/P5**；不改样本库、不合并 master | — |
+
 ## Web 壳改用 ProLayout 官方 mix header（生效）
 
 2026-11-27 用户确认：Web 壳改用 ProLayout 官方 mix header 渲染，删除自定义 `ContentLayout` 顶栏。具体为——Logo 进顶栏（官方 `headerTitleRender` 槽位，品牌标记 + 名称；`menuHeaderRender` 不是 mix 头部品牌入口，置 `false` 从源头关闭侧栏品牌）；侧栏从顶栏下方开始（`layout: 'mix'`）；`splitMenus` 关闭，侧栏保留六组及组内顺序；面包屑放进官方 header 内容槽位（`headerContentRender`），铃铛与账号放进官方 header 右侧槽位（`actionsRender` 与 `avatarProps`）；内容区不再有自写顶栏，只保留页面内距与标题前缀。吸顶与高度对齐由官方 header 承担（mix 布局本身启用 fixed header），高度仍为 48px，用官方 header 高度 token 固定，不另写替代容器。表头吸顶为后续批：`codex/web-header-sticky` 未合并，48px 视口偏移暂不生效，当前表格只使用 antd 表格自身滚动吸顶。

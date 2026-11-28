@@ -5,7 +5,7 @@
 
 ## 1. 职责
 
-库存是本系统的账实核心：以 `(仓库, 货主, 商品)` 为库存格（032 起 `stock.owner_code` 进主键），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行，多货主歧义返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`。
+库存是本系统的账实核心：以 `(仓库, 货主, 商品)` 为库存格（032 起 `stock.owner_code` 进主键），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行：G1 守卫（P1-3 上线）在建单/继续录入/预览/回写时检查，多货主歧义（含库存行全为零但货主不唯一）返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，回写按商品各自货主记库存与流水。
 
 ## 2. 入口
 
@@ -50,7 +50,7 @@
 2. `activeMaster(warehouse)` 校验仓库启用。
 3. `balances`：`requireInventoryProduct`（有资格、启用）→ 按 `(warehouse, owner, product)` 锁定库存行 → 读取 before → 校验 `expected`（防止陈旧值）→ 计算 after → 非负 → 不超数据库精度。
 4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock`（含 `owner_code`）；插 `stock_journal`（含 `owner_code`、delta、before/after、operation、来源单据/行、correction）。
-5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单；`owner_code` 由单据货主透传（入库/出库/更正/撤销），手工调整取该库存格现有货主（无行时默认货主），盘点取该仓唯一货主。
+5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单；`owner_code` 由单据货主透传（入库/出库/更正/撤销），手工调整优先用请求 `ownerCode`、未传时取该库存格唯一货主（无行默认货主，多货主 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`），盘点按商品解析唯一货主（G1；不再整仓单一 owner）。
 
 ### 3.2 手工调整（`stock/adjust.ts`）
 
@@ -62,14 +62,15 @@
 
 1. 事务 + 全局锁 + 幂等（`stocktake.create`）；模式 `open`（明盘，默认）或 `blind`（盲盘）。
 2. 仓库必须启用且没有进行中的盘点窗口（`assertWarehouseOpen`）。
-3. 生成单号 `PD-YYYYMMDD-<uuid13>`；记录 `snapshot_at`、`journal_watermark`（该仓当前最大流水 id）。
-4. 快照 `stocktake_snapshots`：
+3. **G1 货主歧义守卫**（`stocktake/owner-guard.ts`）：按「仓 + 商品」判定，同仓同商品有库存货主数 >1，或多个货主库存行全为零而无法唯一定位货主 → 422 `STOCKTAKE_OWNER_AMBIGUOUS`，消息与 `data.products` 列出受影响商品/货主。建单只检查本单范围商品；继续录入检查该行商品；预览/回写检查「快照 + 发现行」商品。
+4. 生成单号 `PD-YYYYMMDD-<uuid13>`；记录 `snapshot_at`、`journal_watermark`（该仓当前最大流水 id）。
+5. 快照 `stocktake_snapshots`（按商品解析唯一货主：有库存货主 > 唯一库存行货主 > 默认货主）：
    - 指定商品：必须全部有库存资格；可生成零库存快照。
    - 整仓：仅取「有库存行且（商品启用 或 库存非零）」的有资格商品。
    - 快照为空 → `EMPTY_STOCKTAKE`。
-5. 写 `snapshot_hash`、`line_count`；初始化 `stocktake_readings`（每商品一行，实盘可空）。
-6. 写 `stocktake_windows(active_warehouse, started_at)`：该仓进入「盘点暂停」。
-7. 审计（盲盘时用 `publicHeader` 隐藏系统数）。
+6. 写 `snapshot_hash`、`line_count`；初始化 `stocktake_readings`（每商品一行，实盘可空）。
+7. 写 `stocktake_windows(active_warehouse, started_at)`：该仓进入「盘点暂停」。
+8. 审计（盲盘时用 `publicHeader` 隐藏系统数）。
 
 ### 3.4 录入与揭示
 

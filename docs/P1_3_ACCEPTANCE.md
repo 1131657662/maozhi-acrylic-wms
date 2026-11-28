@@ -1,0 +1,107 @@
+# P1-3 实现验收记录（P1_3_ACCEPTANCE）
+
+> 状态：**实现与本地自动化验证完成（分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`；尚未合并 master）**。
+> 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §3.3/§3.6/§9.2.1/§9.3、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md) §2.1、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.7、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P1-3 实现批」。
+> 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → 本记录。
+
+## 1. 本批理解（开工前结论，已按派发合同执行）
+
+- **顺序固定**：① 先上线 G1 盘点歧义守卫；② 再放开 G0 默认货主限制；③ 同批迁移 033 收紧 `outbound_orders.owner_code NOT NULL`。未先放开后补守卫。
+- **做**：G1（create/继续录入/preview/discovery-validation/post 按 owner 唯一定位 + 中文 422）；放开 G0（入库/出库新单接受全部启用货主、删除 `OWNER_NOT_SELECTABLE_UNTIL_P1_3` 与默认货主回退、候选返回全部启用货主、新单不预选默认货主）；迁移 033（回填 + NOT NULL + up/down + 拒绝条件 + 验收 SQL，owner 空值 0）；G4 停用守卫按该货主（仓库仍全货主合计）；货主页签默认客户/计量/拣货列、F4 停用且无历史空态、全站纸单/导出货主文案回归。
+- **不做**：P2/P3/P4/P5；`stocktakes.owner_code` 与盘点按货主（P5-2，G1 同批移除）；G5；出库默认客户自动带出（`default_customer_code` 预填）；写样本库、合并 master、实体设备/生产验收。
+
+## 2. 执行顺序与交付清单
+
+| 顺序 | 内容 | 主要文件 |
+|---:|---|---|
+| ① G1 | 新增 `stocktake/owner-guard.ts`：按「仓 + 商品」判定货主歧义；`create`（本单范围）、`save-reading`（该行）、`preview`（快照+发现行，仅 `counting`）、`discovery-validation`（该商品）、`post`（经 preview + posting 复核）先校验；422 `STOCKTAKE_OWNER_AMBIGUOUS` 中文消息 + `data.products` 列商品/货主。盘点快照、账面差异核对、回写改为按商品解析唯一货主（有库存货主 > 唯一库存行货主 > 默认货主） | `apps/api/src/features/stocktake/owner-guard.ts`（新增）、`create.ts`、`save-reading.ts`、`preview.ts`、`discovery-validation.ts`、`post.ts`、`apps/api/src/features/inventory/stocktake-posting.ts`、`inventory/discovery-posting.ts` |
+| ② G0 | 删除 `assertSelectableOwner`/`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 与入库默认货主回退；出库新单契约必填 `ownerCode`、编辑不可改（`OWNER_NOT_EDITABLE`），API 写请求货主与名称快照；`selectableForNewDocuments` 只过滤启用货主；corrections/lifecycle 删除 `?? defaultOwner`；库存调整优先请求 `ownerCode`，未传且多货主才 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；Web 入库去掉 G0 候选限制、出库新单选货主（不预选）、编辑页显示货主快照 | `apps/api/src/features/inbound/create.ts`、`outbound/plans.ts`、`master-data/owners.ts`、`master-data/search-query.ts`、`corrections/prepare.ts`、`document-lifecycle/execute.ts`、`stock/adjust.ts`；`packages/contracts/src/outbound-plan.ts`、`inventory-posting.ts`；`apps/web/src/features/{inbound/editor-fields,outbound/editor-information,outbound/editor-copy,master-data/party-fields,master-data/select,master-data/use-master-options,stock/adjustment-drawer}` |
+| ③ 033 | `033_outbound_owner_required.up.sql` 先回填默认货主再 `NOT NULL`；down 只放宽可空；migrate.ts 注册 + up 前置守卫 `guardOutboundOwnerRequiredUp`（默认货主必须唯一存在）；验收 SQL 增加 owner 空值=0、列 NOT NULL | `apps/api/migrations/033_outbound_owner_required.{up,down}.sql`（新增）、`apps/api/src/db/migrate.ts`、`apps/api/src/db/owner-migration.ts`、`scripts/owner-base-checks.ts`、`scripts/verify-owner-base.ts`、`scripts/owner-base-rehearsal.ts` |
+| ④ G4 | 核对停用守卫：库存与进行中入库/出库引用均按 `owner_code` 过滤；仓库停用仍按全仓全货主合计。P1-1 已按此实现，本批补正负向测试 | `master-data/references.ts`（无代码改动）、`apps/api/tests/owner-p1-3.test.ts` |
+| ⑤ UI/文案 | 货主页签新增「默认客户/计量方式/拣货方式」列（不展示货主编码）；F4 启用 `ownerFilterCopy.inactiveEmpty`；全站代码「供应商」命中 0（P1-2 已达成，本批回归） | `master-data/{catalog-table,copy,fields}.tsx/ts`、`packages/contracts/src/master-data.ts`、`components/owner-filter/owner-state.tsx`、`features/{inbound,outbound,stock}/*`（空白态改用 `OwnerEmpty`） |
+| 契约/文档 | `npm run openapi` 同步；DECISION_LOG/IMPLEMENTATION_PLAN/MULTI_OWNER_SPEC/P1_1 与 `.dsh` 同步 | `docs/api/openapi.json`、`docs/DECISION_LOG.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/MULTI_OWNER_SPEC.md`、`docs/P1_1_OWNER_BASE_SPEC.md`、`.dsh/*` |
+
+## 3. G1 判定口径（本批定稿）
+
+- 范围：创建盘点 = 本单范围商品（指定商品或整仓）；继续录入 = 该行商品；preview/post = 快照 ∪ 发现行商品；post 在写事务内先经 preview 守卫再逐行回写。
+- 触发：同一「仓 + 商品」下 **有库存货主数 > 1**（`packages<>0 OR weight_tonnes<>0`）；或**多个货主库存行全为零**（无法唯一确定盘点货主，禁止猜）；返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，中文 `message` 与 `data.products`（最多 3 个商品/其货主）+ `total`/`truncated`。
+- 回写：每个快照/发现行按解析出的唯一货主写 `stock` 与 `stock_journal`；同仓不同商品分属不同货主可正常盘点（正向用例）。
+- 只读兼容：已完成/已作废盘点的 preview 不再执行歧义阻断，历史盘点仍可查看。
+
+## 4. 验证证据
+
+| 项目 | 命令 | 结果 |
+|---|---|---|
+| 类型检查/构建 | `npm run typecheck` / `npm run build` | exit 0（严格类型检查 + Umi 生产构建） |
+| 项目测试 | `npm run test` | 见 §5（完整套件在最终代码上执行两轮；首轮暴露的 6 项失败均定位为 033 新增迁移导致的夹具/回退步数假设，已修夹具与测试后全部通过） |
+| 新增 G1 测试 | `npx tsx --test apps/api/tests/stocktake-owner-guard.test.ts` | 4/4 pass（建单 422、继续录入/预览/回写 422 零写入、跨商品不同货主正向回写、发现行 422） |
+| 新增 G0/033/G4/页签测试 | `npx tsx --test apps/api/tests/owner-p1-3.test.ts apps/api/tests/owner-base.test.ts apps/api/tests/owner-filter.test.ts` | 全部 pass（033 up/down+拒绝条件、G0 放开与出库必选/不可改、G4 按货主、页签字段） |
+| 契约生成 | `npm run openapi` | 已重新生成 `docs/api/openapi.json`（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）；`docs/api/ENDPOINTS.md` 内容无差异（仅行尾） |
+| 迁移演练 | `npx tsx scripts/owner-base-rehearsal.ts` | **PASS**：up 后 `docNull=0`、`outboundOwnerNull=0`、`outboundOwnerNullable=0`、`nonDefaultStock=0`；032+033 down 成功，拒绝条件逐条验证（含「原货主编码留证」）；指纹迁移前后一致（单据/行/库存/联系人/包吨）|
+| E2E（受影响范围） | `npx playwright test outbound / document-extra-fields / outbound-editor-c / outbound-editor-consistency / stocktake / stocktake-integrity / owner-filter / business-date` | 首轮 26 passed / 2 failed（均为本批空态改动导致：出库列表无 owner 时默认空态、停用货主空态文案）；修复后 `outbound + owner-filter` 复跑 **14/14 pass**；新增货主页签列断言后再次复跑见 §5 |
+| 空白/冲突 | `git diff --check` | exit 0 |
+
+### 4.1 033 验收 SQL（本地演练/克隆库）
+
+```sql
+-- 列已收紧（期望 0 行）
+SELECT 1 FROM information_schema.columns
+WHERE table_schema=DATABASE() AND table_name='outbound_orders'
+  AND column_name='owner_code' AND is_nullable='YES';
+-- 空货主 0 行
+SELECT COUNT(*) FROM outbound_orders WHERE owner_code IS NULL; -- 期望 0
+-- 外键与索引保留（032 建立，033 不重建）
+SELECT COUNT(*) FROM information_schema.table_constraints
+WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望 1
+```
+
+## 5. 结果与证据
+
+### 5.1 完整测试套件（`npm run test`，最终代码）
+
+- 第一次最终代码全量：**716 tests / 715 pass / 1 fail**，唯一失败为 `apps/api/tests/stocktake-discovery-migration.test.ts`「B6e-2 025 非空在 DDL 前拒绝 down」：该测试在 **025 历史结构**（无 `stock.owner_code` / `master_owners`）上调用当前 `createStocktake`，而 G1 守卫按 032 后结构查询；属测试夹具跨结构调用，不是产品缺陷。按项目既有做法（`inbound-per-line` 已注明「032 down 不能承载迁移后新建入库单」）改为在 025 结构上直接造盘点/发现行，复跑该文件 **2/2 pass**。
+- 修复后最终全量结果见 §5.4（本轮重跑）。
+
+### 5.2 迁移演练（`npx tsx scripts/owner-base-rehearsal.ts`）
+
+**PASS**，关键输出（`.local/p1-3-rehearsal.log`）：
+
+- up：`oldTableAbsent=0`、`newOwnerColumns=5`、`defaultOwners=1`、`docNull=0`、`docNonDefault=0`、`nonDefaultStock=0`、`outboundOwnerNull=0`、`outboundOwnerNullable=0`；
+- down：032+033 顺序回退成功，`stock` 主键回到 `(warehouse_code, product_code, source_del_flag)`、`customer_name` 恢复 NOT NULL、`master_owners`→`master_suppliers`；
+- 拒绝条件逐条验证：迁移后新建货主、默认货主联系人、原货主编码留证；失败均在 DDL/迁移状态改变前抛出；
+- 迁移前后计数指纹一致（入库 1/1、出库 3/3、库存 1 行 6 包 1.8 吨、联系人 1、流水 0）。
+
+### 5.3 受影响的 E2E（主套件 4313/5176，独立临时库）
+
+| 轮次 | 范围 | 结果 |
+|---|---|---|
+| 1 | `outbound`、`document-extra-fields`、`outbound-editor-c`、`outbound-editor-consistency`、`stocktake`、`stocktake-integrity`、`owner-filter`、`business-date` | **26 passed / 2 failed**：失败均为本批空态改动（出库列表在无 owner 条件时应保留表格默认空态；停用货主 URL 空态应显示「该货主已停用，历史无记录」），已修 `OwnerEmpty` 与 `LIST_EMPTY_TEXT` 并更新断言 |
+| 2 | `outbound.spec.ts` + `owner-filter.spec.ts` | **14/14 pass**（`.local/p1-3-e2e-rerun2.log`） |
+| 3 | `owner-filter.spec.ts`（新增「P1-3 货主页签」用例） | **11/11 pass**；货主页签 1440/1280 截图 `.local/evidence/p1-3/owner-tab-{1440,1280}.png`（未入 Git） |
+
+- E2E 夹具：出库直连 API 的 `post()` 在未显式传 `ownerCode` 时补默认货主（P1-3 后新单必选），出库编辑器类用例改为先选货主再选客户；断言与页面定位其余不变。
+- 新单「不预选默认货主」：`outbound.spec.ts` 断言新表单货主初始为空后才选择。
+
+### 5.4 最终全量（2026-11-28，最终代码）
+
+| 项目 | 命令 | 结果 |
+|---|---|---|
+| 完整测试 | `npm run test` | **716/716 pass，exit 0**（14 项新增：G1 4 + G0/033/G4/页签 3 + 既有 P1-1/P1-2 适配；含 API、小程序与 design-tokens）|
+| 构建 | `npm run build` | **exit 0**（严格 typecheck + Umi 生产构建）|
+| 空白/冲突 | `git diff --check` | **exit 0** |
+| 契约 | `npm run openapi` | 已生成，无未审阅差异（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）|
+
+- 首次全量 715/716 的唯一失败已按 §5.1 处理并在本轮转为通过；本轮无跳过/取消用例。
+
+### 5.5 证据边界
+
+- **代码完成**：是（分支提交见文首，未合并 master）。
+- **构建通过**：是（`npm run build` exit 0）。
+- **本地库演练**：是（迁移演练脚本 + 独立随机测试库）；**生产/实体设备/微信真机**：未做，不属本批。
+- 截图只存 `.local/evidence/`，不入 Git；本记录不以「代码完成」替代生产验收。
+
+## 6. 未做与后续
+
+- **未做**：P2/P3/P4/P5；`stocktakes.owner_code` 与盘点按货主（P5-2 同批移除 G1）；G5；出库默认客户自动带出（`default_customer_code` 只展示不预填）；实体设备/小程序真机与生产验收；未写样本库 `maozhi_dev_sample`；未合并 master。
+- **后续**：P1-4 按货主过滤剩余项（查询/显示部分 P1-2 已交付）；P1-5 回归与迁移验收（033 已应用、owner 空值 0、聚合差 0）；P5-2 盘点按货主并移除 G1。
+- **证据边界**：代码完成与本地自动化验证不等于生产验收；本记录不使用「真实设备已验收」等表述。截图只存 `.local/evidence/`，不入 Git。

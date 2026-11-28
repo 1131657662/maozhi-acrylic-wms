@@ -111,7 +111,7 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
-| `outbound_orders` | 计划表头 | `status`、`revision`、`source_id`、`scan_closed_at`、`short_close_*`、客户/仓库快照、`owner_code`/`owner_name_snapshot`（Web 列表 `owner` 过滤与货主显示；P1-2 期间新单只写默认货主） |
+| `outbound_orders` | 计划表头 | `status`、`revision`、`source_id`、`scan_closed_at`、`short_close_*`、客户/仓库快照、`owner_code`（033 起 NOT NULL）/`owner_name_snapshot`（Web 列表 `owner` 过滤与货主显示；P1-3 起新单必须显式传 `ownerCode`） |
 | `outbound_lines` | 计划明细 | 计划包数/重量、`scan_packages`/`scan_weight_grams`、合同号/备注 |
 | `scan_facts` | 扫码记录 | UUID 主键、条码、重量、目录版本、设备、payload hash；不可变 |
 | `scan_fact_context` | 事实上下文 | 作业行归属、目录规格、context hash |

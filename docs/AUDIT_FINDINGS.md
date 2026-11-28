@@ -6,7 +6,7 @@
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
-| AF-P1-2-1 | low | F4：`ownerFilterCopy.inactiveEmpty`（「该货主已停用，历史无记录」）已定义未使用；停用且无历史仍显示页面通用空态 | P1-3 文案/空态批或 P5；本批未改 |
+| AF-P1-2-1 | low | F4：`ownerFilterCopy.inactiveEmpty`（「该货主已停用，历史无记录」）已定义未使用；停用且无历史仍显示页面通用空态 | **P1-3 已关闭**：`components/owner-filter/owner-state.tsx` 的 `OwnerEmpty` 按所选货主状态选用 `inactiveEmpty`，入库/出库/库存三处空态接入；`tests/e2e/owner-filter.spec.ts` 断言「停用货主 URL → 已停用标签 + 历史无记录空态 + 查看全部货主」 |
 | AF-P1-2-2 | low | F6：`reports/diagnostics.ts` 的 `sourceDiagnostics` 只按 warehouse/product 统计软删/未识别/不可验证等对账元数据，未按 owner 作用域；G0 阶段不可见，P1-3 后与合计/明细口径不一致 | P5-1/P5-3 报表按货主重构时补 `owner` 作用域与断言；t5 按队长决定只登记 |
 | AF-P1-2-3 | low | `/audit` P1 不加货主过滤（`P1_2` §2 第 13 行、Q3：按单号/时间溯源）；派发文案「audit 读模型」与详细规格冲突时按规格执行 | 如后续需按 owner 溯源另立批补读模型；P1 保持现状 |
 | AF-P1-2-4 | low | 报表月度/周转/库龄只按 owner 过滤，未按货主分组/加列；明细仅加货主列（`P1_2` §10：P1 只加筛选与列） | P5-1 报表按货主与层重构 |

@@ -62,8 +62,9 @@
 - `master_suppliers` 改名为 `master_owners`：主键仍为 `code`（`S` + 4 位，内部标识、界面不展示），新增 `is_default`（生成列 + 唯一键保证至多一条）、`default_customer_code`、`preferred_measure_mode`、`preferred_pick_mode`。
 - 032 建一条默认货主（`S` 计数器 +1），把存量入库/出库/库存/流水 `owner_code` 回填为默认货主；入库原编码留在 `legacy_supplier_code`，名称快照改列 `owner_name_snapshot`。
 - 联系人：`party_type` 行值 `supplier`→`owner`，物理列 `supplier_code`→`owner_ref_code`，生成列 `owner_code=COALESCE(customer_code,owner_ref_code)` 重建。
-- 过渡 G0（`master-data/owners.ts`）：P1-1/P1-2 新建入库/出库只接受默认货主，其他货主返回 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`；P1-3 先上线盘点歧义守卫 G1 再放开。
-- 货主停用：默认货主不可停用（422 `DEFAULT_OWNER_REQUIRED`）；其他货主仍有库存时拒绝停用。
+- 过渡 G0（`master-data/owners.ts`）：P1-1/P1-2 新建入库/出库只接受默认货主（422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`）；**P1-3 已先上线 G1 守卫并放开 G0**，任何启用货主都可建单，`assertSelectableOwner` 与默认货主回退已删除；`selectableForNewDocuments` 仍保留但只过滤 `active=1`。出库新单必填 `ownerCode` 且保存后不可改；库存调整优先用请求 `ownerCode`，未传且该库存格有多个货主时 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`。
+- 货主页签（P1-3）：除名称/联系人电话/地址/状态外，显示默认客户（名称，缺失「—」）、计量方式（按包/吨、按件重）、拣货方式（扫码、手工）；编码仍不展示；无编辑入口（偏好字段只读展示）。
+- 货主停用：默认货主不可停用（422 `DEFAULT_OWNER_REQUIRED`）；其他货主仍有库存时拒绝停用——**按该货主的 `stock.owner_code` 判断，不按全货主合计**；仓库停用仍按全仓全货主合计（`WAREHOUSE_HAS_STOCK`）。
 
 ### 3.2 停用守卫与引用
 

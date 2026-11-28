@@ -29,7 +29,7 @@ Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品�
 1. 开启事务，先对 `app_meta.identity` 行 `FOR UPDATE`（全局创建锁）。
 2. `replayCommand('inbound.create', key, payload)`：同键同正文直接返回首次结果；同键不同正文 409。
 3. `validateBusinessDate` 校验业务日期。
-4. `activeMaster` 校验货主、仓库、每个商品存在且启用；`assertSelectableOwner` 执行过渡 G0：P1-1/P1-2 只接受默认货主，其他货主 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`。
+4. `activeMaster` 校验货主、仓库、每个商品存在且启用；P1-3 起 G0 已放开，任何启用货主都可建单（停用货主 409 `MASTER_DATA_INACTIVE`），不再写默认货主。
 5. 生成 `id`（UUID）与单号：`allocateNumber(tx,'inbound', payload.receiptNo, 上海日)`；`RK-YYYYMMDD-NNN`，容量 999。
 6. 解析车辆（`resolveDocumentVehicle`），必要时建档并记 `inbound_vehicle_uses`。
 7. 写 `inbound_receipts`（状态 `pending`/`pending`）与 `inbound_lines`（行 ID `${receiptId}-NN`）。
