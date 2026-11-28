@@ -1,6 +1,6 @@
 # P1-3 实现验收记录（P1_3_ACCEPTANCE）
 
-> 状态：**实现与本地自动化验证完成（分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`；尚未合并 master）**。
+> 状态：**评审通过（t6 复核 pass、t7 最终评审 pass）并完成 t4 收口（2026-11-28）；分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`，HEAD `6c509d9`；未合并 master（按纪律待用户确认）。**
 > 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §3.3/§3.6/§9.2.1/§9.3、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md) §2.1、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.7、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P1-3 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → 本记录。
 
@@ -38,7 +38,7 @@
 | 新增 G0/033/G4/页签测试 | `npx tsx --test apps/api/tests/owner-p1-3.test.ts apps/api/tests/owner-base.test.ts apps/api/tests/owner-filter.test.ts` | 全部 pass（033 up/down+拒绝条件、G0 放开与出库必选/不可改、G4 按货主、页签字段） |
 | 契约生成 | `npm run openapi` | 已重新生成 `docs/api/openapi.json`（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）；`docs/api/ENDPOINTS.md` 内容无差异（仅行尾） |
 | 迁移演练 | `npx tsx scripts/owner-base-rehearsal.ts` | **PASS**：up 后 `docNull=0`、`outboundOwnerNull=0`、`outboundOwnerNullable=0`、`nonDefaultStock=0`；032+033 down 成功，拒绝条件逐条验证（含「原货主编码留证」）；指纹迁移前后一致（单据/行/库存/联系人/包吨）|
-| E2E（受影响范围） | `npx playwright test outbound / document-extra-fields / outbound-editor-c / outbound-editor-consistency / stocktake / stocktake-integrity / owner-filter / business-date` | 首轮 26 passed / 2 failed（均为本批空态改动导致：出库列表无 owner 时默认空态、停用货主空态文案）；修复后 `outbound + owner-filter` 复跑 **14/14 pass**；新增货主页签列断言后再次复跑见 §5 |
+| E2E（受影响范围） | `npx playwright test outbound / document-extra-fields / outbound-editor-c / outbound-editor-consistency / stocktake / stocktake-integrity / owner-filter / business-date` | 首轮 26 passed / 2 failed（均为本批空态改动导致：出库列表无 owner 时默认空态、停用货主空态文案）；修复后 `outbound + owner-filter` 复跑 **14/14 pass**；t4 全量 E2E 见 §5.7（主套件 **372/372**、目录套件 **20/20**） |
 | 空白/冲突 | `git diff --check` | exit 0 |
 
 ### 4.1 033 验收 SQL（本地演练/克隆库）
@@ -88,23 +88,51 @@ WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望
 |---|---|---|
 | 完整测试 | `npm run test` | **717/717 pass，exit 0**（本批新增 8 条：G1 4 + 033/G4/调整货主口径/页签 4；其余为 P1-1/P1-2 既有用例适配；含 API、小程序与 design-tokens）|
 | 构建 | `npm run build` | **exit 0**（严格 typecheck + Umi 生产构建）|
+| 全量 E2E | `npm run test:e2e` | 主套件 **372/372 pass（39.5m）**；目录套件 **20/20 pass（4.5m）**（首轮 3 项测试遗留已修，见 §5.7）|
 | 空白/冲突 | `git diff --check` | **exit 0** |
 | 契约 | `npm run openapi` | 已生成，无未审阅差异（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）|
 
 - 首次全量 715/716 的唯一失败已按 §5.1 处理并在后续轮转为通过；t5 修复 O1/O2 后最终全量为 **717/717**（本轮无跳过/取消用例）。
 
-### 5.6 复核修复记录（t2 O1/O2 与 t3 T3-3，2026-11-28）
+### 5.5 独立验证与评审记录
+
+| 阶段 | 结论 | 关闭项 / 备注 |
+|---|---|---|
+| t2 独立验证 | 全部交付项通过；2 项非阻塞观察 | 提 **O1**（调整多货主 409 应为 422）、**O2**（调整无库存行回退默认货主）；033 克隆库 up/down、G1 HTTP、G4、F4 均通过 |
+| t3 评审 | T3-1/T3-2/T3-3 并入 t5 | T3-1/T3-2 = O1/O2；T3-3 = `verify-owner-base.sql §7.9` 仍断言非默认货主库存为 0 |
+| t5 修复 | 提交 `6c509d9`；定向与全量 717/717 | O1/O2 统一 422 + 新增用例；T3-3 改信息项；DECISION_LOG/P1_1/本记录同步 |
+| t6 复核 | **pass**（不依赖 t5 自述） | 独立 HTTP 复核 O1/O2 状态码与中文、显式/隐式货主行为、T3-3 口径；全量 717/717、build 0 |
+| t7 最终评审（round 2） | **pass，可进入 t4 收口** | T3-1/T3-2/T3-3 全部关闭；范围/不变量/回归复核通过；非阻塞 **T7-1**：`.dsh/features/inventory.md` 仍写「无行默认货主」 |
+| t4 收口 | 本记录 | T7-1 已在 `.dsh/features/inventory.md` 修正；首轮全量 E2E 3 项测试遗留/布局问题已修（§5.7）；补 IMPLEMENTATION_PLAN/AUDIT_FINDINGS 收口 |
+
+### 5.6 复核修复记录（t2 O1/O2、t3 T3-3、t7 T7-1，2026-11-28）
 
 | 编号 | 问题（来源） | 修复与证据 |
 |---|---|---|
 | O1 | 库存调整「多货主未传 `ownerCode`」经 `ensure` 抛 409，与文档写的 422 不一致（t2） | `stockOwnerForCell` 改为显式 `AppError(..., 422)`；`owner-p1-3.test.ts` 新增用例断言 **status=422 + code=STOCK_ADJUST_OWNER_AMBIGUOUS** 且库存不变；DECISION_LOG/P1_1/本记录同步 |
 | O2 | 库存调整「无任何库存行且未传 `ownerCode`」回退默认货主，与 P1-3 删除回退矛盾（t2） | 改为 **422 `STOCK_ADJUST_OWNER_REQUIRED`**（中文「库存调整必须指定货主」）；同用例断言 **status=422 + code**、无库存行写入；显式 `ownerCode` 仍按所选货主入账（同用例断言与另一货主库存互不影响）；`defaultOwner` 帮助函数随回退删除 |
 | T3-3 | `scripts/sql/verify-owner-base.sql §7.9` 仍断言「非默认货主库存必须为 0」，G0 已放开（t3） | §7.9 改为历史/**信息项**（P1-3 起允许非默认货主数据，不再断言为 0），§7.5 的 `*_non_default` 计数同样标注信息项，与 `scripts/verify-owner-base.ts` 的 informational 口径一致 |
+| T7-1 | `.dsh/features/inventory.md:53` 仍写「无行默认货主」（t6/t7，非阻塞，转收口） | t4 已改为「未传时只取该库存格唯一货主；多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；无任何库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`，均不回退默认货主」，并在 §3.2 补显式 `ownerCode` 与两种 422 |
 
-- 修复只动 `apps/api/src`（owners/adjust）、`apps/api/tests/owner-p1-3.test.ts` 与 `scripts/sql/verify-owner-base.sql` + 文档；未改 Web/契约/迁移，未合并 master。
+- O1/O2/T3-3 修复只动 `apps/api/src`（owners/adjust）、`apps/api/tests/owner-p1-3.test.ts` 与 `scripts/sql/verify-owner-base.sql` + 文档；T7-1 只动 `.dsh`；未改 Web/契约/迁移，未合并 master。
 - 复核后全量结果见 §5.4：**717/717 pass（exit 0）**，新增 1 条调整货主用例（O1/O2 同一用例内断言 status+code）。
 
-### 5.7 证据边界
+### 5.7 全量 E2E（t4 收口，主套件 + 目录套件）
+
+| 套件 | 首次 t4 运行 | 修复后（最终） | 证据 |
+|---|---|---|---|
+| 主套件（API 4313 + Web 5176，独立临时库，372 tests） | **369 passed / 3 failed（38.8m）** | **372/372 pass（39.5m）** | `.local/t4-e2e-full.log`（首轮）、`.local/t4-e2e-main2.log`（最终） |
+| 目录套件（4312/5175，每例独立库，20 tests） | 未执行（`&&` 链在首轮失败后中止） | **20/20 pass（4.5m）** | `.local/t4-e2e-catalog.log` |
+
+首轮 3 项失败均为 P1-3 收口发现的**测试遗留/布局问题**（非产品逻辑缺陷），修复后全量转绿：
+
+1. `master-numbering.spec` 仍断言 G0「新建非默认货主不可用于新单」——P1-3 已放开，改为断言新货主出现在候选、无编码复制按钮并可选中；同时把草稿丢弃改为等待弹窗后处理（owner 迭代会留下入库草稿）。
+2. `owner-filter.spec` 新增货主页签用例在累积数据下出现 **19px 整页横向滚动**——移除 t1 给 owner 页签加的 `scroll x: max-content`（列多时由表格自适应换行，不再撑破页面），双宽仍 0 溢出并保留截图。
+3. `web-ux-b-drafts.spec` 出库草稿未选货主，P1-3 后提交被必填校验拦下并停留在 `/outbound/new`——用例补「先选货主再选客户」，草稿续填/清槽断言不变。
+
+> 说明：这三项是 E2E 夹具对 P1-3 新口径的适配与 owner 页签布局回归，均在 `tests/e2e` 与 `apps/web/src/features/master-data/catalog-table.tsx`（移除一个可选滚动属性），未改业务逻辑、契约或迁移。
+
+### 5.8 证据边界
 
 - **代码完成**：是（分支提交见文首，未合并 master）。
 - **构建通过**：是（`npm run build` exit 0）。

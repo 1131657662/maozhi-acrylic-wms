@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-28，`master` 提交 `f860510`（P1-2 已合并；P1-2 实现 HEAD `5226d0d`）。
+> 代码事实摘要。最后核对：2026-11-28，`master` 提交 `f860510`（P1-2 已合并；P1-2 实现 HEAD `5226d0d`）；P1-3 收口分支 `codex/multi-owner-p1-3`（G1、放开 G0、033、调整货主 422；未合并 master）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责
@@ -50,12 +50,13 @@
 2. `activeMaster(warehouse)` 校验仓库启用。
 3. `balances`：`requireInventoryProduct`（有资格、启用）→ 按 `(warehouse, owner, product)` 锁定库存行 → 读取 before → 校验 `expected`（防止陈旧值）→ 计算 after → 非负 → 不超数据库精度。
 4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock`（含 `owner_code`）；插 `stock_journal`（含 `owner_code`、delta、before/after、operation、来源单据/行、correction）。
-5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单；`owner_code` 由单据货主透传（入库/出库/更正/撤销），手工调整优先用请求 `ownerCode`、未传时取该库存格唯一货主（无行默认货主，多货主 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`），盘点按商品解析唯一货主（G1；不再整仓单一 owner）。
+5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单；`owner_code` 由单据货主透传（入库/出库/更正/撤销），手工调整优先用请求 `ownerCode`、未传时只取该库存格唯一货主（**多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；无任何库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`，均不回退默认货主**），盘点按商品解析唯一货主（G1；不再整仓单一 owner）。
 
 ### 3.2 手工调整（`stock/adjust.ts`）
 
-- body：仓库、商品、包数/重量差额、原因、可选 `expected` 当前值。
-- 事务 + 全局锁 + 幂等（`stock.adjust`）+ `createOperation('stock.adjust')` → `postInventory` → 审计。
+- body：仓库、商品、包数/重量差额、原因、可选 `ownerCode`、可选 `expected` 当前值。
+- 事务 + 全局锁 + 幂等（`stock.adjust`）+ 解析货主 → `createOperation('stock.adjust')` → `postInventory` → 审计。
+- 货主解析（P1-3）：显式 `ownerCode` 优先；未传时仅接受该库存格唯一货主；多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；无任何库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`（「库存调整必须指定货主」），不再回退默认货主。
 - 当前值与 `expected` 不符返回 `STALE_STOCK`（保留输入，提示刷新）。
 
 ### 3.3 盘点建单（`stocktake/create.ts:14-98`）

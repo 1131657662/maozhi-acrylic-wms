@@ -168,7 +168,6 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
           ],
         }}
         locale={{ emptyText: businessCopy.masterDataCatalogTable3 }}
-        {...(ownerTab ? { scroll: { x: 'max-content' as const } } : {})}
       />
       {(creating || editing) && (
         <ItemEditor
