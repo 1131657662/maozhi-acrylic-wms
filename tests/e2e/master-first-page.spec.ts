@@ -42,22 +42,22 @@ test('输入关键词取消未完成首页，即使另有同类闭合选择器',
   } finally { release(); }
 });
 
-test('新建或编辑商品只作废商品首页，供应商首页仍命中缓存', async ({ page }) => {
+test('新建或编辑商品只作废商品首页，货主首页仍命中缓存', async ({ page }) => {
   const code = 'CACHE-' + randomUUID().slice(0, 8);
-  const reads = { products: 0, suppliers: 0 };
+  const reads = { products: 0, owners: 0 };
   page.on('request', request => {
     const { pathname, searchParams } = new URL(request.url());
     const catalog = pathname.split('/').pop();
-    if (searchParams.get('q') === '' && searchParams.get('page') === '1' && (catalog === 'products' || catalog === 'suppliers')) reads[catalog]++;
+    if (searchParams.get('q') === '' && searchParams.get('page') === '1' && (catalog === 'products' || catalog === 'owners')) reads[catalog]++;
   });
   async function checkPages(productReads: number) {
-    for (const label of ['供应商', '商品']) {
+    for (const label of ['货主', '商品']) {
       const input = page.getByLabel(label, { exact: true });
       await input.click();
       await expect(searchOptions(page).first()).toBeVisible();
       await input.press('Escape');
     }
-    expect(reads).toEqual({ products: productReads, suppliers: 1 });
+    expect(reads).toEqual({ products: productReads, owners: 1 });
   }
   await page.goto('/inbound/new');
   await checkPages(1);

@@ -97,7 +97,7 @@ test('032 up 建默认货主、回填单据/库存/联系人并打迁移标记�
     await db.run("DELETE FROM party_contacts WHERE id='22222222-2222-4222-8222-222222222222'");
     // Guard 4: the original supplier code must stay recoverable.
     await db.run("UPDATE inbound_receipts SET legacy_supplier_code=NULL WHERE id='OWNER-IN'");
-    await assert.rejects(migrateDown(db), /原供应商编码留证/);
+    await assert.rejects(migrateDown(db), /原货主编码留证/);
     await db.run("UPDATE inbound_receipts SET legacy_supplier_code='DEMO-SUPPLIER' WHERE id='OWNER-IN'");
 
     await migrateDown(db);
@@ -147,7 +147,12 @@ test('G0 新单只接受默认货主，货主档案 API 原位改货主且旧别
 
     const owners = await web.get('/api/v1/master/owners?pageSize=50').expect(200);
     assert.ok(owners.body.data.items.some((item: { code: string }) => item.code === defaultCode));
+    // Owner codes and migration-source markers stay internal; the owner API must not expose legacyCode.
+    assert.ok(owners.body.data.items.every((item: Record<string, unknown>) => !('legacyCode' in item)));
     const alias = await web.get('/api/v1/master/suppliers?pageSize=50').expect(200);
+    assert.ok(alias.body.data.items.every((item: Record<string, unknown>) => !('legacyCode' in item)));
+    const ownerDetail = await web.get(`/api/v1/master/owners/${defaultCode}`).expect(200);
+    assert.equal('legacyCode' in ownerDetail.body.data, false);
     assert.deepEqual(
       alias.body.data.items.map((item: { code: string }) => item.code),
       owners.body.data.items.map((item: { code: string }) => item.code),

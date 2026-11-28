@@ -118,7 +118,7 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
     ['products', '商品'],
     ['warehouses', '仓库'],
     ['customers', '客户'],
-    ['suppliers', '供应商'],
+    ['owners', '货主'],
   ] as const;
   try {
     for (const [catalog] of catalogs) {
@@ -142,13 +142,15 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
       await panel.getByLabel('搜索基础资料').press('Enter');
       await expect(panel.getByText('共 605 条', { exact: true })).toBeVisible();
       await panel.getByTitle('2', { exact: true }).click();
-      await expect(panel.getByText(`${prefix}0021`, { exact: true })).toBeVisible();
+      const rowText = (n: number) =>
+        catalog === 'owners' ? `翻页验收-${n}` : `${prefix}${String(n).padStart(4, '0')}`;
+      await expect(panel.getByText(rowText(21), { exact: true })).toBeVisible();
       await panel.getByTitle('31', { exact: true }).click();
-      await expect(panel.getByText(last, { exact: true })).toBeVisible();
+      await expect(panel.getByText(rowText(605), { exact: true })).toBeVisible();
       await panel.getByLabel('搜索基础资料').fill('翻页验收-605');
       await panel.getByLabel('搜索基础资料').press('Enter');
       await expect(panel.getByText('共 1 条', { exact: true })).toBeVisible();
-      await expect(panel.getByText(last, { exact: true })).toBeVisible();
+      await expect(panel.getByText(rowText(605), { exact: true })).toBeVisible();
     }
     await page.goto('/inbound/new');
     const product = page.getByLabel('商品', { exact: true });

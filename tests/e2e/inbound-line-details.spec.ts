@@ -6,7 +6,7 @@ import { test } from './list-test';
 test('入库三个下拉内建档，商品回填发起行', async ({ page }) => {
   await page.goto('/inbound/new');
   const popup = page.locator('.ant-select-dropdown:visible');
-  for (const label of ['供应商', '仓库']) {
+  for (const label of ['货主', '仓库']) {
     const create = page.getByRole('button', { name: '新建' + label + '档案', exact: true });
     await expect(create).toHaveCount(0);
     await page.getByLabel(label, { exact: true }).click();

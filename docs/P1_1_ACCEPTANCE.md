@@ -6,7 +6,7 @@
 
 ## 1. 本批理解（开工前结论）
 
-- **做**：032 迁移 up/down（supplier→owner、默认货主、owner 回填、`legacy_code` 迁移标记、联系人重建、`customer_name` NULL、FK/索引、D1–D10）；`apps/api/src` 44 个 stock/stock_journal 读写文件的 owner 适配（A13/B28/C3）；契约 8 文件按 P1_2 §2.4 改「货主」（保留一个兼容阶段的旧字段/旧别名）；货主档案 API 与 Web「货主」页签（原位替换供应商、界面不展示编码、同名用联系人与地址区分）；G0 过渡限制（新单只接受默认货主，422）；迁移演练/验收 SQL、单测。
+- **做**：032 迁移 up/down（supplier→owner、默认货主、owner 回填、`legacy_code` 迁移标记、联系人重建、`customer_name` NULL、FK/索引、D1–D10）；`apps/api/src` 45 个 stock/stock_journal 读写文件的 owner 适配（A13/B28/C4）；契约 8 文件按 P1_2 §2.4 改「货主」（保留一个兼容阶段的旧字段/旧别名）；货主档案 API 与 Web「货主」页签（原位替换供应商、界面不展示编码、同名用联系人与地址区分）；G0 过渡限制（新单只接受默认货主，422）；迁移演练/验收 SQL、单测。
 - **不做**：P1-2/P1-4 页面货主过滤与 Web 全站文案批（仅做契约改名所需的页面字段/标签同步）；P2 批次/等级/商品 UUID；P3 双层库存；P4 拣货/条码按货主；P5 盘点按货主；小程序/PDA 改动；老 ERP 历史单据迁移；开发样本库迁移或造数；合并 master。
 - **范围说明**：派发合同把 P1_2 §2.4 的契约 8 文件与货主档案 API/UI 并入本批，但明确不做页面货主过滤。因此本批 = P1-1 + P1-2 的改名/档案部分（不是 P1-1 规格文档 §1.2 原来的「零 Web 改动」）。E2E 16 spec + 2 helper 与页面过滤仍归界面批。
 
@@ -46,16 +46,17 @@
 - `GET /master/owners` 与旧 `GET /master/suppliers` 返回同一批货主；新建货主 `S0002`；默认货主停用 422；`party_type=owner` 与旧 `supplier` 联系人入参都落 owner。
 - 非默认货主库存行数 = 0（G0 断言）。
 
-## 5. `apps/api/src` 44 文件核对表（P1_1 §2.3）
+## 5. `apps/api/src` 45 文件核对表（P1_1 §2.3）
 
 **A 类 13（032 合入即红，已改）**：`features/inventory/posting.ts`、`stocktake-posting.ts`、`discovery-posting.ts`、`db/seed-history.ts`、`db/seed-test.ts`、`features/reports/sql.ts`（`master_owners` 改名 + `owner_code` 字段）、`document-lifecycle/execute.ts`、`corrections/create.ts`、`corrections/prepare.ts`、`shipments/create.ts`、`stock/adjust.ts`、`stocktake/post.ts`、`inbound/confirm.ts`。
+其中 `shipments/create.ts`、`stocktake/post.ts` 本身无需改 SQL：owner 经上游传递（`Detail.ownerCode` 由 `shipmentStockChanges` 带入 posting；盘点唯一 owner 在 `stocktake-posting`/`discovery-posting` 解析），功能等价。
 
 **B 类 28（SQL 可执行 + owner 可解析；过滤/证据 owner 限定留 P1-3 G1/P1-4）**：`stocktake/create.ts`、`stocktake/discovery-validation.ts`、`stocktake/preview.ts`、`document-lifecycle/inbound-proof.ts`、`document-lifecycle/proof.ts`、`corrections/reversal.ts`、`corrections/evidence.ts`、`corrections/shipment-basis.ts`、`corrections/shipment-evidence.ts`、`corrections/summary.ts`、`document-lifecycle/preview.ts`、`document-lifecycle/shipment-proof.ts`、`outbound/original-actual.ts`、`stock/journal.ts`、`stock/movement-row.ts`、`stock/source-repository.ts`、`web-lists/stock.ts`、`outbound/read-models.ts`、`reports/anchors.ts`、`reports/analysis-ledger.ts`、`reports/diagnostics.ts`、`reports/projection.ts`、`reports/snapshot.ts`、`analysis/movement-query.ts`、`workbench/movement-query.ts`、`workbench/read.ts`、`notifications/source-alerts.ts`、`master-data/references.ts`。
 B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行；盘点回写已加唯一 owner 解析与歧义 422；其余 owner 过滤按 P1_1 §2.3「最迟 P1-3 G1/P1-4」执行，未在本批伪装成已完成。
 
-**C 类 3（核对不改，登记理由）**：`stock/window.ts`（按仓水位语义不变）、`db/correction-migration.ts`（011 down 只用 `correction_id`）、`maintenance/baseline.ts`（P1-1 不改；032 后含 `owner_code` 的旧基线指纹不可比，P1-1 报告标注，027 基线重建时补 owner）。
+**C 类 4（核对不改，登记理由）**：`stock/window.ts`（按仓水位语义不变）、`stocktake/window.ts`（读 `stock_journal` 水位与盘点锁仓窗口，按仓语义不变；t5 补列）、`db/correction-migration.ts`（011 down 只用 `correction_id`）、`maintenance/baseline.ts`（P1-1 不改；032 后含 `owner_code` 的旧基线指纹不可比，P1-1 报告标注，027 基线重建时补 owner）。
 
-**另改（不计入 44）**：`db/migrate.ts`（登记/守卫）、`db/owner-migration.ts`、`db/seed-masters.ts`（`master_owners`）、`db/search-text-migration.ts`（022 down 兼容新旧表名）、`features/master-data/*`、`features/inbound/*`、`features/outbound/plans|rows|shipments`、`features/web-lists/inbound.ts`、`features/analysis/*`、`features/audit/*`、`features/reports/normalize.ts`。
+**另改（不计入 45）**：`db/migrate.ts`（登记/守卫）、`db/owner-migration.ts`、`db/seed-masters.ts`（`master_owners`）、`db/search-text-migration.ts`（022 down 兼容新旧表名）、`features/master-data/*`、`features/inbound/*`、`features/outbound/plans|rows|shipments`、`features/web-lists/inbound.ts`、`features/analysis/*`、`features/audit/*`、`features/reports/normalize.ts`。
 
 ## 6. 验证与证据
 
@@ -75,9 +76,25 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 - 既有夹具适配：restated/report-derived/e2e-list/e2e-source/stock-aging/stocktake-volume/handoff 等写入 `owner_code`；`master_suppliers` 引用改 `master_owners`（仍在 030/031/022 结构上验证的旧迁移测试除外）。
 - `npm run test`：**708 tests / 708 pass / 0 fail，exit 0**（含 API 632、小程序、design-tokens、hover-tooltip；耗时约 24.2 分钟）。
 
-## 7. 未做与后续
+### 6.2 LOW 修复（t5）
 
-- **未应用开发样本库**：`maozhi_dev_sample` 仍为 031 结构；按用户要求「不写开发样本库」，本批只在临时克隆库演练。应用开发库需用户确认 + 备份 + 指纹。
+- **LOW1**：`db/owner-migration.ts` 的 down 拒绝文案改为「拒绝回退：入库单缺少原货主编码留证，无法恢复 supplier_code」，零「供应商」。
+- **LOW2**：§5 A 类已注明 `shipments/create.ts`、`stocktake/post.ts` 本身无需改 SQL：owner 经上游 `Detail.ownerCode` / 盘点唯一 owner 在 posting 层传递，功能等价。
+- **LOW3**：P1_1 §2.3 补列 `features/stocktake/window.ts`（C 类）并把计数修正为 45 = A13/B28/C4（39 直接 SQL + 6 写入口）。
+- **LOW4**：`GET /master/owners`（列表与详情）不再返回 `legacyCode`；`suppliers` 兼容别名同样不返回。**契约豁免**：`masterItemSchema.legacyCode` 仍保留可选字段，因为客户/仓库仍需要显示其老 ERP 编码；该字段为跨目录共享的可选字段，owner 响应主动省略，不加界面列、不加导出。回归见 `owner-base.test.ts`（owner 列表/详情断言无 `legacyCode` 键）。
+
+### 6.3 E2E 适配（t5）
+
+- 按 `P1_2_OWNER_FILTER_SPEC.md` §8.1 的 16 spec + 2 helper/fixture 清单，把「供应商」定位改为「货主」、`supplier/supplierName/supplier_code` 改为 `owner/ownerName/owner_code`，并去掉货主编码可见断言；`master-numbering.spec` 改为 `owners` 路由 + 货主页签 + 无码无复制；`analysis-dashboard-fixtures` 排行键改 `owners`、夹具名改「合成货主」。
+- `master-option-columns.spec`：货主候选按 3 列（名称/编码占位/联系人地址）且无复制按钮断言；商品分类 1280 原 30 s 默认超时改为单例 60 s 后通过（实测单例 4.4 s，属抽屉动画/首次渲染超时而非产品性能问题）；该 spec 12/12 通过。
+- 032 后 E2E 直接 SQL 夹具补 `owner_code`（`inventory-helpers`、`stocktake-helpers`、`stock-movements`、`numbering`、`inbound-list-chips`、`document-list-filters`、`inbound-detail-c`），入库历史行同时补 `legacy_supplier_code`；API 请求仍保留旧 `supplierCode` 以覆盖兼容别名。
+- 受影响 16 spec 最终 **58/58 pass**（`.local/e2e-affected-final.log`）。
+- 完整主套件首轮（与 `npm run test` 并发）356/361；5 个失败全部在非本轮清单 spec（`app-header` 滚动、`list-ux-a-resize` 长任务阈值 ×2、`reports-charts` 日期预设 ×2），单独重跑 `app-header + list-ux-a-resize + reports-charts` **18/18 pass**，判定为并发负载抖动（长任务 78/99 ms、滚动/日期用例均恢复），登记为已重跑排除，不涉及货主断言。
+- 未写开发样本库；E2E 使用 `scripts/e2e-api.ts` 随机临时库。
+- 本批重跑：`npm run test` **708/708 pass、exit 0**；`npm run build` exit 0；`git diff --check` exit 0。
+- 说明：`合成供应商` 仅保留为种子/夹具中的**货主名称数据**（不是界面标签或定位），t1 保留它是为了不改变 B5d-2 的已发布报表字段基线；页面、表格、选择器与筛选的定位词全部为「货主」，货主编码与 `legacyCode` 均不展示。若后续要求夹具数据也零「供应商」，需同时改 `seed-test.ts` 与 B5d-2 基线，属数据口径变更，不在本批静默执行。
+
+## 7. 未做与后续- **未应用开发样本库**：`maozhi_dev_sample` 仍为 031 结构；按用户要求「不写开发样本库」，本批只在临时克隆库演练。应用开发库需用户确认 + 备份 + 指纹。
 - **未做页面货主过滤**（P1-4）、未做 P1-3 G1 盘点歧义发布门禁与 033 收紧（`outbound_orders.owner_code NOT NULL`、删除默认货主回退）。
 - **E2E 16 spec + 2 helper 未适配/未运行**：本批改字段名与标签，E2E 仍按旧 `supplier*`，归 P1-3/P1-5 界面批；`npm run test` 不含 E2E。
 - **B 类 28 的 owner 过滤/证据限定未做**：只保证单默认货主下正确，按 §2.3 最迟 P1-3 G1/P1-4。

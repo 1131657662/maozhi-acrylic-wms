@@ -17,7 +17,7 @@ for (const kind of ['inbound', 'outbound'])
         ...(kind === 'inbound'
           ? {
               vehicleNo: 'LF',
-              supplier: '合成供应商',
+              owner: '合成供应商',
               deliveryNo: 'LF-DN',
               postingState: 'pending',
               billType: 'purchase',

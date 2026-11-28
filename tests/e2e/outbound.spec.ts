@@ -131,8 +131,8 @@ test('Web 可登记独立包数与总吨数的入库单并维护基础资料', a
   await page.goto('/inbound/new');
   await expect(page.getByRole('heading', { name: '登记入库' })).toBeVisible();
   await expect(page.getByText(/^预计单号 RK-\d{8}-\d+（未占用）$/)).toBeVisible();
-  await page.getByLabel('供应商').fill('DEMO-SUPPLIER');
-  await masterOption(page, '合成供应商', 'DEMO-SUPPLIER').click();
+  await page.getByLabel('货主').fill('DEMO-SUPPLIER');
+  await masterOption(page, '合成供应商').click();
   await page.getByLabel('仓库').fill('DEMO-WH');
   await masterOption(page, '合成仓库', 'DEMO-WH').click();
   await page.getByLabel('商品', { exact: true }).fill('ACR-032');

@@ -3,15 +3,15 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 
-async function choose(page: Page, label: string, code: string) {
+async function choose(page: Page, label: string, code: string, optionText = code) {
   await page.getByLabel(label, { exact: true }).fill(code);
-  await page.locator('.ant-select-item-option').filter({ hasText: code }).click();
+  await page.locator('.ant-select-item-option').filter({ hasText: optionText }).click();
 }
 test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1440/1280资料抽屉', async ({ page }) => {
   test.setTimeout(90000);
   const code = `UI-${randomUUID().slice(0, 8)}`;
   await page.goto('/inbound/new');
-  await choose(page, '供应商', 'DEMO-SUPPLIER');
+  await choose(page, '货主', 'DEMO-SUPPLIER', '合成供应商');
   await choose(page, '仓库', 'DEMO-WH');
   const productItem = page
     .locator('.ant-form-item')
@@ -25,7 +25,8 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   await drawer.getByLabel('型号', { exact: true }).fill('冻结型号甲');
   await drawer.getByRole('button', { name: /保\s*存/ }).click();
   await expect(drawer).toHaveCount(0);
-  await expect(productItem).toContainText(`界面新建腈纶${code}`);
+  await expect(productItem).toContainText('界面新建腈纶');
+  await expect(productItem).toContainText(code);
   await page.getByLabel('包数', { exact: true }).fill('2');
   await page.getByLabel('本次总重量（吨）').fill('0.5');
   const receiptResponse = page.waitForResponse((r) => r.url().endsWith('/inbound') && r.request().method() === 'POST');

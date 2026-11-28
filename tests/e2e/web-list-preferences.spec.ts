@@ -66,7 +66,7 @@ test('B1b1 多条件筛选与未知状态/空状态原文查询', async ({ page 
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
   await expect(list.getByTestId('status-tag').first()).toHaveText('未识别');
   const drawer = page.getByTestId('list-filters');
-  await drawer.getByRole('textbox', { name: /^供应商/ }).fill('不存在');
+  await drawer.getByRole('textbox', { name: /^货主/ }).fill('不存在');
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
   await expect(page.getByText('暂无匹配单据')).toBeVisible();
   await page.goto('/inbound?keyword=WL-RK-&statusMissing=true');

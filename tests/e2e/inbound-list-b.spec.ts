@@ -166,7 +166,7 @@ async function firstScreen(row: Locator, width: number) {
     'receiptNo',
     'packages',
     'weightGrams',
-    ...(width === 1440 ? ['supplierName'] : []),
+    ...(width === 1440 ? ['ownerName'] : []),
     'status',
     'postingState',
     'action',
@@ -201,7 +201,7 @@ for (const width of [1440, 1280])
     await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
       '登记时间',
       '入库单号',
-      '供应商',
+      '货主',
       '车号',
     ]);
     const before = await geometry(row);
@@ -239,7 +239,7 @@ for (const width of [1440, 1280])
     });
     await row.getByRole('checkbox').uncheck();
     await page.screenshot({ path: `.local/evidence/inbound-list-b/list-${width}.png`, animations: 'disabled' });
-    await quick.getByRole('textbox', { name: '供应商' }).fill('DEMO-SUPPLIER');
+    await quick.getByRole('textbox', { name: '货主' }).fill('DEMO-SUPPLIER');
     await page.getByRole('button', { name: /^筛选 / }).click();
     const drawer = page.getByRole('dialog', { name: '高级筛选' });
     await expect(drawer.locator('label[title]:visible')).toHaveText([
@@ -252,13 +252,13 @@ for (const width of [1440, 1280])
       '随货单号',
       '登记人',
     ]);
-    await expect(drawer.getByRole('textbox', { name: '供应商' })).toHaveCount(0);
+    await expect(drawer.getByRole('textbox', { name: '货主' })).toHaveCount(0);
     await drawer.getByRole('button', { name: /查\s*询/ }).click();
-    await expect(page).toHaveURL(/supplier=DEMO-SUPPLIER/);
+    await expect(page).toHaveURL(/owner=DEMO-SUPPLIER/);
     await expect(quick.getByRole('searchbox')).toHaveValue(prefix);
     await quick.getByRole('searchbox').fill(`${prefix}-1`);
     await quick.getByRole('searchbox').press('Enter');
-    await expect(page).toHaveURL(/supplier=DEMO-SUPPLIER/);
+    await expect(page).toHaveURL(/owner=DEMO-SUPPLIER/);
     await expect(page.locator('tr[data-row-key]')).toHaveCount(1);
     await expect(page).not.toHaveURL(/sortBy|direction/);
   });

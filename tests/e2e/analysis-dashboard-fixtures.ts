@@ -30,7 +30,7 @@ function initializeChartSamples(data: Analysis) {
       outboundGrams: 0,
     },
   };
-  data.tops.data ??= { products: [], customers: [], suppliers: [] };
+  data.tops.data ??= { products: [], customers: [], owners: [] };
   data.heatmap.data ??= {
     goLiveDate: data.heatmap.period.fromDay,
     goLiveSource: 'configured',
@@ -79,8 +79,8 @@ function setDashboardChartSamples(data: Analysis) {
     customers: [
       { code: 'RPT-C1', name: '合成客户', inboundGrams: 0, outboundGrams: 2_000_000, rankedGrams: 2_000_000 },
     ],
-    suppliers: [
-      { code: 'RPT-S1', name: '合成供应商', inboundGrams: 1_000_000, outboundGrams: 0, rankedGrams: 1_000_000 },
+    owners: [
+      { code: 'RPT-S1', name: '合成货主', inboundGrams: 1_000_000, outboundGrams: 0, rankedGrams: 1_000_000 },
     ],
   };
   data.tops.verification = 'verified';
@@ -117,7 +117,7 @@ function setAnalysisToZero(data: Analysis) {
   data.comparison.data.current.outboundGrams = 0;
   data.comparison.data.previous.inboundGrams = 0;
   data.comparison.data.previous.outboundGrams = 0;
-  data.tops.data = { products: [], customers: [], suppliers: [] };
+  data.tops.data = { products: [], customers: [], owners: [] };
   data.tops.verification = 'verified';
   data.tops.reason = null;
   data.heatmap.data.days = data.heatmap.data.days.map((point) => ({

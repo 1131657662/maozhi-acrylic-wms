@@ -19,7 +19,7 @@ export async function guardOwnerBaseDown(db: Database): Promise<void> {
   )
     throw new Error('拒绝回退：单据、库存或流水仍挂非默认货主或空货主');
   if (await db.get('SELECT id FROM inbound_receipts WHERE legacy_supplier_code IS NULL LIMIT 1'))
-    throw new Error('拒绝回退：入库单缺少原供应商编码留证，无法恢复 supplier_code');
+    throw new Error('拒绝回退：入库单缺少原货主编码留证，无法恢复 supplier_code');
   if (
     await db.get(
       `SELECT id FROM party_contacts WHERE party_type='owner'
