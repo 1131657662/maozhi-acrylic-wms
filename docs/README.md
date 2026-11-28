@@ -77,6 +77,8 @@
 | `MULTI_OWNER_SPEC.md` | 多货主模式正式规格（货主化、SKU/批次、双层库存、订单行锚点、条码、纸单/PDA 互斥、拣货任务、Web 唯一实发、自定义字段、迁移与五阶段分批）；**用户已确认（2026-11-27）；P1-1 已实现并合并 master（merge `f1e78ff`，origin/master 同步；代码 HEAD `747e36d`）、032 已启用** |
 | `P1_1_OWNER_BASE_SPEC.md` | P1-1 货主底座与迁移 032 规格：DDL、默认货主、联系人重建、单据/库存/流水货主列回填、历史单据、回滚、验收 SQL、禁止项与提交拆分 |
 | `P1_2_OWNER_FILTER_SPEC.md` | P1-2 货主过滤与 API/契约规格（`master/owners`、旧别名、响应/错误文案、列表与库存/报表/盘点/看板货主过滤默认全部） |
+| `P2_SPEC.md` | P2 设计收口（2026-11-28）：商品/SKU（UUID 身份 + `external_code`）、批次/等级（含等级标准建议）、自定义字段（单位/小数位/必填/可搜索/可导出）与第 7 页签「字段配置」的范围、页面/字段、不做项、验收与 P3–P5/B9 边界；只改文档，P2 未开工 |
+| `PAGE_INVENTORY.md` | 页面清单矩阵：现网 27 条路由逐条（类型/阶段/货主·批次·层/查询维度/主操作/空错禁用/打印导出/权限）+ P2–P5/B9 待补入口、页面增强 vs 新建路由判定与阶段门槛 |
 | `AUDIT_PAGE_SPEC.md` | 操作记录 |
 | `PDA_SCAN_SPEC.md` | PDA 连续扫码：交互、性能、离线补传（参考旧项目但不沿用其流程） |
 | `OPS_PAGES_SPEC.md` | 消息中心 + 系统维护 + 个人中心 |
@@ -94,6 +96,10 @@
 | `UI_DESIGN_PLAN.md` | **已被 UX_STANDARDS / WEB_UX_SPEC 取代**，仅作历史参考 |
 | `UI_SPEC.md` | **已被页面规格取代**，仅作历史参考 |
 | `ACCEPTANCE.md` | 总验收记录 |
+| `P1_1_ACCEPTANCE.md` | P1-1 货主底座与迁移 032：up/down 演练、默认货主/回填、stock/journal 写链适配、G0 负向用例、完整 test/E2E/构建与合并记录（merge `f1e78ff`） |
+| `P1_2_ACCEPTANCE.md` | P1-2 货主过滤：14 页筛选/URL/空态、契约 `owner`、候选限制、E2E 适配与完整 test/E2E/构建；如实保留两轮 369/371 与隔离重跑记录（merge `f860510`） |
+| `P1_3_ACCEPTANCE.md` | P1-3：G1 盘点歧义守卫 → 放开 G0 → 迁移 033 收紧、G4 停用守卫、货主页签列与 F4 空态；完整 test 717/717、build 0、主 E2E 372/372 + 目录 20/20、迁移演练 PASS（merge `580ee89`） |
+| `P1_5_REGRESSION.md` | P1-5 回归与迁移验收（只读）：033 应用与 checksum、owner 空值/孤儿、按货主分区的聚合对账、联系人/默认货主/停用/同名约束、复用完整 test/E2E/构建证据、P2 go（有条件）与 F1–F6 |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |

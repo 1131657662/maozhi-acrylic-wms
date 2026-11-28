@@ -1,5 +1,16 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 多货主 P1-5 回归收口（2026-11-29，pass；F1/F2 转后续批次，F3/F4 非阻塞）
+
+2026-11-29，P1-5 由设计收口批独立成员（reviewer）**只读**执行：核对 master `b29d333`（验证时 HEAD `17c4527`，其间提交均 docs-only、`apps/packages/scripts/tests` 差 0），完成 033 应用与 checksum、四表 owner 空值/孤儿、按货主分区的聚合对账、031↔033 逐仓逐品比对、联系人/默认货主/停用/同名约束与零「供应商」核对；复用 P1-3 完整 test **717/717**、主 E2E **372/372**、目录 E2E **20/20**、build exit 0 与迁移演练 PASS。**结论：pass，无阻塞项；P2 go = 有条件（F1 须在 P2-1/034 前修，F2 须在 P3-1 前修）**，见 [P1_5_REGRESSION.md](P1_5_REGRESSION.md) §8。下表 F1–F4 均为非阻塞；同记录 §8.1 的 F5/F6 为信息项（名称快照语义正确、`maozhi_dev_sample` 仍 031 属既定），此处不重复。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P1-5-1 | medium | **F1**：`scripts/verify-owner-base.ts` 失败分类过时——`defaultOwners` 期望 1 却按「≠0 即失败」判定；`legacyNull` 在 032 后新建货主时必然 >0（预览克隆 `S0002` 建于 032 之后）也被判失败；且硬编码 `.local/mysql/dev.json`（031 库），直跑 `npx tsx scripts/verify-owner-base.ts` 报 `Table 'maozhi_dev_sample.master_owners' doesn't exist` 并 exit 1；把同一检查集指向 033 克隆得 `failures=[[defaultOwners,1],[legacyNull,1]]`、exit 1 | **P2-1/迁移 034 前必须修或参数化**（同时写入 `IMPLEMENTATION_PLAN` P2-1 前置与 P2 开工门禁④）：改期望值表（`newOwnerColumns=5`、`defaultOwners=1`、`outboundOwnerNullable=0` 等）、`legacyNull` 降为信息项或按迁移时点核对、库名参数化并在验收记录写明库名。**本批只登记，不改脚本**（不写代码）；性质是验收工具误导，不是数据缺陷 |
+| AF-P1-5-2 | low | **F2**：`scripts/sql/verify-inventory-posting.sql` 的窗口函数按 `(warehouse_code, product_code)` 分区、**未含 `owner_code`**；该 SQL 被 `tests/e2e/inventory-posting.spec.ts` 直接执行并断言 `balanced=1`。P1-3 起同仓同商品可有两个货主，会跨货主串行产生 `chain_breaks>0` 的**假失败**（当前所有库只有默认货主数据，372/372 未暴露） | **P3-1 前必须修（硬门禁，已写入 `IMPLEMENTATION_PLAN` P3 前置与 P3-1 行）**：把 `PARTITION BY` 加 `owner_code`（或改测试口径）；P1-5 已用 owner 版 SQL 得到 0 不平衡（`P1_5_REGRESSION.md` §5.1-1/§8.1 F2）。本批只登记，不改 SQL/测试 |
+| AF-P1-5-3 | low | **F3**：本地 3307 实例残留 **1226 个 `maozhi_*` 库**：`dev` 1、`dev_sample` 1、`preview` 1、`test_*` 217、`restore_*` 1004、`heat/theme` 2；其中 **56 个已应用 033**（按 `maozhi_` 前缀的 `dev` / `dev_sample` / `preview` / `test_*` / `restore_*` 枚举） | **非阻塞、后续处理**：不影响 P1-5 结论，但（a）「033 已应用」必须按库声明、不能笼统说「已迁移」，（b）实例资源占用与误连风险。清理属破坏性操作，须用户确认后另做；本批未删任何库 |
+| AF-P1-5-4 | low（证据边界） | **F4**：本地**没有任何非默认货主的单据/库存/流水持久数据**（56 个已应用 033 的库含预览克隆，`outbound/inbound/stock` 非默认货主计数均为 0）；「全货主合计 = 各货主之和」「多货主出库/盘点」「同名双货主」只有单测/E2E 证据（`owner-p1-3.test.ts`、`stocktake-owner-guard.test.ts`、`owner-filter.test.ts`、E2E `owner-filter.spec.ts`），无持久化数据证据；同名货主结构上允许（`name` 无唯一约束）但无专项用例 | **非阻塞、后续**：不得据此宣称「多货主数据已验收」；P2 期间库存零变化的前提下不构成阻塞；若需演示多货主数据，须另立受控造数/应用决定（备份 + 指纹 + 用户确认），不得静默写开发样本库（同 `P1_5_REGRESSION.md` §8.1 F4/§8.3 条件 D） |
+
 ### 多货主 P1-3 验收收口（已合并 master；merge `580ee89`；代码 HEAD `6c509d9`、收口提交 `20c6433`；评审 pass）
 
 2026-11-28，P1-3 在分支 `codex/multi-owner-p1-3`（起点 `master@f74f3e7`）按固定顺序完成 G1 盘点歧义守卫 → 放开 G0 → 迁移 `033_outbound_owner_required`，并补 G4 停用守卫测试、货主页签剩余列与 F4 空态；实现提交 `763d5ee`/`4f597f7`/`3971379`/`1b32dff`/`77355b2`，修复提交 `6c509d9`，收口提交 `20c6433`，验收记录见 [P1_3_ACCEPTANCE.md](P1_3_ACCEPTANCE.md)。t2 独立验证全部交付项通过并提 O1/O2（非阻塞）；t3 评审并入 T3-1/T3-2（=O1/O2）与 T3-3；t5 修复并补 API 用例；t6 复核 **pass**；t7 最终评审 **pass**（T3-1/T3-2/T3-3 关闭，提非阻塞 T7-1）；t4 收口关闭 T7-1 并补全量 test/build/E2E 记录；t8 最终复核 **pass**（提非阻塞 T8-1：三处文档 HEAD 引用滞后）；**已按用户授权以 `--no-ff` 合并 master（merge `580ee89`，代码 HEAD `6c509d9` + 收口提交 `20c6433`），origin/master 同步 `580ee89`**；合并后 t9 收尾关闭 T8-1。**O1/O2/T3-3/T7-1/T8-1 均已关闭，无遗留阻塞项。**
