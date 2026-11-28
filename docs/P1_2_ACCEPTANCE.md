@@ -1,8 +1,8 @@
 # P1-2 货主过滤实现验收记录（P1_2_ACCEPTANCE）
 
-> 状态：**实现、独立验证（t2）、评审（t3/t6）与收口（t4）均已完成；分支未合并 master**。
-> 分支 `codex/multi-owner-p1-2`；起点 `master@d4906e9`（`merge: multi owner P1-1 closeout`）。
-> 实现提交：`5f5b9d1`（契约/API）、`160afda`（Web）、`a0837c7`（E2E）、`962c643`（出库详情货主）、`18c6d61`（F1/F2/F3/F5/F7 修复）；t4 收口文档为本次提交。
+> 状态：**实现、独立验证（t2）、评审（t3/t6/t7）与收口（t4）均已完成；已合并 master（merge `f860510`，origin/master 同步 `f860510`）**。
+> 实现分支 `codex/multi-owner-p1-2`；起点 `master@d4906e9`（`merge: multi owner P1-1 closeout`）；已按用户授权以 `--no-ff` 合并 master（merge `f860510`，代码 HEAD `5226d0d`）。
+> 实现提交：`5f5b9d1`（契约/API）、`160afda`（Web）、`a0837c7`（E2E）、`962c643`（出库详情货主）、`18c6d61`（F1/F2/F3/F5/F7 修复）、`5226d0d`（t4 验收收口 + app-header test-only）；合并后文档收尾在 `codex/multi-owner-p1-2-closeout`（仅 docs/.dsh）。
 > 规格：[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §6/§14、[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)、[DECISION_LOG.md](DECISION_LOG.md)「六项界面/目录决定」（Q1/Q2/Q5/Q6/Q11）；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` 为准。
 
 ## 1. 本批理解（开工前结论）
@@ -93,7 +93,8 @@
 | t2 独立验证 | 核心通过，提 F1–F5 | F1 看板未知编码通用错误；F2 流水无清除动作；F3 库存缺货主列；F4 `inactiveEmpty` 未用；F5 spec 覆盖表述高于实际 |
 | t3 评审 | `needs_revision`，新增 **F7（high）** | 报表四页点「查询/重置」清空 owner，列表/合计/导出/下钻回退全部货主 |
 | t5 修复 | 完成并提交 `18c6d61` | F1/F2/F3/F5/F7 关闭；F6（sourceDiagnostics owner 作用域）登记 P5；F4 未在本任务范围 |
-| t6 复核 | `verdict=pass` | F1/F2/F3/F5/F7 逐项通过；仅 apps/web + tests/e2e，API/契约/迁移零 diff；未合并 master |
+| t6 复核 | `verdict=pass` | F1/F2/F3/F5/F7 逐项通过；仅 apps/web + tests/e2e，API/契约/迁移零 diff；复核基准 `18c6d61` |
+| t7 最终复核 | `verdict=pass` | 复核 `5226d0d` 当前字节；产品代码与 `18c6d61` 一致，`18c6d61..5226d0d` 仅 docs/.dsh 与 app-header test-only；可进入合并 |
 
 - **F1**：看板未知 owner 显示「未识别的货主筛选」+「清除货主筛选」，清除后恢复看板。
 - **F2**：库存流水未知 owner 专用提示 + 清除，保留仓库/商品/分页。
@@ -110,11 +111,12 @@
 - **库存行身份**：`stock` 列表当前以 `(warehouse, product)` 作为前端行键/待发与库龄投影键；P1-2 的 G0 保证同仓同品至多一个货主，故多货主同名行显示依赖 G0。P3 引入双层库存与 owner 维度行键时一并重构。
 - **audit**：P1 不加货主过滤（Q3）；如后续需要按 owner 溯源，需另立批并补读模型。
 - **F4**：停用且无历史货主的专属空态文案未启用。
-- **开发样本库**：`maozhi_dev_sample` 未应用本批（本批无迁移、未写入）；常驻预览 4311/5174 仍为旧构建快照（fixed-preview 启动时复制 dist），未重启；需用户确认后再切到本分支构建。
+- **开发样本库**：`maozhi_dev_sample` 未应用本批（本批无迁移、未写入）；常驻预览 4311/5174 仍为旧构建快照（fixed-preview 启动时复制 dist），未重启；合并后如需预览请用户确认后切到 `master@f860510` 重新构建。
 - **完整 E2E 之外的设备/生产**：实体 PDA、微信真机与生产验收未做，不以本记录替代。
 
 ## 8. 批次映射与合并状态
 
 - 本批按派发合同命名为 **P1-2**，交付 `P1_2_OWNER_FILTER_SPEC` §2 的页面过滤与 §12 的契约消费；计划表 `IMPLEMENTATION_PLAN` 中的 P1-3/P1-4 阶段编号与剩余项不变（P1-3 未做、P1-4 的盘点/按层部分未做）。
-- 分支 `codex/multi-owner-p1-2` **未合并 master**；`master` 仍为 `d4906e9`，merge-base 同为 `d4906e9`。合并与推送须用户确认后由队长执行。
+- **已合并 master**：merge `f860510`（代码 HEAD `5226d0d` + 验收文档/测试），`origin/master` 同步 `f860510`；合并与推送按用户授权执行，本记录不表示生产验收。
+- 合并后文档/知识库收尾在分支 `codex/multi-owner-p1-2-closeout`（只改 `docs/`、`.dsh/`），不写产品代码、不再次合并 master。
 - 本记录与 `P1_1_ACCEPTANCE.md` 分开：P1-1 记录迁移 032 与货主底座；本批不新增迁移，最高仍 032。
