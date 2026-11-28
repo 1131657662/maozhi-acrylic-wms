@@ -3,6 +3,7 @@ import { inventoryScopeFields, validInventoryScope } from './inventory-scope.ts'
 import { WEB_LIST_DEFAULT_PAGE_SIZE, WEB_LIST_PAGE_SIZES } from './list-display.ts';
 import { inboundBillTypeSchema, outboundBillTypeSchema } from './document-types.ts';
 import { reportDimensionFields } from './report-interactions.ts';
+import { ownerFilterFields } from './owner-filter.ts';
 
 export const webListKindSchema = z.enum(['inbound', 'outbound', 'stock', 'audit']);
 export type WebListKind = z.infer<typeof webListKindSchema>;
@@ -43,8 +44,8 @@ export const webInboundQuerySchema = z
     ...dates,
     ...status,
     ...productReverse,
+    ...ownerFilterFields,
     keyword: text,
-    owner: text,
     supplier: text,
     deliveryNo: text,
     vehicleNo: text,
@@ -74,8 +75,10 @@ export const webOutboundQuerySchema = z
     ...status,
     ...productReverse,
     billType: outboundBillTypeSchema.optional(),
+    ...ownerFilterFields,
     keyword: text,
     customer: text,
+    quickStatus: z.enum(['open', 'partially_shipped', 'confirmed', 'short_closed', 'voided', 'cancelled']).optional(),
     createdBy: text,
     warehouse: text,
     vehicle: text,
@@ -100,6 +103,7 @@ export const webStockQuerySchema = z
     ...paging,
     ...inventoryScopeFields,
     ...reportDimensionFields,
+    ...ownerFilterFields,
     product: text,
     warehouse: text,
     sortBy: z.enum(['warehouseCode', 'productCode', 'productName', 'packages', 'weightGrams']).default('warehouseCode'),

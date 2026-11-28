@@ -3,6 +3,7 @@ import type { Database } from '../../db/mysql.ts';
 import { historicalPostedLocal, ledgerFields, ledgerFrom, validReportTime } from '../reports/sql.ts';
 import { normalizeEvent } from '../reports/normalize.ts';
 import { snapshotLocalTime, type ReportSnapshot } from '../reports/snapshot.ts';
+import { ownerScopeCte, type OwnerScope } from '../master-data/owner-filter.ts';
 
 const compactable = `s.source_id IS NOT NULL AND s.operation_id IS NULL AND s.correction_id IS NULL
   AND (s.source_order_no IS NULL OR s.source_order_no='') AND s.inbound_receipt_id IS NULL AND s.order_id IS NULL`;
@@ -12,17 +13,19 @@ const linkedFields = ledgerFields.replace(/,\s*c\.original_operation_id AS origi
 
 // Reduce additive history before joining. FIFO and balance-chain evidence stay in the report projection.
 // MySQL's unbounded LIMIT prevents condition pushdown from re-parsing each raw JSON timestamp for validation.
-const source = `WITH history AS (
+const source = (scope: OwnerScope) => `WITH owner_scope AS (${ownerScopeCte(scope).sql}), history AS (
   SELECT CAST(${historicalPostedLocal} AS CHAR(32)) COLLATE utf8mb4_0900_bin AS reportLocalTime,
     s.product_code AS productCode,s.source_business_type,MIN(s.id) AS id,
     SUM(s.packages_delta) AS packages_delta,SUM(s.tonnes_delta) AS tonnes_delta
   FROM stock_journal s
   WHERE s.source_del_flag=0 AND s.id<=? AND (${compactable})
+    AND s.owner_code IN (SELECT code FROM owner_scope)
   GROUP BY reportLocalTime,s.product_code,s.source_business_type
   LIMIT 18446744073709551615
 ), linked AS (
   SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${linkedFields} ${ledgerFrom}
   WHERE s.source_del_flag=0 AND s.id<=? AND NOT (${compactable})
+    AND s.owner_code IN (SELECT code FROM owner_scope)
 ), movements AS (
   SELECT id,reportLocalTime,productCode,NULL AS documentPartyCode,NULL AS documentId,
     NULL AS businessDay,NULL AS operation_type,source_business_type,'historical' AS source_id,
@@ -53,9 +56,15 @@ const source = `WITH history AS (
   WHERE (posted IS NULL OR posted<=?)
 )`;
 
-export async function movementGroups(db: Database, query: AnalysisQuery, snapshot: ReportSnapshot) {
+export async function movementGroups(
+  db: Database,
+  query: AnalysisQuery,
+  snapshot: ReportSnapshot,
+  scope: OwnerScope = null,
+) {
+  const owner = ownerScopeCte(scope);
   const rows = await db.all(
-    `${source}, grouped AS (
+    `${source(scope)}, grouped AS (
     SELECT MIN(id) AS id,CONCAT(day,' 00:00:00') AS reportLocalTime,productCode,documentPartyCode,
       operation_type,source_business_type,IF(source_id IS NULL,NULL,'historical') AS source_id,
       IF(correctionInboundId IS NULL,NULL,'inbound') AS correctionInboundId,
@@ -69,6 +78,7 @@ export async function movementGroups(db: Database, query: AnalysisQuery, snapsho
       (SELECT (SELECT value FROM app_meta WHERE meta_key='go_live_date') AS configuredDate) meta
       LEFT JOIN grouped ON TRUE`,
     [
+      ...owner.values,
       snapshot.watermarks.journalMaxId,
       snapshot.watermarks.journalMaxId,
       snapshot.watermarks.asOf.replace('T', ' ').replace('Z', ''),

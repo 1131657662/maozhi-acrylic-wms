@@ -12,6 +12,7 @@ export function validReportTime(time: string): string {
 export const validPosted = validReportTime(postedLocal);
 export const balanceFields = `s.id,s.warehouse_code AS warehouseCode,w.name AS warehouseName,
   s.product_code AS productCode,p.name AS productName,p.source_model AS productModel,
+  s.owner_code AS ownerCode,COALESCE(ow.name,'历史未记录') AS ownerName,
   s.source_id,s.source_del_flag,s.source_business_type,s.source_row_json,
   s.packages_delta,s.tonnes_delta,s.packages_before,s.packages_after,s.tonnes_before,s.tonnes_after,
   s.operation_id,o.operation_type,o.reason,o.actor,c.original_operation_id AS originalOperationId,
@@ -32,6 +33,7 @@ export const ledgerFields = `${balanceFields},
 export const balanceFrom = `FROM stock_journal s
   JOIN master_products p ON p.code=s.product_code AND p.inventory_eligible=1
   LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
+  LEFT JOIN master_owners ow ON ow.code=s.owner_code
   LEFT JOIN inventory_operations o ON o.id=s.operation_id
   LEFT JOIN document_corrections sc ON sc.id=s.correction_id
   LEFT JOIN document_closures c ON c.compensation_operation_id=o.id
@@ -53,11 +55,20 @@ export const ledgerFrom = `${balanceFrom}
   LEFT JOIN outbound_orders hb ON hb.order_no=s.source_order_no AND s.source_id IS NOT NULL AND s.source_business_type='outbound'
   LEFT JOIN master_owners su ON su.code=COALESCE(i.owner_code,hi.owner_code)`;
 export function dimensionFilter(
-  query: Pick<ReportQuery, 'warehouse' | 'product' | 'warehouseCodes' | 'productCode'> & { source?: string },
+  query: Pick<ReportQuery, 'warehouse' | 'product' | 'warehouseCodes' | 'productCode' | 'owner'> & {
+    source?: string;
+  },
 ) {
   const clauses: string[] = [],
     values: string[] = [];
   if (query.source === 'erp-product') clauses.push("p.source_kind='erp-product'");
+  // P1_2 §3: no owner filter means every enabled owner; explicit historical codes (including inactive) always query.
+  if (query.owner?.length) {
+    clauses.push(`s.owner_code IN (${query.owner.map(() => '?').join(',')})`);
+    values.push(...query.owner);
+  } else {
+    clauses.push('s.owner_code IN (SELECT code FROM master_owners WHERE active=1)');
+  }
   const warehouses = reportSelections(query.warehouseCodes);
   if (warehouses.length) {
     clauses.push(`s.warehouse_code IN (${warehouses.map(() => '?').join(',')})`);

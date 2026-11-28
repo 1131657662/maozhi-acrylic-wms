@@ -2,6 +2,8 @@ import { Space, Tag } from 'antd';
 import { filterText as text, filterValue } from './filter-text';
 import type { ListState } from './use-list-state';
 import type { ListParams } from '../../features/web-lists/keys';
+import { useOwnerDirectory } from '../owner-filter/owner-select';
+import { ownerCodes, ownerLabel } from '../owner-filter/owner-state';
 
 export type DocumentKind = 'inbound' | 'outbound';
 const day = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
@@ -35,6 +37,7 @@ export function conditions(params: ListParams, kind: DocumentKind) {
     : [
         'keyword',
         'customer',
+        'owner',
         'vehicle',
         'billType',
         'status',
@@ -63,6 +66,7 @@ export function conditions(params: ListParams, kind: DocumentKind) {
 }
 
 export function DocumentConditions({ state, kind }: { state: ListState; kind: DocumentKind }) {
+  const { byCode } = useOwnerDirectory();
   const items = conditions(state.params, kind);
   if (!items.length) return null;
   return (
@@ -77,7 +81,7 @@ export function DocumentConditions({ state, kind }: { state: ListState; kind: Do
             state.searchFor(next);
           }}
         >
-          {label}：{value}
+          {`${label}：${keys[0] === 'owner' ? ownerLabel(ownerCodes({ owner: state.params.owner }), byCode) : value}`}
         </Tag>
       ))}
     </Space>

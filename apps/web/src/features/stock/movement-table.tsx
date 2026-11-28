@@ -31,6 +31,7 @@ export function MovementTable(props: {
         { title: copy.type, render: (_, row) => <JournalTypeTag type={row.type} /> },
         ...(!props.compact
           ? [
+              { title: copy.owner, render: (_: unknown, row: StockMovement) => row.ownerName },
               { title: copy.product, render: (_: unknown, row: StockMovement) => row.productName ?? row.productCode },
               {
                 title: copy.warehouse,

@@ -2,14 +2,7 @@ import { z } from 'zod';
 import { hasGeneratedMasterCode } from './numbering-policy.ts';
 
 // `suppliers` remains a deprecated alias of `owners` for one compatibility stage (P1_2).
-export const masterCatalogSchema = z.enum([
-  'products',
-  'categories',
-  'warehouses',
-  'customers',
-  'owners',
-  'suppliers',
-]);
+export const masterCatalogSchema = z.enum(['products', 'categories', 'warehouses', 'customers', 'owners', 'suppliers']);
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 export const masterEditableFields = {
   model: optionalText(200),
@@ -41,6 +34,7 @@ export const masterListQuerySchema = z.strictObject({
   q: z.string().trim().max(200).optional(),
   status: z.enum(['all', 'active', 'inactive']).default('all'),
   scope: z.literal('inventory').optional(),
+  selectableForNewDocuments: z.literal('true').optional(),
 });
 export const masterPageSchema = z.object({
   items: masterItemsSchema,

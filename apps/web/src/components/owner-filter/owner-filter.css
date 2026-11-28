@@ -1,0 +1,66 @@
+.owner-filter-select {
+  width: 100%;
+}
+
+.owner-filter-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.owner-filter-option {
+  display: grid;
+  gap: var(--wms-space-4);
+  min-width: 0;
+}
+
+.owner-filter-option-title {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+
+.owner-filter-option-note {
+  display: block;
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+.owner-filter-option-ellipsis {
+  display: block;
+  font-size: var(--wms-font-size-auxiliary);
+  max-width: 100%;
+}
+
+.owner-filter-popup-footer {
+  border-top: thin solid var(--wms-color-border);
+  padding: var(--wms-space-8);
+}
+
+.owner-filter-retry {
+  border: 0;
+  background: none;
+  color: var(--wms-color-primary);
+  cursor: pointer;
+  padding: 0;
+}
+
+.owner-filter-load-error {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+
+.owner-filter-bar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+}
+
+.owner-filter-bar-field {
+  display: grid;
+  gap: var(--wms-space-4);
+  flex: 1 1 320px;
+  min-width: 0;
+}

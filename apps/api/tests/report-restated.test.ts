@@ -15,6 +15,7 @@ function assertConserved(rows: ReportBridgeRow[]): void {
   );
 }
 test('B5d-2 default posted fields equal the pre-change 3348e30 baseline', async () => {
+  // P1-2 adds the owner name to detail rows and renames the synthetic default owner; every other field stays frozen.
   const f = await restatedFixture();
   try {
     const baseline = JSON.parse(readFileSync(new URL('./posted-report-baseline.json', import.meta.url), 'utf8'));

@@ -1,4 +1,10 @@
-import { webStockListSchema, reportSelections, type WebStockQuery, type WebStockRow } from '@wms/contracts';
+import {
+  webStockListSchema,
+  reportSelections,
+  SNAPSHOT_MISSING_TEXT,
+  type WebStockQuery,
+  type WebStockRow,
+} from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { hash } from '../../shared/hash.ts';
 import { isoDate } from '../../db/dates.ts';
@@ -7,8 +13,10 @@ import { pendingStock } from '../stock/pending.ts';
 import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock } from '../stock/aging.ts';
 import { aggregateGrams, pageResult, readPage, textFilter, type ListReadQuery, type Predicate } from './query.ts';
+import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 
 const fields = `s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
+  s.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   s.product_code AS productCode,p.name AS productName,p.source_kind AS sourceKind,s.packages,s.weight_tonnes,s.source_row_json`;
 const sortColumns = {
   warehouseCode: 's.warehouse_code',
@@ -17,15 +25,17 @@ const sortColumns = {
   packages: 's.packages',
   weightGrams: 's.weight_tonnes',
 };
-export function stockPredicate(query: Omit<WebStockQuery, 'pageSize'> & { pageSize: number }) {
+export function stockPredicate(query: Omit<WebStockQuery, 'pageSize'> & { pageSize: number }, owners: OwnerScope) {
   const parts = {
     sql: `FROM stock s JOIN master_products p ON p.code=s.product_code
     LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
+    LEFT JOIN master_owners o ON o.code=s.owner_code
     WHERE s.source_del_flag=0 AND p.inventory_eligible=1${query.source ? " AND p.source_kind='erp-product'" : ''}`,
     values: [] as string[],
   };
   textFilter(parts, ['s.product_code', 'p.name'], query.product);
   textFilter(parts, ['s.warehouse_code', 'w.name'], query.warehouse);
+  ownerScopeFilter(parts, 's.owner_code', owners);
   const warehouses = reportSelections(query.warehouseCodes);
   if (warehouses.length) {
     parts.sql += ` AND s.warehouse_code IN (${warehouses.map(() => '?').join(',')})`;
@@ -40,7 +50,8 @@ export function stockPredicate(query: Omit<WebStockQuery, 'pageSize'> & { pageSi
 export async function listWebStock(db: Database, query: ListReadQuery<WebStockQuery>) {
   if (!query.exportSnapshot) await reportUnclassifiedStock(db);
   return db.transaction(async (tx) => {
-    const predicate = stockPredicate(query);
+    const owners = await resolveOwnerScope(tx, query.owner);
+    const predicate = stockPredicate(query, owners);
     const orderedIndex =
       query.exportKeyset &&
       (query.sortBy === 'productCode' ? 'stock_product_fk' : query.sortBy === 'warehouseCode' ? 'PRIMARY' : undefined);

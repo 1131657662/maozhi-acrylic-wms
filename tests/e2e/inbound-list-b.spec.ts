@@ -10,6 +10,7 @@ import { executeLifecycle } from '../../apps/api/src/features/document-lifecycle
 import { verifyPaint } from './inbound-row-colors';
 import { checkFrozenColumns } from './inbound-fixed-columns';
 import { showInboundTransport } from './inbound-toolbar-helpers';
+import { chooseOwner } from './owner-filter-helpers';
 
 const states = ['pending', 'confirmed', 'reversed', 'voided'] as const;
 const postingLabels = {
@@ -239,7 +240,7 @@ for (const width of [1440, 1280])
     });
     await row.getByRole('checkbox').uncheck();
     await page.screenshot({ path: `.local/evidence/inbound-list-b/list-${width}.png`, animations: 'disabled' });
-    await quick.getByRole('textbox', { name: '货主' }).fill('DEMO-SUPPLIER');
+    await chooseOwner(page, quick);
     await page.getByRole('button', { name: /^筛选 / }).click();
     const drawer = page.getByRole('dialog', { name: '高级筛选' });
     await expect(drawer.locator('label[title]:visible')).toHaveText([

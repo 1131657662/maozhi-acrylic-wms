@@ -20,7 +20,7 @@ export function clearAnalysisCache(db: Database): void {
 }
 
 function key(query: AnalysisQuery): string {
-  return JSON.stringify([query.fromDay, query.toDay, query.basis]);
+  return JSON.stringify([query.fromDay, query.toDay, query.basis, query.owner ?? []]);
 }
 
 export async function analysis(db: Database, query: AnalysisQuery): Promise<Analysis> {

@@ -1,6 +1,7 @@
 import { stockMovementPageSchema, type StockMovementQuery } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { movementFields, movementFrom, movementItem } from './movement-row.ts';
+import { ownerScopeFilter, resolveOwnerScope } from '../master-data/owner-filter.ts';
 
 export async function readStockMovements(db: Database, query: StockMovementQuery) {
   const filters = ['j.source_del_flag=0'];
@@ -16,14 +17,18 @@ export async function readStockMovements(db: Database, query: StockMovementQuery
   }
   const where = `WHERE ${filters.join(' AND ')}`;
   return db.readSnapshot(async (tx) => {
-    const total = await tx.get(`SELECT COUNT(*) AS total ${movementFrom} ${where}`, values);
+    const ownerScope = await resolveOwnerScope(tx, query.owner);
+    const ownerParts = { sql: where, values };
+    ownerScopeFilter(ownerParts, 'j.owner_code', ownerScope);
+    const scopedWhere = ownerParts.sql;
+    const total = await tx.get(`SELECT COUNT(*) AS total ${movementFrom} ${scopedWhere}`, ownerParts.values);
     const rows = await tx.all(
-      `SELECT ${movementFields},o.operation_type,o.reason,
+      `SELECT ${movementFields},o.operation_type,o.reason,ow.name AS owner_name,
       p.name AS product_name,w.name AS warehouse_name ${movementFrom}
       LEFT JOIN inventory_operations o ON o.id=j.operation_id
       LEFT JOIN master_warehouses w ON w.code=j.warehouse_code
-      ${where} ORDER BY j.id DESC LIMIT ? OFFSET ?`,
-      [...values, query.pageSize, (query.page - 1) * query.pageSize],
+      ${scopedWhere} ORDER BY j.id DESC LIMIT ? OFFSET ?`,
+      [...ownerParts.values, query.pageSize, (query.page - 1) * query.pageSize],
     );
     return stockMovementPageSchema.parse({
       items: rows.map(movementItem),

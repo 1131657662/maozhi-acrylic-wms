@@ -11,6 +11,7 @@ const carried = [
   'movements',
   'types',
   'basis',
+  'owner',
 ] as const;
 export const reportContextKeys = ['drilldown'] as const;
 export function reportDrilldown(path: string, params: ListParams, patch: ListParams = {}): string {

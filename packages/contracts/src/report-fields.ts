@@ -84,6 +84,7 @@ export const reportFields: Record<ReportKind, ListField[]> = {
   'report-details': [
     date('postedAt', '入账时间（上海）'),
     text('orderNo', '原单号'),
+    text('ownerName', '货主'),
     ...dimensions,
     text('operationLabel', '操作'),
     text('directionLabel', '方向'),
@@ -148,6 +149,7 @@ const visible: Record<ReportKind, string[]> = {
   'report-details': [
     'postedAt',
     'orderNo',
+    'ownerName',
     'warehouseName',
     'productName',
     'operationLabel',

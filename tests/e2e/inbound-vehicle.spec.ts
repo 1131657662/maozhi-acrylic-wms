@@ -111,14 +111,14 @@ test('工作台车号单据链接进入实际入库详情', async ({ page }) => 
   const plate = `A${randomUUID().slice(0, 8)}`;
   await page.goto('/inbound/new');
   for (const [label, code] of [
-    ['货主', '合成供应商'],
+    ['货主', '合成货主'],
     ['仓库', 'DEMO-WH'],
     ['商品', 'ACR-032'],
   ] as const) {
     await page.getByLabel(label, { exact: true }).fill(code);
     await page
       .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: label === '货主' ? '合成供应商' : code })
+      .filter({ hasText: label === '货主' ? '合成货主' : code })
       .first()
       .click();
   }

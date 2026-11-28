@@ -20,7 +20,7 @@ test('B6a 新单冻结名称型号，历史缺失在详情列表XLSX均历史未
     const detail = await getInbound(c.db, doc.id),
       query = webInboundQuerySchema.parse({ keyword: doc.receiptNo });
     const list = await listWebInbound(c.db, query);
-    assert.equal(detail.ownerName, '合成供应商');
+    assert.equal(detail.ownerName, '合成货主');
     assert.equal(detail.lines[0]!.productModel, '旧型号');
     assert.deepEqual(list.items[0]!.products, ['腈纶原料 · 合成样本']);
     assert.deepEqual(list.items[0]!.productModels, ['旧型号']);

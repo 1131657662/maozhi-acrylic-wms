@@ -17,19 +17,19 @@ for (const kind of ['inbound', 'outbound'])
         ...(kind === 'inbound'
           ? {
               vehicleNo: 'LF',
-              owner: '合成供应商',
+              owner: 'DEMO-SUPPLIER',
               deliveryNo: 'LF-DN',
               postingState: 'pending',
               billType: 'purchase',
             }
-          : { vehicle: '合成车', customer: '合成客户' }),
+          : { vehicle: '合成车', customer: '合成客户', owner: 'DEMO-SUPPLIER' }),
       });
       await page.goto('/' + kind + '?' + params);
       const bar = page.getByTestId('list-filters');
       const trigger = bar.getByRole('button', { name: /筛选/ });
       const tags = page.getByRole('group', { name: '已用筛选条件' }).locator('.ant-tag');
-      await expect(trigger).toHaveText('筛选 ' + (kind === 'inbound' ? 11 : 8));
-      await expect(tags).toHaveCount(kind === 'inbound' ? 11 : 8);
+      await expect(trigger).toHaveText('筛选 ' + (kind === 'inbound' ? 11 : 9));
+      await expect(tags).toHaveCount(kind === 'inbound' ? 11 : 9);
       const metrics = await bar.evaluate((node) => {
         const fields = [...node.querySelectorAll('.document-toolbar-conditions > .ant-form-item')].map((el) =>
           el.getBoundingClientRect(),

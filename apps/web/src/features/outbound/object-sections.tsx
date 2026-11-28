@@ -29,6 +29,7 @@ export function OrderOperations({ order, readOnly }: Props) {
 }
 export function OrderLookups({ order, readOnly }: Props) {
   const fields = [
+    [t.owner, order.ownerName ?? '历史未记录'],
     [t.customer, order.customerName],
     [t.warehouse, order.warehouseName],
     [t.plate, order.vehicleNo],

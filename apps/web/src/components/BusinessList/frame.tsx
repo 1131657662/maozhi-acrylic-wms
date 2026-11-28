@@ -86,6 +86,7 @@ function customLayoutProps<Row>(props: Props<Row>, action: ReactNode): BusinessL
       action
     ),
     filters: props.filters,
+    ownerBar: config.ownerBar,
     beforeResults: props.beforeResults,
     chart: config.chart,
     results: props.results,

@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 export async function fillReceipt(page: Page) {
   await page.goto('/inbound/new');
   await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
-  await masterOption(page, '合成供应商').click();
+  await masterOption(page, '合成货主').click();
   await page.getByLabel('仓库', { exact: true }).fill('DEMO-WH');
   await masterOption(page, '合成仓库', 'DEMO-WH').click();
   await page.getByLabel('商品', { exact: true }).fill('ACR-032');

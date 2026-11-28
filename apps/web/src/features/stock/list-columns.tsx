@@ -19,6 +19,12 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void): ProColum
       hideInSetting: true,
     },
     {
+      title: '货主',
+      dataIndex: 'ownerName',
+      width: 140,
+      ellipsis: { showTitle: false },
+    },
+    {
       title: '库存包数',
       dataIndex: 'packages',
       width: 120,

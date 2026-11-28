@@ -62,6 +62,7 @@ function JournalTable({ rows, loading }: { rows?: SourceJournalRow[]; loading: b
         columns={[
           { title: '类型', width: 180, render: (_, row) => <JournalTypeTag type={row.type} /> },
           { title: '仓库', dataIndex: 'warehouseCode' },
+          { title: '货主', dataIndex: 'ownerName' },
           { title: '商品', dataIndex: 'productCode' },
           {
             title: '包数变化',

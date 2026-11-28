@@ -74,6 +74,8 @@ test('mix 壳：唯一官方 header 含 Logo、无自定义顶栏、滚动吸顶
   await expect(page.getByRole('link', { name: '茂智腈纶仓' })).toBeVisible();
   await expect(bar.getByRole('link', { name: /消息中心/ })).toBeVisible();
   await expect(bar.locator('button[aria-haspopup="menu"]')).toBeVisible();
+  // Scrolling needs real list content; waiting for the first row avoids measuring the loading skeleton (P1-2 t4).
+  await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]').first()).toBeVisible();
   const before = (await bar.boundingBox())!;
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(200);

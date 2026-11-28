@@ -26,6 +26,8 @@ export function filterValues(params: ListParams): Record<string, unknown> {
   const fields = Object.fromEntries(names.map((name) => [name, params[name]]));
   return {
     ...fields,
+    // Owner multi-select binds to an array while the URL keeps one comma-separated value.
+    owner: params.owner ? params.owner.split(',').filter(Boolean) : undefined,
     statusChoice: params.statusMissing
       ? 'null'
       : params.status !== undefined
@@ -39,11 +41,17 @@ export function filterValues(params: ListParams): Record<string, unknown> {
 }
 export function toParams(values: Record<string, unknown>): ListParams {
   const { dateRange, statusChoice, ...fields } = values;
-  const result: ListParams = Object.fromEntries(
-    Object.entries(fields)
-      .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== '')
-      .map(([key, value]) => [key, value.trim()]),
-  );
+  const result: ListParams = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value === 'string' && value.trim() !== '') result[key] = value.trim();
+    else if (Array.isArray(value)) {
+      const joined = value
+        .filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+        .map((entry) => entry.trim())
+        .join(',');
+      if (joined) result[key] = joined;
+    }
+  }
   if (Array.isArray(dateRange)) {
     if (dateRange[0]) result.from = `${dateRange[0]}T00:00:00+08:00`;
     if (dateRange[1]) result.to = `${dateRange[1]}T23:59:59.999+08:00`;
@@ -66,7 +74,15 @@ export function toParams(values: Record<string, unknown>): ListParams {
   else if (typeof statusChoice === 'string') result.status = String(JSON.parse(statusChoice));
   return result;
 }
-export function ListFilters({ state, children }: { state: ListState; children: ReactNode }) {
+export function ListFilters({
+  state,
+  children,
+  collapsed = true,
+}: {
+  state: ListState;
+  children: ReactNode;
+  collapsed?: boolean;
+}) {
   return (
     <>
       <QueryFilter<Record<string, unknown>>
@@ -74,7 +90,7 @@ export function ListFilters({ state, children }: { state: ListState; children: R
         initialValues={filterValues(state.params)}
         labelWidth="auto"
         span={{ xs: 24, sm: 12, md: 12, lg: 8, xl: 8, xxl: 6 }}
-        defaultCollapsed
+        defaultCollapsed={collapsed}
         onFinish={async (values) => {
           state.searchFor(toParams(values));
           return true;

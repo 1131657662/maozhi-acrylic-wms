@@ -10,6 +10,8 @@ export const movementCopy = {
   warehouse: '仓库',
   product: '商品',
   warehouseCode: '仓库编码',
+  owner: '货主',
+  allOwners: '全部货主',
   productCode: '商品编码',
   query: '查询',
   reset: '重置',

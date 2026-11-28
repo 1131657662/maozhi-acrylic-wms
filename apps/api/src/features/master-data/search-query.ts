@@ -11,6 +11,8 @@ export function masterListPredicate(catalog: MasterCatalog, query: MasterListQue
   const searchCatalog = catalog === 'suppliers' ? 'owners' : catalog;
   if (catalog === 'products') clauses.push("source_kind<>'sku-spec'");
   if (catalog === 'products' && query.scope === 'inventory') clauses.push('inventory_eligible=1');
+  // G0 (P1_1 §3.6/§7.9): new documents only accept the default owner until P1-3 opens G1.
+  if (searchCatalog === 'owners' && query.selectableForNewDocuments) clauses.push('is_default=1');
   const keyword = query.q ?? query.keyword;
   if (keyword) {
     const normalized = normalizeSearchText(keyword);

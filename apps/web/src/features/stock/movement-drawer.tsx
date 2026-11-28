@@ -17,7 +17,13 @@ export function MovementDrawer(props: {
   const { row } = props;
   const query = useQuery({
     ...movementKeys.page(
-      { warehouseCode: row.warehouseCode, productCode: row.productCode, page: 1, pageSize: STOCK_MOVEMENT_PAGE_SIZE },
+      {
+        warehouseCode: row.warehouseCode,
+        productCode: row.productCode,
+        owner: [row.ownerCode],
+        page: 1,
+        pageSize: STOCK_MOVEMENT_PAGE_SIZE,
+      },
       props.scope,
     ),
     enabled: props.open,
@@ -25,7 +31,11 @@ export function MovementDrawer(props: {
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const url = `/stock/journal?${new URLSearchParams({ warehouseCode: row.warehouseCode, productCode: row.productCode })}`;
+  const url = `/stock/journal?${new URLSearchParams({
+    warehouseCode: row.warehouseCode,
+    productCode: row.productCode,
+    owner: row.ownerCode,
+  })}`;
   return (
     <Drawer
       title={`${copy.title} · ${row.productName ?? row.productCode}`}

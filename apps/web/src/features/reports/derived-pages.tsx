@@ -10,6 +10,7 @@ import { Reconciliation } from './reconciliation';
 import { reportKeys } from './queries';
 import { LineChartOutlined, DatabaseOutlined } from '@ant-design/icons';
 import { ReportContextBar } from './context-bar';
+import { ReportOwnerBar } from './owner-bar';
 import { ReportShell } from './report-shell';
 import { ReportChartPanel } from './chart-panel';
 import { reportDisplayQuery } from './display-query';
@@ -37,6 +38,7 @@ export function ReportTurnover() {
         layout: ReportShell,
         exportInHeader: true,
         columns,
+        ownerBar: <ReportOwnerBar state={state} />,
         rowHref: (row) => rowDrilldown('report-turnover', state.params, row),
         chart: <ReportChartPanel kind="turnover" query={query} params={state.params} />,
         description:
@@ -89,6 +91,7 @@ export function ReportAging() {
         layout: ReportShell,
         exportInHeader: true,
         columns: reportColumns<ReportAgingRow>('report-aging', state.params),
+        ownerBar: <ReportOwnerBar state={state} />,
         rowHref: (row) => rowDrilldown('report-aging', state.params, row),
         chart: <ReportChartPanel kind="aging" query={query} params={state.params} />,
         description: '截至所选日期，按先进先出计算剩余库存的存放天数；分五档展示，无法确定存放天数的数量单独列示。',

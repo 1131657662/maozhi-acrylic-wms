@@ -20,7 +20,9 @@ export interface BusinessListConfig<Row> {
   designViewToolbar?: boolean;
   resultCardTitle?: ReactNode;
   layout?: BusinessListLayout;
+  filters?: ReactNode;
   chart?: ReactNode;
+  ownerBar?: ReactNode;
 }
 
 export interface ListTableLabels {

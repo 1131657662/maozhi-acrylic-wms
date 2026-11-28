@@ -14,7 +14,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
     const party = inbound ? '货主' : '客户';
     const partyCode = inbound ? 'DEMO-SUPPLIER' : 'DEMO-CUST-1';
     for (const [label, code, optionText] of [
-      [party, partyCode, inbound ? '合成供应商' : partyCode],
+      [party, partyCode, inbound ? '合成货主' : partyCode],
       ['仓库', 'DEMO-WH', 'DEMO-WH'],
       ['商品', 'ACR-032', 'ACR-032'],
     ]) {

@@ -2,9 +2,11 @@ import { DatePicker, Segmented, Select, Space, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSearchParams } from '@umijs/max';
 import type { AnalysisQuery } from '@wms/contracts';
-import { analysisQuerySchema } from '@wms/contracts';
+import { analysisQuerySchema, ownerFilterCopy } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { dashboardCopy as copy } from './dashboard-copy';
+import { OwnerSelect } from '../../components/owner-filter/owner-select';
+import { ownerCodes } from '../../components/owner-filter/owner-state';
 import {
   ANALYSIS_PRESETS,
   defaultAnalysisRange,
@@ -22,8 +24,8 @@ function readDates(search: URLSearchParams): [string, string] {
   return [search.get('fromDay') ?? defaults[0], search.get('toDay') ?? defaults[1]];
 }
 
-function validParams(fromDay: string, toDay: string, basis: string): AnalysisQuery | undefined {
-  const result = analysisQuerySchema.safeParse({ fromDay, toDay, basis });
+function validParams(fromDay: string, toDay: string, basis: string, owner?: string[]): AnalysisQuery | undefined {
+  const result = analysisQuerySchema.safeParse({ fromDay, toDay, basis, owner });
   return result.success && toDay <= shanghaiToday() ? result.data : undefined;
 }
 
@@ -57,8 +59,9 @@ function pickerDates(fromDay: string, toDay: string): [Dayjs, Dayjs] {
 
 export function useDashboardFilterState() {
   const state = useRangeControls(),
-    query = validParams(state.fromDay, state.toDay, state.basis);
-  return { ...state, query, invalidRange: !query };
+    owner = ownerCodes({ owner: state.search.get('owner') ?? undefined }),
+    query = validParams(state.fromDay, state.toDay, state.basis, owner);
+  return { ...state, owner, query, invalidRange: !query };
 }
 
 type FilterState = ReturnType<typeof useDashboardFilterState>;
@@ -120,11 +123,27 @@ function BasisField({ state }: { state: FilterState }) {
   );
 }
 
+function OwnerField({ state }: { state: FilterState }) {
+  function changeOwner(codes: string[]) {
+    const next = new URLSearchParams(state.search);
+    if (codes.length) next.set('owner', codes.join(','));
+    else next.delete('owner');
+    state.setSearch(next);
+  }
+  return (
+    <div style={{ display: 'grid', gap: spacing[4], flex: `1 1 ${spacing[24] * 10}px`, minWidth: 0 }}>
+      <Typography.Text type="secondary">{ownerFilterCopy.label}</Typography.Text>
+      <OwnerSelect value={state.owner} onChange={changeOwner} aria-label={ownerFilterCopy.label} />
+    </div>
+  );
+}
+
 function FilterControls({ state }: { state: FilterState }) {
   return (
     <Space wrap size={spacing[16]} align="end" style={{ width: '100%' }}>
       <PresetField state={state} />
       <DateRangeField state={state} />
+      <OwnerField state={state} />
       <BasisField state={state} />
     </Space>
   );

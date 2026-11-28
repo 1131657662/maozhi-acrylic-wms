@@ -14,6 +14,7 @@ import {
 } from './query.ts';
 import { inboundMatchedTotals } from './inbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
+import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 
 const fields = `r.id,r.receipt_no AS receiptNo,r.status,r.posting_state AS postingState,
   r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
@@ -35,32 +36,20 @@ const sortColumns = {
   weightGrams:
     '(SELECT COALESCE(SUM(sl.weight_tonnes),0) FROM inbound_lines sl WHERE sl.receipt_id=r.id AND sl.source_del_flag=0)',
 };
-export function inboundPredicate(query: Omit<WebInboundQuery, 'pageSize'> & { pageSize: number }) {
+export function inboundPredicate(query: Omit<WebInboundQuery, 'pageSize'> & { pageSize: number }, owners: OwnerScope) {
   const parts = {
-    sql: `FROM inbound_receipts r LEFT JOIN master_owners s ON s.code=r.owner_code
+    sql: `FROM inbound_receipts r
     LEFT JOIN master_warehouses w ON w.code=r.warehouse_code WHERE r.source_del_flag=0`,
     values: [] as (string | number)[],
   };
   textFilter(parts, ['r.receipt_no'], query.keyword);
   textFilter(parts, ['r.owner_code', 'r.owner_name_snapshot'], query.supplier);
-  const ownerCodes = (query.owner ?? '')
-    .split(',')
-    .map((code) => code.trim())
-    .filter(Boolean);
-  if (ownerCodes.length) {
-    // The P1_2 contract passes owner codes; the legacy page filter still types a name.
-    if (ownerCodes.every((code) => /^[A-Za-z0-9_-]+$/.test(code))) {
-      parts.sql += ` AND r.owner_code IN (${ownerCodes.map(() => '?').join(',')})`;
-      parts.values.push(...ownerCodes);
-    } else {
-      for (const value of ownerCodes) textFilter(parts, ['r.owner_code', 'r.owner_name_snapshot'], value);
-    }
-  } else {
-    // Empty owner filter resolves to every enabled owner (P1_2 §3).
-    parts.sql += ' AND s.active=1';
-  }
+  ownerScopeFilter(parts, 'r.owner_code', owners);
   textFilter(parts, ['r.warehouse_code', 'r.warehouse_name_snapshot'], query.warehouse);
-  for (const [column, value] of [['r.delivery_no', query.deliveryNo], ['r.vehicle_no', query.vehicleNo]] as const) {
+  for (const [column, value] of [
+    ['r.delivery_no', query.deliveryNo],
+    ['r.vehicle_no', query.vehicleNo],
+  ] as const) {
     if (!value) continue;
     parts.sql += ` AND ${column} LIKE ? ESCAPE '!'`;
     parts.values.push(value.replace(/[!%_]/g, '!$&') + '%');
@@ -160,7 +149,8 @@ async function matchedLineMap(db: Database, ids: string[], productCodes?: string
 }
 export async function listWebInbound(db: Database, query: ListReadQuery<WebInboundQuery>) {
   return db.transaction(async (tx) => {
-    const predicate = inboundPredicate(query);
+    const owners = await resolveOwnerScope(tx, query.owner);
+    const predicate = inboundPredicate(query, owners);
     const cache =
       query.reuseSummary && query.productCodes?.length ? await reverseSummaryCache(tx, predicate) : undefined;
     const cachedTotals = cache?.get();
@@ -169,7 +159,7 @@ export async function listWebInbound(db: Database, query: ListReadQuery<WebInbou
         (await inboundMatchedTotals(
           tx,
           query,
-          query.productMode === 'all' ? predicate : inboundPredicate({ ...query, productCodes: undefined }),
+          query.productMode === 'all' ? predicate : inboundPredicate({ ...query, productCodes: undefined }, owners),
         )))
       : undefined;
     if (!cachedTotals && matchedTotals) cache?.put(matchedTotals);
