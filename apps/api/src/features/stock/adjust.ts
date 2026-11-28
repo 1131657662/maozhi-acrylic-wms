@@ -13,7 +13,8 @@ export async function adjustStock(db: Database, input: StockAdjustment, key: str
     await lockInventoryWriter(tx);
     const replay = await replayCommand(tx, 'stock.adjust', key, payload, actor, stockAdjustmentResultSchema);
     if (replay) return replay;
-    // P1-3: prefer the explicitly selected owner; only an owner-less request has to guess or reject.
+    // P1-3: prefer the explicitly selected owner; without one only a single stock-row owner is used.
+    // Ambiguous or empty cells are rejected (422) instead of borrowing the default owner.
     const ownerCode = payload.ownerCode
       ? (await activeMaster(tx, 'owners', payload.ownerCode)).code
       : await stockOwnerForCell(tx, payload.warehouseCode, payload.productCode);

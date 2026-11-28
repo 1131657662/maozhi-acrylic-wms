@@ -1,34 +1,27 @@
 import type { Database } from '../../db/mysql.ts';
-import { ensure } from '../../shared/errors.ts';
-
-export interface OwnerRef {
-  code: string;
-  name: string;
-}
+import { AppError } from '../../shared/errors.ts';
 
 // `owner` is the only business party type after 032; `supplier` is accepted as a deprecated alias.
 export function canonicalPartyType(value: string): 'customer' | 'owner' {
   return value === 'customer' ? 'customer' : 'owner';
 }
 
-export async function defaultOwner(db: Database): Promise<OwnerRef> {
-  const row = await db.get('SELECT code,name FROM master_owners WHERE is_default=1');
-  ensure(row, 'DEFAULT_OWNER_MISSING', '默认货主不存在，请检查迁移结果');
-  return { code: String(row.code), name: String(row.name) };
-}
-
 // Adjustments resolve the owner from the request when supplied; otherwise a single stock row decides.
-// A cell shared by several owners is rejected instead of silently borrowing the default owner.
+// An ambiguous cell is rejected, and a cell without any stock row requires an explicit owner — P1-3
+// removed the default-owner fallback, so the error is a business validation (422), never a 409 guess.
 export async function stockOwnerForCell(db: Database, warehouse: string, productCode: string): Promise<string> {
   const rows = await db.all(
     `SELECT DISTINCT owner_code FROM stock
     WHERE warehouse_code=? AND product_code=? AND source_del_flag=0 ORDER BY owner_code LIMIT 2`,
     [warehouse, productCode],
   );
-  ensure(
-    rows.length <= 1,
-    'STOCK_ADJUST_OWNER_AMBIGUOUS',
-    '该仓库该商品存在多个货主的库存，无法确定调整货主；请从库存列表按货主行发起调整',
-  );
-  return rows.length ? String(rows[0]!.owner_code) : (await defaultOwner(db)).code;
+  if (rows.length > 1)
+    throw new AppError(
+      'STOCK_ADJUST_OWNER_AMBIGUOUS',
+      '该仓库该商品存在多个货主的库存，无法确定调整货主；请从库存列表按货主行发起调整',
+      422,
+    );
+  if (!rows.length)
+    throw new AppError('STOCK_ADJUST_OWNER_REQUIRED', '库存调整必须指定货主', 422);
+  return String(rows[0]!.owner_code);
 }

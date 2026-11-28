@@ -109,7 +109,7 @@ owner 来源代号：`OI` 入库单 `inbound_receipts.owner_code`；`OO` 出库�
 | 13 | `features/corrections/create.ts` | 经 posting 预锁/写 | OI/OO | **A**：把原单 owner 传入 `prepareInventory`/`postPreparedInventory` |
 | 14 | `features/corrections/prepare.ts` | 经 posting 预锁 stock | OI/OO | **A**：同上（虽无 SQL，必须透传 owner） |
 | 15 | `features/shipments/create.ts` | 经 posting 写（出库确认发货） | OO | **A**：`shipmentStockChanges` 与 `postInventory` 带 order owner |
-| 16 | `features/stock/adjust.ts` | 经 posting 写 | OA | **A**：请求体 `ownerCode` 透传；P1-1 过渡写默认货主（P1-3 删除回退） |
+| 16 | `features/stock/adjust.ts` | 经 posting 写 | OA | **A**：请求体 `ownerCode` 透传；P1-1 过渡写默认货主（P1-3 删除回退：未传 `ownerCode` 时只用该库存格唯一货主；多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`，无库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`，均不猜默认货主） |
 | 17 | `features/stocktake/post.ts` | 调盘点/发现行 posting | OT | **A**：解析唯一 owner 后传入两个 posting 函数 |
 | 18 | `features/inbound/confirm.ts` | 经 posting 写入库 | OI | **A**：确认时把 `inbound_receipts.owner_code` 传入 |
 | 19 | `features/corrections/reversal.ts` | 读 journal（只读，反向由 lifecycle 执行） | OI/OO | **B**（P1-3 前）：反向计划按原单 owner；流水校验带 owner |
@@ -772,15 +772,17 @@ WHERE (customer_code IS NULL) <> (customer_name IS NULL OR TRIM(customer_name)='
 ### 7.9 过渡期服务端限制（方案 A，G0）
 
 ```sql
--- 断言：P1-1/P1-2 期间非默认货主库存必须为 0（服务端限制的结果，不是承诺）
+-- 历史/信息项：P1-1/P1-2 期间非默认货主库存必须为 0（服务端限制的结果，不是承诺）。
+-- P1-3 放开 G0 后允许非默认货主库存，该计数只作迁移前后对照，不再断言为 0
+-- （与 scripts/verify-owner-base.ts 的 informational 口径一致）。
 SELECT COUNT(*) FROM stock
 WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
--- 期望 0；若 >0 说明有新单绕过限制，停止发布并查创建入口
 ```
 
-- 负向接口用例（P1-1 测试笔 / P1-2 API 测试）：`POST /inbound`、`POST /outbound` 传非默认货主 → 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`，中文原因「该货主暂不可用于新单，P1-3 起开放」；传默认货主 → 成功。
-- 候选接口（P1-2）：`/master/owners?status=active` 对"新单可用"只返回默认货主，或用独立 `selectableForNewDocuments=true` 过滤；P1-3 上线 G1 后放开。
-- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫。
+- 负向接口用例（P1-1 测试笔 / P1-2 API 测试）：`POST /inbound`、`POST /outbound` 传非默认货主 → 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`，中文原因「该货主暂不可用于新单，P1-3 起开放」；传默认货主 → 成功。**P1-3 起该守卫已删除**（`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 全仓 0 命中）。
+- 候选接口（P1-2）：`/master/owners?status=active` 对"新单可用"只返回默认货主，或用独立 `selectableForNewDocuments=true` 过滤；P1-3 上线 G1 后放开——**P1-3 起该参数只过滤 `active=1`，返回全部启用货主**。
+- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫（已按此执行，见 `P1_3_ACCEPTANCE.md`）。
+- **库存调整货主口径（P1-3 t5 修复，生效）**：请求 `ownerCode` 优先；未传时只接受该仓该商品唯一库存行货主；多货主 → **422 `STOCK_ADJUST_OWNER_AMBIGUOUS`**；无任何库存行 → **422 `STOCK_ADJUST_OWNER_REQUIRED`**（中文「库存调整必须指定货主」），禁止回退默认货主。
 
 ## 8. 禁止项（032 交付红线）
 

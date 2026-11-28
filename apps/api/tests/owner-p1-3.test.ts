@@ -121,6 +121,72 @@ test('G4 货主停用只看该货主的库存/进行中引用，仓库仍按全�
   }
 });
 
+test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未传 422 必填、显式 ownerCode 按所选货主入账', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const second = (
+      await web.post('/api/v1/master/owners').set('Origin', origin).send({ name: '第二货主' }).expect(200)
+    ).body.data as { code: string };
+    await db.run(
+      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
+      VALUES('DEMO-WH',?,'ACR-032',1,'0.3000',0)`,
+      [second.code],
+    );
+    const adjust = (body: Record<string, unknown>) =>
+      web
+        .post('/api/v1/stock/adjustments')
+        .set('Origin', origin)
+        .set('Idempotency-Key', randomUUID())
+        .send({ warehouseCode: 'DEMO-WH', productCode: 'ACR-032', packagesDelta: 1, weightDeltaGrams: 0, reason: '货主口径验收', ...body });
+
+    // O1: 同一库存格有多个货主且未指定货主 → 422（业务校验），不是 409。
+    const ambiguous = await adjust({ expected: { packages: 6, weightGrams: 1800000 } }).expect(422);
+    assert.equal(ambiguous.body.code, 'STOCK_ADJUST_OWNER_AMBIGUOUS');
+    assert.match(ambiguous.body.message, /多个货主/);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock'))?.n), 2);
+
+    // O2: 该仓该商品没有任何库存行且未指定货主 → 422，禁止回退默认货主。
+    await db.run(
+      `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible)
+      VALUES('O2-NOSTOCK','无库存行商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1)`,
+    );
+    const missing = await adjust({
+      productCode: 'O2-NOSTOCK',
+      weightDeltaGrams: 100000,
+      expected: { packages: 0, weightGrams: 0 },
+    }).expect(422);
+    assert.equal(missing.body.code, 'STOCK_ADJUST_OWNER_REQUIRED');
+    assert.equal(missing.body.message, '库存调整必须指定货主');
+    assert.equal(
+      Number((await db.get("SELECT COUNT(*) AS n FROM stock WHERE product_code='O2-NOSTOCK'"))?.n),
+      0,
+    );
+
+    // 显式 ownerCode 时按所选货主入账，不受同格其他货主影响。
+    const explicit = await adjust({
+      ownerCode: second.code,
+      expected: { packages: 1, weightGrams: 300000 },
+    }).expect(200);
+    assert.equal(explicit.body.data.ownerCode, second.code);
+    assert.deepEqual(explicit.body.data.after, { packages: 2, weightGrams: 300000 });
+    assert.equal(
+      Number(
+        (await db.get("SELECT packages FROM stock WHERE owner_code=? AND product_code='ACR-032'", [second.code]))?.packages,
+      ),
+      2,
+    );
+    assert.equal(
+      Number(
+        (await db.get("SELECT packages FROM stock WHERE owner_code='DEMO-SUPPLIER' AND product_code='ACR-032'"))?.packages,
+      ),
+      6,
+    );
+  } finally {
+    await dispose();
+  }
+});
+
 test('货主页签返回默认客户/计量/拣货，并显示停用且无历史的空态文案（F4 契约字段）', async () => {
   const { db, app, dispose } = await fixture();
   try {

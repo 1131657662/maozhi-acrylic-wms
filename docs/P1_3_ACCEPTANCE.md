@@ -15,7 +15,7 @@
 | 顺序 | 内容 | 主要文件 |
 |---:|---|---|
 | ① G1 | 新增 `stocktake/owner-guard.ts`：按「仓 + 商品」判定货主歧义；`create`（本单范围）、`save-reading`（该行）、`preview`（快照+发现行，仅 `counting`）、`discovery-validation`（该商品）、`post`（经 preview + posting 复核）先校验；422 `STOCKTAKE_OWNER_AMBIGUOUS` 中文消息 + `data.products` 列商品/货主。盘点快照、账面差异核对、回写改为按商品解析唯一货主（有库存货主 > 唯一库存行货主 > 默认货主） | `apps/api/src/features/stocktake/owner-guard.ts`（新增）、`create.ts`、`save-reading.ts`、`preview.ts`、`discovery-validation.ts`、`post.ts`、`apps/api/src/features/inventory/stocktake-posting.ts`、`inventory/discovery-posting.ts` |
-| ② G0 | 删除 `assertSelectableOwner`/`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 与入库默认货主回退；出库新单契约必填 `ownerCode`、编辑不可改（`OWNER_NOT_EDITABLE`），API 写请求货主与名称快照；`selectableForNewDocuments` 只过滤启用货主；corrections/lifecycle 删除 `?? defaultOwner`；库存调整优先请求 `ownerCode`，未传且多货主才 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；Web 入库去掉 G0 候选限制、出库新单选货主（不预选）、编辑页显示货主快照 | `apps/api/src/features/inbound/create.ts`、`outbound/plans.ts`、`master-data/owners.ts`、`master-data/search-query.ts`、`corrections/prepare.ts`、`document-lifecycle/execute.ts`、`stock/adjust.ts`；`packages/contracts/src/outbound-plan.ts`、`inventory-posting.ts`；`apps/web/src/features/{inbound/editor-fields,outbound/editor-information,outbound/editor-copy,master-data/party-fields,master-data/select,master-data/use-master-options,stock/adjustment-drawer}` |
+| ② G0 | 删除 `assertSelectableOwner`/`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 与入库默认货主回退；出库新单契约必填 `ownerCode`、编辑不可改（`OWNER_NOT_EDITABLE`），API 写请求货主与名称快照；`selectableForNewDocuments` 只过滤启用货主；corrections/lifecycle 删除 `?? defaultOwner`；库存调整优先请求 `ownerCode`，未传且多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`、未传且无库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`（t5 O1/O2，均不回退默认货主）；Web 入库去掉 G0 候选限制、出库新单选货主（不预选）、编辑页显示货主快照 | `apps/api/src/features/inbound/create.ts`、`outbound/plans.ts`、`master-data/owners.ts`、`master-data/search-query.ts`、`corrections/prepare.ts`、`document-lifecycle/execute.ts`、`stock/adjust.ts`；`packages/contracts/src/outbound-plan.ts`、`inventory-posting.ts`；`apps/web/src/features/{inbound/editor-fields,outbound/editor-information,outbound/editor-copy,master-data/party-fields,master-data/select,master-data/use-master-options,stock/adjustment-drawer}` |
 | ③ 033 | `033_outbound_owner_required.up.sql` 先回填默认货主再 `NOT NULL`；down 只放宽可空；migrate.ts 注册 + up 前置守卫 `guardOutboundOwnerRequiredUp`（默认货主必须唯一存在）；验收 SQL 增加 owner 空值=0、列 NOT NULL | `apps/api/migrations/033_outbound_owner_required.{up,down}.sql`（新增）、`apps/api/src/db/migrate.ts`、`apps/api/src/db/owner-migration.ts`、`scripts/owner-base-checks.ts`、`scripts/verify-owner-base.ts`、`scripts/owner-base-rehearsal.ts` |
 | ④ G4 | 核对停用守卫：库存与进行中入库/出库引用均按 `owner_code` 过滤；仓库停用仍按全仓全货主合计。P1-1 已按此实现，本批补正负向测试 | `master-data/references.ts`（无代码改动）、`apps/api/tests/owner-p1-3.test.ts` |
 | ⑤ UI/文案 | 货主页签新增「默认客户/计量方式/拣货方式」列（不展示货主编码）；F4 启用 `ownerFilterCopy.inactiveEmpty`；全站代码「供应商」命中 0（P1-2 已达成，本批回归） | `master-data/{catalog-table,copy,fields}.tsx/ts`、`packages/contracts/src/master-data.ts`、`components/owner-filter/owner-state.tsx`、`features/{inbound,outbound,stock}/*`（空白态改用 `OwnerEmpty`） |
@@ -33,7 +33,7 @@
 | 项目 | 命令 | 结果 |
 |---|---|---|
 | 类型检查/构建 | `npm run typecheck` / `npm run build` | exit 0（严格类型检查 + Umi 生产构建） |
-| 项目测试 | `npm run test` | 见 §5（完整套件在最终代码上执行两轮；首轮暴露的 6 项失败均定位为 033 新增迁移导致的夹具/回退步数假设，已修夹具与测试后全部通过） |
+| 项目测试 | `npm run test` | 见 §5（最终代码全量 **717/717 pass**，exit 0） |
 | 新增 G1 测试 | `npx tsx --test apps/api/tests/stocktake-owner-guard.test.ts` | 4/4 pass（建单 422、继续录入/预览/回写 422 零写入、跨商品不同货主正向回写、发现行 422） |
 | 新增 G0/033/G4/页签测试 | `npx tsx --test apps/api/tests/owner-p1-3.test.ts apps/api/tests/owner-base.test.ts apps/api/tests/owner-filter.test.ts` | 全部 pass（033 up/down+拒绝条件、G0 放开与出库必选/不可改、G4 按货主、页签字段） |
 | 契约生成 | `npm run openapi` | 已重新生成 `docs/api/openapi.json`（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）；`docs/api/ENDPOINTS.md` 内容无差异（仅行尾） |
@@ -86,14 +86,25 @@ WHERE table_schema=DATABASE() AND constraint_name='outbound_owner_fk'; -- 期望
 
 | 项目 | 命令 | 结果 |
 |---|---|---|
-| 完整测试 | `npm run test` | **716/716 pass，exit 0**（14 项新增：G1 4 + G0/033/G4/页签 3 + 既有 P1-1/P1-2 适配；含 API、小程序与 design-tokens）|
+| 完整测试 | `npm run test` | **717/717 pass，exit 0**（本批新增 8 条：G1 4 + 033/G4/调整货主口径/页签 4；其余为 P1-1/P1-2 既有用例适配；含 API、小程序与 design-tokens）|
 | 构建 | `npm run build` | **exit 0**（严格 typecheck + Umi 生产构建）|
 | 空白/冲突 | `git diff --check` | **exit 0** |
 | 契约 | `npm run openapi` | 已生成，无未审阅差异（出库新单 `ownerCode` 必填、调整 `ownerCode`、货主偏好字段）|
 
-- 首次全量 715/716 的唯一失败已按 §5.1 处理并在本轮转为通过；本轮无跳过/取消用例。
+- 首次全量 715/716 的唯一失败已按 §5.1 处理并在后续轮转为通过；t5 修复 O1/O2 后最终全量为 **717/717**（本轮无跳过/取消用例）。
 
-### 5.5 证据边界
+### 5.6 复核修复记录（t2 O1/O2 与 t3 T3-3，2026-11-28）
+
+| 编号 | 问题（来源） | 修复与证据 |
+|---|---|---|
+| O1 | 库存调整「多货主未传 `ownerCode`」经 `ensure` 抛 409，与文档写的 422 不一致（t2） | `stockOwnerForCell` 改为显式 `AppError(..., 422)`；`owner-p1-3.test.ts` 新增用例断言 **status=422 + code=STOCK_ADJUST_OWNER_AMBIGUOUS** 且库存不变；DECISION_LOG/P1_1/本记录同步 |
+| O2 | 库存调整「无任何库存行且未传 `ownerCode`」回退默认货主，与 P1-3 删除回退矛盾（t2） | 改为 **422 `STOCK_ADJUST_OWNER_REQUIRED`**（中文「库存调整必须指定货主」）；同用例断言 **status=422 + code**、无库存行写入；显式 `ownerCode` 仍按所选货主入账（同用例断言与另一货主库存互不影响）；`defaultOwner` 帮助函数随回退删除 |
+| T3-3 | `scripts/sql/verify-owner-base.sql §7.9` 仍断言「非默认货主库存必须为 0」，G0 已放开（t3） | §7.9 改为历史/**信息项**（P1-3 起允许非默认货主数据，不再断言为 0），§7.5 的 `*_non_default` 计数同样标注信息项，与 `scripts/verify-owner-base.ts` 的 informational 口径一致 |
+
+- 修复只动 `apps/api/src`（owners/adjust）、`apps/api/tests/owner-p1-3.test.ts` 与 `scripts/sql/verify-owner-base.sql` + 文档；未改 Web/契约/迁移，未合并 master。
+- 复核后全量结果见 §5.4：**717/717 pass（exit 0）**，新增 1 条调整货主用例（O1/O2 同一用例内断言 status+code）。
+
+### 5.7 证据边界
 
 - **代码完成**：是（分支提交见文首，未合并 master）。
 - **构建通过**：是（`npm run build` exit 0）。
