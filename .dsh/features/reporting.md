@@ -1,6 +1,6 @@
 # 功能：工作台、报表、列表与导出
 
-> 代码事实摘要。最后核对：2026-11-28，分支 `codex/multi-owner-p1-2`（P1-2 货主过滤）。
+> 代码事实摘要。最后核对：2026-11-28，`master` 提交 `f860510`（P1-2 货主过滤已合并；P1-2 代码 HEAD `5226d0d`）。
 > 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/P1_2_OWNER_FILTER_SPEC.md`。
 
 ## 1. 职责

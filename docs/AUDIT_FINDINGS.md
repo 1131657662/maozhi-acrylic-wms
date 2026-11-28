@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### 多货主 P1-2 货主过滤验收收口（分支 `codex/multi-owner-p1-2`；**未合并 master**；F4/F6 转后续）
+### 多货主 P1-2 货主过滤验收收口（已合并 master；merge `f860510`；F4/F6 转后续）
 
-2026-11-28，P1-2 在分支 `codex/multi-owner-p1-2`（起点 `master@d4906e9`）完成契约 `owner` 过滤、14 个 P1 页面筛选/显示与 E2E，实现提交 `5f5b9d1`/`160afda`/`a0837c7`/`962c643`/`18c6d61`，验收记录见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)。t2 独立验证核心通过并提 F1–F5；t3 评审 `needs_revision` 并新增 F7（high，报表查询/重置清空 owner）；t5 修复 F1/F2/F3/F5/F7（仅 `apps/web` + `tests/e2e`）；t6 复核 **verdict=pass**。t4 收口复跑 `npm run test` **709/709 pass**、`npm run build` exit 0、完整 E2E 见 `P1_2_ACCEPTANCE.md` §5.1。**F1/F2/F3/F5/F7 已关闭**，以下为转后续项：
+2026-11-28，P1-2 在分支 `codex/multi-owner-p1-2`（起点 `master@d4906e9`）完成契约 `owner` 过滤、14 个 P1 页面筛选/显示与 E2E，实现提交 `5f5b9d1`/`160afda`/`a0837c7`/`962c643`/`18c6d61`/`5226d0d`，验收记录见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)。t2 独立验证核心通过并提 F1–F5；t3 评审 `needs_revision` 并新增 F7（high，报表查询/重置清空 owner）；t5 修复 F1/F2/F3/F5/F7（仅 `apps/web` + `tests/e2e`）；t6、t7 复核 **verdict=pass**；已按用户授权以 `--no-ff` **合并 master（merge `f860510`，代码 HEAD `5226d0d`）**，**origin/master 同步 `f860510`**。t4 收口复跑 `npm run test` **709/709 pass**、`npm run build` exit 0、完整 E2E 见 `P1_2_ACCEPTANCE.md` §5.1（两轮 369/371 + 失败项隔离重跑，不写成单轮全绿）。**F1/F2/F3/F5/F7 已关闭**，以下为转后续项：
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
@@ -11,7 +11,7 @@
 | AF-P1-2-3 | low | `/audit` P1 不加货主过滤（`P1_2` §2 第 13 行、Q3：按单号/时间溯源）；派发文案「audit 读模型」与详细规格冲突时按规格执行 | 如后续需按 owner 溯源另立批补读模型；P1 保持现状 |
 | AF-P1-2-4 | low | 报表月度/周转/库龄只按 owner 过滤，未按货主分组/加列；明细仅加货主列（`P1_2` §10：P1 只加筛选与列） | P5-1 报表按货主与层重构 |
 | AF-P1-2-5 | low | 库存列表行键、待发与库龄投影仍按 `(warehouse, product)`；同仓同品多货主行显示依赖 G0「非默认货主库存恒为 0」，P3 双层/owner 行键时需重构 | P3-1/P3-6 |
-| AF-P1-2-6 | info | 开发样本库 `maozhi_dev_sample` 未应用本批（本批无迁移、未写入）；常驻预览 4311/5174 仍为旧构建快照（fixed-preview 启动时复制 dist），未重启 | 合并与切分支预览需用户确认后执行；E2E 使用随机临时库 |
+| AF-P1-2-6 | info | 开发样本库 `maozhi_dev_sample` 未应用本批（本批无迁移、未写入）；常驻预览 4311/5174 仍为旧构建快照（fixed-preview 启动时复制 dist），未重启 | 合并后如需预览，经用户确认切到 `master@f860510` 重新构建；E2E 使用随机临时库 |
 | AF-P1-2-7 | low | 完整主套件两轮均 **369/371**：首轮 `app-header` 滚动吸顶在加载骨架期滚动（t4 test-only 改为等首行数据，3/3 通过）+ `scan-paste-retry` 负载；复跑 `b6b-resizable-columns`/`list-ux-a-resize` 负载抖动，各自 `--repeat-each=2` 12/12 通过；两轮均无货主断言失败 | 已隔离重跑排除；合前若再跑完整套件以当次结果为准；不为抖动改产品代码 |
 
 ### 多货主 P1-1 验收收口（032；已合并 master；6 条 low 转后续批次）

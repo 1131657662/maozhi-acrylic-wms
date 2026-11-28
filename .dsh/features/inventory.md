@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-28，分支 `codex/multi-owner-p1-2`，P1-2 实现 HEAD `18c6d61`。
+> 代码事实摘要。最后核对：2026-11-28，`master` 提交 `f860510`（P1-2 已合并；P1-2 实现 HEAD `5226d0d`）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责

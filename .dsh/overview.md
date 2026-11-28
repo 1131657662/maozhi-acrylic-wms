@@ -1,6 +1,6 @@
 # 项目总览：maozhi-acrylic-wms
 
-> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
+> 代码事实摘要。最后核对：2026-11-28，`master` 提交 `f860510`（多货主 P1-1、P1-2 已合并；P1-2 代码 HEAD `5226d0d`）。
 
 ## 1. 一句话定位
 
@@ -109,7 +109,7 @@
 ## 9. 待确认
 
 - 仓库没有 `pnpm-workspace.yaml`，实际使用 npm workspaces；若后续迁移 pnpm，本节的命令需同步更新。
-- `docs/README.md` 的批次状态表停留在较早日期的快照，当前分支已推进到 `codex/layout-d-1`；以 git 历史与 `docs/IMPLEMENTATION_PLAN.md` 最新记录为准。
+- `docs/README.md` 的批次状态表停留在较早日期的快照，`master` 已推进到多货主 P1-2 合并 `f860510`；以 git 历史与 `docs/IMPLEMENTATION_PLAN.md` 最新记录为准。
 
 ## 10. 知识库索引与维护
 
