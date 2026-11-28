@@ -95,6 +95,10 @@
 | `UI_DESIGN_PLAN.md` | **已被 UX_STANDARDS / WEB_UX_SPEC 取代**，仅作历史参考 |
 | `UI_SPEC.md` | **已被页面规格取代**，仅作历史参考 |
 | `ACCEPTANCE.md` | 总验收记录 |
+| `P1_1_ACCEPTANCE.md` | P1-1 货主底座与迁移 032：up/down 演练、默认货主/回填、stock/journal 写链适配、G0 负向用例、完整 test/E2E/构建与合并记录（merge `f1e78ff`） |
+| `P1_2_ACCEPTANCE.md` | P1-2 货主过滤：14 页筛选/URL/空态、契约 `owner`、候选限制、E2E 适配与完整 test/E2E/构建；如实保留两轮 369/371 与隔离重跑记录（merge `f860510`） |
+| `P1_3_ACCEPTANCE.md` | P1-3：G1 盘点歧义守卫 → 放开 G0 → 迁移 033 收紧、G4 停用守卫、货主页签列与 F4 空态；完整 test 717/717、build 0、主 E2E 372/372 + 目录 20/20、迁移演练 PASS（merge `580ee89`） |
+| `P1_5_REGRESSION.md` | P1-5 回归与迁移验收（只读）：033 应用与 checksum、owner 空值/孤儿、按货主分区的聚合对账、联系人/默认货主/停用/同名约束、复用完整 test/E2E/构建证据、P2 go（有条件）与 F1–F6 |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |
