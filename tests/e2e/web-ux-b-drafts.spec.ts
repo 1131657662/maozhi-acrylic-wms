@@ -11,14 +11,21 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await page.goto('/' + kind);
     await action.click();
     await expect(page.locator('.receipt-editor h1')).toHaveText(inbound ? '登记入库' : '新建出库计划');
-    const party = inbound ? '货主' : '客户';
-    const partyCode = inbound ? 'DEMO-SUPPLIER' : 'DEMO-CUST-1';
-    for (const [label, code, optionText] of [
-      [party, partyCode, inbound ? '合成货主' : partyCode],
-      ['仓库', 'DEMO-WH', 'DEMO-WH'],
-      ['商品', 'ACR-032', 'ACR-032'],
-    ]) {
-      await page.getByLabel(label!, { exact: true }).fill(code!);
+    // P1-3 (Q21): the outbound form requires an explicit owner before the customer.
+    const fields: [string, string, string][] = inbound
+      ? [
+          ['货主', 'DEMO-SUPPLIER', '合成货主'],
+          ['仓库', 'DEMO-WH', 'DEMO-WH'],
+          ['商品', 'ACR-032', 'ACR-032'],
+        ]
+      : [
+          ['货主', 'DEMO-SUPPLIER', '合成货主'],
+          ['客户', 'DEMO-CUST-1', 'DEMO-CUST-1'],
+          ['仓库', 'DEMO-WH', 'DEMO-WH'],
+          ['商品', 'ACR-032', 'ACR-032'],
+        ];
+    for (const [label, code, optionText] of fields) {
+      await page.getByLabel(label, { exact: true }).fill(code);
       await page
         .locator('.ant-select-dropdown:visible .ant-select-item-option')
         .filter({ hasText: optionText })

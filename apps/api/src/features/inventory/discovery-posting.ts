@@ -3,9 +3,9 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { gramsToDecimal } from '../../db/weight.ts';
 import { ensure } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
-import { stocktakeOwner } from '../master-data/owners.ts';
+import { assertStocktakeOwnerUnique, resolvedOwnerSql } from '../stocktake/owner-guard.ts';
 
-async function lockDiscoveries(db: Database, id: string, warehouse: string, owner: string) {
+async function lockDiscoveries(db: Database, id: string, warehouse: string) {
   const lines = await db.all(
     'SELECT id,product_code,warehouse_code FROM stocktake_discovery_lines WHERE stocktake_id=? ORDER BY id FOR UPDATE',
     [id],
@@ -15,10 +15,12 @@ async function lockDiscoveries(db: Database, id: string, warehouse: string, owne
     WHERE d.stocktake_id=? ORDER BY p.code FOR SHARE`,
     [id],
   );
+  // G1: lock every owner row of the discovered products; the owner is resolved per line when posting.
   const balances = await db.all(
-    `SELECT b.product_code,b.packages,b.weight_tonnes,b.source_del_flag FROM stock b JOIN stocktake_discovery_lines d ON d.product_code=b.product_code
-    WHERE d.stocktake_id=? AND b.warehouse_code=? AND b.owner_code=? ORDER BY b.product_code FOR UPDATE`,
-    [id, warehouse, owner],
+    `SELECT b.product_code,b.owner_code,b.packages,b.weight_tonnes,b.source_del_flag
+    FROM stock b JOIN stocktake_discovery_lines d ON d.product_code=b.product_code AND d.stocktake_id=?
+    WHERE b.warehouse_code=? ORDER BY b.product_code,b.owner_code FOR UPDATE`,
+    [id, warehouse],
   );
   const overlap = await db.all(
     `SELECT s.product_code FROM stocktake_snapshots s
@@ -38,17 +40,21 @@ async function lockDiscoveries(db: Database, id: string, warehouse: string, owne
       (row) => Number(row.packages) !== 0 || Number(row.weight_tonnes) !== 0 || Number(row.source_del_flag) !== 0,
     );
   ensure(!invalid, 'DISCOVERY_POSTING_INVALID', discoveryCopy.invalidPosting);
+  await assertStocktakeOwnerUnique(
+    db,
+    warehouse,
+    lines.map((row) => String(row.product_code)),
+  );
 }
 async function writeBatch(
   db: Database,
   operation: InventoryOperation,
   warehouse: string,
-  owner: string,
   rows: Row[],
 ) {
   const values = rows.flatMap((row) => [
     warehouse,
-    owner,
+    String(row.owner_code),
     String(row.product_code),
     Number(row.packages),
     gramsToDecimal(Number(row.weight_grams)),
@@ -62,7 +68,7 @@ async function writeBatch(
   const journal = rows.flatMap((row) => [
     operation.id,
     warehouse,
-    owner,
+    String(row.owner_code),
     String(row.product_code),
     Number(row.packages),
     gramsToDecimal(Number(row.weight_grams)),
@@ -77,19 +83,19 @@ async function writeBatch(
   );
 }
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
-  const owner = await stocktakeOwner(db, warehouse);
-  await lockDiscoveries(db, operation.targetId, warehouse, owner);
+  await lockDiscoveries(db, operation.targetId, warehouse);
   let last = '',
     count = 0;
   for (;;) {
     const rows = await db.all(
-      `SELECT product_code,packages,weight_grams FROM stocktake_discovery_lines
-      WHERE stocktake_id=? AND product_code>? AND (packages<>0 OR weight_grams<>0)
-      ORDER BY product_code LIMIT ?`,
-      [operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],
+      `SELECT d.product_code,d.packages,d.weight_grams,${resolvedOwnerSql('?', 'd.product_code')} AS owner_code
+      FROM stocktake_discovery_lines d
+      WHERE d.stocktake_id=? AND d.product_code>? AND (d.packages<>0 OR d.weight_grams<>0)
+      ORDER BY d.product_code LIMIT ?`,
+      [warehouse, operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],
     );
     if (!rows.length) return count;
-    await writeBatch(db, operation, warehouse, owner, rows);
+    await writeBatch(db, operation, warehouse, rows);
     last = String(rows.at(-1)!.product_code);
     count += rows.length;
   }

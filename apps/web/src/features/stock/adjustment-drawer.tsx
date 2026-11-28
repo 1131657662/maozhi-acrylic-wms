@@ -66,6 +66,7 @@ export function AdjustmentDrawer({ row, onClose }: { row: SourceStockRow | WebSt
           await adjust.mutateAsync({
             warehouseCode: row.warehouseCode,
             productCode: row.productCode,
+            ...('ownerCode' in row && row.ownerCode ? { ownerCode: row.ownerCode } : {}),
             expected: before,
             packagesDelta,
             weightDeltaGrams,

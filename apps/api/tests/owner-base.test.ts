@@ -84,6 +84,8 @@ test('032 up 建默认货主、回填单据/库存/联系人并打迁移标记�
       (SELECT COUNT(*) FROM outbound_orders WHERE customer_name='') emptyCustomer`);
     assert.deepEqual(after, before);
 
+    // 033 sits above 032; roll it back first so the checks below exercise the 032 guards.
+    await migrateDown(db);
     // Guard 2: a post-migration owner (legacy_code NULL) blocks the rollback.
     await db.run("INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag,is_default) VALUES('S9000','迁移后新建',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0,0)");
     await assert.rejects(migrateDown(db), /迁移后新建的货主/);
@@ -131,7 +133,7 @@ test('032 up 建默认货主、回填单据/库存/联系人并打迁移标记�
   }
 });
 
-test('G0 新单只接受默认货主，货主档案 API 原位改货主且旧别名可用', async () => {
+test('P1-3 放开 G0：新单可选全部启用货主，出库必选且不可改货主，旧别名可用', async () => {
   const { db, app, dispose } = await fixture();
   try {
     const web = await loginWeb(app);
@@ -163,21 +165,21 @@ test('G0 新单只接受默认货主，货主档案 API 原位改货主且旧别
       warehouseCode: 'DEMO-WH',
       lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 302500 }],
     };
-    const rejected = await web
+    // P1-3 releases G0: a non-default owner is accepted for a new inbound receipt.
+    const accepted = await web
       .post('/api/v1/inbound')
       .set('Origin', origin)
       .set('Idempotency-Key', randomUUID())
       .send(payload)
-      .expect(422);
-    assert.equal(rejected.body.code, 'OWNER_NOT_SELECTABLE_UNTIL_P1_3');
-    assert.equal(rejected.body.message, '该货主暂不可用于新单，P1-3 起开放');
-    const accepted = await web
+      .expect(200);
+    assert.equal(accepted.body.data.ownerCode, second.code);
+    const defaultReceipt = await web
       .post('/api/v1/inbound')
       .set('Origin', origin)
       .set('Idempotency-Key', randomUUID())
       .send({ ...payload, ownerCode: defaultCode })
       .expect(200);
-    assert.equal(accepted.body.data.ownerCode, defaultCode);
+    assert.equal(defaultReceipt.body.data.ownerCode, defaultCode);
     // The deprecated request alias still maps onto the same owner.
     const legacyAlias = await web
       .post('/api/v1/inbound')
@@ -186,8 +188,21 @@ test('G0 新单只接受默认货主，货主档案 API 原位改货主且旧别
       .send({ ...payload, ownerCode: undefined, supplierCode: defaultCode })
       .expect(200);
     assert.equal(legacyAlias.body.data.ownerCode, defaultCode);
+    // An inactive owner remains unselectable for new documents.
+    const third = (
+      await web.post('/api/v1/master/owners').set('Origin', origin).send({ name: '停用货主' }).expect(200)
+    ).body.data;
+    await web.patch(`/api/v1/master/owners/${third.code}`).set('Origin', origin).send({ active: false }).expect(200);
+    const inactive = await web
+      .post('/api/v1/inbound')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({ ...payload, ownerCode: third.code, receiptNo: 'INACTIVE-OWNER-IN' })
+      .expect(409);
+    assert.equal(inactive.body.code, 'MASTER_DATA_INACTIVE');
 
-    const plan = await web
+    // Outbound plans now require an explicit owner; the default owner is never written behind the caller's back.
+    const missingOwner = await web
       .post('/api/v1/outbound')
       .set('Origin', origin)
       .set('Idempotency-Key', randomUUID())
@@ -197,13 +212,44 @@ test('G0 新单只接受默认货主，货主档案 API 原位改货主且旧别
         vehicleNo: 'G0-OWNER-TEST',
         lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 302500 }],
       })
+      .expect(422);
+    assert.equal(missingOwner.body.code, 'VALIDATION_ERROR');
+    const plan = await web
+      .post('/api/v1/outbound')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        customerCode: 'DEMO-CUST-1',
+        ownerCode: second.code,
+        warehouseCode: 'DEMO-WH',
+        vehicleNo: 'G0-OWNER-TEST',
+        lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 302500 }],
+      })
       .expect(200);
-    assert.equal(plan.body.data.ownerCode, defaultCode);
-    assert.equal(plan.body.data.ownerName, '合成货主');
+    assert.equal(plan.body.data.ownerCode, second.code);
+    assert.equal(plan.body.data.ownerName, '第二货主');
     assert.equal(
       (await db.get('SELECT owner_code FROM outbound_orders WHERE id=?', [plan.body.data.id]))?.owner_code,
-      defaultCode,
+      second.code,
     );
+    const changedOwner = await web
+      .patch(`/api/v1/outbound/${plan.body.data.id}`)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        revision: plan.body.data.revision,
+        digest: plan.body.data.digest,
+        plan: { vehicleNo: 'G0-OWNER-TEST', ownerCode: defaultCode },
+      })
+      .expect(422);
+    assert.equal(changedOwner.body.code, 'OWNER_NOT_EDITABLE');
+
+    const candidates = await web
+      .get('/api/v1/master/owners?status=active&selectableForNewDocuments=true&pageSize=50')
+      .expect(200);
+    const candidateCodes = candidates.body.data.items.map((item: { code: string }) => item.code);
+    assert.ok(candidateCodes.includes(defaultCode));
+    assert.ok(candidateCodes.includes(second.code), 'P1-3：候选返回全部启用货主');
 
     const disabled = await web
       .patch(`/api/v1/master/owners/${defaultCode}`)

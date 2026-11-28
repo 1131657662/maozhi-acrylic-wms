@@ -6,6 +6,7 @@ export const ownerCopy = {
   unknown: '未识别的货主筛选',
   clear: '清除货主筛选',
   empty: '该货主暂无数据',
+  inactiveEmpty: '该货主已停用，历史无记录',
   viewAll: '查看全部货主',
 };
 

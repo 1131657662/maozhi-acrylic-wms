@@ -13,7 +13,6 @@ import { AppError } from '../../shared/errors.ts';
 import { checkRevision, lockPlan } from '../../shared/command.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
-import { defaultOwner } from '../master-data/owners.ts';
 import { getOrder } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
@@ -30,7 +29,8 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
     if (replay) return replay;
     const date = validateBusinessDate(plan);
     const references = await validateReferences(tx, plan);
-    const owner = await defaultOwner(tx);
+    // P1-3 releases G0: the plan writes the owner the operator picked (never the default owner).
+    const owner = await activeMaster(tx, 'owners', plan.ownerCode);
     const id = randomUUID();
     const createdAt = sqlDate(new Date().toISOString());
     const orderNo = await allocateNumber(tx, 'outbound', plan.orderNo, date.businessDate.replaceAll('-', ''));
@@ -80,6 +80,9 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
     const replay = await replayCommand(tx, 'outbound.edit', key, [id, command], actor, detailSchema);
     if (replay) return replay;
     const before = await getOrder(tx, id);
+    // The owner is frozen once the plan exists; only a client echoing the same owner is tolerated.
+    if (command.plan.ownerCode && command.plan.ownerCode !== before.ownerCode)
+      throw new AppError('OWNER_NOT_EDITABLE', '货主在保存后不可修改', 422);
     await assertEditableHeader(tx, before, command.plan);
     checkRevision(before, command);
     if (command.plan.vehicleNo !== before.vehicleNo)

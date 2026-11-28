@@ -34,6 +34,11 @@ export function masterItem(row: Row, catalog: MasterCatalog): MasterItem {
     extra.originKind = row.origin_kind;
     extra.inventoryEligible = Number(row.inventory_eligible) === 1;
   }
+  if (catalog === 'owners' || catalog === 'suppliers') {
+    extra.defaultCustomerCode = row.default_customer_code ?? null;
+    extra.preferredMeasureMode = row.preferred_measure_mode ?? null;
+    extra.preferredPickMode = row.preferred_pick_mode ?? null;
+  }
   // Owner codes stay internal; legacyCode/legacy_supplier_code is not part of the owner API.
   if (['customers', 'warehouses'].includes(catalog)) extra.legacyCode = row.legacy_code ?? null;
   return masterItemSchema.parse({ code: row.code, name: row.name, active: Number(row.active) === 1, ...extra });

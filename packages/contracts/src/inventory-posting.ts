@@ -11,6 +11,9 @@ export const stockAdjustmentSchema = z
   .strictObject({
     warehouseCode: code,
     productCode: code,
+    // P1-3: the adjustment writes the requested owner; a missing value falls back to the single
+    // existing stock-row owner, and is rejected when the cell holds more than one owner.
+    ownerCode: code.optional(),
     packagesDelta: z.number().int().min(-2_147_483_647).max(2_147_483_647),
     weightDeltaGrams: grams,
     expected: stockBalanceSchema.strict(),
@@ -22,6 +25,7 @@ export const stockAdjustmentResultSchema = z.object({
   operationType: z.literal('stock.adjust'),
   warehouseCode: code,
   productCode: code,
+  ownerCode: code,
   reason: z.string(),
   before: stockBalanceSchema,
   after: stockBalanceSchema,

@@ -4,7 +4,12 @@ import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
 import { Popconfirm, Space, Tag, Button, Input } from 'antd';
-import type { MasterCatalog, MasterItem } from '@wms/contracts';
+import {
+  ownerPreferredMeasureModeOptions,
+  ownerPreferredPickModeOptions,
+  type MasterCatalog,
+  type MasterItem,
+} from '@wms/contracts';
 import { MasterLabel } from './master-label';
 import { useMasterItems } from './use-master-items';
 import { useUpdateMasterItem } from './use-update-master-item';
@@ -22,6 +27,11 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '' });
   const { data, isLoading, error, refetch } = useMasterItems(catalog, query);
+  const ownerTab = catalog === 'owners' || catalog === 'suppliers';
+  const customers = useMasterItems('customers', { page: 1, pageSize: 200, status: 'all' }, ownerTab);
+  const customerNames = new Map((customers.data?.items ?? []).map((item) => [item.code, item.name]));
+  const optionLabel = (options: readonly { value: string; label: string }[], value?: string | null) =>
+    options.find((option) => option.value === value)?.label ?? '—';
   const update = useUpdateMasterItem();
   const lock = useSubmitLock();
   const references =
@@ -32,15 +42,31 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
     {
       title: t.name,
       dataIndex: 'name',
-      render: (_, row) => <MasterLabel item={row} hideCode={catalog === 'owners' || catalog === 'suppliers'} />,
+      render: (_, row) => <MasterLabel item={row} hideCode={ownerTab} />,
     },
-    ...(catalog === 'owners' || catalog === 'suppliers'
+    ...(ownerTab
       ? [
           {
             title: `${t.contact}/${t.phone}`,
             render: (_: unknown, row: MasterItem) => row.contact ?? row.phone ?? '—',
           },
           { title: t.address, render: (_: unknown, row: MasterItem) => row.address ?? '—' },
+          {
+            title: t.defaultCustomer,
+            render: (_: unknown, row: MasterItem) =>
+              row.defaultCustomerCode
+                ? (customerNames.get(row.defaultCustomerCode) ?? row.defaultCustomerCode)
+                : '—',
+          },
+          {
+            title: t.preferredMeasureMode,
+            render: (_: unknown, row: MasterItem) =>
+              optionLabel(ownerPreferredMeasureModeOptions, row.preferredMeasureMode),
+          },
+          {
+            title: t.preferredPickMode,
+            render: (_: unknown, row: MasterItem) => optionLabel(ownerPreferredPickModeOptions, row.preferredPickMode),
+          },
         ]
       : []),
     ...(catalog === 'products'

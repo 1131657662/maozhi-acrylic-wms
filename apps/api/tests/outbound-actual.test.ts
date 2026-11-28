@@ -115,6 +115,7 @@ test('B4d same product keeps line order; allocation 50 into 40/30 is 40/10; zero
       c.db,
       {
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: 'B4D',
         lines: [

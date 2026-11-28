@@ -52,28 +52,23 @@ test('B6a-num 三类基础资料系统发号、只读编码、改名、复制与
     await page.setViewportSize({ width: 1440, height: 960 });
     await page.screenshot({ path: `.local/evidence/b6a-num-${catalog}-1440.png`, fullPage: true });
     await page.goto(catalog === 'customers' ? '/outbound/new' : '/inbound/new');
-    // The previous owner selection left a local inbound draft; discard it explicitly.
-    if (catalog === 'warehouses' && (await page.getByRole('button', { name: '重新开始（清空草稿）' }).count()))
-      await page.getByRole('button', { name: '重新开始（清空草稿）' }).click();
+    // A previous catalog iteration may leave an inbound draft (owner/warehouse selection). Discard it if prompted.
+    const restartDraft = page.getByRole('button', { name: '重新开始（清空草稿）' });
+    await restartDraft.waitFor({ state: 'visible', timeout: 2000 }).catch(() => undefined);
+    if (await restartDraft.count()) await restartDraft.click();
     await page.getByLabel(selectLabel, { exact: true }).fill(item.code);
     const option = page.locator('.ant-select-item-option').filter({ hasText: `${name}已改名` });
-    if (catalog === 'owners') {
-      // G0 (P1_1 §7.9): non-default owners are not candidates for new documents until P1-3 opens G1.
-      await expect(option).toHaveCount(0);
-      await expect(page.getByText('没有匹配的货主')).toBeVisible();
-      await page.keyboard.press('Escape');
-    } else {
-      await expect(option).toBeVisible();
-      if (hideCode) await expect(option.getByRole('button', { name: '复制编码' })).toHaveCount(0);
-      else {
-        await option.getByRole('button', { name: '复制编码' }).click();
-        await expect(option).toBeVisible(); // Copy must not select or dismiss the dropdown.
-      }
-      await option.getByText(`${name}已改名`, { exact: true }).click();
-      await expect(
-        page.locator('.ant-select').filter({ has: page.getByLabel(selectLabel, { exact: true }) }),
-      ).toContainText(`${name}已改名`);
+    // P1-3 released G0: every active owner (including newly created ones) is a candidate for new documents.
+    await expect(option).toBeVisible();
+    if (hideCode) await expect(option.getByRole('button', { name: '复制编码' })).toHaveCount(0);
+    else {
+      await option.getByRole('button', { name: '复制编码' }).click();
+      await expect(option).toBeVisible(); // Copy must not select or dismiss the dropdown.
     }
+    await option.getByText(`${name}已改名`, { exact: true }).click();
+    await expect(
+      page.locator('.ant-select').filter({ has: page.getByLabel(selectLabel, { exact: true }) }),
+    ).toContainText(`${name}已改名`);
     // New document forms save this selection before returning to the catalog.
     await page.getByRole('menuitem').filter({ hasText: '基础资料' }).click();
     await expect(page).toHaveURL(/\/master-data$/);

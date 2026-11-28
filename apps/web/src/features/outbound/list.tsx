@@ -4,7 +4,7 @@ import { Link } from '@umijs/max';
 import { Button } from 'antd';
 import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
-import { ownerEmpty } from '../../components/owner-filter/owner-state';
+import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { DocumentConditions } from '../../components/BusinessList/document-conditions';
 import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
@@ -33,7 +33,7 @@ export function OrderList() {
         title: text.title,
         columns,
         description: text.guidance,
-        emptyText: ownerEmpty(state, undefined, '该货主暂无出库单'),
+        emptyText: <OwnerEmpty state={state} description="该货主暂无出库单" />,
         extra: (
           <Link to="/outbound/new">
             <DraftBadge kind="outbound">

@@ -3,7 +3,8 @@ import { Button, Empty } from 'antd';
 import { ownerFilterCopy, type MasterItem } from '@wms/contracts';
 import { friendlyError } from '../../api/errors';
 import type { ListState } from '../BusinessList/use-list-state';
-import { OwnerSelect } from './owner-select';
+import { LIST_EMPTY_TEXT } from '../BusinessList/config';
+import { OwnerSelect, useOwnerDirectory } from './owner-select';
 
 /** Server rejects unknown owner codes with this exact Chinese message; pages keep their own retry/clear actions. */
 export function isUnknownOwnerError(error: unknown): boolean {
@@ -33,11 +34,26 @@ export function ownerLabel(codes: string[], byCode: Map<string, MasterItem>): st
     .join('、');
 }
 
-/** When an owner filter is active, an empty result is explained and can be cleared (P1_2 §5). */
-export function ownerEmpty(state: ListState, fallback?: ReactNode, description?: ReactNode): ReactNode {
-  if (!state.params.owner) return fallback;
+/** When an owner filter is active, an empty result is explained and can be cleared (P1_2 §5).
+ *  P1-3 F4: a filter that only names disabled owners explains "停用且无历史" instead of the generic copy. */
+export function OwnerEmpty({
+  state,
+  fallback,
+  description,
+}: {
+  state: ListState;
+  fallback?: ReactNode;
+  description?: ReactNode;
+}) {
+  const { byCode } = useOwnerDirectory();
+  const codes = ownerCodes({ owner: state.params.owner });
+  // No owner filter: keep the page fallback, or the shared list empty copy (the table's own default
+  // cannot be used because a rendered element is never nullish).
+  if (!codes.length) return fallback ?? LIST_EMPTY_TEXT;
+  const owners = codes.map((code) => byCode.get(code));
+  const allInactive = owners.length > 0 && owners.every((owner) => owner && !owner.active);
   return (
-    <Empty description={description ?? ownerFilterCopy.emptyForOwner}>
+    <Empty description={allInactive ? ownerFilterCopy.inactiveEmpty : (description ?? ownerFilterCopy.emptyForOwner)}>
       <Button onClick={() => clearOwnerFilter(state)}>{ownerFilterCopy.viewAll}</Button>
     </Empty>
   );

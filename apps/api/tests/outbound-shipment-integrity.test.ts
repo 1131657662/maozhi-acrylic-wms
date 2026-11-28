@@ -47,6 +47,7 @@ test('B4d duplicate product lines support correction and reversal with net zero 
       c.db,
       {
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: 'B4D',
         lines: [1, 2].map(() => ({ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 200000 })),

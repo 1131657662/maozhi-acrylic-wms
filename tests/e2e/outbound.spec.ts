@@ -160,6 +160,10 @@ test('Web 可新建并编辑尚未扫码的出库计划', async ({ page }) => {
   await page.goto('/outbound/new');
   await expect(page.getByRole('heading', { name: '新建出库计划' })).toBeVisible();
   await expect(page.getByText('创建成功后自动生成 CK 单号')).toBeVisible();
+  // P1-3 (Q21): 货主必选且不预选默认货主，先选货主再选客户。
+  await expect(page.getByLabel('货主', { exact: true })).toHaveValue('');
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await masterOption(page, '合成货主').click();
   await page.getByLabel('客户').fill('DEMO-CUST-1');
   await masterOption(page, '合成客户 1', 'DEMO-CUST-1').click();
   await page.getByLabel('仓库').fill('DEMO-WH');

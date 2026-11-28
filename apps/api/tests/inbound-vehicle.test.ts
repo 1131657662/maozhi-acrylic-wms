@@ -79,8 +79,9 @@ test('工作台按类型与单据去重、同车分组，包含入库全部实�
       await db.run('UPDATE inbound_receipts SET posting_state=? WHERE id=?', [state, receipt.id]);
       if (state === 'pending') {
         await db.run(
-          `INSERT INTO outbound_orders(id,order_no,customer_name,warehouse_code,vehicle_no,created_at)
-          SELECT ?,?,customer_name,warehouse_code,vehicle_no,UTC_TIMESTAMP(3) FROM outbound_orders WHERE id='DEMO-001'`,
+          `INSERT INTO outbound_orders(id,order_no,customer_name,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,created_at)
+          SELECT ?,?,customer_name,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,UTC_TIMESTAMP(3)
+          FROM outbound_orders WHERE id='DEMO-001'`,
           [receipt.id, 'OUT-SAME-ID'],
         );
       }

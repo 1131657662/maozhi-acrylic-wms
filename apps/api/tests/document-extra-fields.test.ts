@@ -36,6 +36,7 @@ test('B4e 类型默认值、非法类型 422、列表筛选和导出投影一致
       .set('Idempotency-Key', randomUUID())
       .send({
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: 'B4E-TEST',
         billType: 'invalid',
@@ -85,6 +86,7 @@ test('B4e 类型默认值、非法类型 422、列表筛选和导出投影一致
       {
         orderNo: 'B4E-OUT-DEFAULT',
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: 'B4E-TEST',
         containerNo: '柜-02',

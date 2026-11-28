@@ -10,6 +10,7 @@ export const newReceipt = () => ({
 });
 export const newPlan = () => ({
   customerCode: 'DEMO-CUST-1',
+  ownerCode: 'DEMO-SUPPLIER',
   warehouseCode: 'DEMO-WH',
   vehicleNo: 'NUMBER-TEST',
   lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 302500 }],

@@ -31,6 +31,12 @@ test.beforeAll(async () => {
       ON DUPLICATE KEY UPDATE name=VALUES(name),active=0`,
       [inactiveOwnerCode],
     );
+    // P1-3 owner tab: preferences are display-only columns.
+    await db.run(
+      `UPDATE master_owners SET default_customer_code='DEMO-CUST-2',preferred_measure_mode='piece_weight',
+      preferred_pick_mode='manual' WHERE code=?`,
+      [defaultOwnerCode],
+    );
   } finally {
     await db.close();
   }
@@ -80,7 +86,8 @@ test('P1_2 停用货主 URL 可查、显示已停用标签与空态，清除后�
   await page.goto(`/inbound?owner=${inactiveOwnerCode}`);
   const chip = page.getByRole('group', { name: '已用筛选条件' });
   await expect(chip.getByText('停用货主（已停用）')).toBeVisible();
-  await expect(page.getByText('该货主暂无入库单')).toBeVisible();
+  // P1-3 F4：所选货主已停用且无历史时，空态说明「已停用，历史无记录」，不再用通用「暂无入库单」。
+  await expect(page.getByText(ownerCopy.inactiveEmpty)).toBeVisible();
   await expect(page.getByRole('button', { name: ownerCopy.viewAll })).toBeVisible();
   await page.getByRole('button', { name: ownerCopy.viewAll }).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
@@ -208,6 +215,27 @@ test('P1_2 报表与看板独立货主栏，选择后进入 URL 与请求', asyn
   await page.goto('/dashboard?fromDay=2026-11-01&toDay=2026-11-20');
   await chooseOwner(page, page.getByTestId('analysis-filters'));
   await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(defaultOwnerCode);
+});
+
+test('P1-3 货主页签显示默认客户/计量方式/拣货方式，不展示货主编码', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/master-data');
+  await page.getByRole('tab', { name: '货主', exact: true }).click();
+  const table = page.getByRole('table').first();
+  for (const name of ['名称', '默认客户', '计量方式', '拣货方式'])
+    await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
+  const row = table.getByRole('row').filter({ hasText: '合成货主' }).first();
+  await expect(row).toContainText('合成客户 2');
+  await expect(row).toContainText('按件重');
+  await expect(row).toContainText('手工');
+  // 货主编码仍是内部标识：列表与单元格都不展示/可复制。
+  await expect(page.getByText(defaultOwnerCode, { exact: true })).toHaveCount(0);
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `.local/evidence/p1-3/owner-tab-${width}.png`, animations: 'disabled' });
+  }
 });
 
 for (const width of [1440, 1280])

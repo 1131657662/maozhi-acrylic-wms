@@ -4,6 +4,7 @@ import { gramsToDecimal } from '../../db/weight.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
+import { assertStocktakeOwnerUnique } from './owner-guard.ts';
 import { lockCounting } from './window.ts';
 import { getStocktake, lineSelect, reading } from './read-model.ts';
 import { isBlindHidden, publicLine } from './visibility.ts';
@@ -23,7 +24,9 @@ export async function saveReading(db: Database, command: ReadingCommand) {
     await tx.get('SELECT id FROM stocktakes WHERE id=? FOR UPDATE', [id]);
     const replay = await replayCommand(tx, 'stocktake.reading', key, payload, actor, stocktakeLineSchema);
     if (replay) return replay;
-    await lockCounting(tx, id);
+    const counting = await lockCounting(tx, id);
+    // G1 also covers "continue counting": a cell that gained a second owner's stock is rejected early.
+    await assertStocktakeOwnerUnique(tx, String(counting.warehouse_code), [productCode]);
     const row = await tx.get(`${lineSelect} WHERE s.stocktake_id=? AND s.product_code=?`, [id, productCode]);
     ensure(row, 'STOCKTAKE_LINE_MISSING', '商品不在固定盘点范围中');
     const before = reading(row);

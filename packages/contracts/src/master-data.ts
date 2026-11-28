@@ -17,6 +17,8 @@ export const masterEditableFields = {
   address: optionalText(500),
   memo: optionalText(500),
 };
+export const ownerPreferredMeasureModeSchema = z.enum(['package_tonne', 'piece_weight']);
+export const ownerPreferredPickModeSchema = z.enum(['scan', 'manual']);
 export const masterItemSchema = z.object({
   code: z.string().min(1).max(64),
   name: z.string().min(1).max(200),
@@ -25,7 +27,19 @@ export const masterItemSchema = z.object({
   ...masterEditableFields,
   originKind: z.enum(['local', 'legacy', 'unknown']).optional(),
   inventoryEligible: z.boolean().optional(),
+  // Owner-only preferences (P1-3 owner tab); customer codes are not shown as raw owner codes.
+  defaultCustomerCode: z.string().max(80).nullable().optional(),
+  preferredMeasureMode: ownerPreferredMeasureModeSchema.nullable().optional(),
+  preferredPickMode: ownerPreferredPickModeSchema.nullable().optional(),
 });
+export const ownerPreferredMeasureModeOptions = [
+  { value: 'package_tonne', label: '按包/吨' },
+  { value: 'piece_weight', label: '按件重' },
+] as const;
+export const ownerPreferredPickModeOptions = [
+  { value: 'scan', label: '扫码' },
+  { value: 'manual', label: '手工' },
+] as const;
 export const masterItemsSchema = z.array(masterItemSchema);
 export const masterListQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),

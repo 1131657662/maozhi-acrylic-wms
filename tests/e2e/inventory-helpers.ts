@@ -54,8 +54,14 @@ export async function inventoryCell(db: Database) {
   return { productCode: code, warehouseCode: 'DEMO-WH' };
 }
 export async function post(page: Page, path: string, data: unknown, key = randomUUID()) {
+  // P1-3 (Q21) requires an explicit owner for new plans. The disposable E2E seed keeps the historical
+  // supplier code as its default owner; specs that assert owner behaviour pass their own code.
+  const body =
+    path === '/outbound' && data && typeof data === 'object' && !('ownerCode' in data)
+      ? { ...data, ownerCode: 'DEMO-SUPPLIER' }
+      : data;
   return page.request.post(`/api/v1${path}`, {
-    data,
+    data: body,
     headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': key },
   });
 }

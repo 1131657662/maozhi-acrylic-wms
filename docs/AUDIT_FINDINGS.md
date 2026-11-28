@@ -1,12 +1,24 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 多货主 P1-3 验收收口（分支 `codex/multi-owner-p1-3` HEAD `6c509d9`；评审 pass；未合并 master）
+
+2026-11-28，P1-3 在分支 `codex/multi-owner-p1-3`（起点 `master@f74f3e7`）按固定顺序完成 G1 盘点歧义守卫 → 放开 G0 → 迁移 `033_outbound_owner_required`，并补 G4 停用守卫测试、货主页签剩余列与 F4 空态；实现提交 `763d5ee`/`4f597f7`/`3971379`/`1b32dff`/`77355b2`，修复提交 `6c509d9`，验收记录见 [P1_3_ACCEPTANCE.md](P1_3_ACCEPTANCE.md)。t2 独立验证全部交付项通过并提 O1/O2（非阻塞）；t3 评审并入 T3-1/T3-2（=O1/O2）与 T3-3；t5 修复并补 API 用例；t6 复核 **pass**；t7 最终评审 **pass**（T3-1/T3-2/T3-3 关闭，提非阻塞 T7-1）；t4 收口关闭 T7-1 并补全量 test/build/E2E 记录。**O1/O2/T3-3/T7-1 均已关闭，无遗留阻塞项。本批未合并 master（待用户确认 `--no-ff`）。**
+
+| 编号 | 级别 | 问题 | 处理 / 关闭证据 |
+|---|---|---|---|
+| AF-P1-3-1 | low | O1（t2）：库存调整「多货主未传 `ownerCode`」经 `ensure` 抛 409，与文档 422 不一致 | **已关闭**（`6c509d9`）：`stockOwnerForCell` 改显式 `AppError(...,422)`；`owner-p1-3.test.ts` 断言 status=422+code 且库存不变；t6/t7 独立 HTTP 复核通过 |
+| AF-P1-3-2 | low | O2（t2）：库存调整「无任何库存行且未传 `ownerCode`」回退默认货主，与 P1-3 删除回退矛盾 | **已关闭**（`6c509d9`）：改为 422 `STOCK_ADJUST_OWNER_REQUIRED`（「库存调整必须指定货主」），`defaultOwner`/`OwnerRef` 删除；用例断言无写入、显式 `ownerCode` 正常入账；t6/t7 复核通过 |
+| AF-P1-3-3 | low | T3-3（t3）：`scripts/sql/verify-owner-base.sql §7.9` 仍断言「非默认货主库存必须为 0」，G0 已放开 | **已关闭**（`6c509d9`）：§7.9 与 §7.5 的 `*_non_default` 改历史/信息项，与 `verify-owner-base.ts` informational 口径一致；t6/t7 复核通过 |
+| AF-P1-3-4 | low | T7-1（t6/t7）：`.dsh/features/inventory.md` 仍写「无行默认货主」 | **已关闭**（t4）：改为「未传时只取唯一库存行货主；多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；无库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`，不回退默认货主」，§3.2 同步补显式 `ownerCode` |
+| AF-P1-3-5 | info | P1-3 受影响 E2E 首轮 2 项为本批空态改动；t4 全量主套件首轮 369/372，3 项为 P1-3 口径遗留（G0 旧断言、owner 页签横向滚动、出库草稿未选货主） | 已修测试夹具与 owner 页签滚动属性；t4 最终主套件 **372/372**、目录套件 **20/20**，见 `P1_3_ACCEPTANCE.md` §5.3/§5.7；不以单轮/单测替代完整套件结论 |
+
 ### 多货主 P1-2 货主过滤验收收口（已合并 master；merge `f860510`；F4/F6 转后续）
 
 2026-11-28，P1-2 在分支 `codex/multi-owner-p1-2`（起点 `master@d4906e9`）完成契约 `owner` 过滤、14 个 P1 页面筛选/显示与 E2E，实现提交 `5f5b9d1`/`160afda`/`a0837c7`/`962c643`/`18c6d61`/`5226d0d`，验收记录见 [P1_2_ACCEPTANCE.md](P1_2_ACCEPTANCE.md)。t2 独立验证核心通过并提 F1–F5；t3 评审 `needs_revision` 并新增 F7（high，报表查询/重置清空 owner）；t5 修复 F1/F2/F3/F5/F7（仅 `apps/web` + `tests/e2e`）；t6、t7 复核 **verdict=pass**；已按用户授权以 `--no-ff` **合并 master（merge `f860510`，代码 HEAD `5226d0d`）**，**origin/master 同步 `f860510`**。t4 收口复跑 `npm run test` **709/709 pass**、`npm run build` exit 0、完整 E2E 见 `P1_2_ACCEPTANCE.md` §5.1（两轮 369/371 + 失败项隔离重跑，不写成单轮全绿）。**F1/F2/F3/F5/F7 已关闭**，以下为转后续项：
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
-| AF-P1-2-1 | low | F4：`ownerFilterCopy.inactiveEmpty`（「该货主已停用，历史无记录」）已定义未使用；停用且无历史仍显示页面通用空态 | P1-3 文案/空态批或 P5；本批未改 |
+| AF-P1-2-1 | low | F4：`ownerFilterCopy.inactiveEmpty`（「该货主已停用，历史无记录」）已定义未使用；停用且无历史仍显示页面通用空态 | **P1-3 已关闭**：`components/owner-filter/owner-state.tsx` 的 `OwnerEmpty` 按所选货主状态选用 `inactiveEmpty`，入库/出库/库存三处空态接入；`tests/e2e/owner-filter.spec.ts` 断言「停用货主 URL → 已停用标签 + 历史无记录空态 + 查看全部货主」 |
 | AF-P1-2-2 | low | F6：`reports/diagnostics.ts` 的 `sourceDiagnostics` 只按 warehouse/product 统计软删/未识别/不可验证等对账元数据，未按 owner 作用域；G0 阶段不可见，P1-3 后与合计/明细口径不一致 | P5-1/P5-3 报表按货主重构时补 `owner` 作用域与断言；t5 按队长决定只登记 |
 | AF-P1-2-3 | low | `/audit` P1 不加货主过滤（`P1_2` §2 第 13 行、Q3：按单号/时间溯源）；派发文案「audit 读模型」与详细规格冲突时按规格执行 | 如后续需按 owner 溯源另立批补读模型；P1 保持现状 |
 | AF-P1-2-4 | low | 报表月度/周转/库龄只按 owner 过滤，未按货主分组/加列；明细仅加货主列（`P1_2` §10：P1 只加筛选与列） | P5-1 报表按货主与层重构 |

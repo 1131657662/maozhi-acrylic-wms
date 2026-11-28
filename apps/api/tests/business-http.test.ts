@@ -75,6 +75,7 @@ test('Web 同源会话可创建入库和出库计划并查询主数据', async (
     const planInput = {
       orderNo: 'OUT-HTTP-001',
       customerCode: 'DEMO-CUST-1',
+      ownerCode: 'DEMO-SUPPLIER',
       warehouseCode: 'DEMO-WH',
       vehicleNo: 'HTTP-TEST',
       billType: 'sales',

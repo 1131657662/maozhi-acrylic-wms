@@ -62,9 +62,10 @@ SELECT
  (SELECT COUNT(*) FROM stock r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) stock_orphan,
  (SELECT COUNT(*) FROM stock_journal r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) journal_orphan;
 
--- 7.5 流水与单据一致、历史留证（期望全 0）
+-- 7.5 流水与单据一致、历史留证（期望全 0；non_default_* 仅信息项，见下）
 SELECT COUNT(*) AS inbound_journal_mismatch FROM stock_journal j JOIN inbound_receipts r ON r.id=j.inbound_receipt_id WHERE j.owner_code<>r.owner_code;
 SELECT COUNT(*) AS outbound_journal_mismatch FROM stock_journal j JOIN outbound_orders o ON o.id=j.order_id WHERE j.owner_code<>o.owner_code;
+-- 信息项（P1-1/P1-2 的 G0 期望 0，P1-3 放开默认货主限制后允许非默认货主数据，不参与失败判定）：
 SELECT COUNT(*) AS inbound_non_default FROM inbound_receipts WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 SELECT COUNT(*) AS outbound_non_default FROM outbound_orders WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 SELECT COUNT(*) AS stock_non_default FROM stock WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
@@ -92,6 +93,7 @@ SELECT
   SUM(customer_code IS NOT NULL AND (customer_name IS NULL OR TRIM(customer_name)='')) AS code_without_name
 FROM outbound_orders;
 
--- 7.9 G0：非默认货主库存必须为 0
+-- 7.9 G0（历史/信息项）：032~P1-2 期间「非默认货主库存必须为 0」；P1-3 起放开默认货主限制，
+-- 该计数只作迁移前后对照，不再断言为 0。失败判定与 verify-owner-base.ts 的 informational 口径一致。
 SELECT COUNT(*) AS non_default_stock FROM stock
 WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);

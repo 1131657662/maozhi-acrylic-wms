@@ -45,6 +45,7 @@ test('B5c-2 foreign order or wrong order line shipment reference is rejected wit
     const created = await c
       .send('/outbound', {
         customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
         vehicleNo: '外单',
         lines: Array.from({ length: 2 }, () => ({

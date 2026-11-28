@@ -20,7 +20,6 @@ interface Props {
   disabled?: boolean;
   placeholder?: string;
   dropdownCreateLabel?: string;
-  newDocumentOnly?: boolean;
 }
 export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
@@ -34,12 +33,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
   const panel = useRef<HTMLDivElement>(null);
   const valueText = useRef<HTMLSpanElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
-  const { search, enabled, list, candidates, loading } = useMasterOptions(
-    catalog,
-    open && !props.disabled,
-    browse,
-    props.newDocumentOnly,
-  );
+  const { search, enabled, list, candidates, loading } = useMasterOptions(catalog, open && !props.disabled, browse);
   const { data: selected, error: selectedError } = useMasterItem(catalog, props.value);
   function changeOpen(next: boolean) {
     if (panel.current) panel.current.inert = !next;

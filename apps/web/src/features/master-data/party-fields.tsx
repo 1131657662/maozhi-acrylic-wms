@@ -13,13 +13,11 @@ export function PartyFields({
   placeholder,
   awaitingContact,
   dropdownCreateLabel,
-  newDocumentOnly,
 }: {
   partyType: PartyOwner['partyType'];
   placeholder?: string;
   awaitingContact?: string;
   dropdownCreateLabel?: string;
-  newDocumentOnly?: boolean;
 }) {
   const form = Form.useFormInstance(),
     field = partyType === 'customer' ? 'customerCode' : 'ownerCode';
@@ -31,7 +29,6 @@ export function PartyFields({
           catalog={partyType === 'customer' ? 'customers' : 'owners'}
           placeholder={placeholder}
           dropdownCreateLabel={dropdownCreateLabel}
-          newDocumentOnly={newDocumentOnly}
           onChange={() => form.setFieldValue('contactId', undefined)}
         />
       </ProForm.Item>

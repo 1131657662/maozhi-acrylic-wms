@@ -10,7 +10,7 @@ import { guardSearchTextDown } from './search-text-migration.ts';
 import { guardStocktakeBlindDown } from './stocktake-blind-migration.ts';
 import { installDiscoveryTriggers } from './stocktake-discovery-migration.ts';
 import { guardAuthDown } from './auth-migration.ts';
-import { guardOwnerBaseDown } from './owner-migration.ts';
+import { guardOwnerBaseDown, guardOutboundOwnerRequiredUp } from './owner-migration.ts';
 
 const migrations = [
   {
@@ -141,6 +141,7 @@ const migrations = [
   { id: '030_inbound_vehicle', guardedTables: ['inbound_vehicle_uses'] },
   { id: '031_inbound_line_evidence', guardedTables: [] },
   { id: '032_owner_base', guardedTables: [] },
+  { id: '033_outbound_owner_required', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -196,6 +197,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
         continue;
       }
       if (migration.id === '006_catalog_versioning') await preflightCatalog(connection);
+      if (migration.id === '033_outbound_owner_required') await guardOutboundOwnerRequiredUp(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,

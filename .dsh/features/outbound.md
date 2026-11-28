@@ -39,14 +39,14 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 
 1. 事务 + 全局创建锁（`app_meta.identity FOR UPDATE`）。
 2. 幂等重放（`outbound.create`）。
-3. 业务日期校验；客户/仓库/商品必须启用，商品必须有库存资格。
+3. 业务日期校验；**货主（必填 `ownerCode`，写入请求货主与名称快照，不再用默认货主）**、客户/仓库/商品必须启用，商品必须有库存资格。
 4. 生成单号 `CK-YYYYMMDD-NNN`（容量 999）；写 `outbound_orders` 与 `outbound_lines`（`line_position` 从 1 开始）。
-5. 快照：客户名、仓库名、联系人/地址、商品名/型号/包装；车辆按需建档。
+5. 快照：货主名、客户名、仓库名、联系人/地址、商品名/型号/包装；车辆按需建档。
 6. 审计 + 幂等结果。
 
 ### 3.2 编辑计划（`plans.ts:70-108`）
 
-- 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库不可改；明细只能改 `contract_no`/`memo`，商品与计划数量不可改（`edit-policy.ts`）。
+- 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库/货主不可改（P1-3：请求回带不同 `ownerCode` → 422 `OWNER_NOT_EDITABLE`）；明细只能改 `contract_no`/`memo`，商品与计划数量不可改（`edit-policy.ts`）。
 - 使用 `revision + digest` 乐观锁（`checkRevision`）；成功后 `revision+1`。
 
 ### 3.3 扫码事实（`scan/service.ts:42-98`）
@@ -111,7 +111,7 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
-| `outbound_orders` | 计划表头 | `status`、`revision`、`source_id`、`scan_closed_at`、`short_close_*`、客户/仓库快照、`owner_code`/`owner_name_snapshot`（Web 列表 `owner` 过滤与货主显示；P1-2 期间新单只写默认货主） |
+| `outbound_orders` | 计划表头 | `status`、`revision`、`source_id`、`scan_closed_at`、`short_close_*`、客户/仓库快照、`owner_code`（033 起 NOT NULL）/`owner_name_snapshot`（Web 列表 `owner` 过滤与货主显示；P1-3 起新单必须显式传 `ownerCode`） |
 | `outbound_lines` | 计划明细 | 计划包数/重量、`scan_packages`/`scan_weight_grams`、合同号/备注 |
 | `scan_facts` | 扫码记录 | UUID 主键、条码、重量、目录版本、设备、payload hash；不可变 |
 | `scan_fact_context` | 事实上下文 | 作业行归属、目录规格、context hash |
