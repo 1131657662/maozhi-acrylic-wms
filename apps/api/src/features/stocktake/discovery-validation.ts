@@ -1,6 +1,7 @@
 import { discoveryCopy } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
+import { assertStocktakeOwnerUnique } from './owner-guard.ts';
 
 export async function validateNewDiscovery(db: Database, id: string, warehouse: string, product: string) {
   if (
@@ -17,15 +18,14 @@ export async function validateDiscoveryProduct(db: Database, warehouse: string, 
     [product],
   );
   if (!valid) throw new AppError('DISCOVERY_PRODUCT_INVALID', discoveryCopy.invalidProduct, 422);
-  const stock = await db.get(
+  // G1: a discovered line posts to one owner, so every existing stock row for the cell must be empty.
+  const rows = await db.all(
     'SELECT packages,weight_tonnes,source_del_flag FROM stock WHERE warehouse_code=? AND product_code=? FOR UPDATE',
     [warehouse, product],
   );
-  if (
-    stock &&
-    (Number(stock.packages) !== 0 || Number(stock.weight_tonnes) !== 0 || Number(stock.source_del_flag) !== 0)
-  )
+  if (rows.some((row) => Number(row.packages) !== 0 || Number(row.weight_tonnes) !== 0 || Number(row.source_del_flag) !== 0))
     throw new AppError('DISCOVERY_STOCK_EXISTS', discoveryCopy.existingStock, 422);
+  await assertStocktakeOwnerUnique(db, warehouse, [product]);
 }
 export async function discoveryState(db: Database, id: string, warehouse: string) {
   const overlap = await db.get(
@@ -35,7 +35,7 @@ export async function discoveryState(db: Database, id: string, warehouse: string
     [id],
   );
   const invalid = await db.get(
-    `SELECT COUNT(*) AS n FROM stocktake_discovery_lines d
+    `SELECT COUNT(DISTINCT d.id) AS n FROM stocktake_discovery_lines d
     LEFT JOIN master_products p ON p.code=d.product_code
     LEFT JOIN stock b ON b.warehouse_code=d.warehouse_code AND b.product_code=d.product_code
     WHERE d.stocktake_id=? AND (d.warehouse_code<>? OR p.code IS NULL OR p.active<>1

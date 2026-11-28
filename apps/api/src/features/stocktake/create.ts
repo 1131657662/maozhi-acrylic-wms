@@ -7,6 +7,7 @@ import { hash } from '../../shared/hash.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
+import { assertStocktakeOwnerUnique, resolvedOwnerSql } from './owner-guard.ts';
 import { assertWarehouseOpen, journalWatermark } from './window.ts';
 import { getStocktake } from './read-model.ts';
 import { isBlindHidden, publicHeader } from './visibility.ts';
@@ -24,12 +25,14 @@ async function capture(db: Database, id: string, input: CreateStocktake) {
   const filter = codes
     ? `p.active=1 AND p.code IN (${codes.map(() => '?').join(',')})`
     : 's.product_code IS NOT NULL AND (p.active=1 OR s.packages<>0 OR s.weight_tonnes<>0)';
+  // G1: each product cell is resolved to exactly one owner so the snapshot never fans out per owner.
   await db.run(
     `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,packages,weight_tonnes)
     SELECT ?,p.code,p.name,COALESCE(s.packages,0),COALESCE(s.weight_tonnes,0)
     FROM master_products p LEFT JOIN stock s ON s.product_code=p.code AND s.warehouse_code=? AND s.source_del_flag=0
+      AND s.owner_code=${resolvedOwnerSql('?', 'p.code')}
     WHERE p.inventory_eligible=1 AND p.source_del_flag=0 AND ${filter}`,
-    [id, input.warehouseCode, ...(codes ?? [])],
+    [id, input.warehouseCode, input.warehouseCode, ...(codes ?? [])],
   );
   const rows = await db.all(
     'SELECT product_code,packages,weight_tonnes FROM stocktake_snapshots WHERE stocktake_id=? ORDER BY product_code',
@@ -83,6 +86,8 @@ export async function createStocktake(db: Database, input: CreateStocktake, key:
     if (replay) return replay;
     await activeMaster(tx, 'warehouses', payload.warehouseCode);
     await assertWarehouseOpen(tx, payload.warehouseCode);
+    // G1 must run before the snapshot is frozen: an ambiguous cell cannot be counted by one owner.
+    await assertStocktakeOwnerUnique(tx, payload.warehouseCode, payload.productCodes);
     const id = await insertHeader(tx, payload, actor);
     await capture(tx, id, payload);
     const after = await getStocktake(tx, id);

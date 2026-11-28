@@ -7,19 +7,32 @@ import { journalWatermark } from './window.ts';
 import { isBlindHidden } from './visibility.ts';
 import { ensure } from '../../shared/errors.ts';
 import { discoveryState } from './discovery-validation.ts';
+import { assertStocktakeOwnerUnique, resolvedOwnerSql } from './owner-guard.ts';
 
 export async function balanceMismatches(db: Database, id: string, warehouse: string): Promise<number> {
   const row = await db.get(
     `SELECT COUNT(*) AS n FROM stocktake_snapshots s
     LEFT JOIN stock b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
+      AND b.owner_code=${resolvedOwnerSql('?', 's.product_code')}
     WHERE s.stocktake_id=? AND (s.packages<>COALESCE(b.packages,0) OR s.weight_tonnes<>COALESCE(b.weight_tonnes,0))`,
-    [warehouse, id],
+    [warehouse, warehouse, id],
   );
   return Number(row?.n ?? 0);
+}
+/** G1 scope: only the counted products (fixed snapshot + discovered lines) must resolve to one owner. */
+async function countedProducts(db: Database, id: string): Promise<string[]> {
+  const rows = await db.all(
+    `SELECT product_code FROM stocktake_snapshots WHERE stocktake_id=?
+    UNION SELECT product_code FROM stocktake_discovery_lines WHERE stocktake_id=?`,
+    [id, id],
+  );
+  return rows.map((row) => String(row.product_code));
 }
 export async function stocktakePreview(db: Database, id: string) {
   const take = await getStocktake(db, id);
   ensure(!isBlindHidden(take), 'STOCKTAKE_NOT_REVEALED', stocktakeCopy.revealFirst);
+  // G1 blocks continuing/writing an ambiguous count, but a completed/voided count stays viewable.
+  if (take.status === 'counting') await assertStocktakeOwnerUnique(db, take.warehouseCode, await countedProducts(db, id));
   const unposted = await unpostedDocuments(db, take);
   const watermark = await journalWatermark(db, take.warehouseCode);
   const original = await db.get('SELECT journal_watermark FROM stocktakes WHERE id=?', [id]);
@@ -35,7 +48,7 @@ export async function stocktakePreview(db: Database, id: string) {
       ? Number(
           (
             await db.get(
-              `SELECT COUNT(*) AS n FROM stock b
+              `SELECT COUNT(DISTINCT b.product_code) AS n FROM stock b
     JOIN master_products p ON p.code=b.product_code AND p.inventory_eligible=1 AND p.source_del_flag=0
     WHERE b.warehouse_code=? AND b.source_del_flag=0 AND (b.packages<>0 OR b.weight_tonnes<>0)
     AND NOT EXISTS(SELECT 1 FROM stocktake_snapshots s
