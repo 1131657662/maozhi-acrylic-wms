@@ -10,9 +10,19 @@ test.beforeAll(async () => {
     const states = ['open', 'partially_shipped', 'confirmed', 'short_closed', 'cancelled', 'audited', 'submit', 'open'];
     for (const [i, status] of states.entries()) {
       await db.run(
-        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,warehouse_code,vehicle_no,status,source_id,created_at)
-        VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE status=VALUES(status)`,
-        ['U05-' + i, 'U05-' + i, '核对客户', 'DEMO-CUST-1', 'DEMO-WH', '核对车辆', status, i === 7 ? 'U05-H' : null],
+        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,status,source_id,created_at)
+        VALUES(?,?,?,?,?,'合成货主',?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE status=VALUES(status)`,
+        [
+          'U05-' + i,
+          'U05-' + i,
+          '核对客户',
+          'DEMO-CUST-1',
+          'DEMO-SUPPLIER',
+          'DEMO-WH',
+          '核对车辆',
+          status,
+          i === 7 ? 'U05-H' : null,
+        ],
       );
     }
   } finally {

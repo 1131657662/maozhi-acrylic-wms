@@ -25,9 +25,11 @@ async function openSample(page: Page, [catalog, label, name, url]: Sample) {
       json: { code: 'OK', message: '', data: { items, page: 1, pageSize: 20, total: items.length } },
     }));
   } else {
+    const ownerContact =
+      catalog === 'owners' ? { contact: '陈敏', phone: '13800000000', address: '上海市合成路 1 号' } : {};
     await page.route('**/api/v1/master/' + catalog + '?**', route => masterPage(route, [
-      mockProduct('123', { name, model: catalog === 'products' ? longModel : null }),
-      mockProduct('124', { name: catalog === 'products' ? longName : name + '二部', model: null }),
+      mockProduct('123', { name, model: catalog === 'products' ? longModel : null, ...ownerContact }),
+      mockProduct('124', { name: catalog === 'products' ? longName : name + '二部', model: null, ...ownerContact }),
     ]));
   }
   await page.goto(url);
@@ -73,9 +75,16 @@ for (const width of [1440, 1280]) {
       const first = rows.first();
       await expect(first.locator('.master-select-name')).toHaveText(name);
       await expect(first.locator('.master-select-code')).toHaveText(catalog === 'vehicles' || hideCode ? '' : '123');
-      const model = catalog === 'vehicles' ? '陈师傅' : catalog === 'products' ? longModel.trimEnd() : '';
+      const model =
+        catalog === 'vehicles'
+          ? '陈师傅'
+          : catalog === 'products'
+            ? longModel.trimEnd()
+            : catalog === 'owners'
+              ? '陈敏 · 上海市合成路 1 号'
+              : '';
       await expect(first.locator('.master-select-model')).toHaveText(model);
-      await expect(rows.last().locator('.master-select-model')).toHaveText('');
+      await expect(rows.last().locator('.master-select-model')).toHaveText(catalog === 'owners' ? model : '');
       const cells = await tracks(first);
       expect(cells).toHaveLength(hideCode ? 3 : 4);
       expect(cells[0]!.width).toBeGreaterThan(cells[2]!.width);

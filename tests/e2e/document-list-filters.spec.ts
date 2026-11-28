@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { screenRows, downloadAndCompare } from './export-helpers';
+import { chooseOwner } from './owner-filter-helpers';
 
 const base = '/inbound?sortBy=receiptNo&direction=asc&pageSize=20';
 const sample = 'LF-RK-';
@@ -34,7 +35,7 @@ test('双区未提交值、单端日期、移除条件与保存视图', async ({
   const trigger = bar.getByRole('button', { name: /筛选/ });
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
   const chips = page.getByRole('group', { name: '已用筛选条件' });
-  await bar.getByLabel('货主').fill('DEMO-SUPPLIER');
+  await chooseOwner(page, bar);
   await bar.getByRole('searchbox').fill(sample);
   await trigger.click();
   await drawer.getByLabel('随货单号').fill('LF-DN-');

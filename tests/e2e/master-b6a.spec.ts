@@ -11,7 +11,7 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   test.setTimeout(90000);
   const code = `UI-${randomUUID().slice(0, 8)}`;
   await page.goto('/inbound/new');
-  await choose(page, '货主', 'DEMO-SUPPLIER', '合成供应商');
+  await choose(page, '货主', 'DEMO-SUPPLIER', '合成货主');
   await choose(page, '仓库', 'DEMO-WH');
   const productItem = page
     .locator('.ant-form-item')

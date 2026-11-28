@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
+import { chooseOwner } from './owner-filter-helpers';
 
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -66,9 +67,10 @@ test('B1b1 多条件筛选与未知状态/空状态原文查询', async ({ page 
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
   await expect(list.getByTestId('status-tag').first()).toHaveText('未识别');
   const drawer = page.getByTestId('list-filters');
-  await drawer.getByRole('textbox', { name: /^货主/ }).fill('不存在');
+  await chooseOwner(page, drawer);
+  await drawer.getByRole('searchbox').fill('NO-MATCH-OWNER');
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
-  await expect(page.getByText('暂无匹配单据')).toBeVisible();
+  await expect(page.getByText('该货主暂无入库单')).toBeVisible();
   await page.goto('/inbound?keyword=WL-RK-&statusMissing=true');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(list.getByTestId('status-tag')).toHaveText('未识别');
