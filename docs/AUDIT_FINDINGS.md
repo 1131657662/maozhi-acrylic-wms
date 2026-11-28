@@ -2,7 +2,7 @@
 
 ### 多货主 P1-1 验收收口（032；无新增阻断，6 条 low 转后续批次）
 
-2026-11-28，分支 `codex/multi-owner-p1-1`（HEAD `747e36d`，**未合并 master**，master 仍 `b516349`；开发样本库仍 031）。t2 独立验证、t3 评审、t6 复核均 pass；t4 收口复跑完整 `npm run test` **708/708 pass exit 0**、`npm run build` exit 0、完整 E2E 见下。以下均为非阻断跟踪项，本批不改代码：
+2026-11-28，分支 `codex/multi-owner-p1-1`（**代码 HEAD `747e36d`；收口文档提交 `ea69c0a`**；**未合并 master**，master 仍 `b516349`；开发样本库仍 031）。t2 独立验证、t3 评审、t6 复核均 pass；t4 收口复跑完整 `npm run test` **708/708 pass exit 0**、`npm run build` exit 0、完整 E2E 见下。以下均为非阻断跟踪项，本批不改代码：
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | AF-P1-1-2 | low | 新单货主选择器仍列出全部启用货主；G0 仅服务端拦截非默认货主并返回 422 | P1-2 候选接口只返回默认货主给新单；P1-3 放开前不得依赖前端置灰 |
 | AF-P1-1-3 | low | `outbound_orders.owner_code` 过渡期可空，服务端固定写默认货主 | P1-3 **033** 收紧 NOT NULL 并删除默认货主回退 |
 | AF-P1-1-4 | low | B 类 28 文件的 owner 过滤/证据限定未做，单默认货主下正确 | 最迟 P1-3 G1 / P1-4；P5-1 报表按货主 |
-| AF-P1-1-5 | low | 完整 E2E 存在顺序/负载相关抖动：t5 首轮 356/361（5 个非清单 spec，单独 18/18）；t4 串行 360/361（仅 `boundary` B4a R1，单独 2/2） | 均已单独重跑排除，未发现货主/编码断言失败；E2E 单独串行执行，合并前以 t4 结果为准 |
+| AF-P1-1-5 | low | 完整 E2E 存在定位/负载相关抖动：t5 首轮 356/361（5 个非清单 spec，单独 18/18）；t4 串行 360/361（仅 `boundary` B4a R1 strict-mode 双匹配，t8 限定关键信息 region 后 `--repeat-each=3` 6/6，t4 单独 2/2） | 均已单独重跑排除，未发现货主/编码断言失败；E2E 单独串行执行，合并前以 t4 360/361 + t8 boundary 复跑为准 |
 | AF-P1-1-6 | low | 032 后 `stock`/`stock_journal` 含 `owner_code`，027 旧备份基线指纹不可比 | 027 基线重建时补 owner；本批未改 `maintenance/baseline.ts` |
 
 ### Web 壳 mix header 收尾（F1/F2 文档项已处理；F3 测试脆点跟进）

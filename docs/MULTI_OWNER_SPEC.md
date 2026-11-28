@@ -1,8 +1,8 @@
 # 多货主模式正式规格（MULTI_OWNER_SPEC）
 
-> 状态：**用户已确认（2026-11-27），已合并（master）**。本文业务条款自用户确认起生效；产品代码、接口与数据库迁移尚未实现（最高仍 031，下一号 032 未启用），实施按 §15 分批。P1 文档就绪与 P1-1 迁移 032 规格见 `docs/P1_1_OWNER_BASE_SPEC.md`，P1-2 货主过滤规格见 `docs/P1_2_OWNER_FILTER_SPEC.md`。
+> 状态：**用户已确认（2026-11-27），业务条款已合并（master）**。**P1-1 已实现（代码 HEAD `747e36d`）、032 已启用、待合并；master 仍 031**。实施按 §15 分批；P1 文档就绪与 P1-1 迁移 032 规格见 `docs/P1_1_OWNER_BASE_SPEC.md`，P1-2 货主过滤规格见 `docs/P1_2_OWNER_FILTER_SPEC.md`。
 >
-> 来源：`.local/multi-owner-requirements.md`（2026-11-27 第 1–19 轮）、`.local/multi-owner-flow.md`（v0.3）、`AGENTS.md`、`docs/DOMAIN_RULES.md`、`docs/MASTER_DATA_SPEC.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/CUTOVER_PLAN.md`、`docs/UX_STANDARDS.md`、`docs/WEB_UX_SPEC.md`、`docs/DECISION_LOG.md` 与当前 `apps/api/migrations/001–031`、`apps/api/src/db/weight.ts`。
+> 来源：`.local/multi-owner-requirements.md`（2026-11-27 第 1–19 轮）、`.local/multi-owner-flow.md`（v0.3）、`AGENTS.md`、`docs/DOMAIN_RULES.md`、`docs/MASTER_DATA_SPEC.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/CUTOVER_PLAN.md`、`docs/UX_STANDARDS.md`、`docs/WEB_UX_SPEC.md`、`docs/DECISION_LOG.md` 与当前 `apps/api/migrations/001–032`、`apps/api/src/db/weight.ts`。
 >
 > 权威关系：本文已由用户 2026-11-27 确认；实施前按 §18 同步修订 `AGENTS.md`、`docs/DOMAIN_RULES.md`、`docs/README.md`、`docs/DECISION_LOG.md`、`docs/MASTER_DATA_SPEC.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PRINT_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/UX_STANDARDS.md`、`docs/PAGE_REDESIGN_SPEC.md`、`docs/VISUAL_SPEC.md` 等被 §18 点名的文件。未列出的旧规则继续有效。
 >

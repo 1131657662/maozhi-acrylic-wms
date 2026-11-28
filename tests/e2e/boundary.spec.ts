@@ -66,7 +66,9 @@ test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page })
       containerNo: plan.containerNo,
       lines: plan.lines.map(({ id, contractNo, memo }) => ({ id, contractNo, memo })),
     });
-    await expect(page.getByText('B4A-Web改后车号', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: '关键信息' }).getByText('B4A-Web改后车号', { exact: true }),
+    ).toBeVisible();
     expect(await db.all('SELECT * FROM outbound_lines WHERE order_id=?', [plan.id])).toEqual(lineBefore);
     const upload = () =>
       pda.post(`scan/plans/${plan.id}/facts`, {

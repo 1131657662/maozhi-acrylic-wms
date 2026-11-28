@@ -66,7 +66,7 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 | 单测（新增） | `npx tsx --test apps/api/tests/owner-base.test.ts` | 2/2 pass |
 | 类型/构建 | `npm run typecheck`、`npm run build` | 均 exit 0（2026-11-28；构建产物 `apps/web/dist`） |
 | 项目测试 | `npm run test` | **708/708 pass，exit 0**（API 632 + 小程序/design-tokens/hover-tooltip；2026-11-28） |
-| 完整 E2E（t4） | `npx playwright test` | **360/361 pass**（39.7 分钟）；唯一失败 `boundary.spec.ts` B4a R1 在 PATCH 200 后的文本可见性等待超时，单独重跑 **2/2 pass**，判抖动；无货主/编码相关失败 |
+| 完整 E2E（t4） | `npx playwright test` | **360/361 pass**（39.7 分钟）；唯一失败 `boundary.spec.ts` B4a R1 为 strict-mode 同时匹配 2 个 `B4A-Web改后车号`（编辑表单/关键信息），t8 限定 `关键信息` region 后 `--repeat-each=3` **6/6 pass**；无货主/编码相关失败 |
 | 契约生成 | `npm run openapi` | 已重新生成 `docs/api/*` |
 | Web 截图 | — | 未做：本批不改版式，仅隐藏货主编码/改字段标签；未迁移开发样本库，无可用的已迁移预览库；按 `AGENTS.md` 不为截图改测试基础设施 |
 
@@ -99,15 +99,15 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 
 - `npm run test`：**708/708 pass，exit 0**（耗时约 25.95 分钟；日志 `.local/t4-test.log`）。
 - `npm run build`：exit 0（`.local/t4-build.log`）。
-- 完整 E2E：`npx playwright test` **360/361 pass**（39.7 分钟；`.local/t4-e2e.log`）。唯一失败 `boundary.spec.ts:11 B4a R1` 在 Web PATCH 返回 200 后等待 `B4A-Web改后车号` 文本可见超时；单独重跑 `boundary.spec.ts` **2/2 pass**（`.local/t4-e2e-boundary-rerun.log`），判为顺序/负载相关抖动；全部货主、编码与货主页签断言通过。
+- 完整 E2E：`npx playwright test` **360/361 pass**（39.7 分钟；`.local/t4-e2e.log`）。唯一失败 `boundary.spec.ts:11 B4a R1` 是 strict-mode 同时匹配 2 个 `B4A-Web改后车号`（编辑表单与关键信息区域）；t8 改为在 `关键信息` region 内断言，`--repeat-each=3` **6/6 pass**（`.local/t8-boundary-repeat3.log`）；t4 当时单独重跑亦 2/2。全部货主、编码与货主页签断言通过。
 - t5 记录的另一组首轮抖动（356/361，app-header/list-ux-a-resize×2/reports-charts×2，单独 18/18）保留为历史记录；t4 完整串行复跑未复现这 5 项。
-- 工作区干净、HEAD 待本笔文档提交；开发样本库仍 031；**未合并 master、未推送**。
+- 工作区干净、HEAD `ea69c0a`（代码 `747e36d` + 收口文档）；开发样本库仍 031；**未合并 master、未推送**。
 
 ## 7. 未做与后续
 
 - **未应用开发样本库**：`maozhi_dev_sample` 仍为 031 结构；按用户要求「不写开发样本库」，本批只在临时克隆库演练。应用开发库需用户确认 + 备份 + 指纹。
 - **未做页面货主过滤**（P1-4）、未做 P1-3 G1 盘点歧义发布门禁与 033 收紧（`outbound_orders.owner_code NOT NULL`、删除默认货主回退）。
-- **E2E 已完成本批适配**：16 spec + 2 helper 见 §6.3，受影响 58/58 pass；完整主套件 356/361 + 5 个非清单失败单独重跑 18/18，按并发负载抖动登记。`npm run test` 不含 E2E，E2E 需单独执行。
+- **E2E 已完成本批适配**：16 spec + 2 helper 见 §6.3，受影响 58/58 pass；完整主套件以 **t4 的 360/361** 为主证据（唯一抖动 boundary B4a R1，单独重跑通过）；t5 的 356/361 是并发负载下的历史记录，不作主证据。`npm run test` 不含 E2E，E2E 需单独执行。
 - **B 类 28 的 owner 过滤/证据限定未做**：只保证单默认货主下正确，按 §2.3 最迟 P1-3 G1/P1-4。
 - **027 备份基线**：032 后 `stock`/`stock_journal` 含 owner 列，旧基线指纹不可比；P1-1 未改 `maintenance/baseline.ts`，重建基线时补 owner。
 - **实体设备/生产验收**：未做，也不在本批承诺。
