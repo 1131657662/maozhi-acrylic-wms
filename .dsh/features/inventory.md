@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责

@@ -1,6 +1,6 @@
 # 功能：入库
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/INBOUND_*`、`docs/UX_STANDARDS.md`。
 
 ## 1. 职责

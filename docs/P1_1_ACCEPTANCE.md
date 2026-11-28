@@ -1,6 +1,6 @@
 # P1-1 货主底座实现验收记录（P1_1_ACCEPTANCE）
 
-> 状态：**实现完成，待独立验证（t2）与评审（t3）**。
+> 状态：**实现、独立验证（t2）、评审（t3）与收口（t4）已完成，待用户确认合并；未合并 master、未推送**。
 > 分支 `codex/multi-owner-p1-1`；起点 `master@b516349`（`merge: multi owner P1 docs ready`）。
 > 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → P1_1 为准。
 
@@ -8,7 +8,7 @@
 
 - **做**：032 迁移 up/down（supplier→owner、默认货主、owner 回填、`legacy_code` 迁移标记、联系人重建、`customer_name` NULL、FK/索引、D1–D10）；`apps/api/src` 45 个 stock/stock_journal 读写文件的 owner 适配（A13/B28/C4）；契约 8 文件按 P1_2 §2.4 改「货主」（保留一个兼容阶段的旧字段/旧别名）；货主档案 API 与 Web「货主」页签（原位替换供应商、界面不展示编码、同名用联系人与地址区分）；G0 过渡限制（新单只接受默认货主，422）；迁移演练/验收 SQL、单测。
 - **不做**：P1-2/P1-4 页面货主过滤与 Web 全站文案批（仅做契约改名所需的页面字段/标签同步）；P2 批次/等级/商品 UUID；P3 双层库存；P4 拣货/条码按货主；P5 盘点按货主；小程序/PDA 改动；老 ERP 历史单据迁移；开发样本库迁移或造数；合并 master。
-- **范围说明**：派发合同把 P1_2 §2.4 的契约 8 文件与货主档案 API/UI 并入本批，但明确不做页面货主过滤。因此本批 = P1-1 + P1-2 的改名/档案部分（不是 P1-1 规格文档 §1.2 原来的「零 Web 改动」）。E2E 16 spec + 2 helper 与页面过滤仍归界面批。
+- **范围说明**：派发合同把 P1_2 §2.4 的契约 8 文件与货主档案 API/UI 并入本批，但明确不做页面货主过滤。因此本批 = P1-1 + P1-2 的改名/档案部分（不是 P1-1 规格文档 §1.2 原来的「零 Web 改动」）。E2E 16 spec + 2 helper 已在 t5 适配（见 §6.3）；页面货主过滤仍归 P1-4。
 
 ## 2. 交付清单
 
@@ -66,6 +66,7 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 | 单测（新增） | `npx tsx --test apps/api/tests/owner-base.test.ts` | 2/2 pass |
 | 类型/构建 | `npm run typecheck`、`npm run build` | 均 exit 0（2026-11-28；构建产物 `apps/web/dist`） |
 | 项目测试 | `npm run test` | **708/708 pass，exit 0**（API 632 + 小程序/design-tokens/hover-tooltip；2026-11-28） |
+| 完整 E2E（t4） | `npx playwright test` | **360/361 pass**（39.7 分钟）；唯一失败 `boundary.spec.ts` B4a R1 在 PATCH 200 后的文本可见性等待超时，单独重跑 **2/2 pass**，判抖动；无货主/编码相关失败 |
 | 契约生成 | `npm run openapi` | 已重新生成 `docs/api/*` |
 | Web 截图 | — | 未做：本批不改版式，仅隐藏货主编码/改字段标签；未迁移开发样本库，无可用的已迁移预览库；按 `AGENTS.md` 不为截图改测试基础设施 |
 
@@ -94,9 +95,19 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 - 本批重跑：`npm run test` **708/708 pass、exit 0**；`npm run build` exit 0；`git diff --check` exit 0。
 - 说明：`合成供应商` 仅保留为种子/夹具中的**货主名称数据**（不是界面标签或定位），t1 保留它是为了不改变 B5d-2 的已发布报表字段基线；页面、表格、选择器与筛选的定位词全部为「货主」，货主编码与 `legacyCode` 均不展示。若后续要求夹具数据也零「供应商」，需同时改 `seed-test.ts` 与 B5d-2 基线，属数据口径变更，不在本批静默执行。
 
-## 7. 未做与后续- **未应用开发样本库**：`maozhi_dev_sample` 仍为 031 结构；按用户要求「不写开发样本库」，本批只在临时克隆库演练。应用开发库需用户确认 + 备份 + 指纹。
+### 6.4 t4 收口复跑（2026-11-28）
+
+- `npm run test`：**708/708 pass，exit 0**（耗时约 25.95 分钟；日志 `.local/t4-test.log`）。
+- `npm run build`：exit 0（`.local/t4-build.log`）。
+- 完整 E2E：`npx playwright test` **360/361 pass**（39.7 分钟；`.local/t4-e2e.log`）。唯一失败 `boundary.spec.ts:11 B4a R1` 在 Web PATCH 返回 200 后等待 `B4A-Web改后车号` 文本可见超时；单独重跑 `boundary.spec.ts` **2/2 pass**（`.local/t4-e2e-boundary-rerun.log`），判为顺序/负载相关抖动；全部货主、编码与货主页签断言通过。
+- t5 记录的另一组首轮抖动（356/361，app-header/list-ux-a-resize×2/reports-charts×2，单独 18/18）保留为历史记录；t4 完整串行复跑未复现这 5 项。
+- 工作区干净、HEAD 待本笔文档提交；开发样本库仍 031；**未合并 master、未推送**。
+
+## 7. 未做与后续
+
+- **未应用开发样本库**：`maozhi_dev_sample` 仍为 031 结构；按用户要求「不写开发样本库」，本批只在临时克隆库演练。应用开发库需用户确认 + 备份 + 指纹。
 - **未做页面货主过滤**（P1-4）、未做 P1-3 G1 盘点歧义发布门禁与 033 收紧（`outbound_orders.owner_code NOT NULL`、删除默认货主回退）。
-- **E2E 16 spec + 2 helper 未适配/未运行**：本批改字段名与标签，E2E 仍按旧 `supplier*`，归 P1-3/P1-5 界面批；`npm run test` 不含 E2E。
+- **E2E 已完成本批适配**：16 spec + 2 helper 见 §6.3，受影响 58/58 pass；完整主套件 356/361 + 5 个非清单失败单独重跑 18/18，按并发负载抖动登记。`npm run test` 不含 E2E，E2E 需单独执行。
 - **B 类 28 的 owner 过滤/证据限定未做**：只保证单默认货主下正确，按 §2.3 最迟 P1-3 G1/P1-4。
 - **027 备份基线**：032 后 `stock`/`stock_journal` 含 owner 列，旧基线指纹不可比；P1-1 未改 `maintenance/baseline.ts`，重建基线时补 owner。
 - **实体设备/生产验收**：未做，也不在本批承诺。
