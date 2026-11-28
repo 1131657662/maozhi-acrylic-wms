@@ -1,6 +1,7 @@
 import { WEB_LIST_PAGE_SIZES, tonnes } from '@wms/contracts';
 import type { ListTableProps } from './table-types';
 export type { ListData } from './table-types';
+import { LIST_EMPTY_TEXT } from './config';
 import { ListExportPanel } from './list-export';
 import { ColumnReset } from './column-reset';
 import { useColumnLayout } from './use-column-layout';
@@ -166,7 +167,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
               ...(!props.exportInHeader ? [<ListExportPanel key="export" {...props} />] : []),
             ]}
             scroll={{ x: layout.width, y: 480, scrollToFirstRowOnChange: false }}
-            locale={{ emptyText: props.emptyText ?? '没有符合条件的记录，可调整筛选条件或重置后重试' }}
+            locale={{ emptyText: props.emptyText ?? LIST_EMPTY_TEXT }}
             rowSelection={{
               alwaysShowAlert: true,
               selectedRowKeys: selected,

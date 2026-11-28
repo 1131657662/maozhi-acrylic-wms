@@ -12,7 +12,7 @@ import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
 import { ImportOutlined } from '@ant-design/icons';
 import { useListState } from '../../components/BusinessList/use-list-state';
-import { ownerEmpty } from '../../components/owner-filter/owner-state';
+import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { webListKeys } from '../web-lists/keys';
 import { inboundColumns } from './list-columns';
 import { inboundListCopy as text } from './list-copy';
@@ -41,12 +41,16 @@ export function InboundList() {
           ),
           selection: text.selection,
         },
-        emptyText: ownerEmpty(
-          state,
-          <Empty description={text.empty}>
-            <Button onClick={state.reset}>{text.resetFilters}</Button>
-          </Empty>,
-          '该货主暂无入库单',
+        emptyText: (
+          <OwnerEmpty
+            state={state}
+            fallback={
+              <Empty description={text.empty}>
+                <Button onClick={state.reset}>{text.resetFilters}</Button>
+              </Empty>
+            }
+            description="该货主暂无入库单"
+          />
         ),
         extra: (
           <Link to="/inbound/new">

@@ -29,3 +29,6 @@ export interface ListTableLabels {
   titleSuffix: ReactNode;
   selection: (count: number) => string;
 }
+
+/** Default "no rows" copy; owner-filtered lists replace it only when an owner is actually selected. */
+export const LIST_EMPTY_TEXT = '没有符合条件的记录，可调整筛选条件或重置后重试';

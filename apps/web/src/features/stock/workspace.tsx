@@ -6,7 +6,7 @@ import type { WebStockRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { ListFilters, WarehouseFilter } from '../../components/BusinessList/filters';
 import { OwnerFormField } from '../../components/owner-filter/owner-field';
-import { ownerEmpty } from '../../components/owner-filter/owner-state';
+import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
 import { useListState, type ListState } from '../../components/BusinessList/use-list-state';
 import { businessCopy } from '../../business-copy';
@@ -101,7 +101,13 @@ function stockListConfig(state: ListState, onAdjust: (row: WebStockRow) => void)
     icon: <InboxOutlined />,
     description: stockPageCopy.description,
     columns: stockListColumns(onAdjust),
-    emptyText: ownerEmpty(state, <EmptyState description={stockPageCopy.emptyList} />, '该货主暂无库存'),
+    emptyText: (
+      <OwnerEmpty
+        state={state}
+        fallback={<EmptyState description={stockPageCopy.emptyList} />}
+        description="该货主暂无库存"
+      />
+    ),
     extra: (
       <Toolbar>
         <span data-testid="stock-source-label">
