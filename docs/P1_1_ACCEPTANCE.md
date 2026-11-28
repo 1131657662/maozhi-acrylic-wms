@@ -1,6 +1,6 @@
 # P1-1 货主底座实现验收记录（P1_1_ACCEPTANCE）
 
-> 状态：**实现、独立验证（t2）、评审（t3）与收口（t4）已完成，待用户确认合并；未合并 master、未推送**。
+> 状态：**已合并（merge `f1e78ff`，origin/master 同步 `f1e78ff`）**。实现、独立验证（t2）、评审（t3）与收口（t4）均已完成；合并前代码 HEAD `747e36d` + 收口文档 `ea69c0a`。
 > 分支 `codex/multi-owner-p1-1`；起点 `master@b516349`（`merge: multi owner P1 docs ready`）。
 > 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → P1_1 为准。
 
@@ -66,7 +66,7 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 | 单测（新增） | `npx tsx --test apps/api/tests/owner-base.test.ts` | 2/2 pass |
 | 类型/构建 | `npm run typecheck`、`npm run build` | 均 exit 0（2026-11-28；构建产物 `apps/web/dist`） |
 | 项目测试 | `npm run test` | **708/708 pass，exit 0**（API 632 + 小程序/design-tokens/hover-tooltip；2026-11-28） |
-| 完整 E2E（t4） | `npx playwright test` | **360/361 pass**（39.7 分钟）；唯一失败 `boundary.spec.ts` B4a R1 为 strict-mode 同时匹配 2 个 `B4A-Web改后车号`（编辑表单/关键信息），t8 限定 `关键信息` region 后 `--repeat-each=3` **6/6 pass**；无货主/编码相关失败 |
+| 完整 E2E（t4） | `npx playwright test` | **360/361 pass**（39.7 分钟）；唯一失败 `boundary.spec.ts` B4a R1 为 strict-mode 同时匹配 2 个 `B4A-Web改后车号`（编辑表单/关键信息），t8 限定 `关键信息` region 后 `--repeat-each=3` 6/6，t9 独立复跑 6/6，合计 **12/12**；无货主/编码相关失败 |
 | 契约生成 | `npm run openapi` | 已重新生成 `docs/api/*` |
 | Web 截图 | — | 未做：本批不改版式，仅隐藏货主编码/改字段标签；未迁移开发样本库，无可用的已迁移预览库；按 `AGENTS.md` 不为截图改测试基础设施 |
 
@@ -99,9 +99,9 @@ B 类在 G0 单默认货主期间按 `(warehouse, product)` 读写不会撞行�
 
 - `npm run test`：**708/708 pass，exit 0**（耗时约 25.95 分钟；日志 `.local/t4-test.log`）。
 - `npm run build`：exit 0（`.local/t4-build.log`）。
-- 完整 E2E：`npx playwright test` **360/361 pass**（39.7 分钟；`.local/t4-e2e.log`）。唯一失败 `boundary.spec.ts:11 B4a R1` 是 strict-mode 同时匹配 2 个 `B4A-Web改后车号`（编辑表单与关键信息区域）；t8 改为在 `关键信息` region 内断言，`--repeat-each=3` **6/6 pass**（`.local/t8-boundary-repeat3.log`）；t4 当时单独重跑亦 2/2。全部货主、编码与货主页签断言通过。
+- 完整 E2E：`npx playwright test` **360/361 pass**（39.7 分钟；`.local/t4-e2e.log`）。唯一失败 `boundary.spec.ts:11 B4a R1` 是 strict-mode 同时匹配 2 个 `B4A-Web改后车号`（编辑表单与关键信息区域）；t8 改为在 `关键信息` region 内断言，t8 `--repeat-each=3` **6/6**，t9 独立复跑 **6/6**，合计 **12/12**（`.local/t8-boundary-repeat3.log`、`.local/evidence/t9-boundary-repeat3-*.log`）；全部货主、编码与货主页签断言通过。
 - t5 记录的另一组首轮抖动（356/361，app-header/list-ux-a-resize×2/reports-charts×2，单独 18/18）保留为历史记录；t4 完整串行复跑未复现这 5 项。
-- 工作区干净、HEAD `ea69c0a`（代码 `747e36d` + 收口文档）；开发样本库仍 031；**未合并 master、未推送**。
+- 已按用户授权合并 master：merge `f1e78ff`（代码 `747e36d` + 收口文档 `ea69c0a`），origin/master 同步 `f1e78ff`；开发样本库仍 031。
 
 ## 7. 未做与后续
 
