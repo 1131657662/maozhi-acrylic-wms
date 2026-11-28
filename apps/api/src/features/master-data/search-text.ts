@@ -6,7 +6,7 @@ export const SEARCH_TEXT_BATCH_SIZE = 100;
 export const SEARCH_TEXT_TARGETS = {
   products: { table: 'master_products', key: 'code' },
   customers: { table: 'master_customers', key: 'code' },
-  suppliers: { table: 'master_suppliers', key: 'code' },
+  owners: { table: 'master_owners', key: 'code' },
   vehicles: { table: 'master_vehicles', key: 'id' },
 } as const;
 export type SearchTextCatalog = keyof typeof SEARCH_TEXT_TARGETS;

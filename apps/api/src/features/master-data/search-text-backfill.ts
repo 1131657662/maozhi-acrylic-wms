@@ -24,13 +24,17 @@ async function fillBatch(db: Database, catalog: SearchTextCatalog): Promise<numb
   });
 }
 
-export async function backfillSearchText(db: Database): Promise<Record<SearchTextCatalog, number>> {
-  const counts = { products: 0, customers: 0, suppliers: 0, vehicles: 0 };
-  for (const catalog of Object.keys(counts) as SearchTextCatalog[]) {
+export async function backfillSearchText(db: Database): Promise<Partial<Record<SearchTextCatalog, number>>> {
+  const counts: Partial<Record<SearchTextCatalog, number>> = {};
+  for (const catalog of Object.keys(SEARCH_TEXT_TARGETS) as SearchTextCatalog[]) {
+    const { table } = SEARCH_TEXT_TARGETS[catalog];
+    // Test databases may stop before 032 (owner table) or 022 (search_text column).
+    if (!(await db.get('SHOW TABLES LIKE ?', [table]))) continue;
+    counts[catalog] = 0;
     let filled: number;
     do {
       filled = await fillBatch(db, catalog);
-      counts[catalog] += filled;
+      counts[catalog]! += filled;
     } while (filled > 0);
   }
   return counts;

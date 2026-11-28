@@ -27,7 +27,7 @@ export const ledgerFields = `${balanceFields},
   COALESCE(i.created_at,hi.created_at,b.created_at,hb.created_at) AS documentCreated,
   COALESCE(i.created_by,hi.created_by,'') AS documentActor,COALESCE(b.vehicle_no,hb.vehicle_no,'') AS vehicleNo,
   COALESCE(i.memo,hi.memo,'') AS memo,COALESCE(b.customer_name,hb.customer_name,su.name,'') AS partner,
-  COALESCE(i.supplier_code,hi.supplier_code,b.customer_code,hb.customer_code) AS documentPartyCode,
+  COALESCE(i.owner_code,hi.owner_code,b.customer_code,hb.customer_code) AS documentPartyCode,
   c.original_operation_id AS originalOperationId`;
 export const balanceFrom = `FROM stock_journal s
   JOIN master_products p ON p.code=s.product_code AND p.inventory_eligible=1
@@ -51,7 +51,7 @@ export const ledgerFrom = `${balanceFrom}
   LEFT JOIN inbound_receipts hi ON hi.receipt_no=s.source_order_no AND s.source_id IS NOT NULL AND s.source_business_type='inbound'
   LEFT JOIN outbound_orders b ON b.id=COALESCE(s.order_id,sc.outbound_order_id)
   LEFT JOIN outbound_orders hb ON hb.order_no=s.source_order_no AND s.source_id IS NOT NULL AND s.source_business_type='outbound'
-  LEFT JOIN master_suppliers su ON su.code=COALESCE(i.supplier_code,hi.supplier_code)`;
+  LEFT JOIN master_owners su ON su.code=COALESCE(i.owner_code,hi.owner_code)`;
 export function dimensionFilter(
   query: Pick<ReportQuery, 'warehouse' | 'product' | 'warehouseCodes' | 'productCode'> & { source?: string },
 ) {

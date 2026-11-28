@@ -36,7 +36,8 @@ export const rawFactSchema = factSchema.extend({
   receivedAt: z.string().transform(isoDate),
   planVersion: z.coerce.number().pipe(z.literal(1)),
 });
-export const headerSql = `SELECT id,order_no AS orderNo,customer_name AS customerName,customer_code AS customerCode,warehouse_code AS warehouseCode,
+export const headerSql = `SELECT id,order_no AS orderNo,customer_name AS customerName,customer_code AS customerCode,owner_code AS ownerCode,
+  owner_name_snapshot AS ownerName,warehouse_code AS warehouseCode,
   warehouse_name_snapshot AS warehouseName,contact_id AS contactId,vehicle_id AS vehicleId,
   ship_to_name AS shipToName,ship_to_phone AS shipToPhone,ship_to_address AS shipToAddress,bill_type AS billType,container_no AS containerNo,
   vehicle_no AS vehicleNo,memo,status,scan_closed_at AS scanClosedAt,revision,1 AS planVersion,created_at AS createdAt,

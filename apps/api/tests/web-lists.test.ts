@@ -16,7 +16,7 @@ test('Web 列表多条件/日期边界/稳定分页，软删明细不进入包�
         (
           await context.web.get('/api/v1/web/lists/inbound').query({
             keyword: 'WL-RK-',
-            supplier: '合成供应商',
+            owner: 'DEMO-SUPPLIER',
             warehouse: 'DEMO-WH',
             postingState: 'pending',
             from: '2026-11-02T00:00:00+08:00',

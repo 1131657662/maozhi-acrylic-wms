@@ -4,12 +4,14 @@ import { reportMasters } from './report-fixtures.ts';
 
 export async function seedReportPerformance(db: Database, count: number): Promise<void> {
   await reportMasters(db, 'PERF-REPORT');
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   const tonne = (n: number) => (n * 0.3001).toFixed(4);
   await db.transaction(async (tx) => {
     await tx.run(
-      `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_business_type,source_row_json)
-      VALUES('PERF-REPORT','PERF-REPORT',0,0,'2025-12-31 12:00:00',?,'import',?)`,
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_business_type,source_row_json)
+      VALUES('PERF-REPORT',?,'PERF-REPORT',0,0,'2025-12-31 12:00:00',?,'import',?)`,
       [
+        owner,
         randomUUID(),
         JSON.stringify({
           create_time: '2025-12-31 12:00:00',
@@ -24,8 +26,9 @@ export async function seedReportPerformance(db: Database, count: number): Promis
       const values: (string | number)[] = [],
         placeholders: string[] = [];
       for (let n = offset; n < Math.min(count, offset + 1000); n++) {
-        placeholders.push("('PERF-REPORT','PERF-REPORT',1,'0.3001','2026-01-05 12:00:00',?,'inbound',?)");
+        placeholders.push("('PERF-REPORT',?,'PERF-REPORT',1,'0.3001','2026-01-05 12:00:00',?,'inbound',?)");
         values.push(
+          owner,
           `perf-${n}`,
           JSON.stringify({
             create_time: '2026-01-05 12:00:00',
@@ -37,13 +40,13 @@ export async function seedReportPerformance(db: Database, count: number): Promis
         );
       }
       await tx.run(
-        `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_business_type,source_row_json) VALUES ${placeholders.join(',')}`,
+        `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_business_type,source_row_json) VALUES ${placeholders.join(',')}`,
         values,
       );
     }
     await tx.run(
-      `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_row_json) VALUES('PERF-REPORT','PERF-REPORT',?,?,?)`,
-      [count, tonne(count), JSON.stringify({ stock_qty: count, stock_weight: tonne(count) })],
+      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES('PERF-REPORT',?,'PERF-REPORT',?,?,?)`,
+      [owner, count, tonne(count), JSON.stringify({ stock_qty: count, stock_weight: tonne(count) })],
     );
   });
 }

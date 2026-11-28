@@ -11,17 +11,17 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await page.goto('/' + kind);
     await action.click();
     await expect(page.locator('.receipt-editor h1')).toHaveText(inbound ? '登记入库' : '新建出库计划');
-    const party = inbound ? '供应商' : '客户';
+    const party = inbound ? '货主' : '客户';
     const partyCode = inbound ? 'DEMO-SUPPLIER' : 'DEMO-CUST-1';
-    for (const [label, code] of [
-      [party, partyCode],
-      ['仓库', 'DEMO-WH'],
-      ['商品', 'ACR-032'],
+    for (const [label, code, optionText] of [
+      [party, partyCode, inbound ? '合成供应商' : partyCode],
+      ['仓库', 'DEMO-WH', 'DEMO-WH'],
+      ['商品', 'ACR-032', 'ACR-032'],
     ]) {
       await page.getByLabel(label!, { exact: true }).fill(code!);
       await page
         .locator('.ant-select-dropdown:visible .ant-select-item-option')
-        .filter({ hasText: code })
+        .filter({ hasText: optionText })
         .first()
         .click();
     }

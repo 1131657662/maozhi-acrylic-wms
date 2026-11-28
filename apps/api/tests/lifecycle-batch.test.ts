@@ -21,7 +21,7 @@ test('B6b Step 3 批量撤销逐单部分成功且重放不重复补偿', async 
           [productCode, `批量验收商品 ${productCode}`],
         );
         await db.run(
-          'INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,10,?,0)',
+          'INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,10,?,0)',
           ['DEMO-WH', productCode, '3.0000'],
         );
       }

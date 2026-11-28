@@ -44,6 +44,7 @@ export const webInboundQuerySchema = z
     ...status,
     ...productReverse,
     keyword: text,
+    owner: text,
     supplier: text,
     deliveryNo: text,
     vehicleNo: text,
@@ -56,7 +57,7 @@ export const webInboundQuerySchema = z
       .enum([
         'createdAt',
         'receiptNo',
-        'supplierName',
+        'ownerName',
         'warehouseName',
         'status',
         'postingState',

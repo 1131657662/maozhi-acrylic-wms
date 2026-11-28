@@ -97,7 +97,7 @@ test('NULL 回填可重复执行且有数据时拒绝回退 022', async () => {
     const first = await backfillSearchText(db);
     const second = await backfillSearchText(db);
     assert.equal(first.products, 1);
-    assert.deepEqual(second, { products: 0, customers: 0, suppliers: 0, vehicles: 0 });
+    assert.deepEqual(second, { products: 0, customers: 0, owners: 0, vehicles: 0 });
     await rewindTo(db, '022_master_search_text');
     await assert.rejects(migrateDown(db), /master_.*search_text 已有数据/);
     for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])

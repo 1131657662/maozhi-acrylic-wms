@@ -10,6 +10,7 @@ import { guardSearchTextDown } from './search-text-migration.ts';
 import { guardStocktakeBlindDown } from './stocktake-blind-migration.ts';
 import { installDiscoveryTriggers } from './stocktake-discovery-migration.ts';
 import { guardAuthDown } from './auth-migration.ts';
+import { guardOwnerBaseDown } from './owner-migration.ts';
 
 const migrations = [
   {
@@ -139,6 +140,7 @@ const migrations = [
   { id: '029_notifications', guardedTables: ['notifications', 'notification_scan_state'] },
   { id: '030_inbound_vehicle', guardedTables: ['inbound_vehicle_uses'] },
   { id: '031_inbound_line_evidence', guardedTables: [] },
+  { id: '032_owner_base', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -236,6 +238,7 @@ export async function migrateDown(db: Database): Promise<void> {
           await connection.get('SELECT 1 FROM stock_journal WHERE source_line_id IS NOT NULL LIMIT 1') ||
           await connection.get('SELECT 1 FROM inbound_lines GROUP BY receipt_id,product_code HAVING COUNT(*)>1 LIMIT 1')
         )) throw new Error('拒绝回退：已有随货单号、逐行流水或同商品多行');
+        if (migration.id === '032_owner_base') await guardOwnerBaseDown(connection);
         if (migration.id === '028_auth_extensions') await guardAuthDown(connection);
         if (
           migration.id === '027_restore_baselines' &&

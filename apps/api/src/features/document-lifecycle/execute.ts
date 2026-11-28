@@ -12,6 +12,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { postInventory, postInboundLines } from '../inventory/posting.ts';
 import { documentTables, lockDocument, type DocumentTarget } from './document.ts';
+import { defaultOwner } from '../master-data/owners.ts';
 import { lifecyclePreview } from './preview.ts';
 
 interface CloseCommand extends DocumentTarget {
@@ -20,8 +21,13 @@ interface CloseCommand extends DocumentTarget {
   key: string;
   actor: Actor;
 }
+async function documentOwner(db: Database, command: CloseCommand): Promise<string> {
+  const row = await db.get(`SELECT owner_code FROM ${documentTables[command.kind].table} WHERE id=?`, [command.id]);
+  return row ? String(row.owner_code) : (await defaultOwner(db)).code;
+}
 async function compensate(db: Database, command: CloseCommand, before: LifecyclePreview) {
   if (command.action === 'void') return null;
+  const ownerCode = await documentOwner(db, command);
   const operation = await createOperation(
     db,
     `${command.kind}.reverse`,
@@ -38,6 +44,7 @@ async function compensate(db: Database, command: CloseCommand, before: Lifecycle
       operation,
       warehouse: before.lines[0]!.warehouseCode,
       changes: before.lines.map((line) => ({
+        ownerCode,
         sourceLineId: refs.get(line.journalId)!,
         productCode: line.productCode,
         packagesDelta: line.packagesDelta,
@@ -52,6 +59,7 @@ async function compensate(db: Database, command: CloseCommand, before: Lifecycle
     operation,
     before.lines[0]!.warehouseCode,
     before.lines.map((line) => ({
+      ownerCode,
       productCode: line.productCode,
       packagesDelta: line.packagesDelta,
       weightDeltaGrams: line.weightDeltaGrams,

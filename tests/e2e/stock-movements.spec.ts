@@ -155,7 +155,7 @@ async function seedStockRows(db: Database, count: number) {
       [code, code],
     );
     await db.run(
-      "INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',?,10,'1.0000')",
+      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),?,10,'1.0000')",
       [code],
     );
     if (index === 0) await seedJournal(db, code);
@@ -172,9 +172,9 @@ async function seedJournal(db: Database, productCode: string) {
       [id, `DEMO-WH/${productCode}`],
     );
     await db.run(
-      `INSERT INTO stock_journal(operation_id,warehouse_code,product_code,packages_delta,tonnes_delta,
+      `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
       packages_before,packages_after,tonnes_before,tonnes_after,created_at,source_del_flag)
-      VALUES(?,'DEMO-WH',?,0,'0.0000',10,10,'1.0000','1.0000',UTC_TIMESTAMP(3),0)`,
+      VALUES(?,'DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),?,0,'0.0000',10,10,'1.0000','1.0000',UTC_TIMESTAMP(3),0)`,
       [id, productCode],
     );
   }

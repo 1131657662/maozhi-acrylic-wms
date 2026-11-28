@@ -1,6 +1,6 @@
 # 架构：本仓库自身结构
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
 
 ## 1. 仓库布局
 
@@ -147,7 +147,7 @@ src/lib/            通用工具
 
 ## 9. 数据层与迁移
 
-- `apps/api/migrations/` 共 62 个 SQL = 31 对 `NNN_*.up.sql` / `.down.sql`，最高 `031_inbound_line_evidence`。
+- `apps/api/migrations/` 共 64 个 SQL = 32 对 `NNN_*.up.sql` / `.down.sql`，最高 `032_owner_base`（货主底座；down 守卫在 `db/owner-migration.ts`）。
 - 迁移器：`apps/api/src/db/migrate.ts` 维护每号迁移的 `guardedTables`，迁移前后校验表指纹；`scripts/mysql/migrate.ts` 提供 up/down 入口。
 - 状态表 `schema_migrations`；启动断言依赖其中 `state='applied'`。
 - 只读检查模块：`db/*-readiness.ts`（catalog、handoff、lifecycle、stocktake、boundary、corrections、master、audit）。

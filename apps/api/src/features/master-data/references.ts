@@ -9,27 +9,41 @@ export interface MasterReference {
 export async function masterReferences(db: Database, catalog: MasterCatalog, code: string): Promise<MasterReference[]> {
   const references: MasterReference[] = [];
   const product = catalog === 'products';
-  if (product || catalog === 'warehouses' || catalog === 'suppliers') {
-    const clause = product ? 'l.product_code=?' : `r.${catalog === 'warehouses' ? 'warehouse' : 'supplier'}_code=?`;
+  const owner = catalog === 'owners' || catalog === 'suppliers';
+  if (product || catalog === 'warehouses' || owner) {
+    const columns = product ? 'l.product_code' : catalog === 'warehouses' ? 'r.warehouse_code' : 'r.owner_code';
     const rows = await db.all(
       `SELECT DISTINCT r.receipt_no AS documentNo FROM inbound_receipts r
       JOIN inbound_lines l ON l.receipt_id=r.id AND l.source_del_flag=0
-      WHERE r.source_del_flag=0 AND r.posting_state='pending' AND ${clause}`,
+      WHERE r.source_del_flag=0 AND r.posting_state='pending' AND ${columns}=?`,
       [code],
     );
     references.push(...rows.map((row) => ({ kind: 'inbound', documentNo: String(row.documentNo) })));
   }
-  if (product || catalog === 'warehouses' || catalog === 'customers') {
-    const clause = product ? 'l.product_code=?' : `o.${catalog === 'warehouses' ? 'warehouse' : 'customer'}_code=?`;
+  if (product || catalog === 'warehouses' || owner || catalog === 'customers') {
+    const columns = product
+      ? 'l.product_code'
+      : catalog === 'warehouses'
+        ? 'o.warehouse_code'
+        : catalog === 'customers'
+          ? 'o.customer_code'
+          : 'o.owner_code';
     const rows = await db.all(
       `SELECT DISTINCT o.order_no AS documentNo FROM outbound_orders o
       JOIN outbound_lines l ON l.order_id=o.id AND l.source_del_flag=0
-      WHERE o.source_del_flag=0 AND o.status IN ('open','frozen','partially_shipped') AND ${clause}`,
+      WHERE o.source_del_flag=0 AND o.status IN ('open','frozen','partially_shipped') AND ${columns}=?`,
       [code],
     );
     references.push(...rows.map((row) => ({ kind: 'outbound', documentNo: String(row.documentNo) })));
   }
   if (product || catalog === 'warehouses') references.push(...(await inventoryReferences(db, { product, code })));
+  if (owner) {
+    const stock = await db.get(
+      'SELECT 1 FROM stock WHERE owner_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1',
+      [code],
+    );
+    if (stock) throw new AppError('OWNER_HAS_STOCK', '货主仍有库存，不能停用', 422);
+  }
   return references;
 }
 async function inventoryReferences(

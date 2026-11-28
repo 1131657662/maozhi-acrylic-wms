@@ -73,7 +73,7 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
 
 for (const [label, catalog] of [
   ['客户', 'customers'],
-  ['供应商', 'suppliers'],
+  ['货主', 'owners'],
 ] as const) {
   test(`B6g-2 ${label}沿用 q 搜索与对应零结果文案`, async ({ page }) => {
     await page.goto(catalog === 'customers' ? '/outbound/new' : '/inbound/new');

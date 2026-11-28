@@ -12,8 +12,8 @@ test('B5a 新建业务日期上海默认与超过三个月二次确认', async (
   await page.goto('/inbound/new');
   const field = page.getByLabel('业务日期', { exact: true });
   await expect(field).toHaveValue(shanghaiToday());
-  await page.getByLabel('供应商', { exact: true }).fill('DEMO-SUPPLIER');
-  await masterOption(page, '合成供应商', 'DEMO-SUPPLIER').click();
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await masterOption(page, '合成供应商').click();
   await page.getByLabel('仓库', { exact: true }).fill('DEMO-WH');
   await masterOption(page, '合成仓库', 'DEMO-WH').click();
   await page.getByLabel('商品', { exact: true }).fill('ACR-032');

@@ -108,7 +108,7 @@ test('B6b Step 4 单月单据汇总 XLSX 与列表逐字段、顺序和合计一
       'status',
       'postingState',
       'products',
-      'supplierName',
+      'ownerName',
       'warehouseName',
       'createdAt',
     ].map((key) => listFields.inbound.find((field) => field.key === key)!);

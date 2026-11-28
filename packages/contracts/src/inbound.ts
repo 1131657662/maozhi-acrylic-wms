@@ -17,19 +17,26 @@ export const inboundLineInputSchema = z.strictObject({
   weightGrams: gramsSchema,
   memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).nullable().optional(),
 });
-export const createInboundSchema = z.strictObject({
-  ...businessDateFields,
-  contactId: z.uuid().nullable().optional(),
-  receiptNo: z.string().trim().min(1).max(100).optional(),
-  deliveryNo: z.string().trim().max(100).nullable().optional(),
-  vehicleNo: z.union([plateSchema, z.string().trim().length(0)]).optional(),
-  supplierCode: codeSchema,
-  warehouseCode: codeSchema,
-  billType: inboundBillTypeSchema.default('purchase'),
-  containerNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.containerNo).nullable().optional(),
-  memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).optional(),
-  lines: z.array(inboundLineInputSchema).min(1).max(50),
-});
+export const createInboundSchema = z
+  .strictObject({
+    ...businessDateFields,
+    contactId: z.uuid().nullable().optional(),
+    receiptNo: z.string().trim().min(1).max(100).optional(),
+    deliveryNo: z.string().trim().max(100).nullable().optional(),
+    vehicleNo: z.union([plateSchema, z.string().trim().length(0)]).optional(),
+    ownerCode: codeSchema.optional(),
+    // Deprecated input alias: read and map to ownerCode, never written back.
+    supplierCode: codeSchema.optional(),
+    warehouseCode: codeSchema,
+    billType: inboundBillTypeSchema.default('purchase'),
+    containerNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.containerNo).nullable().optional(),
+    memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).optional(),
+    lines: z.array(inboundLineInputSchema).min(1).max(50),
+  })
+  .refine((value) => Boolean(value.ownerCode ?? value.supplierCode), {
+    message: '请选择货主',
+    path: ['ownerCode'],
+  });
 export const inboundLineSchema = inboundLineInputSchema.extend({
   id: codeSchema,
   productName: z.string(),
@@ -45,8 +52,8 @@ export const inboundReceiptSchema = z.object({
   status: z.string().nullable().default(null),
   postingState: z.enum(['legacy', 'pending', 'confirmed', 'reversed', 'voided']).default('legacy'),
   confirmationOperationId: z.uuid().nullable().default(null),
-  supplierCode: codeSchema,
-  supplierName: z.string(),
+  ownerCode: codeSchema,
+  ownerName: z.string(),
   warehouseCode: codeSchema,
   warehouseName: z.string(),
   billType: inboundBillTypeSchema.nullable().default(null),

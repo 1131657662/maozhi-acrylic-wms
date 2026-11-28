@@ -43,7 +43,7 @@ const operationTypes = new Set(
     'stock',
     'master',
     'master.customers',
-    'master.suppliers',
+    'master.owners', 'master.suppliers',
     'master.warehouses',
     'master.products',
     'master.categories',

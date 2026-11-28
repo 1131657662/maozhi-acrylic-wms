@@ -6,7 +6,7 @@ import { numberingFixture } from './numbering-fixture.ts';
 test('B4a R3 四类主数据各605条，分页无重漏、末条可达、名称/编码搜索与精确回显', async () => {
   const f = await numberingFixture();
   try {
-    for (const catalog of ['products', 'warehouses', 'customers', 'suppliers']) {
+    for (const catalog of ['products', 'warehouses', 'customers', 'owners']) {
       const rows = Array.from({ length: 605 }, (_, i) => [`B4A-${String(i + 1).padStart(4, '0')}`, `资料-${i + 1}`]);
       await f.db.run(
         `INSERT INTO master_${catalog}(code,name,created_at,updated_at${catalog === 'products' ? ',source_kind' : ''}) VALUES ${rows.map(() => `(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)${catalog === 'products' ? ",'erp-product'" : ''})`).join(',')}`,

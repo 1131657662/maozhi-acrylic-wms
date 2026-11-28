@@ -33,7 +33,7 @@ test('020 multiple shipments or unmatched original lines stay NULL, legacy order
     await c.db.run(`UPDATE document_correction_lines SET shipment_line_id=NULL,packages_before=100,
       packages_after=90,tonnes_before='30.0000',tonnes_after='27.0000'`);
     const before = (await c.current()).corrections!.effective;
-    for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
+    for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
     await rewindTo(c.db, '020_correction_shipment_line');
@@ -68,7 +68,7 @@ test('020 backfills one shipment without changing effective amounts; non-null re
     await c.post(await c.input()).expect(200);
     const before = (await c.detail()).body.data.corrections.effective;
     await c.db.run('UPDATE document_correction_lines SET shipment_line_id=NULL');
-    for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
+    for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
     await rewindTo(c.db, '020_correction_shipment_line');

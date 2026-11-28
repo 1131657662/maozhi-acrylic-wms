@@ -11,8 +11,8 @@ test.beforeAll(async () => {
   try {
     for (let i = 0; i < 23; i++) {
       await db.run(
-        `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,created_by,created_at,status,posting_state,delivery_no,vehicle_no)
-        VALUES(?,?,'DEMO-SUPPLIER','DEMO-WH','owner',?,'pending','pending',?,?) ON DUPLICATE KEY UPDATE id=inbound_receipts.id`,
+        `INSERT INTO inbound_receipts(id,receipt_no,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at,status,posting_state,delivery_no,vehicle_no)
+        VALUES(?,?,'DEMO-SUPPLIER','DEMO-SUPPLIER','DEMO-WH','owner',?,'pending','pending',?,?) ON DUPLICATE KEY UPDATE id=inbound_receipts.id`,
         [
           receipt(i),
           receipt(i),
@@ -34,7 +34,7 @@ test('双区未提交值、单端日期、移除条件与保存视图', async ({
   const trigger = bar.getByRole('button', { name: /筛选/ });
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
   const chips = page.getByRole('group', { name: '已用筛选条件' });
-  await bar.getByLabel('供应商').fill('DEMO-SUPPLIER');
+  await bar.getByLabel('货主').fill('DEMO-SUPPLIER');
   await bar.getByRole('searchbox').fill(sample);
   await trigger.click();
   await drawer.getByLabel('随货单号').fill('LF-DN-');

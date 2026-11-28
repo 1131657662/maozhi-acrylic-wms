@@ -44,7 +44,7 @@ test('analysis aggregates effective flows and uses business-code tie breaks', ()
     ['CUS-A', 'CUS-B'],
   );
   assert.deepEqual(
-    result.tops.suppliers.map((item) => item.code),
+    result.tops.owners.map((item) => item.code),
     ['SUP-C', 'SUP-A', 'SUP-B'],
   );
   assert.equal(result.tops.products[0]?.rankedGrams, 500);

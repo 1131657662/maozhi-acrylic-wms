@@ -10,7 +10,7 @@ test('F03 同仓同品两条物理行换序无差异，改动只定位到对应�
   try {
     await db.run("UPDATE stock SET packages=1 WHERE product_code='ACR-032'");
     await db.run(
-      "INSERT INTO stock(warehouse_code,product_code,source_del_flag,packages,weight_tonnes) VALUES('DEMO-WH','ACR-032',1,2,0.4)",
+      "INSERT INTO stock(warehouse_code,owner_code,product_code,source_del_flag,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'ACR-032',1,2,0.4)",
     );
     const baseline = await captureBaseline(db);
     assert.deepEqual(

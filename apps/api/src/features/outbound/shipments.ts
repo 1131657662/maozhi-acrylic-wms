@@ -42,10 +42,15 @@ export async function createShipment(
   return id;
 }
 export function shipmentStockChanges(order: Detail, lines: ActualQuantity[]) {
-  const totals = new Map<string, { productCode: string; packagesDelta: number; weightDeltaGrams: number }>();
+  const ownerCode = order.ownerCode;
+  if (!ownerCode) throw new AppError('OWNER_MISSING', '出库单缺少货主，无法扣减库存', 409);
+  const totals = new Map<
+    string,
+    { ownerCode: string; productCode: string; packagesDelta: number; weightDeltaGrams: number }
+  >();
   for (const line of lines) {
     const productCode = order.lines.find((item) => item.id === line.lineId)!.productCode;
-    const total = totals.get(productCode) ?? { productCode, packagesDelta: 0, weightDeltaGrams: 0 };
+    const total = totals.get(productCode) ?? { ownerCode, productCode, packagesDelta: 0, weightDeltaGrams: 0 };
     total.packagesDelta -= line.actualPackages;
     total.weightDeltaGrams -= line.actualWeightGrams;
     totals.set(productCode, total);

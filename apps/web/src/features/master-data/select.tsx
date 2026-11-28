@@ -22,6 +22,9 @@ interface Props {
   dropdownCreateLabel?: string;
 }
 export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) {
+  const hideCode = catalog === 'owners' || catalog === 'suppliers';
+  const note = (item: { contact?: string | null; address?: string | null; model?: string | null }) =>
+    hideCode ? (item.contact ?? item.address ?? null) : (item.model ?? null);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState(false);
@@ -55,17 +58,13 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
   const current = rows.get(props.value ?? '');
   const options = candidates.map((item) => ({
     value: item.code,
-    label: (
-      <>
-        {item.name} · {item.code}
-      </>
-    ),
-    'aria-label': `${item.name} · ${item.code}`,
+    label: <>{hideCode ? item.name : `${item.name} · ${item.code}`}</>,
+    'aria-label': hideCode ? item.name : `${item.name} · ${item.code}`,
   }));
   return (
     <>
       <Tooltip
-        title={current ? `${current.name} · ${current.code}` : undefined}
+        title={current ? (hideCode ? current.name : `${current.name} · ${current.code}`) : undefined}
         trigger={['hover', 'focus']}
         open={hintOpen && Boolean(current)}
         onOpenChange={(next) => {
@@ -91,7 +90,17 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
           options={options}
           optionRender={(option) => {
             const item = rows.get(String(option.value));
-            return item ? <MasterOptionLabel name={item.name} code={item.code} model={catalog === 'categories' ? null : item.model} /> : option.label;
+            return item ? (
+              <MasterOptionLabel
+                name={item.name}
+                code={item.code}
+                model={catalog === 'categories' ? null : item.model}
+                note={note(item)}
+                hideCode={hideCode}
+              />
+            ) : (
+              option.label
+            );
           }}
           labelRender={(option) => {
             const item = rows.get(String(option.value));
@@ -101,11 +110,12 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
                 ellipsis
                 style={{ display: 'block', maxWidth: '100%', color: 'inherit' }}
               >
-                <MasterLabel item={item} />
+                <MasterLabel item={item} hideCode={hideCode} note={note(item)} />
               </Typography.Text>
             ) : (
               <span>
-                {option.value} · {selectedError ? searchText.unavailable : searchText.selectedLoading}
+                {hideCode ? null : `${option.value} · `}
+                {selectedError ? searchText.unavailable : searchText.selectedLoading}
               </span>
             );
           }}

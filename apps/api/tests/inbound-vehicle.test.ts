@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { rewindTo } from './migration-boundary.ts';
 import test from 'node:test';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { dashboardVehicles } from '../src/features/workbench/vehicles.ts';
 import { numberingFixture, newReceipt, origin } from './numbering-fixture.ts';
+import { fixture } from './fixture.ts';
 
 test('入库可选车号按归一化复用，重试保留原快照、关联和审计', async () => {
   const context = await numberingFixture();
@@ -103,31 +103,34 @@ test('工作台按类型与单据去重、同车分组，包含入库全部实�
 });
 
 test('030 空迁移可往返，关联或任一车号列非空时在 DDL 前拒绝回退', async () => {
-  const context = await numberingFixture();
-  const { db, web } = context;
+  const { db, dispose } = await fixture('030_inbound_vehicle');
   try {
-    await rewindTo(db, '030_inbound_vehicle');
     await migrateDown(db);
     assert.equal(await db.get("SHOW TABLES LIKE 'inbound_vehicle_uses'"), undefined);
-    await migrateUp(db);
-    const receipt = (
-      await web
-        .post('/api/v1/inbound')
-        .set('origin', origin)
-        .set('idempotency-key', randomUUID())
-        .send({ ...newReceipt(), vehicleNo: '沪A49213' })
-        .expect(200)
-    ).body.data;
-    await db.run('UPDATE inbound_receipts SET vehicle_id=NULL,vehicle_no=NULL WHERE id=?', [receipt.id]);
-    await rewindTo(db, '030_inbound_vehicle');
+    await migrateUp(db, '030_inbound_vehicle');
+    const vehicleId = randomUUID(),
+      receiptId = `030-${randomUUID()}`;
+    await db.run(
+      `INSERT INTO master_vehicles(id,plate_original,plate_normalized,active,source,use_count,created_at,updated_at)
+      VALUES(?,?,?,1,'manual',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      [vehicleId, '沪A49213', '沪A49213'],
+    );
+    await db.run(
+      `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,created_by,created_at,status,posting_state)
+      VALUES(?,?,'DEMO-SUPPLIER','DEMO-WH','owner',UTC_TIMESTAMP(3),'pending','pending')`,
+      [receiptId, `RK-${receiptId}`],
+    );
+    await db.run('INSERT INTO inbound_vehicle_uses(vehicle_id,receipt_id,created_at) VALUES(?,?,UTC_TIMESTAMP(3))', [
+      vehicleId,
+      receiptId,
+    ]);
     await assert.rejects(migrateDown(db), /inbound_vehicle_uses.*含有数据/);
-    const link = await db.get('SELECT vehicle_id FROM inbound_vehicle_uses WHERE receipt_id=?', [receipt.id]);
-    await db.run('DELETE FROM inbound_vehicle_uses WHERE receipt_id=?', [receipt.id]);
+    await db.run('DELETE FROM inbound_vehicle_uses WHERE receipt_id=?', [receiptId]);
     for (const params of [
-      [link!.vehicle_id, null],
-      [null, receipt.vehicleNo],
+      [vehicleId, null],
+      [null, '沪A49213'],
     ]) {
-      await db.run('UPDATE inbound_receipts SET vehicle_id=?,vehicle_no=? WHERE id=?', [...params, receipt.id]);
+      await db.run('UPDATE inbound_receipts SET vehicle_id=?,vehicle_no=? WHERE id=?', [...params, receiptId]);
       await assert.rejects(migrateDown(db), /入库车号已有数据/);
       assert.equal(
         (await db.get("SELECT state FROM schema_migrations WHERE id='030_inbound_vehicle'"))?.state,
@@ -135,6 +138,6 @@ test('030 空迁移可往返，关联或任一车号列非空时在 DDL 前拒�
       );
     }
   } finally {
-    await context.dispose();
+    await dispose();
   }
 });

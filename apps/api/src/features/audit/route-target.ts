@@ -143,7 +143,7 @@ const routes: RouteRule[] = [
     pattern: /^\/(?:master|master-data)\/([^/]+)(?:\/([^/]+))?$/,
     action: (_, method) => `master.${verb(method)}`,
     kind: (m) =>
-      ['customers', 'suppliers', 'warehouses', 'products', 'categories'].includes(m[1]!) ? `master.${m[1]}` : 'master',
+      ['customers', 'owners', 'suppliers', 'warehouses', 'products', 'categories'].includes(m[1]!) ? `master.${m[1]}` : 'master',
     id: 2,
     channel: 'web',
   },

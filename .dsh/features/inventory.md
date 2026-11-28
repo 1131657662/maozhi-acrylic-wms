@@ -1,11 +1,11 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责
 
-库存是本系统的账实核心：以 `(仓库, 商品)` 为库存格，所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存。
+库存是本系统的账实核心：以 `(仓库, 货主, 商品)` 为库存格（032 起 `stock.owner_code` 进主键），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行，多货主歧义返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`。
 
 ## 2. 入口
 
@@ -48,9 +48,9 @@
 
 1. `assertWarehouseOpen`：该仓库若在盘点窗口内，拒绝确认、调整、撤销与更正。
 2. `activeMaster(warehouse)` 校验仓库启用。
-3. `balances`：`requireInventoryProduct`（有资格、启用）→ 锁定库存行 → 读取 before → 校验 `expected`（防止陈旧值）→ 计算 after → 非负 → 不超数据库精度。
-4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock`；插 `stock_journal`（delta、before/after、operation、来源单据/行、correction）。
-5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单。
+3. `balances`：`requireInventoryProduct`（有资格、启用）→ 按 `(warehouse, owner, product)` 锁定库存行 → 读取 before → 校验 `expected`（防止陈旧值）→ 计算 after → 非负 → 不超数据库精度。
+4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock`（含 `owner_code`）；插 `stock_journal`（含 `owner_code`、delta、before/after、operation、来源单据/行、correction）。
+5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单；`owner_code` 由单据货主透传（入库/出库/更正/撤销），手工调整取该库存格现有货主（无行时默认货主），盘点取该仓唯一货主。
 
 ### 3.2 手工调整（`stock/adjust.ts`）
 

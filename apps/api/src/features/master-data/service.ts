@@ -3,7 +3,7 @@ import { masterCreateSchema, masterItemSchema, hasGeneratedMasterCode } from '@w
 import type { Database } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
-import { catalogTable, activeMaster } from './catalogs.ts';
+import { catalogTable, activeMaster, canonicalCatalog } from './catalogs.ts';
 import { editableColumns, validateMasterFields, masterItem } from './fields.ts';
 import { assertMasterUnused } from './references.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
@@ -40,6 +40,7 @@ export async function createMasterItem(
   actor: Actor,
   key?: string,
 ) {
+  catalog = canonicalCatalog(catalog);
   input = masterCreateSchema(catalog).parse(input);
   validateMasterFields(catalog, input);
   try {
@@ -73,6 +74,7 @@ export async function updateMasterItem(
   input: UpdateMasterItem,
   actor: Actor,
 ) {
+  catalog = canonicalCatalog(catalog);
   validateMasterFields(catalog, input);
   try {
     return await db.transaction(async (tx) => {
@@ -84,6 +86,8 @@ export async function updateMasterItem(
       if (catalog === 'products' && row.source_kind === 'sku-spec')
         throw new AppError('PRODUCT_CATALOG_ONLY', '条码目录规格不能作为库存商品维护', 422);
       const before = masterItem(row, catalog);
+      if (catalog === 'owners' && input.active === false && Number(row.is_default) === 1)
+        throw new AppError('DEFAULT_OWNER_REQUIRED', '默认货主不能停用', 422);
       if (input.active === false) await assertMasterUnused(tx, catalog, code);
       if (
         catalog === 'categories' &&

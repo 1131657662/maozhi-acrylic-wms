@@ -29,7 +29,7 @@ test('018 down refuses new evidence before DDL without changing schema', async (
   const c = await countingFixture();
   try {
     await c.post({ barcode: 'DEMO-032-11', productCode: 'ACR-032', source: 'manual' }).expect(200);
-    for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
+    for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
     await rewindTo(c.db, '018_scan_workbench');

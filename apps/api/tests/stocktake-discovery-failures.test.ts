@@ -79,7 +79,7 @@ test('B6e-2 登记后账面漂移或商品失效阻断回写，刷新预览不�
   try {
     await addDiscovery(c).expect(200);
     await c.db.run(
-      "INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH','DISC-001',1,0.3000)",
+      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'DISC-001',1,0.3000)",
     );
     await assert.rejects(postStocktake(c.db, postCommand(await stocktakePreview(c.db, c.take.id))), {
       code: 'DISCOVERY_POSTING_INVALID',

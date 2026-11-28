@@ -7,14 +7,17 @@ import { AppError } from '../../shared/errors.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
 import { activeMaster } from './catalogs.ts';
 import { readContact } from './contacts-read.ts';
+import { canonicalPartyType } from './owners.ts';
 
-async function lockOwner(db: Database, owner: PartyOwner): Promise<void> {
-  const table = owner.partyType === 'customer' ? 'master_customers' : 'master_suppliers';
-  await db.get(`SELECT code FROM ${table} WHERE code=? FOR UPDATE`, [owner.partyCode]);
-  await activeMaster(db, owner.partyType === 'customer' ? 'customers' : 'suppliers', owner.partyCode);
+async function lockOwner(db: Database, input: PartyOwner): Promise<void> {
+  const partyType = canonicalPartyType(input.partyType);
+  const table = partyType === 'customer' ? 'master_customers' : 'master_owners';
+  await db.get(`SELECT code FROM ${table} WHERE code=? FOR UPDATE`, [input.partyCode]);
+  await activeMaster(db, partyType === 'customer' ? 'customers' : 'owners', input.partyCode);
 }
 export async function createContact(db: Database, input: unknown, actor: Actor, key?: string) {
-  const data = createContactSchema.parse(input);
+  const parsed = createContactSchema.parse(input),
+    data = { ...parsed, partyType: canonicalPartyType(parsed.partyType) };
   return db.transaction(async (tx) => {
     await lockInventoryWriter(tx);
     const replay = key ? await replayCommand(tx, 'contact.create', key, data, actor, contactSchema) : undefined;
@@ -22,13 +25,13 @@ export async function createContact(db: Database, input: unknown, actor: Actor, 
     await lockOwner(tx, data);
     const id = randomUUID();
     await tx.run(
-      `INSERT INTO party_contacts(id,party_type,customer_code,supplier_code,name,phone,address,created_at,updated_at)
+      `INSERT INTO party_contacts(id,party_type,customer_code,owner_ref_code,name,phone,address,created_at,updated_at)
       VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
       [
         id,
         data.partyType,
         data.partyType === 'customer' ? data.partyCode : null,
-        data.partyType === 'supplier' ? data.partyCode : null,
+        data.partyType === 'owner' ? data.partyCode : null,
         data.name,
         data.phone ?? null,
         data.address ?? null,

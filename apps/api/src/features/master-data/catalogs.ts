@@ -7,17 +7,22 @@ const labels: Record<MasterCatalog, string> = {
   categories: '分类',
   warehouses: '仓库',
   customers: '客户',
-  suppliers: '供应商',
+  owners: '货主',
+  suppliers: '货主',
 };
 const tables: Record<MasterCatalog, string> = {
   products: 'master_products',
   categories: 'master_product_categories',
   warehouses: 'master_warehouses',
   customers: 'master_customers',
-  suppliers: 'master_suppliers',
+  owners: 'master_owners',
+  suppliers: 'master_owners',
 };
+export function canonicalCatalog(catalog: MasterCatalog): MasterCatalog {
+  return catalog === 'suppliers' ? 'owners' : catalog;
+}
 export function parseCatalog(value: unknown): MasterCatalog {
-  return masterCatalogSchema.parse(value);
+  return canonicalCatalog(masterCatalogSchema.parse(value));
 }
 export async function activeMaster(
   db: Database,
@@ -32,5 +37,5 @@ export async function activeMaster(
   return { code: String(row.code), name: String(row.name), active: true };
 }
 export function catalogTable(catalog: MasterCatalog): string {
-  return tables[parseCatalog(catalog)];
+  return tables[canonicalCatalog(catalog)];
 }

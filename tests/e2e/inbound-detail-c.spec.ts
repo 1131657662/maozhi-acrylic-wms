@@ -36,7 +36,7 @@ async function checkSummary(page: Page, receipt: InboundReceipt) {
   await expect(totals).toHaveText(`仓库 ${receipt.warehouseName} · 确认后增加 6 包、0.8134 吨`);
   await expect(totals).toBeInViewport({ ratio: 1 });
   const information = page.getByRole('region', { name: '关键信息' });
-  await expect(information).toContainText(receipt.supplierName);
+  await expect(information).toContainText(receipt.ownerName);
   await expect(information).toContainText(receipt.warehouseName);
 }
 
@@ -173,8 +173,8 @@ test('U06 历史单只读，空明细与缺失字段按对象页规则显示', a
     id = randomUUID();
   try {
     await db.run(
-      `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,supplier_code,warehouse_code,created_by,created_at)
-      VALUES (?,?,'audited','legacy','DEMO-SUPPLIER','DEMO-WH','owner','2020-01-01')`,
+      `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at)
+      VALUES (?,?,'audited','legacy','DEMO-SUPPLIER','DEMO-SUPPLIER','DEMO-WH','owner','2020-01-01')`,
       [id, `U06-${id}`],
     );
     await page.goto(`/inbound/${id}`);

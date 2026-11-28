@@ -71,8 +71,8 @@ test('B3b: document counts deduplicate journal lines and never guess missing ref
     await f.db.run(`UPDATE stock_journal SET source_order_no='REPORT-COUNT-ONLY'
       WHERE product_code='RPT-P1' AND warehouse_code='RPT-W1' AND source_business_type='inbound' AND source_del_flag=0`);
     await f.db
-      .run(`INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_business_type,source_order_no,source_row_json)
-      SELECT warehouse_code,product_code,packages_delta,tonnes_delta,created_at,UUID(),source_business_type,source_order_no,source_row_json
+      .run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_business_type,source_order_no,source_row_json)
+      SELECT warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,UUID(),source_business_type,source_order_no,source_row_json
       FROM stock_journal WHERE product_code='RPT-P1' AND warehouse_code='RPT-W1' AND source_business_type='inbound' AND created_at LIKE '2026-02%' LIMIT 1`);
     const response = await f.api
       .get('/api/v1/web/reports/monthly')

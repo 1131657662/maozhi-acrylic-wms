@@ -1,10 +1,11 @@
 import { contactSchema, type PartyOwner, type Contact } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
+import { canonicalPartyType } from './owners.ts';
 export function contactItem(row: Row): Contact {
   return contactSchema.parse({
     id: row.id,
-    partyType: row.party_type,
+    partyType: canonicalPartyType(String(row.party_type)),
     partyCode: row.owner_code,
     name: row.name,
     phone: row.phone,
@@ -22,7 +23,8 @@ export async function readContact(db: Database, id: string): Promise<Contact> {
   if (!row) throw new AppError('NOT_FOUND', '收送货档案不存在', 404);
   return contactItem(row);
 }
-export async function suggestedContact(db: Database, owner: PartyOwner): Promise<Contact | null> {
+export async function suggestedContact(db: Database, input: PartyOwner): Promise<Contact | null> {
+  const owner = { ...input, partyType: canonicalPartyType(input.partyType) };
   const row = await db.get(
     `SELECT c.*,d.contact_id AS default_id FROM party_contact_defaults d JOIN party_contacts c ON c.id=d.contact_id
     WHERE d.party_type=? AND d.party_code=? AND c.active=1`,
@@ -37,7 +39,8 @@ export async function suggestedContact(db: Database, owner: PartyOwner): Promise
   );
   return used ? contactItem(used) : null;
 }
-export async function listContacts(db: Database, owner: PartyOwner) {
+export async function listContacts(db: Database, input: PartyOwner) {
+  const owner = { ...input, partyType: canonicalPartyType(input.partyType) };
   return db.readSnapshot(async (tx) => {
     const rows = await tx.all(
       `SELECT c.*,d.contact_id AS default_id FROM party_contacts c LEFT JOIN party_contact_defaults d
@@ -47,7 +50,8 @@ export async function listContacts(db: Database, owner: PartyOwner) {
     return { items: rows.map(contactItem), suggestedId: (await suggestedContact(tx, owner))?.id ?? null };
   });
 }
-export async function documentContact(db: Database, owner: PartyOwner, id?: string | null): Promise<Contact | null> {
+export async function documentContact(db: Database, input: PartyOwner, id?: string | null): Promise<Contact | null> {
+  const owner = { ...input, partyType: canonicalPartyType(input.partyType) };
   if (id === null) return null;
   const contact = id ? await readContact(db, id) : await suggestedContact(db, owner);
   if (contact && (!contact.active || contact.partyType !== owner.partyType || contact.partyCode !== owner.partyCode))

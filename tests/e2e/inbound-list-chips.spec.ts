@@ -28,8 +28,8 @@ test.beforeAll(async () => {
   ]);
   try {
     await db.run(
-      `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,bill_type,supplier_code,warehouse_code,created_by,created_at)
-      VALUES ${values.map(() => "(?,?,?,?,?,'DEMO-SUPPLIER','DEMO-WH','owner','2020-01-01')").join(',')}`,
+      `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,bill_type,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at)
+      VALUES ${values.map(() => "(?,?,?,?,?,'DEMO-SUPPLIER','DEMO-SUPPLIER','DEMO-WH','owner','2020-01-01')").join(',')}`,
       values.flat(),
     );
   } finally {

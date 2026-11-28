@@ -1,11 +1,11 @@
 # 功能：入库
 
-> 代码事实摘要。最后核对：2026-11-26，提交 `1a4604e`，分支 `codex/layout-d-1`。
+> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/INBOUND_*`、`docs/UX_STANDARDS.md`。
 
 ## 1. 职责
 
-Web 端登记入库单（仓库、供应商、业务日期、车辆、多行商品），**只录包数和总吨数**，不扫码、不用统一件重推算总重量；登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。
+Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品），**只录包数和总吨数**，不扫码、不用统一件重推算总重量；登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。货主字段为 `ownerCode`；`supplierCode` 仅作一个兼容阶段的旧请求别名读入并映射到货主，不双写。
 
 ## 2. 入口
 
@@ -29,12 +29,12 @@ Web 端登记入库单（仓库、供应商、业务日期、车辆、多行商�
 1. 开启事务，先对 `app_meta.identity` 行 `FOR UPDATE`（全局创建锁）。
 2. `replayCommand('inbound.create', key, payload)`：同键同正文直接返回首次结果；同键不同正文 409。
 3. `validateBusinessDate` 校验业务日期。
-4. `activeMaster` 校验供应商、仓库、每个商品存在且启用。
+4. `activeMaster` 校验货主、仓库、每个商品存在且启用；`assertSelectableOwner` 执行过渡 G0：P1-1/P1-2 只接受默认货主，其他货主 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`。
 5. 生成 `id`（UUID）与单号：`allocateNumber(tx,'inbound', payload.receiptNo, 上海日)`；`RK-YYYYMMDD-NNN`，容量 999。
 6. 解析车辆（`resolveDocumentVehicle`），必要时建档并记 `inbound_vehicle_uses`。
 7. 写 `inbound_receipts`（状态 `pending`/`pending`）与 `inbound_lines`（行 ID `${receiptId}-NN`）。
 8. 行级 `requireInventoryProduct`：商品必须有库存资格（`inventory_eligible=1`）且启用。
-9. `captureInboundSnapshots`：写入供应商名、仓库名、联系人、商品名/型号/包装类型快照。
+9. `captureInboundSnapshots`：写入货主名（`owner_name_snapshot`）、仓库名、联系人、商品名/型号/包装类型快照。
 10. 读回详情 → 写 `operation_log`（含业务日期确认信息）→ 保存幂等结果。
 
 ### 3.2 确认（`confirm.ts:10-43`）

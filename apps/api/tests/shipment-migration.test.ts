@@ -87,7 +87,7 @@ test('016 nonempty down refuses before DDL and keeps structure and evidence', as
       actor,
       lines: [{ lineId: before.lines[0]!.id, actualPackages: 1, actualWeightGrams: 200000 }],
     });
-    for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
+    for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await rewindTo(c.db, '017_document_extra_fields');
     await migrateDown(c.db);

@@ -16,7 +16,7 @@ export async function countCell(db: Database) {
     "INSERT INTO master_products(code,name,source_kind,created_at,updated_at,origin_kind,inventory_eligible) VALUES(?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1)",
     [code, '盘点验收商品'],
   );
-  await db.run('INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES(?,?,6,1.8000)', [
+  await db.run('INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,6,1.8000)', [
     code,
     code,
   ]);

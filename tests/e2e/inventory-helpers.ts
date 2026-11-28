@@ -48,7 +48,7 @@ export async function inventoryCell(db: Database) {
     VALUES(?, '入账验收商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1)`,
     [code],
   );
-  await db.run(`INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',?,6,'1.8000')`, [
+  await db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),?,6,'1.8000')`, [
     code,
   ]);
   return { productCode: code, warehouseCode: 'DEMO-WH' };

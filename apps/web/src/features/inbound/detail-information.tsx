@@ -5,7 +5,7 @@ import { detailCopy as text, detailValue } from './detail-copy';
 
 export function ReceiptInformation({ receipt }: { receipt: InboundReceipt }) {
   const fields = [
-    [text.supplier, receipt.supplierName],
+    [text.owner, receipt.ownerName],
     [text.warehouse, receipt.warehouseName],
     [text.date, receipt.effectiveBusinessDate],
     [text.vehicleNo, receipt.vehicleNo],

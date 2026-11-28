@@ -2,6 +2,9 @@ import type { Database } from './mysql.ts';
 import { createHash } from 'node:crypto';
 import { intValue, jsonRow, optional, readSampleCsv, required, type SampleRow } from './sample-reader.ts';
 
+const defaultOwner = '(SELECT code FROM master_owners WHERE is_default=1)';
+const defaultOwnerName = '(SELECT name FROM master_owners WHERE is_default=1)';
+
 export async function seedHistory(db: Database, now: string): Promise<void> {
   const inbound = readSampleCsv('inbound_order');
   const inboundLines = readSampleCsv('inbound_order_detail');
@@ -21,11 +24,13 @@ export async function seedHistory(db: Database, now: string): Promise<void> {
 
 async function insertInbound(db: Database, row: SampleRow, now: string): Promise<void> {
   const sourceId = `erp-inbound-${required(row, 'id')}`;
+  const supplierCode = required(row, 'supplier_code');
   await db.run(`INSERT INTO inbound_receipts
-    (id,receipt_no,supplier_code,warehouse_code,memo,created_by,created_at,status,source_id,source_del_flag,source_row_json)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?)`, [sourceId, required(row, 'order_no'), required(row, 'supplier_code'),
-    required(row, 'warehouse_code'), optional(row, 'remark'), 'owner', optional(row, 'create_time') ?? now,
-    required(row, 'order_status'), sourceId, intValue(row, 'del_flag'), jsonRow(row)]);
+    (id,receipt_no,owner_code,legacy_supplier_code,warehouse_code,memo,created_by,created_at,status,source_id,source_del_flag,source_row_json,owner_name_snapshot)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,(SELECT name FROM master_owners WHERE code=?))`,
+    [sourceId, required(row, 'order_no'), defaultOwner, supplierCode, required(row, 'warehouse_code'),
+      optional(row, 'remark'), 'owner', optional(row, 'create_time') ?? now, required(row, 'order_status'), sourceId,
+      intValue(row, 'del_flag'), jsonRow(row), supplierCode]);
 }
 
 async function insertInboundLine(db: Database, row: SampleRow, ids: Map<string, string>): Promise<void> {
@@ -39,11 +44,11 @@ async function insertInboundLine(db: Database, row: SampleRow, ids: Map<string, 
 async function insertOutbound(db: Database, row: SampleRow, now: string): Promise<void> {
   const sourceId = `erp-outbound-${required(row, 'id')}`;
   await db.run(`INSERT INTO outbound_orders
-    (id,order_no,customer_name,customer_code,warehouse_code,vehicle_no,status,revision,created_at,source_id,source_order_status,source_del_flag,source_row_json)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, [sourceId, required(row, 'order_no'), optional(row, 'customer_name') ?? '',
-    optional(row, 'customer_code') ?? `SOURCE-CUSTOMER-${required(row, 'id')}`, required(row, 'warehouse_code'),
-    optional(row, 'vehicle_no') ?? '', required(row, 'order_status'), 0, optional(row, 'create_time') ?? now,
-    sourceId, required(row, 'order_status'), intValue(row, 'del_flag'), jsonRow(row)]);
+    (id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,status,revision,created_at,source_id,source_order_status,source_del_flag,source_row_json)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [sourceId, required(row, 'order_no'), optional(row, 'customer_name') ?? '',
+    optional(row, 'customer_code') ?? `SOURCE-CUSTOMER-${required(row, 'id')}`, defaultOwner, defaultOwnerName,
+    required(row, 'warehouse_code'), optional(row, 'vehicle_no') ?? '', required(row, 'order_status'), 0,
+    optional(row, 'create_time') ?? now, sourceId, required(row, 'order_status'), intValue(row, 'del_flag'), jsonRow(row)]);
 }
 
 async function insertOutboundLine(db: Database, row: SampleRow, ids: Map<string, string>): Promise<void> {
@@ -58,18 +63,19 @@ async function insertOutboundLine(db: Database, row: SampleRow, ids: Map<string,
 async function insertStock(db: Database, row: SampleRow): Promise<void> {
   const sourceId = `erp-stock-${required(row, 'id')}`;
   await db.run(`INSERT INTO stock
-    (warehouse_code,product_code,packages,weight_tonnes,source_id,source_del_flag,source_row_json)
-    VALUES(?,?,?,?,?,?,?)`, [required(row, 'warehouse_code'), required(row, 'product_code'), intValue(row, 'stock_qty'),
-    required(row, 'stock_weight'), sourceId, intValue(row, 'del_flag'), jsonRow(row)]);
+    (warehouse_code,owner_code,product_code,packages,weight_tonnes,source_id,source_del_flag,source_row_json)
+    VALUES(?,?,?,?,?,?,?,?)`, [required(row, 'warehouse_code'), defaultOwner, required(row, 'product_code'),
+    intValue(row, 'stock_qty'), required(row, 'stock_weight'), sourceId, intValue(row, 'del_flag'), jsonRow(row)]);
 }
 
 async function insertJournal(db: Database, row: SampleRow, now: string): Promise<void> {
   const sourceId = `erp-journal-${required(row, 'id')}`;
   await db.run(`INSERT INTO stock_journal
-    (order_id,warehouse_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_order_no,source_business_type,source_del_flag,source_row_json)
-    VALUES(NULL,?,?,?,?,?,?,?,?,?,?)`, [required(row, 'warehouse_code'), required(row, 'product_code'),
-    intValue(row, 'change_qty'), required(row, 'change_weight'), optional(row, 'create_time') ?? now, sourceId,
-    optional(row, 'order_no'), required(row, 'business_type'), intValue(row, 'del_flag'), jsonRow(row)]);
+    (order_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_order_no,source_business_type,source_del_flag,source_row_json)
+    VALUES(NULL,?,?,?,?,?,?,?,?,?,?,?)`, [required(row, 'warehouse_code'), defaultOwner,
+    required(row, 'product_code'), intValue(row, 'change_qty'), required(row, 'change_weight'),
+    optional(row, 'create_time') ?? now, sourceId, optional(row, 'order_no'), required(row, 'business_type'),
+    intValue(row, 'del_flag'), jsonRow(row)]);
 }
 
 function sourceIdFor(ids: Map<string, string>, row: SampleRow): string {

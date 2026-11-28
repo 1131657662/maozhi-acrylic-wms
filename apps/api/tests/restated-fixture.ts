@@ -55,9 +55,9 @@ async function seedDocument(db: Database): Promise<void> {
     [confirmationId],
   );
   await db.run(
-    `INSERT INTO inbound_receipts(id,receipt_no,supplier_code,warehouse_code,created_by,created_at,
+    `INSERT INTO inbound_receipts(id,receipt_no,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at,
     posting_state,confirmation_operation_id,business_date)
-    VALUES('B5D2-IN','RK-20260115-901','DEMO-SUPPLIER','RST-W','owner','2026-01-14 02:00:00','confirmed',?,'2026-01-15')`,
+    VALUES('B5D2-IN','RK-20260115-901',(SELECT code FROM master_owners WHERE is_default=1),'DEMO-SUPPLIER','RST-W','owner','2026-01-14 02:00:00','confirmed',?,'2026-01-15')`,
     [confirmationId],
   );
 }
@@ -70,20 +70,20 @@ async function seedLedger(db: Database): Promise<void> {
     after_weight: '30.0000',
   });
   await db.run(
-    `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,
+    `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
     source_id,source_business_type,source_del_flag,source_row_json)
-    VALUES('RST-W','RST-P',100,'30.0000','2025-12-31 12:00:00','B5D2-OPEN','import',0,?)`,
+    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',100,'30.0000','2025-12-31 12:00:00','B5D2-OPEN','import',0,?)`,
     [source],
   );
   await db.run(
-    `INSERT INTO stock_journal(warehouse_code,product_code,packages_delta,tonnes_delta,created_at,
+    `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
     operation_id,inbound_receipt_id,packages_before,packages_after,tonnes_before,tonnes_after)
-    VALUES('RST-W','RST-P',10,'1.2345','2026-01-15 02:00:00',?,'B5D2-IN',100,110,'30.0000','31.2345')`,
+    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',10,'1.2345','2026-01-15 02:00:00',?,'B5D2-IN',100,110,'30.0000','31.2345')`,
     [confirmationId],
   );
   await db.run(
-    `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_row_json)
-    VALUES('RST-W','RST-P',110,'31.2345',?)`,
+    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json)
+    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',110,'31.2345',?)`,
     [JSON.stringify({ stock_qty: 100, stock_weight: '30.0000' })],
   );
 }

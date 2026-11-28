@@ -53,7 +53,7 @@ for (const replenish of [false, true])
         current = (await c.detail()).body.data;
         assert.equal(current.status, 'confirmed');
         assert.equal(current.corrections.effective.packages, original.actualPackages);
-        for (const table of ['master_products', 'master_customers', 'master_suppliers', 'master_vehicles'])
+        for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
           await c.db.run(`UPDATE ${table} SET search_text=NULL`);
         await c.web.post('/api/v1/auth/logout').expect(200);
         await rewindTo(c.db, '020_correction_shipment_line');

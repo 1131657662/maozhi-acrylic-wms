@@ -3,6 +3,7 @@ import type { Database } from '../../db/mysql.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { getInbound } from '../inbound/repository.ts';
 import { getOrder } from '../outbound/repository.ts';
+import { defaultOwner } from '../master-data/owners.ts';
 import { prepareInventory } from '../inventory/posting.ts';
 import { correctionLines } from './attribution.ts';
 import { originalShipmentEvidence } from './shipment-evidence.ts';
@@ -52,6 +53,7 @@ async function document(db: Database, target: CorrectionTarget, input: Correctio
   await assertPriorCorrectionEvidence(db, target, evidence, requested);
   return {
     warehouse: data.warehouseCode,
+    owner: data.ownerCode ?? (await defaultOwner(db)).code,
     summary: data.corrections,
     state: {
       status: String(raw.status),
@@ -76,6 +78,7 @@ export async function prepareCorrection(db: Database, target: CorrectionTarget, 
     db,
     original.warehouse,
     [...new Set(lines.map((line) => line.productCode))].map((code) => ({
+      ownerCode: original.owner,
       productCode: code,
       packagesDelta: sign * lines.filter((l) => l.productCode === code).reduce((sum, l) => sum + l.delta.packages, 0),
       weightDeltaGrams:

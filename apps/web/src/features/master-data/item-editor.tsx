@@ -35,6 +35,7 @@ export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorPro
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
   const generated = hasGeneratedMasterCode(catalog);
+  const hideCode = catalog === 'owners' || catalog === 'suppliers';
   async function save(values: CreateMasterItem): Promise<boolean> {
     try {
       const { code, ...fields } = createMasterItemSchema.strip().parse(values);
@@ -102,7 +103,7 @@ export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorPro
         onReset: () => void draft.leave(onClose),
       }}
     >
-      {generated ? (
+      {!hideCode && (generated ? (
         <Form.Item label={t.code}>
           {editing ? (
             <Typography.Text copyable={{ text: editing.code, tooltips: [t.copyCode, t.copiedCode] }}>
@@ -114,8 +115,8 @@ export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorPro
         </Form.Item>
       ) : (
         <ProFormText name="code" label={t.code} rules={[{ required: true }]} disabled={Boolean(editing)} />
-      )}
-      {editing?.legacyCode && (
+      ))}
+      {!hideCode && editing?.legacyCode && (
         <Form.Item label={t.legacyCode}>
           <Typography.Text>{editing.legacyCode}</Typography.Text>
         </Form.Item>

@@ -14,7 +14,7 @@ export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
   const corrected = receipt.corrections?.records.length ? receipt.corrections.effective : null;
   const rows = [
     [
-      [text.supplier, receipt.supplierName],
+      [text.owner, receipt.ownerName],
       [text.warehouse, receipt.warehouseName],
       [text.date, receipt.effectiveBusinessDate],
       [text.vehicleNo, receipt.vehicleNo],
@@ -42,7 +42,7 @@ export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>
-                    {label === text.supplier || label === text.warehouse ? <OverflowText text={value!} /> : value}
+                    {label === text.owner || label === text.warehouse ? <OverflowText text={value!} /> : value}
                   </dd>
                 </div>
               ),

@@ -41,7 +41,7 @@ function useReceiptEditor(sourceNo?: string) {
         businessDate: values.businessDate,
         billType: values.billType,
         memo: values.memo,
-        supplierCode: values.supplierCode,
+        ownerCode: values.ownerCode,
         contactId: values.contactId,
         warehouseCode: values.warehouseCode,
         containerNo: values.containerNo,
