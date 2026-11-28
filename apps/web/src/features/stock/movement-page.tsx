@@ -1,11 +1,11 @@
 import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { HistoryOutlined } from '@ant-design/icons';
-import { Alert, Card, Space, Tag } from 'antd';
-import { STOCK_MOVEMENT_PAGE_SIZE, WEB_LIST_PAGE_SIZES } from '@wms/contracts';
+import { Alert, Button, Card, Space, Tag } from 'antd';
+import { ownerFilterCopy, STOCK_MOVEMENT_PAGE_SIZE, WEB_LIST_PAGE_SIZES } from '@wms/contracts';
 import { PageShell, SectionTitle } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
-import { ownerLabel } from '../../components/owner-filter/owner-state';
+import { isUnknownOwnerError, ownerLabel } from '../../components/owner-filter/owner-state';
 import { MovementFilter } from './movement-filter';
 import { MovementTable } from './movement-table';
 import { movementCopy as copy } from './movement-copy';
@@ -56,6 +56,16 @@ export function StockMovementPage() {
       }),
       { state: location.state },
     );
+  const clearOwner = () =>
+    setSearch(
+      movementUrl({
+        ...(parsed.data?.warehouseCode ? { warehouseCode: parsed.data.warehouseCode } : {}),
+        ...(parsed.data?.productCode ? { productCode: parsed.data.productCode } : {}),
+        page: parsed.data?.page ?? 1,
+        pageSize: parsed.data?.pageSize ?? STOCK_MOVEMENT_PAGE_SIZE,
+      }),
+      { state: location.state },
+    );
   return (
     <PageShell title={copy.title} icon={<HistoryOutlined />} description={copy.description}>
       <Card
@@ -77,6 +87,14 @@ export function StockMovementPage() {
           />
           {!parsed.success ? (
             <Alert type="error" showIcon title={copy.queryInvalid} />
+          ) : isUnknownOwnerError(query.error) ? (
+            <Alert
+              type="error"
+              showIcon
+              data-testid="owner-filter-error"
+              title={ownerFilterCopy.unknown}
+              action={<Button onClick={clearOwner}>{ownerFilterCopy.clear}</Button>}
+            />
           ) : query.error ? (
             <RequestError error={query.error} retry={query.refetch} />
           ) : (

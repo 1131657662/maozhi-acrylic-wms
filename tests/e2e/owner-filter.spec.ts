@@ -1,9 +1,11 @@
 import { expect } from '@playwright/test';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { chooseOwner, ownerCandidate, ownerCopy } from './owner-filter-helpers';
 
 const defaultOwnerCode = 'DEMO-SUPPLIER';
+const inactiveOwnerCode = 'S9002';
 const contactName = '陈敏';
 const contactAddress = '上海市合成路 1 号';
 
@@ -21,6 +23,13 @@ test.beforeAll(async () => {
       VALUES('owner',?,'33333333-3333-4333-8333-333333333333')
       ON DUPLICATE KEY UPDATE contact_id=VALUES(contact_id)`,
       [defaultOwnerCode],
+    );
+    // Q6 probe: an inactive owner can still be addressed explicitly by URL for historical queries.
+    await db.run(
+      `INSERT INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+      VALUES(?, '停用货主', 0, 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 0)
+      ON DUPLICATE KEY UPDATE name=VALUES(name),active=0`,
+      [inactiveOwnerCode],
     );
   } finally {
     await db.close();
@@ -59,11 +68,106 @@ test('P1_2 入库货主多选、URL 显式、清除与不记忆', async ({ page 
 
 test('P1_2 未识别的货主筛选给出中文错误与清除动作，不退回全量', async ({ page }) => {
   await page.goto('/inbound?owner=NOPE');
-  await expect(page.getByText(ownerCopy.unknown)).toBeVisible();
+  const alert = page.getByRole('alert').filter({ hasText: ownerCopy.unknown });
+  await expect(alert).toBeVisible();
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(0);
-  await page.getByRole('button', { name: ownerCopy.clear }).click();
+  await alert.getByRole('button', { name: ownerCopy.clear }).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]').first()).toBeVisible();
+});
+
+test('P1_2 停用货主 URL 可查、显示已停用标签与空态，清除后回全部启用', async ({ page }) => {
+  await page.goto(`/inbound?owner=${inactiveOwnerCode}`);
+  const chip = page.getByRole('group', { name: '已用筛选条件' });
+  await expect(chip.getByText('停用货主（已停用）')).toBeVisible();
+  await expect(page.getByText('该货主暂无入库单')).toBeVisible();
+  await expect(page.getByRole('button', { name: ownerCopy.viewAll })).toBeVisible();
+  await page.getByRole('button', { name: ownerCopy.viewAll }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
+  await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]').first()).toBeVisible();
+});
+
+test('P1_2 看板与库存流水的未知货主给出专用清除动作', async ({ page }) => {
+  await page.goto('/dashboard?fromDay=2026-11-01&toDay=2026-11-20&owner=NOPE');
+  const dashboardAlert = page.getByRole('alert').filter({ hasText: ownerCopy.unknown });
+  await expect(dashboardAlert).toBeVisible();
+  await expect(page.getByText('看板数据暂不可用')).toHaveCount(0);
+  await dashboardAlert.getByRole('button', { name: ownerCopy.clear }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
+  await expect(page.getByTestId('analysis-content')).toBeVisible();
+
+  await page.goto('/stock/journal?owner=NOPE');
+  const journalAlert = page.getByRole('alert').filter({ hasText: ownerCopy.unknown });
+  await expect(journalAlert).toBeVisible();
+  await journalAlert.getByRole('button', { name: ownerCopy.clear }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
+  await expect(page.getByTestId('stock-movement-table')).toBeVisible();
+});
+
+test('P1_2 库存概览显示货主列，默认全部货主时每行可区分', async ({ page }) => {
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await page.goto('/stock');
+    const list = page.getByTestId('stock-list');
+    await expect(list.getByRole('columnheader', { name: '货主', exact: true })).toBeVisible();
+    await expect(list.locator('tbody tr[data-row-key]').first()).toContainText('合成货主');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落全部货主', async ({ page }) => {
+  test.setTimeout(120000);
+  const base = new URLSearchParams({
+    source: 'erp-product',
+    fromDay: '2026-01-01',
+    toDay: '2026-03-31',
+    product: 'RPT-P',
+    owner: defaultOwnerCode,
+  });
+  for (const [path, kind] of [
+    ['/reports/details', 'details'],
+    ['/reports/monthly', 'monthly'],
+    ['/reports/turnover', 'turnover'],
+    ['/reports/aging', 'aging'],
+  ] as const) {
+    const params = new URLSearchParams(base);
+    if (kind === 'aging') params.set('cutoffDay', '2026-03-31');
+    await page.goto(`${path}?${params}`);
+    const section = page.getByTestId('report-filter-section');
+    await expect(section).toBeVisible();
+    await expect(page.getByTestId('owner-filter-bar').getByText('合成货主')).toBeVisible();
+    await section.getByRole('textbox', { name: /^仓库/ }).fill('RPT-W');
+    const request = page.waitForRequest(
+      (req) => new URL(req.url()).pathname === `/api/v1/web/reports/${kind}` && req.url().includes('owner='),
+    );
+    await section.getByRole('button', { name: /查\s*询/ }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(defaultOwnerCode);
+    expect((await request).url()).toContain('owner=' + defaultOwnerCode);
+    await expect(page.getByTestId('owner-filter-bar').getByText('合成货主')).toBeVisible();
+    // Quick-filter reset keeps the independent owner bar as well.
+    await section.getByRole('button', { name: /重\s*置/ }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(defaultOwnerCode);
+  }
+
+  // Drilldown keeps the owner on the target report.
+  await page.goto(`/reports/monthly?${base}`);
+  const drill = page
+    .getByTestId('report-monthly-list')
+    .locator('tbody tr[data-row-key] a')
+    .first();
+  await expect(drill).toBeVisible();
+  await expect(drill).toHaveAttribute('href', /owner=DEMO-SUPPLIER/);
+
+  // Export uses the same filtered query (owner included), then cancel the disposable job.
+  await page.getByRole('button', { name: '导出', exact: true }).click();
+  await page.getByRole('radio', { name: /^全部筛选结果/ }).check();
+  const created = page.waitForResponse((res) => res.url().endsWith('/web/exports') && res.request().method() === 'POST');
+  await page.getByRole('button', { name: '生成 XLSX' }).click();
+  const response = await created;
+  expect(response.status()).toBe(202);
+  expect((response.request().postDataJSON() as { query: Record<string, string> }).query.owner).toBe(defaultOwnerCode);
+  const id = (await response.json()).data.id as string;
+  await page.request.post(`/api/v1/web/exports/${id}/cancel`, { headers: { Origin: E2E_WEB_ORIGIN } });
 });
 
 test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车牌只在高级筛选', async ({ page }) => {

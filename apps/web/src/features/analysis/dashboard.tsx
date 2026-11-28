@@ -1,7 +1,8 @@
 import { Alert, Button, Skeleton, Space } from 'antd';
 import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons';
-import type { AnalysisQuery } from '@wms/contracts';
+import { ownerFilterCopy, type AnalysisQuery } from '@wms/contracts';
 import { PageShell } from '../../components/ui/PageShell';
+import { isUnknownOwnerError } from '../../components/owner-filter/owner-state';
 import { spacing } from '../../theme/design-tokens';
 import { defaultAnalysisRange } from './date-range';
 import { dashboardCopy as copy } from './dashboard-copy';
@@ -43,7 +44,25 @@ function fallbackQuery(basis: AnalysisQuery['basis']): AnalysisQuery {
   return { fromDay, toDay, basis };
 }
 
-function QueryStatus({ onRetry }: { onRetry: () => void }) {
+function QueryStatus({
+  error,
+  onRetry,
+  onClearOwner,
+}: {
+  error: unknown;
+  onRetry: () => void;
+  onClearOwner: () => void;
+}) {
+  if (isUnknownOwnerError(error))
+    return (
+      <Alert
+        type="error"
+        showIcon
+        data-testid="owner-filter-error"
+        title={ownerFilterCopy.unknown}
+        action={<Button onClick={onClearOwner}>{ownerFilterCopy.clear}</Button>}
+      />
+    );
   return (
     <Alert
       type="error"
@@ -61,11 +80,18 @@ function QueryStatus({ onRetry }: { onRetry: () => void }) {
 export function AnalysisDashboard() {
   const filters = useDashboardFilterState(),
     query = useAnalysis(filters.query ?? fallbackQuery(filters.basis), Boolean(filters.query));
+  function clearOwner() {
+    const next = new URLSearchParams(filters.search);
+    next.delete('owner');
+    filters.setSearch(next);
+  }
   return (
     <PageShell title={copy.title} icon={<BarChartOutlined />}>
       <Space orientation="vertical" size={spacing[16]} style={{ display: 'flex' }} data-testid="analysis-dashboard">
         <DashboardFilters state={filters} />
-        {filters.query && query.isError && <QueryStatus onRetry={() => void query.refetch()} />}
+        {filters.query && query.isError && (
+          <QueryStatus error={query.error} onRetry={() => void query.refetch()} onClearOwner={clearOwner} />
+        )}
         {filters.query && query.data && <AnalysisContent query={query.data} />}
         {filters.query && query.isPending && !query.data && <LoadingSections />}
       </Space>

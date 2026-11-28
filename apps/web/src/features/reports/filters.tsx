@@ -64,6 +64,8 @@ async function submitReportFilters(values: Record<string, unknown>, options: Fil
     range = dateRangeFor(!detail ? String(values.periodPreset ?? 'custom') : 'custom', values.dateRange);
   if (!range) return false;
   state.searchFor({
+    // The owner bar is outside the quick conditions and must survive every submit (P1_2 §2 Q5).
+    ...(state.params.owner ? { owner: state.params.owner } : {}),
     ...Object.fromEntries(
       ['warehouseCodes', 'productCode', 'movements', 'types', 'band']
         .filter((key) => state.params[key] !== undefined)
@@ -166,7 +168,9 @@ function ReportFilterForm({ state, detail, aging, derived }: FilterOptions) {
       dateFormatter="string"
       searchText={businessCopy.reportsFilterSubmit}
       resetText={chartCopy.reset}
-      onReset={() => state.searchFor({ ...defaults, basis })}
+      onReset={() =>
+        state.searchFor({ ...defaults, basis, ...(state.params.owner ? { owner: state.params.owner } : {}) })
+      }
       submitter={{ submitButtonProps: { type: 'default' } }}
       onFinish={(values) => submitReportFilters(values, { state, detail, aging, derived })}
     >

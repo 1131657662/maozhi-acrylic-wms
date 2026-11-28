@@ -1,8 +1,14 @@
 import type { ReactNode } from 'react';
 import { Button, Empty } from 'antd';
 import { ownerFilterCopy, type MasterItem } from '@wms/contracts';
+import { friendlyError } from '../../api/errors';
 import type { ListState } from '../BusinessList/use-list-state';
 import { OwnerSelect } from './owner-select';
+
+/** Server rejects unknown owner codes with this exact Chinese message; pages keep their own retry/clear actions. */
+export function isUnknownOwnerError(error: unknown): boolean {
+  return Boolean(error) && friendlyError(error).message === ownerFilterCopy.unknown;
+}
 
 export function ownerCodes(params: { owner?: string }): string[] {
   return (params.owner ?? '')
