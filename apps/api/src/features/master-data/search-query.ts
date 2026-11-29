@@ -14,6 +14,30 @@ export function masterListPredicate(catalog: MasterCatalog, query: MasterListQue
   // P1-3 released G0: every active owner is selectable for new documents (the parameter stays for
   // existing callers and now only enforces "active", never the default owner).
   if (searchCatalog === 'owners' && query.selectableForNewDocuments) clauses.push('active=1');
+  // 商品（P2-1）筛选：默认只看启用货主的商品；显式 owner 参数按所选货主（含停用）查。
+  if (catalog === 'products') {
+    if (query.owner?.length) {
+      clauses.push(`owner_code IN (${query.owner.map(() => '?').join(',')})`);
+      values.push(...query.owner);
+    } else clauses.push('owner_code IN (SELECT code FROM master_owners WHERE active=1)');
+    if (query.id) {
+      clauses.push('id=?');
+      values.push(query.id);
+    }
+    for (const [field, column] of [
+      ['externalCode', 'external_code'],
+      ['categoryCode', 'category_code'],
+      ['packageType', 'package_type'],
+      ['packageColor', 'package_color'],
+      ['unit', 'unit'],
+    ] as const) {
+      const value = query[field];
+      if (value) {
+        clauses.push(`${column} LIKE ? ESCAPE '!'`);
+        values.push(likePattern(value));
+      }
+    }
+  }
   const keyword = query.q ?? query.keyword;
   if (keyword) {
     const normalized = normalizeSearchText(keyword);

@@ -28,7 +28,8 @@ export function buildMasterSearchText(catalog: SearchTextCatalog, row: Record<st
       : [
           field('code'),
           ...names,
-          ...(catalog === 'products' ? [] : [field('legacy_code')]),
+          // 商品（P2-1）：外部编码可空、可改，也进检索；非商品沿用 legacy_code。
+          ...(catalog === 'products' ? [field('external_code')] : [field('legacy_code')]),
           ...names.flatMap((name) => [
             pinyin(name, { toneType: 'none' }),
             pinyin(name, { pattern: 'first', toneType: 'none' }),
