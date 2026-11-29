@@ -106,7 +106,7 @@
 | 表 | 用途 | 关键点 |
 |---|---|---|
 | `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
-| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源 |
+| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示 |
 | `inventory_operations` | 操作台账 | `stock.adjust`、`stocktake.post`、`inbound.confirm` 等 |
 | `stocktakes` | 盘点单 | 状态 `counting/completed/voided`、`snapshot_hash`、`journal_watermark`、`mode` |
 | `stocktake_snapshots` | 固定快照 | 建单时冻结系统数；之后不随库存变化 |

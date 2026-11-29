@@ -147,7 +147,7 @@ src/lib/            通用工具
 
 ## 9. 数据层与迁移
 
-- `apps/api/migrations/` 共 66 个 SQL = 33 对 `NNN_*.up.sql` / `.down.sql`，最高 `033_outbound_owner_required`（出库单货主收紧 NOT NULL）；032 的 down 守卫在 `db/owner-migration.ts`，033 up 前置守卫也同文件。
+- `apps/api/migrations/` 共 68 个 SQL = 34 对 `NNN_*.up.sql` / `.down.sql`，最高 `034_master_sku_identity`（商品/SKU 身份：`id`/`owner_code`/`external_code`/`unit` + 唯一键 + 回填）；032 的 down 守卫在 `db/owner-migration.ts`（033 up 前置守卫同文件），034 的 preflight/down 守卫在 `db/product-identity-migration.ts`。
 - 迁移器：`apps/api/src/db/migrate.ts` 维护每号迁移的 `guardedTables`，迁移前后校验表指纹；`scripts/mysql/migrate.ts` 提供 up/down 入口。
 - 状态表 `schema_migrations`；启动断言依赖其中 `state='applied'`。
 - 只读检查模块：`db/*-readiness.ts`（catalog、handoff、lifecycle、stocktake、boundary、corrections、master、audit）。

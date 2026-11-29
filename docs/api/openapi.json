@@ -30629,6 +30629,9 @@
                                   "productCode": {
                                     "$ref": "#/components/schemas/S_00404e686415370f"
                                   },
+                                  "productName": {
+                                    "$ref": "#/components/schemas/S_159887cb35a9898b"
+                                  },
                                   "reason": {
                                     "$ref": "#/components/schemas/S_159887cb35a9898b"
                                   },
@@ -30650,6 +30653,7 @@
                                   "type",
                                   "warehouseCode",
                                   "productCode",
+                                  "productName",
                                   "ownerName",
                                   "packagesDelta",
                                   "weightDeltaGrams",
@@ -30713,6 +30717,9 @@
                                   "productCode": {
                                     "$ref": "#/components/schemas/S_00404e686415370f"
                                   },
+                                  "productName": {
+                                    "$ref": "#/components/schemas/S_159887cb35a9898b"
+                                  },
                                   "reason": {
                                     "$ref": "#/components/schemas/S_159887cb35a9898b"
                                   },
@@ -30734,6 +30741,7 @@
                                   "type",
                                   "warehouseCode",
                                   "productCode",
+                                  "productName",
                                   "ownerName",
                                   "packagesDelta",
                                   "weightDeltaGrams",
@@ -30797,6 +30805,9 @@
                                   "productCode": {
                                     "$ref": "#/components/schemas/S_00404e686415370f"
                                   },
+                                  "productName": {
+                                    "$ref": "#/components/schemas/S_159887cb35a9898b"
+                                  },
                                   "reason": {
                                     "$ref": "#/components/schemas/S_159887cb35a9898b"
                                   },
@@ -30818,6 +30829,7 @@
                                   "type",
                                   "warehouseCode",
                                   "productCode",
+                                  "productName",
                                   "ownerName",
                                   "packagesDelta",
                                   "weightDeltaGrams",
@@ -30881,6 +30893,9 @@
                                   "productCode": {
                                     "$ref": "#/components/schemas/S_00404e686415370f"
                                   },
+                                  "productName": {
+                                    "$ref": "#/components/schemas/S_159887cb35a9898b"
+                                  },
                                   "reason": {
                                     "$ref": "#/components/schemas/S_159887cb35a9898b"
                                   },
@@ -30902,6 +30917,7 @@
                                   "type",
                                   "warehouseCode",
                                   "productCode",
+                                  "productName",
                                   "ownerName",
                                   "packagesDelta",
                                   "weightDeltaGrams",
@@ -31109,6 +31125,9 @@
                           "productCode": {
                             "$ref": "#/components/schemas/S_00404e686415370f"
                           },
+                          "productName": {
+                            "$ref": "#/components/schemas/S_159887cb35a9898b"
+                          },
                           "reason": {
                             "$ref": "#/components/schemas/S_159887cb35a9898b"
                           },
@@ -31127,6 +31146,7 @@
                           "type",
                           "warehouseCode",
                           "productCode",
+                          "productName",
                           "ownerName",
                           "packagesDelta",
                           "weightDeltaGrams",
@@ -31386,6 +31406,7 @@
                               "type",
                               "warehouseCode",
                               "productCode",
+                              "productName",
                               "ownerName",
                               "packagesDelta",
                               "weightDeltaGrams",
@@ -31396,7 +31417,6 @@
                               "operationType",
                               "reason",
                               "evidenceKind",
-                              "productName",
                               "warehouseName",
                               "evidence"
                             ],

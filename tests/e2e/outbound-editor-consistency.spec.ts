@@ -30,7 +30,7 @@ async function captureWidths(page: Page, state: string) {
   }
 }
 
-async function createFromDropdown(page: Page, label: string, name: string, index = 0, code?: string) {
+async function createFromDropdown(page: Page, label: string, name: string, index = 0) {
   const fields = page.getByLabel(label, { exact: true });
   await fields.nth(index).click();
   const footer = page.locator('.ant-select-dropdown:visible .master-select-footer');
@@ -39,17 +39,25 @@ async function createFromDropdown(page: Page, label: string, name: string, index
   if (label === '客户') await captureWidths(page, 'new');
   await create.click();
   const drawer = page.getByRole('dialog');
-  if (code) await drawer.getByLabel('编码', { exact: true }).fill(code);
-  await drawer.getByLabel('名称', { exact: true }).fill(name);
+  if (label === '商品') {
+    // P2-1：商品按「货主 + 品名 + 规格」建档，界面不再填写内部编码（新商品 code 即 UUID，不展示）。
+    await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+    await drawer.getByLabel('品名', { exact: true }).fill(name);
+    await drawer.getByLabel('规格', { exact: true }).fill('1.5dtex * 38mm');
+  } else {
+    await drawer.getByLabel('名称', { exact: true }).fill(name);
+  }
+  const created = page.waitForResponse((r) => r.url().endsWith('/api/v1/master/products') && r.request().method() === 'POST');
   await drawer.getByRole('button', { name: /保\s*存/ }).click();
   await expect(drawer).toHaveCount(0);
   await expect(page.locator('.ant-select-content').filter({ has: fields }).nth(index)).toContainText(name);
+  return label === '商品' ? ((await (await created).json()).data.code as string) : undefined;
 }
 
 test('下拉建档回填当前字段与第二行商品，保存及编辑保留原输入', async ({ page }) => {
   test.setTimeout(90000);
   const suffix = randomUUID().slice(0, 8);
-  const productCode = 'UI-' + suffix;
   const customer = '表单客户' + suffix,
     warehouse = '表单仓库' + suffix;
   const vehicleNo = '苏F80807',
@@ -73,7 +81,8 @@ test('下拉建档回填当前字段与第二行商品，保存及编辑保留�
 
   await createFromDropdown(page, '客户', customer);
   await createFromDropdown(page, '仓库', warehouse);
-  await createFromDropdown(page, '商品', '分行腈纶', 1, productCode);
+  const productCode = await createFromDropdown(page, '商品', '分行腈纶', 1);
+  expect(productCode).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
   const response = page.waitForResponse((r) => r.url().endsWith('/api/v1/outbound') && r.request().method() === 'POST');
   await page.getByRole('button', { name: '创建出库计划' }).click();
   const saved = detailSchema.parse((await (await response).json()).data);

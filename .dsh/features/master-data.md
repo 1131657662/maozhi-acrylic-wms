@@ -1,7 +1,7 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
-> 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
+> 代码事实摘要。最后核对：2026-11-29，分支 `codex/multi-owner-p2-1`，代码 HEAD `a7f900f`（P2-1：034 商品/SKU 身份；**未合并 master**，master 仍 `67bba7e`）。
+> 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
 
@@ -14,8 +14,9 @@
 | 类型 | 位置 | 说明 |
 |---|---|---|
 | HTTP | `GET /api/v1/master/:catalog`（别名 `/master-data`） | 分页搜索；`q` 优先、`keyword` 兼容；`scope=inventory` 仅库存资格商品 |
-| HTTP | `GET /api/v1/master/:catalog/:code` | 按编码读取（含停用） |
-| HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，商品/分类手工编码 |
+| HTTP | `GET /api/v1/master/:catalog/:code` | 按编码读取（含停用）；商品同时接受内部 UUID（`id`） |
+| HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，由系统生成；**商品按「货主 + 品名 + 规格」建 SKU，`code` 是内部别名可省略**（034）；分类手工编码 |
+| HTTP | `POST /api/v1/master/products/import` | 商品导入（xlsx/csv 整表上传，`application/octet-stream`）：逐行校验并逐行提交，错误行返回中文原因；表头「商品分类/扎带颜色」与界面一致，兼容旧「分类/扣带颜色」，未识别列 422（不静默丢列） |
 | HTTP | `PATCH /api/v1/master/:catalog/:code` | 更新/启停；停用检查四类进行中引用 |
 | HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
 | HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
@@ -54,8 +55,17 @@
 
 - 生成类（客户/货主/仓库）：事务内 `INSERT IGNORE master_code_counters(prefix,0)` → `SELECT ... FOR UPDATE` → 自增 → 按规则拼码 → 尝试插入，遇到已存在则继续下一个序号；用尽抛 `MASTER_CODE_EXHAUSTED`（`code-allocation.ts:11-31`）。
 - 规则（`contracts/numbering-policy.ts`）：客户 `C` + 5 位（容量 99,999）；货主 `S` + 4 位（9,999）；仓库 `W` + 2 位（99）。
-- 手工类（商品/分类）：编码必填，正则 `^[a-zA-Z0-9_-]+$`，≤64 字符。
+- 分类：编码必填，正则 `^[a-zA-Z0-9_-]+$`，≤64 字符。
+- 商品（034 起）：**不再手工编码**——内部身份是 UUID，`code` 只是内部兼容别名（新商品 `code = id`）；新建要求 `ownerCode` + `name` + `model`（规格），`externalCode` 可空可改。
 - 幂等：可选 `Idempotency-Key`，同键同内容返回首次结果。
+
+### 3.1b 商品/SKU 身份（迁移 034）
+
+- **身份**：`master_products.id CHAR(36)`（`DEFAULT (UUID())`，存量 `UUID()` 回填）为内部 UUID 身份；`code` 保留为内部兼容别名，历史外键/URL/报表继续可用。**界面、导出、打印与移动端不展示内部 UUID 编码**（`@wms/contracts/product-code` 的 `isInternalProductCode`/`productLabel`/`displayProductCode`；列表与导出经 `listCellText` 掩码，历史人工编码照旧显示）。
+- **唯一键**：`UNIQUE(owner_code,name,model)`（SKU 身份，空规格不参与比较）、`UNIQUE(owner_code,external_code)`（外部编码非空时货主内唯一，空串归一 NULL）、`UNIQUE(id)`；`product_owner_fk → master_owners(code)`；列表索引 `(owner_code,active,source_del_flag,name)`。
+- **不可改**：货主与 UUID 身份不可改（422 `PRODUCT_OWNER_IMMUTABLE`/`PRODUCT_ID_IMMUTABLE`）；同货主同名同规格 422 `PRODUCT_SKU_EXISTS`，外部编码被占 422 `PRODUCT_EXTERNAL_CODE_EXISTS`（`data` 带占用商品），显式清空规格 422 `PRODUCT_MODEL_REQUIRED`。
+- **存量与回退**：存量商品全部归默认货主并回填 UUID；「同货主同名同规格」不自动合并——preflight 先把分组写入 `product_sku_duplicate_report`（带主键）再拒绝迁移，用户处理后重跑；down 在已有外部编码或挂非默认货主时拒绝（`unit` 仅展示，回退丢弃）。守卫在 `db/product-identity-migration.ts`。
+- **查询/排序**：列表支持 owner（默认只看启用货主，显式可含停用）/UUID/外部编码/分类/包装/单位/状态筛选，排序 `created_at DESC,code`（UUID 不参与主序，新建商品在第一页，同毫秒用 code 兜底保证分页稳定）；详情接口同时接受 code 别名与 UUID。检索文本纳入 `external_code`。
 
 ### 3.1a 货主底座（迁移 032）
 
@@ -95,7 +105,8 @@
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
-| `master_products` | 商品 | `inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
+| `master_products` | 商品 | `id`（UUID 身份）/`owner_code`/`external_code`/`unit`（034）；`inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
+| `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
 | `master_product_categories` | 商品分类 | 编码手工 |
 | `master_warehouses` / `master_customers` / `master_owners` | 仓库/客户/货主 | 系统编码、`legacy_code`、启停；货主另有 `is_default` 与默认属性 |
 | `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
@@ -120,6 +131,8 @@
 4. 目录版本不可变；发布只能向前，不能倒退发布或重复发布。
 5. 历史单据保留当时快照；主数据改名/停用不改历史显示。
 6. 交接不做「猜测式」补全：缺归属的事实必须人工确认，不能静默丢弃。
+7. 商品 SKU 身份 = 货主 + 品名 + 规格；同货主内唯一、外部编码非空时货主内唯一；货主与 UUID 身份不可改（034）。
+8. 内部 UUID 编码不上屏、不进导出/打印；历史人工编码只作辅助信息（`product-code.ts`，小程序与 PDA 各有一份同规则副本）。
 
 ## 7. 已知缺口 / 待确认
 
@@ -127,3 +140,6 @@
 - 条码目录的查询/轨迹/候选放弃/差异导出增强仍属 UI-6 后续批次（`docs/README.md` 状态表）。
 - 打印条码/单据未实现。
 - 车辆与联系人的字段全集以 `contracts/vehicles.ts`、`party-contacts.ts` 为准，本文件未逐字段列出。
+- `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
+- 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
+- 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
