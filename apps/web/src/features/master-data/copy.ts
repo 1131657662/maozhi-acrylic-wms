@@ -92,6 +92,8 @@ export const masterCopy = {
   ownerInactive: '已停用',
   disableProduct: '确认停用该商品？',
   enableProduct: '确认启用该商品？',
+  // 批次子视图（P2-2）：商品行「批次」跳商品页签内的批次视图并按该商品过滤。
+  batchView: '批次',
 };
 export const MASTER_PAGE_SIZE = 20;
 export const MASTER_FIRST_PAGE_TTL = 60_000;

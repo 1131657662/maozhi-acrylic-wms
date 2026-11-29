@@ -22,8 +22,10 @@ interface Props {
   disabled?: boolean;
   placeholder?: string;
   dropdownCreateLabel?: string;
+  /** 商品候选按货主过滤（批次抽屉 P2-2）；其他 catalog 忽略。 */
+  owner?: string[];
 }
-export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) {
+export function MasterSelect({ catalog, dropdownCreateLabel, owner, ...props }: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
   // Owner rows and candidates show name + default contact + address so duplicate names stay distinguishable (Q11).
   const note = (item: { contact?: string | null; phone?: string | null; address?: string | null; model?: string | null }) =>
@@ -35,7 +37,12 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
   const panel = useRef<HTMLDivElement>(null);
   const valueText = useRef<HTMLSpanElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
-  const { search, enabled, list, candidates, loading } = useMasterOptions(catalog, open && !props.disabled, browse);
+  const { search, enabled, list, candidates, loading } = useMasterOptions(
+    catalog,
+    open && !props.disabled,
+    browse,
+    owner,
+  );
   const { data: selected, error: selectedError } = useMasterItem(catalog, props.value);
   function changeOpen(next: boolean) {
     if (panel.current) panel.current.inert = !next;

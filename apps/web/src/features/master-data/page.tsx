@@ -4,7 +4,7 @@ import { masterCopy as t } from './copy';
 import { Tabs, theme } from 'antd';
 import { masterCatalogs } from './catalogs';
 import { CatalogTable } from './catalog-table';
-import { ProductTable } from './product-table';
+import { ProductsView } from './products-view';
 import { PageShell } from '../../components/ui';
 import { color, fontSize } from '../../theme/design-tokens';
 
@@ -22,7 +22,7 @@ export function MasterDataPage() {
           ...masterCatalogs.map(({ key, label }) => ({
             key,
             label,
-            children: key === 'products' ? <ProductTable /> : <CatalogTable catalog={key} />,
+            children: key === 'products' ? <ProductsView /> : <CatalogTable catalog={key} />,
           })),
           { key: 'vehicles', label: t.vehicles, children: <VehicleTable /> },
         ]}
