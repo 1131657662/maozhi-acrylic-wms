@@ -48,6 +48,7 @@ export function journalItem(row: Record<string, unknown>) {
     type,
     warehouseCode: row.warehouse_code,
     productCode: row.product_code,
+    productName: row.product_name == null ? null : String(row.product_name),
     ownerName: row.owner_name == null ? '历史未记录' : String(row.owner_name),
     packagesDelta: Number(row.packages_delta),
     weightDeltaGrams: decimalToGrams(row.tonnes_delta),
@@ -62,4 +63,5 @@ export function journalItem(row: Record<string, unknown>) {
 }
 export const journalOperationJoin =
   'LEFT JOIN inventory_operations o ON o.id=j.operation_id LEFT JOIN master_owners ow ON ow.code=j.owner_code';
-export const journalFields = `j.*,o.operation_type,o.reason,ow.name AS owner_name`;
+export const journalProductJoin = 'LEFT JOIN master_products p ON p.code=j.product_code';
+export const journalFields = `j.*,o.operation_type,o.reason,ow.name AS owner_name,p.name AS product_name`;

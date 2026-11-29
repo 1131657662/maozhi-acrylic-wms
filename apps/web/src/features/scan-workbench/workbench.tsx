@@ -10,6 +10,7 @@ import { CountingPaste } from './paste';
 import { CountingError } from './command-error';
 import { CountingFooter } from './footer';
 import { text, COUNTING_DRAWER_WIDTH } from './copy';
+import { isInternalProductCode } from '../../lib/product-label';
 
 export function Workbench({ order, prefill }: { order: Detail; prefill: () => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
@@ -66,7 +67,13 @@ function WorkbenchBody({
             value: p.productCode,
             label: (
               <>
-                <span>{p.productName}</span> <Typography.Text type="secondary">{p.productCode}</Typography.Text>
+                <span>{p.productName}</span>
+                {isInternalProductCode(p.productCode) ? null : (
+                  <>
+                    {' '}
+                    <Typography.Text type="secondary">{p.productCode}</Typography.Text>
+                  </>
+                )}
               </>
             ),
           }))}

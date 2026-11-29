@@ -10,7 +10,7 @@ test('B6a 本地商品记账进入库存及报表，旧ERP子集不扩大；停�
     await c.web
       .post('/api/v1/master/products')
       .set('origin', origin)
-      .send({ code: 'LOCAL-POST', name: '本地库存验收' })
+      .send({ code: 'LOCAL-POST', name: '本地库存验收', model: '规格甲', ownerCode: 'DEMO-SUPPLIER' })
       .expect(200);
     const post = (path: string, body: object) =>
       c.web.post(`/api/v1/${path}`).set('origin', origin).set('idempotency-key', randomUUID()).send(body);

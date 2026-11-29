@@ -129,7 +129,7 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
         `翻页验收-${i + 1}`,
       ]);
       await db.run(
-        `INSERT INTO master_${catalog}(code,name,created_at,updated_at${catalog === 'products' ? ',source_kind,origin_kind,inventory_eligible' : ''}) VALUES ${rows.map(() => `(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)${catalog === 'products' ? ",'erp-product','legacy',1" : ''})`).join(',')}`,
+        `INSERT INTO master_${catalog}(code,name,created_at,updated_at${catalog === 'products' ? ',source_kind,origin_kind,inventory_eligible,owner_code' : ''}) VALUES ${rows.map(() => `(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)${catalog === 'products' ? ",'erp-product','legacy',1,(SELECT code FROM master_owners WHERE is_default=1)" : ''})`).join(',')}`,
         rows.flat(),
       );
     }
@@ -138,14 +138,15 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
       await page.getByRole('tab', { name: label, exact: true }).click();
       const panel = page.getByRole('tabpanel', { name: label, exact: true });
       if (catalog === 'products') {
-        await expect(panel.getByRole('button', { name: '新增基础资料', exact: true })).toBeVisible();
+        // P2-1：商品页签的唯一主操作改名为「新增商品」。
+        await expect(panel.getByRole('button', { name: '新增商品', exact: true })).toBeVisible();
       }
       await panel.getByLabel('搜索基础资料').fill(prefix);
       await panel.getByLabel('搜索基础资料').press('Enter');
       await expect(panel.getByText('共 605 条', { exact: true })).toBeVisible();
       await panel.getByTitle('2', { exact: true }).click();
       const rowText = (n: number) =>
-        catalog === 'owners' ? `翻页验收-${n}` : `${prefix}${String(n).padStart(4, '0')}`;
+        catalog === 'owners' || catalog === 'products' ? `翻页验收-${n}` : `${prefix}${String(n).padStart(4, '0')}`;
       await expect(panel.getByText(rowText(21), { exact: true })).toBeVisible();
       await panel.getByTitle('31', { exact: true }).click();
       await expect(panel.getByText(rowText(605), { exact: true })).toBeVisible();

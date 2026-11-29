@@ -5,10 +5,12 @@ import { AppError } from '../../shared/errors.ts';
 
 const productFields = {
   model: 'model',
+  externalCode: 'external_code',
   categoryCode: 'category_code',
   packageType: 'package_type',
   packageColor: 'package_color',
   strapColor: 'strap_color',
+  unit: 'unit',
   minAlertTonnes: 'min_alert_tonnes',
   maxAlertTonnes: 'max_alert_tonnes',
   memo: 'memo',
@@ -22,7 +24,14 @@ export const editableColumns: Record<MasterCatalog, Record<string, string>> = {
   suppliers: { memo: 'memo' },
 };
 export function validateMasterFields(catalog: MasterCatalog, input: object): void {
-  const allowed = new Set(['code', 'name', 'active', ...Object.keys(editableColumns[catalog])]);
+  const allowed = new Set([
+    'code',
+    'name',
+    'active',
+    ...Object.keys(editableColumns[catalog]),
+    // 商品（P2-1）：ownerCode 只在创建时写入；id 只用于拒绝修改（P2_SPEC §3.2）。
+    ...(catalog === 'products' ? ['ownerCode', 'id'] : []),
+  ]);
   if (Object.keys(input).some((key) => !allowed.has(key)))
     throw new AppError('MASTER_FIELD_INVALID', '该类资料不支持这些字段；往来联系人请使用收送货档案', 422);
 }
@@ -33,6 +42,12 @@ export function masterItem(row: Row, catalog: MasterCatalog): MasterItem {
   if (catalog === 'products') {
     extra.originKind = row.origin_kind;
     extra.inventoryEligible = Number(row.inventory_eligible) === 1;
+    // 内部 UUID 身份与内部货主编码只用于接口关联；界面只显示 ownerName。
+    extra.id = row.id;
+    extra.ownerCode = row.owner_code;
+    if (row.owner_name !== undefined) extra.ownerName = row.owner_name ?? null;
+    // 列表「更新时间」用；库里是 'YYYY-MM-DD HH:MM:SS.mmm'（UTC），转成 ISO 供前端格式化。
+    if (typeof row.updated_at === 'string') extra.updatedAt = `${row.updated_at.replace(' ', 'T')}Z`;
   }
   if (catalog === 'owners' || catalog === 'suppliers') {
     extra.defaultCustomerCode = row.default_customer_code ?? null;

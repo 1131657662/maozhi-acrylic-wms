@@ -29,8 +29,8 @@ export function agingEvent(overrides: Partial<LedgerEvent> = {}): LedgerEvent {
 
 export async function agingCell(db: Database, product = `AGE-${randomUUID().slice(0, 8)}`, warehouse = 'DEMO-WH') {
   await db.run(
-    `INSERT IGNORE INTO master_products(code,name,active,source_kind,origin_kind,inventory_eligible,created_at,updated_at)
-    VALUES(?,'库龄验收商品',1,'local','local',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    `INSERT IGNORE INTO master_products(code,name,active,source_kind,origin_kind,inventory_eligible,created_at,updated_at,owner_code)
+    VALUES(?,'库龄验收商品',1,'local','local',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),(SELECT code FROM master_owners WHERE is_default=1))`,
     [product],
   );
   await db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,0,'0.0000')`, [

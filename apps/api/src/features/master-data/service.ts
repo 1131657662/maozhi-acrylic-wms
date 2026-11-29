@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { MasterCatalog, CreateMasterItem, UpdateMasterItem } from '@wms/contracts';
 import { masterCreateSchema, masterItemSchema, hasGeneratedMasterCode } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
@@ -12,6 +13,47 @@ import { insertGeneratedMaster } from './code-allocation.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { refreshMasterSearchText } from './search-text-write.ts';
 export { listMasterItems, readMasterItem } from './read.ts';
+
+interface ProductIdentity {
+  ownerCode: string;
+  name: string;
+  model: string | null;
+  externalCode?: string | null;
+}
+
+/**
+ * 商品 SKU 身份（P2-1）：同货主内品名 + 规格唯一；外部编码非空时货主内唯一。
+ * 调用方已持有库存写入锁（lockInventoryWriter），检查与写入在同一事务内，配合 034 的唯一键兜底。
+ */
+async function assertProductIdentityFree(db: Database, next: ProductIdentity, exceptCode?: string): Promise<void> {
+  const suffix = exceptCode ? ' AND code<>?' : '';
+  const tail = exceptCode ? [exceptCode] : [];
+  // 历史行可能没有规格（002 首次导入）：空规格不参与 SKU 唯一判定，与 034 的唯一键 NULL 语义一致。
+  if (next.model) {
+    const duplicate = await db.get(
+      `SELECT code FROM master_products WHERE owner_code=? AND name=? AND COALESCE(model,'')=COALESCE(?,'')${suffix} LIMIT 1`,
+      [next.ownerCode, next.name, next.model, ...tail],
+    );
+    if (duplicate) throw new AppError('PRODUCT_SKU_EXISTS', '该货主下已存在相同品名与规格的商品', 422);
+  }
+  if (!next.externalCode) return;
+  const taken = await db.get(
+    `SELECT code,name,model FROM master_products WHERE owner_code=? AND external_code=?${suffix} LIMIT 1`,
+    [next.ownerCode, next.externalCode, ...tail],
+  );
+  if (taken)
+    throw new AppError(
+      'PRODUCT_EXTERNAL_CODE_EXISTS',
+      `该货主下外部编码已被「${String(taken.name)}」占用`,
+      422,
+      { code: taken.code, name: taken.name, model: taken.model ?? null },
+    );
+}
+
+function productOwnerCode(input: { ownerCode?: string }): string {
+  if (!input.ownerCode) throw new AppError('PRODUCT_OWNER_REQUIRED', '商品必须选择货主', 422);
+  return input.ownerCode;
+}
 
 async function saveFields(
   db: Database,
@@ -33,6 +75,17 @@ async function saveFields(
     await db.run(`UPDATE ${catalogTable(catalog)} SET ${assignments.join(',')} WHERE code=?`, [...values, code]);
   await refreshMasterSearchText(db, catalog, code);
 }
+/**
+ * P2-1 T2-4：空字符串的外部编码/单位归一为 NULL。
+ * 否则第二个商品的 external_code='' 会撞上 (owner_code, external_code) 唯一键被误判 422。
+ */
+function normalizeProductFields<T extends { externalCode?: string | null; unit?: string | null }>(input: T): T {
+  const next = { ...input };
+  if (next.externalCode === '') next.externalCode = null;
+  if (next.unit === '') next.unit = null;
+  return next;
+}
+
 export async function createMasterItem(
   db: Database,
   catalog: MasterCatalog,
@@ -41,20 +94,41 @@ export async function createMasterItem(
   key?: string,
 ) {
   catalog = canonicalCatalog(catalog);
-  input = masterCreateSchema(catalog).parse(input);
+  input = normalizeProductFields(masterCreateSchema(catalog).parse(input));
   validateMasterFields(catalog, input);
+  const product = catalog === 'products';
+  const ownerCode = product ? productOwnerCode(input) : undefined;
   try {
     return await db.transaction(async (tx) => {
       await lockInventoryWriter(tx);
       const payload = { catalog, ...input };
       const replay = key ? await replayCommand(tx, 'master.create', key, payload, actor, masterItemSchema) : undefined;
       if (replay) return replay;
-      const code = hasGeneratedMasterCode(catalog) ? await insertGeneratedMaster(tx, catalog, input.name) : input.code!;
-      if (!hasGeneratedMasterCode(catalog))
+      let code: string;
+      if (product) {
+        // 商品身份 = 货主 + 品名 + 规格；id 是内部 UUID，code 只是内部兼容别名（新商品等于 id）。
+        await activeMaster(tx, 'owners', ownerCode!);
+        await assertProductIdentityFree(tx, {
+          ownerCode: ownerCode!,
+          name: input.name,
+          model: input.model ?? null,
+          externalCode: input.externalCode ?? null,
+        });
+        const id = randomUUID();
+        code = input.code ?? id;
         await tx.run(
-          `INSERT INTO ${catalogTable(catalog)}(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
-          [code, input.name],
+          `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at)
+          VALUES(?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+          [code, id, ownerCode!, input.name],
         );
+      } else {
+        code = hasGeneratedMasterCode(catalog) ? await insertGeneratedMaster(tx, catalog, input.name) : input.code!;
+        if (!hasGeneratedMasterCode(catalog))
+          await tx.run(
+            `INSERT INTO ${catalogTable(catalog)}(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+            [code, input.name],
+          );
+      }
       if (catalog === 'products')
         await tx.run("UPDATE master_products SET origin_kind='local',inventory_eligible=1 WHERE code=?", [code]);
       await saveFields(tx, { catalog, code }, input);
@@ -75,6 +149,7 @@ export async function updateMasterItem(
   actor: Actor,
 ) {
   catalog = canonicalCatalog(catalog);
+  input = normalizeProductFields(input);
   validateMasterFields(catalog, input);
   try {
     return await db.transaction(async (tx) => {
@@ -88,6 +163,26 @@ export async function updateMasterItem(
       const before = masterItem(row, catalog);
       if (catalog === 'owners' && input.active === false && Number(row.is_default) === 1)
         throw new AppError('DEFAULT_OWNER_REQUIRED', '默认货主不能停用', 422);
+      if (catalog === 'products') {
+        // 货主与 UUID 身份不可改：不提供入口，尝试修改一律 422（P2_SPEC §3.2）。
+        if (input.ownerCode !== undefined && input.ownerCode !== String(row.owner_code))
+          throw new AppError('PRODUCT_OWNER_IMMUTABLE', '商品所属货主不可修改', 422);
+        if (input.id !== undefined && input.id !== String(row.id))
+          throw new AppError('PRODUCT_ID_IMMUTABLE', '商品 ID 不可修改', 422);
+        const model = input.model === undefined ? (before.model ?? null) : input.model;
+        // 规格必填只约束新增与显式修改；历史行（002 首次导入）没有规格时不因改名/停用被拦。
+        if (!model && input.model !== undefined) throw new AppError('PRODUCT_MODEL_REQUIRED', '商品规格不能为空', 422);
+        await assertProductIdentityFree(
+          tx,
+          {
+            ownerCode: String(row.owner_code),
+            name: input.name ?? before.name,
+            model,
+            externalCode: input.externalCode === undefined ? (before.externalCode ?? null) : input.externalCode,
+          },
+          code,
+        );
+      }
       if (input.active === false) await assertMasterUnused(tx, catalog, code);
       if (
         catalog === 'categories' &&
@@ -111,7 +206,15 @@ export async function updateMasterItem(
 }
 function masterWriteError(error: unknown): never {
   if (typeof error === 'object' && error !== null && 'code' in error) {
-    if (error.code === 'ER_DUP_ENTRY') throw new AppError('MASTER_CODE_EXISTS', '主数据编码已存在', 422);
+    if (error.code === 'ER_DUP_ENTRY') {
+      const detail = 'message' in error ? String(error.message) : '';
+      // 034 的唯一键兜底：并发或软删历史行命中时给出与业务提示一致的中文原因。
+      if (detail.includes('product_sku_identity_uq'))
+        throw new AppError('PRODUCT_SKU_EXISTS', '该货主下已存在相同品名与规格的商品', 422);
+      if (detail.includes('product_external_code_uq'))
+        throw new AppError('PRODUCT_EXTERNAL_CODE_EXISTS', '该货主下外部编码已被占用', 422);
+      throw new AppError('MASTER_CODE_EXISTS', '主数据编码已存在', 422);
+    }
     if (error.code === 'ER_CHECK_CONSTRAINT_VIOLATED')
       throw new AppError('MASTER_FIELD_INVALID', '资料字段或库存预警范围不正确', 422);
   }

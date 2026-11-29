@@ -73,7 +73,7 @@ test('自动客户编码顺序、删除不回收、并发唯一、幂等重放�
   }
 });
 
-test('供应商/仓库编码与碰撞重试，商品仍手工，所有容量耗尽均回滚', async () => {
+test('供应商/仓库编码与碰撞重试，商品改用 UUID 身份，所有容量耗尽均回滚', async () => {
   const c = await numberingFixture();
   try {
     const supplier = await createMasterItem(c.db, 'suppliers', { name: '自动供应商' }, actor);
@@ -85,8 +85,15 @@ test('供应商/仓库编码与碰撞重试，商品仍手工，所有容量耗�
     );
     const collision = await createMasterItem(c.db, 'customers', { name: '碰撞后客户' }, actor);
     assert.equal(collision.code, 'C00002');
-    const product = await createMasterItem(c.db, 'products', { code: 'MANUAL-130', name: '手工商品' }, actor);
-    assert.equal(product.code, 'MANUAL-130');
+    // P2-1：商品不再手工编码——内部 code 等于 UUID 身份，界面不展示（C15 取代旧手工编码决定）。
+    const product = await createMasterItem(
+      c.db,
+      'products',
+      { ownerCode: 'DEMO-SUPPLIER', name: '手工商品', model: '130dtex' },
+      actor,
+    );
+    assert.match(product.code, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.equal(product.code, product.id);
     for (const [catalog, prefix, last] of [
       ['customers', 'C', 99999],
       ['suppliers', 'S', 9999],

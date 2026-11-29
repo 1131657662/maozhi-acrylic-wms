@@ -4,12 +4,18 @@ import { tonnes, type SourceStock, type SourceStockRow } from '@wms/contracts';
 import { Button } from 'antd';
 import { useState } from 'react';
 import { AdjustmentDrawer } from './adjustment-drawer';
+import { isInternalProductCode } from '../../lib/product-label';
 
 type ErpStock = Extract<SourceStock, { source: 'inventory' }>;
 
 const stockColumns: ProColumns<SourceStockRow>[] = [
   { title: '仓库', dataIndex: 'warehouseCode' },
-  { title: '商品编码', dataIndex: 'productCode' },
+  // P2-1：新商品编码是内部 UUID，只在历史人工编码时展示。
+  {
+    title: '商品编码',
+    dataIndex: 'productCode',
+    render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
+  },
   { title: '商品名称', dataIndex: 'productName', renderText: (name) => name ?? businessCopy.stockSourceTable1 },
   { title: '库存包数', render: (_, row) => <span data-testid="stock-row-packages">{row.packages}</span> },
   {

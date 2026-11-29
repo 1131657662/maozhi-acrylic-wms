@@ -97,7 +97,7 @@ test('B6a 取代B4a R2：未授资格app/SPEC建单拒绝且无写入', async ()
       ['SPEC-ONLY', 'sku-spec'],
     ])
       await f.db.run(
-        'INSERT INTO master_products(code,name,source_kind,created_at,updated_at) VALUES(?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+        'INSERT INTO master_products(code,name,source_kind,created_at,updated_at,owner_code) VALUES(?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),(SELECT code FROM master_owners WHERE is_default=1))',
         [code!, code!, kind!],
       );
     const before = await businessFingerprint(f.db);

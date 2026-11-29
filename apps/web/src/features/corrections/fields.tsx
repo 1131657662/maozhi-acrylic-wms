@@ -2,6 +2,7 @@ import { Card, Form, InputNumber, Select, Space, Typography } from 'antd';
 import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
 import { formatTime } from '../../lib/format-time';
+import { productLabel } from '../../lib/product-label';
 
 export interface CorrectionFormValues {
   reason: string;
@@ -20,7 +21,7 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionSummary[
   const packagesDelta = packages - line.effective.packages;
   const weightDelta = tonnesDeltaToGrams(weight) - line.effective.weightGrams;
   return (
-    <Card size="small" title={`${line.productCode} · ${line.productName}`}>
+    <Card size="small" title={productLabel(line.productName, line.productCode)}>
       <Space orientation="vertical" style={{ width: '100%' }}>
         {Boolean(line.shipments?.length) && (
           <Form.Item
@@ -49,7 +50,12 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionSummary[
           更正前有效值：{line.effective.packages} 包 / {tonnes(line.effective.weightGrams)} 吨
         </Typography.Text>
         <Form.Item name={['lines', index, 'packages']} label="更正后包数" rules={[{ required: true }]}>
-          <InputNumber min={0} max={1_000_000} precision={0} aria-label={`${line.productCode} 更正后包数`} />
+          <InputNumber
+            min={0}
+            max={1_000_000}
+            precision={0}
+            aria-label={`${productLabel(line.productName, line.productCode)} 更正后包数`}
+          />
         </Form.Item>
         <Form.Item name={['lines', index, 'weightTonnes']} label="更正后吨数" rules={[{ required: true }]}>
           <InputNumber
@@ -57,7 +63,7 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionSummary[
             max={99999999.9999}
             precision={4}
             step={0.0001}
-            aria-label={`${line.productCode} 更正后吨数`}
+            aria-label={`${productLabel(line.productName, line.productCode)} 更正后吨数`}
           />
         </Form.Item>
         <Typography.Text role="status">

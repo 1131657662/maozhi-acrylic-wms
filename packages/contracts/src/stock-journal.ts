@@ -7,6 +7,8 @@ export const journalSchema = z.array(
     type: z.string().nullable(),
     warehouseCode: z.string(),
     productCode: z.string(),
+    // P2-1：商品编码可能是内部 UUID，界面只显示品名或历史人工编码。
+    productName: z.string().nullable().default(null),
     ownerName: z.string().default('历史未记录'),
     packagesDelta: z.number().int(),
     weightDeltaGrams: z.number().int(),

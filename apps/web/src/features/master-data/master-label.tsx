@@ -1,5 +1,6 @@
 import { Space, Typography, theme } from 'antd';
 import type { MasterItem } from '@wms/contracts';
+import { isInternalProductCode } from '../../lib/product-label';
 import { masterCopy as t } from './copy';
 
 export function MasterLabel({
@@ -23,7 +24,7 @@ export function MasterLabel({
           {note}
         </Typography.Text>
       )}
-      {!hideCode && (
+      {!hideCode && !isInternalProductCode(item.code) && (
         <span
           onMouseDown={(event) => {
             if (event.target instanceof Element && event.target.closest('button')) {

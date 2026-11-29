@@ -11,7 +11,7 @@ test('B6a 新商品立刻可选可建单，出库引用停用422且库不变', a
       await c.web
         .post('/api/v1/master/products')
         .set('origin', origin)
-        .send({ code: 'LOCAL-1', name: '本地腈纶', model: '规格甲' })
+        .send({ code: 'LOCAL-1', name: '本地腈纶', model: '规格甲', ownerCode: 'DEMO-SUPPLIER' })
         .expect(200)
     ).body.data;
     assert.equal(product.originKind, 'local');

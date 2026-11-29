@@ -1,4 +1,18 @@
-# 决策台账（DECISION_LOG）
+﻿# 决策台账（DECISION_LOG）
+
+## 多货主 P2-1 实现批：034 商品/SKU 身份、商品 API/契约与 Web 商品页（生效，实现口径）
+
+**状态：生效（2026-11-29 实现并验收，**未合并 master**：分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），代码 HEAD `a7f900f`、收口提交 `71fe969`（其后仅 docs-only 引用修正，无代码改动）；评审 t3 pass、二次复核 t8 pass，验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)）。** 本批先修 F1（`scripts/verify-owner-base.ts` 期望值表 + 参数化）作为 034 开工门禁，再做 034 迁移、商品 API/契约与 Web 商品页签；小程序/PDA 只改商品编码显示。决定如下（旧行不删；与 `P2_SPEC`/`MASTER_DATA_SPEC` §14.2 冲突处以本条实现口径为准）：
+
+| # | 决定（2026-11-29 生效，实现口径） | 落点 |
+|---|---|---|
+| P2-1-SKU | **商品身份 = UUID**：`master_products.id CHAR(36)`（`DEFAULT (UUID())`，存量 `UUID()` 回填）为内部身份；`code` 降为内部兼容别名（新商品 `code = id`），历史外键/URL/报表继续可用。SKU 身份 `UNIQUE(owner_code,name,model)`；`external_code` 可空可改、非空时 `UNIQUE(owner_code,external_code)`；空串归一为 NULL。**商品不再手工编码**（C15 落地），新建必须显式选货主 + 品名 + 规格 | `apps/api/migrations/034_master_sku_identity.{up,down}.sql`、`db/product-identity-migration.ts`、`master-data/{service,read,fields,product-import,router}.ts`、`contracts/master-data.ts`、`P2_SPEC` §3.2/§4.3 |
+| P2-1-034 | **存量回填与重复清单**：存量商品全部归默认货主并回填 UUID；「同货主同名同规格」**不自动合并**——preflight 先把分组写入 `product_sku_duplicate_report`（带主键，满足备份 baseline 稳定主键要求）再拒绝迁移，用户逐条处理后重跑；down 在「已有外部编码」或「商品挂非默认货主」时拒绝（`unit` 只影响展示，回退丢弃并记为已接受差异）。`model` 列保持可空以兼容 002 首次导入的历史行（空值不参与唯一键），新商品由 API/界面强制必填 | 同上 + `scripts/sql/verify-product-identity.sql` |
+| P2-1-API | **商品接口口径**：`GET /master/products` 支持 owner（默认只看启用货主，显式可含停用）/UUID/外部编码/分类/包装/单位/状态筛选，排序 `created_at DESC,code`（UUID 不参与主序、新建商品在第一页、同毫秒用 code 兜底保证分页稳定）；`GET /master/products/:code` 同时接受 code 别名与 UUID；同货主同名同规格 422 `PRODUCT_SKU_EXISTS`、外部编码被占 422 `PRODUCT_EXTERNAL_CODE_EXISTS`（带占用商品名）、改货主 422 `PRODUCT_OWNER_IMMUTABLE`、改 ID 422 `PRODUCT_ID_IMMUTABLE`、显式清空规格 422 `PRODUCT_MODEL_REQUIRED`；新增 `POST /master/products/import`（xlsx/csv 整表上传，逐行中文报错并提交正确行，表头统一「商品分类/扎带颜色」、兼容旧「分类/扣带颜色」、未识别列 422 不静默丢列） | `master-data/{service,read,search-query,product-import,openapi}.ts`、`contracts/master-data.ts`、`docs/api/openapi.json` |
+| P2-1-展示 | **内部 UUID 编码不展示**：界面、导出（含 XLSX）、打印与移动端一律不显示 UUID 形态的商品编码，历史人工编码作为辅助信息保留。唯一实现 `@wms/contracts/product-code`（`isInternalProductCode`/`productLabel`/`displayProductCode`），列表与导出经 `listCellText` 统一掩码；小程序 `utils/product-code.js`、PDA `ui/ProductLabel.kt` 为同规则副本（改动任一处须同步三处） | `packages/contracts/src/{product-code,list-display}.ts`、`apps/web/src/lib/product-label.ts` 与各处调用、`apps/miniapp/utils/{product-code,present}.js`、`apps/pda/.../ui/{ProductLabel,ScanScreen}.kt` |
+| P2-1-不做 | 不做批次主数据（P2-2）、自定义字段/字段配置（P2-3）、单据行 `batch_id`/`grade`/件重与选批（P3-3）、P3–P5/B9；不新增侧栏项与路由（商品页签内扩展）；不写样本库 `maozhi_dev_sample`；不合并 master | — |
+
+规则：①本条是实现口径登记，业务口径以 `P2_SPEC`/`MULTI_OWNER_SPEC`/`MASTER_DATA_SPEC` §14 为准；冲突处按本条（已实现且有证据）。②「商品编码」在报表/库存筛选输入框仍按用户输入回显（用户无法输入 UUID），彻底隐藏归 **P2-6** 全局引用重做，不在本批扩面。③三份同规则实现（TS/CJS/Kotlin）如需合并为单一来源，须另立决定，不在 P2-1 顺手改。
 
 ## B9 打印配置侧栏（C17 明确例外）与打印面板选项口径（生效，用户 2026-11-28 确认）
 

@@ -64,10 +64,17 @@ object ScanScreen {
         val rows = plan.getJSONArray("lines")
         val lines = (0 until rows.length()).map { rows.getJSONObject(it) }
         Ui.text(parent, "本单商品行（不会自动按条码目录选择商品）", 14f)
-        if (lines.size == 1) { choose(lines.single().getString("id")); Ui.text(parent, lines.single().getString("productCode")); return }
+        if (lines.size == 1) {
+            choose(lines.single().getString("id"))
+            Ui.text(parent, productLabel(lines.single().optString("productName"), lines.single().getString("productCode")))
+            return
+        }
         val spinner = Spinner(parent.context)
         spinner.contentDescription = "本单商品行"
-        val labels = listOf("请选择出库单商品") + lines.map { "${it.getString("productCode")} · ${it.getInt("plannedPackages")} 包" }
+        // P2-1：显示「品名 · 历史编码」，内部 UUID 编码不上屏。
+        val labels = listOf("请选择出库单商品") + lines.map {
+            "${productLabel(it.optString("productName"), it.getString("productCode"))} · ${it.getInt("plannedPackages")} 包"
+        }
         spinner.adapter = ArrayAdapter(parent.context, android.R.layout.simple_spinner_dropdown_item, labels)
         spinner.setSelection(lines.indexOfFirst { it.getString("id") == selected } + 1)
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {

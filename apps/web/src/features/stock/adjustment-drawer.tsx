@@ -12,6 +12,7 @@ import { useAdjustStock } from './use-adjust-stock';
 import { AdjustmentFields, type AdjustmentValues } from './adjustment-fields';
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { movementCopy as copy } from './movement-copy';
+import { isInternalProductCode } from '../../lib/product-label';
 
 export function AdjustmentDrawer({ row, onClose }: { row: SourceStockRow | WebStockRow; onClose: () => void }) {
   const [before, setBefore] = useState({ packages: row.packages, weightGrams: row.weightGrams });
@@ -94,11 +95,15 @@ export function AdjustmentDrawer({ row, onClose }: { row: SourceStockRow | WebSt
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <ProDescriptions
           column={1}
-          title={row.productName ?? row.productCode}
+          title={row.productName ?? (isInternalProductCode(row.productCode) ? '库存商品' : row.productCode)}
           dataSource={row}
           columns={[
             { title: '仓库', dataIndex: 'warehouseCode' },
-            { title: '商品编码', dataIndex: 'productCode' },
+            // P2-1：内部 UUID 编码不展示（历史人工编码保留）。
+            {
+              title: '商品编码',
+              render: () => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
+            },
             { title: '调整前库存', render: () => `${before.packages} 包 / ${tonnes(before.weightGrams)} 吨` },
           ]}
         />

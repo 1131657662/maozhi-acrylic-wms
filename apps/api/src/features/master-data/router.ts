@@ -1,16 +1,29 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
 import { z } from 'zod';
 import { partyOwnerSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok, requireChannel } from '../../middleware/http.ts';
+import { AppError } from '../../shared/errors.ts';
 import { masterDataController } from './controller.ts';
 import { listContacts } from './contacts-read.ts';
 import { createContact, updateContact, setDefaultContact, deleteContact } from './contacts-write.ts';
 import { listVehicles, readVehicle, createVehicle, updateVehicle } from './vehicles.ts';
+import { importProducts, PRODUCT_IMPORT_MAX_BYTES } from './product-import.ts';
 export function masterRouter(db: Database, origins: string[]): Router {
   const router = Router(),
     master = masterDataController(db);
   router.use(requireChannel('web', origins));
+  // 商品导入（P2-1）：整表上传，逐行报错；只接受 .xlsx/.csv。
+  router.post('/products/import', raw({ type: 'application/octet-stream', limit: PRODUCT_IMPORT_MAX_BYTES }), async (req, res) => {
+    const fileName = z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/\.(xlsx|csv)$/i)
+      .parse(req.query.fileName);
+    if (!Buffer.isBuffer(req.body)) throw new AppError('PRODUCT_IMPORT_FILE_INVALID', '请选择完整的表格文件', 422);
+    ok(res, await importProducts(db, { fileName, bytes: req.body, actor: actorFrom(res) }));
+  });
   router.get('/contacts', async (req, res) => ok(res, await listContacts(db, partyOwnerSchema.parse(req.query))));
   router.post('/contacts', async (req, res) =>
     ok(res, await createContact(db, req.body, actorFrom(res), z.uuid().optional().parse(req.get('idempotency-key')))),

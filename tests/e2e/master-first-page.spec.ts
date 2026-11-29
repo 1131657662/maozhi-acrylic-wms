@@ -43,7 +43,8 @@ test('输入关键词取消未完成首页，即使另有同类闭合选择器',
 });
 
 test('新建或编辑商品只作废商品首页，货主首页仍命中缓存', async ({ page }) => {
-  const code = 'CACHE-' + randomUUID().slice(0, 8);
+  // P2-1：商品按 SKU 建档（货主 + 品名 + 规格），界面不再填写内部编码。
+  const name = '缓存样本-' + randomUUID().slice(0, 8);
   const reads = { products: 0, owners: 0 };
   page.on('request', request => {
     const { pathname, searchParams } = new URL(request.url());
@@ -64,18 +65,24 @@ test('新建或编辑商品只作废商品首页，货主首页仍命中缓存',
   for (const operation of ['新建', '编辑']) {
     await page.locator('a[href="/master-data"]').first().click();
     if (operation === '新建') {
-      await page.getByRole('button', { name: '新增基础资料', exact: true }).click();
-      await page.getByRole('dialog').getByLabel('编码', { exact: true }).fill(code);
+      await page.getByRole('button', { name: '新增商品', exact: true }).click();
+      const drawer = page.getByRole('dialog');
+      await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+      await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+      await drawer.getByLabel('品名', { exact: true }).fill(name);
+      await drawer.getByLabel('规格', { exact: true }).fill('缓存型号');
+      await drawer.getByRole('button', { name: /保\s*存/ }).click();
+      await expect(drawer).toHaveCount(0);
     } else {
       const search = page.getByLabel('搜索基础资料');
-      await search.fill(code);
+      await search.fill(name);
       await search.press('Enter');
-      await page.getByRole('row').filter({ hasText: code }).getByRole('button', { name: '编辑' }).click();
+      await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: '编辑' }).click();
+      const drawer = page.getByRole('dialog');
+      await drawer.getByLabel('品名', { exact: true }).fill(operation + '缓存样本');
+      await drawer.getByRole('button', { name: /保\s*存/ }).click();
+      await expect(drawer).toHaveCount(0);
     }
-    const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('名称', { exact: true }).fill(operation + '缓存样本');
-    await drawer.getByRole('button', { name: /保\s*存/ }).click();
-    await expect(drawer).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/inbound\/new$/);
     await checkPages(operation === '新建' ? 2 : 3);

@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/ui';
 import { formatTime } from '../../lib/format-time';
 import { JournalDetail } from './journal-detail';
 import { movementCopy as copy } from './movement-copy';
+import { displayProductCode } from '../../lib/product-label';
 
 export function MovementTable(props: {
   rows: StockMovement[];
@@ -32,7 +33,7 @@ export function MovementTable(props: {
         ...(!props.compact
           ? [
               { title: copy.owner, render: (_: unknown, row: StockMovement) => row.ownerName },
-              { title: copy.product, render: (_: unknown, row: StockMovement) => row.productName ?? row.productCode },
+              { title: copy.product, render: (_: unknown, row: StockMovement) => row.productName ?? displayProductCode(row.productCode) },
               {
                 title: copy.warehouse,
                 render: (_: unknown, row: StockMovement) => row.warehouseName ?? row.warehouseCode,

@@ -14,7 +14,8 @@ export async function searchProduct(page: Page) {
   const id = randomUUID().slice(0, 8);
   const response = await page.request.post('/api/v1/master/products', {
     headers: { Origin: E2E_WEB_ORIGIN },
-    data: { code: `B6G2-${id}`, name: `腈纶联想验收-${id}`, model: `MX-${id}` },
+    // P2-1：商品按货主 + 品名 + 规格建 SKU；E2E 库的默认货主由 seedDemo 改名为 DEMO-SUPPLIER。
+    data: { code: `B6G2-${id}`, name: `腈纶联想验收-${id}`, model: `MX-${id}`, ownerCode: 'DEMO-SUPPLIER' },
   });
   expect(response.ok()).toBe(true);
   return masterItemSchema.parse((await response.json()).data);

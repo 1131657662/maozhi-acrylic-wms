@@ -16,8 +16,8 @@ export async function seedScanCatalog(db: Database, now: string): Promise<void> 
   const codes = new Map(specifications.map((spec, index) => [spec, `SPEC-${String(index + 1).padStart(3, '0')}`]));
   for (const [spec, code] of codes) {
     await db.run(`INSERT INTO master_products
-      (code,name,active,created_at,updated_at,source_kind,source_model,source_status,source_del_flag,source_row_json)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`, [code, spec, 1, now, now, 'sku-spec', spec, 'authoritative', 0,
+      (code,id,owner_code,name,active,created_at,updated_at,source_kind,source_model,source_status,source_del_flag,source_row_json)
+      VALUES(?,UUID(),(SELECT code FROM master_owners WHERE is_default=1),?,?,?,?,?,?,?,?)`, [code, spec, 1, now, now, 'sku-spec', spec, 'authoritative', 0,
       JSON.stringify({ source: 'sku.txt', specification: spec })]);
   }
   const entries=rows.map((row)=>{

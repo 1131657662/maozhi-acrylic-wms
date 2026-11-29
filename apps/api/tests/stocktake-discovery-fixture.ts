@@ -12,9 +12,11 @@ export const discoveryInput = {
   reason: '现场发现未登记货物',
 };
 export async function discoveryProduct(db: Database, code = discoveryInput.productCode) {
+  // 迁移测试会在 034 之前的历史结构上造数（无 owner_code），按库的实际列决定写法。
+  const identity = Boolean(await db.get("SHOW COLUMNS FROM master_products LIKE 'owner_code'"));
   await db.run(
-    `INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible)
-    VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1)`,
+    `INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible${identity ? ',owner_code' : ''})
+    VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1${identity ? ',(SELECT code FROM master_owners WHERE is_default=1)' : ''})`,
     [code, `发现腈纶 ${code}`],
   );
 }

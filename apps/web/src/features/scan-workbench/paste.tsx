@@ -7,6 +7,7 @@ import { text } from './copy';
 import { PasteCheckError, inspectPaste, resumePasteCheck, type PasteRow } from './paste-check';
 import { fetchCandidateCheck } from './keys';
 import type { CountingCommand } from './use-counting-command';
+import { isInternalProductCode } from '../../lib/product-label';
 
 export function CountingPaste({
   id,
@@ -120,7 +121,9 @@ export function CountingPaste({
               render: (_, row) => (
                 <>
                   <div>{products.find((p) => p.productCode === row.productCode)?.productName ?? text.unknown}</div>
-                  <Typography.Text type="secondary">{row.productCode}</Typography.Text>
+                  {isInternalProductCode(row.productCode) ? null : (
+                    <Typography.Text type="secondary">{row.productCode}</Typography.Text>
+                  )}
                 </>
               ),
             },

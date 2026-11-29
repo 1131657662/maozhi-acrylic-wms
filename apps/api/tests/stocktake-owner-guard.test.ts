@@ -21,8 +21,8 @@ async function addOwner(db: Database, code: string, name: string) {
 
 async function addProduct(db: Database, code: string, name: string) {
   await db.run(
-    `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible)
-    VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1)`,
+    `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible,owner_code)
+    VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
     [code, name],
   );
 }

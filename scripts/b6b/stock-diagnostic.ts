@@ -13,16 +13,18 @@ import { measurement, probe } from './probe.ts';
 async function stockFixture(db: Database): Promise<void> {
   const name = String((await db.get('SELECT DATABASE() AS name'))?.name);
   assert.match(name, /^maozhi_test_[a-f0-9]{24}$/);
+  // 034/032 之后商品与库存都必须挂货主；夹具统一归默认货主。
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   for (let start = 10_000; start < 100_000; start += 500) {
     const codes = Array.from({ length: 500 }, (_, i) => 'WL-P' + String(start + i).padStart(6, '0'));
     await db.run(
-      `INSERT INTO master_products(code,name,source_kind,origin_kind,inventory_eligible,created_at,updated_at)
-      VALUES ${codes.map(() => "(?,?,'erp-product','legacy',1,'2026-11-01','2026-11-01')").join(',')}`,
+      `INSERT INTO master_products(code,owner_code,name,source_kind,origin_kind,inventory_eligible,created_at,updated_at)
+      VALUES ${codes.map(() => "(?,'" + owner + "',?,'erp-product','legacy',1,'2026-11-01','2026-11-01')").join(',')}`,
       codes.flatMap((code) => [code, '列表验收腈纶长规格名称 ' + code.slice(-6)]),
     );
     await db.run(
-      `INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes)
-      VALUES ${codes.map(() => "('DEMO-WH',?,2,'0.6000')").join(',')}`,
+      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)
+      VALUES ${codes.map(() => "('DEMO-WH','" + owner + "',?,2,'0.6000')").join(',')}`,
       codes,
     );
   }

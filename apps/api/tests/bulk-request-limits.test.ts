@@ -17,8 +17,8 @@ test('F04 合法入库十行各四百字，默认路由及批量上界仍返回�
     }));
     for (const { productCode } of lines)
       await db.run(
-        `INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible)
-      VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1)`,
+        `INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+      VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1,(SELECT code FROM master_owners WHERE is_default=1))`,
         [productCode, productCode],
       );
     const input = { ...newReceipt(), lines };

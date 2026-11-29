@@ -28,9 +28,9 @@ interface ProductStock {
 }
 async function addProductStock(db: Database, owner: string, row: ProductStock): Promise<void> {
   await db.run(
-    `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible)
-    VALUES(?,'同名验收商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),?,?,?)`,
-    [row.code, row.source, row.source === 'erp-product' ? 'legacy' : 'unknown', Number(row.source === 'erp-product')],
+    `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,owner_code)
+    VALUES(?,'同名验收商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),?,?,?,?)`,
+    [row.code, row.source, row.source === 'erp-product' ? 'legacy' : 'unknown', Number(row.source === 'erp-product'), owner],
   );
   await db.run(
     `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)

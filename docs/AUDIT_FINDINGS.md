@@ -1,4 +1,24 @@
-# 验收问题台账（AUDIT_FINDINGS）
+﻿# 验收问题台账（AUDIT_FINDINGS）
+
+### 多货主 P2-1 验收收口（未合并 master；分支 `codex/multi-owner-p2-1`；代码 HEAD `a7f900f`、收口提交 `71fe969`（其后仅 docs-only 引用修正，无代码改动）；t3 评审 pass）
+
+2026-11-29，P2-1（F1 预检 + 034 商品/SKU 身份）在分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`）完成，提交 `03c86c5`（F1）→ `70ddb66`（034）→ `f70594c`（API/契约）→ `7da107d`（Web）→ `16d225b`（openapi）→ `dbb2ad2`（t2 修复）→ `a7f900f`（t6 修复）→ `71fe969`（t4 收口），验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)。T2-1…T2-6（t2 验证 failed）、T6-1…T6-3（t6 复核 failed）与 T3-1（t3 评审 low）**均已关闭**；T3-2 与两条信息项转后续批次。**未合并 master、未写样本库。**
+
+| 编号 | 级别 | 问题 | 处理 / 关闭证据 |
+|---|---|---|---|
+| AF-P2-1-1 | **blocker** | T2-1（t2）：新商品 `code = UUID`，库存概览/来源表/调整抽屉/扫码工作台/更正 aria-label/生命周期预览/盘点发现/条码交接/报表列与 XLSX 直接显示内部 UUID | **已关闭**（`dbb2ad2`）：编码展示规则收敛到 `@wms/contracts/product-code`（`isInternalProductCode`/`productLabel`/`displayProductCode`），t2 列出的位置逐个改完并补 movement-drawer/movement-table/盘点行；列表/导出经 `listCellText` 统一掩码；库存流水行补 `productName`（API join）使商品列显示品名。证据：`product-code-display` 1/1、E2E `product-code-hidden` T2-1（新建 UUID 商品→入库确认→`/stock` 与来源页正文无 UUID）、导出类 26/26 |
+| AF-P2-1-2 | medium | T2-2（t2）：商品筛选栏 `nowrap` 挤压，1440/1280 下关键字/外部编码不可用 | **已关闭**（`dbb2ad2`）：`Toolbar` 增加 `wrap`，商品筛选栏换行 + OwnerSelect 弹性宽度 + 外部编码输入加宽。证据：E2E T2-2 实测 1440/1280 关键字 189px、外部编码 149px、无整页横向滚动，两个筛选项均可实际过滤；截图 `.local/evidence/p2-1/product-filters-{1440,1280}.png` |
+| AF-P2-1-3 | low | T2-3（t2）：导入表头「分类/扣带颜色」与界面「商品分类/扎带颜色」不一致，未知列被静默丢弃 | **已关闭**（`dbb2ad2`）：表头统一「商品分类/扎带颜色」并兼容旧别名，未识别列 422 `PRODUCT_IMPORT_HEADER` 列出可用列，Web 提示文案同步。证据：`product-sku-identity` T2-3 |
+| AF-P2-1-4 | low | T2-4（t2）：`externalCode=''` 占用唯一键，同货主第二条空编码 422 | **已关闭**（`dbb2ad2`）：`externalCode`/`unit` 空串归一 NULL。证据：T2-4 断言两条空编码均 200、库中空串 0 行 |
+| AF-P2-1-5 | low | T2-5（t2）：`b6b/stock-diagnostic`、`b6i/*` 夹具缺 `owner_code`（032/033/034 后 NOT NULL） | **已关闭**（`dbb2ad2` 商品+库存；`a7f900f` 补 `b6i/capacity.ts` 四处 INSERT 与入/出库单列名）。证据：`npx tsx scripts/b6i/verify-capacity.ts` 跑到底（四类 100001 行、导出 422 `EXPORT_TOO_LARGE`） |
+| AF-P2-1-6 | low | T2-6（t2）：商品列表 `ORDER BY code`（UUID）导致新建商品不在第一页 | **已关闭**（`dbb2ad2`）：改 `created_at DESC,code`（UUID 不参与主序、同毫秒 code 兜底）。证据：T2-6 用例 + `boundary-master` 605 行分页仍绿 |
+| AF-P2-1-7 | low | T6-1（t6）：`catalog-handoff.spec` 断言仍是「编码在前」，与 `productLabel(name, code)` 新顺序不一致 | **已关闭**（`a7f900f`）：改为「隔离验证商品 · TEST-ERP · 61 包」并加注释禁止回退。证据：目录套件 20/20（t7 4.7m、t8 15.5m） |
+| AF-P2-1-8 | low | T6-2（t6）：`scripts/b6i/capacity.ts` 夹具缺 `owner_code`、仍用 `supplier_code` | **已关闭**（`a7f900f`）：商品/库存/出库单补 `owner_code`、入库单改 `owner_code`，注释标明适用迁移版本；脚本实跑通过 |
+| AF-P2-1-9 | low | T6-3（t6）：小程序详情页与 PDA 扫码页仍显示商品 `productCode`（新商品为 UUID） | **已关闭**（`a7f900f`，经队长确认同批修、只改显示）：小程序 `utils/product-code.js` + `present()` 生成 `productLabel` 并从页面数据剔除 `productCode`；PDA 新增 `ui/ProductLabel.kt`、`ScanScreen` 商品行改「品名 · 历史编码」。证据：miniapp 5/5（含新增用例）、PDA `ProductLabelTest` 3/3 + `assembleDebug`/`lintDebug` BUILD SUCCESSFUL；未改扫码协议与库存链路 |
+| AF-P2-1-10 | low | T3-1（t3）：`docs/api/openapi.json` 未含库存流水新增的 `productName` | **已关闭**（t4）：`npm run openapi` 重新生成并提交（+21 行），`ENDPOINTS.md` 无差异 |
+| AF-P2-1-11 | low（转后续） | T3-2（t3）：商品编码展示规则有三份同构实现（`@wms/contracts` TS、小程序 CJS、PDA Kotlin），任一处改动须同步另两处 | **不阻塞、转后续**：三端均有用例覆盖（`product-code-display`、miniapp 用例、`ProductLabelTest`），代码注释已标注同源；如需合并为单一来源，另立决定（不属 P2-1 范围） |
+| AF-P2-1-12 | info（转 P2-6） | 报表/库存筛选输入框仍按用户输入回显商品编码；用户无法输入 UUID，风险低 | **不阻塞、转 P2-6**（全局商品引用重做时彻底隐藏），已在 `DECISION_LOG`「多货主 P2-1 实现批」规则②登记 |
+| AF-P2-1-13 | info | `model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键），与 `P2_SPEC`「规格必填」存在口径差 | **已文档化**：新商品由 API/界面强制必填（`PRODUCT_MODEL_REQUIRED`），历史行保持可空以免误拦改名/停用；收紧该列需另立迁移与台账 |
 
 ### 多货主 P1-5 回归收口（2026-11-29，pass；F1/F2 转后续批次，F3/F4 非阻塞）
 

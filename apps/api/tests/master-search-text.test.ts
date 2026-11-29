@@ -12,7 +12,12 @@ import { numberingFixture } from './numbering-fixture.ts';
 test('主数据检索支持拼音全拼、首字母、型号及旧 keyword 参数', async () => {
   const { db, web, dispose } = await numberingFixture();
   try {
-    const product = await createMasterItem(db, 'products', { code: 'PINYIN-1', name: '腈纶', model: '短纤 3D' }, actor);
+    const product = await createMasterItem(
+      db,
+      'products',
+      { code: 'PINYIN-1', name: '腈纶', model: '短纤 3D', ownerCode: 'DEMO-SUPPLIER' },
+      actor,
+    );
     assert.ok(
       (await listMasterItems(db, 'products', { q: 'jinglun' })).items.some((item) => item.code === product.code),
     );
@@ -64,7 +69,12 @@ test('往来单位拼音检索、停用候选过滤及修改同步', async () =>
 test('商品候选继续排除无库存资格商品', async () => {
   const { db, dispose } = await fixture();
   try {
-    const product = await createMasterItem(db, 'products', { code: 'NO-STOCK', name: '检索资格腈纶' }, actor);
+    const product = await createMasterItem(
+      db,
+      'products',
+      { code: 'NO-STOCK', name: '检索资格腈纶', model: '3dtex', ownerCode: 'DEMO-SUPPLIER' },
+      actor,
+    );
     await db.run('UPDATE master_products SET inventory_eligible=0 WHERE code=?', [product.code]);
     assert.equal(
       (await listMasterItems(db, 'products', { q: 'jszgjl', status: 'active', scope: 'inventory' })).total,

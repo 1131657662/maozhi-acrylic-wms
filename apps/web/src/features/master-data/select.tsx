@@ -7,10 +7,12 @@ import { MasterLabel } from './master-label';
 import { useMasterOptions } from './use-master-options';
 import { useMasterItem } from './use-master-item';
 import { ItemEditor } from './item-editor';
+import { ProductEditor } from './product-editor';
 import { masterCopy as t, masterSearchCopy as searchText, MASTER_OPTION_HEIGHT } from './copy';
 import { SearchFeedback } from './search-feedback';
 import { SelectFooter } from './select-footer';
 import { focusOptionCopy, MasterOptionLabel } from './option-label';
+import { isInternalProductCode } from '../../lib/product-label';
 
 interface Props {
   catalog: MasterCatalog;
@@ -57,15 +59,23 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
   }
   const rows = new Map([...(selected ? [selected] : []), ...candidates].map((item) => [item.code, item]));
   const current = rows.get(props.value ?? '');
+  // 商品（P2-1）的 code 是内部 UUID，只在内部关联；候选与回显都不展示。
+  const showCode = (code: string, hidden: boolean) => !hidden && !isInternalProductCode(code);
   const options = candidates.map((item) => ({
     value: item.code,
-    label: <>{hideCode ? item.name : `${item.name} · ${item.code}`}</>,
-    'aria-label': hideCode ? item.name : `${item.name} · ${item.code}`,
+    label: <>{showCode(item.code, hideCode) ? `${item.name} · ${item.code}` : item.name}</>,
+    'aria-label': showCode(item.code, hideCode) ? `${item.name} · ${item.code}` : item.name,
   }));
   return (
     <>
       <Tooltip
-        title={current ? (hideCode ? current.name : `${current.name} · ${current.code}`) : undefined}
+        title={
+          current
+            ? showCode(current.code, hideCode)
+              ? `${current.name} · ${current.code}`
+              : current.name
+            : undefined
+        }
         trigger={['hover', 'focus']}
         open={hintOpen && Boolean(current)}
         onOpenChange={(next) => {
@@ -115,7 +125,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
               </Typography.Text>
             ) : (
               <span>
-                {hideCode ? null : `${option.value} · `}
+                {showCode(String(option.value), hideCode) ? `${option.value} · ` : null}
                 {selectedError ? searchText.unavailable : searchText.selectedLoading}
               </span>
             );
@@ -146,17 +156,27 @@ export function MasterSelect({ catalog, dropdownCreateLabel, ...props }: Props) 
           {t.newItem}
         </Button>
       )}
-      {creating && (
-        <ItemEditor
-          catalog={catalog}
-          editing={null}
-          onClose={() => setCreating(false)}
-          onSaved={(item) => {
-            setCreating(false);
-            props.onChange?.(item.code);
-          }}
-        />
-      )}
+      {creating &&
+        (catalog === 'products' ? (
+          <ProductEditor
+            editing={null}
+            onClose={() => setCreating(false)}
+            onSaved={(item) => {
+              setCreating(false);
+              props.onChange?.(item.code);
+            }}
+          />
+        ) : (
+          <ItemEditor
+            catalog={catalog}
+            editing={null}
+            onClose={() => setCreating(false)}
+            onSaved={(item) => {
+              setCreating(false);
+              props.onChange?.(item.code);
+            }}
+          />
+        ))}
     </>
   );
 }

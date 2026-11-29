@@ -6,6 +6,7 @@ import { RequestError } from '../../components/RequestError';
 import { movementKeys } from './movement-keys';
 import { MovementTable } from './movement-table';
 import { movementCopy as copy } from './movement-copy';
+import { displayProductCode } from '../../lib/product-label';
 
 export function MovementDrawer(props: {
   row: WebStockRow;
@@ -38,7 +39,7 @@ export function MovementDrawer(props: {
   })}`;
   return (
     <Drawer
-      title={`${copy.title} · ${row.productName ?? row.productCode}`}
+      title={`${copy.title} · ${row.productName ?? displayProductCode(row.productCode)}`}
       open={props.open}
       onClose={props.close}
       size="large"

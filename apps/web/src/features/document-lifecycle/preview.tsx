@@ -1,6 +1,7 @@
 import { Alert, Space } from 'antd';
 import { ProDescriptions } from '@ant-design/pro-components';
 import { tonnes, type LifecyclePreview } from '@wms/contracts';
+import { isInternalProductCode } from '../../lib/product-label';
 
 export function CompensationPreview({ preview }: { preview: LifecyclePreview }) {
   return (
@@ -14,7 +15,8 @@ export function CompensationPreview({ preview }: { preview: LifecyclePreview }) 
       {preview.lines.map((line) => (
         <ProDescriptions
           key={line.journalId}
-          title={line.productCode}
+          // P2-1：内部 UUID 编码不展示（历史人工编码保留）。
+          title={isInternalProductCode(line.productCode) ? '库存商品' : line.productCode}
           column={1}
           dataSource={line}
           columns={[

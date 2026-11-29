@@ -5,6 +5,7 @@ import { businessLabels } from './business-labels.ts';
 import { billTypeText, documentExtraCopy } from './document-types.ts';
 import { webStockQuantitySchema } from './web-list.ts';
 import { publicReportText } from './report-interactions.ts';
+import { displayProductCode } from './product-code.ts';
 
 export const stockBalanceCopy = {
   pending: '待发',
@@ -150,6 +151,8 @@ export function matchedLineFields(kind: 'inbound' | 'outbound'): ListField[] {
 }
 export function listCellText(kind: ExportKind, field: ListField, row: Record<string, unknown>): string {
   const value = row[field.key];
+  // P2-1：商品编码可能是内部 UUID；列表与导出（含 XLSX）按占位符处理，历史人工编码保留。
+  if (field.key === 'productCode') return displayProductCode(value == null ? null : String(value), '-');
   if (kind === 'outbound' && field.key === 'createdBy') return value ? String(value) : '未记录';
   if (
     kind === 'outbound' &&

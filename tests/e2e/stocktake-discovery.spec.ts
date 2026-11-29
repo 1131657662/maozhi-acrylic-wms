@@ -18,8 +18,8 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
   try {
     const cell = await countCell(db);
     await db.run(
-      `INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible,search_text)
-      VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1,?)`,
+      `INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible,search_text,owner_code)
+      VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1,?,(SELECT code FROM master_owners WHERE is_default=1))`,
       [code, name, buildMasterSearchText('products', { code, name })],
     );
     const creation = await post(page, '/stocktakes', { warehouseCode: cell.warehouseCode, mode: 'blind' });

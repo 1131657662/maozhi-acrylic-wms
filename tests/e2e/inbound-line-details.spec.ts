@@ -27,13 +27,17 @@ test('入库三个下拉内建档，商品回填发起行', async ({ page }) => 
   await expect(create).toBeFocused();
   await create.press('Enter');
   const drawer = page.getByRole('dialog');
-  const code = 'LINE-' + randomUUID().slice(0, 8);
-  await drawer.getByLabel('编码', { exact: true }).fill(code);
-  await drawer.getByLabel('名称', { exact: true }).fill('明细建档样本');
+  // P2-1：商品按「货主 + 品名 + 规格」建档，界面不再填写内部编码（新商品 code 即 UUID，不展示）。
+  await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+  await drawer.getByLabel('品名', { exact: true }).fill('明细建档样本');
+  await drawer.getByLabel('规格', { exact: true }).fill('1.5dtex * 38mm');
   await drawer.getByRole('button', { name: /保\s*存/ }).click();
   await expect(drawer).toHaveCount(0);
   await expect(rows.first()).toContainText('ACR-032');
-  await expect(rows.nth(1)).toContainText(code);
+  await expect(rows.nth(1)).toContainText('明细建档样本');
+  // 内部 UUID 编码不上屏。
+  await expect(rows.nth(1)).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
 });
 
 async function checkNumericField(input: Locator, placeholder: string) {

@@ -40,6 +40,24 @@ test('吨数展示来自独立克重并保留四位小数', () => {
   assert.equal(result.statusLabel, '待出库确认');
 });
 
+test('P2-1 商品明细显示品名与历史编码，内部 UUID 编码不展示', () => {
+  const uuid = '7ddad035-eb83-11f1-9f86-00155d547359';
+  const result = present({
+    plannedWeightGrams: 600000,
+    actualWeightGrams: 0,
+    status: 'open',
+    lines: [
+      { id: 'a', productCode: uuid, productName: '腈纶短纤', plannedPackages: 2, actualPackages: 0 },
+      { id: 'b', productCode: 'ACR-032', productName: '腈纶历史', plannedPackages: 1, actualPackages: 0 },
+    ],
+  });
+  assert.deepEqual(
+    result.lines.map((line) => line.productLabel),
+    ['腈纶短纤', '腈纶历史 · ACR-032'],
+  );
+  assert.ok(!JSON.stringify(result.lines).includes(uuid));
+});
+
 test('旧超长密码登录提示先确认再继续，正常密码不弹窗且不输出凭据', async () => {
   const { showPasswordNotice } = require('../utils/auth-notice');
   let modal;

@@ -46,7 +46,7 @@ test('B6a 停用与建单并发，不产生已停用商品的新引用', async (
       await c.web
         .post('/api/v1/master/products')
         .set('origin', origin)
-        .send({ code, name: '停用并发验收' })
+        .send({ code, name: '停用并发验收', model: `M-${i}`, ownerCode: 'DEMO-SUPPLIER' })
         .expect(200);
       const disable = () =>
         c.web.patch(`/api/v1/master/products/${code}`).set('origin', origin).send({ active: false });
