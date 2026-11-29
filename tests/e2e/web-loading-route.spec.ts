@@ -23,7 +23,7 @@ test('慢网路由切换：保留头部与侧栏，内容区先出页面骨架',
   console.log('ROUTE_LOADING skeleton=visible shell=kept aria=status');
 });
 
-test('慢网点击五个菜单：不白屏且最终到达页面', async ({ page }) => {
+test('慢网点击五个菜单：逐次出现页面骨架、不白屏且最终到达页面', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('workbench-content')).toBeVisible();
   await page.route('**/*.js*', slowChunk);
@@ -36,9 +36,14 @@ test('慢网点击五个菜单：不白屏且最终到达页面', async ({ page 
   ] as const;
   for (const [href, marker] of pages) {
     await page.locator(`.ant-pro-sider a[href="${href}"]`).click();
+    const loading = page.getByTestId('page-loading');
+    await expect(loading).toBeVisible();
+    await expect(loading).toHaveAttribute('aria-busy', 'true');
+    await expect(loading).toHaveAttribute('aria-label', '正在加载页面');
     await expect(page.locator('.ant-pro-layout-header')).toBeVisible();
     await expect(page.locator('.ant-pro-sider')).toBeVisible();
+    await expect(loading).toHaveCount(0, { timeout: 30000 });
     await expect(page.getByTestId(marker)).toBeVisible({ timeout: 30000 });
   }
-  console.log('ROUTE_LOADING five_menus=no_blank');
+  console.log('ROUTE_LOADING five_menus=each_loading_skeleton');
 });
