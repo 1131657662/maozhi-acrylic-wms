@@ -17,6 +17,20 @@
 
 证据：`docs/E2E_P0_ACCEPTANCE.md`；`.local/evidence/{p0-1-smoke,p0-2,p0-3,p0-4,w1}/`（不进 Git）。
 
+## Web 加载态小批：路由/列表/详情/图表统一加载态（生效，实现口径；评审通过，待合并）
+
+**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`，**未合并 master、未 push**；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
+
+| # | 决定（2026-11-29 生效，实现口径） | 落点 |
+|---|---|---|
+| L-1 | **路由切换出页面骨架**：用 Umi 约定 `src/loading.tsx` 作为所有懒加载路由的 Suspense fallback；保留 ProLayout 头部与侧栏，内容区按 URL 出列表/详情/表单/工作台/登录骨架；骨架延迟 **120ms** 出现（快网不闪），`role=status` + `aria-busy="true"` + 「正在加载页面」。骨架期内容页让出内距、骨架自带宽 24，避免双内距/横跳 | `apps/web/src/loading.tsx`、`apps/web/src/components/loading/{route-kind,route-skeleton,primitives,copy}.ts(x)`、`apps/web/src/components/app-shell/style.css` |
+| L-2 | **列表首载统一表内骨架，且与加载后列集合完全一致**：`ListTable` 新增 `skeleton` 模式复用真实列管线（`matchedSummary` 按 `productCodes` 过滤、ProTable `columnsState` 排序/固定列、`useColumnLayout` 宽度、选择/展开列），显示表头 + 6 行；`usePreferences.ready` 在服务端列偏好应用到 store 后的下一提交置真，未就绪不出骨架，消除 15→22→21 列重排；骨架期 `columnsState.onChange`、表头 resize/sort 不落盘并禁用指针交互，禁止骨架写回默认列。**取代 `LIST_UX_A_ACCEPTANCE`「首次加载为小 Spin」的旧口径** | `apps/web/src/components/BusinessList/table.tsx`、`results-content.tsx`、`use-list-columns.tsx`、`features/list-preferences/use-preferences.ts` |
+| L-3 | **刷新/排序/翻页保留旧数据不变**：继续用 `keepPreviousData` 保留旧行，工具栏小 Spin 带 `role=status` 与「正在更新列表，暂显示上次结果」，shell `aria-busy=true`；不闪骨架、不清表、不整表遮罩 | `apps/web/src/components/BusinessList/table.tsx`、`docs/WEB_UX_SPEC.md` §4 |
+| L-4 | **详情/表单与图表 fallback**：详情/表单用 `PageDataSkeleton`（detail=摘要字段+明细表、form=字段网格、plain=原 Skeleton，均带 status 语义）；图表懒加载 fallback 由 `null` 改为 `ChartLoading`（看板）与 `TrendPanel`/`TrendFallback`（工作台，保留卡片标题、280px 图表位与折叠「每日明细」占位，fallback 与加载后 section 同高 366px），不得以空白占位 | `apps/web/src/components/loading/page-data-skeleton.tsx`、`components/ui/chart-loading.tsx`、`features/workbench/{trend,trend-panel,page}.tsx`、`features/analysis/analysis-plot.tsx` |
+| L-5 | **边界**：只用 antd `Skeleton`/`Spin` 与既有 token；不改 API/契约/迁移/库存/业务逻辑；不新增 UI 库；本批不合并 master（合并须用户确认） | 全批提交 `3fde3b6`/`cca7317`/`bf847e0`/`3ec9e13` |
+
+规则：①本条是实现口径登记，视觉口径以 `VISUAL_SPEC` §10.1、交互口径以 `WEB_UX_SPEC` §4 为准；②「首次加载为小 Spin」的历史验收记录保留但不再作为现状；③列偏好未就绪的短窗口只出 status 占位是「先稳定列再画骨架」的取舍，不视为白屏缺陷（t6/t7 非阻塞观察）。
+
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 
 **状态：生效（2026-11-29 实现；t2 独立验证 pass、t3 评审 pass、t4 收口；已按用户授权以 `--no-ff` 合并 master：merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）；验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.3/§5、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2 实现批次**主数据**，不碰库存、数量、计量模式与单据行结构。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：

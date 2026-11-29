@@ -14,6 +14,19 @@
 | AF-E2E-P0-6 | info（口径） | 目录套件每轮约 22 次 UI 登录（`catalog-helpers.loginCatalog` + 2 个门禁用例）；与主套件 5 次登录不同源 | **已登记、未改**：目录套件每例新建独立 API 实例（各自内存限流器），不占主 API 4313 的 ≤6 预算；若未来要求全仓单一登录预算，需另批评估 |
 | AF-E2E-P0-7 | info（口径） | W1 的 `retries:1` 仅用 CLI 执行，`playwright.config.ts` 的 `retries` 仍为默认 0；P1-2「retries 写入配置 + first-run/flaky 统计」未在本批实施 | **已登记、未改**：本批只做 P0；W1 报告给出首跑/重试数字（本轮首跑全绿、flaky=0）。若合并后把 retries 固化为策略，须另批登记并补台账模板 |
 
+### Web 加载态小批收口（分支 `codex/web-loading-states`；代码 HEAD `3ec9e13`；t2 验证 pass + F1/F2、t5 修复 + F3、t6 复核 pass、t7 最终评审 pass；**未合并 master**）
+
+2026-11-29，Web 加载态小批（路由切换页面骨架、列表统一骨架、刷新保留旧数据、详情/表单骨架、图表 fallback、无障碍与慢网验收）在分支 `codex/web-loading-states`（起点 `master@9ad3385`）完成，提交 `3fde3b6`（实现）→ `cca7317`（加载态 E2E）→ `bf847e0`（F1/F2 修复）→ `3ec9e13`（F3 测试补强）；改动仅 `apps/web/src` + `tests/e2e` + 本次 docs/.dsh，无 api/契约/迁移/库存/小程序/PDA，无新依赖。t4 收口跑完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）、完整 `npm run test:e2e` PENDING、`npm run build` exit 0；定向加载态 **9 passed**、修复回归 **39 passed**。验收记录、双宽/慢网证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
+
+| 编号 | 级别 | 问题 | 处理 / 关闭证据 |
+|---|---|---|---|
+| AF-WLS-1 | medium | t2 F1：列表骨架表头/列宽与加载后不一致（慢网列数 15→22→21、scrollWidth 2224→3008→2708；商品反查未按 `productCodes` 过滤、固定列未参与排序、列偏好异步到达重排） | **已关闭（t5 `bf847e0`）**：删除独立 `ListSkeleton`，`ListTable` skeleton 模式复用真实列管线 + `usePreferences.ready` 门 + 骨架期不写回列偏好/resize/sort。t6/t7 同字节复核：1440 入库 21 列/2708、1280 出库 16/2189、stock 12/1826、`productCodes` 22/3008，骨架与加载后 keys/宽度/fixed 逐项相等；`web-list-states` 增加 skeleton→loaded 表头逐列 `toEqual` |
+| AF-WLS-2 | low | t2 F2：工作台 Trend 的 Suspense 包住整个 section，fallback 期「近14天趋势」标题缺失，下方内容下移 86px | **已关闭（t5 `bf847e0`）**：抽出 `TrendPanel` 卡片壳由工作台与懒加载 Trend 共用，fallback 渲染同壳 + 280px 图表位 + 22px 折叠每日明细占位；实测 fallback/loaded section 均 366px、下方内容位移 0、标题保留（t6/t7 复核） |
+| AF-WLS-3 | info | t2 F3 要求补测试：五菜单需逐次断言 `page-loading`；列表 E2E 需对比 skeleton→loaded 表头序列/列数，不只断言 th 非 0/6 行 | **已关闭（t5 `3ec9e13`）**：`web-loading-route` 五菜单每次点击后断言 `page-loading` 可见 + `aria-busy` + `aria-label` 再等卸载；`web-list-states` 首载捕获骨架 `th[data-column-key]` keys/宽度并与 loaded `toEqual`。定向 9 passed |
+| AF-WLS-4 | info | t6/t7 非阻塞观察：列偏好未就绪的短窗口内结果区只渲染 `role=status` 占位（无表壳） | **非阻塞、登记**：这是「先稳定列再画骨架」的设计取舍（L-2），常规网络毫秒级不可见；慢网下无白屏、无横向溢出。若后续要求该窗口也出表壳，需另立决定并保证列集合不重排 |
+| AF-WLS-5 | info | `npm run check:design-tokens` exit 1，8 条「新增违规」位于本批未改动的 `app-header/style.css`、`sidebar-menu/style.css` | **非本批引入**：两文件相对 master 无 diff，属基线遗留；本批新增/修改文件 0 违规；`check:hover-tooltip` 通过 |
+| AF-WLS-6 | info | 验证边界：仅 Chromium + 本地合成库/独立临时库；完整 E2E 与定向验证不等于实体设备或生产验收 | **边界声明**：未写 `maozhi_dev_sample`、未做实体设备/生产验收；分支**未合并 master、未 push**，合并须用户确认 |
+
 ### 多货主 P2-2 验收收口（已合并 master；merge `ed698d5`；代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；t2 独立验证 pass、t3 评审 pass、t4 收口）
 
 2026-11-29，P2-2（035 批次主数据 + 批次 API/契约 + 商品页签内「商品/批次」子视图）在分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）完成，提交 `81734d1`（035/API/契约）→ `ac4eb9c`（Web 子视图 + E2E）→ `917271e`（docs/.dsh）→ `bd5d4c3`（收口），**已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`），origin/master 同步 `ed698d5`**，验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)。t2 独立验证 **pass**（035 up/down/再迁移、复合外键拒绝跨货主、`active` CHECK、库存与单据零变化、API 422/幂等/无 DELETE、E2E 4/4）；t3 评审 **pass**，仅提 1 条 low（T3-1，验收记录计数沿用旧值），收口已更正并关闭；t4 收口跑完整 test 731/731、build 0、主 E2E 374 passed + 2 项无关抖动隔离 5/5、目录 E2E 20/20。**未写样本库。** 合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）。
