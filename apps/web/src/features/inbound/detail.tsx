@@ -1,11 +1,12 @@
 import { ImportOutlined } from '@ant-design/icons';
 import { Link, useParams } from '@umijs/max';
-import { Button, Result, Skeleton, theme } from 'antd';
+import { Button, Result, theme } from 'antd';
 import type { CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { knownStatus, type InboundReceipt } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { DetailBackArrow } from '../../components/BusinessList/navigation';
+import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import { RequestError } from '../../components/RequestError';
 import { receiptEditorCopy } from './editor-copy';
 import { templatePath } from './receipt-template';
@@ -51,9 +52,7 @@ export function InboundDetail() {
     <div className="receipt-object" style={createDesignCssVariables(token) as CSSProperties}>
       <DetailHeader receipt={error ? undefined : data} />
       {isLoading ? (
-        <div role="status" aria-label={text.loading}>
-          <Skeleton active />
-        </div>
+        <PageDataSkeleton label={text.loading} kind="detail" />
       ) : error instanceof ApiError && error.status === 403 ? (
         <Result
           status="403"

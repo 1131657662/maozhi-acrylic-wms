@@ -8,10 +8,11 @@ import { createDesignCssVariables } from '../../theme/design-tokens';
 import '../inbound/object-page.css';
 import './object-page.css';
 import { useLocation, useParams } from '@umijs/max';
-import { Alert, Button, Skeleton, theme } from 'antd';
+import { Alert, Button, theme } from 'antd';
 import { useOrder } from './use-order';
 import { Confirm } from './confirm';
 import { DetailBackArrow } from '../../components/BusinessList/navigation';
+import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import { objectCopy } from './object-copy';
 import { receiptAnchor } from './list-copy';
 
@@ -36,7 +37,7 @@ export function OrderDetail() {
           </div>
         </header>
         {isLoadingOrder ? (
-          <Skeleton active />
+          <PageDataSkeleton kind="detail" />
         ) : (
           <Alert
             type="error"

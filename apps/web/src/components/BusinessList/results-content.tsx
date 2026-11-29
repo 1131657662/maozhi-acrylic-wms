@@ -1,16 +1,16 @@
 import type { Key, ReactNode } from 'react';
 import { ownerFilterCopy, type ExportKind } from '@wms/contracts';
-import { Alert, Button, Spin, Skeleton } from 'antd';
+import { Alert, Button } from 'antd';
 import { RequestError } from '../RequestError';
 import { clearOwnerFilter } from '../owner-filter/owner-state';
 import { ListResults } from './results';
+import { ListSkeleton } from './list-skeleton';
 import type { ListData } from './table';
 import type { ListColumnPreferences } from './use-list-columns';
 import type { ListState } from './use-list-state';
 import type { ListTableSummary } from './table-summary';
 import type { TableProps } from 'antd';
 import type { useListSelection } from './use-list-selection';
-import { listFeedback } from './list-feedback';
 import type { ListTableLabels } from './config';
 
 interface Props<Row extends { id: Key }> {
@@ -19,7 +19,6 @@ interface Props<Row extends { id: Key }> {
   exportInHeader?: boolean;
   resultCardTitle?: ReactNode;
   tableLabels?: ListTableLabels;
-  skeleton?: boolean;
   emptyText?: ReactNode;
   query: {
     data?: ListData<Row>;
@@ -56,9 +55,9 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
   }
   if (query.isPending || !query.data)
     return (
-      <div role="status" aria-label={listFeedback.loading}>
+      <div data-testid="list-loading">
         {props.tableLabels?.titleSuffix}
-        {props.skeleton ? <Skeleton active /> : <Spin size="small" />}
+        <ListSkeleton columns={props.columns} />
       </div>
     );
 

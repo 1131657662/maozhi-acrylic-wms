@@ -12,6 +12,7 @@ import { RequestError } from '../../components/RequestError';
 import { Alert, Form, Skeleton, type FormInstance } from 'antd';
 import { Link, useNavigate, useParams } from '@umijs/max';
 import { ProForm } from '@ant-design/pro-components';
+import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import type { Detail, OutboundPlanFields } from '@wms/contracts';
 import { useShipments } from './use-shipments';
 import { tonnesToGrams } from '../../lib/weight-input';
@@ -37,7 +38,7 @@ export function OutboundPlanEditor() {
   const { id = '' } = useParams();
   const orderQuery = useOrder(id);
   const order = orderQuery.data;
-  if (id && orderQuery.isLoading) return <Skeleton active />;
+  if (id && orderQuery.isLoading) return <PageDataSkeleton kind="form" />;
   if (orderQuery.error || (id && !order)) return <RequestError error={orderQuery.error} retry={orderQuery.refetch} />;
   if (order && (order.historyReadOnly || !['open', 'partially_shipped'].includes(order.status)))
     return (
