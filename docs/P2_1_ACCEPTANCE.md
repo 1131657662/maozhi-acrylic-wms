@@ -1,6 +1,6 @@
-# P2-1 实现验收记录（P2_1_ACCEPTANCE）
+﻿# P2-1 实现验收记录（P2_1_ACCEPTANCE）
 
-> 状态：**代码完成、评审通过（t3 verdict=pass），待用户确认合并；未合并 master**。分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），代码 HEAD `a7f900f`，收口提交=本记录提交。评审链：t2 独立验证（判 failed，提 T2-1 blocker + T2-2…T2-6）→ t5 修复 → t6 复核（判 failed，提 T6-1…T6-3）→ t7 修复 → t8 二次复核 pass → t3 评审 pass → t4 收口（本记录）。
+> 状态：**代码完成、评审通过（t3 verdict=pass），待用户确认合并；未合并 master**。分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），代码 HEAD `a7f900f`，收口提交 `71fe969`（其后仅 docs-only 引用修正，无代码改动）（本记录）。评审链：t2 独立验证（判 failed，提 T2-1 blocker + T2-2…T2-6）→ t5 修复 → t6 复核（判 failed，提 T6-1…T6-3）→ t7 修复 → t8 二次复核 pass → t3 评审 pass → t4 收口（本记录）。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §2/§3.1/§3.2/§4.2/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.2、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §4.1/§4.3/§14.3、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-1 实现批（034 商品/SKU 身份）」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` → 本记录。
 

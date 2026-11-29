@@ -1,8 +1,8 @@
-# 验收问题台账（AUDIT_FINDINGS）
+﻿# 验收问题台账（AUDIT_FINDINGS）
 
-### 多货主 P2-1 验收收口（未合并 master；分支 `codex/multi-owner-p2-1`；代码 HEAD `a7f900f`；t3 评审 pass）
+### 多货主 P2-1 验收收口（未合并 master；分支 `codex/multi-owner-p2-1`；代码 HEAD `a7f900f`、收口提交 `71fe969`（其后仅 docs-only 引用修正，无代码改动）；t3 评审 pass）
 
-2026-11-29，P2-1（F1 预检 + 034 商品/SKU 身份）在分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`）完成，提交 `03c86c5`（F1）→ `70ddb66`（034）→ `f70594c`（API/契约）→ `7da107d`（Web）→ `16d225b`（openapi）→ `dbb2ad2`（t2 修复）→ `a7f900f`（t6 修复），验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)。T2-1…T2-6（t2 验证 failed）、T6-1…T6-3（t6 复核 failed）与 T3-1（t3 评审 low）**均已关闭**；T3-2 与两条信息项转后续批次。**未合并 master、未写样本库。**
+2026-11-29，P2-1（F1 预检 + 034 商品/SKU 身份）在分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`）完成，提交 `03c86c5`（F1）→ `70ddb66`（034）→ `f70594c`（API/契约）→ `7da107d`（Web）→ `16d225b`（openapi）→ `dbb2ad2`（t2 修复）→ `a7f900f`（t6 修复）→ `71fe969`（t4 收口），验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)。T2-1…T2-6（t2 验证 failed）、T6-1…T6-3（t6 复核 failed）与 T3-1（t3 评审 low）**均已关闭**；T3-2 与两条信息项转后续批次。**未合并 master、未写样本库。**
 
 | 编号 | 级别 | 问题 | 处理 / 关闭证据 |
 |---|---|---|---|
