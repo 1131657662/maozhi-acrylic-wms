@@ -27,7 +27,7 @@ const source = (scope: OwnerScope) => `WITH owner_scope AS (${ownerScopeCte(scop
   WHERE s.source_del_flag=0 AND s.id<=? AND NOT (${compactable})
     AND s.owner_code IN (SELECT code FROM owner_scope)
 ), movements AS (
-  SELECT id,reportLocalTime,productCode,NULL AS documentPartyCode,NULL AS documentId,
+  SELECT history.id,reportLocalTime,productCode,NULL AS documentPartyCode,NULL AS documentId,
     NULL AS businessDay,NULL AS operation_type,source_business_type,'historical' AS source_id,
     NULL AS correctionInboundId,NULL AS correctionOutboundId,packages_delta,tonnes_delta
   FROM history JOIN master_products p ON p.code=history.productCode AND p.inventory_eligible=1

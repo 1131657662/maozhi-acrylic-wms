@@ -9,8 +9,8 @@ async function seedBatch(db: Database, start: number, count: number, owner: stri
   const date = '2026-11-01 16:00:00.000';
   await insertBatch(
     db,
-    'INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible)',
-    numbers.map((n) => ['WL-P' + n, '列表验收腈纶长规格名称 ' + n, 1, 'erp-product', date, date, 'legacy', 1]),
+    'INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)',
+    numbers.map((n) => ['WL-P' + n, '列表验收腈纶长规格名称 ' + n, 1, 'erp-product', date, date, 'legacy', 1, owner]),
   );
   await insertBatch(db, 'INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)', numbers.map((n) => [
     'DEMO-WH',

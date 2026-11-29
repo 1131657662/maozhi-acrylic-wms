@@ -39,10 +39,12 @@ test('冻结请求重试不新增版本，摘要不符拒绝', async () => {
 test('后续商品库存不足回滚此前商品的扣减与流水', async () => {
   const { db, dispose } = await fixture();
   try {
-    await db.run('INSERT INTO master_products(code,name,active,created_at,updated_at) VALUES(?,?,?,?,?)', [
-      'ACR-EXTRA',
-      '合成第二商品',
-      1,
+    await db.run(
+      'INSERT INTO master_products(code,name,active,created_at,updated_at,owner_code) VALUES(?,?,?,?,?,(SELECT code FROM master_owners WHERE is_default=1))',
+      [
+        'ACR-EXTRA',
+        '合成第二商品',
+        1,
       '2026-11-07 00:00:00.000',
       '2026-11-07 00:00:00.000',
     ]);

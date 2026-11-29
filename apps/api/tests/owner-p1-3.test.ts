@@ -43,6 +43,9 @@ test('033 回填 outbound 货主后收紧 NOT NULL；无唯一默认货主拒绝
     );
     assert.equal(column?.nullable, 'NO');
 
+    // 034（商品身份）在 033 之上：先回退 034，再验证 033 down 只放宽可空。
+    await migrateDown(db);
+    assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='034_master_sku_identity'"), undefined);
     await migrateDown(db);
     assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='033_outbound_owner_required'"), undefined);
     const relaxed = await db.get(
@@ -148,8 +151,8 @@ test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未
 
     // O2: 该仓该商品没有任何库存行且未指定货主 → 422，禁止回退默认货主。
     await db.run(
-      `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible)
-      VALUES('O2-NOSTOCK','无库存行商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1)`,
+      `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible,owner_code)
+      VALUES('O2-NOSTOCK','无库存行商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
     );
     const missing = await adjust({
       productCode: 'O2-NOSTOCK',

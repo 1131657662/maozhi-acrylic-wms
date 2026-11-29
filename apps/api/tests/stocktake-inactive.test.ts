@@ -11,8 +11,8 @@ for (const mode of ['open', 'blind']) {
       web.post(path).set('Origin', origin).set('Idempotency-Key', randomUUID()).send(body);
     try {
       await db.run("UPDATE master_products SET active=0 WHERE code='ACR-032'");
-      await db.run(`INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible)
-        VALUES('EMPTY','停用零余额',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1)`);
+      await db.run(`INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+        VALUES('EMPTY','停用零余额',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1,(SELECT code FROM master_owners WHERE is_default=1))`);
       await db.run(
         "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'EMPTY',0,0)",
       );

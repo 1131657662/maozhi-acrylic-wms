@@ -8,8 +8,9 @@ test('B4a R3 四类主数据各605条，分页无重漏、末条可达、名称/
   try {
     for (const catalog of ['products', 'warehouses', 'customers', 'owners']) {
       const rows = Array.from({ length: 605 }, (_, i) => [`B4A-${String(i + 1).padStart(4, '0')}`, `资料-${i + 1}`]);
+      const product = catalog === 'products';
       await f.db.run(
-        `INSERT INTO master_${catalog}(code,name,created_at,updated_at${catalog === 'products' ? ',source_kind' : ''}) VALUES ${rows.map(() => `(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)${catalog === 'products' ? ",'erp-product'" : ''})`).join(',')}`,
+        `INSERT INTO master_${catalog}(code,name,created_at,updated_at${product ? ',source_kind,owner_code' : ''}) VALUES ${rows.map(() => `(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)${product ? ",'erp-product',(SELECT code FROM master_owners WHERE is_default=1)" : ''})`).join(',')}`,
         rows.flat(),
       );
       const all: string[] = [];
@@ -63,7 +64,7 @@ test('B4a R3 四类主数据各605条，分页无重漏、末条可达、名称/
     }
     const code = 'ERP.ODD/0606';
     await f.db.run(
-      "INSERT INTO master_products(code,name,source_kind,created_at,updated_at) VALUES(?,'特殊编码','erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+      "INSERT INTO master_products(code,name,source_kind,created_at,updated_at,owner_code) VALUES(?,'特殊编码','erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),(SELECT code FROM master_owners WHERE is_default=1))",
       [code],
     );
     assert.equal(

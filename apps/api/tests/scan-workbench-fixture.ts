@@ -6,8 +6,8 @@ import { addV1Fixture } from './catalog-fixture.ts';
 export async function countingFixture(through?: string) {
   const c = await fixture(through);
   try {
-    await c.db.run(`INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible)
-      VALUES('SECOND','第二商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1)`);
+    await c.db.run(`INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+      VALUES('SECOND','第二商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`);
     await c.db
       .run(`INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position)
       VALUES('SECOND-LINE','DEMO-001','SECOND','第二商品',3,'0.9000',1)`);

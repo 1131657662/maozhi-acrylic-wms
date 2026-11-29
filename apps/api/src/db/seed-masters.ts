@@ -14,8 +14,8 @@ async function seedProducts(db: Database, rows: SampleRow[], now: string): Promi
     const created = optional(row, 'create_time') ?? now;
     const updated = optional(row, 'update_time') ?? created;
     await db.run(`INSERT INTO master_products
-      (code,name,active,created_at,updated_at,source_kind,source_model,source_status,source_del_flag,source_row_json)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`, [required(row, 'product_code'), required(row, 'product_name'), Number(deleted === 0),
+      (code,id,owner_code,name,active,created_at,updated_at,source_kind,source_model,source_status,source_del_flag,source_row_json)
+      VALUES(?,UUID(),(SELECT code FROM master_owners WHERE is_default=1),?,?,?,?,?,?,?,?,?)`, [required(row, 'product_code'), required(row, 'product_name'), Number(deleted === 0),
       created, updated, 'erp-product', optional(row, 'product_model'), optional(row, 'status'), deleted, jsonRow(row)]);
   }
 }

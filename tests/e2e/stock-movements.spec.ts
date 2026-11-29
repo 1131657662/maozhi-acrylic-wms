@@ -150,8 +150,8 @@ async function seedStockRows(db: Database, count: number) {
   for (let index = 0; index < count; index++) {
     const code = `${prefix}-${index.toString().padStart(3, '0')}`;
     await db.run(
-      `INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible)
-      VALUES(?,?,1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1)`,
+      `INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+      VALUES(?,?,1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
       [code, code],
     );
     await db.run(

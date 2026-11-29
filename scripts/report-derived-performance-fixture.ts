@@ -13,8 +13,8 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
   await db.transaction(async (tx) => {
     for (let productNo = 1; productNo <= productCount; productNo++)
       await tx.run(
-        `INSERT IGNORE INTO master_products(code,name,source_kind,active,created_at,updated_at)
-         VALUES(?,?,'erp-product',1,UTC_TIMESTAMP(),UTC_TIMESTAMP())`,
+        `INSERT IGNORE INTO master_products(code,name,source_kind,active,created_at,updated_at,owner_code)
+         VALUES(?,?,'erp-product',1,UTC_TIMESTAMP(),UTC_TIMESTAMP(),(SELECT code FROM master_owners WHERE is_default=1))`,
         [productCode(productNo), `B3c 性能商品 ${productNo}`],
       );
     for (let offset = 0; offset < count; offset += 500) {

@@ -44,8 +44,8 @@ export async function loginInventory(page: Page) {
 export async function inventoryCell(db: Database) {
   const code = `TX-${randomUUID().slice(0, 8)}`;
   await db.run(
-    `INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible)
-    VALUES(?, '入账验收商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1)`,
+    `INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+    VALUES(?, '入账验收商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
     [code],
   );
   await db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),?,6,'1.8000')`, [
