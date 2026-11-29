@@ -159,11 +159,11 @@ src/lib/            通用工具
 | 类别 | 位置 | 用途 |
 |---|---|---|
 | 初始化 | `scripts/setup-sample.ts`、`setup-demo.ts` | 导入样本/原型库 |
-| 迁移 | `scripts/mysql/migrate.ts`、`test-database.ts` | 应用/回退、创建临时测试库 |
+| 迁移 | `scripts/mysql/migrate.ts`、`test-database.ts` | 应用/回退、创建/回收临时测试库（含启动 `sweepStaleDatabases` 清理异常残留） |
 | 备份恢复 | `backup.ts`、`restore.ts` | 单事务导出、隔离恢复 |
 | 验证器 | `scripts/verify-*.ts` | 迁移、盘点、库存来源、导出性能、浏览器性能等 |
 | 契约 | `scripts/openapi.ts` | 生成 OpenAPI 与接口清单 |
-| 测试服务 | `scripts/e2e-api.ts`、`e2e-endpoints.ts` | 独立测试 API 与端口 |
+| 测试服务 | `scripts/e2e-api.ts`、`e2e-endpoints.ts`、`e2e-teardown.ts` | 独立测试 API（启动回收残留库）与端口；Playwright `globalTeardown` 结束时回收本轮临时库 |
 | 小程序 | `scripts/prepare-miniapp.ts` | 准备 Vant 发行资源 |
 | 前端检查 | `scripts/check-design-tokens.ts`、`check-hover-tooltip.mjs` | 裸值/悬浮提示检查 |
 

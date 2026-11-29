@@ -17,10 +17,9 @@ export default defineConfig({
   workers: 1,
   timeout: 30000,
   outputDir: path.join(ARTIFACT_DIR, 'main'),
-  reporter: [
-    ['list'],
-    ['json', { outputFile: path.join(ARTIFACT_DIR, 'report.json') }],
-  ],
+  // 正常结束回收本轮临时库；异常终止的残留由 scripts/e2e-api.ts 启动时 sweep。
+  globalTeardown: './scripts/e2e-teardown.ts',
+  reporter: [['list'], ['json', { outputFile: path.join(ARTIFACT_DIR, 'report.json') }]],
   use: {
     baseURL: E2E_WEB_ORIGIN,
     headless: true,
