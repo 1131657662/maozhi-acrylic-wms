@@ -1,6 +1,6 @@
 # P2-2 实现验收记录（P2_2_ACCEPTANCE）
 
-> 状态：**实现批完成并自测通过；未合并 master，待独立验证/评审与合并授权**。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）。
+> 状态：**实现 + 独立验证（t2 pass）+ 评审（t3 pass）完成；已写收口记录，未合并 master（待用户授权）**。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`），代码 HEAD `917271e` + 本次收口 docs 提交。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §3.3/§4.2 B/§5、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.3/§14.6、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §4.2；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-2 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
@@ -35,18 +35,19 @@
 
 | 项目 | 命令 | 结果 |
 |---|---|---|
-| 类型检查/构建 | `npm run build` | exit 0（严格 typecheck + Umi 生产构建） |
-| 批次 API/迁移测试 | `npx tsx --test apps/api/tests/product-batches.test.ts` | **5/5 pass**（035 up/down/再迁移与库存计数不变、复合外键与唯一键、建档/重复 422/货主不一致 422、编辑/停用/无删除、筛选、幂等键） |
-| 项目全量测试 | `npm run test` | **731/731 pass，exit 0（26.5m）**（含新增 5 例批次 API/迁移用例；日志 `.local/evidence/p2-2/full-test-final.log`，不入 Git） |
+| 类型检查/构建 | `npm run build` | exit 0（严格 typecheck + Umi 生产构建；t4 收口复跑 exit 0） |
+| 批次 API/迁移测试 | `npx tsx --test apps/api/tests/product-batches.test.ts` | **5/5 pass**（035 up/down/再迁移与库存计数不变、复合外键与唯一键、建档/重复 422/货主不一致 422、编辑/停用/无删除、筛选、幂等键；t4 复跑） |
+| 旧迁移用例（035 顺延适配） | `npx tsx --test apps/api/tests/owner-base.test.ts apps/api/tests/owner-p1-3.test.ts apps/api/tests/product-sku-identity.test.ts apps/api/tests/inbound-per-line.test.ts` | **19/19 pass**（t4 复跑；对应 §4.2 的 4 个文件） |
+| 项目全量测试 | `npm run test` | **731/731 pass，exit 0（26m30s）**（t4 合并前复跑；日志 `.local/evidence/p2-2/t4-full-test.log`，不入 Git） |
 | 迁移验收 SQL | `scripts/sql/verify-product-batches.sql`（独立临时库演练） | 11 条语句全部执行通过；`batch_columns=8`，`batch_duplicate_groups`/`required_null`/`owner_orphan`/`product_orphan`/`owner_mismatch`/`active_invalid` 均 **0**，`grade_column_on_batch`/`batch_id_on_document_lines` 均 **0** |
 | 批次 E2E | `npx playwright test tests/e2e/product-batches.spec.ts --repeat-each=2` | **4/4 pass**（2 例 × 2 次；含 1440/1280 无整页横向滚动与截图） |
-| 受影响 E2E | `npx playwright test product-code-hidden boundary master-first-page master-search master-b6a` | **15/15 pass**（商品页签布局/筛选栏/商品抽屉/商品分页未回归） |
+| 受影响 E2E | `npx playwright test tests/e2e/product-code-hidden.spec.ts tests/e2e/boundary.spec.ts tests/e2e/master-first-page.spec.ts tests/e2e/master-search.spec.ts tests/e2e/master-search-error.spec.ts tests/e2e/master-search-vehicle.spec.ts tests/e2e/master-b6a.spec.ts` | **20/20 pass（7 个 spec，t4 复跑 2.1m）**（商品页签布局/筛选栏/商品抽屉/商品分页与搜索未回归） |
 | 文案 | 全站「供应商」命中 0、批次接口/页面不展示货主编码与商品内部 UUID | 由 API 测试键集断言 + 页面列定义保证；批次页面截图见 `.local/evidence/p2-2/batches-{1440,1280}.png` |
 
-### 4.1 全量测试（本批收尾）
+### 4.1 全量测试（合并前门禁，t4）
 
-- `npm run test`：**731 tests / 731 pass / 0 fail / 0 cancelled，exit 0（26m29s）**，在最终代码（`ac4eb9c` + 本记录）上执行；日志 `.local/evidence/p2-2/full-test-final.log`、上一轮 `.local/evidence/p2-2/full-test.log`（均不入 Git）。
-- 上一轮（修复前）731 例中仅 `inbound-per-line` 2 例因 035 成为最新迁移而失败；按 §4.2 用 `rewindTo` 适配后本轮全绿。
+- `npm run test`：**731 tests / 731 pass / 0 fail / 0 cancelled，exit 0（26m30s）**，在收口代码（`917271e` + 本次 docs 提交前的代码字节）上执行；日志 `.local/evidence/p2-2/t4-full-test.log`（不入 Git）。
+- 实现阶段曾有一轮 731 例中仅 `inbound-per-line` 2 例因 035 成为最新迁移而失败；按 §4.2 用 `rewindTo` 适配后，实现自测轮与收口轮均全绿（历史日志 `.local/evidence/p2-2/full-test.log`、`full-test-final.log`）。
 
 ### 4.2 迁移编号顺延导致的旧迁移用例适配（只改测试，不改产品逻辑）
 
@@ -61,6 +62,14 @@
 
 这 4 个文件只改测试断言顺序，不改任何产品代码、迁移 SQL 或业务口径。
 
+### 4.3 独立验证与评审链
+
+| 阶段 | 结论 | 关键证据 / 关闭项 |
+|---|---|---|
+| t2 独立验证（只读） | **pass** | 独立临时库：`product_batches` 10 列、唯一键列顺序、4 索引、2 FK（含复合 FK）正确；跨货主插入被 FK 拒绝、`active=2` 被 CHECK 拒绝、重复批号被唯一键拒绝；有数据拒绝 down、空表 down/再 up 可用；迁移+建档前后库存与单据计数逐项相等；11 条验收 SQL 全执行。API `product-batches.test.ts` 5/5（422/404/无 DELETE/停用/幂等/审计）；E2E `product-batches` 4/4（repeat-each=2）。非阻塞观察：验收记录计数与复跑不一致（T3-1） |
+| t3 评审（只读） | **pass** | 复核范围/迁移/不变量：035 只建批次主数据（无单据行 `batch_id`/`grade`/件重、无 P2-3/P3 越界、无库存写路径）；无新路由/侧栏/依赖；库存零变化；旧迁移用例仅改回退顺序；口径与 DECISION_LOG/.dsh 一致。findings 仅 **T3-1（low，记录计数）** |
+| t4 收口（本记录） | 完成 | 按 t2/t3 结论更正计数并登记 `AUDIT_FINDINGS`（AF-P2-2-1 关闭、AF-P2-2-2 非缺陷）；合并前完整 test/E2E 见 §4.1/§8；未合并 master |
+
 ## 5. 证据边界
 
 - **代码完成**：是（分支 `codex/multi-owner-p2-2`，未合并 master）。
@@ -74,6 +83,35 @@
 - **交接 P3-3**：件重行批号必填、新批号「将新建批次」确认、等级写入入库行/出库行、批次选择器只取启用批次，均在 P3-3 落地；P2-2 的批次表已提供 `active` 与身份唯一键供其引用。`P2_SPEC` §4.2-B 第 7 条里「等级可自由输入其他值」属单据行/桶层行为，P2 只以常量导出 5 个建议值（`batchGradeSuggestions`）并在列表/抽屉占位，不存等级、不校验白名单（D10）。
 - **后续（登记建议）**：批次导入与 P2-6 的「导入逐行报错」同批做；若要把等级建议做成可维护主数据，须另立台账（`P2_SPEC` R3）。
 
-## 7. 修订记录
+## 7. 合并前门禁与收口检查（t4）
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 定向单测 | `npx tsx --test apps/api/tests/product-batches.test.ts`；4 个旧迁移用例文件 | 5/5、19/19 pass |
+| 构建 | `npm run build` | exit 0 |
+| 完整单测 | `npm run test` | **731/731 pass，exit 0（26m30s）**，§4.1 |
+| 完整 E2E 主套件 | `npx playwright test`（API 4313 + Web 5176，独立临时库） | 见 §7.1 |
+| 完整 E2E 目录套件 | `npx playwright test -c playwright.catalog.config.ts`（4312/5175） | 见 §7.1 |
+| 分支/合并状态 | `git status`、`git log` | 分支 `codex/multi-owner-p2-2`，未合并 master；工作区干净（收口提交后） |
+| 空白检查 | `git diff --check` | exit 0 |
+
+### 7.1 完整 E2E（合并前一次）
+
+| 套件 | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| 主套件（374 tests，API 4313 + Web 5176，独立临时库） | `npx playwright test` | **374 passed / 2 failed（41.7m）**；2 项均与本批无关，隔离复跑 **5/5 通过**（1.9m）→ 判定高负载抖动，详见 §7.2 | `.local/evidence/p2-2/t4-full-e2e-main.log`、`t4-e2e-rerun.log`（不入 Git） |
+| 目录套件（20 tests，4312/5175） | `npx playwright test -c playwright.catalog.config.ts` | **20/20 passed（4.5m）** | `.local/evidence/p2-2/t4-full-e2e-catalog.log`（不入 Git） |
+
+### 7.2 主套件 2 项失败定位与隔离复跑
+
+| # | 失败项 | 定位 | 隔离复跑 |
+|---:|---|---|---|
+| 1 | `b6b-resizable-columns.spec.ts` 「outbound 1440 列宽独立/隐藏列/重排/刷新/重置」：拖拽时 `.ant-tree-drop-indicator` 5s 未出现 | 出库列表列设置拖拽指示器，时序抖动；本批未改出库列表/列设置/DnD | **通过（outbound 1440 21.6s）**，同 spec 4/4 |
+| 2 | `scan-paste-retry.spec.ts` 「F11 二百条粘贴」：清点抽屉「仅计入有效 200 条」按钮 5s 未出现 | 扫码工作台粘贴分批弹窗时序抖动；本批未改扫码/粘贴链路 | **通过（7.3s）** |
+
+> 结论：两项均位于本批未改动的出库列表与扫码工作台，隔离复跑通过；按 `AGENTS.md`「全量失败先隔离复跑，失败项与本批无关时记录抖动，不盲目重跑整轮」处理，不重复跑整轮主套件，不写成「单轮全绿」。
+
+## 8. 修订记录
 
 - 2026-11-29：新建本记录（P2-2 实现批自测收尾）。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`），提交 `81734d1`（API/035/契约）、`ac4eb9c`（Web 子视图 + E2E）、docs 收尾随本记录提交；未合并 master。
+- 2026-11-29：t4 收口。补 t2 独立验证（pass）与 t3 评审（pass，T3-1 low）链；按实测更正「受影响 E2E」为 **20/20（7 spec）**、旧迁移适配为 **19/19**，关闭 `AUDIT_FINDINGS` AF-P2-2-1；新增合并前完整 test/E2E 门禁记录（§7），仍未合并 master。
