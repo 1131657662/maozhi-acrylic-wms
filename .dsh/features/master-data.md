@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `03c09e6`（P2-1：034 商品/SKU 身份已合并；代码 HEAD `e0f6a5a`、收口提交 `71fe969`）。
+> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `eab83c4`（P2-1：034 商品/SKU 身份已合并；代码 HEAD `e0f6a5a`、收口提交 `71fe969`）。P2-2 批次主数据（迁移 035）在分支 `codex/multi-owner-p2-2`，**未合并 master**。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
@@ -17,6 +17,7 @@
 | HTTP | `GET /api/v1/master/:catalog/:code` | 按编码读取（含停用）；商品同时接受内部 UUID（`id`） |
 | HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，由系统生成；**商品按「货主 + 品名 + 规格」建 SKU，`code` 是内部别名可省略**（034）；分类手工编码 |
 | HTTP | `POST /api/v1/master/products/import` | 商品导入（xlsx/csv 整表上传，`application/octet-stream`）：逐行校验并逐行提交，错误行返回中文原因；表头「商品分类/扎带颜色」与界面一致，兼容旧「分类/扣带颜色」，未识别列 422（不静默丢列） |
+| HTTP | `GET/POST /api/v1/master/batches`、`GET/PATCH /api/v1/master/batches/:id` | 批次主数据（035，P2-2）：列表筛选（owner/商品品名或规格/批号/生产日期区间/status）、建档、编辑、启停；无物理删除；货主与商品不可改；不写单据行 |
 | HTTP | `PATCH /api/v1/master/:catalog/:code` | 更新/启停；停用检查四类进行中引用 |
 | HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
 | HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
@@ -67,6 +68,15 @@
 - **存量与回退**：存量商品全部归默认货主并回填 UUID；「同货主同名同规格」不自动合并——preflight 先把分组写入 `product_sku_duplicate_report`（带主键）再拒绝迁移，用户处理后重跑；down 在已有外部编码或挂非默认货主时拒绝（`unit` 仅展示，回退丢弃）。守卫在 `db/product-identity-migration.ts`。
 - **查询/排序**：列表支持 owner（默认只看启用货主，显式可含停用）/UUID/外部编码/分类/包装/单位/状态筛选，排序 `created_at DESC,code`（UUID 不参与主序，新建商品在第一页，同毫秒用 code 兜底保证分页稳定）；详情接口同时接受 code 别名与 UUID。检索文本纳入 `external_code`。
 
+### 3.1c 批次主数据（迁移 035，P2-2）
+
+- **表**：`product_batches(id CHAR(36) PK DEFAULT (UUID()), owner_code, product_id, batch_no, production_date, origin_place, active, memo, created_at, updated_at)`；身份 `UNIQUE(owner_code,product_id,batch_no)`，索引 `(product_id,active,batch_no)`、`(owner_code,active,batch_no)`、`production_date`。**没有 `grade` 列**（等级落单据行/桶层，属 P3-3/P3-2）。
+- **货主=商品货主**：035 给 `master_products` 增 `UNIQUE(owner_code,id)`，`product_batches` 用复合外键 `(owner_code,product_id) → master_products(owner_code,id)`，另有 `batch_owner_fk → master_owners(code)`，均 `ON DELETE RESTRICT`。服务端先校验并返回中文 422 `BATCH_OWNER_MISMATCH`；商品停用 422 `BATCH_PRODUCT_INACTIVE`，不存在 404 `BATCH_PRODUCT_NOT_FOUND`。
+- **服务**（`features/batches/{read,service,router}.ts`）：建档校验货主启用、商品存在且启用、批号同货主同商品唯一（422 `BATCH_EXISTS`，唯一键兜底并发）；编辑只改批号/生产日期/产地/备注/启停，货主与商品不可改（422 `BATCH_OWNER_IMMUTABLE`/`BATCH_PRODUCT_IMMUTABLE`）；支持可选 `Idempotency-Key`（重放返回原批次）；`active=false` 只停用，列表 `status=active` 不再返回，历史仍可读；没有 DELETE 路由。
+- **不写单据行**：入库行/出库行没有 `batch_id`（P3-3 才落库），批次接口不触碰 `inbound_lines`/`outbound_lines`/`stock`/`stock_journal`。
+- **Web**：`/master-data` 商品页签内 `Segmented`（`商品`/`批次`）子视图（`features/master-data/products-view.tsx`），query 记 `view=batches&productId=…`；商品行「批次」入口带该商品过滤。批次列表/筛选/抽屉/停用在 `features/master-data/batches/*`。**等级列只作建议占位「—」**（tooltip 说明随单据行维护；抽屉底部仅列建议值常量 `batchGradeSuggestions`），不新增路由与侧栏，也不预选默认货主。
+- **迁移回退**：`migrate.ts` 把 `product_batches` 列入 `guardedTables`——有批次数据时 `down` 拒绝；空表 `down` 先删子表再删 `master_products.product_owner_identity_uq`。验收 SQL `scripts/sql/verify-product-batches.sql`。
+
 ### 3.1a 货主底座（迁移 032）
 
 - `master_suppliers` 改名为 `master_owners`：主键仍为 `code`（`S` + 4 位，内部标识、界面不展示），新增 `is_default`（生成列 + 唯一键保证至多一条）、`default_customer_code`、`preferred_measure_mode`、`preferred_pick_mode`。
@@ -107,6 +117,7 @@
 |---|---|---|
 | `master_products` | 商品 | `id`（UUID 身份）/`owner_code`/`external_code`/`unit`（034）；`inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
 | `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
+| `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属 P3-3 单据行/桶层） |
 | `master_product_categories` | 商品分类 | 编码手工 |
 | `master_warehouses` / `master_customers` / `master_owners` | 仓库/客户/货主 | 系统编码、`legacy_code`、启停；货主另有 `is_default` 与默认属性 |
 | `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
@@ -133,6 +144,7 @@
 6. 交接不做「猜测式」补全：缺归属的事实必须人工确认，不能静默丢弃。
 7. 商品 SKU 身份 = 货主 + 品名 + 规格；同货主内唯一、外部编码非空时货主内唯一；货主与 UUID 身份不可改（034）。
 8. 内部 UUID 编码不上屏、不进导出/打印；历史人工编码只作辅助信息（`product-code.ts`，小程序与 PDA 各有一份同规则副本）。
+9. 批次身份 = 货主 + 商品 + 批号；货主必须等于商品货主（服务端 422 + 035 复合外键兜底）；批次只停用不删除，停用后 `status=active` 不再返回、历史仍可读；等级不存批次表、不写单据行（035/P2-2）。
 
 ## 7. 已知缺口 / 待确认
 
