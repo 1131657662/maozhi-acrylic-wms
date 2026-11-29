@@ -36,7 +36,7 @@
 |---|---|---|
 | 构建 | `npm run build` | **exit 0**（严格 typecheck + Web 构建；HEAD `3ec9e13`） |
 | 完整 API/小程序/脚本测试 | `npm run test` | **731/731 pass，fail 0、cancelled 0、skipped 0、todo 0，exit 0**，duration 1,506,913ms（约 25m07s；日志 `.local/t4-full-test.log`，不进 Git） |
-| 完整 E2E（主 + 目录） | `npm run test:e2e` | **主套件 374 passed + 目录套件 20 passed，exit 0**（Chromium，独立临时库；日志 `.local/t4-full-e2e.log`，不进 Git） |
+| 完整 E2E（主 + 目录） | `npm run test:e2e` | 主套件 **377 passed / 1 failed**（40.4m）、目录套件 **20 passed**（4.4m），整体 exit 1；唯一失败 `outbound-editor-consistency` 仅在本批完整套件顺序下复现，隔离复跑 1/1、master 相关 spec 前置复跑 33/33 通过，属布局测量抖动（见 §6）；日志 `.local/t4-full-e2e-2.log`、`.local/t4-catalog-e2e.log`，不进 Git |
 | 定向加载态 E2E | `npx playwright test tests/e2e/web-loading-route.spec.ts tests/e2e/web-list-states.spec.ts tests/e2e/stock-source.spec.ts` | **9 passed**（慢网路由骨架、五菜单逐次 `page-loading`、四类列表首载骨架→加载后表头逐列相等、库存错源） |
 | 修复回归 E2E（t5） | 列表查询/排序/偏好/固定列/拖拽/工作台 10 spec | **39 passed**（含 `b6b-preferences` 3/3，确认骨架不写回列偏好） |
 | 无障碍/文案检查 | `npm run check:hover-tooltip` | exit 0：TSX 301，裸 DOM `title` 0 |
@@ -57,7 +57,7 @@
 - 路由切换：保留 ProLayout 头部/侧栏，内容区 120ms 后出页面骨架；冷启动全页骨架不白屏；`role=status`/`aria-busy`/「正在加载页面」齐全。
 - 列表：首载统一表内骨架（6 行，表头/列顺序/列宽/固定列与加载后逐项相等），列偏好就绪后才绘制且不写回；空态等数据回来再显示；刷新/筛选保留旧数据、工具栏更新指示、不闪骨架。
 - 详情/表单/图表：分区骨架与原 Skeleton 保留；图表 fallback 不留白、保留卡片标题与高度（工作台 section 366px，前后位移 0）。
-- 自动化：完整 test **731/731**、完整 E2E **PENDING_FULL_E2E_COUNT**、定向加载态 **9 passed**、修复回归 **39 passed**，均 exit 0。
+- 自动化：完整 test **731/731**、完整 E2E 主套件 **377 passed / 1 failed** + 目录套件 **20 passed**（见 §6 抖动说明）、定向加载态 **9 passed**、修复回归 **39 passed**；test/定向/回归 exit 0，完整 E2E 因已知抖动 exit 1，未写成一次全绿。
 - 边界：仅 Chromium + 本地合成库 + 独立临时库；未写 `maozhi_dev_sample`，未做实体设备或生产验收，**未合并 master**。
 
 ## 6. 已知非阻塞项
@@ -67,6 +67,8 @@
 | 列偏好未就绪的短窗口 | 结果区只渲染 `role=status` 占位（无表壳），是「先稳定列再画骨架」的取舍；常规网络毫秒级不可见，慢网下也无白屏/横向溢出（t6/t7 观察） |
 | `check:design-tokens` 退出 1 | 8 条新增违规均在未改动的 `app-header/style.css`、`sidebar-menu/style.css`，相对 master 无 diff，属基线遗留；本批文件 0 违规 |
 | 浏览器覆盖 | 仅 Chromium；Firefox/WebKit 未覆盖，不代表其他浏览器或生产验收 |
+| 完整 E2E 已知抖动 1 项 | `outbound-editor-consistency.spec.ts:58` 在完整套件顺序下报 `document.scrollWidth - innerWidth = 95`（发生在「客户」下拉打开时测量，属弹出层宽度测量）；隔离复跑 **1/1 passed**，全部 `master-*` 前置后 **33/33 passed**，两次单跑均不复现；未改产品代码。合并前若再跑完整套件，以当次结果为准（参考 `AF-P1-2-7` 同类抖动处理） |
+| 编号页加载态断言适配 | 首轮完整 E2E 的 `numbering.spec` 因路由骨架的 `.ant-skeleton-element` 命中多个元素而失败；已 test-only 修复为匹配页面自身 plain `.ant-skeleton`（`fb61214`），复跑 4/4 通过 |
 
 ## 7. 复现命令
 

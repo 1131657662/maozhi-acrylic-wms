@@ -5,8 +5,8 @@
 - 分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`；提交 `3fde3b6`（路由/列表/详情/图表统一加载态）→ `cca7317`（加载态 E2E）→ `bf847e0`（F1/F2 修复）→ `3ec9e13`（F3 测试补强）。**未合并 master、未 push。**
 - 范围：路由切换页面骨架（Umi `src/loading.tsx`，保留 ProLayout 头部/侧栏，内容区 120ms 后出现，`role=status`/`aria-busy`/「正在加载页面」）；列表首载统一表内骨架（复用真实列管线，表头/列顺序/列宽/固定列 + 6 行，列偏好 `ready` 后绘制且骨架不写回）；刷新/筛选保留旧数据 + 工具栏更新指示；详情/表单 `PageDataSkeleton`；图表 fallback 同高并保留卡片标题。只改 Web 展示层，不改接口/契约/迁移/库存/业务，不新增 UI 库。
 - 决策与规格：`DECISION_LOG`「Web 加载态小批」L-1～L-5、`VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4；验收记录 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
-- 验证：`npm run build` exit 0；完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）；完整 `npm run test:e2e` **PENDING_FULL_E2E**；定向加载态 **9 passed**、修复回归 **39 passed**；`check:hover-tooltip` 通过；`check:design-tokens` 仅 8 条基线遗留违规（未改动文件，本批 0 违规）。1440/1280 慢网/骨架/刷新截图存 `.local/evidence/`，不进 Git。
-- 评审链：t2 独立验证 pass（提 F1 medium/F2 low）→ t5 修复 + F3 → t6 复核 pass → t7 最终评审 pass → t4 收口（本记录、AUDIT_FINDINGS、docs/.dsh、完整 test/E2E 证据）。
+- 验证：`npm run build` exit 0；完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）；完整 `npm run test:e2e` 主套件 **377 passed / 1 failed**、目录套件 **20 passed**（唯一失败 `outbound-editor-consistency` 为完整套件顺序下的布局测量抖动：隔离 1/1、master 相关前置 33/33 通过，见 AUDIT_FINDINGS AF-WLS-7；未冒充全绿）；定向加载态 **9 passed**、修复回归 **39 passed**；`check:hover-tooltip` 通过；`check:design-tokens` 仅 8 条基线遗留违规（未改动文件，本批 0 违规）。1440/1280 慢网/骨架/刷新截图存 `.local/evidence/`，不进 Git。
+- 评审链：t2 独立验证 pass（提 F1 medium/F2 low）→ t5 修复 + F3 → t6 复核 pass → t7 最终评审 pass → t4 收口（本记录、AUDIT_FINDINGS、docs/.dsh、完整 test/E2E 证据）。合并 master 前须再跑一次完整 E2E 并全绿。
 - 边界：未写 `maozhi_dev_sample`；仅 Chromium + 本地合成/临时库；未做实体设备或生产验收。合并、推送与后续批次仍须用户确认；本批完成后停止。
 
 ## 多货主正式规格（已合并；P1 文档就绪、待实现）

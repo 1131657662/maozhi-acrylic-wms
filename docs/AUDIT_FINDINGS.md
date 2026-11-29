@@ -16,7 +16,7 @@
 
 ### Web 加载态小批收口（分支 `codex/web-loading-states`；代码 HEAD `3ec9e13`；t2 验证 pass + F1/F2、t5 修复 + F3、t6 复核 pass、t7 最终评审 pass；**未合并 master**）
 
-2026-11-29，Web 加载态小批（路由切换页面骨架、列表统一骨架、刷新保留旧数据、详情/表单骨架、图表 fallback、无障碍与慢网验收）在分支 `codex/web-loading-states`（起点 `master@9ad3385`）完成，提交 `3fde3b6`（实现）→ `cca7317`（加载态 E2E）→ `bf847e0`（F1/F2 修复）→ `3ec9e13`（F3 测试补强）；改动仅 `apps/web/src` + `tests/e2e` + 本次 docs/.dsh，无 api/契约/迁移/库存/小程序/PDA，无新依赖。t4 收口跑完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）、完整 `npm run test:e2e` PENDING、`npm run build` exit 0；定向加载态 **9 passed**、修复回归 **39 passed**。验收记录、双宽/慢网证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
+2026-11-29，Web 加载态小批（路由切换页面骨架、列表统一骨架、刷新保留旧数据、详情/表单骨架、图表 fallback、无障碍与慢网验收）在分支 `codex/web-loading-states`（起点 `master@9ad3385`）完成，提交 `3fde3b6`（实现）→ `cca7317`（加载态 E2E）→ `bf847e0`（F1/F2 修复）→ `3ec9e13`（F3 测试补强）→ `fb61214`（编号页加载态断言适配）；改动仅 `apps/web/src` + `tests/e2e` + 本次 docs/.dsh，无 api/契约/迁移/库存/小程序/PDA，无新依赖。t4 收口跑完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）、`npm run build` exit 0、完整 `npm run test:e2e` 主套件 **377 passed / 1 failed** + 目录套件 **20 passed**（唯一失败为已知布局测量抖动，见 AF-WLS-7）；定向加载态 **9 passed**、修复回归 **39 passed**。验收记录、双宽/慢网证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
 
 | 编号 | 级别 | 问题 | 处理 / 关闭证据 |
 |---|---|---|---|
@@ -26,6 +26,8 @@
 | AF-WLS-4 | info | t6/t7 非阻塞观察：列偏好未就绪的短窗口内结果区只渲染 `role=status` 占位（无表壳） | **非阻塞、登记**：这是「先稳定列再画骨架」的设计取舍（L-2），常规网络毫秒级不可见；慢网下无白屏、无横向溢出。若后续要求该窗口也出表壳，需另立决定并保证列集合不重排 |
 | AF-WLS-5 | info | `npm run check:design-tokens` exit 1，8 条「新增违规」位于本批未改动的 `app-header/style.css`、`sidebar-menu/style.css` | **非本批引入**：两文件相对 master 无 diff，属基线遗留；本批新增/修改文件 0 违规；`check:hover-tooltip` 通过 |
 | AF-WLS-6 | info | 验证边界：仅 Chromium + 本地合成库/独立临时库；完整 E2E 与定向验证不等于实体设备或生产验收 | **边界声明**：未写 `maozhi_dev_sample`、未做实体设备/生产验收；分支**未合并 master、未 push**，合并须用户确认 |
+| AF-WLS-7 | low | 完整主套件两轮均在 `outbound-editor-consistency.spec.ts:58` 失败：`document.scrollWidth - innerWidth = 95`，发生在「客户」下拉打开时测量（首轮另有 `numbering.spec` 路由骨架 locator 冲突，已修） | **已隔离、非本批产品回归**：`numbering` 为 test-only locator 适配（`fb61214`，复跑 4/4）；`outbound-editor-consistency` 单独复跑 **1/1**、全部 `master-*` 前置后 **33/33**，两种隔离均不复现，判为完整套件负载/顺序下的布局测量抖动（弹出层宽度计入 `scrollWidth`）。未改产品代码与断言；合前若再跑完整套件，以当次结果为准 |
+| AF-WLS-8 | info | 完整 E2E 未一次全绿（377/378 + 目录 20/20） | **如实记录、不冒充全绿**：唯一失败见 AF-WLS-7；完整 `npm run test` 731/731、build exit 0、定向 9/9、回归 39/39 均绿。合并 master 前须按测试分层再跑一次完整 E2E，通过后才可合并（合并与推送另需用户确认） |
 
 ### 多货主 P2-2 验收收口（已合并 master；merge `ed698d5`；代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；t2 独立验证 pass、t3 评审 pass、t4 收口）
 
