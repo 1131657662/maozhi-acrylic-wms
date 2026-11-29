@@ -48,7 +48,10 @@ for (const [kind, path] of [
     });
     await page.goto(path!);
     await expect(page.getByRole('status', { name: '正在查询列表', exact: true })).toBeVisible();
-    await expect(page.locator('.ant-skeleton')).toHaveCount(kind === 'audit' ? 1 : 0);
+    await expect(page.getByTestId('list-skeleton')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('[data-testid="list-skeleton"] .ant-table-thead th')).not.toHaveCount(0);
+    await expect(page.locator('[data-testid="list-skeleton"] .ant-table-tbody tr.ant-table-row')).toHaveCount(6);
+    await expect(page.getByTestId('list-results')).toHaveCount(0);
     mode = 'error';
     release();
     await expect(page.getByText('系统出错了，已记录')).toBeVisible();
