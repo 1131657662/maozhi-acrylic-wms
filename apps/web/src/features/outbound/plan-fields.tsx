@@ -10,6 +10,7 @@ import {
 } from '@wms/contracts';
 import { Button, Form, Popconfirm, Tooltip } from 'antd';
 import { MasterSelect } from '../master-data/select';
+import { productLabel } from '../../lib/product-label';
 import { planEditorCopy as text } from './editor-copy';
 
 type Name = string | (string | number)[];
@@ -149,7 +150,7 @@ export function PlanLines({ order, balances }: { order?: Detail; balances?: Ship
               <div key={line.id} role="row" className="receipt-columns receipt-line">
                 <span role="rowheader">{index + 1}</span>
                 <span role="cell">
-                  {line.productCode} · {line.productName}
+                  {productLabel(line.productName, line.productCode)}
                 </span>
                 {order.status === 'partially_shipped' ? (
                   <PlanAmounts index={index} editing balance={balances?.find((b) => b.lineId === line.id)} />

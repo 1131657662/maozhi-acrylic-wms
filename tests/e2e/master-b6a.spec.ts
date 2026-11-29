@@ -9,7 +9,9 @@ async function choose(page: Page, label: string, code: string, optionText = code
 }
 test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1440/1280资料抽屉', async ({ page }) => {
   test.setTimeout(90000);
-  const code = `UI-${randomUUID().slice(0, 8)}`;
+  const suffix = randomUUID().slice(0, 6);
+  const name = `界面新建腈纶-${suffix}`;
+  const renamed = `界面改名腈纶-${suffix}`;
   await page.goto('/inbound/new');
   await choose(page, '货主', 'DEMO-SUPPLIER', '合成货主');
   await choose(page, '仓库', 'DEMO-WH');
@@ -20,13 +22,15 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   await productItem.getByRole('combobox').click();
   await page.locator('.ant-select-dropdown:visible').getByRole('button', { name: '新建商品档案', exact: true }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByLabel('编码', { exact: true }).fill(code);
-  await drawer.getByLabel('名称', { exact: true }).fill('界面新建腈纶');
-  await drawer.getByLabel('型号', { exact: true }).fill('冻结型号甲');
+  // P2-1：商品身份 = 货主 + 品名 + 规格；抽屉不预选默认货主，也不再填写内部编码。
+  await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+  await drawer.getByLabel('品名', { exact: true }).fill(name);
+  await drawer.getByLabel('规格', { exact: true }).fill('冻结型号甲');
+  await expect(drawer.getByLabel('编码', { exact: true })).toHaveCount(0);
   await drawer.getByRole('button', { name: /保\s*存/ }).click();
   await expect(drawer).toHaveCount(0);
-  await expect(productItem).toContainText('界面新建腈纶');
-  await expect(productItem).toContainText(code);
+  await expect(productItem).toContainText(name);
   await page.getByLabel('包数', { exact: true }).fill('2');
   await page.getByLabel('本次总重量（吨）').fill('0.5');
   const receiptResponse = page.waitForResponse((r) => r.url().endsWith('/inbound') && r.request().method() === 'POST');
@@ -35,15 +39,16 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   expect(receipt.code).toBe('OK');
   await expect(page.getByText('冻结型号甲', { exact: true })).toBeVisible();
   await page.goto('/outbound/new');
-  await choose(page, '商品', code);
+  await page.getByLabel('商品', { exact: true }).fill(name);
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).first().click();
   await expect(
     page.locator('.ant-select-content').filter({ has: page.getByLabel('商品', { exact: true }) }),
   ).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.goto('/master-data');
-  await page.getByLabel('搜索基础资料').fill(code);
+  await page.getByLabel('搜索基础资料').fill(name);
   await page.getByLabel('搜索基础资料').press('Enter');
-  await expect(page.getByRole('cell').filter({ hasText: code })).toBeVisible();
+  // 商品列表按 SKU 展示（货主/品名/规格/外部编码…），不展示内部编码。
+  await expect(page.getByRole('cell').filter({ hasText: name })).toBeVisible();
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -63,21 +68,24 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
       fullPage: true,
     });
   }
-  await page.getByRole('dialog').getByLabel('名称', { exact: true }).fill('界面改名腈纶');
+  await page.getByRole('dialog').getByLabel('品名', { exact: true }).fill(renamed);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /保\s*存/ })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('cell').filter({ hasText: code })).toContainText('界面改名腈纶');
+  // 改名后原关键词不再命中，按新名重新检索（编码是内部 UUID，不能再用作搜索词）。
+  await page.getByLabel('搜索基础资料').fill(renamed);
+  await page.getByLabel('搜索基础资料').press('Enter');
+  await expect(page.getByRole('cell').filter({ hasText: renamed })).toBeVisible();
   await page.goto(`/inbound/${receipt.data.id}`);
-  const snapshotCell = page.getByRole('cell').filter({ hasText: code });
+  const snapshotCell = page.getByRole('cell').filter({ hasText: name });
   await expect(snapshotCell).toBeVisible();
-  await expect(snapshotCell).toHaveText(`界面新建腈纶 · ${code}`);
-  await expect(snapshotCell).not.toContainText('界面改名腈纶');
+  await expect(snapshotCell).toHaveText(name);
+  await expect(snapshotCell).not.toContainText(renamed);
   console.log(
     'B6A_UI_PRODUCT',
-    JSON.stringify({ code, inbound: receipt.data.receiptNo, outboundSelectable: true, oldNamePreserved: true }),
+    JSON.stringify({ name, inbound: receipt.data.receiptNo, outboundSelectable: true, oldNamePreserved: true }),
   );
 });
 

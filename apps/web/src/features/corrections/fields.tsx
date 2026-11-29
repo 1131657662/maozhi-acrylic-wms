@@ -2,6 +2,7 @@ import { Card, Form, InputNumber, Select, Space, Typography } from 'antd';
 import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
 import { formatTime } from '../../lib/format-time';
+import { productLabel } from '../../lib/product-label';
 
 export interface CorrectionFormValues {
   reason: string;
@@ -20,7 +21,7 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionSummary[
   const packagesDelta = packages - line.effective.packages;
   const weightDelta = tonnesDeltaToGrams(weight) - line.effective.weightGrams;
   return (
-    <Card size="small" title={`${line.productCode} · ${line.productName}`}>
+    <Card size="small" title={productLabel(line.productName, line.productCode)}>
       <Space orientation="vertical" style={{ width: '100%' }}>
         {Boolean(line.shipments?.length) && (
           <Form.Item

@@ -5,6 +5,7 @@ import { detailCopy as text, detailValue } from './detail-copy';
 import { receiptAmounts } from './detail-facts';
 import { DocumentSummaryRow } from '../../components/DocumentSummaryRow';
 import { OverflowText } from '../../components/OverflowText';
+import { productLabel } from '../../lib/product-label';
 
 type Line = InboundReceipt['lines'][number];
 function visibleColumns(lines: Line[]): TableColumnsType<Line> {
@@ -14,7 +15,7 @@ function visibleColumns(lines: Line[]): TableColumnsType<Line> {
       title: editor.product,
       key: 'product',
       ellipsis: { showTitle: false },
-      render: (_, line) => <OverflowText text={`${detailValue(line.productName)} · ${line.productCode}`} />,
+      render: (_, line) => <OverflowText text={productLabel(detailValue(line.productName), line.productCode)} />,
     },
   ];
   if (lines.some((l) => detailValue(l.productModel) !== text.missing))

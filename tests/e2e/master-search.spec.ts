@@ -120,11 +120,12 @@ test('B6g-2 停用和无库存资格商品不进入候选，旧 keyword 列表�
     await expect(searchOptions(page)).toHaveCount(0);
   }
   await page.goto('/master-data');
-  const legacy = page.waitForResponse((r) => new URL(r.url()).searchParams.get('keyword') === product.code);
-  await page.getByLabel('搜索基础资料').fill(product.code);
+  // P2-1：商品编码是内部 UUID，不再作为界面检索词；改用 SKU 品名验证旧 keyword 参数仍可搜索。
+  const legacy = page.waitForResponse((r) => new URL(r.url()).searchParams.get('keyword') === product.name);
+  await page.getByLabel('搜索基础资料').fill(product.name);
   await page.getByLabel('搜索基础资料').press('Enter');
   expect((await legacy).ok()).toBe(true);
-  await expect(page.getByRole('row').filter({ hasText: product.code })).toContainText(product.name);
+  await expect(page.getByRole('row').filter({ hasText: product.name })).toContainText('停用');
 });
 
 test('B6g-2 键盘上下选择回车确认，表单值保留，重开草稿回填且停用值不混入候选', async ({ page }) => {

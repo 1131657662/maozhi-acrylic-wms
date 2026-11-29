@@ -9,7 +9,7 @@ import { StocktakeQueryState } from './query-state';
 import { ReadingDrawer } from './reading-drawer';
 import { DiscoveryDrawer } from './discovery-drawer';
 import { DiscoveryDelete } from './discovery-delete';
-
+import { isInternalProductCode } from '../../lib/product-label';
 function columns(hidden: boolean): ProColumns<PublicStocktakeLine>[] {
   return [
     {
@@ -22,7 +22,7 @@ function columns(hidden: boolean): ProColumns<PublicStocktakeLine>[] {
         <span>
           {r.productName}
           <br />
-          {r.productCode}
+          {isInternalProductCode(r.productCode) ? '—' : r.productCode}
           {r.discovery && (
             <>
               <br />
