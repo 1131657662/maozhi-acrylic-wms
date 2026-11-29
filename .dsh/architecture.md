@@ -169,7 +169,7 @@ src/lib/            通用工具
 
 - API 测试：`apps/api/tests/*.test.ts`，覆盖各域命令、边界、迁移、并发与集成；含 `fixture.ts` 等夹具。
 - Web 测试：`apps/web/tests/` 下的纯函数/渲染测试。
-- E2E：`tests/e2e/*.spec.ts`，主套件 + 目录套件；夹具会建临时库并删库，不能当只读命令使用。
+- E2E：`tests/e2e/*.spec.ts`，主套件 + 目录套件；夹具会建临时库并删库，不能当只读命令使用。鉴权会话默认走 `tests/e2e/session.ts` 的服务级登录（直接调产品 `login()`，不产生 HTTP `/api/v1/auth/login`，不占 20 次/15 分钟限流）；仅 identity 与 workbench AuthGate 用例覆盖 HTTP 登录。
 - 性能：`tests/performance/`、`scripts/verify-*-performance.ts`。
 
 ## 11. 环境变量与命令

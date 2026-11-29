@@ -3,22 +3,21 @@ import { masterOption } from './master-search-helpers';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { e2eDatabase } from './inventory-helpers';
+import { ownerServiceLogin, signInAs } from './session';
 
-async function login(page: Page): Promise<void> {
-  await page.goto('/user/login?redirect=%2Foutbound');
-  await expect(page.getByRole('heading', { name: '登录工作台' })).toBeVisible({ timeout: 15000 });
-  await page.getByLabel('用户名', { exact: true }).fill('owner');
-  await page.getByLabel('密码', { exact: true }).fill('e2e-only-password');
-  await page.getByRole('button', { name: /登\s*录/ }).click();
-  await expect(page).toHaveURL('/outbound');
+// 这些用例验证出库业务，不验证登录本身：用服务级会话注入，避免占用 HTTP 登录限流额度。
+test.beforeEach(async ({ page }) => {
+  await signInAs(page, 'owner');
+});
+
+async function openOutbound(page: Page): Promise<void> {
+  await page.goto('/outbound');
   await expect(page.getByRole('heading', { name: '出库列表', exact: true })).toBeVisible();
 }
 async function freezeViaPda(api: APIRequestContext): Promise<void> {
   const base = `${E2E_API_ORIGIN}/api/v1`;
-  const auth = await api.post(`${base}/auth/login`, {
-    data: { username: 'owner', password: 'e2e-only-password', channel: 'pda' },
-  });
-  const headers = { Authorization: `Bearer ${(await auth.json()).data.token}` };
+  const session = await ownerServiceLogin('pda');
+  const headers = { Authorization: `Bearer ${session.token}` };
   for (const [barcode, weightGrams] of [
     ['DEMO-032-11', 302500],
     ['DEMO-032-12', 297500],
@@ -45,7 +44,7 @@ async function freezeViaPda(api: APIRequestContext): Promise<void> {
   });
   expect(freeze.ok()).toBeTruthy();
 }
-test('Web 登录、详情核对与一次出库确认', async ({ page, request }) => {
+test('Web 详情核对与一次出库确认', async ({ page, request }) => {
   const db = e2eDatabase();
   let before = 0;
   try {
@@ -59,7 +58,7 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await freezeViaPda(request);
-  await login(page);
+  await openOutbound(page);
   const orderNo = 'DEMO-OUT-20261107-001';
   const search = page.getByRole('searchbox', { name: '搜索出库单' });
   await search.fill(orderNo);
@@ -114,7 +113,7 @@ test('Web 登录、详情核对与一次出库确认', async ({ page, request })
 });
 test('1280 布局、空态和退出登录', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await login(page);
+  await openOutbound(page);
   await page.screenshot({ path: '.local/evidence/web-list-1280.png', fullPage: true });
   await page.getByRole('searchbox', { name: '搜索出库单' }).fill('NO-MATCH');
   await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
@@ -127,7 +126,6 @@ test('1280 布局、空态和退出登录', async ({ page }) => {
 });
 
 test('Web 可登记独立包数与总吨数的入库单并维护基础资料', async ({ page }) => {
-  await login(page);
   await page.goto('/inbound/new');
   await expect(page.getByRole('heading', { name: '登记入库' })).toBeVisible();
   await expect(page.getByText(/^预计单号 RK-\d{8}-\d+（未占用）$/)).toBeVisible();
@@ -156,7 +154,6 @@ test('Web 可登记独立包数与总吨数的入库单并维护基础资料', a
 });
 
 test('Web 可新建并编辑尚未扫码的出库计划', async ({ page }) => {
-  await login(page);
   await page.goto('/outbound/new');
   await expect(page.getByRole('heading', { name: '新建出库计划' })).toBeVisible();
   await expect(page.getByText('创建成功后自动生成 CK 单号')).toBeVisible();

@@ -1,21 +1,21 @@
-import { E2E_API_ORIGIN } from '../../scripts/e2e-endpoints';
 import { test as base, expect, type Page } from '@playwright/test';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { e2eDatabase } from './inventory-helpers';
-import { loginResultSchema } from '@wms/contracts';
+import { serviceLogin, signInAs } from './session';
 
 export const identityPassword = 'Identity-test-password-123';
 export const identityNextPassword = 'Identity-next-password-456';
-export async function mobileSession(page: Page, username: string, channel: 'pda' | 'miniapp') {
-  const response = await page.request.post(`${E2E_API_ORIGIN}/api/v1/auth/login`, {
-    data: { username, password: identityPassword, channel },
-  });
-  expect(response.status()).toBe(200);
-  const result = loginResultSchema.parse((await response.json()).data);
-  expect(result.channel).toBe(channel);
-  expect(result.token).toBeTruthy();
-  return result.token!;
+// 三端会话只验证「会话行/撤销」语义；渠道登录的 HTTP 契约由 API 测试覆盖，
+// 这里用服务级登录，避免占用 E2E 的 HTTP 登录限流额度。
+export async function mobileSession(username: string, channel: 'pda' | 'miniapp') {
+  const session = await serviceLogin(username, identityPassword, channel);
+  expect(session.channel).toBe(channel);
+  expect(session.token).toBeTruthy();
+  return session.token;
+}
+export async function signInIdentity(page: Page, username: string) {
+  return signInAs(page, username, identityPassword);
 }
 export const test = base.extend<{ identityUser: string }>({
   identityUser: async ({}, use) => {
