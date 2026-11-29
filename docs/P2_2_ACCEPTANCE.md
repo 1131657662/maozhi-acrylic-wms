@@ -1,6 +1,6 @@
 # P2-2 实现验收记录（P2_2_ACCEPTANCE）
 
-> 状态：**实现 + 独立验证（t2 pass）+ 评审（t3 pass）完成；已写收口记录，未合并 master（待用户授权）**。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`），代码 HEAD `917271e` + 本次收口 docs 提交。
+> 状态：**已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口提交 `bd5d4c3`，origin/master 同步 `ed698d5`）；实现 + 独立验证（t2 pass）+ 评审（t3 pass）+ 收口（t4）完成**。合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §3.3/§4.2 B/§5、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.3/§14.6、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §4.2；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-2 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
@@ -68,18 +68,18 @@
 |---|---|---|
 | t2 独立验证（只读） | **pass** | 独立临时库：`product_batches` 10 列、唯一键列顺序、4 索引、2 FK（含复合 FK）正确；跨货主插入被 FK 拒绝、`active=2` 被 CHECK 拒绝、重复批号被唯一键拒绝；有数据拒绝 down、空表 down/再 up 可用；迁移+建档前后库存与单据计数逐项相等；11 条验收 SQL 全执行。API `product-batches.test.ts` 5/5（422/404/无 DELETE/停用/幂等/审计）；E2E `product-batches` 4/4（repeat-each=2）。非阻塞观察：验收记录计数与复跑不一致（T3-1） |
 | t3 评审（只读） | **pass** | 复核范围/迁移/不变量：035 只建批次主数据（无单据行 `batch_id`/`grade`/件重、无 P2-3/P3 越界、无库存写路径）；无新路由/侧栏/依赖；库存零变化；旧迁移用例仅改回退顺序；口径与 DECISION_LOG/.dsh 一致。findings 仅 **T3-1（low，记录计数）** |
-| t4 收口（本记录） | 完成 | 按 t2/t3 结论更正计数并登记 `AUDIT_FINDINGS`（AF-P2-2-1 关闭、AF-P2-2-2 非缺陷）；合并前完整 test/E2E 见 §4.1/§8；未合并 master |
+| t4 收口（本记录） | 完成 | 按 t2/t3 结论更正计数并登记 `AUDIT_FINDINGS`（AF-P2-2-1 关闭、AF-P2-2-2 非缺陷）；合并前完整 test/E2E 见 §4.1/§7；t5 合并后收尾补合并事实（merge `ed698d5`） |
 
 ## 5. 证据边界
 
-- **代码完成**：是（分支 `codex/multi-owner-p2-2`，未合并 master）。
+- **代码完成**：是（已合并 master：merge `ed698d5`，代码 HEAD `917271e`、收口提交 `bd5d4c3`，origin/master 同步 `ed698d5`）。
 - **构建通过**：是（`npm run build` exit 0）。
 - **本地库演练**：是（035 up/down/再迁移在独立临时库执行，库存与单据计数前后相等；`scripts/sql/verify-product-batches.sql` 在含 1 条批次的独立临时库上整段执行，完整性/边界检查全 0）；**未写开发样本库** `maozhi_dev_sample`。
 - **浏览器验收**：是（本地临时库 + E2E，1440/1280 截图在 `.local/evidence/p2-2/`，不入 Git）；**不等于**实体设备/生产验收。
 
 ## 6. 未做与后续
 
-- **未做**：P2-3 自定义字段/字段配置；P3-3 单据行 `batch_id`/`grade`/件重与选批、新批号确认；P3–P5/B9；不新增路由与侧栏；不写样本库；未合并 master。
+- **未做**：P2-3 自定义字段/字段配置；P3-3 单据行 `batch_id`/`grade`/件重与选批、新批号确认；P3–P5/B9；不新增路由与侧栏；不写样本库。
 - **交接 P3-3**：件重行批号必填、新批号「将新建批次」确认、等级写入入库行/出库行、批次选择器只取启用批次，均在 P3-3 落地；P2-2 的批次表已提供 `active` 与身份唯一键供其引用。`P2_SPEC` §4.2-B 第 7 条里「等级可自由输入其他值」属单据行/桶层行为，P2 只以常量导出 5 个建议值（`batchGradeSuggestions`）并在列表/抽屉占位，不存等级、不校验白名单（D10）。
 - **后续（登记建议）**：批次导入与 P2-6 的「导入逐行报错」同批做；若要把等级建议做成可维护主数据，须另立台账（`P2_SPEC` R3）。
 
@@ -92,7 +92,7 @@
 | 完整单测 | `npm run test` | **731/731 pass，exit 0（26m30s）**，§4.1 |
 | 完整 E2E 主套件 | `npx playwright test`（API 4313 + Web 5176，独立临时库） | 见 §7.1 |
 | 完整 E2E 目录套件 | `npx playwright test -c playwright.catalog.config.ts`（4312/5175） | 见 §7.1 |
-| 分支/合并状态 | `git status`、`git log` | 分支 `codex/multi-owner-p2-2`，未合并 master；工作区干净（收口提交后） |
+| 分支/合并状态 | `git status`、`git log` | 已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`）；合并前分支 `codex/multi-owner-p2-2` 收口提交 `bd5d4c3`；合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh） |
 | 空白检查 | `git diff --check` | exit 0 |
 
 ### 7.1 完整 E2E（合并前一次）
@@ -111,7 +111,14 @@
 
 > 结论：两项均位于本批未改动的出库列表与扫码工作台，隔离复跑通过；按 `AGENTS.md`「全量失败先隔离复跑，失败项与本批无关时记录抖动，不盲目重跑整轮」处理，不重复跑整轮主套件，不写成「单轮全绿」。
 
-## 8. 修订记录
+## 8. 合并事实与合并后收尾（t5）
+
+- **合并**：2026-11-29 按用户授权以 `--no-ff` 将 `codex/multi-owner-p2-2` 合并 master，**merge `ed698d5`**；合并带入代码 HEAD `917271e` 与收口提交 `bd5d4c3`（实现 3 笔 + 收口 docs 1 笔）；**origin/master 同步 `ed698d5`**。
+- **合并后收尾**：`codex/multi-owner-p2-2-closeout` 只改 docs/.dsh——更新 `IMPLEMENTATION_PLAN` P2-2 状态与 P2-3 前置、本记录/AUDIT_FINDINGS/DECISION_LOG 的合并事实、`.dsh` 时点（master `ed698d5`、P2-2 已合并）。**不含产品代码，不改迁移、契约或测试。**
+- 合并前同一代码字节的完整证据（test 731/731、build exit 0、主 E2E 374 passed + 2 项无关抖动隔离 5/5、目录 E2E 20/20）继续有效；合并后未重跑完整 E2E（按 `AGENTS.md` 纯文档批不跑 E2E）。
+
+## 9. 修订记录
 
 - 2026-11-29：新建本记录（P2-2 实现批自测收尾）。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`），提交 `81734d1`（API/035/契约）、`ac4eb9c`（Web 子视图 + E2E）、docs 收尾随本记录提交；未合并 master。
 - 2026-11-29：t4 收口。补 t2 独立验证（pass）与 t3 评审（pass，T3-1 low）链；按实测更正「受影响 E2E」为 **20/20（7 spec）**、旧迁移适配为 **19/19**，关闭 `AUDIT_FINDINGS` AF-P2-2-1；新增合并前完整 test/E2E 门禁记录（§7），仍未合并 master。
+- 2026-11-29：t5 合并后收尾（`codex/multi-owner-p2-2-closeout`，仅 docs/.dsh）。补合并事实：已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`，origin/master 同步）；§5 证据边界与 §7 分支状态同步；AF-P2-2-1/2 结论不变。
