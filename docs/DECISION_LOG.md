@@ -1,8 +1,8 @@
-﻿# 决策台账（DECISION_LOG）
+# 决策台账（DECISION_LOG）
 
 ## 多货主 P2-1 实现批：034 商品/SKU 身份、商品 API/契约与 Web 商品页（生效，实现口径）
 
-**状态：生效（2026-11-29 实现并验收，**未合并 master**：分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），代码 HEAD `a7f900f`、收口提交 `71fe969`（其后仅 docs-only 引用修正，无代码改动）；评审 t3 pass、二次复核 t8 pass，验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)）。** 本批先修 F1（`scripts/verify-owner-base.ts` 期望值表 + 参数化）作为 034 开工门禁，再做 034 迁移、商品 API/契约与 Web 商品页签；小程序/PDA 只改商品编码显示。决定如下（旧行不删；与 `P2_SPEC`/`MASTER_DATA_SPEC` §14.2 冲突处以本条实现口径为准）：
+**状态：生效（2026-11-29 实现并验收，**已按用户授权以 `--no-ff` 合并 master**：merge `03c09e6`、代码 HEAD `e0f6a5a`、origin/master 同步 `03c09e6`；分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），收口提交 `71fe969`；评审 t3 pass、二次复核 t8 pass、最终复核 t9 pass，验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)，合并后收尾在 `codex/multi-owner-p2-1-closeout`）。** 本批先修 F1（`scripts/verify-owner-base.ts` 期望值表 + 参数化）作为 034 开工门禁，再做 034 迁移、商品 API/契约与 Web 商品页签；小程序/PDA 只改商品编码显示。决定如下（旧行不删；与 `P2_SPEC`/`MASTER_DATA_SPEC` §14.2 冲突处以本条实现口径为准）：
 
 | # | 决定（2026-11-29 生效，实现口径） | 落点 |
 |---|---|---|

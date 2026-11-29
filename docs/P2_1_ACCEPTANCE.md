@@ -1,6 +1,6 @@
 ﻿# P2-1 实现验收记录（P2_1_ACCEPTANCE）
 
-> 状态：**代码完成、评审通过（t3 verdict=pass），待用户确认合并；未合并 master**。分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），代码 HEAD `a7f900f`，收口提交 `71fe969`（其后仅 docs-only 引用修正，无代码改动）（本记录）。评审链：t2 独立验证（判 failed，提 T2-1 blocker + T2-2…T2-6）→ t5 修复 → t6 复核（判 failed，提 T6-1…T6-3）→ t7 修复 → t8 二次复核 pass → t3 评审 pass → t4 收口（本记录）。
+> 状态：**已按用户授权以 `--no-ff` 合并 master（merge `03c09e6`，代码 HEAD `e0f6a5a`），`origin/master` 同步 `03c09e6`；合并后收尾在 `codex/multi-owner-p2-1-closeout`（仅 docs/.dsh）**。分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），收口提交 `71fe969`（其后仅 docs-only 引用修正与合并后收尾，无代码改动）。评审链：t2 独立验证（判 failed，提 T2-1 blocker + T2-2…T2-6）→ t5 修复 → t6 复核（判 failed，提 T6-1…T6-3）→ t7 修复 → t8 二次复核 pass → t3 评审 pass → t4 收口 → t9 最终复核 pass → t10 合并后收尾。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §2/§3.1/§3.2/§4.2/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.2、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §4.1/§4.3/§14.3、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-1 实现批（034 商品/SKU 身份）」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` → 本记录。
 
@@ -49,7 +49,7 @@
 | PDA | `apps/pda/gradlew.bat -p apps/pda testDebugUnitTest` / `assembleDebug lintDebug` | BUILD SUCCESSFUL；`ProductLabelTest` 3/3、`FactBuilderTest` 3/3；扫码协议/库存链路未改 |
 | 小程序 | `npx tsx --test apps/miniapp/tests/*.test.cjs` | 5/5（新增：明细显示品名与历史编码、内部 UUID 不出现在页面数据） |
 | 容量脚本 | `npx tsx scripts/b6i/verify-capacity.ts` | 四类列表 `total=100001`、导出均 422 `EXPORT_TOO_LARGE`（`.local/evidence/b6i-1/capacity.json`） |
-| 全量 E2E（合并门禁） | `npx playwright test` + `npx playwright test -c playwright.catalog.config.ts` | 主套件首轮 369 passed / 5 failed（42.4m）→ 5 项隔离复跑 10/10 通过（2.5m）；目录套件 20/20（4.6m），详见 §5.2/§5.7 |
+| 全量 E2E（合并门禁） | `npx playwright test` + `npx playwright test -c playwright.catalog.config.ts` | 主套件首轮 369 passed / 5 failed（42.4m）→ 5 项隔离复跑 10/10 通过（2.5m）；目录套件 20/20（4.6m），详见 §5.2/§5.5 |
 
 ### 4.1 034 验收 SQL（迁移后克隆库）
 
@@ -85,7 +85,7 @@ SELECT COUNT(*) FROM product_sku_duplicate_report;
 
 | 套件 | 命令 | 结果 | 证据 |
 |---|---|---|---|
-| 主套件（API 4313 + Web 5176，独立临时库，374 tests） | `npx playwright test` | **首轮 369 passed / 5 failed（42.4m）**；5 项均已定位并隔离复跑通过（见 §5.7），其中 2 项是本批 UI 口径的 E2E 适配、3 项为长任务/拖拽类性能断言在高负载下的抖动 | `.local/evidence/t4-full-e2e.log`（首轮）、`.local/evidence/t4-e2e-rerun.log`（隔离复跑） |
+| 主套件（API 4313 + Web 5176，独立临时库，374 tests） | `npx playwright test` | **首轮 369 passed / 5 failed（42.4m）**；5 项均已定位并隔离复跑通过（见 §5.5），其中 2 项是本批 UI 口径的 E2E 适配、3 项为长任务/拖拽类性能断言在高负载下的抖动 | `.local/evidence/t4-full-e2e.log`（首轮）、`.local/evidence/t4-e2e-rerun.log`（隔离复跑） |
 | 目录套件（4312/5175，每例独立库，20 tests） | `npx playwright test -c playwright.catalog.config.ts` | **20/20 pass（4.6m）**（t7 4.7m、t8 15.5m、t4 4.6m 三次全绿） | `.local/evidence/t4-e2e-catalog.log` |
 
 > `npm run test:e2e` 用 `&&` 串联两套件：主套件首轮有失败，链在首轮中止后未进目录套件，因此按项目既有做法分轮执行（同 P1-2/P1-3 记录口径），不写成「单轮全绿」。
@@ -110,7 +110,7 @@ SELECT COUNT(*) FROM product_sku_duplicate_report;
 | 全量测试 | `npm run test` | **726 tests / 726 pass / 0 fail，exit 0（25.6m）** |
 | 构建 | `npm run build` | **exit 0**（严格 typecheck + Umi 生产构建，Build index.html） |
 | 空白检查 | `git diff --check` / `git diff --cached --check` | **exit 0** |
-| 全量 E2E | `npx playwright test` + `npx playwright test -c playwright.catalog.config.ts` | 主套件首轮 369/374 → 失败 5 项隔离复跑 10/10（§5.7）；目录套件 **20/20** |
+| 全量 E2E | `npx playwright test` + `npx playwright test -c playwright.catalog.config.ts` | 主套件首轮 369/374 → 失败 5 项隔离复跑 10/10（§5.5）；目录套件 **20/20** |
 
 命令输出摘要以 `.local/evidence/` 下日志为准（不入 Git）：
 
@@ -121,7 +121,7 @@ SELECT COUNT(*) FROM product_sku_duplicate_report;
 - `t4-build.log`：`npm run build`（exit 0）；
 - `t8-full-test.log` / `t8-e2e-catalog.log` / `t8-e2e-main.log` / `t8-build.log`：t8 二次复核证据（同一代码 HEAD，可与本记录互相印证）。
 
-### 5.7 主套件失败项定位与隔离复跑（t4）
+### 5.5 主套件失败项定位与隔离复跑（t4）
 
 | # | 失败项 | 定位 | 处理与复跑结果 |
 |---:|---|---|---|
@@ -133,19 +133,20 @@ SELECT COUNT(*) FROM product_sku_duplicate_report;
 
 > 结论：#1/#2 是本批商品抽屉口径的**测试适配**（改 `tests/e2e`，未改产品逻辑）；#3–#5 是长任务/拖拽/批量类断言在单 worker 全量负载下的**抖动**，隔离复跑均通过，与本批改动无因果关系。按 `AGENTS.md`「全量失败先隔离复跑，失败项与本批无关时记录抖动，不盲目重跑整轮」处理，不重复跑整轮主套件。
 
-### 5.5 证据边界
+### 5.6 证据边界
 
-- **代码完成**：是（分支 `codex/multi-owner-p2-1`，未合并 master）。
+- **代码完成**：是（已合并 master：merge `03c09e6`，代码 HEAD `e0f6a5a`，origin/master 同步 `03c09e6`）。
 - **构建通过**：是（`npm run build` exit 0）。
 - **本地库演练**：是（迁移 up/down、克隆库验收 SQL、F1 参数化门禁、容量脚本）；**未写开发样本库**（`maozhi_dev_sample` 仍 031，569 商品、无 `master_owners`）。
 - **设备/真机/生产**：未做。小程序只有单测、PDA 只有 JVM 单测 + `assembleDebug`/`lintDebug` 构建通过，**不构成真机或现场验收**。
 
 ## 6. 未做与后续
 
-- **未做**：批次主数据（P2-2）、字段配置/自定义字段（P2-3）、单据行批次/等级/件重与选批（P3-3）、P3–P5/B9；不新增侧栏/路由；未合并 master；未写样本库。
+- **未做**：批次主数据（P2-2）、字段配置/自定义字段（P2-3）、单据行批次/等级/件重与选批（P3-3）、P3–P5/B9；不新增侧栏/路由；未写样本库。P2-1 本身已合并 master（merge `03c09e6`），合并后收尾仅 docs/.dsh（`codex/multi-owner-p2-1-closeout`）。
 - **后续（登记在 `AUDIT_FINDINGS`）**：T3-2 商品编码规则三份同构实现（contracts TS / 小程序 CJS / PDA Kotlin）建议补跨端一致性校验；「报表/库存筛选输入框按用户输入回显编码」彻底隐藏归 P2-6；`model` 列可空是历史兼容（新商品强制必填），若后续要把该列收紧，需另立迁移与台账。
-- **合并前剩余动作（队长/用户）**：用户确认后以 `--no-ff` 合并 master，并复跑一次完整 `npm run test` 与 `npm run test:e2e`；合并后更新 `IMPLEMENTATION_PLAN` 状态与 `origin/master` 记录。
+- **合并事实与合并后待办**：P2-1 已按用户授权以 `--no-ff` 合并 master（merge `03c09e6`，代码 HEAD `e0f6a5a`，origin/master 同步 `03c09e6`）。**合并后的完整 `npm run test` 与 `npm run test:e2e` 复跑不在本次收尾范围（t10 只改 docs/.dsh），本记录不新增合并后全量证据**；合并前同一代码字节（`e0f6a5a`）的 t4 证据（test 726/726、build 0、主套件首轮 369/374 + 失败项隔离复跑 10/10、目录套件 20/20）是当前最新全量记录，合并后复跑按测试分层另行执行并记录。
 
 ## 7. 修订记录
 
-- 2026-11-29：新建本记录（t4 收口）。代码 HEAD `a7f900f`，分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），未合并 master。
+- 2026-11-29：新建本记录（t4 收口）。代码 HEAD `a7f900f`，分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），当时未合并 master。
+- 2026-11-29：合并后收尾（t10，`codex/multi-owner-p2-1-closeout`，仅 docs/.dsh）。状态改「已合并 master（merge `03c09e6`、代码 HEAD `e0f6a5a`、origin/master 同步）」，评审链补 t9 最终复核与 t10 收尾；§5.6 证据边界（代码完成状态）、§6 合并事实与合并后待办同步；**AF-P2-1-1…13 与 T3-1 已关闭的结论不变**。
