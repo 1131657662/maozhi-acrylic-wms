@@ -11,6 +11,7 @@ import { getInbound } from '../src/features/inbound/repository.ts';
 import { commandFor, businessFingerprint } from './lifecycle-fixture.ts';
 import { executeLifecycle } from '../src/features/document-lifecycle/execute.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
+import { rewindTo } from './migration-boundary.ts';
 
 for (const second of [3, 5])
   test('同商品两行逐笔入账、更正第二行及整单撤销：3 + ' + second, async () => {
@@ -70,9 +71,8 @@ for (const second of [3, 5])
       const reversed = await monthly();
       assert.equal(reversed.inboundPackages, 0);
       assert.equal(reversed.correctionPackages, 0);
-      // 034/033 在 032 之上；先逐个回退才能验证 032 的 down 守卫（迁移后新建入库单缺原货主留证）。
-      await migrateDown(db);
-      await migrateDown(db);
+      // 034/035/033 在 032 之上；先逐个回退才能验证 032 的 down 守卫（迁移后新建入库单缺原货主留证）。
+      await rewindTo(db, '032_owner_base');
       await assert.rejects(migrateDown(db), /拒绝回退/);
     } finally {
       await dispose();

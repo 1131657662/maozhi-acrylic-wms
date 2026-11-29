@@ -25,7 +25,7 @@ const STATUS_OPTIONS = [
 ];
 
 /** 商品页签（P2-1）：按货主/关键字/外部编码/分类/状态筛选，抽屉建档，导入与停用。 */
-export function ProductTable() {
+export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: string) => void }) {
   const [query, setQuery] = useState<ProductQuery>({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '', status: 'all' });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<MasterItem | null>(null);
@@ -72,6 +72,12 @@ export function ProductTable() {
           <Button type="link" onClick={() => setEditing(row)}>
             {t.edit}
           </Button>
+          {/* 批次子视图（P2-2）：带 productId 过滤，不新增路由。 */}
+          {onShowBatches && row.id && (
+            <Button type="link" onClick={() => onShowBatches(row.id!)}>
+              {t.batchView}
+            </Button>
+          )}
           <Popconfirm
             title={`${row.active ? t.disableProduct : t.enableProduct} ${row.name}`}
             okText={lock.text(t.confirm)}

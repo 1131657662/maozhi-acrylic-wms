@@ -6,6 +6,7 @@ import ExcelJS from 'exceljs';
 import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
+import { rewindTo } from './migration-boundary.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -58,6 +59,8 @@ test('P2-1 034 回填商品 UUID/货主，库存与单据计数不变，down 守
       0,
     );
     // down 守卫：外部编码是业务数据，回退会丢，必须拒绝。
+    // 035（批次主数据）在 034 之上：先回退它（空表无守卫），再验证 034 down 守卫。
+    await rewindTo(db, '034_master_sku_identity');
     await db.run("UPDATE master_products SET external_code='EXT-KEEP' WHERE code='ACR-032'");
     await assert.rejects(migrateDown(db), /外部编码/);
     await db.run("UPDATE master_products SET external_code=NULL WHERE code='ACR-032'");

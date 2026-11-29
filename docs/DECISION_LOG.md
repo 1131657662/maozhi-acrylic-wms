@@ -1,5 +1,19 @@
 # 决策台账（DECISION_LOG）
 
+## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
+
+**状态：生效（2026-11-29 实现；t2 独立验证 pass、t3 评审 pass；t4 收口记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)；分支 `codex/multi-owner-p2-2`，起点 `master@eab83c4`，未合并 master，待合并授权）。** 本批按 `P2_SPEC` §3.3/§5、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2 实现批次**主数据**，不碰库存、数量、计量模式与单据行结构。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
+
+| # | 决定（2026-11-29 生效，实现口径） | 落点 |
+|---|---|---|
+| P2-2-035 | **`product_batches` 建表**：`id CHAR(36)`（`DEFAULT (UUID())` 主键）、`owner_code VARCHAR(80) NOT NULL`、`product_id CHAR(36) NOT NULL`、`batch_no VARCHAR(64) NOT NULL`、`production_date DATE NULL`、`origin_place VARCHAR(200) NULL`、`active TINYINT(1) NOT NULL DEFAULT 1 CHECK(active IN (0,1))`（即规格里的「状态」启用/停用，沿用主数据 `active` 惯例）、`memo VARCHAR(500) NULL`、`created_at`/`updated_at DATETIME(3)`；`UNIQUE(owner_code,product_id,batch_no)` 为批次身份；索引 `batch_product_list(product_id,active,batch_no)`、`batch_owner_list(owner_code,active,batch_no)`、`batch_production_date`。**不建 grade 列**（等级是批次属性但落单据行/桶层，属 P3-3/P3-2） | `apps/api/migrations/035_product_batches.{up,down}.sql`、`apps/api/src/db/migrate.ts`、`scripts/sql/verify-product-batches.sql` |
+| P2-2-OWNER-FK | **货主必须等于商品货主，库层兜底**：035 给 `master_products` 增 `UNIQUE(owner_code,id)`，并让 `product_batches` 用复合外键 `(owner_code,product_id) → master_products(owner_code,id)`；服务端仍先校验并给中文 422 `BATCH_OWNER_MISMATCH`。`owner_code` 另有 `batch_owner_fk → master_owners(code)`。两外键均 `ON DELETE RESTRICT` | 同上 |
+| P2-2-API | **批次接口在既有 `/master`（与 `/master-data` 别名）前缀下**：`GET /master/batches`（分页；筛选 owner/商品品名或规格/batchNo/生产日期区间/status；默认只看启用货主，显式 owner 可含停用）、`GET /master/batches/:id`、`POST /master/batches`（可选 `Idempotency-Key`）、`PATCH /master/batches/:id`。错误码：`BATCH_EXISTS`（同货主同商品批号重复 422）、`BATCH_OWNER_MISMATCH`（422）、`BATCH_PRODUCT_INACTIVE`（422）、`BATCH_PRODUCT_NOT_FOUND`（404）、`BATCH_OWNER_IMMUTABLE`/`BATCH_PRODUCT_IMMUTABLE`（422）、`BATCH_NOT_FOUND`（404）。**不提供物理删除**；`PATCH active=false` 只停用，历史可读、默认选择只取 `status=active`。P2 没有单据行 `batch_id`（P3-3 才落库），因此停用不设「进行中引用」拦截，也不写任何入库行/出库行/库存/流水 | `apps/api/src/features/batches/{read,service,router,openapi}.ts`、`apps/api/src/features/master-data/{router,openapi}.ts`、`packages/contracts/src/batches.ts`、`docs/api/*` |
+| P2-2-展示 | **商品页签内「商品 / 批次」子视图，不加路由/侧栏**：`/master-data` 商品页签顶部用 antd `Segmented`（`商品`/`批次`）切换，query 记 `view=batches&productId=…`（刷新/直达保持）；商品行「批次」入口带该商品 `productId` 过滤。批次列表列＝货主/商品（品名·规格）/批号/生产日期/产地/等级/状态/备注/更新时间/操作；**等级列只作建议占位「—」**（tooltip 说明随单据行维护，P3-3），抽屉底部同样只列建议值，不写单据行、不存等级。抽屉：货主（必填，编辑态只读）、商品（必填，候选按货主过滤，编辑态只读，可「+ 新建商品」）、批号（必填）、生产日期（可空，晚于今天只提示不阻断）、产地、备注、状态；**不预选默认货主**；空态「该货主下暂无批次」 | `apps/web/src/features/master-data/products-view.tsx`、`apps/web/src/features/master-data/batches/*`、`apps/web/src/features/master-data/{page,product-table,select,use-master-options,copy}.ts(x)`、`tests/e2e/product-batches.spec.ts` |
+| P2-2-不做 | 不做自定义字段/字段配置（P2-3）、单据行 `batch_id`/`grade`/件重与选批、批号弹确认（P3-3）、P3–P5/B9；不新增侧栏项与路由（商品页内子视图）；不写样本库 `maozhi_dev_sample`；不合并 master | — |
+
+规则：①本条是实现口径登记，业务口径以 `P2_SPEC`/`MASTER_DATA_SPEC` §14.3/`MULTI_OWNER_SPEC` §4.2 为准；冲突处按本条（已实现且有证据）。②`035` 已被本批占用，`IMPLEMENTATION_PLAN` 中 P2-3 及以后的迁移编号顺延一位（仅规划文本，未启用任何迁移）。③批次停在主数据层：P2 的「等级建议候选」只是常量 + 占位，不建等级主数据表、不做白名单校验（D10）。
+
 ## 多货主 P2-1 实现批：034 商品/SKU 身份、商品 API/契约与 Web 商品页（生效，实现口径）
 
 **状态：生效（2026-11-29 实现并验收，**已按用户授权以 `--no-ff` 合并 master**：merge `03c09e6`、代码 HEAD `e0f6a5a`、origin/master 同步 `03c09e6`；分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），收口提交 `71fe969`；评审 t3 pass、二次复核 t8 pass、最终复核 t9 pass，验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)，合并后收尾在 `codex/multi-owner-p2-1-closeout`）。** 本批先修 F1（`scripts/verify-owner-base.ts` 期望值表 + 参数化）作为 034 开工门禁，再做 034 迁移、商品 API/契约与 Web 商品页签；小程序/PDA 只改商品编码显示。决定如下（旧行不删；与 `P2_SPEC`/`MASTER_DATA_SPEC` §14.2 冲突处以本条实现口径为准）：

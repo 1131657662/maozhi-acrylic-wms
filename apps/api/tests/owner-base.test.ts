@@ -5,6 +5,7 @@ import request from 'supertest';
 import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
+import { rewindTo } from './migration-boundary.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -84,13 +85,13 @@ test('032 up 建默认货主、回填单据/库存/联系人并打迁移标记�
       (SELECT COUNT(*) FROM outbound_orders WHERE customer_name='') emptyCustomer`);
     assert.deepEqual(after, before);
 
-    // 034/033 sit above 032; roll them back first so the checks below exercise the 032 guards.
+    // 034/035/033 sit above 032; roll them back first so the checks below exercise the 032 guards.
     // 034 down guard: an external code on a product blocks the rollback (business data would be lost).
+    await rewindTo(db, '034_master_sku_identity');
     await db.run("UPDATE master_products SET external_code='EXT-KEEP' WHERE code='ACR-032'");
     await assert.rejects(migrateDown(db), /外部编码/);
     await db.run('UPDATE master_products SET external_code=NULL WHERE code=\'ACR-032\'');
-    await migrateDown(db);
-    await migrateDown(db);
+    await rewindTo(db, '032_owner_base');
     // Guard 2: a post-migration owner (legacy_code NULL) blocks the rollback.
     await db.run("INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag,is_default) VALUES('S9000','迁移后新建',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0,0)");
     await assert.rejects(migrateDown(db), /迁移后新建的货主/);

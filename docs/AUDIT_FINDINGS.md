@@ -1,5 +1,14 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 多货主 P2-2 验收收口（未合并 master；分支 `codex/multi-owner-p2-2`，代码 HEAD `917271e` + 收口 docs 提交；t2 独立验证 pass、t3 评审 pass）
+
+2026-11-29，P2-2（035 批次主数据 + 批次 API/契约 + 商品页签内「商品/批次」子视图）在分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）完成，提交 `81734d1`（035/API/契约）→ `ac4eb9c`（Web 子视图 + E2E）→ `917271e`（docs/.dsh）→ 收口 docs 提交，**未合并 master（待用户授权）**，验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)。t2 独立验证 **pass**（035 up/down/再迁移、复合外键拒绝跨货主、`active` CHECK、库存与单据零变化、API 422/幂等/无 DELETE、E2E 4/4）；t3 评审 **pass**，仅提 1 条 low（T3-1，验收记录计数沿用旧值），收口已更正并关闭。**未写样本库。**
+
+| 编号 | 级别 | 问题 | 处理 / 关闭证据 |
+|---|---|---|---|
+| AF-P2-2-1 | low | T3-1（t3）：`P2_2_ACCEPTANCE` §4 把「受影响 E2E」写成 15/15（实际同命令 7 个 spec 为 20/20）、把旧迁移适配写成 18/18（实际 4 个文件为 19/19），属记录计数沿用实现阶段局部运行值 | **已关闭（t4 收口）**：按收口复跑结果改为「受影响 E2E 20/20（7 spec）」与「旧迁移适配 19/19（4 文件）」，并在验收记录写明命令与文件清单；合并前完整 test/E2E 另列，不复用局部计数 |
+| AF-P2-2-2 | info | 035 成为最新迁移后，4 个旧迁移用例的「`migrateUp` 到最新 → `migrateDown` 一次」假设会先回退 035 | **已处理（t1，非缺陷）**：owner-base/owner-p1-3/product-sku-identity/inbound-per-line 改用既有的 `rewindTo(db, target)` 显式回退到目标迁移，只改测试断言顺序、不改产品代码/迁移 SQL；t2 复跑 19/19、t3 复核确认 |
+
 ### 多货主 P2-1 验收收口（已合并 master；merge `03c09e6`；代码 HEAD `e0f6a5a`、origin/master 同步 `03c09e6`；t3 评审 pass、t9 最终复核 pass）
 
 2026-11-29，P2-1（F1 预检 + 034 商品/SKU 身份）在分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`）完成，提交 `03c86c5`（F1）→ `70ddb66`（034）→ `f70594c`（API/契约）→ `7da107d`（Web）→ `16d225b`（openapi）→ `dbb2ad2`（t2 修复）→ `a7f900f`（t6 修复）→ `71fe969`（t4 收口）→ `e0f6a5a`（引用修正），**已按用户授权以 `--no-ff` 合并 master（merge `03c09e6`）**，验收记录见 [P2_1_ACCEPTANCE.md](P2_1_ACCEPTANCE.md)。T2-1…T2-6（t2 验证 failed）、T6-1…T6-3（t6 复核 failed）与 T3-1（t3 评审 low）**均已关闭**；T3-2 与两条信息项转后续批次。**未写样本库。**

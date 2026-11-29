@@ -74,6 +74,10 @@
 | GET | /api/v1/master/vehicles/{id} | web | 读取车辆档案 |
 | POST | /api/v1/master/vehicles | web | 手工建档；归一化车牌唯一；可选 Idempotency-Key，同键同内容返回首次结果 |
 | PATCH | /api/v1/master/vehicles/{id} | web | 修改司机、电话、备注及启停；不改历史单据车牌 |
+| GET | /api/v1/master/batches | web | 批次列表：按货主/商品品名或规格/批号/生产日期区间/状态筛选；默认只看启用货主 |
+| GET | /api/v1/master/batches/{id} | web | 按批次 ID 读取批次（含停用），返回货主名称与商品品名/规格 |
+| POST | /api/v1/master/batches | web | 新建批次：货主必须等于商品货主，批号同货主同商品唯一；可选幂等键重放返回原批次 |
+| PATCH | /api/v1/master/batches/{id} | web | 修改批次批号/生产日期/产地/备注/启停；货主与商品不可改，停用不删除历史 |
 | GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -93,6 +97,10 @@
 | GET | /api/v1/master-data/vehicles/{id} | web | 读取车辆档案 |
 | POST | /api/v1/master-data/vehicles | web | 手工建档；归一化车牌唯一；可选 Idempotency-Key，同键同内容返回首次结果 |
 | PATCH | /api/v1/master-data/vehicles/{id} | web | 修改司机、电话、备注及启停；不改历史单据车牌 |
+| GET | /api/v1/master-data/batches | web | 批次列表：按货主/商品品名或规格/批号/生产日期区间/状态筛选；默认只看启用货主 |
+| GET | /api/v1/master-data/batches/{id} | web | 按批次 ID 读取批次（含停用），返回货主名称与商品品名/规格 |
+| POST | /api/v1/master-data/batches | web | 新建批次：货主必须等于商品货主，批号同货主同商品唯一；可选幂等键重放返回原批次 |
+| PATCH | /api/v1/master-data/batches/{id} | web | 修改批次批号/生产日期/产地/备注/启停；货主与商品不可改，停用不删除历史 |
 | GET | /api/v1/corrections/{id} | web | 查询更正单与原单引用 |
 | POST | /api/v1/inbound/{id}/corrections | web | 只更正包数/吨数；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/inbound/{id}/corrections | web | 查询原单更正链及抵消标记 |

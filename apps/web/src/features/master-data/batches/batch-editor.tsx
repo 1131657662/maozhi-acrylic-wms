@@ -1,0 +1,158 @@
+import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import {
+  DrawerForm,
+  ProForm,
+  ProFormDatePicker,
+  ProFormSelect,
+  ProFormText,
+  ProFormTextArea,
+} from '@ant-design/pro-components';
+import { App, Form, Typography } from 'antd';
+import { shanghaiToday, type BatchItem } from '@wms/contracts';
+import { notifyError } from '../../../api/error-events';
+import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
+import { useFormDraft } from '../../../components/form-protection/use-form-draft';
+import { useFormErrors } from '../../../components/use-form-errors';
+import { MasterSelect } from '../select';
+import { masterCopy as t, MASTER_DRAWER_SIZE } from '../copy';
+import { batchCopy } from './copy';
+import { useCreateBatch, useUpdateBatch } from './use-batches';
+
+export interface BatchFormValues {
+  ownerCode: string;
+  productId: string;
+  batchNo: string;
+  productionDate?: Dayjs | null;
+  originPlace?: string | null;
+  memo?: string | null;
+  /** 状态用字符串表单值，保存时映射为 active 布尔。 */
+  activeStatus: 'active' | 'inactive';
+}
+
+const initialOf = (item: BatchItem | null): Partial<BatchFormValues> | undefined =>
+  item
+    ? {
+        ownerCode: item.ownerCode,
+        productId: item.productId,
+        batchNo: item.batchNo,
+        productionDate: item.productionDate ? dayjs(item.productionDate) : null,
+        originPlace: item.originPlace ?? null,
+        memo: item.memo ?? null,
+        activeStatus: item.active ? 'active' : 'inactive',
+      }
+    : { activeStatus: 'active' };
+
+/** 批次抽屉（P2-2）：批号/生产日期/产地/备注/状态；货主与商品是身份组成，编辑态只读。 */
+export function BatchEditor({
+  editing,
+  onClose,
+  onSaved,
+}: {
+  editing: BatchItem | null;
+  onClose: () => void;
+  onSaved: (item: BatchItem) => void;
+}) {
+  const { message } = App.useApp();
+  const create = useCreateBatch();
+  const update = useUpdateBatch();
+  const [form] = Form.useForm<BatchFormValues>();
+  const draft = useFormDraft(form, 'product-batches', editing?.id ?? 'new');
+  const lock = useSubmitLock();
+  useFormErrors(create.error ?? update.error, form);
+  const ownerCode = Form.useWatch('ownerCode', form) as string | undefined;
+  const productionDate = Form.useWatch('productionDate', form) as Dayjs | null | undefined;
+  const future = Boolean(productionDate?.isValid() && productionDate.format('YYYY-MM-DD') > shanghaiToday());
+  async function save(values: BatchFormValues): Promise<boolean> {
+    try {
+      const body = {
+        batchNo: values.batchNo,
+        productionDate: values.productionDate ? values.productionDate.format('YYYY-MM-DD') : null,
+        originPlace: values.originPlace ?? null,
+        memo: values.memo ?? null,
+        active: values.activeStatus === 'active',
+      };
+      const saved = editing
+        ? await update.mutateAsync({ id: editing.id, ...body })
+        : await create.mutateAsync({ ownerCode: values.ownerCode, productId: values.productId, ...body });
+      message.success(batchCopy.batchSaved);
+      draft.saved();
+      onSaved(saved);
+      // Controlled close already ran; a delayed ProForm close can dismiss the next editor.
+      return false;
+    } catch (error) {
+      notifyError(error);
+      return false;
+    }
+  }
+  return (
+    <DrawerForm<BatchFormValues>
+      form={form}
+      disabled={lock.busy}
+      onValuesChange={draft.change}
+      key={editing?.id ?? 'new'}
+      title={editing ? `${editing.batchNo} · ${t.edit}` : batchCopy.newBatchTitle}
+      open
+      width={MASTER_DRAWER_SIZE}
+      initialValues={initialOf(editing)}
+      onOpenChange={(next) => {
+        if (!next) void draft.leave(onClose);
+      }}
+      drawerProps={{ destroyOnHidden: true, onClose: () => void draft.leave(onClose) }}
+      onFinish={(values) => lock.run(() => save(values))}
+      submitter={{
+        submitButtonProps: lock.button,
+        searchConfig: { submitText: lock.text(t.save), resetText: t.cancel },
+        onReset: () => void draft.leave(onClose),
+      }}
+    >
+      <ProForm.Item
+        name="ownerCode"
+        label={t.owner}
+        rules={[{ required: true, message: batchCopy.ownerRequired }]}
+        extra={editing ? batchCopy.ownerLocked : undefined}
+      >
+        {/* 不预选默认货主：批次必须显式选货主（P1-3 起不再回退默认货主）。 */}
+        <MasterSelect catalog="owners" disabled={Boolean(editing)} dropdownCreateLabel="新建货主" />
+      </ProForm.Item>
+      <ProForm.Item
+        name="productId"
+        label={batchCopy.batchName}
+        rules={[{ required: true, message: batchCopy.productRequired }]}
+        extra={editing ? batchCopy.productLocked : '商品候选按所选货主过滤'}
+      >
+        {/* 批次必须挂在同货主商品上：商品候选跟着货主走，服务端再校验一次。 */}
+        <MasterSelect
+          catalog="products"
+          disabled={Boolean(editing) || !ownerCode}
+          owner={ownerCode ? [ownerCode] : undefined}
+          dropdownCreateLabel="新建商品"
+        />
+      </ProForm.Item>
+      <ProFormText
+        name="batchNo"
+        label={batchCopy.batchNo}
+        rules={[{ required: true, whitespace: true, message: batchCopy.batchNoRequired }]}
+      />
+      <ProFormDatePicker
+        name="productionDate"
+        label={batchCopy.productionDate}
+        extra={future ? batchCopy.productionFuture : undefined}
+        fieldProps={{ 'aria-label': batchCopy.productionDate }}
+      />
+      <ProFormText name="originPlace" label={batchCopy.originPlace} fieldProps={{ maxLength: 200 }} />
+      <ProFormSelect
+        name="activeStatus"
+        label={t.statusLabel}
+        options={[
+          { value: 'active', label: t.active },
+          { value: 'inactive', label: t.inactive },
+        ]}
+      />
+      <ProFormTextArea name="memo" label={t.memo} fieldProps={{ maxLength: 500 }} />
+      <ProForm.Item label={batchCopy.grade}>
+        <Typography.Text type="secondary">{batchCopy.gradeHint}</Typography.Text>
+      </ProForm.Item>
+    </DrawerForm>
+  );
+}
