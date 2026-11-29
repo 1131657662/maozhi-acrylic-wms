@@ -9,6 +9,7 @@ import { listContacts } from './contacts-read.ts';
 import { createContact, updateContact, setDefaultContact, deleteContact } from './contacts-write.ts';
 import { listVehicles, readVehicle, createVehicle, updateVehicle } from './vehicles.ts';
 import { importProducts, PRODUCT_IMPORT_MAX_BYTES } from './product-import.ts';
+import { batchRouter } from '../batches/router.ts';
 export function masterRouter(db: Database, origins: string[]): Router {
   const router = Router(),
     master = masterDataController(db);
@@ -47,6 +48,8 @@ export function masterRouter(db: Database, origins: string[]): Router {
   router.patch('/vehicles/:id', async (req, res) =>
     ok(res, await updateVehicle(db, z.uuid().parse(req.params.id), req.body, actorFrom(res))),
   );
+  // 批次主数据（P2-2）挂在基础资料前缀下：/master/batches，必须在 /:catalog 之前注册。
+  router.use('/batches', batchRouter(db));
   router.get('/:catalog', master.list);
   router.get('/:catalog/:code', master.read);
   router.post('/:catalog', master.create);

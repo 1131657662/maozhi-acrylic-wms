@@ -144,6 +144,7 @@ const migrations = [
   { id: '032_owner_base', guardedTables: [] },
   { id: '033_outbound_owner_required', guardedTables: [] },
   { id: '034_master_sku_identity', guardedTables: [] },
+  { id: '035_product_batches', guardedTables: ['product_batches'] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {

@@ -5,6 +5,7 @@ import request from 'supertest';
 import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
+import { rewindTo } from './migration-boundary.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -43,9 +44,10 @@ test('033 回填 outbound 货主后收紧 NOT NULL；无唯一默认货主拒绝
     );
     assert.equal(column?.nullable, 'NO');
 
-    // 034（商品身份）在 033 之上：先回退 034，再验证 033 down 只放宽可空。
-    await migrateDown(db);
+    // 034（商品身份）与 035（批次主数据）在 033 之上：先回退上层迁移，再验证 033 down 只放宽可空。
+    await rewindTo(db, '033_outbound_owner_required');
     assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='034_master_sku_identity'"), undefined);
+    assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='035_product_batches'"), undefined);
     await migrateDown(db);
     assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='033_outbound_owner_required'"), undefined);
     const relaxed = await db.get(

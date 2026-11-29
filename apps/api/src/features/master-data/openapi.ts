@@ -19,6 +19,7 @@ import {
   updateVehicleSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
+import { batchOperations } from '../batches/openapi.ts';
 
 const routes: Operation[] = [
   {
@@ -127,5 +128,5 @@ const routes: Operation[] = [
   },
 ];
 export const masterOperations = ['/master', '/master-data'].flatMap((prefix) =>
-  routes.map((route) => ({ ...route, path: prefix + route.path })),
+  [...routes, ...batchOperations].map((route) => ({ ...route, path: prefix + route.path })),
 );
