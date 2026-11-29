@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `580ee89`（多货主 P1-3 已合并；代码 HEAD `6c509d9` + 收口提交 `20c6433`）。
+> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `03c09e6`（多货主 P1-3、P2-1 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a`）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责

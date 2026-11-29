@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-11-29，分支 `codex/multi-owner-p2-1`，代码 HEAD `a7f900f`（P2-1：034 商品/SKU 身份；**未合并 master**，master 仍 `67bba7e`）。
+> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `03c09e6`（P2-1：034 商品/SKU 身份已合并；代码 HEAD `e0f6a5a`、收口提交 `71fe969`）。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
