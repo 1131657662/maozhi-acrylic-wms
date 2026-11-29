@@ -2,7 +2,7 @@
 
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 
-**状态：生效（2026-11-29 实现；t2 独立验证 pass、t3 评审 pass；t4 收口记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)；分支 `codex/multi-owner-p2-2`，起点 `master@eab83c4`，未合并 master，待合并授权）。** 本批按 `P2_SPEC` §3.3/§5、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2 实现批次**主数据**，不碰库存、数量、计量模式与单据行结构。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
+**状态：生效（2026-11-29 实现；t2 独立验证 pass、t3 评审 pass、t4 收口；已按用户授权以 `--no-ff` 合并 master：merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）；验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.3/§5、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2 实现批次**主数据**，不碰库存、数量、计量模式与单据行结构。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
 
 | # | 决定（2026-11-29 生效，实现口径） | 落点 |
 |---|---|---|

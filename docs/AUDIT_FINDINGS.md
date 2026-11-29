@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### 多货主 P2-2 验收收口（未合并 master；分支 `codex/multi-owner-p2-2`，代码 HEAD `917271e` + 收口 docs 提交；t2 独立验证 pass、t3 评审 pass）
+### 多货主 P2-2 验收收口（已合并 master；merge `ed698d5`；代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；t2 独立验证 pass、t3 评审 pass、t4 收口）
 
-2026-11-29，P2-2（035 批次主数据 + 批次 API/契约 + 商品页签内「商品/批次」子视图）在分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）完成，提交 `81734d1`（035/API/契约）→ `ac4eb9c`（Web 子视图 + E2E）→ `917271e`（docs/.dsh）→ 收口 docs 提交，**未合并 master（待用户授权）**，验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)。t2 独立验证 **pass**（035 up/down/再迁移、复合外键拒绝跨货主、`active` CHECK、库存与单据零变化、API 422/幂等/无 DELETE、E2E 4/4）；t3 评审 **pass**，仅提 1 条 low（T3-1，验收记录计数沿用旧值），收口已更正并关闭。**未写样本库。**
+2026-11-29，P2-2（035 批次主数据 + 批次 API/契约 + 商品页签内「商品/批次」子视图）在分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）完成，提交 `81734d1`（035/API/契约）→ `ac4eb9c`（Web 子视图 + E2E）→ `917271e`（docs/.dsh）→ `bd5d4c3`（收口），**已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`），origin/master 同步 `ed698d5`**，验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)。t2 独立验证 **pass**（035 up/down/再迁移、复合外键拒绝跨货主、`active` CHECK、库存与单据零变化、API 422/幂等/无 DELETE、E2E 4/4）；t3 评审 **pass**，仅提 1 条 low（T3-1，验收记录计数沿用旧值），收口已更正并关闭；t4 收口跑完整 test 731/731、build 0、主 E2E 374 passed + 2 项无关抖动隔离 5/5、目录 E2E 20/20。**未写样本库。** 合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）。
 
 | 编号 | 级别 | 问题 | 处理 / 关闭证据 |
 |---|---|---|---|
