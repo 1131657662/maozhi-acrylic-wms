@@ -42,7 +42,8 @@ test('catalog-handoff-batch：60条按原单批量交接，门禁展示未收妥
   await page.getByLabel('原出库单', { exact: true }).click();
   await page.getByTitle(handoffPlan, { exact: true }).click();
   await page.getByLabel('本单商品行', { exact: true }).click();
-  await page.getByTitle('TEST-ERP · 隔离验证商品 · 61 包', { exact: true }).click();
+  // P2-1：商品显示顺序是「品名 · 历史编码 · 包数」，新商品的内部 UUID 不展示（不能回退成编码在前）。
+  await page.getByTitle('隔离验证商品 · TEST-ERP · 61 包', { exact: true }).click();
   await page.getByRole('button', { name: '批量确认本单 58 条', exact: true }).click();
   await page.getByRole('button', { name: '批量确认原单商品行', exact: true }).click();
   await expect(page.getByText('待确认商品行 58 条：可按单批量处理，无需逐条点击')).not.toBeVisible();
