@@ -57,12 +57,13 @@
 | PUT | /api/v1/me/list-preferences/{kind} | web | 保存当前登录身份的列偏好；空 columns 重置；旧版本按列键保留 |
 | GET | /api/v1/master/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master/{catalog}/{code} | web | 按编码读取资料，含停用项 |
-| POST | /api/v1/master/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master/categories | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master/warehouses | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master/customers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master/owners | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master/suppliers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/categories | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/warehouses | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/customers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/owners | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/suppliers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master/products/import | web | 商品导入（.xlsx/.csv 整表上传）：自上而下逐行校验并提交，错误行逐行返回中文原因 |
 | PATCH | /api/v1/master/{catalog}/{code} | web | 更新资料；停用检查四类进行中引用，422 data.references返回单号 |
 | GET | /api/v1/master/contacts | web | 客户/货主收送货档案与默认建议 |
 | POST | /api/v1/master/contacts | web | 新增指定往来单位档案；可选 Idempotency-Key，同键同内容返回首次结果，不重复建档 |
@@ -75,12 +76,13 @@
 | PATCH | /api/v1/master/vehicles/{id} | web | 修改司机、电话、备注及启停；不改历史单据车牌 |
 | GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
-| POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master-data/categories | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master-data/warehouses | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master-data/customers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master-data/owners | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master-data/suppliers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品/分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/categories | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/warehouses | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/customers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/owners | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/suppliers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
+| POST | /api/v1/master-data/products/import | web | 商品导入（.xlsx/.csv 整表上传）：自上而下逐行校验并提交，错误行逐行返回中文原因 |
 | PATCH | /api/v1/master-data/{catalog}/{code} | web | 更新资料；停用检查四类进行中引用，422 data.references返回单号 |
 | GET | /api/v1/master-data/contacts | web | 客户/货主收送货档案与默认建议 |
 | POST | /api/v1/master-data/contacts | web | 新增指定往来单位档案；可选 Idempotency-Key，同键同内容返回首次结果，不重复建档 |
