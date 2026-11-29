@@ -36,4 +36,6 @@ export interface ListTableProps<Row> {
   exportInHeader?: boolean;
   tableSummary?: ListTableSummary<Row>;
   expandable?: TableProps<Row>['expandable'];
+  /** Renders the real column pipeline (same visible columns/order/widths) with six placeholder rows. */
+  skeleton?: boolean;
 }

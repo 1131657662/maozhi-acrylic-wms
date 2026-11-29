@@ -3,7 +3,6 @@ import { Alert, Button, Card, Skeleton, Typography } from 'antd';
 import { AppstoreOutlined, ReloadOutlined } from '@ant-design/icons';
 import { workbenchCopy as copy, type Workbench } from '@wms/contracts';
 import { PageShell } from '../../components/ui/PageShell';
-import { ChartLoading } from '../../components/ui/chart-loading';
 import './layout.css';
 import { workbenchBackground } from '../../theme/design-tokens';
 import { useWorkbench } from './use-workbench';
@@ -13,7 +12,7 @@ import { Evidence } from './evidence';
 import { Activity, Vehicles } from './activity';
 import { AfterPaint } from './after-paint';
 import { timeText } from './metric';
-import { viewLimits } from './display';
+import { TrendFallback } from './trend-panel';
 
 const Trend = lazy(() => import('./trend'));
 function Content({ data }: { data: Workbench }) {
@@ -23,7 +22,7 @@ function Content({ data }: { data: Workbench }) {
       <Kpis data={data} />
       <Todos block={data.pending} />
       <AfterPaint>
-        <Suspense fallback={<ChartLoading height={viewLimits.trendHeight} />}>
+        <Suspense fallback={<TrendFallback block={data.trend14d} />}>
           <Trend block={data.trend14d} />
         </Suspense>
       </AfterPaint>
