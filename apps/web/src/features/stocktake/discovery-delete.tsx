@@ -4,6 +4,7 @@ import { Alert, Button, Modal } from 'antd';
 import { discoveryCopy as t, tonnes, type PublicStocktakeLine } from '@wms/contracts';
 import { useDiscovery } from './use-discovery';
 import { stocktakeKeys } from './keys';
+import { productLabel } from '../../lib/product-label';
 
 export function DiscoveryDelete({ id, line }: { id: string; line: PublicStocktakeLine }) {
   const [open, setOpen] = useState(false);
@@ -40,8 +41,8 @@ export function DiscoveryDelete({ id, line }: { id: string; line: PublicStocktak
         onOk={() => void remove()}
       >
         <p>
-          {line.productName} · {line.productCode}：{line.actual?.packages} 包 / {tonnes(line.actual?.weightGrams ?? 0)}{' '}
-          吨
+          {productLabel(line.productName, line.productCode)}：{line.actual?.packages} 包 /{' '}
+          {tonnes(line.actual?.weightGrams ?? 0)} 吨
         </p>
         <p>{t.deleteDescription}</p>
         {mutation.error && (

@@ -15,6 +15,7 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useFormErrors } from '../../components/use-form-errors';
 import { tonnesDeltaToGrams } from '../../lib/weight-input';
+import { productLabel } from '../../lib/product-label';
 import { request } from '../../api/client';
 import { useDiscovery } from './use-discovery';
 
@@ -84,7 +85,7 @@ export function DiscoveryDrawer({
     >
       {current && (
         <p>
-          {current.productName} · {current.productCode}
+          {productLabel(current.productName, current.productCode)}
           <br />
           {t.packages} / {t.tonnes}：{current.actual?.packages} / {tonnes(current.actual?.weightGrams ?? 0)}
           <br />

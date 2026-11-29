@@ -291,3 +291,104 @@ test('P2-1 商品导入：CSV/XLSX 逐行报错，正确行提交', async () => 
     await dispose();
   }
 });
+
+test('P2-1 T2-3 导入表头与界面一致（商品分类/扎带颜色），旧别名兼容，未识别列拒绝', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    await web.post('/api/v1/master/categories').set('Origin', origin).send({ code: 'ACR', name: '腈纶' }).expect(200);
+    const upload = (fileName: string, text: string) =>
+      web
+        .post(`/api/v1/master/products/import?fileName=${fileName}`)
+        .set('Origin', origin)
+        .set('Content-Type', 'application/octet-stream')
+        .send(Buffer.from(text, 'utf8'));
+    // 界面文案：商品分类 / 扎带颜色。
+    const current = (
+      await upload('current.csv', '货主,品名,规格,商品分类,扎带颜色\n合成货主,表头甲,1.5dtex,腈纶,蓝').expect(200)
+    ).body.data;
+    assert.equal(current.created, 1);
+    const stored = (await db.get("SELECT category_code,strap_color FROM master_products WHERE name='表头甲'"))!;
+    assert.equal(stored.category_code, 'ACR');
+    assert.equal(stored.strap_color, '蓝');
+    // 旧模板的别名仍可识别，不因改名丢列。
+    const legacy = (
+      await upload('legacy.csv', '货主,品名,规格,分类,扣带颜色\n合成货主,表头乙,2dtex,腈纶,红').expect(200)
+    ).body.data;
+    assert.equal(legacy.created, 1);
+    const legacyStored = (await db.get("SELECT category_code,strap_color FROM master_products WHERE name='表头乙'"))!;
+    assert.equal(legacyStored.category_code, 'ACR');
+    assert.equal(legacyStored.strap_color, '红');
+    // 未识别的列不静默丢弃。
+    const rejected = await upload('unknown.csv', '货主,品名,规格,色号\n合成货主,表头丙,3dtex,白').expect(422);
+    assert.equal(rejected.body.code, 'PRODUCT_IMPORT_HEADER');
+    assert.match(String(rejected.body.message), /未识别/);
+    console.log('P2_1_T2_3_HEADERS', JSON.stringify({ current: current.created, legacy: legacy.created }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P2-1 T2-4 空外部编码归一为 NULL，同货主多条空编码不占用唯一键', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const make = (name: string, externalCode: string | null) =>
+      web
+        .post('/api/v1/master/products')
+        .set('Origin', origin)
+        .send({ ownerCode: 'DEMO-SUPPLIER', name, model: '1.5dtex * 38mm', externalCode });
+    const first = await make('空编码甲', '').expect(200);
+    assert.equal(first.body.data.externalCode, null);
+    const second = await make('空编码乙', '').expect(200);
+    assert.equal(second.body.data.externalCode, null);
+    assert.equal(
+      Number((await db.get('SELECT COUNT(*) AS n FROM master_products WHERE external_code IS NULL'))?.n),
+      3,
+    );
+    // 显式 null 与空串等价；改回空串也要落 NULL。
+    await web
+      .patch(`/api/v1/master/products/${first.body.data.code}`)
+      .set('Origin', origin)
+      .send({ externalCode: 'EXT-KEEP' })
+      .expect(200);
+    const cleared = await web
+      .patch(`/api/v1/master/products/${first.body.data.code}`)
+      .set('Origin', origin)
+      .send({ externalCode: '' })
+      .expect(200);
+    assert.equal(cleared.body.data.externalCode, null);
+    assert.equal(
+      Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE external_code=''"))?.n),
+      0,
+    );
+    console.log('P2_1_T2_4_EMPTY_EXTERNAL', JSON.stringify({ first: first.body.data.code, second: second.body.data.code }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P2-1 T2-6 商品列表按建档时间倒序，新建商品在第一页', async () => {
+  const { app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const names = ['排序甲', '排序乙', '排序丙'];
+    for (const name of names) {
+      await web
+        .post('/api/v1/master/products')
+        .set('Origin', origin)
+        .send({ ownerCode: 'DEMO-SUPPLIER', name, model: '2dtex' })
+        .expect(200);
+      // created_at 精度是毫秒；拉开 5ms 让「最新在前」可判定。
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const page = (await web.get('/api/v1/master/products?page=1&pageSize=20').expect(200)).body.data;
+    const listed = (page.items as { name: string }[]).map((item) => item.name);
+    // 最后建的在最前（同一时间戳时按 id 兜底，仍是稳定顺序）。
+    assert.deepEqual(listed.slice(0, 3).sort(), [...names].sort());
+    assert.equal(listed[0], '排序丙');
+    console.log('P2_1_T2_6_ORDER', JSON.stringify({ first: listed[0], total: page.total }));
+  } finally {
+    await dispose();
+  }
+});

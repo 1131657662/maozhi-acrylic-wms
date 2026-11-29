@@ -7,6 +7,7 @@ import { tonnes, type SourceJournalRow } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { JournalTypeTag } from '../../components/JournalTypeTag';
 import { formatTime } from '../../lib/format-time';
+import { productLabel } from '../../lib/product-label';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
 
 import { stockKeys } from './keys';
@@ -63,7 +64,7 @@ function JournalTable({ rows, loading }: { rows?: SourceJournalRow[]; loading: b
           { title: '类型', width: 180, render: (_, row) => <JournalTypeTag type={row.type} /> },
           { title: '仓库', dataIndex: 'warehouseCode' },
           { title: '货主', dataIndex: 'ownerName' },
-          { title: '商品', dataIndex: 'productCode' },
+          { title: '商品', render: (_, row) => productLabel(row.productName, row.productCode) || '—' },
           {
             title: '包数变化',
             render: (_, row) => <span data-testid="journal-row-packages">{row.packagesDelta}</span>,

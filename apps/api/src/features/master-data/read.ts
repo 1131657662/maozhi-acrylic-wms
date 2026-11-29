@@ -27,7 +27,10 @@ export async function listMasterItems(db: Database, input: MasterCatalog, query:
     table = catalogTable(catalog);
   return db.readSnapshot(async (tx) => {
     const total = Number((await tx.get(`SELECT COUNT(*) AS n FROM ${table} WHERE ${filter.sql}`, filter.values))?.n);
-    const rows = await tx.all(`SELECT * FROM ${table} WHERE ${filter.sql} ORDER BY code LIMIT ? OFFSET ?`, [
+    // T2-6：商品编码是内部 UUID，不能按 code 排序；按建档时间倒序（新建商品在第一页），
+    // 同一毫秒内用 code 兜底，保证分页稳定不重不漏。
+    const order = catalog === 'products' ? 'created_at DESC,code' : 'code';
+    const rows = await tx.all(`SELECT * FROM ${table} WHERE ${filter.sql} ORDER BY ${order} LIMIT ? OFFSET ?`, [
       ...filter.values,
       parsed.pageSize,
       (parsed.page - 1) * parsed.pageSize,

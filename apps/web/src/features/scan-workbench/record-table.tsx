@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Flex, Select, Table, Tag, Typography } from 'antd';
 import { tonnes, listTime, type Detail } from '@wms/contracts';
 import { text, sourceText, attributionText, COUNTING_TABLE_WIDTH } from './copy';
+import { isInternalProductCode } from '../../lib/product-label';
 
 export function CountingRecords({ order }: { order: Detail }) {
   const [source, setSource] = useState('all');
@@ -47,7 +48,9 @@ export function CountingRecords({ order }: { order: Detail }) {
             render: (_, f) => (
               <>
                 <div>{f.productName ?? text.unknown}</div>
-                <Typography.Text type="secondary">{f.productCode}</Typography.Text>
+                {isInternalProductCode(f.productCode) ? null : (
+                  <Typography.Text type="secondary">{f.productCode}</Typography.Text>
+                )}
               </>
             ),
           },

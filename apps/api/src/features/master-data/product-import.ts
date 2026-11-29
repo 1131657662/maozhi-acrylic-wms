@@ -12,16 +12,25 @@ export const PRODUCT_IMPORT_HEADERS = [
   '品名',
   '规格',
   '外部编码',
-  '分类',
+  '商品分类',
   '包装类型',
   '包装颜色',
-  '扣带颜色',
+  '扎带颜色',
   '单位',
   '备注',
 ] as const;
 export const PRODUCT_IMPORT_MAX_ROWS = 2000;
 export const PRODUCT_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
-const ALIASES: Record<string, string> = { 货主名称: '货主', 型号: '规格', 名称: '品名', 商品名称: '品名' };
+// 表头与界面文案一致（T2-3）：界面用「商品分类」「扎带颜色」，旧模板写「分类」「扣带颜色」仍可识别。
+const ALIASES: Record<string, string> = {
+  货主名称: '货主',
+  型号: '规格',
+  名称: '品名',
+  商品名称: '品名',
+  分类: '商品分类',
+  扣带颜色: '扎带颜色',
+};
+const KNOWN_HEADERS = new Set<string>(PRODUCT_IMPORT_HEADERS);
 
 interface ImportRow {
   row: number;
@@ -50,6 +59,14 @@ function toRows(matrix: string[][]): ImportRow[] {
   const [headerRow, ...body] = matrix;
   if (!headerRow || !headerRow.some(Boolean)) throw new AppError('PRODUCT_IMPORT_HEADER', '表格缺少表头', 422);
   const headers = headerRow.map(normalize);
+  // 不静默丢列：未识别的表头直接拒绝，让用户按字段清单改正后重试。
+  const unknown = headers.filter((header) => header && !KNOWN_HEADERS.has(header));
+  if (unknown.length)
+    throw new AppError(
+      'PRODUCT_IMPORT_HEADER',
+      `表头含未识别的列：${unknown.join('、')}；可用列：${PRODUCT_IMPORT_HEADERS.join('、')}`,
+      422,
+    );
   if (!headers.includes('品名') || !headers.includes('规格'))
     throw new AppError('PRODUCT_IMPORT_HEADER', '表头需包含「货主」「品名」「规格」等列', 422);
   return body
@@ -154,7 +171,7 @@ export async function importProducts(
       fail('规格为空');
       continue;
     }
-    const categoryName = cells['分类'] ?? '';
+    const categoryName = cells['商品分类'] ?? '';
     const categoryCode = categoryName ? categoriesByName.get(categoryName) : null;
     if (categoryName && !categoryCode) {
       fail('分类不存在或已停用');
@@ -172,7 +189,7 @@ export async function importProducts(
           categoryCode: categoryCode ?? null,
           packageType: cells['包装类型'] || null,
           packageColor: cells['包装颜色'] || null,
-          strapColor: cells['扣带颜色'] || null,
+          strapColor: cells['扎带颜色'] || null,
           unit: cells['单位'] || null,
           memo: cells['备注'] || null,
         },

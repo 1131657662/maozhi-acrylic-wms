@@ -4,6 +4,7 @@ import { Button } from 'antd';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
 import { stockPageCopy } from './stock-copy';
+import { isInternalProductCode } from '../../lib/product-label';
 
 const BALANCE_COLUMN_WIDTH = 180;
 
@@ -60,7 +61,14 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void): ProColum
       align: 'right',
       render: (_, row) => <AvailableStock quantity={row.available} />,
     },
-    { title: '商品编码', dataIndex: 'productCode', width: 180, sorter: true },
+    {
+      title: '商品编码',
+      dataIndex: 'productCode',
+      width: 180,
+      sorter: true,
+      // P2-1：新商品的编码是内部 UUID，只在历史人工编码时展示。
+      render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
+    },
     {
       title: stockPageCopy.aging,
       dataIndex: 'agingBuckets',

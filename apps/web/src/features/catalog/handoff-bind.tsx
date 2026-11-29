@@ -6,6 +6,7 @@ import { Alert, Button, Select, Space } from 'antd';
 import type { z } from 'zod';
 import { handoffRecordSchema } from '@wms/contracts';
 import { handoffKeys } from './handoff-keys';
+import { productLabel } from '../../lib/product-label';
 import { useHandoffCommand } from './use-handoff-command';
 
 export function HandoffBind({ id, records }: { id: string; records: z.infer<typeof handoffRecordSchema>[] }) {
@@ -55,7 +56,7 @@ export function HandoffBind({ id, records }: { id: string; records: z.infer<type
         placeholder="选择出库单中的商品"
         options={query.data?.lines.map((l) => ({
           value: l.id,
-          label: `${l.productCode} · ${l.productName} · ${l.plannedPackages} 包`,
+          label: `${productLabel(l.productName, l.productCode)} · ${l.plannedPackages} 包`,
         }))}
       />
       {query.error && (

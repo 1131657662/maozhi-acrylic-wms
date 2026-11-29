@@ -75,6 +75,17 @@ async function saveFields(
     await db.run(`UPDATE ${catalogTable(catalog)} SET ${assignments.join(',')} WHERE code=?`, [...values, code]);
   await refreshMasterSearchText(db, catalog, code);
 }
+/**
+ * P2-1 T2-4：空字符串的外部编码/单位归一为 NULL。
+ * 否则第二个商品的 external_code='' 会撞上 (owner_code, external_code) 唯一键被误判 422。
+ */
+function normalizeProductFields<T extends { externalCode?: string | null; unit?: string | null }>(input: T): T {
+  const next = { ...input };
+  if (next.externalCode === '') next.externalCode = null;
+  if (next.unit === '') next.unit = null;
+  return next;
+}
+
 export async function createMasterItem(
   db: Database,
   catalog: MasterCatalog,
@@ -83,7 +94,7 @@ export async function createMasterItem(
   key?: string,
 ) {
   catalog = canonicalCatalog(catalog);
-  input = masterCreateSchema(catalog).parse(input);
+  input = normalizeProductFields(masterCreateSchema(catalog).parse(input));
   validateMasterFields(catalog, input);
   const product = catalog === 'products';
   const ownerCode = product ? productOwnerCode(input) : undefined;
@@ -138,6 +149,7 @@ export async function updateMasterItem(
   actor: Actor,
 ) {
   catalog = canonicalCatalog(catalog);
+  input = normalizeProductFields(input);
   validateMasterFields(catalog, input);
   try {
     return await db.transaction(async (tx) => {

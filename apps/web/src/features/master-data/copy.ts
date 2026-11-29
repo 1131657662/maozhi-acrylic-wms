@@ -77,7 +77,8 @@ export const masterCopy = {
   specRequired: '请填写规格',
   importTitle: '导入商品',
   importPick: '选择表格文件',
-  importHint: '支持 .xlsx / .csv；表头需含「货主、品名、规格」，可带「外部编码、分类、包装类型、包装颜色、扣带颜色、单位、备注」。',
+  importHint:
+    '支持 .xlsx / .csv；表头需含「货主、品名、规格」，可带「外部编码、商品分类、包装类型、包装颜色、扎带颜色、单位、备注」；未识别的列会被拒绝，不静默丢弃。',
   importSubmit: '开始导入',
   importResult: '导入结果',
   importCreated: '成功',

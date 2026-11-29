@@ -97,7 +97,7 @@ export function ProductTable() {
   return (
     <div style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
       <Card>
-        <Toolbar>
+        <Toolbar wrap>
           <Input.Search
             aria-label={businessCopy.masterDataCatalogTable1}
             placeholder={t.search}
@@ -105,17 +105,20 @@ export function ProductTable() {
             style={{ width: 260 }}
             onSearch={(keyword) => patch({ keyword })}
           />
-          <OwnerSelect
-            value={query.owner}
-            placeholder={t.allOwners}
-            aria-label={t.owner}
-            onChange={(owner) => patch({ owner: owner.length ? owner : undefined })}
-          />
+          {/* OwnerSelect 是 width:100% 的多选控件，换行布局里给它一个稳定的弹性宽度。 */}
+          <div style={{ flex: '1 1 220px', minWidth: 200 }}>
+            <OwnerSelect
+              value={query.owner}
+              placeholder={t.allOwners}
+              aria-label={t.owner}
+              onChange={(owner) => patch({ owner: owner.length ? owner : undefined })}
+            />
+          </div>
           <Input.Search
             aria-label={t.externalCode}
             placeholder={t.externalCode}
             allowClear
-            style={{ width: 180 }}
+            style={{ width: 220 }}
             onSearch={(externalCode) => patch({ externalCode })}
           />
           <Select
