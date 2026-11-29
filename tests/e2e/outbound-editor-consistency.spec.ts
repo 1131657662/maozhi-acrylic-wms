@@ -22,6 +22,11 @@ async function checkLabels(page: Page) {
 async function captureWidths(page: Page, state: string) {
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    // An open AntD dropdown keeps its previous viewport coordinates for a frame after a resize;
+    // wait for the layout to settle so this measures the page, not a stale popup position.
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), { timeout: 1000 })
+      .toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     await page.screenshot({
       path: `.local/evidence/outbound-editor-consistency/${state}-${width}.png`,
