@@ -71,21 +71,25 @@
 - **flaky 台账**：首跑失败与重试通过必须登记 `docs/E2E_FLAKE_LEDGER.md`（首跑/重试/隔离/repeat5/证据）；仅重试通过不算通过，禁止用 retries 刷绿。
 - **登录预算**：E2E 非鉴权用例使用服务级会话，单轮 HTTP `/api/v1/auth/login` ≤6；identity 与 workbench AuthGate 保留登录链路覆盖。
 
-### 测试分层（2026-11-28 生效）
+### 测试预检分层 L0/L1/L2/L3（2026-11-30 生效）
 
-调整的只是**什么时候跑**，不删测试、不降覆盖；详见 `docs/DECISION_LOG.md`「测试分层与验证节奏（生效）」。
+调整的只是**什么时候跑、跑哪一部分**，不删测试、不降覆盖；详见 `docs/DECISION_LOG.md`「测试预检 L0/L1/L2/L3（生效）」。本表取代「测试分层与验证节奏（2026-11-28）」的时机表，旧表保留为历史。
 
-| 时机 | 跑什么 |
-|---|---|
-| 每次提交/修复 | 定向单测 + `npm run build` + 受影响的 E2E |
-| 合并 master 前 | 完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）**各一次**；硬门禁 |
-| 纯文档/文案批 | 旧词/链接/标题检查 + 构建；**不跑 E2E**，沿用上一轮完整证据并注明 HEAD |
-| 迁移相关 | 加 up/down 演练、owner 空值/指纹检查、聚合差核对 |
-| 夜间/发布前 | 完整单测 + 完整 E2E |
+| 层级 | 时机 | 跑什么 |
+|---|---|---|
+| L0 静态预检 | 每次改动后、提交前 | `npm run check:preflight`：typecheck + 文案静态扫描 + 设计 token + hover tooltip；不启动浏览器 |
+| L1 影响 E2E | 每次改动后、提交前 | `npm run test:e2e:impact -- --base=<ref>`：按 `tests/e2e/impact-map.json` 只跑受影响 spec；日常 `--base=HEAD`，批次收口 `--base=origin/master` |
+| L2 批次收口 | 每批收口 | `npm run build` + 定向 API/单测 + L1 受影响 E2E；**不跑完整 `npm run test`、不跑完整 E2E** |
+| L3 合并队列 | 合并 master 前 | 完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）**各一次**；硬门禁 |
+| 纯文档/文案批 | — | L0 + 构建；**不跑 E2E**，沿用上一轮完整证据并注明 HEAD |
+| 迁移相关 | L2 | 加 up/down 演练、owner 空值/指纹检查、聚合差核对 |
+| 夜间/发布前 | — | 完整单测 + 完整 E2E |
 
-- 同一批内不重复跑完整 E2E；验证后又改了产品代码，至少重跑受影响 E2E，再决定是否全量；
-- 全量失败先隔离复跑，失败项与本批无关时记录抖动，不盲目重跑整轮；
-- 文档-only 批只改 docs/.dsh 时按「纯文档」行执行，不得声称跑过 E2E。
+- **impact-map 无映射 fail closed**：`npm run test:e2e:impact` 遇到未映射路径会列出路径并 exit 1，不得改为跳过或退回 smoke；新增/改名 spec 或新增目录必须同步 `tests/e2e/impact-map.json`（单测校验全部 spec 均被映射）。
+- **L0 文案扫描**：只扫 `apps/web/src` 的 TS/TSX 字符串、模板片段与 JSX 文本（注释/标识符不参与），命中 `UX_STANDARDS` §11.6 禁用词即失败并给 `file:line`；`scripts/copy/allowlist.json` 只放已批准业务词（字段配置/自定义字段/待接入积木报表）与登记存量（legacy），新增豁免必须写明原因；文案清理批用 `npm run check:copy -- --strict` 把存量计入失败。
+- **L0 token 基线**：`scripts/design-tokens/allowlist.json` 的 `B0` 条目是 2026-11-30 登记的基线遗留（AF-WLS-5，非本批引入，待 UI token 批清理）；`B0` 只用于已核对的基线，不得用它给新增裸值开口子。
+- **L3 后代码有改则重跑**：L3 通过后又改了产品代码，至少按 impact-map 重跑受影响 E2E，再决定是否重新全量；同一批不重复跑完整 E2E。
+- 全量失败先隔离复跑，失败项与本批无关时记录抖动；文档-only 批不得声称跑过 E2E。
 
 ## 分支与提交纪律
 
@@ -99,6 +103,8 @@
 - 本机常驻预览：Web `http://127.0.0.1:5174/inbound`、API `http://127.0.0.1:4311/api/v1/health`。使用 `maozhi_dev_sample` 的独立本地克隆，不复制有效会话、不向源库造数或重置密码；常驻预览使用本机 `.local/fixed-preview.mts`，不启动直连开发库的 `npm run dev`。未经用户明确要求不关闭预览。换分支或改代码后重新构建并在原端口重启；每次报告页面与 API 地址、实际库名、登录账号及来源（演示账号／重置／克隆带入）、服务分支、HEAD 与工作区是否干净。验收登录用本机 `.local/demo-access.txt`，不回显密码、哈希或会话。
 - `npm run test`：API 与小程序测试。
 - `npm run build`：严格类型检查与 Web 构建。
+- `npm run check:preflight`：L0 静态预检 = typecheck + 文案静态扫描 + 设计 token + 裸 DOM title 检查（不启动浏览器）。
+- `npm run test:e2e:impact -- --base=<ref>`：L1 影响 E2E = `git diff --name-only` 路径 → `tests/e2e/impact-map.json` → 只跑匹配 spec；无映射 fail closed（列出路径并 exit 1）。
 - `npm run test:e2e`：主套件独立临时 MySQL、API 4313 + Web 5176；目录套件 4312/5175。不得复用预览的服务、数据库或登录会话。启动会新建并播种独立临时库，正常结束删除该库（异常终止可能残留 `maozhi_test_*`）。
 - `npm run miniapp:prepare`：准备小程序依赖发行资源。
 - `npm run openapi`：更新生成契约文档。
@@ -114,3 +120,4 @@
 修订记录：2026-11-27 按 `docs/MULTI_OWNER_SPEC.md` §18 C1/C3/C4/C5/C25/C26/C27/C30 修订红线，旧表述标「已废弃/被取代」并保留历史：①「入库只录包数和总吨数」由「按包/吨 或 按件重（逐件录人工重量）」两种计量模式取代（C1，不扫码与不用统一件重推算不变）；②「供应商」改称「货主」、界面零供应商、货主编码 `S` 为内部标识不展示（C3/C30）；③批次/等级纳入首版，序列号/件级仍不做（C4）；④小程序由纯只读改为「只对纸单提交发货选择」，不确认、不扣库存（C5）；⑤补充纸单/PDA 通道二选一互斥与「唯一实发=Web 逐行/逐桶录入」（C25/C26/C27）；见 `docs/DECISION_LOG.md`「多货主 P1 文档就绪与 032 交付口径（生效）」与 `docs/P1_1_OWNER_BASE_SPEC.md`。代码、接口、迁移与页面均未实现（最高仍 031，下一号 032 未启用），本修订只改文档。
 修订记录：2026-11-28 按用户确认登记「测试分层」到「验证与证据」：每次提交/修复 = 定向单测 + 构建 + 受影响 E2E；合并 master 前完整 test 与完整 E2E 各一次（硬门禁）；纯文档/文案批不跑 E2E、沿用上一轮证据并注明 HEAD；迁移相关加 up/down 演练、owner 空值/指纹与聚合差核对；夜间/发布前全量。只调整「什么时候跑」，不删测试、不降覆盖。见 `docs/DECISION_LOG.md`「测试分层与验证节奏（生效）」；本修订只改文档。
 修订记录：2026-11-30 按 E2E P0 止血批复核结果登记「证据留存、flaky 台账、登录预算」到「验证与证据」：完整 E2E 失败必须带 trace/error-context/API 日志（`.local/e2e-artifacts/`，不进 Git）；首跑失败/重试通过必须登记 `docs/E2E_FLAKE_LEDGER.md`（首跑/重试/隔离/repeat5），仅重试通过不算通过；非鉴权 E2E 用服务级会话，单轮 HTTP 登录 ≤6。跑测时机与「硬门禁 = 完整 test + 完整 E2E 各一次」不变。见 `docs/DECISION_LOG.md`「E2E 稳定性 P0 止血与证据/台账门槛（生效）」与 `docs/E2E_P0_ACCEPTANCE.md`；本修订只改文档口径。
+修订记录：2026-11-30 按用户「测试预检 L0/L1/L2 落地、最终 L3 只做合并门禁」要求登记「测试预检分层 L0/L1/L2/L3」到「验证与证据」：L0 = `check:preflight`（typecheck + 文案扫描 + 设计 token + hover tooltip，不启浏览器）；L1 = `test:e2e:impact`（impact-map 只跑受影响 spec，无映射 fail closed）；L2 = 批次收口 build + 定向 API/单测 + 受影响 E2E（不跑完整 test/E2E）；L3 = 合并前完整 test + 完整 E2E 各一次（L3 后改代码重跑受影响 E2E）；纯文档/迁移/夜间口径继承。取代「测试分层与验证节奏（2026-11-28）」的时机表，历史保留。见 `docs/DECISION_LOG.md`「测试预检 L0/L1/L2/L3（生效）」；本修订只改文档与测试脚本。

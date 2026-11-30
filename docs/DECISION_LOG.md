@@ -1,8 +1,25 @@
 # 决策台账（DECISION_LOG）
 
+## 测试预检 L0/L1/L2/L3（生效，2026-11-30 登记）
+
+2026-11-30 按用户「测试预检 L0/L1/L2 落地、最终 L3 只做合并门禁」要求，在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）落地 L0 文案静态扫描（`1d30587`）、L1 impact-map 与 fail-closed 选择（`46b236c`），并登记本条跑测时机口径。**只改测试基础设施/脚本/文档，不改产品代码、接口、契约、迁移、库存链路；未合并 master，合并与推送仍须用户确认。** 本条取代「测试分层与验证节奏（用户 2026-11-28 确认）」的时机表（旧表保留并标已废弃）；「E2E 稳定性 P0 止血与证据/台账门槛（生效）」继续有效，失败证据、flaky 台账与登录预算不变。
+
+| # | 决定（2026-11-30 生效） | 落点 |
+|---|---|---|
+| PRE-0 | **日常 = L0 + L1**：每次改动/提交前先跑 `npm run check:preflight`（typecheck + `check:copy` + `check:design-tokens` + `check:hover-tooltip`，不启动浏览器），再跑 `npm run test:e2e:impact -- --base=<ref>` 只跑受影响 E2E。日常修复不再默认跑完整 `npm run test` 与完整 E2E。 | `package.json`、`scripts/check-copy.ts`、`scripts/copy/*`、`scripts/e2e-impact.ts`、`scripts/e2e-impact/*` |
+| PRE-1 | **L0 文案静态扫描**：扫 `apps/web/src` 的 TS/TSX 字符串、模板片段与 JSX 文本，注释与标识符不参与；命中 `UX_STANDARDS` §11.6 的 15 个禁用词输出 `file:line [词]「文案」` 并 exit 1。`scripts/copy/allowlist.json` 分业务短语（字段配置/自定义字段/待接入积木报表，P2-3 与 UX §11.6 已批准）、文件级 business（P2-3 字段配置页词汇）与 legacy 存量（报表口径、备份恢复/粘贴核对校验）；未命中的条目输出「待清理白名单」，`npm run check:copy -- --strict` 供文案清理批把存量计为失败。 | `scripts/copy/allowlist.json`、`docs/UX_STANDARDS.md` §11.6 |
+| PRE-2 | **L0 token 基线**：`check:design-tokens` 在本批前有 8 条未登记基线条目（`app-header/style.css` 5 条、`sidebar-menu/style.css` 3 条；AF-WLS-5 记录、相对 master 无 diff、非本批引入）。为使 L0 可用，按工具既有 allowlist 机制登记为 `batch: "B0"`（基线遗留，非清理批，待 UI token 批迁移后删除）；`B0` 只用于已核对的基线，**不得用于新增裸值**。登记后 `check:design-tokens` 现有 18、新增 0、exit 0。 | `scripts/design-tokens/allowlist.json`、`docs/AUDIT_FINDINGS.md` AF-WLS-5 |
+| PRE-3 | **L1 impact-map 与 fail closed**：`tests/e2e/impact-map.json` 路径前缀→spec，最长前缀命中；覆盖全部 119 个 spec，`master-data/custom-fields` 子目录只跑 `custom-fields.spec.ts`，inbound/outbound 各自 spec，契约/迁移/根配置/E2E 服务器与夹具脚本映射 `all`，docs/.dsh/工具脚本/小程序/PDA/单测目录显式跳过。未映射路径**列出并 exit 1**，不跑 smoke；spec 改动只跑自身、helper/夹具跑全部；主套件与目录套件分别用对应 config 串行运行。`--dry-run`/`--paths` 只用于排障与验证。 | `tests/e2e/impact-map.json`、`scripts/e2e-impact.ts`、`scripts/e2e-impact/map.ts` |
+| PRE-4 | **L2 批次收口**：`npm run build` + 定向 API/单测 + L1 受影响 E2E；**不跑完整 `npm run test`（737 项）与完整 E2E**。纯文档/文案批按既有口径 L0 + 构建、不跑 E2E、沿用上一轮完整证据并注明 HEAD；迁移相关加 up/down 演练、owner 空值/指纹与聚合差核对。 | `AGENTS.md`「验证与证据」 |
+| PRE-5 | **L3 合并队列**：合并 master 前完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）**各一次**，硬门禁；失败证据/flaky 台账/登录预算按「E2E 稳定性 P0 止血」条执行。**L3 通过后又改产品代码 → 按 impact-map 重跑受影响 E2E，再决定是否重新全量**；同一批不重复跑完整 E2E。 | `AGENTS.md`「验证与证据」「分支与提交纪律」 |
+
+规则：①本分层只调整「什么时候跑、跑哪一部分」，不删测试、不降覆盖；②impact-map 无映射不得静默跳过、不得退回 smoke，新增/改名 spec 或新增目录须同步映射（单测校验全部 spec 均被映射）；③文案 allowlist 与 token `B0` 均为已登记既有项，新增豁免须写明原因并登记本台账；④L3 后代码有改必须重跑受影响 E2E，不得用旧的完整证据声称通过；⑤本批未合并 master；此后若再改此口径须另开分支并重新登记。
+
+证据：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15、存量 12；`check:design-tokens` 现有 18、新增 0、待清理 0；`check:hover-tooltip` 0）；L1 单测 12/12，`npm run test:e2e:impact -- --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s）；L2/L3 为口径登记，本批未跑完整 L3 全量。
+
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
-2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；**不推翻**「测试分层与验证节奏（生效，2026-11-28）」——后者仍只规定「什么时候跑」，本条补充「跑时必须带什么证据、如何判定通过」。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**
+2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；跑测时机自 2026-11-30 起由「测试预检 L0/L1/L2/L3（生效）」取代，本条补充「跑时必须带什么证据、如何判定通过」，继续有效。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**
 
 | # | 决定（2026-11-30 生效，执行口径） | 落点 |
 |---|---|---|
@@ -114,7 +131,9 @@
 
 **范围与冻结**：本条只改文档，不改代码/契约/迁移/数据库/页面，不合并 master；`npm run test` / `npm run build` / E2E 的既有结果不因本文档批改变。P2 页面规格见 [P2_SPEC.md](P2_SPEC.md)；P2 验收与不做项在该文 §4/§5。D7/D8 的打印页面与交互细节由 `PRINT_SPEC` 与打印配置页规格承载（仅引用本节业务规则，不重复定义）。
 
-## 测试分层与验证节奏（生效，用户 2026-11-28 确认）
+## 测试分层与验证节奏（已废弃，2026-11-30 被「测试预检 L0/L1/L2/L3」取代）
+
+> **已废弃（2026-11-30）**：跑测时机由「测试预检 L0/L1/L2/L3（生效）」取代；下表与规则保留为历史，不再作为跑测依据。
 
 2026-11-28 用户确认按改动类型分层跑测试（来源 `.local/test-strategy.md`），**调整的只是「什么时候跑」，不删测试、不降覆盖**。本策略自下一批起执行；P1-3 t4 已跑过的完整套件结果继续作为该批证据。落点：`AGENTS.md`「验证与证据」「开发命令」。
 

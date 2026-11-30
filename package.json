@@ -19,6 +19,7 @@
     "check:hover-tooltip": "node scripts/check-hover-tooltip.mjs",
     "check:design-tokens": "tsx scripts/check-design-tokens.ts",
     "check:copy": "tsx scripts/check-copy.ts",
+    "check:preflight": "npm run typecheck && npm run check:copy && npm run check:design-tokens && npm run check:hover-tooltip",
     "test:design-tokens": "tsx --test scripts/design-tokens/*.test.ts",
     "test:e2e": "playwright test && playwright test -c playwright.catalog.config.ts",
     "test:e2e:impact": "tsx scripts/e2e-impact.ts",

@@ -68,5 +68,61 @@
     "value": "7px",
     "reason": "保留品牌标记现有圆角",
     "batch": "B6j-2"
+  },
+  {
+    "file": "apps/web/src/components/app-header/style.css",
+    "kind": "color",
+    "value": "#d8e0e5",
+    "reason": "基线遗留：ProLayout 壳批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/app-header/style.css",
+    "kind": "color",
+    "value": "#202c36",
+    "reason": "基线遗留：ProLayout 壳批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/app-header/style.css",
+    "kind": "color",
+    "value": "#52616d",
+    "reason": "基线遗留：ProLayout 壳批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/app-header/style.css",
+    "kind": "padding",
+    "value": "var(--wms-space-4, 4px)",
+    "reason": "基线遗留：ProLayout 壳批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/app-header/style.css",
+    "kind": "color",
+    "value": "#52616d",
+    "reason": "基线遗留：ProLayout 壳批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/sidebar-menu/style.css",
+    "kind": "padding",
+    "value": "4px",
+    "reason": "基线遗留：侧栏 IA 批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/sidebar-menu/style.css",
+    "kind": "padding",
+    "value": "0 4px",
+    "reason": "基线遗留：侧栏 IA 批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
+  },
+  {
+    "file": "apps/web/src/components/sidebar-menu/style.css",
+    "kind": "radius",
+    "value": "8px",
+    "reason": "基线遗留：侧栏 IA 批引入时未登记（AF-WLS-5），相对 master 无 diff，非本批新增；待 UI token 批迁移后删除",
+    "batch": "B0"
   }
 ]
