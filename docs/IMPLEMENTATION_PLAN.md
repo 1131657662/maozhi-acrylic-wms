@@ -1,5 +1,12 @@
 # 四端重建 / 第一里程碑
 
+## 测试预检 L0/L1/L2/L3（2026-11-30 收口；未合并 master）
+
+- 分支 `codex/test-preflight`（起点 `master@2ad1eb2`），提交 `1d30587`（L0 文案静态扫描 + allowlist）→ `46b236c`（L1 impact-map + fail closed）→ `cef7ac3`（L2/L3 口径 + `check:preflight` + design-tokens B0 基线）→ `b8609fd`（t5 收口文档）→ `8b5436c`（t6 impact-map 未跟踪/删除/`scripts` 漏判修复，t7 复核 pass）。
+- 范围：只改测试基础设施/脚本/文档，不改产品代码、接口、契约、迁移、库存链路。L0 = `npm run check:preflight`（typecheck + 文案静态扫描 + design-tokens + 裸 DOM title，不启浏览器）；L1 = `npm run test:e2e:impact -- --base=<ref>`（`tests/e2e/impact-map.json` 路径前缀→spec；119 spec/103 前缀；变更集含删除与未跟踪文件；无映射 fail closed；`scripts/` 不再整体 skip）；L2 = 批次收口 build + 定向单测 + 受影响 E2E（不跑完整 test/E2E）；L3 = 合并前完整 `npm run test` + 完整 `npm run test:e2e` 各一次。`AGENTS.md`「验证与证据」与 `DECISION_LOG`「测试预检 L0/L1/L2/L3（生效）」已更新，旧「测试分层与验证节奏」标已废弃保留历史。
+- 验证（最终字节 `8b5436c`；t5/t6/t7）：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15/存量 12；`check:design-tokens` 现有 18/新增 0（B0 8 条基线）；`check:hover-tooltip` 0）；e2e-impact 单测 18/18、全部脚本 108/108；`test:e2e:impact --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s，临时库已回收）；未跟踪 inbound 新文件→13 spec、未跟踪未知→exit 1、删除产品文件→`business-date.spec.ts`、删除 spec→exit 1、`--base=origin/master` 25 路径全映射（119 spec）；`npm run typecheck`、`npm run build`、`git diff --check` 均 exit 0。t4（@`cef7ac3`）与 t7（@`8b5436c`）只读复核均 **pass**；AF-TP-1/2 已关闭。
+- **未合并 master、未跑完整 L3（完整 test + 完整 E2E）**；合并与推送仍须用户确认。验收记录见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)；观察与后续见 `AUDIT_FINDINGS` AF-TP-1…AF-TP-4。
+
 ## Web 加载态小批（已合并 master；merge `89cb29e`；2026-11-30）
 
 - **已按用户授权以 `--no-ff` 合并 master**：merge `89cb29e`（parents `62faf3a` + `3d35c62`），代码 HEAD `5c6fff4`、收口 `3d35c62`；origin/master 同步 `89cb29e`；合并后收尾在 `codex/loading-closeout`（仅 docs/.dsh）。合并前分支 `codex/loading-rebase-w1`（基线 `master@62faf3a`）；原分支保留为备份 `codex/web-loading-states-pre-p0`（`84b6cb8`）。
