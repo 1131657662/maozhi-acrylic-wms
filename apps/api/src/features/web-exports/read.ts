@@ -22,6 +22,7 @@ import { reportReader } from '../reports/read.ts';
 import { derivedReportReader } from '../reports/derived-read.ts';
 import { reportExportReplay } from './report-replay.ts';
 import { reportKindSchema } from '@wms/contracts';
+import { takeCustomFieldFilters, type CustomFieldFilter } from '../custom-fields/filter.ts';
 
 export interface ExportPage extends Partial<ReportView> {
   nextCursor?: ExportCursor;
@@ -58,21 +59,24 @@ export function exportReader(
   }
 }
 function listExportReader(kind: Exclude<ExportKind, `report-${string}`>, input: Record<string, string>) {
+  // P2-5：导出必须与列表当前筛选一致，`cf.<fieldKey>=值` 同样参与范围判定。
+  const { query, filters } = takeCustomFieldFilters(input);
   switch (kind) {
     case 'inbound':
-      return keysetReader(webInboundQuerySchema.parse(input), listWebInbound);
+      return keysetReader(webInboundQuerySchema.parse(query), listWebInbound, filters);
     case 'outbound':
-      return keysetReader(webOutboundQuerySchema.parse(input), listWebOutbound);
+      return keysetReader(webOutboundQuerySchema.parse(query), listWebOutbound, filters);
     case 'stock':
-      return keysetReader(webStockQuerySchema.parse(input), listWebStock);
+      return keysetReader(webStockQuerySchema.parse(query), listWebStock);
     case 'audit':
-      return keysetReader(webAuditQuerySchema.parse(input), listWebAudit);
+      return keysetReader(webAuditQuerySchema.parse(query), listWebAudit);
   }
 }
 
 function keysetReader<Q extends { page: number; pageSize: number }>(
   query: Q,
   read: (db: Database, query: ListReadQuery<Q>) => Promise<ExportPage>,
+  filters?: CustomFieldFilter[],
 ) {
   return async (db: Database, batch?: ExportBatch): Promise<ExportPage> => {
     let nextCursor: ExportCursor | undefined;
@@ -81,6 +85,7 @@ function keysetReader<Q extends { page: number; pageSize: number }>(
       page: batch ? 1 : query.page,
       pageSize: batch?.size ?? query.pageSize,
       exportSnapshot: batch?.snapshot,
+      ...(filters?.length ? { customFieldFilters: filters } : {}),
       exportKeyset: {
         after: batch?.after,
         accept: (cursor) => {

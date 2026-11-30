@@ -7,6 +7,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { readBatch } from './read.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
+import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 export { listBatches, readBatch } from './read.ts';
 
 /** 批次必须挂在存在、启用且货主一致的商品上（035 复合外键在库层再兜一层）。 */
@@ -78,6 +79,8 @@ export async function createBatch(db: Database, input: unknown, actor: Actor, ke
         ],
       );
       const after = await readBatch(tx, id);
+      // P2-5：字段值与搜索索引同一事务。
+      await syncCustomFieldIndex(tx, 'batch', id, customFields);
       await audit(tx, actor, { action: 'product-batch.create', targetId: id, before: null, after });
       if (key) await saveCommand(tx, 'product-batch.create', key, data, actor, after);
       return after;
@@ -118,6 +121,7 @@ export async function updateBatch(db: Database, id: string, input: unknown, acto
         [batchNo, productionDate, originPlace, Number(active), memo, customFieldsJson(customFields), id],
       );
       const after = await readBatch(tx, id);
+      await syncCustomFieldIndex(tx, 'batch', id, customFields);
       await audit(tx, actor, { action: 'product-batch.update', targetId: id, before, after });
       return after;
     });

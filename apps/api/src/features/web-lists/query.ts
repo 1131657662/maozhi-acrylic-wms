@@ -2,6 +2,7 @@ import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { hash } from '../../shared/hash.ts';
 import { readKeysetPage, type KeysetRead, type KeysetSource } from '../web-exports/keyset.ts';
+import type { CustomFieldFilter } from '../custom-fields/filter.ts';
 
 export interface Predicate {
   sql: string;
@@ -24,6 +25,8 @@ export type ListReadQuery<Q> = Omit<Q, 'pageSize'> & {
   exportSnapshot?: ExportSnapshot;
   exportKeyset?: KeysetRead;
   reuseSummary?: boolean;
+  /** P2-5：`cf.<fieldKey>` 摘出来的自定义字段筛选（由 custom-fields/filter.ts 校验并转 SQL）。 */
+  customFieldFilters?: CustomFieldFilter[];
 };
 export function contains(value: string): string {
   return `%${value.replace(/[!%_]/g, '!$&')}%`;

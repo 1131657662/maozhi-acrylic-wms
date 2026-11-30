@@ -9,6 +9,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
+import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
@@ -55,6 +56,8 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
         ],
       );
       await addLines(tx, id, payload, products);
+      // P2-5：字段值与搜索索引同一事务；可搜索字段写索引，其余字段只有 JSON 值。
+      await syncCustomFieldIndex(tx, 'inbound_header', id, headerFields);
       if (vehicle) await recordInboundVehicleUse(tx, vehicle.id, id);
       await captureInboundSnapshots(tx, id, payload);
       const after = await getInbound(tx, id);
@@ -94,10 +97,11 @@ async function addLines(
     await requireInventoryProduct(db, product.code);
     const weight = gramsToDecimal(line.weightGrams);
     const customFields = await resolveCustomFieldValues(db, 'inbound_line', line.customFields);
+    const lineId = `${id}-${String(index + 1).padStart(2, '0')}`;
     await db.run(
       'INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,memo,custom_fields) VALUES(?,?,?,?,?,?,?)',
       [
-        `${id}-${String(index + 1).padStart(2, '0')}`,
+        lineId,
         id,
         product.code,
         line.packages,
@@ -106,6 +110,7 @@ async function addLines(
         customFieldsJson(customFields),
       ],
     );
+    await syncCustomFieldIndex(db, 'inbound_line', lineId, customFields);
   }
 }
 function duplicate(error: unknown): boolean {

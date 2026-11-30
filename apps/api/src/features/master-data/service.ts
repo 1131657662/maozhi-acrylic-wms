@@ -13,6 +13,7 @@ import { insertGeneratedMaster } from './code-allocation.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { refreshMasterSearchText } from './search-text-write.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
+import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 export { listMasterItems, readMasterItem } from './read.ts';
 
 interface ProductIdentity {
@@ -111,6 +112,10 @@ async function saveCustomFields(
   if (!force && input.customFields === undefined) return;
   const value = await resolveCustomFieldValues(db, objectType, input.customFields, previous);
   await db.run(`UPDATE ${catalogTable(catalog)} SET custom_fields=? WHERE code=?`, [customFieldsJson(value), code]);
+  // P2-5：字段值与搜索索引同一事务。商品用内部 UUID 作 object_id，货主没有 UUID 身份用 code。
+  const objectId =
+    objectType === 'product' ? String((await db.get('SELECT id FROM master_products WHERE code=?', [code]))?.id ?? code) : code;
+  await syncCustomFieldIndex(db, objectType, objectId, value);
 }
 
 export async function createMasterItem(

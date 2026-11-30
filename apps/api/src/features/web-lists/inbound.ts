@@ -15,6 +15,8 @@ import {
 import { inboundMatchedTotals } from './inbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
+import { resolveCustomFieldFilters } from '../custom-fields/filter.ts';
+import type { CustomFieldPredicate } from '../custom-fields/filter.ts';
 
 const fields = `r.id,r.receipt_no AS receiptNo,r.status,r.posting_state AS postingState,
   r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
@@ -36,7 +38,11 @@ const sortColumns = {
   weightGrams:
     '(SELECT COALESCE(SUM(sl.weight_tonnes),0) FROM inbound_lines sl WHERE sl.receipt_id=r.id AND sl.source_del_flag=0)',
 };
-export function inboundPredicate(query: Omit<WebInboundQuery, 'pageSize'> & { pageSize: number }, owners: OwnerScope) {
+export function inboundPredicate(
+  query: Omit<WebInboundQuery, 'pageSize'> & { pageSize: number },
+  owners: OwnerScope,
+  customPredicates: CustomFieldPredicate[] = [],
+) {
   const parts = {
     sql: `FROM inbound_receipts r
     LEFT JOIN master_warehouses w ON w.code=r.warehouse_code WHERE r.source_del_flag=0`,
@@ -82,6 +88,11 @@ export function inboundPredicate(query: Omit<WebInboundQuery, 'pageSize'> & { pa
         WHERE ml.receipt_id=r.id AND ml.source_del_flag=0 AND ml.product_code IN (${placeholders}))`;
       parts.values.push(...query.productCodes);
     }
+  }
+  // P2-5：自定义字段筛选与既有条件同一 WHERE 组合（EXISTS + 参数绑定）。
+  for (const predicate of customPredicates) {
+    parts.sql += ` AND ${predicate.sql}`;
+    parts.values.push(...predicate.values);
   }
   return parts;
 }
@@ -150,7 +161,13 @@ async function matchedLineMap(db: Database, ids: string[], productCodes?: string
 export async function listWebInbound(db: Database, query: ListReadQuery<WebInboundQuery>) {
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
-    const predicate = inboundPredicate(query, owners);
+    const customPredicates = await resolveCustomFieldFilters(
+      tx,
+      'inbound_header',
+      query.customFieldFilters,
+      'r.id',
+    );
+    const predicate = inboundPredicate(query, owners, customPredicates);
     const cache =
       query.reuseSummary && query.productCodes?.length ? await reverseSummaryCache(tx, predicate) : undefined;
     const cachedTotals = cache?.get();
@@ -159,7 +176,9 @@ export async function listWebInbound(db: Database, query: ListReadQuery<WebInbou
         (await inboundMatchedTotals(
           tx,
           query,
-          query.productMode === 'all' ? predicate : inboundPredicate({ ...query, productCodes: undefined }, owners),
+          query.productMode === 'all'
+            ? predicate
+            : inboundPredicate({ ...query, productCodes: undefined }, owners, customPredicates),
         )))
       : undefined;
     if (!cachedTotals && matchedTotals) cache?.put(matchedTotals);

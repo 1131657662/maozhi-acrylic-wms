@@ -80,6 +80,8 @@
 | PATCH | /api/v1/master/batches/{id} | web | 修改批次批号/生产日期/产地/备注/启停；货主与商品不可改，停用不删除历史 |
 | GET | /api/v1/master/custom-fields | web | 自定义字段定义列表：按 7 类对象/数据类型/状态/标签或字段键筛选；默认按对象类型与排序 |
 | GET | /api/v1/master/custom-fields/export | web | 导出字段清单 CSV：与列表筛选一致，中文表头/标签，不含内部 UUID/字段键 |
+| GET | /api/v1/master/custom-fields/index-status | web | 可搜索字段与索引回填状态：回填中/失败的字段不参与筛选，带进度与失败原因 |
+| POST | /api/v1/master/custom-fields/{id}/backfill | web | 重试索引回填：字段必须仍可搜索；正在回填时 409，完成后返回任务状态 |
 | GET | /api/v1/master/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
 | POST | /api/v1/master/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
@@ -108,6 +110,8 @@
 | PATCH | /api/v1/master-data/batches/{id} | web | 修改批次批号/生产日期/产地/备注/启停；货主与商品不可改，停用不删除历史 |
 | GET | /api/v1/master-data/custom-fields | web | 自定义字段定义列表：按 7 类对象/数据类型/状态/标签或字段键筛选；默认按对象类型与排序 |
 | GET | /api/v1/master-data/custom-fields/export | web | 导出字段清单 CSV：与列表筛选一致，中文表头/标签，不含内部 UUID/字段键 |
+| GET | /api/v1/master-data/custom-fields/index-status | web | 可搜索字段与索引回填状态：回填中/失败的字段不参与筛选，带进度与失败原因 |
+| POST | /api/v1/master-data/custom-fields/{id}/backfill | web | 重试索引回填：字段必须仍可搜索；正在回填时 409，完成后返回任务状态 |
 | GET | /api/v1/master-data/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
 | POST | /api/v1/master-data/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master-data/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |

@@ -2,7 +2,11 @@ import {
   customFieldItemSchema,
   customFieldListQuerySchema,
   customFieldPageSchema,
+  customFieldIndexStateSchema,
+  customFieldIndexStatusQuerySchema,
+  customFieldSearchFieldSchema,
   type CustomFieldDataType,
+  type CustomFieldIndexState,
   type CustomFieldItem,
   type CustomFieldListQuery,
   type CustomFieldObjectType,
@@ -108,6 +112,50 @@ export async function readCustomField(db: Database, id: string) {
   const row = await db.get(`${customFieldSelect} WHERE id=?`, [id]);
   if (!row) throw new AppError('CUSTOM_FIELD_NOT_FOUND', '自定义字段不存在', 404);
   return customFieldItem(row);
+}
+
+/**
+ * 可搜索字段 + 索引回填状态（P2-5）：Web 筛选抽屉据此决定哪些字段可筛选、哪些置灰并显示进度。
+ * 一次返回全部字段（字段定义数量小），不做分页；`indexState=pending` 表示从未回填。
+ */
+export async function listCustomFieldIndexStatus(db: Database, input: unknown) {
+  const query = customFieldIndexStatusQuerySchema.parse(input);
+  const clauses: string[] = ['1=1'];
+  if (query.objectType) clauses.push('d.object_type=?');
+  if (query.onlySearchable === 'true') clauses.push('d.searchable=1');
+  const fieldOrder = `FIELD(d.object_type,${objectTypeOrder.map(() => '?').join(',')})`;
+  const rows = await db.all(
+    `SELECT d.*,j.status AS job_status,j.total AS job_total,j.processed AS job_processed,j.error AS job_error,
+      j.updated_at AS job_updated_at
+    FROM custom_field_defs d
+    LEFT JOIN custom_field_index_jobs j ON j.object_type=d.object_type AND j.field_key=d.field_key
+    WHERE ${clauses.join(' AND ')}
+    ORDER BY ${fieldOrder},d.sort_order,d.label,d.id`,
+    [...(query.objectType ? [query.objectType] : []), ...objectTypeOrder],
+  );
+  return rows.map((row) => {
+    const item = customFieldItem(row);
+    const state: CustomFieldIndexState = row.job_status
+      ? customFieldIndexStateSchema.parse(row.job_status)
+      : 'pending';
+    return customFieldSearchFieldSchema.parse({
+      id: item.id,
+      objectType: item.objectType,
+      fieldKey: item.fieldKey,
+      label: item.label,
+      dataType: item.dataType,
+      unit: item.unit,
+      decimalPlaces: item.decimalPlaces,
+      options: item.options,
+      active: item.active,
+      searchable: item.searchable,
+      indexState: state,
+      total: Number(row.job_total ?? 0),
+      processed: Number(row.job_processed ?? 0),
+      error: row.job_error === null || row.job_error === undefined ? null : String(row.job_error),
+      updatedAt: isoDate(row.job_updated_at ?? row.updated_at),
+    });
+  });
 }
 
 export type CustomFieldDefinition = Omit<CustomFieldItem, 'id' | 'updatedAt'>;

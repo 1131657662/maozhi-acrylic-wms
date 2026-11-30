@@ -86,6 +86,7 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
       `SELECT ${TABLES.map((table) => `(SELECT COUNT(*) FROM ${table} WHERE custom_fields IS NOT NULL)`).join(' + ')} AS n`,
     );
     assert.equal(Number(empty?.n), 0);
+    // 038（P2-5）建索引与回填表；037 只加值列，值列结构/默认值已在上面的 columns 检查覆盖。
     assert.equal(
       Number(
         (
@@ -93,13 +94,15 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
           WHERE table_schema=DATABASE() AND table_name='custom_field_index'`)
         )?.n,
       ),
-      0,
+      1,
     );
     // 值一旦存在，down 必须拒绝，不能随迁移静默删除历史值。
     const order = await db.get('SELECT id FROM outbound_orders ORDER BY id LIMIT 1');
     await db.run("UPDATE outbound_orders SET custom_fields=JSON_OBJECT('plan_date','2026-12-01') WHERE id=?", [
       String(order!.id),
     ]);
+    // 第一次 down 回退 038（索引/回填表为空，可安全删除），第二次 down 才轮到 037 的值列守卫。
+    await migrateDown(db);
     await assert.rejects(migrateDown(db), /自定义字段已有值/);
     await db.run('UPDATE outbound_orders SET custom_fields=NULL WHERE id=?', [String(order!.id)]);
     await migrateDown(db);

@@ -1,11 +1,16 @@
 import type { MasterCatalog, MasterListQuery } from '@wms/contracts';
 import { hasSearchText, normalizeSearchText } from './search-text.ts';
+import type { CustomFieldPredicate } from '../custom-fields/filter.ts';
 
 export function likePattern(value: string): string {
   return `%${value.replace(/[!%_]/g, '!$&')}%`;
 }
 
-export function masterListPredicate(catalog: MasterCatalog, query: MasterListQuery) {
+export function masterListPredicate(
+  catalog: MasterCatalog,
+  query: MasterListQuery,
+  customPredicates: CustomFieldPredicate[] = [],
+) {
   const clauses = ['source_del_flag=0'];
   const values: string[] = [];
   const searchCatalog = catalog === 'suppliers' ? 'owners' : catalog;
@@ -49,5 +54,10 @@ export function masterListPredicate(catalog: MasterCatalog, query: MasterListQue
     values.push(likePattern(keyword), likePattern(keyword));
   }
   if (query.status !== 'all') clauses.push(`active=${query.status === 'active' ? 1 : 0}`);
+  // P2-5：自定义字段筛选与既有条件同一 WHERE（EXISTS + 参数绑定）。
+  for (const predicate of customPredicates) {
+    clauses.push(predicate.sql);
+    values.push(...predicate.values as string[]);
+  }
   return { sql: clauses.join(' AND '), values };
 }
