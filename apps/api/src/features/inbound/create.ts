@@ -8,6 +8,7 @@ import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
+import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
@@ -31,9 +32,11 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
       const createdAt = sqlDate(new Date().toISOString());
       const receiptNo = await allocateNumber(tx, 'inbound', payload.receiptNo, date.businessDate.replaceAll('-', ''));
       const vehicle = payload.vehicleNo ? await resolveDocumentVehicle(tx, payload.vehicleNo, actor) : null;
+      // 自定义字段（P2-4）：按定义校验后才落库；必填缺失/未知键在此 422，事务内不写任何行。
+      const headerFields = await resolveCustomFieldValues(tx, 'inbound_header', payload.customFields);
       await tx.run(
-        `INSERT INTO inbound_receipts(id,receipt_no,owner_code,warehouse_code,bill_type,container_no,memo,created_by,created_at,business_date,vehicle_id,vehicle_no,delivery_no,status,posting_state)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','pending')`,
+        `INSERT INTO inbound_receipts(id,receipt_no,owner_code,warehouse_code,bill_type,container_no,memo,created_by,created_at,business_date,vehicle_id,vehicle_no,delivery_no,status,posting_state,custom_fields)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','pending',?)`,
         [
           id,
           receiptNo,
@@ -48,6 +51,7 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
           vehicle?.id ?? null,
           vehicle?.plate ?? null,
           payload.deliveryNo || null,
+          customFieldsJson(headerFields),
         ],
       );
       await addLines(tx, id, payload, products);
@@ -89,9 +93,18 @@ async function addLines(
     const product = products[index]!;
     await requireInventoryProduct(db, product.code);
     const weight = gramsToDecimal(line.weightGrams);
+    const customFields = await resolveCustomFieldValues(db, 'inbound_line', line.customFields);
     await db.run(
-      'INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,memo) VALUES(?,?,?,?,?,?)',
-      [`${id}-${String(index + 1).padStart(2, '0')}`, id, product.code, line.packages, weight, line.memo || null],
+      'INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,memo,custom_fields) VALUES(?,?,?,?,?,?,?)',
+      [
+        `${id}-${String(index + 1).padStart(2, '0')}`,
+        id,
+        product.code,
+        line.packages,
+        weight,
+        line.memo || null,
+        customFieldsJson(customFields),
+      ],
     );
   }
 }

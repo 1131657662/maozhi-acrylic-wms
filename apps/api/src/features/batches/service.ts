@@ -6,6 +6,7 @@ import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { readBatch } from './read.ts';
+import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 export { listBatches, readBatch } from './read.ts';
 
 /** 批次必须挂在存在、启用且货主一致的商品上（035 复合外键在库层再兜一层）。 */
@@ -58,10 +59,12 @@ export async function createBatch(db: Database, input: unknown, actor: Actor, ke
       await activeMaster(tx, 'owners', data.ownerCode);
       await assertProductOwnership(tx, data.productId, data.ownerCode);
       await assertBatchNoFree(tx, data.ownerCode, data.productId, data.batchNo);
+      // 自定义字段（P2-4）：必填缺失/未知键/停用键在写行前 422。
+      const customFields = await resolveCustomFieldValues(tx, 'batch', data.customFields);
       const id = randomUUID();
       await tx.run(
-        `INSERT INTO product_batches(id,owner_code,product_id,batch_no,production_date,origin_place,active,memo,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+        `INSERT INTO product_batches(id,owner_code,product_id,batch_no,production_date,origin_place,active,memo,custom_fields,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
         [
           id,
           data.ownerCode,
@@ -71,6 +74,7 @@ export async function createBatch(db: Database, input: unknown, actor: Actor, ke
           data.originPlace ?? null,
           Number(data.active ?? true),
           data.memo ?? null,
+          customFieldsJson(customFields),
         ],
       );
       const after = await readBatch(tx, id);
@@ -102,11 +106,16 @@ export async function updateBatch(db: Database, id: string, input: unknown, acto
         originPlace = data.originPlace === undefined ? before.originPlace : (data.originPlace ?? null),
         memo = data.memo === undefined ? before.memo : (data.memo ?? null),
         active = data.active ?? before.active;
+      // 未提交自定义字段时保持原值；提交时保留停用字段历史值（P2-4）。
+      const customFields =
+        data.customFields === undefined
+          ? before.customFields
+          : await resolveCustomFieldValues(tx, 'batch', data.customFields, before.customFields);
       // 停用只改 active：不物理删除，历史单据与库存仍可读（P2-2 没有单据行引用，P3-3 才落 batch_id）。
       await tx.run(
-        `UPDATE product_batches SET batch_no=?,production_date=?,origin_place=?,active=?,memo=?,updated_at=UTC_TIMESTAMP(3)
+        `UPDATE product_batches SET batch_no=?,production_date=?,origin_place=?,active=?,memo=?,custom_fields=?,updated_at=UTC_TIMESTAMP(3)
         WHERE id=?`,
-        [batchNo, productionDate, originPlace, Number(active), memo, id],
+        [batchNo, productionDate, originPlace, Number(active), memo, customFieldsJson(customFields), id],
       );
       const after = await readBatch(tx, id);
       await audit(tx, actor, { action: 'product-batch.update', targetId: id, before, after });

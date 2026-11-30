@@ -42,14 +42,11 @@ SELECT
     AS invalid_flags,
   (SELECT COUNT(*) FROM custom_field_defs WHERE id IS NULL OR label IS NULL) AS required_null;
 
--- 4 P2-3 边界：不建索引表、不给对象表加 custom_fields、不写字段值（期望全部 0）。
+-- 4 P2-3 边界：不建索引表（期望 0）。P2-4/037 起 7 类对象已加 custom_fields 值列，
+-- 该项由 scripts/sql/verify-custom-fields-values.sql 覆盖，此处保留索引表检查（历史口径 0 已被 P2-4 取代）。
 SELECT
   (SELECT COUNT(*) FROM information_schema.tables
-    WHERE table_schema=DATABASE() AND table_name='custom_field_index') AS custom_field_index_table,
-  (SELECT COUNT(*) FROM information_schema.columns
-    WHERE table_schema=DATABASE() AND column_name='custom_fields'
-      AND table_name IN ('inbound_receipts','inbound_lines','outbound_orders','outbound_lines',
-        'master_products','product_batches','master_owners')) AS custom_fields_columns;
+    WHERE table_schema=DATABASE() AND table_name='custom_field_index') AS custom_field_index_table;
 
 -- 5 信息项：按对象类型/状态分布。
 SELECT object_type,data_type,active,COUNT(*) AS definitions

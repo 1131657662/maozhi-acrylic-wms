@@ -88,6 +88,15 @@
 - **Web**：基础资料第 7 页签 `/master-data?tab=custom-fields`（`features/master-data/custom-fields/*`），列表 13 列、筛选 4 项、唯一主操作「新增字段」、工具栏「导出字段清单」（按当前筛选下载 CSV）、抽屉（身份只读、数字才显示单位/小数位、下拉才有选项）、行内启停与二次确认、空态；不新增侧栏/路由。页签 query：非默认页签写 `?tab=`，默认商品不写；离开商品页签清 `view/productId`。
 - **迁移回退**：`migrate.ts` 把 `custom_field_defs` 列入 `guardedTables`——有定义时 `down` 拒绝；空表只删本表。验收 SQL `scripts/sql/verify-custom-field-defs.sql`。
 
+### 3.1e 自定义字段值（迁移 037，P2-4；分支 `codex/multi-owner-p2-4`，未合并）
+
+- **表**：7 类对象表加 `custom_fields JSON NULL`（`inbound_receipts`/`inbound_lines`/`outbound_orders`/`outbound_lines`/`master_products`/`product_batches`/`master_owners`），无值存 NULL、读取回 `{}`；不建索引表、不回填、不改库存/流水/单据状态。
+- **契约**（`packages/contracts/src/custom-fields.ts`）：`CustomFieldsValue` = `{fieldKey: 文本|数字|日期|下拉|布尔值}`；`validateCustomFieldValues(definitions, input, previous)` 是前后端共用的按定义校验（必填、数字小数位、下拉选项、日期合法性、布尔、未知 key/停用 key 拒绝），并保留 `previous` 中停用字段的历史值。
+- **服务**（`features/custom-fields/values.ts`）：`readCustomFieldValueDefinitions` 读全部定义（含停用）；`resolveCustomFieldValues` 非法时抛 422 `CUSTOM_FIELD_VALUE_INVALID`（中文原因，`data.issues` 带字段键）；`storedCustomFields`/`customFieldsJson` 负责 JSON 列读写。
+- **写入入口**：入库建单（主表+明细行）、出库建计划/编辑（主表+明细行）、商品建/改、批次建/改、货主建/改都先按定义校验再落库；更新时未提交 `customFields` 不改列，提交时启用字段整体替换、停用字段历史值保留。入库没有编辑接口，确认流程不碰字段值。
+- **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`），详情与列表同一读模型。
+- **不做**：`custom_field_index`、可搜索筛选、回填、字段值导出（P2-5）；Web 动态表单与详情展示由 P2-4 Web 批次实现。
+
 ### 3.1a 货主底座（迁移 032）
 
 - `master_suppliers` 改名为 `master_owners`：主键仍为 `code`（`S` + 4 位，内部标识、界面不展示），新增 `is_default`（生成列 + 唯一键保证至多一条）、`default_customer_code`、`preferred_measure_mode`、`preferred_pick_mode`。
@@ -130,6 +139,7 @@
 | `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
 | `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属 P3-3 单据行/桶层） |
 | `custom_field_defs` | 自定义字段定义（036，P2-3） | 7 类对象 + 5 类数据类型；`UNIQUE(object_type,field_key)`；`unit`/`decimal_places` 仅数字；下拉 `options_json` 非空数组；停用不删除；不含字段值/索引 |
+| 7 类对象表的 `custom_fields` 列 | 自定义字段值（037，P2-4） | JSON 对象 `{fieldKey: value}`，默认 NULL、读回 `{}`；仅存值，不建索引、不回填、不参与库存（P2-5 才做索引/搜索/导出值） |
 | `master_product_categories` | 商品分类 | 编码手工 |
 | `master_warehouses` / `master_customers` / `master_owners` | 仓库/客户/货主 | 系统编码、`legacy_code`、启停；货主另有 `is_default` 与默认属性 |
 | `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
@@ -158,6 +168,7 @@
 8. 内部 UUID 编码不上屏、不进导出/打印；历史人工编码只作辅助信息（`product-code.ts`，小程序与 PDA 各有一份同规则副本）。
 9. 批次身份 = 货主 + 商品 + 批号；货主必须等于商品货主（服务端 422 + 035 复合外键兜底）；批次只停用不删除，停用后 `status=active` 不再返回、历史仍可读；等级不存批次表、不写单据行（035/P2-2）。
 10. 自定义字段定义是全局一套，不按货主拆分；`(object_type,field_key)` 唯一且字段键/数据类型/对象创建后不可改；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存/数量/校验；停用不删除，历史定义仍可读（036/P2-3）。
+11. 自定义字段值只校验并写入对象表的 `custom_fields` JSON 列；未知/停用字段键拒绝新提交，停用字段的旧值在更新时原样保留；字段值不参与库存、流水、状态与数量计算（037/P2-4）。
 
 ## 7. 已知缺口 / 待确认
 
@@ -168,4 +179,4 @@
 - `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
 - 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
 - 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
-- 自定义字段本批有**定义与字段清单导出**：字段值落库、动态表单属 P2-4；`custom_field_index`、可搜索筛选、回填与字段值导出属 P2-5。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
+- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4）；`custom_field_index`、可搜索筛选、回填与字段值导出仍属 P2-5，Web 动态表单/详情展示属 P2-4 Web 批次。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。

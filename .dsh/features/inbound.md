@@ -32,7 +32,7 @@ Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品�
 4. `activeMaster` 校验货主、仓库、每个商品存在且启用；P1-3 起 G0 已放开，任何启用货主都可建单（停用货主 409 `MASTER_DATA_INACTIVE`），不再写默认货主。
 5. 生成 `id`（UUID）与单号：`allocateNumber(tx,'inbound', payload.receiptNo, 上海日)`；`RK-YYYYMMDD-NNN`，容量 999。
 6. 解析车辆（`resolveDocumentVehicle`），必要时建档并记 `inbound_vehicle_uses`。
-7. 写 `inbound_receipts`（状态 `pending`/`pending`）与 `inbound_lines`（行 ID `${receiptId}-NN`）。
+7. 写 `inbound_receipts`（状态 `pending`/`pending`）与 `inbound_lines`（行 ID `${receiptId}-NN`）；主表与行上的 `customFields` 先按 `custom_field_defs` 校验（`custom-fields/values.ts`，必填/数字小数位/选项/日期/布尔、未知或停用 key 422 中文），无值写 NULL（P2-4，037）。
 8. 行级 `requireInventoryProduct`：商品必须有库存资格（`inventory_eligible=1`）且启用。
 9. `captureInboundSnapshots`：写入货主名（`owner_name_snapshot`）、仓库名、联系人、商品名/型号/包装类型快照。
 10. 读回详情 → 写 `operation_log`（含业务日期确认信息）→ 保存幂等结果。
@@ -64,8 +64,8 @@ Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品�
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
-| `inbound_receipts` | 表头 | `receipt_no` 唯一；`status`、`posting_state`、`source_id`（历史来源）、`confirmation_operation_id`、快照字段 |
-| `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注 |
+| `inbound_receipts` | 表头 | `receipt_no` 唯一；`status`、`posting_state`、`source_id`（历史来源）、`confirmation_operation_id`、快照字段、`custom_fields`（P2-4 自定义字段值 JSON，空为 NULL） |
+| `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注、`custom_fields`（P2-4） |
 | `inbound_vehicle_uses` / `master_vehicles` | 车辆使用记录 | 首次使用建档并累计 `use_count` |
 | `stock` | 库存格 | 主键逻辑为 `(warehouse_code, product_code)` + 软删标识；由 `inventory/posting.ts` 写入 |
 | `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行 |

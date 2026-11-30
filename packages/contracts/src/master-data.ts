@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { hasGeneratedMasterCode } from './numbering-policy.ts';
 import { ownerCodesSchema } from './owner-filter.ts';
+import { customFieldsInputSchema, customFieldsValueSchema } from './custom-fields.ts';
 
 // `suppliers` remains a deprecated alias of `owners` for one compatibility stage (P1_2).
 export const masterCatalogSchema = z.enum(['products', 'categories', 'warehouses', 'customers', 'owners', 'suppliers']);
@@ -46,6 +47,8 @@ export const masterItemSchema = z.object({
   defaultCustomerCode: z.string().max(80).nullable().optional(),
   preferredMeasureMode: ownerPreferredMeasureModeSchema.nullable().optional(),
   preferredPickMode: ownerPreferredPickModeSchema.nullable().optional(),
+  // 商品/货主的自定义字段值（P2-4）；其他资料类型不返回该键。
+  customFields: customFieldsValueSchema.optional(),
 });
 export const ownerPreferredMeasureModeOptions = [
   { value: 'package_tonne', label: '按包/吨' },
@@ -90,6 +93,7 @@ export const createManualMasterItemSchema = z.strictObject({
     .regex(/^[a-zA-Z0-9_-]+$/),
   name: z.string().trim().min(1).max(200),
   ownerCode: ownerCodeField,
+  customFields: customFieldsInputSchema,
 });
 export const createGeneratedMasterItemSchema = createManualMasterItemSchema.omit({ code: true });
 export const createMasterItemSchema = createManualMasterItemSchema.partial({ code: true });
@@ -109,6 +113,7 @@ export const createProductItemSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
   model: z.string().trim().min(1).max(200),
   ownerCode: z.string().trim().min(1).max(80),
+  customFields: customFieldsInputSchema,
 });
 export function masterCreateSchema(catalog: MasterCatalog) {
   if (hasGeneratedMasterCode(catalog)) return createGeneratedMasterItemSchema;
@@ -123,6 +128,7 @@ export const updateMasterItemSchema = z
     // 只用于明确拒绝「改货主 / 改商品 ID」（P2_SPEC §3.2）：值必须与原值一致。
     ownerCode: ownerCodeField,
     id: z.uuid().optional(),
+    customFields: customFieldsInputSchema,
   })
   .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
 export const productImportRowSchema = z.object({

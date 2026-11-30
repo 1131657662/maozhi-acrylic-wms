@@ -53,7 +53,7 @@ test('P2-2 035 建 product_batches：唯一键/复合外键/索引就位，库�
     );
     assert.deepEqual(
       columns.map((row) => row.name),
-      ['id', 'owner_code', 'product_id', 'batch_no', 'production_date', 'origin_place', 'active', 'memo', 'created_at', 'updated_at'],
+      ['id', 'owner_code', 'product_id', 'batch_no', 'production_date', 'origin_place', 'active', 'memo', 'created_at', 'updated_at', 'custom_fields'],
     );
     const unique = await db.get(
       `SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) AS cols FROM information_schema.statistics
@@ -189,6 +189,7 @@ test('P2-2 批次建档：货主必须等于商品货主，批号同货主同商
     assert.deepEqual(Object.keys(first).sort(), [
       'active',
       'batchNo',
+      'customFields',
       'id',
       'memo',
       'originPlace',

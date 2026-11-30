@@ -2,6 +2,7 @@ import type { MasterCatalog, MasterItem } from '@wms/contracts';
 import { masterItemSchema } from '@wms/contracts';
 import type { Row } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
+import { storedCustomFields } from '../custom-fields/values.ts';
 
 const productFields = {
   model: 'model',
@@ -31,6 +32,8 @@ export function validateMasterFields(catalog: MasterCatalog, input: object): voi
     ...Object.keys(editableColumns[catalog]),
     // 商品（P2-1）：ownerCode 只在创建时写入；id 只用于拒绝修改（P2_SPEC §3.2）。
     ...(catalog === 'products' ? ['ownerCode', 'id'] : []),
+    // 自定义字段值（P2-4）只属于商品与货主；其他资料类型传了也按不支持字段拒绝。
+    ...(catalog === 'products' || catalog === 'owners' ? ['customFields'] : []),
   ]);
   if (Object.keys(input).some((key) => !allowed.has(key)))
     throw new AppError('MASTER_FIELD_INVALID', '该类资料不支持这些字段；往来联系人请使用收送货档案', 422);
@@ -56,5 +59,8 @@ export function masterItem(row: Row, catalog: MasterCatalog): MasterItem {
   }
   // Owner codes stay internal; legacyCode/legacy_supplier_code is not part of the owner API.
   if (['customers', 'warehouses'].includes(catalog)) extra.legacyCode = row.legacy_code ?? null;
+  // 自定义字段值（P2-4）：商品/货主才有 custom_fields 列，空值统一回 {}。
+  if (catalog === 'products' || catalog === 'owners' || catalog === 'suppliers')
+    extra.customFields = storedCustomFields(row.custom_fields);
   return masterItemSchema.parse({ code: row.code, name: row.name, active: Number(row.active) === 1, ...extra });
 }

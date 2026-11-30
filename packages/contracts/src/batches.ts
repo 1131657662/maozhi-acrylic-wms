@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ownerCodesSchema } from './owner-filter.ts';
+import { customFieldsInputSchema, customFieldsValueSchema } from './custom-fields.ts';
 
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 
@@ -23,6 +24,7 @@ export const batchItemSchema = z.object({
   originPlace: z.string().max(200).nullable(),
   active: z.boolean(),
   memo: z.string().max(500).nullable(),
+  customFields: customFieldsValueSchema,
   updatedAt: z.iso.datetime(),
 });
 export type BatchItem = z.infer<typeof batchItemSchema>;
@@ -59,6 +61,7 @@ export const createBatchSchema = z.strictObject({
   originPlace: optionalText(200),
   memo: optionalText(500),
   active: z.boolean().optional(),
+  customFields: customFieldsInputSchema,
 });
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 
@@ -75,6 +78,7 @@ export const updateBatchSchema = z
     active: z.boolean().optional(),
     ownerCode: z.string().trim().min(1).max(80).optional(),
     productId: z.uuid().optional(),
+    customFields: customFieldsInputSchema,
   })
   .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;

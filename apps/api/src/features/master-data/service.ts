@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { MasterCatalog, CreateMasterItem, UpdateMasterItem } from '@wms/contracts';
+import type { MasterCatalog, CreateMasterItem, UpdateMasterItem, CustomFieldsValue } from '@wms/contracts';
 import { masterCreateSchema, masterItemSchema, hasGeneratedMasterCode } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
@@ -12,6 +12,7 @@ import { readMasterItem } from './read.ts';
 import { insertGeneratedMaster } from './code-allocation.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { refreshMasterSearchText } from './search-text-write.ts';
+import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 export { listMasterItems, readMasterItem } from './read.ts';
 
 interface ProductIdentity {
@@ -65,10 +66,10 @@ async function saveFields(
   const values: (string | number | null)[] = [],
     assignments: string[] = [];
   for (const [field, column] of Object.entries(editableColumns[catalog])) {
-    const value = input[field as keyof typeof input];
+    const value = (input as Record<string, unknown>)[field];
     if (value !== undefined) {
       assignments.push(`${column}=?`);
-      values.push(typeof value === 'boolean' ? Number(value) : value);
+      values.push(typeof value === 'boolean' ? Number(value) : (value as string | number | null));
     }
   }
   if (assignments.length)
@@ -84,6 +85,32 @@ function normalizeProductFields<T extends { externalCode?: string | null; unit?:
   if (next.externalCode === '') next.externalCode = null;
   if (next.unit === '') next.unit = null;
   return next;
+}
+
+/** 自定义字段（P2-4）：只有商品与货主有字段定义；其他资料类型不支持。 */
+function customFieldObjectType(catalog: MasterCatalog): 'product' | 'owner' | null {
+  if (catalog === 'products') return 'product';
+  if (catalog === 'owners') return 'owner';
+  return null;
+}
+
+/**
+ * 校验并落库自定义字段值：新建时 `previous=null`（必填缺失 422）；更新时传原值以保留停用字段历史值。
+ * 未提交 `customFields` 的更新不改该列；提交空对象则清空启用字段（停用字段仍保留）。
+ */
+async function saveCustomFields(
+  db: Database,
+  catalog: MasterCatalog,
+  code: string,
+  input: CreateMasterItem | UpdateMasterItem,
+  previous: CustomFieldsValue | null,
+  force: boolean,
+): Promise<void> {
+  const objectType = customFieldObjectType(catalog);
+  if (!objectType) return;
+  if (!force && input.customFields === undefined) return;
+  const value = await resolveCustomFieldValues(db, objectType, input.customFields, previous);
+  await db.run(`UPDATE ${catalogTable(catalog)} SET custom_fields=? WHERE code=?`, [customFieldsJson(value), code]);
 }
 
 export async function createMasterItem(
@@ -132,6 +159,7 @@ export async function createMasterItem(
       if (catalog === 'products')
         await tx.run("UPDATE master_products SET origin_kind='local',inventory_eligible=1 WHERE code=?", [code]);
       await saveFields(tx, { catalog, code }, input);
+      await saveCustomFields(tx, catalog, code, input, null, true);
       const after = await readMasterItem(tx, catalog, code);
       await audit(tx, actor, { action: 'master.create', targetId: `${catalog}:${code}`, before: null, after });
       if (key) await saveCommand(tx, 'master.create', key, payload, actor, after);
@@ -196,6 +224,7 @@ export async function updateMasterItem(
         code,
       ]);
       await saveFields(tx, { catalog, code }, input);
+      await saveCustomFields(tx, catalog, code, input, before.customFields ?? null, false);
       const after = await readMasterItem(tx, catalog, code);
       await audit(tx, actor, { action: 'master.update', targetId: `${catalog}:${code}`, before, after });
       return after;

@@ -3,6 +3,7 @@ import { OUTBOUND_MAX_LINES } from './outbound-actual.ts';
 import { businessDateFields } from './business-date.ts';
 import { plateSchema } from './vehicles.ts';
 import { outboundBillTypeSchema, DOCUMENT_EXTRA_LIMITS } from './document-types.ts';
+import { customFieldsInputSchema } from './custom-fields.ts';
 
 const codeSchema = z
   .string()
@@ -14,6 +15,7 @@ export const outboundMemoSchema = z.string().trim().max(DOCUMENT_EXTRA_LIMITS.me
 export const outboundLineExtrasSchema = z.strictObject({
   contractNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.contractNo).nullable().optional(),
   memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).nullable().optional(),
+  customFields: customFieldsInputSchema,
 });
 export const outboundPlanFieldsSchema = z.strictObject({
   ...businessDateFields,
@@ -27,6 +29,7 @@ export const outboundPlanFieldsSchema = z.strictObject({
   memo: outboundMemoSchema,
   billType: outboundBillTypeSchema.default('sales'),
   containerNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.containerNo).nullable().optional(),
+  customFields: customFieldsInputSchema,
   lines: z
     .array(
       z.strictObject({

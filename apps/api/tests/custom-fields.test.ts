@@ -77,18 +77,14 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
       'custom_field_options_ck',
       'custom_field_unit_ck',
     ]);
-    // P2-3 边界：不建索引表、不给对象表加 custom_fields、不碰任何单据/库存表。
+    // P2-3 边界：不建自定义字段索引表；P2-4 已给 7 类对象加 custom_fields（值列），
+    // 值列的列/默认值/读写由 custom-field-values.test.ts 覆盖，这里只守住「不建索引表」。
     const boundary = await db.get(
       `SELECT
         (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
-          AND table_name='custom_field_index') AS index_table,
-        (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
-          AND column_name='custom_fields'
-          AND table_name IN ('inbound_receipts','inbound_lines','outbound_orders','outbound_lines',
-            'master_products','product_batches','master_owners')) AS value_columns`,
+          AND table_name='custom_field_index') AS index_table`,
     );
     assert.equal(Number(boundary?.index_table), 0);
-    assert.equal(Number(boundary?.value_columns), 0);
     assert.deepEqual(await businessCounts(db), before);
 
     const id = randomUUID();
@@ -148,7 +144,9 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
       ),
       /Duplicate entry/i,
     );
-    // 有定义时拒绝 down（定义是配置历史，禁止随迁移静默删除）。
+    // P2-4 起 037 是最新迁移：第一次 down 只回退 037（值列可安全删除），
+    // 第二次 down 才轮到 036；有定义时拒绝（定义是配置历史，禁止随迁移静默删除）。
+    await migrateDown(db);
     await assert.rejects(migrateDown(db), /custom_field_defs/);
     await db.run('DELETE FROM custom_field_defs WHERE id=?', [id]);
     await migrateDown(db);
