@@ -1,6 +1,6 @@
 # P2-5 实现验收记录（P2_5_ACCEPTANCE）
 
-> 状态：**已完成、未合并 master**（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`；代码 HEAD `6e2d679`，收口提交仅 docs/.dsh）。实现链：`b2a490b`（038 + 回填 + 筛选/导出 API）→ `f299942`（Web 筛选抽屉与导出列）→ `6e2d679`（文案白名单修复）；t3 独立验证通过、t4 评审 **verdict=pass**、t6/t7 修复与复核 **pass**、t5 收口（本记录与台账/`.dsh`）。合并由用户授权后由队长执行，本批不自行合并。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `d9a031f`（parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`，origin/master 同步 `d9a031f`**；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）。分支原 `codex/multi-owner-p2-5`（起点 `master@bf8d016`）；实现链：`b2a490b`（038 + 回填 + 筛选/导出 API）→ `f299942`（Web 筛选抽屉与导出列）→ `6e2d679`（文案白名单修复）→ 收尾 `7add1f0`（本记录与台账/`.dsh`）。t3 独立验证通过、t4 评审 **verdict=pass**、t6/t7 修复与复核 **pass**、t5 收口、t8 合并后收尾。合并说明覆盖 **038**（`custom_field_index`/`custom_field_index_jobs` + 回填 + `cf.<fieldKey>` 筛选 + `custom:<fieldKey>` 导出列）、**t6 文案扫描白名单修复**（`web-ux-b-copy` 按 `scripts/copy/allowlist.json` 剔除已批准业务短语）与**三条非阻塞 AF**（AF-P2-5-1 `index-status` inactive 字段、AF-P2-5-2 停用与运行中回填窄竞态、AF-P2-5-3 数字上限 vs `DECIMAL(20,6)`）。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §2.1 D/§3.4/§4.2 C-D/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §12.3/§12.4/§20.4；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-5 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
@@ -59,16 +59,16 @@
 
 ## 5. 证据边界
 
-- **代码完成**：是（分支 `codex/multi-owner-p2-5`，代码 HEAD `6e2d679`；**未合并 master**，合并由用户授权后由队长执行）。
+- **代码完成**：是（已合并 master：merge `d9a031f`（parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`；origin/master 同步 `d9a031f`）。
 - **构建通过**：是（`npm run build` exit 0；`check:preflight` exit 0）。
 - **本地库演练**：是（038 up/down/再迁移、有数据 down 拒绝、验收 SQL、回填进度与重试均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图与无整页横滚断言）；**不等于**实体设备/生产验收。
 - **完整 `npm run test` / 完整 `npm run test:e2e`**：均为 t5 收口门禁，各跑一次——完整 `npm run test` **782/782 pass（exit 0，26m42s）**；完整 `npm run test:e2e` **主套件 387 passed（43.4m）+ 目录套件 20 passed（4.5m），exit 0，首跑全绿无 retry**；t6/t7 另各自跑过完整影响 E2E（387 + 20），与本轮结果一致；本轮无新增 flaky，未用 retries 刷绿。
-- **未合并 master**：本批不自行合并；合并后需更新 `IMPLEMENTATION_PLAN` 与 `.dsh` 的「已合并」时点（由队长按流程执行）。
+- **已合并 master**：按用户授权以 `--no-ff` 合并（merge `d9a031f`，parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`，origin/master 同步 `d9a031f`；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）。合并说明覆盖 038、t6 文案白名单修复与三条非阻塞 AF（见本记录 §7.2）。
 
 ## 6. 未做与后续
 
-- **未做**：P2-6 商品/批次 Excel 导入与自动创建预览（含自定义字段列的导入模板/提示）；B9 打印与打印/导出勾选；行级对象独立列表与行级筛选；客户/仓库/车辆/联系人对象、按货主字段集、字段级权限/联动公式；不写样本库；本批不自行合并 master。
+- **未做**：P2-6 商品/批次 Excel 导入与自动创建预览（含自定义字段列的导入模板/提示）；B9 打印与打印/导出勾选；行级对象独立列表与行级筛选；客户/仓库/车辆/联系人对象、按货主字段集、字段级权限/联动公式；不写样本库；本批不自行合并 master（合并由队长按用户授权执行，见 §5）。
 - **后续项（t4 非阻塞，见 §7）**：`index-status` 的 `onlySearchable` 语义与 `active` 对齐、停用与运行中回填的窄竞态、数字校验上限 vs `value_number DECIMAL(20,6)` 列精度。
 - **P2-6 边界**：商品/批次导入不处理自定义字段列；若启用「商品必填自定义字段」，导入行会逐行 422（正确校验），需在导入提示/模板中明确（AF-P2-4-2）。
 
@@ -91,3 +91,4 @@
 ## 8. 修订记录
 
 - 2026-12-01：新建本记录（P2-5 收口）。分支 `codex/multi-owner-p2-5`（起点 `master@bf8d016`）；实现链 `b2a490b` → `f299942` → `6e2d679`；t3 独立验证、t4 评审 **pass**、t6 修复 + t7 复核 **pass**；L3 完整 test **782/782 pass（26m42s）**、完整 E2E 主套件 **387 passed（43.4m）** + 目录套件 **20 passed（4.5m）**（首跑全绿、无 retry）；验收/台账/`.dsh` 已同步。未合并 master。
+- 2026-12-01：合并后收尾（`codex/p2-5-closeout`，仅 docs/.dsh）。按用户授权已以 `--no-ff` 合并 master：merge `d9a031f`（parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`，origin/master 同步 `d9a031f`；本记录状态、证据边界与 `.dsh` 时点同步；合并说明覆盖 038、t6 文案白名单修复与三条非阻塞 AF（AF-P2-5-1/2/3）。

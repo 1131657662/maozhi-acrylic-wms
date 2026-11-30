@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `891cf36`（P2-4 自定义字段值**已合并**：merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步）；P2-5 自定义字段索引/回填/筛选/导出列**已完成、未合并 master**（分支 `codex/multi-owner-p2-5`，代码 HEAD `6e2d679`）。P2-3：036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
+> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `d9a031f`（P2-5 自定义字段索引/回填/筛选/导出列**已合并**：merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步；P2-4 自定义字段值**已合并**：merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）。P2-3：036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
@@ -99,7 +99,7 @@
 - **Web**（`apps/web/src/features/custom-fields/*`）：`CustomFieldFormSection`（单据表单主表区，基本信息后、明细前）、`CustomFieldLineFields`（明细行内字段区，只有启用定义时才渲染整行单元格）、`CustomFieldForm`（抽屉与行内共用：文本/数字带单位与小数位/日期/下拉/布尔，必填带星号与中文错误）、`CustomFieldReadonlySection`/`CustomFieldLineValues`（详情按 `sort_order`，空值「—」，停用字段有历史值时标注「已停用」只读）、`CustomFieldHistory`（商品/批次/货主抽屉编辑态的停用历史值）。定义查询按对象类型 + 启停状态分键；新表单只取启用定义，停用定义不进表单。
 - **不做（仅限本批 037）**：037 本身不建索引、不做可搜索筛选/回填/字段值导出；这些在 P2-5（038，见 §3.1f）。
 
-### 3.1f 自定义字段索引、回填与按值筛选（迁移 038，P2-5；已完成、未合并 master：分支 `codex/multi-owner-p2-5`，代码 HEAD `6e2d679`）
+### 3.1f 自定义字段索引、回填与按值筛选（迁移 038，P2-5；已合并 master：merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）
 
 - **表**：`custom_field_index(object_type,object_id,field_key,value_text,value_number,value_date,value_bool,updated_at)`，主键 `(object_type,object_id,field_key)`，四类 `(object_type,field_key,value_*)` 查询索引，CHECK 保证一行只有一个值列；`object_id` = 对象表身份列（商品/批次/入出库行用 `id`，货主用 `code`）。`custom_field_index_jobs(id,object_type,field_key,status,total,processed,attempts,error,requested_by,created_at,started_at,finished_at,updated_at)`，`UNIQUE(object_type,field_key)` 一字段一行。两表都是派生数据，不参与库存/流水/单据状态；`migrate.ts` 的 `guardedTables` 守卫 down，空表可回退并再迁移。验收 SQL `scripts/sql/verify-custom-field-index.sql`。
 - **只索引 searchable**：索引写入只来自 `features/custom-fields/index-store.ts` 的 `searchableDefinitions`（`WHERE active=1 AND searchable=1`）与 `backfill.ts` worker，没有其它 `custom_field_index` 写路径；入库主表/明细、出库主表/明细、商品/货主（`master-data/service.ts` 的 `saveCustomFields`）、批次建改都在业务事务内 `syncCustomFieldIndex`（先删该对象旧行再按当前可搜索字段写）。
@@ -194,4 +194,4 @@
 - `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
 - 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
 - 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
-- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4，已合并 master：merge `891cf36`）、以及**索引/回填/按值筛选/字段值导出列**（038/P2-5，分支 `codex/multi-owner-p2-5` 已完成、未合并）；行级对象（入库明细/出库明细）没有独立列表入口，不提供列表筛选（P2 不新增行级列表）。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
+- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4，已合并 master：merge `891cf36`）、以及**索引/回填/按值筛选/字段值导出列**（038/P2-5，已合并 master：merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）；行级对象（入库明细/出库明细）没有独立列表入口，不提供列表筛选（P2 不新增行级列表）。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
