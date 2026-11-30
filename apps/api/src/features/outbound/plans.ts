@@ -21,6 +21,7 @@ import { assertEditableHeader } from './edit-policy.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
 import { captureOutboundSnapshots, captureVehicle } from './snapshots.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
+import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 
 export async function createOutboundPlan(db: Database, input: OutboundPlanFields, key: string, actor: Actor) {
   const plan = createOutboundPlanSchema.parse(input);
@@ -63,6 +64,8 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
       throw error;
     }
     await insertLines(tx, id, plan, references.products);
+    // P2-5：字段值与搜索索引同一事务（明细索引在 insertLines 内写）。
+    await syncCustomFieldIndex(tx, 'outbound_header', id, headerFields);
     await captureOutboundSnapshots(tx, { id, plan }, actor);
     const after = await getOrder(tx, id);
     await audit(tx, actor, {
@@ -121,7 +124,11 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
         previous.id,
         id,
       ]);
+      // P2-5：明细字段值变更后同事务刷新索引（未提交字段时不动索引）。
+      if (line.customFields !== undefined) await syncCustomFieldIndex(tx, 'outbound_line', previous.id, lineFields);
     }
+    // P2-5：主表字段值变更后同事务刷新索引。
+    await syncCustomFieldIndex(tx, 'outbound_header', id, headerFields);
     const after = await getOrder(tx, id);
     await audit(tx, actor, { action: 'outbound.plan.update', targetId: id, before, after });
     await saveCommand(tx, 'outbound.edit', key, [id, command], actor, after);
@@ -143,11 +150,12 @@ async function insertLines(
 ): Promise<void> {
   for (const [index, line] of plan.lines.entries()) {
     const customFields = await resolveCustomFieldValues(db, 'outbound_line', line.customFields);
+    const lineId = randomUUID();
     await db.run(
       `INSERT INTO outbound_lines
     (id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position,contract_no,memo,custom_fields) VALUES(?,?,?,?,?,?,?,?,?,?)`,
       [
-        randomUUID(),
+        lineId,
         id,
         products[index]!.code,
         products[index]!.name,
@@ -159,6 +167,7 @@ async function insertLines(
         customFieldsJson(customFields),
       ],
     );
+    await syncCustomFieldIndex(db, 'outbound_line', lineId, customFields);
   }
 }
 async function lockNewCommand(db: Database): Promise<void> {

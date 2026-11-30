@@ -17,6 +17,7 @@ import {
 import { outboundMatchedTotals } from './outbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
+import { resolveCustomFieldFilters, type CustomFieldPredicate } from '../custom-fields/filter.ts';
 
 const fields = `o.id,o.order_no AS orderNo,o.customer_name AS customerName,o.warehouse_code AS warehouseCode,
   o.owner_code AS ownerCode,COALESCE(NULLIF(o.owner_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
@@ -41,6 +42,7 @@ const sortColumns = {
 export function outboundPredicate(
   query: Omit<WebOutboundQuery, 'pageSize'> & { pageSize: number },
   owners: OwnerScope,
+  customPredicates: CustomFieldPredicate[] = [],
 ) {
   const parts = {
     sql: `FROM outbound_orders o LEFT JOIN master_warehouses w ON w.code=o.warehouse_code
@@ -76,6 +78,11 @@ export function outboundPredicate(
         WHERE ml.order_id=o.id AND ml.source_del_flag=0 AND ml.product_code IN (${placeholders}))`;
       parts.values.push(...query.productCodes);
     }
+  }
+  // P2-5：自定义字段筛选与既有条件同一 WHERE 组合（EXISTS + 参数绑定）。
+  for (const predicate of customPredicates) {
+    parts.sql += ` AND ${predicate.sql}`;
+    parts.values.push(...predicate.values);
   }
   return parts;
 }
@@ -149,7 +156,13 @@ async function matchedLineMap(db: Database, ids: string[], productCodes?: string
 export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutboundQuery>) {
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
-    const predicate = outboundPredicate(query, owners);
+    const customPredicates = await resolveCustomFieldFilters(
+      tx,
+      'outbound_header',
+      query.customFieldFilters,
+      'o.id',
+    );
+    const predicate = outboundPredicate(query, owners, customPredicates);
     const cache =
       query.reuseSummary && query.productCodes?.length ? await reverseSummaryCache(tx, predicate) : undefined;
     const cachedTotals = cache?.get();
@@ -158,7 +171,9 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
         (await outboundMatchedTotals(
           tx,
           query,
-          query.productMode === 'all' ? predicate : outboundPredicate({ ...query, productCodes: undefined }, owners),
+          query.productMode === 'all'
+            ? predicate
+            : outboundPredicate({ ...query, productCodes: undefined }, owners, customPredicates),
         )))
       : undefined;
     if (!cachedTotals && matchedTotals) cache?.put(matchedTotals);

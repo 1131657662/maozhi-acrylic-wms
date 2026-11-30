@@ -16,8 +16,15 @@ import { ProductEditor } from './product-editor';
 import { ProductImportDrawer } from './product-import-drawer';
 import { useMasterItems } from './use-master-items';
 import { useUpdateMasterItem } from './use-update-master-item';
+import {
+  CustomFieldFilterDrawer,
+  customFieldFilterValues,
+  withCustomFieldFilters,
+  type CustomFieldFilterInput,
+  type CustomFieldFilterParams,
+} from '../custom-fields/filters';
 
-type ProductQuery = Partial<MasterListQuery>;
+type ProductQuery = Partial<MasterListQuery> & CustomFieldFilterParams;
 const STATUS_OPTIONS = [
   { value: 'all', label: t.statusAll },
   { value: 'active', label: t.active },
@@ -40,6 +47,9 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
       ? z.object({ references: z.array(z.object({ documentNo: z.string() })) }).safeParse(update.error.data)
       : null;
   const patch = (next: ProductQuery) => setQuery((previous) => ({ ...previous, ...next, page: next.page ?? 1 }));
+  // P2-5：自定义字段筛选只改 `cf.*`，不影响既有货主/关键字/分类/状态条件。
+  const applyCustomFilters = (next: CustomFieldFilterInput) =>
+    setQuery((previous) => ({ ...withCustomFieldFilters(previous, next), page: 1 }));
   const columns: ProColumns<MasterItem>[] = [
     { title: t.owner, width: 140, render: (_, row) => row.ownerName ?? '—' },
     { title: t.productName, dataIndex: 'name', width: 180 },
@@ -143,6 +153,11 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
             value={query.status ?? 'all'}
             options={STATUS_OPTIONS}
             onChange={(status) => patch({ status: status as MasterListQuery['status'] })}
+          />
+          <CustomFieldFilterDrawer
+            objectType="product"
+            values={customFieldFilterValues(query)}
+            onChange={applyCustomFilters}
           />
         </Toolbar>
       </Card>

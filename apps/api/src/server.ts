@@ -19,6 +19,10 @@ import { BackupFiles } from './features/maintenance/files.ts';
 import { MaintenanceScheduler } from './features/maintenance/scheduler.ts';
 import { scheduleEnabled } from './features/maintenance/schedule-plan.ts';
 import { scanMessages } from './features/notifications/scan.ts';
+import {
+  kickCustomFieldBackfill,
+  recoverInterruptedCustomFieldBackfills,
+} from './features/custom-fields/backfill.ts';
 
 const db = openDatabase(developmentConfig());
 const meta = await db.get("SELECT value FROM app_meta WHERE meta_key='identity'");
@@ -71,6 +75,12 @@ const scheduler = new MaintenanceScheduler(
   (now) => scanMessages(db, now),
 );
 if (scheduleEnabled(process.env)) scheduler.start();
+// 自定义字段索引回填（P2-5）：重启后把中断的「回填中」任务放回队列并推进。
+// 038 未应用的库保持原样（不隐式迁移、不创建派生表），索引功能在迁移后才可用。
+if ((await db.get("SELECT state FROM schema_migrations WHERE id='038_custom_field_index'"))?.state === 'applied') {
+  await recoverInterruptedCustomFieldBackfills(db);
+  kickCustomFieldBackfill(db);
+}
 const server = createApp(db, undefined, undefined, maintenance).listen(4311, '127.0.0.1', () =>
   logger.info('MySQL 开发 API: http://127.0.0.1:4311'),
 );

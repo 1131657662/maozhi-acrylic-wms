@@ -4,6 +4,7 @@ import { isoDate } from '../../db/dates.ts';
 import { AppError } from '../../shared/errors.ts';
 import { likePattern } from '../master-data/search-query.ts';
 import { storedCustomFields } from '../custom-fields/values.ts';
+import { resolveCustomFieldFilters, takeCustomFieldFilters, type CustomFieldPredicate } from '../custom-fields/filter.ts';
 
 /**
  * 批次读模型（P2-2）：批次只与 master_products / master_owners 关联。
@@ -33,8 +34,8 @@ function batchItem(row: Row) {
   });
 }
 
-/** 筛选（P2_SPEC §3.3）：货主、商品品名/规格、批号、生产日期区间、状态。 */
-function batchFilter(query: BatchListQuery) {
+/** 筛选（P2_SPEC §3.3）：货主、商品品名/规格、批号、生产日期区间、状态；P2-5 追加自定义字段值。 */
+function batchFilter(query: BatchListQuery, customPredicates: CustomFieldPredicate[] = []) {
   const clauses: string[] = [];
   const values: string[] = [];
   if (query.productId) {
@@ -63,13 +64,20 @@ function batchFilter(query: BatchListQuery) {
     values.push(query.productionTo);
   }
   if (query.status !== 'all') clauses.push(`b.active=${query.status === 'active' ? 1 : 0}`);
+  for (const predicate of customPredicates) {
+    clauses.push(predicate.sql);
+    values.push(...(predicate.values as string[]));
+  }
   return { sql: clauses.join(' AND '), values };
 }
 
 export async function listBatches(db: Database, input: unknown) {
-  const query = batchListQuerySchema.parse(input);
-  const filter = batchFilter(query);
+  // P2-5：`cf.<fieldKey>=值` 先摘出来，其余参数按批次列表严格 schema 解析。
+  const { query: raw, filters } = takeCustomFieldFilters(input);
+  const query = batchListQuerySchema.parse(raw);
   return db.readSnapshot(async (tx) => {
+    const customPredicates = await resolveCustomFieldFilters(tx, 'batch', filters, 'b.id');
+    const filter = batchFilter(query, customPredicates);
     const total = Number(
       (
         await tx.get(

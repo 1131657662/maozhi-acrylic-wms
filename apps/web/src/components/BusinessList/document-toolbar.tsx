@@ -7,6 +7,7 @@ import { conditions, type DocumentKind } from './document-conditions';
 import { filterText } from './filter-text';
 import { filterValues, toParams } from './filters';
 import type { ListState } from './use-list-state';
+import { useCustomFieldIndexStatus } from '../../features/custom-fields/queries';
 
 interface Props {
   state: ListState;
@@ -73,7 +74,8 @@ export function DocumentToolbar(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const initial = filterValues(props.state.params);
-  const count = conditions(props.state.params, props.kind).length;
+  const customFields = useCustomFieldIndexStatus(props.kind === 'inbound' ? 'inbound_header' : 'outbound_header').data;
+  const count = conditions(props.state.params, props.kind, customFields).length;
   function close() {
     setOpen(false);
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));

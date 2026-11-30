@@ -3,12 +3,14 @@ import {
   createCustomFieldSchema,
   updateCustomFieldSchema,
   type CreateCustomFieldInput,
+  type CustomFieldItem,
   type UpdateCustomFieldInput,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { readCustomField, type CustomFieldDefinition } from './read.ts';
+import { clearCustomFieldBackfill, enqueueCustomFieldBackfill, kickCustomFieldBackfill } from './backfill.ts';
 export { listCustomFields, readCustomField } from './read.ts';
 
 /** 下拉选项去空白并拒绝空项/重复项；服务端兜底，界面同样逐行校验。 */
@@ -89,8 +91,9 @@ async function assertFieldKeyFree(
 
 export async function createCustomField(db: Database, input: unknown, actor: Actor) {
   const definition = createDefinition(createCustomFieldSchema.parse(input));
+  let created: CustomFieldItem;
   try {
-    return await db.transaction(async (tx) => {
+    created = await db.transaction(async (tx) => {
       await assertFieldKeyFree(tx, definition.objectType, definition.fieldKey);
       const id = randomUUID();
       await tx.run(
@@ -115,12 +118,21 @@ export async function createCustomField(db: Database, input: unknown, actor: Act
         ],
       );
       const after = await readCustomField(tx, id);
+      // 可搜索字段（P2-5）：定义落库后立即排队回填，回填完成前该字段不参与筛选。
+      if (definition.searchable && definition.active)
+        await enqueueCustomFieldBackfill(tx, {
+          objectType: definition.objectType,
+          fieldKey: definition.fieldKey,
+          requestedBy: actor.username,
+        });
       await audit(tx, actor, { action: 'custom-field.create', targetId: id, before: null, after });
       return after;
     });
   } catch (error) {
     return customFieldWriteError(error);
   }
+  if (definition.searchable && definition.active) kickCustomFieldBackfill(db);
+  return created;
 }
 
 function mergedDefinition(
@@ -162,10 +174,16 @@ function mergedDefinition(
   return definition;
 }
 
+/** 可搜索状态（active + searchable）变化时维护索引：开启排队回填，关闭清索引与任务。 */
+function searchableState(definition: { searchable: boolean; active: boolean }): boolean {
+  return definition.searchable && definition.active;
+}
+
 export async function updateCustomField(db: Database, id: string, input: unknown, actor: Actor) {
   const data = updateCustomFieldSchema.parse(input);
+  let updated: CustomFieldItem, backfillQueued = false;
   try {
-    return await db.transaction(async (tx) => {
+    updated = await db.transaction(async (tx) => {
       const row = await tx.get('SELECT id FROM custom_field_defs WHERE id=? FOR UPDATE', [id]);
       if (!row) throw new AppError('CUSTOM_FIELD_NOT_FOUND', '自定义字段不存在', 404);
       const before = await readCustomField(tx, id);
@@ -190,6 +208,18 @@ export async function updateCustomField(db: Database, id: string, input: unknown
           id,
         ],
       );
+      // P2-5：可搜索从无到有（含停用后重新启用）→ 重新排队回填；从有到无 → 清索引与任务。
+      if (searchableState(definition) && !searchableState(before)) {
+        await enqueueCustomFieldBackfill(tx, {
+          objectType: definition.objectType,
+          fieldKey: definition.fieldKey,
+          requestedBy: actor.username,
+        });
+        backfillQueued = true;
+      } else if (!searchableState(definition) && searchableState(before)) {
+        // 停用/取消可搜索：索引只保留 active + searchable 字段的值，任务行一并清掉。
+        await clearCustomFieldBackfill(tx, definition.objectType, definition.fieldKey);
+      }
       const after = await readCustomField(tx, id);
       await audit(tx, actor, { action: 'custom-field.update', targetId: id, before, after });
       return after;
@@ -197,6 +227,8 @@ export async function updateCustomField(db: Database, id: string, input: unknown
   } catch (error) {
     return customFieldWriteError(error);
   }
+  if (backfillQueued) kickCustomFieldBackfill(db);
+  return updated;
 }
 
 function customFieldWriteError(error: unknown): never {

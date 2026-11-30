@@ -2,6 +2,7 @@ import {
   listFields,
   matchedLineFields,
   WEB_EXPORT_MAX_ROWS,
+  type CustomFieldObjectType,
   type ExportJob,
   type ExportRequest,
   type ListField,
@@ -13,10 +14,20 @@ import { rowToken } from '../web-lists/query.ts';
 import { exportReader, type ExportPage } from './read.ts';
 import type { ExportWriter } from './writer.ts';
 import { AUDIT_EXPORT_BATCH_SIZE, EXPORT_BATCH_SIZE, type ExportCursor } from './keyset.ts';
+import {
+  loadCustomExportValues,
+  type CustomExportDefinition,
+} from '../custom-fields/export-columns.ts';
 
 export interface ExportHooks {
   afterBatch?: (processed: number) => Promise<void>;
   beforePublish?: () => Promise<void>;
+}
+/** P2-5：导出追加的自定义字段列（中文标签）与被导出对象类型。 */
+export interface CustomExport {
+  objectType: CustomFieldObjectType;
+  definitions: CustomExportDefinition[];
+  fields: ListField[];
 }
 export interface Generation {
   request: ExportRequest;
@@ -24,13 +35,16 @@ export interface Generation {
   writer: ExportWriter;
   cancelled: () => boolean;
   hooks: ExportHooks;
+  customExport?: CustomExport;
 }
-export function requestedFields(request: ExportRequest): ListField[] {
+export function requestedFields(request: ExportRequest, extra: ListField[] = []): ListField[] {
   const schema = request.schema ?? 'document_summary';
-  const allowed =
+  const base =
     schema === 'matched_lines' && (request.kind === 'inbound' || request.kind === 'outbound')
       ? matchedLineFields(request.kind)
       : listFields[request.kind];
+  // 自定义字段列只用于单据汇总导出；命中行导出的列固定，不叠加。
+  const allowed = [...base, ...(schema === 'matched_lines' ? [] : extra)];
   if (schema === 'matched_lines' && (!request.query.productCodes || !['inbound', 'outbound'].includes(request.kind)))
     throw new AppError('EXPORT_SCHEMA', '命中行导出仅适用于入库/出库商品反查', 422);
   if (schema === 'matched_lines') {
@@ -39,7 +53,7 @@ export function requestedFields(request: ExportRequest): ListField[] {
       throw new AppError('EXPORT_COLUMNS', '命中行导出字段固定，请刷新后重试', 422);
   }
   const fields = request.columns.map((key) => allowed.find((f) => f.key === key));
-  const identityKey = allowed[0]!.key;
+  const identityKey = base[0]!.key;
   const hasIdentity = request.kind === 'inbound' || request.kind === 'outbound'
     ? request.columns.includes(identityKey)
     : request.columns[0] === identityKey;
@@ -52,12 +66,29 @@ function check(g: Generation): void {
   if (Date.now() - Date.parse(g.job.createdAt) > 300_000)
     throw new AppError('EXPORT_TIMEOUT', '生成超时，请缩小筛选范围后重试，未提供截断文件', 409);
 }
-function appendPage(g: Generation, page: ExportPage, selected: Map<string, string>): void {
+async function appendPage(
+  db: Database,
+  g: Generation,
+  page: ExportPage,
+  selected: Map<string, string>,
+): Promise<void> {
   const schema = g.request.schema ?? 'document_summary';
+  // P2-5：按当前页 id 批量取自定义字段值（只对单据汇总导出；命中行导出不叠加）。
+  const customValues =
+    g.customExport && schema !== 'matched_lines'
+      ? await loadCustomExportValues(
+          db,
+          g.customExport.objectType,
+          g.customExport.definitions,
+          page.items.map((row) => String(row.id)),
+        )
+      : undefined;
   for (const row of page.items) {
     if (g.request.scope === 'selected' && !selected.has(String(row.id))) continue;
+    // 选中校验必须用列表原样行（rowToken 在列表里生成，不含自定义字段值）。
     if (g.request.scope === 'selected' && rowToken(row) !== selected.get(String(row.id)))
       throw new AppError('EXPORT_VIEW_CHANGED', '选中记录已变化，请刷新列表并重新核对选择', 409);
+    const extended = customValues ? { ...row, ...(customValues.get(String(row.id)) ?? {}) } : row;
     const rows =
       schema === 'matched_lines'
         ? ((row.matchedLines as Record<string, unknown>[] | undefined) ?? []).map((line) => ({
@@ -65,7 +96,7 @@ function appendPage(g: Generation, page: ExportPage, selected: Map<string, strin
             [g.request.kind === 'inbound' ? 'receiptNo' : 'orderNo']:
               row[g.request.kind === 'inbound' ? 'receiptNo' : 'orderNo'],
           }))
-        : [row];
+        : [extended];
     for (const exportRow of rows) {
       const cells = g.writer.append(exportRow);
       if (g.job.preview.length < 20) g.job.preview.push(cells);
@@ -90,7 +121,7 @@ export async function generateSnapshot(db: Database, g: Generation): Promise<voi
         ),
       );
     if (g.request.scope === 'page') {
-      appendPage(g, current, selected);
+      await appendPage(tx, g, current, selected);
       await g.hooks.afterBatch?.(g.job.processed);
     } else await appendBatches(tx, g, { read, selected, current });
     validateCompletedExport(g, selected.size);
@@ -118,7 +149,7 @@ async function appendBatches(
       throw new AppError('EXPORT_VIEW_CHANGED', '导出记录不完整，请刷新后重试', 409);
     after = page.nextCursor;
     readCount += page.items.length;
-    appendPage(g, page, context.selected);
+    await appendPage(db, g, page, context.selected);
     await g.writer.drain();
     await g.hooks.afterBatch?.(g.job.processed);
   }

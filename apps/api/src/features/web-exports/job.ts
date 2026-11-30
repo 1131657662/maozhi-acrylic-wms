@@ -1,19 +1,21 @@
-import { listFields, matchedLineFields, type ExportJob, type ExportRequest } from '@wms/contracts';
+import { listFields, matchedLineFields, type ExportJob, type ExportRequest, type ListField } from '@wms/contracts';
 import { hash } from '../../shared/hash.ts';
 import { reportNames } from './report-header.ts';
 import { reportKindSchema } from '@wms/contracts';
 
-export function exportFields(request: ExportRequest) {
+export function exportFields(request: ExportRequest, extra: ListField[] = []) {
   if (request.schema === 'matched_lines' && (request.kind === 'inbound' || request.kind === 'outbound'))
     return matchedLineFields(request.kind);
-  return listFields[request.kind];
+  return [...listFields[request.kind], ...extra];
 }
 
-export function newExportJob(request: ExportRequest): ExportJob {
+/** `extra` 是 P2-5 的自定义字段导出列（中文标签由字段定义提供）。 */
+export function newExportJob(request: ExportRequest, extra: ListField[] = []): ExportJob {
   const now = Date.now();
   const schema = request.schema ?? 'document_summary';
   const format = request.format ?? 'xlsx';
   const reportKind = reportKindSchema.safeParse(request.kind);
+  const fields = exportFields(request, extra);
   return {
     id: request.requestId,
     kind: request.kind,
@@ -25,7 +27,7 @@ export function newExportJob(request: ExportRequest): ExportJob {
     expiresAt: new Date(now + 86_400_000).toISOString(),
     processed: 0,
     total: 0,
-    columns: request.columns.map((key) => ({ key, label: exportFields(request).find((f) => f.key === key)!.label })),
+    columns: request.columns.map((key) => ({ key, label: fields.find((f) => f.key === key)!.label })),
     totals: {},
     preview: [],
     error: null,

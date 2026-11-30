@@ -5,6 +5,7 @@ import { catalogTable, canonicalCatalog } from './catalogs.ts';
 import { masterItem } from './fields.ts';
 import { partyProjection } from './party-projection.ts';
 import { masterListPredicate } from './search-query.ts';
+import { resolveCustomFieldFilters, takeCustomFieldFilters } from '../custom-fields/filter.ts';
 
 export function sourcePredicate(catalog: MasterCatalog): string {
   return `source_del_flag=0${catalog === 'products' ? " AND source_kind<>'sku-spec'" : ''}`;
@@ -20,12 +21,30 @@ async function attachOwnerNames(db: Database, catalog: MasterCatalog, items: Mas
   const names = new Map(owners.map((row) => [String(row.code), String(row.name)]));
   return items.map((item) => ({ ...item, ownerName: item.ownerCode ? (names.get(item.ownerCode) ?? null) : null }));
 }
+/**
+ * 商品/货主列表支持 `cf.<fieldKey>=值`（P2-5）：只对 product/owner 生效；
+ * 其他资料类型出现该参数按「不支持按自定义字段筛选」明确 422，避免静默忽略筛选。
+ */
 export async function listMasterItems(db: Database, input: MasterCatalog, query: unknown = {}) {
   const catalog = canonicalCatalog(input);
-  const parsed = masterListQuerySchema.parse(query),
-    filter = masterListPredicate(catalog, parsed),
+  const { query: raw, filters } = takeCustomFieldFilters(query);
+  const parsed = masterListQuerySchema.parse(raw),
     table = catalogTable(catalog);
+  const objectType =
+    catalog === 'products' ? 'product' : catalog === 'owners' || catalog === 'suppliers' ? 'owner' : null;
+  // 自定义字段筛选只对商品/货主有意义；其他资料类型带该参数说明前端用错了对象，明确 422。
+  if (filters.length && !objectType)
+    throw new AppError('CUSTOM_FIELD_FILTER_UNSUPPORTED', '该资料类型不支持按自定义字段筛选', 422);
   return db.readSnapshot(async (tx) => {
+    const customPredicates = objectType
+      ? await resolveCustomFieldFilters(
+          tx,
+          objectType,
+          filters,
+          `${table}.${objectType === 'owner' ? 'code' : 'id'}`,
+        )
+      : [];
+    const filter = masterListPredicate(catalog, parsed, customPredicates);
     const total = Number((await tx.get(`SELECT COUNT(*) AS n FROM ${table} WHERE ${filter.sql}`, filter.values))?.n);
     // T2-6：商品编码是内部 UUID，不能按 code 排序；按建档时间倒序（新建商品在第一页），
     // 同一毫秒内用 code 兜底，保证分页稳定不重不漏。

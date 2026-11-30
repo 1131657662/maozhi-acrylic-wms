@@ -20,18 +20,30 @@ import { z } from 'zod';
 import { ItemEditor, NewItemButton } from './item-editor';
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
+import {
+  CustomFieldFilterDrawer,
+  customFieldFilterValues,
+  withCustomFieldFilters,
+  type CustomFieldFilterInput,
+  type CustomFieldFilterParams,
+} from '../custom-fields/filters';
+
+type CatalogQuery = { page: number; pageSize: number; keyword: string } & CustomFieldFilterParams;
 
 export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
   const [contactOwner, setContactOwner] = useState<string | null>(null);
   const [editing, setEditing] = useState<MasterItem | null>(null);
   const [creating, setCreating] = useState(false);
-  const [query, setQuery] = useState({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '' });
+  const [query, setQuery] = useState<CatalogQuery>({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '' });
   const { data, isLoading, error, refetch } = useMasterItems(catalog, query);
   const ownerTab = catalog === 'owners' || catalog === 'suppliers';
   const customers = useMasterItems('customers', { page: 1, pageSize: 200, status: 'all' }, ownerTab);
   const customerNames = new Map((customers.data?.items ?? []).map((item) => [item.code, item.name]));
   const optionLabel = (options: readonly { value: string; label: string }[], value?: string | null) =>
     options.find((option) => option.value === value)?.label ?? '—';
+  // P2-5：货主页签按自定义字段值筛选（客户/仓库/车辆等对象没有该能力，不显示入口）。
+  const applyCustomFilters = (next: CustomFieldFilterInput) =>
+    setQuery((previous) => ({ ...withCustomFieldFilters(previous, next), page: 1 }));
   const update = useUpdateMasterItem();
   const lock = useSubmitLock();
   const references =
@@ -54,9 +66,7 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
           {
             title: t.defaultCustomer,
             render: (_: unknown, row: MasterItem) =>
-              row.defaultCustomerCode
-                ? (customerNames.get(row.defaultCustomerCode) ?? row.defaultCustomerCode)
-                : '—',
+              row.defaultCustomerCode ? (customerNames.get(row.defaultCustomerCode) ?? row.defaultCustomerCode) : '—',
           },
           {
             title: t.preferredMeasureMode,
@@ -130,6 +140,13 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
             allowClear
             onSearch={(keyword) => setQuery({ ...query, keyword, page: 1 })}
           />
+          {ownerTab && (
+            <CustomFieldFilterDrawer
+              objectType="owner"
+              values={customFieldFilterValues(query)}
+              onChange={applyCustomFilters}
+            />
+          )}
         </Toolbar>
       </Card>
       {error && (

@@ -7,7 +7,12 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { logger } from '../../shared/logger.ts';
 import { ExportFiles } from './files.ts';
 import { exportReader } from './read.ts';
-import { generateSnapshot, requestedFields, type ExportHooks } from './generate.ts';
+import { generateSnapshot, requestedFields, type CustomExport, type ExportHooks } from './generate.ts';
+import {
+  customExportObjectType,
+  resolveCustomExportColumns,
+  resolveCustomExportDefinitions,
+} from '../custom-fields/export-columns.ts';
 import { CsvWriter } from './csv-writer.ts';
 import { XlsxWriter, type ExportWriter } from './writer.ts';
 import { newExportJob } from './job.ts';
@@ -46,7 +51,9 @@ export class WebExports {
   async create(request: ExportRequest, actor: Actor): Promise<ExportJob> {
     await this.ready;
     await this.expire();
-    requestedFields(request);
+    // P2-5：先把 `custom:<fieldKey>` 列解析成中文标签列并校验可导出，再校验整份列清单。
+    const customFields = await resolveCustomExportColumns(this.db, request);
+    requestedFields(request, customFields);
     if (request.format === 'csv' && request.kind.startsWith('report-'))
       throw new AppError('EXPORT_FORMAT', '报表导出仅支持 XLSX', 422);
     exportReader(request.kind, request.query);
@@ -68,7 +75,7 @@ export class WebExports {
       throw new AppError('EXPORT_BUSY', '已有导出在进行，请查看进度或取消后再试', 409);
     }
     if (this.active) throw new AppError('EXPORT_BUSY', '已有导出在进行，请查看进度或取消后再试', 409);
-    const promise = this.createReserved(request, actor);
+    const promise = this.createReserved(request, actor, customFields);
     this.starting = { requestId: request.requestId, requestHash, promise };
     try {
       return await promise;
@@ -76,9 +83,13 @@ export class WebExports {
       if (this.starting?.requestId === request.requestId) this.starting = undefined;
     }
   }
-  private async createReserved(request: ExportRequest, actor: Actor): Promise<ExportJob> {
+  private async createReserved(
+    request: ExportRequest,
+    actor: Actor,
+    customFields: Awaited<ReturnType<typeof resolveCustomExportColumns>>,
+  ): Promise<ExportJob> {
     await assertExportLimit(this.db, request);
-    const job = newExportJob(request);
+    const job = newExportJob(request, customFields);
     this.active = job.id;
     this.jobs.set(job.id, job);
     try {
@@ -133,10 +144,18 @@ export class WebExports {
     let writer: ExportWriter | undefined;
     try {
       const reportKind = reportKindSchema.safeParse(request.kind);
+      const customFields = await resolveCustomExportColumns(this.db, request);
+      const customExport: CustomExport | undefined = customFields.length
+        ? {
+            objectType: customExportObjectType(request)!,
+            definitions: await resolveCustomExportDefinitions(this.db, request),
+            fields: customFields,
+          }
+        : undefined;
       const config = {
         filename: this.files.file(job.id, 'part'),
         kind: request.kind,
-        fields: requestedFields(request),
+        fields: requestedFields(request, customFields),
         totalLabelKey: listFields[request.kind][0]!.key,
         rowUnit: job.schema === 'matched_lines' ? ('行' as const) : ('条' as const),
         ...(reportKind.success
@@ -157,6 +176,7 @@ export class WebExports {
         writer,
         cancelled: () => this.cancellations.has(job.id),
         hooks: this.hooks,
+        ...(customExport ? { customExport } : {}),
       });
       await this.hooks.beforePublish?.();
       this.ensureNotCancelled(job);

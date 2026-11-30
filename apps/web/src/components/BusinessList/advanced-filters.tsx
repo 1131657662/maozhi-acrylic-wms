@@ -3,10 +3,18 @@ import { Button, Drawer, Space, theme } from 'antd';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { FILTER_DRAWER_WIDTH, filterText } from './filter-text';
 
-export function FilterGroup({ group, children }: { group: keyof typeof filterText.groups; children: ReactNode }) {
+export function FilterGroup({
+  group,
+  title,
+  children,
+}: {
+  group?: keyof typeof filterText.groups;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="document-filter-group">
-      <h3>{filterText.groups[group]}</h3>
+      <h3>{title ?? (group ? filterText.groups[group] : '')}</h3>
       {children}
     </section>
   );

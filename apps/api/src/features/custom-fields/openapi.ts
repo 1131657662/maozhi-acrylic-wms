@@ -1,8 +1,11 @@
 import {
   createCustomFieldSchema,
+  customFieldBackfillJobSchema,
+  customFieldIndexStatusQuerySchema,
   customFieldItemSchema,
   customFieldListQuerySchema,
   customFieldPageSchema,
+  customFieldSearchFieldSchema,
   updateCustomFieldSchema,
 } from '@wms/contracts';
 import { z } from 'zod';
@@ -10,8 +13,8 @@ import { customFieldExportQuerySchema } from './export.ts';
 import type { Operation } from '../../openapi.ts';
 
 /**
- * 自定义字段定义操作（P2-3）。挂在既有 /master 与 /master-data 前缀下，不新增顶层资源；
- * 只有定义 CRUD（无 DELETE），不涉及字段值、动态表单或索引回填（P2-4/P2-5）。
+ * 自定义字段定义操作（P2-3）与搜索索引（P2-5）。挂在既有 /master 前缀下，不新增顶层资源；
+ * 只有定义 CRUD（无 DELETE）与索引回填状态/重试，不涉及库存、流水或单据状态。
  */
 export const customFieldOperations: Operation[] = [
   {
@@ -29,6 +32,21 @@ export const customFieldOperations: Operation[] = [
     query: customFieldExportQuerySchema,
     response: z.string(),
     responseMedia: 'text/csv',
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/custom-fields/index-status',
+    summary: '可搜索字段与索引回填状态：回填中/失败的字段不参与筛选，带进度与失败原因',
+    query: customFieldIndexStatusQuerySchema,
+    response: z.array(customFieldSearchFieldSchema),
+    channel: 'web',
+  },
+  {
+    method: 'post',
+    path: '/custom-fields/{id}/backfill',
+    summary: '重试索引回填：字段必须仍可搜索；正在回填时 409，完成后返回任务状态',
+    response: customFieldBackfillJobSchema,
     channel: 'web',
   },
   {
