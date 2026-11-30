@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { mergeChangedPaths, parseUntrackedStatus, type ChangedPath } from './e2e-impact/changes.ts';
 import { isCatalogSpec, loadImpact, resolveImpact, type ImpactResult } from './e2e-impact/map.ts';
 
 const REPOSITORY = fileURLToPath(new URL('../', import.meta.url));
@@ -50,25 +51,30 @@ function splitPaths(value: string): string[] {
     .filter(Boolean);
 }
 
-function gitChangedPaths(base: string): string[] {
+function gitStdout(args: readonly string[]): string {
+  const result = spawnSync('git', args, { cwd: REPOSITORY, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`git ${args[0]} 失败：${result.stderr.trim()}`);
+  return result.stdout;
+}
+
+function nulPaths(output: string): string[] {
+  return output.split('\0').filter(Boolean);
+}
+
+function gitChangedPaths(base: string): ChangedPath[] {
   const verify = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${base}^{commit}`], {
     cwd: REPOSITORY,
     encoding: 'utf8',
   });
   if (verify.status !== 0) throw new Error(`无效的 --base：${base}（不是可解析的 git ref）`);
-  const diff = spawnSync('git', ['diff', '--name-only', '--diff-filter=ACMR', base, '--'], {
-    cwd: REPOSITORY,
-    encoding: 'utf8',
-  });
-  if (diff.status !== 0) throw new Error(`git diff 失败：${diff.stderr.trim()}`);
-  return diff.stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const tracked = nulPaths(gitStdout(['diff', '--name-only', '-z', '--diff-filter=ACMR', base, '--']));
+  const deleted = nulPaths(gitStdout(['diff', '--name-only', '-z', '--diff-filter=D', base, '--']));
+  const untracked = parseUntrackedStatus(gitStdout(['status', '--porcelain', '-z', '--untracked-files=all']));
+  return mergeChangedPaths(tracked, deleted, untracked);
 }
 
 function report(options: Options, changedCount: number, result: ImpactResult): void {
-  const source = options.paths ? `--paths（${changedCount} 个）` : `git diff --name-only ${options.base}`;
+  const source = options.paths ? `--paths（${changedCount} 个）` : `git diff + 未跟踪/删除（${options.base}）`;
   console.log(`E2E 影响分析：${source}；变更 ${changedCount} 个路径。`);
   for (const skipped of result.skipped) console.log(`跳过：${skipped.file}（${skipped.reason}）`);
   const main = result.specs.filter((spec) => !isCatalogSpec(spec)).length;
@@ -90,9 +96,10 @@ function printUsage(): void {
     [
       '用法：npm run test:e2e:impact -- [--base=<ref>] [--paths=<a,b>] [--dry-run]',
       '  --base=<ref>  git 比较基准，默认 HEAD（工作区相对 HEAD）；批次收口用 --base=origin/master',
-      '  --paths=...   以给定逗号分隔路径代替 git diff（排障/验证用）',
+      '               变更包含未跟踪新文件与删除文件，二者都必须映射或 fail closed',
+      '  --paths=...   以给定逗号分隔路径代替 git 变更（排障/验证用）',
       '  --dry-run     只打印受影响的 spec，不启动 Playwright',
-      '无映射路径 fail closed 并退出 1；跳过清单见 tests/e2e/impact-map.json。',
+      '无映射路径 fail closed 并退出 1；跳过与 all 映射见 tests/e2e/impact-map.json。',
     ].join('\n'),
   );
 }
@@ -109,7 +116,9 @@ function main(): number {
     return 1;
   }
   if (result.specs.length === 0) {
-    console.log('无受影响 E2E：本次变更均在跳过清单内。');
+    console.log(
+      changed.length === 0 ? '无变更路径（工作区干净）：无受影响 E2E。' : '无受影响 E2E：本次变更均在跳过清单内。',
+    );
     return 0;
   }
   const mainSpecs = result.specs.filter((spec) => !isCatalogSpec(spec));

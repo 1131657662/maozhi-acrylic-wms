@@ -24,6 +24,12 @@ export interface ImpactSkippedPath {
   readonly reason: string;
 }
 
+export interface ImpactChange {
+  readonly file: string;
+  /** 相对 base 已删除的文件：按路径映射；删除 spec 时跑其余全部 spec。 */
+  readonly deleted?: boolean;
+}
+
 export interface ImpactResult {
   readonly specs: string[];
   readonly unmapped: string[];
@@ -65,13 +71,23 @@ export function validateImpactMap(value: unknown, repository: string, allSpecs: 
 }
 
 /** 最长前缀命中；tests/e2e 的 spec 只跑自身，helper/fixture 变更按全部 spec 处理。 */
-export function resolveImpact(paths: readonly string[], impact: ImpactMap, allSpecs: readonly string[]): ImpactResult {
+export function resolveImpact(
+  changes: readonly (string | ImpactChange)[],
+  impact: ImpactMap,
+  allSpecs: readonly string[],
+): ImpactResult {
   const specs = new Set<string>();
   const unmapped: string[] = [];
   const skipped: ImpactSkippedPath[] = [];
-  for (const raw of paths) {
-    const file = normalizePath(raw);
+  for (const raw of changes) {
+    const change: ImpactChange = typeof raw === 'string' ? { file: raw } : raw;
+    const file = normalizePath(change.file);
     if (!file) continue;
+    if (change.deleted && SPEC_PATTERN.test(file)) {
+      // 删除 spec 会改变覆盖：必须同步 impact-map，不得静默少跑。
+      unmapped.push(file);
+      continue;
+    }
     if (SPEC_PATTERN.test(file)) {
       specs.add(file);
       continue;

@@ -75,12 +75,37 @@ test('契约、迁移与根配置映射为全部 spec', () => {
   }
 });
 
-test('E2E 服务器/夹具脚本映射为全部 spec，其他工具脚本跳过', () => {
-  assert.deepEqual(resolveImpact(['scripts/e2e-api.ts'], impact, allSpecs).specs, allSpecs);
-  assert.deepEqual(resolveImpact(['scripts/e2e-list-fixtures.ts'], impact, allSpecs).specs, allSpecs);
-  const skipped = resolveImpact(['scripts/copy/scan.ts'], impact, allSpecs);
-  assert.deepEqual(skipped.specs, []);
-  assert.equal(skipped.skipped.length, 1);
+test('scripts/ 不再整体跳过：E2E 环境脚本与其它脚本都映射为全部 spec', () => {
+  for (const path of [
+    'scripts/mysql/test-database.ts',
+    'scripts/mysql/start.ps1',
+    'scripts/e2e-api.ts',
+    'scripts/e2e-teardown.ts',
+    'scripts/e2e-list-fixtures.ts',
+    'scripts/verify-inventory-posting.ts',
+    'scripts/copy/scan.ts',
+  ]) {
+    assert.deepEqual(resolveImpact([path], impact, allSpecs).specs, allSpecs);
+  }
+  assert.equal(
+    impact.skip.some((entry) => entry.prefix === 'scripts/'),
+    false,
+  );
+});
+
+test('未跟踪新文件按路径映射，未知新路径仍 fail closed', () => {
+  const mapped = resolveImpact([{ file: 'apps/web/src/features/inbound/new-file.ts' }], impact, allSpecs);
+  assert.ok(mapped.specs.includes('tests/e2e/inbound-list-b.spec.ts'));
+  const unknown = resolveImpact([{ file: 'apps/web/src/unknown/new-file.ts' }], impact, allSpecs);
+  assert.deepEqual(unknown.unmapped, ['apps/web/src/unknown/new-file.ts']);
+});
+
+test('删除的产品文件仍按路径选 spec；删除 spec 必须同步 impact-map（fail closed）', () => {
+  const product = resolveImpact([{ file: 'apps/web/src/features/outbound/list.tsx', deleted: true }], impact, allSpecs);
+  assert.ok(product.specs.includes('tests/e2e/outbound.spec.ts'));
+  const deletedSpec = resolveImpact([{ file: 'tests/e2e/inbound-list-b.spec.ts', deleted: true }], impact, allSpecs);
+  assert.deepEqual(deletedSpec.specs, []);
+  assert.deepEqual(deletedSpec.unmapped, ['tests/e2e/inbound-list-b.spec.ts']);
 });
 
 test('目录套件 spec 与主套件 spec 可区分', () => {
