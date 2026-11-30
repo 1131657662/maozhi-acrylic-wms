@@ -1,6 +1,6 @@
 # 第一里程碑验收记录
 
-- 2026-11-30：**E2E 稳定性 P0 止血批**（分支 `codex/e2e-p0-hold`，HEAD `e939734`）完成 P0-1…P0-4 与 W1 干净全量：主套件 **377/377**（42.1 min）、目录套件 **20/20**（4.7 min）首跑全绿、flaky=0，HTTP `/auth/login` **5 次/轮**，MySQL 冷启动 72 s→0.9 s、W1 零新增 redo 告警；t6 复核 **pass**、`npm run test` 731/731、`npm run build` exit 0。**未合并、未推送**，待用户确认；详见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)。
+- 2026-11-30：**E2E 稳定性 P0 止血批**（分支 `codex/e2e-p0-hold`，代码 HEAD `e939734`、收尾 `1f35f89`）完成 P0-1…P0-4 与 W1 干净全量：主套件 **377/377**（42.1 min）、目录套件 **20/20**（4.7 min）首跑全绿、flaky=0，HTTP `/auth/login` **5 次/轮**，MySQL 冷启动 72 s→0.9 s、W1 零新增 redo 告警；t6 复核 **pass**、`npm run test` 731/731、`npm run build` exit 0。**已按用户授权以 `--no-ff` 合并 master（merge `5c9c638`），origin/master 同步；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）；详见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)。**
 
 - 2026-11-12：**B5c-1 多次发货、发满结单与短关**代码及本地自动化验证完成，test 295/295、build exit 0、完整 E2E 121/0（主 112 + catalog 9），三项 exit 均为 0。019 仅在随机测试库验证，未应用开发样本库；未合并、未推送。原始输出与后续边界见 [B5C_SPEC.md §15](B5C_SPEC.md#15-实施拆分与工作量)。
 

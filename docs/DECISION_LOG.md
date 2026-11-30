@@ -2,7 +2,7 @@
 
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
-2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；**不推翻**「测试分层与验证节奏（生效，2026-11-28）」——后者仍只规定「什么时候跑」，本条补充「跑时必须带什么证据、如何判定通过」。**未合并 master，合并仍须用户确认。**
+2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；**不推翻**「测试分层与验证节奏（生效，2026-11-28）」——后者仍只规定「什么时候跑」，本条补充「跑时必须带什么证据、如何判定通过」。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**
 
 | # | 决定（2026-11-30 生效，执行口径） | 落点 |
 |---|---|---|
@@ -13,7 +13,7 @@
 | E2E-P0-5 | **合并门槛新增**（在「完整 test + 完整 E2E 各一次」之上）：①失败必须带 trace/error-context/API 日志；②首跑失败/重试通过必须登记 `docs/E2E_FLAKE_LEDGER.md`（首跑/重试/隔离/repeat5/证据）；③仅重试通过不算通过，禁止用 `retries` 刷绿、禁止提高 `httpLimit`、禁止固定 sleep/fixme 掩盖。 | `AGENTS.md`「验证与证据」、`docs/E2E_FLAKE_LEDGER.md` |
 | E2E-P0-6 | **W1 口径**：1 worker；`retries:1` 仅在完整套件轮用 CLI 执行（配置默认仍 0，P1-2 未实施）；报告必须同时给首跑与重试后数字；本轮主套件 377/377、目录 20/20、登录 5、flaky 0。 | `docs/E2E_P0_ACCEPTANCE.md`、`docs/E2E_FLAKE_LEDGER.md` §3 |
 
-规则：①本条只登记测试/环境基础设施与合并判定口径，不改业务语义、库存链路、接口/契约/迁移；②目录套件每例独立 API 实例与限流器，其 UI 登录不计入主套件 ≤6；③restore 演练产生的 `maozhi_restore_*` 在 <120 min 内保留为演练证据，超龄后由 sweep 回收；其对应 `mr_*` 账号暂不自动删除（已知 P1 残留，见 `AUDIT_FINDINGS`）；④P1-2…P1-5 未在本批实施，不得据 W1 宣称 P1 已完成；⑤合并 master 仍须用户确认，并按「分支与提交纪律」`--no-ff`。
+规则：①本条只登记测试/环境基础设施与合并判定口径，不改业务语义、库存链路、接口/契约/迁移；②目录套件每例独立 API 实例与限流器，其 UI 登录不计入主套件 ≤6；③restore 演练产生的 `maozhi_restore_*` 在 <120 min 内保留为演练证据，超龄后由 sweep 回收；其对应 `mr_*` 账号暂不自动删除（已知 P1 残留，见 `AUDIT_FINDINGS`）；④P1-2…P1-5 未在本批实施，不得据 W1 宣称 P1 已完成；⑤本批已于 2026-11-30 按用户授权 `--no-ff` 合并 master（merge `5c9c638`）；此后若再改此口径，须按「分支与提交纪律」另开分支并重新登记。
 
 证据：`docs/E2E_P0_ACCEPTANCE.md`；`.local/evidence/{p0-1-smoke,p0-2,p0-3,p0-4,w1}/`（不进 Git）。
 

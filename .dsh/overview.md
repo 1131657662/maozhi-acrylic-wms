@@ -1,6 +1,6 @@
 # 项目总览：maozhi-acrylic-wms
 
-> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `ed698d5`（多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`、origin/master 同步）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `5c9c638`（**E2E P0 止血已合并**：merge `5c9c638`，代码 HEAD `e939734`、收尾 `1f35f89`、origin/master 同步；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`）。
 
 ## 1. 一句话定位
 
