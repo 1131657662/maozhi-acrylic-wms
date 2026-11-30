@@ -595,3 +595,52 @@ test('P2-3 导出字段清单：与筛选一致、中文表头/标签、无 UUID
     await dispose();
   }
 });
+
+test('P2-3 导出字段清单：= + - @ 公式注入防护，文本列加前缀、数字列不加', async () => {
+  const { app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const create = (body: Record<string, unknown>) => web.post(ENDPOINT).set('Origin', origin).send(body);
+    await create({
+      objectType: 'product',
+      fieldKey: 'formula_num',
+      label: '=1+1',
+      dataType: 'number',
+      unit: '=unit',
+      decimalPlaces: 2,
+      sortOrder: -5,
+      description: '+cmd',
+    }).expect(200);
+    await create({
+      objectType: 'batch',
+      fieldKey: 'formula_sel',
+      label: '-cmd',
+      dataType: 'select',
+      options: ['@opt', '+opt'],
+      description: '@cmd',
+    }).expect(200);
+    await create({
+      objectType: 'owner',
+      fieldKey: 'formula_text',
+      label: '+cmd',
+      dataType: 'text',
+      description: '-cmd',
+    }).expect(200);
+
+    const csv = (await web.get(`${ENDPOINT}/export`).expect(200)).text;
+    const lines = csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
+    assert.equal(lines[0]?.includes('对象类型,字段标签,数据类型'), true);
+    // 文本列（标签/单位/下拉/说明）全部加 ' 前缀；排序 -5 是数字列，不加前缀。
+    assert.equal(lines[1], "商品,'=1+1,数字,'=unit,2,否,否,否,—,-5,启用,'+cmd");
+    assert.equal(lines[2], "批次,'-cmd,下拉,—,—,否,否,否,'@opt、+opt,0,启用,'@cmd");
+    assert.equal(lines[3], "货主,'+cmd,文本,—,—,否,否,否,—,0,启用,'-cmd");
+    // 未被当作公式的原始单元格形态不出现（=1+1 / -5 仅在带前缀或数字列）。
+    assert.doesNotMatch(csv, /(^|,)=1\+1(,|$)/m);
+    assert.doesNotMatch(csv, /(^|,)\+cmd(,|$)/m);
+    assert.doesNotMatch(csv, /(^|,)-cmd(,|$)/m);
+    assert.doesNotMatch(csv, /(^|,)@cmd(,|$)/m);
+    console.log('P2_3_FIELD_EXPORT_FORMULA', JSON.stringify({ formulaRows: 3, prefix: "'" }));
+  } finally {
+    await dispose();
+  }
+});

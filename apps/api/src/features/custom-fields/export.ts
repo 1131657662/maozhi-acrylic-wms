@@ -37,9 +37,12 @@ export const CUSTOM_FIELD_EXPORT_HEADERS = [
 ] as const;
 
 const emptyCell = '—';
+// 与 web-exports/csv-writer 一致：文本列以 = + - @ 开头时加 '，防止 Excel 公式注入；数字列不处理。
+const numericColumns = new Set([4, 9]);
 
-function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+function csvCell(value: string, protectFormula = true): string {
+  const safe = protectFormula && /^[=+\-@]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 function booleanText(value: boolean): string {
@@ -75,7 +78,12 @@ export async function exportCustomFields(db: Database, input: unknown) {
     page += 1;
     if (result.items.length === 0) break;
   } while (items.length < total);
-  const lines = [[...CUSTOM_FIELD_EXPORT_HEADERS], ...items.map(exportRow)].map((row) => row.map(csvCell).join(','));
+  const lines = [
+    CUSTOM_FIELD_EXPORT_HEADERS.map((header) => csvCell(header, false)),
+    ...items.map((item) =>
+      exportRow(item).map((value, index) => csvCell(value, !numericColumns.has(index))),
+    ),
+  ].map((row) => row.join(','));
   return {
     fileName: CUSTOM_FIELD_EXPORT_FILE_NAME,
     body: `\uFEFF${lines.join('\r\n')}\r\n`,

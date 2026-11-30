@@ -101,7 +101,8 @@ export function auditChanges(actionName: string, beforeValue: unknown, afterValu
   const action = auditAction(actionName);
   const before = parsedAuditObject(beforeValue),
     after = parsedAuditObject(afterValue);
-  const projected = actionName.startsWith('custom-field.')
+  const customFieldAction = actionName.startsWith('custom-field.');
+  const projected = customFieldAction
     ? [...new Set([...customFieldProjectionFields, ...action.fields])]
     : action.fields;
   return projected
@@ -115,8 +116,8 @@ export function auditChanges(actionName: string, beforeValue: unknown, afterValu
       before: display(key, before[key], action.kind),
       after: display(key, after[key], action.kind),
     }))
-    // 新增时 after 里的可选空值（unit/description 等）会渲染成「未记录→未记录」，不进入摘要与详情。
-    .filter((change) => change.before !== change.after);
+    // 仅 custom-field 的新增/编辑需要丢弃「未记录→未记录」这类可选空值噪声；不改全站其他审计。
+    .filter((change) => !customFieldAction || change.before !== change.after);
 }
 export function auditSummary(changes: AuditChange[]): string | null {
   const summary = changes.map((change) => `${change.label} ${change.before}→${change.after}${change.unit}`).join('；');

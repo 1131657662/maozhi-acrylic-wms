@@ -68,6 +68,12 @@ test('B6c-2 detail uses Chinese structured changes and safe same-request summari
         ['未识别', '未识别'],
       );
     }
+    // T3-4：before≠after 的渲染去重只限定 custom-field；其他动作即使两边都映射为「未识别」仍保留变更。
+    const nonCustomField = auditChanges('stocktake.post', { status: 'unknown-one' }, { status: 'unknown-two' });
+    assert.deepEqual(
+      nonCustomField.map((change) => [change.field, change.before, change.after]),
+      [['status', '未识别', '未识别']],
+    );
     assert.doesNotMatch(JSON.stringify(detail.body), new RegExp(c.target));
   } finally {
     await c.dispose();

@@ -38,11 +38,11 @@
 | 项目 | 命令 | 结果 |
 |---|---|---|
 | 类型检查/构建 | `npm run build` | **exit 0**（严格 typecheck + Umi 生产构建） |
-| API/迁移测试 | `npx tsx --test apps/api/tests/custom-fields.test.ts` | **5/5 pass**（036 列/唯一键/7 CHECK/数字 NULL 拒绝/无索引表与值列/库存计数不变/有数据拒绝 down/空表 down+再 up；7 类建档；身份只读与停用不删除；筛选/排序/分页；导出 CSV 与筛选/转义） |
+| API/迁移测试 | `npx tsx --test apps/api/tests/custom-fields.test.ts` | **6/6 pass**（036 列/唯一键/7 CHECK/数字 NULL 拒绝/无索引表与值列/库存计数不变/有数据拒绝 down/空表 down+再 up；7 类建档；身份只读与停用不删除；筛选/排序/分页；导出 CSV 与筛选/转义；`= + - @` 公式注入前缀） |
 | 批次回归（036 成为最新迁移） | `npx tsx --test apps/api/tests/product-batches.test.ts` | **5/5 pass**（只改测试顺序：先 `rewindTo('035_product_batches')` 再验 035 down，不改产品逻辑） |
 | 迁移验收 SQL | `scripts/sql/verify-custom-field-defs.sql`（独立临时库，含 1 个数字字段与 1 个下拉字段） | 9 条语句全部执行；`field_columns=16`、唯一键 `object_type,field_key`、7 CHECK、完整性 8 项全 **0**、`custom_field_index_table=0`、`custom_fields_columns=0`；`invalid_number_meta` 已覆盖数字 `decimal_places IS NULL` |
-| 自定义字段 E2E | `npx playwright test tests/e2e/custom-fields.spec.ts` | **2/2 pass**（`?tab=custom-fields` 直达、无侧栏项、建字段、重复键 422、编辑身份只读、停用/启用、筛选/空态、导出下载 CSV 无 UUID/字段键、1440/1280 无整页横向滚动；7 类对象各 1 个字段、数字单位/小数位、页签 query 往返） |
-| 项目全量测试 | `npm run test` | **736/736 pass，exit 0（25m58s）**（API + 小程序 + 设计 token 检查；含 custom-fields 5 例与批次回归；t5 修复后完整跑） |
+| 自定义字段 E2E | `npx playwright test tests/e2e/custom-fields.spec.ts` | **2/2 pass**（`?tab=custom-fields` 直达、无侧栏项、建字段、重复键 422、编辑身份只读、停用/启用、筛选/空态、导出下载 CSV 无 UUID/字段键、`'=E2E`/`'@cmd` 公式前缀、1440/1280 无整页横向滚动；7 类对象各 1 个字段、数字单位/小数位、页签 query 往返） |
+| 项目全量测试 | `npm run test` | **737/737 pass，exit 0（25m56s）**（API + 小程序 + 设计 token 检查；含 custom-fields 6 例与批次回归；t7 修复后完整跑） |
 | 受影响 E2E | `npx playwright test tests/e2e/custom-fields.spec.ts tests/e2e/product-batches.spec.ts tests/e2e/master-numbering.spec.ts tests/e2e/boundary.spec.ts tests/e2e/product-code-hidden.spec.ts tests/e2e/master-b6a.spec.ts tests/e2e/owner-filter.spec.ts tests/e2e/master-first-page.spec.ts tests/e2e/master-search.spec.ts tests/e2e/master-search-error.spec.ts tests/e2e/master-search-vehicle.spec.ts` | **37/37 pass（4.4m）**：新页签、基础资料六页签/分页/搜索、商品 UUID 隐藏、批次子视图、货主页签均未回归 |
 
 - 截图：`.local/evidence/p2-3/custom-fields-1440.png`、`custom-fields-1280.png`（不入 Git）。
@@ -55,7 +55,7 @@
 - **构建通过**：是（`npm run build` exit 0）。
 - **本地库演练**：是（036 up/down/再迁移、旧迁移 down 守卫、验收 SQL 均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图）；**不等于**实体设备/生产验收。
-- **完整 `npm run test` / 完整 `npm run test:e2e`**：**完整 `npm run test` 已跑，736/736 pass（exit 0，25m58s）**；完整主/目录 E2E 留给合并前门禁，本批已跑定向 API、构建、受影响 E2E 与自定义字段 E2E。
+- **完整 `npm run test` / 完整 `npm run test:e2e`**：**完整 `npm run test` 已跑，737/737 pass（exit 0，25m56s）**；完整主/目录 E2E 留给合并前门禁，本批已跑定向 API、构建、受影响 E2E 与自定义字段 E2E。
 
 ## 6. 未做与后续
 
@@ -73,7 +73,15 @@
 | F4 | 036 CHECK 对数字字段 `decimal_places=NULL` 放行（MySQL CHECK 对 NULL 视为通过） | `custom_field_decimal_ck` 改为 `decimal_places IS NOT NULL AND BETWEEN 0 AND 6`；验收 SQL 的 `invalid_number_meta` 覆盖 NULL | 迁移测试直接插入数字 + NULL/7 均被 CHECK 拒绝；验收 SQL 执行通过 |
 | F5 | 测试标题写「6 项 CHECK」 | 改为「7 项 CHECK」 | 标题已改，断言仍为 7 项；定向 API 5/5、`npm run build` exit 0、`npm run test` 736/736 pass |
 
-## 8. 修订记录
+## 8. t7 修复（T3-1/T3-4）
+
+| # | 问题 | 修复 | 证据 |
+|---|---|---|---|
+| T3-1 | CSV 导出未做公式注入防护（阻塞，违反 `WEB_UX_SPEC` §443 与 `csv-writer` 规则） | `custom-fields/export.ts` 的 `csvCell` 对齐 `web-exports/csv-writer`：文本单元格以 `= + - @` 开头时加 `'` 前缀；标签/单位/下拉/说明等文本列全部防护，数字列（小数位/排序）不处理 | API 新增用例覆盖 label/unit/description/options 为 `=1+1`/`+cmd`/`-cmd`/`@cmd`，断言带 `'` 前缀且数字 `-5` 不变；E2E 下载断言 `'=E2E`/`'@cmd` |
+| T3-4 | `auditChanges` 的 before≠after 渲染去重全站生效，改变其他动作审计行为 | 去重限定 `actionName.startsWith('custom-field.')`；其他动作恢复原行为 | `audit-query.test.ts` 增加回归：`stocktake.post` 两个不同原始值都渲染「未识别」时仍保留该变更 |
+
+## 9. 修订记录
 
 - 2026-11-30：新建本记录（P2-3 实现批自测收尾）。分支 `codex/multi-owner-p2-3`（起点 `master@8ca5356`）；未合并 master。
 - 2026-11-30：t5 修复批关闭 t2 的 F1–F5（导出字段清单、审计 target_kind/投影、036 数字小数位 CHECK、测试标题）；补 API 导出测试与 E2E 下载断言，更新验收 SQL/台账/`.dsh`；仍未合并 master。
+- 2026-11-30：t7 修复批关闭 t3 的 T3-1/T3-4（CSV 公式注入前缀保护、审计 before≠after 去重限定 custom-field）；补 API/E2E 与审计回归，未合并 master。

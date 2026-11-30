@@ -121,6 +121,25 @@ test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦�
   expect(csv).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   expect(csv.split('\r\n').filter(Boolean)).toHaveLength(2);
 
+  // 公式注入防护：标签 =E2E、说明 @cmd 下载时带 ' 前缀。
+  await post(page, '/master/custom-fields', {
+    objectType: 'owner',
+    fieldKey: `formula_${suffix}`,
+    label: '=E2E',
+    dataType: 'text',
+    description: '@cmd',
+  });
+  await page.goto('/master-data?tab=custom-fields');
+  const formulaDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出字段清单', exact: true }).click();
+  const formulaDownload = await formulaDownloadPromise;
+  const formulaPath = await formulaDownload.path();
+  expect(formulaPath).not.toBeNull();
+  const formulaCsv = readFileSync(formulaPath!, 'utf8');
+  expect(formulaCsv).toContain("'=E2E");
+  expect(formulaCsv).toContain("'@cmd");
+  expect(formulaCsv).not.toContain(',=E2E,');
+
   // 关闭态下拉动画结束后再量宽度，避免把动画帧当成页面溢出。
   await page.waitForFunction(
     () => !document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden)'),
