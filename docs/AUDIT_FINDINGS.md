@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### 多货主 P2-4 收口：037 自定义字段值/动态字段（2026-11-30；分支 `codex/multi-owner-p2-4`，未合并 master；t4 评审 pass、t7 复核 pass；t5 收口）
+### 多货主 P2-4 收口：037 自定义字段值/动态字段（2026-11-30；已合并 master：merge `891cf36`；代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步；t4 评审 pass、t7 复核 pass；t5 收口、t8 合并后收尾）
 
-2026-11-30，P2-4（037 为 7 类对象表加 `custom_fields JSON NULL`、服务端按字段定义校验/存取、Web 动态字段区）在分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）完成：提交 `dc622a8`（037/契约/API/测试）→ `5f8e51f`（Web 动态字段）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`），用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）随分支；t4 评审 **verdict=pass**、t7 复核 **pass**。验收见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「多货主 P2-4 实现批」。本批不改库存/流水/单据状态，不建索引、不做搜索/回填/字段值导出，未写样本库 `maozhi_dev_sample`，未合并 master。
+2026-11-30，P2-4（037 为 7 类对象表加 `custom_fields JSON NULL`、服务端按字段定义校验/存取、Web 动态字段区）在分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）完成：提交 `dc622a8`（037/契约/API/测试）→ `5f8e51f`（Web 动态字段）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`），用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）随分支，收尾 `793e936`（验收/台账/.dsh）；t4 评审 **verdict=pass**、t7 复核 **pass**。**已按用户授权以 `--no-ff` 合并 master：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步 `891cf36`；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。** 验收见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「多货主 P2-4 实现批」。本批不改库存/流水/单据状态，不建索引、不做搜索/回填/字段值导出，未写样本库 `maozhi_dev_sample`。
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|

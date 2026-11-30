@@ -83,7 +83,7 @@
 
 ## 多货主 P2-4 实现批：037 自定义字段值、按定义校验与 Web 动态字段（生效，实现口径）
 
-**状态：生效（2026-11-30 实现；t4 评审 verdict=pass、t7 复核 pass；分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）**未合并 master**；用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）随本分支；验收记录见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.5、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 实现**字段值**（7 类对象动态表单、服务端校验、`custom_fields` 落库），不做索引/可搜索/回填/字段值导出（P2-5）。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
+**状态：生效（2026-11-30 实现；t4 评审 verdict=pass、t7 复核 pass；分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）；**已按用户授权以 `--no-ff` 合并 master：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步 `891cf36`；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）**；合并说明覆盖用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）、代码链 `dc622a8`→`5f8e51f`→`969deec`→`76ea66a` 与收尾 `793e936`；验收记录见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.5、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 实现**字段值**（7 类对象动态表单、服务端校验、`custom_fields` 落库），不做索引/可搜索/回填/字段值导出（P2-5）。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
 
 | # | 决定（2026-11-30 生效，实现口径） | 落点 |
 |---|---|---|
@@ -94,7 +94,7 @@
 | P2-4-READ | **读模型**：详情与 `/api/v1/inbound`、`/api/v1/outbound`、`/master/products|owners|batches` 返回 `customFields`；**Web 入库列表行不返回字段值**（`webInboundRowSchema` 显式 `.omit({lines,corrections,customFields})`，保证列表 `rowTokens` 与选中导出重算同形；列表不展示字段值，P2-5 才做导出列），详情/API 列表仍返回值。t6/t7 修复 rowToken 恒 `EXPORT_VIEW_CHANGED` 回归 | `packages/contracts/src/web-list.ts`、`features/inbound/repository.ts`、`features/outbound/rows.ts`、`apps/api/tests/custom-field-values.test.ts`、`tests/e2e/{b6b-selection-sort,document-list-filters,web-exports}.spec.ts` |
 | P2-4-不做 | 不做 `custom_field_index`、可搜索筛选、回填、字段值导出/打印勾选（P2-5/B9）；不做客户/仓库/车辆/联系人对象、按货主字段集、字段级权限/联动公式；不写样本库 `maozhi_dev_sample`；不合并 master | — |
 
-规则：①本条是实现口径登记，业务口径以 `P2_SPEC` §3.5、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **037**，P2-5 仍为 038；字段定义（036）不改。③字段值不参与库存、数量、流水、单据状态与报表口径；字段停用不删除、历史值只读。④t6 的 Web 列表读模型取舍：列表不返回字段值以保持 `rowTokens`/选中导出/详情三方一致，不视为详情丢值。⑤t4 非阻塞项见 `P2_4_ACCEPTANCE` §7 与 `AUDIT_FINDINGS` AF-P2-4-1/2（null 语义、导入+必填边界），本批不扩代码。⑥合并须用户确认；本分支未合并 master。
+规则：①本条是实现口径登记，业务口径以 `P2_SPEC` §3.5、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **037**，P2-5 仍为 038；字段定义（036）不改。③字段值不参与库存、数量、流水、单据状态与报表口径；字段停用不删除、历史值只读。④t6 的 Web 列表读模型取舍：列表不返回字段值以保持 `rowTokens`/选中导出/详情三方一致，不视为详情丢值。⑤t4 非阻塞项见 `P2_4_ACCEPTANCE` §7 与 `AUDIT_FINDINGS` AF-P2-4-1/2（null 语义、导入+必填边界），本批不扩代码。⑥已按用户授权以 `--no-ff` 合并 master（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步）；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。
 
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 
