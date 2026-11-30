@@ -7,12 +7,13 @@ import {
   loginIdentity,
   fillPasswords,
   mobileSession,
+  signInIdentity,
   identityPassword,
   identityNextPassword,
 } from './identity-fixture';
 
 test('B8b个人资料、三端会话、撤销和双宽截图', async ({ page, identityUser }) => {
-  for (const channel of ['pda', 'miniapp'] as const) await mobileSession(page, identityUser, channel);
+  for (const channel of ['pda', 'miniapp'] as const) await mobileSession(identityUser, channel);
   await loginIdentity(page, identityUser);
   await page.getByLabel('显示名', { exact: true }).fill('仓库管理员');
   await page.getByRole('button', { name: '保存资料' }).click();
@@ -50,8 +51,10 @@ test('B8b个人资料、三端会话、撤销和双宽截图', async ({ page, id
 
 test('B8b改密清空表单、不落草稿、三端旧会话失效并回登录', async ({ page, identityUser }) => {
   const tokens: string[] = [];
-  for (const channel of ['pda', 'miniapp'] as const) tokens.push(await mobileSession(page, identityUser, channel));
-  await loginIdentity(page, identityUser);
+  for (const channel of ['pda', 'miniapp'] as const) tokens.push(await mobileSession(identityUser, channel));
+  await signInIdentity(page, identityUser);
+  await page.goto('/me');
+  await expect(page.getByRole('heading', { name: '个人中心', exact: true })).toBeVisible();
   const oldWebCookie = (await page.context().cookies()).find((cookie) => cookie.name === 'wms_session')!;
   await fillPasswords(page, identityPassword, 'Aa1' + '中'.repeat(24));
   await page.getByRole('button', { name: '修改密码', exact: true }).click();

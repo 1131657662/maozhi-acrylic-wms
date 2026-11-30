@@ -1,8 +1,10 @@
 import { expect } from '@playwright/test';
-import { loginIdentity, test } from './identity-fixture';
+import { signInIdentity, test } from './identity-fixture';
 
 test('账号菜单键盘、退出确认与同页锚点焦点', async ({ page, identityUser }) => {
-  await loginIdentity(page, identityUser);
+  await signInIdentity(page, identityUser);
+  await page.goto('/me');
+  await expect(page.getByRole('heading', { name: '个人中心', exact: true })).toBeVisible();
   const header = page.locator('.ant-pro-layout-header');
   const trigger = header.getByRole('button', { name: identityUser });
   await trigger.press('Enter');

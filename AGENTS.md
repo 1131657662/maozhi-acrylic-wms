@@ -67,6 +67,9 @@
 - 截图只存 `.local/evidence/`，不进 Git。
 - 任何“为了截图而改测试基础设施”的方案（隔离包名、MediaStore 写入、shell 截图管道等）必须先说明成本并获批，不得默认实施。
 - 不得为了产出截图而向开发样本库写入数据；确需写入时先说明并获批准。
+- **完整 E2E 必须带证据**：主套件失败保留 trace/error-context/screenshot/JSON 报告，E2E API `LOG_LEVEL=info` 并落 `.local/e2e-artifacts/`（不进 Git）；没有证据的失败按「不可归因」处理。
+- **flaky 台账**：首跑失败与重试通过必须登记 `docs/E2E_FLAKE_LEDGER.md`（首跑/重试/隔离/repeat5/证据）；仅重试通过不算通过，禁止用 retries 刷绿。
+- **登录预算**：E2E 非鉴权用例使用服务级会话，单轮 HTTP `/api/v1/auth/login` ≤6；identity 与 workbench AuthGate 保留登录链路覆盖。
 
 ### 测试分层（2026-11-28 生效）
 
@@ -110,3 +113,4 @@
 修订记录：2026-11-27 按用户确认补充组件查询方式：antd 本体用 `antd info/demo/token --version 6.7.0` 查、改完运行 `antd lint`；ProComponents 优先读本地 `node_modules/@ant-design/pro-components/guidelines/`（3.1.15-9），不够再查官方 `https://pro-components.antdigital.dev/llms-full.txt`，以本地类型为准；见 `docs/DECISION_LOG.md`「UI 组件与外部库引入规则（生效）」。
 修订记录：2026-11-27 按 `docs/MULTI_OWNER_SPEC.md` §18 C1/C3/C4/C5/C25/C26/C27/C30 修订红线，旧表述标「已废弃/被取代」并保留历史：①「入库只录包数和总吨数」由「按包/吨 或 按件重（逐件录人工重量）」两种计量模式取代（C1，不扫码与不用统一件重推算不变）；②「供应商」改称「货主」、界面零供应商、货主编码 `S` 为内部标识不展示（C3/C30）；③批次/等级纳入首版，序列号/件级仍不做（C4）；④小程序由纯只读改为「只对纸单提交发货选择」，不确认、不扣库存（C5）；⑤补充纸单/PDA 通道二选一互斥与「唯一实发=Web 逐行/逐桶录入」（C25/C26/C27）；见 `docs/DECISION_LOG.md`「多货主 P1 文档就绪与 032 交付口径（生效）」与 `docs/P1_1_OWNER_BASE_SPEC.md`。代码、接口、迁移与页面均未实现（最高仍 031，下一号 032 未启用），本修订只改文档。
 修订记录：2026-11-28 按用户确认登记「测试分层」到「验证与证据」：每次提交/修复 = 定向单测 + 构建 + 受影响 E2E；合并 master 前完整 test 与完整 E2E 各一次（硬门禁）；纯文档/文案批不跑 E2E、沿用上一轮证据并注明 HEAD；迁移相关加 up/down 演练、owner 空值/指纹与聚合差核对；夜间/发布前全量。只调整「什么时候跑」，不删测试、不降覆盖。见 `docs/DECISION_LOG.md`「测试分层与验证节奏（生效）」；本修订只改文档。
+修订记录：2026-11-30 按 E2E P0 止血批复核结果登记「证据留存、flaky 台账、登录预算」到「验证与证据」：完整 E2E 失败必须带 trace/error-context/API 日志（`.local/e2e-artifacts/`，不进 Git）；首跑失败/重试通过必须登记 `docs/E2E_FLAKE_LEDGER.md`（首跑/重试/隔离/repeat5），仅重试通过不算通过；非鉴权 E2E 用服务级会话，单轮 HTTP 登录 ≤6。跑测时机与「硬门禁 = 完整 test + 完整 E2E 各一次」不变。见 `docs/DECISION_LOG.md`「E2E 稳定性 P0 止血与证据/台账门槛（生效）」与 `docs/E2E_P0_ACCEPTANCE.md`；本修订只改文档口径。

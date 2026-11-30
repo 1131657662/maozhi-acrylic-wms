@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { inventorySnapshot } from '../../apps/api/tests/inventory-fixture';
 import { e2eDatabase, loginInventory, inventoryCell, post } from './inventory-helpers';
+import { ownerServiceLogin } from './session';
 import { addV1Fixture } from '../../apps/api/tests/catalog-fixture';
 
 test('B1a3 出库不足 409 全回滚；PDA/小程序确认和调整全部 403', async ({ page }) => {
@@ -21,10 +22,8 @@ test('B1a3 出库不足 409 全回滚；PDA/小程序确认和调整全部 403',
     });
     expect(planResponse.status()).toBe(200);
     const id = (await planResponse.json()).data.id;
-    const login = await page.request.post('/api/v1/auth/login', {
-      data: { username: 'owner', password: 'e2e-only-password', channel: 'pda' },
-    });
-    const headers = { Authorization: `Bearer ${(await login.json()).data.token}` };
+    const pdaSession = await ownerServiceLogin('pda');
+    const headers = { Authorization: `Bearer ${pdaSession.token}` };
     const scanned = await page.request.post(`/api/v1/scan/plans/${id}/facts`, {
       headers,
       data: {
@@ -55,11 +54,9 @@ test('B1a3 出库不足 409 全回滚；PDA/小程序确认和调整全部 403',
     expect(rejected.status()).toBe(409);
     expect((await rejected.json()).code).toBe('INSUFFICIENT_STOCK');
     expect(await inventorySnapshot(db)).toEqual(before);
-    for (const channel of ['pda', 'miniapp']) {
-      const auth = await page.request.post('/api/v1/auth/login', {
-        data: { username: 'owner', password: 'e2e-only-password', channel },
-      });
-      const authorization = `Bearer ${(await auth.json()).data.token}`;
+    for (const channel of ['pda', 'miniapp'] as const) {
+      const auth = await ownerServiceLogin(channel);
+      const authorization = `Bearer ${auth.token}`;
       const beforeDenials = await inventorySnapshot(db);
       for (const path of [`/inbound/anything/confirm`, `/outbound/${id}/confirm`, '/stock/adjustments']) {
         const denied = await page.request.post(`/api/v1${path}`, {

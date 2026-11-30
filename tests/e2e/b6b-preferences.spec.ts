@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { listFields, type ListPreferenceColumns } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
+import { ownerServiceLogin, sessionCookies } from './session';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { resizeColumn, columnMetrics, toggleColumn, resetColumns, reorderColumn } from './column-helpers';
 
@@ -54,7 +55,7 @@ test('B6b 服务端列偏好：拖宽/显隐/顺序，清缓存与新浏览器�
   await expect.poll(async () => (await savedColumns(page)).receiptNo?.width).toBe(320);
   await expect.poll(async () => (await savedColumns(page)).productModels?.show).toBe(true);
   const saved = await columnMetrics(page, 'inbound');
-  const businessOrder = saved.order.filter(key => listFields.inbound.some(field => field.key === key));
+  const businessOrder = saved.order.filter((key) => listFields.inbound.some((field) => field.key === key));
   await expect.poll(() => savedHeaderOrder(page, businessOrder)).toEqual(businessOrder);
   await page.reload();
   await expect.poll(async () => (await columnMetrics(page, 'inbound')).widths).toEqual(saved.widths);
@@ -64,10 +65,8 @@ test('B6b 服务端列偏好：拖宽/显隐/顺序，清缓存与新浏览器�
   await expect.poll(async () => (await columnMetrics(page, 'inbound')).widths).toEqual(saved.widths);
   const fresh = await browser.newContext();
   try {
-    const login = await fresh.request.post(`${E2E_WEB_ORIGIN}/api/v1/auth/login`, {
-      data: { username: 'owner', password: 'e2e-only-password', channel: 'web' },
-    });
-    expect(login.ok()).toBeTruthy();
+    const session = await ownerServiceLogin('web');
+    await fresh.addCookies(sessionCookies(session.token));
     const other = await fresh.newPage();
     await other.goto(E2E_WEB_ORIGIN + url);
     await expect.poll(async () => (await columnMetrics(other, 'inbound')).widths).toEqual(saved.widths);
