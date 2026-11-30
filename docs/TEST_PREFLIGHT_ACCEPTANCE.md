@@ -1,24 +1,24 @@
 # 测试预检 L0/L1/L2/L3 收口验收记录（TEST_PREFLIGHT_ACCEPTANCE）
 
 > 批次：测试预检 L0/L1/L2 落地 + L3 合并门禁口径；团队 `test-preflight`
-> 分支：`codex/test-preflight`（起点 `master@2ad1eb2`）；最终字节 HEAD：`8b5436c`（L0 `1d30587`、L1 `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`、收口文档 `b8609fd`、t6 impact-map 漏判修复 `8b5436c`）
-> 合并状态：**未合并 master、未推送**；合并与推送仍须用户确认
-> 复核：t4 只读评审 **verdict=pass**（@`cef7ac3`）；t7 复核 impact-map 漏判修复 **verdict=pass**（@`8b5436c`）。t4 发现的未跟踪/删除与 `scripts/` 两个可靠性缺口已由 t6 修复并关闭 AF-TP-1/2；本记录已按 t7 后字节同步。
+> 分支：`codex/test-preflight`（起点 `master@2ad1eb2`）；最终字节 HEAD：`a0974ca`（L0 `1d30587`、L1 `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`、t5 收口 `b8609fd`、t6 impact-map 漏判修复 `8b5436c`、t8 最终字节同步 `a0974ca`）
+> 合并状态：**已按用户授权以 `--no-ff` 合并 master：merge `effd89b`（parents `2ad1eb2` + `a0974ca`），代码 HEAD `a0974ca`，origin/master 同步 `effd89b`；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。**
+> 复核：t4 只读评审 **verdict=pass**（@`cef7ac3`）；t7 复核 impact-map 漏判修复 **verdict=pass**（@`8b5436c`）。t4 发现的未跟踪/删除与 `scripts/` 两个可靠性缺口已由 t6 修复并关闭 AF-TP-1/2；本记录已按 t8/t9 后字节同步。
 > 成熟度：本地合成库 + 本机 MySQL 8 + Playwright；**未跑完整 L3（完整 test + 完整 E2E 各一次）**；未做实体设备/生产验收
 
 ---
 
 ## 1. 结论
 
-L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射 fail closed）、L2/L3 跑测口径与 `npm run check:preflight` 已落地，`AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md` 已同步；旧「测试分层与验证节奏」时机表标已废弃并保留历史，E2E 失败证据 / flaky 台账 / 登录预算继续有效。t4 与 t7 只读复核均 **pass**，无阻塞项。
+L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射 fail closed）、L2/L3 跑测口径与 `npm run check:preflight` 已落地，`AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md` 已同步；旧「测试分层与验证节奏」时机表标已废弃并保留历史，E2E 失败证据 / flaky 台账 / 登录预算继续有效。t4 与 t7 只读复核均 **pass**，无阻塞项；本批已按用户授权合并 master（merge `effd89b`）。
 
 | 项 | 结果 |
 |---|---|
 | L0 `npm run check:preflight` | **exit 0**：typecheck + `check:copy`（0 命中）+ `check:design-tokens`（现有 18 / 新增 0）+ `check:hover-tooltip`（0 裸 DOM title），不启动浏览器 |
 | L1 `npm run test:e2e:impact` | 119 个 spec / **103 个 map 前缀**全量映射；变更集含 git diff（含删除）与未跟踪文件；custom-fields 子目录只选 `custom-fields.spec.ts`，inbound/outbound 各自 spec；无映射路径列出并 **exit 1**；实跑只跑 `business-date.spec.ts`（1 passed，42.0s） |
 | L2 / L3 口径 | 已写入 `AGENTS.md` 与 `DECISION_LOG` PRE-0…PRE-5；L2 不跑完整 test/E2E，L3 合并前完整 test + 完整 E2E 各一次；L3 后改代码重跑受影响 E2E |
-| 产品影响 | **零产品代码/接口/契约/迁移/库存改动**；未写 `maozhi_dev_sample`；未合并 master |
-| 遗留 | 完整 L3 待合并队列执行；design-tokens B0 8 条待 UI token 批清理；AF-TP-3（custom-fields 子目录只跑自身 spec）为设计取舍，由 L3 全量兜底 |
+| 产品影响 | **零产品代码/接口/契约/迁移/库存改动**；未写 `maozhi_dev_sample`；已合并 master（merge `effd89b`） |
+| 遗留 | 完整 L3 未执行（本次合并按用户授权，不宣称完整 test/E2E 通过）；design-tokens B0 8 条待 UI token 批清理；AF-TP-3（custom-fields 子目录只跑自身 spec）为设计取舍，由 L3 全量兜底 |
 
 ---
 
@@ -31,10 +31,12 @@ L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射
 | `cef7ac3` | L2/L3 口径 + `check:preflight` + design-tokens B0 基线 | `AGENTS.md`、`docs/DECISION_LOG.md`、`package.json`、`scripts/design-tokens/allowlist.json` |
 | `b8609fd` | t5 收口：验收/台账/计划/.dsh | 本文件、`AUDIT_FINDINGS.md`、`IMPLEMENTATION_PLAN.md`、`.dsh/{overview,architecture}.md`、`DECISION_LOG` 验收链接 |
 | `8b5436c` | t6 修复 impact-map 未跟踪/删除与 `scripts/` 漏判（t7 复核 pass） | `scripts/e2e-impact/{changes,map,e2e-impact}.ts`、`tests/e2e/impact-map.json` |
+| `a0974ca` | t8 文档同步最终字节（t9 合并前字节） | 本文件、`AUDIT_FINDINGS.md`、`DECISION_LOG.md`、`IMPLEMENTATION_PLAN.md`、`.dsh/{overview,architecture}.md` |
+| `effd89b` | 合并 master（`--no-ff`，parents `2ad1eb2` + `a0974ca`） | master 合并提交；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh） |
 
 - 只改测试基础设施/脚本/文档；无产品代码、无接口/契约/迁移/数据库结构变更，无新依赖。
 - 未写开发样本库；t2 的实跑 E2E 使用独立临时库，`e2e-teardown` 正常删库。
-- 未合并 master、未推送。
+- **已按用户授权以 `--no-ff` 合并 master（merge `effd89b`，代码 HEAD `a0974ca`，origin/master 同步 `effd89b`）**；合并后收尾仅 docs/.dsh。
 - t6 后 impact-map：119 spec / 103 前缀；`scripts/` 不再整体 skip（`scripts/`、`scripts/mysql/` 与六个 E2E 服务器/夹具脚本映射 `all`）；变更集含未跟踪与删除文件。
 
 ---
@@ -81,7 +83,7 @@ L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射
 
 ---
 
-## 4. 验证命令与结果（最终字节 `8b5436c`；t5/t6/t7 证据）
+## 4. 验证命令与结果（最终字节 `a0974ca`；t5/t6/t7/t8 证据）
 
 | 命令 | 结果 | 说明/证据 |
 |---|---|---|
@@ -103,13 +105,13 @@ L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射
 
 ## 5. 证据边界与环境
 
-- **代码/脚本完成**：是（分支 `codex/test-preflight`，最终字节 HEAD `8b5436c`；t6 修复与 t7 复核已完成）。
+- **代码/脚本完成**：是（分支 `codex/test-preflight`，最终字节 `a0974ca`；t6 修复与 t7/t8 复核、同步已完成；已合并 master `effd89b`）。
 - **构建通过**：是（`npm run build` exit 0；t5/t6 执行）。
 - **L0/L1 脚本行为**：是（命令实跑 + 单测；t4 与 t7 独立复核 pass；e2e-impact 单测 18/18、全部脚本 108/108）。
-- **完整 L3**：**未执行**（完整 `npm run test` 与完整 `npm run test:e2e` 属合并队列；本批未合并，不能宣称 L3 通过）。
+- **完整 L3**：**未执行**（完整 `npm run test` 与完整 `npm run test:e2e` 未在本批执行；本次合并按用户授权，不宣称 L3 通过）。
 - **浏览器/数据库**：仅 L1 实跑 1 个 spec，使用独立临时库并由 teardown 回收；未写 `maozhi_dev_sample`；未做实体设备/生产验收。
 - **环境事件**：t4 复核中一次 `--paths` 演练误以非 dry-run 触发 E2E，已立即中止并按 `e2e-teardown` 回收临时库 `maozhi_test_af10b28176de9c31c0be9f9a`、删除指针；无残留服务、产品代码零改动、MySQL 3307 保持运行。该次运行不作为本批证据。
-- **未合并**：master 仍为 `2ad1eb2`；合并与推送须用户确认。
+- **已合并**：master 合并提交 `effd89b`（parents `2ad1eb2` + `a0974ca`），代码 HEAD `a0974ca`，origin/master 同步 `effd89b`；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
 
 ---
 
@@ -128,8 +130,8 @@ t4 只读评审 **verdict=pass**（分支 @`cef7ac3`，未改实现）：check:c
 
 ## 7. 未做与后续
 
-- **未合并 master、未推送**：合并与推送须用户确认；合并前按 L3 跑完整 test + 完整 E2E 各一次。
-- **未跑完整 L3**：本批不宣称完整 test/E2E 通过。
+- **已合并 master**：merge `effd89b`（parents `2ad1eb2` + `a0974ca`），代码 HEAD `a0974ca`，origin/master 同步；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
+- **未跑完整 L3**：本批不宣称完整 test/E2E 通过（本次合并按用户授权）。
 - **impact-map 可靠性缺口**：t6 `8b5436c` 已修复、t7 复核 pass；AF-TP-1/2 已关闭（详见第 4/6 节与 `AUDIT_FINDINGS`）。
 - **design-tokens B0**：8 条基线遗留待 UI token 批迁移后删除；B0 不得用于新增裸值。
 - **后续扩展**：新增/改名 E2E spec 或目录必须同步 `tests/e2e/impact-map.json`；新增文案业务词/存量豁免须在 `scripts/copy/allowlist.json` 写明原因并更新台账。
@@ -140,3 +142,4 @@ t4 只读评审 **verdict=pass**（分支 @`cef7ac3`，未改实现）：check:c
 
 - 2026-11-30：新建本记录（t5 收口）。分支 `codex/test-preflight`（起点 `master@2ad1eb2`）；t5 时点 HEAD `cef7ac3`；t4 复核 pass；未合并 master，未跑完整 L3。
 - 2026-11-30：t6 `8b5436c` 修复 impact-map 未跟踪/删除与 `scripts/` 漏判，t7 复核 pass；本记录同步最终字节（HEAD `8b5436c`、103 前缀、18/18、108/108、AF-TP-1/2 关闭），`.dsh`/台账/计划/`DECISION_LOG` 同步；仍未合并 master、未跑完整 L3。
+- 2026-11-30：t8 `a0974ca` 同步 t7 后文档最终字节；t9 按用户授权以 `--no-ff` 合并 master（merge `effd89b`，parents `2ad1eb2` + `a0974ca`，origin/master 同步），本记录/台账/计划/`DECISION_LOG`/`.dsh` 改「已合并」并写入合并信息；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
