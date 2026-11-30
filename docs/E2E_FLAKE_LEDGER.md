@@ -55,22 +55,23 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 |---|---|---|---|---|---|---|---|---|---|
 | FL-01 | `outbound-editor-consistency.spec.ts` 双宽溢出 | 1280 下 `overflow=95` | 测试时机 | 通过（修复后） | — | 通过 | 未跑（审计期） | `84b6cb8` | 已关闭 |
 | FL-02 | `numbering.spec.ts` 加载态断言 | `.ant-skeleton` strict 命中 60 个 | 测试选择器 | 通过（修复后） | — | 通过 | 未跑（审计期） | `fb61214` | 已关闭 |
-| FL-03 | `outbound.spec.ts` 登录（3 条） | 停在 `/user/login` | 共享状态（限流/账号） | 待 W1 | 待 W1 | 待 W1 | 待 W1 | `t8-full-e2e.log:723,757,791`；W1 起看 `e2e-api.log` 的 `status`（429/401） | 开放 |
-| FL-04 | `app-header-account.spec.ts` | 退出确认弹窗 30.4s 超时 | 待确认（焦点/浮层） | 待 W1 | 待 W1 | 待 W1 | 待 W1 | `t9-full-e2e.log:651,689`；W1 起看 `main/.../trace.zip` | 开放 |
-| FL-05 | `inbound-list-toolbar.spec.ts:47` | 焦点断言失败（推定） | 待确认（焦点恢复） | 待 W1 | 待 W1 | 待 W1 | 待 W1 | `t9-full-e2e-2.log:306` | 开放 |
-| FL-06 | `scan-paste-retry.spec.ts:5` | 「仅计入有效 200 条」未出现 | 产品 P0 + 测试 | 待 P0-4 修复后 W1 | 待 W1 | 待 W1 | 待 W1 | `t9-full-e2e-2.log:520`；审计 §5.1 代码链 | 开放 |
-| FL-07 | `stock-adjustment.spec.ts:13` | ECONNREFUSED，整轮中止 | 环境（API 死亡） | 待 W1 | 待 W1 | 待 W1 | 待 W1 | `t9-full-e2e-2.log:687,690-695`；W1 起看 `e2e-api.log` 末尾与退出痕迹 | 开放 |
-| FL-08 | 目录套件 20 例 | — | — | 20/20（2 轮） | — | — | — | `.local/t4-catalog-e2e.log`、`t8-catalog-e2e.log` | 无 flaky |
+| FL-03 | `outbound.spec.ts` 登录（3 条） | 停在 `/user/login` | 共享状态（限流/账号） | 通过（W1 首跑，未复现） | 未用 | 不适用（登录收敛后不再走 UI/HTTP 登录） | 未跑 | W1 `.local/evidence/w1/main/e2e-api.log`：登录 5 次、无 429 限流；`.local/evidence/p0-3/` | **已关闭（2026-11-30，登录收敛 `b75a075`）** |
+| FL-04 | `app-header-account.spec.ts` | 退出确认弹窗 30.4s 超时 | 待确认（焦点/浮层） | 通过（W1 未复现） | 未用 | 未跑（W1 无失败可隔离） | 未跑 | W1 `.local/evidence/w1/main/summary.json`（无失败）；旧证据 `t9-full-e2e.log:651,689` | 开放（P1-3 未做；W1 未复现，维持跟踪） |
+| FL-05 | `inbound-list-toolbar.spec.ts:47` | 焦点断言失败（推定） | 待确认（焦点恢复） | 通过（W1 未复现） | 未用 | 未跑（W1 无失败可隔离） | 未跑 | W1 `.local/evidence/w1/main/summary.json`；旧证据 `t9-full-e2e-2.log:306` | 开放（P1-3 未做；W1 未复现，维持跟踪） |
+| FL-06 | `scan-paste-retry.spec.ts` | 「仅计入有效 200 条」未出现 | 产品 P0 + 测试 | 通过（W1 首跑；新增锁窗用例亦通过） | 未用 | 通过（旧代码稳定失败、修复后通过） | **10/10**（2 用例 ×5） | `.local/evidence/p0-4/`（旧代码 trace 5.8 MB、repeat5、W1 `report.json`）；修复 `e939734` | **已关闭（2026-11-30，产品修复 + repeat5）** |
+| FL-07 | `stock-adjustment.spec.ts:13` | ECONNREFUSED，整轮中止 | 环境（API 死亡） | 通过（W1 未复现） | 未用 | 未跑（W1 无失败可隔离） | 未跑 | W1 `e2e-api.log`（启动/退出标记完整、ECONNREFUSED=0）；旧证据 `t9-full-e2e-2.log:687,690-695` | 开放（环境项；证据链已具备，维持跟踪） |
+| FL-08 | 目录套件 20 例 | — | — | 20/20（W1，合计 3 轮） | — | — | — | `.local/evidence/w1/catalog/` | 无 flaky |
 
-> W1 起：上表每一行必须能指到本轮 `.local/e2e-artifacts/` 下的具体文件；「待 W1」= 本轮尚未取得证据，**不得据此下结论**。
+> W1（2026-11-30）已完成：主套件 **377/377 首跑全绿**（42.1 min，flaky=0）、目录套件 **20/20**（4.7 min），登录 5 次、MySQL 零新增告警、无 ECONNREFUSED。上表每一行均能指到 `.local/evidence/w1/` 或对应批次证据；「未复现」不等于已修，FL-04/05/07 保持开放并在 P1 批次跟踪。
 
 ---
 
-## 3. 每轮全量记录（模板）
+## 3. 每轮全量记录（现行 + 模板）
 
 | 轮次 | 日期 | 分支 / HEAD | 工作区 | 命令 | 主套件首跑 | 主套件重试后 | 目录套件 | flaky 清单 | 证据目录 |
 |---|---|---|---|---|---|---|---|---|---|
-| R7(W1) | 待填 | 待填 | 待填 | `npm run test:e2e` | 待填 | 待填 | 待填 | 待填 | `.local/e2e-artifacts/` |
+| **R7(W1)** | 2026-11-30 | `codex/e2e-p0-hold` / `e939734` | 干净 | `npx playwright test --retries=1`；`npx playwright test -c playwright.catalog.config.ts --retries=1 --reporter=json` | **377/377 passed（42.1 min）** | 未使用重试（flaky=0） | **20/20 passed（4.7 min）** | 无 | `.local/evidence/w1/` |
+| R8（模板） | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 |
 
 > 判定：
 > - **绿**：首跑全绿；或首跑失败全部在重试后通过且已登记 flaky、隔离结论明确。
@@ -84,3 +85,4 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 日期 | 变更 | 说明 |
 |---|---|---|
 | 2026-11-30 | 初版 | P0-1 证据留存配套模板；基线条目取自 `docs/E2E_STABILITY_AUDIT.md` §10（首跑/重试/隔离/repeat5 待 W1 补齐） |
+| 2026-11-30 | R7(W1) 回填 | 主套件 377/377 + 目录 20/20 首跑全绿、flaky=0、登录 5；关闭 FL-03（登录收敛）、FL-06（paste 修复 + repeat5 10/10）；FL-04/05/07 未复现但保持开放；FL-08 累计 3 轮 20/20 |

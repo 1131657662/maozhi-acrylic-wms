@@ -100,6 +100,9 @@
 | `P1_2_ACCEPTANCE.md` | P1-2 货主过滤：14 页筛选/URL/空态、契约 `owner`、候选限制、E2E 适配与完整 test/E2E/构建；如实保留两轮 369/371 与隔离重跑记录（merge `f860510`） |
 | `P1_3_ACCEPTANCE.md` | P1-3：G1 盘点歧义守卫 → 放开 G0 → 迁移 033 收紧、G4 停用守卫、货主页签列与 F4 空态；完整 test 717/717、build 0、主 E2E 372/372 + 目录 20/20、迁移演练 PASS（merge `580ee89`） |
 | `P1_5_REGRESSION.md` | P1-5 回归与迁移验收（只读）：033 应用与 checksum、owner 空值/孤儿、按货主分区的聚合对账、联系人/默认货主/停用/同名约束、复用完整 test/E2E/构建证据、P2 go（有条件）与 F1–F6 |
+| `E2E_STABILITY_AUDIT.md` | E2E 稳定性只读审计（2026-11-30，基线 `84b6cb8`）：五轮失败分布、根因、P0/P1/P2 整改路线与合并缺口 |
+| `E2E_FLAKE_LEDGER.md` | E2E flaky 台账（现行）：首跑/重试/隔离/repeat5 记录、W1 轮次与 FL-01~08 状态 |
+| `E2E_P0_ACCEPTANCE.md` | E2E P0 止血批验收：证据留存、MySQL 清理/调参/回收、登录 ≤6、paste 修复与 W1 全量（分支 `codex/e2e-p0-hold`，未合并 master） |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |

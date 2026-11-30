@@ -39,6 +39,20 @@ P1-3 实现批（分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`）已
 
 **P1 已定界面/目录口径（用户 2026-11-28，详见 `DECISION_LOG`「六项界面/目录决定」）**：Q8 条码目录 **P1 保持单目录**（默认货主遗留目录，货主页签/目录页无货主切换，`catalog_*` 不加 owner 维度），**P4-6** 再按货主整版导入；Q11 同名货主 **允许重名**（`name` 不唯一、`S`+4 编码唯一且内部不展示），以「名称+默认联系人（姓名/电话）+地址/默认客户+状态」区分，候选不得回退编码。P1-3 落地文案/页签与同名区分，P4-6 落目录按货主；P1 验收不得按多目录或编码区分断言。Q1/Q5/Q2/Q6 的界面细则由 t13 写入 `P1_2`/`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`/`VISUAL_SPEC`，P1-3/P1-4 按决定验收。
 
+## E2E 稳定性 P0 止血批（2026-11-30 完成，未合并 master）
+
+审计 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 的 P0-1…P0-4 与 W1 已在本批完成。分支 `codex/e2e-p0-hold`（起点 `master@9ad3385`；前置 `dc04d72` 仅新增审计文档），提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），代码 HEAD `e939734`；t6 独立复核 **pass**（补跑 `npm run test` 731/731）；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，口径见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」。**未合并、未推送；待用户确认后按 `--no-ff` 合并。**
+
+| 项 | 内容 | 结果 |
+|---|---|---|
+| P0-1 | 失败证据留存：trace/error-context/screenshot + JSON 报告 + E2E API 日志（`.local/e2e-artifacts/`，不进 Git） | 完成（`49096e5`）；故意失败用例实测、W1 证据可用 |
+| P0-2 | MySQL 白名单清理（test/restore/孤儿 `mr_*`）+ buffer 1G/redo 512M + 测试库启动 sweep/指针 + `globalTeardown` 回收 | 完成（`9449c4b`）；1,467 schema + 1,175 账号清零、冷启动 72s→0.9s、W1 零新增 redo 告警、跑后 test 库 0 |
+| P0-3 | 登录收敛：非鉴权用例服务级会话，HTTP `/auth/login` ≤6；identity/AuthGate 保留覆盖 | 完成（`b75a075`）；W1 登录 5 次（4×200 + 1×429 预期） |
+| P0-4 | 产品 P0：paste 锁窗吞点击；`useSubmitLock` 可选 `lockMs`、paste 传 0 + disabled 并入 busy | 完成（`e939734`）；旧代码回归失败、修复后 repeat5 + W1 首跑通过 |
+| W1 | 干净全量：主套件 + 目录套件，1 worker，`--retries=1` | 主套件 **377/377**（42.1 min）、目录 **20/20**（4.7 min）；首跑全绿、flaky=0；无 ECONNREFUSED/429 限流/MySQL 崩溃 |
+
+**边界与未做**：P1-2（retries 写入配置/flaky 统计）、P1-3（焦点/浮层唯一 owner）、P1-4（数据纪律/`--shuffle`）、P1-5（声明式等待）均未实施；目录套件仍按每例独立 API（UI 登录不计入主套件 ≤6）；restore 演练残留 `maozhi_restore_*` 在 <120 min 内保留，其对应 `mr_*` 账号暂不自动清理（P1 残留，见 `AUDIT_FINDINGS` AF-E2E-P0-5）。不改变业务语义、库存链路与红线。
+
 ## Web 壳改用 ProLayout 官方 mix header（已合并推送）
 
 起点 `master@2bcc60c`，分支 `codex/web-shell-mix`，提交 `ac48ff9`（规格与组件规则）、`e2f1018`（实现）、`f8bca2d`（E2E）、`c9a4fa2`（收回超范围 `.dsh`）、`7e3f473`（F1 账号菜单回焦）、`891ba2e`（F2–F4 官方开关与规格路径）。Web 壳改为 ProLayout 官方 mix header：Logo 用 `headerTitleRender` 进顶栏、面包屑 `headerContentRender`、铃铛 `actionsRender`、账号 `avatarProps`，`menuHeaderRender: false` 从源头关闭侧栏品牌；`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`，header 48px 由官方 token 固定；删除自定义 `ContentLayout` 顶栏，内容区仅保留 24px 内距与标题前缀。侧栏六组、15 项、折叠记忆与盘点角标保持 master 状态（菜单代码零改动）；27 条 path 与 master 全等同序，无 API/契约/迁移/小程序/PDA 改动。表头 48px 视口偏移依赖未合并的 `codex/web-header-sticky`（`5dc466f`/`f02abe2`），本批不生效、由本批取代，留后续批。
