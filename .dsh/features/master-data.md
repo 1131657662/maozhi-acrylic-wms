@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `8ca5356`（P2-3 自定义字段定义、字段清单导出与审计修复已完成 t4 收口，分支 `codex/multi-owner-p2-3`，**未合并**）。P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `e9b1152`（P2-3 自定义字段定义、字段清单导出与审计修复**已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步）。P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
