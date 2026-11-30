@@ -1,6 +1,6 @@
 # 架构：本仓库自身结构
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（E2E P0 收尾已合并；加载态批已 rebase 到该提交，分支 `codex/loading-rebase-w1`，未合并 master）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（E2E P0 收尾已合并；Web 加载态批已 rebase 到该提交，分支 `codex/loading-rebase-w1`，代码 HEAD `5c6fff4`，W1/R8 与 t3 复核通过，评审 pass、待合并）。
 
 ## 1. 仓库布局
 

@@ -1,6 +1,6 @@
 # 功能：工作台、报表、列表与导出
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（加载态批已 rebase 到该提交，分支 `codex/loading-rebase-w1`，未合并 master）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（Web 加载态批已 rebase 并 W1 通过：分支 `codex/loading-rebase-w1`、代码 HEAD `5c6fff4`，评审 pass、待合并）。
 > 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/P1_2_OWNER_FILTER_SPEC.md`。
 
 ## 1. 职责
