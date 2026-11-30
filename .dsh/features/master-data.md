@@ -94,7 +94,7 @@
 - **契约**（`packages/contracts/src/custom-fields.ts`）：`CustomFieldsValue` = `{fieldKey: 文本|数字|日期|下拉|布尔值}`；`validateCustomFieldValues(definitions, input, previous)` 是前后端共用的按定义校验（必填、数字小数位、下拉选项、日期合法性、布尔、未知 key/停用 key 拒绝），并保留 `previous` 中停用字段的历史值。
 - **服务**（`features/custom-fields/values.ts`）：`readCustomFieldValueDefinitions` 读全部定义（含停用）；`resolveCustomFieldValues` 非法时抛 422 `CUSTOM_FIELD_VALUE_INVALID`（中文原因，`data.issues` 带字段键）；`storedCustomFields`/`customFieldsJson` 负责 JSON 列读写。
 - **写入入口**：入库建单（主表+明细行）、出库建计划/编辑（主表+明细行）、商品建/改、批次建/改、货主建/改都先按定义校验再落库；更新时未提交 `customFields` 不改列，提交时启用字段整体替换、停用字段历史值保留。入库没有编辑接口，确认流程不碰字段值。
-- **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`），详情与列表同一读模型。例外：Web 入库列表行 `webInboundRowSchema` 显式 omit `customFields`（`packages/contracts/src/web-list.ts`）——列表 `rowTokens` 在 schema 解析前计算，若解析时再补默认 `{}`，选中导出会恒判 `EXPORT_VIEW_CHANGED`；字段值仍由详情与 `/api/v1/inbound` 列表返回。
+- **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`），详情与列表同一读模型。
 - **Web**（`apps/web/src/features/custom-fields/*`）：`CustomFieldFormSection`（单据表单主表区，基本信息后、明细前）、`CustomFieldLineFields`（明细行内字段区，只有启用定义时才渲染整行单元格）、`CustomFieldForm`（抽屉与行内共用：文本/数字带单位与小数位/日期/下拉/布尔，必填带星号与中文错误）、`CustomFieldReadonlySection`/`CustomFieldLineValues`（详情按 `sort_order`，空值「—」，停用字段有历史值时标注「已停用」只读）、`CustomFieldHistory`（商品/批次/货主抽屉编辑态的停用历史值）。定义查询按对象类型 + 启停状态分键；新表单只取启用定义，停用定义不进表单。
 - **不做**：`custom_field_index`、可搜索筛选、回填、字段值导出（P2-5）。
 
