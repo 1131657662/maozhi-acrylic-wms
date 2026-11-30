@@ -5,6 +5,8 @@ import {
   customFieldPageSchema,
   updateCustomFieldSchema,
 } from '@wms/contracts';
+import { z } from 'zod';
+import { customFieldExportQuerySchema } from './export.ts';
 import type { Operation } from '../../openapi.ts';
 
 /**
@@ -18,6 +20,15 @@ export const customFieldOperations: Operation[] = [
     summary: '自定义字段定义列表：按 7 类对象/数据类型/状态/标签或字段键筛选；默认按对象类型与排序',
     query: customFieldListQuerySchema,
     response: customFieldPageSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/custom-fields/export',
+    summary: '导出字段清单 CSV：与列表筛选一致，中文表头/标签，不含内部 UUID/字段键',
+    query: customFieldExportQuerySchema,
+    response: z.string(),
+    responseMedia: 'text/csv',
     channel: 'web',
   },
   {

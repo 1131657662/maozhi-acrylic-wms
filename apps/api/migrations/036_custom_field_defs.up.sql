@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS custom_field_defs (
   CONSTRAINT custom_field_key_ck CHECK(field_key REGEXP '^[a-z][a-z0-9_]{1,39}$'),
   CONSTRAINT custom_field_data_type_ck CHECK(data_type IN ('text','number','date','select','boolean')),
   CONSTRAINT custom_field_decimal_ck CHECK(
-    (data_type='number' AND decimal_places BETWEEN 0 AND 6)
+    (data_type='number' AND decimal_places IS NOT NULL AND decimal_places BETWEEN 0 AND 6)
     OR (data_type<>'number' AND decimal_places IS NULL)
   ),
   CONSTRAINT custom_field_unit_ck CHECK(data_type='number' OR unit IS NULL),

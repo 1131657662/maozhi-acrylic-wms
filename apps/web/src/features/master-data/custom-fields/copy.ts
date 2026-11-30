@@ -29,6 +29,8 @@ export const customFieldCopy = {
   yes: '是',
   no: '否',
   empty: '暂无自定义字段，点「新增字段」开始配置',
+  exportFields: '导出字段清单',
+  exportFile: '自定义字段清单.csv',
   keyword: '字段标签或字段键',
   allObjectTypes: '全部对象类型',
   allDataTypes: '全部数据类型',

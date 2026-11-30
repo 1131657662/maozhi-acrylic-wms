@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok } from '../../middleware/http.ts';
+import { exportCustomFields } from './export.ts';
 import { createCustomField, listCustomFields, readCustomField, updateCustomField } from './service.ts';
 
 /**
@@ -10,6 +11,13 @@ import { createCustomField, listCustomFields, readCustomField, updateCustomField
  */
 export function customFieldRouter(db: Database): Router {
   const router = Router();
+  // 导出必须先于 /:id 注册，否则 export 会被当成 UUID 校验而 422。
+  router.get('/export', async (req, res) => {
+    const file = await exportCustomFields(db, req.query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`);
+    res.send(file.body);
+  });
   router.get('/', async (req, res) => ok(res, await listCustomFields(db, req.query)));
   router.get('/:id', async (req, res) => ok(res, await readCustomField(db, z.uuid().parse(req.params.id))));
   router.post('/', async (req, res) => ok(res, await createCustomField(db, req.body, actorFrom(res))));

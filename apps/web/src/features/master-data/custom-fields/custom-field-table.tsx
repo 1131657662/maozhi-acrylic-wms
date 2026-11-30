@@ -19,6 +19,7 @@ import { spacing } from '../../../theme/design-tokens';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from '../copy';
 import { customFieldCopy as copy } from './copy';
 import { CustomFieldEditor } from './custom-field-editor';
+import { useCustomFieldExport } from './use-custom-field-export';
 import { useCustomFields, useUpdateCustomField } from './use-custom-fields';
 
 type CustomFieldQuery = Partial<CustomFieldListQuery>;
@@ -51,6 +52,7 @@ export function CustomFieldTable() {
   const [editing, setEditing] = useState<CustomFieldItem | null>(null);
   const { data, isLoading, error, refetch } = useCustomFields(query);
   const update = useUpdateCustomField();
+  const exportList = useCustomFieldExport();
   const lock = useSubmitLock();
   const patch = (next: CustomFieldQuery) => setQuery((previous) => ({ ...previous, ...next, page: 1 }));
   const columns: ProColumns<CustomFieldItem>[] = [
@@ -152,6 +154,7 @@ export function CustomFieldTable() {
         <RequestError type="error" error={error} action={<Button onClick={() => void refetch()}>{copy.retry}</Button>} />
       )}
       {update.error && <RequestError error={update.error} />}
+      {exportList.error && <RequestError error={exportList.error} />}
       <ProTable<CustomFieldItem>
         rowKey="id"
         columns={columns}
@@ -172,6 +175,9 @@ export function CustomFieldTable() {
         toolbar={{
           title: <SectionTitle title={copy.tab} />,
           actions: [
+            <Button key="export" onClick={() => exportList.mutate(query)} loading={exportList.isPending}>
+              {copy.exportFields}
+            </Button>,
             <Button key="new" type="primary" onClick={() => setCreating(true)}>
               {copy.newField}
             </Button>,

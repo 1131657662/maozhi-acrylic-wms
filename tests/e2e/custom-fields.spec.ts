@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
@@ -102,6 +103,23 @@ test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦�
   await expect(page.getByText('暂无自定义字段，点「新增字段」开始配置', { exact: true })).toBeVisible();
   await pickOption(page, page.getByLabel('对象类型', { exact: true }), '商品');
   await expect(page.getByRole('cell', { name: fieldKey, exact: true })).toBeVisible();
+
+  // 导出字段清单：跟随当前筛选（商品 + 关键字），中文表头，不含内部 UUID/字段键。
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出字段清单', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('自定义字段清单.csv');
+  const filePath = await download.path();
+  expect(filePath).not.toBeNull();
+  const csv = readFileSync(filePath!, 'utf8');
+  expect(csv).toContain('对象类型,字段标签,数据类型');
+  expect(csv).toContain(renamed);
+  expect(csv).toContain('商品');
+  expect(csv).toContain('dtex');
+  expect(csv).toContain('数字');
+  expect(csv).not.toContain(fieldKey);
+  expect(csv).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  expect(csv.split('\r\n').filter(Boolean)).toHaveLength(2);
 
   // 关闭态下拉动画结束后再量宽度，避免把动画帧当成页面溢出。
   await page.waitForFunction(

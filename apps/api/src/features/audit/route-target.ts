@@ -140,6 +140,14 @@ const routes: RouteRule[] = [
     channel: 'web',
   },
   {
+    // 必须在通用 master 规则之前：PATCH 审计的 target_kind 要落 custom-field，而不是 master。
+    pattern: /^\/(?:master|master-data)\/custom-fields(?:\/([^/]+))?$/,
+    action: (_, method) => `custom-field.${verb(method)}`,
+    kind: 'custom-field',
+    id: 1,
+    channel: 'web',
+  },
+  {
     pattern: /^\/(?:master|master-data)\/([^/]+)(?:\/([^/]+))?$/,
     action: (_, method) => `master.${verb(method)}`,
     kind: (m) =>

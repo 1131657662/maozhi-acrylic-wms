@@ -31,7 +31,7 @@ async function businessCounts(db: import('../src/db/mysql.ts').Database) {
     (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) tonnes`);
 }
 
-test('P2-3 036 建 custom_field_defs：16 列/唯一键/6 项 CHECK/索引就位，库存与单据计数不变，down 守卫与再迁移可用', async () => {
+test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位，库存与单据计数不变，down 守卫与再迁移可用', async () => {
   const { db, dispose } = await createTestDatabase('035_product_batches');
   try {
     await seedDemo(db, 'test-only-password');
@@ -129,6 +129,20 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/6 项 CHECK/索引就位
     );
     await assert.rejects(
       db.run(
+        `INSERT INTO custom_field_defs(id,object_type,field_key,label,data_type,decimal_places,created_at,updated_at)
+        VALUES(UUID(),'product','null_decimal','空小数位','number',NULL,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      ),
+      /check constraint/i,
+    );
+    await assert.rejects(
+      db.run(
+        `INSERT INTO custom_field_defs(id,object_type,field_key,label,data_type,decimal_places,created_at,updated_at)
+        VALUES(UUID(),'product','bad_decimal_range','越界小数位','number',7,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      ),
+      /check constraint/i,
+    );
+    await assert.rejects(
+      db.run(
         `INSERT INTO custom_field_defs(id,object_type,field_key,label,data_type,unit,decimal_places,created_at,updated_at)
         VALUES(UUID(),'product','dtex','重复键','number','dtex',2,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
       ),
@@ -206,6 +220,20 @@ test('P2-3 7 类对象都能建字段：数字单位/小数位、下拉选项、
       'updatedAt',
     ]);
     assert.ok(await db.get('SELECT action FROM operation_log WHERE action=? AND target_id=?', ['custom-field.create', first.id]));
+    // F2/F3：创建审计 target_kind 与投影字段；可选空值不得产生「未记录→未记录」摘要。
+    const createAudit = await db.get(
+      'SELECT target_kind,summary,projection_json FROM operation_log WHERE action=? AND target_id=?',
+      ['custom-field.create', first.id],
+    );
+    assert.equal(createAudit?.target_kind, 'custom-field');
+    assert.doesNotMatch(String(createAudit?.summary ?? ''), /未记录→未记录/);
+    const createProjection = (
+      typeof createAudit?.projection_json === 'string'
+        ? JSON.parse(createAudit.projection_json)
+        : createAudit?.projection_json
+    ) as { field: string }[];
+    for (const field of ['objectType', 'fieldKey', 'dataType', 'description'])
+      assert.ok(createProjection.some((change) => change.field === field), `missing projection ${field}`);
 
     // 7 类对象各建 1 个字段；下拉选项返回数组，非数字字段单位/小数位为空。
     const cases: Array<Record<string, unknown>> = [
@@ -230,6 +258,20 @@ test('P2-3 7 类对象都能建字段：数字单位/小数位、下拉选项、
         assert.equal(item.decimalPlaces, null);
       }
     }
+    const gradeId = String(
+      (await db.get("SELECT id FROM custom_field_defs WHERE object_type='batch' AND field_key='grade'"))?.id,
+    );
+    const gradeAudit = await db.get(
+      'SELECT target_kind,summary,projection_json FROM operation_log WHERE action=? AND target_id=?',
+      ['custom-field.create', gradeId],
+    );
+    assert.equal(gradeAudit?.target_kind, 'custom-field');
+    assert.match(String(gradeAudit?.summary ?? ''), /优等品、一等品/);
+    assert.doesNotMatch(String(gradeAudit?.summary ?? ''), /未记录→未记录/);
+    const gradeProjection = (
+      typeof gradeAudit?.projection_json === 'string' ? JSON.parse(gradeAudit.projection_json) : gradeAudit?.projection_json
+    ) as { field: string }[];
+    assert.ok(gradeProjection.some((change) => change.field === 'options'));
     const all = (await web.get(`${ENDPOINT}?pageSize=200`).expect(200)).body.data;
     assert.equal(all.total, 7);
     assert.deepEqual(
@@ -388,8 +430,27 @@ test('P2-3 编辑/停用：对象类型/字段键/数据类型不可改，停用
     // 再启用恢复，历史定义不丢。
     const enabled = (await patch(field.id, { active: true }).expect(200)).body.data;
     assert.equal(enabled.active, true);
+    const updateAudits = await db.all(
+      'SELECT target_kind,summary FROM operation_log WHERE action=? AND target_id=? ORDER BY id',
+      ['custom-field.update', field.id],
+    );
+    assert.ok(updateAudits.length > 0);
+    assert.equal(
+      updateAudits.every((audit) => audit.target_kind === 'custom-field'),
+      true,
+    );
+    assert.equal(
+      updateAudits.some((audit) => String(audit.summary ?? '').includes('未记录→未记录')),
+      false,
+    );
+    const descriptionAudit = updateAudits.find((audit) => String(audit.summary ?? '').includes('说明'));
+    assert.ok(descriptionAudit, '说明变更应进入审计摘要');
+    const auditList = await web
+      .get(`/api/v1/web/lists/audit?action=${encodeURIComponent('修改自定义字段')}`)
+      .expect(200);
     assert.ok(
-      await db.get('SELECT action FROM operation_log WHERE action=? AND target_id=?', ['custom-field.update', field.id]),
+      auditList.body.data.items.some((row: { objectType: string }) => row.objectType === '自定义字段'),
+      '审计列表应显示自定义字段对象类型',
     );
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM custom_field_defs'))?.n), 2);
     console.log('P2_3_FIELD_UPDATE', JSON.stringify({ id: field.id, disabled: detail.active, enabled: enabled.active }));
@@ -456,6 +517,80 @@ test('P2-3 列表筛选：对象类型/数据类型/状态/标签或字段键，
       ['inactive_text', 'color'],
     );
     console.log('P2_3_FIELD_FILTER', JSON.stringify({ total: page.total, pageKeys: page.items.map((row: { fieldKey: string }) => row.fieldKey) }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P2-3 导出字段清单：与筛选一致、中文表头/标签、无 UUID/字段键，CSV 转义可用', async () => {
+  const { app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const create = (body: Record<string, unknown>) => web.post(ENDPOINT).set('Origin', origin).send(body);
+    const product = (await create({
+      objectType: 'product',
+      fieldKey: 'dtex_export',
+      label: '旦数导出',
+      dataType: 'number',
+      unit: 'dtex',
+      decimalPlaces: 2,
+      required: true,
+      searchable: true,
+      exportable: true,
+      sortOrder: 3,
+      description: '纤维,纤度"',
+    }).expect(200)).body.data;
+    await create({
+      objectType: 'batch',
+      fieldKey: 'grade_export',
+      label: '等级导出',
+      dataType: 'select',
+      options: ['优等品', '协议品'],
+    }).expect(200);
+    await create({
+      objectType: 'owner',
+      fieldKey: 'owner_comma',
+      label: '含,逗号',
+      dataType: 'text',
+      description: '说"明',
+    }).expect(200);
+
+    const all = await web.get(`${ENDPOINT}/export`).expect(200);
+    assert.match(String(all.headers['content-type']), /text\/csv/);
+    assert.match(String(all.headers['content-disposition']), /attachment/);
+    const csv = all.text;
+    assert.ok(csv.startsWith('\uFEFF'));
+    const lines = csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
+    assert.equal(
+      lines[0],
+      '对象类型,字段标签,数据类型,单位,小数位,必填,可搜索,可导出,下拉选项,排序,状态,说明',
+    );
+    assert.equal(lines.length, 4);
+    assert.equal(lines[1], '商品,旦数导出,数字,dtex,2,是,是,是,—,3,启用,"纤维,纤度"""');
+    assert.ok(lines.some((line) => line === '批次,等级导出,下拉,—,—,否,否,否,优等品、协议品,0,启用,—'));
+    assert.ok(lines.some((line) => line === '货主,"含,逗号",文本,—,—,否,否,否,—,0,启用,"说""明"'));
+    // 不含内部 UUID 与字段键。
+    assert.doesNotMatch(csv, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    for (const fieldKey of ['dtex_export', 'grade_export', 'owner_comma', 'field_key'])
+      assert.equal(csv.includes(fieldKey), false);
+
+    // 与页面筛选一致：对象类型/关键字/状态。
+    const productOnly = (await web.get(`${ENDPOINT}/export?objectType=product`).expect(200)).text;
+    const productLines = productOnly.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
+    assert.equal(productLines.length, 2);
+    assert.ok(productLines[1]!.startsWith('商品,旦数导出'));
+    const keyword = (await web.get(`${ENDPOINT}/export?keyword=逗号`).expect(200)).text;
+    assert.match(keyword, /含,逗号/);
+    assert.equal(keyword.includes('旦数导出'), false);
+    await web.patch(`${ENDPOINT}/${product.id}`).set('Origin', origin).send({ active: false }).expect(200);
+    const active = (await web.get(`${ENDPOINT}/export?status=active`).expect(200)).text;
+    assert.equal(active.includes('旦数导出'), false);
+    const allAfter = (await web.get(`${ENDPOINT}/export?status=all`).expect(200)).text;
+    assert.match(allAfter, /旦数导出/);
+    console.log(
+      'P2_3_FIELD_EXPORT',
+      JSON.stringify({ rows: lines.length - 1, fields: 12, fileName: '自定义字段清单.csv' }),
+    );
   } finally {
     await dispose();
   }

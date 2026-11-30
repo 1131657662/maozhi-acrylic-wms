@@ -31,7 +31,7 @@ SELECT
   (SELECT COUNT(*) FROM custom_field_defs
     WHERE field_key NOT REGEXP '^[a-z][a-z0-9_]{1,39}$') AS invalid_field_key,
   (SELECT COUNT(*) FROM custom_field_defs
-    WHERE (data_type='number' AND decimal_places NOT BETWEEN 0 AND 6)
+    WHERE (data_type='number' AND (decimal_places IS NULL OR decimal_places NOT BETWEEN 0 AND 6))
        OR (data_type<>'number' AND (decimal_places IS NOT NULL OR unit IS NOT NULL))) AS invalid_number_meta,
   (SELECT COUNT(*) FROM custom_field_defs
     WHERE (data_type='select' AND (options_json IS NULL OR JSON_TYPE(options_json)<>'ARRAY'
