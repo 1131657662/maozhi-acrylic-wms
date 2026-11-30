@@ -1,6 +1,6 @@
 # P2-3 实现验收记录（P2_3_ACCEPTANCE）
 
-> 状态：**实现完成并经 t5 修复 t2 的 F1–F5，待复核、评审与合并；未合并 master**。分支 `codex/multi-owner-p2-3`（起点 `master@8ca5356`）。
+> 状态：**实现完成；t5 关闭 t2 F1–F5，t7 关闭 t3 T3-1/T3-4，t9 最终评审 pass；t4 收口完成，待用户确认合并，未合并 master**。分支 `codex/multi-owner-p2-3`（起点 `master@8ca5356`）。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §3.4/§4.2 C/§5、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §12/§20.4；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-3 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
@@ -8,7 +8,7 @@
 
 - **只做字段定义底座**：036 建 `custom_field_defs`（7 类固定对象、`field_key`、标签、类型、单位、小数位、必填、可搜索、可导出、下拉选项、排序、启停、说明；`UNIQUE(object_type,field_key)`；CHECK；down 守卫）；契约与 `GET/POST /master/custom-fields`、`GET/PATCH /master/custom-fields/:id`；基础资料第 7 页签 `?tab=custom-fields`（列表/筛选/抽屉/启停）。
 - **必须守住**：对象类型/字段键/数据类型创建后不可改（显式改值 422）；下拉至少 1 项；单位/小数位只在数字字段（数字小数位 0–6、默认 0）；同对象字段键唯一；停用不删除、历史定义仍可读；不写字段值、不建 `custom_field_index`、不做动态表单；不新增侧栏与路由；不写样本库；不合并 master。
-- **明确不做**：P2-4 动态表单/`custom_fields` 落库、P2-5 `custom_field_index`/可搜索筛选/回填/字段值导出、客户/仓库/车辆/联系人对象、按货主字段集、字段清单导出与打印；P2-3 只占迁移 **036**（P2-4 037、P2-5 038）。
+- **明确不做**：P2-4 动态表单/`custom_fields` 落库、P2-5 `custom_field_index`/可搜索筛选/回填/字段值导出、客户/仓库/车辆/联系人对象、按货主字段集、打印；P2-3 只占迁移 **036**（P2-4 037、P2-5 038）。字段**定义清单**导出已在本批实现（t5/t7），不属不做项。
 
 ## 2. 交付清单
 
@@ -42,7 +42,8 @@
 | 批次回归（036 成为最新迁移） | `npx tsx --test apps/api/tests/product-batches.test.ts` | **5/5 pass**（只改测试顺序：先 `rewindTo('035_product_batches')` 再验 035 down，不改产品逻辑） |
 | 迁移验收 SQL | `scripts/sql/verify-custom-field-defs.sql`（独立临时库，含 1 个数字字段与 1 个下拉字段） | 9 条语句全部执行；`field_columns=16`、唯一键 `object_type,field_key`、7 CHECK、完整性 8 项全 **0**、`custom_field_index_table=0`、`custom_fields_columns=0`；`invalid_number_meta` 已覆盖数字 `decimal_places IS NULL` |
 | 自定义字段 E2E | `npx playwright test tests/e2e/custom-fields.spec.ts` | **2/2 pass**（`?tab=custom-fields` 直达、无侧栏项、建字段、重复键 422、编辑身份只读、停用/启用、筛选/空态、导出下载 CSV 无 UUID/字段键、`'=E2E`/`'@cmd` 公式前缀、1440/1280 无整页横向滚动；7 类对象各 1 个字段、数字单位/小数位、页签 query 往返） |
-| 项目全量测试 | `npm run test` | **737/737 pass，exit 0（25m56s）**（API + 小程序 + 设计 token 检查；含 custom-fields 6 例与批次回归；t7 修复后完整跑） |
+| 项目全量测试 | `npm run test` | **737/737 pass，exit 0（25m34s）**（API + 小程序 + 设计 token 检查；含 custom-fields 6 例与批次回归；t4 收口复跑） |
+| 完整 E2E（t4 门禁） | `npm run test:e2e`（主套件 + 目录套件） | **主套件 381 passed（44.6m）+ 目录套件 20 passed（4.7m），exit 0**；含 `web-ux-b-copy` master 用例，日志 `.local/evidence/p2-3/full-e2e-t4-final.log` |
 | 受影响 E2E | `npx playwright test tests/e2e/custom-fields.spec.ts tests/e2e/product-batches.spec.ts tests/e2e/master-numbering.spec.ts tests/e2e/boundary.spec.ts tests/e2e/product-code-hidden.spec.ts tests/e2e/master-b6a.spec.ts tests/e2e/owner-filter.spec.ts tests/e2e/master-first-page.spec.ts tests/e2e/master-search.spec.ts tests/e2e/master-search-error.spec.ts tests/e2e/master-search-vehicle.spec.ts` | **37/37 pass（4.4m）**：新页签、基础资料六页签/分页/搜索、商品 UUID 隐藏、批次子视图、货主页签均未回归 |
 
 - 截图：`.local/evidence/p2-3/custom-fields-1440.png`、`custom-fields-1280.png`（不入 Git）。
@@ -55,7 +56,7 @@
 - **构建通过**：是（`npm run build` exit 0）。
 - **本地库演练**：是（036 up/down/再迁移、旧迁移 down 守卫、验收 SQL 均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图）；**不等于**实体设备/生产验收。
-- **完整 `npm run test` / 完整 `npm run test:e2e`**：**完整 `npm run test` 已跑，737/737 pass（exit 0，25m56s）**；完整主/目录 E2E 留给合并前门禁，本批已跑定向 API、构建、受影响 E2E 与自定义字段 E2E。
+- **完整 `npm run test` / 完整 `npm run test:e2e`**：**完整 `npm run test` 已跑，737/737 pass（exit 0，25m34s）**；**完整 `npm run test:e2e` 已跑，主套件 381 passed + 目录套件 20 passed，exit 0**（首次主套件 380 passed + 1 failed 为新增页签「字段配置」命中旧文案禁词，修正测试扫描后重跑全绿）；均为 t4 收口门禁。
 
 ## 6. 未做与后续
 
@@ -80,8 +81,15 @@
 | T3-1 | CSV 导出未做公式注入防护（阻塞，违反 `WEB_UX_SPEC` §443 与 `csv-writer` 规则） | `custom-fields/export.ts` 的 `csvCell` 对齐 `web-exports/csv-writer`：文本单元格以 `= + - @` 开头时加 `'` 前缀；标签/单位/下拉/说明等文本列全部防护，数字列（小数位/排序）不处理 | API 新增用例覆盖 label/unit/description/options 为 `=1+1`/`+cmd`/`-cmd`/`@cmd`，断言带 `'` 前缀且数字 `-5` 不变；E2E 下载断言 `'=E2E`/`'@cmd` |
 | T3-4 | `auditChanges` 的 before≠after 渲染去重全站生效，改变其他动作审计行为 | 去重限定 `actionName.startsWith('custom-field.')`；其他动作恢复原行为 | `audit-query.test.ts` 增加回归：`stocktake.post` 两个不同原始值都渲染「未识别」时仍保留该变更 |
 
-## 9. 修订记录
+## 9. t4 收口（T3-2/T3-3）
+
+- **T3-2 `.dsh` 过期**：已更新 `.dsh/features/master-data.md`（custom-fields HTTP/导出、7 项 CHECK 含数字 `decimal_places` 非空、导出 CSV/公式防护、审计 target_kind/投影、Web 导出按钮、缺口项）与 `.dsh/overview.md`（P2-3 收口状态/导出）；`.dsh/architecture.md` 的 036 最高迁移描述在 t1 已正确，无需改动。
+- **T3-3 036 up.sql 范围例外登记**：t5 为 F4 只改了 `apps/api/migrations/036_custom_field_defs.up.sql` 的一行 CHECK（`decimal_places IS NOT NULL AND BETWEEN 0 AND 6`）；036 尚未合并 master、未应用到任何持久库；迁移 up/down/再 up 与验收 SQL 均在独立临时库演练通过（036 在 `migrate.ts` 有 checksum 校验，未出现「已变更或中断」），故接受该例外。已在 `AUDIT_FINDINGS` AF-P2-3-4 登记。
+- **t4 门禁**：完整 `npm run test` 737/737 pass；完整 `npm run test:e2e` 首次主套件 380 passed + 1 failed（`web-ux-b-copy` 把新增已批准页签「字段配置」命中禁词「字段」），已把该用例扫描限定为剔除「字段配置」页签名（不放开其他开发词），定向 `web-ux-b-copy` 5/5；重跑完整主套件 **381 passed（44.6m）** + 目录套件 **20 passed（4.7m）**，exit 0。合并仍须用户确认，t4 不合并 master。
+
+## 10. 修订记录
 
 - 2026-11-30：新建本记录（P2-3 实现批自测收尾）。分支 `codex/multi-owner-p2-3`（起点 `master@8ca5356`）；未合并 master。
-- 2026-11-30：t5 修复批关闭 t2 的 F1–F5（导出字段清单、审计 target_kind/投影、036 数字小数位 CHECK、测试标题）；补 API 导出测试与 E2E 下载断言，更新验收 SQL/台账/`.dsh`；仍未合并 master。
+- 2026-11-30：t5 修复批关闭 t2 的 F1–F5（导出字段清单、审计 target_kind/投影、036 数字小数位 CHECK、测试标题）；补 API 导出测试与 E2E 下载断言，更新验收 SQL/台账；仍未合并 master。`.dsh` 当轮不在允许路径，未更新（t4 收口补）。
 - 2026-11-30：t7 修复批关闭 t3 的 T3-1/T3-4（CSV 公式注入前缀保护、审计 before≠after 去重限定 custom-field）；补 API/E2E 与审计回归，未合并 master。
+- 2026-11-30：t9 最终评审 pass；t4 收口修复 `.dsh` 过期描述、验收记录「不做」项与 `.dsh` 声明，登记 036 up.sql 范围例外，并跑完整 test/E2E 门禁；未合并 master。
