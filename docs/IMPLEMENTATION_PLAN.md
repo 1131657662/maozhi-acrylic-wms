@@ -39,9 +39,9 @@ P1-3 实现批（分支 `codex/multi-owner-p1-3`，起点 `master@f74f3e7`）已
 
 **P1 已定界面/目录口径（用户 2026-11-28，详见 `DECISION_LOG`「六项界面/目录决定」）**：Q8 条码目录 **P1 保持单目录**（默认货主遗留目录，货主页签/目录页无货主切换，`catalog_*` 不加 owner 维度），**P4-6** 再按货主整版导入；Q11 同名货主 **允许重名**（`name` 不唯一、`S`+4 编码唯一且内部不展示），以「名称+默认联系人（姓名/电话）+地址/默认客户+状态」区分，候选不得回退编码。P1-3 落地文案/页签与同名区分，P4-6 落目录按货主；P1 验收不得按多目录或编码区分断言。Q1/Q5/Q2/Q6 的界面细则由 t13 写入 `P1_2`/`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`/`VISUAL_SPEC`，P1-3/P1-4 按决定验收。
 
-## E2E 稳定性 P0 止血批（2026-11-30 完成，未合并 master）
+## E2E 稳定性 P0 止血批（2026-11-30 完成并合并 master）
 
-审计 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 的 P0-1…P0-4 与 W1 已在本批完成。分支 `codex/e2e-p0-hold`（起点 `master@9ad3385`；前置 `dc04d72` 仅新增审计文档），提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），代码 HEAD `e939734`；t6 独立复核 **pass**（补跑 `npm run test` 731/731）；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，口径见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」。**未合并、未推送；待用户确认后按 `--no-ff` 合并。**
+审计 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 的 P0-1…P0-4 与 W1 已在本批完成。分支 `codex/e2e-p0-hold`（起点 `master@9ad3385`；前置 `dc04d72` 仅新增审计文档），提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），代码 HEAD `e939734`；t6 独立复核 **pass**（补跑 `npm run test` 731/731）；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，口径见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」。**已按用户授权于 2026-11-30 以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`），origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**
 
 | 项 | 内容 | 结果 |
 |---|---|---|

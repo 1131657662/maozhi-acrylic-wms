@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### E2E P0 止血批验收收口（2026-11-30；分支 `codex/e2e-p0-hold`，HEAD `e939734`，**未合并 master**；t6 复核 pass）
+### E2E P0 止血批验收收口（2026-11-30；已合并 master：merge `5c9c638`；代码 HEAD `e939734`、收尾 `1f35f89`、origin/master 同步；t6 复核 pass）
 
-2026-11-30，E2E 稳定性 P0 止血批按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量（1 worker、`--retries=1`）；提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），前置 `dc04d72` 仅审计文档。t6 只读复核 **verdict=pass**（逐项复算 + 补跑 `npm run test` 731/731），无阻塞项；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，台账规则见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」与 [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md)。**未合并、未推送；未写样本库、未改业务语义。**
+2026-11-30，E2E 稳定性 P0 止血批按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量（1 worker、`--retries=1`）；提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），前置 `dc04d72` 仅审计文档。t6 只读复核 **verdict=pass**（逐项复算 + 补跑 `npm run test` 731/731），无阻塞项；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，台账规则见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」与 [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md)。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master（merge `5c9c638`，代码 HEAD `e939734`、收尾 `1f35f89`），origin/master 同步；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）；未写样本库、未改业务语义。**
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | AF-E2E-P0-2 | info | 审计 §5.7 共享状态 P0：单轮 19 次 HTTP 登录逼近 20 次/15 min 单 IP 限流，尾窗余量仅 2 次（FL-03 疑似） | **已关闭（`b75a075`）**：非鉴权用例改服务级会话；W1 主套件登录 **5 次**（4×200 + 1×429 锁定用例预期），唯一 429 在 `/auth/login`，ECONNREFUSED/RESET=0；identity/AuthGate 覆盖保留 |
 | AF-E2E-P0-3 | info | 审计 §5.5/§5.6 环境 P0：MySQL 残留 312 test + 1,153 restore + 1,175 `mr_*`；临时库不回收（Windows 下 SIGTERM dispose 不执行） | **已关闭（`9449c4b`）**：删除 1,467 schema + 1,175 账号（0 失败）；buffer 128M→1G、redo 100M→512M，冷启动 72s→0.9s、重启后 MY-014089/084 零新增；e2e-api 启动指针回收 + 超龄 sweep、Playwright `globalTeardown` 结束删库；W1 跑后 `maozhi_test_*=0`、指针不存在、MySQL 未重启 |
 | AF-E2E-P0-4 | **high** | 审计 §5.1 产品 P0（FL-06）：批量粘贴「检查并加入待录」在 500 ms 锁窗内被 antd loading 静默吞点击，用户「点了没反应」 | **已关闭（`e939734`）**：`useSubmitLock` 新增可选 `lockMs`（默认 500 ms 不变），paste 传 0 且 inspect 按钮 `disabled` 并入 `lock.busy`；新增确定性回归用例（旧代码稳定失败、trace 5.8 MB 留档），修复后 repeat5 通过并在 W1 首跑通过；写路径防连点/幂等键未削弱 |
-| AF-E2E-P0-5 | low（转后续） | restore 演练每轮新建约 3 个 `maozhi_restore_*` + 3 个 `mr_*`；t2 sweep 只回收超龄 restore 库，**不删对应账号**，长期会重现审计里的孤儿账号累积 | **未关闭、转后续批**：需先确认 B8a-2 断言不依赖账号残留，再把「超龄 restore 库 + 对应 `mr_*` 账号」一起纳入 sweep；本轮 3 个 restore 库为 <120 min 的演练证据，未清理 |
+| AF-E2E-P0-5 | low（转后续） | restore 演练每轮新建约 3 个 `maozhi_restore_*` + 3 个 `mr_*`；t2 sweep 只回收超龄 restore 库，**不删对应账号**，长期会重现审计里的孤儿账号累积 | **未关闭、合并后仍转后续批**：需先确认 B8a-2 断言不依赖账号残留，再把「超龄 restore 库 + 对应 `mr_*` 账号」一起纳入 sweep；本轮 3 个 restore 库为 <120 min 的演练证据，未清理 |
 | AF-E2E-P0-6 | info（口径） | 目录套件每轮约 22 次 UI 登录（`catalog-helpers.loginCatalog` + 2 个门禁用例）；与主套件 5 次登录不同源 | **已登记、未改**：目录套件每例新建独立 API 实例（各自内存限流器），不占主 API 4313 的 ≤6 预算；若未来要求全仓单一登录预算，需另批评估 |
 | AF-E2E-P0-7 | info（口径） | W1 的 `retries:1` 仅用 CLI 执行，`playwright.config.ts` 的 `retries` 仍为默认 0；P1-2「retries 写入配置 + first-run/flaky 统计」未在本批实施 | **已登记、未改**：本批只做 P0；W1 报告给出首跑/重试数字（本轮首跑全绿、flaky=0）。若合并后把 retries 固化为策略，须另批登记并补台账模板 |
 
