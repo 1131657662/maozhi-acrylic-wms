@@ -34,6 +34,13 @@ const fields: Record<string, { label: string; unit: string }> = {
   productionDate: { label: '生产日期', unit: '' },
   originPlace: { label: '产地', unit: '' },
   memo: { label: '备注', unit: '' },
+  label: { label: '字段标签', unit: '' },
+  unit: { label: '单位', unit: '' },
+  decimalPlaces: { label: '小数位', unit: '位' },
+  required: { label: '必填', unit: '' },
+  searchable: { label: '可搜索', unit: '' },
+  exportable: { label: '可导出', unit: '' },
+  sortOrder: { label: '排序', unit: '' },
   businessDate: { label: '业务日期', unit: '' },
   rowCount: { label: '条码数', unit: '条' },
   rows: { label: '导出条数', unit: '条' },
@@ -70,6 +77,8 @@ function display(field: string, value: unknown, kind: string): string {
     return Object.hasOwn(postingText, String(value)) ? postingText[value as keyof typeof postingText] : '未识别';
   if (field === 'active')
     return value === true || value === 1 ? '启用' : value === false || value === 0 ? '停用' : '未识别';
+  if (field === 'required' || field === 'searchable' || field === 'exportable')
+    return value === true || value === 1 ? '是' : value === false || value === 0 ? '否' : '未识别';
   if (typeof value === 'number' && Number.isFinite(value))
     return field.endsWith('WeightGrams') || field === 'weightGrams' ? (value / 1_000_000).toFixed(4) : String(value);
   return typeof value === 'string' ? businessText(value) : '未识别';

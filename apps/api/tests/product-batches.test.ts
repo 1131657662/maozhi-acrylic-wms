@@ -6,6 +6,7 @@ import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { rewindTo } from './migration-boundary.ts';
 
 const origin = 'http://127.0.0.1:5173';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,6 +109,8 @@ test('P2-2 035 建 product_batches：唯一键/复合外键/索引就位，库�
       /Duplicate entry/i,
     );
     // down 守卫：已有批次是业务数据，拒绝回退并保留证据。
+    // 036 已是更新迁移，先显式回退到 035 再验证 035 的 down 守卫（只改测试顺序，不改产品逻辑）。
+    await rewindTo(db, '035_product_batches');
     await assert.rejects(migrateDown(db), /product_batches/);
     await db.run('DELETE FROM product_batches WHERE id=?', [id]);
     await migrateDown(db);

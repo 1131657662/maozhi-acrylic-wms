@@ -21,6 +21,7 @@ export * from './stock-movements.ts';
 export * from './stock-source.ts';
 export * from './master-data.ts';
 export * from './batches.ts';
+export * from './custom-fields.ts';
 export * from './product-code.ts';
 export * from './party-contacts.ts';
 export * from './vehicles.ts';

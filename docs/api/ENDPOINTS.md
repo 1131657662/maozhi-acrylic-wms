@@ -78,6 +78,10 @@
 | GET | /api/v1/master/batches/{id} | web | 按批次 ID 读取批次（含停用），返回货主名称与商品品名/规格 |
 | POST | /api/v1/master/batches | web | 新建批次：货主必须等于商品货主，批号同货主同商品唯一；可选幂等键重放返回原批次 |
 | PATCH | /api/v1/master/batches/{id} | web | 修改批次批号/生产日期/产地/备注/启停；货主与商品不可改，停用不删除历史 |
+| GET | /api/v1/master/custom-fields | web | 自定义字段定义列表：按 7 类对象/数据类型/状态/标签或字段键筛选；默认按对象类型与排序 |
+| GET | /api/v1/master/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
+| POST | /api/v1/master/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
+| PATCH | /api/v1/master/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
 | GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -101,6 +105,10 @@
 | GET | /api/v1/master-data/batches/{id} | web | 按批次 ID 读取批次（含停用），返回货主名称与商品品名/规格 |
 | POST | /api/v1/master-data/batches | web | 新建批次：货主必须等于商品货主，批号同货主同商品唯一；可选幂等键重放返回原批次 |
 | PATCH | /api/v1/master-data/batches/{id} | web | 修改批次批号/生产日期/产地/备注/启停；货主与商品不可改，停用不删除历史 |
+| GET | /api/v1/master-data/custom-fields | web | 自定义字段定义列表：按 7 类对象/数据类型/状态/标签或字段键筛选；默认按对象类型与排序 |
+| GET | /api/v1/master-data/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
+| POST | /api/v1/master-data/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
+| PATCH | /api/v1/master-data/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
 | GET | /api/v1/corrections/{id} | web | 查询更正单与原单引用 |
 | POST | /api/v1/inbound/{id}/corrections | web | 只更正包数/吨数；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/inbound/{id}/corrections | web | 查询原单更正链及抵消标记 |
