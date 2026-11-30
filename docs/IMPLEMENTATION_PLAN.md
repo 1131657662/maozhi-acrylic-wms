@@ -1,14 +1,15 @@
 # 四端重建 / 第一里程碑
 
-## Web 加载态小批（rebase 完成、评审 pass、待合并；2026-11-30 收口）
+## Web 加载态小批（已合并 master；merge `89cb29e`；2026-11-30）
 
-- 分支 `codex/loading-rebase-w1`（基线 `master@62faf3a`），rebase 后代码 HEAD `5c6fff4`、文档 HEAD `2d56e76`（本记录所在收口提交见验收记录 §3.1）；原分支备份 `codex/web-loading-states-pre-p0`（`84b6cb8`）。**未 push、未合并；合并与推送须用户确认。**
+- **已按用户授权以 `--no-ff` 合并 master**：merge `89cb29e`（parents `62faf3a` + `3d35c62`），代码 HEAD `5c6fff4`、收口 `3d35c62`；origin/master 同步 `89cb29e`；合并后收尾在 `codex/loading-closeout`（仅 docs/.dsh）。合并前分支 `codex/loading-rebase-w1`（基线 `master@62faf3a`）；原分支保留为备份 `codex/web-loading-states-pre-p0`（`84b6cb8`）。
 - **2026-11-30 rebase**：已 rebase 到 `master@62faf3a`（E2E P0 收尾）；冲突只在 docs/.dsh（`DECISION_LOG`/`AUDIT_FINDINGS`/`.dsh/architecture.md`，按「两边都保留、新段在前」合并），加载态产品代码与测试零冲突、零语义变化（t1 逐路径核对 + t3 patch-id 复核）；提交号映射见验收记录 §3。
 - 范围：路由切换页面骨架（Umi `src/loading.tsx`，保留 ProLayout 头部/侧栏，内容区 120ms 后出现，`role=status`/`aria-busy`/「正在加载页面」）；列表首载统一表内骨架（复用真实列管线，表头/列顺序/列宽/固定列 + 6 行，列偏好 `ready` 后绘制且骨架不写回）；刷新/筛选保留旧数据 + 工具栏更新指示；详情/表单 `PageDataSkeleton`；图表 fallback 同高并保留卡片标题。只改 Web 展示层，不改接口/契约/迁移/库存/业务，不新增 UI 库。
 - 决策与规格：`DECISION_LOG`「Web 加载态小批」L-1～L-6（L-6 为 FL-09 环境 flaky 例外）、`VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4；验收记录 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
 - 验证（rebase 后 W1/R8 + t4 门禁补跑）：`npm run build` exit 0；`npm run typecheck` exit 0（t3 独立执行）；完整 `npm run test` **731/731 pass**（fail/cancelled/skipped/todo 0，约 25m28s）；完整主套件首跑 **377 expected + 2 flaky / 0 unexpected**（44.6 min，exit 0），重试后 **379/379**；目录套件 **20/20**（4.7 min）；定向加载态 **9/9**、`stock-source` 3/3；HTTP 登录 **5**（4×200 + 1×429 锁定用例预期，≤6）、ECONNREFUSED/RESET=0、MySQL 未重启、测试库 0 残留。2 条 flaky 均为 FL-09（`list-ux-a-resize` 长任务 51/61ms），隔离分支 6/10、同机 master 基线 3/10（更差），**用户 2026-11-30 接受为环境 flaky**（例外见 `DECISION_LOG` L-6、`E2E_FLAKE_LEDGER` FL-09）；未用重试冒充全绿。`check:hover-tooltip` 通过；`check:design-tokens` 仅 8 条基线遗留违规（本批 0 违规）。证据 `.local/evidence/w1-loading-rebase/`（不进 Git）。
-- 评审链：原批 t2 验证 pass（F1/F2）→ t5 修复 + F3 → t6 复核 pass → t7 评审 pass → t4 收口；rebase 收尾 t1（rebase）→ t2（W1/R8）→ t3（独立复核 **pass**）→ t4（本收口）。
-- 边界：未写 `maozhi_dev_sample`；仅 Chromium + 本地合成/临时库；未做实体设备或生产验收；趋势 fallback 复核用同源 dev 探针（生产预览本轮未重启，见验收记录 §6）。**待 captain 按 `--no-ff` 合并**；合并后收尾仅 docs/.dsh（本表、`AUDIT_FINDINGS`、`.dsh` 时点）。
+- 评审链：原批 t2 验证 pass（F1/F2）→ t5 修复 + F3 → t6 复核 pass → t7 评审 pass → t4 收口；rebase 收尾 t1（rebase）→ t2（W1/R8）→ t3（独立复核 **pass**）→ t4（收口）→ 合并 `89cb29e` → t5（合并后收尾）。
+- 边界：未写 `maozhi_dev_sample`；仅 Chromium + 本地合成/临时库；未做实体设备或生产验收；趋势 fallback 复核用同源 dev 探针（生产预览本轮未重启，见验收记录 §6）。合并已完成；合并后收尾仅 docs/.dsh（本表、`AUDIT_FINDINGS`、`.dsh` 时点）。
+
 
 
 ## 多货主正式规格（已合并；P1 文档就绪、待实现）
