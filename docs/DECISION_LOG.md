@@ -15,7 +15,7 @@
 
 规则：①本分层只调整「什么时候跑、跑哪一部分」，不删测试、不降覆盖；②impact-map 无映射不得静默跳过、不得退回 smoke，新增/改名 spec 或新增目录须同步映射（单测校验全部 spec 均被映射）；③文案 allowlist 与 token `B0` 均为已登记既有项，新增豁免须写明原因并登记本台账；④L3 后代码有改必须重跑受影响 E2E，不得用旧的完整证据声称通过；⑤本批未合并 master；此后若再改此口径须另开分支并重新登记。
 
-证据：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15、存量 12；`check:design-tokens` 现有 18、新增 0、待清理 0；`check:hover-tooltip` 0）；L1 单测 12/12，`npm run test:e2e:impact -- --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s）；L2/L3 为口径登记，本批未跑完整 L3 全量。
+证据：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15、存量 12；`check:design-tokens` 现有 18、新增 0、待清理 0；`check:hover-tooltip` 0）；L1 单测 12/12，`npm run test:e2e:impact -- --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s）；L2/L3 为口径登记，本批未跑完整 L3 全量。验收记录见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)（t4 复核 pass；impact-map 可靠性缺口修复与最终字节见该记录与 `AUDIT_FINDINGS` AF-TP-1/2）。
 
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 

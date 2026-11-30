@@ -1,6 +1,6 @@
 # 项目总览：maozhi-acrylic-wms
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `e9b1152`（**P2-3 自定义字段批已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步；**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`；P2-3 代码 HEAD `d651b5f`、收尾 `1df00e2`、merge `e9b1152`）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `2ad1eb2`（P2-3 收尾；**P2-3 自定义字段批已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步；**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`；P2-3 代码 HEAD `d651b5f`、收尾 `1df00e2`、merge `e9b1152`）。**测试预检分支 `codex/test-preflight`（未合并）**：L0 文案扫描 `1d30587`、L1 impact-map `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`。
 
 ## 1. 一句话定位
 
@@ -17,7 +17,7 @@
 | `apps/miniapp` | 微信小程序，只读查询 | 原生小程序 + Vant Weapp 1.11.7，3 个页面（登录、出库列表、详情） |
 | `apps/pda` | Android PDA，只写扫码记录 | Kotlin、Room 2.7.1、WorkManager、OkHttp；`compileSdk 36`、`minSdk 28`、包名 `cn.maozhi.wms.pda`（debug 后缀 `.debug`） |
 | `packages/contracts` | 请求/响应契约、文案、常量、状态映射 | Zod schema + TS 常量，前后端与 PDA/小程序共享 |
-| `scripts` | 初始化、迁移/备份、性能与迁移验证、E2E 测试服务 | tsx 脚本 + Node |
+| `scripts` | 初始化、迁移/备份、性能与迁移验证、E2E 测试服务、L0/L1 测试预检脚本 | tsx 脚本 + Node |
 | `tests/e2e` | Playwright 浏览器验收 | 两套配置：主套件与目录套件 |
 | `docs` | 规格、决策台账、验收记录 | Markdown；`docs/api` 为生成的 OpenAPI 与接口清单 |
 
@@ -92,6 +92,7 @@
 仓库文档反复强调：**代码完成 ≠ 构建通过 ≠ 模拟器验证 ≠ 实体设备验收 ≠ 生产验收**（`AGENTS.md:12`）。
 
 - 已具备：可运行的本地闭环、自动化测试与 Playwright 套件、API 契约生成、迁移体系。
+- 测试预检：L0 `check:preflight`（typecheck + 文案/token/裸 title，不启浏览器）与 L1 `test:e2e:impact`（impact-map 选受影响 spec、无映射 fail closed）脚本已落地在分支 `codex/test-preflight`，**未合并 master**；L2/L3 口径见 `AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md`，完整 L3（完整 test + 完整 E2E 各一次）未在该未合并分支执行。
 - 未具备：打印、真实模板联调、切换演练、实体 PDA/微信真机验证、生产部署。
 - 已知未达标项：周转率冷启动性能（README / `docs/README.md` §4），以及 `docs/FULLSTACK_AUDIT.md` 中记录的 P1/P2 问题（部分未修复）。
 
