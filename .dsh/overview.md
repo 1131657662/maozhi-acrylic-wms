@@ -1,6 +1,6 @@
 # 项目总览：maozhi-acrylic-wms
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `2ad1eb2`（P2-3 收尾；**P2-3 自定义字段批已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步；**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`；P2-3 代码 HEAD `d651b5f`、收尾 `1df00e2`、merge `e9b1152`）。**测试预检分支 `codex/test-preflight`（未合并）**：L0 文案扫描 `1d30587`、L1 impact-map `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `2ad1eb2`（P2-3 收尾；**P2-3 自定义字段批已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步；**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`；P2-3 代码 HEAD `d651b5f`、收尾 `1df00e2`、merge `e9b1152`）。**测试预检分支 `codex/test-preflight`（未合并）**：L0 文案扫描 `1d30587`、L1 impact-map `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`、t5 收口 `b8609fd`、t6 漏判修复 `8b5436c`（t7 复核 pass）。
 
 ## 1. 一句话定位
 
@@ -92,7 +92,7 @@
 仓库文档反复强调：**代码完成 ≠ 构建通过 ≠ 模拟器验证 ≠ 实体设备验收 ≠ 生产验收**（`AGENTS.md:12`）。
 
 - 已具备：可运行的本地闭环、自动化测试与 Playwright 套件、API 契约生成、迁移体系。
-- 测试预检：L0 `check:preflight`（typecheck + 文案/token/裸 title，不启浏览器）与 L1 `test:e2e:impact`（impact-map 选受影响 spec、无映射 fail closed）脚本已落地在分支 `codex/test-preflight`，**未合并 master**；L2/L3 口径见 `AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md`，完整 L3（完整 test + 完整 E2E 各一次）未在该未合并分支执行。
+- 测试预检：L0 `check:preflight`（typecheck + 文案/token/裸 title，不启浏览器）与 L1 `test:e2e:impact`（impact-map 选受影响 spec、无映射 fail closed）脚本已落地在分支 `codex/test-preflight`，**未合并 master**；impact-map 119 spec/103 前缀，变更集含删除与未跟踪文件，`scripts/` 不再整体 skip；L2/L3 口径见 `AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md`，完整 L3（完整 test + 完整 E2E 各一次）未在该未合并分支执行。
 - 未具备：打印、真实模板联调、切换演练、实体 PDA/微信真机验证、生产部署。
 - 已知未达标项：周转率冷启动性能（README / `docs/README.md` §4），以及 `docs/FULLSTACK_AUDIT.md` 中记录的 P1/P2 问题（部分未修复）。
 

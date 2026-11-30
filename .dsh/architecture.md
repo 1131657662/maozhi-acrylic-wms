@@ -1,6 +1,6 @@
 # 架构：本仓库自身结构
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `2ad1eb2`（P2-3 收尾；Web 加载态批 merge `89cb29e`、E2E P0 收尾 merge `62faf3a` 等已合并）。**测试预检分支 `codex/test-preflight`（未合并）**：L0 文案静态扫描 `1d30587`、L1 impact-map 选择 `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`；收口文档见 `docs/TEST_PREFLIGHT_ACCEPTANCE.md`。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `2ad1eb2`（P2-3 收尾；Web 加载态批 merge `89cb29e`、E2E P0 收尾 merge `62faf3a` 等已合并）。**测试预检分支 `codex/test-preflight`（未合并）**：L0 文案静态扫描 `1d30587`、L1 impact-map 选择 `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`、t5 收口文档 `b8609fd`、t6 impact-map 漏判修复 `8b5436c`（t7 复核 pass）；收口文档见 `docs/TEST_PREFLIGHT_ACCEPTANCE.md`。
 
 ## 1. 仓库布局
 
@@ -176,13 +176,13 @@ src/lib/            通用工具
 | 小程序 | `scripts/prepare-miniapp.ts` | 准备 Vant 发行资源 |
 | 前端检查 | `scripts/check-design-tokens.ts`、`check-hover-tooltip.mjs` | 裸值/悬浮提示检查 |
 | 预检（L0） | `scripts/check-copy.ts`、`scripts/copy/*`、`scripts/design-tokens/allowlist.json` | `check:preflight` = typecheck + 文案静态扫描 + design-tokens + 裸 DOM title，不启浏览器；文案只扫 `apps/web/src` 的字符串/模板/JSX（注释不参与），命中 15 个禁用词即 `file:line` 失败；allowlist 分业务短语/文件级 business/legacy 存量，`--strict` 供清理批 |
-| 预检（L1） | `scripts/e2e-impact.ts`、`scripts/e2e-impact/map.ts`、`tests/e2e/impact-map.json` | `git diff --name-only` → 路径前缀→受影响 spec（最长前缀；119 spec/101 前缀）；无映射 fail closed（列出路径 exit 1）；主套件与目录套件分别用对应 config 串行运行 |
+| 预检（L1） | `scripts/e2e-impact.ts`、`scripts/e2e-impact/{map,changes}.ts`、`tests/e2e/impact-map.json` | 变更集 = `git diff`（含删除）+ 未跟踪文件；路径前缀→受影响 spec（最长前缀；119 spec/**103 前缀**）；无映射 fail closed（列出路径 exit 1）；`scripts/`、`scripts/mysql/` 与 E2E 服务器/夹具脚本映射 `all`（不再整体 skip）；删除 spec 明确 fail closed；主套件与目录套件分别用对应 config 串行运行 |
 
 - API 测试：`apps/api/tests/*.test.ts`，覆盖各域命令、边界、迁移、并发与集成；含 `fixture.ts` 等夹具。
 - Web 测试：`apps/web/tests/` 下的纯函数/渲染测试。
 - E2E：`tests/e2e/*.spec.ts`，主套件 + 目录套件；夹具会建临时库并删库，不能当只读命令使用。鉴权会话默认走 `tests/e2e/session.ts` 的服务级登录（直接调产品 `login()`，不产生 HTTP `/api/v1/auth/login`，不占 20 次/15 分钟限流）；仅 identity 与 workbench AuthGate 用例覆盖 HTTP 登录。失败证据、JSON 报告与 E2E API 日志落 `.local/e2e-artifacts/{main,report.json,e2e-api.log}`（`.local/` 不进 Git）；`scripts/e2e-teardown.ts` 经 Playwright `globalTeardown` 回收本轮临时库，`scripts/e2e-api.ts` 启动时按指针回收上次库并 sweep >120 min 的 `maozhi_test_*`/`maozhi_restore_*`。
 - 性能：`tests/performance/`、`scripts/verify-*-performance.ts`。
-- 测试预检命令：`npm run check:preflight`（L0，不启浏览器）与 `npm run test:e2e:impact -- --base=<ref>`（L1，默认 `HEAD`，批次收口用 `origin/master`；`--dry-run`/`--paths` 仅供排障）。impact-map 覆盖全部 E2E spec，新增/改名 spec 或目录必须同步，单测会校验覆盖；无映射路径不得跳过或退回 smoke。失败证据/flaky/登录预算仍按 `docs/E2E_FLAKE_LEDGER.md` 与 `AGENTS.md` 执行。
+- 测试预检命令：`npm run check:preflight`（L0，不启浏览器）与 `npm run test:e2e:impact -- --base=<ref>`（L1，默认 `HEAD`，批次收口用 `origin/master`；`--dry-run`/`--paths` 仅供排障）。L1 变更集含 `git diff` 的删除文件与 `git status --porcelain -z --untracked-files=all` 的未跟踪文件；impact-map 覆盖全部 E2E spec（119 spec/103 前缀），新增/改名 spec 或目录必须同步，单测会校验覆盖；无映射路径不得跳过或退回 smoke，删除 spec 明确 fail closed。失败证据/flaky/登录预算仍按 `docs/E2E_FLAKE_LEDGER.md` 与 `AGENTS.md` 执行。
 
 ## 11. 环境变量与命令
 

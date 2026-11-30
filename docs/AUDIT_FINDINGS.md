@@ -1,13 +1,13 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### 测试预检 L0/L1/L2/L3 收口（2026-11-30；分支 `codex/test-preflight`；未合并 master；t4 复核 pass；impact-map 可靠性缺口 t6 修复、t7 复核）
+### 测试预检 L0/L1/L2/L3 收口（2026-11-30；分支 `codex/test-preflight`；未合并 master；t4 与 t7 复核 pass；impact-map 可靠性缺口 t6 已修复）
 
-2026-11-30，测试预检批（L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E、L2/L3 跑测口径）在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）完成：提交 `1d30587`（L0）→ `46b236c`（L1）→ `cef7ac3`（L2/L3 口径 + `check:preflight` + design-tokens B0 基线）→ 本收口提交（验收/台账/计划/.dsh）。只改测试基础设施/脚本/文档，不改产品代码/接口/契约/迁移/库存。t4 只读复核 **verdict=pass**；`check:preflight` exit 0、文案/impact 脚本单测 30/30、design-tokens 71/71、custom-fields dry-run 只选 `custom-fields.spec.ts`、未映射路径 exit 1；t4 复核中一次非 dry-run 误触 E2E 已中止并按 `e2e-teardown` 回收临时库，无残留、产品代码零改动。验收见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)；口径见 [DECISION_LOG](DECISION_LOG.md)「测试预检 L0/L1/L2/L3（生效）」与 `AGENTS.md`「验证与证据」。**未合并 master、未跑完整 L3、未写样本库。** 本表写于 t5 时点；impact-map 修复以 t6/t7 后字节为准。
+2026-11-30，测试预检批（L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E、L2/L3 跑测口径）在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）完成：提交 `1d30587`（L0）→ `46b236c`（L1）→ `cef7ac3`（L2/L3 口径 + `check:preflight` + design-tokens B0 基线）→ `b8609fd`（t5 收口文档）→ `8b5436c`（t6 impact-map 漏判修复）。只改测试基础设施/脚本/文档，不改产品代码/接口/契约/迁移/库存。t4 只读复核 **verdict=pass**（@`cef7ac3`）；t7 复核修复 **verdict=pass**（@`8b5436c`）：未跟踪/删除与 `scripts/` 漏判关闭，e2e-impact 单测 18/18、全部脚本 108/108。`check:preflight` exit 0、`check:copy` 0 命中、custom-fields dry-run 只选 `custom-fields.spec.ts`、未映射/未跟踪未知路径 exit 1；t4 复核中一次非 dry-run 误触 E2E 已中止并按 `e2e-teardown` 回收临时库，无残留、产品代码零改动。验收见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)；口径见 [DECISION_LOG](DECISION_LOG.md)「测试预检 L0/L1/L2/L3（生效）」与 `AGENTS.md`「验证与证据」。**未合并 master、未跑完整 L3、未写样本库。**
 
 | 编号 | 级别 | 问题 | 处理 / 关闭证据 |
 |---|---|---|---|
-| AF-TP-1 | low | t4 观察：L1 用 `git diff --diff-filter=ACMR`，未 `git add` 的新文件不计入变更、删除产品文件也不选 spec（实测未跟踪新文件 → 「变更 0 个路径」exit 0） | **t6 修复、t7 复核中**：纳入未跟踪/删除路径，或在使用说明要求先 `git add`；以 t7 后字节与复核为准，队长补 docs 小提交 |
-| AF-TP-2 | low | t4 观察：`scripts/` 整体 skip，仅 6 个 E2E 服务器/夹具脚本映射 `all`；`scripts/mysql/test-database.ts` 等 E2E 环境脚本改动不选 E2E | **t6 修复、t7 复核中**：把 E2E 环境脚本纳入 `all`/定向映射或在使用说明写明手工跑 L2/全量；以 t7 后字节与复核为准 |
+| AF-TP-1 | low | t4 观察：L1 用 `git diff --diff-filter=ACMR`，未 `git add` 的新文件不计入变更、删除产品文件也不选 spec（实测未跟踪新文件 → 「变更 0 个路径」exit 0） | **已关闭（t6 `8b5436c` + t7 pass）**：变更集并入 `git status --porcelain -z --untracked-files=all` 与 `--diff-filter=D`；实测未跟踪 inbound 新文件 → 变更 1、13 个 inbound spec；未跟踪未知 → exit 1；删除产品文件 → `business-date.spec.ts`；删除 spec → exit 1 fail closed；探针恢复、工作区干净 |
+| AF-TP-2 | low | t4 观察：`scripts/` 整体 skip，仅 6 个 E2E 服务器/夹具脚本映射 `all`；`scripts/mysql/test-database.ts` 等 E2E 环境脚本改动不选 E2E | **已关闭（t6 `8b5436c` + t7 pass）**：移除 `scripts/` 整体 skip（skip 16→15），新增 `scripts/` 与 `scripts/mysql/` → `all`，六个 E2E 服务器/夹具脚本仍显式 `all`；实测 scripts/mysql/test-database、e2e-api、e2e-list-fixtures、verify-inventory-posting、copy/scan 均 119 spec、exit 0 |
 | AF-TP-3 | info | t4 观察：`master-data/custom-fields/` 最长前缀只选 `custom-fields.spec.ts`，字段配置页壳/基础资料页签回归不在 L1 选中 spec 内 | **设计取舍、已登记**：页壳回归由 L3 完整 E2E 兜底；若需 L1 覆盖，另行增补 impact-map 并保持批次口径一致 |
 | AF-TP-4 | info | L0 接线前 `check:design-tokens` exit 1：8 条未登记基线（`app-header/style.css` 5、`sidebar-menu/style.css` 3，AF-WLS-5 记录、相对 master 无 diff、非本批引入） | **已登记（`cef7ac3`）**：按 allowlist 机制记 `batch B0`（基线遗留、非清理批、待 UI token 批迁移后删除）；`B0` 不得用于新增裸值；清理后 `check:design-tokens` 现有项应下降、条目删除 |
 
