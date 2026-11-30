@@ -88,13 +88,13 @@
 - **Web**：基础资料第 7 页签 `/master-data?tab=custom-fields`（`features/master-data/custom-fields/*`），列表 13 列、筛选 4 项、唯一主操作「新增字段」、工具栏「导出字段清单」（按当前筛选下载 CSV）、抽屉（身份只读、数字才显示单位/小数位、下拉才有选项）、行内启停与二次确认、空态；不新增侧栏/路由。页签 query：非默认页签写 `?tab=`，默认商品不写；离开商品页签清 `view/productId`。
 - **迁移回退**：`migrate.ts` 把 `custom_field_defs` 列入 `guardedTables`——有定义时 `down` 拒绝；空表只删本表。验收 SQL `scripts/sql/verify-custom-field-defs.sql`。
 
-### 3.1e 自定义字段值（迁移 037，P2-4；分支 `codex/multi-owner-p2-4`，未合并）
+### 3.1e 自定义字段值（迁移 037，P2-4；分支 `codex/multi-owner-p2-4`，t4/t7 复核 pass，未合并）
 
 - **表**：7 类对象表加 `custom_fields JSON NULL`（`inbound_receipts`/`inbound_lines`/`outbound_orders`/`outbound_lines`/`master_products`/`product_batches`/`master_owners`），无值存 NULL、读取回 `{}`；不建索引表、不回填、不改库存/流水/单据状态。
 - **契约**（`packages/contracts/src/custom-fields.ts`）：`CustomFieldsValue` = `{fieldKey: 文本|数字|日期|下拉|布尔值}`；`validateCustomFieldValues(definitions, input, previous)` 是前后端共用的按定义校验（必填、数字小数位、下拉选项、日期合法性、布尔、未知 key/停用 key 拒绝），并保留 `previous` 中停用字段的历史值。
 - **服务**（`features/custom-fields/values.ts`）：`readCustomFieldValueDefinitions` 读全部定义（含停用）；`resolveCustomFieldValues` 非法时抛 422 `CUSTOM_FIELD_VALUE_INVALID`（中文原因，`data.issues` 带字段键）；`storedCustomFields`/`customFieldsJson` 负责 JSON 列读写。
 - **写入入口**：入库建单（主表+明细行）、出库建计划/编辑（主表+明细行）、商品建/改、批次建/改、货主建/改都先按定义校验再落库；更新时未提交 `customFields` 不改列，提交时启用字段整体替换、停用字段历史值保留。入库没有编辑接口，确认流程不碰字段值。
-- **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`），详情与列表同一读模型。
+- **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`）；`GET /api/v1/inbound` 列表也返回。**Web 入库列表行刻意不返回**（`webInboundRowSchema` `.omit({lines,corrections,customFields})`，保证列表 `rowTokens` 与选中导出重算同形；列表不展示字段值，P2-5 才做导出列）；详情/API 列表仍返回值，不视为丢值。
 - **Web**（`apps/web/src/features/custom-fields/*`）：`CustomFieldFormSection`（单据表单主表区，基本信息后、明细前）、`CustomFieldLineFields`（明细行内字段区，只有启用定义时才渲染整行单元格）、`CustomFieldForm`（抽屉与行内共用：文本/数字带单位与小数位/日期/下拉/布尔，必填带星号与中文错误）、`CustomFieldReadonlySection`/`CustomFieldLineValues`（详情按 `sort_order`，空值「—」，停用字段有历史值时标注「已停用」只读）、`CustomFieldHistory`（商品/批次/货主抽屉编辑态的停用历史值）。定义查询按对象类型 + 启停状态分键；新表单只取启用定义，停用定义不进表单。
 - **不做**：`custom_field_index`、可搜索筛选、回填、字段值导出（P2-5）。
 

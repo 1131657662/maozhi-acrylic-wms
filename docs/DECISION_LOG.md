@@ -81,6 +81,21 @@
 
 规则：①本条是实现口径登记，业务口径以 `P2_SPEC`/`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **036**；`IMPLEMENTATION_PLAN` 中 P2-4 仍为 037、P2-5 仍为 038。③字段定义是全局一套，不按货主拆分；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存、数量与校验分支。④审计动作 `custom-field.create`/`custom-field.update`，前值/后值入操作日志；停用写同一条 update 审计；PATCH 的 `target_kind` 必须为 `custom-field`，投影含对象类型/字段键/数据类型/下拉/说明。⑤t5 修复 F1–F5：导出字段清单 CSV、审计 target_kind/投影、036 数字 `decimal_places` 非空 CHECK、测试标题 6→7；导出与审计改动不触碰库存/单据。⑥t7 修复 T3-1/T3-4：CSV 文本列公式注入加 `'` 前缀；审计 before≠after 去重仅限 custom-field，其他动作保持原摘要行为。
 
+## 多货主 P2-4 实现批：037 自定义字段值、按定义校验与 Web 动态字段（生效，实现口径）
+
+**状态：生效（2026-11-30 实现；t4 评审 verdict=pass、t7 复核 pass；分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）**未合并 master**；用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）随本分支；验收记录见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.5、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 实现**字段值**（7 类对象动态表单、服务端校验、`custom_fields` 落库），不做索引/可搜索/回填/字段值导出（P2-5）。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
+
+| # | 决定（2026-11-30 生效，实现口径） | 落点 |
+|---|---|---|
+| P2-4-037 | **7 类对象表加 `custom_fields JSON NULL`**：`inbound_receipts`/`inbound_lines`/`outbound_orders`/`outbound_lines`/`master_products`/`product_batches`/`master_owners`；无默认、无值存 NULL（读回 `{}`），不建索引/生成列、不回填历史值、不改库存/流水/状态列；down 在任一表 `JSON_LENGTH(custom_fields)>0` 时拒绝，空值可回退并再迁移 | `apps/api/migrations/037_custom_fields_values.{up,down}.sql`、`apps/api/src/db/migrate.ts`、`scripts/sql/verify-custom-fields-values.sql` |
+| P2-4-API | **契约与校验**：`CustomFieldsValue` 为 `{fieldKey: 文本/数字/日期/下拉/布尔值}`；共享 `validateCustomFieldValues(definitions, input, previous)` 按定义校验（必填、数字 `decimal_places` 0–6、日期 `YYYY-MM-DD` 且日历合法、下拉命中 `options`、布尔、未知 key/停用 key 拒绝），停用字段 `previous` 历史值保留；文本 trim、上限 500 字符；空对象写 NULL、读取回 `{}`。API 错误统一 422 `CUSTOM_FIELD_VALUE_INVALID`（中文原因，`data.issues` 带字段键）。**写入口**：入库建单（主表+明细）、出库建计划/编辑（主表+明细）、商品/批次/货主建改；入库无编辑接口，确认/撤销/更正/扫码/发货/盘点不写字段值 | `packages/contracts/src/{custom-fields,inbound,outbound-plan,index,master-data,batches}.ts`、`apps/api/src/features/custom-fields/values.ts`、`features/{inbound,outbound,master-data,batches}/*` |
+| P2-4-UPDATE | **更新语义**：省略 `customFields` 不改列；提交时按「启用字段整体替换」（必填须补齐、未提交的启用可选字段清空），停用字段旧值原样保留（历史只读）；`null` 目前按空对象处理（与契约注释的「null=不改」不一致，当前无消费者，登记 AF-P2-4-1 后续批统一，本批不改代码） | 同上 |
+| P2-4-WEB | **Web 动态字段区**：共用 `features/custom-fields/*`（表单区/明细行字段/只读小节/停用历史）；接入入库/出库表单主表与明细行、商品/批次/货主抽屉、出库编辑回填、入库模板复制；详情主表「自定义字段」+ 明细字段（仅列有值行，放表格下方，不改列）；无定义或全停用整块不渲染、既有表格列结构不变；提交统一清空值（`customFieldPayload`）；数字显示单位/小数位、空值「—」、停用字段标「已停用」只读 | `apps/web/src/features/custom-fields/*`、`features/{inbound,outbound,master-data}/*`、`tests/e2e/custom-field-values.spec.ts` |
+| P2-4-READ | **读模型**：详情与 `/api/v1/inbound`、`/api/v1/outbound`、`/master/products|owners|batches` 返回 `customFields`；**Web 入库列表行不返回字段值**（`webInboundRowSchema` 显式 `.omit({lines,corrections,customFields})`，保证列表 `rowTokens` 与选中导出重算同形；列表不展示字段值，P2-5 才做导出列），详情/API 列表仍返回值。t6/t7 修复 rowToken 恒 `EXPORT_VIEW_CHANGED` 回归 | `packages/contracts/src/web-list.ts`、`features/inbound/repository.ts`、`features/outbound/rows.ts`、`apps/api/tests/custom-field-values.test.ts`、`tests/e2e/{b6b-selection-sort,document-list-filters,web-exports}.spec.ts` |
+| P2-4-不做 | 不做 `custom_field_index`、可搜索筛选、回填、字段值导出/打印勾选（P2-5/B9）；不做客户/仓库/车辆/联系人对象、按货主字段集、字段级权限/联动公式；不写样本库 `maozhi_dev_sample`；不合并 master | — |
+
+规则：①本条是实现口径登记，业务口径以 `P2_SPEC` §3.5、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **037**，P2-5 仍为 038；字段定义（036）不改。③字段值不参与库存、数量、流水、单据状态与报表口径；字段停用不删除、历史值只读。④t6 的 Web 列表读模型取舍：列表不返回字段值以保持 `rowTokens`/选中导出/详情三方一致，不视为详情丢值。⑤t4 非阻塞项见 `P2_4_ACCEPTANCE` §7 与 `AUDIT_FINDINGS` AF-P2-4-1/2（null 语义、导入+必填边界），本批不扩代码。⑥合并须用户确认；本分支未合并 master。
+
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 
 **状态：生效（2026-11-29 实现；t2 独立验证 pass、t3 评审 pass、t4 收口；已按用户授权以 `--no-ff` 合并 master：merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）；验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.3/§5、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2 实现批次**主数据**，不碰库存、数量、计量模式与单据行结构。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：

@@ -1,5 +1,17 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 多货主 P2-4 收口：037 自定义字段值/动态字段（2026-11-30；分支 `codex/multi-owner-p2-4`，未合并 master；t4 评审 pass、t7 复核 pass；t5 收口）
+
+2026-11-30，P2-4（037 为 7 类对象表加 `custom_fields JSON NULL`、服务端按字段定义校验/存取、Web 动态字段区）在分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）完成：提交 `dc622a8`（037/契约/API/测试）→ `5f8e51f`（Web 动态字段）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`），用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）随分支；t4 评审 **verdict=pass**、t7 复核 **pass**。验收见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「多货主 P2-4 实现批」。本批不改库存/流水/单据状态，不建索引、不做搜索/回填/字段值导出，未写样本库 `maozhi_dev_sample`，未合并 master。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P2-4-1 | low（后续批） | t4 观察 A：`packages/contracts/src/custom-fields.ts` 注释写「`null`/省略表示不改（更新）」，但 master/batch/outbound 更新只把 `undefined` 当不改；`null` 实测按空对象处理（可选字段清空、带必填 422）。Web 只发 `undefined`，当前无消费者命中 | **登记后续批、本批不改代码**：统一为「`null` 视同 `undefined`」或把契约改成「`null`=清空」并补测试；证据 `.local/evidence/p2-4/reviewer-t4-null-semantics.txt`，验收记录 §7.2-A |
+| AF-P2-4-2 | info（集成边界） | t4 观察 B：启用「商品必填自定义字段」后，`POST /master/products/import` 不带字段值会逐行 422（导入模板无自定义字段列）；7 类表单/详情不受影响，属正确必填校验 | **归 P2-5/P2-6**：在导入提示或后续导入模板中明确；验收记录 §7.2-B |
+| AF-P2-4-3 | info | t4 观察 C：`.dsh/features/master-data.md` 写「详情与列表同一读模型」，t6 后 Web 入库列表刻意不返回字段值（`webInboundRowSchema` omit） | **已关闭（t5）**：更新 `.dsh` 为「详情与 `/api/v1/inbound` 列表返回；Web 入库列表不返回、不参与选中校验」，并补 Web 动态表单/详情行为；验收记录 §7.2-C |
+| AF-P2-4-4 | info | t1 遗留风险：`tests/e2e/custom-fields.spec.ts` 用例结束后保留启用态「商品-数字-必填」字段，主套件共享临时库，后续 spec 造商品/单据不提交该字段会 422 | **已关闭（t2）**：P2-3/P2-4 E2E 每个用例 afterEach 按 suffix 停用本轮字段定义；受影响 E2E 37/37、38/38 通过，L3 完整 E2E 见验收记录 §4 |
+| AF-P2-4-5 | info（口径） | Web 入库列表不返回字段值，与「详情/列表同一读模型」的旧描述冲突 | **设计取舍、已登记**：列表不展示字段值（P2-5 才做导出列），`rowTokens` 与选中导出/详情必须同形；详情与 API 列表仍返回值，不视为丢值（t6/t7） |
+
 ### 测试预检 L0/L1/L2/L3 收口（2026-11-30；已合并 master：merge `effd89b`；代码 HEAD `a0974ca`、origin/master 同步；t4 与 t7 复核 pass；AF-TP-1/2 已关闭）
 
 2026-11-30，测试预检批（L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E、L2/L3 跑测口径）在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）完成：提交 `1d30587`（L0）→ `46b236c`（L1）→ `cef7ac3`（L2/L3 口径 + `check:preflight` + design-tokens B0 基线）→ `b8609fd`（t5 收口文档）→ `8b5436c`（t6 impact-map 漏判修复）→ `a0974ca`（t8 文档同步最终字节）。只改测试基础设施/脚本/文档，不改产品代码/接口/契约/迁移/库存。t4 只读复核 **verdict=pass**（@`cef7ac3`）；t7 复核修复 **verdict=pass**（@`8b5436c`）：未跟踪/删除与 `scripts/` 漏判关闭，e2e-impact 单测 18/18、全部脚本 108/108。`check:preflight` exit 0、`check:copy` 0 命中、custom-fields dry-run 只选 `custom-fields.spec.ts`、未映射/未跟踪未知路径 exit 1；t4 复核中一次非 dry-run 误触 E2E 已中止并按 `e2e-teardown` 回收临时库，无残留、产品代码零改动。验收见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)；口径见 [DECISION_LOG](DECISION_LOG.md)「测试预检 L0/L1/L2/L3（生效）」与 `AGENTS.md`「验证与证据」。**已按用户授权以 `--no-ff` 合并 master：merge `effd89b`（parents `2ad1eb2` + `a0974ca`），代码 HEAD `a0974ca`，origin/master 同步；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。未跑完整 L3、未写样本库。**

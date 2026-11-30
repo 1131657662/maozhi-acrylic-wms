@@ -37,6 +37,8 @@ Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品�
 9. `captureInboundSnapshots`：写入货主名（`owner_name_snapshot`）、仓库名、联系人、商品名/型号/包装类型快照。
 10. 读回详情 → 写 `operation_log`（含业务日期确认信息）→ 保存幂等结果。
 
+Web（P2-4）：表单「单据信息」后渲染主表动态字段，明细行内渲染行字段（只有启用定义时才占单元格，无定义/全停用整块不渲染，表格列结构不变）；详情在主表后「自定义字段」小节、明细表下方「明细自定义字段」（仅列有值行，空值「—」，数字带单位/小数位，停用历史值标「已停用」只读）。Web 入库列表行不返回 `customFields`（列表不展示字段值，`rowTokens` 与选中导出同形），详情与 `/api/v1/inbound` 列表仍返回。
+
 ### 3.2 确认（`confirm.ts:10-43`）
 
 1. 事务内先 `lockInventoryWriter`（`app_meta.identity FOR UPDATE`）。
