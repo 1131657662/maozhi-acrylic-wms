@@ -9,6 +9,9 @@ import { useCreateMasterItem } from './use-create-master-item';
 import { useUpdateMasterItem } from './use-update-master-item';
 import { MasterSelect } from './select';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
+import { CustomFieldForm } from '../custom-fields/fields';
+import { CustomFieldHistory } from '../custom-fields/values';
+import { customFieldPayload } from '../custom-fields/format';
 
 /** 商品抽屉字段（P2-1）：货主 + 品名 + 规格是 SKU 身份；外部编码是货主内可空可改的别名。 */
 export interface ProductFormValues {
@@ -22,6 +25,7 @@ export interface ProductFormValues {
   strapColor?: string | null;
   unit?: string | null;
   memo?: string | null;
+  customFields?: Record<string, unknown>;
 }
 
 const initialOf = (item: MasterItem | null): Partial<ProductFormValues> | undefined =>
@@ -37,6 +41,7 @@ const initialOf = (item: MasterItem | null): Partial<ProductFormValues> | undefi
         strapColor: item.strapColor ?? null,
         unit: item.unit ?? null,
         memo: item.memo ?? null,
+        customFields: item.customFields,
       }
     : undefined;
 
@@ -58,9 +63,10 @@ export function ProductEditor({
   useFormErrors(create.error ?? update.error, form);
   async function save(values: ProductFormValues): Promise<boolean> {
     try {
+      const body = { ...values, customFields: customFieldPayload(values.customFields) };
       const saved = editing
-        ? await update.mutateAsync({ catalog: 'products', code: editing.code, ...values })
-        : await create.mutateAsync({ catalog: 'products', ...values });
+        ? await update.mutateAsync({ catalog: 'products', code: editing.code, ...body })
+        : await create.mutateAsync({ catalog: 'products', ...body });
       message.success(t.productSaved);
       draft.saved();
       onSaved(saved);
@@ -117,6 +123,8 @@ export function ProductEditor({
       <ProFormText name="strapColor" label={t.strapColor} />
       <ProFormSelect name="unit" label={t.unit} options={[...productUnitOptions]} allowClear />
       <ProFormTextArea name="memo" label={t.memo} fieldProps={{ maxLength: 500 }} />
+      <CustomFieldForm objectType="product" namePrefix={['customFields']} heading />
+      {editing && <CustomFieldHistory objectType="product" values={editing.customFields} />}
     </DrawerForm>
   );
 }

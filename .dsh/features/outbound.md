@@ -31,7 +31,7 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 | HTTP | `POST /api/v1/outbound/:id/corrections` | 数量更正 |
 | HTTP | `PATCH /api/v1/outbound/:id/business-date`、`POST .../date-corrections` | 业务日期 / 日期更正 |
 | Web 页面 | `apps/web/src/pages/outbound/{list,detail,edit}.tsx` | 列表、详情、编辑器 |
-| Web 交互 | `apps/web/src/features/outbound/*`、`/shipments/*`、`/scan-workbench/*` | 计划、发货、清点 |
+| Web 交互 | `apps/web/src/features/outbound/*`、`/shipments/*`、`/scan-workbench/*` | 计划、发货、清点；自定义字段表单/详情复用 `apps/web/src/features/custom-fields/*` |
 
 ## 3. 执行流程
 
@@ -47,7 +47,7 @@ Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存
 ### 3.2 编辑计划（`plans.ts:70-108`）
 
 - 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库/货主不可改（P1-3：请求回带不同 `ownerCode` → 422 `OWNER_NOT_EDITABLE`）；明细只能改 `contract_no`/`memo`，商品与计划数量不可改（`edit-policy.ts`）。
-- 自定义字段（P2-4）：未提交 `customFields` 保持原值；提交时启用字段整体替换、停用字段历史值保留（`custom-fields/values.ts`）；字段编辑不触碰发货/库存/扫码事实。
+- 自定义字段（P2-4）：未提交 `customFields` 保持原值；提交时启用字段整体替换、停用字段历史值保留（`custom-fields/values.ts`）；字段编辑不触碰发货/库存/扫码事实。Web 计划表单在「单据信息」后渲染出库主表字段、明细行内的出库明细字段（`features/custom-fields/fields.tsx`），编辑态用 `lineExtras[i].customFields` 回填；详情页按定义 `sort_order` 展示（`values.tsx`），停用字段只在有历史值时只读展示。
 - 使用 `revision + digest` 乐观锁（`checkRevision`）；成功后 `revision+1`。
 
 ### 3.3 扫码事实（`scan/service.ts:42-98`）

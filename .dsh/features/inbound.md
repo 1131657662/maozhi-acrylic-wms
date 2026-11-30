@@ -18,7 +18,7 @@ Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品�
 | HTTP | `POST /api/v1/inbound/:id/corrections` | 已入账数量更正，见 `corrections` |
 | HTTP | `PATCH /api/v1/inbound/:id/business-date` | 未入账前直接改业务日期 |
 | Web 页面 | `apps/web/src/pages/inbound/{index,new,detail}.tsx` | 列表、登记、详情 |
-| Web 交互 | `apps/web/src/features/inbound/*` | 表单、明细行、详情操作 |
+| Web 交互 | `apps/web/src/features/inbound/*` | 表单、明细行、详情操作；自定义字段表单/详情复用 `apps/web/src/features/custom-fields/*` |
 
 渠道：全部写操作要求 `web` 渠道（`routes.ts:75-78`）。
 
@@ -99,6 +99,7 @@ legacy 只读：source_id 非空 / posting_state='legacy'
 5. 撤销用补偿流水，**不改原流水、不复用原单号**；作废只允许未入账。
 6. 盘点进行中的仓库禁止入库确认（`assertWarehouseOpen`）。
 7. 行 ID 是 `${receiptId}-NN` 的字符串，不是 UUID；下游按 `source_line_id` 引用。
+8. 自定义字段（P2-4）：登记表单在「单据信息」后、明细前渲染入库主表字段，明细行内渲染入库明细字段（没有启用定义时整块与行内单元格都不渲染）；只把启用定义放进新表单，必填前端先拦、服务端再校验；值不参与库存、确认、状态与数量计算。详情页按 `sort_order` 展示，停用字段只在有历史值时以「已停用」只读展示（`features/custom-fields/*`）。
 
 ## 7. 已知缺口 / 待确认
 

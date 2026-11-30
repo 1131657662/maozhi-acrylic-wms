@@ -21,6 +21,8 @@ import { ReceiptLines, type ReceiptLine } from './editor-lines';
 import { useCreateReceipt } from './use-create-receipt';
 import { templateValues } from './receipt-template';
 import { useReceipt } from './use-receipt';
+import { CustomFieldFormSection } from '../custom-fields/fields';
+import { customFieldPayload } from '../custom-fields/format';
 import './editor.css';
 
 interface ReceiptFormValues extends Omit<CreateInbound, 'lines' | 'receiptNo'> {
@@ -49,11 +51,13 @@ function useReceiptEditor(sourceNo?: string) {
         deliveryNo: values.deliveryNo?.trim() || undefined,
         vehicleNo: values.vehicleNo?.trim() || undefined,
         backdateConfirmed: true,
+        customFields: customFieldPayload(values.customFields),
         lines: values.lines.map((line) => ({
           productCode: line.productCode!,
           packages: line.packages!,
           weightGrams: tonnesToGrams(line.weightTonnes!),
           memo: line.memo,
+          customFields: customFieldPayload(line.customFields),
         })),
       });
       draft.saved();
@@ -119,6 +123,7 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
         >
           {create.error && <RequestError error={create.error} retry={() => form.submit()} />}
           <ReceiptFields />
+          <CustomFieldFormSection objectType="inbound_header" />
           <ReceiptLines busy={busy} />
           <ReceiptFooter
             busy={busy}

@@ -21,6 +21,12 @@
       "reason": "P2-3 字段配置页界面词（字段标签/字段键/新增字段/导出字段清单，P2_SPEC §3.4）；属业务词而非开发词"
     },
     {
+      "file": "apps/web/src/features/custom-fields/copy.ts",
+      "word": "字段",
+      "kind": "business",
+      "reason": "P2-4 动态字段值区界面词（停用字段历史值/历史值只读说明，P2_SPEC §3.5）；与 P2-3 字段配置页同属已批准业务词"
+    },
+    {
       "file": "apps/web/src/business-copy.ts",
       "word": "口径",
       "kind": "legacy",

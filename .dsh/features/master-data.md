@@ -95,7 +95,8 @@
 - **服务**（`features/custom-fields/values.ts`）：`readCustomFieldValueDefinitions` 读全部定义（含停用）；`resolveCustomFieldValues` 非法时抛 422 `CUSTOM_FIELD_VALUE_INVALID`（中文原因，`data.issues` 带字段键）；`storedCustomFields`/`customFieldsJson` 负责 JSON 列读写。
 - **写入入口**：入库建单（主表+明细行）、出库建计划/编辑（主表+明细行）、商品建/改、批次建/改、货主建/改都先按定义校验再落库；更新时未提交 `customFields` 不改列，提交时启用字段整体替换、停用字段历史值保留。入库没有编辑接口，确认流程不碰字段值。
 - **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`），详情与列表同一读模型。
-- **不做**：`custom_field_index`、可搜索筛选、回填、字段值导出（P2-5）；Web 动态表单与详情展示由 P2-4 Web 批次实现。
+- **Web**（`apps/web/src/features/custom-fields/*`）：`CustomFieldFormSection`（单据表单主表区，基本信息后、明细前）、`CustomFieldLineFields`（明细行内字段区，只有启用定义时才渲染整行单元格）、`CustomFieldForm`（抽屉与行内共用：文本/数字带单位与小数位/日期/下拉/布尔，必填带星号与中文错误）、`CustomFieldReadonlySection`/`CustomFieldLineValues`（详情按 `sort_order`，空值「—」，停用字段有历史值时标注「已停用」只读）、`CustomFieldHistory`（商品/批次/货主抽屉编辑态的停用历史值）。定义查询按对象类型 + 启停状态分键；新表单只取启用定义，停用定义不进表单。
+- **不做**：`custom_field_index`、可搜索筛选、回填、字段值导出（P2-5）。
 
 ### 3.1a 货主底座（迁移 032）
 
@@ -179,4 +180,4 @@
 - `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
 - 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
 - 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
-- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4）；`custom_field_index`、可搜索筛选、回填与字段值导出仍属 P2-5，Web 动态表单/详情展示属 P2-4 Web 批次。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
+- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4），Web 动态表单与详情展示也在 P2-4 分支实现；`custom_field_index`、可搜索筛选、回填与字段值导出仍属 P2-5。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。

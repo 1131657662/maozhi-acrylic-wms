@@ -9,6 +9,7 @@ import { Form, Popconfirm } from 'antd';
 import { tonnesToGrams } from '../../lib/weight-input';
 import { HintIconButton } from '../../components/HintIconButton';
 import { MasterSelect } from '../master-data/select';
+import { CustomFieldLineFields } from '../custom-fields/fields';
 import { receiptEditorCopy as text } from './editor-copy';
 
 export interface ReceiptLine {
@@ -16,6 +17,7 @@ export interface ReceiptLine {
   packages?: number;
   weightTonnes?: number;
   memo?: string | null;
+  customFields?: Record<string, unknown>;
 }
 const maxLines = 50;
 const tonneStep = 0.0001;
@@ -161,6 +163,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                     );
                   }}
                 />
+                <CustomFieldLineFields objectType="inbound_line" namePrefix={['customFields']} />
                 <div role="cell" className="receipt-actions">
                   <HintIconButton type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines}
                     aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />

@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
+import { autoDisableCreatedCustomFields, trackCustomFieldCleanup } from './custom-field-helpers';
+
+// 主套件共享同一个临时库：本轮建的字段定义在用例结束后停用，避免后续 spec 的新表单被必填字段拦成 422。
+autoDisableCreatedCustomFields();
 
 const TAB = '字段配置';
 const FIELD_ROW = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
@@ -33,6 +37,7 @@ async function createProductNumberField(page: Page, suffix: string) {
 test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦截、编辑只读身份、停用与双宽', async ({ page }) => {
   test.setTimeout(180000);
   const suffix = randomUUID().slice(0, 8);
+  trackCustomFieldCleanup(suffix);
   await page.goto('/master-data?tab=custom-fields');
   await expect(page.getByRole('tab', { name: TAB, exact: true })).toHaveAttribute('aria-selected', 'true');
   // 不新增侧栏项。
@@ -164,6 +169,7 @@ test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦�
 test('P2-3 7 类对象各建 1 个字段：对象类型/数据类型/单位/小数位与无侧栏入口', async ({ page }) => {
   test.setTimeout(120000);
   const suffix = randomUUID().slice(0, 8);
+  trackCustomFieldCleanup(suffix);
   const cases = [
     { objectType: 'inbound_header', dataType: 'text', fieldKey: `in_h_${suffix}`, label: `入库主表-${suffix}` },
     { objectType: 'inbound_line', dataType: 'text', fieldKey: `in_l_${suffix}`, label: `入库明细-${suffix}` },

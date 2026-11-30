@@ -18,6 +18,9 @@ import { MasterSelect } from '../select';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from '../copy';
 import { batchCopy } from './copy';
 import { useCreateBatch, useUpdateBatch } from './use-batches';
+import { CustomFieldForm } from '../../custom-fields/fields';
+import { CustomFieldHistory } from '../../custom-fields/values';
+import { customFieldPayload } from '../../custom-fields/format';
 
 export interface BatchFormValues {
   ownerCode: string;
@@ -26,6 +29,7 @@ export interface BatchFormValues {
   productionDate?: Dayjs | null;
   originPlace?: string | null;
   memo?: string | null;
+  customFields?: Record<string, unknown>;
   /** 状态用字符串表单值，保存时映射为 active 布尔。 */
   activeStatus: 'active' | 'inactive';
 }
@@ -39,6 +43,7 @@ const initialOf = (item: BatchItem | null): Partial<BatchFormValues> | undefined
         productionDate: item.productionDate ? dayjs(item.productionDate) : null,
         originPlace: item.originPlace ?? null,
         memo: item.memo ?? null,
+        customFields: item.customFields,
         activeStatus: item.active ? 'active' : 'inactive',
       }
     : { activeStatus: 'active' };
@@ -71,6 +76,7 @@ export function BatchEditor({
         originPlace: values.originPlace ?? null,
         memo: values.memo ?? null,
         active: values.activeStatus === 'active',
+        customFields: customFieldPayload(values.customFields),
       };
       const saved = editing
         ? await update.mutateAsync({ id: editing.id, ...body })
@@ -150,6 +156,8 @@ export function BatchEditor({
         ]}
       />
       <ProFormTextArea name="memo" label={t.memo} fieldProps={{ maxLength: 500 }} />
+      <CustomFieldForm objectType="batch" namePrefix={['customFields']} heading />
+      {editing && <CustomFieldHistory objectType="batch" values={editing.customFields} />}
       <ProForm.Item label={batchCopy.grade}>
         <Typography.Text type="secondary">{batchCopy.gradeHint}</Typography.Text>
       </ProForm.Item>
