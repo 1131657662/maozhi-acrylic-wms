@@ -4,30 +4,6 @@
       "S_00404e686415370f": {
         "type": "string"
       },
-      "S_0046a62af158c8ef": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "$ref": "#/components/schemas/S_8d65791095be2ee6"
-          },
-          "page": {
-            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-          },
-          "pageSize": {
-            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "page",
-          "pageSize"
-        ],
-        "type": "object"
-      },
       "S_004ba7d4a3e655b6": {
         "anyOf": [
           {
@@ -86,12 +62,6 @@
         "pattern": "^[a-z][a-z0-9_]{1,39}$",
         "type": "string"
       },
-      "S_01d2f1d55ffcb1b1": {
-        "items": {
-          "$ref": "#/components/schemas/S_de909ea9de758aea"
-        },
-        "type": "array"
-      },
       "S_01d442f5e598bad6": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -149,6 +119,123 @@
           "$ref": "#/components/schemas/S_52eb39862fa61058"
         },
         "type": "array"
+      },
+      "S_033e997c23eca51b": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_14a823a751ebefc2"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
+      "S_035a08088d9e1032": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "address": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "categoryCode": {
+            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
+          },
+          "code": {
+            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
+          },
+          "defaultCustomerCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "inventoryEligible": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "legacyCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "maxAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "minAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "model": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "originKind": {
+            "$ref": "#/components/schemas/S_fc7cd0801a95bc4f"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_2cfd93b904df0bb2"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "packageColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/S_ada490857814a487"
+          },
+          "preferredMeasureMode": {
+            "$ref": "#/components/schemas/S_0f9ce8b655b3305b"
+          },
+          "preferredPickMode": {
+            "$ref": "#/components/schemas/S_f04ec7ddf203a783"
+          },
+          "strapColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "active"
+        ],
+        "type": "object"
       },
       "S_051114523dc3c550": {
         "enum": [
@@ -289,36 +376,28 @@
           }
         ]
       },
-      "S_0ab291b957f8ab0f": {
+      "S_09e1ac41704da492": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "active": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
           },
-          "batchNo": {
-            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
+          "data": {
+            "$ref": "#/components/schemas/S_035a08088d9e1032"
           },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
           },
-          "originPlace": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "productId": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "productionDate": {
-            "$ref": "#/components/schemas/S_a630ba4610555c3a"
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
           }
         },
         "required": [
-          "ownerCode",
-          "productId",
-          "batchNo"
+          "code",
+          "message",
+          "data",
+          "traceId"
         ],
         "type": "object"
       },
@@ -399,64 +478,6 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
-      },
-      "S_0fc73845cd4110ff": {
-        "additionalProperties": false,
-        "properties": {
-          "actualPackages": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "actualWeightGrams": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "contractNo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "plannedPackages": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "plannedWeightGrams": {
-            "$ref": "#/components/schemas/S_cd7b6eb577995794"
-          },
-          "productCode": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "productModel": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "productName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "scanPackages": {
-            "$ref": "#/components/schemas/S_28b5e739e258abe6"
-          },
-          "scanWeightGrams": {
-            "$ref": "#/components/schemas/S_28b5e739e258abe6"
-          }
-        },
-        "required": [
-          "id",
-          "productCode",
-          "productName",
-          "contractNo",
-          "memo",
-          "plannedPackages",
-          "plannedWeightGrams",
-          "scanPackages",
-          "scanWeightGrams",
-          "actualPackages",
-          "actualWeightGrams"
-        ],
-        "type": "object"
       },
       "S_1094ae897a1eea96": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -612,6 +633,146 @@
         ],
         "type": "string"
       },
+      "S_14a823a751ebefc2": {
+        "additionalProperties": false,
+        "properties": {
+          "actualPackages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "actualWeightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "billType": {
+            "$ref": "#/components/schemas/S_84416bdec6dc8082"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "contactId": {
+            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
+          },
+          "containerNo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/S_760e547f0d2a912c"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
+          },
+          "customerCode": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "customerName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "effectiveBusinessDate": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/S_c52c8fe06d2e8c09"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/S_48ec6bdcde3f2191"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_2ec451924b02dcb8"
+          },
+          "orderNo": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_00d3f10892250d62"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "planVersion": {
+            "$ref": "#/components/schemas/S_614bcf3353ba29cc"
+          },
+          "plannedPackages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "plannedWeightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "scanClosedAt": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "scanPackages": {
+            "$ref": "#/components/schemas/S_28b5e739e258abe6"
+          },
+          "scanWeightGrams": {
+            "$ref": "#/components/schemas/S_28b5e739e258abe6"
+          },
+          "shipToAddress": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "shipToName": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "shipToPhone": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_6c1ea734b7eea9f4"
+          },
+          "vehicleId": {
+            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
+          },
+          "vehicleNo": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "warehouseCode": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "warehouseName": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          }
+        },
+        "required": [
+          "id",
+          "orderNo",
+          "customerName",
+          "customerCode",
+          "warehouseCode",
+          "billType",
+          "containerNo",
+          "vehicleNo",
+          "memo",
+          "customFields",
+          "status",
+          "scanClosedAt",
+          "revision",
+          "planVersion",
+          "createdAt",
+          "businessDate",
+          "effectiveBusinessDate",
+          "plannedPackages",
+          "plannedWeightGrams",
+          "scanPackages",
+          "scanWeightGrams",
+          "actualPackages",
+          "actualWeightGrams",
+          "corrections",
+          "lines",
+          "facts",
+          "digest"
+        ],
+        "type": "object"
+      },
       "S_159887cb35a9898b": {
         "default": null,
         "type": [
@@ -650,66 +811,6 @@
           "before",
           "after",
           "delta"
-        ],
-        "type": "object"
-      },
-      "S_168b9e4ade60e77c": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "categoryCode": {
-            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
-          },
-          "code": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "externalCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "maxAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "minAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "model": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "name": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "packageColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/S_ada490857814a487"
-          },
-          "strapColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "unit": {
-            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
-          }
-        },
-        "required": [
-          "model",
-          "name",
-          "ownerCode"
         ],
         "type": "object"
       },
@@ -831,31 +932,6 @@
         ],
         "type": "object"
       },
-      "S_197c0ce941cbadb4": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_1bf6f597e216461f"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_19af3da19e11d389": {
         "default": "legacy-unrecorded",
         "enum": [
@@ -864,6 +940,37 @@
           "legacy-unrecorded"
         ],
         "type": "string"
+      },
+      "S_1a2b36bc42102941": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "batchNo": {
+            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "originPlace": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "productId": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "productionDate": {
+            "$ref": "#/components/schemas/S_a630ba4610555c3a"
+          }
+        },
+        "type": "object"
       },
       "S_1a48d6e5bbd433a7": {
         "anyOf": [
@@ -881,111 +988,28 @@
         },
         "type": "array"
       },
-      "S_1bf6f597e216461f": {
+      "S_1c391cf1f55dea60": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "billType": {
-            "$ref": "#/components/schemas/S_c2181492282bb5ac"
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
           },
-          "businessDate": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          "data": {
+            "$ref": "#/components/schemas/S_930ff79783f44379"
           },
-          "confirmationOperationId": {
-            "$ref": "#/components/schemas/S_f9c271fd8743901f"
-          },
-          "contactId": {
-            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
-          },
-          "containerNo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "corrections": {
-            "$ref": "#/components/schemas/S_760e547f0d2a912c"
-          },
-          "createdAt": {
+          "message": {
             "$ref": "#/components/schemas/S_00404e686415370f"
           },
-          "createdBy": {
+          "traceId": {
             "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "deliveryAddress": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "deliveryName": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "deliveryNo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "deliveryPhone": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "effectiveBusinessDate": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "lines": {
-            "$ref": "#/components/schemas/S_01d2f1d55ffcb1b1"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "ownerName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "packages": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "postingState": {
-            "$ref": "#/components/schemas/S_b182f318d4b79a52"
-          },
-          "receiptNo": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "status": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "vehicleNo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "warehouseCode": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "warehouseName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "weightGrams": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
           }
         },
         "required": [
-          "id",
-          "receiptNo",
-          "vehicleNo",
-          "deliveryNo",
-          "status",
-          "postingState",
-          "confirmationOperationId",
-          "ownerCode",
-          "ownerName",
-          "warehouseCode",
-          "warehouseName",
-          "billType",
-          "containerNo",
-          "memo",
-          "createdBy",
-          "createdAt",
-          "businessDate",
-          "effectiveBusinessDate",
-          "corrections",
-          "packages",
-          "weightGrams",
-          "lines"
+          "code",
+          "message",
+          "data",
+          "traceId"
         ],
         "type": "object"
       },
@@ -998,12 +1022,6 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
-      },
-      "S_1d38a1529c2b6a81": {
-        "items": {
-          "$ref": "#/components/schemas/S_40c674bda4d66676"
-        },
-        "type": "array"
       },
       "S_1dba76e9b18a9d2b": {
         "const": "visible",
@@ -1087,6 +1105,12 @@
           "string",
           "number"
         ]
+      },
+      "S_1fe359dc5404a045": {
+        "items": {
+          "$ref": "#/components/schemas/S_035a08088d9e1032"
+        },
+        "type": "array"
       },
       "S_203c3cf04ed0a409": {
         "maxLength": 255,
@@ -1178,6 +1202,93 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {},
+        "type": "object"
+      },
+      "S_25e3a50fda382d57": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_75b3a855c38c798e"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
+      "S_269585e3d658b1ca": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "categoryCode": {
+            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
+          },
+          "code": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "maxAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "minAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "model": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "packageColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/S_ada490857814a487"
+          },
+          "strapColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
         "type": "object"
       },
       "S_26ee6c1270368873": {
@@ -1272,6 +1383,12 @@
       "S_2bc7825d922e6db8": {
         "pattern": "^[a-f0-9]{64}$",
         "type": "string"
+      },
+      "S_2bd6fa36a022f534": {
+        "items": {
+          "$ref": "#/components/schemas/S_3bacac98e67bea0c"
+        },
+        "type": "array"
       },
       "S_2cd7e03edccfa847": {
         "items": {
@@ -1486,30 +1603,6 @@
         "const": "catalog",
         "type": "string"
       },
-      "S_37397974237a9042": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "$ref": "#/components/schemas/S_584c4ea393d3895e"
-          },
-          "page": {
-            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-          },
-          "pageSize": {
-            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "page",
-          "pageSize"
-        ],
-        "type": "object"
-      },
       "S_373c422304eb28d8": {
         "items": {
           "$ref": "#/components/schemas/S_6f1049c85b09115d"
@@ -1622,147 +1715,7 @@
         },
         "type": "array"
       },
-      "S_3bdc839484f8c4b7": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_52eb39862fa61058"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
-      "S_3c9135158f98d651": {
-        "enum": [
-          "inbound",
-          "outbound",
-          "stock",
-          "audit",
-          "report-details",
-          "report-monthly",
-          "report-turnover",
-          "report-aging"
-        ],
-        "type": "string"
-      },
-      "S_3ca817cf68a4d0e9": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "$ref": "#/components/schemas/S_1d38a1529c2b6a81"
-          },
-          "page": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "pageSize": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "page",
-          "pageSize"
-        ],
-        "type": "object"
-      },
-      "S_3dd0bf4b80f61b59": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "enum": [
-          "products",
-          "categories",
-          "warehouses",
-          "customers",
-          "owners",
-          "suppliers"
-        ],
-        "type": "string"
-      },
-      "S_3e121eecf4430035": {
-        "anyOf": [
-          {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          {
-            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
-          }
-        ]
-      },
-      "S_3e4c610161a4c884": {
-        "maxLength": 400,
-        "type": "string"
-      },
-      "S_3e5e9e947e11816b": {
-        "additionalProperties": false,
-        "properties": {
-          "jobId": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          }
-        },
-        "required": [
-          "jobId"
-        ],
-        "type": "object"
-      },
-      "S_3edbe3e16d7603b1": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "$ref": "#/components/schemas/S_d1b35ad93c478dee"
-          },
-          "nextCursor": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_cddf8275afa15408"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "nextCursor"
-        ],
-        "type": "object"
-      },
-      "S_4046fbdc87dc9f41": {
-        "additionalProperties": false,
-        "properties": {
-          "seq": {
-            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-          },
-          "shippedAt": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "vehicleNo": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "seq",
-          "vehicleNo",
-          "shippedAt"
-        ],
-        "type": "object"
-      },
-      "S_40c674bda4d66676": {
+      "S_3bacac98e67bea0c": {
         "additionalProperties": false,
         "properties": {
           "actualPackages": {
@@ -1785,6 +1738,9 @@
           },
           "createdAt": {
             "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
           },
           "customerCode": {
             "$ref": "#/components/schemas/S_8be39a00885cebc9"
@@ -1866,6 +1822,7 @@
           "containerNo",
           "vehicleNo",
           "memo",
+          "customFields",
           "status",
           "scanClosedAt",
           "revision",
@@ -1879,6 +1836,122 @@
           "scanWeightGrams",
           "actualPackages",
           "actualWeightGrams"
+        ],
+        "type": "object"
+      },
+      "S_3bdc839484f8c4b7": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_52eb39862fa61058"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
+      "S_3c9135158f98d651": {
+        "enum": [
+          "inbound",
+          "outbound",
+          "stock",
+          "audit",
+          "report-details",
+          "report-monthly",
+          "report-turnover",
+          "report-aging"
+        ],
+        "type": "string"
+      },
+      "S_3dd0bf4b80f61b59": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "enum": [
+          "products",
+          "categories",
+          "warehouses",
+          "customers",
+          "owners",
+          "suppliers"
+        ],
+        "type": "string"
+      },
+      "S_3e121eecf4430035": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          {
+            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+          }
+        ]
+      },
+      "S_3e4c610161a4c884": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "S_3e5e9e947e11816b": {
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "type": "object"
+      },
+      "S_3edbe3e16d7603b1": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/S_d1b35ad93c478dee"
+          },
+          "nextCursor": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_cddf8275afa15408"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "S_4046fbdc87dc9f41": {
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
+          },
+          "shippedAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "vehicleNo": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "seq",
+          "vehicleNo",
+          "shippedAt"
         ],
         "type": "object"
       },
@@ -1916,6 +1989,12 @@
           "delta"
         ],
         "type": "object"
+      },
+      "S_41843bc26a257f2f": {
+        "items": {
+          "$ref": "#/components/schemas/S_c4d3955d7e75c4b7"
+        },
+        "type": "array"
       },
       "S_42424aab32fb1473": {
         "maximum": 2147483647,
@@ -2139,6 +2218,12 @@
         "minLength": 1,
         "type": "string"
       },
+      "S_48ec6bdcde3f2191": {
+        "items": {
+          "$ref": "#/components/schemas/S_8debd465f43d14ab"
+        },
+        "type": "array"
+      },
       "S_48ecc3cdb57f9d4d": {
         "anyOf": [
           {
@@ -2158,6 +2243,12 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_4aacc96c1496e0c4": {
+        "items": {
+          "$ref": "#/components/schemas/S_db1ee0b489cf20da"
+        },
+        "type": "array"
       },
       "S_4c129e1e38e5132e": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2269,6 +2360,16 @@
           "$ref": "#/components/schemas/S_7daff982052e5fd4"
         },
         "type": "array"
+      },
+      "S_52141a1976401f95": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/S_5682a7e9d7dc9042"
+          },
+          {
+            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+          }
+        ]
       },
       "S_5261796520cb370d": {
         "enum": [
@@ -2428,6 +2529,15 @@
         ],
         "type": "object"
       },
+      "S_5682a7e9d7dc9042": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/S_b8a8dbac07e14908"
+        },
+        "propertyNames": {
+          "$ref": "#/components/schemas/S_c7db602111dee1ee"
+        },
+        "type": "object"
+      },
       "S_57a4972212c5f89b": {
         "additionalProperties": false,
         "properties": {
@@ -2452,43 +2562,12 @@
         "minItems": 1,
         "type": "array"
       },
-      "S_584c4ea393d3895e": {
-        "items": {
-          "$ref": "#/components/schemas/S_ce4cb8253231fd7b"
-        },
-        "type": "array"
-      },
       "S_589624e26d2207d3": {
         "enum": [
           "true",
           "false"
         ],
         "type": "string"
-      },
-      "S_5982a02d6b6aaeba": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_3ca817cf68a4d0e9"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
       },
       "S_59e7e64e78b4e548": {
         "anyOf": [
@@ -2837,31 +2916,6 @@
         },
         "type": "object"
       },
-      "S_69b13f084f4e4cb1": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_9086e444c9ca8bd1"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_6aa1b04a60b61072": {
         "additionalProperties": false,
         "properties": {
@@ -3069,6 +3123,31 @@
         ],
         "type": "object"
       },
+      "S_7191ee4132a4a661": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_db1ee0b489cf20da"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
       "S_719ea4a7fd40f860": {
         "additionalProperties": false,
         "properties": {
@@ -3227,6 +3306,118 @@
         ],
         "type": "object"
       },
+      "S_75b3a855c38c798e": {
+        "additionalProperties": false,
+        "properties": {
+          "billType": {
+            "$ref": "#/components/schemas/S_c2181492282bb5ac"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "confirmationOperationId": {
+            "$ref": "#/components/schemas/S_f9c271fd8743901f"
+          },
+          "contactId": {
+            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
+          },
+          "containerNo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/S_760e547f0d2a912c"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
+          },
+          "deliveryAddress": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "deliveryName": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "deliveryNo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "deliveryPhone": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "effectiveBusinessDate": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/S_41843bc26a257f2f"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "postingState": {
+            "$ref": "#/components/schemas/S_b182f318d4b79a52"
+          },
+          "receiptNo": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "vehicleNo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "warehouseCode": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "warehouseName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          }
+        },
+        "required": [
+          "id",
+          "receiptNo",
+          "vehicleNo",
+          "deliveryNo",
+          "status",
+          "postingState",
+          "confirmationOperationId",
+          "ownerCode",
+          "ownerName",
+          "warehouseCode",
+          "warehouseName",
+          "billType",
+          "containerNo",
+          "memo",
+          "createdBy",
+          "createdAt",
+          "businessDate",
+          "effectiveBusinessDate",
+          "corrections",
+          "customFields",
+          "packages",
+          "weightGrams",
+          "lines"
+        ],
+        "type": "object"
+      },
       "S_75c246da750a606e": {
         "enum": [
           "business_event",
@@ -3353,6 +3544,30 @@
           }
         ]
       },
+      "S_7b96f22d61dc1ec4": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/S_4aacc96c1496e0c4"
+          },
+          "page": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
+          },
+          "pageSize": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object"
+      },
       "S_7ba1b49510ec7ae3": {
         "additionalProperties": false,
         "properties": {
@@ -3412,6 +3627,67 @@
         "required": [
           "href"
         ],
+        "type": "object"
+      },
+      "S_7d2f0d968248e4ee": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "address": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "categoryCode": {
+            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "maxAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "minAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "model": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "packageColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/S_ada490857814a487"
+          },
+          "strapColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
+          }
+        },
         "type": "object"
       },
       "S_7d6df1e8aee7d1c5": {
@@ -3680,6 +3956,31 @@
         "minimum": -9007199254740991,
         "type": "integer"
       },
+      "S_837df5fd07fd8f2f": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_7b96f22d61dc1ec4"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
       "S_83f6485d0d169a84": {
         "maximum": 9007199254740991,
         "minimum": 0,
@@ -3744,65 +4045,6 @@
         "default": "",
         "maxLength": 200,
         "type": "string"
-      },
-      "S_849f53eb5f41a42f": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "categoryCode": {
-            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
-          },
-          "code": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "externalCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "maxAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "minAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "model": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "name": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "packageColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/S_ada490857814a487"
-          },
-          "strapColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "unit": {
-            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
-          }
-        },
-        "required": [
-          "code",
-          "name"
-        ],
-        "type": "object"
       },
       "S_84dd6230ec14182a": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3999,34 +4241,65 @@
         ],
         "type": "object"
       },
-      "S_8d65791095be2ee6": {
-        "items": {
-          "$ref": "#/components/schemas/S_9086e444c9ca8bd1"
-        },
-        "type": "array"
-      },
-      "S_8f004299bb4dd93f": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "S_8debd465f43d14ab": {
         "additionalProperties": false,
         "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          "actualPackages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
           },
-          "data": {
-            "$ref": "#/components/schemas/S_0046a62af158c8ef"
+          "actualWeightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
           },
-          "message": {
+          "contractNo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "plannedPackages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "plannedWeightGrams": {
+            "$ref": "#/components/schemas/S_cd7b6eb577995794"
+          },
+          "productCode": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "productModel": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "productName": {
             "$ref": "#/components/schemas/S_00404e686415370f"
           },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
+          "scanPackages": {
+            "$ref": "#/components/schemas/S_28b5e739e258abe6"
+          },
+          "scanWeightGrams": {
+            "$ref": "#/components/schemas/S_28b5e739e258abe6"
           }
         },
         "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
+          "id",
+          "productCode",
+          "productName",
+          "contractNo",
+          "memo",
+          "customFields",
+          "plannedPackages",
+          "plannedWeightGrams",
+          "scanPackages",
+          "scanWeightGrams",
+          "actualPackages",
+          "actualWeightGrams"
         ],
         "type": "object"
       },
@@ -4065,62 +4338,6 @@
           "shippedAt",
           "original",
           "effective"
-        ],
-        "type": "object"
-      },
-      "S_9086e444c9ca8bd1": {
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "batchNo": {
-            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "originPlace": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "ownerName": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "productId": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "productModel": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "productName": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "productionDate": {
-            "$ref": "#/components/schemas/S_a630ba4610555c3a"
-          },
-          "updatedAt": {
-            "$ref": "#/components/schemas/S_4747412d47680923"
-          }
-        },
-        "required": [
-          "id",
-          "ownerCode",
-          "ownerName",
-          "productId",
-          "productName",
-          "productModel",
-          "batchNo",
-          "productionDate",
-          "originPlace",
-          "active",
-          "memo",
-          "updatedAt"
         ],
         "type": "object"
       },
@@ -4204,29 +4421,27 @@
         "multipleOf": 100,
         "type": "integer"
       },
-      "S_93cd1033d42cd11a": {
+      "S_930ff79783f44379": {
         "additionalProperties": false,
         "properties": {
-          "contractNo": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          "items": {
+            "$ref": "#/components/schemas/S_1fe359dc5404a045"
           },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          "page": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
           },
-          "plannedPackages": {
-            "$ref": "#/components/schemas/S_0c2eb204791b3ffd"
+          "pageSize": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
           },
-          "plannedWeightGrams": {
-            "$ref": "#/components/schemas/S_cd7b6eb577995794"
-          },
-          "productCode": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
           }
         },
         "required": [
-          "productCode",
-          "plannedPackages",
-          "plannedWeightGrams"
+          "items",
+          "total",
+          "page",
+          "pageSize"
         ],
         "type": "object"
       },
@@ -4251,31 +4466,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/S_f152047539781de8"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
-      "S_971cfff6d58e79a7": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_9adc63b42f32ee67"
           },
           "message": {
             "$ref": "#/components/schemas/S_00404e686415370f"
@@ -4352,142 +4542,6 @@
         "minimum": 0,
         "type": "integer"
       },
-      "S_9adc63b42f32ee67": {
-        "additionalProperties": false,
-        "properties": {
-          "actualPackages": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "actualWeightGrams": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "billType": {
-            "$ref": "#/components/schemas/S_84416bdec6dc8082"
-          },
-          "businessDate": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "contactId": {
-            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
-          },
-          "containerNo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "corrections": {
-            "$ref": "#/components/schemas/S_760e547f0d2a912c"
-          },
-          "createdAt": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "customerCode": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "customerName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "digest": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "effectiveBusinessDate": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "facts": {
-            "$ref": "#/components/schemas/S_c52c8fe06d2e8c09"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "lines": {
-            "$ref": "#/components/schemas/S_c32234c7916979d0"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_2ec451924b02dcb8"
-          },
-          "orderNo": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_00d3f10892250d62"
-          },
-          "ownerName": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "planVersion": {
-            "$ref": "#/components/schemas/S_614bcf3353ba29cc"
-          },
-          "plannedPackages": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "plannedWeightGrams": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "revision": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "scanClosedAt": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "scanPackages": {
-            "$ref": "#/components/schemas/S_28b5e739e258abe6"
-          },
-          "scanWeightGrams": {
-            "$ref": "#/components/schemas/S_28b5e739e258abe6"
-          },
-          "shipToAddress": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "shipToName": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "shipToPhone": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "status": {
-            "$ref": "#/components/schemas/S_6c1ea734b7eea9f4"
-          },
-          "vehicleId": {
-            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
-          },
-          "vehicleNo": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "warehouseCode": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "warehouseName": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          }
-        },
-        "required": [
-          "id",
-          "orderNo",
-          "customerName",
-          "customerCode",
-          "warehouseCode",
-          "billType",
-          "containerNo",
-          "vehicleNo",
-          "memo",
-          "status",
-          "scanClosedAt",
-          "revision",
-          "planVersion",
-          "createdAt",
-          "businessDate",
-          "effectiveBusinessDate",
-          "plannedPackages",
-          "plannedWeightGrams",
-          "scanPackages",
-          "scanWeightGrams",
-          "actualPackages",
-          "actualWeightGrams",
-          "corrections",
-          "lines",
-          "facts",
-          "digest"
-        ],
-        "type": "object"
-      },
       "S_9ae5ec65647cb279": {
         "maxLength": 500,
         "type": "string"
@@ -4525,6 +4579,31 @@
         "exclusiveMinimum": 0,
         "maximum": 9007199254740991,
         "type": "integer"
+      },
+      "S_9c792cfceccdf566": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_e982e44801e37dc6"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
       },
       "S_9c881c398b6decd8": {
         "default": "desc",
@@ -4725,6 +4804,42 @@
         ],
         "type": "string"
       },
+      "S_a3d9b7c9145409c0": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "batchNo": {
+            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "originPlace": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "productId": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "productionDate": {
+            "$ref": "#/components/schemas/S_a630ba4610555c3a"
+          }
+        },
+        "required": [
+          "ownerCode",
+          "productId",
+          "batchNo"
+        ],
+        "type": "object"
+      },
       "S_a3ff09ae7091e03a": {
         "additionalProperties": false,
         "properties": {
@@ -4852,34 +4967,6 @@
         ],
         "type": "object"
       },
-      "S_a61bf684eb53c71c": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "batchNo": {
-            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "originPlace": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "productId": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "productionDate": {
-            "$ref": "#/components/schemas/S_a630ba4610555c3a"
-          }
-        },
-        "type": "object"
-      },
       "S_a630ba4610555c3a": {
         "anyOf": [
           {
@@ -4985,61 +5072,6 @@
           "basis",
           "verification",
           "reason"
-        ],
-        "type": "object"
-      },
-      "S_aba5ef4767f900b1": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "categoryCode": {
-            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "externalCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "maxAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "minAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "model": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "name": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "packageColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/S_ada490857814a487"
-          },
-          "strapColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "unit": {
-            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
-          }
-        },
-        "required": [
-          "name"
         ],
         "type": "object"
       },
@@ -5283,31 +5315,6 @@
         ],
         "type": "object"
       },
-      "S_b52220828ffc0347": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_37397974237a9042"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_b5ab9f10a56a70d5": {
         "anyOf": [
           {
@@ -5359,6 +5366,13 @@
           "$ref": "#/components/schemas/S_18df4b27b27c5a6a"
         },
         "type": "array"
+      },
+      "S_b8a8dbac07e14908": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
       },
       "S_b8dff1ae6cdc33df": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5671,12 +5685,6 @@
         ],
         "type": "object"
       },
-      "S_c32234c7916979d0": {
-        "items": {
-          "$ref": "#/components/schemas/S_0fc73845cd4110ff"
-        },
-        "type": "array"
-      },
       "S_c3f802f5be27d276": {
         "default": 20,
         "maximum": 100,
@@ -5692,6 +5700,48 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_c4d3955d7e75c4b7": {
+        "additionalProperties": false,
+        "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_159887cb35a9898b"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/S_0c2eb204791b3ffd"
+          },
+          "productCode": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "productModel": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "productName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_e98fd19345a862ed"
+          }
+        },
+        "required": [
+          "productCode",
+          "packages",
+          "weightGrams",
+          "memo",
+          "customFields",
+          "id",
+          "productName"
+        ],
+        "type": "object"
       },
       "S_c51e0a9b62f9658a": {
         "maxLength": 128,
@@ -5763,6 +5813,69 @@
         "format": "date-time",
         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
         "type": "string"
+      },
+      "S_c7c378e955b0e368": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "categoryCode": {
+            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
+          },
+          "code": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "maxAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "minAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "model": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "packageColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/S_ada490857814a487"
+          },
+          "strapColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
+          }
+        },
+        "required": [
+          "model",
+          "name",
+          "ownerCode"
+        ],
+        "type": "object"
       },
       "S_c7db602111dee1ee": {
         "maxLength": 40,
@@ -5838,95 +5951,6 @@
           "$ref": "#/components/schemas/S_90ced2f93c9d71ad"
         },
         "type": "array"
-      },
-      "S_ce4cb8253231fd7b": {
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "address": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "categoryCode": {
-            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
-          },
-          "code": {
-            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "defaultCustomerCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "externalCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "inventoryEligible": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "legacyCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "maxAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "minAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "model": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "name": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "originKind": {
-            "$ref": "#/components/schemas/S_fc7cd0801a95bc4f"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_2cfd93b904df0bb2"
-          },
-          "ownerName": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "packageColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/S_ada490857814a487"
-          },
-          "preferredMeasureMode": {
-            "$ref": "#/components/schemas/S_0f9ce8b655b3305b"
-          },
-          "preferredPickMode": {
-            "$ref": "#/components/schemas/S_f04ec7ddf203a783"
-          },
-          "strapColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "unit": {
-            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
-          },
-          "updatedAt": {
-            "$ref": "#/components/schemas/S_4747412d47680923"
-          }
-        },
-        "required": [
-          "code",
-          "name",
-          "active"
-        ],
-        "type": "object"
       },
       "S_ce622ef9640026a7": {
         "const": "Asia/Shanghai",
@@ -6202,64 +6226,6 @@
         "minimum": 0,
         "type": "number"
       },
-      "S_d58bd12ae60f41c2": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "address": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "categoryCode": {
-            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "externalCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "maxAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_672fbce7220060f0"
-          },
-          "minAlertTonnes": {
-            "$ref": "#/components/schemas/S_30b6552f49008a6b"
-          },
-          "model": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "name": {
-            "$ref": "#/components/schemas/S_710bf2d0bd619025"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-          },
-          "packageColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/S_ada490857814a487"
-          },
-          "strapColor": {
-            "$ref": "#/components/schemas/S_b9d0534b597d983a"
-          },
-          "unit": {
-            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
-          }
-        },
-        "type": "object"
-      },
       "S_d58bde7b8137677c": {
         "enum": [
           "scanner",
@@ -6308,6 +6274,66 @@
       "S_db0bae3c255b5c85": {
         "const": "exact",
         "type": "string"
+      },
+      "S_db1ee0b489cf20da": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "batchNo": {
+            "$ref": "#/components/schemas/S_4876df4b78eb1afc"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_fd42fc81123595d1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "originPlace": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "productId": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "productModel": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "productName": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "productionDate": {
+            "$ref": "#/components/schemas/S_a630ba4610555c3a"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          }
+        },
+        "required": [
+          "id",
+          "ownerCode",
+          "ownerName",
+          "productId",
+          "productName",
+          "productModel",
+          "batchNo",
+          "productionDate",
+          "originPlace",
+          "active",
+          "memo",
+          "customFields",
+          "updatedAt"
+        ],
+        "type": "object"
       },
       "S_dbf596e9725d412b": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6403,44 +6429,6 @@
           "dangerous",
           "changes",
           "related"
-        ],
-        "type": "object"
-      },
-      "S_de909ea9de758aea": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "memo": {
-            "$ref": "#/components/schemas/S_159887cb35a9898b"
-          },
-          "packageType": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "packages": {
-            "$ref": "#/components/schemas/S_0c2eb204791b3ffd"
-          },
-          "productCode": {
-            "$ref": "#/components/schemas/S_8be39a00885cebc9"
-          },
-          "productModel": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "productName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "weightGrams": {
-            "$ref": "#/components/schemas/S_e98fd19345a862ed"
-          }
-        },
-        "required": [
-          "productCode",
-          "packages",
-          "weightGrams",
-          "memo",
-          "id",
-          "productName"
         ],
         "type": "object"
       },
@@ -6550,6 +6538,64 @@
         ],
         "type": "string"
       },
+      "S_e66956cf82e86ca3": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "categoryCode": {
+            "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "maxAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "minAlertTonnes": {
+            "$ref": "#/components/schemas/S_30b6552f49008a6b"
+          },
+          "model": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_710bf2d0bd619025"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+          },
+          "packageColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "packageType": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/S_ada490857814a487"
+          },
+          "strapColor": {
+            "$ref": "#/components/schemas/S_b9d0534b597d983a"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/S_e9e4703962f11ad3"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "S_e67cf7a026ba817b": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -6614,6 +6660,30 @@
         "maximum": 10000,
         "minimum": 1,
         "type": "integer"
+      },
+      "S_e982e44801e37dc6": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/S_2bd6fa36a022f534"
+          },
+          "page": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "pageSize": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object"
       },
       "S_e98fd19345a862ed": {
         "exclusiveMinimum": 0,
@@ -7026,31 +7096,6 @@
         "default": false,
         "type": "boolean"
       },
-      "S_f629520e8ce79738": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_ce4cb8253231fd7b"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_f9c271fd8743901f": {
         "anyOf": [
           {
@@ -7061,6 +7106,35 @@
           }
         ],
         "default": null
+      },
+      "S_fa3704aee28e7f06": {
+        "additionalProperties": false,
+        "properties": {
+          "contractNo": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/S_52141a1976401f95"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/S_672fbce7220060f0"
+          },
+          "plannedPackages": {
+            "$ref": "#/components/schemas/S_0c2eb204791b3ffd"
+          },
+          "plannedWeightGrams": {
+            "$ref": "#/components/schemas/S_cd7b6eb577995794"
+          },
+          "productCode": {
+            "$ref": "#/components/schemas/S_8be39a00885cebc9"
+          }
+        },
+        "required": [
+          "productCode",
+          "plannedPackages",
+          "plannedWeightGrams"
+        ],
+        "type": "object"
       },
       "S_face177cbf83dd8c": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7158,6 +7232,16 @@
       "S_fc8e894ba12ab9e1": {
         "const": "true",
         "type": "string"
+      },
+      "S_fd42fc81123595d1": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/S_b8a8dbac07e14908"
+        },
+        "default": {},
+        "propertyNames": {
+          "$ref": "#/components/schemas/S_c7db602111dee1ee"
+        },
+        "type": "object"
       },
       "S_fde0242a9424a4f0": {
         "additionalProperties": false,
@@ -13008,7 +13092,7 @@
                       "properties": {
                         "items": {
                           "items": {
-                            "$ref": "#/components/schemas/S_1bf6f597e216461f"
+                            "$ref": "#/components/schemas/S_75b3a855c38c798e"
                           },
                           "type": "array"
                         },
@@ -13190,6 +13274,9 @@
                   "containerNo": {
                     "$ref": "#/components/schemas/S_b90666ca7a14d303"
                   },
+                  "customFields": {
+                    "$ref": "#/components/schemas/S_52141a1976401f95"
+                  },
                   "deliveryNo": {
                     "$ref": "#/components/schemas/S_b9d0534b597d983a"
                   },
@@ -13197,6 +13284,9 @@
                     "items": {
                       "additionalProperties": false,
                       "properties": {
+                        "customFields": {
+                          "$ref": "#/components/schemas/S_52141a1976401f95"
+                        },
                         "memo": {
                           "$ref": "#/components/schemas/S_672fbce7220060f0"
                         },
@@ -13264,7 +13354,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_197c0ce941cbadb4"
+                  "$ref": "#/components/schemas/S_25e3a50fda382d57"
                 }
               }
             },
@@ -13390,7 +13480,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_197c0ce941cbadb4"
+                  "$ref": "#/components/schemas/S_25e3a50fda382d57"
                 }
               }
             },
@@ -13678,7 +13768,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_197c0ce941cbadb4"
+                  "$ref": "#/components/schemas/S_25e3a50fda382d57"
                 }
               }
             },
@@ -16466,7 +16556,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_8f004299bb4dd93f"
+                  "$ref": "#/components/schemas/S_837df5fd07fd8f2f"
                 }
               }
             },
@@ -16589,7 +16679,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_0ab291b957f8ab0f"
+                "$ref": "#/components/schemas/S_a3d9b7c9145409c0"
               }
             }
           },
@@ -16600,7 +16690,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_69b13f084f4e4cb1"
+                  "$ref": "#/components/schemas/S_7191ee4132a4a661"
                 }
               }
             },
@@ -16726,7 +16816,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_69b13f084f4e4cb1"
+                  "$ref": "#/components/schemas/S_7191ee4132a4a661"
                 }
               }
             },
@@ -16849,7 +16939,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_a61bf684eb53c71c"
+                "$ref": "#/components/schemas/S_1a2b36bc42102941"
               }
             }
           },
@@ -16860,7 +16950,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_69b13f084f4e4cb1"
+                  "$ref": "#/components/schemas/S_7191ee4132a4a661"
                 }
               }
             },
@@ -16976,7 +17066,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_849f53eb5f41a42f"
+                "$ref": "#/components/schemas/S_269585e3d658b1ca"
               }
             }
           },
@@ -16987,7 +17077,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -18459,7 +18549,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -18470,7 +18560,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -18586,7 +18676,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -18597,7 +18687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -18713,7 +18803,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_168b9e4ade60e77c"
+                "$ref": "#/components/schemas/S_c7c378e955b0e368"
               }
             }
           },
@@ -18724,7 +18814,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -18976,7 +19066,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -18987,7 +19077,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -19726,7 +19816,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -19737,7 +19827,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -19975,7 +20065,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_b52220828ffc0347"
+                  "$ref": "#/components/schemas/S_1c391cf1f55dea60"
                 }
               }
             },
@@ -20109,7 +20199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -20240,7 +20330,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_d58bd12ae60f41c2"
+                "$ref": "#/components/schemas/S_7d2f0d968248e4ee"
               }
             }
           },
@@ -20251,7 +20341,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -20441,7 +20531,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_8f004299bb4dd93f"
+                  "$ref": "#/components/schemas/S_837df5fd07fd8f2f"
                 }
               }
             },
@@ -20564,7 +20654,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_0ab291b957f8ab0f"
+                "$ref": "#/components/schemas/S_a3d9b7c9145409c0"
               }
             }
           },
@@ -20575,7 +20665,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_69b13f084f4e4cb1"
+                  "$ref": "#/components/schemas/S_7191ee4132a4a661"
                 }
               }
             },
@@ -20701,7 +20791,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_69b13f084f4e4cb1"
+                  "$ref": "#/components/schemas/S_7191ee4132a4a661"
                 }
               }
             },
@@ -20824,7 +20914,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_a61bf684eb53c71c"
+                "$ref": "#/components/schemas/S_1a2b36bc42102941"
               }
             }
           },
@@ -20835,7 +20925,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_69b13f084f4e4cb1"
+                  "$ref": "#/components/schemas/S_7191ee4132a4a661"
                 }
               }
             },
@@ -20951,7 +21041,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_849f53eb5f41a42f"
+                "$ref": "#/components/schemas/S_269585e3d658b1ca"
               }
             }
           },
@@ -20962,7 +21052,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -22434,7 +22524,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -22445,7 +22535,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -22561,7 +22651,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -22572,7 +22662,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -22688,7 +22778,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_168b9e4ade60e77c"
+                "$ref": "#/components/schemas/S_c7c378e955b0e368"
               }
             }
           },
@@ -22699,7 +22789,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -22951,7 +23041,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -22962,7 +23052,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -23701,7 +23791,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_aba5ef4767f900b1"
+                "$ref": "#/components/schemas/S_e66956cf82e86ca3"
               }
             }
           },
@@ -23712,7 +23802,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -23950,7 +24040,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_b52220828ffc0347"
+                  "$ref": "#/components/schemas/S_1c391cf1f55dea60"
                 }
               }
             },
@@ -24084,7 +24174,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -24215,7 +24305,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_d58bd12ae60f41c2"
+                "$ref": "#/components/schemas/S_7d2f0d968248e4ee"
               }
             }
           },
@@ -24226,7 +24316,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_f629520e8ce79738"
+                  "$ref": "#/components/schemas/S_09e1ac41704da492"
                 }
               }
             },
@@ -26150,7 +26240,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_5982a02d6b6aaeba"
+                  "$ref": "#/components/schemas/S_9c792cfceccdf566"
                 }
               }
             },
@@ -26298,12 +26388,15 @@
                   "containerNo": {
                     "$ref": "#/components/schemas/S_b90666ca7a14d303"
                   },
+                  "customFields": {
+                    "$ref": "#/components/schemas/S_52141a1976401f95"
+                  },
                   "customerCode": {
                     "$ref": "#/components/schemas/S_8be39a00885cebc9"
                   },
                   "lines": {
                     "items": {
-                      "$ref": "#/components/schemas/S_93cd1033d42cd11a"
+                      "$ref": "#/components/schemas/S_fa3704aee28e7f06"
                     },
                     "maxItems": 50,
                     "minItems": 1,
@@ -26343,7 +26436,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -26505,6 +26598,9 @@
                         "createdBy": {
                           "$ref": "#/components/schemas/S_174e29b899b9ef91"
                         },
+                        "customFields": {
+                          "$ref": "#/components/schemas/S_fd42fc81123595d1"
+                        },
                         "customerCode": {
                           "$ref": "#/components/schemas/S_8be39a00885cebc9"
                         },
@@ -26527,7 +26623,7 @@
                           "$ref": "#/components/schemas/S_8be39a00885cebc9"
                         },
                         "lines": {
-                          "$ref": "#/components/schemas/S_c32234c7916979d0"
+                          "$ref": "#/components/schemas/S_48ec6bdcde3f2191"
                         },
                         "memo": {
                           "$ref": "#/components/schemas/S_2ec451924b02dcb8"
@@ -26597,6 +26693,7 @@
                         "containerNo",
                         "vehicleNo",
                         "memo",
+                        "customFields",
                         "status",
                         "scanClosedAt",
                         "revision",
@@ -26779,6 +26876,9 @@
                       "containerNo": {
                         "$ref": "#/components/schemas/S_b90666ca7a14d303"
                       },
+                      "customFields": {
+                        "$ref": "#/components/schemas/S_52141a1976401f95"
+                      },
                       "customerCode": {
                         "$ref": "#/components/schemas/S_8be39a00885cebc9"
                       },
@@ -26790,6 +26890,9 @@
                               "properties": {
                                 "contractNo": {
                                   "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+                                },
+                                "customFields": {
+                                  "$ref": "#/components/schemas/S_52141a1976401f95"
                                 },
                                 "id": {
                                   "$ref": "#/components/schemas/S_8be39a00885cebc9"
@@ -26804,7 +26907,7 @@
                               "type": "object"
                             },
                             {
-                              "$ref": "#/components/schemas/S_93cd1033d42cd11a"
+                              "$ref": "#/components/schemas/S_fa3704aee28e7f06"
                             }
                           ]
                         },
@@ -26852,7 +26955,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -27140,7 +27243,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -27284,7 +27387,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -28153,7 +28256,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -29763,7 +29866,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -30507,7 +30610,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -30669,7 +30772,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -32050,7 +32153,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_5982a02d6b6aaeba"
+                  "$ref": "#/components/schemas/S_9c792cfceccdf566"
                 }
               }
             },
@@ -32176,7 +32279,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -32617,7 +32720,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -32761,7 +32864,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_971cfff6d58e79a7"
+                  "$ref": "#/components/schemas/S_033e997c23eca51b"
                 }
               }
             },
@@ -35828,7 +35931,7 @@
                       "$ref": "#/components/schemas/S_b4685c29266fd612"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/S_584c4ea393d3895e"
+                      "$ref": "#/components/schemas/S_1fe359dc5404a045"
                     },
                     "message": {
                       "$ref": "#/components/schemas/S_00404e686415370f"

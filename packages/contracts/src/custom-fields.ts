@@ -43,6 +43,10 @@ export const CUSTOM_FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{1,39}$/;
 export const CUSTOM_FIELD_DECIMAL_PLACES_MAX = 6;
 export const CUSTOM_FIELD_OPTION_MAX_LENGTH = 50;
 export const CUSTOM_FIELD_OPTIONS_MAX = 200;
+/** 文本字段值上限；定义里不单独配置，统一按此截断校验（P2-4）。 */
+export const CUSTOM_FIELD_VALUE_TEXT_MAX = 500;
+/** 日期字段值固定 `YYYY-MM-DD`（P2-4）。 */
+export const CUSTOM_FIELD_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const CUSTOM_FIELD_SORT_ORDER_MIN = -9999;
 export const CUSTOM_FIELD_SORT_ORDER_MAX = 999999;
 
@@ -136,3 +140,154 @@ export const updateCustomFieldSchema = z
   })
   .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
 export type UpdateCustomFieldInput = z.infer<typeof updateCustomFieldSchema>;
+
+/**
+ * 自定义字段值（P2-4）：对象表 `custom_fields` 列存 `{fieldKey: value}`；文本/日期/下拉存字符串、
+ * 数字存 number、布尔存 boolean。读取时空值归一为 `{}`，写入时无值存 NULL。
+ */
+const customFieldValueSchema = z.union([z.string(), z.number().finite(), z.boolean()]);
+export const customFieldsValueSchema = z
+  .record(z.string().min(1).max(40), customFieldValueSchema)
+  .default({});
+export type CustomFieldsValue = z.infer<typeof customFieldsValueSchema>;
+/** 请求体字段：可传 null/省略表示不改（更新）或不填（新建）。 */
+export const customFieldsInputSchema = z
+  .record(z.string().min(1).max(40), customFieldValueSchema)
+  .nullable()
+  .optional();
+
+/** 校验只需要定义里的值语义，不关心 id/updatedAt 等元数据（便于前后端共用）。 */
+export interface CustomFieldValueDefinition {
+  fieldKey: string;
+  label: string;
+  dataType: CustomFieldDataType;
+  unit: string | null;
+  decimalPlaces: number | null;
+  required: boolean;
+  active: boolean;
+  options: string[];
+}
+
+export interface CustomFieldValueIssue {
+  fieldKey: string;
+  message: string;
+}
+
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!CUSTOM_FIELD_DATE_PATTERN.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+type NormalizedValue = { ok: true; value: string | number | boolean } | { ok: false; message: string };
+
+/** 按字段定义归一化单个值；错误信息是业务中文，前后端一致展示（P2_SPEC §3.5）。 */
+function normalizeValue(definition: CustomFieldValueDefinition, raw: unknown): NormalizedValue {
+  switch (definition.dataType) {
+    case 'text': {
+      if (typeof raw !== 'string') return { ok: false, message: `「${definition.label}」必须是文本` };
+      const text = raw.trim();
+      if (text.length > CUSTOM_FIELD_VALUE_TEXT_MAX)
+        return { ok: false, message: `「${definition.label}」最多 ${CUSTOM_FIELD_VALUE_TEXT_MAX} 个字符` };
+      return { ok: true, value: text };
+    }
+    case 'number': {
+      const number =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string' && /^-?\d+(?:\.\d+)?$/.test(raw.trim())
+            ? Number(raw.trim())
+            : Number.NaN;
+      if (!Number.isFinite(number)) return { ok: false, message: `「${definition.label}」必须是数字` };
+      if (!Number.isSafeInteger(Math.trunc(number)))
+        return { ok: false, message: `「${definition.label}」超出可保存的数值范围` };
+      const decimalPlaces = definition.decimalPlaces ?? 0;
+      if (Number(number.toFixed(decimalPlaces)) !== number)
+        return {
+          ok: false,
+          message:
+            decimalPlaces === 0
+              ? `「${definition.label}」必须是整数`
+              : `「${definition.label}」最多保留 ${decimalPlaces} 位小数`,
+        };
+      return { ok: true, value: number };
+    }
+    case 'date': {
+      if (typeof raw !== 'string' || !isCalendarDate(raw.trim()))
+        return { ok: false, message: `「${definition.label}」必须是有效日期（YYYY-MM-DD）` };
+      return { ok: true, value: raw.trim() };
+    }
+    case 'select': {
+      if (typeof raw !== 'string') return { ok: false, message: `「${definition.label}」必须是文本选项` };
+      const option = raw.trim();
+      if (!definition.options.includes(option))
+        return {
+          ok: false,
+          message: `「${definition.label}」只能选择：${definition.options.join('、')}`,
+        };
+      return { ok: true, value: option };
+    }
+    case 'boolean': {
+      if (typeof raw !== 'boolean') return { ok: false, message: `「${definition.label}」必须是布尔值` };
+      return { ok: true, value: raw };
+    }
+  }
+}
+
+/**
+ * 按定义校验一组字段值（P2-4，前后端共用同一规则）：
+ * - 未知 key 拒绝（对象没有该字段定义）；
+ * - 停用字段拒绝新提交，但 `previous` 中已有值原样保留（历史值只读，不因新表单不提交而丢失）；
+ * - 数字按 `decimal_places` 校验小数位，单位只影响展示、不参与校验；
+ * - 日期必须是合法日历日期；下拉值必须命中 `options`；布尔只接受 true/false；
+ * - 启用字段以本次提交为准：未提交的可选字段按清空处理，必填字段缺失即报错。
+ */
+export function validateCustomFieldValues(
+  definitions: readonly CustomFieldValueDefinition[],
+  input: unknown,
+  previous: CustomFieldsValue | null = null,
+): { value: CustomFieldsValue; issues: CustomFieldValueIssue[] } {
+  const issues: CustomFieldValueIssue[] = [];
+  const value: CustomFieldsValue = {};
+  const byKey = new Map(definitions.map((definition) => [definition.fieldKey, definition]));
+  const entries =
+    input !== undefined && input !== null && typeof input === 'object' && !Array.isArray(input)
+      ? new Map(Object.entries(input as Record<string, unknown>))
+      : new Map<string, unknown>();
+  if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input)))
+    issues.push({ fieldKey: '', message: '自定义字段必须按字段键与值提交' });
+  // 停用/已无定义的旧值先保留；本次提交只能覆盖启用字段，不会删掉历史值。
+  for (const [key, stored] of Object.entries(previous ?? {})) {
+    const definition = byKey.get(key);
+    if (!definition || !definition.active) value[key] = stored;
+  }
+  for (const key of entries.keys()) {
+    const definition = byKey.get(key);
+    if (!definition) {
+      issues.push({ fieldKey: key, message: '提交了未定义的自定义字段' });
+      continue;
+    }
+    if (!definition.active)
+      issues.push({ fieldKey: key, message: `「${definition.label}」已停用，不能再提交` });
+  }
+  for (const definition of definitions) {
+    if (!definition.active) continue;
+    const raw = entries.get(definition.fieldKey);
+    if (isBlank(raw)) {
+      if (definition.required)
+        issues.push({ fieldKey: definition.fieldKey, message: `「${definition.label}」为必填项` });
+      continue;
+    }
+    const normalized = normalizeValue(definition, raw);
+    if (normalized.ok) value[definition.fieldKey] = normalized.value;
+    else issues.push({ fieldKey: definition.fieldKey, message: normalized.message });
+  }
+  return { value, issues };
+}

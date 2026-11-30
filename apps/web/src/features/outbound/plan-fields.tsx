@@ -11,6 +11,7 @@ import {
 import { Button, Form, Popconfirm, Tooltip } from 'antd';
 import { MasterSelect } from '../master-data/select';
 import { productLabel } from '../../lib/product-label';
+import { CustomFieldLineFields } from '../custom-fields/fields';
 import { planEditorCopy as text } from './editor-copy';
 
 type Name = string | (string | number)[];
@@ -98,6 +99,7 @@ function NewPlanLines() {
           </div>
           <PlanAmounts index={index} editing={false} />
           <Extras />
+          <CustomFieldLineFields objectType="outbound_line" namePrefix={['customFields']} />
           <div role="cell" className="receipt-actions">
             <Tooltip title={text.copy}>
               <Button
@@ -161,6 +163,7 @@ export function PlanLines({ order, balances }: { order?: Detail; balances?: Ship
                   </>
                 )}
                 <Extras index={index} />
+                <CustomFieldLineFields objectType="outbound_line" namePrefix={['lineExtras', index, 'customFields']} />
               </div>
             ))
           ) : (

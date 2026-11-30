@@ -6,6 +6,7 @@ import { LifecyclePanel } from '../document-lifecycle/panel';
 import { detailCopy as text } from './detail-copy';
 import { ReceiptInformation } from './detail-information';
 import { DocumentAudit } from './receipt-audit';
+import { CustomFieldReadonlySection } from '../custom-fields/values';
 
 function changesLabel(receipt: InboundReceipt, history?: DateCorrectionHistory) {
   const labels: string[] = [];
@@ -75,6 +76,7 @@ export function ReceiptSections({ receipt }: { receipt: InboundReceipt }) {
         {receipt.postingState !== 'legacy' && <Changes receipt={receipt} />}
         <ReceiptInformation receipt={receipt} />
       </div>
+      <CustomFieldReadonlySection objectType="inbound_header" values={receipt.customFields} />
       <DocumentAudit kind="inbound" key={receipt.postingState} id={receipt.id} />
     </div>
   );

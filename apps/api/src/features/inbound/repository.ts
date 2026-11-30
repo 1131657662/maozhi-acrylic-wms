@@ -17,7 +17,8 @@ const headerSql = `SELECT r.id,r.receipt_no AS receiptNo,r.status,r.posting_stat
   r.warehouse_code AS warehouseCode,COALESCE(NULLIF(r.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,r.memo,r.created_by AS createdBy,r.created_at AS createdAt,
   r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
   r.bill_type AS billType,r.container_no AS containerNo,r.delivery_no AS deliveryNo,r.vehicle_no AS vehicleNo,r.source_id AS sourceId,r.contact_id AS contactId,
-  r.delivery_name AS deliveryName,r.delivery_phone AS deliveryPhone,r.delivery_address AS deliveryAddress
+  r.delivery_name AS deliveryName,r.delivery_phone AS deliveryPhone,r.delivery_address AS deliveryAddress,
+  COALESCE(r.custom_fields,JSON_OBJECT()) AS customFields
   FROM inbound_receipts r`;
 export async function getInbound(db: Database, id: string): Promise<InboundReceipt> {
   const header = await db.get(`${headerSql} WHERE r.source_del_flag=0 AND r.id=?`, [id]);
@@ -26,7 +27,7 @@ export async function getInbound(db: Database, id: string): Promise<InboundRecei
     await db.all(
       `SELECT l.id,l.product_code AS productCode,COALESCE(NULLIF(l.product_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS productName,
     l.product_model_snapshot AS productModel,l.package_type_snapshot AS packageType,
-    l.packages,l.weight_tonnes AS weightGrams,l.memo FROM inbound_lines l
+    l.packages,l.weight_tonnes AS weightGrams,l.memo,COALESCE(l.custom_fields,JSON_OBJECT()) AS customFields FROM inbound_lines l
     WHERE l.receipt_id=? AND l.source_del_flag=0 ORDER BY CASE WHEN LEFT(l.id, CHAR_LENGTH(l.receipt_id)+1)=CONCAT(l.receipt_id,'-') THEN l.id ELSE l.product_code END,l.id`,
       [id],
     ),

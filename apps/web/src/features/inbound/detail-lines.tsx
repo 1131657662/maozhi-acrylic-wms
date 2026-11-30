@@ -6,6 +6,7 @@ import { receiptAmounts } from './detail-facts';
 import { DocumentSummaryRow } from '../../components/DocumentSummaryRow';
 import { OverflowText } from '../../components/OverflowText';
 import { productLabel } from '../../lib/product-label';
+import { CustomFieldLineValues } from '../custom-fields/values';
 
 type Line = InboundReceipt['lines'][number];
 function visibleColumns(lines: Line[]): TableColumnsType<Line> {
@@ -70,6 +71,14 @@ export function ReceiptLines({ lines }: { lines: Line[] }) {
           }
         />
       </ConfigProvider>
+      <CustomFieldLineValues
+        objectType="inbound_line"
+        lines={lines.map((line, index) => ({
+          key: line.id,
+          label: `第 ${index + 1} 行 · ${detailValue(line.productName)}`,
+          values: line.customFields,
+        }))}
+      />
     </section>
   );
 }

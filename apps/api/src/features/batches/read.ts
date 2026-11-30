@@ -3,13 +3,14 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { AppError } from '../../shared/errors.ts';
 import { likePattern } from '../master-data/search-query.ts';
+import { storedCustomFields } from '../custom-fields/values.ts';
 
 /**
  * 批次读模型（P2-2）：批次只与 master_products / master_owners 关联。
  * 商品内部 UUID 用于接口关联，界面只显示品名 + 规格；货主只显示名称（不展示货主编码）。
  */
 const batchSelect = `SELECT b.id,b.owner_code,o.name AS owner_name,b.product_id,p.name AS product_name,
-  p.model AS product_model,b.batch_no,b.production_date,b.origin_place,b.active,b.memo,b.updated_at
+  p.model AS product_model,b.batch_no,b.production_date,b.origin_place,b.active,b.memo,b.custom_fields,b.updated_at
   FROM product_batches b
   JOIN master_owners o ON o.code=b.owner_code
   JOIN master_products p ON p.id=b.product_id`;
@@ -27,6 +28,7 @@ function batchItem(row: Row) {
     originPlace: row.origin_place ?? null,
     active: Number(row.active) === 1,
     memo: row.memo ?? null,
+    customFields: storedCustomFields(row.custom_fields),
     updatedAt: isoDate(row.updated_at),
   });
 }

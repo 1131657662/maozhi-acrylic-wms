@@ -21,6 +21,8 @@ import { useCreatePlan } from './use-create-plan';
 import { useUpdatePlan } from './use-update-plan';
 import { PlanLines } from './plan-fields';
 import { useBackdateConfirmation } from '../business-date/use-backdate-confirmation';
+import { CustomFieldFormSection } from '../custom-fields/fields';
+import { customFieldPayload } from '../custom-fields/format';
 
 interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 'billType'> {
   billType?: OutboundPlanFields['billType'];
@@ -30,8 +32,9 @@ interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 
     plannedWeightTonnes?: number;
     contractNo?: string | null;
     memo?: string | null;
+    customFields?: Record<string, unknown>;
   }[];
-  lineExtras?: { contractNo?: string | null; memo?: string | null }[];
+  lineExtras?: { contractNo?: string | null; memo?: string | null; customFields?: Record<string, unknown> }[];
 }
 
 export function OutboundPlanEditor() {
@@ -101,6 +104,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                 memo: values.memo ?? null,
                 billType: values.billType,
                 containerNo: values.containerNo,
+                customFields: customFieldPayload(values.customFields),
                 lines: order.lines.map((line, index) => ({
                   id: line.id,
                   ...(partial && {
@@ -109,6 +113,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                   }),
                   contractNo: values.lineExtras?.[index]?.contractNo ?? line.contractNo,
                   memo: values.lineExtras?.[index]?.memo ?? line.memo,
+                  customFields: customFieldPayload(values.lineExtras?.[index]?.customFields),
                 })),
               },
             },
@@ -116,12 +121,14 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
         : await create.mutateAsync({
             ...values,
             backdateConfirmed: true,
+            customFields: customFieldPayload(values.customFields),
             lines: values.lines.map((line) => ({
               productCode: line.productCode!,
               plannedPackages: line.plannedPackages!,
               plannedWeightGrams: tonnesToGrams(line.plannedWeightTonnes!),
               contractNo: line.contractNo,
               memo: line.memo,
+              customFields: customFieldPayload(line.customFields),
             })),
           });
       draft.saved();
@@ -158,17 +165,23 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                 memo: order.memo,
                 billType: order.billType ?? undefined,
                 containerNo: order.containerNo,
+                customFields: order.customFields,
                 lines: order.lines.map((l) => ({
                   plannedPackages: l.plannedPackages,
                   plannedWeightTonnes: l.plannedWeightGrams / 1_000_000,
                 })),
-                lineExtras: order.lines.map(({ contractNo, memo }) => ({ contractNo, memo })),
+                lineExtras: order.lines.map(({ contractNo, memo, customFields }) => ({
+                  contractNo,
+                  memo,
+                  customFields,
+                })),
               }
             : { billType: 'sales' }
         }
         onFinish={(values) => lock.run(() => submit(values))}
       >
         <PlanInformation order={order} />
+        <CustomFieldFormSection objectType="outbound_header" />
         {partial && !balances.data ? (
           <Skeleton active={balances.isLoading} />
         ) : (

@@ -20,6 +20,7 @@ import { requireInventoryProduct } from '../inventory/posting.ts';
 import { assertEditableHeader } from './edit-policy.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
 import { captureOutboundSnapshots, captureVehicle } from './snapshots.ts';
+import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 
 export async function createOutboundPlan(db: Database, input: OutboundPlanFields, key: string, actor: Actor) {
   const plan = createOutboundPlanSchema.parse(input);
@@ -34,10 +35,12 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
     const id = randomUUID();
     const createdAt = sqlDate(new Date().toISOString());
     const orderNo = await allocateNumber(tx, 'outbound', plan.orderNo, date.businessDate.replaceAll('-', ''));
+    // 自定义字段（P2-4）：主表与明细都按定义校验后才落库。
+    const headerFields = await resolveCustomFieldValues(tx, 'outbound_header', plan.customFields);
     try {
       await tx.run(
-        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date,custom_fields)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           id,
           orderNo,
@@ -52,6 +55,7 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
           plan.containerNo || null,
           createdAt,
           date.businessDate,
+          customFieldsJson(headerFields),
         ],
       );
     } catch (error) {
@@ -87,22 +91,33 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
     checkRevision(before, command);
     if (command.plan.vehicleNo !== before.vehicleNo)
       await captureVehicle(tx, { id, plate: command.plan.vehicleNo }, actor);
+    // 未提交自定义字段时保持原值；提交时整体替换启用字段，停用字段历史值保留。
+    const headerFields =
+      command.plan.customFields === undefined
+        ? before.customFields
+        : await resolveCustomFieldValues(tx, 'outbound_header', command.plan.customFields, before.customFields);
     await tx.run(
-      'UPDATE outbound_orders SET vehicle_no=?,memo=?,bill_type=?,container_no=?,revision=revision+1 WHERE id=?',
+      'UPDATE outbound_orders SET vehicle_no=?,memo=?,bill_type=?,container_no=?,custom_fields=?,revision=revision+1 WHERE id=?',
       [
         command.plan.vehicleNo,
         command.plan.memo === undefined ? before.memo : command.plan.memo,
         command.plan.billType === undefined ? before.billType : command.plan.billType,
         command.plan.containerNo === undefined ? before.containerNo : command.plan.containerNo || null,
+        customFieldsJson(headerFields),
         id,
       ],
     );
     for (const [index, line] of (command.plan.lines ?? []).entries()) {
       const previous =
         'id' in line ? before.lines.find((candidate) => candidate.id === line.id)! : before.lines[index]!;
-      await tx.run('UPDATE outbound_lines SET contract_no=?,memo=? WHERE id=? AND order_id=?', [
+      const lineFields =
+        line.customFields === undefined
+          ? previous.customFields
+          : await resolveCustomFieldValues(tx, 'outbound_line', line.customFields, previous.customFields);
+      await tx.run('UPDATE outbound_lines SET contract_no=?,memo=?,custom_fields=? WHERE id=? AND order_id=?', [
         line.contractNo === undefined ? previous.contractNo : line.contractNo || null,
         line.memo === undefined ? previous.memo : line.memo || null,
+        customFieldsJson(lineFields),
         previous.id,
         id,
       ]);
@@ -126,10 +141,11 @@ async function insertLines(
   plan: OutboundPlanFields,
   products: { code: string; name: string; active: true }[],
 ): Promise<void> {
-  for (const [index, line] of plan.lines.entries())
+  for (const [index, line] of plan.lines.entries()) {
+    const customFields = await resolveCustomFieldValues(db, 'outbound_line', line.customFields);
     await db.run(
       `INSERT INTO outbound_lines
-    (id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position,contract_no,memo) VALUES(?,?,?,?,?,?,?,?,?)`,
+    (id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position,contract_no,memo,custom_fields) VALUES(?,?,?,?,?,?,?,?,?,?)`,
       [
         randomUUID(),
         id,
@@ -140,8 +156,10 @@ async function insertLines(
         index + 1,
         line.contractNo || null,
         line.memo || null,
+        customFieldsJson(customFields),
       ],
     );
+  }
 }
 async function lockNewCommand(db: Database): Promise<void> {
   await db.get("SELECT value FROM app_meta WHERE meta_key='identity' FOR UPDATE");

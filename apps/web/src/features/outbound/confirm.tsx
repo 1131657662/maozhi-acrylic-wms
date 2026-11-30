@@ -17,6 +17,8 @@ import { ShipmentMetrics } from './shipment-metrics';
 import { ShipmentCloseActions } from './shipment-close-actions';
 import { ShipmentRecords, ClosureEvidence } from './shipment-records';
 import { shipmentCopy as text } from './shipment-copy';
+import { CustomFieldReadonlySection, CustomFieldLineValues } from '../custom-fields/values';
+import { productLabel } from '../../lib/product-label';
 
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
   const { data: shipments, error: shipmentError, refetch: reload } = useShipments(order.id);
@@ -68,6 +70,14 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
         ) : (
           shipments && <ActualLines lines={shipments.lines} />
         )}
+        <CustomFieldLineValues
+          objectType="outbound_line"
+          lines={order.lines.map((line, index) => ({
+            key: line.id,
+            label: `第 ${index + 1} 行 · ${productLabel(line.productName, line.productCode)}`,
+            values: line.customFields,
+          }))}
+        />
       </section>
       <div className="object-sections">
         <section className="outbound-operations">
@@ -85,6 +95,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           {shipments && <ShipmentRecords data={shipments} />}
         </section>
         <OrderLookups order={order} readOnly={readOnly} />
+        <CustomFieldReadonlySection objectType="outbound_header" values={order.customFields} />
         <DocumentAudit kind="outbound" id={order.id} />
       </div>
       {editable && !entering && (

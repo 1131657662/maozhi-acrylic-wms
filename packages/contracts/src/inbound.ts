@@ -3,6 +3,7 @@ import { businessDateFields } from './business-date.ts';
 import { plateSchema } from './vehicles.ts';
 import { correctionSummarySchema } from './corrections.ts';
 import { inboundBillTypeSchema, DOCUMENT_EXTRA_LIMITS } from './document-types.ts';
+import { customFieldsInputSchema, customFieldsValueSchema } from './custom-fields.ts';
 
 const codeSchema = z
   .string()
@@ -16,6 +17,7 @@ export const inboundLineInputSchema = z.strictObject({
   packages: z.number().int().positive().max(1_000_000),
   weightGrams: gramsSchema,
   memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).nullable().optional(),
+  customFields: customFieldsInputSchema,
 });
 export const createInboundSchema = z
   .strictObject({
@@ -31,6 +33,7 @@ export const createInboundSchema = z
     billType: inboundBillTypeSchema.default('purchase'),
     containerNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.containerNo).nullable().optional(),
     memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).optional(),
+    customFields: customFieldsInputSchema,
     lines: z.array(inboundLineInputSchema).min(1).max(50),
   })
   .refine((value) => Boolean(value.ownerCode ?? value.supplierCode), {
@@ -43,6 +46,7 @@ export const inboundLineSchema = inboundLineInputSchema.extend({
   productModel: z.string().nullable().optional(),
   packageType: z.string().nullable().optional(),
   memo: z.string().nullable().default(null),
+  customFields: customFieldsValueSchema,
 });
 export const inboundReceiptSchema = z.object({
   id: codeSchema,
@@ -68,6 +72,7 @@ export const inboundReceiptSchema = z.object({
   businessDate: z.string().nullable().default(null),
   effectiveBusinessDate: z.string().nullable().default(null),
   corrections: correctionSummarySchema.nullable().default(null),
+  customFields: customFieldsValueSchema,
   packages: z.number().int(),
   weightGrams: z.number().int(),
   lines: z.array(inboundLineSchema),

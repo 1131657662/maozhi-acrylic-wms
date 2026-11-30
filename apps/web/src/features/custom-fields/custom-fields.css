@@ -1,0 +1,155 @@
+/* P2-4 自定义字段值：表单/详情/抽屉共用样式；颜色与间距只用 token。 */
+.custom-field-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.custom-field-form > * {
+  min-width: 0;
+}
+
+.custom-field-form .ant-form-item {
+  margin-block-end: 0;
+}
+
+.custom-field-form .ant-select,
+.custom-field-form .ant-picker,
+.custom-field-form .ant-input-number,
+.custom-field-form .ant-input {
+  width: 100%;
+}
+
+.custom-field-form-compact {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wms-space-8);
+}
+
+.custom-field-form-compact .ant-form-item-label {
+  padding-block-end: var(--wms-space-4);
+}
+
+.custom-field-form-compact .ant-form-item-label > label {
+  font-size: var(--wms-font-size-auxiliary);
+  color: var(--wms-color-text-secondary);
+}
+
+@media (max-width: 1280px) {
+  .custom-field-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .custom-field-form-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 明细行的行内字段区：整行占位，跟在行内容下方，不新增表头列。 */
+.receipt-line .custom-field-line {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  border-block-start: 1px dashed var(--wms-color-border);
+  padding-block-start: var(--wms-space-8);
+}
+
+/* 行内动作保持首行最后一列，避免行内字段区把操作按钮挤到第三行。 */
+.receipt-line .receipt-actions {
+  grid-row: 1;
+  grid-column: -2 / -1;
+}
+
+/* 行单元格默认隐藏标签，行内字段区需要显示中文标签。 */
+.receipt-line .custom-field-line .ant-form-item-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  padding-block-end: var(--wms-space-4);
+}
+
+.receipt-line .custom-field-line .ant-form-item-label > label {
+  font-size: var(--wms-font-size-auxiliary);
+  color: var(--wms-color-text-secondary);
+}
+
+.custom-field-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--wms-space-24);
+  margin: 0;
+}
+
+.custom-field-meta > div {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+  gap: var(--wms-space-8);
+  padding-block: var(--wms-space-4);
+}
+
+.custom-field-meta dt {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  color: var(--wms-color-text-secondary);
+  font-size: calc((var(--wms-font-size-auxiliary) + var(--wms-font-size-body)) / 2);
+}
+
+.custom-field-meta dd {
+  margin: 0;
+  font-size: var(--wms-font-size-body);
+  overflow-wrap: anywhere;
+}
+
+.custom-field-inactive {
+  margin-inline-start: var(--wms-space-4);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+.custom-field-history {
+  display: grid;
+  gap: var(--wms-space-4);
+  margin-block-start: var(--wms-space-8);
+  padding-block-start: var(--wms-space-8);
+  border-block-start: 1px solid var(--wms-color-border);
+}
+
+.custom-field-history h5 {
+  margin: 0;
+}.custom-field-history .custom-field-meta {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 明细行字段的只读小节：跟明细表格同卡片，排在表格之后。 */
+.custom-field-line-values {
+  margin-block-start: var(--wms-space-16);
+  padding-block-start: var(--wms-space-8);
+  border-block-start: 1px solid var(--wms-color-border);
+}
+
+.custom-field-line-values h3 {
+  margin: 0 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-body);
+}
+
+.custom-field-line-value + .custom-field-line-value {
+  margin-block-start: var(--wms-space-8);
+}
+
+.custom-field-line-value h4 {
+  margin: 0;
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-weight: var(--wms-font-weight-semibold);
+}
+
+.custom-field-line-value .custom-field-meta {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 767px) {
+  .custom-field-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -10,6 +10,9 @@ import { useCreateMasterItem } from './use-create-master-item';
 import { useUpdateMasterItem } from './use-update-master-item';
 import { MasterExtraFields } from './extra-fields';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
+import { CustomFieldForm } from '../custom-fields/fields';
+import { CustomFieldHistory } from '../custom-fields/values';
+import { customFieldPayload } from '../custom-fields/format';
 
 interface ItemEditorProps {
   catalog: MasterCatalog;
@@ -36,9 +39,12 @@ export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorPro
   useFormErrors(create.error ?? update.error, form);
   const generated = hasGeneratedMasterCode(catalog);
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
+  // 货主自定义字段（P2-4）：其余资料类型没有字段定义，不渲染也不提交。
+  const ownerCatalog = catalog === 'owners' || catalog === 'suppliers';
   async function save(values: CreateMasterItem): Promise<boolean> {
     try {
-      const { code, ...fields } = createMasterItemSchema.strip().parse(values);
+      const sanitized = { ...values, customFields: customFieldPayload(values.customFields) };
+      const { code, ...fields } = createMasterItemSchema.strip().parse(sanitized);
       const saved = editing
         ? await update.mutateAsync({ catalog, code: editing.code, ...fields })
         : await create.mutateAsync({
@@ -89,7 +95,9 @@ export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorPro
                       ? ['contact', 'phone', 'address', 'memo']
                       : catalog === 'categories'
                         ? []
-                        : ['memo']),
+                        : ownerCatalog
+                          ? ['memo', 'customFields']
+                          : ['memo']),
                 ].includes(key),
               ),
             )
@@ -123,6 +131,8 @@ export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorPro
       )}
       <ProFormText name="name" label={t.name} rules={[{ required: true, whitespace: true }]} />
       <MasterExtraFields catalog={catalog} />
+      {ownerCatalog && <CustomFieldForm objectType="owner" namePrefix={['customFields']} heading />}
+      {ownerCatalog && editing && <CustomFieldHistory objectType="owner" values={editing.customFields} />}
     </DrawerForm>
   );
 }

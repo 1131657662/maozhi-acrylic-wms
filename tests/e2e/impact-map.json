@@ -19,6 +19,7 @@
   "map": {
     "apps/web/src/features/master-data/custom-fields/": ["tests/e2e/custom-fields.spec.ts"],
     "apps/web/src/features/master-data/": [
+      "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/custom-fields.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
       "tests/e2e/master-dropdown.spec.ts",
@@ -33,6 +34,7 @@
       "tests/e2e/product-code-hidden.spec.ts"
     ],
     "apps/web/src/features/inbound/": [
+      "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
@@ -48,6 +50,7 @@
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
     "apps/web/src/features/outbound/": [
+      "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inventory-outbound.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
@@ -105,6 +108,10 @@
     "apps/web/src/features/auth/": ["tests/e2e/identity.spec.ts"],
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
     "apps/web/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
+    "apps/web/src/features/custom-fields/": [
+      "tests/e2e/custom-field-values.spec.ts",
+      "tests/e2e/custom-fields.spec.ts"
+    ],
     "apps/web/src/features/date-corrections/": [
       "tests/e2e/date-correction-state.spec.ts",
       "tests/e2e/date-corrections.spec.ts"
@@ -249,7 +256,10 @@
       "tests/e2e/catalog-versioning.spec.ts"
     ],
     "apps/api/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
-    "apps/api/src/features/custom-fields/": ["tests/e2e/custom-fields.spec.ts"],
+    "apps/api/src/features/custom-fields/": [
+      "tests/e2e/custom-field-values.spec.ts",
+      "tests/e2e/custom-fields.spec.ts"
+    ],
     "apps/api/src/features/date-corrections/": [
       "tests/e2e/date-correction-state.spec.ts",
       "tests/e2e/date-corrections.spec.ts"
@@ -264,6 +274,7 @@
     "apps/api/src/features/document-numbering/": ["tests/e2e/numbering.spec.ts", "tests/e2e/retry-numbering.spec.ts"],
     "apps/api/src/features/handoff/": ["tests/e2e/catalog-handoff.spec.ts"],
     "apps/api/src/features/inbound/": [
+      "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
@@ -290,6 +301,7 @@
     ],
     "apps/api/src/features/maintenance/": ["tests/e2e/maintenance-restore.spec.ts", "tests/e2e/maintenance.spec.ts"],
     "apps/api/src/features/master-data/": [
+      "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
       "tests/e2e/master-dropdown.spec.ts",
       "tests/e2e/master-first-page.spec.ts",
@@ -304,6 +316,7 @@
     ],
     "apps/api/src/features/notifications/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
     "apps/api/src/features/outbound/": [
+      "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inventory-outbound.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",

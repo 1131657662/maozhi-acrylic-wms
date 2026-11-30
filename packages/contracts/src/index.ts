@@ -3,6 +3,7 @@ import { scanContextInputSchema } from './scan-context.ts';
 import { plannedWeightGramsSchema } from './outbound-plan.ts';
 import { correctionSummarySchema } from './corrections.ts';
 import { scanSourceSchema, scanAttributionSchema } from './scan-workbench.ts';
+import { customFieldsValueSchema } from './custom-fields.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
 export * from './outbound-shipments.ts';
@@ -58,6 +59,7 @@ export const lineSchema = z.object({
   packageType: z.string().nullable().optional(),
   contractNo: z.string().nullable().default(null),
   memo: z.string().nullable().default(null),
+  customFields: customFieldsValueSchema,
   plannedPackages: z.number().int(),
   plannedWeightGrams: plannedWeightGramsSchema,
   scanPackages: z.number().int().nullable().default(null),
@@ -106,6 +108,7 @@ export const orderSchema = z.object({
   vehicleId: z.uuid().nullable().optional(),
   vehicleNo: z.string(),
   memo: z.string().max(500).nullable().default(null),
+  customFields: customFieldsValueSchema,
   status: statusSchema,
   scanClosedAt: z.string().nullable().default(null),
   revision: z.number().int(),

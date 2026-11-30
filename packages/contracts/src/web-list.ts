@@ -21,7 +21,10 @@ export const webMatchedTotalsSchema = z.strictObject({
 });
 export type WebMatchedTotals = z.infer<typeof webMatchedTotalsSchema>;
 export const webInboundRowSchema = inboundReceiptSchema
-  .omit({ lines: true, corrections: true })
+  // 列表行与 rowTokens 必须按同一份数据算 hash：inboundReceiptSchema 会给 customFields 补默认 `{}`，
+  // 而列表 rowTokens 在解析前生成，留着这个默认值会让“导出选中记录”恒判 EXPORT_VIEW_CHANGED（P2-4 回归）。
+  // 字段值只在详情/编辑接口返回，列表不返回也不参与选中校验。
+  .omit({ lines: true, corrections: true, customFields: true })
   .extend({
     products: z.array(z.string()),
     productModels: z.array(z.string()),
