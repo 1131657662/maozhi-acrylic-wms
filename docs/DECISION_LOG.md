@@ -2,7 +2,7 @@
 
 ## 测试预检 L0/L1/L2/L3（生效，2026-11-30 登记）
 
-2026-11-30 按用户「测试预检 L0/L1/L2 落地、最终 L3 只做合并门禁」要求，在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）落地 L0 文案静态扫描（`1d30587`）、L1 impact-map 与 fail-closed 选择（`46b236c`），并登记本条跑测时机口径。**只改测试基础设施/脚本/文档，不改产品代码、接口、契约、迁移、库存链路；未合并 master，合并与推送仍须用户确认。** 本条取代「测试分层与验证节奏（用户 2026-11-28 确认）」的时机表（旧表保留并标已废弃）；「E2E 稳定性 P0 止血与证据/台账门槛（生效）」继续有效，失败证据、flaky 台账与登录预算不变。
+2026-11-30 按用户「测试预检 L0/L1/L2 落地、最终 L3 只做合并门禁」要求，在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）落地 L0 文案静态扫描（`1d30587`）、L1 impact-map 与 fail-closed 选择（`46b236c`）、L2/L3 口径（`cef7ac3`）、t6 漏判修复（`8b5436c`，t7 复核 pass）与 t8 文档同步（`a0974ca`），并登记本条跑测时机口径。**只改测试基础设施/脚本/文档，不改产品代码、接口、契约、迁移、库存链路。已按用户授权以 `--no-ff` 合并 master：merge `effd89b`（parents `2ad1eb2` + `a0974ca`），代码 HEAD `a0974ca`，origin/master 同步 `effd89b`；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。** 本条取代「测试分层与验证节奏（用户 2026-11-28 确认）」的时机表（旧表保留并标已废弃）；「E2E 稳定性 P0 止血与证据/台账门槛（生效）」继续有效，失败证据、flaky 台账与登录预算不变。
 
 | # | 决定（2026-11-30 生效） | 落点 |
 |---|---|---|
@@ -13,7 +13,7 @@
 | PRE-4 | **L2 批次收口**：`npm run build` + 定向 API/单测 + L1 受影响 E2E；**不跑完整 `npm run test`（737 项）与完整 E2E**。纯文档/文案批按既有口径 L0 + 构建、不跑 E2E、沿用上一轮完整证据并注明 HEAD；迁移相关加 up/down 演练、owner 空值/指纹与聚合差核对。 | `AGENTS.md`「验证与证据」 |
 | PRE-5 | **L3 合并队列**：合并 master 前完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）**各一次**，硬门禁；失败证据/flaky 台账/登录预算按「E2E 稳定性 P0 止血」条执行。**L3 通过后又改产品代码 → 按 impact-map 重跑受影响 E2E，再决定是否重新全量**；同一批不重复跑完整 E2E。 | `AGENTS.md`「验证与证据」「分支与提交纪律」 |
 
-规则：①本分层只调整「什么时候跑、跑哪一部分」，不删测试、不降覆盖；②impact-map 无映射不得静默跳过、不得退回 smoke，新增/改名 spec 或新增目录须同步映射（单测校验全部 spec 均被映射）；③文案 allowlist 与 token `B0` 均为已登记既有项，新增豁免须写明原因并登记本台账；④L3 后代码有改必须重跑受影响 E2E，不得用旧的完整证据声称通过；⑤本批未合并 master；此后若再改此口径须另开分支并重新登记。
+规则：①本分层只调整「什么时候跑、跑哪一部分」，不删测试、不降覆盖；②impact-map 无映射不得静默跳过、不得退回 smoke，新增/改名 spec 或新增目录须同步映射（单测校验全部 spec 均被映射）；③文案 allowlist 与 token `B0` 均为已登记既有项，新增豁免须写明原因并登记本台账；④L3 后代码有改必须重跑受影响 E2E，不得用旧的完整证据声称通过；⑤本批已按用户授权合并 master（merge `effd89b`）；此后若再改此口径须另开分支并重新登记。
 
 证据：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15、存量 12；`check:design-tokens` 现有 18、新增 0、待清理 0；`check:hover-tooltip` 0）；**L1 单测 18/18**（t6 后），`npm run test:e2e:impact -- --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s）；t6 `8b5436c` 修复未跟踪/删除与 `scripts/` 漏判、t7 复核 pass（全部脚本 108/108）；L2/L3 为口径登记，本批未跑完整 L3 全量。验收记录见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)（t4/t7 复核 pass；AF-TP-1/2 已关闭）。
 

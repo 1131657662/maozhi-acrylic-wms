@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### 测试预检 L0/L1/L2/L3 收口（2026-11-30；分支 `codex/test-preflight`；未合并 master；t4 与 t7 复核 pass；impact-map 可靠性缺口 t6 已修复）
+### 测试预检 L0/L1/L2/L3 收口（2026-11-30；已合并 master：merge `effd89b`；代码 HEAD `a0974ca`、origin/master 同步；t4 与 t7 复核 pass；AF-TP-1/2 已关闭）
 
-2026-11-30，测试预检批（L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E、L2/L3 跑测口径）在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）完成：提交 `1d30587`（L0）→ `46b236c`（L1）→ `cef7ac3`（L2/L3 口径 + `check:preflight` + design-tokens B0 基线）→ `b8609fd`（t5 收口文档）→ `8b5436c`（t6 impact-map 漏判修复）。只改测试基础设施/脚本/文档，不改产品代码/接口/契约/迁移/库存。t4 只读复核 **verdict=pass**（@`cef7ac3`）；t7 复核修复 **verdict=pass**（@`8b5436c`）：未跟踪/删除与 `scripts/` 漏判关闭，e2e-impact 单测 18/18、全部脚本 108/108。`check:preflight` exit 0、`check:copy` 0 命中、custom-fields dry-run 只选 `custom-fields.spec.ts`、未映射/未跟踪未知路径 exit 1；t4 复核中一次非 dry-run 误触 E2E 已中止并按 `e2e-teardown` 回收临时库，无残留、产品代码零改动。验收见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)；口径见 [DECISION_LOG](DECISION_LOG.md)「测试预检 L0/L1/L2/L3（生效）」与 `AGENTS.md`「验证与证据」。**未合并 master、未跑完整 L3、未写样本库。**
+2026-11-30，测试预检批（L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E、L2/L3 跑测口径）在分支 `codex/test-preflight`（起点 `master@2ad1eb2`）完成：提交 `1d30587`（L0）→ `46b236c`（L1）→ `cef7ac3`（L2/L3 口径 + `check:preflight` + design-tokens B0 基线）→ `b8609fd`（t5 收口文档）→ `8b5436c`（t6 impact-map 漏判修复）→ `a0974ca`（t8 文档同步最终字节）。只改测试基础设施/脚本/文档，不改产品代码/接口/契约/迁移/库存。t4 只读复核 **verdict=pass**（@`cef7ac3`）；t7 复核修复 **verdict=pass**（@`8b5436c`）：未跟踪/删除与 `scripts/` 漏判关闭，e2e-impact 单测 18/18、全部脚本 108/108。`check:preflight` exit 0、`check:copy` 0 命中、custom-fields dry-run 只选 `custom-fields.spec.ts`、未映射/未跟踪未知路径 exit 1；t4 复核中一次非 dry-run 误触 E2E 已中止并按 `e2e-teardown` 回收临时库，无残留、产品代码零改动。验收见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)；口径见 [DECISION_LOG](DECISION_LOG.md)「测试预检 L0/L1/L2/L3（生效）」与 `AGENTS.md`「验证与证据」。**已按用户授权以 `--no-ff` 合并 master：merge `effd89b`（parents `2ad1eb2` + `a0974ca`），代码 HEAD `a0974ca`，origin/master 同步；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。未跑完整 L3、未写样本库。**
 
 | 编号 | 级别 | 问题 | 处理 / 关闭证据 |
 |---|---|---|---|

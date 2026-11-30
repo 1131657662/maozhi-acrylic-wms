@@ -1,6 +1,6 @@
 # 架构：本仓库自身结构
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `2ad1eb2`（P2-3 收尾；Web 加载态批 merge `89cb29e`、E2E P0 收尾 merge `62faf3a` 等已合并）。**测试预检分支 `codex/test-preflight`（未合并）**：L0 文案静态扫描 `1d30587`、L1 impact-map 选择 `46b236c`、L2/L3 口径与 `check:preflight` `cef7ac3`、t5 收口文档 `b8609fd`、t6 impact-map 漏判修复 `8b5436c`（t7 复核 pass）；收口文档见 `docs/TEST_PREFLIGHT_ACCEPTANCE.md`。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `effd89b`（**测试预检 L0/L1/L2/L3 已合并**：merge `effd89b`（parents `2ad1eb2` + `a0974ca`）、代码 HEAD `a0974ca`、origin/master 同步；P2-3 收尾 `2ad1eb2`；Web 加载态 merge `89cb29e`、E2E P0 收尾 merge `62faf3a` 等已合并）。测试预检收口文档见 `docs/TEST_PREFLIGHT_ACCEPTANCE.md`；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
 
 ## 1. 仓库布局
 
