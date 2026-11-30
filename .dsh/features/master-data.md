@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `ed698d5`（P2-1：034 商品/SKU 身份已合并；代码 HEAD `e0f6a5a`、收口提交 `71fe969`）。P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `8ca5356`（P2-3 自定义字段定义实现完成，分支 `codex/multi-owner-p2-3`，**未合并**）。P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
@@ -18,10 +18,11 @@
 | HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，由系统生成；**商品按「货主 + 品名 + 规格」建 SKU，`code` 是内部别名可省略**（034）；分类手工编码 |
 | HTTP | `POST /api/v1/master/products/import` | 商品导入（xlsx/csv 整表上传，`application/octet-stream`）：逐行校验并逐行提交，错误行返回中文原因；表头「商品分类/扎带颜色」与界面一致，兼容旧「分类/扣带颜色」，未识别列 422（不静默丢列） |
 | HTTP | `GET/POST /api/v1/master/batches`、`GET/PATCH /api/v1/master/batches/:id` | 批次主数据（035，P2-2）：列表筛选（owner/商品品名或规格/批号/生产日期区间/status）、建档、编辑、启停；无物理删除；货主与商品不可改；不写单据行 |
+| HTTP | `GET/POST /api/v1/master/custom-fields`、`GET/PATCH /api/v1/master/custom-fields/:id` | 自定义字段定义（036，P2-3）：7 类对象、字段键同对象唯一、数字单位/小数位、下拉选项、必填/可搜索/可导出/排序/启停；无 DELETE；字段键/类型/对象创建后不可改；不写字段值/索引 |
 | HTTP | `PATCH /api/v1/master/:catalog/:code` | 更新/启停；停用检查四类进行中引用 |
 | HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
 | HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
-| Web 页面 | `apps/web/src/pages/master-data/index.tsx` | 六页签共用一路由 |
+| Web 页面 | `apps/web/src/pages/master-data/index.tsx` | 七页签共用一路由（第 7 为「字段配置」，`?tab=` 记状态） |
 | Web 交互 | `apps/web/src/features/master-data/*` | 表格、表单、搜索、快照提示 |
 
 `catalog` 取值：`products`、`categories`、`warehouses`、`customers`、`owners`；`suppliers` 仅作一个兼容阶段的已废弃别名，写入与 `owners` 同表（`contracts/master-data.ts`）。
@@ -77,6 +78,16 @@
 - **Web**：`/master-data` 商品页签内 `Segmented`（`商品`/`批次`）子视图（`features/master-data/products-view.tsx`），query 记 `view=batches&productId=…`；商品行「批次」入口带该商品过滤。批次列表/筛选/抽屉/停用在 `features/master-data/batches/*`。**等级列只作建议占位「—」**（tooltip 说明随单据行维护；抽屉底部仅列建议值常量 `batchGradeSuggestions`），不新增路由与侧栏，也不预选默认货主。
 - **迁移回退**：`migrate.ts` 把 `product_batches` 列入 `guardedTables`——有批次数据时 `down` 拒绝；空表 `down` 先删子表再删 `master_products.product_owner_identity_uq`。验收 SQL `scripts/sql/verify-product-batches.sql`。
 
+### 3.1d 自定义字段定义（迁移 036，P2-3）
+
+- **表**：`custom_field_defs(id CHAR(36) PK DEFAULT (UUID()), object_type, field_key, label, data_type, unit, decimal_places, required, searchable, exportable, options_json, sort_order, active, description, created_at, updated_at)`；身份 `UNIQUE(object_type,field_key)`，列表索引 `(object_type,active,sort_order)`。7 类固定对象：`inbound_header`/`inbound_line`/`outbound_header`/`outbound_line`/`product`/`batch`/`owner`；5 类数据类型：`text`/`number`/`date`/`select`/`boolean`。
+- **CHECK**（7 项）：对象枚举、字段键正则 `^[a-z][a-z0-9_]{1,39}$`、数据类型枚举、数字小数位 0–6、非数字单位/小数位为空、下拉 `options_json` 为非空数组且非下拉为空、四个布尔 0/1。字段定义是全局一套，不按货主拆分。
+- **服务**（`features/custom-fields/{read,service,router}.ts`）：列表筛选 `objectType`/`dataType`/`status`/`keyword`（标签或字段键），默认按对象类型固定序 + `sort_order` + `label` + `id`；建档校验同对象字段键唯一（422 `CUSTOM_FIELD_EXISTS`），数字默认小数位 0，下拉至少 1 项且拒绝空项/重复项；编辑只改标签/单位/小数位/必填/可搜索/可导出/选项/排序/启停，对象类型/字段键/数据类型创建后不可改（422 `CUSTOM_FIELD_OBJECT_IMMUTABLE`/`CUSTOM_FIELD_KEY_IMMUTABLE`/`CUSTOM_FIELD_TYPE_IMMUTABLE`）；非数字带单位/小数位 422 `CUSTOM_FIELD_NUMBER_META_ONLY`；无 DELETE，`active=false` 只停用，历史定义仍可读。审计动作 `custom-field.create`/`custom-field.update`。
+- **契约**：`packages/contracts/src/custom-fields.ts` 回 `options: string[]`（内部 `options_json` 不出接口），非下拉为 `[]`；对象/类型中文标签常量 `customFieldObjectTypeLabels`/`customFieldDataTypeLabels`。
+- **不写字段值/索引**：本批不建 `custom_field_index`、不给对象表加 `custom_fields`、不做动态表单与可搜索回填；`searchable`/`exportable` 只保存标记（P2-4/P2-5）。
+- **Web**：基础资料第 7 页签 `/master-data?tab=custom-fields`（`features/master-data/custom-fields/*`），列表 13 列、筛选 4 项、唯一主操作「新增字段」、抽屉（身份只读、数字才显示单位/小数位、下拉才有选项）、行内启停与二次确认、空态；不新增侧栏/路由。页签 query：非默认页签写 `?tab=`，默认商品不写；离开商品页签清 `view/productId`。
+- **迁移回退**：`migrate.ts` 把 `custom_field_defs` 列入 `guardedTables`——有定义时 `down` 拒绝；空表只删本表。验收 SQL `scripts/sql/verify-custom-field-defs.sql`。
+
 ### 3.1a 货主底座（迁移 032）
 
 - `master_suppliers` 改名为 `master_owners`：主键仍为 `code`（`S` + 4 位，内部标识、界面不展示），新增 `is_default`（生成列 + 唯一键保证至多一条）、`default_customer_code`、`preferred_measure_mode`、`preferred_pick_mode`。
@@ -118,6 +129,7 @@
 | `master_products` | 商品 | `id`（UUID 身份）/`owner_code`/`external_code`/`unit`（034）；`inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
 | `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
 | `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属 P3-3 单据行/桶层） |
+| `custom_field_defs` | 自定义字段定义（036，P2-3） | 7 类对象 + 5 类数据类型；`UNIQUE(object_type,field_key)`；`unit`/`decimal_places` 仅数字；下拉 `options_json` 非空数组；停用不删除；不含字段值/索引 |
 | `master_product_categories` | 商品分类 | 编码手工 |
 | `master_warehouses` / `master_customers` / `master_owners` | 仓库/客户/货主 | 系统编码、`legacy_code`、启停；货主另有 `is_default` 与默认属性 |
 | `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
@@ -145,6 +157,7 @@
 7. 商品 SKU 身份 = 货主 + 品名 + 规格；同货主内唯一、外部编码非空时货主内唯一；货主与 UUID 身份不可改（034）。
 8. 内部 UUID 编码不上屏、不进导出/打印；历史人工编码只作辅助信息（`product-code.ts`，小程序与 PDA 各有一份同规则副本）。
 9. 批次身份 = 货主 + 商品 + 批号；货主必须等于商品货主（服务端 422 + 035 复合外键兜底）；批次只停用不删除，停用后 `status=active` 不再返回、历史仍可读；等级不存批次表、不写单据行（035/P2-2）。
+10. 自定义字段定义是全局一套，不按货主拆分；`(object_type,field_key)` 唯一且字段键/数据类型/对象创建后不可改；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存/数量/校验；停用不删除，历史定义仍可读（036/P2-3）。
 
 ## 7. 已知缺口 / 待确认
 
@@ -155,3 +168,4 @@
 - `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
 - 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
 - 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
+- 自定义字段本批只有**定义**：字段值落库、动态表单属 P2-4；`custom_field_index`、可搜索筛选、回填与字段值导出属 P2-5；字段清单导出（`P2_SPEC` §3.4 提到）本批未新增导出 API，建议随 P2-5 导出能力落地（P2_3_ACCEPTANCE §6）。

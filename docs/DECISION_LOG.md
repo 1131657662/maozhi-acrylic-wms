@@ -34,6 +34,20 @@
 
 规则：①本条是实现口径登记，视觉口径以 `VISUAL_SPEC` §10.1、交互口径以 `WEB_UX_SPEC` §4 为准；②「首次加载为小 Spin」的历史验收记录保留但不再作为现状；③列偏好未就绪的短窗口只出 status 占位是「先稳定列再画骨架」的取舍，不视为白屏缺陷（t6/t7 非阻塞观察）；④L-6 为例外口径，仅覆盖 FL-09，不改变「失败必留证、仅重试通过不算通过、禁止用 retries 刷绿」的通用规则；⑤本批已按用户授权以 `--no-ff` 合并 master（merge `89cb29e`），推送与后续批次仍须用户确认；合并后收尾仅 docs/.dsh。
 
+## 多货主 P2-3 实现批：036 自定义字段定义、字段 API 与基础资料第 7 页签（生效，实现口径）
+
+**状态：生效（2026-11-30 实现；分支 `codex/multi-owner-p2-3` 起点 `master@8ca5356`；待独立验证、评审与合并，未合并 master；验收记录见 [P2_3_ACCEPTANCE.md](P2_3_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.4、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 实现自定义字段**定义**，不做字段值、动态表单与索引回填。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
+
+| # | 决定（2026-11-30 生效，实现口径） | 落点 |
+|---|---|---|
+| P2-3-036 | **`custom_field_defs` 建表**：`id CHAR(36) PK DEFAULT (UUID())`、7 类固定 `object_type`、`field_key VARCHAR(40)`、`label VARCHAR(20)`、5 类 `data_type`、`unit VARCHAR(16) NULL`、`decimal_places TINYINT UNSIGNED NULL`、`required/searchable/exportable/active TINYINT(1)`、`options_json JSON NULL`、`sort_order INT`、`description VARCHAR(200) NULL`、时间戳；`UNIQUE(object_type,field_key)` + `custom_field_list(object_type,active,sort_order)`；CHECK 覆盖对象/字段键正则/数据类型/数字小数位/非数字元数据/下拉选项/布尔标志；有定义时 down 拒绝（`guardedTables`） | `apps/api/migrations/036_custom_field_defs.{up,down}.sql`、`apps/api/src/db/migrate.ts`、`scripts/sql/verify-custom-field-defs.sql` |
+| P2-3-API | **字段定义接口在既有 `/master`（与 `/master-data` 别名）前缀下**：`GET /master/custom-fields`（分页；筛选 objectType/dataType/status/keyword（标签或字段键）；默认按对象类型固定序 + `sort_order`）、`GET /master/custom-fields/:id`、`POST /master/custom-fields`、`PATCH /master/custom-fields/:id`。**无 DELETE**；`PATCH active=false` 只停用。对象类型/字段键/数据类型创建后不可改（显式改值 422 `CUSTOM_FIELD_OBJECT_IMMUTABLE`/`CUSTOM_FIELD_KEY_IMMUTABLE`/`CUSTOM_FIELD_TYPE_IMMUTABLE`）；单位/小数位仅数字（`CUSTOM_FIELD_NUMBER_META_ONLY`），下拉至少 1 项（`CUSTOM_FIELD_OPTIONS_REQUIRED`），非下拉不得带选项（`CUSTOM_FIELD_OPTIONS_ONLY_SELECT`）；重复键 422 `CUSTOM_FIELD_EXISTS`。契约只回 `options: string[]`（`options_json` 不出接口）。**不写对象表/字段值/索引** | `apps/api/src/features/custom-fields/{read,service,router,openapi}.ts`、`apps/api/src/features/master-data/{router,openapi}.ts`、`packages/contracts/src/custom-fields.ts`、`docs/api/*` |
+| P2-3-文案 | **字段键重复提示用「该对象下已存在相同键名」**：全站 `businessErrorText` 会把「字段」替换为「填写内容」，沿用规格里的「同名字段键」会在界面变成「同名填写内容键」；改文案既保留含义又不触发替换。`P2_SPEC` §3.4 同步为本条 | `apps/api/src/features/custom-fields/service.ts`、`docs/P2_SPEC.md` §3.4 |
+| P2-3-展示 | **基础资料第 7 页签「字段配置」，不加路由/侧栏**：`/master-data?tab=custom-fields` 直达；页签用 `?tab=` 记状态（默认商品不写参），离开商品页签清 `view/productId`。列表 13 列、筛选 4 项、唯一主操作「新增字段」、行内编辑/停用（二次确认）、空态；抽屉对象类型/字段键/数据类型编辑态只读并给原因，单位与小数位仅数字显示，下拉选项仅下拉显示且至少 1 项，启停/排序/说明；**可搜索/可导出本批只保存标记**，抽屉说明索引/导出在后续批次；不新增侧栏项与路由 | `apps/web/src/features/master-data/{page,copy}.tsx`、`apps/web/src/features/master-data/custom-fields/*`、`tests/e2e/custom-fields.spec.ts` |
+| P2-3-不做 | 不做字段值落库、动态表单、`custom_field_index`、可搜索筛选/回填、字段值导出与打印（P2-4/P2-5）；不做客户/仓库/车辆/联系人对象、按货主字段集；不写样本库 `maozhi_dev_sample`；不合并 master；字段清单导出本批不新增 API（建议随 P2-5 导出能力） | — |
+
+规则：①本条是实现口径登记，业务口径以 `P2_SPEC`/`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12/§20.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **036**；`IMPLEMENTATION_PLAN` 中 P2-4 仍为 037、P2-5 仍为 038。③字段定义是全局一套，不按货主拆分；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存、数量与校验分支。④审计动作 `custom-field.create`/`custom-field.update`，前值/后值入操作日志；停用写同一条 update 审计。
+
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 
 **状态：生效（2026-11-29 实现；t2 独立验证 pass、t3 评审 pass、t4 收口；已按用户授权以 `--no-ff` 合并 master：merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）；验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §3.3/§5、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2 实现批次**主数据**，不碰库存、数量、计量模式与单据行结构。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
