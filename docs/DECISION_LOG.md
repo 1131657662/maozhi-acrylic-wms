@@ -98,7 +98,7 @@
 
 ## 多货主 P2-5 实现批：038 自定义字段索引/回填、按值筛选与导出列（生效，实现口径）
 
-**状态：生效（2026-12-01 实现；分支 `codex/multi-owner-p2-5`（起点 `master@bf8d016`），代码 `b2a490b`（038/后端）→ `f299942`（Web 筛选/导出列）→ `6e2d679`（文案白名单），收口提交仅 docs/.dsh；t3 独立验证通过、t4 评审 verdict=pass、t6 修复 + t7 复核 pass；L3 完整 `npm run test` **782/782**、完整 `npm run test:e2e` 主套件 **387** + 目录套件 **20**（exit 0、无 retry）；**未合并 master**（合并由用户授权后由队长执行）；验收记录见 [P2_5_ACCEPTANCE.md](P2_5_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §2.1 D/§3.4/§4.2/§4.3、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12.3/§12.4 实现**索引 + 回填 + 按值筛选 + 字段值导出列**，不做 P2-6 导入与 B9 打印。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
+**状态：生效（2026-12-01 实现；分支 `codex/multi-owner-p2-5`（起点 `master@bf8d016`），代码 `b2a490b`（038/后端）→ `f299942`（Web 筛选/导出列）→ `6e2d679`（文案白名单）→ 收尾 `7add1f0`（验收/台账/`.dsh`）；t3 独立验证通过、t4 评审 verdict=pass、t6 修复 + t7 复核 pass；L3 完整 `npm run test` **782/782**、完整 `npm run test:e2e` 主套件 **387** + 目录套件 **20**（exit 0、无 retry）；**已按用户授权以 `--no-ff` 合并 master：merge `d9a031f`（parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步 `d9a031f`；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）**；合并说明覆盖 038、t6 文案白名单修复与三条非阻塞 AF；验收记录见 [P2_5_ACCEPTANCE.md](P2_5_ACCEPTANCE.md)）。** 本批按 `P2_SPEC` §2.1 D/§3.4/§4.2/§4.3、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12.3/§12.4 实现**索引 + 回填 + 按值筛选 + 字段值导出列**，不做 P2-6 导入与 B9 打印。决定如下（旧行不删；与规格冲突处按本条实现口径为准）：
 
 | # | 决定（2026-12-01 生效，实现口径） | 落点 |
 |---|---|---|
@@ -110,7 +110,7 @@
 | P2-5-WEB | **Web 接入**：入/出库高级筛选抽屉「自定义字段」分组（只列 active；回填中/排队中置灰显示「回填中 x/y」、失败/待回填就地重试并轮询 `index-status`；已用条件标签用中文标签/布尔值、可单删、刷新保留 `cf.*`）；商品/批次/货主页签工具条「自定义字段 n」抽屉（不新增路由/侧栏）；入/出库导出抽屉「自定义字段（可导出）」勾选（追加 `custom:<fieldKey>`，命中明细导出不叠加）；5 个列表页接入，行级对象无入口 | `apps/web/src/features/{web-lists,master-data,web-exports,custom-fields}/*`、`tests/e2e/custom-field-search.spec.ts` |
 | P2-5-不做 | 不做 P2-6 商品/批次 Excel 导入与自动创建预览、B9 打印/导出勾选、行级列表与行级筛选、客户/仓库/车辆/联系人对象、按货主字段集、字段级权限/联动公式；不写样本库 `maozhi_dev_sample`；不自行合并 master | — |
 
-规则：①本条是实现口径登记，业务口径以 `P2_SPEC` §3.4/§4.2 C-D、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12.3/§12.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **038**，字段定义（036）与字段值（037）不改。③索引/回填/筛选/导出列**不参与库存、数量、流水、单据状态与报表口径**；P2 期间库存零变化（迁移差 0、业务差 0）。④「可搜索」的接口语义是 `active+searchable` 且回填成功；`index-status` 目前仍返回 inactive 字段（Web 已过滤），登记 AF-P2-5-1。⑤t4 非阻塞项（inactive 过滤、停用与运行中回填窄竞态、数字上限 vs `DECIMAL(20,6)`）见验收 §7.2 与 `AUDIT_FINDINGS` AF-P2-5-1/2/3，本批不扩代码。⑥未合并 master。
+规则：①本条是实现口径登记，业务口径以 `P2_SPEC` §3.4/§4.2 C-D、`MASTER_DATA_SPEC` §14.4/§14.5、`MULTI_OWNER_SPEC` §12.3/§12.4 为准；冲突处按本条（已实现且有证据）。②本批只启用 **038**，字段定义（036）与字段值（037）不改。③索引/回填/筛选/导出列**不参与库存、数量、流水、单据状态与报表口径**；P2 期间库存零变化（迁移差 0、业务差 0）。④「可搜索」的接口语义是 `active+searchable` 且回填成功；`index-status` 目前仍返回 inactive 字段（Web 已过滤），登记 AF-P2-5-1。⑤t4 非阻塞项（inactive 过滤、停用与运行中回填窄竞态、数字上限 vs `DECIMAL(20,6)`）见验收 §7.2 与 `AUDIT_FINDINGS` AF-P2-5-1/2/3，本批不扩代码。⑥已按用户授权以 `--no-ff` 合并 master（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`，origin/master 同步）；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）。
 
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 
