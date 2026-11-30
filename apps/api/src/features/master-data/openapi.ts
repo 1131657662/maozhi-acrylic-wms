@@ -20,6 +20,7 @@ import {
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 import { batchOperations } from '../batches/openapi.ts';
+import { customFieldOperations } from '../custom-fields/openapi.ts';
 
 const routes: Operation[] = [
   {
@@ -128,5 +129,5 @@ const routes: Operation[] = [
   },
 ];
 export const masterOperations = ['/master', '/master-data'].flatMap((prefix) =>
-  [...routes, ...batchOperations].map((route) => ({ ...route, path: prefix + route.path })),
+  [...routes, ...batchOperations, ...customFieldOperations].map((route) => ({ ...route, path: prefix + route.path })),
 );

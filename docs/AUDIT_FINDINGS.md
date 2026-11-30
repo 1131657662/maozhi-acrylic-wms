@@ -33,6 +33,18 @@
 | AF-WLS-10 | low（已接受例外） | W1 首跑 2 条 flaky：`list-ux-a-resize.spec.ts:50` inbound/outbound 拖拽预览期出现 1 个 `longtask` 51/61ms，超 `>50ms` 断言 | **用户 2026-11-30 接受为环境 flaky，不阻断合并**：隔离 `--repeat-each=5` 分支 **6/10**、同机 master `62faf3a` 基线 **3/10**（更差），本批未改该 spec 与拖拽路径；首跑失败已留 trace/error-context/截图/JSON 报告并登记 [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md) FL-09（开放，性能阈值）；例外口径见 [DECISION_LOG](DECISION_LOG.md)「加载态批合并门槛例外」。**仅重试通过不冒充全绿** |
 
 
+### 多货主 P2-3 验收收口（未合并 master；分支 `codex/multi-owner-p2-3`；代码 HEAD `d651b5f` + t4 docs；t2 F1–F5→t5、t3 T3-1/T3-4→t7、t8 复核 pass、t9 最终评审 pass）
+
+2026-11-30，P2-3（036 自定义字段定义 + 字段定义 API/契约 + 基础资料第 7 页签 + 字段清单 CSV 导出）在分支 `codex/multi-owner-p2-3`（起点 `master@8ca5356`）完成实现与三轮修复：提交 `93c794f`（036/契约/API/Web/测试/openapi/验收 SQL）→ `df10f99`（验收记录/台账/批次表/.dsh）→ `da315f6`（t5：导出字段清单 + F1–F5）→ `d651b5f`（t7：CSV 公式注入 + 审计去重限定）。验收记录见 [P2_3_ACCEPTANCE.md](P2_3_ACCEPTANCE.md)；t4 完整 `npm run test` **737/737**、完整 `npm run test:e2e` 主套件 **381 passed（44.6m）** + 目录套件 **20 passed（4.7m）**，exit 0；首次 E2E 的文案误报见 AF-P2-3-5。**未合并 master、未写样本库。**
+
+| 编号 | 级别 | 问题 | 处理 / 关闭证据 |
+|---|---|---|---|
+| AF-P2-3-1 | info | t2 判 failed 的 F1–F5：字段清单导出缺失、PATCH 审计 target_kind、审计投影字段、036 数字 `decimal_places` NULL 放行、测试标题 6→7 | **已关闭（t5 `da315f6`）**：补 CSV 导出/按钮与 API、custom-field 路由 target_kind、投影五字段与去噪、CHECK 收紧、标题修正；API 5/5、E2E 2/2、受影响 E2E 37/37、完整 test 736/736 |
+| AF-P2-3-2 | **blocker**→closed | t3 的 T3-1：CSV 导出未做公式注入防护（违反 `WEB_UX_SPEC` §443 与 `csv-writer`）；T3-4：审计 before≠after 去重全站生效 | **已关闭（t7 `d651b5f`）**：文本列 `^[=+\-@]` 加 `'` 前缀、数字列跳过；去重限定 `custom-field.*`；t8 复核 pass、t9 最终评审 pass；定向 API 11/11、E2E 4/4 |
+| AF-P2-3-3 | low | t8 T3-2：`.dsh` 仍写「字段清单导出未实现」，`P2_3_ACCEPTANCE` 仍把导出列「不做」并称已更新 `.dsh`（实际 t5 未改） | **已关闭（t4）**：更新 `.dsh/features/master-data.md`/`.dsh/overview.md`；验收记录移除「不做」项并如实写明 t5 未改 `.dsh`、t4 补 |
+| AF-P2-3-4 | info（范围例外） | t8 T3-3：F4 必须改 `apps/api/migrations/036_custom_field_defs.up.sql`，该路径不在 t5 派发 inScope（仅到 apps/api/src） | **接受并已登记（t4）**：只改 036 CHECK 一行（数字 `decimal_places` 非空 0–6）；036 未合并 master、未应用到任何持久库；036 up/down/再 up 与验收 SQL 在独立临时库通过，`migrate.ts` checksum 未报「已变更或中断」 |
+| AF-P2-3-5 | low | t4 首次完整 E2E 中 `web-ux-b-copy.spec.ts` master 用例误报：新增已批准页签「字段配置」命中禁词正则「字段」 | **已关闭（t4）**：仅在该用例正文扫描前剔除已批准页签名「字段配置」（`P2_SPEC` §3.4/`UX_STANDARDS` §9），不放开其他开发词；定向 `web-ux-b-copy` 5/5，随后完整 E2E 主套件 **381 passed（44.6m）** + 目录套件 **20 passed（4.7m）**，exit 0 |
+
 ### 多货主 P2-2 验收收口（已合并 master；merge `ed698d5`；代码 HEAD `917271e`、收口 `bd5d4c3`、origin/master 同步 `ed698d5`；t2 独立验证 pass、t3 评审 pass、t4 收口）
 
 2026-11-29，P2-2（035 批次主数据 + 批次 API/契约 + 商品页签内「商品/批次」子视图）在分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）完成，提交 `81734d1`（035/API/契约）→ `ac4eb9c`（Web 子视图 + E2E）→ `917271e`（docs/.dsh）→ `bd5d4c3`（收口），**已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`），origin/master 同步 `ed698d5`**，验收记录见 [P2_2_ACCEPTANCE.md](P2_2_ACCEPTANCE.md)。t2 独立验证 **pass**（035 up/down/再迁移、复合外键拒绝跨货主、`active` CHECK、库存与单据零变化、API 422/幂等/无 DELETE、E2E 4/4）；t3 评审 **pass**，仅提 1 条 low（T3-1，验收记录计数沿用旧值），收口已更正并关闭；t4 收口跑完整 test 731/731、build 0、主 E2E 374 passed + 2 项无关抖动隔离 5/5、目录 E2E 20/20。**未写样本库。** 合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）。

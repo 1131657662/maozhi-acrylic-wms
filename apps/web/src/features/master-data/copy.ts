@@ -94,6 +94,8 @@ export const masterCopy = {
   enableProduct: '确认启用该商品？',
   // 批次子视图（P2-2）：商品行「批次」跳商品页签内的批次视图并按该商品过滤。
   batchView: '批次',
+  // 第 7 页签（P2-3）：自定义字段定义，不新增侧栏项与路由。
+  customFields: '字段配置',
 };
 export const MASTER_PAGE_SIZE = 20;
 export const MASTER_FIRST_PAGE_TTL = 60_000;

@@ -1,5 +1,7 @@
 import {
   auditAction,
+  customFieldDataTypeLabels,
+  customFieldObjectTypeLabels,
   type AuditChange,
   statusText,
   postingText,
@@ -34,10 +36,23 @@ const fields: Record<string, { label: string; unit: string }> = {
   productionDate: { label: '生产日期', unit: '' },
   originPlace: { label: '产地', unit: '' },
   memo: { label: '备注', unit: '' },
+  label: { label: '字段标签', unit: '' },
+  objectType: { label: '对象类型', unit: '' },
+  fieldKey: { label: '字段键', unit: '' },
+  dataType: { label: '数据类型', unit: '' },
+  options: { label: '下拉选项', unit: '' },
+  description: { label: '说明', unit: '' },
+  unit: { label: '单位', unit: '' },
+  decimalPlaces: { label: '小数位', unit: '位' },
+  required: { label: '必填', unit: '' },
+  searchable: { label: '可搜索', unit: '' },
+  exportable: { label: '可导出', unit: '' },
+  sortOrder: { label: '排序', unit: '' },
   businessDate: { label: '业务日期', unit: '' },
   rowCount: { label: '条码数', unit: '条' },
   rows: { label: '导出条数', unit: '条' },
 };
+const customFieldProjectionFields = ['objectType', 'fieldKey', 'dataType', 'options', 'description'];
 const stocktakeStates = new Map([
   ['counting', '盘点中'],
   ['completed', '已入账'],
@@ -70,6 +85,14 @@ function display(field: string, value: unknown, kind: string): string {
     return Object.hasOwn(postingText, String(value)) ? postingText[value as keyof typeof postingText] : '未识别';
   if (field === 'active')
     return value === true || value === 1 ? '启用' : value === false || value === 0 ? '停用' : '未识别';
+  if (field === 'required' || field === 'searchable' || field === 'exportable')
+    return value === true || value === 1 ? '是' : value === false || value === 0 ? '否' : '未识别';
+  if (field === 'objectType')
+    return customFieldObjectTypeLabels[value as keyof typeof customFieldObjectTypeLabels] ?? '未识别';
+  if (field === 'dataType')
+    return customFieldDataTypeLabels[value as keyof typeof customFieldDataTypeLabels] ?? '未识别';
+  if (field === 'options')
+    return Array.isArray(value) && value.length ? value.map((option) => businessText(option, '')).join('、') : '未记录';
   if (typeof value === 'number' && Number.isFinite(value))
     return field.endsWith('WeightGrams') || field === 'weightGrams' ? (value / 1_000_000).toFixed(4) : String(value);
   return typeof value === 'string' ? businessText(value) : '未识别';
@@ -78,7 +101,11 @@ export function auditChanges(actionName: string, beforeValue: unknown, afterValu
   const action = auditAction(actionName);
   const before = parsedAuditObject(beforeValue),
     after = parsedAuditObject(afterValue);
-  return action.fields
+  const customFieldAction = actionName.startsWith('custom-field.');
+  const projected = customFieldAction
+    ? [...new Set([...customFieldProjectionFields, ...action.fields])]
+    : action.fields;
+  return projected
     .filter(
       (key) =>
         fields[key] && (key in before || key in after) && JSON.stringify(before[key]) !== JSON.stringify(after[key]),
@@ -88,7 +115,9 @@ export function auditChanges(actionName: string, beforeValue: unknown, afterValu
       ...fields[key]!,
       before: display(key, before[key], action.kind),
       after: display(key, after[key], action.kind),
-    }));
+    }))
+    // 仅 custom-field 的新增/编辑需要丢弃「未记录→未记录」这类可选空值噪声；不改全站其他审计。
+    .filter((change) => !customFieldAction || change.before !== change.after);
 }
 export function auditSummary(changes: AuditChange[]): string | null {
   const summary = changes.map((change) => `${change.label} ${change.before}→${change.after}${change.unit}`).join('；');
