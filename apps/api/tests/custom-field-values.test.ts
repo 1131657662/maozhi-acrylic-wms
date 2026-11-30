@@ -6,6 +6,7 @@ import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { rowToken } from '../src/features/web-lists/query.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -182,6 +183,12 @@ test('P2-4 7 类对象各存 1 字段：入库/出库主表与明细、商品、
     assert.deepEqual(inboundDetail.lines[0].customFields, { production_line: 'A-01' });
     const inboundList = (await web.get('/api/v1/inbound?pageSize=50&keyword=IN-P24').expect(200)).body.data;
     assert.deepEqual(inboundList.items[0].customFields, { contract_no: 'HT-2026-01' });
+    // Web 列表不返回字段值：列表行与 rowTokens 必须按同一份数据算 hash，
+    // 否则“导出选中记录”会恒判 EXPORT_VIEW_CHANGED（P2-4 F1 回归）。
+    const webInboundList = (await web.get('/api/v1/web/lists/inbound?pageSize=50&keyword=IN-P24').expect(200)).body.data;
+    const webRow: Record<string, unknown> = webInboundList.items[0];
+    assert.equal('customFields' in webRow, false);
+    assert.equal(webInboundList.rowTokens[String(webRow.id)], rowToken(webRow));
 
     // 出库：主表 1 个 + 明细 1 个，编辑后仍可读且不碰库存。
     const outbound = (

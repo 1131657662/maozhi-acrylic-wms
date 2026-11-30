@@ -73,7 +73,6 @@ test('P2-4 入库主表/明细动态字段：必填拦截、数字单位与小�
   test.setTimeout(180000);
   const suffix = randomUUID().slice(0, 8);
   trackCustomFieldCleanup(suffix);
-  trackCustomFieldCleanup(suffix);
   const noteKey = `note_${suffix}`;
   const moistureKey = `moist_${suffix}`;
   const gradeKey = `grade_${suffix}`;
@@ -207,7 +206,6 @@ test('P2-4 出库主表/明细动态字段：日期/布尔必填与回填、编�
   test.setTimeout(180000);
   const suffix = randomUUID().slice(0, 8);
   trackCustomFieldCleanup(suffix);
-  trackCustomFieldCleanup(suffix);
   const shipKey = `ship_${suffix}`;
   const urgentKey = `urgent_${suffix}`;
   const shipLabel = `发运日期-${suffix}`;
@@ -298,7 +296,6 @@ test('P2-4 出库主表/明细动态字段：日期/布尔必填与回填、编�
 test('P2-4 商品/批次/货主抽屉动态字段与停用后历史只读', async ({ page }) => {
   test.setTimeout(180000);
   const suffix = randomUUID().slice(0, 8);
-  trackCustomFieldCleanup(suffix);
   trackCustomFieldCleanup(suffix);
   const dtexKey = `dtex24_${suffix}`;
   const batchKey = `bgrade_${suffix}`;

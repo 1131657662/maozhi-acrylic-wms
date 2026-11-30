@@ -41809,9 +41809,6 @@
                               "createdBy": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
-                              "customFields": {
-                                "$ref": "#/components/schemas/S_fd42fc81123595d1"
-                              },
                               "deliveryAddress": {
                                 "$ref": "#/components/schemas/S_174e29b899b9ef91"
                               },
@@ -41895,7 +41892,6 @@
                               "createdAt",
                               "businessDate",
                               "effectiveBusinessDate",
-                              "customFields",
                               "packages",
                               "weightGrams",
                               "products",
