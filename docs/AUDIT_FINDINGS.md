@@ -16,7 +16,7 @@
 
 ### Web 加载态小批收口（分支 `codex/web-loading-states`；代码 HEAD `3ec9e13`；t2 验证 pass + F1/F2、t5 修复 + F3、t6 复核 pass、t7 最终评审 pass；**未合并 master**）
 
-2026-11-29，Web 加载态小批（路由切换页面骨架、列表统一骨架、刷新保留旧数据、详情/表单骨架、图表 fallback、无障碍与慢网验收）在分支 `codex/web-loading-states`（起点 `master@9ad3385`）完成，提交 `3fde3b6`（实现）→ `cca7317`（加载态 E2E）→ `bf847e0`（F1/F2 修复）→ `3ec9e13`（F3 测试补强）→ `fb61214`（编号页加载态断言适配）；改动仅 `apps/web/src` + `tests/e2e` + 本次 docs/.dsh，无 api/契约/迁移/库存/小程序/PDA，无新依赖。t4 收口跑完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）、`npm run build` exit 0、完整 `npm run test:e2e` 主套件 **377 passed / 1 failed** + 目录套件 **20 passed**（唯一失败为已知布局测量抖动，见 AF-WLS-7）；定向加载态 **9 passed**、修复回归 **39 passed**。验收记录、双宽/慢网证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
+2026-11-29，Web 加载态小批（路由切换页面骨架、列表统一骨架、刷新保留旧数据、详情/表单骨架、图表 fallback、无障碍与慢网验收）在分支 `codex/web-loading-states`（起点 `master@9ad3385`）完成，提交 `3fde3b6`（实现）→ `cca7317`（加载态 E2E）→ `bf847e0`（F1/F2 修复）→ `3ec9e13`（F3 测试补强）→ `fb61214`（编号页加载态断言适配）；改动仅 `apps/web/src` + `tests/e2e` + 本次 docs/.dsh，无 api/契约/迁移/库存/小程序/PDA，无新依赖。t4 收口跑完整 `npm run test` **731/731 pass**（fail/skip/cancelled 0，约 25m07s）、`npm run build` exit 0、完整 `npm run test:e2e` 主套件 **377 passed / 1 failed** + 目录套件 **20 passed**（唯一失败为已知布局测量抖动，见 AF-WLS-7）；定向加载态 **9 passed**、修复回归 **39 passed**。验收记录、双宽/慢网证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。**2026-11-30：本批已 rebase 到 `master@62faf3a`（工作分支 `codex/loading-rebase-w1`，原分支备份 `codex/web-loading-states-pre-p0`），产品代码零语义变化；上列提交号为 rebase 前，映射见验收记录 §3。**
 
 | 编号 | 级别 | 问题 | 处理 / 关闭证据 |
 |---|---|---|---|

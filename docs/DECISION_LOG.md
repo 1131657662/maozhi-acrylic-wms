@@ -19,7 +19,7 @@
 
 ## Web 加载态小批：路由/列表/详情/图表统一加载态（生效，实现口径；评审通过，待合并）
 
-**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`，**未合并 master、未 push**；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
+**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`，**未合并 master、未 push**；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。**2026-11-30 rebase：已 rebase 到 `master@62faf3a`（E2E P0 收尾；工作分支 `codex/loading-rebase-w1`，原分支备份 `codex/web-loading-states-pre-p0`），只解 docs/.dsh 冲突、产品代码零语义变化；提交号映射见验收记录 §3。** 决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
 
 | # | 决定（2026-11-29 生效，实现口径） | 落点 |
 |---|---|---|

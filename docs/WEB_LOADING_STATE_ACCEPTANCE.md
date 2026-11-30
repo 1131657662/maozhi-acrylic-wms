@@ -29,6 +29,7 @@
 - `bf847e0` `fix(web): 列表骨架列集合同步 + 工作台趋势 fallback 保留标题`（F1/F2）
 - `3ec9e13` `test(web): 加载态 E2E 逐次骨架断言与 skeleton→loaded 表头对比`（F3）
 - 本记录所在 docs 提交为收口第 5 笔（仅 docs/.dsh）。
+- **2026-11-30 rebase**：原 `codex/web-loading-states`（HEAD `84b6cb8`）已 rebase 到 `master@62faf3a`（E2E P0 收尾），工作分支 `codex/loading-rebase-w1`；原分支保留为备份 `codex/web-loading-states-pre-p0`。冲突只在 docs/.dsh（`DECISION_LOG`/`AUDIT_FINDINGS`/`.dsh/architecture.md` 与 P0 同区段，按「两边都保留、新段在前」合并），产品代码与 `tests/e2e` 的加载态改动零冲突、零语义变化。rebase 后提交号：`3fde3b6→cfbec18`、`cca7317→6a57524`、`bf847e0→c4af21b`、`3ec9e13→608df24`、`fb61214→e45e8d2`、docs 收口 `17cab82→543dcbc`、结果回填 `013d5cd→e44dc29`、`84b6cb8→5c6fff4`。上列验证证据是 rebase 前在旧基线上跑的；rebased 分支的完整主套件 + 目录套件验证见 W1 轮记录（另回填）。
 
 ## 4. 验证证据
 
