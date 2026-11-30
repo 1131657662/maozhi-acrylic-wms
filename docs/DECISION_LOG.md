@@ -17,9 +17,10 @@
 
 证据：`docs/E2E_P0_ACCEPTANCE.md`；`.local/evidence/{p0-1-smoke,p0-2,p0-3,p0-4,w1}/`（不进 Git）。
 
-## Web 加载态小批：路由/列表/详情/图表统一加载态（生效，实现口径；评审通过，待合并）
+## Web 加载态小批：路由/列表/详情/图表统一加载态（生效，实现口径；已合并 master；merge `89cb29e`）
 
-**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`，**未合并 master、未 push**；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。**2026-11-30 rebase：已 rebase 到 `master@62faf3a`（E2E P0 收尾；工作分支 `codex/loading-rebase-w1`，原分支备份 `codex/web-loading-states-pre-p0`），只解 docs/.dsh 冲突、产品代码零语义变化；提交号映射见验收记录 §3。** rebase 后 W1/R8 验证（t2）与独立复核（t3 **pass**）：主套件首跑 377 expected + 2 flaky / 0 unexpected（重试后 379/379）、目录 20/20、定向 9/9、登录 5、测试库 0；2 条 flaky 为 FL-09，**用户 2026-11-30 接受为环境 flaky（见 L-6）**。**评审通过、待合并（合并与推送须用户确认）。** 决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
+**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；原分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。**2026-11-30 rebase：已 rebase 到 `master@62faf3a`（E2E P0 收尾；工作分支 `codex/loading-rebase-w1`，原分支备份 `codex/web-loading-states-pre-p0`），只解 docs/.dsh 冲突、产品代码零语义变化；提交号映射见验收记录 §3。** rebase 后 W1/R8 验证（t2）与独立复核（t3 **pass**）：主套件首跑 377 expected + 2 flaky / 0 unexpected（重试后 379/379）、目录 20/20、定向 9/9、登录 5、测试库 0；2 条 flaky 为 FL-09，**用户 2026-11-30 接受为环境 flaky（见 L-6）**。**已按用户授权以 `--no-ff` 合并 master：merge `89cb29e`（parents `62faf3a` + `3d35c62`），代码 HEAD `5c6fff4`、收口 `3d35c62`，origin/master 同步 `89cb29e`；合并后收尾在 `codex/loading-closeout`（仅 docs/.dsh）。** 决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
+
 
 | # | 决定（2026-11-29 生效，实现口径） | 落点 |
 |---|---|---|
@@ -31,7 +32,7 @@
 | L-6 | **加载态批合并门槛例外（2026-11-30 用户确认，生效）**：W1/R8 主套件首跑 2 条 flaky（`list-ux-a-resize.spec.ts:50` 长任务 51/61ms，FL-09）按**已接受的环境 flaky**处理，不作为本批合并阻断项；依据：隔离 `--repeat-each=5` 分支 6/10、同机 master `62faf3a` 基线 3/10（更差），本批未改该 spec 与拖拽路径，失败证据（trace/error-context/截图/JSON 报告）完整并已登记 `E2E_FLAKE_LEDGER` FL-09。**例外只覆盖 FL-09 这一条性能阈值抖动**：失败必留证、禁止提高 `httpLimit`、禁止用 `retries` 冒充全绿、禁止 fixme/sleep 掩盖等规则不变；其他用例首跑失败仍按原门槛处理，不得援引本例外 | `docs/E2E_FLAKE_LEDGER.md` FL-09、`docs/WEB_LOADING_STATE_ACCEPTANCE.md` §5/§9、`docs/AUDIT_FINDINGS.md` AF-WLS-10 |
 
 
-规则：①本条是实现口径登记，视觉口径以 `VISUAL_SPEC` §10.1、交互口径以 `WEB_UX_SPEC` §4 为准；②「首次加载为小 Spin」的历史验收记录保留但不再作为现状；③列偏好未就绪的短窗口只出 status 占位是「先稳定列再画骨架」的取舍，不视为白屏缺陷（t6/t7 非阻塞观察）；④L-6 为例外口径，仅覆盖 FL-09，不改变「失败必留证、仅重试通过不算通过、禁止用 retries 刷绿」的通用规则；⑤本批合并与推送仍须用户确认，合并后收尾仅 docs/.dsh。
+规则：①本条是实现口径登记，视觉口径以 `VISUAL_SPEC` §10.1、交互口径以 `WEB_UX_SPEC` §4 为准；②「首次加载为小 Spin」的历史验收记录保留但不再作为现状；③列偏好未就绪的短窗口只出 status 占位是「先稳定列再画骨架」的取舍，不视为白屏缺陷（t6/t7 非阻塞观察）；④L-6 为例外口径，仅覆盖 FL-09，不改变「失败必留证、仅重试通过不算通过、禁止用 retries 刷绿」的通用规则；⑤本批已按用户授权以 `--no-ff` 合并 master（merge `89cb29e`），推送与后续批次仍须用户确认；合并后收尾仅 docs/.dsh。
 
 ## 多货主 P2-2 实现批：035 批次主数据、批次 API/契约与商品页签子视图（生效，实现口径）
 

@@ -1,6 +1,6 @@
 # 项目总览：maozhi-acrylic-wms
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（**E2E P0 收尾已合并**：merge `62faf3a`；P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`、origin/master 同步；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`；**Web 加载态批已 rebase 到本提交**（分支 `codex/loading-rebase-w1`、代码 HEAD `5c6fff4`），W1/R8 与 t3 复核通过、评审 pass、待合并）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `89cb29e`（**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`、origin/master 同步 `89cb29e`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a` + 收口提交 `71fe969`；P2-2 代码 HEAD `917271e` + 收口提交 `bd5d4c3`、merge `ed698d5`）。
 
 ## 1. 一句话定位
 
