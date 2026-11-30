@@ -88,7 +88,7 @@
 - **Web**：基础资料第 7 页签 `/master-data?tab=custom-fields`（`features/master-data/custom-fields/*`），列表 13 列、筛选 4 项、唯一主操作「新增字段」、工具栏「导出字段清单」（按当前筛选下载 CSV）、抽屉（身份只读、数字才显示单位/小数位、下拉才有选项）、行内启停与二次确认、空态；不新增侧栏/路由。页签 query：非默认页签写 `?tab=`，默认商品不写；离开商品页签清 `view/productId`。
 - **迁移回退**：`migrate.ts` 把 `custom_field_defs` 列入 `guardedTables`——有定义时 `down` 拒绝；空表只删本表。验收 SQL `scripts/sql/verify-custom-field-defs.sql`。
 
-### 3.1e 自定义字段值（迁移 037，P2-4；分支 `codex/multi-owner-p2-4`，t4/t7 复核 pass，未合并）
+### 3.1e 自定义字段值（迁移 037，P2-4；已合并 master：merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）
 
 - **表**：7 类对象表加 `custom_fields JSON NULL`（`inbound_receipts`/`inbound_lines`/`outbound_orders`/`outbound_lines`/`master_products`/`product_batches`/`master_owners`），无值存 NULL、读取回 `{}`；不建索引表、不回填、不改库存/流水/单据状态。
 - **契约**（`packages/contracts/src/custom-fields.ts`）：`CustomFieldsValue` = `{fieldKey: 文本|数字|日期|下拉|布尔值}`；`validateCustomFieldValues(definitions, input, previous)` 是前后端共用的按定义校验（必填、数字小数位、下拉选项、日期合法性、布尔、未知 key/停用 key 拒绝），并保留 `previous` 中停用字段的历史值。
@@ -180,4 +180,4 @@
 - `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
 - 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
 - 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
-- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4），Web 动态表单与详情展示也在 P2-4 分支实现；`custom_field_index`、可搜索筛选、回填与字段值导出仍属 P2-5。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
+- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4，已合并 master：merge `891cf36`），Web 动态表单与详情展示随 P2-4 实现；`custom_field_index`、可搜索筛选、回填与字段值导出仍属 P2-5。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。

@@ -1,6 +1,6 @@
 # P2-4 实现验收记录（P2_4_ACCEPTANCE）
 
-> 状态：**代码与验收完成，未合并 master**。分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）；实现链 `dc622a8`（037 + 契约 + API + 测试）→ `5f8e51f`（Web 动态字段区）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`）+ 用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）→ t5 收口（本记录与台账）。t4 评审 **verdict=pass**，t7 复核 **pass**；合并须用户确认，本批不自行合并。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步 `891cf36`**；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。分支原 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）；合并内容覆盖用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）、代码链 `dc622a8`（037 + 契约 + API + 测试）→ `5f8e51f`（Web 动态字段区）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`）与收尾 `793e936`（本记录与台账）。t4 评审 **verdict=pass**，t7 复核 **pass**。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §3.5/§4.2 D/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §12/§20.4；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-4 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
@@ -53,16 +53,16 @@
 
 ## 5. 证据边界
 
-- **代码完成**：是（分支 `codex/multi-owner-p2-4`，未合并 master）。
+- **代码完成**：是（已合并 master：merge `891cf36`；代码 HEAD `76ea66a`、收尾 `793e936`；origin/master 同步 `891cf36`）。
 - **构建通过**：是（`npm run build` exit 0；`check:preflight` exit 0）。
 - **本地库演练**：是（037 up/down/再迁移、down 有值拒绝、验收 SQL 均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图与无横滚断言）；**不等于**实体设备/生产验收，也不等于微信真机/PDA 设备验证。
 - **完整 `npm run test` / 完整 `npm run test:e2e`**：**完整 `npm run test` 已跑，777/777 pass（exit 0，27m12s）**；**完整 `npm run test:e2e` 已跑，主套件 384 passed（43.2m）+ 目录套件 20 passed（4.4m），exit 0，首跑全绿无 retry**；均为 t5 收口门禁。t1–t7 期间定向失败（rowToken 3 条）已在 t6 修复、t7 复核，不列入首跑 flaky；本轮无新增 flaky。
-- **未合并 master**：本批按合同停在分支 `codex/multi-owner-p2-4`；合并须用户确认，合并说明需覆盖用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）。
+- **已合并 master**：按用户授权以 `--no-ff` 合并：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。合并说明覆盖用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）、代码链 `dc622a8`→`5f8e51f`→`969deec`→`76ea66a` 与收尾 `793e936`。
 
 ## 6. 未做与后续
 
-- **未做**：P2-5 `custom_field_index`、可搜索筛选、回填、字段值导出；B9 打印/导出勾选；客户/仓库/车辆/联系人对象；按货主字段集；字段级权限/联动公式；不写样本库；不合并 master。
+- **未做**：P2-5 `custom_field_index`、可搜索筛选、回填、字段值导出；B9 打印/导出勾选；客户/仓库/车辆/联系人对象；按货主字段集；字段级权限/联动公式；不写样本库；本批实现/收口不自行合并（合并由用户授权后由队长执行）。
 - **后续项（t4 非阻塞建议，见 §7）**：`customFields: null` 语义统一、商品导入与必填字段的集成提示、Web 列表读模型口径的 `.dsh` 澄清（本批已补）。
 - **P2-6/P2-5 边界**：商品/批次 Excel 导入不包含自定义字段列；若用户启用「商品必填字段」，导入行会逐行 422。该行为属正确校验，需在导入提示或 P2-5/P2-6 的导入模板中明确。
 
@@ -84,4 +84,5 @@
 
 ## 8. 修订记录
 
-- 2026-11-30：新建本记录（P2-4 收口）。分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）；实现链 `dc622a8` → `5f8e51f` → `969deec` → `76ea66a`（+ 用户 docs-only `388ba23`）；t4 评审 pass、t7 复核 pass；未合并 master。L3 完整 test **777/777**、完整 E2E 主套件 **384 passed** + 目录 **20 passed**（首跑全绿、无 retry）；验收/台账/`.dsh` 已同步。
+- 2026-11-30：新建本记录（P2-4 收口）。分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）；实现链 `dc622a8` → `5f8e51f` → `969deec` → `76ea66a`（+ 用户 docs-only `388ba23`）；t4 评审 pass、t7 复核 pass。L3 完整 test **777/777**、完整 E2E 主套件 **384 passed** + 目录 **20 passed**（首跑全绿、无 retry）；验收/台账/`.dsh` 已同步。
+- 2026-11-30：合并后收尾（`codex/p2-4-closeout`，仅 docs/.dsh）。按用户授权已以 `--no-ff` 合并 master：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步 `891cf36`；本记录状态、证据边界与 `.dsh` 时点同步；合并说明覆盖用户 docs-only `388ba23`、代码链 `dc622a8`→`5f8e51f`→`969deec`→`76ea66a` 与收尾 `793e936`。
