@@ -1,13 +1,13 @@
 # P2-3 实现验收记录（P2_3_ACCEPTANCE）
 
-> 状态：**实现完成；t5 关闭 t2 F1–F5，t7 关闭 t3 T3-1/T3-4，t9 最终评审 pass；t4 收口完成，待用户确认合并，未合并 master**。分支 `codex/multi-owner-p2-3`（起点 `master@8ca5356`）。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`，origin/master 同步 `e9b1152`**。t5 关闭 t2 F1–F5，t7 关闭 t3 T3-1/T3-4，t9 最终评审 pass；t4 收口完成。分支原 `codex/multi-owner-p2-3`（起点 `master@8ca5356`），合并后收尾在 `codex/p2-3-closeout`（仅 docs/.dsh）。
 > 规格：[P2_SPEC.md](P2_SPEC.md) §3.4/§4.2 C/§5、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §12/§20.4；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-3 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
 ## 1. 本批理解（开工前结论）
 
 - **只做字段定义底座**：036 建 `custom_field_defs`（7 类固定对象、`field_key`、标签、类型、单位、小数位、必填、可搜索、可导出、下拉选项、排序、启停、说明；`UNIQUE(object_type,field_key)`；CHECK；down 守卫）；契约与 `GET/POST /master/custom-fields`、`GET/PATCH /master/custom-fields/:id`；基础资料第 7 页签 `?tab=custom-fields`（列表/筛选/抽屉/启停）。
-- **必须守住**：对象类型/字段键/数据类型创建后不可改（显式改值 422）；下拉至少 1 项；单位/小数位只在数字字段（数字小数位 0–6、默认 0）；同对象字段键唯一；停用不删除、历史定义仍可读；不写字段值、不建 `custom_field_index`、不做动态表单；不新增侧栏与路由；不写样本库；不合并 master。
+- **必须守住**：对象类型/字段键/数据类型创建后不可改（显式改值 422）；下拉至少 1 项；单位/小数位只在数字字段（数字小数位 0–6、默认 0）；同对象字段键唯一；停用不删除、历史定义仍可读；不写字段值、不建 `custom_field_index`、不做动态表单；不新增侧栏与路由；不写样本库；实现批不自行合并 master（最终按用户授权 merge `e9b1152`）。
 - **明确不做**：P2-4 动态表单/`custom_fields` 落库、P2-5 `custom_field_index`/可搜索筛选/回填/字段值导出、客户/仓库/车辆/联系人对象、按货主字段集、打印；P2-3 只占迁移 **036**（P2-4 037、P2-5 038）。字段**定义清单**导出已在本批实现（t5/t7），不属不做项。
 
 ## 2. 交付清单
@@ -52,7 +52,7 @@
 
 ## 5. 证据边界
 
-- **代码完成**：是（分支 `codex/multi-owner-p2-3`，未合并 master）。
+- **代码完成**：是（已合并 master：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`，origin/master 同步 `e9b1152`）。
 - **构建通过**：是（`npm run build` exit 0）。
 - **本地库演练**：是（036 up/down/再迁移、旧迁移 down 守卫、验收 SQL 均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图）；**不等于**实体设备/生产验收。
@@ -60,7 +60,7 @@
 
 ## 6. 未做与后续
 
-- **未做**：P2-4 动态表单与 `custom_fields` 落库、P2-5 `custom_field_index`/可搜索筛选/回填/字段值导出、客户/仓库/车辆/联系人对象、按货主字段集、打印；不写样本库、不合并 master。
+- **未做**：P2-4 动态表单与 `custom_fields` 落库、P2-5 `custom_field_index`/可搜索筛选/回填/字段值导出、客户/仓库/车辆/联系人对象、按货主字段集、打印；不写样本库；实现批不自行合并 master（最终按用户授权 merge `e9b1152`）。
 - **可搜索回填**：本批只保存 `searchable` 标记并在抽屉中说明「索引与筛选在后续批次启用」，不写索引、不显示回填进度；C13 验收归 P2-5。
 - **导出范围**：P2-3 只导出字段定义清单；字段值的勾选导出与打印仍归 P2-5/B9。
 
@@ -84,8 +84,8 @@
 ## 9. t4 收口（T3-2/T3-3）
 
 - **T3-2 `.dsh` 过期**：已更新 `.dsh/features/master-data.md`（custom-fields HTTP/导出、7 项 CHECK 含数字 `decimal_places` 非空、导出 CSV/公式防护、审计 target_kind/投影、Web 导出按钮、缺口项）与 `.dsh/overview.md`（P2-3 收口状态/导出）；`.dsh/architecture.md` 的 036 最高迁移描述在 t1 已正确，无需改动。
-- **T3-3 036 up.sql 范围例外登记**：t5 为 F4 只改了 `apps/api/migrations/036_custom_field_defs.up.sql` 的一行 CHECK（`decimal_places IS NOT NULL AND BETWEEN 0 AND 6`）；036 尚未合并 master、未应用到任何持久库；迁移 up/down/再 up 与验收 SQL 均在独立临时库演练通过（036 在 `migrate.ts` 有 checksum 校验，未出现「已变更或中断」），故接受该例外。已在 `AUDIT_FINDINGS` AF-P2-3-4 登记。
-- **t4 门禁**：完整 `npm run test` 737/737 pass；完整 `npm run test:e2e` 首次主套件 380 passed + 1 failed（`web-ux-b-copy` 把新增已批准页签「字段配置」命中禁词「字段」），已把该用例扫描限定为剔除「字段配置」页签名（不放开其他开发词），定向 `web-ux-b-copy` 5/5；重跑完整主套件 **381 passed（44.6m）** + 目录套件 **20 passed（4.7m）**，exit 0。合并仍须用户确认，t4 不合并 master。
+- **T3-3 036 up.sql 范围例外登记**：t5 为 F4 只改了 `apps/api/migrations/036_custom_field_defs.up.sql` 的一行 CHECK（`decimal_places IS NOT NULL AND BETWEEN 0 AND 6`）；合并前 036 未应用到任何持久库，合并后随 merge `e9b1152` 进入 master；迁移 up/down/再 up 与验收 SQL 均在独立临时库演练通过（036 在 `migrate.ts` 有 checksum 校验，未出现「已变更或中断」），故接受该例外。已在 `AUDIT_FINDINGS` AF-P2-3-4 登记。
+- **t4 门禁**：完整 `npm run test` 737/737 pass；完整 `npm run test:e2e` 首次主套件 380 passed + 1 failed（`web-ux-b-copy` 把新增已批准页签「字段配置」命中禁词「字段」），已把该用例扫描限定为剔除「字段配置」页签名（不放开其他开发词），定向 `web-ux-b-copy` 5/5；重跑完整主套件 **381 passed（44.6m）** + 目录套件 **20 passed（4.7m）**，exit 0。t4 收口时不自行合并 master；t10 已按用户授权完成 merge `e9b1152`。
 
 ## 10. 修订记录
 
@@ -93,3 +93,4 @@
 - 2026-11-30：t5 修复批关闭 t2 的 F1–F5（导出字段清单、审计 target_kind/投影、036 数字小数位 CHECK、测试标题）；补 API 导出测试与 E2E 下载断言，更新验收 SQL/台账；仍未合并 master。`.dsh` 当轮不在允许路径，未更新（t4 收口补）。
 - 2026-11-30：t7 修复批关闭 t3 的 T3-1/T3-4（CSV 公式注入前缀保护、审计 before≠after 去重限定 custom-field）；补 API/E2E 与审计回归，未合并 master。
 - 2026-11-30：t9 最终评审 pass；t4 收口修复 `.dsh` 过期描述、验收记录「不做」项与 `.dsh` 声明，登记 036 up.sql 范围例外，并跑完整 test/E2E 门禁；未合并 master。
+- 2026-11-30：t10 合并后收尾（`codex/p2-3-closeout`，仅 docs/.dsh）。按用户授权已以 `--no-ff` 合并 master：merge `e9b1152`（parents `8ca5356` + `1df00e2`），代码 HEAD `d651b5f`、收尾 `1df00e2`，origin/master 同步 `e9b1152`；本记录状态、证据边界与 `.dsh` 时点同步。
