@@ -1,6 +1,6 @@
 # 架构：本仓库自身结构
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `5c9c638`（E2E P0 止血已合并：merge `5c9c638`，代码 HEAD `e939734`、收尾 `1f35f89`、origin/master 同步）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（E2E P0 收尾已合并；Web 加载态批已 rebase 到该提交，分支 `codex/loading-rebase-w1`，代码 HEAD `5c6fff4`，W1/R8 与 t3 复核通过，评审 pass、待合并）。
 
 ## 1. 仓库布局
 
@@ -131,6 +131,15 @@ src/lib/            通用工具
 - 主题只用 token：`ConfigProvider` 注入 `T1_THEME_TOKENS` + `borderRadius 8` + `Inter, Microsoft YaHei`。
 - `headScripts` 提前发起工作台/看板请求，缩短首屏（`config/config.ts:13-16`）。
 - 侧栏菜单：`components/sidebar-menu` 把路由菜单聚成固定六组（组名、组内顺序见 `docs/WEB_UX_SPEC.md` §1.1），`menuContentRender` 注入 `defaultOpenKeys` 并按登录身份在 localStorage 记忆折叠状态；「库存盘点」角标取工作台待办聚合（>0 显示）；消息中心 `hideInMenu`，只从页头铃铛进 `/messages`。见 `docs/WEB_UX_SPEC.md` §1.2–1.3。
+
+### 6.1 加载态（2026-11-29 加载态批）
+
+- **路由切换**：Umi 约定文件 `src/loading.tsx` 是所有懒加载路由的 Suspense fallback；按 URL 选列表/详情/表单/工作台/登录页面骨架，保留 ProLayout 头部与侧栏，内容区 120ms 后出现骨架（`components/loading/route-skeleton.tsx`），`role=status` + `aria-busy` + 「正在加载页面」。骨架期 `.content-page` 让出内距，由骨架自带宽 24，避免双内距与横跳（`components/app-shell/style.css` 的 `:has([data-testid='page-loading'])`）。
+- **列表首载**：`BusinessListResults` 在 `isPending` 且无数据时渲染 `ListTable` 的 `skeleton` 模式（`components/BusinessList/table.tsx`）：复用真实列管线（`matchedSummary` 按 `productCodes` 过滤、ProTable `columnsState` 排序/固定列、`useColumnLayout` 宽度、选择/展开列），显示 6 行占位；骨架期 `columnsState.onChange`、表头 resize/sort 不落盘，指针交互禁用。`usePreferences` 暴露 `ready`（服务端列偏好应用到 store 后的下一提交置真），未就绪前只出 `role=status` 占位，避免列集合中途重排。
+- **刷新/筛选**：列表查询用 `keepPreviousData` 保留旧行，工具栏小 Spin 带 `role=status` 与 `aria-busy`，不闪骨架；排序/翻页语义不变（`docs/WEB_UX_SPEC.md` §4）。
+- **详情/表单**：`components/loading/page-data-skeleton.tsx` 分 `detail`/`form`/`plain` 形态，带 `role=status`/`aria-busy`，用于入库/出库详情与编辑、盘点查询态、`AuthGate`。
+- **图表**：`components/ui/chart-loading.tsx` 供看板 `AnalysisPlot` 的 Suspense fallback；工作台趋势用 `features/workbench/trend-panel.tsx` 的 `TrendPanel`/`TrendFallback` 保留卡片标题、280px 图表位与折叠「每日明细」占位，fallback 与加载后 section 同高（366px）。
+- 只用 antd `Skeleton`/`Spin` 与既有 token；未新增 UI 库，未改接口/库存。E2E 见 `tests/e2e/web-loading-route.spec.ts`、`web-list-states.spec.ts`。
 
 ## 7. PDA（Android）
 

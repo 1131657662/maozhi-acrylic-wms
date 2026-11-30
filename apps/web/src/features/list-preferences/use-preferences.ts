@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ExportKind } from '@wms/contracts';
 import { getPreferenceStore } from './store';
 import { useReadPreferences } from './use-read-preferences';
@@ -9,6 +9,11 @@ export function usePreferences(identity: string, kind: ExportKind) {
   const { columns } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const { data: preferences, isFetchedAfterMount: fetched, isError: failed } = useReadPreferences(identity, kind);
   const savePreferences = useSavePreferences(kind);
+  // Ready one commit after the read settles, so the store has already applied the saved columns.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    if (identity === 'anonymous' || fetched) setHydrated(true);
+  }, [identity, fetched]);
   useEffect(
     () => (identity === 'anonymous' ? undefined : store.connect(savePreferences)),
     [store, savePreferences, identity],
@@ -23,5 +28,7 @@ export function usePreferences(identity: string, kind: ExportKind) {
     resize: store.resize,
     change: store.change,
     reset: () => store.change({}, true),
+    /** True once the saved column layout has settled; skeletons must not render columns before it. */
+    ready: hydrated,
   };
 }

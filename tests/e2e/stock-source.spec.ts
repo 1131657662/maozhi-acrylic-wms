@@ -89,7 +89,7 @@ test('商品库存加载及错源重试：无资格 响应不显示、不残留�
   await openStock(page);
   const expected = await expectedErpStock(page);
   await expect(page.getByRole('status', { name: '正在查询列表', exact: true })).toBeVisible();
-  await expect(page.locator('.ant-skeleton')).toHaveCount(0);
+  await expect(page.getByTestId('list-skeleton')).toBeVisible();
   await expect(page.getByTestId('source-stock')).toHaveCount(0);
   release?.();
   await expect(page.getByText('数据异常，已记录')).toBeVisible();

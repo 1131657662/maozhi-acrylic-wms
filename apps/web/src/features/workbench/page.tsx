@@ -12,6 +12,7 @@ import { Evidence } from './evidence';
 import { Activity, Vehicles } from './activity';
 import { AfterPaint } from './after-paint';
 import { timeText } from './metric';
+import { TrendFallback } from './trend-panel';
 
 const Trend = lazy(() => import('./trend'));
 function Content({ data }: { data: Workbench }) {
@@ -21,7 +22,7 @@ function Content({ data }: { data: Workbench }) {
       <Kpis data={data} />
       <Todos block={data.pending} />
       <AfterPaint>
-        <Suspense fallback={null}>
+        <Suspense fallback={<TrendFallback block={data.trend14d} />}>
           <Trend block={data.trend14d} />
         </Suspense>
       </AfterPaint>

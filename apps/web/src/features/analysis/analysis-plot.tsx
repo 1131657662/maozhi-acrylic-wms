@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { componentSize } from '../../theme/design-tokens';
 import { AfterPaint } from '../workbench/after-paint';
 import { chartCopy } from '../reports/chart-copy';
+import { ChartLoading } from '../../components/ui/chart-loading';
 import { chartState, type AnalysisBlock } from './analysis-section';
 import type { ChartOption } from '../../components/ui/chart-runtime';
 
@@ -27,7 +28,7 @@ export function AnalysisPlot({
     height = state === 'ready' ? componentSize.reportChart : componentSize.compactEmpty;
   return (
     <AfterPaint>
-      <Suspense fallback={null}>
+      <Suspense fallback={<ChartLoading height={height} message={chartCopy.loading} />}>
         <Chart
           option={option}
           state={state}

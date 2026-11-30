@@ -1,16 +1,17 @@
 import type { Key, ReactNode } from 'react';
-import { ownerFilterCopy, type ExportKind } from '@wms/contracts';
-import { Alert, Button, Spin, Skeleton } from 'antd';
+import { ownerFilterCopy, type ExportKind, WEB_LIST_DEFAULT_PAGE_SIZE } from '@wms/contracts';
+import { Alert, Button } from 'antd';
 import { RequestError } from '../RequestError';
 import { clearOwnerFilter } from '../owner-filter/owner-state';
 import { ListResults } from './results';
+import { ListTable } from './table';
+import { listFeedback } from './list-feedback';
 import type { ListData } from './table';
 import type { ListColumnPreferences } from './use-list-columns';
 import type { ListState } from './use-list-state';
 import type { ListTableSummary } from './table-summary';
 import type { TableProps } from 'antd';
 import type { useListSelection } from './use-list-selection';
-import { listFeedback } from './list-feedback';
 import type { ListTableLabels } from './config';
 
 interface Props<Row extends { id: Key }> {
@@ -19,7 +20,6 @@ interface Props<Row extends { id: Key }> {
   exportInHeader?: boolean;
   resultCardTitle?: ReactNode;
   tableLabels?: ListTableLabels;
-  skeleton?: boolean;
   emptyText?: ReactNode;
   query: {
     data?: ListData<Row>;
@@ -54,13 +54,44 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
       );
     return <RequestError error={query.error} retry={query.refetch} />;
   }
-  if (query.isPending || !query.data)
+  if (query.isPending || !query.data) {
+    // Column preferences arrive after mount; render the table skeleton only once they settle,
+    // otherwise the header would visibly re-layout mid-skeleton (F1).
+    if (!props.columns.ready)
+      return (
+        <div data-testid="list-loading" role="status" aria-busy="true" aria-label={listFeedback.loading}>
+          <span className="wms-loading-visually-hidden">{listFeedback.loading}</span>
+          {props.tableLabels?.titleSuffix}
+        </div>
+      );
+    const empty: ListData<Row> = {
+      items: [],
+      total: 0,
+      page: Number(props.state.params.page) || 1,
+      pageSize: Number(props.state.params.pageSize) || WEB_LIST_DEFAULT_PAGE_SIZE,
+    };
     return (
-      <div role="status" aria-label={listFeedback.loading}>
+      <div data-testid="list-loading">
         {props.tableLabels?.titleSuffix}
-        {props.skeleton ? <Skeleton active /> : <Spin size="small" />}
+        <ListTable
+          name={props.name}
+          skeleton
+          data={empty}
+          state={props.state}
+          refreshing={false}
+          placeholder
+          reload={query.refetch}
+          selection={props.selection}
+          columnPrefs={props.columns}
+          exportInHeader={props.exportInHeader}
+          emptyText={props.emptyText}
+          rowHref={props.rowHref}
+          tableLabels={props.tableLabels}
+          expandable={props.expandable}
+        />
       </div>
     );
+  }
 
   return (
     <div data-testid="list-results" className="business-list-results">

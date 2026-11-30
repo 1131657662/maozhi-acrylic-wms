@@ -127,7 +127,9 @@ test('B1a 配置空态、可重试错误、无权限及加载态', async ({ page
     });
   });
   await page.goto('/system/document-numbering');
-  await expect(page.locator('.ant-skeleton')).toBeVisible();
+  // Route-level skeletons use antd Skeleton.Input (.ant-skeleton-element); wait for the page's own
+  // config skeleton (plain .ant-skeleton root) so this assertion targets the numbering page state.
+  await expect(page.locator('.ant-skeleton:not(.ant-skeleton-element)')).toBeVisible();
   state = 'error';
   release?.();
   await expect(page.getByRole('button', { name: /重\s*试/ })).toBeVisible();

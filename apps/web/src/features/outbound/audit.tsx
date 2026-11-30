@@ -51,7 +51,6 @@ export function Audit() {
           description: t.description,
           columns: auditColumns(setSelected),
           emptyText: <AuditEmpty />,
-          skeleton: true,
           exportInHeader: true,
           onExportOpen: () => setView('list'),
         }}

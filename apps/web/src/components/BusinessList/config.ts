@@ -15,7 +15,6 @@ export interface BusinessListConfig<Row> {
   emptyText?: ReactNode;
   exportInHeader?: boolean;
   onExportOpen?: () => void;
-  skeleton?: boolean;
   designShell?: boolean;
   designViewToolbar?: boolean;
   resultCardTitle?: ReactNode;

@@ -2,9 +2,10 @@ import { InboxOutlined } from '@ant-design/icons';
 import { PageContainer, ProForm } from '@ant-design/pro-components';
 import { Link, useLocation, useNavigate } from '@umijs/max';
 import type { CreateInbound, InboundReceipt } from '@wms/contracts';
-import { Form, Result, Skeleton, Tag, theme } from 'antd';
+import { Form, Result, Tag, theme } from 'antd';
 import type { CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
+import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import { useDocumentDraft } from '../../components/form-protection/use-document-draft';
@@ -69,7 +70,7 @@ export function InboundEditor() {
   const from = new URLSearchParams(useLocation().search).get('from');
   const query = useReceipt(from ?? '');
   if (from !== null && (query.isError || !from)) return <Result status="error" title={text.templateUnavailable} extra={<Link to="/inbound">{text.back}</Link>} />;
-  if (from && !query.data) return <Skeleton active />;
+  if (from && !query.data) return <PageDataSkeleton kind="form" />;
   return <ReceiptEntry key={from ?? 'new'} template={from ? query.data : undefined} />;
 }
 

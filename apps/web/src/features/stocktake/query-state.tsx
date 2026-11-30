@@ -1,6 +1,7 @@
-import { Alert, Button, Result, Skeleton } from 'antd';
+import { Alert, Button, Result } from 'antd';
 import type { ReactNode } from 'react';
 import { ApiError } from '../../api/client';
+import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 
 export function StocktakeQueryState({
   query,
@@ -21,6 +22,6 @@ export function StocktakeQueryState({
         action={<Button onClick={() => query.refetch()}>重试</Button>}
       />
     );
-  if (query.isPending) return <Skeleton active />;
+  if (query.isPending) return <PageDataSkeleton />;
   return <>{children}</>;
 }

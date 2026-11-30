@@ -1,6 +1,6 @@
 # 功能：工作台、报表、列表与导出
 
-> 代码事实摘要。最后核对：2026-11-28，`master` 提交 `f860510`（P1-2 货主过滤已合并；P1-2 代码 HEAD `5226d0d`）。
+> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `62faf3a`（Web 加载态批已 rebase 并 W1 通过：分支 `codex/loading-rebase-w1`、代码 HEAD `5c6fff4`，评审 pass、待合并）。
 > 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/P1_2_OWNER_FILTER_SPEC.md`。
 
 ## 1. 职责
@@ -62,6 +62,7 @@
 
 - 键：当前用户 + 列表类型；保存列顺序/宽度/显隐；空 `columns` 表示重置。
 - 服务端持久化，刷新/清缓存不丢。
+- 读取未就绪时 `usePreferences` 的 `ready=false`，列表首载骨架不渲染（避免列集合中途重排）；骨架期不写回列偏好（`components/BusinessList/table.tsx` 的 skeleton 模式）。
 
 ## 4. 数据流与表
 

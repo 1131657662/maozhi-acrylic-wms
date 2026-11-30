@@ -1,5 +1,18 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
+
+type HeaderSignature = { keys: (string | null)[]; widths: number[] };
+
+// Skeleton headers must be the same visible columns, order and widths as the loaded table (F1).
+async function headerSignature(page: Page, testId: string): Promise<HeaderSignature> {
+  return page.getByTestId(testId).evaluate((root) => {
+    const headers = [...root.querySelectorAll('thead th[data-column-key]')];
+    return {
+      keys: headers.map((header) => header.getAttribute('data-column-key')),
+      widths: headers.map((header) => Math.round(header.getBoundingClientRect().width)),
+    };
+  });
+}
 
 for (const [kind, path] of [
   ['inbound', '/inbound'],
@@ -48,7 +61,11 @@ for (const [kind, path] of [
     });
     await page.goto(path!);
     await expect(page.getByRole('status', { name: '正在查询列表', exact: true })).toBeVisible();
-    await expect(page.locator('.ant-skeleton')).toHaveCount(kind === 'audit' ? 1 : 0);
+    await expect(page.getByTestId('list-skeleton')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('[data-testid="list-skeleton"] .ant-table-thead th')).not.toHaveCount(0);
+    await expect(page.locator('[data-testid="list-skeleton"] .ant-table-tbody tr.ant-table-row')).toHaveCount(6);
+    await expect(page.getByTestId('list-results')).toHaveCount(0);
+    const skeletonHeader = await headerSignature(page, 'list-skeleton');
     mode = 'error';
     release();
     await expect(page.getByText('系统出错了，已记录')).toBeVisible();
@@ -56,6 +73,9 @@ for (const [kind, path] of [
     mode = 'success';
     await page.getByRole('button', { name: /重\s*试/ }).click();
     await expect(page.getByTestId('list-results')).toBeVisible();
+    const loadedHeader = await headerSignature(page, `${kind}-table-shell`);
+    expect(loadedHeader.keys).toEqual(skeletonHeader.keys);
+    expect(loadedHeader.widths).toEqual(skeletonHeader.widths);
     mode = 'empty';
     await page.reload();
     await expect(

@@ -10,6 +10,8 @@ export interface ListColumnPreferences<Row> {
   configured: ProColumns<Row>[];
   visible: string[];
   value: ColumnStates;
+  /** True once the saved column layout has settled; skeletons must not render columns before it. */
+  ready: boolean;
   read: () => ColumnStates;
   subscribe: (notify: () => void) => () => void;
   state: { value: Record<string, ColumnsState>; onChange: (next: Record<string, ColumnsState>) => void };
@@ -24,7 +26,7 @@ export function useListColumns<Row extends { id: React.Key }>(
   columns: ProColumns<Row>[],
   identity: string,
 ): ListColumnPreferences<Row> {
-  const { saved, read, subscribe, resize: saveWidth, change, reset } = usePreferences(identity, kind);
+  const { saved, read, subscribe, resize: saveWidth, change, reset, ready } = usePreferences(identity, kind);
   const all = useMemo(() => completeColumns(kind, columns), [kind, columns]);
   const value = useMemo(() => mergeColumns(kind, all, saved), [kind, all, saved]);
   const current = () => mergeColumns(kind, all, read());
@@ -88,6 +90,7 @@ export function useListColumns<Row extends { id: React.Key }>(
     configured,
     visible,
     value,
+    ready,
     read: current,
     subscribe,
     state: { value: tableState, onChange },

@@ -26,7 +26,7 @@
 .content-page {
   padding: var(--wms-space-24) var(--wms-page-gutter);
 }
-.content-page:has(.wms-page-shell, .ant-pro-page-container) {
+.content-page:has(.wms-page-shell, .ant-pro-page-container, [data-testid='page-loading']) {
   padding: 0;
 }
 .document-back-arrow {
