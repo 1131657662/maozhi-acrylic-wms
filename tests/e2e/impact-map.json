@@ -19,6 +19,7 @@
   "map": {
     "apps/web/src/features/master-data/custom-fields/": ["tests/e2e/custom-fields.spec.ts"],
     "apps/web/src/features/master-data/": [
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/custom-fields.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
@@ -34,6 +35,7 @@
       "tests/e2e/product-code-hidden.spec.ts"
     ],
     "apps/web/src/features/inbound/": [
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
@@ -50,6 +52,7 @@
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
     "apps/web/src/features/outbound/": [
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inventory-outbound.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
@@ -109,6 +112,7 @@
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
     "apps/web/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
     "apps/web/src/features/custom-fields/": [
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/custom-fields.spec.ts"
     ],
@@ -148,7 +152,7 @@
     "apps/web/src/features/maintenance/": ["tests/e2e/maintenance-restore.spec.ts", "tests/e2e/maintenance.spec.ts"],
     "apps/web/src/features/messages/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
     "apps/web/src/features/scan-workbench/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
-    "apps/web/src/features/web-exports/": ["tests/e2e/web-exports.spec.ts"],
+    "apps/web/src/features/web-exports/": ["tests/e2e/custom-field-search.spec.ts", "tests/e2e/web-exports.spec.ts"],
     "apps/web/src/features/web-lists/": [
       "tests/e2e/b6b-preferences.spec.ts",
       "tests/e2e/b6b-resizable-columns.spec.ts",
@@ -196,6 +200,7 @@
       "tests/e2e/b6b-step5.spec.ts",
       "tests/e2e/b6i4-resize-lifecycle.spec.ts",
       "tests/e2e/b6i4-resize-performance.spec.ts",
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/list-column-fixing.spec.ts",
       "tests/e2e/list-row-number.spec.ts",
       "tests/e2e/list-status-layout.spec.ts",
@@ -257,6 +262,7 @@
     ],
     "apps/api/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
     "apps/api/src/features/custom-fields/": [
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/custom-fields.spec.ts"
     ],

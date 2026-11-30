@@ -14,9 +14,16 @@ import { useMasterItem } from '../use-master-item';
 import { batchCopy } from './copy';
 import { BatchEditor } from './batch-editor';
 import { useBatches, useUpdateBatch } from './use-batches';
+import {
+  CustomFieldFilterDrawer,
+  customFieldFilterValues,
+  withCustomFieldFilters,
+  type CustomFieldFilterInput,
+  type CustomFieldFilterParams,
+} from '../../custom-fields/filters';
 
 const { RangePicker } = DatePicker;
-type BatchQuery = Partial<BatchListQuery>;
+type BatchQuery = Partial<BatchListQuery> & CustomFieldFilterParams;
 const STATUS_OPTIONS = [
   { value: 'all', label: t.statusAll },
   { value: 'active', label: t.active },
@@ -44,10 +51,11 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
   // productId 来自 URL（商品行「批次」入口）：切换商品时回到第一页。
   useEffect(() => setQuery((previous) => ({ ...previous, page: 1 })), [productId]);
   const patch = (next: BatchQuery) => setQuery((previous) => ({ ...previous, ...next, page: next.page ?? 1 }));
+  // P2-5：自定义字段筛选只改 `cf.*`，保留商品/货主/批号/日期/状态条件。
+  const applyCustomFilters = (next: CustomFieldFilterInput) =>
+    setQuery((previous) => ({ ...withCustomFieldFilters(previous, next), page: 1 }));
   const range: [Dayjs | null, Dayjs | null] | null =
-    query.productionFrom && query.productionTo
-      ? [dayjs(query.productionFrom), dayjs(query.productionTo)]
-      : null;
+    query.productionFrom && query.productionTo ? [dayjs(query.productionFrom), dayjs(query.productionTo)] : null;
   const columns: ProColumns<BatchItem>[] = [
     { title: t.owner, width: 130, render: (_, row) => row.ownerName ?? '—' },
     {
@@ -150,18 +158,18 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
             options={STATUS_OPTIONS}
             onChange={(status) => patch({ status: status as BatchListQuery['status'] })}
           />
+          <CustomFieldFilterDrawer
+            objectType="batch"
+            values={customFieldFilterValues(query)}
+            onChange={applyCustomFilters}
+          />
           {productId && (
             <Space size={4}>
               <Tag color="processing">
                 {batchCopy.filteredProduct}
                 {product.data ? [product.data.name, product.data.model].filter(Boolean).join(' · ') : '…'}
               </Tag>
-              <Button
-                type="link"
-                size="small"
-                aria-label={batchCopy.clearProductFilter}
-                onClick={onClearProduct}
-              >
+              <Button type="link" size="small" aria-label={batchCopy.clearProductFilter} onClick={onClearProduct}>
                 {batchCopy.clearFilter}
               </Button>
             </Space>

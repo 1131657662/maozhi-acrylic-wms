@@ -14,17 +14,25 @@ export function ExportScope({
   scope,
   setScope,
   schema,
+  extraFields = [],
 }: {
   context: ExportContext;
   scope: ExportRequest['scope'];
   setScope: (scope: ExportRequest['scope']) => void;
   schema: NonNullable<ExportRequest['schema']>;
+  /** P2-5：已勾选的自定义字段导出列（中文标签，内部键只用于请求）。 */
+  extraFields?: readonly { key: string; label: string }[];
 }) {
   const matchedLines = schema === 'matched_lines';
-  const fields =
+  const fields: readonly { label: string }[] =
     matchedLines && (context.kind === 'inbound' || context.kind === 'outbound')
       ? matchedLineFields(context.kind)
-      : context.columns.map((key) => listFields[context.kind].find((field) => field.key === key)!).filter(Boolean);
+      : [
+          ...context.columns
+            .map((key) => listFields[context.kind].find((field) => field.key === key))
+            .filter((field): field is NonNullable<typeof field> => Boolean(field)),
+          ...extraFields,
+        ];
   return (
     <>
       <Radio.Group

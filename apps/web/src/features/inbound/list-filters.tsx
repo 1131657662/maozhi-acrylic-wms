@@ -9,6 +9,8 @@ import { OwnerFormField } from '../../components/owner-filter/owner-field';
 import { filterText as copy } from '../../components/BusinessList/filter-text';
 import { StatusFilter } from '../../components/BusinessList/status-filter';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import { customFieldCopy } from '../custom-fields/copy';
+import { CustomFieldFilterFields } from '../custom-fields/filters';
 import { inboundListCopy as text, postingOptions } from './list-copy';
 
 function DrawerFields() {
@@ -36,6 +38,10 @@ function DrawerFields() {
       <FilterGroup group="other">
         <ProFormText name="deliveryNo" label={copy.fields.deliveryNo} placeholder={copy.deliveryPrefix} />
         <ProFormText name="createdBy" label={copy.inboundCreator} placeholder={copy.accountHint} />
+      </FilterGroup>
+      {/* P2-5：只列可搜索字段；回填中置灰显示进度，失败可重试。 */}
+      <FilterGroup title={customFieldCopy.filterGroup}>
+        <CustomFieldFilterFields objectType="inbound_header" />
       </FilterGroup>
     </>
   );

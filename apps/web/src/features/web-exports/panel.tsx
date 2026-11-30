@@ -2,8 +2,16 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { ExportScope } from './scope';
 import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
-import { Button, Drawer, Radio, Space } from 'antd';
-import { matchedLineFields, WEB_EXPORT_SELECTED_MAX, type ExportRequest, type ExportKind } from '@wms/contracts';
+import { Button, Checkbox, Drawer, Radio, Space, Typography } from 'antd';
+import {
+  matchedLineFields,
+  WEB_EXPORT_SELECTED_MAX,
+  type CustomFieldObjectType,
+  type ExportRequest,
+  type ExportKind,
+} from '@wms/contracts';
+import { customFieldCopy } from '../custom-fields/copy';
+import { useCustomFieldDefinitions } from '../custom-fields/queries';
 import { useExportSession } from './use-export-session';
 import { ExportJobView } from './job-view';
 
@@ -60,6 +68,17 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
     (context.kind === 'inbound' || context.kind === 'outbound') && Boolean(context.query.productCodes);
   const [schema, setSchema] = useState<NonNullable<ExportRequest['schema']>>('document_summary');
   const [format, setFormat] = useState<NonNullable<ExportRequest['format']>>('xlsx');
+  const [selectedCustom, setSelectedCustom] = useState<string[]>([]);
+  // P2-5：自定义字段列只用于入库/出库单据汇总导出；只列 active + exportable 的字段。
+  const objectType: CustomFieldObjectType | null =
+    context.kind === 'inbound' ? 'inbound_header' : context.kind === 'outbound' ? 'outbound_header' : null;
+  const definitions = useCustomFieldDefinitions(objectType ?? 'inbound_header', true, Boolean(objectType));
+  const exportableFields = (definitions.data?.items ?? []).filter((field) => field.exportable);
+  const chosenFields = exportableFields.filter((field) => selectedCustom.includes(field.fieldKey));
+  const extraFields =
+    schema === 'matched_lines'
+      ? []
+      : chosenFields.map((field) => ({ key: `custom:${field.fieldKey}`, label: field.label }));
   const session = useExportSession();
   const lock = useSubmitLock();
   const { data: job } = session;
@@ -71,7 +90,7 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
       columns:
         schema === 'matched_lines'
           ? matchedLineFields(context.kind as 'inbound' | 'outbound').map((field) => field.key)
-          : context.columns,
+          : [...context.columns, ...extraFields.map((field) => field.key)],
       viewToken: context.viewToken,
       selected: scope === 'selected' ? context.selected : [],
       scope,
@@ -87,7 +106,27 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
           附页“收发存对账”与屏幕的全部仓品日期区间一致，不受明细方向筛选影响；主表只合计所选方向及导出范围，期初、期末不跨月相加。
         </p>
       )}
-      <ExportScope context={context} scope={scope} setScope={setScope} schema={schema} />
+      <ExportScope context={context} scope={scope} setScope={setScope} schema={schema} extraFields={extraFields} />
+      {objectType && schema === 'document_summary' && (
+        <div data-testid="custom-export-fields">
+          <Space orientation="vertical" size={4}>
+            <Typography.Text strong>{customFieldCopy.exportGroup}</Typography.Text>
+            {exportableFields.length ? (
+              <>
+                <Typography.Text type="secondary">{customFieldCopy.exportHint}</Typography.Text>
+                <Checkbox.Group
+                  aria-label={customFieldCopy.exportGroup}
+                  value={selectedCustom}
+                  onChange={(values) => setSelectedCustom(values.map(String))}
+                  options={exportableFields.map((field) => ({ value: field.fieldKey, label: field.label }))}
+                />
+              </>
+            ) : (
+              <Typography.Text type="secondary">{customFieldCopy.exportNone}</Typography.Text>
+            )}
+          </Space>
+        </div>
+      )}
       {supportsMatchedLines && (
         <Radio.Group
           aria-label="导出数据结构"

@@ -24,8 +24,11 @@ export function filterValues(params: ListParams): Record<string, unknown> {
     'productMode',
   ];
   const fields = Object.fromEntries(names.map((name) => [name, params[name]]));
+  // P2-5：`cf.<fieldKey>=值` 也要回填到抽屉，刷新/重开不丢已选筛选。
+  const customFields = Object.fromEntries(Object.entries(params).filter(([key]) => key.startsWith('cf.')));
   return {
     ...fields,
+    ...customFields,
     // Owner multi-select binds to an array while the URL keeps one comma-separated value.
     owner: params.owner ? params.owner.split(',').filter(Boolean) : undefined,
     statusChoice: params.statusMissing
@@ -44,6 +47,7 @@ export function toParams(values: Record<string, unknown>): ListParams {
   const result: ListParams = {};
   for (const [key, value] of Object.entries(fields)) {
     if (typeof value === 'string' && value.trim() !== '') result[key] = value.trim();
+    else if (typeof value === 'number' || typeof value === 'boolean') result[key] = String(value);
     else if (Array.isArray(value)) {
       const joined = value
         .filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
