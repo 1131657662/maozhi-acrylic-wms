@@ -1,5 +1,16 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 多货主 P2-5 收口：038 自定义字段索引/回填、按值筛选与导出列（2026-12-01；已完成、未合并 master：分支 `codex/multi-owner-p2-5`，代码 HEAD `6e2d679`；t3 独立验证、t4 评审 pass、t6 修复 + t7 复核 pass、t5 收口）
+
+2026-12-01，P2-5（038 `custom_field_index` + `custom_field_index_jobs`、可搜索字段回填、入/出库与商品/批次/货主列表按 `cf.<fieldKey>` 筛选、导出 `custom:<fieldKey>` 列）在分支 `codex/multi-owner-p2-5`（起点 `master@bf8d016`）完成：提交 `b2a490b`（038/回填/筛选/导出 API）→ `f299942`（Web 筛选抽屉与导出列）→ `6e2d679`（文案白名单修复），收口提交仅 docs/.dsh。t3 独立验证（038 up/down/再迁移、验收 SQL 11 条完整性全 0、7 类对象历史回填 7/7 `succeeded`、API 42/42、库存/流水/单据指纹零变化）、t4 评审 **verdict=pass**、t6 修复 `web-ux-b-copy` 白名单 + t7 复核 **pass**（完整影响 E2E 主 387/387 + 目录 20/20，`retry=0`）；t5 L3 完整 `npm run test` **782/782**、完整 `npm run test:e2e` 主套件 **387** + 目录套件 **20**（exit 0、无 retry）。**未合并 master**（合并由用户授权后由队长执行）。验收见 [P2_5_ACCEPTANCE.md](P2_5_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「多货主 P2-5 实现批」。本批不改库存/流水/单据状态，索引是派生数据，未写样本库 `maozhi_dev_sample`，未做 P2-6 导入。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P2-5-1 | low（后续小修） | t4 观察①：`GET /master/custom-fields/index-status?onlySearchable=true` 仍返回 `active=0` 但 `searchable=1` 的字段；Web 筛选抽屉已按 `active` 过滤（t2 修复），筛选对 inactive 字段一律 422 `CUSTOM_FIELD_NOT_SEARCHABLE`，无数据泄漏或错筛 | **登记后续小修、本批不改代码**：把「可搜索」接口语义统一为 `active+searchable`（过滤或返回明确状态）；验收记录 §7.2-1 |
+| AF-P2-5-2 | low（窄竞态） | t4 观察②：停用字段与正在运行的 backfill 并发时，worker 可能在 `clearCustomFieldBackfill` 删除索引后，继续为该字段写入旧索引行（单用户、本地数据量小；筛选对 inactive/不可搜索 422，搜索与导出不可见） | **登记后续小修**：运行中禁停/禁改可搜索，或回填完成时按定义状态二次清理；`scripts/sql/verify-custom-field-index.sql` 的 `indexed_non_searchable` 会暴露；验收记录 §7.2-2 |
+| AF-P2-5-3 | info（跨批） | t4 观察③：数字字段校验用安全整数上限，而索引列 `value_number DECIMAL(20,6)`；极端大值可能出现校验通过但库层越界（当前 Web 输入与本地数据量不触发） | **归 P2-4 校验/列精度后续**：统一数字上限与列精度（收窄校验或加宽列）；不属 P2-5 搜索/索引语义；验收记录 §7.2-3 |
+| AF-P2-5-4 | info（已修复） | t2 影响 E2E 首跑 `inbound-list-b` 2 条失败：`index-status` 默认返回 `searchable=1` 的停用字段，筛选抽屉渲染后污染精确标签断言 | **已关闭（t2 `f299942`）**：筛选抽屉只列 `active` 字段；复跑 inbound/outbound/document-list-filters + 新增 spec **15/15**；t6/t7 完整影响 E2E `unexpected=0/flaky=0/retry=0`，未用 retries 刷绿 |
+
 ### 多货主 P2-4 收口：037 自定义字段值/动态字段（2026-11-30；已合并 master：merge `891cf36`；代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步；t4 评审 pass、t7 复核 pass；t5 收口、t8 合并后收尾）
 
 2026-11-30，P2-4（037 为 7 类对象表加 `custom_fields JSON NULL`、服务端按字段定义校验/存取、Web 动态字段区）在分支 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）完成：提交 `dc622a8`（037/契约/API/测试）→ `5f8e51f`（Web 动态字段）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`），用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）随分支，收尾 `793e936`（验收/台账/.dsh）；t4 评审 **verdict=pass**、t7 复核 **pass**。**已按用户授权以 `--no-ff` 合并 master：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步 `891cf36`；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。** 验收见 [P2_4_ACCEPTANCE.md](P2_4_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「多货主 P2-4 实现批」。本批不改库存/流水/单据状态，不建索引、不做搜索/回填/字段值导出，未写样本库 `maozhi_dev_sample`。

@@ -49,6 +49,7 @@
 - `owner` 过滤与报表同口径：缺省只查启用货主，显式编码可含停用货主，未知编码 422；出库另支持顶部快捷状态 `quickStatus`。行内返回 `ownerName`（货主名称当前值，缺失「历史未记录」）。
 - 合计覆盖**当前筛选的全部匹配行**，不是当前页。
 - 反查缓存 `reverse-summary-cache.ts`；状态中文映射集中在 contracts 的 `list-display.ts`。
+- 自定义字段筛选（P2-5，038；分支 `codex/multi-owner-p2-5` 已完成、未合并 master）：入/出库列表在 controller 先摘出 `cf.<fieldKey>=值`（`custom-fields/filter.ts`）再按原严格 schema 解析其余参数；字段必须 `active+searchable` 且回填成功，否则 422（`CUSTOM_FIELD_FILTER_UNKNOWN`/`NOT_SEARCHABLE`/`NOT_INDEXED`/`FILTER_INVALID`）；与既有条件同一 WHERE（`custom_field_index` 的 `EXISTS` 子查询），文本包含、下拉/数字/日期/布尔精确、重复取或；商品/货主/批次列表同规则（`master-data/read.ts`、`batches/read.ts`）。行级对象没有独立列表，不参与筛选。
 
 ### 3.5 导出（`web-exports/*`）
 
@@ -57,6 +58,7 @@
 3. 服务端按键集分批（每批约 1000 条）在快照内生成；失败/取消不暴露部分文件。
 4. 文件有有效期；服务重启后未完成任务标记失败，需重新生成（README 与 `files.ts` 恢复逻辑）。
 5. 下载校验归属、大小、SHA。
+6. 自定义字段导出列（P2-5，038；分支 `codex/multi-owner-p2-5` 已完成、未合并 master）：请求 `columns` 用 `custom:<fieldKey>`，服务端只接受 `active+exportable` 字段并换成中文 `label` 作表头（`features/custom-fields/export-columns.ts`）；值读对象表 `custom_fields`，数字按「值+单位」与 `decimal_places`、日期/布尔/下拉中文化、空值「—」；只对 `inbound`/`outbound` 的 `document_summary` 生效，命中行导出与其它列表带该列 422 `EXPORT_COLUMNS`；`rowToken`/`viewToken` 仍按列表原样行计算（导出注入值不参与选中校验）。
 
 ### 3.6 列偏好（`list-preferences/*`）
 

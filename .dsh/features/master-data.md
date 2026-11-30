@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `e9b1152`（P2-3 自定义字段定义、字段清单导出与审计修复**已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步）。P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
+> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `891cf36`（P2-4 自定义字段值**已合并**：merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步）；P2-5 自定义字段索引/回填/筛选/导出列**已完成、未合并 master**（分支 `codex/multi-owner-p2-5`，代码 HEAD `6e2d679`）。P2-3：036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
@@ -18,7 +18,8 @@
 | HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，由系统生成；**商品按「货主 + 品名 + 规格」建 SKU，`code` 是内部别名可省略**（034）；分类手工编码 |
 | HTTP | `POST /api/v1/master/products/import` | 商品导入（xlsx/csv 整表上传，`application/octet-stream`）：逐行校验并逐行提交，错误行返回中文原因；表头「商品分类/扎带颜色」与界面一致，兼容旧「分类/扣带颜色」，未识别列 422（不静默丢列） |
 | HTTP | `GET/POST /api/v1/master/batches`、`GET/PATCH /api/v1/master/batches/:id` | 批次主数据（035，P2-2）：列表筛选（owner/商品品名或规格/批号/生产日期区间/status）、建档、编辑、启停；无物理删除；货主与商品不可改；不写单据行 |
-| HTTP | `GET/POST /api/v1/master/custom-fields`、`GET/PATCH /api/v1/master/custom-fields/:id`、`GET /api/v1/master/custom-fields/export` | 自定义字段定义（036，P2-3）：7 类对象、字段键同对象唯一、数字单位/小数位、下拉选项、必填/可搜索/可导出/排序/启停；无 DELETE；字段键/类型/对象创建后不可改；不写字段值/索引；导出 CSV 与列表筛选一致、中文表头/标签、不含 UUID/字段键、文本列公式注入加 `'` |
+| HTTP | `GET/POST /api/v1/master/custom-fields`、`GET/PATCH /api/v1/master/custom-fields/:id`、`GET /api/v1/master/custom-fields/export` | 自定义字段定义（036，P2-3）：7 类对象、字段键同对象唯一、数字单位/小数位、下拉选项、必填/可搜索/可导出/排序/启停；无 DELETE；字段键/类型/对象创建后不可改；导出 CSV 与列表筛选一致、中文表头/标签、不含 UUID/字段键、文本列公式注入加 `'` |
+| HTTP | `GET /api/v1/master/custom-fields/index-status`、`POST /api/v1/master/custom-fields/{id}/backfill` | 可搜索字段与索引回填状态（038，P2-5）：`indexState`+`total/processed/error`；手动重试（正在回填 409、不可搜索 422） |
 | HTTP | `PATCH /api/v1/master/:catalog/:code` | 更新/启停；停用检查四类进行中引用 |
 | HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
 | HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
@@ -84,7 +85,7 @@
 - **CHECK**（7 项）：对象枚举、字段键正则 `^[a-z][a-z0-9_]{1,39}$`、数据类型枚举、数字 `decimal_places` 必须非空且 0–6、非数字单位/小数位为空、下拉 `options_json` 为非空数组且非下拉为空、四个布尔 0/1。字段定义是全局一套，不按货主拆分。
 - **服务**（`features/custom-fields/{read,service,router,export}.ts`）：列表筛选 `objectType`/`dataType`/`status`/`keyword`（标签或字段键），默认按对象类型固定序 + `sort_order` + `label` + `id`；建档校验同对象字段键唯一（422 `CUSTOM_FIELD_EXISTS`），数字默认小数位 0，下拉至少 1 项且拒绝空项/重复项；编辑只改标签/单位/小数位/必填/可搜索/可导出/选项/排序/启停，对象类型/字段键/数据类型创建后不可改（422 `CUSTOM_FIELD_OBJECT_IMMUTABLE`/`CUSTOM_FIELD_KEY_IMMUTABLE`/`CUSTOM_FIELD_TYPE_IMMUTABLE`）；非数字带单位/小数位 422 `CUSTOM_FIELD_NUMBER_META_ONLY`；无 DELETE，`active=false` 只停用，历史定义仍可读。审计动作 `custom-field.create`/`custom-field.update`，`target_kind='custom-field'`，投影含对象类型/字段键/数据类型/下拉/说明。`/export` 返回 UTF-8 BOM CSV（12 列中文表头，不含 UUID/字段键，空值「—」，文本列 `= + - @` 前缀加 `'` 防公式注入，数字列不处理）。
 - **契约**：`packages/contracts/src/custom-fields.ts` 回 `options: string[]`（内部 `options_json` 不出接口），非下拉为 `[]`；对象/类型中文标签常量 `customFieldObjectTypeLabels`/`customFieldDataTypeLabels`。
-- **不写字段值/索引**：本批不建 `custom_field_index`、不给对象表加 `custom_fields`、不做动态表单与可搜索回填；`searchable` 只保存标记（P2-4/P2-5）；`exportable` 只作为字段值导出勾选标记；定义的**字段清单**导出已在本批实现（CSV）。
+- **不写字段值/索引**：036 本批不建 `custom_field_index`、不给对象表加 `custom_fields`、不做动态表单与可搜索回填；`searchable` 只保存标记（该批只登记标记，P2-5/038 已实现索引/回填/筛选，见 §3.1f）；`exportable` 是字段值导出勾选标记（P2-5 已实现导出列）；定义的**字段清单**导出已在本批实现（CSV）。
 - **Web**：基础资料第 7 页签 `/master-data?tab=custom-fields`（`features/master-data/custom-fields/*`），列表 13 列、筛选 4 项、唯一主操作「新增字段」、工具栏「导出字段清单」（按当前筛选下载 CSV）、抽屉（身份只读、数字才显示单位/小数位、下拉才有选项）、行内启停与二次确认、空态；不新增侧栏/路由。页签 query：非默认页签写 `?tab=`，默认商品不写；离开商品页签清 `view/productId`。
 - **迁移回退**：`migrate.ts` 把 `custom_field_defs` 列入 `guardedTables`——有定义时 `down` 拒绝；空表只删本表。验收 SQL `scripts/sql/verify-custom-field-defs.sql`。
 
@@ -96,7 +97,17 @@
 - **写入入口**：入库建单（主表+明细行）、出库建计划/编辑（主表+明细行）、商品建/改、批次建/改、货主建/改都先按定义校验再落库；更新时未提交 `customFields` 不改列，提交时启用字段整体替换、停用字段历史值保留。入库没有编辑接口，确认流程不碰字段值。
 - **读取**：`inboundReceiptSchema`、`detailSchema`/`lineSchema`、`masterItemSchema`（商品/货主）、`batchItemSchema` 均返回 `customFields`（空为 `{}`）；`GET /api/v1/inbound` 列表也返回。**Web 入库列表行刻意不返回**（`webInboundRowSchema` `.omit({lines,corrections,customFields})`，保证列表 `rowTokens` 与选中导出重算同形；列表不展示字段值，P2-5 才做导出列）；详情/API 列表仍返回值，不视为丢值。
 - **Web**（`apps/web/src/features/custom-fields/*`）：`CustomFieldFormSection`（单据表单主表区，基本信息后、明细前）、`CustomFieldLineFields`（明细行内字段区，只有启用定义时才渲染整行单元格）、`CustomFieldForm`（抽屉与行内共用：文本/数字带单位与小数位/日期/下拉/布尔，必填带星号与中文错误）、`CustomFieldReadonlySection`/`CustomFieldLineValues`（详情按 `sort_order`，空值「—」，停用字段有历史值时标注「已停用」只读）、`CustomFieldHistory`（商品/批次/货主抽屉编辑态的停用历史值）。定义查询按对象类型 + 启停状态分键；新表单只取启用定义，停用定义不进表单。
-- **不做**：`custom_field_index`、可搜索筛选、回填、字段值导出（P2-5）。
+- **不做（仅限本批 037）**：037 本身不建索引、不做可搜索筛选/回填/字段值导出；这些在 P2-5（038，见 §3.1f）。
+
+### 3.1f 自定义字段索引、回填与按值筛选（迁移 038，P2-5；已完成、未合并 master：分支 `codex/multi-owner-p2-5`，代码 HEAD `6e2d679`）
+
+- **表**：`custom_field_index(object_type,object_id,field_key,value_text,value_number,value_date,value_bool,updated_at)`，主键 `(object_type,object_id,field_key)`，四类 `(object_type,field_key,value_*)` 查询索引，CHECK 保证一行只有一个值列；`object_id` = 对象表身份列（商品/批次/入出库行用 `id`，货主用 `code`）。`custom_field_index_jobs(id,object_type,field_key,status,total,processed,attempts,error,requested_by,created_at,started_at,finished_at,updated_at)`，`UNIQUE(object_type,field_key)` 一字段一行。两表都是派生数据，不参与库存/流水/单据状态；`migrate.ts` 的 `guardedTables` 守卫 down，空表可回退并再迁移。验收 SQL `scripts/sql/verify-custom-field-index.sql`。
+- **只索引 searchable**：索引写入只来自 `features/custom-fields/index-store.ts` 的 `searchableDefinitions`（`WHERE active=1 AND searchable=1`）与 `backfill.ts` worker，没有其它 `custom_field_index` 写路径；入库主表/明细、出库主表/明细、商品/货主（`master-data/service.ts` 的 `saveCustomFields`）、批次建改都在业务事务内 `syncCustomFieldIndex`（先删该对象旧行再按当前可搜索字段写）。
+- **回填**：创建/编辑把可搜索状态从无变有（含停用后重新启用）时 `enqueueCustomFieldBackfill` 排队并 `kickCustomFieldBackfill`；worker 一次一个任务，按对象表主键 keyset 分块（500 行/事务、`FOR UPDATE`）扫描 `custom_fields` 写索引，`total/processed` 只在任务行更新；失败写中文 `error` 并可重试；进程重启由 `server.ts` 的 `recoverInterruptedCustomFieldBackfills` 把 running 放回 queued（038 未应用的库跳过）。停用/取消可搜索时 `clearCustomFieldBackfill` 删该字段索引行与任务行；改名等无关编辑不动索引。
+- **API**：`GET /master/custom-fields/index-status?objectType=…` 返回可搜索字段+`indexState`（pending/queued/running/succeeded/failed）+`total/processed/error`；`POST /master/custom-fields/{id}/backfill` 手动重试（正在回填 409，字段不可搜索 422）。
+- **筛选**：入/出库（`/web/lists/inbound|outbound`）、商品/货主（`/master/products|owners`）、批次（`/master/batches`）接受 `cf.<fieldKey>=值`（重复键取或）；`features/custom-fields/filter.ts` 校验字段存在/启用/可搜索/回填成功，未知→422 `CUSTOM_FIELD_FILTER_UNKNOWN`、停用或不可搜索→`CUSTOM_FIELD_NOT_SEARCHABLE`、未回填/失败→`CUSTOM_FIELD_NOT_INDEXED`（带进度）、取值非法→`CUSTOM_FIELD_FILTER_INVALID`；匹配语义文本=包含，下拉/数字/日期/布尔=精确（布尔接受 true/false/1/0/是/否）；生成 `EXISTS` 子查询并参数绑定，与既有筛选同一 WHERE。行级对象（inbound_line/outbound_line）没有独立列表入口，不参与列表筛选。
+- **导出列**：导出请求 `columns` 用 `custom:<fieldKey>`（`features/custom-fields/export-columns.ts`），只接受 active+exportable；列标题取中文 `label`，值直接读对象表 `custom_fields`，数字按「值+单位」与 `decimal_places`、日期/布尔/下拉中文化，空值「—」；只支持 inbound/outbound 的 `document_summary`，命中行/其它列表带该列 422 `EXPORT_COLUMNS`；导出表头/预览/CSV/XLSX 不出现字段键或 UUID。
+- **Web**：入/出库高级筛选抽屉「自定义字段」分组（回填中/排队中置灰并显示进度、失败可就地重试）、商品/批次/货主页签工具条「自定义字段 n」抽屉、入/出库导出抽屉「自定义字段（可导出）」勾选区；参数只走 `cf.*`，不新增路由/侧栏（`apps/web/src/features/custom-fields/{filters.tsx,copy.ts,queries.ts}`、`apps/web/src/components/BusinessList/*`、`features/{inbound,outbound}/list-filters.tsx`、`features/master-data/{catalog-table,product-table,batches/batch-table}.tsx`、`features/web-exports/{panel,scope}.tsx`）。
 
 ### 3.1a 货主底座（迁移 032）
 
@@ -140,7 +151,9 @@
 | `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
 | `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属 P3-3 单据行/桶层） |
 | `custom_field_defs` | 自定义字段定义（036，P2-3） | 7 类对象 + 5 类数据类型；`UNIQUE(object_type,field_key)`；`unit`/`decimal_places` 仅数字；下拉 `options_json` 非空数组；停用不删除；不含字段值/索引 |
-| 7 类对象表的 `custom_fields` 列 | 自定义字段值（037，P2-4） | JSON 对象 `{fieldKey: value}`，默认 NULL、读回 `{}`；仅存值，不建索引、不回填、不参与库存（P2-5 才做索引/搜索/导出值） |
+| 7 类对象表的 `custom_fields` 列 | 自定义字段值（037，P2-4） | JSON 对象 `{fieldKey: value}`，默认 NULL、读回 `{}`；业务写入同事务同步 038 索引，不参与库存 |
+| `custom_field_index` | 可搜索字段值索引（038，P2-5） | 主键 `(object_type,object_id,field_key)`；`value_text/number/date/bool` 四选一（CHECK）；只存 `active+searchable` 字段；派生数据，down 由 `guardedTables` 守卫 |
+| `custom_field_index_jobs` | 索引回填任务（038，P2-5） | 一字段一行（`UNIQUE(object_type,field_key)`）；`queued/running/succeeded/failed`、`total/processed/attempts/error`；重试复用同一行 |
 | `master_product_categories` | 商品分类 | 编码手工 |
 | `master_warehouses` / `master_customers` / `master_owners` | 仓库/客户/货主 | 系统编码、`legacy_code`、启停；货主另有 `is_default` 与默认属性 |
 | `master_vehicles` | 车辆 | 归一化车牌唯一、`use_count` |
@@ -170,6 +183,7 @@
 9. 批次身份 = 货主 + 商品 + 批号；货主必须等于商品货主（服务端 422 + 035 复合外键兜底）；批次只停用不删除，停用后 `status=active` 不再返回、历史仍可读；等级不存批次表、不写单据行（035/P2-2）。
 10. 自定义字段定义是全局一套，不按货主拆分；`(object_type,field_key)` 唯一且字段键/数据类型/对象创建后不可改；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存/数量/校验；停用不删除，历史定义仍可读（036/P2-3）。
 11. 自定义字段值只校验并写入对象表的 `custom_fields` JSON 列；未知/停用字段键拒绝新提交，停用字段的旧值在更新时原样保留；字段值不参与库存、流水、状态与数量计算（037/P2-4）。
+12. 自定义字段索引只服务「按值筛选」：`custom_field_index` 只存 `active+searchable` 字段值、无库存语义；筛选只接受已回填成功的字段（未回填/失败 422 带进度），文本=包含、下拉/数字/日期/布尔=精确；导出列只取 `exportable` 字段且标题为中文标签，不含内部字段键/UUID（038/P2-5）。
 
 ## 7. 已知缺口 / 待确认
 
@@ -180,4 +194,4 @@
 - `master_products.model` 列仍可空（002 首次导入的历史行没有规格，空值不参与唯一键）；新商品由 API/界面强制必填，收紧该列需另立迁移（`AUDIT_FINDINGS` AF-P2-1-13）。
 - 商品编码展示规则有 3 份同构实现（`@wms/contracts` TS、`apps/miniapp/utils/product-code.js`、`apps/pda/.../ui/ProductLabel.kt`），改动任一处需同步三处（AF-P2-1-11）。
 - 报表/库存筛选中以「商品编码」为条件的输入框仍按用户输入回显（用户无法输入 UUID，风险低），彻底隐藏归 P2-6（AF-P2-1-12）。
-- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4，已合并 master：merge `891cf36`），Web 动态表单与详情展示随 P2-4 实现；`custom_field_index`、可搜索筛选、回填与字段值导出仍属 P2-5。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
+- 自定义字段已完成**定义、字段清单导出、字段值落库与按定义校验**（036/P2-3、037/P2-4，已合并 master：merge `891cf36`）、以及**索引/回填/按值筛选/字段值导出列**（038/P2-5，分支 `codex/multi-owner-p2-5` 已完成、未合并）；行级对象（入库明细/出库明细）没有独立列表入口，不提供列表筛选（P2 不新增行级列表）。CSV 文本列已做公式注入前缀保护；审计 before≠after 去重仅限 custom-field。
