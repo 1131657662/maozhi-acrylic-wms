@@ -1,7 +1,7 @@
 # 基础多用户 041：角色 + 账号管理（规格）
 
 > 状态：**进行中**。分支 `codex/multi-user-basic`（起点 `master@88451d9`），迁移号 **041**（040 已用于 P3-0d）。
-> 本批分四段：t1 角色列/账号管理 API/登录角色（本文 §3–§7 由 t1 落地）；t2 业务写入的角色守卫（§2 目标矩阵）；t3 Web 账号管理与角色可见性；t5 收口（验收/台账/L3/`.dsh`）。
+> 本批分四段：t1 角色列/账号管理 API/登录角色（§3–§7，已完成）；t2 业务写入的角色守卫（§2/§2.1，已完成）；t3 Web 账号管理与角色可见性；t5 收口（验收/台账/L3/`.dsh`）。
 > 产品口径来自 2026-12-01 用户确认的团队目标：保留基础多用户，只区分**管理员（admin）**与**仓管员（operator）**，不做多租户、复杂 RBAC、组织权限、审批流。
 
 ## 1. 本批理解
@@ -19,14 +19,50 @@
 | 建单（入库登记、出库计划）、改计划 | 允许 | 允许 | t2 守卫 |
 | 扫码/清点、PDA/小程序作业回传 | 允许 | 允许 | t2 守卫 |
 | 确认入库、确认出库/发货、完成发货 | 允许 | 允许 | t2 守卫 |
-| 盘点（建单、录入、提交/入账） | 允许 | 允许 | t2 守卫 |
-| 撤销/作废/短关、数量更正、更正业务日期 | 允许 | **禁止** | t2 守卫 |
-| 主数据建/改/停用、批次、自定义字段配置 | 允许 | **禁止** | t2 守卫 |
-| 关账/重开、条码目录发布/放弃、备份/恢复、通知清理 | 允许 | **禁止** | t2 守卫 |
+| 盘点（建单、录入、揭示、入账/作废） | 允许 | 允许 | t2 守卫 |
+| 撤销/作废/短关、数量更正、更正业务日期（含未入账改日期） | 允许 | **禁止** | t2 守卫 |
+| 库存手工调整 | 允许 | **禁止** | t2 守卫 |
+| 主数据建/改/停用、商品导入、批次、联系人、车辆、自定义字段配置与索引回填 | 允许 | **禁止** | t2 守卫 |
+| 关账/重开、条码目录发布/放弃/重建、备份/恢复/保留/维护查看 | 允许 | **禁止** | t2 守卫 |
+| 单据编号配置（写） | 允许 | **禁止** | t2 守卫 |
 | 账号管理（列表/创建/停用/启用/重置密码/改角色） | 允许 | **禁止** | **t1 落地** |
 
 - 角色只有两个值：`admin`、`operator`；没有第三种、也没有自定义角色。
 - t2 统一按 `requireRole('admin')` 守卫上表「禁止」的行；本批不做按动作细分的权限表，也不做「仓管员只能看自己单据」之类的数据范围。
+- 渠道（`web`/`pda`/`miniapp`）只决定客户端能力，**不改变角色**：同一账号在三端角色相同，角色守卫只加在 Web 写路由上；PDA 扫码回传与小程序只读不受角色影响。
+
+### 2.1 路由级守卫清单（t2 逐路由核对）
+
+**admin-only（operator 调用返回 403 `ROLE_NOT_ALLOWED`，零写入）**
+
+| 动作 | 路由 |
+|---|---|
+| 撤销/作废/批量撤销 | `POST /web/lifecycle/batch-reverse`、`POST /inbound/:id/reverse`、`POST /outbound/:id/reverse`、`POST /inbound/:id/void`、`POST /outbound/:id/void` |
+| 短关 | `POST /outbound/:id/short-close` |
+| 数量更正 / 更正业务日期 | `POST /:kind/:id/corrections`、`PATCH /:kind/:id/business-date`、`POST /:kind/:id/date-corrections` |
+| 库存手工调整 | `POST /stock/adjustments` |
+| 主数据写 | `POST /master/products/import`、`POST /master/:catalog`、`PATCH /master/:catalog/:code`、`POST/PATCH/DELETE /master/contacts*`、`PUT /master/contacts/:id/default`、`POST/PATCH /master/vehicles*`、`POST/PATCH /master/batches*`、`POST/PATCH /master/custom-fields*`、`POST /master/custom-fields/:id/backfill` |
+| 关账/重开 | `POST /accounting-periods/:period/close`、`POST /accounting-periods/:period/reopen` |
+| 单据编号配置 | `PUT /document-numbering/:kind`（`GET` 只读保留） |
+| 条码目录发布/放弃/重建 | `POST /catalog/versions/:id/publish`、`POST /catalog/versions/:id/abandon`、`POST /catalog/versions/:id/rebuild` |
+| 备份/恢复/保留与维护查看 | `/maintenance/*` 全部路由（含 `GET /maintenance/jobs|artifacts|health|restores/:id`、下载） |
+| 账号管理 | `/accounts/*` 全部路由（t1） |
+| 打印配置 | **本批无该路由**（`docs/PRINT_SPEC.md` 定义、B9 未实现）；将来落地时必须 admin-only |
+
+**operator 允许（保留仓管作业）**
+
+| 动作 | 路由 |
+|---|---|
+| 建单/改计划 | `POST /inbound`、`POST /outbound`、`PATCH /outbound/:id`、`POST /outbound/:id/scan-reopen` |
+| 扫码/清点 | `POST /outbound/:id/scan-records`（含 batch）、`DELETE /outbound/:id/scan-records/:recordId`、`POST /scan/plans/:id/facts|submit`（PDA）、`/scan/handoffs*`、`/catalog/handoffs*` |
+| 确认入库/发货 | `POST /inbound/:id/confirm`、`POST /outbound/:id/{shipments,confirm,complete}` |
+| 盘点 | `/stocktakes*`、`/stocktake/:id/reveal`、`/stocktakes/:id/discoveries*` |
+| 查询/导出/汇总 | 所有 `GET` 读接口、`POST /web/exports`、`POST /web/exports/:id/cancel`、`POST /stock/peek`、`POST /outbound/:id/scan-candidates/check` |
+| 条码目录上传（只建候选） | `POST /catalog/uploads`（发布仍需 admin） |
+| 消息/个人设置 | `/messages*`（读、全部已读、单条已读）、`/me/*`、`PUT /me/list-preferences/:kind` |
+
+- 审计：被 403 的请求按 `operation_attempts` 记录 `actor`（真实登录账号）、`action`（路由映射）与 `ROLE_NOT_ALLOWED`，不改写为匿名；成功动作的 `operation_log.actor` 仍取会话账号，不因角色变化。
+- 读取类接口不区分角色（仓管员可查库存/单据/报表/审计只读）；页面级隐藏由 t3 负责，API 以 403 为准。
 
 ## 3. 迁移 041（t1）
 
@@ -114,8 +150,15 @@ UPDATE owner SET role='admin';
 - 登录：停用账号密码正确 403、密码错误 401；现有 `owner` 登录 200 且 `role=admin`；PDA/小程序登录响应与 `/auth/me` 的 `role` 可读。
 - 审计：六类 `account.*` 记录齐全、actor 正确、before/after 不含密码与哈希。
 
+### 8.1 t2 路由守卫测试
+
+- 反向：`account-role-matrix.test.ts` 对 34 条 admin-only 写路由逐条断言 403 `ROLE_NOT_ALLOWED`，并校验 403 失败尝试的 `actor`/`action`/`target_kind`/`error_code` 正确、仓管员无成功写审计。
+- 正向：仓管员可入库登记、出库计划、盘点建单、PDA 扫码回传与结束扫码、Web 确认发货；成功动作审计 actor=仓管员；同一账号在 web/pda/miniapp 的 `role` 一致，admin 在三端仍为 admin。
+- 不过度拦截：管理员对同一批 admin-only 路由不是 403（走到参数校验/正常处理），可读 `/maintenance/*` 与 `/accounts`。
+- 迁移计数：041 成为最新迁移后，4 个按「最新迁移」逐次 down 的测试各补 1 次 down（041），不删断言、不放宽校验。
+
 ## 9. 边界与后续
 
-- 本批 **不改** 库存/单据/扫码/盘点链路，权限守卫统一由 t2 补；t1 只保证账号管理接口本身是 admin-only。
-- 迁移应用到开发样本库、预览库与 PDA/小程序端侧改动不在 t1；不写 `maozhi_dev_sample`。
-- 角色中文名只允许「管理员」「仓管员」，界面零 `admin/operator` 原值。
+- 本批 **不改** 库存/单据/扫码/盘点业务算法；t2 只加路由级角色守卫，不改命令与库存链路。
+- 迁移应用到开发样本库、预览库与 PDA/小程序端侧改动不在本批；不写 `maozhi_dev_sample`。
+- 角色中文名只允许「管理员」「仓管员」，界面零 `admin/operator` 原值；页面级隐藏由 t3 负责，API 以 403 为准。

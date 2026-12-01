@@ -1320,7 +1320,10 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 | MU-7 | **停用/重置即撤销会话**：停用删除该账号全部 `sessions`；重置密码改哈希 + `auth_epoch+1` + 删除全部会话；`authenticate` 额外要求 `disabled_at IS NULL`。 | `auth/session.ts`、命令 |
 | MU-8 | **登录口径**：密码正确且账号停用才 403 `ACCOUNT_DISABLED`；密码错误仍 401，避免探测账号存在；现有账号登录与权限不变。 | `auth/login.ts` |
 | MU-9 | **审计**：`account.read/create/disable/enable/password-reset/role`（kind=`account`，target=username），before/after 只含用户名、角色、启用状态、会话撤销标记，**绝不写密码/哈希/令牌**；失败尝试按 `/accounts` 路由规则记录。 | `audit-registry.ts`、`audit/route-target.ts`、`audit/changes.ts`、命令 |
-| MU-10 | **能力矩阵**：仓管员保留建单/扫码/清点/确认入库发货/盘点与全部查询；禁止撤销/作废/短关、数量更正、更正业务日期、主数据/批次/字段配置、关账重开、目录发布/放弃、备份恢复、账号管理。守卫由 t2 按 `requireRole('admin')` 逐路由落地，不做数据范围权限。 | `MULTI_USER_SPEC.md` §2、t2 |
+| MU-10 | **能力矩阵**：仓管员保留建单/扫码/清点/确认入库发货/盘点与全部查询；禁止撤销/作废/短关、数量更正、更正业务日期、主数据/批次/字段配置、关账重开、目录发布/放弃/重建、备份恢复/维护查看、单据编号配置、账号管理。按 `requireRole('admin')` 逐路由落地，不做数据范围权限。 | `MULTI_USER_SPEC.md` §2/§2.1、t2 |
 | MU-11 | **不做**：多租户/数据隔离、组织架构、自定义角色、权限点配置、审批流、找回密码/邮箱验证、OAuth/SSO、账号删除、按仓/货主的数据权限。 | — |
+| MU-12 | **t2 路由级守卫**：admin-only = 撤销/作废/批量撤销（`document-lifecycle`）、短关（`/outbound/:id/short-close`）、数量更正/未入账改日期/已入账日期更正（`corrections`、`date-corrections`）、库存手工调整（`/stock/adjustments`）、主数据写与商品导入/联系人/车辆/批次/自定义字段及回填（`master-data`、`batches`、`custom-fields`）、关账/重开（`accounting-periods` 写）、单据编号写（`PUT /document-numbering/:kind`）、目录发布/放弃/重建（`catalog`）、全部 `/maintenance/*`（含只读）、`/accounts/*`。未授权统一 403 `ROLE_NOT_ALLOWED`（中文「该账号没有此操作权限，请联系管理员」），校验前拒绝、零写入。 | `routes.ts`、各 feature router、`middleware/http.ts` |
+| MU-13 | **t2 保留给 operator**：建单/改计划（含重新扫码）、Web 清点与扫码记录撤销、PDA 扫码回传/交接、确认入库与发货/完成发货、盘点全流程（含揭示/入账/作废/盘盈发现）、库存 peek/候选校验、查询与导出、消息与个人设置、条码目录上传（只建候选，不发布）。渠道只改变客户端能力、不改变角色。 | 各 feature router |
+| MU-14 | **t2 审计与测试**：403 失败尝试按路由映射写入 `operation_attempts`（actor=真实账号、code=`ROLE_NOT_ALLOWED`），成功动作 `operation_log.actor` 仍取会话账号；新增 `account-role-matrix.test.ts` 覆盖 34 条 admin-only 反向、operator 正向作业、渠道角色一致与管理员不被误拦；041 成为最新迁移后同步修正 4 个按「最新迁移」计数的迁移测试（custom-fields/index/values、inventory-effective-date），仅补 1 次 down，不改断言口径。 | `apps/api/tests/account-role-matrix.test.ts`、迁移测试 |
 
 规则：①本条只登记基础多用户口径与 t1 实现，不改库存/单据/扫码/盘点业务链路；②角色中文只允许「管理员」「仓管员」，界面与文案不得直接显示 `admin/operator`；③`货主` 仍是业务维度，不是登录/隔离主体；④后续调整角色集合或权限口径须另开分支并重新登记；⑤t1 不写开发样本库、不合并 master。

@@ -6,7 +6,7 @@ import { inboundController } from './features/inbound/controller.ts';
 import { masterRouter } from './features/master-data/router.ts';
 import { outboundPlanController } from './features/outbound/plan-controller.ts';
 import { stockRows, auditRows } from './features/outbound/read-models.ts';
-import { ok, requireAuth, requireChannel } from './middleware/http.ts';
+import { ok, requireAuth, requireChannel, requireRole } from './middleware/http.ts';
 import { journalQuerySchema } from '@wms/contracts';
 import { numberingController } from './features/document-numbering/controller.ts';
 import { journalRows } from './features/stock/journal.ts';
@@ -39,6 +39,9 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   const scan = scanController(db);
   const numbering = numberingController(db);
   const stockSource = stockSourceController(db);
+  // 基础多用户（041）：写操作的角色守卫由各路由按 MULTI_USER_SPEC §2 矩阵挂载；
+  // 仓管员保留建单/扫码/清点/确认入库发货/盘点，纠正与配置类动作限管理员。
+  const admin = requireRole('admin');
   router.use(requireAuth(db));
   router.use(dashboardRouter(db, origins));
   router.use(analysisRouter(db, origins));
@@ -62,10 +65,10 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(catalogRouter(db, origins, catalogPublishEnabled));
   router.use(handoffRouter(db, origins));
   router.get('/stock/by-source', requireChannel('web', origins), stockSource.stock);
-  router.post('/stock/adjustments', requireChannel('web', origins), stockAdjustmentController(db));
+  router.post('/stock/adjustments', requireChannel('web', origins), admin, stockAdjustmentController(db));
   router.get('/stock/by-source/journal', requireChannel('web', origins), stockSource.journal);
   router.get('/document-numbering', requireChannel('web', origins), numbering.list);
-  router.put('/document-numbering/:kind', requireChannel('web', origins), numbering.update);
+  router.put('/document-numbering/:kind', requireChannel('web', origins), admin, numbering.update);
   router.get('/stock/journal', requireChannel('web', origins), async (req, res) =>
     ok(res, await journalRows(db, journalQuerySchema.parse(req.query).limit)),
   );

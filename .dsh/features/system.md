@@ -1,6 +1,6 @@
 # 功能：系统（认证、日志、编号、日期、消息、维护）
 
-> 代码事实摘要。最后核对：2026-12-01，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色 + 账号管理 API）已实现、待评审与合并；master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
+> 代码事实摘要。最后核对：2026-12-01，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色、账号管理 API、t2 路由级角色守卫）已实现、待评审与合并；master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
 > 权威规格：`docs/MULTI_USER_SPEC.md`（041）、`docs/OPS_PAGES_SPEC.md`、`docs/AUDIT_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/CUTOVER_PLAN.md`。
 
 ## 1. 职责
@@ -27,7 +27,9 @@
 - Web Cookie：`wms_session`，`httpOnly`、`sameSite=strict`、`secure=req.secure`、`path=/api`、`maxAge=8h`（`auth/router.ts:24-30`）。
 - 渠道：`web`、`pda`、`miniapp`；PDA/小程序返回 token 正文，Web 用 Cookie。
 - 旧长密码登录后提示修改（`passwordChangeRecommended`），不阻断登录。
-- **041 角色**：`owner.role ∈ {admin,operator}`（存量回填 admin）、`owner.disabled_at`（空=启用）。`sessionSchema` 带 `role`，`/auth/me` 与登录响应（含 PDA/小程序）都返回角色；`requireRole('admin')` 守卫账号管理，后续业务写入口由同批 t2 复用。
+- **041 角色**：`owner.role ∈ {admin,operator}`（存量回填 admin）、`owner.disabled_at`（空=启用）。`sessionSchema` 带 `role`，`/auth/me` 与登录响应（含 PDA/小程序）都返回角色；`requireRole('admin')` 同时守卫账号管理与业务写入口（t2），未授权 403 `ROLE_NOT_ALLOWED`、校验前拒绝且零写入。
+- **041 t2 路由级守卫**：admin-only = 撤销/作废/批量撤销、短关、数量更正/未入账改日期/已入账日期更正、库存手工调整、主数据写与商品导入/联系人/车辆/批次/自定义字段及回填、关账/重开、单据编号写、目录发布/放弃/重建、全部 `/maintenance/*`（含只读）；operator 保留建单/改计划/重新扫码、Web 清点与扫码记录撤销、PDA 扫码回传/交接、确认入库与发货/完成发货、盘点全流程、查询导出、消息与个人设置、目录上传（只建候选）。渠道只改变客户端能力、不改变角色（`docs/MULTI_USER_SPEC.md` §2.1）。
+- 403 失败尝试按路由映射落 `operation_attempts`（actor=真实账号、code=`ROLE_NOT_ALLOWED`）；成功动作审计仍取会话账号。
 - **账号管理规则**：用户名唯一（2–32 位，字母数字开头）；创建默认 operator；不能停用自己（409 `ACCOUNT_SELF_DISABLE`）；不能停用/降级最后一个启用 admin（409 `ACCOUNT_LAST_ADMIN`，事务内按用户名升序锁 owner 全表后判断）；停用与重置密码都删除该账号全部会话（改密另 `auth_epoch+1`）；账号写操作审计 `account.*`，绝不记录密码/哈希/令牌。
 - **停用登录**：密码正确且账号已停用返回 403 `ACCOUNT_DISABLED`；密码错误仍 401（不泄露账号是否存在）；`authenticate` 额外要求 `disabled_at IS NULL`。
 
@@ -148,7 +150,7 @@
 
 ## 5. 关键不变量与易错点
 
-1. 基础多用户（041）：只有 admin/operator 两种角色；账号管理仅 admin，业务写入口的角色矩阵由同批 t2 落地；不做多租户、组织权限、权限点配置或审批。渠道只用于区分客户端能力。
+1. 基础多用户（041）：只有 admin/operator 两种角色；账号管理与纠正/配置类写操作仅 admin，建单/扫码/清点/确认/盘点对 operator 开放（t2 已落地），不做多租户、组织权限、权限点配置或审批。渠道只用于区分客户端能力、不改变角色。
 2. 审计不可省略：每个业务命令必须在事务内写 `operation_log`，失败请求也要有尝试记录。
 3. 原始值与追踪号只在登录态审计详情折叠区展示；业务列表与其他详情区不得出现。
 4. 编号创建后不可改；容量用尽明确报错；冲突包含软删记录。

@@ -10,7 +10,7 @@ import {
   sessionSchema,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { actorFrom, ok, requireChannel } from '../../middleware/http.ts';
+import { actorFrom, ok, requireChannel, requireRole } from '../../middleware/http.ts';
 import { AppError } from '../../shared/errors.ts';
 import { queryVersionDiff } from './diff-query.ts';
 import { exportCatalog } from './export.ts';
@@ -96,7 +96,7 @@ export function catalogRouter(db: Database, origins: string[], enabled: boolean)
       }),
     );
   });
-  router.post('/catalog/versions/:versionId/publish', web, async (req, res) =>
+  router.post('/catalog/versions/:versionId/publish', web, requireRole('admin'), async (req, res) =>
     ok(
       res,
       await publishCatalog(db, {
