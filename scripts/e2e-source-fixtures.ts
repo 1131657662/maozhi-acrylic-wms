@@ -16,8 +16,8 @@ export async function seedSourceEvidence(db: Database): Promise<void> {
     VALUES('DEMO-WH',?,'SRC-MISSING',2,'0.6100')`, [owner]);
   await db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
     VALUES('DEMO-WH',?,'SRC-ERP-A',999,'299.7000',1)`, [owner]);
-  await db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_del_flag)
-    VALUES('DEMO-WH',?,'SRC-ERP-A',999,'299.7000',UTC_TIMESTAMP(3),1)`, [owner]);
+  await db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_del_flag,effective_date,effective_date_source)
+    VALUES('DEMO-WH',?,'SRC-ERP-A',999,'299.7000',UTC_TIMESTAMP(3),1,DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR),'created_at')`, [owner]);
   await addV1Fixture(db, { barcode: 'SRC-CATALOG-ONLY', product: 'SRC-SPEC-A', tonnes: '0.3895' });
 }
 interface ProductStock {
@@ -38,8 +38,8 @@ async function addProductStock(db: Database, owner: string, row: ProductStock): 
     [owner, row.code, row.packages, row.tonnes],
   );
   await db.run(
-    `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type)
-    VALUES('DEMO-WH',?,?,1,'0.3000',UTC_TIMESTAMP(3),'source_fixture')`,
+    `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+    VALUES('DEMO-WH',?,?,1,'0.3000',UTC_TIMESTAMP(3),'source_fixture',DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR),'created_at')`,
     [owner, row.code],
   );
 }

@@ -35,11 +35,11 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
           eventTime = opening ? openingAt : createdAt;
         operationValues.push('(?,?,?,?,?,?)');
         operations.push(id, 'inbound.confirm', `B3C-PERF-${index + 1}`, 'B3c 性能夹具', 'owner', eventTime);
-        journalValues.push('(?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        journalValues.push('(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         journals.push(
           warehouse, owner, product, 1, '0.1000', eventTime, id,
           eventNo, eventNo + 1, (beforeGrams / 1_000_000).toFixed(4), (afterGrams / 1_000_000).toFixed(4),
-          null, null,
+          null, null, opening ? previousDay(day) : day, 'business_date',
         );
       }
       await tx.run(
@@ -48,7 +48,8 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
       );
       await tx.run(
         `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,operation_id,
-          packages_before,packages_after,tonnes_before,tonnes_after,source_id,source_business_type) VALUES ${journalValues.join(',')}`,
+          packages_before,packages_after,tonnes_before,tonnes_after,source_id,source_business_type,effective_date,effective_date_source)
+          VALUES ${journalValues.join(',')}`,
         journals,
       );
     }

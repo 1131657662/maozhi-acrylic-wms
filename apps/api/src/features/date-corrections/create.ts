@@ -11,6 +11,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
+import { syncDocumentEffectiveDate } from '../inventory/effective-date.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
 import { dateCorrectionDocument, readDateCorrections } from './read.ts';
@@ -62,6 +63,8 @@ async function correct(db: Database, command: Command) {
     revision: current.revision + 1,
   });
   await append(db, record);
+  // P3-0a：确认流水随单据有效业务日期移动，只改归属日，不改数量、不新增流水。
+  const journalRows = await syncDocumentEffectiveDate(db, command.kind, command.id, validated.businessDate);
   await audit(db, command.actor, {
     action: `date-correction.${command.kind}`,
     targetId: command.id,
@@ -73,6 +76,8 @@ async function correct(db: Database, command: Command) {
       revision: record.revision,
       operationId: record.operationId,
       businessDateConfirmation: validated,
+      journalEffectiveDate: validated.businessDate,
+      journalRows,
       ...(command.kind === 'inbound' ? { receiptNo: row.receipt_no } : { orderNo: row.order_no }),
     },
   });

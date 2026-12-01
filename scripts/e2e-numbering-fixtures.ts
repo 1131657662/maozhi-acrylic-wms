@@ -13,8 +13,8 @@ export async function seedNumberingEvidence(db: Database): Promise<void> {
   );
   await db.run(`INSERT INTO inbound_receipts(id,receipt_no,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at,status)
     VALUES('E2E-UNKNOWN-IN','E2E-LEGACY-IN',?,'DEMO-SUPPLIER','DEMO-WH','owner',UTC_TIMESTAMP(3),'legacy_inbound_state')`, [owner]);
-  await db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type)
-    VALUES('DEMO-WH',?,'ACR-032',0,'0.0000',UTC_TIMESTAMP(3),'legacy_journal_type')`, [owner]);
+  await db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+    VALUES('DEMO-WH',?,'ACR-032',0,'0.0000',UTC_TIMESTAMP(3),'legacy_journal_type',DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR),'created_at')`, [owner]);
   await db.run("INSERT INTO document_number_rules(kind) VALUES('outbound')");
   await db.run("INSERT INTO document_number_counters(kind,date_key,last_sequence) VALUES('outbound',?,9)", [
     businessDate(),

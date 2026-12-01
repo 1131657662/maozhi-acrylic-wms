@@ -101,7 +101,8 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
     await db.run("UPDATE outbound_orders SET custom_fields=JSON_OBJECT('plan_date','2026-12-01') WHERE id=?", [
       String(order!.id),
     ]);
-    // 第一次 down 回退 038（索引/回填表为空，可安全删除），第二次 down 才轮到 037 的值列守卫。
+    // 第一次 down 回退 039（归属日派生列），第二次 038（索引/回填表为空，可安全删除），第三次才轮到 037 的值列守卫。
+    await migrateDown(db);
     await migrateDown(db);
     await assert.rejects(migrateDown(db), /自定义字段已有值/);
     await db.run('UPDATE outbound_orders SET custom_fields=NULL WHERE id=?', [String(order!.id)]);

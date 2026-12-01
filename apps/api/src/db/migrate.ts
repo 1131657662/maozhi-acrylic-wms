@@ -148,6 +148,7 @@ const migrations = [
   { id: '036_custom_field_defs', guardedTables: ['custom_field_defs'] },
   { id: '037_custom_fields_values', guardedTables: [] },
   { id: '038_custom_field_index', guardedTables: ['custom_field_index', 'custom_field_index_jobs'] },
+  { id: '039_stock_journal_effective_date', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {

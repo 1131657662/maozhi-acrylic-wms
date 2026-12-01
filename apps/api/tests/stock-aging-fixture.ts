@@ -57,6 +57,7 @@ export async function agingMovement(
   const when = new Date(String(clock!.now).replace(' ', 'T') + 'Z');
   when.setUTCDate(when.getUTCDate() - (input.days ?? 0));
   const stamp = when.toISOString().replace('T', ' ').slice(0, 23);
+  const effective = new Date(when.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
   await db.run(
     `INSERT INTO inventory_operations(id,operation_type,target_id,reason,actor,created_at)
     VALUES(?,?,?,'库龄合成验收','owner',?)`,
@@ -64,8 +65,8 @@ export async function agingMovement(
   );
   await db.run(
     `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
-    packages_before,packages_after,tonnes_before,tonnes_after,source_del_flag,created_at)
-    VALUES(?,?,(SELECT code FROM master_owners WHERE is_default=1),?,0,?,0,0,?,?,?,?)`,
+    packages_before,packages_after,tonnes_before,tonnes_after,source_del_flag,effective_date,effective_date_source,created_at)
+    VALUES(?,?,(SELECT code FROM master_owners WHERE is_default=1),?,0,?,0,0,?,?,?,?,'operation',?)`,
     [
       id,
       cell.warehouseCode,
@@ -74,6 +75,7 @@ export async function agingMovement(
       tonnes(input.before),
       tonnes(after),
       input.deleted ?? 0,
+      effective,
       stamp,
     ],
   );

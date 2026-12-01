@@ -3,6 +3,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { gramsToDecimal } from '../../db/weight.ts';
 import { ensure } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
+import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertStocktakeOwnerUnique, resolvedOwnerSql } from '../stocktake/owner-guard.ts';
 
 async function lockDiscoveries(db: Database, id: string, warehouse: string) {
@@ -51,6 +52,7 @@ async function writeBatch(
   operation: InventoryOperation,
   warehouse: string,
   rows: Row[],
+  effective: EffectiveDate,
 ) {
   const values = rows.flatMap((row) => [
     warehouse,
@@ -74,16 +76,19 @@ async function writeBatch(
     gramsToDecimal(Number(row.weight_grams)),
     Number(row.packages),
     gramsToDecimal(Number(row.weight_grams)),
+    effective.date,
+    effective.source,
   ]);
   await db.run(
     `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
-    packages_before,packages_after,tonnes_before,tonnes_after,created_at)
-    VALUES ${rows.map(() => '(?,?,?,?,?,?,0,?,0,?,UTC_TIMESTAMP(3))').join(',')}`,
+    packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source,created_at)
+    VALUES ${rows.map(() => '(?,?,?,?,?,?,0,?,0,?,?,?,UTC_TIMESTAMP(3))').join(',')}`,
     journal,
   );
 }
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
   await lockDiscoveries(db, operation.targetId, warehouse);
+  const effective = await effectiveDateFor(db, operation);
   let last = '',
     count = 0;
   for (;;) {
@@ -95,7 +100,7 @@ export async function postDiscoveredInventory(db: Database, operation: Inventory
       [warehouse, operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],
     );
     if (!rows.length) return count;
-    await writeBatch(db, operation, warehouse, rows);
+    await writeBatch(db, operation, warehouse, rows, effective);
     last = String(rows.at(-1)!.product_code);
     count += rows.length;
   }

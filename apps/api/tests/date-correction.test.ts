@@ -47,7 +47,16 @@ for (const kind of ['inbound', 'outbound'] as const) {
       const list = (await c.web.get(`/api/v1/web/lists/${kind}`).query({ keyword: number }).expect(200)).body.data;
       assert.equal(list.items[0].effectiveBusinessDate, secondInput.afterDate);
       assert.deepEqual(await c.db.get(`SELECT * FROM ${c.table} WHERE id=?`, [c.target.id]), original);
-      assert.deepEqual(await c.db.all('SELECT * FROM stock_journal ORDER BY id'), journal);
+      // P3-0a：日期更正只移动确认流水的归属日，数量、库存与流水条数不变。
+      const correctedJournals = await c.db.all('SELECT * FROM stock_journal ORDER BY id');
+      assert.equal(correctedJournals.length, journal.length);
+      for (const [index, row] of correctedJournals.entries()) {
+        const { effective_date: _day, effective_date_source: _source, ...rest } = row;
+        const { effective_date: _beforeDay, effective_date_source: _beforeSource, ...beforeRest } = journal[index]!;
+        assert.deepEqual(rest, beforeRest);
+        assert.equal(row.effective_date, secondInput.afterDate);
+        assert.equal(row.effective_date_source, 'business_date');
+      }
       assert.deepEqual(await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,product_code'), stock);
       assert.deepEqual(await c.db.all('SELECT * FROM inventory_operations ORDER BY id'), operations);
       assert.deepEqual(await reports(), beforeReports);
@@ -56,7 +65,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
         2,
       );
       console.log(
-        `B5D1_CHAIN kind=${kind} revisions=2 replay=once concurrent=200/409 original_stock_journal_unchanged=true`,
+        `B5D1_CHAIN kind=${kind} revisions=2 replay=once concurrent=200/409 journal_effective_date=${secondInput.afterDate} quantities_unchanged=true`,
       );
     } finally {
       await c.dispose();
