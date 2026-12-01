@@ -46,7 +46,7 @@ Web（P2-4）：表单「单据信息」后渲染主表动态字段，明细行�
 3. `SELECT ... FOR UPDATE` 锁单据；`source_id !== null` 或 `posting_state='legacy'` 一律拒绝（历史单只读）。
 4. 要求 `posting_state='pending'` 且 `status='pending'`，否则 `ALREADY_CONFIRMED`。
 5. `createOperation('inbound.confirm', ...)` 写 `inventory_operations`。
-6. `postInboundLines`：逐行校验仓库未处于盘点窗口、商品有资格、余额不变（如带 expected）、非负、不超精度，然后更新 `stock` 并写 `stock_journal`（含 before/after）。
+6. `postInboundLines`：逐行校验仓库未处于盘点窗口、商品有资格、余额不变（如带 expected）、非负、不超精度，然后更新 `stock` 并写 `stock_journal`（含 before/after、`effective_date` 与 `effective_date_source`；入库确认取入库单有效业务日期，撤销/更正取操作上海日）。
 7. 更新单据 `status='confirmed'`、`posting_state='confirmed'`、记录 `confirmation_operation_id`。
 8. 写审计、保存幂等结果。
 
@@ -70,7 +70,7 @@ Web（P2-4）：表单「单据信息」后渲染主表动态字段，明细行�
 | `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注、`custom_fields`（P2-4） |
 | `inbound_vehicle_uses` / `master_vehicles` | 车辆使用记录 | 首次使用建档并累计 `use_count` |
 | `stock` | 库存格 | 主键逻辑为 `(warehouse_code, product_code)` + 软删标识；由 `inventory/posting.ts` 写入 |
-| `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行 |
+| `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行；P3-0a 起含业务日期 `effective_date` 与推算标记 `effective_date_source`（确认流水取单据业务日期，撤销/更正/调整取操作日） |
 | `inventory_operations` | 操作台账 | 类型 `inbound.confirm`、`inbound.reverse`、`stock.correct` 等 |
 | `operation_log` | 审计 | before/after 投影 |
 | `idempotent_commands` | 幂等 | `inbound.create`、`inbound.confirm` 等作用域 |

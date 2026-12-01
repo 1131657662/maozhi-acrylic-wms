@@ -1,5 +1,21 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### P3-0a/b 库存真实性收口：039 流水业务日期、截止库存查询/导出与待确认清单（2026-12-01；分支 `codex/inventory-asof`，代码 HEAD `7e54b49`，**未合并 master**；t4 评审 verdict=pass，t5 收口）
+
+2026-12-01，P3-0a/b（039 给 `stock_journal` 加 `effective_date`/`effective_date_source` 并回填、所有库存写入路径写归属日、日期更正同步派生归属日、只读 `GET /api/v1/stock/as-of` 与 XLSX/CSV 导出、Web 库存页「截止日查询」抽屉）在分支 `codex/inventory-asof`（起点 `master@d76cc12`）完成：提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 抽屉）。t4 独立运行时验证 11/11 PASS、相关 E2E 12 spec 34/34、`npm run test` 791/791、`build`/`check:preflight` exit 0、`openapi` 无 diff，评审 **verdict=pass**（无阻断）；t5 收口（验收/台账/`.dsh`/L3 完整 test+E2E）。**未合并 master**；不改当前库存/报表默认口径；未写样本库 `maozhi_dev_sample`。验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「P3-0a/b 库存真实性」。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P3-0-1 | medium（边界，归 P3-0c） | t4 F1：出库日期更正后**继续发货**时，运行时新批次流水取发货批次 `business_date`，而 039 回填/down-up 对同单所有 `outbound.confirm` 取「最新日期更正优先」；同单归属日可能不一致（实测 `live=[2026-11-10,2026-11-10,2026-11-25]` vs 回填 `=[2026-11-10,2026-11-10,2026-11-10]`）。仅影响派生归属日，不影响包/吨、`stock`、单据与审计 | **本批不扩代码、不改 039 回填条件**：记入 `P3_0_ACCEPTANCE` §3/§7 与 `REPORT_SPEC` §11.3；**P3-0c 统一定「记到哪天」时处理**（运行时可改为「更正优先」或回填改为「仅更正在确认之后才覆盖批次」并补迁移前后一致性用例） |
+| AF-P3-0-2 | low（预防字段） | t4 F4：待确认行 `effectiveBusinessDate` 对未入账单恒等于 `businessDate`——日期更正只允许已入账单据（入库 `posting_state/status=confirmed`、出库 `partially_shipped/confirmed/short_closed`），未入账单不可能存在更正；Web 悬停原业务日期与双日期字段当前无真实场景 | **记录、本批不改**：作为 P3-0c 支持未入账业务日期修改时的预防字段；届时补真实更正用例，避免把「无覆盖代码」误当已验证能力 |
+| AF-P3-0-3 | low（口径提示） | t4 F5：历史截止日下的待确认出库「待发量」取**当前**实发/更正口径的未发量（复用 `web-lists/outbound-actual`），不是截止日时点余额 | **记录、本批不改**：验收/规格 §3 与界面「不计入上方汇总」提示已注明；若 P3-0c 需要时点余额再单独设计 |
+| AF-P3-0-4 | low（展示口径） | t4 F6：待确认清单按单头一行；商品筛选命中多商品单据时，包/吨为整单合计（含其他商品），与所选商品口径不一致且无提示 | **记录、本批不改**：规格 §3 明确「按单据合计」；后续如改为按商品行展示需同步 API/UI 并补多商品单据用例 |
+| AF-P3-0-5 | low（不可达防线） | t4 F7：导出超 `WEB_EXPORT_MAX_ROWS`（100000）422 分支与待确认 `truncated`（>200）分支无夹具测试；按仓/货主/商品聚合现实不可达 10 万行 | **记录，不伪造"已验证"**：规格记为不可达防线；若后续放宽聚合/导出范围需补夹具或 mock 上限测试 |
+| AF-P3-0-6 | low（可选加固） | t4 F8：Web 导出下载在 `link.click()` 后立即 `URL.revokeObjectURL`，个别浏览器/慢磁盘可能中断下载；Chromium E2E 已验证正常 | **记录、本批不改**：可选改为 `setTimeout` 延迟回收或在下载事件后回收 |
+| AF-P3-0-7 | low（历史审计局限） | t4 F9：截止行 JOIN `master_products` 并要求 `inventory_eligible=1`、名称取当前主数据；商品改名/停用会让历史截止行改名或消失（与 t2 约定一致，属历史审计局限） | **记录、本批不改**：规格 §3 记录该边界，避免被当作「与当时主数据完全一致的快照」；若需历史名称快照另立批次 |
+
+补充：**F3（运维）** 常驻预览库 `maozhi_preview_ee33f6c8441a55c0`（`.local/mysql/fixed-preview.json`）仅应用到 038，`.local/fixed-preview.mts` 启动断言「全部迁移 applied」，用当前 HEAD 重启预览会失败；`maozhi_dev_sample` 为旧 schema（`stock_journal` 无 `owner_code`）不是预览库。**处理：合并后由队长/用户确认，对预览库应用 039 后再重建并重启 5174/4311**（本批只读评估，未执行迁移）。
+
 ### 多货主 P2-5 收口：038 自定义字段索引/回填、按值筛选与导出列（2026-12-01；已按用户授权合并 master：merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步；t3 独立验证、t4 评审 pass、t6 修复 + t7 复核 pass、t5 收口、t8 合并后收尾）
 
 2026-12-01，P2-5（038 `custom_field_index` + `custom_field_index_jobs`、可搜索字段回填、入/出库与商品/批次/货主列表按 `cf.<fieldKey>` 筛选、导出 `custom:<fieldKey>` 列）在分支 `codex/multi-owner-p2-5`（起点 `master@bf8d016`）完成：提交 `b2a490b`（038/回填/筛选/导出 API）→ `f299942`（Web 筛选抽屉与导出列）→ `6e2d679`（文案白名单修复）→ 收尾 `7add1f0`（验收/台账/`.dsh`）。t3 独立验证（038 up/down/再迁移、验收 SQL 11 条完整性全 0、7 类对象历史回填 7/7 `succeeded`、API 42/42、库存/流水/单据指纹零变化）、t4 评审 **verdict=pass**、t6 修复 `web-ux-b-copy` 白名单 + t7 复核 **pass**（完整影响 E2E 主 387/387 + 目录 20/20，`retry=0`）；t5 L3 完整 `npm run test` **782/782**、完整 `npm run test:e2e` 主套件 **387** + 目录套件 **20**（exit 0、无 retry）。**已按用户授权以 `--no-ff` 合并 master：merge `d9a031f`（parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`，origin/master 同步 `d9a031f`；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）。** 合并说明覆盖 **038**（索引/回填/筛选/导出列）、**t6 文案白名单修复**与**三条非阻塞 AF**（AF-P2-5-1/2/3，见下表）。验收见 [P2_5_ACCEPTANCE.md](P2_5_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「多货主 P2-5 实现批」。本批不改库存/流水/单据状态，索引是派生数据，未写样本库 `maozhi_dev_sample`，未做 P2-6 导入。

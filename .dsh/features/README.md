@@ -1,6 +1,6 @@
 # 功能点索引
 
-> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
+> 代码事实摘要。最后核对：2026-12-01，分支 `codex/inventory-asof`（P3-0a/b 待验收，代码 HEAD `7e54b49`；`master@d76cc12`）。
 > 只列本仓库的 maozhi 业务能力，不列通用脚手架能力。
 
 | 功能域 | 功能点 | 主要接口（`/api/v1`） | 代码入口 | 详见 |
@@ -22,6 +22,7 @@
 | 出库 | 扫码清单 XLSX | `GET /outbound/:id/scan-records.xlsx` | `features/outbound/scan-export.ts` | [outbound.md](outbound.md) |
 | 库存 | 库存概览与来源反查 | `GET /stock`、`GET /stock/by-source`、`GET /stock/by-source/journal` | `features/stock/source-*.ts` | [inventory.md](inventory.md) |
 | 库存 | 库存流水 | `GET /stock/journal`、`GET /stock/movements`、`POST /stock/peek` | `features/stock/journal.ts`、`movements.ts`、`peek.ts` | [inventory.md](inventory.md) |
+| 库存 | 按业务日期截止库存 + 待确认清单 + XLSX/CSV 导出（P3-0a/b，分支待验收） | `GET /stock/as-of`、`GET /stock/as-of/export` | `features/stock/as-of*.ts` | [inventory.md](inventory.md) |
 | 库存 | 手工调整（原因必填） | `POST /stock/adjustments` | `features/stock/adjust.ts` | [inventory.md](inventory.md) |
 | 盘点 | 建单（固定快照 + 锁仓） | `POST /stocktakes` | `features/stocktake/create.ts` | [inventory.md](inventory.md) |
 | 盘点 | 录入实盘 / 盲盘揭示 | `PUT /stocktakes/:id/lines/:product`、`POST /stocktakes/:id/reveal` | `save-reading.ts`、`reveal.ts` | [inventory.md](inventory.md) |

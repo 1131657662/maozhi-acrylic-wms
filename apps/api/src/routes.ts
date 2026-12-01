@@ -13,6 +13,7 @@ import { journalRows } from './features/stock/journal.ts';
 import { stockSourceController } from './features/stock/source-controller.ts';
 import { stockAdjustmentController } from './features/stock/adjust-controller.ts';
 import { stockMovementRouter } from './features/stock/movement-router.ts';
+import { stockAsOfRouter } from './features/stock/as-of-router.ts';
 import { catalogRouter } from './features/catalog/router.ts';
 import { handoffRouter } from './features/handoff/router.ts';
 import { webListRouter } from './features/web-lists/router.ts';
@@ -41,6 +42,7 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(dashboardRouter(db, origins));
   router.use(analysisRouter(db, origins));
   router.use(stockMovementRouter(db, origins));
+  router.use(stockAsOfRouter(db, origins));
   router.use(dateCorrectionRouter(db, origins));
   router.use(shipmentRouter(db, origins));
   router.use(scanWorkbenchRouter(db, origins));

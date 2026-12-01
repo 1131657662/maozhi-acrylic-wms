@@ -4393,6 +4393,11 @@
         ],
         "type": "object"
       },
+      "S_8c9cade3e97a8bc3": {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+      },
       "S_8d0e1d9f85f4e595": {
         "additionalProperties": false,
         "properties": {
@@ -34099,6 +34104,541 @@
           }
         ],
         "summary": "有资格商品库存调整；原因必填，校验当前值，原子记账",
+        "x-client-channel": "web"
+      }
+    },
+    "/stock/as-of": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_d66426f1d7997a59"
+            }
+          },
+          {
+            "in": "query",
+            "name": "warehouse",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_8c9cade3e97a8bc3"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_8c9cade3e97a8bc3"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_71bd689a511b9373"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "$ref": "#/components/schemas/S_b4685c29266fd612"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "asOf": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "cutoff": {
+                          "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "date": {
+                          "$ref": "#/components/schemas/S_d66426f1d7997a59"
+                        },
+                        "negativeRows": {
+                          "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                        },
+                        "pending": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "inbound": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "items": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "businessDate": {
+                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
+                                      },
+                                      "documentNo": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "effectiveBusinessDate": {
+                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
+                                      },
+                                      "ownerName": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "packages": {
+                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                      },
+                                      "warehouseName": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "weightGrams": {
+                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                      }
+                                    },
+                                    "required": [
+                                      "documentNo",
+                                      "businessDate",
+                                      "effectiveBusinessDate",
+                                      "warehouseName",
+                                      "ownerName",
+                                      "packages",
+                                      "weightGrams"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "total": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "truncated": {
+                                  "$ref": "#/components/schemas/S_7cb541e84f226754"
+                                }
+                              },
+                              "required": [
+                                "items",
+                                "total",
+                                "truncated"
+                              ],
+                              "type": "object"
+                            },
+                            "outbound": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "items": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "businessDate": {
+                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
+                                      },
+                                      "documentNo": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "effectiveBusinessDate": {
+                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
+                                      },
+                                      "ownerName": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "packages": {
+                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                      },
+                                      "status": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "warehouseName": {
+                                        "$ref": "#/components/schemas/S_00404e686415370f"
+                                      },
+                                      "weightGrams": {
+                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                      }
+                                    },
+                                    "required": [
+                                      "documentNo",
+                                      "businessDate",
+                                      "effectiveBusinessDate",
+                                      "warehouseName",
+                                      "ownerName",
+                                      "packages",
+                                      "weightGrams",
+                                      "status"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "total": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "truncated": {
+                                  "$ref": "#/components/schemas/S_7cb541e84f226754"
+                                }
+                              },
+                              "required": [
+                                "items",
+                                "total",
+                                "truncated"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "inbound",
+                            "outbound"
+                          ],
+                          "type": "object"
+                        },
+                        "rows": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "negative": {
+                                "$ref": "#/components/schemas/S_7cb541e84f226754"
+                              },
+                              "ownerCode": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "ownerName": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "packages": {
+                                "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                              },
+                              "productCode": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "productName": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "warehouseCode": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "warehouseName": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "weightGrams": {
+                                "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                              }
+                            },
+                            "required": [
+                              "warehouseCode",
+                              "warehouseName",
+                              "ownerCode",
+                              "ownerName",
+                              "productCode",
+                              "productName",
+                              "packages",
+                              "weightGrams",
+                              "negative"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "totals": {
+                          "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "cutoff",
+                        "asOf",
+                        "rows",
+                        "totals",
+                        "negativeRows",
+                        "pending"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    },
+                    "traceId": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记，并返回截止日前未确认入/出库清单",
+        "x-client-channel": "web"
+      }
+    },
+    "/stock/as-of/export": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_d66426f1d7997a59"
+            }
+          },
+          {
+            "in": "query",
+            "name": "warehouse",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_8c9cade3e97a8bc3"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_8c9cade3e97a8bc3"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_71bd689a511b9373"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_081c4797b6f407b0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_55c9bc289f10b16f"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_55c9bc289f10b16f"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "导出截止库存 XLSX/CSV；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示",
         "x-client-channel": "web"
       }
     },

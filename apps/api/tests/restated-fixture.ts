@@ -71,14 +71,14 @@ async function seedLedger(db: Database): Promise<void> {
   });
   await db.run(
     `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
-    source_id,source_business_type,source_del_flag,source_row_json)
-    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',100,'30.0000','2025-12-31 12:00:00','B5D2-OPEN','import',0,?)`,
+    source_id,source_business_type,source_del_flag,source_row_json,effective_date,effective_date_source)
+    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',100,'30.0000','2025-12-31 12:00:00','B5D2-OPEN','import',0,?,'2025-12-31','created_at')`,
     [source],
   );
   await db.run(
     `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
-    operation_id,inbound_receipt_id,packages_before,packages_after,tonnes_before,tonnes_after)
-    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',10,'1.2345','2026-01-15 02:00:00',?,'B5D2-IN',100,110,'30.0000','31.2345')`,
+    operation_id,inbound_receipt_id,packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source)
+    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',10,'1.2345','2026-01-15 02:00:00',?,'B5D2-IN',100,110,'30.0000','31.2345','2026-01-15','business_date')`,
     [confirmationId],
   );
   await db.run(

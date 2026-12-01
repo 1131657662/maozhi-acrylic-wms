@@ -70,11 +70,15 @@ async function insertStock(db: Database, row: SampleRow): Promise<void> {
 
 async function insertJournal(db: Database, row: SampleRow, now: string): Promise<void> {
   const sourceId = `erp-journal-${required(row, 'id')}`;
+  const createdAt = optional(row, 'create_time') ?? now;
+  // P3-0a：历史流水没有可信业务日期，回退旧系统本地时间（create_time）并按推算值标记。
+  const effectiveDate = createdAt.slice(0, 10);
   await db.run(`INSERT INTO stock_journal
-    (order_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_id,source_order_no,source_business_type,source_del_flag,source_row_json)
-    VALUES(NULL,?,?,?,?,?,?,?,?,?,?,?)`, [required(row, 'warehouse_code'), defaultOwner,
+    (order_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,effective_date,
+     effective_date_source,source_id,source_order_no,source_business_type,source_del_flag,source_row_json)
+    VALUES(NULL,?,?,?,?,?,?,?,'created_at',?,?,?,?,?)`, [required(row, 'warehouse_code'), defaultOwner,
     required(row, 'product_code'), intValue(row, 'change_qty'), required(row, 'change_weight'),
-    optional(row, 'create_time') ?? now, sourceId, optional(row, 'order_no'), required(row, 'business_type'),
+    createdAt, effectiveDate, sourceId, optional(row, 'order_no'), required(row, 'business_type'),
     intValue(row, 'del_flag'), jsonRow(row)]);
 }
 

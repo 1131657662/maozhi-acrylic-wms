@@ -1,6 +1,7 @@
 import type { Database, Row } from '../../db/mysql.ts';
 import { ensure } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
+import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { resolvedOwnerSql } from '../stocktake/owner-guard.ts';
 
@@ -24,7 +25,13 @@ async function validateRows(db: Database, id: string, warehouse: string): Promis
   );
   ensure(Number(invalid?.n) === 0, 'STOCKTAKE_POSTING_INVALID', '实盘不完整、ERP 商品不可用或库存偏离快照，禁止覆盖');
 }
-async function writeBatch(db: Database, operation: InventoryOperation, warehouse: string, rows: Row[]): Promise<void> {
+async function writeBatch(
+  db: Database,
+  operation: InventoryOperation,
+  warehouse: string,
+  rows: Row[],
+  effective: EffectiveDate,
+): Promise<void> {
   const stockValues = rows.flatMap((r) => [
     warehouse,
     String(r.owner_code),
@@ -48,11 +55,13 @@ async function writeBatch(db: Database, operation: InventoryOperation, warehouse
     Number(r.actual_packages),
     String(r.weight_tonnes),
     String(r.actual_tonnes),
+    effective.date,
+    effective.source,
   ]);
   await db.run(
     `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
-    packages_before,packages_after,tonnes_before,tonnes_after,created_at)
-    VALUES ${rows.map(() => '(?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))').join(',')}`,
+    packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source,created_at)
+    VALUES ${rows.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))').join(',')}`,
     journalValues,
   );
 }
@@ -79,6 +88,7 @@ export async function postCountedInventory(
     [operation.targetId, warehouse],
   );
   await validateRows(db, operation.targetId, warehouse);
+  const effective = await effectiveDateFor(db, operation);
   let last = '',
     count = 0;
   for (;;) {
@@ -93,7 +103,7 @@ export async function postCountedInventory(
       [operation.targetId, last],
     );
     if (!rows.length) return count;
-    await writeBatch(db, operation, warehouse, rows);
+    await writeBatch(db, operation, warehouse, rows, effective);
     last = String(rows.at(-1)!.product_code);
     count += rows.length;
   }

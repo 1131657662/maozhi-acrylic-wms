@@ -67,7 +67,7 @@
 | 代码 | `business-date/*`、`date-corrections/*` | 策略、命令、投影 |
 
 - 已入账/历史单直接改返回 422 `BUSINESS_DATE_LOCKED`，必须走日期更正。
-- 日期更正不产生数量差额，只影响报表期间归属与重述口径；单独留审计。
+- 日期更正不产生数量差额，只影响报表期间归属与重述口径；单独留审计。**P3-0a 起**：日期更正还会把该单据 `confirm` 流水的 `stock_journal.effective_date`（业务日期派生列）移到最新有效业务日期，不改数量、单据头、发货记录与流水条数；撤销/更正/调整/盘点流水保留各自操作日。
 - 业务日期写入前统一 `validateBusinessDate`。
 
 ### 2.5 消息中心
@@ -113,7 +113,7 @@
 | `operation_log` | 审计事件 | before/after、traceId、操作者、对象 |
 | `operation_attempts`（迁移 015；同时给 `operation_log` 加列） | 失败/未完成尝试 | 请求失败与事务结局未知 |
 | `document_number_rules` / `document_number_counters` | 编号规则与计数 | kind + date_key |
-| `document_date_corrections` | 日期更正 | 引用原单，不改原值 |
+| `document_date_corrections` | 日期更正 | 引用原单，不改原值；P3-0a 起同事务移动该单 confirm 流水的 `effective_date`（只改派生归属日） |
 | `notifications` / `notification_scan_state` | 消息与扫描状态 | 活动/已读/已解除/过期 |
 | `maintenance_jobs` / `backup_artifacts` / `scheduler_runs` / `restore_verifications` | 维护 | 任务、产物、调度、恢复核验 |
 | `schema_migrations` | 迁移状态 | 启动断言依据 |

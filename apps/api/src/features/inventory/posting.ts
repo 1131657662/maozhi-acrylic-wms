@@ -4,6 +4,7 @@ import { decimalToGrams, gramsToDecimal } from '../../db/weight.ts';
 import { ensure } from '../../shared/errors.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import type { InventoryOperation } from './operation.ts';
+import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 
 export interface StockChange {
@@ -57,7 +58,13 @@ async function balances(db: Database, warehouse: string, change: StockChange) {
   );
   return { before, after };
 }
-async function writeChange(db: Database, operation: InventoryOperation, warehouse: string, change: PostedChange) {
+async function writeChange(
+  db: Database,
+  operation: InventoryOperation,
+  warehouse: string,
+  change: PostedChange,
+  effective: EffectiveDate,
+) {
   await db.run(
     `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,0)
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
@@ -71,8 +78,9 @@ async function writeChange(db: Database, operation: InventoryOperation, warehous
   );
   await db.run(
     `INSERT INTO stock_journal(operation_id,order_id,inbound_receipt_id,warehouse_code,owner_code,product_code,
-    packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,correction_id,source_line_id,created_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
+    packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,correction_id,source_line_id,
+    effective_date,effective_date_source,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
     [
       operation.id,
       operation.type.startsWith('outbound.') ? operation.targetId : null,
@@ -88,6 +96,8 @@ async function writeChange(db: Database, operation: InventoryOperation, warehous
       gramsToDecimal(change.after.weightGrams),
       operation.type === 'stock.correct' ? operation.targetId : null,
       change.sourceLineId ?? null,
+      effective.date,
+      effective.source,
     ],
   );
 }
@@ -97,9 +107,10 @@ export async function postInboundLines(
 ) {
   await assertWarehouseOpen(db, input.warehouse);
   await activeMaster(db, 'warehouses', input.warehouse);
+  const effective = await effectiveDateFor(db, input.operation);
   for (const change of input.changes) {
     const balance = await balances(db, input.warehouse, change);
-    await writeChange(db, input.operation, input.warehouse, { ...change, ...balance });
+    await writeChange(db, input.operation, input.warehouse, { ...change, ...balance }, effective);
   }
 }
 // Caller owns the transaction and has acquired lockInventoryWriter before any document locks.
@@ -128,7 +139,8 @@ export async function postPreparedInventory(
     changes: PostedChange[];
   },
 ): Promise<void> {
-  for (const change of input.changes) await writeChange(db, input.operation, input.warehouse, change);
+  const effective = await effectiveDateFor(db, input.operation);
+  for (const change of input.changes) await writeChange(db, input.operation, input.warehouse, change, effective);
 }
 export async function postInventory(
   db: Database,

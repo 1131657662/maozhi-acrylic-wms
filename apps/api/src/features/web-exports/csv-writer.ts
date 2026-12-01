@@ -6,7 +6,7 @@ import type { ExportWriter } from './writer.ts';
 
 const maxExcelInteger = 999_999_999_999_999;
 
-function csvCell(value: string, protectFormula = true): string {
+export function csvCell(value: string, protectFormula = true): string {
   const safe = protectFormula && /^[=+\-@]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }

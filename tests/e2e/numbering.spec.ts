@@ -13,8 +13,8 @@ async function prepareRecentUnknownJournal() {
   try {
     // The widget intentionally shows only the latest 20 entries. Own this fixture instead of depending on suite order.
     const type = `legacy_${randomUUID().slice(0, 8)}`;
-    await db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type)
-      VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'ACR-032',0,'0.0000',UTC_TIMESTAMP(3),?)`, [type]);
+    await db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+      VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'ACR-032',0,'0.0000',UTC_TIMESTAMP(3),?,DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR),'created_at')`, [type]);
     const row = await db.get('SELECT id FROM stock_journal WHERE source_business_type=?', [type]);
     return String(row!.id);
   } finally {

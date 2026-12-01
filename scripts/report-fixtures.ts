@@ -53,10 +53,13 @@ async function addMovement(db: Database, wh: string, product: string, m: Movemen
       })
     : null;
   const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+  const effectiveDate = m.day.slice(0, 10);
+  const effectiveSource = m.legacy ? 'created_at' : m.type.endsWith('.confirm') ? 'business_date' : 'operation';
   await db.run(
     `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
-    source_id,source_business_type,source_del_flag,source_row_json,operation_id,packages_before,packages_after,tonnes_before,tonnes_after)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    source_id,source_business_type,source_del_flag,source_row_json,operation_id,packages_before,packages_after,tonnes_before,tonnes_after,
+    effective_date,effective_date_source)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       wh,
       owner,
@@ -73,6 +76,8 @@ async function addMovement(db: Database, wh: string, product: string, m: Movemen
       after.q,
       tonnes(before.g),
       tonnes(after.g),
+      effectiveDate,
+      effectiveSource,
     ],
   );
   return after;

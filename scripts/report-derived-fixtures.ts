@@ -45,9 +45,23 @@ async function addEvent(
   const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   await db.run(
     `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
-    source_del_flag,packages_before,packages_after,tonnes_before,tonnes_after)
-    VALUES(?,?,?,?,?,?,?,0,?,?,?,?)`,
-    [operationId, input.warehouse, owner, input.product, 0, tonnes(input.grams), createdAt, 0, 0, tonnes(input.before), tonnes(after)],
+    source_del_flag,packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source)
+    VALUES(?,?,?,?,?,?,?,0,?,?,?,?,?,?)`,
+    [
+      operationId,
+      input.warehouse,
+      owner,
+      input.product,
+      0,
+      tonnes(input.grams),
+      createdAt,
+      0,
+      0,
+      tonnes(input.before),
+      tonnes(after),
+      input.day,
+      input.type.endsWith('.confirm') ? 'business_date' : 'operation',
+    ],
   );
   return { operationId, after };
 }

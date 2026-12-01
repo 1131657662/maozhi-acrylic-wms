@@ -88,7 +88,7 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 5. `validateActuals`：必须覆盖本单**每一行**、不可重复/串单；**全单全零拒绝**（`ACTUAL_EMPTY`）。
 6. `validateOverages`：某行实发超过待发时必须填溢发原因（422，返回具体行）。
 7. 写 `outbound_shipments`（`seq` 递增、车辆、`business_date` 默认上海日）+ `outbound_shipment_lines`。
-8. `postInventory`：按商品汇总**负数** delta 扣库存并写流水。
+8. `postInventory`：按商品汇总**负数** delta 扣库存并写流水；P3-0a 起出库确认流水的 `effective_date` 取**本次发货批次** `business_date`（同单日期更正优先，无批次回退单据日期），撤销/更正取操作上海日。
 9. `settleStatus`：待发为 0 → `confirmed`；否则 `partially_shipped`；同时 `COALESCE` 写入 `scan_closed_at`。
 10. 审计 + 幂等结果。
 
@@ -120,7 +120,7 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 | `scan_fact_context` | 事实上下文 | 作业行归属、目录规格、context hash |
 | `outbound_shipments` / `outbound_shipment_lines` | 分批发货 | `seq`、车辆、业务日、操作人、每行实发与溢发原因 |
 | `outbound_plan_exposures` | PDA 曝光 | 计划下发即记录，防止丢响应后误判 |
-| `stock` / `stock_journal` | 库存与流水 | 仅 `inventory/posting.ts` 写入 |
+| `stock` / `stock_journal` | 库存与流水 | 仅 `inventory/posting.ts` 写入；流水 P3-0a 起含业务日期 `effective_date` 与 `effective_date_source`（出库确认=批次业务日） |
 | `inventory_operations` | 操作台账 | `outbound.confirm`、`outbound.reverse`、`stock.correct` |
 | `document_corrections` / `document_closures` | 更正/撤销记录 | 引用原单，保留历史链 |
 | `idempotent_commands` | 幂等 | `outbound.create`、`outbound.edit`、`confirm`、`freeze` 等 |

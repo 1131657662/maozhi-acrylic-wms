@@ -87,9 +87,9 @@ test('B7a-2 monthly document counts deduplicate the same document across product
     await reportMasters(f.db, 'RST-P2');
     // Same document, second product: quantities add; document count stays one.
     await f.db.run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,
-      operation_id,inbound_receipt_id,packages_before,packages_after,tonnes_before,tonnes_after)
+      operation_id,inbound_receipt_id,packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source)
       SELECT warehouse_code,owner_code,'RST-P2',packages_delta,tonnes_delta,created_at,operation_id,inbound_receipt_id,
-        0,packages_delta,'0.0000',tonnes_delta FROM stock_journal WHERE inbound_receipt_id='B5D2-IN'`);
+        0,packages_delta,'0.0000',tonnes_delta,effective_date,effective_date_source FROM stock_journal WHERE inbound_receipt_id='B5D2-IN'`);
     await f.db.run(
       "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P2',10,'1.2345')",
     );

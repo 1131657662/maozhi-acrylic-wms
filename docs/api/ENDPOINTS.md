@@ -26,6 +26,8 @@
 | GET | /api/v1/web/analysis | web | 数据看板聚合；单次只读快照、30秒按日期范围和口径缓存 |
 | POST | /api/v1/stock/peek | web | 本页最多200个仓品，一条只读SQL取各自最近3条有效库存流水 |
 | GET | /api/v1/stock/movements | web | 库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品 |
+| GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记，并返回截止日前未确认入/出库清单 |
+| GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
 | POST | /api/v1/outbound/{id}/complete | web | 所有明细待发为零时完成发货 |
