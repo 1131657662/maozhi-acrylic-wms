@@ -1,5 +1,17 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### 基础多用户 041 收口（2026-12-02；分支 `codex/multi-user-basic`，代码 HEAD `d9c9a2a`；t4 评审 verdict=pass；t5 收口，未合并 master）
+
+2026-12-01/02，基础多用户 041（`owner.role ENUM('admin','operator')` + `disabled_at`、存量回填 admin、管理员账号管理 API 与系统维护页「账号」页签、登录/鉴权返回角色、按 `requireRole('admin')` 的路由级守卫、仓管员页面入口隐藏）在分支 `codex/multi-user-basic`（起点 `master@88451d9`）完成：t1 `066bc31`（041 迁移/契约/账号 API/登录角色）→ `91711dc`（t1 docs/.dsh）→ t2 `79da52f`（路由级角色守卫与正反向测试）→ t3 `d9c9a2a`（Web 账号页签与角色可见性）→ t5 收口（本文/验收/台账/`.dsh`）。t4 独立复核 **verdict=pass**；规格见 [MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)，验收见 [MULTI_USER_ACCEPTANCE.md](MULTI_USER_ACCEPTANCE.md)，实现口径见 `DECISION_LOG`「基础多用户 041」MU-1…17。下表为本批 t4 非阻塞发现与已知边界，均未阻断验收。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-MU-1 | info（已关闭） | t4 F1：规格 §10.1 仍写「行内选择」调角色，代码实际为独立弹窗 + 二次确认（antd 行内 Select 会被列表刷新打断） | **t5 已改 §10.1**：改为「点『调整角色』打开独立弹窗、单选后二次确认」，与 `DECISION_LOG` MU-15 和代码一致 |
+| AF-MU-2 | low（记录，不修） | t4 F2：管理员自我降级或重置自己密码后，前端 `authKeys.session` 缓存（staleTime 30s）仍显示旧角色；`/accounts` 写操作只失效 `accountKeys`。API 每请求读 `owner.role`，403 `ROLE_NOT_ALLOWED` 兜底，无越权 | **本批不扩代码**：规格 §10.1 已写明该缓存窗口与 403 兜底；后续可在账号写成功后按需失效 `authKeys.session` |
+| AF-MU-3 | low（记录，不修） | t4 F3：`tests/e2e/impact-map.json` 的 `apps/api/src/features/auth/` 只映射 `identity.spec.ts`，单独修改账号 API 时 L1 不会自动跑 `accounts.spec.ts`（当前 `routes.ts`/`contracts` 映射为 all，实际批次收口会覆盖） | **本批不改 impact-map**（t3 已把 `features/auth/` 映射追加 `accounts.spec`，API 目录映射仍只 identity）；后续小批把 `apps/api/src/features/auth/` 追加 `accounts.spec.ts` |
+| AF-MU-4 | info（已知边界） | t3 未按角色隐藏侧栏「系统维护」菜单项；仓管员点击后进入 `/maintenance` 得到页内 403 中文说明且不渲染页签、不发账号请求，`maintenance/*` API 全部 403 | **规格 §10.2 已写明**；若要求菜单级隐藏另开小批（只影响导航可见性，无越权） |
+| AF-MU-5 | info（后续批次） | 单据编号页当前只有只读预览、无写表单；打印配置（`PRINT_SPEC`/B9）尚未实现，本批无对应路由 | 规格 §2.1/§10.2 已登记：将来落地单据编号写表单与打印配置时必须 admin-only |
+
 ### P3-0c 撤销/更正业务日期收口（2026-12-01；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`，origin/master 同步；收尾 `codex/p3-0c-closeout` 仅 docs/.dsh**；t3 评审 verdict=pass）
 
 2026-12-01，P3-0c（撤销/批量撤销/数量更正可选 `effectiveBusinessDate`；缺省原业务日=该单全部流水最晚日；显式非未来日期；只改反向/差额流水归属日；审计 before/after+来源；F1 统一；日期更正同步数量更正流水；Web 三抽屉与 as-of 刷新）在分支 `codex/inventory-corrections`（起点 `master@359519a`）完成：提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）。t3 独立验证与评审 **verdict=pass**（F-A medium、F-B/F-C low 已在 `a7f08ff` 修复；F-D/F-E 由 t4 登记/补齐）。**无 schema 变更、无新迁移、039 未改；已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步 `b1e95db`；未写样本库。** 验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)；实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」与 `REPORT_SPEC` §11.4。

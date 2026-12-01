@@ -1,6 +1,6 @@
 # 功能：系统（认证、日志、编号、日期、消息、维护）
 
-> 代码事实摘要。最后核对：2026-12-01，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色、账号管理 API、t2 路由级角色守卫、t3 Web 账号页签与角色可见性）已实现、待评审与合并；master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
+> 代码事实摘要。最后核对：2026-12-02，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色、账号管理 API、t2 路由级角色守卫、t3 Web 账号页签与角色可见性）已实现，t4 评审 **pass**、待合并 master；验收 `docs/MULTI_USER_ACCEPTANCE.md`。master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
 > 权威规格：`docs/MULTI_USER_SPEC.md`（041）、`docs/OPS_PAGES_SPEC.md`、`docs/AUDIT_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/CUTOVER_PLAN.md`。
 
 ## 1. 职责
