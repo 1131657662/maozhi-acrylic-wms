@@ -110,7 +110,7 @@
 - P2-4 自定义字段值/动态表单：**已合并 master**（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）；L3 完整 test/E2E 证据见 `P2_4_ACCEPTANCE.md` §4。
 - P2-5 索引/可搜索/回填/字段值导出：**已合并 master**（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步）；L3 完整 test **782/782**、完整 E2E 主 **387** + 目录 **20**，证据见 `P2_5_ACCEPTANCE.md` §4。
 - **P3-0a/b 流水业务日期 + 截止库存查询/导出 + 待确认清单：已按用户授权合并 master**（merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）；分支 `codex/inventory-asof` 提交 `ccc7f61`→`722c249`→`7e54b49`→`a5071e3`→`614b2b2`；039 迁移、`effective_date` 写入/回填、日期更正同步、`GET /stock/as-of` 与 XLSX/CSV 导出、库存页「截止日查询」抽屉；t4 评审 **verdict=pass**；L3 完整 test **791/791**、完整 E2E（R10）主套件 **391** + 目录套件 **20** 全绿、exit 0、无 retry；前两次各 390+1 failed 见 `E2E_FLAKE_LEDGER` FL-10/FL-11，**FL-11 仍 OPEN，L3 通过 ≠ FL-11 解决**；验收见 `P3_0_ACCEPTANCE.md`）。
-- **基础多用户 041：已实现、待合并 master**（分支 `codex/multi-user-basic`，起点 `master@88451d9`，代码 HEAD `d9c9a2a`；t1 `066bc31` 角色/账号管理 API/登录角色 → t2 `79da52f` 路由级角色守卫 → t3 `d9c9a2a` Web 账号页签与入口隐藏 → t5 收口；t4 评审 **verdict=pass**；验收 `MULTI_USER_ACCEPTANCE.md`）。范围：`owner.role`/`disabled_at`、存量回填 admin、管理员账号管理、仓管员受限写操作、页面隐藏；不做多租户/复杂 RBAC/审批。
+- **基础多用户 041：已实现、待合并 master**（分支 `codex/multi-user-basic`，起点 `master@88451d9`，代码 HEAD `d9c9a2a`；t1 `066bc31` 角色/账号管理 API/登录角色 → t2 `79da52f` 路由级角色守卫 → t3 `d9c9a2a` Web 账号页签与入口隐藏 → t5 收口；t4 评审 **verdict=pass**；L3 R13 完整单测 825/825、主套件 398+1（FL-13 开放）、目录 20/20，R14（`d38d780`，代码同 `d9c9a2a`）主套件 399/399、目录 20/20；验收 `MULTI_USER_ACCEPTANCE.md`）。范围：`owner.role`/`disabled_at`、存量回填 admin、管理员账号管理、仓管员受限写操作、页面隐藏；不做多租户/复杂 RBAC/审批。
 - P2-6 商品/批次导入与 P2 验收：**未开工**（用户本批选择先做多用户；039 已由 P3-0a、040 已由 P3-0d、041 已由基础多用户占用，P2-6 顺延 **042**）。
 
 **下一阶段：P3-0 库存真实性**

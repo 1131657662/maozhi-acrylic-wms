@@ -2,7 +2,7 @@
 
 > 批次：基础多用户 041（`owner.role`/`disabled_at`、存量回填 admin、管理员账号管理 API 与系统维护页「账号」页签、登录/鉴权返回角色、路由级 `requireRole('admin')` 守卫、仓管员页面入口隐藏）
 > 分支：`codex/multi-user-basic`（起点 `master@88451d9`），代码 HEAD `d9c9a2a`，迁移号 **041**（040 已用于 P3-0d）。
-> 状态：**已实现、待用户批准合并 master**（本收尾不合并、不推送）。日期：2026-12-02。
+> 状态：**已实现、t4 评审 pass、L3 R14 通过（`d38d780`，代码字节同 `d9c9a2a`）、待用户批准合并 master**（本收尾不合并、不推送）。日期：2026-12-02。
 > 评审：t4 独立验证与评审 **verdict=pass**（findings 见 §5）。关联：`DECISION_LOG`「基础多用户 041」MU-1…17、`IMPLEMENTATION_PLAN` 批次表、[MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)、`AUDIT_FINDINGS` AF-MU-1…5。
 
 ## 1. 交付范围
@@ -66,10 +66,12 @@
 
 | 套件 | 命令 | 结果 |
 |---|---|---|
-| 完整 E2E 主套件 | `npm run test:e2e`（主配置，`retries=0`） | **{R14_MAIN_RESULT}** |
-| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置，`retries=0`） | **{R14_CATALOG_RESULT}** |
+| 完整 E2E 主套件 | `npm run test:e2e`（主配置，`retries=0`） | **399/399 pass（44.6m，2678.1s）**，exit 0、flaky 0 |
+| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置，`retries=0`） | **20/20 pass（4.5m，270.7s）**，exit 0、flaky 0 |
 
-{R14_NOTES}
+- R14 在 `d38d780`（t5 文档提交，代码字节与 `d9c9a2a` 相同）执行：主套件 399/399 首跑全绿（上一批 397 + `accounts.spec.ts` 2 例 = 399），目录套件 20/20；FL-13 用例本次通过（未复现，**不因此关闭 FL-13**）。
+- 证据：`.local/evidence/multi-user-l3-e2e-r14.log`、`.local/e2e-artifacts/suites/`（main.log / catalog.log / summary.json）。
+- **三个结论分离**：① L3 R14 在最终代码字节上通过；② FL-13 仍为 OPEN（仅一次未复现，关闭需最终代码 repeat5 或修复）；③ 是否合并由用户明确批准，本收尾不 merge/push。
 
 完整单测沿用 R13 在相同代码字节上的 **825/825**（t5 仅文档改动，未改产品/测试/迁移）。
 
