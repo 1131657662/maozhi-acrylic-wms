@@ -93,7 +93,8 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | **R8** | 2026-11-30 | `codex/loading-rebase-w1` / `a41491a`（基于 `62faf3a`） | 干净 | `npx playwright test --retries=1`；`npx playwright test -c playwright.catalog.config.ts --retries=1` | 377 expected + **2 flaky** / 0 unexpected（44.6 min） | **379/379 passed**（2 条 retry 通过） | **20/20 passed（4.7 min）** | FL-09 ×2（长任务 51/61 ms） | `.local/evidence/w1-loading-rebase/` |
 | **R9** | 2026-12-01 | `codex/inventory-asof` / `7e54b49`（+ t5 文档/helper 改动） | 改动前干净；含 t5 helper/文档 | `npm run test:e2e`（主套件后接目录套件；`retries=0`） | 第一次：**390 passed + 1 failed**（46.4 min，FL-10 `stock-as-of:116`）；修 `chooseOwner` 后第二次：**390 passed + 1 failed**（45.7 min，FL-11 `reports-charts:56` turnover） | 未用（L3 首跑不启用重试） | **未运行**（主套件失败，`&&` 未进入目录套件） | FL-10（已修复并 repeat5 20/20）；FL-11（开放，非本批范围；R10 未复现） | `.local/evidence/p3-0-l3-e2e.log`、`.local/evidence/p3-0-l3-e2e-2.log`、`.local/evidence/p3-0/stock-as-of-repeat5.log` |
 | **R10** | 2026-12-01 | `codex/inventory-asof` / `a5071e3` | 干净 | `npm run test:e2e`（主套件后接目录套件；`retries=0`） | **391/391 passed（45.7 min）**，flaky=0 | 未使用重试 | **20/20 passed（4.8 min）** | 无（FL-11 未复现） | `.local/evidence/p3-0-l3-e2e-3.log` |
-| R11（模板） | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 |
+| **R11** | 2026-12-01 | `codex/inventory-corrections` / `a7f08ff` | 干净（L3 前） | `npm run test:e2e`（主套件→目录套件串行、失败不短路；`retries=0`） | **393/393 passed（46.7 min，2800.2s）**，flaky=0 | 未使用重试 | **20/20 passed（4.8 min，288.0s）** | 无（FL-11 未复现，保持 OPEN） | `.local/evidence/p3-0c-l3/{e2e.log,e2e-main.log,e2e-catalog.log,e2e-summary.json,e2e-main-report.json}` |
+| R12（模板） | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 |
 
 > 判定：
 > - **绿**：首跑全绿；或首跑失败全部在重试后通过且已登记 flaky、隔离结论明确。
@@ -115,3 +116,4 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 2026-12-01 | R9 回填（P3-0a/b 收口） | 主套件两次 `retries=0` 均 390 passed + 1 failed：第一次 FL-10（`stock-as-of` owner 选择 helper 点击时序，已改 keyboard 选择，repeat5 20/20、调用方 26/26，关闭）；第二次 FL-11（`reports-charts` turnover 抓到初始默认区间请求，既有 spec/环境时序，按队长不扩面本批不修，开放）。目录套件因主套件失败未运行；3 条证据日志见 `.local/evidence/` |
 | 2026-12-01 | R10 回填（P3-0a/b 收口，最终代码 `a5071e3`） | 完整 `npm run test:e2e`（`retries=0`）**主套件 391/391 passed（45.7 min）+ 目录套件 20/20 passed（4.8 min），exit 0、flaky=0**；FL-11 未复现，保持开放跟踪；L3 E2E 达成；证据 `.local/evidence/p3-0-l3-e2e-3.log` |
 | 2026-12-01 | 新增 §1.1 关闭标准（澄清）与 §3 判定补强 | 固化 FL 关闭「五列齐备 + 按根因给证据」、仅一次重跑或一次全量未复现不得关闭；FL-11 明确保持 **OPEN**（R10 未复现不算关闭）；§3 增加主/目录独立判定与「L3 通过 ≠ FL 关闭」；口径见 `DECISION_LOG`「测试治理与 L3 失败诊断（生效）」与 `AGENTS.md`「L3 失败诊断与重跑纪律」 |
+| 2026-12-01 | R11 回填（P3-0c 收口 L3，`a7f08ff`） | 新运行器首个完整 L3：主套件 **393/393 passed（46.7 min，2800.2s）** + 目录套件 **20/20 passed（4.8 min，288.0s）**，exit 0、无 retry、flaky=0；主/目录独立记录与判定；FL-11 未复现，**保持 OPEN（L3 通过 ≠ FL-11 关闭）**；证据 `.local/evidence/p3-0c-l3/` |

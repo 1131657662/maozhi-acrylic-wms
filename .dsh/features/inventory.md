@@ -113,12 +113,21 @@
 - 导出列固定为 仓库/货主/商品/包数/吨数/截止日/数据提示，不写内部编码或 UUID；行数受 `WEB_EXPORT_MAX_ROWS` 限制，超出 422。
 - Web（P3-0b）：库存概览页头「截止日查询」打开只读抽屉，默认查到今天并自动查询；快捷截止日为今天/上月末/本月末，本月末是未来日期时按钮禁用（截止日不得晚于上海今天，日期选择器同样禁用未来日期）。查询按钮提交一次请求（输入过程中不请求）；抽屉内展示合计、汇总表（仅名称与包/吨）、`negativeRows>0` 时的「N 行负库存，需核对」提示与行内「负库存，需核对」标记，以及按业务日期过滤的待确认入/出库清单。导出按最近一次查询条件直链下载（XLSX 默认，可切 CSV），失败（如行数超上限）在抽屉内显示中文原因。
 
+### 3.9 撤销/更正业务日期（P3-0c，分支 `codex/inventory-corrections`，未合并 master）
+
+- 请求：单笔撤销 `POST /{inbound|outbound}/:id/reverse`、批量撤销 `POST /web/lifecycle/batch-reverse`、数量更正 `POST /{inbound|outbound}/:id/corrections` 均可带可选 `effectiveBusinessDate`（`z.iso.date`，合法日历日且不晚于上海今天，否则 422 且零写入）。
+- 缺省归属日：撤销 = 该单**全部库存流水**（确认 + 数量更正）的最晚 `effective_date`，回退单据有效业务日、再回退操作日；**不用今天**。更正 = 被更正原行确认流水归属日（多行取最晚、只算差额≠0 行）。多批次/多行取最晚保证截止该日净额归零/已更正。
+- 写入：只给本次新增反向/差额流水写 `effective_date`（`inventory/posting.ts` 的 `StockChange.effective` 与 `post*` 的 `effective` 覆盖）；原流水、库存行数、单据头与发货记录不变；数量只按撤销/更正本身增减。
+- 审计：`execute.ts`/`corrections/create.ts` 的 before/after 记 `effectiveBusinessDate`、`effectiveBusinessDateBasis`（`original_journal`/`document_business_date`/`user`/`operation`）、`effectiveBusinessDateSource`、`originalEffectiveDates`；未改日期时 before=after。显式用户日期仍写 `source='business_date'`（039 CHECK 三值），靠 basis 区分。
+- F1/日期更正：`effectiveDateFor` 的 `outbound.confirm` = 最新日期更正 > 发货批次 `business_date` > 单据日期（`inbound.confirm` 同理取最新更正优先），与 039 回填一致；日期更正同步移动该单 confirm 与数量更正流水。039 未改；其 down/up 仍按 P3-0a 操作日回填撤销/更正（派生列 caveat，AF-P3-0C-2）。
+- Web：撤销/更正/批量撤销抽屉显示原业务日并可改选（禁未来），未改选不显式传参；提交后失效 `asOf` 查询键刷新截止库存。只读预览/摘要字段：`effectiveBusinessDate`/`effectiveBusinessDateBasis`/`originalEffectiveDates`（更正摘要另有 `documentEffectiveBusinessDate` 与逐行/逐批次日期）。
+
 ## 4. 数据流与表
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
 | `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
-| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示；P3-0a 起含 `effective_date`（业务日期）与 `effective_date_source`（`business_date`/`operation`/`created_at` 推算标记） |
+| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示；P3-0a 起含 `effective_date`（业务日期）与 `effective_date_source`（`business_date`/`operation`/`created_at` 推算标记）；P3-0c 起撤销/更正流水按可选业务日写归属日（缺省该单全部流水最晚日） |
 | `inventory_operations` | 操作台账 | `stock.adjust`、`stocktake.post`、`inbound.confirm` 等 |
 | `stocktakes` | 盘点单 | 状态 `counting/completed/voided`、`snapshot_hash`、`journal_watermark`、`mode` |
 | `stocktake_snapshots` | 固定快照 | 建单时冻结系统数；之后不随库存变化 |

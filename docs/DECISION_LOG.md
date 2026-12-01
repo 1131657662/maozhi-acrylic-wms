@@ -53,6 +53,29 @@
 
 证据：`docs/E2E_FLAKE_LEDGER.md`（FL-10 已关闭、**FL-11 开放**、§1.1 关闭标准）；`docs/P3_0_ACCEPTANCE.md` §4/§5（R9 两次 390+1、R10 391+20、L3 通过 ≠ FL-11 解决）；`AGENTS.md`「验证与证据」四层定义与「L3 失败诊断与重跑纪律」。
 
+## P3-0c 撤销/更正业务日期：默认原业务日、可选新日、F1 统一（生效，实现口径；未合并 master）
+
+2026-12-01，P3-0c 在分支 `codex/inventory-corrections`（起点 `master@359519a`）完成：撤销（单笔/批量）与数量更正请求增加可选 `effectiveBusinessDate`；缺省按原单据/原流水业务日（该单全部库存流水的最晚业务日），显式日期须为合法日历日且不晚于上海今天；只改本次反向/差额流水的 `stock_journal.effective_date`，不改数量、单据头与原始流水；审计记 before/after 归属日与来源；同键同内容幂等、同键改日期 409；同时统一 F1（出库日期更正后继续发货的运行时归属日与 039 回填一致）、日期更正同步移动该单数量更正流水。**无 schema 变更、无新迁移、039 未改；本批不合并 master、不写样本库。** 验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)；t3 评审 **verdict=pass**（F-A medium、F-B/F-C low 已在 `a7f08ff` 修复）。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| P3C-1 | **撤销缺省归属日** = 该单**全部库存流水**（确认 + 数量更正）的最晚 `effective_date`；无流水回退单据有效业务日，再回退操作日；**绝不用今天**。显式选择才用用户日期。 | `apps/api/src/features/inventory/effective-date.ts` |
+| P3C-2 | **显式日期校验**：`z.iso.date` 合法日历日（`2026-02-30` 等 422）+ 不晚于上海今天（未来 422）；422 时零写入（流水/库存/更正头/撤销回执）。沿用既有登录 + Web 同源 + 仓库盘点锁 + 单据资格守卫，不新增 RBAC。 | 契约 `document-lifecycle.ts`/`corrections.ts`、`effective-date.ts` |
+| P3C-3 | **写入范围**：只给本次新增的反向/差额流水写归属日；原流水逐字段不变、库存行数不变、单据头与发货记录不变；数量只按撤销/更正本身增减。 | `inventory/posting.ts`、`document-lifecycle/execute.ts`、`corrections/create.ts` |
+| P3C-4 | **审计**：before/after 记 `effectiveBusinessDate`、`effectiveBusinessDateBasis`（`original_journal`/`document_business_date`/`user`/`operation`）、`effectiveBusinessDateSource`、`originalEffectiveDates`；未改日期时 before 与 after 同口径同日，不误读为改过日期。 | `execute.ts`、`corrections/create.ts` |
+| P3C-5 | **幂等**：payload 含 `effectiveBusinessDate`；同键同正文重放返回原结果不新增流水；同键改日期 409 `IDEMPOTENCY_CONFLICT`。 | `shared/idempotency.ts` 调用点 |
+| P3C-6 | **批量撤销**接受统一可选日期；留空逐单回退原业务日。 | `document-lifecycle/batch-reverse.ts` |
+| P3C-7 | **更正缺省归属日** = 被更正原行的确认流水归属日（多行/多批次取最晚，只对差额≠0 的行）；Web 更正抽屉按同一口径计算缺省日期。 | `effective-date.ts`、`corrections/drawer.tsx` |
+| P3C-8 | **F1 统一**：`outbound.confirm` 归属日 = 最新日期更正 > 发货批次 `business_date` > 单据日期；`inbound.confirm` = 最新日期更正 > 单据日期；与 039 回填口径一致（039 未改）。 | `effective-date.ts` |
+| P3C-9 | **日期更正同步**：最新有效日期同时移动该单 confirm 与**数量更正**流水（只改 `effective_date`，不增删流水、不改数量），保证 as-of 净额一致。 | `effective-date.ts` `syncDocumentEffectiveDate` |
+| P3C-10 | **迁移边界**：无 schema 变更、无新迁移、039 未改；039 的 down/up 重迁移对撤销/更正流水仍按 P3-0a「操作日」回填（派生列，不改数量/库存），与运行时默认不同，登记 `AUDIT_FINDINGS` AF-P3-0C-2。 | 039、`AUDIT_FINDINGS` |
+| P3C-11 | **不做**：P3-0d 关账/快照/重述、多用户/RBAC、P2-6 导入、B9 打印；默认报表归期不变（仍按入账日）。 | — |
+| P3C-12 | **Web**：撤销/更正/批量撤销抽屉显示原业务日并提供可选新日（禁未来），未改选不显式传参（保留 `basis=original_journal`）；提交后失效 `asOf` 查询键刷新截止库存。 | `apps/web/src/features/{document-lifecycle,corrections,business-date}` |
+
+规则：①本条只登记 P3-0c 撤销/更正业务日期口径；②与「P3-0a/b 库存真实性」并存，**撤销/更正的归属日以本条为准**（P3-0a 表中「撤销/更正=操作上海日」被取代，历史行保留）；③显式用户日期仍写 `effective_date_source='business_date'`（039 CHECK 仅三值，不扩枚举），来源靠审计 `basis=user` 区分；④本批不合并 master，合并须用户明确批准；⑤不写样本库、不改 039、不做 P3-0d。
+
+证据：`docs/P3_0C_ACCEPTANCE.md`（L2/L3、t3 findings 处理、E2E 截图路径）；提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）。
+
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
 2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；跑测时机自 2026-11-30 起由「测试预检 L0/L1/L2/L3（生效）」取代，本条补充「跑时必须带什么证据、如何判定通过」，继续有效。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**

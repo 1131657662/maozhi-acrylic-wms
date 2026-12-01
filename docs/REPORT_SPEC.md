@@ -430,9 +430,20 @@ Q2 的 COALESCE 仅用于这条“把缺行视作零再比较”的诊断假设�
 
 本批补「按业务日期截止」的库存事实层：039 给 `stock_journal` 加 `effective_date`（业务日期）与 `effective_date_source`（业务日期/操作日/推算标记），所有库存写入路径写归属日，日期更正只移动派生归属日；新增只读截止库存查询/导出与待确认清单。默认报表（月度/明细/周转/库龄）归期与库存口径不变，本批不改任何报表 SQL 的默认字段。实现口径见 `DECISION_LOG`「P3-0a/b 库存真实性」；验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)。
 
-- **归属日写入**：入库确认=入库单有效业务日期（有日期更正取最新）；出库确认=本次发货批次 `business_date`（部分发货可跨天；同单日期更正优先，无批次回退出库单日期）；撤销/调整/盘点/数量更正=操作上海日；确认类缺业务日期与历史流水回退 `created_at` 上海日并标 `created_at`（旧系统来源优先 `source_row_json.create_time`）。**确认/入账时间不参与归期**：11/30 入库、12/1 确认仍算 11/30。
-- **日期更正（本节相对 §11 的补充）**：已入账日期更正除追加版本链外，现同步把该单据 `confirm` 流水的 `effective_date` 移到最新有效业务日期（`effective_date_source='business_date'`）；**仍不新增/删除库存流水、不改包/吨数量、不改单据头与发货记录**，撤销/更正/调整/盘点流水保留各自操作日。审计 after 增 `journalEffectiveDate/journalRows`。原 §11「不写库存流水」按「不新增/删除流水」继续成立。
+- **归属日写入**：入库确认=入库单有效业务日期（有日期更正取最新）；出库确认=本次发货批次 `business_date`（部分发货可跨天；同单日期更正优先，无批次回退出库单日期）；**撤销/数量更正=原流水/单据业务日（P3-0c 取代，见 §11.4）**；调整/盘点=操作上海日；确认类缺业务日期与历史流水回退 `created_at` 上海日并标 `created_at`（旧系统来源优先 `source_row_json.create_time`）。**确认/入账时间不参与归期**：11/30 入库、12/1 确认仍算 11/30。
+- **日期更正（本节相对 §11 的补充）**：已入账日期更正除追加版本链外，现同步把该单据 `confirm` 流水与**该单数量更正流水**的 `effective_date` 移到最新有效业务日期（`effective_date_source='business_date'`，P3-0c 起含更正流水）；**仍不新增/删除库存流水、不改包/吨数量、不改单据头与发货记录**，调整/盘点流水保留各自操作日。审计 after 增 `journalEffectiveDate/journalRows`。原 §11「不写库存流水」按「不新增/删除流水」继续成立。
 - **截止库存**：`GET /api/v1/stock/as-of?date=` 只读 `stock_journal.effective_date<=日期`（当天 23:59:59.999）、`source_del_flag=0`、商品 `inventory_eligible=1`，按仓/货主/商品 SUM 包/吨（整数克）；不读 `stock` 当前值，净额为零的格不返回；负数行标记并给计数。响应含 `date/cutoff/asOf/rows/totals/negativeRows/pending`；导出 XLSX/CSV 中文表头、只写名称与业务数量、负数行标「负库存，需核对」、附合计行、不含内部编码/UUID。
 - **待确认清单**：入库 `posting_state=pending`、出库 `open/partially_shipped`，按有效业务日期 `<=` 截止日；出库「待发量」是当前实发/更正口径下的未发量（非截止日时点余额）；每类最多 200 条并给 `total/truncated`，不计入汇总。
-- **已知边界（F1，归 P3-0c）**：出库日期更正后**继续发货**时，运行时新批次流水取批次日期，而 039 回填/down-up 对同单所有 `outbound.confirm` 取「最新日期更正优先」，同单归属日可能不一致（实测 `live=[11-10,11-10,11-25]` vs 回填 `=[11-10,11-10,11-10]`）；仅影响派生归属日，不影响数量/库存/单据/审计。本批不扩代码、不改 039 回填条件，由 P3-0c 统一定「记到哪天」时一并处理（`AUDIT_FINDINGS` AF-P3-0-1）。
+- **已知边界（F1，已于 P3-0c 统一）**：出库日期更正后**继续发货**时，运行时新批次流水取发货批次日期，而 039 回填/down-up 对同单所有 `outbound.confirm` 取「最新日期更正优先」，同单归属日可能不一致（实测 `live=[11-10,11-10,11-25]` vs 回填 `=[11-10,11-10,11-10]`）；**P3-0c 已把运行时改为「最新日期更正 > 发货批次日期 > 单据日期」，与 039 回填一致（039 未改）**；仅影响派生归属日，不影响数量/库存/单据/审计。详见 §11.4 与 `AUDIT_FINDINGS` AF-P3-0-1（已关闭）。
 - **边界与不做**：不改默认报表口径、不建关账/快照、不做 P3-0c/d/e、P2-6、B9 打印；不写开发样本库；未合并 master；预览库 039 迁移留合并后处理。
+
+### 11.4 P3-0c 撤销/更正业务日期（2026-12-01，分支 `codex/inventory-corrections`，未合并 master）
+
+本批只定「撤销/更正记到哪天」：撤销（单笔/批量）与数量更正请求增加**可选** `effectiveBusinessDate`；缺省按原单据/原流水业务日，允许用户改选；只改本次反向/差额流水的归属日，不改数量、单据头与原始流水；截止库存随新日期重算。实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」；验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)。
+
+- **缺省归属日**：撤销 = 该单全部库存流水（确认 + 数量更正）的**最晚** `effective_date`；无流水回退单据有效业务日（最新日期更正 > 头表 `business_date`），再回退操作日；**绝不用今天**。更正 = 被更正原行的确认流水归属日（多行/多批次取最晚，只对差额≠0 的行）。多批次/多行取最晚可保证「截止该日净额归零/已更正」，更早截止日保留当日历史事实。
+- **显式改选**：合法日历日（非法日期 422）+ 不晚于上海今天（未来 422）；只作用于本次新增的反向/差额流水，`effective_date_source` 仍为 `business_date`（039 CHECK 仅三值，不扩枚举），审计 `basis=user` 区分用户选择。
+- **审计与幂等**：审计 before/after 记 `effectiveBusinessDate`、`effectiveBusinessDateBasis`（`original_journal`/`document_business_date`/`user`/`operation`）、`effectiveBusinessDateSource`、`originalEffectiveDates`；未改日期时 before 与 after 同口径同日。payload 含新字段，同键同正文重放不新增流水、同键改日期 409。
+- **F1 统一**：`outbound.confirm` 归属日改为「最新日期更正 > 发货批次 `business_date` > 单据日期」，`inbound.confirm` 为「最新日期更正 > 单据日期」，与 039 回填口径一致（**039 未改**）。
+- **日期更正同步**：最新有效日期同时移动该单 `confirm` 与**数量更正**流水（只改 `effective_date`，不增删流水、不改数量），保证 as-of 净额一致。
+- **迁移与边界**：无 schema 变更、无新迁移；039 的 down/up 重迁移对撤销/更正流水仍按 P3-0a「操作日」回填（派生列，不改数量/库存），与运行时默认存在差异（AF-P3-0C-2）。不做 P3-0d 关账/快照/重述、多用户/RBAC、P2-6、B9；默认报表归期不变。
