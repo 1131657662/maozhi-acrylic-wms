@@ -82,6 +82,7 @@
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stock-aging-summary.spec.ts",
+      "tests/e2e/stock-as-of.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts"
@@ -360,6 +361,7 @@
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stock-aging-summary.spec.ts",
+      "tests/e2e/stock-as-of.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts"

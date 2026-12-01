@@ -1,0 +1,40 @@
+import { stockAsOfCopy } from '@wms/contracts';
+
+/**
+ * 截止库存查询的界面文案（P3-0b）。负数提示与导出提示复用契约文案，避免界面与导出各写一套。
+ */
+export const asOfCopy = {
+  entry: '截止日查询',
+  title: '截止库存',
+  description: '按业务日期汇总已入账库存，含截止日当天 23:59:59.999。只读查询，不改当前库存，也不改现有报表。',
+  presets: '快速选择',
+  preset: { today: '今天', lastMonthEnd: '上月末', monthEnd: '本月末' },
+  presetUnavailable: '本月末还没到，不能查询未来日期的库存',
+  date: '截止日',
+  dateRequired: '请选择截止日',
+  dateHint: '按上海自然日，只允许今天及以前',
+  warehouse: '仓库',
+  warehousePlaceholder: '名称或编码',
+  product: '商品',
+  productPlaceholder: '名称或编码',
+  owner: '货主',
+  query: '查询',
+  reset: '重置',
+  resultTitle: '截止库存汇总',
+  totals: '合计',
+  cutoff: (date: string) => `截止日 ${date}（含当天 23:59:59.999）`,
+  negativeHint: (rows: number) => `${rows} 行负库存，需核对`,
+  empty: '该截止日没有已入账库存',
+  columns: { warehouse: '仓库', owner: '货主', product: '商品', packages: '包数', weight: '吨数', note: '数据提示' },
+  pendingInbound: '待确认入库',
+  pendingOutbound: '待确认出库',
+  pendingHint: '这些单据还没入账，不计入上面的汇总',
+  pendingEmpty: '没有待确认单据',
+  pendingTotal: (total: number) => `共 ${total} 条`,
+  pendingTruncated: (limit: number) => `仅显示前 ${limit} 条`,
+  originalDate: (date: string) => `原业务日期 ${date}`,
+  exportFormat: '导出格式',
+  export: '导出',
+  negative: stockAsOfCopy.negative,
+  exportTooLarge: stockAsOfCopy.exportTooLarge,
+} as const;

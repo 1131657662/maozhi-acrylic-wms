@@ -24,6 +24,7 @@
 | HTTP | `POST /api/v1/stock/adjustments` | 手工调整（原因必填、幂等、乐观校验） |
 | Web 页面 | `apps/web/src/pages/stock.tsx`、`pages/stock-journal.tsx` | 库存概览、流水 |
 | Web 交互 | `apps/web/src/features/stock/*` | 表格、流水抽屉、调整弹窗、库龄投影 |
+| Web 交互 | `apps/web/src/features/stock/as-of-*.tsx`、`use-as-of*.ts`、`as-of-*.ts` | 库存页右上「截止日查询」抽屉（P3-0b）：快捷截止日（今天/上月末/本月末，本月末未到达时禁用）、仓库/货主/商品筛选、汇总表与合计行、负数提示、待确认入/出库清单、XLSX/CSV 导出；入口挂在库存概览页头，不新增侧栏或路由 |
 
 ### 2.2 盘点
 
@@ -110,6 +111,7 @@
 - 待确认：已入账前 `inbound_receipts.posting_state='pending' AND status='pending'`、`outbound_orders.status IN ('open','partially_shipped')` 且有效业务日期（有日期更正取最新，否则 `business_date`）`<=date`；出库的待发量复用 `web-lists/outbound-actual.ts` 的实发/更正口径。每类最多 200 条，返回 `total` 与 `truncated`；行同时给 `businessDate` 与 `effectiveBusinessDate`。
 - 筛选：`warehouse`/`product` 为编码或名称包含匹配；`owner` 为显式货主码（逐码校验），未指定时包含全部货主（含停用），便于历史对账。
 - 导出列固定为 仓库/货主/商品/包数/吨数/截止日/数据提示，不写内部编码或 UUID；行数受 `WEB_EXPORT_MAX_ROWS` 限制，超出 422。
+- Web（P3-0b）：库存概览页头「截止日查询」打开只读抽屉，默认查到今天并自动查询；快捷截止日为今天/上月末/本月末，本月末是未来日期时按钮禁用（截止日不得晚于上海今天，日期选择器同样禁用未来日期）。查询按钮提交一次请求（输入过程中不请求）；抽屉内展示合计、汇总表（仅名称与包/吨）、`negativeRows>0` 时的「N 行负库存，需核对」提示与行内「负库存，需核对」标记，以及按业务日期过滤的待确认入/出库清单。导出按最近一次查询条件直链下载（XLSX 默认，可切 CSV），失败（如行数超上限）在抽屉内显示中文原因。
 
 ## 4. 数据流与表
 
@@ -129,7 +131,7 @@
 
 - 上游：主数据（商品资格/启用、仓库）、业务日期、单据编号（盘点单号内部生成）。
 - 下游：盘点回写调用 `inventory/posting.ts`；`stocktake/window.ts` 被入库/出库/调整/更正共同调用；报表与库龄读取 `stock_journal`。
-- 契约：`stock-journal.ts`、`stock-movements.ts`、`stock-source.ts`、`stock-aging.ts`、`inventory-scope.ts`、`stocktake*.ts`、`inventory-posting.ts`。
+- 契约：`stock-journal.ts`、`stock-movements.ts`、`stock-source.ts`、`stock-aging.ts`、`stock-as-of.ts`、`inventory-scope.ts`、`stocktake*.ts`、`inventory-posting.ts`。
 
 ## 6. 关键不变量与易错点
 

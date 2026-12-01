@@ -12,6 +12,7 @@ import { useListState, type ListState } from '../../components/BusinessList/use-
 import { businessCopy } from '../../business-copy';
 import { webListKeys } from '../web-lists/keys';
 import { AdjustmentDrawer } from './adjustment-drawer';
+import { StockAsOfEntry } from './as-of-panel';
 import { StockJournal } from './journal';
 import { stockListColumns } from './list-columns';
 import { StockListSubtotal } from './list-subtotal';
@@ -110,6 +111,7 @@ function stockListConfig(state: ListState, onAdjust: (row: WebStockRow) => void)
     ),
     extra: (
       <Toolbar>
+        <StockAsOfEntry />
         <span data-testid="stock-source-label">
           <StatusTag status={businessCopy.outboundStock1} />
         </span>
