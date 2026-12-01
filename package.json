@@ -21,7 +21,7 @@
     "check:copy": "tsx scripts/check-copy.ts",
     "check:preflight": "npm run typecheck && npm run check:copy && npm run check:design-tokens && npm run check:hover-tooltip",
     "test:design-tokens": "tsx --test scripts/design-tokens/*.test.ts",
-    "test:e2e": "playwright test && playwright test -c playwright.catalog.config.ts",
+    "test:e2e": "tsx scripts/e2e-suites.ts",
     "test:e2e:impact": "tsx scripts/e2e-impact.ts",
     "setup:demo": "tsx scripts/setup-demo.ts",
     "setup:sample": "tsx scripts/setup-sample.ts",
