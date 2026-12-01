@@ -14,8 +14,8 @@
 |---|---|---|
 | `apps/api` | 唯一后端，所有写入与查询 | Express 5、TypeScript、Zod 4、mysql2 原生参数化 SQL、pino、ExcelJS |
 | `apps/web` | Web 工作台（业务操作主入口） | Umi Max 4.7.3、React 19.3.1、antd 6.7.0、ProComponents 3.1.15-9、TanStack Query 5、ECharts 6 |
-| `apps/miniapp` | 微信小程序，只读查询 | 原生小程序 + Vant Weapp 1.11.7，3 个页面（登录、出库列表、详情） |
-| `apps/pda` | Android PDA，只写扫码记录 | Kotlin、Room 2.7.1、WorkManager、OkHttp；`compileSdk 36`、`minSdk 28`、包名 `cn.maozhi.wms.pda`（debug 后缀 `.debug`） |
+| `apps/miniapp` | 微信小程序，当前只读查询；目标端侧作业见 `docs/DEVICE_ENDPOINT_SPEC.md` | 原生小程序 + Vant Weapp 1.11.7，当前 3 个页面（登录、出库列表、详情） |
+| `apps/pda` | Android PDA，当前扫码记录/离线补传；目标端侧作业见 `docs/DEVICE_ENDPOINT_SPEC.md` | Kotlin、Room 2.7.1、WorkManager、OkHttp；`compileSdk 36`、`minSdk 28`、包名 `cn.maozhi.wms.pda`（debug 后缀 `.debug`） |
 | `packages/contracts` | 请求/响应契约、文案、常量、状态映射 | Zod schema + TS 常量，前后端与 PDA/小程序共享 |
 | `scripts` | 初始化、迁移/备份、性能与迁移验证、E2E 测试服务、L0/L1 测试预检脚本 | tsx 脚本 + Node |
 | `tests/e2e` | Playwright 浏览器验收 | 两套配置：主套件与目录套件 |
@@ -35,7 +35,7 @@
 - 条码目录：整版快照上传、版本化、候选放弃、PDA 离线同步与交接。
 - 报表与工作台：出入库明细、月度汇总、周转率、库龄、数据看板、统一导出。
 - 运维：操作日志（含失败尝试与脱敏原始数据）、单据编号、业务日期与日期更正、消息中心、备份/恢复演练/健康检查。
-- 端能力：Web 全功能；PDA 扫码与离线补传；小程序只读查询。
+- 端能力：Web 全功能；PDA 当前扫码与离线补传；小程序当前只读查询。**目标口径（2026-12-01 生效，代码未实现）**见 `docs/DEVICE_ENDPOINT_SPEC.md`：PDA 与小程序功能对等，都能查库存、看入/出库单、扫码或选件重桶、回传 Web；PDA 为 M71 小屏/实体扫码/可离线，小程序为手机/相机/在线/大屏；两端不确认/不扣库存，没有扫码纸单。
 
 ### 3.2 不做（明确范围外）
 
@@ -54,8 +54,9 @@
 
 ## 4. 必须守住的不变量（红线）
 
-1. **扫码不参与库存**：库存只认 Web 人工填写的实发；PDA「结束扫码」不等于出库。
+1. **扫码不参与库存**：库存只认 Web 人工填写的实发；PDA/小程序「结束扫码」或「提交选择」不等于出库。
 2. **入库不扫码**：入库只录包数和总吨数，不用统一件重推算总重量。
+3. **端侧功能对等**：PDA 与小程序都能扫码/选件重桶；没有扫码纸单；PDA 必须离线可用，小程序在线；两端都不确认/不扣库存（目标口径，见 `docs/DEVICE_ENDPOINT_SPEC.md`）。
 3. **扫码记录不可变**：每条记录 UUID 与正文不可变；重试保留原 UUID/正文；离线与冲突记录不静默丢弃。
 4. **单用户**：保留身份验证、操作日志、数据校验、备份恢复；不建多租户/RBAC。
 5. **只连本地合成库**：不配置生产连接、不执行生产写入、不修改 warehouse 系统。

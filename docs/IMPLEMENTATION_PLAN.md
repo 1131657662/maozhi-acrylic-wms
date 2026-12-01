@@ -1,5 +1,7 @@
 # 四端重建 / 第一里程碑
 
+> **2026-12-01 端侧修正（生效）**：PDA 与微信小程序功能对等，都能查库存、看入/出库单、扫码或选件重桶、回传 Web；PDA（Mobydata m71，480×800）可离线、实体扫码、小屏，必须无网作业并联网自动上传；小程序手机、相机扫码、在线、大屏；没有扫码纸单；两端不确认/不扣库存。旧“纸单/PDA 二选一、小程序只读/只辅助纸单”口径废止，见 `DEVICE_ENDPOINT_SPEC.md` 与 `DECISION_LOG`「PDA/小程序端侧作业口径」。P4 仍可沿用原批次编号，但通道/页面/离线要求按新规格重写。
+
 ## P3-0d 月度硬关账/重述（2026-12-01 已按用户授权以 `--no-ff` 合并 master：merge `4bf50e0`；代码 HEAD `c8cf3f8`；origin/master 同步；收尾 `codex/p3-0d-closeout`）
 
 - 提交：`53ecc03`（t1：040 会计期间/快照 + 关账/重开/查询 API）→ `a50fb55`（t2：9 类写入入口守卫 + 并发）→ `491f604`（t3：Web 维护页「会计期间」页签）→ `5873c2a`（t6：关账月建单/编辑日期守卫）→ `c8cf3f8`（t5 收尾文档）→ **合并 `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`）**。分支 `codex/inventory-period-close`（起点 `master@c1d5a6e`）；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。

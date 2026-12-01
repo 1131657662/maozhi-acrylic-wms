@@ -1,5 +1,7 @@
 # 茂智云仓 · 腈纶仓储管理系统｜Web 页面改版规格（待确认）
 
+> **2026-12-01 端侧修正**：本文 §3/§7 等关于“小程序只读/只辅助纸单、纸单/PDA 二选一、PDA 只扫码”的描述为历史口径；端侧以 `DEVICE_ENDPOINT_SPEC.md` 为准（PDA/小程序功能对等、都能扫码/选件重桶、PDA 可离线、没有扫码纸单、两端不确认/不扣库存）。本文只保留 Web 页面改版内容。
+
 ## Web 壳改用 ProLayout 官方 mix header（2026-11-27 生效）
 
 Web 壳由 ProLayout 官方 mix header 渲染：Logo 进顶栏、侧栏从顶栏下方开始、`splitMenus` 关闭并保留六组；面包屑、铃铛、账号进入官方 header 槽位，删除自定义 `ContentLayout` 顶栏；吸顶与 48px 高度对齐由官方 header 承担。视觉与几何口径见 [VISUAL_SPEC「内容区顶栏」](VISUAL_SPEC.md#内容区顶栏) 及其「壳改造影响面与回归口径」表。本批不改本文的 Layout A/B/C/D 页面归类、路由、页面内容与交互。

@@ -57,8 +57,8 @@ npm run dev
 ```text
 apps/web          React 19 / Ant Design Pro v6.0.3 / Umi Max 工作台
 apps/api          Express 模块化后端，MySQL 8 本地隔离开发库
-apps/miniapp      原生微信小程序，只读出库查询
-apps/pda          Kotlin / Room / WorkManager 出库扫码
+apps/miniapp      微信小程序，手机作业端（目标：相机扫码/查库存/入出库单/件重桶；当前只读查询）
+apps/pda          Kotlin / Room / WorkManager，M71 小屏作业端（目标：实体扫码/离线/件重桶；当前扫码基础）
 packages/contracts  Zod 请求/响应契约、单位与类型
 scripts           初始化、测试服务、备份/恢复、API 文档生成
 tests/e2e         浏览器验收
