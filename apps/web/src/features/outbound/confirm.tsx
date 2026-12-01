@@ -11,6 +11,7 @@ import { ShipmentEntry } from './shipment-entry';
 import { OrderHeader, type OutboundDocument } from './object-header';
 import { objectCopy as copy } from './object-copy';
 import { LifecyclePanel } from '../document-lifecycle/panel';
+import { useIsAdmin } from '../auth/role-gate';
 import { OrderOperations, OrderLookups } from './object-sections';
 import { DocumentAudit } from '../inbound/receipt-audit';
 import { ShipmentMetrics } from './shipment-metrics';
@@ -21,6 +22,7 @@ import { CustomFieldReadonlySection, CustomFieldLineValues } from '../custom-fie
 import { productLabel } from '../../lib/product-label';
 
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
+  const admin = useIsAdmin();
   const { data: shipments, error: shipmentError, refetch: reload } = useShipments(order.id);
   const [entry, setEntry] = useState<ShipmentList | null>(null);
   const [awaitingResult, setAwaitingResult] = useState(false);
@@ -90,7 +92,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
               <OrderOperations order={order} readOnly={readOnly} />
             </Flex>
             {shipments && <ClosureEvidence data={shipments} />}
-            <LifecyclePanel inline={{}} kind="outbound" id={order.id} readOnly={readOnly} />
+            <LifecyclePanel inline={{}} kind="outbound" id={order.id} readOnly={readOnly || !admin} />
           </div>
           {shipments && <ShipmentRecords data={shipments} />}
         </section>

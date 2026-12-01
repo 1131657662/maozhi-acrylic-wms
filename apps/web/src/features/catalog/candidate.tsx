@@ -4,6 +4,7 @@ import { listTime, type CatalogUploadResult, type CatalogVersion } from '@wms/co
 import { RequestError } from '../../components/RequestError';
 import { Card, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
+import { useIsAdmin } from '../auth/role-gate';
 import { DiffPreview } from './diff-preview';
 import { catalogKeys } from './keys';
 import { catalogStatusPresentation } from './query-display';
@@ -23,6 +24,7 @@ export function CatalogCandidate({
   onCandidate: (result: CatalogUploadResult) => void;
 }) {
   const { data: current, error: detailError, refetch } = useQuery(catalogKeys.version(upload.version!.versionId));
+  const admin = useIsAdmin();
   const version = current ?? upload.version!;
   const status = catalogStatusPresentation(version.status);
   return (
@@ -41,8 +43,9 @@ export function CatalogCandidate({
               action={<Button onClick={() => void refetch()}>{copy.retry}</Button>}
             />
           )}
-          <CandidatePublish version={version} allowed={allowed && !detailError && !!current} />
-          <CandidateActions version={version} onCandidate={onCandidate} />
+          {/* 发布 / 放弃 / 重建整版目录仅管理员可做；仓管员只能上传形成候选。 */}
+          {admin && <CandidatePublish version={version} allowed={allowed && !detailError && !!current} />}
+          {admin && <CandidateActions version={version} onCandidate={onCandidate} />}
           <DiffPreview key={version.versionId} version={version} />
         </Space>
       </Card>

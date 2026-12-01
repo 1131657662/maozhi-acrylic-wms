@@ -11,6 +11,7 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
 import { formatTime } from '../../lib/format-time';
 import { spacing } from '../../theme/design-tokens';
+import { useIsAdmin } from '../auth/role-gate';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from './copy';
 import { ProductEditor } from './product-editor';
 import { ProductImportDrawer } from './product-import-drawer';
@@ -33,6 +34,7 @@ const STATUS_OPTIONS = [
 
 /** 商品页签（P2-1）：按货主/关键字/外部编码/分类/状态筛选，抽屉建档，导入与停用。 */
 export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: string) => void }) {
+  const admin = useIsAdmin();
   const [query, setQuery] = useState<ProductQuery>({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '', status: 'all' });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<MasterItem | null>(null);
@@ -75,37 +77,43 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
     { title: t.updatedAt, width: 170, render: (_, row) => (row.updatedAt ? formatTime(row.updatedAt) : '—') },
     {
       title: '操作',
+      key: 'actions',
       valueType: 'option',
       width: 150,
       render: (_, row) => (
         <Space>
-          <Button type="link" onClick={() => setEditing(row)}>
-            {t.edit}
-          </Button>
+          {/* 基础资料写入仅管理员可做；批次子视图是只读查询，仓管员保留入口。 */}
+          {admin && (
+            <Button type="link" onClick={() => setEditing(row)}>
+              {t.edit}
+            </Button>
+          )}
           {/* 批次子视图（P2-2）：带 productId 过滤，不新增路由。 */}
           {onShowBatches && row.id && (
             <Button type="link" onClick={() => onShowBatches(row.id!)}>
               {t.batchView}
             </Button>
           )}
-          <Popconfirm
-            title={`${row.active ? t.disableProduct : t.enableProduct} ${row.name}`}
-            okText={lock.text(t.confirm)}
-            okButtonProps={lock.button}
-            onConfirm={() =>
-              lock.run(async () => {
-                try {
-                  await update.mutateAsync({ catalog: 'products', code: row.code, active: !row.active });
-                } catch {
-                  /* RequestError retains the failure and referencing documents below. */
-                }
-              })
-            }
-          >
-            <Button type="link" loading={update.isPending}>
-              {row.active ? t.inactive : t.active}
-            </Button>
-          </Popconfirm>
+          {admin && (
+            <Popconfirm
+              title={`${row.active ? t.disableProduct : t.enableProduct} ${row.name}`}
+              okText={lock.text(t.confirm)}
+              okButtonProps={lock.button}
+              onConfirm={() =>
+                lock.run(async () => {
+                  try {
+                    await update.mutateAsync({ catalog: 'products', code: row.code, active: !row.active });
+                  } catch {
+                    /* RequestError retains the failure and referencing documents below. */
+                  }
+                })
+              }
+            >
+              <Button type="link" loading={update.isPending}>
+                {row.active ? t.inactive : t.active}
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -191,14 +199,16 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
         }}
         toolbar={{
           title: <SectionTitle title={t.productName} />,
-          actions: [
-            <Button key="import" onClick={() => setImporting(true)}>
-              {t.importTitle}
-            </Button>,
-            <Button key="new" type="primary" onClick={() => setCreating(true)}>
-              {t.newProduct}
-            </Button>,
-          ],
+          actions: admin
+            ? [
+                <Button key="import" onClick={() => setImporting(true)}>
+                  {t.importTitle}
+                </Button>,
+                <Button key="new" type="primary" onClick={() => setCreating(true)}>
+                  {t.newProduct}
+                </Button>,
+              ]
+            : [],
         }}
         locale={{ emptyText: t.productEmpty }}
       />

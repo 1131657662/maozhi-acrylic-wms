@@ -1,4 +1,5 @@
 import type { DateCorrectionHistory, InboundReceipt } from '@wms/contracts';
+import { useIsAdmin } from '../auth/role-gate';
 import { CorrectionDetailActions } from '../corrections/detail-actions';
 import { CorrectionSummaryPanel } from '../corrections/summary';
 import { DateCorrectionPanel } from '../date-corrections/panel';
@@ -17,10 +18,11 @@ function changesLabel(receipt: InboundReceipt, history?: DateCorrectionHistory) 
   return labels.join('、') || text.noChanges;
 }
 function Changes({ receipt: r }: { receipt: InboundReceipt }) {
+  const admin = useIsAdmin();
   return (
     <DateCorrectionPanel
       target={{ kind: 'inbound', id: r.id }}
-      readOnly={r.postingState !== 'confirmed'}
+      readOnly={r.postingState !== 'confirmed' || !admin}
       renderHistory={(history, dateContent) => (
         <details>
           <summary>
@@ -37,9 +39,12 @@ function Changes({ receipt: r }: { receipt: InboundReceipt }) {
   );
 }
 function Actions({ receipt: r }: { receipt: InboundReceipt }) {
+  const admin = useIsAdmin();
   const confirmed = r.postingState === 'confirmed',
     allowed = confirmed && !!r.corrections?.allowed;
   const terminal = r.postingState === 'voided' || r.postingState === 'reversed';
+  // 撤销/作废与数量更正仅管理员可做：仓管员页面不渲染这些入口（API 仍以 403 兜底）。
+  if (!admin) return null;
   return (
     <section data-testid="document-bottom-actions">
       <h2>{text.actions}</h2>

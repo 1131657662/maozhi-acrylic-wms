@@ -1,6 +1,6 @@
 # 功能：系统（认证、日志、编号、日期、消息、维护）
 
-> 代码事实摘要。最后核对：2026-12-01，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色、账号管理 API、t2 路由级角色守卫）已实现、待评审与合并；master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
+> 代码事实摘要。最后核对：2026-12-01，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色、账号管理 API、t2 路由级角色守卫、t3 Web 账号页签与角色可见性）已实现、待评审与合并；master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
 > 权威规格：`docs/MULTI_USER_SPEC.md`（041）、`docs/OPS_PAGES_SPEC.md`、`docs/AUDIT_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/CUTOVER_PLAN.md`。
 
 ## 1. 职责
@@ -126,6 +126,20 @@
 - 关账快照按 `stock_journal.effective_date <= 期间末日` 聚合仓/货主/商品包吨，只增不改；重开保留 version 与历史记录，再关账 version+1。
 - Web 只展示与触发，不自行判定可关账；有待确认单据时关账弹窗只给拦截说明与单号表，确认按钮禁用且不发请求。建单页未预先感知关账月，保存时显示 API 的 `PERIOD_CLOSED` 中文原因（AF-P3-0D-4）。
 - 界面用语遵循 `UX_STANDARDS` §11.6：状态用契约 `accountingPeriodStatusLabels`（开启/已关账），关账产物在界面称「关账记录」「关账版本」，不展示内部 ID。
+
+### 2.8 账号页签与角色可见性（041 t3）
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| Web | `apps/web/src/pages/maintenance.tsx` → `features/maintenance/page.tsx` 第四个页签「账号」 | 不新增侧栏与路由；整页仅管理员，仓管员看到中文 403 说明 |
+| 代码 | `features/accounts/*` | 列表、新建抽屉、重置密码弹窗、停用/启用、角色调整、命令与查询键 |
+| 代码 | `features/auth/role-gate.tsx` | `useIsAdmin()` / `AdminOnly`：读会话 `role` 决定入口是否渲染 |
+| 代码 | `api/account-error.ts` | `/accounts` 失败文案按契约中文直出，其余路径保持通用兜底 |
+
+- 整页权限：`/maintenance/*` 全部路由在 t2 已是 admin-only；页面按会话角色提前显示 `Result 403`（「只有管理员可以进入系统维护」），不渲染备份/健康/会计期间/账号任何页签，也不发账号列表请求。
+- 账号页签：列表（用户名、姓名、角色、状态、最近登录），新建（默认「仓管员」）、停用/启用、重置密码、调整角色；停用二次确认，当前登录账号的停用按钮禁用（API 仍以 409 兜底）；成功后失效账号列表与 `authKeys.session`。
+- 角色可见性（仓管员不渲染，API 仍 403 `ROLE_NOT_ALLOWED` 兜底）：撤销/作废/批量撤销、数量更正与业务日期更正、短关、库存手工调整、基础资料与批次/字段配置写与导入、目录发布/放弃/重建、索引回填重跑。仓管员保留建单/改计划、清点与扫码、确认入库、确认发货与完成发货、盘点、查询导出、条码目录上传。
+- 既有列表页（入/出库、库存、基础资料）仍按角色返回数据；页面隐藏不改接口口径，两者不一致时以 API 为准。
 
 ## 3. 数据流与表
 

@@ -1,0 +1,148 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from '@playwright/test';
+import { ACCOUNT_TEXT } from '@wms/contracts';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { e2eDatabase, inventoryCell, receipt, screenshotWidths } from './inventory-helpers';
+import { signInAs } from './session';
+import { test } from './list-test';
+
+/**
+ * 基础多用户（041）Web 验收：管理员账号页签 + 仓管员只保留作业入口。
+ * 账号命令的边界（最后一个管理员、停用自己、会话失效）由 API 测试覆盖；这里验页面入口与中文提示。
+ */
+const operatorPassword = 'Operator-password-123';
+const resetPassword = 'Operator-reset-456';
+const newUsername = () => `e2e-op-${randomUUID().slice(0, 8)}`;
+
+async function browserSignIn(page: import('@playwright/test').Page, username: string, password: string) {
+  await page.context().clearCookies();
+  await signInAs(page, username, password);
+}
+
+test('账号页签：新建仓管员、停用/启用、重置密码与调整角色，1440/1280 无整页横滚', async ({ page }) => {
+  await page.goto('/maintenance');
+  await page.getByRole('tab', { name: '账号', exact: true }).click();
+  const table = page.getByTestId('account-table');
+  await expect(table).toBeVisible();
+  // 迁移 041 回填：既有账号 owner 仍是管理员。
+  await expect(table.getByRole('row').filter({ hasText: 'owner' }).first()).toContainText('管理员');
+
+  const username = newUsername();
+  await page.getByRole('button', { name: '新建账号', exact: true }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toContainText('新建账号');
+  await drawer.getByLabel('用户名', { exact: true }).fill(username);
+  await drawer.getByLabel('姓名', { exact: true }).fill('合成仓管员');
+  await drawer.getByLabel('初始密码', { exact: true }).fill(operatorPassword);
+  await drawer.getByLabel('确认密码', { exact: true }).fill(operatorPassword);
+  // 默认角色 = 仓管员（不用管理员身份创建仓管员时额外选择）。
+  await expect(drawer.getByText('仓管员', { exact: true })).toBeVisible();
+  await drawer.getByRole('button', { name: '创建账号', exact: true }).click();
+  await expect(page.getByText(`已创建账号 ${username}`)).toBeVisible();
+  const row = table.getByRole('row').filter({ hasText: username });
+  await expect(row).toContainText('仓管员');
+  await expect(row).toContainText('启用');
+  await expect(row).toContainText('从未登录');
+
+  // 重复用户名：中文提示来自契约，不退化成通用「保存冲突」。
+  await page.getByRole('button', { name: '新建账号', exact: true }).click();
+  await page.getByLabel('用户名', { exact: true }).fill(username);
+  await page.getByLabel('初始密码', { exact: true }).fill(operatorPassword);
+  await page.getByLabel('确认密码', { exact: true }).fill(operatorPassword);
+  await page.getByRole('button', { name: '创建账号', exact: true }).click();
+  await expect(page.getByTestId('account-create-error')).toContainText(ACCOUNT_TEXT.exists);
+  await page.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await row.getByRole('button', { name: '停用', exact: true }).click();
+  await page.getByRole('button', { name: '确认停用', exact: true }).click();
+  await expect(page.getByText(`${username} 已停用，该账号的登录已失效`)).toBeVisible();
+  await expect(row).toContainText('停用');
+
+  await row.getByRole('button', { name: '启用', exact: true }).click();
+  await expect(page.getByText(`${username} 已启用，请让对方重新登录`)).toBeVisible();
+  await expect(row).toContainText('启用');
+
+  await row.getByRole('button', { name: '重置密码', exact: true }).click();
+  const modal = page.getByRole('dialog');
+  await expect(modal).toContainText('重置后，该账号在网页端、扫码枪与小程序上的登录都会失效');
+  await modal.getByLabel('新密码', { exact: true }).fill(resetPassword);
+  await modal.getByLabel('确认新密码', { exact: true }).fill(resetPassword);
+  await modal.getByRole('button', { name: '确认重置', exact: true }).click();
+  await expect(page.getByText(`${username} 的密码已重置，旧登录已失效`)).toBeVisible();
+
+  // 调整角色需要二次确认；成功后列表即时更新为新角色。
+  await row.getByRole('button', { name: '调整角色', exact: true }).click();
+  const roleModal = page.getByRole('dialog');
+  await expect(roleModal).toContainText(`把 ${username} 的角色改为仓管员？`);
+  await roleModal.getByRole('radio', { name: '管理员', exact: true }).check();
+  await expect(roleModal).toContainText(`把 ${username} 的角色改为管理员？`);
+  await roleModal.getByRole('button', { name: '确认调整', exact: true }).click();
+  await expect(page.getByText(`${username} 的角色已改为管理员`)).toBeVisible();
+  await expect(row).toContainText('管理员');
+
+  await screenshotWidths(page, 'multi-user-accounts');
+});
+
+test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/更正/基础资料写/调整库存隐藏，建单与确认照常', async ({
+  page,
+}) => {
+  const username = newUsername();
+  const created = await page.request.post('/api/v1/accounts', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { username, displayName: '合成仓管员', password: operatorPassword, role: 'operator' },
+  });
+  expect(created.status()).toBe(200);
+
+  await browserSignIn(page, username, operatorPassword);
+
+  // 账号管理：API 403 且是中文业务提示。
+  const forbidden = await page.request.get('/api/v1/accounts');
+  expect(forbidden.status()).toBe(403);
+  expect((await forbidden.json()).message).toBe(ACCOUNT_TEXT.roleDenied);
+  const deniedWrite = await page.request.post('/api/v1/accounts', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { username: newUsername(), password: operatorPassword, role: 'operator' },
+  });
+  expect(deniedWrite.status()).toBe(403);
+  expect((await deniedWrite.json()).message).toBe(ACCOUNT_TEXT.roleDenied);
+
+  // 系统维护整页仅管理员：显示中文说明，不渲染账号页签。
+  await page.goto('/maintenance');
+  await expect(page.getByText('只有管理员可以进入系统维护', { exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '账号', exact: true })).toHaveCount(0);
+  await screenshotWidths(page, 'multi-user-operator-maintenance');
+
+  // 基础资料写入口隐藏，列表仍可查。
+  await page.goto('/master-data');
+  await expect(page.getByRole('button', { name: '新增商品', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '导入商品', exact: true })).toHaveCount(0);
+  await expect(page.locator('.ant-table-row').first()).toBeVisible();
+
+  // 手工调整库存隐藏（库存查询保留）。
+  await page.goto('/stock');
+  await expect(page.getByTestId('stock-row-packages').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '调整库存', exact: true })).toHaveCount(0);
+
+  // 建单与确认入库仍属仓管作业。
+  await page.goto('/inbound');
+  await expect(page.getByRole('button', { name: '登记入库', exact: true })).toBeVisible();
+  const db = e2eDatabase();
+  let cell: { productCode: string; warehouseCode: string };
+  try {
+    cell = await inventoryCell(db);
+  } finally {
+    await db.close();
+  }
+  const doc = await receipt(page, cell);
+  await page.goto(`/inbound/${doc.id}`);
+  await expect(page.getByRole('button', { name: '核对并确认入库' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '数量更正', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '核对撤销误确认', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('document-bottom-actions')).toHaveCount(0);
+  await page.getByRole('button', { name: '核对并确认入库' }).click();
+  await page.getByRole('button', { name: '确认入账', exact: true }).click();
+  await expect(page.getByText('已确认入账').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '核对撤销误确认', exact: true })).toHaveCount(0);
+  await screenshotWidths(page, 'multi-user-operator-inbound');
+});

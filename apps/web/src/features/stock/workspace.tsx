@@ -10,6 +10,7 @@ import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
 import { useListState, type ListState } from '../../components/BusinessList/use-list-state';
 import { businessCopy } from '../../business-copy';
+import { useIsAdmin } from '../auth/role-gate';
 import { webListKeys } from '../web-lists/keys';
 import { AdjustmentDrawer } from './adjustment-drawer';
 import { StockAsOfEntry } from './as-of-panel';
@@ -25,6 +26,7 @@ import { reportInteractionCopy } from '../reports/interaction-copy';
 
 export function StockWorkspace() {
   const location = useLocation();
+  const admin = useIsAdmin();
   const state = useListState('warehouseCode', { scope: 'inventory' }, {}, [
     'source',
     'drilldown',
@@ -56,7 +58,7 @@ export function StockWorkspace() {
       <BusinessList
         state={state}
         query={stockListQuery}
-        config={stockListConfig(state, setSelected)}
+        config={stockListConfig(state, setSelected, admin)}
         filters={<StockFilters state={state} />}
         summary={
           <>
@@ -95,13 +97,13 @@ function StockFilters({ state }: { state: ListState }) {
   );
 }
 
-function stockListConfig(state: ListState, onAdjust: (row: WebStockRow) => void) {
+function stockListConfig(state: ListState, onAdjust: (row: WebStockRow) => void, canAdjust: boolean) {
   return {
     name: 'stock' as const,
     title: stockPageCopy.title,
     icon: <InboxOutlined />,
     description: stockPageCopy.description,
-    columns: stockListColumns(onAdjust),
+    columns: stockListColumns(onAdjust, canAdjust),
     emptyText: (
       <OwnerEmpty
         state={state}
