@@ -1,11 +1,11 @@
 # 功能：出库
 
 > 代码事实摘要。最后核对：2026-11-27，提交 `99541b2`，分支 `codex/f11-paste-batch`。
-> 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
+> 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责
 
-Web 建出库计划 → PDA 扫码记录 / Web 清点（只计数，不扣库存）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；扫码记录永不参与库存计算。
+Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前；目标为 PDA 与小程序都能扫码或选件重桶，见 `DEVICE_ENDPOINT_SPEC.md`）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；端侧扫码/选桶永不参与库存计算。
 
 ## 2. 入口
 

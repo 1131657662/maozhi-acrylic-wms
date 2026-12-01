@@ -7,6 +7,8 @@
 > 权威关系：本文已由用户 2026-11-27 确认；实施前按 §18 同步修订 `AGENTS.md`、`docs/DOMAIN_RULES.md`、`docs/README.md`、`docs/DECISION_LOG.md`、`docs/MASTER_DATA_SPEC.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PRINT_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/UX_STANDARDS.md`、`docs/PAGE_REDESIGN_SPEC.md`、`docs/VISUAL_SPEC.md` 等被 §18 点名的文件。未列出的旧规则继续有效。
 >
 > 本文件按用户 2026-11-27 指示新增，已在 `docs/README.md` 登记；2026-11-27 第三稿按 t4 六条残余与用户 17 项决定定稿，用户已确认并已合并；P1 文档就绪批按 §18 同步了 `AGENTS.md`、`DOMAIN_RULES.md`、`MASTER_DATA_SPEC.md`、`NUMBERING_SPEC.md`、`README.md`、`DECISION_LOG.md`，旧的「待合并」状态表述不再生效（保留在修订记录作历史）。
+>
+> **2026-12-01 端侧修正（重要）**：本文旧「纸单/PDA 二选一、小程序只辅助纸单」口径已被 [DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md) 取代。PDA 与小程序功能对等：都能查库存、看入库/出库单、扫码或选件重桶、回传 Web；没有扫码纸单；两端都不确认/不扣库存。`pick_channel`、纸单任务、旧 §0.3 第 7/12 项、§1.1、§8 等相关文字均为历史，不再作为新实现依据；旧行保留不删。
 
 ## 0. 阅读约定
 
@@ -44,12 +46,12 @@
 4. 聚合层与件重桶层并存，老库存聚合层数值不动；
 5. 订单行锚点=`行号 + 货主 + 商品 UUID + 批次/等级`，编码只是可空、可改的别名；
 6. 条码按货主隔离、按货主整版导入、只作辅助、不产生库存、不做标签打印；
-7. 通道互斥：建单二选一「纸单 / PDA」；纸单单不进 PDA，PDA 单不打印纸单；小程序只辅助纸单；
+7. ~~通道互斥：建单二选一「纸单 / PDA」；纸单单不进 PDA，PDA 单不打印纸单；小程序只辅助纸单；~~ **已废弃（2026-12-01，由 `DEVICE_ENDPOINT_SPEC.md` 取代）**：没有扫码纸单，PDA/小程序功能对等，都能扫码/选件重桶；
 8. 独立拣货任务：生成→打印→勾选→提交；纸单由任务打印，勾选结果 Web 回录；PDA 单不生成纸单任务；
 9. 通道只提交「选择/预填」；**唯一实发是 Web 逐桶/逐行录入并由操作员确认**；差异待复核后 Web 改选，再确认一次；
 10. 件重精度统一为 100 克（0.1kg），沿用现有 `%100`、`DECIMAL(12,4)` 与 CHECK，不新增克列；不为精度新增迁移；
 11. 旦数/孔数/光泽/色号、生产线/生产厂等质量与生产属性全部走自定义字段，不进核心；
-12. 小程序批准有限写入：只对纸单提交发货选择，不确认、不扣库存；
+12. ~~小程序批准有限写入：只对纸单提交发货选择，不确认、不扣库存；~~ **已废弃（2026-12-01，由 `DEVICE_ENDPOINT_SPEC.md` 取代）**：小程序与 PDA 功能对等，可扫码/选件重桶并回传 Web，仍不确认、不扣库存。
 13. 入库/出库字段清单（§9、§10）与信息字段边界；
 14. 自定义字段 7 类对象、全局一套定义、JSON + 索引、停用保留历史、不参与库存；字段配置放「基础资料」页签，不新增侧栏菜单；
 15. 老数据迁移：默认货主、聚合库存不动、历史单据补货主、条码目录按货主、`sku.txt` 继续兼容；

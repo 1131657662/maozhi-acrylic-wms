@@ -9,7 +9,7 @@ package.json            npm workspaces = apps/api, apps/web, packages/contracts
 AGENTS.md               项目硬约束（会话规则、红线、验证纪律）
 apps/api/               Express 5 后端 + SQL 迁移 + 域测试
 apps/web/               Umi Max + Ant Design Pro v6 工作台
-apps/miniapp/           原生微信小程序（只读）
+apps/miniapp/           原生微信小程序（当前只读；目标端侧作业见 docs/DEVICE_ENDPOINT_SPEC.md）
 apps/pda/               Kotlin Android（Room + WorkManager + OkHttp）
 packages/contracts/     Zod 契约、文案、常量、状态映射（前后端共享）
 scripts/                初始化/迁移/备份/性能与验收脚本
@@ -143,12 +143,16 @@ src/lib/            通用工具
 
 ## 7. PDA（Android）
 
+> 当前代码是扫码/离线补传基础；**目标端侧口径（2026-12-01 生效）**见 `docs/DEVICE_ENDPOINT_SPEC.md`：与小程序功能对等，可查库存、看入/出库单、扫码/选件重桶；设备为 Mobydata m71（480×800、Android 9/API 28、实体扫码/广播、可离线），必须无网作业并联网自动上传；不确认/不扣库存。
+
 - 目录：`auth`（会话）、`data`（Room 实体/DAO/迁移）、`network`（OkHttp ApiClient）、`scan`（计划/扫码/提交/目录/交接仓库）、`sync`（WorkManager Worker）、`ui`（`*Screen.kt`，经典 Android View：LinearLayout/TextView/AlertDialog，不是 Compose）。
 - 离线优先：计划与条码目录先下载到 Room，扫码事实本地保存，联网后按原 UUID/正文补传；`WorkManager` 负责重试。
 - 端点白名单只允许 `127.0.0.1:4310`、`10.0.2.2:4310`、`localhost:4310`（`ApiClient.kt:23`）；会话 8 小时过期后队列保留。
 - 包名/渠道：debug 后缀 `.debug`，使用独立 applicationId 不覆盖旧包；扫码枪键盘输入 + Enter 与手输条码。
 
 ## 8. 微信小程序
+
+> 当前代码是只读查询；**目标端侧口径（2026-12-01 生效）**见 `docs/DEVICE_ENDPOINT_SPEC.md`：与 PDA 功能对等，可相机扫码、查库存、看入/出库单、选件重桶、回传 Web；不确认/不扣库存；没有扫码纸单。
 
 - 原生小程序（非 Taro/uni-app），Vant Weapp 组件；页面仅 `login`、`outbound`、`detail`（`apps/miniapp/app.json`）。
 - 只读：没有写入/扫码入口；会话失效、分页、前缀查询、空态/错误态在 `utils/` 与页面内处理。

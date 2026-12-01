@@ -2,12 +2,12 @@
 
 > 这份文件回答：**产品做什么、现在做到哪、哪些已确认、下一步做什么、细节去哪看。**
 >
-> 事实基线：2026-12-01，`master` `8eee934`（**P3-0a/b 库存真实性已按授权合并 master**：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`、origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）；验收见 `P3_0_ACCEPTANCE.md`）。历史：P2-5 已合并（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）、P2-4 已合并（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）；验收见 `P2_5_ACCEPTANCE.md`、`P2_4_ACCEPTANCE.md`。
+> 事实基线：2026-12-01，`master` `9a2a327`（P3-0d 合并后收尾；P3-0d merge `4bf50e0`，代码 HEAD `c8cf3f8`；**P3-0a/b** merge `8eee934`、**P3-0c** merge `b1e95db`）。历史：P2-5 已合并（merge `d9a031f`）、P2-4 已合并（merge `891cf36`）；验收见 `P3_0D_ACCEPTANCE.md`、`P3_0C_ACCEPTANCE.md`、`P3_0_ACCEPTANCE.md`、`P2_5_ACCEPTANCE.md`、`P2_4_ACCEPTANCE.md`。
 > 本文件是产品入口，不替代专项规格；冲突按 `docs/README.md` 权威顺序。代码完成、构建通过、设备/生产验收必须分开记录。
 
 ## 1. 定位
 
-**茂智云仓 · 腈纶仓储管理系统**：大宗腈纶仓储的 Web 主系统，覆盖入库、库存、出库、盘点、主数据、条码目录、报表、审计、备份恢复。PDA 主要扫码，小程序辅助/备用，Web 唯一确认库存。
+**茂智云仓 · 腈纶仓储管理系统**：大宗腈纶仓储的 Web 主系统，覆盖入库、库存、出库、盘点、主数据、条码目录、报表、审计、备份恢复。PDA 与微信小程序是**功能对等的两个作业端**：都能查库存、看入库/出库单、扫码或选件重桶、回传 Web；Web 是唯一确认库存点。差异只在设备、网络、扫码方式和屏幕：PDA 是 M71 小屏、实体扫码、可离线；小程序是手机、相机扫码、在线、大屏适合件重桶。
 
 - 多仓、单用户内的多货主；多货主不是多租户。
 - 货主 = 来货方；客户 = 收货方。
@@ -29,14 +29,14 @@
 | 端 | 现在 | 目标 |
 |---|---|---|
 | Web | 所有业务、唯一库存确认 | 保持 |
-| PDA | 扫码；不能选件重桶 | 加选件重桶（P3-2） |
-| 小程序 | 只读查询 | 加微信扫码、选件重桶、商品找货；辅助/备用，不确认库存，不做离线/目录下载 |
+| PDA | 扫码记录/离线补传基础；未实现完整作业、件重桶、库存/入库/我的 | M71 小屏：查库存、入/出库单、扫码/选件重桶、离线作业、联网自动上传；功能不因小屏缩水 |
+| 小程序 | 3 页只读查询 | 手机：相机扫码、查库存、入/出库单、选件重桶、商品/包装查询、回传 Web；在线实时 |
 | 打印 | 按钮占位 | 后续接积木报表 |
 
 ## 4. 业务闭环
 
 1. 入库：建单待确认 → 核对/确认入账 → 库存/流水/审计；可撤销、作废、数量更正、日期更正。
-2. 出库：计划 → PDA/小程序扫码、清点或选件重桶（只提交选择/预填）→ Web 按人工实发确认 → 扣库存；支持分批、短关、完成、撤销、更正。
+2. 出库：计划 → PDA/小程序扫码或选件重桶（只提交作业结果/预填）→ Web 按人工实发确认 → 扣库存；支持分批、短关、完成、撤销、更正。两端都能扫码、都能选件重桶，不按设备固定分工。
 3. 库存：库存格、流水、来源、调整、库龄；**业务日期截止库存查询/导出与待确认清单（P3-0a/b，已合并 master）**；**会计期间月度关账/重开与关账版本快照（P3-0d，已按授权合并 master：merge `4bf50e0`）**；循环盘点待做。
 4. 纠错：原单不覆盖；撤销/更正追加反向/差额流水；日期更正独立；撤销/更正默认记原业务日、可改选（P3-0c），as-of 随新日期重算。
 5. 主数据、条码目录、报表、审计/备份恢复按现有规格。
@@ -46,7 +46,7 @@
 | 模块 | 现在 | 目标/缺口 | 状态 |
 |---|---|---|---|
 | 入库 | 建单/确认/撤销/作废/更正；自定义字段（含按值筛选/导出列） | 多用户、粗位置、包装特征、待确认提醒 | 主体已实现；自定义字段随 P2-4/P2-5 合并 |
-| 出库 | 计划/扫码/清点/分批/短关/更正/预填 | 预占、无通道互斥、PDA+小程序扫码/选件重桶、拣货任务、打印 | 主体已实现 |
+| 出库 | 计划/扫码/清点/分批/短关/更正/预填 | 预占、PDA+小程序端侧作业（功能对等）、拣货任务、打印 | 主体已实现；端侧作业另立批 |
 | 库存 | 当前库存/流水/调整/库龄；业务日期截止库存查询/导出、待确认清单、负数标记（P3-0a/b，已合并 master）；撤销/更正业务日期默认原业务日、可改选（P3-0c，已合并 master）；会计期间月度关账/重开、关账版本快照、关账月写入拦截（P3-0d，已按授权合并 master） | 循环盘点；关账通知/导出/打印 | P3-0a/b 已合并 master（merge `8eee934`）；P3-0c 已合并 master（merge `b1e95db`）；P3-0d 已按授权合并 master（merge `4bf50e0`，代码 HEAD `c8cf3f8`，origin/master 同步；t4 pass、L3 见 `P3_0D_ACCEPTANCE.md`） |
 | 盘点 | 全仓/选商品盘点，锁仓 | 循环抽盘，不锁全仓 | 缺 |
 | 主数据 | 商品/货主/客户/仓库/批次 | 包装颜色/包带/标签颜色、客户多地址 | 部分 |
@@ -64,7 +64,8 @@
 ### 6.1 已生效（已实现或已写入规格）
 
 - 入库不扫码；按包/吨或按件重二选一；不用统一件重反推。
-- 出库扫码只预填/凭证；唯一实发是 Web 人工逐行/逐桶录入并确认；结束扫码不等于出库。
+- 出库扫码/选件重桶只预填/形成作业结果；唯一实发是 Web 人工逐行/逐桶录入并确认；结束扫码或提交选择不等于出库。
+- PDA 与小程序功能对等：都能查库存、看入库/出库单、扫码或选件重桶、回传 Web；PDA 可离线、实体扫码、小屏；小程序在线、相机扫码、大屏；两端都不确认/不扣库存。
 - 库存只经 Web 确认链路、调整、撤销/更正、盘点回写改变；负库存禁止。
 - 扫码 UUID/正文不可变；重试保留原 UUID/正文。
 - 多货主：单据/库存/流水必须有货主；界面零“供应商”。
@@ -87,7 +88,7 @@
 | 粗位置 | 只记大概区域+包装特征；不建库位档案；选填、可后补 |
 | 出库预占 | 建计划先占库存；显示可用/已占；撤单/发完释放 |
 | 账号 | 管理员+仓管员；仓管员可确认；撤销/更正/主数据/账期只管理员 |
-| 端能力 | PDA：扫码+选件重桶；小程序：微信扫码+选件重桶+商品找货；都只提交选择/预填，不确认库存；两端互为备用 |
+| 端能力 | PDA 与小程序功能对等：查库存、看入库/出库单、扫码/选件重桶、回传 Web；PDA 是 M71 小屏/实体扫码/可离线，小程序是手机/相机/在线/大屏；都不确认库存；详见 `DEVICE_ENDPOINT_SPEC.md` |
 | 打印交互 | 列表上方按钮；悬停展开模板；点模板直接打印；不做第二层弹窗 |
 | 不做 | 收货差异（现场已核对）；送货签收（只管仓）；对账单后置 |
 
@@ -96,7 +97,8 @@
 | 冲突 | 现有规格 | 最新意图 |
 |---|---|---|
 | 多用户 | `AGENTS.md`/`DOMAIN_RULES` 单用户 | 管理员+仓管员 |
-| 通道互斥 | `MULTI_OWNER_SPEC` 纸单/PDA 互斥、小程序只辅助纸单 | 不互斥；纸单/PDA/小程序都只是选择/预填；PDA 和小程序都能扫码、选件重桶；Web 唯一实发 |
+| 通道互斥 | `MULTI_OWNER_SPEC` 纸单/PDA 互斥、小程序只辅助纸单 | **已由 `DEVICE_ENDPOINT_SPEC.md`（2026-12-01 生效）取代**：没有扫码纸单；PDA/小程序功能对等，都能扫码/选件重桶；旧规格待修，历史保留 |
+| 端侧设备 | 旧规格按纸单/PDA 通道划分，小程序只辅助纸单 | 两端功能对等；差异仅是 M71 小屏/实体扫码/离线 vs 手机相机/在线/大屏；见 `DEVICE_ENDPOINT_SPEC.md` |
 | 打印交互 | `PRINT_SPEC` 360px 点击面板 | 列表上方按钮，悬停下拉模板 |
 | 报表归期 | `DOMAIN_RULES` 默认按入账日 | 新增“库存截止”按业务日期；**P3-0a/b 已实现为独立截止库存接口/抽屉，默认报表归期不变**；是否改默认报表另定，不静默改旧口径 |
 
@@ -119,6 +121,7 @@
 
 **其后**
 - P3-1/P3-2/P3-3 库存聚合、批次桶层、单据行批次/等级/件重。
+- **端侧作业（PDA/小程序）**：功能对等，规格 `DEVICE_ENDPOINT_SPEC.md` 已生效；两端都能查库存、看入/出库单、扫码/选件重桶、回传 Web；PDA 可离线，小程序在线；不确认库存。实现前另拆批次。
 - P4 通道/拣货任务/Web 实发面板/多用户；PDA 和小程序扫码、选件重桶。
 - B9 打印（积木报表）/打印配置/对账单；计费后置。
 - 客户多地址、偏好中心按原设计后置。
@@ -154,7 +157,7 @@
 | 入库/出库 | [OUTBOUND_FACT_SPEC.md](OUTBOUND_FACT_SPEC.md)、[B5C_SPEC.md](B5C_SPEC.md)、[INBOUND_PER_LINE_ACCEPTANCE.md](INBOUND_PER_LINE_ACCEPTANCE.md) |
 | 库存/盘点/报表 | [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md)、[STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md)、[REPORT_SPEC.md](REPORT_SPEC.md)、[REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) |
 | 主数据/目录/打印/编号 | [MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md)、[CATALOG_PAGE_SPEC.md](CATALOG_PAGE_SPEC.md)、[PRINT_SPEC.md](PRINT_SPEC.md)、[NUMBERING_SPEC.md](NUMBERING_SPEC.md) |
-| PDA/小程序 | [PDA_SCAN_SPEC.md](PDA_SCAN_SPEC.md)、[references/handoff/MINIAPP_REFERENCE.md](references/handoff/MINIAPP_REFERENCE.md) |
+| PDA/小程序 | [DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md)、[PDA_SCAN_SPEC.md](PDA_SCAN_SPEC.md)、[references/handoff/MINIAPP_REFERENCE.md](references/handoff/MINIAPP_REFERENCE.md) |
 | 运维/审计/恢复 | [OPS_PAGES_SPEC.md](OPS_PAGES_SPEC.md)、[AUDIT_PAGE_SPEC.md](AUDIT_PAGE_SPEC.md)、[B8A_2_ACCEPTANCE.md](B8A_2_ACCEPTANCE.md) |
 | 测试/质量 | [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)、[E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md)、[E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md) |
 | **本地原始设计** | [多货主](../.local/multi-owner-design-decisions.md)、[多用户](../.local/multiuser-basic-design.md)、[客户多地址](../.local/master-quick-create-design.md)、[偏好中心](../.local/preferences-hub-design.md)、[件重录入 UI](../.local/piece-weight-entry-ui.md)、[打印悬停](../.local/print-hover-design.md)、[库存截止](../.local/inventory-asof-design.md)、[包装找货](../.local/packaging-hint-design.md)、[产品缺口](../.local/product-gap-analysis.md) |
