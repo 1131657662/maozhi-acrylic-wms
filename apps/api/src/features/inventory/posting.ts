@@ -5,6 +5,7 @@ import { ensure } from '../../shared/errors.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import type { InventoryOperation } from './operation.ts';
 import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
+import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 
 export interface StockChange {
@@ -98,6 +99,10 @@ async function writeChange(
     ],
   );
 }
+/** 本次真正写入的归属日（操作缺省日 + 每行显式日，P3-0c），用于关账期间守卫。 */
+function attributionDates(effective: EffectiveDate, changes: Array<{ effective?: EffectiveDate }>): string[] {
+  return [effective.date, ...changes.map((change) => (change.effective ?? effective).date)];
+}
 export async function postInboundLines(
   db: Database,
   input: { operation: InventoryOperation; warehouse: string; changes: StockChange[]; effective?: EffectiveDate },
@@ -105,6 +110,7 @@ export async function postInboundLines(
   await assertWarehouseOpen(db, input.warehouse);
   await activeMaster(db, 'warehouses', input.warehouse);
   const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
+  await assertPeriodsOpen(db, attributionDates(effective, input.changes));
   for (const change of input.changes) {
     const balance = await balances(db, input.warehouse, change);
     await writeChange(db, input.operation, input.warehouse, { ...change, ...balance }, effective);
@@ -138,6 +144,7 @@ export async function postPreparedInventory(
   },
 ): Promise<void> {
   const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
+  await assertPeriodsOpen(db, attributionDates(effective, input.changes));
   for (const change of input.changes) await writeChange(db, input.operation, input.warehouse, change, effective);
 }
 export async function postInventory(

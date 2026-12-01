@@ -1,6 +1,6 @@
 # 架构：本仓库自身结构
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `b1e95db`（**P3-0c 撤销/更正业务日期已合并**：merge `b1e95db`（parents `359519a` + `3b657db`）、代码 HEAD `3b657db`、origin/master 同步；撤销/更正可选业务日期与 F1 统一、日期更正同步更正流水）。历史：**测试预检 L0/L1/L2/L3 已合并**：merge `effd89b`（parents `2ad1eb2` + `a0974ca`）、代码 HEAD `a0974ca`、origin/master 同步；P2-3 收尾 `2ad1eb2`；Web 加载态 merge `89cb29e`、E2E P0 收尾 merge `62faf3a` 等已合并。测试预检收口文档见 `docs/TEST_PREFLIGHT_ACCEPTANCE.md`；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
+> 代码事实摘要。最后核对：2026-12-01，分支 `codex/inventory-period-close`，代码 HEAD `5873c2a`（**P3-0d 月度硬关账/重述已收口待合并**：040 会计期间/关账快照 + 关账/重开 API + 写入/建单守卫 + Web 维护页「会计期间」页签；t4 评审 pass；**未合并 master**，合并后以 master 提交为准）。历史：P3-0c 已合并 master（merge `b1e95db`，代码 HEAD `3b657db`）；**测试预检 L0/L1/L2/L3 已合并**（merge `effd89b`，代码 HEAD `a0974ca`）；P2-3 收尾 `2ad1eb2`；Web 加载态 merge `89cb29e`、E2E P0 收尾 merge `62faf3a` 等已合并。测试预检收口文档见 `docs/TEST_PREFLIGHT_ACCEPTANCE.md`；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
 
 ## 1. 仓库布局
 
@@ -156,7 +156,7 @@ src/lib/            通用工具
 
 ## 9. 数据层与迁移
 
-- `apps/api/migrations/` 共 76 个 SQL = 38 对 `NNN_*.up.sql` / `.down.sql`，最高 `038_custom_field_index`（`custom_field_index` + `custom_field_index_jobs`：可搜索字段值索引与回填任务；down 由 `migrate.ts` 的 `guardedTables` 守卫两表）；037 为 7 类对象表加 `custom_fields JSON NULL`（down 在任一表有值时由 `migrate.ts` 拒绝）；036 为 `custom_field_defs`（自定义字段定义：7 类对象、`UNIQUE(object_type,field_key)`、7 项 CHECK）；035 为 `product_batches`（批次主数据 + `master_products(owner_code,id)` 复合外键；无 `grade` 列）；032 的 down 守卫在 `db/owner-migration.ts`（033 up 前置守卫同文件），034 的 preflight/down 守卫在 `db/product-identity-migration.ts`，035/036/038 的回退守卫用 `migrate.ts` 的 `guardedTables`（`product_batches` / `custom_field_defs` / `custom_field_index`+`custom_field_index_jobs`），037 的 down 守卫在 `migrate.ts` 内联检查 7 表 `JSON_LENGTH(custom_fields)>0`。038 已随 P2-5 合并 master（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）。
+- `apps/api/migrations/` 共 80 个 SQL = 40 对 `NNN_*.up.sql` / `.down.sql`，最高 `040_accounting_periods`（`accounting_periods` + `accounting_period_snapshots` + `accounting_period_snapshot_lines`：会计期间与关账快照，down 由 `migrate.ts` 的 `guardedTables` 守卫三表；P3-0d 已收口待合并，分支 `codex/inventory-period-close`）；039 为 `stock_journal.effective_date` + `effective_date_source` + 归属日索引（P3-0a/b，派生列，可 down/再迁移）；038 为 `custom_field_index` + `custom_field_index_jobs`（可搜索字段值索引与回填任务；down 由 `migrate.ts` 的 `guardedTables` 守卫两表）；037 为 7 类对象表加 `custom_fields JSON NULL`（down 在任一表有值时由 `migrate.ts` 拒绝）；036 为 `custom_field_defs`（自定义字段定义：7 类对象、`UNIQUE(object_type,field_key)`、7 项 CHECK）；035 为 `product_batches`（批次主数据 + `master_products(owner_code,id)` 复合外键；无 `grade` 列）；032 的 down 守卫在 `db/owner-migration.ts`（033 up 前置守卫同文件），034 的 preflight/down 守卫在 `db/product-identity-migration.ts`，035/036/038/040 的回退守卫用 `migrate.ts` 的 `guardedTables`，037 的 down 守卫在 `migrate.ts` 内联检查 7 表 `JSON_LENGTH(custom_fields)>0`。038 已随 P2-5 合并 master（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）；039 已随 P3-0a/b 合并 master（merge `8eee934`）。
 - 迁移器：`apps/api/src/db/migrate.ts` 维护每号迁移的 `guardedTables`，迁移前后校验表指纹；`scripts/mysql/migrate.ts` 提供 up/down 入口。
 - 状态表 `schema_migrations`；启动断言依赖其中 `state='applied'`。
 - 只读检查模块：`db/*-readiness.ts`（catalog、handoff、lifecycle、stocktake、boundary、corrections、master、audit）。

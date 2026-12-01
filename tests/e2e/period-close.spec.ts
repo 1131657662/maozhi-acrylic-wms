@@ -1,0 +1,190 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page } from '@playwright/test';
+import { periodFirstDay, periodOf, shanghaiToday, shiftPeriod } from '@wms/contracts';
+import type { Database } from '../../apps/api/src/db/mysql';
+import { e2eDatabase, post, screenshotWidths } from './inventory-helpers';
+import { test } from './list-test';
+
+/**
+ * P3-0d 会计期间页签验收。关账/重开与写守卫接口的契约细节由 API 测试覆盖；
+ * 这里验证 Web 入口、拦截原因、二次确认、版本保留与双宽布局。
+ * 目标月份取当前月往前 20–23 个月：在列表窗口内，又不与其它 spec 的夹具月份重叠。
+ */
+const monthsBack = (offset: number) => shiftPeriod(periodOf(shanghaiToday()), -offset);
+
+async function openTab(page: Page) {
+  await page.goto('/maintenance');
+  await page.getByRole('tab', { name: '会计期间', exact: true }).click();
+  await expect(page.getByTestId('period-table')).toBeVisible();
+}
+
+const rowOf = (page: Page, period: string) =>
+  page.getByTestId('period-table').getByRole('row').filter({ hasText: period });
+
+interface StockSeed {
+  name: string;
+  packages: number;
+  tonnes: string;
+  effectiveDate: string;
+}
+
+/** 写入可判定的库存流水（一次性测试库），让关账记录有确定的包吨。 */
+async function seedStock(seed: StockSeed): Promise<void> {
+  const db: Database = e2eDatabase();
+  try {
+    const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+    const code = `PERIOD-${randomUUID().slice(0, 8)}`;
+    await db.run(
+      `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,owner_code)
+      VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,?)`,
+      [code, seed.name, owner],
+    );
+    await db.run(
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+      VALUES('DEMO-WH',?,?,?,?,UTC_TIMESTAMP(3),'period_fixture',?,'business_date')`,
+      [owner, code, seed.packages, seed.tonnes, seed.effectiveDate],
+    );
+  } finally {
+    await db.close();
+  }
+}
+
+test('会计期间页签：月份状态、空关账记录，1440/1280 无整页横滚', async ({ page }) => {
+  await openTab(page);
+  const current = periodOf(shanghaiToday());
+  const currentRow = rowOf(page, current);
+  await expect(currentRow.getByTestId('period-current')).toHaveText('本月');
+  await expect(currentRow.getByTestId('period-status')).toContainText('开启');
+  await expect(currentRow.getByRole('button', { name: '关账', exact: true })).toBeVisible();
+  await expect(currentRow.getByRole('button', { name: '重开', exact: true })).toHaveCount(0);
+
+  // 目标月份避开其它 spec 的夹具月份，待确认数量才是确定的 0。
+  const period = monthsBack(20);
+  const row = rowOf(page, period);
+  await expect(row.getByTestId('period-pending-inbound')).toHaveText('0');
+  await expect(row.getByTestId('period-pending-outbound')).toHaveText('0');
+  await row.getByRole('button', { name: '查看', exact: true }).click();
+  const detail = page.getByTestId('period-detail');
+  await expect(detail).toContainText(`${period} 期间详情`);
+  await expect(detail).toContainText('开启');
+  await expect(detail).toContainText('未关账');
+  await expect(detail.getByTestId('period-pending-inbound-total')).toHaveText('共 0 条');
+  await expect(detail.getByTestId('period-pending-outbound-total')).toHaveText('共 0 条');
+  await expect(detail.getByTestId('period-records')).toContainText('该月还没有关账记录');
+  expect(new URL(page.url()).pathname).toBe('/maintenance');
+  await screenshotWidths(page, 'p3-0d-period-close');
+});
+
+test('有待确认出库时关账被拦截：列出单号、确认禁用且不发请求', async ({ page }) => {
+  const period = monthsBack(21);
+  const plan = await post(page, '/outbound', {
+    customerCode: 'DEMO-CUST-1',
+    warehouseCode: 'DEMO-WH',
+    vehicleNo: 'P3-0D-01',
+    businessDate: periodFirstDay(period),
+    backdateConfirmed: true,
+    lines: [{ productCode: 'ACR-032', plannedPackages: 2, plannedWeightGrams: 605000 }],
+  });
+  expect(plan.status()).toBe(200);
+  const orderNo = (await plan.json()).data.orderNo as string;
+
+  await openTab(page);
+  const row = rowOf(page, period);
+  await expect(row.getByTestId('period-pending-outbound')).toHaveText('1');
+  await row.getByRole('button', { name: '查看', exact: true }).click();
+  const detail = page.getByTestId('period-detail');
+  await expect(detail.getByTestId('period-pending-outbound')).toContainText(orderNo);
+  await expect(detail.getByTestId('period-pending-outbound')).toContainText('计划中');
+  await expect(detail.getByTestId('period-pending-outbound-total')).toHaveText('共 1 条');
+
+  let closes = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith(`/accounting-periods/${period}/close`)) closes++;
+  });
+  await row.getByRole('button', { name: '关账', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('该月还有待确认单据，不能关账');
+  await expect(dialog.getByTestId('period-close-pending-outbound')).toContainText(orderNo);
+  await expect(dialog.getByRole('button', { name: '确认关账', exact: true })).toBeDisabled();
+  expect(closes).toBe(0);
+
+  const state = await page.request.get(`/api/v1/accounting-periods/${period}`);
+  expect((await state.json()).data.status).toBe('open');
+});
+
+test('关账生成版本与记录，重开需原因与勾选确认，再关账保留历史版本', async ({ page }) => {
+  const period = monthsBack(22);
+  await seedStock({ name: '关账验收商品', packages: 2, tonnes: '0.6050', effectiveDate: periodFirstDay(period) });
+
+  await openTab(page);
+  const row = rowOf(page, period);
+  await expect(row.getByTestId('period-pending-inbound')).toHaveText('0');
+  await expect(row.getByTestId('period-version')).toHaveText('—');
+  await row.getByRole('button', { name: '关账', exact: true }).click();
+
+  let dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('本次关账将生成关账版本 v1。');
+  const closing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
+  await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
+  expect((await closing).status()).toBe(200);
+  await expect(page.getByText(`${period} 已关账，关账版本 v1`, { exact: true })).toBeVisible();
+  await expect(row.getByTestId('period-status')).toContainText('已关账');
+  await expect(row.getByTestId('period-version')).toHaveText('v1');
+  const detail = page.getByTestId('period-detail');
+  await expect(detail.getByTestId('period-records')).toContainText('合成仓库 2 包 / 0.6050 吨');
+  await expect(detail.getByTestId('period-records')).toContainText('v1');
+
+  await row.getByRole('button', { name: '重开', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  const confirmReopen = dialog.getByRole('button', { name: '确认重开', exact: true });
+  await expect(confirmReopen).toBeDisabled();
+  await dialog.getByLabel('重开原因').fill('补录上月入库单');
+  await expect(confirmReopen).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  await expect(confirmReopen).toBeEnabled();
+  const reopening = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/reopen`));
+  await confirmReopen.click();
+  expect((await reopening).status()).toBe(200);
+  await expect(page.getByText(`${period} 已重开`, { exact: true })).toBeVisible();
+  await expect(row.getByTestId('period-status')).toContainText('开启');
+  await expect(detail).toContainText('补录上月入库单');
+
+  await expect(row.getByRole('button', { name: '关账', exact: true })).toBeVisible();
+  await row.getByRole('button', { name: '关账', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('本次关账将生成关账版本 v2。');
+  const reclosing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
+  await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
+  expect((await reclosing).status()).toBe(200);
+  await expect(page.getByText(`${period} 已关账，关账版本 v2`, { exact: true })).toBeVisible();
+  const records = detail.getByTestId('period-records');
+  await expect(records).toContainText('v2');
+  await expect(records).toContainText('v1');
+  await expect(records.locator('tbody tr.ant-table-row')).toHaveCount(2);
+});
+
+test('关账冲突返回中文原因，弹窗保留以便重试', async ({ page }) => {
+  const period = monthsBack(23);
+  await openTab(page);
+  await page.route(`**/api/v1/accounting-periods/${period}/close`, (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        code: 'ACCOUNTING_PERIOD_ALREADY_CLOSED',
+        message: '该期间已关账，未重复生成快照',
+        data: { period },
+        traceId: 'period-conflict',
+      },
+    }),
+  );
+  const row = rowOf(page, period);
+  await row.getByRole('button', { name: '关账', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
+  await expect(dialog.getByText('该期间已关账，无需重复关账', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /取\s*消/ })).toBeEnabled();
+  await page.unroute(`**/api/v1/accounting-periods/${period}/close`);
+  await dialog.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row.getByTestId('period-status')).toContainText('开启');
+});

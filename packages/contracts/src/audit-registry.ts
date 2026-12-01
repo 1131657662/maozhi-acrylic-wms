@@ -173,6 +173,14 @@ export const auditActions: Record<string, AuditActionDefinition> = {
   'vehicle.delete': entry('删除车辆', 'vehicle', true, ['vehicleNo']),
   'batch.reverse': entry('批量撤销', 'batch', true, []),
   'catalog.handoff.records': entry('读取交接记录', 'handoff', false, []),
+  'accounting-period.close': entry('关账', 'accounting-period', true, [
+    'status',
+    'version',
+    'snapshotVersion',
+    'lineCount',
+  ]),
+  'accounting-period.reopen': entry('重开关账', 'accounting-period', true, ['status', 'version', 'reason']),
+  'accounting-period.read': entry('查看会计期间', 'accounting-period', false, []),
 };
 export const auditObjectNames: Record<string, string> = {
   inbound: '入库单',
@@ -200,6 +208,7 @@ export const auditObjectNames: Record<string, string> = {
   maintenance: '系统维护',
   stock: '库存调整',
   batch: '批量操作',
+  'accounting-period': '会计期间',
 };
 export function auditAction(value: string): AuditActionDefinition {
   return Object.hasOwn(auditActions, value) ? auditActions[value]! : entry('未识别', 'unknown', false, []);

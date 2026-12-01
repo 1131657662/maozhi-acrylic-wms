@@ -28,7 +28,12 @@ export function eventMetadata(entry: AuditEntry) {
       : 'success';
   return {
     kind: context?.targetId === entry.targetId ? context.targetKind : kind,
-    number: auditCode(value.receiptNo) ?? auditCode(value.orderNo) ?? auditCode(value.number) ?? auditCode(value.code),
+    number:
+      auditCode(value.receiptNo) ??
+      auditCode(value.orderNo) ??
+      auditCode(value.number) ??
+      auditCode(value.code) ??
+      auditCode(value.period),
     result,
     effect: result === 'success' ? 'applied' : 'not_applied',
   };

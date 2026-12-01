@@ -104,6 +104,20 @@ const routes: RouteRule[] = [
   { pattern: /^\/web\/lifecycle\/batch-reverse$/, action: () => 'batch.reverse', kind: 'batch', channel: 'web' },
   { pattern: /^\/stock\/adjustments$/, action: () => 'stock.adjust', kind: 'stock', channel: 'web' },
   {
+    pattern: /^\/accounting-periods\/([^/]+)\/(close|reopen)$/,
+    action: (m) => `accounting-period.${m[2]}`,
+    kind: 'accounting-period',
+    id: 1,
+    channel: 'web',
+  },
+  {
+    pattern: /^\/accounting-periods(?:\/([^/]+))?$/,
+    action: () => 'accounting-period.read',
+    kind: 'accounting-period',
+    id: 1,
+    channel: 'web',
+  },
+  {
     pattern: /^\/stocktakes?(?:\/([^/]+))?(?:\/(post|void|lines|reveal|preview|export)(?:\/[^/]+)?)?$/,
     action: (m, method) =>
       method === 'GET' ? 'stocktake.read' : `stocktake.${m[2] === 'lines' ? 'reading' : (m[2] ?? 'create')}`,

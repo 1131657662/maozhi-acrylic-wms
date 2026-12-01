@@ -1,6 +1,6 @@
 # 功能点索引
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `8eee934`（P3-0a/b 已按授权合并：merge `8eee934`，代码 HEAD `614b2b2`，origin/master 同步；合并后收尾 `codex/p3-0-closeout` 仅 docs/.dsh）。
+> 代码事实摘要。最后核对：2026-12-01，分支 `codex/inventory-period-close`，代码 HEAD `5873c2a`（P3-0d 已收口待合并：040 会计期间/关账快照 + 关账/重开 API + 写入与建单守卫 + Web 维护页「会计期间」页签；t4 评审 pass；**未合并 master**）。历史：P3-0a/b 已合并 master（merge `8eee934`，代码 HEAD `614b2b2`）。
 > 只列本仓库的 maozhi 业务能力，不列通用脚手架能力。
 
 | 功能域 | 功能点 | 主要接口（`/api/v1`） | 代码入口 | 详见 |
@@ -44,6 +44,7 @@
 | 系统 | 业务日期 / 日期更正 | `PATCH /:kind/:id/business-date`、`/:kind/:id/date-corrections` | `business-date/*`、`date-corrections/*` | [system.md](system.md) |
 | 系统 | 消息中心 | `/messages/*` | `features/notifications/*` | [system.md](system.md) |
 | 系统 | 备份 / 恢复演练 / 健康 | `/maintenance/*` | `features/maintenance/*` | [system.md](system.md) |
+| 系统 | 会计期间：月度关账/重开、关账快照（P3-0d，已收口待合并） | `GET /accounting-periods*`、`POST /accounting-periods/:period/close|reopen` | `features/accounting-periods/*` | [system.md](system.md) |
 
 ## 阅读顺序建议
 

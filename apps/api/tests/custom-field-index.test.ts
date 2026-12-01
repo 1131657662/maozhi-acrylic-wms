@@ -151,6 +151,7 @@ test('P2-5 038 建 custom_field_index + 回填任务表：列/主键/CHECK 就�
       VALUES('inbound_header','doc-1','contract_no','HT-1',UTC_TIMESTAMP(3))`,
     );
     // 有索引数据时拒绝回退（派生数据也要显式确认，避免静默丢弃回填结果）。
+    await migrateDown(db); // 040 会计期间
     await migrateDown(db); // 039 归属日派生列先回退
     await assert.rejects(migrateDown(db), /custom_field_index/);
     await db.run('DELETE FROM custom_field_index');
