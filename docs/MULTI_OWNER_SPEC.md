@@ -293,6 +293,8 @@
 
 ### 5.4 件重桶层
 
+> **2026-12-02 澄清**：件重桶不是“300–305kg/305–310kg”这种自由重量区间。键里的 `piece_weight_tonnes` 是**具体件重**；现场先按产品名称/规格型号、批号、等级定位，再列该组合下的具体件重（如 305.5kg、306.0kg、306.5kg）逐项选择。有包装条码时扫码解析产品/批次/等级/件重；无条码时按产品信息逐级定位。不得把区间当桶键或选择单位。
+
 - 表：`stock_buckets`；
 - 键：`(warehouse_code, owner_code, product_id, batch_id, grade, piece_weight_tonnes)`；`grade` 空串表示未分级；
 - 数量：`pieces INT >= 0`；重量不单独存，按 `pieces × piece_weight_tonnes` 计算，吨数显示 4 位小数；
