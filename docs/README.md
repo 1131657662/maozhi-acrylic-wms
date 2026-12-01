@@ -110,7 +110,7 @@
 | `TEST_PREFLIGHT_ACCEPTANCE.md` | 测试预检 L0/L1/L2/L3 批验收：`check:preflight`、文案/token 基线、impact-map 与 fail closed、L1 单测 18/18、t6 漏判修复、L2/L3 口径登记（已合并 master：merge `effd89b`；代码 HEAD `a0974ca`） |
 | `P3_0_ACCEPTANCE.md` | P3-0a/b 库存真实性验收：039 归属日与回填、截止库存 API/导出、Web 截止日抽屉；含 R9 两次 390+1（FL-10/FL-11）与 R10 391+20 的 L3 记录、L3 通过 ≠ FL-11 解决（已合并 master：merge `8eee934`） |
 | `P3_0C_ACCEPTANCE.md` | P3-0c 撤销/更正业务日期验收：默认原业务日（该单全部流水最晚日）、可选非未来日期、审计 before/after、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 重算；t3 评审 pass（F-A/B/C 已在 `a7f08ff` 修复）、L2/L3 证据与 039 down/up 边界；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`** |
-| `MULTI_USER_ACCEPTANCE.md` | 基础多用户 041 验收：041 迁移与回填、账号管理 API/登录角色、路由级角色守卫（34 条 admin-only 反向 + operator 正向）、Web 账号页签与入口隐藏、审计与登录失效；t4 评审 pass、L3 证据与本机边界；**分支 `codex/multi-user-basic`（代码 HEAD `d9c9a2a`），未合并 master** |
+| `MULTI_USER_ACCEPTANCE.md` | 基础多用户 041 验收：041 迁移与回填、账号管理 API/登录角色、路由级角色守卫（34 条 admin-only 反向 + operator 正向）、Web 账号页签与入口隐藏、审计与登录失效；t4 评审 pass、L3 证据与本机边界；**已按授权合并 master：merge `e8061a8`，代码 HEAD `d7c6b3b`，origin/master 同步；合并后收尾 `codex/multi-user-closeout`（仅 docs/.dsh）** |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |
