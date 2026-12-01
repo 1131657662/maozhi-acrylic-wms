@@ -1,6 +1,6 @@
 # P3-0a/b 库存真实性实现验收记录（P3_0_ACCEPTANCE）
 
-> 状态：**实现完成待用户验收**（分支 `codex/inventory-asof`，起点 `master@d76cc12`；代码提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 截止日查询抽屉）；t4 独立验证与评审 **verdict=pass**；t5 收口（本记录/台账/`.dsh`/L3），**未合并 master**）。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`**；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。分支原 `codex/inventory-asof`（起点 `master@d76cc12`）；代码提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 截止日查询抽屉）→ 收尾 `a5071e3` + `614b2b2`（L3 R10）；t4 独立验证与评审 **verdict=pass**；t5 收口（本记录/台账/`.dsh`/L3）。
 > 规格：本批为 P3-0 第一阶段，设计基线见 `.local/inventory-asof-design.md`（用户 2026-11-30 确认方向与排期）；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「P3-0a/b 库存真实性」；`REPORT_SPEC` §11.3、`DOMAIN_RULES` §2/§2.3 与 `STOCK_PAGE_SPEC` 追加口径。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `REPORT_SPEC` / `STOCK_PAGE_SPEC` → 本记录。
 
@@ -55,13 +55,14 @@
 
 ## 5. 证据边界
 
-- **代码完成**：是（分支 `codex/inventory-asof`，代码 HEAD `7e54b49`；t5 收尾提交为本记录所在提交，仅 docs/.dsh）。
+- **代码完成**：是（合并前分支 `codex/inventory-asof`，代码 HEAD `614b2b2`；合并后 master `8eee934`，合并后收尾仅 docs/.dsh）。
 - **构建通过**：是（`npm run build` / `check:preflight` exit 0）。
 - **本地库演练**：是（039 up/down/再迁移、回填与日期更正链、截止查询/导出均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图与无整页横滚断言）；**不等于**实体设备/生产验收。
 - **完整 `npm run test` / 完整 `npm run test:e2e`**：见 §4（t5 各跑一次）；t4 与 t3 的定向证据不能替代 L3。最终代码（a5071e3，仅 docs/.dsh + `tests/e2e/owner-filter-helpers.ts`）上 L3 完整 test **791/791**、完整 E2E **主 391 + 目录 20，exit 0、无 retry**。
-- **完整 E2E 失败历史（如实登记）**：R9 两次全量均 **390 passed + 1 failed**（无 retries）：第一次 `stock-as-of.spec.ts:101`（FL-10：owner 选择 helper 在动画期间点 option 偶发不落选），隔离/压测复现（单跑 20/20、并发 19/20、旧点选法 4/30），修 `chooseOwner` 为「输入名称+Enter+等待已选标签」后调用方 5 spec 26/26、`stock-as-of` repeat5 **20/20**；第二次失败为既有 `reports-charts.spec.ts:56` turnover（FL-11：抓到页面初始默认区间请求，非本批报表/039 路径），按队长要求未扩面、未改该 spec，**R10 全量复跑未复现**并以 **391+20 全绿**通过。首两次失败未用 retries 刷绿，均在 `E2E_FLAKE_LEDGER` 留证（FL-10 已关闭、FL-11 开放跟踪）。
-- **未合并 master**：本批停在待用户验收；合并由队长按用户授权另外执行（`--no-ff`）。预览库/样本库迁移不在本批自动执行（F3，合并后处理）。
+- **完整 E2E 失败历史（如实登记）**：R9 两次全量均 **390 passed + 1 failed**（无 retries）：第一次 `stock-as-of.spec.ts:101`（FL-10：owner 选择 helper 在动画期间点 option 偶发不落选），隔离/压测复现（单跑 20/20、并发 19/20、旧点选法 4/30），修 `chooseOwner` 为「输入名称+Enter+等待已选标签」后调用方 5 spec 26/26、`stock-as-of` repeat5 **20/20**；第二次失败为既有 `reports-charts.spec.ts:56` turnover（FL-11：抓到页面初始默认区间请求，非本批报表/039 路径），按队长要求未扩面、未改该 spec，**R10 全量复跑未复现**并以 **391+20 全绿**通过。首两次失败未用 retries 刷绿，均在 `E2E_FLAKE_LEDGER` 留证（FL-10 已关闭、**FL-11 仍 OPEN**）。
+- **L3 通过 ≠ FL-11 解决**：R10 只是本次全量未复现既有 `reports-charts` turnover 时序 flake；该 spec 未修复、未纳入本批改动，后续 L3/回归仍可能复现，按开放项跟踪（见 `E2E_FLAKE_LEDGER` FL-11）。
+- **已合并 master**：2026-12-01 已按用户授权以 `--no-ff` 合并：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。预览库/样本库迁移不在本批自动执行（F3，合并后处理）。
 
 ## 6. 未做与后续
 
@@ -88,3 +89,4 @@
 ## 8. 修订记录
 
 - 2026-12-01：新建本记录（P3-0a/b 收口）。分支 `codex/inventory-asof`（起点 `master@d76cc12`），实现链 `ccc7f61` → `722c249` → `7e54b49`；t4 独立验证与评审 **verdict=pass**（无阻断，F1/F2/F3 medium、F4–F9 low）；t5 收口（本记录/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`/`REPORT_SPEC` §11.3/`DOMAIN_RULES`/`STOCK_PAGE_SPEC`/`.dsh`/L3）。L3：完整 test **791/791**；完整 E2E 前两次均 390+1 failed（FL-10 已修/关闭，FL-11 既有 spec 非本批、R10 未复现），第三次（R10）**主套件 391 + 目录套件 20 全绿、exit 0、无 retry**。**未合并 master**；不写样本库；预览库迁移留合并后处理。
+- 2026-12-01：**合并后收尾**（`codex/p3-0-closeout`，仅 docs/.dsh）。已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；本记录/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`/`PRODUCT_MASTER`/`.dsh` 状态改为「已合并」并写入 merge/HEAD/同步事实。保留 R9 两次 390/1、R10 391+20、FL-10 已关闭、**FL-11 仍 OPEN**；明确 **L3 通过 ≠ FL-11 解决**。合并后仅文档改动，未再跑完整 test/E2E（沿用合并前 `614b2b2` 的 L3 证据）；不写代码、不合并 master、不写样本库。

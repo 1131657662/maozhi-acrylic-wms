@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### P3-0a/b 库存真实性收口：039 流水业务日期、截止库存查询/导出与待确认清单（2026-12-01；分支 `codex/inventory-asof`，代码 HEAD `7e54b49`，**未合并 master**；t4 评审 verdict=pass，t5 收口）
+### P3-0a/b 库存真实性收口：039 流水业务日期、截止库存查询/导出与待确认清单（2026-12-01；**已按授权合并 master：merge `8eee934`，代码 HEAD `614b2b2`，origin/master 同步；收尾 `codex/p3-0-closeout` 仅 docs/.dsh**；t4 评审 verdict=pass，t5 收口）
 
-2026-12-01，P3-0a/b（039 给 `stock_journal` 加 `effective_date`/`effective_date_source` 并回填、所有库存写入路径写归属日、日期更正同步派生归属日、只读 `GET /api/v1/stock/as-of` 与 XLSX/CSV 导出、Web 库存页「截止日查询」抽屉）在分支 `codex/inventory-asof`（起点 `master@d76cc12`）完成：提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 抽屉）。t4 独立运行时验证 11/11 PASS、相关 E2E 12 spec 34/34、`npm run test` 791/791、`build`/`check:preflight` exit 0、`openapi` 无 diff，评审 **verdict=pass**（无阻断）；t5 收口（验收/台账/`.dsh`/L3 完整 test+E2E）。**未合并 master**；不改当前库存/报表默认口径；未写样本库 `maozhi_dev_sample`。验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「P3-0a/b 库存真实性」。
+2026-12-01，P3-0a/b（039 给 `stock_journal` 加 `effective_date`/`effective_date_source` 并回填、所有库存写入路径写归属日、日期更正同步派生归属日、只读 `GET /api/v1/stock/as-of` 与 XLSX/CSV 导出、Web 库存页「截止日查询」抽屉）在分支 `codex/inventory-asof`（起点 `master@d76cc12`）完成：提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 抽屉）→ `a5071e3`（验收/台账/`.dsh` + owner 选择 helper 修复）→ `614b2b2`（L3 R10 回填）。t4 独立运行时验证 11/11 PASS、相关 E2E 12 spec 34/34、`npm run test` 791/791、`build`/`check:preflight` exit 0、`openapi` 无 diff，评审 **verdict=pass**（无阻断）；t5 收口（验收/台账/`.dsh`/L3 完整 test+E2E：R10 主 391 + 目录 20 全绿，前两次各 390+1 failed）。**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。** 不改当前库存/报表默认口径；未写样本库 `maozhi_dev_sample`。验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「P3-0a/b 库存真实性」。**FL-11（既有 `reports-charts` turnover 时序 flake）仍 OPEN，R10 只是未复现——L3 通过 ≠ FL-11 解决。**
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|

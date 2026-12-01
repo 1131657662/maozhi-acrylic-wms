@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-11-29，`master` 提交 `03c09e6`（多货主 P1-3、P2-1 已合并；P1-3 代码 HEAD `6c509d9` + 收口提交 `20c6433`；P2-1 代码 HEAD `e0f6a5a`）。
+> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `8eee934`（**P3-0a/b 已按授权合并**：merge `8eee934`、代码 HEAD `614b2b2`、origin/master 同步；039 流水业务日期 + 截止库存查询/导出 + Web 截止日抽屉；合并后收尾 `codex/p3-0-closeout` 仅 docs/.dsh）。历史基线：2026-11-29 `03c09e6`（多货主 P1-3、P2-1 已合并）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责
@@ -104,7 +104,7 @@
 - 仅 `counting` 可作废；校验 `revision`；置 `voided`、记录原因、释放窗口；写审计。
 - 作废不回写任何库存。
 
-### 3.8 截止库存（P3-0b，只读）
+### 3.8 截止库存（P3-0b，只读；已合并 master `8eee934`）
 
 - `GET /stock/as-of` 与导出只读 `stock_journal.effective_date`，**不读 `stock` 当前值**，因此不改当前库存/报表口径；不做关账、快照或更正模式。
 - 汇总：`source_del_flag=0`、商品 `inventory_eligible=1`、`effective_date<=date`（DATE 比较即含当天 23:59:59.999），按仓库/货主/商品 SUM 包数与吨数；净额为零的格不返回。负数行 `negative=true`，响应给 `negativeRows` 计数。
