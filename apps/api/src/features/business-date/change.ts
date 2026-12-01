@@ -5,6 +5,7 @@ import { AppError } from '../../shared/errors.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
+import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { validateBusinessDate } from './policy.ts';
 
 const resultSchema = z.object({ businessDate: z.string() });
@@ -24,6 +25,8 @@ async function change(db: Database, command: DateCommand) {
   )
     throw new AppError('BUSINESS_DATE_LOCKED', '该单业务日期已锁定，不能直接修改；入账后须走日期更正', 422);
   const validated = validateBusinessDate(changeBusinessDateSchema.parse(command.input));
+  // P3-0d：显式用户日期也不得落到已关账月份（未入账单据尚未产生流水，但会污染关账月的工作面）。
+  await assertPeriodsOpen(db, [validated.businessDate]);
   const revision = command.kind === 'outbound' ? ',revision=revision+1' : '';
   await db.run(`UPDATE ${table} SET business_date=?${revision} WHERE id=?`, [validated.businessDate, command.id]);
   await audit(db, command.actor, {

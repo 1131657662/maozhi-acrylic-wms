@@ -326,6 +326,26 @@ async function latestDateCorrection(
 }
 
 /**
+ * P3-0d：日期更正实际会移动的流水归属日（与 syncDocumentEffectiveDate 的 UPDATE 同集合），
+ * 供守卫检查「移出关账月」与「移入关账月」两侧。
+ */
+export async function documentSyncDates(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+): Promise<string[]> {
+  const ref = kind === 'inbound' ? 'inbound_receipt_id' : 'outbound_order_id';
+  const rows = await db.all(
+    `SELECT DISTINCT j.effective_date AS day FROM stock_journal j
+    JOIN inventory_operations o ON o.id=j.operation_id
+    WHERE (o.operation_type=? AND o.target_id=?)
+      OR j.correction_id IN (SELECT c.id FROM document_corrections c WHERE c.${ref}=?)`,
+    [`${kind}.confirm`, documentId, documentId],
+  );
+  return rows.map((row) => day(row.day)).filter((value): value is string => value !== null);
+}
+
+/**
  * 已入账单据的日期更正同步流水归属日：只改 effective_date，不改数量、不新增/删除流水。
  * P3-0c 起同时移动该单的数量更正流水（差额也属于本单的业务事实），保持 as-of 净额一致；
  * 撤销流水随单据终结，日期更正对已撤销单不可用。

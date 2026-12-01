@@ -244,6 +244,18 @@
     "apps/web/package.json": "all",
     "apps/web/tsconfig.json": "all",
     "apps/api/src/features/analysis/": ["tests/e2e/analysis-dashboard.spec.ts"],
+    "apps/api/src/features/accounting-periods/": [
+      "tests/e2e/business-date.spec.ts",
+      "tests/e2e/corrections.spec.ts",
+      "tests/e2e/date-correction-state.spec.ts",
+      "tests/e2e/date-corrections.spec.ts",
+      "tests/e2e/document-lifecycle.spec.ts",
+      "tests/e2e/inventory-posting.spec.ts",
+      "tests/e2e/multiple-shipments.spec.ts",
+      "tests/e2e/stock-adjustment.spec.ts",
+      "tests/e2e/stocktake-discovery.spec.ts",
+      "tests/e2e/stocktake.spec.ts"
+    ],
     "apps/api/src/features/audit/": [
       "tests/e2e/audit-design-shell.spec.ts",
       "tests/e2e/audit-page.spec.ts",

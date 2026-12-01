@@ -168,6 +168,8 @@ test('039 空库 up/down/再迁移，effective_date 非空且建归属日索引'
       ['effective_date', 'warehouse_code', 'owner_code', 'product_code'],
     );
 
+    // 040（P3-0d）会计期间是当前最新迁移：先回退 040，再回退 039 验证归属日派生列可删除。
+    await migrateDown(db);
     await migrateDown(db);
     assert.equal(await db.get("SHOW COLUMNS FROM stock_journal LIKE 'effective_date'"), undefined);
     assert.equal(await db.get("SHOW COLUMNS FROM stock_journal LIKE 'effective_date_source'"), undefined);
@@ -236,7 +238,8 @@ test('039 回填确认/撤销/调整/盘点/更正与历史回退，库存与流
 
     const columns = await f.db.all("SHOW COLUMNS FROM stock_journal WHERE Field='effective_date'");
     assert.equal(columns[0]?.Null, 'NO');
-    // 派生列允许回退：down 删除两列，再 up 按同一口径回填，数量与单据事实不变。
+    // 派生列允许回退：先回退 040（会计期间，空表），down 再删除两列，再 up 按同一口径回填，数量与单据事实不变。
+    await migrateDown(f.db);
     await migrateDown(f.db);
     assert.equal(await f.db.get("SHOW COLUMNS FROM stock_journal LIKE 'effective_date'"), undefined);
     await migrateUp(f.db);

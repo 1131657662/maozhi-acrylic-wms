@@ -11,7 +11,8 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
-import { syncDocumentEffectiveDate } from '../inventory/effective-date.ts';
+import { documentSyncDates, syncDocumentEffectiveDate } from '../inventory/effective-date.ts';
+import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
 import { dateCorrectionDocument, readDateCorrections } from './read.ts';
@@ -49,6 +50,11 @@ async function correct(db: Database, command: Command) {
   const input = dateCorrectionInputSchema.parse(command.input);
   ensure(input.expectedRevision === current.revision, 'STALE_DATE_CORRECTION', '业务日期已被更正，请重新打开抽屉核对');
   const validated = validateBusinessDate({ businessDate: input.afterDate, backdateConfirmed: input.backdateConfirmed });
+  // P3-0d：日期更正同时移动确认与数量更正流水；移出/移入任何一个已关账期间都必须拒绝（零写入）。
+  const movedDates = (await documentSyncDates(db, command.kind, command.id)).filter(
+    (date) => date !== validated.businessDate,
+  );
+  if (movedDates.length) await assertPeriodsOpen(db, [...movedDates, validated.businessDate]);
   const record = dateCorrectionSchema.parse({
     id: randomUUID(),
     documentKind: command.kind,

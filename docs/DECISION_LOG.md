@@ -96,6 +96,17 @@
 
 证据（t1）：`docs/P3_0D_SPEC.md`；`npx tsx --test apps/api/tests/accounting-period.test.ts` **3/3 pass**（pending 422 数量+单号、关账快照 v1、同键重放、重复关 409、列表/当前月、非法月/未来月/未登录 401/PDA 403、空月份零行快照、重开三连 422、重开保留版本与快照、库存/流水不变、次月流水不入旧快照、补单再关 v2/v3、审计 5 条）；`npx tsx --test apps/api/tests/accounting-period-migration.test.ts` **1/1 pass**（040 up/down/up、CHECK、快照版本唯一、孤儿行拒绝、有数据拒绝回退）。L3 与 Web E2E 归 t4/t5。
 
+### P3-0d t2 追加：关账后写入守卫（生效，实现口径）
+
+| # | 决定（生效，t2 实现口径） | 落点 |
+|---|---|---|
+| P3D-10 | **统一守卫**：所有新增/移动 `stock_journal.effective_date` 的入口，在同一事务内按**期间升序** `SELECT ... FOR UPDATE` 锁定目标 `accounting_periods` 行后校验 `closed`；已关账 → 409 `PERIOD_CLOSED`（`data.period`）。期间行不存在视为开启；锁缺失行同时挡住并发关账插入。禁止「先查 status 再写」。 | `features/accounting-periods/guard.ts`、`inventory/posting.ts`、`inventory/stocktake-posting.ts`、`inventory/discovery-posting.ts` |
+| P3D-11 | **覆盖入口**：入库确认、出库确认/发货、撤销（单笔/批量）、数量更正、日期更正、库存调整、盘点回写（差异 + 盘盈发现），以及未入账单据改业务日期（显式用户日期不得落到关账月）。显式 `effectiveBusinessDate` 不能绕过：写进关账月一律 409；撤销/更正**显式写到开账月允许**（只新增反向/差额流水，不移动关账月旧流水）；日期更正同时检查**移出**的旧期间与**移入**的新期间（关账月内改到另一天也算移动旧流水）。 | 同左 + `date-corrections/create.ts`、`inventory/effective-date.ts` `documentSyncDates`、`business-date/change.ts` |
+| P3D-12 | **并发语义（关账 vs 写入）**：关账与写入共用 `lockInventoryWriter` 全局锁 + 期间行 `FOR UPDATE`。写入先提交 → 关账的 pending 统计与快照包含它；关账先提交 → 写入看到 `closed` 并 409。因此关账快照不漏已提交流水、也不会事后被移动；失败 409 零写入（业务表回滚，仅 `operation_attempts` 留证据）。 | `commands.ts`、`guard.ts`、`posting.ts` |
+| P3D-13 | **建单不拦**：关账月仍可创建待确认入库/出库单（尚未写流水），确认/发货时由守卫 409；管理员处理方式是重开后补单或改期。关账管的是入账，不是单据草稿。 | `inbound/create.ts`、`outbound/plans.ts`（未改） |
+
+证据（t2）：`npx tsx --test apps/api/tests/accounting-period-guard.test.ts` **9/9 pass**（确认/发货 409 + 库存指纹不变；撤销默认/显式关账月 409、显式开账月 200 且关账快照不变；数量更正同上；日期更正移出/月内/移入 409 零写入、重开后移动且再关快照 lineCount=0；调整/盘点 409 零写入、重开后允许；未入账改业务日期 409；三组并发关账 vs 确认/撤销/日期更正均保持一致：快照不漏已提交流水、旧流水要么先移出要么被 409）。规格见 `docs/P3_0D_SPEC.md` §5。
+
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
 2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；跑测时机自 2026-11-30 起由「测试预检 L0/L1/L2/L3（生效）」取代，本条补充「跑时必须带什么证据、如何判定通过」，继续有效。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**

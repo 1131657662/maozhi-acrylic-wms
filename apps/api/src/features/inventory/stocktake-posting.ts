@@ -2,6 +2,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { ensure } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
 import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
+import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { resolvedOwnerSql } from '../stocktake/owner-guard.ts';
 
@@ -89,6 +90,7 @@ export async function postCountedInventory(
   );
   await validateRows(db, operation.targetId, warehouse);
   const effective = await effectiveDateFor(db, operation);
+  await assertPeriodsOpen(db, [effective.date]);
   let last = '',
     count = 0;
   for (;;) {
