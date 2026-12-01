@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### 基础多用户 041 收口（2026-12-02；分支 `codex/multi-user-basic`，代码 HEAD `d9c9a2a`；t4 评审 verdict=pass；t5 收口，未合并 master）
+### 基础多用户 041 收口（2026-12-02；**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；t4 评审 verdict=pass；t5 收口；FL-13 OPEN、AF-MU-2/3/4/5 保留）
 
-2026-12-01/02，基础多用户 041（`owner.role ENUM('admin','operator')` + `disabled_at`、存量回填 admin、管理员账号管理 API 与系统维护页「账号」页签、登录/鉴权返回角色、按 `requireRole('admin')` 的路由级守卫、仓管员页面入口隐藏）在分支 `codex/multi-user-basic`（起点 `master@88451d9`）完成：t1 `066bc31`（041 迁移/契约/账号 API/登录角色）→ `91711dc`（t1 docs/.dsh）→ t2 `79da52f`（路由级角色守卫与正反向测试）→ t3 `d9c9a2a`（Web 账号页签与角色可见性）→ t5 收口（本文/验收/台账/`.dsh`）。t4 独立复核 **verdict=pass**；规格见 [MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)，验收见 [MULTI_USER_ACCEPTANCE.md](MULTI_USER_ACCEPTANCE.md)，实现口径见 `DECISION_LOG`「基础多用户 041」MU-1…17。下表为本批 t4 非阻塞发现与已知边界，均未阻断验收。
+2026-12-01/02，基础多用户 041（`owner.role ENUM('admin','operator')` + `disabled_at`、存量回填 admin、管理员账号管理 API 与系统维护页「账号」页签、登录/鉴权返回角色、按 `requireRole('admin')` 的路由级守卫、仓管员页面入口隐藏）在分支 `codex/multi-user-basic`（起点 `master@88451d9`）完成：t1 `066bc31`（041 迁移/契约/账号 API/登录角色）→ `91711dc`（t1 docs/.dsh）→ t2 `79da52f`（路由级角色守卫与正反向测试）→ t3 `d9c9a2a`（Web 账号页签与角色可见性）→ t5 收口（本文/验收/台账/`.dsh`）。t4 独立复核 **verdict=pass**；规格见 [MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)，验收见 [MULTI_USER_ACCEPTANCE.md](MULTI_USER_ACCEPTANCE.md)，实现口径见 `DECISION_LOG`「基础多用户 041」MU-1…18。下表为本批 t4 非阻塞发现与已知边界，均未阻断验收。
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|

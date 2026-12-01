@@ -1305,7 +1305,7 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 
 入库明细录入（生效，仅 `/inbound/new`）：商品、供应商及仓库的新建入口收进各自下拉底部，保存回填当前字段；包数与吨数隐藏步进箭头，列宽、精度和单位位置按 PAGE_REDESIGN_SPEC §五。不改变出库及建档规则。
 
-## 基础多用户 041：admin/operator 角色与账号管理（生效；t1–t4 已实现、t4 评审 pass；分支 `codex/multi-user-basic`，待用户批准合并 master）
+## 基础多用户 041：admin/operator 角色与账号管理（生效；**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh））
 
 2026-12-01 用户确认团队目标：保留基础多用户，只区分**管理员（admin）**与**仓管员（operator）**；管理员可建/停用/重置仓管员账号；仓管员可建单、扫码/清点、确认入库/发货、盘点，不能撤销/更正/改主数据/关账/账号管理；现有账号回填 admin；不做多租户、复杂 RBAC、审批、找回密码、OAuth。本条取代 `AGENTS.md` 与旧台账「单用户、不建角色权限」的边界，历史行标已废弃并保留。规格见 [MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)；迁移 **041**（040 已用于 P3-0d），分支 `codex/multi-user-basic`（起点 `master@88451d9`）。
 
@@ -1330,4 +1330,4 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 | MU-17 | **t3 验证**：新增 `tests/e2e/accounts.spec.ts` 两例——① 管理员账号页签新建仓管员（默认角色）、重复用户名中文提示、停用/启用、重置密码、调整角色，并出 1440/1280 截图；② 仓管员 `/accounts` 403 中文、`/maintenance` 中文说明、基础资料写与调整库存入口隐藏、建单与确认入库保留且看不到撤销/更正；`impact-map` 增加 `apps/web/src/features/accounts/` → `accounts.spec.ts`，`features/auth/` 追加 `accounts.spec.ts`。不删断言、不放宽阈值、不加 retries。 | `tests/e2e/accounts.spec.ts`、`tests/e2e/impact-map.json` |
 
 | MU-18 | **t5 收口**：`MULTI_USER_ACCEPTANCE.md`、`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`/`.dsh` 更新，F1 规格修正，P2-6 迁移号顺延 042；不合并 master。L3：R13（代码 `d9c9a2a`）完整 `npm run test` **825/825**、完整 E2E 主套件 **398 passed + 1 failed**（FL-13 `corrections.spec.ts:192` 日期面板点击时序；隔离 0/15 复现，登记 OPEN）、目录套件 **20/20**；R14（`d38d780`，t5 文档提交，代码字节同 `d9c9a2a`）完整 E2E 主套件 **399/399**、目录套件 **20/20**、exit 0、flaky 0。三个结论分离：L3 R14 通过 ≠ FL-13 关闭 ≠ 可合并（需用户批准）。 | `MULTI_USER_ACCEPTANCE.md` §4、`E2E_FLAKE_LEDGER` FL-13/R13/R14 |
-规则：①本条只登记基础多用户口径与 t1–t3 实现，不改库存/单据/扫码/盘点业务链路；②角色中文只允许「管理员」「仓管员」，界面与文案不得直接显示 `admin/operator`；③`货主` 仍是业务维度，不是登录/隔离主体；④后续调整角色集合或权限口径须另开分支并重新登记；⑤t1–t5 不写开发样本库、不合并 master（合并需用户明确批准）；⑥Web 隐藏入口不替代 API 拦截：页面按会话角色渲染，API 仍以 403 `ROLE_NOT_ALLOWED` 兜底，两者口径不一致时以 API 为准。
+规则：①本条只登记基础多用户口径与 t1–t3 实现，不改库存/单据/扫码/盘点业务链路；②角色中文只允许「管理员」「仓管员」，界面与文案不得直接显示 `admin/operator`；③`货主` 仍是业务维度，不是登录/隔离主体；④后续调整角色集合或权限口径须另开分支并重新登记；⑤t1–t6 不写开发样本库；合并已按用户授权完成（merge `e8061a8`），此后改口径须另开分支并重新登记；⑥Web 隐藏入口不替代 API 拦截：页面按会话角色渲染，API 仍以 403 `ROLE_NOT_ALLOWED` 兜底，两者口径不一致时以 API 为准。

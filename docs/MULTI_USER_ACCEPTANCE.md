@@ -1,9 +1,9 @@
 # 基础多用户 041 — 验收记录
 
 > 批次：基础多用户 041（`owner.role`/`disabled_at`、存量回填 admin、管理员账号管理 API 与系统维护页「账号」页签、登录/鉴权返回角色、路由级 `requireRole('admin')` 守卫、仓管员页面入口隐藏）
-> 分支：`codex/multi-user-basic`（起点 `master@88451d9`），代码 HEAD `d9c9a2a`，迁移号 **041**（040 已用于 P3-0d）。
-> 状态：**已实现、t4 评审 pass、L3 R14 通过（`d38d780`，代码字节同 `d9c9a2a`）、待用户批准合并 master**（本收尾不合并、不推送）。日期：2026-12-02。
-> 评审：t4 独立验证与评审 **verdict=pass**（findings 见 §5）。关联：`DECISION_LOG`「基础多用户 041」MU-1…17、`IMPLEMENTATION_PLAN` 批次表、[MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)、`AUDIT_FINDINGS` AF-MU-1…5。
+> 分支：`codex/multi-user-basic`（起点 `master@88451d9`），代码 HEAD `d7c6b3b`（t3 代码 `d9c9a2a` + t5 文档提交），迁移号 **041**（040 已用于 P3-0d）。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；本批 t4 评审 pass、L3 R14 通过；FL-13 保持 OPEN。日期：2026-12-02。
+> 评审：t4 独立验证与评审 **verdict=pass**（findings 见 §5）。关联：`DECISION_LOG`「基础多用户 041」MU-1…18、`IMPLEMENTATION_PLAN` 批次表、[MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)、`AUDIT_FINDINGS` AF-MU-1…5。
 
 ## 1. 交付范围
 
@@ -75,9 +75,7 @@
 
 完整单测沿用 R13 在相同代码字节上的 **825/825**（t5 仅文档改动，未改产品/测试/迁移）。
 
-**本收尾只改文档**：L3 后仅新增 `docs/` 与 `.dsh/` 文档、未改产品代码/测试/迁移，按「L3 后代码有改则重跑」纪律无需重跑单测；E2E 因 R13 失败按纪律在新 SHA 重跑一次。
-
-**本收尾只改文档**：L3 后仅新增 `docs/` 与 `.dsh/` 文档、未改产品代码/测试/迁移，按「L3 后代码有改则重跑」纪律无需重跑；本批为收尾批，验证沿用 `d9c9a2a` 的 L3 结论。
+**本收尾只改文档**：L3 后仅新增 `docs/` 与 `.dsh/` 文档、未改产品代码/测试/迁移，按「L3 后代码有改则重跑」纪律无需重跑单测；E2E 因 R13 失败按纪律在新 SHA（`d38d780`）重跑一次并全绿。
 
 **边界**：以上是本机自动化与本地合成/临时库证据；不等于实体设备、生产或现场验收。
 
@@ -85,7 +83,7 @@
 
 | 库 | 当前最高迁移 | 041 状态 | 决定 |
 |---|---|---|---|
-| 预览克隆 `maozhi_preview_ee33f6c8441a55c0`（`.local/mysql/fixed-preview.json`） | `040_accounting_periods` | 未应用（`owner` 无 `role`/`disabled_at`） | 合并后由队长/用户按既有预览约定备份、应用 041 并重启 5174/4311；本收尾只读核对、未写库 |
+| 预览克隆 `maozhi_preview_ee33f6c8441a55c0`（`.local/mysql/fixed-preview.json`） | `041_owner_roles`（41 条迁移） | **已应用**（只读核对：`owner.role`/`disabled_at` 存在，唯一 owner 角色为 admin） | 由队长/用户在合并后按既有预览约定应用；本收尾只读核对、未写库。预览服务需重启后加载合并后的账号 API/页面 |
 | 开发样本库 `maozhi_dev_sample`（`.local/mysql/dev.json`） | `031_inbound_line_evidence` | 未应用 | 与既有批次一致：不默认升级；升级需单独立项（备份 + 指纹 + 用户确认），不在本批范围 |
 
 ## 5. t4 findings 处理（AF-MU-1…5）
@@ -100,8 +98,8 @@
 
 ## 6. 边界与未做
 
-- **未合并 master、未推送**：按团队批纪律，合并需用户明确批准；本收尾不执行 merge/push。
-- **未写样本库**：预览克隆与 `maozhi_dev_sample` 均未应用 041（§4 表）。
+- **已合并 master（用户授权）**：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；本收尾不执行 merge/push。
+- **样本库**：预览克隆已应用 041（只读核对，见 §4 表）；`maozhi_dev_sample` 仍未应用 041（031），与既有批次一致不默认升级。
 - **PDA/小程序未改代码**：两端仍读取登录响应中的 `role`（可读），但页面不展示角色、不新增账号入口。
 - **侧栏「系统维护」未按角色隐藏**（AF-MU-4）；页面内 403 与 API 403 为实际拦截。
 - **会话缓存 30s**（AF-MU-2）：自我降级/重置自己密码后的前端旧角色显示窗口，无越权。

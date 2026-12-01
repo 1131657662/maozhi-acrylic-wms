@@ -1,6 +1,6 @@
 # 基础多用户 041：角色 + 账号管理（规格）
 
-> 状态：**已实现、t4 评审 pass、待用户批准合并 master**（分支 `codex/multi-user-basic`，起点 `master@88451d9`，代码 HEAD `d9c9a2a`），迁移号 **041**（040 已用于 P3-0d）。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；t4 评审 pass、L3 R14 通过。分支 `codex/multi-user-basic`（起点 `master@88451d9`，代码 HEAD `d7c6b3b`），迁移号 **041**（040 已用于 P3-0d）。
 > 本批分四段：t1 角色列/账号管理 API/登录角色（§3–§7，已完成）；t2 业务写入的角色守卫（§2/§2.1，已完成）；t3 Web 账号管理与角色可见性（§10，已完成）；t5 收口（验收/台账/L3/`.dsh`，已完成）。
 > 产品口径来自 2026-12-01 用户确认的团队目标：保留基础多用户，只区分**管理员（admin）**与**仓管员（operator）**，不做多租户、复杂 RBAC、组织权限、审批流。
 
