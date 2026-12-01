@@ -1,4 +1,5 @@
 import { Card, Form, InputNumber, Select, Space, Typography } from 'antd';
+import type { Dayjs } from 'dayjs';
 import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
 import { formatTime } from '../../lib/format-time';
@@ -6,6 +7,7 @@ import { productLabel } from '../../lib/product-label';
 
 export interface CorrectionFormValues {
   reason: string;
+  effectiveBusinessDate?: Dayjs;
   lines: { shipmentLineId?: string; packages: number; weightTonnes: number }[];
 }
 export function selectedCorrectionLine(line: CorrectionSummary['lines'][number], shipmentLineId?: string) {

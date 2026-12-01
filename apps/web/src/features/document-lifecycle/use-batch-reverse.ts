@@ -5,6 +5,7 @@ import { lifecycleKeys } from './keys';
 import { inboundKeys } from '../inbound/keys';
 import { outboundKeys } from '../outbound/keys';
 import { stockKeys } from '../stock/keys';
+import { asOfKeys } from '../stock/as-of-keys';
 import { webListKeys } from '../web-lists/keys';
 import { dateCorrectionKeys } from '../date-corrections/keys';
 
@@ -18,7 +19,7 @@ export function useBatchReverse() {
       }),
     onSuccess: async () => {
       await Promise.all(
-        [lifecycleKeys, inboundKeys, outboundKeys, stockKeys, webListKeys, dateCorrectionKeys].map((keys) =>
+        [lifecycleKeys, inboundKeys, outboundKeys, stockKeys, asOfKeys, webListKeys, dateCorrectionKeys].map((keys) =>
           client.invalidateQueries({ queryKey: keys._def }),
         ),
       );

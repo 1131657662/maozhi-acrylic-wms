@@ -7,6 +7,7 @@ import { lifecycleKeys } from '../document-lifecycle/keys';
 import { inboundKeys } from '../inbound/keys';
 import { outboundKeys } from '../outbound/keys';
 import { stockKeys } from '../stock/keys';
+import { asOfKeys } from '../stock/as-of-keys';
 import { webListKeys } from '../web-lists/keys';
 
 export function useCorrect(target: CorrectionTarget) {
@@ -24,7 +25,7 @@ export function useCorrect(target: CorrectionTarget) {
     onSuccess: async () => {
       intent.clear();
       await Promise.all(
-        [correctionKeys, lifecycleKeys, inboundKeys, outboundKeys, stockKeys, webListKeys].map((keys) =>
+        [correctionKeys, lifecycleKeys, inboundKeys, outboundKeys, stockKeys, asOfKeys, webListKeys].map((keys) =>
           client.invalidateQueries({ queryKey: keys._def }),
         ),
       );

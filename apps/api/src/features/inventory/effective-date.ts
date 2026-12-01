@@ -52,8 +52,12 @@ export function requestedEffectiveDate(value: string | undefined, today = shangh
   return parsed.data;
 }
 
-/** 单据当前有效业务日期：最新日期更正优先，否则头表 business_date。 */
-async function documentBusinessDate(db: Database, kind: 'inbound' | 'outbound', id: string): Promise<string | null> {
+/** 单据当前有效业务日期：最新日期更正优先，否则头表 business_date；供预览/摘要只读展示。 */
+export async function documentEffectiveBusinessDate(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  id: string,
+): Promise<string | null> {
   const table = kind === 'inbound' ? 'inbound_receipts' : 'outbound_orders';
   const row = await db.get(
     `SELECT COALESCE((SELECT dc.after_date FROM document_date_corrections dc
@@ -92,6 +96,65 @@ function placeholders(count: number) {
   return Array.from({ length: count }, () => '?').join(',');
 }
 
+/**
+ * 更正摘要用：按「选择键」返回原确认流水归属日（入库 = 原行 ID，出库 = 发货行 ID），同一键取最晚。
+ * 前端切换发货批次时据此重算缺省日期，与服务端 resolveCorrectionEffectiveDate 保持同一口径。
+ */
+export async function correctionLineEffectiveDates(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+  lines: Array<{ originalLineId: string; shipmentLineId?: string | null }>,
+): Promise<Map<string, EffectiveDate>> {
+  if (kind === 'inbound') {
+    const lineIds = [...new Set(lines.map((line) => line.originalLineId))];
+    if (!lineIds.length) return new Map();
+    const rows = await db.all(
+      `SELECT j.source_line_id AS line_key,j.effective_date,j.effective_date_source FROM stock_journal j
+      JOIN inventory_operations o ON o.id=j.operation_id
+      WHERE o.operation_type='inbound.confirm' AND o.target_id=? AND j.source_del_flag=0
+        AND j.source_line_id IN (${placeholders(lineIds.length)})
+      ORDER BY j.effective_date,j.id`,
+      [documentId, ...lineIds],
+    );
+    return latestByKey(rows);
+  }
+  const shipmentLineIds = [
+    ...new Set(lines.map((line) => line.shipmentLineId).filter((id): id is string => Boolean(id))),
+  ];
+  if (!shipmentLineIds.length) return new Map();
+  const rows = await db.all(
+    `SELECT sl.id AS line_key,j.effective_date,j.effective_date_source FROM outbound_shipment_lines sl
+    JOIN outbound_shipments sh ON sh.id=sl.shipment_id
+    JOIN stock_journal j ON j.operation_id=sh.operation_id
+    WHERE sl.id IN (${placeholders(shipmentLineIds.length)}) AND j.source_del_flag=0
+    ORDER BY j.effective_date,j.id`,
+    shipmentLineIds,
+  );
+  return latestByKey(rows);
+}
+
+function latestByKey(rows: Record<string, unknown>[]): Map<string, EffectiveDate> {
+  const result = new Map<string, EffectiveDate>();
+  for (const row of rows) {
+    const date = day(row.effective_date);
+    if (!date) continue;
+    const key = String(row.line_key);
+    const previous = result.get(key);
+    if (!previous || date > previous.date) result.set(key, { date, source: sourceOf(row.effective_date_source) });
+  }
+  return result;
+}
+
+/** 单据全部原确认流水的归属日（去重升序），供更正摘要回退与预览展示。 */
+export async function documentJournalEffectiveDates(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+): Promise<string[]> {
+  return [...new Set((await originalJournalDates(db, kind, documentId)).map((item) => item.date))].sort();
+}
+
 /** 更正差额流水缺省归属：该更正行对应原确认流水的归属日。 */
 async function originalCorrectionDates(
   db: Database,
@@ -99,31 +162,7 @@ async function originalCorrectionDates(
   documentId: string,
   lines: Array<{ originalLineId: string; shipmentLineId?: string | null }>,
 ): Promise<EffectiveDate[]> {
-  if (kind === 'inbound') {
-    const lineIds = [...new Set(lines.map((line) => line.originalLineId))];
-    if (!lineIds.length) return [];
-    const rows = await db.all(
-      `SELECT j.effective_date,j.effective_date_source FROM stock_journal j
-      JOIN inventory_operations o ON o.id=j.operation_id
-      WHERE o.operation_type='inbound.confirm' AND o.target_id=? AND j.source_line_id IN (${placeholders(lineIds.length)})
-      ORDER BY j.effective_date,j.id`,
-      [documentId, ...lineIds],
-    );
-    return journalDates(rows);
-  }
-  const shipmentLineIds = [
-    ...new Set(lines.map((line) => line.shipmentLineId).filter((id): id is string => Boolean(id))),
-  ];
-  if (!shipmentLineIds.length) return [];
-  const rows = await db.all(
-    `SELECT j.effective_date,j.effective_date_source FROM outbound_shipment_lines sl
-    JOIN outbound_shipments sh ON sh.id=sl.shipment_id
-    JOIN stock_journal j ON j.operation_id=sh.operation_id
-    WHERE sl.id IN (${placeholders(shipmentLineIds.length)}) AND j.source_del_flag=0
-    ORDER BY j.effective_date,j.id`,
-    shipmentLineIds,
-  );
-  return journalDates(rows);
+  return [...(await correctionLineEffectiveDates(db, kind, documentId, lines)).values()];
 }
 
 /**
@@ -166,7 +205,7 @@ export async function resolveReverseEffectiveDate(
   if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', originals);
   const original = originalDate(originals);
   if (original) return resolution(original, 'original_journal', originals);
-  const documentDate = await documentBusinessDate(db, kind, documentId);
+  const documentDate = await documentEffectiveBusinessDate(db, kind, documentId);
   if (documentDate)
     return resolution({ date: documentDate, source: 'business_date' }, 'document_business_date', originals);
   return resolution({ date: shanghaiToday(), source: 'operation' }, 'operation', originals);
@@ -188,7 +227,7 @@ export async function resolveCorrectionEffectiveDate(
   if (original) return resolution(original, 'original_journal', lineDates);
   const documentOriginal = originalDate(documentDates);
   if (documentOriginal) return resolution(documentOriginal, 'original_journal', documentDates);
-  const documentDate = await documentBusinessDate(db, kind, documentId);
+  const documentDate = await documentEffectiveBusinessDate(db, kind, documentId);
   if (documentDate) return resolution({ date: documentDate, source: 'business_date' }, 'document_business_date', []);
   return resolution({ date: shanghaiToday(), source: 'operation' }, 'operation', []);
 }

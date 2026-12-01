@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { businessDateSchema } from './business-date.ts';
+import { businessDateSchema, effectiveDateBasisSchema } from './business-date.ts';
 
 export const documentKindLifecycleSchema = z.enum(['inbound', 'outbound']);
 export type LifecycleKind = z.infer<typeof documentKindLifecycleSchema>;
@@ -61,6 +61,10 @@ export const lifecyclePreviewSchema = z.object({
   lines: z.array(compensationLineSchema),
   blockers: z.array(lifecycleBlockerSchema),
   closure: closureSchema.nullable(),
+  // P3-0c：撤销预览给出缺省归属日（原确认流水业务日，多批次取最晚），作废/终态为 null。
+  effectiveBusinessDate: businessDateSchema.nullable().default(null),
+  effectiveBusinessDateBasis: effectiveDateBasisSchema.nullable().default(null),
+  originalEffectiveDates: z.array(businessDateSchema).default([]),
 });
 export const batchReverseResultSchema = z.strictObject({
   id: z.string(),

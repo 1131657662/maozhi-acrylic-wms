@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { businessDateSchema } from './business-date.ts';
+import { businessDateSchema, effectiveDateBasisSchema } from './business-date.ts';
 
 export const correctionKindSchema = z.enum(['inbound', 'outbound']);
 export const correctionCopy = {
@@ -64,11 +64,18 @@ export const correctionSummarySchema = z.object({
   effective: quantity,
   delta: quantity,
   latest: z.object({ id: z.uuid(), number: z.string(), createdAt: z.string() }).nullable(),
+  // P3-0c：更正缺省归属日（按当前选择的发货批次/原行取最晚原流水业务日）与可改选依据。
+  effectiveBusinessDate: businessDateSchema.nullable().default(null),
+  effectiveBusinessDateBasis: effectiveDateBasisSchema.nullable().default(null),
+  documentEffectiveBusinessDate: businessDateSchema.nullable().default(null),
+  originalEffectiveDates: z.array(businessDateSchema).default([]),
   lines: z.array(
     z.object({
       originalLineId: z.string(),
       productCode: z.string(),
       productName: z.string(),
+      /** 入库：该原行确认流水的业务日（多行取最晚由前端汇总）。 */
+      effectiveBusinessDate: businessDateSchema.nullable().default(null),
       shipments: z
         .array(
           z.object({
@@ -76,6 +83,8 @@ export const correctionSummarySchema = z.object({
             seq: z.number().int(),
             vehicleNo: z.string(),
             shippedAt: z.string(),
+            /** 出库：该发货批次确认流水的业务日，切换批次时用于重算缺省日期。 */
+            effectiveBusinessDate: businessDateSchema.nullable().default(null),
             original: quantity,
             effective: quantity,
           }),

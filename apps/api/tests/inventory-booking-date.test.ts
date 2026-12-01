@@ -6,6 +6,7 @@ import { fixture, actor } from './fixture.ts';
 import { numberingFixture, newPlan, newReceipt, origin } from './numbering-fixture.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
 import { confirmInbound } from '../src/features/inbound/confirm.ts';
+import { getInbound } from '../src/features/inbound/repository.ts';
 import { createOutboundPlan } from '../src/features/outbound/plans.ts';
 import { getOrder } from '../src/features/outbound/repository.ts';
 import { confirmShipment } from '../src/features/shipments/create.ts';
@@ -136,6 +137,13 @@ test('P3-0c 入库数量更正缺省归原确认流水业务日，显式新日�
     const today = shanghaiToday(),
       businessDate = previousMonthEnd(today);
     const target = await inbound(db, businessDate);
+    // P3-0c：Web 更正抽屉只读契约——缺省/原业务日与逐行流水业务日。
+    const summary = (await getInbound(db, target.receipt.id)).corrections!;
+    assert.equal(summary.effectiveBusinessDate, businessDate, '更正缺省归原确认流水业务日');
+    assert.equal(summary.effectiveBusinessDateBasis, 'original_journal');
+    assert.equal(summary.documentEffectiveBusinessDate, businessDate);
+    assert.deepEqual(summary.originalEffectiveDates, [businessDate]);
+    assert.equal(summary.lines[0]?.effectiveBusinessDate, businessDate, '逐行日期供切换以重算');
     const before = await journals(db);
     const stockBefore = await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
     const correction = await correctInbound(db, target.receipt.id, target.lineId, 2);
@@ -264,6 +272,17 @@ test('P3-0c 出库多批次撤销缺省取最晚原流水业务日，as-of 按�
       },
     });
     const preview = await lifecyclePreview(db, { kind: 'outbound', id: plan.id });
+    // P3-0c：Web 撤销抽屉只读契约——缺省取最晚原流水业务日，原流水日期逐条可查。
+    assert.equal(preview.effectiveBusinessDate, businessDate);
+    assert.equal(preview.effectiveBusinessDateBasis, 'original_journal');
+    assert.deepEqual(preview.originalEffectiveDates, [earlierDate, businessDate]);
+    const order = await getOrder(db, plan.id);
+    assert.equal(order.corrections?.effectiveBusinessDate, earlierDate, '更正缺省取所选（首个）发货批次日期');
+    assert.deepEqual(
+      order.corrections?.lines[0]?.shipments?.map((shipment) => shipment.effectiveBusinessDate),
+      [earlierDate, businessDate],
+      '每个发货批次的流水业务日供 Web 切换批次时重算',
+    );
     await executeLifecycle(db, {
       kind: 'outbound',
       action: 'reverse',
