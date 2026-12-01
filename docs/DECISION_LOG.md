@@ -30,6 +30,52 @@
 
 证据：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15、存量 12；`check:design-tokens` 现有 18、新增 0、待清理 0；`check:hover-tooltip` 0）；**L1 单测 18/18**（t6 后），`npm run test:e2e:impact -- --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s）；t6 `8b5436c` 修复未跟踪/删除与 `scripts/` 漏判、t7 复核 pass（全部脚本 108/108）；L2/L3 为口径登记，本批未跑完整 L3 全量。验收记录见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)（t4/t7 复核 pass；AF-TP-1/2 已关闭）。
 
+## 测试治理与 L3 失败诊断（生效，2026-12-01 登记）
+
+理由与触发（P3-0a/b 收口复盘）：同一批代码连续三次完整 E2E —— R9 两次均 **390 passed + 1 failed**（第一次 FL-10 测试 helper 时序，修复后第二次失败为 FL-11 既有 `reports-charts` 时序，**既未修复也未隔离**），第三次 R10 仅在文档收尾后全量「未复现」即变绿。复盘暴露三个问题：①「L3 绿灯」是用重跑次数换来的，不是新证据；②L3 通过时 FL-11 仍 OPEN，容易被当成 flake 已解决；③当时 `npm run test:e2e` 以 `&&` 串联主套件与目录套件，主套件失败即短路，**目录套件在失败的轮次里根本没跑**，合计数字掩盖了「目录套件未执行」。故把四层定义、L3 失败诊断与重跑纪律、主/目录独立记录、FL 关闭标准、测试代码修改说明、三个结论分离与合并授权固化到 `AGENTS.md`「验证与证据」与 `docs/E2E_FLAKE_LEDGER.md`。**本条只登记口径，不改产品代码、不改测试脚本与测试内容。**
+
+| # | 决定（2026-12-01 生效） | 落点 |
+|---|---|---|
+| TG-1 | **L0/L1/L2/L3 定义**：L0 = 不启浏览器/不连库的静态预检（通过不代表功能正确）；L1 = 按变更路径选受影响 spec（通过不代表未受影响面没坏）；L2 = 批次收口的构建 + 定向单测 + L1（只说明本批范围，不构成合并证据）；L3 = 合并前的**测试硬门禁** = 完整 test + 完整 E2E（主/目录分别执行）。四层只调「什么时候跑、跑哪一部分」，不删测试、不降覆盖。 | `AGENTS.md`「验证与证据」四层定义 |
+| TG-2 | **同 SHA 同条件只允许一次常规 L3**：同一代码 SHA、同一命令与参数（`retries=0`、同 worker、同端口/临时库口径）只跑一次常规 L3；失败后不得原样重跑。一次常规 L3 = 一个 SHA 一个条件的一次运行。 | `AGENTS.md`「L3 失败诊断与重跑纪律」、`E2E_FLAKE_LEDGER` §1.1 |
+| TG-3 | **失败冻结证据**：失败立即冻结 trace/error-context/截图/JSON 报告/API 日志，复制到 `.local/evidence/<轮次>/`（不进 Git）；台账登记轮次/日期/SHA/分支/工作区/命令/首跑数字/失败用例与断言/证据路径，并写明**主套件与目录套件各自是否运行**。 | `AGENTS.md`、`docs/E2E_FLAKE_LEDGER.md` §1/§3 |
+| TG-4 | **保留上下文缩小复现**：全量 → 单 spec → 单用例 → `--repeat-each=N`，保留同机/同数据集/同 worker 限流等原始上下文；必须给出复现次数与通过数（如 `6/10`），不得用再一次全量代替缩小复现。 | `AGENTS.md`、`docs/E2E_FLAKE_LEDGER.md` §1 记录规则 |
+| TG-5 | **根因分类**：失败必须归入 产品 / 测试 / 环境 / 共享状态 之一并写判定理由与证据；归不进去写「不可归因」，**不可归因的失败不得合并**。 | `AGENTS.md`、`docs/E2E_FLAKE_LEDGER.md` |
+| TG-6 | **修复后新 SHA 再做 L3**：产品修复或测试修复都必须落成新提交（新 SHA），在新 SHA 上重做 L3；不得同 SHA 重跑代替修复，不得把失败轮事后改记为通过。 | `AGENTS.md`、`docs/E2E_FLAKE_LEDGER.md` §3 |
+| TG-7 | **禁止同 SHA 反复全量碰绿**：不得连续多次跑完整套件直到出现绿灯；确需再跑须有新提交或用户明确批准，并在台账写「为何再跑」。 | `AGENTS.md` |
+| TG-8 | **主/目录独立记录与判定**：主套件与目录套件分别运行、分别记录、分别判定；任一套件失败即 L3 未通过，不得相互抵销，不得只报合计或只报主套件。脚本侧要求（`npm run test:e2e` 主/目录独立执行、不用 `&&` 短路）由同批 t6 落地；落地前报告必须显式写明目录套件是否运行，**未运行不得计为通过**。 | `AGENTS.md`、`package.json`（t6）、`docs/E2E_FLAKE_LEDGER.md` §3 |
+| TG-9 | **FL 关闭标准**：`首跑 / 重试 / 隔离 / repeat5 / 证据` 五列齐备，且产品修复或测试修复后 repeat5 通过（如 `20/20`；环境项须证实消除并有同机/基线对比）；仅一次重跑通过或一次全量未复现**都不得关闭**；关闭写修复提交与通过次数，历史行只增不删。 | `docs/E2E_FLAKE_LEDGER.md` §1.1、`AGENTS.md` |
+| TG-10 | **测试代码修改须单独说明**：为让 L3 通过而改 spec/helper/断言/时序，须先证明「是测试问题而非产品问题」（旧写法稳定失败的复现数据），并说明改动前后复现率、调用方回归范围、是否降低覆盖；**禁止**删断言、加固定 sleep、加 retries、fixme、放宽阈值掩盖；测试改动与产品改动同等进评审与台账。 | `AGENTS.md`、`docs/E2E_FLAKE_LEDGER.md` §1.1 |
+| TG-11 | **三个结论分离**：① L3 是否通过（SHA/命令/数字）；② 失败与 flaky 是否可归因、是否关闭（台账状态）；③ 是否可合并（用户批准 + 验收记录 + 证据边界）。三者不得互相替代：**L3 通过 ≠ flaky 已解决 ≠ 可合并**（P3-0a/b 即 L3 绿而 FL-11 仍开放）。 | `AGENTS.md`、`docs/P3_0_ACCEPTANCE.md` §5 |
+| TG-12 | **合并需用户明确批准**：队长只汇总上述三个结论与证据，不自行 merge/push；「L3 绿」不是合并授权，用户明确批准后才能合并。 | `AGENTS.md`「会话边界与交接」「分支与提交纪律」 |
+
+规则：①本条与「测试预检 L0/L1/L2/L3（生效）」并存，不改变 L0/L1/L2/L3 的跑测时机与范围，只把 PRE-5 的「完整 test + 完整 E2E 各一次」细化为「同 SHA 同条件一次常规 L3 + 失败诊断」；②已合并批次（P3-0a/b R9/R10）的历史证据保持原样，不回填、不改写；③t6 的脚本改造只影响「主/目录是否短路」，不改变任何 spec 内容与断言；④本条自 2026-12-01 起对新批次生效，后续若再改口径须另开 `codex/*` 分支并重新登记；⑤不写产品代码、不改测试内容、不合并 master。
+
+证据：`docs/E2E_FLAKE_LEDGER.md`（FL-10 已关闭、**FL-11 开放**、§1.1 关闭标准）；`docs/P3_0_ACCEPTANCE.md` §4/§5（R9 两次 390+1、R10 391+20、L3 通过 ≠ FL-11 解决）；`AGENTS.md`「验证与证据」四层定义与「L3 失败诊断与重跑纪律」。
+
+## P3-0c 撤销/更正业务日期：默认原业务日、可选新日、F1 统一（生效，实现口径；未合并 master）
+
+2026-12-01，P3-0c 在分支 `codex/inventory-corrections`（起点 `master@359519a`）完成：撤销（单笔/批量）与数量更正请求增加可选 `effectiveBusinessDate`；缺省按原单据/原流水业务日（该单全部库存流水的最晚业务日），显式日期须为合法日历日且不晚于上海今天；只改本次反向/差额流水的 `stock_journal.effective_date`，不改数量、单据头与原始流水；审计记 before/after 归属日与来源；同键同内容幂等、同键改日期 409；同时统一 F1（出库日期更正后继续发货的运行时归属日与 039 回填一致）、日期更正同步移动该单数量更正流水。**无 schema 变更、无新迁移、039 未改；本批不合并 master、不写样本库。** 验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)；t3 评审 **verdict=pass**（F-A medium、F-B/F-C low 已在 `a7f08ff` 修复）。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| P3C-1 | **撤销缺省归属日** = 该单**全部库存流水**（确认 + 数量更正）的最晚 `effective_date`；无流水回退单据有效业务日，再回退操作日；**绝不用今天**。显式选择才用用户日期。 | `apps/api/src/features/inventory/effective-date.ts` |
+| P3C-2 | **显式日期校验**：`z.iso.date` 合法日历日（`2026-02-30` 等 422）+ 不晚于上海今天（未来 422）；422 时零写入（流水/库存/更正头/撤销回执）。沿用既有登录 + Web 同源 + 仓库盘点锁 + 单据资格守卫，不新增 RBAC。 | 契约 `document-lifecycle.ts`/`corrections.ts`、`effective-date.ts` |
+| P3C-3 | **写入范围**：只给本次新增的反向/差额流水写归属日；原流水逐字段不变、库存行数不变、单据头与发货记录不变；数量只按撤销/更正本身增减。 | `inventory/posting.ts`、`document-lifecycle/execute.ts`、`corrections/create.ts` |
+| P3C-4 | **审计**：before/after 记 `effectiveBusinessDate`、`effectiveBusinessDateBasis`（`original_journal`/`document_business_date`/`user`/`operation`）、`effectiveBusinessDateSource`、`originalEffectiveDates`；未改日期时 before 与 after 同口径同日，不误读为改过日期。 | `execute.ts`、`corrections/create.ts` |
+| P3C-5 | **幂等**：payload 含 `effectiveBusinessDate`；同键同正文重放返回原结果不新增流水；同键改日期 409 `IDEMPOTENCY_CONFLICT`。 | `shared/idempotency.ts` 调用点 |
+| P3C-6 | **批量撤销**接受统一可选日期；留空逐单回退原业务日。 | `document-lifecycle/batch-reverse.ts` |
+| P3C-7 | **更正缺省归属日** = 被更正原行的确认流水归属日（多行/多批次取最晚，只对差额≠0 的行）；Web 更正抽屉按同一口径计算缺省日期。 | `effective-date.ts`、`corrections/drawer.tsx` |
+| P3C-8 | **F1 统一**：`outbound.confirm` 归属日 = 最新日期更正 > 发货批次 `business_date` > 单据日期；`inbound.confirm` = 最新日期更正 > 单据日期；与 039 回填口径一致（039 未改）。 | `effective-date.ts` |
+| P3C-9 | **日期更正同步**：最新有效日期同时移动该单 confirm 与**数量更正**流水（只改 `effective_date`，不增删流水、不改数量），保证 as-of 净额一致。 | `effective-date.ts` `syncDocumentEffectiveDate` |
+| P3C-10 | **迁移边界**：无 schema 变更、无新迁移、039 未改；039 的 down/up 重迁移对撤销/更正流水仍按 P3-0a「操作日」回填（派生列，不改数量/库存），与运行时默认不同，登记 `AUDIT_FINDINGS` AF-P3-0C-2。 | 039、`AUDIT_FINDINGS` |
+| P3C-11 | **不做**：P3-0d 关账/快照/重述、多用户/RBAC、P2-6 导入、B9 打印；默认报表归期不变（仍按入账日）。 | — |
+| P3C-12 | **Web**：撤销/更正/批量撤销抽屉显示原业务日并提供可选新日（禁未来），未改选不显式传参（保留 `basis=original_journal`）；提交后失效 `asOf` 查询键刷新截止库存。 | `apps/web/src/features/{document-lifecycle,corrections,business-date}` |
+
+规则：①本条只登记 P3-0c 撤销/更正业务日期口径；②与「P3-0a/b 库存真实性」并存，**撤销/更正的归属日以本条为准**（P3-0a 表中「撤销/更正=操作上海日」被取代，历史行保留）；③显式用户日期仍写 `effective_date_source='business_date'`（039 CHECK 仅三值，不扩枚举），来源靠审计 `basis=user` 区分；④本批不合并 master，合并须用户明确批准；⑤不写样本库、不改 039、不做 P3-0d。
+
+证据：`docs/P3_0C_ACCEPTANCE.md`（L2/L3、t3 findings 处理、E2E 截图路径）；提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）。
+
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
 2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；跑测时机自 2026-11-30 起由「测试预检 L0/L1/L2/L3（生效）」取代，本条补充「跑时必须带什么证据、如何判定通过」，继续有效。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**

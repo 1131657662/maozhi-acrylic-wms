@@ -1,12 +1,23 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### P3-0c 撤销/更正业务日期收口（2026-12-01；分支 `codex/inventory-corrections`，未合并 master；t3 评审 verdict=pass）
+
+2026-12-01，P3-0c（撤销/批量撤销/数量更正可选 `effectiveBusinessDate`；缺省原业务日=该单全部流水最晚日；显式非未来日期；只改反向/差额流水归属日；审计 before/after+来源；F1 统一；日期更正同步数量更正流水；Web 三抽屉与 as-of 刷新）在分支 `codex/inventory-corrections`（起点 `master@359519a`）完成：提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）。t3 独立验证与评审 **verdict=pass**（F-A medium、F-B/F-C low 已在 `a7f08ff` 修复；F-D/F-E 由 t4 登记/补齐）。**无 schema 变更、无新迁移、039 未改；未合并 master、未写样本库。** 验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)；实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」与 `REPORT_SPEC` §11.4。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P3-0C-1 | info（口径已登记） | 显式用户日期复用 `stock_journal.effective_date_source='business_date'`（039 CHECK 仅三值，不扩枚举），来源靠审计 `effectiveBusinessDateBasis='user'` 区分，容易被误读为「来自单据业务日期」 | **已登记、不扩枚举**：`DECISION_LOG` P3C-2/规则③ 与 `REPORT_SPEC` §11.4 写明；审计 before/after 同时给 basis 与原日期列表 |
+| AF-P3-0C-2 | low（派生列边界） | 039 的 down/up 重迁移对撤销/更正流水仍按 P3-0a「操作日」回填，与 P3-0c 运行时默认（原业务日/全部流水最晚日）不同；仅影响派生归属日，不改数量、`stock`、单据与审计 | **记录、不改 039**：039 未动，验收 §5 与 `REPORT_SPEC` §11.4 写明；若后续要求 down/up 也按 P3-0c 回填，须单独迁移批并补「回填前后逐业务日 as-of 一致」用例，不得顺手改 039 |
+| AF-P3-0C-3 | low（覆盖边界，已修复） | t3 F-C：更正抽屉「新业务日」按全部行计算缺省，服务端按有变动（差额≠0）行计算；多行出库只改一行且未改选日期时，界面默认日期可能与实际记账日不同 | **已修复（`a7f08ff`）**：抽屉按差额≠0 行计算并回退全行；现有 E2E 为单行场景，多行出库缺省日无专门 E2E（由 API 定向用例与类型检查覆盖）；如需补 E2E 另立 |
+| AF-P3-0C-4 | info（已修复） | t3 F-A/F-B：撤销缺省只取 confirm 流水，若该单已有记到更晚日期的数量更正流水，撤销反向记到更早确认日会使 as-of 在两者之间为负；未改日期时审计 before 取最早日、after 取最晚日，易误读为改过日期 | **已修复（`a7f08ff`）**：撤销缺省改为该单全部流水（confirm+数量更正）最晚日；审计 before 用 default 同口径（未改日期时 before=after）；新增「确认 11-30 +1、更正 12-01 +1、撤销默认」as-of 逐日非负用例 |
+
 ### P3-0a/b 库存真实性收口：039 流水业务日期、截止库存查询/导出与待确认清单（2026-12-01；**已按授权合并 master：merge `8eee934`，代码 HEAD `614b2b2`，origin/master 同步；收尾 `codex/p3-0-closeout` 仅 docs/.dsh**；t4 评审 verdict=pass，t5 收口）
 
 2026-12-01，P3-0a/b（039 给 `stock_journal` 加 `effective_date`/`effective_date_source` 并回填、所有库存写入路径写归属日、日期更正同步派生归属日、只读 `GET /api/v1/stock/as-of` 与 XLSX/CSV 导出、Web 库存页「截止日查询」抽屉）在分支 `codex/inventory-asof`（起点 `master@d76cc12`）完成：提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 抽屉）→ `a5071e3`（验收/台账/`.dsh` + owner 选择 helper 修复）→ `614b2b2`（L3 R10 回填）。t4 独立运行时验证 11/11 PASS、相关 E2E 12 spec 34/34、`npm run test` 791/791、`build`/`check:preflight` exit 0、`openapi` 无 diff，评审 **verdict=pass**（无阻断）；t5 收口（验收/台账/`.dsh`/L3 完整 test+E2E：R10 主 391 + 目录 20 全绿，前两次各 390+1 failed）。**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。** 不改当前库存/报表默认口径；未写样本库 `maozhi_dev_sample`。验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)；实现口径见 [DECISION_LOG](DECISION_LOG.md)「P3-0a/b 库存真实性」。**FL-11（既有 `reports-charts` turnover 时序 flake）仍 OPEN，R10 只是未复现——L3 通过 ≠ FL-11 解决。**
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
-| AF-P3-0-1 | medium（边界，归 P3-0c） | t4 F1：出库日期更正后**继续发货**时，运行时新批次流水取发货批次 `business_date`，而 039 回填/down-up 对同单所有 `outbound.confirm` 取「最新日期更正优先」；同单归属日可能不一致（实测 `live=[2026-11-10,2026-11-10,2026-11-25]` vs 回填 `=[2026-11-10,2026-11-10,2026-11-10]`）。仅影响派生归属日，不影响包/吨、`stock`、单据与审计 | **本批不扩代码、不改 039 回填条件**：记入 `P3_0_ACCEPTANCE` §3/§7 与 `REPORT_SPEC` §11.3；**P3-0c 统一定「记到哪天」时处理**（运行时可改为「更正优先」或回填改为「仅更正在确认之后才覆盖批次」并补迁移前后一致性用例） |
+| AF-P3-0-1 | medium（边界，已关闭） | t4 F1：出库日期更正后**继续发货**时，运行时新批次流水取发货批次 `business_date`，而 039 回填/down-up 对同单所有 `outbound.confirm` 取「最新日期更正优先」；同单归属日可能不一致（实测 `live=[2026-11-10,2026-11-10,2026-11-25]` vs 回填 `=[2026-11-10,2026-11-10,2026-11-10]`）。仅影响派生归属日，不影响包/吨、`stock`、单据与审计 | **已关闭（P3-0c `a7f08ff`）**：运行时出库确认改为「最新日期更正 > 发货批次日期 > 单据日期」，与 039 回填一致（039 未改）；新增 F1 用例断言日期更正后继续发货两笔 confirm 归属日均为最新更正日，as-of 一致 |
 | AF-P3-0-2 | low（预防字段） | t4 F4：待确认行 `effectiveBusinessDate` 对未入账单恒等于 `businessDate`——日期更正只允许已入账单据（入库 `posting_state/status=confirmed`、出库 `partially_shipped/confirmed/short_closed`），未入账单不可能存在更正；Web 悬停原业务日期与双日期字段当前无真实场景 | **记录、本批不改**：作为 P3-0c 支持未入账业务日期修改时的预防字段；届时补真实更正用例，避免把「无覆盖代码」误当已验证能力 |
 | AF-P3-0-3 | low（口径提示） | t4 F5：历史截止日下的待确认出库「待发量」取**当前**实发/更正口径的未发量（复用 `web-lists/outbound-actual`），不是截止日时点余额 | **记录、本批不改**：验收/规格 §3 与界面「不计入上方汇总」提示已注明；若 P3-0c 需要时点余额再单独设计 |
 | AF-P3-0-4 | low（展示口径） | t4 F6：待确认清单按单头一行；商品筛选命中多商品单据时，包/吨为整单合计（含其他商品），与所选商品口径不一致且无提示 | **记录、本批不改**：规格 §3 明确「按单据合计」；后续如改为按商品行展示需同步 API/UI 并补多商品单据用例 |

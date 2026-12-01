@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
 export const businessDateSchema = z.iso.date();
+/** P3-0c：撤销/更正归属日的来源（只写审计与只读预览，不落库）。 */
+export const effectiveDateBasisSchema = z.enum([
+  'original_journal',
+  'document_business_date',
+  'user',
+  'operation',
+]);
+export type EffectiveDateBasis = z.infer<typeof effectiveDateBasisSchema>;
 export const businessDateFields = {
   businessDate: businessDateSchema.optional(),
   backdateConfirmed: z.boolean().optional(),

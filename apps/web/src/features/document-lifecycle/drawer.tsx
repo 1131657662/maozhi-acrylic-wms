@@ -2,33 +2,51 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { useFormErrors } from '../../components/use-form-errors';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { errorMessage } from '../../api/errors';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import dayjs from 'dayjs';
 import { Form, Alert, Button, Drawer, Space } from 'antd';
 import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
 import { lifecyclePreviewSchema, type LifecyclePreview } from '@wms/contracts';
 import { request } from '../../api/client';
+import { BookingDateField, type BookingDateValues } from '../business-date/booking-date-field';
 import { CompensationPreview } from './preview';
 import { useCloseDocument } from './use-close-document';
+
+type Values = BookingDateValues & { reason: string };
 
 export function LifecycleDrawer({ initial, onClose }: { initial: LifecyclePreview; onClose: () => void }) {
   const [preview, setPreview] = useState(initial),
     [refreshError, setRefreshError] = useState('');
   const { mutateAsync: closeDocument, isPending: isClosing, error: closeError } = useCloseDocument();
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<Values>();
   const draft = useFormDraft(form, `lifecycle-${initial.kind}-${initial.action}`, initial.id);
+  const dateTouched = useRef(false);
   const lock = useSubmitLock();
   useFormErrors(closeError, form);
   async function refresh() {
     try {
-      setPreview(await request(`/${initial.kind}/${initial.id}/lifecycle`, lifecyclePreviewSchema));
+      const next = await request(`/${initial.kind}/${initial.id}/lifecycle`, lifecyclePreviewSchema);
+      setPreview(next);
       setRefreshError('');
+      // 预览刷新后若用户未改日期，默认值跟随新的原业务日；已改选则保留用户选择。
+      if (!dateTouched.current)
+        form.setFieldValue(
+          'effectiveBusinessDate',
+          next.effectiveBusinessDate ? dayjs(next.effectiveBusinessDate) : undefined,
+        );
     } catch (error) {
       setRefreshError(errorMessage(error));
     }
   }
-  async function submit(values: { reason: string }) {
+  async function submit(values: Values) {
+    const picked = values.effectiveBusinessDate?.format('YYYY-MM-DD');
     try {
-      await closeDocument({ preview, reason: values.reason });
+      await closeDocument({
+        preview,
+        reason: values.reason,
+        // 未改选时不显式传日期，服务端按原流水/原单据业务日归集（审计 basis=original_journal）。
+        effectiveBusinessDate: picked && picked !== preview.effectiveBusinessDate ? picked : undefined,
+      });
       draft.saved();
       onClose();
       return true;
@@ -36,6 +54,7 @@ export function LifecycleDrawer({ initial, onClose }: { initial: LifecyclePrevie
       return false;
     }
   }
+  const reverse = preview.action === 'reverse';
   return (
     <Drawer
       open
@@ -60,9 +79,15 @@ export function LifecycleDrawer({ initial, onClose }: { initial: LifecyclePrevie
             }
           />
         )}
-        <ProForm<{ reason: string }>
+        <ProForm<Values>
           form={form}
-          onValuesChange={draft.change}
+          initialValues={{
+            effectiveBusinessDate: preview.effectiveBusinessDate ? dayjs(preview.effectiveBusinessDate) : undefined,
+          }}
+          onValuesChange={(changed) => {
+            if ('effectiveBusinessDate' in changed) dateTouched.current = true;
+            draft.change();
+          }}
           onFinish={(values) => lock.run(() => submit(values))}
           disabled={lock.busy || isClosing}
           submitter={{
@@ -76,6 +101,13 @@ export function LifecycleDrawer({ initial, onClose }: { initial: LifecyclePrevie
             },
           }}
         >
+          {reverse && (
+            <BookingDateField
+              originalDates={preview.originalEffectiveDates}
+              scope="reverse"
+              disabled={lock.busy || isClosing}
+            />
+          )}
           <ProFormTextArea
             name="reason"
             label={initial.action === 'reverse' ? '误确认原因' : '作废原因'}

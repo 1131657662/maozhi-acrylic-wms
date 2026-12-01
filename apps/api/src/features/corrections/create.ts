@@ -6,6 +6,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
+import { resolveCorrectionEffectiveDate } from '../inventory/effective-date.ts';
 import { postInboundLines, postPreparedInventory } from '../inventory/posting.ts';
 import { prepareCorrection } from './prepare.ts';
 import { readCorrection } from './read.ts';
@@ -67,12 +68,22 @@ async function saveLines(
 }
 async function execute(db: Database, command: Command) {
   const prepared = await prepareCorrection(db, command, command.input);
+  // P3-0c：先定归属日（显式日期合法性与非未来校验在这里失败，不写任何更正行）。
+  const effective = await resolveCorrectionEffectiveDate(
+    db,
+    command.kind,
+    command.id,
+    prepared.lines,
+    command.input.effectiveBusinessDate,
+  );
   const { id, operation } = await saveHeader(db, command, prepared);
   await saveLines(db, { kind: command.kind, correctionId: id }, prepared.lines);
+  const attribution = { date: effective.date, source: effective.source };
   if (command.kind === 'inbound') {
     await postInboundLines(db, {
       operation,
       warehouse: prepared.warehouse,
+      effective: attribution,
       changes: prepared.lines.map((line) => ({
         ownerCode: prepared.owner,
         productCode: line.productCode,
@@ -81,14 +92,37 @@ async function execute(db: Database, command: Command) {
         weightDeltaGrams: line.delta.weightGrams,
       })),
     });
-  } else await postPreparedInventory(db, { operation, warehouse: prepared.warehouse, changes: prepared.posted });
+  } else
+    await postPreparedInventory(db, {
+      operation,
+      warehouse: prepared.warehouse,
+      changes: prepared.posted,
+      effective: attribution,
+    });
   const table = command.kind === 'inbound' ? 'inbound_receipts' : 'outbound_orders';
   const version = command.kind === 'outbound' ? ',revision=revision+1' : '';
   await db.run(`UPDATE ${table} SET correction_revision=correction_revision+1${version} WHERE id=?`, [command.id]);
   if (command.kind === 'outbound')
     await settleCorrectedOutbound(db, command.id, { before: prepared.state, actor: command.actor });
   const after = await readCorrection(db, id);
-  await audit(db, command.actor, { action: 'stock.correct', targetId: id, before: prepared.summary, after });
+  await audit(db, command.actor, {
+    action: 'stock.correct',
+    targetId: id,
+    before: {
+      ...prepared.summary,
+      effectiveBusinessDate: effective.defaultDate,
+      effectiveBusinessDateBasis: effective.defaultBasis,
+      effectiveBusinessDateSource: effective.defaultSource,
+      originalEffectiveDates: effective.originalDates,
+    },
+    after: {
+      ...after,
+      effectiveBusinessDate: effective.date,
+      effectiveBusinessDateBasis: effective.basis,
+      effectiveBusinessDateSource: effective.source,
+      originalEffectiveDates: effective.originalDates,
+    },
+  });
   return after;
 }
 export async function createCorrection(db: Database, command: Command) {

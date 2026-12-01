@@ -1,10 +1,27 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { shanghaiToday } from '@wms/contracts';
 import { e2eDatabase, post, receipt, inventoryCell, screenshotWidths } from './inventory-helpers';
 import { confirmedDocument, previewFor } from './lifecycle-helpers';
 import { businessFingerprint, injectLifecycleFailure } from '../../apps/api/tests/lifecycle-fixture';
+
+function shiftDay(day: string, delta: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** 打开日期面板后翻到目标日期所在月份；面板挂载在 body 上，按可见下拉定位。 */
+async function revealDate(page: Page, value: string) {
+  const dropdown = page.locator('.ant-picker-dropdown:visible').last();
+  await expect(dropdown).toBeVisible();
+  const cell = dropdown.locator(`.ant-picker-cell[title="${value}"]`).first();
+  for (let i = 0; i < 6 && (await cell.count()) === 0; i++)
+    await dropdown.locator('.ant-picker-header-next-btn').first().click();
+  await expect(cell).toHaveCount(1);
+  return cell;
+}
+
 
 for (const kind of ['inbound', 'outbound'] as const) {
   test(`B2a ${kind} 撤销界面/20并发/补偿净零/终态证据`, async ({ page }) => {
@@ -176,6 +193,116 @@ test('B2a 下游依赖可见且零写入；未入账作废不占库存/不复用
     await screenshotWidths(page, 'b2a-voided');
     console.log(
       'B2A_E2E dependency=409 all_tables_unchanged=true blocker_visible=true void_stock_unchanged=true void_journal=0',
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('P3-0c 撤销业务日期默认原业务日、可改选、未来禁用且 as-of 随新日期重算', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  try {
+    const today = shanghaiToday(),
+      businessDate = shiftDay(today, -3),
+      chosen = shiftDay(today, -2),
+      future = shiftDay(today, 1);
+    expect(businessDate).not.toBe(today);
+    // 先加载一次页面，等 E2E Web 的 /api 代理就绪（单独运行该用例时避免开发服务器冷启动竞争）。
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible({ timeout: 120000 });
+    const cell = await inventoryCell(db);
+    const created = await post(page, '/inbound', {
+      warehouseCode: cell.warehouseCode,
+      supplierCode: 'DEMO-SUPPLIER',
+      businessDate,
+      lines: [{ productCode: cell.productCode, packages: 1, weightGrams: 302500 }],
+    });
+    expect(created.status()).toBe(200);
+    const { id } = (await created.json()).data as { id: string };
+    expect((await post(page, `/inbound/${id}/confirm`, {})).status()).toBe(200);
+
+    await page.goto(`/inbound/${id}`);
+    await page.getByRole('button', { name: '核对撤销误确认', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: /撤销误确认/ });
+    const date = dialog.getByLabel('业务日期', { exact: true });
+    const impact = dialog.getByTestId('booking-date-impact');
+    await expect(date).toHaveValue(businessDate);
+    await expect(impact).toContainText(`原业务日：${businessDate}`);
+    await expect(impact).toContainText(`新业务日：${businessDate}`);
+    // 等自动高度文本域完成首次测量，避免 1440 截图截到折叠中的原因框。
+    await expect
+      .poll(async () => dialog.locator('textarea').evaluate((element) => element.getBoundingClientRect().height))
+      .toBeGreaterThan(40);
+    await screenshotWidths(page, 'p3-0c-reverse-date-default');
+
+    await date.click();
+    await expect(await revealDate(page, future)).toHaveClass(/ant-picker-cell-disabled/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-picker-dropdown:visible')).toHaveCount(0);
+    await date.click();
+    await (await revealDate(page, chosen)).click();
+    await expect(date).toHaveValue(chosen);
+    await expect(impact).toContainText(`原业务日：${businessDate}`);
+    await expect(impact).toContainText(`新业务日：${chosen}`);
+    await screenshotWidths(page, 'p3-0c-reverse-date-changed');
+
+    await page.getByLabel('误确认原因', { exact: true }).fill('P3-0c 撤销业务日期验收：改选更晚日期');
+    const reversed = page.waitForResponse(
+      (r) => r.url().endsWith(`/inbound/${id}/reverse`) && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: '确认撤销入账', exact: true }).click();
+    const response = await reversed;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON().effectiveBusinessDate).toBe(chosen);
+
+    const reversal = await db.get(
+      `SELECT j.effective_date FROM stock_journal j
+      JOIN document_closures c ON c.compensation_operation_id=j.operation_id WHERE c.inbound_receipt_id=?`,
+      [id],
+    );
+    expect(reversal?.effective_date).toBe(chosen);
+    const original = await db.get(
+      `SELECT j.effective_date FROM stock_journal j
+      JOIN inventory_operations o ON o.id=j.operation_id
+      WHERE o.operation_type='inbound.confirm' AND o.target_id=?`,
+      [id],
+    );
+    expect(original?.effective_date).toBe(businessDate);
+    const asOf = async (day: string) =>
+      (
+        await (
+          await page.request.get(`/api/v1/stock/as-of?date=${day}&product=${encodeURIComponent(cell.productCode)}`)
+        ).json()
+      ).data.totals.packages;
+    expect(await asOf(businessDate)).toBe(1);
+    expect(await asOf(chosen)).toBe(0);
+    // as-of 抽屉：撤销后按新业务日重算（不读当前库存快照），原业务日仍保留当日事实。
+    await page.goto('/stock');
+    await page.getByRole('button', { name: '截止日查询' }).click();
+    const asOfDrawer = page.getByRole('dialog', { name: '截止库存' });
+    await expect(asOfDrawer.getByTestId('as-of-cutoff')).toBeVisible();
+    const cutoff = asOfDrawer.getByLabel('截止日', { exact: true });
+    await cutoff.fill(businessDate);
+    await page.keyboard.press('Enter');
+    await asOfDrawer.getByLabel('商品', { exact: true }).fill(cell.productCode);
+    await asOfDrawer.getByRole('button', { name: /查\s*询/ }).click();
+    await expect(asOfDrawer.getByTestId('as-of-totals')).toHaveText('合计 1 包 / 0.3025 吨');
+    await cutoff.fill(chosen);
+    await page.keyboard.press('Enter');
+    await asOfDrawer.getByRole('button', { name: /查\s*询/ }).click();
+    await expect(asOfDrawer.getByTestId('as-of-totals')).toHaveText('合计 0 包 / 0.0000 吨');
+    await screenshotWidths(page, 'p3-0c-reverse-as-of');
+    console.log(
+      'P3_0C_REVERSE_DATE',
+      JSON.stringify({
+        businessDate,
+        chosen,
+        defaultNotToday: businessDate !== today,
+        futureDisabled: true,
+        asOfOriginalDay: 1,
+        asOfChosenDay: 0,
+      }),
     );
   } finally {
     await db.close();

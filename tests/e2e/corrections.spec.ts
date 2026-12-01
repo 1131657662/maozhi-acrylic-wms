@@ -1,7 +1,23 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
-import { e2eDatabase, screenshotWidths } from './inventory-helpers';
+import { shanghaiToday } from '@wms/contracts';
+import { e2eDatabase, inventoryCell, post, screenshotWidths } from './inventory-helpers';
 import { confirmedDocument } from './lifecycle-helpers';
+
+function shiftDay(day: string, delta: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+}
+
+async function revealDate(page: Page, value: string) {
+  const dropdown = page.locator('.ant-picker-dropdown:visible').last();
+  await expect(dropdown).toBeVisible();
+  const cell = dropdown.locator(`.ant-picker-cell[title="${value}"]`).first();
+  for (let i = 0; i < 6 && (await cell.count()) === 0; i++)
+    await dropdown.locator('.ant-picker-header-next-btn').first().click();
+  await expect(cell).toHaveCount(1);
+  return cell;
+}
+
 
 for (const kind of ['inbound', 'outbound'] as const)
   test(`B5a ${kind} 更正抽屉、二次确认、详情时间线与原键重试`, async ({ page }) => {
@@ -172,3 +188,99 @@ for (const kind of ['inbound', 'outbound'] as const)
       await db.close();
     }
   });
+
+test('P3-0c 更正业务日期默认原业务日、可改选、未来禁用且 as-of 随新日期重算', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  try {
+    const today = shanghaiToday(),
+      businessDate = shiftDay(today, -3),
+      chosen = shiftDay(today, -2),
+      future = shiftDay(today, 1);
+    expect(businessDate).not.toBe(today);
+    // 先加载一次页面，等 E2E Web 的 /api 代理就绪（单独运行该用例时避免开发服务器冷启动竞争）。
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible({ timeout: 120000 });
+    const cell = await inventoryCell(db);
+    const created = await post(page, '/inbound', {
+      warehouseCode: cell.warehouseCode,
+      supplierCode: 'DEMO-SUPPLIER',
+      businessDate,
+      lines: [{ productCode: cell.productCode, packages: 1, weightGrams: 302500 }],
+    });
+    expect(created.status()).toBe(200);
+    const { id } = (await created.json()).data as { id: string };
+    expect((await post(page, `/inbound/${id}/confirm`, {})).status()).toBe(200);
+
+    await page.goto(`/inbound/${id}`);
+    await page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' }).click();
+    const drawer = page.getByRole('dialog', { name: /数量更正/ });
+    const date = drawer.getByLabel('业务日期', { exact: true });
+    const impact = drawer.getByTestId('booking-date-impact');
+    await expect(date).toHaveValue(businessDate);
+    await expect(impact).toContainText(`原业务日：${businessDate}`);
+    await expect(impact).toContainText(`新业务日：${businessDate}`);
+    await expect
+      .poll(async () => drawer.locator('textarea').evaluate((element) => element.getBoundingClientRect().height))
+      .toBeGreaterThan(40);
+    await screenshotWidths(page, 'p3-0c-correction-date-default');
+
+    await date.click();
+    await expect(await revealDate(page, future)).toHaveClass(/ant-picker-cell-disabled/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-picker-dropdown:visible')).toHaveCount(0);
+    await date.click();
+    await (await revealDate(page, chosen)).click();
+    await expect(date).toHaveValue(chosen);
+    await expect(impact).toContainText(`新业务日：${chosen}`);
+    await screenshotWidths(page, 'p3-0c-correction-date-changed');
+
+    await drawer.getByLabel(`${cell.productCode} 更正后包数`).fill('2');
+    await drawer.getByLabel('更正原因', { exact: true }).fill('P3-0c 更正业务日期验收：改选更晚日期');
+    await drawer.getByRole('button', { name: '核对并提交' }).click();
+    const confirm = page.locator('.ant-modal-confirm-content');
+    await expect(confirm).toContainText(`业务日期 ${businessDate} → ${chosen}`);
+    const corrected = page.waitForResponse(
+      (r) => r.url().endsWith(`/inbound/${id}/corrections`) && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: '确认更正并入账', exact: true }).click();
+    const response = await corrected;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON().effectiveBusinessDate).toBe(chosen);
+
+    const correctionJournal = await db.get(
+      `SELECT j.effective_date FROM stock_journal j
+      JOIN document_corrections c ON c.operation_id=j.operation_id WHERE c.inbound_receipt_id=?`,
+      [id],
+    );
+    expect(correctionJournal?.effective_date).toBe(chosen);
+    const original = await db.get(
+      `SELECT j.effective_date FROM stock_journal j
+      JOIN inventory_operations o ON o.id=j.operation_id
+      WHERE o.operation_type='inbound.confirm' AND o.target_id=?`,
+      [id],
+    );
+    expect(original?.effective_date).toBe(businessDate);
+    const asOf = async (day: string) =>
+      (
+        await (
+          await page.request.get(`/api/v1/stock/as-of?date=${day}&product=${encodeURIComponent(cell.productCode)}`)
+        ).json()
+      ).data.totals.packages;
+    expect(await asOf(businessDate)).toBe(1);
+    expect(await asOf(chosen)).toBe(2);
+    console.log(
+      'P3_0C_CORRECTION_DATE',
+      JSON.stringify({
+        businessDate,
+        chosen,
+        defaultNotToday: businessDate !== today,
+        futureDisabled: true,
+        asOfOriginalDay: 1,
+        asOfChosenDay: 2,
+      }),
+    );
+  } finally {
+    await db.close();
+  }
+});

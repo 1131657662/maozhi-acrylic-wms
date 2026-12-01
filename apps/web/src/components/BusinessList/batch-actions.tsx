@@ -1,9 +1,10 @@
 import { errorMessage } from '../../api/errors';
 import { RequestError } from '../RequestError';
 import { useRef, useState } from 'react';
-import { Alert, Button, Input, Modal, Space, Spin, Tooltip, Typography, theme } from 'antd';
+import type { Dayjs } from 'dayjs';
+import { Alert, Button, DatePicker, Input, Modal, Space, Spin, Tooltip, Typography, theme } from 'antd';
 import { batchText, type ExcludedBatchRow } from './batch-text';
-import type { LifecycleKind, BatchReverseResponse } from '@wms/contracts';
+import { shanghaiToday, type LifecycleKind, type BatchReverseResponse } from '@wms/contracts';
 import {
   BATCH_CONFIRM_DISPLAY_LIMIT,
   lifecyclePreviewSchema,
@@ -12,6 +13,7 @@ import {
 } from '@wms/contracts';
 import { request } from '../../api/client';
 import { useBatchReverse } from '../../features/document-lifecycle/use-batch-reverse';
+import { bookingDateCopy as dateText } from '../../features/business-date/booking-date-copy';
 import { useSubmitLock } from '../form-protection/use-submit-lock';
 
 export interface BatchRow {
@@ -38,6 +40,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('批量撤销误确认');
+  // P3-0c：可选业务日期；留空时逐单按原业务日（服务端缺省），填写后整批记到该日。
+  const [businessDate, setBusinessDate] = useState<Dayjs | null>(null);
   const [previews, setPreviews] = useState<Record<string, LifecyclePreview>>({});
   const [prepareError, setPrepareError] = useState('');
   const [result, setResult] = useState<BatchReverseResponse | null>(null);
@@ -46,6 +50,10 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
   const lock = useSubmitLock();
   const preparing = open && Object.keys(previews).length !== rows.length && !prepareError && !result;
   const visible = selectedCount > 0;
+  const originalDates = [...new Set(Object.values(previews).flatMap((preview) => preview.originalEffectiveDates))].sort();
+  const originalRange = originalDates.length
+    ? dateText.batchRange(originalDates[0]!, originalDates[originalDates.length - 1]!)
+    : dateText.unknown;
   const disabledReason =
     kind === 'inbound'
       ? refreshing
@@ -79,6 +87,7 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
     pendingCommand.current ??= {
       kind,
       reason,
+      ...(businessDate ? { effectiveBusinessDate: businessDate.format('YYYY-MM-DD') } : {}),
       items: rows.map((row) => ({
         id: row.id,
         expectedToken: previews[row.id]!.token,
@@ -175,15 +184,31 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
           />
         )}
         {!result && (
-          <Input.TextArea
-            aria-label="批量撤销原因"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            disabled={Boolean(pendingCommand.current) || mutation.isPending}
-            maxLength={500}
-            showCount
-            autoSize={{ minRows: 3, maxRows: 5 }}
-          />
+          <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+            <Typography.Text>{dateText.batchLabel}</Typography.Text>
+            <DatePicker
+              style={{ width: '100%' }}
+              format="YYYY-MM-DD"
+              aria-label={dateText.batchLabel}
+              value={businessDate}
+              onChange={(value) => setBusinessDate(value)}
+              placeholder="留空按各单原业务日"
+              disabled={Boolean(pendingCommand.current) || mutation.isPending}
+              disabledDate={(date) => date.format('YYYY-MM-DD') > shanghaiToday()}
+            />
+            <Typography.Text type="secondary" data-testid={`${kind}-batch-booking-date-impact`}>
+              {`${dateText.original(originalRange)}；${dateText.batchHint}`}
+            </Typography.Text>
+            <Input.TextArea
+              aria-label="批量撤销原因"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={Boolean(pendingCommand.current) || mutation.isPending}
+              maxLength={500}
+              showCount
+              autoSize={{ minRows: 3, maxRows: 5 }}
+            />
+          </Space>
         )}
       </Modal>
     </div>

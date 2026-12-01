@@ -1,6 +1,12 @@
 import { correctionSummarySchema, type CorrectionTarget } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { ensure } from '../../shared/errors.ts';
+import {
+  correctionLineEffectiveDates,
+  documentEffectiveBusinessDate,
+  documentJournalEffectiveDates,
+  resolveCorrectionEffectiveDate,
+} from '../inventory/effective-date.ts';
 import { readCorrections } from './read.ts';
 import { shipmentBasis } from './shipment-basis.ts';
 import { effectiveLine, effectiveShipment } from './effective.ts';
@@ -35,8 +41,26 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
     shipments,
     correctionJournals: new Map(journals.map((r) => [String(r.correction_id), BigInt(String(r.id))])),
   };
+  // P3-0c：缺省归属日按「每行首个发货批次」计算（与抽屉打开时的默认选择一致），
+  // 并给出每个原行/发货批次的流水业务日，供 Web 切换批次时重算缺省日期。
+  const defaultLines = input.lines.map((line) => {
+    const first = shipments.find((sh) => sh.lineId === line.id);
+    return { originalLineId: line.id, ...(first ? { shipmentLineId: first.shipmentLineId } : {}) };
+  });
+  // 覆盖全部发货批次（不只缺省批次），供 Web 切换批次时重算缺省日期。
+  const dateKeys =
+    input.kind === 'outbound'
+      ? shipments.map((sh) => ({ originalLineId: sh.lineId, shipmentLineId: sh.shipmentLineId }))
+      : input.lines.map((line) => ({ originalLineId: line.id }));
+  const [lineDates, effective, documentDate, originalDates] = await Promise.all([
+    correctionLineEffectiveDates(db, input.kind, input.id, dateKeys),
+    resolveCorrectionEffectiveDate(db, input.kind, input.id, defaultLines),
+    documentEffectiveBusinessDate(db, input.kind, input.id),
+    documentJournalEffectiveDates(db, input.kind, input.id),
+  ]);
   const lines = input.lines.map((l) => ({
     ...effectiveLine(l, records, context),
+    effectiveBusinessDate: lineDates.get(l.id)?.date ?? null,
     ...(shipments.length
       ? {
           shipments: shipments
@@ -46,6 +70,7 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
               seq: sh.seq,
               vehicleNo: sh.vehicleNo,
               shippedAt: sh.shippedAt,
+              effectiveBusinessDate: lineDates.get(sh.shipmentLineId)?.date ?? null,
               original: sh.original,
               effective: effectiveShipment(sh, records).effective,
             })),
@@ -69,6 +94,10 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
     effective: total('effective'),
     delta: total('delta'),
     latest: latest ? { id: latest.id, number: latest.number, createdAt: latest.createdAt } : null,
+    effectiveBusinessDate: effective.date,
+    effectiveBusinessDateBasis: effective.basis,
+    documentEffectiveBusinessDate: documentDate,
+    originalEffectiveDates: originalDates,
     lines,
     records,
   });

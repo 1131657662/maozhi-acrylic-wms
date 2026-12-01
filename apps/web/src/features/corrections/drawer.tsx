@@ -3,9 +3,12 @@ import { useLockedConfirm } from '../../components/form-protection/use-locked-co
 import { useFormErrors } from '../../components/use-form-errors';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
+import { useRef } from 'react';
+import dayjs from 'dayjs';
 import { Alert, Button, Drawer, Form, Input, Space } from 'antd';
-import { tonnes, type CorrectionSummary, type CorrectionTarget } from '@wms/contracts';
+import { shanghaiToday, tonnes, type CorrectionSummary, type CorrectionTarget } from '@wms/contracts';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
+import { BookingDateField } from '../business-date/booking-date-field';
 import { CorrectionLineFields, selectedCorrectionLine, type CorrectionFormValues } from './fields';
 import { useCorrect } from './use-correct';
 
@@ -15,13 +18,75 @@ interface Props {
   initial: CorrectionSummary;
   onClose: () => void;
 }
+
+function latestDate(dates: Array<string | null | undefined>): string | null {
+  const values = dates.filter((date): date is string => Boolean(date)).sort();
+  return values.at(-1) ?? null;
+}
+
+/** 当前每行所选发货批次（未选时取首个）对应原确认流水的业务日；onlyChanged 只算差额≠0 的行。 */
+function selectionDates(
+  initial: CorrectionSummary,
+  lines?: CorrectionFormValues['lines'],
+  onlyChanged = false,
+): string[] {
+  return initial.lines.flatMap((line, index) => {
+    const input = lines?.[index];
+    if (onlyChanged) {
+      if (!input) return [];
+      const effective = selectedCorrectionLine(line, input.shipmentLineId).effective;
+      if (input.packages === effective.packages && tonnesDeltaToGrams(input.weightTonnes) === effective.weightGrams)
+        return [];
+    }
+    const chosen = input?.shipmentLineId ?? line.shipments?.[0]?.shipmentLineId;
+    if (line.shipments?.length) {
+      const shipment = line.shipments.find((sh) => sh.shipmentLineId === chosen) ?? line.shipments[0];
+      return shipment?.effectiveBusinessDate ? [shipment.effectiveBusinessDate] : [];
+    }
+    return line.effectiveBusinessDate ? [line.effectiveBusinessDate] : [];
+  });
+}
+
+/** 与原单展示一致的「原业务日」：所选批次日 > 全部原流水日 > 单据有效业务日。 */
+function originalDatesFor(initial: CorrectionSummary, lines?: CorrectionFormValues['lines']): string[] {
+  const selected = selectionDates(initial, lines);
+  if (selected.length) return selected;
+  if (initial.originalEffectiveDates.length) return initial.originalEffectiveDates;
+  return initial.documentEffectiveBusinessDate ? [initial.documentEffectiveBusinessDate] : [];
+}
+
+/** 与服务端 resolveCorrectionEffectiveDate 同口径的缺省归属日：只算有变动的行，多批次/多行取最晚。 */
+function defaultDate(initial: CorrectionSummary, lines?: CorrectionFormValues['lines']): string {
+  return (
+    latestDate(selectionDates(initial, lines, true)) ??
+    latestDate(selectionDates(initial, lines)) ??
+    latestDate(initial.originalEffectiveDates) ??
+    initial.documentEffectiveBusinessDate ??
+    shanghaiToday()
+  );
+}
+
 export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
   const modal = useLockedConfirm(),
     mutation = useCorrect(target);
   const [form] = Form.useForm<CorrectionFormValues>();
   const draft = useFormDraft(form, `correction-${target.kind}`, target.id);
   const lock = useSubmitLock();
+  const dateTouched = useRef(false);
+  const syncing = useRef(false);
+  const watchedLines = Form.useWatch('lines', form);
   useFormErrors(mutation.error, form);
+  function onValuesChange(changed: Partial<CorrectionFormValues>) {
+    if (syncing.current) return;
+    if ('effectiveBusinessDate' in changed) dateTouched.current = true;
+    else if ('lines' in changed && !dateTouched.current) {
+      // 切换发货批次后，未改选的业务日期跟随新的缺省归属日（与服务端一致）。
+      syncing.current = true;
+      form.setFieldValue('effectiveBusinessDate', dayjs(defaultDate(initial, form.getFieldValue('lines'))));
+      syncing.current = false;
+    }
+    draft.change();
+  }
   async function submit(values: CorrectionFormValues) {
     const lines = values.lines.map((line, index) => ({
       originalLineId: initial.lines[index]!.originalLineId,
@@ -41,9 +106,12 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
         selectedCorrectionLine(initial.lines[index]!, line.shipmentLineId).effective.weightGrams,
       0,
     );
+    const picked = values.effectiveBusinessDate?.format('YYYY-MM-DD');
+    const fallback = defaultDate(initial, values.lines);
+    const original = originalDatesFor(initial, values.lines);
     const confirmed = await modal.confirm({
       title: '确认提交数量更正？',
-      content: `${number}：差额 ${packages >= 0 ? '+' : ''}${packages} 包 / ${grams >= 0 ? '+' : ''}${tonnes(grams)} 吨。原单数字保留，更正将立即记账。`,
+      content: `${number}：差额 ${packages >= 0 ? '+' : ''}${packages} 包 / ${grams >= 0 ? '+' : ''}${tonnes(grams)} 吨；业务日期 ${original.length ? original.join('、') : '未记录'} → ${picked ?? fallback}。原单数字保留，更正将立即记账。`,
       okText: '确认更正并入账',
       cancelText: '返回核对',
       okButtonProps: { type: 'default' },
@@ -52,6 +120,8 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
           expectedCorrectionRevision: initial.revision,
           previousCorrectionId: initial.latest?.id ?? null,
           reason: values.reason,
+          // 未改选时不显式传日期，服务端按原确认流水业务日归集（审计 basis=original_journal）。
+          ...(picked && picked !== fallback ? { effectiveBusinessDate: picked } : {}),
           lines,
         });
         draft.saved();
@@ -70,11 +140,12 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
     >
       <Form
         form={form}
-        onValuesChange={draft.change}
+        onValuesChange={onValuesChange}
         layout="vertical"
         onFinish={(values) => lock.run(() => submit(values))}
         disabled={lock.busy || mutation.isPending}
         initialValues={{
+          effectiveBusinessDate: dayjs(initial.effectiveBusinessDate ?? defaultDate(initial)),
           lines: initial.lines.map((line) => ({
             shipmentLineId: line.shipments?.[0]?.shipmentLineId,
             packages: (line.shipments?.[0]?.effective ?? line.effective).packages,
@@ -87,7 +158,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
             type="info"
             showIcon
             title="包数与吨数独立更正"
-            description="可只改包数，保持吨数不变。商品、仓库、往来单位、单号与业务日期不可修改。"
+            description="可只改包数，保持吨数不变。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。"
           />
           {mutation.error && (
             <RequestError
@@ -97,6 +168,11 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
               description="原值、填写内容和请求已保留。网络失败可重试；若原单版本已变化，请关闭抽屉并重新核对。"
             />
           )}
+          <BookingDateField
+            originalDates={originalDatesFor(initial, watchedLines)}
+            scope="correction"
+            disabled={lock.busy || mutation.isPending}
+          />
           {initial.lines.map((line, index) => (
             <CorrectionLineFields key={line.originalLineId} line={line} index={index} />
           ))}

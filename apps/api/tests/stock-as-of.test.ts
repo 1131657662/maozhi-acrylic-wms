@@ -141,7 +141,8 @@ test('P3-0b 截止库存按业务日期聚合、负数标记与待确认清单',
       { date: previousEnd, product: 'ACR-032' },
       { date: previousEnd, product: '腈纶原料' },
       { date: previousEnd, owner: ['DEMO-SUPPLIER'] },
-    ]) assert.equal((await readStockAsOf(db, query)).rows.length, 1, JSON.stringify(query));
+    ])
+      assert.equal((await readStockAsOf(db, query)).rows.length, 1, JSON.stringify(query));
     await assert.rejects(readStockAsOf(db, { date: previousEnd, owner: ['NO-SUCH-OWNER'] }), /未识别的货主筛选/);
     assert.deepEqual(
       await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code'),
@@ -156,7 +157,7 @@ test('P3-0b 截止库存按业务日期聚合、负数标记与待确认清单',
   }
 });
 
-test('P3-0b 截止日未来 422、非法日期 422，撤销/调整/盘点各按业务日归期', async () => {
+test('P3-0b 截止日未来 422、非法日期 422，撤销/调整/盘点各按业务日归期（P3-0c 撤销缺省归原业务日）', async () => {
   const { db, dispose } = await fixture();
   try {
     const today = shanghaiToday(),
@@ -178,19 +179,28 @@ test('P3-0b 截止日未来 422、非法日期 422，撤销/调整/盘点各按�
     });
     assert.equal(
       (await readStockAsOf(db, { date: previousEnd })).totals.packages,
-      1,
-      '撤销按操作日归期，不回改原业务日',
+      0,
+      'P3-0c：撤销缺省归原业务日，原业务日当天净额归零',
     );
     assert.deepEqual((await readStockAsOf(db, { date: today })).rows, []);
 
-    await adjustStock(db, { ...adjustment(), packagesDelta: 2, weightDeltaGrams: 605000, expected: { packages: 6, weightGrams: 1800000 } }, randomUUID(), actor);
+    await adjustStock(
+      db,
+      { ...adjustment(), packagesDelta: 2, weightDeltaGrams: 605000, expected: { packages: 6, weightGrams: 1800000 } },
+      randomUUID(),
+      actor,
+    );
     assert.deepEqual((await readStockAsOf(db, { date: today })).totals, { packages: 2, weightGrams: 605000 });
 
     const stocktake = await counted(db, { packages: 7, weightGrams: 2102500 });
     await postStocktake(db, postCommand(stocktake));
     const afterStocktake = await readStockAsOf(db, { date: today });
     assert.deepEqual(afterStocktake.totals, { packages: 1, weightGrams: 302500 });
-    assert.equal((await readStockAsOf(db, { date: previousEnd })).totals.packages, 1);
+    assert.equal(
+      (await readStockAsOf(db, { date: previousEnd })).totals.packages,
+      0,
+      'P3-0c 撤销归原业务日后，原业务日净额归零（调整/盘点不回写历史日）',
+    );
     console.log(
       `P3B_DATES future=422 adjust=${JSON.stringify({ packages: 2, weightGrams: 605000 })} stocktake=${JSON.stringify(afterStocktake.totals)}`,
     );
@@ -212,7 +222,10 @@ test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数�
     const text = csv.buffer.toString('utf8');
     assert.equal(csv.filename, `截止库存_${mid}.csv`);
     assert.match(csv.mediaType, /text\/csv/);
-    const lines = text.replace(/^\ufeff/, '').trimEnd().split('\r\n');
+    const lines = text
+      .replace(/^\ufeff/, '')
+      .trimEnd()
+      .split('\r\n');
     assert.equal(lines[0], STOCK_AS_OF_EXPORT_HEADERS.join(','));
     assert.equal(lines.length, 3, '表头 + 一行数据 + 合计');
     assert.equal(lines[1], '合成仓库,合成货主,腈纶原料 · 合成样本,-1,-0.3025,' + mid + ',负库存，需核对');
@@ -262,13 +275,13 @@ test('P3-0b HTTP：Web 会话可查截止库存与导出，未登录 401、未�
     assert.equal(read.body.data.pending.inbound.total, 0);
     assert.equal(read.body.data.pending.outbound.total, 0);
 
-    const future = await c.web.get('/api/v1/stock/as-of').query({ date: shiftDay(today, 1) }).expect(422);
+    const future = await c.web
+      .get('/api/v1/stock/as-of')
+      .query({ date: shiftDay(today, 1) })
+      .expect(422);
     assert.equal(future.body.code, 'STOCK_AS_OF_FUTURE');
 
-    const exported = await c.web
-      .get('/api/v1/stock/as-of/export')
-      .query({ date: today, format: 'csv' })
-      .expect(200);
+    const exported = await c.web.get('/api/v1/stock/as-of/export').query({ date: today, format: 'csv' }).expect(200);
     assert.match(String(exported.headers['content-type']), /text\/csv/);
     assert.match(String(exported.headers['content-disposition']), /attachment/);
     assert.equal((exported.text.split('\r\n')[0] ?? '').replace(/^\ufeff/, ''), STOCK_AS_OF_EXPORT_HEADERS.join(','));

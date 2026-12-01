@@ -2,6 +2,7 @@ import { lifecyclePreviewSchema, type LifecycleBlocker, type LifecyclePreview } 
 import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { hash } from '../../shared/hash.ts';
+import { resolveReverseEffectiveDate } from '../inventory/effective-date.ts';
 import { documentTables, readDocument, type DocumentTarget, type LifecycleDocument } from './document.ts';
 import { reversalProof } from './proof.ts';
 
@@ -58,6 +59,11 @@ export async function lifecyclePreview(db: Database, target: DocumentTarget): Pr
     lines: [],
     blockers: [],
   };
+  // P3-0c：撤销预览给出缺省归属日（原确认流水业务日，多批次取最晚），供 Web 默认值与「原业务日」展示。
+  let schedule: Pick<
+    LifecyclePreview,
+    'effectiveBusinessDate' | 'effectiveBusinessDateBasis' | 'originalEffectiveDates'
+  > = { effectiveBusinessDate: null, effectiveBusinessDateBasis: null, originalEffectiveDates: [] };
   if (doc.legacy)
     proof.blockers.push({
       code: 'LEGACY_READ_ONLY',
@@ -68,8 +74,15 @@ export async function lifecyclePreview(db: Database, target: DocumentTarget): Pr
       code: 'DOCUMENT_CLOSED',
       message: '单据已终结或不处于可处理状态；原单号不复用，不重新开放扫码。',
     });
-  else if (action === 'reverse') proof = await reversalProof(db, doc);
-  else proof.blockers = await voidBlockers(db, doc);
+  else if (action === 'reverse') {
+    proof = await reversalProof(db, doc);
+    const effective = await resolveReverseEffectiveDate(db, target.kind, target.id);
+    schedule = {
+      effectiveBusinessDate: effective.date,
+      effectiveBusinessDateBasis: effective.basis,
+      originalEffectiveDates: effective.originalDates,
+    };
+  } else proof.blockers = await voidBlockers(db, doc);
   const result = {
     kind: target.kind,
     id: target.id,
@@ -77,6 +90,7 @@ export async function lifecyclePreview(db: Database, target: DocumentTarget): Pr
     status: doc.status,
     action,
     ...proof,
+    ...schedule,
     closure: closed,
     allowed: proof.blockers.length === 0 && action !== null,
   };
