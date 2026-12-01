@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessDateSchema } from './business-date.ts';
 
 export const documentKindLifecycleSchema = z.enum(['inbound', 'outbound']);
 export type LifecycleKind = z.infer<typeof documentKindLifecycleSchema>;
@@ -6,6 +7,8 @@ export const lifecycleActionSchema = z.enum(['reverse', 'void']);
 export const lifecycleCommandSchema = z.strictObject({
   reason: z.string().trim().min(1, '必须填写原因').max(500),
   expectedToken: z.string().regex(/^[a-f0-9]{64}$/),
+  // P3-0c：可选业务日期；缺省按原单据/原流水业务日，用于反向流水的归属日。
+  effectiveBusinessDate: businessDateSchema.optional(),
 });
 export const MAX_BATCH_REVERSE_ITEMS = 50;
 export const BATCH_CONFIRM_DISPLAY_LIMIT = 20;
@@ -21,6 +24,8 @@ export const batchReverseItemSchema = z.strictObject({
 export const batchReverseCommandSchema = z.strictObject({
   kind: documentKindLifecycleSchema,
   reason: z.string().trim().min(1, '必须填写原因').max(500),
+  // P3-0c：批量撤销共用同一个可选业务日期；缺省逐单回退原单据/原流水业务日。
+  effectiveBusinessDate: businessDateSchema.optional(),
   items: z.array(batchReverseItemSchema).min(1).max(MAX_BATCH_REVERSE_ITEMS),
 });
 export const lifecycleBlockerSchema = z.object({ code: z.string(), message: z.string() });

@@ -10,6 +10,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
+import { resolveReverseEffectiveDate, type EffectiveDateResolution } from '../inventory/effective-date.ts';
 import { postInventory, postInboundLines } from '../inventory/posting.ts';
 import { documentTables, lockDocument, type DocumentTarget } from './document.ts';
 import { lifecyclePreview } from './preview.ts';
@@ -26,8 +27,14 @@ async function documentOwner(db: Database, command: CloseCommand): Promise<strin
   ensure(row?.owner_code, 'OWNER_MISSING', '单据缺少货主，无法继续；请先核对迁移结果');
   return String(row.owner_code);
 }
-async function compensate(db: Database, command: CloseCommand, before: LifecyclePreview) {
+async function compensate(
+  db: Database,
+  command: CloseCommand,
+  before: LifecyclePreview,
+  effective: EffectiveDateResolution | null,
+) {
   if (command.action === 'void') return null;
+  ensure(effective, 'EFFECTIVE_DATE_MISSING', '撤销缺少业务日期归属，操作未执行');
   const ownerCode = await documentOwner(db, command);
   const operation = await createOperation(
     db,
@@ -36,6 +43,7 @@ async function compensate(db: Database, command: CloseCommand, before: Lifecycle
     command.input.reason,
     command.actor,
   );
+  const attribution = { date: effective.date, source: effective.source };
   if (command.kind === 'inbound') {
     const rows = await db.all('SELECT id,source_line_id FROM stock_journal WHERE operation_id=?', [
       before.originalOperationId,
@@ -44,6 +52,7 @@ async function compensate(db: Database, command: CloseCommand, before: Lifecycle
     await postInboundLines(db, {
       operation,
       warehouse: before.lines[0]!.warehouseCode,
+      effective: attribution,
       changes: before.lines.map((line) => ({
         ownerCode,
         sourceLineId: refs.get(line.journalId)!,
@@ -66,11 +75,17 @@ async function compensate(db: Database, command: CloseCommand, before: Lifecycle
       weightDeltaGrams: line.weightDeltaGrams,
       expected: { packages: line.packagesBefore, weightGrams: line.weightBeforeGrams },
     })),
+    attribution,
   );
   return operation.id;
 }
-async function closeDocument(db: Database, command: CloseCommand, before: LifecyclePreview) {
-  const compensationId = await compensate(db, command, before);
+async function closeDocument(
+  db: Database,
+  command: CloseCommand,
+  before: LifecyclePreview,
+  effective: EffectiveDateResolution | null,
+) {
+  const compensationId = await compensate(db, command, before, effective);
   if (compensationId)
     await db.run(
       `UPDATE document_corrections SET offset_operation_id=? WHERE ${documentTables[command.kind].reference}=?`,
@@ -122,9 +137,38 @@ export async function executeLifecycle(db: Database, command: CloseCommand): Pro
       'STALE_LIFECYCLE',
       '单据或库存已变化；原因已保留，请刷新预览并重新核对',
     );
-    await closeDocument(tx, command, before);
+    const effective =
+      command.action === 'reverse'
+        ? await resolveReverseEffectiveDate(tx, command.kind, command.id, command.input.effectiveBusinessDate)
+        : null;
+    await closeDocument(tx, command, before, effective);
     const after = await lifecyclePreview(tx, command);
-    await audit(tx, command.actor, { action: scope, targetId: command.id, before, after });
+    await audit(tx, command.actor, {
+      action: scope,
+      targetId: command.id,
+      before: {
+        ...before,
+        ...(effective
+          ? {
+              effectiveBusinessDate: effective.originalDates[0] ?? null,
+              effectiveBusinessDateBasis: effective.originalDates.length ? 'original_journal' : null,
+              effectiveBusinessDateSource: effective.originalSource,
+              originalEffectiveDates: effective.originalDates,
+            }
+          : {}),
+      },
+      after: {
+        ...after,
+        ...(effective
+          ? {
+              effectiveBusinessDate: effective.date,
+              effectiveBusinessDateBasis: effective.basis,
+              effectiveBusinessDateSource: effective.source,
+              originalEffectiveDates: effective.originalDates,
+            }
+          : {}),
+      },
+    });
     await saveCommand(tx, scope, command.key, payload, command.actor, after);
     return after;
   });

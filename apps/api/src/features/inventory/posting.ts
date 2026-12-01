@@ -14,6 +14,8 @@ export interface StockChange {
   weightDeltaGrams: number;
   sourceLineId?: string;
   expected?: StockBalance;
+  /** P3-0c：逐行归属日（撤销/更正可显式指定）；缺省用本次操作的归属日。 */
+  effective?: EffectiveDate;
 }
 export interface PostedChange extends StockChange {
   before: StockBalance;
@@ -65,16 +67,11 @@ async function writeChange(
   change: PostedChange,
   effective: EffectiveDate,
 ) {
+  const attribution = change.effective ?? effective;
   await db.run(
     `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,0)
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
-    [
-      warehouse,
-      change.ownerCode,
-      change.productCode,
-      change.after.packages,
-      gramsToDecimal(change.after.weightGrams),
-    ],
+    [warehouse, change.ownerCode, change.productCode, change.after.packages, gramsToDecimal(change.after.weightGrams)],
   );
   await db.run(
     `INSERT INTO stock_journal(operation_id,order_id,inbound_receipt_id,warehouse_code,owner_code,product_code,
@@ -96,18 +93,18 @@ async function writeChange(
       gramsToDecimal(change.after.weightGrams),
       operation.type === 'stock.correct' ? operation.targetId : null,
       change.sourceLineId ?? null,
-      effective.date,
-      effective.source,
+      attribution.date,
+      attribution.source,
     ],
   );
 }
 export async function postInboundLines(
   db: Database,
-  input: { operation: InventoryOperation; warehouse: string; changes: StockChange[] },
+  input: { operation: InventoryOperation; warehouse: string; changes: StockChange[]; effective?: EffectiveDate },
 ) {
   await assertWarehouseOpen(db, input.warehouse);
   await activeMaster(db, 'warehouses', input.warehouse);
-  const effective = await effectiveDateFor(db, input.operation);
+  const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
   for (const change of input.changes) {
     const balance = await balances(db, input.warehouse, change);
     await writeChange(db, input.operation, input.warehouse, { ...change, ...balance }, effective);
@@ -137,9 +134,10 @@ export async function postPreparedInventory(
     operation: InventoryOperation;
     warehouse: string;
     changes: PostedChange[];
+    effective?: EffectiveDate;
   },
 ): Promise<void> {
-  const effective = await effectiveDateFor(db, input.operation);
+  const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
   for (const change of input.changes) await writeChange(db, input.operation, input.warehouse, change, effective);
 }
 export async function postInventory(
@@ -147,8 +145,9 @@ export async function postInventory(
   operation: InventoryOperation,
   warehouse: string,
   changes: StockChange[],
+  effective?: EffectiveDate,
 ) {
   const posted = await prepareInventory(db, warehouse, changes);
-  await postPreparedInventory(db, { operation, warehouse, changes: posted });
+  await postPreparedInventory(db, { operation, warehouse, changes: posted, effective });
   return posted;
 }

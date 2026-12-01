@@ -29,7 +29,7 @@ async function journals(db: Database) {
   );
 }
 
-test('P3-0a 入库按单据业务日期归属，跨月确认不回填到确认日；撤销按操作上海日', async () => {
+test('P3-0a 入库按单据业务日期归属，跨月确认不回填到确认日；P3-0c 撤销缺省归原业务日', async () => {
   const { db, dispose } = await fixture();
   try {
     const today = shanghaiToday(),
@@ -54,8 +54,9 @@ test('P3-0a 入库按单据业务日期归属，跨月确认不回填到确认�
     const reversed = await journals(db);
     assert.equal(reversed.length, 2);
     assert.equal(reversed[0]!.effective_date, businessDate, '撤销不得移动原确认流水归属日');
-    assert.equal(reversed[1]!.effective_date, today);
-    assert.equal(reversed[1]!.effective_date_source, 'operation');
+    assert.equal(reversed[1]!.effective_date, businessDate, 'P3-0c：撤销缺省归原单据业务日，不用今天');
+    assert.notEqual(reversed[1]!.effective_date, today);
+    assert.equal(reversed[1]!.effective_date_source, 'business_date');
     assert.equal(
       reversed.reduce((sum, row) => sum + Number(row.packages_delta), 0),
       0,

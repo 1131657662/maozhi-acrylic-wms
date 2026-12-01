@@ -44,17 +44,30 @@ export async function executeBatchReverse(
   const results: BatchReverseResponse['results'] = [];
   for (const item of command.items) {
     try {
-      const preview = await withCommandAttempt(db, {
-        action: `${command.kind}.reverse`, targetKind: command.kind, targetId: item.id,
-        actor, channel: actor.channel ?? null, input: {},
-      }, () => executeLifecycle(db, {
-        kind: command.kind,
-        action: 'reverse',
-        id: item.id,
-        key: item.key,
-        input: { reason: command.reason, expectedToken: item.expectedToken },
-        actor,
-      }));
+      const preview = await withCommandAttempt(
+        db,
+        {
+          action: `${command.kind}.reverse`,
+          targetKind: command.kind,
+          targetId: item.id,
+          actor,
+          channel: actor.channel ?? null,
+          input: {},
+        },
+        () =>
+          executeLifecycle(db, {
+            kind: command.kind,
+            action: 'reverse',
+            id: item.id,
+            key: item.key,
+            input: {
+              reason: command.reason,
+              expectedToken: item.expectedToken,
+              effectiveBusinessDate: command.effectiveBusinessDate,
+            },
+            actor,
+          }),
+      );
       results.push({ id: item.id, number: preview.number, success: true, code: null, message: null });
     } catch (error) {
       const result = failure(error);

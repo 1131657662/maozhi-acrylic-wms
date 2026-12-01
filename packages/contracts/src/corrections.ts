@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessDateSchema } from './business-date.ts';
 
 export const correctionKindSchema = z.enum(['inbound', 'outbound']);
 export const correctionCopy = {
@@ -15,6 +16,8 @@ export const correctionInputSchema = z.strictObject({
   expectedCorrectionRevision: z.number().int().nonnegative(),
   previousCorrectionId: z.uuid().nullable(),
   reason: z.string().trim().min(1).max(500),
+  // P3-0c：可选业务日期；缺省按原单据/原确认流水业务日，写差额流水归属日。
+  effectiveBusinessDate: businessDateSchema.optional(),
   lines: z
     .array(
       z.strictObject({

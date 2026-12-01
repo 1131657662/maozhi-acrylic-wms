@@ -1,12 +1,24 @@
-import { shanghaiToday } from '@wms/contracts';
+import { businessDateSchema, shanghaiToday } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
+import { AppError } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
 
+/** stock_journal.effective_date_source 的既有 CHECK 取值（039），不得新增。 */
 export type EffectiveDateSource = 'business_date' | 'operation' | 'created_at';
+
+/** 归属日取值的业务来源，只写审计，不落库。 */
+export type EffectiveDateBasis = 'original_journal' | 'document_business_date' | 'user' | 'operation';
 
 export interface EffectiveDate {
   date: string;
   source: EffectiveDateSource;
+}
+
+export interface EffectiveDateResolution extends EffectiveDate {
+  basis: EffectiveDateBasis;
+  /** 原确认流水的归属日（去重升序），用于审计 before。 */
+  originalDates: string[];
+  originalSource: EffectiveDateSource | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,6 +29,10 @@ function day(value: unknown): string | null {
   return DAY.test(text) ? text : null;
 }
 
+function sourceOf(value: unknown): EffectiveDateSource {
+  return value === 'business_date' || value === 'created_at' ? value : 'operation';
+}
+
 async function operationDay(db: Database, operationId: string): Promise<string | null> {
   const row = await db.get('SELECT DATE(created_at + INTERVAL 8 HOUR) AS day FROM inventory_operations WHERE id=?', [
     operationId,
@@ -25,19 +41,176 @@ async function operationDay(db: Database, operationId: string): Promise<string |
 }
 
 /**
- * P3-0a 写入口径：
- * - 入库确认 = 入库单业务日期；
- * - 出库确认 = 本次发货批次业务日期，无批次回退出库单业务日期；
- * - 撤销/调整/盘点/数量更正 = 操作上海自然日；
- * - 确认类单据缺少业务日期（历史/无法判定）= created_at 上海日并标记为推算值。
+ * P3-0c：撤销/更正的可选业务日期。只接受合法日历日且不晚于上海今天；缺省不传。
+ * 非法日历日由契约 z.iso.date() 在入口拦截；这里给出同义的 422 业务错误，供服务层复用。
+ */
+export function requestedEffectiveDate(value: string | undefined, today = shanghaiToday()): string | undefined {
+  if (value === undefined) return undefined;
+  const parsed = businessDateSchema.safeParse(value);
+  if (!parsed.success) throw new AppError('EFFECTIVE_DATE_INVALID', '业务日期必须是合法日历日（YYYY-MM-DD）', 422);
+  if (parsed.data > today) throw new AppError('EFFECTIVE_DATE_FUTURE', '业务日期不得晚于上海今天', 422);
+  return parsed.data;
+}
+
+/** 单据当前有效业务日期：最新日期更正优先，否则头表 business_date。 */
+async function documentBusinessDate(db: Database, kind: 'inbound' | 'outbound', id: string): Promise<string | null> {
+  const table = kind === 'inbound' ? 'inbound_receipts' : 'outbound_orders';
+  const row = await db.get(
+    `SELECT COALESCE((SELECT dc.after_date FROM document_date_corrections dc
+      WHERE dc.document_kind=? AND dc.document_id=t.id ORDER BY dc.revision DESC LIMIT 1),t.business_date) AS day
+    FROM ${table} t WHERE t.id=?`,
+    [kind, id],
+  );
+  return day(row?.day);
+}
+
+function journalDates(rows: Record<string, unknown>[]): EffectiveDate[] {
+  return rows
+    .map((row) => {
+      const date = day(row.effective_date);
+      return date ? { date, source: sourceOf(row.effective_date_source) } : null;
+    })
+    .filter((item): item is EffectiveDate => item !== null);
+}
+
+async function originalJournalDates(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+): Promise<EffectiveDate[]> {
+  const rows = await db.all(
+    `SELECT j.effective_date,j.effective_date_source FROM stock_journal j
+    JOIN inventory_operations o ON o.id=j.operation_id
+    WHERE o.operation_type=? AND o.target_id=? AND j.source_del_flag=0
+    ORDER BY j.effective_date,j.id`,
+    [`${kind}.confirm`, documentId],
+  );
+  return journalDates(rows);
+}
+
+function placeholders(count: number) {
+  return Array.from({ length: count }, () => '?').join(',');
+}
+
+/** 更正差额流水缺省归属：该更正行对应原确认流水的归属日。 */
+async function originalCorrectionDates(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+  lines: Array<{ originalLineId: string; shipmentLineId?: string | null }>,
+): Promise<EffectiveDate[]> {
+  if (kind === 'inbound') {
+    const lineIds = [...new Set(lines.map((line) => line.originalLineId))];
+    if (!lineIds.length) return [];
+    const rows = await db.all(
+      `SELECT j.effective_date,j.effective_date_source FROM stock_journal j
+      JOIN inventory_operations o ON o.id=j.operation_id
+      WHERE o.operation_type='inbound.confirm' AND o.target_id=? AND j.source_line_id IN (${placeholders(lineIds.length)})
+      ORDER BY j.effective_date,j.id`,
+      [documentId, ...lineIds],
+    );
+    return journalDates(rows);
+  }
+  const shipmentLineIds = [
+    ...new Set(lines.map((line) => line.shipmentLineId).filter((id): id is string => Boolean(id))),
+  ];
+  if (!shipmentLineIds.length) return [];
+  const rows = await db.all(
+    `SELECT j.effective_date,j.effective_date_source FROM outbound_shipment_lines sl
+    JOIN outbound_shipments sh ON sh.id=sl.shipment_id
+    JOIN stock_journal j ON j.operation_id=sh.operation_id
+    WHERE sl.id IN (${placeholders(shipmentLineIds.length)}) AND j.source_del_flag=0
+    ORDER BY j.effective_date,j.id`,
+    shipmentLineIds,
+  );
+  return journalDates(rows);
+}
+
+/**
+ * 多批次/多行时取最晚的原流水业务日：把撤销/更正记到该日，可保证「截止该日净额归零/已更正」；
+ * 更早的截止日仍保留当日历史事实。
+ */
+function originalDate(dates: EffectiveDate[]): EffectiveDate | null {
+  if (!dates.length) return null;
+  return [...dates].sort((left, right) => right.date.localeCompare(left.date))[0]!;
+}
+
+function resolution(
+  chosen: EffectiveDate,
+  basis: EffectiveDateBasis,
+  originals: EffectiveDate[],
+): EffectiveDateResolution {
+  const unique = [...new Set(originals.map((item) => item.date))].sort();
+  return {
+    date: chosen.date,
+    source: chosen.source,
+    basis,
+    originalDates: unique,
+    originalSource: originals[0]?.source ?? null,
+  };
+}
+
+/**
+ * P3-0c 撤销归属日：
+ * - 显式日期 = 用户选择（全部反向流水同一日）；
+ * - 缺省 = 原确认流水归属日（多批次取最晚，含日期更正后的值），回退单据有效业务日，再回退操作日。
+ */
+export async function resolveReverseEffectiveDate(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+  requested?: string,
+): Promise<EffectiveDateResolution> {
+  const userDate = requestedEffectiveDate(requested);
+  const originals = await originalJournalDates(db, kind, documentId);
+  if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', originals);
+  const original = originalDate(originals);
+  if (original) return resolution(original, 'original_journal', originals);
+  const documentDate = await documentBusinessDate(db, kind, documentId);
+  if (documentDate)
+    return resolution({ date: documentDate, source: 'business_date' }, 'document_business_date', originals);
+  return resolution({ date: shanghaiToday(), source: 'operation' }, 'operation', originals);
+}
+
+/** P3-0c 更正归属日：缺省取被更正原行的确认流水归属日（多行取最晚），其余回退同上。 */
+export async function resolveCorrectionEffectiveDate(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+  lines: Array<{ originalLineId: string; shipmentLineId?: string | null }>,
+  requested?: string,
+): Promise<EffectiveDateResolution> {
+  const userDate = requestedEffectiveDate(requested);
+  const lineDates = await originalCorrectionDates(db, kind, documentId, lines);
+  const documentDates = lineDates.length ? lineDates : await originalJournalDates(db, kind, documentId);
+  if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', documentDates);
+  const original = originalDate(lineDates);
+  if (original) return resolution(original, 'original_journal', lineDates);
+  const documentOriginal = originalDate(documentDates);
+  if (documentOriginal) return resolution(documentOriginal, 'original_journal', documentDates);
+  const documentDate = await documentBusinessDate(db, kind, documentId);
+  if (documentDate) return resolution({ date: documentDate, source: 'business_date' }, 'document_business_date', []);
+  return resolution({ date: shanghaiToday(), source: 'operation' }, 'operation', []);
+}
+
+/**
+ * 确认类流水归属日（P3-0c 统一 F1）：
+ * - 入库确认 = 最新日期更正 > 入库单业务日期；
+ * - 出库确认 = 最新日期更正 > 本次发货批次业务日期 > 出库单业务日期（与 039 回填一致）；
+ * - 缺业务日期（历史/无法判定）= 操作 created_at 上海日并标记推算值；
+ * - 撤销/更正默认日期由 resolveReverseEffectiveDate / resolveCorrectionEffectiveDate 显式传入。
  */
 export async function effectiveDateFor(db: Database, operation: InventoryOperation): Promise<EffectiveDate> {
   if (operation.type === 'inbound.confirm') {
+    const corrected = await latestDateCorrection(db, 'inbound', operation.targetId);
+    if (corrected) return { date: corrected, source: 'business_date' };
     const receipt = await db.get('SELECT business_date FROM inbound_receipts WHERE id=?', [operation.targetId]);
     const date = day(receipt?.business_date);
     if (date) return { date, source: 'business_date' };
   }
   if (operation.type === 'outbound.confirm') {
+    const corrected = await latestDateCorrection(db, 'outbound', operation.targetId);
+    if (corrected) return { date: corrected, source: 'business_date' };
     const shipment = await db.get('SELECT business_date FROM outbound_shipments WHERE operation_id=?', [operation.id]);
     const shipped = day(shipment?.business_date);
     if (shipped) return { date: shipped, source: 'business_date' };
@@ -54,9 +227,22 @@ export async function effectiveDateFor(db: Database, operation: InventoryOperati
   return { date: shanghaiToday(), source: 'operation' };
 }
 
+async function latestDateCorrection(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+): Promise<string | null> {
+  const row = await db.get(
+    'SELECT after_date FROM document_date_corrections WHERE document_kind=? AND document_id=? ORDER BY revision DESC LIMIT 1',
+    [kind, documentId],
+  );
+  return day(row?.after_date);
+}
+
 /**
- * 已入账单据的日期更正同步流水归属日：只改 effective_date，不改数量、不新增流水。
- * 确认流水随单据有效业务日期移动；撤销/更正/调整/盘点流水保留各自操作日。
+ * 已入账单据的日期更正同步流水归属日：只改 effective_date，不改数量、不新增/删除流水。
+ * P3-0c 起同时移动该单的数量更正流水（差额也属于本单的业务事实），保持 as-of 净额一致；
+ * 撤销流水随单据终结，日期更正对已撤销单不可用。
  */
 export async function syncDocumentEffectiveDate(
   db: Database,
@@ -64,12 +250,14 @@ export async function syncDocumentEffectiveDate(
   documentId: string,
   date: string,
 ): Promise<number> {
+  const ref = kind === 'inbound' ? 'inbound_receipt_id' : 'outbound_order_id';
   const result = await db.run(
     `UPDATE stock_journal j
     JOIN inventory_operations o ON o.id=j.operation_id
     SET j.effective_date=?,j.effective_date_source='business_date'
-    WHERE o.operation_type=? AND o.target_id=?`,
-    [date, `${kind}.confirm`, documentId],
+    WHERE (o.operation_type=? AND o.target_id=?)
+      OR j.correction_id IN (SELECT c.id FROM document_corrections c WHERE c.${ref}=?)`,
+    [date, `${kind}.confirm`, documentId, documentId],
   );
   return result.changes;
 }
