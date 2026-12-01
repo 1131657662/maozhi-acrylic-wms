@@ -16,9 +16,13 @@ export interface EffectiveDate {
 
 export interface EffectiveDateResolution extends EffectiveDate {
   basis: EffectiveDateBasis;
-  /** 原确认流水的归属日（去重升序），用于审计 before。 */
+  /** 原确认流水/更正流水的归属日（去重升序），用于审计 before。 */
   originalDates: string[];
   originalSource: EffectiveDateSource | null;
+  /** 未显式改选时的缺省归属日；审计 before 与 after 用同一口径，避免「未改日期」被读成改过。 */
+  defaultDate: string;
+  defaultBasis: EffectiveDateBasis;
+  defaultSource: EffectiveDateSource;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -88,6 +92,29 @@ async function originalJournalDates(
     WHERE o.operation_type=? AND o.target_id=? AND j.source_del_flag=0
     ORDER BY j.effective_date,j.id`,
     [`${kind}.confirm`, documentId],
+  );
+  return journalDates(rows);
+}
+
+/**
+ * P3-0c：该单全部库存流水（确认 + 数量更正）的归属日。
+ * 撤销缺省取其中最晚日：若单据已有记到更晚日期的更正流水，撤销也记到该日，
+ * 避免「较早日期的反向流水冲减较晚日期才记入的增量」造成截止库存逐日为负。
+ */
+async function documentJournalDates(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+): Promise<EffectiveDate[]> {
+  const ref = kind === 'inbound' ? 'inbound_receipt_id' : 'order_id';
+  const rows = await db.all(
+    `SELECT j.effective_date,j.effective_date_source FROM stock_journal j
+    WHERE j.source_del_flag=0 AND (
+      j.${ref}=?
+      OR j.correction_id IN (SELECT c.id FROM document_corrections c WHERE c.${ref === 'order_id' ? 'outbound_order_id' : 'inbound_receipt_id'}=?)
+    )
+    ORDER BY j.effective_date,j.id`,
+    [`${documentId}`, documentId],
   );
   return journalDates(rows);
 }
@@ -178,6 +205,7 @@ function resolution(
   chosen: EffectiveDate,
   basis: EffectiveDateBasis,
   originals: EffectiveDate[],
+  fallback: EffectiveDate & { basis: EffectiveDateBasis },
 ): EffectiveDateResolution {
   const unique = [...new Set(originals.map((item) => item.date))].sort();
   return {
@@ -186,13 +214,33 @@ function resolution(
     basis,
     originalDates: unique,
     originalSource: originals[0]?.source ?? null,
+    defaultDate: fallback.date,
+    defaultBasis: fallback.basis,
+    defaultSource: fallback.source,
   };
+}
+
+interface DefaultEffectiveDate extends EffectiveDate {
+  basis: EffectiveDateBasis;
+}
+
+async function reverseFallback(
+  db: Database,
+  kind: 'inbound' | 'outbound',
+  documentId: string,
+  originals: EffectiveDate[],
+): Promise<DefaultEffectiveDate> {
+  const original = originalDate(originals);
+  if (original) return { ...original, basis: 'original_journal' };
+  const documentDate = await documentEffectiveBusinessDate(db, kind, documentId);
+  if (documentDate) return { date: documentDate, source: 'business_date', basis: 'document_business_date' };
+  return { date: shanghaiToday(), source: 'operation', basis: 'operation' };
 }
 
 /**
  * P3-0c 撤销归属日：
  * - 显式日期 = 用户选择（全部反向流水同一日）；
- * - 缺省 = 原确认流水归属日（多批次取最晚，含日期更正后的值），回退单据有效业务日，再回退操作日。
+ * - 缺省 = 该单全部流水（确认 + 数量更正）的最晚业务日，回退单据有效业务日，再回退操作日。
  */
 export async function resolveReverseEffectiveDate(
   db: Database,
@@ -201,14 +249,10 @@ export async function resolveReverseEffectiveDate(
   requested?: string,
 ): Promise<EffectiveDateResolution> {
   const userDate = requestedEffectiveDate(requested);
-  const originals = await originalJournalDates(db, kind, documentId);
-  if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', originals);
-  const original = originalDate(originals);
-  if (original) return resolution(original, 'original_journal', originals);
-  const documentDate = await documentEffectiveBusinessDate(db, kind, documentId);
-  if (documentDate)
-    return resolution({ date: documentDate, source: 'business_date' }, 'document_business_date', originals);
-  return resolution({ date: shanghaiToday(), source: 'operation' }, 'operation', originals);
+  const originals = await documentJournalDates(db, kind, documentId);
+  const fallback = await reverseFallback(db, kind, documentId, originals);
+  if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', originals, fallback);
+  return resolution({ date: fallback.date, source: fallback.source }, fallback.basis, originals, fallback);
 }
 
 /** P3-0c 更正归属日：缺省取被更正原行的确认流水归属日（多行取最晚），其余回退同上。 */
@@ -222,14 +266,17 @@ export async function resolveCorrectionEffectiveDate(
   const userDate = requestedEffectiveDate(requested);
   const lineDates = await originalCorrectionDates(db, kind, documentId, lines);
   const documentDates = lineDates.length ? lineDates : await originalJournalDates(db, kind, documentId);
-  if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', documentDates);
-  const original = originalDate(lineDates);
-  if (original) return resolution(original, 'original_journal', lineDates);
-  const documentOriginal = originalDate(documentDates);
-  if (documentOriginal) return resolution(documentOriginal, 'original_journal', documentDates);
-  const documentDate = await documentEffectiveBusinessDate(db, kind, documentId);
-  if (documentDate) return resolution({ date: documentDate, source: 'business_date' }, 'document_business_date', []);
-  return resolution({ date: shanghaiToday(), source: 'operation' }, 'operation', []);
+  const original = originalDate(lineDates) ?? originalDate(documentDates);
+  let fallback: DefaultEffectiveDate;
+  if (original) fallback = { ...original, basis: 'original_journal' };
+  else {
+    const documentDate = await documentEffectiveBusinessDate(db, kind, documentId);
+    fallback = documentDate
+      ? { date: documentDate, source: 'business_date', basis: 'document_business_date' }
+      : { date: shanghaiToday(), source: 'operation', basis: 'operation' };
+  }
+  if (userDate) return resolution({ date: userDate, source: 'business_date' }, 'user', documentDates, fallback);
+  return resolution({ date: fallback.date, source: fallback.source }, fallback.basis, documentDates, fallback);
 }
 
 /**

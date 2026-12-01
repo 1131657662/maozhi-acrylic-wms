@@ -301,6 +301,53 @@ test('P3-0c 出库多批次撤销缺省取最晚原流水业务日，as-of 按�
     });
     assert.deepEqual((await readStockAsOf(db, { date: businessDate })).totals, { packages: 0, weightGrams: 0 });
     assert.deepEqual((await readStockAsOf(db, { date: today })).rows, []);
+    const audit = await db.get(
+      "SELECT before_json,after_json FROM operation_log WHERE action='outbound.reverse' AND target_id=?",
+      [plan.id],
+    );
+    assert.equal(
+      JSON.parse(String(audit?.before_json)).effectiveBusinessDate,
+      businessDate,
+      '未改日期时审计 before 与默认口径一致（不再取最早日）',
+    );
+    assert.equal(JSON.parse(String(audit?.after_json)).effectiveBusinessDate, businessDate);
+  } finally {
+    await dispose();
+  }
+});
+
+test('P3-0c 撤销缺省取该单全部流水最晚日：确认+后记更正撤销后 as-of 逐日不为负', async () => {
+  const { db, dispose } = await fixture();
+  try {
+    const today = shanghaiToday(),
+      businessDate = previousMonthEnd(today);
+    const target = await inbound(db, businessDate);
+    await correctInbound(db, target.receipt.id, target.lineId, 2, today);
+    const preview = await lifecyclePreview(db, { kind: 'inbound', id: target.receipt.id });
+    await executeLifecycle(db, {
+      kind: 'inbound',
+      action: 'reverse',
+      id: target.receipt.id,
+      key: randomUUID(),
+      actor,
+      input: { reason: 'P3-0c 后记更正后撤销验收', expectedToken: preview.token },
+    });
+    const reversal = lastReversal(await journals(db));
+    assert.equal(reversal.effective_date, today, '撤销缺省取确认 + 数量更正流水的最晚业务日');
+    for (let day = businessDate; day <= today; day = shiftDay(day, 1)) {
+      const asOf = await readStockAsOf(db, { date: day });
+      assert.ok(asOf.totals.packages >= 0, `as-of ${day} 包数不得为负`);
+      assert.ok(asOf.totals.weightGrams >= 0, `as-of ${day} 吨数不得为负`);
+    }
+    assert.deepEqual((await readStockAsOf(db, { date: today })).totals, { packages: 0, weightGrams: 0 });
+    const audit = await db.get(
+      "SELECT before_json,after_json FROM operation_log WHERE action='inbound.reverse' AND target_id=?",
+      [target.receipt.id],
+    );
+    const before = JSON.parse(String(audit?.before_json)),
+      after = JSON.parse(String(audit?.after_json));
+    assert.equal(before.effectiveBusinessDate, today);
+    assert.equal(after.effectiveBusinessDate, today, '未改日期时 before/after 同日，不误读为改过日期');
   } finally {
     await dispose();
   }

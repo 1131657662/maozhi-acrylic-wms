@@ -150,9 +150,9 @@ export async function executeLifecycle(db: Database, command: CloseCommand): Pro
         ...before,
         ...(effective
           ? {
-              effectiveBusinessDate: effective.originalDates[0] ?? null,
-              effectiveBusinessDateBasis: effective.originalDates.length ? 'original_journal' : null,
-              effectiveBusinessDateSource: effective.originalSource,
+              effectiveBusinessDate: effective.defaultDate,
+              effectiveBusinessDateBasis: effective.defaultBasis,
+              effectiveBusinessDateSource: effective.defaultSource,
               originalEffectiveDates: effective.originalDates,
             }
           : {}),

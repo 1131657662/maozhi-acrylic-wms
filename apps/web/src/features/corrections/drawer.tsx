@@ -24,10 +24,21 @@ function latestDate(dates: Array<string | null | undefined>): string | null {
   return values.at(-1) ?? null;
 }
 
-/** 当前每行所选发货批次（未选时取首个）对应原确认流水的业务日。 */
-function selectionDates(initial: CorrectionSummary, lines?: CorrectionFormValues['lines']): string[] {
+/** 当前每行所选发货批次（未选时取首个）对应原确认流水的业务日；onlyChanged 只算差额≠0 的行。 */
+function selectionDates(
+  initial: CorrectionSummary,
+  lines?: CorrectionFormValues['lines'],
+  onlyChanged = false,
+): string[] {
   return initial.lines.flatMap((line, index) => {
-    const chosen = lines?.[index]?.shipmentLineId ?? line.shipments?.[0]?.shipmentLineId;
+    const input = lines?.[index];
+    if (onlyChanged) {
+      if (!input) return [];
+      const effective = selectedCorrectionLine(line, input.shipmentLineId).effective;
+      if (input.packages === effective.packages && tonnesDeltaToGrams(input.weightTonnes) === effective.weightGrams)
+        return [];
+    }
+    const chosen = input?.shipmentLineId ?? line.shipments?.[0]?.shipmentLineId;
     if (line.shipments?.length) {
       const shipment = line.shipments.find((sh) => sh.shipmentLineId === chosen) ?? line.shipments[0];
       return shipment?.effectiveBusinessDate ? [shipment.effectiveBusinessDate] : [];
@@ -44,9 +55,10 @@ function originalDatesFor(initial: CorrectionSummary, lines?: CorrectionFormValu
   return initial.documentEffectiveBusinessDate ? [initial.documentEffectiveBusinessDate] : [];
 }
 
-/** 与服务端 resolveCorrectionEffectiveDate 同口径的缺省归属日（多批次/多行取最晚）。 */
+/** 与服务端 resolveCorrectionEffectiveDate 同口径的缺省归属日：只算有变动的行，多批次/多行取最晚。 */
 function defaultDate(initial: CorrectionSummary, lines?: CorrectionFormValues['lines']): string {
   return (
+    latestDate(selectionDates(initial, lines, true)) ??
     latestDate(selectionDates(initial, lines)) ??
     latestDate(initial.originalEffectiveDates) ??
     initial.documentEffectiveBusinessDate ??

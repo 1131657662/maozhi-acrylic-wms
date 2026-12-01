@@ -110,9 +110,9 @@ async function execute(db: Database, command: Command) {
     targetId: id,
     before: {
       ...prepared.summary,
-      effectiveBusinessDate: effective.originalDates[0] ?? null,
-      effectiveBusinessDateBasis: effective.originalDates.length ? 'original_journal' : null,
-      effectiveBusinessDateSource: effective.originalSource,
+      effectiveBusinessDate: effective.defaultDate,
+      effectiveBusinessDateBasis: effective.defaultBasis,
+      effectiveBusinessDateSource: effective.defaultSource,
       originalEffectiveDates: effective.originalDates,
     },
     after: {
