@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### P3-0c 撤销/更正业务日期收口（2026-12-01；分支 `codex/inventory-corrections`，未合并 master；t3 评审 verdict=pass）
+### P3-0c 撤销/更正业务日期收口（2026-12-01；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`，origin/master 同步；收尾 `codex/p3-0c-closeout` 仅 docs/.dsh**；t3 评审 verdict=pass）
 
-2026-12-01，P3-0c（撤销/批量撤销/数量更正可选 `effectiveBusinessDate`；缺省原业务日=该单全部流水最晚日；显式非未来日期；只改反向/差额流水归属日；审计 before/after+来源；F1 统一；日期更正同步数量更正流水；Web 三抽屉与 as-of 刷新）在分支 `codex/inventory-corrections`（起点 `master@359519a`）完成：提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）。t3 独立验证与评审 **verdict=pass**（F-A medium、F-B/F-C low 已在 `a7f08ff` 修复；F-D/F-E 由 t4 登记/补齐）。**无 schema 变更、无新迁移、039 未改；未合并 master、未写样本库。** 验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)；实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」与 `REPORT_SPEC` §11.4。
+2026-12-01，P3-0c（撤销/批量撤销/数量更正可选 `effectiveBusinessDate`；缺省原业务日=该单全部流水最晚日；显式非未来日期；只改反向/差额流水归属日；审计 before/after+来源；F1 统一；日期更正同步数量更正流水；Web 三抽屉与 as-of 刷新）在分支 `codex/inventory-corrections`（起点 `master@359519a`）完成：提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）。t3 独立验证与评审 **verdict=pass**（F-A medium、F-B/F-C low 已在 `a7f08ff` 修复；F-D/F-E 由 t4 登记/补齐）。**无 schema 变更、无新迁移、039 未改；已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步 `b1e95db`；未写样本库。** 验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)；实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」与 `REPORT_SPEC` §11.4。
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|

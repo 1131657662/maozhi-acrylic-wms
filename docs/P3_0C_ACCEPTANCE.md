@@ -1,6 +1,6 @@
 # P3-0c 撤销/更正业务日期实现验收记录（P3_0C_ACCEPTANCE）
 
-> 状态：**已实现并经 t3 独立验证与评审 verdict=pass；分支 `codex/inventory-corrections`（起点 `master@359519a`）@ `a7f08ff`，未合并 master**。提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 主/目录套件独立执行）→ `1f1f738`（t1 撤销/更正业务日期 API）→ `a5c152c`（t2 Web 日期选择 + as-of 刷新）→ `a7f08ff`（t4 前置：A/B/C 修复）；t4 收口（本记录/台账/`.dsh`/L3）。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（代码 HEAD `3b657db`，origin/master 同步）；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）**。原分支 `codex/inventory-corrections`（起点 `master@359519a`），提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 主/目录套件独立执行）→ `1f1f738`（t1 撤销/更正业务日期 API）→ `a5c152c`（t2 Web 日期选择 + as-of 刷新）→ `a7f08ff`（t4 前置：A/B/C 修复）→ `3b657db`（t4 收口文档）；t3 独立验证与评审 **verdict=pass**；t4 收口（本记录/台账/`.dsh`/L3）。
 > 规格：实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「P3-0c 撤销/更正业务日期」；`REPORT_SPEC` §11.4、`DOMAIN_RULES` §2.2/§2.3/§5.1；验收口径本记录优先于页面示例。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `REPORT_SPEC` → 本记录。
 
@@ -50,7 +50,7 @@
 
 ## 5. 证据边界与已知边界
 
-- **L3 SHA**：完整 test/E2E 在 `a7f08ff`（代码 SHA）执行；其后仅 docs/.dsh/OpenAPI 提交，无产品代码变化，按「L3 后代码有改则重跑受影响 E2E」不再重跑。
+- **L3 SHA**：完整 test/E2E 在 `a7f08ff`（代码 SHA）执行；其后仅 docs/.dsh/OpenAPI 提交（收口 `3b657db`）与合并 `b1e95db`，无产品代码变化，按「L3 后代码有改则重跑受影响 E2E」不再重跑。
 - **FL-11**：既有 `reports-charts` turnover 时序 flake 仍 **OPEN**（`E2E_FLAKE_LEDGER`）；本批 L3 若未复现只记录「未复现」，**L3 通过 ≠ FL-11 关闭**。
 - **039 down/up 差异**：见 §3 与 AF-P3-0C-2；不声称 down/up 后仍保留 P3-0c 运行时归属日。
 - **显式日期来源**：`effective_date_source` 不新增枚举，用户选择与单据业务日期同为 `business_date`，只能靠审计 basis 区分（AF-P3-0C-1）。
@@ -60,7 +60,7 @@
 ## 6. 未做与后续
 
 - 不做 P3-0d 关账/快照/重述、多用户/RBAC、P2-6 导入、B9 打印；默认报表归期不变（仍按入账日）。
-- 不合并 master（合并须用户明确批准）；不写样本库。
+- 已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。不写样本库。
 - 后续如需 down/up 与运行时口径完全一致，须单独迁移批改 039 回填条件并补「回填前后逐业务日 as-of 一致」用例。
 - 预览库（`.local/mysql/fixed-preview.json`）迁移状态与本批无关，仍按 P3-0a 遗留处理。
 
@@ -76,4 +76,4 @@
 
 ## 8. 修订记录
 
-- 2026-12-01：新建（t4 收口）。分支 `codex/inventory-corrections`（起点 `master@359519a`），提交 `c0cf5f0`→`04052c3`→`1f1f738`→`a5c152c`→`a7f08ff`；t3 评审 pass；t4 前置 A/B/C 修复后 L2 build + 受影响 E2E 23 passed；L3 在 `a7f08ff`：完整 test **800/800**、完整 E2E **主 393 + 目录 20**（exit 0、无 retry、flaky=0）。**未合并 master**。
+- 2026-12-01：新建（t4 收口）。分支 `codex/inventory-corrections`（起点 `master@359519a`），提交 `c0cf5f0`→`04052c3`→`1f1f738`→`a5c152c`→`a7f08ff`→`3b657db`；t3 评审 pass；t4 前置 A/B/C 修复后 L2 build + 受影响 E2E 23 passed；L3 在 `a7f08ff`：完整 test **800/800**、完整 E2E **主 393 + 目录 20**（exit 0、无 retry、flaky=0）。**已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（代码 HEAD `3b657db`，origin/master 同步）**；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。

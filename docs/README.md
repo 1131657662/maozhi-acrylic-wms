@@ -107,7 +107,7 @@
 | `E2E_P0_ACCEPTANCE.md` | E2E P0 止血批验收：证据留存、MySQL 清理/调参/回收、登录 ≤6、paste 修复与 W1 全量（已合并 master：merge `5c9c638`；代码 HEAD `e939734`、收尾 `1f35f89`） |
 | `TEST_PREFLIGHT_ACCEPTANCE.md` | 测试预检 L0/L1/L2/L3 批验收：`check:preflight`、文案/token 基线、impact-map 与 fail closed、L1 单测 18/18、t6 漏判修复、L2/L3 口径登记（已合并 master：merge `effd89b`；代码 HEAD `a0974ca`） |
 | `P3_0_ACCEPTANCE.md` | P3-0a/b 库存真实性验收：039 归属日与回填、截止库存 API/导出、Web 截止日抽屉；含 R9 两次 390+1（FL-10/FL-11）与 R10 391+20 的 L3 记录、L3 通过 ≠ FL-11 解决（已合并 master：merge `8eee934`） |
-| `P3_0C_ACCEPTANCE.md` | P3-0c 撤销/更正业务日期验收：默认原业务日（该单全部流水最晚日）、可选非未来日期、审计 before/after、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 重算；t3 评审 pass（F-A/B/C 已在 `a7f08ff` 修复）、L2/L3 证据与 039 down/up 边界（分支 `codex/inventory-corrections`，未合并 master） |
+| `P3_0C_ACCEPTANCE.md` | P3-0c 撤销/更正业务日期验收：默认原业务日（该单全部流水最晚日）、可选非未来日期、审计 before/after、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 重算；t3 评审 pass（F-A/B/C 已在 `a7f08ff` 修复）、L2/L3 证据与 039 down/up 边界；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`** |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |
@@ -257,7 +257,7 @@ MASTER_DATA_SPEC归B6a、STOCKTAKE_SPEC归B6e、PRINT_SPEC归B9、CUTOVER_PLAN�
 修订记录：2026-11-27 按 `MULTI_OWNER_SPEC` §18 C3/C4/C5 修订：①术语表增货主/客户/默认货主/计量模式/批次等级/拣货通道/拣货任务/唯一实发，货主与双层库存条目去掉「待合并」；②小程序定义由「纯只读」改为「只读查询 + 仅纸单提交发货选择」；③不做清单把批次/序列号行改为「批次/等级纳入首版、序列号/件级与标签打印仍不做」，并补多货主自助端、计费结算、库位垛位与标签打印边界；④登记 `P1_1_OWNER_BASE_SPEC.md` 与 `P1_2_OWNER_FILTER_SPEC.md`（新增文件按 §1.2 先登记）。代码、接口、迁移（最高仍 031，032 未启用）与页面均未实现，本次只改文档。
 修订记录：2026-12-01 登记「测试治理与 L3 失败诊断」索引：§1.1 增「测试层级（L0/L1/L2/L3）、L3 失败诊断与重跑纪律、flaky 关闭标准」的权威来源（`AGENTS.md`「验证与证据」+ `DECISION_LOG.md` 同名条）；补登记原未入索引的 `TEST_PREFLIGHT_ACCEPTANCE.md` 与 `P3_0_ACCEPTANCE.md`；台账行更新为 FL-01~11（FL-11 开放）并指向 §1.1 关闭标准。只改文档，不改代码与测试脚本。
 
-修订记录：2026-12-01 登记 P3-0c 撤销/更正业务日期验收与索引：补 `P3_0C_ACCEPTANCE.md`；§1.1 权威来源不变（测试层级仍只看 `AGENTS.md` + `DECISION_LOG`）；本批未合并 master。
+修订记录：2026-12-01 登记 P3-0c 撤销/更正业务日期验收与索引：补 `P3_0C_ACCEPTANCE.md`；§1.1 权威来源不变（测试层级仍只看 `AGENTS.md` + `DECISION_LOG`）；**已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）**。
 
 ### B4d 本轮验收登记（2026-11-11）
 
