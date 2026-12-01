@@ -7,6 +7,7 @@ import {
   postingText,
   scanSourceLabels,
   scanAttributionLabels,
+  accountingPeriodStatusLabels,
 } from '@wms/contracts';
 import { auditObject } from './input-summary.ts';
 import { businessText } from './projection.ts';
@@ -49,6 +50,10 @@ const fields: Record<string, { label: string; unit: string }> = {
   exportable: { label: '可导出', unit: '' },
   sortOrder: { label: '排序', unit: '' },
   businessDate: { label: '业务日期', unit: '' },
+  period: { label: '会计期间', unit: '' },
+  version: { label: '版本', unit: '' },
+  snapshotVersion: { label: '快照版本', unit: '' },
+  lineCount: { label: '快照行数', unit: '行' },
   rowCount: { label: '条码数', unit: '条' },
   rows: { label: '导出条数', unit: '条' },
 };
@@ -80,6 +85,8 @@ function display(field: string, value: unknown, kind: string): string {
         ['abandoned', '已放弃'],
       ]).get(String(value)) ?? '未识别'
     );
+  if (field === 'status' && kind === 'accounting-period')
+    return accountingPeriodStatusLabels[value as keyof typeof accountingPeriodStatusLabels] ?? '未识别';
   if (field === 'status') return statusText(String(value), kind === 'inbound' ? 'inbound' : 'outbound');
   if (field === 'postingState')
     return Object.hasOwn(postingText, String(value)) ? postingText[value as keyof typeof postingText] : '未识别';

@@ -212,6 +212,12 @@
         ],
         "type": "object"
       },
+      "S_04cbab7feb44a992": {
+        "items": {
+          "$ref": "#/components/schemas/S_ab8bef141c68bb9e"
+        },
+        "type": "array"
+      },
       "S_051114523dc3c550": {
         "enum": [
           "all",
@@ -973,6 +979,46 @@
         ],
         "type": "object"
       },
+      "S_19030d834e9bb15d": {
+        "additionalProperties": false,
+        "properties": {
+          "businessDate": {
+            "$ref": "#/components/schemas/S_d66426f1d7997a59"
+          },
+          "documentNo": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "effectiveBusinessDate": {
+            "$ref": "#/components/schemas/S_d66426f1d7997a59"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "warehouseName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "documentNo",
+          "businessDate",
+          "effectiveBusinessDate",
+          "warehouseName",
+          "ownerName",
+          "packages",
+          "weightGrams",
+          "status"
+        ],
+        "type": "object"
+      },
       "S_19af3da19e11d389": {
         "default": "legacy-unrecorded",
         "enum": [
@@ -1022,6 +1068,42 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_1c05d0cc548187ee": {
+        "additionalProperties": false,
+        "properties": {
+          "closedAt": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "closedBy": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "isCurrent": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "pending": {
+            "$ref": "#/components/schemas/S_46c88a34f24e13dd"
+          },
+          "period": {
+            "$ref": "#/components/schemas/S_fc04b0fa294f83cb"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_eac2be18dba28d70"
+          },
+          "version": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "period",
+          "status",
+          "isCurrent",
+          "closedAt",
+          "closedBy",
+          "version",
+          "pending"
+        ],
+        "type": "object"
       },
       "S_1c391cf1f55dea60": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1567,6 +1649,42 @@
         ],
         "type": "object"
       },
+      "S_35e0782547e59ca8": {
+        "additionalProperties": false,
+        "properties": {
+          "businessDate": {
+            "$ref": "#/components/schemas/S_d66426f1d7997a59"
+          },
+          "documentNo": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "effectiveBusinessDate": {
+            "$ref": "#/components/schemas/S_d66426f1d7997a59"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "warehouseName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "documentNo",
+          "businessDate",
+          "effectiveBusinessDate",
+          "warehouseName",
+          "ownerName",
+          "packages",
+          "weightGrams"
+        ],
+        "type": "object"
+      },
       "S_362c905029de27ea": {
         "additionalProperties": false,
         "properties": {
@@ -1612,37 +1730,6 @@
           "$ref": "#/components/schemas/S_6f1049c85b09115d"
         },
         "type": "array"
-      },
-      "S_374461b502e41573": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "enum": [
-          "inbound",
-          "outbound",
-          "stocktake",
-          "correction",
-          "inventory_operation",
-          "master.customers",
-          "master.owners",
-          "master.suppliers",
-          "master.warehouses",
-          "master.products",
-          "master.categories",
-          "product-batch",
-          "custom-field",
-          "master",
-          "contact",
-          "vehicle",
-          "catalog",
-          "handoff",
-          "account",
-          "message",
-          "auth",
-          "export",
-          "maintenance",
-          "stock",
-          "batch"
-        ],
-        "type": "string"
       },
       "S_37ca87dae9481d3a": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1717,9 +1804,47 @@
         ],
         "default": null
       },
+      "S_3af36448c820ea65": {
+        "items": {
+          "$ref": "#/components/schemas/S_5e54752b975b8f63"
+        },
+        "type": "array"
+      },
       "S_3afb5cec1a471a33": {
         "format": "starts_with",
         "pattern": "^\\/stock\\/journal\\?.*",
+        "type": "string"
+      },
+      "S_3b38a887b21c3821": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "enum": [
+          "inbound",
+          "outbound",
+          "stocktake",
+          "correction",
+          "inventory_operation",
+          "master.customers",
+          "master.owners",
+          "master.suppliers",
+          "master.warehouses",
+          "master.products",
+          "master.categories",
+          "product-batch",
+          "custom-field",
+          "master",
+          "contact",
+          "vehicle",
+          "catalog",
+          "handoff",
+          "account",
+          "message",
+          "auth",
+          "export",
+          "maintenance",
+          "stock",
+          "batch",
+          "accounting-period"
+        ],
         "type": "string"
       },
       "S_3b3dae3423638f75": {
@@ -1928,6 +2053,26 @@
         ],
         "type": "object"
       },
+      "S_3ed02b1a645ea336": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/S_a0d4b097834878c0"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "truncated": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "truncated"
+        ],
+        "type": "object"
+      },
       "S_3edbe3e16d7603b1": {
         "additionalProperties": false,
         "properties": {
@@ -2003,6 +2148,12 @@
           "cancelled"
         ],
         "type": "string"
+      },
+      "S_4352fbe43a44b438": {
+        "items": {
+          "$ref": "#/components/schemas/S_19030d834e9bb15d"
+        },
+        "type": "array"
       },
       "S_4366ed42c8094975": {
         "additionalProperties": false,
@@ -2131,6 +2282,26 @@
           "code",
           "message",
           "data"
+        ],
+        "type": "object"
+      },
+      "S_46c88a34f24e13dd": {
+        "additionalProperties": false,
+        "properties": {
+          "inbound": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "outbound": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "inbound",
+          "outbound",
+          "total"
         ],
         "type": "object"
       },
@@ -2631,6 +2802,46 @@
         "multipleOf": 0.0001,
         "type": "number"
       },
+      "S_5e54752b975b8f63": {
+        "additionalProperties": false,
+        "properties": {
+          "closedAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "closedBy": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "lineCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "snapshotAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "totalPackages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "totalWeightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "version": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
+          },
+          "warehouses": {
+            "$ref": "#/components/schemas/S_04cbab7feb44a992"
+          }
+        },
+        "required": [
+          "version",
+          "snapshotAt",
+          "closedAt",
+          "closedBy",
+          "lineCount",
+          "totalPackages",
+          "totalWeightGrams",
+          "warehouses"
+        ],
+        "type": "object"
+      },
       "S_5e7575367cdd69bc": {
         "items": {
           "$ref": "#/components/schemas/S_68485ee7f49d760c"
@@ -2986,6 +3197,62 @@
         },
         "maxItems": 500,
         "type": "array"
+      },
+      "S_6bb4b36958d42adc": {
+        "additionalProperties": false,
+        "properties": {
+          "closedAt": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "closedBy": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "isCurrent": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "pending": {
+            "$ref": "#/components/schemas/S_46c88a34f24e13dd"
+          },
+          "pendingDocuments": {
+            "$ref": "#/components/schemas/S_e06cb046109d6d78"
+          },
+          "period": {
+            "$ref": "#/components/schemas/S_fc04b0fa294f83cb"
+          },
+          "reopenReason": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "reopenedAt": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "reopenedBy": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "snapshots": {
+            "$ref": "#/components/schemas/S_3af36448c820ea65"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_eac2be18dba28d70"
+          },
+          "version": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "period",
+          "status",
+          "isCurrent",
+          "closedAt",
+          "closedBy",
+          "version",
+          "pending",
+          "reopenedAt",
+          "reopenedBy",
+          "reopenReason",
+          "pendingDocuments",
+          "snapshots"
+        ],
+        "type": "object"
       },
       "S_6be55610bc72a16f": {
         "default": "历史未记录",
@@ -3437,6 +3704,11 @@
           "$ref": "#/components/schemas/S_00404e686415370f"
         },
         "type": "object"
+      },
+      "S_79ea61cdbc5da216": {
+        "example": "2026-11",
+        "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+        "type": "string"
       },
       "S_7a524e245d782dc9": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4723,6 +4995,12 @@
           }
         ]
       },
+      "S_a0d4b097834878c0": {
+        "items": {
+          "$ref": "#/components/schemas/S_35e0782547e59ca8"
+        },
+        "type": "array"
+      },
       "S_a0ea9dbc6ec32cfa": {
         "default": 10,
         "maximum": 50,
@@ -5062,6 +5340,34 @@
         ],
         "type": "object"
       },
+      "S_ab8bef141c68bb9e": {
+        "additionalProperties": false,
+        "properties": {
+          "lineCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "warehouseCode": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "warehouseName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          }
+        },
+        "required": [
+          "warehouseCode",
+          "warehouseName",
+          "packages",
+          "weightGrams",
+          "lineCount"
+        ],
+        "type": "object"
+      },
       "S_acc75c3ae05b9cda": {
         "enum": [
           "purchase",
@@ -5336,6 +5642,31 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_b6e7596760f9fe55": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_6bb4b36958d42adc"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
       },
       "S_b72b09d82f96822a": {
         "items": {
@@ -6337,6 +6668,26 @@
         ],
         "type": "object"
       },
+      "S_d8d3dd058b2754f3": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/S_4352fbe43a44b438"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "truncated": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "truncated"
+        ],
+        "type": "object"
+      },
       "S_db0bae3c255b5c85": {
         "const": "exact",
         "type": "string"
@@ -6523,6 +6874,22 @@
           "warehouses",
           "movements",
           "types"
+        ],
+        "type": "object"
+      },
+      "S_e06cb046109d6d78": {
+        "additionalProperties": false,
+        "properties": {
+          "inbound": {
+            "$ref": "#/components/schemas/S_3ed02b1a645ea336"
+          },
+          "outbound": {
+            "$ref": "#/components/schemas/S_d8d3dd058b2754f3"
+          }
+        },
+        "required": [
+          "inbound",
+          "outbound"
         ],
         "type": "object"
       },
@@ -6914,6 +7281,13 @@
           "succeeded",
           "failed",
           "interrupted"
+        ],
+        "type": "string"
+      },
+      "S_eac2be18dba28d70": {
+        "enum": [
+          "open",
+          "closed"
         ],
         "type": "string"
       },
@@ -7497,6 +7871,10 @@
         ],
         "type": "object"
       },
+      "S_fc04b0fa294f83cb": {
+        "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+        "type": "string"
+      },
       "S_fc7cd0801a95bc4f": {
         "enum": [
           "local",
@@ -7578,6 +7956,710 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/accounting-periods": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 120,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "$ref": "#/components/schemas/S_b4685c29266fd612"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "current": {
+                          "$ref": "#/components/schemas/S_1c05d0cc548187ee"
+                        },
+                        "items": {
+                          "items": {
+                            "$ref": "#/components/schemas/S_1c05d0cc548187ee"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "current",
+                        "items"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    },
+                    "traceId": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "会计期间列表：当前月与最近月份状态、关账版本与待确认入库/出库数量",
+        "x-client-channel": "web"
+      }
+    },
+    "/accounting-periods/current": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_b6e7596760f9fe55"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "上海当前月的期间状态、待确认单号与快照摘要",
+        "x-client-channel": "web"
+      }
+    },
+    "/accounting-periods/{period}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/S_79ea61cdbc5da216"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_b6e7596760f9fe55"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "单月状态、待确认入库/出库单号与全部关账快照版本摘要",
+        "x-client-channel": "web"
+      }
+    },
+    "/accounting-periods/{period}/close": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/S_79ea61cdbc5da216"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/S_4cd0b4f653d64777"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_b6e7596760f9fe55"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "关账：校验合法月份与待确认入/出库；有 pending 返回 422 单号/数量，成功生成按仓/货主/商品包吨快照与审计",
+        "x-client-channel": "web"
+      }
+    },
+    "/accounting-periods/{period}/reopen": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/S_79ea61cdbc5da216"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/S_4cd0b4f653d64777"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "$ref": "#/components/schemas/S_81d9ae98d803ffa2"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 2,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "confirm"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_b6e7596760f9fe55"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重开：原因必填且二次确认；保留历史快照与版本（重述证据），写 open 与审计",
+        "x-client-channel": "web"
+      }
+    },
     "/audit": {
       "get": {
         "parameters": [],
@@ -7721,7 +8803,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/S_374461b502e41573"
+              "$ref": "#/components/schemas/S_3b38a887b21c3821"
             }
           },
           {
@@ -34250,130 +35332,7 @@
                           "$ref": "#/components/schemas/S_83f6485d0d169a84"
                         },
                         "pending": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "inbound": {
-                              "additionalProperties": false,
-                              "properties": {
-                                "items": {
-                                  "items": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "businessDate": {
-                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
-                                      },
-                                      "documentNo": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "effectiveBusinessDate": {
-                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
-                                      },
-                                      "ownerName": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "packages": {
-                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
-                                      },
-                                      "warehouseName": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "weightGrams": {
-                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
-                                      }
-                                    },
-                                    "required": [
-                                      "documentNo",
-                                      "businessDate",
-                                      "effectiveBusinessDate",
-                                      "warehouseName",
-                                      "ownerName",
-                                      "packages",
-                                      "weightGrams"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  "type": "array"
-                                },
-                                "total": {
-                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
-                                },
-                                "truncated": {
-                                  "$ref": "#/components/schemas/S_7cb541e84f226754"
-                                }
-                              },
-                              "required": [
-                                "items",
-                                "total",
-                                "truncated"
-                              ],
-                              "type": "object"
-                            },
-                            "outbound": {
-                              "additionalProperties": false,
-                              "properties": {
-                                "items": {
-                                  "items": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "businessDate": {
-                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
-                                      },
-                                      "documentNo": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "effectiveBusinessDate": {
-                                        "$ref": "#/components/schemas/S_d66426f1d7997a59"
-                                      },
-                                      "ownerName": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "packages": {
-                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
-                                      },
-                                      "status": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "warehouseName": {
-                                        "$ref": "#/components/schemas/S_00404e686415370f"
-                                      },
-                                      "weightGrams": {
-                                        "$ref": "#/components/schemas/S_83f6485d0d169a84"
-                                      }
-                                    },
-                                    "required": [
-                                      "documentNo",
-                                      "businessDate",
-                                      "effectiveBusinessDate",
-                                      "warehouseName",
-                                      "ownerName",
-                                      "packages",
-                                      "weightGrams",
-                                      "status"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  "type": "array"
-                                },
-                                "total": {
-                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
-                                },
-                                "truncated": {
-                                  "$ref": "#/components/schemas/S_7cb541e84f226754"
-                                }
-                              },
-                              "required": [
-                                "items",
-                                "total",
-                                "truncated"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "inbound",
-                            "outbound"
-                          ],
-                          "type": "object"
+                          "$ref": "#/components/schemas/S_e06cb046109d6d78"
                         },
                         "rows": {
                           "items": {
@@ -41922,7 +42881,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/S_374461b502e41573"
+              "$ref": "#/components/schemas/S_3b38a887b21c3821"
             }
           },
           {

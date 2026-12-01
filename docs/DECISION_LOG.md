@@ -76,6 +76,26 @@
 
 证据：`docs/P3_0C_ACCEPTANCE.md`（L2/L3、t3 findings 处理、E2E 截图路径）；提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）→ `3b657db`（t4 收口文档）；已按授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。
 
+## P3-0d 月度硬关账/重述：会计期间、关账快照与重开（生效，t1 实现口径；写入拦截/Web/验收待 t2–t5）
+
+2026-12-01，P3-0d 在分支 `codex/inventory-period-close`（起点 `master@c1d5a6e`）开工：迁移 **040** 建会计期间与关账快照，关账前按**有效业务日**拦截该月待确认入库/出库（有 pending 返回 422 数量与单号并拒绝），成功后写 `closed`、按仓/货主/商品冻结包吨快照并写审计；重开要求**显式原因 + 二次确认**，写 `open`、保留历史快照与版本；再次关账 `version+1` 生成新版本作为重述证据。当前单用户，仅 Web 同源会话可操作，不建 RBAC。**本批不做关账后写入拦截（t2）、Web（t3）、P2-6/P3-0e；不改 `stock`/`stock_journal`/入出库单据；不写样本库。** 规格见 [P3_0D_SPEC.md](P3_0D_SPEC.md)。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| P3D-1 | **期间身份与版本**：`accounting_periods.period = YYYY-MM`（2000-01…2100-12）；`status ∈ {open,closed}`；`version` = 成功关账次数 = 最新快照版本，重开不回退；关账必须有 `closed_at/by` 且 `version>=1`。 | 040、`contracts/accounting-periods.ts` |
+| P3D-2 | **关账前 pending 判定**：入库 `posting_state=pending` 且 `status=pending`；出库 `status IN ('open','partially_shipped')`；两类都按**有效业务日**（最新日期更正 > 单据业务日期）落在 `[期间首日,期间末日]` 统计，出库数量取剩余待发包吨；有 pending → 422 `ACCOUNTING_PERIOD_HAS_PENDING`，`data.pending` 返回每类 `total` 与最多 50 条 `documentNo`/包吨，**零写入**。无有效业务日的历史行不归月（同 P3-0b 截止库存待确认清单口径）。 | `features/accounting-periods/pending.ts` |
+| P3D-3 | **快照口径**：关账同事务内按 `stock_journal.effective_date <= 期间末日` 聚合 `(warehouse_code,owner_code,product_code)` 包/吨净额，只算可入账商品、零余额行不落行、负数保留；等价于「截止期间末日的截止库存」，**不是**当前 `stock`；补录次月流水不改旧版本快照。快照只增不改，`UNIQUE(period,snapshot_version)`。 | 040、`features/accounting-periods/snapshot.ts` |
+| P3D-4 | **重开**：body `{reason(2–500 字), confirm:true}`，缺原因或未二次确认 422；成功写 `open`、清空 `closed_at/by`、记 `reopened_at/by/reason`，**保留 `version` 与全部历史快照**；对开启期间重开 409 `ACCOUNTING_PERIOD_NOT_CLOSED`；再次关账版本 +1（重述证据）。不级联重算更晚已关账期间快照。 | `features/accounting-periods/commands.ts` |
+| P3D-5 | **幂等与并发**：关账/重开要求 `Idempotency-Key`，同键同正文重放返回原结果、不新增快照；换新键重复操作用 409 明确。关账/重开与库存写者共用 `lockInventoryWriter` 全局锁，状态校验 + `SELECT ... FOR UPDATE` 保证并发只成功一次。 | `commands.ts`、`shared/idempotency.ts` |
+| P3D-6 | **权限与审计**：仅 `requireChannel('web')` 的已登录同源会话可关账/重开（当前单用户不开 RBAC）；审计 `accounting-period.close` / `accounting-period.reopen`（`target_kind=accounting-period`、`target_no=YYYY-MM`），记状态、版本、快照版本、行数、重开原因。 | `audit-registry.ts`、`audit/route-target.ts`、`commands.ts` |
+| P3D-7 | **查询**：`GET /accounting-periods`（当前月 + 最近月份 ∪ 已落库期间、待确认数量）、`GET /accounting-periods/current`、`GET /accounting-periods/{period}`（待确认单号 + 全部快照版本摘要）；月份非法 422 `ACCOUNTING_PERIOD_INVALID`，关未来月 422 `ACCOUNTING_PERIOD_FUTURE`；允许关当前月（只要无 pending）。 | `features/accounting-periods/read.ts`、`router.ts`、`openapi.ts` |
+| P3D-8 | **迁移边界**：040 只增 `accounting_periods` / `accounting_period_snapshots` / `accounting_period_snapshot_lines` 三张表，不改既有表；三张表列入 `guardedTables`，有数据拒绝回退（关账/重开是审计证据）。 | 040、`db/migrate.ts` |
+| P3D-9 | **不做**：关账后写入拦截（t2）、Web（t3）、P2-6 导入、P3-0e 异常包/循环盘点、关账通知/导出/打印/审批、RBAC。 | — |
+
+规则：①本条只登记 P3-0d 期间/快照/重开口径；②关账快照与 P3-0b 截止库存同源（`effective_date`），不改默认库存/报表口径；③重开不删除历史快照，重述以新版本表达；④本条为 t1 实现口径，t4 独立验证与 t5 收口补充验证数字/合并信息时**只增不删**；⑤不写样本库、不做 P2-6/P3-0e。
+
+证据（t1）：`docs/P3_0D_SPEC.md`；`npx tsx --test apps/api/tests/accounting-period.test.ts` **3/3 pass**（pending 422 数量+单号、关账快照 v1、同键重放、重复关 409、列表/当前月、非法月/未来月/未登录 401/PDA 403、空月份零行快照、重开三连 422、重开保留版本与快照、库存/流水不变、次月流水不入旧快照、补单再关 v2/v3、审计 5 条）；`npx tsx --test apps/api/tests/accounting-period-migration.test.ts` **1/1 pass**（040 up/down/up、CHECK、快照版本唯一、孤儿行拒绝、有数据拒绝回退）。L3 与 Web E2E 归 t4/t5。
+
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
 2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；跑测时机自 2026-11-30 起由「测试预检 L0/L1/L2/L3（生效）」取代，本条补充「跑时必须带什么证据、如何判定通过」，继续有效。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**

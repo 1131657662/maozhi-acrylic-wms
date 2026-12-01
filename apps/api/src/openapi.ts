@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { stockMovementOperations } from './features/stock/movement-openapi.ts';
 import { stockAsOfOperations } from './features/stock/as-of-openapi.ts';
+import { accountingPeriodOperations } from './features/accounting-periods/openapi.ts';
 import { masterOperations } from './features/master-data/openapi.ts';
 import { shareSchemas, type OpenApiPaths } from './openapi-schemas.ts';
 import { webListOperations } from './features/web-lists/openapi.ts';
@@ -81,6 +82,7 @@ export const operations: Operation[] = [
   ...analysisOperations,
   ...stockMovementOperations,
   ...stockAsOfOperations,
+  ...accountingPeriodOperations,
   ...shipmentOperations,
   ...scanWorkbenchOperations,
   {
@@ -318,6 +320,13 @@ function parameters(operation: Operation): object[] {
             ? exportKindSchema
             : documentKindSchema,
       ),
+    });
+  if (operation.path.includes('{period}'))
+    result.push({
+      in: 'path',
+      name: 'period',
+      required: true,
+      schema: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$', example: '2026-11' },
     });
   if (operation.path.includes('{id}'))
     result.push({ in: 'path', name: 'id', required: true, schema: { type: 'string' } });
