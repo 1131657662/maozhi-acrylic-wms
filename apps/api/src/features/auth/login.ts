@@ -9,8 +9,10 @@ import { hash } from '../../shared/hash.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { auditContext, identifyAuditActor, observeAuditTransaction } from '../audit/context.ts';
 
-interface LoginInput extends Session {
+interface LoginInput {
+  username: string;
   password: string;
+  channel: Session['channel'];
 }
 interface LoginResult extends Session {
   token: string;
@@ -66,11 +68,17 @@ async function issue(db: Database, checked: CheckedLogin, owner: Row): Promise<L
   await audit(
     db,
     { ...actor, username: input.username, channel: input.channel },
-    { action: 'auth.login', targetId: input.username, before: null, after: { channel: input.channel } },
+    {
+      action: 'auth.login',
+      targetId: input.username,
+      before: null,
+      after: { channel: input.channel, role: owner.role },
+    },
   );
   return {
     username: input.username,
     channel: input.channel,
+    role: owner.role === 'operator' ? 'operator' : 'admin',
     token,
     passwordChangeRecommended: bcrypt.truncates(input.password),
   };
@@ -82,7 +90,10 @@ async function complete(db: Database, checked: CheckedLogin): Promise<LoginResul
   if (lock) return lock;
   if (owner.auth_epoch !== checked.snapshot.auth_epoch || owner.password_hash !== checked.snapshot.password_hash)
     return invalid();
-  return checked.valid ? issue(db, checked, owner) : failed(db, owner);
+  if (!checked.valid) return failed(db, owner);
+  // 停用账号只有在密码正确时才返回 403，避免用 401/403 差异探测账号是否存在。
+  if (owner.disabled_at != null) return new AppError('ACCOUNT_DISABLED', text.disabled, 403);
+  return issue(db, checked, owner);
 }
 export async function login(db: Database, input: LoginInput, actor: Actor): Promise<LoginResult> {
   const snapshot = await db.get('SELECT * FROM owner WHERE username=?', [input.username]);

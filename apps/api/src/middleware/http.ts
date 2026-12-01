@@ -2,7 +2,7 @@ import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'exp
 import type { Database } from '../db/mysql.ts';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { PAYLOAD_TOO_LARGE_MESSAGE, sessionSchema } from '@wms/contracts';
+import { PAYLOAD_TOO_LARGE_MESSAGE, ACCOUNT_TEXT, sessionSchema } from '@wms/contracts';
 import { AppError } from '../shared/errors.ts';
 import { authenticate } from '../features/auth/service.ts';
 import type { Actor } from '../shared/audit.ts';
@@ -40,6 +40,15 @@ export function requireAuth(db: Database): RequestHandler {
   return async (req, res, next) => {
     res.locals.session = await authenticate(db, tokenFrom(req));
     identifyAuditActor({ ...sessionSchema.parse(res.locals.session), traceId: String(res.locals.traceId) });
+    next();
+  };
+}
+
+// 基础多用户（041）：角色取自当前会话（每次请求按 owner.role 实时计算，改角色立即生效）。
+export function requireRole(role: 'admin' | 'operator'): RequestHandler {
+  return (_req, res, next) => {
+    if (sessionSchema.parse(res.locals.session).role !== role)
+      throw new AppError('ROLE_NOT_ALLOWED', ACCOUNT_TEXT.roleDenied, 403);
     next();
   };
 }

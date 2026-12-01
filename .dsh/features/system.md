@@ -1,11 +1,11 @@
 # 功能：系统（认证、日志、编号、日期、消息、维护）
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `4bf50e0`（P3-0d 已按授权合并 master，代码 HEAD `c8cf3f8`，origin/master 同步；合并后收尾 `codex/p3-0d-closeout` 仅 docs/.dsh）。
-> 权威规格：`docs/OPS_PAGES_SPEC.md`、`docs/AUDIT_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/CUTOVER_PLAN.md`。
+> 代码事实摘要。最后核对：2026-12-01，分支 `codex/multi-user-basic`（起点 `master@88451d9`）：041 基础多用户（admin/operator 角色 + 账号管理 API）已实现、待评审与合并；master 仍为 merge `4bf50e0`（代码 HEAD `c8cf3f8`）。
+> 权威规格：`docs/MULTI_USER_SPEC.md`（041）、`docs/OPS_PAGES_SPEC.md`、`docs/AUDIT_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/CUTOVER_PLAN.md`。
 
 ## 1. 职责
 
-支撑单用户系统的运行基础：登录与会话、个人中心、操作日志与诊断、单据编号、业务日期与日期更正、消息中心、系统维护（备份/恢复演练/健康/保留）与会计期间（月度关账/重开）。这些能力只服务一个操作者，不引入角色、审批或组织权限。
+支撑系统的运行基础：登录与会话、账号与角色管理（041 起：管理员 admin / 仓管员 operator）、个人中心、操作日志与诊断、单据编号、业务日期与日期更正、消息中心、系统维护（备份/恢复演练/健康/保留）与会计期间（月度关账/重开）。角色只有两种、用于区分管理动作与仓管作业，不做多租户、组织权限、权限点配置或审批。
 
 ## 2. 入口
 
@@ -20,12 +20,16 @@
 | HTTP | `POST /api/v1/me/password` | 验原密码，同事务改密并撤销全部会话 |
 | HTTP | `GET /api/v1/me/sessions`、`DELETE /me/sessions/:id` | 会话列表 / 撤销指定会话 |
 | HTTP | `POST /api/v1/me/logout` | 退出当前网页会话 |
+| HTTP | `GET/POST /api/v1/accounts`、`PATCH /api/v1/accounts/:username`、`POST /api/v1/accounts/:username/{disable,enable,reset-password}` | 管理员账号管理（041）：列表/创建/改角色/停用/启用/重置密码 |
 | Web 页面 | `apps/web/src/pages/user/login.tsx`、`pages/me.tsx` | 登录、个人中心 |
 
 - `AUTH_POLICY`：密码 12–72 字节且含字母数字；失败 5 次锁定 15 分钟；HTTP 登录限流 20 次/15 分钟；会话 8 小时；token 32 字节；bcrypt rounds 12（`contracts/identity.ts`）。
 - Web Cookie：`wms_session`，`httpOnly`、`sameSite=strict`、`secure=req.secure`、`path=/api`、`maxAge=8h`（`auth/router.ts:24-30`）。
 - 渠道：`web`、`pda`、`miniapp`；PDA/小程序返回 token 正文，Web 用 Cookie。
 - 旧长密码登录后提示修改（`passwordChangeRecommended`），不阻断登录。
+- **041 角色**：`owner.role ∈ {admin,operator}`（存量回填 admin）、`owner.disabled_at`（空=启用）。`sessionSchema` 带 `role`，`/auth/me` 与登录响应（含 PDA/小程序）都返回角色；`requireRole('admin')` 守卫账号管理，后续业务写入口由同批 t2 复用。
+- **账号管理规则**：用户名唯一（2–32 位，字母数字开头）；创建默认 operator；不能停用自己（409 `ACCOUNT_SELF_DISABLE`）；不能停用/降级最后一个启用 admin（409 `ACCOUNT_LAST_ADMIN`，事务内按用户名升序锁 owner 全表后判断）；停用与重置密码都删除该账号全部会话（改密另 `auth_epoch+1`）；账号写操作审计 `account.*`，绝不记录密码/哈希/令牌。
+- **停用登录**：密码正确且账号已停用返回 403 `ACCOUNT_DISABLED`；密码错误仍 401（不泄露账号是否存在）；`authenticate` 额外要求 `disabled_at IS NULL`。
 
 ### 2.2 操作日志与诊断
 
@@ -125,7 +129,7 @@
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
-| `owner` / `app_meta` | 单用户身份与库身份 | `identity='maozhi-local-mysql8-v1'`；全局写锁对象 |
+| `owner` / `app_meta` | 账号与库身份 | 041 增 `role`、`disabled_at`；存量账号回填 admin；`identity='maozhi-local-mysql8-v1'`；全局写锁对象 |
 | `sessions` | 登录会话 | token 哈希、渠道、过期时间、撤销 |
 | `operation_log` | 审计事件 | before/after、traceId、操作者、对象 |
 | `operation_attempts`（迁移 015；同时给 `operation_log` 加列） | 失败/未完成尝试 | 请求失败与事务结局未知 |
@@ -144,7 +148,7 @@
 
 ## 5. 关键不变量与易错点
 
-1. 单用户：不引入角色/权限/审批；渠道只用于区分客户端能力。
+1. 基础多用户（041）：只有 admin/operator 两种角色；账号管理仅 admin，业务写入口的角色矩阵由同批 t2 落地；不做多租户、组织权限、权限点配置或审批。渠道只用于区分客户端能力。
 2. 审计不可省略：每个业务命令必须在事务内写 `operation_log`，失败请求也要有尝试记录。
 3. 原始值与追踪号只在登录态审计详情折叠区展示；业务列表与其他详情区不得出现。
 4. 编号创建后不可改；容量用尽明确报错；冲突包含软删记录。
@@ -152,6 +156,7 @@
 6. 消息扫描与维护任务都不能写业务单据；恢复演练不覆盖现库。
 7. 所有审计/消息/维护响应必须 `no-store`，避免共享缓存。
 8. 关账月禁止任何新增/移动该月库存流水的写入，以及建单/改业务日期进入该月（API 守卫 409），Web 只负责展示与触发关账/重开；重开必须原因 + 二次确认，历史关账记录不删除。
+9. 账号管理不写密码/哈希/令牌到审计；停用即撤销全部会话；最后一个启用 admin 不能被停用或降级；停用账号密码正确登录返回 403、密码错误仍 401。
 
 ## 6. 已知缺口 / 待确认
 

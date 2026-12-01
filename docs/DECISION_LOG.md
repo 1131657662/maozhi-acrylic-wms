@@ -841,7 +841,7 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 
 | 日期 | 决定 | 状态 | 落到哪 |
 |---|---|---|---|
-| 2026-11-06 | 单用户系统，保留登录、审计、备份；不做多租户、RBAC、多级审批 | 生效 | AGENTS.md |
+| 2026-11-06 | 单用户系统，保留登录、审计、备份；不做多租户、RBAC、多级审批 | 已废弃（由 2026-12-01「基础多用户 041」取代：只做 admin/operator 双角色与账号管理，仍不做多租户/复杂 RBAC/审批） | AGENTS.md、`MULTI_USER_SPEC.md` |
 | 2026-11-06 | 替代老系统，四端（Web/API/PDA/小程序）全新实现 | 生效 | AGENTS.md、README |
 | 2026-11-06 | 不连生产，只用本地库 | 生效 | AGENTS.md |
 | 2026-11-09 | 入库只录包数与总吨数，不扫码，不用件重推算 | 已废弃（由多货主规格 2026-11-27 取代） | DOMAIN_RULES §1；`MULTI_OWNER_SPEC` §9.3/C1（件重行逐件录，聚合行仍包/吨；仍不扫码、不用统一件重推算） |
@@ -979,7 +979,7 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 | 2026-11-18 | **B8c 用户验收通过并完成收尾**：029应用开发样本库并完成备份、指纹、通知生成/去重/解除/已读角标/受限清理冒烟；B8全部完成，停止，不开始B7c | 生效 | OPS_PAGES_SPEC §9、B8C_ACCEPTANCE.md |
 | 2026-11-16 | **B7c 改为按范式重构**：按 A 现代 SaaS / B 专业 ERP / C 业务表单 / D 系统配置四类页面重做布局，不再只做间距统一 | 四类分工生效；旧名称已废弃，由 2026-11-18「主题与布局命名」取代 | IMPLEMENTATION_PLAN、enterprise-uiux |
 | 2026-11-16 | **开发样本库可写**：审查与修复阶段允许加字段、改数据、重置样本；生产迁移仍须备份与回滚方案 | 生效 | AGENTS.md 开发库条款 |
-| 2026-11-16 | **多用户为未来可能**：现在不建 RBAC，但新代码不得写死单用户假设（操作人、owner、审计按字段取，不硬编码） | 生效 | 全项目 |
+| 2026-11-16 | **多用户为未来可能**：现在不建 RBAC，但新代码不得写死单用户假设（操作人、owner、审计按字段取，不硬编码） | 已废弃（「现在不建 RBAC」由 2026-12-01「基础多用户 041」取代；「不硬编码操作人/owner/审计」继续沿用） | 全项目、`MULTI_USER_SPEC.md` |
 | 2026-11-14 | 小程序、PDA、打印顺延到 B7c 之后；打印按积木集成处理，不自行排版 | 生效 | IMPLEMENTATION_PLAN 主链 |
 | 2026-11-11 | **B8d 小程序补页**：补入库、库存、流水三个只读页 | 生效 | README §7.1 |
 | 2026-11-11 | **B4g Web 清点工作台**：扫码/手输/批量粘贴、实时进度、撤销、带入实发，排在 B4e 之后 | 生效 | README §7.1、OUTBOUND_FACT_SPEC §5.1 |
@@ -1304,3 +1304,23 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 入库同商品多行（生效）：登记不入账，确认在原锁与事务中按行承接余额，新入库流水以原行 ID 核验更正及撤销；出库不变。允许复制行或从列表、详情复制业务字段为新待确认单，停用商品必须替换或删除。上一条压缩决定中“双位置合计”已废弃，由仅吸底栏合计取代。见 PAGE_REDESIGN_SPEC §五与 DOMAIN_RULES §3。
 
 入库明细录入（生效，仅 `/inbound/new`）：商品、供应商及仓库的新建入口收进各自下拉底部，保存回填当前字段；包数与吨数隐藏步进箭头，列宽、精度和单位位置按 PAGE_REDESIGN_SPEC §五。不改变出库及建档规则。
+
+## 基础多用户 041：admin/operator 角色与账号管理（生效，t1 实现口径；批次进行中）
+
+2026-12-01 用户确认团队目标：保留基础多用户，只区分**管理员（admin）**与**仓管员（operator）**；管理员可建/停用/重置仓管员账号；仓管员可建单、扫码/清点、确认入库/发货、盘点，不能撤销/更正/改主数据/关账/账号管理；现有账号回填 admin；不做多租户、复杂 RBAC、审批、找回密码、OAuth。本条取代 `AGENTS.md` 与旧台账「单用户、不建角色权限」的边界，历史行标已废弃并保留。规格见 [MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)；迁移 **041**（040 已用于 P3-0d），分支 `codex/multi-user-basic`（起点 `master@88451d9`）。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| MU-1 | **双角色**：`owner.role ENUM('admin','operator') NOT NULL DEFAULT 'admin'`；存量账号回填 admin；`disabled_at DATETIME(3) NULL`，空=启用。只有两种角色，不做角色表/权限点配置。 | 041、`MULTI_USER_SPEC.md` §2/§3 |
+| MU-2 | **迁移守卫**：up 前拒绝 `owner.role`/`disabled_at` 已存在（半迁移）；down 前拒绝存在 `role<>'admin'` 或已停用账号，其余允许只删两列、不删账号行。 | `db/owner-role-migration.ts`、`db/migrate.ts` |
+| MU-3 | **角色随会话**：`sessionSchema` 增加 `role`；`/auth/me`、登录响应、`requireAuth` 注入的会话都带角色。Web 登录响应补 `role`；PDA/小程序登录响应同构含 `role`（端侧本批不展示）。 | `contracts/identity.ts`、`contracts/index.ts`、`auth/router.ts` |
+| MU-4 | **账号管理 API（admin-only）**：`GET/POST /accounts`、`PATCH /accounts/:username`、`POST /accounts/:username/{disable,enable,reset-password}`；创建默认 `operator`；列表含用户名/显示名/角色/停用时间/最近登录。统一 `requireRole('admin')`（t2 复用到业务守卫）。 | `features/auth/admin-account*.ts`、`middleware/http.ts` |
+| MU-5 | **最后 admin 守卫**：停用或降级「最后一个启用的 admin」→ 409 `ACCOUNT_LAST_ADMIN`；不能停用自己 → 409 `ACCOUNT_SELF_DISABLE`。命名/密码规则、用户名唯一、重复停用/启用/角色未变化都用明确错误码，422/409 区分。 | 同上 |
+| MU-6 | **并发安全**：账号写命令在同一事务内按 `username` 升序 `SELECT ... FROM owner ... FOR UPDATE` 锁全部账号行后再计算剩余启用 admin，避免两个管理员并发停用/降级架空最后 admin；创建靠主键唯一兜底并发重名。 | `features/auth/admin-account-commands.ts` |
+| MU-7 | **停用/重置即撤销会话**：停用删除该账号全部 `sessions`；重置密码改哈希 + `auth_epoch+1` + 删除全部会话；`authenticate` 额外要求 `disabled_at IS NULL`。 | `auth/session.ts`、命令 |
+| MU-8 | **登录口径**：密码正确且账号停用才 403 `ACCOUNT_DISABLED`；密码错误仍 401，避免探测账号存在；现有账号登录与权限不变。 | `auth/login.ts` |
+| MU-9 | **审计**：`account.read/create/disable/enable/password-reset/role`（kind=`account`，target=username），before/after 只含用户名、角色、启用状态、会话撤销标记，**绝不写密码/哈希/令牌**；失败尝试按 `/accounts` 路由规则记录。 | `audit-registry.ts`、`audit/route-target.ts`、`audit/changes.ts`、命令 |
+| MU-10 | **能力矩阵**：仓管员保留建单/扫码/清点/确认入库发货/盘点与全部查询；禁止撤销/作废/短关、数量更正、更正业务日期、主数据/批次/字段配置、关账重开、目录发布/放弃、备份恢复、账号管理。守卫由 t2 按 `requireRole('admin')` 逐路由落地，不做数据范围权限。 | `MULTI_USER_SPEC.md` §2、t2 |
+| MU-11 | **不做**：多租户/数据隔离、组织架构、自定义角色、权限点配置、审批流、找回密码/邮箱验证、OAuth/SSO、账号删除、按仓/货主的数据权限。 | — |
+
+规则：①本条只登记基础多用户口径与 t1 实现，不改库存/单据/扫码/盘点业务链路；②角色中文只允许「管理员」「仓管员」，界面与文案不得直接显示 `admin/operator`；③`货主` 仍是业务维度，不是登录/隔离主体；④后续调整角色集合或权限口径须另开分支并重新登记；⑤t1 不写开发样本库、不合并 master。

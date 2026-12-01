@@ -1,0 +1,121 @@
+# 基础多用户 041：角色 + 账号管理（规格）
+
+> 状态：**进行中**。分支 `codex/multi-user-basic`（起点 `master@88451d9`），迁移号 **041**（040 已用于 P3-0d）。
+> 本批分四段：t1 角色列/账号管理 API/登录角色（本文 §3–§7 由 t1 落地）；t2 业务写入的角色守卫（§2 目标矩阵）；t3 Web 账号管理与角色可见性；t5 收口（验收/台账/L3/`.dsh`）。
+> 产品口径来自 2026-12-01 用户确认的团队目标：保留基础多用户，只区分**管理员（admin）**与**仓管员（operator）**，不做多租户、复杂 RBAC、组织权限、审批流。
+
+## 1. 本批理解
+
+- **要做的**：给 `owner` 加角色与停用状态；存量账号回填 `admin`（现有账号行为不变）；管理员可列出/创建/停用/启用/重置密码/调整角色；仓管员账号默认 `operator`；登录与鉴权返回角色；停用账号不能登录且旧会话立即失效；账号写操作落审计。
+- **必须守住的不变量**：① 最后一个**启用**的 admin 不能被停用或降级；② 不能停用当前登录账号；③ 密码与哈希绝不出现在审计、列表、日志；④ 停用/重置密码即撤销该账号**全部**会话（Web/PDA/小程序）；⑤ 现有账号（`owner`）迁移后仍是 admin、登录方式与权限不变；⑥ 不引入多租户/数据隔离，`货主` 仍只是业务维度。
+- **明确不做**：复杂 RBAC/权限矩阵配置、多租户、组织架构、多级审批、找回密码/邮箱验证、OAuth/SSO、账号删除、操作人切换、按仓/按货主的数据权限；PDA/小程序页面不展示角色，也不新增账号管理入口（只读取登录响应中的 `role`）。
+- **预计提交**：t1 = 规格/台账 + 迁移/契约/API/测试；t2/t3/t5 各自独立提交。
+
+## 2. 角色模型与能力矩阵
+
+| 能力 | admin（管理员） | operator（仓管员） | 落地 |
+|---|---|---|---|
+| 查询/导出（库存、单据、报表、审计只读） | 允许 | 允许 | 既有，t1 不改 |
+| 建单（入库登记、出库计划）、改计划 | 允许 | 允许 | t2 守卫 |
+| 扫码/清点、PDA/小程序作业回传 | 允许 | 允许 | t2 守卫 |
+| 确认入库、确认出库/发货、完成发货 | 允许 | 允许 | t2 守卫 |
+| 盘点（建单、录入、提交/入账） | 允许 | 允许 | t2 守卫 |
+| 撤销/作废/短关、数量更正、更正业务日期 | 允许 | **禁止** | t2 守卫 |
+| 主数据建/改/停用、批次、自定义字段配置 | 允许 | **禁止** | t2 守卫 |
+| 关账/重开、条码目录发布/放弃、备份/恢复、通知清理 | 允许 | **禁止** | t2 守卫 |
+| 账号管理（列表/创建/停用/启用/重置密码/改角色） | 允许 | **禁止** | **t1 落地** |
+
+- 角色只有两个值：`admin`、`operator`；没有第三种、也没有自定义角色。
+- t2 统一按 `requireRole('admin')` 守卫上表「禁止」的行；本批不做按动作细分的权限表，也不做「仓管员只能看自己单据」之类的数据范围。
+
+## 3. 迁移 041（t1）
+
+`apps/api/migrations/041_owner_roles.up.sql`：
+
+```sql
+ALTER TABLE owner
+  ADD COLUMN role ENUM('admin','operator') NOT NULL DEFAULT 'admin' AFTER username,
+  ADD COLUMN disabled_at DATETIME(3) NULL AFTER locked_until;
+UPDATE owner SET role='admin';
+```
+
+- `display_name` 已在 028 存在，不重复添加。
+- 存量账号回填 `admin`：`NOT NULL DEFAULT 'admin'` 已把既有行填为 admin，随后再显式 `UPDATE owner SET role='admin'` 固化（含迁移运行器下可读性）。
+- `disabled_at IS NULL` = 启用；非空 = 停用。停用不删除账号、不改密码、不删除审计。
+- **up 守卫**（`guardOwnerRolesUp`）：`owner.role` 或 `owner.disabled_at` 已存在时拒绝迁移（防止手工半迁移后重复执行），错误文案「拒绝迁移 041：owner 角色列已存在，请检查迁移状态」。
+- **down 守卫**（`guardOwnerRolesDown`）：存在 `role<>'admin'` 或 `disabled_at IS NOT NULL` 的账号时拒绝回退（会丢失角色/停用证据）；空账号或全 admin 且启用时允许 down，只删两列，不删账号行。
+- **up/down 均先校验再动 DDL**：up 在 `migrateUp` 的 preflight 阶段执行，down 在 `migrateDown` 执行任何 DDL 前运行。
+
+## 4. 契约（t1）
+
+- `sessionSchema` 增加 `role: 'admin' | 'operator'`：`GET /auth/me`、登录响应、`requireAuth` 注入的 `res.locals.session` 都带角色。
+- 新增账号契约（`packages/contracts/src/identity.ts`）：
+  - `accountRoleSchema`、`accountRoleLabels = { admin: '管理员', operator: '仓管员' }`
+  - `managedAccountSchema`：`username`、`displayName`、`role`、`disabledAt`、`lastLoginAt`
+  - `accountCreateSchema`：`username`（1–32 字，服务层再校验字符规则）、`displayName?`（≤80）、`password`、`role`（默认 `operator`）
+  - `accountRoleInputSchema`：`{ role }`
+  - `accountPasswordResetSchema`：`{ password }`
+- 文案集中在 `ACCOUNT_TEXT`（账号/角色/停用/重置密码的错误提示），页面不得自造中文。
+
+## 5. API（t1，全部 `requireAuth + requireChannel('web') + requireRole('admin')`）
+
+| 方法 | 路径 | 请求 | 响应 | 说明 |
+|---|---|---|---|---|
+| GET | `/api/v1/accounts` | — | `managedAccount[]` | 按用户名排序；`lastLoginAt` 取最近一次 `auth.login` 审计时间 |
+| POST | `/api/v1/accounts` | `accountCreateSchema` | `managedAccount` | 默认 `operator`；用户名唯一；密码走统一规则 |
+| PATCH | `/api/v1/accounts/:username` | `accountRoleInputSchema` | `managedAccount` | 改角色；降级最后一个启用 admin → 409 |
+| POST | `/api/v1/accounts/:username/disable` | — | `managedAccount` | 停用即删除该账号全部会话 |
+| POST | `/api/v1/accounts/:username/enable` | — | `managedAccount` | 启用后需重新登录 |
+| POST | `/api/v1/accounts/:username/reset-password` | `accountPasswordResetSchema` | `managedAccount` | 改哈希 + `auth_epoch+1` + 删除全部会话，强制重新登录 |
+
+错误码（`AppError.code`，均为中文 `message`）：
+
+| 场景 | HTTP | code |
+|---|---|---|
+| 非 admin 调用账号管理 | 403 | `ROLE_NOT_ALLOWED` |
+| 目标账号不存在 | 404 | `ACCOUNT_NOT_FOUND` |
+| 用户名已存在 | 409 | `ACCOUNT_EXISTS` |
+| 用户名格式不合法 | 422 | `USERNAME_RULE` |
+| 密码规则不满足（12–72 字节且含字母数字） | 422 | `PASSWORD_RULE` |
+| 停用自己 | 409 | `ACCOUNT_SELF_DISABLE` |
+| 停用/降级最后一个启用 admin | 409 | `ACCOUNT_LAST_ADMIN` |
+| 重复停用 / 重复启用 / 角色未变化 | 409 | `ACCOUNT_ALREADY_DISABLED` / `ACCOUNT_ALREADY_ENABLED` / `ACCOUNT_ROLE_UNCHANGED` |
+| 停用账号登录（密码正确） | 403 | `ACCOUNT_DISABLED` |
+
+## 6. 登录与鉴权（t1）
+
+- `authenticate`：会话查询同时要求 `owner.disabled_at IS NULL` 与 `o.auth_epoch=s.epoch`；停用账号的残留令牌按 401 处理。
+- 登录：先校验密码；**密码正确**且账号已停用才返回 403 `ACCOUNT_DISABLED`；密码错误仍返回 401，避免通过 403/401 差异探测账号是否存在。
+- 登录成功写会话时 `role` 由 `owner.role` 给出；`/auth/me` 返回 `{ username, channel, role }`。
+- Web 登录响应补 `role`；PDA/小程序登录响应沿用同一 `LoginResult`（含 `role`，`token` 仍在），端侧可读取但本批不展示。
+- 现有账号迁移后 `role=admin`，登录、现有页面与接口权限不变。
+
+## 7. 审计（t1）
+
+| action | label | 危险 | 记录字段 |
+|---|---|---|---|
+| `account.read` | 查看账号列表 | 否 | — |
+| `account.create` | 新增账号 | 否 | `username`、`role`、`disabled` |
+| `account.disable` | 停用账号 | 是 | `username`、`role`、`disabled`、`sessionsRevoked` |
+| `account.enable` | 启用账号 | 是 | `username`、`role`、`disabled` |
+| `account.password-reset` | 重置账号密码 | 是 | `username`、`sessionsRevoked` |
+| `account.role` | 调整账号角色 | 是 | `username`、`role` |
+
+- `target_kind='account'`、`target_id=username`、`target_no=username`；`operator_log` 中不得出现密码、密码哈希、令牌。
+- 写入命令（创建/停用/启用/重置/改角色）在**同一事务**内落审计；失败尝试按既有 `operation_attempts` 记录（`route-target` 新增 `/accounts` 规则）。
+- 账号变更与审计的并发安全：命令事务内先按 `username` 升序 `SELECT ... FROM owner ... FOR UPDATE` 锁住全部账号行，再计算「剩余启用 admin」，避免两个管理员并发停用/降级把最后 admin 架空。
+
+## 8. 测试（t1）
+
+- 迁移：041 up 回填 admin、ENUM 拒绝非法角色、up 守卫（列已存在拒绝）、down 有 operator/停用数据拒绝、空库 down/up 结构一致。
+- 账号管理：创建（默认 operator / 显式 admin / 重复用户名 / 用户名规则 / 密码规则）、列表含角色与最近登录、停用/启用/重置密码/改角色各 200 与重复操作 409。
+- 守卫：非 admin 调用 403；停用自己 409；停用/降级最后一个启用 admin 409；两个 admin 时互相停用只剩一个后禁止再降级。
+- 会话失效：停用后旧 Web 令牌 401、PDA/小程序令牌 401；重置密码后旧令牌 401；重新登录可用。
+- 登录：停用账号密码正确 403、密码错误 401；现有 `owner` 登录 200 且 `role=admin`；PDA/小程序登录响应与 `/auth/me` 的 `role` 可读。
+- 审计：六类 `account.*` 记录齐全、actor 正确、before/after 不含密码与哈希。
+
+## 9. 边界与后续
+
+- 本批 **不改** 库存/单据/扫码/盘点链路，权限守卫统一由 t2 补；t1 只保证账号管理接口本身是 admin-only。
+- 迁移应用到开发样本库、预览库与 PDA/小程序端侧改动不在 t1；不写 `maozhi_dev_sample`。
+- 角色中文名只允许「管理员」「仓管员」，界面零 `admin/operator` 原值。
