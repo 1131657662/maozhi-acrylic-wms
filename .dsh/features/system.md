@@ -1,6 +1,6 @@
 # 功能：系统（认证、日志、编号、日期、消息、维护）
 
-> 代码事实摘要。最后核对：2026-12-01，分支 `codex/inventory-period-close`，代码 HEAD `5873c2a`（P3-0d 已收口待合并；未合并 master）。
+> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `4bf50e0`（P3-0d 已按授权合并 master，代码 HEAD `c8cf3f8`，origin/master 同步；合并后收尾 `codex/p3-0d-closeout` 仅 docs/.dsh）。
 > 权威规格：`docs/OPS_PAGES_SPEC.md`、`docs/AUDIT_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/CUTOVER_PLAN.md`。
 
 ## 1. 职责

@@ -76,7 +76,7 @@
 
 证据：`docs/P3_0C_ACCEPTANCE.md`（L2/L3、t3 findings 处理、E2E 截图路径）；提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）→ `3b657db`（t4 收口文档）；已按授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。
 
-## P3-0d 月度硬关账/重述：会计期间、关账快照、重开与关账后守卫（生效，t1–t6 已实现；t4 评审 pass、t5 收口；**未合并 master**）
+## P3-0d 月度硬关账/重述：会计期间、关账快照、重开与关账后守卫（生效，实现口径；**已按用户授权合并 master：merge `4bf50e0`，代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步**）
 
 2026-12-01，P3-0d 在分支 `codex/inventory-period-close`（起点 `master@c1d5a6e`）开工：迁移 **040** 建会计期间与关账快照，关账前按**有效业务日**拦截该月待确认入库/出库（有 pending 返回 422 数量与单号并拒绝），成功后写 `closed`、按仓/货主/商品冻结包吨快照并写审计；重开要求**显式原因 + 二次确认**，写 `open`、保留历史快照与版本；再次关账 `version+1` 生成新版本作为重述证据。当前单用户，仅 Web 同源会话可操作，不建 RBAC。**t1 当时范围不含写入拦截（t2）、Web（t3）；两者随后由 t2/t3 补齐，建单守卫由 t6 补齐（见下方 P3D-10…17），本条历史范围保留。** 不写样本库。规格见 [P3_0D_SPEC.md](P3_0D_SPEC.md)，验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)。
 
@@ -125,7 +125,7 @@
 | P3D-18 | **测试与防御纵深**：t6 后 API 无法再建出关账月 pending 单，t2 的确认/发货 409 场景改为在测试中直写模拟「040 前存量数据」，断言不变；该守卫保留为升级/直接改库场景的最后一道闸。收口不改产品代码（仅文档/.dsh），避免产生新 SHA 后重跑 L3。 | `apps/api/tests/accounting-period-guard.test.ts`、`accounting-period-create-guard.test.ts` |
 | P3D-19 | **P2-6 迁移号顺延**：039 已被 P3-0a/b 占用、040 已被 P3-0d 占用，P2-6 迁移号由「040/041」改为 **041**（下一号），批次表同步。 | `IMPLEMENTATION_PLAN` 批次表 |
 
-收口结论：t4 独立验证 **verdict=pass**（HEAD `5873c2a`）；定向 API **16/16**；完整 L3（t4 在 `5873c2a` 执行一次）：`npm run test` **816/816 pass**、完整 E2E 主套件 **397/397（44.9m）** + 目录套件 **20/20（4.5m）**，flaky 0、两套件 exit 0；t5 仅改文档/.dsh，**不重跑同 SHA 的常规 L3**（纪律：同 SHA 同条件只允许一次），L0/构建见验收。t4 findings：AF-P3-0D-1 已修（本文档与规格口径）、AF-P3-0D-2/3/4 登记 `AUDIT_FINDINGS` 计划内（文案批 / Web 批）。**未合并 master**，合并需用户明确批准。验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)。
+收口结论：t4 独立验证 **verdict=pass**（HEAD `5873c2a`）；定向 API **16/16**；完整 L3（t4 在 `5873c2a` 执行一次）：`npm run test` **816/816 pass**、完整 E2E 主套件 **397/397（44.9m）** + 目录套件 **20/20（4.5m）**，flaky 0、两套件 exit 0；t5 仅改文档/.dsh，**不重跑同 SHA 的常规 L3**（纪律：同 SHA 同条件只允许一次），L0/构建见验收。t4 findings：AF-P3-0D-1 已修（本文档与规格口径）、AF-P3-0D-2/3/4 登记 `AUDIT_FINDINGS` 计划内（文案批 / Web 批）。**已按用户授权以 `--no-ff` 合并 master：merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步 `4bf50e0`；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh），不再合并 master。预览库：预览克隆 `maozhi_preview_ee33f6c8441a55c0` 已应用 040（备份 `.local/preview-before-040.sql`，本收尾批只读核对）；开发样本库 `maozhi_dev_sample` 仍停 031、升级需单独立项。** 验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)。
 
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
