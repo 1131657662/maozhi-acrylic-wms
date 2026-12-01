@@ -150,7 +150,12 @@
       "tests/e2e/web-list-states.spec.ts",
       "tests/e2e/web-lists.spec.ts"
     ],
-    "apps/web/src/features/maintenance/": ["tests/e2e/maintenance-restore.spec.ts", "tests/e2e/maintenance.spec.ts"],
+    "apps/web/src/features/accounting-periods/": ["tests/e2e/period-close.spec.ts"],
+    "apps/web/src/features/maintenance/": [
+      "tests/e2e/maintenance-restore.spec.ts",
+      "tests/e2e/maintenance.spec.ts",
+      "tests/e2e/period-close.spec.ts"
+    ],
     "apps/web/src/features/messages/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
     "apps/web/src/features/scan-workbench/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
     "apps/web/src/features/web-exports/": ["tests/e2e/custom-field-search.spec.ts", "tests/e2e/web-exports.spec.ts"],
@@ -252,6 +257,7 @@
       "tests/e2e/document-lifecycle.spec.ts",
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
+      "tests/e2e/period-close.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stocktake-discovery.spec.ts",
       "tests/e2e/stocktake.spec.ts"

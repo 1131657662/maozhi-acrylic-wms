@@ -5,7 +5,7 @@
 
 ## 1. 职责
 
-支撑单用户系统的运行基础：登录与会话、个人中心、操作日志与诊断、单据编号、业务日期与日期更正、消息中心、系统维护（备份/恢复演练/健康/保留）。这些能力只服务一个操作者，不引入角色、审批或组织权限。
+支撑单用户系统的运行基础：登录与会话、个人中心、操作日志与诊断、单据编号、业务日期与日期更正、消息中心、系统维护（备份/恢复演练/健康/保留）与会计期间（月度关账/重开）。这些能力只服务一个操作者，不引入角色、审批或组织权限。
 
 ## 2. 入口
 
@@ -104,6 +104,23 @@
 - 保留：`MAINTENANCE.dailyDays=30` 天内全部 + 近 `monthlyMonths=12` 个上海自然月各最新产物（`contracts/maintenance.ts`、`retention-policy.ts`）。
 - 调度：`scheduleEnabled()` 默认非 test 环境启用；`MAINTENANCE_SCHEDULER_ENABLED` 可覆盖；调度器同时触发通知扫描（`server.ts:68-73`）。`scripts/e2e-api.ts` 同样注入扫描回调，并用仅监听 `127.0.0.1:4314` 的测试开关 `startNotifications(intervalMs)` / `stopNotifications()` 按可配置间隔启动/停止通知轮次；生产间隔仍为 60 秒。
 
+### 2.7 会计期间（P3-0d 月度关账/重开）
+
+| 类型 | 位置 | 说明 |
+|---|---|---|
+| HTTP | `GET /api/v1/accounting-periods?limit=24` | 当前月 + 最近月份 ∪ 已落库期间，含状态、关账版本、待确认入/出库数量 |
+| HTTP | `GET /api/v1/accounting-periods/current`、`/:period` | 当前月 / 单月详情：待确认单号、全部关账记录（版本、合计、按仓汇总） |
+| HTTP | `POST /api/v1/accounting-periods/:period/close` | 关账；需 `Idempotency-Key`；有待确认单据 422、已关账 409 |
+| HTTP | `POST /api/v1/accounting-periods/:period/reopen` | 重开；body `{reason(2–500 字), confirm:true}`；需 `Idempotency-Key` |
+| Web | `apps/web/src/pages/maintenance.tsx` → `features/maintenance/page.tsx` 第三个页签「会计期间」 | 不新增侧栏与路由；默认页签仍是「备份」 |
+| 代码 | `features/accounting-periods/*` | 月份列表、期间详情、关账/重开弹窗、查询与命令 hook |
+| API 代码 | `apps/api/src/features/accounting-periods/*` | 期间读取、pending 统计、关账快照、重开命令、写入守卫 |
+
+- 关账后禁止新增/移动该月库存流水：所有写入入口经 `accounting-periods/guard.ts` 在事务内锁期间行校验，已关账 409 `PERIOD_CLOSED`（t2）。
+- 关账快照按 `stock_journal.effective_date <= 期间末日` 聚合仓/货主/商品包吨，只增不改；重开保留 version 与历史记录，再关账 version+1。
+- Web 只展示与触发，不自行判定可关账；有待确认单据时关账弹窗只给拦截说明与单号表，确认按钮禁用且不发请求。
+- 界面用语遵循 `UX_STANDARDS` §11.6：状态用契约 `accountingPeriodStatusLabels`（开启/已关账），关账产物在界面称「关账记录」「关账版本」，不展示内部 ID。
+
 ## 3. 数据流与表
 
 | 表 | 用途 | 关键点 |
@@ -116,6 +133,7 @@
 | `document_date_corrections` | 日期更正 | 引用原单，不改原值；P3-0a 起同事务移动该单 confirm 流水的 `effective_date`（只改派生归属日） |
 | `notifications` / `notification_scan_state` | 消息与扫描状态 | 活动/已读/已解除/过期 |
 | `maintenance_jobs` / `backup_artifacts` / `scheduler_runs` / `restore_verifications` | 维护 | 任务、产物、调度、恢复核验 |
+| `accounting_periods` / `accounting_period_snapshots` / `accounting_period_snapshot_lines` | 会计期间（040） | `period=YYYY-MM` 唯一、`status ∈ {open,closed}`、`version`=成功关账次数；快照头/行只增不改，重开不删历史 |
 | `schema_migrations` | 迁移状态 | 启动断言依据 |
 
 ## 4. 依赖
@@ -133,6 +151,7 @@
 5. 已入账日期只能走日期更正，不能直接改。
 6. 消息扫描与维护任务都不能写业务单据；恢复演练不覆盖现库。
 7. 所有审计/消息/维护响应必须 `no-store`，避免共享缓存。
+8. 关账月禁止任何新增/移动该月库存流水的写入（API 守卫 409），Web 只负责展示与触发关账/重开；重开必须原因 + 二次确认，历史关账记录不删除。
 
 ## 6. 已知缺口 / 待确认
 

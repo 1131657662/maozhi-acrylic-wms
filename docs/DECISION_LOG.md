@@ -107,6 +107,16 @@
 
 证据（t2）：`npx tsx --test apps/api/tests/accounting-period-guard.test.ts` **9/9 pass**（确认/发货 409 + 库存指纹不变；撤销默认/显式关账月 409、显式开账月 200 且关账快照不变；数量更正同上；日期更正移出/月内/移入 409 零写入、重开后移动且再关快照 lineCount=0；调整/盘点 409 零写入、重开后允许；未入账改业务日期 409；三组并发关账 vs 确认/撤销/日期更正均保持一致：快照不漏已提交流水、旧流水要么先移出要么被 409）。规格见 `docs/P3_0D_SPEC.md` §5。
 
+### P3-0d t3 追加：Web 会计期间页签（生效，实现口径）
+
+| # | 决定（生效，t3 实现口径） | 落点 |
+|---|---|---|
+| P3D-14 | **入口为系统维护页签**：`/maintenance` 增加「会计期间」页签，不新增侧栏项、不新增路由；备份/健康页签默认行为不变（默认仍为「备份」）。月份列表 = `GET /accounting-periods?limit=24`，行内提供查看/关账/重开；详情展开在页签内（状态、待确认单号、关账记录按仓汇总）。 | `apps/web/src/features/accounting-periods/`、`features/maintenance/page.tsx` |
+| P3D-15 | **界面用语**：状态用契约 `accountingPeriodStatusLabels`（开启/已关账）；关账产物在界面称「关账记录」「关账版本」，不使用 `UX_STANDARDS` §11.6 禁用词（含「快照」）；不展示内部 ID。关账/重开均二次确认：关账弹窗给出本次版本并说明影响，有待确认单据时改为拦截说明 + 单号表且确认禁用（不发请求）；重开必填原因（2–500 字）+ 勾选确认，未满足时确认禁用。 | 同左 |
+| P3D-16 | **请求与失败口径**：关账/重开带 `Idempotency-Key`（同期间同动作会话内复用，成功后清除），请求期间按钮锁定，双击只发一次；409 分别显示「该期间已关账，无需重复关账」「该期间处于开启状态，没有可重开的关账记录」，422 显示服务端中文原因；成功/失败后失效期间列表与详情查询，选中期间保持。 | 同左 + `queries.ts`、`hooks/*` |
+
+证据（t3）：`docs/P3_0D_SPEC.md` §8；提交见同批 t3 提交；`npm run build` **通过**（严格类型 + Web 构建）；`npm run check:preflight` **通过**（文案禁用词 0、设计 token 新增 0、裸 DOM title 0）；`npx playwright test tests/e2e/period-close.spec.ts` **4/4 passed**（首轮 3/4：antd 两字按钮自动插入空格的定位错误，修正 spec 后 4/4，见 `E2E_FLAKE_LEDGER` FL-12 备注）；受影响三 spec `maintenance-restore + maintenance + period-close` **13/13 passed**，在清理 4313/5176 残留 E2E 进程后连跑两次均通过（首两次因残留服务叠跑失败 ×2，登记 FL-12，环境项）；截图 `.local/evidence/p3-0d-period-close-{1440,1280}.png`（不进 Git）。
+
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 
 2026-11-30，E2E P0 止血批（分支 `codex/e2e-p0-hold`，起点 `master@9ad3385`，代码 HEAD `e939734`；前置 `dc04d72` 仅新增审计文档）按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量；验收见 [E2E_P0_ACCEPTANCE.md](E2E_P0_ACCEPTANCE.md)，t6 独立复核 **pass**、单测 731/731。本条登记执行口径与**新增合并门槛**；跑测时机自 2026-11-30 起由「测试预检 L0/L1/L2/L3（生效）」取代，本条补充「跑时必须带什么证据、如何判定通过」，继续有效。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master：merge `5c9c638`（代码 HEAD `e939734`、收尾 `1f35f89`）；origin/master 同步 `5c9c638`；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）。**
