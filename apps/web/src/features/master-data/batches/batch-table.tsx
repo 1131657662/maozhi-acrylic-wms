@@ -10,6 +10,7 @@ import { Card, SectionTitle, Toolbar } from '../../../components/ui';
 import { formatTime } from '../../../lib/format-time';
 import { spacing } from '../../../theme/design-tokens';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from '../copy';
+import { useIsAdmin } from '../../auth/role-gate';
 import { useMasterItem } from '../use-master-item';
 import { batchCopy } from './copy';
 import { BatchEditor } from './batch-editor';
@@ -35,6 +36,7 @@ const STATUS_OPTIONS = [
  * 只维护批次主数据；等级列只是建议占位（「—」），不写单据行（P3-3）。
  */
 export function BatchTable({ productId, onClearProduct }: { productId?: string; onClearProduct: () => void }) {
+  const admin = useIsAdmin();
   const [query, setQuery] = useState<BatchQuery>({
     page: 1,
     pageSize: MASTER_PAGE_SIZE,
@@ -86,6 +88,7 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
     { title: t.updatedAt, width: 170, render: (_, row) => formatTime(row.updatedAt) },
     {
       title: '操作',
+      key: 'actions',
       valueType: 'option',
       width: 150,
       render: (_, row) => (
@@ -182,7 +185,7 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
       {update.error && <RequestError error={update.error} />}
       <ProTable<BatchItem>
         rowKey="id"
-        columns={columns}
+        columns={admin ? columns : columns.filter((column) => column.key !== 'actions')}
         dataSource={error ? [] : data?.items}
         loading={isLoading}
         search={false}
@@ -199,11 +202,13 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
         }}
         toolbar={{
           title: <SectionTitle title={batchCopy.batchView} />,
-          actions: [
-            <Button key="new" type="primary" onClick={() => setCreating(true)}>
-              {batchCopy.newBatch}
-            </Button>,
-          ],
+          actions: admin
+            ? [
+                <Button key="new" type="primary" onClick={() => setCreating(true)}>
+                  {batchCopy.newBatch}
+                </Button>,
+              ]
+            : [],
         }}
         locale={{ emptyText: batchCopy.empty }}
       />

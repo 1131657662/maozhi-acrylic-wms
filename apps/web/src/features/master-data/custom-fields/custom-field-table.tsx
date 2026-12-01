@@ -17,6 +17,7 @@ import { Card, SectionTitle, Toolbar } from '../../../components/ui';
 import { formatTime } from '../../../lib/format-time';
 import { spacing } from '../../../theme/design-tokens';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from '../copy';
+import { useIsAdmin } from '../../auth/role-gate';
 import { customFieldCopy as copy } from './copy';
 import { CustomFieldEditor } from './custom-field-editor';
 import { useCustomFieldExport } from './use-custom-field-export';
@@ -42,6 +43,7 @@ const DATA_TYPE_OPTIONS = customFieldDataTypes.map((value) => ({
  * 只保存定义；字段值落库、动态表单、搜索索引与回填属 P2-4/P2-5。
  */
 export function CustomFieldTable() {
+  const admin = useIsAdmin();
   const [query, setQuery] = useState<CustomFieldQuery>({
     page: 1,
     pageSize: MASTER_PAGE_SIZE,
@@ -82,6 +84,7 @@ export function CustomFieldTable() {
     { title: copy.updatedAt, width: 160, render: (_, row) => formatTime(row.updatedAt) },
     {
       title: copy.actions,
+      key: 'actions',
       valueType: 'option',
       width: 130,
       render: (_, row) => (
@@ -157,7 +160,7 @@ export function CustomFieldTable() {
       {exportList.error && <RequestError error={exportList.error} />}
       <ProTable<CustomFieldItem>
         rowKey="id"
-        columns={columns}
+        columns={admin ? columns : columns.filter((column) => column.key !== 'actions')}
         dataSource={error ? [] : data?.items}
         loading={isLoading}
         search={false}
@@ -178,9 +181,13 @@ export function CustomFieldTable() {
             <Button key="export" onClick={() => exportList.mutate(query)} loading={exportList.isPending}>
               {copy.exportFields}
             </Button>,
-            <Button key="new" type="primary" onClick={() => setCreating(true)}>
-              {copy.newField}
-            </Button>,
+            ...(admin
+              ? [
+                  <Button key="new" type="primary" onClick={() => setCreating(true)}>
+                    {copy.newField}
+                  </Button>,
+                ]
+              : []),
           ],
         }}
         locale={{ emptyText: copy.empty }}

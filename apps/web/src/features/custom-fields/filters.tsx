@@ -4,6 +4,7 @@ import { FilterOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { CUSTOM_FIELD_FILTER_PREFIX, type CustomFieldObjectType, type CustomFieldSearchField } from '@wms/contracts';
 import { useCustomFieldIndexStatus, useRetryCustomFieldBackfill } from './queries';
+import { useIsAdmin } from '../auth/role-gate';
 import { customFieldCopy } from './copy';
 import './custom-fields.css';
 
@@ -83,7 +84,9 @@ function indexStatusText(field: CustomFieldSearchField): string {
 
 function IndexStatus({ field }: { field: CustomFieldSearchField }) {
   const retry = useRetryCustomFieldBackfill();
-  const canRetry = field.indexState === 'failed' || field.indexState === 'pending';
+  // 重跑索引回填是基础资料写入口，仅管理员可做；仓管员只看进度。
+  const admin = useIsAdmin();
+  const canRetry = admin && (field.indexState === 'failed' || field.indexState === 'pending');
   return (
     <Space size={4} wrap>
       <Typography.Text type={field.indexState === 'failed' ? 'danger' : 'secondary'}>

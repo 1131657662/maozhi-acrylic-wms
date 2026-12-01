@@ -4,6 +4,7 @@ import { plannedWeightGramsSchema } from './outbound-plan.ts';
 import { correctionSummarySchema } from './corrections.ts';
 import { scanSourceSchema, scanAttributionSchema } from './scan-workbench.ts';
 import { customFieldsValueSchema } from './custom-fields.ts';
+import { accountRoleSchema } from './identity.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
 export * from './outbound-shipments.ts';
@@ -161,7 +162,12 @@ export const stockSchema = z.array(
     weightGrams: z.number().int(),
   }),
 );
-export const sessionSchema = z.object({ username: z.string(), channel: channelSchema });
+export const sessionSchema = z.object({
+  username: z.string(),
+  channel: channelSchema,
+  // 基础多用户（041）：登录态始终带角色，端侧与 Web 都按此判断可见性。
+  role: accountRoleSchema,
+});
 export const loginResultSchema = sessionSchema.extend({
   token: z.string().optional(),
   passwordChangeRecommended: z.boolean().optional(),

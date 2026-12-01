@@ -14,6 +14,12 @@
 | GET | /api/v1/me/sessions | web | 本人的有效登录会话 |
 | DELETE | /api/v1/me/sessions/{id} | web | 撤销本人指定会话；当前会话撤销等同退出 |
 | POST | /api/v1/me/logout | web | 退出当前网页会话 |
+| GET | /api/v1/accounts | web | 账号列表（仅管理员）：用户名、显示名、角色、停用时间、最近登录 |
+| POST | /api/v1/accounts | web | 创建账号（仅管理员）：默认仓管员；用户名唯一，密码 12–72 字节且含字母数字 |
+| PATCH | /api/v1/accounts/{username} | web | 调整账号角色（仅管理员）：不能降级最后一个启用管理员 |
+| POST | /api/v1/accounts/{username}/disable | web | 停用账号（仅管理员）：不能停用自己或最后一个启用管理员；停用即撤销全部会话 |
+| POST | /api/v1/accounts/{username}/enable | web | 启用账号（仅管理员）：启用后须重新登录 |
+| POST | /api/v1/accounts/{username}/reset-password | web | 重置账号密码（仅管理员）：改密并撤销该账号全部会话 |
 | POST | /api/v1/maintenance/restores | web | 确认后预备份、专用账号隔离恢复，失败保留证据，不覆盖当前库 |
 | GET | /api/v1/maintenance/restores/{id} | web | 恢复阶段、安全日志及逐项核验报告 |
 | POST | /api/v1/maintenance/backups | web | 持久化异步真实备份任务；同键重试复用，不同键并发拒绝；HTTP不可指定路径或连接 |

@@ -8,7 +8,7 @@ import { isInternalProductCode } from '../../lib/product-label';
 
 const BALANCE_COLUMN_WIDTH = 180;
 
-export function stockListColumns(onAdjust: (row: WebStockRow) => void): ProColumns<WebStockRow>[] {
+export function stockListColumns(onAdjust: (row: WebStockRow) => void, canAdjust = true): ProColumns<WebStockRow>[] {
   return [
     {
       title: '商品名称',
@@ -82,18 +82,23 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void): ProColum
       sorter: true,
       render: (_, row) => row.warehouseName + '（' + row.warehouseCode + '）',
     },
-    {
-      title: '操作',
-      key: 'action',
-      valueType: 'option',
-      width: 110,
-      fixed: 'right',
-      hideInSetting: true,
-      render: (_, row) => (
-        <Button type="link" onClick={() => onAdjust(row)}>
-          调整库存
-        </Button>
-      ),
-    },
+    // 手工调整库存仅管理员可做：仓管员不渲染该操作列（避免空列）。
+    ...(canAdjust
+      ? [
+          {
+            title: '操作',
+            key: 'action',
+            valueType: 'option' as const,
+            width: 110,
+            fixed: 'right' as const,
+            hideInSetting: true,
+            render: (_: unknown, row: WebStockRow) => (
+              <Button type="link" onClick={() => onAdjust(row)}>
+                调整库存
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
 }

@@ -12,6 +12,7 @@ import {
   type LifecyclePreview,
 } from '@wms/contracts';
 import { request } from '../../api/client';
+import { useIsAdmin } from '../../features/auth/role-gate';
 import { useBatchReverse } from '../../features/document-lifecycle/use-batch-reverse';
 import { bookingDateCopy as dateText } from '../../features/business-date/booking-date-copy';
 import { useSubmitLock } from '../form-protection/use-submit-lock';
@@ -38,6 +39,8 @@ function selectedNumbers(rows: BatchRow[]) {
 }
 export function BatchReverseActions({ kind, rows, excluded, selectedCount, onClear, refreshing }: Props) {
   const { token } = theme.useToken();
+  // 批量撤销仅管理员可做：仓管员仍可看到选中数量与清空选择，但不渲染撤销入口。
+  const admin = useIsAdmin();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('批量撤销误确认');
   // P3-0c：可选业务日期；留空时逐单按原业务日（服务端缺省），填写后整批记到该日。
@@ -119,13 +122,15 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
           <Button type="link" onClick={onClear}>
             清空选择
           </Button>
-          <Tooltip trigger={['hover', 'focus']} title={disabledReason}>
-            <span tabIndex={disabledReason ? 0 : undefined}>
-              <Button danger disabled={!rows.length || refreshing} onClick={() => void openModal()}>
-                批量撤销
-              </Button>
-            </span>
-          </Tooltip>
+          {admin && (
+            <Tooltip trigger={['hover', 'focus']} title={disabledReason}>
+              <span tabIndex={disabledReason ? 0 : undefined}>
+                <Button danger disabled={!rows.length || refreshing} onClick={() => void openModal()}>
+                  批量撤销
+                </Button>
+              </span>
+            </Tooltip>
+          )}
         </Space>
       ) : (
         <span aria-hidden="true">&nbsp;</span>

@@ -2,14 +2,16 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { correctionDocumentIdSchema, correctionKindSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { actorFrom, ok, requireChannel } from '../../middleware/http.ts';
+import { actorFrom, ok, requireChannel, requireRole } from '../../middleware/http.ts';
 import { createDateCorrection } from './create.ts';
 import { readDateCorrections } from './read.ts';
 
 export function dateCorrectionRouter(db: Database, origins: string[]) {
   const router = Router(),
-    web = requireChannel('web', origins);
-  router.post('/:kind/:id/date-corrections', web, async (req, res) => {
+    web = requireChannel('web', origins),
+    // 已入账日期更正会移动归属日，仅管理员（041 角色矩阵）；读取保持所有角色可用。
+    admin = requireRole('admin');
+  router.post('/:kind/:id/date-corrections', web, admin, async (req, res) => {
     ok(
       res,
       await createDateCorrection(db, {

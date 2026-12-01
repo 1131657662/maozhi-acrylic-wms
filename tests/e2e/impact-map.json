@@ -109,7 +109,8 @@
       "tests/e2e/audit-page.spec.ts",
       "tests/e2e/audit-projections.spec.ts"
     ],
-    "apps/web/src/features/auth/": ["tests/e2e/identity.spec.ts"],
+    "apps/web/src/features/auth/": ["tests/e2e/identity.spec.ts", "tests/e2e/accounts.spec.ts"],
+    "apps/web/src/features/accounts/": ["tests/e2e/accounts.spec.ts"],
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
     "apps/web/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
     "apps/web/src/features/custom-fields/": [

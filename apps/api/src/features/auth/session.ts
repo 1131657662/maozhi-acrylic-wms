@@ -8,8 +8,8 @@ export function unauthorized(): AppError {
 }
 export async function authenticate(db: Database, token: string): Promise<Session> {
   const row = await db.get(
-    `SELECT s.username,s.channel FROM sessions s
-    INNER JOIN owner o ON o.username=s.username AND o.auth_epoch=s.epoch
+    `SELECT s.username,s.channel,o.role FROM sessions s
+    INNER JOIN owner o ON o.username=s.username AND o.auth_epoch=s.epoch AND o.disabled_at IS NULL
     WHERE s.token_hash=? AND s.expires_at>?`,
     [hash(token), Date.now()],
   );
@@ -26,7 +26,13 @@ export async function lockAuthenticated(db: Database, token: string): Promise<{ 
     tokenHash,
     Date.now(),
   ]);
-  if (!owner || !session || session.username !== owner.username || session.epoch !== owner.auth_epoch)
+  if (
+    !owner ||
+    !session ||
+    session.username !== owner.username ||
+    session.epoch !== owner.auth_epoch ||
+    owner.disabled_at != null
+  )
     throw unauthorized();
   return { owner, session };
 }

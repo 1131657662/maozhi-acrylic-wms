@@ -33,7 +33,8 @@ export function eventMetadata(entry: AuditEntry) {
       auditCode(value.orderNo) ??
       auditCode(value.number) ??
       auditCode(value.code) ??
-      auditCode(value.period),
+      auditCode(value.period) ??
+      auditCode(value.username),
     result,
     effect: result === 'success' ? 'applied' : 'not_applied',
   };

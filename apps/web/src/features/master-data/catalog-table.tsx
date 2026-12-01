@@ -18,6 +18,7 @@ import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from './copy';
 import { ApiError } from '../../api/client';
 import { z } from 'zod';
 import { ItemEditor, NewItemButton } from './item-editor';
+import { useIsAdmin } from '../auth/role-gate';
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import {
@@ -31,6 +32,7 @@ import {
 type CatalogQuery = { page: number; pageSize: number; keyword: string } & CustomFieldFilterParams;
 
 export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
+  const admin = useIsAdmin();
   const [contactOwner, setContactOwner] = useState<string | null>(null);
   const [editing, setEditing] = useState<MasterItem | null>(null);
   const [creating, setCreating] = useState(false);
@@ -96,6 +98,7 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
     },
     {
       title: '操作',
+      key: 'actions',
       valueType: 'option',
       width: 180,
       render: (_, row) => (
@@ -162,7 +165,7 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
       )}
       <ProTable<MasterItem>
         rowKey="code"
-        columns={columns}
+        columns={admin ? columns : columns.filter((column) => column.key !== 'actions')}
         dataSource={error ? [] : data?.items}
         loading={isLoading}
         search={false}
@@ -178,11 +181,13 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
         }}
         toolbar={{
           title: <SectionTitle title={businessCopy.masterDataCatalogTable2} />,
-          actions: [
-            <Toolbar key="new">
-              <NewItemButton onClick={() => setCreating(true)} />
-            </Toolbar>,
-          ],
+          actions: admin
+            ? [
+                <Toolbar key="new">
+                  <NewItemButton onClick={() => setCreating(true)} />
+                </Toolbar>,
+              ]
+            : [],
         }}
         locale={{ emptyText: businessCopy.masterDataCatalogTable3 }}
       />

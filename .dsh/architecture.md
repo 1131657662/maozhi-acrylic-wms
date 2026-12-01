@@ -209,7 +209,7 @@ src/lib/            通用工具
 - `features/outbound` 同时承担「计划」与「读取模型」；真正的分批发货在 `features/shipments`，扫码在 `features/scan` 与 `features/scan-workbench`，容易混淆。
 - 库存写入只有 `features/inventory/posting.ts` 一条主通道；所有扣减/增加都必须经过它，便于审计与不变量收敛。
 - `features/web-lists` 与 `features/web-exports` 是 Web 专用读模型/导出，不在旧版 PDA/小程序契约内。
-- 多处使用「显式渠道」而不是角色权限，这是单用户设计的直接结果。
+- 多处使用「显式渠道」（`requireChannel`）限制 Web/PDA/小程序能力；041 起再加入 admin/operator 双角色（`requireRole('admin')`，账号管理与业务写入口均已挂载），但仍不是通用权限点体系。
 
 ## 13. 待确认
 

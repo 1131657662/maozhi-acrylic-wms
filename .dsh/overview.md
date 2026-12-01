@@ -1,6 +1,6 @@
 # 项目总览：maozhi-acrylic-wms
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `4bf50e0`（**P3-0d 月度硬关账/重述已按授权合并 master**：merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步 `4bf50e0`；040 会计期间与关账快照、关账/重开 API、写入与建单守卫、Web 维护页「会计期间」页签；t4 评审 pass；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh））。历史：**P3-0c 撤销/更正业务日期已按授权合并 master**：merge `b1e95db`（parents `359519a` + `3b657db`）、代码 HEAD `3b657db`、origin/master 同步 `b1e95db`；撤销/更正可选业务日期、缺省该单全部流水最晚日、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 刷新；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。历史：**P3-0a/b 库存真实性已按授权合并 master**：merge `8eee934`（parents `d76cc12` + `614b2b2`）、代码 HEAD `614b2b2`、origin/master 同步 `8eee934`；039 `stock_journal.effective_date` + 截止库存查询/导出 + Web 截止日抽屉；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。历史：**多货主 P2-4 自定义字段值批已合并**：merge `891cf36`（parents `04a3f72` + `793e936`）、代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步；**P2-5 自定义字段索引与搜索已合并**：merge `d9a031f`（parents `bf8d016` + `7add1f0`）、代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步 `d9a031f`（分支 `codex/multi-owner-p2-5`）；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）；**测试预检 L0/L1/L2/L3 已合并**：merge `effd89b`（parents `2ad1eb2` + `a0974ca`）、代码 HEAD `a0974ca`、origin/master 同步；P2-3 收尾 `2ad1eb2`；**P2-3 自定义字段批已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步；**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P2-3 代码 HEAD `d651b5f`、收尾 `1df00e2`、merge `e9b1152`）。测试预检合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）；P2-4 合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。
+> 代码事实摘要。最后核对：2026-12-02，**基础多用户 041 已实现、待合并 master**（分支 `codex/multi-user-basic`，起点 `master@88451d9`，代码 HEAD `d9c9a2a`；t1 `066bc31` 角色/账号管理 API/登录角色 → t2 `79da52f` 路由级角色守卫 → t3 `d9c9a2a` Web 账号页签与入口隐藏 → t5 收口；t4 评审 **pass**；验收 `docs/MULTI_USER_ACCEPTANCE.md`；未合并、未写样本库）。master 仍为 merge `4bf50e0`（**P3-0d 月度硬关账/重述已按授权合并 master**：merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步 `4bf50e0`；040 会计期间与关账快照、关账/重开 API、写入与建单守卫、Web 维护页「会计期间」页签；t4 评审 pass；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh））。历史：**P3-0c 撤销/更正业务日期已按授权合并 master**：merge `b1e95db`（parents `359519a` + `3b657db`）、代码 HEAD `3b657db`、origin/master 同步 `b1e95db`；撤销/更正可选业务日期、缺省该单全部流水最晚日、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 刷新；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。历史：**P3-0a/b 库存真实性已按授权合并 master**：merge `8eee934`（parents `d76cc12` + `614b2b2`）、代码 HEAD `614b2b2`、origin/master 同步 `8eee934`；039 `stock_journal.effective_date` + 截止库存查询/导出 + Web 截止日抽屉；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。历史：**多货主 P2-4 自定义字段值批已合并**：merge `891cf36`（parents `04a3f72` + `793e936`）、代码 HEAD `76ea66a`、收尾 `793e936`、origin/master 同步；**P2-5 自定义字段索引与搜索已合并**：merge `d9a031f`（parents `bf8d016` + `7add1f0`）、代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步 `d9a031f`（分支 `codex/multi-owner-p2-5`）；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）；**测试预检 L0/L1/L2/L3 已合并**：merge `effd89b`（parents `2ad1eb2` + `a0974ca`）、代码 HEAD `a0974ca`、origin/master 同步；P2-3 收尾 `2ad1eb2`；**P2-3 自定义字段批已合并**：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`、origin/master 同步；**Web 加载态批已合并**：merge `89cb29e`，代码 HEAD `5c6fff4`、收口 `3d35c62`；**E2E P0 收尾已合并**：merge `62faf3a`、P0 止血 merge `5c9c638`、代码 HEAD `e939734`、收尾 `1f35f89` + `fc61345`；多货主 P1-1、P1-2、P1-3、P2-1、P2-2 已合并；P2-3 代码 HEAD `d651b5f`、收尾 `1df00e2`、merge `e9b1152`）。测试预检合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）；P2-4 合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。
 
 ## 1. 一句话定位
 
@@ -34,7 +34,7 @@
 - 主数据：商品/分类/仓库/客户/货主/车辆/往来联系人，系统编码、停用引用守卫、单据快照；货主自 032 起由原供应商档案改名，默认货主唯一且界面不展示编码。**P2-1（已合并 master：merge `03c09e6`）**：商品身份改为内部 UUID（`master_products.id`，`code` 降为内部别名），SKU 唯一 = 货主 + 品名 + 规格，外部编码为货主内可空可改别名，商品页签支持筛选/抽屉/导入/停用，内部 UUID 编码不在界面与导出展示。**P2-2（已合并 master：merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**：035 建 `product_batches`（货主+商品+批号唯一、生产日期/产地/状态/备注、复合外键保证货主=商品货主），商品页签内新增「商品/批次」子视图（`view=batches&productId`）、批次建档/编辑/停用；等级只作建议占位，单据行批次/等级/件重仍属 P3-3。**P2-3（已合并 master：merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）**：036 建 `custom_field_defs`（7 类对象、字段键同对象唯一、数字单位/小数位、下拉选项、必填/可搜索/可导出/排序/启停），字段定义 API `/master/custom-fields`、字段清单 CSV 导出（含公式注入防护）与基础资料第 7 页签「字段配置」；审计 target_kind/投影与 before≠after 去重已修；字段值/动态表单/索引回填归 P2-4/P2-5。**P2-4（已合并 master：merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）**：037 为 7 类对象表加 `custom_fields JSON NULL`，入库/出库/商品/批次/货主的建改都先按字段定义校验（必填、数字小数位、日期、下拉、布尔、未知/停用 key 422），Web 端在入库/出库主表与明细行、商品/批次/货主抽屉渲染动态字段，详情页按 `sort_order` 展示、停用字段历史值只读；Web 入库列表不返回字段值（列表不展示，P2-5 才做导出列），详情与 API 列表仍返回；索引/搜索/导出值归 P2-5；验收见 `docs/P2_4_ACCEPTANCE.md`。**P2-5（已合并 master：merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）**：038 建 `custom_field_index`（只存 active+searchable 字段值：`value_text`/`value_number`/`value_date`/`value_bool` 四选一）与 `custom_field_index_jobs`（一字段一行回填任务，进度/状态/中文失败原因/重试）；启用可搜索自动排队回填，7 类对象写入同事务同步索引；入/出库、商品、批次、货主列表按 `cf.<fieldKey>=值` 筛选（未知/停用/未回填 422，与既有筛选同 WHERE）；导出请求用 `custom:<fieldKey>` 追加可导出字段列（中文标签、数字「值+单位」、不含内部 key/UUID）；验收见 `docs/P2_5_ACCEPTANCE.md`。
 - 条码目录：整版快照上传、版本化、候选放弃、PDA 离线同步与交接。
 - 报表与工作台：出入库明细、月度汇总、周转率、库龄、数据看板、统一导出。
-- 运维：操作日志（含失败尝试与脱敏原始数据）、单据编号、业务日期与日期更正、消息中心、备份/恢复演练/健康检查。
+- 运维：操作日志（含失败尝试与脱敏原始数据）、单据编号、业务日期与日期更正、消息中心、备份/恢复演练/健康检查。**基础多用户（041，分支 `codex/multi-user-basic`，未合并）**：管理员/仓管员双角色，系统维护页新增「账号」页签（不新增侧栏/路由，整页仅管理员），仓管员不渲染撤销/更正/基础资料写/关账/账号等入口（API 仍以 403 兜底）。
 - 端能力：Web 全功能；PDA 当前扫码与离线补传；小程序当前只读查询。**目标口径（2026-12-01 生效，代码未实现）**见 `docs/DEVICE_ENDPOINT_SPEC.md`：PDA 与小程序功能对等，都能查库存、看入/出库单、扫码或选件重桶、回传 Web；PDA 为 M71 小屏/实体扫码/可离线，小程序为手机/相机/在线/大屏；两端不确认/不扣库存，没有扫码纸单。
 
 ### 3.2 不做（明确范围外）
@@ -46,7 +46,7 @@
 | 往来对账、应收应付 | 只做仓储账 |
 | 库存预警（上下限） | 无业务场景；字段虽存在于主数据，未作为功能实现 |
 | 多仓调拨、借出、客户退货 RMA | 单仓作业，后置 |
-| 多用户、角色权限、多级审批 | 单用户，只保留认证与审计 |
+| 复杂 RBAC、多租户、组织权限、多级审批 | 041 起只有 admin/operator 双角色与账号管理（`docs/MULTI_USER_SPEC.md`） |
 | 暗色模式、无限滚动、行内编辑单据、AI 自动填单 | 无价值或与确认链路冲突 |
 | 批次/序列号、库存金额/成本 | 按包管理，成本未同步 |
 | 历史单据迁移、未完成单据承接 | 上线切换策略明确禁止 |
@@ -58,7 +58,7 @@
 2. **入库不扫码**：入库只录包数和总吨数，不用统一件重推算总重量。
 3. **端侧功能对等**：PDA 与小程序都能扫码/选件重桶；没有扫码纸单；PDA 必须离线可用，小程序在线；两端都不确认/不扣库存（目标口径，见 `docs/DEVICE_ENDPOINT_SPEC.md`）。
 3. **扫码记录不可变**：每条记录 UUID 与正文不可变；重试保留原 UUID/正文；离线与冲突记录不静默丢弃。
-4. **单用户**：保留身份验证、操作日志、数据校验、备份恢复；不建多租户/RBAC。
+4. **基础多用户**：保留身份验证、操作日志、数据校验、备份恢复；041 起区分 admin/operator 双角色（管理员可建/停用/重置仓管员账号；仓管员可建单/扫码/清点/确认/盘点，不能撤销/更正/改主数据/关账/账号管理），不建多租户/复杂 RBAC/多级审批；货主仍是业务维度，不是隔离主体。
 5. **只连本地合成库**：不配置生产连接、不执行生产写入、不修改 warehouse 系统。
 6. **`frozen` 仅兼容历史**，不得新增写入（`AGENTS.md:44`）。
 7. **不迁移历史单据、不承接未完成单据**（`AGENTS.md:42`）。
@@ -128,7 +128,7 @@
 | `features/inventory.md` | 库存格/流水/来源/调整/库龄、盘点、按业务日期截止库存（P3-0a/b）、撤销/更正业务日期（P3-0c） |
 | `features/master-data.md` | 基础资料、编码、快照、条码目录、PDA 交接 |
 | `features/reporting.md` | 工作台、看板、四类报表、列表与导出 |
-| `features/system.md` | 认证、操作日志、单据编号、业务日期、消息、系统维护、会计期间（月度关账/重开，P3-0d） |
+| `features/system.md` | 认证、操作日志、单据编号、业务日期、消息、系统维护、会计期间（月度关账/重开，P3-0d）、账号页签与角色可见性（041 t3） |
 
 **权威顺序（冲突时从上到下）**：`AGENTS.md` → `docs/DOMAIN_RULES.md` → `docs/UX_STANDARDS.md` / `WEB_UX_SPEC.md` / `VISUAL_SPEC.md` → 各页面规格与专项规格 → 本知识库 → 源码。本知识库只帮助定位；与源码冲突时以源码为准，并回来修正。
 

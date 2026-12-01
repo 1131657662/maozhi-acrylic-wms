@@ -1,6 +1,7 @@
 import { DateCorrectionPanel } from '../date-corrections/panel';
 import { CorrectionSummaryPanel } from '../corrections/summary';
 import { CorrectionDetailActions } from '../corrections/detail-actions';
+import { useIsAdmin } from '../auth/role-gate';
 import { billTypeText, documentExtraCopy } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { detailCopy as text } from '../inbound/detail-copy';
@@ -10,9 +11,10 @@ import type { OutboundDocument } from './object-header';
 
 type Props = { order: OutboundDocument; readOnly: boolean };
 export function OrderOperations({ order, readOnly }: Props) {
+  const admin = useIsAdmin();
   return (
     <>
-      {!readOnly && (
+      {!readOnly && admin && (
         <CorrectionDetailActions
           inline
           primary={false}
@@ -28,6 +30,7 @@ export function OrderOperations({ order, readOnly }: Props) {
   );
 }
 export function OrderLookups({ order, readOnly }: Props) {
+  const admin = useIsAdmin();
   const fields = [
     [t.owner, order.ownerName ?? '历史未记录'],
     [t.customer, order.customerName],
@@ -47,7 +50,7 @@ export function OrderLookups({ order, readOnly }: Props) {
     <div className="receipt-lookups">
       <DateCorrectionPanel
         target={{ kind: 'outbound', id: order.id }}
-        readOnly={readOnly}
+        readOnly={readOnly || !admin}
         renderHistory={(history, content) => (
           <details>
             <summary>

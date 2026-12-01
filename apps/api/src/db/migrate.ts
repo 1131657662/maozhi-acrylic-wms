@@ -11,6 +11,7 @@ import { guardStocktakeBlindDown } from './stocktake-blind-migration.ts';
 import { installDiscoveryTriggers } from './stocktake-discovery-migration.ts';
 import { guardAuthDown } from './auth-migration.ts';
 import { guardOwnerBaseDown, guardOutboundOwnerRequiredUp } from './owner-migration.ts';
+import { guardOwnerRolesDown, guardOwnerRolesUp } from './owner-role-migration.ts';
 import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './product-identity-migration.ts';
 
 const migrations = [
@@ -153,6 +154,7 @@ const migrations = [
     id: '040_accounting_periods',
     guardedTables: ['accounting_periods', 'accounting_period_snapshots', 'accounting_period_snapshot_lines'],
   },
+  { id: '041_owner_roles', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -209,6 +211,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       }
       if (migration.id === '006_catalog_versioning') await preflightCatalog(connection);
       if (migration.id === '033_outbound_owner_required') await guardOutboundOwnerRequiredUp(connection);
+      if (migration.id === '041_owner_roles') await guardOwnerRolesUp(connection);
       if (migration.id === '034_master_sku_identity') await preflightProductSkuIdentity(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
@@ -253,6 +256,7 @@ export async function migrateDown(db: Database): Promise<void> {
           await connection.get('SELECT 1 FROM inbound_lines GROUP BY receipt_id,product_code HAVING COUNT(*)>1 LIMIT 1')
         )) throw new Error('拒绝回退：已有随货单号、逐行流水或同商品多行');
         if (migration.id === '032_owner_base') await guardOwnerBaseDown(connection);
+        if (migration.id === '041_owner_roles') await guardOwnerRolesDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

@@ -33,6 +33,7 @@ export function authRouter(db: Database): Router {
           {
             username: result.username,
             channel: result.channel,
+            role: result.role,
             passwordChangeRecommended: result.passwordChangeRecommended,
           },
           result.passwordChangeRecommended ? AUTH_TEXT.legacyPassword : undefined,

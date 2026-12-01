@@ -5,6 +5,11 @@ import {
   passwordInputSchema,
   accountSessionsSchema,
   revokeSessionResultSchema,
+  managedAccountSchema,
+  managedAccountListSchema,
+  accountCreateSchema,
+  accountRoleInputSchema,
+  accountPasswordResetSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
@@ -41,4 +46,49 @@ export const identityOperations: Operation[] = [
     summary: '撤销本人指定会话；当前会话撤销等同退出',
   },
   { method: 'post', path: '/me/logout', channel: 'web', response: z.null(), summary: '退出当前网页会话' },
+  {
+    method: 'get',
+    path: '/accounts',
+    channel: 'web',
+    response: managedAccountListSchema,
+    summary: '账号列表（仅管理员）：用户名、显示名、角色、停用时间、最近登录',
+  },
+  {
+    method: 'post',
+    path: '/accounts',
+    channel: 'web',
+    body: accountCreateSchema,
+    response: managedAccountSchema,
+    summary: '创建账号（仅管理员）：默认仓管员；用户名唯一，密码 12–72 字节且含字母数字',
+  },
+  {
+    method: 'patch',
+    path: '/accounts/{username}',
+    channel: 'web',
+    body: accountRoleInputSchema,
+    response: managedAccountSchema,
+    summary: '调整账号角色（仅管理员）：不能降级最后一个启用管理员',
+  },
+  {
+    method: 'post',
+    path: '/accounts/{username}/disable',
+    channel: 'web',
+    response: managedAccountSchema,
+    summary: '停用账号（仅管理员）：不能停用自己或最后一个启用管理员；停用即撤销全部会话',
+  },
+  {
+    method: 'post',
+    path: '/accounts/{username}/enable',
+    channel: 'web',
+    response: managedAccountSchema,
+    summary: '启用账号（仅管理员）：启用后须重新登录',
+  },
+  {
+    method: 'post',
+    path: '/accounts/{username}/reset-password',
+    channel: 'web',
+    body: accountPasswordResetSchema,
+    response: managedAccountSchema,
+    summary: '重置账号密码（仅管理员）：改密并撤销该账号全部会话',
+  },
 ];

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { businessErrorText, listTime, REPORT_EXPORT_EXPIRED } from '@wms/contracts';
 import { errorCopy, errorUi } from '../text';
+import { accountError } from './account-error';
 import { identityError } from './identity-error';
 
 export type ErrorKind = keyof typeof errorCopy;
@@ -45,6 +46,7 @@ export class ApiError extends Error {
       status === 409 && path === '/maintenance/restores' && message === errorUi.restoreTriggerPrerequisite;
     super(
       identityError(message, status, path, data) ??
+        accountError(message, status, path) ??
         (prerequisite
           ? errorUi.restoreTriggerPrerequisite
           : detail

@@ -12,7 +12,9 @@ import { VehicleEditor } from './vehicle-editor';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from './copy';
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
+import { useIsAdmin } from '../auth/role-gate';
 export function VehicleTable() {
+  const admin = useIsAdmin();
   const [query, setQuery] = useState({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '' }),
     [editor, setEditor] = useState<{ item: Vehicle | null } | null>(null);
   const { data: vehicles, isLoading: loading, error } = useQuery(vehicleKeys.list(query)),
@@ -39,13 +41,15 @@ export function VehicleTable() {
         options={false}
         toolbar={{
           title: <SectionTitle title={t.vehicles} />,
-          actions: [
-            <Toolbar key="new">
-              <Button type="primary" onClick={() => setEditor({ item: null })}>
-                {t.newVehicle}
-              </Button>
-            </Toolbar>,
-          ],
+          actions: admin
+            ? [
+                <Toolbar key="new">
+                  <Button type="primary" onClick={() => setEditor({ item: null })}>
+                    {t.newVehicle}
+                  </Button>
+                </Toolbar>,
+              ]
+            : [],
         }}
         pagination={{
           current: query.page,
@@ -60,33 +64,38 @@ export function VehicleTable() {
           { title: t.phone, dataIndex: 'phone' },
           { title: t.source, render: (_, row) => t.vehicleSource[row.source] },
           { title: t.useCount, dataIndex: 'useCount' },
-          {
-            title: t.edit,
-            valueType: 'option',
-            render: (_, row) => (
-              <Space>
-                <Button type="link" onClick={() => setEditor({ item: row })}>
-                  {t.edit}
-                </Button>
-                <Popconfirm
-                  title={row.active ? t.confirmDisable : t.confirmEnable}
-                  okText={lock.text(t.confirm)}
-                  okButtonProps={lock.button}
-                  onConfirm={() =>
-                    lock.run(async () => {
-                      try {
-                        await update.mutateAsync({ id: row.id, active: !row.active });
-                      } catch (error) {
-                        notifyError(error);
-                      }
-                    })
-                  }
-                >
-                  <Button type="link">{row.active ? t.inactive : t.active}</Button>
-                </Popconfirm>
-              </Space>
-            ),
-          },
+          ...(admin
+            ? [
+                {
+                  title: t.edit,
+                  key: 'actions',
+                  valueType: 'option' as const,
+                  render: (_: unknown, row: Vehicle) => (
+                    <Space>
+                      <Button type="link" onClick={() => setEditor({ item: row })}>
+                        {t.edit}
+                      </Button>
+                      <Popconfirm
+                        title={row.active ? t.confirmDisable : t.confirmEnable}
+                        okText={lock.text(t.confirm)}
+                        okButtonProps={lock.button}
+                        onConfirm={() =>
+                          lock.run(async () => {
+                            try {
+                              await update.mutateAsync({ id: row.id, active: !row.active });
+                            } catch (error) {
+                              notifyError(error);
+                            }
+                          })
+                        }
+                      >
+                        <Button type="link">{row.active ? t.inactive : t.active}</Button>
+                      </Popconfirm>
+                    </Space>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       {editor && <VehicleEditor editing={editor.item} onClose={() => setEditor(null)} />}

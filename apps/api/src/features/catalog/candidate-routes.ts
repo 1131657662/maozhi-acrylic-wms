@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Router, RequestHandler } from 'express';
 import { catalogAbandonInputSchema, catalogHandoffQuerySchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { actorFrom, ok } from '../../middleware/http.ts';
+import { actorFrom, ok, requireRole } from '../../middleware/http.ts';
 import { abandonCandidate } from './abandon.ts';
 import { rebuildCandidate } from './rebuild.ts';
 import { candidateHandoffs } from './candidate-handoffs.ts';
@@ -28,7 +28,8 @@ function attachCandidateReads(router: Router, db: Database, web: RequestHandler)
   );
 }
 function attachCandidateCommands(router: Router, db: Database, web: RequestHandler): void {
-  router.post('/catalog/versions/:id/abandon', web, async (req, res) =>
+  // 放弃/重建目录候选影响后续发布内容，仅管理员（041 角色矩阵）。
+  router.post('/catalog/versions/:id/abandon', web, requireRole('admin'), async (req, res) =>
     ok(
       res,
       await abandonCandidate(db, {
@@ -39,7 +40,7 @@ function attachCandidateCommands(router: Router, db: Database, web: RequestHandl
       }),
     ),
   );
-  router.post('/catalog/versions/:id/rebuild', web, async (req, res) => {
+  router.post('/catalog/versions/:id/rebuild', web, requireRole('admin'), async (req, res) => {
     z.strictObject({}).parse(req.body);
     ok(
       res,

@@ -8,10 +8,15 @@ import {
   scanSourceLabels,
   scanAttributionLabels,
   accountingPeriodStatusLabels,
+  accountRoleLabels,
 } from '@wms/contracts';
 import { auditObject } from './input-summary.ts';
 import { businessText } from './projection.ts';
 const fields: Record<string, { label: string; unit: string }> = {
+  username: { label: '账号', unit: '' },
+  role: { label: '角色', unit: '' },
+  disabled: { label: '账号状态', unit: '' },
+  sessionsRevoked: { label: '登录会话', unit: '' },
   displayName: { label: '显示名', unit: '' },
   barcode: { label: '条码', unit: '' },
   productName: { label: '商品', unit: '' },
@@ -74,6 +79,13 @@ export function parsedAuditObject(value: unknown) {
 function display(field: string, value: unknown, kind: string): string {
   if (field === 'scanClosedAt') return value == null ? '可扫码' : '已结束扫码';
   if (value == null) return '未记录';
+  if (field === 'role')
+    return Object.hasOwn(accountRoleLabels, String(value))
+      ? accountRoleLabels[value as keyof typeof accountRoleLabels]
+      : '未识别';
+  if (field === 'disabled') return value === true || value === 1 ? '停用' : value === false || value === 0 ? '启用' : '未识别';
+  if (field === 'sessionsRevoked')
+    return value === true || value === 1 ? '已撤销' : value === false || value === 0 ? '未撤销' : '未识别';
   if (field === 'source') return scanSourceLabels[value as keyof typeof scanSourceLabels] ?? '未识别';
   if (field === 'attribution') return scanAttributionLabels[value as keyof typeof scanAttributionLabels] ?? '未识别';
   if (field === 'status' && kind === 'stocktake') return stocktakeStates.get(String(value)) ?? '未识别';
