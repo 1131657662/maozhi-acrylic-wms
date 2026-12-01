@@ -18,6 +18,8 @@
 | HTTP | `GET /api/v1/stock/by-source`、`journal` | 按来源（scope/source）反查库存与流水 |
 | HTTP | `GET /api/v1/stock/journal` | 最近流水（`limit`） |
 | HTTP | `GET /api/v1/stock/movements` | 流水分页（仓库/商品精确过滤 + 可选 `owner`，只读快照；行返回 `ownerName`） |
+| HTTP | `GET /api/v1/stock/as-of` | 按业务日期截止库存：`effective_date<=date` 汇总包/吨，负数行标记，并返回待确认入/出库清单；与当前库存/报表口径隔离 |
+| HTTP | `GET /api/v1/stock/as-of/export` | 截止库存 XLSX/CSV 导出；中文表头，只写仓库/货主/商品名称与包吨，负数行标「负库存，需核对」 |
 | HTTP | `POST /api/v1/stock/peek` | 最多 200 个仓品、各取最近 3 条流水（单条 SQL） |
 | HTTP | `POST /api/v1/stock/adjustments` | 手工调整（原因必填、幂等、乐观校验） |
 | Web 页面 | `apps/web/src/pages/stock.tsx`、`pages/stock-journal.tsx` | 库存概览、流水 |
@@ -101,12 +103,20 @@
 - 仅 `counting` 可作废；校验 `revision`；置 `voided`、记录原因、释放窗口；写审计。
 - 作废不回写任何库存。
 
+### 3.8 截止库存（P3-0b，只读）
+
+- `GET /stock/as-of` 与导出只读 `stock_journal.effective_date`，**不读 `stock` 当前值**，因此不改当前库存/报表口径；不做关账、快照或更正模式。
+- 汇总：`source_del_flag=0`、商品 `inventory_eligible=1`、`effective_date<=date`（DATE 比较即含当天 23:59:59.999），按仓库/货主/商品 SUM 包数与吨数；净额为零的格不返回。负数行 `negative=true`，响应给 `negativeRows` 计数。
+- 待确认：已入账前 `inbound_receipts.posting_state='pending' AND status='pending'`、`outbound_orders.status IN ('open','partially_shipped')` 且有效业务日期（有日期更正取最新，否则 `business_date`）`<=date`；出库的待发量复用 `web-lists/outbound-actual.ts` 的实发/更正口径。每类最多 200 条，返回 `total` 与 `truncated`；行同时给 `businessDate` 与 `effectiveBusinessDate`。
+- 筛选：`warehouse`/`product` 为编码或名称包含匹配；`owner` 为显式货主码（逐码校验），未指定时包含全部货主（含停用），便于历史对账。
+- 导出列固定为 仓库/货主/商品/包数/吨数/截止日/数据提示，不写内部编码或 UUID；行数受 `WEB_EXPORT_MAX_ROWS` 限制，超出 422。
+
 ## 4. 数据流与表
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
 | `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
-| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示 |
+| `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示；P3-0a 起含 `effective_date`（业务日期）与 `effective_date_source`（`business_date`/`operation`/`created_at` 推算标记） |
 | `inventory_operations` | 操作台账 | `stock.adjust`、`stocktake.post`、`inbound.confirm` 等 |
 | `stocktakes` | 盘点单 | 状态 `counting/completed/voided`、`snapshot_hash`、`journal_watermark`、`mode` |
 | `stocktake_snapshots` | 固定快照 | 建单时冻结系统数；之后不随库存变化 |
