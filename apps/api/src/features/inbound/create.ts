@@ -10,6 +10,7 @@ import { activeMaster } from '../master-data/catalogs.ts';
 import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
+import { resolveNewLineMeasure } from '../document-lines/measure.ts';
 import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
@@ -58,7 +59,7 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
           customFieldsJson(headerFields),
         ],
       );
-      await addLines(tx, id, payload, products);
+      await addLines(tx, id, payload, owner.code, products);
       // P2-5：字段值与搜索索引同一事务；可搜索字段写索引，其余字段只有 JSON 值。
       await syncCustomFieldIndex(tx, 'inbound_header', id, headerFields);
       if (vehicle) await recordInboundVehicleUse(tx, vehicle.id, id);
@@ -93,20 +94,33 @@ async function addLines(
   db: Database,
   id: string,
   input: CreateInbound,
+  ownerCode: string,
   products: { code: string; name: string; active: true }[],
 ): Promise<void> {
   for (const [index, line] of input.lines.entries()) {
     const product = products[index]!;
     await requireInventoryProduct(db, product.code);
     const weight = gramsToDecimal(line.weightGrams);
+    // P3-3a：批次必须属于本单货主与该行商品；按件重行必须有件重明细（件数=包数、合计=总重量）。
+    const measure = await resolveNewLineMeasure(db, line, {
+      ownerCode,
+      productCode: product.code,
+      expectPieceWeights: true,
+    });
     const customFields = await resolveCustomFieldValues(db, 'inbound_line', line.customFields);
     const lineId = `${id}-${String(index + 1).padStart(2, '0')}`;
     await db.run(
-      'INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,memo,custom_fields) VALUES(?,?,?,?,?,?,?)',
+      `INSERT INTO inbound_lines(id,receipt_id,product_code,batch_id,batch_no_snapshot,grade,measure_mode,piece_weights_json,packages,weight_tonnes,memo,custom_fields)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         lineId,
         id,
         product.code,
+        measure.batchId,
+        measure.batchNo,
+        measure.grade,
+        measure.measureMode,
+        measure.pieceWeightsGrams.length ? JSON.stringify(measure.pieceWeightsGrams) : null,
         line.packages,
         weight,
         line.memo || null,

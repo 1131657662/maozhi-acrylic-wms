@@ -155,6 +155,7 @@ const migrations = [
     guardedTables: ['accounting_periods', 'accounting_period_snapshots', 'accounting_period_snapshot_lines'],
   },
   { id: '041_owner_roles', guardedTables: [] },
+  { id: '042_line_batch_grade', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -269,6 +270,17 @@ export async function migrateDown(db: Database): Promise<void> {
             LIMIT 1`))
         )
           throw new Error('拒绝回退：自定义字段已有值，禁止删除历史值');
+        // P3-3a：单据行批次/等级/计量模式/件重是业务证据，任何非默认值都拒绝随迁移删除。
+        if (
+          migration.id === '042_line_batch_grade' &&
+          (await connection.get(`SELECT id FROM inbound_lines
+            WHERE batch_id IS NOT NULL OR grade IS NOT NULL OR measure_mode<>'package_tonne'
+              OR JSON_LENGTH(piece_weights_json)>0
+            UNION ALL SELECT id FROM outbound_lines
+            WHERE batch_id IS NOT NULL OR grade IS NOT NULL OR measure_mode<>'package_tonne'
+            LIMIT 1`))
+        )
+          throw new Error('拒绝回退：单据行已有批次/等级/计量模式/件重数据，禁止删除');
         if (migration.id === '034_master_sku_identity') await guardProductSkuIdentityDown(connection);
         if (migration.id === '028_auth_extensions') await guardAuthDown(connection);
         if (

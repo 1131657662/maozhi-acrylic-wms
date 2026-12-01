@@ -5,6 +5,7 @@ import { correctionSummarySchema } from './corrections.ts';
 import { scanSourceSchema, scanAttributionSchema } from './scan-workbench.ts';
 import { customFieldsValueSchema } from './custom-fields.ts';
 import { accountRoleSchema } from './identity.ts';
+import { lineMeasureResponseShape } from './line-measure.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
 export * from './outbound-shipments.ts';
@@ -35,6 +36,7 @@ export * from './owner-filter.ts';
 export * from './inbound.ts';
 export * from './outbound-plan.ts';
 export * from './outbound-actual.ts';
+export * from './line-measure.ts';
 
 export const idSchema = z
   .string()
@@ -63,6 +65,8 @@ export const lineSchema = z.object({
   packageType: z.string().nullable().optional(),
   contractNo: z.string().nullable().default(null),
   memo: z.string().nullable().default(null),
+  // P3-3a：行批次/等级/计量模式（批次 UUID 内部键 + 批号快照）。
+  ...lineMeasureResponseShape,
   customFields: customFieldsValueSchema,
   plannedPackages: z.number().int(),
   plannedWeightGrams: plannedWeightGramsSchema,

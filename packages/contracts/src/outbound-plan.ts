@@ -4,6 +4,7 @@ import { businessDateFields } from './business-date.ts';
 import { plateSchema } from './vehicles.ts';
 import { outboundBillTypeSchema, DOCUMENT_EXTRA_LIMITS } from './document-types.ts';
 import { customFieldsInputSchema } from './custom-fields.ts';
+import { lineBatchIdSchema, lineGradeSchema, lineMeasureModeSchema } from './line-measure.ts';
 
 const codeSchema = z
   .string()
@@ -15,6 +16,10 @@ export const outboundMemoSchema = z.string().trim().max(DOCUMENT_EXTRA_LIMITS.me
 export const outboundLineExtrasSchema = z.strictObject({
   contractNo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.contractNo).nullable().optional(),
   memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).nullable().optional(),
+  // P3-3a：出库行按行选计量模式与批次/等级；件重明细不落出库计划行（实发件重来自发货桶，P3-3b/P4）。
+  measureMode: lineMeasureModeSchema.optional(),
+  batchId: lineBatchIdSchema.nullable().optional(),
+  grade: lineGradeSchema.nullable().optional(),
   customFields: customFieldsInputSchema,
 });
 export const outboundPlanFieldsSchema = z.strictObject({

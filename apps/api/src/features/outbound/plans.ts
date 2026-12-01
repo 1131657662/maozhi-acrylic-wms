@@ -23,6 +23,7 @@ import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { captureOutboundSnapshots, captureVehicle } from './snapshots.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
+import { resolveEditedLineMeasure, resolveNewLineMeasure } from '../document-lines/measure.ts';
 
 export async function createOutboundPlan(db: Database, input: OutboundPlanFields, key: string, actor: Actor) {
   const plan = createOutboundPlanSchema.parse(input);
@@ -66,7 +67,7 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
       if (duplicate(error)) throw duplicateOrder();
       throw error;
     }
-    await insertLines(tx, id, plan, references.products);
+    await insertLines(tx, id, plan, owner.code, references.products);
     // P2-5：字段值与搜索索引同一事务（明细索引在 insertLines 内写）。
     await syncCustomFieldIndex(tx, 'outbound_header', id, headerFields);
     await captureOutboundSnapshots(tx, { id, plan }, actor);
@@ -120,13 +121,34 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
         line.customFields === undefined
           ? previous.customFields
           : await resolveCustomFieldValues(tx, 'outbound_line', line.customFields, previous.customFields);
-      await tx.run('UPDATE outbound_lines SET contract_no=?,memo=?,custom_fields=? WHERE id=? AND order_id=?', [
-        line.contractNo === undefined ? previous.contractNo : line.contractNo || null,
-        line.memo === undefined ? previous.memo : line.memo || null,
-        customFieldsJson(lineFields),
-        previous.id,
-        id,
-      ]);
+      // P3-3a：批次/等级/计量模式按行维护；未提交的字段保持原值，切换批次时才重新校验归属与启用状态。
+      const measure = await resolveEditedLineMeasure(
+        tx,
+        { measureMode: line.measureMode, batchId: line.batchId, grade: line.grade },
+        {
+          measureMode: previous.measureMode,
+          batchId: previous.batchId,
+          batchNo: previous.batchNo,
+          grade: previous.grade,
+          pieceWeightsGrams: [],
+        },
+        { ownerCode: String(before.ownerCode), productCode: previous.productCode, expectPieceWeights: false },
+      );
+      await tx.run(
+        `UPDATE outbound_lines SET contract_no=?,memo=?,custom_fields=?,measure_mode=?,batch_id=?,batch_no_snapshot=?,grade=?
+        WHERE id=? AND order_id=?`,
+        [
+          line.contractNo === undefined ? previous.contractNo : line.contractNo || null,
+          line.memo === undefined ? previous.memo : line.memo || null,
+          customFieldsJson(lineFields),
+          measure.measureMode,
+          measure.batchId,
+          measure.batchNo,
+          measure.grade,
+          previous.id,
+          id,
+        ],
+      );
       // P2-5：明细字段值变更后同事务刷新索引（未提交字段时不动索引）。
       if (line.customFields !== undefined) await syncCustomFieldIndex(tx, 'outbound_line', previous.id, lineFields);
     }
@@ -149,19 +171,31 @@ async function insertLines(
   db: Database,
   id: string,
   plan: OutboundPlanFields,
+  ownerCode: string,
   products: { code: string; name: string; active: true }[],
 ): Promise<void> {
   for (const [index, line] of plan.lines.entries()) {
     const customFields = await resolveCustomFieldValues(db, 'outbound_line', line.customFields);
+    // P3-3a：批次必须属于本单货主与该行商品；出库计划行不存件重明细，只校模式与批次组合。
+    const measure = await resolveNewLineMeasure(db, line, {
+      ownerCode,
+      productCode: products[index]!.code,
+      expectPieceWeights: false,
+    });
     const lineId = randomUUID();
     await db.run(
       `INSERT INTO outbound_lines
-    (id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position,contract_no,memo,custom_fields) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+    (id,order_id,product_code,product_name,measure_mode,batch_id,batch_no_snapshot,grade,planned_packages,planned_weight_tonnes,line_position,contract_no,memo,custom_fields)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         lineId,
         id,
         products[index]!.code,
         products[index]!.name,
+        measure.measureMode,
+        measure.batchId,
+        measure.batchNo,
+        measure.grade,
         line.plannedPackages,
         gramsToDecimal(line.plannedWeightGrams),
         index + 1,

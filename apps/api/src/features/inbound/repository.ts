@@ -27,6 +27,8 @@ export async function getInbound(db: Database, id: string): Promise<InboundRecei
     await db.all(
       `SELECT l.id,l.product_code AS productCode,COALESCE(NULLIF(l.product_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS productName,
     l.product_model_snapshot AS productModel,l.package_type_snapshot AS packageType,
+    l.measure_mode AS measureMode,l.batch_id AS batchId,l.batch_no_snapshot AS batchNo,NULLIF(l.grade,'') AS grade,
+    COALESCE(l.piece_weights_json,JSON_ARRAY()) AS pieceWeightsGrams,
     l.packages,l.weight_tonnes AS weightGrams,l.memo,COALESCE(l.custom_fields,JSON_OBJECT()) AS customFields FROM inbound_lines l
     WHERE l.receipt_id=? AND l.source_del_flag=0 ORDER BY CASE WHEN LEFT(l.id, CHAR_LENGTH(l.receipt_id)+1)=CONCAT(l.receipt_id,'-') THEN l.id ELSE l.product_code END,l.id`,
       [id],

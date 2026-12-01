@@ -65,16 +65,20 @@ test('P2-2 035 建 product_batches：唯一键/复合外键/索引就位，库�
       WHERE table_schema=DATABASE() AND table_name='product_batches' AND constraint_type='FOREIGN KEY'`,
     );
     assert.deepEqual(fks.map((row) => row.name).sort(), ['batch_owner_fk', 'batch_product_owner_fk']);
-    // P2 不碰单据行：入库行/出库行没有 batch_id（归 P3-3），批次表也没有 grade。
+    // P2 不碰单据行：本测试只验 035；批次表永远不存 grade（等级落单据行/桶层）。
+    // 单据行 batch_id/grade/measure_mode 由 042（P3-3a）落地，本测试按「最新迁移」断言其存在。
     const boundary = await db.get(
       `SELECT
         (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
-          AND table_name IN ('inbound_lines','outbound_lines') AND column_name='batch_id') AS line_batch_id,
+          AND table_name='product_batches' AND column_name='grade') AS grade,
         (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
-          AND table_name='product_batches' AND column_name='grade') AS grade`,
+          AND table_name='inbound_lines' AND column_name='measure_mode') AS inbound_measure_mode,
+        (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+          AND table_name='outbound_lines' AND column_name='measure_mode') AS outbound_measure_mode`,
     );
-    assert.equal(Number(boundary?.line_batch_id), 0);
     assert.equal(Number(boundary?.grade), 0);
+    assert.equal(Number(boundary?.inbound_measure_mode), 1);
+    assert.equal(Number(boundary?.outbound_measure_mode), 1);
     assert.deepEqual(await businessCounts(db), before);
 
     const product = (await db.get("SELECT id,owner_code FROM master_products WHERE code='ACR-032'"))!,
