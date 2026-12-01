@@ -76,9 +76,9 @@
 
 证据：`docs/P3_0C_ACCEPTANCE.md`（L2/L3、t3 findings 处理、E2E 截图路径）；提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 运行器）→ `1f1f738`（t1 API）→ `a5c152c`（t2 Web）→ `a7f08ff`（t4 前置 A/B/C 修复）→ `3b657db`（t4 收口文档）；已按授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）。
 
-## P3-0d 月度硬关账/重述：会计期间、关账快照与重开（生效，t1 实现口径；写入拦截/Web/验收待 t2–t5）
+## P3-0d 月度硬关账/重述：会计期间、关账快照、重开与关账后守卫（生效，t1–t6 已实现；t4 评审 pass、t5 收口；**未合并 master**）
 
-2026-12-01，P3-0d 在分支 `codex/inventory-period-close`（起点 `master@c1d5a6e`）开工：迁移 **040** 建会计期间与关账快照，关账前按**有效业务日**拦截该月待确认入库/出库（有 pending 返回 422 数量与单号并拒绝），成功后写 `closed`、按仓/货主/商品冻结包吨快照并写审计；重开要求**显式原因 + 二次确认**，写 `open`、保留历史快照与版本；再次关账 `version+1` 生成新版本作为重述证据。当前单用户，仅 Web 同源会话可操作，不建 RBAC。**本批不做关账后写入拦截（t2）、Web（t3）、P2-6/P3-0e；不改 `stock`/`stock_journal`/入出库单据；不写样本库。** 规格见 [P3_0D_SPEC.md](P3_0D_SPEC.md)。
+2026-12-01，P3-0d 在分支 `codex/inventory-period-close`（起点 `master@c1d5a6e`）开工：迁移 **040** 建会计期间与关账快照，关账前按**有效业务日**拦截该月待确认入库/出库（有 pending 返回 422 数量与单号并拒绝），成功后写 `closed`、按仓/货主/商品冻结包吨快照并写审计；重开要求**显式原因 + 二次确认**，写 `open`、保留历史快照与版本；再次关账 `version+1` 生成新版本作为重述证据。当前单用户，仅 Web 同源会话可操作，不建 RBAC。**t1 当时范围不含写入拦截（t2）、Web（t3）；两者随后由 t2/t3 补齐，建单守卫由 t6 补齐（见下方 P3D-10…17），本条历史范围保留。** 不写样本库。规格见 [P3_0D_SPEC.md](P3_0D_SPEC.md)，验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)。
 
 | # | 决定（生效，实现口径） | 落点 |
 |---|---|---|
@@ -90,7 +90,7 @@
 | P3D-6 | **权限与审计**：仅 `requireChannel('web')` 的已登录同源会话可关账/重开（当前单用户不开 RBAC）；审计 `accounting-period.close` / `accounting-period.reopen`（`target_kind=accounting-period`、`target_no=YYYY-MM`），记状态、版本、快照版本、行数、重开原因。 | `audit-registry.ts`、`audit/route-target.ts`、`commands.ts` |
 | P3D-7 | **查询**：`GET /accounting-periods`（当前月 + 最近月份 ∪ 已落库期间、待确认数量）、`GET /accounting-periods/current`、`GET /accounting-periods/{period}`（待确认单号 + 全部快照版本摘要）；月份非法 422 `ACCOUNTING_PERIOD_INVALID`，关未来月 422 `ACCOUNTING_PERIOD_FUTURE`；允许关当前月（只要无 pending）。 | `features/accounting-periods/read.ts`、`router.ts`、`openapi.ts` |
 | P3D-8 | **迁移边界**：040 只增 `accounting_periods` / `accounting_period_snapshots` / `accounting_period_snapshot_lines` 三张表，不改既有表；三张表列入 `guardedTables`，有数据拒绝回退（关账/重开是审计证据）。 | 040、`db/migrate.ts` |
-| P3D-9 | **不做**：关账后写入拦截（t2）、Web（t3）、P2-6 导入、P3-0e 异常包/循环盘点、关账通知/导出/打印/审批、RBAC。 | — |
+| P3D-9 | **已废弃（被 P3D-10…17 取代）**：原 t1 范围「不做关账后写入拦截（t2）、Web（t3）」已由 t2/t3 补齐；P2-6 导入、P3-0e、关账通知/导出/打印/审批、RBAC 仍不做。 | — |
 
 规则：①本条只登记 P3-0d 期间/快照/重开口径；②关账快照与 P3-0b 截止库存同源（`effective_date`），不改默认库存/报表口径；③重开不删除历史快照，重述以新版本表达；④本条为 t1 实现口径，t4 独立验证与 t5 收口补充验证数字/合并信息时**只增不删**；⑤不写样本库、不做 P2-6/P3-0e。
 
@@ -103,7 +103,7 @@
 | P3D-10 | **统一守卫**：所有新增/移动 `stock_journal.effective_date` 的入口，在同一事务内按**期间升序** `SELECT ... FOR UPDATE` 锁定目标 `accounting_periods` 行后校验 `closed`；已关账 → 409 `PERIOD_CLOSED`（`data.period`）。期间行不存在视为开启；锁缺失行同时挡住并发关账插入。禁止「先查 status 再写」。 | `features/accounting-periods/guard.ts`、`inventory/posting.ts`、`inventory/stocktake-posting.ts`、`inventory/discovery-posting.ts` |
 | P3D-11 | **覆盖入口**：入库确认、出库确认/发货、撤销（单笔/批量）、数量更正、日期更正、库存调整、盘点回写（差异 + 盘盈发现），以及未入账单据改业务日期（显式用户日期不得落到关账月）。显式 `effectiveBusinessDate` 不能绕过：写进关账月一律 409；撤销/更正**显式写到开账月允许**（只新增反向/差额流水，不移动关账月旧流水）；日期更正同时检查**移出**的旧期间与**移入**的新期间（关账月内改到另一天也算移动旧流水）。 | 同左 + `date-corrections/create.ts`、`inventory/effective-date.ts` `documentSyncDates`、`business-date/change.ts` |
 | P3D-12 | **并发语义（关账 vs 写入）**：关账与写入共用 `lockInventoryWriter` 全局锁 + 期间行 `FOR UPDATE`。写入先提交 → 关账的 pending 统计与快照包含它；关账先提交 → 写入看到 `closed` 并 409。因此关账快照不漏已提交流水、也不会事后被移动；失败 409 零写入（业务表回滚，仅 `operation_attempts` 留证据）。 | `commands.ts`、`guard.ts`、`posting.ts` |
-| P3D-13 | **建单不拦**：关账月仍可创建待确认入库/出库单（尚未写流水），确认/发货时由守卫 409；管理员处理方式是重开后补单或改期。关账管的是入账，不是单据草稿。 | `inbound/create.ts`、`outbound/plans.ts`（未改） |
+| P3D-13 | **已废弃（被 P3D-17 取代）**：原「建单不拦」不再成立。t6 起关账月不能创建待确认入库/出库单，也不能把未入账单据业务日期改到关账月；确认/发货守卫（t2）保留为防御纵深（API 已不能经建单产生关账月 pending 单）。 | `inbound/create.ts`、`outbound/plans.ts`（t6 已改） |
 
 证据（t2）：`npx tsx --test apps/api/tests/accounting-period-guard.test.ts` **9/9 pass**（确认/发货 409 + 库存指纹不变；撤销默认/显式关账月 409、显式开账月 200 且关账快照不变；数量更正同上；日期更正移出/月内/移入 409 零写入、重开后移动且再关快照 lineCount=0；调整/盘点 409 零写入、重开后允许；未入账改业务日期 409；三组并发关账 vs 确认/撤销/日期更正均保持一致：快照不漏已提交流水、旧流水要么先移出要么被 409）。规格见 `docs/P3_0D_SPEC.md` §5。
 
@@ -116,6 +116,16 @@
 | P3D-16 | **请求与失败口径**：关账/重开带 `Idempotency-Key`（同期间同动作会话内复用，成功后清除），请求期间按钮锁定，双击只发一次；409 分别显示「该期间已关账，无需重复关账」「该期间处于开启状态，没有可重开的关账记录」，422 显示服务端中文原因；成功/失败后失效期间列表与详情查询，选中期间保持。 | 同左 + `queries.ts`、`hooks/*` |
 
 证据（t3）：`docs/P3_0D_SPEC.md` §8；提交见同批 t3 提交；`npm run build` **通过**（严格类型 + Web 构建）；`npm run check:preflight` **通过**（文案禁用词 0、设计 token 新增 0、裸 DOM title 0）；`npx playwright test tests/e2e/period-close.spec.ts` **4/4 passed**（首轮 3/4：antd 两字按钮自动插入空格的定位错误，修正 spec 后 4/4，见 `E2E_FLAKE_LEDGER` FL-12 备注）；受影响三 spec `maintenance-restore + maintenance + period-close` **13/13 passed**，在清理 4313/5176 残留 E2E 进程后连跑两次均通过（首两次因残留服务叠跑失败 ×2，登记 FL-12，环境项）；截图 `.local/evidence/p3-0d-period-close-{1440,1280}.png`（不进 Git）。
+
+### P3-0d t6 + t5 追加：关账月建单守卫与收口（生效，实现/收口口径）
+
+| # | 决定（生效） | 落点 |
+|---|---|---|
+| P3D-17 | **建单/改日期也拦（取代 P3D-13）**：入库创建、出库计划创建在 `validateBusinessDate` 之后、占号/任何 INSERT 之前调用 `assertPeriodsOpen`；解析后的业务日期（显式或默认今天）落在 closed 期间 → 409 `PERIOD_CLOSED`（`data.period`），**零写入（不占号、不落单据、不记编号计数）**；开放月/默认日期行为不变，重开后允许且失败请求不保存幂等结果（同键可重试成功）。未入账单据改业务日期沿用 t2 的 `business-date/change.ts` 守卫。**不改** t2 的入账/撤销/更正守卫代码。 | `inbound/create.ts`、`outbound/plans.ts`、t2 的 `accounting-periods/guard.ts`（复用） |
+| P3D-18 | **测试与防御纵深**：t6 后 API 无法再建出关账月 pending 单，t2 的确认/发货 409 场景改为在测试中直写模拟「040 前存量数据」，断言不变；该守卫保留为升级/直接改库场景的最后一道闸。收口不改产品代码（仅文档/.dsh），避免产生新 SHA 后重跑 L3。 | `apps/api/tests/accounting-period-guard.test.ts`、`accounting-period-create-guard.test.ts` |
+| P3D-19 | **P2-6 迁移号顺延**：039 已被 P3-0a/b 占用、040 已被 P3-0d 占用，P2-6 迁移号由「040/041」改为 **041**（下一号），批次表同步。 | `IMPLEMENTATION_PLAN` 批次表 |
+
+收口结论：t4 独立验证 **verdict=pass**（HEAD `5873c2a`）；定向 API **16/16**；完整 L3（t4 在 `5873c2a` 执行一次）：`npm run test` **816/816 pass**、完整 E2E 主套件 **397/397（44.9m）** + 目录套件 **20/20（4.5m）**，flaky 0、两套件 exit 0；t5 仅改文档/.dsh，**不重跑同 SHA 的常规 L3**（纪律：同 SHA 同条件只允许一次），L0/构建见验收。t4 findings：AF-P3-0D-1 已修（本文档与规格口径）、AF-P3-0D-2/3/4 登记 `AUDIT_FINDINGS` 计划内（文案批 / Web 批）。**未合并 master**，合并需用户明确批准。验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)。
 
 ## E2E 稳定性 P0 止血与证据/台账门槛（生效，2026-11-30 执行口径）
 

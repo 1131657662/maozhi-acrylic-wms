@@ -106,7 +106,7 @@
 
 ### 3.8 截止库存（P3-0b，只读；已合并 master `8eee934`）
 
-- `GET /stock/as-of` 与导出只读 `stock_journal.effective_date`，**不读 `stock` 当前值**，因此不改当前库存/报表口径；不做关账、快照或更正模式。
+- `GET /stock/as-of` 与导出只读 `stock_journal.effective_date`，**不读 `stock` 当前值**，因此不改当前库存/报表口径；本接口不做关账/快照（关账与关账快照见 [system.md](system.md) §2.7，P3-0d）。
 - 汇总：`source_del_flag=0`、商品 `inventory_eligible=1`、`effective_date<=date`（DATE 比较即含当天 23:59:59.999），按仓库/货主/商品 SUM 包数与吨数；净额为零的格不返回。负数行 `negative=true`，响应给 `negativeRows` 计数。
 - 待确认：已入账前 `inbound_receipts.posting_state='pending' AND status='pending'`、`outbound_orders.status IN ('open','partially_shipped')` 且有效业务日期（有日期更正取最新，否则 `business_date`）`<=date`；出库的待发量复用 `web-lists/outbound-actual.ts` 的实发/更正口径。每类最多 200 条，返回 `total` 与 `truncated`；行同时给 `businessDate` 与 `effectiveBusinessDate`。
 - 筛选：`warehouse`/`product` 为编码或名称包含匹配；`owner` 为显式货主码（逐码校验），未指定时包含全部货主（含停用），便于历史对账。

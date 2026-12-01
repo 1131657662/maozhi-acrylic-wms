@@ -1,11 +1,11 @@
 # P3-0d 月度硬关账/重述 — 规格（040 迁移 + 会计期间 API + 关账后写入守卫 + Web 页签）
 
-> 状态：实现口径（t1 API/迁移、t2 写入守卫、t3 Web 会计期间页签已完成）。独立验证/验收/L3 归 t4/t5；本文件定 API、数据模型、判定口径、守卫与 Web 入口，不改库存/流水/单据的业务含义。
+> 状态：已实现并收口（t1 API/迁移、t2 写入守卫、t3 Web 页签、t6 建单守卫；t4 独立评审 **pass**；验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)）。代码 HEAD `5873c2a`，分支 `codex/inventory-period-close`，**未合并 master**。
 > 相关：`DECISION_LOG`「P3-0d 月度硬关账/重述」、`IMPLEMENTATION_PLAN` 批次表、`REPORT_SPEC` §11.3（截止库存）、`DOMAIN_RULES` §2.2。
 
 ## 1. 范围与本批理解
 
-- 做：迁移 **040**（`accounting_periods` + 关账快照头/行）；关账/重开 API；期间列表/当前月/详情/快照摘要；契约、OpenAPI 与定向 API 测试（t1）。所有新增/移动 `stock_journal.effective_date` 的入口在关账月 409 `PERIOD_CLOSED`（t2，见 §5）。Web 在系统维护页新增「会计期间」页签（t3，见 §8）。
+- 做：迁移 **040**（`accounting_periods` + 关账快照头/行）；关账/重开 API；期间列表/当前月/详情/快照摘要；契约、OpenAPI 与定向 API 测试（t1）。所有新增/移动 `stock_journal.effective_date` 的入口在关账月 409 `PERIOD_CLOSED`（t2，见 §5）；入库/出库建单与改业务日期同样拦（t6，见 §5）。Web 在系统维护页新增「会计期间」页签（t3，见 §8）。
 - 不做：P2-6 导入、P3-0e 异常包/循环盘点；RBAC/多用户（当前单用户）；不改 `stock`/`stock_journal`/入出库单据的字段与数量语义；不写样本库；不新增侧栏/路由（Web 只加页签）。
 - 起点：`master@c1d5a6e`，分支 `codex/inventory-period-close`。
 
@@ -54,9 +54,9 @@
 
 并发与审计：关账/重开在同一事务内先 `lockInventoryWriter`（与库存写者同锁），再校验状态、写快照/状态与 `operation_log`（`accounting-period.close` / `accounting-period.reopen`，`target_kind=accounting-period`、`target_no=YYYY-MM`）。重开清空 `closed_at/by`，保留 `version` 与全部历史快照；再次关账 `version+1` 生成新版本作为重述证据。
 
-## 5. 关账后写入守卫（t2 已实现）
+## 5. 关账后写入守卫（t2 + t6 已实现）
 
-所有会新增或移动 `stock_journal.effective_date` 的入口，在同一事务内先对**目标期间行** `SELECT ... FOR UPDATE`（多期间按升序），再校验 `closed`；已关账一律 **409 `PERIOD_CLOSED`**（`data.period`），零写入（库存/流水/单据/审计业务表均回滚，仅失败尝试表保留）。
+所有会新增或移动 `stock_journal.effective_date` 的入口，以及入库/出库**建单与改业务日期**入口，在同一事务内先对**目标期间行** `SELECT ... FOR UPDATE`（多期间按升序），再校验 `closed`；已关账一律 **409 `PERIOD_CLOSED`**（`data.period`），零写入（库存/流水/单据/审计业务表均回滚，仅失败尝试表保留）。
 
 | 入口 | 守卫位置 | 说明 |
 |---|---|---|
@@ -68,6 +68,7 @@
 | 库存调整 | 同上（`stock.adjust` 写流水） | 操作日 = 上海今天 |
 | 盘点回写（差异 + 盘盈发现） | `inventory/stocktake-posting.ts`、`discovery-posting.ts` | 操作日 = 上海今天 |
 | 未入账单据改业务日期（F1 前置） | `business-date/change.ts` | 显式用户日期不得落到关账月（此时尚未产生流水，但会形成关账月工作面） |
+| **入库/出库建单（t6）** | `inbound/create.ts`、`outbound/plans.ts` | 解析后的业务日期（显式或默认今天）落在关账月 → 409；在占号/任何 INSERT 之前，**不占号、不落单据**；开放月/默认行为不变 |
 | 关账/重开本身 | `accounting-periods/commands.ts`（t1） | 锁同一期间行 + 全局库存写锁，先关账的写入被 409，先写入的计入关账快照 |
 
 并发语义：关账与写入共用 `lockInventoryWriter` 全局锁 + 期间行 `FOR UPDATE`。写入先提交 → 关账统计 pending/快照时能看到它；关账先提交 → 写入看到 `closed` 并 409。因此**关账快照不会漏掉已提交流水，也不会事后被移动**。仅「先查 status 再写」的实现被禁止（存在查完到写之间的窗口）。
@@ -76,7 +77,9 @@
 
 - 不做级联重算更晚已关账期间的快照；重开旧月份后，更晚期间的历史快照仍按其原关账时点保留（重述以新版本表达，不做自动重排）。
 - 无有效业务日的 pending 单据不参与关账拦截（同 P3-0b 口径）。
-- **建单不写流水**：允许在关账月创建待确认入库/出库单（`business_date` 落在该月），确认/发货时由守卫 409；管理员的处理方式是重开后补单或改期。未做「建单即拒绝」以保持「关账管的是入账，不是单据草稿」。
+- **建单/改日期也拦（t6）**：关账月不能创建待确认入库/出库单，也不能把未入账单据的业务日期改到关账月（409 `PERIOD_CLOSED`，零写入，不占号）；开放月与默认日期行为不变，重开后恢复。确认/发货守卫（t2）保留为防御纵深：t6 后 API 已建不出关账月 pending 单，只有升级前存量数据或直接改库才可能到达。
+- 关账快照/关账记录列表的 UI 入口只覆盖最近 24 个月窗口（`GET /accounting-periods?limit=24`）；更早月份的详情 API 仍可访问，UI 入口待 Web 批补（AF-P3-0D-3）。
+- 关账月的建单表单未在 Web 端预先禁用，保存时由 API 返回 `PERIOD_CLOSED` 中文原因（AF-P3-0D-4）。
 - 不做关账通知、导出、打印、审批流。
 
 ## 7. 验证
@@ -98,6 +101,12 @@ t3（L2）：
 - 受影响三 spec 连跑：`npx playwright test tests/e2e/maintenance-restore.spec.ts tests/e2e/maintenance.spec.ts tests/e2e/period-close.spec.ts` **13/13 passed**（Clean 端口下两次一致）。清理 4313/5176 残留 E2E 进程前的两次运行各失败 2 例，按环境项登记 `E2E_FLAKE_LEDGER` FL-12。
 - 截图：`.local/evidence/p3-0d-period-close-{1440,1280}.png`（不进 Git）；通过日志 `.local/evidence/p3-0d/e2e-impact.log`。
 
+t6（L2）：
+
+- `npx tsx --test apps/api/tests/accounting-period-create-guard.test.ts`：3/3（入库/出库创建显式关账月 409 + 库存指纹/编号计数不变；默认日期与显式开账月 200；当前月关账后默认创建 409、重开后恢复；入库/出库改业务日期到关账月 409）。
+- `accounting-period-guard.test.ts` 9/9：关账月确认/发货场景改用直写模拟 040 前存量数据（API 建单已被 t6 拦住，确认/发货守卫为防御纵深），断言未变。
+- L1：`npm run test:e2e:impact -- --paths=apps/api/src/features/inbound/create.ts,apps/api/src/features/outbound/plans.ts` → 26 spec / **79 passed**（8.0m，exit 0）。
+
 ## 8. Web（t3 实现口径）
 
 入口：**系统维护页新增「会计期间」页签**（`/maintenance` → 会计期间），不新增侧栏与路由，不改备份/健康页签的默认行为（默认仍为「备份」）。代码在 `apps/web/src/features/accounting-periods/`，挂载点 `features/maintenance/page.tsx`。
@@ -117,5 +126,6 @@ t3（L2）：
 - 关账/重开均带 `Idempotency-Key`：同一期间同一动作在会话内复用同一个键，成功后清除；提交期间按钮锁定（同步 ref 加锁 + 确认按钮 loading），双击确认只发一次请求。
 - 失败处理：关账 409 显示「该期间已关账，无需重复关账」；重开 409 显示「该期间处于开启状态，没有可重开的关账记录」；422 显示服务端中文原因（待确认单据 / 原因不合规）；其余按统一错误组件显示并提供重试。
 - 成功或失败后失效期间列表与详情查询；选中期间保持，关闭月份后仍能看到新版本关账记录。
+- 建单页（入库/出库）未预先感知关账月：关账月仍可打开新建表单，保存时由 API 返回 `PERIOD_CLOSED` 中文原因（AF-P3-0D-4，待 UI 批优化）。
 - 布局：1440/1280 无整页横向滚动；表格列宽固定、按仓库汇总允许换行；时间按上海时间显示。
 
