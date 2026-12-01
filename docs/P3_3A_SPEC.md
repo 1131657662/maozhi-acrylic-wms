@@ -10,7 +10,7 @@
 | 范围 | 042 给 `inbound_lines` / `outbound_lines` 加批次、等级、计量模式、件重字段与约束；契约与 API 接受并校验这些行字段；单据保存批次/等级/计量并返回；定向 API/迁移测试。Web 行编辑与详情展示归 t2（`apps/web` 不在本次写范围）。 |
 | 涉及文件 | `apps/api/migrations/042_line_batch_grade.{up,down}.sql`、`apps/api/src/db/migrate.ts`、`packages/contracts/src/{line-measure,inbound,outbound-plan,index}.ts`、`apps/api/src/features/document-lines/measure.ts`、`features/inbound/{create,repository}.ts`、`features/outbound/{plans,rows}.ts`、`scripts/sql/verify-line-batch-grade.sql`、`apps/api/tests/line-batch-grade*.test.ts` 与 4 个「最新迁移」计数测试（仅补 1 次 down）。 |
 | 必须守住的不变量 | ① 不改库存聚合/扣减口径：确认入库仍按行包数+吨数写 `stock` 与流水，`stock`/`stock_journal` 不动、不加批次列；② 批次必须属于**单据货主 + 该行商品**（服务端校验 + 验收 SQL 计数 0）；③ 100 克精度：件重整数克、必须是 100 的整数倍；④ 批次/等级/件重**不进库存键**（D2），聚合层仍不区分批次；⑤ 单据保存时的批号写快照，批次主数据改批号不回写历史单据；⑥ 建单（待确认）不产生任何库存/流水写入。 |
-| 明确不做 | 件重桶库存层 `stock_buckets`/按桶扣减/库存页两层（P3-3b）；`stock`→`stock_aggregate` 与行 `product_id`（P3-1）；拆聚合层或改库存键（D2）；出库实发按桶/件重录入（P4）；端侧（PDA/小程序）；P2-6 商品/批次 Excel 导入；件级追溯/序列号/标签；Web 页面改动（t2）；不做等级主数据表与白名单校验（D10）。 |
+| 明确不做 | 件重桶库存层 `stock_buckets`/按桶扣减/库存页两层（P3-3b）；`stock`→`stock_aggregate` 与行 `product_id`（P3-1）；拆聚合层或改库存键（D2）；出库实发按桶/件重录入（P4）；端侧（PDA/小程序）；P2-6 商品/批次 Excel 导入；件级追溯/序列号/标签；**货主级维度开关（批号/等级/件重/外部编码/包装是否启用）**归 P3-3b/后续，本批只保证行字段可空、无强制关联；Web 页面改动（t2）；不做等级主数据表与白名单校验（D10）。 |
 | 预计提交 | 2 笔：`docs(p3-3a)` 本理解+短规格+台账；`feat(p3-3a) 042 ...` 迁移/契约/API/测试（t2 另起 Web 提交）。 |
 | 验证 | 042 up/再迁移/down 守卫；迁移前后库存与流水指纹；批次跨货主/跨商品/不存在/停用拒绝且零写入；`grade` 空=未分级与值；`package_tonne`/`piece_weight` 字段组合（件数=包数、合计=总重量、按包吨不得带件重）；出库计划行创建/编辑保留未提交字段；HTTP 详情返回；库层 CHECK/FK 兜底；`npm run build`。 |
 
@@ -20,7 +20,7 @@
 
 | 列 | 类型 | 空值 | 说明 |
 |---|---|---|---|
-| `batch_id` | `CHAR(36)` | NULL | 批次 UUID；FK → `product_batches(id)` `ON DELETE RESTRICT`；件重行必填、按包/吨行可空 |
+| `batch_id` | `CHAR(36)` | NULL | 批次 UUID（**可选维度**，空=未分批）；FK → `product_batches(id)` `ON DELETE RESTRICT`；按件重不强制批次 |
 | `batch_no_snapshot` | `VARCHAR(64)` | NULL | 保存单据时的批号快照；批次改批号不回写 |
 | `grade` | `VARCHAR(32)` | NULL | 等级；NULL=未分级（写入时空串归一为 NULL），不做白名单 |
 | `measure_mode` | `VARCHAR(20)` | NOT NULL DEFAULT `package_tonne` | 值域 `package_tonne`/`piece_weight`（CHECK） |
@@ -41,28 +41,30 @@
 
 ## 3. 校验口径
 
-### 3.1 批次
+### 3.1 批次（可选维度）
 
-- 必须存在（否则 422 `LINE_BATCH_NOT_FOUND`）；
+- 批次是可空维度：`batch_id` 空 = 未分批，不阻塞保存（不同货主维度不同，有的没有批号）；
+- 有批次时必须存在（否则 422 `LINE_BATCH_NOT_FOUND`）；
 - `product_batches.owner_code` 必须等于单据头货主（422 `LINE_BATCH_OWNER_MISMATCH`）；
 - `product_batches.product_id` 必须等于该行商品 `master_products.id`（422 `LINE_BATCH_PRODUCT_MISMATCH`）；
 - 新建单据/新选批次时批次必须启用（422 `LINE_BATCH_INACTIVE`）；编辑未改批次时不重新校验启用状态（批次停用后仍可改备注）；
 - 批号只由服务端按 `batch_id` 回填快照，客户端不得直写 `batchNo`（防伪造）。
 
-### 3.2 等级
+### 3.2 等级（可选维度）
 
 - 自由文本 ≤32 字符，trim 后空串=未分级（NULL）；**不建等级主数据、不做白名单**（D10）；
+- **等级与批次相互独立**：不要求先选批次、不要求等级属于批次，按包/吨行也可只记等级；
 - 「建议来源」= 契约常量 `batchGradeSuggestions`（优等品/一等品/合格品/等外/协议品）+ 该货主历史使用值，仅作 Web 下拉候选，服务端不校验来源；
-- 等级可独立于批次记录（按包/吨行可无批次但有等级）；不因等级/质量阻止出库（D10）。
+- 不因等级/质量阻止出库（D10）。
 
 ### 3.3 计量模式与件重（100 克）
 
-- 按行选择；同一单可混用；契约 `measureMode` 省略时按 `package_tonne`。
+- 按行选择；同一单可混用；契约 `measureMode` 省略时按 `package_tonne`（每行总要有计量口径，保留必填）。
 - `package_tonne`：`packages` 包数 + `weightGrams` 总吨数照旧；不得提交件重明细（422 `LINE_MEASURE_INVALID`）。
-- `piece_weight`：必须选批次（422 `LINE_MEASURE_INVALID`）；入库行必须提交件重明细，且 `件数 = packages`、`Σ件重 = weightGrams`（否则 422 `LINE_MEASURE_INVALID`，`data.issues` 带全部原因）；
-- **件重是具体单件重量，逐个列出，不做重量区间/档位**：有几种重量就列几种（如 305.5kg、306.0kg 各若干件），`pieceWeightsGrams` 是逐件的精确克数数组；选择顺序是「产品名称/规格 → 批号 → 等级 → 该组合下的具体件重」，有包装条码时扫码解析产品/批次/等级/件重，无条码时先按产品信息定位再选具体件重（交互归 t2，P3-3b 桶层也必须按**完全相等的单件重量**归组，不得按范围切桶或做档位）；
+- `piece_weight`：批次可选（未分批也可按件重，仅在有 `batchId` 时校验归属/启用）；入库行必须提交件重明细，且 `件数 = packages`、`Σ件重 = weightGrams`（否则 422 `LINE_MEASURE_INVALID`，`data.issues` 带全部原因）；
+- **件重是具体单件重量，逐个列出，不做重量区间/档位**：有几种重量就列几种（如 305.5kg、306.0kg 各若干件），`pieceWeightsGrams` 是逐件的精确克数数组；选择顺序是「产品名称/规格 → 批号（如有） → 等级（如有） → 该组合下的具体件重」，有包装条码时扫码解析产品/批次/等级/件重，无条码时先按产品信息定位再选具体件重（交互归 t2，P3-3b 桶层也必须按**完全相等的单件重量**归组，不得按范围切桶或做档位）；
 - 件重元素：正整数克、100 的整数倍、单件 ≤ 2,000 kg、单行 ≤ 10,000 件（契约层 422 `VALIDATION_ERROR`）；
-- 出库计划行不存件重明细，只校验「按件重必须选批次」；实发件重/件数属 P3-3b/P4。
+- 出库计划行不存件重明细；实发件重/件数属 P3-3b/P4。
 
 ### 3.4 库存口径（本批不变）
 
@@ -83,7 +85,7 @@
 
 ## 6. 测试
 
-- `apps/api/tests/line-batch-grade.test.ts`：入库行落库与快照、幂等、跨货主/跨商品/不存在/停用拒绝零写入、件重口径 5 类拒绝、确认只写聚合层且无批次列、出库创建/编辑与再校验、HTTP 详情与 422。
+- `apps/api/tests/line-batch-grade.test.ts`：入库行落库与快照、幂等、批次/等级可选维度（按件重未分批可用、等级不依赖批次）、跨货主/跨商品/不存在/停用拒绝零写入、件重口径 4 类拒绝、确认只写聚合层且无批次列、出库创建/编辑与再校验、HTTP 详情与 422。
 - `apps/api/tests/line-batch-grade-migration.test.ts`：042 空库 up/down/up 结构一致、存量回填与指纹不变、down 守卫、库层 CHECK/FK 兜底。
 - 既有「最新迁移计数」测试（custom-fields/index/values、inventory-effective-date）与 `product-batches` 边界断言按 042 顺延/更新，只补一次 down、不放宽断言。
 
