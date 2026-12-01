@@ -14,6 +14,7 @@ import { getInbound } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
+import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { captureInboundSnapshots } from './snapshots.ts';
 
 export async function createInbound(db: Database, input: CreateInbound, key: string, actor: Actor) {
@@ -25,6 +26,8 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
       const replay = await replayCommand(tx, 'inbound.create', key, payload, actor, inboundReceiptSchema);
       if (replay) return replay;
       const date = validateBusinessDate(payload);
+      // P3-0d t6：关账月不得再建待确认入库单；显式/默认业务日期落到 closed 期间一律 409，零写入。
+      await assertPeriodsOpen(tx, [date.businessDate]);
       // P1-3 releases G0: every active owner is selectable, and the request must name one.
       const owner = await activeMaster(tx, 'owners', ownerCode);
       const warehouse = await activeMaster(tx, 'warehouses', payload.warehouseCode);

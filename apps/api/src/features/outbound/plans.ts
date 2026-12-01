@@ -19,6 +19,7 @@ import { lockInventoryWriter } from '../inventory/operation.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
 import { assertEditableHeader } from './edit-policy.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
+import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { captureOutboundSnapshots, captureVehicle } from './snapshots.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
@@ -30,6 +31,8 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
     const replay = await replayCommand(tx, 'outbound.create', key, plan, actor, detailSchema);
     if (replay) return replay;
     const date = validateBusinessDate(plan);
+    // P3-0d t6：关账月不得再建待确认出库计划；显式/默认业务日期落到 closed 期间一律 409，零写入。
+    await assertPeriodsOpen(tx, [date.businessDate]);
     const references = await validateReferences(tx, plan);
     // P1-3 releases G0: the plan writes the owner the operator picked (never the default owner).
     const owner = await activeMaster(tx, 'owners', plan.ownerCode);

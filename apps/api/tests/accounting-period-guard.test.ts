@@ -57,11 +57,47 @@ function periodClosed(error: unknown): boolean {
   return (error as AppError).code === 'PERIOD_CLOSED';
 }
 
+/**
+ * t6 起关账月不能再建单；为继续验证「确认/发货是最后一道闸」，直写模拟升级前已存在的
+ * 待确认单据（与 040 前数据同构），入口不经过建单守卫。
+ */
+async function legacyPendingInbound(db: import('../src/db/mysql.ts').Database, businessDate: string) {
+  const id = randomUUID();
+  await db.run(
+    `INSERT INTO inbound_receipts
+    (id,receipt_no,owner_code,warehouse_code,created_by,created_at,business_date,status,posting_state,source_del_flag)
+    VALUES(?,?,?,?,'owner',UTC_TIMESTAMP(3),?,'pending','pending',0)`,
+    [id, `RK-LEGACY-${id.slice(0, 8)}`, 'DEMO-SUPPLIER', 'DEMO-WH', businessDate],
+  );
+  await db.run(
+    `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,source_del_flag)
+    VALUES(?,?,?,2,'0.6050',0)`,
+    [`${id}-01`, id, 'ACR-032'],
+  );
+  return { id };
+}
+
+async function legacyPendingPlan(db: import('../src/db/mysql.ts').Database, businessDate: string) {
+  const id = randomUUID();
+  await db.run(
+    `INSERT INTO outbound_orders
+    (id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,created_at,business_date,status,source_del_flag)
+    VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),?,'open',0)`,
+    [id, `CK-LEGACY-${id.slice(0, 8)}`, '合成客户 1', 'DEMO-CUST-1', 'DEMO-SUPPLIER', '合成货主', 'DEMO-WH', '合成车辆', businessDate],
+  );
+  await db.run(
+    `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position,source_del_flag)
+    VALUES(?,?,?,?,1,'0.3025',1,0)`,
+    [randomUUID(), id, 'ACR-032', '腈纶原料 · 合成样本'],
+  );
+  return { id };
+}
+
 test('P3-0d 守卫：入库确认/出库发货在关账月 409 且零写入，重开后允许并计入再关快照', async () => {
   const c = await guardFixture();
   try {
     assert.equal((await c.close(c.target).expect(200)).body.data.version, 1);
-    const receipt = await c.inbound(c.day);
+    const receipt = await legacyPendingInbound(c.db, c.day);
     const beforeConfirm = await businessFingerprint(c.db);
     const blocked = await c.post(`/inbound/${receipt.id}/confirm`, {}).expect(409);
     assert.equal(blocked.body.code, 'PERIOD_CLOSED');
@@ -79,7 +115,7 @@ test('P3-0d 守卫：入库确认/出库发货在关账月 409 且零写入，�
     assert.equal(v2.version, 2);
     assert.equal(v2.snapshots[0]!.totalPackages, 2);
 
-    const plan = await c.plan(c.day);
+    const plan = await legacyPendingPlan(c.db, c.day);
     const beforeShip = await businessFingerprint(c.db);
     const shipBlocked = await c.ship(plan.id, c.day, 1, 302500);
     assert.equal(shipBlocked.status, 409);
