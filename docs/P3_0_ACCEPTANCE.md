@@ -48,7 +48,7 @@
 | 新增 E2E | `npx playwright test tests/e2e/stock-as-of.spec.ts` | **4/4 pass**（t4 在最终代码复跑；1440/1280 断言无整页横滚，截图 `.local/evidence/p3-0b-stock-as-of-{1440,1280}.png`） |
 | 相关 E2E（t3/t4） | 12 个 spec | **34/34 pass**（stock-as-of / stock-movements / stock-pending / stock-source / stock-adjustment / inventory-posting / numbering / report-derived / date-corrections / multiple-shipments / shipment-corrections / web-exports） |
 | **完整 `npm run test`（L3，t5）** | `npm run test` | **791/791 pass，exit 0（29m02s，1742375 ms）**；含 API（039/归属日/截止库存/日期更正/自定义字段迁移序号等）+ 小程序 + 设计 token / 文案 / impact-map 单测；日志 `.local/evidence/p3-0-l3-test.log` |
-| **完整 `npm run test:e2e`（L3，t5）** | `npm run test:e2e` | **未达全绿（未用 retries）**：首次 **390 passed + 1 failed（46.4m）**，失败 `stock-as-of.spec.ts:116`（FL-10 owner 选择 helper 时序，已修并 repeat5 20/20）；修复后第二次 **390 passed + 1 failed（45.7m）**，失败转为既有 `reports-charts.spec.ts:56` turnover（FL-11，非本批 039/截止库存路径；按队长止于不扩面、本批不修）；两次均因主套件失败未进入目录套件。证据 `.local/evidence/p3-0-l3-e2e.log`、`.local/evidence/p3-0-l3-e2e-2.log`、`.local/evidence/p3-0/stock-as-of-repeat5.log`；台账 FL-10/FL-11 |
+| **完整 `npm run test:e2e`（L3，t5）** | `npm run test:e2e` | **R10 全绿：主套件 391 passed（45.7m）+ 目录套件 20 passed（4.8m），exit 0，无失败/无 retry/flaky=0**；日志 `.local/evidence/p3-0-l3-e2e-3.log`。前两次同命令均 **390 passed + 1 failed**（未用 retries）：第一次 `stock-as-of.spec.ts:116`（FL-10 owner 选择 helper 时序，已修并 repeat5 20/20）；第二次既有 `reports-charts.spec.ts:56` turnover（FL-11，非本批 039/截止库存路径，按队长不修；R10 未复现）；台账 FL-10/FL-11 |
 
 - 证据：`.local/evidence/p3-0a-*`、`.local/evidence/p3-0b-*`、`.local/evidence/p3-0-l3-test.log`、`.local/e2e-artifacts/`（均不进 Git）；`.local/t4-verify/` 为 t4 一次性验证脚本（gitignore）。
 - **未写开发样本库** `maozhi_dev_sample`；迁移、回填、E2E 全部使用独立临时库。
@@ -59,8 +59,8 @@
 - **构建通过**：是（`npm run build` / `check:preflight` exit 0）。
 - **本地库演练**：是（039 up/down/再迁移、回填与日期更正链、截止查询/导出均在独立临时库执行）。
 - **浏览器验收**：是（本地临时库 + Playwright；1440/1280 截图与无整页横滚断言）；**不等于**实体设备/生产验收。
-- **完整 `npm run test` / 完整 `npm run test:e2e`**：见 §4（t5 各跑一次）；t4 与 t3 的定向证据不能替代 L3。
-- **完整 E2E 首跑失败与处理**：R9 两次全量均为 **390 passed + 1 failed**（无 retries）：第一次 `stock-as-of.spec.ts:101`（FL-10：测试辅助在下拉动画期间点 option 偶发不落选），已隔离/压测复现（单跑 20/20、并发 19/20、旧点选法 4/30），修 `chooseOwner` 为「输入名称+Enter+等待已选标签」后调用方 5 spec 26/26、`stock-as-of` repeat5 **20/20**；第二次失败转为既有 `reports-charts.spec.ts:56` turnover（FL-11：抓到页面初始默认区间请求，非本批报表/039 路径），按队长要求**止于不扩面、本批不修**。**L3 E2E 因此未达全绿，目录套件未运行**；是否以「非本批 flake」例外进入合并由队长/用户决定，本记录不宣称 L3 E2E 通过。
+- **完整 `npm run test` / 完整 `npm run test:e2e`**：见 §4（t5 各跑一次）；t4 与 t3 的定向证据不能替代 L3。最终代码（a5071e3，仅 docs/.dsh + `tests/e2e/owner-filter-helpers.ts`）上 L3 完整 test **791/791**、完整 E2E **主 391 + 目录 20，exit 0、无 retry**。
+- **完整 E2E 失败历史（如实登记）**：R9 两次全量均 **390 passed + 1 failed**（无 retries）：第一次 `stock-as-of.spec.ts:101`（FL-10：owner 选择 helper 在动画期间点 option 偶发不落选），隔离/压测复现（单跑 20/20、并发 19/20、旧点选法 4/30），修 `chooseOwner` 为「输入名称+Enter+等待已选标签」后调用方 5 spec 26/26、`stock-as-of` repeat5 **20/20**；第二次失败为既有 `reports-charts.spec.ts:56` turnover（FL-11：抓到页面初始默认区间请求，非本批报表/039 路径），按队长要求未扩面、未改该 spec，**R10 全量复跑未复现**并以 **391+20 全绿**通过。首两次失败未用 retries 刷绿，均在 `E2E_FLAKE_LEDGER` 留证（FL-10 已关闭、FL-11 开放跟踪）。
 - **未合并 master**：本批停在待用户验收；合并由队长按用户授权另外执行（`--no-ff`）。预览库/样本库迁移不在本批自动执行（F3，合并后处理）。
 
 ## 6. 未做与后续
@@ -83,8 +83,8 @@
 | F8 | low | Web 导出 `link.click()` 后立即 `URL.revokeObjectURL` | 记 AF-P3-0-6；Chromium E2E 正常，可选加固 |
 | F9 | low | 截止行名称/资格取当前主数据（商品改名/停用会影响历史显示） | 记 AF-P3-0-7；规格 §3 记录该边界 |
 | F10 | low（E2E 测试） | L3 主套件首跑 `stock-as-of.spec.ts:101` 失败：`chooseOwner` 在下拉打开动画期间点 option 偶发不落选（URL 缺 owner），非产品逻辑缺陷 | **测试修复（本批范围）**：`chooseOwner` 改为输入名称+Enter 并等待已选标签；调用方 5 spec 26/26、`stock-as-of` repeat5 20/20；登记 `E2E_FLAKE_LEDGER` FL-10 并关闭 |
-| F11 | low（E2E，非本批） | R9 第二次全量 `reports-charts.spec.ts:56` turnover 失败：抓到的 `fromDay=2025-11-01` 是页面初始默认区间请求，而非缩短后的 `2026-04-01`（既有 spec 等待/交互时序，未改报表与图表代码） | **按队长不扩面、本批不修**：登记 FL-11（开放），不提交 `report-chart-helpers.ts`/`reports-charts.spec.ts` 改动；是否以既有 flake 例外合并由队长/用户决定 |
+| F11 | low（E2E，非本批） | R9 第二次全量 `reports-charts.spec.ts:56` turnover 失败：抓到的 `fromDay=2025-11-01` 是页面初始默认区间请求，而非缩短后的 `2026-04-01`（既有 spec 等待/交互时序，未改报表与图表代码） | **按队长不扩面、本批不修**：登记 FL-11（开放跟踪）；不提交 `report-chart-helpers.ts`/`reports-charts.spec.ts` 改动；R10 全量 E2E **未复现**（391+20 全绿），合并前如再遇按既有 flake 由队长/用户判定 |
 
 ## 8. 修订记录
 
-- 2026-12-01：新建本记录（P3-0a/b 收口）。分支 `codex/inventory-asof`（起点 `master@d76cc12`），实现链 `ccc7f61` → `722c249` → `7e54b49`；t4 独立验证与评审 **verdict=pass**（无阻断，F1/F2/F3 medium、F4–F9 low）；t5 收口（本记录/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`/`REPORT_SPEC` §11.3/`DOMAIN_RULES`/`STOCK_PAGE_SPEC`/`.dsh`/L3）。L3 完整 test **791/791 pass**；完整 E2E 头两次均 **390 passed + 1 failed**（FL-10 已修/关闭，FL-11 既有 spec 非本批、按队长不修），**未达全绿且目录套件未运行**，不宣称 L3 全通过。**未合并 master**；不写样本库；预览库迁移留合并后处理。
+- 2026-12-01：新建本记录（P3-0a/b 收口）。分支 `codex/inventory-asof`（起点 `master@d76cc12`），实现链 `ccc7f61` → `722c249` → `7e54b49`；t4 独立验证与评审 **verdict=pass**（无阻断，F1/F2/F3 medium、F4–F9 low）；t5 收口（本记录/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`/`REPORT_SPEC` §11.3/`DOMAIN_RULES`/`STOCK_PAGE_SPEC`/`.dsh`/L3）。L3：完整 test **791/791**；完整 E2E 前两次均 390+1 failed（FL-10 已修/关闭，FL-11 既有 spec 非本批、R10 未复现），第三次（R10）**主套件 391 + 目录套件 20 全绿、exit 0、无 retry**。**未合并 master**；不写样本库；预览库迁移留合并后处理。

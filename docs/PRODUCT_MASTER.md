@@ -107,7 +107,7 @@
 **当前**
 - P2-4 自定义字段值/动态表单：**已合并 master**（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）；L3 完整 test/E2E 证据见 `P2_4_ACCEPTANCE.md` §4。
 - P2-5 索引/可搜索/回填/字段值导出：**已合并 master**（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步）；L3 完整 test **782/782**、完整 E2E 主 **387** + 目录 **20**，证据见 `P2_5_ACCEPTANCE.md` §4。
-- **P3-0a/b 流水业务日期 + 截止库存查询/导出 + 待确认清单：已在分支 `codex/inventory-asof` 实现待验收**（起点 `master@d76cc12`，提交 `ccc7f61`→`722c249`→`7e54b49`；039 迁移、`effective_date` 写入/回填、日期更正同步、`GET /stock/as-of` 与 XLSX/CSV 导出、库存页「截止日查询」抽屉；t4 评审 **verdict=pass**；L3 完整 test **791/791**；完整 E2E 未达全绿——首两次均 390 passed + 1 failed，FL-10 已修/关闭、FL-11 为既有 `reports-charts` flake（非本批，按队长不扩面），目录套件未运行，待队长/用户判定；**未合并 master**；验收见 `P3_0_ACCEPTANCE.md`）。
+- **P3-0a/b 流水业务日期 + 截止库存查询/导出 + 待确认清单：已在分支 `codex/inventory-asof` 实现待验收**（起点 `master@d76cc12`，提交 `ccc7f61`→`722c249`→`7e54b49`→收尾 `a5071e3`；039 迁移、`effective_date` 写入/回填、日期更正同步、`GET /stock/as-of` 与 XLSX/CSV 导出、库存页「截止日查询」抽屉；t4 评审 **verdict=pass**；L3 完整 test **791/791**、完整 E2E（R10）主套件 **391** + 目录套件 **20** 全绿、exit 0、无 retry；前两次各 390+1 failed 见 `E2E_FLAKE_LEDGER` FL-10/FL-11；**未合并 master**；验收见 `P3_0_ACCEPTANCE.md`）。
 - P2-6 商品/批次导入与 P2 验收：**未开工**（用户本批选择先做 P3-0a/b；迁移号 039 已由 P3-0a 占用，P2-6 顺延 040/041）。
 
 **下一阶段：P3-0 库存真实性**
