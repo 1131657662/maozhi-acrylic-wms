@@ -24,12 +24,25 @@
 | repeat5 | 单条用例 `--repeat-each=5` 的通过数（如 `5/5`、`4/5`）；未跑写「未跑」 |
 | 归类 | 产品 / 测试 / 环境 / 共享状态 / 待确认（用词与审计报告 §4 一致） |
 | 证据 | 指向具体 `trace.zip`、`error-context.md`、API 日志行号或 `report.json` 路径 |
-| 关闭条件 | 产品修复并 repeat5 通过，或测试修复并 repeat5 通过，或环境项已证实消除；**仅凭一次重试通过不得关闭** |
+| 关闭条件 | 见 §1.1 关闭标准（五列齐备 + 按根因给证据）；**仅凭一次重试通过或一次全量未复现不得关闭** |
+
+### 1.1 关闭标准（澄清，2026-12-01）
+
+> 口径来源：`AGENTS.md`「L3 失败诊断与重跑纪律」与 `docs/DECISION_LOG.md`「测试治理与 L3 失败诊断（生效）」。本节只澄清「什么时候能写已关闭」，不改变 §1 的记录字段。
+
+1. **五列齐备**：`首跑 / 重试 / 隔离 / repeat5 / 证据` 缺一不得关闭；未跑的列写「未跑」并说明原因，不能留空。
+2. **按根因给出证据**：
+   - **产品修复**：修复提交（SHA）+ 原失败用例 `--repeat-each` 通过数（如 `20/20`）+ 相关 spec 回归；
+   - **测试修复**：先证明「旧写法稳定失败」（隔离复现数据，如 `4/30`）→ 再给新写法 `--repeat-each` 通过数（如 `20/20`）+ 调用方 spec 回归，并在本行写明如何避免降低覆盖；
+   - **环境项**：证实消除（如 API 日志 `ECONNREFUSED=0` 连续多轮、孤儿测试库 0）或有同机 master/基线对比说明「与本批无关」。
+3. **不得关闭的情形**：仅一次重试通过；仅一次全量未复现；仅「本轮没再出现」；只改了重试次数/超时/等待时间但无复现数据；证据只有结论没有 trace/日志路径。
+4. **关闭写法**：在 §2 对应行写日期、修复提交、通过次数，状态改「已关闭（日期，修复方式）」；历史行只增不删。
+5. **与 L3 结论分离**：L3 通过不等于 FL 已关闭（P3-0a/b 即 L3 绿而 FL-11 开放），两者分别记录。
 
 常用命令（在仓库根目录执行，`webServer` 会自动起 4313/5176 并写证据到 `.local/e2e-artifacts/`）：
 
 ```powershell
-# 完整主套件（合并前门槛；是否带 retries 以当轮合同为准）
+# 完整主套件（L3 合并前门槛；常规 L3 不启用 retries，失败不得原样重跑）
 npx playwright test
 
 # 目录套件
@@ -49,7 +62,7 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 ## 2. 单条用例台账（模板 + 现行条目）
 
-> 新增失败时复制一行；「首跑 / 重试 / 隔离 / repeat5」四列缺一不得标记关闭。
+> 新增失败时复制一行；「首跑 / 重试 / 隔离 / repeat5 / 证据」五列缺一不得标记关闭（详见 §1.1）。
 
 | ID | 用例 | 现象 | 归类 | 首跑 | 重试 | 隔离 | repeat5 | 证据 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -63,7 +76,7 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | FL-08 | 目录套件 20 例 | — | — | 20/20（W1，合计 3 轮） | — | — | — | `.local/evidence/w1/catalog/` | 无 flaky |
 | FL-09 | `list-ux-a-resize.spec.ts:50` inbound/outbound 长任务 | 拖拽预览期出现 1 个 `longtask` 51–61 ms，超过 `>50ms` 断言 | 环境（性能阈值 + 机器负载；本批未改该 spec 与拖拽路径） | 失败 ×2（R8 主套件首跑） | 通过 ×2（`retries=1`，10.2s/10.6s） | 复现：分支 `--repeat-each=5` **6/10**；同机 master 基线 `62faf3a` **3/10** | 分支 inbound 2/5、outbound 4/5；master 基线 inbound 0/5、outbound 3/5 | R8 `report.json` + `main/list-ux-a-resize-*`（trace/error-context/截图）；隔离 `flake-isolation-repeat5.log`、基线 `flake-baseline-master-repeat5.log`（基线为临时 `git checkout --detach 62faf3a` 后运行、跑后恢复分支）；均在 `.local/evidence/w1-loading-rebase/` | **开放；已接受例外（用户 2026-11-30）**：不阻断加载态批合并，性能阈值项继续跟踪；口径见 `DECISION_LOG`「加载态批合并门槛例外」 |
 | FL-10 | `stock-as-of.spec.ts:101`（货主筛选） | 首跑断言 `url.searchParams.get('owner')` 期望 `DEMO-SUPPLIER`、实得 `null`；抽屉货主仍为「全部货主」——`chooseOwner` 直接点 antd 下拉 option 在打开动画期间偶发不落选（其余筛选/结果正常） | 测试（`owner-filter-helpers.chooseOwner` 点击时序；非产品库存/接口/截止库存逻辑缺陷） | 失败 ×1（R9 主套件首跑 390 passed + 1 failed，46.4m；无 retries） | 未用（L3 首跑不启用重试） | 单跑 `stock-as-of.spec.ts` **20/20**（4 用例 ×5，`--repeat-each=5`）；`--repeat-each=20 --workers=4` **19/20**（复现 1 次）；同条件 debug 旧点选法 **4/30 失败**、keyboard 选法 **30/30 通过** | 修复后 `stock-as-of.spec.ts --repeat-each=5` **20/20**（`.local/evidence/p3-0/stock-as-of-repeat5.log`）；`chooseOwner` 调用方 5 个 spec **26/26** | 首跑日志 `.local/evidence/p3-0-l3-e2e.log`（断言与 390 passed）；修复后 repeat5 日志 `.local/evidence/p3-0/stock-as-of-repeat5.log`；修复 `tests/e2e/owner-filter-helpers.ts` | **已关闭（2026-12-01，测试修复 + repeat5 20/20；R9 第二次全量中 stock-as-of 4/4 通过）** |
-| FL-11 | `reports-charts.spec.ts:56:3` turnover「shortening the default date preset」 | R9 第二次全量主套件失败：`shortened.report.fromDay` 期望 `2026-04-01`、实得 `2025-11-01`——抓到的仍是页面初始默认区间请求（开发态可能存在重复/滞后请求），非本批 039/截止库存路径 | 环境/测试（既有 spec 的响应等待与 antd RangePicker 交互时序；本批未改该 spec 与报表/图表代码） | 失败 ×1（R9 第二次全量 390 passed + 1 failed，45.7m；无 retries） | 未用（L3 首跑不启用重试） | **未完成**：队长要求止于不扩面、不修该 spec，未在最终代码上隔离 repeat5 | 未跑 | 失败日志 `.local/evidence/p3-0-l3-e2e-2.log`；R10 全量复跑同用例通过（未复现） | **开放（未修复；R10 未复现，合并前如再遇由队长/用户判定）** |
+| FL-11 | `reports-charts.spec.ts:56:3` turnover「shortening the default date preset」 | R9 第二次全量主套件失败：`shortened.report.fromDay` 期望 `2026-04-01`、实得 `2025-11-01`——抓到的仍是页面初始默认区间请求（开发态可能存在重复/滞后请求），非本批 039/截止库存路径 | 环境/测试（既有 spec 的响应等待与 antd RangePicker 交互时序；本批未改该 spec 与报表/图表代码） | 失败 ×1（R9 第二次全量 390 passed + 1 failed，45.7m；无 retries） | 未用（L3 首跑不启用重试） | **未完成**：队长要求止于不扩面、不修该 spec，未在最终代码上隔离 repeat5 | 未跑 | 失败日志 `.local/evidence/p3-0-l3-e2e-2.log`；R10 全量复跑同用例通过（未复现） | **开放（未修复）**：R10 一次未复现 ≠ 关闭，关闭需最终代码上隔离 repeat5 通过或证实消除（§1.1）；合并前如再遇按「三个结论分离」由队长/用户判定 |
 
 
 > W1（2026-11-30）已完成：主套件 **377/377 首跑全绿**（42.1 min，flaky=0）、目录套件 **20/20**（4.7 min），登录 5 次、MySQL 零新增告警、无 ECONNREFUSED。上表每一行均能指到 `.local/evidence/w1/` 或对应批次证据；「未复现」不等于已修，FL-04/05/07 保持开放并在 P1 批次跟踪。
@@ -86,6 +99,8 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 > - **绿**：首跑全绿；或首跑失败全部在重试后通过且已登记 flaky、隔离结论明确。
 > - **红**：存在稳定失败（隔离可复现且 repeat5 未通过），或失败无法归因（缺 trace / 缺 API 日志）。
 > - 报告必须同时给出首跑与重试后数字，禁止只报重试后的通过数。
+> - **主/目录独立判定**：主套件与目录套件分别记录、分别判定；目录套件未运行 = 未通过，不得用主套件绿抵销或只报合计。
+> - **三个结论分离**：本轮 L3 是否通过 ≠ FL 是否关闭 ≠ 是否可合并；仅一次全量未复现不得关闭 FL（见 §1.1）。
 
 ---
 
@@ -99,3 +114,4 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 2026-11-30 | FL-09 例外接受（用户确认） | 用户接受 FL-09 为环境 flaky，不阻断加载态批合并；台账状态改为「开放；已接受例外」，口径登记 `DECISION_LOG`「加载态批合并门槛例外」；其余规则（失败必留证、禁止用 retries 冒充全绿）不变 |
 | 2026-12-01 | R9 回填（P3-0a/b 收口） | 主套件两次 `retries=0` 均 390 passed + 1 failed：第一次 FL-10（`stock-as-of` owner 选择 helper 点击时序，已改 keyboard 选择，repeat5 20/20、调用方 26/26，关闭）；第二次 FL-11（`reports-charts` turnover 抓到初始默认区间请求，既有 spec/环境时序，按队长不扩面本批不修，开放）。目录套件因主套件失败未运行；3 条证据日志见 `.local/evidence/` |
 | 2026-12-01 | R10 回填（P3-0a/b 收口，最终代码 `a5071e3`） | 完整 `npm run test:e2e`（`retries=0`）**主套件 391/391 passed（45.7 min）+ 目录套件 20/20 passed（4.8 min），exit 0、flaky=0**；FL-11 未复现，保持开放跟踪；L3 E2E 达成；证据 `.local/evidence/p3-0-l3-e2e-3.log` |
+| 2026-12-01 | 新增 §1.1 关闭标准（澄清）与 §3 判定补强 | 固化 FL 关闭「五列齐备 + 按根因给证据」、仅一次重跑或一次全量未复现不得关闭；FL-11 明确保持 **OPEN**（R10 未复现不算关闭）；§3 增加主/目录独立判定与「L3 通过 ≠ FL 关闭」；口径见 `DECISION_LOG`「测试治理与 L3 失败诊断（生效）」与 `AGENTS.md`「L3 失败诊断与重跑纪律」 |

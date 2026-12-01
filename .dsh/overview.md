@@ -92,7 +92,7 @@
 仓库文档反复强调：**代码完成 ≠ 构建通过 ≠ 模拟器验证 ≠ 实体设备验收 ≠ 生产验收**（`AGENTS.md:12`）。
 
 - 已具备：可运行的本地闭环、自动化测试与 Playwright 套件、API 契约生成、迁移体系。
-- 测试预检：L0 `check:preflight`（typecheck + 文案/token/裸 title，不启浏览器）与 L1 `test:e2e:impact`（impact-map 选受影响 spec、无映射 fail closed）已于 2026-11-30 随 merge `effd89b` 合并 master（代码 HEAD `a0974ca`，origin/master 同步）；impact-map 119 spec/103 前缀，变更集含删除与未跟踪文件，`scripts/` 不再整体 skip；L2/L3 口径见 `AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md`，完整 L3（完整 test + 完整 E2E 各一次）未在该批执行。
+- 测试预检：L0 `check:preflight`（typecheck + 文案/token/裸 title，不启浏览器）与 L1 `test:e2e:impact`（impact-map 选受影响 spec、无映射 fail closed）已于 2026-11-30 随 merge `effd89b` 合并 master（代码 HEAD `a0974ca`，origin/master 同步）；impact-map 119 spec/103 前缀，变更集含删除与未跟踪文件，`scripts/` 不再整体 skip；L2/L3 口径见 `AGENTS.md`「验证与证据」与 `docs/DECISION_LOG.md`，完整 L3（完整 test + 完整 E2E 各一次）未在该批执行。**2026-12-01 起 L3 另有「测试治理与 L3 失败诊断」纪律（同 SHA 同条件一次常规 L3、失败冻结证据并保留上下文缩小复现、根因分类、修复后新 SHA 再做 L3、禁止同 SHA 反复全量碰绿、主/目录套件独立记录与判定、FL 关闭标准、测试代码修改须单独说明、三个结论分离、合并需用户明确批准）**，口径在 `AGENTS.md`「L3 失败诊断与重跑纪律」与 `docs/DECISION_LOG.md` 同名条，台账 `docs/E2E_FLAKE_LEDGER.md` §1.1。
 - P3-0a/b（**已合并 master：merge `8eee934`，代码 HEAD `614b2b2`，origin/master 同步；合并后收尾在 `codex/p3-0-closeout`**）：039 派生归属日、截止库存 API/导出、Web 截止日抽屉；t4 评审 **verdict=pass**；L3 完整 `npm run test` **791/791**、完整 E2E（R10）**主 391 + 目录 20 全绿、exit 0、无 retry**（前两次各 390+1 failed 见台账 FL-10/FL-11；**FL-11 仍 OPEN，L3 通过 ≠ FL-11 解决**），证据见 `docs/P3_0_ACCEPTANCE.md` §4。未写样本库；预览库 039 迁移留合并后处理。
 - 未具备：打印、真实模板联调、切换演练、实体 PDA/微信真机验证、生产部署。
 - 已知未达标项：周转率冷启动性能（README / `docs/README.md` §4），以及 `docs/FULLSTACK_AUDIT.md` 中记录的 P1/P2 问题（部分未修复）。

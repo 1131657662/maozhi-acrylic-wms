@@ -23,6 +23,7 @@
 | 间距、字号、颜色、栅格、卡片、响应式 | `VISUAL_SPEC.md` |
 | 操作入口、选择、查询抽屉、详情多入口 | `WEB_UX_SPEC.md` |
 | 报表算术与对账等式 | `REPORT_SPEC.md` |
+| 测试层级（L0/L1/L2/L3）、L3 失败诊断与重跑纪律、flaky 关闭标准 | `AGENTS.md`「验证与证据」+ `DECISION_LOG.md`「测试治理与 L3 失败诊断（生效）」 |
 | 某条决定是否还有效 | `DECISION_LOG.md` |
 
 其他文档只引用，不重复定义；同一规则在两处出现且不一致时，按本表判定。
@@ -102,8 +103,10 @@
 | `P1_3_ACCEPTANCE.md` | P1-3：G1 盘点歧义守卫 → 放开 G0 → 迁移 033 收紧、G4 停用守卫、货主页签列与 F4 空态；完整 test 717/717、build 0、主 E2E 372/372 + 目录 20/20、迁移演练 PASS（merge `580ee89`） |
 | `P1_5_REGRESSION.md` | P1-5 回归与迁移验收（只读）：033 应用与 checksum、owner 空值/孤儿、按货主分区的聚合对账、联系人/默认货主/停用/同名约束、复用完整 test/E2E/构建证据、P2 go（有条件）与 F1–F6 |
 | `E2E_STABILITY_AUDIT.md` | E2E 稳定性只读审计（2026-11-30，基线 `84b6cb8`）：五轮失败分布、根因、P0/P1/P2 整改路线与合并缺口 |
-| `E2E_FLAKE_LEDGER.md` | E2E flaky 台账（现行）：首跑/重试/隔离/repeat5 记录、W1 轮次与 FL-01~08 状态 |
+| `E2E_FLAKE_LEDGER.md` | E2E flaky 台账（现行）：首跑/重试/隔离/repeat5 记录、§1.1 关闭标准、W1/R8–R10 轮次与 FL-01~11 状态（**FL-11 开放**） |
 | `E2E_P0_ACCEPTANCE.md` | E2E P0 止血批验收：证据留存、MySQL 清理/调参/回收、登录 ≤6、paste 修复与 W1 全量（已合并 master：merge `5c9c638`；代码 HEAD `e939734`、收尾 `1f35f89`） |
+| `TEST_PREFLIGHT_ACCEPTANCE.md` | 测试预检 L0/L1/L2/L3 批验收：`check:preflight`、文案/token 基线、impact-map 与 fail closed、L1 单测 18/18、t6 漏判修复、L2/L3 口径登记（已合并 master：merge `effd89b`；代码 HEAD `a0974ca`） |
+| `P3_0_ACCEPTANCE.md` | P3-0a/b 库存真实性验收：039 归属日与回填、截止库存 API/导出、Web 截止日抽屉；含 R9 两次 390+1（FL-10/FL-11）与 R10 391+20 的 L3 记录、L3 通过 ≠ FL-11 解决（已合并 master：merge `8eee934`） |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |
@@ -251,6 +254,7 @@ MASTER_DATA_SPEC归B6a、STOCKTAKE_SPEC归B6e、PRINT_SPEC归B9、CUTOVER_PLAN�
 修订记录：C17 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
 修订记录：C18 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
 修订记录：2026-11-27 按 `MULTI_OWNER_SPEC` §18 C3/C4/C5 修订：①术语表增货主/客户/默认货主/计量模式/批次等级/拣货通道/拣货任务/唯一实发，货主与双层库存条目去掉「待合并」；②小程序定义由「纯只读」改为「只读查询 + 仅纸单提交发货选择」；③不做清单把批次/序列号行改为「批次/等级纳入首版、序列号/件级与标签打印仍不做」，并补多货主自助端、计费结算、库位垛位与标签打印边界；④登记 `P1_1_OWNER_BASE_SPEC.md` 与 `P1_2_OWNER_FILTER_SPEC.md`（新增文件按 §1.2 先登记）。代码、接口、迁移（最高仍 031，032 未启用）与页面均未实现，本次只改文档。
+修订记录：2026-12-01 登记「测试治理与 L3 失败诊断」索引：§1.1 增「测试层级（L0/L1/L2/L3）、L3 失败诊断与重跑纪律、flaky 关闭标准」的权威来源（`AGENTS.md`「验证与证据」+ `DECISION_LOG.md` 同名条）；补登记原未入索引的 `TEST_PREFLIGHT_ACCEPTANCE.md` 与 `P3_0_ACCEPTANCE.md`；台账行更新为 FL-01~11（FL-11 开放）并指向 §1.1 关闭标准。只改文档，不改代码与测试脚本。
 
 ### B4d 本轮验收登记（2026-11-11）
 

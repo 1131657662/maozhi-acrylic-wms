@@ -183,6 +183,7 @@ src/lib/            通用工具
 - E2E：`tests/e2e/*.spec.ts`，主套件 + 目录套件；夹具会建临时库并删库，不能当只读命令使用。鉴权会话默认走 `tests/e2e/session.ts` 的服务级登录（直接调产品 `login()`，不产生 HTTP `/api/v1/auth/login`，不占 20 次/15 分钟限流）；仅 identity 与 workbench AuthGate 用例覆盖 HTTP 登录。失败证据、JSON 报告与 E2E API 日志落 `.local/e2e-artifacts/{main,report.json,e2e-api.log}`（`.local/` 不进 Git）；`scripts/e2e-teardown.ts` 经 Playwright `globalTeardown` 回收本轮临时库，`scripts/e2e-api.ts` 启动时按指针回收上次库并 sweep >120 min 的 `maozhi_test_*`/`maozhi_restore_*`。
 - 性能：`tests/performance/`、`scripts/verify-*-performance.ts`。
 - 测试预检命令：`npm run check:preflight`（L0，不启浏览器）与 `npm run test:e2e:impact -- --base=<ref>`（L1，默认 `HEAD`，批次收口用 `origin/master`；`--dry-run`/`--paths` 仅供排障）。L1 变更集含 `git diff` 的删除文件与 `git status --porcelain -z --untracked-files=all` 的未跟踪文件；impact-map 覆盖全部 E2E spec（119 spec/103 前缀），新增/改名 spec 或目录必须同步，单测会校验覆盖；无映射路径不得跳过或退回 smoke，删除 spec 明确 fail closed。失败证据/flaky/登录预算仍按 `docs/E2E_FLAKE_LEDGER.md` 与 `AGENTS.md` 执行。
+- L3 纪律（2026-12-01 起）：`npm run test:e2e` 的 L3 要求主套件与目录套件分别执行、分别记录、分别判定（不因主套件失败跳过目录套件）；同 SHA 同条件只允许一次常规 L3，失败先冻结证据并缩小复现、根因分类，修复落新 SHA 后再做 L3，禁止同 SHA 反复全量碰绿；FL 关闭按 `docs/E2E_FLAKE_LEDGER.md` §1.1；「L3 通过 / flaky 关闭 / 可合并」三个结论分离，合并需用户明确批准。规则见 `AGENTS.md`「L3 失败诊断与重跑纪律」与 `docs/DECISION_LOG.md`「测试治理与 L3 失败诊断（生效）」。
 
 ## 11. 环境变量与命令
 
