@@ -1331,3 +1331,21 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 
 | MU-18 | **t5 收口**：`MULTI_USER_ACCEPTANCE.md`、`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`/`.dsh` 更新，F1 规格修正，P2-6 迁移号顺延 042；不合并 master。L3：R13（代码 `d9c9a2a`）完整 `npm run test` **825/825**、完整 E2E 主套件 **398 passed + 1 failed**（FL-13 `corrections.spec.ts:192` 日期面板点击时序；隔离 0/15 复现，登记 OPEN）、目录套件 **20/20**；R14（`d38d780`，t5 文档提交，代码字节同 `d9c9a2a`）完整 E2E 主套件 **399/399**、目录套件 **20/20**、exit 0、flaky 0。三个结论分离：L3 R14 通过 ≠ FL-13 关闭 ≠ 可合并（需用户批准）。 | `MULTI_USER_ACCEPTANCE.md` §4、`E2E_FLAKE_LEDGER` FL-13/R13/R14 |
 规则：①本条只登记基础多用户口径与 t1–t3 实现，不改库存/单据/扫码/盘点业务链路；②角色中文只允许「管理员」「仓管员」，界面与文案不得直接显示 `admin/operator`；③`货主` 仍是业务维度，不是登录/隔离主体；④后续调整角色集合或权限口径须另开分支并重新登记；⑤t1–t6 不写开发样本库；合并已按用户授权完成（merge `e8061a8`），此后改口径须另开分支并重新登记；⑥Web 隐藏入口不替代 API 拦截：页面按会话角色渲染，API 仍以 403 `ROLE_NOT_ALLOWED` 兜底，两者口径不一致时以 API 为准。
+
+## P3-3a 单据行批次/等级/计量模式/件重 042（生效，实现口径）
+
+2026-12-02 按团队目标开工 P3-3a：P3-3 拆两段，本批只做**单据行字段与校验**（042），件重桶库存层归 P3-3b。分支 `codex/p3-3a-line-batch-grade`（起点 `master@2346e2d`），规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)；不合并 master，改库存聚合/扣减口径与 P3-1/P3-2 均不在本批。与 `MULTI_OWNER_SPEC` §5.1/§5.2/§9.3/§10.2 冲突处按本条（已实现且有测试）。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| P3A-1 | **042 加列**：`inbound_lines` 增 `batch_id`/`batch_no_snapshot`/`grade`/`measure_mode`/`piece_weights_json`；`outbound_lines` 增前四列（不存件重明细，实发件重来自发货桶，P3-3b/P4）。`batch_id CHAR(36) NULL` + FK `product_batches(id)` `ON DELETE RESTRICT` + 索引；`grade VARCHAR(32) NULL`；`measure_mode VARCHAR(20) NOT NULL DEFAULT 'package_tonne'` + CHECK(`package_tonne`,`piece_weight`)。 | `042_line_batch_grade.{up,down}.sql`、`db/migrate.ts` |
+| P3A-2 | **存量回填**：先加可空 `measure_mode` → `UPDATE ... WHERE measure_mode IS NULL` 回填 `package_tonne` → `MODIFY ... NOT NULL DEFAULT`；批次/等级/件重保持 NULL；库存/流水/单据数量与金额不变。down 有批次/等级/件重/非默认模式时拒绝回退。 | 042、`db/migrate.ts`、`scripts/sql/verify-line-batch-grade.sql` |
+| P3A-3 | **批次归属**：行上只有 `product_code`，没有 `owner_code`/`product_id`（P3-1 才落行），**无法表达复合外键**；库层只 FK 保证批次存在，货主+商品一致性由服务端按行校验（`LINE_BATCH_OWNER_MISMATCH`/`LINE_BATCH_PRODUCT_MISMATCH`），验收 SQL 把跨货主/跨商品计数固定为 0；P3-1 补 `product_id` 后再升级为复合外键（已登记边界）。 | `features/document-lines/measure.ts`、验收 SQL |
+| P3A-4 | **批次启用与快照**：新建单据/新选批次必须启用（422 `LINE_BATCH_INACTIVE`）；编辑未改批次不重校验启用（批次停用后仍可改备注）。批号由服务端按 `batch_id` 写入 `batch_no_snapshot`，客户端不得直写；批次改批号不回写历史单据。 | 同上、`features/{inbound,outbound}` |
+| P3A-5 | **等级口径**：自由文本 ≤32、trim 后空串=NULL（未分级）；不建等级主数据、不做白名单（D10），候选=契约常量 `batchGradeSuggestions` + 该货主历史值，仅 Web 建议；等级可独立于批次记录，不按等级拦截出库。 | `contracts/line-measure.ts`、`contracts/batches.ts` |
+| P3A-6 | **计量模式与件重**：按行选择，`measureMode` 省略=package_tonne；按包/吨不得带件重明细；按件重必须选批次，入库行必须带件重明细且 `件数=packages`、`Σ件重=weightGrams`；**件重是具体单件重量、逐个列出，不做重量区间/档位**（选择顺序：产品名称/规格→批号→等级→该组合下的具体件重，如 305.5kg、306.0kg；有包装条码时扫码解析产品/批次/等级/件重，无条码时先按产品信息定位再选具体件重）；件重为**整数克数组**（DB `piece_weights_json`，100 的整数倍、单件 ≤2,000 kg、单行 ≤10,000 件），与全仓 `weightGrams` 口径一致（细化 `MULTI_OWNER_SPEC` §9.3 的「4 位小数吨字符串数组」为整数克，避免浮点转换）；P3-3b 桶层只能按**完全相等的单件重量**归组件数，不得按范围切桶。 | `contracts/line-measure.ts`、`features/document-lines/measure.ts` |
+| P3A-7 | **库存口径不变**：确认入库仍按行 `packages`/`weight_tonnes` 写聚合层 `stock` 与 `stock_journal`；`piece_weight` 行在 P3-3a 同样只入聚合层（桶层 P3-3b 才建）；`stock`/`stock_journal` 不加批次/等级/层列，库存与流水指纹零变化。 | `features/inbound/confirm.ts`（未改）、测试 |
+| P3A-8 | **API**：入库 `POST /inbound` 行接受 `measureMode`/`batchId`/`grade`/`pieceWeightsGrams`；出库 `POST /outbound` 与 `PATCH /outbound/:id` 行接受 `measureMode`/`batchId`/`grade`；详情行返回 `measureMode`/`batchId`/`batchNo`/`grade`（入库另含 `pieceWeightsGrams`）。错误码 422：`LINE_BATCH_NOT_FOUND`/`LINE_BATCH_OWNER_MISMATCH`/`LINE_BATCH_PRODUCT_MISMATCH`/`LINE_BATCH_INACTIVE`/`LINE_MEASURE_INVALID`（`data.issues`）。 | `contracts/{line-measure,inbound,outbound-plan,index}.ts`、`features/{inbound,outbound}` |
+| P3A-9 | **测试与边界**：新增 042 up/down/再迁移、存量回填、down 守卫、库层 CHECK/FK、批次跨货主/商品/停用拒绝、grade 空/值、package_tonne/piece_weight 组合、出库创建/编辑保留、HTTP 详情与库存/流水指纹测试；「最新迁移计数」4 个迁移测试与 `product-batches` 边界断言随 042 顺延（只补一次 down、不放宽断言）。Web 行编辑/详情展示归 t2；件重桶层（P3-3b）、P3-1/P3-2、端侧、P2-6 不做。 | `apps/api/tests/line-batch-grade*.test.ts` 等 |
+
+规则：①本批只改单据行字段/校验与契约，不改库存聚合、扣减口径、确认/撤销/更正/盘点链路，也不改扫码与端侧；②批次/等级/件重不进库存键（D2 继续生效）；③批次停用只影响新单据选批，历史单据仍可读；④「等级来源」= 建议常量 + 货主历史值，服务端只做长度/归一校验，不做白名单；⑤P3-3b 才建 `stock_buckets`、按桶扣减与库存页两层，届时不得回改本批字段语义；⑥不写开发样本库、不合并 master（合并需用户批准）。
