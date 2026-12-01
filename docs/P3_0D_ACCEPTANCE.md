@@ -1,9 +1,9 @@
 # P3-0d 月度硬关账/重述 — 验收记录
 
 > 批次：P3-0d（040 会计期间/关账快照/重开 + 关账后写入守卫 + 关账月建单守卫 + Web 期间页签）
-> 分支：`codex/inventory-period-close`（起点 `master@c1d5a6e`），代码 HEAD `5873c2a`；本验收文档与批次收尾提交在同分支，**未合并 master**。
+> 状态：**已按用户授权以 `--no-ff` 合并 master：merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步 `4bf50e0`**；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。
 > 日期：2026-12-01。评审：t4 独立验证 **verdict=pass**（findings 见 §5）。
-> 关联：`DECISION_LOG`「P3-0d 月度硬关账/重述」P3D-1…18、`IMPLEMENTATION_PLAN` 批次表、[P3_0D_SPEC.md](P3_0D_SPEC.md)、`AUDIT_FINDINGS` AF-P3-0D-1…4。
+> 关联：`DECISION_LOG`「P3-0d 月度硬关账/重述」P3D-1…19、`IMPLEMENTATION_PLAN` 批次表、[P3_0D_SPEC.md](P3_0D_SPEC.md)、`AUDIT_FINDINGS` AF-P3-0D-1…4。
 
 ## 1. 交付范围
 
@@ -26,7 +26,8 @@
 | `a50fb55` | t2：`accounting-periods/guard.ts` + 9 类写入入口守卫 + 并发测试；4 个迁移测试因 040 成为最新迁移多一次 down（断言未改） |
 | `491f604` | t3：Web 系统维护页「会计期间」页签 + `period-close.spec.ts`（4 例）+ impact-map + 文档 |
 | `5873c2a` | t6：入库/出库建单守卫（409 零写入）+ `accounting-period-create-guard.test.ts`（3 例）；t2 守卫测试改用直写模拟存量数据 |
-| 本收尾提交 | t5：本验收 + PRODUCT_MASTER/IMPLEMENTATION_PLAN/AUDIT_FINDINGS/DECISION_LOG/.dsh（仅文档） |
+| `c8cf3f8` | t5：本验收 + PRODUCT_MASTER/IMPLEMENTATION_PLAN/AUDIT_FINDINGS/DECISION_LOG/.dsh（仅文档） |
+| `4bf50e0` | **合并提交**：用户授权 `--no-ff` 合并 master（parents `c1d5a6e` + `c8cf3f8`），origin/master 同步；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh） |
 
 ## 3. 功能验收清单
 
@@ -61,7 +62,16 @@ flaky 0，两套件 exit 0。计数核对：上一批完整 test 800 → +16（�
 
 **本收尾未重跑完整 L3**：t5 只改文档/.dsh，代码与测试字节未变；按「同 SHA 同条件只允许一次常规 L3」纪律，沿用 t4 在 `5873c2a` 的 L3 结论，不重复全量。本批为文档收尾批，按 L0 + 构建执行；L1 各批记录：t2 14 spec/40 passed、t3 三 spec 13/13（两次，见 FL-12）、t6 26 spec/79 passed。
 
-**边界**：以上是本机自动化与本地合成/临时库证据；不等于实体设备、生产或现场验收。常驻预览库 `maozhi_dev_sample` 当前 schema 停在 031，040 未应用（与既有批次一致：预览/演示库升级不在本批，留合并后处理）。
+**边界**：以上是本机自动化与本地合成/临时库证据；不等于实体设备、生产或现场验收。
+
+**预览库 schema 与 040 迁移决定（合并后核对，2026-12-01）**：
+
+| 库 | 当前 schema | 040 状态 | 决定 |
+|---|---|---|---|
+| 预览克隆 `maozhi_preview_ee33f6c8441a55c0`（`.local/mysql/fixed-preview.json`） | 最高 `040_accounting_periods`（039/038 均在列） | **已应用**：`state='applied'`，`accounting_periods`/`accounting_period_snapshots`/`accounting_period_snapshot_lines` 三表存在；`stock` 127 行 / 4637 包 / 1393.1562 吨不变 | 由队长/用户在合并后用 `.local/preview-040-migrate-admin.ts` 执行 `migrateUp`，迁移前备份 `.local/preview-before-040.sql`；本收尾批只读核对、未写库。预览服务进程早于合并启动，需按既有预览约定重启后才会加载合并后的会计期间 API/页面（收尾时点 4311/5174 未监听）。 |
+| 开发样本库 `maozhi_dev_sample` | 最高 `031_inbound_line_evidence` | **未应用**（032–040 均未应用） | 与既有批次一致：不默认升级开发样本库；升级需单独立项（备份 + 指纹 + 用户确认），不在本批范围。 |
+
+040 的迁移正确性由测试库/E2E 临时库的 up/down/up 与约束测试（`accounting-period-migration.test.ts`）以及预览克隆实际迁移共同覆盖；未在开发样本库执行。
 
 ## 5. t4 findings 处理（AF-P3-0D-1…4）
 
@@ -82,4 +92,4 @@ flaky 0，两套件 exit 0。计数核对：上一批完整 test 800 → +16（�
 
 ## 7. 结论与合并状态
 
-**代码完成、构建通过、本机完整测试与 E2E 通过、t4 独立评审 pass；未合并 master。** 合并需用户明确批准后由队长以 `--no-ff` 执行；合并后另开收尾分支更新 `IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS` 等状态。FL-11 仍 OPEN（非本批路径，t4 L3 未复现），本批不宣称解决。
+**代码完成、构建通过、本机完整测试与 E2E 通过、t4 独立评审 pass，已按用户授权以 `--no-ff` 合并 master：merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步 `4bf50e0`。** 合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh），不再合并 master。FL-11 仍 OPEN（非本批路径，t4 L3 未复现），本批不宣称解决；AF-P3-0D-1 已修，AF-P3-0D-2/3/4 保留为计划内（文案批/Web 批）。

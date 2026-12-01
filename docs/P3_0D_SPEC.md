@@ -1,6 +1,6 @@
 # P3-0d 月度硬关账/重述 — 规格（040 迁移 + 会计期间 API + 关账后写入守卫 + Web 页签）
 
-> 状态：已实现并收口（t1 API/迁移、t2 写入守卫、t3 Web 页签、t6 建单守卫；t4 独立评审 **pass**；验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)）。代码 HEAD `5873c2a`，分支 `codex/inventory-period-close`，**未合并 master**。
+> 状态：已实现并**按用户授权合并 master**（t1 API/迁移、t2 写入守卫、t3 Web 页签、t6 建单守卫；t4 独立评审 **pass**；验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)）。merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。
 > 相关：`DECISION_LOG`「P3-0d 月度硬关账/重述」、`IMPLEMENTATION_PLAN` 批次表、`REPORT_SPEC` §11.3（截止库存）、`DOMAIN_RULES` §2.2。
 
 ## 1. 范围与本批理解

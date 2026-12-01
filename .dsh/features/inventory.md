@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `8eee934`（**P3-0a/b 已按授权合并**：merge `8eee934`、代码 HEAD `614b2b2`、origin/master 同步；039 流水业务日期 + 截止库存查询/导出 + Web 截止日抽屉；合并后收尾 `codex/p3-0-closeout` 仅 docs/.dsh）。历史基线：2026-11-29 `03c09e6`（多货主 P1-3、P2-1 已合并）。
+> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `4bf50e0`（**P3-0d 已按授权合并**：merge `4bf50e0`、代码 HEAD `c8cf3f8`、origin/master 同步；会计期间关账/重开与写入守卫见 [system.md](system.md) §2.7）。历史：**P3-0a/b 已合并**（merge `8eee934`、代码 HEAD `614b2b2`；039 流水业务日期 + 截止库存查询/导出 + Web 截止日抽屉）；2026-11-29 `03c09e6`（多货主 P1-3、P2-1 已合并）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责
