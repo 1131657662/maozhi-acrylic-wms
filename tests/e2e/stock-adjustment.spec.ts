@@ -100,7 +100,7 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
     .filter({ hasText: cell.productCode })
     .first();
   await expect(journalRow).toContainText('库存调整');
-  await expect(journalRow.getByTestId('journal-row-packages')).toHaveText('2');
+  await expect(journalRow.getByTestId('journal-row-packages')).toHaveText('2 包');
   await expect(journalRow.getByTestId('journal-row-tonnes')).toHaveText('0.2500');
   return {
     result,

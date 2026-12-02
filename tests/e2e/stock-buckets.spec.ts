@@ -34,6 +34,11 @@ async function createBatch(page: Page, productId: string, batchNo: string) {
   expect(response.status()).toBe(200);
   return (await response.json()).data as { id: string; batchNo: string };
 }
+async function createWarehouse(page: Page, name: string): Promise<{ code: string; name: string }> {
+  const response = await post(page, '/master/warehouses', { name });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data as { code: string; name: string };
+}
 
 async function screenshotWidths(page: Page, name: string) {
   for (const width of [1440, 1280]) {
@@ -50,9 +55,11 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `看桶-${suffix}`);
   const batch = await createBatch(page, product.id, `K-${suffix}`);
+  // 独立仓库：避免件重桶触发其他用例（如 DEMO-WH 盘点守卫）的共享数据污染。
+  const warehouse = await createWarehouse(page, `看桶仓-${suffix}`);
 
   const created = await post(page, '/inbound', {
-    warehouseCode: 'DEMO-WH',
+    warehouseCode: warehouse.code,
     supplierCode: 'DEMO-SUPPLIER',
     lines: [
       {
@@ -121,7 +128,7 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
 
   // P3-3b1 t6 F4：报表 drilldown 的 warehouseCodes/productCode 进入桶查询（同一筛选不丢失）。
   await page.goto(
-    `/stock?warehouseCodes=DEMO-WH&productCode=${encodeURIComponent(product.id)}&layer=bucket`,
+    `/stock?warehouseCodes=${encodeURIComponent(warehouse.code)}&productCode=${encodeURIComponent(product.id)}&layer=bucket`,
   );
   await expect(page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
