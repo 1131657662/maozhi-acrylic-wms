@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
+import { migrateDown, migrateUp } from '../src/db/migrate.ts';
+
+const TABLES = ['outbound_work_sessions', 'outbound_work_items', 'outbound_work_events'];
+
+async function hasTable(db: import('../src/db/mysql.ts').Database, table: string): Promise<boolean> {
+  return Boolean(
+    await db.get(
+      'SELECT table_name AS name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?',
+      [table],
+    ),
+  );
+}
+
+test('P4-1 043 up/down：作业清单三表按依赖顺序建立与回退，可再次 up', async () => {
+  const { db, dispose } = await createTestDatabase('042_line_batch_grade');
+  try {
+    for (const table of TABLES) assert.equal(await hasTable(db, table), false);
+    await migrateUp(db);
+    for (const table of TABLES) assert.equal(await hasTable(db, table), true);
+    const columns = await db.all(
+      `SELECT column_name AS name FROM information_schema.columns
+      WHERE table_schema=DATABASE() AND table_name='outbound_work_items'
+        AND column_name IN ('scan_fact_id','client_key','status','replaced_by_item_id','unit_weight_grams')
+      ORDER BY column_name`,
+    );
+    assert.equal(columns.length, 5);
+    await migrateDown(db);
+    for (const table of TABLES) assert.equal(await hasTable(db, table), false);
+    assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='043_outbound_work_list'"), undefined);
+    await migrateUp(db);
+    for (const table of TABLES) assert.equal(await hasTable(db, table), true);
+    console.log('P4_1_MIGRATION up=3tables down=0tables reup=3tables');
+  } finally {
+    await dispose();
+  }
+});

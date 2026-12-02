@@ -16,6 +16,7 @@ import { handoffOperations } from './features/handoff/openapi.ts';
 import { listPreferencesOperations } from './features/list-preferences/openapi.ts';
 import { auditOperations } from './features/audit/openapi.ts';
 import { scanWorkbenchOperations } from './features/scan-workbench/openapi.ts';
+import { workListOperations } from './features/work-list/openapi.ts';
 import { shipmentOperations } from './features/shipments/openapi.ts';
 import { auditObjectNames } from '@wms/contracts';
 import { exportKindSchema } from '@wms/contracts';
@@ -85,6 +86,7 @@ export const operations: Operation[] = [
   ...accountingPeriodOperations,
   ...shipmentOperations,
   ...scanWorkbenchOperations,
+  ...workListOperations,
   {
     method: 'post',
     path: '/outbound/{id}/scan-reopen',

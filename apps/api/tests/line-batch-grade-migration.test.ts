@@ -109,7 +109,9 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
     );
     const structureUp = await lineStructure(context.db);
     // down：无批次/等级/件重数据时允许回退并恢复结构，再 up 后表定义完全一致。
-    await migrateDown(context.db);
+    // 043（作业清单）为最新迁移，先回退 043，再回退 042。
+    await migrateDown(context.db); // 043 作业清单
+    await migrateDown(context.db); // 042 单据行批次/等级/计量模式/件重
     for (const table of lineTables)
       assert.equal(
         Number(
@@ -153,6 +155,8 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
       [batchId],
     );
     const before = await structuralCounts(context.db);
+    // 043（作业清单）为最新迁移，先回退空表 043，再验证 042 的 down 守卫。
+    await migrateDown(context.db); // 043 作业清单
     await assert.rejects(migrateDown(context.db), /拒绝回退：单据行已有批次\/等级\/计量模式\/件重数据/);
     assert.deepEqual(await lineStructure(context.db), structure);
     assert.deepEqual(await structuralCounts(context.db), before);

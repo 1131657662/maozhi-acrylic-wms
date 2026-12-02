@@ -101,8 +101,9 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
     await db.run("UPDATE outbound_orders SET custom_fields=JSON_OBJECT('plan_date','2026-12-01') WHERE id=?", [
       String(order!.id),
     ]);
-    // 042（单据行批次/计量）、041（基础多用户）、040（会计期间）、039（归属日派生列）、038（索引/回填表为空，可安全删除）
-    // 依次回退，之后才轮到 037 的值列守卫。
+    // 043（作业清单）、042（单据行批次/计量）、041（基础多用户）、040（会计期间）、039（归属日派生列）、
+    // 038（索引/回填表为空，可安全删除）依次回退，之后才轮到 037 的值列守卫。
+    await migrateDown(db); // 043 作业清单
     await migrateDown(db); // 042 单据行批次/等级/计量模式/件重
     await migrateDown(db); // 041
     await migrateDown(db);

@@ -206,7 +206,7 @@ src/lib/            通用工具
 ## 12. 值得注意的结构性事实
 
 - 业务路由集中在 `routes.ts`，但各域自身也有 router（`stockMovementRouter`、`stocktakeRouter`、`reportRouter`、`catalogRouter` 等），定位时先看 `routes.ts` 再进 feature。
-- `features/outbound` 同时承担「计划」与「读取模型」；真正的分批发货在 `features/shipments`，扫码在 `features/scan` 与 `features/scan-workbench`，容易混淆。
+- `features/outbound` 同时承担「计划」与「读取模型」；真正的分批发货在 `features/shipments`，扫码在 `features/scan` 与 `features/scan-workbench`，容易混淆。`features/work-list`（P4-1）只读写作业会话/作业项/作业事件（043），不写库存/流水/发货，三端共用同一路由。
 - 库存写入只有 `features/inventory/posting.ts` 一条主通道；所有扣减/增加都必须经过它，便于审计与不变量收敛。
 - `features/web-lists` 与 `features/web-exports` 是 Web 专用读模型/导出，不在旧版 PDA/小程序契约内。
 - 多处使用「显式渠道」（`requireChannel`）限制 Web/PDA/小程序能力；041 起再加入 admin/operator 双角色（`requireRole('admin')`，账号管理与业务写入口均已挂载），但仍不是通用权限点体系。

@@ -1,0 +1,711 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+  WORK_LIST_LIMITS,
+  workListCopy,
+  workListSaveInputSchema,
+  workListWriteResultSchema,
+  workListSessionInputSchema,
+  type WorkListItemInput,
+  type WorkListOperation,
+  type WorkListSaveInput,
+} from '@wms/contracts';
+import type { Database } from '../../db/mysql.ts';
+import type { Actor } from '../../shared/audit.ts';
+import { audit } from '../../shared/audit.ts';
+import { sqlDate } from '../../db/dates.ts';
+import { decimalToGrams } from '../../db/weight.ts';
+import { lockPlan } from '../../shared/command.ts';
+import { AppError } from '../../shared/errors.ts';
+import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
+import { barcodeEntry } from '../scan-workbench/catalog.ts';
+import {
+  itemRowSchema,
+  lineNoOf,
+  loadLines,
+  loadOrder,
+  loadSession,
+  readWorkList,
+  sessionRowSchema,
+  type workLineRowSchema,
+  type workOrderRowSchema,
+} from './store.ts';
+
+type Line = z.infer<typeof workLineRowSchema>;
+type Order = z.infer<typeof workOrderRowSchema>;
+type Session = z.infer<typeof sessionRowSchema>;
+type Channel = 'web' | 'pda' | 'miniapp';
+interface Context {
+  orderId: string;
+  order: Order;
+  lines: Line[];
+  actor: Actor;
+  channel: Channel;
+}
+
+/**
+ * 可写单据守卫：与既有清点/确认口径一致，只允许未发货、非历史来源的 open 单。
+ * 作业清单不写库存/流水，也不改确认口径；发货后清单只读，进入实发更正/撤销流程。
+ */
+export async function writableWorkOrder(db: Database, orderId: string): Promise<Order> {
+  await lockPlan(db, orderId);
+  const order = await loadOrder(db, orderId);
+  const shipped = await db.get('SELECT id FROM outbound_shipments WHERE order_id=? LIMIT 1', [orderId]);
+  if (order.status !== 'open' || order.sourceId != null || shipped)
+    throw new AppError('PLAN_CLOSED', workListCopy.lineClosed, 409);
+  return order;
+}
+
+async function lockSession(db: Database, orderId: string, sessionId: string): Promise<Session> {
+  const row = await db.get(
+    `SELECT id,order_id AS orderId,attempt_no AS attemptNo,version,status,created_by AS createdBy,
+    created_at AS createdAt,closed_by AS closedBy,closed_at AS closedAt,updated_at AS updatedAt
+    FROM outbound_work_sessions WHERE id=? AND order_id=? FOR UPDATE`,
+    [sessionId, orderId],
+  );
+  if (!row) throw new AppError('NOT_FOUND', '作业清单不存在', 404);
+  const session = sessionRowSchema.parse(row);
+  if (session.status !== 'open') throw new AppError('PLAN_CLOSED', workListCopy.sessionClosed, 409);
+  return session;
+}
+
+async function insertEvent(
+  db: Database,
+  input: {
+    sessionId: string;
+    orderId: string;
+    action: 'session.created' | 'session.closed' | 'item.added' | 'item.revoked' | 'item.replaced' | 'list.saved';
+    itemId: string | null;
+    actor: Actor;
+    channel: Channel;
+    detail: Record<string, unknown> | null;
+  },
+): Promise<void> {
+  await db.run(
+    `INSERT INTO outbound_work_events(id,session_id,order_id,item_id,action,actor,channel,detail_json,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?)`,
+    [
+      randomUUID(),
+      input.sessionId,
+      input.orderId,
+      input.itemId,
+      input.action,
+      input.actor.username,
+      input.channel,
+      input.detail ? JSON.stringify(input.detail) : null,
+      sqlDate(new Date().toISOString()),
+    ],
+  );
+}
+
+function snapshot(order: Order, line: Line) {
+  return {
+    lineNo: lineNoOf(line),
+    ownerCode: order.ownerCode,
+    ownerName: order.ownerName,
+    productCode: line.productCode,
+    productName: line.productName,
+    productModel: line.productModel,
+    batchId: line.batchId,
+    batchNo: line.batchNo,
+    grade: line.grade,
+  };
+}
+
+interface ResolvedWeight {
+  barcode: string | null;
+  unitWeightGrams: number;
+  weightSource: 'catalog' | 'line' | 'manual';
+  catalogVersion: number | null;
+  catalogWeightGrams: number | null;
+  /** 原始扫码 UUID 指向的既有事实已撤销：不得生成有效作业项。 */
+  factRevoked: boolean;
+}
+
+async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInput, line: Line): Promise<ResolvedWeight> {
+  if (input.scanFactId) {
+    const fact = await db.get(
+      `SELECT id,plan_id AS planId,barcode,weight_tonnes AS weightTonnes,catalog_version AS catalogVersion,
+      revoked_at AS revokedAt FROM scan_facts WHERE id=?`,
+      [input.scanFactId],
+    );
+    if (fact) {
+      if (String(fact.planId) !== ctx.orderId)
+        throw new AppError('FACT_ORDER_MISMATCH', workListCopy.factOrderMismatch, 422);
+      if (input.barcode != null && input.barcode !== String(fact.barcode))
+        throw new AppError('FACT_MISMATCH', workListCopy.factMismatch, 422);
+      const weightGrams = decimalToGrams(fact.weightTonnes);
+      return {
+        barcode: String(fact.barcode),
+        unitWeightGrams: weightGrams,
+        weightSource: 'catalog',
+        catalogVersion: Number(fact.catalogVersion),
+        catalogWeightGrams: weightGrams,
+        factRevoked: fact.revokedAt != null,
+      };
+    }
+  }
+  if (input.barcode != null) {
+    const catalog = await barcodeEntry(db, input.barcode, line.productCode);
+    return {
+      barcode: input.barcode,
+      unitWeightGrams: decimalToGrams(catalog.weightTonnes),
+      weightSource: 'catalog',
+      catalogVersion: catalog.versionId,
+      catalogWeightGrams: decimalToGrams(catalog.weightTonnes),
+      factRevoked: false,
+    };
+  }
+  return {
+    barcode: null,
+    unitWeightGrams: input.unitWeightGrams!,
+    weightSource: input.weightSource === 'line' ? 'line' : 'manual',
+    catalogVersion: null,
+    catalogWeightGrams: null,
+    factRevoked: false,
+  };
+}
+
+async function activeCount(db: Database, sessionId: string): Promise<number> {
+  return Number(
+    (await db.get("SELECT COUNT(*) AS n FROM outbound_work_items WHERE session_id=? AND status='active'", [sessionId]))
+      ?.n ?? 0,
+  );
+}
+
+/** 重传/重试识别：同 clientKey 或同原始扫码 UUID 的项视作同一条记录，不复活、不重复。
+ * 扫码 UUID 与条码在**整张出库单**范围内识别，避免分次作业重复登记同一件实物。 */
+async function existingItem(
+  db: Database,
+  orderId: string,
+  sessionId: string,
+  input: WorkListItemInput,
+): Promise<{ id: string; status: 'active' | 'revoked' | 'replaced'; otherAttempt: boolean } | undefined> {
+  const read = async (column: 'client_key' | 'scan_fact_id', value: string) => {
+    const row = await db.get(
+      `SELECT id,status,session_id AS sessionId FROM outbound_work_items WHERE order_id=? AND ${column}=?`,
+      [orderId, value],
+    );
+    if (!row) return undefined;
+    return {
+      id: String(row.id),
+      status: String(row.status) as 'active' | 'revoked' | 'replaced',
+      otherAttempt: String(row.sessionId) !== sessionId,
+    };
+  };
+  if (input.clientKey) {
+    const found = await read('client_key', input.clientKey);
+    if (found) return found;
+  }
+  if (input.scanFactId) {
+    const found = await read('scan_fact_id', input.scanFactId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+interface ApplyResult {
+  itemId: string;
+  outcome: 'applied' | 'duplicate' | 'not_active';
+  barcode?: string | null;
+  productName?: string;
+  weightGrams?: number;
+}
+
+async function insertItem(
+  db: Database,
+  ctx: Context,
+  sessionId: string,
+  input: WorkListItemInput,
+  line: Line,
+  weight: ResolvedWeight,
+  replacesItemId: string | null,
+): Promise<string> {
+  const id = randomUUID();
+  const now = sqlDate(new Date().toISOString());
+  const row = snapshot(ctx.order, line);
+  await db.run(
+    `INSERT INTO outbound_work_items(id,session_id,order_id,line_id,line_no,owner_code,owner_name,
+    product_code,product_name,product_model,batch_id,batch_no,grade,barcode,unit_weight_grams,piece_count,
+    weight_source,catalog_version,catalog_weight_grams,scan_fact_id,source,entry_method,status,sync_status,
+    replaces_item_id,replaced_by_item_id,client_key,revoke_reason,recorded_by,recorded_at,ended_by,ended_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [
+      id,
+      sessionId,
+      ctx.orderId,
+      line.id,
+      row.lineNo,
+      row.ownerCode,
+      row.ownerName,
+      row.productCode,
+      row.productName,
+      row.productModel,
+      row.batchId,
+      row.batchNo,
+      row.grade,
+      weight.barcode,
+      weight.unitWeightGrams,
+      input.pieceCount,
+      weight.weightSource,
+      weight.catalogVersion,
+      weight.catalogWeightGrams,
+      input.scanFactId,
+      ctx.channel,
+      input.entryMethod,
+      'active',
+      'uploaded',
+      replacesItemId,
+      null,
+      input.clientKey,
+      null,
+      ctx.actor.username,
+      now,
+      null,
+      null,
+    ],
+  );
+  return id;
+}
+
+async function applyAdd(
+  db: Database,
+  ctx: Context,
+  sessionId: string,
+  input: WorkListItemInput,
+  replacesItemId: string | null = null,
+): Promise<ApplyResult> {
+  const existing = await existingItem(db, ctx.orderId, sessionId, input);
+  if (existing) {
+    if (existing.otherAttempt) {
+      if (existing.status === 'active' && input.scanFactId)
+        throw new AppError('DUPLICATE_BARCODE', workListCopy.duplicateInOtherAttempt, 422);
+      return { itemId: existing.id, outcome: existing.status === 'active' ? 'duplicate' : 'not_active' };
+    }
+    return { itemId: existing.id, outcome: existing.status === 'active' ? 'duplicate' : 'not_active' };
+  }
+  const line = ctx.lines.find((item) => item.id === input.lineId);
+  if (!line) throw new AppError('LINE_NOT_IN_ORDER', workListCopy.lineNotInOrder, 422);
+  if ((await activeCount(db, sessionId)) >= WORK_LIST_LIMITS.maxActiveItems)
+    throw new AppError('WORK_LIST_FULL', workListCopy.listFull, 422);
+  const weight = await resolveWeight(db, ctx, input, line);
+  if (weight.factRevoked) return { itemId: '', outcome: 'not_active' };
+  if (weight.barcode != null) {
+    const duplicate = await db.get(
+      `SELECT id,line_no AS lineNo,session_id AS sessionId FROM outbound_work_items
+      WHERE order_id=? AND barcode=? AND status='active'`,
+      [ctx.orderId, weight.barcode],
+    );
+    if (duplicate) {
+      const otherAttempt = String(duplicate.sessionId) !== sessionId;
+      throw new AppError(
+        'DUPLICATE_BARCODE',
+        `${otherAttempt ? workListCopy.duplicateInOtherAttempt : workListCopy.duplicateBarcode}（第 ${Number(duplicate.lineNo)} 行）`,
+        422,
+        { lineNo: Number(duplicate.lineNo) },
+      );
+    }
+  }
+  const itemId = await insertItem(db, ctx, sessionId, input, line, weight, replacesItemId);
+  await insertEvent(db, {
+    sessionId,
+    orderId: ctx.orderId,
+    action: 'item.added',
+    itemId,
+    actor: ctx.actor,
+    channel: ctx.channel,
+    detail: {
+      barcode: weight.barcode,
+      lineNo: lineNoOf(line),
+      pieceCount: input.pieceCount,
+      weightGrams: weight.unitWeightGrams * input.pieceCount,
+      source: ctx.channel,
+      entryMethod: input.entryMethod,
+      scanFactId: input.scanFactId,
+      replacesItemId,
+    },
+  });
+  return {
+    itemId,
+    outcome: 'applied',
+    barcode: weight.barcode,
+    productName: line.productName,
+    weightGrams: weight.unitWeightGrams * input.pieceCount,
+  };
+}
+
+async function revokeFact(db: Database, scanFactId: string | null, actor: Actor): Promise<void> {
+  if (!scanFactId) return;
+  // 复用既有 scan_facts 撤回人/时间：保留第一次撤回的操作人，重传不会改写撤回痕迹。
+  await db.run(
+    'UPDATE scan_facts SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(3)),revoked_by=COALESCE(revoked_by,?) WHERE id=?',
+    [actor.username, scanFactId],
+  );
+}
+
+async function applyRemove(
+  db: Database,
+  ctx: Context,
+  sessionId: string,
+  itemId: string,
+  reason: string | null,
+): Promise<ApplyResult> {
+  const item = await itemRow(db, sessionId, itemId);
+  if (item.status === 'revoked') return { itemId, outcome: 'duplicate' };
+  if (item.status === 'replaced') throw new AppError('ITEM_NOT_ACTIVE', workListCopy.itemNotActive, 409);
+  const now = sqlDate(new Date().toISOString());
+  await db.run(
+    `UPDATE outbound_work_items SET status='revoked',revoke_reason=?,ended_by=?,ended_at=? WHERE id=?`,
+    [reason, ctx.actor.username, now, itemId],
+  );
+  await revokeFact(db, item.scanFactId, ctx.actor);
+  await insertEvent(db, {
+    sessionId,
+    orderId: ctx.orderId,
+    action: 'item.revoked',
+    itemId,
+    actor: ctx.actor,
+    channel: ctx.channel,
+    detail: { barcode: item.barcode, reason, lineNo: item.lineNo },
+  });
+  return {
+    itemId,
+    outcome: 'applied',
+    barcode: item.barcode,
+    productName: item.productName,
+    weightGrams: item.weightGrams,
+  };
+}
+
+async function itemRow(db: Database, sessionId: string, itemId: string) {
+  const row = await db.get(
+    `SELECT id,session_id AS sessionId,order_id AS orderId,line_id AS lineId,line_no AS lineNo,
+    owner_code AS ownerCode,owner_name AS ownerName,product_code AS productCode,product_name AS productName,
+    product_model AS productModel,batch_id AS batchId,batch_no AS batchNo,NULLIF(grade,'') AS grade,barcode,
+    unit_weight_grams AS unitWeightGrams,piece_count AS pieceCount,unit_weight_grams*piece_count AS weightGrams,
+    weight_source AS weightSource,catalog_version AS catalogVersion,catalog_weight_grams AS catalogWeightGrams,
+    scan_fact_id AS scanFactId,source,entry_method AS entryMethod,status,sync_status AS syncStatus,
+    replaces_item_id AS replacesItemId,replaced_by_item_id AS replacedByItemId,client_key AS clientKey,
+    revoke_reason AS revokeReason,recorded_by AS recordedBy,recorded_at AS recordedAt,
+    ended_by AS endedBy,ended_at AS endedAt FROM outbound_work_items WHERE id=? AND session_id=?`,
+    [itemId, sessionId],
+  );
+  if (!row) throw new AppError('NOT_FOUND', '作业项不存在', 404);
+  return itemRowSchema.parse(row);
+}
+
+async function applyReplace(
+  db: Database,
+  ctx: Context,
+  sessionId: string,
+  itemId: string,
+  reason: string | null,
+  input: WorkListItemInput,
+): Promise<ApplyResult> {
+  const old = await itemRow(db, sessionId, itemId);
+  if (old.status === 'replaced') return { itemId: old.replacedByItemId ?? itemId, outcome: 'duplicate' };
+  if (old.status === 'revoked') throw new AppError('ITEM_NOT_ACTIVE', workListCopy.itemNotActive, 409);
+  if (input.scanFactId != null && input.scanFactId === old.scanFactId)
+    throw new AppError('WORK_ITEM_UNCHANGED', workListCopy.replaceNeedsDifferentItem, 422);
+  if (input.barcode != null && old.barcode != null && input.barcode === old.barcode)
+    throw new AppError('WORK_ITEM_UNCHANGED', workListCopy.replaceNeedsDifferentItem, 422);
+  const added = await applyAdd(db, ctx, sessionId, input, old.id);
+  if (added.outcome !== 'applied')
+    throw new AppError('ITEM_NOT_ACTIVE', workListCopy.itemNotActive, 409);
+  const now = sqlDate(new Date().toISOString());
+  await db.run(
+    `UPDATE outbound_work_items SET status='replaced',replaced_by_item_id=?,revoke_reason=?,ended_by=?,ended_at=?
+    WHERE id=?`,
+    [added.itemId, reason, ctx.actor.username, now, old.id],
+  );
+  await revokeFact(db, old.scanFactId, ctx.actor);
+  await insertEvent(db, {
+    sessionId,
+    orderId: ctx.orderId,
+    action: 'item.replaced',
+    itemId: old.id,
+    actor: ctx.actor,
+    channel: ctx.channel,
+    detail: { barcode: old.barcode, replacedByItemId: added.itemId, reason, lineNo: old.lineNo },
+  });
+  return {
+    itemId: added.itemId,
+    outcome: 'applied',
+    barcode: added.barcode ?? null,
+    productName: added.productName,
+    weightGrams: added.weightGrams ?? 0,
+  };
+}
+
+async function applyOperation(
+  db: Database,
+  ctx: Context,
+  sessionId: string,
+  operation: WorkListOperation,
+): Promise<ApplyResult> {
+  if (operation.type === 'add') return applyAdd(db, ctx, sessionId, operation.item);
+  if (operation.type === 'remove') return applyRemove(db, ctx, sessionId, operation.itemId, operation.reason);
+  return applyReplace(db, ctx, sessionId, operation.itemId, operation.reason, operation.item);
+}
+
+async function bumpVersion(db: Database, sessionId: string): Promise<void> {
+  await db.run('UPDATE outbound_work_sessions SET version=version+1,updated_at=? WHERE id=?', [
+    sqlDate(new Date().toISOString()),
+    sessionId,
+  ]);
+}
+
+async function writeAudit(
+  db: Database,
+  ctx: Context,
+  action: string,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Promise<void> {
+  await audit(db, ctx.actor, { action, targetId: ctx.orderId, before, after: { orderNo: ctx.order.orderNo, ...after } });
+}
+
+/**
+ * 新建/继续作业次。同一出库单默认复用当前 open 作业次（重开页面不丢清单）；
+ * newAttempt=true 关闭当前次并开下一作业次（一次出库计划可分次作业）。
+ */
+export async function createWorkSession(
+  db: Database,
+  orderId: string,
+  rawInput: unknown,
+  key: string,
+  actor: Actor,
+) {
+  const input = workListSessionInputSchema.parse(rawInput ?? {});
+  return db.transaction(async (tx) => {
+    await lockPlan(tx, orderId);
+    const previous = await replayCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, workListWriteResultSchema);
+    if (previous) return previous;
+    const order = await writableWorkOrder(tx, orderId);
+    const current = await loadSession(tx, orderId);
+    const channel = (actor.channel ?? 'web') as Channel;
+    const now = sqlDate(new Date().toISOString());
+    let sessionId: string;
+    if (current?.status === 'open' && !input.newAttempt) sessionId = current.id;
+    else {
+      if (current?.status === 'open') {
+        await tx.run(`UPDATE outbound_work_sessions SET status='closed',closed_by=?,closed_at=?,updated_at=? WHERE id=?`, [
+          actor.username,
+          now,
+          now,
+          current.id,
+        ]);
+        await insertEvent(tx, {
+          sessionId: current.id,
+          orderId,
+          action: 'session.closed',
+          itemId: null,
+          actor,
+          channel,
+          detail: { attemptNo: current.attemptNo },
+        });
+      }
+      sessionId = randomUUID();
+      const attemptNo = Number(current?.attemptNo ?? 0) + 1;
+      await tx.run(
+        `INSERT INTO outbound_work_sessions(id,order_id,attempt_no,version,status,created_by,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?)`,
+        [sessionId, orderId, attemptNo, 0, 'open', actor.username, now, now],
+      );
+      await insertEvent(tx, {
+        sessionId,
+        orderId,
+        action: 'session.created',
+        itemId: null,
+        actor,
+        channel,
+        detail: { attemptNo },
+      });
+      await writeAudit(tx, { orderId, order, lines: [], actor, channel }, 'work-list.create', {}, { version: 0, attemptNo });
+    }
+    const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
+    await saveCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, result);
+    return workListWriteResultSchema.parse(result);
+  });
+}
+
+export async function addWorkItem(
+  db: Database,
+  orderId: string,
+  sessionId: string,
+  input: WorkListItemInput,
+  key: string,
+  actor: Actor,
+) {
+  return db.transaction(async (tx) => {
+    await lockPlan(tx, orderId);
+    const previous = await replayCommand(
+      tx,
+      'work-list.add',
+      key,
+      { orderId, sessionId, item: input },
+      actor,
+      workListWriteResultSchema,
+    );
+    if (previous) return previous;
+    const order = await writableWorkOrder(tx, orderId);
+    await lockSession(tx, orderId, sessionId);
+    const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
+    const applied = await applyAdd(tx, ctx, sessionId, input);
+    if (applied.outcome === 'applied') {
+      await bumpVersion(tx, sessionId);
+      await writeAudit(tx, ctx, 'work-list.add', {}, {
+        barcode: applied.barcode ?? null,
+        productName: applied.productName ?? null,
+        packages: input.pieceCount,
+        weightGrams: applied.weightGrams ?? 0,
+      });
+    }
+    const result = {
+      outcome: applied.outcome,
+      list: await readWorkList(tx, orderId, sessionId),
+    };
+    await saveCommand(tx, 'work-list.add', key, { orderId, sessionId, item: input }, actor, result);
+    return workListWriteResultSchema.parse(result);
+  });
+}
+
+export async function removeWorkItem(
+  db: Database,
+  orderId: string,
+  sessionId: string,
+  itemId: string,
+  reason: string | null,
+  key: string,
+  actor: Actor,
+) {
+  return db.transaction(async (tx) => {
+    await lockPlan(tx, orderId);
+    const previous = await replayCommand(
+      tx,
+      'work-list.remove',
+      key,
+      { orderId, sessionId, itemId, reason },
+      actor,
+      workListWriteResultSchema,
+    );
+    if (previous) return previous;
+    const order = await writableWorkOrder(tx, orderId);
+    await lockSession(tx, orderId, sessionId);
+    const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
+    const applied = await applyRemove(tx, ctx, sessionId, itemId, reason);
+    if (applied.outcome === 'applied') {
+      await bumpVersion(tx, sessionId);
+      await writeAudit(tx, ctx, 'work-list.remove', {}, {
+        barcode: applied.barcode ?? null,
+        productName: applied.productName ?? null,
+        reason,
+      });
+    }
+    const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
+    await saveCommand(tx, 'work-list.remove', key, { orderId, sessionId, itemId, reason }, actor, result);
+    return workListWriteResultSchema.parse(result);
+  });
+}
+
+export async function replaceWorkItem(
+  db: Database,
+  orderId: string,
+  sessionId: string,
+  itemId: string,
+  reason: string | null,
+  input: WorkListItemInput,
+  key: string,
+  actor: Actor,
+) {
+  return db.transaction(async (tx) => {
+    await lockPlan(tx, orderId);
+    const previous = await replayCommand(
+      tx,
+      'work-list.replace',
+      key,
+      { orderId, sessionId, itemId, reason, item: input },
+      actor,
+      workListWriteResultSchema,
+    );
+    if (previous) return previous;
+    const order = await writableWorkOrder(tx, orderId);
+    await lockSession(tx, orderId, sessionId);
+    const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
+    const applied = await applyReplace(tx, ctx, sessionId, itemId, reason, input);
+    if (applied.outcome === 'applied') {
+      await bumpVersion(tx, sessionId);
+      await writeAudit(tx, ctx, 'work-list.replace', {}, {
+        barcode: applied.barcode ?? null,
+        productName: applied.productName ?? null,
+        packages: input.pieceCount,
+        weightGrams: applied.weightGrams ?? 0,
+        reason,
+      });
+    }
+    const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
+    await saveCommand(tx, 'work-list.replace', key, { orderId, sessionId, itemId, reason, item: input }, actor, result);
+    return workListWriteResultSchema.parse(result);
+  });
+}
+
+/**
+ * 整单保存：版本不符 409 且不写；任一操作失败整次回滚，原清单保留；
+ * 同一事务内一次换包 = 撤回/减少原项 + 加入新项，返回新版本。
+ */
+export async function saveWorkList(
+  db: Database,
+  orderId: string,
+  sessionId: string,
+  rawInput: unknown,
+  key: string,
+  actor: Actor,
+) {
+  const input: WorkListSaveInput = workListSaveInputSchema.parse(rawInput);
+  return db.transaction(async (tx) => {
+    await lockPlan(tx, orderId);
+    const previous = await replayCommand(
+      tx,
+      'work-list.save',
+      key,
+      { orderId, sessionId, ...input },
+      actor,
+      workListWriteResultSchema,
+    );
+    if (previous) return previous;
+    const order = await writableWorkOrder(tx, orderId);
+    const session = await lockSession(tx, orderId, sessionId);
+    if (session.version !== input.version)
+      throw new AppError('WORK_LIST_CONFLICT', workListCopy.conflict, 409, { version: session.version });
+    const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
+    const counts = { applied: 0, duplicate: 0, notActive: 0 };
+    for (const operation of input.operations) {
+      const applied = await applyOperation(tx, ctx, sessionId, operation);
+      if (applied.outcome === 'applied') counts.applied++;
+      else if (applied.outcome === 'duplicate') counts.duplicate++;
+      else counts.notActive++;
+    }
+    if (counts.applied > 0) {
+      await bumpVersion(tx, sessionId);
+      await insertEvent(tx, {
+        sessionId,
+        orderId,
+        action: 'list.saved',
+        itemId: null,
+        actor,
+        channel: ctx.channel,
+        detail: {
+          version: input.version + 1,
+          operations: input.operations.length,
+          applied: counts.applied,
+          duplicate: counts.duplicate,
+          notActive: counts.notActive,
+        },
+      });
+      await writeAudit(tx, ctx, 'work-list.save', { version: input.version }, { version: input.version + 1 });
+    }
+    const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
+    await saveCommand(tx, 'work-list.save', key, { orderId, sessionId, ...input }, actor, result);
+    return workListWriteResultSchema.parse(result);
+  });
+}

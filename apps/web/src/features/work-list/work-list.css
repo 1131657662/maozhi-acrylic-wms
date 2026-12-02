@@ -1,0 +1,32 @@
+.work-list-panel .work-list-heading h2 {
+  margin: 0;
+}
+.work-list-panel .work-list-hint {
+  margin-block: var(--wms-space-8);
+}
+.work-list-panel .work-list-subtitle {
+  margin: var(--wms-space-8) 0;
+  font-size: var(--wms-font-size-card-title);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.work-list-panel .work-list-history {
+  border-top: 1px solid var(--wms-color-border);
+  margin-top: var(--wms-space-8);
+  padding-top: var(--wms-space-8);
+}
+.work-list-panel .work-list-history summary {
+  cursor: pointer;
+  font-weight: var(--wms-font-weight-semibold);
+}
+.work-list-panel .work-list-history-hint {
+  margin: var(--wms-space-8) 0;
+}
+.work-list-panel .ant-table-cell {
+  white-space: nowrap;
+}
+.work-list-panel .work-list-trace-cell {
+  white-space: normal;
+}
+.work-list-panel .ant-table-cell > div {
+  min-width: 0;
+}

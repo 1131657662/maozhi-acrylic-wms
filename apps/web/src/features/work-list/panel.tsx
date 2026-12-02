@@ -1,0 +1,188 @@
+import { useState } from 'react';
+import { App, Alert, Button, Flex, Popconfirm, Skeleton, Tag, Typography } from 'antd';
+import type { WorkListItem, WorkListItemInput, WorkListLine } from '@wms/contracts';
+import { ApiError } from '../../api/client';
+import { RequestError } from '../../components/RequestError';
+import type { OutboundDocument } from '../outbound/object-header';
+import { workListCopy as copy } from './copy';
+import { useWorkList } from './use-work-list';
+import { useSaveWorkList } from './use-save-work-list';
+import { useWorkListStaging } from './staging';
+import { WorkListLines } from './lines-table';
+import { WorkListItems } from './items-table';
+import { WorkListHistory } from './history-table';
+import { WorkListEntryDialog } from './entry-dialog';
+import './work-list.css';
+
+interface EntryState {
+  line: WorkListLine;
+  replaceOf: WorkListItem | null;
+}
+
+/**
+ * 出库详情内的「本次作业清单」（P4-1）。不新增路由/侧栏：
+ * 商品行按行加入、手输条码走目录、无条码按型号/批次/等级与具体件重登记；
+ * 撤回与换包暂存后整单保存（带清单版本），重开核对以服务端清单为准。
+ * 清单写入只改作业数据，任何阶段都不扣库存 —— 只有网页确认发货才扣。
+ */
+export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
+  const { message } = App.useApp();
+  const query = useWorkList(order.id);
+  const save = useSaveWorkList();
+  const staging = useWorkListStaging();
+  const [entry, setEntry] = useState<EntryState | null>(null);
+  const list = query.data;
+  const writable = !readOnly && order.status === 'open';
+  const conflict = conflictVersion(save.error) != null;
+  async function reload() {
+    const result = await query.refetch();
+    if (result.error) return;
+    staging.clear();
+    setEntry(null);
+    save.reset();
+  }
+  async function persist() {
+    if (!list || !staging.operations.length) return;
+    try {
+      await save.mutateAsync({
+        orderId: order.id,
+        sessionId: list.session?.id ?? null,
+        version: list.session?.version ?? 0,
+        operations: staging.operations,
+      });
+      staging.clear();
+      setEntry(null);
+      message.success(copy.saved);
+    } catch {
+      /* 版本冲突或其他失败：保留暂存与现场输入，按页面提示重开核对或重试。 */
+    }
+  }
+  function submitEntry(input: WorkListItemInput, reason: string | null, grams: number | null) {
+    if (!entry) return;
+    if (entry.replaceOf) staging.replace(entry.replaceOf.id, entry.line.id, input, grams, reason);
+    else staging.add(entry.line.id, input, grams);
+    setEntry(null);
+  }
+  return (
+    <section className="work-list-panel" data-testid="outbound-work-list" aria-label={copy.title}>
+      <Flex align="center" gap="small" wrap className="work-list-heading">
+        <h2>{copy.title}</h2>
+        {list?.session ? (
+          <Tag color="processing">{copy.attempt(list.session.attemptNo)}</Tag>
+        ) : (
+          <Tag>{copy.noAttempt}</Tag>
+        )}
+        {list?.session && (
+          <Tag color={writable && list.session.status === 'open' ? 'success' : 'default'}>
+            {writable && list.session.status === 'open' ? copy.sessionOpen : copy.sessionClosed}
+          </Tag>
+        )}
+        {list && (
+          <Typography.Text strong data-testid="work-list-summary">
+            {copy.summary(list.summary.itemCount, list.summary.packages, list.summary.weightGrams)}
+          </Typography.Text>
+        )}
+      </Flex>
+      {writable ? (
+        <Alert type="info" showIcon title={copy.hint} className="work-list-hint" />
+      ) : (
+        <Alert type="warning" showIcon title={copy.readOnly} className="work-list-hint" />
+      )}
+      {query.isLoading && <Skeleton active />}
+      {query.error && (
+        <RequestError error={query.error} retry={() => void query.refetch()} title={copy.loadError} />
+      )}
+      {list && (
+        <Flex vertical gap="middle">
+          {writable && (
+            <div>
+              <Typography.Paragraph type="secondary" className="work-list-hint">
+                {copy.linesHint}
+              </Typography.Paragraph>
+              <WorkListLines lines={list.lines} add={(line) => setEntry({ line, replaceOf: null })} />
+            </div>
+          )}
+          <div>
+            <h3 className="work-list-subtitle">{copy.itemsTitle}</h3>
+            <WorkListItems
+              items={list.items}
+              lines={list.lines}
+              staged={staging.staged}
+              writable={writable}
+              onRemove={(item) => staging.remove(item.id, null)}
+              onReplace={(item) => {
+                const line = list.lines.find((candidate) => candidate.id === item.lineId);
+                if (line) setEntry({ line, replaceOf: item });
+              }}
+              onCancelStage={staging.cancel}
+            />
+          </div>
+          {writable && (
+            <Flex align="center" justify="space-between" gap="small" wrap data-testid="work-list-staging">
+              <Typography.Text aria-live="polite">
+                {staging.staged.length
+                  ? copy.stagedBar(staging.counts.add, staging.counts.remove, staging.counts.replace)
+                  : copy.stagedEmpty}
+              </Typography.Text>
+              <Flex gap="small">
+                {staging.staged.length ? (
+                  <Popconfirm
+                    title={copy.reloadHint}
+                    okText={copy.reloadConfirm}
+                    cancelText={copy.cancel}
+                    onConfirm={() => void reload()}
+                  >
+                    <Button loading={query.isFetching}>{copy.reload}</Button>
+                  </Popconfirm>
+                ) : (
+                  <Button loading={query.isFetching} onClick={() => void reload()}>
+                    {copy.reload}
+                  </Button>
+                )}
+                <Button
+                  disabled={!staging.staged.length || conflict}
+                  loading={save.isPending}
+                  onClick={() => void persist()}
+                >
+                  {copy.save}
+                </Button>
+              </Flex>
+            </Flex>
+          )}
+          {conflict && (
+            <Alert
+              type="warning"
+              showIcon
+              title={copy.conflict}
+              description={copy.conflictHint}
+              action={
+                <Button onClick={() => void reload()} loading={query.isFetching}>
+                  {copy.conflictReload}
+                </Button>
+              }
+            />
+          )}
+          {save.error && !conflict && (
+            <RequestError error={save.error} retry={() => void persist()} />
+          )}
+          <WorkListHistory items={list.items} />
+        </Flex>
+      )}
+      {entry && (
+        <WorkListEntryDialog
+          line={entry.line}
+          replaceOf={entry.replaceOf}
+          close={() => setEntry(null)}
+          submit={submitEntry}
+        />
+      )}
+    </section>
+  );
+}
+
+/** 409 且服务端带当前清单版本 = 整单保存的版本冲突（其他 409 走通用错误提示）。 */
+function conflictVersion(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const version = (error.data as { version?: unknown } | undefined)?.version;
+  return typeof version === 'number' ? version : null;
+}

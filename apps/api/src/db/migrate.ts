@@ -156,6 +156,10 @@ const migrations = [
   },
   { id: '041_owner_roles', guardedTables: [] },
   { id: '042_line_batch_grade', guardedTables: [] },
+  {
+    id: '043_outbound_work_list',
+    guardedTables: ['outbound_work_events', 'outbound_work_items', 'outbound_work_sessions'],
+  },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
