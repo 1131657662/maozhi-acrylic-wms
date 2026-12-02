@@ -93,7 +93,7 @@
 - `042_line_batch_grade`：up 加列/回填/CHECK/索引/FK；**等级依附批次 CHECK**：`inbound_line_grade_batch_chk`/`outbound_line_grade_batch_chk` = `batch_id IS NOT NULL OR grade IS NULL`；down 按 FK → 索引 → CHECK → 列回退（两个 CHECK 一并删除）；
 - down 守卫（`migrate.ts`）：任一行 `batch_id`/`grade` 非空、`measure_mode<>'package_tonne'` 或入库行件重明细非空 → 拒绝回退并保留结构（业务证据不随迁移删除；**包含 grade**）；
 - 验收 SQL：`scripts/sql/verify-line-batch-grade.sql`（结构/约束/回填/批次归属与等级依附/模式组合/件重值域与合计/库存流水对照/分布信息项）；§4 包含 `grade` 有值但 `batch_id` 为空的计数（两表分别 0）。
-- **042 尚未合并 master，未应用到任何持久化开发/预览库**；本批内修改迁移 SQL 不会造成已应用库的 checksum 漂移（如合并前需应用到持久库，按迁移纪律重新演练 up/down）。
+- **042 已合并 master（merge `3ace2b1`；docs merge `679b014`，origin/master 同步）**；预览克隆 `maozhi_preview_ee33f6c8441a55c0` **已应用 042**，库存指纹 127 行/4637 包/1393.1562 吨未变；开发样本库 `maozhi_dev_sample` 未应用（升级需单独立项）。
 
 ## 6. 测试
 

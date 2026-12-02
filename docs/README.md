@@ -2,7 +2,7 @@
 
 > 2026-11-09 文档入库状态：C01–C18已按通过的评审和四项用户决策定点修订，闭环见 [DOC_REVIEW.md](DOC_REVIEW.md) §9；规格已对齐不表示服务能力已实现。已有批次的“完成”须按原验收记录区分代码、自动化、设备与生产。011 开发库已按
 
-> **产品状态（2026-12-02）：首版业务需求定稿，专项规格分批收口。** 见 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §7；P3-3a（042）收口见 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)（L3 `c9ce9fb`：单测 838/838、E2E 主 402/目录 20；未合并 master）。 [应用计划与执行记录](MIGRATION_011_APPLICATION_PLAN.md) 应用；B6a与012的本地验收见 [B6A_ACCEPTANCE.md](B6A_ACCEPTANCE.md)。
+> **产品状态（2026-12-02）：首版业务需求定稿，专项规格分批收口。** 见 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §7；P3-3a（042）**已合并 master（merge `3ace2b1`；docs merge `679b014`，origin/master 同步）**，验收见 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)（L3 `c9ce9fb`：单测 838/838、E2E 主 402/目录 20；预览库存指纹 127/4637/1393.1562 未变）。 [应用计划与执行记录](MIGRATION_011_APPLICATION_PLAN.md) 应用；B6a与012的本地验收见 [B6A_ACCEPTANCE.md](B6A_ACCEPTANCE.md)。
 
 ## 1. 权威顺序（冲突时从上到下）
 
@@ -114,7 +114,7 @@
 | `P3_0C_ACCEPTANCE.md` | P3-0c 撤销/更正业务日期验收：默认原业务日（该单全部流水最晚日）、可选非未来日期、审计 before/after、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 重算；t3 评审 pass（F-A/B/C 已在 `a7f08ff` 修复）、L2/L3 证据与 039 down/up 边界；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`** |
 | `MULTI_USER_ACCEPTANCE.md` | 基础多用户 041 验收：041 迁移与回填、账号管理 API/登录角色、路由级角色守卫（34 条 admin-only 反向 + operator 正向）、Web 账号页签与入口隐藏、审计与登录失效；t4 评审 pass、L3 证据与本机边界；**已按授权合并 master：merge `e8061a8`，代码 HEAD `d7c6b3b`，origin/master 同步；合并后收尾 `codex/multi-user-closeout`（仅 docs/.dsh）** |
 | `P3_3A_SPEC.md` | P3-3a（042）单据行批次/等级/计量模式/具体件重短规格：字段与 NULL 语义、批次归属/等级/件重校验、B 收口（不加复合外键）与 A 归 P3-3b 前置 |
-| `P3_3A_ACCEPTANCE.md` | P3-3a（042）验收：B 收口四类异常（入库/出库分别计数 0 + 逐行清单）、编辑零写入与同事务、Web 行编辑/详情与截图证据、L3 主/目录分别记录；**未合并 master** |
+| `P3_3A_ACCEPTANCE.md` | P3-3a（042）验收：B 收口四类异常（入库/出库分别计数 0 + 逐行清单）、编辑零写入与同事务、Web 行编辑/详情与截图证据、L3 主/目录分别记录；**已合并 master（merge `3ace2b1`；docs merge `679b014`）** |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |
