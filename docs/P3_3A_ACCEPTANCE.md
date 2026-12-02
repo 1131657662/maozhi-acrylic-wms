@@ -67,7 +67,7 @@
 | `npm run test:e2e:impact -- --base=origin/master --dry-run` | **exit 0**（无未映射路径） |
 | `npm run check:preflight` / `npm run build` | exit 0 / exit 0 |
 
-**B 批次归属验收（临时库，`.local/evidence/p3-3a/`）**：干净库四类异常入库/出库均 0；注入（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符各 1）后计数各 1 且逐行清单命中对应行；清理后回 0。异常只在 `batch_id IS NOT NULL` 行统计，清 NULL 不算修复。**等级依附批次**：§4 的 `*_grade_without_batch` 两表分别 0；库层 CHECK 拒绝「有等级无批次」插入。
+**B 批次归属验收（临时库，`.local/evidence/p3-3a/`）**：干净库四类异常入库/出库均 0；注入（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符各 1）后计数各 1 且逐行清单命中对应行；清理后回 0。异常只在 `batch_id IS NOT NULL` 行统计，清 NULL 不算修复。**等级依附批次**：§4 的 `*_grade_without_batch` 两表分别 0；库层 CHECK 拒绝「有等级无批次」插入。修正后在临时库（迁移 042 + seed）实跑 `verify-line-batch-grade.sql` exit 0：§2 列出两个 `*_line_grade_batch_chk`，§4 含 `inbound/outbound_grade_without_batch` 两列且为 0（`.local/evidence/p3-3a/verify-grade-batch.log`）。
 
 **L3（按流程由 t8 在最终 SHA 执行，主/目录分别运行、分别判定；t4 不跑 L3）**
 
