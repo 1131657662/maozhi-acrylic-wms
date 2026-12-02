@@ -1,17 +1,17 @@
 # P3-3b1 入库建桶 + Web 看桶 验收记录
 
-> 批次：P3-3b1。功能分支 `codex/p3-3b1-inbound-bucket`（起点 `master@ede5192`），**未合并 master**；代码/测试最终提交 `2f5ed73`，L3 单测在 `19bf16d`（之后仅 E2E helper 改动），收口文档提交见本节记录。
+> 批次：P3-3b1。功能分支 `codex/p3-3b1-inbound-bucket`（起点 `master@ede5192`）；**已按用户批准以 `--no-ff` 合并 master：merge `ab364b4`（parents `ede5192` + `1df3ed0`），origin/master 同步 `ab364b4`**；合并后收尾在 `codex/p3-3b1-closeout`（仅 docs/.dsh，不再合并）。代码/测试最终提交 `2f5ed73`，L3 单测在 `19bf16d`（之后仅 E2E helper 改动），收口文档 `1df3ed0`。
 > 规格：[P3_3B_SPEC.md](P3_3B_SPEC.md)（§4/§8/§9/§10）；台账：`DECISION_LOG`「P3-3b1」P3B1-1/P3B1-2/P3B1-3；计划：`IMPLEMENTATION_PLAN` P3-3b1/P3-3b2；上一批：[P3_3B0_ACCEPTANCE.md](P3_3B0_ACCEPTANCE.md)。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **P3-3b1 完成（未合并 master）**；044 已注册并应用、045 已建桶层结构；t1–t3 + t6/t8/t10 修复全部落地；t11 复审 **pass** |
+| 交付状态 | **P3-3b1 完成并已合并 master（merge `ab364b4`）**；044 已注册并应用、045 已建桶层结构；t1–t3 + t6/t8/t10 修复全部落地；t11 复审 **pass** |
 | 迁移状态 | 预览克隆 `maozhi_preview_ee33f6c8441a55c0`：`044_bucket_base`/`045_bucket_switch` 均 **applied** |
 | 库存行为 | 聚合库存指纹未变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` **846 行**；预览实桶 **0**、switch run **0**（没有向样本库造桶数据） |
 | L3 | 完整单测 **849/849 pass**；完整 E2E **主套件 409/409 + 目录套件 20/20**，两套件 exit 0、flaky 0；见 §5 |
-| 合并状态 | **未合并 master，不自行 merge/push**；合并需用户明确批准 |
+| 合并状态 | **已按用户批准以 `--no-ff` 合并 master：merge `ab364b4`（parents `ede5192` + `1df3ed0`），origin/master 同步；收尾 `codex/p3-3b1-closeout` 仅 docs/.dsh，不再合并** |
 | 下一批 | P3-3b2（出库扣桶/撤销更正/桶级盘点/报表并入桶）；P2-6 顺延 **046** |
 
 ## 2. 范围与交付物
@@ -48,7 +48,8 @@
 | t9 复审 | **needs_revision** F8 | — | §4.6 总量行仍把报表列入 A+B 当前要求 |
 | t10 修复 | 完成 | `50ae535` | §4.6/§4.3 改为「已适配 A+B；报表/工作台仅聚合层并标注，并入桶延 P3-3b2」 |
 | t11 复审 | **verdict=pass** | — | docs-only 修正通过，台账/规格一致 |
-| t5 收口 | 本记录 | `19bf16d` + `2f5ed73` + docs | L3 测试/共享状态修复、验收/计划/台账/.dsh、预览核对；不合并 |
+| t5 收口 | 本记录 | `19bf16d` + `2f5ed73` + docs `1df3ed0` | L3 测试/共享状态修复、验收/计划/台账/.dsh、预览核对；合并前不合并 |
+| t12 合并后收尾 | 本记录 | `ab364b4` + closeout docs | 用户批准合并 ab364b4；origin/master 同步；合并后只改 docs/.dsh，记录 L3/预览/FL-13/P2-6/P3-3b2 边界 |
 
 ## 5. L3 验证（最终轮）
 
@@ -75,7 +76,7 @@
 |---|---|
 | 044/045 | 预览 `schema_migrations` 均 `applied`；045 down 守卫由单测/迁移测试覆盖 |
 | 库存指纹 | `stock` 127 / 4637 / 1393.1562；`stock_journal` 846；`stock_buckets` 0；`stock_bucket_switch_runs` 0 |
-| 预览服务 | 最终收口后重启在原端口 Web 5174 / API 4311，HEAD 为收口提交、`dirty=false`；健康检查 200 |
+| 预览服务 | **合并 `ab364b4` 后仍在原端口 Web 5174 / API 4311，HEAD `ab364b4`、`dirty=false`**；健康检查 200；合并后收尾仅 docs/.dsh，不改代码/构建 |
 | 样本库 | 未写 `maozhi_dev_sample`；未向预览造桶/流水 |
 
 ## 7. 交接给 P3-3b2
@@ -88,7 +89,7 @@
 
 ## 8. 证据索引
 
-- 规格/台账：`docs/P3_3B_SPEC.md` §4.4/§4.6/§8/§9；`docs/DECISION_LOG.md` P3B1-1…3。
+- 规格/台账：`docs/P3_3B_SPEC.md` §4.4/§4.6/§8/§9；`docs/DECISION_LOG.md` P3B1-1…5。
 - 验收：本文件；上一批 `docs/P3_3B0_ACCEPTANCE.md`。
 - 测试：`apps/api/tests/inbound-buckets.test.ts`、`stock-movements.test.ts`、`stock-pending-read.test.ts`、`inventory-reconciliation.test.ts`、`stocktake-post.test.ts`、`catalog-migration.test.ts`、`master-migration.test.ts`；`tests/e2e/stock-buckets.spec.ts`、`report-derived.spec.ts`、`workbench.spec.ts`、`stock-source.spec.ts`、`stock-adjustment.spec.ts`、`document-lifecycle.spec.ts`。
 - 日志：`.local/p33b1-l3-test.log`、`.local/p33b1-l3-r2-test.log`、`.local/p33b1-l3-r3-e2e.log`；证据目录见 §5.1。
