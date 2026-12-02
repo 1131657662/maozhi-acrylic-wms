@@ -26,12 +26,14 @@ export interface SnapshotCreated {
 export async function createPeriodSnapshot(db: Database, input: SnapshotInput): Promise<SnapshotCreated> {
   const rows = await db.all(
     `SELECT j.warehouse_code AS warehouseCode,j.owner_code AS ownerCode,j.product_code AS productCode,
-      SUM(j.packages_delta) AS packages,SUM(j.tonnes_delta) AS tonnes
+      SUM(CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END) AS packages,
+      SUM(CASE WHEN j.inventory_layer='bucket'
+        THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END) AS tonnes
       FROM stock_journal j
       JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
       WHERE j.source_del_flag=0 AND j.effective_date<=?
       GROUP BY j.warehouse_code,j.owner_code,j.product_code
-      HAVING SUM(j.packages_delta)<>0 OR SUM(j.tonnes_delta)<>0
+      HAVING packages<>0 OR tonnes<>0
       ORDER BY j.warehouse_code,j.owner_code,j.product_code`,
     [periodLastDay(input.period)],
   );

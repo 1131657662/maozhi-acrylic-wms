@@ -34,6 +34,7 @@
 | GET | /api/v1/stock/movements | web | 库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品 |
 | GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记，并返回截止日前未确认入/出库清单 |
 | GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
+| GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
 | GET | /api/v1/accounting-periods | web | 会计期间列表：当前月与最近月份状态、关账版本与待确认入库/出库数量 |
 | GET | /api/v1/accounting-periods/current | web | 上海当前月的期间状态、待确认单号与快照摘要 |
 | GET | /api/v1/accounting-periods/{period} | web | 单月状态、待确认入库/出库单号与全部关账快照版本摘要 |

@@ -31,14 +31,16 @@ export async function readStockAsOf(db: Database, query: StockAsOfQuery): Promis
       `SELECT j.warehouse_code AS warehouseCode,COALESCE(w.name,j.warehouse_code) AS warehouseName,
       j.owner_code AS ownerCode,COALESCE(o.name,'${stockAsOfCopy.missingOwner}') AS ownerName,
       j.product_code AS productCode,p.name AS productName,
-      SUM(j.packages_delta) AS packages,SUM(j.tonnes_delta) AS tonnes
+      SUM(CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END) AS packages,
+      SUM(CASE WHEN j.inventory_layer='bucket'
+        THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END) AS tonnes
       FROM stock_journal j
       JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
       LEFT JOIN master_warehouses w ON w.code=j.warehouse_code
       LEFT JOIN master_owners o ON o.code=j.owner_code
       WHERE j.source_del_flag=0 AND j.effective_date<=?${filter.sql}
       GROUP BY j.warehouse_code,j.owner_code,j.product_code,w.name,o.name,p.name
-      HAVING SUM(j.packages_delta)<>0 OR SUM(j.tonnes_delta)<>0
+      HAVING packages<>0 OR tonnes<>0
       ORDER BY j.warehouse_code,j.owner_code,j.product_code`,
       [query.date, ...filter.values],
     );

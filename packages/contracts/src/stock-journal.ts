@@ -19,5 +19,11 @@ export const journalSchema = z.array(
     operationType: z.string().nullable().default(null),
     reason: z.string().nullable().default(null),
     evidenceKind: z.enum(['transaction', 'source-snapshot', 'legacy-unrecorded']).default('legacy-unrecorded'),
+    // P3-3b1 桶层流水：聚合层行这些字段为 null；桶行的包/吨 delta 恒为 0，真实增减看 pieces*。
+    inventoryLayer: z.enum(['aggregate', 'bucket']).default('aggregate'),
+    piecesDelta: z.number().int().nullable().default(null),
+    pieceWeightGrams: z.number().int().nullable().default(null),
+    piecesBefore: z.number().int().nullable().default(null),
+    piecesAfter: z.number().int().nullable().default(null),
   }),
 );

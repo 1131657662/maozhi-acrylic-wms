@@ -33,9 +33,11 @@ test('50 行库存只执行一次待发和一次库龄批量 SQL，查询条数�
       assert.equal(page.items.length, pageSize);
       assert.equal(reads.filter((sql) => sql.startsWith('WITH selected_lines')).length, 1);
       assert.equal(reads.filter((sql) => sql.includes('/* stock-aging-batch */')).length, 1);
-      assert.equal(reads.length, 7);
+      // P3-3b1：多一条件重桶小计批量 SQL（仍为常数条数，不随行数增长）。
+      assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 1);
+      assert.equal(reads.length, 8);
       assert.equal(controls.length, 3);
-      console.log(`B6F2B_SQL rows=${pageSize} select=7 pending_batch=1 aging_batch=1 transaction=3 total=10`);
+      console.log(`B6F2B_SQL rows=${pageSize} select=8 pending_batch=1 aging_batch=1 bucket_batch=1 transaction=3 total=11`);
     }
   } finally {
     t.mock.restoreAll();

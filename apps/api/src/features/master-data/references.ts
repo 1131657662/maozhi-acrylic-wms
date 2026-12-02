@@ -42,7 +42,11 @@ export async function masterReferences(db: Database, catalog: MasterCatalog, cod
       'SELECT 1 FROM stock WHERE owner_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1',
       [code],
     );
-    if (stock) throw new AppError('OWNER_HAS_STOCK', '货主仍有库存，不能停用', 422);
+    const bucket = await db.get(
+      'SELECT 1 FROM stock_buckets WHERE owner_code=? AND is_shadow=0 AND pieces>0 LIMIT 1',
+      [code],
+    );
+    if (stock || bucket) throw new AppError('OWNER_HAS_STOCK', '货主仍有库存，不能停用', 422);
   }
   return references;
 }
@@ -78,10 +82,11 @@ export async function assertMasterUnused(db: Database, catalog: MasterCatalog, c
     });
   if (
     catalog === 'warehouses' &&
-    (await db.get(
+    ((await db.get(
       'SELECT 1 FROM stock WHERE warehouse_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1',
       [code],
-    ))
+    )) ||
+      (await db.get('SELECT 1 FROM stock_buckets WHERE warehouse_code=? AND is_shadow=0 AND pieces>0 LIMIT 1', [code])))
   )
     throw new AppError('WAREHOUSE_HAS_STOCK', '仓库仍有库存，不能停用', 422);
 }

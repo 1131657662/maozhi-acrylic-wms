@@ -417,7 +417,7 @@ test('等级依附批次：无批号不能填等级；批号可无等级；件�
   }
 });
 
-test('按件重入库确认仍只写聚合层（045 已建桶层但本批不写桶），库存/流水口径不变', async () => {
+test('按件重入库确认只写件重桶层，聚合层不重复计入（P3-3b1）', async () => {
   const { db, dispose } = await fixture();
   try {
     const batch = await batchFor(db, { batchNo: 'B-3A-CONFIRM' });
@@ -443,26 +443,37 @@ test('按件重入库确认仍只写聚合层（045 已建桶层但本批不写�
     const stockBefore = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', ['ACR-032']);
     const confirmed = await confirmInbound(db, receipt.id, randomUUID(), actor);
     assert.equal(confirmed.status, 'confirmed');
-    assert.deepEqual(await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', ['ACR-032']), {
-      packages: Number(stockBefore?.packages) + 2,
-      weight_tonnes: '2.4000',
-    });
-    const journals = await db.all('SELECT * FROM stock_journal WHERE inbound_receipt_id=?', [receipt.id]);
-    assert.equal(journals.length, 1);
-    // 件重行仍按包/吨入聚合层；045 只建桶层列，入库确认仍不写桶流水。
-    assert.equal(journals[0]!.packages_delta, 2);
-    assert.equal(journals[0]!.tonnes_delta, '0.6000');
     assert.deepEqual(
-      {
-        inventoryLayer: journals[0]!.inventory_layer,
-        productId: journals[0]!.product_id,
-        batchId: journals[0]!.batch_id,
-        grade: journals[0]!.grade,
-        piecesDelta: journals[0]!.pieces_delta,
-      },
-      { inventoryLayer: 'aggregate', productId: null, batchId: null, grade: null, piecesDelta: null },
+      await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', ['ACR-032']),
+      { packages: Number(stockBefore?.packages), weight_tonnes: String(stockBefore?.weight_tonnes) },
     );
-    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_buckets'))?.n), 0);
+    const journals = await db.all('SELECT * FROM stock_journal WHERE inbound_receipt_id=?', [receipt.id]);
+    assert.equal(journals.length, 2);
+    // 件重行只写桶层：聚合 delta 恒 0，真实增减看 pieces*。
+    assert.deepEqual(
+      journals.map((row) => [
+        row.inventory_layer,
+        Number(row.packages_delta),
+        String(row.tonnes_delta),
+        Number(row.pieces_delta),
+        Number(row.piece_weight_grams),
+      ]),
+      [
+        ['bucket', 0, '0.0000', 1, 297500],
+        ['bucket', 0, '0.0000', 1, 302500],
+      ],
+    );
+    assert.equal(
+      Number(
+        (
+          await db.get(
+            `SELECT SUM(pieces) AS pieces FROM stock_buckets WHERE is_shadow=0 AND batch_id=? AND grade='合格品'`,
+            [batch.id],
+          )
+        )?.pieces,
+      ),
+      2,
+    );
   } finally {
     await dispose();
   }

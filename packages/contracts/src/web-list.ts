@@ -105,6 +105,8 @@ export const webStockListSchema = z.strictObject({
   source: inventoryScopeResult,
   items: z.array(webStockRowSchema),
   subtotal: z.strictObject({ packages: integer, weightGrams: integer }),
+  // 聚合层（stock）小计；件重桶单独汇总，页面按层展示，不得把两层混成一列。
+  bucketSubtotal: webStockQuantitySchema,
   asOf: z.iso.datetime(),
   watermark: z.string().regex(/^[a-f0-9]{64}$/),
 });

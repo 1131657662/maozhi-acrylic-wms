@@ -5,6 +5,8 @@ import { ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { postInboundLines } from '../inventory/posting.ts';
+import { postInboundBuckets, type InboundBucketLine } from '../inventory/bucket-posting.ts';
+import { effectiveDateFor } from '../inventory/effective-date.ts';
 import { getInbound } from './repository.ts';
 
 export async function confirmInbound(db: Database, id: string, key: string, actor: Actor) {
@@ -25,14 +27,43 @@ export async function confirmInbound(db: Database, id: string, key: string, acto
       '此入库单已确认或不处于待确认状态',
     );
     const operation = await createOperation(tx, 'inbound.confirm', id, '明确确认入库', actor);
-    const changes = before.lines.map((line) => ({
-      ownerCode: before.ownerCode,
-      sourceLineId: line.id,
-      productCode: line.productCode,
-      packagesDelta: line.packages,
-      weightDeltaGrams: line.weightGrams,
-    }));
-    await postInboundLines(tx, { operation, warehouse: before.warehouseCode, changes });
+    const effective = await effectiveDateFor(tx, operation);
+    // P3-3b1：一行一层。按包/吨行只写聚合层；按件重行只写桶层（stock_buckets + 桶层流水），不重复计入聚合层。
+    const aggregateChanges = before.lines
+      .filter((line) => line.measureMode !== 'piece_weight')
+      .map((line) => ({
+        ownerCode: before.ownerCode,
+        sourceLineId: line.id,
+        productCode: line.productCode,
+        packagesDelta: line.packages,
+        weightDeltaGrams: line.weightGrams,
+      }));
+    if (aggregateChanges.length)
+      await postInboundLines(tx, { operation, warehouse: before.warehouseCode, changes: aggregateChanges, effective });
+    const productIds = new Map(
+      (await tx.all('SELECT id,product_id FROM inbound_lines WHERE receipt_id=?', [id])).map((row) => [
+        String(row.id),
+        row.product_id == null ? null : String(row.product_id),
+      ]),
+    );
+    const bucketLines: InboundBucketLine[] = before.lines
+      .filter((line) => line.measureMode === 'piece_weight')
+      .map((line) => ({
+        ownerCode: before.ownerCode,
+        sourceLineId: line.id,
+        productCode: line.productCode,
+        productId: productIds.get(line.id) ?? '',
+        batchId: line.batchId,
+        grade: line.grade,
+        pieceWeightsGrams: line.pieceWeightsGrams,
+      }));
+    if (bucketLines.length)
+      await postInboundBuckets(tx, {
+        operation,
+        warehouse: before.warehouseCode,
+        lines: bucketLines,
+        effective,
+      });
     await tx.run(
       "UPDATE inbound_receipts SET status='confirmed',posting_state='confirmed',confirmation_operation_id=? WHERE id=?",
       [operation.id, id],

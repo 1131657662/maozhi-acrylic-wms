@@ -16,6 +16,10 @@ export const physicalBaselineSchema = baseline.extend({
   version: z.literal(2),
   inventory: inventory.extend({
     cells: z.array(cell.extend({ sourceDelFlag: z.union([z.literal(0), z.literal(1)]) })),
+    // P3-3b1：件重桶是库存证据；基线同时记录实桶（is_shadow=0）行数/件数/克重合计。
+    buckets: z
+      .object({ rows: z.number().int().nonnegative(), pieces: z.number().int(), weightGrams: z.number().int() })
+      .optional(),
   }),
 });
 export const backupBaselineSchema = z.discriminatedUnion('version', [
