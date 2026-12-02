@@ -702,7 +702,8 @@ test('B 收口：编辑不可改单头货主/行商品，保留旧批次不重�
       },
       { batchId: batch.id, batchNo: 'B-3A-EDIT-LOCK', grade: '合格品', measureMode: 'piece_weight' },
     );
-    // 5) 「行商品不能唯一定位」由共享校验显式拒绝（软删后 0 条可定位记录），不猜、不清批次。
+    // 5) 「行商品不能唯一定位」由共享校验（函数/服务层）显式拒绝（软删后 0 条可定位记录），不猜、不清批次。
+    //    HTTP 建单路径会先被主数据校验拦成 409 MASTER_DATA_INACTIVE（见下一个用例），两层分别验收。
     const softDeleted = await createMasterItem(
       db,
       'products',
@@ -720,5 +721,65 @@ test('B 收口：编辑不可改单头货主/行商品，保留旧批次不重�
     );
   } finally {
     await dispose();
+  }
+});
+
+test('HTTP 软删商品 + 原批次建单：入库/出库都先被主数据校验拦为 409 MASTER_DATA_INACTIVE（零写入）', async () => {
+  const context = await fixture();
+  try {
+    const product = await createMasterItem(
+      context.db,
+      'products',
+      { ownerCode: 'DEMO-SUPPLIER', name: '软删批次商品', model: '规格软删2' },
+      actor,
+    );
+    const batch = await batchFor(context.db, { batchNo: 'B-SOFT-HTTP', productCode: String(product.code) });
+    await context.db.run('UPDATE master_products SET source_del_flag=1 WHERE code=?', [String(product.code)]);
+    const before = await documentFingerprint(context.db);
+    const counts = () =>
+      context.db.get(`SELECT
+        (SELECT COUNT(*) FROM inbound_receipts) inbound_docs,
+        (SELECT COUNT(*) FROM outbound_orders) outbound_docs`);
+    const docsBefore = await counts();
+    const web = request.agent(context.app);
+    await web
+      .post('/api/v1/auth/login')
+      .send({ username: 'owner', password: 'test-only-password', channel: 'web' })
+      .expect(200);
+    const inboundResponse = await web
+      .post('/api/v1/inbound')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send(
+        inbound(
+          [{ productCode: String(product.code), packages: 1, weightGrams: 100000, batchId: batch.id }],
+          'IN-3A-SOFT',
+        ),
+      )
+      .expect(409);
+    assert.equal(inboundResponse.body.code, 'MASTER_DATA_INACTIVE');
+    const outboundResponse = await web
+      .post('/api/v1/outbound')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        ownerCode: 'DEMO-SUPPLIER',
+        customerCode: 'DEMO-CUST-1',
+        warehouseCode: 'DEMO-WH',
+        vehicleNo: '测试车辆 3A-SOFT',
+        lines: [
+          { productCode: String(product.code), plannedPackages: 1, plannedWeightGrams: 100000, batchId: batch.id },
+        ],
+      })
+      .expect(409);
+    assert.equal(outboundResponse.body.code, 'MASTER_DATA_INACTIVE');
+    assert.deepEqual(await counts(), docsBefore);
+    assert.deepEqual(await documentFingerprint(context.db), before);
+    assert.equal(
+      await context.db.get('SELECT id FROM inbound_receipts WHERE receipt_no=?', ['IN-3A-SOFT']),
+      undefined,
+    );
+  } finally {
+    await context.dispose();
   }
 });
