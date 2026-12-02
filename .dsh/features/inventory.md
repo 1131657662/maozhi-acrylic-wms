@@ -7,7 +7,7 @@
 
 库存是本系统的账实核心：以 `(仓库, 货主, 商品)` 为库存格（032 起 `stock.owner_code` 进主键），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行：G1 守卫（P1-3 上线）在建单/继续录入/预览/回写时检查，多货主歧义（含库存行全为零但货主不唯一）返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，回写按商品各自货主记库存与流水。
 
-**P3-3b0 当前边界（2026-12-02，未启用）**：`apps/api/migrations/044_bucket_base.{up,down}.sql` 已写好（单据行 `owner_code`/`product_id` + 复合外键 A、`stock_buckets` 基础表与约束），但 **044 未注册 `createTestDatabase`/`migrate.ts`、未应用预览或样本库**；库存仍只有 `stock` 聚合层，件重桶层、按桶扣减、journal 桶键列（045）均未实现。任何“件重库存可用”的说法都不成立；见 `docs/P3_3B_SPEC.md` 与 `docs/P3_3B0_ACCEPTANCE.md`。
+**P3-3b0 当前边界（2026-12-02，已合并 master，未启用）**：`apps/api/migrations/044_bucket_base.{up,down}.sql` 已随 P3-3b0 **合并 master（merge `f3523b1`，origin 同步）**，但属于 **staged：未注册 `createTestDatabase`/`migrate.ts`、未应用预览或样本库**；库存仍只有 `stock` 聚合层，件重桶层、按桶扣减、journal 桶键列（045）均未实现。任何“044 已应用”或“件重库存可用”的说法都不成立；合并后收尾在 `codex/p3-3b0-closeout`（仅 docs/.dsh，不再合并）。见 `docs/P3_3B_SPEC.md` 与 `docs/P3_3B0_ACCEPTANCE.md`。
 
 ## 2. 入口
 

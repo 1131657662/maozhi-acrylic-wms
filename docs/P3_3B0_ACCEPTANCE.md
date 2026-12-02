@@ -1,17 +1,17 @@
 # P3-3b0 件重桶底座（A + 044）验收记录
 
-> 批次：P3-3b0（P3-3b 前置段）。分支 `codex/p3-3b0-bucket-base`（起点 `master@c1ad379`，P4-1 合并后收尾）。
-> 迁移 **044**（`044_bucket_base.{up,down}.sql`）。**044 未注册 `apps/api/src/db/migrate.ts`、未应用预览/开发样本库**；本批只交付规格 + DDL，不做入库建桶/出库扣桶/Web/端侧。
-> 规格：[P3_3B_SPEC.md](P3_3B_SPEC.md)；台账：`DECISION_LOG`「P3-3b0」P3B0-1…18；计划：`IMPLEMENTATION_PLAN` P3-3b0/P3-3b1。
+> 批次：P3-3b0（P3-3b 前置段）。功能分支 `codex/p3-3b0-bucket-base`（起点 `master@c1ad379`），已按用户批准以 `--no-ff` **合并 master：merge `f3523b1`（parents `c1ad379` + `c72b4b1`），origin/master 同步 `f3523b1`**；合并后收尾在 `codex/p3-3b0-closeout`（仅 docs/.dsh，不再合并）。
+> 迁移 **044**（`044_bucket_base.{up,down}.sql`）**已 staged 到 master，但未注册 `apps/api/src/db/migrate.ts`、未应用预览/开发样本库**；本批只交付规格 + DDL，不做入库建桶/出库扣桶/Web/端侧。
+> 规格：[P3_3B_SPEC.md](P3_3B_SPEC.md)；台账：`DECISION_LOG`「P3-3b0」P3B0-1…19；计划：`IMPLEMENTATION_PLAN` P3-3b0/P3-3b1。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **规格 + 044 DDL 完成（DDL 就绪，未注册、未应用）**；T2 F1–F3、T6 F4–F7 均已修复，T8 复审 **verdict=pass** |
-| 044 应用状态 | **未注册、未应用**；预览仍 `043_outbound_work_list`(applied)，无 `stock_buckets`；`maozhi_dev_sample` 未动 |
+| 交付状态 | **规格 + 044 DDL 完成并已合并 master（merge `f3523b1`）；044 staged（未注册、未应用）**；T2 F1–F3、T6 F4–F7 均已修复，T8 复审 **verdict=pass** |
+| 044 应用状态 | **已合并但未注册、未应用**；预览仍 `043_outbound_work_list`(applied)，无 `stock_buckets`；`maozhi_dev_sample` 未动；不得写成「044 已应用」 |
 | 库存行为 | 零变化：`stock` 127 行 / 4637 包 / 1393.1562 吨、`stock_journal` 846 行前后不变；桶层/按桶扣减**未启用** |
-| 合并状态 | **不合并 master**（等用户批准；本批只 docs/DDL） |
+| 合并状态 | **已按用户批准以 `--no-ff` 合并 master：merge `f3523b1`（parents `c1ad379` + `c72b4b1`），origin/master 同步**；收尾分支 `codex/p3-3b0-closeout` 仅 docs/.dsh，不再合并 |
 | 测试层级 | 只做 **L2**（构建 + 定向迁移/回归 + 044 up/down 演练）；不跑完整 L3，不跑 E2E（无业务写入、044 未注册） |
 | 下一批 | P3-3b1（入库建桶，注册/应用 044 + 045）；P3-3b2（出库扣桶） |
 
@@ -26,8 +26,8 @@
 | `docs/P3_3A_SPEC.md` | §2.4 补充 A 已由 044 写出（未注册/未应用），042 字段语义不变 |
 | `docs/PRODUCT_MASTER.md` | P3-3b0 状态与 P2-6 迁移号说明 |
 | `docs/IMPLEMENTATION_PLAN.md` | P3-3b0/b1/b2 拆批、P2-6 顺延说明、F4–F7 细节 |
-| `docs/DECISION_LOG.md` | P3B0-1…18（含 t5/t7 修复、收口） |
-| `.dsh/features/inventory.md`、`.dsh/overview.md` | 当前边界：044 DDL 已写但未注册/未应用，库存仍只有聚合层 |
+| `docs/DECISION_LOG.md` | P3B0-1…19（含 t5/t7 修复、收口、合并） |
+| `.dsh/features/inventory.md`、`.dsh/overview.md` | 当前边界：044 已随 P3-3b0 合并 master 但 staged（未注册/未应用），库存仍只有聚合层 |
 
 **不做**：入库确认建桶、出库确认扣桶、按桶可用量/库存页两层、`StockBalance`、`stock_journal` 层列（045 只设计）、`stock`→`stock_aggregate`、Web/端侧、盘点桶层改造、历史单据迁移、P2-6 导入、批次/等级主数据扩展、多租户/权限。
 
@@ -49,7 +49,7 @@
 | 第 2 轮评审 | t6 **needs_revision** | — | F4 journal 缺 `product_id/batch_id/grade`；F5 漏 `/stock/by-source`、旧实发、日期更正；F6 切换缺 `source_del_flag`；F7 abort 后无法重跑/接管 |
 | 第 2 轮修复 | t7 完成 | `ce40339` | F4 补 045 桶键列/两 FK/索引/按桶键对账；F5 补 4 类读路径；F6 live cell；F7 supersede/接管事务 |
 | 第 2 轮复审 | t8 **verdict=pass** | — | F4–F7 全部落实，044 DDL 自 `efd53ba` 未变；独立复跑 043 回归 1/1、044 up/down/up、指纹不变 |
-| 收口 | t3（本记录） | 本次提交 | P3B0-16/17/18、计划/产品/.dsh、L2；不合并 |
+| 收口 | t3（本记录） | `c72b4b1` | P3B0-16/17/18、计划/产品/.dsh、L2；合并前收口（不合并） |
 
 ## 5. L2 验证（本轮收口）
 
@@ -71,11 +71,13 @@
 
 （本轮收口执行 `npm run build`；结果：**PASS**，typecheck 0、Web 构建 exit 0。日志 `.local/evidence/p3-3b0/t3-build.log`。）
 
-> L3 未执行：本批无业务写入、044 未注册；按 `AGENTS.md` 纯文档/迁移前批次不跑完整 E2E。044 的实际启用在 P3-3b1，届时按 L2/L1/L3 分层补跑。
+> L3 未执行：本批无业务写入、044 staged 未注册；按 `AGENTS.md` 纯文档/迁移前批次不跑完整 E2E。044 的实际启用在 P3-3b1，届时按 L2/L1/L3 分层补跑。
+
+> 上述 L2 数字在合并前 `c72b4b1` 执行；`merge f3523b1` 只合入 docs/.dsh 收尾（`c72b4b1`），代码与 044 DDL 未变，因此 L2 结论继续有效。044 仍 **staged、未注册、未应用**。
 
 ## 6. 044 状态与 P3-3b1 交接
 
-- **044 未注册、未应用**；任何文档/汇报不得写成「044 已应用」或「件重库存可用」。
+- **044 已随 P3-3b0 合并 master，但 staged：未注册、未应用**；任何文档/汇报不得写成「044 已应用」或「件重库存可用」。
 - P3-3b1 **第一个提交**必须同批完成：
   1. 所有 `inbound_lines`/`outbound_lines` 写入路径补 `owner_code`/`product_id`（批次行必须带 `product_id`）；
   2. seed/fixtures/测试补两列；
@@ -89,7 +91,7 @@
 
 | 项 | 说明 | 处理 |
 |---|---|---|
-| 044 未注册/未应用 | 有意边界：A 使行身份列成为写入前提，现有行写入未补前注册会整批失败 | P3-3b1 同批补写入+注册+应用 |
+| 044 staged（已合并、未注册/未应用） | 有意边界：A 使行身份列成为写入前提，现有行写入未补前注册会整批失败 | P3-3b1 同批补写入+注册+应用 |
 | 045 仅设计 | journal 桶键列/switch runs/operation 枚举/down 守卫尚未实现 | P3-3b1 实现；044 先于 045 |
 | 桶层读路径未实现 | as-of/040 快照/报表/库存列表/来源小计等仍只读聚合层 | P3-3b1 门禁：未适配前不得写桶 |
 | 盘点 | 含实桶 cell 在 b2 前必须 422 拒绝，不得只按聚合层盘点 | P3-3b1 守卫 / P3-3b2 桶盘点 |
@@ -107,10 +109,12 @@
 
 | 提交 | 内容 |
 |---|---|
-| `ab727bb` | 规格 + 044 DDL（未注册/未应用） |
+| `ab727bb` | 规格 + 044 DDL（staged，未注册/未应用） |
 | `efd53ba` | t2 F1–F3 修复（守卫/journal 契约/切换水位/down 守卫） |
 | `ce40339` | t6 F4–F7 修复（journal 桶键/来源读路径/live cell/abort 接管） |
-| 本次收口提交 | P3_3B0_ACCEPTANCE、P3B0-16/17/18、计划/产品/.dsh、L2 记录 |
+| `c72b4b1` | 合并前收口：P3_3B0_ACCEPTANCE、P3B0-16/17/18、计划/产品/.dsh、L2 记录 |
+| `f3523b1` | **merge: P3-3b0 bucket base (044 staged)**（parents `c1ad379` + `c72b4b1`；origin/master 同步） |
+| 本收尾提交（`codex/p3-3b0-closeout`） | 合并后 docs/.dsh：merge/origin、044 staged、L2 数字、P3-3b1 五步交接；不再合并 |
 
-- 分支 `codex/p3-3b0-bucket-base`；**不合并 master**，合并需用户明确批准。
-- 合并后收尾仍按项目规则另开 closeout 分支（仅 docs/.dsh）。
+- 功能分支 `codex/p3-3b0-bucket-base` 已合并；**收尾分支 `codex/p3-3b0-closeout` 不再合并 master**。
+- **044 只是 staged 到 master**：文件存在、未注册、未应用；L2 在合并前 `c72b4b1` 执行，合并仅 docs、代码/DDL 未变，数字继续有效。

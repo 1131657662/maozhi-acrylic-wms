@@ -37,7 +37,7 @@
 
 ### 2.4 为什么不是复合外键
 
-`product_batches` 的身份是 `(owner_code, product_id, batch_no)`，但单据行上只有 `product_code`，没有 `owner_code`/`product_id`。因此**042 行上无法表达**指向 `(owner, product)` 的复合外键；本批（B 收口）库层只做 `FK(batch_id)` 兜底「批次存在」，货主+商品一致性由服务端校验，并用 `scripts/sql/verify-line-batch-grade.sql` **第 10 组**把「批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符」四类异常在入库/出库两表分别计数固定为 0（含逐行清单）。**A（行 `product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）不在 042，是 P3-3b 前置；A 的完成时点 = P3-3b 使用件重库存之前**（先补 A，再启用按件重库存/桶层）。批次归属的数据库硬化不在本批扩展（2026-12-02 架构冻结）。**2026-12-02 补充：A 已由 P3-3b0 的 044 写出（行 `owner_code`/`product_id` + 复合外键 + CHECK；044 未注册、未应用，见 [P3_3B_SPEC.md](P3_3B_SPEC.md)），042 的字段语义不变。**
+`product_batches` 的身份是 `(owner_code, product_id, batch_no)`，但单据行上只有 `product_code`，没有 `owner_code`/`product_id`。因此**042 行上无法表达**指向 `(owner, product)` 的复合外键；本批（B 收口）库层只做 `FK(batch_id)` 兜底「批次存在」，货主+商品一致性由服务端校验，并用 `scripts/sql/verify-line-batch-grade.sql` **第 10 组**把「批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符」四类异常在入库/出库两表分别计数固定为 0（含逐行清单）。**A（行 `product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）不在 042，是 P3-3b 前置；A 的完成时点 = P3-3b 使用件重库存之前**（先补 A，再启用按件重库存/桶层）。批次归属的数据库硬化不在本批扩展（2026-12-02 架构冻结）。**2026-12-02 补充：A 已由 P3-3b0 的 044 写出（行 `owner_code`/`product_id` + 复合外键 + CHECK；044 已随 P3-3b0 合并 master `f3523b1`，staged、未注册、未应用，见 [P3_3B_SPEC.md](P3_3B_SPEC.md)），042 的字段语义不变。**
 
 ### 2.5 NULL 语义（042 冻结）
 
