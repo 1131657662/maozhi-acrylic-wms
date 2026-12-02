@@ -190,7 +190,7 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 | `packages_before/after`、`tonnes_before/after` | 聚合层前后值（现状不变） | **必须为 0**（桶前后值看 `pieces_*`） |
 
 - **列顺序与依赖（045）**：`ALTER TABLE stock_journal ADD COLUMN product_id CHAR(36) NULL AFTER product_code, ADD COLUMN batch_id CHAR(36) NULL AFTER product_id, ADD COLUMN grade VARCHAR(32) NULL AFTER batch_id, ADD COLUMN inventory_layer VARCHAR(16) NOT NULL DEFAULT 'aggregate' AFTER grade, ...`。`product_id` 由 045 一并加，**不等 P3-1**（P3-1 只把 `stock` 改名/加 `product_id` 键，不改 journal 契约）；但 `batch_id` 的复合 FK 依赖 044 的 `product_batches UNIQUE(id,product_id)`，因此顺序固定 **044 → 045**，P3-1 可在 044/045 前后，均不得回改 045 的桶键列。
-- **为什么桶行聚合 delta 写 0**：现有所有按 `packages_delta/tonnes_delta` 求和的消费者（as-of、040 快照、报表）会自动等于**聚合层**，不会把桶件数误加进聚合包数，也不会因新列而重复计数；代价是它们**只反映聚合层**，任何“总库存”口径必须按 §4.4 加实桶，未适配前不得宣称总量。
+- **为什么桶行聚合 delta 写 0**：现有所有按 `packages_delta/tonnes_delta` 求和的消费者（as-of、040 快照、报表）会自动等于**聚合层**，不会把桶件数误加进聚合包数，也不会因新列而重复计数；代价是它们**只反映聚合层**；任何“总库存”口径必须按 §4.4 处理（已适配读路径 = 聚合+实桶，或可见标注“仅聚合层”并登记延期），未适配前不得宣称总量。
 - 045 增加 CHECK `journal_layer_values`：`aggregate` 行 `pieces_*`、`product_id`、`batch_id`、`grade` 全 NULL；`bucket` 行 `product_id` 非空、`pieces_delta`/`piece_weight_grams`/`pieces_before`/`pieces_after` 非空、前后差 = delta、前后 ≥0、克重 >0 且 `MOD(...,100)=0`、`batch_id IS NOT NULL OR grade IS NULL`、`grade IS NULL OR CHAR_LENGTH(grade)>0`、聚合列（含 before/after）全 0。既有 `journal_posting_values` 对桶行按 0=0 成立。
 - `product_code` 仍是 `NOT NULL` 历史别名：**桶行也必须写 `product_code`**（取商品当前 `code`），否则既有 join/展示会断；`product_id` 是桶身份，二者由 `master_products.code ↔ id` 一一对应。
 - 历史回填：全部 `inventory_layer='aggregate'`、`pieces_*`/`product_id`/`batch_id`/`grade` 为 NULL；**不把任何历史流水改写成桶**。
@@ -242,7 +242,7 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 - 逐仓/货主/商品：`stock` 包数/吨数与 `stock_journal` **aggregate** 层流水累计一致；`stock_buckets` 件数与 **bucket** 层 `pieces_delta` 按**完整桶键**（`warehouse_code,owner_code,product_id,batch_id,grade,piece_weight_grams`）逐键一致；聚合行的 `product_id/batch_id/grade` 必须为 NULL，不得用聚合行的空键去碰桶键。
 - 反向/更正：桶层反向流水的 `(product_id,batch_id,grade,piece_weight_grams)` 必须等于原桶键；不得把 305.5kg 的反向写到 306.0kg 桶，也不得用聚合行冲桶。
 - 桶键比较必须用 NULL 安全等值（SQL `<=>` 或 `COALESCE` 归一），因为无批次/未分级桶的 `batch_id/grade` 为 NULL；普通 `=` 会把 NULL 桶漏掉或误配。
-- 总量：`stock` + Σ实桶 = 各总量读路径（as-of/040 快照/报表/库存列表）。
+- 总量：**已适配读路径**（as-of/040 关账快照/库存列表分层小计/来源库存与旧 `/stock`/备份基线等）= `stock` 聚合 + Σ实桶；**报表页与工作台今日/趋势当前仅聚合层，必须显示可见「仅聚合层」提示（DECISION_LOG P3B1-1），报表/工作台并入桶延期 P3-3b2，不得把其合计当作总库存**。
 - 同一业务键实桶唯一（主键保证）；`is_shadow=1` 的行不出现在任何可发量查询，也没有流水。
 - 每笔确认只产生一层流水（按 `source_line_id` 分组，层集合大小 = 1）；桶行聚合 delta 恒 0，聚合行桶键列恒 NULL。
 - 切换成对流水净额 0（聚合 -N/-W + 桶 +pieces×grams），且总量前后相等。
