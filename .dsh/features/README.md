@@ -1,6 +1,6 @@
 # 功能点索引
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `4bf50e0`（P3-0d 已按授权合并：merge `4bf50e0`，代码 HEAD `c8cf3f8`，origin/master 同步；040 会计期间/关账快照 + 关账/重开 API + 写入与建单守卫 + Web 维护页「会计期间」页签；合并后收尾 `codex/p3-0d-closeout` 仅 docs/.dsh）。历史：P3-0a/b 已合并 master（merge `8eee934`，代码 HEAD `614b2b2`）。
+> 代码事实摘要。最后核对：2026-12-02，分支 `codex/p4-1-work-list`（起点 `master@c08029a`）为 **P4-1 出库作业清单 + 三端共用 API 收口（043；`63dc7ad`→`28e925c`→`a5fa76f` + 收口 docs；未合并 master）**。历史：P3-3a 已合并 master（merge `3ace2b1`，docs merge `679b014`，代码 `8c8a049`）；P3-0d 已合并（merge `4bf50e0`）。
 > 只列本仓库的 maozhi 业务能力，不列通用脚手架能力。
 
 | 功能域 | 功能点 | 主要接口（`/api/v1`） | 代码入口 | 详见 |
@@ -20,6 +20,9 @@
 | 出库 | 短关 / 完成 | `POST /outbound/:id/short-close`、`POST /outbound/:id/complete` | `features/shipments/short-close.ts`、`complete.ts` | [outbound.md](outbound.md) |
 | 出库 | 部分发货后改计划行 | `PATCH /outbound/:id/plan` | `features/shipments/plan.ts` | [outbound.md](outbound.md) |
 | 出库 | 扫码清单 XLSX | `GET /outbound/:id/scan-records.xlsx` | `features/outbound/scan-export.ts` | [outbound.md](outbound.md) |
+| 出库 | 作业清单读取/作业次（三端共用，P4-1 分支收口未合并） | `GET /outbound/:id/work-list`、`GET/POST /outbound/:id/work-sessions` | `features/work-list/store.ts`、`router.ts` | [work-list.md](work-list.md) |
+| 出库 | 作业项加入/撤回/换包/整单保存（零库存，三端共用） | `POST/DELETE .../items`、`POST .../items/:id/replace`、`POST .../save` | `features/work-list/commands.ts` | [work-list.md](work-list.md) |
+| 出库 | Web 本次作业清单区块（详情内，不新增路由） | — | `apps/web/src/features/work-list/*` | [work-list.md](work-list.md) |
 | 库存 | 库存概览与来源反查 | `GET /stock`、`GET /stock/by-source`、`GET /stock/by-source/journal` | `features/stock/source-*.ts` | [inventory.md](inventory.md) |
 | 库存 | 库存流水 | `GET /stock/journal`、`GET /stock/movements`、`POST /stock/peek` | `features/stock/journal.ts`、`movements.ts`、`peek.ts` | [inventory.md](inventory.md) |
 | 库存 | 按业务日期截止库存 + 待确认清单 + XLSX/CSV 导出（P3-0a/b，已合并 master `8eee934`） | `GET /stock/as-of`、`GET /stock/as-of/export` | `features/stock/as-of*.ts` | [inventory.md](inventory.md) |

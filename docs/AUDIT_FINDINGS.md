@@ -1,5 +1,17 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### P4-1 出库作业清单 + 三端共用 API 043 收口（2026-12-02；分支 `codex/p4-1-work-list`，**分支收口，未合并 master**；t3 pass → t4 修 F1–F3）
+
+2026-12-02，P4-1（043 作业会话/作业项/作业事件、三端共用 7 条 API、Web 出库详情「本次作业清单」区块；作业项按条码或具体件重+件数登记、任意撤回、换包、整单保存/重开、撤回/替换痕迹；清单写入零库存/流水，发货后只读）在分支 `codex/p4-1-work-list`（起点 `master@c08029a`）收口：t1 `63dc7ad`（043/契约/API/测试）→ `9d414db`（impact-map）→ `21207d8`（docs）→ t2 `28e925c`（Web 区块/E2E/P4A-8）→ t3 独立验证与评审 **verdict=pass**（F1–F4 low）→ t4 `a5fa76f`（修 F1–F3）→ 收口 docs。验收 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)，实现口径 `DECISION_LOG` P4A-1…9，功能事实 `.dsh/features/work-list.md`。下表为 t3 发现与处理；**未合并 master、未写样本库、预览库未应用 043；P2-6 顺延 044；FL-13 保持 OPEN**。
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P4-1-1 | low（已关闭） | t3 F1：`work-list.add/replace` 审计未传 `productName`（registry 已声明），replace 未传 `reason` → 操作日志商品列为空、换包原因不入审计 | **t4 `a5fa76f` 已修**：add/remove/replace 审计带 `productName`，replace 带 `reason` 并在 `audit-registry` 声明；`work-list.test.ts` 断言 after_json 的 productName/reason |
+| AF-P4-1-2 | low（已关闭） | t3 F2：items/lines/history 表格与件重弹窗存在内联中文字面量，绕过 `copy.ts` | **t4 `a5fa76f` 已修**：型号/未批/待保存/保存后显示/占位横线/计划包吨/千克单位改走 `copy.ts`；`check:preflight` 仍 0 命中 |
+| AF-P4-1-3 | low（已关闭） | t3 F3：`apps/web/src/features/work-list/format.ts` 的 `itemStatusText` 为未使用导出 | **t4 `a5fa76f` 已删**（全仓无引用） |
+| AF-P4-1-4 | low（已知边界，转 P4-2） | t3 F4：Web 只用 `newAttempt=false`，重开核对只读当前作业次；一旦 PDA/小程序开下一作业次，上一作业次有效项在 Web 无入口，且跨作业次条码唯一不能重加 | **不在 P4-1 扩**：`DECISION_LOG` P4A-9、`IMPLEMENTATION_PLAN` P4-2、`PRODUCT_MASTER` §7、`.dsh/features/work-list.md` §7 已登记 P4-2 需定义「历史作业次查看/汇总 + 跨作业次唯一/迁移」 |
+| AF-P4-1-5 | info（口径） | P3-3b 前作业项重量取目录/扫码事实或现场登记，不校验库存桶余额；P4-2 需接 `sync_status` 的本地/待上传状态（043 已预留 `local/pending/uploaded`，服务端写入固定 `uploaded`） | P3-3b/P4-2 按批次定义；本批不改库存聚合/确认口径 |
+
 ### P3-3a 单据行批次/等级/计量模式/具体件重 042 收口（2026-12-02；分支 `codex/p3-3a-line-batch-grade`，**已合并 master：merge `3ace2b1`；docs merge `679b014`**；t3 needs_revision → t5 修复 → t6 复审 pass）
 
 2026-12-02，P3-3a（042：入库行/出库行加可空 `batch_id`/`batch_no_snapshot`/`grade`、`measure_mode`、入库具体件重 `piece_weights_json`；**层级 = 商品/型号 → 批号 → 等级（等级依附批次，无批号=无等级）**；服务端校验批次属单据货主+行商品+启用；Web 行编辑/详情）在分支 `codex/p3-3a-line-batch-grade`（起点 `master@2346e2d`）收口：t1 `d51842d`（042/契约/API/测试）→ t2 `985104b`（Web）→ t5 `42addb8`（E2E 定位器/impact-map/等级候选/截图）→ t4 `d74196c`/`d0345cf`/`b20f029`（B 四类异常、换商品 422、文案）→ 等级依附批次修正 `591b553` → t7 **needs_revision**（T7-1…5）→ t9 `8c8a049` 修 T7-1/2/3 → t10 **verdict=pass** → t8 收口（L3 见验收 §4）。t3 独立验证 **needs_revision**（F1–F4），t6 复审 **verdict=pass**。**第三方定案：042 按 B 收口（服务端归属校验 + FK 只保证批次存在 + 验收 SQL 四类异常 0），A（`product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）是 P3-3b 前置、不在 042。** 规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)，验收 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)，实现口径 `DECISION_LOG`「P3-3a …」P3A-1…16（P3A-10 旧口径保留为已废弃历史；P3A-16 合并与预览）。下表为本批非阻塞发现/已关闭项与已知边界；**已合并 master（merge `3ace2b1`；docs merge `679b014`，origin/master 同步）**、预览 042 已应用、库存指纹未变；未写样本库。
