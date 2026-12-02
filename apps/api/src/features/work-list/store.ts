@@ -142,7 +142,8 @@ export async function loadSession(
   return row ? sessionRowSchema.parse(row) : undefined;
 }
 export function lineNoOf(line: z.infer<typeof workLineRowSchema>): number {
-  return line.linePosition + 1;
+  // outbound_lines.line_position 从 1 开始（历史行为 0），行号 = 至少第 1 行，不再 +1。
+  return Math.max(line.linePosition, 1);
 }
 export function toWorkListLine(line: z.infer<typeof workLineRowSchema>): WorkListLine {
   return {

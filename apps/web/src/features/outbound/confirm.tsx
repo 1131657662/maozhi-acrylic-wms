@@ -21,6 +21,7 @@ import { shipmentCopy as text } from './shipment-copy';
 import { CustomFieldReadonlySection, CustomFieldLineValues } from '../custom-fields/values';
 import { productLabel } from '../../lib/product-label';
 import { lineMeasureMeta } from '../document-lines/measure-format';
+import { WorkListPanel } from '../work-list/panel';
 
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
   const admin = useIsAdmin();
@@ -88,6 +89,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           }))}
         />
       </section>
+
       <div className="object-sections">
         <section className="outbound-operations">
           <div data-testid="document-bottom-actions">
@@ -103,6 +105,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           </div>
           {shipments && <ShipmentRecords data={shipments} />}
         </section>
+        <WorkListPanel order={order} readOnly={readOnly} />
         <OrderLookups order={order} readOnly={readOnly} />
         <CustomFieldReadonlySection objectType="outbound_header" values={order.customFields} />
         <DocumentAudit kind="outbound" id={order.id} />

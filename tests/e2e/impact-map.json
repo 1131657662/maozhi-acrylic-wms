@@ -70,10 +70,22 @@
       "tests/e2e/outbound-list-b.spec.ts",
       "tests/e2e/outbound-manual.spec.ts",
       "tests/e2e/outbound-object.spec.ts",
+      "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
+      "tests/e2e/shipment-ui.spec.ts"
+    ],
+    "apps/web/src/features/work-list/": [
+      "tests/e2e/multiple-shipments.spec.ts",
+      "tests/e2e/outbound-detail-c.spec.ts",
+      "tests/e2e/outbound-detail-states.spec.ts",
+      "tests/e2e/outbound-manual.spec.ts",
+      "tests/e2e/outbound-object.spec.ts",
+      "tests/e2e/outbound-work-list.spec.ts",
+      "tests/e2e/outbound.spec.ts",
+      "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
     ],
     "apps/web/src/features/reports/": [
@@ -364,6 +376,7 @@
       "tests/e2e/outbound-list-b.spec.ts",
       "tests/e2e/outbound-manual.spec.ts",
       "tests/e2e/outbound-object.spec.ts",
+      "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
@@ -384,6 +397,7 @@
     "apps/api/src/features/work-list/": [
       "tests/e2e/outbound-detail-c.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
+      "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts"
     ],
     "apps/api/src/features/shipments/": [

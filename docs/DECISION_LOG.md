@@ -1381,6 +1381,7 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 | P4A-5 | **撤回与重传不复活**：撤回/替换写作业项 `status`+`ended_by/ended_at`+`revoke_reason`；若链接到真实 `scan_facts` 行，同时写 `revoked_at`/`revoked_by`（`COALESCE` 保留首次撤回人，**复用既有撤回人/时间，不新建撤销事实**）。重传按 `client_key` 或原扫码 UUID 识别为同一条记录：已撤回/已替换返回 `outcome=not_active`，不生成有效项、不新增行；已有效返回 `duplicate`。同一出库单（含分次作业）同一条码只能有一条有效项（422 `DUPLICATE_BARCODE`）。 | `features/work-list/commands.ts` |
 | P4A-6 | **零库存/零流水**：所有作业清单写入只改 043 三表与 `scan_facts` 撤回标记，**不写 `stock`/`stock_journal`/`outbound_shipments`，不改 `outbound_orders.revision`**；只有 Web 人工确认（P4-4）才扣库存。发货后（非 open、历史来源、已有发货记录）清单只读 409 `PLAN_CLOSED`。 | 同上、`apps/api/tests/work-list.test.ts` |
 | P4A-7 | **测试与边界**：覆盖 PDA 登记 A/C → Web 换 A 为 B → 保存重开 B/C、A 原 UUID 重传不复活、305.5→306.0 件重换包、失败替换整次回滚、并发保存版本冲突 409、幂等重放、`scan_facts` 撤回人/时间复用、库存/流水指纹零变化、043 up/down/再 up。Web 交互归 t2、独立评审归 t3、L3/验收/.dsh 归 t4；PDA/小程序页面、件重桶、按桶实发、拣货任务/纸单编号不在本批。 | `apps/api/tests/work-list*.test.ts`、`docs/api` |
+| P4A-8 | **Web 交互（t2）**：作业清单作为出库详情内的「本次作业清单」区块（**不新增路由/侧栏**），放在「单据操作」之后，保持既有「明细 → 单据操作」首屏阅读顺序；按商品行加入，手输条码先经已发布目录核对到这一包，无条码按该行型号/批次/等级填具体件重与件数；新增/撤回/换包先暂存，点「保存作业」带清单版本一次提交，409 保留暂存并提供「刷新到最新清单」，「重开核对」读取服务端清单并丢弃暂存；撤回/替换项只在「变更痕迹」显示操作人、时间与替换关系；页面明确提示「未确认发货前不扣库存」。行号 = `outbound_lines.line_position`（1 起，历史 0 归 1），作业项 `line_no` 与界面行号一致（修正 t1 的 +1）。 | `apps/web/src/features/work-list/`、`tests/e2e/outbound-work-list.spec.ts` |
 
 规则：①作业清单是「本次准备发货」的作业结果，确认与扣减仍只认 Web 人工实发（P4-4），端侧不得确认；②清单写入不得触碰库存聚合、流水、发货批次与确认口径；③撤回/替换只保留历史，不物理删除；重传不得复活已失效项；④批次/等级取行快照，无批号=无等级；⑤不同端使用同一作业、单据行与作业项标识（P4-2 接入）；⑥本批不新增端侧页面、不做件重桶（P3-3b）、不迁移历史单据。
 
