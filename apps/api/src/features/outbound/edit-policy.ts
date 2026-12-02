@@ -43,7 +43,7 @@ function assertProductsUnchanged(before: Detail, lines: NonNullable<EditOutbound
   for (const [index, candidate] of lines.entries()) {
     if ('id' in candidate) return;
     if (candidate.productCode !== before.lines[index]!.productCode)
-      throw new AppError('LINE_PRODUCT_NOT_EDITABLE', '明细行商品不可修改；如需更换商品，请删除该行后重新添加', 422);
+      throw new AppError('LINE_PRODUCT_NOT_EDITABLE', '出库计划保存后不能更换明细商品', 422);
   }
 }
 

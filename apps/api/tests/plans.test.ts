@@ -141,6 +141,9 @@ test('P3-3a 完整明细格式换商品 422 LINE_PRODUCT_NOT_EDITABLE 零写入�
       { productCode: String(other.code), plannedPackages: 2, plannedWeightGrams: 500000 },
     ]).expect(422);
     assert.equal(replaced.body.code, 'LINE_PRODUCT_NOT_EDITABLE');
+    // 文案固定：保存后的计划不能换商品，且不得提示「删除该行后重新添加」（删行同样是 409）。
+    assert.equal(replaced.body.message, '出库计划保存后不能更换明细商品');
+    assert.doesNotMatch(replaced.body.message, /删除该行|重新添加/);
     // 删行/改计划数量仍保持 409（与 boundary-http 既有用例一致）。
     const quantity = await patch([{ productCode: 'ACR-032', plannedPackages: 3, plannedWeightGrams: 500000 }]).expect(409);
     assert.equal(quantity.body.code, 'PLAN_LINES_IMMUTABLE');
