@@ -24,20 +24,29 @@ SET SESSION lock_wait_timeout=5;
 
 -- 1) up 前守卫：只用 042 已有列判断，失败时库结构不变。
 --    任一行不满足 A 的前提就中止，并给出可定位的约束名（列出异常行后再修数据，不猜、不清 NULL）。
+--    守卫必须把三条待建 CHECK 的谓词全部预演（见 docs/P3_3B_SPEC.md §7.2）：
+--      owner identity   <- line_doc_orphan（非历史行没有单头 => owner 回填为空）
+--      product identity <- product_unresolved（非历史行无法解析商品）
+--      batch identity   <- batch_unresolved（任意来源、含历史软删快照：有批次但商品无法解析）
+--                          + batch_product/batch_owner（可解析商品时的批次归属不符）
+--    只补 non-source 的 product_unresolved 不够：历史软删快照可合法拥有 NULL product_id，
+--    但「有批次」不允许 NULL product_id，否则会在第 5 步 CHECK 中途失败并留下部分结构（t2 F1）。
 CREATE TEMPORARY TABLE p3_3b0_up_guard (
   product_unresolved INT NOT NULL,
+  batch_unresolved INT NOT NULL,
   product_owner_mismatch INT NOT NULL,
   batch_product_mismatch INT NOT NULL,
   batch_owner_mismatch INT NOT NULL,
   line_doc_orphan INT NOT NULL,
   CONSTRAINT p3_3b0_product_unresolved_chk CHECK(product_unresolved=0),
+  CONSTRAINT p3_3b0_batch_unresolved_chk CHECK(batch_unresolved=0),
   CONSTRAINT p3_3b0_product_owner_chk CHECK(product_owner_mismatch=0),
   CONSTRAINT p3_3b0_batch_product_chk CHECK(batch_product_mismatch=0),
   CONSTRAINT p3_3b0_batch_owner_chk CHECK(batch_owner_mismatch=0),
   CONSTRAINT p3_3b0_doc_orphan_chk CHECK(line_doc_orphan=0)
 );
-INSERT INTO p3_3b0_up_guard(product_unresolved, product_owner_mismatch, batch_product_mismatch, batch_owner_mismatch,
-  line_doc_orphan)
+INSERT INTO p3_3b0_up_guard(product_unresolved, batch_unresolved, product_owner_mismatch, batch_product_mismatch,
+  batch_owner_mismatch, line_doc_orphan)
 SELECT
   (SELECT COUNT(*) FROM inbound_lines l
     LEFT JOIN master_products p ON p.code=l.product_code
@@ -45,6 +54,12 @@ SELECT
   + (SELECT COUNT(*) FROM outbound_lines l
     LEFT JOIN master_products p ON p.code=l.product_code
     WHERE p.code IS NULL AND NOT (l.source_id IS NOT NULL AND l.source_del_flag=1)),
+  (SELECT COUNT(*) FROM inbound_lines l
+    LEFT JOIN master_products p ON p.code=l.product_code
+    WHERE l.batch_id IS NOT NULL AND p.code IS NULL)
+  + (SELECT COUNT(*) FROM outbound_lines l
+    LEFT JOIN master_products p ON p.code=l.product_code
+    WHERE l.batch_id IS NOT NULL AND p.code IS NULL),
   (SELECT COUNT(*) FROM inbound_lines l
     JOIN inbound_receipts r ON r.id=l.receipt_id
     JOIN master_products p ON p.code=l.product_code
