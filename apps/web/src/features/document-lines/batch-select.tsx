@@ -1,0 +1,86 @@
+import { useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Select } from 'antd';
+import { batchKeys } from '../master-data/batches/use-batches';
+import { useMasterItem } from '../master-data/use-master-item';
+import { lineMeasureCopy as copy } from './copy';
+
+interface Props {
+  ownerCode?: string | undefined;
+  productCode?: string | undefined;
+  value?: string | null;
+  onChange?: (value: string | null) => void;
+  disabled?: boolean;
+}
+
+/**
+ * 单据行的批次选择（P3-3a）：候选按「货主 + 商品」过滤，只提供启用批次；
+ * 当前已选批次即使停用也保留回显（历史单据/模板复制仍能看清批号），不展示批次 UUID。
+ */
+export function LineBatchSelect({ ownerCode, productCode, value, onChange, disabled }: Props) {
+  const product = useMasterItem('products', productCode);
+  const productId = product.data?.id;
+  const enabled = Boolean(ownerCode && productId);
+  const query = useQuery({
+    ...batchKeys.list({
+      owner: ownerCode ? [ownerCode] : [],
+      ...(productId ? { productId } : {}),
+      status: 'all',
+      pageSize: 200,
+    }),
+    enabled,
+    staleTime: 60_000,
+  });
+  const context = useRef<{ ownerCode?: string | undefined; productId?: string | undefined }>({ ownerCode, productId });
+  const selectedRef = useRef(value);
+  selectedRef.current = value;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => {
+    const previous = context.current;
+    // 商品详情是异步加载的：首次从「未知」变为具体商品不算换行，不能把模板/详情带入的批次清掉。
+    const ownerChanged = previous.ownerCode !== undefined && previous.ownerCode !== ownerCode;
+    const productChanged = previous.productId !== undefined && previous.productId !== productId;
+    context.current = { ownerCode, productId };
+    // 商品/货主变了，旧批次一定不再属于该行商品：清空而不是让用户提交到 422。
+    if ((ownerChanged || productChanged) && selectedRef.current) onChangeRef.current?.(null);
+  }, [ownerCode, productId]);
+
+  const items = query.data?.items ?? [];
+  const selectable = items.filter((batch) => batch.active || batch.id === value);
+  const options = selectable.map((batch) => ({
+    value: batch.id,
+    label: batch.active ? batch.batchNo : `${batch.batchNo}（${copy.batchInactive}）`,
+  }));
+  if (value && !selectable.some((batch) => batch.id === value)) options.unshift({ value, label: copy.batchUnknown });
+
+  return (
+    <Select<string>
+      className="line-batch-select"
+      value={value ?? undefined}
+      onChange={(next) => onChange?.(next ?? null)}
+      allowClear
+      showSearch
+      optionFilterProp="label"
+      options={options}
+      disabled={disabled || !enabled}
+      loading={query.isLoading}
+      placeholder={enabled ? copy.batchPlaceholder : copy.batchNeedsParties}
+      aria-label={copy.batch}
+      notFoundContent={
+        query.isError ? (
+          <span className="line-batch-failed">
+            {copy.batchFailed}
+            <Button type="link" size="small" onClick={() => void query.refetch()}>
+              {copy.retry}
+            </Button>
+          </span>
+        ) : enabled ? (
+          copy.batchEmpty
+        ) : (
+          copy.batchNeedsParties
+        )
+      }
+    />
+  );
+}

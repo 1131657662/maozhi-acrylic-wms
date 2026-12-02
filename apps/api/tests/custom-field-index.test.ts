@@ -151,6 +151,7 @@ test('P2-5 038 建 custom_field_index + 回填任务表：列/主键/CHECK 就�
       VALUES('inbound_header','doc-1','contract_no','HT-1',UTC_TIMESTAMP(3))`,
     );
     // 有索引数据时拒绝回退（派生数据也要显式确认，避免静默丢弃回填结果）。
+    await migrateDown(db); // 042 单据行批次/等级/计量模式/件重
     await migrateDown(db); // 041 基础多用户
     await migrateDown(db); // 040 会计期间
     await migrateDown(db); // 039 归属日派生列先回退

@@ -15,11 +15,10 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   await page.goto('/inbound/new');
   await choose(page, '货主', 'DEMO-SUPPLIER', '合成货主');
   await choose(page, '仓库', 'DEMO-WH');
-  const productItem = page
-    .locator('.ant-form-item')
-    .filter({ has: page.getByLabel('商品', { exact: true }) })
-    .first();
-  await productItem.getByRole('combobox').click();
+  // P3-3a：明细行新增批次/等级 combobox，ProFormList 外层 .ant-form-item 会命中多个控件；
+  // 改为按「商品」所在的行内单元格定位，作用域唯一（旧写法 1/1 稳定失败，证据见 .local/evidence/p3-3a/）。
+  const productCell = page.locator('.receipt-line').first().locator('[role="cell"]').first();
+  await productCell.getByRole('combobox').click();
   await page.locator('.ant-select-dropdown:visible').getByRole('button', { name: '新建商品档案', exact: true }).click();
   const drawer = page.getByRole('dialog');
   // P2-1：商品身份 = 货主 + 品名 + 规格；抽屉不预选默认货主，也不再填写内部编码。
@@ -30,7 +29,7 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   await expect(drawer.getByLabel('编码', { exact: true })).toHaveCount(0);
   await drawer.getByRole('button', { name: /保\s*存/ }).click();
   await expect(drawer).toHaveCount(0);
-  await expect(productItem).toContainText(name);
+  await expect(productCell).toContainText(name);
   await page.getByLabel('包数', { exact: true }).fill('2');
   await page.getByLabel('本次总重量（吨）').fill('0.5');
   const receiptResponse = page.waitForResponse((r) => r.url().endsWith('/inbound') && r.request().method() === 'POST');

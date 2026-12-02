@@ -4,6 +4,13 @@ import { plateSchema } from './vehicles.ts';
 import { correctionSummarySchema } from './corrections.ts';
 import { inboundBillTypeSchema, DOCUMENT_EXTRA_LIMITS } from './document-types.ts';
 import { customFieldsInputSchema, customFieldsValueSchema } from './custom-fields.ts';
+import {
+  lineBatchIdSchema,
+  lineGradeSchema,
+  lineMeasureModeSchema,
+  lineMeasureResponseShape,
+  pieceWeightsGramsSchema,
+} from './line-measure.ts';
 
 const codeSchema = z
   .string()
@@ -16,6 +23,11 @@ export const inboundLineInputSchema = z.strictObject({
   productCode: codeSchema,
   packages: z.number().int().positive().max(1_000_000),
   weightGrams: gramsSchema,
+  // P3-3a：计量模式按行选择，批次/等级可选；件重明细只有按件重行才有（100 克整数倍）。
+  measureMode: lineMeasureModeSchema.optional(),
+  batchId: lineBatchIdSchema.nullable().optional(),
+  grade: lineGradeSchema.nullable().optional(),
+  pieceWeightsGrams: pieceWeightsGramsSchema.optional(),
   memo: z.string().trim().max(DOCUMENT_EXTRA_LIMITS.memo).nullable().optional(),
   customFields: customFieldsInputSchema,
 });
@@ -40,14 +52,18 @@ export const createInboundSchema = z
     message: '请选择货主',
     path: ['ownerCode'],
   });
-export const inboundLineSchema = inboundLineInputSchema.extend({
-  id: codeSchema,
-  productName: z.string(),
-  productModel: z.string().nullable().optional(),
-  packageType: z.string().nullable().optional(),
-  memo: z.string().nullable().default(null),
-  customFields: customFieldsValueSchema,
-});
+export const inboundLineSchema = inboundLineInputSchema
+  .omit({ measureMode: true, batchId: true, grade: true, pieceWeightsGrams: true })
+  .extend({
+    id: codeSchema,
+    productName: z.string(),
+    productModel: z.string().nullable().optional(),
+    packageType: z.string().nullable().optional(),
+    memo: z.string().nullable().default(null),
+    customFields: customFieldsValueSchema,
+    ...lineMeasureResponseShape,
+    pieceWeightsGrams: pieceWeightsGramsSchema.default([]),
+  });
 export const inboundReceiptSchema = z.object({
   id: codeSchema,
   receiptNo: z.string(),

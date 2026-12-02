@@ -13,7 +13,7 @@ import { Alert, Form, Skeleton, type FormInstance } from 'antd';
 import { Link, useNavigate, useParams } from '@umijs/max';
 import { ProForm } from '@ant-design/pro-components';
 import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
-import type { Detail, OutboundPlanFields } from '@wms/contracts';
+import type { Detail, LineMeasureMode, OutboundPlanFields } from '@wms/contracts';
 import { useShipments } from './use-shipments';
 import { tonnesToGrams } from '../../lib/weight-input';
 import { useOrder } from './use-order';
@@ -32,9 +32,19 @@ interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 
     plannedWeightTonnes?: number;
     contractNo?: string | null;
     memo?: string | null;
+    measureMode?: LineMeasureMode;
+    batchId?: string | null;
+    grade?: string | null;
     customFields?: Record<string, unknown>;
   }[];
-  lineExtras?: { contractNo?: string | null; memo?: string | null; customFields?: Record<string, unknown> }[];
+  lineExtras?: {
+    contractNo?: string | null;
+    memo?: string | null;
+    measureMode?: LineMeasureMode;
+    batchId?: string | null;
+    grade?: string | null;
+    customFields?: Record<string, unknown>;
+  }[];
 }
 
 export function OutboundPlanEditor() {
@@ -92,6 +102,9 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
     if (blocked) return false;
     try {
       if (!order && !(await confirmBackdate(values.businessDate))) return false;
+      // 明细附加字段只用于行编辑；建单请求是严格对象，不能把 lineExtras 带进单据头。
+      const header = { ...values };
+      delete header.lineExtras;
       const saved = order
         ? await update.mutateAsync(
             retryCommand ?? {
@@ -105,27 +118,44 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                 billType: values.billType,
                 containerNo: values.containerNo,
                 customFields: customFieldPayload(values.customFields),
-                lines: order.lines.map((line, index) => ({
-                  id: line.id,
-                  ...(partial && {
-                    plannedPackages: values.lines[index]!.plannedPackages!,
-                    plannedWeightGrams: tonnesToGrams(values.lines[index]!.plannedWeightTonnes!),
-                  }),
-                  contractNo: values.lineExtras?.[index]?.contractNo ?? line.contractNo,
-                  memo: values.lineExtras?.[index]?.memo ?? line.memo,
-                  customFields: customFieldPayload(values.lineExtras?.[index]?.customFields),
-                })),
+                lines: order.lines.map((line, index) => {
+                  const extra = values.lineExtras?.[index];
+                  return {
+                    id: line.id,
+                    ...(partial && {
+                      plannedPackages: values.lines[index]!.plannedPackages!,
+                      plannedWeightGrams: tonnesToGrams(values.lines[index]!.plannedWeightTonnes!),
+                    }),
+                    contractNo: extra?.contractNo ?? line.contractNo,
+                    memo: extra?.memo ?? line.memo,
+                    // P3-3a：批次/等级/计量模式按行维护；未提交的字段保持原值（空值代表清空批次）。
+                    // 部分发货编辑走 /plan 端点，只接受包吨/备注等字段，计量字段保持原值（界面上同时禁用）。
+                    ...(partial
+                      ? {}
+                      : {
+                          measureMode: extra?.measureMode ?? line.measureMode,
+                          // 区分「未提交（无该行）→保持原值」与「已清空→写入 null」：
+                          // 行已提交时 undefined 表示用户清空，不能用 ?? 回退旧批次/等级。
+                          batchId: extra === undefined ? line.batchId : (extra.batchId ?? null),
+                          grade: extra === undefined ? line.grade : (extra.grade ?? null),
+                        }),
+                    customFields: customFieldPayload(extra?.customFields),
+                  };
+                }),
               },
             },
           )
         : await create.mutateAsync({
-            ...values,
+            ...header,
             backdateConfirmed: true,
             customFields: customFieldPayload(values.customFields),
             lines: values.lines.map((line) => ({
               productCode: line.productCode!,
               plannedPackages: line.plannedPackages!,
               plannedWeightGrams: tonnesToGrams(line.plannedWeightTonnes!),
+              measureMode: line.measureMode ?? 'package_tonne',
+              batchId: line.batchId ?? null,
+              grade: line.grade?.trim() || null,
               contractNo: line.contractNo,
               memo: line.memo,
               customFields: customFieldPayload(line.customFields),
@@ -170,10 +200,13 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                   plannedPackages: l.plannedPackages,
                   plannedWeightTonnes: l.plannedWeightGrams / 1_000_000,
                 })),
-                lineExtras: order.lines.map(({ contractNo, memo, customFields }) => ({
+                lineExtras: order.lines.map(({ contractNo, memo, customFields, measureMode, batchId, grade }) => ({
                   contractNo,
                   memo,
                   customFields,
+                  measureMode,
+                  batchId,
+                  grade,
                 })),
               }
             : { billType: 'sales' }
@@ -185,7 +218,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
         {partial && !balances.data ? (
           <Skeleton active={balances.isLoading} />
         ) : (
-          <PlanLines order={order} balances={stale ? undefined : balances.data?.lines} />
+          <PlanLines order={order} ownerCode={order?.ownerCode ?? undefined} balances={stale ? undefined : balances.data?.lines} />
         )}
         <PlanFooter
           order={order}

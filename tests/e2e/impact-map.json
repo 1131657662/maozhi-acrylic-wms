@@ -48,13 +48,20 @@
       "tests/e2e/inbound-reading-order.spec.ts",
       "tests/e2e/inbound-template.spec.ts",
       "tests/e2e/inbound-vehicle.spec.ts",
+      "tests/e2e/line-batch-grade.spec.ts",
+      "tests/e2e/master-b6a.spec.ts",
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
+    ],
+    "apps/web/src/features/document-lines/": [
+      "tests/e2e/line-batch-grade.spec.ts",
+      "tests/e2e/master-b6a.spec.ts"
     ],
     "apps/web/src/features/outbound/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inventory-outbound.spec.ts",
+      "tests/e2e/line-batch-grade.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
@@ -296,6 +303,11 @@
       "tests/e2e/document-filter-layout.spec.ts",
       "tests/e2e/document-lifecycle.spec.ts",
       "tests/e2e/document-list-filters.spec.ts"
+    ],
+    "apps/api/src/features/document-lines/": [
+      "tests/e2e/line-batch-grade.spec.ts",
+      "tests/e2e/inbound-template.spec.ts",
+      "tests/e2e/outbound-editor-c.spec.ts"
     ],
     "apps/api/src/features/document-numbering/": ["tests/e2e/numbering.spec.ts", "tests/e2e/retry-numbering.spec.ts"],
     "apps/api/src/features/handoff/": ["tests/e2e/catalog-handoff.spec.ts"],

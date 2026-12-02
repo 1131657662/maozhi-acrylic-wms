@@ -50,6 +50,7 @@ const original = originalActualSql({
 });
 export const lineSql = `SELECT id,order_id AS orderId,product_code AS productCode,product_name AS productName,
   product_model_snapshot AS productModel,package_type_snapshot AS packageType,contract_no AS contractNo,memo,
+  measure_mode AS measureMode,batch_id AS batchId,batch_no_snapshot AS batchNo,NULLIF(grade,'') AS grade,
   planned_packages AS plannedPackages,planned_weight_tonnes AS plannedWeightGrams,scan_packages AS scanPackages,scan_weight_grams AS scanWeightGrams,
   ${original.packages} AS actualPackages,${original.grams} AS actualWeightGrams,
   COALESCE(custom_fields,JSON_OBJECT()) AS customFields FROM outbound_lines`;

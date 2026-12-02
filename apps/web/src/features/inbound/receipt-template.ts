@@ -11,6 +11,9 @@ export function templateValues(receipt: InboundReceipt) {
     // 模板复制只带启用字段能提交的部分：停用字段的历史值由服务端保留，不再提交。
     customFields: receipt.customFields,
     lines: receipt.lines.map(line => ({ productCode: line.productCode, packages: line.packages,
-      weightTonnes: line.weightGrams / 1_000_000, memo: line.memo, customFields: line.customFields })),
+      weightTonnes: line.weightGrams / 1_000_000, memo: line.memo, customFields: line.customFields,
+      // P3-3a：批次/等级/计量模式随模板带入；复制后新单仍由服务端重新校验批次归属与启用状态。
+      measureMode: line.measureMode, batchId: line.batchId, grade: line.grade,
+      pieceWeightsGrams: line.measureMode === 'piece_weight' ? line.pieceWeightsGrams : undefined })),
   };
 }

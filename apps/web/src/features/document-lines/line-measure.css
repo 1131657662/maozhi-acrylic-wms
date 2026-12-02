@@ -1,0 +1,96 @@
+/* P3-3a 单据行批次/等级/计量模式编辑区：主行不增加列，批次与计量放在第二行，避免整页横向滚动。 */
+.receipt-line-group {
+  border-block-start: 1px solid var(--wms-color-border);
+}
+.receipt-line-group > .receipt-line {
+  border-block-start: 0;
+}
+.receipt-line-measure {
+  display: grid;
+  grid-template-columns:
+    minmax(11rem, 1.3fr) minmax(9rem, 1fr) max-content
+    minmax(14rem, 1.4fr);
+  align-items: start;
+  gap: var(--wms-space-8);
+  padding: 0 var(--wms-space-8) var(--wms-space-8);
+}
+.receipt-line-measure .ant-form-item {
+  margin: 0;
+  min-width: 0;
+}
+.receipt-line-measure .ant-form-item-label {
+  padding-block-end: var(--wms-space-4);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+.receipt-line-measure .ant-form-item-label > label {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.receipt-line-measure .ant-select,
+.receipt-line-measure .ant-segmented {
+  width: 100%;
+}
+.receipt-line-measure .ant-input-number,
+.receipt-line-measure .ant-input {
+  width: 100%;
+}
+.receipt-line-measure-hint {
+  grid-column: 1 / -1;
+  font-size: var(--wms-font-size-auxiliary);
+}
+.line-batch-failed {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+}
+.piece-weight-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-8);
+  min-height: 2rem;
+}
+.piece-weight-summary {
+  font-variant-numeric: tabular-nums;
+}
+.piece-weight-actions {
+  display: flex;
+  flex: none;
+  gap: var(--wms-space-4);
+}
+.piece-weight-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  margin-block-end: var(--wms-space-16);
+}
+.piece-weight-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-4);
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.piece-weight-groups li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-8);
+  padding-block: var(--wms-space-4);
+  border-block-end: 1px solid var(--wms-color-border);
+  font-variant-numeric: tabular-nums;
+}
+.piece-weight-total {
+  margin-block-start: var(--wms-space-16);
+  font-weight: var(--wms-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.receipt-line-meta {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}

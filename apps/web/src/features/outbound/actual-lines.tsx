@@ -18,9 +18,11 @@ export interface ActualForm {
 interface Props {
   lines: ShipmentQuantity[];
   form?: FormInstance<ActualForm>;
+  /** P3-3a：出库行批次/等级/计量说明（按 lineId 查计划行；只读详情展示，录入行不显示）。 */
+  lineMeasures?: ReadonlyMap<string, string>;
 }
 
-export function ActualLines({ lines, form }: Props) {
+export function ActualLines({ lines, form, lineMeasures }: Props) {
   const { token } = theme.useToken();
   return (
     <ConfigProvider theme={{ components: { Table: { cellPaddingBlockSM: token.paddingXXS } } }}>
@@ -58,7 +60,7 @@ export function ActualLines({ lines, form }: Props) {
             ellipsis: { showTitle: false },
             onHeaderCell: () => ({ style: { minWidth: ui.productWidth, whiteSpace: 'nowrap' } }),
             onCell: () => ({ style: { minWidth: ui.productWidth } }),
-            render: (_, line) => <ProductCell line={line} />,
+            render: (_, line) => <ProductCell line={line} measure={lineMeasures?.get(line.lineId)} />,
           },
           {
             title: text.planLine,
@@ -121,7 +123,7 @@ export function ActualLines({ lines, form }: Props) {
   );
 }
 
-function ProductCell({ line }: { line: ShipmentQuantity }) {
+function ProductCell({ line, measure }: { line: ShipmentQuantity; measure?: string }) {
   const extras = [
     line.contractNo?.trim() ? `${documentExtraCopy.contractNo}：${line.contractNo}` : null,
     line.memo?.trim() ? `${documentExtraCopy.lineMemo}：${line.memo}` : null,
@@ -131,6 +133,11 @@ function ProductCell({ line }: { line: ShipmentQuantity }) {
   return (
     <div>
       <OverflowText text={line.productName} />
+      {measure && (
+        <Typography.Text type="secondary">
+          <OverflowText text={measure} />
+        </Typography.Text>
+      )}
       {extras && (
         <Typography.Text type="secondary">
           <OverflowText text={extras} />
