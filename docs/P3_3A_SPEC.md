@@ -37,7 +37,7 @@
 
 ### 2.4 为什么不是复合外键
 
-`product_batches` 的身份是 `(owner_code, product_id, batch_no)`，但单据行上只有 `product_code`，没有 `owner_code`/`product_id`（`product_id` 落行属 P3-1）。因此**行上无法表达**指向 `(owner, product)` 的复合外键；本批库层只做 `FK(batch_id)` 兜底「批次存在」，货主+商品一致性由服务端校验，并用 `scripts/sql/verify-line-batch-grade.sql` 第 4 组把「跨货主/跨商品」计数固定为 0。P3-1 给行补 `product_id` 后再升级为复合外键（登记为已知边界，不静默）。**批次归属的数据库硬化不在本批扩展**（2026-12-02 架构冻结）。
+`product_batches` 的身份是 `(owner_code, product_id, batch_no)`，但单据行上只有 `product_code`，没有 `owner_code`/`product_id`。因此**042 行上无法表达**指向 `(owner, product)` 的复合外键；本批（B 收口）库层只做 `FK(batch_id)` 兜底「批次存在」，货主+商品一致性由服务端校验，并用 `scripts/sql/verify-line-batch-grade.sql` **第 10 组**把「批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符」四类异常在入库/出库两表分别计数固定为 0（含逐行清单）。**A（行 `product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）不在 042，是 P3-3b 前置；A 的完成时点 = P3-3b 使用件重库存之前**（先补 A，再启用按件重库存/桶层）。批次归属的数据库硬化不在本批扩展（2026-12-02 架构冻结）。
 
 ### 2.5 NULL 语义（042 冻结）
 
@@ -82,7 +82,8 @@
 
 - 入库 `POST /inbound`：行新增可选 `measureMode`、`batchId`、`grade`、`pieceWeightsGrams`；响应行新增 `measureMode`、`batchId`、`batchNo`、`grade`、`pieceWeightsGrams`。
 - 出库 `POST /outbound`、`PATCH /outbound/:id`：行新增可选 `measureMode`、`batchId`、`grade`；详情行返回 `measureMode`/`batchId`/`batchNo`/`grade`。编辑未提交的计量字段保持原值；只有切换批次时才重新校验批次归属与启用状态。
-- 错误码（422，中文消息）：`LINE_BATCH_NOT_FOUND`、`LINE_BATCH_OWNER_MISMATCH`、`LINE_BATCH_PRODUCT_MISMATCH`、`LINE_BATCH_INACTIVE`、`LINE_MEASURE_INVALID`（`data.issues` 数组）。
+- 编辑完整明细（无 `id`）格式**换商品**：422 `LINE_PRODUCT_NOT_EDITABLE`（提示删除该行后重新添加）；**删行/改计划数量**仍 409 `PLAN_LINES_IMMUTABLE`；`id` 格式严格对象不携带 `productCode`，传了按契约 422；两类失败均零写入（同事务）。
+- 错误码（422，中文消息）：`LINE_BATCH_NOT_FOUND`、`LINE_BATCH_OWNER_MISMATCH`、`LINE_BATCH_PRODUCT_MISMATCH`、`LINE_BATCH_INACTIVE`、`LINE_PRODUCT_NOT_UNIQUE`、`LINE_PRODUCT_NOT_EDITABLE`、`LINE_MEASURE_INVALID`（`data.issues` 数组）。软删/停用商品在 HTTP 建单路径会先被主数据校验拦为 **409 `MASTER_DATA_INACTIVE`**（零写入）；`LINE_PRODUCT_NOT_UNIQUE` 是函数/服务层批次校验的结果，两层不混写。
 - 幂等：新字段进入幂等命令载荷与结果，重建同 key 返回同单据。
 
 ## 5. 迁移与回退

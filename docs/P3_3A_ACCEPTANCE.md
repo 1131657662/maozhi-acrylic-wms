@@ -27,6 +27,7 @@
 | `985104b` | t2：Web 行批次/等级/计量/件重编辑与详情展示 + 新 E2E + impact-map |
 | `42addb8` | t5：master-b6a 定位作用域、impact-map 补 document-lines、等级候选收窄为常量、NULL 语义 |
 | `d74196c` | t4：B 收口补四类异常验收（`LINE_PRODUCT_NOT_UNIQUE`、编辑零写入测试、验收 SQL §10） |
+| `d0345cf` | t4 修复：完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`（删行/改数量仍 409）；HTTP 换商品零写入回归；软删商品两层验收（HTTP 409 / 函数 422） |
 | 本记录提交 | t4：验收/台账/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`.dsh` 收口（docs-only） |
 
 ## 3. 功能验收清单
@@ -36,8 +37,9 @@
 | 1 | 042 up/down/再迁移结构一致；存量回填 `package_tonne`、批次/等级/件重 NULL；有业务证据拒绝 down；库层 CHECK/FK | 通过 | `line-batch-grade-migration.test.ts` 3/3；临时库 `migrateUp` 实跑验收 SQL §1–3 |
 | 2 | 批次归属四类异常**各自为 0**（两表分别计数 + 逐行清单）：①批次不存在 ②行商品不能唯一定位 ③批次与行商品不符 ④批次与单头货主不符 | 通过 | `verify-line-batch-grade.sql` §10：干净库全 0；注入四类各 1 且逐行清单命中；清理后回 0（`.local/evidence/p3-3a/verify-b-{clean,injected,after-cleanup}.log`） |
 | 3 | 异常不得用清 NULL 掩盖：四类只在 `batch_id IS NOT NULL` 行统计，NULL=未分批（合法维度） | 通过 | 同上 §10 注释与干净/注入/清理三组结果；`line-batch-grade.test.ts` 未分批用例通过 |
-| 4 | 写入路径复用同一校验：入库建单、出库建单/编辑均走 `resolveLineBatch`；行商品 0/多条显式 422 `LINE_PRODUCT_NOT_UNIQUE`，不猜、不跳过归属校验 | 通过 | `measure.ts`；`line-batch-grade.test.ts` 软删商品用例；仓库无其他单据行写入口，导入/脚本沿用本组 SQL 复核 |
-| 5 | 编辑场景：单头货主不可改（422 `OWNER_NOT_EDITABLE`）、行商品不可改（严格契约 422）；保留旧 `batchId` 不重验归属；跨货主批次与备注同请求时**整笔回滚**（同事务） | 通过 | `line-batch-grade.test.ts`「B 收口：编辑不可改单头货主/行商品…」；断言 revision、批次/批号/等级/模式/备注均未部分写入 |
+| 4 | 写入路径复用同一校验：入库建单、出库建单/编辑均走 `resolveLineBatch`。**两层分别验收**：HTTP 建单用软删商品 + 原批次 → 入库/出库均 **409 `MASTER_DATA_INACTIVE`**（主数据校验先拦，零写入）；函数/服务层直接调用批次校验 → **422 `LINE_PRODUCT_NOT_UNIQUE`**（0/多条可定位记录都拒绝，不猜、不跳过归属校验） | 通过 | `measure.ts`；`line-batch-grade.test.ts`「HTTP 软删商品 + 原批次建单…409」与「B 收口…」第 5 步；仓库无其他单据行写入口，导入/脚本沿用同一组 SQL 复核 |
+| 5 | 编辑场景：单头货主不可改（422 `OWNER_NOT_EDITABLE`）；**完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`**（零写入、原批次/库存/revision 不变）；**删行/改计划数量仍 409 `PLAN_LINES_IMMUTABLE`**（既有 `boundary-http` 用例复跑证明未误伤）；`id` 格式严格对象不携带 `productCode`（传了按契约 422）；保留旧 `batchId` 不重验归属；跨货主批次与备注同请求时**整笔回滚**（同事务） | 通过 | `plans.test.ts`「完整明细格式换商品 422…」HTTP 回归；`boundary-http.test.ts` 既有 409 用例；`line-batch-grade.test.ts`「B 收口：编辑不可改单头货主/行商品…」；均断言 revision、批次/批号/等级/模式/备注/库存未部分写入 |
+| 5a | 编辑归属校验与写行同事务：失败请求整笔回滚（备注/批次/等级/计量/库存均不变） | 通过 | 同上用例的失败后 DB 断言；`editOutboundPlan` 在 `db.transaction` 内校验 + UPDATE |
 | 6 | 批次/等级可选维度：空=未分批/未分级、互不依赖；按件重不强制批次；停用批次不能新选、历史/停用后仅改备注可用 | 通过 | `line-batch-grade.test.ts` 可选维度/停用/保留旧批次用例；E2E 第 1 例 |
 | 7 | 等级：≤32、trim、空串→NULL、自由输入、无白名单；候选仅 `batchGradeSuggestions` 五常量（历史值后置，见 P3A-5） | 通过 | 契约/API 测试；`measure-fields.tsx` 仅常量；DECISION_LOG P3A-5 与 SPEC §3.2 一致 |
 | 8 | 计量模式/件重：按包吨不得带件重明细；按件重入库件数=包数、Σ件重=总重量；具体件重逐项、100g 整数倍、单件 ≤2,000kg、单行 ≤10,000 件；无区间/档位 | 通过 | `line-batch-grade.test.ts` 4 类 422 + 边界；E2E 305.5×2+306×1 → 3 件/0.9170t |
@@ -53,7 +55,8 @@
 
 | 命令 | 结果 |
 |---|---|
-| `npx tsx --test apps/api/tests/line-batch-grade.test.ts apps/api/tests/line-batch-grade-migration.test.ts` | **11/11 pass** |
+| `npx tsx --test apps/api/tests/line-batch-grade.test.ts apps/api/tests/line-batch-grade-migration.test.ts` | **12/12 pass** |
+| `npx tsx --test apps/api/tests/plans.test.ts apps/api/tests/boundary-http.test.ts apps/api/tests/line-batch-grade.test.ts` | **15/15 pass**（含完整明细换商品 422、既有 409 未误伤、软删商品 HTTP 409） |
 | `npx playwright test tests/e2e/line-batch-grade.spec.ts` | **3/3 pass** |
 | `npx playwright test tests/e2e/master-b6a.spec.ts --grep "新建商品立即回填"` | **1/1 pass**；`--repeat-each=2` **2/2**（修复前 1/1 稳定失败，证据 `.local/evidence/p3-3a/master-b6a-before-fix.log`） |
 | `npx tsx --test scripts/e2e-impact/*.test.ts` | **18/18 pass** |
@@ -72,7 +75,7 @@
 
 ## 5. 已知边界与后续
 
-1. **A 是 P3-3b 前置，不在 042**：A = `product_id` 落行 + 复合外键（行商品/单头货主一致）+ 有批次行 `product_id` 非空；042 保持 B（服务端校验 + FK 只保证批次存在 + 验收 SQL 四类异常 0）。
+1. **A 是 P3-3b 前置，不在 042**：A = `product_id` 落行 + 复合外键（行商品/单头货主一致）+ 有批次行 `product_id` 非空；**A 的完成时点 = P3-3b 使用件重库存之前**（先补 A，再启用按件重库存/桶层）。042 保持 B（服务端校验 + FK 只保证批次存在 + 验收 SQL §10 四类异常 0）。
 2. 件重桶层/按桶扣减/库存页两层属 P3-3b；`stock`→`stock_aggregate` 属 P3-1；出库实发按桶属 P4。
 3. 等级历史值候选、货主级维度开关、配置版本化/字段模板/货主分类/商品默认计量/离线版本冲突均后置（P3A-5/P3A-10/P3A-11/P3A-12）。
 4. 本批未合并 master、未写开发样本库；预览与 `maozhi_dev_sample` 未由本批改动。
