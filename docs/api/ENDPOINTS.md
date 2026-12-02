@@ -50,6 +50,13 @@
 | POST | /api/v1/outbound/{id}/scan-records | web | 按本单商品计入清点记录，不扣库存 |
 | POST | /api/v1/outbound/{id}/scan-records/batch | web | 逐条独立提交，允许同批多商品与部分成功 |
 | DELETE | /api/v1/outbound/{id}/scan-records/{recordId} | web | 仅未确认时撤销；保留原始证据 |
+| GET | /api/v1/outbound/{id}/work-list | any | 读取当前作业清单：有效项、撤回/替换项与变更历史；三端共用，不扣库存 |
+| GET | /api/v1/outbound/{id}/work-sessions/{sessionId} | any | 按作业次读取清单快照（重开核对） |
+| POST | /api/v1/outbound/{id}/work-sessions | any | 新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次 |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items | any | 登记一个作业项（条码或具体件重+件数）；重传原扫码 UUID 不复活 |
+| DELETE | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId} | any | 撤回作业项并保留痕迹；链接的扫码记录同时写撤回人/时间 |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId}/replace | any | 换包：同一事务撤回原项并加入新项，保留替换关系 |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/save | any | 整单保存：版本不符 409，任一操作失败整次回滚，返回清单新版本 |
 | POST | /api/v1/outbound/{id}/scan-reopen | web | 重新扫码：仅未发货的计划中单据 |
 | GET | /api/v1/outbound/{id}/prefill | web | 按商品汇总扫码并按计划行序分配；仅预填不扣库存 |
 | GET | /api/v1/outbound/{id}/scan-records.xlsx | web | 完整生成本单扫码清单；含合计，上限十万条 |

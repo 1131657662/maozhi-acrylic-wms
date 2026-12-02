@@ -1,0 +1,288 @@
+import { z } from 'zod';
+import { pieceWeightGramsSchema } from './line-measure.ts';
+
+/**
+ * P4-1 出库作业清单（三端共用）契约（`WEB_UX_SPEC` §7.1「首版 P4-1 作业清单」、
+ * `DEVICE_ENDPOINT_SPEC` §5.1）。
+ *
+ * 口径：
+ * - 清单只表示「本次准备发货」的作业结果，不确认、不扣库存；库存只认 Web 人工实发。
+ * - 作业项要么有包装条码（原文，保留前导零；一件一条码），要么无条码时记录
+ *   具体单件净重（100 克精度）与件数；两者不混填。
+ * - 来源端 web/pda/miniapp 由服务端按会话渠道落库；端侧不能伪造其他来源。
+ * - 撤回/替换都保留原项与操作人、时间；PDA 重传原扫码 UUID 不得复活已撤回/已替换项。
+ */
+export const WORK_LIST_LIMITS = {
+  /** 单会话有效作业项上限：覆盖一车多单的现场量，超出要求先保存清点结果。 */
+  maxActiveItems: 5_000,
+  /** 一次整单保存的操作条数上限。 */
+  maxSaveOperations: 200,
+  barcodeMaxLength: 80,
+  clientKeyMaxLength: 80,
+  reasonMaxLength: 200,
+  pieceCountMax: 10_000,
+} as const;
+
+export const workSourceSchema = z.enum(['web', 'pda', 'miniapp']);
+export type WorkSource = z.infer<typeof workSourceSchema>;
+
+/** 录入方式：扫码、手工登记、按产品信息选择（批号→等级→具体件重）。 */
+export const workEntryMethodSchema = z.enum(['scan', 'manual', 'select']);
+export type WorkEntryMethod = z.infer<typeof workEntryMethodSchema>;
+
+/** 件重来源：目录参考重量、本行可靠资料、现场实际净重。 */
+export const workWeightSourceSchema = z.enum(['catalog', 'line', 'manual']);
+export type WorkWeightSource = z.infer<typeof workWeightSourceSchema>;
+
+export const workItemStatusSchema = z.enum(['active', 'revoked', 'replaced']);
+export type WorkItemStatus = z.infer<typeof workItemStatusSchema>;
+
+/** 同步状态只描述端侧事实：服务端接收后统一为 uploaded；local/pending 留给 P4-2 离线队列回显。 */
+export const workSyncStatusSchema = z.enum(['local', 'pending', 'uploaded']);
+export type WorkSyncStatus = z.infer<typeof workSyncStatusSchema>;
+
+export const workSourceLabels: Record<WorkSource, string> = {
+  web: '网页端',
+  pda: '手持终端',
+  miniapp: '小程序',
+};
+export const workEntryMethodLabels: Record<WorkEntryMethod, string> = {
+  scan: '扫码',
+  manual: '手工登记',
+  select: '按产品信息选择',
+};
+export const workWeightSourceLabels: Record<WorkWeightSource, string> = {
+  catalog: '目录参考重量',
+  line: '本行可靠资料',
+  manual: '现场实际净重',
+};
+export const workItemStatusLabels: Record<WorkItemStatus, string> = {
+  active: '有效',
+  revoked: '已撤回',
+  replaced: '已被替换',
+};
+export const workSyncStatusLabels: Record<WorkSyncStatus, string> = {
+  local: '本地保存',
+  pending: '待上传',
+  uploaded: '已上传',
+};
+
+export const workListCopy = {
+  barcodeRequiresSinglePiece: '一个包装条码只对应一件，件数必须为 1',
+  barcodeWeightFromCatalog: '有包装条码时以目录或扫码记录重量为准，不要重复填写单件净重',
+  weightRequiredWithoutBarcode: '无包装条码时必须填写具体单件净重',
+  weightForbiddenWithBarcode: '有包装条码时不能改用现场净重口径',
+  catalogWeightNeedsBarcode: '无包装条码时不能使用目录重量',
+  scanFactNeedsBarcode: '扫码记录必须带包装条码',
+  duplicateBarcode: '该条码已在本次作业清单中',
+  duplicateInOtherAttempt: '该条码已在本次出库单的其他作业次登记',
+  duplicateClientKey: '同一离线记录不能重复登记',
+  itemNotActive: '该作业项已撤回或已被替换，请刷新清单',
+  conflict: '作业清单已被其他端修改，请刷新核对后再保存',
+  lineClosed: '该出库单已发货或已关闭，作业清单只读',
+  lineNotInOrder: '该行不属于当前出库单，请刷新后重试',
+  listFull: '本次作业清单已满，请先保存清点结果',
+  replaceNeedsDifferentItem: '换包必须登记不同的包装条码或不同的件重',
+  factMismatch: '扫码记录与作业项条码不一致',
+  factOrderMismatch: '扫码记录不属于当前出库单',
+  sessionClosed: '本次作业已结束，请开新作业次',
+} as const;
+
+/** 服务端在读取清单时附带的单据行快照（行号、商品、批次/等级、计量模式）。 */
+export const workListLineSchema = z.object({
+  id: z.string(),
+  lineNo: z.number().int().positive(),
+  productCode: z.string(),
+  productName: z.string(),
+  productModel: z.string().nullable(),
+  batchId: z.uuid().nullable(),
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  measureMode: z.enum(['package_tonne', 'piece_weight']),
+  plannedPackages: z.number().int(),
+  plannedWeightGrams: z.number().int(),
+});
+
+export const workListOrderSchema = z.object({
+  id: z.string(),
+  orderNo: z.string(),
+  status: z.string(),
+  ownerCode: z.string(),
+  ownerName: z.string().nullable(),
+  warehouseCode: z.string(),
+  customerName: z.string(),
+});
+export type WorkListLine = z.infer<typeof workListLineSchema>;
+export type WorkListOrder = z.infer<typeof workListOrderSchema>;
+
+export const workListSessionSchema = z.object({
+  id: z.uuid(),
+  orderId: z.string(),
+  attemptNo: z.number().int().positive(),
+  version: z.number().int().nonnegative(),
+  status: z.enum(['open', 'closed']),
+  createdBy: z.string(),
+  createdAt: z.string(),
+  closedBy: z.string().nullable(),
+  closedAt: z.string().nullable(),
+  updatedAt: z.string(),
+});
+
+export const workListItemSchema = z.object({
+  id: z.uuid(),
+  sessionId: z.uuid(),
+  orderId: z.string(),
+  lineId: z.string(),
+  lineNo: z.number().int().positive(),
+  ownerCode: z.string(),
+  ownerName: z.string().nullable(),
+  productCode: z.string(),
+  productName: z.string(),
+  productModel: z.string().nullable(),
+  batchId: z.uuid().nullable(),
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  barcode: z.string().nullable(),
+  unitWeightGrams: z.number().int(),
+  pieceCount: z.number().int(),
+  weightGrams: z.number().int(),
+  weightSource: workWeightSourceSchema,
+  catalogVersion: z.number().int().nullable(),
+  catalogWeightGrams: z.number().int().nullable(),
+  scanFactId: z.uuid().nullable(),
+  source: workSourceSchema,
+  entryMethod: workEntryMethodSchema,
+  status: workItemStatusSchema,
+  syncStatus: workSyncStatusSchema,
+  replacesItemId: z.uuid().nullable(),
+  replacedByItemId: z.uuid().nullable(),
+  clientKey: z.string().nullable(),
+  revokeReason: z.string().nullable(),
+  recordedBy: z.string(),
+  recordedAt: z.string(),
+  endedBy: z.string().nullable(),
+  endedAt: z.string().nullable(),
+});
+
+export const workListEventSchema = z.object({
+  id: z.uuid(),
+  action: z.enum([
+    'session.created',
+    'session.closed',
+    'item.added',
+    'item.revoked',
+    'item.replaced',
+    'list.saved',
+  ]),
+  itemId: z.uuid().nullable(),
+  actor: z.string(),
+  channel: workSourceSchema,
+  detail: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.string(),
+});
+
+export const workListSummarySchema = z.object({
+  /** 只统计有效项；撤回/替换项不计入本次准备发货数量。 */
+  itemCount: z.number().int(),
+  packages: z.number().int(),
+  weightGrams: z.number().int(),
+});
+
+export const workListSchema = z.object({
+  session: workListSessionSchema.nullable(),
+  order: workListOrderSchema,
+  lines: z.array(workListLineSchema),
+  items: z.array(workListItemSchema),
+  events: z.array(workListEventSchema),
+  summary: workListSummarySchema,
+});
+export type WorkList = z.infer<typeof workListSchema>;
+export type WorkListItem = z.infer<typeof workListItemSchema>;
+export type WorkListSession = z.infer<typeof workListSessionSchema>;
+
+export const workListSessionInputSchema = z.strictObject({
+  /** true = 结束当前作业次并开下一作业次（一次出库计划可分次作业）；缺省返回当前作业次。 */
+  newAttempt: z.boolean().default(false),
+});
+
+const barcodeSchema = z
+  .string()
+  .min(1)
+  .max(WORK_LIST_LIMITS.barcodeMaxLength)
+  .refine((value) => value.trim().length > 0, '条码不能为空白');
+
+/** 作业项输入：有包装条码时不填单件净重（以目录/扫码记录为准），无条码时必须填。 */
+export const workListItemInputSchema = z
+  .strictObject({
+    lineId: z.string().min(1).max(64),
+    barcode: barcodeSchema.nullable().default(null),
+    unitWeightGrams: pieceWeightGramsSchema.nullable().default(null),
+    pieceCount: z.number().int().min(1).max(WORK_LIST_LIMITS.pieceCountMax).default(1),
+    weightSource: workWeightSourceSchema.optional(),
+    scanFactId: z.uuid().nullable().default(null),
+    entryMethod: workEntryMethodSchema.default('manual'),
+    clientKey: z.string().min(1).max(WORK_LIST_LIMITS.clientKeyMaxLength).nullable().default(null),
+  })
+  .superRefine((value, ctx) => {
+    if (value.barcode != null) {
+      if (value.pieceCount !== 1)
+        ctx.addIssue({ code: 'custom', path: ['pieceCount'], message: workListCopy.barcodeRequiresSinglePiece });
+      if (value.unitWeightGrams != null)
+        ctx.addIssue({ code: 'custom', path: ['unitWeightGrams'], message: workListCopy.barcodeWeightFromCatalog });
+      if (value.weightSource != null && value.weightSource !== 'catalog')
+        ctx.addIssue({ code: 'custom', path: ['weightSource'], message: workListCopy.weightForbiddenWithBarcode });
+    } else {
+      if (value.unitWeightGrams == null)
+        ctx.addIssue({ code: 'custom', path: ['unitWeightGrams'], message: workListCopy.weightRequiredWithoutBarcode });
+      if (value.weightSource === 'catalog')
+        ctx.addIssue({ code: 'custom', path: ['weightSource'], message: workListCopy.catalogWeightNeedsBarcode });
+      if (value.scanFactId != null)
+        ctx.addIssue({ code: 'custom', path: ['scanFactId'], message: workListCopy.scanFactNeedsBarcode });
+    }
+  });
+export type WorkListItemInput = z.infer<typeof workListItemInputSchema>;
+
+const removeOperationSchema = z.strictObject({
+  type: z.literal('remove'),
+  itemId: z.uuid(),
+  reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).nullable().default(null),
+});
+const addOperationSchema = z.strictObject({
+  type: z.literal('add'),
+  item: workListItemInputSchema,
+});
+const replaceOperationSchema = z.strictObject({
+  type: z.literal('replace'),
+  itemId: z.uuid(),
+  reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).nullable().default(null),
+  item: workListItemInputSchema,
+});
+export const workListOperationSchema = z.discriminatedUnion('type', [
+  addOperationSchema,
+  removeOperationSchema,
+  replaceOperationSchema,
+]);
+export type WorkListOperation = z.infer<typeof workListOperationSchema>;
+
+/** 整单保存：一次事务，版本不符 409；任一条失败整次回滚，原清单保留。 */
+export const workListSaveInputSchema = z.strictObject({
+  version: z.number().int().nonnegative(),
+  operations: z.array(workListOperationSchema).min(1).max(WORK_LIST_LIMITS.maxSaveOperations),
+});
+export type WorkListSaveInput = z.infer<typeof workListSaveInputSchema>;
+
+export const workListReadQuerySchema = z.strictObject({ sessionId: z.uuid().optional() });
+export const workListRemoveQuerySchema = z.strictObject({
+  reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).optional(),
+});
+export const workListReplaceInputSchema = z.strictObject({
+  reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).nullable().default(null),
+  item: workListItemInputSchema,
+});
+
+export const workListWriteResultSchema = z.object({
+  /** duplicate = 幂等重放或同键记录已存在；not_active = 原扫码 UUID 对应的项已撤回/替换。 */
+  outcome: z.enum(['applied', 'duplicate', 'not_active']),
+  list: workListSchema,
+});
+export type WorkListWriteResult = z.infer<typeof workListWriteResultSchema>;

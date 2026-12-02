@@ -37,6 +37,7 @@ export * from './inbound.ts';
 export * from './outbound-plan.ts';
 export * from './outbound-actual.ts';
 export * from './line-measure.ts';
+export * from './work-list.ts';
 
 export const idSchema = z
   .string()

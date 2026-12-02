@@ -1367,3 +1367,20 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 | P3A-16 | **P3-3a 合并与预览（2026-12-02）**：042 已按用户授权以 `--no-ff` 合并 master：merge **`3ace2b1`**（parents `2346e2d` + `2187fd0`）；P4-1 Web 作业清单规格以 docs merge **`679b014`**（parents `3ace2b1` + `fb2a809`）并入，**origin/master 同步 `679b014`**；合并后收尾 `codex/p3-3a-closeout`（仅 docs/.dsh，不再合并）。**预览克隆 `maozhi_preview_ee33f6c8441a55c0` 042 已应用**（`state='applied'`），库存指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` 846 行；未写 `maozhi_dev_sample`。顺序固定 **P4-1 → P4-2 → P3-3b**；**FL-13 保持 OPEN**；P2-6 顺延 **043**。 | `P3_3A_ACCEPTANCE` §6、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`.dsh` |
 
 规则：①本批只改单据行字段/校验与契约，不改库存聚合、扣减口径、确认/撤销/更正/盘点链路，也不改扫码与端侧；②批次/等级/件重不进库存键（D2 继续生效）；③批次停用只影响新单据选批，历史单据仍可读；④「等级来源」= 契约常量 `batchGradeSuggestions` 五个建议值（**不含货主历史值；历史值候选后置，见 P3A-5**），服务端只做长度/归一校验，不做白名单；⑤P3-3b 才建 `stock_buckets`、按桶扣减与库存页两层，届时不得回改本批字段语义；⑥**已合并 master（P3A-16）；本收尾分支不再合并；不写开发样本库**；⑦批次与件重可空，**等级依附批次（无批号=无等级）**，任何入口不得把等级写成与批次并列的独立维度；⑧042 按 B 收口，A 不在 042（见 P3A-12）；⑨等级依附批次由「库层 CHECK + 服务端 422 + Web 联动」三重保证，P3-3b 桶键无批号即无等级（见 P3A-13）；⑩**首版业务需求定稿，专项规格分批收口**：旧「等级独立」口径已废弃（P3A-10 历史行保留），等级依附批次为最终口径。
+
+## P4-1 出库作业清单 043 与三端共用 API（生效，实现口径，2026-12-02）
+
+2026-12-02 开工 P4-1（Web 出库作业清单 + 三端共用 API）：分支 `codex/p4-1-work-list`（起点 `master@c08029a`），迁移 **043**，落地 [WEB_UX_SPEC](WEB_UX_SPEC.md) §7.1「首版 P4-1 作业清单」与 [DEVICE_ENDPOINT_SPEC](DEVICE_ENDPOINT_SPEC.md) §5.1；不实现端侧页面（P4-2）、不做件重桶库存（P3-3b）、不改库存聚合/确认口径。P2-6 顺延 **044**。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| P4A-1 | **043 三表**：`outbound_work_sessions`（`order_id` + `attempt_no` 唯一、`version` 清单版本、open/closed）、`outbound_work_items`（会话/单据/行/行号快照、货主/商品/型号/批次/等级快照、条码原文或具体单件净重+件数、来源端、录入方式、业务状态、同步状态、撤回/替换关系、幂等键、原始扫码 UUID）、`outbound_work_events`（变更历史）。作业项不参与库存键；`scan_fact_id` 不建外键（端侧可先上传 UUID 后到事实），同会话唯一。 | `043_outbound_work_list.{up,down}.sql`、`db/migrate.ts` |
+| P4A-2 | **有/无条码二选一**：有包装条码时件数必须 1、单件重量以目录或既有扫码事实为准（禁止重复填净重）；无条码时必须填具体单件净重（100 克整数倍）与件数。作业项批次/等级取所属单据行快照（行上已有 042 字段），不另传，避免与行不一致；无批号=无等级继续由 042 CHECK 保证。 | `contracts/work-list.ts`、`features/work-list/commands.ts` |
+| P4A-3 | **共用 API**（web/pda/miniapp 同一路径，`source` 由会话渠道落库）：`GET /outbound/{id}/work-list`（可 `?sessionId=`）、`POST /outbound/{id}/work-sessions`（默认复用当前 open 作业次，`newAttempt=true` 结束当前次并开下一作业次）、`POST .../{sessionId}/items`、`DELETE .../items/{itemId}`（撤回，保留痕迹）、`POST .../items/{itemId}/replace`（换包）、`POST .../{sessionId}/save`（整单保存）。写请求必须带 `Idempotency-Key`；Web 会话沿用同源写校验，PDA/小程序用 Bearer。 | `features/work-list/router.ts`、`routes.ts`、`openapi.ts` |
+| P4A-4 | **版本与整单保存**：会话 `version` 每次成功写入 +1；整单保存带 `version`，不符返回 **409 `WORK_LIST_CONFLICT`**（中文「作业清单已被其他端修改，请刷新核对后再保存」，`data.version` 为当前版本），零写入；任一操作失败整次回滚，原清单保留；一次换包 = 同事务原项 `replaced` + 新项 `active`，互相记录 `replaces_item_id`/`replaced_by_item_id` 与操作人/时间。 | 同上、`contracts/work-list.ts` |
+| P4A-5 | **撤回与重传不复活**：撤回/替换写作业项 `status`+`ended_by/ended_at`+`revoke_reason`；若链接到真实 `scan_facts` 行，同时写 `revoked_at`/`revoked_by`（`COALESCE` 保留首次撤回人，**复用既有撤回人/时间，不新建撤销事实**）。重传按 `client_key` 或原扫码 UUID 识别为同一条记录：已撤回/已替换返回 `outcome=not_active`，不生成有效项、不新增行；已有效返回 `duplicate`。同会话同条码只能有一条有效项（422 `DUPLICATE_BARCODE`）。 | `features/work-list/commands.ts` |
+| P4A-6 | **零库存/零流水**：所有作业清单写入只改 043 三表与 `scan_facts` 撤回标记，**不写 `stock`/`stock_journal`/`outbound_shipments`，不改 `outbound_orders.revision`**；只有 Web 人工确认（P4-4）才扣库存。发货后（非 open、历史来源、已有发货记录）清单只读 409 `PLAN_CLOSED`。 | 同上、`apps/api/tests/work-list.test.ts` |
+| P4A-7 | **测试与边界**：覆盖 PDA 登记 A/C → Web 换 A 为 B → 保存重开 B/C、A 原 UUID 重传不复活、305.5→306.0 件重换包、失败替换整次回滚、并发保存版本冲突 409、幂等重放、`scan_facts` 撤回人/时间复用、库存/流水指纹零变化、043 up/down/再 up。Web 交互归 t2、独立评审归 t3、L3/验收/.dsh 归 t4；PDA/小程序页面、件重桶、按桶实发、拣货任务/纸单编号不在本批。 | `apps/api/tests/work-list*.test.ts`、`docs/api` |
+
+规则：①作业清单是「本次准备发货」的作业结果，确认与扣减仍只认 Web 人工实发（P4-4），端侧不得确认；②清单写入不得触碰库存聚合、流水、发货批次与确认口径；③撤回/替换只保留历史，不物理删除；重传不得复活已失效项；④批次/等级取行快照，无批号=无等级；⑤不同端使用同一作业、单据行与作业项标识（P4-2 接入）；⑥本批不新增端侧页面、不做件重桶（P3-3b）、不迁移历史单据。
+
