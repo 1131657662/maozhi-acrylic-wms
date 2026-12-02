@@ -1421,7 +1421,7 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 
 | # | 决定 | 落点 |
 |---|---|---|
-| P3B1-1 | **报表仅聚合层标注（F1）**：月度汇总、出入库明细、周转率、库存库龄等报表余额/周转/库龄/明细仍按 `stock_journal` 的聚合 `packages_delta/tonnes_delta` 汇总，**本批不改报表口径**；所有受影响报表页面显示可见提示「报表余额仅含聚合层（包/吨）；件重桶库存尚未并入本页合计，P3-3b2 并入桶后统一」，不得把聚合层结果宣称为总库存。件重桶明细以库存页「件重桶层」为准。分析/看板若同样按聚合口径，沿用同一标注原则。P3-3b2 把实桶并入报表后删除该提示并补 A+B 验收。 | `apps/web/src/features/reports/report-shell.tsx`、`docs/P3_3B_SPEC.md` §4.4、`IMPLEMENTATION_PLAN` P3-3b1 |
+| P3B1-1 | **报表仅聚合层标注（F1）**：月度汇总、出入库明细、周转率、库存库龄等报表余额/周转/库龄/明细仍按 `stock_journal` 的聚合 `packages_delta/tonnes_delta` 汇总，**本批不改报表口径**；所有受影响报表页面显示可见提示「报表余额仅含聚合层（包/吨）；件重桶库存尚未并入本页合计，P3-3b2 并入桶后统一」，不得把聚合层结果宣称为总库存。件重桶明细以库存页「件重桶层」为准。工作台「今日入库/出库」与 14 日趋势同样只按聚合层，页面显示同一可见提示；分析/看板沿用同一标注原则。P3-3b2 把实桶并入报表后删除该提示并补 A+B 验收。 | `apps/web/src/features/reports/report-shell.tsx`、`apps/web/src/features/workbench/page.tsx`、`docs/P3_3B_SPEC.md` §4.4/§8/§9、`IMPLEMENTATION_PLAN` P3-3b1 |
 | P3B1-2 | **流水/筛选层（F2/F3/F4）**：`/stock/movements`、`/stock/peek` 与最近变动返回 `inventoryLayer/piecesDelta/pieceWeightGrams/piecesBefore/After`；桶行 UI 显示「件重桶」及件数/折吨，不再把桶入库显示成聚合 0 包/0 吨；报表 drilldown 的 `warehouseCodes`/`productCode` 继续传入 `/stock/buckets` 查询与 `bucketSubtotal`，切到件重桶层不静默丢筛选。 | `stock/movement-row.ts`、`stock-movements` 契约、`apps/web/src/features/stock/*`、`stock/buckets.ts` |
 | P3B1-3 | **实桶覆盖与延期（F5）**：商品资格 `productEligibilityReport`、未归属诊断 `unclassifiedStockCount`、桶查询/桶小计均纳入实桶（`is_shadow=0`）并按 `inventory_eligible` 对齐；`stockOwnerForCell`（库存调整货主候选）与桶级盘点仍只按聚合层，明确延期到 P3-3b2，b1 不解析桶货主、不写聚合库存。延期项在 `IMPLEMENTATION_PLAN` 与验收记录登记，不写成已适配。 | `db/product-eligibility.ts`、`stock/source-repository.ts`、`stock/buckets.ts`、`master-data/owners.ts` |
 

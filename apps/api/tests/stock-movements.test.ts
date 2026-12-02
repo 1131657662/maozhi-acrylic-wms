@@ -10,6 +10,8 @@ import {
 import { numberingFixture } from './numbering-fixture.ts';
 import { agingCell, agingMovement } from './stock-aging-fixture.ts';
 import { readStockPeek } from '../src/features/stock/peek.ts';
+import { readStockMovements } from '../src/features/stock/movements.ts';
+import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { inventorySnapshot } from './inventory-fixture.ts';
 
 test('50/100/200 仓品 Peek 一次只读查询返回各自最近三条且保留空组合', async (t) => {
@@ -30,6 +32,8 @@ test('50/100/200 仓品 Peek 一次只读查询返回各自最近三条且保留
     }
     await agingMovement(c.db, cell, { before, delta: 900, deleted: 1, type: 'stock.adjust' });
     const snapshot = await inventorySnapshot(c.db);
+    // 预热层列存在性探测，后续断言只统计稳态读 SQL。
+    await readStockPeek(c.db, [cell]);
     for (const size of [50, 100, 200]) {
       const all = t.mock.method(c.db, 'all');
       const run = t.mock.method(c.db, 'run');
@@ -132,4 +136,17 @@ test('流水查询与 Peek 拒绝空组合、重复组合、超限及不支持�
     assert.equal(stockPeekInputSchema.safeParse(input).success, false);
   for (const input of [{ page: 0 }, { pageSize: 300 }, { productCode: '' }, { from: '2026-11-01' }])
     assert.equal(stockMovementQuerySchema.safeParse(input).success, false);
+});
+
+test('043 旧结构库：movements/peek 不引用 045 层列', async () => {
+  const c = await createTestDatabase('043_outbound_work_list');
+  try {
+    const page = await readStockMovements(c.db, { page: 1, pageSize: 20 });
+    assert.equal(page.total, 0);
+    assert.deepEqual(page.items, []);
+    const peek = await readStockPeek(c.db, [{ warehouseCode: 'DEMO-WH', productCode: 'ACR-032' }]);
+    assert.deepEqual(peek[0]?.items, []);
+  } finally {
+    await c.dispose();
+  }
 });

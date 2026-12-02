@@ -11,6 +11,7 @@ test('B7b eight blocks, one shared request, responsive first screen and deferred
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByTestId('workbench-content')).toBeVisible();
+  await expect(page.getByTestId('workbench-layer-notice')).toContainText('仅含聚合层');
   await expect(page.getByTestId('workbench-content')).not.toContainText(
     /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i,
   );
