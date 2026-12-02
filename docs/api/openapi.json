@@ -38534,6 +38534,9 @@
                               "productCode": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "productModel": {
+                                "$ref": "#/components/schemas/S_622125007b03450c"
+                              },
                               "productName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -38555,6 +38558,7 @@
                               "ownerName",
                               "productCode",
                               "productName",
+                              "productModel",
                               "batchId",
                               "batchNo",
                               "grade",

@@ -29,6 +29,8 @@ export const stockBucketRowSchema = z.strictObject({
   ownerName: z.string(),
   productCode: z.string(),
   productName: z.string(),
+  /** 型号来自商品主数据（P3-3b1 Web 看桶需要「商品/型号」两列）；历史商品可能为空。 */
+  productModel: z.string().max(200).nullable(),
   batchId: z.string().nullable(),
   batchNo: z.string().nullable(),
   grade: z.string().nullable(),

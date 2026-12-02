@@ -50,6 +50,7 @@ for (const [kind, path] of [
                     ? {
                         source: 'inventory',
                         subtotal: { packages: 0, weightGrams: 0 },
+                        bucketSubtotal: { packages: 0, weightGrams: 0 },
                         asOf: '2026-11-14T00:00:00.000Z',
                         watermark: '0'.repeat(64),
                       }

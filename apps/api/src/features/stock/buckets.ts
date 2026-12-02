@@ -17,7 +17,7 @@ const from = `FROM stock_buckets b
   WHERE b.is_shadow=0`;
 const fields = `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
   b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-  p.code AS productCode,p.name AS productName,b.batch_id AS batchId,pb.batch_no AS batchNo,
+  p.code AS productCode,p.name AS productName,p.model AS productModel,b.batch_id AS batchId,pb.batch_no AS batchNo,
   b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams,b.pieces AS pieces,
   b.pieces*b.piece_weight_grams AS weightGrams,b.last_inbound_at AS lastInboundAt`;
 const sortColumns = {
@@ -123,6 +123,7 @@ function bucketItem(row: Row) {
     ownerName: String(row.ownerName),
     productCode: String(row.productCode),
     productName: String(row.productName),
+    productModel: row.productModel == null ? null : String(row.productModel),
     batchId: row.batchId == null ? null : String(row.batchId),
     batchNo: row.batchNo == null ? null : String(row.batchNo),
     grade: row.grade == null ? null : String(row.grade),

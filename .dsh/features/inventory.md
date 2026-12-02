@@ -7,7 +7,7 @@
 
 库存是本系统的账实核心：以 `(仓库, 货主, 商品)` 为库存格（032 起 `stock.owner_code` 进主键），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行：G1 守卫（P1-3 上线）在建单/继续录入/预览/回写时检查，多货主歧义（含库存行全为零但货主不唯一）返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，回写按商品各自货主记库存与流水。
 
-**P3-3b1 当前边界（2026-12-02，分支 `codex/p3-3b1-inbound-bucket`）**：044 已注册/应用、045 已建桶层结构（层列/桶键/FK/索引/CHECK、switch runs、`switch_run_id`、`stock.bucket_switch`、down 守卫）。**t2 起入库确认已按件重行写桶**：同仓+货主+商品 UUID+可选批次+可选等级+具体克重归组，同克重合并，只写实桶；桶层流水 `packages_delta/tonnes_delta=0`，聚合层不重复计入。**读路径已适配**：`GET /stock/buckets`、`/web/lists/stock` 的 `bucketSubtotal`、截止库存、040 关账快照、来源库存/小计、旧 `/stock` 合计、备份基线（`inventory.buckets`）、货主/仓库停用守卫都算「聚合+实桶」；含实桶的盘点建单返回 422 `STOCKTAKE_BUCKET_LAYER_UNSUPPORTED`。含桶入库单的撤销/更正返回 409 `BUCKET_LAYER_UNSUPPORTED`，归 P3-3b2。**出库扣桶/按桶实发、报表分层/周转、桶级盘点、Web 看桶仍未做**；报表余额仍按聚合层（仅总量口径未合并桶），见 `docs/P3_3B_SPEC.md` §4.4。
+**P3-3b1 当前边界（2026-12-02，分支 `codex/p3-3b1-inbound-bucket`）**：044 已注册/应用、045 已建桶层结构（层列/桶键/FK/索引/CHECK、switch runs、`switch_run_id`、`stock.bucket_switch`、down 守卫）。**t2 起入库确认已按件重行写桶**：同仓+货主+商品 UUID+可选批次+可选等级+具体克重归组，同克重合并，只写实桶；桶层流水 `packages_delta/tonnes_delta=0`，聚合层不重复计入。**读路径已适配**：`GET /stock/buckets`、`/web/lists/stock` 的 `bucketSubtotal`、截止库存、040 关账快照、来源库存/小计、旧 `/stock` 合计、备份基线（`inventory.buckets`）、货主/仓库停用守卫都算「聚合+实桶」；含实桶的盘点建单返回 422 `STOCKTAKE_BUCKET_LAYER_UNSUPPORTED`。含桶入库单的撤销/更正返回 409 `BUCKET_LAYER_UNSUPPORTED`，归 P3-3b2。**t3 起 Web 库存页可看桶**：库存概览按「聚合层 / 件重桶层（实桶）/ 两层合计」分列，页面内 Segmented 切 `/stock?layer=bucket` 只读展示实桶（商品/型号/批号/等级/具体件重/件数/吨），不新增路由/侧栏，不提供出库扣桶或库存调整。**出库扣桶/按桶实发、报表分层/周转、桶级盘点、「全部层」合并行仍归后续**；报表余额仍按聚合层（仅总量口径未合并桶），见 `docs/P3_3B_SPEC.md` §4.4。
 
 ## 2. 入口
 
@@ -18,6 +18,7 @@
 | HTTP | `GET /api/v1/stock` | 旧版库存读取（所有渠道可读） |
 | HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影；`owner` 缺省仅启用货主，行返回 `ownerName`，表格默认显示货主列（名称） |
 | HTTP | `GET /api/v1/stock/by-source`、`journal` | 按来源（scope/source）反查库存与流水 |
+| HTTP | `GET /api/v1/stock/buckets` | 件重桶只读列表（只含 `is_shadow=0` 实桶）：仓/货主/商品/型号/批号/等级/具体克重/件数/折重，支持货主范围与筛选、分页、汇总 |
 | HTTP | `GET /api/v1/stock/journal` | 最近流水（`limit`） |
 | HTTP | `GET /api/v1/stock/movements` | 流水分页（仓库/商品精确过滤 + 可选 `owner`，只读快照；行返回 `ownerName`） |
 | HTTP | `GET /api/v1/stock/as-of` | 按业务日期截止库存：`effective_date<=date` 汇总包/吨，负数行标记，并返回待确认入/出库清单；与当前库存/报表口径隔离 |
@@ -27,6 +28,7 @@
 | Web 页面 | `apps/web/src/pages/stock.tsx`、`pages/stock-journal.tsx` | 库存概览、流水 |
 | Web 交互 | `apps/web/src/features/stock/*` | 表格、流水抽屉、调整弹窗、库龄投影 |
 | Web 交互 | `apps/web/src/features/stock/as-of-*.tsx`、`use-as-of*.ts`、`as-of-*.ts` | 库存页右上「截止日查询」抽屉（P3-0b）：快捷截止日（今天/上月末/本月末，本月末未到达时禁用）、仓库/货主/商品筛选、汇总表与合计行、负数提示、待确认入/出库清单、XLSX/CSV 导出；入口挂在库存概览页头，不新增侧栏或路由 |
+| Web 交互 | `apps/web/src/features/stock/bucket-*.{ts,tsx}`、`use-stock-buckets.ts` | 库存页「聚合层 / 件重桶层」Segmented（P3-3b1，`?layer=bucket` 保留筛选）：桶层只读实桶列表与件/吨小计，批号/等级/具体件重筛选，空/错误/无桶状态；不提供出库扣桶与库存调整 |
 
 ### 2.2 盘点
 
@@ -130,6 +132,7 @@
 |---|---|---|
 | `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
 | `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示；P3-0a 起含 `effective_date`（业务日期）与 `effective_date_source`（`business_date`/`operation`/`created_at` 推算标记）；P3-0c 起撤销/更正流水按可选业务日写归属日（缺省该单全部流水最晚日） |
+| `stock_buckets` | 件重桶库存层 | 桶键 = 仓 + 货主 + `product_id` + 可选 `batch_id` + 可选 `grade` + 具体克重；`is_shadow=0` 为实桶；P3-3b1 起按件重确认入库逐桶 upsert，Web 只读展示实桶 |
 | `inventory_operations` | 操作台账 | `stock.adjust`、`stocktake.post`、`inbound.confirm` 等 |
 | `stocktakes` | 盘点单 | 状态 `counting/completed/voided`、`snapshot_hash`、`journal_watermark`、`mode` |
 | `stocktake_snapshots` | 固定快照 | 建单时冻结系统数；之后不随库存变化 |
@@ -160,3 +163,4 @@
 - 同审计 F08：多格合计已改为合计口径独立换算（`db/weight.ts` 的 `decimalSumToGrams`），合计可超单格上限但仍须是安全整数克；单格精度不变。
 - 盘点单导出与报表的列口径以 `docs/STOCKTAKE_SPEC.md` 为准，本文件未逐列核对。
 - 库龄/待发的具体分档阈值来自 contracts 常量，不在本文件展开。
+- 库存页当前只有「聚合层 / 件重桶层」二选一视图；`WEB_UX_SPEC` §14.1 的「全部层」合并行与展开分层明细属 P3-2 双层读模型，未在本批实现。
