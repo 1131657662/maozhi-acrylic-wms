@@ -1387,3 +1387,24 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 
 规则：①作业清单是「本次准备发货」的作业结果，确认与扣减仍只认 Web 人工实发（P4-4），端侧不得确认；②清单写入不得触碰库存聚合、流水、发货批次与确认口径；③撤回/替换只保留历史，不物理删除；重传不得复活已失效项；④批次/等级取行快照，无批号=无等级；⑤不同端使用同一作业、单据行与作业项标识（P4-2 接入）；⑥本批不新增端侧页面、不做件重桶（P3-3b）、不迁移历史单据。
 
+## P3-3b0 件重桶底座：A + stock_buckets 044（设计就绪；迁移未注册、未应用）（生效，实现口径，2026-12-02）
+
+2026-12-02 开工 P3-3b0（P3-3b 的前置段）：起点 `master@c1ad379`（P4-1 合并后收尾），迁移 **044**，只写 `docs/` 与 044 DDL，不写入库/出库、不建桶、不按桶扣减、不改 Web/端侧。规格 [P3_3B_SPEC.md](P3_3B_SPEC.md)；与 `MULTI_OWNER_SPEC` §5.4/§14.1/§15.3 冲突处按本条目与规格（044 尚未启用，P3-3b1 落地时以此为准）。
+
+| # | 决定（生效，实现口径） | 落点 |
+|---|---|---|
+| P3B0-1 | **本批边界**：只交付规格 + `044_bucket_base.{up,down}.sql`；**044 不注册进 `apps/api/src/db/migrate.ts`、不应用预览/开发样本库**。原因：A 给行加 `owner_code`/`product_id` 与复合外键后，现有入/出库行写入与 fixtures 还没写这两列，注册即会让应用与测试整批失败；P3-3b1 必须同批补写入并注册。**P3-3b0 不得被误报为「044 已应用」或「件重库存已可用」**；P3-3b1 第一个提交必须同批完成：①所有入/出库行写入补 `owner_code`/`product_id`；②seed/fixtures/测试补这两列；③注册 044 到 `migrate.ts`；④应用预览并记录库存指纹；⑤`stock_journal` 层列迁移后才允许第一次桶写入。 | `docs/P3_3B_SPEC.md` §1/§7.5、`044_bucket_base.{up,down}.sql` |
+| P3B0-2 | **A 落库**：`inbound_lines`/`outbound_lines` 加 `owner_code`、`product_id`；回填 = 单头货主 + `product_code → master_products.id`（code 是主键，无歧义）；父表补 `product_batches UNIQUE(id,product_id)`、`inbound_receipts UNIQUE(id,owner_code)`、`outbound_orders UNIQUE(id,owner_code)`；行加 `(receipt_id/order_id, owner_code) → 单头(id,owner_code)`、`(owner_code, product_id) → master_products(owner_code,id)`、`(batch_id, product_id) → product_batches(id,product_id)` 三条复合外键与「有批次行 `product_id` 非空」CHECK。042 单列批次 FK 保留，down 只拆 044 新增部分。 | `044_bucket_base.{up,down}.sql` |
+| P3B0-3 | **行货主=单头货主、行商品属于该货主、批次属于行商品/同货主** 全部由复合外键在库层保证；服务端 042 的 422 校验保留用于可读报错，不替代库层兜底。为此行上必须有 `owner_code`（派生冗余列，单头货主自 P3-3a 起不可改，无更新漂移）。 | 同上、`features/document-lines/measure.ts`（P3-3b1 适配） |
+| P3B0-4 | **历史例外不猜**：`product_id` 为空仅允许 `source_id` 非空且 `source_del_flag=1` 的历史软删来源快照；`owner_code` 为空仅允许同一类历史孤儿快照（单头已不存在）。预览克隆实测：空商品 4 入库 + 1 出库（`P001` 不在主数据）、空货主 1 出库（`erp-outbound-line-443` 单头已不存在）；不补默认货主、不清 NULL、不删行。非历史行出现空值 → up 守卫失败。 | `P3_3B_SPEC` §2.5、044 up 守卫 |
+| P3B0-5 | **桶键**：`stock_buckets` 业务键 = 仓库 + 货主 + `product_id` + 可选 `batch_id` + 可选 `grade` + 具体件重（整数克）；NULL 批次/等级用 `STORED` 生成列 `batch_key`/`grade_key = IFNULL(...,'')` 归一后进主键，解决 MySQL 唯一索引「NULL 互不相等」导致的重复桶；`grade` 禁止空串、无批次不得有等级。 | `044_bucket_base.up.sql`、`P3_3B_SPEC` §3 |
+| P3B0-6 | **件重单位**：桶键用整数克 `piece_weight_grams INT`（100 的整数倍、>0），与 042 `piece_weights_json`、全仓 `weightGrams`/`gramsToDecimal` 同口径；吨数只在读模型换算 4 位小数，不落键。取代 `MULTI_OWNER_SPEC` §5.4 旧表述「键用 `piece_weight_tonnes DECIMAL(12,4)`」；业务语义（具体单件重量、非区间）不变。 | 同上、`MULTI_OWNER_SPEC` §5.4 |
+| P3B0-7 | **桶状态维度**：`is_shadow TINYINT(1)`（0=实桶，1=切换影子候选）只区分生命周期，业务键仍是 6 列；主键含 `is_shadow`，同一业务键最多 1 实桶 + 1 影子桶。**所有可发量/合计/扣减/报表只读 `is_shadow=0`**；正常入库只写实桶，影子只来自切换工具且需审计。 | `P3_3B_SPEC` §3.4/§5.4 |
+| P3B0-8 | **双层不重复**：一行只有一层（`package_tonne`→聚合，`piece_weight`→桶），禁止同一行/同一确认同时写两层；可发量/合计 = 聚合 + Σ实桶，影子不计；总包数 = 聚合包数 + 桶件数但必须分层展示。`stock_journal` 的 `inventory_layer`/桶键列不在 044，由 P3-3b1 在第一次桶写入前另迁移补齐并回填历史为 `aggregate`；在此之前不存在桶写入路径。 | `P3_3B_SPEC` §4 |
+| P3B0-9 | **旧聚合切换四策略**：默认**保留聚合**（存量不迁移，旧货继续包/吨，按批次库存新走件重）；**可重建**只在 cell 全部变动为可精确对应的件重入库/撤销、且 `Σ件数=聚合包数`、`Σ折吨=聚合吨数` 时逐 cell 审计执行；**实盘**（桶级盘点）用于混合历史/有出库历史，回写桶并把聚合 cell 置 0，差异按盘点差异记；**影子写入**先写 `is_shadow=1` 对账，提升在一个事务内完成并保证总量不变。禁止默认自动切换、按比例/平均值拆分、层间互转。 | `P3_3B_SPEC` §5 |
+| P3B0-10 | **期初与历史 JSON 不可唯一还原**：聚合层无批次/等级/件重，`piece_weights_json` 只覆盖 042 后件重行，聚合出库无桶身份，批次/等级可空且可混合；因此期初只导仓库+货主+商品+包数+吨数到聚合层，**不生成桶、不按平均件重/总量÷件数/FIFO 反推**。桶余额只允许来自：新件重入库确认、条件齐备的可重建、桶级实盘、影子提升。 | `P3_3B_SPEC` §6 |
+| P3B0-11 | **迁移守卫**：up 前用临时表 + 命名 CHECK 校验五类异常（商品无法解析、行商品货主≠单头、批次商品≠行商品、批次货主≠单头、非历史孤儿单头），失败时结构零变化；down 先拒绝 `stock_buckets` 有数据，再按 桶表 → 行 FK/索引/CHECK → 行列 → 父表唯一键 逆序拆除。**预览克隆实测**：up/down/再 up 通过（up 16 条、down 9 条，`migrate.ts` 同款语句切分）；`stock` 127 行/4637 包/1393.1562 吨、`stock_journal` 846 行前后不变；down 后 `inbound_lines`/`outbound_lines` 的 `SHOW CREATE TABLE` 与 up 前逐字符相等；down 有桶数据被拒绝；桶键/100g/等级依附批次/影子共存/跨商品批次/行商品跨货主/空货主/有批次无 `product_id` 负例全部按预期失败；043 迁移测试 1/1 pass。 | `P3_3B_SPEC` §7、044 两个 SQL |
+| P3B0-12 | **迁移号与后续**：**044 归 P3-3b0**；P2-6 不再锁定具体号，取 044 之后下一可用号（P3-3b1 的 `stock_journal` 层列迁移预计先占 045）。P3-3b1（入库建桶）第一步 = 注册/应用 044 + 所有行写入补 `owner_code`/`product_id` + seed/fixtures/测试更新 + `stock_journal` 层列迁移，之后才允许第一次桶写入；P3-3b2 做出库扣桶；P3-1/P3-2 仍按原批次。桶键与 `is_shadow` 语义在 P3-3b1/2 不得回改。 | `IMPLEMENTATION_PLAN` P3-3b/P2-6、`P3_3B_SPEC` §8 |
+
+规则：①本批只改 docs 与 044 DDL，不改库存聚合/流水/确认/撤销/更正/盘点链路，不改 Web/端侧；②044 未注册、未应用（预览仍 043，`maozhi_dev_sample` 未动），P3-3b1 注册前不得直接执行；③一行一层、双层只算一次，影子桶不计；④桶键件重是具体单件重量（整数克、100g 精度），不按区间/档位，无批号=无等级；⑤历史软删来源快照的空商品/空货主是**被解释的例外**，不得用默认货主、平均件重或清 NULL 掩盖；⑥期初只进聚合层，桶余额只来自新件重入库/可重建/实盘/影子提升；⑦044 的桶键、复合外键与 `is_shadow` 语义在 P3-3b1/P3-3b2 不得回改；⑧P2-6 取 044 之后下一可用号（不锁定 045），P3-3b1 前不得宣称「件重库存可用」；⑨P3-3b0 的状态只能是「规格 + 044 DDL 就绪（未注册、未应用）」，任何文档/验收/汇报不得误报「044 已应用」；P3-3b1 第一个提交必须同批补行写入 + seed/fixtures + 注册 044 + 预览应用（详见 P3B0-1 与 `P3_3B_SPEC` §7.5）。
+
