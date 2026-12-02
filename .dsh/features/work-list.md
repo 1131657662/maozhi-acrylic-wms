@@ -1,7 +1,7 @@
 # 功能：出库作业清单（P4-1，三端共用）
 
-> 代码事实摘要。最后核对：2026-12-02，分支 `codex/p4-1-work-list`（起点 `master@c08029a`），迁移 **043**；代码 `63dc7ad`（t1）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 F1–F3）+ 收口 docs。**分支收口，未合并 master**。
-> 权威规格：`docs/WEB_UX_SPEC.md` §7.1「首版 P4-1 作业清单」、`docs/DEVICE_ENDPOINT_SPEC.md` §5.1、`docs/DECISION_LOG.md` P4A-1…9；验收 `docs/P4_1_ACCEPTANCE.md`。
+> 代码事实摘要。最后核对：2026-12-02，迁移 **043**；分支 `codex/p4-1-work-list`（起点 `master@c08029a`）`63dc7ad`（t1）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 F1–F3）→ 收口 docs `0cd9964`/`274a460`/`d8336b1`；**已按用户批准以 `--no-ff` 合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`），代码 HEAD `d8336b1`，origin/master 同步；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**。
+> 权威规格：`docs/WEB_UX_SPEC.md` §7.1「首版 P4-1 作业清单」、`docs/DEVICE_ENDPOINT_SPEC.md` §5.1、`docs/DECISION_LOG.md` P4A-1…10；验收 `docs/P4_1_ACCEPTANCE.md`。
 
 ## 1. 职责
 
@@ -95,5 +95,5 @@
 - **P4-2 待定（F4）**：Web 只用 `newAttempt=false`；端侧开下一作业次后，上一作业次**有效项**在 Web 无入口，且跨作业次条码唯一不能重加。P4-2 需定义「历史作业次查看/汇总」与「跨作业次唯一/迁移」，不在 P4-1 扩。
 - P4-2 需接 PDA 离线队列：本地保存/待上传/已上传状态（`sync_status` 已预留 `local/pending/uploaded`，服务端写入固定 `uploaded`）。
 - 件重余额/桶与按桶实发属 P3-3b/P4-3；出库确认口径属 P4-4。
-- 分支收口未合并 master；预览库未应用 043；开发样本库未写；FL-13 保持 OPEN。
+- **已按用户批准合并 master（merge `ee6480f`；代码 `d8336b1`；origin/master 同步）**；预览库 **043 已应用**、库存指纹 127 行/4637 包/1393.1562 吨未变；开发样本库未写；FL-13 保持 OPEN。
 - **L3（`274a460`，一次）**：完整单测 842/842；E2E 主套件 406/407（唯一失败 FL-09 `list-ux-a-resize` 拖拽长任务 52ms，既有环境 flaky，`DECISION_LOG` L-6 例外；隔离 repeat5 10/10 未复现）、目录 20/20。**主套件首跑非全绿，不宣称 L3 全绿、不重跑刷绿；FL-09 保持 OPEN**；证据 `.local/evidence/p4-1/`。
