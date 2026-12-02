@@ -11,6 +11,7 @@
 | AF-P4-1-3 | low（已关闭） | t3 F3：`apps/web/src/features/work-list/format.ts` 的 `itemStatusText` 为未使用导出 | **t4 `a5fa76f` 已删**（全仓无引用） |
 | AF-P4-1-4 | low（已知边界，转 P4-2） | t3 F4：Web 只用 `newAttempt=false`，重开核对只读当前作业次；一旦 PDA/小程序开下一作业次，上一作业次有效项在 Web 无入口，且跨作业次条码唯一不能重加 | **不在 P4-1 扩**：`DECISION_LOG` P4A-9、`IMPLEMENTATION_PLAN` P4-2、`PRODUCT_MASTER` §7、`.dsh/features/work-list.md` §7 已登记 P4-2 需定义「历史作业次查看/汇总 + 跨作业次唯一/迁移」 |
 | AF-P4-1-5 | info（口径） | P3-3b 前作业项重量取目录/扫码事实或现场登记，不校验库存桶余额；P4-2 需接 `sync_status` 的本地/待上传状态（043 已预留 `local/pending/uploaded`，服务端写入固定 `uploaded`） | P3-3b/P4-2 按批次定义；本批不改库存聚合/确认口径 |
+| AF-P4-1-6 | info（L3 环境例外，保持 OPEN） | L3（`274a460`）主套件首跑 406/407，唯一失败 FL-09 `list-ux-a-resize.spec.ts:50` outbound 拖拽长任务 52ms（>50ms 阈值）；该项为用户 2026-11-30 已接受的环境 flaky（`DECISION_LOG` L-6），非 P4-1 改动路径 | 证据冻结 `.local/evidence/p4-1/fl-09/` + `p4-1-l3-e2e.log`；隔离 `--repeat-each=5` **10/10 未复现**；登记 `E2E_FLAKE_LEDGER` R15；**FL-09 保持 OPEN**，L3 首跑非全绿如实记录、不重跑刷绿 |
 
 ### P3-3a 单据行批次/等级/计量模式/具体件重 042 收口（2026-12-02；分支 `codex/p3-3a-line-batch-grade`，**已合并 master：merge `3ace2b1`；docs merge `679b014`**；t3 needs_revision → t5 修复 → t6 复审 pass）
 

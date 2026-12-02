@@ -96,3 +96,4 @@
 - P4-2 需接 PDA 离线队列：本地保存/待上传/已上传状态（`sync_status` 已预留 `local/pending/uploaded`，服务端写入固定 `uploaded`）。
 - 件重余额/桶与按桶实发属 P3-3b/P4-3；出库确认口径属 P4-4。
 - 分支收口未合并 master；预览库未应用 043；开发样本库未写；FL-13 保持 OPEN。
+- **L3（`274a460`，一次）**：完整单测 842/842；E2E 主套件 406/407（唯一失败 FL-09 `list-ux-a-resize` 拖拽长任务 52ms，既有环境 flaky，`DECISION_LOG` L-6 例外；隔离 repeat5 10/10 未复现）、目录 20/20。**主套件首跑非全绿，不宣称 L3 全绿、不重跑刷绿；FL-09 保持 OPEN**；证据 `.local/evidence/p4-1/`。

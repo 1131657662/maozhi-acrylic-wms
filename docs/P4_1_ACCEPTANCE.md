@@ -57,7 +57,7 @@
 | 11 | 审计：`work-list.create/add/remove/replace/save` 落库；add/replace 含 productName，replace/remove 含 reason（F1 修复） | 通过 | `work-list.test.ts` 审计 after_json 断言；t3 探针 |
 | 12 | 文案/静态：新组件中文集中在 `apps/web/src/features/work-list/copy.ts`（F2）；无死代码（F3）；`check:copy` 0 命中、新增 token 违规 0、裸 DOM title 0 | 通过 | `npm run check:preflight` exit 0 |
 | 13 | 影响映射：`apps/api/src/features/work-list/` 与 `apps/web/src/features/work-list/`、新 E2E 均已登记；`test:e2e:impact --base=origin/master --dry-run` 可解析全部路径 | 通过 | `tests/e2e/impact-map.json`；impact 单测 18/18 |
-| 14 | L3 合并门禁：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别） | 见 §5 | — |
+| 14 | L3 合并门禁：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别） | 见 §5（单测 842/842；主套件 406/407，唯一失败 FL-09 已接受环境例外；目录 20/20） | — |
 
 ## 4. 定向验证证据
 
@@ -88,13 +88,21 @@ Web 截图（`.local/evidence/work-list/`，不进 Git）：`entry-1440/1280`、
 
 诊断：根因是**测试回退链计数**，非产品缺陷；七处均为「先回退 042」的链在 043 成为最新迁移后首步实际回退 043，后续断言错位。修复 `1074092`：链首补一次 `migrateDown`（043 空表），定向 20/20 通过；未删断言、未加 retry、未放宽阈值。L3 失败日志 `.local/p4-1-l3-test.log`；按纪律不在同一 SHA 重跑，修复后新 SHA 重做 L3。
 
-> 以下为修复后最终 SHA（本记录提交）的 L3；同一 SHA、同一命令/worker/库口径只跑一次；主/目录分别记录、分别判定；无 retry。数字待执行后回填。
+> 以下为修复后最终 SHA `274a460` 的 L3（唯一一次常规 L3；同一命令/worker/库口径，`retries=0`；主/目录分别记录、分别判定；未重跑刷绿）。
 
 | 项目 | 命令 | 结果 |
 |---|---|---|
-| 完整单测 | `npm run test` | 待回填 |
-| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | 待回填 |
-| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | 待回填 |
+| 完整单测 | `npm run test` | **842/842 pass，exit 0**（33m22.8s / 2002798 ms；`.local/p4-1-l3-test-final3.log`） |
+| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | **406 passed + 1 failed（48.2m / 2892.0s），flaky=0**；唯一失败 FL-09 `list-ux-a-resize.spec.ts:50` outbound 拖拽长任务 52 ms（>50ms 阈值，既有环境 flaky，用户 2026-11-30 已按 `DECISION_LOG` L-6 接受为例外） |
+| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | **20/20 passed（4.8m / 287.0s），exit 0** |
+
+**L3 结论（三个结论分离）**：
+
+1. **L3 是否通过**：**首跑非全绿**——完整单测通过；主套件 406/407（仅 FL-09），目录 20/20。按 `DECISION_LOG` L-6，FL-09 这一条性能阈值抖动是**已接受的环境例外**，不阻断合并；但本记录**不宣称 L3 全绿**，也未在同一 SHA 重跑全量碰绿。
+2. **FL-09 是否关闭**：**否，保持 OPEN**。失败已冻结证据（trace/error-context/截图 + 主套件日志），按 §1.1 登记 `E2E_FLAKE_LEDGER` R15/FL-09；隔离 `npx playwright test tests/e2e/list-ux-a-resize.spec.ts --repeat-each=5` **10/10 通过**（未复现），但一次隔离未复现不构成关闭。
+3. **是否可合并**：**否（本批分支收口，未合并 master）**。合并仍需用户明确批准；L3 例外与 FL-09 开放均记录在本节。
+
+> 环境说明：收口过程中本机会话中断导致 `.local` MySQL 3307 停机，曾有一次单测运行全部 `ECONNREFUSED`（环境失败，不计 L3）；重启本机实例后重跑得到上表结果。L3 首轮（`0cd9964`）的 7 条迁移测试失败属测试回退链计数，已由 `1074092` 修复，见本节上文。
 
 ## 6. 已知边界与后续
 
@@ -104,5 +112,5 @@ Web 截图（`.local/evidence/work-list/`，不进 Git）：`entry-1440/1280`、
 4. **P2-6 顺延 044**：043 已被 P4-1 占用。
 5. **未合并 master**：分支 `codex/p4-1-work-list` 收口，不执行 merge/push；合并需用户明确批准，L3 通过 ≠ 可合并。
 6. **未写开发样本库**：本批未写 `maozhi_dev_sample`；预览库未应用 043（迁移 043 属合并后收尾，按 P3-3a 同口径单独执行）。
-7. **FL-13 保持 OPEN**：041 遗留 E2E flaky，与本批无修复关系；L3 结果不关闭它。
+7. **FL-13 保持 OPEN**：041 遗留 E2E flaky，与本批无修复关系；L3 结果不关闭它。**FL-09 同样保持 OPEN**（本批 L3 主套件唯一失败，已按 L-6 环境例外处理；隔离 repeat5 10/10 未复现，不等于关闭）。
 8. 代码完成、构建通过、本机 L3 通过分别记录；不代表实体设备或生产验收。
