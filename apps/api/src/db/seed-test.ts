@@ -11,6 +11,8 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
   const ownerBase = Boolean(await db.get("SHOW TABLES LIKE 'master_owners'"));
   // 034 (P2-1) 之后商品必须有 UUID 身份与货主；旧库（through<034）仍按 code 身份播种。
   const productIdentity = Boolean(await db.get("SHOW COLUMNS FROM master_products LIKE 'owner_code'"));
+  // 044 (P3-3b1) 之后单据行必须写 owner_code/product_id；旧库（through<044）仍按 code 身份播种。
+  const lineIdentity = Boolean(await db.get("SHOW COLUMNS FROM inbound_lines LIKE 'owner_code'"));
   const passwordHash = await bcrypt.hash(password, 4);
   await db.transaction(async (tx) => {
     await tx.run('INSERT INTO app_meta(meta_key,value) VALUES(?,?)', ['identity', 'maozhi-local-mysql8-v1']);
@@ -57,13 +59,13 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
         ['DEMO-WH', 'ACR-032', 6, '1.8000', 0],
       );
     const entries: CatalogEntry[] = [];
-    for (let n = 1; n <= 3; n++) entries.push(...(await seedPlan(tx, n, ownerBase)));
+    for (let n = 1; n <= 3; n++) entries.push(...(await seedPlan(tx, n, ownerBase, lineIdentity)));
     await initializeCatalogV1(tx, entries);
     await backfillSeedSearchText(tx);
   });
 }
 
-async function seedPlan(db: Database, n: number, ownerBase: boolean): Promise<CatalogEntry[]> {
+async function seedPlan(db: Database, n: number, ownerBase: boolean, lineIdentity: boolean): Promise<CatalogEntry[]> {
   const id = `DEMO-00${n}`;
   if (ownerBase)
     await db.run(
@@ -99,11 +101,19 @@ async function seedPlan(db: Database, n: number, ownerBase: boolean): Promise<Ca
         0,
       ],
     );
-  await db.run(
-    `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
-    VALUES(?,?,?,?,?,?,?)`,
-    [`${id}-L1`, id, 'ACR-032', '腈纶原料 · 合成样本', 2, '0.6000', 0],
-  );
+  if (lineIdentity)
+    await db.run(
+      `INSERT INTO outbound_lines
+      (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
+      VALUES(?,?,(SELECT code FROM master_owners WHERE is_default=1),?,(SELECT id FROM master_products WHERE code='ACR-032'),?,?,?,?)`,
+      [`${id}-L1`, id, 'ACR-032', '腈纶原料 · 合成样本', 2, '0.6000', 0],
+    );
+  else
+    await db.run(
+      `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
+      VALUES(?,?,?,?,?,?,?)`,
+      [`${id}-L1`, id, 'ACR-032', '腈纶原料 · 合成样本', 2, '0.6000', 0],
+    );
   const weights = [
     ['0.3025', '0.2975'],
     ['0.2800', '0.3200'],

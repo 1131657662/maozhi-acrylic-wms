@@ -29,8 +29,10 @@ export async function prepareHandoff(db: Database, original?: { payload: string;
       [id, id],
     );
     await db.run(
-      `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
-      VALUES(?,?,'TEST-ERP','隔离验证商品',?,?,0)`,
+      `INSERT INTO outbound_lines
+        (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
+      VALUES(?,?,(SELECT code FROM master_owners WHERE is_default=1),'TEST-ERP',
+        (SELECT id FROM master_products WHERE code='TEST-ERP'),'隔离验证商品',?,?,0)`,
       [line, id, count, weight],
     );
   }

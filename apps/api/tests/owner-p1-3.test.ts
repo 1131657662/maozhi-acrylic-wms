@@ -71,6 +71,14 @@ test('G4 货主停用只看该货主的库存/进行中引用，仓库仍按全�
       .body.data as { code: string };
     const third = (await web.post('/api/v1/master/owners').set('Origin', origin).send({ name: '第三货主' }).expect(200))
       .body.data as { code: string };
+    // 044 起行商品必须属于单头货主：第三货主需要自己的商品才能建单。
+    const thirdProduct = (
+      await web
+        .post('/api/v1/master/products')
+        .set('Origin', origin)
+        .send({ ownerCode: third.code, name: '第三货主商品', model: '规格A' })
+        .expect(200)
+    ).body.data as { code: string };
     // 默认货主有库存、第二货主没有：停用第二货主必须成功（不能按全货主合计判断）。
     await web.patch(`/api/v1/master/owners/${second.code}`).set('Origin', origin).send({ active: false }).expect(200);
     await web.patch(`/api/v1/master/owners/${second.code}`).set('Origin', origin).send({ active: true }).expect(200);
@@ -83,7 +91,7 @@ test('G4 货主停用只看该货主的库存/进行中引用，仓库仍按全�
       .send({
         ownerCode: third.code,
         warehouseCode: 'DEMO-WH',
-        lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 302500 }],
+        lines: [{ productCode: thirdProduct.code, packages: 1, weightGrams: 302500 }],
       })
       .expect(200);
     const referenced = await web

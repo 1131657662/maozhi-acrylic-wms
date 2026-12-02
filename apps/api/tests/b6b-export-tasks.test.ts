@@ -9,16 +9,29 @@ import { actor } from './fixture.ts';
 import { AppError } from '../src/shared/errors.ts';
 
 async function seedMatchedLineOverflow(db: Awaited<ReturnType<typeof exportFixture>>['db']): Promise<void> {
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+  const productId = String((await db.get("SELECT id FROM master_products WHERE code='WL-P000130'"))?.id);
   for (let start = 0; start < 100_001; start += 500) {
     const rows = Array.from({ length: Math.min(500, 100_001 - start) }, (_, offset) => {
       const index = start + offset;
       const receipt = String(index % 240).padStart(6, '0');
-      return [`B6B-LIMIT-${String(index).padStart(8, '0')}`, `WL-R${receipt}`, 'WL-P000130', 1, '0.0001', 0];
+      return [
+        `B6B-LIMIT-${String(index).padStart(8, '0')}`,
+        `WL-R${receipt}`,
+        owner,
+        'WL-P000130',
+        productId,
+        1,
+        '0.0001',
+        0,
+      ];
     });
     const values = rows.flat();
-    const placeholders = rows.map(() => '(?,?,?,?,?,?)').join(',');
+    const placeholders = rows.map(() => '(?,?,?,?,?,?,?,?)').join(',');
     await db.run(
-      `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,source_del_flag) VALUES ${placeholders}`,
+      `INSERT INTO inbound_lines
+        (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+        VALUES ${placeholders}`,
       values,
     );
   }

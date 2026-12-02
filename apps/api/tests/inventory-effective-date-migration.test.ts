@@ -170,6 +170,8 @@ test('039 空库 up/down/再迁移，effective_date 非空且建归属日索引'
 
     // 043（作业清单）为最新迁移：先回退空表 043，再回退 042（单据行批次/计量）、041（基础多用户）、
     // 040（会计期间）、039（归属日派生列）验证列可删除。
+    await migrateDown(db); // 045 桶层/切换运行
+    await migrateDown(db); // 044 行身份/桶基础表
     await migrateDown(db); // 043 作业清单
     await migrateDown(db); // 042 单据行批次/等级/计量模式/件重
     await migrateDown(db); // 041
@@ -244,6 +246,8 @@ test('039 回填确认/撤销/调整/盘点/更正与历史回退，库存与流
     assert.equal(columns[0]?.Null, 'NO');
     // 派生列允许回退：先回退 043（作业清单，空表）、042（单据行批次/计量）、041（基础多用户）与
     // 040（会计期间，空表），down 再删除两列，再 up 按同一口径回填，数量与单据事实不变。
+    await migrateDown(f.db); // 045 桶层/切换运行
+    await migrateDown(f.db); // 044 行身份/桶基础表
     await migrateDown(f.db); // 043 作业清单
     await migrateDown(f.db); // 042 单据行批次/等级/计量模式/件重
     await migrateDown(f.db); // 041

@@ -70,9 +70,9 @@ async function legacyPendingInbound(db: import('../src/db/mysql.ts').Database, b
     [id, `RK-LEGACY-${id.slice(0, 8)}`, 'DEMO-SUPPLIER', 'DEMO-WH', businessDate],
   );
   await db.run(
-    `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,source_del_flag)
-    VALUES(?,?,?,2,'0.6050',0)`,
-    [`${id}-01`, id, 'ACR-032'],
+    `INSERT INTO inbound_lines(id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+    VALUES(?,?,?,?,(SELECT id FROM master_products WHERE code=?),2,'0.6050',0)`,
+    [`${id}-01`, id, 'DEMO-SUPPLIER', 'ACR-032', 'ACR-032'],
   );
   return { id };
 }
@@ -86,9 +86,9 @@ async function legacyPendingPlan(db: import('../src/db/mysql.ts').Database, busi
     [id, `CK-LEGACY-${id.slice(0, 8)}`, '合成客户 1', 'DEMO-CUST-1', 'DEMO-SUPPLIER', '合成货主', 'DEMO-WH', '合成车辆', businessDate],
   );
   await db.run(
-    `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position,source_del_flag)
-    VALUES(?,?,?,?,1,'0.3025',1,0)`,
-    [randomUUID(), id, 'ACR-032', '腈纶原料 · 合成样本'],
+    `INSERT INTO outbound_lines(id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,line_position,source_del_flag)
+    VALUES(?,?,?,?,(SELECT id FROM master_products WHERE code=?),?,1,'0.3025',1,0)`,
+    [randomUUID(), id, 'DEMO-SUPPLIER', 'ACR-032', 'ACR-032', '腈纶原料 · 合成样本'],
   );
   return { id };
 }

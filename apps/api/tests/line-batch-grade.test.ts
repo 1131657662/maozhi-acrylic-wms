@@ -417,7 +417,7 @@ test('等级依附批次：无批号不能填等级；批号可无等级；件�
   }
 });
 
-test('按件重入库确认仍只写聚合层（P3-3a 不做件重桶层），库存/流水口径不变', async () => {
+test('按件重入库确认仍只写聚合层（045 已建桶层但本批不写桶），库存/流水口径不变', async () => {
   const { db, dispose } = await fixture();
   try {
     const batch = await batchFor(db, { batchNo: 'B-3A-CONFIRM' });
@@ -449,16 +449,20 @@ test('按件重入库确认仍只写聚合层（P3-3a 不做件重桶层），�
     });
     const journals = await db.all('SELECT * FROM stock_journal WHERE inbound_receipt_id=?', [receipt.id]);
     assert.equal(journals.length, 1);
-    // 件重行仍按包/吨入聚合层；行上的批次/等级不进入库存键或流水（桶层属 P3-3b）。
+    // 件重行仍按包/吨入聚合层；045 只建桶层列，入库确认仍不写桶流水。
     assert.equal(journals[0]!.packages_delta, 2);
     assert.equal(journals[0]!.tonnes_delta, '0.6000');
-    const extra = await db.all(
-      `SELECT table_name,column_name FROM information_schema.columns
-      WHERE table_schema=DATABASE() AND table_name IN ('stock','stock_journal')
-        AND column_name IN ('batch_id','grade','inventory_layer')`,
+    assert.deepEqual(
+      {
+        inventoryLayer: journals[0]!.inventory_layer,
+        productId: journals[0]!.product_id,
+        batchId: journals[0]!.batch_id,
+        grade: journals[0]!.grade,
+        piecesDelta: journals[0]!.pieces_delta,
+      },
+      { inventoryLayer: 'aggregate', productId: null, batchId: null, grade: null, piecesDelta: null },
     );
-    assert.deepEqual(extra, []);
-    assert.equal(await db.get("SHOW TABLES LIKE 'stock_buckets'"), undefined);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_buckets'))?.n), 0);
   } finally {
     await dispose();
   }

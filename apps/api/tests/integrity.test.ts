@@ -53,9 +53,9 @@ test('后续商品库存不足回滚此前商品的扣减与流水', async () =>
     );
     await db.run(
       `INSERT INTO outbound_lines
-      (id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes)
-      VALUES(?,?,?,?,?,?)`,
-      ['extra', 'DEMO-001', 'ACR-EXTRA', '合成第二商品', 1, '0.1000'],
+      (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes)
+      VALUES(?,?,(SELECT code FROM master_owners WHERE is_default=1),?,(SELECT id FROM master_products WHERE code=?),?,?,?)`,
+      ['extra', 'DEMO-001', 'ACR-EXTRA', 'ACR-EXTRA', '合成第二商品', 1, '0.1000'],
     );
     await addV1Fixture(db, { barcode: 'DEMO-EXTRA', product: 'ACR-EXTRA', tonnes: '0.1000' });
     await recordFact(db, { planId: 'DEMO-001', fact: fact(), actor });

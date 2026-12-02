@@ -23,14 +23,23 @@ test('P1_2 列表/报表/看板货主过滤：未知编码 422、默认启用货
     const second = (
       await web.post('/api/v1/master/owners').set('Origin', origin).send({ name: '第二货主' }).expect(200)
     ).body.data as { code: string };
+    // 044 起行商品必须属于单头货主：停用货主也要有自己的商品才能造行。
+    const secondProduct = (
+      await web
+        .post('/api/v1/master/products')
+        .set('Origin', origin)
+        .send({ ownerCode: second.code, name: '第二货主商品', model: '规格A' })
+        .expect(200)
+    ).body.data as { code: string };
     await db.run(
       `INSERT INTO inbound_receipts(id,receipt_no,owner_code,owner_name_snapshot,warehouse_code,created_by,created_at,status,posting_state,business_date)
       VALUES('P12-IN-2','P12-IN-2',?,?,'DEMO-WH','owner','2026-11-20 00:00:00.000','pending','pending','2026-11-20')`,
       [second.code, '第二货主'],
     );
     await db.run(
-      `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes)
-      VALUES('P12-IN-2-1','P12-IN-2','ACR-032',2,'0.6000')`,
+      `INSERT INTO inbound_lines(id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes)
+      VALUES('P12-IN-2-1','P12-IN-2',?,?,(SELECT id FROM master_products WHERE code=?),2,'0.6000')`,
+      [second.code, secondProduct.code, secondProduct.code],
     );
     await db.run('UPDATE master_owners SET active=0 WHERE code=?', [second.code]);
 

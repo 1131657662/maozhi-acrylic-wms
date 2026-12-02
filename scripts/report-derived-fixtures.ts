@@ -13,9 +13,11 @@ async function addReceipt(db: Database, code: string, warehouse: string, receipt
     VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(3),'confirmed','confirmed')`,
     [id, id, owner, owner, warehouse, 'owner'],
   );
-  await db.run('INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes) VALUES(?,?,?,?,?)', [
-    randomUUID(), id, code, 100, '1.0000',
-  ]);
+  await db.run(
+    `INSERT INTO inbound_lines(id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes)
+    VALUES(?,?,?,?,(SELECT id FROM master_products WHERE code=?),?,?)`,
+    [randomUUID(), id, owner, code, code, 100, '1.0000'],
+  );
   return id;
 }
 

@@ -27,7 +27,9 @@ test('P4-1 043 up/down：作业清单三表按依赖顺序建立与回退，可�
       ORDER BY column_name`,
     );
     assert.equal(columns.length, 5);
-    await migrateDown(db);
+    await migrateDown(db); // 045 桶层/切换运行
+    await migrateDown(db); // 044 行身份/桶基础表
+    await migrateDown(db); // 043 作业清单
     for (const table of TABLES) assert.equal(await hasTable(db, table), false);
     assert.equal(await db.get("SELECT id FROM schema_migrations WHERE id='043_outbound_work_list'"), undefined);
     await migrateUp(db);

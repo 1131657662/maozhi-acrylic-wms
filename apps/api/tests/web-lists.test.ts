@@ -51,7 +51,10 @@ test('出库摘要与旧详情一致，多明细与多事实不放大汇总', as
   try {
     await frozenOrder(context.db);
     await context.db.run(
-      "INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes) VALUES('extra','DEMO-001','ACR-032','extra',1,'0.1000')",
+      `INSERT INTO outbound_lines
+        (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes)
+      VALUES('extra','DEMO-001',(SELECT code FROM master_owners WHERE is_default=1),'ACR-032',
+        (SELECT id FROM master_products WHERE code='ACR-032'),'extra',1,'0.1000')`,
     );
     const before = await inventorySnapshot(context.db);
     const response = await context.web
@@ -101,7 +104,15 @@ test('商品反查按主单分页，支持任一/全部与重复编码，命中�
     assert.deepEqual(inboundAny.matchedTotals, { documentCount: 1, lineCount: 2, packages: 2, weightGrams: 600000 });
 
     await context.db.run(
-      "INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_del_flag) VALUES('reverse-all','DEMO-001','REVERSE-ALL','反查商品',2,'0.5000',0)",
+      `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,owner_code)
+      VALUES('REVERSE-ALL','反查商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'app','unknown',0,
+        (SELECT code FROM master_owners WHERE is_default=1))`,
+    );
+    await context.db.run(
+      `INSERT INTO outbound_lines
+        (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
+      VALUES('reverse-all','DEMO-001',(SELECT code FROM master_owners WHERE is_default=1),'REVERSE-ALL',
+        (SELECT id FROM master_products WHERE code='REVERSE-ALL'),'反查商品',2,'0.5000',0)`,
     );
     const outboundAll = webOutboundListSchema.parse(
       (

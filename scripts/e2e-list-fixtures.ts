@@ -19,6 +19,11 @@ async function seedBatch(db: Database, start: number, count: number, owner: stri
     2,
     '0.6000',
   ]));
+  const productIds = new Map(
+    (
+      await db.all("SELECT code,id FROM master_products WHERE code LIKE 'WL-P%'")
+    ).map((row) => [String(row.code), String(row.id)]),
+  );
   await insertBatch(
     db,
     'INSERT INTO inbound_receipts(id,receipt_no,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at,status,posting_state,owner_name_snapshot,warehouse_name_snapshot)',
@@ -38,11 +43,12 @@ async function seedBatch(db: Database, start: number, count: number, owner: stri
   );
   await insertBatch(
     db,
-    'INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,source_del_flag)',
+    `INSERT INTO inbound_lines
+      (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)`,
     numbers.flatMap((n) => [
-      [n + '-R1', 'WL-R' + n, 'WL-P' + n, 1, '0.3025', 0],
-      [n + '-R2', 'WL-R' + n, 'WL-P' + n, 1, '0.2975', 0],
-      [n + '-RD', 'WL-R' + n, 'WL-P' + n, 9, '2.7000', 1],
+      [n + '-R1', 'WL-R' + n, owner, 'WL-P' + n, productIds.get('WL-P' + n)!, 1, '0.3025', 0],
+      [n + '-R2', 'WL-R' + n, owner, 'WL-P' + n, productIds.get('WL-P' + n)!, 1, '0.2975', 0],
+      [n + '-RD', 'WL-R' + n, owner, 'WL-P' + n, productIds.get('WL-P' + n)!, 9, '2.7000', 1],
     ]),
   );
   await insertBatch(
@@ -63,11 +69,12 @@ async function seedBatch(db: Database, start: number, count: number, owner: stri
   );
   await insertBatch(
     db,
-    'INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_del_flag)',
+    `INSERT INTO outbound_lines
+      (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag)`,
     numbers.flatMap((n) => [
-      [n + '-O1', 'WL-O' + n, 'WL-P' + n, '列表验收商品', 1, '0.3025', 0],
-      [n + '-O2', 'WL-O' + n, 'WL-P' + n, '列表验收商品', 1, '0.2975', 0],
-      [n + '-OD', 'WL-O' + n, 'WL-P' + n, '已软删明细', 9, '2.7000', 1],
+      [n + '-O1', 'WL-O' + n, owner, 'WL-P' + n, productIds.get('WL-P' + n)!, '列表验收商品', 1, '0.3025', 0],
+      [n + '-O2', 'WL-O' + n, owner, 'WL-P' + n, productIds.get('WL-P' + n)!, '列表验收商品', 1, '0.2975', 0],
+      [n + '-OD', 'WL-O' + n, owner, 'WL-P' + n, productIds.get('WL-P' + n)!, '已软删明细', 9, '2.7000', 1],
     ]),
   );
   await insertBatch(
