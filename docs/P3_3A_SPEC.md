@@ -10,7 +10,7 @@
 | 范围 | 042 给 `inbound_lines` / `outbound_lines` 加批次、等级、计量模式、件重字段与约束；契约与 API 接受并校验这些行字段；单据保存批次/等级/计量并返回；定向 API/迁移测试。Web 行编辑与详情展示归 t2（`apps/web` 不在本次写范围）。 |
 | 涉及文件 | `apps/api/migrations/042_line_batch_grade.{up,down}.sql`、`apps/api/src/db/migrate.ts`、`packages/contracts/src/{line-measure,inbound,outbound-plan,index}.ts`、`apps/api/src/features/document-lines/measure.ts`、`features/inbound/{create,repository}.ts`、`features/outbound/{plans,rows}.ts`、`scripts/sql/verify-line-batch-grade.sql`、`apps/api/tests/line-batch-grade*.test.ts` 与 4 个「最新迁移」计数测试（仅补 1 次 down）。 |
 | 必须守住的不变量 | ① 不改库存聚合/扣减口径：确认入库仍按行包数+吨数写 `stock` 与流水，`stock`/`stock_journal` 不动、不加批次列；② 批次必须属于**单据货主 + 该行商品**（服务端校验 + 验收 SQL 计数 0）；③ 100 克精度：件重整数克、必须是 100 的整数倍；④ 批次/等级/件重**不进库存键**（D2），聚合层仍不区分批次；⑤ 单据保存时的批号写快照，批次主数据改批号不回写历史单据；⑥ 建单（待确认）不产生任何库存/流水写入。 |
-| 明确不做 | 件重桶库存层 `stock_buckets`/按桶扣减/库存页两层（P3-3b）；`stock`→`stock_aggregate` 与行 `product_id`（P3-1）；拆聚合层或改库存键（D2）；出库实发按桶/件重录入（P4）；端侧（PDA/小程序）；P2-6 商品/批次 Excel 导入；件级追溯/序列号/标签；**货主级维度开关（批号/等级/件重/外部编码/包装是否启用）**归 P3-3b/后续，本批只保证行字段可空、无强制关联；Web 页面改动（t2）；不做等级主数据表与白名单校验（D10）。 |
+| 明确不做 | 件重桶库存层 `stock_buckets`/按桶扣减/库存页两层（P3-3b）；`stock`→`stock_aggregate` 与行 `product_id`（P3-1）；拆聚合层或改库存键（D2）；出库实发按桶/件重录入（P4）；端侧（PDA/小程序）；P2-6 商品/批次 Excel 导入；件级追溯/序列号/标签；**货主维度配置平台/必填维度配置/配置版本化/字段模板/货主分类/商品默认计量/离线版本冲突**（均后置，本批不引用不存在的配置）；Web 页面改动（t2）；不做等级主数据表与白名单校验（D10）；批次归属数据库硬化不在本批。 |
 | 预计提交 | 2 笔：`docs(p3-3a)` 本理解+短规格+台账；`feat(p3-3a) 042 ...` 迁移/契约/API/测试（t2 另起 Web 提交）。 |
 | 验证 | 042 up/再迁移/down 守卫；迁移前后库存与流水指纹；批次跨货主/跨商品/不存在/停用拒绝且零写入；`grade` 空=未分级与值；`package_tonne`/`piece_weight` 字段组合（件数=包数、合计=总重量、按包吨不得带件重）；出库计划行创建/编辑保留未提交字段；HTTP 详情返回；库层 CHECK/FK 兜底；`npm run build`。 |
 
@@ -37,7 +37,13 @@
 
 ### 2.4 为什么不是复合外键
 
-`product_batches` 的身份是 `(owner_code, product_id, batch_no)`，但单据行上只有 `product_code`，没有 `owner_code`/`product_id`（`product_id` 落行属 P3-1）。因此**行上无法表达**指向 `(owner, product)` 的复合外键；本批库层只做 `FK(batch_id)` 兜底「批次存在」，货主+商品一致性由服务端校验，并用 `scripts/sql/verify-line-batch-grade.sql` 第 4 组把「跨货主/跨商品」计数固定为 0。P3-1 给行补 `product_id` 后再升级为复合外键（登记为已知边界，不静默）。
+`product_batches` 的身份是 `(owner_code, product_id, batch_no)`，但单据行上只有 `product_code`，没有 `owner_code`/`product_id`（`product_id` 落行属 P3-1）。因此**行上无法表达**指向 `(owner, product)` 的复合外键；本批库层只做 `FK(batch_id)` 兜底「批次存在」，货主+商品一致性由服务端校验，并用 `scripts/sql/verify-line-batch-grade.sql` 第 4 组把「跨货主/跨商品」计数固定为 0。P3-1 给行补 `product_id` 后再升级为复合外键（登记为已知边界，不静默）。**批次归属的数据库硬化不在本批扩展**（2026-12-02 架构冻结）。
+
+### 2.5 NULL 语义（042 冻结）
+
+- `batch_id`/`grade` 为 NULL = 该维度**未配置/未使用**（未分批/未分级），不是缺失错误，不阻塞保存；不加 `batch_status`/`grade_status` 之类的状态列。
+- 042 不引用尚不存在的「货主维度配置/字段模板/配置版本化」；只有货主把某维度显式配置为**必填**时才禁止 NULL，**目前没有任何必填维度配置**，因此本批不对 NULL 报错。
+- `measure_mode` 仍非 NULL（每行必须有一个计量口径，省略按 `package_tonne`）。
 
 ## 3. 校验口径
 
@@ -54,7 +60,7 @@
 
 - 自由文本 ≤32 字符，trim 后空串=未分级（NULL）；**不建等级主数据、不做白名单**（D10）；
 - **等级与批次相互独立**：不要求先选批次、不要求等级属于批次，按包/吨行也可只记等级；
-- 「建议来源」= 契约常量 `batchGradeSuggestions`（优等品/一等品/合格品/等外/协议品）+ 该货主历史使用值，仅作 Web 下拉候选，服务端不校验来源；
+- 「建议来源」= 契约常量 `batchGradeSuggestions`（优等品/一等品/合格品/等外/协议品），**P3-3a 仅这五个常量候选**；该货主历史使用值候选**后置**（不在本批），服务端不校验来源；
 - 不因等级/质量阻止出库（D10）。
 
 ### 3.3 计量模式与件重（100 克）
