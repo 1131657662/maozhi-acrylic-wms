@@ -1,5 +1,6 @@
 import { AutoComplete, Form, Segmented, Typography } from 'antd';
 import { ProForm } from '@ant-design/pro-components';
+import { useEffect, useRef } from 'react';
 import { LINE_MEASURE_LIMITS, batchGradeSuggestions, type LineMeasureMode } from '@wms/contracts';
 import { LineBatchSelect } from './batch-select';
 import { PieceWeightsField } from './piece-weights-field';
@@ -27,12 +28,24 @@ const measureOptions = [
 
 /**
  * 单据行「批次 / 等级 / 计量模式（入库还含件重明细）」编辑区（P3-3a）。
- * 批次与等级是可选维度、互不依赖；等级候选只是建议，允许自由输入。
+ * 层级 = 商品/型号 → 批号 → 等级：批次可选，等级依附批次（无批号=无等级）；
+ * 未选批次时等级禁用，切换/清空批次时清空等级；等级候选只是建议，允许自由输入。
  */
 export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productCode, withPieceWeights, disabled }: Props) {
   const form = Form.useFormInstance();
   const mode = Form.useWatch<LineMeasureMode | undefined>([...watchPrefix, 'measureMode'], form) ?? 'package_tonne';
+  const batchId = Form.useWatch<string | null | undefined>([...watchPrefix, 'batchId'], form);
   const name = (key: string): Name => [...namePrefix, key];
+  const previousBatch = useRef<string | null | undefined>(batchId);
+  useEffect(() => {
+    if (previousBatch.current === batchId) return;
+    previousBatch.current = batchId;
+    // 等级依附批次：切换/清空批次时清空旧等级，避免把上一批次的等级带到新批次。
+    // setFieldValue 需要绝对路径（ProForm.Item 的相对 name 不会作用于表单实例方法）。
+    form.setFieldValue([...watchPrefix, 'grade'], undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在批次变化时联动
+  }, [batchId]);
+  const gradeEnabled = Boolean(batchId);
   return (
     <div className="receipt-line-measure" role="group" aria-label={copy.section}>
       <ProForm.Item name={name('batchId')} label={copy.batch}>
@@ -46,8 +59,8 @@ export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productC
         <AutoComplete
           options={batchGradeSuggestions.map((value) => ({ value }))}
           allowClear
-          placeholder={copy.gradePlaceholder}
-          disabled={disabled}
+          placeholder={gradeEnabled ? copy.gradePlaceholder : copy.gradeNeedsBatch}
+          disabled={disabled || !gradeEnabled}
         />
       </ProForm.Item>
       <ProForm.Item name={name('measureMode')} label={copy.measureMode} initialValue="package_tonne">

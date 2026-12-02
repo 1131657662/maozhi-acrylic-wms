@@ -1,6 +1,7 @@
 -- 042（P3-3a）单据行批次/等级/计量模式/件重验收 SQL（只读）。
 -- 迁移后执行：除标注「信息项」外全部应为 0；库存/流水计数与合计只做对照，本批不改变库存聚合。
 -- 第 10 组是 B 收口（042 按 B、A 归 P3-3b 前置）的批次归属四类异常：入库/出库分别计数 + 逐行清单。
+-- 等级依附批次（无批号=无等级）：§2 校验 CHECK、§4 校验「有等级但无批次」为 0。
 
 -- 1 结构：入库行 5 列、出库行 4 列（出库不存件重明细，实发件重来自发货桶层 P3-3b/P4）
 SELECT table_name,column_name,column_type,is_nullable,column_default FROM information_schema.columns
@@ -8,25 +9,27 @@ WHERE table_schema=DATABASE() AND table_name IN ('inbound_lines','outbound_lines
   AND column_name IN ('batch_id','batch_no_snapshot','grade','measure_mode','piece_weights_json')
 ORDER BY table_name,ordinal_position;
 
--- 2 约束与索引（FK 只保证批次存在；货主+商品一致性由服务端校验，见第 4 组）
+-- 2 约束与索引（FK 只保证批次存在；货主+商品一致性由服务端校验，见第 4/10 组）
 SELECT constraint_name,constraint_type FROM information_schema.table_constraints
 WHERE table_schema=DATABASE() AND table_name IN ('inbound_lines','outbound_lines')
   AND constraint_name IN ('inbound_line_batch_fk','outbound_line_batch_fk',
-    'inbound_line_measure_mode_chk','outbound_line_measure_mode_chk')
+    'inbound_line_measure_mode_chk','outbound_line_measure_mode_chk',
+    'inbound_line_grade_batch_chk','outbound_line_grade_batch_chk')
 ORDER BY constraint_name;
 SELECT table_name,index_name,column_name FROM information_schema.statistics
 WHERE table_schema=DATABASE() AND index_name IN ('inbound_line_batch','outbound_line_batch')
 ORDER BY table_name;
 
 -- 3 存量回填：measure_mode 非空且值域合法（期望 0 行不合法；回填值 = package_tonne）；
---   批次/等级是可选维度，存量允许为空，也允许「有批次但按包/吨」。
+--   批次可选、等级依附批次，存量两者都为空；也允许「有批次但按包/吨」。
 SELECT
   (SELECT COUNT(*) FROM inbound_lines WHERE measure_mode IS NULL) AS inbound_mode_null,
   (SELECT COUNT(*) FROM outbound_lines WHERE measure_mode IS NULL) AS outbound_mode_null,
   (SELECT COUNT(*) FROM inbound_lines WHERE measure_mode NOT IN ('package_tonne','piece_weight')) AS inbound_mode_invalid,
   (SELECT COUNT(*) FROM outbound_lines WHERE measure_mode NOT IN ('package_tonne','piece_weight')) AS outbound_mode_invalid;
 
--- 4 批次归属（期望全 0）：批次必须存在、属于单据货主、属于该行商品；等级不得是空串或超长
+-- 4 批次归属与等级依附（期望全 0）：批次必须存在、属于单据货主、属于该行商品；
+--   等级不得是空串；有等级必须有批次（无批号=无等级，库层 CHECK 兜底）。
 SELECT
   (SELECT COUNT(*) FROM inbound_lines l LEFT JOIN product_batches b ON b.id=l.batch_id
     WHERE l.batch_id IS NOT NULL AND b.id IS NULL) AS inbound_batch_orphan,
@@ -42,6 +45,8 @@ SELECT
     WHERE b.product_id<>p.id) AS outbound_batch_product_mismatch,
   (SELECT COUNT(*) FROM inbound_lines WHERE grade='') AS inbound_grade_empty,
   (SELECT COUNT(*) FROM outbound_lines WHERE grade='') AS outbound_grade_empty,
+  (SELECT COUNT(*) FROM inbound_lines WHERE grade IS NOT NULL AND batch_id IS NULL) AS inbound_grade_without_batch,
+  (SELECT COUNT(*) FROM outbound_lines WHERE grade IS NOT NULL AND batch_id IS NULL) AS outbound_grade_without_batch,
   (SELECT COUNT(*) FROM inbound_lines WHERE batch_id IS NOT NULL AND batch_no_snapshot IS NULL) AS inbound_batch_no_snapshot_missing,
   (SELECT COUNT(*) FROM outbound_lines WHERE batch_id IS NOT NULL AND batch_no_snapshot IS NULL) AS outbound_batch_no_snapshot_missing;
 

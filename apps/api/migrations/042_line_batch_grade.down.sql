@@ -3,6 +3,7 @@
 ALTER TABLE inbound_lines
   DROP FOREIGN KEY inbound_line_batch_fk,
   DROP INDEX inbound_line_batch,
+  DROP CHECK inbound_line_grade_batch_chk,
   DROP CHECK inbound_line_measure_mode_chk,
   DROP COLUMN piece_weights_json,
   DROP COLUMN measure_mode,
@@ -13,6 +14,7 @@ ALTER TABLE inbound_lines
 ALTER TABLE outbound_lines
   DROP FOREIGN KEY outbound_line_batch_fk,
   DROP INDEX outbound_line_batch,
+  DROP CHECK outbound_line_grade_batch_chk,
   DROP CHECK outbound_line_measure_mode_chk,
   DROP COLUMN measure_mode,
   DROP COLUMN grade,

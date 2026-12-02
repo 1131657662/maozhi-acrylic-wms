@@ -72,6 +72,7 @@ test('入库按件重：批次按货主+商品过滤、等级建议/手选、件
   const product = await createProduct(page, `行批次-${suffix}`);
   const otherProduct = await createProduct(page, `行批次他品-${suffix}`);
   const batch = await createBatch(page, product.id, `B-${suffix}`);
+  const secondBatch = await createBatch(page, product.id, `B2-${suffix}`);
   const otherBatch = await createBatch(page, otherProduct.id, `O-${suffix}`);
 
   await page.goto('/inbound/new');
@@ -82,17 +83,35 @@ test('入库按件重：批次按货主+商品过滤、等级建议/手选、件
 
   // 批次候选只来自本行商品（同货主另一商品的批次不出现），货主+商品未就绪前不可选。
   const batchSelect = group.getByLabel('批次', { exact: true });
+  const grade = group.getByLabel('等级', { exact: true });
+  // 等级依附批次：未选批次时等级禁用，选择批次后才可填。
+  await expect(grade).toBeDisabled();
   await expect(batchSelect).toBeEnabled();
   await batchSelect.click();
   const popup = page.locator('.ant-select-dropdown:visible');
   await expect(popup.locator('.ant-select-item-option').filter({ hasText: batch.batchNo })).toHaveCount(1);
   await expect(popup.getByText(otherBatch.batchNo, { exact: false })).toHaveCount(0);
   await popup.locator('.ant-select-item-option').filter({ hasText: batch.batchNo }).click();
+  await expect(grade).toBeEnabled();
 
-  // 等级候选只是建议（常量），可自由输入；与批次相互独立。
-  const grade = group.getByLabel('等级', { exact: true });
+  // 等级候选只是建议（常量），可自由输入；切换批次会清空旧等级。
   await grade.fill('优');
   await popup.locator('.ant-select-item-option').filter({ hasText: '优等品' }).click();
+  await expect(grade).toHaveValue('优等品');
+  await batchSelect.click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: secondBatch.batchNo })
+    .click();
+  await expect(grade).toHaveValue('');
+  await expect(grade).toBeEnabled();
+  await batchSelect.click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: batch.batchNo })
+    .click();
+  await grade.fill('优');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '优等品' }).click();
   await expect(grade).toHaveValue('优等品');
 
   // 计量模式切到按件重：件数与总重量自动统计。
@@ -173,6 +192,8 @@ test('新建出库计划：行批次/等级/按件重随建单提交', async ({ 
 
   const group = page.locator('.receipt-line-group').first();
   const batchSelect = group.getByLabel('批次', { exact: true });
+  // 等级依附批次：未选批次时等级禁用。
+  await expect(group.getByLabel('等级', { exact: true })).toBeDisabled();
   await expect(batchSelect).toBeEnabled();
   await batchSelect.click();
   await page

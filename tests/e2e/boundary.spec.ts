@@ -64,7 +64,15 @@ test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page })
       memo: '离线期间仅改表头',
       billType: plan.billType,
       containerNo: plan.containerNo,
-      lines: plan.lines.map(({ id, contractNo, memo }) => ({ id, contractNo, memo })),
+      // P3-3a：id 格式行现在也携带批次/等级/计量模式（Web 表单回传），期望值同步为实际契约。
+      lines: plan.lines.map(({ id, contractNo, memo, batchId, grade, measureMode }) => ({
+        id,
+        contractNo,
+        memo,
+        batchId,
+        grade,
+        measureMode,
+      })),
     });
     await expect(
       page.getByRole('region', { name: '关键信息' }).getByText('B4A-Web改后车号', { exact: true }),

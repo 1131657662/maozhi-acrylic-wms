@@ -271,11 +271,13 @@ test('按件重口径：缺件重/件数不符/合计不符/按包吨带件重�
   }
 });
 
-test('批次/等级是可选维度：按件重允许未分批，等级不依赖批次', async () => {
+test('等级依附批次：无批号不能填等级；批号可无等级；件重允许无批次', async () => {
   const { db, dispose } = await fixture();
   try {
-    // 批号与等级都不是必填维度：无批号时按件重仍可入库（未分批），等级可独立记录。
-    const receipt = await createInbound(
+    const batch = await batchFor(db, { batchNo: 'B-3A-GRADE-1' });
+    const receiptsBefore = Number((await db.get('SELECT COUNT(*) AS n FROM inbound_receipts'))?.n);
+    // 无批号 + 无等级：允许（含按件重；件重不依赖批次）。
+    const plain = await createInbound(
       db,
       inbound(
         [
@@ -284,48 +286,132 @@ test('批次/等级是可选维度：按件重允许未分批，等级不依赖�
             packages: 2,
             weightGrams: 611500,
             measureMode: 'piece_weight',
-            grade: '协议品',
             pieceWeightsGrams: [305500, 306000],
           },
         ],
-        'IN-3A-OPTIONAL',
+        'IN-3A-NO-BATCH',
       ),
       randomUUID(),
       actor,
     );
-    const line = receipt.lines[0]!;
-    assert.equal(line.measureMode, 'piece_weight');
-    assert.equal(line.batchId, null);
-    assert.equal(line.batchNo, null);
-    assert.equal(line.grade, '协议品');
+    assert.equal(plain.lines[0]!.batchId, null);
+    assert.equal(plain.lines[0]!.grade, null);
     // 具体件重逐项保留（305.5kg、306.0kg），不做区间/档位。
-    assert.deepEqual(line.pieceWeightsGrams, [305500, 306000]);
-    // 出库计划行同样允许无批次，等级不依赖批次。
+    assert.deepEqual(plain.lines[0]!.pieceWeightsGrams, [305500, 306000]);
+    assert.equal((await confirmInbound(db, plain.id, randomUUID(), actor)).postingState, 'confirmed');
+    // 无批号 + 有等级：两种计量模式都 422，零写入。
+    const invalidLines = [
+      { productCode: 'ACR-032', packages: 1, weightGrams: 300000, grade: '协议品' },
+      {
+        productCode: 'ACR-032',
+        packages: 2,
+        weightGrams: 611500,
+        measureMode: 'piece_weight' as const,
+        grade: '协议品',
+        pieceWeightsGrams: [305500, 306000],
+      },
+    ];
+    for (const [index, line] of invalidLines.entries())
+      await assert.rejects(
+        createInbound(db, inbound([line], `IN-3A-GRADE-NO-BATCH-${index}`), randomUUID(), actor),
+        { code: 'LINE_GRADE_REQUIRES_BATCH' },
+      );
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM inbound_receipts'))?.n), receiptsBefore + 1);
+    // 有批号 + 无等级：允许；有批号 + 有等级：允许。
+    const batchOnly = await createInbound(
+      db,
+      inbound([{ productCode: 'ACR-032', packages: 1, weightGrams: 300000, batchId: batch.id }], 'IN-3A-BATCH-ONLY'),
+      randomUUID(),
+      actor,
+    );
+    assert.equal(batchOnly.lines[0]!.grade, null);
+    const withGrade = await createInbound(
+      db,
+      inbound(
+        [{ productCode: 'ACR-032', packages: 1, weightGrams: 300000, batchId: batch.id, grade: '优等品' }],
+        'IN-3A-BATCH-GRADE',
+      ),
+      randomUUID(),
+      actor,
+    );
+    assert.equal(withGrade.lines[0]!.grade, '优等品');
+    // 出库计划：无批号 + 等级 422；有批号 + 无等级允许。
+    await assert.rejects(
+      createOutboundPlan(
+        db,
+        {
+          orderNo: 'OUT-3A-GRADE-BAD',
+          customerCode: 'DEMO-CUST-1',
+          ownerCode: 'DEMO-SUPPLIER',
+          warehouseCode: 'DEMO-WH',
+          vehicleNo: '测试车辆 3A4',
+          lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000, grade: '协议品' }],
+        },
+        randomUUID(),
+        actor,
+      ),
+      { code: 'LINE_GRADE_REQUIRES_BATCH' },
+    );
     const plan = await createOutboundPlan(
       db,
       {
-        orderNo: 'OUT-3A-OPTIONAL',
+        orderNo: 'OUT-3A-GRADE-OK',
         customerCode: 'DEMO-CUST-1',
         ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: 'DEMO-WH',
-        vehicleNo: '测试车辆 3A2',
+        vehicleNo: '测试车辆 3A5',
+        lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000, batchId: batch.id }],
+      },
+      randomUUID(),
+      actor,
+    );
+    assert.equal(plan.lines[0]!.grade, null);
+    // 编辑：清空批次但保留旧等级 → 422 且零写入；同时清空批次与等级 → 允许。
+    const graded = await createOutboundPlan(
+      db,
+      {
+        orderNo: 'OUT-3A-GRADE-EDIT',
+        customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        vehicleNo: '测试车辆 3A6',
         lines: [
-          {
-            productCode: 'ACR-032',
-            plannedPackages: 2,
-            plannedWeightGrams: 611500,
-            measureMode: 'piece_weight',
-            grade: '协议品',
-          },
+          { productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000, batchId: batch.id, grade: '合格品' },
         ],
       },
       randomUUID(),
       actor,
     );
-    assert.equal(plan.lines[0]!.batchId, null);
-    assert.equal(plan.lines[0]!.grade, '协议品');
-    // 未分批的件重行确认仍只写聚合层（件重桶层 P3-3b 才做）。
-    assert.equal((await confirmInbound(db, receipt.id, randomUUID(), actor)).postingState, 'confirmed');
+    const lineSelect = 'SELECT id,batch_id,grade,measure_mode FROM outbound_lines WHERE order_id=? ORDER BY id';
+    const before = await db.all(lineSelect, [graded.id]);
+    await assert.rejects(
+      editOutboundPlan(
+        db,
+        graded.id,
+        {
+          revision: graded.revision,
+          digest: graded.digest,
+          plan: { vehicleNo: graded.vehicleNo, lines: [{ id: graded.lines[0]!.id, batchId: null }] },
+        },
+        randomUUID(),
+        actor,
+      ),
+      { code: 'LINE_GRADE_REQUIRES_BATCH' },
+    );
+    assert.deepEqual(await db.all(lineSelect, [graded.id]), before);
+    const cleared = await editOutboundPlan(
+      db,
+      graded.id,
+      {
+        revision: graded.revision,
+        digest: graded.digest,
+        plan: { vehicleNo: graded.vehicleNo, lines: [{ id: graded.lines[0]!.id, batchId: null, grade: null }] },
+      },
+      randomUUID(),
+      actor,
+    );
+    assert.equal(cleared.lines[0]!.batchId, null);
+    assert.equal(cleared.lines[0]!.grade, null);
   } finally {
     await dispose();
   }
@@ -455,7 +541,24 @@ test('出库计划行接受批次/等级/计量模式；编辑保留未提交字
       },
       { measureMode: 'package_tonne', batchId: second.id, batchNo: 'B-3A-OUT-2', grade: '等外' },
     );
-    // 按件重允许未分批（批次是可选维度），等级保持独立。
+    // 等级依附批次：清空批次但保留旧等级 → 422 且零写入；同时清空批次与等级才允许。
+    await assert.rejects(
+      editOutboundPlan(
+        db,
+        created.id,
+        {
+          revision: changed.revision,
+          digest: changed.digest,
+          plan: {
+            vehicleNo: plan.vehicleNo,
+            lines: [{ id: created.lines[0]!.id, measureMode: 'piece_weight', batchId: null }],
+          },
+        },
+        randomUUID(),
+        actor,
+      ),
+      { code: 'LINE_GRADE_REQUIRES_BATCH' },
+    );
     const optional = await editOutboundPlan(
       db,
       created.id,
@@ -464,7 +567,7 @@ test('出库计划行接受批次/等级/计量模式；编辑保留未提交字
         digest: changed.digest,
         plan: {
           vehicleNo: plan.vehicleNo,
-          lines: [{ id: created.lines[0]!.id, measureMode: 'piece_weight', batchId: null }],
+          lines: [{ id: created.lines[0]!.id, measureMode: 'piece_weight', batchId: null, grade: null }],
         },
       },
       randomUUID(),
@@ -477,7 +580,7 @@ test('出库计划行接受批次/等级/计量模式；编辑保留未提交字
         batchNo: optional.lines[0]!.batchNo,
         grade: optional.lines[0]!.grade,
       },
-      { measureMode: 'piece_weight', batchId: null, batchNo: null, grade: '等外' },
+      { measureMode: 'piece_weight', batchId: null, batchNo: null, grade: null },
     );
     // 跨货主批次不得选入。
     await assert.rejects(

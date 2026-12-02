@@ -3,7 +3,8 @@ import { z } from 'zod';
 /**
  * P3-3a 单据行批次/等级/计量模式口径（`MULTI_OWNER_SPEC` §5.1/§5.2/§9.3/§10.2）。
  * 计量模式按行选择：`package_tonne`=按包/吨，`piece_weight`=按件重（逐件录单件重量、件数自动统计）。
- * 等级是批次属性但落在单据行，空=未分级；不做等级主数据、不做白名单校验（D10）。
+ * 层级 = 商品/型号 → 批号 → 等级：批次可选（空=未分批），**等级依附批次**——有等级必须有批次，
+ * 无批号则等级必须为空；不做等级主数据、不做白名单校验（D10）。件重允许无批次。
  * 件重统一 100 克精度：接口用整数克，元素必须是 100 的整数倍（与 `weightGrams` 同一口径）。
  */
 export const LINE_MEASURE_LIMITS = {
@@ -18,7 +19,7 @@ export const LINE_MEASURE_LIMITS = {
 export const lineMeasureModeSchema = z.enum(['package_tonne', 'piece_weight']);
 export type LineMeasureMode = z.infer<typeof lineMeasureModeSchema>;
 
-/** 等级：≤32 字符，空=未分级；候选只是建议（优等品/一等品/合格品/等外/协议品 + 历史值），可自由输入。 */
+/** 等级：≤32 字符，空=未分级；有等级必须有批次（无批号=无等级）；候选只是建议，可自由输入。 */
 export const lineGradeSchema = z.string().trim().max(LINE_MEASURE_LIMITS.gradeMaxLength);
 export const lineBatchIdSchema = z.uuid();
 export const pieceWeightGramsSchema = z
@@ -43,6 +44,7 @@ export const lineMeasureCopy = {
   pieceWeightsRequired: '按件重行必须填写件重明细',
   piecesMismatch: '件重明细件数与包数不一致',
   weightMismatch: '件重合计与总重量不一致',
+  gradeRequiresBatch: '选择等级前必须先选择批次',
 } as const;
 
 export interface LineMeasureInput {
@@ -56,16 +58,17 @@ export interface LineMeasureInput {
 
 /**
  * 计量模式字段组合校验（服务端与 Web 共用口径）：
+ * - 等级依附批次：有等级必须有批次（无批号=无等级）；
  * - 按包/吨：不得带件重明细；
  * - 按件重：入库行必须带件重明细，且件数=包数、合计=总重量（出库计划行不存件重明细）；
- * - 批次与等级都是**可选维度**、互不依赖：空=未分批/未分级，不阻塞保存；
- * - 空串等级归一为「未分级」，不做白名单。
+ * - 批次可空（未分批），件重允许无批次；空串等级归一为「未分级」，不做白名单。
  */
 export function lineMeasureIssues(
   line: LineMeasureInput,
   options: { expectPieceWeights?: boolean } = {},
 ): string[] {
   const issues: string[] = [];
+  if (lineGradeRequiresBatch(line)) issues.push(lineMeasureCopy.gradeRequiresBatch);
   const measureMode = line.measureMode ?? 'package_tonne';
   const pieces = line.pieceWeightsGrams;
   if (measureMode === 'piece_weight') {
@@ -79,6 +82,11 @@ export function lineMeasureIssues(
     }
   } else if (pieces?.length) issues.push(lineMeasureCopy.pieceWeightsForbidden);
   return issues;
+}
+
+/** 等级依附批次：非空等级必须同时有 batchId（无批号=无等级）。 */
+export function lineGradeRequiresBatch(line: Pick<LineMeasureInput, 'batchId' | 'grade'>): boolean {
+  return Boolean(normalizeLineGrade(line.grade)) && !line.batchId;
 }
 
 /** 等级归一：trim 后空串 → null（未分级）；不做白名单、不改历史值。 */

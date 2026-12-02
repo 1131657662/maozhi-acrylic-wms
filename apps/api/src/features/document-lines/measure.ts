@@ -1,6 +1,8 @@
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import {
+  lineGradeRequiresBatch,
+  lineMeasureCopy,
   lineMeasureIssues,
   normalizeLineGrade,
   type LineMeasureInput,
@@ -9,11 +11,12 @@ import {
 
 /**
  * P3-3a 单据行批次/等级/计量模式解析与校验。
- * - 批次与等级都是**可选维度**：`batch_id` 空=未分批、`grade` 空=未分级，互不依赖、不阻塞保存。
+ * - 层级 = 商品/型号 → 批号 → 等级：批次可空（未分批），但**等级依附批次**——
+ *   有等级必须有 batchId，否则 422 `LINE_GRADE_REQUIRES_BATCH`；无批号=无等级。
  * - 有批次时必须属于「单据货主 + 该行商品」；停用批次不能用于新单据（历史单据仍可读）。
  * - 批次身份自 035 起 = 货主 + 商品 + 批号，行上只有 batch_id，货主/商品一致性在此按行校验
- *   （库层 FK 只保证批次存在；行补 product_id 后由 P3-1 升级为复合外键）。
- * - 批号写入行快照，批次主数据改批号不回写历史单据。
+ *   （库层 FK 只保证批次存在；行补 product_id 后由 A/P3-3b 升级为复合外键）。
+ * - 批号写入行快照，批次主数据改批号不回写历史单据。件重允许无批次。
  */
 export interface ResolvedLineMeasure {
   measureMode: LineMeasureMode;
@@ -27,8 +30,10 @@ function measureError(issues: string[]): AppError {
   return new AppError('LINE_MEASURE_INVALID', issues[0] ?? '计量模式或件重明细不正确', 422, { issues });
 }
 
-/** 只做字段组合与值域校验（不查库）：按包/吨不得带件重明细；按件重入库件数=包数、合计=总重量；批次不强制。 */
+/** 只做字段组合与值域校验（不查库）：等级依附批次优先报 422；按包/吨不得带件重明细；按件重入库件数=包数、合计=总重量；批次不强制。 */
 export function assertLineMeasureFields(line: LineMeasureInput, expectPieceWeights: boolean): void {
+  if (lineGradeRequiresBatch(line))
+    throw new AppError('LINE_GRADE_REQUIRES_BATCH', lineMeasureCopy.gradeRequiresBatch, 422);
   const issues = lineMeasureIssues(line, { expectPieceWeights });
   if (issues.length) throw measureError(issues);
 }

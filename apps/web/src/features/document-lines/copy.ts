@@ -1,6 +1,7 @@
 /**
  * P3-3a 单据行批次/等级/计量模式的前端文案。
- * 批次与等级都是可选维度：空=未分批/未分级，界面只显示业务中文，不展示批次 UUID。
+ * 层级 = 商品/型号 → 批号 → 等级：批次可选（空=未分批），等级依附批次（无批号=无等级）；
+ * 界面只显示业务中文，不展示批次 UUID。
  */
 export const lineMeasureCopy = {
   section: '批次与计量',
@@ -14,6 +15,7 @@ export const lineMeasureCopy = {
   ungraded: '未分级',
   batchPlaceholder: '未分批（选填）',
   gradePlaceholder: '未分级（选填）',
+  gradeNeedsBatch: '请先选择批次',
   gradeTooLong: '等级最多 32 个字符',
   batchNeedsParties: '请先选择货主与商品',
   batchEmpty: '该货主该商品下暂无批次',

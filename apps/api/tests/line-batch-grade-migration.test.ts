@@ -74,9 +74,15 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
     const checks = await context.db.all(
       `SELECT constraint_name AS name FROM information_schema.table_constraints
       WHERE table_schema=DATABASE() AND constraint_type='CHECK'
-        AND constraint_name IN ('inbound_line_measure_mode_chk','outbound_line_measure_mode_chk') ORDER BY name`,
+        AND constraint_name IN ('inbound_line_measure_mode_chk','outbound_line_measure_mode_chk',
+          'inbound_line_grade_batch_chk','outbound_line_grade_batch_chk') ORDER BY name`,
     );
-    assert.deepEqual(checks.map((row) => row.name), ['inbound_line_measure_mode_chk', 'outbound_line_measure_mode_chk']);
+    assert.deepEqual(checks.map((row) => row.name), [
+      'inbound_line_grade_batch_chk',
+      'inbound_line_measure_mode_chk',
+      'outbound_line_grade_batch_chk',
+      'outbound_line_measure_mode_chk',
+    ]);
     const indexes = await context.db.all(
       `SELECT DISTINCT index_name AS name FROM information_schema.statistics
       WHERE table_schema=DATABASE() AND index_name IN ('inbound_line_batch','outbound_line_batch') ORDER BY name`,
@@ -198,6 +204,25 @@ test('042 非法计量模式与悬空批次被库层拒绝', async () => {
         [randomUUID()],
       ),
       /foreign key/i,
+    );
+    // 等级依附批次：库层 CHECK 拒绝「有等级但无批次」（入库/出库两表）。
+    await assert.rejects(
+      context.db.run(
+        `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,grade)
+        VALUES('CONSTRAINT-L4','CONSTRAINT-DOC','ACR-032',1,'0.1000','合格品')`,
+      ),
+      /check constraint/i,
+    );
+    await context.db.run(
+      `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,warehouse_code,vehicle_no,created_at)
+      VALUES('CONSTRAINT-OUT','CONSTRAINT-OUT','合成客户 1','DEMO-CUST-1','DEMO-SUPPLIER','DEMO-WH','约束车辆',UTC_TIMESTAMP(3))`,
+    );
+    await assert.rejects(
+      context.db.run(
+        `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,grade)
+        VALUES('CONSTRAINT-L5','CONSTRAINT-OUT','ACR-032','腈纶原料 · 合成样本',1,'0.1000','合格品')`,
+      ),
+      /check constraint/i,
     );
     // 合法批次引用可写入，且批号快照是普通文本（批次改批号不回写单据）。
     await context.db.run(
