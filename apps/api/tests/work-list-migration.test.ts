@@ -27,6 +27,7 @@ test('P4-1 043 up/down：作业清单三表按依赖顺序建立与回退，可�
       ORDER BY column_name`,
     );
     assert.equal(columns.length, 5);
+    await migrateDown(db); // 046 桶更正证据表
     await migrateDown(db); // 045 桶层/切换运行
     await migrateDown(db); // 044 行身份/桶基础表
     await migrateDown(db); // 043 作业清单
