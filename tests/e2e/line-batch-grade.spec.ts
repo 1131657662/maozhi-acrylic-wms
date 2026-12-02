@@ -166,7 +166,26 @@ test('入库按件重：批次按货主+商品过滤、等级建议/手选、件
   await expect(page).toHaveURL(/\/inbound\/new\?from=/);
   const copied = page.locator('.receipt-line-group').first();
   await expect(copied.locator('.line-batch-select')).toContainText(batch.batchNo);
+  await expect(copied.getByLabel('等级', { exact: true })).toHaveValue('优等品');
   await expect(copied.getByText('3 件 · 合计 0.9170 吨', { exact: false })).toBeVisible();
+  // 复制行同样保留批次/等级：复制第 1 行后第二行等级仍有值。
+  await copied.getByRole('button', { name: '复制第 1 行' }).click();
+  await expect(page.locator('.receipt-line-group')).toHaveCount(2);
+  const copiedSecond = page.locator('.receipt-line-group').nth(1);
+  await expect(copiedSecond.locator('.line-batch-select')).toContainText(batch.batchNo);
+  await expect(copiedSecond.getByLabel('等级', { exact: true })).toHaveValue('优等品');
+  // 模板复制后提交：payload 保留原等级（两行均非空），不被 hydrate 误清空。
+  const copiedSaved = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/inbound',
+  );
+  await page.getByRole('button', { name: '创建待确认入库单' }).click();
+  const copiedResponse = await copiedSaved;
+  expect(copiedResponse.ok()).toBe(true);
+  const copiedBody = copiedResponse.request().postDataJSON();
+  expect(copiedBody.lines).toHaveLength(2);
+  for (const line of copiedBody.lines) {
+    expect(line).toEqual(expect.objectContaining({ batchId: batch.id, grade: '优等品', measureMode: 'piece_weight' }));
+  }
   await expectNoPageOverflow(page);
   console.log(
     'P3_3A_INBOUND_UI',
@@ -227,16 +246,19 @@ test('新建出库计划：行批次/等级/按件重随建单提交', async ({ 
 });
 
 test('出库计划行编辑：切换批次/等级/计量模式后保存并在详情显示', async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `出库行批次-${suffix}`);
   const batch = await createBatch(page, product.id, `C-${suffix}`);
+  const secondBatch = await createBatch(page, product.id, `C2-${suffix}`);
   const order = await createPlan(page, product.id);
 
   await page.goto(`/outbound/${order.id}/edit`);
   const group = page.locator('.receipt-line-group').first();
   const batchSelect = group.getByLabel('批次', { exact: true });
+  // 新建计划初始无批次：等级禁用；选择批次后才可填。
+  await expect(group.getByLabel('等级', { exact: true })).toBeDisabled();
   await expect(batchSelect).toBeEnabled();
   await batchSelect.click();
   await page
@@ -266,5 +288,38 @@ test('出库计划行编辑：切换批次/等级/计量模式后保存并在详
   await expect(page).toHaveURL(`/outbound/${order.id}`);
   await expect(page.getByText(`批次 ${batch.batchNo} · 等级 合格品 · 按件重`, { exact: true }).first()).toBeVisible();
   await expectNoPageOverflow(page);
-  console.log('P3_3A_OUTBOUND_UI', JSON.stringify({ batchNo: batch.batchNo, grade: '合格品', widths: [1440, 1280] }));
+
+  // 既有等级行：编辑页 hydrate 回显 batch+grade；切换批次 → 等级清空 → 保存必须写入 grade=null。
+  await page.goto(`/outbound/${order.id}/edit`);
+  const switchedGroup = page.locator('.receipt-line-group').first();
+  const switchedBatch = switchedGroup.getByLabel('批次', { exact: true });
+  const switchedGrade = switchedGroup.getByLabel('等级', { exact: true });
+  await expect(switchedGroup.locator('.line-batch-select')).toContainText(batch.batchNo);
+  await expect(switchedGrade).toHaveValue('合格品');
+  await switchedBatch.click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: secondBatch.batchNo })
+    .click();
+  await expect(switchedGrade).toHaveValue('');
+  const switchedSaved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' && new URL(response.url()).pathname === `/api/v1/outbound/${order.id}`,
+  );
+  await page.getByRole('button', { name: '保存修改' }).click();
+  const switchedResponse = await switchedSaved;
+  expect(switchedResponse.ok()).toBe(true);
+  const switchedLine = switchedResponse.request().postDataJSON().plan.lines[0];
+  expect(switchedLine).toEqual(
+    expect.objectContaining({ id: order.lines[0]!.id, batchId: secondBatch.id, grade: null }),
+  );
+  expect('grade' in switchedLine).toBe(true);
+  await expect(page).toHaveURL(`/outbound/${order.id}`);
+  await expect(page.getByText(`批次 ${secondBatch.batchNo} · 按件重`, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(`等级 合格品`, { exact: true })).toHaveCount(0);
+  await expectNoPageOverflow(page);
+  console.log(
+    'P3_3A_OUTBOUND_UI',
+    JSON.stringify({ batchNo: batch.batchNo, grade: '合格品', switchedGrade: null, widths: [1440, 1280] }),
+  );
 });

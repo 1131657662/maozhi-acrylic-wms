@@ -134,8 +134,10 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                       ? {}
                       : {
                           measureMode: extra?.measureMode ?? line.measureMode,
-                          batchId: extra?.batchId === undefined ? line.batchId : extra.batchId,
-                          grade: extra?.grade === undefined ? line.grade : extra.grade,
+                          // 区分「未提交（无该行）→保持原值」与「已清空→写入 null」：
+                          // 行已提交时 undefined 表示用户清空，不能用 ?? 回退旧批次/等级。
+                          batchId: extra === undefined ? line.batchId : (extra.batchId ?? null),
+                          grade: extra === undefined ? line.grade : (extra.grade ?? null),
                         }),
                     customFields: customFieldPayload(extra?.customFields),
                   };

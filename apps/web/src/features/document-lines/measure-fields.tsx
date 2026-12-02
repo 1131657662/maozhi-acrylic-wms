@@ -38,11 +38,14 @@ export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productC
   const name = (key: string): Name => [...namePrefix, key];
   const previousBatch = useRef<string | null | undefined>(batchId);
   useEffect(() => {
-    if (previousBatch.current === batchId) return;
+    const previous = previousBatch.current;
+    if (previous === batchId) return;
     previousBatch.current = batchId;
-    // 等级依附批次：切换/清空批次时清空旧等级，避免把上一批次的等级带到新批次。
-    // setFieldValue 需要绝对路径（ProForm.Item 的相对 name 不会作用于表单实例方法）。
-    form.setFieldValue([...watchPrefix, 'grade'], undefined);
+    // 首次从「无批次」到「有批次」是 hydrate（模板复制/编辑回填或用户首次选批）：
+    // 用户首次选批时等级尚不可编辑，无需清空；模板/编辑回填必须保留原等级，不能当作用户切换。
+    // 之后真正的切换/清空批次才把等级显式置 null（区分「未提交 undefined=保持原值」与「已清空 null」）。
+    if (previous === undefined && batchId != null) return;
+    form.setFieldValue([...watchPrefix, 'grade'], null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在批次变化时联动
   }, [batchId]);
   const gradeEnabled = Boolean(batchId);
