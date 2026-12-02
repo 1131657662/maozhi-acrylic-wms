@@ -11,6 +11,7 @@ import { assertStocktakeOwnerUnique, resolvedOwnerSql } from './owner-guard.ts';
 import { assertWarehouseOpen, journalWatermark } from './window.ts';
 import { getStocktake } from './read-model.ts';
 import { isBlindHidden, publicHeader } from './visibility.ts';
+import { stockBucketsReady } from '../../db/schema-support.ts';
 
 async function capture(db: Database, id: string, input: CreateStocktake) {
   const codes = input.productCodes;
@@ -87,17 +88,19 @@ export async function createStocktake(db: Database, input: CreateStocktake, key:
     await activeMaster(tx, 'warehouses', payload.warehouseCode);
     await assertWarehouseOpen(tx, payload.warehouseCode);
     // P3-3b1：含实桶的盘点归 P3-3b2；桶件数不在 stock 快照里，先拒绝，避免盘点回写只覆盖聚合层。
-    const bucketFilter = payload.productCodes
-      ? `AND p.code IN (${payload.productCodes.map(() => '?').join(',')})`
-      : '';
-    if (
-      await tx.get(
-        `SELECT 1 AS hit FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
-        WHERE b.warehouse_code=? AND b.is_shadow=0 AND b.pieces>0 ${bucketFilter} LIMIT 1`,
-        [payload.warehouseCode, ...(payload.productCodes ?? [])],
+    if (await stockBucketsReady(tx)) {
+      const bucketFilter = payload.productCodes
+        ? `AND p.code IN (${payload.productCodes.map(() => '?').join(',')})`
+        : '';
+      if (
+        await tx.get(
+          `SELECT 1 AS hit FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
+          WHERE b.warehouse_code=? AND b.is_shadow=0 AND b.pieces>0 ${bucketFilter} LIMIT 1`,
+          [payload.warehouseCode, ...(payload.productCodes ?? [])],
+        )
       )
-    )
-      throw new AppError('STOCKTAKE_BUCKET_LAYER_UNSUPPORTED', '含件重桶的盘点归 P3-3b2，当前版本不允许', 422);
+        throw new AppError('STOCKTAKE_BUCKET_LAYER_UNSUPPORTED', '含件重桶的盘点归 P3-3b2，当前版本不允许', 422);
+    }
     // G1 must run before the snapshot is frozen: an ambiguous cell cannot be counted by one owner.
     await assertStocktakeOwnerUnique(tx, payload.warehouseCode, payload.productCodes);
     const id = await insertHeader(tx, payload, actor);

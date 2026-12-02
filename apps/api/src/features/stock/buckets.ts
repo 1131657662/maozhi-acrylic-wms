@@ -1,5 +1,6 @@
 import {
   SNAPSHOT_MISSING_TEXT,
+  reportSelections,
   stockBucketListSchema,
   type StockBucketList,
   type StockBucketQuery,
@@ -14,7 +15,7 @@ const from = `FROM stock_buckets b
   LEFT JOIN master_warehouses w ON w.code=b.warehouse_code
   LEFT JOIN master_owners o ON o.code=b.owner_code
   LEFT JOIN product_batches pb ON pb.id=b.batch_id
-  WHERE b.is_shadow=0`;
+  WHERE b.is_shadow=0 AND p.inventory_eligible=1`;
 const fields = `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
   b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   p.code AS productCode,p.name AS productName,p.model AS productModel,b.batch_id AS batchId,pb.batch_no AS batchNo,
@@ -36,6 +37,15 @@ export function bucketPredicate(query: StockBucketQuery, owners: OwnerScope): Pr
   const parts: Predicate = { sql: '', values: [] };
   textFilter(parts, ['p.code', 'p.name'], query.product ?? '');
   textFilter(parts, ['b.warehouse_code', 'w.name'], query.warehouse ?? '');
+  if (query.productCode) {
+    parts.sql += ' AND p.code=?';
+    parts.values.push(query.productCode);
+  }
+  const warehouses = reportSelections(query.warehouseCodes);
+  if (warehouses.length) {
+    parts.sql += ` AND b.warehouse_code IN (${warehouses.map(() => '?').join(',')})`;
+    parts.values.push(...warehouses);
+  }
   if (query.batchNo) {
     const pattern = contains(query.batchNo);
     parts.sql += ' AND pb.batch_no LIKE ? ESCAPE \'!\'';
@@ -81,7 +91,13 @@ export async function readStockBuckets(db: Database, query: StockBucketQuery): P
 /** 聚合库存列表的件重桶小计：与桶列表同货源筛选/货主范围，只读实桶。 */
 export async function stockBucketSubtotal(
   db: Database,
-  query: { warehouse?: string; product?: string; productCode?: string; source?: string },
+  query: {
+    warehouse?: string;
+    product?: string;
+    productCode?: string;
+    warehouseCodes?: string;
+    source?: string;
+  },
   owners: OwnerScope,
 ): Promise<{ packages: number; weightGrams: number }> {
   const parts: Predicate = { sql: '', values: [] };
@@ -90,6 +106,11 @@ export async function stockBucketSubtotal(
   if (query.productCode) {
     parts.sql += ' AND p.code=?';
     parts.values.push(query.productCode);
+  }
+  const warehouses = reportSelections(query.warehouseCodes);
+  if (warehouses.length) {
+    parts.sql += ` AND b.warehouse_code IN (${warehouses.map(() => '?').join(',')})`;
+    parts.values.push(...warehouses);
   }
   if (query.source) parts.sql += " AND p.source_kind='erp-product'";
   ownerScopeFilter(parts, 'b.owner_code', owners);

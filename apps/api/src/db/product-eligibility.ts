@@ -1,5 +1,6 @@
 import type { Database } from './mysql.ts';
 import { masterReferences } from '../features/master-data/references.ts';
+import { stockBucketsReady } from './schema-support.ts';
 
 export async function productEligibilityReport(db: Database) {
   const products = await db.all('SELECT code,name,source_kind FROM master_products ORDER BY code');
@@ -7,7 +8,19 @@ export async function productEligibilityReport(db: Database) {
   for (const product of products) {
     const code = String(product.code),
       sourceKind = String(product.source_kind);
+    // 件重桶也是库存证据：资格判断不能只看聚合层（P3-3b1 F5）。
     const stockRows = Number((await db.get('SELECT COUNT(*) AS n FROM stock WHERE product_code=?', [code]))?.n);
+    const bucketRows = (await stockBucketsReady(db))
+      ? Number(
+          (
+            await db.get(
+              `SELECT COUNT(*) AS n FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
+              WHERE p.code=? AND b.is_shadow=0 AND b.pieces>0`,
+              [code],
+            )
+          )?.n,
+        )
+      : 0;
     const references = await masterReferences(db, 'products', code);
     let originKind = 'unknown',
       eligible = false,
@@ -19,11 +32,12 @@ export async function productEligibilityReport(db: Database) {
     } else if (sourceKind === 'sku-spec') {
       reason = '条码规格目录，永不具备库存资格';
     } else if (sourceKind === 'app') {
-      if (stockRows === 0 && references.length === 0) {
+      if (stockRows === 0 && bucketRows === 0 && references.length === 0) {
         originKind = 'local';
         eligible = true;
         reason = 'app无库存行且无进行中引用';
-      } else reason = `app待用户确认：库存行${stockRows}，进行中引用${references.length}`;
+      } else
+        reason = `app待用户确认：库存行${stockRows}，件重桶行${bucketRows}，进行中引用${references.length}`;
     }
     decisions.push({
       code,
@@ -33,6 +47,7 @@ export async function productEligibilityReport(db: Database) {
       eligible,
       reason,
       stockRows,
+      bucketRows,
       references,
     });
   }

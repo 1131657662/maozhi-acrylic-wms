@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ownerCodesSchema } from './owner-filter.ts';
+import { reportDimensionFields } from './report-interactions.ts';
 
 const integer = z.number().int().safe();
 const text = (max: number) => z.string().trim().max(max).default('');
@@ -9,6 +10,7 @@ export const stockBucketQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
   owner: ownerCodesSchema,
+  ...reportDimensionFields,
   warehouse: text(200),
   product: text(200),
   batchNo: text(64),

@@ -58,7 +58,12 @@ test('50/100/200 仓品 Peek 一次只读查询返回各自最近三条且保留
       'createdAt',
       'evidence',
       'id',
+      'inventoryLayer',
       'packagesDelta',
+      'pieceWeightGrams',
+      'piecesAfter',
+      'piecesBefore',
+      'piecesDelta',
       'type',
       'weightDeltaGrams',
     ]);

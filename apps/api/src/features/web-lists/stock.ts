@@ -13,6 +13,7 @@ import { pendingStock } from '../stock/pending.ts';
 import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock } from '../stock/aging.ts';
 import { stockBucketSubtotal } from '../stock/buckets.ts';
+import { stockBucketsReady } from '../../db/schema-support.ts';
 import { aggregateGrams, pageResult, readPage, textFilter, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 
@@ -71,7 +72,9 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     );
     const subtotal = query.exportSnapshot?.subtotal ?? (await stockSubtotal(tx, predicate));
     // P3-3b1：件重桶独立一层，只读实桶；聚合层小计不能把它算进来，页面按层展示。
-    const bucketSubtotal = await stockBucketSubtotal(tx, query, owners);
+    const bucketSubtotal = (await stockBucketsReady(tx))
+      ? await stockBucketSubtotal(tx, query, owners)
+      : { packages: 0, weightGrams: 0 };
     const clock = await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf');
     const asOf = isoDate(clock?.asOf);
     const items = await stockItems(tx, page.rows, { query, asOf });

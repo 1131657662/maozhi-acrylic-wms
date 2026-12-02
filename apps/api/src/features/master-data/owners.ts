@@ -10,6 +10,8 @@ export function canonicalPartyType(value: string): 'customer' | 'owner' {
 // An ambiguous cell is rejected, and a cell without any stock row requires an explicit owner — P1-3
 // removed the default-owner fallback, so the error is a business validation (422), never a 409 guess.
 export async function stockOwnerForCell(db: Database, warehouse: string, productCode: string): Promise<string> {
+  // P3-3b1：库存调整仍只写聚合层；件重桶调整归 P3-3b2，这里不把桶货主并入候选，
+  // 避免桶-only cell 被解析出货主后误写聚合库存。桶级调整入口在 b2 单独实现。
   const rows = await db.all(
     `SELECT DISTINCT owner_code FROM stock
     WHERE warehouse_code=? AND product_code=? AND source_del_flag=0 ORDER BY owner_code LIMIT 2`,

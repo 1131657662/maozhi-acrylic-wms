@@ -6,7 +6,8 @@ export const movementFrom = `FROM stock_journal j
   LEFT JOIN master_owners ow ON ow.code=j.owner_code`;
 export const movementFields = `j.id,j.warehouse_code,j.product_code,j.owner_code,j.packages_delta,j.tonnes_delta,
   j.created_at,j.source_id,j.source_business_type,j.source_row_json,j.operation_id,j.inbound_receipt_id,
-  j.order_id,j.packages_before,j.packages_after,j.tonnes_before,j.tonnes_after`;
+  j.order_id,j.packages_before,j.packages_after,j.tonnes_before,j.tonnes_after,
+  j.inventory_layer,j.pieces_delta,j.piece_weight_grams,j.pieces_before,j.pieces_after`;
 export function movementItem(row: Row) {
   const item = journalItem(row);
   return {

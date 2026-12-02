@@ -15,6 +15,7 @@ import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 /**
  * P3-0b 截止库存：只读 stock_journal 的 effective_date（业务日期），不读 stock 当前值，
@@ -24,6 +25,7 @@ import { outboundActuals } from '../web-lists/outbound-actual.ts';
 export async function readStockAsOf(db: Database, query: StockAsOfQuery): Promise<StockAsOf> {
   if (query.date > shanghaiToday()) throw new AppError('STOCK_AS_OF_FUTURE', stockAsOfCopy.futureDate, 422);
   return db.readSnapshot(async (tx) => {
+    const layered = await stockJournalLayersReady(tx);
     const owners = await resolveOwnerScope(tx, query.owner);
     const filter = new Conditions(query, owners);
     filter.warehouse('j.warehouse_code', 'w.name').product('j.product_code', 'p.name').owner('j.owner_code');
@@ -31,9 +33,8 @@ export async function readStockAsOf(db: Database, query: StockAsOfQuery): Promis
       `SELECT j.warehouse_code AS warehouseCode,COALESCE(w.name,j.warehouse_code) AS warehouseName,
       j.owner_code AS ownerCode,COALESCE(o.name,'${stockAsOfCopy.missingOwner}') AS ownerName,
       j.product_code AS productCode,p.name AS productName,
-      SUM(CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END) AS packages,
-      SUM(CASE WHEN j.inventory_layer='bucket'
-        THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END) AS tonnes
+      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END" : 'j.packages_delta'}) AS packages,
+      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END" : 'j.tonnes_delta'}) AS tonnes
       FROM stock_journal j
       JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
       LEFT JOIN master_warehouses w ON w.code=j.warehouse_code

@@ -107,11 +107,24 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /扣\s*桶|调整库存|出\s*库/ })).toHaveCount(0);
 
+  // P3-3b1 t6 F3：最近变动显示层标记与件数/克重，桶入库不再显示 0 包/0 吨。
+  const recent = page.getByTestId('stock-recent-movements');
+  await expect(recent).toContainText('件重桶');
+  await expect(recent).toContainText('2 件');
+  await expect(recent).toContainText(tonnes(611000));
+
   // 排序/翻页等列表交互仍留在桶层视图（layer 参数不丢）。
   await page.getByRole('columnheader', { name: /具体件重/ }).click();
   await expect(page).toHaveURL(/sortBy=pieceWeightGrams/);
   await expect(page).toHaveURL(/layer=bucket/);
   await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
+
+  // P3-3b1 t6 F4：报表 drilldown 的 warehouseCodes/productCode 进入桶查询（同一筛选不丢失）。
+  await page.goto(
+    `/stock?warehouseCodes=DEMO-WH&productCode=${encodeURIComponent(product.id)}&layer=bucket`,
+  );
+  await expect(page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
 
   // 具体件重筛选按 0.1kg 输入（305.5 kg → 305500 克）；不存在的件重显示空态。
   await page.getByLabel('具体件重', { exact: true }).fill('306');

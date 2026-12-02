@@ -38,7 +38,9 @@ export function bucketQueryParams(params: ListParams): ListParams {
     direction: params.direction === 'desc' ? 'desc' : 'asc',
     ...(params.owner ? { owner: params.owner } : {}),
     ...(params.warehouse ? { warehouse: params.warehouse } : {}),
+    ...(params.warehouseCodes ? { warehouseCodes: params.warehouseCodes } : {}),
     ...(params.product ? { product: params.product } : {}),
+    ...(params.productCode ? { productCode: params.productCode } : {}),
     ...(params.batchNo ? { batchNo: params.batchNo } : {}),
     ...(params.grade ? { grade: params.grade } : {}),
     ...(grams ? { pieceWeightGrams: String(grams) } : {}),
@@ -46,5 +48,7 @@ export function bucketQueryParams(params: ListParams): ListParams {
 }
 
 export function hasBucketFilters(params: ListParams): boolean {
-  return ['owner', 'warehouse', 'product', 'batchNo', 'grade', 'pieceWeight'].some((key) => Boolean(params[key]));
+  return ['owner', 'warehouse', 'warehouseCodes', 'product', 'productCode', 'batchNo', 'grade', 'pieceWeight'].some(
+    (key) => Boolean(params[key]),
+  );
 }

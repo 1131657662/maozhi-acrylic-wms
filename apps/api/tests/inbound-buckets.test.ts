@@ -7,6 +7,8 @@ import {
   stockSchema,
   stockAsOfSchema,
   stockBucketListSchema,
+  stockMovementPageSchema,
+  stockPeekSchema,
   sourceStockSchema,
   webStockListSchema,
   type CreateInbound,
@@ -157,6 +159,46 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
     const bucketRows = journalApi.filter((row) => row.inventoryLayer === 'bucket');
     assert.equal(bucketRows.length, 3);
     assert.ok(bucketRows.every((row) => row.piecesDelta !== null && row.pieceWeightGrams !== null));
+    // F2：movements/peek 必须返回桶层字段，桶行不能伪装成 aggregate 0/0。
+    const movements = stockMovementPageSchema.parse(
+      (
+        await web
+          .get('/api/v1/stock/movements?warehouseCode=DEMO-WH&productCode=ACR-032&pageSize=20')
+          .expect(200)
+      ).body.data,
+    );
+    const movementBuckets = movements.items.filter((row) => row.inventoryLayer === 'bucket');
+    assert.equal(movementBuckets.length, 3);
+    assert.ok(
+      movementBuckets.every(
+        (row) => row.piecesDelta !== null && row.pieceWeightGrams !== null && row.piecesBefore !== null,
+      ),
+    );
+    const peek = stockPeekSchema.parse(
+      (
+        await web
+          .post('/api/v1/stock/peek')
+          .set('Origin', 'http://127.0.0.1:5173')
+          .send([{ warehouseCode: 'DEMO-WH', productCode: 'ACR-032' }])
+          .expect(200)
+      ).body.data,
+    );
+    assert.ok(peek[0]!.items.some((row) => row.inventoryLayer === 'bucket' && row.piecesDelta === 2));
+
+    // F4：drilldown 的 warehouseCodes/productCode 进入桶查询与小计。
+    const filteredBuckets = stockBucketListSchema.parse(
+      (await web.get('/api/v1/stock/buckets?warehouseCodes=DEMO-WH&productCode=ACR-032&pageSize=50').expect(200))
+        .body.data,
+    );
+    assert.equal(filteredBuckets.total, 3);
+    const filteredStock = webStockListSchema.parse(
+      (
+        await web
+          .get('/api/v1/web/lists/stock?scope=inventory&warehouseCodes=DEMO-WH&productCode=ACR-032&pageSize=20')
+          .expect(200)
+      ).body.data,
+    );
+    assert.deepEqual(filteredStock.bucketSubtotal, { packages: 5, weightGrams: 1_502_500 });
 
     // 截止库存与关账快照的“总量”必须包含实桶，且不能把桶件数再算进聚合层。
     const asOf = stockAsOfSchema.parse(
@@ -231,6 +273,17 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
       ),
       5,
     );
+    // F5：桶查询与库存页桶小计都按 inventory_eligible 对齐；非库存资格商品不进入桶合计。
+    await context.db.run("UPDATE master_products SET inventory_eligible=0 WHERE code='ACR-032'");
+    const hiddenBuckets = stockBucketListSchema.parse(
+      (await web.get('/api/v1/stock/buckets?pageSize=50').expect(200)).body.data,
+    );
+    assert.equal(hiddenBuckets.total, 0);
+    const hiddenStock = webStockListSchema.parse(
+      (await web.get('/api/v1/web/lists/stock?scope=inventory&pageSize=20').expect(200)).body.data,
+    );
+    assert.deepEqual(hiddenStock.bucketSubtotal, { packages: 0, weightGrams: 0 });
+    await context.db.run("UPDATE master_products SET inventory_eligible=1 WHERE code='ACR-032'");
     console.log('P3_3B1_BUCKET confirm=3buckets pieces=5 grams=1502500 layers=bucket aggregateUnchanged=true');
   } finally {
     await context.dispose();

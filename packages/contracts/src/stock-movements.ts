@@ -35,6 +35,11 @@ export const stockPeekRowSchema = journalSchema.element
     createdAt: true,
     packagesDelta: true,
     weightDeltaGrams: true,
+    inventoryLayer: true,
+    piecesDelta: true,
+    pieceWeightGrams: true,
+    piecesBefore: true,
+    piecesAfter: true,
   })
   .extend({ evidence: stockEvidenceSchema });
 export const stockPeekSchema = z.array(

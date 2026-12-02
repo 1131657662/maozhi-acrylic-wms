@@ -38414,6 +38414,22 @@
           },
           {
             "in": "query",
+            "name": "warehouseCodes",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_b72f183dff88fdb8"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productCode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_064886354adeb1d4"
+            }
+          },
+          {
+            "in": "query",
             "name": "warehouse",
             "required": false,
             "schema": {
@@ -40303,8 +40319,23 @@
                                 "id": {
                                   "$ref": "#/components/schemas/S_00404e686415370f"
                                 },
+                                "inventoryLayer": {
+                                  "$ref": "#/components/schemas/S_9e8649e6ee37aa99"
+                                },
                                 "packagesDelta": {
                                   "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+                                },
+                                "pieceWeightGrams": {
+                                  "$ref": "#/components/schemas/S_28b5e739e258abe6"
+                                },
+                                "piecesAfter": {
+                                  "$ref": "#/components/schemas/S_28b5e739e258abe6"
+                                },
+                                "piecesBefore": {
+                                  "$ref": "#/components/schemas/S_28b5e739e258abe6"
+                                },
+                                "piecesDelta": {
+                                  "$ref": "#/components/schemas/S_28b5e739e258abe6"
                                 },
                                 "type": {
                                   "$ref": "#/components/schemas/S_174e29b899b9ef91"
@@ -40319,6 +40350,11 @@
                                 "createdAt",
                                 "packagesDelta",
                                 "weightDeltaGrams",
+                                "inventoryLayer",
+                                "piecesDelta",
+                                "pieceWeightGrams",
+                                "piecesBefore",
+                                "piecesAfter",
                                 "evidence"
                               ],
                               "type": "object"

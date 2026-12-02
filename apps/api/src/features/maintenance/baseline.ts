@@ -1,6 +1,7 @@
 import { RESTORE, physicalBaselineSchema, type BackupBaseline } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { databaseTables, fingerprint, sqlIdentifier, tableFingerprint } from './baseline-tables.ts';
+import { stockBucketsReady } from '../../db/schema-support.ts';
 
 export async function captureBaseline(db: Database): Promise<Extract<BackupBaseline, { version: 2 }>> {
   const names = await databaseTables(db),
@@ -26,10 +27,12 @@ async function captureInventory(db: Database) {
   const cells = await db.all(
     'SELECT warehouse_code,product_code,source_del_flag,packages,weight_tonnes FROM stock ORDER BY warehouse_code,product_code,source_del_flag',
   );
-  const buckets = await db.get(
-    `SELECT COUNT(*) AS rows_,COALESCE(SUM(pieces),0) AS pieces,
-    COALESCE(SUM(pieces*piece_weight_grams),0) AS weightGrams FROM stock_buckets WHERE is_shadow=0`,
-  );
+  const buckets = (await stockBucketsReady(db))
+    ? await db.get(
+        `SELECT COUNT(*) AS rows_,COALESCE(SUM(pieces),0) AS pieces,
+        COALESCE(SUM(pieces*piece_weight_grams),0) AS weightGrams FROM stock_buckets WHERE is_shadow=0`,
+      )
+    : null;
   return {
     packages: String(totals?.packages),
     tonnes: String(totals?.tonnes),
@@ -40,11 +43,15 @@ async function captureInventory(db: Database) {
       packages: String(row.packages),
       tonnes: String(row.weight_tonnes),
     })),
-    buckets: {
-      rows: Number(buckets?.rows_ ?? 0),
-      pieces: Number(buckets?.pieces ?? 0),
-      weightGrams: Number(buckets?.weightGrams ?? 0),
-    },
+    ...(buckets
+      ? {
+          buckets: {
+            rows: Number(buckets.rows_ ?? 0),
+            pieces: Number(buckets.pieces ?? 0),
+            weightGrams: Number(buckets.weightGrams ?? 0),
+          },
+        }
+      : {}),
   };
 }
 async function sampleDocuments(db: Database, kind: 'inbound' | 'outbound'): Promise<BackupBaseline['documents']> {
