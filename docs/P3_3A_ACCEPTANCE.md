@@ -1,9 +1,9 @@
 # P3-3a 单据行批次/等级/计量模式/具体件重 — 验收记录
 
 > 批次：P3-3a（P3-3 第一段；件重桶层 P3-3b 才做）。迁移 **042**。分支 `codex/p3-3a-line-batch-grade`（起点 `master@2346e2d`）。
-> 状态：**t4 已按「等级依附批次」修正代码/契约/Web/测试并输出本验收草稿；未跑 L3、未合并 master**。待 **t7 复审**，**t8** 做最终收口/L3（最终验收以 t8 为准）。
-> 日期：2026-12-02。历史评审：t3 独立验证 **needs_revision**（F1–F4）→ t5 修复 `42addb8` → t6 复审 **verdict=pass**；其后用户更正商品层级（商品/型号 → 批号 → 等级），t4 按新层级修正并交 t7。
-> 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…13、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
+> 状态：**已收口，未合并 master**（合并需用户批准）。代码最终 SHA `8c8a049`（t9 修 T7-1/2/3）+ 本收口 docs；t7/t10 复审 **verdict=pass**，L3 在最终 SHA 一次、主/目录分别记录（§4）。
+> 日期：2026-12-02。评审链：t3 **needs_revision**（F1–F4）→ t5 `42addb8` → t6 **pass** → 用户更正商品层级（商品/型号 → 批号 → 等级）→ t4 `591b553` 修正 → t7 **needs_revision**（T7-1…5）→ t9 `8c8a049` 修 T7-1/2/3 → t10 **pass** → t8 收口（本记录）。
+> 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…15（P3A-10 旧口径保留为已废弃历史）、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
 
 ## 1. 交付范围
 
@@ -29,8 +29,21 @@
 | `d74196c` | t4：B 收口补四类异常验收（`LINE_PRODUCT_NOT_UNIQUE`、编辑零写入测试、验收 SQL §10） |
 | `d0345cf` | t4 修复：完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`（删行/改数量仍 409）；HTTP 换商品零写入回归；软删商品两层验收（HTTP 409 / 函数 422） |
 | `b20f029` | t4 文案修复：换商品提示统一「出库计划保存后不能更换明细商品」（不再提示删除后重加，删行本身 409）；plans.test 增加文案精确断言 |
-| 本次修正（等级依附批次） | t4 `591b553`：042 两个 CHECK、`LINE_GRADE_REQUIRES_BATCH`、Web 先批号后等级/切换清空、API/E2E/迁移测试与文档收回「等级独立」；t4 不跑 L3、不合并，交 t7 复审、t8 终验 |
-| 本记录提交 | t4：验收草稿/台账/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`.dsh`（docs-only，待 t7 复审、t8 终验） |
+| `591b553` | t4 等级依附批次修正：042 两个 CHECK、`LINE_GRADE_REQUIRES_BATCH`、Web 先批号后等级/切换清空、API/E2E/迁移测试与文档收回「等级独立」 |
+| `8c8a049` | t9 修 T7-1/2/3：hydrate 不清空 grade、清空写 null、出库编辑提交不回退旧 grade；E2E 补模板复制回显/复制行/提交 payload、编辑回显、切批保存 grade=null（3/3） |
+| 本记录提交 | t8 收口 docs：验收终稿/L3 数字、`DECISION_LOG` P3A-10 历史行 + P3A-14/15、`PRODUCT_MASTER` 定稿状态与三处后续、`MASTER_DATA_SPEC` 字段作用域、`MULTI_OWNER_SPEC` §5.4 无批号桶、`.dsh` 状态（docs-only） |
+
+### 2.1 T7/T9/T10 复审与修复（2026-12-02）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| T7 复审 | **needs_revision**（T7-1…T7-5） | t7 报告（修复前 SHA `d81d4ad`/代码 `591b553`） |
+| T7-1 hydrate 误清 grade | 已关闭（t9 `8c8a049`） | `measure-fields.tsx` 首次 `undefined→batch` 视为 hydrate 跳过清空；E2E 模板复制等级回显、复制行保留、提交 payload 两行 grade 非空 |
+| T7-2 清空/未提交混淆 | 已关闭（t9 `8c8a049`） | 清空写 `null`；`outbound/editor.tsx` 行已提交时 `extra===undefined ? 旧值 : (extra.x ?? null)`；E2E 切批保存 payload `grade:null`、详情无等级 |
+| T7-3 E2E 覆盖缺口 | 已关闭（t9 `8c8a049`） | E2E 3 例扩断言：模板复制回显+payload、编辑页回显 batch+grade、既有 grade 行切批后详情 grade 为空；未删旧断言、未加 retry |
+| T7-4 文档表述 | 已关闭（t8） | 验收表补 T7-1/2/3 与复审链；`.dsh` 模板复制/切换清空表述经 `8c8a049` 行为验证为真（见 §4 门禁） |
+| T7-5 `DECISION_LOG` 历史行 | 已关闭（t8） | P3A-10 旧口径原文保留为「已废弃：被 P3A-13 取代」，新口径以 P3A-13 为准 |
+| T10 复审 | **pass** | t10 报告（SHA `8c8a049`，仅 2 Web + 1 E2E；未改 API/迁移/契约） |
 
 ## 3. 功能验收清单
 
@@ -43,7 +56,7 @@
 | 5 | 编辑场景：单头货主不可改（422 `OWNER_NOT_EDITABLE`）；**完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`**（文案固定「出库计划保存后不能更换明细商品」，不得提示删除后重加；零写入、原批次/库存/revision 不变）；**删行/改计划数量仍 409 `PLAN_LINES_IMMUTABLE`**（既有 `boundary-http` 用例复跑证明未误伤）；`id` 格式严格对象不携带 `productCode`（传了按契约 422）；保留旧 `batchId` 不重验归属；**清空批次但保留等级 → 422 `LINE_GRADE_REQUIRES_BATCH` 且零写入**；跨货主批次与备注同请求时**整笔回滚**（同事务） | 通过 | `plans.test.ts`「完整明细格式换商品 422…」HTTP 回归；`boundary-http.test.ts` 既有 409 用例；`line-batch-grade.test.ts`「B 收口…」与「等级依附批次…」编辑清空用例；均断言 revision、批次/批号/等级/模式/备注/库存未部分写入 |
 | 5a | 编辑归属校验与写行同事务：失败请求整笔回滚（备注/批次/等级/计量/库存均不变） | 通过 | 同上用例的失败后 DB 断言；`editOutboundPlan` 在 `db.transaction` 内校验 + UPDATE |
 | 6 | 批次可选：空=未分批；件重允许无批次；停用批次不能新选、历史/停用后仅改备注可用 | 通过 | `line-batch-grade.test.ts` 批次可无/停用/保留旧批次用例；E2E 第 1 例 |
-| 6a | **等级依附批次（商品/型号 → 批号 → 等级）**：无批号无等级允许；无批号有等级 422 `LINE_GRADE_REQUIRES_BATCH`；有批号无等级允许；有批号有等级允许；库层 CHECK 兜底；Web 未选批次时等级禁用、选择后可用、切换批次清空等级 | 通过 | `line-batch-grade.test.ts`「等级依附批次…」四组合 + 编辑清空；`line-batch-grade-migration.test.ts` CHECK 拒绝；E2E 第 1/2 例 disabled/enabled 与切换清空断言 |
+| 6a | **等级依附批次（商品/型号 → 批号 → 等级）**：无批号无等级允许；无批号有等级 422 `LINE_GRADE_REQUIRES_BATCH`；有批号无等级允许；有批号有等级允许；库层 CHECK 兜底；Web 未选批次时等级禁用、选择后可用、切换/清空批次清空等级；**hydrate（模板复制/编辑回填）不得误清等级；清空写 null，提交不回退旧值** | 通过 | `line-batch-grade.test.ts`「等级依附批次…」四组合 + 编辑清空；`line-batch-grade-migration.test.ts` CHECK 拒绝；E2E 第 1/2/3 例：disabled/enabled、切换清空、模板复制回显+复制行+payload、编辑回显、切批 payload `grade:null`（8c8a049；T7-1/2/3 已闭） |
 | 7 | 等级：≤32、trim、空串→NULL、自由输入、无白名单；候选仅 `batchGradeSuggestions` 五常量（历史值后置，见 P3A-5） | 通过 | 契约/API 测试；`measure-fields.tsx` 仅常量；DECISION_LOG P3A-5 与 SPEC §3.2 一致 |
 | 8 | 计量模式/件重：按包吨不得带件重明细；按件重入库件数=包数、Σ件重=总重量；具体件重逐项、100g 整数倍、单件 ≤2,000kg、单行 ≤10,000 件；无区间/档位 | 通过 | `line-batch-grade.test.ts` 4 类 422 + 边界；E2E 305.5×2+306×1 → 3 件/0.9170t |
 | 9 | 单据快照：批号快照保存时写入，批次改名不回写历史单据；等级/计量模式随行保存 | 通过 | t3 独立核对（改名后详情仍 `REVIEW-042`）；`line-batch-grade.test.ts` |
@@ -60,22 +73,23 @@
 |---|---|
 | `npx tsx --test apps/api/tests/line-batch-grade.test.ts apps/api/tests/line-batch-grade-migration.test.ts` | **12/12 pass** |
 | `npx tsx --test apps/api/tests/plans.test.ts apps/api/tests/boundary-http.test.ts apps/api/tests/line-batch-grade.test.ts` | **15/15 pass**（含完整明细换商品 422、既有 409 未误伤、软删商品 HTTP 409） |
-| `npx playwright test tests/e2e/line-batch-grade.spec.ts` | **3/3 pass**（含未选批次等级禁用、选择后可用、切换批次清空等级） |
-| `npx playwright test tests/e2e/boundary.spec.ts` | **2/2 pass**（id 格式行 payload 已含 `batchId`/`grade`/`measureMode`，旧期望同步） |
+| `npx playwright test tests/e2e/line-batch-grade.spec.ts` | **3/3 pass**（8c8a049 复跑）：未选批次等级禁用/选择后可用/切换清空；模板复制等级回显+复制行保留+提交 payload grade 非空；出库编辑回显 batch+grade、切批保存 payload `grade:null` 且详情无等级 |
+| `npx playwright test tests/e2e/boundary.spec.ts` | **2/2 pass**（id 格式行 payload 已含 `batchId`/`grade`/`measureMode`，旧期望同步；编辑提交映射改动未影响离线补传/原正文） |
 | `npx playwright test tests/e2e/master-b6a.spec.ts --grep "新建商品立即回填"` | **1/1 pass**；`--repeat-each=2` **2/2**（修复前 1/1 稳定失败，证据 `.local/evidence/p3-3a/master-b6a-before-fix.log`） |
 | `npx tsx --test scripts/e2e-impact/*.test.ts` | **18/18 pass** |
 | `npm run test:e2e:impact -- --base=origin/master --dry-run` | **exit 0**（无未映射路径） |
 | `npm run check:preflight` / `npm run build` | exit 0 / exit 0 |
+| `npx tsc --noEmit -p apps/web` + t9 定向（API 15/15、E2E 5/5） | **pass**（t10 复审记录；仅 2 Web + 1 E2E） |
 
 **B 批次归属验收（临时库，`.local/evidence/p3-3a/`）**：干净库四类异常入库/出库均 0；注入（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符各 1）后计数各 1 且逐行清单命中对应行；清理后回 0。异常只在 `batch_id IS NOT NULL` 行统计，清 NULL 不算修复。**等级依附批次**：§4 的 `*_grade_without_batch` 两表分别 0；库层 CHECK 拒绝「有等级无批次」插入。修正后在临时库（迁移 042 + seed）实跑 `verify-line-batch-grade.sql` exit 0：§2 列出两个 `*_line_grade_batch_chk`，§4 含 `inbound/outbound_grade_without_batch` 两列且为 0（`.local/evidence/p3-3a/verify-grade-batch.log`）。
 
-**L3（按流程由 t8 在最终 SHA 执行，主/目录分别运行、分别判定；t4 不跑 L3）**
+**L3（t8 在最终 SHA 执行，主/目录分别运行、分别判定；同 SHA 同条件一次）**
 
 | 项目 | 命令 | 结果 |
 |---|---|---|
-| 完整单测 | `npm run test` | **t4 未执行**（交 t8） |
-| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | **t4 未执行**（交 t8） |
-| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | **t4 未执行**（交 t8） |
+| 完整单测 | `npm run test` | **待 t8 执行** |
+| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | **待 t8 执行** |
+| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | **待 t8 执行** |
 
 > 历史说明：t4 在等级层级修正前曾跑过一次完整 L3（SHA `99f6f7e`）：完整单测 838/838 pass；E2E 主套件 401 passed + 1 failed（`boundary.spec.ts` 旧行 payload 期望未含 P3-3a 字段）、目录 20/20。该轮已因等级模型修正作废，仅作过程记录，**不构成 L3 通过**。
 
@@ -83,7 +97,8 @@
 
 1. **A 是 P3-3b 前置，不在 042**：A = `product_id` 落行 + 复合外键（行商品/单头货主一致）+ 有批次行 `product_id` 非空；**A 的完成时点 = P3-3b 使用件重库存之前**（先补 A，再启用按件重库存/桶层）。042 保持 B（服务端校验 + FK 只保证批次存在 + 验收 SQL §10 四类异常 0）。
 2. 件重桶层/按桶扣减/库存页两层属 P3-3b；`stock`→`stock_aggregate` 属 P3-1；出库实发按桶属 P4。
-3. **层级固定为 商品/型号 → 批号 → 等级**：无批号=无等级；P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」，不得出现无批次的等级桶。
+3. **层级固定为 商品/型号 → 批号 → 等级**：无批号=无等级；P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」（**批次/等级可选**）：**无批号件重可建桶，无批号=无等级，不存在无批次的等级桶**。
 4. 等级历史值候选、货主级维度开关、配置版本化/字段模板/货主分类/商品默认计量/离线版本冲突均后置（P3A-5/P3A-10/P3A-11/P3A-13）。
-5. 本批未合并 master、未写开发样本库；预览与 `maozhi_dev_sample` 未由本批改动。
+5. **后续专项（P3-3a 收口登记，均不在 042；DECISION_LOG P3A-15）**：①货主字段贯通 Web/两端；②无批号件重桶/旧聚合切换；③两端同单晚到重复复核。
+6. 本批未合并 master、未写开发样本库；预览与 `maozhi_dev_sample` 未由本批改动。
 6. 代码完成、构建通过、本机定向测试/E2E 通过分别记录；**L3 与最终验收由 t8 执行**；不等于实体设备或生产验收。

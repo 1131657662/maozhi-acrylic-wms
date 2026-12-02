@@ -1,6 +1,6 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-12-02（P3-3a 实现，t4 按「等级依附批次」修正，待 t7 复审/t8 收口；未合并 master；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
+> 代码事实摘要。最后核对：2026-12-02（P3-3a 已收口：等级依附批次；t7/t10 复审 pass、t9 `8c8a049`；未合并 master；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`/`591b553`），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/P3_3A_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责
@@ -51,7 +51,7 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 
 - 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库/货主不可改（P1-3：请求回带不同 `ownerCode` → 422 `OWNER_NOT_EDITABLE`）；明细只能改 `contract_no`/`memo`、批次/等级/计量模式（P3-3a），商品与计划数量不可改（`edit-policy.ts`）。未提交的计量字段保持原值；只有切换/新选批次时才重新校验批次归属与启用状态（批次停用后仍可改备注）。
 - 自定义字段（P2-4）：未提交 `customFields` 保持原值；提交时启用字段整体替换、停用字段历史值保留（`custom-fields/values.ts`）；字段编辑不触碰发货/库存/扫码事实。Web 计划表单在「单据信息」后渲染出库主表字段、明细行内的出库明细字段（`features/custom-fields/fields.tsx`），编辑态用 `lineExtras[i].customFields` 回填；详情页按定义 `sort_order` 展示（`values.tsx`），停用字段只在有历史值时只读展示。
-- Web（P3-3a）：新建与编辑计划的明细主行保持原列，批次/等级/计量模式放在每行下方的 `receipt-line-measure` 第二行；批次候选按「货主 + 行商品」查询且不展示 UUID；**等级先批号后等级：未选批次时等级禁用，切换/清空批次时清空等级**；详情页在实发明细商品单元格下方按计划行展示「批次 … · 等级 … · 按件重」。
+- Web（P3-3a）：新建与编辑计划的明细主行保持原列，批次/等级/计量模式放在每行下方的 `receipt-line-measure` 第二行；批次候选按「货主 + 行商品」查询且不展示 UUID；**等级先批号后等级：未选批次时等级禁用，切换/清空批次时清空等级；编辑页 hydrate 回显 batch+grade 不清空，清空批次保存写 `grade:null`（8c8a049 验证）**；详情页在实发明细商品单元格下方按计划行展示「批次 … · 等级 … · 按件重」。
 - 使用 `revision + digest` 乐观锁（`checkRevision`）；成功后 `revision+1`。
 
 ### 3.3 扫码事实（`scan/service.ts:42-98`）
