@@ -314,9 +314,9 @@
 
 ### 5.6 库存流水
 
-- `stock_journal` 增加：`owner_code`、`product_id`、`inventory_layer`、`batch_id`、`grade`、`piece_weight_tonnes`；保留 `product_code` 历史别名；
-- 聚合行：`packages_delta`、`tonnes_delta`、`packages_before/after`、`tonnes_before/after`；
-- 桶行：`packages_delta` 表示件数增减（1 件=1 包）、`tonnes_delta` 为对应吨（4 位小数，100g 粒度）；`packages_before/after`、`tonnes_before/after` 表示该桶的前后值；
+- `stock_journal` 增加：`owner_code`、`product_id`、`inventory_layer`、`batch_id`、`grade`、`pieces_delta`、`piece_weight_grams`、`pieces_before/after`；保留 `product_code` 历史别名。桶键件重用整数克（与桶表一致），不再用 `piece_weight_tonnes` 作桶键镜像；吨数只用于展示/聚合汇总；
+- 聚合行：`packages_delta`、`tonnes_delta`、`packages_before/after`、`tonnes_before/after`；`product_id/batch_id/grade/pieces_*` 为 NULL；
+- 桶行：`packages_delta/tonnes_delta/packages_before/after/tonnes_before/after` **必须为 0**；件数增减进 `pieces_delta`，桶前后件数进 `pieces_before/after`，桶键为 `product_id/batch_id/grade/piece_weight_grams`（`product_code` 照写历史别名）；桶吨按 `pieces × piece_weight_grams` 计算；
 - 每笔库存写入必须带 `operation_id`、`source_line_id`（已有）与审计；流水不可改；
 - 现有「同一单据同一商品唯一流水」约束已在 003 删除，本规格继续保持允许同商品多行/多桶多流水；
 - 报表、库存页、对账以流水与当前余额交叉核对；更正/撤销追加反向流水，不删除原流水；
@@ -845,7 +845,7 @@
 | `product_batches` | 新建 | `id`、`owner_code`、`product_id`、`batch_no`、生产日期/产地、备注、状态；`UNIQUE(owner,product,batch_no)` |
 | `stock` → `stock_aggregate` | 改名+改键 | 增加 `owner_code`、`product_id`；键 `(warehouse,owner,product_id,source_del_flag)`；保留 `product_code` |
 | `stock_buckets` | 新建（044，P3-3b0 已写 DDL，未注册/未应用） | 键 `(warehouse,owner,product_id,batch_key,grade_key,piece_weight_grams,is_shadow)`；`batch_key`/`grade_key` 为 NULL 归一生成列；`pieces`、`is_shadow`、位置信息快照；复合外键保证商品属货主、批次属商品 |
-| `stock_journal` | 扩列 | 增加 `owner_code`、`product_id`、`inventory_layer`（存量 `aggregate`）、`batch_id`、`grade`、`piece_weight_tonnes`；保留 `product_code`；`tonnes_delta` 沿用 `DECIMAL(12,4)` |
+| `stock_journal` | 扩列 | 增加 `owner_code`、`product_id`、`inventory_layer`（存量 `aggregate`）、`batch_id`、`grade`、`pieces_delta`、`piece_weight_grams`、`pieces_before/after`；保留 `product_code`；聚合行 `tonnes_delta` 沿用 `DECIMAL(12,4)`，桶行聚合 delta 与 before/after 全 0（见 §5.6） |
 | `inbound_receipts` | 改名/扩列 | `supplier_code`→`owner_code`；`supplier_name_snapshot`→`owner_name_snapshot`；新增 `seal_no`、`weighbridge_no`、`gross/tare/net_weight_kg`、`related_doc_no`、`related_owner_code`、`custom_fields`、`legacy_supplier_code` |
 | `inbound_lines` | 扩列 | `line_position`、`product_id`、`batch_id`、`grade`、`measure_mode`（存量 `package_tonne`）、`piece_weights_json`、`location_code`、`stack_code`、`custom_fields` |
 | `outbound_orders` | 扩列 | `owner_code`、`owner_name_snapshot`、`pick_channel`（历史可空，新单必填）；`customer_code/customer_name` 允许 NULL；新增 `seal_no`、`carrier_name`、`driver_name`、`driver_phone`、`ship_date`、`signed_by`、`signed_at`、`receipt_no`、`related_doc_no`、`related_owner_code`、`custom_fields` |
@@ -1046,6 +1046,8 @@
 出口：聚合库存迁移差 0；件重入库生成正确桶；确认/撤销/更正零漂移；负库存阻断；库存页两层合计准确；100g 校验通过；相关 E2E 通过。
 
 > **2026-12-02 实施顺序修订**：P3-3 已拆为 **P3-3a（042 单据行批次/等级/计量模式/件重，已合并 master）** 与 **P3-3b（件重桶）**；P3-3b 再分 **P3-3b0（044：A 行商品身份+复合外键、`stock_buckets` 基础表与约束；本批完成 DDL，未注册/未应用）**、**P3-3b1（入库建桶，注册/应用 044）**、**P3-3b2（出库扣桶）**。P3-2 的「建表」已由 044 完成，P3-2 只保留 `StockBalance` 双层读模型与库存页两层；P3-1 仍负责 `stock`→`stock_aggregate` 与 `product_id` 键。P3-3b0 口径见 [P3_3B_SPEC.md](P3_3B_SPEC.md)。
+
+> **2026-12-02 045 流水桶键口径（P3-3b1 设计，本批不实现）**：`stock_journal` 扩列必须同时包含桶键 `product_id CHAR(36) NULL`、`batch_id CHAR(36) NULL`、`grade VARCHAR(32) NULL` 与 `pieces_delta/piece_weight_grams/pieces_before/after`；聚合行这些列为 NULL，桶行 `product_id` 非空、`batch_id/grade` 按桶键可空、聚合 delta 与 before/after 全 0。桶键 FK `(owner_code,product_id)`、`(batch_id,product_id)` 依赖 044 的父唯一键，顺序 **044 → 045**；P3-1 只改聚合表，不改变 journal 契约。切换 run 必须限定 `source_del_flag=0` live cell，并用 `superseded_by_run_id`/`reopened_from_run_id` 支持 abort 后受审计接管；不得无痕删除影子行/run。详见 `P3_3B_SPEC` §4.3/§4.6/§5.4/§7.3.1。
 
 ### 15.4 阶段 P4：出库锚点/通道/任务/确认/条码（约 8 批）
 
