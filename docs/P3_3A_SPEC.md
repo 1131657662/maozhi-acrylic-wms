@@ -82,7 +82,7 @@
 
 - 入库 `POST /inbound`：行新增可选 `measureMode`、`batchId`、`grade`、`pieceWeightsGrams`；响应行新增 `measureMode`、`batchId`、`batchNo`、`grade`、`pieceWeightsGrams`。
 - 出库 `POST /outbound`、`PATCH /outbound/:id`：行新增可选 `measureMode`、`batchId`、`grade`；详情行返回 `measureMode`/`batchId`/`batchNo`/`grade`。编辑未提交的计量字段保持原值；只有切换批次时才重新校验批次归属与启用状态。
-- 编辑完整明细（无 `id`）格式**换商品**：422 `LINE_PRODUCT_NOT_EDITABLE`（提示删除该行后重新添加）；**删行/改计划数量**仍 409 `PLAN_LINES_IMMUTABLE`；`id` 格式严格对象不携带 `productCode`，传了按契约 422；两类失败均零写入（同事务）。
+- 编辑完整明细（无 `id`）格式**换商品**：422 `LINE_PRODUCT_NOT_EDITABLE`（文案固定「出库计划保存后不能更换明细商品」，不得提示删除后重加——删行本身是 409）；**删行/改计划数量**仍 409 `PLAN_LINES_IMMUTABLE`；`id` 格式严格对象不携带 `productCode`，传了按契约 422；两类失败均零写入（同事务）。
 - 错误码（422，中文消息）：`LINE_BATCH_NOT_FOUND`、`LINE_BATCH_OWNER_MISMATCH`、`LINE_BATCH_PRODUCT_MISMATCH`、`LINE_BATCH_INACTIVE`、`LINE_PRODUCT_NOT_UNIQUE`、`LINE_PRODUCT_NOT_EDITABLE`、`LINE_MEASURE_INVALID`（`data.issues` 数组）。软删/停用商品在 HTTP 建单路径会先被主数据校验拦为 **409 `MASTER_DATA_INACTIVE`**（零写入）；`LINE_PRODUCT_NOT_UNIQUE` 是函数/服务层批次校验的结果，两层不混写。
 - 幂等：新字段进入幂等命令载荷与结果，重建同 key 返回同单据。
 

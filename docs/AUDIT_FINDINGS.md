@@ -12,7 +12,7 @@
 | AF-P3-3A-4 | low（已关闭） | t3 F4：布局/视觉变化缺 1440/1280 截图 | **t5 已补**：`.local/evidence/p3-3a/` 8 张（入库第二行/件重弹窗、出库详情、出库编辑）+ `capture-meta.txt`；截图不进 Git、未改测试基础设施 |
 | AF-P3-3A-5 | info（已修） | t6 非阻塞备注：`DECISION_LOG` P3A 块末尾「规则④」仍写「建议常量 + 货主历史值」 | **t4 已统一**为「仅五常量，历史值后置（P3A-5）」，与规格/实现一致 |
 | AF-P3-3A-6 | info（已知边界） | 042 按 B：行上无 `owner_code`/`product_id`，库层无法表达批次复合外键；「行商品不能唯一定位」需应用层显式拒绝，不能静默取首行。**两层验收**：HTTP 建单用软删商品 + 原批次 → 入库/出库均 **409 `MASTER_DATA_INACTIVE`**（主数据校验先拦，零写入）；函数/服务层直接调用批次校验 → **422 `LINE_PRODUCT_NOT_UNIQUE`**（0/多条都拒绝）。不能把函数层 422 写成 HTTP 行为 | **t4 已补** `LINE_PRODUCT_NOT_UNIQUE` + 验收 SQL §10 四类异常（两表分别计数 + 逐行清单，清 NULL 不算修复）+ 上述两层测试；**A 归 P3-3b 前置、完成时点=P3-3b 使用件重库存前，不在 042** |
-| AF-P3-3A-7 | info（已修） | 出库编辑「完整明细（无 id）格式换商品」原先走 409 `PLAN_LINES_IMMUTABLE`，与「商品不可修改」语义不符 | **t4 `d0345cf` 已修**：换商品 422 `LINE_PRODUCT_NOT_EDITABLE`（提示删除后重加）；删行/改计划数量保持 409（`boundary-http` 既有用例复跑通过）；`id` 格式严格对象不携带 `productCode`（传了契约 422）；三类失败均零写入、整笔回滚。若将来允许改商品/货主，旧 `batchId` 必须按最终单头+行商品重验 |
+| AF-P3-3A-7 | info（已修） | 出库编辑「完整明细（无 id）格式换商品」原先走 409 `PLAN_LINES_IMMUTABLE`，与「商品不可修改」语义不符；初版 422 文案又提示「删除该行后重新添加」，与删行 409 矛盾 | **t4 `d0345cf`+`b20f029` 已修**：换商品 422 `LINE_PRODUCT_NOT_EDITABLE`，文案固定「出库计划保存后不能更换明细商品」（不再提示删除后重加）；删行/改计划数量保持 409（`boundary-http` 既有用例复跑通过）；`id` 格式严格对象不携带 `productCode`（传了契约 422）；三类失败均零写入、整笔回滚。若将来允许改商品/货主，旧 `batchId` 必须按最终单头+行商品重验 |
 
 ### 基础多用户 041 收口（2026-12-02；**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；t4 评审 verdict=pass；t5 收口；FL-13 OPEN、AF-MU-2/3/4/5 保留）
 

@@ -28,6 +28,7 @@
 | `42addb8` | t5：master-b6a 定位作用域、impact-map 补 document-lines、等级候选收窄为常量、NULL 语义 |
 | `d74196c` | t4：B 收口补四类异常验收（`LINE_PRODUCT_NOT_UNIQUE`、编辑零写入测试、验收 SQL §10） |
 | `d0345cf` | t4 修复：完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`（删行/改数量仍 409）；HTTP 换商品零写入回归；软删商品两层验收（HTTP 409 / 函数 422） |
+| `b20f029` | t4 文案修复：换商品提示统一「出库计划保存后不能更换明细商品」（不再提示删除后重加，删行本身 409）；plans.test 增加文案精确断言 |
 | 本记录提交 | t4：验收/台账/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`.dsh` 收口（docs-only） |
 
 ## 3. 功能验收清单
@@ -38,7 +39,7 @@
 | 2 | 批次归属四类异常**各自为 0**（两表分别计数 + 逐行清单）：①批次不存在 ②行商品不能唯一定位 ③批次与行商品不符 ④批次与单头货主不符 | 通过 | `verify-line-batch-grade.sql` §10：干净库全 0；注入四类各 1 且逐行清单命中；清理后回 0（`.local/evidence/p3-3a/verify-b-{clean,injected,after-cleanup}.log`） |
 | 3 | 异常不得用清 NULL 掩盖：四类只在 `batch_id IS NOT NULL` 行统计，NULL=未分批（合法维度） | 通过 | 同上 §10 注释与干净/注入/清理三组结果；`line-batch-grade.test.ts` 未分批用例通过 |
 | 4 | 写入路径复用同一校验：入库建单、出库建单/编辑均走 `resolveLineBatch`。**两层分别验收**：HTTP 建单用软删商品 + 原批次 → 入库/出库均 **409 `MASTER_DATA_INACTIVE`**（主数据校验先拦，零写入）；函数/服务层直接调用批次校验 → **422 `LINE_PRODUCT_NOT_UNIQUE`**（0/多条可定位记录都拒绝，不猜、不跳过归属校验） | 通过 | `measure.ts`；`line-batch-grade.test.ts`「HTTP 软删商品 + 原批次建单…409」与「B 收口…」第 5 步；仓库无其他单据行写入口，导入/脚本沿用同一组 SQL 复核 |
-| 5 | 编辑场景：单头货主不可改（422 `OWNER_NOT_EDITABLE`）；**完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`**（零写入、原批次/库存/revision 不变）；**删行/改计划数量仍 409 `PLAN_LINES_IMMUTABLE`**（既有 `boundary-http` 用例复跑证明未误伤）；`id` 格式严格对象不携带 `productCode`（传了按契约 422）；保留旧 `batchId` 不重验归属；跨货主批次与备注同请求时**整笔回滚**（同事务） | 通过 | `plans.test.ts`「完整明细格式换商品 422…」HTTP 回归；`boundary-http.test.ts` 既有 409 用例；`line-batch-grade.test.ts`「B 收口：编辑不可改单头货主/行商品…」；均断言 revision、批次/批号/等级/模式/备注/库存未部分写入 |
+| 5 | 编辑场景：单头货主不可改（422 `OWNER_NOT_EDITABLE`）；**完整明细格式换商品 422 `LINE_PRODUCT_NOT_EDITABLE`**（文案固定「出库计划保存后不能更换明细商品」，不得提示删除后重加；零写入、原批次/库存/revision 不变）；**删行/改计划数量仍 409 `PLAN_LINES_IMMUTABLE`**（既有 `boundary-http` 用例复跑证明未误伤）；`id` 格式严格对象不携带 `productCode`（传了按契约 422）；保留旧 `batchId` 不重验归属；跨货主批次与备注同请求时**整笔回滚**（同事务） | 通过 | `plans.test.ts`「完整明细格式换商品 422…」HTTP 回归（含 message 精确断言 + 不含「删除该行/重新添加」）；`boundary-http.test.ts` 既有 409 用例；`line-batch-grade.test.ts`「B 收口：编辑不可改单头货主/行商品…」；均断言 revision、批次/批号/等级/模式/备注/库存未部分写入 |
 | 5a | 编辑归属校验与写行同事务：失败请求整笔回滚（备注/批次/等级/计量/库存均不变） | 通过 | 同上用例的失败后 DB 断言；`editOutboundPlan` 在 `db.transaction` 内校验 + UPDATE |
 | 6 | 批次/等级可选维度：空=未分批/未分级、互不依赖；按件重不强制批次；停用批次不能新选、历史/停用后仅改备注可用 | 通过 | `line-batch-grade.test.ts` 可选维度/停用/保留旧批次用例；E2E 第 1 例 |
 | 7 | 等级：≤32、trim、空串→NULL、自由输入、无白名单；候选仅 `batchGradeSuggestions` 五常量（历史值后置，见 P3A-5） | 通过 | 契约/API 测试；`measure-fields.tsx` 仅常量；DECISION_LOG P3A-5 与 SPEC §3.2 一致 |
