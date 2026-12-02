@@ -2,7 +2,7 @@
 
 > 2026-11-09 文档入库状态：C01–C18已按通过的评审和四项用户决策定点修订，闭环见 [DOC_REVIEW.md](DOC_REVIEW.md) §9；规格已对齐不表示服务能力已实现。已有批次的“完成”须按原验收记录区分代码、自动化、设备与生产。011 开发库已按
 
-> **产品状态（2026-12-02）：首版业务需求定稿，专项规格分批收口。** 见 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §7；P3-3a（042）收口见 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)（未合并 master）。 [应用计划与执行记录](MIGRATION_011_APPLICATION_PLAN.md) 应用；B6a与012的本地验收见 [B6A_ACCEPTANCE.md](B6A_ACCEPTANCE.md)。
+> **产品状态（2026-12-02）：首版业务需求定稿，专项规格分批收口。** 见 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §7；P3-3a（042）收口见 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)（L3 `c9ce9fb`：单测 838/838、E2E 主 402/目录 20；未合并 master）。 [应用计划与执行记录](MIGRATION_011_APPLICATION_PLAN.md) 应用；B6a与012的本地验收见 [B6A_ACCEPTANCE.md](B6A_ACCEPTANCE.md)。
 
 ## 1. 权威顺序（冲突时从上到下）
 

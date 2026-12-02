@@ -1,7 +1,7 @@
 # P3-3a 单据行批次/等级/计量模式/具体件重 — 验收记录
 
 > 批次：P3-3a（P3-3 第一段；件重桶层 P3-3b 才做）。迁移 **042**。分支 `codex/p3-3a-line-batch-grade`（起点 `master@2346e2d`）。
-> 状态：**已收口，未合并 master**（合并需用户批准）。代码最终 SHA `8c8a049`（t9 修 T7-1/2/3）+ 本收口 docs；t7/t10 复审 **verdict=pass**，L3 在最终 SHA 一次、主/目录分别记录（§4）。
+> 状态：**已收口，未合并 master**（合并需用户批准）。代码最终 SHA `8c8a049`（t9 修 T7-1/2/3）+ 收口 docs `c9ce9fb`；t7/t10 复审 **verdict=pass**；**L3 在 `c9ce9fb` 一次通过：完整单测 838/838、E2E 主 402/402、目录 20/20（分别记录，§4）**；本记录回填为 docs-only 提交（代码/测试与 `c9ce9fb` 相同）。
 > 日期：2026-12-02。评审链：t3 **needs_revision**（F1–F4）→ t5 `42addb8` → t6 **pass** → 用户更正商品层级（商品/型号 → 批号 → 等级）→ t4 `591b553` 修正 → t7 **needs_revision**（T7-1…5）→ t9 `8c8a049` 修 T7-1/2/3 → t10 **pass** → t8 收口（本记录）。
 > 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…15（P3A-10 旧口径保留为已废弃历史）、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
 
@@ -64,6 +64,7 @@
 | 11 | Web 行编辑/详情与布局：入库第二行、出库新建/编辑、详情元信息；1440/1280 无整页横滚；不新增路由/侧栏 | 通过 | 新 E2E 3/3（均断言两档无横滚）；截图 8 张 + `capture-meta.txt`（`.local/evidence/p3-3a/`） |
 | 12 | 受影响回归与映射：master-b6a 修复后稳定通过；impact-map 补 `document-lines`、master-b6a 纳入 inbound/document-lines；`--base=origin/master --dry-run` exit 0 | 通过 | master-b6a 隔离 1/1 + `--repeat-each=2` 2/2；impact 单测 18/18；dry-run exit 0（主 118 + 目录 7） |
 | 13 | L0/构建：`npm run build`、`npm run check:preflight` | 通过 | build exit 0；preflight exit 0（设计 token 新增 0） |
+| 14 | L3 合并门禁：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别） | 通过 | `c9ce9fb` 一次：单测 **838/838**；主 **402/402**；目录 **20/20**；均 exit 0、flaky 0、无重跑（§4） |
 
 ## 4. 验证与 L3 证据
 
@@ -83,13 +84,15 @@
 
 **B 批次归属验收（临时库，`.local/evidence/p3-3a/`）**：干净库四类异常入库/出库均 0；注入（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符各 1）后计数各 1 且逐行清单命中对应行；清理后回 0。异常只在 `batch_id IS NOT NULL` 行统计，清 NULL 不算修复。**等级依附批次**：§4 的 `*_grade_without_batch` 两表分别 0；库层 CHECK 拒绝「有等级无批次」插入。修正后在临时库（迁移 042 + seed）实跑 `verify-line-batch-grade.sql` exit 0：§2 列出两个 `*_line_grade_batch_chk`，§4 含 `inbound/outbound_grade_without_batch` 两列且为 0（`.local/evidence/p3-3a/verify-grade-batch.log`）。
 
-**L3（t8 在最终 SHA 执行，主/目录分别运行、分别判定；同 SHA 同条件一次）**
+**L3（t8 在 `c9ce9fb` 执行一次；主/目录分别运行、分别判定；无 retry）**
 
 | 项目 | 命令 | 结果 |
 |---|---|---|
-| 完整单测 | `npm run test` | **待 t8 执行** |
-| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | **待 t8 执行** |
-| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | **待 t8 执行** |
+| 完整单测 | `npm run test` | **838/838 pass，exit 0**（2079.3s；`.local/t8-l3-test.log`） |
+| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | **402 passed / 0 failed / 0 flaky，exit 0**（2911.1s；`.local/t8-l3-e2e.log`、`.local/e2e-artifacts/suites/main.log`） |
+| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | **20 passed / 0 failed / 0 flaky，exit 0**（299.8s；`.local/e2e-artifacts/suites/catalog.log`） |
+
+> L3 口径：同一 SHA `c9ce9fb`、同一命令/worker/库口径一次；主套件失败不短路目录套件（本次两套件均 exit 0）；无 flaky、无需重跑。L3 SHA 含代码 `8c8a049` 与收口 docs `c9ce9fb`；本记录回填提交仅 docs。
 
 > 历史说明：t4 在等级层级修正前曾跑过一次完整 L3（SHA `99f6f7e`）：完整单测 838/838 pass；E2E 主套件 401 passed + 1 failed（`boundary.spec.ts` 旧行 payload 期望未含 P3-3a 字段）、目录 20/20。该轮已因等级模型修正作废，仅作过程记录，**不构成 L3 通过**。
 
