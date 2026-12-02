@@ -1,21 +1,28 @@
 import { ProForm, ProFormDigit, ProFormList, ProFormText } from '@ant-design/pro-components';
-import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundLineInputSchema } from '@wms/contracts';
+import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, inboundLineInputSchema, type LineMeasureMode } from '@wms/contracts';
 import { CopyOutlined, DeleteOutlined } from '@ant-design/icons';
-import { useState, type ClipboardEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { masterDataKeys } from '../master-data/keys';
 import { useMasterItem } from '../master-data/use-master-item';
 import { Form, Popconfirm } from 'antd';
-import { tonnesToGrams } from '../../lib/weight-input';
+import { gramsToTonnes, tonnesToGrams } from '../../lib/weight-input';
 import { HintIconButton } from '../../components/HintIconButton';
 import { MasterSelect } from '../master-data/select';
 import { CustomFieldLineFields } from '../custom-fields/fields';
+import { LineMeasureFields } from '../document-lines/measure-fields';
+import { lineMeasureCopy } from '../document-lines/copy';
+import { piecesTotalGrams } from '../document-lines/measure-format';
 import { receiptEditorCopy as text } from './editor-copy';
 
 export interface ReceiptLine {
   productCode?: string;
   packages?: number;
   weightTonnes?: number;
+  measureMode?: LineMeasureMode;
+  batchId?: string | null;
+  grade?: string | null;
+  pieceWeightsGrams?: number[];
   memo?: string | null;
   customFields?: Record<string, unknown>;
 }
@@ -28,6 +35,8 @@ function rejectSignedOrExponentialPaste(event: ClipboardEvent<HTMLInputElement>)
 function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   const form = Form.useFormInstance();
   const code = Form.useWatch(['lines', index, 'productCode'], form);
+  const mode = Form.useWatch<LineMeasureMode | undefined>(['lines', index, 'measureMode'], form) ?? 'package_tonne';
+  const pieceMode = mode === 'piece_weight';
   const product = useMasterItem('products', code);
   const client = useQueryClient();
   return (
@@ -61,16 +70,21 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
         <ProFormDigit
           name="packages"
           placeholder={text.piecesHint}
-          label={text.packages}
-          rules={[
-            { required: true, message: text.enterPackages },
-            {
-              validator: async (_, value) => {
-                if (value != null && !inboundLineInputSchema.shape.packages.safeParse(value).success)
-                  throw new Error(text.packageRange);
-              },
-            },
-          ]}
+          label={pieceMode ? lineMeasureCopy.packagesAuto : text.packages}
+          disabled={pieceMode}
+          rules={
+            pieceMode
+              ? []
+              : [
+                  { required: true, message: text.enterPackages },
+                  {
+                    validator: async (_, value) => {
+                      if (value != null && !inboundLineInputSchema.shape.packages.safeParse(value).success)
+                        throw new Error(text.packageRange);
+                    },
+                  },
+                ]
+          }
           fieldProps={{ controls: false, onPaste: rejectSignedOrExponentialPaste, min: 1, precision: 0, step: 1 }}
         />
       </div>
@@ -79,15 +93,20 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
           name="weightTonnes"
           placeholder="0.0000"
           label={text.tonnes}
-          rules={[
-            { required: true, message: text.enterTonnes },
-            {
-              validator: async (_, value) => {
-                if (value != null && !inboundLineInputSchema.shape.weightGrams.safeParse(tonnesToGrams(value)).success)
-                  throw new Error(text.tonneRange);
-              },
-            },
-          ]}
+          disabled={pieceMode}
+          rules={
+            pieceMode
+              ? []
+              : [
+                  { required: true, message: text.enterTonnes },
+                  {
+                    validator: async (_, value) => {
+                      if (value != null && !inboundLineInputSchema.shape.weightGrams.safeParse(tonnesToGrams(value)).success)
+                        throw new Error(text.tonneRange);
+                    },
+                  },
+                ]
+          }
           fieldProps={{ controls: false, onPaste: rejectSignedOrExponentialPaste, min: tonneStep, max: maxTonnes, precision: 4, step: tonneStep }}
         />
       </div>
@@ -110,6 +129,44 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   );
 }
 
+/**
+ * 批次/等级/计量模式（按件重时还有件重明细）放在主行下方的第二行：
+ * 主行保持原有 6 列，避免 1440/1280 出现整页横向滚动。
+ * 按件重时件数与总重量由件重明细自动统计，用户不再手填。
+ */
+function LineMeasureRow({ index, ownerCode }: { index: number; ownerCode?: string }) {
+  const form = Form.useFormInstance();
+  const code = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
+  const mode = Form.useWatch<LineMeasureMode | undefined>(['lines', index, 'measureMode'], form) ?? 'package_tonne';
+  const pieces = Form.useWatch<number[] | undefined>(['lines', index, 'pieceWeightsGrams'], form);
+  const previousMode = useRef(mode);
+  useEffect(() => {
+    if (previousMode.current === mode) return;
+    previousMode.current = mode;
+    if (mode !== 'piece_weight') {
+      form.setFieldValue(['lines', index, 'pieceWeightsGrams'], undefined);
+      return;
+    }
+    form.setFieldValue(['lines', index, 'packages'], pieces?.length ?? 0);
+    form.setFieldValue(['lines', index, 'weightTonnes'], pieces?.length ? gramsToTonnes(piecesTotalGrams(pieces)) : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在计量模式切换时同步
+  }, [mode]);
+  useEffect(() => {
+    if (mode !== 'piece_weight') return;
+    form.setFieldValue(['lines', index, 'packages'], pieces?.length ?? 0);
+    form.setFieldValue(['lines', index, 'weightTonnes'], pieces?.length ? gramsToTonnes(piecesTotalGrams(pieces)) : 0);
+  }, [form, index, mode, pieces]);
+  return (
+    <LineMeasureFields
+      namePrefix={[]}
+      watchPrefix={['lines', index]}
+      ownerCode={ownerCode}
+      productCode={code}
+      withPieceWeights
+    />
+  );
+}
+
 function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabled: boolean; onRemove: () => void }) {
   const [confirming, setConfirming] = useState(false);
   return (
@@ -127,6 +184,7 @@ function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabl
 
 export function ReceiptLines({ busy }: { busy: boolean }) {
   const form = Form.useFormInstance();
+  const ownerCode = Form.useWatch<string | undefined>('ownerCode', form);
   const headings = [text.sequence, text.product, text.packages, text.tonnes, documentExtraCopy.lineMemo, text.action];
   return (
     <section className="receipt-section">
@@ -151,24 +209,27 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
             itemRender={({ listDom }) => listDom}
           >
             {(_field, index, actions, count) => (
-              <div className="receipt-columns receipt-line" role="row">
-                <span role="rowheader">{index + 1}</span>
-                <LineFields
-                  index={index}
-                  onAdd={() => {
-                    if (busy || count >= maxLines) return;
-                    actions.add({}, index + 1);
-                    requestAnimationFrame(() =>
-                      form.scrollToField(['lines', index + 1, 'productCode'], { focus: true, block: 'nearest' }),
-                    );
-                  }}
-                />
-                <CustomFieldLineFields objectType="inbound_line" namePrefix={['customFields']} />
-                <div role="cell" className="receipt-actions">
-                  <HintIconButton type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines}
-                    aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />
-                  <LineDeleteButton index={index} disabled={busy || count <= 1} onRemove={() => actions.remove(index)} />
+              <div className="receipt-line-group">
+                <div className="receipt-columns receipt-line" role="row">
+                  <span role="rowheader">{index + 1}</span>
+                  <LineFields
+                    index={index}
+                    onAdd={() => {
+                      if (busy || count >= maxLines) return;
+                      actions.add({}, index + 1);
+                      requestAnimationFrame(() =>
+                        form.scrollToField(['lines', index + 1, 'productCode'], { focus: true, block: 'nearest' }),
+                      );
+                    }}
+                  />
+                  <CustomFieldLineFields objectType="inbound_line" namePrefix={['customFields']} />
+                  <div role="cell" className="receipt-actions">
+                    <HintIconButton type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines}
+                      aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />
+                    <LineDeleteButton index={index} disabled={busy || count <= 1} onRemove={() => actions.remove(index)} />
+                  </div>
                 </div>
+                <LineMeasureRow index={index} ownerCode={ownerCode} />
               </div>
             )}
           </ProFormList>

@@ -20,6 +20,7 @@ import { ShipmentRecords, ClosureEvidence } from './shipment-records';
 import { shipmentCopy as text } from './shipment-copy';
 import { CustomFieldReadonlySection, CustomFieldLineValues } from '../custom-fields/values';
 import { productLabel } from '../../lib/product-label';
+import { lineMeasureMeta } from '../document-lines/measure-format';
 
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
   const admin = useIsAdmin();
@@ -48,6 +49,12 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
     return true;
   }
   const entering = entry && !readOnly && (editable || awaitingResult);
+  // P3-3a：批次/等级/计量是计划行属性；实发行没有这些列，按 lineId 取计划行说明展示。
+  const lineMeasures = new Map<string, string>();
+  for (const line of order.lines) {
+    const text = lineMeasureMeta(line);
+    if (text) lineMeasures.set(line.id, text);
+  }
   return (
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
@@ -70,7 +77,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
             }}
           />
         ) : (
-          shipments && <ActualLines lines={shipments.lines} />
+          shipments && <ActualLines lines={shipments.lines} lineMeasures={lineMeasures} />
         )}
         <CustomFieldLineValues
           objectType="outbound_line"

@@ -12,6 +12,7 @@ import { Button, Form, Popconfirm, Tooltip } from 'antd';
 import { MasterSelect } from '../master-data/select';
 import { productLabel } from '../../lib/product-label';
 import { CustomFieldLineFields } from '../custom-fields/fields';
+import { LineMeasureFields } from '../document-lines/measure-fields';
 import { planEditorCopy as text } from './editor-copy';
 
 type Name = string | (string | number)[];
@@ -77,7 +78,19 @@ function Extras({ index }: { index?: number }) {
     </>
   );
 }
-function NewPlanLines() {
+function NewPlanMeasure({ index, ownerCode }: { index: number; ownerCode?: string | undefined }) {
+  const form = Form.useFormInstance();
+  const productCode = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
+  return (
+    <LineMeasureFields
+      namePrefix={[]}
+      watchPrefix={['lines', index]}
+      ownerCode={ownerCode}
+      productCode={productCode}
+    />
+  );
+}
+function NewPlanLines({ ownerCode }: { ownerCode?: string | undefined }) {
   const form = Form.useFormInstance();
   return (
     <ProFormList
@@ -90,42 +103,56 @@ function NewPlanLines() {
       itemRender={({ listDom }) => listDom}
     >
       {(_field, index, action, count) => (
-        <div role="row" className="receipt-columns receipt-line">
-          <span role="rowheader">{index + 1}</span>
-          <div role="cell">
-            <ProForm.Item name="productCode" label={text.product} rules={[{ required: true }]}>
-              <MasterSelect catalog="products" dropdownCreateLabel={text.createProduct} />
-            </ProForm.Item>
+        <div className="receipt-line-group">
+          <div role="row" className="receipt-columns receipt-line">
+            <span role="rowheader">{index + 1}</span>
+            <div role="cell">
+              <ProForm.Item name="productCode" label={text.product} rules={[{ required: true }]}>
+                <MasterSelect catalog="products" dropdownCreateLabel={text.createProduct} />
+              </ProForm.Item>
+            </div>
+            <PlanAmounts index={index} editing={false} />
+            <Extras />
+            <CustomFieldLineFields objectType="outbound_line" namePrefix={['customFields']} />
+            <div role="cell" className="receipt-actions">
+              <Tooltip title={text.copy}>
+                <Button
+                  type="text"
+                  icon={<CopyOutlined />}
+                  aria-label={text.copy}
+                  disabled={count >= OUTBOUND_MAX_LINES}
+                  onClick={() => action.add({ ...form.getFieldValue(['lines', index]) }, index + 1)}
+                />
+              </Tooltip>
+              <Popconfirm title={text.confirmRemove} disabled={count <= 1} onConfirm={() => action.remove(index)}>
+                <Button
+                  type="text"
+                  icon={<DeleteOutlined />}
+                  aria-label={text.remove}
+                  title={text.remove}
+                  disabled={count <= 1}
+                />
+              </Popconfirm>
+            </div>
           </div>
-          <PlanAmounts index={index} editing={false} />
-          <Extras />
-          <CustomFieldLineFields objectType="outbound_line" namePrefix={['customFields']} />
-          <div role="cell" className="receipt-actions">
-            <Tooltip title={text.copy}>
-              <Button
-                type="text"
-                icon={<CopyOutlined />}
-                aria-label={text.copy}
-                disabled={count >= OUTBOUND_MAX_LINES}
-                onClick={() => action.add({ ...form.getFieldValue(['lines', index]) }, index + 1)}
-              />
-            </Tooltip>
-            <Popconfirm title={text.confirmRemove} disabled={count <= 1} onConfirm={() => action.remove(index)}>
-              <Button
-                type="text"
-                icon={<DeleteOutlined />}
-                aria-label={text.remove}
-                title={text.remove}
-                disabled={count <= 1}
-              />
-            </Popconfirm>
-          </div>
+          <NewPlanMeasure index={index} ownerCode={ownerCode} />
         </div>
       )}
     </ProFormList>
   );
 }
-export function PlanLines({ order, balances }: { order?: Detail; balances?: ShipmentQuantity[] }) {
+export function PlanLines({
+  order,
+  ownerCode,
+  balances,
+}: {
+  order?: Detail;
+  ownerCode?: string;
+  balances?: ShipmentQuantity[];
+}) {
+  const form = Form.useFormInstance();
+  const watchedOwner = Form.useWatch<string | undefined>('ownerCode', form);
+  const owner = ownerCode ?? watchedOwner;
   const headings: string[] = [
     text.sequence,
     text.product,
@@ -149,25 +176,34 @@ export function PlanLines({ order, balances }: { order?: Detail; balances?: Ship
           </div>
           {order ? (
             order.lines.map((line, index) => (
-              <div key={line.id} role="row" className="receipt-columns receipt-line">
-                <span role="rowheader">{index + 1}</span>
-                <span role="cell">
-                  {productLabel(line.productName, line.productCode)}
-                </span>
-                {order.status === 'partially_shipped' ? (
-                  <PlanAmounts index={index} editing balance={balances?.find((b) => b.lineId === line.id)} />
-                ) : (
-                  <>
-                    <span role="cell">{line.plannedPackages}</span>
-                    <span role="cell">{tonnes(line.plannedWeightGrams)}</span>
-                  </>
-                )}
-                <Extras index={index} />
-                <CustomFieldLineFields objectType="outbound_line" namePrefix={['lineExtras', index, 'customFields']} />
+              <div key={line.id} className="receipt-line-group">
+                <div role="row" className="receipt-columns receipt-line">
+                  <span role="rowheader">{index + 1}</span>
+                  <span role="cell">
+                    {productLabel(line.productName, line.productCode)}
+                  </span>
+                  {order.status === 'partially_shipped' ? (
+                    <PlanAmounts index={index} editing balance={balances?.find((b) => b.lineId === line.id)} />
+                  ) : (
+                    <>
+                      <span role="cell">{line.plannedPackages}</span>
+                      <span role="cell">{tonnes(line.plannedWeightGrams)}</span>
+                    </>
+                  )}
+                  <Extras index={index} />
+                  <CustomFieldLineFields objectType="outbound_line" namePrefix={['lineExtras', index, 'customFields']} />
+                </div>
+                <LineMeasureFields
+                  namePrefix={['lineExtras', index]}
+                  watchPrefix={['lineExtras', index]}
+                  ownerCode={owner}
+                  productCode={line.productCode}
+                  disabled={order.status === 'partially_shipped'}
+                />
               </div>
             ))
           ) : (
-            <NewPlanLines />
+            <NewPlanLines ownerCode={owner} />
           )}
         </div>
       </div>

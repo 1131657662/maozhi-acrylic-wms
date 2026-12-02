@@ -1,11 +1,11 @@
 # 功能：入库
 
-> 代码事实摘要。最后核对：2026-11-28，提交 `747e36d`，分支 `codex/multi-owner-p1-1`。
-> 权威规格：`docs/DOMAIN_RULES.md`、`docs/INBOUND_*`、`docs/UX_STANDARDS.md`。
+> 代码事实摘要。最后核对：2026-12-02（P3-3a Web），此前 `747e36d`，分支 `codex/p3-3a-line-batch-grade`。
+> 权威规格：`docs/DOMAIN_RULES.md`、`docs/INBOUND_*`、`docs/P3_3A_SPEC.md`、`docs/UX_STANDARDS.md`。
 
 ## 1. 职责
 
-Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品），**只录包数和总吨数**，不扫码、不用统一件重推算总重量；登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。货主字段为 `ownerCode`；`supplierCode` 仅作一个兼容阶段的旧请求别名读入并映射到货主，不双写。
+Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品），**每行二选一计量**：按包/吨（录包数 + 本行总吨数）或按件重（逐件录人工单件重量，件数与总重量自动统计，100 克精度）；**不扫码、不用统一件重推算总重量**。P3-3a 起每行还可带可选维度批次、等级与计量模式；批次/等级不进库存键，聚合库存仍按包数+吨数写入。登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。货主字段为 `ownerCode`；`supplierCode` 仅作一个兼容阶段的旧请求别名读入并映射到货主，不双写。
 
 ## 2. 入口
 
@@ -33,11 +33,14 @@ Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品�
 5. 生成 `id`（UUID）与单号：`allocateNumber(tx,'inbound', payload.receiptNo, 上海日)`；`RK-YYYYMMDD-NNN`，容量 999。
 6. 解析车辆（`resolveDocumentVehicle`），必要时建档并记 `inbound_vehicle_uses`。
 7. 写 `inbound_receipts`（状态 `pending`/`pending`）与 `inbound_lines`（行 ID `${receiptId}-NN`）；主表与行上的 `customFields` 先按 `custom_field_defs` 校验（`custom-fields/values.ts`，必填/数字小数位/选项/日期/布尔、未知或停用 key 422 中文），无值写 NULL（P2-4，037）。
+7a. 行计量/批次（P3-3a，`document-lines/measure.ts`）：`measureMode` 缺省 `package_tonne`；按包/吨行不得带件重明细；按件重行必须带 `pieceWeightsGrams`（逐件整数克、100 的整数倍、单件 ≤2000 kg、单行 ≤10000 件），且件数=包数、Σ件重=总重量。批次可选：有 `batchId` 时必须属于本单货主与该行商品且启用（`LINE_BATCH_*` 422），批号写 `batch_no_snapshot`；等级为 ≤32 字自由文本（空=未分级，不做白名单）。
 8. 行级 `requireInventoryProduct`：商品必须有库存资格（`inventory_eligible=1`）且启用。
 9. `captureInboundSnapshots`：写入货主名（`owner_name_snapshot`）、仓库名、联系人、商品名/型号/包装类型快照。
 10. 读回详情 → 写 `operation_log`（含业务日期确认信息）→ 保存幂等结果。
 
 Web（P2-4）：表单「单据信息」后渲染主表动态字段，明细行内渲染行字段（只有启用定义时才占单元格，无定义/全停用整块不渲染，表格列结构不变）；详情在主表后「自定义字段」小节、明细表下方「明细自定义字段」（仅列有值行，空值「—」，数字带单位/小数位，停用历史值标「已停用」只读）。Web 入库列表行不返回 `customFields`（列表不展示字段值，`rowTokens` 与选中导出同形），详情与 `/api/v1/inbound` 列表仍返回。
+
+Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/总重量/行备注/操作），批次、等级、计量模式（按件重时还有件重明细）放在每行下方的 `receipt-line-measure` 第二行，避免 1440/1280 整页横向滚动。批次候选按「货主 + 行商品」查询 `/master/batches`（只提供启用批次，当前已选批次即使停用也回显批号、不展示 UUID）；等级候选为 `batchGradeSuggestions` 常量 + 自由输入；切到按件重后件数与总重量由件重明细自动写入且主行输入禁用，弹窗按完全相等的单件重量归组累计、可增删组。详情行的商品单元格下方展示「批次 … · 等级 … · 按件重」与件重摘要；模板复制带入批次/等级/计量/件重，新单仍由服务端重新校验批次归属与启用。
 
 ### 3.2 确认（`confirm.ts:10-43`）
 
@@ -67,7 +70,7 @@ Web（P2-4）：表单「单据信息」后渲染主表动态字段，明细行�
 | 表 | 用途 | 关键点 |
 |---|---|---|
 | `inbound_receipts` | 表头 | `receipt_no` 唯一；`status`、`posting_state`、`source_id`（历史来源）、`confirmation_operation_id`、快照字段、`custom_fields`（P2-4 自定义字段值 JSON，空为 NULL） |
-| `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注、`custom_fields`（P2-4） |
+| `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注、`custom_fields`（P2-4）；P3-3a 起 `batch_id`/`batch_no_snapshot`/`grade`（可空）、`measure_mode`（`package_tonne`/`piece_weight`，默认前者）、`piece_weights_json`（仅按件重行，整数克数组） |
 | `inbound_vehicle_uses` / `master_vehicles` | 车辆使用记录 | 首次使用建档并累计 `use_count` |
 | `stock` | 库存格 | 主键逻辑为 `(warehouse_code, product_code)` + 软删标识；由 `inventory/posting.ts` 写入 |
 | `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行；P3-0a 起含业务日期 `effective_date` 与推算标记 `effective_date_source`（确认流水取单据业务日期，撤销/更正/调整取操作日） |
@@ -95,13 +98,14 @@ legacy 只读：source_id 非空 / posting_state='legacy'
 ## 6. 关键不变量与易错点
 
 1. 登记**不写库存**；只有 `confirm` 才入账。
-2. 入库**不扫码**；不要从条码目录或统一件重推算重量。
+2. 入库**不扫码**；不要从条码目录或统一件重推算重量。按件重模式只认逐件录入的单件重量（件数与总重量由它统计），不做区间/档位，也不用统一件重反推。
 3. 历史单（`source_id` 非空或 `posting_state='legacy'`）不能再次确认。
 4. 确认必须在同一事务内完成：操作、库存、流水、状态、审计、幂等结果，缺一不可。
 5. 撤销用补偿流水，**不改原流水、不复用原单号**；作废只允许未入账。
 6. 盘点进行中的仓库禁止入库确认（`assertWarehouseOpen`）。
 7. 行 ID 是 `${receiptId}-NN` 的字符串，不是 UUID；下游按 `source_line_id` 引用。
 8. 自定义字段（P2-4）：登记表单在「单据信息」后、明细前渲染入库主表字段，明细行内渲染入库明细字段（没有启用定义时整块与行内单元格都不渲染）；只把启用定义放进新表单，必填前端先拦、服务端再校验；值不参与库存、确认、状态与数量计算。详情页按 `sort_order` 展示，停用字段只在有历史值时以「已停用」只读展示（`features/custom-fields/*`）。
+9. 批次/等级/计量模式（P3-3a）：批次与等级都是**可选维度**（空=未分批/未分级，互不依赖）；有批次时必须属于单据货主 + 该行商品且启用；批号只由服务端回填快照，客户端不得直写 `batchNo`；件重必须是 100 克的整数倍。**这些维度都不进库存键**：确认入库仍只写 `stock`/`stock_journal` 的包数与吨数，不改库存聚合口径。
 
 ## 7. 已知缺口 / 待确认
 

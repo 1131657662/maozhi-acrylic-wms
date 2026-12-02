@@ -1,4 +1,4 @@
-import { ConfigProvider, Table, theme, type TableColumnsType } from 'antd';
+import { ConfigProvider, Table, Typography, theme, type TableColumnsType } from 'antd';
 import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { receiptEditorCopy as editor } from './editor-copy';
 import { detailCopy as text, detailValue } from './detail-copy';
@@ -7,8 +7,32 @@ import { DocumentSummaryRow } from '../../components/DocumentSummaryRow';
 import { OverflowText } from '../../components/OverflowText';
 import { productLabel } from '../../lib/product-label';
 import { CustomFieldLineValues } from '../custom-fields/values';
+import { lineMeasureCopy } from '../document-lines/copy';
+import { lineMeasureMeta, pieceWeightsText } from '../document-lines/measure-format';
+import '../document-lines/line-measure.css';
 
 type Line = InboundReceipt['lines'][number];
+
+/** 详情里的行批次/等级/计量：主行仍显示商品，第二行显示可选维度与逐件重量摘要。 */
+function LineProduct({ line }: { line: Line }) {
+  const meta = lineMeasureMeta(line);
+  const pieces = line.measureMode === 'piece_weight' ? pieceWeightsText(line.pieceWeightsGrams) : null;
+  return (
+    <div>
+      <OverflowText text={productLabel(detailValue(line.productName), line.productCode)} />
+      {meta && (
+        <Typography.Text type="secondary" className="receipt-line-meta">
+          <OverflowText text={meta} />
+        </Typography.Text>
+      )}
+      {pieces && (
+        <Typography.Text type="secondary" className="receipt-line-meta">
+          <OverflowText text={`${lineMeasureCopy.pieceWeights} ${pieces}`} />
+        </Typography.Text>
+      )}
+    </div>
+  );
+}
 function visibleColumns(lines: Line[]): TableColumnsType<Line> {
   const columns: TableColumnsType<Line> = [
     { title: editor.sequence, key: 'sequence', width: 92, render: (_, __, index) => index + 1 },
@@ -16,7 +40,7 @@ function visibleColumns(lines: Line[]): TableColumnsType<Line> {
       title: editor.product,
       key: 'product',
       ellipsis: { showTitle: false },
-      render: (_, line) => <OverflowText text={productLabel(detailValue(line.productName), line.productCode)} />,
+      render: (_, line) => <LineProduct line={line} />,
     },
   ];
   if (lines.some((l) => detailValue(l.productModel) !== text.missing))

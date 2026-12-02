@@ -13,6 +13,7 @@ import { DocumentDraftPanel } from '../../components/form-protection/DocumentDra
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
 import { tonnesToGrams } from '../../lib/weight-input';
+import { piecesTotalGrams } from '../document-lines/measure-format';
 import { useBackdateConfirmation } from '../business-date/use-backdate-confirmation';
 import { receiptEditorCopy as text } from './editor-copy';
 import { ReceiptFields, ReceiptNumberPreview } from './editor-fields';
@@ -52,13 +53,22 @@ function useReceiptEditor(sourceNo?: string) {
         vehicleNo: values.vehicleNo?.trim() || undefined,
         backdateConfirmed: true,
         customFields: customFieldPayload(values.customFields),
-        lines: values.lines.map((line) => ({
-          productCode: line.productCode!,
-          packages: line.packages!,
-          weightGrams: tonnesToGrams(line.weightTonnes!),
-          memo: line.memo,
-          customFields: customFieldPayload(line.customFields),
-        })),
+        lines: values.lines.map((line) => {
+          const pieceMode = line.measureMode === 'piece_weight';
+          const pieces = line.pieceWeightsGrams ?? [];
+          return {
+            productCode: line.productCode!,
+            // P3-3a：按件重行的件数与总重量由逐件重量自动统计，不再取手填值。
+            packages: pieceMode ? pieces.length : line.packages!,
+            weightGrams: pieceMode ? piecesTotalGrams(pieces) : tonnesToGrams(line.weightTonnes!),
+            measureMode: line.measureMode ?? 'package_tonne',
+            batchId: line.batchId ?? null,
+            grade: line.grade?.trim() || null,
+            ...(pieceMode ? { pieceWeightsGrams: pieces } : {}),
+            memo: line.memo,
+            customFields: customFieldPayload(line.customFields),
+          };
+        }),
       });
       draft.saved();
       navigate(`/inbound/${receipt.id}`);

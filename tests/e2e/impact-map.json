@@ -48,13 +48,16 @@
       "tests/e2e/inbound-reading-order.spec.ts",
       "tests/e2e/inbound-template.spec.ts",
       "tests/e2e/inbound-vehicle.spec.ts",
+      "tests/e2e/line-batch-grade.spec.ts",
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
+    "apps/web/src/features/document-lines/": ["tests/e2e/line-batch-grade.spec.ts"],
     "apps/web/src/features/outbound/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/inventory-outbound.spec.ts",
+      "tests/e2e/line-batch-grade.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",

@@ -1,11 +1,11 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-11-27，提交 `99541b2`，分支 `codex/f11-paste-batch`。
-> 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
+> 代码事实摘要。最后核对：2026-12-02（P3-3a Web），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
+> 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/P3_3A_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责
 
-Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前；目标为 PDA 与小程序都能扫码或选件重桶，见 `DEVICE_ENDPOINT_SPEC.md`）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；端侧扫码/选桶永不参与库存计算。
+Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前；目标为 PDA 与小程序都能扫码或选件重桶，见 `DEVICE_ENDPOINT_SPEC.md`）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；端侧扫码/选桶永不参与库存计算。P3-3a 起计划行可带可选维度批次、等级与计量模式（按包/吨或按件重）；它们只是行属性，不参与库存扣减与实发计算。
 
 ## 2. 入口
 
@@ -41,6 +41,7 @@ Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前
 2. 幂等重放（`outbound.create`）。
 3. 业务日期校验；**货主（必填 `ownerCode`，写入请求货主与名称快照，不再用默认货主）**、客户/仓库/商品必须启用，商品必须有库存资格。
 4. 生成单号 `CK-YYYYMMDD-NNN`（容量 999）；写 `outbound_orders` 与 `outbound_lines`（`line_position` 从 1 开始）；主表与行上的 `customFields` 先按定义校验（`custom-fields/values.ts`），无值写 NULL（P2-4，037）。
+4a. 行计量/批次（P3-3a，`document-lines/measure.ts`）：`measureMode` 缺省 `package_tonne`；批次可选，有 `batchId` 时必须属于本单货主与该行商品且启用（`LINE_BATCH_*` 422），批号写 `batch_no_snapshot`；等级 ≤32 字自由文本。出库计划行**不存件重明细**（实发件重归 P3-3b/P4），只校计量模式与批次组合。
 5. 快照：货主名、客户名、仓库名、联系人/地址、商品名/型号/包装；车辆按需建档。
 6. 审计 + 幂等结果。
 
@@ -48,8 +49,9 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 
 ### 3.2 编辑计划（`plans.ts:70-108`）
 
-- 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库/货主不可改（P1-3：请求回带不同 `ownerCode` → 422 `OWNER_NOT_EDITABLE`）；明细只能改 `contract_no`/`memo`，商品与计划数量不可改（`edit-policy.ts`）。
+- 仅 `open` 且非历史来源（`source_id IS NULL`）可编辑；单号不可改；客户/仓库/货主不可改（P1-3：请求回带不同 `ownerCode` → 422 `OWNER_NOT_EDITABLE`）；明细只能改 `contract_no`/`memo`、批次/等级/计量模式（P3-3a），商品与计划数量不可改（`edit-policy.ts`）。未提交的计量字段保持原值；只有切换/新选批次时才重新校验批次归属与启用状态（批次停用后仍可改备注）。
 - 自定义字段（P2-4）：未提交 `customFields` 保持原值；提交时启用字段整体替换、停用字段历史值保留（`custom-fields/values.ts`）；字段编辑不触碰发货/库存/扫码事实。Web 计划表单在「单据信息」后渲染出库主表字段、明细行内的出库明细字段（`features/custom-fields/fields.tsx`），编辑态用 `lineExtras[i].customFields` 回填；详情页按定义 `sort_order` 展示（`values.tsx`），停用字段只在有历史值时只读展示。
+- Web（P3-3a）：新建与编辑计划的明细主行保持原列，批次/等级/计量模式放在每行下方的 `receipt-line-measure` 第二行；批次候选按「货主 + 行商品」查询且不展示 UUID；详情页在实发明细商品单元格下方按计划行展示「批次 … · 等级 … · 按件重」。
 - 使用 `revision + digest` 乐观锁（`checkRevision`）；成功后 `revision+1`。
 
 ### 3.3 扫码事实（`scan/service.ts:42-98`）
@@ -115,7 +117,7 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 | 表 | 用途 | 关键点 |
 |---|---|---|
 | `outbound_orders` | 计划表头 | `status`、`revision`、`source_id`、`scan_closed_at`、`short_close_*`、客户/仓库快照、`owner_code`（033 起 NOT NULL）/`owner_name_snapshot`（Web 列表 `owner` 过滤与货主显示；P1-3 起新单必须显式传 `ownerCode`）、`custom_fields`（P2-4 自定义字段值 JSON） |
-| `outbound_lines` | 计划明细 | 计划包数/重量、`scan_packages`/`scan_weight_grams`、合同号/备注、`custom_fields`（P2-4 自定义字段值 JSON） |
+| `outbound_lines` | 计划明细 | 计划包数/重量、`scan_packages`/`scan_weight_grams`、合同号/备注、`custom_fields`（P2-4 自定义字段值 JSON）；P3-3a 起 `batch_id`/`batch_no_snapshot`/`grade`（可空）、`measure_mode`（默认 `package_tonne`），不存件重明细 |
 | `scan_facts` | 扫码记录 | UUID 主键、条码、重量、目录版本、设备、payload hash；不可变 |
 | `scan_fact_context` | 事实上下文 | 作业行归属、目录规格、context hash |
 | `outbound_shipments` / `outbound_shipment_lines` | 分批发货 | `seq`、车辆、业务日、操作人、每行实发与溢发原因 |
@@ -153,10 +155,11 @@ scan_closed_at 独立于 status，只表示「结束扫码」
 6. 已入账不能作废；只能撤销并留补偿流水。
 7. 单号、客户、仓库、计划商品与数量在创建后不可改（部分发货后只能改计划行与表头有限字段）。
 8. 历史单（`source_id` 非空）只读：不能再次扣库存、不能作为扫码/清点对象。
+9. 批次/等级/计量模式（P3-3a）：都是计划行的可选维度（空=未分批/未分级，互不依赖），**不参与库存扣减、实发与待发计算**；有批次时必须属于单据货主 + 该行商品且启用；批号只由服务端回填快照。部分发货后编辑走 `PATCH /outbound/:id/plan`（只接受表头有限字段与计划包吨/合同/备注），Web 在 `partially_shipped` 时禁用批次/等级/计量控件并保留原值，避免提交 422。
 
 ## 7. 已知缺口 / 待确认
 
 - 打印（出库单/套打）未实现（B9）。
 - `docs/FULLSTACK_AUDIT.md` 记录的 F11「Web 清点粘贴候选逐条串行校验」已在本分支改为批量校验（`POST /outbound/:id/scan-candidates/check`，每批 ≤100），分支 `codex/f11-paste-batch` 尚未合并；F11/F12 台账状态见 `docs/AUDIT_FINDINGS.md`。
-- 「部分发货后可修改计划行」的字段范围由 `shipmentPlanSchema` 与 `updatePlanLines` 决定，本文件未逐字段核对；修改前先读这两处。
+- 「部分发货后可修改计划行」的字段范围由 `shipmentPlanSchema`（严格对象）与 `updatePlanLines` 决定：不接受 P3-3a 的批次/等级/计量字段；需要改这些字段时只能在 `open` 状态走 `PATCH /outbound/:id`。
 - 扫码记录的 `payload_hash` 只覆盖 `{planId, fact}`；若上下文（作业行归属）变化，另由 `context_hash` 拦截。
