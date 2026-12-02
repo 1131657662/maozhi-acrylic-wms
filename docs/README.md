@@ -111,6 +111,8 @@
 | `P3_0_ACCEPTANCE.md` | P3-0a/b 库存真实性验收：039 归属日与回填、截止库存 API/导出、Web 截止日抽屉；含 R9 两次 390+1（FL-10/FL-11）与 R10 391+20 的 L3 记录、L3 通过 ≠ FL-11 解决（已合并 master：merge `8eee934`） |
 | `P3_0C_ACCEPTANCE.md` | P3-0c 撤销/更正业务日期验收：默认原业务日（该单全部流水最晚日）、可选非未来日期、审计 before/after、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 重算；t3 评审 pass（F-A/B/C 已在 `a7f08ff` 修复）、L2/L3 证据与 039 down/up 边界；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`** |
 | `MULTI_USER_ACCEPTANCE.md` | 基础多用户 041 验收：041 迁移与回填、账号管理 API/登录角色、路由级角色守卫（34 条 admin-only 反向 + operator 正向）、Web 账号页签与入口隐藏、审计与登录失效；t4 评审 pass、L3 证据与本机边界；**已按授权合并 master：merge `e8061a8`，代码 HEAD `d7c6b3b`，origin/master 同步；合并后收尾 `codex/multi-user-closeout`（仅 docs/.dsh）** |
+| `P3_3A_SPEC.md` | P3-3a（042）单据行批次/等级/计量模式/具体件重短规格：字段与 NULL 语义、批次归属/等级/件重校验、B 收口（不加复合外键）与 A 归 P3-3b 前置 |
+| `P3_3A_ACCEPTANCE.md` | P3-3a（042）验收：B 收口四类异常（入库/出库分别计数 0 + 逐行清单）、编辑零写入与同事务、Web 行编辑/详情与截图证据、L3 主/目录分别记录；**未合并 master** |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
 | `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |

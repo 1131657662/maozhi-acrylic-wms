@@ -51,10 +51,12 @@
 
 - 批次是可空维度：`batch_id` 空 = 未分批，不阻塞保存（不同货主维度不同，有的没有批号）；
 - 有批次时必须存在（否则 422 `LINE_BATCH_NOT_FOUND`）；
+- 行商品必须能**唯一定位**到一条未删除商品（0/多条均 422 `LINE_PRODUCT_NOT_UNIQUE`，不猜、不跳过归属校验）；
 - `product_batches.owner_code` 必须等于单据头货主（422 `LINE_BATCH_OWNER_MISMATCH`）；
 - `product_batches.product_id` 必须等于该行商品 `master_products.id`（422 `LINE_BATCH_PRODUCT_MISMATCH`）；
 - 新建单据/新选批次时批次必须启用（422 `LINE_BATCH_INACTIVE`）；编辑未改批次时不重新校验启用状态（批次停用后仍可改备注）；
-- 批号只由服务端按 `batch_id` 回填快照，客户端不得直写 `batchNo`（防伪造）。
+- 批号只由服务端按 `batch_id` 回填快照，客户端不得直写 `batchNo`（防伪造）；
+- 归属校验与写行在**同一事务**；四类异常（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符）由 `scripts/sql/verify-line-batch-grade.sql` §10 在入库/出库两表分别计数并保留逐行清单，异常不得用「清 NULL」掩盖。
 
 ### 3.2 等级（可选维度）
 
@@ -97,4 +99,4 @@
 
 ## 7. 不做（再次声明）
 
-件重桶层与按桶扣减（P3-3b）、`stock_aggregate`/行 `product_id`（P3-1）、出库实发按桶（P4）、端侧、P2-6、等级主数据/质量状态机、件级追溯、Web 页面（t2）。
+件重桶层与按桶扣减（P3-3b）、`stock_aggregate`（P3-1）、出库实发按桶（P4）、端侧、P2-6、等级主数据/质量状态机、件级追溯、Web 页面（t2）。**A（行 `product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）不在 042，是 P3-3b 前置（P3A-12）**；042 按 B 收口（服务端归属校验 + 验收 SQL 四类异常 0 + 同事务写行）。

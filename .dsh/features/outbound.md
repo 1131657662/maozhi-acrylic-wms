@@ -1,6 +1,6 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-12-02（P3-3a Web），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
+> 代码事实摘要。最后核对：2026-12-02（P3-3a 收口：042 按 B、未合并 master；Web t2 `985104b`、修复 t5 `42addb8`、收口 t4 `d74196c`），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/P3_3A_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责

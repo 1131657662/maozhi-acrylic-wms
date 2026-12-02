@@ -149,7 +149,7 @@
 |---|---|---|
 | `master_products` | 商品 | `id`（UUID 身份）/`owner_code`/`external_code`/`unit`（034）；`inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
 | `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
-| `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属 P3-3 单据行/桶层） |
+| `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属单据行，P3-3a 已实现、未合并；桶层属 P3-3b） |
 | `custom_field_defs` | 自定义字段定义（036，P2-3） | 7 类对象 + 5 类数据类型；`UNIQUE(object_type,field_key)`；`unit`/`decimal_places` 仅数字；下拉 `options_json` 非空数组；停用不删除；不含字段值/索引 |
 | 7 类对象表的 `custom_fields` 列 | 自定义字段值（037，P2-4） | JSON 对象 `{fieldKey: value}`，默认 NULL、读回 `{}`；业务写入同事务同步 038 索引，不参与库存 |
 | `custom_field_index` | 可搜索字段值索引（038，P2-5） | 主键 `(object_type,object_id,field_key)`；`value_text/number/date/bool` 四选一（CHECK）；只存 `active+searchable` 字段；派生数据，down 由 `guardedTables` 守卫 |
@@ -180,7 +180,7 @@
 6. 交接不做「猜测式」补全：缺归属的事实必须人工确认，不能静默丢弃。
 7. 商品 SKU 身份 = 货主 + 品名 + 规格；同货主内唯一、外部编码非空时货主内唯一；货主与 UUID 身份不可改（034）。
 8. 内部 UUID 编码不上屏、不进导出/打印；历史人工编码只作辅助信息（`product-code.ts`，小程序与 PDA 各有一份同规则副本）。
-9. 批次身份 = 货主 + 商品 + 批号；货主必须等于商品货主（服务端 422 + 035 复合外键兜底）；批次只停用不删除，停用后 `status=active` 不再返回、历史仍可读；等级不存批次表、不写单据行（035/P2-2）。
+9. 批次身份 = 货主 + 商品 + 批号；货主必须等于商品货主（服务端 422 + 035 复合外键兜底）；批次只停用不删除，停用后 `status=active` 不再返回、历史仍可读；等级不存批次表，**P3-3a（042，未合并）起等级写在单据行**（可选维度、不影响批次主数据）。
 10. 自定义字段定义是全局一套，不按货主拆分；`(object_type,field_key)` 唯一且字段键/数据类型/对象创建后不可改；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存/数量/校验；停用不删除，历史定义仍可读（036/P2-3）。
 11. 自定义字段值只校验并写入对象表的 `custom_fields` JSON 列；未知/停用字段键拒绝新提交，停用字段的旧值在更新时原样保留；字段值不参与库存、流水、状态与数量计算（037/P2-4）。
 12. 自定义字段索引只服务「按值筛选」：`custom_field_index` 只存 `active+searchable` 字段值、无库存语义；筛选只接受已回填成功的字段（未回填/失败 422 带进度），文本=包含、下拉/数字/日期/布尔=精确；导出列只取 `exportable` 字段且标题为中文标签，不含内部字段键/UUID（038/P2-5）。

@@ -1,0 +1,79 @@
+# P3-3a 单据行批次/等级/计量模式/具体件重 — 验收记录
+
+> 批次：P3-3a（P3-3 第一段；件重桶层 P3-3b 才做）。迁移 **042**。分支 `codex/p3-3a-line-batch-grade`（起点 `master@2346e2d`）。
+> 状态：**已实现并收口，未合并 master**（合并需用户批准；合并前 L3 证据见 §4）。
+> 日期：2026-12-02。评审：t3 独立验证 **needs_revision**（F1–F4）→ t5 修复 `42addb8` → t6 复审 **verdict=pass**；t4 收口（本记录）。
+> 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…12、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
+
+## 1. 交付范围
+
+| 项 | 内容 | 归属 |
+|---|---|---|
+| **042 迁移** | `inbound_lines` 加 `batch_id`(可空)/`batch_no_snapshot`/`grade`(可空)/`measure_mode`(NOT NULL DEFAULT `package_tonne` + CHECK)/`piece_weights_json`；`outbound_lines` 加前四列；存量回填 `package_tonne`、批次/等级/件重 NULL；down 有业务证据时拒绝；FK(batch_id)→`product_batches(id)` + 索引 | t1 |
+| **契约/API** | 入库 `POST /inbound`、出库 `POST /outbound`/`PATCH /outbound/:id` 行接受 `measureMode`/`batchId`/`grade`（入库另 `pieceWeightsGrams`）；详情返回 `measureMode`/`batchId`/`batchNo`(快照)/`grade`；批次归属校验在写行同一事务；批号快照服务端回填 | t1 |
+| **Web** | 入库登记/模板复制、出库新建与编辑行：批次（货主+行商品过滤）、等级（五常量建议+自由输入）、计量模式切换、入库件重明细弹窗（具体件重逐项、同重合并组、件数/总重自动统计）；详情行展示「批次 · 等级 · 计量 + 件重摘要」；不新增路由/侧栏，1440/1280 无整页横滚 | t2 |
+| **测试/证据** | 042 迁移/行为测试 11 例、新 E2E 3 例、master-b6a 定位器修复、impact-map 映射、截图 8 张 | t1/t5 |
+| **B 收口** | 批次归属四类异常验收（两表分别计数 0 + 逐行清单）、编辑零写入/同事务、A 归 P3-3b 前置 | t4 |
+
+明确不做：件重桶层 `stock_buckets`/按桶扣减（P3-3b）；`stock`→`stock_aggregate`（P3-1）；**A（product_id + 复合 FK）**；出库实发按桶（P4）；端侧（PDA/小程序）；P2-6 商品/批次导入（顺延 **043**）；等级主数据/质量状态机/件级追溯/标签；配置版本化、字段模板、货主分类、商品默认计量、离线版本冲突；合并 master。
+
+## 2. 提交链（分支 `codex/p3-3a-line-batch-grade`，起点 `master@2346e2d`）
+
+| 提交 | 内容 |
+|---|---|
+| `0665725` | t1 文档：本批理解 + 042 短规格 + 台账 |
+| `d51842d` | t1：042 迁移/契约/API/测试/OpenAPI；批次等级可选、无区间档位、库存口径不变 |
+| `0bcf34e`、`7e9dcc8` | 通用维度/具体件重澄清；批次与等级改为可选维度（按件重不强制批次） |
+| `985104b` | t2：Web 行批次/等级/计量/件重编辑与详情展示 + 新 E2E + impact-map |
+| `42addb8` | t5：master-b6a 定位作用域、impact-map 补 document-lines、等级候选收窄为常量、NULL 语义 |
+| `d74196c` | t4：B 收口补四类异常验收（`LINE_PRODUCT_NOT_UNIQUE`、编辑零写入测试、验收 SQL §10） |
+| 本记录提交 | t4：验收/台账/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`.dsh` 收口（docs-only） |
+
+## 3. 功能验收清单
+
+| # | 验收项 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | 042 up/down/再迁移结构一致；存量回填 `package_tonne`、批次/等级/件重 NULL；有业务证据拒绝 down；库层 CHECK/FK | 通过 | `line-batch-grade-migration.test.ts` 3/3；临时库 `migrateUp` 实跑验收 SQL §1–3 |
+| 2 | 批次归属四类异常**各自为 0**（两表分别计数 + 逐行清单）：①批次不存在 ②行商品不能唯一定位 ③批次与行商品不符 ④批次与单头货主不符 | 通过 | `verify-line-batch-grade.sql` §10：干净库全 0；注入四类各 1 且逐行清单命中；清理后回 0（`.local/evidence/p3-3a/verify-b-{clean,injected,after-cleanup}.log`） |
+| 3 | 异常不得用清 NULL 掩盖：四类只在 `batch_id IS NOT NULL` 行统计，NULL=未分批（合法维度） | 通过 | 同上 §10 注释与干净/注入/清理三组结果；`line-batch-grade.test.ts` 未分批用例通过 |
+| 4 | 写入路径复用同一校验：入库建单、出库建单/编辑均走 `resolveLineBatch`；行商品 0/多条显式 422 `LINE_PRODUCT_NOT_UNIQUE`，不猜、不跳过归属校验 | 通过 | `measure.ts`；`line-batch-grade.test.ts` 软删商品用例；仓库无其他单据行写入口，导入/脚本沿用本组 SQL 复核 |
+| 5 | 编辑场景：单头货主不可改（422 `OWNER_NOT_EDITABLE`）、行商品不可改（严格契约 422）；保留旧 `batchId` 不重验归属；跨货主批次与备注同请求时**整笔回滚**（同事务） | 通过 | `line-batch-grade.test.ts`「B 收口：编辑不可改单头货主/行商品…」；断言 revision、批次/批号/等级/模式/备注均未部分写入 |
+| 6 | 批次/等级可选维度：空=未分批/未分级、互不依赖；按件重不强制批次；停用批次不能新选、历史/停用后仅改备注可用 | 通过 | `line-batch-grade.test.ts` 可选维度/停用/保留旧批次用例；E2E 第 1 例 |
+| 7 | 等级：≤32、trim、空串→NULL、自由输入、无白名单；候选仅 `batchGradeSuggestions` 五常量（历史值后置，见 P3A-5） | 通过 | 契约/API 测试；`measure-fields.tsx` 仅常量；DECISION_LOG P3A-5 与 SPEC §3.2 一致 |
+| 8 | 计量模式/件重：按包吨不得带件重明细；按件重入库件数=包数、Σ件重=总重量；具体件重逐项、100g 整数倍、单件 ≤2,000kg、单行 ≤10,000 件；无区间/档位 | 通过 | `line-batch-grade.test.ts` 4 类 422 + 边界；E2E 305.5×2+306×1 → 3 件/0.9170t |
+| 9 | 单据快照：批号快照保存时写入，批次改名不回写历史单据；等级/计量模式随行保存 | 通过 | t3 独立核对（改名后详情仍 `REVIEW-042`）；`line-batch-grade.test.ts` |
+| 10 | 库存口径不变：确认入库仍只写聚合层 `stock`/`stock_journal`，两表无批次/等级/层列、无 `stock_buckets`；库存与流水指纹零变化 | 通过 | `line-batch-grade.test.ts` 确认聚合用例；验收 SQL §8；t3 独立 `stock 6/1.8000→9/2.7170`、流水 1 行 |
+| 11 | Web 行编辑/详情与布局：入库第二行、出库新建/编辑、详情元信息；1440/1280 无整页横滚；不新增路由/侧栏 | 通过 | 新 E2E 3/3（均断言两档无横滚）；截图 8 张 + `capture-meta.txt`（`.local/evidence/p3-3a/`） |
+| 12 | 受影响回归与映射：master-b6a 修复后稳定通过；impact-map 补 `document-lines`、master-b6a 纳入 inbound/document-lines；`--base=origin/master --dry-run` exit 0 | 通过 | master-b6a 隔离 1/1 + `--repeat-each=2` 2/2；impact 单测 18/18；dry-run exit 0（主 118 + 目录 7） |
+| 13 | L0/构建：`npm run build`、`npm run check:preflight` | 通过 | build exit 0；preflight exit 0（设计 token 新增 0） |
+
+## 4. 验证与 L3 证据
+
+**定向验证（最终代码）**
+
+| 命令 | 结果 |
+|---|---|
+| `npx tsx --test apps/api/tests/line-batch-grade.test.ts apps/api/tests/line-batch-grade-migration.test.ts` | **11/11 pass** |
+| `npx playwright test tests/e2e/line-batch-grade.spec.ts` | **3/3 pass** |
+| `npx playwright test tests/e2e/master-b6a.spec.ts --grep "新建商品立即回填"` | **1/1 pass**；`--repeat-each=2` **2/2**（修复前 1/1 稳定失败，证据 `.local/evidence/p3-3a/master-b6a-before-fix.log`） |
+| `npx tsx --test scripts/e2e-impact/*.test.ts` | **18/18 pass** |
+| `npm run test:e2e:impact -- --base=origin/master --dry-run` | **exit 0**（无未映射路径） |
+| `npm run check:preflight` / `npm run build` | exit 0 / exit 0 |
+
+**B 批次归属验收（临时库，`.local/evidence/p3-3a/`）**：干净库四类异常入库/出库均 0；注入（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符各 1）后计数各 1 且逐行清单命中对应行；清理后回 0。异常只在 `batch_id IS NOT NULL` 行统计，清 NULL 不算修复。
+
+**L3（最终 SHA，主/目录分别运行、分别判定）**
+
+| 项目 | 命令 | 结果 |
+|---|---|---|
+| 完整单测 | `npm run test` | 待最终 SHA 执行 |
+| 完整 E2E 主套件 | `npm run test:e2e`（主配置） | 待最终 SHA 执行 |
+| 完整 E2E 目录套件 | `npm run test:e2e`（目录配置） | 待最终 SHA 执行 |
+
+## 5. 已知边界与后续
+
+1. **A 是 P3-3b 前置，不在 042**：A = `product_id` 落行 + 复合外键（行商品/单头货主一致）+ 有批次行 `product_id` 非空；042 保持 B（服务端校验 + FK 只保证批次存在 + 验收 SQL 四类异常 0）。
+2. 件重桶层/按桶扣减/库存页两层属 P3-3b；`stock`→`stock_aggregate` 属 P3-1；出库实发按桶属 P4。
+3. 等级历史值候选、货主级维度开关、配置版本化/字段模板/货主分类/商品默认计量/离线版本冲突均后置（P3A-5/P3A-10/P3A-11/P3A-12）。
+4. 本批未合并 master、未写开发样本库；预览与 `maozhi_dev_sample` 未由本批改动。
+5. 代码完成、构建通过、本机完整测试/E2E 通过分别记录；不等于实体设备或生产验收。
