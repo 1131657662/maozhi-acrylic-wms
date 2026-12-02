@@ -22,7 +22,7 @@
 |---|---|---|---|
 | `batch_id` | `CHAR(36)` | NULL | 批次 UUID（**可选维度**，空=未分批）；FK → `product_batches(id)` `ON DELETE RESTRICT`；按件重不强制批次 |
 | `batch_no_snapshot` | `VARCHAR(64)` | NULL | 保存单据时的批号快照；批次改批号不回写 |
-| `grade` | `VARCHAR(32)` | NULL | 等级；NULL=未分级（写入时空串归一为 NULL），不做白名单 |
+| `grade` | `VARCHAR(32)` | NULL | 等级；NULL=未分级（写入时空串归一为 NULL），**有等级必须有 `batch_id`（无批号=无等级，库层 CHECK）**，不做白名单 |
 | `measure_mode` | `VARCHAR(20)` | NOT NULL DEFAULT `package_tonne` | 值域 `package_tonne`/`piece_weight`（CHECK） |
 | `piece_weights_json` | `JSON` | NULL | 仅按件重行：整数克数组，元素 100 的整数倍；按包/吨行为 NULL |
 
@@ -41,8 +41,8 @@
 
 ### 2.5 NULL 语义（042 冻结）
 
-- `batch_id`/`grade` 为 NULL = 该维度**未配置/未使用**（未分批/未分级），不是缺失错误，不阻塞保存；不加 `batch_status`/`grade_status` 之类的状态列。
-- 042 不引用尚不存在的「货主维度配置/字段模板/配置版本化」；只有货主把某维度显式配置为**必填**时才禁止 NULL，**目前没有任何必填维度配置**，因此本批不对 NULL 报错。
+- 层级 = 商品/型号 → 批号 → 等级。`batch_id` 为 NULL = 未配置批次（未分批）；**`grade` 为 NULL = 未分级；`batch_id` 为 NULL 时 `grade` 必须为 NULL**（无批号=无等级；库层 CHECK `batch_id IS NOT NULL OR grade IS NULL`），不是缺失错误，不阻塞保存；不加 `batch_status`/`grade_status` 之类的状态列。
+- 042 不引用尚不存在的「货主维度配置/字段模板/配置版本化」；只有货主把某维度显式配置为**必填**时才禁止 NULL，**目前没有任何必填维度配置**，因此本批不对可选维度报错（但等级依附批次是结构与规则约束，不是「必填配置」）。
 - `measure_mode` 仍非 NULL（每行必须有一个计量口径，省略按 `package_tonne`）。
 
 ## 3. 校验口径
@@ -58,18 +58,20 @@
 - 批号只由服务端按 `batch_id` 回填快照，客户端不得直写 `batchNo`（防伪造）；
 - 归属校验与写行在**同一事务**；四类异常（批次不存在/行商品不能唯一定位/批次与行商品不符/批次与单头货主不符）由 `scripts/sql/verify-line-batch-grade.sql` §10 在入库/出库两表分别计数并保留逐行清单，异常不得用「清 NULL」掩盖。
 
-### 3.2 等级（可选维度）
+### 3.2 等级（依附批次）
 
-- 自由文本 ≤32 字符，trim 后空串=未分级（NULL）；**不建等级主数据、不做白名单**（D10）；
-- **等级与批次相互独立**：不要求先选批次、不要求等级属于批次，按包/吨行也可只记等级；
+- **层级 = 商品/型号 → 批号 → 等级**：等级挂在批号下，不是与批号并列的独立维度；**有等级必须有 `batch_id`，`batch_id` 为空时 `grade` 必须为空**（无批号=无等级，库层 CHECK 兜底）。
+- 有批次时等级仍可空（未分级）；同一批次下可有多个等级。
+- `grade` 自由文本 ≤32 字符，trim 后空串=未分级（NULL）；**不建等级主数据、不做白名单**（D10）；
 - 「建议来源」= 契约常量 `batchGradeSuggestions`（优等品/一等品/合格品/等外/协议品），**P3-3a 仅这五个常量候选**；该货主历史使用值候选**后置**（不在本批），服务端不校验来源；
+- Web 交互顺序 = 先选批号再选该批号下等级：未选批次时等级禁用；切换/清空批次时清空等级；
 - 不因等级/质量阻止出库（D10）。
 
 ### 3.3 计量模式与件重（100 克）
 
 - 按行选择；同一单可混用；契约 `measureMode` 省略时按 `package_tonne`（每行总要有计量口径，保留必填）。
 - `package_tonne`：`packages` 包数 + `weightGrams` 总吨数照旧；不得提交件重明细（422 `LINE_MEASURE_INVALID`）。
-- `piece_weight`：批次可选（未分批也可按件重，仅在有 `batchId` 时校验归属/启用）；入库行必须提交件重明细，且 `件数 = packages`、`Σ件重 = weightGrams`（否则 422 `LINE_MEASURE_INVALID`，`data.issues` 带全部原因）；
+- `piece_weight`：批次可选（未分批也可按件重，仅在有 `batchId` 时校验归属/启用；**无批次时不得填等级**）；入库行必须提交件重明细，且 `件数 = packages`、`Σ件重 = weightGrams`（否则 422 `LINE_MEASURE_INVALID`，`data.issues` 带全部原因）；
 - **件重是具体单件重量，逐个列出，不做重量区间/档位**：有几种重量就列几种（如 305.5kg、306.0kg 各若干件），`pieceWeightsGrams` 是逐件的精确克数数组；选择顺序是「产品名称/规格 → 批号（如有） → 等级（如有） → 该组合下的具体件重」，有包装条码时扫码解析产品/批次/等级/件重，无条码时先按产品信息定位再选具体件重（交互归 t2，P3-3b 桶层也必须按**完全相等的单件重量**归组，不得按范围切桶或做档位）；
 - 件重元素：正整数克、100 的整数倍、单件 ≤ 2,000 kg、单行 ≤ 10,000 件（契约层 422 `VALIDATION_ERROR`）；
 - 出库计划行不存件重明细；实发件重/件数属 P3-3b/P4。
@@ -80,24 +82,26 @@
 
 ## 4. API 契约
 
-- 入库 `POST /inbound`：行新增可选 `measureMode`、`batchId`、`grade`、`pieceWeightsGrams`；响应行新增 `measureMode`、`batchId`、`batchNo`、`grade`、`pieceWeightsGrams`。
-- 出库 `POST /outbound`、`PATCH /outbound/:id`：行新增可选 `measureMode`、`batchId`、`grade`；详情行返回 `measureMode`/`batchId`/`batchNo`/`grade`。编辑未提交的计量字段保持原值；只有切换批次时才重新校验批次归属与启用状态。
+- 入库 `POST /inbound`：行新增可选 `measureMode`、`batchId`、`grade`、`pieceWeightsGrams`；响应行新增 `measureMode`、`batchId`、`batchNo`、`grade`、`pieceWeightsGrams`。**`grade` 非空必须同时有 `batchId`**，否则 422 `LINE_GRADE_REQUIRES_BATCH`；批次可空、件重可无批次。
+- 出库 `POST /outbound`、`PATCH /outbound/:id`：行新增可选 `measureMode`、`batchId`、`grade`；详情行返回 `measureMode`/`batchId`/`batchNo`/`grade`。编辑未提交的计量字段保持原值；只有切换批次时才重新校验批次归属与启用状态。**清空批次时若仍保留等级 → 422 `LINE_GRADE_REQUIRES_BATCH`（整笔零写入）；须同时清空等级。**
 - 编辑完整明细（无 `id`）格式**换商品**：422 `LINE_PRODUCT_NOT_EDITABLE`（文案固定「出库计划保存后不能更换明细商品」，不得提示删除后重加——删行本身是 409）；**删行/改计划数量**仍 409 `PLAN_LINES_IMMUTABLE`；`id` 格式严格对象不携带 `productCode`，传了按契约 422；两类失败均零写入（同事务）。
-- 错误码（422，中文消息）：`LINE_BATCH_NOT_FOUND`、`LINE_BATCH_OWNER_MISMATCH`、`LINE_BATCH_PRODUCT_MISMATCH`、`LINE_BATCH_INACTIVE`、`LINE_PRODUCT_NOT_UNIQUE`、`LINE_PRODUCT_NOT_EDITABLE`、`LINE_MEASURE_INVALID`（`data.issues` 数组）。软删/停用商品在 HTTP 建单路径会先被主数据校验拦为 **409 `MASTER_DATA_INACTIVE`**（零写入）；`LINE_PRODUCT_NOT_UNIQUE` 是函数/服务层批次校验的结果，两层不混写。
+- 错误码（422，中文消息）：`LINE_BATCH_NOT_FOUND`、`LINE_BATCH_OWNER_MISMATCH`、`LINE_BATCH_PRODUCT_MISMATCH`、`LINE_BATCH_INACTIVE`、`LINE_GRADE_REQUIRES_BATCH`、`LINE_PRODUCT_NOT_UNIQUE`、`LINE_PRODUCT_NOT_EDITABLE`、`LINE_MEASURE_INVALID`（`data.issues` 数组）。软删/停用商品在 HTTP 建单路径会先被主数据校验拦为 **409 `MASTER_DATA_INACTIVE`**（零写入）；`LINE_PRODUCT_NOT_UNIQUE` 是函数/服务层批次校验的结果，两层不混写。
 - 幂等：新字段进入幂等命令载荷与结果，重建同 key 返回同单据。
 
 ## 5. 迁移与回退
 
-- `042_line_batch_grade`：up 加列/回填/CHECK/索引/FK；down 按 FK → 索引 → CHECK → 列回退；
-- down 守卫（`migrate.ts`）：任一行 `batch_id`/`grade` 非空、`measure_mode<>'package_tonne'` 或入库行件重明细非空 → 拒绝回退并保留结构（业务证据不随迁移删除）；
-- 验收 SQL：`scripts/sql/verify-line-batch-grade.sql`（结构/约束/回填/批次归属/模式组合/件重值域与合计/库存流水对照/分布信息项）。
+- `042_line_batch_grade`：up 加列/回填/CHECK/索引/FK；**等级依附批次 CHECK**：`inbound_line_grade_batch_chk`/`outbound_line_grade_batch_chk` = `batch_id IS NOT NULL OR grade IS NULL`；down 按 FK → 索引 → CHECK → 列回退（两个 CHECK 一并删除）；
+- down 守卫（`migrate.ts`）：任一行 `batch_id`/`grade` 非空、`measure_mode<>'package_tonne'` 或入库行件重明细非空 → 拒绝回退并保留结构（业务证据不随迁移删除；**包含 grade**）；
+- 验收 SQL：`scripts/sql/verify-line-batch-grade.sql`（结构/约束/回填/批次归属与等级依附/模式组合/件重值域与合计/库存流水对照/分布信息项）；§4 包含 `grade` 有值但 `batch_id` 为空的计数（两表分别 0）。
+- **042 尚未合并 master，未应用到任何持久化开发/预览库**；本批内修改迁移 SQL 不会造成已应用库的 checksum 漂移（如合并前需应用到持久库，按迁移纪律重新演练 up/down）。
 
 ## 6. 测试
 
-- `apps/api/tests/line-batch-grade.test.ts`：入库行落库与快照、幂等、批次/等级可选维度（按件重未分批可用、等级不依赖批次）、跨货主/跨商品/不存在/停用拒绝零写入、件重口径 4 类拒绝、确认只写聚合层且无批次列、出库创建/编辑与再校验、HTTP 详情与 422。
-- `apps/api/tests/line-batch-grade-migration.test.ts`：042 空库 up/down/up 结构一致、存量回填与指纹不变、down 守卫、库层 CHECK/FK 兜底。
+- `apps/api/tests/line-batch-grade.test.ts`：入库行落库与快照、幂等、**等级依附批次四组合（无批号无等级允许、无批号有等级 422、有批号无等级允许、有批号有等级允许）**、编辑清空批次需同时清空等级（否则 422 零写入）、跨货主/跨商品/不存在/停用拒绝零写入、件重口径 4 类拒绝、确认只写聚合层且无批次列、出库创建/编辑与再校验、HTTP 详情与 422。
+- `apps/api/tests/line-batch-grade-migration.test.ts`：042 空库 up/down/up 结构一致、存量回填与指纹不变、down 守卫、库层 CHECK（含等级依附批次）与 FK 兜底。
+- `tests/e2e/line-batch-grade.spec.ts`：未选批次时等级禁用、选择后可用、切换批次清空等级；入库按件重、出库新建/编辑与详情回显。
 - 既有「最新迁移计数」测试（custom-fields/index/values、inventory-effective-date）与 `product-batches` 边界断言按 042 顺延/更新，只补一次 down、不放宽断言。
 
 ## 7. 不做（再次声明）
 
-件重桶层与按桶扣减（P3-3b）、`stock_aggregate`（P3-1）、出库实发按桶（P4）、端侧、P2-6、等级主数据/质量状态机、件级追溯、Web 页面（t2）。**A（行 `product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）不在 042，是 P3-3b 前置（P3A-12）**；042 按 B 收口（服务端归属校验 + 验收 SQL 四类异常 0 + 同事务写行）。
+件重桶层与按桶扣减（P3-3b）、`stock_aggregate`（P3-1）、出库实发按桶（P4）、端侧、P2-6、等级主数据/质量状态机、件级追溯、Web 页面（t2）。**A（行 `product_id` + 复合 FK + 行商品/单头货主一致 + 有批次行 `product_id` 非空）不在 042，是 P3-3b 前置（P3A-12）**；042 按 B 收口（服务端归属校验 + 验收 SQL 四类异常 0 + 同事务写行）。**P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」，无批号即无等级（不存在无批次的等级桶）。**
