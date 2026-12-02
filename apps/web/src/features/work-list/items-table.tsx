@@ -1,7 +1,7 @@
 import { Button, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { tonnes, workItemStatusLabels, type WorkListItem, type WorkListLine } from '@wms/contracts';
-import { batchGradeText, itemLabel, itemSourceText, kilograms, productLine, weightSourceText } from './format';
+import { batchGradeText, itemLabel, itemSourceText, kilograms, modelText, productLine, weightSourceText } from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 import type { Staged } from './staging';
 
@@ -81,7 +81,7 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
     rows.push({
       key: entry.key,
       lineNo: line?.lineNo ?? 0,
-      product: productCell(line ? productLine(line) : '—', line?.productModel ?? null),
+      product: productCell(line ? productLine(line) : copy.dash, line?.productModel ?? null),
       batch: line ? batchGradeText(line) : '—',
       package: (
         <Flex vertical>
@@ -90,8 +90,8 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
         </Flex>
       ),
       pieces: entry.input.pieceCount,
-      total: grams == null ? '保存后显示' : `${tonnes(grams * entry.input.pieceCount)} ${copy.tonnesUnit}`,
-      source: sourceCell('网页端 · 待保存', null),
+      total: grams == null ? copy.pendingTotal : `${tonnes(grams * entry.input.pieceCount)} ${copy.tonnesUnit}`,
+      source: sourceCell(copy.pendingSource, null),
       status: <Tag color="processing">{copy.stagedAdd}</Tag>,
       actions: writable ? (
         <Button size="small" type="link" onClick={() => onCancelStage(entry.key)}>
@@ -132,7 +132,7 @@ function productCell(name: string, model: string | null): ReactNode {
   return (
     <Flex vertical>
       <span>{name}</span>
-      <Typography.Text type="secondary">{model ? `型号 ${model}` : '型号未记录'}</Typography.Text>
+      <Typography.Text type="secondary">{modelText(model)}</Typography.Text>
     </Flex>
   );
 }

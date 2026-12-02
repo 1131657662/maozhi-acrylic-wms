@@ -1,6 +1,5 @@
 import {
   workEntryMethodLabels,
-  workItemStatusLabels,
   workSourceLabels,
   workWeightSourceLabels,
   type WorkListItem,
@@ -25,16 +24,17 @@ export function productLine(line: WorkListLine): string {
   return productLabel(line.productName, line.productCode);
 }
 
+/** 型号单元格的统一文案：有型号显示「型号 X」，缺失显示「型号未记录」。 */
+export function modelText(model: string | null): string {
+  return model ? text.modelText(model) : text.modelUnknown;
+}
+
 export function batchGradeText(item: Pick<WorkListItem | WorkListLine, 'batchNo' | 'grade'>): string {
-  return [item.batchNo ?? '未分批', item.grade].filter(Boolean).join(' · ');
+  return [item.batchNo ?? text.unbatched, item.grade].filter(Boolean).join(' · ');
 }
 
 export function itemSourceText(item: Pick<WorkListItem, 'source' | 'entryMethod'>): string {
   return `${workSourceLabels[item.source]} · ${workEntryMethodLabels[item.entryMethod]}`;
-}
-
-export function itemStatusText(item: Pick<WorkListItem, 'status'>): string {
-  return workItemStatusLabels[item.status];
 }
 
 export function weightSourceText(item: Pick<WorkListItem, 'weightSource'>): string {

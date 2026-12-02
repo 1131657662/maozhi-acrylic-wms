@@ -208,6 +208,7 @@ interface ApplyResult {
   itemId: string;
   outcome: 'applied' | 'duplicate' | 'not_active';
   barcode?: string | null;
+  productName?: string;
   weightGrams?: number;
 }
 
@@ -324,7 +325,13 @@ async function applyAdd(
       replacesItemId,
     },
   });
-  return { itemId, outcome: 'applied', barcode: weight.barcode, weightGrams: weight.unitWeightGrams * input.pieceCount };
+  return {
+    itemId,
+    outcome: 'applied',
+    barcode: weight.barcode,
+    productName: line.productName,
+    weightGrams: weight.unitWeightGrams * input.pieceCount,
+  };
 }
 
 async function revokeFact(db: Database, scanFactId: string | null, actor: Actor): Promise<void> {
@@ -361,7 +368,13 @@ async function applyRemove(
     channel: ctx.channel,
     detail: { barcode: item.barcode, reason, lineNo: item.lineNo },
   });
-  return { itemId, outcome: 'applied', barcode: item.barcode, weightGrams: item.weightGrams };
+  return {
+    itemId,
+    outcome: 'applied',
+    barcode: item.barcode,
+    productName: item.productName,
+    weightGrams: item.weightGrams,
+  };
 }
 
 async function itemRow(db: Database, sessionId: string, itemId: string) {
@@ -419,6 +432,7 @@ async function applyReplace(
     itemId: added.itemId,
     outcome: 'applied',
     barcode: added.barcode ?? null,
+    productName: added.productName,
     weightGrams: added.weightGrams ?? 0,
   };
 }
@@ -542,6 +556,7 @@ export async function addWorkItem(
       await bumpVersion(tx, sessionId);
       await writeAudit(tx, ctx, 'work-list.add', {}, {
         barcode: applied.barcode ?? null,
+        productName: applied.productName ?? null,
         packages: input.pieceCount,
         weightGrams: applied.weightGrams ?? 0,
       });
@@ -581,7 +596,11 @@ export async function removeWorkItem(
     const applied = await applyRemove(tx, ctx, sessionId, itemId, reason);
     if (applied.outcome === 'applied') {
       await bumpVersion(tx, sessionId);
-      await writeAudit(tx, ctx, 'work-list.remove', {}, { barcode: applied.barcode ?? null, reason });
+      await writeAudit(tx, ctx, 'work-list.remove', {}, {
+        barcode: applied.barcode ?? null,
+        productName: applied.productName ?? null,
+        reason,
+      });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
     await saveCommand(tx, 'work-list.remove', key, { orderId, sessionId, itemId, reason }, actor, result);
@@ -618,8 +637,10 @@ export async function replaceWorkItem(
       await bumpVersion(tx, sessionId);
       await writeAudit(tx, ctx, 'work-list.replace', {}, {
         barcode: applied.barcode ?? null,
+        productName: applied.productName ?? null,
         packages: input.pieceCount,
         weightGrams: applied.weightGrams ?? 0,
+        reason,
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };

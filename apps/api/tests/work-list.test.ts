@@ -116,6 +116,10 @@ test('P4-1 三端共用清单：PDA 登记 A/C，Web 换 A 为 B，重开为 B/C
     assert.equal(active(afterPda)[0]!.source, 'pda');
     assert.equal(afterPda.summary.itemCount, 2);
     assert.equal(afterPda.summary.weightGrams, 600_000);
+    const addAudit = await c.db.get(
+      "SELECT after_json AS afterJson FROM operation_log WHERE action='work-list.add' ORDER BY id DESC LIMIT 1",
+    );
+    assert.equal(JSON.parse(String(addAudit?.afterJson)).productName, '腈纶原料 · 合成样本');
 
     const itemA = active(afterPda).find((item) => item.barcode === BARCODE_A)!;
     const replaced = await c.webWrite('post', `${c.workPath(session.id)}/items/${itemA.id}/replace`)
@@ -206,6 +210,12 @@ test('P4-1 具体件重换包 305.5→306.0；失败整次替换保留原清单�
     assert.equal(active(replacedList).length, 1);
     assert.equal(active(replacedList)[0]!.unitWeightGrams, 306_000);
     assert.equal(replacedList.items.find((i) => i.id === item.id)!.status, 'replaced');
+    const replaceAudit = await c.db.get(
+      "SELECT after_json AS afterJson FROM operation_log WHERE action='work-list.replace' ORDER BY id DESC LIMIT 1",
+    );
+    const replaceAfter = JSON.parse(String(replaceAudit?.afterJson));
+    assert.equal(replaceAfter.productName, '腈纶原料 · 合成样本');
+    assert.equal(replaceAfter.reason, '现场实际 306.0');
 
     // 失败整次替换：新项条码不在目录 → 422，原清单（版本/有效项）完全保留。
     const versionBeforeFailure = replacedList.session!.version;

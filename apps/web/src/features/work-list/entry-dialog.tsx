@@ -151,7 +151,7 @@ export function WorkListEntryDialog({ line, replaceOf, close, submit }: Props) {
                   setWeight(value);
                   setError(null);
                 }}
-                suffix="千克"
+                suffix={copy.kilogramsUnit}
               />
             </Flex>
             <Flex vertical gap="small">

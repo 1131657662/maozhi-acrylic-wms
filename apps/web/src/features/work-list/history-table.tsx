@@ -1,7 +1,7 @@
 import { Flex, Table, Tag, Typography } from 'antd';
 import { tonnes, workItemStatusLabels, type WorkListItem } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
-import { batchGradeText, itemLabel, kilograms } from './format';
+import { batchGradeText, itemLabel, kilograms, modelText } from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 
 /**
@@ -33,9 +33,7 @@ export function WorkListHistory({ items }: { items: WorkListItem[] }) {
             render: (_, item) => (
               <Flex vertical>
                 <span>{item.productName}</span>
-                <Typography.Text type="secondary">
-                  {item.productModel ? `型号 ${item.productModel}` : '型号未记录'}
-                </Typography.Text>
+                <Typography.Text type="secondary">{modelText(item.productModel)}</Typography.Text>
               </Flex>
             ),
           },
@@ -69,8 +67,8 @@ export function WorkListHistory({ items }: { items: WorkListItem[] }) {
             width: ui.operatorWidth,
             render: (_, item) => (
               <Flex vertical>
-                <span>{item.endedBy ?? '—'}</span>
-                <Typography.Text type="secondary">{item.endedAt ? formatTime(item.endedAt) : '—'}</Typography.Text>
+                <span>{item.endedBy ?? copy.dash}</span>
+                <Typography.Text type="secondary">{item.endedAt ? formatTime(item.endedAt) : copy.dash}</Typography.Text>
               </Flex>
             ),
           },

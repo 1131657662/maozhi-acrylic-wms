@@ -1,5 +1,7 @@
 import { tonnes } from '@wms/contracts';
 
+const UNBATCHED = '未分批';
+
 /**
  * P4-1 Web 出库作业清单文案（`WEB_UX_SPEC` §7.1「首版 P4-1 作业清单」）。
  * 只显示业务中文；状态一律用契约里的中文标签，不出现库值、UUID 或内部键。
@@ -87,7 +89,7 @@ export const workListCopy = {
   weightLabel: '具体单件净重（千克）',
   countLabel: '件数',
   lineInfo: (model: string | null, batchNo: string | null, grade: string | null) => {
-    const parts = [`型号 ${model ?? '未记录'}`, `批次 ${batchNo ?? '未分批'}`];
+    const parts = [`型号 ${model ?? '未记录'}`, `批次 ${batchNo ?? UNBATCHED}`];
     if (grade) parts.push(`等级 ${grade}`);
     return `本项按该商品行登记：${parts.join(' · ')}`;
   },
@@ -105,6 +107,14 @@ export const workListCopy = {
   reasonPlaceholder: '例如：现场换包、标签破损',
   piecesUnit: '件',
   tonnesUnit: '吨',
+  kilogramsUnit: '千克',
+  unbatched: UNBATCHED,
+  modelText: (model: string) => `型号 ${model}`,
+  modelUnknown: '型号未记录',
+  pendingTotal: '保存后显示',
+  pendingSource: '网页端 · 待保存',
+  dash: '—',
+  plannedText: (packages: number, weightTonnes: string) => `${packages} 包 / ${weightTonnes} 吨`,
   perCount: (kilograms: string, count: number) => `${kilograms} 千克 × ${count} 件`,
 } as const;
 

@@ -1,6 +1,6 @@
 import { Button, Flex, Table, Typography } from 'antd';
 import { tonnes, type WorkListLine } from '@wms/contracts';
-import { batchGradeText, productLine } from './format';
+import { batchGradeText, modelText, productLine } from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 
 /** 按商品行加入：每条单据行一个入口，行上的型号、批次与等级随作业项一并登记。 */
@@ -22,9 +22,7 @@ export function WorkListLines({ lines, add }: { lines: WorkListLine[]; add: (lin
           render: (_, line) => (
             <Flex vertical>
               <span>{productLine(line)}</span>
-              <Typography.Text type="secondary">
-                {line.productModel ? `型号 ${line.productModel}` : '型号未记录'}
-              </Typography.Text>
+              <Typography.Text type="secondary">{modelText(line.productModel)}</Typography.Text>
             </Flex>
           ),
         },
@@ -33,7 +31,7 @@ export function WorkListLines({ lines, add }: { lines: WorkListLine[]; add: (lin
           title: copy.planned,
           width: ui.planWidth,
           align: 'right',
-          render: (_, line) => `${line.plannedPackages} 包 / ${tonnes(line.plannedWeightGrams)} ${copy.tonnesUnit}`,
+          render: (_, line) => copy.plannedText(line.plannedPackages, tonnes(line.plannedWeightGrams)),
         },
         {
           title: copy.columnActions,
