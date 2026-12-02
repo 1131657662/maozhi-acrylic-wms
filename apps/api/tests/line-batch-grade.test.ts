@@ -9,6 +9,7 @@ import { createInbound } from '../src/features/inbound/create.ts';
 import { confirmInbound } from '../src/features/inbound/confirm.ts';
 import { getInbound } from '../src/features/inbound/repository.ts';
 import { createOutboundPlan, editOutboundPlan } from '../src/features/outbound/plans.ts';
+import { resolveLineBatch } from '../src/features/document-lines/measure.ts';
 import type { CreateInbound } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
 
@@ -580,5 +581,144 @@ test('HTTP 契约：行字段进入详情响应，非法组合返回 422 且零�
     );
   } finally {
     await context.dispose();
+  }
+});
+
+test('B 收口：编辑不可改单头货主/行商品，保留旧批次不重验；失败请求整笔回滚（同事务）', async () => {
+  const { db, dispose } = await fixture();
+  try {
+    const batch = await batchFor(db, { batchNo: 'B-3A-EDIT-LOCK' });
+    const other = await otherOwnerProduct(db);
+    const otherBatch = await batchFor(db, {
+      batchNo: 'B-3A-EDIT-OTHER',
+      productCode: other.productCode,
+      ownerCode: other.ownerCode,
+    });
+    const plan = await createOutboundPlan(
+      db,
+      {
+        orderNo: 'OUT-3A-EDIT-LOCK',
+        customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        vehicleNo: '测试车辆 3A-EDIT',
+        lines: [
+          {
+            productCode: 'ACR-032',
+            plannedPackages: 1,
+            plannedWeightGrams: 302500,
+            measureMode: 'piece_weight',
+            batchId: batch.id,
+            grade: '合格品',
+          },
+        ],
+      },
+      randomUUID(),
+      actor,
+    );
+    const line = plan.lines[0]!;
+    const lineRows = () =>
+      db.all(
+        `SELECT id,batch_id,batch_no_snapshot,grade,measure_mode,contract_no,memo
+        FROM outbound_lines WHERE order_id=? ORDER BY id`,
+        [plan.id],
+      );
+    const before = await lineRows();
+    // 1) 改单头货主 → 422，且与行写入同事务：整笔零写入。
+    await assert.rejects(
+      editOutboundPlan(
+        db,
+        plan.id,
+        {
+          revision: plan.revision,
+          digest: plan.digest,
+          plan: {
+            vehicleNo: plan.vehicleNo,
+            ownerCode: 'DEMO-OTHER',
+            lines: [{ id: line.id, memo: '不应写入' }],
+          },
+        },
+        randomUUID(),
+        actor,
+      ),
+      { code: 'OWNER_NOT_EDITABLE' },
+    );
+    assert.deepEqual(await lineRows(), before);
+    // 2) 改行商品（严格契约不接受 productCode）→ 422，零写入。
+    await assert.rejects(
+      editOutboundPlan(
+        db,
+        plan.id,
+        {
+          revision: plan.revision,
+          digest: plan.digest,
+          plan: { vehicleNo: plan.vehicleNo, lines: [{ id: line.id, productCode: other.productCode }] },
+        },
+        randomUUID(),
+        actor,
+      ),
+      { name: 'ZodError' },
+    );
+    assert.deepEqual(await lineRows(), before);
+    // 3) 换跨货主批次且同时改备注 → 422 且整笔回滚（备注不部分写入、旧批次不清 NULL）。
+    await assert.rejects(
+      editOutboundPlan(
+        db,
+        plan.id,
+        {
+          revision: plan.revision,
+          digest: plan.digest,
+          plan: {
+            vehicleNo: plan.vehicleNo,
+            lines: [{ id: line.id, memo: '不应写入', batchId: otherBatch.id }],
+          },
+        },
+        randomUUID(),
+        actor,
+      ),
+      { code: 'LINE_BATCH_OWNER_MISMATCH' },
+    );
+    assert.deepEqual(await lineRows(), before);
+    // 4) 单头/行商品不可改，所以保留旧批次时无需重验归属；批次停用后仍可只改备注（不重验启用）。
+    await updateBatch(db, batch.id, { active: false }, actor);
+    const edited = await editOutboundPlan(
+      db,
+      plan.id,
+      {
+        revision: plan.revision,
+        digest: plan.digest,
+        plan: { vehicleNo: plan.vehicleNo, lines: [{ id: line.id, memo: '仅改备注' }] },
+      },
+      randomUUID(),
+      actor,
+    );
+    assert.equal(edited.lines[0]!.memo, '仅改备注');
+    assert.deepEqual(
+      {
+        batchId: edited.lines[0]!.batchId,
+        batchNo: edited.lines[0]!.batchNo,
+        grade: edited.lines[0]!.grade,
+        measureMode: edited.lines[0]!.measureMode,
+      },
+      { batchId: batch.id, batchNo: 'B-3A-EDIT-LOCK', grade: '合格品', measureMode: 'piece_weight' },
+    );
+    // 5) 「行商品不能唯一定位」由共享校验显式拒绝（软删后 0 条可定位记录），不猜、不清批次。
+    const softDeleted = await createMasterItem(
+      db,
+      'products',
+      { ownerCode: 'DEMO-SUPPLIER', name: '软删商品', model: '规格软删' },
+      actor,
+    );
+    await db.run('UPDATE master_products SET source_del_flag=1 WHERE code=?', [String(softDeleted.code)]);
+    await assert.rejects(
+      resolveLineBatch(db, {
+        ownerCode: 'DEMO-SUPPLIER',
+        productCode: String(softDeleted.code),
+        batchId: batch.id,
+      }),
+      { code: 'LINE_PRODUCT_NOT_UNIQUE' },
+    );
+  } finally {
+    await dispose();
   }
 });

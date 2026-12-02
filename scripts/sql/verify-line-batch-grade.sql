@@ -1,5 +1,6 @@
 -- 042（P3-3a）单据行批次/等级/计量模式/件重验收 SQL（只读）。
 -- 迁移后执行：除标注「信息项」外全部应为 0；库存/流水计数与合计只做对照，本批不改变库存聚合。
+-- 第 10 组是 B 收口（042 按 B、A 归 P3-3b 前置）的批次归属四类异常：入库/出库分别计数 + 逐行清单。
 
 -- 1 结构：入库行 5 列、出库行 4 列（出库不存件重明细，实发件重来自发货桶层 P3-3b/P4）
 SELECT table_name,column_name,column_type,is_nullable,column_default FROM information_schema.columns
@@ -84,3 +85,75 @@ SELECT 'inbound' AS kind,measure_mode,COUNT(*) AS line_count FROM inbound_lines 
 UNION ALL SELECT 'outbound',measure_mode,COUNT(*) FROM outbound_lines GROUP BY measure_mode;
 SELECT 'inbound' AS kind,COUNT(DISTINCT batch_id) AS batches_used FROM inbound_lines WHERE batch_id IS NOT NULL
 UNION ALL SELECT 'outbound',COUNT(DISTINCT batch_id) FROM outbound_lines WHERE batch_id IS NOT NULL;
+
+-- 10 B 收口：批次归属四类异常（入库/出库两表分别计数，期望全 0；逐行清单见 10.2）
+--    「清 NULL」不算修复：异常只在 batch_id IS NOT NULL 的行上统计；NULL=未分批（合法维度，不计异常）。
+--    本文件是唯一验收口径：入库建单、出库建单/编辑与后续导入/脚本必须复用同一组校验（服务端
+--    document-lines/measure.ts 的 resolveLineBatch；数据侧用本组 SQL 复核）。
+SELECT 'inbound' AS table_name,COUNT(*) AS batch_lines FROM inbound_lines WHERE batch_id IS NOT NULL
+UNION ALL SELECT 'outbound',COUNT(*) FROM outbound_lines WHERE batch_id IS NOT NULL;
+
+-- 10.1 四类异常各自计数（每表四类分别 = 0）：
+--    batch_missing=批次不存在；product_not_unique=行商品不能唯一定位；
+--    product_mismatch=批次与行商品不符；owner_mismatch=批次与单头货主不符。
+SELECT 'inbound' AS table_name,
+  (SELECT COUNT(*) FROM inbound_lines l LEFT JOIN product_batches b ON b.id=l.batch_id
+    WHERE l.batch_id IS NOT NULL AND b.id IS NULL) AS batch_missing,
+  (SELECT COUNT(*) FROM inbound_lines l
+    WHERE l.batch_id IS NOT NULL AND (SELECT COUNT(*) FROM master_products p
+      WHERE p.code=l.product_code AND p.source_del_flag=0)<>1) AS product_not_unique,
+  (SELECT COUNT(*) FROM inbound_lines l
+    JOIN master_products p ON p.code=l.product_code AND p.source_del_flag=0
+    JOIN product_batches b ON b.id=l.batch_id
+    WHERE b.product_id<>p.id) AS product_mismatch,
+  (SELECT COUNT(*) FROM inbound_lines l JOIN inbound_receipts r ON r.id=l.receipt_id
+    JOIN product_batches b ON b.id=l.batch_id
+    WHERE b.owner_code<>r.owner_code) AS owner_mismatch
+UNION ALL
+SELECT 'outbound' AS table_name,
+  (SELECT COUNT(*) FROM outbound_lines l LEFT JOIN product_batches b ON b.id=l.batch_id
+    WHERE l.batch_id IS NOT NULL AND b.id IS NULL),
+  (SELECT COUNT(*) FROM outbound_lines l
+    WHERE l.batch_id IS NOT NULL AND (SELECT COUNT(*) FROM master_products p
+      WHERE p.code=l.product_code AND p.source_del_flag=0)<>1),
+  (SELECT COUNT(*) FROM outbound_lines l
+    JOIN master_products p ON p.code=l.product_code AND p.source_del_flag=0
+    JOIN product_batches b ON b.id=l.batch_id
+    WHERE b.product_id<>p.id),
+  (SELECT COUNT(*) FROM outbound_lines l JOIN outbound_orders o ON o.id=l.order_id
+    JOIN product_batches b ON b.id=l.batch_id
+    WHERE b.owner_code<>o.owner_code);
+
+-- 10.2 逐行异常清单（期望 0 行；四类分别列出，便于人工核对与后续导入脚本复用）
+SELECT 'inbound' AS table_name,'batch_missing' AS anomaly_kind,l.id AS line_id,
+  l.product_code AS product_code,l.batch_id AS batch_id
+FROM inbound_lines l LEFT JOIN product_batches b ON b.id=l.batch_id
+WHERE l.batch_id IS NOT NULL AND b.id IS NULL
+UNION ALL
+SELECT 'inbound','product_not_unique',l.id,l.product_code,l.batch_id FROM inbound_lines l
+WHERE l.batch_id IS NOT NULL AND (SELECT COUNT(*) FROM master_products p
+  WHERE p.code=l.product_code AND p.source_del_flag=0)<>1
+UNION ALL
+SELECT 'inbound','product_mismatch',l.id,l.product_code,l.batch_id FROM inbound_lines l
+JOIN master_products p ON p.code=l.product_code AND p.source_del_flag=0
+JOIN product_batches b ON b.id=l.batch_id WHERE b.product_id<>p.id
+UNION ALL
+SELECT 'inbound','owner_mismatch',l.id,l.product_code,l.batch_id FROM inbound_lines l
+JOIN inbound_receipts r ON r.id=l.receipt_id JOIN product_batches b ON b.id=l.batch_id
+WHERE b.owner_code<>r.owner_code
+UNION ALL
+SELECT 'outbound','batch_missing',l.id,l.product_code,l.batch_id FROM outbound_lines l
+LEFT JOIN product_batches b ON b.id=l.batch_id
+WHERE l.batch_id IS NOT NULL AND b.id IS NULL
+UNION ALL
+SELECT 'outbound','product_not_unique',l.id,l.product_code,l.batch_id FROM outbound_lines l
+WHERE l.batch_id IS NOT NULL AND (SELECT COUNT(*) FROM master_products p
+  WHERE p.code=l.product_code AND p.source_del_flag=0)<>1
+UNION ALL
+SELECT 'outbound','product_mismatch',l.id,l.product_code,l.batch_id FROM outbound_lines l
+JOIN master_products p ON p.code=l.product_code AND p.source_del_flag=0
+JOIN product_batches b ON b.id=l.batch_id WHERE b.product_id<>p.id
+UNION ALL
+SELECT 'outbound','owner_mismatch',l.id,l.product_code,l.batch_id FROM outbound_lines l
+JOIN outbound_orders o ON o.id=l.order_id JOIN product_batches b ON b.id=l.batch_id
+WHERE b.owner_code<>o.owner_code;

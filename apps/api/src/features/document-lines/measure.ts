@@ -38,10 +38,13 @@ export async function resolveLineBatch(
   db: Database,
   input: { ownerCode: string; productCode: string; batchId: string },
 ): Promise<{ id: string; batchNo: string }> {
-  const product = await db.get('SELECT id FROM master_products WHERE code=? AND source_del_flag=0', [
+  // B 收口：「行商品不能唯一定位」必须显式拒绝（0 条=不存在/已删，多条=歧义），不猜、不跳过归属校验。
+  const products = await db.all('SELECT id FROM master_products WHERE code=? AND source_del_flag=0 FOR SHARE', [
     input.productCode,
   ]);
-  if (!product) throw new AppError('MASTER_DATA_INACTIVE', '商品不存在或已停用', 422);
+  if (products.length !== 1)
+    throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '该行商品不能唯一定位，无法校验批次归属', 422);
+  const product = products[0]!;
   const batch = await db.get(
     'SELECT id,owner_code,product_id,batch_no,active FROM product_batches WHERE id=? FOR SHARE',
     [input.batchId],
