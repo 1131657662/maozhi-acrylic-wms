@@ -1,9 +1,10 @@
 # P3-3a 单据行批次/等级/计量模式/具体件重 — 验收记录
 
 > 批次：P3-3a（P3-3 第一段；件重桶层 P3-3b 才做）。迁移 **042**。分支 `codex/p3-3a-line-batch-grade`（起点 `master@2346e2d`）。
-> 状态：**已收口，未合并 master**（合并需用户批准）。代码最终 SHA `8c8a049`（t9 修 T7-1/2/3）+ 收口 docs `c9ce9fb`；t7/t10 复审 **verdict=pass**；**L3 在 `c9ce9fb` 一次通过：完整单测 838/838、E2E 主 402/402、目录 20/20（分别记录，§4）**；本记录回填为 docs-only 提交（代码/测试与 `c9ce9fb` 相同）。
-> 日期：2026-12-02。评审链：t3 **needs_revision**（F1–F4）→ t5 `42addb8` → t6 **pass** → 用户更正商品层级（商品/型号 → 批号 → 等级）→ t4 `591b553` 修正 → t7 **needs_revision**（T7-1…5）→ t9 `8c8a049` 修 T7-1/2/3 → t10 **pass** → t8 收口（本记录）。
-> 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…15（P3A-10 旧口径保留为已废弃历史）、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
+> 状态：**已按用户授权以 `--no-ff` 合并 master**：merge `3ace2b1`（parents `2346e2d` + `2187fd0`）；P4-1 Web 作业清单规格随后并入 docs merge `679b014`（parents `3ace2b1` + `fb2a809`），**origin/master 同步 `679b014`**；合并后收尾在 `codex/p3-3a-closeout`（仅 docs/.dsh）。代码最终 SHA `8c8a049`（t9 修 T7-1/2/3）+ 收口 docs `c9ce9fb`；t7/t10 复审 **verdict=pass**；**L3 在 `c9ce9fb` 一次通过：完整单测 838/838、E2E 主 402/402、目录 20/20（分别记录，§4）**。
+> 预览：预览克隆 `maozhi_preview_ee33f6c8441a55c0` **042 已应用**（`state='applied'`）；库存指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` 846 行（见 §6）；开发样本库 `maozhi_dev_sample` 未写。
+> 日期：2026-12-02。评审链：t3 **needs_revision**（F1–F4）→ t5 `42addb8` → t6 **pass** → 用户更正商品层级（商品/型号 → 批号 → 等级）→ t4 `591b553` 修正 → t7 **needs_revision**（T7-1…5）→ t9 `8c8a049` 修 T7-1/2/3 → t10 **pass** → t8 收口 → 合并 `3ace2b1`。
+> 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…16（P3A-10 旧口径保留为已废弃历史）、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
 
 ## 1. 交付范围
 
@@ -32,6 +33,8 @@
 | `591b553` | t4 等级依附批次修正：042 两个 CHECK、`LINE_GRADE_REQUIRES_BATCH`、Web 先批号后等级/切换清空、API/E2E/迁移测试与文档收回「等级独立」 |
 | `8c8a049` | t9 修 T7-1/2/3：hydrate 不清空 grade、清空写 null、出库编辑提交不回退旧 grade；E2E 补模板复制回显/复制行/提交 payload、编辑回显、切批保存 grade=null（3/3） |
 | 本记录提交 | t8 收口 docs：验收终稿/L3 数字、`DECISION_LOG` P3A-10 历史行 + P3A-14/15、`PRODUCT_MASTER` 定稿状态与三处后续、`MASTER_DATA_SPEC` 字段作用域、`MULTI_OWNER_SPEC` §5.4 无批号桶、`.dsh` 状态（docs-only） |
+| merge `3ace2b1` | 用户授权 `--no-ff` 合并 master（parents `2346e2d` + `2187fd0`） |
+| merge `679b014` | P4-1 Web 作业清单规格 docs merge（parents `3ace2b1` + `fb2a809`）；origin/master 同步 `679b014`；合并后收尾 `codex/p3-3a-closeout` |
 
 ### 2.1 T7/T9/T10 复审与修复（2026-12-02）
 
@@ -103,5 +106,14 @@
 3. **层级固定为 商品/型号 → 批号 → 等级**：无批号=无等级；P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」（**批次/等级可选**）：**无批号件重可建桶，无批号=无等级，不存在无批次的等级桶**。
 4. 等级历史值候选、货主级维度开关、配置版本化/字段模板/货主分类/商品默认计量/离线版本冲突均后置（P3A-5/P3A-10/P3A-11/P3A-13）。
 5. **后续专项（P3-3a 收口登记，均不在 042；DECISION_LOG P3A-15）**：①货主字段贯通 Web/两端；②无批号件重桶/旧聚合切换；③两端同单晚到重复复核。
-6. 本批未合并 master、未写开发样本库；预览与 `maozhi_dev_sample` 未由本批改动。
-6. 代码完成、构建通过、本机定向测试/E2E 通过分别记录；**L3 与最终验收由 t8 执行**；不等于实体设备或生产验收。
+6. **已按用户授权合并 master（merge `3ace2b1`；docs merge `679b014`，origin/master 同步 `679b014`）**；未写开发样本库 `maozhi_dev_sample`；预览库已应用 042、库存指纹未变（§6）。
+7. 代码完成、构建通过、本机 L3 通过分别记录；不等于实体设备或生产验收。**FL-13 保持 OPEN**（本批未修复、L3 通过 ≠ FL-13 解决）。
+8. 顺序：**P4-1 Web 作业清单 → P4-2 PDA/小程序接入 → P3-3b 件重库存**；P2-6 顺延 **043**。
+
+## 6. 合并与预览记录（2026-12-02）
+
+- **代码合并**：`--no-ff` merge **`3ace2b1`**（parents `2346e2d` + `2187fd0`），分支 `codex/p3-3a-line-batch-grade` 收口；代码 `8c8a049`、收口 docs `c9ce9fb`/`2187fd0`。
+- **规格合并**：P4-1 Web 作业清单规格以 docs merge **`679b014`**（parents `3ace2b1` + `fb2a809`）并入 master；**origin/master 同步 `679b014`**；P4-1 → P4-2 → P3-3b 顺序已固定在 `IMPLEMENTATION_PLAN` 与 `PRODUCT_MASTER`。
+- **合并后收尾**：`codex/p3-3a-closeout`（仅 docs/.dsh，不再合并）。
+- **预览库**：`maozhi_preview_ee33f6c8441a55c0`（`.local/mysql/fixed-preview.json`，只读核对）——`schema_migrations` 中 `041_owner_roles`、**`042_line_batch_grade` 均 `applied`**；库存指纹 **`stock` 127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` 846 行，未被本批改变。
+- **FL-13 保持 OPEN**：041 遗留的 E2E flaky，与本批无修复关系；本记录不因 L3 全绿而关闭它。

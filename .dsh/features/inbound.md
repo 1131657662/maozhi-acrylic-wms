@@ -1,6 +1,6 @@
 # 功能：入库
 
-> 代码事实摘要。最后核对：2026-12-02（P3-3a 已收口：等级依附批次；t7/t10 复审 pass、t9 `8c8a049`；未合并 master；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`/`591b553`），此前 `747e36d`，分支 `codex/p3-3a-line-batch-grade`。
+> 代码事实摘要。最后核对：2026-12-02（P3-3a 已合并 master：merge `3ace2b1`；等级依附批次；t7/t10 复审 pass、t9 `8c8a049`；docs merge `679b014`；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`/`591b553`），此前 `747e36d`，分支 `codex/p3-3a-line-batch-grade`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/INBOUND_*`、`docs/P3_3A_SPEC.md`、`docs/UX_STANDARDS.md`。
 
 ## 1. 职责
