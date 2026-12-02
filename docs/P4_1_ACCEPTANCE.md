@@ -1,7 +1,7 @@
 # P4-1 Web 出库作业清单 + 三端共用 API — 验收记录
 
 > 批次：P4-1（042 后首个 Web 功能批；三端共用 API 在此批定义，PDA/小程序接入属 P4-2）。迁移 **043**。分支 `codex/p4-1-work-list`（起点 `master@c08029a`）。
-> 状态：**分支收口，未合并 master**。代码提交 `63dc7ad`（t1 043/契约/API）→ `9d414db`（impact-map）→ `21207d8`（docs）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 t3 F1–F3）；t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`）；t4 修复后新增 SHA。L3 在收口 docs 提交上执行一次，数字见 §5。
+> 状态：**分支收口，未合并 master**。代码提交 `63dc7ad`（t1 043/契约/API）→ `9d414db`（impact-map）→ `21207d8`（docs）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）；t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`）；t4 收口 docs 提交为 L3 最终 SHA。L3 记录见 §5。
 > 日期：2026-12-02。评审链：t1（模型/API）→ t2（Web 交互）→ t3（独立验证与评审 pass，F1–F4 low；F1–F3 由 t4 修复，F4 转 P4-2 待定）→ t4（收口：F1–F3、验收/台账/.dsh/L3）。
 > 关联：规格 [WEB_UX_SPEC.md](WEB_UX_SPEC.md) §7.1「首版 P4-1 作业清单」、[DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md) §5.1；决策 `DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…9；批次表 `IMPLEMENTATION_PLAN` 首版出库作业批次；`.dsh/features/work-list.md`。
 
@@ -27,6 +27,7 @@
 | `21207d8` | t1：条码唯一范围校正为「同一出库单（含分次作业）」 |
 | `28e925c` | t2：Web 作业清单区块与暂存/保存/重开/痕迹；行号改 `line_position`（1 起，历史 0 归 1）；E2E 5 例；impact-map 增补 `apps/web/src/features/work-list/`；`DECISION_LOG` P4A-8 |
 | `a5fa76f` | t4：F1 审计补 `productName`、replace 补 `reason` 并入 audit-registry；F2 items/lines/history/件重弹窗中文改走 copy.ts；F3 删 `itemStatusText` 死代码；单测补审计断言 |
+| `1074092` | t4：L3 首轮失败修复——042/039/038/037/036 五组迁移回退链先回退 043 空表再回退原目标（`migrateDown` 每次只回退一个迁移）；定向 20/20，未改产品代码、未放宽断言 |
 | 本记录提交 | t4 收口 docs：验收/L3 回填、`IMPLEMENTATION_PLAN` P4-1 与 P2-6→044、`PRODUCT_MASTER`、`DECISION_LOG` P4A-9、`.dsh`（docs-only，不合并） |
 
 ### 2.1 t3 评审结论与本批处理
@@ -77,7 +78,17 @@ Web 截图（`.local/evidence/work-list/`，不进 Git）：`entry-1440/1280`、
 
 ## 5. L3 验证（收口 docs 提交，一次）
 
-> 本节在 L3 执行后回填；同一 SHA、同一命令/worker/库口径只跑一次；主/目录分别记录、分别判定；无 retry。
+**首轮尝试（`0cd9964`，不通过，已作废）**：完整 `npm run test` **835/842**，7 条失败全部是迁移测试把 042 当最新迁移、少调用一次 `migrateDown`（`migrateDown` 每次只回退一个迁移）：
+
+| 失败用例 | 位置 |
+|---|---|
+| 042 空库 up/down/up；042 有批次/等级/件重时拒绝回退 | `line-batch-grade-migration.test.ts` 2 条 |
+| 039 空库 up/down/再迁移；039 回填/回退 | `inventory-effective-date-migration.test.ts` 2 条 |
+| 036 建 custom_field_defs、037 custom_fields、038 custom_field_index | `custom-fields.test.ts` / `custom-field-values.test.ts` / `custom-field-index.test.ts` 各 1 条 |
+
+诊断：根因是**测试回退链计数**，非产品缺陷；七处均为「先回退 042」的链在 043 成为最新迁移后首步实际回退 043，后续断言错位。修复 `1074092`：链首补一次 `migrateDown`（043 空表），定向 20/20 通过；未删断言、未加 retry、未放宽阈值。L3 失败日志 `.local/p4-1-l3-test.log`；按纪律不在同一 SHA 重跑，修复后新 SHA 重做 L3。
+
+> 以下为修复后最终 SHA（本记录提交）的 L3；同一 SHA、同一命令/worker/库口径只跑一次；主/目录分别记录、分别判定；无 retry。数字待执行后回填。
 
 | 项目 | 命令 | 结果 |
 |---|---|---|

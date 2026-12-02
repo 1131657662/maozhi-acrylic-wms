@@ -4,10 +4,10 @@
 
 ## P4-1 Web 出库作业清单 + 三端共用 API（2026-12-02 分支收口，**未合并 master**）
 
-- 分支 `codex/p4-1-work-list`（起点 `master@c08029a`），迁移 **043**。提交：`63dc7ad`（t1 043/契约/API/测试 + `DECISION_LOG` P4A-1…7）→ `9d414db`（impact-map）→ `21207d8`（条码唯一范围校正）→ `28e925c`（t2 Web 作业清单区块/E2E/impact-map/P4A-8）→ `a5fa76f`（t4 修 t3 F1–F3）→ 收口 docs（本表/验收/台账/.dsh）。
+- 分支 `codex/p4-1-work-list`（起点 `master@c08029a`），迁移 **043**。提交：`63dc7ad`（t1 043/契约/API/测试 + `DECISION_LOG` P4A-1…7）→ `9d414db`（impact-map）→ `21207d8`（条码唯一范围校正）→ `28e925c`（t2 Web 作业清单区块/E2E/impact-map/P4A-8）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）→ 收口 docs（本表/验收/台账/.dsh）。
 - 范围：**043 三表**（作业会话 order+attempt、作业项、作业事件）；**三端共用 API**：`GET /outbound/{id}/work-list`、`POST /outbound/{id}/work-sessions`（默认复用当前 open 作业次，`newAttempt=true` 开下一作业次）、`POST .../items`、`DELETE .../items/{itemId}`（撤回保留痕迹）、`POST .../items/{itemId}/replace`（换包）、`POST .../save`（整单保存）；写带 `Idempotency-Key`，Web 同源写、PDA/小程序 Bearer；整单保存带 `session.version`，冲突 409 `WORK_LIST_CONFLICT` 且整次回滚；有包装条码件数=1、重量取目录/既有扫码事实，无条码必须具体件重（100g）+件数；撤回/替换保留原项与操作人/时间并复用 `scan_facts.revoked_at/revoked_by`，同扫码 UUID/幂等键重传不复活；**所有写只改清单，零库存/流水/发货记录**，发货后只读。Web 在出库详情新增「本次作业清单」区块（不新增路由/侧栏）：按行加入、目录核对条码、暂存后整单保存、409 保留暂存、重开核对、变更痕迹。
 - 口径：`DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…9、`WEB_UX_SPEC` §7.1、`DEVICE_ENDPOINT_SPEC` §5.1；验收见 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)。
-- 验证：t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`；自写迁移探针、10 组 API 场景、Web E2E 5/5、回归 6/6、L0/build/openapi 零 diff）；t4 修复 F1–F3 后新增测试断言并重跑 work-list 单测 4/4、E2E 5/5、L0/build；**L3 在收口 docs 提交一次，数字见 `P4_1_ACCEPTANCE` §5**。
+- 验证：t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`；自写迁移探针、10 组 API 场景、Web E2E 5/5、回归 6/6、L0/build/openapi 零 diff）；t4 修复 F1–F3 后新增测试断言并重跑 work-list 单测 4/4、E2E 5/5、L0/build；**L3 首轮（`0cd9964`）835/842，7 条迁移回退链因 043 成为最新迁移而少一次 down，已由 `1074092` 修测试并定向 20/20；最终 SHA 重做 L3，数字见 `P4_1_ACCEPTANCE` §5**。
 - 边界：**P4-2 → P3-3b** 顺序不变；**F4（历史作业次查看/汇总 + 跨次唯一）转 P4-2 待定，不在 P4-1 扩**；P2-6 顺延 **044**；不合并 master、不写样本库、预览库未应用 043；**FL-13 保持 OPEN**（L3 通过 ≠ FL-13 解决）。
 
 ## P3-3a 单据行批次/等级/计量模式/具体件重（2026-12-02 已按用户授权以 `--no-ff` 合并 master：merge `3ace2b1`（parents `2346e2d` + `2187fd0`）；docs merge `679b014`（parents `3ace2b1` + `fb2a809`）；origin/master 同步 `679b014`；收尾 `codex/p3-3a-closeout`）
