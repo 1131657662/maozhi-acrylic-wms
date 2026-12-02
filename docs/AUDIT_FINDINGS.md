@@ -1,8 +1,8 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### P4-1 出库作业清单 + 三端共用 API 043 收口（2026-12-02；分支 `codex/p4-1-work-list`，**分支收口，未合并 master**；t3 pass → t4 修 F1–F3）
+### P4-1 出库作业清单 + 三端共用 API 043 收口（2026-12-02；**已按用户批准合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`）；代码 HEAD `d8336b1`；origin/master 同步；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**；t3 pass → t4 修 F1–F3）
 
-2026-12-02，P4-1（043 作业会话/作业项/作业事件、三端共用 7 条 API、Web 出库详情「本次作业清单」区块；作业项按条码或具体件重+件数登记、任意撤回、换包、整单保存/重开、撤回/替换痕迹；清单写入零库存/流水，发货后只读）在分支 `codex/p4-1-work-list`（起点 `master@c08029a`）收口：t1 `63dc7ad`（043/契约/API/测试）→ `9d414db`（impact-map）→ `21207d8`（docs）→ t2 `28e925c`（Web 区块/E2E/P4A-8）→ t3 独立验证与评审 **verdict=pass**（F1–F4 low）→ t4 `a5fa76f`（修 F1–F3）→ 收口 docs。验收 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)，实现口径 `DECISION_LOG` P4A-1…9，功能事实 `.dsh/features/work-list.md`。下表为 t3 发现与处理；**未合并 master、未写样本库、预览库未应用 043；P2-6 顺延 044；FL-13 保持 OPEN**。
+2026-12-02，P4-1（043 作业会话/作业项/作业事件、三端共用 7 条 API、Web 出库详情「本次作业清单」区块；作业项按条码或具体件重+件数登记、任意撤回、换包、整单保存/重开、撤回/替换痕迹；清单写入零库存/流水，发货后只读）在分支 `codex/p4-1-work-list`（起点 `master@c08029a`）收口：t1 `63dc7ad`（043/契约/API/测试）→ `9d414db`（impact-map）→ `21207d8`（docs）→ t2 `28e925c`（Web 区块/E2E/P4A-8）→ t3 独立验证与评审 **verdict=pass**（F1–F4 low）→ t4 `a5fa76f`（修 F1–F3）→ 收口 docs → **merge `ee6480f`**。验收 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)，实现口径 `DECISION_LOG` P4A-1…10，功能事实 `.dsh/features/work-list.md`。下表为 t3 发现与处理；**已合并 master、未写样本库、预览库 043 已应用且库存指纹未变；P2-6 顺延 044；FL-13/FL-09 保持 OPEN**。
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|

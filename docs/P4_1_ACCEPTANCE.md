@@ -1,9 +1,9 @@
 # P4-1 Web 出库作业清单 + 三端共用 API — 验收记录
 
 > 批次：P4-1（042 后首个 Web 功能批；三端共用 API 在此批定义，PDA/小程序接入属 P4-2）。迁移 **043**。分支 `codex/p4-1-work-list`（起点 `master@c08029a`）。
-> 状态：**分支收口，未合并 master**。代码提交 `63dc7ad`（t1 043/契约/API）→ `9d414db`（impact-map）→ `21207d8`（docs）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）；t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`）；t4 收口 docs 提交为 L3 最终 SHA。L3 记录见 §5。
-> 日期：2026-12-02。评审链：t1（模型/API）→ t2（Web 交互）→ t3（独立验证与评审 pass，F1–F4 low；F1–F3 由 t4 修复，F4 转 P4-2 待定）→ t4（收口：F1–F3、验收/台账/.dsh/L3）。
-> 关联：规格 [WEB_UX_SPEC.md](WEB_UX_SPEC.md) §7.1「首版 P4-1 作业清单」、[DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md) §5.1；决策 `DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…9；批次表 `IMPLEMENTATION_PLAN` 首版出库作业批次；`.dsh/features/work-list.md`。
+> 状态：**已按用户批准以 `--no-ff` 合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`）；代码 HEAD `d8336b1`；origin/master 同步 `ee6480f`；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**。代码提交 `63dc7ad`（t1 043/契约/API）→ `9d414db`（impact-map）→ `21207d8`（docs）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）；t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`）；L3 在 `274a460` 执行一次，最终代码 HEAD `d8336b1`（L3 后仅 docs 回填）。L3 记录见 §5，合并与预览见 §7。
+> 日期：2026-12-02。评审链：t1（模型/API）→ t2（Web 交互）→ t3（独立验证与评审 pass，F1–F4 low；F1–F3 由 t4 修复，F4 转 P4-2 待定）→ t4（收口：F1–F3、验收/台账/.dsh/L3）→ 用户批准合并 `ee6480f` → t5（合并后收尾：状态/预览/FL-09，仅 docs/.dsh）。
+> 关联：规格 [WEB_UX_SPEC.md](WEB_UX_SPEC.md) §7.1「首版 P4-1 作业清单」、[DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md) §5.1；决策 `DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…10；批次表 `IMPLEMENTATION_PLAN` 首版出库作业批次；`.dsh/features/work-list.md`。
 
 ## 1. 交付范围
 
@@ -28,7 +28,9 @@
 | `28e925c` | t2：Web 作业清单区块与暂存/保存/重开/痕迹；行号改 `line_position`（1 起，历史 0 归 1）；E2E 5 例；impact-map 增补 `apps/web/src/features/work-list/`；`DECISION_LOG` P4A-8 |
 | `a5fa76f` | t4：F1 审计补 `productName`、replace 补 `reason` 并入 audit-registry；F2 items/lines/history/件重弹窗中文改走 copy.ts；F3 删 `itemStatusText` 死代码；单测补审计断言 |
 | `1074092` | t4：L3 首轮失败修复——042/039/038/037/036 五组迁移回退链先回退 043 空表再回退原目标（`migrateDown` 每次只回退一个迁移）；定向 20/20，未改产品代码、未放宽断言 |
-| 本记录提交 | t4 收口 docs：验收/L3 回填、`IMPLEMENTATION_PLAN` P4-1 与 P2-6→044、`PRODUCT_MASTER`、`DECISION_LOG` P4A-9、`.dsh`（docs-only，不合并） |
+| `0cd9964`、`274a460`、`d8336b1` | t4 收口 docs：验收/L3 回填、`IMPLEMENTATION_PLAN` P4-1 与 P2-6→044、`PRODUCT_MASTER`、`DECISION_LOG` P4A-9、`AUDIT_FINDINGS` AF-P4-1、`E2E_FLAKE_LEDGER` R15、`.dsh`（docs-only） |
+| **merge `ee6480f`** | **用户批准后 `--no-ff` 合并 master**（parents `c08029a` + `d8336b1`）；origin/master 同步 `ee6480f`；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh） |
+| 本记录提交（t5） | 合并后收尾 docs：写入 merge `ee6480f`/代码 `d8336b1`/L3 `274a460`、预览 043 已应用与库存指纹、FL-09 保持 OPEN、P4-2→P3-3b 与 P2-6 044；不改代码、不再合并 |
 
 ### 2.1 t3 评审结论与本批处理
 
@@ -100,7 +102,7 @@ Web 截图（`.local/evidence/work-list/`，不进 Git）：`entry-1440/1280`、
 
 1. **L3 是否通过**：**首跑非全绿**——完整单测通过；主套件 406/407（仅 FL-09），目录 20/20。按 `DECISION_LOG` L-6，FL-09 这一条性能阈值抖动是**已接受的环境例外**，不阻断合并；但本记录**不宣称 L3 全绿**，也未在同一 SHA 重跑全量碰绿。
 2. **FL-09 是否关闭**：**否，保持 OPEN**。失败已冻结证据（trace/error-context/截图 + 主套件日志），按 §1.1 登记 `E2E_FLAKE_LEDGER` R15/FL-09；隔离 `npx playwright test tests/e2e/list-ux-a-resize.spec.ts --repeat-each=5` **10/10 通过**（未复现），但一次隔离未复现不构成关闭。
-3. **是否可合并**：**否（本批分支收口，未合并 master）**。合并仍需用户明确批准；L3 例外与 FL-09 开放均记录在本节。
+3. **是否可合并**：**已由用户批准合并（merge `ee6480f`）**；合并不改变 §5.1/§5.2 的事实——L3 主套件首跑仍为 406/407、FL-09 仍 OPEN，本记录不把合并写成「L3 全绿」。
 
 > 环境说明：收口过程中本机会话中断导致 `.local` MySQL 3307 停机，曾有一次单测运行全部 `ECONNREFUSED`（环境失败，不计 L3）；重启本机实例后重跑得到上表结果。L3 首轮（`0cd9964`）的 7 条迁移测试失败属测试回退链计数，已由 `1074092` 修复，见本节上文。
 
@@ -110,7 +112,14 @@ Web 截图（`.local/evidence/work-list/`，不进 Git）：`entry-1440/1280`、
 2. **P3-3b 前置**：本批件重来自目录/扫码事实或现场登记，不校验库存桶余额；件重桶、按桶实发与扣减仍属 P3-3b/P4-3/P4-4。
 3. **确认口径未改**：作业清单不参与库存；出库确认仍只认 Web 人工实发（P4-4），本批未改聚合/流水/确认链路。
 4. **P2-6 顺延 044**：043 已被 P4-1 占用。
-5. **未合并 master**：分支 `codex/p4-1-work-list` 收口，不执行 merge/push；合并需用户明确批准，L3 通过 ≠ 可合并。
-6. **未写开发样本库**：本批未写 `maozhi_dev_sample`；预览库未应用 043（迁移 043 属合并后收尾，按 P3-3a 同口径单独执行）。
+5. **已按用户批准合并 master**：`--no-ff` merge `ee6480f`（parents `c08029a` + `d8336b1`），代码 HEAD `d8336b1`，origin/master 同步 `ee6480f`；合并后收尾在 `codex/p4-1-closeout`（仅 docs/.dsh，不再合并）。
+6. **未写开发样本库**：本批未写 `maozhi_dev_sample`；预览库 **043 已应用**、库存指纹未变（见 §7）。
 7. **FL-13 保持 OPEN**：041 遗留 E2E flaky，与本批无修复关系；L3 结果不关闭它。**FL-09 同样保持 OPEN**（本批 L3 主套件唯一失败，已按 L-6 环境例外处理；隔离 repeat5 10/10 未复现，不等于关闭）。
 8. 代码完成、构建通过、本机 L3 通过分别记录；不代表实体设备或生产验收。
+
+## 7. 合并与预览记录（2026-12-02）
+
+- **代码合并**：用户批准后按 `--no-ff` merge **`ee6480f`**（parents `c08029a` + `d8336b1`）；分支 `codex/p4-1-work-list` 收口；代码 HEAD `d8336b1`（L3 `274a460` + docs 回填）；**origin/master 同步 `ee6480f`**；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh，不再合并）。
+- **预览库（只读核对）**：`maozhi_preview_ee33f6c8441a55c0`（`.local/mysql/fixed-preview.json`，只读查询）——`schema_migrations` 中 **`043_outbound_work_list` 状态 `applied`**（2026-12-02），三张作业清单表存在；库存指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` **846 行**。占位变更未写 `maozhi_dev_sample`。
+- **FL-09 保持 OPEN**：L3 主套件唯一失败（`list-ux-a-resize:50` 拖拽长任务 52ms，L-6 环境例外；隔离 repeat5 10/10 未复现）。合并不改变该结论；台账见 `E2E_FLAKE_LEDGER` R15/FL-09。
+- **顺序与迁移号**：P4-1 → **P4-2 PDA/小程序接入** → **P3-3b 件重库存**；P2-6 顺延 **044**（043 已被 P4-1 占用）。

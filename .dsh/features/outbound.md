@@ -1,6 +1,6 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-12-02（P4-1 作业清单分支 `codex/p4-1-work-list` 收口，未合并 master：043 三表 + 三端共用 API + Web 详情「本次作业清单」区块，详见 [work-list.md](work-list.md)；P3-3a 已合并 master：merge `3ace2b1`；等级依附批次；t7/t10 复审 pass、t9 `8c8a049`；docs merge `679b014`；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`/`591b553`），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
+> 代码事实摘要。最后核对：2026-12-02（**P4-1 作业清单已按用户批准合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`），代码 HEAD `d8336b1`，origin/master 同步，合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**：043 三表 + 三端共用 API + Web 详情「本次作业清单」区块，详见 [work-list.md](work-list.md)；P3-3a 已合并 master：merge `3ace2b1`；等级依附批次；t7/t10 复审 pass、t9 `8c8a049`；docs merge `679b014`；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`/`591b553`），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/P3_3A_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责
@@ -27,7 +27,7 @@ Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前
 | HTTP | `POST /api/v1/outbound/:id/complete`、`short-close` | 完成 / 短关 |
 | HTTP | `PATCH /api/v1/outbound/:id/plan` | 部分发货后修改计划行 |
 | HTTP | `GET /api/v1/outbound/:id/scan-records.xlsx` | 本单扫码清单导出 |
-| HTTP（三端） | `GET /api/v1/outbound/:id/work-list`、`POST /work-sessions`、`POST/DELETE .../items`、`POST .../replace`、`POST .../save` | P4-1 作业清单（零库存、版本冲突 409、撤回/换包痕迹），详见 [work-list.md](work-list.md) |
+| HTTP（三端） | `GET /api/v1/outbound/:id/work-list`、`POST /work-sessions`、`POST/DELETE .../items`、`POST .../replace`、`POST .../save` | P4-1 作业清单（零库存、版本冲突 409、撤回/换包痕迹；已合并 `ee6480f`），详见 [work-list.md](work-list.md) |
 | HTTP | `POST /api/v1/outbound/:id/reverse`、`void` | 撤销（已入账）/ 作废（未入账） |
 | HTTP | `POST /api/v1/outbound/:id/corrections` | 数量更正 |
 | HTTP | `PATCH /api/v1/outbound/:id/business-date`、`POST .../date-corrections` | 业务日期 / 日期更正 |

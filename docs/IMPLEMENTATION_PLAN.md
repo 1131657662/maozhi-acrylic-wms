@@ -2,19 +2,20 @@
 
 > **2026-12-01 端侧修正（生效）**：PDA 与微信小程序功能对等，都能查库存、看入/出库单、扫码或选件重桶、回传 Web；PDA（Mobydata m71，480×800）可离线、实体扫码、小屏，必须无网作业并联网自动上传；小程序手机、相机扫码、在线、大屏；没有扫码纸单；两端不确认/不扣库存。旧“纸单/PDA 二选一、小程序只读/只辅助纸单”口径废止，见 `DEVICE_ENDPOINT_SPEC.md` 与 `DECISION_LOG`「PDA/小程序端侧作业口径」。P4 仍可沿用原批次编号，但通道/页面/离线要求按新规格重写。
 
-## P4-1 Web 出库作业清单 + 三端共用 API（2026-12-02 分支收口，**未合并 master**）
+## P4-1 Web 出库作业清单 + 三端共用 API（2026-12-02 **已按用户批准以 `--no-ff` 合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`）；代码 HEAD `d8336b1`；origin/master 同步 `ee6480f`；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**）
 
-- 分支 `codex/p4-1-work-list`（起点 `master@c08029a`），迁移 **043**。提交：`63dc7ad`（t1 043/契约/API/测试 + `DECISION_LOG` P4A-1…7）→ `9d414db`（impact-map）→ `21207d8`（条码唯一范围校正）→ `28e925c`（t2 Web 作业清单区块/E2E/impact-map/P4A-8）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）→ 收口 docs（本表/验收/台账/.dsh）。
+- 分支 `codex/p4-1-work-list`（起点 `master@c08029a`），迁移 **043**。提交：`63dc7ad`（t1 043/契约/API/测试 + `DECISION_LOG` P4A-1…7）→ `9d414db`（impact-map）→ `21207d8`（条码唯一范围校正）→ `28e925c`（t2 Web 作业清单区块/E2E/impact-map/P4A-8）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）→ 收口 docs `0cd9964`/`274a460`/`d8336b1` → **merge `ee6480f`**。
 - 范围：**043 三表**（作业会话 order+attempt、作业项、作业事件）；**三端共用 API**：`GET /outbound/{id}/work-list`、`POST /outbound/{id}/work-sessions`（默认复用当前 open 作业次，`newAttempt=true` 开下一作业次）、`POST .../items`、`DELETE .../items/{itemId}`（撤回保留痕迹）、`POST .../items/{itemId}/replace`（换包）、`POST .../save`（整单保存）；写带 `Idempotency-Key`，Web 同源写、PDA/小程序 Bearer；整单保存带 `session.version`，冲突 409 `WORK_LIST_CONFLICT` 且整次回滚；有包装条码件数=1、重量取目录/既有扫码事实，无条码必须具体件重（100g）+件数；撤回/替换保留原项与操作人/时间并复用 `scan_facts.revoked_at/revoked_by`，同扫码 UUID/幂等键重传不复活；**所有写只改清单，零库存/流水/发货记录**，发货后只读。Web 在出库详情新增「本次作业清单」区块（不新增路由/侧栏）：按行加入、目录核对条码、暂存后整单保存、409 保留暂存、重开核对、变更痕迹。
-- 口径：`DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…9、`WEB_UX_SPEC` §7.1、`DEVICE_ENDPOINT_SPEC` §5.1；验收见 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)。
+- 口径：`DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…10、`WEB_UX_SPEC` §7.1、`DEVICE_ENDPOINT_SPEC` §5.1；验收见 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)。
 - 验证：t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`；自写迁移探针、10 组 API 场景、Web E2E 5/5、回归 6/6、L0/build/openapi 零 diff）；t4 修复 F1–F3 后新增测试断言并重跑 work-list 单测 4/4、E2E 5/5、L0/build；**L3 首轮（`0cd9964`）835/842，7 条迁移回退链因 043 成为最新迁移而少一次 down，已由 `1074092` 修测试并定向 20/20；最终 `274a460` 一次 L3：完整单测 842/842、E2E 主套件 406/407（唯一失败 FL-09 长任务 52ms，既有环境 flaky，按 L-6 例外；隔离 repeat5 10/10）、目录 20/20；主套件首跑非全绿，不宣称 L3 全绿、不重跑刷绿、FL-09 保持 OPEN**；详见 `P4_1_ACCEPTANCE` §5。
-- 边界：**P4-2 → P3-3b** 顺序不变；**F4（历史作业次查看/汇总 + 跨次唯一）转 P4-2 待定，不在 P4-1 扩**；P2-6 顺延 **044**；不合并 master、不写样本库、预览库未应用 043；**FL-13 保持 OPEN**（L3 通过 ≠ FL-13 解决）。
+- 预览库：预览克隆 `maozhi_preview_ee33f6c8441a55c0` **043 已应用**（`schema_migrations.state='applied'`，2026-12-02）；库存指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` 846 行（只读核对，未写开发样本库 `maozhi_dev_sample`）。
+- 边界：**P4-2 → P3-3b** 顺序不变；**F4（历史作业次查看/汇总 + 跨次唯一）转 P4-2 待定，不在 P4-1 扩**；P2-6 顺延 **044**；**FL-13 保持 OPEN**；**FL-09 保持 OPEN**（L3 主套件唯一失败，环境例外）；本收尾分支只改 docs/.dsh、不再合并 master、不写样本库。
 
 ## P3-3a 单据行批次/等级/计量模式/具体件重（2026-12-02 已按用户授权以 `--no-ff` 合并 master：merge `3ace2b1`（parents `2346e2d` + `2187fd0`）；docs merge `679b014`（parents `3ace2b1` + `fb2a809`）；origin/master 同步 `679b014`；收尾 `codex/p3-3a-closeout`）
 
 - 代码/验收：最终代码 SHA `8c8a049`（t9 修 T7-1/2/3）；收口 docs `c9ce9fb`/`2187fd0`；**L3 在 `c9ce9fb` 一次通过：完整 `npm run test` 838/838、E2E 主 402/402、目录 20/20，exit 0/flaky 0/无重跑**；t7/t10 复审 pass；验收见 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)。合并按 `--no-ff`：merge `3ace2b1`（`master@2346e2d` + P3-3a 收口 `2187fd0`）；P4-1 Web 作业清单规格随后并入 master（docs merge `679b014`，`3ace2b1` + `fb2a809`），origin/master 同步 `679b014`。
 - 预览库：预览克隆 `maozhi_preview_ee33f6c8441a55c0` **042 已应用**（`schema_migrations.state='applied'`）；库存指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` 846 行（只读核对，未写开发样本库 `maozhi_dev_sample`）。
-- 顺序：**P4-1 Web 作业清单（分支收口，未合并）→ P4-2 PDA/小程序接入 → P3-3b 件重库存**（P3-3b 前置 A：`product_id` + 复合 FK；不得提前用件重库存）。P2-6 顺延 **044**。
+- 顺序：**P4-1 Web 作业清单（已合并 master `ee6480f`）→ P4-2 PDA/小程序接入 → P3-3b 件重库存**（P3-3b 前置 A：`product_id` + 复合 FK；不得提前用件重库存）。P2-6 顺延 **044**。
 - 边界：**FL-13 保持 OPEN**（P3-3a 未修复、未关闭；L3 通过 ≠ FL-13 解决）；不在此收尾分支再合并 master，不写样本库。
 
 ## P3-0d 月度硬关账/重述（2026-12-01 已按用户授权以 `--no-ff` 合并 master：merge `4bf50e0`；代码 HEAD `c8cf3f8`；origin/master 同步；收尾 `codex/p3-0d-closeout`）
@@ -71,7 +72,7 @@
 
 | 顺序 | 批次 | 可验收的交付 |
 |---|---|---|
-| 1 | **P4-1 Web 作业清单（已完成，分支收口，未合并 master）** | 服务端持久化本次作业和明细（043 三表），Web 按单据行手输条码／选具体件重、移除任一包、换包、保存、重开。三端共用 API 在此批定义并由 Web 使用。失败整笔回滚，重试不复活旧项，作业操作库存和库存流水差均为零。实现与 L3 见 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)。 |
+| 1 | **P4-1 Web 作业清单（已完成并合并 master `ee6480f`）** | 服务端持久化本次作业和明细（043 三表），Web 按单据行手输条码／选具体件重、移除任一包、换包、保存、重开。三端共用 API 在此批定义并由 Web 使用。失败整笔回滚，重试不复活旧项，作业操作库存和库存流水差均为零。实现与 L3 见 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)。 |
 | 2 | P4-2 PDA／小程序接入 | 两端接入 P4-1 同一 API 和清单。小程序在线扫码／选重，M71 可离线扫码／选重、重启后保留、联网自动补传。验跨端换包、重复、冲突和晚到。**另需定义历史作业次查看/汇总与跨作业次唯一（P4-1 F4 转待定）**。 |
 | 3 | P3-3b 件重库存 | 在原 P3 前置及 A 完成后，按仓库、货主、型号、批号、该批等级和具体件重查询可信余额。Web 人工确认才扣库存。 |
 
