@@ -381,6 +381,11 @@
     ],
     "apps/api/src/features/scan/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
     "apps/api/src/features/scan-workbench/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
+    "apps/api/src/features/work-list/": [
+      "tests/e2e/outbound-detail-c.spec.ts",
+      "tests/e2e/outbound-detail-states.spec.ts",
+      "tests/e2e/outbound.spec.ts"
+    ],
     "apps/api/src/features/shipments/": [
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
