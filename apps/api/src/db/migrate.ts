@@ -13,6 +13,7 @@ import { guardAuthDown } from './auth-migration.ts';
 import { guardOwnerBaseDown, guardOutboundOwnerRequiredUp } from './owner-migration.ts';
 import { guardOwnerRolesDown, guardOwnerRolesUp } from './owner-role-migration.ts';
 import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './product-identity-migration.ts';
+import { guardBucketLayerDown, preflightBucketBase, preflightBucketSwitchUp } from './bucket-migration.ts';
 
 const migrations = [
   {
@@ -160,6 +161,8 @@ const migrations = [
     id: '043_outbound_work_list',
     guardedTables: ['outbound_work_events', 'outbound_work_items', 'outbound_work_sessions'],
   },
+  { id: '044_bucket_base', guardedTables: ['stock_buckets'] },
+  { id: '045_bucket_switch', guardedTables: ['stock_bucket_switch_runs'] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -218,6 +221,8 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '033_outbound_owner_required') await guardOutboundOwnerRequiredUp(connection);
       if (migration.id === '041_owner_roles') await guardOwnerRolesUp(connection);
       if (migration.id === '034_master_sku_identity') await preflightProductSkuIdentity(connection);
+      if (migration.id === '044_bucket_base') await preflightBucketBase(connection);
+      if (migration.id === '045_bucket_switch') await preflightBucketSwitchUp(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -262,6 +267,7 @@ export async function migrateDown(db: Database): Promise<void> {
         )) throw new Error('拒绝回退：已有随货单号、逐行流水或同商品多行');
         if (migration.id === '032_owner_base') await guardOwnerBaseDown(connection);
         if (migration.id === '041_owner_roles') await guardOwnerRolesDown(connection);
+        if (migration.id === '045_bucket_switch') await guardBucketLayerDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

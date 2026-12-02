@@ -7,7 +7,7 @@ import {
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
-import { ensure } from '../../shared/errors.ts';
+import { AppError, ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { resolveReverseEffectiveDate, type EffectiveDateResolution } from '../inventory/effective-date.ts';
@@ -137,6 +137,15 @@ export async function executeLifecycle(db: Database, command: CloseCommand): Pro
       'STALE_LIFECYCLE',
       '单据或库存已变化；原因已保留，请刷新预览并重新核对',
     );
+    // P3-3b1：件重桶入库的撤销/更正归 P3-3b2；在桶层反向实现前明确拒绝，避免只冲聚合层留下桶库存。
+    if (
+      command.kind === 'inbound' &&
+      command.action === 'reverse' &&
+      (await tx.get("SELECT 1 AS hit FROM stock_journal WHERE operation_id=? AND inventory_layer='bucket' LIMIT 1", [
+        before.originalOperationId,
+      ]))
+    )
+      throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重入库的撤销/更正归 P3-3b2，当前版本不允许', 409);
     const effective =
       command.action === 'reverse'
         ? await resolveReverseEffectiveDate(tx, command.kind, command.id, command.input.effectiveBusinessDate)

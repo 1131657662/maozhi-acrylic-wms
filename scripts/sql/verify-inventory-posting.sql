@@ -3,7 +3,7 @@ SELECT COUNT(*) AS posted_rows,
   COALESCE(SUM(j.packages_after-j.packages_before<>j.packages_delta OR
     j.tonnes_after-j.tonnes_before<>j.tonnes_delta OR o.id IS NULL),0) AS mismatches
 FROM stock_journal j LEFT JOIN inventory_operations o ON o.id=j.operation_id
-WHERE j.operation_id IS NOT NULL;
+WHERE j.operation_id IS NOT NULL AND j.inventory_layer='aggregate';
 
 -- Current active stock = opening balance of the new transaction chain + all committed deltas.
 -- Imported history is excluded; it is not replayed into the current stock snapshot.
@@ -12,7 +12,7 @@ WITH movements AS (
     ROW_NUMBER() OVER(PARTITION BY warehouse_code,product_code ORDER BY id DESC) AS last_row,
     LAG(packages_after) OVER(PARTITION BY warehouse_code,product_code ORDER BY id) AS previous_packages,
     LAG(tonnes_after) OVER(PARTITION BY warehouse_code,product_code ORDER BY id) AS previous_tonnes
-  FROM stock_journal j WHERE operation_id IS NOT NULL AND source_del_flag=0
+  FROM stock_journal j WHERE operation_id IS NOT NULL AND source_del_flag=0 AND inventory_layer='aggregate'
 ), grouped AS (
   SELECT warehouse_code,product_code,SUM(packages_delta) AS packages_delta,SUM(tonnes_delta) AS tonnes_delta,
     MAX(CASE WHEN first_row=1 THEN packages_before END) AS opening_packages,
@@ -29,5 +29,5 @@ FROM grouped g LEFT JOIN stock s ON s.warehouse_code=g.warehouse_code AND s.prod
 
 SELECT j.warehouse_code,j.product_code,COUNT(*) AS posted_rows
 FROM stock_journal j LEFT JOIN stock s ON s.warehouse_code=j.warehouse_code AND s.product_code=j.product_code AND s.source_del_flag=0
-WHERE j.operation_id IS NOT NULL AND j.source_del_flag=0 AND s.product_code IS NULL
+WHERE j.operation_id IS NOT NULL AND j.source_del_flag=0 AND j.inventory_layer='aggregate' AND s.product_code IS NULL
 GROUP BY j.warehouse_code,j.product_code ORDER BY j.warehouse_code,j.product_code;

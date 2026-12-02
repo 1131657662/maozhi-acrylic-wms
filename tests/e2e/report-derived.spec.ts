@@ -33,6 +33,8 @@ for (const report of reports)
     await expect(page.getByTestId(testId).locator('tbody tr[data-row-key]:has(td[data-export-field])')).toHaveCount(1, {
       timeout: 20000,
     });
+    // P3-3b1：报表尚未并入件重桶，页面必须有可见的「仅聚合层」标注。
+    await expect(page.getByTestId('report-layer-notice')).toContainText('仅含聚合层');
     const value = page.getByTestId('report-adjustment-summary'),
       item = value.locator('xpath=ancestor::div[contains(@class,"ant-descriptions-item")]');
     await expect(item.locator('.ant-descriptions-item-label')).toHaveText('本期库存变化说明');

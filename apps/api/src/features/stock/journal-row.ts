@@ -59,6 +59,11 @@ export function journalItem(row: Record<string, unknown>) {
     operationType: row.operation_type ?? type,
     reason: row.reason ?? null,
     evidenceKind: row.operation_id ? 'transaction' : historical ? 'source-snapshot' : 'legacy-unrecorded',
+    inventoryLayer: row.inventory_layer === 'bucket' ? 'bucket' : 'aggregate',
+    piecesDelta: row.pieces_delta == null ? null : Number(row.pieces_delta),
+    pieceWeightGrams: row.piece_weight_grams == null ? null : Number(row.piece_weight_grams),
+    piecesBefore: row.pieces_before == null ? null : Number(row.pieces_before),
+    piecesAfter: row.pieces_after == null ? null : Number(row.pieces_after),
   };
 }
 export const journalOperationJoin =

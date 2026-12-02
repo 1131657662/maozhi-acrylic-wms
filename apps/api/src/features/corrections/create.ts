@@ -67,6 +67,14 @@ async function saveLines(
     );
 }
 async function execute(db: Database, command: Command) {
+  // P3-3b1：件重桶入库的数量更正归 P3-3b2；当前只按聚合层更正会把桶库存越改越偏，先明确拒绝。
+  if (
+    command.kind === 'inbound' &&
+    (await db.get("SELECT 1 AS hit FROM inbound_lines WHERE receipt_id=? AND measure_mode='piece_weight' LIMIT 1", [
+      command.id,
+    ]))
+  )
+    throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重入库的撤销/更正归 P3-3b2，当前版本不允许', 409);
   const prepared = await prepareCorrection(db, command, command.input);
   // P3-0c：先定归属日（显式日期合法性与非未来校验在这里失败，不写任何更正行）。
   const effective = await resolveCorrectionEffectiveDate(

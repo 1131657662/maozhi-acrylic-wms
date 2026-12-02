@@ -70,8 +70,10 @@ test('同商品多行逐行取零，包数溢发不会抵销另一行待发或�
   try {
     await c.db.run("UPDATE outbound_orders SET status='voided' WHERE id LIKE 'DEMO-%'");
     await c.db.run(
-      `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,line_position)
-      VALUES('pending-extra',?,'ACR-032','多行验收',20,'6.0000',1)`,
+      `INSERT INTO outbound_lines
+        (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,line_position)
+      VALUES('pending-extra',?,(SELECT code FROM master_owners WHERE is_default=1),'ACR-032',
+        (SELECT id FROM master_products WHERE code='ACR-032'),'多行验收',20,'6.0000',1)`,
       [c.order.id],
     );
     const body = shipmentBody(await c.current(), 110, 20000000);

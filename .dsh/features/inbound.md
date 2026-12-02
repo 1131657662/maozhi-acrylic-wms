@@ -5,7 +5,7 @@
 
 ## 1. 职责
 
-Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品），**每行二选一计量**：按包/吨（录包数 + 本行总吨数）或按件重（逐件录人工单件重量，件数与总重量自动统计，100 克精度）；**不扫码、不用统一件重推算总重量**。P3-3a 起每行还可带可选批次、等级（层级 = 商品/型号 → 批号 → 等级，**等级依附批次：无批号=无等级**）与计量模式；批次/等级不进库存键，聚合库存仍按包数+吨数写入。登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。货主字段为 `ownerCode`；`supplierCode` 仅作一个兼容阶段的旧请求别名读入并映射到货主，不双写。
+Web 端登记入库单（仓库、货主、业务日期、车辆、多行商品），**每行二选一计量**：按包/吨（录包数 + 本行总吨数）或按件重（逐件录人工单件重量，件数与总重量自动统计，100 克精度）；**不扫码、不用统一件重推算总重量**。P3-3a 起每行还可带可选批次、等级（层级 = 商品/型号 → 批号 → 等级，**等级依附批次：无批号=无等级**）与计量模式。**P3-3b1 起一行一层**：`package_tonne` 行只写 `stock` 聚合层；`piece_weight` 行确认时只写 `stock_buckets` 件重桶层与桶层流水，聚合 delta 恒 0，不重复计入。登记后处于「待确认」，必须由 Web 明确确认才在事务内写库存、流水与审计。货主字段为 `ownerCode`；`supplierCode` 仅作一个兼容阶段的旧请求别名读入并映射到货主，不双写。
 
 ## 2. 入口
 
@@ -49,7 +49,10 @@ Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/
 3. `SELECT ... FOR UPDATE` 锁单据；`source_id !== null` 或 `posting_state='legacy'` 一律拒绝（历史单只读）。
 4. 要求 `posting_state='pending'` 且 `status='pending'`，否则 `ALREADY_CONFIRMED`。
 5. `createOperation('inbound.confirm', ...)` 写 `inventory_operations`。
-6. `postInboundLines`：逐行校验仓库未处于盘点窗口、商品有资格、余额不变（如带 expected）、非负、不超精度，然后更新 `stock` 并写 `stock_journal`（含 before/after、`effective_date` 与 `effective_date_source`；入库确认取入库单有效业务日期，撤销/更正取操作上海日）。
+6. 计算一次归属日 `effectiveDateFor`（入库确认取单据有效业务日期），按行分两层：
+   - `package_tonne` 行走 `postInboundLines`：校验仓库/商品/余额/非负/精度，更新 `stock` 并写 `inventory_layer='aggregate'` 流水；
+   - `piece_weight` 行走 `postInboundBuckets`（`inventory/bucket-posting.ts`）：按「仓+货主+商品 UUID+可选批次+可选等级+具体克重」分组，同克重合并件数，`SELECT ... FOR UPDATE` 取桶前件数后 upsert `stock_buckets`（只写 `is_shadow=0` 实桶），并逐桶写 `inventory_layer='bucket'` 流水（`pieces_delta/before/after`、克重、聚合 delta 与 before/after 全 0）。
+   两层共用同一 `inventory_operations` 事务；仓库盘点窗口、商品库存资格、会计期间守卫在两层都执行。
 7. 更新单据 `status='confirmed'`、`posting_state='confirmed'`、记录 `confirmation_operation_id`。
 8. 写审计、保存幂等结果。
 
@@ -57,6 +60,7 @@ Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/
 
 - 作废（`void`）：仅未入账；不改库存，只置终态并写 `document_closures`。
 - 撤销（`reverse`）：已入账；按原流水逐行生成**补偿流水**（负数 delta），不改原流水/原单号；写 `document_corrections.offset_operation_id` 关联。
+- **P3-3b1 边界**：含件重桶流水的入库单撤销/数量更正返回 409 `BUCKET_LAYER_UNSUPPORTED`，桶层反向归 P3-3b2；避免只冲聚合层留下桶库存。
 - 执行前 `lifecyclePreview` 校验允许性、token（防陈旧预览）；事务内先锁库存写入者与单据。
 
 ### 3.4 数量更正（`corrections/create.ts`）
@@ -73,7 +77,8 @@ Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/
 | `inbound_lines` | 明细 | 行 ID `${receiptId}-NN`；`packages`、`weight_tonnes`、商品快照、行备注、`custom_fields`（P2-4）；P3-3a 起 `batch_id`/`batch_no_snapshot`/`grade`（可空，**等级依附批次：无批号=无等级**）、`measure_mode`（`package_tonne`/`piece_weight`，默认前者）、`piece_weights_json`（仅按件重行，整数克数组） |
 | `inbound_vehicle_uses` / `master_vehicles` | 车辆使用记录 | 首次使用建档并累计 `use_count` |
 | `stock` | 库存格 | 主键逻辑为 `(warehouse_code, product_code)` + 软删标识；由 `inventory/posting.ts` 写入 |
-| `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行；P3-0a 起含业务日期 `effective_date` 与推算标记 `effective_date_source`（确认流水取单据业务日期，撤销/更正/调整取操作日） |
+| `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行；P3-0a 起含 `effective_date`/`effective_date_source`；P3-3b1 起含 `inventory_layer`（aggregate/bucket）、桶键（`product_id`/`batch_id`/`grade`/`piece_weight_grams`）与 `pieces_*`；桶行聚合 delta 恒 0 |
+| `stock_buckets` | 件重桶 | 键 = 仓+货主+商品 UUID+可选批次+可选等级+具体克重（生成列把 NULL 归一）；`pieces`、`is_shadow`、`switch_run_id`；只由入库确认/切换工具/实盘写，影子桶不计入任何库存口径 |
 | `inventory_operations` | 操作台账 | 类型 `inbound.confirm`、`inbound.reverse`、`stock.correct` 等 |
 | `operation_log` | 审计 | before/after 投影 |
 | `idempotent_commands` | 幂等 | `inbound.create`、`inbound.confirm` 等作用域 |
@@ -98,6 +103,7 @@ legacy 只读：source_id 非空 / posting_state='legacy'
 ## 6. 关键不变量与易错点
 
 1. 登记**不写库存**；只有 `confirm` 才入账。
+1a. **一行一层**：`package_tonne` 行只写聚合层，`piece_weight` 行只写桶层；两层都不得重复计入同一行。
 2. 入库**不扫码**；不要从条码目录或统一件重推算重量。按件重模式只认逐件录入的单件重量（件数与总重量由它统计），不做区间/档位，也不用统一件重反推。
 3. 历史单（`source_id` 非空或 `posting_state='legacy'`）不能再次确认。
 4. 确认必须在同一事务内完成：操作、库存、流水、状态、审计、幂等结果，缺一不可。

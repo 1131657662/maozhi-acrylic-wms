@@ -19,6 +19,13 @@ function Content({ data }: { data: Workbench }) {
   return (
     <div className="wb-content" data-testid="workbench-content">
       {data.verification === 'failed' && <Alert title={copy.partial} type="warning" showIcon />}
+      <div data-testid="workbench-layer-notice">
+        <Alert
+          type="info"
+          showIcon
+          title="今日入库/出库与 14 日趋势仅含聚合层（包/吨）；件重桶库存见库存页「件重桶层」，P3-3b2 并入桶后统一。"
+        />
+      </div>
       <Kpis data={data} />
       <Todos block={data.pending} />
       <AfterPaint>

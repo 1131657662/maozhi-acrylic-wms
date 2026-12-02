@@ -21,9 +21,19 @@ export async function pendingPlan(db: Database, input: PendingPlan = {}): Promis
     [id, id, input.warehouse ?? 'DEMO-WH', input.status ?? 'open', input.deletedOrder ?? 0],
   );
   await db.run(
-    `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
-    VALUES(?, ?, ?, '待发验收商品', ?, ?, ?)`,
-    [id, id, input.product ?? 'ACR-032', input.packages ?? 10, input.tonnes ?? '3.0000', input.deletedLine ?? 0],
+    `INSERT INTO outbound_lines
+      (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
+    VALUES(?, ?,(SELECT code FROM master_owners WHERE is_default=1), ?,
+      (SELECT id FROM master_products WHERE code=?), '待发验收商品', ?, ?, ?)`,
+    [
+      id,
+      id,
+      input.product ?? 'ACR-032',
+      input.product ?? 'ACR-032',
+      input.packages ?? 10,
+      input.tonnes ?? '3.0000',
+      input.deletedLine ?? 0,
+    ],
   );
   return id;
 }

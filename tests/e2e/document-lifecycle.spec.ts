@@ -15,9 +15,14 @@ function shiftDay(day: string, delta: number) {
 async function revealDate(page: Page, value: string) {
   const dropdown = page.locator('.ant-picker-dropdown:visible').last();
   await expect(dropdown).toBeVisible();
-  const cell = dropdown.locator(`.ant-picker-cell[title="${value}"]`).first();
-  for (let i = 0; i < 6 && (await cell.count()) === 0; i++)
+  const target = `${value.slice(0, 4)}年${Number(value.slice(5, 7))}月`;
+  for (let i = 0; i < 12; i++) {
+    const header = (await dropdown.locator('.ant-picker-header-view').first().innerText()).replace(/\s+/g, '');
+    if (header.includes(target)) break;
     await dropdown.locator('.ant-picker-header-next-btn').first().click();
+  }
+  // 只点当前月份的日期格：相邻月份的 title 相同但会点到错误日期（全量并行时偶发）。
+  const cell = dropdown.locator(`.ant-picker-cell-in-view[title="${value}"]`).first();
   await expect(cell).toHaveCount(1);
   return cell;
 }

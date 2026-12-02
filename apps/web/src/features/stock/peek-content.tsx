@@ -1,11 +1,12 @@
 import { Link } from '@umijs/max';
 import { Button, Spin, Table, Space } from 'antd';
-import { tonnes, type StockPeekRow } from '@wms/contracts';
+import type { StockPeekRow } from '@wms/contracts';
 import { EmptyState } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
 import { JournalTypeTag } from '../../components/JournalTypeTag';
 import { formatTime } from '../../lib/format-time';
 import { movementCopy as copy } from './movement-copy';
+import { layerDelta, layerLabel } from './layer-display';
 
 export function PeekContent(props: {
   rows?: StockPeekRow[];
@@ -28,9 +29,14 @@ export function PeekContent(props: {
           locale={{ emptyText: <EmptyState description={copy.empty} /> }}
           columns={[
             { title: copy.time, render: (_, row) => formatTime(row.createdAt) },
+            { title: copy.layer, render: (_, row) => layerLabel(row) },
             { title: copy.type, render: (_, row) => <JournalTypeTag type={row.type} /> },
-            { title: copy.packages, dataIndex: 'packagesDelta', align: 'right' },
-            { title: copy.weight, render: (_, row) => tonnes(row.weightDeltaGrams), align: 'right' },
+            {
+              title: copy.packages,
+              render: (_, row) => `${layerDelta(row).packages} ${layerDelta(row).unit}`,
+              align: 'right',
+            },
+            { title: copy.weight, render: (_, row) => layerDelta(row).weight, align: 'right' },
             {
               title: copy.evidence,
               render: (_, row) => (

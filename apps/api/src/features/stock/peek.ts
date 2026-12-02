@@ -1,12 +1,14 @@
 import { stockPeekInputSchema, stockPeekSchema, stockPairKey, STOCK_PEEK_LIMIT, type StockPair } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { movementFields, movementFrom, movementItem } from './movement-row.ts';
+import { movementFieldsFor, movementFrom, movementItem } from './movement-row.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export async function readStockPeek(db: Database, input: StockPair[]) {
   const pairs = stockPeekInputSchema.parse(input);
+  const layered = await stockJournalLayersReady(db);
   const rows = await db.all(
     `WITH ranked AS (
-    SELECT ${movementFields},ROW_NUMBER() OVER (
+    SELECT ${movementFieldsFor(layered)},ROW_NUMBER() OVER (
       PARTITION BY j.warehouse_code,j.product_code ORDER BY j.id DESC) AS position
     ${movementFrom} WHERE j.source_del_flag=0
       AND (j.warehouse_code,j.product_code) IN (${pairs.map(() => '(?,?)').join(',')})

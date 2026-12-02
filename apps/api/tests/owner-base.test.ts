@@ -166,10 +166,18 @@ test('P1-3 放开 G0：新单可选全部启用货主，出库必选且不可改
       owners.body.data.items.map((item: { code: string }) => item.code),
     );
 
+    // 044 起行商品必须属于单头货主：为非默认货主建一个自己的商品。
+    const secondProduct = (
+      await web
+        .post('/api/v1/master/products')
+        .set('Origin', origin)
+        .send({ ownerCode: second.code, name: '第二货主商品', model: '规格A' })
+        .expect(200)
+    ).body.data;
     const payload = {
       ownerCode: second.code,
       warehouseCode: 'DEMO-WH',
-      lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 302500 }],
+      lines: [{ productCode: secondProduct.code, packages: 1, weightGrams: 302500 }],
     };
     // P1-3 releases G0: a non-default owner is accepted for a new inbound receipt.
     const accepted = await web
@@ -183,7 +191,7 @@ test('P1-3 放开 G0：新单可选全部启用货主，出库必选且不可改
       .post('/api/v1/inbound')
       .set('Origin', origin)
       .set('Idempotency-Key', randomUUID())
-      .send({ ...payload, ownerCode: defaultCode })
+      .send({ ...payload, ownerCode: defaultCode, lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 302500 }] })
       .expect(200);
     assert.equal(defaultReceipt.body.data.ownerCode, defaultCode);
     // The deprecated request alias still maps onto the same owner.
@@ -191,7 +199,12 @@ test('P1-3 放开 G0：新单可选全部启用货主，出库必选且不可改
       .post('/api/v1/inbound')
       .set('Origin', origin)
       .set('Idempotency-Key', randomUUID())
-      .send({ ...payload, ownerCode: undefined, supplierCode: defaultCode })
+      .send({
+        ...payload,
+        ownerCode: undefined,
+        supplierCode: defaultCode,
+        lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 302500 }],
+      })
       .expect(200);
     assert.equal(legacyAlias.body.data.ownerCode, defaultCode);
     // An inactive owner remains unselectable for new documents.
@@ -229,7 +242,7 @@ test('P1-3 放开 G0：新单可选全部启用货主，出库必选且不可改
         ownerCode: second.code,
         warehouseCode: 'DEMO-WH',
         vehicleNo: 'G0-OWNER-TEST',
-        lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 302500 }],
+        lines: [{ productCode: secondProduct.code, plannedPackages: 1, plannedWeightGrams: 302500 }],
       })
       .expect(200);
     assert.equal(plan.body.data.ownerCode, second.code);

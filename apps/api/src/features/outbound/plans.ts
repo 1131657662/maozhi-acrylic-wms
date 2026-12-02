@@ -12,7 +12,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { checkRevision, lockPlan } from '../../shared/command.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
-import { activeMaster } from '../master-data/catalogs.ts';
+import { activeMaster, activeProduct } from '../master-data/catalogs.ts';
 import { getOrder } from './repository.ts';
 import { allocateNumber } from '../document-numbering/service.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
@@ -163,7 +163,9 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
 async function validateReferences(db: Database, plan: OutboundPlanFields) {
   const customer = await activeMaster(db, 'customers', plan.customerCode);
   const warehouse = await activeMaster(db, 'warehouses', plan.warehouseCode);
-  const products = await Promise.all(plan.lines.map((line) => activeMaster(db, 'products', line.productCode)));
+  const products = await Promise.all(
+    plan.lines.map((line) => activeProduct(db, line.productCode, plan.ownerCode)),
+  );
   for (const product of products) await requireInventoryProduct(db, product.code);
   return { customer, warehouse, products };
 }
@@ -172,7 +174,7 @@ async function insertLines(
   id: string,
   plan: OutboundPlanFields,
   ownerCode: string,
-  products: { code: string; name: string; active: true }[],
+  products: { code: string; name: string; id: string; active: true }[],
 ): Promise<void> {
   for (const [index, line] of plan.lines.entries()) {
     const customFields = await resolveCustomFieldValues(db, 'outbound_line', line.customFields);
@@ -185,12 +187,14 @@ async function insertLines(
     const lineId = randomUUID();
     await db.run(
       `INSERT INTO outbound_lines
-    (id,order_id,product_code,product_name,measure_mode,batch_id,batch_no_snapshot,grade,planned_packages,planned_weight_tonnes,line_position,contract_no,memo,custom_fields)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    (id,order_id,owner_code,product_code,product_id,product_name,measure_mode,batch_id,batch_no_snapshot,grade,planned_packages,planned_weight_tonnes,line_position,contract_no,memo,custom_fields)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         lineId,
         id,
+        ownerCode,
         products[index]!.code,
+        products[index]!.id,
         products[index]!.name,
         measure.measureMode,
         measure.batchId,

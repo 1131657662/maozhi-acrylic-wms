@@ -22,6 +22,10 @@ export function filterValues(params: ListParams): Record<string, unknown> {
     'traceId',
     'productCodes',
     'productMode',
+    // 库存页件重桶层筛选（P3-3b1）；其他列表不使用这几个键，回填保留即可。
+    'batchNo',
+    'grade',
+    'pieceWeight',
   ];
   const fields = Object.fromEntries(names.map((name) => [name, params[name]]));
   // P2-5：`cf.<fieldKey>=值` 也要回填到抽屉，刷新/重开不丢已选筛选。

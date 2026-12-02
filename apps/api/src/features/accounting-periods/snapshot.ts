@@ -3,6 +3,7 @@ import { periodLastDay } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { decimalSumToGrams } from '../../db/weight.ts';
 import type { Actor } from '../../shared/audit.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export interface SnapshotInput {
   period: string;
@@ -24,14 +25,16 @@ export interface SnapshotCreated {
  * 快照按仓/货主/商品冻结包吨，只增不改；重开不删除，再关账生成新版本。
  */
 export async function createPeriodSnapshot(db: Database, input: SnapshotInput): Promise<SnapshotCreated> {
+  const layered = await stockJournalLayersReady(db);
   const rows = await db.all(
     `SELECT j.warehouse_code AS warehouseCode,j.owner_code AS ownerCode,j.product_code AS productCode,
-      SUM(j.packages_delta) AS packages,SUM(j.tonnes_delta) AS tonnes
+      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END" : 'j.packages_delta'}) AS packages,
+      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END" : 'j.tonnes_delta'}) AS tonnes
       FROM stock_journal j
       JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
       WHERE j.source_del_flag=0 AND j.effective_date<=?
       GROUP BY j.warehouse_code,j.owner_code,j.product_code
-      HAVING SUM(j.packages_delta)<>0 OR SUM(j.tonnes_delta)<>0
+      HAVING packages<>0 OR tonnes<>0
       ORDER BY j.warehouse_code,j.owner_code,j.product_code`,
     [periodLastDay(input.period)],
   );

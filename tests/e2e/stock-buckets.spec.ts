@@ -1,0 +1,188 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page } from '@playwright/test';
+import { tonnes } from '@wms/contracts';
+import { test } from './list-test';
+import { confirmReceipt, post } from './inventory-helpers';
+
+interface Product {
+  id: string;
+  name: string;
+}
+
+async function openApp(page: Page) {
+  // 先打开工作台，等 Umi dev server 编译完成并挂上 /api 代理再走接口，避免首个请求被 SPA 回退成 HTML。
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible({ timeout: 120000 });
+}
+
+async function createProduct(page: Page, name: string): Promise<Product> {
+  const response = await post(page, '/master/products', {
+    ownerCode: 'DEMO-SUPPLIER',
+    name,
+    model: '1.5dtex * 38mm',
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data as Product;
+}
+
+async function createBatch(page: Page, productId: string, batchNo: string) {
+  const response = await post(page, '/master/batches', {
+    ownerCode: 'DEMO-SUPPLIER',
+    productId,
+    batchNo,
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data as { id: string; batchNo: string };
+}
+async function createWarehouse(page: Page, name: string): Promise<{ code: string; name: string }> {
+  const response = await post(page, '/master/warehouses', { name });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data as { code: string; name: string };
+}
+
+async function screenshotWidths(page: Page, name: string) {
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({ path: `.local/evidence/${name}-${width}.png`, fullPage: true, animations: 'disabled' });
+  }
+}
+
+test('库存页件重桶层：按件重确认入库后按层展示实桶、型号/批号/等级/件重/件数/吨，且只读', async ({ page }) => {
+  test.setTimeout(180000);
+  await openApp(page);
+  const suffix = randomUUID().slice(0, 8);
+  const product = await createProduct(page, `看桶-${suffix}`);
+  const batch = await createBatch(page, product.id, `K-${suffix}`);
+  // 独立仓库：避免件重桶触发其他用例（如 DEMO-WH 盘点守卫）的共享数据污染。
+  const warehouse = await createWarehouse(page, `看桶仓-${suffix}`);
+
+  const created = await post(page, '/inbound', {
+    warehouseCode: warehouse.code,
+    supplierCode: 'DEMO-SUPPLIER',
+    lines: [
+      {
+        productCode: product.id,
+        packages: 2,
+        weightGrams: 611000,
+        measureMode: 'piece_weight',
+        batchId: batch.id,
+        grade: '优等品',
+        pieceWeightsGrams: [305500, 305500],
+      },
+    ],
+  });
+  expect(created.status()).toBe(200);
+  const receiptId = (await created.json()).data.id as string;
+  const confirmed = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/v1/inbound/${receiptId}/confirm`,
+  );
+  await confirmReceipt(page, receiptId);
+  expect((await confirmed).ok()).toBe(true);
+
+  // 聚合层视图：同一筛选范围下聚合层与件重桶层分列并标层名，合计 = 聚合 + 桶（1 件 = 1 包）。
+  await page.goto(`/stock?product=${encodeURIComponent(product.name)}`);
+  await expect(page.getByTestId('stock-subtotal-packages')).toHaveText('0');
+  await expect(page.getByTestId('stock-subtotal-tonnes')).toHaveText(tonnes(0));
+  await expect(page.getByTestId('stock-bucket-subtotal-pieces')).toHaveText('2');
+  await expect(page.getByTestId('stock-bucket-subtotal-tonnes')).toHaveText(tonnes(611000));
+  await expect(page.getByTestId('stock-total-packages')).toHaveText('2');
+  await expect(page.getByTestId('stock-total-tonnes')).toHaveText(tonnes(611000));
+  await expect(page.getByTestId('stock-layer-hint')).toContainText('影子桶');
+  await screenshotWidths(page, 'p3-3b1-stock-layers');
+
+  // 切到件重桶层：同一路由页内 Segmented 切换，不新增路由/侧栏；筛选条件保留。
+  await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('件重桶层', { exact: true }).click();
+  await expect(page).toHaveURL(/\/stock\?.*layer=bucket/);
+  await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
+  const rows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
+  await expect(rows).toHaveCount(1);
+  const row = rows.filter({ hasText: product.name });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('1.5dtex * 38mm');
+  await expect(row).toContainText(batch.batchNo);
+  await expect(row).toContainText('优等品');
+  await expect(row.getByTestId('stock-bucket-piece-weight')).toHaveText('305.5 kg');
+  await expect(row.getByTestId('stock-bucket-pieces')).toHaveText('2');
+  await expect(row.getByTestId('stock-bucket-tonnes')).toHaveText(tonnes(611000));
+  await expect(page.getByTestId('stock-bucket-summary-pieces')).toHaveText('2');
+  await expect(page.getByTestId('stock-bucket-summary-tonnes')).toHaveText(tonnes(611000));
+  await expect(page.getByTestId('stock-bucket-shadow-hint')).toContainText('影子桶');
+  // 不提供出库扣桶/库存调整等操作列。
+  await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /扣\s*桶|调整库存|出\s*库/ })).toHaveCount(0);
+
+  // P3-3b1 t6 F3：最近变动显示层标记与件数/克重，桶入库不再显示 0 包/0 吨。
+  const recent = page.getByTestId('stock-recent-movements');
+  await expect(recent).toContainText('件重桶');
+  await expect(recent).toContainText('2 件');
+  await expect(recent).toContainText(tonnes(611000));
+
+  // 排序/翻页等列表交互仍留在桶层视图（layer 参数不丢）。
+  await page.getByRole('columnheader', { name: /具体件重/ }).click();
+  await expect(page).toHaveURL(/sortBy=pieceWeightGrams/);
+  await expect(page).toHaveURL(/layer=bucket/);
+  await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
+
+  // P3-3b1 t6 F4：报表 drilldown 的 warehouseCodes/productCode 进入桶查询（同一筛选不丢失）。
+  await page.goto(
+    `/stock?warehouseCodes=${encodeURIComponent(warehouse.code)}&productCode=${encodeURIComponent(product.id)}&layer=bucket`,
+  );
+  await expect(page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
+
+  // 具体件重筛选按 0.1kg 输入（305.5 kg → 305500 克）；不存在的件重显示空态。
+  await page.getByLabel('具体件重', { exact: true }).fill('306');
+  await page.getByTestId('list-filters').getByRole('button', { name: /查\s*询/ }).click();
+  await expect(page.getByText('没有符合条件的件重桶，可调整筛选条件或重置后重试')).toBeVisible();
+  await page.getByLabel('具体件重', { exact: true }).fill('305.5');
+  await page.getByTestId('list-filters').getByRole('button', { name: /查\s*询/ }).click();
+  await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
+
+  await screenshotWidths(page, 'p3-3b1-stock-buckets');
+  console.log(
+    'P3_3B1_WEB_BUCKETS',
+    JSON.stringify({ product: product.name, batchNo: batch.batchNo, pieces: 2, grams: 611000 }),
+  );
+});
+
+test('件重桶层错误/无桶状态：请求失败可重试，空范围显示空态且不出现聚合表', async ({ page }) => {
+  test.setTimeout(120000);
+  await openApp(page);
+  let failing = true;
+  await page.route('**/api/v1/stock/buckets?**', (route) =>
+    route.fulfill({
+      status: failing ? 500 : 200,
+      json: {
+        code: failing ? 'TEST' : 'OK',
+        message: failing ? '桶列表验收失败' : 'ok',
+        traceId: 'p3-3b1-buckets',
+        data: failing
+          ? null
+          : {
+              items: [],
+              total: 0,
+              page: 1,
+              pageSize: 50,
+              summary: { pieces: 0, weightGrams: 0 },
+              asOf: '2026-12-02T00:00:00.000Z',
+            },
+      },
+    }),
+  );
+  await page.goto('/stock?layer=bucket');
+  await expect(page.getByText('系统出错了，已记录')).toBeVisible();
+  await expect(page.getByTestId('stock-bucket-table')).toHaveCount(0);
+  failing = false;
+  await page.getByRole('button', { name: /重\s*试/ }).click();
+  await expect(page.getByText('当前范围还没有件重桶；按件重确认入库后会在这里生成。')).toBeVisible();
+  await expect(page.getByTestId('stock-bucket-summary-pieces')).toHaveText('0');
+  await expect(page.getByTestId('stock-bucket-summary-tonnes')).toHaveText(tonnes(0));
+  // 桶层视图不渲染聚合层列表，也不提供出库扣桶。
+  await expect(page.getByTestId('stock-list')).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: '库存层视图' })).toBeVisible();
+  await screenshotWidths(page, 'p3-3b1-stock-buckets-empty');
+});

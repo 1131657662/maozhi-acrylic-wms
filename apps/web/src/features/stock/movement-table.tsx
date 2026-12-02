@@ -1,12 +1,13 @@
 import { Table, theme } from 'antd';
 import type { TableProps } from 'antd';
-import { tonnes, type StockMovement } from '@wms/contracts';
+import type { StockMovement } from '@wms/contracts';
 import { JournalTypeTag } from '../../components/JournalTypeTag';
 import { EmptyState } from '../../components/ui';
 import { formatTime } from '../../lib/format-time';
 import { JournalDetail } from './journal-detail';
 import { movementCopy as copy } from './movement-copy';
 import { displayProductCode } from '../../lib/product-label';
+import { layerDelta, layerLabel } from './layer-display';
 
 export function MovementTable(props: {
   rows: StockMovement[];
@@ -29,6 +30,7 @@ export function MovementTable(props: {
       locale={{ emptyText: <EmptyState description={copy.empty} /> }}
       columns={[
         { title: copy.time, render: (_, row) => formatTime(row.createdAt) },
+        { title: copy.layer, render: (_, row) => layerLabel(row) },
         { title: copy.type, render: (_, row) => <JournalTypeTag type={row.type} /> },
         ...(!props.compact
           ? [
@@ -40,8 +42,12 @@ export function MovementTable(props: {
               },
             ]
           : []),
-        { title: copy.packages, dataIndex: 'packagesDelta', align: 'right' },
-        { title: copy.weight, render: (_, row) => tonnes(row.weightDeltaGrams), align: 'right' },
+        {
+          title: copy.packages,
+          render: (_, row) => `${layerDelta(row).packages} ${layerDelta(row).unit}`,
+          align: 'right',
+        },
+        { title: copy.weight, render: (_, row) => layerDelta(row).weight, align: 'right' },
         { title: copy.evidence, render: (_, row) => <JournalDetail row={row} /> },
       ]}
     />

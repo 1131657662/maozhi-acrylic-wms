@@ -109,7 +109,9 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
     );
     const structureUp = await lineStructure(context.db);
     // down：无批次/等级/件重数据时允许回退并恢复结构，再 up 后表定义完全一致。
-    // 043（作业清单）为最新迁移，先回退 043，再回退 042。
+    // 045/044（桶层/行身份）与 043（作业清单）在 042 之上，先逐个回退再验证 042。
+    await migrateDown(context.db); // 045 桶层/切换运行
+    await migrateDown(context.db); // 044 行身份/桶基础表
     await migrateDown(context.db); // 043 作业清单
     await migrateDown(context.db); // 042 单据行批次/等级/计量模式/件重
     for (const table of lineTables)
@@ -141,7 +143,6 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
     await seedDemo(context.db, 'test-only-password');
     await insertLegacyInbound(context.db, 'LEGACY-3A-GUARD');
     await migrateUp(context.db);
-    const structure = await lineStructure(context.db);
     const product = (await context.db.get("SELECT id,owner_code FROM master_products WHERE code='ACR-032'"))!;
     const batchId = randomUUID();
     await context.db.run(
@@ -155,8 +156,12 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
       [batchId],
     );
     const before = await structuralCounts(context.db);
-    // 043（作业清单）为最新迁移，先回退空表 043，再验证 042 的 down 守卫。
+    // 045/044/043 在 042 之上，先回退空表迁移，再验证 042 的 down 守卫。
+    await migrateDown(context.db); // 045 桶层/切换运行
+    await migrateDown(context.db); // 044 行身份/桶基础表
     await migrateDown(context.db); // 043 作业清单
+    // 结构基线取 042 层（044 的行身份列已随 044 down 删除）。
+    const structure = await lineStructure(context.db);
     await assert.rejects(migrateDown(context.db), /拒绝回退：单据行已有批次\/等级\/计量模式\/件重数据/);
     assert.deepEqual(await lineStructure(context.db), structure);
     assert.deepEqual(await structuralCounts(context.db), before);
@@ -196,15 +201,19 @@ test('042 非法计量模式与悬空批次被库层拒绝', async () => {
     );
     await assert.rejects(
       context.db.run(
-        `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,measure_mode)
-        VALUES('CONSTRAINT-L1','CONSTRAINT-DOC','ACR-032',1,'0.1000','bogus')`,
+        `INSERT INTO inbound_lines
+          (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,measure_mode)
+        VALUES('CONSTRAINT-L1','CONSTRAINT-DOC','DEMO-SUPPLIER','ACR-032',
+          (SELECT id FROM master_products WHERE code='ACR-032'),1,'0.1000','bogus')`,
       ),
       /check constraint/i,
     );
     await assert.rejects(
       context.db.run(
-        `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,batch_id)
-        VALUES('CONSTRAINT-L2','CONSTRAINT-DOC','ACR-032',1,'0.1000',?)`,
+        `INSERT INTO inbound_lines
+          (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,batch_id)
+        VALUES('CONSTRAINT-L2','CONSTRAINT-DOC','DEMO-SUPPLIER','ACR-032',
+          (SELECT id FROM master_products WHERE code='ACR-032'),1,'0.1000',?)`,
         [randomUUID()],
       ),
       /foreign key/i,
@@ -212,8 +221,10 @@ test('042 非法计量模式与悬空批次被库层拒绝', async () => {
     // 等级依附批次：库层 CHECK 拒绝「有等级但无批次」（入库/出库两表）。
     await assert.rejects(
       context.db.run(
-        `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,grade)
-        VALUES('CONSTRAINT-L4','CONSTRAINT-DOC','ACR-032',1,'0.1000','合格品')`,
+        `INSERT INTO inbound_lines
+          (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,grade)
+        VALUES('CONSTRAINT-L4','CONSTRAINT-DOC','DEMO-SUPPLIER','ACR-032',
+          (SELECT id FROM master_products WHERE code='ACR-032'),1,'0.1000','合格品')`,
       ),
       /check constraint/i,
     );
@@ -223,15 +234,21 @@ test('042 非法计量模式与悬空批次被库层拒绝', async () => {
     );
     await assert.rejects(
       context.db.run(
-        `INSERT INTO outbound_lines(id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,grade)
-        VALUES('CONSTRAINT-L5','CONSTRAINT-OUT','ACR-032','腈纶原料 · 合成样本',1,'0.1000','合格品')`,
+        `INSERT INTO outbound_lines
+          (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,grade)
+        VALUES('CONSTRAINT-L5','CONSTRAINT-OUT','DEMO-SUPPLIER','ACR-032',
+          (SELECT id FROM master_products WHERE code='ACR-032'),'腈纶原料 · 合成样本',1,'0.1000','合格品')`,
       ),
       /check constraint/i,
     );
     // 合法批次引用可写入，且批号快照是普通文本（批次改批号不回写单据）。
     await context.db.run(
-      `INSERT INTO inbound_lines(id,receipt_id,product_code,packages,weight_tonnes,batch_id,batch_no_snapshot,grade,measure_mode,piece_weights_json)
-      VALUES('CONSTRAINT-L3','CONSTRAINT-DOC','ACR-032',2,'0.3000',?,'B-CONSTRAINT-1','合格品','piece_weight','[150000,150000]')`,
+      `INSERT INTO inbound_lines
+        (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,batch_id,batch_no_snapshot,
+         grade,measure_mode,piece_weights_json)
+      VALUES('CONSTRAINT-L3','CONSTRAINT-DOC','DEMO-SUPPLIER','ACR-032',
+        (SELECT id FROM master_products WHERE code='ACR-032'),2,'0.3000',?,'B-CONSTRAINT-1','合格品',
+        'piece_weight','[150000,150000]')`,
       ['B-CONSTRAINT-1'],
     );
     assert.deepEqual(await context.db.get("SELECT measure_mode,batch_no_snapshot FROM inbound_lines WHERE id='CONSTRAINT-L3'"), {

@@ -35,9 +35,11 @@ async function insertInbound(db: Database, row: SampleRow, now: string): Promise
 
 async function insertInboundLine(db: Database, row: SampleRow, ids: Map<string, string>): Promise<void> {
   const sourceId = `erp-inbound-line-${required(row, 'id')}`;
+  const receiptId = sourceIdFor(ids, row);
   await db.run(`INSERT INTO inbound_lines
-    (id,receipt_id,product_code,packages,weight_tonnes,source_id,source_del_flag,source_row_json)
-    VALUES(?,?,?,?,?,?,?,?)`, [sourceId, sourceIdFor(ids, row), required(row, 'product_code'),
+    (id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,source_id,source_del_flag,source_row_json)
+    VALUES(?,?,(SELECT owner_code FROM inbound_receipts WHERE id=?),?,(SELECT id FROM master_products WHERE code=?),
+      ?,?,?,?,?)`, [sourceId, receiptId, receiptId, required(row, 'product_code'), required(row, 'product_code'),
     intValue(row, 'inbound_qty'), required(row, 'inbound_weight'), sourceId, intValue(row, 'del_flag'), jsonRow(row)]);
 }
 
@@ -53,9 +55,12 @@ async function insertOutbound(db: Database, row: SampleRow, now: string): Promis
 
 async function insertOutboundLine(db: Database, row: SampleRow, ids: Map<string, string>): Promise<void> {
   const sourceId = `erp-outbound-line-${required(row, 'id')}`;
+  const orderId = sourceIdFor(ids, row);
   await db.run(`INSERT INTO outbound_lines
-    (id,order_id,product_code,product_name,planned_packages,planned_weight_tonnes,source_id,source_del_flag,source_row_json)
-    VALUES(?,?,?,?,?,?,?,?,?)`, [sourceId, sourceIdFor(ids, row), required(row, 'product_code'),
+    (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,
+     source_id,source_del_flag,source_row_json)
+    VALUES(?,?,(SELECT owner_code FROM outbound_orders WHERE id=?),?,(SELECT id FROM master_products WHERE code=?),
+      ?,?,?,?,?,?)`, [sourceId, orderId, orderId, required(row, 'product_code'), required(row, 'product_code'),
     optional(row, 'product_name') ?? '', intValue(row, 'outbound_qty'), required(row, 'outbound_weight'), sourceId,
     intValue(row, 'del_flag'), jsonRow(row)]);
 }

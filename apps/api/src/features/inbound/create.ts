@@ -6,7 +6,7 @@ import { sqlDate } from '../../db/dates.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
-import { activeMaster } from '../master-data/catalogs.ts';
+import { activeMaster, activeProduct } from '../master-data/catalogs.ts';
 import { resolveDocumentVehicle } from '../master-data/vehicles.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
@@ -32,7 +32,9 @@ export async function createInbound(db: Database, input: CreateInbound, key: str
       // P1-3 releases G0: every active owner is selectable, and the request must name one.
       const owner = await activeMaster(tx, 'owners', ownerCode);
       const warehouse = await activeMaster(tx, 'warehouses', payload.warehouseCode);
-      const products = await Promise.all(payload.lines.map((line) => activeMaster(tx, 'products', line.productCode)));
+      const products = await Promise.all(
+        payload.lines.map((line) => activeProduct(tx, line.productCode, owner.code)),
+      );
       const id = randomUUID();
       const createdAt = sqlDate(new Date().toISOString());
       const receiptNo = await allocateNumber(tx, 'inbound', payload.receiptNo, date.businessDate.replaceAll('-', ''));
@@ -95,7 +97,7 @@ async function addLines(
   id: string,
   input: CreateInbound,
   ownerCode: string,
-  products: { code: string; name: string; active: true }[],
+  products: { code: string; name: string; id: string; active: true }[],
 ): Promise<void> {
   for (const [index, line] of input.lines.entries()) {
     const product = products[index]!;
@@ -110,12 +112,14 @@ async function addLines(
     const customFields = await resolveCustomFieldValues(db, 'inbound_line', line.customFields);
     const lineId = `${id}-${String(index + 1).padStart(2, '0')}`;
     await db.run(
-      `INSERT INTO inbound_lines(id,receipt_id,product_code,batch_id,batch_no_snapshot,grade,measure_mode,piece_weights_json,packages,weight_tonnes,memo,custom_fields)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO inbound_lines(id,receipt_id,owner_code,product_code,product_id,batch_id,batch_no_snapshot,grade,measure_mode,piece_weights_json,packages,weight_tonnes,memo,custom_fields)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         lineId,
         id,
+        ownerCode,
         product.code,
+        product.id,
         measure.batchId,
         measure.batchNo,
         measure.grade,

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
-import { sourceStockSchema, tonnes } from '@wms/contracts';
+import { sourceStockSchema, tonnes, webStockListSchema } from '@wms/contracts';
 
 async function openStock(page: Page) {
   await page.goto('/stock');
@@ -12,6 +12,11 @@ async function expectedErpStock(page: Page) {
   const data = sourceStockSchema.parse((await response.json()).data);
   if (data.source !== 'inventory' || !data.subtotal) throw new Error('Expected ERP stock only');
   return data;
+}
+async function aggregateRowTotal(page: Page) {
+  const response = await page.request.get('/api/v1/web/lists/stock?scope=inventory&pageSize=50');
+  expect(response.ok()).toBeTruthy();
+  return webStockListSchema.parse((await response.json()).data).total;
 }
 
 test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空表及请求', async ({ page }) => {
@@ -29,11 +34,12 @@ test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空�
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByTestId('source-stock')).toHaveCount(1);
   await expect(page.getByTestId('source-stock')).toHaveAttribute('data-source', 'inventory');
-  await expect(page.getByTestId('stock-subtotal-packages')).toHaveText(String(expected.subtotal.packages));
-  await expect(page.getByTestId('stock-subtotal-tonnes')).toHaveText(tonnes(expected.subtotal.weightGrams));
+  // P3-3b1：来源总量 = 聚合 + 实桶；库存页合计也按两层合并展示，分列小计不能直接对比。
+  await expect(page.getByTestId('stock-total-packages')).toHaveText(String(expected.subtotal.packages));
+  await expect(page.getByTestId('stock-total-tonnes')).toHaveText(tonnes(expected.subtotal.weightGrams));
   // Other suites can populate more than one page. Check the current page against the independent full ERP view.
   const visibleRows = page.getByTestId('stock-list').locator('tbody tr[data-row-key]');
-  await expect(visibleRows).toHaveCount(Math.min(expected.items.length, 50));
+  await expect(visibleRows).toHaveCount(Math.min(await aggregateRowTotal(page), 50));
   for (const tableRow of await visibleRows.all()) {
     const identity = await tableRow.getAttribute('data-row-key');
     const row = expected.items.find((item) => JSON.stringify([item.warehouseCode, item.productCode]) === identity);
@@ -96,7 +102,7 @@ test('商品库存加载及错源重试：无资格 响应不显示、不残留�
   await expect(page.getByTestId('stock-subtotal-packages')).toHaveCount(0);
   incorrect = false;
   await page.getByRole('button', { name: /重\s*试/ }).click();
-  await expect(page.getByTestId('stock-subtotal-packages')).toHaveText(String(expected.subtotal.packages));
+  await expect(page.getByTestId('stock-total-packages')).toHaveText(String(expected.subtotal.packages));
   await expect(page.getByTestId('source-stock')).toHaveAttribute('data-source', 'inventory');
   console.log('ERP_INVENTORY_RECOVERY wrong_source_display=0; retry=erp-product; tabs=0');
 });
@@ -120,6 +126,7 @@ test('商品库存空态与无权限：不出现其他用途入口或占位', as
               pageSize: 50,
               viewToken: 'empty',
               subtotal: { packages: 0, weightGrams: 0 },
+              bucketSubtotal: { packages: 0, weightGrams: 0 },
               asOf: '2026-11-14T00:00:00.000Z',
               watermark: '0'.repeat(64),
             },

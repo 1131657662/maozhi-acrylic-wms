@@ -12,6 +12,7 @@ export const stockPageCopy = {
   aging: '库龄',
   agingBands: ['0–30 天', '31–60 天', '61–90 天', '91–180 天', '>180 天'],
   unaging: '不可归龄',
+  packagesUnit: '包',
   tonnes: '吨',
   agingBasis: '按入账日起算的账面先进先出估算',
 } as const;

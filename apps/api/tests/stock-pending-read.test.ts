@@ -11,6 +11,8 @@ test('50 行库存只执行一次待发和一次库龄批量 SQL，查询条数�
   const c = await numberingFixture();
   try {
     await seedListEvidence(c.db, 60);
+    // 预热结构探测（桶表存在），只统计稳态读 SQL 条数。
+    await listWebStock(c.db, webStockQuerySchema.parse({ scope: 'inventory', product: 'WL-P', pageSize: 20 }));
     const all = Database.prototype.all,
       run = Database.prototype.run;
     const reads: string[] = [],
@@ -33,9 +35,12 @@ test('50 行库存只执行一次待发和一次库龄批量 SQL，查询条数�
       assert.equal(page.items.length, pageSize);
       assert.equal(reads.filter((sql) => sql.startsWith('WITH selected_lines')).length, 1);
       assert.equal(reads.filter((sql) => sql.includes('/* stock-aging-batch */')).length, 1);
-      assert.equal(reads.length, 7);
+      // P3-3b1：多一条件重桶小计批量 SQL（仍为常数条数，不随行数增长）。
+      // 桶层诊断（未归属计数）+ 桶小计各一条常数批 SQL。
+      assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 2);
+      assert.equal(reads.length, 8);
       assert.equal(controls.length, 3);
-      console.log(`B6F2B_SQL rows=${pageSize} select=7 pending_batch=1 aging_batch=1 transaction=3 total=10`);
+      console.log(`B6F2B_SQL rows=${pageSize} select=8 pending_batch=1 aging_batch=1 bucket_batch=2 transaction=3 total=11`);
     }
   } finally {
     t.mock.restoreAll();
