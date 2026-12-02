@@ -2,7 +2,7 @@
 
 > 批次：P3-3b0（P3-3b 的前置段），起点 `master@c1ad379`（P4-1 合并后收尾），迁移 **044**。
 > 本批**只写 `docs/` 与 044 DDL**，不写入库/出库、不建桶、不做按桶扣减、不改 Web/端侧。
-> **状态边界（2026-12-02，用户/队长确认）：P3-3b0 只交付「规格 + 044 DDL 就绪」，044 从未注册、从未应用、从未启用件重库存。任何文档、验收记录或汇报都不得写成「044 已应用」或「件重库存已可用」。P3-3b1 的第一个提交必须同批完成：①所有入/出库行写入补 `owner_code`/`product_id`；②seed/fixtures/测试补这两列；③`migrate.ts` 注册 044；④应用预览并记录库存指纹；⑤`stock_journal` 层列迁移完成后，才允许第一次桶写入。**
+> **状态边界（2026-12-02，用户/队长确认）：P3-3b0 已按用户批准合并 master（merge `f3523b1`，origin 同步），交付「规格 + 044 DDL」；044 仅 staged——从未注册、从未应用、从未启用件重库存。任何文档、验收记录或汇报都不得写成「044 已应用」或「件重库存已可用」。P3-3b1 的第一个提交必须同批完成：①所有入/出库行写入补 `owner_code`/`product_id`；②seed/fixtures/测试补这两列；③`migrate.ts` 注册 044；④应用预览并记录库存指纹；⑤`stock_journal` 层列迁移完成后，才允许第一次桶写入。**
 > 业务总纲仍以 `MULTI_OWNER_SPEC` §5.1–§5.8/§14、`DOMAIN_RULES` §1/§3、`DECISION_LOG`「P3-3a」与「P3-3b0」为准；冲突处按本文件（044 尚未启用，P3-3b1 落地时以本文件为口径）。
 
 ## 1. 本批理解
@@ -424,25 +424,25 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 | 非历史行空货主 | → `inbound_line_owner_identity_chk` 失败 |
 | 有批次行无 `product_id` | → `inbound_line_batch_product_chk` 失败 |
 | 历史软删来源快照空货主/空商品 | 允许（§2.5） |
-| 043 迁移回归 | `work-list-migration.test.ts` 1/1 pass（044 未注册，不影响既有链） |
+| 043 迁移回归 | `work-list-migration.test.ts` 1/1 pass（当时 044 未注册，不影响既有链；现 044 staged、仍未注册） |
 | `git diff --check` | exit 0 |
 
 ### 7.5 为什么本批**不注册** 044（P3-3b1 交接）
 
 044 一旦注册进 `apps/api/src/db/migrate.ts`，所有测试/开发库都会应用它；而现有入库/出库行写入（`features/inbound`、`features/outbound`、seed、fixtures）还没有写 `owner_code`/`product_id`，会被新 CHECK/外键拒绝，等于让应用和测试整批失败。本批范围只允许 docs + 044 DDL，因此：
 
-- **044 文件已就绪，但未注册、未应用**；预览库仍是 043，`maozhi_dev_sample` 未动。**P3-3b0 的交付状态只能写「DDL 就绪（未应用）」；不得写成「044 已应用」或「件重库存已可用」。**
+- **044 已随 P3-3b0 合并 master（merge `f3523b1`，origin 同步），但 staged：未注册、未应用**；预览库仍是 043，`maozhi_dev_sample` 未动。**P3-3b0 的交付状态只能写「DDL staged（未应用）」；不得写成「044 已应用」或「件重库存已可用」。**
 - P3-3b1 的**第一个提交**必须同时完成：
   1. 所有 `inbound_lines`/`outbound_lines` 写入路径带 `owner_code`/`product_id`（单头货主 + 行商品 UUID；批次行必须带 `product_id`）；
   2. seed/fixtures/测试补这两列；
   3. `migrate.ts` 注册 `044_bucket_base`，`guardedTables: ['stock_buckets']`（down 桶数据守卫；SQL 内已有同名守卫）；应用前先在目标库跑 §7.2 六项检测（尤其 `batch_unresolved`），把异常清单修到 0 再迁移；
   4. 应用 044 到预览克隆并记录库存指纹不变；
   5. 新增 **045**：`stock_journal` 层列/pieces 列 + 桶键列 `product_id/batch_id/grade`（§4.3，含两条 FK/逐层/桶键索引）、`stock_bucket_switch_runs`（`source_del_flag=0`、`superseded_by_run_id`/`reopened_from_run_id`）+ `stock_buckets.switch_run_id`（§5.4）、`inventory_operations.operation_type` 扩 `stock.bucket_switch`，并按 §7.3.1 实现 down 守卫与 down→up 重放；045 完成且 §4.4 的 b1 读路径适配（`StockBalance.total`、`/stock/by-source` 小计等）通过后，才允许第一次桶写入。
-- 在 1–3 完成前，**不得**在任何环境应用 044（§7.4 的演练只在临时副本）；第 4 步是完成 1–3 后的应用动作，第 5 步完成前不得有第一次桶写入。
+- 在 1–3 完成前，**不得**在任何环境应用 044（§7.4 的演练只在临时副本）；第 4 步是完成 1–3 后的应用动作，第 5 步完成前不得有第一次桶写入。044 现在虽已在 master，但注册/应用仍必须按上面五步在 P3-3b1 同批完成。
 
 ### 7.6 环境状态
 
-- 预览 `maozhi_preview_ee33f6c8441a55c0`：仍是 043，`stock` 127/4637/1393.1562、`stock_journal` 846；**044 未应用**。
+- 预览 `maozhi_preview_ee33f6c8441a55c0`：仍是 043，`stock` 127/4637/1393.1562、`stock_journal` 846；**044 staged、未注册、未应用**。
 - 开发样本库 `maozhi_dev_sample`：未应用 043/044，未写。
 - 临时演练库（`maozhi_tmp_p33b0_*`）在演练后删除；只读 dump 在 `.local/`，不进 Git。
 
@@ -474,4 +474,4 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 
 ## 10. 不做（再次声明）
 
-入库建桶/出库扣桶/按桶实发、`stock_journal` 层列、`StockBalance`、`stock_aggregate`、Web/端侧、盘点桶层改造、历史单据迁移、P2-6 导入、等级/批次主数据扩展、多租户/权限。**本批只交付本规格 + 044 DDL（未注册、未应用）。**
+入库建桶/出库扣桶/按桶实发、`stock_journal` 层列、`StockBalance`、`stock_aggregate`、Web/端侧、盘点桶层改造、历史单据迁移、P2-6 导入、等级/批次主数据扩展、多租户/权限。**本批交付本规格 + 044 DDL；已合并 master（merge `f3523b1`），044 staged、未注册、未应用。**
