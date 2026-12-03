@@ -9,7 +9,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { hash } from '../../shared/hash.ts';
 import { isoDate } from '../../db/dates.ts';
 import { reportUnclassifiedStock } from '../stock/source-diagnostics.ts';
-import { pendingStock, type PendingLayers } from '../stock/pending.ts';
+import { pendingByLayer, type PendingLayers } from '../stock/balance.ts';
 import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock, type AgingCell } from '../stock/aging.ts';
 import { cellBalanceSource } from '../stock/balance.ts';
@@ -126,7 +126,7 @@ function normalizeItem(row: Row, allLayers: boolean): StockItemRow {
       packages: aggregate.packages + bucket.pieces,
       weightGrams: aggregate.weightGrams + bucket.weightGrams,
     },
-    sourceRow: row.source_row_json,
+    sourceRow: row.sourceRow ?? row.source_row_json,
   };
 }
 function layeredPending(pending: PendingLayers | undefined) {
@@ -143,11 +143,12 @@ async function stockItems(
   const { query, asOf, allLayers } = context;
   const items = rows.map((row) => normalizeItem(row, allLayers));
   const keys = items.map((item) => ({ warehouseCode: item.warehouseCode, productCode: item.productCode }));
-  const balances = await (query.exportKeyset ? pendingExportStock(db, keys) : pendingStock(db, keys));
+  const balances = await (query.exportKeyset ? pendingExportStock(db, keys) : pendingByLayer(db, keys));
   const agingCells: AgingCell[] = items.map((item) => ({
     warehouseCode: item.warehouseCode,
     productCode: item.productCode,
     aggregate: { packages: item.aggregate.packages, grams: item.aggregate.weightGrams },
+    sourceRow: item.sourceRow,
   }));
     const ages = await agingStock(db, agingCells, asOf, allLayers);
   return items.map((item) => {

@@ -2,23 +2,14 @@ import type { Database } from '../../db/mysql.ts';
 import { WORKBENCH, type WorkbenchPeriod } from '@wms/contracts';
 import { historicalPostedLocal, validReportTime } from '../reports/sql.ts';
 import { localTime, select } from './metrics.ts';
+import { layerDelta } from '../stock/balance.ts';
 
 // Materialize once, then validate each distinct timestamp/classification instead of re-parsing JSON per predicate.
 // Only additive deltas are reduced; report normalizeEvent/addMovement still determine every effective movement.
 // P3-3b2b-2：桶行聚合 delta 恒 0，必须按件数×具体件重折算为层内等价包/克后再汇总。
 const sourceTime = `CAST(${historicalPostedLocal} AS CHAR(32)) COLLATE utf8mb4_0900_bin`;
-function layers(layered: boolean) {
-  return {
-    packages: layered
-      ? "CASE WHEN s.inventory_layer='bucket' THEN s.pieces_delta ELSE s.packages_delta END"
-      : 's.packages_delta',
-    tonnes: layered
-      ? "CASE WHEN s.inventory_layer='bucket' THEN ROUND(s.pieces_delta*s.piece_weight_grams/1000000,4) ELSE s.tonnes_delta END"
-      : 's.tonnes_delta',
-  };
-}
 function groups(layered: boolean): string {
-  const sums = layers(layered);
+  const sums = layerDelta('s', layered);
   return `WITH journal AS (
   SELECT ${sourceTime} AS sourceTime,NULL AS localCreated,s.product_code,
     NULL AS operation_id,NULL AS correction_id,s.source_business_type,'historical' AS source_id,

@@ -151,7 +151,8 @@ export function agingRow(query: ReportAgingQuery, cell: Cell, projection: Projec
     }
     if (closingPackages !== null) closingPackages += chain.closing.packages;
     if (closingGrams !== null) closingGrams += chain.closing.grams;
-    const bins = chainBins(chain, query.cutoffDay, projection.chronological && common.checkState === '可验证');
+    // 只按链路自身证据判定：合并行不可验证（例如另一链锚点/断链）不得连坐干净链（T4-F3）。
+    const bins = chainBins(chain, query.cutoffDay, projection.chronological);
     if (!bins) continue;
     knownAges = true;
     for (let index = 0; index < totals.length; index++) totals[index]! += bins[index] ?? 0;

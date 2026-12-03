@@ -44,7 +44,8 @@
 3. 返回 `rows`、元数据、视图字段与 `viewToken`（用于导出复用同一快照）。
 4. 周转率/库龄走 `derivedReportReader`（`db.readSnapshot`）；明细/月度走 `readReport`。
 5. 更正后的「重述」口径在 `restated*.ts` 中计算，不覆盖原流水。
-6. `buildProjection` 先按层链重放（`periods.ts` 的 `Cell.chains`），再 `mergeChains` 合并为仓品月度行；`anchors.ts` 除聚合链 vs `stock` 外，新增桶链 vs `stock_buckets.pieces`（NULL 安全、`is_shadow=0`）。045 未应用的旧库由 `schema-support.stockJournalLayersReady` 退回聚合层。
+6. `buildProjection` 先按层链重放（`periods.ts` 的 `Cell.chains`），再 `mergeChains` 合并为仓品月度行；`anchors.ts` 除聚合链 vs `stock` 外，新增桶链 vs `stock_buckets.pieces`（NULL 安全、`is_shadow=0`）；锚点失败必须同时写回 **层链与合并行**（`cell.periods`），否则报表行仍可验证。045 未应用的旧库由 `schema-support.stockJournalLayersReady` 退回聚合层。
+7. 报表库龄逐链隔离：链级 FIFO 不以合并行 `checkState` 为门槛；聚合断链只让聚合余额进无法归龄，干净桶链仍入档。库存列表历史入库行需把 `stock.source_row_json` 作为 `AgingCell.sourceRow` 传给库龄投影，否则历史行全部无法归龄。
 
 ### 3.4 列表读模型（`web-lists/*`）
 

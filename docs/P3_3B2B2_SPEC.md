@@ -50,15 +50,16 @@
 
 ### 3.2 只读读模型（本批新增，替代各处散落的两层 SQL）
 
-`StockBalance`（只读）必须提供以下能力，语义固定：
+`StockBalance`（只读）本批落地以下能力；表内标注「P3-2」的为显式延期（T4-F5），不得把延期项写成已实现：
 
 | 能力 | 语义 | 主要消费者 |
 |---|---|---|
-| `journalLayerSums(layered)` | 单一 SQL 片段：聚合行取 `packages_delta/tonnes_delta`，桶行取 `pieces_delta` 与 `pieces_delta*piece_weight_grams/1e6`；`layered=false`（旧库无 045）时退化为只读聚合列 | `stock/as-of.ts`、`accounting-periods/snapshot.ts`、`outbound/read-models.ts`（旧 `/stock`）、`stock/source-repository.ts` |
-| `cellBalances(db, filter, at)` | 每「仓库 × 货主 × 商品」返回 `aggregate{packages,grams}`、`bucket{pieces,grams}`、`total{packages,grams}`；`at=当前` 读 `stock`+`stock_buckets`，`at=业务日期` 按 `effective_date` 重放流水；同一范围两种来源在边界上必须相等（对账用例） | 库存列表/小计、库存页库龄、按层可用量、截止库存/关账快照（业务日期） |
-| `bucketBalances(db, filter)` | 按完整桶键返回 `pieces/grams`（`is_shadow=0`，NULL 批次/等级用 NULL 安全等值） | 库存页件重桶视图/小计、库龄逐层核对 |
+| `layerDelta(alias, layered)` / `journalLayerSums(layered)` | 单一 SQL 片段：聚合行取 `packages_delta/tonnes_delta`，桶行取 `pieces_delta` 与 `pieces_delta*piece_weight_grams/1e6`；`layered=false`（旧库无 045）时退化为只读聚合列。`journalLayerSums` 由 `layerDelta` 组成，工作台也复用同一公式 | `stock/as-of.ts`、`accounting-periods/snapshot.ts`、`workbench/movement-query.ts`、`outbound/read-models.ts`（旧 `/stock`）、`stock/source-repository.ts` |
+| `cellBalanceSource(query, owners, {bucketsReady, sort})` | 全部层合并列表/导出的数据源：每「仓库 × 货主 × 商品」返回 `aggPackages/aggTonnes`、`bucketPieces/bucketGrams`、合计与 `sourceRow`（历史导入库龄用）；keyset 与普通分页共用 | `web-lists/stock.ts`、库存页库龄、库存导出 |
+| `cellBalances(db, filter, at)`（**P3-2 延期**） | 统一「当前/按业务日期」两种来源的通用单元格读模型；本批只实现当前时点的合并数据源与 as-of/040 各自的既有查询，不新增双模式通用 API | 计划 P3-2；本批不宣称已实现 |
+| `bucketKeyBalances(db, keys)` | 按完整桶键返回 `pieces/grams`（`is_shadow=0`，NULL 批次/等级用 NULL 安全等值） | 库存页件重桶视图/小计、库龄逐层核对 |
 | `pendingByLayer(db, keys)` | 按出库行 `measure_mode` 拆分待发：`package_tonne` → 聚合层包/吨；`piece_weight` → 桶层件数（计划件数按 `planned_packages`，吨按 `planned_weight_tonnes`）；口径与现有 `pendingStockSql` 一致（减有效已发/更正、只统计 `open/partially_shipped`） | 库存列表待发/可发 |
-| `available(layer)` | 层内可发 = 层内在库 − 层内待发；**只读提示，不做预占**，允许负数表示计划缺口 | 库存列表、页面 |
+| `available(layer)`（**按行计算，无独立 API**） | 层内可发 = 层内在库 − 层内待发；**只读提示，不做预占**，允许负数表示计划缺口；`/web/lists/stock` 以 `layers.aggregate|bucket.available` 返回 | 库存列表、页面；独立 `StockBalance.available()` 归 P3-2 |
 
 - **统一换算**：只允许上述 1 件=1 包与件×克重折吨；页面/报表不得再写 `CASE WHEN inventory_layer='bucket'` 的第二套换算。
 - **旧库回退**：`stockJournalLayersReady`/`stockBucketsReady` 为假时（未应用 045/044 的演练库），所有读路径必须只按聚合层工作、SQL 不引用不存在的列；不得 500。`layered` 事实每次请求解析一次并传入片段。
@@ -96,12 +97,14 @@
 - **逐层 FIFO 后再合计**（`MULTI_OWNER_SPEC` §13.4）：聚合链沿用现有 FIFO（层 ID = 操作 ID，起龄优先业务日、否则上海入账日）；每个桶链单独 FIFO（层 ID = 该流水行 ID，因为同一入库确认会按克重生成多行；出库分配按「操作 + 桶键」记录，撤销恢复原桶键/原层、不生成当天新层）。
 - 截止日：先按合并口径得到截止余额（聚合 + Σ实桶，取同一水位），再分别重放到截止日末；五档吨数 = 各链五档之和；`无法归龄 = 截止吨 − 已归龄吨`；覆盖率按合计吨计算。
 - 任一链 tainted（链断/缺证据/已耗用层被撤销等）只把该链余额计入「无法归龄」，不污染其他链；全部链不可验证时才整格不可验证。`fifoBasis` 文案改为明确「按层 FIFO 后合计」。
+- **逐链隔离（T4-F3）**：合并行的 `checkState` 只用于展示与导出，不作为链级归龄门槛；聚合链断链/锚点不一致时，干净桶链仍按自身 FIFO 进入五档，断链聚合余额进入「无法归龄」。实现不得再用「合并行可验证」一刀切 gate 所有链。
 - 报表五档 0–30/31–90/91–180/181–365/>365 不变；库存页复用核心但保留 0–30/31–60/61–90/91–180/>180 分档（`STOCK_PAGE_SPEC` §12）；桶键件重不参与年龄计算。
 
 ### 4.5 锚点、对账与水位
 
 - **聚合锚点**：每格最后一条聚合流水的 `after` 必须等于 `stock` 行（`source_del_flag=0`），历史导入 `source_row_json.stock_qty/stock_weight` 校验不变。
 - **桶锚点（新增）**：每个桶键最后一条桶流水的 `after` 必须等于 `stock_buckets.pieces`（`is_shadow=0`，NULL 安全匹配）；不一致标「桶层末笔余额与当前件数不一致」，并把该格合计标不可验证；`stock_buckets` 中不存在的桶键按 0 比较（实桶删除只允许在切换批，本批不会发生）。
+- **写回位置（T4-F1）**：`buildProjection` 先 `mergeChains` 再 `validateAnchors`，锚点失败必须同时标记层链与 `cell.periods`（合并行），不得只写 `chain.periods`；否则报表行仍显示「可验证」。聚合锚点与桶锚点负例都必须落到合并行。
 - `missingClosing` 仅当该格既无 `stock` 行也无实桶余额时才标记；只有桶库存的格不得被误标「缺少期末库存」。
 - `sourceDiagnostics`（软删/无法判定来源行数）口径不变；桶行按 `master_products.inventory_eligible` 归类，来源无法判定时按现有规则提示，不猜。
 - `reportSnapshot.watermarks.journalMaxId` 已含桶流水，前进语义不变；不得用层过滤掉证据。报表内容随桶写入变化（预期），导出令牌/水位校验沿用。
@@ -139,7 +142,7 @@
 - 库龄：合并行返回合计五档 + 不可归龄（按 §4.4 逐层 FIFO 后合计），不再只按聚合层；缺证据显示 `—`。
 - 排序：`sortBy=packages|weightGrams` 在 `layer=all` 下按**合计**排序，`layer=aggregate` 按聚合层；`warehouseCode/productCode/productName` 不变；分页 50/100/200、`total` = 合并行数。
 - 小计：沿用现有 `subtotal`（聚合层）、`bucketSubtotal`（实桶）与页面「合计」三项，口径不随视图切换改变（始终按当前筛选范围）；影子桶不计。
-- **导出**：`kind=stock` 的 keyset 导出必须基于同一合并关系，逐批与列表同序、同筛选、同合计；新增列只允许「聚合层/件重桶层/合计」中文列，导出行数上限与失败提示沿用（不截断）。不得导出桶 UUID/内部编码。
+- **导出（T4-F4）**：`kind=stock` 的 keyset 导出必须基于同一合并关系，逐批与列表同序、同筛选、同合计；`layer=all`（默认）时数量列名必须标「合计」（`库存包数（合计）`/`库存重量（吨，合计）`/`待发（合计）`/`可发（合计）`），`layer=aggregate` 保持改造前列名；导出表头断言必须覆盖两种视图。导出行数上限与失败提示沿用（不截断），不得导出桶 UUID/内部编码。
 - 性能：列表仍为 **1 次列表请求**；待发/库龄按当前页批量查询（不逐行请求）；`stock-pending`/`stock-aging-summary` 的「一次请求、无逐行请求」断言保持。
 
 ### 6.3 展开行、操作与删除的旧提示
@@ -159,6 +162,7 @@
 
 - 待发 = 未完成出库单（`open/partially_shipped`）计划 − 有效已发 − 未抵消更正，只算 `source_del_flag=0`；按行 `measure_mode` 归层：`package_tonne` 归聚合层，`piece_weight` 归桶层（计划件数 = `planned_packages`）。
 - 可发 = 层内在库 − 层内待发；两层分别计算再合计；允许负值（计划缺口），不做预占、不写 reservation 表、不影响出库确认。
+- **T4-F6 取舍（登记）**：`layer=aggregate` 视图只显示聚合层，其待发/可发**只计 `package_tonne` 行**，不再把件重行计划量压到聚合库存上；因此与改造前「所有行都算进待发」不再逐字段一致，这是本批有意的口径修正。混合层真实待发/可发看 `layer=all`（聚合+桶分开再合计）；页面与导出均保留分层值，不把两层混成一列。
 - 出库确认仍以服务端锁定复核为唯一权威（`P3_3B2A` 口径：按桶候选 + `FOR UPDATE` 复核，聚合层现有校验不变）；页面可发只是提示，不得被当作预占或扣减依据。
 - 负库存告警、零库存开关、停用货主/商品资格规则不变。
 
@@ -226,3 +230,16 @@
 - t3：Web 库存页三层视图、明细层列、提示替换、工作台文案；补 1440/1280 截图与受影响 E2E；不得新增路由/侧栏或 UI 库。
 - t4：独立验证/评审（重点 A+B、影子、旧库回退、只读零写入、基线字段、请求数/性能门槛）。
 - t5：收口 L3、`P3_3B2B2_ACCEPTANCE.md`、`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`.dsh`；**未合并 master 前不得写「已合并」；合并需用户明确批准**。
+
+## 15. t4 评审修复（2026-12-04，F1–F6）
+
+t4 独立评审 `needs_revision`（@`52d32e9`）后按 findings 修复；新提交交 t7 复核。范围仍为只读报表口径与展示，不改写入/盘点/切换/迁移。
+
+| # | 修复或登记 | 落点 |
+|---|---|---|
+| T4-F1（high） | **锚点写回合并行**：`buildProjection` 先 `mergeChains` 再 `validateAnchors`，锚点失败改为同时标记层链与 `cell.periods`（`markChainInterval`），聚合锚点/桶锚点负例都使合并月度行「不可验证」，正例保持「可验证」 | `reports/anchors.ts`、`reports/projection.ts`；`report-buckets.test.ts` 两条负例 + A+B 正例 |
+| T4-F2（high） | **历史导入库龄**：`cellBalanceSource` 合并查询返回 `sourceRow`（聚合分支 `stock.source_row_json`、桶分支 NULL），`stockItems` 传入 `AgingCell.sourceRow`；历史导入行恢复按层归龄（示例：2 包/0.6 吨历史入库在库存页落 31–60 档，不再全部无法归龄） | `stock/balance.ts`、`web-lists/stock.ts`、`stock/aging.ts`；`report-buckets.test.ts` 历史入库用例 |
+| T4-F3（medium） | **库龄逐链隔离**：链级归龄不再以合并行 `checkState` 一刀切 gate；聚合链断链只把聚合余额计入「无法归龄」，干净桶链仍进五档 | `reports/derived-rows.ts`；断链聚合 + 干净桶链用例（桶 611,000 进 31–90、不可归龄 6,000,000） |
+| T4-F4（medium） | **导出表头**：`layer=all` 库存导出数量列名标「合计」（`stockListFields('all')`），`layer=aggregate` 保持原列名；job 列标签与 writer 使用同一字段源；补两种视图表头断言 | `packages/contracts/src/list-display.ts`、`web-exports/{generate,job}.ts`；`web-exports.test.ts` |
+| T4-F5（low） | **StockBalance 收敛/延期**：本批已把层换算收敛到 `layerDelta`/`journalLayerSums`（as-of/040、工作台复用）并删除未使用 `cellSubtotal`；`cellBalances(db, filter, at)`、独立 `available(layer)` 与看板 CTE/旧 `/stock` 的跨路径统一查询**显式延期 P3-2**，不在本批宣称已实现 | `stock/balance.ts`、本文件 §3.2；台账 P3B2B2-17 |
+| T4-F6（low） | **aggregate 待发/可发口径登记**：聚合层视图只计 `package_tonne` 行（与聚合库存同层），不再把件重计划量压到聚合层；与改造前不完全逐字段一致属有意修正，全部层视图看合计与分层值 | 本文件 §7、`STOCK_PAGE_SPEC`；`report-buckets.test.ts` 断言 aggregate pending=2/600000 |

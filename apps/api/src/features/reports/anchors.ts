@@ -17,6 +17,19 @@ interface Anchors {
   digest: Hash;
   layered: boolean;
 }
+/**
+ * 锚点失败必须同时落到层链与 `cell.periods`：projection 先 mergeChains 再 validateAnchors，
+ * 只写 chain.periods 不会反映到报表行（T4-F1）。
+ */
+function markChainInterval(
+  cell: Cell,
+  chain: CellChain,
+  periods: Period[],
+  interval: { start: string; end: string; reason: string },
+): void {
+  markInterval(chain, periods, interval);
+  markInterval(cell, periods, interval);
+}
 function validateStock(cell: Cell, chain: CellChain | undefined, row: Row, periods: Period[]): void {
   const last = chain?.auditTail;
   if (!last) {
@@ -26,7 +39,7 @@ function validateStock(cell: Cell, chain: CellChain | undefined, row: Row, perio
   chain!.snapshotPackages = nullableInt(row.packages);
   chain!.snapshotGrams = optionalGrams(row.weight_tonnes);
   if (last.afterPackages !== nullableInt(row.packages) || last.afterGrams !== optionalGrams(row.weight_tonnes))
-    markInterval(chain!, periods, {
+    markChainInterval(cell, chain!, periods, {
       start: last.localTime ?? '',
       end: '9999',
       reason: reportCopy.stockMismatch,
@@ -93,7 +106,7 @@ function observeBucket(row: Row, state: Anchors): string {
   chain.snapshotPackages = pieces;
   chain.snapshotGrams = grams;
   if (chain.auditTail.afterPackages !== pieces || chain.auditTail.afterGrams !== grams)
-    markInterval(chain, state.periods, {
+    markChainInterval(cell, chain, state.periods, {
       start: chain.auditTail.localTime ?? '',
       end: '9999',
       reason: '件重桶层末笔余额与当前桶件数不一致',
@@ -163,7 +176,7 @@ export async function validateAnchors(db: Database, state: Anchors): Promise<voi
           chain.layer === 'bucket' &&
           !balanced.has(JSON.stringify([cellKeyOf(cell.warehouseCode, cell.productCode), chain.key]))
         )
-          markInterval(chain, state.periods, {
+          markChainInterval(cell, chain, state.periods, {
             start: chain.auditTail?.localTime ?? '',
             end: '9999',
             reason: '件重桶层末笔流水缺少当前桶余额，暂无法核对',

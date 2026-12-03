@@ -30,11 +30,12 @@ for (const scope of ['all', 'page', 'selected'] as const) {
       assert.deepEqual((sheet.getRow(1).values as unknown[]).slice(1), [
         '商品名称',
         '商品编码',
-        '库存包数',
-        '库存重量（吨）',
+        // P3-3b2b-2：layer=all 默认导出数量列为两层合计，表头必须标「合计」。
+        '库存包数（合计）',
+        '库存重量（吨，合计）',
         '仓库',
-        '待发',
-        '可发',
+        '待发（合计）',
+        '可发（合计）',
       ]);
       const expectedCodes =
         scope === 'all'

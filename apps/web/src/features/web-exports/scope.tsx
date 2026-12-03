@@ -2,6 +2,7 @@ import { Radio } from 'antd';
 import {
   listFields,
   matchedLineFields,
+  stockListFields,
   WEB_EXPORT_MAX_ROWS,
   WEB_EXPORT_SELECTED_MAX,
   type ExportRequest,
@@ -24,12 +25,17 @@ export function ExportScope({
   extraFields?: readonly { key: string; label: string }[];
 }) {
   const matchedLines = schema === 'matched_lines';
+  // P3-3b2b-2：全部层库存导出的数量列名标「合计」，与后端 writer 同一字段源。
+  const availableFields =
+    context.kind === 'stock'
+      ? stockListFields(context.query.layer === 'aggregate' ? 'aggregate' : 'all')
+      : listFields[context.kind];
   const fields: readonly { label: string }[] =
     matchedLines && (context.kind === 'inbound' || context.kind === 'outbound')
       ? matchedLineFields(context.kind)
       : [
           ...context.columns
-            .map((key) => listFields[context.kind].find((field) => field.key === key))
+            .map((key) => availableFields.find((field) => field.key === key))
             .filter((field): field is NonNullable<typeof field> => Boolean(field)),
           ...extraFields,
         ];

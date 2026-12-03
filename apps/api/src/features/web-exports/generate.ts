@@ -1,5 +1,6 @@
 import {
   listFields,
+  stockListFields,
   matchedLineFields,
   WEB_EXPORT_MAX_ROWS,
   type CustomFieldObjectType,
@@ -42,7 +43,9 @@ export function requestedFields(request: ExportRequest, extra: ListField[] = [])
   const base =
     schema === 'matched_lines' && (request.kind === 'inbound' || request.kind === 'outbound')
       ? matchedLineFields(request.kind)
-      : listFields[request.kind];
+      : request.kind === 'stock'
+        ? stockListFields(request.query.layer === 'aggregate' ? 'aggregate' : 'all')
+        : listFields[request.kind];
   // 自定义字段列只用于单据汇总导出；命中行导出的列固定，不叠加。
   const allowed = [...base, ...(schema === 'matched_lines' ? [] : extra)];
   if (schema === 'matched_lines' && (!request.query.productCodes || !['inbound', 'outbound'].includes(request.kind)))

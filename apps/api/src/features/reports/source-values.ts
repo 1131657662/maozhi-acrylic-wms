@@ -1,6 +1,8 @@
 import { decimalToGrams } from '../../db/weight.ts';
 
 export function objectJson(value: unknown): Record<string, unknown> {
+  // mysql2 对 JSON 列可能返回已解析对象（取决于连接选项）；两种形态都要接受。
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
   if (typeof value !== 'string') return {};
   let parsed: unknown;
   try {
