@@ -118,7 +118,7 @@
    - 桶行：按 `operation_id + source_line_id` 取原确认桶流水，按**完整桶键**（NULL 安全）分组，校验：`SUM(pieces_delta) < 0`、每键最后一条 `pieces_after` 等于当前 `stock_buckets.pieces`、该桶键在最后一条之后没有后续桶流水（有则 `DOWNSTREAM_DEPENDENCY`）、桶未删除/未改键。
    - 混合单：两侧都校验通过才 `allowed`；任一侧证据不完整 → 现有 `ORIGINAL_EVIDENCE_MISSING`/`DOWNSTREAM_DEPENDENCY` 中文阻断。
 2. 预览行契约增加可选 `layer: 'aggregate'|'bucket'` 与桶键/件数字段（`piecesDelta/piecesBefore/piecesAfter/pieceWeightGrams/batchId/batchNo/grade`）；聚合行保持原字段与含义；Web 抽屉分层展示（件重桶行显示件数/克重，不显示成 0 包 0 吨）。
-3. 执行（`document-lifecycle/execute.ts`）：桶行按原桶键写**正数** `pieces_delta`（`pieces_before/after` 取当前桶值），`inventory_layer='bucket'`、`packages_*/tonnes_*` 全 0、`order_id`/`effective_date` 按撤销口径；聚合行照旧。**不新增/删除桶、不写聚合行冲桶、不改原桶键。**
+3. 执行（`document-lifecycle/execute.ts`）：桶行按原桶键写**正数** `pieces_delta`（`pieces_before/after` 取当前桶值），`inventory_layer='bucket'`、`packages_*/tonnes_*` 全 0、`order_id`/`effective_date` 按撤销口径；聚合行照旧。**不新增/删除桶、不写聚合行冲桶、不改原桶键。** 净额为零（如桶件数已全部更正为 0）时 `lines=[]` 仍允许撤销：只写撤销操作与关闭证据，不写库存流水（不得因空 lines 500）。
 4. 撤销按单/批量撤销复用同一事务；`document_closures`、审计、幂等、业务日期/会计期间守卫不变；失败整笔回滚。
 
 ### 6.2 更正（`stock.correct`，046）
@@ -129,12 +129,14 @@
    - `buckets` 只允许出现该发货明细**原桶键的子集**；未列出的原桶键视为更正后 0；不允许出现原发货没有的桶键（不换桶/不凭空加桶）；`pieces≥0`，可减可增（增件受该桶可用量限制）；重复桶键 422。
    - 件重行的 `packages/weightGrams` 仍按行的有效件数/折吨填写（1 件 = 1 包），服务端校验等于 `Σ buckets.pieces` 与 `Σ pieces×grams`；不一致 422 `BUCKET_QUANTITY_MISMATCH`。
 2. 计算：`before` = 该发货明细当前有效桶件数（原确认桶流水 + 前序桶更正，按完整桶键），`delta = after - before`；只保留 `delta≠0` 的桶行。桶层 `stock` 变化 = `-delta`（少发=加回桶，超发被禁止）。
+   - 未变化的件重行返回**零差额**行并由末尾过滤，不单行 422；只有整笔所有行都无变化才返回 422 `CORRECTION_NO_CHANGE`（Web 更正抽屉会提交全部行，改一行不能因其他行未变而失败）。
 3. 落库（同一事务）：
    - `document_corrections` 头照旧（`stock.correct` 操作、reason、revision、归属日）；
    - **行级证据**：聚合行写 `document_correction_lines` 的包/吨；桶行也写该表的**行级汇总**（1 件 = 1 包、折吨），供有效数量/待发/更正链沿用现有口径；**桶键与逐桶前后件数只写 046**；
    - **桶行**写 `document_correction_bucket_lines`（046：完整桶键 + `pieces_before/after/delta` + `shipment_line_id`），并更新 `stock_buckets.pieces = pieces - delta`、写桶层流水（`correction_id` + `source_line_id`，聚合列全 0）；
    - 更正桶流水 `order_id = NULL`（与既有聚合更正一致，只靠 `correction_id` 归属；日期更正按 `correction_id` 子查询移动）；不得把聚合行写进 046。
 4. 读模型：`correctionSchema.lines` 的行级数量来自 `document_correction_lines`，桶行另带 `buckets`（来自 046，只含发生变化且 `delta≠0` 的桶）；`correctionSummary` 的每行/每发货批次 `original/effective/delta` 对件重行按件数/折吨计算；更正链证据校验按层分别进行（桶层用 046 + 桶流水，聚合层沿用现有）。
+   - 046 与桶流水的归属键是 `(correction_id, outbound_line_id)`：一次更正含多条件重行时，不能只按 `correction_id` 建映射，否则第二行会被误归到第一行、摘要/发货记录 effective 残留且后续更正误 409。
 5. 归属日/关账/审计/幂等/offset 与 P3-0c 口径不变；桶流水带 `source_line_id`/`correction_id`/`effective_date`，日期更正按 `correction_id` 同时移动。
 
 ### 6.3 边界
@@ -145,9 +147,10 @@
 
 ## 7. 按桶可用量
 
-- 新增只读接口 `GET /outbound/:id/bucket-options`（Web 渠道，登录+同源，不新增权限点）：按出库单的仓库/货主与每条 `piece_weight` 行的商品/批次/等级，返回 `stock_buckets.is_shadow=0 AND pieces>0` 的候选桶（完整桶键、件数、折吨、批号显示名）；`package_tonne` 行返回空数组。响应含 `id/revision/digest`，供 Web 以当前版本提交；不写任何表、不锁库存。
+- 新增只读接口 `GET /outbound/:id/bucket-options`（Web 渠道，登录+同源，不新增权限点）：按出库单的仓库/货主与每条 `piece_weight` 行的商品/批次/等级，返回 `stock_buckets.is_shadow=0 AND pieces>0` 的候选桶（稳定 `id`、完整桶键、件数、折吨、批号显示名）；`package_tonne` 行返回空数组。响应含 `id/revision/digest`，供 Web 以当前版本提交；不写任何表、不锁库存。
 - 候选只读、可过期；**确认时以 §4.2 的 `FOR UPDATE` 复核为唯一权威**，候选过期返回 `INSUFFICIENT_BUCKET_STOCK`，输入保留。
 - 可用量只读 `stock_buckets`，不依赖 046；没有 044/045 的库由 `schema-support` 守卫（`stockBucketsReady`/`stockJournalLayersReady`）fail closed，不拼桶 SQL。046 只服务更正证据读取，未应用 046 的旧库不得执行桶更正。
+- **046 就绪检测（F4）**：`correctionBucketLinesReady` 检查 `document_correction_bucket_lines`。未就绪时聚合出库更正/详情/发货记录仍可用（只读聚合证据、跳过 046 与桶更正映射）；桶更正写入返回 409 `BUCKET_LAYER_UNSUPPORTED`（中文说明聚合更正可用），不得 500。
 
 ## 8. 046 迁移 `046_bucket_correction`
 

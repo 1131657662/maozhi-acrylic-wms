@@ -81,8 +81,9 @@ export async function outboundBucketReversalProof(
   )
     return { originalOperationId: null, lines: [], blockers: [incomplete] };
   const bucketLines = await db.all(
-    `SELECT id,measure_mode,product_code,product_id,batch_id,grade FROM outbound_lines
-    WHERE order_id=? AND source_del_flag=0 AND measure_mode='piece_weight'`,
+    `SELECT l.id,l.measure_mode,l.product_code,l.product_id,l.batch_id,l.grade,pb.batch_no AS batchNo
+    FROM outbound_lines l LEFT JOIN product_batches pb ON pb.id=l.batch_id
+    WHERE l.order_id=? AND l.source_del_flag=0 AND l.measure_mode='piece_weight'`,
     [doc.id],
   );
   if (!bucketLines.length) return { originalOperationId: String(headers[0]!.operation_id), lines: [], blockers: [] };
@@ -217,6 +218,7 @@ export async function outboundBucketReversalProof(
       layer: 'bucket',
       productId: String(line.product_id),
       batchId: sample.batch_id,
+      batchNo: line.batchNo == null ? null : String(line.batchNo),
       grade: sample.grade,
       pieceWeightGrams: Number(sample.piece_weight_grams),
       piecesDelta: reverse,

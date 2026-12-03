@@ -23,7 +23,7 @@ Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前
 | HTTP | `POST /api/v1/outbound/:id/scan-records`、`.../batch`、`DELETE .../:recordId` | 清点记录增/批量/撤销 |
 | HTTP | `GET /api/v1/outbound/:id/prefill` | 按扫码汇总预填实发 |
 | HTTP | `GET/POST /api/v1/outbound/:id/shipments` | 发货记录 / 本次发货确认 |
-| HTTP | `GET /api/v1/outbound/:id/bucket-options` | P3-3b2a 按桶实发候选：只读实桶（`is_shadow=0`、`pieces>0`），按单据仓库/货主与件重行商品/批次/等级过滤；包/吨行返回空数组；不写表不锁库存 |
+| HTTP | `GET /api/v1/outbound/:id/bucket-options` | P3-3b2a 按桶实发候选：只读实桶（`is_shadow=0`、`pieces>0`），按单据仓库/货主与件重行商品/批次/等级过滤；每桶带稳定 `id`；包/吨行返回空数组；不写表不锁库存 |
 | HTTP | `POST /api/v1/outbound/:id/confirm` | 与 `POST /shipments` 同处理器（兼容旧入口） |
 | HTTP | `POST /api/v1/outbound/:id/complete`、`short-close` | 完成 / 短关 |
 | HTTP | `PATCH /api/v1/outbound/:id/plan` | 部分发货后修改计划行 |
@@ -162,6 +162,8 @@ scan_closed_at 独立于 status，只表示「结束扫码」
 10. P3-3b2a：件重行确认必须带 `buckets`，`actualPackages=Σpieces`、`actualWeightGrams=Σpieces×grams`；桶键必须与行批次/等级一致，重复桶/跨行/影子桶/缺桶均拒绝；包/吨行传桶 → 422，件重行不传桶 → 422。桶行 `packages_delta/tonnes_delta` 恒 0，不能把件数并入聚合层。
 11. 撤销/更正只能回原桶键：不能换件重/批次/等级、不能新建桶；更正行级 `before/after` 是整条发货明细的件数/折吨，046 只记发生变化的桶（`delta≠0`）。
 12. 桶可用量候选只是建议，确认时的 `FOR UPDATE` 复核是唯一权威；候选过期返回 409 并保留输入。
+13. 更正提交全部行时，未变化的件重行返回零差额并过滤，整笔全无变化才 422；046 与桶流水按 `(correction_id,outbound_line_id)` 归属，多行同次更正不得串行。净额为零的撤销 `lines=[]` 仍可执行（只写关闭证据，不写库存流水）。
+14. 046 未就绪的旧库：聚合更正/详情/发货记录可用；桶更正 409 `BUCKET_LAYER_UNSUPPORTED`，不得 500。
 
 ## 7. 已知缺口 / 待确认
 

@@ -36,8 +36,8 @@ async function seedBuckets(db: Database) {
   await confirmInbound(db, receipt.id, randomUUID(), actor);
 }
 
-async function bucketFixture() {
-  const c = await fixture();
+async function bucketFixture(through?: string) {
+  const c = await fixture(through);
   await seedBuckets(c.db);
   const web = request.agent(c.app);
   await web
@@ -226,6 +226,12 @@ test('P3-3b2a 按包/吨行不接受桶；可用量只读实桶', async () => {
         [300000, 2],
         [302500, 2],
       ],
+    );
+    assert.ok(
+      options.body.data.lines[1]!.buckets.every(
+        (bucket: { id?: unknown }) => typeof bucket.id === 'string' && bucket.id.length > 0,
+      ),
+      'F5: 每个候选桶必须返回稳定的 id',
     );
     const before = await businessFingerprint(c.db);
     const invalid = await c.ship(order.id, {
@@ -644,6 +650,12 @@ test('P3-3b2a 批次/等级桶：候选按行过滤，跨批次/等级 422', asy
       ).map((row) => [row.batch_id, row.grade, Number(row.pieces)]),
       [[batch.id, '合格品', 1]],
     );
+    const reversePreview = await preview(c, order.id);
+    assert.equal(reversePreview.body.data.allowed, true);
+    const bucketLine = reversePreview.body.data.lines.find((line: { layer: string }) => line.layer === 'bucket');
+    assert.equal(bucketLine.batchId, batch.id, 'F3: 撤销预览返回 batchId');
+    assert.equal(bucketLine.batchNo, 'B-B2A-1', 'F3: 撤销预览返回 batchNo');
+    assert.equal(bucketLine.grade, '合格品', 'F3: 撤销预览返回 grade');
     console.log('P3B2A_BATCH options=1 wrong_scope=422 confirm=1');
   } finally {
     await c.dispose();
@@ -728,6 +740,277 @@ test('P3-3b2a 撤销阻断：同桶键后续库存动作不得自动撤销', asy
       ['DOWNSTREAM_DEPENDENCY'],
     );
     console.log('P3B2A_REVERSE_GUARD later_bucket_row=blocked');
+  } finally {
+    await c.dispose();
+  }
+});
+
+const onePieceLine = (grams: number) => ({
+  productCode: 'ACR-032',
+  plannedPackages: 1,
+  plannedWeightGrams: grams,
+  measureMode: 'piece_weight' as const,
+});
+
+async function shipTwoPieceLines(c: Awaited<ReturnType<typeof bucketFixture>>, order: Detail) {
+  await c
+    .ship(order.id, {
+      ...version(order),
+      lines: [
+        {
+          lineId: order.lines[0]!.id,
+          actualPackages: 1,
+          actualWeightGrams: 300000,
+          buckets: [{ batchId: null, grade: null, pieceWeightGrams: 300000, pieces: 1 }],
+        },
+        {
+          lineId: order.lines[1]!.id,
+          actualPackages: 1,
+          actualWeightGrams: 302500,
+          buckets: [{ batchId: null, grade: null, pieceWeightGrams: 302500, pieces: 1 }],
+        },
+      ],
+    })
+    .expect(200);
+}
+
+test('P3-3b2a F1：多条件重行只改一行时，未变化的件重行返回零差额并允许提交', async () => {
+  const c = await bucketFixture();
+  try {
+    const order = await c.create([onePieceLine(300000), onePieceLine(302500)]);
+    await shipTwoPieceLines(c, order);
+    const current = await c.current(order.id);
+    const [first, second] = (await c.records(order.id)).items[0]!.lines;
+    const corrected = await c.send(`/outbound/${order.id}/corrections`, {
+      expectedCorrectionRevision: current.corrections!.revision,
+      previousCorrectionId: current.corrections!.latest?.id ?? null,
+      reason: 'F1 只改第一行，第二行原样提交',
+      lines: [
+        {
+          originalLineId: first!.lineId,
+          shipmentLineId: first!.shipmentLineId,
+          packages: 0,
+          weightGrams: 0,
+          buckets: first!.buckets.map((bucket) => ({
+            batchId: bucket.batchId,
+            grade: bucket.grade,
+            pieceWeightGrams: bucket.pieceWeightGrams,
+            pieces: 0,
+          })),
+        },
+        {
+          originalLineId: second!.lineId,
+          shipmentLineId: second!.shipmentLineId,
+          packages: second!.effectivePackages,
+          weightGrams: second!.effectiveWeightGrams,
+          buckets: second!.buckets.map((bucket) => ({
+            batchId: bucket.batchId,
+            grade: bucket.grade,
+            pieceWeightGrams: bucket.pieceWeightGrams,
+            pieces: bucket.effectivePieces,
+          })),
+        },
+      ],
+    });
+    assert.equal(corrected.status, 200);
+    const updated = await c.current(order.id);
+    const lines = updated.corrections!.lines;
+    assert.equal(lines.find((line) => line.originalLineId === first!.lineId)!.effective.packages, 0);
+    assert.equal(lines.find((line) => line.originalLineId === second!.lineId)!.effective.packages, 1);
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM document_correction_bucket_lines'))?.n),
+      1,
+      '未变化的件重行不写 046',
+    );
+    const noChange = await c.send(`/outbound/${order.id}/corrections`, {
+      expectedCorrectionRevision: updated.corrections!.revision,
+      previousCorrectionId: updated.corrections!.latest?.id ?? null,
+      reason: 'F1 整笔无变化才 422',
+      lines: [
+        {
+          originalLineId: first!.lineId,
+          shipmentLineId: first!.shipmentLineId,
+          packages: 0,
+          weightGrams: 0,
+          buckets: first!.buckets.map((bucket) => ({
+            batchId: bucket.batchId,
+            grade: bucket.grade,
+            pieceWeightGrams: bucket.pieceWeightGrams,
+            pieces: 0,
+          })),
+        },
+        {
+          originalLineId: second!.lineId,
+          shipmentLineId: second!.shipmentLineId,
+          packages: second!.effectivePackages,
+          weightGrams: second!.effectiveWeightGrams,
+          buckets: second!.buckets.map((bucket) => ({
+            batchId: bucket.batchId,
+            grade: bucket.grade,
+            pieceWeightGrams: bucket.pieceWeightGrams,
+            pieces: bucket.effectivePieces,
+          })),
+        },
+      ],
+    });
+    assert.equal(noChange.status, 422);
+    assert.equal(noChange.body.code, 'CORRECTION_NO_CHANGE');
+    console.log('P3B2A_F1 unchanged_bucket_line=zero_delta submit=200');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P3-3b2a F2：同一次更正两条件重行按 (correction_id,outbound_line_id) 归属，后续不再误 409', async () => {
+  const c = await bucketFixture();
+  try {
+    const order = await c.create([onePieceLine(300000), onePieceLine(302500)]);
+    await shipTwoPieceLines(c, order);
+    const current = await c.current(order.id);
+    const records = await c.records(order.id);
+    const corrected = await c.send(`/outbound/${order.id}/corrections`, {
+      expectedCorrectionRevision: current.corrections!.revision,
+      previousCorrectionId: current.corrections!.latest?.id ?? null,
+      reason: 'F2 两行同次更正为 0',
+      lines: records.items[0]!.lines.map((line) => ({
+        originalLineId: line.lineId,
+        shipmentLineId: line.shipmentLineId,
+        packages: 0,
+        weightGrams: 0,
+        buckets: line.buckets.map((bucket) => ({
+          batchId: bucket.batchId,
+          grade: bucket.grade,
+          pieceWeightGrams: bucket.pieceWeightGrams,
+          pieces: 0,
+        })),
+      })),
+    });
+    assert.equal(corrected.status, 200);
+    const updated = await c.current(order.id);
+    const byLine = new Map(updated.corrections!.lines.map((line) => [line.originalLineId, line]));
+    for (const line of records.items[0]!.lines) assert.equal(byLine.get(line.lineId)!.effective.packages, 0);
+    const afterShipments = await c.records(order.id);
+    for (const line of afterShipments.items[0]!.lines) {
+      assert.equal(line.effectivePieces, 0);
+      assert.ok(line.buckets.every((bucket) => bucket.effectivePieces === 0));
+    }
+    const evidence = await c.db.all(
+      'SELECT outbound_line_id,shipment_line_id FROM document_correction_bucket_lines WHERE correction_id=?',
+      [corrected.body.data.id],
+    );
+    assert.equal(evidence.length, 2);
+    assert.equal(new Set(evidence.map((row) => String(row.shipment_line_id))).size, 2);
+    const first = records.items[0]!.lines[0]!;
+    const later = await c.send(`/outbound/${order.id}/corrections`, {
+      expectedCorrectionRevision: updated.corrections!.revision,
+      previousCorrectionId: updated.corrections!.latest?.id ?? null,
+      reason: 'F2 后续单独更正第一行恢复一件',
+      lines: [
+        {
+          originalLineId: first.lineId,
+          shipmentLineId: first.shipmentLineId,
+          packages: 1,
+          weightGrams: 300000,
+          buckets: [{ batchId: null, grade: null, pieceWeightGrams: 300000, pieces: 1 }],
+        },
+      ],
+    });
+    assert.equal(later.status, 200, '后续更正不应再误 409');
+    const final = await c.current(order.id);
+    assert.equal(final.corrections!.lines.find((line) => line.originalLineId === first.lineId)!.effective.packages, 1);
+    assert.equal(final.corrections!.lines.find((line) => line.originalLineId !== first.lineId)!.effective.packages, 0);
+    console.log('P3B2A_F2 two_lines=one_correction effective=0/0 later=200');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P3-3b2a F6：桶全部更正为 0 后撤销预览/执行不 500', async () => {
+  const c = await bucketFixture();
+  try {
+    const order = await c.create([onePieceLine(300000), onePieceLine(302500)]);
+    await shipTwoPieceLines(c, order);
+    const current = await c.current(order.id);
+    const records = await c.records(order.id);
+    const corrected = await c.send(`/outbound/${order.id}/corrections`, {
+      expectedCorrectionRevision: current.corrections!.revision,
+      previousCorrectionId: current.corrections!.latest?.id ?? null,
+      reason: 'F6 两行全部更正为 0',
+      lines: records.items[0]!.lines.map((line) => ({
+        originalLineId: line.lineId,
+        shipmentLineId: line.shipmentLineId,
+        packages: 0,
+        weightGrams: 0,
+        buckets: line.buckets.map((bucket) => ({
+          batchId: bucket.batchId,
+          grade: bucket.grade,
+          pieceWeightGrams: bucket.pieceWeightGrams,
+          pieces: 0,
+        })),
+      })),
+    });
+    assert.equal(corrected.status, 200);
+    const p = await preview(c, order.id);
+    assert.equal(p.body.data.allowed, true);
+    assert.deepEqual(p.body.data.lines, []);
+    const reversed = await c.send(`/outbound/${order.id}/reverse`, {
+      reason: 'F6 净额为零撤销',
+      expectedToken: p.body.data.token,
+    });
+    assert.equal(reversed.status, 200);
+    assert.equal((await c.current(order.id)).status, 'cancelled');
+    assert.deepEqual(await bucketPieces(c.db), [
+      [300000, 2],
+      [302500, 2],
+    ]);
+    console.log('P3B2A_F6 zero_net preview=empty execute=200');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P3-3b2a F4：046 未就绪时聚合更正/详情可用，桶更正明确 409', async () => {
+  const c = await bucketFixture('045_bucket_switch');
+  try {
+    const pieceOrder = await c.create([pieceLine]);
+    await c.ship(pieceOrder.id, bucketBody(pieceOrder, [{ grams: 300000, pieces: 1 }])).expect(200);
+    const pieceCurrent = await c.current(pieceOrder.id);
+    const pieceShipment = (await c.records(pieceOrder.id)).items[0]!.lines[0]!;
+    const blocked = await c.send(`/outbound/${pieceOrder.id}/corrections`, {
+      expectedCorrectionRevision: pieceCurrent.corrections!.revision,
+      previousCorrectionId: pieceCurrent.corrections!.latest?.id ?? null,
+      reason: 'F4 旧库桶更正应拒绝',
+      lines: [
+        {
+          originalLineId: pieceShipment.lineId,
+          shipmentLineId: pieceShipment.shipmentLineId,
+          packages: 0,
+          weightGrams: 0,
+          buckets: [{ batchId: null, grade: null, pieceWeightGrams: 300000, pieces: 0 }],
+        },
+      ],
+    });
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.code, 'BUCKET_LAYER_UNSUPPORTED');
+    assert.equal((await c.current(pieceOrder.id)).status, 'partially_shipped');
+    const aggregateOrder = await c.create([{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000 }]);
+    await c
+      .ship(aggregateOrder.id, {
+        ...version(aggregateOrder),
+        lines: [{ lineId: aggregateOrder.lines[0]!.id, actualPackages: 1, actualWeightGrams: 300000 }],
+      })
+      .expect(200);
+    const aggregateCurrent = await c.current(aggregateOrder.id);
+    const corrected = await c.send(`/outbound/${aggregateOrder.id}/corrections`, {
+      expectedCorrectionRevision: aggregateCurrent.corrections!.revision,
+      previousCorrectionId: aggregateCurrent.corrections!.latest?.id ?? null,
+      reason: 'F4 旧库聚合更正仍可用',
+      lines: [{ originalLineId: aggregateOrder.lines[0]!.id, packages: 0, weightGrams: 0 }],
+    });
+    assert.equal(corrected.status, 200);
+    const detail = await c.web.get(`/api/v1/outbound/${aggregateOrder.id}`).set('Origin', origin);
+    assert.equal(detail.status, 200);
+    console.log('P3B2A_F4 045 aggregate_correction=200 detail=200 bucket_correction=409');
   } finally {
     await c.dispose();
   }

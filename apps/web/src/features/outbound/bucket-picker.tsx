@@ -106,7 +106,7 @@ export function BucketLinePicker({
         <Typography.Text type="secondary">{text.bucketHint}</Typography.Text>
         <Table<OutboundBucketOption>
           size="small"
-          rowKey="pieceWeightGrams"
+          rowKey="id"
           dataSource={options.buckets}
           pagination={false}
           data-testid="bucket-options-table"

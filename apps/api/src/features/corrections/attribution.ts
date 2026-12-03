@@ -4,6 +4,7 @@ import { AppError } from '../../shared/errors.ts';
 import { shipmentBasis, type ShipmentBasis } from './shipment-basis.ts';
 import { effectiveShipment } from './effective.ts';
 import { shipmentBucketStates, type ShipmentBucketState } from './bucket-state.ts';
+import { correctionBucketLinesReady } from '../../db/schema-support.ts';
 
 const keyOf = (batchId: string | null, grade: string | null, grams: number) =>
   `${batchId ?? ''}\u0000${grade ?? ''}\u0000${grams}`;
@@ -100,7 +101,6 @@ function bucketLine(
   const after = quantity(afterPackages, afterWeightGrams);
   if (requested.packages !== after.packages || requested.weightGrams !== after.weightGrams)
     throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后件数/折吨与所选桶件数不一致', 422);
-  if (!changed.length) throw new AppError('CORRECTION_NO_CHANGE', '包数和吨数均未变化', 422);
   return {
     originalLineId: original.originalLineId,
     shipmentLineId: shipment.shipmentLineId,
@@ -119,8 +119,11 @@ export async function correctionLines(
   context: { summary: CorrectionSummary; input: CorrectionInput },
 ): Promise<PreparedCorrectionLine[]> {
   const basis = target.kind === 'outbound' ? await shipmentBasis(db, target.id) : [];
+  const bucketCorrectionReady = target.kind === 'outbound' ? await correctionBucketLinesReady(db) : false;
   const bucketStates =
-    target.kind === 'outbound' ? await shipmentBucketStates(db, target.id, context.summary.records) : new Map();
+    target.kind === 'outbound' && bucketCorrectionReady
+      ? await shipmentBucketStates(db, target.id, context.summary.records)
+      : new Map();
   return context.input.lines
     .map((requested) => {
       const original = context.summary.lines.find((line) => line.originalLineId === requested.originalLineId);
@@ -131,6 +134,12 @@ export async function correctionLines(
       if ((original.measureMode ?? 'package_tonne') === 'piece_weight') {
         if (target.kind !== 'outbound')
           throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重入库的撤销/更正归后续批次，当前版本不允许', 409);
+        if (!bucketCorrectionReady)
+          throw new AppError(
+            'BUCKET_LAYER_UNSUPPORTED',
+            '件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+            409,
+          );
         return bucketLine(
           requested,
           original,

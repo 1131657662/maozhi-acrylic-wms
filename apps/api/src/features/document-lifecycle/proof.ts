@@ -82,6 +82,7 @@ async function inspectLine(db: Database, row: Row) {
       layer: 'aggregate' as const,
       productId: null,
       batchId: null,
+      batchNo: null,
       grade: null,
       pieceWeightGrams: null,
       piecesDelta: null,

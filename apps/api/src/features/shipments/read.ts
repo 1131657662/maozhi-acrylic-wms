@@ -6,6 +6,7 @@ import { remainingTotal } from './policy.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { shipmentDisplay } from './display.ts';
+import { correctionBucketLinesReady, stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export async function shipmentList(db: Database, id: string) {
   return db.readSnapshot(async (tx) => {
@@ -21,24 +22,33 @@ export async function shipmentList(db: Database, id: string) {
       WHERE sh.order_id=? ORDER BY sl.id`,
       [id],
     );
-    const bucketRows = await tx.all(
-      `SELECT j.operation_id,j.source_line_id,j.correction_id,j.batch_id,j.grade,j.piece_weight_grams,
-        j.pieces_delta,pb.batch_no
-      FROM stock_journal j LEFT JOIN product_batches pb ON pb.id=j.batch_id
-      WHERE (j.order_id=? OR j.correction_id IN (${order.corrections?.records?.length ? order.corrections.records.map(() => '?').join(',') : 'NULL'}))
-        AND j.inventory_layer='bucket' AND j.source_del_flag=0 ORDER BY j.id`,
-      [id, ...(order.corrections?.records ?? []).map((record) => record.id)],
-    );
-    const correctionIds = (order.corrections?.records ?? []).map((record) => record.id);
-    const correctionShipment = new Map(
-      (
-        await tx.all(
-          `SELECT b.correction_id,b.shipment_line_id FROM document_correction_bucket_lines b
-          JOIN document_corrections c ON c.id=b.correction_id WHERE c.outbound_order_id=?`,
-          [id],
+    const layersReady = await stockJournalLayersReady(tx);
+    const bucketRows = layersReady
+      ? await tx.all(
+          `SELECT j.operation_id,j.source_line_id,j.correction_id,j.batch_id,j.grade,j.piece_weight_grams,
+            j.pieces_delta,pb.batch_no
+          FROM stock_journal j LEFT JOIN product_batches pb ON pb.id=j.batch_id
+          WHERE (j.order_id=? OR j.correction_id IN (${order.corrections?.records?.length ? order.corrections.records.map(() => '?').join(',') : 'NULL'}))
+            AND j.inventory_layer='bucket' AND j.source_del_flag=0 ORDER BY j.id`,
+          [id, ...(order.corrections?.records ?? []).map((record) => record.id)],
         )
-      ).map((row) => [String(row.correction_id), String(row.shipment_line_id)]),
-    );
+      : [];
+    const correctionIds = (order.corrections?.records ?? []).map((record) => record.id);
+    const correctionShipment =
+      layersReady && (await correctionBucketLinesReady(tx))
+        ? new Map(
+            (
+              await tx.all(
+                `SELECT b.correction_id,b.outbound_line_id,b.shipment_line_id FROM document_correction_bucket_lines b
+                JOIN document_corrections c ON c.id=b.correction_id WHERE c.outbound_order_id=?`,
+                [id],
+              )
+            ).map((row) => [
+              `${String(row.correction_id)}\u0000${String(row.outbound_line_id)}`,
+              String(row.shipment_line_id),
+            ]),
+          )
+        : new Map<string, string>();
     const bucketDetails = (line: (typeof lines)[number]) => {
       const rows = bucketRows.filter(
         (row) =>
@@ -46,7 +56,8 @@ export async function shipmentList(db: Database, id: string) {
           (row.operation_id === headers.find((header) => header.id === line.shipment_id)?.operation_id ||
             (row.correction_id != null &&
               correctionIds.includes(String(row.correction_id)) &&
-              correctionShipment.get(String(row.correction_id)) === String(line.id))),
+              correctionShipment.get(`${String(row.correction_id)}\u0000${String(row.source_line_id)}`) ===
+                String(line.id))),
       );
       const keys = new Map<
         string,
@@ -150,6 +161,7 @@ export async function shipmentList(db: Database, id: string) {
               weightGrams: Number(line.weight_grams),
               effectivePackages: effective.packages,
               effectiveWeightGrams: effective.weightGrams,
+              effectivePieces: line.measure_mode === 'piece_weight' ? effective.packages : 0,
               correctionPackages: effective.packages - original.packages,
               correctionWeightGrams: effective.weightGrams - original.weightGrams,
               overageReason: line.overage_reason,

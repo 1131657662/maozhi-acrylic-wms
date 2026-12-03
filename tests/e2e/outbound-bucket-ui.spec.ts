@@ -184,6 +184,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
     const drawer = page.getByRole('dialog', { name: /撤销误确认/ });
     await expect(drawer).toContainText('件重桶 · 305.5 kg');
     await expect(drawer).toContainText('件重桶 · 306 kg');
+    await expect(drawer).toContainText(`批号 ${seed.batch.batchNo}`);
     await expect(drawer).toContainText('+1 件');
     await drawer.getByLabel('误确认原因', { exact: true }).fill('件重桶确认复核：撤销后回原桶键');
     await screenshotWidths(page, 'p3-3b2a-bucket-reverse-preview');

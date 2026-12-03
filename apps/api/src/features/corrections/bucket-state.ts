@@ -1,5 +1,6 @@
 import type { Database } from '../../db/mysql.ts';
 import type { Correction } from '@wms/contracts';
+import { correctionBucketLinesReady, stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export interface BucketQuantity {
   batchId: string | null;
@@ -43,22 +44,28 @@ export async function shipmentBucketStates(
     WHERE sh.order_id=? ORDER BY sl.id`,
     [orderId],
   );
-  const bucketRows = await db.all(
-    `SELECT operation_id,source_line_id,correction_id,batch_id,grade,piece_weight_grams,pieces_delta
-    FROM stock_journal WHERE (order_id=? OR correction_id IN (${records.length ? records.map(() => '?').join(',') : 'NULL'}))
-      AND inventory_layer='bucket' AND source_del_flag=0 ORDER BY id`,
-    [orderId, ...records.map((record) => record.id)],
-  );
+  const layersReady = await stockJournalLayersReady(db);
+  const bucketRows = layersReady
+    ? await db.all(
+        `SELECT operation_id,source_line_id,correction_id,batch_id,grade,piece_weight_grams,pieces_delta
+        FROM stock_journal WHERE (order_id=? OR correction_id IN (${records.length ? records.map(() => '?').join(',') : 'NULL'}))
+          AND inventory_layer='bucket' AND source_del_flag=0 ORDER BY id`,
+        [orderId, ...records.map((record) => record.id)],
+      )
+    : [];
   const correctionIds = records.map((record) => record.id);
   const correctionShipment = new Map(
-    correctionIds.length
+    correctionIds.length && layersReady && (await correctionBucketLinesReady(db))
       ? (
           await db.all(
-            `SELECT correction_id,shipment_line_id FROM document_correction_bucket_lines
+            `SELECT correction_id,outbound_line_id,shipment_line_id FROM document_correction_bucket_lines
             WHERE correction_id IN (${correctionIds.map(() => '?').join(',')})`,
             correctionIds,
           )
-        ).map((row) => [String(row.correction_id), String(row.shipment_line_id)])
+        ).map((row) => [
+          `${String(row.correction_id)}\u0000${String(row.outbound_line_id)}`,
+          String(row.shipment_line_id),
+        ])
       : [],
   );
   const states = new Map<string, ShipmentBucketState>();
@@ -78,7 +85,9 @@ export async function shipmentBucketStates(
       (row) =>
         row.source_line_id === line.order_line_id &&
         (row.operation_id === line.operation_id ||
-          (row.correction_id != null && correctionShipment.get(String(row.correction_id)) === state.shipmentLineId)),
+          (row.correction_id != null &&
+            correctionShipment.get(`${String(row.correction_id)}\u0000${String(row.source_line_id)}`) ===
+              state.shipmentLineId)),
     );
     const keys = new Map<string, { original: number; effective: number; sample: (typeof rows)[number] }>();
     for (const row of rows) {

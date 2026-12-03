@@ -29,6 +29,7 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
                 [order.warehouseCode, ownerCode, row.productId, row.batchId, row.grade],
               )
             ).map((bucket) => ({
+              id: `${line.id}:${row.batchId ?? ''}:${row.grade ?? ''}:${bucket.pieceWeightGrams}`,
               batchId: row.batchId,
               batchNo: line.batchNo ?? null,
               grade: row.grade,

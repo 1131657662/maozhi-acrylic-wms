@@ -24,6 +24,7 @@ const copy = {
 function bucketTitle(line: LifecyclePreview['lines'][number]): string {
   const parts = [copy.bucketLayer];
   if (line.pieceWeightGrams != null) parts.push(`${gramsToKilograms(line.pieceWeightGrams)} kg`);
+  if (line.batchNo) parts.push(`${copy.batch} ${line.batchNo}`);
   if (line.grade) parts.push(`${copy.grade} ${line.grade}`);
   return parts.join(' · ');
 }
@@ -48,6 +49,7 @@ export function CompensationPreview({ preview }: { preview: LifecyclePreview }) 
             dataSource={line}
             columns={[
               { title: copy.warehouse, dataIndex: 'warehouseCode' },
+              { title: copy.batch, render: () => line.batchNo || copy.empty },
               { title: copy.grade, render: () => line.grade || copy.empty },
               { title: copy.pieceWeight, render: () => `${gramsToKilograms(line.pieceWeightGrams ?? 0)} kg` },
               { title: copy.currentPieces, render: () => `${line.piecesBefore ?? 0} 件` },

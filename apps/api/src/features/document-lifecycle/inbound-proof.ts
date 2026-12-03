@@ -64,6 +64,7 @@ function compensation(entries: Row[], doc: LifecycleDocument) {
         layer: 'aggregate' as const,
         productId: null,
         batchId: null,
+        batchNo: null,
         grade: null,
         pieceWeightGrams: null,
         piecesDelta: null,

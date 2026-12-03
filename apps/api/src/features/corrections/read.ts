@@ -3,6 +3,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
 import { isoDate } from '../../db/dates.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
+import { correctionBucketLinesReady } from '../../db/schema-support.ts';
 
 function line(row: Row, shipment?: Row) {
   return {
@@ -44,12 +45,15 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
     WHERE correction_id IN (${ids.map(() => '?').join(',')}) ORDER BY product_code,inbound_line_id,outbound_line_id`,
     ids,
   );
-  const bucketRows = await db.all(
-    `SELECT b.* FROM document_correction_bucket_lines b
-    WHERE b.correction_id IN (${ids.map(() => '?').join(',')})
-    ORDER BY b.outbound_line_id,b.piece_weight_grams`,
-    ids,
-  );
+  // 046 未应用的旧库：只读聚合更正证据，桶更正路径由写入端 409 fail closed。
+  const bucketRows = (await correctionBucketLinesReady(db))
+    ? await db.all(
+        `SELECT b.* FROM document_correction_bucket_lines b
+        WHERE b.correction_id IN (${ids.map(() => '?').join(',')})
+        ORDER BY b.outbound_line_id,b.piece_weight_grams`,
+        ids,
+      )
+    : [];
   const shipmentLineIds = [
     ...new Set([
       ...rows.flatMap((r) => (r.shipment_line_id == null ? [] : [String(r.shipment_line_id)])),

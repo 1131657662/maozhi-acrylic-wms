@@ -52,6 +52,8 @@ export const shipmentSchema = z.object({
       weightGrams: z.number().int(),
       effectivePackages: z.number().int(),
       effectiveWeightGrams: z.number().int(),
+      /** 件重行的有效件数（1 件 = 1 包）；聚合行为 0，便于按层读取发货记录。 */
+      effectivePieces: z.number().int().nonnegative().default(0),
       correctionPackages: z.number().int(),
       correctionWeightGrams: z.number().int(),
       overageReason: z.string().nullable(),

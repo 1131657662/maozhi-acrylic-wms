@@ -43,6 +43,7 @@ export const compensationLineSchema = z.object({
   layer: z.enum(['aggregate', 'bucket']).default('aggregate'),
   productId: z.string().nullable().default(null),
   batchId: z.string().nullable().default(null),
+  batchNo: z.string().nullable().default(null),
   grade: z.string().nullable().default(null),
   pieceWeightGrams: z.number().int().positive().nullable().default(null),
   piecesDelta: z.number().int().nullable().default(null),

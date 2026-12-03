@@ -5,6 +5,7 @@ const integer = z.number().int().safe();
 
 /** P3-3b2a：出库确认前可选的实桶候选（只读、按行范围过滤；is_shadow=0 且 pieces>0）。 */
 export const outboundBucketOptionSchema = z.strictObject({
+  id: z.string(),
   batchId: z.string().nullable(),
   batchNo: z.string().nullable(),
   grade: z.string().nullable(),

@@ -133,7 +133,7 @@
 | `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
 | `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示；P3-0a 起含 `effective_date`（业务日期）与 `effective_date_source`（`business_date`/`operation`/`created_at` 推算标记）；P3-0c 起撤销/更正流水按可选业务日写归属日（缺省该单全部流水最晚日） |
 | `stock_buckets` | 件重桶库存层 | 桶键 = 仓 + 货主 + `product_id` + 可选 `batch_id` + 可选 `grade` + 具体克重；`is_shadow=0` 为实桶；P3-3b1 起按件重确认入库逐桶 upsert；P3-3b2a 起出库确认/撤销/更正按桶增减（不新建桶、不删除空桶行） |
-| `document_correction_bucket_lines` | 046 桶更正证据 | 完整桶键 + `pieces_before/after/delta` + `shipment_line_id`；行级证据仍在 `document_correction_lines` |
+| `document_correction_bucket_lines` | 046 桶更正证据 | 完整桶键 + `pieces_before/after/delta` + `shipment_line_id`；按 `(correction_id,outbound_line_id)` 归属，行级证据仍在 `document_correction_lines`；046 未就绪时聚合读路径可用、桶更正 409 |
 | `inventory_operations` | 操作台账 | `stock.adjust`、`stocktake.post`、`inbound.confirm` 等 |
 | `stocktakes` | 盘点单 | 状态 `counting/completed/voided`、`snapshot_hash`、`journal_watermark`、`mode` |
 | `stocktake_snapshots` | 固定快照 | 建单时冻结系统数；之后不随库存变化 |
