@@ -6,7 +6,7 @@ import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 const pages = [
   { kind: 'inbound', path: '/inbound', field: 'keyword', prefix: 'WL-RK-', label: '搜索入库单', sort: '登记时间' },
   { kind: 'outbound', path: '/', field: 'keyword', prefix: 'WL-CK-', label: '搜索出库单', sort: '建单时间' },
-  { kind: 'stock', path: '/stock', field: 'product', prefix: 'WL-P', label: '商品', sort: '库存包数' },
+  { kind: 'stock', path: '/stock', field: 'product', prefix: 'WL-P', label: '商品', sort: '库存包数（合计）' },
   { kind: 'audit', path: '/audit', field: 'action', prefix: 'list.fixture', label: '操作类型', sort: '时间' },
 ] as const;
 

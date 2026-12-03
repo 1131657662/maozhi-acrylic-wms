@@ -89,6 +89,9 @@ export function ReportContextBar({
         <strong>{businessCopy.reportsCurrentBasis}</strong>
         {basisLabel}
       </div>
+      <p data-testid="report-layer-basis" style={{ margin: 0 }}>
+        {businessCopy.reportsLayerBasis}
+      </p>
       <ReportWatermarks view={view} status={status} gap={token.margin} />
       <BalanceWarning view={view} />
     </section>

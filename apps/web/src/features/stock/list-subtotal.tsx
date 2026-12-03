@@ -33,7 +33,8 @@ export function StockListSubtotal({ subtotal, bucketSubtotal }: { subtotal?: Qua
               title: bucketCopy.aggregateQuantity,
               render: (_, row) => (
                 <span style={{ whiteSpace: 'nowrap' }}>
-                  <span data-testid="stock-subtotal-packages">{row.aggregate.packages}</span> {stockPageCopy.packagesUnit} /{' '}
+                  <span data-testid="stock-subtotal-packages">{row.aggregate.packages}</span>{' '}
+                  {stockPageCopy.packagesUnit} /{' '}
                   <span data-testid="stock-subtotal-tonnes">{tonnes(row.aggregate.weightGrams)}</span>{' '}
                   {stockPageCopy.tonnes}
                 </span>
@@ -43,8 +44,7 @@ export function StockListSubtotal({ subtotal, bucketSubtotal }: { subtotal?: Qua
               title: bucketCopy.bucketQuantity,
               render: (_, row) => (
                 <span style={{ whiteSpace: 'nowrap' }}>
-                  <span data-testid="stock-bucket-subtotal-pieces">{row.bucket.packages}</span>{' '}
-                  {bucketCopy.pieceUnit} /{' '}
+                  <span data-testid="stock-bucket-subtotal-pieces">{row.bucket.packages}</span> {bucketCopy.pieceUnit} /{' '}
                   <span data-testid="stock-bucket-subtotal-tonnes">{tonnes(row.bucket.weightGrams)}</span>{' '}
                   {stockPageCopy.tonnes}
                 </span>
@@ -63,7 +63,7 @@ export function StockListSubtotal({ subtotal, bucketSubtotal }: { subtotal?: Qua
         />
         <p data-testid="stock-layer-hint" style={{ margin: 0 }}>
           {bucketCopy.aggregateHint}
-          {bucketCopy.shadowHint}
+          {bucketCopy.mergedHint}
         </p>
       </Card>
     </section>

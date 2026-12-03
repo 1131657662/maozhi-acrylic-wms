@@ -66,17 +66,21 @@ export function displayColumn<Row>(
 ): ProColumns<Row> {
   const field = listFields[kind].find((f) => f.key === column.dataIndex);
   if (!field) return column;
-  const outboundQuantity = kind === 'outbound' && ['plannedPackages', 'actualPackages', 'remainingPackages'].includes(field.key);
-  const preserve = outboundQuantity ||
+  const outboundQuantity =
+    kind === 'outbound' && ['plannedPackages', 'actualPackages', 'remainingPackages'].includes(field.key);
+  const stockQuantity = kind === 'stock' && ['packages', 'weightGrams', 'pending', 'available'].includes(field.key);
+  const preserve =
+    outboundQuantity ||
+    stockQuantity ||
     (kind === 'inbound' && field.key === 'postingState') ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||
-    ['receiptNo', 'orderNo', 'status'].includes(field.key) ||
-    (kind === 'stock' && ['packages', 'weightGrams', 'pending', 'available'].includes(field.key));
+    ['receiptNo', 'orderNo', 'status'].includes(field.key);
   return {
     ...column,
     hideInTable: false,
-    title: outboundQuantity ? column.title : field.label,
+    // 库存列随视图改写列名（如「库存包数（合计）」），保留页面传入的标题。
+    title: outboundQuantity || stockQuantity ? column.title : field.label,
     ellipsis: column.ellipsis === false ? false : { showTitle: false },
     onCell: (row, index) =>
       ({ ...column.onCell?.(row, index), 'data-export-field': field.key }) as HTMLAttributes<HTMLElement>,

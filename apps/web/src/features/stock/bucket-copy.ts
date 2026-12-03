@@ -3,19 +3,24 @@
  * 层名必须作为文字出现（UX_STANDARDS §2.9）：聚合层 / 件重桶层分开展示，不合并成一行。
  */
 export const bucketCopy = {
+  layerAll: '全部层',
   layerAggregate: '聚合层',
   layerBucket: '件重桶层',
   layerLabel: '库存层视图',
   overviewTitle: '库存概览',
-  aggregateHint: '聚合层按「仓库 + 货主 + 商品」记包/吨；件重桶层按「仓库 + 货主 + 商品 + 批次 + 等级 + 具体件重」记件/吨。',
+  aggregateHint:
+    '聚合层按「仓库 + 货主 + 商品」记包/吨；件重桶层按「仓库 + 货主 + 商品 + 批次 + 等级 + 具体件重」记件/吨。',
   aggregateQuantity: '聚合层（包 / 吨）',
   bucketQuantity: '件重桶层 · 实桶（件 / 吨）',
   totalQuantity: '两层合计（1 件 = 1 包）',
   shadowHint: '件重桶层只计实桶；影子桶只在切换运行中使用，不计入任何合计。',
+  mergedHint:
+    '本页合计 = 聚合层 + 件重桶层（1 件 = 1 包；件数×具体件重折吨）；报表与工作台按同一统计方式；影子桶不计。',
+  breakdownTitle: '分层明细',
   section: '件重桶层明细',
   readonlyTag: '仅实桶 · 不含影子桶',
   readOnlyHint:
-    '件重桶明细只读展示；按桶出库在出库单确认时选择具体桶，件数调整需管理员在此操作。报表/工作台/本页合计均已含实桶；影子桶不计。',
+    '件重桶明细只读展示；按桶出库在出库单确认时选择具体桶，件数调整需管理员在此操作。报表/工作台/本页合计均已含实桶；影子桶不计；件重桶按 1 件 = 1 包、件数×具体件重折吨。',
   filterBatchNo: '批号',
   filterBatchNoPlaceholder: '批号包含',
   filterGrade: '等级',
@@ -62,6 +67,7 @@ export const bucketCopy = {
   adjustDeltaLabel: '调整量',
   adjustSuccess: '桶件数已调整',
   adjustStaleHint: '件数已变化，输入已保留；请刷新当前件数并核对后重试。',
+  viewBucket: '查看件重桶',
 } as const;
 
 export function signedBucketDelta(value: number): string {

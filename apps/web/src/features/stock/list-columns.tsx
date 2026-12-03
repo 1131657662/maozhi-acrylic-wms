@@ -1,14 +1,40 @@
 import type { ProColumns } from '@ant-design/pro-components';
 import { stockBalanceCopy, tonnes, type WebStockRow } from '@wms/contracts';
-import { Button } from 'antd';
+import { Button, Space } from 'antd';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
+import { bucketCopy } from './bucket-copy';
 import { stockPageCopy } from './stock-copy';
 import { isInternalProductCode } from '../../lib/product-label';
 
 const BALANCE_COLUMN_WIDTH = 180;
+const ACTION_COLUMN_WIDTH = 110;
+// 合并视图列名带「合计」，需留足宽度避免表头省略。
+const MERGED_PACKAGES_WIDTH = 150;
+const MERGED_WEIGHT_WIDTH = 190;
+const MERGED_ACTION_COLUMN_WIDTH = 190;
 
-export function stockListColumns(onAdjust: (row: WebStockRow) => void, canAdjust = true): ProColumns<WebStockRow>[] {
+export type StockLayerView = 'all' | 'aggregate' | 'bucket';
+
+/**
+ * 库存列表列（P3-3b2b-2）：
+ * - `all`（全部层，默认）：包/吨、待发、可发取两层合计，列名标注「合计」；分层值在展开行显示。
+ * - `aggregate`：保持改造前聚合层单层口径。
+ * 合并行只有存在可调整的聚合层余额时才给「调整库存」；有实桶给次操作「查看件重桶」。
+ */
+export function stockListColumns(
+  onAdjust: (row: WebStockRow) => void,
+  canAdjust = true,
+  layer: StockLayerView = 'aggregate',
+  onViewBucket?: (row: WebStockRow) => void,
+): ProColumns<WebStockRow>[] {
+  const merged = layer === 'all';
+  const totalSuffix = merged ? '（合计）' : '';
+  const adjustAllowed = (row: WebStockRow) =>
+    layer !== 'all' ||
+    row.layers.aggregate.onHand.packages !== 0 ||
+    row.layers.aggregate.onHand.weightGrams !== 0 ||
+    row.bucket.pieces === 0;
   return [
     {
       title: '商品名称',
@@ -26,23 +52,23 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void, canAdjust
       ellipsis: { showTitle: false },
     },
     {
-      title: '库存包数',
+      title: `库存包数${totalSuffix}`,
       dataIndex: 'packages',
-      width: 120,
+      width: merged ? MERGED_PACKAGES_WIDTH : 120,
       align: 'right',
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-packages">{row.packages}</span>,
     },
     {
-      title: '库存重量（吨）',
+      title: `库存重量（吨${merged ? '，合计' : ''}）`,
       dataIndex: 'weightGrams',
-      width: 160,
+      width: merged ? MERGED_WEIGHT_WIDTH : 160,
       align: 'right',
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-tonnes">{tonnes(row.weightGrams)}</span>,
     },
     {
-      title: stockBalanceCopy.pending,
+      title: `${stockBalanceCopy.pending}${totalSuffix}`,
       dataIndex: 'pending',
       width: BALANCE_COLUMN_WIDTH,
       align: 'right',
@@ -55,7 +81,7 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void, canAdjust
       ),
     },
     {
-      title: stockBalanceCopy.available,
+      title: `${stockBalanceCopy.available}${totalSuffix}`,
       dataIndex: 'available',
       width: BALANCE_COLUMN_WIDTH,
       align: 'right',
@@ -82,21 +108,35 @@ export function stockListColumns(onAdjust: (row: WebStockRow) => void, canAdjust
       sorter: true,
       render: (_, row) => row.warehouseName + '（' + row.warehouseCode + '）',
     },
-    // 手工调整库存仅管理员可做：仓管员不渲染该操作列（避免空列）。
-    ...(canAdjust
+    // 手工调整库存仅管理员可做；合并行还需额外提供「查看件重桶」次操作。
+    ...(canAdjust || (merged && onViewBucket)
       ? [
           {
             title: '操作',
             key: 'action',
             valueType: 'option' as const,
-            width: 110,
+            width: merged ? MERGED_ACTION_COLUMN_WIDTH : ACTION_COLUMN_WIDTH,
             fixed: 'right' as const,
             hideInSetting: true,
-            render: (_: unknown, row: WebStockRow) => (
-              <Button type="link" onClick={() => onAdjust(row)}>
-                调整库存
-              </Button>
-            ),
+            render: (_: unknown, row: WebStockRow) => {
+              const showAdjust = canAdjust && adjustAllowed(row);
+              const showBucket = merged && row.bucket.pieces > 0 && onViewBucket !== undefined;
+              if (!showAdjust && !showBucket) return null;
+              return (
+                <Space size={8}>
+                  {showAdjust && (
+                    <Button type="link" onClick={() => onAdjust(row)}>
+                      调整库存
+                    </Button>
+                  )}
+                  {showBucket && (
+                    <Button type="link" onClick={() => onViewBucket(row)}>
+                      {bucketCopy.viewBucket}
+                    </Button>
+                  )}
+                </Space>
+              );
+            },
           },
         ]
       : []),
