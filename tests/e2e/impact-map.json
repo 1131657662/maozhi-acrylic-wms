@@ -53,10 +53,7 @@
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
-    "apps/web/src/features/document-lines/": [
-      "tests/e2e/line-batch-grade.spec.ts",
-      "tests/e2e/master-b6a.spec.ts"
-    ],
+    "apps/web/src/features/document-lines/": ["tests/e2e/line-batch-grade.spec.ts", "tests/e2e/master-b6a.spec.ts"],
     "apps/web/src/features/outbound/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
@@ -72,6 +69,7 @@
       "tests/e2e/outbound-object.spec.ts",
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
+      "tests/e2e/outbound-bucket-ui.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
@@ -132,7 +130,7 @@
     "apps/web/src/features/auth/": ["tests/e2e/identity.spec.ts", "tests/e2e/accounts.spec.ts"],
     "apps/web/src/features/accounts/": ["tests/e2e/accounts.spec.ts"],
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
-    "apps/web/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
+    "apps/web/src/features/corrections/": ["tests/e2e/corrections.spec.ts", "tests/e2e/outbound-bucket-ui.spec.ts"],
     "apps/web/src/features/custom-fields/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
@@ -147,7 +145,8 @@
       "tests/e2e/document-extra-fields.spec.ts",
       "tests/e2e/document-filter-layout.spec.ts",
       "tests/e2e/document-lifecycle.spec.ts",
-      "tests/e2e/document-list-filters.spec.ts"
+      "tests/e2e/document-list-filters.spec.ts",
+      "tests/e2e/outbound-bucket-ui.spec.ts"
     ],
     "apps/web/src/features/document-numbering/": ["tests/e2e/numbering.spec.ts", "tests/e2e/retry-numbering.spec.ts"],
     "apps/web/src/features/identity/": ["tests/e2e/identity.spec.ts"],
@@ -379,6 +378,7 @@
       "tests/e2e/outbound-object.spec.ts",
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
+      "tests/e2e/outbound-bucket-ui.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
@@ -403,6 +403,7 @@
     ],
     "apps/api/src/features/shipments/": [
       "tests/e2e/multiple-shipments.spec.ts",
+      "tests/e2e/outbound-bucket-ui.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",

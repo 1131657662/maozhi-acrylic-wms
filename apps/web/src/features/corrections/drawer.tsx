@@ -7,9 +7,17 @@ import { useRef } from 'react';
 import dayjs from 'dayjs';
 import { Alert, Button, Drawer, Form, Input, Space } from 'antd';
 import { shanghaiToday, tonnes, type CorrectionSummary, type CorrectionTarget } from '@wms/contracts';
-import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
+import { gramsToTonnes } from '../../lib/weight-input';
 import { BookingDateField } from '../business-date/booking-date-field';
-import { CorrectionLineFields, selectedCorrectionLine, type CorrectionFormValues } from './fields';
+import {
+  CorrectionLineFields,
+  bucketPiecesOf,
+  correctionBuckets,
+  correctionTotals,
+  pieceCount,
+  selectedCorrectionLine,
+  type CorrectionFormValues,
+} from './fields';
 import { useCorrect } from './use-correct';
 
 interface Props {
@@ -35,8 +43,8 @@ function selectionDates(
     if (onlyChanged) {
       if (!input) return [];
       const effective = selectedCorrectionLine(line, input.shipmentLineId).effective;
-      if (input.packages === effective.packages && tonnesDeltaToGrams(input.weightTonnes) === effective.weightGrams)
-        return [];
+      const totals = correctionTotals(line, input);
+      if (totals.packages === effective.packages && totals.weightGrams === effective.weightGrams) return [];
     }
     const chosen = input?.shipmentLineId ?? line.shipments?.[0]?.shipmentLineId;
     if (line.shipments?.length) {
@@ -66,6 +74,30 @@ function defaultDate(initial: CorrectionSummary, lines?: CorrectionFormValues['l
   );
 }
 
+/** 提交行：件重行按原桶键的绝对件数，按包/吨行保持包数/吨数。 */
+function submitLines(initial: CorrectionSummary, values: CorrectionFormValues) {
+  return values.lines.map((line, index) => {
+    const source = initial.lines[index]!;
+    const totals = correctionTotals(source, line);
+    const buckets =
+      source.measureMode === 'piece_weight'
+        ? correctionBuckets(source, line.shipmentLineId).map((bucket) => ({
+            batchId: bucket.batchId,
+            grade: bucket.grade,
+            pieceWeightGrams: bucket.pieceWeightGrams,
+            pieces: pieceCount(line.bucketPieces?.[String(bucket.pieceWeightGrams)]),
+          }))
+        : undefined;
+    return {
+      originalLineId: source.originalLineId,
+      ...(line.shipmentLineId ? { shipmentLineId: line.shipmentLineId } : {}),
+      packages: totals.packages,
+      weightGrams: totals.weightGrams,
+      ...(buckets ? { buckets } : {}),
+    };
+  });
+}
+
 export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
   const modal = useLockedConfirm(),
     mutation = useCorrect(target);
@@ -88,12 +120,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
     draft.change();
   }
   async function submit(values: CorrectionFormValues) {
-    const lines = values.lines.map((line, index) => ({
-      originalLineId: initial.lines[index]!.originalLineId,
-      ...(line.shipmentLineId ? { shipmentLineId: line.shipmentLineId } : {}),
-      packages: line.packages,
-      weightGrams: tonnesDeltaToGrams(line.weightTonnes),
-    }));
+    const lines = submitLines(initial, values);
     const packages = lines.reduce(
       (sum, line, index) =>
         sum + line.packages - selectedCorrectionLine(initial.lines[index]!, line.shipmentLineId).effective.packages,
@@ -109,9 +136,11 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
     const picked = values.effectiveBusinessDate?.format('YYYY-MM-DD');
     const fallback = defaultDate(initial, values.lines);
     const original = originalDatesFor(initial, values.lines);
+    const pieceWeight = initial.lines.some((line) => line.measureMode === 'piece_weight');
+    const unit = pieceWeight ? '件（1 件 = 1 包）' : '包';
     const confirmed = await modal.confirm({
       title: '确认提交数量更正？',
-      content: `${number}：差额 ${packages >= 0 ? '+' : ''}${packages} 包 / ${grams >= 0 ? '+' : ''}${tonnes(grams)} 吨；业务日期 ${original.length ? original.join('、') : '未记录'} → ${picked ?? fallback}。原单数字保留，更正将立即记账。`,
+      content: `${number}：差额 ${packages >= 0 ? '+' : ''}${packages} ${unit} / ${grams >= 0 ? '+' : ''}${tonnes(grams)} 吨；业务日期 ${original.length ? original.join('、') : '未记录'} → ${picked ?? fallback}。原单数字保留，更正将立即记账。`,
       okText: '确认更正并入账',
       cancelText: '返回核对',
       okButtonProps: { type: 'default' },
@@ -146,11 +175,18 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
         disabled={lock.busy || mutation.isPending}
         initialValues={{
           effectiveBusinessDate: dayjs(initial.effectiveBusinessDate ?? defaultDate(initial)),
-          lines: initial.lines.map((line) => ({
-            shipmentLineId: line.shipments?.[0]?.shipmentLineId,
-            packages: (line.shipments?.[0]?.effective ?? line.effective).packages,
-            weightTonnes: gramsToTonnes((line.shipments?.[0]?.effective ?? line.effective).weightGrams),
-          })),
+          lines: initial.lines.map((line) => {
+            const shipment = line.shipments?.[0];
+            const effective = shipment?.effective ?? line.effective;
+            return {
+              shipmentLineId: shipment?.shipmentLineId,
+              packages: effective.packages,
+              weightTonnes: gramsToTonnes(effective.weightGrams),
+              ...(line.measureMode === 'piece_weight'
+                ? { bucketPieces: bucketPiecesOf(correctionBuckets(line, shipment?.shipmentLineId)) }
+                : {}),
+            };
+          }),
         }}
       >
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -158,7 +194,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
             type="info"
             showIcon
             title="包数与吨数独立更正"
-            description="可只改包数，保持吨数不变。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。"
+            description="可只改包数，保持吨数不变；按件重行按原桶键填写更正后件数。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。"
           />
           {mutation.error && (
             <RequestError

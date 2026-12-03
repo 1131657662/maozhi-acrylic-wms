@@ -19,7 +19,7 @@ async function cellChain(db: Database, warehouse: string, entries: Row[]) {
   const first = entries[0]!;
   const cell = [warehouse, String(first.product_code)];
   const rows = await db.all(
-    'SELECT * FROM stock_journal WHERE warehouse_code=? AND product_code=? AND source_del_flag=0 AND id>=? ORDER BY id LIMIT ?',
+    "SELECT * FROM stock_journal WHERE warehouse_code=? AND product_code=? AND inventory_layer='aggregate' AND source_del_flag=0 AND id>=? ORDER BY id LIMIT ?",
     [...cell, String(first.id), entries.length + 1],
   );
   if (rows.length !== entries.length || rows.some((row, index) => row.id !== entries[index]?.id)) return downstream;
@@ -61,6 +61,15 @@ function compensation(entries: Row[], doc: LifecycleDocument) {
         weightBeforeGrams,
         packagesAfter: packagesBefore + packagesDelta,
         weightAfterGrams: weightBeforeGrams + weightDeltaGrams,
+        layer: 'aggregate' as const,
+        productId: null,
+        batchId: null,
+        batchNo: null,
+        grade: null,
+        pieceWeightGrams: null,
+        piecesDelta: null,
+        piecesBefore: null,
+        piecesAfter: null,
       };
       packagesBefore = line.packagesAfter;
       weightBeforeGrams = line.weightAfterGrams;

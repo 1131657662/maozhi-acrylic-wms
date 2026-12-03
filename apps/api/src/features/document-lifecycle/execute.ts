@@ -12,6 +12,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { resolveReverseEffectiveDate, type EffectiveDateResolution } from '../inventory/effective-date.ts';
 import { postInventory, postInboundLines } from '../inventory/posting.ts';
+import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
 import { documentTables, lockDocument, type DocumentTarget } from './document.ts';
 import { lifecyclePreview } from './preview.ts';
 
@@ -44,6 +45,8 @@ async function compensate(
     command.actor,
   );
   const attribution = { date: effective.date, source: effective.source };
+  // F6：净额为零（如件重桶全部更正为 0）时没有补偿行，仍写撤销操作/关闭证据，但不触碰库存。
+  if (!before.lines.length) return operation.id;
   if (command.kind === 'inbound') {
     const rows = await db.all('SELECT id,source_line_id FROM stock_journal WHERE operation_id=?', [
       before.originalOperationId,
@@ -64,19 +67,39 @@ async function compensate(
     });
     return operation.id;
   }
-  await postInventory(
-    db,
-    operation,
-    before.lines[0]!.warehouseCode,
-    before.lines.map((line) => ({
-      ownerCode,
-      productCode: line.productCode,
-      packagesDelta: line.packagesDelta,
-      weightDeltaGrams: line.weightDeltaGrams,
-      expected: { packages: line.packagesBefore, weightGrams: line.weightBeforeGrams },
-    })),
-    attribution,
-  );
+  const aggregateLines = before.lines.filter((line) => line.layer !== 'bucket');
+  const bucketLines = before.lines.filter((line) => line.layer === 'bucket');
+  if (aggregateLines.length)
+    await postInventory(
+      db,
+      operation,
+      before.lines[0]!.warehouseCode,
+      aggregateLines.map((line) => ({
+        ownerCode,
+        productCode: line.productCode,
+        packagesDelta: line.packagesDelta,
+        weightDeltaGrams: line.weightDeltaGrams,
+        expected: { packages: line.packagesBefore, weightGrams: line.weightBeforeGrams },
+      })),
+      attribution,
+    );
+  if (bucketLines.length)
+    await postOutboundBuckets(db, {
+      operation,
+      warehouse: before.lines[0]!.warehouseCode,
+      orderId: command.id,
+      changes: bucketLines.map((line) => ({
+        ownerCode,
+        sourceLineId: null, // 撤销回原桶键；反向流水不改变原发货明细归属。
+        productCode: line.productCode,
+        productId: line.productId!,
+        batchId: line.batchId,
+        grade: line.grade,
+        pieceWeightGrams: line.pieceWeightGrams!,
+        piecesDelta: line.piecesDelta!,
+      })),
+      effective: attribution,
+    });
   return operation.id;
 }
 async function closeDocument(

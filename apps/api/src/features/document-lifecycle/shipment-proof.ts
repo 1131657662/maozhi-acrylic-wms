@@ -10,7 +10,7 @@ async function foldProduct(db: Database, rows: Row[]) {
     last = rows.at(-1)!;
   const interval = await db.all(
     `SELECT id FROM stock_journal WHERE warehouse_code=? AND product_code=?
-    AND source_del_flag=0 AND id>=? AND id<=? ORDER BY id`,
+    AND inventory_layer='aggregate' AND source_del_flag=0 AND id>=? AND id<=? ORDER BY id`,
     [String(first.warehouse_code), String(first.product_code), String(first.id), String(last.id)],
   );
   if (
@@ -41,17 +41,19 @@ export async function shipmentReversalRows(db: Database, doc: LifecycleDocument,
   try {
     await assertPriorCorrectionEvidence(db, doc, { warehouse: doc.warehouse, summary: doc.fingerprint.corrections! });
   } catch (error) {
-    if (error instanceof AppError && error.code === 'CORRECTION_EVIDENCE_INVALID') return null;
+    // 旧库 046 未就绪时的桶更正证据也会抛 AppError；预览应按证据不完整阻断而不是 500。
+    if (error instanceof AppError) return null;
     throw error;
   }
   const corrections = records.length
     ? await db.all(
-        `SELECT * FROM stock_journal WHERE correction_id IN (${records.map(() => '?').join(',')}) ORDER BY id`,
+        `SELECT * FROM stock_journal WHERE correction_id IN (${records.map(() => '?').join(',')})
+          AND inventory_layer='aggregate' ORDER BY id`,
         records.map((r) => r.id),
       )
     : [];
-  const journals = [...original.journals, ...corrections].sort((a, b) =>
-    BigInt(String(a.id)) < BigInt(String(b.id)) ? -1 : 1,
+  const journals = [...original.journals.filter((row) => row.inventory_layer === 'aggregate'), ...corrections].sort(
+    (a, b) => (BigInt(String(a.id)) < BigInt(String(b.id)) ? -1 : 1),
   );
   const rows: Row[] = [];
   for (const product of new Set(journals.map((row) => row.product_code))) {

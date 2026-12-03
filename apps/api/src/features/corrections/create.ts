@@ -8,6 +8,7 @@ import { allocateNumber } from '../document-numbering/service.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { resolveCorrectionEffectiveDate } from '../inventory/effective-date.ts';
 import { postInboundLines, postPreparedInventory } from '../inventory/posting.ts';
+import { postOutboundBuckets, type OutboundBucketChange } from '../inventory/outbound-bucket-posting.ts';
 import { prepareCorrection } from './prepare.ts';
 import { readCorrection } from './read.ts';
 import { settleCorrectedOutbound } from './settle-outbound.ts';
@@ -66,6 +67,60 @@ async function saveLines(
       ],
     );
 }
+async function saveBucketLines(
+  db: Database,
+  command: Command,
+  correctionId: string,
+  ownerCode: string,
+  lines: Prepared['lines'],
+): Promise<OutboundBucketChange[]> {
+  const bucketLines = lines.filter((line) => line.measureMode === 'piece_weight');
+  if (!bucketLines.length) return [];
+  const ids = bucketLines.map((line) => line.originalLineId);
+  const rows = await db.all(
+    `SELECT id,product_id AS productId FROM outbound_lines WHERE order_id=? AND id IN (${ids.map(() => '?').join(',')})`,
+    [command.id, ...ids],
+  );
+  const productByLine = new Map(rows.map((row) => [String(row.id), String(row.productId)]));
+  const changes: OutboundBucketChange[] = [];
+  for (const line of bucketLines) {
+    const productId = productByLine.get(line.originalLineId);
+    if (!productId) throw new AppError('CORRECTION_LINE_INVALID', '更正行不属于本单', 422);
+    for (const bucket of line.buckets ?? []) {
+      await db.run(
+        `INSERT INTO document_correction_bucket_lines
+          (correction_id,outbound_line_id,shipment_line_id,owner_code,product_id,batch_id,grade,
+           piece_weight_grams,pieces_before,pieces_after,pieces_delta)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          correctionId,
+          line.originalLineId,
+          line.shipmentLineId,
+          ownerCode,
+          productId,
+          bucket.batchId,
+          bucket.grade,
+          bucket.pieceWeightGrams,
+          bucket.before.packages,
+          bucket.after.packages,
+          bucket.delta.packages,
+        ],
+      );
+      changes.push({
+        ownerCode,
+        sourceLineId: line.originalLineId,
+        productCode: line.productCode,
+        productId,
+        batchId: bucket.batchId,
+        grade: bucket.grade,
+        pieceWeightGrams: bucket.pieceWeightGrams,
+        // 少发=回补桶（正），超发=继续扣桶（负）。
+        piecesDelta: -bucket.delta.packages,
+      });
+    }
+  }
+  return changes;
+}
 async function execute(db: Database, command: Command) {
   // P3-3b1：件重桶入库的数量更正归 P3-3b2；当前只按聚合层更正会把桶库存越改越偏，先明确拒绝。
   if (
@@ -86,6 +141,8 @@ async function execute(db: Database, command: Command) {
   );
   const { id, operation } = await saveHeader(db, command, prepared);
   await saveLines(db, { kind: command.kind, correctionId: id }, prepared.lines);
+  const bucketChanges =
+    command.kind === 'outbound' ? await saveBucketLines(db, command, id, prepared.owner, prepared.lines) : [];
   const attribution = { date: effective.date, source: effective.source };
   if (command.kind === 'inbound') {
     await postInboundLines(db, {
@@ -100,13 +157,23 @@ async function execute(db: Database, command: Command) {
         weightDeltaGrams: line.delta.weightGrams,
       })),
     });
-  } else
-    await postPreparedInventory(db, {
+  } else {
+    if (prepared.posted.length)
+      await postPreparedInventory(db, {
+        operation,
+        warehouse: prepared.warehouse,
+        changes: prepared.posted,
+        effective: attribution,
+      });
+    await postOutboundBuckets(db, {
       operation,
       warehouse: prepared.warehouse,
-      changes: prepared.posted,
+      orderId: null,
+      correctionId: id,
+      changes: bucketChanges,
       effective: attribution,
     });
+  }
   const table = command.kind === 'inbound' ? 'inbound_receipts' : 'outbound_orders';
   const version = command.kind === 'outbound' ? ',revision=revision+1' : '';
   await db.run(`UPDATE ${table} SET correction_revision=correction_revision+1${version} WHERE id=?`, [command.id]);

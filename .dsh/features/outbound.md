@@ -1,11 +1,11 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-12-02（**P4-1 作业清单已按用户批准合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`），代码 HEAD `d8336b1`，origin/master 同步，合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**：043 三表 + 三端共用 API + Web 详情「本次作业清单」区块，详见 [work-list.md](work-list.md)；P3-3a 已合并 master：merge `3ace2b1`；等级依附批次；t7/t10 复审 pass、t9 `8c8a049`；docs merge `679b014`；Web t2 `985104b`、修复 t5 `42addb8`、t4 `d74196c`/`d0345cf`/`b20f029`/`591b553`），此前 `99541b2`，分支 `codex/p3-3a-line-batch-grade`。
+> 代码事实摘要。最后核对：2026-12-03（**P3-3b2a 出库扣桶完成、未合并 master**：分支 `codex/p3-3b2a-outbound-bucket`（起点 `master@ba4e510`），代码/L3 `ac1a242`；按件重行选具体桶实发/扣减/桶流水/发货桶明细/可用量/撤销与更正回原桶键 + 046 桶更正证据；t4 F1–F6、O1/O2 已修，t7 pass，L3 单测 866/866、E2E 主 413/413 + 目录 20/20；验收 `docs/P3_3B2A_ACCEPTANCE.md`。此前 P4-1 作业清单已合并 master `ee6480f`（043，详见 [work-list.md](work-list.md)）；P3-3a 已合并 master `3ace2b1`，等级依附批次）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/P3_3A_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责
 
-Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前；目标为 PDA 与小程序都能扫码或选件重桶，见 `DEVICE_ENDPOINT_SPEC.md`）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；端侧扫码/选桶永不参与库存计算。P3-3a 起计划行可带可选批次、等级（依附批次：无批号=无等级）与计量模式（按包/吨或按件重）；它们只是行属性，不参与库存扣减与实发计算。
+Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前；目标为 PDA 与小程序都能扫码或选件重桶，见 `DEVICE_ENDPOINT_SPEC.md`）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；端侧扫码/选桶永不参与库存计算。P3-3a 起计划行可带可选批次、等级（依附批次：无批号=无等级）与计量模式（按包/吨或按件重）。**P3-3b2a 起**：按包/吨行只扣聚合层；按件重行由 Web 按具体桶选件数，服务端按桶扣减 `stock_buckets` 并写桶层流水（聚合 delta=0），发货明细带桶明细；撤销/更正只回原桶键。
 
 ## 2. 入口
 
@@ -23,6 +23,7 @@ Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前
 | HTTP | `POST /api/v1/outbound/:id/scan-records`、`.../batch`、`DELETE .../:recordId` | 清点记录增/批量/撤销 |
 | HTTP | `GET /api/v1/outbound/:id/prefill` | 按扫码汇总预填实发 |
 | HTTP | `GET/POST /api/v1/outbound/:id/shipments` | 发货记录 / 本次发货确认 |
+| HTTP | `GET /api/v1/outbound/:id/bucket-options` | P3-3b2a 按桶实发候选：只读实桶（`is_shadow=0`、`pieces>0`），按单据仓库/货主与件重行商品/批次/等级过滤；每桶带稳定 `id`；包/吨行返回空数组；不写表不锁库存 |
 | HTTP | `POST /api/v1/outbound/:id/confirm` | 与 `POST /shipments` 同处理器（兼容旧入口） |
 | HTTP | `POST /api/v1/outbound/:id/complete`、`short-close` | 完成 / 短关 |
 | HTTP | `PATCH /api/v1/outbound/:id/plan` | 部分发货后修改计划行 |
@@ -91,7 +92,7 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 5. `validateActuals`：必须覆盖本单**每一行**、不可重复/串单；**全单全零拒绝**（`ACTUAL_EMPTY`）。
 6. `validateOverages`：某行实发超过待发时必须填溢发原因（422，返回具体行）。
 7. 写 `outbound_shipments`（`seq` 递增、车辆、`business_date` 默认上海日）+ `outbound_shipment_lines`。
-8. `postInventory`：按商品汇总**负数** delta 扣库存并写流水；P3-0a 起出库确认流水的 `effective_date` 取**本次发货批次** `business_date`（同单日期更正优先，无批次回退单据日期），撤销/更正取操作上海日。
+8. 库存写入（同事务）：按包/吨行 `postInventory` 按商品汇总**负数** delta 扣 `stock` 并写聚合流水；**件重行**先按行批次/等级校验所选桶，`stock_buckets ... FOR UPDATE` 复核件数后扣桶，写 `stock_journal.inventory_layer='bucket'` 桶行（完整桶键、`pieces_delta` 负数、聚合列全 0、`order_id`/`source_line_id`/归属日）；件重行不写 `stock`、不并入聚合包数。P3-0a 起出库确认流水的 `effective_date` 取**本次发货批次** `business_date`（同单日期更正优先，无批次回退单据日期），撤销/更正取操作上海日。
 9. `settleStatus`：待发为 0 → `confirmed`；否则 `partially_shipped`；同时 `COALESCE` 写入 `scan_closed_at`。
 10. 审计 + 幂等结果。
 
@@ -108,9 +109,9 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 
 ### 3.10 撤销 / 作废 / 更正 / 日期
 
-- 撤销：仅已入账；按原流水补偿（正数回补库存），不改原流水；写 `document_closures`。
+- 撤销：仅已入账；按原流水补偿（正数回补库存），不改原流水；写 `document_closures`。P3-3b2a 起按层校验/回补：聚合行只取 `inventory_layer='aggregate'`；件重行按完整桶键（NULL 安全）取原确认 + 前序更正桶流水，校验区间无其他动作、当前 `stock_buckets.pieces` = 最后一笔 after，写正数桶行回原桶键；混合单两层同时反向。
 - 作废：仅未入账；不改库存。
-- 数量更正：`document_corrections` + delta 入账，并重算有效实发（`settle-corrected-outbound`）。
+- 数量更正：`document_corrections` + delta 入账，并重算有效实发（`settle-corrected-outbound`）。P3-3b2a 起件重行按原桶键的绝对件数更正（可减可增、不换桶/不加新桶键）：行级证据写 `document_correction_lines`（件数/折吨汇总），桶级变化写 046 `document_correction_bucket_lines` + 桶流水（`correction_id` 归属、`order_id=NULL`）；桶件数不足 409、换桶 422，失败整笔回滚。含桶入库单撤销/更正仍 409 延期。
 - 业务日期：未入账/未发货前可直接改；已入账走后端日期更正（不产生数量差额）。
 
 ## 4. 数据流与表
@@ -123,7 +124,8 @@ Web（P2-4）：计划表单在「单据信息」后渲染主表动态字段、�
 | `scan_fact_context` | 事实上下文 | 作业行归属、目录规格、context hash |
 | `outbound_shipments` / `outbound_shipment_lines` | 分批发货 | `seq`、车辆、业务日、操作人、每行实发与溢发原因 |
 | `outbound_plan_exposures` | PDA 曝光 | 计划下发即记录，防止丢响应后误判 |
-| `stock` / `stock_journal` | 库存与流水 | 仅 `inventory/posting.ts` 写入；流水 P3-0a 起含业务日期 `effective_date` 与 `effective_date_source`（出库确认=批次业务日） |
+| `stock` / `stock_journal` | 库存与流水 | 聚合层仅 `inventory/posting.ts` 写入；P3-3b2a 桶层由 `inventory/outbound-bucket-posting.ts` 写 `stock_buckets` + bucket 行（聚合列全 0，`order_id`/`source_line_id`，更正行为 `order_id=NULL`）。流水 P3-0a 起含业务日期 `effective_date` 与 `effective_date_source`（出库确认=批次业务日） |
+| `document_correction_bucket_lines` | 046 桶层更正证据 | 完整桶键 + `pieces_before/after/delta` + `shipment_line_id`；与 `document_correction_lines` 行级证据按 `correction_id + outbound_line_id` 对应 |
 | `inventory_operations` | 操作台账 | `outbound.confirm`、`outbound.reverse`、`stock.correct` |
 | `document_corrections` / `document_closures` | 更正/撤销记录 | 引用原单，保留历史链 |
 | `idempotent_commands` | 幂等 | `outbound.create`、`outbound.edit`、`confirm`、`freeze` 等 |
@@ -157,10 +159,16 @@ scan_closed_at 独立于 status，只表示「结束扫码」
 7. 单号、客户、仓库、计划商品与数量在创建后不可改（部分发货后只能改计划行与表头有限字段）。
 8. 历史单（`source_id` 非空）只读：不能再次扣库存、不能作为扫码/清点对象。
 9. 批次/等级/计量模式（P3-3a）：批次可选，**等级依附批次（层级 = 商品/型号 → 批号 → 等级；无批号=无等级；有批号时等级可空=未分级）**；**不参与库存扣减、实发与待发计算**；有批次时必须属于单据货主 + 该行商品且启用；批号只由服务端回填快照。部分发货后编辑走 `PATCH /outbound/:id/plan`（只接受表头有限字段与计划包吨/合同/备注），Web 在 `partially_shipped` 时禁用批次/等级/计量控件并保留原值，避免提交 422。
+10. P3-3b2a：件重行确认必须带 `buckets`，`actualPackages=Σpieces`、`actualWeightGrams=Σpieces×grams`；桶键必须与行批次/等级一致，重复桶/跨行/影子桶/缺桶均拒绝；包/吨行传桶 → 422，件重行不传桶 → 422。桶行 `packages_delta/tonnes_delta` 恒 0，不能把件数并入聚合层。
+11. 撤销/更正只能回原桶键：不能换件重/批次/等级、不能新建桶；更正行级 `before/after` 是整条发货明细的件数/折吨，046 只记发生变化的桶（`delta≠0`）。
+12. 桶可用量候选只是建议，确认时的 `FOR UPDATE` 复核是唯一权威；候选过期返回 409 并保留输入。
+13. 更正提交全部行时，未变化的件重行返回零差额并过滤，整笔全无变化才 422；046 与桶流水按 `(correction_id,outbound_line_id)` 归属，多行同次更正不得串行。净额为零的撤销 `lines=[]` 仍可执行（只写关闭证据，不写库存流水）。
+14. 046 未就绪的旧库：聚合更正/详情/发货记录可用；桶更正 409 `BUCKET_LAYER_UNSUPPORTED`，不得 500。
 
 ## 7. 已知缺口 / 待确认
 
 - 打印（出库单/套打）未实现（B9）。
+- P3-3b2a 只做出库桶：入库件重单撤销/更正仍 409；桶级盘点/报表并入/切换/全层视图归 P3-3b2b/P3-2；Web 按桶实发 UI 归 t3。
 - `docs/FULLSTACK_AUDIT.md` 记录的 F11「Web 清点粘贴候选逐条串行校验」已在本分支改为批量校验（`POST /outbound/:id/scan-candidates/check`，每批 ≤100），分支 `codex/f11-paste-batch` 尚未合并；F11/F12 台账状态见 `docs/AUDIT_FINDINGS.md`。
 - 「部分发货后可修改计划行」的字段范围由 `shipmentPlanSchema`（严格对象）与 `updatePlanLines` 决定：不接受 P3-3a 的批次/等级/计量字段；需要改这些字段时只能在 `open` 状态走 `PATCH /outbound/:id`。
 - 扫码记录的 `payload_hash` 只覆盖 `{planId, fact}`；若上下文（作业行归属）变化，另由 `context_hash` 拦截。

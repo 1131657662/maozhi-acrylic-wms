@@ -13,7 +13,12 @@ import { guardAuthDown } from './auth-migration.ts';
 import { guardOwnerBaseDown, guardOutboundOwnerRequiredUp } from './owner-migration.ts';
 import { guardOwnerRolesDown, guardOwnerRolesUp } from './owner-role-migration.ts';
 import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './product-identity-migration.ts';
-import { guardBucketLayerDown, preflightBucketBase, preflightBucketSwitchUp } from './bucket-migration.ts';
+import {
+  guardBucketLayerDown,
+  preflightBucketBase,
+  preflightBucketCorrectionUp,
+  preflightBucketSwitchUp,
+} from './bucket-migration.ts';
 
 const migrations = [
   {
@@ -163,6 +168,7 @@ const migrations = [
   },
   { id: '044_bucket_base', guardedTables: ['stock_buckets'] },
   { id: '045_bucket_switch', guardedTables: ['stock_bucket_switch_runs'] },
+  { id: '046_bucket_correction', guardedTables: ['document_correction_bucket_lines'] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -223,6 +229,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '034_master_sku_identity') await preflightProductSkuIdentity(connection);
       if (migration.id === '044_bucket_base') await preflightBucketBase(connection);
       if (migration.id === '045_bucket_switch') await preflightBucketSwitchUp(connection);
+      if (migration.id === '046_bucket_correction') await preflightBucketCorrectionUp(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,

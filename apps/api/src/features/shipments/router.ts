@@ -8,6 +8,7 @@ export function shipmentRouter(db: Database, origins: string[]) {
     controller = shipmentController(db),
     web = requireChannel('web', origins);
   router.get('/outbound/:id/shipments', web, controller.list);
+  router.get('/outbound/:id/bucket-options', web, controller.bucketOptions);
   router.post('/outbound/:id/shipments', web, controller.create);
   router.post('/outbound/:id/confirm', web, controller.create);
   router.post('/outbound/:id/complete', web, controller.complete);

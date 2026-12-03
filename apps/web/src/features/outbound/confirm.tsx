@@ -6,6 +6,7 @@ import type { ShipmentList } from '@wms/contracts';
 import { Workbench } from '../scan-workbench/workbench';
 import { RequestError } from '../../components/RequestError';
 import { ActualLines } from './actual-lines';
+import type { ActualLineInfo } from './bucket-picker';
 import { useShipments } from './use-shipments';
 import { ShipmentEntry } from './shipment-entry';
 import { OrderHeader, type OutboundDocument } from './object-header';
@@ -56,6 +57,13 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
     const text = lineMeasureMeta(line);
     if (text) lineMeasures.set(line.id, text);
   }
+  // P3-3b2a：按件重行在确认区按具体桶选件数；计量模式/型号取计划行（不展示 UUID）。
+  const lineInfo = new Map<string, ActualLineInfo>();
+  for (const line of order.lines)
+    lineInfo.set(line.id, {
+      measureMode: line.measureMode ?? 'package_tonne',
+      productModel: line.productModel ?? null,
+    });
   return (
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
@@ -69,6 +77,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           <ShipmentEntry
             id={order.id}
             snapshot={entry}
+            lineInfo={lineInfo}
             stale={!!stale}
             awaitingResult={awaitingResult}
             trackResult={setAwaitingResult}

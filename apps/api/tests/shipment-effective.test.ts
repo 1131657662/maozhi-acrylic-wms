@@ -40,10 +40,12 @@ function correction(input: {
       {
         originalLineId: 'line',
         shipmentLineId: input.target ?? null,
+        measureMode: 'package_tonne',
         productCode: 'P1',
         before: quantity(input.before),
         after: quantity(input.after),
         delta: quantity(input.after - input.before),
+        buckets: [],
       },
     ],
   };

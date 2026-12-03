@@ -1,7 +1,8 @@
 import type { CorrectionSummary, CorrectionTarget } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
-import { ensure } from '../../shared/errors.ts';
+import { AppError, ensure } from '../../shared/errors.ts';
+import { correctionBucketLinesReady } from '../../db/schema-support.ts';
 
 function balanced(row: Row): boolean {
   return (
@@ -20,7 +21,9 @@ export async function assertOriginalEvidence(
   requested?: string[],
 ) {
   const sign = target.kind === 'inbound' ? 1 : -1;
-  const rows = await db.all('SELECT * FROM stock_journal WHERE operation_id=?', [original.operationId]);
+  const rows = await db.all("SELECT * FROM stock_journal WHERE operation_id=? AND inventory_layer='aggregate'", [
+    original.operationId,
+  ]);
   if (target.kind === 'inbound') {
     const selected = original.summary.lines.filter((line) => !requested || requested.includes(line.originalLineId));
     const valid = selected.every((line) => {
@@ -48,10 +51,12 @@ export async function assertOriginalEvidence(
     return;
   }
   const ref = 'order_id';
+  const aggregateLines = original.summary.lines.filter(
+    (line) => (line.measureMode ?? 'package_tonne') !== 'piece_weight',
+  );
   ensure(
-    rows.length ===
-      grouped(original.summary.lines.map((l) => ({ productCode: l.productCode, ...l.original }))).length &&
-      grouped(original.summary.lines.map((l) => ({ productCode: l.productCode, ...l.original }))).every(
+    rows.length === grouped(aggregateLines.map((l) => ({ productCode: l.productCode, ...l.original }))).length &&
+      grouped(aggregateLines.map((l) => ({ productCode: l.productCode, ...l.original }))).every(
         (line) =>
           rows.filter(
             (r) =>
@@ -68,6 +73,42 @@ export async function assertOriginalEvidence(
     'ORIGINAL_EVIDENCE_MISSING',
     '原确认流水与原单数量不一致，不能更正',
   );
+  // P3-3b2a：件重行只校验桶层原始流水（逐行件数/折吨），不要求聚合行。
+  const bucketLines = original.summary.lines.filter((line) => line.measureMode === 'piece_weight');
+  if (bucketLines.length) {
+    const bucketRows = await db.all("SELECT * FROM stock_journal WHERE operation_id=? AND inventory_layer='bucket'", [
+      original.operationId,
+    ]);
+    const valid = bucketLines.every((line) => {
+      const linked = bucketRows.filter((row) => row.source_line_id === line.originalLineId);
+      const pieces = linked.reduce((sum, row) => sum + Number(row.pieces_delta), 0);
+      const grams = linked.reduce((sum, row) => sum + Number(row.pieces_delta) * Number(row.piece_weight_grams), 0);
+      return (
+        linked.length > 0 &&
+        linked.every(
+          (row) =>
+            row.order_id === target.id &&
+            row.warehouse_code === original.warehouse &&
+            row.source_del_flag === 0 &&
+            row.correction_id == null &&
+            row.product_code === line.productCode &&
+            Number(row.pieces_after) - Number(row.pieces_before) === Number(row.pieces_delta),
+        ) &&
+        pieces === sign * line.original.packages &&
+        grams === sign * line.original.weightGrams
+      );
+    });
+    ensure(
+      valid &&
+        bucketRows.length ===
+          bucketLines.reduce(
+            (sum, line) => sum + bucketRows.filter((row) => row.source_line_id === line.originalLineId).length,
+            0,
+          ),
+      'ORIGINAL_EVIDENCE_MISSING',
+      '原确认桶层流水与原单件数不一致，不能更正',
+    );
+  }
 }
 export async function assertPriorCorrectionEvidence(
   db: Database,
@@ -80,7 +121,8 @@ export async function assertPriorCorrectionEvidence(
   if (!records.length) return;
   const rows = await db.all(
     `SELECT j.*,o.operation_type,o.target_id FROM stock_journal j
-    JOIN inventory_operations o ON o.id=j.operation_id WHERE j.operation_id IN (${records.map(() => '?').join(',')})`,
+    JOIN inventory_operations o ON o.id=j.operation_id WHERE j.operation_id IN (${records.map(() => '?').join(',')})
+      AND j.inventory_layer='aggregate'`,
     records.map((r) => r.operationId),
   );
   if (target.kind === 'inbound') {
@@ -119,15 +161,67 @@ export async function assertPriorCorrectionEvidence(
     );
     return;
   }
+  // P3-3b2a：桶层前序更正按 046 证据 + 桶流水复核（聚合行不参与）。
+  const bucketLines = records.flatMap((record) =>
+    record.lines.filter((line) => line.measureMode === 'piece_weight').map((line) => ({ record, line })),
+  );
+  if (bucketLines.length) {
+    // O2：046 未就绪的旧库若存在历史件重桶更正记录，后续更正必须明确 409，不能查不存在的表 500。
+    if (!(await correctionBucketLinesReady(db)))
+      throw new AppError(
+        'BUCKET_LAYER_UNSUPPORTED',
+        '历史件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+        409,
+      );
+    const evidenceRows = await db.all(
+      `SELECT * FROM document_correction_bucket_lines
+      WHERE correction_id IN (${records.map(() => '?').join(',')})`,
+      records.map((r) => r.id),
+    );
+    const bucketRows = await db.all(
+      `SELECT j.*,o.operation_type,o.target_id FROM stock_journal j
+      JOIN inventory_operations o ON o.id=j.operation_id
+      WHERE j.correction_id IN (${records.map(() => '?').join(',')}) AND j.inventory_layer='bucket'`,
+      records.map((r) => r.id),
+    );
+    const valid = bucketLines.every(({ record, line }) => {
+      const evidence = evidenceRows.filter(
+        (row) => row.correction_id === record.id && row.outbound_line_id === line.originalLineId,
+      );
+      if (evidence.length !== (line.buckets?.length ?? 0)) return false;
+      return evidence.every((row) => {
+        const journal = bucketRows.filter(
+          (item) =>
+            item.correction_id === record.id &&
+            item.source_line_id === line.originalLineId &&
+            (item.batch_id ?? null) === (row.batch_id ?? null) &&
+            (item.grade ?? null) === (row.grade ?? null) &&
+            Number(item.piece_weight_grams) === Number(row.piece_weight_grams),
+        );
+        return (
+          journal.length === 1 &&
+          journal[0]!.operation_type === 'stock.correct' &&
+          journal[0]!.target_id === record.id &&
+          journal[0]!.order_id == null &&
+          Number(journal[0]!.pieces_delta) === -Number(row.pieces_delta)
+        );
+      });
+    });
+    ensure(valid, 'CORRECTION_EVIDENCE_INVALID', '前序桶层更正证据缺失或与差额不一致，不能继续更正');
+  }
+  const aggregateRecords = records.map((record) => ({
+    ...record,
+    lines: record.lines.filter((line) => line.measureMode !== 'piece_weight'),
+  }));
   ensure(
     rows.length ===
-      records.reduce(
+      aggregateRecords.reduce(
         (sum, record) => sum + grouped(record.lines.map((l) => ({ productCode: l.productCode, ...l.delta }))).length,
         0,
       ) &&
-      records.every(
+      aggregateRecords.every(
         (record) =>
-          record.lines.length > 0 &&
+          (record.lines.length > 0 || bucketLines.some((item) => item.record.id === record.id)) &&
           grouped(record.lines.map((l) => ({ productCode: l.productCode, ...l.delta }))).every(
             (line) =>
               rows.filter(

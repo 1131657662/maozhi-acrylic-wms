@@ -5,6 +5,7 @@ import type { LifecycleDocument } from './document.ts';
 import { correctedReversalRows } from '../corrections/reversal.ts';
 import { inboundReversalProof } from './inbound-proof.ts';
 import { shipmentReversalRows } from './shipment-proof.ts';
+import { outboundBucketReversalProof } from './outbound-bucket-proof.ts';
 
 const incomplete = {
   code: 'ORIGINAL_EVIDENCE_MISSING',
@@ -36,7 +37,8 @@ async function inspectLine(db: Database, row: Row) {
   const params = [String(row.warehouse_code), String(row.product_code)];
   const later = await db.all(
     `SELECT id,operation_id,order_id,inbound_receipt_id FROM stock_journal
-    WHERE warehouse_code=? AND product_code=? AND source_del_flag=0 AND id>? ORDER BY id LIMIT 21`,
+    WHERE warehouse_code=? AND product_code=? AND inventory_layer='aggregate' AND source_del_flag=0 AND id>?
+    ORDER BY id LIMIT 21`,
     [...params, Number(row.id)],
   );
   const stock = await db.get(
@@ -77,35 +79,80 @@ async function inspectLine(db: Database, row: Row) {
       weightBeforeGrams: before.grams,
       packagesAfter: before.packages + packagesDelta,
       weightAfterGrams: before.grams + weightDeltaGrams,
+      layer: 'aggregate' as const,
+      productId: null,
+      batchId: null,
+      batchNo: null,
+      grade: null,
+      pieceWeightGrams: null,
+      piecesDelta: null,
+      piecesBefore: null,
+      piecesAfter: null,
     },
   };
 }
 export async function reversalProof(db: Database, doc: LifecycleDocument) {
+  if (doc.kind === 'outbound') {
+    const modes = await db.all(
+      'SELECT measure_mode AS measureMode FROM outbound_lines WHERE order_id=? AND source_del_flag=0',
+      [doc.id],
+    );
+    const hasBucket = modes.some((row) => row.measureMode === 'piece_weight');
+    const hasAggregate = modes.some((row) => row.measureMode !== 'piece_weight');
+    if (hasBucket) {
+      const bucket = await outboundBucketReversalProof(db, doc);
+      const aggregate = hasAggregate ? await outboundAggregateProof(db, doc) : null;
+      if (!aggregate) return bucket ?? { originalOperationId: null, lines: [], blockers: [incomplete] };
+      if (!bucket) return aggregate;
+      return {
+        originalOperationId: aggregate.originalOperationId ?? bucket.originalOperationId,
+        lines: [...aggregate.lines, ...bucket.lines],
+        blockers: [...aggregate.blockers, ...bucket.blockers],
+      };
+    }
+    const aggregate = await outboundAggregateProof(db, doc);
+    if (aggregate) return aggregate;
+  }
+  return legacyReversalProof(db, doc);
+}
+
+async function outboundAggregateProof(
+  db: Database,
+  doc: LifecycleDocument,
+): Promise<Pick<LifecyclePreview, 'originalOperationId' | 'lines' | 'blockers'> | null> {
   const operations = await db.all('SELECT id FROM inventory_operations WHERE operation_type=? AND target_id=?', [
     `${doc.kind}.confirm`,
     doc.id,
   ]);
-  if (doc.kind === 'outbound') {
-    const shipment = await shipmentReversalRows(db, doc, operations);
-    if (shipment === null) return { originalOperationId: null, lines: [], blockers: [incomplete] };
-    if (shipment) {
-      const effectiveDoc = {
-        ...doc,
-        lines: doc.lines.map((line) => {
-          const corrections =
-            doc.fingerprint.corrections?.lines.filter((l) => l.productCode === line.productCode) ?? [];
-          return {
-            ...line,
-            packages: line.packages - corrections.reduce((n, l) => n + l.delta.packages, 0),
-            grams: line.grams - corrections.reduce((n, l) => n + l.delta.weightGrams, 0),
-          };
-        }),
-      };
-      if (!matches(effectiveDoc, shipment.rows))
-        return { originalOperationId: shipment.originalOperationId, lines: [], blockers: [incomplete] };
-      return inspectRows(db, doc, { ...shipment, includesCorrections: true });
-    }
+  const shipment = await shipmentReversalRows(db, doc, operations);
+  if (shipment === null) return { originalOperationId: null, lines: [], blockers: [incomplete] };
+  if (shipment) {
+    const effectiveDoc = {
+      ...doc,
+      lines: doc.lines.map((line) => {
+        const corrections = doc.fingerprint.corrections?.lines.filter((l) => l.productCode === line.productCode) ?? [];
+        return {
+          ...line,
+          packages: line.packages - corrections.reduce((n, l) => n + l.delta.packages, 0),
+          grams: line.grams - corrections.reduce((n, l) => n + l.delta.weightGrams, 0),
+        };
+      }),
+    };
+    if (!matches(effectiveDoc, shipment.rows))
+      return { originalOperationId: shipment.originalOperationId, lines: [], blockers: [incomplete] };
+    return inspectRows(db, doc, { ...shipment, includesCorrections: true });
   }
+  return null;
+}
+
+async function legacyReversalProof(
+  db: Database,
+  doc: LifecycleDocument,
+): Promise<Pick<LifecyclePreview, 'originalOperationId' | 'lines' | 'blockers'>> {
+  const operations = await db.all('SELECT id FROM inventory_operations WHERE operation_type=? AND target_id=?', [
+    `${doc.kind}.confirm`,
+    doc.id,
+  ]);
   const originalOperationId = operations.length === 1 ? String(operations[0]!.id) : null;
   const lines: LifecyclePreview['lines'] = [];
   if (!originalOperationId || (doc.kind === 'inbound' && doc.confirmationId !== originalOperationId))

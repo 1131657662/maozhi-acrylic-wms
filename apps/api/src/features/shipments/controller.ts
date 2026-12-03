@@ -8,6 +8,7 @@ import { completeShipment } from './complete.ts';
 import { shortCloseShipment } from './short-close.ts';
 import { editShipmentPlan } from './plan.ts';
 import { shipmentList } from './read.ts';
+import { outboundBucketOptions } from './bucket-options.ts';
 
 function command(req: Request, res: Response) {
   return {
@@ -22,6 +23,10 @@ export function shipmentController(db: Database) {
     list: async (req: Request, res: Response) => {
       z.strictObject({}).parse(req.query);
       ok(res, await shipmentList(db, idSchema.parse(req.params.id)));
+    },
+    bucketOptions: async (req: Request, res: Response) => {
+      z.strictObject({}).parse(req.query);
+      ok(res, await outboundBucketOptions(db, idSchema.parse(req.params.id)));
     },
     create: async (req: Request, res: Response) => ok(res, await confirmShipment(db, command(req, res))),
     complete: async (req: Request, res: Response) => ok(res, await completeShipment(db, command(req, res))),

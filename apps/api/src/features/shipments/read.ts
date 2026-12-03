@@ -6,6 +6,7 @@ import { remainingTotal } from './policy.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { shipmentDisplay } from './display.ts';
+import { correctionBucketLinesReady, stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export async function shipmentList(db: Database, id: string) {
   return db.readSnapshot(async (tx) => {
@@ -16,11 +17,99 @@ export async function shipmentList(db: Database, id: string) {
     );
     const headers = await tx.all('SELECT * FROM outbound_shipments WHERE order_id=? ORDER BY seq', [id]);
     const lines = await tx.all(
-      `SELECT sl.*,l.product_code,l.product_name FROM outbound_shipment_lines sl
+      `SELECT sl.*,l.product_code,l.product_name,l.measure_mode FROM outbound_shipment_lines sl
       JOIN outbound_shipments sh ON sh.id=sl.shipment_id JOIN outbound_lines l ON l.id=sl.order_line_id
       WHERE sh.order_id=? ORDER BY sl.id`,
       [id],
     );
+    const layersReady = await stockJournalLayersReady(tx);
+    const bucketRows = layersReady
+      ? await tx.all(
+          `SELECT j.operation_id,j.source_line_id,j.correction_id,j.batch_id,j.grade,j.piece_weight_grams,
+            j.pieces_delta,pb.batch_no
+          FROM stock_journal j LEFT JOIN product_batches pb ON pb.id=j.batch_id
+          WHERE (j.order_id=? OR j.correction_id IN (${order.corrections?.records?.length ? order.corrections.records.map(() => '?').join(',') : 'NULL'}))
+            AND j.inventory_layer='bucket' AND j.source_del_flag=0 ORDER BY j.id`,
+          [id, ...(order.corrections?.records ?? []).map((record) => record.id)],
+        )
+      : [];
+    const correctionIds = (order.corrections?.records ?? []).map((record) => record.id);
+    const correctionShipment =
+      layersReady && (await correctionBucketLinesReady(tx))
+        ? new Map(
+            (
+              await tx.all(
+                `SELECT b.correction_id,b.outbound_line_id,b.shipment_line_id FROM document_correction_bucket_lines b
+                JOIN document_corrections c ON c.id=b.correction_id WHERE c.outbound_order_id=?`,
+                [id],
+              )
+            ).map((row) => [
+              `${String(row.correction_id)}\u0000${String(row.outbound_line_id)}`,
+              String(row.shipment_line_id),
+            ]),
+          )
+        : new Map<string, string>();
+    const bucketDetails = (line: (typeof lines)[number]) => {
+      const rows = bucketRows.filter(
+        (row) =>
+          row.source_line_id === line.order_line_id &&
+          (row.operation_id === headers.find((header) => header.id === line.shipment_id)?.operation_id ||
+            (row.correction_id != null &&
+              correctionIds.includes(String(row.correction_id)) &&
+              correctionShipment.get(`${String(row.correction_id)}\u0000${String(row.source_line_id)}`) ===
+                String(line.id))),
+      );
+      const keys = new Map<
+        string,
+        {
+          batchId: string | null;
+          batchNo: string | null;
+          grade: string | null;
+          pieceWeightGrams: number;
+          pieces: number;
+          effectivePieces: number;
+        }
+      >();
+      for (const row of rows) {
+        const key = `${row.batch_id ?? ''}\u0000${row.grade ?? ''}\u0000${row.piece_weight_grams}`;
+        const item = keys.get(key) ?? {
+          batchId: row.batch_id == null ? null : String(row.batch_id),
+          batchNo: row.batch_no == null ? null : String(row.batch_no),
+          grade: row.grade == null ? null : String(row.grade),
+          pieceWeightGrams: Number(row.piece_weight_grams),
+          pieces: 0,
+          effectivePieces: 0,
+        };
+        const delta = -Number(row.pieces_delta);
+        if (row.correction_id == null) item.pieces += delta;
+        item.effectivePieces += delta;
+        keys.set(key, item);
+      }
+      const buckets = [...keys.values()]
+        .filter((item) => item.pieces > 0 || item.effectivePieces > 0)
+        .sort((a, b) => a.pieceWeightGrams - b.pieceWeightGrams)
+        .map((item) => ({
+          batchId: item.batchId,
+          batchNo: item.batchNo,
+          grade: item.grade,
+          pieceWeightGrams: item.pieceWeightGrams,
+          pieces: item.pieces,
+          weightGrams: item.pieces * item.pieceWeightGrams,
+          effectivePieces: item.effectivePieces,
+          effectiveWeightGrams: item.effectivePieces * item.pieceWeightGrams,
+        }));
+      return {
+        buckets,
+        effective: {
+          packages: buckets.reduce((sum, item) => sum + item.effectivePieces, 0),
+          weightGrams: buckets.reduce((sum, item) => sum + item.effectiveWeightGrams, 0),
+        },
+        original: {
+          packages: buckets.reduce((sum, item) => sum + item.pieces, 0),
+          weightGrams: buckets.reduce((sum, item) => sum + item.weightGrams, 0),
+        },
+      };
+    };
     const closed = await tx.get(
       'SELECT short_closed_at,short_close_reason,short_closed_packages,short_closed_grams FROM outbound_orders WHERE id=?',
       [id],
@@ -58,19 +147,27 @@ export async function shipmentList(db: Database, id: string) {
           .reduce((sum, line) => sum + quantities.get(String(line.id))!.effective.weightGrams, 0),
         lines: lines
           .filter((line) => line.shipment_id === row.id)
-          .map((line) => ({
-            lineId: line.order_line_id,
-            shipmentLineId: String(line.id),
-            productCode: line.product_code,
-            productName: line.product_name,
-            packages: Number(line.packages),
-            weightGrams: Number(line.weight_grams),
-            effectivePackages: quantities.get(String(line.id))!.effective.packages,
-            effectiveWeightGrams: quantities.get(String(line.id))!.effective.weightGrams,
-            correctionPackages: quantities.get(String(line.id))!.delta.packages,
-            correctionWeightGrams: quantities.get(String(line.id))!.delta.weightGrams,
-            overageReason: line.overage_reason,
-          })),
+          .map((line) => {
+            const bucket = line.measure_mode === 'piece_weight' ? bucketDetails(line) : null;
+            const effective = bucket?.effective ?? quantities.get(String(line.id))!.effective;
+            const original = bucket?.original ?? quantities.get(String(line.id))!.original;
+            return {
+              lineId: line.order_line_id,
+              shipmentLineId: String(line.id),
+              productCode: line.product_code,
+              productName: line.product_name,
+              measureMode: line.measure_mode === 'piece_weight' ? 'piece_weight' : 'package_tonne',
+              packages: Number(line.packages),
+              weightGrams: Number(line.weight_grams),
+              effectivePackages: effective.packages,
+              effectiveWeightGrams: effective.weightGrams,
+              effectivePieces: line.measure_mode === 'piece_weight' ? effective.packages : 0,
+              correctionPackages: effective.packages - original.packages,
+              correctionWeightGrams: effective.weightGrams - original.weightGrams,
+              overageReason: line.overage_reason,
+              buckets: bucket?.buckets ?? [],
+            };
+          }),
       })),
       remainingPackages: remaining.packages,
       remainingWeightGrams: remaining.weightGrams,

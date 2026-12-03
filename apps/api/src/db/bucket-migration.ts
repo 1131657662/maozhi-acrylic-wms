@@ -87,3 +87,11 @@ export async function guardBucketLayerDown(db: Database): Promise<void> {
   if (await db.get('SELECT 1 AS hit FROM stock_buckets LIMIT 1'))
     throw new Error('拒绝回退：已存在件重桶数据，回退会丢失库存证据');
 }
+
+// 046 up 前拒绝半迁移状态（新表/父唯一键已存在），避免重复建表留下部分结构。
+export async function preflightBucketCorrectionUp(db: Database): Promise<void> {
+  if (await db.get("SHOW TABLES LIKE 'document_correction_bucket_lines'"))
+    throw new Error('拒绝迁移 046：document_correction_bucket_lines 已存在，请检查迁移状态');
+  if (await db.get("SHOW INDEX FROM outbound_shipment_lines WHERE Key_name='shipment_line_identity'"))
+    throw new Error('拒绝迁移 046：outbound_shipment_lines.shipment_line_identity 已存在，请检查迁移状态');
+}

@@ -1,5 +1,6 @@
 import {
   detailSchema,
+  outboundBucketOptionsSchema,
   shipmentInputSchema,
   shipmentListSchema,
   completeShipmentSchema,
@@ -9,6 +10,13 @@ import {
 import type { Operation } from '../../openapi.ts';
 
 export const shipmentOperations: Operation[] = [
+  {
+    method: 'get',
+    path: '/outbound/{id}/bucket-options',
+    summary: '按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存',
+    response: outboundBucketOptionsSchema,
+    channel: 'web',
+  },
   {
     method: 'get',
     path: '/outbound/{id}/shipments',

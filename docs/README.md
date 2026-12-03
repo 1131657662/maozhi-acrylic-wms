@@ -115,6 +115,8 @@
 | `MULTI_USER_ACCEPTANCE.md` | 基础多用户 041 验收：041 迁移与回填、账号管理 API/登录角色、路由级角色守卫（34 条 admin-only 反向 + operator 正向）、Web 账号页签与入口隐藏、审计与登录失效；t4 评审 pass、L3 证据与本机边界；**已按授权合并 master：merge `e8061a8`，代码 HEAD `d7c6b3b`，origin/master 同步；合并后收尾 `codex/multi-user-closeout`（仅 docs/.dsh）** |
 | `P3_3A_SPEC.md` | P3-3a（042）单据行批次/等级/计量模式/具体件重短规格：字段与 NULL 语义、批次归属/等级/件重校验、B 收口（不加复合外键）与 A 归 P3-3b 前置 |
 | `P3_3A_ACCEPTANCE.md` | P3-3a（042）验收：B 收口四类异常（入库/出库分别计数 0 + 逐行清单）、编辑零写入与同事务、Web 行编辑/详情与截图证据、L3 主/目录分别记录；**已合并 master（merge `3ace2b1`；docs merge `679b014`）** |
+| `P3_3B2A_SPEC.md` | P3-3b2a 出库扣桶短规格：按件重行选具体桶实发、按桶扣减/桶层流水、发货记录/差异、出库撤销/更正回原桶键、按桶可用量；**046** `document_correction_bucket_lines` 桶更正证据；入库桶撤销/更正保持 409 延期；不盘点/报表/切换 |
+| `P3_3B2A_ACCEPTANCE.md` | P3-3b2a 出库扣桶验收：t1–t7 交付/复审链、F1–F6 修复与 O1/O2 收口、046 迁移与预览指纹、L3 R1（`45ac577` 测试/共享状态失败）与 R2（`ac1a242` 单测 866/866、E2E 主 413/413 + 目录 20/20）证据；**未合并 master** |
 | `P4_1_ACCEPTANCE.md` | P4-1 出库作业清单 + 三端共用 API（043）验收：作业会话/项/事件、7 条共用 API、撤回/换包/整单保存、重传不复活、零库存/流水、Web 详情区块与 E2E；t3 评审 pass、t4 修 F1–F3、F4 转 P4-2；L3 主/目录分别记录；**已按用户批准合并 master（merge `ee6480f`；代码 HEAD `d8336b1`；origin/master 同步）；预览 043 已应用、库存指纹未变** |
 | `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
 | `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |

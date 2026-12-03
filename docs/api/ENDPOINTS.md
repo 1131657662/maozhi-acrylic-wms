@@ -40,6 +40,7 @@
 | GET | /api/v1/accounting-periods/{period} | web | 单月状态、待确认入库/出库单号与全部关账快照版本摘要 |
 | POST | /api/v1/accounting-periods/{period}/close | web | 关账：校验合法月份与待确认入/出库；有 pending 返回 422 单号/数量，成功生成按仓/货主/商品包吨快照与审计 |
 | POST | /api/v1/accounting-periods/{period}/reopen | web | 重开：原因必填且二次确认；保留历史快照与版本（重述证据），写 open 与审计 |
+| GET | /api/v1/outbound/{id}/bucket-options | web | 按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
 | POST | /api/v1/outbound/{id}/complete | web | 所有明细待发为零时完成发货 |

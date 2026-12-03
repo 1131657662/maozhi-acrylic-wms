@@ -1,7 +1,41 @@
-import { Button, Descriptions, Table, Tooltip } from 'antd';
+import { Button, Descriptions, Table, Tooltip, Typography } from 'antd';
 import type { ShipmentList } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
+import { gramsToKilograms } from '../document-lines/measure-format';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
+
+type ShipmentLine = ShipmentList['items'][number]['lines'][number];
+
+function BucketDetail({ line }: { line: ShipmentLine }) {
+  return (
+    <Table
+      size="small"
+      rowKey="pieceWeightGrams"
+      dataSource={line.buckets}
+      pagination={false}
+      data-testid="shipment-bucket-table"
+      columns={[
+        { title: text.bucketBatch, render: (_, bucket) => bucket.batchNo || text.empty },
+        { title: text.bucketGrade, render: (_, bucket) => bucket.grade || text.empty },
+        {
+          title: text.bucketPieceWeight,
+          align: 'right',
+          render: (_, bucket) => `${gramsToKilograms(bucket.pieceWeightGrams)} ${text.kilogramUnit}`,
+        },
+        {
+          title: text.packages,
+          align: 'right',
+          render: (_, bucket) => text.bucketRecord(bucket.pieces, bucket.weightGrams),
+        },
+        {
+          title: text.effective,
+          align: 'right',
+          render: (_, bucket) => text.bucketRecord(bucket.effectivePieces, bucket.effectiveWeightGrams),
+        },
+      ]}
+    />
+  );
+}
 
 export function ShipmentRecords({ data }: { data: ShipmentList }) {
   return (
@@ -41,8 +75,34 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
                 rowKey="shipmentLineId"
                 dataSource={batch.lines}
                 pagination={false}
+                expandable={{
+                  expandedRowKeys: batch.lines
+                    .filter((line) => line.buckets.length > 0)
+                    .map((line) => line.shipmentLineId),
+                  showExpandColumn: false,
+                  expandedRowRender: (line) => <BucketDetail line={line} />,
+                }}
                 columns={[
-                  { title: text.product, dataIndex: 'productName' },
+                  {
+                    title: text.product,
+                    render: (_, line) => (
+                      <div>
+                        <div>{line.productName}</div>
+                        {line.buckets.length > 0 && (
+                          <Typography.Text type="secondary">
+                            {text.bucketBreakdown(
+                              line.buckets
+                                .map(
+                                  (bucket) =>
+                                    `${gramsToKilograms(bucket.pieceWeightGrams)} ${text.kilogramUnit} × ${bucket.pieces} ${text.pieceUnit}`,
+                                )
+                                .join('、'),
+                            )}
+                          </Typography.Text>
+                        )}
+                      </div>
+                    ),
+                  },
                   {
                     title: text.original,
                     align: 'right',

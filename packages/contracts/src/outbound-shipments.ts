@@ -4,6 +4,7 @@ import { businessDateFields } from './business-date.ts';
 import { plateSchema } from './vehicles.ts';
 import { outboundBillTypeSchema } from './document-types.ts';
 import { shipmentLineIdSchema } from './corrections.ts';
+import { lineMeasureModeSchema } from './line-measure.ts';
 
 export const shipmentInputSchema = confirmOutboundSchema.extend({
   vehicleNo: plateSchema.optional(),
@@ -46,13 +47,31 @@ export const shipmentSchema = z.object({
       shipmentLineId: shipmentLineIdSchema,
       productCode: z.string(),
       productName: z.string(),
+      measureMode: lineMeasureModeSchema.default('package_tonne'),
       packages: z.number().int(),
       weightGrams: z.number().int(),
       effectivePackages: z.number().int(),
       effectiveWeightGrams: z.number().int(),
+      /** 件重行的有效件数（1 件 = 1 包）；聚合行为 0，便于按层读取发货记录。 */
+      effectivePieces: z.number().int().nonnegative().default(0),
       correctionPackages: z.number().int(),
       correctionWeightGrams: z.number().int(),
       overageReason: z.string().nullable(),
+      // P3-3b2a：桶明细由同事务桶流水派生，聚合行为空数组。
+      buckets: z
+        .array(
+          z.strictObject({
+            batchId: z.string().nullable(),
+            batchNo: z.string().nullable(),
+            grade: z.string().nullable(),
+            pieceWeightGrams: z.number().int().positive(),
+            pieces: z.number().int().nonnegative(),
+            weightGrams: z.number().int().nonnegative(),
+            effectivePieces: z.number().int().nonnegative(),
+            effectiveWeightGrams: z.number().int().nonnegative(),
+          }),
+        )
+        .default([]),
     }),
   ),
 });
