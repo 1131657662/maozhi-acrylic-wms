@@ -1,21 +1,20 @@
 # P3-3b2a 出库扣桶 验收记录
 
 > 批次：P3-3b2a（P3-3b2 前半段）。功能分支 `codex/p3-3b2a-outbound-bucket`（起点 `master@ba4e510`）。
-> **代码/L3 最终 SHA：`ac1a242`**（`45ac577` 收口补 O1/O2 + `ac1a242` 测试隔离修正；L3 只在该 SHA 跑一次）；本记录与 `.dsh`/计划/台账为**收口 docs 提交**，不改变代码。
-> **未合并 master**：本批按合同不合并；合并需用户明确批准。
-> 规格：[P3_3B2A_SPEC.md](P3_3B2A_SPEC.md)（§1–§12）；台账：`DECISION_LOG`「P3-3b2a」P3B2A-1…9；计划：`IMPLEMENTATION_PLAN` P3-3b2a/P3-3b2b；上一批：[P3_3B1_ACCEPTANCE.md](P3_3B1_ACCEPTANCE.md)。
+> **已按用户批准以 `--no-ff` 合并 master：merge `b167f12`（parents `ba4e510` + `19a4ad7`），origin/master 同步 `b167f12`**；代码/L3 最终 **`ac1a242`**（`45ac577` 收口补 O1/O2 + `ac1a242` 测试隔离修正），L3 只在该 SHA 跑一次；t5 收口 docs 为 `19a4ad7`（已随合并进入 master）。合并后收尾在 `codex/p3-3b2a-closeout`（**仅 docs/.dsh，不再合并**）。
+> 规格：[P3_3B2A_SPEC.md](P3_3B2A_SPEC.md)（§1–§12）；台账：`DECISION_LOG`「P3-3b2a」P3B2A-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2a/P3-3b2b；上一批：[P3_3B1_ACCEPTANCE.md](P3_3B1_ACCEPTANCE.md)。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **P3-3b2a 完成（未合并 master）**：t1 规格/046 → t2 API → t3 Web → t4 needs_revision → t6 修 F1–F6 → **t7 复审 pass** → t5 收口补 O1/O2 + L3。 |
+| 交付状态 | **P3-3b2a 完成并已合并 master（merge `b167f12`，origin 同步）**：t1 规格/046 → t2 API → t3 Web → t4 needs_revision → t6 修 F1–F6 → **t7 复审 pass** → t5 收口补 O1/O2 + L3 → 用户批准合并。 |
 | 迁移 | **046 `046_bucket_correction` 已注册**；预览克隆 `maozhi_preview_ee33f6c8441a55c0` 已应用（`schema_migrations` 046 applied；046 表 0 行）。 |
 | 库存行为 | 预览指纹未变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` **846 行**、`stock_buckets` **0**、switch runs **0**；未向 `maozhi_dev_sample` 写入。 |
 | L3（最终 SHA `ac1a242`） | 完整单测 **866/866 pass**（37m52.9s）；完整 E2E **主套件 413/413 + 目录套件 20/20**（49.4m + 5.4m），exit 0、flaky 0；见 §5。 |
 | L3 首轮（`45ac577`） | 单测 **866/866**；主套件 **412 passed + 1 failed**（`stock-buckets` 空态受新增桶 E2E 数据污染，测试/共享状态），目录 20/20；已冻结证据并按纪律在新 SHA 重跑，见 §5.2。 |
 | 复审 | t7 **verdict=pass**；O1/O2 在 t5 收口修复（OpenAPI 登记、046 旧库证据守卫）。 |
-| 合并状态 | **未合并 master**；本批结束于功能分支，合并/推送需用户明确批准。 |
+| 合并状态 | **已按用户批准以 `--no-ff` 合并 master：merge `b167f12`（parents `ba4e510` + `19a4ad7`），origin/master 同步；合并后收尾 `codex/p3-3b2a-closeout` 仅 docs/.dsh，不再合并** |
 | 下一批 | P3-3b2b（桶级盘点/差异回写、报表/工作台并入实桶、切换工具、`StockBalance`/全部层视图）；P2-6 顺延 **047**。 |
 
 ## 2. 范围与交付物
@@ -53,6 +52,7 @@
 | t6 | 完成 | `97f5d68` | F1–F6 修复 + `effectivePieces`；14/14 API、8/8 独立脚本、E2E 4/4 |
 | t7 | **verdict=pass** | — | F1–F6 独立复现通过；定向 API 72/72、E2E 13/13；提 O1/O2 非阻断观察 |
 | t5 收口 | 本记录 | `45ac577`（O1/O2）+ `ac1a242`（测试隔离）+ docs | O1 OpenAPI 登记、O2 046 旧库证据 409；L3 R1/R2、预览核对、验收/计划/台账/.dsh；**不合并 master** |
+| t8 合并后收尾 | 本记录 | `b167f12` + closeout docs | 用户批准后 merge `b167f12`；origin/master 同步；合并后只改 docs/.dsh，记录 L3/046 预览/指纹/FL-14/15/P2-6/P3-3b2b 边界 |
 
 ## 5. L3 验证（最终轮，SHA `ac1a242`）
 
@@ -92,6 +92,7 @@
 | 报表/工作台并入实桶、删除「仅聚合层」提示 | **P3-3b2b**；当前保持可见提示，不宣称为总库存 |
 | 切换工具、`StockBalance`、全部层视图 | **P3-3b2b/P3-2** |
 | FL-14 | **OPEN**（L1 `master-b6a:10`；隔离 repeat5 5/5 未复现，按纪律不关闭） |
+| FL-15 | **已关闭（2026-12-03，测试修复 `ac1a242` + 新 SHA L3 R2 通过）**：`stock-buckets:52` 空态受新增桶 E2E 数据污染，属测试/共享状态；查询前限定本用例商品/仓库，不删除/放宽断言 |
 | 046 未就绪旧库的历史件重更正 | 桶证据路径已 fail closed 409（O2）；聚合路径可用；不声称旧库桶更正可用 |
 
 ## 8. 证据索引
@@ -101,3 +102,15 @@
 - E2E：`tests/e2e/outbound-bucket-ui.spec.ts`（4 例）、`tests/e2e/stock-buckets.spec.ts`（隔离修正）；截图 `.local/evidence/p3-3b2a-bucket-*.png`（1440/1280，不进 Git）。
 - L3：`.local/evidence/p3-3b2a-l3-r1/`（失败轮）、`.local/evidence/p3-3b2a-l3-r2/`（最终轮）。
 - 预览：`.local/mysql/fixed-preview.json` 指向的本地克隆；046 应用与指纹见 §6。
+
+## 9. 合并后收尾（2026-12-03）
+
+| 项 | 结果 |
+|---|---|
+| 合并 | 用户批准后以 **`--no-ff`** 合并 master：**merge `b167f12`**（parents `ba4e510` + `19a4ad7`），**origin/master 同步 `b167f12`** |
+| 代码/L3 | 代码/L3 最终仍是 **`ac1a242`**；L3 数字不变：单测 **866/866**、E2E **主 413/413 + 目录 20/20**（exit 0/flaky 0） |
+| 合并后分支 | `codex/p3-3b2a-closeout`（自 `b167f12`，**仅 docs/.dsh**，不改代码、不再合并） |
+| 046/预览 | 046 已应用预览克隆；指纹 `stock` 127/4637/1393.1562、`stock_journal` 846、`stock_buckets` 0、switch runs 0 不变；046 表 0 行；未写 `maozhi_dev_sample` |
+| FL | **FL-14 保持 OPEN**（L1 时序，隔离 5/5 未复现不关闭）；**FL-15 已关闭**（测试修复 `ac1a242` + R2 L3） |
+| 迁移号/下一批 | **P2-6 顺延 047**；P3-3b2b 边界保留（桶级盘点/差异回写、报表/工作台并入实桶并删除「仅聚合层」提示、切换工具、`StockBalance`/全部层视图、库存调整桶层适配） |
+| 未做 | 入库件重单撤销/更正仍 409 延期；本收尾不写代码、不合并 master |

@@ -1,6 +1,6 @@
 # 功能：出库
 
-> 代码事实摘要。最后核对：2026-12-03（**P3-3b2a 出库扣桶完成、未合并 master**：分支 `codex/p3-3b2a-outbound-bucket`（起点 `master@ba4e510`），代码/L3 `ac1a242`；按件重行选具体桶实发/扣减/桶流水/发货桶明细/可用量/撤销与更正回原桶键 + 046 桶更正证据；t4 F1–F6、O1/O2 已修，t7 pass，L3 单测 866/866、E2E 主 413/413 + 目录 20/20；验收 `docs/P3_3B2A_ACCEPTANCE.md`。此前 P4-1 作业清单已合并 master `ee6480f`（043，详见 [work-list.md](work-list.md)）；P3-3a 已合并 master `3ace2b1`，等级依附批次）。
+> 代码事实摘要。最后核对：2026-12-03（**P3-3b2a 出库扣桶完成并已按用户批准合并 master（merge `b167f12`，origin 同步；代码/L3 `ac1a242`；合并后收尾 `codex/p3-3b2a-closeout` 仅 docs/.dsh）**：分支 `codex/p3-3b2a-outbound-bucket`（起点 `master@ba4e510`），代码/L3 `ac1a242`；按件重行选具体桶实发/扣减/桶流水/发货桶明细/可用量/撤销与更正回原桶键 + 046 桶更正证据；t4 F1–F6、O1/O2 已修，t7 pass，L3 单测 866/866、E2E 主 413/413 + 目录 20/20；验收 `docs/P3_3B2A_ACCEPTANCE.md`。此前 P4-1 作业清单已合并 master `ee6480f`（043，详见 [work-list.md](work-list.md)）；P3-3a 已合并 master `3ace2b1`，等级依附批次）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/OUTBOUND_FACT_SPEC.md`、`docs/B5C_SPEC.md`、`docs/P3_3A_SPEC.md`、`docs/PDA_SCAN_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`（端侧目标口径，2026-12-01 生效）。
 
 ## 1. 职责
