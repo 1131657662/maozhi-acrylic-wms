@@ -28,4 +28,5 @@ export const outboundBucketOptionsSchema = z.strictObject({
   lines: z.array(outboundBucketOptionsLineSchema),
 });
 export type OutboundBucketOption = z.infer<typeof outboundBucketOptionSchema>;
+export type OutboundBucketOptionsLine = z.infer<typeof outboundBucketOptionsLineSchema>;
 export type OutboundBucketOptions = z.infer<typeof outboundBucketOptionsSchema>;

@@ -1,5 +1,5 @@
 import { ApiError } from '../../api/client';
-import { Form, Modal } from 'antd';
+import { Alert, Button, Form, Modal } from 'antd';
 import type { ActualQuantity, ShipmentList } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
@@ -17,17 +17,33 @@ interface Props {
   awaitingResult: boolean;
   stale: boolean;
   trackResult: (pending: boolean) => void;
+  /** P3-3b2a：本单是否含按件重行（含则 409 提示可用量/单据已变化）。 */
+  hasBuckets: boolean;
+  refreshBuckets: () => void;
   close: () => void;
 }
 interface Reasons {
   vehicleNo: string;
 }
 
-export function ShipmentDialog({ open, id, data, lines, saved, close, awaitingResult, stale, trackResult }: Props) {
+export function ShipmentDialog({
+  open,
+  id,
+  data,
+  lines,
+  saved,
+  close,
+  awaitingResult,
+  stale,
+  trackResult,
+  hasBuckets,
+  refreshBuckets,
+}: Props) {
   const [form] = Form.useForm<Reasons>();
   const lock = useSubmitLock();
   const { mutateAsync: confirm, error: confirmError, reset } = useConfirm(saved);
   useFormErrors(confirmError, form);
+  const bucketConflict = hasBuckets && confirmError instanceof ApiError && confirmError.status === 409;
   async function submit() {
     try {
       await lock.run(async () => {
@@ -75,7 +91,20 @@ export function ShipmentDialog({ open, id, data, lines, saved, close, awaitingRe
         onValuesChange={reset}
       >
         <ActualConfirmContent data={data} lines={lines} />
-        {confirmError && <RequestError error={confirmError} />}
+        {bucketConflict ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={text.bucketConflict}
+            action={
+              <Button onClick={refreshBuckets} disabled={lock.busy}>
+                {text.bucketRefresh}
+              </Button>
+            }
+          />
+        ) : (
+          confirmError && <RequestError error={confirmError} />
+        )}
       </Form>
     </Modal>
   );

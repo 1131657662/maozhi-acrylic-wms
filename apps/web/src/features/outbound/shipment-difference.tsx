@@ -1,22 +1,32 @@
 import { Form, Input, Typography, type FormInstance } from 'antd';
 import type { ReactNode } from 'react';
-import { tonnes, type ShipmentQuantity } from '@wms/contracts';
-import type { ActualForm } from './actual-lines';
+import { tonnes, type OutboundBucketOptionsLine, type ShipmentQuantity } from '@wms/contracts';
+import type { ActualForm } from './actual-form';
+import { selectedBucketTotals } from './bucket-picker';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 
 export function ShipmentDifference({
   line,
   form,
   index,
+  bucket,
 }: {
   line: ShipmentQuantity;
   form: FormInstance<ActualForm>;
   index: number;
+  /** P3-3b2a：件重行的本次实发由所选桶汇总，不读包数/吨数输入框。 */
+  bucket?: OutboundBucketOptionsLine;
 }) {
   const value = Form.useWatch(['lines', index], form) as ActualForm['lines'][number] | undefined;
-  const packages = value?.actualPackages == null ? null : value.actualPackages - line.remainingPackages;
-  const grams =
-    value?.actualWeightTonnes == null
+  const totals = bucket ? selectedBucketTotals(bucket, value?.bucketPieces) : null;
+  const packages = totals
+    ? totals.pieces - line.remainingPackages
+    : value?.actualPackages == null
+      ? null
+      : value.actualPackages - line.remainingPackages;
+  const grams = totals
+    ? totals.grams - line.remainingWeightGrams
+    : value?.actualWeightTonnes == null
       ? null
       : Math.round(value.actualWeightTonnes * ui.gramsPerTonne) - line.remainingWeightGrams;
   return (

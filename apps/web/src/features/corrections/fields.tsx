@@ -1,27 +1,115 @@
-import { Card, Form, InputNumber, Select, Space, Typography } from 'antd';
+import { Card, Form, InputNumber, Select, Space, Table, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
+import { gramsToKilograms } from '../document-lines/measure-format';
 import { formatTime } from '../../lib/format-time';
 import { productLabel } from '../../lib/product-label';
 
+export interface CorrectionLineFormValues {
+  shipmentLineId?: string;
+  /** 按包/吨行的更正后包数与吨数；按件重行由桶件数汇总，不再单独填写。 */
+  packages?: number;
+  weightTonnes?: number;
+  /** 按件重行：桶键（具体件重克数）→ 更正后绝对件数。 */
+  bucketPieces?: Record<string, number | null>;
+}
 export interface CorrectionFormValues {
   reason: string;
   effectiveBusinessDate?: Dayjs;
-  lines: { shipmentLineId?: string; packages: number; weightTonnes: number }[];
+  lines: CorrectionLineFormValues[];
 }
-export function selectedCorrectionLine(line: CorrectionSummary['lines'][number], shipmentLineId?: string) {
+export type CorrectionLine = CorrectionSummary['lines'][number];
+export type CorrectionBucket = CorrectionLine['buckets'][number];
+
+const text = {
+  correctionBuckets: '件重桶更正',
+  correctionBucketsHint: '按原桶键填写更正后件数；未列出的原桶键按不再发处理。',
+  pieceWeight: '具体件重',
+  originalPieces: '原发件数',
+  effectivePieces: '当前有效件数',
+  afterPieces: '更正后件数',
+  bucketTotal: (pieces: number, grams: number) => `更正后 ${pieces} 件 / ${tonnes(grams)} 吨`,
+  original: '原单值',
+  effective: '更正前有效值',
+  afterPackages: '更正后包数',
+  afterTonnes: '更正后吨数',
+  delta: '本次差额',
+};
+
+export function selectedCorrectionLine(line: CorrectionLine, shipmentLineId?: string) {
   const shipment = line.shipments?.find((sh) => sh.shipmentLineId === shipmentLineId);
   return shipment ? { ...line, original: shipment.original, effective: shipment.effective } : line;
 }
-export function CorrectionLineFields({ line, index }: { line: CorrectionSummary['lines'][number]; index: number }) {
+
+export function selectedShipment(line: CorrectionLine, shipmentLineId?: string) {
+  const shipments = line.shipments ?? [];
+  return shipments.find((sh) => sh.shipmentLineId === shipmentLineId) ?? shipments[0];
+}
+
+/** 件重行可选的原桶键：多批次时取所选发货批次的桶，单批次直接取该行桶。 */
+export function correctionBuckets(line: CorrectionLine, shipmentLineId?: string): CorrectionBucket[] {
+  if (line.measureMode !== 'piece_weight') return [];
+  return selectedShipment(line, shipmentLineId)?.buckets ?? line.buckets;
+}
+
+/** 件数输入归一：非数字/负数按 0，其余取整。 */
+export function pieceCount(value: number | null | undefined): number {
+  const raw = Number(value ?? 0);
+  return Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0;
+}
+
+/** 本次提交的件数/折吨：件重行由桶件数汇总，按包/吨行取填写值。 */
+export function correctionTotals(
+  line: CorrectionLine,
+  input: CorrectionLineFormValues,
+): { packages: number; weightGrams: number } {
+  if (line.measureMode === 'piece_weight') {
+    const values = input.bucketPieces ?? {};
+    return correctionBuckets(line, input.shipmentLineId).reduce(
+      (total, bucket) => {
+        const pieces = pieceCount(values[String(bucket.pieceWeightGrams)]);
+        return {
+          packages: total.packages + pieces,
+          weightGrams: total.weightGrams + pieces * bucket.pieceWeightGrams,
+        };
+      },
+      { packages: 0, weightGrams: 0 },
+    );
+  }
+  return {
+    packages: input.packages ?? 0,
+    weightGrams: tonnesDeltaToGrams(input.weightTonnes ?? 0),
+  };
+}
+
+/** 件重行的初始桶件数：取所选批次当前有效件数，未列出的桶按 0。 */
+export function bucketPiecesOf(buckets: CorrectionBucket[]): Record<string, number> {
+  return Object.fromEntries(buckets.map((bucket) => [String(bucket.pieceWeightGrams), bucket.effective.packages]));
+}
+
+export function CorrectionLineFields({ line, index }: { line: CorrectionLine; index: number }) {
   const form = Form.useFormInstance<CorrectionFormValues>();
   const selected = Form.useWatch(['lines', index, 'shipmentLineId'], form) ?? line.shipments?.[0]?.shipmentLineId;
-  line = selectedCorrectionLine(line, selected);
-  const packages = Form.useWatch(['lines', index, 'packages'], form) ?? line.effective.packages;
-  const weight = Form.useWatch(['lines', index, 'weightTonnes'], form) ?? gramsToTonnes(line.effective.weightGrams);
-  const packagesDelta = packages - line.effective.packages;
-  const weightDelta = tonnesDeltaToGrams(weight) - line.effective.weightGrams;
+  const selectedLine = selectedCorrectionLine(line, selected);
+  const pieceMode = line.measureMode === 'piece_weight';
+  const buckets = correctionBuckets(line, selected);
+  const watched = Form.useWatch(['lines', index], form) as CorrectionLineFormValues | undefined;
+  // 表单值尚未挂载时按当前选择回退，避免首帧把「更正后 0 件」当成差额。
+  const totals = correctionTotals(
+    line,
+    watched ??
+      (pieceMode
+        ? { bucketPieces: bucketPiecesOf(buckets) }
+        : {
+            packages: selectedLine.effective.packages,
+            weightTonnes: gramsToTonnes(selectedLine.effective.weightGrams),
+          }),
+  );
+  const packages = totals.packages;
+  const weightGrams = totals.weightGrams;
+  const packagesDelta = packages - selectedLine.effective.packages;
+  const weightDelta = weightGrams - selectedLine.effective.weightGrams;
   return (
     <Card size="small" title={productLabel(line.productName, line.productCode)}>
       <Space orientation="vertical" style={{ width: '100%' }}>
@@ -39,38 +127,84 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionSummary[
               }))}
               onChange={(id) => {
                 const next = selectedCorrectionLine(line, id);
+                const nextBuckets = correctionBuckets(line, id);
                 form.setFieldValue(['lines', index, 'packages'], next.effective.packages);
                 form.setFieldValue(['lines', index, 'weightTonnes'], gramsToTonnes(next.effective.weightGrams));
+                if (pieceMode) form.setFieldValue(['lines', index, 'bucketPieces'], bucketPiecesOf(nextBuckets));
               }}
             />
           </Form.Item>
         )}
         <Typography.Text>
-          原单值：{line.original.packages} 包 / {tonnes(line.original.weightGrams)} 吨
+          {text.original}：{selectedLine.original.packages} 包 / {tonnes(selectedLine.original.weightGrams)} 吨
         </Typography.Text>
         <Typography.Text>
-          更正前有效值：{line.effective.packages} 包 / {tonnes(line.effective.weightGrams)} 吨
+          {text.effective}：{selectedLine.effective.packages} 包 / {tonnes(selectedLine.effective.weightGrams)} 吨
         </Typography.Text>
-        <Form.Item name={['lines', index, 'packages']} label="更正后包数" rules={[{ required: true }]}>
-          <InputNumber
-            min={0}
-            max={1_000_000}
-            precision={0}
-            aria-label={`${productLabel(line.productName, line.productCode)} 更正后包数`}
-          />
-        </Form.Item>
-        <Form.Item name={['lines', index, 'weightTonnes']} label="更正后吨数" rules={[{ required: true }]}>
-          <InputNumber
-            min={0}
-            max={99999999.9999}
-            precision={4}
-            step={0.0001}
-            aria-label={`${productLabel(line.productName, line.productCode)} 更正后吨数`}
-          />
-        </Form.Item>
+        {pieceMode ? (
+          <>
+            <Typography.Text type="secondary">{text.correctionBucketsHint}</Typography.Text>
+            <Table<CorrectionBucket>
+              size="small"
+              rowKey="pieceWeightGrams"
+              dataSource={buckets}
+              pagination={false}
+              data-testid="correction-buckets"
+              columns={[
+                {
+                  title: text.pieceWeight,
+                  align: 'right',
+                  render: (_, bucket) => `${gramsToKilograms(bucket.pieceWeightGrams)} kg`,
+                },
+                { title: text.originalPieces, align: 'right', render: (_, bucket) => bucket.original.packages },
+                { title: text.effectivePieces, align: 'right', render: (_, bucket) => bucket.effective.packages },
+                {
+                  title: text.afterPieces,
+                  width: 150,
+                  render: (_, bucket) => (
+                    <Form.Item
+                      name={['lines', index, 'bucketPieces', String(bucket.pieceWeightGrams)]}
+                      noStyle
+                      rules={[{ required: true, message: text.afterPieces }]}
+                    >
+                      <InputNumber
+                        aria-label={`${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces}`}
+                        min={0}
+                        max={1_000_000}
+                        precision={0}
+                      />
+                    </Form.Item>
+                  ),
+                },
+              ]}
+            />
+            <Typography.Text role="status">{text.bucketTotal(packages, weightGrams)}</Typography.Text>
+          </>
+        ) : (
+          <>
+            <Form.Item name={['lines', index, 'packages']} label={text.afterPackages} rules={[{ required: true }]}>
+              <InputNumber
+                min={0}
+                max={1_000_000}
+                precision={0}
+                aria-label={`${productLabel(line.productName, line.productCode)} ${text.afterPackages}`}
+              />
+            </Form.Item>
+            <Form.Item name={['lines', index, 'weightTonnes']} label={text.afterTonnes} rules={[{ required: true }]}>
+              <InputNumber
+                min={0}
+                max={99999999.9999}
+                precision={4}
+                step={0.0001}
+                aria-label={`${productLabel(line.productName, line.productCode)} ${text.afterTonnes}`}
+              />
+            </Form.Item>
+          </>
+        )}
         <Typography.Text role="status">
-          本次差额：{packagesDelta >= 0 ? '+' : ''}
-          {packagesDelta} 包 / {weightDelta >= 0 ? '+' : ''}
+          {text.delta}：{packagesDelta >= 0 ? '+' : ''}
+          {packagesDelta}
+          {pieceMode ? ' 件' : ' 包'} / {weightDelta >= 0 ? '+' : ''}
           {tonnes(weightDelta)} 吨
         </Typography.Text>
       </Space>

@@ -7,23 +7,34 @@ import {
   OUTBOUND_ACTUAL_MAX_PACKAGES,
   documentExtraCopy,
   tonnes,
+  type OutboundBucketOptionsLine,
   type ShipmentQuantity,
 } from '@wms/contracts';
+import type { ActualForm } from './actual-form';
+import { BucketActualValue, BucketLinePicker, type ActualLineInfo } from './bucket-picker';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { ShipmentDifference } from './shipment-difference';
 
-export interface ActualForm {
-  lines: { actualPackages?: number | null; actualWeightTonnes?: number | null; overageReason?: string }[];
-}
+export type { ActualForm } from './actual-form';
 interface Props {
   lines: ShipmentQuantity[];
   form?: FormInstance<ActualForm>;
   /** P3-3a：出库行批次/等级/计量说明（按 lineId 查计划行；只读详情展示，录入行不显示）。 */
   lineMeasures?: ReadonlyMap<string, string>;
+  /** P3-3b2a：行计量模式/型号，用于决定按件重行是否展示桶选择；缺省按包/吨处理。 */
+  lineInfo?: ReadonlyMap<string, ActualLineInfo>;
+  /** P3-3b2a：只读候选桶（按 lineId）；确认时服务端加锁复核。 */
+  bucketOptions?: ReadonlyMap<string, OutboundBucketOptionsLine>;
 }
 
-export function ActualLines({ lines, form, lineMeasures }: Props) {
+export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions }: Props) {
   const { token } = theme.useToken();
+  const pieceMode = (line: ShipmentQuantity) => lineInfo?.get(line.lineId)?.measureMode === 'piece_weight';
+  const bucketRows = form
+    ? lines
+        .map((line, index) => ({ line, index, info: lineInfo?.get(line.lineId) }))
+        .filter((row) => row.info?.measureMode === 'piece_weight')
+    : [];
   return (
     <ConfigProvider theme={{ components: { Table: { cellPaddingBlockSM: token.paddingXXS } } }}>
       <Table<ShipmentQuantity>
@@ -36,6 +47,25 @@ export function ActualLines({ lines, form, lineMeasures }: Props) {
         data-testid="actual-lines"
         className={form ? 'shipment-input-lines' : 'shipment-plan-lines'}
         size="small"
+        expandable={
+          bucketRows.length
+            ? {
+                expandedRowKeys: bucketRows.map((row) => row.line.lineId),
+                showExpandColumn: false,
+                expandedRowRender: (line) => {
+                  const row = bucketRows.find((item) => item.line.lineId === line.lineId)!;
+                  return (
+                    <BucketLinePicker
+                      line={line}
+                      index={row.index}
+                      info={row.info}
+                      options={bucketOptions?.get(line.lineId)}
+                    />
+                  );
+                },
+              }
+            : undefined
+        }
         summary={() =>
           lines.length > 0 && (
             <DocumentSummaryRow
@@ -104,7 +134,14 @@ export function ActualLines({ lines, form, lineMeasures }: Props) {
           {
             title: text.actual,
             width: ui.inputWidth,
-            render: (_, _line, index) => (form ? <ActualInputs index={index} /> : text.empty),
+            render: (_, line, index) =>
+              !form ? (
+                text.empty
+              ) : pieceMode(line) ? (
+                <BucketActualValue index={index} options={bucketOptions?.get(line.lineId)} />
+              ) : (
+                <ActualInputs index={index} />
+              ),
           },
           {
             title: text.difference,
@@ -115,7 +152,16 @@ export function ActualLines({ lines, form, lineMeasures }: Props) {
               style: { paddingInline: token.paddingXS, fontSize: token.fontSizeSM, whiteSpace: 'nowrap' },
             }),
             render: (_, line, index) =>
-              form ? <ShipmentDifference line={line} form={form} index={index} /> : text.empty,
+              form ? (
+                <ShipmentDifference
+                  line={line}
+                  form={form}
+                  index={index}
+                  bucket={pieceMode(line) ? bucketOptions?.get(line.lineId) : undefined}
+                />
+              ) : (
+                text.empty
+              ),
           },
         ]}
       />

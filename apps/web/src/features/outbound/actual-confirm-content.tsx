@@ -1,5 +1,6 @@
 import { Alert, Typography, Flex } from 'antd';
-import type { ActualQuantity, ShipmentList } from '@wms/contracts';
+import { tonnes, type ActualQuantity, type ShipmentList } from '@wms/contracts';
+import { gramsToKilograms } from '../document-lines/measure-format';
 import { VehicleField } from '../master-data/vehicle-field';
 import { shipmentCopy as text } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
@@ -19,6 +20,20 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
               <Typography.Text>{data.lines[index]!.productName}</Typography.Text>
             </div>
             <Typography.Text>{text.quantity(line.actualPackages, line.actualWeightGrams)}</Typography.Text>
+            {line.buckets?.length ? (
+              <div data-testid="confirm-bucket-lines">
+                <Typography.Text type="secondary">
+                  {text.bucketBreakdown(
+                    line.buckets
+                      .map(
+                        (bucket) =>
+                          `${gramsToKilograms(bucket.pieceWeightGrams)} kg × ${bucket.pieces} ${text.pieceUnit}（${tonnes(bucket.pieces * bucket.pieceWeightGrams)} 吨）`,
+                      )
+                      .join('、'),
+                  )}
+                </Typography.Text>
+              </div>
+            ) : null}
             <div>
               <Typography.Text type="secondary">
                 {text.difference}：
