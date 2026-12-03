@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { detailSchema, shipmentListSchema, type Detail } from '@wms/contracts';
+import { detailSchema, shipmentListSchema, type CorrectionSummary, type Detail } from '@wms/contracts';
 import { actor, fixture } from './fixture.ts';
 import { businessFingerprint } from './lifecycle-fixture.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
 import { confirmInbound } from '../src/features/inbound/confirm.ts';
 import { createBatch } from '../src/features/batches/service.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { assertPriorCorrectionEvidence } from '../src/features/corrections/evidence.ts';
 
 const origin = 'http://127.0.0.1:5173';
 const version = (order: Detail) => ({ revision: order.revision, digest: order.digest });
@@ -1011,6 +1012,54 @@ test('P3-3b2a F4：046 未就绪时聚合更正/详情可用，桶更正明确 4
     const detail = await c.web.get(`/api/v1/outbound/${aggregateOrder.id}`).set('Origin', origin);
     assert.equal(detail.status, 200);
     console.log('P3B2A_F4 045 aggregate_correction=200 detail=200 bucket_correction=409');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P3-3b2a O2：046 未就绪时历史件重桶更正证据不查 046 表、明确 409', async () => {
+  const c = await fixture('045_bucket_switch');
+  try {
+    const summary = {
+      records: [
+        {
+          id: randomUUID(),
+          operationId: randomUUID(),
+          lines: [
+            {
+              originalLineId: 'line-1',
+              measureMode: 'piece_weight',
+              buckets: [
+                {
+                  batchId: null,
+                  grade: null,
+                  pieceWeightGrams: 300000,
+                  before: { packages: 1, weightGrams: 300000 },
+                  after: { packages: 0, weightGrams: 0 },
+                  delta: { packages: -1, weightGrams: -300000 },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as CorrectionSummary;
+    await assert.rejects(
+      assertPriorCorrectionEvidence(
+        c.db,
+        { kind: 'outbound', id: 'order-1' },
+        {
+          warehouse: 'DEMO-WH',
+          summary,
+        },
+      ),
+      (error: unknown) =>
+        typeof error === 'object' &&
+        error !== null &&
+        (error as { code?: string; status?: number }).code === 'BUCKET_LAYER_UNSUPPORTED' &&
+        (error as { status?: number }).status === 409,
+    );
+    console.log('P3B2A_O2 old_046 bucket_evidence=409 not_500');
   } finally {
     await c.dispose();
   }

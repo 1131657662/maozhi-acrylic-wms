@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shareSchemas } from '../src/openapi-schemas.ts';
+import { shipmentOperations } from '../src/features/shipments/openapi.ts';
 
 test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () => {
   const repeated = () => ({
@@ -18,8 +19,12 @@ test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () =
   };
 
   const result = shareSchemas(paths);
-  const first = result.paths['/first']!.get as { responses: { 200: { content: { 'application/json': { schema: unknown } } } } };
-  const second = result.paths['/second']!.post as { requestBody: { content: { 'application/json': { schema: unknown } } } };
+  const first = result.paths['/first']!.get as {
+    responses: { 200: { content: { 'application/json': { schema: unknown } } } };
+  };
+  const second = result.paths['/second']!.post as {
+    requestBody: { content: { 'application/json': { schema: unknown } } };
+  };
   const firstRef = first.responses[200].content['application/json'].schema as { $ref: string };
   const secondRef = second.requestBody.content['application/json'].schema as { $ref: string };
   assert.deepEqual(firstRef, secondRef);
@@ -27,7 +32,13 @@ test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () =
 
   const parent = result.schemas[firstRef.$ref.split('/').at(-1)!] as Record<string, unknown>;
   assert.deepEqual(Object.keys(parent), ['type', 'properties', 'required', 'additionalProperties']);
-  assert.deepEqual(parent.properties, { code: { $ref: Object.keys(result.schemas).map((name) => `#/components/schemas/${name}`).find((ref) => ref !== firstRef.$ref) } });
+  assert.deepEqual(parent.properties, {
+    code: {
+      $ref: Object.keys(result.schemas)
+        .map((name) => `#/components/schemas/${name}`)
+        .find((ref) => ref !== firstRef.$ref),
+    },
+  });
   assert.deepEqual(parent.required, ['code']);
   assert.equal(parent.additionalProperties, false);
 
@@ -35,4 +46,12 @@ test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () =
     responses: { 200: { content: { 'application/json': { schema: unknown } } } };
   };
   assert.deepEqual(unique.responses[200].content['application/json'].schema, { type: 'integer', minimum: 1 });
+});
+
+test('O1：按桶实发候选接口已登记到 OpenAPI 生成器', () => {
+  const operation = shipmentOperations.find(
+    (item) => item.method === 'get' && item.path === '/outbound/{id}/bucket-options',
+  );
+  assert.ok(operation, 'GET /outbound/{id}/bucket-options 必须出现在 docs/api 生成物中');
+  assert.equal(operation?.channel, 'web');
 });

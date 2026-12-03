@@ -1,7 +1,8 @@
 import type { CorrectionSummary, CorrectionTarget } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
-import { ensure } from '../../shared/errors.ts';
+import { AppError, ensure } from '../../shared/errors.ts';
+import { correctionBucketLinesReady } from '../../db/schema-support.ts';
 
 function balanced(row: Row): boolean {
   return (
@@ -165,6 +166,13 @@ export async function assertPriorCorrectionEvidence(
     record.lines.filter((line) => line.measureMode === 'piece_weight').map((line) => ({ record, line })),
   );
   if (bucketLines.length) {
+    // O2：046 未就绪的旧库若存在历史件重桶更正记录，后续更正必须明确 409，不能查不存在的表 500。
+    if (!(await correctionBucketLinesReady(db)))
+      throw new AppError(
+        'BUCKET_LAYER_UNSUPPORTED',
+        '历史件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+        409,
+      );
     const evidenceRows = await db.all(
       `SELECT * FROM document_correction_bucket_lines
       WHERE correction_id IN (${records.map(() => '?').join(',')})`,
