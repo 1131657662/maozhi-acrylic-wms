@@ -95,3 +95,20 @@ export async function preflightBucketCorrectionUp(db: Database): Promise<void> {
   if (await db.get("SHOW INDEX FROM outbound_shipment_lines WHERE Key_name='shipment_line_identity'"))
     throw new Error('拒绝迁移 046：outbound_shipment_lines.shipment_line_identity 已存在，请检查迁移状态');
 }
+
+// 047 up 前拒绝半迁移状态（盘点头列/桶快照/读数已存在），避免重复建表留下部分结构。
+export async function preflightBucketStocktakeUp(db: Database): Promise<void> {
+  if (await db.get("SHOW COLUMNS FROM stocktakes LIKE 'inventory_layer'"))
+    throw new Error('拒绝迁移 047：stocktakes.inventory_layer 已存在，请检查迁移状态');
+  if (await db.get("SHOW TABLES LIKE 'stocktake_bucket_snapshots'"))
+    throw new Error('拒绝迁移 047：stocktake_bucket_snapshots 已存在，请检查迁移状态');
+  if (await db.get("SHOW TABLES LIKE 'stocktake_bucket_readings'"))
+    throw new Error('拒绝迁移 047：stocktake_bucket_readings 已存在，请检查迁移状态');
+}
+
+// 047 down：桶层盘点单/快照/读数是盘点证据，禁止随迁移静默删除。
+// 表内数据另由 migrate.ts 的 guardedTables 拒绝；这里补「只有表头 layer=bucket」的兜底。
+export async function guardBucketStocktakeDown(db: Database): Promise<void> {
+  if (await db.get("SELECT id FROM stocktakes WHERE inventory_layer='bucket' LIMIT 1"))
+    throw new Error('拒绝回退：已存在桶层盘点单，回退会丢失桶层盘点证据');
+}
