@@ -1,22 +1,22 @@
 # P3-3b2b-1 桶级盘点与桶级调整 验收记录
 
 > 批次：P3-3b2b-1（P3-3b2b 前半段）。功能分支 `codex/p3-3b2b1-bucket-stocktake`（起点 `master@6c16f8e`）。
-> **代码/L3 最终 `36e6c28`（t10 修 T9-F1/F2；t11 复审 pass）**；本收口提交只改 docs/.dsh，**未合并 master**。
-> 规格：[P3_3B2B1_SPEC.md](P3_3B2B1_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-1」P3B2B1-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2b-1；上一批：[P3_3B2A_ACCEPTANCE.md](P3_3B2A_ACCEPTANCE.md)。
+> **代码/L3 最终 `36e6c28`（t10 修 T9-F1/F2；t11 复审 pass）**。**已按用户批准以 `--no-ff` 合并 master：merge `1f9e578`（parents `6c16f8e` + `af93034`），origin/master 同步 `1f9e578`**；合并后收尾在 `codex/p3-3b2b1-closeout`（**仅 docs/.dsh，不再合并**）。
+> 规格：[P3_3B2B1_SPEC.md](P3_3B2B1_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-1」P3B2B1-1…13；计划：`IMPLEMENTATION_PLAN` P3-3b2b-1；上一批：[P3_3B2A_ACCEPTANCE.md](P3_3B2A_ACCEPTANCE.md)。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **P3-3b2b-1 完成（未合并 master）**：t1 规格/047 → t2 桶层盘点/调整 API → t3 Web → t4 needs_revision → t6 修 F1–F3 → t7 needs_revision（query7/flaky）→ t8 修 query7 → t9 needs_revision（query7 仓库/批号 flaky）→ t10 修 F1/F2 → **t11 复审 pass** → t5 收口。 |
+| 交付状态 | **P3-3b2b-1 完成并已合并 master（merge `1f9e578`，origin 同步）**：t1 规格/047 → t2 桶层盘点/调整 API → t3 Web → t4 needs_revision → t6 修 F1–F3 → t7 needs_revision（query7/flaky）→ t8 修 query7 → t9 needs_revision（query7 仓库/批号 flaky）→ t10 修 F1/F2 → **t11 复审 pass** → t5 收口 → 用户批准合并。 |
 | 迁移 | **047 `047_bucket_stocktake` 已注册**（`migrate.ts` + up preflight + down 守卫）；047 迁移测试 1/1，全部迁移测试 81/81（t1）。 |
 | 预览库 | 预览克隆 `maozhi_preview_ee33f6c8441a55c0` 已应用 **047**（t5，`schema_migrations` applied；`stocktake_bucket_snapshots`/`stocktake_bucket_readings` 存在；历史 3 张盘点单 `inventory_layer='aggregate'`）。 |
 | 库存行为 | 047 应用前后指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` **846 行**、`stock_buckets` **0**、桶件数 **0**；未向 `maozhi_dev_sample` 写入。 |
 | L3（最终 SHA `36e6c28`） | 完整单测 **873/873 pass**（2251977.7 ms / 37m31.9s，fail 0）；完整 E2E **主套件 416/416 + 目录套件 20/20**（2844427 ms / 47m24.4s + 296500 ms / 4m56.5s），两套件 exit 0、skipped 0、flaky 0；总 exit 0。**同 SHA 同条件只跑一次常规 L3**。 |
 | 构建/L0 | `npm run build` exit 0；`npm run check:preflight` exit 0。 |
 | 复审 | t11 **verdict=pass**：T9-F1 断言/FL-16、T9-F2 query7 仓库作用域均有效；独立复跑 3-spec×3 10/10、stocktake-post+桶盘点+047 迁移 11/11。 |
-| 合并状态 | **未合并 master、未推送**；合并需用户明确批准。 |
-| 下一批 | P3-3b2b 其余（报表/工作台并入实桶并删除「仅聚合层」提示、切换工具、`StockBalance`/全部层视图）；P2-6 顺延 **048**。 |
+| 合并状态 | **已按用户批准以 `--no-ff` 合并 master：merge `1f9e578`（parents `6c16f8e` + `af93034`），origin/master 同步 `1f9e578`；合并后收尾 `codex/p3-3b2b1-closeout` 仅 docs/.dsh，不再合并** |
+| 下一批 | **P3-3b2b-2** 报表/工作台并入实桶并删除「仅聚合层」提示；**P3-3b2b-3** 切换工具、`StockBalance`/全部层视图；**P3-3b2c** 入库件重撤销/更正（仍 409 延期）；P2-6 顺延 **048**。 |
 
 ## 2. 范围与交付物
 
@@ -57,7 +57,8 @@
 | t9 | **needs_revision** | — | query7 缺仓库匹配；批号 flaky 未登记 FL |
 | t10 | 完成 | `36e6c28` | query7 补同仓；outbound-bucket-ui 断言语义化；FL-16 登记 |
 | t11 | **verdict=pass** | — | 独立复跑 3-spec×3 10/10、stocktake-post+桶盘点+047 迁移 11/11；无产品代码改动 |
-| t5 | 本记录 | 收口 docs（本提交） | L3、预览 047、验收/计划/台账/.dsh；**不合并 master** |
+| t5 | 本记录 | 收口 docs（`af93034`） | L3、预览 047、验收/计划/台账/.dsh；**当时不合并 master** |
+| t12 合并后收尾 | 本记录 | merge `1f9e578` + closeout docs | 用户批准后 `--no-ff` 合并 `1f9e578`（`6c16f8e` + `af93034`），origin 同步；合并后只改 docs/.dsh，记录 L3/047 预览/指纹/FL/P2-6/后续边界 |
 
 ## 5. L3 验证（最终 SHA `36e6c28`）
 
@@ -98,7 +99,7 @@
 
 ## 8. 交接与下一步
 
-- 本批**未合并 master**；合并需用户明确批准，合并前按 `AGENTS.md` L3 门禁与验收记录执行。
-- 下一段 P3-3b2b 其余：报表/工作台并入实桶并删除「仅聚合层」提示、旧聚合切换工具、`StockBalance`/全部层视图；`P3_3B_SPEC` §5.3 切换实盘仍未实现。
-- 入库件重单撤销/更正仍 409 `BUCKET_LAYER_UNSUPPORTED`，另排批次；「只看差异/只看未盘」过滤延期（P3B2B1-9）。
+- 本批**已合并 master `1f9e578`，origin/master 同步**；合并后收尾 `codex/p3-3b2b1-closeout` 仅 docs/.dsh，不再合并。
+- 下一段 **P3-3b2b-2**：报表/工作台并入实桶并删除「仅聚合层」提示；**P3-3b2b-3**：旧聚合切换工具、`StockBalance`/全部层视图；`P3_3B_SPEC` §5.3 切换实盘仍未实现。
+- **P3-3b2c**：入库件重单撤销/更正仍 409 `BUCKET_LAYER_UNSUPPORTED`，另排批次；「只看差异/只看未盘」过滤延期（P3B2B1-9）。
 - P2-6 顺延 **048**（044 P3-3b0、045 P3-3b1、046 P3-3b2a、047 P3-3b2b-1）。
