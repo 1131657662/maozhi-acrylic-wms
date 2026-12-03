@@ -23,7 +23,7 @@
 ## 3. 口径
 
 1. 按 MASTER_DATA_SPEC §0 的 inventory_eligible + 来源证据统计；资格迁移前保持 erp-product 白名单，不以排除 sku-spec 放开未知来源；
-2. 在库 = stock 当前值；
+2. 在库 = 聚合层 `stock` 当前值 + 件重桶层实桶（`stock_buckets.is_shadow=0`）折吨/件数；**P3-3b2b-2 起默认「全部层」视图按合计展示并保留分层值**（见本文末「P3-3b2b-2 全部层合并视图」），影子桶不计；
 3. 待发 = max(计划量 − 累计已发, 0)（open / partially_shipped；排除撤销、作废、短关）；累计已发取自分批发货记录，包/克独立聚合；计划可改，改后待发按新计划重算，已发不变；
 4. 可发 = 在库 − 待发，包/吨分别计算；负值标「计划缺口」，不代表实际负库存或放行扣减；
 5. 库龄复用库龄报表的 FIFO 投影核心；库存页按 §12 的新五档分桶，不可归龄独立显示；
@@ -31,7 +31,7 @@
 
 ## 4. 主表字段
 
-展开箭头、仓库、商品编码、名称、在库包数、在库吨数、待发包数、待发吨数、可发包数/吨数、库龄（五档吨数分布+无法归龄）、最近变动、操作。
+展开箭头、仓库、商品编码、名称、在库包数、在库吨数、待发包数、待发吨数、可发包数/吨数、库龄（五档吨数分布+无法归龄）、最近变动、操作。**「全部层」视图下在库/待发/可发为两层合计，并在同列/展开区分层标注聚合层与件重桶层**（见本文末「P3-3b2b-2 全部层合并视图」）；聚合层视图保持单层字段原义。
 
 库存页五档：0–30 / 31–60 / 61–90 / 91–180 / >180 天，另列不可归龄；颜色只用对应主题token。报表仍保留 REPORT_SPEC 的原分档，两者共用 FIFO 耗用/撤销/未知池规则。一个仓品可有多个FIFO层，不返回无定义的单一agingDays，不由吨数分桶反推包数。
 
@@ -40,7 +40,7 @@
 
 ## 5. 行内展开（Peek）
 
-最近 3 条流水，单号可点，撤销/更正标类型，一次只展开一行。
+最近 3 条流水（保留），单号可点，撤销/更正标类型，一次只展开一行；「全部层」视图先显示分层明细（聚合层包/吨、件重桶层件/吨、合计），再显示最近流水，分层数据取当前行、不额外请求。
 
 ## 6. 流水抽屉
 
@@ -55,7 +55,7 @@
 ## 8. 接口
 
 GET /api/v1/web/lists/stock：新增scope=inventory；旧source=erp-product仍仅返回历史ERP子集，二者互斥，详见MASTER_DATA_SPEC；保留现有warehouse/product、page/pageSize/sortBy等契约及viewToken/行token；新增productKeyword/productMode、hasPending、packagesMin/Max、tonnesMin/Max、zeroStock、agingBucket、hasUnaging、changedFrom/To，兼容规则见WEB_UX_SPEC §11。
-响应保留items/subtotal/total，扩展onHand、pending、available（各包/克）、agingBuckets、unagingGrams、lastMovementAt、asOf、watermark、verification；不改名rows。分阶段字段以 §12 为准。
+响应保留items/subtotal/total，扩展onHand、pending、available（各包/克）、agingBuckets、unagingGrams、lastMovementAt、asOf、watermark、verification；不改名rows。分阶段字段以 §12 为准。**P3-3b2b-2 起默认「全部层」返回两层合计与 `bucket`/`total`/`layers.*` 分层值，`?layer=aggregate|bucket` 切视图**（见本文末「P3-3b2b-2 全部层合并视图」）。
 
 GET /api/v1/web/stock/:warehouse/:product/journal?limit=20
 
@@ -156,3 +156,17 @@ B6f（UI-4）需要新增上述库存/流水读模型，原列表仅有在库数
 - **边界**：抽屉为固定层，不改变页面宽度；1440/1280 无整页横向滚动。不改默认报表口径、不做关账/快照、不做 P3-0c 更正模式；截止查询与导出均为只读，连续调用前后 `stock`、`stock_journal`、`operation_log` 不变。
 - **已知边界（F1，归 P3-0c）**：出库日期更正后继续发货时，运行时新批次归属日与 039 回填/down-up 的「最新更正优先」可能不一致（仅派生归属日）；见 `REPORT_SPEC` §11.3 与 `AUDIT_FINDINGS` AF-P3-0-1。
 - **验证（t3/t4）**：新增 `tests/e2e/stock-as-of.spec.ts` 4/4（上月末变更截止日并出结果、本月末未来禁用、仓库/货主/商品筛选写请求、负数警示与行内标记、待确认入/出库单号与待发量、XLSX/CSV 导出逐格核对）；相关库存/出入库 12 spec 34/34；1440/1280 截图 `.local/evidence/p3-0b-stock-as-of-{1440,1280}.png`（不进 Git）；完整 test/E2E 见验收记录 §4。
+
+## P3-3b2b-2 全部层合并视图与按层可用量（2026-12-03，实现口径，未合并 master）
+
+本批在库存概览页实现 `WEB_UX_SPEC` §14.1 / `VISUAL_SPEC` 已定的「全部层 / 聚合层 / 件重桶层」三视图，并删除「仅聚合层」旧提示；口径与验收见 [P3_3B2B2_SPEC.md](P3_3B2B2_SPEC.md) §6/§7，`DECISION_LOG`「P3-3b2b-2」P3B2B2-9/10。
+
+- **视图与 URL**：沿用页内 `Segmented`（`aria-label="库存层视图"`）：「全部层（默认）/ 聚合层 / 件重桶层」；URL `?layer=all|aggregate|bucket`，缺省 = `all`。不新增路由/侧栏；筛选（货主/商品/仓库/零库存/库龄/待发/时间）与 drilldown 参数在三视图间保留，切视图清空分页/排序（与现状一致）。
+- **全部层合并行**：一行 = 仓库 × 货主 × 商品，行集 = live 聚合行 ∪ 实桶仓品（含只有桶库存的仓品，聚合层为 0）；`packages/weightGrams/onHand/在库` = 两层合计（1 件 = 1 包；件数×具体件重折吨，4 位小数），`bucket{pieces,weightGrams}`、`total`、`layers.aggregate.onHand`/`layers.bucket.onHand` 保留分层值；影子桶不计。
+- **分层列与文案**：层名「聚合层/件重桶层/合计」必须作为文字出现，不能只靠列位置/颜色；库值 `aggregate/bucket` 不出现在界面或导出。父行（合计）44px、展开分层明细 36px 紧凑档（`VISUAL_SPEC`）；1440/1280 无整页横向溢出（表内横滚允许）。
+- **待发/可发**：按出库行计量模式拆层（按包/吨行 → 聚合层；按件重行 → 桶层件数/折吨），可发 = 层内在库 − 层内待发，两层分别计算后合计；允许负可发（计划缺口），**不做预占/锁定、不新增 reservation 表**；出库确认仍以服务端加锁复核为唯一权威。页面上不出现「预占量/锁定量」列。
+- **库龄**：按逐层 FIFO 后合计（`REPORT_SPEC` §7/§12），五档 + 无法归龄；缺证据显示 `—`，不以 0 冒充。
+- **排序/分页/小计/导出**：`sortBy=packages|weightGrams` 在全部层视图按合计、聚合层视图按聚合层；分页 50/100/200，`total` = 合并行数；小计仍按当前筛选范围显示聚合层/件重桶层/合计三项（视图切换不改变小计口径）；`kind=stock` 导出基于同一合并关系，逐批同序、同筛选、同合计，列只含中文层名，不导出 UUID/内部编码，上限与失败提示沿用。
+- **展开与操作**：展开行先显示分层明细再显示最近变动；合并行只在有 live 聚合行时给「调整库存」（抽屉 before/after 用聚合层值），有实桶给次操作「查看件重桶」跳 `?layer=bucket` 并保留筛选；桶级「调整件数」仍在件重桶视图（管理员），合并行不重复。不新增主操作、危险操作不与主操作并排。
+- **件重桶视图**：保持现有逐桶列（商品/型号/批号/等级/具体件重/件数/吨）、筛选、排序、空/错/无桶状态与调整入口；删除「报表与工作台仍只含聚合层」，改为「报表/工作台/本页合计已含实桶；影子桶不计」。
+- **兼容与性能**：未应用 044/045 的演练库只按聚合层工作、不 500；列表 1 次请求，待发/库龄按当前页批量查询，禁止逐行请求；不得新增迁移。
