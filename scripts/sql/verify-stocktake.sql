@@ -95,11 +95,19 @@ WHERE j.inventory_layer='bucket' AND (j.product_id IS NULL OR j.pieces_delta IS 
  OR (j.grade IS NOT NULL AND CHAR_LENGTH(j.grade)=0));
 
 -- 桶层当前余额 = 该完整桶键最后一条桶流水后的件数（影子桶不计）。
+-- 只校验「已完成桶层盘点」涉及的桶键：stocktake-buckets/outbound-bucket-ui 等 spec 可能
+-- 直接改 stock_buckets.pieces（无流水）模拟并发/出库，全局余额不属于本验收资产；
+-- 桶盘点自身的差异守恒/前后值/流水约束仍由上面的 query4/5/6 覆盖。
 SELECT COUNT(*) AS mismatches FROM stock_journal j
 JOIN stock_buckets b ON b.warehouse_code=j.warehouse_code AND b.owner_code=j.owner_code
  AND b.product_id=j.product_id AND b.batch_key=IFNULL(j.batch_id,'')
  AND b.grade_key=IFNULL(j.grade,'') AND b.piece_weight_grams=j.piece_weight_grams AND b.is_shadow=0
 WHERE j.source_del_flag=0 AND j.inventory_layer='bucket'
+ AND EXISTS(SELECT 1 FROM stocktakes t JOIN stocktake_bucket_snapshots s ON s.stocktake_id=t.id
+  WHERE t.status='completed' AND t.inventory_layer='bucket'
+  AND s.owner_code=j.owner_code AND s.product_id=j.product_id
+  AND s.batch_key=IFNULL(j.batch_id,'') AND s.grade_key=IFNULL(j.grade,'')
+  AND s.piece_weight_grams=j.piece_weight_grams)
  AND NOT EXISTS(SELECT 1 FROM stock_journal later WHERE later.source_del_flag=0
   AND later.inventory_layer='bucket' AND later.warehouse_code=j.warehouse_code
   AND later.owner_code=j.owner_code AND later.product_id=j.product_id
