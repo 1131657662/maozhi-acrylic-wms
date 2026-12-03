@@ -110,6 +110,8 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 > **2026-12-03 更新**：046 已归 P3-3b2a（出库扣桶 + `document_correction_bucket_lines`），**P2-6 顺延 047**；FL-13 仍 OPEN。
 
+> **R19 合并后收尾（2026-12-03）**：P3-3b2a 已按用户批准以 `--no-ff` 合并 master **merge `b167f12`**（parents `ba4e510` + `19a4ad7`），origin/master 同步；代码/L3 仍 `ac1a242`，L3 数字不变（单测 866/866、E2E 主 413/413 + 目录 20/20，exit 0/flaky 0）。**FL-14 保持 OPEN**（L1 时序，隔离 5/5 未复现不关闭）；**FL-15 已关闭**（测试修复 `ac1a242` + R2 L3 通过）。P2-6 顺延 047；P3-3b2b 边界不变；合并后收尾仅 docs/.dsh。
+
 > 判定：
 > - **绿**：首跑全绿；或首跑失败全部在重试后通过且已登记 flaky、隔离结论明确。
 > - **红**：存在稳定失败（隔离可复现且 repeat5 未通过），或失败无法归因（缺 trace / 缺 API 日志）。
