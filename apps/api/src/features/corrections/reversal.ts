@@ -24,12 +24,14 @@ function validJournal(row: Row, item: Correction, product: string, sign: number)
   );
 }
 async function expandLine(db: Database, base: Row, input: { records: Correction[]; sign: number }) {
-  const applicable = input.records.filter((r) => r.lines.some((l) => l.productCode === base.product_code));
+  const applicable = input.records.filter((r) =>
+    r.lines.some((l) => l.productCode === base.product_code && l.measureMode !== 'piece_weight'),
+  );
   if (!applicable.length) return base;
   const journals = await db.all(
     `SELECT j.*,o.operation_type,o.target_id FROM stock_journal j
     JOIN inventory_operations o ON o.id=j.operation_id WHERE j.operation_id IN (${applicable.map(() => '?').join(',')})
-    AND j.product_code=? AND j.source_del_flag=0 ORDER BY j.id`,
+    AND j.product_code=? AND j.inventory_layer='aggregate' AND j.source_del_flag=0 ORDER BY j.id`,
     [...applicable.map((r) => r.operationId), String(base.product_code)],
   );
   if (journals.length !== applicable.length) return null;
@@ -51,7 +53,7 @@ async function expandLine(db: Database, base: Row, input: { records: Correction[
   }
   const between = await db.all(
     `SELECT id FROM stock_journal WHERE warehouse_code=? AND product_code=?
-    AND source_del_flag=0 AND id>? AND id<=? ORDER BY id`,
+    AND inventory_layer='aggregate' AND source_del_flag=0 AND id>? AND id<=? ORDER BY id`,
     [String(base.warehouse_code), String(base.product_code), Number(base.id), Number(previous.id)],
   );
   if (between.length !== journals.length) return null;

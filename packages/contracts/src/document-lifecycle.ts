@@ -39,6 +39,15 @@ export const compensationLineSchema = z.object({
   weightBeforeGrams: z.number().int(),
   packagesAfter: z.number().int(),
   weightAfterGrams: z.number().int(),
+  // P3-3b2a：按层撤销；聚合行保持默认值，桶行聚合 delta 为 0、件数/桶键非空。
+  layer: z.enum(['aggregate', 'bucket']).default('aggregate'),
+  productId: z.string().nullable().default(null),
+  batchId: z.string().nullable().default(null),
+  grade: z.string().nullable().default(null),
+  pieceWeightGrams: z.number().int().positive().nullable().default(null),
+  piecesDelta: z.number().int().nullable().default(null),
+  piecesBefore: z.number().int().nonnegative().nullable().default(null),
+  piecesAfter: z.number().int().nonnegative().nullable().default(null),
 });
 export const closureSchema = z.object({
   id: z.uuid(),

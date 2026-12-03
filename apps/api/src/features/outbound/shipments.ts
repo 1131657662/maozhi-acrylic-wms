@@ -49,7 +49,10 @@ export function shipmentStockChanges(order: Detail, lines: ActualQuantity[]) {
     { ownerCode: string; productCode: string; packagesDelta: number; weightDeltaGrams: number }
   >();
   for (const line of lines) {
-    const productCode = order.lines.find((item) => item.id === line.lineId)!.productCode;
+    const source = order.lines.find((item) => item.id === line.lineId)!;
+    // P3-3b2a：件重行只扣桶层，不进聚合层；同一商品两层拆行时也不能把件数并入聚合包数。
+    if (source.measureMode === 'piece_weight') continue;
+    const productCode = source.productCode;
     const total = totals.get(productCode) ?? { ownerCode, productCode, packagesDelta: 0, weightDeltaGrams: 0 };
     total.packagesDelta -= line.actualPackages;
     total.weightDeltaGrams -= line.actualWeightGrams;

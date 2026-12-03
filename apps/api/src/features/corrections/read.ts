@@ -8,6 +8,7 @@ function line(row: Row, shipment?: Row) {
   return {
     originalLineId: String(row.inbound_line_id ?? row.outbound_line_id),
     shipmentLineId: row.shipment_line_id == null ? null : String(row.shipment_line_id),
+    measureMode: 'package_tonne' as const,
     shipment: shipment
       ? { seq: Number(shipment.seq), vehicleNo: String(shipment.vehicle_no), shippedAt: isoDate(shipment.shipped_at) }
       : null,
@@ -15,22 +16,52 @@ function line(row: Row, shipment?: Row) {
     before: { packages: Number(row.packages_before), weightGrams: decimalToGrams(row.tonnes_before) },
     after: { packages: Number(row.packages_after), weightGrams: decimalToGrams(row.tonnes_after) },
     delta: { packages: Number(row.packages_delta), weightGrams: decimalToGrams(row.tonnes_delta) },
+    buckets: [],
   };
+}
+/** 046 只记录发生变化的桶；行级 before/after 由 document_correction_lines 汇总。 */
+function bucketQuantities(rows: Row[]) {
+  return rows
+    .sort((a, b) => Number(a.piece_weight_grams) - Number(b.piece_weight_grams))
+    .map((row) => {
+      const grams = Number(row.piece_weight_grams);
+      return {
+        batchId: row.batch_id == null ? null : String(row.batch_id),
+        grade: row.grade == null ? null : String(row.grade),
+        pieceWeightGrams: grams,
+        before: { packages: Number(row.pieces_before), weightGrams: Number(row.pieces_before) * grams },
+        after: { packages: Number(row.pieces_after), weightGrams: Number(row.pieces_after) * grams },
+        delta: { packages: Number(row.pieces_delta), weightGrams: Number(row.pieces_delta) * grams },
+      };
+    });
 }
 async function records(db: Database, headers: Row[]): Promise<Correction[]> {
   if (!headers.length) return [];
+  const ids = headers.map((h) => String(h.id));
   const rows = await db.all(
-    `SELECT * FROM document_correction_lines
-    WHERE correction_id IN (${headers.map(() => '?').join(',')}) ORDER BY product_code,inbound_line_id,outbound_line_id`,
-    headers.map((h) => String(h.id)),
+    `SELECT cl.*,l.measure_mode FROM document_correction_lines cl
+    LEFT JOIN outbound_lines l ON l.id=cl.outbound_line_id
+    WHERE correction_id IN (${ids.map(() => '?').join(',')}) ORDER BY product_code,inbound_line_id,outbound_line_id`,
+    ids,
   );
-  const ids = [...new Set(rows.flatMap((r) => (r.shipment_line_id == null ? [] : [String(r.shipment_line_id)])))];
-  const shipments = ids.length
+  const bucketRows = await db.all(
+    `SELECT b.* FROM document_correction_bucket_lines b
+    WHERE b.correction_id IN (${ids.map(() => '?').join(',')})
+    ORDER BY b.outbound_line_id,b.piece_weight_grams`,
+    ids,
+  );
+  const shipmentLineIds = [
+    ...new Set([
+      ...rows.flatMap((r) => (r.shipment_line_id == null ? [] : [String(r.shipment_line_id)])),
+      ...bucketRows.map((r) => String(r.shipment_line_id)),
+    ]),
+  ];
+  const shipments = shipmentLineIds.length
     ? await db.all(
         `SELECT sl.id,sh.seq,sh.vehicle_no,sh.shipped_at
     FROM outbound_shipment_lines sl JOIN outbound_shipments sh ON sh.id=sl.shipment_id
-    WHERE sl.id IN (${ids.map(() => '?').join(',')})`,
-        ids,
+    WHERE sl.id IN (${shipmentLineIds.map(() => '?').join(',')})`,
+        shipmentLineIds,
       )
     : [];
   const byShipment = new Map(shipments.map((row) => [String(row.id), row]));
@@ -47,9 +78,22 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
       createdAt: isoDate(h.created_at),
       operationId: h.operation_id,
       offsetOperationId: h.offset_operation_id,
-      lines: rows
-        .filter((r) => r.correction_id === h.id)
-        .map((row) => line(row, byShipment.get(String(row.shipment_line_id)))),
+      lines: [
+        ...rows
+          .filter((r) => r.correction_id === h.id)
+          .map((row) => ({
+            ...line(row, byShipment.get(String(row.shipment_line_id))),
+            measureMode: row.measure_mode === 'piece_weight' ? ('piece_weight' as const) : ('package_tonne' as const),
+            buckets:
+              row.measure_mode === 'piece_weight'
+                ? bucketQuantities(
+                    bucketRows.filter(
+                      (bucket) => bucket.correction_id === h.id && bucket.outbound_line_id === row.outbound_line_id,
+                    ),
+                  )
+                : [],
+          })),
+      ].sort((a, b) => a.originalLineId.localeCompare(b.originalLineId)),
     }),
   );
 }

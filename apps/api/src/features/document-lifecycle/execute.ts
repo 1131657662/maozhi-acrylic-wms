@@ -12,6 +12,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { resolveReverseEffectiveDate, type EffectiveDateResolution } from '../inventory/effective-date.ts';
 import { postInventory, postInboundLines } from '../inventory/posting.ts';
+import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
 import { documentTables, lockDocument, type DocumentTarget } from './document.ts';
 import { lifecyclePreview } from './preview.ts';
 
@@ -64,11 +65,13 @@ async function compensate(
     });
     return operation.id;
   }
+  const aggregateLines = before.lines.filter((line) => line.layer !== 'bucket');
+  const bucketLines = before.lines.filter((line) => line.layer === 'bucket');
   await postInventory(
     db,
     operation,
     before.lines[0]!.warehouseCode,
-    before.lines.map((line) => ({
+    aggregateLines.map((line) => ({
       ownerCode,
       productCode: line.productCode,
       packagesDelta: line.packagesDelta,
@@ -77,6 +80,22 @@ async function compensate(
     })),
     attribution,
   );
+  await postOutboundBuckets(db, {
+    operation,
+    warehouse: before.lines[0]!.warehouseCode,
+    orderId: command.id,
+    changes: bucketLines.map((line) => ({
+      ownerCode,
+      sourceLineId: null, // 撤销回原桶键；反向流水不改变原发货明细归属。
+      productCode: line.productCode,
+      productId: line.productId!,
+      batchId: line.batchId,
+      grade: line.grade,
+      pieceWeightGrams: line.pieceWeightGrams!,
+      piecesDelta: line.piecesDelta!,
+    })),
+    effective: attribution,
+  });
   return operation.id;
 }
 async function closeDocument(

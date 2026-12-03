@@ -32,6 +32,27 @@ function validate(item: Correction['lines'][number], before: Quantity, productCo
     'CORRECTION_EVIDENCE_INVALID',
     '更正差额证据不一致',
   );
+  if (item.buckets?.length) {
+    for (const bucket of item.buckets) {
+      ensure(
+        bucket.after.packages - bucket.before.packages === bucket.delta.packages &&
+          bucket.after.weightGrams - bucket.before.weightGrams === bucket.delta.weightGrams &&
+          bucket.before.packages >= 0 &&
+          bucket.after.packages >= 0 &&
+          bucket.before.weightGrams >= 0 &&
+          bucket.after.weightGrams >= 0,
+        'CORRECTION_EVIDENCE_INVALID',
+        '桶层更正前后值不一致',
+      );
+    }
+    // 046 只记录发生变化的桶；行级 before/after 还包含未变化的桶，故只校验变化的合计。
+    ensure(
+      item.buckets.reduce((sum, bucket) => sum + bucket.delta.packages, 0) === item.delta.packages &&
+        item.buckets.reduce((sum, bucket) => sum + bucket.delta.weightGrams, 0) === item.delta.weightGrams,
+      'CORRECTION_EVIDENCE_INVALID',
+      '桶层更正与行级更正差额不一致',
+    );
+  }
 }
 function beforeQuantity(
   line: OriginalLine,

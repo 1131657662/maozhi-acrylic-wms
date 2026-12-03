@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDateSchema, effectiveDateBasisSchema } from './business-date.ts';
+import { lineGradeSchema, lineMeasureModeSchema, pieceWeightGramsSchema } from './line-measure.ts';
 
 export const correctionKindSchema = z.enum(['inbound', 'outbound']);
 export const correctionCopy = {
@@ -12,6 +13,21 @@ export const shipmentLineIdSchema = z
   .regex(/^[1-9][0-9]{0,19}$/)
   .refine((value) => value.length < 20 || value <= '18446744073709551615', '发货行编号无效');
 const quantity = z.object({ packages: z.number().int(), weightGrams: z.number().int() });
+/** P3-3b2a：件重行更正的桶级绝对件数（after），只允许原发货桶键；未列出的原桶键视为 0。 */
+export const correctionBucketSchema = z.strictObject({
+  batchId: z.uuid().nullable(),
+  grade: lineGradeSchema.nullable(),
+  pieceWeightGrams: pieceWeightGramsSchema,
+  pieces: z.number().int().nonnegative().max(2_147_483_647),
+});
+const bucketQuantity = z.object({
+  batchId: z.string().nullable(),
+  grade: z.string().nullable(),
+  pieceWeightGrams: z.number().int().positive(),
+  before: quantity,
+  after: quantity,
+  delta: quantity,
+});
 export const correctionInputSchema = z.strictObject({
   expectedCorrectionRevision: z.number().int().nonnegative(),
   previousCorrectionId: z.uuid().nullable(),
@@ -25,6 +41,8 @@ export const correctionInputSchema = z.strictObject({
         shipmentLineId: shipmentLineIdSchema.optional(),
         packages: z.number().int().min(0).max(1_000_000),
         weightGrams: z.number().int().min(0).max(99_999_999_999_900).multipleOf(100),
+        // 件重行必填、按包/吨行禁止；与发货确认同桶键。
+        buckets: z.array(correctionBucketSchema).max(200).optional(),
       }),
     )
     .min(1)
@@ -33,6 +51,7 @@ export const correctionInputSchema = z.strictObject({
 export const correctionLineSchema = z.object({
   originalLineId: z.string(),
   shipmentLineId: shipmentLineIdSchema.nullable().optional(),
+  measureMode: lineMeasureModeSchema.default('package_tonne'),
   shipment: z
     .object({ seq: z.number().int().positive(), vehicleNo: z.string(), shippedAt: z.string() })
     .nullable()
@@ -41,6 +60,7 @@ export const correctionLineSchema = z.object({
   before: quantity,
   after: quantity,
   delta: quantity,
+  buckets: z.array(bucketQuantity).default([]),
 });
 export const correctionSchema = z.object({
   id: z.uuid(),
@@ -87,12 +107,35 @@ export const correctionSummarySchema = z.object({
             effectiveBusinessDate: businessDateSchema.nullable().default(null),
             original: quantity,
             effective: quantity,
+            buckets: z
+              .array(
+                z.object({
+                  batchId: z.string().nullable(),
+                  grade: z.string().nullable(),
+                  pieceWeightGrams: z.number().int().positive(),
+                  original: quantity,
+                  effective: quantity,
+                }),
+              )
+              .default([]),
           }),
         )
         .optional(),
+      measureMode: lineMeasureModeSchema.default('package_tonne'),
       original: quantity,
       effective: quantity,
       delta: quantity,
+      buckets: z
+        .array(
+          z.object({
+            batchId: z.string().nullable(),
+            grade: z.string().nullable(),
+            pieceWeightGrams: z.number().int().positive(),
+            original: quantity,
+            effective: quantity,
+          }),
+        )
+        .default([]),
     }),
   ),
   records: z.array(correctionSchema),

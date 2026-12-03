@@ -131,11 +131,11 @@
 2. 计算：`before` = 该发货明细当前有效桶件数（原确认桶流水 + 前序桶更正，按完整桶键），`delta = after - before`；只保留 `delta≠0` 的桶行。桶层 `stock` 变化 = `-delta`（少发=加回桶，超发被禁止）。
 3. 落库（同一事务）：
    - `document_corrections` 头照旧（`stock.correct` 操作、reason、revision、归属日）；
-   - **聚合行**写 `document_correction_lines` + 聚合流水，路径不变；
-   - **桶行**写 `document_correction_bucket_lines`（046：完整桶键 + `pieces_before/after/delta` + `shipment_line_id`）并更新 `stock_buckets.pieces = pieces - delta`、写桶层流水（`correction_id` + `source_line_id` + `order_id`，聚合列全 0）；
-   - 不得把桶行写进 `document_correction_lines` 的包/吨列，也不得把聚合行写进 046；两表按层分工。
-4. 读模型：`correctionSchema.lines` 对桶行给出 `buckets`（来自 046 + 桶流水，含 before/after/delta）；`correctionSummary` 的每行/每发货批次 `original/effective/delta` 对件重行按件数/折吨合并聚合与桶两层；更正链证据校验按层分别进行（桶层用 046 + 桶流水，聚合层沿用现有）。
-5. 归属日/关账/审计/幂等/offset 与 P3-0c 口径不变；桶流水带 `order_id`/`source_line_id`/`correction_id`/`effective_date`，日期更正同时移动。
+   - **行级证据**：聚合行写 `document_correction_lines` 的包/吨；桶行也写该表的**行级汇总**（1 件 = 1 包、折吨），供有效数量/待发/更正链沿用现有口径；**桶键与逐桶前后件数只写 046**；
+   - **桶行**写 `document_correction_bucket_lines`（046：完整桶键 + `pieces_before/after/delta` + `shipment_line_id`），并更新 `stock_buckets.pieces = pieces - delta`、写桶层流水（`correction_id` + `source_line_id`，聚合列全 0）；
+   - 更正桶流水 `order_id = NULL`（与既有聚合更正一致，只靠 `correction_id` 归属；日期更正按 `correction_id` 子查询移动）；不得把聚合行写进 046。
+4. 读模型：`correctionSchema.lines` 的行级数量来自 `document_correction_lines`，桶行另带 `buckets`（来自 046，只含发生变化且 `delta≠0` 的桶）；`correctionSummary` 的每行/每发货批次 `original/effective/delta` 对件重行按件数/折吨计算；更正链证据校验按层分别进行（桶层用 046 + 桶流水，聚合层沿用现有）。
+5. 归属日/关账/审计/幂等/offset 与 P3-0c 口径不变；桶流水带 `source_line_id`/`correction_id`/`effective_date`，日期更正按 `correction_id` 同时移动。
 
 ### 6.3 边界
 
@@ -152,6 +152,8 @@
 ## 8. 046 迁移 `046_bucket_correction`
 
 ### 8.1 新表 `document_correction_bucket_lines`（桶层更正证据）
+
+> 分工：`document_correction_lines` 保存行级证据（聚合包/吨或件重行的件数/折吨汇总），046 保存**发生变化的桶键与逐桶前后件数**；二者由 `correction_id + outbound_line_id` 对应，读模型合并。
 
 | 列 | 类型 | 说明 |
 |---|---|---|

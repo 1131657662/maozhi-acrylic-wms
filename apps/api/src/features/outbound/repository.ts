@@ -48,6 +48,7 @@ export async function getOrder(db: Database, id: string): Promise<Detail> {
           productName: l.productName,
           packages: l.actualPackages,
           weightGrams: l.actualWeightGrams,
+          measureMode: l.measureMode,
         })),
       }),
     };

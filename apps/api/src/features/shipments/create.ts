@@ -9,6 +9,8 @@ import { postInventory } from '../inventory/posting.ts';
 import { createShipment, shipmentStockChanges, validateActuals } from '../outbound/shipments.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
+import { bucketChangesFor, outboundBucketLineMeta, validateBucketActuals } from '../outbound/bucket-actuals.ts';
+import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
 import { assertShipmentOrder, validateOverages, remainingTotal } from './policy.ts';
 
 export interface ShipmentCommand {
@@ -38,13 +40,23 @@ export async function confirmShipment(db: Database, command: ShipmentCommand) {
     await assertShipmentOrder(tx, before);
     validateActuals(before, input.lines);
     validateOverages(before, input.lines);
-    const after = await postShipment(tx, { before, input, actor: command.actor });
+    const bucketMeta = await outboundBucketLineMeta(tx, before.id);
+    validateBucketActuals(before, input.lines, bucketMeta);
+    const after = await postShipment(tx, { before, input, actor: command.actor, bucketMeta });
     await saveCommand(tx, 'confirm', command.key, payload, command.actor, after);
     return after;
   });
 }
-async function postShipment(tx: Database, context: { before: Detail; input: ShipmentInput; actor: Actor }) {
-  const { before, input, actor } = context;
+async function postShipment(
+  tx: Database,
+  context: {
+    before: Detail;
+    input: ShipmentInput;
+    actor: Actor;
+    bucketMeta: Awaited<ReturnType<typeof outboundBucketLineMeta>>;
+  },
+) {
+  const { before, input, actor, bucketMeta } = context;
   const date = validateBusinessDate(input);
   const operation = await createOperation(tx, 'outbound.confirm', before.id, '确认本次发货', actor);
   const shipmentId = await createShipment(
@@ -54,7 +66,14 @@ async function postShipment(tx: Database, context: { before: Detail; input: Ship
     operation.id,
     actor,
   );
-  await postInventory(tx, operation, before.warehouseCode, shipmentStockChanges(before, input.lines));
+  const aggregateChanges = shipmentStockChanges(before, input.lines);
+  if (aggregateChanges.length) await postInventory(tx, operation, before.warehouseCode, aggregateChanges);
+  await postOutboundBuckets(tx, {
+    operation,
+    warehouse: before.warehouseCode,
+    orderId: before.id,
+    changes: bucketChangesFor(before, input.lines, bucketMeta),
+  });
   await settleStatus(tx, before.id);
   const after = await getOrder(tx, before.id);
   await audit(tx, actor, {

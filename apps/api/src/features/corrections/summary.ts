@@ -10,6 +10,7 @@ import {
 import { readCorrections } from './read.ts';
 import { shipmentBasis } from './shipment-basis.ts';
 import { effectiveLine, effectiveShipment } from './effective.ts';
+import { shipmentBucketStates, type ShipmentBucketState } from './bucket-state.ts';
 
 export interface OriginalLine {
   id: string;
@@ -17,6 +18,7 @@ export interface OriginalLine {
   productName: string;
   packages: number;
   weightGrams: number;
+  measureMode?: 'package_tonne' | 'piece_weight';
 }
 interface SummaryInput extends CorrectionTarget {
   lines: OriginalLine[];
@@ -58,8 +60,43 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
     documentEffectiveBusinessDate(db, input.kind, input.id),
     documentJournalEffectiveDates(db, input.kind, input.id),
   ]);
+  // P3-3b2a：件重行的桶明细（原发与当前有效）供更正抽屉/证据展示；聚合行保持空数组。
+  const bucketStates: Map<string, ShipmentBucketState> =
+    input.kind === 'outbound' ? await shipmentBucketStates(db, input.id, records) : new Map();
+  const lineBucketState = (lineId: string) => {
+    const states = [...bucketStates.values()].filter(
+      (state) => state.lineId === lineId && state.measureMode === 'piece_weight',
+    );
+    const merged = new Map<
+      string,
+      { batchId: string | null; grade: string | null; pieceWeightGrams: number; original: number; effective: number }
+    >();
+    for (const state of states)
+      for (const bucket of [...state.original, ...state.effective]) {
+        const key = `${bucket.batchId ?? ''}\u0000${bucket.grade ?? ''}\u0000${bucket.pieceWeightGrams}`;
+        const item = merged.get(key) ?? {
+          batchId: bucket.batchId,
+          grade: bucket.grade,
+          pieceWeightGrams: bucket.pieceWeightGrams,
+          original: 0,
+          effective: 0,
+        };
+        if (state.original.includes(bucket)) item.original += bucket.pieces;
+        else item.effective += bucket.pieces;
+        merged.set(key, item);
+      }
+    return [...merged.values()].map((item) => ({
+      batchId: item.batchId,
+      grade: item.grade,
+      pieceWeightGrams: item.pieceWeightGrams,
+      original: { packages: item.original, weightGrams: item.original * item.pieceWeightGrams },
+      effective: { packages: item.effective, weightGrams: item.effective * item.pieceWeightGrams },
+    }));
+  };
   const lines = input.lines.map((l) => ({
     ...effectiveLine(l, records, context),
+    measureMode: l.measureMode ?? 'package_tonne',
+    buckets: lineBucketState(l.id),
     effectiveBusinessDate: lineDates.get(l.id)?.date ?? null,
     ...(shipments.length
       ? {
@@ -73,6 +110,28 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
               effectiveBusinessDate: lineDates.get(sh.shipmentLineId)?.date ?? null,
               original: sh.original,
               effective: effectiveShipment(sh, records).effective,
+              buckets: (() => {
+                const state = bucketStates.get(sh.shipmentLineId);
+                if (!state) return [];
+                const originals = new Map(
+                  state.original.map((bucket) => [
+                    `${bucket.batchId ?? ''}\u0000${bucket.grade ?? ''}\u0000${bucket.pieceWeightGrams}`,
+                    bucket,
+                  ]),
+                );
+                return state.effective.map((bucket) => {
+                  const original = originals.get(
+                    `${bucket.batchId ?? ''}\u0000${bucket.grade ?? ''}\u0000${bucket.pieceWeightGrams}`,
+                  );
+                  return {
+                    batchId: bucket.batchId,
+                    grade: bucket.grade,
+                    pieceWeightGrams: bucket.pieceWeightGrams,
+                    original: { packages: original?.pieces ?? 0, weightGrams: original?.weightGrams ?? 0 },
+                    effective: { packages: bucket.pieces, weightGrams: bucket.weightGrams },
+                  };
+                });
+              })(),
             })),
         }
       : {}),

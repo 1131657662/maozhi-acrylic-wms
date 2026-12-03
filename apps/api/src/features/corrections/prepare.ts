@@ -77,15 +77,18 @@ export async function prepareCorrection(db: Database, target: CorrectionTarget, 
   if (!lines.length) throw new AppError('CORRECTION_NO_CHANGE', '包数和吨数均未变化', 422);
   const sign = target.kind === 'inbound' ? 1 : -1;
   if (target.kind === 'inbound') return { ...original, lines, posted: [] };
+  // P3-3b2a：桶层更正由 create.ts 走 postOutboundBuckets；聚合层仍只准备包/吨变化。
+  const aggregate = lines.filter((line) => line.measureMode !== 'piece_weight');
   const posted = await prepareInventory(
     db,
     original.warehouse,
-    [...new Set(lines.map((line) => line.productCode))].map((code) => ({
+    [...new Set(aggregate.map((line) => line.productCode))].map((code) => ({
       ownerCode: original.owner,
       productCode: code,
-      packagesDelta: sign * lines.filter((l) => l.productCode === code).reduce((sum, l) => sum + l.delta.packages, 0),
+      packagesDelta:
+        sign * aggregate.filter((l) => l.productCode === code).reduce((sum, l) => sum + l.delta.packages, 0),
       weightDeltaGrams:
-        sign * lines.filter((l) => l.productCode === code).reduce((sum, l) => sum + l.delta.weightGrams, 0),
+        sign * aggregate.filter((l) => l.productCode === code).reduce((sum, l) => sum + l.delta.weightGrams, 0),
     })),
   );
   return { ...original, lines, posted };
