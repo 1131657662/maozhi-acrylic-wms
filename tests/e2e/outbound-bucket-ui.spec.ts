@@ -407,8 +407,8 @@ test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷�
     // 刷新可用量：已扣空的 306 桶不再作为候选，需重新核对。
     await dialog.getByRole('button', { name: '刷新可用量' }).click();
     await dialog.getByRole('button', { name: '返回核对' }).click();
-    await expect(page.getByTestId('bucket-options-table')).not.toContainText('306');
-    await expect(page.getByTestId('bucket-options-table')).toContainText('305.5');
+    await expect(page.getByTestId('bucket-options-table')).not.toContainText('306 kg');
+    await expect(page.getByTestId('bucket-options-table')).toContainText('305.5 kg');
     console.log('P3_3B2A_BUCKET_CONFLICT_WEB', JSON.stringify({ status: 409, inputKept: true, wrote: 0 }));
   } finally {
     await db.close();

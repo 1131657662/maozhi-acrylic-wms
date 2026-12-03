@@ -104,7 +104,7 @@ JOIN stock_buckets b ON b.warehouse_code=j.warehouse_code AND b.owner_code=j.own
  AND b.grade_key=IFNULL(j.grade,'') AND b.piece_weight_grams=j.piece_weight_grams AND b.is_shadow=0
 WHERE j.source_del_flag=0 AND j.inventory_layer='bucket'
  AND EXISTS(SELECT 1 FROM stocktakes t JOIN stocktake_bucket_snapshots s ON s.stocktake_id=t.id
-  WHERE t.status='completed' AND t.inventory_layer='bucket'
+  WHERE t.status='completed' AND t.inventory_layer='bucket' AND t.warehouse_code=j.warehouse_code
   AND s.owner_code=j.owner_code AND s.product_id=j.product_id
   AND s.batch_key=IFNULL(j.batch_id,'') AND s.grade_key=IFNULL(j.grade,'')
   AND s.piece_weight_grams=j.piece_weight_grams)
