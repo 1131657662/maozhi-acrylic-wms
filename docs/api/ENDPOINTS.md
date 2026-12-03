@@ -36,6 +36,15 @@
 | GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
 | GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
 | POST | /api/v1/stock/bucket-adjustments | web | 桶级手工调整：只调已有实桶件数，货主为桶键必需定位项；不跨货主/不新建桶键/不写聚合层 |
+| GET | /api/v1/stock/bucket-switch/cells | web | 可切 live 聚合库存列表（del=0）：expected 包/克重、可重建提示、切换运行与盘点暂停状态 |
+| POST | /api/v1/stock/bucket-switch/preview | web | 切换只读预检：expected、aggregate 水位、候选桶键、对账差额与阻断原因；不写库 |
+| POST | /api/v1/stock/bucket-switch/runs | web | 创建影子切换运行：只写 run 与 is_shadow=1 影子桶；不写流水、不改聚合、零删除 |
+| GET | /api/v1/stock/bucket-switch/runs | web | 切换运行列表：影子期/已提升/已中止/已被接管，含影子合计 |
+| GET | /api/v1/stock/bucket-switch/runs/{id} | web | 切换运行详情：run、影子桶行与审计事件（不含 UUID 展示字段） |
+| POST | /api/v1/stock/bucket-switch/runs/{id}/reconcile | web | 切换只读对账：当前 cell、水位、影子合计与可提升阻断原因 |
+| POST | /api/v1/stock/bucket-switch/runs/{id}/promote | web | 提升切换：成对 stock.bucket_switch 流水、聚合 cell 置 0、影子转实桶；失败零库存写入并中止 |
+| POST | /api/v1/stock/bucket-switch/runs/{id}/abort | web | 中止切换：只改状态并留审计；影子桶保留、库存零变化 |
+| POST | /api/v1/stock/bucket-switch/runs/{id}/retry | web | 接管/重开切换：旧 run 置 superseded，新 run 重算 expected/水位并原地复用影子桶 |
 | GET | /api/v1/accounting-periods | web | 会计期间列表：当前月与最近月份状态、关账版本与待确认入库/出库数量 |
 | GET | /api/v1/accounting-periods/current | web | 上海当前月的期间状态、待确认单号与快照摘要 |
 | GET | /api/v1/accounting-periods/{period} | web | 单月状态、待确认入库/出库单号与全部关账快照版本摘要 |

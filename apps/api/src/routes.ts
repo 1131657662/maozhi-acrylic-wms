@@ -16,6 +16,7 @@ import { bucketAdjustmentController } from './features/stock/bucket-adjust-contr
 import { stockMovementRouter } from './features/stock/movement-router.ts';
 import { stockAsOfRouter } from './features/stock/as-of-router.ts';
 import { stockBucketRouter } from './features/stock/bucket-router.ts';
+import { bucketSwitchRouter } from './features/stock/bucket-switch/router.ts';
 import { accountingPeriodRouter } from './features/accounting-periods/router.ts';
 import { catalogRouter } from './features/catalog/router.ts';
 import { handoffRouter } from './features/handoff/router.ts';
@@ -51,6 +52,7 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(stockMovementRouter(db, origins));
   router.use(stockAsOfRouter(db, origins));
   router.use(stockBucketRouter(db, origins));
+  router.use(bucketSwitchRouter(db, origins));
   router.use(accountingPeriodRouter(db, origins));
   router.use(dateCorrectionRouter(db, origins));
   router.use(shipmentRouter(db, origins));

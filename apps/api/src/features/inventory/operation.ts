@@ -10,7 +10,8 @@ export type OperationType =
   | 'inbound.reverse'
   | 'outbound.reverse'
   | 'stocktake.post'
-  | 'stock.correct';
+  | 'stock.correct'
+  | 'stock.bucket_switch';
 export interface InventoryOperation {
   id: string;
   type: OperationType;

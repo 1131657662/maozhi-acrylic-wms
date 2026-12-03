@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { stockMovementOperations } from './features/stock/movement-openapi.ts';
 import { stockAsOfOperations } from './features/stock/as-of-openapi.ts';
 import { stockBucketOperations } from './features/stock/bucket-openapi.ts';
+import { bucketSwitchOperations } from './features/stock/bucket-switch/openapi.ts';
 import { accountingPeriodOperations } from './features/accounting-periods/openapi.ts';
 import { masterOperations } from './features/master-data/openapi.ts';
 import { shareSchemas, type OpenApiPaths } from './openapi-schemas.ts';
@@ -85,6 +86,7 @@ export const operations: Operation[] = [
   ...stockMovementOperations,
   ...stockAsOfOperations,
   ...stockBucketOperations,
+  ...bucketSwitchOperations,
   ...accountingPeriodOperations,
   ...shipmentOperations,
   ...scanWorkbenchOperations,

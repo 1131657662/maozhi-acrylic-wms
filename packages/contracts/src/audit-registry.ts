@@ -204,6 +204,26 @@ export const auditActions: Record<string, AuditActionDefinition> = {
   ]),
   'accounting-period.reopen': entry('重开关账', 'accounting-period', true, ['status', 'version', 'reason']),
   'accounting-period.read': entry('查看会计期间', 'accounting-period', false, []),
+  'stock.bucket_switch.create': entry('创建库存切换运行', 'stock', false, [
+    'status',
+    'packages',
+    'weightGrams',
+    'watermark',
+  ]),
+  'stock.bucket_switch.promote': entry('提升库存切换', 'stock', true, [
+    'status',
+    'packages',
+    'weightGrams',
+    'watermark',
+  ]),
+  'stock.bucket_switch.abort': entry('中止库存切换', 'stock', true, ['status', 'reason']),
+  'stock.bucket_switch.supersede': entry('接管库存切换', 'stock', true, [
+    'status',
+    'packages',
+    'weightGrams',
+    'watermark',
+    'reason',
+  ]),
 };
 export const auditObjectNames: Record<string, string> = {
   inbound: '入库单',

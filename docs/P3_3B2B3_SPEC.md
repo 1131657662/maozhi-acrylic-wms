@@ -151,7 +151,7 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 |---|---|
 | `GET /stock/bucket-switch/cells` | 可切 live 聚合 cell 列表：`warehouseCode?`/`ownerCode?`/`productKeyword?`/`limit`（默认 20、最大 100）/`cursor`；返回 `productName/productModel/warehouseName/ownerName`、`packages`/`weightTonnes`、`canRebuild` 与原因、`runStatus?`、`stocktakePaused`。 |
 | `POST /stock/bucket-switch/preview` | 只读预检：cell + `sourceType('rebuild'\|'count')` + 实盘候选；返回 expected、水位、推导候选、对账差额、阻断原因、同键影子行状态；不写库。 |
-| `POST /stock/bucket-switch/runs` | 创建影子 run：cell + `sourceType` + 候选（可重建可省略，由服务端推导）+ `expectedPackages`/`expectedTonnes`（乐观校验）+ 原因；成功返回 run + 影子行；不写流水、不改聚合。 |
+| `POST /stock/bucket-switch/runs` | 创建影子 run：cell + `sourceType` + 候选（可重建可省略，由服务端推导）+ `expectedPackages`/`expectedWeightGrams`（乐观校验，100g 整数克）+ 原因；成功返回 run + 影子行；不写流水、不改聚合。 |
 | `GET /stock/bucket-switch/runs` | run 列表：状态/仓/货主/商品筛选、分页；状态中文标签由契约映射，不直出库值。 |
 | `GET /stock/bucket-switch/runs/:id` | run 详情：run、影子行（商品名/批号/等级/克重/件数，不展示 UUID）、最近审计（动作中文、操作人、时间、原因）。 |
 | `POST /stock/bucket-switch/runs/:id/reconcile` | 只读对账：返回 expected 与实际 cell、水位是否前进、影子合计、是否可提升与阻断原因（不写库）。 |
@@ -170,6 +170,11 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 | `BUCKET_SWITCH_STALE` | 409 | 创建乐观校验失败（cell 已变）或提升时水位前进/expected 变化；提升失败时 run 已置 aborted，库存零写入 |
 | `BUCKET_SWITCH_NOT_RETRYABLE` | 409 | 对 promoted/superseded run 发起接管 |
 | `BUCKET_SWITCH_NOT_ABORTABLE` | 409 | 对非 shadow run 中止 |
+| `BUCKET_SWITCH_NOT_PROMOTABLE` | 409 | 对非 shadow run 提升 |
+| `BUCKET_SWITCH_RUN_NOT_FOUND` | 404 | 切换运行不存在 |
+| `BUCKET_SWITCH_EFFECTIVE_DATE_INVALID` | 422 | 切换归属日早于该库存现有聚合流水 |
+| `BUCKET_SWITCH_CURSOR_INVALID` | 422 | 可切 cell 列表游标无效 |
+| `BUCKET_SWITCH_NOT_CONSERVED` | 409 | 提升时发现总量不守恒（事务回滚，不写库存） |
 | `BUCKET_SWITCH_UNSUPPORTED` | 409 | 旧库未应用 045（fail closed，不 500） |
 
 - 列表/详情只返回业务中文与业务编号（仓库名、货主名、商品名·型号、批号、等级、克重、件数）；UUID/内部 ID 只在登录态审计详情「原始数据」出现。
