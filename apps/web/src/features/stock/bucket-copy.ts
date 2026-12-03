@@ -13,8 +13,9 @@ export const bucketCopy = {
   totalQuantity: '两层合计（1 件 = 1 包）',
   shadowHint: '件重桶层只计实桶；影子桶只在切换运行中使用，不计入任何合计。',
   section: '件重桶层明细',
-  readonlyTag: '只读 · 仅实桶',
-  readOnlyHint: '件重桶当前只读；按桶出库扣减、撤销更正与桶级盘点尚未开放。',
+  readonlyTag: '仅实桶 · 不含影子桶',
+  readOnlyHint:
+    '件重桶明细只读展示；按桶出库在出库单确认时选择具体桶，件数调整需管理员在此操作。报表与工作台仍只含聚合层。',
   filterBatchNo: '批号',
   filterBatchNoPlaceholder: '批号包含',
   filterGrade: '等级',
@@ -43,4 +44,26 @@ export const bucketCopy = {
   summaryTonnes: '重量（吨）',
   countUnit: '桶',
   pieceUnit: '件',
+  adjust: '调整件数',
+  adjustTitle: '桶级调整 · 调整件数',
+  adjustHint: '只调整已有实桶的件数；货主、批次、等级与具体件重是桶键定位项，不能在这里修改。',
+  adjustKeyTitle: '桶键（只读）',
+  adjustCurrent: '当前件数',
+  adjustDelta: '件数调整量',
+  adjustAfter: '调整后件数',
+  adjustReason: '调整原因',
+  adjustPreview: '调整后预览（尚未提交）',
+  adjustNegative: '调整后件数不能为负',
+  adjustConfirmTitle: '确认调整桶件数',
+  adjustConfirm: '确认调整',
+  adjustCancel: '取消',
+  adjustBefore: '当前',
+  adjustAfterLabel: '调整后',
+  adjustDeltaLabel: '调整量',
+  adjustSuccess: '桶件数已调整',
+  adjustStaleHint: '件数已变化，输入已保留；请刷新当前件数并核对后重试。',
 } as const;
+
+export function signedBucketDelta(value: number): string {
+  return `${value > 0 ? '+' : ''}${value}`;
+}

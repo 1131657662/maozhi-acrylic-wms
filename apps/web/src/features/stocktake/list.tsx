@@ -20,11 +20,13 @@ import '../../components/BusinessList/style.css';
 
 export const stocktakeStatus = { counting: '进行中 · 仓库暂停确认', completed: '已回写完成', voided: '已作废' };
 const DEFAULT_PAGE_SIZE = '20';
+const layerLabel = (layer: PublicStocktake['inventoryLayer']) =>
+  layer === 'bucket' ? stocktakeCopy.layerBucket : stocktakeCopy.layerAggregate;
 const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => [
   {
     title: '盘点单号',
     dataIndex: 'number',
-    width: 270,
+    width: 200,
     fixed: 'left',
     render: (_, r) => (
       <Link to={`/stocktakes/${r.id}`} state={{ listReturn }}>
@@ -32,10 +34,17 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
       </Link>
     ),
   },
-  { title: '仓库', dataIndex: 'warehouseName', width: 160 },
+  { title: '仓库', dataIndex: 'warehouseName', width: 120 },
+  {
+    title: stocktakeCopy.layer,
+    width: 100,
+    render: (_, r) => (
+      <Tag color={r.inventoryLayer === 'bucket' ? 'processing' : 'default'}>{layerLabel(r.inventoryLayer)}</Tag>
+    ),
+  },
   {
     title: stocktakeCopy.mode,
-    width: 160,
+    width: 110,
     render: (_, r) =>
       r.mode === 'open'
         ? stocktakeCopy.open
@@ -45,15 +54,20 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
   },
   {
     title: '状态',
-    width: 200,
+    width: 175,
     render: (_, r) => <Tag color={r.status === 'counting' ? 'warning' : 'default'}>{stocktakeStatus[r.status]}</Tag>,
   },
-  { title: '实盘进度', width: 140, render: (_, r) => `${r.recordedCount} / ${r.lineCount} 行` },
-  { title: '差异行', width: 90, render: (_, r) => (r.visibility === 'visible' ? r.changedCount : '—') },
-  { title: businessCopy.stocktakeList1, width: 180, render: (_, r) => listTime(r.snapshotAt) },
+  {
+    title: '实盘进度',
+    width: 95,
+    render: (_, r) =>
+      `${r.recordedCount} / ${r.lineCount} ${r.inventoryLayer === 'bucket' ? '桶' : '行'}`,
+  },
+  { title: '差异行', width: 70, render: (_, r) => (r.visibility === 'visible' ? r.changedCount : '—') },
+  { title: businessCopy.stocktakeList1, width: 145, render: (_, r) => listTime(r.snapshotAt) },
   {
     title: '操作',
-    width: 90,
+    width: 65,
     fixed: 'right',
     render: (_, r) => (
       <Link to={`/stocktakes/${r.id}`} state={{ listReturn }}>
@@ -98,6 +112,7 @@ export function StocktakeList() {
     >
       <QueryFilter
         initialValues={params}
+        defaultCollapsed={false}
         onFinish={async (values) => {
           setSearch({ page: '1', pageSize: params.pageSize, ...nonEmpty(values) });
         }}
@@ -109,6 +124,14 @@ export function StocktakeList() {
           label="状态"
           options={Object.entries(stocktakeStatus).map(([value, label]) => ({ value, label }))}
         />
+        <ProFormSelect
+          name="inventoryLayer"
+          label={stocktakeCopy.layer}
+          options={[
+            { value: 'aggregate', label: stocktakeCopy.layerAggregate },
+            { value: 'bucket', label: stocktakeCopy.layerBucket },
+          ]}
+        />
       </QueryFilter>
       <StocktakeQueryState query={query}>
         <ProTable<PublicStocktake>
@@ -118,7 +141,7 @@ export function StocktakeList() {
           headerTitle="盘点记录"
           search={false}
           options={false}
-          scroll={{ x: 1130 }}
+          scroll={{ x: 1080 }}
           loading={query.isFetching}
           locale={{ emptyText: '暂无盘点单，点击“新建盘点”开始。' }}
           pagination={{

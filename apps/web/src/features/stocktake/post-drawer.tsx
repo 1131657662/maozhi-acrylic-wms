@@ -9,6 +9,7 @@ import { publicStocktakePreviewSchema, tonnes, type PublicStocktakePreview } fro
 import { request } from '../../api/client';
 import { usePostStocktake } from './use-post-stocktake';
 import { UnpostedTable } from './unposted-table';
+import { stocktakeBucketCopy } from './bucket-copy';
 
 export function StocktakePostDrawer({ initial, onClose }: { initial: PublicStocktakePreview; onClose: () => void }) {
   const [preview, setPreview] = useState(initial),
@@ -20,7 +21,8 @@ export function StocktakePostDrawer({ initial, onClose }: { initial: PublicStock
   const lock = useSubmitLock();
   useFormErrors(postError, form);
   const acknowledged = ackToken === preview.token,
-    take = preview.stocktake;
+    take = preview.stocktake,
+    bucket = take.inventoryLayer === 'bucket';
   async function refresh() {
     try {
       setPreview(await request(`/stocktakes/${take.id}/preview`, publicStocktakePreviewSchema));
@@ -56,8 +58,16 @@ export function StocktakePostDrawer({ initial, onClose }: { initial: PublicStock
         <Alert
           type="info"
           showIcon
-          title={`差异 ${take.changedCount} 行：${take.packagesDelta} 包 / ${tonnes(take.weightDeltaGrams)} 吨`}
-          description={`已录 ${take.recordedCount}/${take.lineCount} 行。差异始终按盘点开始时库存计算；包数与吨数分别核对。零差异也需人工完成，不写零变化流水。`}
+          title={
+            bucket
+              ? stocktakeBucketCopy.postSummary(take.changedCount, take.packagesDelta, take.weightDeltaGrams)
+              : `差异 ${take.changedCount} 行：${take.packagesDelta} 包 / ${tonnes(take.weightDeltaGrams)} 吨`
+          }
+          description={
+            bucket
+              ? stocktakeBucketCopy.postDescription(take.recordedCount, take.lineCount)
+              : `已录 ${take.recordedCount}/${take.lineCount} 行。差异始终按盘点开始时库存计算；包数与吨数分别核对。零差异也需人工完成，不写零变化流水。`
+          }
         />
         {preview.blockers.map((b) => (
           <Alert key={b.code} type="error" title={b.message} />

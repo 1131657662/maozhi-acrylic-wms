@@ -110,8 +110,9 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await expect(page.getByTestId('stock-bucket-summary-pieces')).toHaveText('2');
   await expect(page.getByTestId('stock-bucket-summary-tonnes')).toHaveText(tonnes(611000));
   await expect(page.getByTestId('stock-bucket-shadow-hint')).toContainText('影子桶');
-  // 不提供出库扣桶/库存调整等操作列。
-  await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(0);
+  // 桶层只提供管理员「调整件数」；出库扣桶在出库单确认、聚合库存调整仍走聚合层。
+  await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '调整件数', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /扣\s*桶|调整库存|出\s*库/ })).toHaveCount(0);
 
   // P3-3b1 t6 F3：最近变动显示层标记与件数/克重，桶入库不再显示 0 包/0 吨。
@@ -186,7 +187,8 @@ test('件重桶层错误/无桶状态：请求失败可重试，空范围显示�
   await expect(page.getByTestId('stock-bucket-summary-tonnes')).toHaveText(tonnes(0));
   // 桶层视图不渲染聚合层列表，也不提供出库扣桶。
   await expect(page.getByTestId('stock-list')).toHaveCount(0);
-  await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '调整件数', exact: true })).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: '库存层视图' })).toBeVisible();
   await screenshotWidths(page, 'p3-3b1-stock-buckets-empty');
 });
