@@ -4,7 +4,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import type { Cell, Period, Projection } from './types.ts';
 import { balanceFields, balanceFrom, dimensionFilter } from './sql.ts';
 import { normalizeEvent } from './normalize.ts';
-import { cellFor, reportPeriods } from './periods.ts';
+import { cellFor, chainFor, mergeChains, reportPeriods } from './periods.ts';
 import { consumeEvent, finishRow } from './accumulate.ts';
 import { validateAnchors } from './anchors.ts';
 import { totalBalance } from './totals.ts';
@@ -13,6 +13,7 @@ import { documentCounts } from './counts.ts';
 import { reportSnapshot, snapshotLocalTime, REPORT_BATCH_SIZE, type ReportSnapshot } from './snapshot.ts';
 import { recordMonthlyDocument, type MonthlyDocuments } from './monthly-documents.ts';
 import { analysisLedger } from './analysis-ledger.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 interface ProjectionState {
   monthlyDocuments: Map<string, MonthlyDocuments>;
@@ -31,6 +32,7 @@ interface ProjectionState {
   cutoffTime: string;
   turnoverOnly: boolean;
   analysis: boolean;
+  layered: boolean;
 }
 function consumeRow(state: ProjectionState, row: Row, event = normalizeEvent(row)): void {
   if (!state.analysis) state.digest.update(JSON.stringify(row));
@@ -41,7 +43,11 @@ function consumeRow(state: ProjectionState, row: Row, event = normalizeEvent(row
   state.cells.set(key, cell);
   cell.auditTail = event;
   if (event.historical) cell.auditHistoricalTail = event;
+  const chain = chainFor(cell, event, state.periods);
+  chain.auditTail = event;
+  if (event.historical) chain.auditHistoricalTail = event;
   if (event.localTime && event.localTime > state.cutoffTime) {
+    chain.hasLaterEvents = true;
     cell.hasLaterEvents = true;
     return;
   }
@@ -73,15 +79,16 @@ function consumeRow(state: ProjectionState, row: Row, event = normalizeEvent(row
 async function readEvents(db: Database, state: ProjectionState, query: ReportQuery): Promise<void> {
   const filter = dimensionFilter(query);
   if (state.analysis) {
-    for (const event of await analysisLedger(db, state.snapshot, query.owner ?? null)) consumeRow(state, {}, event);
+    for (const event of await analysisLedger(db, state.snapshot, query.owner ?? null, state.layered))
+      consumeRow(state, {}, event);
     return;
   }
   for (;;) {
     // A primary-key batch stays bounded; hash joins otherwise sort the remaining ledger on every batch.
     const rows = await db.all(
-      `SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${balanceFields},
+      `SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${balanceFields(state.layered)},
        COALESCE(s.inbound_receipt_id,s.order_id,sc.inbound_receipt_id,sc.outbound_order_id,NULLIF(s.source_order_no,'')) AS chartDocumentId
-       ${state.turnoverOnly ? balanceFrom.replace('FROM stock_journal s', 'FROM stock_journal s FORCE INDEX(PRIMARY)') : balanceFrom}
+       ${state.turnoverOnly ? balanceFrom(state.layered).replace('FROM stock_journal s', 'FROM stock_journal s FORCE INDEX(PRIMARY)') : balanceFrom(state.layered)}
       WHERE s.id>? AND s.id<=? ${filter.sql} ORDER BY s.id LIMIT ?`,
       [state.cursor, state.snapshot.watermarks.journalMaxId, ...filter.values, REPORT_BATCH_SIZE],
     );
@@ -95,6 +102,7 @@ export async function buildProjection(
   options: { captureEvents?: boolean; snapshot?: ReportSnapshot; turnoverOnly?: boolean; analysis?: boolean } = {},
 ): Promise<Projection> {
   const snapshot = options.snapshot ?? (await reportSnapshot(db, query));
+  const layered = await stockJournalLayersReady(db);
   const state: ProjectionState = {
     monthlyDocuments: new Map(),
     cells: new Map(),
@@ -112,8 +120,11 @@ export async function buildProjection(
     cutoffTime: snapshotLocalTime(snapshot),
     turnoverOnly: options.turnoverOnly ?? false,
     analysis: options.analysis ?? false,
+    layered,
   };
   await readEvents(db, state, query);
+  // 先按层链重放，再合并为仓品月度行；单数与锚点只作用于合并行。
+  for (const cell of state.cells.values()) mergeChains(cell, state.periods);
   if (!options.turnoverOnly && !options.analysis)
     await documentCounts(db, state.cells, { query, snapshot: state.snapshot });
   await validateAnchors(db, { ...state, query });
@@ -138,6 +149,7 @@ function finishProjection(
     monthlyDocuments: state.monthlyDocuments,
     snapshot: state.snapshot,
     cells: state.cells,
+    layered: state.layered,
     periods: state.analysis ? reportPeriods(query) : state.periods,
     detailTotal: state.detailTotal,
     chronological: state.chronological,

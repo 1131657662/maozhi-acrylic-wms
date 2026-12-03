@@ -1,4 +1,11 @@
-import { listFields, matchedLineFields, type ExportJob, type ExportRequest, type ListField } from '@wms/contracts';
+import {
+  listFields,
+  matchedLineFields,
+  stockListFields,
+  type ExportJob,
+  type ExportRequest,
+  type ListField,
+} from '@wms/contracts';
 import { hash } from '../../shared/hash.ts';
 import { reportNames } from './report-header.ts';
 import { reportKindSchema } from '@wms/contracts';
@@ -6,6 +13,9 @@ import { reportKindSchema } from '@wms/contracts';
 export function exportFields(request: ExportRequest, extra: ListField[] = []) {
   if (request.schema === 'matched_lines' && (request.kind === 'inbound' || request.kind === 'outbound'))
     return matchedLineFields(request.kind);
+  // P3-3b2b-2：库存全部层导出的数量列名标「合计」，必须与 writer 使用同一套字段。
+  if (request.kind === 'stock')
+    return [...stockListFields(request.query.layer === 'aggregate' ? 'aggregate' : 'all'), ...extra];
   return [...listFields[request.kind], ...extra];
 }
 

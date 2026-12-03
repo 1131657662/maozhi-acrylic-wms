@@ -71,7 +71,7 @@ export const workbenchCopy = {
   evidenceNote: '仅展示已登记证据；扫码不参与库存计算。设备实时队列不支持。',
   vehicleNote: '按车号关联单据，不表示车辆在装或离场状态。',
   asOf: '数据截至',
-  basis: '按入账日期统计',
+  basis: '按入账日期统计 · 含聚合层与件重桶层合计（1 件 = 1 包；件数×具体件重折吨）',
   previous: '较昨日同时段',
   packages: '包',
   tonnes: '吨',

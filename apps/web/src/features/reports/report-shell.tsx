@@ -1,5 +1,5 @@
 import { PrinterOutlined } from '@ant-design/icons';
-import { Alert, Button, Tooltip, theme } from 'antd';
+import { Button, Tooltip, theme } from 'antd';
 import type { BusinessListLayoutProps } from '../../components/BusinessList/layout';
 import { PageShell } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
@@ -46,13 +46,6 @@ export function ReportShell({
     >
       <div style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
         {ownerBar}
-        <div data-testid="report-layer-notice">
-          <Alert
-            type="warning"
-            showIcon
-            title="报表余额仅含聚合层（包/吨）；件重桶库存尚未并入本页合计，P3-3b2 并入桶后统一。件重桶明细请到库存页「件重桶层」查看。"
-          />
-        </div>
         <section
           aria-label={businessCopy.reportsFiltersLabel}
           data-testid="report-filter-section"

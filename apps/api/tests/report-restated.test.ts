@@ -20,9 +20,14 @@ test('B5d-2 default posted fields equal the pre-change 3348e30 baseline', async 
   try {
     const baseline = JSON.parse(readFileSync(new URL('./posted-report-baseline.json', import.meta.url), 'utf8'));
     assert.equal(baseline.commit, '3348e303bb85bf8fbfb2306667dc4ec2e854b20e');
-    assert.deepEqual(priorReportFields(await f.read()), baseline.monthly);
-    assert.deepEqual(priorReportFields(await f.details()), baseline.details);
-    assert.deepEqual(priorReportFields(await f.read({ basis: 'posted' })), baseline.monthly);
+    assert.deepEqual(priorReportFields(await f.read(), baseline.monthly), baseline.monthly);
+    assert.deepEqual(priorReportFields(await f.details(), baseline.details), baseline.details);
+    assert.deepEqual(priorReportFields(await f.read({ basis: 'posted' }), baseline.monthly), baseline.monthly);
+    // 新增字段显式断言（不重生成基线）：聚合行层名为“聚合层”，桶键字段为空。
+    const detail = (await f.details()).items[0]!;
+    assert.equal(detail.inventoryLayer, 'aggregate');
+    assert.equal(detail.inventoryLayerLabel, '聚合层');
+    assert.equal(detail.pieceWeightGrams, null);
   } finally {
     await f.dispose();
   }

@@ -16,6 +16,7 @@ import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
 import { stockJournalLayersReady } from '../../db/schema-support.ts';
+import { journalLayerSums } from './balance.ts';
 
 /**
  * P3-0b 截止库存：只读 stock_journal 的 effective_date（业务日期），不读 stock 当前值，
@@ -28,13 +29,14 @@ export async function readStockAsOf(db: Database, query: StockAsOfQuery): Promis
     const layered = await stockJournalLayersReady(tx);
     const owners = await resolveOwnerScope(tx, query.owner);
     const filter = new Conditions(query, owners);
+    const sums = journalLayerSums(layered);
     filter.warehouse('j.warehouse_code', 'w.name').product('j.product_code', 'p.name').owner('j.owner_code');
     const rows = await tx.all(
       `SELECT j.warehouse_code AS warehouseCode,COALESCE(w.name,j.warehouse_code) AS warehouseName,
       j.owner_code AS ownerCode,COALESCE(o.name,'${stockAsOfCopy.missingOwner}') AS ownerName,
       j.product_code AS productCode,p.name AS productName,
-      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END" : 'j.packages_delta'}) AS packages,
-      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END" : 'j.tonnes_delta'}) AS tonnes
+      ${sums.packages} AS packages,
+      ${sums.tonnes} AS tonnes
       FROM stock_journal j
       JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
       LEFT JOIN master_warehouses w ON w.code=j.warehouse_code

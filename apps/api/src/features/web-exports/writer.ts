@@ -73,11 +73,7 @@ export class XlsxWriter implements ExportWriter {
   }
   append(row: Record<string, unknown>): string[] {
     const display = this.config.fields.map((f) =>
-      f.type === 'kilograms'
-        ? (Number(row[f.key]) / 1000).toFixed(3)
-        : this.config.kind
-          ? listCellText(this.config.kind, { ...f, type: f.type }, row)
-          : String(row[f.key] ?? '-'),
+      this.config.kind ? listCellText(this.config.kind, { ...f, type: f.type }, row) : String(row[f.key] ?? '-'),
     );
     if (display.some((v) => v.length > 32767))
       throw new AppError('EXPORT_CELL_TOO_LONG', '文本超出 Excel 单元格容量，未生成截断文件', 422);

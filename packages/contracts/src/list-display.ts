@@ -64,7 +64,7 @@ export interface ListField {
   key: string;
   label: string;
   width: number;
-  type: 'text' | 'integer' | 'tonnes' | 'date';
+  type: 'text' | 'integer' | 'tonnes' | 'kilograms' | 'date';
   total?: false;
   defaultHidden?: boolean;
 }
@@ -149,6 +149,22 @@ export function matchedLineFields(kind: 'inbound' | 'outbound'): ListField[] {
     f('weightGrams', '重量（吨）', 'tonnes', 18),
   ];
 }
+/**
+ * P3-3b2b-2：库存列表 `layer=all` 的数量列是两层合计，导出表头必须标明「合计」；
+ * `layer=aggregate` 保持改造前单层列名。
+ */
+export function stockListFields(layer: 'all' | 'aggregate' = 'all'): ListField[] {
+  if (layer === 'aggregate') return listFields.stock;
+  const labels: Record<string, string> = {
+    packages: '库存包数（合计）',
+    weightGrams: '库存重量（吨，合计）',
+    pending: `${stockBalanceCopy.pending}（合计）`,
+    available: `${stockBalanceCopy.available}（合计）`,
+  };
+  return listFields.stock.map((field) =>
+    labels[field.key] ? { ...field, label: labels[field.key]! } : field,
+  );
+}
 export function listCellText(kind: ExportKind, field: ListField, row: Record<string, unknown>): string {
   const value = row[field.key];
   // P2-1：商品编码可能是内部 UUID；列表与导出（含 XLSX）按占位符处理，历史人工编码保留。
@@ -196,5 +212,6 @@ export function listCellText(kind: ExportKind, field: ListField, row: Record<str
   if (kind === 'stock' && field.key === 'warehouseCode') return `${row.warehouseName}（${value}）`;
   if (field.type === 'date') return listTime(String(value));
   if (field.type === 'tonnes') return (Number(value) / 1_000_000).toFixed(4);
+  if (field.type === 'kilograms') return (Number(value) / 1000).toFixed(3);
   return kind.startsWith('report-') ? publicReportText(String(value)) : String(value);
 }

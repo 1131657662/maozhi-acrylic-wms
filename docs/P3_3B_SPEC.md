@@ -2,7 +2,7 @@
 
 > 批次：P3-3b0（P3-3b 的前置段），起点 `master@c1ad379`（P4-1 合并后收尾），迁移 **044**。
 > 本批**只写 `docs/` 与 044 DDL**，不写入库/出库、不建桶、不做按桶扣减、不改 Web/端侧。
-> **状态边界（2026-12-03）：P3-3b0 已按用户批准合并 master（merge `f3523b1`，origin 同步），交付「规格 + 044 DDL」；P3-3b1 已注册/应用 044、新增 045、入库建桶并合并 master（merge `ab364b4`）：按件重行确认只写 `stock_buckets` 实桶与桶层流水（聚合 delta 0），无批号/无等级可建桶、同克重合并；新增 `GET /stock/buckets`，`/web/lists/stock` 增 `bucketSubtotal`，截止库存/040 快照/来源库存与旧 `/stock`/备份基线/停用守卫含实桶，含桶盘点与撤销/更正显式拒绝；Web 库存页看桶（聚合/件重桶分层小计 + `?layer=bucket` 只读实桶列表，不新增路由/侧栏、不提供出库扣桶）。**P3-3b2 已拆为 P3-3b2a（出库扣桶，迁移 046；短规格 `P3_3B2A_SPEC.md`）、P3-3b2b-1（桶级盘点/桶级调整，迁移 047；短规格 `P3_3B2B1_SPEC.md`）与 P3-3b2b 其余（报表/工作台并入桶、切换工具、`StockBalance`/全部层视图）。P3-3b2a 已完成并已按用户批准合并 master `b167f12`（origin 同步；代码/L3 `ac1a242`；046 已应用预览；F1–F6、O1/O2 已修，t7 pass；验收 `P3_3B2A_ACCEPTANCE.md`）。P3-3b2b-1 已完成并已按用户批准合并 master `1f9e578`（parents `6c16f8e` + `af93034`；代码/L3 `36e6c28`；验收 `P3_3B2B1_ACCEPTANCE.md`）：按完整桶键逐桶盘件数、只改桶层不转聚合、桶级手工调整件数与货主定位；**报表/工作台并入、全层视图、切换工具、入库件重撤销/更正当批不做**。本批不得写成「件重库存全部可用」**；`StockBalance.available` 按桶仍归后续 P3-2/P3-3b2b。
+> **状态边界（2026-12-03）：P3-3b0 已按用户批准合并 master（merge `f3523b1`，origin 同步），交付「规格 + 044 DDL」；P3-3b1 已注册/应用 044、新增 045、入库建桶并合并 master（merge `ab364b4`）：按件重行确认只写 `stock_buckets` 实桶与桶层流水（聚合 delta 0），无批号/无等级可建桶、同克重合并；新增 `GET /stock/buckets`，`/web/lists/stock` 增 `bucketSubtotal`，截止库存/040 快照/来源库存与旧 `/stock`/备份基线/停用守卫含实桶，含桶盘点与撤销/更正显式拒绝；Web 库存页看桶（聚合/件重桶分层小计 + `?layer=bucket` 只读实桶列表，不新增路由/侧栏、不提供出库扣桶）。**P3-3b2 已拆为 P3-3b2a（出库扣桶，迁移 046；短规格 `P3_3B2A_SPEC.md`）、P3-3b2b-1（桶级盘点/桶级调整，迁移 047；短规格 `P3_3B2B1_SPEC.md`）与 P3-3b2b 其余（报表/工作台并入桶、切换工具、`StockBalance`/全部层视图）。P3-3b2a 已完成并已按用户批准合并 master `b167f12`（origin 同步；代码/L3 `ac1a242`；046 已应用预览；F1–F6、O1/O2 已修，t7 pass；验收 `P3_3B2A_ACCEPTANCE.md`）。P3-3b2b-1 已完成并已按用户批准合并 master `1f9e578`（parents `6c16f8e` + `af93034`；代码/L3 `36e6c28`；验收 `P3_3B2B1_ACCEPTANCE.md`）：按完整桶键逐桶盘件数、只改桶层不转聚合、桶级手工调整件数与货主定位；**报表/工作台并入、全层视图、切换工具、入库件重撤销/更正当批不做**。**P3-3b2b-2 已开工（分支 `codex/p3-3b2b2-reports-layers`，起点 `master@ad9702a`，短规格 `P3_3B2B2_SPEC.md`，无迁移）：只做报表/工作台并入实桶、全部层合并视图与只读 `StockBalance`；切换工具仍归 b2b-3、入库件重撤销/更正归 b2c**。本批不得写成「件重库存全部可用」**；`StockBalance` 写服务/切换期可用量仍归后续批次。
 > 业务总纲仍以 `MULTI_OWNER_SPEC` §5.1–§5.8/§14、`DOMAIN_RULES` §1/§3、`DECISION_LOG`「P3-3a」与「P3-3b0」为准；冲突处按本文件（044 尚未启用，P3-3b1 落地时以本文件为口径）。
 
 ## 1. 本批理解
@@ -170,7 +170,7 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 
 - 可发量/合计 = 聚合层（`stock.packages`/`weight_tonnes`） + Σ 实桶（`pieces`/`pieces×piece_weight_grams`），**影子桶不计**。
 - 总包数口径 = 聚合层包数 + 桶层件数（1 件 = 1 包），但页面必须分层展示、标注层，不能混成一列。
-- 汇总由统一 `StockBalance` 读模型提供（P3-2/P3-3b1 实现），页面不得直接拼两层 SQL。
+- 汇总由统一 `StockBalance` 读模型提供（**P3-3b2b-2 落地只读实现**，`P3_3B2B2_SPEC` §3），页面不得直接拼两层 SQL；本批不做写服务。
 - 空桶（`pieces=0`）保留行用于显示最近位置/历史，不计入可发量。
 
 ### 4.3 流水契约（层、delta、切换）
@@ -205,11 +205,11 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 
 | 读路径 | 现状 | 目标口径 | 归属 |
 |---|---|---|---|
-| 039 截止库存 `stock/as-of.ts` | 按 `effective_date` 汇总 `stock_journal` 聚合 delta | 总量 = 聚合 + 实桶（按有效业务日；桶流水同日期） | **b1** |
-| 040 关账快照 `accounting-periods/snapshot.ts` | 汇总 journal 聚合 delta 写快照行 | 快照总量 = 聚合 + 实桶；重开/重述仍以总量对账 | **b1** |
-| 报表 `reports/sql.ts`（`balanceFrom`）、`reports/anchors.ts`、`reports/analysis-ledger.ts`、`reports/projection.ts`、`reports/diagnostics.ts` | journal 聚合余额/周转/锚点 | **当前仅聚合层**：四类报表页显示可见「报表余额仅含聚合层（包/吨）」提示，不得把合计当作总库存；报表余额/周转/库龄/明细并入实桶**延期 P3-3b2**（DECISION_LOG P3B1-1）；分层列/周转拆分归 P3-2 | **P3-3b2**（并入桶）/ **P3-2**（分层视图）；b1 只做可见标注与台账 |
-| 流水/动态 `stock/journal.ts`、`stock/movement-row.ts`、`analysis/movement-query.ts`、`workbench/*` | 只读聚合 delta | movements/peek/最近变动 API 与 Web 显示 `inventoryLayer`/`piecesDelta`/`pieceWeightGrams`；工作台今日入库/出库与 14 日趋势**当前仅聚合层**并显示可见提示（P3B1-1），并入桶延期 P3-3b2 | **b1**（流水层字段/最近变动）/ **P3-3b2**（工作台并入桶） |
-| 库存列表/汇总 `web-lists/stock.ts` | 只读 `stock` 表 | 合计 = 聚合 + 实桶；分层列/筛选项归 P3-2 | **b1**（合计）/ **P3-2**（两层视图） |
+| 039 截止库存 `stock/as-of.ts` | 按 `effective_date` 汇总 `stock_journal` 聚合 delta | 总量 = 聚合 + 实桶（按有效业务日；桶流水同日期）；本批改由 `StockBalance.journalLayerSums/cellBalances` 统一换算，结果不变 | **b1**（已完成，本批统一片段） |
+| 040 关账快照 `accounting-periods/snapshot.ts` | 汇总 journal 聚合 delta 写快照行 | 快照总量 = 聚合 + 实桶；重开/重述仍以总量对账；本批统一到 `StockBalance` 片段，结果不变 | **b1**（已完成，本批统一片段） |
+| 报表 `reports/sql.ts`（`balanceFrom`）、`reports/anchors.ts`、`reports/analysis-ledger.ts`、`reports/projection.ts`、`reports/diagnostics.ts` | journal 聚合余额/周转/锚点 | **本批并入实桶**：桶流水归一为层内等价包/克并逐层重放；余额/收发/周转/库龄/明细/重述/导出 = 聚合 + 实桶（影子不计），按层核对后合计；明细增「库存层」列；删除「仅聚合层」提示；分层周转/分层列归 P3-2/P5-1 | **P3-3b2b-2**（`P3_3B2B2_SPEC` §4）/ **P3-2**（分层视图） |
+| 流水/动态 `stock/journal.ts`、`stock/movement-row.ts`、`analysis/movement-query.ts`、`workbench/*` | 只读聚合 delta | movements/peek/最近变动 API 与 Web 显示 `inventoryLayer`/`piecesDelta`/`pieceWeightGrams`（b1 已完成）；**工作台今日/出库、环比与 14 日趋势本批并入实桶**并删除「仅聚合层」提示；看板/分析共用投影与派生引擎，同批归一 | **b1**（流水层字段/最近变动）/ **P3-3b2b-2**（工作台 + 看板同口径） |
+| 库存列表/汇总 `web-lists/stock.ts` | 只读 `stock` 表 + 桶小计 | **本批新增「全部层」合并视图**：行集 = live 聚合行 ∪ 实桶仓品（含桶-only），`packages/weightGrams/onHand/待发/可发` = 两层合计，`layers.*` 保留分层值；库龄逐层 FIFO 后合计；保留聚合层/件重桶层视图；导出按同一合并关系；分层筛选项归 P3-2 | **P3-3b2b-2**（`P3_3B2B2_SPEC` §6）/ **P3-2**（分层筛选/列） |
 | Web `/stock/by-source` 合计与小计（`stock/source-repository.ts` 的 `sourceStockRows`/`sourceStockSubtotal`、`stock/source-service.ts`、路由） | 只读 `stock` 表（`source_del_flag=0`，按商品 `source_kind` 过滤）；小计只含聚合行 | 合计/小计 = 该来源聚合行 + 该来源商品的**实桶**（桶按 `product_id → master_products.source_kind` 归来源；影子不计）；若产品来源无法归类，实桶进 `unclassified` 提示；API 必须返回分层字段与来源小计，未含实桶时不得显示为总量 | **b1** |
 | 来源流水 `stock/source-repository.ts` 的 `sourceJournalRows`、`stock/journal-row.ts` | 只取 journal 聚合 delta 并格式化为包/吨 | 返回桶行的 `inventoryLayer/piecesDelta/pieceWeightGrams/piecesBefore/After`；聚合行桶键为 NULL、桶行聚合 delta=0；来源过滤按 `product_code`/`product_id` 命中桶行 | **b1**（API）/ **b2**（Web 展示） |
 | 旧确认实发 `outbound/original-actual.ts`（`legacyConfirmationFrom`/`originalActualSql`） | 从 `stock_journal` 取 pre-016 `outbound.confirm` 且无 shipment 的 `-packages_delta`/`-tonnes_delta` 求和 | **层中立、不受影响**：该分支只覆盖 016 前的聚合确认；桶行来自 b2 的现代确认且必有 shipment，且桶行聚合 delta=0，双重排除；b1 用 fixture 验证旧实发数值不变 | **b1**（验证，不改口径） |
@@ -225,7 +225,7 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 | 货主候选 `master-data/owners.ts` | 从 `stock` 取货主 | **聚合调整仍只写聚合层**：b1 不把桶货主并入候选（避免桶-only cell 误写聚合库存）；桶级调整由 `P3-3b2b-1` 的 `POST /stock/bucket-adjustments` 显式传 `ownerCode`（不推断候选，P3B1-3 的桶层口径） | **P3-3b2b-1**（桶层）/ 聚合层保持 |
 | 备份/报表水位 `reports/snapshot.ts`、`workbench/read.ts` 的 `MAX(stock_journal.id)` | 全表 max id | 切换/桶流水会使水位前进，语义不变；不得用层过滤掉证据 | **b1**（验证） |
 
-**验收（b1/b2 必须带）**：同一 fixture 下，聚合 cell = A（包/吨）、实桶 = B（件/克），则**已适配的总量读路径**（as-of、040 快照、库存列表分层小计、`/stock/by-source` 小计、旧 `/stock` 合计、备份基线等）= A+B；分层视图 = A / B 各自；影子桶不计；桶行聚合 delta=0，故适配前后的聚合层结果不变（无重复计数）；040 关账快照/重述总量不变；含桶 cell 的盘点在 b2 前被拒绝；`maintenance/baseline` 指纹包含桶行；**报表页与工作台今日/趋势当前仅聚合层，必须显示可见「仅聚合层」提示并登记 P3B1-1 延期，不得宣称总库存**；`/stock/by-source` 来源流水能按层显示桶行；旧确认实发数值不变；日期更正同时移动聚合与桶流水。
+**验收（b1/b2 必须带）**：同一 fixture 下，聚合 cell = A（包/吨）、实桶 = B（件/克），则**已适配的总量读路径**（as-of、040 快照、库存列表分层小计、`/stock/by-source` 小计、旧 `/stock` 合计、备份基线等）= A+B；分层视图 = A / B 各自；影子桶不计；桶行聚合 delta=0，故适配前后的聚合层结果不变（无重复计数）；040 关账快照/重述总量不变；含桶 cell 的盘点在 b2 前被拒绝；`maintenance/baseline` 指纹包含桶行；**P3-3b1 的「报表/工作台仅聚合层」提示由 P3-3b2b-2 并入实桶后删除（`P3_3B2B2_SPEC` §4/§5）**；`/stock/by-source` 来源流水能按层显示桶行；旧确认实发数值不变；日期更正同时移动聚合与桶流水。
 
 ### 4.5 禁止清单
 
@@ -242,7 +242,7 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 - 逐仓/货主/商品：`stock` 包数/吨数与 `stock_journal` **aggregate** 层流水累计一致；`stock_buckets` 件数与 **bucket** 层 `pieces_delta` 按**完整桶键**（`warehouse_code,owner_code,product_id,batch_id,grade,piece_weight_grams`）逐键一致；聚合行的 `product_id/batch_id/grade` 必须为 NULL，不得用聚合行的空键去碰桶键。
 - 反向/更正：桶层反向流水的 `(product_id,batch_id,grade,piece_weight_grams)` 必须等于原桶键；不得把 305.5kg 的反向写到 306.0kg 桶，也不得用聚合行冲桶。
 - 桶键比较必须用 NULL 安全等值（SQL `<=>` 或 `COALESCE` 归一），因为无批次/未分级桶的 `batch_id/grade` 为 NULL；普通 `=` 会把 NULL 桶漏掉或误配。
-- 总量：**已适配读路径**（as-of/040 关账快照/库存列表分层小计/来源库存与旧 `/stock`/备份基线等）= `stock` 聚合 + Σ实桶；**报表页与工作台今日/趋势当前仅聚合层，必须显示可见「仅聚合层」提示（DECISION_LOG P3B1-1），报表/工作台并入桶延期 P3-3b2，不得把其合计当作总库存**。
+- 总量：**已适配读路径**（as-of/040 关账快照/库存列表分层小计与「全部层」合并行/来源库存与旧 `/stock`/备份基线等）= `stock` 聚合 + Σ实桶；**P3-3b2b-2 起四类报表与工作台今日/趋势同样 = 聚合 + 实桶（影子不计），按层链重放后合计，不再有「仅聚合层」提示**；分层周转/分层列仍归 P3-2/P5-1，不得把合计宣称为分层指标。
 - 同一业务键实桶唯一（主键保证）；`is_shadow=1` 的行不出现在任何可发量查询，也没有流水。
 - 每笔确认只产生一层流水（按 `source_line_id` 分组，层集合大小 = 1）；桶行聚合 delta 恒 0，聚合行桶键列恒 NULL。
 - 切换成对流水净额 0（聚合 -N/-W + 桶 +pieces×grams），且总量前后相等。
@@ -456,9 +456,11 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 | **P3-3b1 入库建桶** | 注册/应用 044（先跑六项 preflight）；行写入补身份列；**045**：journal 层/pieces 列 + 桶键列 `product_id/batch_id/grade` + 两条 FK/逐层/桶键索引、switch runs（含 `source_del_flag=0`、reopen/supersede 列）、`switch_run_id`、`stock.bucket_switch` 操作类型、down 守卫与 down→up 重放；确认入库按 `piece_weight` 逐件建桶、按 §4 只写一层；切换工具（保留/重建/实盘/影子，按 §5.4 live cell/水位/成对流水/接管）；**§4.4 b1 门禁**：as-of/040 快照/库存列表分层小计/`/stock/by-source` 小计/来源流水/停用守卫/备份基线/单据证据/盘点拒绝等适配；**报表页与工作台今日/趋势当前仅聚合层并显示可见提示（P3B1-1），并入桶延期 P3-3b2**；库存页两层最小实现 | 本批 + P3-2 读模型口径 |
 | **P3-3b2a 出库扣桶** | Web 按件重行选具体桶实发；服务端按桶扣减 `stock_buckets` 并写桶层流水（聚合列全 0）；发货记录/差异（桶明细由同事务流水派生）；**出库**撤销/更正回原桶键；按桶可用量；迁移 **046** `document_correction_bucket_lines`（桶层更正证据）；不改聚合层/盘点/报表/切换；入库件重单撤销/更正仍保持 409 延期 | P3-3b1 |
 | **P3-3b2b-1 桶级盘点/桶级调整（已完成并合并 master `1f9e578`，代码/L3 `36e6c28`）** | 盘点头 `inventory_layer` 分层；桶层按完整桶键逐桶盘件数（明盘）、差异预览/回写/作废、同仓锁仓；只改桶层 `stock_buckets.pieces` 与桶流水，**不转聚合/不置 0 聚合**；桶级手工调整件数（货主显式定位、原因、`expectedPieces`）；**047** 桶层快照/读数；Web 盘点页桶层 + 库存页桶调整入口；不做盲盘/发现行/导出/报表并入/切换/全层视图 | P3-3b2a |
-| **P3-3b2b-2 / b2b-3 / b2c** | **b2b-2** 报表/工作台并入实桶并删除「仅聚合层」提示；**b2b-3** 旧聚合切换工具（保留/可重建/实盘/影子/接管）、`StockBalance` 双层服务与「全部层」合并视图；**b2c** 入库件重单撤销/更正（保持 409 延期） | P3-3b2a、P3-1/P3-2 |
+| **P3-3b2b-2 报表并入实桶 + 全部层合并视图 + StockBalance 只读（已开工，短规格 `P3_3B2B2_SPEC`，无迁移）** | 四类报表与工作台 KPI/趋势并入实桶（桶流水归一为层内等价包/克、逐层重放后合计，影子不计）、明细增「库存层」列并删除「仅聚合层」提示；Web 库存页「全部层」默认合并视图（三层数量/分层待发可发/展开分层明细，保留聚合层与件重桶层视图）；统一只读 `StockBalance`（`journalLayerSums`/`cellBalances`/`bucketBalances`/`pendingByLayer`）；不写库、不改迁移 | P3-3b2a、P3-3b2b-1 |
+| **P3-3b2b-3** | 旧聚合切换工具（保留/可重建/实盘/影子/接管，`stock.bucket_switch` 成对流水与 switch runs）；切换期影子台账/接管链 | P3-1/P3-2、b2b-2 |
+| **P3-3b2c** | 入库件重单撤销/更正（当前保持 409 `BUCKET_LAYER_UNSUPPORTED`） | 后续批次 |
 | P3-1 | `stock`→`stock_aggregate` + `product_id` 键、读模型兼容 | F2 前置；不阻塞 044 |
-| P3-2 | `StockBalance` 双层服务 + 库存页两层 | P3-1/044 |
+| P3-2 | `StockBalance` 双层服务 + 库存页两层（**只读读模型与「全部层」合并视图已由 P3-3b2b-2 提前落地；写服务/分层筛选与列仍看 P3-2**） | P3-1/044 |
 
 - 044 的桶键与 `is_shadow` 语义在 P3-3b1/P3-3b2 **不得回改**；如需新增维度（如货主维度开关）另立迁移与台账。
 - 端侧（PDA/小程序）只提交作业结果，不写桶、不扣桶；Web 是唯一确认点（`DEVICE_ENDPOINT_SPEC`）。
@@ -479,4 +481,4 @@ MySQL 的唯一索引把 NULL 当作互不相等：若直接把可空 `batch_id`
 
 ## 10. 不做（再次声明）
 
-入库建桶/出库扣桶/按桶实发、`StockBalance`、`stock_aggregate`、Web/端侧、报表/工作台并入、切换工具、全层视图、历史单据迁移、P2-6 导入、等级/批次主数据扩展、多租户/权限。**P3-3b0 交付本规格 + 044 DDL（已合并 master `f3523b1`）；P3-3b1 已注册/应用 044、新增 045、入库建桶与 Web 看桶（已合并 master `ab364b4`）；P3-3b2a 只做出库扣桶与 046；P3-3b2b-1 只做桶层盘点/桶级调整与 047（`P3_3B2B1_SPEC`，已完成并合并 master `1f9e578`），报表并入/切换/全层视图/入库撤销仍归 b2b-2/b2b-3/b2c。**
+入库建桶/出库扣桶/按桶实发、`stock_aggregate`、Web/端侧、切换工具、历史单据迁移、P2-6 导入、等级/批次主数据扩展、多租户/权限。**P3-3b0 交付本规格 + 044 DDL（已合并 master `f3523b1`）；P3-3b1 已注册/应用 044、新增 045、入库建桶与 Web 看桶（已合并 master `ab364b4`）；P3-3b2a 只做出库扣桶与 046；P3-3b2b-1 只做桶层盘点/桶级调整与 047（`P3_3B2B1_SPEC`，已完成并合并 master `1f9e578`）**；**P3-3b2b-2 只做报表/工作台并入实桶、全部层合并视图与只读 `StockBalance`（`P3_3B2B2_SPEC`，无迁移，未合并前不得写「已合并」）**；切换工具与入库件重撤销/更正仍归 b2b-3/b2c。

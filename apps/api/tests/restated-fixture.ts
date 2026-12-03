@@ -104,6 +104,18 @@ export async function appendDateCorrection(db: Database, revision = 1): Promise<
     ],
   );
 }
-export function priorReportFields(result: { items: unknown[]; total: number; report: unknown }) {
-  return JSON.parse(JSON.stringify({ items: result.items, total: result.total, report: result.report }));
+export function priorReportFields(
+  result: { items: unknown[]; total: number; report: unknown },
+  baseline?: { items: unknown[] },
+) {
+  // P3-3b2b-2：明细新增库存层/桶键字段；与历史基线比较时只比较基线已有字段，新增字段另行断言。
+  const keys = baseline?.items.length
+    ? Object.keys(baseline.items[0] as Record<string, unknown>)
+    : undefined;
+  const items = keys
+    ? result.items.map((row) =>
+        Object.fromEntries(keys.map((key) => [key, (row as Record<string, unknown>)[key]])),
+      )
+    : result.items;
+  return JSON.parse(JSON.stringify({ items, total: result.total, report: result.report }));
 }

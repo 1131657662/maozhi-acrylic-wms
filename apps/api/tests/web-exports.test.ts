@@ -120,3 +120,32 @@ test('B1b2 stale selected rows reject, unauthorized channels cannot export', asy
     await f.dispose();
   }
 });
+
+test('P3-3b2b-2 T4-F4 layer=all 库存导出列名标「合计」，聚合层导出保持原列名', async () => {
+  const f = await exportFixture(30);
+  try {
+    const all = await exportInput(f, 'stock');
+    const allJob = await f.service.create(all.input, actor);
+    const allReady = await waitExport(f, allJob.id);
+    assert.equal(allReady.state, 'ready', allReady.error ?? '');
+    const allSheets = await workbook(f, allJob.id);
+    const allHeader = (allSheets.sheet.getRow(1).values as unknown[]).slice(1).map(String);
+    assert.ok(allHeader.includes('库存包数（合计）'), JSON.stringify(allHeader));
+    assert.ok(allHeader.includes('库存重量（吨，合计）'), JSON.stringify(allHeader));
+
+    const query = { ...all.input.query, layer: 'aggregate' };
+    const list = await f.api.get('/api/v1/web/lists/stock').query(query).set('Cookie', f.cookie).expect(200);
+    const aggregate = await f.service.create(
+      { ...all.input, requestId: randomUUID(), query, viewToken: list.body.data.viewToken },
+      actor,
+    );
+    const aggregateReady = await waitExport(f, aggregate.id);
+    assert.equal(aggregateReady.state, 'ready', aggregateReady.error ?? '');
+    const aggregateSheets = await workbook(f, aggregate.id);
+    const aggregateHeader = (aggregateSheets.sheet.getRow(1).values as unknown[]).slice(1).map(String);
+    assert.ok(aggregateHeader.includes('库存包数'), JSON.stringify(aggregateHeader));
+    assert.ok(!aggregateHeader.includes('库存包数（合计）'), JSON.stringify(aggregateHeader));
+  } finally {
+    await f.dispose();
+  }
+});

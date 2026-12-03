@@ -28,26 +28,36 @@ import { MovementDrawer } from './movement-drawer';
 import { useLocation, useSearchParams } from '@umijs/max';
 import { reportInteractionCopy } from '../reports/interaction-copy';
 
-type StockLayer = 'aggregate' | 'bucket';
+type StockLayer = 'all' | 'aggregate' | 'bucket';
 
 const LAYER_PARAM = 'layer';
+const ALL_LAYER = 'all';
+const AGGREGATE_LAYER = 'aggregate';
 const BUCKET_LAYER = 'bucket';
 const EMPTY_STOCK_LIST = { items: [] as WebStockRow[], total: 0, page: 1, pageSize: 50 };
 const AGGREGATE_SORT_FIELDS = ['warehouseCode', 'productCode', 'productName', 'packages', 'weightGrams'];
 
+/** 库存层视图：缺省 = 全部层合并视图；`layer=bucket` 仍走件重桶面板。 */
+function stockLayerFrom(search: URLSearchParams): StockLayer {
+  const value = search.get(LAYER_PARAM);
+  if (value === BUCKET_LAYER) return BUCKET_LAYER;
+  if (value === AGGREGATE_LAYER) return AGGREGATE_LAYER;
+  return ALL_LAYER;
+}
+
 /** 桶层筛选/排序键只用于 `/stock/buckets`，不能透传给 `/web/lists/stock`（后者严格校验未知参数）。 */
-function aggregateQueryParams(params: Record<string, string>, bucketView: boolean): Record<string, string> {
+function stockQueryParams(params: Record<string, string>, layer: StockLayer): Record<string, string> {
   const { batchNo: _batchNo, grade: _grade, pieceWeight: _pieceWeight, layer: _layer, ...rest } = params;
-  if (!bucketView && !AGGREGATE_SORT_FIELDS.includes(rest.sortBy ?? '')) {
-    return { ...rest, sortBy: 'warehouseCode', direction: 'asc' };
-  }
-  return rest;
+  if (layer === BUCKET_LAYER) return rest;
+  const next = layer === AGGREGATE_LAYER ? { ...rest, [LAYER_PARAM]: AGGREGATE_LAYER } : rest;
+  if (!AGGREGATE_SORT_FIELDS.includes(next.sortBy ?? '')) return { ...next, sortBy: 'warehouseCode', direction: 'asc' };
+  return next;
 }
 
 export function StockWorkspace() {
   const location = useLocation();
   const [search, setSearch] = useSearchParams();
-  const layer: StockLayer = search.get(LAYER_PARAM) === BUCKET_LAYER ? BUCKET_LAYER : 'aggregate';
+  const layer = stockLayerFrom(search);
   const bucketView = layer === BUCKET_LAYER;
   const admin = useIsAdmin();
   const state = useListState(
@@ -56,7 +66,7 @@ export function StockWorkspace() {
     {},
     ['source', 'drilldown', 'fromDay', 'toDay', 'cutoffDay', 'basis', 'movement', 'movements', 'types'],
   );
-  const stockParams = aggregateQueryParams(state.params, bucketView);
+  const stockParams = stockQueryParams(state.params, layer);
   const stockListQuery = useQuery({
     ...webListKeys.stock(stockParams),
     placeholderData: keepPreviousData,
@@ -75,15 +85,23 @@ export function StockWorkspace() {
     scope,
     disabled: bucketView || (stockListQuery.isPlaceholderData ?? false),
     open: setJournalRow,
+    showLayers: layer === ALL_LAYER,
   });
   // 桶层视图不渲染聚合列表，但 BusinessList 仍需要一份已完成的 query；不要让聚合请求在桶层触发。
   const listQuery = bucketView
-    ? { data: EMPTY_STOCK_LIST, error: null, isPending: false, isFetching: false, isPlaceholderData: false, refetch: () => undefined }
+    ? {
+        data: EMPTY_STOCK_LIST,
+        error: null,
+        isPending: false,
+        isFetching: false,
+        isPlaceholderData: false,
+        refetch: () => undefined,
+      }
     : stockListQuery;
   function switchLayer(next: StockLayer) {
     const params = new URLSearchParams(search);
-    if (next === BUCKET_LAYER) params.set(LAYER_PARAM, BUCKET_LAYER);
-    else params.delete(LAYER_PARAM);
+    if (next === ALL_LAYER) params.delete(LAYER_PARAM);
+    else params.set(LAYER_PARAM, next);
     for (const key of ['page', 'pageSize', 'sortBy', 'direction', 'batchNo', 'grade', 'pieceWeight'])
       params.delete(key);
     setSearch(params);
@@ -93,16 +111,17 @@ export function StockWorkspace() {
       <BusinessList
         state={state}
         query={listQuery}
-        config={stockListConfig(state, setSelected, admin)}
+        config={stockListConfig(state, setSelected, admin, layer, () => switchLayer(BUCKET_LAYER))}
         filters={<StockFilters state={state} layer={layer} />}
         beforeResults={
           <Toolbar>
             <Segmented
               aria-label={bucketCopy.layerLabel}
               value={layer}
-              onChange={(value) => switchLayer(value === BUCKET_LAYER ? BUCKET_LAYER : 'aggregate')}
+              onChange={(value) => switchLayer(value as StockLayer)}
               options={[
-                { label: bucketCopy.layerAggregate, value: 'aggregate' },
+                { label: bucketCopy.layerAll, value: ALL_LAYER },
+                { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
                 { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
               ]}
             />
@@ -153,7 +172,11 @@ function StockFilters({ state, layer }: { state: ListState; layer: StockLayer })
       <WarehouseFilter />
       {layer === BUCKET_LAYER && (
         <>
-          <ProFormText name="batchNo" label={bucketCopy.filterBatchNo} placeholder={bucketCopy.filterBatchNoPlaceholder} />
+          <ProFormText
+            name="batchNo"
+            label={bucketCopy.filterBatchNo}
+            placeholder={bucketCopy.filterBatchNoPlaceholder}
+          />
           <ProFormText name="grade" label={bucketCopy.filterGrade} placeholder={bucketCopy.filterGradePlaceholder} />
           <ProFormText
             name="pieceWeight"
@@ -174,13 +197,19 @@ function StockFilters({ state, layer }: { state: ListState; layer: StockLayer })
   );
 }
 
-function stockListConfig(state: ListState, onAdjust: (row: WebStockRow) => void, canAdjust: boolean) {
+function stockListConfig(
+  state: ListState,
+  onAdjust: (row: WebStockRow) => void,
+  canAdjust: boolean,
+  layer: StockLayer,
+  onViewBucket: (row: WebStockRow) => void,
+) {
   return {
     name: 'stock' as const,
     title: stockPageCopy.title,
     icon: <InboxOutlined />,
     description: stockPageCopy.description,
-    columns: stockListColumns(onAdjust, canAdjust),
+    columns: stockListColumns(onAdjust, canAdjust, layer, onViewBucket),
     emptyText: (
       <OwnerEmpty
         state={state}

@@ -31,6 +31,8 @@ export const businessCopy = {
   reportsBasisOptionPosted: '入账视图',
   reportsBasisOptionRestated: '重述视图',
   reportsCurrentBasis: '当前口径：',
+  reportsLayerBasis:
+    '余额/收发/周转/库龄 = 聚合层 + 实桶（1 件 = 1 包；件数×具体件重折吨），按层重放后合计；影子桶不计。',
   reportsAsOf: '数据截至：',
   reportsShanghaiTime: '上海时间',
   reportsJournalWatermark: '流水水位：',

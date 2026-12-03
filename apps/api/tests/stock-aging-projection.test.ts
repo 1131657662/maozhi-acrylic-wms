@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import { projectStockAging } from '../src/features/stock/aging-projection.ts';
 import { ageBuckets, applyFifo, emptyFifo } from '../src/features/reports/fifo.ts';
 import { agingEvent, AGING_AS_OF } from './stock-aging-fixture.ts';
+import type { LedgerEvent } from '../src/features/reports/types.ts';
 
-const stock = (weightGrams: number) => ({ packages: 0, weightGrams, sourceRow: null });
+const stock = (weightGrams: number) => ({
+  layer: 'aggregate' as const,
+  events: [] as LedgerEvent[],
+  closing: { packages: 0, grams: weightGrams },
+  sourceRow: null,
+});
+const chain = (events: LedgerEvent[], weightGrams: number) => [{ ...stock(weightGrams), events }];
 for (const [days, index] of [
   [0, 0],
   [30, 0],
@@ -23,7 +30,7 @@ for (const [days, index] of [
       localTime: time.toISOString().slice(0, 19).replace('T', ' '),
       postedAt: time.toISOString(),
     });
-    const result = projectStockAging([event], stock(1_000_000), AGING_AS_OF);
+    const result = projectStockAging(chain([event], 1_000_000), AGING_AS_OF);
     const expected = [0, 0, 0, 0, 0];
     expected[index!] = 1_000_000;
     assert.deepEqual(result, { agingBuckets: expected, unagingGrams: 0 });
@@ -49,7 +56,7 @@ test('部分 FIFO 耗用和出库撤销恢复原年龄；旧报表分档不变',
     afterGrams: 1_500_000,
   });
   const events = [old, fresh, out];
-  assert.deepEqual(projectStockAging(events, stock(1_500_000), AGING_AS_OF), {
+  assert.deepEqual(projectStockAging(chain(events, 1_500_000), AGING_AS_OF), {
     agingBuckets: [1_000_000, 0, 500_000, 0, 0],
     unagingGrams: 0,
   });
@@ -69,7 +76,7 @@ test('部分 FIFO 耗用和出库撤销恢复原年龄；旧报表分档不变',
       afterGrams: 2_000_000,
     }),
   );
-  assert.deepEqual(projectStockAging(events, stock(2_000_000), AGING_AS_OF), {
+  assert.deepEqual(projectStockAging(chain(events, 2_000_000), AGING_AS_OF), {
     agingBuckets: [1_000_000, 0, 1_000_000, 0, 0],
     unagingGrams: 0,
   });
@@ -83,7 +90,7 @@ for (const [name, overrides] of [
   ['无关联撤销', { family: 'outbound', reverse: true, operationType: 'outbound.reverse', weightGrams: -1_000_000 }],
 ] as const)
   test(`${name} 不伪造年龄，余额全部进入不可归龄`, () => {
-    assert.deepEqual(projectStockAging([agingEvent(overrides)], stock(1_000_000), AGING_AS_OF), {
+    assert.deepEqual(projectStockAging(chain([agingEvent(overrides)], 1_000_000), AGING_AS_OF), {
       agingBuckets: [0, 0, 0, 0, 0],
       unagingGrams: 1_000_000,
     });
@@ -101,22 +108,22 @@ test('未知池可证归零后可靠新层恢复，负库存原值保留', () =>
     }),
     agingEvent({ id: '3', operationId: 'recovered' }),
   ];
-  assert.deepEqual(projectStockAging(events, stock(1_000_000), AGING_AS_OF), {
+  assert.deepEqual(projectStockAging(chain(events, 1_000_000), AGING_AS_OF), {
     agingBuckets: [1_000_000, 0, 0, 0, 0],
     unagingGrams: 0,
   });
-  assert.deepEqual(projectStockAging([], stock(-100), AGING_AS_OF), {
+  assert.deepEqual(projectStockAging(chain([], -100), AGING_AS_OF), {
     agingBuckets: [0, 0, 0, 0, 0],
     unagingGrams: -100,
   });
 });
 
 test('末值不符或未来时间不伪造年龄，零库存六项皆为零', () => {
-  const result = projectStockAging([agingEvent()], stock(900_000), AGING_AS_OF);
+  const result = projectStockAging(chain([agingEvent()], 900_000), AGING_AS_OF);
   assert.deepEqual(result, { agingBuckets: [0, 0, 0, 0, 0], unagingGrams: 900_000 });
   assert.equal(
-    projectStockAging([agingEvent({ postedAt: '2099-01-01T00:00:00Z' })], stock(1_000_000), AGING_AS_OF).unagingGrams,
+    projectStockAging(chain([agingEvent({ postedAt: '2099-01-01T00:00:00Z' })], 1_000_000), AGING_AS_OF).unagingGrams,
     1_000_000,
   );
-  assert.deepEqual(projectStockAging([], stock(0), AGING_AS_OF), { agingBuckets: [0, 0, 0, 0, 0], unagingGrams: 0 });
+  assert.deepEqual(projectStockAging(chain([], 0), AGING_AS_OF), { agingBuckets: [0, 0, 0, 0, 0], unagingGrams: 0 });
 });

@@ -20,7 +20,7 @@ export async function documentCounts(
       ELSE COALESCE(s.inbound_receipt_id,s.order_id,sc.inbound_receipt_id,sc.outbound_order_id,NULLIF(s.source_order_no,'')) END) AS documents,
     SUM(CASE WHEN o.operation_type LIKE '%.reverse' THEN s.operation_id IS NULL
       ELSE COALESCE(s.inbound_receipt_id,s.order_id,sc.inbound_receipt_id,sc.outbound_order_id,NULLIF(s.source_order_no,'')) IS NULL END) AS missing
-    ${balanceFrom} WHERE s.source_del_flag=0 AND ${movementPredicate} AND ${validPosted}
+    ${balanceFrom(false)} WHERE s.source_del_flag=0 AND ${movementPredicate} AND ${validPosted}
     AND ${postedLocal}>=? AND ${postedLocal}<? AND ${postedLocal}<=? AND s.id<=? ${filter.sql}
     GROUP BY period,s.warehouse_code,s.product_code,kind`,
     [

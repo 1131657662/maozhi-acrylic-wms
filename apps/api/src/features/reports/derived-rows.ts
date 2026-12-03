@@ -1,14 +1,14 @@
 import type { ReportAgingQuery, ReportAgingRow, ReportTurnoverQuery, ReportTurnoverRow } from '@wms/contracts';
 import { ageBuckets, applyFifo, emptyFifo, markFifoUnknown } from './fifo.ts';
 import { snapshotPeriod, periodCounts, shiftDay, stateReasons } from './derived-common.ts';
-import type { Cell, Projection } from './types.ts';
+import type { Cell, LedgerEvent, Projection } from './types.ts';
 import type { DatedEvent } from './restated-events.ts';
 import { turnoverBasis } from './turnover-basis.ts';
 import { reportCopy } from './copy.ts';
 
 const turnoverFormula = 'R = O / M；T = D × M / O；M = ΣQ(d) / D；O 为完整日内有效出库（含更正与撤销，吨）';
 const agingBasis =
-  '按库存流水入账顺序重放；可信业务日优先、否则上海入账日；吨数先进先出；已耗用入库撤销后剩余余额无法归龄';
+  '按库存流水入账顺序重放；聚合层与每个实桶键各自 FIFO 后合计；可信业务日优先、否则上海入账日；吨数先进先出；已耗用入库撤销后剩余余额无法归龄';
 
 function commonFields(kind: string, query: { fromDay: string; toDay: string }, cell: Cell, projection: Projection) {
   const period = snapshotPeriod(query, projection),
@@ -64,51 +64,119 @@ export function turnoverRow(
   };
 }
 
-function closingAt(cell: Cell, cutoffDay: string) {
-  const end = shiftDay(cutoffDay, 1) + ' 00:00:00',
-    next = (cell.events ?? []).find((event) => event.localTime !== null && event.localTime >= end);
-  return next
-    ? { packages: next.beforePackages, grams: next.beforeGrams }
-    : { packages: cell.snapshotPackages ?? null, grams: cell.snapshotGrams ?? null };
+interface AgingChainView {
+  layer: 'aggregate' | 'bucket';
+  events: LedgerEvent[];
+  closing: { packages: number; grams: number } | null;
 }
-
+/** 按层链分组：聚合层一条，件重桶层每个完整桶键一条。 */
+function agingChains(cell: Cell, cutoffDay: string): AgingChainView[] {
+  const events = cell.events ?? [],
+    end = shiftDay(cutoffDay, 1) + ' 00:00:00',
+    byChain = new Map<string, LedgerEvent[]>();
+  for (const event of events) {
+    const group = byChain.get(event.chainKey) ?? [];
+    group.push(event);
+    byChain.set(event.chainKey, group);
+  }
+  function closing(
+    chainEvents: LedgerEvent[],
+    chainKey: string,
+    layer: 'aggregate' | 'bucket',
+  ): AgingChainView['closing'] {
+    const next = chainEvents.find((event) => event.localTime !== null && event.localTime >= end);
+    if (next)
+      return next.beforePackages === null || next.beforeGrams === null
+        ? null
+        : { packages: next.beforePackages, grams: next.beforeGrams };
+    const last = chainEvents.at(-1);
+    if (last)
+      return last.afterPackages === null || last.afterGrams === null
+        ? null
+        : { packages: last.afterPackages, grams: last.afterGrams };
+    const chain = cell.chains.get(chainKey);
+    if (chain?.snapshotPackages != null && chain.snapshotGrams != null)
+      return { packages: chain.snapshotPackages, grams: chain.snapshotGrams };
+    if (layer === 'aggregate' && cell.snapshotPackages != null && cell.snapshotGrams != null)
+      return { packages: cell.snapshotPackages, grams: cell.snapshotGrams };
+    return layer === 'bucket' ? null : { packages: 0, grams: 0 };
+  }
+  const chains: AgingChainView[] = [];
+  const aggregateEvents = [...byChain.values()].find((group) => group[0]!.inventoryLayer === 'aggregate') ?? [];
+  chains.push({
+    layer: 'aggregate',
+    events: aggregateEvents,
+    closing: closing(aggregateEvents, 'aggregate', 'aggregate'),
+  });
+  for (const group of byChain.values())
+    if (group[0]!.inventoryLayer === 'bucket')
+      chains.push({ layer: 'bucket', events: group, closing: closing(group, group[0]!.chainKey, 'bucket') });
+  return chains;
+}
+function chainBins(chain: AgingChainView, cutoffDay: string, known: boolean): number[] | null {
+  if (!known) return null;
+  const fifo = emptyFifo();
+  let previous: LedgerEvent | undefined;
+  for (const event of chain.events) {
+    if (!event.localTime) {
+      markFifoUnknown(fifo);
+      break;
+    }
+    if (previous && previous.afterPackages !== event.beforePackages) markFifoUnknown(fifo);
+    applyFifo(fifo, event, event.afterGrams);
+    previous = event;
+  }
+  const bins = ageBuckets(fifo, cutoffDay, chain.closing?.grams ?? null);
+  return bins.some((value) => value === null) ? null : (bins as number[]);
+}
+/**
+ * P3-3b2b-2：库龄按层 FIFO 后合计（聚合层 + 每个实桶键），影子桶不计；
+ * 任一链缺证据只把该链余额计入“无法归龄”，不污染其他链。
+ */
 export function agingRow(query: ReportAgingQuery, cell: Cell, projection: Projection): ReportAgingRow {
   const common = commonFields('report-aging', query, cell, projection),
-    cutoff = closingAt(cell, query.cutoffDay),
-    fifo = emptyFifo(),
-    cutoffEnd = shiftDay(query.cutoffDay, 1) + ' 00:00:00';
-  if (
-    common.checkState === '不可验证' ||
-    !projection.chronological ||
-    (cell.events ?? []).some((event) => !event.localTime)
-  )
-    markFifoUnknown(fifo);
-  else
-    for (const event of cell.events ?? []) {
-      if (event.localTime! >= cutoffEnd) break;
-      applyFifo(fifo, event, event.afterGrams);
+    chains = agingChains(cell, query.cutoffDay),
+    reasons = [...common.reasons],
+    totals = [0, 0, 0, 0, 0];
+  let closingPackages: number | null = 0,
+    closingGrams: number | null = 0,
+    knownChain = true,
+    knownAges = false;
+  for (const chain of chains) {
+    if (!chain.closing) {
+      knownChain = false;
+      closingPackages = null;
+      closingGrams = null;
+      continue;
     }
-  const bins = ageBuckets(fifo, query.cutoffDay, cutoff.grams),
-    agedGrams = bins.slice(0, 5).every((value) => value !== null)
-      ? bins.slice(0, 5).reduce<number>((sum, value) => sum + value!, 0)
-      : null,
-    unagedGrams = cutoff.grams === null ? null : cutoff.grams - (agedGrams ?? 0),
-    reasons = [...common.reasons];
-  if (bins[5] !== 0 && cutoff.grams !== 0) reasons.push('FIFO 层证据不完整或不能与截止库存核对，剩余余额无法归龄');
-  if (cutoff.grams === null) reasons.push('截止日余额缺少可靠边界，不填零');
+    if (closingPackages !== null) closingPackages += chain.closing.packages;
+    if (closingGrams !== null) closingGrams += chain.closing.grams;
+    // 只按链路自身证据判定：合并行不可验证（例如另一链锚点/断链）不得连坐干净链（T4-F3）。
+    const bins = chainBins(chain, query.cutoffDay, projection.chronological);
+    if (!bins) continue;
+    knownAges = true;
+    for (let index = 0; index < totals.length; index++) totals[index]! += bins[index] ?? 0;
+  }
+  const agedGrams = totals.reduce((sum, value) => sum + value, 0),
+    unagedGrams = closingGrams === null ? null : closingGrams - agedGrams;
+  if (knownChain && unagedGrams !== 0 && closingGrams !== 0) reasons.push('FIFO 层证据不完整或不能与截止库存核对，剩余余额无法归龄');
+  if (closingGrams === null) reasons.push('截止日余额缺少可靠边界，不填零');
   if (!projection.chronological) reasons.push('入账顺序与本地时间不单调，FIFO 年龄不可验证');
   return {
     ...common,
     cutoffDay: query.cutoffDay,
-    closingPackages: cutoff.packages,
-    closingGrams: cutoff.grams,
-    age0To30Grams: bins[0]!,
-    age31To90Grams: bins[1]!,
-    age91To180Grams: bins[2]!,
-    age181To365Grams: bins[3]!,
-    ageOver365Grams: bins[4]!,
-    unagedGrams,
-    coverage: cutoff.grams && agedGrams !== null ? ((agedGrams / cutoff.grams) * 100).toFixed(2) + '%' : null,
+    closingPackages,
+    closingGrams,
+    age0To30Grams: closingGrams === null || !knownAges ? null : totals[0]!,
+    age31To90Grams: closingGrams === null || !knownAges ? null : totals[1]!,
+    age91To180Grams: closingGrams === null || !knownAges ? null : totals[2]!,
+    age181To365Grams: closingGrams === null || !knownAges ? null : totals[3]!,
+    ageOver365Grams: closingGrams === null || !knownAges ? null : totals[4]!,
+    unagedGrams: closingGrams === null ? null : knownAges ? closingGrams - agedGrams : closingGrams,
+    coverage:
+      closingGrams && closingGrams > 0 && unagedGrams !== null
+        ? (((closingGrams - unagedGrams) / closingGrams) * 100).toFixed(2) + '%'
+        : null,
     fifoBasis: agingBasis,
     checkState: reasons.length ? '不可验证' : common.checkState,
     reasons: reasons.slice(0, 12),

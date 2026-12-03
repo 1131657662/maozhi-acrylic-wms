@@ -1,6 +1,6 @@
 import type { Row } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
-import { statusText } from '@wms/contracts';
+import { inventoryLayerLabel, statusText } from '@wms/contracts';
 import type { LedgerEvent } from './types.ts';
 import { objectJson, localIso, nullableInt, optionalGrams } from './source-values.ts';
 export { objectJson, localIso } from './source-values.ts';
@@ -39,9 +39,38 @@ function classification(
     directionLabel: family === 'inbound' ? '入库' : family === 'outbound' ? '出库' : '调整',
   };
 }
+function bucketKey(row: Row): { chainKey: string; batchId: string | null; productId: string | null } {
+  const productId = row.productId == null ? '' : String(row.productId);
+  const batchId = row.batchId == null ? '' : String(row.batchId);
+  const grade = row.grade == null ? '' : String(row.grade);
+  return {
+    chainKey: `bucket:${productId}:${batchId}:${grade}:${String(row.pieceWeightGrams ?? '')}`,
+    batchId: batchId || null,
+    productId: productId || null,
+  };
+}
 function quantities(row: Row, source: Record<string, unknown>, cls: ReturnType<typeof classification>) {
-  const historical = row.source_id != null,
-    deltaPackages = Number(row.packages_delta),
+  const historical = row.source_id != null;
+  if (row.inventoryLayer === 'bucket') {
+    // 桶行：聚合列恒 0，真实增减只在件数/具体件重；前后值为该桶键的件数与折吨。
+    const piecesDelta = Number(row.piecesDelta),
+      weight = Number(row.pieceWeightGrams),
+      bucketBefore = nullableInt(row.piecesBefore),
+      bucketAfter = nullableInt(row.piecesAfter);
+    return {
+      packages: (cls.family === 'outbound' ? -1 : 1) * piecesDelta,
+      weightGrams: (cls.family === 'outbound' ? -1 : 1) * piecesDelta * weight,
+      correctionOffsetPackages: 0,
+      correctionOffsetGrams: 0,
+      deltaPackages: piecesDelta,
+      deltaGrams: piecesDelta * weight,
+      beforePackages: bucketBefore,
+      afterPackages: bucketAfter,
+      beforeGrams: bucketBefore === null ? null : bucketBefore * weight,
+      afterGrams: bucketAfter === null ? null : bucketAfter * weight,
+    };
+  }
+  const deltaPackages = Number(row.packages_delta),
     deltaGrams = decimalToGrams(row.tonnes_delta),
     correctionOffsetPackages = Number(row.correctionOffsetPackages ?? 0),
     correctionOffsetGrams = decimalToGrams(row.correctionOffsetTonnes ?? '0');
@@ -115,10 +144,23 @@ export function normalizeEvent(row: Row): LedgerEvent {
       '.' +
       (String(row.reportLocalTime).split('.')[1] ?? '').padEnd(6, '0').slice(0, 6)
     : null;
+  const layer = row.inventoryLayer === 'bucket' ? 'bucket' : 'aggregate';
+  const key = layer === 'bucket' ? bucketKey(row) : { chainKey: 'aggregate', batchId: null, productId: null };
   return {
     ...cls,
     ...identityFields(row, source),
     ...quantities(row, source, cls),
+    inventoryLayer: layer,
+    inventoryLayerLabel: inventoryLayerLabel(layer),
+    batchNo: row.batchNo == null || row.batchNo === '' ? null : String(row.batchNo),
+    grade: row.grade == null ? null : String(row.grade),
+    pieceWeightGrams: row.pieceWeightGrams == null ? null : Number(row.pieceWeightGrams),
+    chainKey: key.chainKey,
+    batchId: key.batchId,
+    productId: key.productId,
+    piecesDelta: row.piecesDelta == null ? null : Number(row.piecesDelta),
+    piecesBefore: row.piecesBefore == null ? null : Number(row.piecesBefore),
+    piecesAfter: row.piecesAfter == null ? null : Number(row.piecesAfter),
     ...documentFields(row, source, { cls, postedAt }),
     sequence: Number(row.id),
     id: String(row.id),

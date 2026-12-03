@@ -64,6 +64,18 @@ export const webOutboundRowSchema = z.strictObject({
   matchedLines: z.array(webMatchedLineSchema).optional(),
 });
 export const webStockQuantitySchema = z.strictObject({ packages: integer, weightGrams: integer });
+/** P3-3b2b-2：件重桶层数量（件 / 折吨）；与聚合层不混列，页面按层标注。 */
+export const webStockBucketQuantitySchema = z.strictObject({ pieces: integer, weightGrams: integer });
+const stockLayerBalanceSchema = z.strictObject({
+  onHand: webStockQuantitySchema,
+  pending: webStockQuantitySchema,
+  available: webStockQuantitySchema,
+});
+const bucketLayerBalanceSchema = z.strictObject({
+  onHand: webStockBucketQuantitySchema,
+  pending: webStockBucketQuantitySchema,
+  available: webStockBucketQuantitySchema,
+});
 export const webStockRowSchema = z.strictObject({
   ...stockAgingSchema.shape,
   id: z.string(),
@@ -75,11 +87,20 @@ export const webStockRowSchema = z.strictObject({
   ownerName: z.string(),
   productCode: z.string(),
   productName: z.string(),
+  /** 合计（聚合层 + 实桶，1 件 = 1 包、件数×件重折吨）；聚合层视图下等于聚合层值。 */
   packages: integer,
   weightGrams: integer,
   onHand: webStockQuantitySchema,
+  /** 件重桶层实桶（影子桶不计）。 */
+  bucket: webStockBucketQuantitySchema,
+  total: webStockQuantitySchema,
   pending: z.strictObject({ packages: integer.nonnegative(), weightGrams: integer.nonnegative() }),
   available: webStockQuantitySchema,
+  /** 分层值：页面按层标注展示，不得只显示合计。 */
+  layers: z.strictObject({
+    aggregate: stockLayerBalanceSchema,
+    bucket: bucketLayerBalanceSchema,
+  }),
 });
 export const webAuditRowSchema = auditRowSchema;
 export const webAuditDetailSchema = auditDetailSchema;

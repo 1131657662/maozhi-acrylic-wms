@@ -4,16 +4,25 @@ import { historicalPostedLocal, ledgerFields, ledgerFrom, validReportTime } from
 import { normalizeEvent } from '../reports/normalize.ts';
 import { snapshotLocalTime, type ReportSnapshot } from '../reports/snapshot.ts';
 import { ownerScopeCte, type OwnerScope } from '../master-data/owner-filter.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 const compactable = `s.source_id IS NOT NULL AND s.operation_id IS NULL AND s.correction_id IS NULL
   AND (s.source_order_no IS NULL OR s.source_order_no='') AND s.inbound_receipt_id IS NULL AND s.order_id IS NULL`;
 const validPosted = validReportTime('reportLocalTime');
 const validBusiness = validReportTime("CONCAT(businessDay,' 00:00:00')");
-const linkedFields = ledgerFields.replace(/,\s*c\.original_operation_id AS originalOperationId$/, '');
 
 // Reduce additive history before joining. FIFO and balance-chain evidence stay in the report projection.
 // MySQL's unbounded LIMIT prevents condition pushdown from re-parsing each raw JSON timestamp for validation.
-const source = (scope: OwnerScope) => `WITH owner_scope AS (${ownerScopeCte(scope).sql}), history AS (
+// P3-3b2b-2：桶行聚合 delta 恒 0，按件数×具体件重折算为层内等价包/克后再参与看板汇总。
+const source = (scope: OwnerScope, layered: boolean) => {
+  const linkedFields = ledgerFields(layered).replace(/,\s*c\.original_operation_id AS originalOperationId$/, '');
+  const packages = layered
+      ? "CASE WHEN inventoryLayer='bucket' THEN piecesDelta ELSE packages_delta END"
+      : 'packages_delta',
+    tonnes = layered
+      ? "CASE WHEN inventoryLayer='bucket' THEN ROUND(piecesDelta*pieceWeightGrams/1000000,4) ELSE tonnes_delta END"
+      : 'tonnes_delta';
+  return `WITH owner_scope AS (${ownerScopeCte(scope).sql}), history AS (
   SELECT CAST(${historicalPostedLocal} AS CHAR(32)) COLLATE utf8mb4_0900_bin AS reportLocalTime,
     s.product_code AS productCode,s.source_business_type,MIN(s.id) AS id,
     SUM(s.packages_delta) AS packages_delta,SUM(s.tonnes_delta) AS tonnes_delta
@@ -23,9 +32,15 @@ const source = (scope: OwnerScope) => `WITH owner_scope AS (${ownerScopeCte(scop
   GROUP BY reportLocalTime,s.product_code,s.source_business_type
   LIMIT 18446744073709551615
 ), linked AS (
-  SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${linkedFields} ${ledgerFrom}
+  SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${linkedFields} ${ledgerFrom(layered)}
   WHERE s.source_del_flag=0 AND s.id<=? AND NOT (${compactable})
     AND s.owner_code IN (SELECT code FROM owner_scope)
+), converted AS (
+  SELECT id,reportLocalTime,productCode,documentPartyCode,documentId,documentSource,documentBusinessDate,
+    operation_type,source_business_type,source_id,correctionInboundId,correctionOutboundId,
+    ${packages} AS packages_delta,
+    ${tonnes} AS tonnes_delta
+  FROM linked
 ), movements AS (
   SELECT history.id,reportLocalTime,productCode,NULL AS documentPartyCode,NULL AS documentId,
     NULL AS businessDay,NULL AS operation_type,source_business_type,'historical' AS source_id,
@@ -38,7 +53,7 @@ const source = (scope: OwnerScope) => `WITH owner_scope AS (${ownerScopeCte(scop
     COALESCE(documentBusinessDate,JSON_VALUE(documentSource,'$.inbound_date' NULL ON EMPTY NULL ON ERROR),
       JSON_VALUE(documentSource,'$.outbound_date' NULL ON EMPTY NULL ON ERROR)),
     operation_type,source_business_type,source_id,correctionInboundId,correctionOutboundId,packages_delta,tonnes_delta
-  FROM linked
+  FROM converted
 ), dated AS (
   SELECT *,CASE WHEN ${validPosted} THEN reportLocalTime ELSE NULL END AS posted,
     CASE WHEN ${validBusiness} THEN businessDay ELSE NULL END AS business,
@@ -55,6 +70,7 @@ const source = (scope: OwnerScope) => `WITH owner_scope AS (${ownerScopeCte(scop
   FROM dated d LEFT JOIN corrections c ON c.document_kind=d.family AND c.document_id=d.documentId AND c.position=1
   WHERE (posted IS NULL OR posted<=?)
 )`;
+};
 
 export async function movementGroups(
   db: Database,
@@ -62,9 +78,10 @@ export async function movementGroups(
   snapshot: ReportSnapshot,
   scope: OwnerScope = null,
 ) {
-  const owner = ownerScopeCte(scope);
+  const owner = ownerScopeCte(scope),
+    layered = await stockJournalLayersReady(db);
   const rows = await db.all(
-    `${source(scope)}, grouped AS (
+    `${source(scope, layered)}, grouped AS (
     SELECT MIN(id) AS id,CONCAT(day,' 00:00:00') AS reportLocalTime,productCode,documentPartyCode,
       operation_type,source_business_type,IF(source_id IS NULL,NULL,'historical') AS source_id,
       IF(correctionInboundId IS NULL,NULL,'inbound') AS correctionInboundId,

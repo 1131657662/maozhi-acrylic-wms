@@ -59,7 +59,8 @@ test('analysis executes a fixed number of batch reads in one snapshot', async ()
       };
       await readAnalysis(tx, query);
     });
-    assert.equal(sql.length, 8);
+    // P3-3b2b-2：新增层/桶结构探测（SHOW）与桶余额锚点各一次常数查询（并行投影会各自探测一次层列）。
+    assert.equal(sql.length, 12);
     assert.ok(!sql.some((statement) => /FROM (inbound_lines|outbound_lines)\b/.test(statement)));
   } finally {
     await c.dispose();

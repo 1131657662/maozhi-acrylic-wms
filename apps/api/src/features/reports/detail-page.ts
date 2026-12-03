@@ -52,7 +52,7 @@ async function pageIds(db: Database, { projection, query, cursor }: PageContext)
   const after = useCursor ? ` AND s.id${query.direction === 'asc' ? '>' : '<'}?` : '';
   const movement = directionPredicate(query.movement);
   return db.all(
-    `SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN s.id ${balanceFrom}
+    `SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN s.id ${balanceFrom(projection.layered)}
     WHERE s.source_del_flag=0 AND ${movementPredicate} AND ${postedLocal}>=? AND ${postedLocal}<?
     AND ${postedLocal}<=? AND s.id<=? AND ${validPosted} ${filter.sql} ${after} ${movement} ORDER BY ${order} LIMIT ? OFFSET ?`,
     [...values, query.pageSize, useCursor ? 0 : (query.page - 1) * query.pageSize],
@@ -70,7 +70,7 @@ export async function detailPage(db: Database, context: PageContext) {
   const ids = await pageIds(db, context);
   const data = ids.length
     ? await db.all(
-        `SELECT ${ledgerFields} ${ledgerFrom} WHERE s.id IN (${ids.map(() => '?').join(',')})`,
+        `SELECT ${ledgerFields(context.projection.layered)} ${ledgerFrom(context.projection.layered)} WHERE s.id IN (${ids.map(() => '?').join(',')})`,
         ids.map((r) => Number(r.id)),
       )
     : [];

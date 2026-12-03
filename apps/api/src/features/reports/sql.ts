@@ -10,7 +10,7 @@ export function validReportTime(time: string): string {
     AND CAST(SUBSTRING(${time},9,2) AS UNSIGNED)<=DAY(LAST_DAY(CONCAT(LEFT(${time},7),'-01'))))`;
 }
 export const validPosted = validReportTime(postedLocal);
-export const balanceFields = `s.id,s.warehouse_code AS warehouseCode,w.name AS warehouseName,
+const baseBalanceFields = `s.id,s.warehouse_code AS warehouseCode,w.name AS warehouseName,
   s.product_code AS productCode,p.name AS productName,p.source_model AS productModel,
   s.owner_code AS ownerCode,COALESCE(ow.name,'历史未记录') AS ownerName,
   s.source_id,s.source_del_flag,s.source_business_type,s.source_row_json,
@@ -20,7 +20,15 @@ export const balanceFields = `s.id,s.warehouse_code AS warehouseCode,w.name AS w
   COALESCE(IF(s.source_line_id IS NULL,co.packages,coline.packages),0) AS correctionOffsetPackages,
   COALESCE(IF(s.source_line_id IS NULL,co.tonnes,coline.tonnes),0) AS correctionOffsetTonnes,
   ${postedLocal} AS reportLocalTime`;
-export const ledgerFields = `${balanceFields},
+/** P3-3b2b-2：桶层列只在确认 045 存在时选择；旧库保持聚合列，SQL 不引用缺失列。 */
+const layerFields = `,pb.batch_no AS batchNo,s.inventory_layer AS inventoryLayer,s.product_id AS productId,s.batch_id AS batchId,
+  s.grade AS grade,s.piece_weight_grams AS pieceWeightGrams,s.pieces_delta AS piecesDelta,
+  s.pieces_before AS piecesBefore,s.pieces_after AS piecesAfter`;
+export function balanceFields(layered: boolean): string {
+  return layered ? baseBalanceFields + layerFields : baseBalanceFields;
+}
+export function ledgerFields(layered: boolean): string {
+  return `${balanceFields(layered)},
   COALESCE(i.receipt_no,hi.receipt_no,b.order_no,hb.order_no,s.source_order_no,'') AS orderNo,
   COALESCE(i.id,hi.id,b.id,hb.id) AS documentId,COALESCE(i.status,hi.status,b.status,hb.status,'') AS documentStatus,
   COALESCE(i.source_row_json,hi.source_row_json,b.source_row_json,hb.source_row_json) AS documentSource,
@@ -30,8 +38,11 @@ export const ledgerFields = `${balanceFields},
   COALESCE(i.memo,hi.memo,'') AS memo,COALESCE(b.customer_name,hb.customer_name,su.name,'') AS partner,
   COALESCE(i.owner_code,hi.owner_code,b.customer_code,hb.customer_code) AS documentPartyCode,
   c.original_operation_id AS originalOperationId`;
-export const balanceFrom = `FROM stock_journal s
+}
+export function balanceFrom(layered = false): string {
+  return `FROM stock_journal s
   JOIN master_products p ON p.code=s.product_code AND p.inventory_eligible=1
+  ${layered ? 'LEFT JOIN product_batches pb ON pb.id=s.batch_id' : ''}
   LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
   LEFT JOIN master_owners ow ON ow.code=s.owner_code
   LEFT JOIN inventory_operations o ON o.id=s.operation_id
@@ -48,12 +59,15 @@ export const balanceFrom = `FROM stock_journal s
     FROM document_corrections h JOIN document_correction_lines l ON l.correction_id=h.id
     WHERE h.inbound_receipt_id IS NOT NULL AND h.offset_operation_id IS NOT NULL GROUP BY h.offset_operation_id,l.original_line_id
   ) coline ON coline.offset_operation_id=o.id AND coline.original_line_id=s.source_line_id`;
-export const ledgerFrom = `${balanceFrom}
+}
+export function ledgerFrom(layered = false): string {
+  return `${balanceFrom(layered)}
   LEFT JOIN inbound_receipts i ON i.id=COALESCE(s.inbound_receipt_id,sc.inbound_receipt_id)
   LEFT JOIN inbound_receipts hi ON hi.receipt_no=s.source_order_no AND s.source_id IS NOT NULL AND s.source_business_type='inbound'
   LEFT JOIN outbound_orders b ON b.id=COALESCE(s.order_id,sc.outbound_order_id)
   LEFT JOIN outbound_orders hb ON hb.order_no=s.source_order_no AND s.source_id IS NOT NULL AND s.source_business_type='outbound'
   LEFT JOIN master_owners su ON su.code=COALESCE(i.owner_code,hi.owner_code)`;
+}
 export function dimensionFilter(
   query: Pick<ReportQuery, 'warehouse' | 'product' | 'warehouseCodes' | 'productCode' | 'owner'> & {
     source?: string;

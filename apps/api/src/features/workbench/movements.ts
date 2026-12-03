@@ -5,6 +5,7 @@ import { addMovement } from '../reports/accumulate.ts';
 import { emptyMonth } from '../reports/periods.ts';
 import { metric, unknownMetric, localTime } from './metrics.ts';
 import { movementGroups } from './movement-query.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 const empty = () => emptyMonth({ warehouseCode: '', warehouseName: '', productCode: '', productName: '' }, 'range');
 function dailyTotals(rows: Row[], period: WorkbenchPeriod) {
@@ -39,7 +40,7 @@ function change(now: number, previous: number, context: { period: WorkbenchPerio
   return metric(Number((((now - previous) / Math.abs(previous)) * 100).toFixed(2)), '%', context.period);
 }
 export async function dashboardMovements(db: Database, period: WorkbenchPeriod) {
-  const rows = await movementGroups(db, period),
+  const rows = await movementGroups(db, period, await stockJournalLayersReady(db)),
     unknown = rows.find((row) => !row.day);
   const reason = Number(unknown?.missingTime)
     ? copy.missingTime
