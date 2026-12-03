@@ -55,3 +55,38 @@ export const stockBucketListSchema = z.strictObject({
 });
 export type StockBucketRow = z.infer<typeof stockBucketRowSchema>;
 export type StockBucketList = z.infer<typeof stockBucketListSchema>;
+
+/**
+ * 桶级手工调整：货主是桶键必需项（不推断默认货主），只调整已有实桶件数。
+ * 不支持改货主/跨货主转移、不新建桶键；批次/等级/具体件重用于定位。
+ */
+export const bucketAdjustmentSchema = z
+  .strictObject({
+    warehouseCode: z.string().min(1).max(80),
+    ownerCode: z.string().min(1).max(80),
+    productCode: z.string().min(1).max(80),
+    batchId: z.uuid().nullable(),
+    grade: z.string().trim().min(1).max(32).nullable(),
+    pieceWeightGrams: z.number().int().positive().multipleOf(100),
+    piecesDelta: z.number().int().min(-2_147_483_647).max(2_147_483_647),
+    expectedPieces: z.number().int().min(0).max(2_147_483_647),
+    reason: z.string().trim().min(1, '调整原因必填').max(500),
+  })
+  .refine((value) => value.piecesDelta !== 0, '调整量不能为零')
+  .refine((value) => value.batchId !== null || value.grade === null, '无批次时不能填写等级');
+export const bucketAdjustmentResultSchema = z.object({
+  operationId: z.uuid(),
+  operationType: z.literal('stock.adjust'),
+  warehouseCode: z.string(),
+  ownerCode: z.string(),
+  productCode: z.string(),
+  batchId: z.uuid().nullable(),
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  pieceWeightGrams: integer.positive(),
+  reason: z.string(),
+  beforePieces: integer.nonnegative(),
+  afterPieces: integer.nonnegative(),
+});
+export type BucketAdjustment = z.infer<typeof bucketAdjustmentSchema>;
+export type BucketAdjustmentResult = z.infer<typeof bucketAdjustmentResultSchema>;

@@ -4,7 +4,7 @@
 > 本批**只做**：按完整桶键逐桶盘件数（明盘）、沿用同仓锁仓、差异预览/回写/作废；桶级手工调整（件数、货主定位、原因）；**只动桶层**、不转聚合；Web 盘点页支持桶层并给出桶调整入口。
 > **不做**：报表/工作台并入实桶、`StockBalance`/「全部层」合并视图、旧聚合切换工具（保留/可重建/实盘/影子/接管）、入库件重单撤销/更正、桶层发现行/盲盘、桶层 XLSX 导出、聚合层调整改造。
 > 口径以本文件为准；`P3_3B_SPEC` §3/§4/§5.4 的桶键、层契约、影子/切换语义不回改。验收记录在 `P3_3B2B1_ACCEPTANCE.md`（收口批产出）。
-> **状态（2026-12-03）**：t1 已交付本规格 + **047**（`stocktake_bucket_snapshots`/`stocktake_bucket_readings`/盘点头 `inventory_layer`）+ 迁移注册/测试；t2 API、t3 Web、t4 独立验证/评审、t5 L3/验收待执行；**本批不合并 master，合并需用户明确批准**。
+> **状态（2026-12-03）**：t1 已交付本规格 + **047**（`stocktake_bucket_snapshots`/`stocktake_bucket_readings`/盘点头 `inventory_layer`）+ 迁移注册/测试；t2 已实现桶层盘点/调整 API（建单/计数/预览/回写/作废/调整、层校验与 422/409 零写入）并补 API 单测；t3 Web、t4 独立验证/评审、t5 L3/验收待执行；**本批不合并 master，合并需用户明确批准**。
 
 ## 1. 本批理解
 
@@ -25,6 +25,7 @@
   - `bucket`：只按桶键快照/录入/回写件数，**不看也不改聚合层**。
 - 同仓同时只能有一张进行中盘点（`stocktake_windows` 唯一约束不变）；聚合层与桶层盘点**串行**，不能并行。
 - 两层库存可能同时存在；各层盘点互不覆盖，**本批不提供「全层」合并盘点或合并差异**（归后续批次）。页面在创建/详情显著标注「仅盘<层>；另一层不参与本次盘点」。
+- **不得把未盘的层当作 0**：混合仓要盘全，必须分别建聚合层单与桶层单（串行）并各自回写；不得只盘一层就把另一层当 0，也不得把桶盘点结果当作聚合层结果后宣称「全盘完成」。
 - **取代 P3-3b1 的临时守卫**：`POST /stocktakes` 不再因为该仓存在实桶而整体拒绝聚合层盘点；改为按请求的层分开建单，并在页面标注层。原 `STOCKTAKE_BUCKET_LAYER_UNSUPPORTED` 建单拒绝删除；桶层自身不再返回该错误。
 
 ### 2.2 本批不做（含明确延期）
@@ -111,9 +112,9 @@ ALTER TABLE stocktakes
 
 ### 4.2 列表/详情/明细
 
-- `GET /stocktakes` 与 `GET /stocktakes/:id` 返回 `inventoryLayer`；列表显示层标签（聚合层/件重桶层）。
+- `GET /stocktakes` 与 `GET /stocktakes/:id` 返回 `inventoryLayer`；列表支持可选 `inventoryLayer` 筛选并显示层标签（聚合层/件重桶层）。
 - `GET /stocktakes/:id/lines` 按层分支：
-  - `bucket`：每行一个桶键，返回 `productCode/productName`、`ownerCode/ownerName`、`batchId/batchNo/grade/pieceWeightGrams`、`snapshot.pieces`、`actual.pieces`、`piecesDelta`；沿用 `snapshot/actual/packages/weightGrams` 字段时：`packages=件数`、`weightGrams=件数×piece_weight_grams`（折吨仅展示）。
+  - `bucket`：每行一个桶键，返回 `productCode/productName/productModel` 与 `bucket:{ownerCode,ownerName,batchId,batchNo,grade,pieceWeightGrams}`；沿用 `snapshot/actual/packages/weightGrams` 字段时：`packages=件数`、`weightGrams=件数×piece_weight_grams`（折吨仅展示），`packagesDelta/weightDeltaGrams` 为件数/折吨差异。
   - 分页/关键字沿用（商品编码/名称/批号），每页上限不变。
 - 盘点头汇总：`snapshotPackages/actualPackages/packagesDelta` 在桶层表示件数；`*WeightGrams` 为桶折吨合计（整数克）。聚合层字段含义不变。
 - 桶层不返回/不生成发现行；`GET /stocktakes/:id/export` 返回 422 `STOCKTAKE_BUCKET_EXPORT_UNSUPPORTED`。
@@ -176,6 +177,7 @@ ALTER TABLE stocktakes
 | `STALE_READING` | 409 | 读数版本过期（沿用） |
 | `STOCKTAKE_INCOMPLETE` / `STOCKTAKE_STOCK_DRIFT` / `STOCKTAKE_WINDOW_LOST` | 409 | 沿用现有语义 |
 | `WAREHOUSE_STOCKTAKE_PAUSED` | 409 | 盘点窗口内调整/确认（沿用） |
+| `SCHEMA_NOT_MIGRATED` | 409 | 数据库未应用 047 时请求桶层盘点（fail closed，不拼桶表 SQL） |
 
 ## 5. 桶级手工调整 API
 
@@ -197,8 +199,8 @@ ALTER TABLE stocktakes
 }
 ```
 
-- **货主是桶键必需项**：必须显式传 `ownerCode`，服务端不推断默认货主/候选；这落实 P3B1-3 中「库存调整货主」的桶层口径。
-- 本批**不支持改货主/跨货主转移**：货主+商品由 `master_products(owner_code,id)` 绑定，换货主等于换商品归属，属转移业务，不在范围。界面上的「货主」是定位/展示字段。
+- **货主是桶键必需项**：必须显式传 `ownerCode`，服务端不推断默认货主/候选；这落实 P3B1-3 中「库存调整货主」的桶层口径。`ownerCode` **只是定位字段，不是可修改的调整字段**。
+- 本批**没有「调整货主」动作，也不按普通调整字段处理货主**：货主+商品由 `master_products(owner_code,id)` 绑定，改货主等于改商品归属/货权，属转移业务，**另排批次**；本批只调已有实桶的**件数 + 原因**，不跨货主、不新建桶键。
 - 桶必须已存在（`is_shadow=0`）：不存在 → 422 `BUCKET_NOT_FOUND`，**不新建桶键**；件重/批次/等级不可通过调整修改。
 
 ### 5.2 服务端校验与写入
@@ -218,7 +220,7 @@ ALTER TABLE stocktakes
 | `STALE_BUCKET` | 409 | 当前件数≠`expectedPieces` |
 | `INSUFFICIENT_BUCKET_STOCK` | 422 | 调整后件数为负 |
 | `BUCKET_OVERFLOW` | 422 | 超过 `INT` 上限 |
-| `BUCKET_KEY_INVALID` | 422 | 货主缺失/批次等级不合法/件重非 100g 整数倍 |
+| `BUCKET_KEY_INVALID` | 422 | 货主缺失/批次等级不合法/件重非 100g 整数倍（实现中货主/商品/批次失效分别复用 `MASTER_DATA_INACTIVE`/`PRODUCT_NOT_INVENTORY`/`BUCKET_BATCH_MISMATCH`/`LINE_BATCH_NOT_FOUND`，同为 422） |
 | `WAREHOUSE_STOCKTAKE_PAUSED` / `PERIOD_CLOSED` | 409 | 沿用现有守卫 |
 
 ## 6. Web（t3）

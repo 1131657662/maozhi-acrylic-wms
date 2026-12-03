@@ -12,6 +12,7 @@ import { numberingController } from './features/document-numbering/controller.ts
 import { journalRows } from './features/stock/journal.ts';
 import { stockSourceController } from './features/stock/source-controller.ts';
 import { stockAdjustmentController } from './features/stock/adjust-controller.ts';
+import { bucketAdjustmentController } from './features/stock/bucket-adjust-controller.ts';
 import { stockMovementRouter } from './features/stock/movement-router.ts';
 import { stockAsOfRouter } from './features/stock/as-of-router.ts';
 import { stockBucketRouter } from './features/stock/bucket-router.ts';
@@ -70,6 +71,7 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(handoffRouter(db, origins));
   router.get('/stock/by-source', requireChannel('web', origins), stockSource.stock);
   router.post('/stock/adjustments', requireChannel('web', origins), admin, stockAdjustmentController(db));
+  router.post('/stock/bucket-adjustments', requireChannel('web', origins), admin, bucketAdjustmentController(db));
   router.get('/stock/by-source/journal', requireChannel('web', origins), stockSource.journal);
   router.get('/document-numbering', requireChannel('web', origins), numbering.list);
   router.put('/document-numbering/:kind', requireChannel('web', origins), admin, numbering.update);

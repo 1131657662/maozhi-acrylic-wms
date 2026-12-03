@@ -21,6 +21,7 @@ import { closeAccountingPeriod } from '../src/features/accounting-periods/comman
 import { createPeriodSnapshot } from '../src/features/accounting-periods/snapshot.ts';
 import { captureBaseline } from '../src/features/maintenance/baseline.ts';
 import { createStocktake } from '../src/features/stocktake/create.ts';
+import { voidStocktake } from '../src/features/stocktake/void.ts';
 import { periodOf, shanghaiToday } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
 
@@ -235,10 +236,15 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
       { packages: Number(snapshotTotals?.packages), tonnes: String(snapshotTotals?.tonnes) },
       { packages: 5, tonnes: '1.5025' },
     );
-    await assert.rejects(
-      createStocktake(context.db, { warehouseCode: 'DEMO-WH' }, randomUUID(), actor),
-      { code: 'STOCKTAKE_BUCKET_LAYER_UNSUPPORTED' },
-    );
+    // P3-3b2b-1：分层盘点取代 b1 临时守卫；聚合层盘点允许存在实桶，只盘聚合层。
+    const aggregateTake = await createStocktake(context.db, { warehouseCode: 'DEMO-WH' }, randomUUID(), actor);
+    assert.equal(aggregateTake.inventoryLayer, 'aggregate');
+    await voidStocktake(context.db, {
+      id: aggregateTake.id,
+      input: { expectedRevision: aggregateTake.revision, reason: '释放聚合盘点窗口' },
+      key: randomUUID(),
+      actor,
+    });
 
     // 影子桶不计入列表/小计。
     const runId = randomUUID();

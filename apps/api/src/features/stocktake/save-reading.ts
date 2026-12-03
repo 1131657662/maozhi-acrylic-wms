@@ -2,7 +2,7 @@ import { saveReadingSchema, stocktakeLineSchema, type SaveReading } from '@wms/c
 import type { Database } from '../../db/mysql.ts';
 import { gramsToDecimal } from '../../db/weight.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
-import { ensure } from '../../shared/errors.ts';
+import { AppError, ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { assertStocktakeOwnerUnique } from './owner-guard.ts';
 import { lockCounting } from './window.ts';
@@ -25,6 +25,8 @@ export async function saveReading(db: Database, command: ReadingCommand) {
     const replay = await replayCommand(tx, 'stocktake.reading', key, payload, actor, stocktakeLineSchema);
     if (replay) return replay;
     const counting = await lockCounting(tx, id);
+    if (String(counting.inventory_layer) === 'bucket')
+      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '该盘点单是件重桶层盘点，请使用桶层录入接口', 422);
     // G1 also covers "continue counting": a cell that gained a second owner's stock is rejected early.
     await assertStocktakeOwnerUnique(tx, String(counting.warehouse_code), [productCode]);
     const row = await tx.get(`${lineSelect} WHERE s.stocktake_id=? AND s.product_code=?`, [id, productCode]);

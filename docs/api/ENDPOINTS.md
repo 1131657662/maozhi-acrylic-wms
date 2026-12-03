@@ -35,6 +35,7 @@
 | GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记，并返回截止日前未确认入/出库清单 |
 | GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
 | GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
+| POST | /api/v1/stock/bucket-adjustments | web | 桶级手工调整：只调已有实桶件数，货主为桶键必需定位项；不跨货主/不新建桶键/不写聚合层 |
 | GET | /api/v1/accounting-periods | web | 会计期间列表：当前月与最近月份状态、关账版本与待确认入库/出库数量 |
 | GET | /api/v1/accounting-periods/current | web | 上海当前月的期间状态、待确认单号与快照摘要 |
 | GET | /api/v1/accounting-periods/{period} | web | 单月状态、待确认入库/出库单号与全部关账快照版本摘要 |
@@ -167,6 +168,7 @@
 | GET | /api/v1/stocktakes/{id} | web | 盘点摘要及发现行分页；未揭示盲盘不返回账面 |
 | GET | /api/v1/stocktakes/{id}/lines | web | 盘点行服务端分页，最大200行 |
 | PUT | /api/v1/stocktakes/{id}/lines/{product} | web | 按行实盘，版本校验及幂等，不改库存 |
+| PUT | /api/v1/stocktakes/{id}/bucket-lines | web | 桶层逐桶实盘件数（完整桶键由快照决定），版本校验及幂等；不改库存 |
 | GET | /api/v1/stocktakes/{id}/preview | web | 差异与快照后未入账收发货，token绑定完整清单 |
 | POST | /api/v1/stocktakes/{id}/post | web | 人工确认盘点回写，原因必填；未入账默认阻断，显式口径确认留审计；全事务释放窗口 |
 | POST | /api/v1/stocktakes/{id}/void | web | 作废进行中盘点并释放窗口；不改库存不写流水 |
