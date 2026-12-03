@@ -2,7 +2,7 @@
 
 > 批次：P3-3b0（P3-3b 的前置段），起点 `master@c1ad379`（P4-1 合并后收尾），迁移 **044**。
 > 本批**只写 `docs/` 与 044 DDL**，不写入库/出库、不建桶、不做按桶扣减、不改 Web/端侧。
-> **状态边界（2026-12-03）：P3-3b0 已按用户批准合并 master（merge `f3523b1`，origin 同步），交付「规格 + 044 DDL」；P3-3b1 已注册/应用 044、新增 045、入库建桶并合并 master（merge `ab364b4`）：按件重行确认只写 `stock_buckets` 实桶与桶层流水（聚合 delta 0），无批号/无等级可建桶、同克重合并；新增 `GET /stock/buckets`，`/web/lists/stock` 增 `bucketSubtotal`，截止库存/040 快照/来源库存与旧 `/stock`/备份基线/停用守卫含实桶，含桶盘点与撤销/更正显式拒绝；Web 库存页看桶（聚合/件重桶分层小计 + `?layer=bucket` 只读实桶列表，不新增路由/侧栏、不提供出库扣桶）。**P3-3b2 已拆为 P3-3b2a（出库扣桶：Web 选具体桶实发、按桶扣减、桶层流水、发货记录/差异、出库撤销/更正回原桶键、按桶可用量，迁移 046；短规格 `P3_3B2A_SPEC.md`）与 P3-3b2b（桶级盘点/差异回写、报表/工作台并入桶、切换工具、`StockBalance`/全部层视图）。出库扣桶尚未实现，不得写成「件重库存可用」**；`StockBalance.available` 按桶仍归 P3-3b2b/P3-2。
+> **状态边界（2026-12-03）：P3-3b0 已按用户批准合并 master（merge `f3523b1`，origin 同步），交付「规格 + 044 DDL」；P3-3b1 已注册/应用 044、新增 045、入库建桶并合并 master（merge `ab364b4`）：按件重行确认只写 `stock_buckets` 实桶与桶层流水（聚合 delta 0），无批号/无等级可建桶、同克重合并；新增 `GET /stock/buckets`，`/web/lists/stock` 增 `bucketSubtotal`，截止库存/040 快照/来源库存与旧 `/stock`/备份基线/停用守卫含实桶，含桶盘点与撤销/更正显式拒绝；Web 库存页看桶（聚合/件重桶分层小计 + `?layer=bucket` 只读实桶列表，不新增路由/侧栏、不提供出库扣桶）。**P3-3b2 已拆为 P3-3b2a（出库扣桶：Web 选具体桶实发、按桶扣减、桶层流水、发货记录/差异、出库撤销/更正回原桶键、按桶可用量，迁移 046；短规格 `P3_3B2A_SPEC.md`）与 P3-3b2b（桶级盘点/差异回写、报表/工作台并入桶、切换工具、`StockBalance`/全部层视图）。P3-3b2a 已完成（未合并 master，代码/L3 `ac1a242`；046 已应用预览；F1–F6、O1/O2 已修，t7 pass；验收 `P3_3B2A_ACCEPTANCE.md`），但不得写成「件重库存可用」**；`StockBalance.available` 按桶仍归 P3-3b2b/P3-2。
 > 业务总纲仍以 `MULTI_OWNER_SPEC` §5.1–§5.8/§14、`DOMAIN_RULES` §1/§3、`DECISION_LOG`「P3-3a」与「P3-3b0」为准；冲突处按本文件（044 尚未启用，P3-3b1 落地时以本文件为口径）。
 
 ## 1. 本批理解
