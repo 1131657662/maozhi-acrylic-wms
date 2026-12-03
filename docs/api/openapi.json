@@ -655,6 +655,22 @@
         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
         "type": "string"
       },
+      "S_12e700caae557c7b": {
+        "additionalProperties": false,
+        "properties": {
+          "pieces": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          }
+        },
+        "required": [
+          "pieces",
+          "weightGrams"
+        ],
+        "type": "object"
+      },
       "S_130f21b205dbc90b": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5284,6 +5300,16 @@
         "anyOf": [
           {
             "$ref": "#/components/schemas/S_a10ecb29b3136e22"
+          },
+          {
+            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+          }
+        ]
+      },
+      "S_88d508d017ed77ae": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
           },
           {
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
@@ -14936,14 +14962,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "baseVersionId": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-                            },
-                            {
-                              "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
-                            }
-                          ]
+                          "$ref": "#/components/schemas/S_88d508d017ed77ae"
                         },
                         "items": {
                           "items": {
@@ -49175,6 +49194,19 @@
           },
           {
             "in": "query",
+            "name": "layer",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "aggregate"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -49240,8 +49272,61 @@
                               "available": {
                                 "$ref": "#/components/schemas/S_beea1a5ad5273a50"
                               },
+                              "bucket": {
+                                "$ref": "#/components/schemas/S_12e700caae557c7b"
+                              },
                               "id": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "layers": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "aggregate": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "available": {
+                                        "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+                                      },
+                                      "onHand": {
+                                        "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+                                      },
+                                      "pending": {
+                                        "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+                                      }
+                                    },
+                                    "required": [
+                                      "onHand",
+                                      "pending",
+                                      "available"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "bucket": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "available": {
+                                        "$ref": "#/components/schemas/S_12e700caae557c7b"
+                                      },
+                                      "onHand": {
+                                        "$ref": "#/components/schemas/S_12e700caae557c7b"
+                                      },
+                                      "pending": {
+                                        "$ref": "#/components/schemas/S_12e700caae557c7b"
+                                      }
+                                    },
+                                    "required": [
+                                      "onHand",
+                                      "pending",
+                                      "available"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "aggregate",
+                                  "bucket"
+                                ],
+                                "type": "object"
                               },
                               "onHand": {
                                 "$ref": "#/components/schemas/S_beea1a5ad5273a50"
@@ -49283,6 +49368,9 @@
                               "sourceKind": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "total": {
+                                "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+                              },
                               "unagingGrams": {
                                 "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
                               },
@@ -49311,8 +49399,11 @@
                               "packages",
                               "weightGrams",
                               "onHand",
+                              "bucket",
+                              "total",
                               "pending",
-                              "available"
+                              "available",
+                              "layers"
                             ],
                             "type": "object"
                           },
@@ -50351,6 +50442,9 @@
                               "afterPackages": {
                                 "$ref": "#/components/schemas/S_e48bc3464562b65b"
                               },
+                              "batchNo": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                              },
                               "beforeGrams": {
                                 "$ref": "#/components/schemas/S_e48bc3464562b65b"
                               },
@@ -50399,7 +50493,16 @@
                               "effectiveBusinessDate": {
                                 "$ref": "#/components/schemas/S_174e29b899b9ef91"
                               },
+                              "grade": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                              },
                               "id": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "inventoryLayer": {
+                                "$ref": "#/components/schemas/S_11367aec7616fc15"
+                              },
+                              "inventoryLayerLabel": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
                               "nameBasis": {
@@ -50428,6 +50531,9 @@
                               },
                               "partner": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "pieceWeightGrams": {
+                                "$ref": "#/components/schemas/S_88d508d017ed77ae"
                               },
                               "postedAt": {
                                 "$ref": "#/components/schemas/S_174e29b899b9ef91"
@@ -50489,6 +50595,11 @@
                               "operationType",
                               "operationLabel",
                               "directionLabel",
+                              "inventoryLayer",
+                              "inventoryLayerLabel",
+                              "batchNo",
+                              "grade",
+                              "pieceWeightGrams",
                               "packages",
                               "weightGrams",
                               "deltaPackages",
