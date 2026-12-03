@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@umijs/max';
 import { Alert, Button, Space, Tag } from 'antd';
 import { PageContainer, ProDescriptions } from '@ant-design/pro-components';
-import { tonnes, listTime, stocktakeCopy } from '@wms/contracts';
+import { tonnes, listTime, stocktakeCopy, type PublicStocktake } from '@wms/contracts';
 import { stocktakeKeys } from './keys';
 import { StocktakeQueryState } from './query-state';
 import { StocktakeLines } from './lines';
@@ -19,6 +19,46 @@ import { StocktakeExports } from './exports';
 import { DiscoveryCreate } from './discovery-create';
 import { ListBackLink } from '../../components/BusinessList/navigation';
 import { spacing } from '../../theme/design-tokens';
+import { stocktakeBucketCopy as bucketCopy, signed } from './bucket-copy';
+
+function layerLabel(take: PublicStocktake) {
+  return take.inventoryLayer === 'bucket' ? stocktakeCopy.layerBucket : stocktakeCopy.layerAggregate;
+}
+
+function summaryColumns(take: PublicStocktake) {
+  const bucket = take.inventoryLayer === 'bucket';
+  return [
+    { title: '仓库', dataIndex: 'warehouseName' },
+    { title: businessCopy.stocktakeDetail3, render: () => listTime(take.snapshotAt) },
+    {
+      title: '实盘进度',
+      render: () => `${take.recordedCount} / ${take.lineCount} ${bucket ? bucketCopy.progressUnit : '行'}`,
+    },
+    ...(take.visibility === 'visible'
+      ? bucket
+        ? [
+            { title: stocktakeCopy.bookPieces, dataIndex: 'snapshotPackages' },
+            { title: '账面折吨', render: () => tonnes(take.snapshotWeightGrams) },
+            { title: '差异桶数', dataIndex: 'changedCount' },
+            {
+              title: '差异合计',
+              render: () => `${signed(take.packagesDelta)} 件 / ${tonnes(take.weightDeltaGrams)} 吨`,
+            },
+          ]
+        : [
+            { title: businessCopy.stocktakeDetail4, dataIndex: 'snapshotPackages' },
+            { title: businessCopy.stocktakeDetail5, render: () => tonnes(take.snapshotWeightGrams) },
+            { title: '差异行数', dataIndex: 'changedCount' },
+          ]
+      : []),
+    ...(take.status === 'counting'
+      ? []
+      : [
+          { title: '结束时间', render: () => (take.closedAt ? listTime(take.closedAt) : '-') },
+          { title: '结束原因', dataIndex: 'closeReason' },
+        ]),
+  ];
+}
 
 export function StocktakeDetail() {
   const [voiding, setVoiding] = useState(false);
@@ -44,7 +84,8 @@ export function StocktakeDetail() {
         {take && (
           <>
             <Tag color={take.status === 'counting' ? 'warning' : 'default'}>{stocktakeStatus[take.status]}</Tag>
-            <Tag>{businessCopy.stocktakeDetail1}</Tag>
+            <Tag>{layerLabel(take)}</Tag>
+            <Tag>{take.inventoryLayer === 'bucket' ? bucketCopy.scope : businessCopy.stocktakeDetail1}</Tag>
             <Tag>
               {take.mode === 'open'
                 ? stocktakeCopy.open
@@ -56,9 +97,16 @@ export function StocktakeDetail() {
               {take.status === 'counting' &&
                 (take.visibility === 'hidden' ? <StocktakeReveal take={take} /> : <StocktakePostPanel id={id} />)}
               <StocktakeExports take={take} />
-              {take.status === 'counting' && <DiscoveryCreate id={id} />}
+              {take.status === 'counting' && take.inventoryLayer === 'aggregate' && <DiscoveryCreate id={id} />}
             </Space>
             {take.visibility === 'hidden' && <Alert type="info" showIcon title={stocktakeCopy.hiddenDescription} />}
+            <Alert
+              type="info"
+              showIcon
+              title={
+                take.inventoryLayer === 'bucket' ? stocktakeCopy.bucketOnlyHint : stocktakeCopy.aggregateOnlyHint
+              }
+            />
             {take.status === 'counting' && (
               <Alert
                 showIcon
@@ -69,28 +117,29 @@ export function StocktakeDetail() {
             )}
             <ProDescriptions
               column={3}
-              title={take.visibility === 'hidden' ? stocktakeCopy.hiddenSummary : businessCopy.stocktakeDetail2}
+              title={
+                take.visibility === 'hidden'
+                  ? stocktakeCopy.hiddenSummary
+                  : take.inventoryLayer === 'bucket'
+                    ? bucketCopy.detailTitle
+                    : businessCopy.stocktakeDetail2
+              }
               dataSource={take}
-              columns={[
-                { title: '仓库', dataIndex: 'warehouseName' },
-                { title: businessCopy.stocktakeDetail3, render: () => listTime(take.snapshotAt) },
-                { title: '实盘进度', render: () => `${take.recordedCount} / ${take.lineCount} 行` },
-                ...(take.visibility === 'visible'
-                  ? [
-                      { title: businessCopy.stocktakeDetail4, dataIndex: 'snapshotPackages' },
-                      { title: businessCopy.stocktakeDetail5, render: () => tonnes(take.snapshotWeightGrams) },
-                      { title: '差异行数', dataIndex: 'changedCount' },
-                    ]
-                  : []),
-                ...(take.status === 'counting'
-                  ? []
-                  : [
-                      { title: '结束时间', render: () => (take.closedAt ? listTime(take.closedAt) : '-') },
-                      { title: '结束原因', dataIndex: 'closeReason' },
-                    ]),
-              ]}
+              columns={summaryColumns(take)}
             />
-            <StocktakeLines id={id} editable={take.status === 'counting'} hidden={take.visibility === 'hidden'} />
+            {take.inventoryLayer === 'bucket' && take.visibility === 'visible' && (
+              <Alert
+                type="info"
+                showIcon
+                title={`${stocktakeCopy.bucketSummaryGain}/${stocktakeCopy.bucketSummaryLoss}：${take.changedCount} 桶 / ${signed(take.packagesDelta)} 件 / ${tonnes(take.weightDeltaGrams)} 吨`}
+              />
+            )}
+            <StocktakeLines
+              id={id}
+              editable={take.status === 'counting'}
+              hidden={take.visibility === 'hidden'}
+              layer={take.inventoryLayer}
+            />
             <ObjectAuditTimeline kind="stocktake" id={id} />
             {take.status === 'counting' && (
               <Button danger onClick={() => setVoiding(true)}>

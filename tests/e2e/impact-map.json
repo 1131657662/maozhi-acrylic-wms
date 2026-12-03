@@ -101,6 +101,7 @@
       "tests/e2e/stock-aging-summary.spec.ts",
       "tests/e2e/stock-as-of.spec.ts",
       "tests/e2e/stock-buckets.spec.ts",
+      "tests/e2e/stocktake-buckets.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts"
@@ -110,7 +111,8 @@
       "tests/e2e/stocktake-context.spec.ts",
       "tests/e2e/stocktake-discovery.spec.ts",
       "tests/e2e/stocktake-integrity.spec.ts",
-      "tests/e2e/stocktake.spec.ts"
+      "tests/e2e/stocktake.spec.ts",
+      "tests/e2e/stocktake-buckets.spec.ts"
     ],
     "apps/web/src/features/catalog/": [
       "tests/e2e/catalog-abandon.spec.ts",
@@ -415,6 +417,7 @@
       "tests/e2e/stock-aging-summary.spec.ts",
       "tests/e2e/stock-as-of.spec.ts",
       "tests/e2e/stock-buckets.spec.ts",
+      "tests/e2e/stocktake-buckets.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts"
@@ -424,7 +427,8 @@
       "tests/e2e/stocktake-context.spec.ts",
       "tests/e2e/stocktake-discovery.spec.ts",
       "tests/e2e/stocktake-integrity.spec.ts",
-      "tests/e2e/stocktake.spec.ts"
+      "tests/e2e/stocktake.spec.ts",
+      "tests/e2e/stocktake-buckets.spec.ts"
     ],
     "apps/api/src/features/web-exports/": ["tests/e2e/web-exports.spec.ts"],
     "apps/api/src/features/web-lists/": [

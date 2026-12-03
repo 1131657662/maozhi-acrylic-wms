@@ -7,6 +7,7 @@ import {
   masterItemsSchema,
   stocktakeExportQuerySchema,
   publicStocktakePreviewSchema,
+  saveBucketReadingSchema,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok } from '../../middleware/http.ts';
@@ -19,6 +20,7 @@ import {
   publicStocktakePreview,
 } from './public-read.ts';
 import { saveReading } from './save-reading.ts';
+import { saveBucketReading } from './save-bucket-reading.ts';
 import { voidStocktake } from './void.ts';
 import { postStocktake } from './post.ts';
 import { publicHeader } from './visibility.ts';
@@ -77,6 +79,20 @@ export function stocktakeController(db: Database) {
             id: id(req),
             productCode: z.string().min(1).max(80).parse(req.params.product),
             input: saveReadingSchema.parse(req.body),
+            key: key(req),
+            actor: actorFrom(res),
+          }),
+        ),
+      ),
+    saveBucket: async (req: Request, res: Response) =>
+      ok(
+        res,
+        await publicReadingResult(
+          db,
+          id(req),
+          await saveBucketReading(db, {
+            id: id(req),
+            input: saveBucketReadingSchema.parse(req.body),
             key: key(req),
             actor: actorFrom(res),
           }),

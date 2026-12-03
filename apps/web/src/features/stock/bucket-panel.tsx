@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ProDescriptions, ProTable } from '@ant-design/pro-components';
 import type { TableProps } from 'antd';
 import { tonnes, WEB_LIST_DEFAULT_PAGE_SIZE, WEB_LIST_PAGE_SIZES, type StockBucketRow } from '@wms/contracts';
@@ -10,6 +10,8 @@ import { bucketCopy as copy } from './bucket-copy';
 import { BUCKET_SORT_FIELDS, bucketQueryParams, hasBucketFilters, type BucketSortField } from './bucket-params';
 import { useStockBuckets } from './use-stock-buckets';
 import type { ListParams } from '../web-lists/keys';
+import { useIsAdmin } from '../auth/role-gate';
+import { BucketAdjustmentDrawer } from './bucket-adjustment-drawer';
 
 type BucketOnChange = NonNullable<TableProps<StockBucketRow>['onChange']>;
 
@@ -43,10 +45,12 @@ export function StockBucketPanel({
 }) {
   const queryParams = useMemo(() => bucketQueryParams(params), [params]);
   const query = useStockBuckets(true, queryParams);
+  const admin = useIsAdmin();
+  const [adjusting, setAdjusting] = useState<StockBucketRow | null>(null);
   const sort = effectiveSort(params);
   const columns = useMemo(
-    () => bucketColumns({ field: sort.field, direction: sort.direction, explicit: explicitSort }),
-    [sort.field, sort.direction, explicitSort],
+    () => bucketColumns({ field: sort.field, direction: sort.direction, explicit: explicitSort }, admin ? setAdjusting : undefined),
+    [sort.field, sort.direction, explicitSort, admin],
   );
   const onChange: BucketOnChange = (pagination, _filters, sorter) => {
     const current = Array.isArray(sorter) ? sorter[0] : sorter;
@@ -134,7 +138,7 @@ export function StockBucketPanel({
           loading={query.isLoading}
           search={false}
           options={false}
-          scroll={{ x: 1170 }}
+          scroll={{ x: admin ? 1120 : 1010 }}
           onChange={onChange}
           locale={{ emptyText: <EmptyState description={emptyText} /> }}
           pagination={{
@@ -148,6 +152,7 @@ export function StockBucketPanel({
           tableLayout="fixed"
         />
       </div>
+      {adjusting && <BucketAdjustmentDrawer row={adjusting} onClose={() => setAdjusting(null)} />}
     </section>
   );
 }

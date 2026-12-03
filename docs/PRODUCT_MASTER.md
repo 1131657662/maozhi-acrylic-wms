@@ -2,7 +2,7 @@
 
 > 这份文件回答：**产品做什么、现在做到哪、哪些已确认、下一步做什么、细节去哪看。**
 >
-> 事实基线：2026-12-01，`master` `9a2a327`（P3-0d 合并后收尾；P3-0d merge `4bf50e0`，代码 HEAD `c8cf3f8`；**P3-0a/b** merge `8eee934`、**P3-0c** merge `b1e95db`）。历史：P2-5 已合并（merge `d9a031f`）、P2-4 已合并（merge `891cf36`）；验收见 `P3_0D_ACCEPTANCE.md`、`P3_0C_ACCEPTANCE.md`、`P3_0_ACCEPTANCE.md`、`P2_5_ACCEPTANCE.md`、`P2_4_ACCEPTANCE.md`。
+> 事实基线：2026-12-03，功能分支 `codex/p3-3b2b1-bucket-stocktake` 代码/L3 最终 `36e6c28`（P3-3b2b1 完成、未合并 master）；已合并 master：P3-3b2a `b167f12`、P3-3b1 `ab364b4`、P3-3b0 `f3523b1`、P4-1 `ee6480f`、基础多用户 `e8061a8`、P3-0d `4bf50e0`、P3-0c `b1e95db`、P3-0a/b `8eee934`。验收见 `P3_3B2B1_ACCEPTANCE.md`、`P3_3B2A_ACCEPTANCE.md`、`P3_3B1_ACCEPTANCE.md`、`P3_0D_ACCEPTANCE.md`、`P3_0C_ACCEPTANCE.md`、`P3_0_ACCEPTANCE.md`。
 > 本文件是产品入口，不替代专项规格；冲突按 `docs/README.md` 权威顺序。代码完成、构建通过、设备/生产验收必须分开记录。
 
 ## 1. 定位
@@ -119,7 +119,8 @@
 - **P4-1 Web 作业清单与三端共用 API：已按用户批准以 `--no-ff` 合并 master（2026-12-02，merge `ee6480f`（parents `c08029a` + `d8336b1`）；代码 HEAD `d8336b1`；origin/master 同步；合并后收尾 `codex/p4-1-closeout`，仅 docs/.dsh）**：043 作业会话/作业项/作业事件、7 条共用 API、Web「本次作业清单」区块（加入/移除/换包/整单保存/重开核对/变更痕迹）、撤回/替换复用 `scan_facts` 痕迹、重传不复活；所有写零库存/流水/发货记录，发货后只读。t3 独立评审 **pass**，t4 修 F1–F3；**L3 `274a460`：单测 842/842、E2E 主 406/407（FL-09 环境例外，保持 OPEN）、目录 20/20**。**预览 043 已应用，库存指纹 127 行/4637 包/1393.1562 吨未变**。**F4（历史作业次查看/汇总、跨作业次唯一）转 P4-2 待定。** 验收 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md) §5/§7。
 - **P3-3b1 入库建桶 + Web 看桶：已完成并已按用户批准以 `--no-ff` 合并 master（merge `ab364b4`，parents `ede5192` + `1df3ed0`；origin/master 同步；代码/测试 `2f5ed73`；合并后收尾 `codex/p3-3b1-closeout` 仅 docs/.dsh；验收 [P3_3B1_ACCEPTANCE.md](P3_3B1_ACCEPTANCE.md)）**：044 注册/应用、045 桶层结构；入库按件重写 `stock_buckets`（同克重合并、无批号/无等级、只写实桶、桶行聚合 delta=0）；`GET /stock/buckets`、库存列表 `bucketSubtotal`、as-of/040 快照/来源/旧 `/stock`/基线/停用守卫含实桶；Web 库存页聚合/件重桶分层与只读桶列表；movements/peek/最近变动带层与件数/克重；报表/工作台显示「仅聚合层」提示（并入桶延 P3-3b2）；含桶盘点 422、含桶撤销/更正 409。t11 复审 pass；**L3 完整单测 849/849、E2E 主 409/409 + 目录 20/20（exit 0/flaky 0）**。**出库扣桶、桶级盘点、报表并入桶、切换工具、`StockBalance` 与「全部层」合并视图仍归 P3-3b2/P3-2**；不得写成「件重库存可用」。
 - **P3-3b2a 出库扣桶：已完成并已按用户批准以 `--no-ff` 合并 master（merge `b167f12`，parents `ba4e510` + `19a4ad7`；origin/master 同步；代码/L3 `ac1a242`；合并后收尾 `codex/p3-3b2a-closeout` 仅 docs/.dsh；验收 [P3_3B2A_ACCEPTANCE.md](P3_3B2A_ACCEPTANCE.md)）**：分支 `codex/p3-3b2a-outbound-bucket`（起点 `master@ba4e510`）；短规格 [P3_3B2A_SPEC.md](P3_3B2A_SPEC.md) + 迁移 **046** `document_correction_bucket_lines`；Web 按件重行选具体桶实发、服务端按桶扣减并写桶层流水、发货记录/差异、出库撤销/更正回原桶键、按桶可用量；t4 needs_revision → t6 修 F1–F6 → t7 pass；t5 补 O1/O2。**L3 完整单测 866/866、E2E 主 413/413 + 目录 20/20（exit 0/flaky 0）**；046 已应用预览、指纹不变。**不得写成「件重库存可用」**；入库件重单撤销/更正仍 409 延期；FL-14 保持 OPEN、FL-15 已关闭。P3-3b2b 后续做桶级盘点/报表并入/切换/全层视图。
-- P2-6 商品/批次导入与 P2 验收：**未开工（047）**（039 已由 P3-0a、040 已由 P3-0d、041 已由基础多用户、042 已由 P3-3a、**043 已由 P4-1、044 已由 P3-3b0、045 已由 P3-3b1、046 已由 P3-3b2a** 占用；P2-6 顺延 047）。
+- **P3-3b2b-1 桶级盘点与桶级调整：已完成（未合并 master；代码/L3 `36e6c28`；验收 [P3_3B2B1_ACCEPTANCE.md](P3_3B2B1_ACCEPTANCE.md)）**：分支 `codex/p3-3b2b1-bucket-stocktake`（起点 `master@6c16f8e`）；短规格 [P3_3B2B1_SPEC.md](P3_3B2B1_SPEC.md) + 迁移 **047**。`stocktakes.inventory_layer` 分层；桶层按完整桶键逐桶盘件数（明盘）、同仓锁仓、差异预览/回写/作废，只改 `stock_buckets.pieces` + bucket 流水（聚合零变化）；桶级调整只调已有实桶件数（货主定位/原因/`expectedPieces`，不跨货主/不新建桶键）；Web 盘点页桶层 + 库存页桶调整入口。t4/t7/t9 findings 已修，t11 复审 pass；**L3 完整单测 873/873、E2E 主 416/416 + 目录 20/20（exit 0/flaky 0）**；047 已应用预览、指纹不变。**不做**：报表/工作台并入桶、全层视图、切换、桶层盲盘/发现行/导出、入库件重撤销/更正；「只看差异/只看未盘」延期（P3B2B1-9）。P2-6 顺延 048。
+- P2-6 商品/批次导入与 P2 验收：**未开工（048）**（039 已由 P3-0a、040 已由 P3-0d、041 已由基础多用户、042 已由 P3-3a、**043 已由 P4-1、044 已由 P3-3b0、045 已由 P3-3b1、046 已由 P3-3b2a、047 已由 P3-3b2b-1** 占用；P2-6 顺延 048）。
 
 **下一阶段：P3-0 库存真实性**
 1. P3-0a 流水加业务日期（确认/撤销/更正/调整/盘点）——**已合并 master**（merge `8eee934`）。
@@ -129,7 +130,7 @@
 5. P3-0e 异常包台账、粗位置/包装特征、循环盘点（待确认工作台为建议）。
 
 **其后**
-- P3-1/P3-2/P3-3b 库存聚合、批次桶层、按桶扣减仍待做；**P3-3a（042）单据行批次/等级/计量/具体件重已合并 master（merge `3ace2b1`；docs merge `679b014`）**；**A（product_id + 复合 FK）是 P3-3b 前置**；P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」，**无批号件重可建桶、无批号=无等级**。**P3-3b0 已合并 master（merge `f3523b1`）：规格 + 044 DDL；P3-3b1 已合并 master（merge `ab364b4`）：044/045 应用 + 入库建桶/Web 看桶；P3-3b2a 已完成并已按用户批准合并 master `b167f12`（代码/L3 `ac1a242`；出库扣桶 + 046），P3-3b2b 待做（桶级盘点/报表并入/切换/全层视图）**；见 [P3_3B_SPEC.md](P3_3B_SPEC.md) 与 [P3_3B2A_SPEC.md](P3_3B2A_SPEC.md)。
+- P3-1/P3-2/P3-3b 库存聚合、批次桶层、按桶扣减仍待做；**P3-3a（042）单据行批次/等级/计量/具体件重已合并 master（merge `3ace2b1`；docs merge `679b014`）**；**A（product_id + 复合 FK）是 P3-3b 前置**；P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」，**无批号件重可建桶、无批号=无等级**。**P3-3b0 已合并 master（merge `f3523b1`）：规格 + 044 DDL；P3-3b1 已合并 master（merge `ab364b4`）：044/045 应用 + 入库建桶/Web 看桶；P3-3b2a 已完成并已按用户批准合并 master `b167f12`（代码/L3 `ac1a242`；出库扣桶 + 046）；**P3-3b2b-1 已完成（代码/L3 `36e6c28`，未合并 master；桶级盘点/桶级调整 + 047；验收 `P3_3B2B1_ACCEPTANCE.md`）**，P3-3b2b 其余待做（报表/工作台并入、切换、全层视图）**；见 [P3_3B_SPEC.md](P3_3B_SPEC.md) 与 [P3_3B2A_SPEC.md](P3_3B2A_SPEC.md)。
 - **后续专项（P3-3a 收口登记，均不在 042）**：①**货主字段贯通 Web/两端**（自定义字段值/字段模板按货主启用，PDA/小程序同一口径）；②**无批号件重桶/旧聚合切换**（P3-3b：无批号件重可建桶、桶键可选批次/等级；旧聚合库存切换策略）；③**两端同单晚到重复复核**（PDA/小程序离线晚到记录与 Web 唯一确认的重复/冲突复核）。
 - **端侧作业（PDA/小程序）**：功能对等，规格 `DEVICE_ENDPOINT_SPEC.md` 已生效；两端都能查库存、看入/出库单、扫码/选件重桶、回传 Web；PDA 可离线，小程序在线；不确认库存。实现前另拆批次。
 - 首版 Web 作业清单与共享 API 为 **P4-1（已合并 master `ee6480f`）**，PDA／小程序共用清单为 **P4-2（下一步）**；两批先于 P3-3b。逐桶实发面板与扣减在启用可信件重库存后验收。P4-2 另需定义历史作业次查看/汇总与跨作业次唯一（P4-1 F4）。见 §6.2 和实施批次表。

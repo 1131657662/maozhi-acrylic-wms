@@ -1,4 +1,9 @@
-import { stockBucketListSchema, stockBucketQuerySchema } from '@wms/contracts';
+import {
+  bucketAdjustmentResultSchema,
+  bucketAdjustmentSchema,
+  stockBucketListSchema,
+  stockBucketQuerySchema,
+} from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
 export const stockBucketOperations: Operation[] = [
@@ -10,5 +15,14 @@ export const stockBucketOperations: Operation[] = [
     response: stockBucketListSchema,
     summary:
       '件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示',
+  },
+  {
+    method: 'post',
+    path: '/stock/bucket-adjustments',
+    channel: 'web',
+    body: bucketAdjustmentSchema,
+    response: bucketAdjustmentResultSchema,
+    summary: '桶级手工调整：只调已有实桶件数，货主为桶键必需定位项；不跨货主/不新建桶键/不写聚合层',
+    idempotent: true,
   },
 ];

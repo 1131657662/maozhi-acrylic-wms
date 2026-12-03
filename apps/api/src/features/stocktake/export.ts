@@ -55,6 +55,8 @@ async function appendRows(
 export async function exportStocktake(db: Database, id: string, kind: 'blank' | 'result') {
   return db.readSnapshot(async (tx) => {
     const take = await getStocktake(tx, id);
+    if (take.inventoryLayer === 'bucket')
+      throw new AppError('STOCKTAKE_BUCKET_EXPORT_UNSUPPORTED', stocktakeCopy.bucketExportUnsupported, 422);
     if (take.lineCount > WEB_EXPORT_MAX_ROWS) throw new AppError('EXPORT_TOO_LARGE', stocktakeCopy.exportTooLarge, 422);
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet(stocktakeCopy.exportSheet);

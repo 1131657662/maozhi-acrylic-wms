@@ -6,6 +6,7 @@ import type { Database } from './mysql.ts';
 const buckets = new WeakSet<object>();
 const layers = new WeakSet<object>();
 const correctionBuckets = new WeakSet<object>();
+const stocktakeLayers = new WeakSet<object>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
   if (!(await db.get("SHOW TABLES LIKE 'stock_buckets'"))) return false;
@@ -23,5 +24,14 @@ export async function correctionBucketLinesReady(db: Database): Promise<boolean>
   if (correctionBuckets.has(db.readCacheClock)) return true;
   if (!(await db.get("SHOW TABLES LIKE 'document_correction_bucket_lines'"))) return false;
   correctionBuckets.add(db.readCacheClock);
+  return true;
+}
+// 047 桶级盘点：盘点头分层 + 桶快照/读数。旧库（未应用 047）只允许聚合层盘点。
+export async function stocktakeLayersReady(db: Database): Promise<boolean> {
+  if (stocktakeLayers.has(db.readCacheClock)) return true;
+  if (!(await db.get("SHOW COLUMNS FROM stocktakes LIKE 'inventory_layer'"))) return false;
+  if (!(await db.get("SHOW TABLES LIKE 'stocktake_bucket_snapshots'"))) return false;
+  if (!(await db.get("SHOW TABLES LIKE 'stocktake_bucket_readings'"))) return false;
+  stocktakeLayers.add(db.readCacheClock);
   return true;
 }

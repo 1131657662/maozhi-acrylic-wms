@@ -20,6 +20,7 @@ export function stocktakeRouter(db: Database, origins: string[]): Router {
   router.get('/stocktakes/:id/export', controller.export);
   router.post('/stocktakes/:id/reveal', controller.reveal);
   router.put('/stocktakes/:id/lines/:product', controller.save);
+  router.put('/stocktakes/:id/bucket-lines', controller.saveBucket);
   router.post('/stocktakes/:id/void', controller.void);
   router.post('/stocktakes/:id/post', controller.post);
   return router;

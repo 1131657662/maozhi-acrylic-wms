@@ -9,6 +9,7 @@ export const hiddenStocktakeSchema = stocktakeSchema
     warehouseCode: true,
     warehouseName: true,
     scope: true,
+    inventoryLayer: true,
     mode: true,
     revealedAt: true,
     status: true,

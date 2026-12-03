@@ -292,7 +292,8 @@ test('P3-3b1 044/045 up/down/再 up：行身份回填、桶层结构、库层约
     // down 守卫：桶流水 → 切换操作 → 切换运行 → 桶数据，逐层拒绝；清理后才允许回退。
     const journalStructure = await showCreate(c.db, 'stock_journal');
     const bucketStructure = await showCreate(c.db, 'stock_buckets');
-    // 046（桶更正证据）在 045 之上且当前为空表，可先安全回退；否则守卫断言会先落到 046。
+    // 047（桶层盘点）/046（桶更正证据）在 045 之上且当前为空表，可先安全回退；否则守卫断言会先落到 046。
+    await migrateDown(c.db); // 047
     await migrateDown(c.db); // 046
     assert.equal(await c.db.get("SHOW TABLES LIKE 'document_correction_bucket_lines'"), undefined);
     assert.equal(

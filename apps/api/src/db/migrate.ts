@@ -15,8 +15,10 @@ import { guardOwnerRolesDown, guardOwnerRolesUp } from './owner-role-migration.t
 import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './product-identity-migration.ts';
 import {
   guardBucketLayerDown,
+  guardBucketStocktakeDown,
   preflightBucketBase,
   preflightBucketCorrectionUp,
+  preflightBucketStocktakeUp,
   preflightBucketSwitchUp,
 } from './bucket-migration.ts';
 
@@ -169,6 +171,7 @@ const migrations = [
   { id: '044_bucket_base', guardedTables: ['stock_buckets'] },
   { id: '045_bucket_switch', guardedTables: ['stock_bucket_switch_runs'] },
   { id: '046_bucket_correction', guardedTables: ['document_correction_bucket_lines'] },
+  { id: '047_bucket_stocktake', guardedTables: ['stocktake_bucket_snapshots', 'stocktake_bucket_readings'] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -230,6 +233,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '044_bucket_base') await preflightBucketBase(connection);
       if (migration.id === '045_bucket_switch') await preflightBucketSwitchUp(connection);
       if (migration.id === '046_bucket_correction') await preflightBucketCorrectionUp(connection);
+      if (migration.id === '047_bucket_stocktake') await preflightBucketStocktakeUp(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -275,6 +279,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '032_owner_base') await guardOwnerBaseDown(connection);
         if (migration.id === '041_owner_roles') await guardOwnerRolesDown(connection);
         if (migration.id === '045_bucket_switch') await guardBucketLayerDown(connection);
+        if (migration.id === '047_bucket_stocktake') await guardBucketStocktakeDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0
