@@ -11,7 +11,8 @@ test('B7b eight blocks, one shared request, responsive first screen and deferred
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByTestId('workbench-content')).toBeVisible();
-  await expect(page.getByTestId('workbench-layer-notice')).toContainText('仅含聚合层');
+  // P3-3b2b-2：工作台今日/趋势已并入实桶，「仅聚合层」提示必须移除，改为合口径说明。
+  await expect(page.getByTestId('workbench-layer-notice')).toHaveCount(0);
   await expect(page.getByTestId('workbench-content')).not.toContainText(
     /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i,
   );

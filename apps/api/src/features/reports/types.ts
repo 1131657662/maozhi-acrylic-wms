@@ -7,6 +7,13 @@ export interface Period {
   end: string;
 }
 export interface LedgerEvent extends ReportDetailRow {
+  /** 层内链键：聚合层一条链，桶层每个完整桶键一条链（NULL 安全）。 */
+  chainKey: string;
+  batchId: string | null;
+  productId: string | null;
+  piecesDelta: number | null;
+  piecesBefore: number | null;
+  piecesAfter: number | null;
   partnerCode: string | null;
   sequence: number;
   localTime: string | null;
@@ -21,6 +28,8 @@ export interface Cell {
   productCode: string;
   productName: string;
   periods: Map<string, ReportMonthlyRow>;
+  /** P3-3b2b-2：按层链独立重放；`periods` 由各链合并得到。 */
+  chains: Map<string, CellChain>;
   previous?: LedgerEvent;
   lastHistorical?: LedgerEvent;
   auditTail?: LedgerEvent;
@@ -28,15 +37,33 @@ export interface Cell {
   hasLaterEvents?: boolean;
   firstTime: string | null;
   missingTime: boolean;
-  boundaries: Map<string, { opening?: string; closing?: string }>;
   events?: LedgerEvent[];
   snapshotPackages?: number | null;
   snapshotGrams?: number | null;
+}
+export interface CellChain {
+  key: string;
+  layer: 'aggregate' | 'bucket';
+  periods: Map<string, ReportMonthlyRow>;
+  previous?: LedgerEvent;
+  lastHistorical?: LedgerEvent;
+  auditTail?: LedgerEvent;
+  auditHistoricalTail?: LedgerEvent;
+  hasLaterEvents?: boolean;
+  firstTime: string | null;
+  missingTime: boolean;
+  /** 当前余额（锚点核对用）：无后续事件时作为截止余额；聚合层取 stock 行，桶层取桶件数。 */
+  snapshotPackages?: number | null;
+  snapshotGrams?: number | null;
+  events: LedgerEvent[];
+  boundaries: Map<string, { opening?: string; closing?: string }>;
 }
 export interface Projection {
   monthlyDocuments: Map<string, MonthlyDocuments>;
   snapshot: ReportSnapshot;
   cells: Map<string, Cell>;
+  /** 045 层列是否可用；旧库按聚合层退化。 */
+  layered: boolean;
   periods: Period[];
   metadata: ReportMeta;
   monthly: ReportMonthlyRow[];

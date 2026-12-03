@@ -12,6 +12,7 @@ export async function analysisLedger(
   db: Database,
   snapshot: ReportSnapshot,
   scope: OwnerScope = null,
+  layered = false,
 ): Promise<LedgerEvent[]> {
   // FIFO must retain every original balance and sequence; read narrow evidence, never collapse the balance chain.
   const owner = ownerScopeCte(scope),
@@ -27,7 +28,7 @@ export async function analysisLedger(
   );
   const linkedRead = db.all(
     `WITH owner_scope AS (${owner.sql})
-    SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${ledgerFields} ${ledgerFrom}
+    SELECT /*+ NO_BNL(p,w,o) */ STRAIGHT_JOIN ${ledgerFields(layered)} ${ledgerFrom(layered)}
     WHERE s.id<=? AND NOT (${compactable})${owned} ORDER BY s.id`,
     [...owner.values, snapshot.watermarks.journalMaxId],
   );

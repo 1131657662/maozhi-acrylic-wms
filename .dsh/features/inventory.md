@@ -18,7 +18,7 @@
 | 类型 | 位置 | 说明 |
 |---|---|---|
 | HTTP | `GET /api/v1/stock` | 旧版库存读取（所有渠道可读） |
-| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影；`owner` 缺省仅启用货主，行返回 `ownerName`，表格默认显示货主列（名称） |
+| HTTP | `GET /api/v1/web/lists/stock` | Web 列表读模型：筛选、分页、合计、库龄/待发投影；`owner` 缺省仅启用货主，行返回 `ownerName`，表格默认显示货主列（名称）。**P3-3b2b-2 起 `layer=all`（默认）返回全部层合并行**：行集 = live 聚合行 ∪ 实桶仓品，`packages/weightGrams/onHand/pending/available` 为两层合计（1 件 = 1 包、件×克重折吨），新增 `bucket`/`total`/`layers.aggregate|bucket`；`layer=aggregate` 保留单层列表；待发按出库行 `measure_mode` 拆层，不预占 |
 | HTTP | `GET /api/v1/stock/by-source`、`journal` | 按来源（scope/source）反查库存与流水 |
 | HTTP | `GET /api/v1/stock/buckets` | 件重桶只读列表（只含 `is_shadow=0` 实桶）：仓/货主/商品/型号/批号/等级/具体克重/件数/折重，支持货主范围与筛选、分页、汇总 |
 | HTTP | `GET /api/v1/stock/journal` | 最近流水（`limit`） |

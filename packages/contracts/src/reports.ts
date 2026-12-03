@@ -70,6 +70,12 @@ export const reportDetailRowSchema = z.strictObject({
   operationType: z.string(),
   operationLabel: z.string(),
   directionLabel: z.string(),
+  /** P3-3b2b-2：库存层（内部键）与中文层名；桶行数量为层内件数/折吨。 */
+  inventoryLayer: z.enum(['aggregate', 'bucket']),
+  inventoryLayerLabel: z.string(),
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  pieceWeightGrams: integer.positive().nullable(),
   packages: integer,
   weightGrams: integer,
   deltaPackages: integer,

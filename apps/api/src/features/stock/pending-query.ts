@@ -1,13 +1,15 @@
 import { legacyConfirmationFrom } from '../outbound/original-actual.ts';
 
 // Every quantity source is reduced to one row per order line before the final join.
+// P3-3b2b-2：按行计量模式拆层，聚合层只取 package_tonne 行、桶层只取 piece_weight 行。
 export function pendingStockSql(pairCount: number, productCount = 0): string {
   const pairs = Array.from({ length: pairCount }, () => '(?,?)').join(',');
   const productRange = productCount
     ? `AND l.product_code IN (${Array.from({ length: productCount }, () => '?').join(',')})`
     : '';
   return `WITH selected_lines AS (
-    SELECT l.id,l.order_id,l.product_code,o.warehouse_code,l.planned_packages,l.planned_weight_tonnes
+    SELECT l.id,l.order_id,l.product_code,o.warehouse_code,l.planned_packages,l.planned_weight_tonnes,
+      COALESCE(l.measure_mode,'package_tonne') AS measure_mode
     FROM outbound_orders o JOIN outbound_lines l ON l.order_id=o.id AND l.source_del_flag=0
     WHERE o.source_del_flag=0 AND o.status IN ('open','partially_shipped')
     ${productRange}
@@ -27,12 +29,19 @@ export function pendingStockSql(pairCount: number, productCount = 0): string {
     ${legacyConfirmationFrom}
     AND (lj.order_id,lj.product_code) IN (SELECT order_id,product_code FROM selected_lines)
     GROUP BY lj.order_id,lj.product_code
+  ), remaining AS (
+    SELECT l.id,l.warehouse_code,l.product_code,l.measure_mode,
+      GREATEST(l.planned_packages-COALESCE(s.packages,0)-COALESCE(c.packages,0)-COALESCE(p.packages,0),0) AS packages,
+      GREATEST(l.planned_weight_tonnes*1000000-COALESCE(s.grams,0)-COALESCE(c.grams,0)-COALESCE(p.grams,0),0) AS grams
+    FROM selected_lines l LEFT JOIN shipped s ON s.order_line_id=l.id
+    LEFT JOIN corrected c ON c.outbound_line_id=l.id
+    LEFT JOIN original_posted p ON p.order_id=l.order_id AND p.product_code=l.product_code
   )
-  SELECT l.warehouse_code AS warehouseCode,l.product_code AS productCode,
-    SUM(GREATEST(l.planned_packages-COALESCE(s.packages,0)-COALESCE(c.packages,0)-COALESCE(p.packages,0),0)) AS packages,
-    SUM(GREATEST(l.planned_weight_tonnes*1000000-COALESCE(s.grams,0)-COALESCE(c.grams,0)-COALESCE(p.grams,0),0)) AS weightGrams
-  FROM selected_lines l LEFT JOIN shipped s ON s.order_line_id=l.id
-  LEFT JOIN corrected c ON c.outbound_line_id=l.id
-  LEFT JOIN original_posted p ON p.order_id=l.order_id AND p.product_code=l.product_code
-  GROUP BY l.warehouse_code,l.product_code`;
+  SELECT r.warehouse_code AS warehouseCode,r.product_code AS productCode,
+    SUM(CASE WHEN r.measure_mode='piece_weight' THEN 0 ELSE r.packages END) AS aggPackages,
+    SUM(CASE WHEN r.measure_mode='piece_weight' THEN 0 ELSE r.grams END) AS aggGrams,
+    SUM(CASE WHEN r.measure_mode='piece_weight' THEN r.packages ELSE 0 END) AS bucketPieces,
+    SUM(CASE WHEN r.measure_mode='piece_weight' THEN r.grams ELSE 0 END) AS bucketGrams
+  FROM remaining r
+  GROUP BY r.warehouse_code,r.product_code`;
 }

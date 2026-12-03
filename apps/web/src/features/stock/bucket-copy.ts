@@ -15,7 +15,7 @@ export const bucketCopy = {
   section: '件重桶层明细',
   readonlyTag: '仅实桶 · 不含影子桶',
   readOnlyHint:
-    '件重桶明细只读展示；按桶出库在出库单确认时选择具体桶，件数调整需管理员在此操作。报表与工作台仍只含聚合层。',
+    '件重桶明细只读展示；按桶出库在出库单确认时选择具体桶，件数调整需管理员在此操作。报表/工作台/本页合计均已含实桶；影子桶不计。',
   filterBatchNo: '批号',
   filterBatchNoPlaceholder: '批号包含',
   filterGrade: '等级',

@@ -35,12 +35,11 @@ test('50 行库存只执行一次待发和一次库龄批量 SQL，查询条数�
       assert.equal(page.items.length, pageSize);
       assert.equal(reads.filter((sql) => sql.startsWith('WITH selected_lines')).length, 1);
       assert.equal(reads.filter((sql) => sql.includes('/* stock-aging-batch */')).length, 1);
-      // P3-3b1：多一条件重桶小计批量 SQL（仍为常数条数，不随行数增长）。
-      // 桶层诊断（未归属计数）+ 桶小计各一条常数批 SQL。
-      assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 2);
-      assert.equal(reads.length, 8);
+      // P3-3b1/P3-3b2b-2：桶层诊断 + 桶小计 + 全部层合并列表/计数 + 库龄桶键余额，均为常数批 SQL。
+      assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 5);
+      assert.equal(reads.length, 9);
       assert.equal(controls.length, 3);
-      console.log(`B6F2B_SQL rows=${pageSize} select=8 pending_batch=1 aging_batch=1 bucket_batch=2 transaction=3 total=11`);
+      console.log(`B6F2B_SQL rows=${pageSize} select=9 pending_batch=1 aging_batch=1 bucket_batch=5 transaction=3 total=12`);
     }
   } finally {
     t.mock.restoreAll();
@@ -89,7 +88,7 @@ test('库存与待发使用同一读快照，并发提交留到下一次读取',
     let changed = false;
     t.mock.method(Database.prototype, 'all', async function (this: Database, ...args: Parameters<Database['all']>) {
       const rows = await original.apply(this, args);
-      if (!changed && args[0].startsWith('SELECT COUNT(*) AS total FROM stock')) {
+      if (!changed && args[0].startsWith('SELECT COUNT(*) AS total FROM (')) {
         changed = true;
         await c.db.transaction(async (tx) => {
           await tx.run('UPDATE outbound_lines SET planned_packages=9 WHERE id=?', [id]);

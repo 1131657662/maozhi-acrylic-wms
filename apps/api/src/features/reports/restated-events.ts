@@ -48,7 +48,7 @@ export async function readDatedEvents(db: Database, query: ReportQuery, projecti
   let cursor = 0;
   for (;;) {
     const rows = await db.all(
-      `SELECT ${ledgerFields} ${ledgerFrom}
+      `SELECT ${ledgerFields(projection.layered)} ${ledgerFrom(projection.layered)}
       WHERE s.id>? AND s.id<=? ${filter.sql} ORDER BY s.id LIMIT ?`,
       [cursor, snapshot.watermarks.journalMaxId, ...filter.values, REPORT_BATCH_SIZE],
     );

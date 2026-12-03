@@ -50,7 +50,8 @@ test('库龄与在库同一快照，并发调整只能在下一次列表同时�
     let changed = false;
     t.mock.method(Database.prototype, 'all', async function (this: Database, ...args: Parameters<Database['all']>) {
       const rows = await original.apply(this, args);
-      if (!changed && args[0].startsWith('SELECT COUNT(*) AS total FROM stock')) {
+      // P3-3b2b-2：全部层合并视图的计数改为派生表；仍取计数后、取行前的并发窗口。
+      if (!changed && args[0].startsWith('SELECT COUNT(*) AS total FROM (')) {
         changed = true;
         await c.db.transaction((tx) =>
           agingMovement(tx, cell, { before: 1_000_000, delta: 100_000, type: 'stock.adjust' }),

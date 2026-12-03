@@ -15,7 +15,12 @@ import { movementCopy as copy } from './movement-copy';
 import { isInternalProductCode } from '../../lib/product-label';
 
 export function AdjustmentDrawer({ row, onClose }: { row: SourceStockRow | WebStockRow; onClose: () => void }) {
-  const [before, setBefore] = useState({ packages: row.packages, weightGrams: row.weightGrams });
+  // P3-3b2b-2：全部层合并行的 packages 为两层合计，聚合调整只作用于聚合层。
+  const [before, setBefore] = useState(
+    'layers' in row
+      ? row.layers.aggregate.onHand
+      : { packages: row.packages, weightGrams: row.weightGrams },
+  );
   const [reloadError, setReloadError] = useState('');
   const stock = useSourceStock();
   const adjust = useAdjustStock();

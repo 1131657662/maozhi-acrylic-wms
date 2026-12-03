@@ -1,8 +1,9 @@
 import type { ReportMonthlyRow } from '@wms/contracts';
-import type { Cell, LedgerEvent, Period } from './types.ts';
-import { mark } from './periods.ts';
+import type { CellChain, LedgerEvent, Period } from './types.ts';
+import { chainFor, mark } from './periods.ts';
 import { addExact } from './arithmetic.ts';
 import { reportCopy } from './copy.ts';
+import type { Cell } from './types.ts';
 
 export function addMovement(row: ReportMonthlyRow, event: LedgerEvent): void {
   // Correction breakdown is informational: its signed delta is already in effective inbound/outbound.
@@ -68,9 +69,9 @@ export function invalidEvent(event: LedgerEvent): string | null {
     return reportCopy.inconsistentDirection;
   return null;
 }
-function observeBoundary(cell: Cell, row: ReportMonthlyRow, period: Period, event: LedgerEvent): void {
+function observeBoundary(chain: CellChain, row: ReportMonthlyRow, period: Period, event: LedgerEvent): void {
   const time = event.localTime!,
-    bounds = cell.boundaries.get(period.key) ?? {};
+    bounds = chain.boundaries.get(period.key) ?? {};
   if (time < period.start && (!bounds.opening || time >= bounds.opening)) {
     row.openingPackages = event.afterPackages;
     row.openingGrams = event.afterGrams;
@@ -85,19 +86,19 @@ function observeBoundary(cell: Cell, row: ReportMonthlyRow, period: Period, even
     row.closingGrams = event.afterGrams;
     bounds.closing = time;
   }
-  cell.boundaries.set(period.key, bounds);
+  chain.boundaries.set(period.key, bounds);
 }
 export function markInterval(
-  cell: Cell,
+  target: { periods: Map<string, ReportMonthlyRow> },
   periods: Period[],
   interval: { start: string; end: string; reason: string },
 ): void {
   for (const period of periods)
     if (interval.start < period.end && interval.end >= period.start)
-      mark(cell.periods.get(period.key)!, interval.reason);
+      mark(target.periods.get(period.key)!, interval.reason);
 }
-function checkChain(cell: Cell, event: LedgerEvent, periods: Period[]): void {
-  const prior = cell.previous;
+function checkChain(chain: CellChain, event: LedgerEvent, periods: Period[]): void {
+  const prior = chain.previous;
   if (!prior?.localTime || !event.localTime) return;
   if (
     prior.afterPackages === event.beforePackages &&
@@ -105,32 +106,35 @@ function checkChain(cell: Cell, event: LedgerEvent, periods: Period[]): void {
     prior.localTime <= event.localTime
   )
     return;
-  markInterval(cell, periods, {
+  markInterval(chain, periods, {
     start: prior.localTime < event.localTime ? prior.localTime : event.localTime,
     end: prior.localTime > event.localTime ? prior.localTime : event.localTime,
     reason: reportCopy.brokenChain,
   });
 }
+/** 按层链重放；聚合链与桶链各自校验前后值，不跨层拼链。 */
 export function consumeEvent(cell: Cell, event: LedgerEvent, periods: Period[]): void {
+  const chain = chainFor(cell, event, periods);
+  chain.events.push(event);
   if (!event.localTime) {
-    cell.missingTime = true;
-    for (const row of cell.periods.values()) mark(row, reportCopy.missingTime);
-    return;
-  }
-  cell.firstTime ??= event.localTime;
-  checkChain(cell, event, periods);
-  const issue = invalidEvent(event);
-  for (const period of periods) {
-    const row = cell.periods.get(period.key)!;
-    if (event.historical) row.timeStatus = '时间未核实';
-    observeBoundary(cell, row, period, event);
-    if (event.localTime >= period.start && event.localTime < period.end) {
-      addMovement(row, event);
-      if (issue) mark(row, issue);
+    chain.missingTime = true;
+    for (const row of chain.periods.values()) mark(row, reportCopy.missingTime);
+  } else {
+    chain.firstTime ??= event.localTime;
+    checkChain(chain, event, periods);
+    const issue = invalidEvent(event);
+    for (const period of periods) {
+      const row = chain.periods.get(period.key)!;
+      if (event.historical) row.timeStatus = '时间未核实';
+      observeBoundary(chain, row, period, event);
+      if (event.localTime >= period.start && event.localTime < period.end) {
+        addMovement(row, event);
+        if (issue) mark(row, issue);
+      }
     }
   }
-  cell.previous = event;
-  if (event.historical) cell.lastHistorical = event;
+  chain.previous = event;
+  if (event.historical) chain.lastHistorical = event;
 }
 export function finishRow(row: ReportMonthlyRow): ReportMonthlyRow {
   row.netPackages = addExact(row.inboundPackages, -row.outboundPackages);

@@ -4,6 +4,7 @@ import type { Database } from '../../db/mysql.ts';
 import { decimalSumToGrams } from '../../db/weight.ts';
 import type { Actor } from '../../shared/audit.ts';
 import { stockJournalLayersReady } from '../../db/schema-support.ts';
+import { journalLayerSums } from '../stock/balance.ts';
 
 export interface SnapshotInput {
   period: string;
@@ -26,10 +27,11 @@ export interface SnapshotCreated {
  */
 export async function createPeriodSnapshot(db: Database, input: SnapshotInput): Promise<SnapshotCreated> {
   const layered = await stockJournalLayersReady(db);
+  const sums = journalLayerSums(layered);
   const rows = await db.all(
     `SELECT j.warehouse_code AS warehouseCode,j.owner_code AS ownerCode,j.product_code AS productCode,
-      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN j.pieces_delta ELSE j.packages_delta END" : 'j.packages_delta'}) AS packages,
-      SUM(${layered ? "CASE WHEN j.inventory_layer='bucket' THEN ROUND(j.pieces_delta*j.piece_weight_grams/1000000,4) ELSE j.tonnes_delta END" : 'j.tonnes_delta'}) AS tonnes
+      ${sums.packages} AS packages,
+      ${sums.tonnes} AS tonnes
       FROM stock_journal j
       JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
       WHERE j.source_del_flag=0 AND j.effective_date<=?

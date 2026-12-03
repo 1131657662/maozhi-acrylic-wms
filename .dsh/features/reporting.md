@@ -1,13 +1,13 @@
 # 功能：工作台、报表、列表与导出
 
-> 代码事实摘要。最后核对：2026-11-30，`master` 提交 `89cb29e`（**Web 加载态批已合并**：merge `89cb29e`、代码 HEAD `5c6fff4`、收口 `3d35c62`，origin/master 同步）。
+> 代码事实摘要。最后核对：2026-12-03，分支 `codex/p3-3b2b2-reports-layers`（P3-3b2b-2 报表/工作台/看板并入件重桶 + 库存列表全部层合并读模型，未合并 master）。
 > 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/P1_2_OWNER_FILTER_SPEC.md`。
 
 ## 1. 职责
 
 为 Web 提供只读分析面：工作台/数据看板、四类报表、业务列表读模型、统一异步导出与列偏好。所有读模型都在只读事务快照内计算；报表口径以「已入账」为基准，未来日期拒绝，缺失/断链标「不可验证」而不是填零。
 
-**P3-3b1 报表层边界（2026-12-03）**：四类报表（月度汇总/出入库明细/周转率/库存库龄）的余额、周转与库龄仍只按 `stock_journal` 的**聚合层** `packages_delta/tonnes_delta` 汇总，件重桶 `pieces_delta` 尚未并入；`ReportShell` 在报表页显示可见提示「报表余额仅含聚合层（包/吨）；件重桶库存尚未并入本页合计，P3-3b2 并入桶后统一」，不得把报表合计当作总库存。库存页可分别查看聚合层/件重桶层；报表并入桶与分层视图归 P3-3b2/P3-2。工作台「今日入库/出库」与 14 日趋势同样只按聚合层，页面显示 `data-testid=workbench-layer-notice` 的可见提示；并入桶归 P3-3b2（P3B1-1）。
+**P3-3b2b-2 报表层口径（2026-12-03，实现口径）**：四类报表（月度汇总/出入库明细/周转率/库存库龄）与工作台「今日入库/出库、环比、14 日趋势」、数据看板（共用投影与派生引擎）均并入 `is_shadow=0` 的件重桶层。桶流水按 `pieces_delta` / `pieces_delta×piece_weight_grams` 归一为层内等价包/克；聚合层与每个完整桶键各成一条链，独立校验 before/after 后，月度行由各链相加（收发存按层分别成立再合计）。明细行新增「库存层」（聚合层/件重桶层）与批次/等级/具体件重（默认隐藏）；周转 `O`/`ΣQ(d)` 含桶；库龄按层 FIFO 后合计五档。报表页与工作台的「仅聚合层」提示已删除；`report-layer-notice`/`workbench-layer-notice` 不再存在。分层周转/分层列仍归 P3-2/P5-1。
 
 ## 2. 入口
 
@@ -44,6 +44,7 @@
 3. 返回 `rows`、元数据、视图字段与 `viewToken`（用于导出复用同一快照）。
 4. 周转率/库龄走 `derivedReportReader`（`db.readSnapshot`）；明细/月度走 `readReport`。
 5. 更正后的「重述」口径在 `restated*.ts` 中计算，不覆盖原流水。
+6. `buildProjection` 先按层链重放（`periods.ts` 的 `Cell.chains`），再 `mergeChains` 合并为仓品月度行；`anchors.ts` 除聚合链 vs `stock` 外，新增桶链 vs `stock_buckets.pieces`（NULL 安全、`is_shadow=0`）。045 未应用的旧库由 `schema-support.stockJournalLayersReady` 退回聚合层。
 
 ### 3.4 列表读模型（`web-lists/*`）
 
@@ -72,7 +73,7 @@
 
 | 表/结构 | 用途 |
 |---|---|
-| `stock`、`stock_journal` | 库存与流水，所有报表的底层事实 |
+| `stock`、`stock_buckets`、`stock_journal` | 聚合层/实桶库存与流水（含 `inventory_layer`、桶键、`pieces_*`），所有报表的底层事实；影子桶不参与 |
 | `inbound_receipts`/`inbound_lines`、`outbound_orders`/`outbound_lines`、`outbound_shipments` | 单据与发货事实 |
 | `document_corrections`、`document_date_corrections` | 数量更正与日期更正（重述口径） |
 | `user_list_preferences` | 列偏好 |
@@ -96,6 +97,7 @@
 6. 报表/看板的缓存有失效边界（写后失效、时间窗口），不要假设实时。
 7. 界面只显示业务中文；原始值仅审计详情折叠区例外。
 8. 货主过滤只改变读范围，不改变库存写链与确认链路；报表快捷条件查询/重置、导出与看板/报表互跳、下钻都必须保留 `owner`。
+9. 桶链期初可证明为 0（044 桶表从空开始）；聚合链沿用 T0/导入锚点与「无证据即空值」。不得把两层 before/after 拼成一条链，也不得把桶件数写回聚合列。
 
 ## 7. 已知缺口 / 待确认
 

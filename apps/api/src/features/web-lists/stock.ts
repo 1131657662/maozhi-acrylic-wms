@@ -9,9 +9,10 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { hash } from '../../shared/hash.ts';
 import { isoDate } from '../../db/dates.ts';
 import { reportUnclassifiedStock } from '../stock/source-diagnostics.ts';
-import { pendingStock } from '../stock/pending.ts';
+import { pendingStock, type PendingLayers } from '../stock/pending.ts';
 import { pendingExportStock } from '../web-exports/pending-stock.ts';
-import { agingStock } from '../stock/aging.ts';
+import { agingStock, type AgingCell } from '../stock/aging.ts';
+import { cellBalanceSource } from '../stock/balance.ts';
 import { stockBucketSubtotal } from '../stock/buckets.ts';
 import { stockBucketsReady } from '../../db/schema-support.ts';
 import { aggregateGrams, pageResult, readPage, textFilter, type ListReadQuery, type Predicate } from './query.ts';
@@ -53,34 +54,37 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
   if (!query.exportSnapshot) await reportUnclassifiedStock(db);
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
-    const predicate = stockPredicate(query, owners);
-    const orderedIndex =
-      query.exportKeyset &&
-      (query.sortBy === 'productCode' ? 'stock_product_fk' : query.sortBy === 'warehouseCode' ? 'PRIMARY' : undefined);
-    const page = await readPage(
-      tx,
-      {
-        fields,
-        predicate: orderedIndex
-          ? { ...predicate, sql: predicate.sql.replace('FROM stock s', `FROM stock s FORCE INDEX(${orderedIndex})`) }
-          : predicate,
-        hint: orderedIndex ? '/*+ JOIN_ORDER(s,p,w) NO_BNL(w) */' : undefined,
-        keys: [sortColumns[query.sortBy], 's.warehouse_code', 's.product_code'],
-        order: `${sortColumns[query.sortBy]} ${query.direction},s.warehouse_code ${query.direction},s.product_code ${query.direction}`,
-      },
-      query,
-    );
-    const subtotal = query.exportSnapshot?.subtotal ?? (await stockSubtotal(tx, predicate));
-    // P3-3b1：件重桶独立一层，只读实桶；聚合层小计不能把它算进来，页面按层展示。
-    const bucketSubtotal = (await stockBucketsReady(tx))
+    const bucketsReady = await stockBucketsReady(tx);
+    // P3-3b2b-2：默认「全部层」合并视图；layer=aggregate 保留改造前聚合层单层列表。
+    const allLayers = query.layer !== 'aggregate';
+    const aggregatePredicate = stockPredicate(query, owners);
+    const page = allLayers
+      ? await readPage(
+          tx,
+          cellBalanceSource(query, owners, { bucketsReady, sort: { sortBy: query.sortBy, direction: query.direction } }),
+          query,
+        )
+      : await readPage(
+          tx,
+          {
+            fields,
+            predicate: aggregatePredicate,
+            keys: [sortColumns[query.sortBy], 's.warehouse_code', 's.product_code'],
+            order: `${sortColumns[query.sortBy]} ${query.direction},s.warehouse_code ${query.direction},s.product_code ${query.direction}`,
+          },
+          query,
+        );
+    const subtotal = query.exportSnapshot?.subtotal ?? (await stockSubtotal(tx, aggregatePredicate));
+    // 件重桶独立一层，只读实桶；页面按层展示，聚合小计不能把它算进来。
+    const bucketSubtotal = bucketsReady
       ? await stockBucketSubtotal(tx, query, owners)
       : { packages: 0, weightGrams: 0 };
     const clock = await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf');
     const asOf = isoDate(clock?.asOf);
-    const items = await stockItems(tx, page.rows, { query, asOf });
+    const items = await stockItems(tx, page.rows, { query, asOf, allLayers });
     const result = {
       ...pageResult(items, page.total, query),
-      source: query.scope ?? query.source,
+      source: (query.scope ?? query.source)!,
       subtotal,
       bucketSubtotal,
     };
@@ -88,31 +92,113 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     return webStockListSchema.parse({ ...result, viewToken: watermark, watermark, asOf });
   });
 }
+interface StockItemRow {
+  warehouseCode: string;
+  warehouseName: string;
+  ownerCode: string;
+  ownerName: string;
+  productCode: string;
+  productName: string;
+  sourceKind: string;
+  aggregate: { packages: number; weightGrams: number };
+  bucket: { pieces: number; weightGrams: number };
+  total: { packages: number; weightGrams: number };
+  sourceRow?: unknown;
+}
+function normalizeItem(row: Row, allLayers: boolean): StockItemRow {
+  const aggregate = allLayers
+      ? { packages: Number(row.aggPackages ?? 0), weightGrams: aggregateGrams(row.aggTonnes ?? '0.0000') }
+      : { packages: Number(row.packages), weightGrams: aggregateGrams(row.weight_tonnes) },
+    bucket = allLayers
+      ? { pieces: Number(row.bucketPieces ?? 0), weightGrams: Number(row.bucketGrams ?? 0) }
+      : { pieces: 0, weightGrams: 0 };
+  return {
+    warehouseCode: String(row.warehouseCode),
+    warehouseName: String(row.warehouseName),
+    ownerCode: String(row.ownerCode),
+    ownerName: String(row.ownerName),
+    productCode: String(row.productCode),
+    productName: String(row.productName),
+    sourceKind: String(row.sourceKind),
+    aggregate,
+    bucket,
+    total: {
+      packages: aggregate.packages + bucket.pieces,
+      weightGrams: aggregate.weightGrams + bucket.weightGrams,
+    },
+    sourceRow: row.source_row_json,
+  };
+}
+function layeredPending(pending: PendingLayers | undefined) {
+  return pending ?? { aggregate: { packages: 0, weightGrams: 0 }, bucket: { pieces: 0, weightGrams: 0 } };
+}
+function difference(onHand: { packages: number; weightGrams: number }, pending: { packages: number; weightGrams: number }) {
+  return { packages: onHand.packages - pending.packages, weightGrams: onHand.weightGrams - pending.weightGrams };
+}
 async function stockItems(
   db: Database,
   rows: Row[],
-  { query, asOf }: { query: ListReadQuery<WebStockQuery>; asOf: string },
+  context: { query: ListReadQuery<WebStockQuery>; asOf: string; allLayers: boolean },
 ) {
-  const keys = rows.map((row) => ({ warehouseCode: String(row.warehouseCode), productCode: String(row.productCode) }));
+  const { query, asOf, allLayers } = context;
+  const items = rows.map((row) => normalizeItem(row, allLayers));
+  const keys = items.map((item) => ({ warehouseCode: item.warehouseCode, productCode: item.productCode }));
   const balances = await (query.exportKeyset ? pendingExportStock(db, keys) : pendingStock(db, keys));
-  const ages = await agingStock(db, rows, asOf);
-  return rows.map(({ weight_tonnes, source_row_json: _source, ...row }) => {
-    const id = JSON.stringify([row.warehouseCode, row.productCode]);
-    const onHand = { packages: Number(row.packages), weightGrams: aggregateGrams(weight_tonnes) };
-    const pending: WebStockRow['pending'] = balances.get(id) ?? { packages: 0, weightGrams: 0 };
+  const agingCells: AgingCell[] = items.map((item) => ({
+    warehouseCode: item.warehouseCode,
+    productCode: item.productCode,
+    aggregate: { packages: item.aggregate.packages, grams: item.aggregate.weightGrams },
+  }));
+    const ages = await agingStock(db, agingCells, asOf, allLayers);
+  return items.map((item) => {
+    const id = JSON.stringify([item.warehouseCode, item.productCode]);
+    const pending = layeredPending(balances.get(id));
+    const bucket = allLayers ? item.bucket : { pieces: 0, weightGrams: 0 };
+    const aggregateOnHand = item.aggregate;
+    const aggregatePending = pending.aggregate;
+    const bucketPending = allLayers ? pending.bucket : { pieces: 0, weightGrams: 0 };
+    const totalOnHand = allLayers
+      ? { packages: aggregateOnHand.packages + bucket.pieces, weightGrams: aggregateOnHand.weightGrams + bucket.weightGrams }
+      : aggregateOnHand;
+    const totalPending = allLayers
+      ? { packages: aggregatePending.packages + bucketPending.pieces, weightGrams: aggregatePending.weightGrams + bucketPending.weightGrams }
+      : aggregatePending;
+    const bucketOnHand = { pieces: bucket.pieces, weightGrams: bucket.weightGrams };
+    const bucketPendingQuantity = { pieces: bucketPending.pieces, weightGrams: bucketPending.weightGrams };
     return {
-      ...row,
       id,
-      source: query.scope ?? query.source,
-      ...onHand,
-      ...ages.get(id),
-      onHand,
-      pending,
-      available: {
-        packages: onHand.packages - pending.packages,
-        weightGrams: onHand.weightGrams - pending.weightGrams,
+      source: (query.scope ?? query.source)!,
+      sourceKind: item.sourceKind,
+      warehouseCode: item.warehouseCode,
+      warehouseName: item.warehouseName,
+      ownerCode: item.ownerCode,
+      ownerName: item.ownerName,
+      productCode: item.productCode,
+      productName: item.productName,
+      packages: totalOnHand.packages,
+      weightGrams: totalOnHand.weightGrams,
+      onHand: totalOnHand,
+      bucket: bucketOnHand,
+      total: totalOnHand,
+      pending: totalPending,
+      available: difference(totalOnHand, totalPending),
+      layers: {
+        aggregate: {
+          onHand: aggregateOnHand,
+          pending: aggregatePending,
+          available: difference(aggregateOnHand, aggregatePending),
+        },
+        bucket: {
+          onHand: bucketOnHand,
+          pending: bucketPendingQuantity,
+          available: {
+            pieces: bucketOnHand.pieces - bucketPendingQuantity.pieces,
+            weightGrams: bucketOnHand.weightGrams - bucketPendingQuantity.weightGrams,
+          },
+        },
       },
-    };
+      ...(ages.get(id) ?? { agingBuckets: [0, 0, 0, 0, 0] as [number, number, number, number, number], unagingGrams: 0 }),
+    } satisfies WebStockRow;
   });
 }
 async function stockSubtotal(db: Database, predicate: Predicate) {

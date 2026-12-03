@@ -64,7 +64,7 @@ export interface ListField {
   key: string;
   label: string;
   width: number;
-  type: 'text' | 'integer' | 'tonnes' | 'date';
+  type: 'text' | 'integer' | 'tonnes' | 'kilograms' | 'date';
   total?: false;
   defaultHidden?: boolean;
 }
@@ -196,5 +196,6 @@ export function listCellText(kind: ExportKind, field: ListField, row: Record<str
   if (kind === 'stock' && field.key === 'warehouseCode') return `${row.warehouseName}（${value}）`;
   if (field.type === 'date') return listTime(String(value));
   if (field.type === 'tonnes') return (Number(value) / 1_000_000).toFixed(4);
+  if (field.type === 'kilograms') return (Number(value) / 1000).toFixed(3);
   return kind.startsWith('report-') ? publicReportText(String(value)) : String(value);
 }

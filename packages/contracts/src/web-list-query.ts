@@ -106,6 +106,8 @@ export const webStockQuerySchema = z
     ...ownerFilterFields,
     product: text,
     warehouse: text,
+    /** P3-3b2b-2：all=全部层合并（默认），aggregate=仅聚合层单层列表。 */
+    layer: z.enum(['all', 'aggregate']).default('all'),
     sortBy: z.enum(['warehouseCode', 'productCode', 'productName', 'packages', 'weightGrams']).default('warehouseCode'),
   })
   .refine(validInventoryScope, 'source与scope必须且只能提供一个');
