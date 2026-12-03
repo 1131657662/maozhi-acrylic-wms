@@ -65,7 +65,7 @@ function bucketBranch(): string {
     0 AS agg_packages,CAST(0 AS DECIMAL(12,4)) AS agg_tonnes,
     b.pieces AS bucket_pieces,b.pieces*b.piece_weight_grams AS bucket_grams
     FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
-    WHERE b.is_shadow=0`;
+    WHERE b.is_shadow=0 AND b.pieces>0`;
 }
 function mergedFrom(bucketsReady: boolean): string {
   return `FROM (

@@ -15,6 +15,7 @@ interface Anchors {
   periods: Period[];
   query: ReportQuery;
   digest: Hash;
+  layered: boolean;
 }
 function validateStock(cell: Cell, chain: CellChain | undefined, row: Row, periods: Period[]): void {
   const last = chain?.auditTail;
@@ -139,7 +140,8 @@ export async function validateAnchors(db: Database, state: Anchors): Promise<voi
   );
   const seen = new Set<string>();
   for (const row of rows) seen.add(observeStock(row, state));
-  if (await stockBucketsReady(db)) {
+  // 044 桶表单独存在而 045 层列未应用时，报表按聚合层退化，不把桶余额当层流水。
+  if (state.layered && (await stockBucketsReady(db))) {
     // 桶余额锚点按完整桶键（NULL 安全）与层链末笔核对；影子桶不参与。
     const buckets = await db.all(
       `SELECT b.warehouse_code,p.code AS product_code,p.name AS productName,w.name AS warehouseName,
