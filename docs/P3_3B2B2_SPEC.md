@@ -9,7 +9,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 范围 | ① **统一只读读模型**：新增 `StockBalance` 只读服务，集中定义「聚合层 = `stock`/`inventory_layer='aggregate'` 流水」「件重桶层 = `stock_buckets.is_shadow=0`/`bucket` 流水」「合计 = 聚合 + 实桶（1 件 = 1 包；吨 = 件数×整数克 ÷ 1e6，4 位小数）」「影子桶不计」的唯一换算；`stock/as-of`、040 关账快照、旧 `/stock` 合计、库存列表/小计、按层待发/可发、库存页库龄全部改由它提供，页面/报表不再各写一份两层 SQL。② **报表并入实桶**：报表投影把桶流水归一成「层内等价包/克」并按层链重放（每链 before/after 独立校验），月度/明细/周转/库龄/重述/图表/导出在**分层各自成立后**再合计；明细增「库存层」列。③ **工作台并入实桶**：今日入库/出库、环比与 14 日趋势的包/吨合计含实桶，块级 `verification`/原因语义不变。④ **Web 库存页「全部层」合并视图**：默认视图一行一「仓库 × 货主 × 商品」，显示聚合层/件重桶层/合计三层数量与分层待发/可发，展开看分层明细；保留聚合层、件重桶层两个视图；不新增路由/侧栏。⑤ **删除「仅聚合层」提示**并改为合口径说明。 |
+| 范围 | ① **统一只读读模型**：新增 `StockBalance` 只读服务，集中定义「聚合层 = `stock`/`inventory_layer='aggregate'` 流水」「件重桶层 = `stock_buckets.is_shadow=0`/`bucket` 流水」「合计 = 聚合 + 实桶（1 件 = 1 包；吨 = 件数×整数克 ÷ 1e6，4 位小数）」「影子桶不计」的唯一换算；`stock/as-of`、040 关账快照、库存列表/小计、按层待发/可发、库存页库龄改由它提供，工作台复用同一换算公式；旧 `/stock` 维持 P3-3b1 的 union 实现（本批不改）。② **报表并入实桶**：报表投影把桶流水归一成「层内等价包/克」并按层链重放（每链 before/after 独立校验），月度/明细/周转/库龄/重述/图表/导出在**分层各自成立后**再合计；明细增「库存层」列。③ **工作台并入实桶**：今日入库/出库、环比与 14 日趋势的包/吨合计含实桶，块级 `verification`/原因语义不变。④ **Web 库存页「全部层」合并视图**：默认视图一行一「仓库 × 货主 × 商品」，显示聚合层/件重桶层/合计三层数量与分层待发/可发，展开看分层明细；保留聚合层、件重桶层两个视图；不新增路由/侧栏。⑤ **删除「仅聚合层」提示**并改为合口径说明。 |
 | 涉及文件 | 本规格；`P3_3B_SPEC` §4.4/§4.6/§8/§9/§10；`REPORT_SPEC`（并入口径）；`WORKBENCH_SPEC`（并入口径）；`STOCK_PAGE_SPEC`（全部层视图）；`DECISION_LOG`；`IMPLEMENTATION_PLAN`；`docs/README`。实现清单见 §11。 |
 | 必须守住的不变量 | ① **一层只算一次**：一行只属一层；桶行 `packages_delta/tonnes_delta` 与聚合前后值恒为 0，聚合行 `pieces_*` 与桶键列恒为 NULL；合计 = 聚合 + 实桶，从不把桶件数写回聚合表。② **影子桶不计**：`is_shadow=1` 不进入任何余额、合计、可用量、报表、趋势、库龄、导出；影子也不写流水（本批无写路径）。③ **缺证据不填 0**：层链断点、缺 before/after、缺桶余额、未知来源一律保持「不可验证/空值」并给中文原因；不得为了出数把未知当 0。④ **既有聚合口径不回归**：只有聚合层的仓品，其报表/工作台/库存页结果必须与改造前逐字段一致（`posted-report-baseline` 等价、报表分档、周转公式、库存页待发/可发语义不变）。⑤ **层间不换算**：桶→聚合只允许「1 件 = 1 包（合计包数）」与「件数 × 具体件重（折吨）」两种展示换算；禁止把桶吨数再写成聚合包/吨、禁止按平均件重/区间反推桶。⑥ **读取不写库**：本批所有接口只读；连续调用前后 `stock`、`stock_buckets`、`stock_journal`、`operation_log`、`accounting_period_snapshots` 不变。⑦ 端侧不参与本批；Web 仍是唯一确认点。 |
 | 明确不做 | 旧聚合切换工具（含 `P3_3B_SPEC` §5 的保留/可重建/实盘/影子/接管、`stock.bucket_switch` 成对流水）；`StockBalance` 的写服务（`applyInbound/applyOutbound/...` 仍留在各写入模块，本批只做只读查询）；盘点/调整/出库/撤销/更正的写入路径与错误码；入库件重单撤销/更正（409 保持）；`stock`→`stock_aggregate` 与 `product_id` 键（P3-1）；报表按货主/层重构的完整 P5-1 范围（行号、计量模式等）；超限导出、预占/锁定、切换期影子台账；桶层盲盘/发现行/导出；PDA/小程序页面。 |
@@ -19,7 +19,7 @@
 
 ### 2.1 本批做
 
-- 只读读模型 `StockBalance`（`apps/api/src/features/stock/balance.ts`，名称可保持）：统一层换算 SQL 片段与只读查询，供报表、工作台、库存页、截止库存、040 快照、旧 `/stock`、按层可用量共用。
+- 只读读模型 `StockBalance`（`apps/api/src/features/stock/balance.ts`，名称可保持）：统一层换算 SQL 片段与只读查询，供报表、工作台、库存页、截止库存、040 快照、按层可用量共用；旧 `/stock` 与 `/stock/by-source` 保持 P3-3b1 既有实现。
 - 报表读引擎：流水归一（层 + 桶键 + 层内等价包/克）、逐层账本/链校验、月度/明细/周转/库龄/重述/锚点/对账/导出并入实桶；四报表页面不再显示「仅聚合层」。
 - 工作台：今日 KPI、环比、14 日趋势并入实桶；移除「仅聚合层」提示，改口径说明。
 - Web 库存页：新增「全部层」默认合并视图（三层数量、分层待发/可发、展开分层明细），保留「聚合层」「件重桶层」视图；移除桶面板里「报表与工作台仍只含聚合层」的旧句。
@@ -54,7 +54,7 @@
 
 | 能力 | 语义 | 主要消费者 |
 |---|---|---|
-| `layerDelta(alias, layered)` / `journalLayerSums(layered)` | 单一 SQL 片段：聚合行取 `packages_delta/tonnes_delta`，桶行取 `pieces_delta` 与 `pieces_delta*piece_weight_grams/1e6`；`layered=false`（旧库无 045）时退化为只读聚合列。`journalLayerSums` 由 `layerDelta` 组成，工作台也复用同一公式 | `stock/as-of.ts`、`accounting-periods/snapshot.ts`、`workbench/movement-query.ts`、`outbound/read-models.ts`（旧 `/stock`）、`stock/source-repository.ts` |
+| `layerDelta(alias, layered)` / `journalLayerSums(layered)` | 单一 SQL 片段：聚合行取 `packages_delta/tonnes_delta`，桶行取 `pieces_delta` 与 `pieces_delta*piece_weight_grams/1e6`；`layered=false`（旧库无 045）时退化为只读聚合列。`journalLayerSums` 由 `layerDelta` 组成，工作台复用 `layerDelta` | `stock/as-of.ts`、`accounting-periods/snapshot.ts`、`workbench/movement-query.ts`（旧 `/stock`、`/stock/by-source` 维持 b1 实现，不在本批收敛） |
 | `cellBalanceSource(query, owners, {bucketsReady, sort})` | 全部层合并列表/导出的数据源：每「仓库 × 货主 × 商品」返回 `aggPackages/aggTonnes`、`bucketPieces/bucketGrams`、合计与 `sourceRow`（历史导入库龄用）；keyset 与普通分页共用 | `web-lists/stock.ts`、库存页库龄、库存导出 |
 | `cellBalances(db, filter, at)`（**P3-2 延期**） | 统一「当前/按业务日期」两种来源的通用单元格读模型；本批只实现当前时点的合并数据源与 as-of/040 各自的既有查询，不新增双模式通用 API | 计划 P3-2；本批不宣称已实现 |
 | `bucketKeyBalances(db, keys)` | 按完整桶键返回 `pieces/grams`（`is_shadow=0`，NULL 批次/等级用 NULL 安全等值） | 库存页件重桶视图/小计、库龄逐层核对 |
@@ -180,9 +180,9 @@
 
 ## 9. 旧库回退与兼容
 
-- 未应用 045（无 `inventory_layer`/`pieces_*`）或未应用 044（无 `stock_buckets`）的演练/回归库：报表、工作台、库存页、截止库存、040 快照、旧 `/stock` 必须**只按聚合层**工作且 SQL 不引用缺失列；结果与改造前一致，不 500、不空表。
+- 未应用 045（无 `inventory_layer`/`pieces_*`）或未应用 044（无 `stock_buckets`）的演练/回归库：报表、工作台、库存页、截止库存、040 快照必须**只按聚合层**工作且 SQL 不引用缺失列；结果与改造前一致，不 500、不空表。
 - 043/044/045/046/047 既有迁移测试与「固定次数回退」测试全部保持通过；不新增迁移、不修改迁移文件。
-- 端侧旧 `/stock`（PDA/小程序）已是两层合计（`outbound/read-models.ts`），本批只改为复用 `StockBalance` 片段，数值不变。
+- 端侧旧 `/stock`（PDA/小程序）已是两层合计（`outbound/read-models.ts`，P3-3b1），本批不改该实现，数值不变。
 
 ## 10. 迁移与编号
 
@@ -197,7 +197,7 @@
 | 读模型 | 新增 `apps/api/src/features/stock/balance.ts`（`journalLayerSums`/`cellBalances`/`bucketBalances`/`pendingByLayer`/`available`），`db/schema-support.ts` 复用 |
 | 报表 API | `features/reports/{sql,normalize,types,periods,accumulate,projection,analysis-ledger,anchors,diagnostics,copy,read,interaction-model,detail-page,restated-events,restated-months,bridge,derived-rows,derived-balances,turnover-basis,turnover-movements,fifo,fifo-buckets,counts,display-totals}.ts` 按 §4 调整 |
 | 工作台/分析 | `features/workbench/{movement-query,movements,read}.ts`、`features/analysis/{movement-query,read}.ts`（同口径，见 §4.7） |
-| 库存 API | `features/stock/{as-of,aging,aging-projection,buckets,pending,pending-query,source-repository}.ts`、`features/web-lists/stock.ts`、`features/web-exports/{read,keyset,keyset-sql,pending-stock}.ts`、`features/accounting-periods/snapshot.ts`、`features/outbound/read-models.ts` |
+| 库存 API | `features/stock/{as-of,aging,aging-projection,buckets,pending,pending-query,balance}.ts`、`features/web-lists/stock.ts`、`features/web-exports/{read,keyset,keyset-sql,pending-stock}.ts`、`features/accounting-periods/snapshot.ts` |
 | Web | `features/stock/{workspace,list-columns,list-subtotal,table-summary,page-totals,available-stock,adjustment-drawer,use-adjust-stock,peek-content,bucket-copy,bucket-panel}.tsx`、`features/reports/{report-shell,columns}.tsx`、`features/workbench/page.tsx`、`business-copy`/`workbench-copy`/`report copy` 引用 |
 | 测试 | `apps/api/tests/`：报表 A+B（monthly/details/turnover/aging/anchors/restated/export）、workbench、库存列表/库龄/待发、旧库回退、只读零写入；fixtures/seed 支持桶；`tests/e2e/`：库存三层视图、报表并入、工作台；`tests/e2e/impact-map.json` 映射新 spec |
 | 文档 | 本规格、`P3_3B_SPEC`、`REPORT_SPEC`、`WORKBENCH_SPEC`、`STOCK_PAGE_SPEC`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`docs/README`；收口批补 `P3_3B2B2_ACCEPTANCE.md`、`PRODUCT_MASTER`、`.dsh` |
