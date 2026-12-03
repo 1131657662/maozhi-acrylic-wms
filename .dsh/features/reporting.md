@@ -1,6 +1,6 @@
 # 功能：工作台、报表、列表与导出
 
-> 代码事实摘要。最后核对：2026-12-03，分支 `codex/p3-3b2b2-reports-layers`（P3-3b2b-2 报表/工作台/看板并入件重桶 + 库存列表全部层合并读模型，未合并 master）。
+> 代码事实摘要。最后核对：2026-12-04，分支 `codex/p3-3b2b2-reports-layers`（P3-3b2b-2 报表/工作台/看板并入件重桶 + 库存列表全部层合并读模型；**已收口，L3 代码 `ab12de1`：单测 883/883、E2E 主 419/419 + 目录 20/20；未合并 master**，验收 `docs/P3_3B2B2_ACCEPTANCE.md`）。
 > 权威规格：`docs/REPORT_SPEC.md`（算术口径 D1–D7）、`docs/WORKBENCH_SPEC.md`、`docs/REPORTS_PAGE_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/P1_2_OWNER_FILTER_SPEC.md`。
 
 ## 1. 职责
