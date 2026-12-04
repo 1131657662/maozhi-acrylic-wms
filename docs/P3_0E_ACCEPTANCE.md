@@ -79,3 +79,4 @@
 - **预览指纹不变**：`stock` **127 行 / 4637 包 / 1393.1562 吨**；`stock_journal` **846 行**；`stock_buckets` **0**、`stock_bucket_switch_runs` **0**；`exception_packages` **0**、`cycle_counts` **0**。未写 `maozhi_dev_sample`，未做生产连接或实体设备验收。
 - **FL 状态**：FL-09 **保持 OPEN**（例外不关闭；本轮命中主套件 1 次，隔离 9/10）；FL-11/FL-13/FL-14 保持 OPEN；FL-15/16 已关闭。**L3 通过 ≠ FL 关闭 ≠ 可合并；本次合并是用户批准的 FL-09 例外。**
 - **下一批**：P3-1 / P3-2（P2-6 已完成；049 之后下一可用迁移号按批次表另定）。本批收尾只在 `codex/p3-0e-closeout` 改 docs/.dsh，不写产品代码。
+- **收尾验证**：worktree 内 `npm run check:preflight` exit 0；build 因临时 worktree 无 `node_modules`/生成的 `.umi`，按**同一代码 SHA** 在主工作区执行 `npm run build` exit 0（本收尾仅 docs/.dsh，不写产品代码）。
