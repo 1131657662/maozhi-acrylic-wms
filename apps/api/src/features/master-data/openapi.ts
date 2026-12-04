@@ -6,7 +6,6 @@ import {
   masterCreateSchema,
   masterCatalogSchema,
   updateMasterItemSchema,
-  productImportResultSchema,
   partyOwnerSchema,
   contactSchema,
   contactListSchema,
@@ -21,6 +20,7 @@ import {
 import type { Operation } from '../../openapi.ts';
 import { batchOperations } from '../batches/openapi.ts';
 import { customFieldOperations } from '../custom-fields/openapi.ts';
+import { masterImportOperations } from './import/openapi.ts';
 
 const routes: Operation[] = [
   {
@@ -46,15 +46,6 @@ const routes: Operation[] = [
     response: masterItemSchema,
     channel: 'web',
   })),
-  {
-    method: 'post',
-    path: '/products/import',
-    summary: '商品导入（.xlsx/.csv 整表上传）：自上而下逐行校验并提交，错误行逐行返回中文原因',
-    query: z.object({ fileName: z.string().min(1).max(255) }),
-    response: productImportResultSchema,
-    channel: 'web',
-    rawBody: true,
-  },
   {
     method: 'patch',
     path: '/{catalog}/{code}',
@@ -129,5 +120,8 @@ const routes: Operation[] = [
   },
 ];
 export const masterOperations = ['/master', '/master-data'].flatMap((prefix) =>
-  [...routes, ...batchOperations, ...customFieldOperations].map((route) => ({ ...route, path: prefix + route.path })),
+  [...routes, ...batchOperations, ...customFieldOperations, ...masterImportOperations].map((route) => ({
+    ...route,
+    path: prefix + route.path,
+  })),
 );

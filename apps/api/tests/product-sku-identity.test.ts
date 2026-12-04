@@ -230,10 +230,18 @@ test('P2-1 商品 SKU 身份：同货主同名同规格 422、跨货主可建、
   }
 });
 
-test('P2-1 商品导入：CSV/XLSX 逐行报错，正确行提交', async () => {
+test('P2-1 商品导入（P2-6 两步式）：预览逐行报错，确认只落库通过行', async () => {
   const { db, app, dispose } = await fixture();
   try {
     const web = await loginWeb(app);
+    const preview = (fileName: string, body: Buffer) =>
+      web
+        .post(`/api/v1/master/import/products/preview?fileName=${fileName}`)
+        .set('Origin', origin)
+        .set('Content-Type', 'application/octet-stream')
+        .send(body);
+    const confirm = (jobId: string) =>
+      web.post(`/api/v1/master/import/products/${jobId}/confirm`).set('Origin', origin).send({});
     const csv = [
       '货主,品名,规格,外部编码',
       '合成货主,导入甲,1.5dtex * 38mm,EXT-10',
@@ -242,25 +250,22 @@ test('P2-1 商品导入：CSV/XLSX 逐行报错，正确行提交', async () => 
       '合成货主,导入丙,,EXT-11',
       '合成货主,导入甲,1.5dtex * 38mm,EXT-12',
     ].join('\n');
-    const result = (
-      await web
-        .post('/api/v1/master/products/import?fileName=products.csv')
-        .set('Origin', origin)
-        .set('Content-Type', 'application/octet-stream')
-        .send(Buffer.from(csv, 'utf8'))
-        .expect(200)
-    ).body.data;
+    const result = (await preview('products.csv', Buffer.from(csv, 'utf8')).expect(200)).body.data;
     assert.equal(result.total, 5);
-    assert.equal(result.created, 1);
-    assert.equal(result.failed, 4);
-    const messages = Object.fromEntries(
-      (result.rows as { row: number; status: string; message?: string }[]).map((row) => [row.row, row.message ?? row.status]),
-    );
-    assert.equal(messages[2], 'created');
+    assert.equal(result.valid, 1);
+    assert.equal(result.errors, 4);
+    const rows = result.rows as { row: number; status: string; message?: string }[];
+    const messages = Object.fromEntries(rows.map((row) => [row.row, row.message ?? row.status]));
+    assert.equal(messages[2], 'ready');
     assert.match(String(messages[3]), /货主不存在/);
     assert.match(String(messages[4]), /品名为空/);
     assert.match(String(messages[5]), /规格为空/);
-    assert.match(String(messages[6]), /相同品名与规格/);
+    assert.match(String(messages[6]), /同货主同品名同规格/);
+    // 预览不创建档案。
+    assert.equal(Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE name='导入甲'"))?.n), 0);
+    const confirmed = (await confirm(result.jobId).expect(200)).body.data;
+    assert.equal(confirmed.created, 1);
+    assert.equal(confirmed.failed, 4);
     assert.equal(
       Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE name='导入甲'"))?.n),
       1,
@@ -271,25 +276,14 @@ test('P2-1 商品导入：CSV/XLSX 逐行报错，正确行提交', async () => 
     sheet.addRow(['货主名称', '品名', '型号', '单位']);
     sheet.addRow(['合成货主', '表格商品', '9dtex', '件']);
     const xlsx = Buffer.from(await workbook.xlsx.writeBuffer());
-    const xlsxResult = (
-      await web
-        .post('/api/v1/master/products/import?fileName=products.xlsx')
-        .set('Origin', origin)
-        .set('Content-Type', 'application/octet-stream')
-        .send(xlsx)
-        .expect(200)
-    ).body.data;
-    assert.equal(xlsxResult.created, 1);
-    assert.equal(xlsxResult.failed, 0);
+    const xlsxPreview = (await preview('products.xlsx', xlsx).expect(200)).body.data;
+    assert.equal(xlsxPreview.valid, 1);
+    const xlsxConfirmed = (await confirm(xlsxPreview.jobId).expect(200)).body.data;
+    assert.equal(xlsxConfirmed.created, 1);
     const imported = (await db.get("SELECT unit,external_code FROM master_products WHERE name='表格商品'"))!;
     assert.equal(imported.unit, '件');
-    await web
-      .post('/api/v1/master/products/import?fileName=products.txt')
-      .set('Origin', origin)
-      .set('Content-Type', 'application/octet-stream')
-      .send(Buffer.from('x', 'utf8'))
-      .expect(422);
-    console.log('P2_1_IMPORT', JSON.stringify({ csv: result, xlsx: { created: xlsxResult.created } }));
+    await preview('products.txt', Buffer.from('x', 'utf8')).expect(422);
+    console.log('P2_1_IMPORT_TWO_STEP', JSON.stringify({ csv: { valid: result.valid, created: confirmed.created }, xlsx: xlsxConfirmed.created }));
   } finally {
     await dispose();
   }
@@ -302,31 +296,32 @@ test('P2-1 T2-3 导入表头与界面一致（商品分类/扎带颜色），旧
     await web.post('/api/v1/master/categories').set('Origin', origin).send({ code: 'ACR', name: '腈纶' }).expect(200);
     const upload = (fileName: string, text: string) =>
       web
-        .post(`/api/v1/master/products/import?fileName=${fileName}`)
+        .post(`/api/v1/master/import/products/preview?fileName=${fileName}`)
         .set('Origin', origin)
         .set('Content-Type', 'application/octet-stream')
         .send(Buffer.from(text, 'utf8'));
+    const confirmed = async (response: { body: { data: { jobId: string } } }) => {
+      const jobId = response.body.data.jobId as string;
+      return (await web.post(`/api/v1/master/import/products/${jobId}/confirm`).set('Origin', origin).send({})).body
+        .data as { created: number };
+    };
     // 界面文案：商品分类 / 扎带颜色。
-    const current = (
-      await upload('current.csv', '货主,品名,规格,商品分类,扎带颜色\n合成货主,表头甲,1.5dtex,腈纶,蓝').expect(200)
-    ).body.data;
-    assert.equal(current.created, 1);
+    const current = (await upload('current.csv', '货主,品名,规格,商品分类,扎带颜色\n合成货主,表头甲,1.5dtex,腈纶,蓝').expect(200));
+    assert.equal((await confirmed(current)).created, 1);
     const stored = (await db.get("SELECT category_code,strap_color FROM master_products WHERE name='表头甲'"))!;
     assert.equal(stored.category_code, 'ACR');
     assert.equal(stored.strap_color, '蓝');
     // 旧模板的别名仍可识别，不因改名丢列。
-    const legacy = (
-      await upload('legacy.csv', '货主,品名,规格,分类,扣带颜色\n合成货主,表头乙,2dtex,腈纶,红').expect(200)
-    ).body.data;
-    assert.equal(legacy.created, 1);
+    const legacy = (await upload('legacy.csv', '货主,品名,规格,分类,扣带颜色\n合成货主,表头乙,2dtex,腈纶,红').expect(200));
+    assert.equal((await confirmed(legacy)).created, 1);
     const legacyStored = (await db.get("SELECT category_code,strap_color FROM master_products WHERE name='表头乙'"))!;
     assert.equal(legacyStored.category_code, 'ACR');
     assert.equal(legacyStored.strap_color, '红');
     // 未识别的列不静默丢弃。
     const rejected = await upload('unknown.csv', '货主,品名,规格,色号\n合成货主,表头丙,3dtex,白').expect(422);
-    assert.equal(rejected.body.code, 'PRODUCT_IMPORT_HEADER');
-    assert.match(String(rejected.body.message), /未识别/);
-    console.log('P2_1_T2_3_HEADERS', JSON.stringify({ current: current.created, legacy: legacy.created }));
+    assert.equal(rejected.body.code, 'MASTER_IMPORT_HEADER');
+    assert.match(String(rejected.body.message), /未识别的列/);
+    console.log('P2_1_T2_3_HEADERS_TWO_STEP', JSON.stringify({ current: 1, legacy: 1 }));
   } finally {
     await dispose();
   }

@@ -95,7 +95,6 @@
 | POST | /api/v1/master/customers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
 | POST | /api/v1/master/owners | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
 | POST | /api/v1/master/suppliers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master/products/import | web | 商品导入（.xlsx/.csv 整表上传）：自上而下逐行校验并提交，错误行逐行返回中文原因 |
 | PATCH | /api/v1/master/{catalog}/{code} | web | 更新资料；停用检查四类进行中引用，422 data.references返回单号 |
 | GET | /api/v1/master/contacts | web | 客户/货主收送货档案与默认建议 |
 | POST | /api/v1/master/contacts | web | 新增指定往来单位档案；可选 Idempotency-Key，同键同内容返回首次结果，不重复建档 |
@@ -117,6 +116,9 @@
 | GET | /api/v1/master/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
 | POST | /api/v1/master/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
+| GET | /api/v1/master/import/{kind}/template | web | 下载商品/批次导入模板 XLSX：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
+| POST | /api/v1/master/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论；不创建商品/批次、不写库存 |
+| POST | /api/v1/master/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增商品/批次主数据），错误行不落库；重复确认返回首次结果 |
 | GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -125,7 +127,6 @@
 | POST | /api/v1/master-data/customers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
 | POST | /api/v1/master-data/owners | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
 | POST | /api/v1/master-data/suppliers | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
-| POST | /api/v1/master-data/products/import | web | 商品导入（.xlsx/.csv 整表上传）：自上而下逐行校验并提交，错误行逐行返回中文原因 |
 | PATCH | /api/v1/master-data/{catalog}/{code} | web | 更新资料；停用检查四类进行中引用，422 data.references返回单号 |
 | GET | /api/v1/master-data/contacts | web | 客户/货主收送货档案与默认建议 |
 | POST | /api/v1/master-data/contacts | web | 新增指定往来单位档案；可选 Idempotency-Key，同键同内容返回首次结果，不重复建档 |
@@ -147,6 +148,9 @@
 | GET | /api/v1/master-data/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
 | POST | /api/v1/master-data/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master-data/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
+| GET | /api/v1/master-data/import/{kind}/template | web | 下载商品/批次导入模板 XLSX：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
+| POST | /api/v1/master-data/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论；不创建商品/批次、不写库存 |
+| POST | /api/v1/master-data/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增商品/批次主数据），错误行不落库；重复确认返回首次结果 |
 | GET | /api/v1/corrections/{id} | web | 查询更正单与原单引用 |
 | POST | /api/v1/inbound/{id}/corrections | web | 只更正包数/吨数；按件重行按原桶键改件数（换桶/改具体件重须撤销重录）；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/inbound/{id}/corrections | web | 查询原单更正链及抵消标记 |
