@@ -13,6 +13,7 @@
 | t6 修复 F1–F7 | `b188de7f` | 旧库读 409、影子 backstop、审计字段/target_id、预览阻断、预检删规格、单号/错误码、异常包合计 |
 | t5 小修 t7 观察 | `1b677763` | 异常包合计文案「不含已作废」、审计 updatedAt 中文格式、bucket target_id 保留完整摘要、P3E 行序 |
 | t5 迁移链对齐 | `2c1efe13` | 049 成为最新迁移后，10 个旧迁移 down 链/列快照测试补 049 一步（最终代码/L3 SHA） |
+| t5 E2E 选择器修复 | `f49464a3` | L3 首轮主套件 1 条测试选择器失败（单号 strict mode 命中页头+对象链接），限定 `pro-page-header`/`.first()`；隔离 2/2 后重做 L3 |
 | t5 收口 | 本文档所在 docs 提交 | `P3_0E_ACCEPTANCE.md`、计划/台账/PRODUCT_MASTER/README/`.dsh` |
 
 **范围**：异常包台账（只记包数/原因/日期/货主/仓/商品/批次/等级/备注；不扫码/不绑包/不拦出库/不写库存流水；admin 作废留痕）；粗位置/包装特征（`stock`/`stock_buckets` 选填信息字段，不进库存键、不建库位档案、入库单不加字段）；循环盘点（周/月/季 + 区域/指定商品/随机比例，**聚合层或件重桶层一张单只盘一层**，只暂停抽中库存格/桶键、不锁全仓、不写 `stocktake_windows`，差异只写差异行，桶层聚合零变化，与全仓盘点同仓互斥）；两个 Web 入口。
@@ -38,19 +39,23 @@
 | Web/E2E | `tests/e2e/{exception-packages,cycle-count}.spec.ts`、`stock-rough-location` 相关 spec、`sidebar-ia.spec.ts`；t3 记录 11/11 + 回归 10/10；t6/t7 复核受影响 4–5/5；截图 8 张在 `.local/evidence/p3-0e-*` | 通过 |
 | 契约/OpenAPI/审计 | 契约新增/导出、审计 9 类动作、`webStockRowSchema`/`stockBucketRowSchema` 可选粗位置字段；`npm run openapi` 无 drift | 通过 |
 
-## 4. L3（最终代码 SHA `2c1efe13`）
+## 4. L3（最终代码 SHA `f49464a3`）
 
 > 同 SHA 同条件只跑一次常规 L3；完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件分别执行、分别记录）。
 
 | 门 | 命令 | 结果 |
 |---|---|---|
-| 完整单测 | `npm run test` | **921/921 pass**（41m47s，exit 0，flaky 0） |
-| 主套件 E2E | `npm run test:e2e`（主） | 待填 |
-| 目录套件 E2E | `npm run test:e2e`（目录） | 待填 |
-| 静态预检 | `npm run check:preflight` | 待填 |
-| 构建 | `npm run build` | 待填 |
+| 完整单测 | `npm run test` | **921/921 pass**（44m54s，exit 0，flaky 0） |
+| 主套件 E2E | `npm run test:e2e`（主） | **435/436**（51m20.5s，唯一失败 FL-09 `list-ux-a-resize:50` outbound 长任务 52 ms，既有环境 flaky、L-6 例外；`retries=0`） |
+| 目录套件 E2E | `npm run test:e2e`（目录） | **20/20 pass**（5m14.6s，exit 0，flaky 0） |
+| 静态预检 | `npm run check:preflight` | exit 0（文案新增 0、token 新增 0、裸 title 0） |
+| 构建 | `npm run build` | exit 0（严格类型检查 + Web 构建） |
 
-证据：`.local/evidence/p3-0e-l3/`（unit-test.log、e2e-main.log、e2e-catalog.log，均不进 Git）。**L3 通过 ≠ flaky 已关闭 ≠ 可合并**；合并需用户明确批准。
+**L3 首轮（代码 `2c1efe13`，证据 `.local/evidence/p3-0e-l3/`）**：完整单测 **921/921**（41m47s，exit 0）；E2E 主套件 **435/436**（唯一失败 `cycle-count.spec.ts:77`：详情页单号在页头与审计对象链接同时出现，`getByText` strict mode 命中 2 个元素；隔离首轮即复现同断言，属**测试选择器**问题，非产品缺陷）、目录套件 **20/20**（5.4m）。该轮因测试选择器失败**不宣称 L3 通过**；按纪律冻结证据、修复落新 SHA `f49464a3`（选择器限定 `pro-page-header`/`.first()`，隔离 2/2 通过），随后在新 SHA 重做常规 L3（r2）。
+
+**L3 复跑（代码 `f49464a3`，证据 `.local/evidence/p3-0e-l3-r2/`）**：完整单测 **921/921**（44m54s）；主套件 **435/436**（51m20.5s，3080.5s），唯一失败为 **FL-09**（`list-ux-a-resize.spec.ts:50` outbound 拖拽长任务 **52 ms** > 50 ms；既有环境 flaky，用户 2026-11-30 已接受为例外 L-6；本批未改该 spec/拖拽路径）；目录套件 **20/20**（5m14.6s，314.6s）。FL-09 隔离 `list-ux-a-resize.spec.ts --repeat-each=5` **9/10**（1 次 outbound 53 ms 复现，进一步归因为环境性能阈值），不关闭。**按纪律：L3 主套件非全绿，不宣称 L3 全绿、不重跑同 SHA 全量；L-6 例外只覆盖 FL-09；L3 未通过 ≠ FL-09 关闭 ≠ 可合并。**
+
+证据：`.local/evidence/p3-0e-l3/`、`.local/evidence/p3-0e-l3-r2/`（均不进 Git）。**L3 通过 ≠ flaky 已关闭 ≠ 可合并**；合并需用户明确批准。
 
 > L3 前首轮全量单测暴露 036/037/038/039/042/044/045/046/047/048 十组迁移 down 链失败：这些测试按「048 为最新迁移」写死回退次数，049 成为最新后少一步。已在 `2c1efe13` 为各链补 049 回退并修正 039 的 stock 列快照（不再含 049 新增粗位置列）；定向迁移 27/27 通过后，`2c1efe13` 完整单测 921/921。该失败归因为**测试随迁移号未对齐**（产品/测试分类中的「测试」），非产品缺陷；修复后同 SHA 只跑一次常规 L3。
 
@@ -63,5 +68,5 @@
 ## 6. 边界与遗留
 
 - 未合并 master、未应用 049 到预览/开发样本库；不代表实体设备或生产验收。
-- 既有 flaky：**FL-11/FL-13/FL-14 保持 OPEN**（与本批无新增关系；L3 若命中按台账记录，不得用重跑刷绿）。
+- 既有 flaky：**FL-09/FL-11/FL-13/FL-14 保持 OPEN**（与本批无新增关系；本轮 L3 命中 FL-09，按 L-6 例外与台账记录，未用重试/重跑刷绿，未关闭）。
 - 延期（规格 §2.2）：建单前只读预检、循环盘点盲盘/发现行/导出/只看差异/工作台待办、异常包导出/附件/关联单据/重量/条码绑定、入库行粗位置、库存页按区域筛选、库位档案/移库/容量。
