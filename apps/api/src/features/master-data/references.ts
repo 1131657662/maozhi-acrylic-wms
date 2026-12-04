@@ -2,6 +2,7 @@ import type { MasterCatalog } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { stockBucketsReady } from '../../db/schema-support.ts';
+import { p3_0eReady } from '../../db/schema-support.ts';
 
 export interface MasterReference {
   kind: string;
@@ -47,6 +48,17 @@ export async function masterReferences(db: Database, catalog: MasterCatalog, cod
       ? await db.get('SELECT 1 FROM stock_buckets WHERE owner_code=? AND is_shadow=0 AND pieces>0 LIMIT 1', [code])
       : null;
     if (stock || bucket) throw new AppError('OWNER_HAS_STOCK', '货主仍有库存，不能停用', 422);
+    if (await p3_0eReady(db)) {
+      const rows = await db.all(
+        `SELECT DISTINCT t.number AS documentNo FROM cycle_counts t
+         JOIN (SELECT cycle_count_id,owner_code FROM cycle_count_snapshots
+               UNION ALL SELECT cycle_count_id,owner_code FROM cycle_count_bucket_snapshots) x
+           ON x.cycle_count_id=t.id AND x.owner_code=?
+         WHERE t.status='counting'`,
+        [code],
+      );
+      references.push(...rows.map((row) => ({ kind: 'cycle_count', documentNo: String(row.documentNo) })));
+    }
   }
   return references;
 }
@@ -67,8 +79,25 @@ async function inventoryReferences(
     AND NOT EXISTS(SELECT 1 FROM stock_journal j WHERE j.operation_id=o.id)`,
     [input.code],
   );
+  const cycleCounts: Array<Record<string, unknown>> = [];
+  if (await p3_0eReady(db)) {
+    const rows = input.product
+      ? await db.all(
+          `SELECT DISTINCT t.number AS documentNo FROM cycle_counts t
+           WHERE t.status='counting' AND (
+             EXISTS(SELECT 1 FROM cycle_count_snapshots s WHERE s.cycle_count_id=t.id AND s.product_code=?)
+             OR EXISTS(SELECT 1 FROM cycle_count_bucket_snapshots b WHERE b.cycle_count_id=t.id AND b.product_code=?))`,
+          [input.code, input.code],
+        )
+      : await db.all(
+          "SELECT DISTINCT t.number AS documentNo FROM cycle_counts t WHERE t.status='counting' AND t.warehouse_code=?",
+          [input.code],
+        );
+    cycleCounts.push(...rows);
+  }
   return [
     ...counts.map((row) => ({ kind: 'stocktake', documentNo: String(row.documentNo) })),
+    ...cycleCounts.map((row) => ({ kind: 'cycle_count', documentNo: String(row.number) })),
     ...adjustments.map((row) => ({ kind: 'adjustment', documentNo: String(row.documentNo) })),
   ];
 }

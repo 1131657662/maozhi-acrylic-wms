@@ -8,6 +8,7 @@ import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
+import { assertAggregateCellsOpen } from '../cycle-count/guard.ts';
 
 export interface StockChange {
   ownerCode: string;
@@ -109,6 +110,11 @@ export async function postInboundLines(
   input: { operation: InventoryOperation; warehouse: string; changes: StockChange[]; effective?: EffectiveDate },
 ) {
   await assertWarehouseOpen(db, input.warehouse);
+  await assertAggregateCellsOpen(
+    db,
+    input.warehouse,
+    input.changes.map((change) => ({ ownerCode: change.ownerCode, productCode: change.productCode })),
+  );
   await activeMaster(db, 'warehouses', input.warehouse);
   await assertNoShadowSwitch(
     db,
@@ -129,6 +135,11 @@ export async function prepareInventory(
   changes: StockChange[],
 ): Promise<PostedChange[]> {
   await assertWarehouseOpen(db, warehouse);
+  await assertAggregateCellsOpen(
+    db,
+    warehouse,
+    changes.map((change) => ({ ownerCode: change.ownerCode, productCode: change.productCode })),
+  );
   await activeMaster(db, 'warehouses', warehouse);
   await assertNoShadowSwitch(
     db,

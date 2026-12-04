@@ -46,12 +46,16 @@ export interface StockSort {
 }
 
 /** 全部层合并关系的展示字段（聚合层/件重桶层/合计三层分开返回，页面不得只取合计）。 */
-export const cellFields = `m.warehouse_code AS warehouseCode,m.owner_code AS ownerCode,m.product_code AS productCode,
+export function cellFields(roughReady: boolean) {
+  return `m.warehouse_code AS warehouseCode,m.owner_code AS ownerCode,m.product_code AS productCode,
   COALESCE(w.name,m.warehouse_code) AS warehouseName,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   p.name AS productName,p.source_kind AS sourceKind,
   m.agg_packages AS aggPackages,m.agg_tonnes AS aggTonnes,
   m.bucket_pieces AS bucketPieces,m.bucket_grams AS bucketGrams,
-  m.packages AS totalPackages,m.tonnes AS totalTonnes,m.source_row_json AS sourceRow`;
+  m.packages AS totalPackages,m.tonnes AS totalTonnes,
+  ${roughReady ? 'm.rough_area AS roughArea,m.packaging_trait AS packagingTrait,' : ''}
+  m.source_row_json AS sourceRow`;
+}
 const sortColumns: Record<StockSort['sortBy'], string> = {
   warehouseCode: 'm.warehouse_code',
   productCode: 'm.product_code',
@@ -60,28 +64,33 @@ const sortColumns: Record<StockSort['sortBy'], string> = {
   weightGrams: 'm.tonnes',
 };
 
-function stockBranch(): string {
+function stockBranch(roughReady: boolean): string {
   return `SELECT s.warehouse_code AS warehouse_code,s.owner_code AS owner_code,s.product_code AS product_code,
     s.packages AS agg_packages,s.weight_tonnes AS agg_tonnes,
-    0 AS bucket_pieces,0 AS bucket_grams,s.source_row_json AS source_row_json
+    0 AS bucket_pieces,0 AS bucket_grams,
+    ${roughReady ? 's.rough_area AS rough_area,s.packaging_trait AS packaging_trait,' : ''}
+    s.source_row_json AS source_row_json
     FROM stock s WHERE s.source_del_flag=0`;
 }
-function bucketBranch(): string {
+function bucketBranch(roughReady: boolean): string {
   return `SELECT b.warehouse_code AS warehouse_code,b.owner_code AS owner_code,p.code AS product_code,
     0 AS agg_packages,CAST(0 AS DECIMAL(12,4)) AS agg_tonnes,
-    b.pieces AS bucket_pieces,b.pieces*b.piece_weight_grams AS bucket_grams,NULL AS source_row_json
+    b.pieces AS bucket_pieces,b.pieces*b.piece_weight_grams AS bucket_grams,
+    ${roughReady ? 'NULL AS rough_area,NULL AS packaging_trait,' : ''}
+    NULL AS source_row_json
     FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
     WHERE b.is_shadow=0 AND b.pieces>0`;
 }
-function mergedFrom(bucketsReady: boolean): string {
+function mergedFrom(bucketsReady: boolean, roughReady: boolean): string {
   return `FROM (
     SELECT unioned.warehouse_code,unioned.owner_code,unioned.product_code,
       SUM(unioned.agg_packages) AS agg_packages,SUM(unioned.agg_tonnes) AS agg_tonnes,
       SUM(unioned.bucket_pieces) AS bucket_pieces,SUM(unioned.bucket_grams) AS bucket_grams,
       SUM(unioned.agg_packages)+SUM(unioned.bucket_pieces) AS packages,
       SUM(unioned.agg_tonnes)+CAST(SUM(unioned.bucket_grams) AS DECIMAL(18,4))/1000000 AS tonnes,
+      ${roughReady ? 'MAX(unioned.rough_area) AS rough_area,MAX(unioned.packaging_trait) AS packaging_trait,' : ''}
       MAX(unioned.source_row_json) AS source_row_json
-    FROM (${stockBranch()}${bucketsReady ? ` UNION ALL ${bucketBranch()}` : ''}) unioned
+    FROM (${stockBranch(roughReady)}${bucketsReady ? ` UNION ALL ${bucketBranch(roughReady)}` : ''}) unioned
     GROUP BY unioned.warehouse_code,unioned.owner_code,unioned.product_code
   ) m
   JOIN master_products p ON p.code=m.product_code AND p.inventory_eligible=1
@@ -89,8 +98,8 @@ function mergedFrom(bucketsReady: boolean): string {
   LEFT JOIN master_owners o ON o.code=m.owner_code`;
 }
 
-function cellPredicate(query: StockCellFilter, owners: OwnerScope, bucketsReady: boolean): Predicate {
-  const parts: Predicate = { sql: `${mergedFrom(bucketsReady)} WHERE 1=1`, values: [] };
+function cellPredicate(query: StockCellFilter, owners: OwnerScope, bucketsReady: boolean, roughReady: boolean): Predicate {
+  const parts: Predicate = { sql: `${mergedFrom(bucketsReady, roughReady)} WHERE 1=1`, values: [] };
   if (query.source) parts.sql += " AND p.source_kind='erp-product'";
   textFilter(parts, ['m.product_code', 'p.name'], query.product ?? '');
   textFilter(parts, ['m.warehouse_code', 'w.name'], query.warehouse ?? '');
@@ -111,12 +120,12 @@ function cellPredicate(query: StockCellFilter, owners: OwnerScope, bucketsReady:
 export function cellBalanceSource(
   query: StockCellFilter,
   owners: OwnerScope,
-  options: { bucketsReady: boolean; sort: StockSort },
+  options: { bucketsReady: boolean; roughReady: boolean; sort: StockSort },
 ) {
   const sortColumn = sortColumns[options.sort.sortBy];
   return {
-    fields: cellFields,
-    predicate: cellPredicate(query, owners, options.bucketsReady),
+    fields: cellFields(options.roughReady),
+    predicate: cellPredicate(query, owners, options.bucketsReady, options.roughReady),
     order: `${sortColumn} ${options.sort.direction},m.warehouse_code ${options.sort.direction},m.product_code ${options.sort.direction}`,
     keys: [sortColumn, 'm.warehouse_code', 'm.product_code'],
   };

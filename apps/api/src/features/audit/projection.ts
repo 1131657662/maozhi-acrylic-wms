@@ -14,6 +14,7 @@ const destinations: Record<string, { table: string; path: string }> = {
   inbound: { table: 'inbound_receipts', path: '/inbound/' },
   outbound: { table: 'outbound_orders', path: '/outbound/' },
   stocktake: { table: 'stocktakes', path: '/stocktakes/' },
+  'cycle-count': { table: 'cycle_counts', path: '/cycle-counts/' },
 };
 export function businessText(value: unknown, fallback = '未记录'): string {
   if (typeof value !== 'string' || !value.trim()) return fallback;

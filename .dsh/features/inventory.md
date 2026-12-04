@@ -189,3 +189,12 @@
 - 盘点单导出与报表的列口径以 `docs/STOCKTAKE_SPEC.md` 为准，本文件未逐列核对。
 - 库龄/待发的具体分档阈值来自 contracts 常量，不在本文件展开。
 - 库存页当前只有「聚合层 / 件重桶层」二选一视图；`WEB_UX_SPEC` §14.1 的「全部层」合并行与展开分层明细属 P3-2 双层读模型，未在本批实现。
+
+## 8. P3-0e 异常包 / 粗位置 / 循环盘点（2026-12-04，t2 API 实现；049）
+
+- **迁移 049**：新增 `exception_packages`、`cycle_counts`（`inventory_layer=aggregate|bucket`）、`cycle_count_snapshots`/`cycle_count_readings`（聚合层，按货主+商品）、`cycle_count_bucket_snapshots`/`cycle_count_bucket_readings`（桶层，完整桶键 + `batch_key`/`grade_key` 生成列）、`cycle_count_cells`（`inventory_layer` + 完整桶键；聚合行 `piece_weight_grams=0`）；`stock`/`stock_buckets` 加 `rough_area`/`packaging_trait`/`rough_location_updated_at` 与区域索引。两张快照表由触发器禁止 UPDATE/DELETE。`migrate.ts` 注册 + `guardP3_0EDown`（任一新表非空或粗位置有值拒绝回退），`schema-support.p3_0eReady` 探测；旧库三组接口 409 `SCHEMA_NOT_MIGRATED`、守卫 no-op。
+- **异常包**：`features/exception-packages/*`，`GET/POST /exception-packages`、`POST /exception-packages/:id/void`（admin）。只写 `exception_packages` 与审计，不写库存/流水/操作；作废只改 `voided_at/void_reason/voided_by`，不删除。
+- **粗位置**：`features/stock/rough-location/*`，`PATCH /stock/rough-location`（聚合层 live 行或完整桶键实桶）、`GET /stock/rough-locations/options`。只改信息列与 `rough_location_updated_at`，写审计；不进库存键、不写流水。库存列表/桶列表读模型按 `p3_0eReady` 决定是否带 `roughArea`/`packagingTrait`（旧库返回 NULL 字段不报错）。
+- **循环盘点**：`features/cycle-count/*`，`GET/POST /cycle-counts`、`GET /cycle-counts/due`、`GET /cycle-counts/:id[/lines|/preview]`、`PUT /cycle-counts/:id/readings`（聚合层）、`PUT /cycle-counts/:id/bucket-readings`（桶层）、`POST /cycle-counts/:id/post|void`。建单在全局写锁内固定快照并写 `cycle_count_cells`；同仓 `active_warehouse` 唯一，与 `stocktake_windows` 双向互斥。回写复用 `stocktake.post` 操作类型：聚合层只写差异行 `stock`+聚合流水；桶层只改 `stock_buckets.pieces` 并写 `inventory_layer='bucket'` 流水（聚合列/前后值 0），不写 `stock`；两层都校验当前值=快照、token/版本、会计期间，失败零写入；完成后写 `next_due_on`。
+- **守卫**：`features/cycle-count/guard.ts` 的 `assertAggregateCellsOpen`（聚合写入：`inventory/posting.ts`、切换提升）与 `assertBucketCellsOpen`（桶写入：`inventory/bucket-posting.ts`、`inventory/outbound-bucket-posting.ts`、`stock/bucket-adjust.ts`）按层匹配活动 cell，命中 409 `CYCLE_COUNT_CELL_PAUSED`；`assertNoActiveCycleCount` 供全仓盘点建单与停用引用（`master-data/references.ts`）。不锁全仓、日期更正不加守卫。
+- **契约/审计**：`exception-packages.ts`、`cycle-count.ts`、`stock-rough-location.ts`；审计动作 `exception_package.*`、`stock.rough_location.update`、`cycle_count.*`；`webStockRowSchema`/`stockBucketRowSchema` 增可选 `roughArea`/`packagingTrait`。Web 入口（`/exceptions`、`/cycle-counts`、库存页两列/抽屉）由 t3 实现。

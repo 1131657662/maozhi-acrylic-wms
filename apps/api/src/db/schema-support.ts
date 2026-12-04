@@ -8,6 +8,7 @@ const layers = new WeakSet<object>();
 const correctionBuckets = new WeakSet<object>();
 const stocktakeLayers = new WeakSet<object>();
 const bucketSwitches = new WeakSet<object>();
+const p3_0e = new WeakSet<object>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
   if (!(await db.get("SHOW TABLES LIKE 'stock_buckets'"))) return false;
@@ -42,5 +43,24 @@ export async function stocktakeLayersReady(db: Database): Promise<boolean> {
   if (!(await db.get("SHOW TABLES LIKE 'stocktake_bucket_snapshots'"))) return false;
   if (!(await db.get("SHOW TABLES LIKE 'stocktake_bucket_readings'"))) return false;
   stocktakeLayers.add(db.readCacheClock);
+  return true;
+}
+// 049 P3-0e：异常包/粗位置/循环盘点。旧库（未应用 049）三组接口 fail closed，写入守卫 no-op。
+export async function p3_0eReady(db: Database): Promise<boolean> {
+  if (p3_0e.has(db.readCacheClock)) return true;
+  if (!(await db.get('SHOW COLUMNS FROM stock LIKE \'rough_area\''))) return false;
+  if (!(await db.get('SHOW COLUMNS FROM stock_buckets LIKE \'rough_area\''))) return false;
+  if (!(await db.get("SHOW COLUMNS FROM cycle_counts LIKE 'inventory_layer'"))) return false;
+  for (const table of [
+    'exception_packages',
+    'cycle_counts',
+    'cycle_count_snapshots',
+    'cycle_count_readings',
+    'cycle_count_bucket_snapshots',
+    'cycle_count_bucket_readings',
+    'cycle_count_cells',
+  ])
+    if (!(await db.get(`SHOW TABLES LIKE '${table}'`))) return false;
+  p3_0e.add(db.readCacheClock);
   return true;
 }

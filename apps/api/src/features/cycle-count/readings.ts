@@ -1,0 +1,139 @@
+import {
+  saveCycleBucketReadingSchema,
+  saveCycleReadingSchema,
+  cycleCountLineSchema,
+  type SaveCycleBucketReading,
+  type SaveCycleReading,
+} from '@wms/contracts';
+import type { Database } from '../../db/mysql.ts';
+import { gramsToDecimal } from '../../db/weight.ts';
+import { p3_0eReady } from '../../db/schema-support.ts';
+import { audit, type Actor } from '../../shared/audit.ts';
+import { AppError, ensureStatus } from '../../shared/errors.ts';
+import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
+import { aggregateLine, aggregateReadingLine, bucketLine, bucketReadingLine, getCycleCount } from './read-model.ts';
+
+const notMigrated = () =>
+  new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+
+interface ReadingCommand<T> {
+  id: string;
+  input: T;
+  key: string;
+  actor: Actor;
+}
+
+async function countingHeader(db: Database, id: string) {
+  const head = await getCycleCount(db, id);
+  ensureStatus(head.status === 'counting', 'CYCLE_COUNT_CLOSED', '循环盘点已完成或作废，不能重新录入');
+  return head;
+}
+
+export async function saveCycleReading(db: Database, command: ReadingCommand<unknown>) {
+  const input = saveCycleReadingSchema.parse(command.input) as SaveCycleReading;
+  const { id, key, actor } = command;
+  return db.transaction(async (tx) => {
+    if (!(await p3_0eReady(tx))) throw notMigrated();
+    await tx.get('SELECT id FROM cycle_counts WHERE id=? FOR UPDATE', [id]);
+    const replay = await replayCommand(tx, 'cycle_count.reading', key, { id, ...input }, actor, cycleCountLineSchema);
+    if (replay) return replay;
+    const head = await countingHeader(tx, id);
+    ensureStatus(
+      head.inventoryLayer === 'aggregate',
+      'CYCLE_COUNT_LAYER_MISMATCH',
+      '该单是件重桶层循环盘点，请使用桶层录入',
+      422,
+    );
+    const row = await aggregateReadingLine(tx, id, input.ownerCode, input.productCode);
+    ensureStatus(row, 'CYCLE_COUNT_LINE_MISSING', '该商品不在本次抽盘范围中', 422);
+    ensureStatus(Number(row.revision) === input.expectedRevision, 'STALE_READING', '该行已被修改，输入已保留；请刷新并核对后重试');
+    const before = aggregateLine(row);
+    await tx.run(
+      `UPDATE cycle_count_readings SET packages=?,weight_tonnes=?,revision=revision+1,updated_by=?,updated_at=UTC_TIMESTAMP(3)
+       WHERE cycle_count_id=? AND owner_code=? AND product_code=?`,
+      [
+        input.actual.packages,
+        gramsToDecimal(input.actual.weightGrams),
+        actor.username,
+        id,
+        input.ownerCode,
+        input.productCode,
+      ],
+    );
+    await tx.run('UPDATE cycle_counts SET revision=revision+1 WHERE id=?', [id]);
+    const after = aggregateLine((await aggregateReadingLine(tx, id, input.ownerCode, input.productCode))!);
+    await audit(tx, actor, {
+      action: 'cycle_count.reading',
+      targetId: id,
+      before: {
+        ownerName: before.ownerName,
+        productName: before.productName,
+        packages: before.actual?.packages ?? null,
+        weightGrams: before.actual?.weightGrams ?? null,
+      },
+      after: {
+        ownerName: after.ownerName,
+        productName: after.productName,
+        packages: after.actual?.packages ?? null,
+        weightGrams: after.actual?.weightGrams ?? null,
+      },
+    });
+    await saveCommand(tx, 'cycle_count.reading', key, { id, ...input }, actor, after);
+    return after;
+  });
+}
+
+export async function saveCycleBucketReading(db: Database, command: ReadingCommand<unknown>) {
+  const input = saveCycleBucketReadingSchema.parse(command.input) as SaveCycleBucketReading;
+  const { id, key, actor } = command;
+  return db.transaction(async (tx) => {
+    if (!(await p3_0eReady(tx))) throw notMigrated();
+    await tx.get('SELECT id FROM cycle_counts WHERE id=? FOR UPDATE', [id]);
+    const replay = await replayCommand(
+      tx,
+      'cycle_count.bucket-reading',
+      key,
+      { id, ...input },
+      actor,
+      cycleCountLineSchema,
+    );
+    if (replay) return replay;
+    const head = await countingHeader(tx, id);
+    ensureStatus(
+      head.inventoryLayer === 'bucket',
+      'CYCLE_COUNT_LAYER_MISMATCH',
+      '该单是聚合层循环盘点，请使用聚合层录入',
+      422,
+    );
+    const row = await bucketReadingLine(tx, id, input);
+    ensureStatus(row, 'CYCLE_COUNT_LINE_MISSING', '该桶不在本次抽盘范围中', 422);
+    ensureStatus(Number(row.revision) === input.expectedRevision, 'STALE_READING', '该行已被修改，输入已保留；请刷新并核对后重试');
+    const before = bucketLine(row);
+    await tx.run(
+      `UPDATE cycle_count_bucket_readings SET pieces=?,revision=revision+1,updated_by=?,updated_at=UTC_TIMESTAMP(3)
+       WHERE cycle_count_id=? AND owner_code=? AND product_code=?
+         AND batch_key=IFNULL(?,'') AND grade_key=IFNULL(?,'') AND piece_weight_grams=?`,
+      [input.pieces, actor.username, id, input.ownerCode, input.productCode, input.batchId, input.grade, input.pieceWeightGrams],
+    );
+    await tx.run('UPDATE cycle_counts SET revision=revision+1 WHERE id=?', [id]);
+    const after = bucketLine((await bucketReadingLine(tx, id, input))!);
+    await audit(tx, actor, {
+      action: 'cycle_count.reading',
+      targetId: id,
+      before: {
+        ownerName: before.ownerName,
+        productName: before.productName,
+        packages: before.actual?.packages ?? null,
+        weightGrams: before.actual?.weightGrams ?? null,
+      },
+      after: {
+        ownerName: after.ownerName,
+        productName: after.productName,
+        packages: after.actual?.packages ?? null,
+        weightGrams: after.actual?.weightGrams ?? null,
+      },
+    });
+    await saveCommand(tx, 'cycle_count.bucket-reading', key, { id, ...input }, actor, after);
+    return after;
+  });
+}

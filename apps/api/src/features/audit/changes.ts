@@ -10,6 +10,10 @@ import {
   accountingPeriodStatusLabels,
   accountRoleLabels,
   bucketSwitchStatusLabels,
+  cycleTypeLabels,
+  cycleCountScopeLabels,
+  cycleCountStatusLabels,
+  exceptionPackageStatusLabels,
 } from '@wms/contracts';
 import { auditObject } from './input-summary.ts';
 import { businessText } from './projection.ts';
@@ -74,6 +78,10 @@ const fields: Record<string, { label: string; unit: string }> = {
   aggregateWeightGrams: { label: '聚合剩余重量', unit: '吨' },
   bucketPieces: { label: '提升件数', unit: '件' },
   bucketWeightGrams: { label: '提升重量', unit: '吨' },
+  roughArea: { label: '区域', unit: '' },
+  packagingTrait: { label: '包装特征', unit: '' },
+  cycleType: { label: '周期', unit: '' },
+  scopeKind: { label: '抽盘范围', unit: '' },
 };
 const customFieldProjectionFields = ['objectType', 'fieldKey', 'dataType', 'options', 'description'];
 const stocktakeStates = new Map([
@@ -102,6 +110,12 @@ function display(field: string, value: unknown, kind: string): string {
   if (field === 'source') return scanSourceLabels[value as keyof typeof scanSourceLabels] ?? '未识别';
   if (field === 'attribution') return scanAttributionLabels[value as keyof typeof scanAttributionLabels] ?? '未识别';
   if (field === 'status' && kind === 'stocktake') return stocktakeStates.get(String(value)) ?? '未识别';
+  if (field === 'status' && kind === 'cycle-count')
+    return cycleCountStatusLabels[value as keyof typeof cycleCountStatusLabels] ?? '未识别';
+  if (field === 'status' && kind === 'exception')
+    return exceptionPackageStatusLabels[value as keyof typeof exceptionPackageStatusLabels] ?? '未识别';
+  if (field === 'cycleType') return cycleTypeLabels[value as keyof typeof cycleTypeLabels] ?? '未识别';
+  if (field === 'scopeKind') return cycleCountScopeLabels[value as keyof typeof cycleCountScopeLabels] ?? '未识别';
   if (field === 'status' && kind === 'catalog')
     return (
       new Map([
