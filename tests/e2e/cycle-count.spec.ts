@@ -79,8 +79,8 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   await openApp(page);
   const cell = await aggregateCell('A区');
   const count = await createByArea(page, cell, 'A区');
-  await expect(page.locator('main').getByText(count.number, { exact: true })).toBeVisible();
-  await expect(page.getByText('进行中', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true })).toBeVisible();
+  await expect(page.getByText('进行中', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('聚合层', { exact: true }).first()).toBeVisible();
   const line = page.locator('tbody tr[data-row-key]').filter({ hasText: cell.productName });
   await expect(line).toHaveCount(1);
@@ -108,7 +108,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   );
   await postDrawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
   expect((await posted).ok()).toBe(true);
-  await expect(page.getByText('已完成', { exact: true })).toBeVisible();
+  await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
   await expect(line.getByTestId('cycle-line-status')).toHaveText('有差异');
   await expect(page.getByTestId('object-audit-timeline')).toContainText('新建循环盘点');
   await page.getByTestId('object-audit-timeline').getByRole('button', { name: '刷新记录' }).click();
@@ -139,7 +139,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   const voidDrawer = page.locator('.ant-drawer').filter({ hasText: '作废循环盘点' });
   await voidDrawer.getByLabel('作废原因', { exact: true }).fill('抽盘范围调整');
   await voidDrawer.getByRole('button', { name: '确认作废', exact: true }).click();
-  await expect(page.getByText('已作废', { exact: true })).toBeVisible();
+  await expect(page.getByText('已作废', { exact: true }).first()).toBeVisible();
   const db2 = e2eDatabase();
   try {
     expect(
@@ -245,7 +245,7 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
   );
   await postDrawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
   expect((await posted).ok()).toBe(true);
-  await expect(page.getByText('已完成', { exact: true })).toBeVisible();
+  await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
   const filtered = await page.request.get('/api/v1/cycle-counts?inventoryLayer=bucket&pageSize=100');
   expect(filtered.ok()).toBe(true);
   const filteredBody = (await filtered.json()).data as {
