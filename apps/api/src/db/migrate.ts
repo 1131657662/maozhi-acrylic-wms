@@ -13,6 +13,7 @@ import { guardAuthDown } from './auth-migration.ts';
 import { guardOwnerBaseDown, guardOutboundOwnerRequiredUp } from './owner-migration.ts';
 import { guardOwnerRolesDown, guardOwnerRolesUp } from './owner-role-migration.ts';
 import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './product-identity-migration.ts';
+import { guardMasterImportDown } from './master-import-migration.ts';
 import {
   guardBucketLayerDown,
   guardBucketStocktakeDown,
@@ -172,6 +173,8 @@ const migrations = [
   { id: '045_bucket_switch', guardedTables: ['stock_bucket_switch_runs'] },
   { id: '046_bucket_correction', guardedTables: ['document_correction_bucket_lines'] },
   { id: '047_bucket_stocktake', guardedTables: ['stocktake_bucket_snapshots', 'stocktake_bucket_readings'] },
+  // 已确认导入是证据（由 guardMasterImportDown 拒绝回退），预览中的任务属暂存数据，不用 guardedTables 拦。
+  { id: '048_master_import_jobs', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -280,6 +283,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '041_owner_roles') await guardOwnerRolesDown(connection);
         if (migration.id === '045_bucket_switch') await guardBucketLayerDown(connection);
         if (migration.id === '047_bucket_stocktake') await guardBucketStocktakeDown(connection);
+        if (migration.id === '048_master_import_jobs') await guardMasterImportDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0
