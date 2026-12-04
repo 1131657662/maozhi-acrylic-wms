@@ -75,6 +75,22 @@ test('P3-0e 粗位置/包装特征：信息字段不写流水、不进数量、�
     );
     assert.equal(bucket.pieceWeightGrams, 305500);
     assert.equal(bucket.roughArea, 'C区');
+    // F3：审计 before/after 含层、批号、等级、具体件重、区域/包装特征、更新时间；bucket target_id 带桶键摘要。
+    const bucketAudit = await db.get(
+      "SELECT target_id,before_json,after_json FROM operation_log WHERE action='stock.rough_location.update' AND target_id LIKE '%#b=%' ORDER BY id DESC LIMIT 1",
+    );
+    assert.match(String(bucketAudit?.target_id), /#b=-;g=-;w=305500g$/);
+    const bucketBefore = JSON.parse(String(bucketAudit?.before_json));
+    const bucketAfter = JSON.parse(String(bucketAudit?.after_json));
+    for (const key of ['layer', 'batchNo', 'grade', 'pieceWeightGrams', 'roughArea', 'packagingTrait', 'updatedAt'])
+      assert.ok(key in bucketBefore && key in bucketAfter, `审计缺少 ${key}`);
+    assert.equal(bucketAfter.layer, '件重桶层');
+    assert.equal(bucketAfter.pieceWeightGrams, 305500);
+    const aggregateAudit = await db.get(
+      "SELECT target_id,after_json FROM operation_log WHERE action='stock.rough_location.update' AND target_id NOT LIKE '%#b=%' ORDER BY id DESC LIMIT 1",
+    );
+    assert.match(String(aggregateAudit?.target_id), /^DEMO-WH\/DEMO-SUPPLIER\/ACR-032$/);
+    assert.equal(JSON.parse(String(aggregateAudit?.after_json)).layer, '聚合层');
     assert.equal(
       Number(
         (await db.get('SELECT pieces FROM stock_buckets WHERE warehouse_code=? AND product_id=?', [

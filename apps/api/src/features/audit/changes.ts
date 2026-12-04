@@ -82,6 +82,14 @@ const fields: Record<string, { label: string; unit: string }> = {
   packagingTrait: { label: '包装特征', unit: '' },
   cycleType: { label: '周期', unit: '' },
   scopeKind: { label: '抽盘范围', unit: '' },
+  scopeArea: { label: '抽盘区域', unit: '' },
+  samplePercent: { label: '抽盘比例', unit: '%' },
+  lockedCellCount: { label: '锁定格数', unit: '格' },
+  inventoryLayer: { label: '库存层', unit: '' },
+  layer: { label: '库存层', unit: '' },
+  grade: { label: '等级', unit: '' },
+  pieceWeightGrams: { label: '具体件重', unit: '克' },
+  updatedAt: { label: '更新时间', unit: '' },
 };
 const customFieldProjectionFields = ['objectType', 'fieldKey', 'dataType', 'options', 'description'];
 const stocktakeStates = new Map([
@@ -116,6 +124,7 @@ function display(field: string, value: unknown, kind: string): string {
     return exceptionPackageStatusLabels[value as keyof typeof exceptionPackageStatusLabels] ?? '未识别';
   if (field === 'cycleType') return cycleTypeLabels[value as keyof typeof cycleTypeLabels] ?? '未识别';
   if (field === 'scopeKind') return cycleCountScopeLabels[value as keyof typeof cycleCountScopeLabels] ?? '未识别';
+  if (field === 'inventoryLayer') return value === 'bucket' ? '件重桶层' : value === 'aggregate' ? '聚合层' : '未识别';
   if (field === 'status' && kind === 'catalog')
     return (
       new Map([

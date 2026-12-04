@@ -8,6 +8,7 @@ import {
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
+import { p3_0eReady } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
 
 const aggregateTotals = `SELECT cycle_count_id,COUNT(*) AS total_lines,COUNT(r.packages) AS recorded,
@@ -88,12 +89,16 @@ export function cycleCountHeader(row: Row) {
 }
 
 export async function getCycleCount(db: Database, id: string) {
+  if (!(await p3_0eReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
   const row = await db.get(`${headerSelect()} WHERE t.id=?`, [id]);
   if (!row) throw new AppError('CYCLE_COUNT_NOT_FOUND', '循环盘点不存在', 404);
   return cycleCountHeader(row);
 }
 
 export async function listCycleCounts(db: Database, query: CycleCountQuery) {
+  if (!(await p3_0eReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
   const where = ['1=1'],
     values: (string | number)[] = [];
   if (query.status) {

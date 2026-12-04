@@ -86,7 +86,7 @@ test('异常包台账：登记校验、筛选合计、作废留痕且不改变�
   await voidDrawer.getByRole('button', { name: '确认作废', exact: true }).click();
   await expect(voidDrawer).toHaveCount(0);
   await expect(row).toContainText('已作废');
-  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数：3');
+  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数：0');
 
   // 仓管员仍可查看台账，但不渲染作废入口（真正拦截在 API 403）。
   const username = `op-${suffix}`;

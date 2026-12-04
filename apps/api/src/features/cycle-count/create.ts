@@ -215,7 +215,7 @@ export async function createCycleCount(db: Database, input: unknown, key: string
     await assertNoActiveCycleCount(tx, payload.warehouseCode);
     const id = randomUUID();
     const now = String((await tx.get('SELECT UTC_TIMESTAMP(3) AS time'))?.time);
-    const number = `XPD-${now.slice(0, 10).replaceAll('-', '')}-${id.slice(0, 13).replaceAll('-', '').toUpperCase()}`;
+    const number = `XPD-${now.slice(0, 10).replaceAll('-', '')}-${id.replaceAll('-', '').slice(0, 10).toUpperCase()}`;
     const watermark = Number(
       (
         await tx.get(
@@ -257,6 +257,7 @@ export async function createCycleCount(db: Database, input: unknown, key: string
         number,
         businessDate,
         cycleType: payload.cycleType,
+        inventoryLayer: bucket ? '件重桶层' : '聚合层',
         scopeKind: payload.scopeKind,
         scopeArea: payload.scopeArea,
         samplePercent: payload.samplePercent,

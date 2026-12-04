@@ -12,6 +12,8 @@ import { postCycleCount } from '../src/features/cycle-count/post.ts';
 import { saveCycleReading } from '../src/features/cycle-count/readings.ts';
 import { voidCycleCount } from '../src/features/cycle-count/void.ts';
 import { cycleCountLines, getCycleCount, listCycleCounts } from '../src/features/cycle-count/read-model.ts';
+import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
+import { seedDemo } from '../src/db/seed-test.ts';
 
 const today = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
@@ -50,8 +52,18 @@ test('P3-0e 循环盘点（聚合层）：抽盘建单只锁抽中的库存格�
       actor,
     );
     assert.equal(created.inventoryLayer, 'aggregate');
+    assert.match(created.number, /^XPD-\d{8}-[A-F0-9]{10}$/);
     assert.equal(created.lineCount, 1);
     assert.equal(created.lockedCellCount, 1);
+    // F3：建单审计补齐层/抽盘区域/比例/锁定格数。
+    const createAudit = await db.get(
+      "SELECT after_json FROM operation_log WHERE action='cycle_count.create' AND target_id=?",
+      [created.id],
+    );
+    const createAfter = JSON.parse(String(createAudit?.after_json));
+    for (const key of ['inventoryLayer', 'scopeArea', 'samplePercent', 'lockedCellCount'])
+      assert.ok(key in createAfter, `建单审计缺少 ${key}`);
+    assert.equal(createAfter.inventoryLayer, '聚合层');
     assert.equal(await db.get('SELECT 1 FROM stocktake_windows LIMIT 1'), undefined, '循环盘点不写整仓窗口');
 
     // 同仓只允许一张进行中循环盘点；全仓盘点与其互斥。
@@ -178,6 +190,126 @@ test('P3-0e 循环盘点（聚合层）：抽盘建单只锁抽中的库存格�
     const list = await listCycleCounts(db, { page: 1, pageSize: 50, keyword: '' });
     assert.ok(list.total >= 4);
     console.log('P3_0E_CYCLE aggregate: lock_cell_only=pass full_warehouse_free=pass diff_only=pass zero_book=pass void=pass drift=409');
+  } finally {
+    await dispose();
+  }
+});
+
+test('P3-0e F1：048 库循环盘点四个读接口 409 SCHEMA_NOT_MIGRATED，不 500', async () => {
+  const c = await createTestDatabase('048_master_import_jobs');
+  try {
+    await seedDemo(c.db, 'test-only-password');
+    const query = { page: 1, pageSize: 20, keyword: '' };
+    await assert.rejects(listCycleCounts(c.db, query), /未应用 P3-0e 迁移/);
+    await assert.rejects(getCycleCount(c.db, randomUUID()), /未应用 P3-0e 迁移/);
+    await assert.rejects(cycleCountLines(c.db, randomUUID(), query), /未应用 P3-0e 迁移/);
+    await assert.rejects(cycleCountPreview(c.db, randomUUID()), /未应用 P3-0e 迁移/);
+    console.log('P3_0E_F1 old_db_reads=409 fail_closed');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P3-0e F2：聚合循环盘点回写有影子切换时 409 零写入（assertNoShadowSwitch backstop）', async () => {
+  const { db, dispose } = await fixture();
+  try {
+    await db.run("UPDATE stock SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
+    const created = await createCycleCount(
+      db,
+      { warehouseCode: 'DEMO-WH', cycleType: 'monthly', scopeKind: 'area', scopeArea: 'A区', businessDate: today },
+      id(),
+      actor,
+    );
+    const line = (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '' })).items[0]!;
+    await saveCycleReading(db, {
+      id: created.id,
+      input: { ownerCode: line.ownerCode, productCode: line.productCode, actual: { packages: 5, weightGrams: 1_500_000 }, expectedRevision: 0 },
+      key: id(),
+      actor,
+    });
+    const product = (await db.get("SELECT id,owner_code FROM master_products WHERE code='ACR-032'"))!;
+    const runId = randomUUID();
+    await db.run(
+      `INSERT INTO stock_bucket_switch_runs(id,warehouse_code,owner_code,product_id,source_del_flag,
+        expected_packages,expected_tonnes,journal_watermark,status,created_by,created_at)
+       VALUES(?,'DEMO-WH',?,?,0,6,1.8000,0,'shadow','owner',UTC_TIMESTAMP(3))`,
+      [runId, String(product.owner_code), String(product.id)],
+    );
+    const preview = await cycleCountPreview(db, created.id);
+    const journalBefore = Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n);
+    await assert.rejects(
+      postCycleCount(db, {
+        id: created.id,
+        input: { expectedToken: preview.token, expectedRevision: preview.cycleCount.revision, reason: '影子期回写' },
+        key: id(),
+        actor,
+      }),
+      /库存切换|影子/,
+    );
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), journalBefore);
+    assert.equal((await getCycleCount(db, created.id)).status, 'counting');
+    await db.run('DELETE FROM stock_bucket_switch_runs WHERE id=?', [runId]);
+    console.log('P3_0E_F2 shadow_backstop=409 zero_write');
+  } finally {
+    await dispose();
+  }
+});
+
+test('P3-0e F4：预览阻断商品失效与当前月关账；post 均 409 零写入', async () => {
+  const { db, dispose } = await fixture();
+  try {
+    await db.run("UPDATE stock SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
+    const created = await createCycleCount(
+      db,
+      { warehouseCode: 'DEMO-WH', cycleType: 'monthly', scopeKind: 'area', scopeArea: 'A区', businessDate: today },
+      id(),
+      actor,
+    );
+    const line = (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '' })).items[0]!;
+    await saveCycleReading(db, {
+      id: created.id,
+      input: { ownerCode: line.ownerCode, productCode: line.productCode, actual: { packages: 5, weightGrams: 1_500_000 }, expectedRevision: 0 },
+      key: id(),
+      actor,
+    });
+    const journalBefore = Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n);
+    await db.run("UPDATE master_products SET inventory_eligible=0 WHERE code='ACR-032'");
+    const invalid = await cycleCountPreview(db, created.id);
+    assert.ok(invalid.blockers.some((blocker) => blocker.code === 'CYCLE_COUNT_PRODUCT_INVALID'));
+    await assert.rejects(
+      postCycleCount(db, {
+        id: created.id,
+        input: { expectedToken: invalid.token, expectedRevision: invalid.cycleCount.revision, reason: '商品失效' },
+        key: id(),
+        actor,
+      }),
+      /商品已停用|库存资格/,
+    );
+    await db.run("UPDATE master_products SET inventory_eligible=1 WHERE code='ACR-032'");
+    const period = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    await db.run(
+      `INSERT INTO accounting_periods(period,status,closed_at,closed_by,version,created_at,updated_at)
+       VALUES(?,'closed',UTC_TIMESTAMP(3),'owner',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      [period],
+    );
+    const closed = await cycleCountPreview(db, created.id);
+    assert.ok(closed.blockers.some((blocker) => blocker.code === 'PERIOD_CLOSED'));
+    await assert.rejects(
+      postCycleCount(db, {
+        id: created.id,
+        input: { expectedToken: closed.token, expectedRevision: closed.cycleCount.revision, reason: '关账月回写' },
+        key: id(),
+        actor,
+      }),
+      /已关账/,
+    );
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), journalBefore);
+    await db.run('DELETE FROM accounting_periods WHERE period=?', [period]);
+    console.log('P3_0E_F4 blockers=product_invalid+period_closed post=409 zero_write');
   } finally {
     await dispose();
   }

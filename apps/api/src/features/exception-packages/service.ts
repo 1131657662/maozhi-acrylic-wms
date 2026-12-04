@@ -92,7 +92,11 @@ export async function listExceptionPackages(db: Database, query: ExceptionPackag
       query.sortBy === 'packages'
         ? `e.packages ${query.direction},e.business_date DESC,e.id DESC`
         : `e.business_date ${query.direction},e.created_at DESC,e.id DESC`;
-    const count = await tx.get(`SELECT COUNT(*) AS n,COALESCE(SUM(e.packages),0) AS packages ${from} WHERE ${filter}`, values);
+    // F7：合计只含有效（未作废）行；total 仍按筛选（可含已作废）。
+    const count = await tx.get(
+      `SELECT COUNT(*) AS n,COALESCE(SUM(IF(e.voided_at IS NULL,e.packages,0)),0) AS packages ${from} WHERE ${filter}`,
+      values,
+    );
     const rows = await tx.all(`${select} WHERE ${filter} ORDER BY ${order} LIMIT ? OFFSET ?`, [
       ...values,
       query.pageSize,
@@ -144,7 +148,7 @@ export async function createExceptionPackage(db: Database, input: unknown, key: 
     }
     const id = randomUUID();
     const now = String((await tx.get('SELECT UTC_TIMESTAMP(3) AS time'))?.time);
-    const number = `YC-${now.slice(0, 10).replaceAll('-', '')}-${id.slice(0, 13).replaceAll('-', '').toUpperCase()}`;
+    const number = `YC-${now.slice(0, 10).replaceAll('-', '')}-${id.replaceAll('-', '').slice(0, 10).toUpperCase()}`;
     await tx.run(
       `INSERT INTO exception_packages(id,number,owner_code,warehouse_code,product_id,product_code,product_name_snapshot,
         batch_id,batch_no_snapshot,grade,packages,reason_code,business_date,remark,created_by,created_at,updated_at)

@@ -9,6 +9,7 @@ import { createOperation, lockInventoryWriter, type InventoryOperation } from '.
 import { effectiveDateFor, type EffectiveDate } from '../inventory/effective-date.ts';
 import { insertBucketJournal, type BucketJournalChange } from '../inventory/bucket-journal.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
+import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
 import { cycleCountPreview } from './preview.ts';
 import { getCycleCount } from './read-model.ts';
 
@@ -43,6 +44,12 @@ async function postAggregate(
   effective: EffectiveDate,
 ): Promise<number> {
   const rows = await aggregateChanges(db, id);
+  // F2：回写前再做一次影子切换 backstop（正常已被写入守卫拦截；防绕过/竞态）。
+  await assertNoShadowSwitch(
+    db,
+    warehouse,
+    rows.map((row) => ({ ownerCode: String(row.owner_code), productCode: String(row.product_code) })),
+  );
   let changed = 0;
   for (const row of rows) {
     const beforePackages = Number(row.packages);

@@ -33,6 +33,7 @@
 | 循环盘点导出（空白表/结果 XLSX） | 不做，页面不提供入口（两层） | 后续批次 |
 | 「只看差异 / 只看未盘」 | 与聚合盘点同样未实现（P3B2B1-9 已登记）；本批两层都不加 | 统一后续批次 |
 | 工作台待办/消息通知（待盘提醒） | 不做；只在循环盘点列表给到期提示 | 后续批次 |
+| 循环盘点建单前只读预检（预计行数/涉及货主/锁定格） | 不做；Web 直接提交建单，以建单响应（lineCount/lockedCellCount）展示实际结果 | 后续按需立项 |
 | 异常包导出、图片/附件、关联入库/出库单、吨数/件重、包装/条码绑定 | 不做；备注可写文本单号（仅文本，不解析、不建外键） | 后续按需求立项 |
 | 粗位置入库行录入（入库单新增字段） | 不做；见 §5.1 决策 | 若现场确需入库即填，另立批次 |
 | 库存页按区域筛选、粗位置变更历史页 | 不做；只保留审计记录 | 后续批次 |
@@ -375,7 +376,7 @@ CREATE TABLE cycle_count_cells (
 
 | 方法/路径 | 说明 |
 |---|---|
-| `GET /exception-packages` | 列表：`dateFrom`/`dateTo`（缺省本月）、`warehouseCode`、`ownerCode`、`productKeyword`（品名/编码/规格）、`reason`、`status`（`active`/`voided`/全部）、`page`/`pageSize`（20/50/100/200）、`sortBy=date\|packages`；返回单号/日期/货主/仓库/商品名·规格/批号/等级/包数/原因中文/备注/状态/登记人/登记时间；合计 `{packages}` 与 `total`。 |
+| `GET /exception-packages` | 列表：`dateFrom`/`dateTo`（缺省本月）、`warehouseCode`、`ownerCode`、`productKeyword`（品名/编码/规格）、`reason`、`status`（`active`/`voided`/全部）、`page`/`pageSize`（20/50/100/200）、`sortBy=date\|packages`；返回单号/日期/货主/仓库/商品名·规格/批号/等级/包数/原因中文/备注/状态/登记人/登记时间；`total` 按筛选计数（可含已作废），**合计 `{packages}` 只含未作废（有效）行**；因 `status=voided` 时合计自然为 0。 |
 | `POST /exception-packages` | 登记（正文 `ownerCode`/`warehouseCode`/`productCode`/`batchId?`/`grade?`/`packages`/`reason`/`businessDate`/`remark?`）；返回台账行。列表即台账全量视图，不提供单独详情端点。 |
 | `POST /exception-packages/:id/void` | 作废：原因必填；admin；返回作废后行。 |
 
@@ -471,7 +472,7 @@ CREATE TABLE cycle_count_cells (
 
 ### 6.6 差异预览与回写
 
-- 预览 `GET /cycle-counts/:id/preview`（只读）：返回逐行快照/实盘/差异、合计（盘盈/盘亏行数与包/吨；桶层按件数/折吨）、阻断项、`token`。阻断项：未录完、商品失效、**当前库存 ≠ 快照**（聚合包/吨或桶件数漂移）、cell 暂停归属异常、会计期间已关（按操作日）。token 绑定头 `revision` + 全部读数版本集合 + `snapshot_hash` + `journal_watermark`；任一变化使旧 token 失效（409 `CYCLE_COUNT_STALE`）。
+- 预览 `GET /cycle-counts/:id/preview`（只读）：返回逐行快照/实盘/差异、合计（盘盈/盘亏行数与包/吨；桶层按件数/折吨）、阻断项、`token`。阻断项：未录完、商品失效（停用/删除/无库存资格）、**当前库存 ≠ 快照**（聚合包/吨或桶件数漂移）、cell 暂停归属异常、当前月已关账（按操作上海日；早于 post 暴露，post 仍以 409 兜底且零写入）。token 绑定头 `revision` + 全部读数版本集合 + `snapshot_hash` + `journal_watermark`；任一变化使旧 token 失效（409 `CYCLE_COUNT_STALE`）。
 - 回写 `POST /cycle-counts/:id/post`（幂等）：正文 `reason`（必填 1–500）+ `expectedRevision` + `expectedToken`；**无未入账 ACK**（其他 cell 的单据不影响本格快照，cell 已暂停，锁外无并发写）。事务顺序：
   1. `lockInventoryWriter` → 锁 `cycle_counts` 头（`FOR UPDATE`，状态是唯一闸门）→ 按层锁定本单涉及的行：聚合层按 `(owner_code, product_code)` 排序锁现有 `stock` 行（零账面行没有行可锁，由全局写锁串行 + 回写前复验兜底）；桶层按 `(owner_code, product_id, batch_key, grade_key, piece_weight_grams)` 排序锁 `stock_buckets` 实桶行 → 锁 `cycle_count_cells` 活动行；
   2. 重放幂等 → 状态/版本/token/预览阻断项复验；
@@ -503,6 +504,10 @@ CREATE TABLE cycle_count_cells (
 | `CYCLE_COUNT_SCOPE_EMPTY` | 422 | 区域/随机/商品在该仓无可盘行（商品范围至少需 1 个有效商品） |
 | `CYCLE_COUNT_INCOMPLETE` | 422 | 存在未盘行（或零账面行未填吨） |
 | `CYCLE_COUNT_STALE` | 409 | token/版本失效、库存偏离快照、cell 归属异常 |
+| `CYCLE_COUNT_CELL_LOCK_LOST` | 409 | 预览发现活动 cell 数与行数不符（暂停归属异常） |
+| `CYCLE_COUNT_CHANGE_MISMATCH` | 409 | 回写实际变化行数与预览 changedCount 不符（事务回滚） |
+| `CYCLE_COUNT_PRODUCT_INVALID` | 409 | 预览阻断：抽盘商品已停用/删除/无库存资格 |
+| `PERIOD_CLOSED` | 409 | 预览阻断/回写拒绝：当前月已关账（复用） |
 | `CYCLE_COUNT_CELL_PAUSED` | 409 | 写入命中被暂停的库存格（守卫） |
 | `CYCLE_COUNT_LAYER_MISMATCH` | 422 | 聚合层单调用桶层录入或反之 |
 | `CYCLE_COUNT_LINE_MISSING` | 422 | 商品/桶键不在本次抽盘范围 |
@@ -550,8 +555,8 @@ CREATE TABLE cycle_count_cells (
 |---|---|---|---|
 | `exception_package.create` | `exception` / 否 | 登记 | after = 全部业务字段（含名称快照） |
 | `exception_package.void` | `exception` / **是** | 作废 | before/after = 原行 + 作废原因/人/时间 |
-| `stock.rough_location.update` | `stock` / 否 | 更新粗位置 | before/after = 层、完整键（桶层含桶键摘要）、区域/包装特征、更新时间 |
-| `cycle_count.create` | `stocktake` / 否 | 建单 | after = 头 + 范围参数 + 行数 + 快照摘要 + cell 数 |
+| `stock.rough_location.update` | `stock` / 否 | 更新粗位置 | before/after = 层（聚合层/件重桶层）、批号、等级、具体件重克、区域/包装特征、更新时间；`target_id` = `仓/货主/商品`，桶层追加 `#b=<批号或->;g=<等级或->;w=<克重>g`（≤100 字符，完整键另见 before/after） |
+| `cycle_count.create` | `stocktake` / 否 | 建单 | after = 单号、日期、周期、层（聚合层/件重桶层）、范围类型、抽盘区域、抽盘比例、行数、锁定格数 |
 | `cycle_count.reading` | `stocktake` / 否 | 单行保存 | before/after = 实盘包/吨 + 行版本 |
 | `cycle_count.post` | `stocktake` / **是** | 回写 | before = 预览摘要（逐行差异/合计/token）；after = 头终态 + operationId + 差异摘要 |
 | `cycle_count.void` | `stocktake` / **是** | 作废 | before/after = 头状态 + 原因；不删快照 |
@@ -580,7 +585,7 @@ CREATE TABLE cycle_count_cells (
 
 - **新路由** `/cycle-counts`「循环盘点」（侧栏入口，排在「库存盘点」之后）；详情 `/cycle-counts/:id`（隐藏菜单）；不新增 `new` 页，建单用列表页抽屉。
 - 列表：到期提示条（该仓 `overdue` 时显示「`<仓库>` 循环盘点已到期（上次 YYYY-MM-DD，周期月盘）」）；筛选＝仓库/状态/**层**/周期/日期范围；列＝单号、仓库、**层（聚合层/件重桶层）**、周期、范围（区域名/指定商品 N 项/随机 N%）、盘点日期、进度（已盘/总行）、差异（盘盈/盘亏行数）、锁定格数、状态、创建人/时间、操作；主操作「新建循环盘点」；行操作「继续/查看」「作废」。
-- 建单抽屉：仓库（必填）→ **盘点层（聚合层/件重桶层，必填，默认聚合层）** → 周期（周/月/季，必填）→ 范围（按区域：区域输入+候选；指定商品：多选，≤200；随机抽盘：比例 1–100）→ 盘点日期（默认今天，禁未来）→ 说明；建单前只读预检显示预计行数/涉及货主/锁定格；桶层无实桶时提示 422；该仓有全仓盘点或进行中循环盘点时禁用并说明。
+- 建单抽屉：仓库（必填）→ **盘点层（聚合层/件重桶层，必填，默认聚合层）** → 周期（周/月/季，必填）→ 范围（按区域：区域输入+候选；指定商品：多选，≤200；随机抽盘：比例 1–100）→ 盘点日期（默认今天，禁未来）→ 说明；桶层无实桶时提示 422；该仓有全仓盘点或进行中循环盘点时禁用并说明。**不提供建单前只读预检接口**（预计行数/涉及货主/锁定格以建单响应为准，见 §2.2 延期项）。
 - 详情（聚合层）：头部单号/仓库/层/周期/范围/日期/状态/锁格数/进度；明细表＝货主、商品（品名·规格）、系统包数、实盘包数、系统吨数、实盘吨数、差异包/吨、状态（未盘/已盘/有差异/零账面）；行内录入包/吨（独立、折算默认值、手工覆盖提示）。
 - 详情（件重桶层）：明细表＝货主、商品（品名·规格）、批号、等级、具体件重（kg）、系统件数、实盘件数、差异件数、折吨；逐桶录入件数（0 允许、空=未盘）；不显示包/吨录入。
 - 两层共用：「回写」为唯一主操作（预览 → 原因 → 二次确认，显示差异合计、锁定格、关账/漂移阻断）；次操作「作废」（原因+二次确认）。终态只读；不提供导出/盲盘/发现行/只看差异。
@@ -597,6 +602,8 @@ CREATE TABLE cycle_count_cells (
 **循环盘点（聚合层）**：三种范围选行正确（区域只有该区域正余额行；指定商品含零账面行；随机比例行数与确定性可复算）；快照不可变；建单锁 cell、同仓第二张 409、与全仓盘点双向互斥；**不锁全仓**：同仓其他商品入/出库确认成功、被锁 cell 409、其他仓成功、同商品件重入库成功（另一层）、日期更正成功；读数版本冲突、未录完不能回写；回写只写差异行（零差异行无流水）、前后值/流水净额与库存一致、零账面盘盈可插入库存行、盘亏清空允许、桶层零变化；漂移 → 409 零写入；关账月 409；cell 释放后可再次写入；作废释放锁且库存不变；重复回写只生效一次；幂等/并发；停用守卫；审计。
 
 **循环盘点（件重桶层）**：按完整桶键（无批次/无等级/有批次多等级）选行与回写；桶层**不锁全仓/不锁整品**：同商品另一桶键的桶调整/出入库照常、被抽中桶键 409；聚合层其他商品/同商品聚合写入不受桶层循环盘点影响；回写只改 `stock_buckets.pieces` 并写 bucket 流水（`packages_delta/tonnes_delta/前后值=0`、`pieces_*` 正确），`stock` 与聚合流水零变化，影子桶不计；缺桶/件数变化/键变化 → 409 零写入；桶层速查「无实桶 422、不生成零快照」；层错配 422；作废释放桶键暂停。
+
+**t6 回归（F1–F7）**：048 库 `GET /cycle-counts`、`/:id`、`/:id/lines`、`/:id/preview` 均 409 `SCHEMA_NOT_MIGRATED` 不 500；聚合回写在影子切换期 409 零写入（assertNoShadowSwitch backstop）；预览阻断项含商品失效与当前月关账，post 仍 409 零写入；粗位置审计 before/after 含层/批号/等级/具体件重/区域/包装特征/更新时间且 bucket `target_id` 带桶键摘要；`cycle_count.create` 审计含层/抽盘区域/比例/锁定格数；单号 10 位十六进制；异常包合计只含未作废行。
 
 **Web/E2E**：三处入口与权限、空/错/加载、筛选/URL、抽屉校验与输入保留、作废/回写二次确认、1440/1280；`impact-map` 全覆盖；L2 `build` + 受影响 E2E；L3 由 t5 在最终 SHA 执行（完整 test + 主/目录 E2E 分别记录、`retries=0`、同 SHA 同条件一次）。
 

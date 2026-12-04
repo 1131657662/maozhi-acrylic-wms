@@ -49,7 +49,7 @@ test('P3-0e 异常包：纯台账零库存副作用、校验、作废留痕与�
       randomUUID(),
       actor,
     );
-    assert.match(created.number, /^YC-\d{8}-[A-F0-9]+$/);
+    assert.match(created.number, /^YC-\d{8}-[A-F0-9]{10}$/);
     assert.equal(created.status, 'active');
     assert.equal(created.packages, 3);
     assert.deepEqual(await fingerprint(db), before, '异常包不得改变库存/流水/桶/操作');
@@ -120,6 +120,15 @@ test('P3-0e 异常包：纯台账零库存副作用、校验、作废留痕与�
       [created.id],
     );
     assert.equal(Number(audit?.n), 2);
+    // F7：合计只含有效行；作废后同一筛选合计归 0。
+    const afterVoid = await listExceptionPackages(db, {
+      page: 1,
+      pageSize: 20,
+      productKeyword: '',
+      sortBy: 'date',
+      direction: 'desc',
+    });
+    assert.equal(afterVoid.summary.packages, 1, '只计未作废的 graded 1 包');
 
     // 权限：仓管员可登记、不能作废（403）；管理员可作废。
     const accounts = await accountFixture();

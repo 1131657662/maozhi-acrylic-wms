@@ -63,6 +63,34 @@ function result(row: Row, layer: 'aggregate' | 'bucket') {
   });
 }
 
+/** F3：审计 before/after 与 §5.3 对齐——层、完整桶键摘要、区域/包装特征、更新时间。 */
+function auditValues(
+  row: Row,
+  layer: 'aggregate' | 'bucket',
+  batchNo: string | null,
+): Record<string, unknown> {
+  return {
+    layer: layer === 'aggregate' ? '聚合层' : '件重桶层',
+    batchNo,
+    grade: row.grade == null ? null : String(row.grade),
+    pieceWeightGrams: layer === 'bucket' ? Number(row.piece_weight_grams) : null,
+    roughArea: row.rough_area == null ? null : String(row.rough_area),
+    packagingTrait: row.packaging_trait == null ? null : String(row.packaging_trait),
+    updatedAt: row.rough_location_updated_at == null ? null : isoDate(row.rough_location_updated_at),
+  };
+}
+
+function targetId(
+  payload: UpdateRoughLocation,
+  bucket: { batchId: string | null; grade: string | null; pieceWeightGrams: number } | undefined,
+  batchNo: string | null,
+): string {
+  const summary = bucket
+    ? `#b=${batchNo ?? '-'};g=${bucket.grade ?? '-'};w=${bucket.pieceWeightGrams}g`
+    : '';
+  return `${payload.warehouseCode}/${payload.ownerCode}/${payload.productCode}${summary}`.slice(0, 100);
+}
+
 export async function updateRoughLocation(db: Database, input: unknown, actor: Actor) {
   const payload = updateRoughLocationSchema.parse(input) as UpdateRoughLocation;
   ensureStatus(payload.layer !== 'bucket' || payload.bucket !== undefined, 'ROUGH_LOCATION_INVALID', '件重桶层必须提供完整桶键', 422);
@@ -97,11 +125,12 @@ export async function updateRoughLocation(db: Database, input: unknown, actor: A
         `SELECT * FROM stock WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
         [payload.warehouseCode, payload.ownerCode, payload.productCode],
       );
+      const target = targetId(payload, undefined, null);
       await audit(tx, actor, {
         action: 'stock.rough_location.update',
-        targetId: `${payload.warehouseCode}/${payload.ownerCode}/${payload.productCode}`,
-        before: { layer: '聚合层', roughArea: before.rough_area ?? null, packagingTrait: before.packaging_trait ?? null },
-        after: { layer: '聚合层', roughArea: row?.rough_area ?? null, packagingTrait: row?.packaging_trait ?? null },
+        targetId: target,
+        before: auditValues(before, 'aggregate', null),
+        after: auditValues(row!, 'aggregate', null),
       });
       return result(row!, 'aggregate');
     }
@@ -113,6 +142,9 @@ export async function updateRoughLocation(db: Database, input: unknown, actor: A
       [payload.warehouseCode, payload.ownerCode, payload.productCode, bucket.batchId, bucket.grade, bucket.pieceWeightGrams],
     );
     if (!before) throw new AppError('BUCKET_NOT_FOUND', '该桶不存在或不是实桶，不能更新粗位置', 422);
+    const batchNo = bucket.batchId
+      ? String((await tx.get('SELECT batch_no FROM product_batches WHERE id=?', [bucket.batchId]))?.batch_no ?? '')
+      : null;
     await tx.run(
       `UPDATE stock_buckets SET ${sets.join(',')}
        WHERE warehouse_code=? AND owner_code=? AND product_id=?
@@ -128,7 +160,8 @@ export async function updateRoughLocation(db: Database, input: unknown, actor: A
       ],
     );
     const row = await tx.get(
-      `SELECT b.*,p.code AS product_code FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
+      `SELECT b.*,p.code AS product_code,pb.batch_no AS batch_no FROM stock_buckets b
+       JOIN master_products p ON p.id=b.product_id LEFT JOIN product_batches pb ON pb.id=b.batch_id
        WHERE b.warehouse_code=? AND b.owner_code=? AND b.product_id=?
          AND b.batch_key=IFNULL(?,'') AND b.grade_key=IFNULL(?,'') AND b.piece_weight_grams=? AND b.is_shadow=0`,
       [
@@ -142,9 +175,9 @@ export async function updateRoughLocation(db: Database, input: unknown, actor: A
     );
     await audit(tx, actor, {
       action: 'stock.rough_location.update',
-      targetId: `${payload.warehouseCode}/${payload.ownerCode}/${payload.productCode}`,
-      before: { layer: '件重桶层', roughArea: before.rough_area ?? null, packagingTrait: before.packaging_trait ?? null },
-      after: { layer: '件重桶层', roughArea: row?.rough_area ?? null, packagingTrait: row?.packaging_trait ?? null },
+      targetId: targetId(payload, bucket, batchNo),
+      before: auditValues(before, 'bucket', batchNo),
+      after: auditValues(row!, 'bucket', batchNo),
     });
     return result(row!, 'bucket');
   });
