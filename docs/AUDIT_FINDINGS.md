@@ -85,7 +85,7 @@
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
 | AF-P2-4-1 | low（后续批） | t4 观察 A：`packages/contracts/src/custom-fields.ts` 注释写「`null`/省略表示不改（更新）」，但 master/batch/outbound 更新只把 `undefined` 当不改；`null` 实测按空对象处理（可选字段清空、带必填 422）。Web 只发 `undefined`，当前无消费者命中 | **登记后续批、本批不改代码**：统一为「`null` 视同 `undefined`」或把契约改成「`null`=清空」并补测试；证据 `.local/evidence/p2-4/reviewer-t4-null-semantics.txt`，验收记录 §7.2-A |
-| AF-P2-4-2 | info（集成边界） | t4 观察 B：启用「商品必填自定义字段」后，`POST /master/products/import` 不带字段值会逐行 422（导入模板无自定义字段列）；7 类表单/详情不受影响，属正确必填校验 | **归 P2-5/P2-6**：在导入提示或后续导入模板中明确；验收记录 §7.2-B |
+| AF-P2-4-2 | info（集成边界） | t4 观察 B：启用「商品必填自定义字段」后，`POST /master/products/import` 不带字段值会逐行 422（导入模板无自定义字段列）；7 类表单/详情不受影响，属正确必填校验 | **已关闭（2026-12-04，P2-6）**：导入模板已包含 `active` 自定义字段列（`自定义字段：<标签>`，必填列缺失即逐行错误、类型/小数位/日期/下拉/布尔按 P2-4 定义校验），商品/批次导入不再因「无字段列」整批 422；旧一次性端点已删除，见 `P2_6_SPEC` §4.3/§11 与 `P2_6_ACCEPTANCE` §6 |
 | AF-P2-4-3 | info | t4 观察 C：`.dsh/features/master-data.md` 写「详情与列表同一读模型」，t6 后 Web 入库列表刻意不返回字段值（`webInboundRowSchema` omit） | **已关闭（t5）**：更新 `.dsh` 为「详情与 `/api/v1/inbound` 列表返回；Web 入库列表不返回、不参与选中校验」，并补 Web 动态表单/详情行为；验收记录 §7.2-C |
 | AF-P2-4-4 | info | t1 遗留风险：`tests/e2e/custom-fields.spec.ts` 用例结束后保留启用态「商品-数字-必填」字段，主套件共享临时库，后续 spec 造商品/单据不提交该字段会 422 | **已关闭（t2）**：P2-3/P2-4 E2E 每个用例 afterEach 按 suffix 停用本轮字段定义；受影响 E2E 37/37、38/38 通过，L3 完整 E2E 见验收记录 §4 |
 | AF-P2-4-5 | info（口径） | Web 入库列表不返回字段值，与「详情/列表同一读模型」的旧描述冲突 | **设计取舍、已登记**：列表不展示字段值（P2-5 才做导出列），`rowTokens` 与选中导出/详情必须同形；详情与 API 列表仍返回值，不视为丢值（t6/t7） |

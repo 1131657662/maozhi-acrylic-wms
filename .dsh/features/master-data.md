@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-12-04，分支 `codex/p2-6-master-import`（P2-6 商品/批次导入 048 与 Web 抽屉在批，未合并 master）。历史：P2-5 自定义字段索引/回填/筛选/导出列**已合并**（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）；P2-4 自定义字段值**已合并**（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）；P2-3 036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1 034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（035）已合并（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）。
+> 代码事实摘要。最后核对：2026-12-04，分支 `codex/p2-6-master-import`（P2-6 商品/批次导入 048 已完成、**待用户批准合并 master**；L3 单测 912/912、E2E 主 430/431（既有 FL-13 OPEN）+ 目录 20/20；048 已应用预览）。历史：P2-5 自定义字段索引/回填/筛选/导出列**已合并**（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）；P2-4 自定义字段值**已合并**（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）；P2-3 036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1 034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（035）已合并（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
