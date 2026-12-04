@@ -2,6 +2,7 @@
 
 > 批次：P3-3b2c（P3-3b 收尾段），分支 `codex/p3-3b2c-inbound-bucket-reversal`，起点 `master@29e1346c`（P3-3b2b-3 合并后收尾；工作区干净）。
 > **迁移判断：本批无迁移**，下一个迁移号仍为 **048（P2-6 商品/批次导入）**；不新增 049。
+> **状态（2026-12-04）**：P3-3b2c 已完成并已按用户批准以 FL-11 例外合并 master `7bba0e1b`（parents `29e1346c` + `34821131`，origin/master 同步；代码/L3 `3ffa048c`；规格 `P3_3B2C_SPEC.md` + 验收 `P3_3B2C_ACCEPTANCE.md`）；合并后收尾 `codex/p3-3b2c-closeout` 仅 docs/.dsh。**L3 未全绿**：单测 901/901、E2E 主 425/426（唯一失败为既有 FL-11 `reports-charts:56` turnover，隔离 repeat5 10/10 未复现、保持 OPEN）+ 目录 20/20（即 901/425+20）。
 > 本批**只做**：已确认入库存 `piece_weight` 行/单的整单撤销与数量更正——撤销按原桶键回补、更正按原桶键改件数、聚合层零变化；审计/证据/幂等/状态沿用现有链路。**不做**出库路径改动、盘点、切换、端侧、报表/工作台/库存页读口径改动、`stock`→`stock_aggregate`、P2-6。
 > 口径以本文件为准；`P3_3B_SPEC` §3/§4.3/§4.6/§6.3、`MULTI_OWNER_SPEC` §5.7/§8.5、`DOMAIN_RULES` §3.1 的桶键、一层只算一次、更正边界**不回改**。验收记录在 `P3_3B2C_ACCEPTANCE.md`（收口批产出）。
 

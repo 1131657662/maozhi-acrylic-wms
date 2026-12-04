@@ -1,22 +1,23 @@
 # P3-3b2c 入库件重单撤销/更正验收记录
 
 > 批次：P3-3b2c（P3-3b 收尾段）。功能分支 `codex/p3-3b2c-inbound-bucket-reversal`（起点 `master@29e1346c`）。
-> **代码/L3 最终 `3ffa048c`（t3 Web 提交；t4 独立验证与评审 pass）；t5 收尾仅 docs/.dsh（不改产品代码）**。**未合并 master，合并/推送需用户明确批准**。
-> 规格：[P3_3B2C_SPEC.md](P3_3B2C_SPEC.md)；台账：`DECISION_LOG`「P3-3b2c」P3B2C-1…7；计划：`IMPLEMENTATION_PLAN` P3-3b2c；上一批：[P3_3B2B3_ACCEPTANCE.md](P3_3B2B3_ACCEPTANCE.md)。
+> **代码/L3 最终 `3ffa048c`（t3 Web 提交；t4 独立验证与评审 pass）；t5 收尾仅 docs/.dsh（`34821131`，不改产品代码）**。
+> **已按用户批准以 FL-11 例外以 `--no-ff` 合并 master：merge `7bba0e1b`（parents `29e1346c` + `34821131`），origin/master 同步 `7bba0e1b`**；合并后收尾在 `codex/p3-3b2c-closeout`（**仅 docs/.dsh，不再合并**）。
+> 规格：[P3_3B2C_SPEC.md](P3_3B2C_SPEC.md)；台账：`DECISION_LOG`「P3-3b2c」P3B2C-1…8；计划：`IMPLEMENTATION_PLAN` P3-3b2c；上一批：[P3_3B2B3_ACCEPTANCE.md](P3_3B2B3_ACCEPTANCE.md)。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **P3-3b2c 完成（未合并 master）**：t1 规格/迁移判断 → t2 入库撤销/更正 API → t3 Web 更正/撤销/详情与 E2E → t4 独立验证与评审 **pass**（无阻断项，2 条非阻断观察）→ t5 收口（L3、验收/计划/台账/.dsh）。 |
+| 交付状态 | **P3-3b2c 完成并已按用户批准以 FL-11 例外合并 master（merge `7bba0e1b`，origin 同步）**：t1 规格/迁移判断 → t2 入库撤销/更正 API → t3 Web 更正/撤销/详情与 E2E → t4 独立验证与评审 **pass**（无阻断项，2 条非阻断观察）→ t5 收口（L3、验收/计划/台账/.dsh）→ t6 合并后收尾。 |
 | 迁移 | **无迁移**；下一个迁移号仍为 **048（P2-6）**。未修改 044–047，也未应用任何库。 |
 | 预览库 | 预览克隆 `maozhi_preview_ee33f6c8441a55c0` 仍 **047 applied**；只读核对：`stock` **126 live 行 / 127 行**、**4637 包**、**1393.1562 吨**，`stock_journal` **846 行**，`stock_buckets` **0 行/0 件**，`stock_bucket_switch_runs` **0 行**、`stock.bucket_switch` 操作 **0 行**。本批未写预览库/样本库。 |
-| L3（代码 `3ffa048c`） | 完整单测 **901/901 pass**（2455330.9 ms / 40m55.3s，fail 0，exit 0）；完整 E2E **主套件 425/426 passed**（3094.3s / 51m34.3s；唯一失败 `reports-charts.spec.ts:56:3` turnover「shortening the default date preset」= **既有 FL-11**，本批未改报表/图表，隔离 `--repeat-each=5` **10/10 通过**）、**目录套件 20/20 passed**（318.0s / 5m18.0s）；主套件 exit=1、目录套件 exit=0、总 exit=1。**按纪律同 SHA 只跑一次常规 L3、失败不重跑全量，L3 未全绿、不宣称通过**；合并/推送需用户明确批准。 |
+| L3（代码 `3ffa048c`） | **单测 901/901**、**E2E 主套件 425/426 + 目录套件 20/20**（即「L3 901/425+20」）：完整单测 **901/901 pass**（2455330.9 ms / 40m55.3s，fail 0，exit 0）；完整 E2E **主套件 425/426 passed**（3094.3s / 51m34.3s；唯一失败 `reports-charts.spec.ts:56:3` turnover「shortening the default date preset」= **既有 FL-11**，本批未改报表/图表，隔离 `--repeat-each=5` **10/10 通过**）、**目录套件 20/20 passed**（318.0s / 5m18.0s）；主套件 exit=1、目录套件 exit=0、总 exit=1。**按纪律同 SHA 只跑一次常规 L3、失败不重跑全量；L3 未全绿、不宣称通过，用户批准以 FL-11 例外合并（例外 ≠ FL-11 关闭）**。 |
 | 构建/L0 | `npm run build` exit 0；`npm run check:preflight` exit 0（类型、文案新增 0、token 新增 0、裸 DOM title 0）。 |
 | 生成物 | `npm run openapi` exit 0；仅在 t2 更新更正端点摘要（`docs/api/{openapi.json,ENDPOINTS.md}`），t4 复核无漂移。无新端点/契约字段变更（`packages/contracts` 未改）。 |
 | 复审 | t4 **verdict=pass**：独立跑新增 API 单测 9/9、定向回归 55/55、独立探针 2/2、新 E2E 3/3，并复验 `check:preflight`/`build`/`openapi`/`git diff --check`；仅 2 条非阻断观察（见 §3.6）。 |
-| 合并状态 | **未合并 master**；代码 HEAD `3ffa048c`（t5 仅 docs/.dsh）。**L3 主套件非全绿（FL-11），合并/推送需用户明确批准并决定是否接受该既有 flake 例外**。 |
-| 下一批 | P2-6 商品/批次导入 **048**；分层周转/分层列归 P3-2/P5-1；**FL-13/FL-14 保持 OPEN**。 |
+| 合并状态 | **已按用户批准以 FL-11 例外以 `--no-ff` 合并 master：merge `7bba0e1b`（parents `29e1346c` + `34821131`），origin/master 同步 `7bba0e1b`**；合并后收尾 `codex/p3-3b2c-closeout` 仅 docs/.dsh，不再合并。 |
+| 下一批 | P2-6 商品/批次导入 **048**；分层周转/分层列归 P3-2/P5-1；**FL-11/FL-13/FL-14 保持 OPEN**（FL-11 已接受例外，但未关闭）；FL-15/16 已关闭。 |
 
 ## 2. 范围与交付物
 
@@ -27,7 +28,7 @@
 | API 更正 | `corrections/attribution.ts` 支持入库件重行按**原确认桶键绝对件数**（未列出=0；禁止换桶/加桶/重复键；`packages`/`weightGrams` 必须等于逐桶合计；换具体件重/换桶 422 `CORRECTION_BUCKET_INVALID` 文案要求撤销重录）；新增 `inbound-bucket-state.ts` 按 `source_line_id` 还原原确认/有效桶键；`create.ts` 写 `document_correction_lines` 行级证据 + `stock_buckets`/桶流水（`correction_id`、`source_line_id`、`inbound_receipt_id=NULL`、聚合列 0，不写 046）；`evidence/read/summary` 按层拆分，入库逐桶证据由桶流水派生（出库仍 046）；新增 `inventory/bucket-posting.ts` 的 `postInboundBucketDeltas` 共用写入口（`FOR UPDATE`、负库存/缺桶/溢出 409、空桶保留）。 |
 | Web | 复用现有更正抽屉/撤销抽屉/详情摘要，不新增路由/侧栏/权限点：件重行按原桶键展示具体件重/原单件数/当前有效件数/更正后件数并按绝对件数提交与二次确认；撤销预览按层展示桶行当前/反向/补偿后件数与折吨，混合单两层同列；详情更正记录/有效数量面板显示件重桶有效件数与逐桶差额。仍仅 admin 可撤销/更正，operator 不渲染入口、API 403 兜底。 |
 | 测试/资产 | `apps/api/tests/inbound-bucket-lifecycle.test.ts`（9 例）；`tests/e2e/inbound-bucket-lifecycle-ui.spec.ts`（3 例，1440/1280 截图 `.local/evidence/` 不进 Git）；`impact-map` 已登记 inbound/corrections/document-lifecycle/inventory → 新 spec。 |
-| 文档 | 本记录、`P3_3B2C_SPEC`、`DECISION_LOG` P3B2C-1…7、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P3_3B_SPEC` 状态/§8/§10、`docs/README`、`.dsh`（t3 已更新 inbound/inventory）。 |
+| 文档 | 本记录、`P3_3B2C_SPEC`、`DECISION_LOG` P3B2C-1…8、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P3_3B_SPEC` 状态/§8/§10、`docs/README`、`E2E_FLAKE_LEDGER`、`.dsh`（inbound/inventory/overview）。 |
 
 **不做/延期**：出库扣桶/撤销/更正路径改动；盘点和切换；端侧；报表/工作台/库存页读口径；换具体件重/换桶（只能撤销重录）；`stock`→`stock_aggregate`（P3-1）；`StockBalance` 写服务与分层周转/列（P3-2/P5-1）；P2-6；历史单据迁移；新增迁移。
 
@@ -49,7 +50,8 @@
 | t2 | 完成 | `88e93117` | 撤销 proof/execute 按层；更正按原桶键绝对件数；桶写入/证据/读模型；新增 API 单测 9/9、定向回归 55/55；preflight/build/openapi exit 0 |
 | t3 | 完成 | `3ffa048c` | Web 更正/撤销/详情复用；新 E2E 3/3、L1 12/12、相关回归 15/15；1440/1280 截图；impact-map/.dsh 更新 |
 | t4 | **verdict=pass** | — | 独立复跑 API 9/9、定向 55/55、探针 2/2、E2E 3/3；核对聚合零变化/桶键对账/零写入/幂等/审计；无阻断项，2 条非阻断观察 |
-| t5 | 本记录 | L3 `3ffa048c` + 收口 docs | 完整单测 901/901；E2E 主 425/426（FL-11 既有开放）+ 目录 20/20；L3 未全绿；验收/计划/台账/.dsh；**不合并 master** |
+| t5 | 本记录 | L3 `3ffa048c` + 收口 docs `34821131` | 完整单测 901/901；E2E 主 425/426（FL-11 既有开放）+ 目录 20/20；L3 未全绿；验收/计划/台账/.dsh；当时未合并 master |
+| t6 | 本记录 §7 | merge `7bba0e1b` + 收尾 docs | 合并后收尾（仅 docs/.dsh）：merge/parents/origin、L3 901/425+20、FL-11 例外、预览指纹、FL/P2-6；**不写代码、不合并 master** |
 
 ## 5. L3 验证
 
@@ -70,10 +72,22 @@
 
 - 主套件与目录套件由 `scripts/e2e-suites.ts` 串行执行、分别记录、分别判定（失败不短路）；本 SHA 一次常规 L3，**失败不重跑刷绿**。
 - 根因分类：主套件唯一失败为 **FL-11（既有 OPEN）**——turnover 用例抓到的仍是页面初始默认区间请求（`fromDay` 期望 `2026-04-01` 实得 `2025-11-01`），与 P3-3b2c 改动（入库撤销/更正、Web 抽屉与 `inbound-bucket-lifecycle-ui`）无交集；本批未改 `reports-charts.spec.ts`、报表/图表代码或 helper。隔离证据：`npx playwright test tests/e2e/reports-charts.spec.ts:56 --repeat-each=5` **10/10 通过**（1.1m，日志 `fl-11-repeat5.log`）；按 §1.1 **一次全量复现/一次隔离未复现均不关闭 FL-11**，保持 OPEN。
-- 未新增其他 FL；FL-13/FL-14 保持 OPEN；FL-15/16 已关闭。**L3 未通过 ≠ FL-11 关闭 ≠ 可合并**：本批未合并，合并需用户明确批准并决定是否接受该既有 flake 例外。
+- 未新增其他 FL；FL-13/FL-14 保持 OPEN；FL-15/16 已关闭。**L3 未通过 ≠ FL-11 关闭**：用户已批准以 **FL-11 例外**合并（2026-12-04，merge `7bba0e1b`），但 FL-11 仍保持 **OPEN**，不得写成「FL-11 已解决/已关闭」；后续如再遇仍按 §1.1 与「三个结论分离」处理。
 
 ## 6. 证据边界与后续
 
 - 本记录证明：代码完成、构建/L0 通过、完整单测全绿、目录 E2E 全绿、预览库只读核对；**L3 主套件非全绿（FL-11）**，因此**不证明 L3 全绿**，也**不证明**生产验收或实体设备验收；**不得写成「件重库存全部可用」**——P3-1/P3-2/P2-6/P5-1 仍未完成（库存聚合重构、双层写服务/分层报表、导入、分层周转等）。
-- 未合并 master；**L3 未全绿，合并/推送需用户明确批准并决定 FL-11 例外**。合并后收尾只允许 docs/.dsh，不得再改产品代码或再次合并。
+- **已按用户批准以 FL-11 例外合并 master `7bba0e1b`（origin 同步）**；合并后收尾只允许 docs/.dsh，不得再改产品代码或再次合并。
 - 后续：P2-6 **048**；分层周转/分层列 P3-2/P5-1；t4 两条非阻断观察（桶撤销行级归属、日期更正桶行断言）可在后续批次补断言/登记。
+
+## 7. 合并后收尾（t6，2026-12-04）
+
+| 项 | 记录 |
+|---|---|
+| 合并 | **`7bba0e1b`（`merge: P3-3b2c inbound bucket reversal and correction`）**；parents **`29e1346c`（master）+ `34821131`（功能分支 t5 收口 docs）**；`--no-ff`；`origin/master` 已同步 `7bba0e1b`。 |
+| 合并前状态 | 功能分支 `codex/p3-3b2c-inbound-bucket-reversal` 工作区干净；L3 代码 `3ffa048c`；完整单测 **901/901**；E2E **主 425/426（FL-11 例外）+ 目录 20/20**；总 exit 1。 |
+| 合并后状态 | master `7bba0e1b`；收尾分支 `codex/p3-3b2c-closeout` 仅 docs/.dsh；**未再改产品代码、未再次合并**。 |
+| FL-11 例外 | 用户批准以既有 FL-11（`reports-charts.spec.ts:56:3` turnover 环境/测试时序，隔离 repeat5 10/10 未复现）为**合并例外**；**FL-11 保持 OPEN**，不等于修复/关闭；FL-13/FL-14 保持 OPEN，FL-15/16 已关闭。 |
+| 迁移 | **无迁移**；下一个迁移号仍为 **048（P2-6）**。未修改 044–047。 |
+| 预览库/指纹 | 预览克隆 `maozhi_preview_ee33f6c8441a55c0` 仍 **047 applied**（043–047）；只读核对：`stock` **126 live 行 / 127 行**、**4637 包**、**1393.1562 吨**，`stock_journal` **846 行**，`stock_buckets` **0 行/0 件**，`stock_bucket_switch_runs` **0 行**、`stock.bucket_switch` 操作 **0 行**；合并/收尾未写预览库或样本库。 |
+| 后续 | **P3-3b 最后一段已完成**（出库扣桶、桶级盘点/调整、报表/工作台并入、全部层视图、切换工具、入库件重撤销/更正）；P2-6 **048**；分层周转/分层列与 `StockBalance` 写服务归 P3-2/P5-1；FL-11/13/14 保持 OPEN。 |

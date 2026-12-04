@@ -147,7 +147,7 @@
 - 守卫：`stock/bucket-switch/guard.ts` 的 `assertNoShadowSwitch` 挂在 `postInboundLines`/`prepareInventory`/聚合盘点回写/盘盈发现行；影子期该 cell 的 aggregate 变动 409 `BUCKET_SWITCH_IN_PROGRESS`，桶层写入与日期更正不拦；聚合层盘点建单在影子期 409。
 - Web（t3）：系统维护页新增「库存切换」页签（不新增路由/侧栏，整页仍 admin-only）。`features/stock/bucket-switch/`：可切 cell 表（商品/型号、聚合包/吨、候选来源、运行状态、盘点暂停、发起切换）、运行表（状态/expected/影子合计/详情/对账/提升/中止/接管）、发起抽屉（来源选择、实盘候选逐桶编辑、预检对账、原因与确认）、提升/中止二次确认、只读对账弹窗、运行详情（影子行与审计事件）、接管抽屉（只提供逐桶实盘；影子期需显式放弃）。409 写失败按动作显示中文提示；旧库 409 显示「未启用切换工具」。E2E `tests/e2e/bucket-switch.spec.ts` 覆盖列表/空错态/预检/建影子/提升/中止/接管/1440·1280/仓管员不可见。
 - 展示口径：商品「型号」取 `master_products.model`（本地商品字段，`source_model` 仅是旧 ERP 快照列）；盘点状态列显示「盘点暂停/未暂停」状态值，不把动作词当状态；预检、详情、对账不展示 `stock_journal.id` 内部水位值（仅服务端校验与审计原始数据可用）。
-- 验证与边界：切换单测 9/9；L3 完整单测 **892/892**、E2E **主 423/423 + 目录 20/20**（exit 0/flaky 0）；验收 `docs/P3_3B2B3_ACCEPTANCE.md`。**已按用户批准合并 master `b0bd793`**。**P3-3b2c 入库件重单撤销/更正已完成（未合并 master）**：撤销按完整原桶键反向回补、更正按原桶键改件数（换桶/改具体件重须撤销重录），纯桶单聚合层零变化；无迁移，预览库仍 047 applied，未写预览/样本库。验收 `docs/P3_3B2C_ACCEPTANCE.md`。
+- 验证与边界：切换单测 9/9；L3 完整单测 **892/892**、E2E **主 423/423 + 目录 20/20**（exit 0/flaky 0）；验收 `docs/P3_3B2B3_ACCEPTANCE.md`。**已按用户批准合并 master `b0bd793`**。**P3-3b2c 入库件重单撤销/更正已完成并已按用户批准以 FL-11 例外合并 master（merge `7bba0e1b`，origin 同步；代码/L3 `3ffa048c`）**：撤销按完整原桶键反向回补、更正按原桶键改件数（换桶/改具体件重须撤销重录），纯桶单聚合层零变化；L3 单测 901/901、E2E 主 425/426（FL-11 例外，保持 OPEN）+ 目录 20/20；无迁移，预览库仍 047 applied，未写预览/样本库。验收 `docs/P3_3B2C_ACCEPTANCE.md`。
 
 ## 4. 数据流与表
 
