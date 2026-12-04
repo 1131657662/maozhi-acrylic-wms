@@ -96,7 +96,9 @@ export async function inboundReversalProof(db: Database, doc: LifecycleDocument,
   }
   const ids = [operationId, ...summary.records.map((record) => record.operationId)];
   const journals = await db.all(
-    'SELECT * FROM stock_journal WHERE operation_id IN (' + ids.map(() => '?').join(',') + ') ORDER BY id',
+    'SELECT * FROM stock_journal WHERE operation_id IN (' +
+      ids.map(() => '?').join(',') +
+      ") AND inventory_layer='aggregate' ORDER BY id",
     ids,
   );
   for (const product of new Set(journals.map((row) => row.product_code))) {

@@ -11,6 +11,7 @@ import { readCorrections } from './read.ts';
 import { shipmentBasis } from './shipment-basis.ts';
 import { effectiveLine, effectiveShipment } from './effective.ts';
 import { shipmentBucketStates, type ShipmentBucketState } from './bucket-state.ts';
+import { inboundBucketStates, type InboundBucketState } from './inbound-bucket-state.ts';
 
 export interface OriginalLine {
   id: string;
@@ -63,28 +64,39 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
   // P3-3b2a：件重行的桶明细（原发与当前有效）供更正抽屉/证据展示；聚合行保持空数组。
   const bucketStates: Map<string, ShipmentBucketState> =
     input.kind === 'outbound' ? await shipmentBucketStates(db, input.id, records) : new Map();
-  const lineBucketState = (lineId: string) => {
-    const states = [...bucketStates.values()].filter(
-      (state) => state.lineId === lineId && state.measureMode === 'piece_weight',
-    );
+  // P3-3b2c：入库件重行按原确认桶键返回原单/有效件数；桶明细同样来自桶流水。
+  const inboundStates: Map<string, InboundBucketState> =
+    input.kind === 'inbound' ? await inboundBucketStates(db, input.id, records) : new Map();
+  const mergedBuckets = (
+    originals: Array<{ batchId: string | null; grade: string | null; pieceWeightGrams: number; pieces: number }>,
+    effectives: Array<{ batchId: string | null; grade: string | null; pieceWeightGrams: number; pieces: number }>,
+  ) => {
     const merged = new Map<
       string,
       { batchId: string | null; grade: string | null; pieceWeightGrams: number; original: number; effective: number }
     >();
-    for (const state of states)
-      for (const bucket of [...state.original, ...state.effective]) {
-        const key = `${bucket.batchId ?? ''}\u0000${bucket.grade ?? ''}\u0000${bucket.pieceWeightGrams}`;
-        const item = merged.get(key) ?? {
+    const entry = (bucket: { batchId: string | null; grade: string | null; pieceWeightGrams: number }) => {
+      const key = `${bucket.batchId ?? ''}\u0000${bucket.grade ?? ''}\u0000${bucket.pieceWeightGrams}`;
+      return (
+        merged.get(key) ?? {
           batchId: bucket.batchId,
           grade: bucket.grade,
           pieceWeightGrams: bucket.pieceWeightGrams,
           original: 0,
           effective: 0,
-        };
-        if (state.original.includes(bucket)) item.original += bucket.pieces;
-        else item.effective += bucket.pieces;
-        merged.set(key, item);
-      }
+        }
+      );
+    };
+    for (const bucket of originals) {
+      const item = entry(bucket);
+      item.original += bucket.pieces;
+      merged.set(`${item.batchId ?? ''}\u0000${item.grade ?? ''}\u0000${item.pieceWeightGrams}`, item);
+    }
+    for (const bucket of effectives) {
+      const item = entry(bucket);
+      item.effective += bucket.pieces;
+      merged.set(`${item.batchId ?? ''}\u0000${item.grade ?? ''}\u0000${item.pieceWeightGrams}`, item);
+    }
     return [...merged.values()].map((item) => ({
       batchId: item.batchId,
       grade: item.grade,
@@ -92,6 +104,19 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
       original: { packages: item.original, weightGrams: item.original * item.pieceWeightGrams },
       effective: { packages: item.effective, weightGrams: item.effective * item.pieceWeightGrams },
     }));
+  };
+  const lineBucketState = (lineId: string) => {
+    if (input.kind === 'inbound') {
+      const state = inboundStates.get(lineId);
+      return state ? mergedBuckets(state.original, state.effective) : [];
+    }
+    const states = [...bucketStates.values()].filter(
+      (state) => state.lineId === lineId && state.measureMode === 'piece_weight',
+    );
+    return mergedBuckets(
+      states.flatMap((state) => state.original),
+      states.flatMap((state) => state.effective),
+    );
   };
   const lines = input.lines.map((l) => ({
     ...effectiveLine(l, records, context),

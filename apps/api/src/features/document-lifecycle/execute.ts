@@ -7,12 +7,13 @@ import {
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
-import { AppError, ensure } from '../../shared/errors.ts';
+import { ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { resolveReverseEffectiveDate, type EffectiveDateResolution } from '../inventory/effective-date.ts';
 import { postInventory, postInboundLines } from '../inventory/posting.ts';
 import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
+import { postInboundBucketDeltas } from '../inventory/bucket-posting.ts';
 import { documentTables, lockDocument, type DocumentTarget } from './document.ts';
 import { lifecyclePreview } from './preview.ts';
 
@@ -48,23 +49,51 @@ async function compensate(
   // F6：净额为零（如件重桶全部更正为 0）时没有补偿行，仍写撤销操作/关闭证据，但不触碰库存。
   if (!before.lines.length) return operation.id;
   if (command.kind === 'inbound') {
-    const rows = await db.all('SELECT id,source_line_id FROM stock_journal WHERE operation_id=?', [
-      before.originalOperationId,
-    ]);
+    const rows = await db.all(
+      "SELECT id,source_line_id FROM stock_journal WHERE operation_id=? AND inventory_layer='aggregate'",
+      [before.originalOperationId],
+    );
     const refs = new Map(rows.map((row) => [Number(row.id), String(row.source_line_id)]));
-    await postInboundLines(db, {
-      operation,
-      warehouse: before.lines[0]!.warehouseCode,
-      effective: attribution,
-      changes: before.lines.map((line) => ({
-        ownerCode,
-        sourceLineId: refs.get(line.journalId)!,
-        productCode: line.productCode,
-        packagesDelta: line.packagesDelta,
-        weightDeltaGrams: line.weightDeltaGrams,
-        expected: { packages: line.packagesBefore, weightGrams: line.weightBeforeGrams },
-      })),
-    });
+    const aggregateLines = before.lines.filter((line) => line.layer !== 'bucket');
+    const bucketLines = before.lines.filter((line) => line.layer === 'bucket');
+    if (aggregateLines.length)
+      await postInboundLines(db, {
+        operation,
+        warehouse: before.lines[0]!.warehouseCode,
+        effective: attribution,
+        changes: aggregateLines.map((line) => ({
+          ownerCode,
+          sourceLineId: refs.get(line.journalId)!,
+          productCode: line.productCode,
+          packagesDelta: line.packagesDelta,
+          weightDeltaGrams: line.weightDeltaGrams,
+          expected: { packages: line.packagesBefore, weightGrams: line.weightBeforeGrams },
+        })),
+      });
+    if (bucketLines.length) {
+      const bucketRows = await db.all(
+        `SELECT id,source_line_id FROM stock_journal WHERE id IN (${bucketLines.map(() => '?').join(',')})`,
+        bucketLines.map((line) => line.journalId),
+      );
+      const bucketRefs = new Map(bucketRows.map((row) => [Number(row.id), String(row.source_line_id)]));
+      await postInboundBucketDeltas(db, {
+        operation,
+        warehouse: before.lines[0]!.warehouseCode,
+        inboundReceiptId: command.id,
+        correctionId: null,
+        changes: bucketLines.map((line) => ({
+          ownerCode,
+          sourceLineId: bucketRefs.get(line.journalId) ?? null,
+          productCode: line.productCode,
+          productId: line.productId!,
+          batchId: line.batchId,
+          grade: line.grade,
+          pieceWeightGrams: line.pieceWeightGrams!,
+          piecesDelta: line.piecesDelta!,
+        })),
+        effective: attribution,
+      });
+    }
     return operation.id;
   }
   const aggregateLines = before.lines.filter((line) => line.layer !== 'bucket');
@@ -160,15 +189,6 @@ export async function executeLifecycle(db: Database, command: CloseCommand): Pro
       'STALE_LIFECYCLE',
       '单据或库存已变化；原因已保留，请刷新预览并重新核对',
     );
-    // P3-3b1：件重桶入库的撤销/更正归 P3-3b2；在桶层反向实现前明确拒绝，避免只冲聚合层留下桶库存。
-    if (
-      command.kind === 'inbound' &&
-      command.action === 'reverse' &&
-      (await tx.get("SELECT 1 AS hit FROM stock_journal WHERE operation_id=? AND inventory_layer='bucket' LIMIT 1", [
-        before.originalOperationId,
-      ]))
-    )
-      throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重入库的撤销/更正归 P3-3b2，当前版本不允许', 409);
     const effective =
       command.action === 'reverse'
         ? await resolveReverseEffectiveDate(tx, command.kind, command.id, command.input.effectiveBusinessDate)

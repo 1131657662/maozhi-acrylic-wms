@@ -48,8 +48,7 @@ export async function postInboundBuckets(
   let totalPieces = 0;
   let totalWeightGrams = 0;
   for (const line of input.lines) {
-    if (!line.productId)
-      throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '该行商品不能唯一定位，无法建立件重桶', 422);
+    if (!line.productId) throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '该行商品不能唯一定位，无法建立件重桶', 422);
     await requireInventoryProduct(db, line.productCode);
     for (const [pieceWeightGrams, pieces] of groupWeights(line.pieceWeightsGrams)) {
       const before = Number(
@@ -102,4 +101,110 @@ export async function postInboundBuckets(
     }
   }
   return { pieces: totalPieces, weightGrams: totalWeightGrams };
+}
+
+/** P3-3b2c：按完整桶键的件数差额（撤销回补 / 更正差额），只改实桶与桶层流水。 */
+export interface InboundBucketChange {
+  ownerCode: string;
+  /** 原入库行 id（撤销/更正的 source_line_id 归属）。 */
+  sourceLineId: string | null;
+  /** 商品当前 code（历史别名，NOT NULL）。 */
+  productCode: string;
+  productId: string;
+  batchId: string | null;
+  grade: string | null;
+  pieceWeightGrams: number;
+  piecesDelta: number;
+}
+
+export interface InboundBucketDeltaInput {
+  operation: InventoryOperation;
+  warehouse: string;
+  /** 撤销/更正写本单或为空：确认行 inbound_receipt_id=本单，更正行与聚合更正一致为 NULL。 */
+  inboundReceiptId: string | null;
+  correctionId: string | null;
+  changes: InboundBucketChange[];
+  effective?: EffectiveDate;
+}
+
+function bucketKeyInput(warehouse: string, change: InboundBucketChange) {
+  return [
+    warehouse,
+    change.ownerCode,
+    change.productId,
+    change.batchId,
+    change.grade,
+    change.pieceWeightGrams,
+  ] as const;
+}
+
+/**
+ * P3-3b2c：入库件重桶的差额写入口（撤销按有效净额回补、更正按原桶键差额）。
+ * - 只更新 `stock_buckets.pieces`（实桶）与 `stock_journal` bucket 行，不写 `stock` 聚合层；
+ * - 必须回原桶键：完整桶键（NULL 安全）定位；空桶保留行、不删除；
+ * - 任一步失败由调用方事务整体回滚（本函数不吞错、不自行提交）。
+ */
+export async function postInboundBucketDeltas(db: Database, input: InboundBucketDeltaInput): Promise<void> {
+  if (!input.changes.length) return;
+  await assertWarehouseOpen(db, input.warehouse);
+  await activeMaster(db, 'warehouses', input.warehouse);
+  const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
+  await assertPeriodsOpen(db, [effective.date]);
+  const checkedProducts = new Set<string>();
+  const ordered = [...input.changes].sort((a, b) =>
+    `${a.ownerCode}\u0000${a.productId}\u0000${a.batchId ?? ''}\u0000${a.grade ?? ''}\u0000${String(a.pieceWeightGrams).padStart(10, '0')}`.localeCompare(
+      `${b.ownerCode}\u0000${b.productId}\u0000${b.batchId ?? ''}\u0000${b.grade ?? ''}\u0000${String(b.pieceWeightGrams).padStart(10, '0')}`,
+    ),
+  );
+  for (const change of ordered) {
+    if (change.piecesDelta === 0) throw new AppError('BUCKET_QUANTITY_MISMATCH', '桶件数变化不能为 0', 422);
+    if (!Number.isInteger(change.piecesDelta)) throw new AppError('BUCKET_KEY_INVALID', '桶件数必须是整数', 422);
+    if (!checkedProducts.has(change.productCode)) {
+      await requireInventoryProduct(db, change.productCode);
+      checkedProducts.add(change.productCode);
+    }
+    const row = await db.get(
+      `SELECT pieces FROM stock_buckets
+      WHERE warehouse_code=? AND owner_code=? AND product_id=? AND batch_id <=> ? AND grade <=> ?
+        AND piece_weight_grams=? AND is_shadow=0 FOR UPDATE`,
+      [...bucketKeyInput(input.warehouse, change)],
+    );
+    if (!row) throw new AppError('BUCKET_ROW_MISSING', '所选件重桶不存在或已被切换，请刷新可用量后重试', 409);
+    const before = Number(row.pieces);
+    const after = before + change.piecesDelta;
+    if (after < 0) throw new AppError('INSUFFICIENT_BUCKET_STOCK', '所选件重桶库存不足，请刷新可用量后重试', 409);
+    if (after > MAX_PIECES) throw new AppError('STOCK_OVERFLOW', '件重桶件数超过数据库精度上限，操作未执行', 409);
+    await db.run(
+      `UPDATE stock_buckets SET pieces=?,updated_at=UTC_TIMESTAMP(3)
+      WHERE warehouse_code=? AND owner_code=? AND product_id=? AND batch_id <=> ? AND grade <=> ?
+        AND piece_weight_grams=? AND is_shadow=0`,
+      [after, ...bucketKeyInput(input.warehouse, change)],
+    );
+    await db.run(
+      `INSERT INTO stock_journal
+        (operation_id,warehouse_code,owner_code,product_code,product_id,batch_id,grade,
+         inventory_layer,pieces_delta,piece_weight_grams,pieces_before,pieces_after,
+         packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,
+         inbound_receipt_id,correction_id,source_line_id,effective_date,effective_date_source,created_at)
+      VALUES(?,?,?,?,?,?,?,'bucket',?,?,?,?,0,0,0,0,0,0,?,?,?,?,?,UTC_TIMESTAMP(3))`,
+      [
+        input.operation.id,
+        input.warehouse,
+        change.ownerCode,
+        change.productCode,
+        change.productId,
+        change.batchId,
+        change.grade,
+        change.piecesDelta,
+        change.pieceWeightGrams,
+        before,
+        after,
+        input.inboundReceiptId,
+        input.correctionId,
+        change.sourceLineId,
+        effective.date,
+        effective.source,
+      ],
+    );
+  }
 }

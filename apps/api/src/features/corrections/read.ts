@@ -4,6 +4,7 @@ import { decimalToGrams } from '../../db/weight.ts';
 import { isoDate } from '../../db/dates.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { correctionBucketLinesReady } from '../../db/schema-support.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 function line(row: Row, shipment?: Row) {
   return {
@@ -40,8 +41,10 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
   if (!headers.length) return [];
   const ids = headers.map((h) => String(h.id));
   const rows = await db.all(
-    `SELECT cl.*,l.measure_mode FROM document_correction_lines cl
-    LEFT JOIN outbound_lines l ON l.id=cl.outbound_line_id
+    `SELECT cl.*,il.measure_mode AS inbound_measure_mode,ol.measure_mode AS outbound_measure_mode
+    FROM document_correction_lines cl
+    LEFT JOIN inbound_lines il ON il.id=cl.inbound_line_id
+    LEFT JOIN outbound_lines ol ON ol.id=cl.outbound_line_id
     WHERE correction_id IN (${ids.map(() => '?').join(',')}) ORDER BY product_code,inbound_line_id,outbound_line_id`,
     ids,
   );
@@ -51,6 +54,18 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
         `SELECT b.* FROM document_correction_bucket_lines b
         WHERE b.correction_id IN (${ids.map(() => '?').join(',')})
         ORDER BY b.outbound_line_id,b.piece_weight_grams`,
+        ids,
+      )
+    : [];
+  // P3-3b2c：入库件重行的逐桶证据由同事务桶流水承载（correction_id + source_line_id），不依赖 046。
+  const inboundBucketRows = (await stockJournalLayersReady(db))
+    ? await db.all(
+        `SELECT correction_id,source_line_id,batch_id,grade,piece_weight_grams,
+          pieces_before,pieces_after,pieces_delta
+        FROM stock_journal
+        WHERE correction_id IN (${ids.map(() => '?').join(',')})
+          AND inventory_layer='bucket' AND source_del_flag=0
+        ORDER BY piece_weight_grams`,
         ids,
       )
     : [];
@@ -87,14 +102,23 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
           .filter((r) => r.correction_id === h.id)
           .map((row) => ({
             ...line(row, byShipment.get(String(row.shipment_line_id))),
-            measureMode: row.measure_mode === 'piece_weight' ? ('piece_weight' as const) : ('package_tonne' as const),
+            measureMode:
+              (row.inbound_measure_mode ?? row.outbound_measure_mode) === 'piece_weight'
+                ? ('piece_weight' as const)
+                : ('package_tonne' as const),
             buckets:
-              row.measure_mode === 'piece_weight'
-                ? bucketQuantities(
-                    bucketRows.filter(
-                      (bucket) => bucket.correction_id === h.id && bucket.outbound_line_id === row.outbound_line_id,
-                    ),
-                  )
+              (row.inbound_measure_mode ?? row.outbound_measure_mode) === 'piece_weight'
+                ? row.inbound_line_id != null
+                  ? bucketQuantities(
+                      inboundBucketRows.filter(
+                        (bucket) => bucket.correction_id === h.id && bucket.source_line_id === row.inbound_line_id,
+                      ),
+                    )
+                  : bucketQuantities(
+                      bucketRows.filter(
+                        (bucket) => bucket.correction_id === h.id && bucket.outbound_line_id === row.outbound_line_id,
+                      ),
+                    )
                 : [],
           })),
       ].sort((a, b) => a.originalLineId.localeCompare(b.originalLineId)),
