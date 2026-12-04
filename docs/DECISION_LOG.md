@@ -1605,3 +1605,24 @@ F15 经复核已在对象页改版满足（入库详情标题左侧 16px 线性�
 R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E，主/目录分别记录）；②主套件 425/426，唯一失败为既有 FL-11（环境/测试时序，与本批无交集）；隔离 `--repeat-each=5` 10/10 未复现，但按 §1.1 **不关闭 FL-11**；③失败轮证据已冻结到 `.local/evidence/p3-3b2c-l3-r1/`，未用重试、未同 SHA 重跑全量、未把失败轮追记为通过；④**L3 未全绿 ≠ 可合并**：本批未合并，合并/推送需用户明确批准并决定 FL-11 例外；⑤目录套件 20/20 独立通过，不抵消主套件失败；⑥t5 仅 docs/.dsh，不改产品代码。
 
 收尾规则（t6）：①用户已批准以 FL-11 例外合并，merge `7bba0e1b`（parents `29e1346c` + `34821131`），origin/master 同步；②**FL-11 例外 ≠ FL-11 关闭**，FL-11/13/14 保持 OPEN，FL-15/16 已关闭；③代码/L3 仍 `3ffa048c`，L3 数字（901/425+20）不变，不得改写成「L3 全绿」；④无迁移、P2-6 仍 048；预览/指纹不变；⑤合并后收尾仅 docs/.dsh，不再改代码、不再合并；⑥后续若再遇 FL-11，仍按「三个结论分离」由队长/用户判定。
+
+## P3-1 聚合库存表改名 `stock_aggregate` 与 `product_id` 键（生效，t1 规格口径，2026-12-05；**050 归本批**）
+
+2026-12-05 P3-1 开工（分支 `codex/p3-1-stock-aggregate`，起点 `master@16c9654d`）：按 `MULTI_OWNER_SPEC` §5.3/§14.1/§14.4/§15.3 落实聚合层改名与 `product_id` 键，先把 F2 硬门禁修掉，再出 050 迁移与读模型兼容设计。**本条只登记 t1 规格口径；不写 DDL/业务代码、不应用任何库、不合并 master**，实现细节以 [P3_1_SPEC.md](P3_1_SPEC.md) 为准。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P31-1 | **迁移判断与编号**：P3-1 需要 **050**（`stock` → `stock_aggregate` + `product_id` 回填 + 换键）；049 之后首号，不复用不跳号；t1 只交文档，050 由 t2 实现并在克隆库演练。**未创建/未注册 050 文件前不得写「已迁移」**。 | `P3_1_SPEC.md` §3.1；`IMPLEMENTATION_PLAN` P3-1 |
+| P31-2 | **F2 先行（硬门禁）**：`scripts/sql/verify-inventory-posting.sql` 的三个窗口/`GROUP BY`/`JOIN` 全部补 `owner_code`，**语句数保持 3**（`inventory-posting.spec.ts` 断言不变）；新增多货主单测证明两货主各自 `balanced=1`、`chain_breaks=0`。F2 未通过不得开始 050。 | `P3_1_SPEC.md` §2；`AUDIT_FINDINGS` AF-P1-5-2 |
+| P31-3 | **改名与双唯一键**：`stock` → `stock_aggregate`；主键 `(warehouse_code,owner_code,product_id,source_del_flag)`；`product_code` 保留为历史别名列；新增等价唯一键 `stock_aggregate_code_uq(warehouse_code,owner_code,product_code,source_del_flag)` 保证别名一致与 down 安全。索引的保留/删除以克隆库 `SHOW INDEX` 实际清单为准，不凭猜。 | `P3_1_SPEC.md` §1.1/§3.2 |
+| P31-4 | **回填规则**：`product_id = master_products.id WHERE code = stock.product_code`（`code` 为 PK、全局唯一；商品 `code` 不可编辑，`code ↔ id` 稳定 1:1）；不改数量/软删/来源/粗位置；无法解析 = 0、行货主与商品货主一致 = 0 才继续；不猜、不清行，preflight 列最多 20 条拒绝。**生产/样本库回填**只在克隆演练，应用按 §14.11 备份+指纹+用户确认另立。 | `P3_1_SPEC.md` §3.4/§3.5 |
+| P31-5 | **读模型兼容 = MERGE 兼容视图 `stock`**：现有 32 文件 53 处 `stock` SQL 引用（读为主）与 13 个验收 SQL 不改，靠 `CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW stock`（显式列清单）承接；`TEMPTABLE` 不可用（会物化整表）；参照 006 `scan_catalog` 先例，`baseline-tables.ts` 已支持视图指纹。 | `P3_1_SPEC.md` §4.1/§4.2 |
+| P31-6 | **视图生命周期与写边界**：视图不是第二事实来源，不建触发器、不复制数据；**新代码禁止 `FROM stock` 读或写视图**，写入统一 `stock_aggregate` 且同写 `product_code`/`product_id`；`product_id NOT NULL` 让漏改写入显式失败。视图由 **P3-2** 在 `StockBalance` 接管读后删除（取当时下一迁移号或并入 P3-2 迁移），P5 前必须移除。 | `P3_1_SPEC.md` §4.2/§4.4 |
+| P31-7 | **写路径（8 条写语句 + 锁定读）**：`inventory/posting`、`stocktake/posting`、`discovery-posting`、`cycle-count/post`、`bucket-switch/{promote,shared,cells,runs}`、`rough-location/service`、`stocktake/{owner-guard,discovery-validation}` 改 `stock_aggregate` 并补 `product_id`；数量/负库存/幂等/审计/归属日/关账/盘点锁仓/切换守卫**逻辑不变**。纯读（含 `stocktake/{create,preview}`、`cycle-count/{create,preview}`）继续走视图。 | `P3_1_SPEC.md` §4.3/§4.4 |
+| P31-8 | **down 与守卫**：`guardAggregateKeyDown` 校验 `product_id` 可解析、旧键无重复、视图定义未被改写，然后 `DROP VIEW` → 删 FK/索引/列/主键 → 改名回 `stock`；只回结构、不丢数据；已接受差异 = 索引/FK 物理名与视图消失。新 FK 先显式建 `stock_aggregate_owner_product(owner_code,product_id)` 支撑索引，保证 down 能确定删除。 | `P3_1_SPEC.md` §3.6 |
+| P31-9 | **种子/夹具/测试**：`seed-test`/`seed-history` 按 `SHOW COLUMNS … product_id` 版本分支；API 测试 21 条 `INSERT INTO stock` 中跑旧 `through` 的（`master-migration` 011、`owner-p1-3` 032、`switchFixture` 047、`exportFixture` 037 等）改用 `stock-fixture.ts` 列探测 helper；7 处 E2E 夹具（最新 schema）直接补 `product_id`；从全量 schema 回退的 down 链序列各加一次 050 回退（仅用 `through<050` 建库的文件不涉及）；`owner-base.test.ts` 主键断言改 `stock_aggregate`；`p3-0e-migration` 的 `SHOW COLUMNS FROM stock` 走视图不改。 | `P3_1_SPEC.md` §5 |
+| P31-10 | **范围与不做**：不改桶层 044–049、不改 `stock_journal`（045 已有 `product_id`，聚合历史行 NULL 不回填）、不改报表/工作台/库存页口径、不做 `StockBalance`（P3-2）/Web/端侧/P5-1、不迁历史单据、不写样本库/生产、不合并 master。发现必须扩大时停下报告。 | `P3_1_SPEC.md` §1/§3.7 |
+| P31-11 | **历史验证与验收**：迁移前备份+`SHOW CREATE`/`SHOW INDEX` 快照+逐行包/吨/流水/桶指纹；up 后断言 `product_id` 空值/无法解析/货主不一致/旧键重复全 0、视图=基表、库存零变化、journal/bucket 不变；down/再 up 结构与指纹一致；拒绝条件演练；报告区分代码/单测/构建/克隆演练/预览/生产。 | `P3_1_SPEC.md` §6 |
+| P31-12 | **t1 交付边界**：本笔只交付 `P3_1_SPEC.md` + 本台账 + `IMPLEMENTATION_PLAN` + `docs/README`；**不创建 050 文件、不注册迁移、不改产品代码/测试/夹具/Web、不写 `.dsh`**。t2 实现、t3 独立验证、t4 评审、t5 收口 L3/验收；合并/推送需用户明确批准，未合并前不得写「已合并」，也不得写成「双层库存可用」。 | `docs/P3_1_SPEC.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/README.md` |
+
+规则：①本条只登记 P3-1 规格与迁移设计，业务口径以 `MULTI_OWNER_SPEC` §5.3/§14 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效，本批只改聚合表名与键，不把批次/等级带进聚合键；③F2 是硬门禁，未修不得开 050；④视图是过渡读兼容层，不是第二事实来源，P3-2 必须移除并登记；⑤不改 044–049/`stock_journal`/报表口径，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t4/t5 只增不删地补验证数字与合并信息。
