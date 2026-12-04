@@ -16,7 +16,7 @@ export const exceptionPageCopy = {
   reset: '重置',
   query: '查询',
   total: (count: number) => `共 ${count} 条`,
-  summary: (packages: number) => `当前筛选合计包数：${packages}`,
+  summary: (packages: number) => `当前筛选合计包数（不含已作废）：${packages}`,
   registeredAt: '登记时间',
   createdBy: '登记人',
   statusActive: '已登记',

@@ -88,7 +88,10 @@ function targetId(
   const summary = bucket
     ? `#b=${batchNo ?? '-'};g=${bucket.grade ?? '-'};w=${bucket.pieceWeightGrams}g`
     : '';
-  return `${payload.warehouseCode}/${payload.ownerCode}/${payload.productCode}${summary}`.slice(0, 100);
+  const base = `${payload.warehouseCode}/${payload.ownerCode}/${payload.productCode}`;
+  if (base.length + summary.length <= 100) return `${base}${summary}`;
+  // 超长编码时优先保留完整桶键摘要，只压缩前面的仓/货主/商品基串（现网编码短，正常不会触发）。
+  return `${base.slice(0, Math.max(0, 100 - summary.length))}${summary}`;
 }
 
 export async function updateRoughLocation(db: Database, input: unknown, actor: Actor) {

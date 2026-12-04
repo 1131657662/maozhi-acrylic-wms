@@ -108,6 +108,20 @@ export function parsedAuditObject(value: unknown) {
 function display(field: string, value: unknown, kind: string): string {
   if (field === 'scanClosedAt') return value == null ? '可扫码' : '已结束扫码';
   if (value == null) return '未记录';
+  if (field === 'updatedAt' && typeof value === 'string') {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime()))
+      return new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(date);
+  }
   if (field === 'role')
     return Object.hasOwn(accountRoleLabels, String(value))
       ? accountRoleLabels[value as keyof typeof accountRoleLabels]

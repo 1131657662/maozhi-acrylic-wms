@@ -77,7 +77,7 @@ test('异常包台账：登记校验、筛选合计、作废留痕且不改变�
   await expect(row.getByTestId('exception-packages')).toHaveText('3');
   await expect(row).toContainText('其他');
   await expect(row).toContainText('已登记');
-  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数：3');
+  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数（不含已作废）：3');
   await screenshotWidths(page, 'p3-0e-exceptions');
 
   await row.getByRole('button', { name: '作废', exact: true }).click();
@@ -86,7 +86,7 @@ test('异常包台账：登记校验、筛选合计、作废留痕且不改变�
   await voidDrawer.getByRole('button', { name: '确认作废', exact: true }).click();
   await expect(voidDrawer).toHaveCount(0);
   await expect(row).toContainText('已作废');
-  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数：0');
+  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数（不含已作废）：0');
 
   // 仓管员仍可查看台账，但不渲染作废入口（真正拦截在 API 403）。
   const username = `op-${suffix}`;
@@ -124,5 +124,5 @@ test('异常包台账错误态可重试，空筛选不误报', async ({ page }) 
   failing = false;
   await page.getByRole('button', { name: /重\s*试/ }).click();
   await expect(page.getByText('暂无异常包记录')).toBeVisible();
-  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数：0');
+  await expect(page.getByTestId('exception-summary')).toContainText('当前筛选合计包数（不含已作废）：0');
 });
