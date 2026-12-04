@@ -99,7 +99,7 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 - 创建时若同键已有 `is_shadow=1` 行：
   - 属于**非 shadow run**（`promoted`/`aborted`/`superseded`）且 `pieces=0`：允许复用（`UPDATE switch_run_id`/`pieces`，写审计）；仍有件数的 aborted/superseded run 必须走接管；
   - 属于 `shadow` run：409 `BUCKET_SWITCH_IN_PROGRESS`（必须先显式放弃/接管）；
-  - 属于 `aborted`/`superseded` run：409 `BUCKET_SWITCH_IN_PROGRESS`，提示走接管；
+  - 属于 `aborted`/`superseded` run 且 `pieces>0`：409 `BUCKET_SWITCH_IN_PROGRESS`，提示先接管；`pieces=0` 按上一条原地复用（不得插入重复行）；
   - **一律原地复用，不插入重复行**（不撞 `(业务键,is_shadow)` 主键）。
 
 ### 4.5 水位与并发（必须可校验）
