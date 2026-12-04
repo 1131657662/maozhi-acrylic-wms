@@ -1,0 +1,139 @@
+import { useEffect, useState } from 'react';
+import { Alert, Button, Drawer, Form } from 'antd';
+import { ProForm, ProFormDigit } from '@ant-design/pro-components';
+import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
+import { cycleCountLinesSchema, tonnes, type CycleCountLine } from '@wms/contracts';
+import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
+import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { useFormErrors } from '../../components/use-form-errors';
+import { RequestError } from '../../components/RequestError';
+import { request } from '../../api/client';
+import { useSaveCycleReading } from './keys';
+import { cyclePageCopy as copy } from './copy';
+
+interface Values {
+  packages: number;
+  tonnes: number;
+}
+
+function roundTo100Grams(grams: number): number {
+  return Math.round(grams / 100) * 100;
+}
+
+export function CycleReadingDrawer({
+  id,
+  line,
+  onClose,
+}: {
+  id: string;
+  line: CycleCountLine;
+  onClose: () => void;
+}) {
+  const [current, setCurrent] = useState(line);
+  const [form] = Form.useForm<Values>();
+  const draft = useFormDraft(form, 'cycle-count-reading', `${id}:${line.ownerCode}:${line.productCode}`);
+  const lock = useSubmitLock();
+  const save = useSaveCycleReading();
+  useFormErrors(save.error, form);
+  const [tonnesEdited, setTonnesEdited] = useState(false);
+  const packages = Form.useWatch('packages', form);
+  useEffect(() => {
+    if (tonnesEdited || packages === undefined || packages === null) return;
+    if (current.snapshot.packages === 0) return;
+    const grams = roundTo100Grams((current.snapshot.weightGrams / current.snapshot.packages) * Number(packages));
+    form.setFieldValue('tonnes', Number(gramsToTonnes(grams).toFixed(4)));
+  }, [packages, tonnesEdited, current.snapshot, form]);
+  async function refresh() {
+    try {
+      const data = await request(
+        `/cycle-counts/${id}/lines?keyword=${encodeURIComponent(line.productCode)}&pageSize=50`,
+        cycleCountLinesSchema,
+      );
+      const found = data.items.find(
+        (row) => row.ownerCode === line.ownerCode && row.productCode === line.productCode,
+      );
+      if (found) setCurrent(found);
+    } catch {
+      // 刷新失败时保留输入；错误由下一次保存或用户重试再次提示。
+    }
+  }
+  async function submit(values: Values) {
+    try {
+      await save.mutateAsync({
+        id,
+        input: {
+          ownerCode: line.ownerCode,
+          productCode: line.productCode,
+          actual: { packages: Number(values.packages), weightGrams: tonnesDeltaToGrams(Number(values.tonnes)) },
+          expectedRevision: current.revision,
+        },
+      });
+      draft.saved();
+      onClose();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return (
+    <Drawer
+      open
+      title={copy.reading.title(line.productName)}
+      size={500}
+      onClose={lock.busy || save.isPending ? undefined : () => void draft.leave(onClose)}
+      closable={{ disabled: lock.busy || save.isPending }}
+      mask={{ closable: false }}
+      keyboard={!lock.busy && !save.isPending}
+    >
+      <p>
+        {copy.reading.system}：{current.snapshot.packages} 包 / {tonnes(current.snapshot.weightGrams)} 吨
+      </p>
+      <p>
+        {copy.reading.saved}：
+        {current.actual ? `${current.actual.packages} 包 / ${tonnes(current.actual.weightGrams)} 吨` : '未录入'}
+      </p>
+      <Alert type="info" showIcon title={copy.reading.savedHint} />
+      {save.error && (
+        <RequestError
+          error={save.error}
+          description={copy.reading.staleHint}
+          action={<Button onClick={() => void refresh()}>{copy.reading.refresh}</Button>}
+        />
+      )}
+      <ProForm<Values>
+        form={form}
+        onValuesChange={(changed) => {
+          draft.change();
+          if ('tonnes' in changed) setTonnesEdited(true);
+        }}
+        onFinish={(values) => lock.run(() => submit(values))}
+        loading={lock.busy || save.isPending}
+        disabled={lock.busy || save.isPending}
+        initialValues={
+          current.actual
+            ? { packages: current.actual.packages, tonnes: gramsToTonnes(current.actual.weightGrams) }
+            : {}
+        }
+        submitter={{
+          submitButtonProps: lock.button,
+          resetButtonProps: false,
+          searchConfig: { submitText: lock.text('保存实盘') },
+        }}
+      >
+        <ProFormDigit
+          name="packages"
+          label={copy.reading.packages}
+          rules={[{ required: true, message: copy.reading.packagesRequired }]}
+          fieldProps={{ min: 0, max: 2_147_483_647, precision: 0, autoFocus: true }}
+        />
+        <ProFormDigit
+          name="tonnes"
+          label={copy.reading.tonnes}
+          rules={[{ required: true, message: copy.reading.tonnesRequired }]}
+          fieldProps={{ min: 0, max: 99_999_999.9999, precision: 4, step: 0.0001 }}
+          extra="吨数默认按系统比例折算并可手工覆盖；零库存必须明确填 0。"
+        />
+      </ProForm>
+    </Drawer>
+  );
+}

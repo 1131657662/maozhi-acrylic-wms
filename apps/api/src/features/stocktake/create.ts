@@ -13,6 +13,7 @@ import { assertWarehouseOpen, journalWatermark } from './window.ts';
 import { getStocktake } from './read-model.ts';
 import { isBlindHidden, publicHeader } from './visibility.ts';
 import { assertStocktakeCreateAllowed } from '../stock/bucket-switch/guard.ts';
+import { assertNoActiveCycleCount } from '../cycle-count/guard.ts';
 
 async function validateProductScope(db: Database, payload: CreateStocktake) {
   const codes = payload.productCodes;
@@ -138,6 +139,7 @@ export async function createStocktake(db: Database, input: CreateStocktake, key:
     if (replay) return replay;
     await activeMaster(tx, 'warehouses', payload.warehouseCode);
     await assertWarehouseOpen(tx, payload.warehouseCode);
+    await assertNoActiveCycleCount(tx, payload.warehouseCode);
     await assertStocktakeCreateAllowed(tx, payload.warehouseCode, payload.inventoryLayer ?? 'aggregate');
     if (payload.inventoryLayer === 'bucket' && !(await stocktakeLayersReady(tx)))
       throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用桶级盘点迁移（047），桶层盘点暂不可用', 409);

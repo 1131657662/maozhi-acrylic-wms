@@ -10,6 +10,10 @@ import {
   accountingPeriodStatusLabels,
   accountRoleLabels,
   bucketSwitchStatusLabels,
+  cycleTypeLabels,
+  cycleCountScopeLabels,
+  cycleCountStatusLabels,
+  exceptionPackageStatusLabels,
 } from '@wms/contracts';
 import { auditObject } from './input-summary.ts';
 import { businessText } from './projection.ts';
@@ -74,6 +78,18 @@ const fields: Record<string, { label: string; unit: string }> = {
   aggregateWeightGrams: { label: '聚合剩余重量', unit: '吨' },
   bucketPieces: { label: '提升件数', unit: '件' },
   bucketWeightGrams: { label: '提升重量', unit: '吨' },
+  roughArea: { label: '区域', unit: '' },
+  packagingTrait: { label: '包装特征', unit: '' },
+  cycleType: { label: '周期', unit: '' },
+  scopeKind: { label: '抽盘范围', unit: '' },
+  scopeArea: { label: '抽盘区域', unit: '' },
+  samplePercent: { label: '抽盘比例', unit: '%' },
+  lockedCellCount: { label: '锁定格数', unit: '格' },
+  inventoryLayer: { label: '库存层', unit: '' },
+  layer: { label: '库存层', unit: '' },
+  grade: { label: '等级', unit: '' },
+  pieceWeightGrams: { label: '具体件重', unit: '克' },
+  updatedAt: { label: '更新时间', unit: '' },
 };
 const customFieldProjectionFields = ['objectType', 'fieldKey', 'dataType', 'options', 'description'];
 const stocktakeStates = new Map([
@@ -92,6 +108,20 @@ export function parsedAuditObject(value: unknown) {
 function display(field: string, value: unknown, kind: string): string {
   if (field === 'scanClosedAt') return value == null ? '可扫码' : '已结束扫码';
   if (value == null) return '未记录';
+  if (field === 'updatedAt' && typeof value === 'string') {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime()))
+      return new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(date);
+  }
   if (field === 'role')
     return Object.hasOwn(accountRoleLabels, String(value))
       ? accountRoleLabels[value as keyof typeof accountRoleLabels]
@@ -102,6 +132,13 @@ function display(field: string, value: unknown, kind: string): string {
   if (field === 'source') return scanSourceLabels[value as keyof typeof scanSourceLabels] ?? '未识别';
   if (field === 'attribution') return scanAttributionLabels[value as keyof typeof scanAttributionLabels] ?? '未识别';
   if (field === 'status' && kind === 'stocktake') return stocktakeStates.get(String(value)) ?? '未识别';
+  if (field === 'status' && kind === 'cycle-count')
+    return cycleCountStatusLabels[value as keyof typeof cycleCountStatusLabels] ?? '未识别';
+  if (field === 'status' && kind === 'exception')
+    return exceptionPackageStatusLabels[value as keyof typeof exceptionPackageStatusLabels] ?? '未识别';
+  if (field === 'cycleType') return cycleTypeLabels[value as keyof typeof cycleTypeLabels] ?? '未识别';
+  if (field === 'scopeKind') return cycleCountScopeLabels[value as keyof typeof cycleCountScopeLabels] ?? '未识别';
+  if (field === 'inventoryLayer') return value === 'bucket' ? '件重桶层' : value === 'aggregate' ? '聚合层' : '未识别';
   if (field === 'status' && kind === 'catalog')
     return (
       new Map([

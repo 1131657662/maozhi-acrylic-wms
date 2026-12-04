@@ -6,9 +6,10 @@ import { StockAgingCell } from './aging-cell';
 import { bucketCopy } from './bucket-copy';
 import { stockPageCopy } from './stock-copy';
 import { isInternalProductCode } from '../../lib/product-label';
+import { roughLocationCopy } from '@wms/contracts';
 
 const BALANCE_COLUMN_WIDTH = 180;
-const ACTION_COLUMN_WIDTH = 110;
+const ACTION_COLUMN_WIDTH = 200;
 // 合并视图列名带「合计」，需留足宽度避免表头省略。
 const MERGED_PACKAGES_WIDTH = 150;
 const MERGED_WEIGHT_WIDTH = 190;
@@ -27,8 +28,10 @@ export function stockListColumns(
   canAdjust = true,
   layer: StockLayerView = 'aggregate',
   onViewBucket?: (row: WebStockRow) => void,
+  onRoughLocation?: (row: WebStockRow) => void,
 ): ProColumns<WebStockRow>[] {
   const merged = layer === 'all';
+  const showRough = layer !== 'all';
   const totalSuffix = merged ? '（合计）' : '';
   const adjustAllowed = (row: WebStockRow) =>
     layer !== 'all' ||
@@ -95,6 +98,26 @@ export function stockListColumns(
       // P2-1：新商品的编码是内部 UUID，只在历史人工编码时展示。
       render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
     },
+    ...(showRough
+      ? [
+          {
+            title: roughLocationCopy.area,
+            dataIndex: 'roughArea',
+            width: 120,
+            render: (_: unknown, row: WebStockRow) => (
+              <span data-testid="stock-rough-area">{row.roughArea ?? '—'}</span>
+            ),
+          },
+          {
+            title: roughLocationCopy.packagingTrait,
+            dataIndex: 'packagingTrait',
+            width: 130,
+            render: (_: unknown, row: WebStockRow) => (
+              <span data-testid="stock-packaging-trait">{row.packagingTrait ?? '—'}</span>
+            ),
+          },
+        ]
+      : []),
     {
       title: stockPageCopy.aging,
       dataIndex: 'agingBuckets',
@@ -109,7 +132,7 @@ export function stockListColumns(
       render: (_, row) => row.warehouseName + '（' + row.warehouseCode + '）',
     },
     // 手工调整库存仅管理员可做；合并行还需额外提供「查看件重桶」次操作。
-    ...(canAdjust || (merged && onViewBucket)
+    ...(canAdjust || (merged && onViewBucket) || (showRough && onRoughLocation)
       ? [
           {
             title: '操作',
@@ -121,7 +144,8 @@ export function stockListColumns(
             render: (_: unknown, row: WebStockRow) => {
               const showAdjust = canAdjust && adjustAllowed(row);
               const showBucket = merged && row.bucket.pieces > 0 && onViewBucket !== undefined;
-              if (!showAdjust && !showBucket) return null;
+              const showRoughLocation = showRough && onRoughLocation !== undefined;
+              if (!showAdjust && !showBucket && !showRoughLocation) return null;
               return (
                 <Space size={8}>
                   {showAdjust && (
@@ -132,6 +156,11 @@ export function stockListColumns(
                   {showBucket && (
                     <Button type="link" onClick={() => onViewBucket(row)}>
                       {bucketCopy.viewBucket}
+                    </Button>
+                  )}
+                  {showRoughLocation && (
+                    <Button type="link" onClick={() => onRoughLocation!(row)}>
+                      {roughLocationCopy.update}
                     </Button>
                   )}
                 </Space>

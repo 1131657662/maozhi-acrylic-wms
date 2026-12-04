@@ -40,6 +40,9 @@ export const stockBucketRowSchema = z.strictObject({
   pieces: integer.nonnegative(),
   weightGrams: integer.nonnegative(),
   lastInboundAt: z.string().nullable(),
+  /** P3-0e 粗位置/包装特征（实桶行自己的信息字段，不进桶键）。 */
+  roughArea: z.string().max(64).nullable().optional(),
+  packagingTrait: z.string().max(64).nullable().optional(),
 });
 export const stockBucketSummarySchema = z.strictObject({
   pieces: integer.nonnegative(),

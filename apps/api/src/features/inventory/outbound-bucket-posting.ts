@@ -6,6 +6,7 @@ import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import type { InventoryOperation } from './operation.ts';
 import { requireInventoryProduct } from './posting.ts';
+import { assertBucketCellsOpen } from '../cycle-count/guard.ts';
 
 const MAX_PIECES = 2_147_483_647;
 
@@ -49,6 +50,17 @@ function keyValues(input: { warehouse: string }, change: OutboundBucketChange): 
 export async function postOutboundBuckets(db: Database, input: OutboundBucketPostInput): Promise<void> {
   if (!input.changes.length) return;
   await assertWarehouseOpen(db, input.warehouse);
+  await assertBucketCellsOpen(
+    db,
+    input.warehouse,
+    input.changes.map((change) => ({
+      ownerCode: change.ownerCode,
+      productCode: change.productCode,
+      batchId: change.batchId,
+      grade: change.grade,
+      pieceWeightGrams: change.pieceWeightGrams,
+    })),
+  );
   await activeMaster(db, 'warehouses', input.warehouse);
   const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
   await assertPeriodsOpen(db, [effective.date]);

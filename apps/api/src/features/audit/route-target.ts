@@ -144,6 +144,24 @@ const routes: RouteRule[] = [
     channel: 'web',
   },
   {
+    pattern: /^\/exception-packages(?:\/([^/]+))?(?:\/void)?$/,
+    action: (m, method) =>
+      method === 'GET' ? 'exception_package.read' : m[2] ? 'exception_package.void' : 'exception_package.create',
+    kind: 'exception',
+    id: 1,
+    channel: 'web',
+  },
+  {
+    pattern: /^\/cycle-counts(?:\/([^/]+))?(?:\/(readings|preview|post|void))?$/,
+    action: (m, method) =>
+      method === 'GET'
+        ? 'cycle_count.read'
+        : `cycle_count.${m[2] === 'readings' ? 'reading' : (m[2] ?? 'create')}`,
+    kind: 'cycle-count',
+    id: 1,
+    channel: 'web',
+  },
+  {
     pattern: /^\/catalog\/versions\/([^/]+)\/(publish|abandon|rebuild)$/,
     action: (m) => `catalog.${m[2]}`,
     kind: 'catalog',

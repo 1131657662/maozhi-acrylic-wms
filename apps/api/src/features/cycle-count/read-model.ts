@@ -1,0 +1,239 @@
+import {
+  cycleCountLineSchema,
+  cycleCountListSchema,
+  cycleCountRowSchema,
+  type CycleCountQuery,
+  type CycleCountLine,
+} from '@wms/contracts';
+import type { Database, Row } from '../../db/mysql.ts';
+import { isoDate } from '../../db/dates.ts';
+import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
+import { p3_0eReady } from '../../db/schema-support.ts';
+import { AppError } from '../../shared/errors.ts';
+
+const aggregateTotals = `SELECT cycle_count_id,COUNT(*) AS total_lines,COUNT(r.packages) AS recorded,
+  COALESCE(SUM(s.packages),0) AS sp,COALESCE(SUM(s.weight_tonnes),0) AS sw,
+  COALESCE(SUM(r.packages),0) AS ap,COALESCE(SUM(r.weight_tonnes),0) AS aw,
+  COALESCE(SUM(r.packages-s.packages),0) AS dp,COALESCE(SUM(r.weight_tonnes-s.weight_tonnes),0) AS dw,
+  SUM(IF(r.packages IS NOT NULL AND (r.packages<>s.packages OR r.weight_tonnes<>s.weight_tonnes),1,0)) AS changed
+  FROM cycle_count_snapshots s JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)`;
+
+const bucketTotals = `SELECT cycle_count_id,COUNT(*) AS total_lines,COUNT(r.pieces) AS recorded,
+  COALESCE(SUM(s.pieces),0) AS sp,COALESCE(SUM(s.pieces*s.piece_weight_grams),0) AS sw,
+  COALESCE(SUM(r.pieces),0) AS ap,COALESCE(SUM(r.pieces*s.piece_weight_grams),0) AS aw,
+  COALESCE(SUM(r.pieces-s.pieces),0) AS dp,
+  COALESCE(SUM((r.pieces-s.pieces)*s.piece_weight_grams),0) AS dw,
+  SUM(IF(r.pieces IS NOT NULL AND r.pieces<>s.pieces,1,0)) AS changed
+  FROM cycle_count_bucket_snapshots s JOIN cycle_count_bucket_readings r
+    USING(cycle_count_id,owner_code,product_code,batch_key,grade_key,piece_weight_grams)`;
+
+function headerSelect() {
+  return `SELECT t.*,w.name AS warehouse_name,
+    a.total_lines AS a_total,a.recorded AS a_recorded,a.sp AS a_sp,a.sw AS a_sw,a.ap AS a_ap,a.aw AS a_aw,
+    a.dp AS a_dp,a.dw AS a_dw,a.changed AS a_changed,
+    b.total_lines AS b_total,b.recorded AS b_recorded,b.sp AS b_sp,b.sw AS b_sw,b.ap AS b_ap,b.aw AS b_aw,
+    b.dp AS b_dp,b.dw AS b_dw,b.changed AS b_changed,
+    (SELECT COUNT(*) FROM cycle_count_cells c WHERE c.cycle_count_id=t.id AND c.released_at IS NULL) AS locked_cells
+    FROM cycle_counts t JOIN master_warehouses w ON w.code=t.warehouse_code
+    LEFT JOIN (${aggregateTotals} GROUP BY cycle_count_id) a ON a.cycle_count_id=t.id
+    LEFT JOIN (${bucketTotals} GROUP BY cycle_count_id) b ON b.cycle_count_id=t.id`;
+}
+
+function gramsOf(value: unknown): number {
+  return value == null ? 0 : decimalSumToGrams(String(value));
+}
+
+export function cycleCountHeader(row: Row) {
+  const bucket = row.inventory_layer === 'bucket';
+  const total = bucket ? Number(row.b_total ?? 0) : Number(row.a_total ?? 0);
+  const recorded = bucket ? Number(row.b_recorded ?? 0) : Number(row.a_recorded ?? 0);
+  const changed = bucket ? Number(row.b_changed ?? 0) : Number(row.a_changed ?? 0);
+  const snapshotPackages = bucket ? Number(row.b_sp ?? 0) : Number(row.a_sp ?? 0);
+  const snapshotWeightGrams = bucket ? Number(row.b_sw ?? 0) : gramsOf(row.a_sw);
+  const actualPackages = bucket ? Number(row.b_ap ?? 0) : Number(row.a_ap ?? 0);
+  const actualWeightGrams = bucket ? Number(row.b_aw ?? 0) : gramsOf(row.a_aw);
+  const packagesDelta = bucket ? Number(row.b_dp ?? 0) : Number(row.a_dp ?? 0);
+  const weightDeltaGrams = bucket ? Number(row.b_dw ?? 0) : gramsOf(row.a_dw);
+  return cycleCountRowSchema.parse({
+    id: row.id,
+    number: row.number,
+    warehouseCode: row.warehouse_code,
+    warehouseName: row.warehouse_name,
+    inventoryLayer: bucket ? 'bucket' : 'aggregate',
+    cycleType: row.cycle_type,
+    scopeKind: row.scope_kind,
+    scopeArea: row.scope_area == null ? null : String(row.scope_area),
+    samplePercent: row.sample_percent == null ? null : Number(row.sample_percent),
+    businessDate: String(row.business_date).slice(0, 10),
+    status: row.status,
+    snapshotAt: isoDate(row.snapshot_at),
+    snapshotHash: row.snapshot_hash,
+    revision: Number(row.revision),
+    lineCount: total,
+    recordedCount: recorded,
+    changedCount: changed,
+    lockedCellCount: Number(row.locked_cells ?? 0),
+    snapshotPackages,
+    snapshotWeightGrams,
+    actualPackages,
+    actualWeightGrams,
+    packagesDelta,
+    weightDeltaGrams,
+    createdBy: row.created_by,
+    createdAt: isoDate(row.created_at),
+    closedAt: row.closed_at == null ? null : isoDate(row.closed_at),
+    closeReason: row.close_reason == null ? null : String(row.close_reason),
+    operationId: row.operation_id == null ? null : String(row.operation_id),
+    nextDueOn: row.next_due_on == null ? null : String(row.next_due_on).slice(0, 10),
+  });
+}
+
+export async function getCycleCount(db: Database, id: string) {
+  if (!(await p3_0eReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+  const row = await db.get(`${headerSelect()} WHERE t.id=?`, [id]);
+  if (!row) throw new AppError('CYCLE_COUNT_NOT_FOUND', '循环盘点不存在', 404);
+  return cycleCountHeader(row);
+}
+
+export async function listCycleCounts(db: Database, query: CycleCountQuery) {
+  if (!(await p3_0eReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+  const where = ['1=1'],
+    values: (string | number)[] = [];
+  if (query.status) {
+    where.push('t.status=?');
+    values.push(query.status);
+  }
+  if (query.warehouseCode) {
+    where.push('t.warehouse_code=?');
+    values.push(query.warehouseCode);
+  }
+  if (query.inventoryLayer) {
+    where.push('t.inventory_layer=?');
+    values.push(query.inventoryLayer);
+  }
+  if (query.cycleType) {
+    where.push('t.cycle_type=?');
+    values.push(query.cycleType);
+  }
+  if (query.dateFrom) {
+    where.push('t.business_date>=?');
+    values.push(query.dateFrom);
+  }
+  if (query.dateTo) {
+    where.push('t.business_date<=?');
+    values.push(query.dateTo);
+  }
+  if (query.keyword) {
+    where.push('t.number LIKE ?');
+    values.push(`%${query.keyword}%`);
+  }
+  const filter = where.join(' AND ');
+  const count = await db.get(`SELECT COUNT(*) AS n FROM cycle_counts t WHERE ${filter}`, values);
+  const rows = await db.all(
+    `${headerSelect()} WHERE ${filter} ORDER BY t.business_date DESC,t.created_at DESC,t.id DESC LIMIT ? OFFSET ?`,
+    [...values, query.pageSize, (query.page - 1) * query.pageSize],
+  );
+  return cycleCountListSchema.parse({ items: rows.map(cycleCountHeader), total: Number(count?.n ?? 0) });
+}
+
+function aggregateLine(row: Row): CycleCountLine {
+  const snapshot = { packages: Number(row.packages), weightGrams: decimalToGrams(row.weight_tonnes) };
+  const actual =
+    row.actual_packages == null
+      ? null
+      : { packages: Number(row.actual_packages), weightGrams: decimalToGrams(row.actual_tonnes) };
+  return cycleCountLineSchema.parse({
+    ownerCode: row.owner_code,
+    ownerName: row.owner_name,
+    productCode: row.product_code,
+    productName: row.product_name,
+    productModel: row.product_model == null ? null : String(row.product_model),
+    snapshot,
+    actual,
+    revision: Number(row.revision),
+    packagesDelta: actual ? actual.packages - snapshot.packages : null,
+    weightDeltaGrams: actual ? actual.weightGrams - snapshot.weightGrams : null,
+    zeroBook: snapshot.packages === 0 && snapshot.weightGrams === 0,
+  });
+}
+
+function bucketLine(row: Row): CycleCountLine {
+  const grams = Number(row.piece_weight_grams);
+  const snapshot = { packages: Number(row.pieces), weightGrams: Number(row.pieces) * grams };
+  const actual =
+    row.actual_pieces == null
+      ? null
+      : { packages: Number(row.actual_pieces), weightGrams: Number(row.actual_pieces) * grams };
+  return cycleCountLineSchema.parse({
+    ownerCode: row.owner_code,
+    ownerName: row.owner_name,
+    productCode: row.product_code,
+    productName: row.product_name,
+    productModel: row.product_model == null ? null : String(row.product_model),
+    bucket: {
+      batchId: row.batch_id == null ? null : String(row.batch_id),
+      batchNo: row.batch_no == null ? null : String(row.batch_no),
+      grade: row.grade == null ? null : String(row.grade),
+      pieceWeightGrams: grams,
+    },
+    snapshot,
+    actual,
+    revision: Number(row.revision),
+    packagesDelta: actual ? actual.packages - snapshot.packages : null,
+    weightDeltaGrams: actual ? actual.weightGrams - snapshot.weightGrams : null,
+    zeroBook: false,
+  });
+}
+
+const aggregateLineSelect = `SELECT s.cycle_count_id,s.owner_code,o.name AS owner_name,s.product_code,s.product_name,p.model AS product_model,
+  s.packages,s.weight_tonnes,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,r.revision
+  FROM cycle_count_snapshots s JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)
+  JOIN master_products p ON p.code=s.product_code JOIN master_owners o ON o.code=s.owner_code`;
+const bucketLineSelect = `SELECT s.cycle_count_id,s.owner_code,o.name AS owner_name,s.product_code,s.product_name,p.model AS product_model,
+  s.batch_id,pb.batch_no,s.grade,s.piece_weight_grams,s.pieces,r.pieces AS actual_pieces,r.revision
+  FROM cycle_count_bucket_snapshots s
+  JOIN cycle_count_bucket_readings r
+    USING(cycle_count_id,owner_code,product_code,batch_key,grade_key,piece_weight_grams)
+  JOIN master_products p ON p.code=s.product_code JOIN master_owners o ON o.code=s.owner_code
+  LEFT JOIN product_batches pb ON pb.id=s.batch_id`;
+
+export async function cycleCountLines(db: Database, id: string, query: CycleCountQuery) {
+  const head = await getCycleCount(db, id);
+  const bucket = head.inventoryLayer === 'bucket';
+  const from = `FROM (${bucket ? bucketLineSelect : aggregateLineSelect}) s`;
+  const filter = `s.cycle_count_id=? AND (s.product_code LIKE ? OR s.product_name LIKE ? OR s.product_model LIKE ?)`;
+  const values = [id, `%${query.keyword}%`, `%${query.keyword}%`, `%${query.keyword}%`];
+  const count = await db.get(`SELECT COUNT(*) AS n ${from} WHERE ${filter}`, values);
+  const rows = await db.all(
+    `SELECT * ${from} WHERE ${filter}
+      ORDER BY s.owner_code,s.product_code${bucket ? ',s.batch_id,s.grade,s.piece_weight_grams' : ''}
+      LIMIT ? OFFSET ?`,
+    [...values, query.pageSize, (query.page - 1) * query.pageSize],
+  );
+  return {
+    items: rows.map(bucket ? bucketLine : aggregateLine),
+    total: Number(count?.n ?? 0),
+  };
+}
+
+/** 聚合层单行读取（保存读数用）：返回行身份与当前版本。 */
+export async function aggregateReadingLine(db: Database, id: string, ownerCode: string, productCode: string) {
+  return db.get(
+    `${aggregateLineSelect} WHERE s.cycle_count_id=? AND s.owner_code=? AND s.product_code=?`,
+    [id, ownerCode, productCode],
+  );
+}
+export async function bucketReadingLine(
+  db: Database,
+  id: string,
+  key: { ownerCode: string; productCode: string; batchId: string | null; grade: string | null; pieceWeightGrams: number },
+) {
+  return db.get(
+    `${bucketLineSelect} WHERE s.cycle_count_id=? AND s.owner_code=? AND s.product_code=?
+      AND s.batch_key=IFNULL(?,'') AND s.grade_key=IFNULL(?,'') AND s.piece_weight_grams=?`,
+    [id, key.ownerCode, key.productCode, key.batchId, key.grade, key.pieceWeightGrams],
+  );
+}
+export { aggregateLine, bucketLine };

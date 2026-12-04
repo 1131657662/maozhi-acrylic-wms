@@ -169,6 +169,7 @@ test('P2-6 048 up/down/再 up：导入任务与逐行暂存、约束、级联与
     // down 守卫：已确认导入是证据 → 拒绝；仅预览/过期预览可回退。
     const jobsStructure = await showCreate(c.db, 'master_import_jobs');
     const rowsStructure = await showCreate(c.db, 'master_import_rows');
+    await migrateDown(c.db); // 049 P3-0e（空表）
     await assert.rejects(migrateDown(c.db), /导入任务/);
 
     const previewId = randomUUID();

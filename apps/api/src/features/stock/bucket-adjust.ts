@@ -14,6 +14,7 @@ import { insertBucketJournal } from '../inventory/bucket-journal.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
+import { assertBucketCellsOpen } from '../cycle-count/guard.ts';
 import { stockBucketsReady, stockJournalLayersReady } from '../../db/schema-support.ts';
 
 const INT_MAX = 2_147_483_647;
@@ -91,6 +92,15 @@ export async function adjustBucket(db: Database, input: BucketAdjustment, key: s
       throw new AppError('BUCKET_LAYER_UNSUPPORTED', '件重桶库存尚未迁移，暂不可调整', 409);
     await activeMaster(tx, 'warehouses', payload.warehouseCode);
     await assertWarehouseOpen(tx, payload.warehouseCode);
+    await assertBucketCellsOpen(tx, payload.warehouseCode, [
+      {
+        ownerCode: payload.ownerCode,
+        productCode: payload.productCode,
+        batchId: payload.batchId,
+        grade: payload.grade,
+        pieceWeightGrams: payload.pieceWeightGrams,
+      },
+    ]);
     await activeMaster(tx, 'owners', payload.ownerCode);
     const productRow = await product(tx, payload);
     const batchNo = await batch(tx, payload, String(productRow.id));

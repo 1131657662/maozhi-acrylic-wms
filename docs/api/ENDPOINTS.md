@@ -185,6 +185,21 @@
 | GET | /api/v1/stocktakes/{id}/preview | web | 差异与快照后未入账收发货，token绑定完整清单 |
 | POST | /api/v1/stocktakes/{id}/post | web | 人工确认盘点回写，原因必填；未入账默认阻断，显式口径确认留审计；全事务释放窗口 |
 | POST | /api/v1/stocktakes/{id}/void | web | 作废进行中盘点并释放窗口；不改库存不写流水 |
+| GET | /api/v1/cycle-counts | web | 循环盘点分页：进行中/已完成/已作废，按周期与日期筛选 |
+| GET | /api/v1/cycle-counts/due | web | 循环盘点到期提示：各启用仓库最近已完成单与下次到期日（只读，不进入工作台待办） |
+| POST | /api/v1/cycle-counts | web | 新建循环盘点：聚合层按包/吨或件重桶层按完整桶键抽样；只暂停抽中的库存格，不锁全仓；不写 stocktake_windows |
+| GET | /api/v1/cycle-counts/{id} | web | 循环盘点摘要：周期/范围/层/进度/差异合计/锁定格数 |
+| GET | /api/v1/cycle-counts/{id}/lines | web | 循环盘点行（按层）：聚合层包/吨；件重桶层完整桶键与件数 |
+| PUT | /api/v1/cycle-counts/{id}/readings | web | 聚合层单行实盘包/吨（版本校验及幂等；不改库存） |
+| PUT | /api/v1/cycle-counts/{id}/bucket-readings | web | 件重桶层逐桶实盘件数（完整桶键由快照决定；版本校验及幂等；不改库存） |
+| GET | /api/v1/cycle-counts/{id}/preview | web | 循环盘点差异预览与阻断项；token 绑定读数版本/快照/水位/漂移 |
+| POST | /api/v1/cycle-counts/{id}/post | web | 循环盘点回写：聚合层只写差异行；件重桶层只改实桶件数与桶流水、聚合零变化；全事务释放库存格 |
+| POST | /api/v1/cycle-counts/{id}/void | web | 作废循环盘点并释放库存格；不改库存、不写流水 |
+| GET | /api/v1/exception-packages | web | 异常包台账分页：只记包数/原因/日期，不扫码/不绑包/不拦出库；默认本月、最新在前 |
+| POST | /api/v1/exception-packages | web | 登记异常包：纯台账，不写库存/流水、不参与可用量与出库控制；原因为其他时备注必填 |
+| POST | /api/v1/exception-packages/{id}/void | web | 作废异常包（管理员）：保留原行并记录作废原因/人/时间，不删除 |
+| PATCH | /api/v1/stock/rough-location | web | 更新库存行粗位置/包装特征（聚合层或完整桶键件重桶）：选填、可清空、可后补；不进库存键、不写流水、不改数量 |
+| GET | /api/v1/stock/rough-locations/options | web | 该仓已有区域/包装特征候选值（去重、≤200，不是主数据档案） |
 | POST | /api/v1/web/lifecycle/batch-reverse | web | 逐单事务撤销已确认单据；允许部分成功并返回每单原因 |
 | GET | /api/v1/inbound/{id}/lifecycle | web | 误确认撤销/未入账作废预览；列出下游阻断证据 |
 | POST | /api/v1/inbound/{id}/reverse | web | 原流水反向补偿；保留原单与事实，不涉及实物退货 |

@@ -14,13 +14,15 @@ import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock, type AgingCell } from '../stock/aging.ts';
 import { cellBalanceSource } from '../stock/balance.ts';
 import { stockBucketSubtotal } from '../stock/buckets.ts';
-import { stockBucketsReady } from '../../db/schema-support.ts';
+import { p3_0eReady, stockBucketsReady } from '../../db/schema-support.ts';
 import { aggregateGrams, pageResult, readPage, textFilter, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 
-const fields = `s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
+const fields = (roughReady: boolean) =>
+  `s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
   s.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-  s.product_code AS productCode,p.name AS productName,p.source_kind AS sourceKind,s.packages,s.weight_tonnes,s.source_row_json`;
+  s.product_code AS productCode,p.name AS productName,p.source_kind AS sourceKind,s.packages,s.weight_tonnes,
+  ${roughReady ? 's.rough_area AS roughArea,s.packaging_trait AS packagingTrait,' : ''}s.source_row_json`;
 const sortColumns = {
   warehouseCode: 's.warehouse_code',
   productCode: 's.product_code',
@@ -55,19 +57,24 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
     const bucketsReady = await stockBucketsReady(tx);
+    const roughReady = await p3_0eReady(tx);
     // P3-3b2b-2：默认「全部层」合并视图；layer=aggregate 保留改造前聚合层单层列表。
     const allLayers = query.layer !== 'aggregate';
     const aggregatePredicate = stockPredicate(query, owners);
     const page = allLayers
       ? await readPage(
           tx,
-          cellBalanceSource(query, owners, { bucketsReady, sort: { sortBy: query.sortBy, direction: query.direction } }),
+          cellBalanceSource(query, owners, {
+            bucketsReady,
+            roughReady,
+            sort: { sortBy: query.sortBy, direction: query.direction },
+          }),
           query,
         )
       : await readPage(
           tx,
           {
-            fields,
+            fields: fields(roughReady),
             predicate: aggregatePredicate,
             keys: [sortColumns[query.sortBy], 's.warehouse_code', 's.product_code'],
             order: `${sortColumns[query.sortBy]} ${query.direction},s.warehouse_code ${query.direction},s.product_code ${query.direction}`,
@@ -103,6 +110,8 @@ interface StockItemRow {
   aggregate: { packages: number; weightGrams: number };
   bucket: { pieces: number; weightGrams: number };
   total: { packages: number; weightGrams: number };
+  roughArea: string | null;
+  packagingTrait: string | null;
   sourceRow?: unknown;
 }
 function normalizeItem(row: Row, allLayers: boolean): StockItemRow {
@@ -126,6 +135,8 @@ function normalizeItem(row: Row, allLayers: boolean): StockItemRow {
       packages: aggregate.packages + bucket.pieces,
       weightGrams: aggregate.weightGrams + bucket.weightGrams,
     },
+    roughArea: row.roughArea == null ? null : String(row.roughArea),
+    packagingTrait: row.packagingTrait == null ? null : String(row.packagingTrait),
     sourceRow: row.sourceRow ?? row.source_row_json,
   };
 }
@@ -183,6 +194,8 @@ async function stockItems(
       total: totalOnHand,
       pending: totalPending,
       available: difference(totalOnHand, totalPending),
+      roughArea: item.roughArea,
+      packagingTrait: item.packagingTrait,
       layers: {
         aggregate: {
           onHand: aggregateOnHand,

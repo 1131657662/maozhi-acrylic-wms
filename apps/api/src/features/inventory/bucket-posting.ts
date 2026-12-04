@@ -6,6 +6,7 @@ import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import type { InventoryOperation } from './operation.ts';
 import { requireInventoryProduct } from './posting.ts';
+import { assertBucketCellsOpen } from '../cycle-count/guard.ts';
 
 /** 入库确认时一条按件重计量行的桶键素材（已由 P3-3a 契约保证件数=包数、合计=总重量、100g 精度）。 */
 export interface InboundBucketLine {
@@ -42,6 +43,19 @@ export async function postInboundBuckets(
   },
 ): Promise<{ pieces: number; weightGrams: number }> {
   await assertWarehouseOpen(db, input.warehouse);
+  await assertBucketCellsOpen(
+    db,
+    input.warehouse,
+    input.lines.flatMap((line) =>
+      groupWeights(line.pieceWeightsGrams).map(([pieceWeightGrams]) => ({
+        ownerCode: line.ownerCode,
+        productCode: line.productCode,
+        batchId: line.batchId,
+        grade: line.grade,
+        pieceWeightGrams,
+      })),
+    ),
+  );
   await activeMaster(db, 'warehouses', input.warehouse);
   const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
   await assertPeriodsOpen(db, [effective.date]);
@@ -147,6 +161,17 @@ function bucketKeyInput(warehouse: string, change: InboundBucketChange) {
 export async function postInboundBucketDeltas(db: Database, input: InboundBucketDeltaInput): Promise<void> {
   if (!input.changes.length) return;
   await assertWarehouseOpen(db, input.warehouse);
+  await assertBucketCellsOpen(
+    db,
+    input.warehouse,
+    input.changes.map((change) => ({
+      ownerCode: change.ownerCode,
+      productCode: change.productCode,
+      batchId: change.batchId,
+      grade: change.grade,
+      pieceWeightGrams: change.pieceWeightGrams,
+    })),
+  );
   await activeMaster(db, 'warehouses', input.warehouse);
   const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
   await assertPeriodsOpen(db, [effective.date]);

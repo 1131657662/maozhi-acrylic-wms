@@ -171,6 +171,7 @@ test('039 空库 up/down/再迁移，effective_date 非空且建归属日索引'
     // 047（桶层盘点）与 046（桶更正证据）为最新迁移：先回退空表 047/046，再回退 045/044（桶层/行身份）、043（作业清单）、
     // 042（单据行批次/计量）、041（基础多用户）、
     // 040（会计期间）、039（归属日派生列）验证列可删除。
+    await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务（空表）
     await migrateDown(db); // 047 桶层盘点
     await migrateDown(db); // 046 桶更正证据表
@@ -197,7 +198,11 @@ test('039 回填确认/撤销/调整/盘点/更正与历史回退，库存与流
   const f = await fixture('038_custom_field_index');
   try {
     await seedBackfillFixture(f.db);
-    const beforeStock = await f.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockColumns =
+      'warehouse_code,owner_code,product_code,packages,weight_tonnes,source_id,source_del_flag,source_row_json';
+    const beforeStock = await f.db.all(
+      `SELECT ${stockColumns} FROM stock ORDER BY warehouse_code,owner_code,product_code`,
+    );
     const beforeTotals = await f.db.get(
       'SELECT COUNT(*) AS rows_,SUM(packages_delta) AS packages,SUM(tonnes_delta) AS tonnes FROM stock_journal',
     );
@@ -227,7 +232,9 @@ test('039 回填确认/撤销/调整/盘点/更正与历史回退，库存与流
       [null, '2026-07-15', 'created_at'],
     ]);
 
-    const afterStock = await f.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const afterStock = await f.db.all(
+      `SELECT ${stockColumns} FROM stock ORDER BY warehouse_code,owner_code,product_code`,
+    );
     const afterTotals = await f.db.get(
       'SELECT COUNT(*) AS rows_,SUM(packages_delta) AS packages,SUM(tonnes_delta) AS tonnes FROM stock_journal',
     );
@@ -250,6 +257,7 @@ test('039 回填确认/撤销/调整/盘点/更正与历史回退，库存与流
     assert.equal(columns[0]?.Null, 'NO');
     // 派生列允许回退：先回退 047（桶层盘点，空表）、046（桶更正证据，空表）、045/044、043（作业清单，空表）、042（单据行批次/计量）、041（基础多用户）与
     // 040（会计期间，空表），down 再删除两列，再 up 按同一口径回填，数量与单据事实不变。
+    await migrateDown(f.db); // 049 P3-0e（空表）
     await migrateDown(f.db); // 048 导入任务（空表）
     await migrateDown(f.db); // 047 桶层盘点
     await migrateDown(f.db); // 046 桶更正证据表
@@ -267,7 +275,9 @@ test('039 回填确认/撤销/调整/盘点/更正与历史回退，库存与流
       replayed.map((row) => [row.operation_id, row.effective_date, row.effective_date_source]),
       effective,
     );
-    const finalStock = await f.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const finalStock = await f.db.all(
+      `SELECT ${stockColumns} FROM stock ORDER BY warehouse_code,owner_code,product_code`,
+    );
     const finalTotals = await f.db.get(
       'SELECT COUNT(*) AS rows_,SUM(packages_delta) AS packages,SUM(tonnes_delta) AS tonnes FROM stock_journal',
     );

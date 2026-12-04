@@ -14,6 +14,7 @@ const destinations: Record<string, { table: string; path: string }> = {
   inbound: { table: 'inbound_receipts', path: '/inbound/' },
   outbound: { table: 'outbound_orders', path: '/outbound/' },
   stocktake: { table: 'stocktakes', path: '/stocktakes/' },
+  'cycle-count': { table: 'cycle_counts', path: '/cycle-counts/' },
 };
 export function businessText(value: unknown, fallback = '未记录'): string {
   if (typeof value !== 'string' || !value.trim()) return fallback;
@@ -28,7 +29,8 @@ export async function projectAuditRows(db: Database, rows: Row[]): Promise<Audit
       ...new Set(rows.filter((row) => row.target_kind === kind && row.target_id).map((row) => String(row.target_id))),
     ];
     if (!ids.length) continue;
-    const active = kind === 'stocktake' ? '' : ' AND source_del_flag=0';
+    // 盘点单与循环盘点单没有 source_del_flag：作废走状态列，不能按软删过滤。
+    const active = kind === 'stocktake' || kind === 'cycle-count' ? '' : ' AND source_del_flag=0';
     const existing = await db.all(
       `SELECT id FROM ${source.table} WHERE id IN (${ids.map(() => '?').join(',')})${active}`,
       ids,

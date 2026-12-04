@@ -152,6 +152,7 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
     // 042（单据行批次/计量）、041（基础多用户）
     // 040（会计期间）、039（归属日派生列）、038（索引/回填表）、037（值列），最后才轮到 036；
     // 有定义时拒绝，定义是配置历史，禁止随迁移静默删除。
+    await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务
     await migrateDown(db); // 047 桶层盘点
     await migrateDown(db); // 046 桶更正证据表

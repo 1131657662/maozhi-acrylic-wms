@@ -9,6 +9,7 @@ import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
+import { p3_0eReady } from '../../db/schema-support.ts';
 
 const from = `FROM stock_buckets b
   JOIN master_products p ON p.id=b.product_id
@@ -16,11 +17,13 @@ const from = `FROM stock_buckets b
   LEFT JOIN master_owners o ON o.code=b.owner_code
   LEFT JOIN product_batches pb ON pb.id=b.batch_id
   WHERE b.is_shadow=0 AND p.inventory_eligible=1`;
-const fields = `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
+const fields = (roughReady: boolean) =>
+  `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
   b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
   p.code AS productCode,p.name AS productName,p.model AS productModel,b.batch_id AS batchId,pb.batch_no AS batchNo,
   b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams,b.pieces AS pieces,
-  b.pieces*b.piece_weight_grams AS weightGrams,b.last_inbound_at AS lastInboundAt`;
+  b.pieces*b.piece_weight_grams AS weightGrams,b.last_inbound_at AS lastInboundAt,
+  ${roughReady ? 'b.rough_area AS roughArea,b.packaging_trait AS packagingTrait' : 'NULL AS roughArea,NULL AS packagingTrait'}`;
 const sortColumns = {
   warehouseCode: 'b.warehouse_code',
   ownerCode: 'b.owner_code',
@@ -66,11 +69,12 @@ export function bucketPredicate(query: StockBucketQuery, owners: OwnerScope): Pr
 export async function readStockBuckets(db: Database, query: StockBucketQuery): Promise<StockBucketList> {
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
+    const roughReady = await p3_0eReady(tx);
     const predicate = bucketPredicate(query, owners);
     const count = await tx.get(`SELECT COUNT(*) AS total ${from}${predicate.sql}`, predicate.values);
     const total = Number(count?.total ?? 0);
     const rows = await tx.all(
-      `SELECT ${fields} ${from}${predicate.sql}
+      `SELECT ${fields(roughReady)} ${from}${predicate.sql}
       ORDER BY ${sortColumns[query.sortBy]} ${query.direction},${stable} ${query.direction}
       LIMIT ? OFFSET ?`,
       [...predicate.values, query.pageSize, (query.page - 1) * query.pageSize],
@@ -152,5 +156,7 @@ function bucketItem(row: Row) {
     pieces: Number(row.pieces),
     weightGrams: Number(row.weightGrams),
     lastInboundAt: row.lastInboundAt == null ? null : isoDate(row.lastInboundAt),
+    roughArea: row.roughArea == null ? null : String(row.roughArea),
+    packagingTrait: row.packagingTrait == null ? null : String(row.packagingTrait),
   };
 }

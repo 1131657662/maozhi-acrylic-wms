@@ -101,6 +101,9 @@ export const webStockRowSchema = z.strictObject({
     aggregate: stockLayerBalanceSchema,
     bucket: bucketLayerBalanceSchema,
   }),
+  /** P3-0e 粗位置/包装特征：库存行信息字段，不进库存键；全部层合并行取聚合行值，页面默认不展示。 */
+  roughArea: z.string().max(64).nullable().optional(),
+  packagingTrait: z.string().max(64).nullable().optional(),
 });
 export const webAuditRowSchema = auditRowSchema;
 export const webAuditDetailSchema = auditDetailSchema;

@@ -24,6 +24,7 @@ import {
   type SwitchEvidence,
 } from './shared.ts';
 import { requireSwitchReady } from './cells.ts';
+import { assertAggregateCellsOpen } from '../../cycle-count/guard.ts';
 
 interface ShadowRow extends Row {
   batch_id: string | null;
@@ -107,6 +108,10 @@ export async function promoteRun(
       [run.productId],
     );
     const productCode = product ? String(product.code) : '';
+    if (productCode)
+      await assertAggregateCellsOpen(tx, run.warehouseCode, [
+        { ownerCode: run.ownerCode, productCode },
+      ]);
     const stock = product
       ? await tx.get(
           `SELECT packages,weight_tonnes FROM stock
