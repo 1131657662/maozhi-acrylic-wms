@@ -45,11 +45,37 @@ test('P3-3b2b3 影子→提升：成对流水净额 0、聚合置 0、影子转�
     assert.equal(Number(shadow?.is_shadow), 1);
     assert.equal(String(shadow?.switch_run_id), detail.run.id);
     assert.equal(Number(shadow?.pieces), 6);
+    // F1：型号取 master_products.model（本地商品展示列），不是旧 ERP 快照列 source_model。
+    await c.db.run("UPDATE master_products SET model='1.5dtex * 38mm' WHERE code=?", [cell.productCode]);
     const cells = (await c.get('/stock/bucket-switch/cells').expect(200)).body.data;
     assert.equal(cells.items.length, 1);
     assert.equal(cells.items[0].packages, 6);
+    assert.equal(cells.items[0].productModel, '1.5dtex * 38mm');
     assert.equal(cells.items[0].run.id, detail.run.id);
     assert.equal(cells.items[0].run.status, 'shadow');
+    const byModel = (await c.get('/stock/bucket-switch/cells?productKeyword=1.5dtex').expect(200)).body.data;
+    assert.equal(byModel.items.length, 1);
+    assert.equal(byModel.items[0].productCode, cell.productCode);
+    const previewByModel = (
+      await c.post('/stock/bucket-switch/preview', { ...cell, sourceType: 'count', candidates: countCandidates }).expect(200)
+    ).body.data;
+    assert.equal(previewByModel.cell.productModel, '1.5dtex * 38mm');
+    // F3：创建审计含 cell、expected、水位与影子键/件数摘要。
+    const createLog = await c.db.get(
+      "SELECT after_json FROM operation_log WHERE target_id=? AND action='stock.bucket_switch.create'",
+      [detail.run.id],
+    );
+    const createAfter = JSON.parse(String(createLog?.after_json)) as {
+      cell: { productCode: string };
+      expectedWeightGrams: number;
+      watermark: number;
+      shadowKeys: Array<{ pieces: number; pieceWeightGrams: number }>;
+    };
+    assert.equal(createAfter.cell.productCode, cell.productCode);
+    assert.equal(createAfter.expectedWeightGrams, expected.weightGrams);
+    assert.equal(typeof createAfter.watermark, 'number');
+    assert.equal(createAfter.shadowKeys.length, 1);
+    assert.equal(createAfter.shadowKeys[0]!.pieces, 6);
 
     const replay = await c.post('/stock/bucket-switch/runs', createRunBody(), key).expect(200);
     assert.equal((replay.body.data as { run: { id: string } }).run.id, detail.run.id);
@@ -105,6 +131,30 @@ test('P3-3b2b3 影子→提升：成对流水净额 0、聚合置 0、影子转�
     assert.equal(read.events.length, 2);
     assert.equal(read.events[0].action, '提升库存切换');
     assert.equal(read.events[0].reason, '验收提升');
+    // F3：提升审计 before 保留影子键/件数与 expected/水位，after 含聚合置 0 与提升件数。
+    const promoteLog = await c.db.get(
+      "SELECT before_json,after_json FROM operation_log WHERE target_id=? AND action='stock.bucket_switch.promote'",
+      [detail.run.id],
+    );
+    const promoteBefore = JSON.parse(String(promoteLog?.before_json)) as {
+      expectedPackages: number;
+      watermark: number;
+      shadowPieces: number;
+      shadowKeys: Array<{ pieces: number }>;
+    };
+    const promoteAfter = JSON.parse(String(promoteLog?.after_json)) as {
+      status: string;
+      aggregatePackages: number;
+      bucketPieces: number;
+    };
+    assert.equal(promoteBefore.expectedPackages, 6);
+    assert.equal(typeof promoteBefore.watermark, 'number');
+    assert.equal(promoteBefore.shadowPieces, 6);
+    assert.equal(promoteBefore.shadowKeys.length, 1);
+    assert.equal(promoteBefore.shadowKeys[0]!.pieces, 6);
+    assert.equal(promoteAfter.status, 'promoted');
+    assert.equal(promoteAfter.aggregatePackages, 0);
+    assert.equal(promoteAfter.bucketPieces, 6);
   } finally {
     await c.dispose();
   }
@@ -218,6 +268,25 @@ test('P3-3b2b3 abort/接管：零删除、原地复用、旧 run 不可再提升
     assert.equal(Number(kept?.is_shadow), 1);
     assert.deepEqual(await stockOf(c.db), { packages: 6, tonnes: '1.8000' });
     assert.equal(await journalCount(c.db), 0);
+    // F3：中止审计 before/after 都保留 cell、expected、水位与影子键/件数。
+    const abortLog = await c.db.get(
+      "SELECT before_json,after_json FROM operation_log WHERE target_id=? AND action='stock.bucket_switch.abort'",
+      [created.run.id],
+    );
+    const abortBefore = JSON.parse(String(abortLog?.before_json)) as {
+      cell: { productCode: string };
+      expectedPackages: number;
+      watermark: number;
+      shadowKeys: Array<{ pieces: number }>;
+    };
+    const abortAfter = JSON.parse(String(abortLog?.after_json)) as { status: string; reason: string };
+    assert.equal(abortBefore.cell.productCode, cell.productCode);
+    assert.equal(abortBefore.expectedPackages, 6);
+    assert.equal(typeof abortBefore.watermark, 'number');
+    assert.equal(abortBefore.shadowKeys.length, 1);
+    assert.equal(abortBefore.shadowKeys[0]!.pieces, 6);
+    assert.equal(abortAfter.status, 'aborted');
+    assert.equal(abortAfter.reason, '验收中止');
     const blocked = await c.post('/stock/bucket-switch/runs', createRunBody()).expect(409);
     assert.equal(blocked.body.code, 'BUCKET_SWITCH_IN_PROGRESS');
 
@@ -270,6 +339,132 @@ test('P3-3b2b3 abort/接管：零删除、原地复用、旧 run 不可再提升
     assert.equal(
       Number((await c.db.get('SELECT COUNT(*) AS n FROM stock_bucket_switch_runs'))?.n),
       2,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P3-3b2b3 接管链两次换键：非 shadow 0 件行可复用，可回旧桶键', async () => {
+  const c = await switchFixture();
+  try {
+    const runA = (
+      await c
+        .post(
+          '/stock/bucket-switch/runs',
+          createRunBody({
+            candidates: [
+              { batchId: null, grade: null, pieceWeightGrams: 250000, pieces: 3 },
+              { batchId: null, grade: null, pieceWeightGrams: 350000, pieces: 3 },
+            ],
+          }),
+        )
+        .expect(200)
+    ).body.data.run.id as string;
+    await c.post(`/stock/bucket-switch/runs/${runA}/abort`, { reason: '验收：中止 A' }).expect(200);
+    // A → B：换到 300000 单键，A 的旧键清零并保留 superseded 归属。
+    const runB = (
+      await c
+        .post(`/stock/bucket-switch/runs/${runA}/retry`, {
+          sourceType: 'count',
+          candidates: [{ batchId: null, grade: null, pieceWeightGrams: 300000, pieces: 6 }],
+          reason: '验收：接管 B',
+        })
+        .expect(200)
+    ).body.data.run.id as string;
+    const pid = await productId(c.db);
+    let shadows = await c.db.all(
+      `SELECT piece_weight_grams,pieces,switch_run_id FROM stock_buckets
+       WHERE product_id=? AND is_shadow=1 ORDER BY piece_weight_grams`,
+      [pid],
+    );
+    assert.deepEqual(
+      shadows.map((row) => [Number(row.piece_weight_grams), Number(row.pieces), String(row.switch_run_id)]),
+      [
+        [250000, 0, runA],
+        [300000, 6, runB],
+        [350000, 0, runA],
+      ],
+    );
+    // B → C（显式放弃 shadow）：回到 A 的旧桶键；修复前此处 409。
+    const runC = (
+      await c
+        .post(`/stock/bucket-switch/runs/${runB}/retry`, {
+          sourceType: 'count',
+          candidates: [
+            { batchId: null, grade: null, pieceWeightGrams: 250000, pieces: 3 },
+            { batchId: null, grade: null, pieceWeightGrams: 350000, pieces: 3 },
+          ],
+          abandonShadow: true,
+          reason: '验收：接管 C 回旧桶键',
+        })
+        .expect(200)
+    ).body.data.run.id as string;
+    shadows = await c.db.all(
+      `SELECT piece_weight_grams,pieces,switch_run_id FROM stock_buckets
+       WHERE product_id=? AND is_shadow=1 ORDER BY piece_weight_grams`,
+      [pid],
+    );
+    assert.deepEqual(
+      shadows.map((row) => [Number(row.piece_weight_grams), Number(row.pieces), String(row.switch_run_id)]),
+      [
+        [250000, 3, runC],
+        [300000, 0, runB],
+        [350000, 3, runC],
+      ],
+    );
+    // F3：接管前冻结旧 run 证据（旧键/件数），after 记录新 run 证据。
+    const supersedeA = await c.db.get(
+      "SELECT before_json,after_json FROM operation_log WHERE target_id=? AND action='stock.bucket_switch.supersede'",
+      [runA],
+    );
+    const beforeA = JSON.parse(String(supersedeA?.before_json)) as {
+      status: string;
+      shadowKeys: Array<{ pieceWeightGrams: number; pieces: number }>;
+    };
+    const afterA = JSON.parse(String(supersedeA?.after_json)) as {
+      status: string;
+      shadowKeys: Array<{ pieceWeightGrams: number; pieces: number }>;
+    };
+    assert.equal(beforeA.status, 'aborted');
+    assert.deepEqual(
+      beforeA.shadowKeys.map((row) => [row.pieceWeightGrams, row.pieces]),
+      [
+        [250000, 3],
+        [350000, 3],
+      ],
+    );
+    assert.equal(afterA.status, 'superseded');
+    assert.deepEqual(
+      afterA.shadowKeys.map((row) => [row.pieceWeightGrams, row.pieces]),
+      [[300000, 6]],
+    );
+    await c.post(`/stock/bucket-switch/runs/${runC}/promote`, { reason: '验收：提升 C' }).expect(200);
+    const real = await c.db.all(
+      `SELECT piece_weight_grams,pieces FROM stock_buckets
+       WHERE product_id=? AND is_shadow=0 ORDER BY piece_weight_grams`,
+      [pid],
+    );
+    assert.deepEqual(
+      real.map((row) => [Number(row.piece_weight_grams), Number(row.pieces)]),
+      [
+        [250000, 3],
+        [350000, 3],
+      ],
+    );
+    const statuses = new Map(
+      (await c.db.all('SELECT id,status FROM stock_bucket_switch_runs')).map((row) => [
+        String(row.id),
+        String(row.status),
+      ]),
+    );
+    assert.equal(statuses.get(runA), 'superseded');
+    assert.equal(statuses.get(runB), 'superseded');
+    assert.equal(statuses.get(runC), 'promoted');
+    // 零删除：旧 run 的 0 件影子行仍在。
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM stock_buckets WHERE product_id=? AND is_shadow=1', [pid]))?.n),
+      1,
     );
   } finally {
     await c.dispose();

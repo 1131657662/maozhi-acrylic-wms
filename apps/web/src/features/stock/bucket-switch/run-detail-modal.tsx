@@ -42,7 +42,6 @@ export function RunDetailModal({ run, close }: { run: BucketSwitchRun; close: ()
                   label: t.detail.shadow,
                   children: `${data.run.shadow.pieces} 件 / ${tonnes(data.run.shadow.weightGrams)} 吨`,
                 },
-                { key: 'watermark', label: t.detail.watermark, children: data.run.watermark },
                 { key: 'createdBy', label: t.detail.createdBy, children: data.run.createdBy },
                 { key: 'createdAt', label: t.detail.createdAt, children: listTime(data.run.createdAt) },
                 {

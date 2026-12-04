@@ -77,7 +77,7 @@ export async function listSwitchCells(db: Database, query: BucketSwitchCellQuery
     values.push(query.ownerCode);
   }
   if (query.productKeyword) {
-    where.push('(s.product_code LIKE ? OR p.name LIKE ? OR p.source_model LIKE ?)');
+    where.push('(s.product_code LIKE ? OR p.name LIKE ? OR p.model LIKE ?)');
     const like = `%${query.productKeyword}%`;
     values.push(like, like, like);
   }
@@ -87,7 +87,7 @@ export async function listSwitchCells(db: Database, query: BucketSwitchCellQuery
   }
   const rows = (await db.all(
     `SELECT s.warehouse_code,w.name AS warehouse_name,s.owner_code,ow.name AS owner_name,
-      s.product_code,p.name AS product_name,p.source_model AS product_model,p.id AS product_id,
+      s.product_code,p.name AS product_name,p.model AS product_model,p.id AS product_id,
       s.packages,s.weight_tonnes
      FROM stock s
      JOIN master_products p ON p.code=s.product_code

@@ -185,7 +185,7 @@ function CellTable({
                 {t.paused}
               </Tag>
             ) : (
-              <Typography.Text type="secondary">{t.canSwitch}</Typography.Text>
+              <Typography.Text type="secondary">{t.stocktakeClear}</Typography.Text>
             ),
         },
         {

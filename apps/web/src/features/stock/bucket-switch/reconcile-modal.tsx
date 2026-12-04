@@ -47,7 +47,6 @@ export function ReconcileModal({ run, close }: { run: BucketSwitchRun; close: ()
                   label: t.reconcile.expected,
                   children: `${data.run.expectedPackages} 包 / ${tonnes(data.run.expectedWeightGrams)} 吨`,
                 },
-                { key: 'watermark', label: t.reconcile.watermark, children: data.watermark },
                 {
                   key: 'shadow',
                   label: t.reconcile.shadow,

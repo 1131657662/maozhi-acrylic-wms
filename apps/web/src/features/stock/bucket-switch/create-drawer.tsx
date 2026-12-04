@@ -248,7 +248,6 @@ function PreviewResult({
             label: t.previewCandidates,
             children: `${check.candidatePieces} 件 / ${tonnes(check.candidateWeightGrams)} 吨`,
           },
-          { key: 'watermark', label: t.previewWatermark, children: preview.watermark },
           {
             key: 'matches',
             label: t.previewDiff,

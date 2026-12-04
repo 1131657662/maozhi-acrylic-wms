@@ -46,7 +46,7 @@ export function blocker(code: string, message: string): BucketSwitchBlocker {
  */
 export async function loadLiveCell(db: Database, key: CellKey, lock = false): Promise<LiveCell> {
   const product = await db.get(
-    `SELECT id,name,source_model,owner_code,active,inventory_eligible,source_del_flag
+    `SELECT id,name,model,owner_code,active,inventory_eligible,source_del_flag
      FROM master_products WHERE code=? ${lock ? 'FOR SHARE' : ''}`,
     [key.productCode],
   );
@@ -78,7 +78,7 @@ export async function loadLiveCell(db: Database, key: CellKey, lock = false): Pr
     ownerName: String(names?.owner_name ?? key.ownerCode),
     productId: String(product!.id),
     productName: String(product!.name),
-    productModel: product!.source_model == null ? null : String(product!.source_model),
+    productModel: product!.model == null ? null : String(product!.model),
     packages: Number(stock.packages),
     weightGrams: decimalToGrams(stock.weight_tonnes),
   };
@@ -126,7 +126,7 @@ export async function stocktakePaused(db: Database, warehouse: string): Promise<
 }
 
 export const RUN_SELECT = `SELECT r.*,w.name AS warehouse_name,ow.name AS owner_name,
-  p.code AS product_code,p.name AS product_name,p.source_model AS product_model,
+  p.code AS product_code,p.name AS product_name,p.model AS product_model,
   (SELECT COALESCE(SUM(b.pieces),0) FROM stock_buckets b WHERE b.switch_run_id=r.id AND b.is_shadow=1) AS shadow_pieces,
   (SELECT COALESCE(SUM(b.pieces*b.piece_weight_grams),0) FROM stock_buckets b
     WHERE b.switch_run_id=r.id AND b.is_shadow=1) AS shadow_grams
@@ -218,5 +218,68 @@ export async function readRunDetail(db: Database, id: string): Promise<BucketSwi
       createdAt: String(row.created_at),
       reason: row.reason == null ? null : String(row.reason),
     })),
+  };
+}
+
+/** 切换审计证据：cell 身份 + expected + 水位 + 影子键/件数摘要（F3）。 */
+export interface SwitchEvidence {
+  status: string;
+  cell: {
+    warehouseCode: string;
+    warehouseName: string;
+    ownerCode: string;
+    ownerName: string;
+    productCode: string;
+    productName: string;
+    productModel: string | null;
+  };
+  expectedPackages: number;
+  expectedWeightGrams: number;
+  watermark: number;
+  shadowPieces: number;
+  shadowWeightGrams: number;
+  shadowKeys: BucketSwitchCandidateRow[];
+}
+
+export function evidenceFromDetail(detail: BucketSwitchRunDetail): SwitchEvidence {
+  const run = detail.run;
+  return {
+    status: run.status,
+    cell: {
+      warehouseCode: run.warehouseCode,
+      warehouseName: run.warehouseName,
+      ownerCode: run.ownerCode,
+      ownerName: run.ownerName,
+      productCode: run.productCode,
+      productName: run.productName,
+      productModel: run.productModel,
+    },
+    expectedPackages: run.expectedPackages,
+    expectedWeightGrams: run.expectedWeightGrams,
+    watermark: run.watermark,
+    shadowPieces: run.shadow.pieces,
+    shadowWeightGrams: run.shadow.weightGrams,
+    shadowKeys: detail.shadowRows,
+  };
+}
+
+export function emptyEvidence(cell: LiveCell): SwitchEvidence {
+  return {
+    status: 'none',
+    cell: {
+      warehouseCode: cell.warehouseCode,
+      warehouseName: cell.warehouseName,
+      ownerCode: cell.ownerCode,
+      ownerName: cell.ownerName,
+      productCode: cell.productCode,
+      productName: cell.productName,
+      productModel: cell.productModel,
+    },
+    expectedPackages: 0,
+    expectedWeightGrams: 0,
+    watermark: 0,
+    shadowPieces: 0,
+    shadowWeightGrams: 0,
+    shadowKeys: [],
   };
 }

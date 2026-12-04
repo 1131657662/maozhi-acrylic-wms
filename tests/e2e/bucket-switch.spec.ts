@@ -97,8 +97,14 @@ test('库存切换页签：候选来源提示、空态与错误态，1440/1280 �
   await expect(row).toHaveCount(1);
   await expect(row.getByTestId('switch-cell-packages')).toHaveText('2');
   await expect(row.getByTestId('switch-cell-tonnes')).toHaveText('0.6000');
+  // F1：型号取 master_products.model（本地新建商品），不是旧 ERP 快照列。
+  await expect(row).toContainText('1.5dtex * 38mm');
   await expect(row.getByTestId('switch-cell-rebuild')).toHaveText('需实盘');
-  await expect(row.getByText('可切换', { exact: true })).toBeVisible();
+  await expect(row.getByText('未暂停', { exact: true })).toBeVisible();
+  // 按型号搜索命中同一商品，再回到名称筛选继续后续操作。
+  await filterCells(page, '1.5dtex');
+  await expect(cellRow(page, cell.productName)).toHaveCount(1);
+  await filterCells(page, cell.productName);
   // 尚无运行：运行列表显示空态。
   await expect(page.getByTestId('switch-runs')).toContainText('暂无切换运行记录');
 

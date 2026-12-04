@@ -139,12 +139,14 @@
 
 - 入口：`GET /stock/bucket-switch/cells`、`POST /stock/bucket-switch/preview`、`POST /stock/bucket-switch/runs`、`GET /stock/bucket-switch/runs`、`GET /stock/bucket-switch/runs/:id`、`POST /stock/bucket-switch/runs/:id/{reconcile|promote|abort|retry}`；全部 web + admin（维护页「库存切换」页签），写接口带 `Idempotency-Key`。
 - 只处理 `stock.source_del_flag=0` 的 live 聚合 cell；`source_del_flag=1` 历史快照不参与 expected/水位/置 0。旧库未应用 045 时接口 409 `BUCKET_SWITCH_UNSUPPORTED`，写入守卫 no-op。
-- 建 run：锁 cell；expected=当前包/克重；`journal_watermark`=该 cell aggregate 层 `MAX(stock_journal.id)`（仅 del=0）。写 `stock_bucket_switch_runs(status='shadow')` + 影子桶（`is_shadow=1`、`switch_run_id`），**不写流水、不改 `stock`**；同业务键影子行原地复用（含 promoted run 留下的 0 件行）。
+- 建 run：锁 cell；expected=当前包/克重；`journal_watermark`=该 cell aggregate 层 `MAX(stock_journal.id)`（仅 del=0）。写 `stock_bucket_switch_runs(status='shadow')` + 影子桶（`is_shadow=1`、`switch_run_id`），**不写流水、不改 `stock`**；同业务键影子行原地复用（含 promoted/aborted/superseded 留下的 0 件行）；仍有件数的 aborted/superseded 影子行须走接管。
 - 候选两类：**可重建**仅限纯聚合 cell（无实桶/桶流水，全部 aggregate 流水可追溯到 `inbound.confirm` 件重行且 Σ件数/Σ折吨=stock）；**实盘**逐完整桶键录件数，合计必须与 expected 精确相等；差异先用既有聚合层盘点对齐，切换事务内不写差异。
-- 提升：单事务（`lockInventoryWriter` → cell → run → 影子行排序锁）；校验 expected/水位/影子合计；写同一 `stock.bucket_switch` 操作的成对流水（aggregate `-expected` + 每桶 `+pieces`，净额 0），只把 del=0 cell 置 0；同键无实桶则转正、已有实桶则并入并把影子行 `pieces=0` 保留；失败零库存写入、run 置 `aborted`（409 `BUCKET_SWITCH_STALE`）。
-- abort 只改状态并留审计；retry 仅接受 `aborted` 或显式 `abandonShadow` 的 shadow，旧 run → `superseded`，影子行原地改归属/件数，不再候选置 0 保留，零删除。
+- 提升：单事务（`lockInventoryWriter` → run → cell → 影子行排序锁）；校验 expected/水位/影子合计；写同一 `stock.bucket_switch` 操作的成对流水（aggregate `-expected` + 每桶 `+pieces`，净额 0），只把 del=0 cell 置 0；同键无实桶则转正、已有实桶则并入并把影子行 `pieces=0` 保留；失败零库存写入、run 置 `aborted`（409 `BUCKET_SWITCH_STALE`）。
+- abort 只改状态并留审计；retry 仅接受 `aborted` 或显式 `abandonShadow` 的 shadow，旧 run → `superseded`，影子行原地改归属/件数，不再候选置 0 保留，零删除；接管时可复用任意非 shadow run 的 0 件影子行（接管链两次换键可回旧桶键）。
+- 审计：四类动作的 before/after 含 `cell`（仓/货主/商品身份与名称）、expected 包/克重、`watermark`、`shadowKeys`（完整桶键+件数）与影子合计；接管/提升在改写影子行前冻结旧证据，避免原地复用后不可追溯。
 - 守卫：`stock/bucket-switch/guard.ts` 的 `assertNoShadowSwitch` 挂在 `postInboundLines`/`prepareInventory`/聚合盘点回写/盘盈发现行；影子期该 cell 的 aggregate 变动 409 `BUCKET_SWITCH_IN_PROGRESS`，桶层写入与日期更正不拦；聚合层盘点建单在影子期 409。
 - Web（t3）：系统维护页新增「库存切换」页签（不新增路由/侧栏，整页仍 admin-only）。`features/stock/bucket-switch/`：可切 cell 表（商品/型号、聚合包/吨、候选来源、运行状态、盘点暂停、发起切换）、运行表（状态/expected/影子合计/详情/对账/提升/中止/接管）、发起抽屉（来源选择、实盘候选逐桶编辑、预检对账、原因与确认）、提升/中止二次确认、只读对账弹窗、运行详情（影子行与审计事件）、接管抽屉（只提供逐桶实盘；影子期需显式放弃）。409 写失败按动作显示中文提示；旧库 409 显示「未启用切换工具」。E2E `tests/e2e/bucket-switch.spec.ts` 覆盖列表/空错态/预检/建影子/提升/中止/接管/1440·1280/仓管员不可见。
+- 展示口径：商品「型号」取 `master_products.model`（本地商品字段，`source_model` 仅是旧 ERP 快照列）；盘点状态列显示「盘点暂停/未暂停」状态值，不把动作词当状态；预检、详情、对账不展示 `stock_journal.id` 内部水位值（仅服务端校验与审计原始数据可用）。
 
 ## 4. 数据流与表
 

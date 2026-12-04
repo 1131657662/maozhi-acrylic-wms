@@ -5,7 +5,7 @@ import {
   type BucketSwitchCandidate,
 } from '@wms/contracts';
 import type { Database, Row } from '../../../db/mysql.ts';
-import { decimalToGrams, gramsToDecimal } from '../../../db/weight.ts';
+import { gramsToDecimal } from '../../../db/weight.ts';
 import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../../shared/idempotency.ts';
@@ -14,7 +14,7 @@ import { activeMaster } from '../../master-data/catalogs.ts';
 import { assertWarehouseOpen } from '../../stocktake/window.ts';
 import { assertReconciled, resolveCandidates } from './candidates.ts';
 import { loadCellForWrite, requireSwitchReady } from './cells.ts';
-import { bucketKey, readRunDetail, watermarkOf } from './shared.ts';
+import { bucketKey, emptyEvidence, evidenceFromDetail, readRunDetail, watermarkOf } from './shared.ts';
 
 interface OldShadowRow extends Row {
   batch_id: string | null;
@@ -54,6 +54,8 @@ export async function retryRun(
       throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '已提升或已被接管的运行不能再接管', 409);
     if (oldStatus === 'shadow' && !payload.abandonShadow)
       throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '影子期运行仍在进行；如确认放弃，请显式勾选放弃后再接管', 409);
+    // 接管会原地改写旧影子行；先把旧 run 的键/件数/expected/水位冻结进审计证据（F3）。
+    const oldEvidence = evidenceFromDetail(await readRunDetail(tx, id));
     const product = await tx.get('SELECT code FROM master_products WHERE id=?', [String(old.product_id)]);
     if (!product) throw new AppError('BUCKET_SWITCH_NOT_LIVE', '商品不存在，不能接管', 422);
     const productCode = String(product.code);
@@ -144,7 +146,10 @@ export async function retryRun(
         ],
       );
       if (existing) {
-        if (Number(existing.pieces) !== 0 || String(existing.status) !== 'promoted')
+        const reusable =
+          Number(existing.pieces) === 0 &&
+          ['promoted', 'aborted', 'superseded'].includes(String(existing.status));
+        if (!reusable)
           throw new AppError('BUCKET_SWITCH_IN_PROGRESS', '候选桶键仍被其它切换运行的影子桶占用', 409);
         await tx.run(
           `UPDATE stock_buckets SET switch_run_id=?,pieces=?,updated_at=UTC_TIMESTAMP(3)
@@ -186,15 +191,15 @@ export async function retryRun(
       [newId, actor.username, id, oldStatus],
     );
     const detail = await readRunDetail(tx, newId);
+    const newEvidence = evidenceFromDetail(detail);
     await audit(tx, actor, {
       action: 'stock.bucket_switch.create',
       targetId: newId,
-      before: { status: 'none', packages: 0, weightGrams: 0, watermark: 0 },
+      before: emptyEvidence(cell),
       after: {
-        status: 'shadow',
+        ...newEvidence,
         packages: cell.packages,
         weightGrams: cell.weightGrams,
-        watermark,
         reason: payload.reason,
         reopenedFromRunId: id,
       },
@@ -202,17 +207,12 @@ export async function retryRun(
     await audit(tx, actor, {
       action: 'stock.bucket_switch.supersede',
       targetId: id,
-      before: {
-        status: oldStatus,
-        packages: Number(old.expected_packages),
-        weightGrams: decimalToGrams(old.expected_tonnes),
-        watermark: Number(old.journal_watermark),
-      },
+      before: oldEvidence,
       after: {
+        ...newEvidence,
         status: 'superseded',
         packages: cell.packages,
         weightGrams: cell.weightGrams,
-        watermark,
         reason: payload.reason,
         supersededByRunId: newId,
       },

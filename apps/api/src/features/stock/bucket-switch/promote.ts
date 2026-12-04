@@ -15,7 +15,14 @@ import { insertBucketJournal } from '../../inventory/bucket-journal.ts';
 import { assertPeriodsOpen } from '../../accounting-periods/guard.ts';
 import { activeMaster } from '../../master-data/catalogs.ts';
 import { assertWarehouseOpen } from '../../stocktake/window.ts';
-import { blocker, readRunOrThrow, shadowTotals } from './shared.ts';
+import {
+  blocker,
+  evidenceFromDetail,
+  readRunDetail,
+  readRunOrThrow,
+  shadowTotals,
+  type SwitchEvidence,
+} from './shared.ts';
 import { requireSwitchReady } from './cells.ts';
 
 interface ShadowRow extends Row {
@@ -36,13 +43,15 @@ async function abortedForStale(
   reason: string,
   blockers: BucketSwitchBlocker[],
   actor: Actor,
+  evidence: SwitchEvidence,
 ): Promise<void> {
   await tx.run("UPDATE stock_bucket_switch_runs SET status='aborted' WHERE id=? AND status='shadow'", [runId]);
   await audit(tx, actor, {
     action: 'stock.bucket_switch.abort',
     targetId: runId,
-    before: { status: 'shadow' },
+    before: evidence,
     after: {
+      ...evidence,
       status: 'aborted',
       reason: `提升校验未通过，自动中止：${reason}`,
       blocker: blockers.map((item) => item.message).join('；'),
@@ -51,7 +60,7 @@ async function abortedForStale(
 }
 
 /**
- * 提升：单事务、全局写锁 + cell 行锁 + 水位 backstop。
+ * 提升：单事务、全局写锁 + run 行锁 + cell 行锁 + 水位 backstop。
  * 只把 del=0 聚合 cell 置 0；同键无实桶转正、已有实桶并入并把影子行 pieces=0 保留。
  * 校验失败时零库存写入，run 置 aborted 并留审计。
  */
@@ -75,6 +84,7 @@ export async function promoteRun(
     );
     if (replay) return { result: replay };
     await requireSwitchReady(tx);
+    // F4：锁顺序固定为 run → cell（run 状态是提升唯一闸门；写入由 lockInventoryWriter 全局串行）。
     const row = await tx.get('SELECT * FROM stock_bucket_switch_runs WHERE id=? FOR UPDATE', [id]);
     if (!row) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换运行不存在', 404);
     if (String(row.status) !== 'shadow')
@@ -88,6 +98,7 @@ export async function promoteRun(
       expectedWeightGrams: decimalToGrams(row.expected_tonnes),
       watermark: Number(row.journal_watermark),
     };
+    const beforeEvidence = evidenceFromDetail(await readRunDetail(tx, id));
     await activeMaster(tx, 'warehouses', run.warehouseCode);
     await activeMaster(tx, 'owners', run.ownerCode);
     await assertWarehouseOpen(tx, run.warehouseCode);
@@ -121,7 +132,7 @@ export async function promoteRun(
     if (Number(watermark?.n ?? 0) > run.watermark)
       blockers.push(blocker('BUCKET_SWITCH_STALE', '影子期存在聚合层流水，提升会中止'));
     if (blockers.length) {
-      await abortedForStale(tx, run.id, payload.reason, blockers, actor);
+      await abortedForStale(tx, run.id, payload.reason, blockers, actor, beforeEvidence);
       return { stale: true, blockers };
     }
     const rows = (await tx.all(
@@ -132,9 +143,11 @@ export async function promoteRun(
     const totals = await shadowTotals(tx, id);
     if (!rows.length || totals.pieces !== run.expectedPackages || totals.weightGrams !== run.expectedWeightGrams) {
       const mismatch = [blocker('BUCKET_SWITCH_STALE', '影子桶合计与 expected 不一致，提升会中止')];
-      await abortedForStale(tx, run.id, payload.reason, mismatch, actor);
+      await abortedForStale(tx, run.id, payload.reason, mismatch, actor, beforeEvidence);
       return { stale: true, blockers: mismatch };
     }
+    // 提升前冻结证据：影子行会被转正/置 0，审计必须保留原键与件数。
+    const before = beforeEvidence;
     const operation = await createOperation(tx, 'stock.bucket_switch', run.id, payload.reason, actor);
     const effective = await effectiveDateFor(tx, operation);
     await assertPeriodsOpen(tx, [effective.date]);
@@ -237,16 +250,14 @@ export async function promoteRun(
     await audit(tx, actor, {
       action: 'stock.bucket_switch.promote',
       targetId: id,
-      before: {
-        status: 'shadow',
-        packages: run.expectedPackages,
-        weightGrams: run.expectedWeightGrams,
-        watermark: run.watermark,
-      },
+      before,
       after: {
+        ...before,
         status: 'promoted',
         packages: 0,
         weightGrams: 0,
+        aggregatePackages: 0,
+        aggregateWeightGrams: 0,
         watermark: Number(watermark?.n ?? 0),
         reason: payload.reason,
         operationId: operation.id,

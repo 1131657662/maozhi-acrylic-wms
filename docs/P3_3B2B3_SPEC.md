@@ -9,7 +9,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 范围 | ① **可切 cell 与预检**：只列 `stock.source_del_flag=0` 且商品有库存资格的 live 聚合 cell；del=1 历史快照永不参与；预检返回 expected 包/吨、aggregate 水位、候选桶键与对账差额、阻断原因、是否已有运行/盘点窗口。② **候选来源**：**可重建**按 §5.2 从 `piece_weight` 入库证据推导桶键（仅纯聚合 cell，全部聚合流水可追溯到件重入库，Σ件数/Σ折吨与 `stock` 精确相等）；**实盘**由操作员逐桶键录入件数（Σ必须与 expected 完全相等；有差异先走既有聚合层盘点入账，切换事务内不写差异）。③ **影子 run**：写 `stock_bucket_switch_runs`（`status='shadow'`）+ 影子桶（`is_shadow=1`、`switch_run_id`），**不写流水、不改聚合**；同业务键复用 0 件影子行，不插入重复。④ **提升**：单事务、全局写锁 + cell 行锁 + 水位 backstop，写同一 `stock.bucket_switch` 操作的成对流水（aggregate `-expected` + bucket `+pieces×grams`，净额 0），只把 del=0 聚合 cell 置 0，影子转实桶/并入实桶并把影子行保留为 0 件；run → `promoted` + `promoted_operation_id`。⑤ **abort/接管**：abort 只改状态并留痕；重跑走接管事务（旧 run → `superseded` + 链接，新 run `reopened_from_run_id`，影子行原地改归属/件数或置 0 保留，新键插入，零删除）。⑥ **守卫**：影子期对同一 cell 的聚合层变动在写入端 409 `BUCKET_SWITCH_IN_PROGRESS`；桶层写入不拦。⑦ **审计**：创建/提升/中止/接管四类 `operation_log`（before/after、操作人、原因），列表不展示 UUID。⑧ **Web 运维入口**：系统维护页新增「库存切换」页签（不新增路由/侧栏）。 |
+| 范围 | ① **可切 cell 与预检**：只列 `stock.source_del_flag=0` 且商品有库存资格的 live 聚合 cell；del=1 历史快照永不参与；预检返回 expected 包/吨、aggregate 水位、候选桶键与对账差额、阻断原因、是否已有运行/盘点窗口。② **候选来源**：**可重建**按 §5.2 从 `piece_weight` 入库证据推导桶键（仅纯聚合 cell，全部聚合流水可追溯到件重入库，Σ件数/Σ折吨与 `stock` 精确相等）；**实盘**由操作员逐桶键录入件数（Σ必须与 expected 完全相等；有差异先走既有聚合层盘点入账，切换事务内不写差异）。③ **影子 run**：写 `stock_bucket_switch_runs`（`status='shadow'`）+ 影子桶（`is_shadow=1`、`switch_run_id`），**不写流水、不改聚合**；同业务键复用 0 件影子行，不插入重复。④ **提升**：单事务、全局写锁 + run 行锁 + cell 行锁 + 水位 backstop，写同一 `stock.bucket_switch` 操作的成对流水（aggregate `-expected` + bucket `+pieces×grams`，净额 0），只把 del=0 聚合 cell 置 0，影子转实桶/并入实桶并把影子行保留为 0 件；run → `promoted` + `promoted_operation_id`。⑤ **abort/接管**：abort 只改状态并留痕；重跑走接管事务（旧 run → `superseded` + 链接，新 run `reopened_from_run_id`，影子行原地改归属/件数或置 0 保留，新键插入，零删除）。⑥ **守卫**：影子期对同一 cell 的聚合层变动在写入端 409 `BUCKET_SWITCH_IN_PROGRESS`；桶层写入不拦。⑦ **审计**：创建/提升/中止/接管四类 `operation_log`（before/after、操作人、原因），列表不展示 UUID。⑧ **Web 运维入口**：系统维护页新增「库存切换」页签（不新增路由/侧栏）。 |
 | 涉及文件 | 本规格；`P3_3B_SPEC` §5.4/§9/§10、`IMPLEMENTATION_PLAN`、`DECISION_LOG`、`docs/README.md`。实现清单见 §11。 |
 | 必须守住的不变量 | ① **总量守恒**：提升前后 `聚合 + Σ实桶` 不变；成对流水净额 0；桶吨 `Σpieces×grams` 精确等于 `expected_tonnes`（100g 整数克）。② **一层只算一次**：桶行聚合 delta 与聚合前后值恒 0；聚合行桶键与 `pieces_*` 恒 NULL；不存在 `inventory_layer='switch'`。③ **影子不计**：`is_shadow=1` 不进入任何库存口径、报表、可用量、导出，且不写流水；影子行只服务切换与对账。④ **只 live**：创建/expected/水位/提升/置 0 只用 `source_del_flag=0`；del=1 行与其流水原样保留，不参与、不被置 0。⑤ **零删除**：run 与影子行任何状态都不删除、不物理清理；只改状态/件数/归属并写审计。⑥ **不改日常写入口径**：入库/出库/撤销/更正/调整/盘点的数量计算、错误码与单据语义不变；仅新增「影子期聚合层变动 → 409」守卫（无影子运行时行为不变）。⑦ **审计不可省**：四类动作必须有 before/after 与原因；失败提升必须留 abort 痕迹。⑧ 端侧不参与；Web 是唯一确认点。 |
 | 明确不做 | §5.1 保留策略的代码与后台自动任务；按比例/平均值/平均件重拆分；桶→聚合回切；入库件重单撤销/更正；切换实盘的自动差异入账（差异先走既有聚合层盘点）；盘点/报表/工作台/库存列表口径与展示改动；`StockBalance` 写服务、分层周转/分层列；`stock`→`stock_aggregate`；PDA/小程序；P2-6；历史单据迁移；桶键/`is_shadow` 语义变更；新增迁移。 |
@@ -97,7 +97,7 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 - 同一 live cell 同时最多 1 条 `status='shadow'` 的 run（创建事务内按 cell 行锁校验），冲突 409 `BUCKET_SWITCH_IN_PROGRESS`。
 - run 与影子行**零删除**；`promoted`/`aborted`/`superseded` 都是审计证据，只改状态与链接。
 - 创建时若同键已有 `is_shadow=1` 行：
-  - 属于 `promoted` run 且 `pieces=0`：允许复用（`UPDATE switch_run_id`/`pieces`，写审计）；
+  - 属于**非 shadow run**（`promoted`/`aborted`/`superseded`）且 `pieces=0`：允许复用（`UPDATE switch_run_id`/`pieces`，写审计）；仍有件数的 aborted/superseded run 必须走接管；
   - 属于 `shadow` run：409 `BUCKET_SWITCH_IN_PROGRESS`（必须先显式放弃/接管）；
   - 属于 `aborted`/`superseded` run：409 `BUCKET_SWITCH_IN_PROGRESS`，提示走接管；
   - **一律原地复用，不插入重复行**（不撞 `(业务键,is_shadow)` 主键）。
@@ -113,7 +113,7 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 
 单事务，顺序固定：
 
-1. `lockInventoryWriter`（全局写锁，复用 `inventory/operation.ts`）→ 锁 cell 行 → 锁 run 行（`FOR UPDATE`）→ 按桶键排序锁影子行。
+1. `lockInventoryWriter`（全局写锁，复用 `inventory/operation.ts`）→ 锁 run 行（`FOR UPDATE`，状态是提升唯一闸门）→ 锁 cell 行（`FOR UPDATE`）→ 按桶键排序锁影子行。
 2. 校验 run 为 `shadow`、cell 为 live、水位/expected/影子合计全部通过；若 run 本身不是 `shadow`，直接 409（中止/接管分别处理，不改状态）；若因水位前进/expected 变化/影子合计不符而失败，回滚后单独把该 `shadow` run 置 `aborted` 并写审计（原因），返回 409 `BUCKET_SWITCH_STALE`。
 3. 写 `inventory_operations`（`operation_type='stock.bucket_switch'`，`target_id=run.id`，原因必填）与**成对流水**（同一 `operation_id`）：
    - aggregate 行：`inventory_layer='aggregate'`，`packages_delta=-expected_packages`、`tonnes_delta=-expected_tonnes`，before/after 为该 cell，`product_id/batch_id/grade/pieces_*` 全 NULL；
@@ -207,7 +207,8 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
   - `stock.bucket_switch.promote`（提升切换，dangerous）
   - `stock.bucket_switch.abort`（中止切换，dangerous）
   - `stock.bucket_switch.supersede`（接管切换，dangerous）
-- 每条审计：`target_id=run.id`，before/after 至少含 cell、expected、水位、状态、影子行摘要（键与件数）、原因、旧/新 run 链接；操作人取登录态。
+- 每条审计：`target_id=run.id`，before/after 至少含 `cell`（仓/货主/商品身份与名称）、expected 包/克重、`watermark`、`shadowKeys`（完整桶键 + 件数）、影子合计、状态、原因与旧/新 run 链接；操作人取登录态。
+- **接管前冻结证据**：接管会原地改写旧影子行，`supersede` 的 before 必须先读取旧 run 的键/件数/expected/水位再变更；提升的 before 同样在影子转正/置 0 前冻结。审计载荷保留完整影子键，不因后续复用而丢失。
 - 审计列表/详情按现有投影显示中文动作与业务值；不把 UUID 放进列表。
 
 ## 8. Web 运维入口（t3）
@@ -216,6 +217,7 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 - 页签内容：① 可切 cell 列表（仓/货主/商品、聚合包/吨、可重建/需实盘、运行状态、盘点暂停），操作「发起切换」；② 运行列表（状态：影子期/已提升/已中止/已接管；expected、操作人、时间、链接关系），操作「查看/对账/提升/中止/接管」；③ 发起抽屉：选 cell → 选来源（可重建/实盘）→ 预检（expected、候选、差额、阻断原因）→ 候选编辑（可重建可只读展示，实盘逐行录入桶键件数）→ 原因 → 确认。
 - **提升二次确认**：显示「聚合层将置 0、桶层转实桶、总量不变、成对流水」与 expected 摘要，需勾选/确认并填原因；危险操作不与主操作并排。
 - 状态与错误：空（无可切 cell）、加载、错误、进行中（同 cell 已有 shadow）、旧库不支持、盘点暂停、对账失败（差额/水位）、权限（非管理员显示 403 说明，沿用维护页既有）。
+- 盘点状态列只显示状态值（`盘点暂停` / `未暂停`），不把「可切换」等动作词当状态；预检、详情、对账**不展示** `stock_journal.id` 内部水位值（水位只用于服务端校验与审计原始数据）。
 - 文案：状态/来源/动作全部业务中文，不显示 `shadow/promoted/aggregate/bucket/UUID`；表内空值 `—`；不新增 UI 库/图表；token/间距沿用现有规范；1440/1280 无整页横向溢出。
 - E2E：新增 `tests/e2e/bucket-switch.spec.ts`，登记 `tests/e2e/impact-map.json`；覆盖列表/预检/建影子/提升/中止/接管/权限/空错态与截图（`.local/evidence/`，不进 Git）。
 
@@ -239,7 +241,7 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 3. **为何复用 0 件影子行而不是删除**：主键含 `is_shadow`，删除会丢失审计证据；复用+改归属+写审计满足 §5.4 第 6 步与零删除。
 4. **为何守卫放在写入口而不是只靠提升 backstop**：backstop 只能事后中止，期间会写出无法归因的聚合变动；主闸 409 让操作员先处理切换运行。
 5. **性能**：守卫按唯一 cell 批量查询；run 列表/详情走既有索引；候选上限 500 控制事务体量；不新增迁移索引。
-6. **锁顺序**：`lockInventoryWriter` → cell → run → 影子行（按键排序）；禁止反向获取，避免与日常写入死锁。
+6. **锁顺序**：`lockInventoryWriter` → run → cell → 影子行（按键排序）；run 状态是提升唯一闸门，禁止反向获取，避免与接管/日常写入死锁。
 
 ## 11. 涉及文件（实现清单）
 

@@ -10,7 +10,7 @@ import { activeMaster } from '../../master-data/catalogs.ts';
 import { assertWarehouseOpen } from '../../stocktake/window.ts';
 import { assertReconciled, resolveCandidates } from './candidates.ts';
 import { loadCellForWrite, requireSwitchReady } from './cells.ts';
-import { readRunDetail, watermarkOf } from './shared.ts';
+import { emptyEvidence, evidenceFromDetail, readRunDetail, watermarkOf } from './shared.ts';
 
 function inProgress(): AppError {
   return new AppError(
@@ -57,10 +57,11 @@ export async function createShadowRun(
       [payload.warehouseCode, payload.ownerCode, payload.productCode],
     );
     if (active) throw inProgress();
+    // 非 shadow 的 0 件影子行可以原地复用；只有未完成 run 里仍有件数的影子行才要求先接管。
     const orphan = await tx.get(
       `SELECT 1 AS hit FROM stock_buckets b JOIN stock_bucket_switch_runs r ON r.id=b.switch_run_id
-       WHERE b.is_shadow=1 AND b.warehouse_code=? AND b.owner_code=? AND b.product_id=? AND r.status<>'promoted'
-       LIMIT 1`,
+       WHERE b.is_shadow=1 AND b.warehouse_code=? AND b.owner_code=? AND b.product_id=?
+         AND b.pieces>0 AND r.status IN ('aborted','superseded') LIMIT 1`,
       [payload.warehouseCode, payload.ownerCode, cell.productId],
     );
     if (orphan)
@@ -110,15 +111,15 @@ export async function createShadowRun(
       );
     }
     const detail = await readRunDetail(tx, id);
+    const evidence = evidenceFromDetail(detail);
     await audit(tx, actor, {
       action: 'stock.bucket_switch.create',
       targetId: id,
-      before: { status: 'none', packages: 0, weightGrams: 0, watermark: 0 },
+      before: emptyEvidence(cell),
       after: {
-        status: 'shadow',
+        ...evidence,
         packages: cell.packages,
         weightGrams: cell.weightGrams,
-        watermark,
         reason: payload.reason,
         sourceType: payload.sourceType,
         candidates: resolved.rows.length,
