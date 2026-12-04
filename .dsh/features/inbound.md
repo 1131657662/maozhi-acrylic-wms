@@ -60,7 +60,7 @@ Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/
 
 - 作废（`void`）：仅未入账；不改库存，只置终态并写 `document_closures`。
 - 撤销（`reverse`）：已入账；按原流水逐行生成**补偿流水**（负数 delta），不改原流水/原单号；写 `document_corrections.offset_operation_id` 关联。
-- **P3-3b2c 件重桶撤销**：含 `piece_weight` 行的入库单按**完整原桶键**反向补偿（`inventory_layer='bucket'`、只回原桶、不写聚合层、不改原桶件重）；净额为零的桶键跳过，全单净额为零仍允许撤销但不写库存流水；聚合/桶混合单在同一事务内两层分别反向。确认操作/原确认桶行/前序更正证据不足、同桶键后续仍有库存动作或当前桶件数与最后流水不一致时保持阻断（`ORIGINAL_EVIDENCE_MISSING`/`DOWNSTREAM_DEPENDENCY`/`STOCK_EVIDENCE_MISMATCH`）；`BUCKET_LAYER_UNSUPPORTED` 对入库不再返回。
+- **P3-3b2c 件重桶撤销/更正（已完成、未合并 master；代码 `3ffa048c`；L3 单测 901/901、E2E 主 425/426（既有 FL-11）+ 目录 20/20，主套件非全绿）**：含 `piece_weight` 行的入库单按**完整原桶键**反向补偿（`inventory_layer='bucket'`、只回原桶、不写聚合层、不改原桶件重）；净额为零的桶键跳过，全单净额为零仍允许撤销但不写库存流水；聚合/桶混合单在同一事务内两层分别反向。确认操作/原确认桶行/前序更正证据不足、同桶键后续仍有库存动作或当前桶件数与最后流水不一致时保持阻断（`ORIGINAL_EVIDENCE_MISSING`/`DOWNSTREAM_DEPENDENCY`/`STOCK_EVIDENCE_MISMATCH`）；`BUCKET_LAYER_UNSUPPORTED` 对入库不再返回。
 - 执行前 `lifecyclePreview` 校验允许性、token（防陈旧预览）；事务内先锁库存写入者与单据。
 
 ### 3.4 数量更正（`corrections/create.ts`）
