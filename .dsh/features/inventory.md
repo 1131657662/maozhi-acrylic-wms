@@ -144,6 +144,7 @@
 - 提升：单事务（`lockInventoryWriter` → cell → run → 影子行排序锁）；校验 expected/水位/影子合计；写同一 `stock.bucket_switch` 操作的成对流水（aggregate `-expected` + 每桶 `+pieces`，净额 0），只把 del=0 cell 置 0；同键无实桶则转正、已有实桶则并入并把影子行 `pieces=0` 保留；失败零库存写入、run 置 `aborted`（409 `BUCKET_SWITCH_STALE`）。
 - abort 只改状态并留审计；retry 仅接受 `aborted` 或显式 `abandonShadow` 的 shadow，旧 run → `superseded`，影子行原地改归属/件数，不再候选置 0 保留，零删除。
 - 守卫：`stock/bucket-switch/guard.ts` 的 `assertNoShadowSwitch` 挂在 `postInboundLines`/`prepareInventory`/聚合盘点回写/盘盈发现行；影子期该 cell 的 aggregate 变动 409 `BUCKET_SWITCH_IN_PROGRESS`，桶层写入与日期更正不拦；聚合层盘点建单在影子期 409。
+- Web（t3）：系统维护页新增「库存切换」页签（不新增路由/侧栏，整页仍 admin-only）。`features/stock/bucket-switch/`：可切 cell 表（商品/型号、聚合包/吨、候选来源、运行状态、盘点暂停、发起切换）、运行表（状态/expected/影子合计/详情/对账/提升/中止/接管）、发起抽屉（来源选择、实盘候选逐桶编辑、预检对账、原因与确认）、提升/中止二次确认、只读对账弹窗、运行详情（影子行与审计事件）、接管抽屉（只提供逐桶实盘；影子期需显式放弃）。409 写失败按动作显示中文提示；旧库 409 显示「未启用切换工具」。E2E `tests/e2e/bucket-switch.spec.ts` 覆盖列表/空错态/预检/建影子/提升/中止/接管/1440·1280/仓管员不可见。
 
 ## 4. 数据流与表
 

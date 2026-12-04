@@ -95,6 +95,7 @@
       "tests/e2e/reports-interactions-acceptance.spec.ts",
       "tests/e2e/reports.spec.ts"
     ],
+    "apps/web/src/features/stock/bucket-switch/": ["tests/e2e/bucket-switch.spec.ts"],
     "apps/web/src/features/stock/": [
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
@@ -175,6 +176,7 @@
     ],
     "apps/web/src/features/accounting-periods/": ["tests/e2e/period-close.spec.ts"],
     "apps/web/src/features/maintenance/": [
+      "tests/e2e/bucket-switch.spec.ts",
       "tests/e2e/maintenance-restore.spec.ts",
       "tests/e2e/maintenance.spec.ts",
       "tests/e2e/period-close.spec.ts"
@@ -412,6 +414,7 @@
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
     ],
+    "apps/api/src/features/stock/bucket-switch/": ["tests/e2e/bucket-switch.spec.ts"],
     "apps/api/src/features/stock/": [
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
