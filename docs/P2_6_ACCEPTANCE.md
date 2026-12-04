@@ -2,20 +2,20 @@
 
 > 批次：P2-6（P2 收尾批），规格 [P2_6_SPEC.md](P2_6_SPEC.md)。功能分支 `codex/p2-6-master-import`（起点 `master@1345725d`），迁移 **048**。
 > **代码/L3 SHA：`da0d3c77`**（t6 修复 t4 F1–F5）；**L3 运行 HEAD：`e39b553a`**（仅在其上修 t7 nit 的文档改动，产品代码与 `da0d3c77` 一致）；t5 收口只改 docs/.dsh。
-> **状态：P2-6 已完成，等待用户批准合并 master（2026-12-04）。未合并、未推送、未写样本库 `maozhi_dev_sample`。**
+> **状态：P2-6 已完成并按用户批准的 FL-13 例外以 `--no-ff` 合并 master（merge `c905df6e`，parents `1345725d` + `24e72236`；origin/master 同步 `c905df6e`；2026-12-04）；合并后收尾在 `codex/p2-6-closeout`（仅 docs/.dsh）。未写样本库 `maozhi_dev_sample`。**
 > 评审链：t4 独立验证 **needs_revision**（2 medium + 3 low，均有复现）→ t6 修复 F1–F5 → t7 复审 **verdict=pass**。实现口径：`DECISION_LOG`「多货主 P2-6 实现批」P2-6-048/FLOW/TPL/VALID/CONFIRM/WEB/IMPORT-FIX。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **完成待合并**：t1 规格/048 → t2 API → t3 Web → t4 needs_revision → t6 修复 → t7 pass → t5 收口（L3/验收/计划/台账/.dsh） |
+| 交付状态 | **已完成并合并 master（FL-13 例外）**：t1 规格/048 → t2 API → t3 Web → t4 needs_revision → t6 修复 → t7 pass → t5 收口 → 用户批准以 FL-13 例外合并 `c905df6e` → t8 合并后收尾（仅 docs/.dsh） |
 | 迁移 | **048**（`master_import_jobs` + `master_import_rows`）：预览任务与逐行暂存，只承载导入元数据；已确认导入拒绝 down；不写单据/库存、不改商品/批次既有结构；下一个可用迁移号变为 **049** |
 | 预览库 | `maozhi_preview_ee33f6c8441a55c0` **048 已应用**（2026-12-04 09:28:04 UTC）；只读指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` **846 行**、`stock_buckets` **0 行**、导入两表 **0 行** |
 | L3（代码 `da0d3c77`，运行 HEAD `e39b553a`） | **单测 912/912 pass（41m5.7s，exit 0）**；**E2E 主套件 430 passed + 1 failed（50m32.4s，exit 1；唯一失败为既有 FL-13 `corrections.spec.ts:192` 日期面板时序）**；**目录套件 20/20 passed（5m28.1s，exit 0）**。**L3 主套件非全绿，按纪律不宣称通过、失败轮不重跑同 SHA 全量**；隔离 `corrections.spec.ts:192 --repeat-each=5` **5/5** 未复现，FL-13 保持 OPEN |
 | 构建 / L0 | `npm run build` exit 0；`npm run check:preflight` exit 0（新增 token 0、禁用词 0、裸 DOM title 0）；`npm run openapi` 无 diff |
 | 生成物 | `docs/api/openapi.json` / `ENDPOINTS.md` 已含 `/master/import/{kind}/{template,preview,jobId/confirm}`，旧 `POST /master/products/import` 已移除 |
-| 合并状态 | **未合并 master、未推送**；是否接受 FL-13 例外合并由队长/用户判定（L3 未通过 ≠ FL-13 关闭） |
+| 合并状态 | **已按用户批准的 FL-13 例外以 `--no-ff` 合并 master：merge `c905df6e`（parents `1345725d` + `24e72236`），origin/master 同步 `c905df6e`**；合并后收尾 `codex/p2-6-closeout` 仅 docs/.dsh。**L3 未通过 ≠ FL-13 关闭**，FL-11/13/14 保持 OPEN |
 | 不做 / 延期 | 期初/库存/单据/条码目录/货主/客户/仓库/车辆导入、导入更新或合并、等级落库、打印/导出勾选、端侧页面、多租户/RBAC/审批 |
 
 ## 2. 交付物
@@ -103,7 +103,10 @@
 
 ## 9. 交接
 
-- 本记录只登记已验证事实；**合并/推送需用户明确批准**。合并时注意：L3 主套件非全绿（FL-13 例外需用户判定），合并后收尾仅 docs/.dsh。
-- 合并后更新 `IMPLEMENTATION_PLAN` 的 P2-6 状态、`PRODUCT_MASTER` 状态与 `.dsh` 概览；P2 阶段侧栏六组 15 项、27 条路由保持不变（本批未新增路由/侧栏）。
+- **合并已完成**：`c905df6e`（parents `1345725d` + `24e72236`），origin/master 同步；代码/L3 仍为 `da0d3c77`（运行 HEAD `e39b553a`），L3 数字不变（单测 912/912、E2E 主 430/431 FL-13 + 目录 20/20）。**FL-13 例外不关闭 FL-13**：FL-11/13/14 保持 OPEN，后续再遇仍按 `E2E_FLAKE_LEDGER` §1.1 处理。
+- 合并后收尾只允许 docs/.dsh，不再改产品代码、不再合并 master；`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`DECISION_LOG`、`E2E_FLAKE_LEDGER` 与 `.dsh` 已回填合并状态。P2 阶段侧栏六组 15 项、27 条路由保持不变（本批未新增路由/侧栏）。
+- 下一批：**P3-0e / P3-1 / P3-2**（按批次表顺序推进；P3-1 前置 F2 硬门禁、P3-2 依赖 P3-1 与 044 已合并）。P2-6 为 P2 收尾批，P2 商品/批次/字段/导入能力已全部合并 master。
 
 修订记录：2026-12-04 首版（P2-6 收口：L3 `da0d3c77`/运行 HEAD `e39b553a`；单测 912/912、E2E 主 430/431（FL-13）+ 目录 20/20；048 已应用预览、指纹不变；未合并 master）。
+
+修订记录：2026-12-04 t8 合并后收尾：P2-6 已按用户批准的 FL-13 例外以 `--no-ff` 合并 master `c905df6e`（parents `1345725d` + `24e72236`，origin/master 同步）；代码/L3 `da0d3c77` 与数字不变；FL-11/13/14 保持 OPEN；下一批 P3-0e/P3-1/P3-2；本修订只改 docs/.dsh。
