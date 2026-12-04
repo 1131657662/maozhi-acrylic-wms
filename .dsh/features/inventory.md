@@ -135,7 +135,7 @@
 - F1/日期更正：`effectiveDateFor` 的 `outbound.confirm` = 最新日期更正 > 发货批次 `business_date` > 单据日期（`inbound.confirm` 同理取最新更正优先），与 039 回填一致；日期更正同步移动该单 confirm 与数量更正流水。039 未改；其 down/up 仍按 P3-0a 操作日回填撤销/更正（派生列 caveat，AF-P3-0C-2）。
 - Web：撤销/更正/批量撤销抽屉显示原业务日并可改选（禁未来），未改选不显式传参；提交后失效 `asOf` 查询键刷新截止库存。只读预览/摘要字段：`effectiveBusinessDate`/`effectiveBusinessDateBasis`/`originalEffectiveDates`（更正摘要另有 `documentEffectiveBusinessDate` 与逐行/逐批次日期）。
 
-### 3.10 聚合库存切桶（P3-3b2b-3，已完成收口，未合并 master；代码/L3 `ea2822c1`）
+### 3.10 聚合库存切桶（P3-3b2b-3，已完成并已合并 master `b0bd793`；代码/L3 `ea2822c1`；合并后收尾 `codex/p3-3b2b3-closeout` 仅 docs/.dsh）
 
 - 入口：`GET /stock/bucket-switch/cells`、`POST /stock/bucket-switch/preview`、`POST /stock/bucket-switch/runs`、`GET /stock/bucket-switch/runs`、`GET /stock/bucket-switch/runs/:id`、`POST /stock/bucket-switch/runs/:id/{reconcile|promote|abort|retry}`；全部 web + admin（维护页「库存切换」页签），写接口带 `Idempotency-Key`。
 - 只处理 `stock.source_del_flag=0` 的 live 聚合 cell；`source_del_flag=1` 历史快照不参与 expected/水位/置 0。旧库未应用 045 时接口 409 `BUCKET_SWITCH_UNSUPPORTED`，写入守卫 no-op。
@@ -147,7 +147,7 @@
 - 守卫：`stock/bucket-switch/guard.ts` 的 `assertNoShadowSwitch` 挂在 `postInboundLines`/`prepareInventory`/聚合盘点回写/盘盈发现行；影子期该 cell 的 aggregate 变动 409 `BUCKET_SWITCH_IN_PROGRESS`，桶层写入与日期更正不拦；聚合层盘点建单在影子期 409。
 - Web（t3）：系统维护页新增「库存切换」页签（不新增路由/侧栏，整页仍 admin-only）。`features/stock/bucket-switch/`：可切 cell 表（商品/型号、聚合包/吨、候选来源、运行状态、盘点暂停、发起切换）、运行表（状态/expected/影子合计/详情/对账/提升/中止/接管）、发起抽屉（来源选择、实盘候选逐桶编辑、预检对账、原因与确认）、提升/中止二次确认、只读对账弹窗、运行详情（影子行与审计事件）、接管抽屉（只提供逐桶实盘；影子期需显式放弃）。409 写失败按动作显示中文提示；旧库 409 显示「未启用切换工具」。E2E `tests/e2e/bucket-switch.spec.ts` 覆盖列表/空错态/预检/建影子/提升/中止/接管/1440·1280/仓管员不可见。
 - 展示口径：商品「型号」取 `master_products.model`（本地商品字段，`source_model` 仅是旧 ERP 快照列）；盘点状态列显示「盘点暂停/未暂停」状态值，不把动作词当状态；预检、详情、对账不展示 `stock_journal.id` 内部水位值（仅服务端校验与审计原始数据可用）。
-- 验证与边界：切换单测 9/9；L3 完整单测 **892/892**、E2E **主 423/423 + 目录 20/20**（exit 0/flaky 0）；验收 `docs/P3_3B2B3_ACCEPTANCE.md`。**未合并 master**；入库件重撤销/更正（b2c）仍未做。
+- 验证与边界：切换单测 9/9；L3 完整单测 **892/892**、E2E **主 423/423 + 目录 20/20**（exit 0/flaky 0）；验收 `docs/P3_3B2B3_ACCEPTANCE.md`。**已按用户批准合并 master `b0bd793`**；入库件重撤销/更正（b2c）仍未做。预览库仍 047 applied，未写预览/样本库。
 
 ## 4. 数据流与表
 
