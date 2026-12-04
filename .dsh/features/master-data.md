@@ -1,6 +1,6 @@
 # 功能：主数据、条码目录与 PDA 交接
 
-> 代码事实摘要。最后核对：2026-12-01，`master` 提交 `d9a031f`（P2-5 自定义字段索引/回填/筛选/导出列**已合并**：merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`、origin/master 同步；P2-4 自定义字段值**已合并**：merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）。P2-3：036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1：034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（迁移 035）**已合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）**。
+> 代码事实摘要。最后核对：2026-12-04，分支 `codex/p2-6-master-import`（P2-6 商品/批次导入 048 与 Web 抽屉在批，未合并 master）。历史：P2-5 自定义字段索引/回填/筛选/导出列**已合并**（merge `d9a031f`，代码 HEAD `6e2d679`、收尾 `7add1f0`）；P2-4 自定义字段值**已合并**（merge `891cf36`，代码 HEAD `76ea66a`、收尾 `793e936`）；P2-3 036 自定义字段定义已合并（merge `e9b1152`，代码 HEAD `d651b5f`、收尾 `1df00e2`）；P2-1 034 商品/SKU 身份已合并（代码 HEAD `e0f6a5a`、收口 `71fe969`）；P2-2 批次主数据（035）已合并（merge `ed698d5`，代码 HEAD `917271e`、收口 `bd5d4c3`）。
 > 权威规格：`docs/MASTER_DATA_SPEC.md`、`docs/P2_SPEC.md`、`docs/CATALOG_PAGE_SPEC.md`、`docs/NUMBERING_SPEC.md`、`docs/PDA_SCAN_SPEC.md`。
 
 ## 1. 职责
@@ -16,7 +16,7 @@
 | HTTP | `GET /api/v1/master/:catalog`（别名 `/master-data`） | 分页搜索；`q` 优先、`keyword` 兼容；`scope=inventory` 仅库存资格商品 |
 | HTTP | `GET /api/v1/master/:catalog/:code` | 按编码读取（含停用）；商品同时接受内部 UUID（`id`） |
 | HTTP | `POST /api/v1/master/:catalog` | 新建；客户/货主/仓库禁止传编码，由系统生成；**商品按「货主 + 品名 + 规格」建 SKU，`code` 是内部别名可省略**（034）；分类手工编码 |
-| HTTP | `POST /api/v1/master/products/import` | 商品导入（xlsx/csv 整表上传，`application/octet-stream`）：逐行校验并逐行提交，错误行返回中文原因；表头「商品分类/扎带颜色」与界面一致，兼容旧「分类/扣带颜色」，未识别列 422（不静默丢列） |
+| HTTP | `GET/POST /api/v1/master/import/*` | 商品/批次导入（048，P2-6）：`GET /:kind/template`（xlsx 模板）、`POST /:kind/preview?fileName=`（整表上传 `application/octet-stream`，只写导入任务）、`POST /:kind/:jobId/confirm`（单事务落预览通过行）；P2-1 一次性 `POST /master/products/import` 已删除 |
 | HTTP | `GET/POST /api/v1/master/batches`、`GET/PATCH /api/v1/master/batches/:id` | 批次主数据（035，P2-2）：列表筛选（owner/商品品名或规格/批号/生产日期区间/status）、建档、编辑、启停；无物理删除；货主与商品不可改；不写单据行 |
 | HTTP | `GET/POST /api/v1/master/custom-fields`、`GET/PATCH /api/v1/master/custom-fields/:id`、`GET /api/v1/master/custom-fields/export` | 自定义字段定义（036，P2-3）：7 类对象、字段键同对象唯一、数字单位/小数位、下拉选项、必填/可搜索/可导出/排序/启停；无 DELETE；字段键/类型/对象创建后不可改；导出 CSV 与列表筛选一致、中文表头/标签、不含 UUID/字段键、文本列公式注入加 `'` |
 | HTTP | `GET /api/v1/master/custom-fields/index-status`、`POST /api/v1/master/custom-fields/{id}/backfill` | 可搜索字段与索引回填状态（038，P2-5）：`indexState`+`total/processed/error`；手动重试（正在回填 409、不可搜索 422） |
@@ -24,7 +24,7 @@
 | HTTP | `/api/v1/master/contacts`（GET/POST/PATCH/DELETE、`PUT /:id/default`） | 收送货联系人档案与默认 |
 | HTTP | `/api/v1/master/vehicles`（GET/POST/PATCH、`GET /:id`） | 车辆档案（归一化车牌唯一） |
 | Web 页面 | `apps/web/src/pages/master-data/index.tsx` | 七页签共用一路由（第 7 为「字段配置」，`?tab=` 记状态） |
-| Web 交互 | `apps/web/src/features/master-data/*` | 表格、表单、搜索、快照提示 |
+| Web 交互 | `apps/web/src/features/master-data/*` | 表格、表单、搜索、快照提示；`import/*` 为商品/批次导入抽屉（模板 → 预览 → 确认） |
 
 `catalog` 取值：`products`、`categories`、`warehouses`、`customers`、`owners`；`suppliers` 仅作一个兼容阶段的已废弃别名，写入与 `owners` 同表（`contracts/master-data.ts`）。
 
@@ -109,6 +109,15 @@
 - **导出列**：导出请求 `columns` 用 `custom:<fieldKey>`（`features/custom-fields/export-columns.ts`），只接受 active+exportable；列标题取中文 `label`，值直接读对象表 `custom_fields`，数字按「值+单位」与 `decimal_places`、日期/布尔/下拉中文化，空值「—」；只支持 inbound/outbound 的 `document_summary`，命中行/其它列表带该列 422 `EXPORT_COLUMNS`；导出表头/预览/CSV/XLSX 不出现字段键或 UUID。
 - **Web**：入/出库高级筛选抽屉「自定义字段」分组（回填中/排队中置灰并显示进度、失败可就地重试）、商品/批次/货主页签工具条「自定义字段 n」抽屉、入/出库导出抽屉「自定义字段（可导出）」勾选区；参数只走 `cf.*`，不新增路由/侧栏（`apps/web/src/features/custom-fields/{filters.tsx,copy.ts,queries.ts}`、`apps/web/src/components/BusinessList/*`、`features/{inbound,outbound}/list-filters.tsx`、`features/master-data/{catalog-table,product-table,batches/batch-table}.tsx`、`features/web-exports/{panel,scope}.tsx`）。
 
+### 3.1g 商品/批次导入：模板 → 预览 → 确认（迁移 048，P2-6）
+
+- **端点**（`/api/v1/master/import`，注册在 `/:catalog` 之前，admin-only + Web 同源）：`GET /:kind/template`（xlsx：核心列 + `自定义字段：<标签>` active 列 + 第二张「填表说明」，文件名固定「商品导入模板.xlsx」「批次导入模板.xlsx」）、`POST /:kind/preview?fileName=`（`application/octet-stream`，≤2 MB / ≤2000 行；解析 + 表头/文件级/逐行检查，写 `master_import_jobs`+`master_import_rows`，**零商品/批次/审计/库存写入**）、`POST /:kind/:jobId/confirm`（单事务按行号重放预览 `action=create` 行，走 `createMasterItem`/`createBatch`；预览通过行失效 → 409 `MASTER_IMPORT_CONFLICT` 整笔回滚、任务仍可重新预览；重复确认原样返回首次 `result_json`）。
+- **业务身份**：货主按名称解析（空/不存在/名称不唯一/停用 = 错误行）；商品 = 货主+品名+规格；批次 = 货主+商品+批号。只新增不更新：库内或文件内重复 SKU/外部编码/批号都判错误行（文件内重复写明「与第 N 行重复」）。批次行商品不存在时，若商品对象有必填自定义字段 → 错误行；否则预览标 `productAction=create`，确认时自动建最小商品（Q11）。
+- **文件级拒绝**：扩展名/无法解析/空文件/超 2 MB → `MASTER_IMPORT_FILE_INVALID`；超 2000 行 → `MASTER_IMPORT_TOO_MANY_ROWS`；表头缺失/未知列/重复列/空表头/超出表头范围的列 → `MASTER_IMPORT_HEADER`；批次「等级」列单独说明（等级属单据行，P3-3）；自定义字段标签重复 → `MASTER_IMPORT_TEMPLATE_FIELDS_CONFLICT`；无数据行 → `MASTER_IMPORT_EMPTY`。
+- **Web**（不新增路由/侧栏）：商品页签工具条「导入商品」、批次子视图工具条「导入批次」共用 `features/master-data/import/*` 抽屉：下载模板 → 上传 .xlsx/.csv → 预览（统计 + 逐行结论 + 错误行 CSV，前端生成、列「行号/货主/品名/规格/批号/原因」）→ 二次确认（`useLockedConfirm`）→ 结果表并失效商品/批次查询；抽屉底部操作条，失败在抽屉内显示服务端中文原因（`import/error-message.ts` 按路由白名单读 `ApiError.serverMessage` 再经 `businessErrorText` 清洗）；仓管员不渲染任一入口。
+- **阈值/幂等**：预览 24 小时过期、任务状态幂等、旧库（048 未应用）409 `MASTER_IMPORT_NOT_READY`；P2-1 一次性 `POST /master/products/import` 与 `ProductImportResult` 契约已随本批删除（P2-6-D1）。
+- **测试**：`apps/api/tests/master-import.test.ts`、`master-import-migration.test.ts`；E2E `tests/e2e/master-import.spec.ts`（商品/批次入口、模板下载、错误行 CSV、确认冲突重预览、operator 不渲染入口、1440/1280 截图）。
+
 ### 3.1a 货主底座（迁移 032）
 
 - `master_suppliers` 改名为 `master_owners`：主键仍为 `code`（`S` + 4 位，内部标识、界面不展示），新增 `is_default`（生成列 + 唯一键保证至多一条）、`default_customer_code`、`preferred_measure_mode`、`preferred_pick_mode`。
@@ -148,6 +157,7 @@
 | 表 | 用途 | 关键点 |
 |---|---|---|
 | `master_products` | 商品 | `id`（UUID 身份）/`owner_code`/`external_code`/`unit`（034）；`inventory_eligible` 决定能否入库存；`source_del_flag` 软删；快照字段 |
+| `master_import_jobs` / `master_import_rows` | 导入预览任务与逐行暂存（048，P2-6） | 任务：`kind`/`file_name`/`file_hash`/`status=previewed|confirmed`/行数/`actor` FK/`expires_at`/`result_json`；行：`row_no`/`action=create|error`/`product_action=create|reuse`/`message`/`warning`/`payload_json`（归一化值，确认据此重放）/`outcome`（created/error）；行随任务 CASCADE；不建商品/批次外键；down 在已确认导入存在时拒绝（`guardMasterImportDown`） |
 | `product_sku_duplicate_report` | 034 存量重复清单 | 迁移前把「同货主同名同规格」分组写入（带主键，供备份 baseline）；迁移成功时为空 |
 | `product_batches` | 批次主数据（035，P2-2） | 身份 `UNIQUE(owner_code,product_id,batch_no)`；复合外键 `(owner_code,product_id)→master_products(owner_code,id)` 保证货主=商品货主；无 `grade` 列（等级属单据行，P3-3a（042）已合并 master，**等级依附批次：无批号=无等级**；桶层属 P3-3b） |
 | `custom_field_defs` | 自定义字段定义（036，P2-3） | 7 类对象 + 5 类数据类型；`UNIQUE(object_type,field_key)`；`unit`/`decimal_places` 仅数字；下拉 `options_json` 非空数组；停用不删除；不含字段值/索引 |
@@ -184,6 +194,7 @@
 10. 自定义字段定义是全局一套，不按货主拆分；`(object_type,field_key)` 唯一且字段键/数据类型/对象创建后不可改；`unit`/`decimal_places` 只影响显示与导出/打印格式，不参与库存/数量/校验；停用不删除，历史定义仍可读（036/P2-3）。
 11. 自定义字段值只校验并写入对象表的 `custom_fields` JSON 列；未知/停用字段键拒绝新提交，停用字段的旧值在更新时原样保留；字段值不参与库存、流水、状态与数量计算（037/P2-4）。
 12. 自定义字段索引只服务「按值筛选」：`custom_field_index` 只存 `active+searchable` 字段值、无库存语义；筛选只接受已回填成功的字段（未回填/失败 422 带进度），文本=包含、下拉/数字/日期/布尔=精确；导出列只取 `exportable` 字段且标题为中文标签，不含内部字段键/UUID（038/P2-5）。
+13. 导入只新增商品/批次主数据：预览只写导入任务表、零业务写入；确认只落预览通过行，任一通过行失效整笔拒绝；不建单据、不写 `stock`/`stock_journal`/`stock_buckets`，不合格的行只报告不落库（048/P2-6）。
 
 ## 7. 已知缺口 / 待确认
 

@@ -11,6 +11,8 @@ import { formatTime } from '../../../lib/format-time';
 import { spacing } from '../../../theme/design-tokens';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from '../copy';
 import { useIsAdmin } from '../../auth/role-gate';
+import { importCopy } from '../import/copy';
+import { ImportDrawer } from '../import/import-drawer';
 import { useMasterItem } from '../use-master-item';
 import { batchCopy } from './copy';
 import { BatchEditor } from './batch-editor';
@@ -46,6 +48,7 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
   });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<BatchItem | null>(null);
+  const [importing, setImporting] = useState(false);
   const { data, isLoading, error, refetch } = useBatches({ ...query, productId });
   const product = useMasterItem('products', productId);
   const update = useUpdateBatch();
@@ -204,6 +207,9 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
           title: <SectionTitle title={batchCopy.batchView} />,
           actions: admin
             ? [
+                <Button key="import" onClick={() => setImporting(true)}>
+                  {importCopy.entry.batches}
+                </Button>,
                 <Button key="new" type="primary" onClick={() => setCreating(true)}>
                   {batchCopy.newBatch}
                 </Button>,
@@ -225,6 +231,7 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
           }}
         />
       )}
+      {importing && <ImportDrawer kind="batches" onClose={() => setImporting(false)} />}
     </div>
   );
 }
