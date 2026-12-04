@@ -1,21 +1,21 @@
 # P3-3b2b-3 聚合库存切桶（影子/提升/接管）验收记录
 
 > 批次：P3-3b2b-3（P3-3b 切换工具段）。功能分支 `codex/p3-3b2b3-bucket-switch`（起点 `master@4719a19e`）。
-> **代码/L3 最终 `ea2822c1`（t6 修 t4 F1–F6；t7 复审 pass）；t5 收尾仅 docs/.dsh（不改产品代码）**。**未合并 master，合并/推送需用户明确批准。**
+> **代码/L3 最终 `ea2822c1`（t6 修 t4 F1–F6；t7 复审 pass）；t5 收尾仅 docs/.dsh（不改产品代码）**。**已按用户批准以 `--no-ff` 合并 master：merge `b0bd793`（parents `4719a19e` + `b7216d5`），origin/master 同步 `b0bd793`**；合并后收尾在 `codex/p3-3b2b3-closeout`（**仅 docs/.dsh，不再合并**）。
 > 规格：[P3_3B2B3_SPEC.md](P3_3B2B3_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-3」P3B2B3-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2b-3；上一批：[P3_3B2B2_ACCEPTANCE.md](P3_3B2B2_ACCEPTANCE.md)。
 
 ## 1. 结论
 
 | 项 | 结论 |
 |---|---|
-| 交付状态 | **P3-3b2b-3 完成收口（未合并 master）**：t1 规格/迁移判断 → t2 切换 API → t3 Web 维护页页签/E2E → t4 独立验证 **needs_revision**（F1–F6）→ t6 修复 → t7 复审 **pass**（仅非阻断低风险观察）→ t5 收口（L3、验收/计划/台账/.dsh）。 |
+| 交付状态 | **P3-3b2b-3 完成并已合并 master（merge `b0bd793`，origin 同步）**：t1 规格/迁移判断 → t2 切换 API → t3 Web 维护页页签/E2E → t4 独立验证 **needs_revision**（F1–F6）→ t6 修复 → t7 复审 **pass**（仅非阻断低风险观察）→ t5 收口（L3、验收/计划/台账/.dsh）→ t8 合并后收尾。 |
 | 迁移 | **无迁移**；下一个迁移号仍为 **048（P2-6）**。未修改 044/045/046/047，未应用任何库。 |
 | 预览库 | 预览克隆 `maozhi_preview_ee33f6c8441a55c0` 仍 **047 applied**；只读核对：`stock` **126 live 行**、**4637 包**、**1393.1562 吨**，`stock_journal` **846 行**，`stock_buckets` **0 行/0 件**，`stock_bucket_switch_runs` **0 行**、`stock.bucket_switch` 操作 **0 行**。本批未写预览库/样本库。 |
 | L3（代码 `ea2822c1`） | 完整单测 **892/892 pass**（2297105.6 ms / 38m17.1s，fail 0，exit 0）；完整 E2E **主套件 423/423 + 目录套件 20/20**（2955.3s / 49m15.3s + 314.3s / 5m14.3s），两套件 exit 0、skipped 0、flaky 0；总退出码 0。**同 SHA 同条件只跑一次常规 L3**。 |
 | 构建/L0 | `npm run build` exit 0；`npm run check:preflight` exit 0（类型、文案 0 违规、token 新增 0、裸 DOM title 0）。 |
 | 生成物 | `npm run openapi` 无 diff（契约字段未变；9 条 bucket-switch 端点已在 t2 提交 `fefeafa7` 生成）。 |
 | 复审 | t7 **verdict=pass**：F1–F6 逐项独立复验通过；仅列非阻断低风险观察（见 §3.6）。 |
-| 合并状态 | **未合并 master**；合并/推送需用户明确批准。 |
+| 合并状态 | **已按用户批准以 `--no-ff` 合并 master：merge `b0bd793`（parents `4719a19e` + `b7216d5`），origin/master 同步 `b0bd793`；合并后收尾 `codex/p3-3b2b3-closeout` 仅 docs/.dsh，不再合并** |
 | 下一批 | **P3-3b2c** 入库件重单撤销/更正（仍 409 `BUCKET_LAYER_UNSUPPORTED`）；P2-6 商品/批次导入 **048**；分层周转/分层列归 P3-2/P5-1；**FL-13/FL-14 保持 OPEN**。 |
 
 ## 2. 范围与交付物
@@ -76,5 +76,17 @@
 ## 6. 证据边界与后续
 
 - 本记录证明：代码完成、构建/L0 通过、L3 完整单测与两套件 E2E 通过、预览库只读核对；**不证明**生产验收或实体设备验收，**不得写成「件重库存全部可用」**——切换工具只完成受控切桶路径，入库件重单撤销/更正、桶层盲盘/发现行/导出、P3-1/P2-6/P5-1 仍未完成。
-- **未合并 master**；合并/推送需用户明确批准。合并后收尾只允许 docs/.dsh。
+- 合并已完成（`b0bd793`，origin 同步）；合并后收尾只允许 docs/.dsh，不得再改产品代码或再次合并。
 - 后续：**P3-3b2c** 入库件重单撤销/更正（409 保持）；P2-6 **048**；分层周转/分层列 P3-2/P5-1；t7 低风险审计展示项可随审计批清理。
+
+## 7. 合并后收尾（t8，2026-12-04）
+
+| 项 | 记录 |
+|---|---|
+| 合并 | **`b0bd793`（`merge: P3-3b2b-3 aggregate-to-bucket switch tool`）**；parents **`4719a19e`（master）+ `b7216d5`（功能分支收口）**；`--no-ff`；`origin/master` 已同步 `b0bd793`。 |
+| 合并前状态 | 功能分支 `codex/p3-3b2b3-bucket-switch` 工作区干净；L3 代码 `ea2822c1`；完整单测 **892/892**、E2E **主 423/423 + 目录 20/20**（exit 0/flaky 0）。 |
+| 合并后状态 | master `b0bd793`；收尾分支 `codex/p3-3b2b3-closeout` 仅 docs/.dsh；**未再改产品代码、未再次合并**。 |
+| 迁移 | 无；下一个迁移号仍 **048（P2-6）**。 |
+| 预览库 | `maozhi_preview_ee33f6c8441a55c0` 仍 **047 applied**（045/046/047 已应用）；只读指纹不变：`stock` **126 live 行**、**4637 包**、**1393.1562 吨**，`stock_journal` **846 行**，`stock_buckets` **0 行/0 件**，`stock_bucket_switch_runs` **0 行**、`stock.bucket_switch` 操作 **0 行**；合并/收尾均未写样本库或预览库。 |
+| flaky | **FL-13/FL-14 保持 OPEN**；**FL-15/FL-16 已关闭**；未新增 FL（L3 通过 ≠ FL 关闭）。 |
+| 后续 | **P3-3b2c** 入库件重单撤销/更正（仍 409 `BUCKET_LAYER_UNSUPPORTED`）；P2-6 续 **048**；分层周转/分层列归 P3-2/P5-1；t7 低风险审计展示项可随审计批清理。 |
