@@ -9,7 +9,7 @@ import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { createBatch } from '../../batches/service.ts';
 import { createMasterItem } from '../service.ts';
-import { parseJson } from './cells.ts';
+import { clip, parseJson } from './cells.ts';
 import { requireMasterImportReady } from './readiness.ts';
 import type { ImportPayload } from './types.ts';
 
@@ -55,10 +55,10 @@ function confirmRow(row: Row) {
     status,
     message: status === 'error' ? String(row.outcome_message ?? row.message ?? '导入失败') : undefined,
     warning: row.warning ?? undefined,
-    owner: payload.ownerName,
-    name: payload.name,
-    model: payload.model,
-    batchNo: payload.batchNo,
+    owner: clip(payload.ownerName, 200),
+    name: clip(payload.name, 200),
+    model: clip(payload.model, 200),
+    batchNo: payload.batchNo === undefined ? undefined : clip(payload.batchNo, 64),
     productAction: row.product_action === null ? undefined : (String(row.product_action) as 'create' | 'reuse'),
   };
 }

@@ -112,11 +112,12 @@
 ### 3.1g 商品/批次导入：模板 → 预览 → 确认（迁移 048，P2-6）
 
 - **端点**（`/api/v1/master/import`，注册在 `/:catalog` 之前，admin-only + Web 同源）：`GET /:kind/template`（xlsx：核心列 + `自定义字段：<标签>` active 列 + 第二张「填表说明」，文件名固定「商品导入模板.xlsx」「批次导入模板.xlsx」）、`POST /:kind/preview?fileName=`（`application/octet-stream`，≤2 MB / ≤2000 行；解析 + 表头/文件级/逐行检查，写 `master_import_jobs`+`master_import_rows`，**零商品/批次/审计/库存写入**）、`POST /:kind/:jobId/confirm`（单事务按行号重放预览 `action=create` 行，走 `createMasterItem`/`createBatch`；预览通过行失效 → 409 `MASTER_IMPORT_CONFLICT` 整笔回滚、任务仍可重新预览；重复确认原样返回首次 `result_json`）。
-- **业务身份**：货主按名称解析（空/不存在/名称不唯一/停用 = 错误行）；商品 = 货主+品名+规格；批次 = 货主+商品+批号。只新增不更新：库内或文件内重复 SKU/外部编码/批号都判错误行（文件内重复写明「与第 N 行重复」）。批次行商品不存在时，若商品对象有必填自定义字段 → 错误行；否则预览标 `productAction=create`，确认时自动建最小商品（Q11）。
+- **业务身份**：货主按名称解析（空/超长/不存在/名称不唯一/停用 = 错误行）；商品 = 货主+品名+规格；批次 = 货主+商品+批号。只新增不更新：库内或文件内重复 SKU/外部编码/批号都判错误行（文件内重复写明「与第 N 行重复」）；库内重复判定含**软删/历史档案**（与 034 唯一键同口径，给可操作原因，避免预览 ready→确认 409 循环）。批次行商品不存在时，若存在同品名同规格的历史档案、或商品对象有必填自定义字段 → 错误行；否则预览标 `productAction=create`，确认时自动建最小商品（Q11）。
+- **行级与行号**：超长货主/品名/规格等只把本行判错误（展示值截断到契约上限），不整文件 422；行号 = 源文件物理行号（xlsx 工作表行号；CSV 空行/多行单元格不使后续行号偏移）。
 - **文件级拒绝**：扩展名/无法解析/空文件/超 2 MB → `MASTER_IMPORT_FILE_INVALID`；超 2000 行 → `MASTER_IMPORT_TOO_MANY_ROWS`；表头缺失/未知列/重复列/空表头/超出表头范围的列 → `MASTER_IMPORT_HEADER`；批次「等级」列单独说明（等级属单据行，P3-3）；自定义字段标签重复 → `MASTER_IMPORT_TEMPLATE_FIELDS_CONFLICT`；无数据行 → `MASTER_IMPORT_EMPTY`。
 - **Web**（不新增路由/侧栏）：商品页签工具条「导入商品」、批次子视图工具条「导入批次」共用 `features/master-data/import/*` 抽屉：下载模板 → 上传 .xlsx/.csv → 预览（统计 + 逐行结论 + 错误行 CSV，前端生成、列「行号/货主/品名/规格/批号/原因」）→ 二次确认（`useLockedConfirm`）→ 结果表并失效商品/批次查询；抽屉底部操作条，失败在抽屉内显示服务端中文原因（`import/error-message.ts` 按路由白名单读 `ApiError.serverMessage` 再经 `businessErrorText` 清洗）；仓管员不渲染任一入口。
 - **阈值/幂等**：预览 24 小时过期、任务状态幂等、旧库（048 未应用）409 `MASTER_IMPORT_NOT_READY`；P2-1 一次性 `POST /master/products/import` 与 `ProductImportResult` 契约已随本批删除（P2-6-D1）。
-- **测试**：`apps/api/tests/master-import.test.ts`、`master-import-migration.test.ts`；E2E `tests/e2e/master-import.spec.ts`（商品/批次入口、模板下载、错误行 CSV、确认冲突重预览、operator 不渲染入口、1440/1280 截图）。
+- **测试**：`apps/api/tests/master-import.test.ts`（含超长字段只判本行、软删历史档案重复、CSV 空行物理行号、并发两次确认不双写）、`master-import-migration.test.ts`；E2E `tests/e2e/master-import.spec.ts`（商品/批次入口、模板下载、错误行 CSV、确认冲突重预览、operator 不渲染入口、1440/1280 截图）。
 
 ### 3.1a 货主底座（迁移 032）
 

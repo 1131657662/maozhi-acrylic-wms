@@ -27,7 +27,8 @@ function key(ownerCode: string, ...parts: string[]): string {
 }
 
 function emptyPayload(ownerCode: string, ownerName: string, name: string, model: string): ImportPayload {
-  return { ownerCode, ownerName, name, model, customFields: {} };
+  // 展示值按契约上限截断：超长单元格只让本行报错，不能让整份预览的响应校验失败（F1）。
+  return { ownerCode, ownerName: clip(ownerName, 200), name: clip(name, 200), model: clip(model, 200), customFields: {} };
 }
 
 /** 逐行校验（P2-6 预览）：只读取库，不创建商品/批次；文件内重复按行号顺序模拟落库结果。 */
@@ -71,6 +72,10 @@ export async function evaluateRows(
     };
     if (!ownerName) {
       fail('货主为空');
+      continue;
+    }
+    if (ownerName.length > 200) {
+      fail('货主名称最多 200 个字符');
       continue;
     }
     const candidates = ownersByName.get(ownerName) ?? [];
@@ -124,8 +129,13 @@ export async function evaluateRows(
         fail(`与第 ${duplicateRow} 行重复：同货主同品名同规格`);
         continue;
       }
-      if (await productBySku(db, owner.code, name, model)) {
-        fail('该货主下已存在相同品名与规格的商品');
+      const skuTaken = await productSkuTaken(db, owner.code, name, model);
+      if (skuTaken) {
+        fail(
+          Number(skuTaken.source_del_flag) === 1
+            ? '该货主下已存在相同品名与规格的历史档案（含已删除），请调整品名/规格或联系管理员处理'
+            : '该货主下已存在相同品名与规格的商品',
+        );
         continue;
       }
       const externalCode = cells['外部编码'] || null;
@@ -135,12 +145,11 @@ export async function evaluateRows(
           fail(`与第 ${externalRow} 行重复：外部编码「${externalCode}」`);
           continue;
         }
-        const taken = await db.get(
-          `SELECT name FROM master_products WHERE owner_code=? AND external_code=? AND source_del_flag=0 LIMIT 1`,
-          [owner.code, externalCode],
-        );
+        const taken = await externalCodeTaken(db, owner.code, externalCode);
         if (taken) {
-          fail(`外部编码已被「${String(taken.name)}」占用`);
+          fail(
+            `外部编码已被「${String(taken.name)}」${Number(taken.source_del_flag) === 1 ? '的历史档案（含已删除）' : ''}占用，请更换编码或联系管理员处理`,
+          );
           continue;
         }
       }
@@ -164,7 +173,7 @@ export async function evaluateRows(
       out.push({ rowNo: parsed.rowNo, action: 'create', payload });
       continue;
     }
-    const product = await productBySku(db, owner.code, name, model);
+    const product = await liveProductBySku(db, owner.code, name, model);
     if (product && Number(product.active) !== 1) {
       fail('商品已停用，不能新建批次');
       continue;
@@ -175,6 +184,11 @@ export async function evaluateRows(
     } else if (plannedProducts.has(skuKey)) {
       productAction = 'reuse';
     } else {
+      const historical = await productSkuTaken(db, owner.code, name, model);
+      if (historical) {
+        fail('商品不存在，但该货主下有同品名同规格的历史档案（含已删除），请先在商品页签处理或调整品名/规格');
+        continue;
+      }
       if (productRequired.length) {
         fail(
           `商品不存在，请先在商品页签建档或导入商品（商品自定义字段「${productRequired
@@ -235,10 +249,26 @@ export async function evaluateRows(
   return { rows: out, productsToCreate, productsToReuse, batchesToCreate };
 }
 
-async function productBySku(db: Database, ownerCode: string, name: string, model: string) {
+async function liveProductBySku(db: Database, ownerCode: string, name: string, model: string) {
   return db.get(
     `SELECT id,active FROM master_products
     WHERE owner_code=? AND name=? AND COALESCE(model,'')=COALESCE(?,'') AND source_del_flag=0 LIMIT 1`,
     [ownerCode, name, model],
+  );
+}
+
+/** 与 034 唯一键 / assertProductIdentityFree 同口径：含软删/历史行，避免预览 ready→确认 409 死循环（F2）。 */
+async function productSkuTaken(db: Database, ownerCode: string, name: string, model: string) {
+  return db.get(
+    `SELECT id,source_del_flag FROM master_products
+    WHERE owner_code=? AND name=? AND COALESCE(model,'')=COALESCE(?,'') LIMIT 1`,
+    [ownerCode, name, model],
+  );
+}
+
+async function externalCodeTaken(db: Database, ownerCode: string, externalCode: string) {
+  return db.get(
+    'SELECT name,source_del_flag FROM master_products WHERE owner_code=? AND external_code=? LIMIT 1',
+    [ownerCode, externalCode],
   );
 }

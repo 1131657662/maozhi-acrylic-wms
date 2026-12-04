@@ -4,6 +4,7 @@ import type { Database } from '../../../db/mysql.ts';
 import { isoDate } from '../../../db/dates.ts';
 import type { Actor } from '../../../shared/audit.ts';
 import { MASTER_IMPORT_TTL_HOURS } from './constants.ts';
+import { clip } from './cells.ts';
 import { importDefinitions, requiredProductDefinitions } from './definitions.ts';
 import { evaluateRows } from './evaluate.ts';
 import { parseImportFile } from './parse.ts';
@@ -16,10 +17,10 @@ function previewRow(row: EvaluatedRow) {
     status: row.action === 'create' ? ('ready' as const) : ('error' as const),
     message: row.action === 'error' ? row.message : undefined,
     warning: row.warning,
-    owner: row.payload.ownerName,
-    name: row.payload.name,
-    model: row.payload.model,
-    batchNo: row.payload.batchNo,
+    owner: clip(row.payload.ownerName, 200),
+    name: clip(row.payload.name, 200),
+    model: clip(row.payload.model, 200),
+    batchNo: row.payload.batchNo === undefined ? undefined : clip(row.payload.batchNo, 64),
     productAction: row.productAction,
   };
 }

@@ -22,7 +22,7 @@
 | 盘点（建单、录入、揭示、入账/作废） | 允许 | 允许 | t2 守卫 |
 | 撤销/作废/短关、数量更正、更正业务日期（含未入账改日期） | 允许 | **禁止** | t2 守卫 |
 | 库存手工调整 | 允许 | **禁止** | t2 守卫 |
-| 主数据建/改/停用、商品导入、批次、联系人、车辆、自定义字段配置与索引回填 | 允许 | **禁止** | t2 守卫 |
+| 主数据建/改/停用、商品/批次导入（模板/预览/确认）、批次、联系人、车辆、自定义字段配置与索引回填 | 允许 | **禁止** | t2 守卫 |
 | 关账/重开、条码目录发布/放弃/重建、备份/恢复/保留/维护查看 | 允许 | **禁止** | t2 守卫 |
 | 单据编号配置（写） | 允许 | **禁止** | t2 守卫 |
 | 账号管理（列表/创建/停用/启用/重置密码/改角色） | 允许 | **禁止** | **t1 落地** |
@@ -41,7 +41,7 @@
 | 短关 | `POST /outbound/:id/short-close` |
 | 数量更正 / 更正业务日期 | `POST /:kind/:id/corrections`、`PATCH /:kind/:id/business-date`、`POST /:kind/:id/date-corrections` |
 | 库存手工调整 | `POST /stock/adjustments` |
-| 主数据写 | `POST /master/products/import`、`POST /master/:catalog`、`PATCH /master/:catalog/:code`、`POST/PATCH/DELETE /master/contacts*`、`PUT /master/contacts/:id/default`、`POST/PATCH /master/vehicles*`、`POST/PATCH /master/batches*`、`POST/PATCH /master/custom-fields*`、`POST /master/custom-fields/:id/backfill` |
+| 主数据写 | `GET /master/import/:kind/template`、`POST /master/import/:kind/preview`、`POST /master/import/:kind/:jobId/confirm`（P2-6 取代原一次性 `POST /master/products/import`）、`POST /master/:catalog`、`PATCH /master/:catalog/:code`、`POST/PATCH/DELETE /master/contacts*`、`PUT /master/contacts/:id/default`、`POST/PATCH /master/vehicles*`、`POST/PATCH /master/batches*`、`POST/PATCH /master/custom-fields*`、`POST /master/custom-fields/:id/backfill` |
 | 关账/重开 | `POST /accounting-periods/:period/close`、`POST /accounting-periods/:period/reopen` |
 | 单据编号配置 | `PUT /document-numbering/:kind`（`GET` 只读保留） |
 | 条码目录发布/放弃/重建 | `POST /catalog/versions/:id/publish`、`POST /catalog/versions/:id/abandon`、`POST /catalog/versions/:id/rebuild` |
@@ -188,7 +188,7 @@ UPDATE owner SET role='admin';
 | 列表批量操作 | 「批量撤销」（保留选中数量与清空选择） |
 | 出库发货 | 短关；「完成发货」仍保留 |
 | 库存 | 「调整库存」（库存列表与来源明细两处的操作列/按钮） |
-| 基础资料 | 新增/编辑/停用、商品导入、联系人抽屉入口、批次新建/编辑/停用、字段配置新建/编辑/停用、车辆新建/编辑/停用、「重跑索引回填」；只读列表与自定义字段筛选保留 |
+| 基础资料 | 新增/编辑/停用、商品/批次导入（模板/预览/确认）、联系人抽屉入口、批次新建/编辑/停用、字段配置新建/编辑/停用、车辆新建/编辑/停用、「重跑索引回填」；只读列表与自定义字段筛选保留 |
 | 条码目录 | 发布 / 放弃 / 重建整版（上传形成候选仍保留） |
 | 系统维护 | 整页（含备份、健康、会计期间关账/重开、账号） |
 | 单据编号 | 当前只有只读预览，无写入口；将来落地写表单时必须 admin-only |

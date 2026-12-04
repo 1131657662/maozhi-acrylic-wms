@@ -448,3 +448,142 @@ test('P2-6 批次自动建商品：商品必填自定义字段存在时判错误
     await dispose();
   }
 });
+
+test('P2-6 F1 超长品名/规格/货主只判本行错误，不整文件 422，正确行仍可确认', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const uploaded = await preview(
+      web,
+      'products',
+      'long-fields.csv',
+      csv([
+        ['货主', '品名', '规格'],
+        ['合成货主', 'X'.repeat(300), '1dtex'],
+        ['合成货主', '正常商品', 'Y'.repeat(300)],
+        ['Z'.repeat(300), '货主超长', '2dtex'],
+        ['合成货主', '超长正常行', '3dtex'],
+      ]),
+    ).expect(200);
+    const data = uploaded.body.data;
+    assert.equal(data.total, 4);
+    assert.equal(data.valid, 1);
+    assert.equal(data.errors, 3);
+    const rows = data.rows as { row: number; status: string; owner: string; name: string; model: string; message?: string }[];
+    assert.match(String(rows.find((row) => row.row === 2)?.message), /品名最多 200/);
+    assert.equal(rows.find((row) => row.row === 2)?.name.length, 200);
+    assert.match(String(rows.find((row) => row.row === 3)?.message), /规格最多 200/);
+    assert.match(String(rows.find((row) => row.row === 4)?.message), /货主名称最多 200/);
+    assert.equal(rows.find((row) => row.row === 4)?.owner.length, 200);
+    assert.equal(rows.find((row) => row.row === 5)?.status, 'ready');
+    const confirmed = (await confirm(web, 'products', data.jobId).expect(200)).body.data;
+    assert.equal(confirmed.created, 1);
+    assert.equal(Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE name='超长正常行'"))?.n), 1);
+    console.log('P2_6_F1_LONG_FIELDS', JSON.stringify({ valid: data.valid, created: confirmed.created }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P2-6 F2 软删/历史档案重复在预览阶段判错误，不出现 ready→409 循环', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    await db.run(
+      `INSERT INTO master_products
+      (code,id,owner_code,name,model,external_code,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible)
+      VALUES('SOFT-048',UUID(),'DEMO-SUPPLIER','软删商品','1dtex','EXT-SOFT',0,
+        UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',1,0)`,
+    );
+    const uploaded = await preview(
+      web,
+      'products',
+      'soft-deleted.csv',
+      csv([
+        ['货主', '品名', '规格', '外部编码'],
+        ['合成货主', '软删商品', '1dtex', ''],
+        ['合成货主', '外部占用', '2dtex', 'EXT-SOFT'],
+        ['合成货主', '新商品', '3dtex', ''],
+      ]),
+    ).expect(200);
+    const data = uploaded.body.data;
+    assert.equal(data.valid, 1);
+    assert.equal(data.errors, 2);
+    const rows = data.rows as { row: number; status: string; message?: string }[];
+    assert.equal(rows.find((row) => row.row === 2)?.status, 'error');
+    assert.match(String(rows.find((row) => row.row === 2)?.message), /历史档案（含已删除）/);
+    assert.match(String(rows.find((row) => row.row === 3)?.message), /EXT-SOFT|历史档案/);
+    // 旧口径会在确认时 409 并再次预览仍 ready；现在预览即错误行，确认只落正常行。
+    const confirmed = (await confirm(web, 'products', data.jobId).expect(200)).body.data;
+    assert.equal(confirmed.created, 1);
+    assert.equal(
+      Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE name='软删商品'"))?.n),
+      1,
+      '软删历史行不得被覆盖或复制',
+    );
+    const batch = await preview(
+      web,
+      'batches',
+      'soft-batch.csv',
+      csv([
+        ['货主', '品名', '规格', '批号'],
+        ['合成货主', '软删商品', '1dtex', 'B-SOFT'],
+      ]),
+    ).expect(200);
+    assert.equal(batch.body.data.valid, 0);
+    assert.match(String((batch.body.data.rows as { message?: string }[])[0]?.message), /历史档案（含已删除）/);
+    console.log('P2_6_F2_SOFT_DELETED', JSON.stringify({ valid: data.valid, created: confirmed.created }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P2-6 F3 CSV 空行使用源文件物理行号', async () => {
+  const { app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const text = '货主,品名,规格\n合成货主,空行甲,1dtex\n\n合成货主,空行甲,1dtex\n';
+    const uploaded = await preview(web, 'products', 'blank-lines.csv', Buffer.from(text, 'utf8')).expect(200);
+    const rows = uploaded.body.data.rows as { row: number; status: string; message?: string }[];
+    assert.deepEqual(rows.map((row) => row.row), [2, 4]);
+    assert.equal(rows[0]?.status, 'ready');
+    assert.match(String(rows[1]?.message), /与第 2 行重复/);
+    console.log('P2_6_F3_PHYSICAL_ROWS', JSON.stringify({ rows: rows.map((row) => row.row) }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P2-6 F5 并发两次确认同一任务不双写', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await loginWeb(app);
+    const uploaded = await preview(
+      web,
+      'products',
+      'concurrent.csv',
+      csv([
+        ['货主', '品名', '规格'],
+        ['合成货主', '并发商品', '1dtex'],
+      ]),
+    ).expect(200);
+    const jobId = uploaded.body.data.jobId as string;
+    const [first, second] = await Promise.all([
+      confirm(web, 'products', jobId).expect(200),
+      confirm(web, 'products', jobId).expect(200),
+    ]);
+    assert.equal(first.body.data.created, 1);
+    assert.equal(second.body.data.created, 1);
+    assert.equal(first.body.data.jobId, jobId);
+    assert.equal(second.body.data.jobId, jobId);
+    assert.equal(Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE name='并发商品'"))?.n), 1);
+    assert.equal(
+      Number((await db.get("SELECT COUNT(*) AS n FROM operation_log WHERE action='master.import'"))?.n),
+      1,
+    );
+    assert.equal((await db.get('SELECT status FROM master_import_jobs WHERE id=?', [jobId]))?.status, 'confirmed');
+    console.log('P2_6_F5_CONCURRENT_CONFIRM', JSON.stringify({ created: first.body.data.created }));
+  } finally {
+    await dispose();
+  }
+});

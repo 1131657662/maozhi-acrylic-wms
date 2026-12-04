@@ -39,13 +39,23 @@ async function xlsxRows(bytes: Buffer): Promise<SheetRow[]> {
 
 function csvRows(bytes: Buffer): SheetRow[] {
   try {
-    const matrix = parseCsv(bytes.toString('utf8').replace(/^\uFEFF/, ''), {
+    // info+lines：空行/多行单元格被跳过或合并时，按源文件物理行号回填 rowNo（F3）。
+    const records = parseCsv(bytes.toString('utf8').replace(/^\uFEFF/, ''), {
       bom: true,
       skip_empty_lines: true,
       relax_column_count: true,
       trim: true,
-    }) as string[][];
-    return matrix.map((values, index) => ({ rowNo: index + 1, values }));
+      info: true,
+    }) as unknown as Array<{ record: string[]; info: { lines: number; empty_lines: number } }>;
+    let previousEnd = 0;
+    let previousEmpty = 0;
+    return records.map(({ record, info }) => {
+      const span = Math.max(1, info.lines - previousEnd - (info.empty_lines - previousEmpty));
+      const rowNo = info.lines - span + 1;
+      previousEnd = info.lines;
+      previousEmpty = info.empty_lines;
+      return { rowNo, values: record };
+    });
   } catch {
     throw new AppError('MASTER_IMPORT_FILE_INVALID', '无法解析 CSV 文件，请保存为 UTF-8 后重试', 422);
   }
