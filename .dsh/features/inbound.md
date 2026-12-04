@@ -60,13 +60,15 @@ Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/
 
 - 作废（`void`）：仅未入账；不改库存，只置终态并写 `document_closures`。
 - 撤销（`reverse`）：已入账；按原流水逐行生成**补偿流水**（负数 delta），不改原流水/原单号；写 `document_corrections.offset_operation_id` 关联。
-- **P3-3b1 边界**：含件重桶流水的入库单撤销/数量更正返回 409 `BUCKET_LAYER_UNSUPPORTED`，桶层反向归 P3-3b2；避免只冲聚合层留下桶库存。
+- **P3-3b2c 件重桶撤销/更正（已完成、未合并 master；代码 `3ffa048c`；L3 单测 901/901、E2E 主 425/426（既有 FL-11）+ 目录 20/20，主套件非全绿）**：含 `piece_weight` 行的入库单按**完整原桶键**反向补偿（`inventory_layer='bucket'`、只回原桶、不写聚合层、不改原桶件重）；净额为零的桶键跳过，全单净额为零仍允许撤销但不写库存流水；聚合/桶混合单在同一事务内两层分别反向。确认操作/原确认桶行/前序更正证据不足、同桶键后续仍有库存动作或当前桶件数与最后流水不一致时保持阻断（`ORIGINAL_EVIDENCE_MISSING`/`DOWNSTREAM_DEPENDENCY`/`STOCK_EVIDENCE_MISMATCH`）；`BUCKET_LAYER_UNSUPPORTED` 对入库不再返回。
 - 执行前 `lifecyclePreview` 校验允许性、token（防陈旧预览）；事务内先锁库存写入者与单据。
 
 ### 3.4 数量更正（`corrections/create.ts`）
 
 - 生成 `document_corrections`（单号 `GZ-...`）+ `document_correction_lines`，记录 before/after/delta。
-- 通过 `postInboundLines` 按差额入账；不覆盖原值；单据 `correction_revision+1`。
+- 按包/吨行沿用 `postInboundLines` 按差额入账聚合层；按件重行按**原确认桶键**填写更正后绝对件数（未列出的原桶键按 0，禁止换桶/加桶/改具体件重，只能撤销重录），服务端按「原确认 + 前序更正」算有效件数并只写差额到 `stock_buckets` + 桶层流水（`correction_id`、`source_line_id`、`inbound_receipt_id=NULL`、聚合列 0）；行级证据继续写 `document_correction_lines` 的包/吨汇总，不写 046（046 只属于出库）。
+- Web：入库详情/列表「数量更正」抽屉对件重行展示原桶键、原单件数、当前有效件数与更正后件数（1 件 = 1 包，折吨随件数变化）；撤销抽屉按层展示聚合/桶的当前、反向与补偿后数量；不新增路由/侧栏/权限点。
+- 不覆盖原值；单据 `correction_revision+1`。
 - 同一订单行在一张更正单中不能重复（422 `CORRECTION_ORDER_LINE_DUPLICATE`）。
 
 ## 4. 数据流与表
@@ -78,7 +80,7 @@ Web（P3-3a）：登记明细的主行保持原有 6 列（序号/商品/包数/
 | `inbound_vehicle_uses` / `master_vehicles` | 车辆使用记录 | 首次使用建档并累计 `use_count` |
 | `stock` | 库存格 | 主键逻辑为 `(warehouse_code, product_code)` + 软删标识；由 `inventory/posting.ts` 写入 |
 | `stock_journal` | 流水 | 每次变化一行，含 before/after、operation、来源单据与行；P3-0a 起含 `effective_date`/`effective_date_source`；P3-3b1 起含 `inventory_layer`（aggregate/bucket）、桶键（`product_id`/`batch_id`/`grade`/`piece_weight_grams`）与 `pieces_*`；桶行聚合 delta 恒 0 |
-| `stock_buckets` | 件重桶 | 键 = 仓+货主+商品 UUID+可选批次+可选等级+具体克重（生成列把 NULL 归一）；`pieces`、`is_shadow`、`switch_run_id`；只由入库确认/切换工具/实盘写，影子桶不计入任何库存口径 |
+| `stock_buckets` | 件重桶 | 键 = 仓+货主+商品 UUID+可选批次+可选等级+具体克重（生成列把 NULL 归一）；`pieces`、`is_shadow`、`switch_run_id`；只由入库确认/撤销、入库件重更正、切换工具、实盘写，影子桶不计入任何库存口径 |
 | `inventory_operations` | 操作台账 | 类型 `inbound.confirm`、`inbound.reverse`、`stock.correct` 等 |
 | `operation_log` | 审计 | before/after 投影 |
 | `idempotent_commands` | 幂等 | `inbound.create`、`inbound.confirm` 等作用域 |
@@ -103,7 +105,7 @@ legacy 只读：source_id 非空 / posting_state='legacy'
 ## 6. 关键不变量与易错点
 
 1. 登记**不写库存**；只有 `confirm` 才入账。
-1a. **一行一层**：`package_tonne` 行只写聚合层，`piece_weight` 行只写桶层；两层都不得重复计入同一行。
+1a. **一行一层**：`package_tonne` 行只写聚合层，`piece_weight` 行只写桶层；两层都不得重复计入同一行。撤销/更正只回**原桶键**（不得换桶/加桶），净额为零不写库存行，纯桶单的撤销/更正不得改 `stock` 聚合层。
 2. 入库**不扫码**；不要从条码目录或统一件重推算重量。按件重模式只认逐件录入的单件重量（件数与总重量由它统计），不做区间/档位，也不用统一件重反推。
 3. 历史单（`source_id` 非空或 `posting_state='legacy'`）不能再次确认。
 4. 确认必须在同一事务内完成：操作、库存、流水、状态、审计、幂等结果，缺一不可。

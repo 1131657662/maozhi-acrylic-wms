@@ -4,7 +4,9 @@ import { AppError } from '../../shared/errors.ts';
 import { shipmentBasis, type ShipmentBasis } from './shipment-basis.ts';
 import { effectiveShipment } from './effective.ts';
 import { shipmentBucketStates, type ShipmentBucketState } from './bucket-state.ts';
+import { inboundBucketStates, type InboundBucketState } from './inbound-bucket-state.ts';
 import { correctionBucketLinesReady } from '../../db/schema-support.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 const keyOf = (batchId: string | null, grade: string | null, grams: number) =>
   `${batchId ?? ''}\u0000${grade ?? ''}\u0000${grams}`;
@@ -113,6 +115,66 @@ function bucketLine(
   };
 }
 
+/** 入库件重行：按原确认桶键的绝对件数（未列出的原桶键视为 0），只允许原确认已有桶键，不换桶/加桶。 */
+function inboundBucketLine(
+  requested: CorrectionInput['lines'][number],
+  original: CorrectionSummary['lines'][number],
+  state: InboundBucketState | undefined,
+): PreparedCorrectionLine {
+  if (!state) throw new AppError('ORIGINAL_EVIDENCE_MISSING', '找不到原入库件重桶明细，不能更正', 409);
+  if (!requested.buckets) throw new AppError('BUCKET_REQUIRED', '按件重行更正必须按原桶键填写件数', 422);
+  const originals = new Map(
+    state.original.map((bucket) => [keyOf(bucket.batchId, bucket.grade, bucket.pieceWeightGrams), bucket]),
+  );
+  const current = new Map(
+    state.effective.map((bucket) => [keyOf(bucket.batchId, bucket.grade, bucket.pieceWeightGrams), bucket]),
+  );
+  const afterByKey = new Map<string, number>();
+  for (const bucket of requested.buckets) {
+    const key = keyOf(bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams);
+    if (!originals.has(key))
+      throw new AppError('CORRECTION_BUCKET_INVALID', '更正只能调整原入库已有的件重桶；换具体件重/换桶请撤销重录', 422);
+    if (afterByKey.has(key)) throw new AppError('CORRECTION_BUCKET_INVALID', '同一桶键不能重复填写', 422);
+    afterByKey.set(key, bucket.pieces);
+  }
+  let beforePackages = 0,
+    beforeWeightGrams = 0,
+    afterPackages = 0,
+    afterWeightGrams = 0;
+  const changed: PreparedBucketLine[] = [];
+  for (const [key, originalBucket] of originals) {
+    const before = current.get(key) ?? { ...originalBucket, pieces: 0, weightGrams: 0 };
+    const after = afterByKey.get(key) ?? 0;
+    beforePackages += before.pieces;
+    beforeWeightGrams += before.weightGrams;
+    afterPackages += after;
+    afterWeightGrams += after * originalBucket.pieceWeightGrams;
+    if (after === before.pieces) continue;
+    changed.push({
+      batchId: originalBucket.batchId,
+      grade: originalBucket.grade,
+      pieceWeightGrams: originalBucket.pieceWeightGrams,
+      before: quantity(before.pieces, before.weightGrams),
+      after: quantity(after, after * originalBucket.pieceWeightGrams),
+      delta: quantity(after - before.pieces, (after - before.pieces) * originalBucket.pieceWeightGrams),
+    });
+  }
+  const before = quantity(beforePackages, beforeWeightGrams);
+  const after = quantity(afterPackages, afterWeightGrams);
+  if (requested.packages !== after.packages || requested.weightGrams !== after.weightGrams)
+    throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后件数/折吨与所选桶件数不一致', 422);
+  return {
+    originalLineId: original.originalLineId,
+    shipmentLineId: null,
+    productCode: original.productCode,
+    measureMode: 'piece_weight',
+    before,
+    after,
+    delta: quantity(after.packages - before.packages, after.weightGrams - before.weightGrams),
+    buckets: changed,
+  };
+}
+
 export async function correctionLines(
   db: Database,
   target: CorrectionTarget,
@@ -124,6 +186,11 @@ export async function correctionLines(
     target.kind === 'outbound' && bucketCorrectionReady
       ? await shipmentBucketStates(db, target.id, context.summary.records)
       : new Map();
+  const layersReady = target.kind === 'inbound' ? await stockJournalLayersReady(db) : false;
+  const inboundStates =
+    target.kind === 'inbound' && layersReady
+      ? await inboundBucketStates(db, target.id, context.summary.records)
+      : new Map<string, InboundBucketState>();
   return context.input.lines
     .map((requested) => {
       const original = context.summary.lines.find((line) => line.originalLineId === requested.originalLineId);
@@ -132,8 +199,11 @@ export async function correctionLines(
         throw new AppError('SHIPMENT_LINE_INVALID', '入库明细不能引用发货明细', 422);
       const shipment = resolve(basis, requested);
       if ((original.measureMode ?? 'package_tonne') === 'piece_weight') {
-        if (target.kind !== 'outbound')
-          throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重入库的撤销/更正归后续批次，当前版本不允许', 409);
+        if (target.kind === 'inbound') {
+          if (!layersReady)
+            throw new AppError('BUCKET_LAYER_UNSUPPORTED', '件重桶更正需要 045 结构，当前库未就绪', 409);
+          return inboundBucketLine(requested, original, inboundStates.get(original.originalLineId));
+        }
         if (!bucketCorrectionReady)
           throw new AppError(
             'BUCKET_LAYER_UNSUPPORTED',

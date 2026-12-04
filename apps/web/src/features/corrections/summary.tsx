@@ -1,6 +1,25 @@
-import { Alert, Card, Collapse, Descriptions, Space, Timeline } from 'antd';
+import { Alert, Card, Collapse, Descriptions, Space, Timeline, Typography } from 'antd';
 import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
+import { isInternalProductCode } from '../../lib/product-label';
+import { gramsToKilograms } from '../document-lines/measure-format';
+
+const bucketCopy = {
+  effectiveTitle: '件重桶有效件数',
+  recordTitle: '件重桶差额',
+};
+
+function bucketProductLabel(productCode: string) {
+  return isInternalProductCode(productCode) ? '库存商品' : productCode;
+}
+
+function piecesText(pieces: number) {
+  return `${pieces} 件`;
+}
+
+function deltaText(delta: number) {
+  return `${delta >= 0 ? '+' : ''}${delta}`;
+}
 
 export function CorrectionSummaryPanel({
   summary,
@@ -47,6 +66,24 @@ export function CorrectionSummaryPanel({
           },
         ]}
       />
+      {summary.lines.some((line) => line.buckets.length > 0) && (
+        <section data-testid="correction-bucket-summary">
+          <Typography.Text strong>{bucketCopy.effectiveTitle}</Typography.Text>
+          {summary.lines
+            .filter((line) => line.buckets.length > 0)
+            .map((line) => (
+              <div key={line.originalLineId}>
+                {bucketProductLabel(line.productCode)}：
+                {line.buckets
+                  .map(
+                    (bucket) =>
+                      `${gramsToKilograms(bucket.pieceWeightGrams)} kg ${piecesText(bucket.effective.packages)}`,
+                  )
+                  .join('；')}
+              </div>
+            ))}
+        </section>
+      )}
       <Timeline
         items={[
           {
@@ -75,6 +112,19 @@ export function CorrectionSummaryPanel({
                           line.shipment!.vehicleNo,
                           formatTime(line.shipment!.shippedAt),
                         )}
+                      </div>
+                    ))}
+                  {record.lines
+                    .filter((line) => line.buckets.length > 0)
+                    .map((line) => (
+                      <div key={`bucket-${line.originalLineId}`} data-testid="correction-bucket-record">
+                        {bucketCopy.recordTitle}：
+                        {line.buckets
+                          .map(
+                            (bucket) =>
+                              `${gramsToKilograms(bucket.pieceWeightGrams)} kg：${bucket.before.packages} → ${bucket.after.packages} 件（${deltaText(bucket.delta.packages)}）`,
+                          )
+                          .join('；')}
                       </div>
                     ))}
                 </div>

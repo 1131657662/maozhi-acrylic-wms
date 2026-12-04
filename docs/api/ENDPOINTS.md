@@ -148,10 +148,10 @@
 | POST | /api/v1/master-data/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master-data/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
 | GET | /api/v1/corrections/{id} | web | 查询更正单与原单引用 |
-| POST | /api/v1/inbound/{id}/corrections | web | 只更正包数/吨数；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
+| POST | /api/v1/inbound/{id}/corrections | web | 只更正包数/吨数；按件重行按原桶键改件数（换桶/改具体件重须撤销重录）；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/inbound/{id}/corrections | web | 查询原单更正链及抵消标记 |
 | PATCH | /api/v1/inbound/{id}/business-date | web | 仅未锁定原单修改业务日期；未来/超期未确认/入账后修改422 |
-| POST | /api/v1/outbound/{id}/corrections | web | 只更正包数/吨数；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
+| POST | /api/v1/outbound/{id}/corrections | web | 只更正包数/吨数；按件重行按原桶键改件数（换桶/改具体件重须撤销重录）；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/outbound/{id}/corrections | web | 查询原单更正链及抵消标记 |
 | PATCH | /api/v1/outbound/{id}/business-date | web | 仅未锁定原单修改业务日期；未来/超期未确认/入账后修改422 |
 | POST | /api/v1/inbound/{id}/date-corrections | web | 追加已入账业务日期更正；独立版本互斥与幂等，不改原日期或库存 |

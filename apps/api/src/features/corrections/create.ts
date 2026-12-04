@@ -9,6 +9,7 @@ import { createOperation, lockInventoryWriter } from '../inventory/operation.ts'
 import { resolveCorrectionEffectiveDate } from '../inventory/effective-date.ts';
 import { postInboundLines, postPreparedInventory } from '../inventory/posting.ts';
 import { postOutboundBuckets, type OutboundBucketChange } from '../inventory/outbound-bucket-posting.ts';
+import { postInboundBucketDeltas, type InboundBucketChange } from '../inventory/bucket-posting.ts';
 import { prepareCorrection } from './prepare.ts';
 import { readCorrection } from './read.ts';
 import { settleCorrectedOutbound } from './settle-outbound.ts';
@@ -81,7 +82,9 @@ async function saveBucketLines(
     `SELECT id,product_id AS productId FROM outbound_lines WHERE order_id=? AND id IN (${ids.map(() => '?').join(',')})`,
     [command.id, ...ids],
   );
-  const productByLine = new Map(rows.map((row) => [String(row.id), String(row.productId)]));
+  const productByLine = new Map(
+    rows.map((row) => [String(row.id), row.productId == null ? null : String(row.productId)]),
+  );
   const changes: OutboundBucketChange[] = [];
   for (const line of bucketLines) {
     const productId = productByLine.get(line.originalLineId);
@@ -121,15 +124,45 @@ async function saveBucketLines(
   }
   return changes;
 }
+/** P3-3b2c：入库件重行的逐桶差额；桶键/商品由原行与请求桶键派生，不信任客户端汇总。 */
+async function inboundBucketChanges(
+  db: Database,
+  command: Command,
+  ownerCode: string,
+  lines: Prepared['lines'],
+): Promise<InboundBucketChange[]> {
+  const bucketLines = lines.filter((line) => line.measureMode === 'piece_weight');
+  if (!bucketLines.length) return [];
+  const ids = bucketLines.map((line) => line.originalLineId);
+  const rows = await db.all(
+    `SELECT id,product_id AS productId FROM inbound_lines
+    WHERE receipt_id=? AND source_del_flag=0 AND id IN (${ids.map(() => '?').join(',')})`,
+    [command.id, ...ids],
+  );
+  const productByLine = new Map(
+    rows.map((row) => [String(row.id), row.productId == null ? null : String(row.productId)]),
+  );
+  const changes: InboundBucketChange[] = [];
+  for (const line of bucketLines) {
+    const productId = productByLine.get(line.originalLineId);
+    if (!productId) throw new AppError('CORRECTION_LINE_INVALID', '更正行不属于本单', 422);
+    for (const bucket of line.buckets ?? []) {
+      changes.push({
+        ownerCode,
+        sourceLineId: line.originalLineId,
+        productCode: line.productCode,
+        productId,
+        batchId: bucket.batchId,
+        grade: bucket.grade,
+        pieceWeightGrams: bucket.pieceWeightGrams,
+        // 入库更正：加件为正差额，减件为负差额。
+        piecesDelta: bucket.delta.packages,
+      });
+    }
+  }
+  return changes;
+}
 async function execute(db: Database, command: Command) {
-  // P3-3b1：件重桶入库的数量更正归 P3-3b2；当前只按聚合层更正会把桶库存越改越偏，先明确拒绝。
-  if (
-    command.kind === 'inbound' &&
-    (await db.get("SELECT 1 AS hit FROM inbound_lines WHERE receipt_id=? AND measure_mode='piece_weight' LIMIT 1", [
-      command.id,
-    ]))
-  )
-    throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重入库的撤销/更正归 P3-3b2，当前版本不允许', 409);
   const prepared = await prepareCorrection(db, command, command.input);
   // P3-0c：先定归属日（显式日期合法性与非未来校验在这里失败，不写任何更正行）。
   const effective = await resolveCorrectionEffectiveDate(
@@ -142,21 +175,34 @@ async function execute(db: Database, command: Command) {
   const { id, operation } = await saveHeader(db, command, prepared);
   await saveLines(db, { kind: command.kind, correctionId: id }, prepared.lines);
   const bucketChanges =
-    command.kind === 'outbound' ? await saveBucketLines(db, command, id, prepared.owner, prepared.lines) : [];
+    command.kind === 'outbound'
+      ? await saveBucketLines(db, command, id, prepared.owner, prepared.lines)
+      : await inboundBucketChanges(db, command, prepared.owner, prepared.lines);
   const attribution = { date: effective.date, source: effective.source };
   if (command.kind === 'inbound') {
-    await postInboundLines(db, {
-      operation,
-      warehouse: prepared.warehouse,
-      effective: attribution,
-      changes: prepared.lines.map((line) => ({
-        ownerCode: prepared.owner,
-        productCode: line.productCode,
-        sourceLineId: line.originalLineId,
-        packagesDelta: line.delta.packages,
-        weightDeltaGrams: line.delta.weightGrams,
-      })),
-    });
+    const aggregate = prepared.lines.filter((line) => line.measureMode !== 'piece_weight');
+    if (aggregate.length)
+      await postInboundLines(db, {
+        operation,
+        warehouse: prepared.warehouse,
+        effective: attribution,
+        changes: aggregate.map((line) => ({
+          ownerCode: prepared.owner,
+          productCode: line.productCode,
+          sourceLineId: line.originalLineId,
+          packagesDelta: line.delta.packages,
+          weightDeltaGrams: line.delta.weightGrams,
+        })),
+      });
+    if (bucketChanges.length)
+      await postInboundBucketDeltas(db, {
+        operation,
+        warehouse: prepared.warehouse,
+        inboundReceiptId: null,
+        correctionId: id,
+        changes: bucketChanges,
+        effective: attribution,
+      });
   } else {
     if (prepared.posted.length)
       await postPreparedInventory(db, {

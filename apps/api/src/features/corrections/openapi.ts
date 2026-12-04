@@ -16,7 +16,8 @@ export const correctionOperations: Operation[] = [
       path: `/${kind}/{id}/corrections`,
       channel: 'web',
       idempotent: true,
-      summary: '只更正包数/吨数；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等',
+      summary:
+        '只更正包数/吨数；按件重行按原桶键改件数（换桶/改具体件重须撤销重录）；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等',
       body: correctionInputSchema,
       response: correctionSchema,
     },

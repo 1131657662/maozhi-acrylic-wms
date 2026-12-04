@@ -4,8 +4,10 @@ import { decimalToGrams } from '../../db/weight.ts';
 import type { LifecycleDocument } from './document.ts';
 import { correctedReversalRows } from '../corrections/reversal.ts';
 import { inboundReversalProof } from './inbound-proof.ts';
+import { inboundBucketReversalProof } from './inbound-bucket-proof.ts';
 import { shipmentReversalRows } from './shipment-proof.ts';
 import { outboundBucketReversalProof } from './outbound-bucket-proof.ts';
+import { stockJournalLayersReady } from '../../db/schema-support.ts';
 
 const incomplete = {
   code: 'ORIGINAL_EVIDENCE_MISSING',
@@ -112,6 +114,26 @@ export async function reversalProof(db: Database, doc: LifecycleDocument) {
     }
     const aggregate = await outboundAggregateProof(db, doc);
     if (aggregate) return aggregate;
+  }
+  if (doc.kind === 'inbound') {
+    const modes = await db.all(
+      'SELECT measure_mode AS measureMode FROM inbound_lines WHERE receipt_id=? AND source_del_flag=0',
+      [doc.id],
+    );
+    const hasBucket = modes.some((row) => row.measureMode === 'piece_weight');
+    if (!hasBucket) return legacyReversalProof(db, doc);
+    if (!(await stockJournalLayersReady(db))) return { originalOperationId: null, lines: [], blockers: [incomplete] };
+    const hasAggregate = modes.some((row) => row.measureMode !== 'piece_weight');
+    const operationId = doc.confirmationId;
+    if (!operationId) return { originalOperationId: null, lines: [], blockers: [incomplete] };
+    const bucket = await inboundBucketReversalProof(db, doc, operationId);
+    if (!hasAggregate) return bucket;
+    const aggregate = await inboundReversalProof(db, doc, operationId);
+    return {
+      originalOperationId: aggregate.originalOperationId ?? operationId,
+      lines: [...aggregate.lines, ...bucket.lines],
+      blockers: [...aggregate.blockers, ...bucket.blockers],
+    };
   }
   return legacyReversalProof(db, doc);
 }
