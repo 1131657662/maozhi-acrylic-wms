@@ -9,6 +9,7 @@ import {
   scanAttributionLabels,
   accountingPeriodStatusLabels,
   accountRoleLabels,
+  bucketSwitchStatusLabels,
 } from '@wms/contracts';
 import { auditObject } from './input-summary.ts';
 import { businessText } from './projection.ts';
@@ -61,6 +62,18 @@ const fields: Record<string, { label: string; unit: string }> = {
   lineCount: { label: '快照行数', unit: '行' },
   rowCount: { label: '条码数', unit: '条' },
   rows: { label: '导出条数', unit: '条' },
+  warehouseName: { label: '仓库', unit: '' },
+  ownerName: { label: '货主', unit: '' },
+  productModel: { label: '型号', unit: '' },
+  expectedPackages: { label: '待切换包数', unit: '包' },
+  expectedWeightGrams: { label: '待切换重量', unit: '吨' },
+  shadowPieces: { label: '影子件数', unit: '件' },
+  shadowWeightGrams: { label: '影子重量', unit: '吨' },
+  shadowKeys: { label: '影子桶键数', unit: '个' },
+  aggregatePackages: { label: '聚合剩余包数', unit: '包' },
+  aggregateWeightGrams: { label: '聚合剩余重量', unit: '吨' },
+  bucketPieces: { label: '提升件数', unit: '件' },
+  bucketWeightGrams: { label: '提升重量', unit: '吨' },
 };
 const customFieldProjectionFields = ['objectType', 'fieldKey', 'dataType', 'options', 'description'];
 const stocktakeStates = new Map([
@@ -99,6 +112,8 @@ function display(field: string, value: unknown, kind: string): string {
     );
   if (field === 'status' && kind === 'accounting-period')
     return accountingPeriodStatusLabels[value as keyof typeof accountingPeriodStatusLabels] ?? '未识别';
+  if (field === 'status' && kind === 'stock' && Object.hasOwn(bucketSwitchStatusLabels, String(value)))
+    return bucketSwitchStatusLabels[value as keyof typeof bucketSwitchStatusLabels];
   if (field === 'status') return statusText(String(value), kind === 'inbound' ? 'inbound' : 'outbound');
   if (field === 'postingState')
     return Object.hasOwn(postingText, String(value)) ? postingText[value as keyof typeof postingText] : '未识别';

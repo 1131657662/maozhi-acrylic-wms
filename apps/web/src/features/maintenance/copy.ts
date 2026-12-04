@@ -2,7 +2,7 @@ import { MAINTENANCE } from '@wms/contracts';
 
 export const maintenanceCopy = {
   title: '系统维护',
-  description: '查看备份文件与系统健康状态，并按月关账会计期间。',
+  description: '查看备份文件与系统健康状态，按月关账会计期间，并管理库存切换。',
   backup: '备份',
   health: '健康',
   create: '立即备份',

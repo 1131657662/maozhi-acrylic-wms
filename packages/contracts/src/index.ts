@@ -23,6 +23,7 @@ export * from './stock-journal.ts';
 export * from './stock-movements.ts';
 export * from './stock-as-of.ts';
 export * from './stock-buckets.ts';
+export * from './stock-bucket-switch.ts';
 export * from './inventory-layer.ts';
 export * from './accounting-periods.ts';
 export * from './stock-source.ts';

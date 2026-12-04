@@ -5,6 +5,7 @@ import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
 import { resolvedOwnerSql } from '../stocktake/owner-guard.ts';
+import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
 
 async function validateRows(db: Database, id: string, warehouse: string): Promise<void> {
   // G1: each snapshot line is compared with the stock row of its single resolved owner.
@@ -89,6 +90,18 @@ export async function postCountedInventory(
     [operation.targetId, warehouse],
   );
   await validateRows(db, operation.targetId, warehouse);
+  const changed = await db.all(
+    `SELECT DISTINCT ${resolvedOwnerSql('t.warehouse_code', 's.product_code')} AS owner_code,s.product_code
+     FROM stocktake_snapshots s JOIN stocktake_readings r USING(stocktake_id,product_code)
+     JOIN stocktakes t ON t.id=s.stocktake_id
+     WHERE s.stocktake_id=? AND (r.packages<>s.packages OR r.weight_tonnes<>s.weight_tonnes)`,
+    [operation.targetId],
+  );
+  await assertNoShadowSwitch(
+    db,
+    warehouse,
+    changed.map((row) => ({ ownerCode: String(row.owner_code), productCode: String(row.product_code) })),
+  );
   const effective = await effectiveDateFor(db, operation);
   await assertPeriodsOpen(db, [effective.date]);
   let last = '',

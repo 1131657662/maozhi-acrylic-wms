@@ -7,6 +7,7 @@ import type { InventoryOperation } from './operation.ts';
 import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
+import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
 
 export interface StockChange {
   ownerCode: string;
@@ -109,6 +110,11 @@ export async function postInboundLines(
 ) {
   await assertWarehouseOpen(db, input.warehouse);
   await activeMaster(db, 'warehouses', input.warehouse);
+  await assertNoShadowSwitch(
+    db,
+    input.warehouse,
+    input.changes.map((change) => ({ ownerCode: change.ownerCode, productCode: change.productCode })),
+  );
   const effective = input.effective ?? (await effectiveDateFor(db, input.operation));
   await assertPeriodsOpen(db, attributionDates(effective, input.changes));
   for (const change of input.changes) {
@@ -124,6 +130,11 @@ export async function prepareInventory(
 ): Promise<PostedChange[]> {
   await assertWarehouseOpen(db, warehouse);
   await activeMaster(db, 'warehouses', warehouse);
+  await assertNoShadowSwitch(
+    db,
+    warehouse,
+    changes.map((change) => ({ ownerCode: change.ownerCode, productCode: change.productCode })),
+  );
   const posted: PostedChange[] = [];
   const ordered = [...changes].sort((a, b) =>
     `${a.ownerCode}\u0000${a.productCode}`.localeCompare(`${b.ownerCode}\u0000${b.productCode}`),

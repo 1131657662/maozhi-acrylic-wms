@@ -6,6 +6,7 @@ import type { InventoryOperation } from './operation.ts';
 import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertStocktakeOwnerUnique, resolvedOwnerSql } from '../stocktake/owner-guard.ts';
+import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
 
 async function lockDiscoveries(db: Database, id: string, warehouse: string) {
   const lines = await db.all(
@@ -89,6 +90,17 @@ async function writeBatch(
 }
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
   await lockDiscoveries(db, operation.targetId, warehouse);
+  const changed = await db.all(
+    `SELECT d.product_code,${resolvedOwnerSql('?', 'd.product_code')} AS owner_code
+     FROM stocktake_discovery_lines d
+     WHERE d.stocktake_id=? AND (d.packages<>0 OR d.weight_grams<>0)`,
+    [warehouse, operation.targetId],
+  );
+  await assertNoShadowSwitch(
+    db,
+    warehouse,
+    changed.map((row) => ({ ownerCode: String(row.owner_code), productCode: String(row.product_code) })),
+  );
   const effective = await effectiveDateFor(db, operation);
   await assertPeriodsOpen(db, [effective.date]);
   let last = '',
