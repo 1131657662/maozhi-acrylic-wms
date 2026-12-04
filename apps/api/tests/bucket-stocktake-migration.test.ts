@@ -166,6 +166,7 @@ test('P3-3b2b1 047 up/down/再 up：盘点头分层、桶键快照/读数、约�
     // down 守卫：桶层盘点头即拒绝；即使表头清掉，表内数据仍由 guardedTables 拒绝。
     const snapshotStructure = await showCreate(c.db, 'stocktake_bucket_snapshots');
     const readingStructure = await showCreate(c.db, 'stocktake_bucket_readings');
+    await migrateDown(c.db); // 048 导入任务（空表）
     await assert.rejects(migrateDown(c.db), /桶层盘点单/);
     await c.db.run("DROP TRIGGER stocktake_bucket_snapshot_no_update");
     await c.db.run("DROP TRIGGER stocktake_bucket_snapshot_no_delete");

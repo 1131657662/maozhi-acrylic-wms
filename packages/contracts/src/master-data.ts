@@ -131,21 +131,6 @@ export const updateMasterItemSchema = z
     customFields: customFieldsInputSchema,
   })
   .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
-export const productImportRowSchema = z.object({
-  row: z.number().int().positive(),
-  status: z.enum(['created', 'failed']),
-  code: z.string().max(64).optional(),
-  name: z.string().max(200).optional(),
-  model: z.string().max(200).optional(),
-  message: z.string().max(200).optional(),
-});
-export const productImportResultSchema = z.object({
-  total: z.number().int().nonnegative(),
-  created: z.number().int().nonnegative(),
-  failed: z.number().int().nonnegative(),
-  rows: z.array(productImportRowSchema),
-});
-export type ProductImportResult = z.infer<typeof productImportResultSchema>;
 export type CreateMasterItem = z.infer<typeof createMasterItemSchema>;
 export type UpdateMasterItem = z.infer<typeof updateMasterItemSchema>;
 export type MasterCatalog = z.infer<typeof masterCatalogSchema>;

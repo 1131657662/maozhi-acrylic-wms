@@ -28,6 +28,12 @@ export function safeBusinessMessage(message: string, fallback: string): string {
 export class ApiError extends Error {
   readonly time = listTime(new Date().toISOString());
   readonly fields: { path: (string | number)[]; message: string }[];
+  /**
+   * 服务端返回的中文说明原文（`message` 是经过统一映射的展示文本）。
+   * 仅供按路由白名单的页面显示更具体的业务原因（如导入的文件级/逐行提示），
+   * 显示前仍需经 `businessErrorText` 去掉内部技术词。
+   */
+  readonly serverMessage: string;
   constructor(
     message: string,
     public status: number,
@@ -54,6 +60,7 @@ export class ApiError extends Error {
             : fallback),
     );
     this.name = 'ApiError';
+    this.serverMessage = message;
     const parsed = fieldsSchema.safeParse(data);
     this.fields = (parsed.success ? (parsed.data.fields ?? []) : []).map((field) => ({
       path: field.path,

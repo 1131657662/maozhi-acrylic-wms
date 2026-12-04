@@ -28,6 +28,7 @@ export * from './inventory-layer.ts';
 export * from './accounting-periods.ts';
 export * from './stock-source.ts';
 export * from './master-data.ts';
+export * from './master-import.ts';
 export * from './batches.ts';
 export * from './custom-fields.ts';
 export * from './custom-field-index.ts';

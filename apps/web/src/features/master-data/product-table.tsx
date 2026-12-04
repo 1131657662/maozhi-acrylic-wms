@@ -14,7 +14,8 @@ import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from './copy';
 import { ProductEditor } from './product-editor';
-import { ProductImportDrawer } from './product-import-drawer';
+import { importCopy } from './import/copy';
+import { ImportDrawer } from './import/import-drawer';
 import { useMasterItems } from './use-master-items';
 import { useUpdateMasterItem } from './use-update-master-item';
 import {
@@ -202,7 +203,7 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
           actions: admin
             ? [
                 <Button key="import" onClick={() => setImporting(true)}>
-                  {t.importTitle}
+                  {importCopy.entry.products}
                 </Button>,
                 <Button key="new" type="primary" onClick={() => setCreating(true)}>
                   {t.newProduct}
@@ -225,7 +226,7 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
           }}
         />
       )}
-      {importing && <ProductImportDrawer onClose={() => setImporting(false)} />}
+      {importing && <ImportDrawer kind="products" onClose={() => setImporting(false)} />}
     </div>
   );
 }
