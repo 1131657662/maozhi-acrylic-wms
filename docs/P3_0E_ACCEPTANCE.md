@@ -67,6 +67,15 @@
 
 ## 6. 边界与遗留
 
-- 未合并 master、未应用 049 到预览/开发样本库；不代表实体设备或生产验收。
+- 合并前状态：分支未合并 master、049 未应用预览/开发样本库（合并后状态见 §7）；不代表实体设备或生产验收。
 - 既有 flaky：**FL-09/FL-11/FL-13/FL-14 保持 OPEN**（与本批无新增关系；本轮 L3 命中 FL-09，按 L-6 例外与台账记录，未用重试/重跑刷绿，未关闭）。
 - 延期（规格 §2.2）：建单前只读预检、循环盘点盲盘/发现行/导出/只看差异/工作台待办、异常包导出/附件/关联单据/重量/条码绑定、入库行粗位置、库存页按区域筛选、库位档案/移库/容量。
+
+## 7. 合并与预览（2026-12-04）
+
+- **合并**：按用户批准的 **FL-09 例外** 以 `--no-ff` 合并 master，merge **`26503937`**（parents `972eb0a5` + `5f92beeb`；分支 `codex/p3-0e-exceptions-cycle-count`）。代码/测试 SHA 仍为 L3 的 **`f49464a3`**（合并提交本身不含产品代码改动；`5f92beeb` 为 t5 验收/台账/.dsh 文档）。
+- **L3 证据**（`f49464a3`）：完整单测 **921/921**；主套件 **435/436**（唯一失败 FL-09 `list-ux-a-resize:50` outbound 长任务 52 ms；既有环境 flaky、L-6 例外；隔离 repeat5 9/10）；目录套件 **20/20**。**L3 主套件非全绿，未宣称 L3 全绿；FL-09 例外 ≠ 关闭。**
+- **049 已应用预览**：预览库 `maozhi_preview_ee33f6c8441a55c0`，`schema_migrations.049_p3_0e_exception_cycle_count` state=`applied`（checksum `71b222d875a350e9eaff023cffc8e082266e48c53afeefdf7e59ca5476dd7fcf`）；`exception_packages`/`cycle_counts`/`cycle_count_cells`/`cycle_count_bucket_snapshots` 等 7 表存在。
+- **预览指纹不变**：`stock` **127 行 / 4637 包 / 1393.1562 吨**；`stock_journal` **846 行**；`stock_buckets` **0**、`stock_bucket_switch_runs` **0**；`exception_packages` **0**、`cycle_counts` **0**。未写 `maozhi_dev_sample`，未做生产连接或实体设备验收。
+- **FL 状态**：FL-09 **保持 OPEN**（例外不关闭；本轮命中主套件 1 次，隔离 9/10）；FL-11/FL-13/FL-14 保持 OPEN；FL-15/16 已关闭。**L3 通过 ≠ FL 关闭 ≠ 可合并；本次合并是用户批准的 FL-09 例外。**
+- **下一批**：P3-1 / P3-2（P2-6 已完成；049 之后下一可用迁移号按批次表另定）。本批收尾只在 `codex/p3-0e-closeout` 改 docs/.dsh，不写产品代码。
