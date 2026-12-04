@@ -16902,6 +16902,14 @@
           },
           {
             "in": "query",
+            "name": "inventoryLayer",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_11367aec7616fc15"
+            }
+          },
+          {
+            "in": "query",
             "name": "cycleType",
             "required": false,
             "schema": {
@@ -17765,6 +17773,14 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inventoryLayer",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_11367aec7616fc15"
             }
           },
           {

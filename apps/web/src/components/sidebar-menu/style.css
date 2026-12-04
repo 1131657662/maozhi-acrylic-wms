@@ -9,7 +9,7 @@
   display: none;
 }
 
-/* Six groups with 15 entries must stay reachable on a 1280×800 sider without scrolling. */
+/* 六组 17 项：1280×800 由 .ant-layout-sider-children 内部滚动，保证系统管理组与环境标识不重叠。 */
 .ant-pro-sider:not(.ant-pro-sider-collapsed) .ant-pro-sider-menu .ant-menu-item {
   height: 32px;
   line-height: 32px;

@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { InboxOutlined } from '@ant-design/icons';
 import { ProFormText } from '@ant-design/pro-components';
 import { Segmented } from 'antd';
-import type { WebStockRow } from '@wms/contracts';
+import type { StockBucketRow, WebStockRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { ListFilters, WarehouseFilter } from '../../components/BusinessList/filters';
 import { OwnerFormField } from '../../components/owner-filter/owner-field';
@@ -27,6 +27,8 @@ import { useStockPeek } from './use-stock-peek';
 import { MovementDrawer } from './movement-drawer';
 import { useLocation, useSearchParams } from '@umijs/max';
 import { reportInteractionCopy } from '../reports/interaction-copy';
+import { RoughLocationDrawer } from './rough-location/drawer';
+import type { RoughLocationTarget } from './rough-location/types';
 
 type StockLayer = 'all' | 'aggregate' | 'bucket';
 
@@ -74,6 +76,7 @@ export function StockWorkspace() {
   });
   const [selected, setSelected] = useState<WebStockRow | null>(null);
   const [journalRow, setJournalRow] = useState<WebStockRow | null>(null);
+  const [roughTarget, setRoughTarget] = useState<RoughLocationTarget | null>(null);
   const scope = JSON.stringify({
     params: stockParams,
     watermark: stockListQuery.data?.watermark,
@@ -86,6 +89,7 @@ export function StockWorkspace() {
     disabled: bucketView || (stockListQuery.isPlaceholderData ?? false),
     open: setJournalRow,
     showLayers: layer === ALL_LAYER,
+    onRoughLocation: setRoughTarget,
   });
   // 桶层视图不渲染聚合列表，但 BusinessList 仍需要一份已完成的 query；不要让聚合请求在桶层触发。
   const listQuery = bucketView
@@ -111,7 +115,25 @@ export function StockWorkspace() {
       <BusinessList
         state={state}
         query={listQuery}
-        config={stockListConfig(state, setSelected, admin, layer, () => switchLayer(BUCKET_LAYER))}
+        config={stockListConfig(
+          state,
+          setSelected,
+          admin,
+          layer,
+          () => switchLayer(BUCKET_LAYER),
+          (row) =>
+            setRoughTarget({
+              layer: 'aggregate',
+              warehouseCode: row.warehouseCode,
+              warehouseName: row.warehouseName,
+              ownerCode: row.ownerCode,
+              ownerName: row.ownerName,
+              productCode: row.productCode,
+              productName: row.productName,
+              roughArea: row.roughArea ?? null,
+              packagingTrait: row.packagingTrait ?? null,
+            }),
+        )}
         filters={<StockFilters state={state} layer={layer} />}
         beforeResults={
           <Toolbar>
@@ -142,7 +164,30 @@ export function StockWorkspace() {
         }
         resultView={
           bucketView ? (
-            <StockBucketPanel params={state.params} change={state.change} explicitSort={state.hasExplicitSort} />
+            <StockBucketPanel
+              params={state.params}
+              change={state.change}
+              explicitSort={state.hasExplicitSort}
+              onRoughLocation={(row: StockBucketRow) =>
+                setRoughTarget({
+                  layer: 'bucket',
+                  warehouseCode: row.warehouseCode,
+                  warehouseName: row.warehouseName,
+                  ownerCode: row.ownerCode,
+                  ownerName: row.ownerName,
+                  productCode: row.productCode,
+                  productName: row.productName,
+                  roughArea: row.roughArea ?? null,
+                  packagingTrait: row.packagingTrait ?? null,
+                  bucket: {
+                    batchId: row.batchId,
+                    batchNo: row.batchNo,
+                    grade: row.grade,
+                    pieceWeightGrams: row.pieceWeightGrams,
+                  },
+                })
+              }
+            />
           ) : undefined
         }
         tableSummary={bucketView ? undefined : stockTableSummary}
@@ -160,6 +205,7 @@ export function StockWorkspace() {
           close={() => setJournalRow(null)}
         />
       )}
+      {roughTarget && <RoughLocationDrawer target={roughTarget} onClose={() => setRoughTarget(null)} />}
     </>
   );
 }
@@ -203,13 +249,14 @@ function stockListConfig(
   canAdjust: boolean,
   layer: StockLayer,
   onViewBucket: (row: WebStockRow) => void,
+  onRoughLocation: (row: WebStockRow) => void,
 ) {
   return {
     name: 'stock' as const,
     title: stockPageCopy.title,
     icon: <InboxOutlined />,
     description: stockPageCopy.description,
-    columns: stockListColumns(onAdjust, canAdjust, layer, onViewBucket),
+    columns: stockListColumns(onAdjust, canAdjust, layer, onViewBucket, onRoughLocation),
     emptyText: (
       <OwnerEmpty
         state={state}

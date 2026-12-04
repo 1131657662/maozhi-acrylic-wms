@@ -38,10 +38,12 @@ export function StockBucketPanel({
   params,
   change,
   explicitSort,
+  onRoughLocation,
 }: {
   params: ListParams;
   change: (patch: ListParams) => void;
   explicitSort: boolean;
+  onRoughLocation?: (row: StockBucketRow) => void;
 }) {
   const queryParams = useMemo(() => bucketQueryParams(params), [params]);
   const query = useStockBuckets(true, queryParams);
@@ -49,8 +51,13 @@ export function StockBucketPanel({
   const [adjusting, setAdjusting] = useState<StockBucketRow | null>(null);
   const sort = effectiveSort(params);
   const columns = useMemo(
-    () => bucketColumns({ field: sort.field, direction: sort.direction, explicit: explicitSort }, admin ? setAdjusting : undefined),
-    [sort.field, sort.direction, explicitSort, admin],
+    () =>
+      bucketColumns(
+        { field: sort.field, direction: sort.direction, explicit: explicitSort },
+        admin ? setAdjusting : undefined,
+        onRoughLocation,
+      ),
+    [sort.field, sort.direction, explicitSort, admin, onRoughLocation],
   );
   const onChange: BucketOnChange = (pagination, _filters, sorter) => {
     const current = Array.isArray(sorter) ? sorter[0] : sorter;
@@ -138,7 +145,7 @@ export function StockBucketPanel({
           loading={query.isLoading}
           search={false}
           options={false}
-          scroll={{ x: admin ? 1120 : 1010 }}
+          scroll={{ x: (admin ? 1120 : 1010) + (onRoughLocation ? 450 : 0) }}
           onChange={onChange}
           locale={{ emptyText: <EmptyState description={emptyText} /> }}
           pagination={{

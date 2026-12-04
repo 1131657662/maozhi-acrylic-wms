@@ -1,0 +1,182 @@
+import { useState } from 'react';
+import dayjs, { type Dayjs } from 'dayjs';
+import { Alert, App, Drawer, Form } from 'antd';
+import { ProForm, ProFormDatePicker, ProFormDigit, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
+import {
+  exceptionPackageReasonSchema,
+  exceptionPackageReasonLabels,
+  shanghaiToday,
+  type ExceptionPackageRow,
+} from '@wms/contracts';
+import { MasterSelect } from '../master-data/select';
+import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
+import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { RequestError } from '../../components/RequestError';
+import { ExceptionBatchSelect } from './batch-select';
+import { useCreateExceptionPackage } from './keys';
+import { exceptionPageCopy as copy } from './copy';
+
+interface Values {
+  ownerCode?: string;
+  warehouseCode?: string;
+  productCode?: string;
+  batchId?: string | null;
+  grade?: string | null;
+  packages?: number;
+  reason?: (typeof exceptionPackageReasonSchema.options)[number];
+  businessDate?: Dayjs | string;
+  remark?: string;
+}
+
+function businessDateText(value: Dayjs | string | undefined): string | undefined {
+  if (!value) return undefined;
+  return typeof value === 'string' ? value.slice(0, 10) : value.format('YYYY-MM-DD');
+}
+
+export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void }) {
+  const [form] = Form.useForm<Values>();
+  const draft = useFormDraft(form, 'exception-package-create', 'new');
+  const lock = useSubmitLock();
+  const create = useCreateExceptionPackage();
+  const { message } = App.useApp();
+  const [open, setOpen] = useState(true);
+  const ownerCode = Form.useWatch('ownerCode', form);
+  const productCode = Form.useWatch('productCode', form);
+  const batchId = Form.useWatch('batchId', form);
+  const reason = Form.useWatch('reason', form);
+  async function submit(values: Values) {
+    try {
+      const created: ExceptionPackageRow = await create.mutateAsync({
+        ownerCode: values.ownerCode!,
+        warehouseCode: values.warehouseCode!,
+        productCode: values.productCode!,
+        batchId: values.batchId ?? null,
+        grade: values.batchId ? (values.grade?.trim() || null) : null,
+        packages: Number(values.packages),
+        reason: values.reason!,
+        businessDate: businessDateText(values.businessDate)!,
+        remark: values.remark?.trim() || null,
+      });
+      draft.saved();
+      message.success(`${copy.createDone}：${created.number}`);
+      onClose();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function close() {
+    if (lock.busy || create.isPending) return;
+    setOpen(false);
+    void draft.leave(onClose);
+  }
+  return (
+    <Drawer
+      open={open}
+      title={copy.createTitle}
+      size={620}
+      onClose={close}
+      closable={{ disabled: lock.busy || create.isPending }}
+      mask={{ closable: false }}
+      keyboard={!lock.busy && !create.isPending}
+    >
+      <Alert type="info" showIcon title={copy.noWriteHint} />
+      {create.error && (
+        <RequestError type="error" error={create.error} description={copy.keepInput} />
+      )}
+      <ProForm<Values>
+        form={form}
+        layout="vertical"
+        onValuesChange={draft.change}
+        onFinish={(values) => lock.run(() => submit(values))}
+        loading={lock.busy || create.isPending}
+        disabled={lock.busy || create.isPending}
+        initialValues={{ businessDate: dayjs(shanghaiToday()), reason: 'damaged' }}
+        submitter={{
+          submitButtonProps: lock.button,
+          resetButtonProps: false,
+          searchConfig: { submitText: lock.text(copy.create) },
+        }}
+      >
+        <ProForm.Item name="ownerCode" label={copy.ownerLabel} rules={[{ required: true, message: copy.ownerRequired }]}>
+          <MasterSelect
+            catalog="owners"
+            onChange={() => {
+              form.setFieldsValue({ productCode: undefined, batchId: null, grade: null });
+            }}
+          />
+        </ProForm.Item>
+        <ProForm.Item
+          name="warehouseCode"
+          label={copy.warehouseLabel}
+          rules={[{ required: true, message: copy.warehouseRequired }]}
+        >
+          <MasterSelect catalog="warehouses" />
+        </ProForm.Item>
+        <ProForm.Item
+          name="productCode"
+          label={copy.productLabel}
+          rules={[{ required: true, message: copy.productRequired }]}
+        >
+          <MasterSelect
+            catalog="products"
+            owner={ownerCode ? [ownerCode] : []}
+            onChange={() => form.setFieldsValue({ batchId: null, grade: null })}
+          />
+        </ProForm.Item>
+        <ProForm.Item name="batchId" label={copy.batchLabel} extra={copy.batchOptional}>
+          <ExceptionBatchSelect
+            ownerCode={ownerCode}
+            productCode={productCode}
+            onChange={(value) => {
+              form.setFieldValue('batchId', value);
+              if (!value) form.setFieldValue('grade', undefined);
+            }}
+          />
+        </ProForm.Item>
+        <ProFormText
+          name="grade"
+          label={copy.gradeLabel}
+          extra={batchId ? copy.gradeHint : '先选批次才能填写等级'}
+          fieldProps={{ maxLength: 32, disabled: !batchId }}
+        />
+        <ProFormDigit
+          name="packages"
+          label={copy.packagesLabel}
+          rules={[{ required: true, message: copy.packagesRequired }]}
+          fieldProps={{ min: 1, max: 1_000_000, precision: 0 }}
+        />
+        <ProFormSelect
+          name="reason"
+          label={copy.reasonLabel}
+          rules={[{ required: true, message: copy.reasonRequired }]}
+          options={exceptionPackageReasonSchema.options.map((value) => ({
+            value,
+            label: exceptionPackageReasonLabels[value],
+          }))}
+          fieldProps={{ allowClear: false }}
+        />
+        <ProFormDatePicker
+          name="businessDate"
+          label={copy.businessDateLabel}
+          extra={copy.dateHint}
+          rules={[{ required: true, message: copy.dateRequired }]}
+          fieldProps={{ format: 'YYYY-MM-DD', disabledDate: (current) => current.isAfter(dayjs(), 'day') }}
+        />
+        <ProFormTextArea
+          name="remark"
+          label={copy.remarkLabel}
+          placeholder={copy.remarkPlaceholder}
+          rules={[
+            {
+              required: reason === 'other',
+              whitespace: true,
+              message: copy.otherRemarkRequired,
+            },
+          ]}
+          fieldProps={{ maxLength: 500, rows: 3, showCount: true }}
+        />
+      </ProForm>
+    </Drawer>
+  );
+}

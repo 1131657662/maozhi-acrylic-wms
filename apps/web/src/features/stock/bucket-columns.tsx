@@ -1,6 +1,6 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { Button } from 'antd';
-import { tonnes, type StockBucketRow } from '@wms/contracts';
+import { Button, Space } from 'antd';
+import { roughLocationCopy, tonnes, type StockBucketRow } from '@wms/contracts';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { bucketCopy as copy } from './bucket-copy';
 
@@ -21,6 +21,7 @@ const kg = (grams: number) => `${gramsToKilograms(grams).toFixed(1)} kg`;
 export function bucketColumns(
   sort: BucketSortState,
   onAdjust?: (row: StockBucketRow) => void,
+  onRoughLocation?: (row: StockBucketRow) => void,
 ): ProColumns<StockBucketRow>[] {
   return [
     {
@@ -98,18 +99,41 @@ export function bucketColumns(
       ellipsis: { showTitle: false },
       render: (_, row) => row.ownerName,
     },
-    ...(onAdjust
+    {
+      title: roughLocationCopy.area,
+      dataIndex: 'roughArea',
+      width: 120,
+      render: (_, row) => <span data-testid="stock-bucket-rough-area">{row.roughArea ?? '—'}</span>,
+    },
+    {
+      title: roughLocationCopy.packagingTrait,
+      dataIndex: 'packagingTrait',
+      width: 130,
+      render: (_, row) => (
+        <span data-testid="stock-bucket-packaging-trait">{row.packagingTrait ?? '—'}</span>
+      ),
+    },
+    ...(onAdjust || onRoughLocation
       ? [
           {
             title: '操作',
             key: 'action',
-            width: 110,
+            width: 200,
             fixed: 'right' as const,
             hideInSetting: true,
             render: (_: unknown, row: StockBucketRow) => (
-              <Button type="link" onClick={() => onAdjust(row)}>
-                {copy.adjust}
-              </Button>
+              <Space size={8}>
+                {onAdjust && (
+                  <Button type="link" onClick={() => onAdjust(row)}>
+                    {copy.adjust}
+                  </Button>
+                )}
+                {onRoughLocation && (
+                  <Button type="link" onClick={() => onRoughLocation(row)}>
+                    {roughLocationCopy.update}
+                  </Button>
+                )}
+              </Space>
             ),
           },
         ]

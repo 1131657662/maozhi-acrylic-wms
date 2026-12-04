@@ -212,8 +212,8 @@ export async function voidExceptionPackage(db: Database, id: string, input: unkn
     await audit(tx, actor, {
       action: 'exception_package.void',
       targetId: id,
-      before: { status: '已登记' },
-      after: { status: '已作废', reason: payload.reason },
+      before: { status: 'active' },
+      after: { status: 'voided', reason: payload.reason },
     });
     await saveCommand(tx, 'exception_package.void', key, { id, ...payload }, actor, after);
     return after;

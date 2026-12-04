@@ -210,7 +210,7 @@ export async function postCycleCount(db: Database, command: PostCommand) {
       targetId: id,
       before: {
         number: head.number,
-        status: '进行中',
+        status: 'counting',
         inventoryLayer: head.inventoryLayer,
         lineCount: head.lineCount,
         changedCount: preview.cycleCount.changedCount,
@@ -220,7 +220,7 @@ export async function postCycleCount(db: Database, command: PostCommand) {
       },
       after: {
         number: after.number,
-        status: '已完成',
+        status: 'completed',
         inventoryLayer: after.inventoryLayer,
         operationId: operation.id,
         lineCount: after.lineCount,

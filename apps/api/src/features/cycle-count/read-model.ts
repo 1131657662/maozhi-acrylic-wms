@@ -104,6 +104,10 @@ export async function listCycleCounts(db: Database, query: CycleCountQuery) {
     where.push('t.warehouse_code=?');
     values.push(query.warehouseCode);
   }
+  if (query.inventoryLayer) {
+    where.push('t.inventory_layer=?');
+    values.push(query.inventoryLayer);
+  }
   if (query.cycleType) {
     where.push('t.cycle_type=?');
     values.push(query.cycleType);

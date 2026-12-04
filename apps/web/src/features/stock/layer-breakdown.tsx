@@ -1,7 +1,11 @@
-import { Tag } from 'antd';
-import { inventoryLayerCopy, tonnes, type WebStockRow } from '@wms/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Tag } from 'antd';
+import { inventoryLayerCopy, roughLocationCopy, tonnes, type WebStockRow } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { bucketCopy } from './bucket-copy';
+import { stockBucketKeys } from './use-stock-buckets';
+import type { RoughLocationTarget } from './rough-location/types';
+import { gramsToKilograms } from '../document-lines/measure-format';
 
 function quantity(packages: number, weightGrams: number, unit: '包' | '件'): string {
   return `${packages} ${unit} / ${tonnes(weightGrams)} 吨`;
@@ -12,7 +16,48 @@ function quantity(packages: number, weightGrams: number, unit: '包' | '件'): s
  * 聚合层（包/吨）、件重桶层（件/吨）、合计（包/吨）三层都用中文层名标注，
  * 数据取当前合并行，不额外请求；父行显示合计，分层值只在展开区展示，避免混列。
  */
-export function StockLayerBreakdown({ row }: { row: WebStockRow }) {
+function roughText(area: string | null | undefined, trait: string | null | undefined): string {
+  return `${roughLocationCopy.area} ${area ?? '—'} · ${roughLocationCopy.packagingTrait} ${trait ?? '—'}`;
+}
+
+function bucketKeyLabel(bucket: {
+  batchNo: string | null;
+  grade: string | null;
+  pieceWeightGrams: number;
+}): string {
+  return [bucket.batchNo ?? bucketCopy.unbatched, bucket.grade ?? bucketCopy.ungraded, `${gramsToKilograms(bucket.pieceWeightGrams).toFixed(1)} kg`].join(
+    ' / ',
+  );
+}
+
+export function StockLayerBreakdown({
+  row,
+  onRoughLocation,
+}: {
+  row: WebStockRow;
+  onRoughLocation?: (target: RoughLocationTarget) => void;
+}) {
+  const buckets = useQuery({
+    ...stockBucketKeys.list({
+      page: '1',
+      pageSize: '200',
+      sortBy: 'warehouseCode',
+      direction: 'asc',
+      warehouseCodes: row.warehouseCode,
+      owner: row.ownerCode,
+      productCode: row.productCode,
+    }),
+    enabled: row.bucket.pieces > 0,
+    staleTime: 30_000,
+  });
+  const base = {
+    warehouseCode: row.warehouseCode,
+    warehouseName: row.warehouseName,
+    ownerCode: row.ownerCode,
+    ownerName: row.ownerName,
+    productCode: row.productCode,
+    productName: row.productName,
+  };
   const items = [
     {
       key: 'aggregate',
@@ -57,6 +102,56 @@ export function StockLayerBreakdown({ row }: { row: WebStockRow }) {
           {item.value}
         </span>
       ))}
+      <span data-testid="stock-layer-rough-aggregate" style={{ display: 'inline-flex', alignItems: 'center', gap: spacing[8] }}>
+        <Tag>{inventoryLayerCopy.aggregate}</Tag>
+        {roughText(row.roughArea, row.packagingTrait)}
+        {onRoughLocation && (
+          <Button
+            type="link"
+            size="small"
+            onClick={() =>
+              onRoughLocation({
+                layer: 'aggregate',
+                ...base,
+                roughArea: row.roughArea ?? null,
+                packagingTrait: row.packagingTrait ?? null,
+              })
+            }
+          >
+            {roughLocationCopy.update}
+          </Button>
+        )}
+      </span>
+      <span data-testid="stock-layer-rough-bucket" style={{ display: 'grid', gap: spacing[4] }}>
+        {(buckets.data?.items ?? []).map((bucket) => (
+          <span key={bucket.id} style={{ display: 'inline-flex', alignItems: 'center', gap: spacing[8] }}>
+            <Tag>{inventoryLayerCopy.bucket}</Tag>
+            {bucketKeyLabel(bucket)} · {roughText(bucket.roughArea, bucket.packagingTrait)}
+            {onRoughLocation && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() =>
+                  onRoughLocation({
+                    layer: 'bucket',
+                    ...base,
+                    roughArea: bucket.roughArea ?? null,
+                    packagingTrait: bucket.packagingTrait ?? null,
+                    bucket: {
+                      batchId: bucket.batchId,
+                      batchNo: bucket.batchNo,
+                      grade: bucket.grade,
+                      pieceWeightGrams: bucket.pieceWeightGrams,
+                    },
+                  })
+                }
+              >
+                {roughLocationCopy.update}
+              </Button>
+            )}
+          </span>
+        ))}
+      </span>
     </section>
   );
 }

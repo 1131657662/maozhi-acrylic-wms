@@ -29,7 +29,8 @@ export async function projectAuditRows(db: Database, rows: Row[]): Promise<Audit
       ...new Set(rows.filter((row) => row.target_kind === kind && row.target_id).map((row) => String(row.target_id))),
     ];
     if (!ids.length) continue;
-    const active = kind === 'stocktake' ? '' : ' AND source_del_flag=0';
+    // 盘点单与循环盘点单没有 source_del_flag：作废走状态列，不能按软删过滤。
+    const active = kind === 'stocktake' || kind === 'cycle-count' ? '' : ' AND source_del_flag=0';
     const existing = await db.all(
       `SELECT id FROM ${source.table} WHERE id IN (${ids.map(() => '?').join(',')})${active}`,
       ids,

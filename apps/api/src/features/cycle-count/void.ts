@@ -39,8 +39,8 @@ export async function voidCycleCount(db: Database, command: VoidCommand) {
     await audit(tx, actor, {
       action: 'cycle_count.void',
       targetId: id,
-      before: { number: before.number, status: '进行中', inventoryLayer: before.inventoryLayer },
-      after: { number: after.number, status: '已作废', reason: payload.reason },
+      before: { number: before.number, status: 'counting', inventoryLayer: before.inventoryLayer },
+      after: { number: after.number, status: 'voided', reason: payload.reason },
     });
     await saveCommand(tx, 'cycle_count.void', key, { id, ...payload }, actor, after);
     return after;
