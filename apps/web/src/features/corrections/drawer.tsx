@@ -107,6 +107,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
   const dateTouched = useRef(false);
   const syncing = useRef(false);
   const watchedLines = Form.useWatch('lines', form);
+  const pieceWeight = initial.lines.some((line) => line.measureMode === 'piece_weight');
   useFormErrors(mutation.error, form);
   function onValuesChange(changed: Partial<CorrectionFormValues>) {
     if (syncing.current) return;
@@ -136,7 +137,6 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
     const picked = values.effectiveBusinessDate?.format('YYYY-MM-DD');
     const fallback = defaultDate(initial, values.lines);
     const original = originalDatesFor(initial, values.lines);
-    const pieceWeight = initial.lines.some((line) => line.measureMode === 'piece_weight');
     const unit = pieceWeight ? '件（1 件 = 1 包）' : '包';
     const confirmed = await modal.confirm({
       title: '确认提交数量更正？',
@@ -193,8 +193,12 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
           <Alert
             type="info"
             showIcon
-            title="包数与吨数独立更正"
-            description="可只改包数，保持吨数不变；按件重行按原桶键填写更正后件数。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。"
+            title={pieceWeight ? '件重桶按原桶键更正件数' : '包数与吨数独立更正'}
+            description={
+              pieceWeight
+                ? '件重行按原桶键填写更正后件数（1 件 = 1 包，折吨随件数变化）；按包/吨行仍可独立更正包数与吨数。商品、仓库、往来单位、批次/等级/具体件重与单号不可修改；业务日期可改选，默认原业务日。'
+                : '可只改包数，保持吨数不变。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。'
+            }
           />
           {mutation.error && (
             <RequestError

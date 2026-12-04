@@ -37,6 +37,7 @@
     "apps/web/src/features/inbound/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
@@ -134,7 +135,11 @@
     "apps/web/src/features/auth/": ["tests/e2e/identity.spec.ts", "tests/e2e/accounts.spec.ts"],
     "apps/web/src/features/accounts/": ["tests/e2e/accounts.spec.ts"],
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
-    "apps/web/src/features/corrections/": ["tests/e2e/corrections.spec.ts", "tests/e2e/outbound-bucket-ui.spec.ts"],
+    "apps/web/src/features/corrections/": [
+      "tests/e2e/corrections.spec.ts",
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
+      "tests/e2e/outbound-bucket-ui.spec.ts"
+    ],
     "apps/web/src/features/custom-fields/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
@@ -150,6 +155,7 @@
       "tests/e2e/document-filter-layout.spec.ts",
       "tests/e2e/document-lifecycle.spec.ts",
       "tests/e2e/document-list-filters.spec.ts",
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts"
     ],
     "apps/web/src/features/document-numbering/": ["tests/e2e/numbering.spec.ts", "tests/e2e/retry-numbering.spec.ts"],
@@ -304,7 +310,10 @@
       "tests/e2e/catalog-upload-errors.spec.ts",
       "tests/e2e/catalog-versioning.spec.ts"
     ],
-    "apps/api/src/features/corrections/": ["tests/e2e/corrections.spec.ts"],
+    "apps/api/src/features/corrections/": [
+      "tests/e2e/corrections.spec.ts",
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts"
+    ],
     "apps/api/src/features/custom-fields/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
@@ -319,7 +328,8 @@
       "tests/e2e/document-extra-fields.spec.ts",
       "tests/e2e/document-filter-layout.spec.ts",
       "tests/e2e/document-lifecycle.spec.ts",
-      "tests/e2e/document-list-filters.spec.ts"
+      "tests/e2e/document-list-filters.spec.ts",
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts"
     ],
     "apps/api/src/features/document-lines/": [
       "tests/e2e/line-batch-grade.spec.ts",
@@ -330,6 +340,7 @@
     "apps/api/src/features/handoff/": ["tests/e2e/catalog-handoff.spec.ts"],
     "apps/api/src/features/inbound/": [
       "tests/e2e/custom-field-values.spec.ts",
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
@@ -343,6 +354,7 @@
       "tests/e2e/inbound-vehicle.spec.ts"
     ],
     "apps/api/src/features/inventory/": [
+      "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stock-aging-summary.spec.ts",

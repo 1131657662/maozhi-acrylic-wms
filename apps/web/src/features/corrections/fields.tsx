@@ -24,9 +24,9 @@ export type CorrectionBucket = CorrectionLine['buckets'][number];
 
 const text = {
   correctionBuckets: '件重桶更正',
-  correctionBucketsHint: '按原桶键填写更正后件数；未列出的原桶键按不再发处理。',
+  correctionBucketsHint: '按原桶键填写更正后件数；未列出的原桶键按 0 件处理。不得换桶或改具体件重，要换桶请撤销重录。',
   pieceWeight: '具体件重',
-  originalPieces: '原发件数',
+  originalPieces: '原单件数',
   effectivePieces: '当前有效件数',
   afterPieces: '更正后件数',
   bucketTotal: (pieces: number, grams: number) => `更正后 ${pieces} 件 / ${tonnes(grams)} 吨`,
