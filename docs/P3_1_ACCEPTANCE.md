@@ -1,9 +1,9 @@
 # P3-1 聚合库存表改名与 `product_id` 键：验收记录
 
-> 批次：P3-1（`MULTI_OWNER_SPEC` §15.3 P3 第 1 批），分支 `codex/p3-1-stock-aggregate`，起点 `master@16c9654d`。
-> 代码/L3 SHA：`df3f7fbb`；收口提交（仅 docs/.dsh）：见本文件所在提交。
-> 结论：**代码、构建、单测通过；完整 E2E 主套件 435/436（唯一失败为既有 FL-11 `reports-charts:56` turnover），目录套件 20/20；按纪律不宣称 L3 全绿、未合并 master。**
-> 规格：[P3_1_SPEC.md](P3_1_SPEC.md)；台账 `DECISION_LOG` P31-1…16；计划 `IMPLEMENTATION_PLAN` P3-1。
+> 批次：P3-1（`MULTI_OWNER_SPEC` §15.3 P3 第 1 批），分支 `codex/p3-1-stock-aggregate`（已按 FL-11 例外合并 master），起点 `master@16c9654d`。
+> 代码/L3 SHA：`df3f7fbb`；合并：**merge `1041addc`**（parents `16c9654d` + `bc14a9be`，`--no-ff`）；合并后收尾：`codex/p3-1-closeout`（仅 docs/.dsh）。
+> 结论：**代码、构建、单测通过；完整 E2E 主套件 435/436（唯一失败为既有 FL-11 `reports-charts:56` turnover），目录套件 20/20；按纪律不宣称 L3 全绿；已按用户批准的 FL-11 例外合并 master `1041addc`，FL-11 保持 OPEN。**
+> 规格：[P3_1_SPEC.md](P3_1_SPEC.md)；台账 `DECISION_LOG` P31-1…17；计划 `IMPLEMENTATION_PLAN` P3-1。
 
 ## 1. 交付内容
 
@@ -57,7 +57,7 @@
 
 - 失败证据冻结：`.local/evidence/p3-1-t5/l3-r1/`（main.log、catalog.log、summary.json、report.json、e2e-api.log、`failure-reports-charts/` trace/error-context/截图）。
 - 隔离复现（同机/同配置/独立临时库，`--repeat-each=5`）：`npx playwright test tests/e2e/reports-charts.spec.ts:56 --repeat-each=5 --retries=0` → **10/10 passed（1.3m）**，未复现；日志 `.local/evidence/p3-1-t5/fl-11-repeat5.log`。
-- 按纪律：**L3 未通过（主 435/436）；FL-11 保持 OPEN，未关闭；不用重试刷绿、不重跑同 SHA 全量**。三个结论分离：① L3 未通过；② FL-11 为既有环境/测试时序，本轮 1 次复发 + 隔离 10/10 未复现，保持 OPEN；③ 是否合并由用户批准，本批未合并。
+- 按纪律：**L3 未通过（主 435/436）；FL-11 保持 OPEN，未关闭；不用重试刷绿、不重跑同 SHA 全量**。三个结论分离：① L3 未通过；② FL-11 为既有环境/测试时序，本轮 1 次复发 + 隔离 10/10 未复现，保持 OPEN；③ 用户已批准 FL-11 例外并合并 master `1041addc`（例外 ≠ FL-11 关闭），见 §7。
 
 ### 3.4 preview 新鲜克隆 up/down/再 up（t6 执行、t7 独立复验）
 
@@ -87,18 +87,18 @@
 
 ## 5. 边界与未做
 
-- **未应用到任何常驻库**：`maozhi_preview_ee33f6c8441a55c0`、`maozhi_dev_sample`、`maozhi_dev` 仍为 049；预览服务仍旧构建；050 应用须另行批准（备份 + 指纹 + 用户确认）。
-- **未合并 master**；合并/推送需用户明确批准。
+- **预览已应用 050**：`maozhi_preview_ee33f6c8441a55c0` 已应用 `050_stock_aggregate_key`（用户已批准；备份 + 指纹 + 确认）；`maozhi_dev_sample`、`maozhi_dev` 仍为 049，未应用。
+- **已按用户批准的 FL-11 例外合并 master `1041addc`**；`FL-11` 保持 **OPEN**（例外 ≠ 关闭）；未合并其他批次的代码。
 - 未改桶层（044–049）、`stock_journal`、报表/工作台/库存页口径与业务规则；未做 `StockBalance`（P3-2）、Web/端侧、P5-1、历史单据迁移。
 - P3-2 删除 `stock` 视图与 `StockBalance` 接管读仍待后续批次；`stock_legacy` 仅为过渡历史表。
-- E2E 主套件非全绿（FL-11 既有），**L3 未通过 ≠ FL-11 已解决 ≠ 可合并**；合并由用户判定。
+- E2E 主套件非全绿（FL-11 既有），**L3 未通过 ≠ FL-11 已解决 ≠ 可合并**；用户已批准 FL-11 例外合并 master `1041addc`（例外 ≠ 关闭）。
 
 ## 6. 证据索引
 
 | 内容 | 路径 |
 |---|---|
 | 验收/规格 | `docs/P3_1_ACCEPTANCE.md`、`docs/P3_1_SPEC.md` |
-| 台账/计划 | `docs/DECISION_LOG.md` P31-1…16、`docs/IMPLEMENTATION_PLAN.md` P3-1 |
+| 台账/计划 | `docs/DECISION_LOG.md` P31-1…17、`docs/IMPLEMENTATION_PLAN.md` P3-1 |
 | 完整单测 | `.local/evidence/p3-1-t6/full-test.log` |
 | L0/构建 | `.local/evidence/p3-1-t6/preflight.log`、`build.log` |
 | L3 E2E 冻结 | `.local/evidence/p3-1-t5/l3-r1/`（含 `failure-reports-charts/`） |
@@ -106,3 +106,14 @@
 | 克隆演练 | `.local/evidence/p3-1-t6/clone-rehearsal.log` |
 | 定向 A/B | `.local/evidence/p3-1-t6/targeted-a.log`、`targeted-b.log` |
 | t7 独立验证 | `.local/evidence/p3-1-review-t7/` |
+
+## 7. 合并后收尾（t8，2026-12-05）
+
+| 项 | 结果 |
+|---|---|
+| 合并 | **merge `1041addc`**（`merge: P3-1 stock aggregate (FL-11 exception)`，parents `16c9654d` + `bc14a9be`，`--no-ff`），origin/master 同步 |
+| 例外依据 | **FL-11** `reports-charts.spec.ts:56` turnover：L3 主套件 435/436、隔离 `--repeat-each=5` 10/10 未复现；用户批准 FL-11 例外合并，**例外 ≠ FL-11 关闭** |
+| L3（代码 `df3f7fbb`） | 单测 **926/926**；E2E 主 **435 passed + 1 failed（FL-11）**、目录 **20/20**；数字与合并前一致，未改写 |
+| 050 预览应用 | `maozhi_preview_ee33f6c8441a55c0` 已应用 050：`stock`=VIEW，**127 行 = `stock_aggregate` 126 + `stock_legacy` 1（P001）**；视图 4637 包 / 1393.1562 吨；journal 846、bucket 0 不变；P001 为软删 0/0、`product_id` NULL、`legacy_reason`/`migrated_at` 有值，无占位商品 |
+| 边界 | `maozhi_dev_sample`/`maozhi_dev` 仍 049；本次收尾仅 docs/.dsh，不重跑测试、不改产品代码 |
+| 下一批 | **P3-2**（`StockBalance` 双层读模型 + 库存页两层；删除 `stock` 视图、`stock_legacy` 保留为只读历史表） |
