@@ -1,8 +1,8 @@
 # P5-0 验收：实账一致性（052 四态实发 / 归行 / 一致性）
 
-> 批次：P5-0（[P5 交接登记](P5_HANDOVER_REGISTER.md) 顺序 3）；分支 `codex/p5-0-ledger-consistency`（起点 `master@23b9b61a`），最终代码 SHA **`8e5903c5`**；L3 在测试修复 SHA **`72dd0233`**（仅 `account-admin-guards` 并发断言，产品代码与 `8e5903c5` 相同）。
+> 批次：P5-0（[P5 交接登记](P5_HANDOVER_REGISTER.md) 顺序 3）；分支 `codex/p5-0-ledger-consistency`（起点 `master@23b9b61a`），最终代码 SHA **`8e5903c5`**；L3 在测试修复 SHA **`72dd0233`**（仅 `account-admin-guards` 并发断言，产品代码与 `8e5903c5` 相同）；**已按用户批准的 FL-13 例外合并 master `c76e15f0`**（parents `23b9b61a` + `5452f68b`），**052 已应用预览**（指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）。
 > 依据：[P5_0_SPEC.md](P5_0_SPEC.md)、[P5_0_DESIGN.md](P5_0_DESIGN.md)、[OUTBOUND_FACT_SPEC.md](OUTBOUND_FACT_SPEC.md)、`DECISION_LOG` P50-1…10、[P5_HANDOVER_REGISTER.md](P5_HANDOVER_REGISTER.md) §3。
-> 边界：本文件区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本批完成前三项，**未应用预览/样本库、未合并 master、未做生产或实体设备验收**。A5.5/A5.7 按 O1 归 P5-1；P5-0-D1 单列 OPEN；PDA/小程序冻结。
+> 边界：本文件区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本批完成代码、单测 L3、E2E L3（FL-13 例外）与预览应用，**未做生产或实体设备验收**。合并按用户批准的 FL-13 例外执行，**FL-13 保持 OPEN（例外 ≠ 关闭）**。A5.5/A5.7 按 O1 归 P5-1；P5-0-D1 单列 OPEN；PDA/小程序冻结。
 
 ## 1. 交付事实
 
@@ -11,6 +11,7 @@
 | 分支/起点 | `codex/p5-0-ledger-consistency`，起点 `master@23b9b61a`；worktree `.local/p5-0-work` |
 | 最终代码 SHA | `8e5903c5`（t7 Web R1/R2/R4；父 `5dac5bd2`） |
 | L3 SHA | `72dd0233`（`8e5903c5` + 测试修复 `account-admin-guards` 并发 403/409 断言；无产品代码差异） |
+| 合并 | **`c76e15f0`**（parents `23b9b61a` + `5452f68b`，`merge: P5-0 ledger consistency (FL-13 exception)`；已 push，origin/master 同步） |
 | 052 迁移 | `apps/api/migrations/052_p50_ledger_disposition.{up,down}.sql`；`migrate.ts` 注册；`db/p50-migration.ts` preflight/down 守卫；`schema-support` 旧库回退 |
 | 发货行四态 | `outbound_shipment_lines.line_disposition('shipped'\|'not_shipped')` + `not_shipped_reason` + 三条 CHECK；历史行默认 `shipped`；not_shipped 0/0+原因保留本趟记录；weight_pending/unrecorded 不落库 |
 | 确认守卫 | 空白保持 null；单边空白 422 `ACTUAL_QUANTITY_INCOMPLETE`；待补/未录/缺行 422 `TRIP_NOT_READY`；非法 422 `ACTUAL_QUANTITY_INVALID`；未进计划 422 `LINE_NOT_IN_PLAN`；整车零写入；0 变化不写流水/零库存行 |
@@ -18,8 +19,8 @@
 | 盘盈货主 | `stocktake_discovery_lines.owner_code`（商品货主回填、NOT NULL、FK、update 触发器不可改）；读模型/过账归实际货主，不回退默认货主 |
 | 一致性 | 商品下拉按货主（服务端过滤 + Web 传 owner）；工作台 `quickStatus=pending`/`history=live`/`stale=true`，列表 total 与 `dashboardPending` 同口径；`/#workbench-todos` 合计入口 |
 | 逐桶更正 | 行合计不变、仅逐桶分布变化不再 `CORRECTION_NO_CHANGE`；046 桶证据 + 读模型合成只读明细 |
-| 预览/合并 | **未应用预览/样本库、未合并 master**；052 仍待用户另行批准后应用；合并/推送需用户明确批准 |
-| 未做 | A5.5/A5.7（006 待归行/计划加行/归行后确认）归 P5-1；PDA/小程序页面；P5-0-D1 小程序查车；P5-1/2/3 趟次、月单、独立目录 |
+| 预览/合并 | **052 已应用预览**：指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0；**已合并 master `c76e15f0` 并 push**；未写生产/样本库 |
+| 未做 | A5.5/A5.7（006 待归行/计划加行/归行后确认）归 P5-1；PDA/小程序页面；P5-0-D1 小程序查车；P5-1/2/3 趟次、月单、独立目录；下一批 **P5-1** |
 
 ### 1.1 提交链
 
@@ -32,6 +33,8 @@
 | `5dac5bd2` | t8：052 CHECK/A5.6 永久回归 + 计划台账（测试/文档） |
 | `8e5903c5` | t7：Web R1/R2/R4 修复（Web/E2E） |
 | `72dd0233` | t6：L3 并发管理员测试断言修复（仅测试；产品代码同 `8e5903c5`） |
+| `c76e15f0` | 合并：P5-0（FL-13 例外） |
+| closeout | `codex/p5-0-closeout`：合并后收尾，仅 docs/.dsh |
 
 ## 2. 验收范围与结果
 
@@ -96,7 +99,7 @@ SHA: 72dd0233
 - 完整单测 **950/950 pass**，exit 0。
 - 完整 E2E 主套件 **441 passed + 1 failed（FL-13 `corrections.spec.ts:192` 日期面板点击时序）**，目录套件 **20/20**；主/目录分别记录、分别判定，总退出码 1。
 - FL-13 为**既有 OPEN**（见 `docs/E2E_FLAKE_LEDGER.md`），本批未改更正日期默认逻辑；隔离 `corrections.spec.ts:192 --repeat-each=5` **4/5**（复现 1 次），保持 OPEN，不新增 FL。
-- 按 L3 纪律：**本轮未全绿，不重跑同 SHA 全量、不宣称 L3 通过、不把 FL-13 复发当成已修复**；是否按 FL-13 例外合并仍需用户明确批准（本批未合并）。
+- 按 L3 纪律：**本轮未全绿，不重跑同 SHA 全量、不宣称 L3 通过、不把 FL-13 复发当成已修复**；用户已批准按 FL-13 例外合并 master `c76e15f0`（parents `23b9b61a` + `5452f68b`），**例外 ≠ FL-13 关闭**，FL-13 仍 OPEN。
 
 ## 4. 低风险残留（不阻塞）
 
@@ -111,4 +114,4 @@ SHA: 72dd0233
 - **P5-0-D1 OPEN**：小程序查车旧响应覆盖不在本批修复；验收不冒充已修。
 - **不改底座**：库存键/桶键/`stock_journal`/报表与 `StockBalance` 口径未改。
 - **分支 docs 归属**：`e86abb2d` P6、`8cdbaf48`/`c5bccd6e` P7/P8、`6eb13fc0`/`a18e1426` 库存组等 docs 是用户另行要求登记的其他批次材料，不是 P5-0 产品代码；合并/收口时单独确认。
-- **未应用预览/样本库、未合并 master**：052 应用与合并均需用户明确批准。
+- **已应用预览、已合并 master `c76e15f0` 并 push**；未写生产/样本库，未做实体设备/生产验收。**FL-13 保持 OPEN（例外 ≠ 关闭）**；下一批 **P5-1**。
