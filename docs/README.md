@@ -106,6 +106,9 @@
 | `OVERVIEW_UI_OPTIMIZATION_PLAN.md` | **总览两页优化清单（P7 · OVERVIEW v3）**：P6 后工作台 → 数据看板；KPI/待办/趋势/看板叙事/图片与 6 项规格修正 |
 | `OVERVIEW_PAGES_TEAM_ALIGNMENT.md` | 总览两页团队记录卡/图片 manifest（2026-12-05）：工作台/看板结构、图片路径与 SHA-256、记录方式 |
 | `OVERVIEW_PAGES_REDESIGN.md` | 工作台/数据看板严格审查与最终态设计（2026-12-05）：问题清单、加减法、最终布局、规格修正；设计提案，未实现 |
+| `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md` | **入库/出库页面优化清单（P8 · INBOUND-OUTBOUND v3）**：P8-1 列表与预览 → P8-2 表单与基础资料 → P8-3 入库详情 → P8-4 出库详情/发货；不新增迁移/路由/UI 库 |
+| `INBOUND_OUTBOUND_LIST_REDESIGN.md` | 入库/出库列表、表单、详情、下拉与发货确认严格审查/最终态设计（2026-12-05）；设计提案，未实现 |
+| `INBOUND_OUTBOUND_TEAM_ALIGNMENT.md` | 入库/出库 v3 团队记录卡与图片 manifest：决策、施工顺序、12 张设计稿路径 |
 | `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
 | `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
 | `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
