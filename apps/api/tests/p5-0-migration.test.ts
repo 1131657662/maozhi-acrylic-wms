@@ -89,11 +89,44 @@ test('P5-0 052 up：历史发货行=shipped、盘盈回填商品货主、触发�
     assert.ok(shipmentCols.includes('line_disposition'));
     assert.ok(shipmentCols.includes('not_shipped_reason'));
     const shipment = await c.db.get(
-      `SELECT line_disposition,not_shipped_reason FROM outbound_shipment_lines
+      `SELECT id,line_disposition,not_shipped_reason FROM outbound_shipment_lines
        WHERE order_line_id=? ORDER BY id DESC LIMIT 1`,
       [order.lines[0]!.id],
     );
-    assert.deepEqual(shipment, { line_disposition: 'shipped', not_shipped_reason: null });
+    assert.equal(shipment?.line_disposition, 'shipped');
+    assert.equal(shipment?.not_shipped_reason, null);
+    // R3：052 三条 CHECK 的正反向长期回归（不是临时用例）。
+    await assert.rejects(
+      c.db.run("UPDATE outbound_shipment_lines SET line_disposition='not_shipped',packages=1 WHERE id=?", [
+        String(shipment!.id),
+      ]),
+      /shipment_line_not_shipped_chk/,
+    );
+    await assert.rejects(
+      c.db.run("UPDATE outbound_shipment_lines SET line_disposition='shipped',not_shipped_reason='不应有' WHERE id=?", [
+        String(shipment!.id),
+      ]),
+      /shipment_line_not_shipped_reason_chk/,
+    );
+    await c.db.run(
+      `UPDATE outbound_shipment_lines
+       SET line_disposition='not_shipped',packages=0,weight_grams=0,not_shipped_reason='本趟未装'
+       WHERE id=?`,
+      [String(shipment!.id)],
+    );
+    const checked = await c.db.get(
+      'SELECT line_disposition,packages,weight_grams,not_shipped_reason FROM outbound_shipment_lines WHERE id=?',
+      [String(shipment!.id)],
+    );
+    assert.deepEqual(
+      {
+        lineDisposition: checked?.line_disposition,
+        packages: Number(checked?.packages),
+        weightGrams: Number(checked?.weight_grams),
+        reason: checked?.not_shipped_reason,
+      },
+      { lineDisposition: 'not_shipped', packages: 0, weightGrams: 0, reason: '本趟未装' },
+    );
 
     const discoveryRow = await c.db.get('SELECT owner_code FROM stocktake_discovery_lines WHERE id=?', [discovery]);
     assert.equal(discoveryRow?.owner_code, 'DEMO-SUPPLIER');
@@ -107,7 +140,9 @@ test('P5-0 052 up：历史发货行=shipped、盘盈回填商品货主、触发�
       /immutable/,
     );
     await assert.rejects(migrateDown(c.db), /拒绝回退 052/);
-    console.log('P50_052_UP shipment=shipped discovery_owner=DEMO-SUPPLIER triggers=3 fingerprint=unchanged down=guarded');
+    console.log(
+      'P50_052_UP shipment=shipped discovery_owner=DEMO-SUPPLIER triggers=3 check_positive/negative=pass fingerprint=unchanged down=guarded',
+    );
   } finally {
     await c.dispose();
   }

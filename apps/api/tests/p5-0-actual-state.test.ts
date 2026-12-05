@@ -261,3 +261,35 @@ test('P5-0 旧库（051）shipped 继续可用，not_shipped fail closed', async
     await c.dispose();
   }
 });
+
+test('P5-0 A5.6 未进计划行确认 422 LINE_NOT_IN_PLAN 且零写入', async () => {
+  const c = await fixture();
+  try {
+    const order = await plan(c.db, 1);
+    const stockBefore = await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate');
+    await assert.rejects(
+      confirm(c.db, order.id, [
+        {
+          lineId: 'P50-NOT-IN-PLAN',
+          lineDisposition: 'shipped',
+          actualPackages: 1,
+          actualWeightGrams: 200000,
+        },
+      ]),
+      (error: Error & { code: string; status: number }) => {
+        assert.equal(error.code, 'LINE_NOT_IN_PLAN');
+        assert.equal(error.status, 422);
+        return true;
+      },
+    );
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_shipments'))?.n), 0);
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM stock_journal WHERE order_id=?', [order.id]))?.n),
+      0,
+    );
+    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), stockBefore);
+    console.log('P50_A5_6 not_in_plan=422 shipments=0 journals=0 stock_unchanged=true');
+  } finally {
+    await c.dispose();
+  }
+});
