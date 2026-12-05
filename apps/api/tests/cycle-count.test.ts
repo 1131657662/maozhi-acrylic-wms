@@ -42,7 +42,7 @@ test('P3-0e 循环盘点（聚合层）：抽盘建单只锁抽中的库存格�
   const { db, dispose } = await fixture();
   try {
     const owner = await addProduct(db, 'ACR-P3E-B');
-    await db.run("UPDATE stock SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
+    await db.run("UPDATE stock_aggregate SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
     const priorJournal = Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n);
 
     const created = await createCycleCount(
@@ -175,7 +175,7 @@ test('P3-0e 循环盘点（聚合层）：抽盘建单只锁抽中的库存格�
     });
     const driftPreview = await cycleCountPreview(db, drift.id);
     const journalBefore = Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n);
-    await db.run("UPDATE stock SET packages=9 WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0");
+    await db.run("UPDATE stock_aggregate SET packages=9 WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0");
     await assert.rejects(
       postCycleCount(db, {
         id: drift.id,
@@ -213,7 +213,7 @@ test('P3-0e F1：048 库循环盘点四个读接口 409 SCHEMA_NOT_MIGRATED，�
 test('P3-0e F2：聚合循环盘点回写有影子切换时 409 零写入（assertNoShadowSwitch backstop）', async () => {
   const { db, dispose } = await fixture();
   try {
-    await db.run("UPDATE stock SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
+    await db.run("UPDATE stock_aggregate SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
     const created = await createCycleCount(
       db,
       { warehouseCode: 'DEMO-WH', cycleType: 'monthly', scopeKind: 'area', scopeArea: 'A区', businessDate: today },
@@ -258,7 +258,7 @@ test('P3-0e F2：聚合循环盘点回写有影子切换时 409 零写入（asse
 test('P3-0e F4：预览阻断商品失效与当前月关账；post 均 409 零写入', async () => {
   const { db, dispose } = await fixture();
   try {
-    await db.run("UPDATE stock SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
+    await db.run("UPDATE stock_aggregate SET rough_area='A区' WHERE product_code='ACR-032' AND source_del_flag=0");
     const created = await createCycleCount(
       db,
       { warehouseCode: 'DEMO-WH', cycleType: 'monthly', scopeKind: 'area', scopeArea: 'A区', businessDate: today },

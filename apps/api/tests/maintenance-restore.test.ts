@@ -26,7 +26,7 @@ test('B8a-2 真实隔离恢复对比备份时基线，原业务指纹不变且�
   const c = await restoreFixture();
   try {
     const artifactId = await backupForRestore(c);
-    await c.db.run("UPDATE stock SET packages=packages+1 WHERE warehouse_code='DEMO-WH'");
+    await c.db.run("UPDATE stock_aggregate SET packages=packages+1 WHERE warehouse_code='DEMO-WH'");
     const before = await originalBusinessFingerprint(c);
     const { jobId } = await c.service.restores.create(c.actor, randomUUID(), { artifactId, confirmation: 'RECOVER' });
     await c.service.settled();

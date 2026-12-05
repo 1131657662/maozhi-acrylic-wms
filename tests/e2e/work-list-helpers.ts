@@ -27,7 +27,7 @@ export async function stockedWorkOrder(page: Page): Promise<Detail> {
   const db = e2eDatabase();
   try {
     const cell = await inventoryCell(db);
-    await db.run("UPDATE stock SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [cell.productCode]);
+    await db.run("UPDATE stock_aggregate SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [cell.productCode]);
     const response = await post(page, '/outbound', {
       warehouseCode: cell.warehouseCode,
       customerCode: 'DEMO-CUST-1',

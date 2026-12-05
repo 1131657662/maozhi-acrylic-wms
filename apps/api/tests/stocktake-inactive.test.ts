@@ -35,10 +35,10 @@ for (const mode of ['open', 'blind']) {
       }
       const preview = await web.get(`${base}/preview`).expect(200);
       assert.deepEqual(preview.body.data.blockers, []);
-      await db.run("UPDATE stock SET weight_tonnes=0.001 WHERE product_code='EMPTY'");
+      await db.run("UPDATE stock_aggregate SET weight_tonnes=0.001 WHERE product_code='EMPTY'");
       const drift = await web.get(`${base}/preview`).expect(200);
       assert.ok(drift.body.data.blockers.some((blocker: { code: string }) => blocker.code === 'STOCKTAKE_STOCK_DRIFT'));
-      await db.run("UPDATE stock SET weight_tonnes=0 WHERE product_code='EMPTY'");
+      await db.run("UPDATE stock_aggregate SET weight_tonnes=0 WHERE product_code='EMPTY'");
       const completed = await post(`${base}/post`, {
         expectedToken: preview.body.data.token,
         reason: '人工核对一致',

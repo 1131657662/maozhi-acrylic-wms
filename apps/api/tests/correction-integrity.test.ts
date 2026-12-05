@@ -68,7 +68,7 @@ test('B5a 多行更正第二行负库存，第一行及所有表不写入', asyn
       .send({})
       .expect(200);
     // Simulate later consumption in this disposable DB; correction must preflight both cells.
-    await c.db.run("UPDATE stock SET packages=0,weight_tonnes=0 WHERE product_code='B5A-SECOND'");
+    await c.db.run("UPDATE stock_aggregate SET packages=0,weight_tonnes=0 WHERE product_code='B5A-SECOND'");
     const lines = (await c.web.get(`/api/v1/inbound/${id}`).expect(200)).body.data.corrections.lines;
     const before = await businessFingerprint(c.db);
     const result = await c.web

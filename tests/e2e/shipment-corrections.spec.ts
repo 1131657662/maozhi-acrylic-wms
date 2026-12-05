@@ -8,7 +8,7 @@ test('B5c-2 发货行更正后，详情实发、差异与列表显示有效量',
   const db = e2eDatabase();
   try {
     const cell = await inventoryCell(db);
-    await db.run("UPDATE stock SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [cell.productCode]);
+    await db.run("UPDATE stock_aggregate SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [cell.productCode]);
     const created = await post(page, '/outbound', {
       warehouseCode: cell.warehouseCode,
       customerCode: 'DEMO-CUST-1',

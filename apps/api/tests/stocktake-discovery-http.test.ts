@@ -60,9 +60,9 @@ test('B6e-2 快照内、当前非零与同单重复商品分别422', async () =>
     );
     await insertStockCell(c.db, { warehouseCode: 'DEMO-WH', productCode: 'DISC-001', packages: 0, tonnes: 0.0001 });
     assert.equal((await addDiscovery(c).expect(422)).body.message, discoveryCopy.existingStock);
-    await c.db.run("UPDATE stock SET weight_tonnes=0,packages=1 WHERE product_code='DISC-001'");
+    await c.db.run("UPDATE stock_aggregate SET weight_tonnes=0,packages=1 WHERE product_code='DISC-001'");
     assert.equal((await addDiscovery(c).expect(422)).body.code, 'DISCOVERY_STOCK_EXISTS');
-    await c.db.run("UPDATE stock SET packages=0 WHERE product_code='DISC-001'");
+    await c.db.run("UPDATE stock_aggregate SET packages=0 WHERE product_code='DISC-001'");
     await addDiscovery(c).expect(200);
     assert.equal((await addDiscovery(c).expect(422)).body.code, 'DISCOVERY_DUPLICATE');
   } finally {

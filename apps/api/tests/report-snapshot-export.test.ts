@@ -27,7 +27,7 @@ test('B7a-3 exports original screen rows and reconciliation after later posting 
       .run(`INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source)
       SELECT warehouse_code,owner_code,product_code,1,0.1000,UTC_TIMESTAMP(),packages,packages+1,weight_tonnes,weight_tonnes+0.1000,DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR),'created_at' FROM stock WHERE product_code='RST-P'`);
     await f.db.run(
-      "UPDATE stock SET packages=packages+1,weight_tonnes=weight_tonnes+0.1000 WHERE product_code='RST-P'",
+      "UPDATE stock_aggregate SET packages=packages+1,weight_tonnes=weight_tonnes+0.1000 WHERE product_code='RST-P'",
     );
     const job = await f.service.create(input, actor);
     const ready = await waitExport(f, job.id);

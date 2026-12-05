@@ -21,7 +21,7 @@ test('F08 两格各到单格上限时合计可读，单格精度不放宽', asyn
       VALUES('AGG-002','合计边界合成商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
     );
     await insertStockCell(db, { warehouseCode: 'DEMO-WH', productCode: 'AGG-002', packages: 1, tonnes: maxCellTonnes });
-    await db.run("UPDATE stock SET packages=1,weight_tonnes=? WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'", [
+    await db.run("UPDATE stock_aggregate SET packages=1,weight_tonnes=? WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'", [
       maxCellTonnes,
     ]);
     const take = await createStocktake(db, { warehouseCode: 'DEMO-WH' }, randomUUID(), actor);

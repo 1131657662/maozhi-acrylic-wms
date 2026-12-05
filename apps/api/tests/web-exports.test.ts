@@ -97,7 +97,7 @@ test('B1b2 stale selected rows reject, unauthorized channels cannot export', asy
   try {
     const { input, page } = await exportInput(f, 'stock', 'selected');
     input.selected = [{ id: page.items[0].id, token: page.rowTokens[page.items[0].id] }];
-    await f.db.run("UPDATE stock SET packages=3 WHERE product_code='WL-P000020'");
+    await f.db.run("UPDATE stock_aggregate SET packages=3 WHERE product_code='WL-P000020'");
     const fresh = await f.api.get('/api/v1/web/lists/stock').query(input.query).set('Cookie', f.cookie);
     input.viewToken = fresh.body.data.viewToken;
     const job = await f.service.create(input, actor);

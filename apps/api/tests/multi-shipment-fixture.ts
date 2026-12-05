@@ -17,7 +17,7 @@ export function shipmentBody(order: Detail, packages: number, grams = packages *
 export async function shipmentFixture() {
   const c = await fixture();
   try {
-    await c.db.run("UPDATE stock SET packages=200,weight_tonnes='60.0000' WHERE product_code='ACR-032'");
+    await c.db.run("UPDATE stock_aggregate SET packages=200,weight_tonnes='60.0000' WHERE product_code='ACR-032'");
     const web = request.agent(c.app);
     await web
       .post('/api/v1/auth/login')

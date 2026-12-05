@@ -83,7 +83,7 @@ test('B6e-2 登记后账面漂移或商品失效阻断回写，刷新预览不�
     await assert.rejects(postStocktake(c.db, postCommand(await stocktakePreview(c.db, c.take.id))), {
       code: 'DISCOVERY_POSTING_INVALID',
     });
-    await c.db.run("UPDATE stock SET packages=0,weight_tonnes=0 WHERE product_code='DISC-001'");
+    await c.db.run("UPDATE stock_aggregate SET packages=0,weight_tonnes=0 WHERE product_code='DISC-001'");
     await c.db.run("UPDATE master_products SET active=0 WHERE code='DISC-001'");
     await assert.rejects(postStocktake(c.db, postCommand(await stocktakePreview(c.db, c.take.id))), {
       code: 'DISCOVERY_POSTING_INVALID',

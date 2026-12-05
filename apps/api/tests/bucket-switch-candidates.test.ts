@@ -62,7 +62,7 @@ test('P3-3b2b3 可重建：纯聚合 cell 从件重入库证据推导候选并�
   const c = await switchFixture();
   try {
     await c.db.run(
-      `UPDATE stock SET packages=0,weight_tonnes=0
+      `UPDATE stock_aggregate SET packages=0,weight_tonnes=0
        WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
       [cell.warehouseCode, cell.ownerCode, cell.productCode],
     );
@@ -112,7 +112,7 @@ test('P3-3b2b3 可重建：纯聚合 cell 从件重入库证据推导候选并�
       ],
     );
     await c.db.run(
-      `UPDATE stock SET packages=?,weight_tonnes=? WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
+      `UPDATE stock_aggregate SET packages=?,weight_tonnes=? WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
       [Number(line?.packages), String(line?.weight_tonnes), cell.warehouseCode, cell.ownerCode, cell.productCode],
     );
 

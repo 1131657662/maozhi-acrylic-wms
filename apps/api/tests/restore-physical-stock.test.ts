@@ -9,7 +9,7 @@ import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 test('F03 同仓同品两条物理行换序无差异，改动只定位到对应行；旧基线不猜归属', async () => {
   const { db, dispose } = await fixture();
   try {
-    await db.run("UPDATE stock SET packages=1 WHERE product_code='ACR-032'");
+    await db.run("UPDATE stock_aggregate SET packages=1 WHERE product_code='ACR-032'");
     await insertStockCell(db, {
       warehouseCode: 'DEMO-WH',
       productCode: 'ACR-032',

@@ -78,7 +78,7 @@ export async function agingMovement(
     ],
   );
   if (!input.deleted)
-    await db.run('UPDATE stock SET weight_tonnes=? WHERE warehouse_code=? AND product_code=?', [
+    await db.run('UPDATE stock_aggregate SET weight_tonnes=? WHERE warehouse_code=? AND product_code=?', [
       tonnes(after),
       cell.warehouseCode,
       cell.productCode,

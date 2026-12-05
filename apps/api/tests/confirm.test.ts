@@ -38,7 +38,7 @@ test('库存不足使确认、流水和状态一起回滚', async () => {
   const { db, dispose } = await fixture();
   try {
     const frozen = await frozenFixture(db);
-    await db.run('UPDATE stock SET weight_tonnes=?', ['0.1000']);
+    await db.run('UPDATE stock_aggregate SET weight_tonnes=?', ['0.1000']);
     await assert.rejects(confirmOutbound(db, { planId: frozen.id, key: randomUUID(), expected: frozen, actor }), {
       code: 'INSUFFICIENT_STOCK',
     });

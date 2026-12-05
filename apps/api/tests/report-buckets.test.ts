@@ -466,7 +466,7 @@ test('P3-3b2b-2 T4-F1 锚点负例写回合并行：聚合末笔与 stock 不一
     const input = await cell(f.db, 'F1A');
     await seedLayers(f.db, input);
     // 流水末笔 after=2，但 stock 被改成 3：锚点必须把合并月度行标不可验证。
-    await f.db.run('UPDATE stock SET packages=3 WHERE warehouse_code=? AND product_code=?', [
+    await f.db.run('UPDATE stock_aggregate SET packages=3 WHERE warehouse_code=? AND product_code=?', [
       input.warehouse,
       input.productCode,
     ]);
@@ -521,7 +521,7 @@ test('P3-3b2b-2 T4-F2 历史导入库存页库龄恢复逐层归龄（sourceRow�
       stock_weight: '0.6000',
       remark: '历史导入验收',
     });
-    await f.db.run('UPDATE stock SET source_row_json=? WHERE warehouse_code=? AND product_code=?', [
+    await f.db.run('UPDATE stock_aggregate SET source_row_json=? WHERE warehouse_code=? AND product_code=?', [
       sourceRow,
       input.warehouse,
       input.productCode,
@@ -554,7 +554,7 @@ test('P3-3b2b-2 T4-F3 报表库龄逐链隔离：聚合断链不影响干净桶�
     await bucketRow(f.db, input, { pieces: 2, before: 0, after: 2, weightGrams: 305500, createdAt: base });
     // 聚合链断点：前值 5 ≠ 上一条 after=2；库存行按末笔 after=6 对齐，仅链内断。
     await aggregateRow(f.db, input, { before: 5, after: 6, beforeTonnes: '5.0000', afterTonnes: '6.0000', createdAt: next });
-    await f.db.run("UPDATE stock SET packages=6,weight_tonnes='6.0000' WHERE warehouse_code=? AND product_code=?", [
+    await f.db.run("UPDATE stock_aggregate SET packages=6,weight_tonnes='6.0000' WHERE warehouse_code=? AND product_code=?", [
       input.warehouse,
       input.productCode,
     ]);

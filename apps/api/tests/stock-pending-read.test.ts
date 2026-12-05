@@ -92,7 +92,7 @@ test('库存与待发使用同一读快照，并发提交留到下一次读取',
         changed = true;
         await c.db.transaction(async (tx) => {
           await tx.run('UPDATE outbound_lines SET planned_packages=9 WHERE id=?', [id]);
-          await tx.run("UPDATE stock SET packages=50 WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'");
+          await tx.run("UPDATE stock_aggregate SET packages=50 WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'");
         });
       }
       return rows;

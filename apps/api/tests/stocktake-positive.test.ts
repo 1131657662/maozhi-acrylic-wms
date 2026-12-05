@@ -41,7 +41,7 @@ test('B3a 零库存盘盈独立包重入账；软删库存不被隐式覆盖', a
     await assert.rejects(postStocktake(db, command), /禁止覆盖/);
     assert.deepEqual(await businessFingerprint(db), before);
     // Synthetic fixture only: remove the injected tombstone, never historical user data.
-    await db.run("DELETE FROM stock WHERE product_code='COUNT-ZERO'");
+    await db.run("DELETE FROM stock_aggregate WHERE product_code='COUNT-ZERO'");
     await postStocktake(db, command);
     const row = await db.get(
       "SELECT packages_before,packages_after,packages_delta,tonnes_before,tonnes_after,tonnes_delta FROM stock_journal WHERE product_code='COUNT-ZERO'",

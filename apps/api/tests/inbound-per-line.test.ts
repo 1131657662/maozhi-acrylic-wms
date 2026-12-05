@@ -17,7 +17,7 @@ for (const second of [3, 5])
   test('同商品两行逐笔入账、更正第二行及整单撤销：3 + ' + second, async () => {
     const { db, web, dispose } = await numberingFixture();
     try {
-      await db.run('UPDATE stock SET packages=0,weight_tonnes=0');
+      await db.run('UPDATE stock_aggregate SET packages=0,weight_tonnes=0');
       const lines = [3, second].map((packages) => ({
         productCode: 'ACR-032',
         packages,
