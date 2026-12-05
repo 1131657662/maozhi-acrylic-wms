@@ -1,5 +1,6 @@
 import type { Database } from '../apps/api/src/db/mysql.ts';
 import { reportMasters } from './report-fixtures.ts';
+import { insertStockCell } from './stock-fixture.ts';
 
 const warehouse = 'B3C-PERF-WH', productPrefix = 'B3C-PERF';
 
@@ -56,10 +57,14 @@ export async function seedDerivedReportPerformance(db: Database, count: number, 
     for (let productNo = 1; productNo <= productCount; productNo++) {
       const packages = 1 + Math.min(inboundPerProduct, count - productCount - (productNo - 1) * inboundPerProduct),
         tonnes = (packages / 10).toFixed(4);
-      await tx.run(
-        `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,?,?,?,?,?)`,
-        [warehouse, owner, productCode(productNo), packages, tonnes, JSON.stringify({ stock_qty: packages, stock_weight: tonnes })],
-      );
+      await insertStockCell(tx, {
+        warehouseCode: warehouse,
+        ownerCode: owner,
+        productCode: productCode(productNo),
+        packages,
+        tonnes,
+        sourceRowJson: JSON.stringify({ stock_qty: packages, stock_weight: tonnes }),
+      });
     }
   });
 }

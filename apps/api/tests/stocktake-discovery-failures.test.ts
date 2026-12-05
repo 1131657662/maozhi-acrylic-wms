@@ -6,6 +6,7 @@ import { createDiscovery, updateDiscovery, deleteDiscovery } from '../src/featur
 import { stocktakePreview } from '../src/features/stocktake/preview.ts';
 import { postStocktake } from '../src/features/stocktake/post.ts';
 import { businessFingerprint } from './lifecycle-fixture.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 import { postCommand, injectStocktakeFailure } from './stocktake-fixture.ts';
 import { actor } from './fixture.ts';
 
@@ -78,9 +79,7 @@ test('B6e-2 登记后账面漂移或商品失效阻断回写，刷新预览不�
   const c = await discoveryFixture();
   try {
     await addDiscovery(c).expect(200);
-    await c.db.run(
-      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'DISC-001',1,0.3000)",
-    );
+    await insertStockCell(c.db, { warehouseCode: 'DEMO-WH', productCode: 'DISC-001', packages: 1, tonnes: 0.3 });
     await assert.rejects(postStocktake(c.db, postCommand(await stocktakePreview(c.db, c.take.id))), {
       code: 'DISCOVERY_POSTING_INVALID',
     });

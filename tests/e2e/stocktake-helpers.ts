@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { stocktakeSchema, stocktakePreviewSchema } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { post } from './inventory-helpers';
+import { insertStockCell } from '../../scripts/stock-fixture';
 
 export async function countCell(db: Database) {
   const code = `COUNT-${randomUUID().slice(0, 8)}`,
@@ -16,10 +17,7 @@ export async function countCell(db: Database) {
     "INSERT INTO master_products(code,name,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code) VALUES(?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))",
     [code, '盘点验收商品'],
   );
-  await db.run('INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,6,1.8000)', [
-    code,
-    code,
-  ]);
+  await insertStockCell(db, { warehouseCode: code, productCode: code, packages: 6, tonnes: 1.8 });
   return { warehouseCode: code, productCode: code, name };
 }
 export async function takeFor(page: Page, warehouseCode: string) {

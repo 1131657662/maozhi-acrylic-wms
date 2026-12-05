@@ -1625,4 +1625,18 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 | P31-11 | **历史验证与验收**：迁移前备份+`SHOW CREATE`/`SHOW INDEX` 快照+逐行包/吨/流水/桶指纹；up 后断言 `product_id` 空值/无法解析/货主不一致/旧键重复全 0、视图=基表、库存零变化、journal/bucket 不变；down/再 up 结构与指纹一致；拒绝条件演练；报告区分代码/单测/构建/克隆演练/预览/生产。 | `P3_1_SPEC.md` §6 |
 | P31-12 | **t1 交付边界**：本笔只交付 `P3_1_SPEC.md` + 本台账 + `IMPLEMENTATION_PLAN` + `docs/README`；**不创建 050 文件、不注册迁移、不改产品代码/测试/夹具/Web、不写 `.dsh`**。t2 实现、t3 独立验证、t4 评审、t5 收口 L3/验收；合并/推送需用户明确批准，未合并前不得写「已合并」，也不得写成「双层库存可用」。 | `docs/P3_1_SPEC.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/README.md` |
 
+| P31-13 | **t2 实施口径调整（2026-12-05）**：050 **不新增** stock 的 `(owner_code,product_id)` 复合外键——044 已对单据行/桶层保证商品属货主，聚合库存由这些写入派生；加 FK 会让 050 前置拒绝历史跨货主库存行，并使 G1/多货主守卫（`owner-p1-3`、`stocktake-owner-guard`）失去可构造的测试数据。050 只加 `product_id` 列/主键/等价唯一键 `stock_aggregate_code_uq`，up 前置仍拒绝无法解析商品与行货主不一致。同期落地：`requireInventoryProduct` 返回商品 id、`PostedChange.productId`、盘点/发现行/循环盘点 JOIN 取 id、写路径锁读改基表、`scripts/stock-fixture.ts` 列探测夹具、迁移链测试补 050 回退。**不改变 P31-1…12 的范围与业务口径**。 | `P3_1_SPEC.md` §3.8、050 up/down、`apps/api/src/db/aggregate-key-migration.ts`、`scripts/stock-fixture.ts` |
++
+| P31-14 | **t2 实现与验证（2026-12-05，未合并 master）**：F2 SQL 先行（语句数 3 不变，新增 `inventory-posting-sql.test.ts`）；050 up/down + `db/aggregate-key-migration.ts` preflight/down 守卫（up 拒绝非基础表/product_id 已存在/无法解析商品/货主不一致/旧键重复；down 拒绝 product_id 空或身份不一致/回退后旧键重复/视图缺失或列被改写），新增 `stock-aggregate-migration.test.ts` 4 例；8 条写语句与锁读改 `stock_aggregate` 并同写 `product_id`；夹具统一 `scripts/stock-fixture.ts`（旧 `through<050` 库写 `stock`），13 段全量回退序列补 050；维护恢复 SQL 守卫去除 DEFINER 时兼容 `SQL SECURITY INVOKER`（隔离恢复账号无 SUPER/SET_USER_ID），`maintenance-backup` 断言改 `stock_aggregate` + `VIEW stock`。验证：L0/build exit 0；迁移链 49 文件 **938 例，933 pass / 5 B8a fail**（失败为视图 definer 与备份断言，修复后四文件重跑 **10/10 pass**）；定向写路径 **23/23**；新测试 **5/5**；L3 由 t5 执行。不改 044–049/`stock_journal`/报表口径；未应用预览/样本库、未合并 master。 | `P3_1_SPEC.md` §3.8/§5、`IMPLEMENTATION_PLAN` P3-1、050、写路径、`scripts/stock-fixture.ts`、`restore-sql.ts` |
++
 规则：①本条只登记 P3-1 规格与迁移设计，业务口径以 `MULTI_OWNER_SPEC` §5.3/§14 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效，本批只改聚合表名与键，不把批次/等级带进聚合键；③F2 是硬门禁，未修不得开 050；④视图是过渡读兼容层，不是第二事实来源，P3-2 必须移除并登记；⑤不改 044–049/`stock_journal`/报表口径，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t4/t5 只增不删地补验证数字与合并信息。
+
+## PDA 整趟离线与每月货主对账单（生效，2026-12-05）
+
+- 用户确认 PDA 在仓内通常整趟无网。取单、拉取库存及所需资料、提交或补传作业结果时使用网络。已取单的扫码、选件重及本机保存均须可离线完成。Web 确认实发后记账。此项细化既有设备端决定。[端侧作业规格](DEVICE_ENDPOINT_SPEC.md)
+- 用户确认每个月为每个货主生成一份对账单，按用户自己的正式格式交付，生成方式为积木报表。D10 的后续报表目标据此明确，接入与正式样张核验待实施。[多货主规格](MULTI_OWNER_SPEC.md) · [积木报表规格](PRINT_SPEC.md)
+
+## 现场接班与跨月提货对账（生效，2026-12-05）
+
+- 一趟通常一人负责，偶尔换人接班；手持端需覆盖原趟交接。页面稿为评审草案。[设备规格](DEVICE_ENDPOINT_SPEC.md)
+- 11 月通知 100 包、当月实发已确认 96 包、剩余 4 包明确 12 月提时，11 月按 96 包对账，4 包留在原通知，下月按实际发货入账。正式月单按货主使用用户的积木报表格式。内部硬关账是否允许仍有待提通知另议。[打印规格](PRINT_SPEC.md) · [Web 审查](WEB_OPERATIONS_DESIGN_REVIEW.md)

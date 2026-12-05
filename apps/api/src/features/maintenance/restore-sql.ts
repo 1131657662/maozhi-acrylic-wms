@@ -68,8 +68,10 @@ export async function* guardedRestoreSql(source: Readable): AsyncGenerator<strin
       yield line
         .replace(/^(\/\*!50003 CREATE\*\/ )\/\*!50017 DEFINER=`(?:``|[^`])+`@`(?:``|[^`])+`\*\/ /, '$1')
         .replace(
-          /^\/\*!50013 DEFINER=`(?:``|[^`])+`@`(?:``|[^`])+` SQL SECURITY DEFINER \*\/;?$/,
-          '/*!50013 SQL SECURITY DEFINER */',
+          // 视图（含 050 的 SQL SECURITY INVOKER 兼容视图）一律去掉原 definer，只保留安全模式；
+          // 隔离恢复账号没有 SUPER/SET_USER_ID，带 definer 的 CREATE VIEW 会被 1227 拒绝。
+          /^\/\*!50013 DEFINER=`(?:``|[^`])+`@`(?:``|[^`])+` SQL SECURITY (DEFINER|INVOKER) \*\/;?$/,
+          '/*!50013 SQL SECURITY $1 */',
         ) + '\n';
     }
   } finally {

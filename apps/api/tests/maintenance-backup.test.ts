@@ -20,7 +20,9 @@ test('B8a-1 真实备份文件大小和SHA一致，重试复用原任务', async
     const bytes = await readFile(path.join(c.options.directory, String(artifact?.path)));
     assert.equal(bytes.length, Number(artifact?.bytes));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), artifact?.sha256);
-    assert.match(bytes.toString(), /CREATE TABLE `stock`/);
+    // P3-1（050）：物理表改名 stock_aggregate，stock 以兼容视图随备份导出。
+    assert.match(bytes.toString(), /CREATE TABLE `stock_aggregate`/);
+    assert.match(bytes.toString(), /VIEW `stock` AS select/i);
     assert.deepEqual(await c.service.create(actor, key), accepted);
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM maintenance_jobs'))?.n), 1);
   } finally {

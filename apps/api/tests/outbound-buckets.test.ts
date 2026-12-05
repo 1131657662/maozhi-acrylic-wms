@@ -971,7 +971,10 @@ test('P3-3b2a F6：桶全部更正为 0 后撤销预览/执行不 500', async ()
 });
 
 test('P3-3b2a F4：046 未就绪时聚合更正/详情可用，桶更正明确 409', async () => {
-  const c = await bucketFixture('045_bucket_switch');
+  // 050 之后代码要求 stock_aggregate（最新 schema）；046 是否就绪仍由结构探测决定，
+  // 因此用最新库 + 删除 046 证据表模拟「旧库未应用 046」，保持同一 fail-closed 覆盖。
+  const c = await bucketFixture();
+  await c.db.run('DROP TABLE document_correction_bucket_lines');
   try {
     const pieceOrder = await c.create([pieceLine]);
     await c.ship(pieceOrder.id, bucketBody(pieceOrder, [{ grams: 300000, pieces: 1 }])).expect(200);
@@ -1011,7 +1014,7 @@ test('P3-3b2a F4：046 未就绪时聚合更正/详情可用，桶更正明确 4
     assert.equal(corrected.status, 200);
     const detail = await c.web.get(`/api/v1/outbound/${aggregateOrder.id}`).set('Origin', origin);
     assert.equal(detail.status, 200);
-    console.log('P3B2A_F4 045 aggregate_correction=200 detail=200 bucket_correction=409');
+    console.log('P3B2A_F4 no046 aggregate_correction=200 detail=200 bucket_correction=409');
   } finally {
     await c.dispose();
   }

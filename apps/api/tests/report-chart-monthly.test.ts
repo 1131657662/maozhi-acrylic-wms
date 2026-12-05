@@ -4,6 +4,7 @@ import { reportMonthlySchema, type ReportMonthlyRow } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 import { restatedFixture, appendDateCorrection } from './restated-fixture.ts';
 import { reportMasters } from '../../../scripts/report-fixtures.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 test('B7a-2 monthly aggregates all filtered rows independently of pagination and sorting', async () => {
   const f = await reportFixture();
@@ -90,9 +91,7 @@ test('B7a-2 monthly document counts deduplicate the same document across product
       operation_id,inbound_receipt_id,packages_before,packages_after,tonnes_before,tonnes_after,effective_date,effective_date_source)
       SELECT warehouse_code,owner_code,'RST-P2',packages_delta,tonnes_delta,created_at,operation_id,inbound_receipt_id,
         0,packages_delta,'0.0000',tonnes_delta,effective_date,effective_date_source FROM stock_journal WHERE inbound_receipt_id='B5D2-IN'`);
-    await f.db.run(
-      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P2',10,'1.2345')",
-    );
+    await insertStockCell(f.db, { warehouseCode: 'RST-W', productCode: 'RST-P2', packages: 10, tonnes: '1.2345' });
     const data = await f.read();
     assert.equal(data.chart.points[0]!.inboundDocuments, 1);
     assert.equal(data.chart.totals.inboundGrams, 2469000);

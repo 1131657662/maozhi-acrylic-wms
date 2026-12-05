@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { detailSchema, outboundBucketOptionsSchema, shipmentListSchema, type Detail } from '@wms/contracts';
 import { test } from './list-test';
 import { confirmReceipt, e2eDatabase, post, screenshotWidths } from './inventory-helpers';
+import { insertStockCell } from '../../scripts/stock-fixture';
 
 interface Seed {
   product: { id: string; name: string };
@@ -231,11 +232,13 @@ test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层',
   const aggregate = await createProduct(page, `混合层聚合-${suffix}`);
   const db = e2eDatabase();
   try {
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)
-       VALUES(?, 'DEMO-SUPPLIER', ?, 20, '6.0000')`,
-      [seed.warehouse.code, aggregate.id],
-    );
+    await insertStockCell(db, {
+      warehouseCode: seed.warehouse.code,
+      ownerCode: 'DEMO-SUPPLIER',
+      productCode: aggregate.id,
+      packages: 20,
+      tonnes: '6.0000',
+    });
     const created = await post(page, '/outbound', {
       warehouseCode: seed.warehouse.code,
       customerCode: 'DEMO-CUST-1',

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { e2eDatabase, loginInventory, screenshotWidths } from './inventory-helpers';
+import { insertStockCell } from '../../scripts/stock-fixture';
 
 test('库存 50/100/200 行 Peek 单次批量，抽屉与流水页复用结果并保留返回筛选', async ({ page }) => {
   test.setTimeout(120_000);
@@ -154,10 +155,7 @@ async function seedStockRows(db: Database, count: number) {
       VALUES(?,?,1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
       [code, code],
     );
-    await db.run(
-      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),?,10,'1.0000')",
-      [code],
-    );
+    await insertStockCell(db, { warehouseCode: 'DEMO-WH', productCode: code, packages: 10, tonnes: '1.0000' });
     if (index === 0) await seedJournal(db, code);
   }
   return prefix;

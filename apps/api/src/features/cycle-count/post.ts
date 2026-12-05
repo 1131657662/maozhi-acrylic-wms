@@ -26,9 +26,10 @@ const notMigrated = () =>
 
 async function aggregateChanges(db: Database, id: string): Promise<Row[]> {
   return db.all(
-    `SELECT s.owner_code,s.product_code,s.packages,s.weight_tonnes,
+    `SELECT s.owner_code,s.product_code,p.id AS product_id,s.packages,s.weight_tonnes,
       r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes
      FROM cycle_count_snapshots s JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)
+     JOIN master_products p ON p.code=s.product_code
      WHERE s.cycle_count_id=? AND r.packages IS NOT NULL AND (r.packages<>s.packages OR r.weight_tonnes<>s.weight_tonnes)
      ORDER BY s.owner_code,s.product_code`,
     [id],
@@ -58,7 +59,7 @@ async function postAggregate(
     const afterTonnes = String(row.actual_tonnes);
     ensureStatus(afterPackages >= 0 && afterPackages <= INT_MAX, 'STOCK_OVERFLOW', '库存包数超过数据库上限，操作未执行');
     const update = await db.run(
-      `UPDATE stock SET packages=?,weight_tonnes=?
+      `UPDATE stock_aggregate SET packages=?,weight_tonnes=?
        WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0
          AND packages=? AND weight_tonnes=?`,
       [
@@ -74,9 +75,16 @@ async function postAggregate(
     if (update.changes !== 1) {
       ensureStatus(beforePackages === 0 && Number(beforeTonnes) === 0, 'CYCLE_COUNT_STALE', '库存已被修改，禁止覆盖；请作废重建');
       await db.run(
-        `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-         VALUES(?,?,?,?,?,0)`,
-        [warehouse, String(row.owner_code), String(row.product_code), afterPackages, afterTonnes],
+        `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+         VALUES(?,?,?,?,?,?,0)`,
+        [
+          warehouse,
+          String(row.owner_code),
+          String(row.product_code),
+          String(row.product_id),
+          afterPackages,
+          afterTonnes,
+        ],
       );
     }
     await db.run(

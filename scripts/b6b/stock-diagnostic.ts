@@ -9,6 +9,7 @@ import { generateSnapshot } from '../../apps/api/src/features/web-exports/genera
 import { newExportJob } from '../../apps/api/src/features/web-exports/job.ts';
 import { XlsxWriter, type ExportWriter } from '../../apps/api/src/features/web-exports/writer.ts';
 import { measurement, probe } from './probe.ts';
+import { insertStockRows } from '../stock-fixture.ts';
 
 async function stockFixture(db: Database): Promise<void> {
   const name = String((await db.get('SELECT DATABASE() AS name'))?.name);
@@ -22,10 +23,9 @@ async function stockFixture(db: Database): Promise<void> {
       VALUES ${codes.map(() => "(?,'" + owner + "',?,'erp-product','legacy',1,'2026-11-01','2026-11-01')").join(',')}`,
       codes.flatMap((code) => [code, '列表验收腈纶长规格名称 ' + code.slice(-6)]),
     );
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)
-      VALUES ${codes.map(() => "('DEMO-WH','" + owner + "',?,2,'0.6000')").join(',')}`,
-      codes,
+    await insertStockRows(
+      db,
+      codes.map((code) => ({ warehouseCode: 'DEMO-WH', ownerCode: owner, productCode: code, packages: 2, tonnes: '0.6000' })),
     );
   }
 }

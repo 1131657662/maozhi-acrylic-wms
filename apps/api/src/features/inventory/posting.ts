@@ -23,11 +23,14 @@ export interface StockChange {
 export interface PostedChange extends StockChange {
   before: StockBalance;
   after: StockBalance;
+  /** 050：聚合库存写入同时落 product_id（由 product_code 解析，1:1）。 */
+  productId: string;
 }
 
-export async function requireInventoryProduct(db: Database, code: string): Promise<void> {
+/** 校验商品可入账并返回其 UUID 身份（050 聚合库存键的一部分）。 */
+export async function requireInventoryProduct(db: Database, code: string): Promise<string> {
   const product = await db.get(
-    'SELECT inventory_eligible,active,source_del_flag FROM master_products WHERE code=? FOR SHARE',
+    'SELECT id,inventory_eligible,active,source_del_flag FROM master_products WHERE code=? FOR SHARE',
     [code],
   );
   ensure(Number(product?.inventory_eligible) === 1, 'PRODUCT_NOT_INVENTORY', '商品没有库存资格；条码目录不参与入账');
@@ -36,11 +39,13 @@ export async function requireInventoryProduct(db: Database, code: string): Promi
     'MASTER_DATA_INACTIVE',
     '商品不存在或已停用',
   );
+  ensure(Boolean(product?.id), 'MASTER_DATA_INACTIVE', '商品身份缺失，操作未执行');
+  return String(product!.id);
 }
 async function balances(db: Database, warehouse: string, change: StockChange) {
-  await requireInventoryProduct(db, change.productCode);
+  const productId = await requireInventoryProduct(db, change.productCode);
   const row = await db.get(
-    `SELECT packages,weight_tonnes FROM stock
+    `SELECT packages,weight_tonnes FROM stock_aggregate
     WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0 FOR UPDATE`,
     [warehouse, change.ownerCode, change.productCode],
   );
@@ -61,7 +66,7 @@ async function balances(db: Database, warehouse: string, change: StockChange) {
     'STOCK_OVERFLOW',
     '库存超过数据库精度上限，操作未执行',
   );
-  return { before, after };
+  return { before, after, productId };
 }
 async function writeChange(
   db: Database,
@@ -72,9 +77,17 @@ async function writeChange(
 ) {
   const attribution = change.effective ?? effective;
   await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,0)
+    `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+    VALUES(?,?,?,?,?,?,0)
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
-    [warehouse, change.ownerCode, change.productCode, change.after.packages, gramsToDecimal(change.after.weightGrams)],
+    [
+      warehouse,
+      change.ownerCode,
+      change.productCode,
+      change.productId,
+      change.after.packages,
+      gramsToDecimal(change.after.weightGrams),
+    ],
   );
   await db.run(
     `INSERT INTO stock_journal(operation_id,order_id,inbound_receipt_id,warehouse_code,owner_code,product_code,

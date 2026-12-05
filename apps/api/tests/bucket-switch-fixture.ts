@@ -9,7 +9,8 @@ export const cell = { warehouseCode: 'DEMO-WH', ownerCode: 'DEMO-SUPPLIER', prod
 export const expected = { packages: 6, weightGrams: 1_800_000 };
 export const countCandidates = [{ batchId: null, grade: null, pieceWeightGrams: 300_000, pieces: 6 }];
 
-export async function switchFixture(through = '047_bucket_stocktake') {
+// 050（P3-1）后写入路径使用 stock_aggregate；切换 API 需要最新 schema。
+export async function switchFixture(through?: string) {
   const c = await fixture(through);
   const web = request.agent(c.app);
   await web

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../src/db/mysql.ts';
+import { physicalStockTable } from '../../../scripts/stock-fixture.ts';
 import { actor } from './fixture.ts';
 import { createStocktake } from '../src/features/stocktake/create.ts';
 import { saveReading } from '../src/features/stocktake/save-reading.ts';
@@ -42,6 +43,7 @@ export async function injectStocktakeFailure(db: Database, table: string, event:
   )
     throw new Error('Unsupported failure target');
   if (!/^[a-zA-Z0-9_.= '<>-]+$/.test(condition)) throw new Error('Unsupported fixture condition');
-  await db.run(`CREATE TRIGGER b3a_fail AFTER ${event} ON ${table} FOR EACH ROW BEGIN
+  const target = table === 'stock' ? await physicalStockTable(db) : table;
+  await db.run(`CREATE TRIGGER b3a_fail AFTER ${event} ON ${target} FOR EACH ROW BEGIN
     IF ${condition} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='B3A injected failure'; END IF; END`);
 }

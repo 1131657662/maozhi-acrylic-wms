@@ -3,6 +3,7 @@ import { reportMonthlySchema, reportDetailsSchema } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
 import { reportFixture } from './report-fixture.ts';
 import { reportMasters } from '../../../scripts/report-fixtures.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 export const restatedQuery = {
   source: 'erp-product',
@@ -81,11 +82,13 @@ async function seedLedger(db: Database): Promise<void> {
     VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',10,'1.2345','2026-01-15 02:00:00',?,'B5D2-IN',100,110,'30.0000','31.2345','2026-01-15','business_date')`,
     [confirmationId],
   );
-  await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json)
-    VALUES('RST-W',(SELECT code FROM master_owners WHERE is_default=1),'RST-P',110,'31.2345',?)`,
-    [JSON.stringify({ stock_qty: 100, stock_weight: '30.0000' })],
-  );
+  await insertStockCell(db, {
+    warehouseCode: 'RST-W',
+    productCode: 'RST-P',
+    packages: 110,
+    tonnes: '31.2345',
+    sourceRowJson: JSON.stringify({ stock_qty: 100, stock_weight: '30.0000' }),
+  });
 }
 export async function appendDateCorrection(db: Database, revision = 1): Promise<void> {
   const first = revision === 1;

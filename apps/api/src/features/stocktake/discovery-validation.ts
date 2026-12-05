@@ -20,7 +20,7 @@ export async function validateDiscoveryProduct(db: Database, warehouse: string, 
   if (!valid) throw new AppError('DISCOVERY_PRODUCT_INVALID', discoveryCopy.invalidProduct, 422);
   // G1: a discovered line posts to one owner, so every existing stock row for the cell must be empty.
   const rows = await db.all(
-    'SELECT packages,weight_tonnes,source_del_flag FROM stock WHERE warehouse_code=? AND product_code=? FOR UPDATE',
+    'SELECT packages,weight_tonnes,source_del_flag FROM stock_aggregate WHERE warehouse_code=? AND product_code=? FOR UPDATE',
     [warehouse, product],
   );
   if (rows.some((row) => Number(row.packages) !== 0 || Number(row.weight_tonnes) !== 0 || Number(row.source_del_flag) !== 0))

@@ -7,6 +7,7 @@ import { readEntries } from '../src/features/catalog/repository.ts';
 import { contentHash } from '../src/features/catalog/hash.ts';
 import { recordFact } from '../src/features/scan/service.ts';
 import { noteLegacyClient } from '../src/features/catalog/gate.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 export const handoffPlan = 'pda-handoff-plan',
   handoffLine = 'pda-handoff-line';
@@ -15,9 +16,12 @@ export async function prepareHandoff(db: Database, original?: { payload: string;
     throw new Error('Disposable DB only');
   await db.run(`INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible,owner_code)
     VALUES('TEST-ERP','隔离验证商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`);
-  await db.run(
-    "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'TEST-ERP',500,'150.0000',0)",
-  );
+  await insertStockCell(db, {
+    warehouseCode: 'DEMO-WH',
+    productCode: 'TEST-ERP',
+    packages: 500,
+    tonnes: '150.0000',
+  });
   for (const [id, line, count, weight] of [
     [handoffPlan, handoffLine, 61, '18.3020'],
     ['pda-offline-plan', 'pda-offline-line', 102, '30.6000'],

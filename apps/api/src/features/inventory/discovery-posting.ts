@@ -21,7 +21,7 @@ async function lockDiscoveries(db: Database, id: string, warehouse: string) {
   // G1: lock every owner row of the discovered products; the owner is resolved per line when posting.
   const balances = await db.all(
     `SELECT b.product_code,b.owner_code,b.packages,b.weight_tonnes,b.source_del_flag
-    FROM stock b JOIN stocktake_discovery_lines d ON d.product_code=b.product_code AND d.stocktake_id=?
+    FROM stock_aggregate b JOIN stocktake_discovery_lines d ON d.product_code=b.product_code AND d.stocktake_id=?
     WHERE b.warehouse_code=? ORDER BY b.product_code,b.owner_code FOR UPDATE`,
     [id, warehouse],
   );
@@ -60,12 +60,13 @@ async function writeBatch(
     warehouse,
     String(row.owner_code),
     String(row.product_code),
+    String(row.product_id),
     Number(row.packages),
     gramsToDecimal(Number(row.weight_grams)),
   ]);
   await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)
-    VALUES ${rows.map(() => '(?,?,?,?,?)').join(',')}
+    `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes)
+    VALUES ${rows.map(() => '(?,?,?,?,?,?)').join(',')}
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
     values,
   );
@@ -107,8 +108,8 @@ export async function postDiscoveredInventory(db: Database, operation: Inventory
     count = 0;
   for (;;) {
     const rows = await db.all(
-      `SELECT d.product_code,d.packages,d.weight_grams,${resolvedOwnerSql('?', 'd.product_code')} AS owner_code
-      FROM stocktake_discovery_lines d
+      `SELECT d.product_code,d.packages,d.weight_grams,p.id AS product_id,${resolvedOwnerSql('?', 'd.product_code')} AS owner_code
+      FROM stocktake_discovery_lines d JOIN master_products p ON p.code=d.product_code
       WHERE d.stocktake_id=? AND d.product_code>? AND (d.packages<>0 OR d.weight_grams<>0)
       ORDER BY d.product_code LIMIT ?`,
       [warehouse, operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],

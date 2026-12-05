@@ -10,6 +10,7 @@ import {
   workbenchSchema,
   stockAsOfSchema,
 } from '@wms/contracts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 import { actor, fixture } from './fixture.ts';
 import { createBatch } from '../src/features/batches/service.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
@@ -42,11 +43,7 @@ async function cell(db: Database, tag: string) {
     VALUES(?,?,?,?,1,'local','local',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
     [productId, code, owner, `报表并入桶商品 ${tag}`],
   );
-  await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-    VALUES(?,?,?,?,?,0)`,
-    [warehouse, owner, code, 2, '0.6000'],
-  );
+  await insertStockCell(db, { warehouseCode: warehouse, ownerCode: owner, productCode: code, packages: 2, tonnes: '0.6000' });
   return { owner, productId, productCode: code, warehouse };
 }
 /** 直接写流水（含桶层）以构造读模型夹具：聚合 2 包/0.6 吨 + 桶 2 件×305.5kg（40 天前）。 */

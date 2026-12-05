@@ -7,6 +7,7 @@ import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { rewindTo } from './migration-boundary.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 const origin = 'http://127.0.0.1:5173';
 
@@ -103,11 +104,13 @@ test('G4 货主停用只看该货主的库存/进行中引用，仓库仍按全�
     assert.ok(referenced.body.data.references.length >= 1);
 
     // 该货主自己有库存 → OWNER_HAS_STOCK；默认货主的同一商品库存不参与判断第三货主以外的货主。
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-      VALUES('DEMO-WH',?,'ACR-032',1,'0.3000',0)`,
-      [second.code],
-    );
+    await insertStockCell(db, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: second.code,
+      productCode: 'ACR-032',
+      packages: 1,
+      tonnes: '0.3000',
+    });
     const stocked = await web
       .patch(`/api/v1/master/owners/${second.code}`)
       .set('Origin', origin)
@@ -119,10 +122,13 @@ test('G4 货主停用只看该货主的库存/进行中引用，仓库仍按全�
     await db.run(
       "INSERT INTO master_warehouses(code,name,active,created_at,updated_at,source_del_flag) VALUES('G4-WH','G4 仓库',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)",
     );
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-      VALUES('G4-WH','DEMO-SUPPLIER','ACR-032',1,'0.3000',0)`,
-    );
+    await insertStockCell(db, {
+      warehouseCode: 'G4-WH',
+      ownerCode: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      packages: 1,
+      tonnes: '0.3000',
+    });
     const warehouse = await web
       .patch('/api/v1/master/warehouses/G4-WH')
       .set('Origin', origin)
@@ -141,11 +147,13 @@ test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未
     const second = (
       await web.post('/api/v1/master/owners').set('Origin', origin).send({ name: '第二货主' }).expect(200)
     ).body.data as { code: string };
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-      VALUES('DEMO-WH',?,'ACR-032',1,'0.3000',0)`,
-      [second.code],
-    );
+    await insertStockCell(db, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: second.code,
+      productCode: 'ACR-032',
+      packages: 1,
+      tonnes: '0.3000',
+    });
     const adjust = (body: Record<string, unknown>) =>
       web
         .post('/api/v1/stock/adjustments')

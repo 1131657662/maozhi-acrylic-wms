@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { LifecycleKind } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
+import { physicalStockTable } from '../../../scripts/stock-fixture.ts';
 import { actor } from './fixture.ts';
 import { newReceipt } from './numbering-fixture.ts';
 import { frozenOrder } from './inventory-fixture.ts';
@@ -69,8 +70,9 @@ export async function injectLifecycleFailure(db: Database, table: string, event:
     'idempotent_commands',
   ];
   if (!allowed.includes(table)) throw new Error('Unsupported fault target');
+  const target = table === 'stock' ? await physicalStockTable(db) : table;
   await db.run(
-    `CREATE TRIGGER b2a_fail AFTER ${event} ON ${table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='B2A injected failure'`,
+    `CREATE TRIGGER b2a_fail AFTER ${event} ON ${target} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='B2A injected failure'`,
   );
 }
 export async function netDelta(db: Database) {

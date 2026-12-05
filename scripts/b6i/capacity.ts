@@ -7,6 +7,7 @@ import type { Database } from '../../apps/api/src/db/mysql.ts';
 import { createApp } from '../../apps/api/src/app.ts';
 import { login } from '../../apps/api/src/features/auth/service.ts';
 import { webExports } from '../../apps/api/src/features/web-exports/service.ts';
+import { insertStockCell } from '../stock-fixture.ts';
 
 export async function verifyCapacity(db: Database) {
   const name = String((await db.get('SELECT DATABASE() AS name'))?.name);
@@ -15,10 +16,13 @@ export async function verifyCapacity(db: Database) {
   const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
   await db.run(`INSERT INTO master_products(code,owner_code,name,source_kind,origin_kind,inventory_eligible,created_at,updated_at)
     VALUES('WL-P100000',?,'容量边界','erp-product','legacy',1,'2026-11-01','2026-11-01')`, [owner]);
-  await db.run(
-    "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',?,'WL-P100000',2,'0.6000')",
-    [owner],
-  );
+  await insertStockCell(db, {
+    warehouseCode: 'DEMO-WH',
+    ownerCode: owner,
+    productCode: 'WL-P100000',
+    packages: 2,
+    tonnes: '0.6000',
+  });
   await db.run(`INSERT INTO inbound_receipts(id,receipt_no,owner_code,warehouse_code,created_by,created_at)
     VALUES('WL-R100000','WL-RK-100000',?,'DEMO-WH','owner','2026-11-01')`, [owner]);
   await db.run(`INSERT INTO outbound_orders(id,order_no,customer_name,owner_code,warehouse_code,vehicle_no,created_at)

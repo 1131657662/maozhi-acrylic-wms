@@ -78,8 +78,8 @@ P1-3 起同仓同商品可有多个货主（G1 守卫只拦盘点歧义，不拦
 | 列 | 原列全部保留；`product_id CHAR(36) NOT NULL`（在 `product_code` 后）；`product_code VARCHAR(80) NOT NULL` 保留为历史别名 |
 | 主键 | `(warehouse_code, owner_code, product_id, source_del_flag)` |
 | 唯一键 | `stock_source_id(source_id)`（保留）、`stock_aggregate_code_uq(warehouse_code, owner_code, product_code, source_del_flag)`（新增；与主键等价，用于旧键读写、回退安全与别名一致性） |
-| 外键 | 保留 `stock_owner_fk`；新增 `stock_product_id_owner_fk(owner_code, product_id) → master_products(owner_code, id)`（复合外键索引先显式建 `stock_aggregate_owner_product(owner_code, product_id)`，保证 down 能确定地删除，不依赖 MySQL 自动命名） |
-| 索引 | FK 索引 `owner_code`、`stock_aggregate_code_uq`、`stock_aggregate_owner_product`、`stock_rough_area_idx`；`product_code` 旧索引按克隆库实际清单去重，不重复建 |
+| 外键 | 保留 `stock_owner_fk`；**不新增 stock 的 `(owner_code,product_id)` 复合外键**（见 §3.8：行层/桶层已由 044 保证商品属货主，聚合层沿用历史无 product FK 的形状，保住 G1 多货主守卫的可测性） |
+| 索引 | FK 索引 `owner_code`、`stock_aggregate_code_uq`、`stock_rough_area_idx`；`product_code` 旧索引按克隆库实际清单去重，不重复建 |
 | 约束 | `packages/weight_tonnes >= 0`、`source_del_flag IN (0,1)` 全部保留；不新增业务 CHECK |
 
 不在 `product_code` 上重建 FK：003 已删除该 FK，别名一致性由「`code` 全局唯一 + 双唯一键 + 应用层映射」保证；重建 FK 只会增加删/改商品编码时的误拒面，且新复合 FK 已覆盖货主-商品归属。
@@ -94,13 +94,10 @@ ALTER TABLE stock ADD COLUMN product_id CHAR(36) NULL AFTER product_code;
 UPDATE stock s JOIN master_products p ON p.code = s.product_code
   SET s.product_id = p.id WHERE s.product_id IS NULL;
 
--- 2) 收紧 + 新键（先建 FK 支撑索引，再加 FK/唯一键/新主键）
+-- 2) 收紧 + 新键（product_code 保留等价唯一键，供旧键读写与 down 还原）
 ALTER TABLE stock
   MODIFY COLUMN product_id CHAR(36) NOT NULL,
-  ADD KEY stock_aggregate_owner_product(owner_code, product_id),
   ADD UNIQUE KEY stock_aggregate_code_uq(warehouse_code, owner_code, product_code, source_del_flag),
-  ADD CONSTRAINT stock_product_id_owner_fk FOREIGN KEY(owner_code, product_id)
-    REFERENCES master_products(owner_code, id) ON DELETE RESTRICT,
   DROP PRIMARY KEY,
   ADD PRIMARY KEY(warehouse_code, owner_code, product_id, source_del_flag);
 
@@ -137,7 +134,7 @@ CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW stock AS
 | `stock s LEFT JOIN master_products p ON p.code=s.product_code WHERE p.id IS NULL` 为 0（此时 `product_id` 列尚未创建，守卫不得引用它） | 存在无法解析商品的库存行，禁止迁移（列出前 20 条） |
 | `p.owner_code <> s.owner_code` 为 0 | 库存行货主与商品货主不一致，禁止迁移 |
 | `(warehouse_code,owner_code,product_code,source_del_flag)` 重复为 0（防御） | 聚合库存旧键重复，禁止迁移 |
-| `master_products` 存在 `(owner_code,id)` 唯一键 | 商品身份不完整，禁止迁移 |
+| （050 不建 stock 复合外键，故不再校验该唯一键；行/桶层 FK 由 044 保证） | — |
 
 ### 3.6 down 设计
 
@@ -149,20 +146,18 @@ CREATE ALGORITHM=MERGE SQL SECURITY INVOKER VIEW stock AS
 --   ②JOIN master_products 后按 (warehouse,owner,p.code,source_del_flag) 分组无重复（防御）；
 --   ③stock 视图定义与 050 一致（防止被手工改写成第二事实来源）。
 DROP VIEW IF EXISTS stock;
-ALTER TABLE stock_aggregate DROP FOREIGN KEY stock_product_id_owner_fk;
 ALTER TABLE stock_aggregate
   DROP PRIMARY KEY,
-  DROP INDEX stock_aggregate_owner_product,
   DROP INDEX stock_aggregate_code_uq,
   DROP COLUMN product_id,
   ADD PRIMARY KEY(warehouse_code, owner_code, product_code, source_del_flag);
 RENAME TABLE stock_aggregate TO stock;
 ```
 
-- 外键与支撑索引分两条 `ALTER` 删除，避免同一条语句内约束/索引求值顺序依赖；第二条内的列/主键调整同样保持「先删后加」的显式顺序。
+- 列/主键调整保持「先删后加」的显式顺序。
 
 - **不回退数据**：只回结构；数量/软删/来源原样保留，回退后旧键与新键数据等价（`code ↔ id` 1:1）；
-- **已接受差异**：索引/FK 物理名（`stock_aggregate_code_uq`/`stock_aggregate_owner_product` 消失，旧 PK 重建为 PRIMARY）、`stock` 视图消失、`owners`/商品数据不动；演练报告逐项写明；
+- **已接受差异**：索引物理名（`stock_aggregate_code_uq` 消失，旧 PK 重建为 PRIMARY）、`stock` 视图消失、`owners`/商品数据不动；演练报告逐项写明；
 - **拒绝条件**：无法解析的 `product_id`、旧键重复、视图被改写、050 状态不完整（`applying`/`reverting`）——命中即拒绝并保持原结构。
 
 ### 3.7 不改清单
@@ -170,6 +165,13 @@ RENAME TABLE stock_aggregate TO stock;
 `stock_journal`（045 的层/桶键列与聚合历史行 NULL 保持）、`stock_buckets`、044–049、`stocktake_*`、`cycle_count_*`、`inventory_operations`/`operation_log`/`idempotent_commands`、`master_products` 结构、报表/工作台/库存页查询口径与响应字段。
 
 回退顺序依赖 `migrate.ts` 的逆序：049/003/032 的 down 仍写 `ALTER TABLE stock …`，必须先回退 050（视图删除、表名还原）后才能执行；不得跳过 050 直接回退更早迁移。
+
+### 3.8 实现口径调整（2026-12-05，t2；不扩大范围）
+
+- **不新增 stock 的 `(owner_code, product_id)` 复合外键**：t1 草案有该 FK，但 044 已对单据行/桶层建立「商品属货主」复合外键，聚合库存由这些写入派生；再加 FK 会在 050 前置把「历史跨货主库存行」全部拒绝，并让 G1/多货主守卫失去可构造的测试数据（`owner-p1-3`、`stocktake-owner-guard` 用历史形状验证 422）。因此 050 只加 `product_id` 列/主键/等价唯一键；up 前置仍拒绝「无法解析商品」与「行货主与商品货主不一致」，防止带病迁移。
+- **写入路径**：`requireInventoryProduct` 返回商品 `id`；`balances()` 把 `productId` 附到 `PostedChange`；盘点/发现行/循环盘点的批量 INSERT 通过 JOIN `master_products` 取 `id`。锁读全部指向 `stock_aggregate`。
+- **夹具**：`scripts/stock-fixture.ts` 按 `SHOW COLUMNS FROM stock` 探测 `owner_code`/`product_id`/`source_del_flag`/`source_row_json`/`rough_area`，旧 `through<050` 库继续写 `stock`，新库写 `stock_aggregate` 并解析 `product_id`；`SRC-MISSING` 对抗夹具用匿名 `product_id` 保留「未识别来源」历史形状。
+- **迁移链测试**：从全量 schema 回退的序列各加一次 `migrateDown(...) // 050`；使用 `rewindTo()` 的测试自动包含 050，无需改动。
 
 ## 4. 读模型兼容与兼容视图
 
@@ -193,7 +195,7 @@ RENAME TABLE stock_aggregate TO stock;
 
 | 文件 | 语句 | 改法 |
 |---|---|---|
-| `features/inventory/posting.ts` | 读 `SELECT … FROM stock … FOR UPDATE`；`INSERT INTO stock … ON DUPLICATE KEY UPDATE` | 改 `stock_aggregate`；按 `(owner, product_code)` 先取 `product_id`（复用 `requireInventoryProduct` 的查询或新 helper `resolveProductId`），INSERT 同时写两列 |
+| `features/inventory/posting.ts` | 读 `SELECT … FROM stock … FOR UPDATE`；`INSERT INTO stock … ON DUPLICATE KEY UPDATE` | 改 `stock_aggregate`；`requireInventoryProduct` 返回商品 `id`，`balances()` 把 `productId` 附到 `PostedChange`，INSERT 同时写两列 |
 | `features/stocktake/posting.ts` | 同款锁定读 + `INSERT` | 同上 |
 | `features/inventory/discovery-posting.ts` | `INSERT` | 同上 |
 | `features/cycle-count/post.ts` | `UPDATE` + `INSERT` | `UPDATE stock_aggregate`；INSERT 补 `product_id` |
@@ -226,7 +228,7 @@ RENAME TABLE stock_aggregate TO stock;
 ### 5.2 API 测试 21 条 `INSERT INTO stock`
 
 - 最新 schema 的测试（`fixture()` 全量迁移）直接改 `stock_aggregate` 并补 `product_id`；
-- **跑在旧 `through` schema 的测试必须版本分支**：已确认 `master-migration.test.ts`（through 011，且无 owner）、`owner-p1-3.test.ts`（through 032）、`switchFixture(047)`、`exportFixture(037)`、`discoveryFixture`/`handoff.test` 等；统一在 `apps/api/tests/stock-fixture.ts` 提供 `insertStockCell(db, row)`（探测 `product_id` 列后二选一 SQL），上述文件改用它，避免 21 处各写分支；
+- **跑在旧 `through` schema 的测试必须版本分支**：已确认 `master-migration.test.ts`（through 011，且无 owner）、`owner-p1-3.test.ts`（through 032）、`switchFixture(047)`、`exportFixture(037)`、`discoveryFixture`/`handoff.test` 等；统一在 `scripts/stock-fixture.ts` 提供 `insertStockCell/insertStockRows`（探测 `product_id`/`owner_code` 列后二选一 SQL），上述文件改用它，避免 21 处各写分支；
 - 迁移链测试：从全量 schema（含 050）开始回退的序列，在**每段序列开头各加一次** `await migrateDown(db); // 050 聚合改名`，注释与断言顺延；仅用 `through<050` 建库再回退的文件不涉及；`rewindTo()` 不受影响；`schema_migrations` 计数/最新号断言（如 `master-import-migration.test.ts:50`、`p3-0e-migration.test.ts:49`）确认无写死 049；
 - `owner-base.test.ts:117` 的 `information_schema.STATISTICS` 主键断言从 `table_name='stock'` 改 `'stock_aggregate'`（视图无索引）；
 - `p3-0e-migration.test.ts` 的 `SHOW COLUMNS FROM stock` 走视图仍返回列，不改；其 down 序列需加 050 一步。
@@ -283,7 +285,7 @@ SELECT COUNT(*), COALESCE(SUM(packages_delta),0), COALESCE(SUM(tonnes_delta),0) 
 ### 6.3 down / 再 up 演练
 
 - up → 校验 → down（结构回到 050 前：列/主键/索引/FK 逐项一致、视图消失、数据指纹相等）→ 再 up（结构与 down 前一致）；任一步差非 0 即停线；
-- 拒绝演练：构造一条无法解析 `product_id` 的行/重复旧键（在临时副本），确认 down 守卫拒绝且结构未变；构造缺 `(owner_code,id)` 唯一键的库，确认 up 前置拒绝且零结构变化。
+- 拒绝演练：构造一条无法解析 `product_id` 的行/重复旧键（在临时副本），确认 down 守卫拒绝且结构未变；构造无法解析商品/货主不一致的库存行，确认 up 前置拒绝且零结构变化。
 
 ### 6.4 预览/样本/生产边界
 
@@ -320,7 +322,7 @@ SELECT COUNT(*), COALESCE(SUM(packages_delta),0), COALESCE(SUM(tonnes_delta),0) 
 | 步骤 | 内容 | 产出 |
 |---|---|---|
 | t1（本文件） | 本批理解、F2 修复设计、050 up/down/回填/视图设计、读模型兼容、回滚与历史验证、风险与边界 | `P3_1_SPEC.md`、`DECISION_LOG` P31-1…12、计划/README |
-| t2 | F2 修复独立提交 → 050 SQL + 迁移注册/守卫 → 8 条写路径 + 种子/夹具/E2E + 050 迁移测试 | 代码与单测；克隆库 up/down 记录 |
+| t2 | F2 修复独立提交 → 050 SQL + 迁移注册/守卫 → 8 条写路径 + 种子/夹具/E2E + 050 迁移测试（**已完成 2026-12-05**：L0/build exit 0；迁移链 938 例 933 pass，5 个 B8a 失败修复后四文件重跑 10/10；定向写路径 23/23；新测试 5/5；未应用任何库） | 代码与单测；克隆库 up/down 记录 |
 | t3 | 独立验证：F2 多货主、050 结构/回填/视图/锁定读、写路径回归、旧库 fail closed、备份/恢复 | 验证记录 |
 | t4 | 独立评审（规格符合性、范围、回退/证据、无自审批） | verdict |
 | t5 | 收口：验收记录、L2、L3（完整 test/E2E 各一次，主/目录分别记录）、FL 台账 | `P3_1_ACCEPTANCE.md` |

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../apps/api/src/db/mysql.ts';
+import { insertStockCell } from './stock-fixture.ts';
 
 interface Movement {
   day: string;
@@ -101,10 +102,13 @@ export async function seedReportEvidence(db: Database): Promise<void> {
       { day: '2026-03-05 12:00:00', type: 'inbound', q: 1, g: 300_000, legacy: true },
       { q: 11, g: 3_300_000 },
     );
-    await tx.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES('RPT-W1',(SELECT code FROM master_owners WHERE is_default=1),'RPT-GAP',12,'3.6000',?)`,
-      [JSON.stringify({ stock_qty: 12, stock_weight: '3.6000' })],
-    );
+    await insertStockCell(tx, {
+      warehouseCode: 'RPT-W1',
+      productCode: 'RPT-GAP',
+      packages: 12,
+      tonnes: '3.6000',
+      sourceRowJson: JSON.stringify({ stock_qty: 12, stock_weight: '3.6000' }),
+    });
   });
 }
 async function seedCell(db: Database, wh: string, product: string): Promise<void> {
@@ -121,14 +125,11 @@ async function seedCell(db: Database, wh: string, product: string): Promise<void
     { day: '2026-01-31 23:59:00', type: 'inbound', q: 99, g: 29_700_000, legacy: true, deleted: true },
     balance,
   );
-  await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,?,?,?)`,
-    [
-      wh,
-      product,
-      balance.q,
-      tonnes(balance.g),
-      JSON.stringify({ stock_qty: legacy.q, stock_weight: tonnes(legacy.g) }),
-    ],
-  );
+  await insertStockCell(db, {
+    warehouseCode: wh,
+    productCode: product,
+    packages: balance.q,
+    tonnes: tonnes(balance.g),
+    sourceRowJson: JSON.stringify({ stock_qty: legacy.q, stock_weight: tonnes(legacy.g) }),
+  });
 }

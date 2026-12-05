@@ -14,11 +14,11 @@ async function validateRows(db: Database, id: string, warehouse: string): Promis
     JOIN stocktake_readings r USING(stocktake_id,product_code)
     JOIN stocktakes t ON t.id=s.stocktake_id
     LEFT JOIN master_products p ON p.code=s.product_code
-    LEFT JOIN stock b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
+    LEFT JOIN stock_aggregate b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
       AND b.owner_code=${resolvedOwnerSql('t.warehouse_code', 's.product_code')}
     WHERE s.stocktake_id=? AND (r.packages IS NULL OR p.code IS NULL OR p.inventory_eligible<>1
       OR p.source_del_flag<>0 OR (p.active<>1 AND (t.scope_kind<>'warehouse' OR (s.packages=0 AND s.weight_tonnes=0)))
-      OR (b.product_code IS NULL AND EXISTS (SELECT 1 FROM stock deleted
+      OR (b.product_code IS NULL AND EXISTS (SELECT 1 FROM stock_aggregate deleted
         WHERE deleted.warehouse_code=t.warehouse_code AND deleted.product_code=s.product_code
           AND deleted.owner_code=${resolvedOwnerSql('t.warehouse_code', 's.product_code')}
           AND deleted.source_del_flag=1))
@@ -38,11 +38,13 @@ async function writeBatch(
     warehouse,
     String(r.owner_code),
     String(r.product_code),
+    String(r.product_id),
     Number(r.actual_packages),
     String(r.actual_tonnes),
   ]);
   await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES ${rows.map(() => '(?,?,?,?,?)').join(',')}
+    `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes)
+    VALUES ${rows.map(() => '(?,?,?,?,?,?)').join(',')}
     ON DUPLICATE KEY UPDATE packages=VALUES(packages),weight_tonnes=VALUES(weight_tonnes)`,
     stockValues,
   );
@@ -84,9 +86,9 @@ export async function postCountedInventory(
   );
   // G1 removed the warehouse-wide owner: lock every owner row of the counted products instead.
   await db.all(
-    `SELECT b.product_code FROM stock b JOIN stocktake_snapshots s ON s.product_code=b.product_code
-    WHERE s.stocktake_id=? AND b.warehouse_code=? AND b.source_del_flag=0
-    ORDER BY b.product_code FOR UPDATE`,
+    `SELECT b.product_code FROM stock_aggregate b JOIN stocktake_snapshots s ON s.product_code=b.product_code
+     WHERE s.stocktake_id=? AND b.warehouse_code=? AND b.source_del_flag=0
+     ORDER BY b.product_code FOR UPDATE`,
     [operation.targetId, warehouse],
   );
   await validateRows(db, operation.targetId, warehouse);
@@ -108,11 +110,12 @@ export async function postCountedInventory(
     count = 0;
   for (;;) {
     const rows = await db.all(
-      `SELECT s.*,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,
+      `SELECT s.*,p.id AS product_id,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,
       r.packages-s.packages AS packages_delta,r.weight_tonnes-s.weight_tonnes AS tonnes_delta,
       ${resolvedOwnerSql('t.warehouse_code', 's.product_code')} AS owner_code
       FROM stocktake_snapshots s JOIN stocktake_readings r USING(stocktake_id,product_code)
       JOIN stocktakes t ON t.id=s.stocktake_id
+      JOIN master_products p ON p.code=s.product_code
       WHERE s.stocktake_id=? AND s.product_code>? AND (r.packages<>s.packages OR r.weight_tonnes<>s.weight_tonnes)
       ORDER BY s.product_code LIMIT 500`,
       [operation.targetId, last],
