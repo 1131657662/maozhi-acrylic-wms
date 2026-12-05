@@ -96,6 +96,12 @@
 |---|---|
 | `IMPLEMENTATION_PLAN.md` | 实施进度与未决项（实时更新） |
 | `P5_HANDOVER_REGISTER.md` | P5 多货主现场作业与月结交接登记（2026-12-05）：主交接稿/审查报告/双端设计稿的定位，P5-0…P5-3 顺序与验收例、待定项；Web+API 范围，PDA/小程序与 B9 暂缓 |
+| `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
+| `MULTI_OWNER_CAPABILITY_AUDIT.md` | 多货主适配审查（2026-12-05）：现场原件与代码对照、商品搜索/计量/实发一致性/独立条码目录的已复现缺陷与建议；P5-0/P5-3 对照材料 |
+| `WEB_OPERATIONS_DESIGN_REVIEW.md` | Web 日常管理与月结审查（2026-12-05）：工作台跳转、盘点实重、跨月余量、月结、审计与恢复的评审建议；按批次采用 |
+| `HANDHELD_PAGE_REVIEW.md` | 双端逐页设计稿（2026-12-05）：找车→认货→记录→复核→回传、离线/交接/状态；**页面布局评审稿，未定稿** |
+| `HANDHELD_STORYBOARD.html` | 双端关键屏并排图稿（2026-12-05）；设计评审用，不作为验收或视觉规范 |
+| `HANDHELD_CHANGE_VERIFICATION.md` | 双端闭环补查与核验记录（2026-12-05）；含已复现缺口的源码证据与待现场项 |
 | `DOC_REVIEW.md` | 实现方评审：代码证据、规格冲突、缺失迁移/接口、矩阵修订及C01–C18闭环（四项决策已关闭） |
 | `MIGRATION_011_APPLICATION_PLAN.md` | 011 开发库备份、指纹、副本演练、应用与冒烟原始记录 |
 | `PARITY_MATRIX.md` | P/U/N 对齐矩阵 |
