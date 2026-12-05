@@ -22,7 +22,6 @@ export async function inventorySnapshot(db: Database) {
     'outbound_lines',
     'outbound_shipments',
     'outbound_shipment_lines',
-    'stock',
     'stock_journal',
     'inventory_operations',
     'operation_log',
@@ -30,13 +29,18 @@ export async function inventorySnapshot(db: Database) {
   ];
   const entries = [];
   const existing = new Set((await db.all('SHOW TABLES')).map((row) => String(Object.values(row)[0])));
-  for (const table of tables) {
+  const specs: [string, string][] = [
+    ...tables.map((table) => [table, table] as [string, string]),
+    // 逻辑键保留 stock，物理表按 050/051 解析；051 后仍比较 stock_aggregate 行，不能静默记 null。
+    ['stock', await physicalStockTable(db)],
+  ];
+  for (const [key, table] of specs) {
     if (!existing.has(table)) {
-      entries.push([table, null]);
+      entries.push([key, null]);
       continue;
     }
     const rows = await db.all(`SELECT * FROM ${table}`);
-    entries.push([table, rows.map((row) => JSON.stringify(row)).sort()]);
+    entries.push([key, rows.map((row) => JSON.stringify(row)).sort()]);
   }
   return Object.fromEntries(entries);
 }

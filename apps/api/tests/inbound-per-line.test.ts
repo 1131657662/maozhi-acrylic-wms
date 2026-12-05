@@ -35,7 +35,7 @@ for (const second of [3, 5])
         { source_line_id: receipt.lines[0]!.id, packages_before: 0, packages_after: 3 },
         { source_line_id: receipt.lines[1]!.id, packages_before: 3, packages_after: 3 + second },
       ]);
-      assert.equal((await db.get('SELECT packages FROM stock'))?.packages, 3 + second);
+      assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 3 + second);
       const period = { fromDay: shanghaiToday(), toDay: shanghaiToday(), source: 'erp-product', product: 'ACR-032' };
       const monthly = async () =>
         reportMonthlySchema.parse((await web.get('/api/v1/web/reports/monthly').query(period).expect(200)).body.data)
@@ -62,9 +62,9 @@ for (const second of [3, 5])
         (await getInbound(db, receipt.id)).corrections?.lines.map((line) => line.effective.packages),
         [3, second + 1],
       );
-      assert.equal((await db.get('SELECT packages FROM stock'))?.packages, 4 + second);
+      assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 4 + second);
       await executeLifecycle(db, await commandFor(db, target));
-      assert.deepEqual(await db.get('SELECT packages,weight_tonnes FROM stock'), {
+      assert.deepEqual(await db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), {
         packages: 0,
         weight_tonnes: '0.0000',
       });
