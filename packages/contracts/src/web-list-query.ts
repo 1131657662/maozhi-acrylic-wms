@@ -53,6 +53,8 @@ export const webInboundQuerySchema = z
     quickStatus: z.enum(['pending', 'confirmed', 'voided', 'cancelled']).optional(),
     warehouse: text,
     postingState: z.enum(['legacy', 'pending', 'confirmed', 'reversed', 'voided']).optional(),
+    /** P5-0：工作台待确认入库只含非历史来源单（source_id IS NULL）。 */
+    history: z.enum(['live', 'all']).default('all'),
     billType: inboundBillTypeSchema.optional(),
     sortBy: z
       .enum([
@@ -78,7 +80,11 @@ export const webOutboundQuerySchema = z
     ...ownerFilterFields,
     keyword: text,
     customer: text,
-    quickStatus: z.enum(['open', 'partially_shipped', 'confirmed', 'short_closed', 'voided', 'cancelled']).optional(),
+    quickStatus: z
+      .enum(['pending', 'open', 'partially_shipped', 'confirmed', 'short_closed', 'voided', 'cancelled'])
+      .optional(),
+    /** 已扫码超时入口：配合 quickStatus=pending，与工作台 stale 计数同口径。 */
+    stale: z.literal('true').optional(),
     createdBy: text,
     warehouse: text,
     vehicle: text,

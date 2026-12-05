@@ -1768,3 +1768,5 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 | P50-10 | **保留边界**：P5-0 不改库存键/桶键/`stock_journal`/报表与 `StockBalance` 口径；PDA/小程序页面冻结；P5-0-D1 单列 OPEN；仓储/生产库不写、不合并 master（需用户明确批准）。 | `P5_0_DESIGN` §7；`AGENTS.md` 红线 |
 
 规则：①本批不迁移历史单据、不承接未完成单据；②扫码/作业清单仍只形成作业结果，Web 确认是唯一扣减点；③not_shipped 不是 0 发货，已确认后不能改回；④052 的 down 有业务证据就必须拒绝，不得以清 NULL 掩盖；⑤t2 只登记实现口径，t3 的归行/盘盈读模型与 t4 Web、t5 评审、t6 L3 另记；⑥合并/推送需用户明确批准。
+
+2026-12-05 t3 实现补充（生效，2026-12-05）：①扫码记录/批量可带 `lineId`，服务端按原计划行校验商品与货主；错商品/错行 `LINE_PRODUCT_MISMATCH`、未进计划 `LINE_NOT_IN_PLAN`、跨货主 `OWNER_MISMATCH`、同包跨行/跨作业次 `PACKAGE_ALREADY_COUNTED`（替换作业清单原 `DUPLICATE_BARCODE` 跨行场景），同 `clientKey`/`scanFactId` 重放仍幂等；②盘盈发现行读模型返回实际货主，过账按 `owner_code` 写库存行，不回退默认货主；③工作台“待发货”=`quickStatus=pending`（open/partially/frozen 且非历史来源）、入库待确认链接带 `history=live`、超时组 `stale=true`，列表 total 与工作台分项计数同口径；④P50-A6 行包/吨合计不变、仅逐桶分布变化的更正不再判 `CORRECTION_NO_CHANGE`：不写零差额 `document_correction_lines`（DB `correction_line_nonzero`），只写 046 桶证据并由读模型合成只读明细；⑤P50-A5.5/A5.7 仍归 P5-1，P5-0 不持久化 006 待归行。见 `P5_0_DESIGN.md` §6/§7、`P5_0_SPEC.md` §3/§5。

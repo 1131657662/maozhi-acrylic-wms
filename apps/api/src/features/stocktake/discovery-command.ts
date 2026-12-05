@@ -27,7 +27,7 @@ interface Command {
   actor: Actor;
 }
 async function current(db: Database, id: string, lineId: string) {
-  const row = await db.get(`${discoverySelect} WHERE d.stocktake_id=? AND d.id=?`, [id, lineId]);
+  const row = await db.get(`${await discoverySelect(db)} WHERE d.stocktake_id=? AND d.id=?`, [id, lineId]);
   ensure(row, 'DISCOVERY_NOT_FOUND', discoveryCopy.missing);
   return discovery(row);
 }

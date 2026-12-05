@@ -8,7 +8,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { decimalToGrams } from '../../db/weight.ts';
 import { recordFact } from '../scan/service.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { selectedLine, barcodeEntry } from './catalog.ts';
+import { writeLine, barcodeEntry } from './catalog.ts';
 
 export async function writableOrder(db: Database, id: string, adding: boolean): Promise<Detail> {
   const order = await getOrder(db, id);
@@ -33,13 +33,26 @@ export async function addScanRecord(
     const previous = await replayCommand(tx, 'web.scan.record', key, input, actor, scanRecordResultSchema);
     if (previous) return previous;
     const order = await writableOrder(tx, id, true);
-    const line = selectedLine(order, entry.productCode);
-    const existing = await tx.get('SELECT revoked_at FROM scan_facts WHERE plan_id=? AND barcode=?', [
-      id,
-      entry.barcode,
-    ]);
-    if (existing) throw new AppError('DUPLICATE_BARCODE', existing.revoked_at ? '已录入（已撤销）' : '已录入', 422);
-    const catalog = await barcodeEntry(tx, entry.barcode, entry.productCode);
+    const line = writeLine(order, entry.productCode, entry.lineId);
+    const lineNo = order.lines.indexOf(line) + 1;
+    const existing = await tx.get(
+      `SELECT f.revoked_at,ctx.outbound_line_id AS lineId FROM scan_facts f
+      LEFT JOIN scan_fact_context ctx ON ctx.fact_id=f.id
+      WHERE f.plan_id=? AND f.barcode=?`,
+      [id, entry.barcode],
+    );
+    if (existing) {
+      if (existing.lineId != null && String(existing.lineId) !== line.id)
+        throw new AppError('PACKAGE_ALREADY_COUNTED', `该包已归入第 ${order.lines.findIndex((l) => l.id === existing.lineId) + 1} 行，不能重复归行`, 422, {
+          barcode: entry.barcode,
+          originalLineNo: order.lines.findIndex((l) => l.id === existing.lineId) + 1,
+        });
+      throw new AppError('DUPLICATE_BARCODE', existing.revoked_at ? '已录入（已撤销）' : '已录入', 422);
+    }
+    const catalog = await barcodeEntry(tx, entry.barcode, entry.productCode, {
+      lineNo,
+      ...(order.ownerCode ? { orderOwnerCode: order.ownerCode } : {}),
+    });
     const recordId = randomUUID();
     await recordFact(tx, {
       planId: id,

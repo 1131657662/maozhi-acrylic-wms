@@ -1,9 +1,9 @@
 import { actualPackagesSql, actualGramsSql, outboundActuals } from './outbound-actual.ts';
 import { outboundCreatorSql, outboundListMetadata } from '../outbound/list-metadata.ts';
 import { z } from 'zod';
-import { webOutboundListSchema, SNAPSHOT_MISSING_TEXT, type WebOutboundQuery } from '@wms/contracts';
+import { WORKBENCH, webOutboundListSchema, SNAPSHOT_MISSING_TEXT, type WebOutboundQuery } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { isoDate } from '../../db/dates.ts';
+import { isoDate, sqlDate } from '../../db/dates.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import {
   aggregateGrams,
@@ -59,7 +59,13 @@ export function outboundPredicate(
     parts.values.push(query.createdBy);
   }
   statusFilter(parts, 'o.status', query);
-  if (query.quickStatus) statusFilter(parts, 'o.status', { status: query.quickStatus });
+  if (query.quickStatus === 'pending')
+    parts.sql += " AND o.status IN ('open','partially_shipped','frozen') AND o.source_id IS NULL";
+  else if (query.quickStatus) statusFilter(parts, 'o.status', { status: query.quickStatus });
+  if (query.stale === 'true') {
+    parts.sql += ' AND o.scan_closed_at IS NOT NULL AND o.scan_closed_at<=?';
+    parts.values.push(sqlDate(new Date(Date.now() - WORKBENCH.staleDays * WORKBENCH.dayMs).toISOString()));
+  }
   dateFilter(parts, 'o.created_at', query);
   if (query.billType) {
     parts.sql += ' AND o.bill_type=?';

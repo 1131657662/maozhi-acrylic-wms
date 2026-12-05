@@ -48,7 +48,16 @@ async function saveLines(
   lines: Prepared['lines'],
 ) {
   const ref = target.kind === 'inbound' ? 'inbound_line_id' : 'outbound_line_id';
-  for (const line of lines)
+  for (const line of lines) {
+    // P5-0 A6：行包/吨合计不变、仅逐桶件数变化的更正由 046/桶流水承载；
+    // document_correction_lines 的 correction_line_nonzero 约束不接受 0 差额行。
+    if (
+      target.kind === 'outbound' &&
+      line.delta.packages === 0 &&
+      line.delta.weightGrams === 0 &&
+      line.buckets?.length
+    )
+      continue;
     await db.run(
       `INSERT INTO document_correction_lines
     (correction_id,product_code,${ref},original_line_id,packages_before,packages_after,tonnes_before,tonnes_after,packages_delta,tonnes_delta,shipment_line_id)
@@ -67,6 +76,7 @@ async function saveLines(
         line.shipmentLineId,
       ],
     );
+  }
 }
 async function saveBucketLines(
   db: Database,

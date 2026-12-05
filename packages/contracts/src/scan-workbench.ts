@@ -16,10 +16,22 @@ const code = z
   .min(1)
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/);
-export const scanRecordInputSchema = z.strictObject({ barcode: code, productCode: code, source: scanSourceSchema });
+export const scanRecordInputSchema = z.strictObject({
+  barcode: code,
+  productCode: code,
+  // P5-0：绑定原出库明细行；省略时按商品取首行（旧行为）。错行/错商品由服务端 422。
+  lineId: z.string().min(1).max(80).optional(),
+  source: scanSourceSchema,
+});
 export const scanBatchInputSchema = z.strictObject({
   records: z
-    .array(z.strictObject({ barcode: z.string().trim().min(1).max(64), productCode: code }))
+    .array(
+      z.strictObject({
+        barcode: z.string().trim().min(1).max(64),
+        productCode: code,
+        lineId: z.string().min(1).max(80).optional(),
+      }),
+    )
     .min(1)
     .max(SCAN_BATCH_LIMIT),
   source: z.literal('paste'),
@@ -74,6 +86,8 @@ export const scanRecordResultSchema = z.object({
   productCode: z.string(),
   ok: z.boolean(),
   reason: z.string(),
+  /** 批量逐条失败时的稳定错误码（单条接口抛 AppError，不需要重复字段）。 */
+  errorCode: z.string().optional(),
   recordId: z.string().optional(),
   attribution: scanAttributionSchema.optional(),
 });

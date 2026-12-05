@@ -7,7 +7,7 @@ import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertStocktakeOwnerUnique, resolvedOwnerSql } from '../stocktake/owner-guard.ts';
 import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
-import { stockReadTable } from '../../db/schema-support.ts';
+import { discoveryOwnerReady, stockReadTable } from '../../db/schema-support.ts';
 
 async function lockDiscoveries(db: Database, id: string, warehouse: string) {
   const lines = await db.all(
@@ -93,11 +93,15 @@ async function writeBatch(
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
   await lockDiscoveries(db, operation.targetId, warehouse);
   const table = await stockReadTable(db);
+  // P5-0：052 后盘盈行使用自身实际货主；旧库回退原有库存/默认货主解析。
+  const ownerReady = await discoveryOwnerReady(db);
+  const owner = ownerReady ? 'd.owner_code' : resolvedOwnerSql('?', 'd.product_code', table);
+  const ownerArgs = ownerReady ? [] : [warehouse];
   const changed = await db.all(
-    `SELECT d.product_code,${resolvedOwnerSql('?', 'd.product_code', table)} AS owner_code
+    `SELECT d.product_code,${owner} AS owner_code
      FROM stocktake_discovery_lines d
      WHERE d.stocktake_id=? AND (d.packages<>0 OR d.weight_grams<>0)`,
-    [warehouse, operation.targetId],
+    [...ownerArgs, operation.targetId],
   );
   await assertNoShadowSwitch(
     db,
@@ -110,11 +114,11 @@ export async function postDiscoveredInventory(db: Database, operation: Inventory
     count = 0;
   for (;;) {
     const rows = await db.all(
-      `SELECT d.product_code,d.packages,d.weight_grams,p.id AS product_id,${resolvedOwnerSql('?', 'd.product_code', table)} AS owner_code
+      `SELECT d.product_code,d.packages,d.weight_grams,p.id AS product_id,${owner} AS owner_code
       FROM stocktake_discovery_lines d JOIN master_products p ON p.code=d.product_code
       WHERE d.stocktake_id=? AND d.product_code>? AND (d.packages<>0 OR d.weight_grams<>0)
       ORDER BY d.product_code LIMIT ?`,
-      [warehouse, operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],
+      [...ownerArgs, operation.targetId, last, STOCKTAKE_EXPORT_PAGE_SIZE],
     );
     if (!rows.length) return count;
     await writeBatch(db, operation, warehouse, rows, effective);

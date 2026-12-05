@@ -27,6 +27,8 @@ export const workLineRowSchema = z.object({
   productCode: z.string(),
   productName: z.string(),
   productModel: z.string().nullable(),
+  contractNo: z.string().nullable(),
+  memo: z.string().nullable(),
   batchId: z.uuid().nullable(),
   batchNo: z.string().nullable(),
   grade: z.string().nullable(),
@@ -102,7 +104,7 @@ export const eventRowSchema = z.object({
 const orderSql = `SELECT id,order_no AS orderNo,status,owner_code AS ownerCode,owner_name_snapshot AS ownerName,
   warehouse_code AS warehouseCode,customer_name AS customerName,source_id AS sourceId FROM outbound_orders`;
 const lineSql = `SELECT id,product_code AS productCode,product_name AS productName,
-  product_model_snapshot AS productModel,batch_id AS batchId,batch_no_snapshot AS batchNo,
+  product_model_snapshot AS productModel,contract_no AS contractNo,memo,batch_id AS batchId,batch_no_snapshot AS batchNo,
   NULLIF(grade,'') AS grade,measure_mode AS measureMode,planned_packages AS plannedPackages,
   planned_weight_tonnes AS plannedWeightGrams,line_position AS linePosition FROM outbound_lines`;
 const sessionSql = `SELECT id,order_id AS orderId,attempt_no AS attemptNo,version,status,
@@ -152,6 +154,8 @@ export function toWorkListLine(line: z.infer<typeof workLineRowSchema>): WorkLis
     productCode: line.productCode,
     productName: line.productName,
     productModel: line.productModel,
+    contractNo: line.contractNo,
+    memo: line.memo,
     batchId: line.batchId,
     batchNo: line.batchNo,
     grade: line.grade,

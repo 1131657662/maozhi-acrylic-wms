@@ -23,7 +23,8 @@ test('B4g attribution: manual/catalog, product mismatch and required product, tr
     assert.equal(JSON.parse(String(audit?.after_json)).attribution, 'manual');
     await c.post({ barcode: 'DEMO-032-11', productCode: 'SECOND', source: 'manual' }).expect(422);
     const outside = await c.post({ ...input, productCode: 'OUTSIDE' }).expect(422);
-    assert.equal(outside.body.data.products.length, 2);
+    assert.equal(outside.body.code, 'LINE_NOT_IN_PLAN');
+    assert.equal(outside.body.data.productCode, 'OUTSIDE');
     await c.post({ barcode: 'DEMO-032-11', source: 'manual' }).expect(422);
     await c
       .post(input)
