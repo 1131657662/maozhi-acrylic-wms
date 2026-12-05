@@ -100,6 +100,9 @@
 | `STOCK_MODULE_REDESIGN_PROPOSAL.md` | 库存模块最终态设计提案（2026-12-05）：概览/查询/截止库存三页的信息架构、交互、边界与迁移 |
 | `STOCK_MODULE_VISUAL_REFERENCES.md` | 库存模块视觉参考清单（2026-12-05）：三页/后置详情页 10 张 1440·1280 设计稿路径、现有实现截图对照、使用边界；截图存 `.local/evidence/`，不进 Git |
 | `WEB_FINAL_OPTIMIZATION_PLAN.md` | Web 最终优化页面矩阵（2026-12-05）：全项目页面清单与后续优化批次；库存三页只作其中一项 |
+| `STOCK_GROUP_UI_OPTIMIZATION_PLAN.md` | **库存组页面优化清单（P6）**：P5 合并后立即开始；P6-1 库存三页 → P6-2 异常包台账 → P6-3 循环盘点列表/日程 → P6-4 循环盘点详情；详情页/流水页边界 |
+| `CYCLE_COUNT_EXCEPTION_REDESIGN.md` | 循环盘点/异常包严格审查与最终态设计（2026-12-05）：两页结构、6 个高优先级问题、状态/审计/版面方案；设计提案，未实现 |
+| `CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md` | 循环盘点/异常包团队对账卡：三页结构、施工顺序、每页“做到什么算完”、10 分钟对账清单 |
 | `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
 | `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
 | `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |

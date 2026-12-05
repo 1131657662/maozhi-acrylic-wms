@@ -1,5 +1,18 @@
 # 决策台账（DECISION_LOG）
 
+## 库存组页面优化清单（P6，登记，2026-12-05）
+
+P5-0…P5-3 完成并合并后**立即开始**库存组页面收口，不插其他功能批。顺序：
+
+| # | 批次 | 页面 | 范围 |
+|---|---|---|---|
+| P6-1 | 库存三页 | `/stock`、`/stock/query`、`/stock/as-of` | 概览/查询/截止库存；旧 `/stock?...` 重定向查询；详情页后置、流水页不动 |
+| P6-2 | 异常包台账 | `/exceptions` | 台账结构、7 列、关键词筛选、快照/审计、作废进“更多” |
+| P6-3 | 循环盘点列表/日程 | `/cycle-counts` | 全仓日程（已到期/未到期/未安排）、8 列、状态 tabs、作废进“更多” |
+| P6-4 | 循环盘点详情 | `/cycle-counts/:id` | 4 KPI、状态语义、零账面无差异修正、唯一主操作 |
+
+规则：每页独立施工/验收，不三页一起赶；只改页面与必要一致性，不新增路由（库存三页的 `/stock/query`、`/stock/as-of` 除外）、权限点、业务对象；异常包零库存副作用、循环盘点只锁抽中格/两层分开/只写差异行不变。P6 完成后才做 Web 全页面串联验收。设计与施工卡见 `STOCK_GROUP_UI_OPTIMIZATION_PLAN.md`、`CYCLE_COUNT_EXCEPTION_REDESIGN.md`、`CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md`。
+
 ## 库存模块三页定稿（生效，2026-12-05）
 
 老 `/stock` 一个页面里的三件事拆成三个独立路由、三个侧栏入口，不是 Tab、不是抽屉：
@@ -1723,3 +1736,22 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 | P32-15 | **合并与合并后收尾（2026-12-05）**：按用户批准以 `--no-ff` 合并 master **`1704078a`**（parents `037a3ddd` + `ce1460c1`；origin/master 同步）；代码/L3 仍 `32bc152a`，L3 数字（936/436+20）不变。**051 已应用预览** `maozhi_preview_ee33f6c8441a55c0`：`stock` 视图删除；`stock_aggregate` 126 行/4637 包/1393.1562 吨、`stock_legacy` 1 行 P001、`stock_journal` 846、`stock_buckets` 0。合并后收尾分支 `codex/p3-2-closeout` 仅 docs/.dsh，不改产品代码、不再合并；**P3 阶段完成，下一批 P5-0**。合并 ≠ 生产验收；FL-11 仍 OPEN（L3 绿不关闭既有 FL）。 | `P3_2_ACCEPTANCE.md` §1/§6；`IMPLEMENTATION_PLAN` P3-2；`PRODUCT_MASTER` |
 
 规则：①本条只登记 P3-2 规格与 051 设计，业务口径以 `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8 与 `P3_3B_SPEC` §4 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效；③视图是过渡读兼容层，P3-2 必须删除并登记；④写服务仍留各写入模块，不得把「只读 StockBalance」写成「写服务已统一」；⑤不改 044–049/`stock_journal`/桶层语义，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t2/t5 只增不删地补验证数字与合并信息。
+
+## P5-0 实账一致性：四态实发、归行与服务端拒绝（生效，2026-12-05；**052 归本批**）
+
+2026-12-05 P5-0 开工（分支 `codex/p5-0-ledger-consistency`，起点 `master@23b9b61a`）。t1 交付 [P5_0_SPEC.md](P5_0_SPEC.md) 的定稿补充与 [P5_0_DESIGN.md](P5_0_DESIGN.md)；t2 实现 052 与确认链路四态。以下只登记已确认口径，实现细节以 `P5_0_DESIGN.md` 为准。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P50-1 | **四态实发**：`shipped/not_shipped/weight_pending/unrecorded`；空白保持 null、服务端不补 0；只有 shipped 写库存/流水/发货数量，not_shipped 保留本趟 0/0 与原因，weight_pending/unrecorded 整车确认 422 零写入。 | `P5_0_SPEC` §2/§3；`packages/contracts/src/outbound-actual.ts` |
+| P50-2 | **旧请求兼容**：省略 `lineDisposition` 时，两个显式数字（含 0）=shipped；任一空白/缺行=unrecorded；新 UI 必须显式传状态。 | `P5_0_SPEC` §3.1 定稿补充；`resolveActualLines` |
+| P50-3 | **052 发货行状态**：`outbound_shipment_lines` 增 `line_disposition('shipped'|'not_shipped')`、`not_shipped_reason` 与三条 CHECK；历史行默认 shipped；down 有未装证据拒绝。 | `052_p50_ledger_disposition.{up,down}.sql` |
+| P50-4 | **052 盘盈货主**：`stocktake_discovery_lines` 增 `owner_code`（商品货主回填、NOT NULL、FK），update 触发器把 owner 列为不可改写；盘盈创建落实际货主，过账不再回退默认货主（读/过账完整切换由 t3 完成）。 | `052_*.sql`、`db/p50-migration.ts` |
+| P50-5 | **确认写路径**：跳过 not_shipped 与 0 变化，不写零流水、不建零库存行；循环盘点 cell 暂停只看 shipped 行，B 行未装不挡 A 行。 | `features/outbound/{actuals,shipments,bucket-actuals}.ts`、`features/shipments/create.ts` |
+| P50-6 | **错误码**：`ACTUAL_QUANTITY_INCOMPLETE`（单边空白）、`ACTUAL_QUANTITY_INVALID`（未装带正值/原因/桶）、`TRIP_NOT_READY`（待补/未录/缺行）、`LINE_NOT_IN_PLAN`（未进计划）；保留 `ACTUAL_LINES_INVALID/ACTUAL_EMPTY/OVERAGE_REASON_REQUIRED`。 | `features/outbound/actuals.ts`、`P5_0_SPEC` §3 |
+| P50-7 | **证据兼容**：发货证据与更正忽略零变化流水/零 0 行；`not_shipped` 不可作为更正目标；发货读模型返回 `lineDisposition/notShippedReason`。 | `features/corrections/{shipment-basis,effective,shipment-evidence}.ts`、`features/shipments/read.ts` |
+| P50-8 | **旧库回退**：未应用 052 时 shipped 照旧、not_shipped 409 `SCHEMA_NOT_MIGRATED`；盘盈读写回退商品货主；不要求旧库先迁移才能日常发货。 | `db/schema-support.ts`、`features/stocktake/discovery-command.ts` |
+| P50-9 | **保留到 P5-1**：006 持久化「待对应计划行」、正式计划加行、归行后确认；服务端跨会话「整趟待补重量」草稿；趟次/行余量/取消行。P5-0 只拒绝、`LINE_NOT_IN_PLAN`、零写入，A5.5/A5.7 不计 P5-0 通过。 | `P5_0_SPEC` §5 定稿补充；`P5_0_DESIGN` §7/§9 |
+| P50-10 | **保留边界**：P5-0 不改库存键/桶键/`stock_journal`/报表与 `StockBalance` 口径；PDA/小程序页面冻结；P5-0-D1 单列 OPEN；仓储/生产库不写、不合并 master（需用户明确批准）。 | `P5_0_DESIGN` §7；`AGENTS.md` 红线 |
+
+规则：①本批不迁移历史单据、不承接未完成单据；②扫码/作业清单仍只形成作业结果，Web 确认是唯一扣减点；③not_shipped 不是 0 发货，已确认后不能改回；④052 的 down 有业务证据就必须拒绝，不得以清 NULL 掩盖；⑤t2 只登记实现口径，t3 的归行/盘盈读模型与 t4 Web、t5 评审、t6 L3 另记；⑥合并/推送需用户明确批准。

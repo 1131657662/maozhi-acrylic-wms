@@ -5,6 +5,8 @@
 > 口径优先级：本文件 > `PRODUCT_MASTER` §6.2 的产品意图；与 `STOCKTAKE_SPEC`/`MULTI_OWNER_SPEC` §13.3 冲突处**只对「循环盘点」这一新单据类型按本文件**，全仓盘点（`stocktakes`）行为不变（§6.1）。
 > 实现与验收：t2（049+API）→ t3（Web+E2E）→ t4（独立验证与评审）→ t5（L3/验收/台账/`.dsh`）；验收记录 `P3_0E_ACCEPTANCE.md` 由收口批产出。
 
+> **2026-12-05 页面收口设计（只登记，未实现）**：`/exceptions`、`/cycle-counts`、`/cycle-counts/:id` 的最终态与施工顺序见 [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md)、[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md) 和 [STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) P6-2…P6-4。该设计**不改本批业务口径**（异常包零库存副作用；循环盘点只锁抽中格、两层分开、只写差异行），只修页面结构/快照/审计/状态语义/危险操作层级。P5 完成并合并后按 P6-2 → P6-3 → P6-4 逐页施工，开工前再把本页范围登记到本规格/台账。
+
 ## 1. 本批理解
 
 | 项 | 内容 |
