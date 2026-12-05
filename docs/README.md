@@ -73,7 +73,7 @@
 | 文档 | 页面 |
 |---|---|
 | `WORKBENCH_SPEC.md` | 工作台 + 数据看板 |
-| `STOCK_PAGE_SPEC.md` | 库存概览 + 流水 |
+| `STOCK_PAGE_SPEC.md` | 库存模块：**2026-12-05 三页定稿**（`/stock` 概览、`/stock/query` 查询、`/stock/as-of` 截止库存）+ 流水；三页独立路由，旧 `/stock?...` 重定向查询 |
 | `STOCKTAKE_SPEC.md` | 库存盘点 |
 | `REPORTS_PAGE_SPEC.md` | 报表四页 |
 | `CATALOG_PAGE_SPEC.md` | 条码目录 |
@@ -96,7 +96,22 @@
 |---|---|
 | `IMPLEMENTATION_PLAN.md` | 实施进度与未决项（实时更新） |
 | `P5_HANDOVER_REGISTER.md` | P5 多货主现场作业与月结交接登记（2026-12-05）：主交接稿/审查报告/双端设计稿的定位，P5-0…P5-3 顺序与验收例、待定项；Web+API 范围，PDA/小程序与 B9 暂缓 |
+| `STOCK_MODULE_TEAM_ALIGNMENT.md` | 库存模块三页施工卡与团队对账清单（2026-12-05）：每页首屏必须有/必须做到/不要做/做到什么算完；三页分卡、不并行 |
+| `STOCK_MODULE_REDESIGN_PROPOSAL.md` | 库存模块最终态设计提案（2026-12-05）：概览/查询/截止库存三页的信息架构、交互、边界与迁移 |
+| `STOCK_MODULE_VISUAL_REFERENCES.md` | 库存模块视觉参考清单（2026-12-05）：三页/后置详情页 10 张 1440·1280 设计稿路径、现有实现截图对照、使用边界；截图存 `.local/evidence/`，不进 Git |
+| `WEB_FINAL_OPTIMIZATION_PLAN.md` | Web 最终优化页面矩阵（2026-12-05）：全项目页面清单与后续优化批次；库存三页只作其中一项 |
+| `STOCK_GROUP_UI_OPTIMIZATION_PLAN.md` | **库存组页面优化清单（P6）**：P5 合并后立即开始；P6-1 库存三页 → P6-2 异常包台账 → P6-3 循环盘点列表/日程 → P6-4 循环盘点详情；详情页/流水页边界 |
+| `CYCLE_COUNT_EXCEPTION_REDESIGN.md` | 循环盘点/异常包严格审查与最终态设计（2026-12-05）：两页结构、6 个高优先级问题、状态/审计/版面方案；设计提案，未实现 |
+| `CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md` | 循环盘点/异常包团队对账卡：三页结构、施工顺序、每页“做到什么算完”、10 分钟对账清单 |
+| `OVERVIEW_UI_OPTIMIZATION_PLAN.md` | **总览两页优化清单（P7 · OVERVIEW v3）**：P6 后工作台 → 数据看板；KPI/待办/趋势/看板叙事/图片与 6 项规格修正 |
+| `OVERVIEW_PAGES_TEAM_ALIGNMENT.md` | 总览两页团队记录卡/图片 manifest（2026-12-05）：工作台/看板结构、图片路径与 SHA-256、记录方式 |
+| `OVERVIEW_PAGES_REDESIGN.md` | 工作台/数据看板严格审查与最终态设计（2026-12-05）：问题清单、加减法、最终布局、规格修正；设计提案，未实现 |
+| `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md` | **入库/出库页面优化清单（P8 · INBOUND-OUTBOUND v3）**：P8-1 列表与预览 → P8-2 表单与基础资料 → P8-3 入库详情 → P8-4 出库详情/发货；不新增迁移/路由/UI 库 |
+| `INBOUND_OUTBOUND_LIST_REDESIGN.md` | 入库/出库列表、表单、详情、下拉与发货确认严格审查/最终态设计（2026-12-05）；设计提案，未实现 |
+| `INBOUND_OUTBOUND_TEAM_ALIGNMENT.md` | 入库/出库 v3 团队记录卡与图片 manifest：决策、施工顺序、12 张设计稿路径 |
 | `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
+| `P5_0_DESIGN.md` | P5-0 本批理解 + 052 设计：现状/缺陷、四态归一与确认守卫、052 两组 DDL/守卫/旧库回退、接口/错误码、A1–A10 与 A5.1–A5.8 映射、t2–t6 拆分 |
+| `P5_0_ACCEPTANCE.md` | P5-0 验收：代码/L3 SHA、052/四态/归行/盘盈/工作台结果、L3 单测与主/目录 E2E、R1–R5 关闭、低风险残留与 A5.5/A5.7/PDA/小程序边界 |
 | `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
 | `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
 | `MULTI_OWNER_CAPABILITY_AUDIT.md` | 多货主适配审查（2026-12-05）：现场原件与代码对照、商品搜索/计量/实发一致性/独立条码目录的已复现缺陷与建议；P5-0/P5-3 对照材料 |

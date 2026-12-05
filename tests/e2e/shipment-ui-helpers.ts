@@ -6,7 +6,9 @@ export async function shipmentOrder(page: Page, multi = false): Promise<Detail> 
   const db = e2eDatabase();
   try {
     const cell = await inventoryCell(db);
-    await db.run("UPDATE stock_aggregate SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [cell.productCode]);
+    await db.run("UPDATE stock_aggregate SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [
+      cell.productCode,
+    ]);
     const line = { productCode: cell.productCode, plannedPackages: 100, plannedWeightGrams: 30000000 };
     const response = await post(page, '/outbound', {
       warehouseCode: cell.warehouseCode,
@@ -24,6 +26,27 @@ export async function inputShipment(page: Page, packages: number, tonnes: string
   await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill(String(packages));
   await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill(tonnes);
+}
+/** P5-0 四态：选择某行本趟状态（实发 / 本趟未装 / 待补重量）。 */
+export async function setLineDisposition(
+  page: Page,
+  lineNo: number,
+  label: '实发' | '本趟未装' | '待补重量',
+): Promise<void> {
+  // 等上一行/上一次的下拉完全收起，避免在旧下拉里找到同名选项。
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  await page.getByLabel(`本趟状态 ${lineNo}`).click();
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .last()
+    .locator('.ant-select-item-option')
+    .filter({ hasText: label })
+    .first()
+    .click();
+}
+export async function markNotShipped(page: Page, lineNo: number, reason?: string): Promise<void> {
+  await setLineDisposition(page, lineNo, '本趟未装');
+  if (reason) await page.getByLabel(`未装原因 ${lineNo}`).fill(reason);
 }
 export async function sendShipment(page: Page): Promise<void> {
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();

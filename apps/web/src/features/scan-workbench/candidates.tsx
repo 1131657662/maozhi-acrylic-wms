@@ -9,11 +9,13 @@ import type { CountingCommand } from './use-counting-command';
 
 export function Candidates({
   id,
+  lineId,
   productCode,
   query,
   command,
 }: {
   id: string;
+  lineId: string;
   productCode: string;
   query: string;
   command: CountingCommand;
@@ -24,7 +26,10 @@ export function Candidates({
   async function add() {
     for (const barcode of selected) {
       try {
-        await command.run({ kind: 'record', input: { barcode: String(barcode), productCode, source: 'search' } });
+        await command.run({
+          kind: 'record',
+          input: { barcode: String(barcode), productCode, lineId, source: 'search' },
+        });
       } catch {
         break;
       }

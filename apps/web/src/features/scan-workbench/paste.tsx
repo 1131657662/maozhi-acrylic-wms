@@ -3,7 +3,7 @@ import { SCAN_PASTE_SUBMIT_LIMIT } from '@wms/contracts';
 import { Button, Flex, Input, Table, Typography } from 'antd';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { RequestError } from '../../components/RequestError';
-import { text } from './copy';
+import { scanErrorText, text } from './copy';
 import { PasteCheckError, inspectPaste, resumePasteCheck, type PasteRow } from './paste-check';
 import { fetchCandidateCheck } from './keys';
 import type { CountingCommand } from './use-counting-command';
@@ -11,11 +11,13 @@ import { isInternalProductCode } from '../../lib/product-label';
 
 export function CountingPaste({
   id,
+  lineId,
   productCode,
   command,
   products,
 }: {
   id: string;
+  lineId: string;
   productCode: string;
   command: CountingCommand;
   products: { productCode: string; productName: string }[];
@@ -65,14 +67,22 @@ export function CountingPaste({
         for (let offset = 0; offset < valid.length; offset += SCAN_PASTE_SUBMIT_LIMIT) {
           const records = valid
             .slice(offset, offset + SCAN_PASTE_SUBMIT_LIMIT)
-            .map(({ barcode, productCode }) => ({ barcode, productCode }));
+            .map(({ barcode, productCode }) => ({ barcode, productCode, lineId }));
           const result = await command.run({ kind: 'batch', input: { records, source: 'paste' } });
           if (!result) return;
           const byBarcode = new Map(result.items.map((item) => [item.barcode, item]));
           setRows((previous) =>
             previous.map((row) => {
               const item = row.state === 'valid' && byBarcode.get(row.barcode);
-              return item ? { ...row, state: item.ok ? 'saved' : 'failed', reason: item.reason } : row;
+              return item
+                ? {
+                    ...row,
+                    state: item.ok ? 'saved' : 'failed',
+                    reason: item.ok
+                      ? item.reason
+                      : (item.errorCode ? scanErrorText[item.errorCode] : undefined) || item.reason,
+                  }
+                : row;
             }),
           );
           setRetryPending(false);

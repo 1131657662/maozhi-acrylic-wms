@@ -52,6 +52,7 @@
       "tests/e2e/inbound-vehicle.spec.ts",
       "tests/e2e/line-batch-grade.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
+      "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
@@ -72,6 +73,7 @@
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts",
+      "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
@@ -87,6 +89,7 @@
       "tests/e2e/outbound-object.spec.ts",
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
+      "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
     ],
@@ -119,6 +122,7 @@
       "tests/e2e/stocktake-discovery.spec.ts",
       "tests/e2e/stocktake-integrity.spec.ts",
       "tests/e2e/stocktake.spec.ts",
+      "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/stocktake-buckets.spec.ts"
     ],
     "apps/web/src/features/catalog/": [
@@ -180,6 +184,7 @@
       "tests/e2e/list-ux-a-selection.spec.ts",
       "tests/e2e/list-ux-a-sort.spec.ts",
       "tests/e2e/owner-filter.spec.ts",
+      "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/web-list-preferences.spec.ts",
       "tests/e2e/web-list-states.spec.ts",
       "tests/e2e/web-lists.spec.ts"
@@ -192,7 +197,11 @@
       "tests/e2e/period-close.spec.ts"
     ],
     "apps/web/src/features/messages/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
-    "apps/web/src/features/scan-workbench/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
+    "apps/web/src/features/scan-workbench/": [
+      "tests/e2e/p5-0-ledger-ui.spec.ts",
+      "tests/e2e/scan-paste-retry.spec.ts",
+      "tests/e2e/scan-workbench.spec.ts"
+    ],
     "apps/web/src/features/web-exports/": ["tests/e2e/custom-field-search.spec.ts", "tests/e2e/web-exports.spec.ts"],
     "apps/web/src/features/web-lists/": [
       "tests/e2e/b6b-preferences.spec.ts",
@@ -217,7 +226,8 @@
       "tests/e2e/workbench-density.spec.ts",
       "tests/e2e/workbench-kpi-layout.spec.ts",
       "tests/e2e/workbench-routing.spec.ts",
-      "tests/e2e/workbench.spec.ts"
+      "tests/e2e/workbench.spec.ts",
+      "tests/e2e/p5-0-ledger-ui.spec.ts"
     ],
     "apps/web/src/components/app-header/": [
       "tests/e2e/app-header-account.spec.ts",

@@ -1,6 +1,7 @@
 import { ApiError } from '../../api/client';
 import { Alert, Button, Form, Modal } from 'antd';
 import type { ActualQuantity, ShipmentList } from '@wms/contracts';
+import { z } from 'zod';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
 import { RequestError } from '../../components/RequestError';
@@ -26,6 +27,18 @@ interface Reasons {
   vehicleNo: string;
 }
 
+const errorLineSchema = z.object({
+  lineNo: z.number().int().positive(),
+  productName: z.string().optional(),
+  reason: z.string().optional(),
+});
+const errorLinesSchema = z.object({ lines: z.array(errorLineSchema) });
+function errorLines(error: unknown) {
+  if (!(error instanceof ApiError)) return [];
+  const parsed = errorLinesSchema.safeParse(error.data);
+  return parsed.success ? parsed.data.lines : [];
+}
+
 export function ShipmentDialog({
   open,
   id,
@@ -44,6 +57,8 @@ export function ShipmentDialog({
   const { mutateAsync: confirm, error: confirmError, reset } = useConfirm(saved);
   useFormErrors(confirmError, form);
   const bucketConflict = hasBuckets && confirmError instanceof ApiError && confirmError.status === 409;
+  const rows = errorLines(confirmError);
+  const apiError = confirmError instanceof ApiError ? confirmError : undefined;
   async function submit() {
     try {
       await lock.run(async () => {
@@ -103,7 +118,24 @@ export function ShipmentDialog({
             }
           />
         ) : (
-          confirmError && <RequestError error={confirmError} />
+          confirmError && (
+            <RequestError
+              error={confirmError}
+              description={
+                rows.length ? (
+                  <div data-testid="confirm-error-lines">
+                    <div>{text.errorRows}</div>
+                    {rows.map((row) => (
+                      <div key={row.lineNo}>{text.errorRow(row.lineNo, row.productName ?? '', row.reason ?? '')}</div>
+                    ))}
+                    {apiError && apiError.fields.length > 0 && (
+                      <div>{[...new Set(apiError.fields.map((field) => field.message))].join('；')}</div>
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
+          )
         )}
       </Form>
     </Modal>

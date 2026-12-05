@@ -103,9 +103,7 @@ export function StocktakeDetail() {
             <Alert
               type="info"
               showIcon
-              title={
-                take.inventoryLayer === 'bucket' ? stocktakeCopy.bucketOnlyHint : stocktakeCopy.aggregateOnlyHint
-              }
+              title={take.inventoryLayer === 'bucket' ? stocktakeCopy.bucketOnlyHint : stocktakeCopy.aggregateOnlyHint}
             />
             {take.status === 'counting' && (
               <Alert
@@ -139,6 +137,7 @@ export function StocktakeDetail() {
               editable={take.status === 'counting'}
               hidden={take.visibility === 'hidden'}
               layer={take.inventoryLayer}
+              discoveries={take.discoveries.items}
             />
             <ObjectAuditTimeline kind="stocktake" id={id} />
             {take.status === 'counting' && (

@@ -115,6 +115,13 @@ test('已停用的模板商品保留在原行且阻止提交', async ({ page }) 
 
 test('五行相同商品全键盘录入并累计', async ({ page }) => {
   await page.goto('/inbound/new');
+  // P5-0：商品候选按货主过滤，未选货主时商品下拉禁用。
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: '合成货主' })
+    .first()
+    .click();
   await page.getByLabel('商品', { exact: true }).focus();
   for (let index = 0; index < 5; index++) {
     const row = page.locator('.receipt-line').nth(index);

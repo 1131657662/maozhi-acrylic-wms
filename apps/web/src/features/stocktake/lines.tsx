@@ -1,9 +1,9 @@
 import { businessCopy } from '../../business-copy';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Tag, Space } from 'antd';
+import { Button, Tag, Space, Typography } from 'antd';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
-import { tonnes, stocktakeCopy, discoveryCopy, type PublicStocktakeLine } from '@wms/contracts';
+import { tonnes, stocktakeCopy, discoveryCopy, type Discovery, type PublicStocktakeLine } from '@wms/contracts';
 import { stocktakeKeys } from './keys';
 import { StocktakeQueryState } from './query-state';
 import { ReadingDrawer } from './reading-drawer';
@@ -13,11 +13,15 @@ import { DiscoveryDelete } from './discovery-delete';
 import { isInternalProductCode } from '../../lib/product-label';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { stocktakeBucketCopy as bucketCopy, signed } from './bucket-copy';
+import { discoveryOwnerCopy } from './owner-copy';
 
 type InventoryLayer = 'aggregate' | 'bucket';
 type VisibleLine = Extract<PublicStocktakeLine, { visibility: 'visible' }>;
 
-function aggregateColumns(hidden: boolean): ProColumns<PublicStocktakeLine>[] {
+function aggregateColumns(
+  hidden: boolean,
+  owners: ReadonlyMap<string, string | null>,
+): ProColumns<PublicStocktakeLine>[] {
   return [
     {
       key: 'product',
@@ -34,6 +38,10 @@ function aggregateColumns(hidden: boolean): ProColumns<PublicStocktakeLine>[] {
             <>
               <br />
               <Tag>{discoveryCopy.label}</Tag>
+              <br />
+              <Typography.Text type="secondary">
+                {discoveryOwnerCopy.owner}：{owners.get(r.discovery.id) ?? discoveryOwnerCopy.unknown}
+              </Typography.Text>
             </>
           )}
         </span>
@@ -141,9 +149,7 @@ function bucketColumns(): ProColumns<VisibleLine>[] {
       width: 90,
       align: 'right',
       render: (_, r) => (
-        <span data-testid="stocktake-bucket-actual">
-          {r.actual ? r.actual.packages : bucketCopy.unrecorded}
-        </span>
+        <span data-testid="stocktake-bucket-actual">{r.actual ? r.actual.packages : bucketCopy.unrecorded}</span>
       ),
     },
     {
@@ -209,16 +215,20 @@ export function StocktakeLines({
   editable,
   hidden,
   layer,
+  discoveries,
 }: {
   id: string;
   editable: boolean;
   hidden: boolean;
   layer: InventoryLayer;
+  /** 盘点详情里的盘盈行（含实际货主），用于行内与抽屉只读展示。 */
+  discoveries?: Discovery[];
 }) {
   const [params, setParams] = useState({ page: '1', pageSize: '20' }),
     [editing, setEditing] = useState<PublicStocktakeLine | null>(null);
   const query = useQuery(stocktakeKeys.lines(id, params));
   const bucket = layer === 'bucket';
+  const owners = new Map((discoveries ?? []).map((item) => [item.id, item.ownerName]));
   const pagination = {
     current: Number(params.page),
     pageSize: Number(params.pageSize),
@@ -245,9 +255,7 @@ export function StocktakeLines({
               title: '操作',
               width: editable ? 100 : 88,
               fixed: 'right',
-              render: (_, r) => (
-                <LineActions editable={editable} id={id} onEdit={setEditing} line={r} />
-              ),
+              render: (_, r) => <LineActions editable={editable} id={id} onEdit={setEditing} line={r} />,
             },
           ]}
           pagination={pagination}
@@ -262,7 +270,7 @@ export function StocktakeLines({
           dataSource={query.data?.items ?? []}
           loading={query.isFetching}
           columns={[
-            ...aggregateColumns(hidden),
+            ...aggregateColumns(hidden, owners),
             {
               key: 'actions',
               title: '操作',
@@ -276,7 +284,12 @@ export function StocktakeLines({
       )}
       {editing &&
         (editing.discovery ? (
-          <DiscoveryDrawer id={id} line={editing} onClose={() => setEditing(null)} />
+          <DiscoveryDrawer
+            id={id}
+            line={editing}
+            ownerName={editing.discovery ? owners.get(editing.discovery.id) : undefined}
+            onClose={() => setEditing(null)}
+          />
         ) : editing.visibility === 'visible' && editing.bucket ? (
           <BucketReadingDrawer id={id} line={editing} onClose={() => setEditing(null)} />
         ) : (

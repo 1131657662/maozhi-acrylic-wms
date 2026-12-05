@@ -83,6 +83,11 @@ export function effectiveLine(line: OriginalLine, records: Correction[], context
         ? context.shipments.find((sh) => sh.shipmentLineId === item.shipmentLineId)
         : undefined;
       ensure(
+        !shipment || shipment.disposition === 'shipped',
+        'CORRECTION_EVIDENCE_INVALID',
+        '本趟未装行不能作为数量更正目标',
+      );
+      ensure(
         !item.shipmentLineId ||
           (shipment?.lineId === line.id &&
             shipment.productCode === line.productCode &&

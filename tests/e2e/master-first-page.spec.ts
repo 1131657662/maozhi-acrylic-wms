@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
-import { masterPage, mockProduct, searchPopup, searchOptions } from './master-search-helpers';
+import { masterPage, mockProduct, searchPopup, searchOptions, selectDemoOwner } from './master-search-helpers';
 
 test('空词首页失败只显示重试，重试成功才显示空结果', async ({ page }) => {
   let calls = 0;
@@ -10,6 +10,7 @@ test('空词首页失败只显示重试，重试成功才显示空结果', async
     else await masterPage(route, []);
   });
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   await page.getByLabel('商品', { exact: true }).click();
   const popup = searchPopup(page);
   await expect(popup).toContainText('加载失败，请重试');
@@ -28,6 +29,7 @@ test('输入关键词取消未完成首页，即使另有同类闭合选择器',
     await masterPage(route, [mockProduct(word ? 'KEYWORD' : 'FIRST')]);
   });
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   await page.getByRole('button', { name: '添加商品' }).click();
   const input = page.getByLabel('商品', { exact: true }).first();
   const first = page.waitForRequest(req => new URL(req.url()).searchParams.get('q') === '');
@@ -54,6 +56,7 @@ test('新建或编辑商品只作废商品首页，货主首页仍命中缓存',
   async function checkPages(productReads: number) {
     for (const label of ['货主', '商品']) {
       const input = page.getByLabel(label, { exact: true });
+      if (label === '商品' && (await input.isDisabled())) await selectDemoOwner(page);
       await input.click();
       await expect(searchOptions(page).first()).toBeVisible();
       await input.press('Escape');
@@ -85,6 +88,10 @@ test('新建或编辑商品只作废商品首页，货主首页仍命中缓存',
     }
     await page.goBack();
     await expect(page).toHaveURL(/\/inbound\/new$/);
+    // 选过货主后表单产生本机草稿，返回时会出现草稿恢复确认；丢弃后重新选货主。
+    const discard = page.getByRole('button', { name: /重新开始/ });
+    await discard.waitFor({ state: 'visible', timeout: 1500 }).catch(() => undefined);
+    if (await discard.isVisible().catch(() => false)) await discard.click();
     await checkPages(operation === '新建' ? 2 : 3);
   }
 });

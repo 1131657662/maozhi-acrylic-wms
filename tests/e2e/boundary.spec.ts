@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { detailSchema } from '@wms/contracts';
 import { e2eDatabase, post } from './inventory-helpers';
+import { selectDemoOwner } from './master-search-helpers';
 import { login } from '../../apps/api/src/features/auth/service';
 import { hash } from '../../apps/api/src/shared/hash';
 
@@ -164,6 +165,7 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
       await expect(panel.getByText(rowText(605), { exact: true })).toBeVisible();
     }
     await page.goto('/inbound/new');
+    await selectDemoOwner(page);
     const product = page.getByLabel('商品', { exact: true });
     await product.fill(prefix);
     await expect(page.locator('.ant-select-item-option').filter({ hasText: first })).toBeVisible();

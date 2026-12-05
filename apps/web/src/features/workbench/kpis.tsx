@@ -71,7 +71,7 @@ export function Kpis({ data }: { data: Workbench }) {
       <Movement kind="outbound" data={data} />
       <Kpi
         kind="pending"
-        href={paths.pending}
+        href={paths.todos}
         help={[text.openPending, data.pending.reason].filter(Boolean).join(' ')}
         value={count(pendingValue)}
         unit={pendingValue == null ? undefined : text.documents}
@@ -80,7 +80,7 @@ export function Kpis({ data }: { data: Workbench }) {
           {text.inboundLine} {count(pending?.inbound.count.value)}
         </Link>{' '}
         ·{' '}
-        <Link to={paths.planning}>
+        <Link to={paths.pendingOutbound}>
           {text.outboundLine} {count(pending?.outbound.count.value)}
         </Link>
       </Kpi>

@@ -9,6 +9,12 @@
 
 **边界**：作业清单不确认、不扣库存，不写 `stock`/`stock_journal`/`outbound_shipments`，不改 `outbound_orders.revision`；库存只由 Web 人工实发确认（P4-4）改变。发货后（非 `open`、历史来源或已有发货记录）清单只读。
 
+### 1.1 P5-0 归行（2026-12-05）
+
+- 扫码记录/批量 API 增加可选 `lineId`，按原出库明细行绑定；`productCode` 不在本单计划 → 422 `LINE_NOT_IN_PLAN`，行商品不一致 → `LINE_PRODUCT_MISMATCH`，跨货主 → `OWNER_MISMATCH`。
+- 作业项 `scanFactId` 分支按 fact 的目录版本映射校验商品/货主；活动条码跨行/跨作业次统一 422 `PACKAGE_ALREADY_COUNTED`（同 `clientKey`/`scanFactId` 重放仍幂等），不再静默改行。
+- 清单行契约补 `contractNo/memo` 供同品多行区分；清单仍不写库存/流水。
+
 ## 2. 入口
 
 | 类型 | 位置 | 说明 |

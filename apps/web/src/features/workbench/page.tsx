@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
+import { useLocation } from '@umijs/max';
 import { Alert, Button, Card, Skeleton, Typography } from 'antd';
 import { AppstoreOutlined, ReloadOutlined } from '@ant-design/icons';
 import { workbenchCopy as copy, type Workbench } from '@wms/contracts';
@@ -34,6 +35,11 @@ function Content({ data }: { data: Workbench }) {
 }
 export function WorkbenchView() {
   const query = useWorkbench();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== '#workbench-todos') return;
+    document.getElementById('workbench-todos')?.scrollIntoView({ block: 'start' });
+  }, [hash, query.data]);
   return (
     <div className="wb-page" style={{ backgroundColor: workbenchBackground }}>
       <div className="wb-frame">

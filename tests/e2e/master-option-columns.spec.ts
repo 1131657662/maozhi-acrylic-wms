@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test } from './list-test';
-import { masterPage, mockProduct, searchOptions, searchPopup } from './master-search-helpers';
+import { masterPage, mockProduct, searchOptions, searchPopup, selectDemoOwner } from './master-search-helpers';
 
 const longName = '腈纶短纤维原色高收缩试纺批次'.repeat(6);
 const longModel = '细旦抗起球规格 3.33dtex × 64mm '.repeat(5);
@@ -33,6 +33,7 @@ async function openSample(page: Page, [catalog, label, name, url]: Sample) {
     ]));
   }
   await page.goto(url);
+  if (catalog === 'products' || catalog === 'categories') await selectDemoOwner(page);
   if (catalog === 'categories') {
     await page.getByLabel('商品', { exact: true }).click();
     await searchPopup(page).getByRole('button', { name: '新建商品档案' }).click();

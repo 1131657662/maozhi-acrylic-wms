@@ -85,6 +85,13 @@ for (const width of [1440, 1366, 1280, 2560]) {
 
 test('明细键盘增行、删除首行及重置均保留正确的确认边界', async ({ page }) => {
   await page.goto('/inbound/new');
+  // P5-0：商品下拉必须先选货主才可用。
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: '合成货主' })
+    .first()
+    .click();
   const field = (label: string) => page.getByLabel(label, {exact: true});
   await field('包数').fill('3');
   await field('行备注').press('Enter');

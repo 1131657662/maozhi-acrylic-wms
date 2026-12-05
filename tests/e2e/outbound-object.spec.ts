@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { listTime } from '@wms/contracts';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
-import { shipmentOrder, inputShipment, sendShipment, shipmentRecords } from './shipment-ui-helpers';
+import { shipmentOrder, inputShipment, markNotShipped, sendShipment, shipmentRecords } from './shipment-ui-helpers';
 
 test('三行部分发货对象页双宽、批次证据和吸底导航零写入', async ({ page }) => {
   const source = await shipmentOrder(page),
@@ -17,6 +17,8 @@ test('三行部分发货对象页双宽、批次证据和吸底导航零写入',
   const id = (await created.json()).data.id;
   await page.goto('/outbound/' + id);
   await inputShipment(page, 2, '0.6000');
+  await markNotShipped(page, 2, '本趟未装');
+  await markNotShipped(page, 3, '本趟未装');
   await sendShipment(page);
   const expected = (await shipmentRecords(page, id)).items[0]!;
   const writes: string[] = [];

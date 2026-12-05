@@ -235,5 +235,11 @@ export async function correctionLines(
         delta: { packages: after.packages - before.packages, weightGrams: after.weightGrams - before.weightGrams },
       };
     })
-    .filter((line) => line.delta.packages !== 0 || line.delta.weightGrams !== 0);
+    // P5-0 A6：行合计相同但逐桶件数变化也是有效更正，不得因 包/吨 合计相同跳过。
+    .filter(
+      (line) =>
+        line.delta.packages !== 0 ||
+        line.delta.weightGrams !== 0 ||
+        (line.buckets?.some((bucket) => bucket.delta.packages !== 0 || bucket.delta.weightGrams !== 0) ?? false),
+    );
 }

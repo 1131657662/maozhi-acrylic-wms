@@ -26,6 +26,7 @@ export const planEditorCopy = {
   createCustomer: '新建客户档案',
   createWarehouse: '新建仓库档案',
   createProduct: '新建商品档案',
+  chooseOwnerFirst: '请先选择货主，商品候选只显示当前货主的商品',
   missing: '未记录',
   detail: '计划明细',
   sequence: '序号',

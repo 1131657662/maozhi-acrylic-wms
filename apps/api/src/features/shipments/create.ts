@@ -6,12 +6,17 @@ import { lockPlan, checkRevision } from '../../shared/command.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
 import { postInventory } from '../inventory/posting.ts';
-import { createShipment, shipmentStockChanges, validateActuals } from '../outbound/shipments.ts';
+import {
+  createShipment,
+  ensureShipmentDispositionSupported,
+  shipmentStockChanges,
+} from '../outbound/shipments.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
 import { bucketChangesFor, outboundBucketLineMeta, validateBucketActuals } from '../outbound/bucket-actuals.ts';
 import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
 import { assertShipmentOrder, validateOverages, remainingTotal } from './policy.ts';
+import { resolveActualLines, type ResolvedActualLine } from '../outbound/actuals.ts';
 
 export interface ShipmentCommand {
   id: string;
@@ -38,11 +43,12 @@ export async function confirmShipment(db: Database, command: ShipmentCommand) {
     const before = await getOrder(tx, command.id);
     checkRevision(before, input);
     await assertShipmentOrder(tx, before);
-    validateActuals(before, input.lines);
-    validateOverages(before, input.lines);
+    const lines = resolveActualLines(before, input.lines);
+    await ensureShipmentDispositionSupported(tx, lines);
+    validateOverages(before, lines);
     const bucketMeta = await outboundBucketLineMeta(tx, before.id);
-    validateBucketActuals(before, input.lines, bucketMeta);
-    const after = await postShipment(tx, { before, input, actor: command.actor, bucketMeta });
+    validateBucketActuals(before, lines, bucketMeta);
+    const after = await postShipment(tx, { before, input, lines, actor: command.actor, bucketMeta });
     await saveCommand(tx, 'confirm', command.key, payload, command.actor, after);
     return after;
   });
@@ -52,27 +58,28 @@ async function postShipment(
   context: {
     before: Detail;
     input: ShipmentInput;
+    lines: ResolvedActualLine[];
     actor: Actor;
     bucketMeta: Awaited<ReturnType<typeof outboundBucketLineMeta>>;
   },
 ) {
-  const { before, input, actor, bucketMeta } = context;
+  const { before, input, lines, actor, bucketMeta } = context;
   const date = validateBusinessDate(input);
   const operation = await createOperation(tx, 'outbound.confirm', before.id, '确认本次发货', actor);
   const shipmentId = await createShipment(
     tx,
     { ...before, vehicleNo: input.vehicleNo ?? before.vehicleNo, businessDate: date.businessDate },
-    input.lines,
+    lines,
     operation.id,
     actor,
   );
-  const aggregateChanges = shipmentStockChanges(before, input.lines);
+  const aggregateChanges = shipmentStockChanges(before, lines);
   if (aggregateChanges.length) await postInventory(tx, operation, before.warehouseCode, aggregateChanges);
   await postOutboundBuckets(tx, {
     operation,
     warehouse: before.warehouseCode,
     orderId: before.id,
-    changes: bucketChangesFor(before, input.lines, bucketMeta),
+    changes: bucketChangesFor(before, lines, bucketMeta),
   });
   await settleStatus(tx, before.id);
   const after = await getOrder(tx, before.id);
@@ -80,7 +87,20 @@ async function postShipment(
     action: 'outbound.confirm',
     targetId: before.id,
     before,
-    after: { ...after, shipmentId, operationId: operation.id, businessDateConfirmation: date },
+    after: {
+      ...after,
+      shipmentId,
+      operationId: operation.id,
+      businessDateConfirmation: date,
+      lineDispositions: lines.map((line) => ({
+        lineId: line.lineId,
+        lineNo: line.lineNo,
+        disposition: line.disposition,
+        packages: line.actualPackages,
+        weightGrams: line.actualWeightGrams,
+        notShippedReason: line.notShippedReason,
+      })),
+    },
   });
   return after;
 }

@@ -1,9 +1,16 @@
 import { discoverySchema, discoveryMetadataSchema, type StocktakeQuery } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
+import { discoveryOwnerReady } from '../../db/schema-support.ts';
 
-export const discoverySelect = `SELECT d.*,p.name AS product_name FROM stocktake_discovery_lines d
- JOIN master_products p ON p.code=d.product_code`;
+export async function discoverySelect(db: Database): Promise<string> {
+  const ready = await discoveryOwnerReady(db);
+  const owner = ready ? 'd.owner_code' : 'p.owner_code';
+  return `SELECT d.*,p.name AS product_name${ready ? '' : `,${owner} AS owner_code`},
+    COALESCE(o.name,${owner}) AS owner_name
+    FROM stocktake_discovery_lines d JOIN master_products p ON p.code=d.product_code
+    LEFT JOIN master_owners o ON o.code=${owner}`;
+}
 export function discovery(row: Row) {
   return discoverySchema.parse({
     id: row.id,
@@ -11,6 +18,8 @@ export function discovery(row: Row) {
     warehouseCode: row.warehouse_code,
     productCode: row.product_code,
     productName: row.product_name,
+    ownerCode: row.owner_code,
+    ownerName: row.owner_name == null ? null : String(row.owner_name),
     packages: Number(row.packages),
     weightGrams: Number(row.weight_grams),
     reason: row.reason,
@@ -32,11 +41,12 @@ export function discoveryMetadata(row: Row) {
   });
 }
 export async function discoveryPage(db: Database, id: string, query: StocktakeQuery) {
+  const select = await discoverySelect(db);
   const filter = 'd.stocktake_id=? AND (d.product_code LIKE ? OR p.name LIKE ?)';
   const values = [id, `%${query.keyword}%`, `%${query.keyword}%`];
   const from = 'FROM stocktake_discovery_lines d JOIN master_products p ON p.code=d.product_code';
   const count = await db.get(`SELECT COUNT(*) AS n ${from} WHERE ${filter}`, values);
-  const rows = await db.all(`${discoverySelect} WHERE ${filter} ORDER BY d.product_code LIMIT ? OFFSET ?`, [
+  const rows = await db.all(`${select} WHERE ${filter} ORDER BY d.product_code LIMIT ? OFFSET ?`, [
     ...values,
     query.pageSize,
     (query.page - 1) * query.pageSize,

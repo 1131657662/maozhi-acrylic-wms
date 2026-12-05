@@ -98,9 +98,15 @@ test('041 两个管理员并发互相降级时只有一个成功，至少保留�
       c.web.patch('/api/v1/accounts/admin2').set('Origin', origin).send({ role: 'operator' }),
       admin2.patch('/api/v1/accounts/owner').set('Origin', origin).send({ role: 'operator' }),
     ]);
-    assert.deepEqual([demoteAdmin2.status, demoteOwner.status].sort((left, right) => left - right), [200, 409]);
-    const failed = demoteAdmin2.status === 409 ? demoteAdmin2 : demoteOwner;
-    assert.equal(failed.body.code, 'ACCOUNT_LAST_ADMIN');
+    // 并发互降：先提交的一方成功；另一方可能命中最后管理员守卫（409），
+    // 也可能因第一方已把其降为 operator、本次请求的实时角色检查先返回 403。
+    // 两种拒绝都满足“只成功一个且至少保留一个启用管理员”，不把调度顺序当成业务断言。
+    const statuses = [demoteAdmin2.status, demoteOwner.status].sort((left, right) => left - right);
+    assert.equal(statuses[0], 200);
+    assert.ok([403, 409].includes(statuses[1]!));
+    const failed = demoteAdmin2.status === 200 ? demoteOwner : demoteAdmin2;
+    assert.ok([403, 409].includes(failed.status));
+    assert.ok(['ROLE_NOT_ALLOWED', 'ACCOUNT_LAST_ADMIN'].includes(String(failed.body.code)));
     const active = await c.db.get("SELECT COUNT(*) AS n FROM owner WHERE role='admin' AND disabled_at IS NULL");
     assert.equal(Number(active?.n), 1);
   } finally {

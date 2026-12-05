@@ -58,7 +58,7 @@ test('P3-2 051 up：删除 stock 兼容视图，aggregate/legacy 数据不变', 
     const before = await fingerprint(c.db);
     const viewBefore = await viewFingerprint(c.db);
 
-    await migrateUp(c.db);
+    await migrateUp(c.db, '051_stock_view_drop');
 
     assert.equal(
       (await c.db.get("SELECT state FROM schema_migrations WHERE id='051_stock_view_drop'"))?.state,
@@ -81,7 +81,7 @@ test('P3-2 051 down：精确重建 050 视图；050 down 继续还原', async ()
   try {
     await seed050(c.db);
     const viewColumns = await columns(c.db, 'stock');
-    await migrateUp(c.db);
+    await migrateUp(c.db, '051_stock_view_drop');
     assert.equal(await tableType(c.db, 'stock'), undefined);
 
     await migrateDown(c.db);
@@ -103,7 +103,7 @@ test('P3-2 051 down：精确重建 050 视图；050 down 继续还原', async ()
     assert.equal(await tableType(c.db, 'stock_aggregate'), undefined);
     assert.equal(await tableType(c.db, 'stock_legacy'), undefined);
 
-    await migrateUp(c.db);
+    await migrateUp(c.db, '051_stock_view_drop');
     assert.equal(await tableType(c.db, 'stock'), undefined);
     assert.equal(await tableType(c.db, 'stock_aggregate'), 'BASE TABLE');
   } finally {
@@ -151,7 +151,7 @@ test('P3-2 051 前置拒绝：视图缺失/被改写、legacy 非归档行、dow
   const down = await createTestDatabase('049_p3_0e_exception_cycle_count');
   try {
     await seed050(down.db);
-    await migrateUp(down.db);
+    await migrateUp(down.db, '051_stock_view_drop');
     await down.db.run('CREATE TABLE stock(id INT PRIMARY KEY)');
     await assert.rejects(migrateDown(down.db), /stock 名称已存在/);
     assert.equal(await tableType(down.db, 'stock'), 'BASE TABLE');
@@ -167,7 +167,7 @@ test('P3-2 051 后 aggregate 逐行指纹与 050 前一致', async () => {
     const before = await c.db.all(
       `SELECT ${STOCK_COLUMNS} FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code,source_del_flag`,
     );
-    await migrateUp(c.db);
+    await migrateUp(c.db, '051_stock_view_drop');
     const after = await c.db.all(
       `SELECT ${STOCK_COLUMNS} FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code,source_del_flag`,
     );

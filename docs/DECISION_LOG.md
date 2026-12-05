@@ -1,5 +1,64 @@
 # 决策台账（DECISION_LOG）
 
+## 入库/出库页面 v3（P8，登记，2026-12-05）
+
+`/inbound`、`/outbound` 及列表内表格/筛选/批量/预览、入库详情、出库详情、新建入库、新建/编辑出库、表单下拉/创建抽屉/确认弹窗，登记为 **P8**。因范围大、互相遮挡，拆 4 步，一卡一验收：
+
+| # | 批次 | 范围 |
+|---|---|---|
+| P8-1 | 列表与预览 | 细列/左右冻结/列设置/序号/完整日期/快捷筛选/状态 tab 计数/批量栏/双击与 Enter/Space 预览；API `summary`/`statusCounts`/`batch-preview` |
+| P8-2 | 表单与基础资料 | 三列/两列、吸底合计+唯一主操作、下拉 owner 过滤、批次新建、计量切换、件重弹窗、草稿/未保存/删除/复制/50 行、640px 新建抽屉 |
+| P8-3 | 入库详情与确认 | 摘要+明细+右栏事实/审计、唯一吸底“核对并确认入库”、去空卡/重复确认 |
+| P8-4 | 出库详情与发货 | 计划/已发/待发+本次发货、唯一吸底“开始本次发货”、840px 逐行确认、短关/更正/撤销进更多、完成发货仅待发=0 |
+
+规则：顺序 P8-1 → P8-2 → P8-3 → P8-4；列表/预览不确认、不发货；确认入账/发货仍是唯一库存写入点；不新增表/迁移/路由/UI 库；不改库存写链/确认口径/权限；不做批量确认。开工前登记 `PAGE_REDESIGN_SPEC`/`WEB_UX_SPEC`/台账。
+
+P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md`、`INBOUND_OUTBOUND_LIST_REDESIGN.md`、`INBOUND_OUTBOUND_TEAM_ALIGNMENT.md`。
+
+## 总览两页 OVERVIEW v3（P7，登记，2026-12-05）
+
+工作台 `/` 与数据看板 `/dashboard` 的最终态已确认，登记为 **P7**，排在 **P6 库存组页面之后、Web 全页面验收之前**：
+
+| # | 批次 | 页面 | 内容 |
+|---|---|---|---|
+| P7-1 | 工作台 | `/` | 4 KPI（仅今日收发 14 天迷你线）、今天先处理、2×2 待办 3 条 + 查看全部、14 天双线、最近 5/车号 6、专用空态；不新增写操作 |
+| P7-2 | 数据看板 | `/dashboard` | 期间/日期/货主/统计方式、本期 4 KPI + 结论、叙事分区、一行元数据、Top 前 5、库龄/周转紧凑、每周负载 + 折叠热力、单据时效；1440 约 2,200px |
+
+规则：一页一页做（工作台 → 看板），每页独立 1440/1280 截图与验收；不新增路由/权限点/业务对象/写操作；不引入新 UI 库/字体；工作台不改库存/单据/审计写链，看板只读、不改统计口径、不新增接口。
+
+同时修：`WORKBENCH_SPEC` 的“供应商 Top”改“货主 Top”；KPI 迷你线只给今日收发；最近操作 5、常规待办 3 写回规格；看板“报表口径/视图”改“统计方式/按入账日期/按重述后”；待办组标题各带筛选、去掉整卡“查看出库”；车号/最近操作/快捷入口专用空态。设计/图片 manifest 见 `OVERVIEW_UI_OPTIMIZATION_PLAN.md`、`OVERVIEW_PAGES_TEAM_ALIGNMENT.md`、`OVERVIEW_PAGES_REDESIGN.md`。
+
+## 库存组页面优化清单（P6，登记，2026-12-05）
+
+P5-0…P5-3 完成并合并后**立即开始**库存组页面收口，不插其他功能批。顺序：
+
+| # | 批次 | 页面 | 范围 |
+|---|---|---|---|
+| P6-1 | 库存三页 | `/stock`、`/stock/query`、`/stock/as-of` | 概览/查询/截止库存；旧 `/stock?...` 重定向查询；详情页后置、流水页不动 |
+| P6-2 | 异常包台账 | `/exceptions` | 台账结构、7 列、关键词筛选、快照/审计、作废进“更多” |
+| P6-3 | 循环盘点列表/日程 | `/cycle-counts` | 全仓日程（已到期/未到期/未安排）、8 列、状态 tabs、作废进“更多” |
+| P6-4 | 循环盘点详情 | `/cycle-counts/:id` | 4 KPI、状态语义、零账面无差异修正、唯一主操作 |
+
+规则：每页独立施工/验收，不三页一起赶；只改页面与必要一致性，不新增路由（库存三页的 `/stock/query`、`/stock/as-of` 除外）、权限点、业务对象；异常包零库存副作用、循环盘点只锁抽中格/两层分开/只写差异行不变。P6 完成后才做 Web 全页面串联验收。设计与施工卡见 `STOCK_GROUP_UI_OPTIMIZATION_PLAN.md`、`CYCLE_COUNT_EXCEPTION_REDESIGN.md`、`CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md`。
+
+## 库存模块三页定稿（生效，2026-12-05）
+
+老 `/stock` 一个页面里的三件事拆成三个独立路由、三个侧栏入口，不是 Tab、不是抽屉：
+
+| # | 路由 | 页面 | 做什么 | 不做什么 |
+|---|---|---|---|---|
+| STK3-1 | `/stock` | 库存概览 | 4 个 KPI + 每仓一张卡片 + 最近 6 条变动 + 库存提示，回答“总共多少、每仓多少、主要是什么、哪里异常” | 不放完整明细表、不放 20 条流水、不放截止抽屉 |
+| STK3-2 | `/stock/query` | 库存查询 | 老 `/stock` 的列表/筛选/导出/调整迁入；三快捷条件 + 仓库切换条 + 仓库×商品明细表 | 不做按商品/仓库分组表，不做截止 Tab |
+| STK3-3 | `/stock/as-of` | 截止库存 | 老“截止日查询”抽屉独立成页；截止日/快捷日期 + KPI + 仓库汇总 + 库存结果/待确认入库/待确认出库 Tabs + 分页/导出；条件写 URL | 不写库存、不改当前库存/报表口径、不做关账 |
+
+规则：
+
+- 侧栏顺序：**库存概览 → 库存查询 → 截止库存 → 库存盘点 → 循环盘点 → 异常包台账**。
+- 旧 `/stock?...` 带条件链接自动跳到 `/stock/query?...`；`/stock` 不再出现截止库存抽屉。
+- 仓库库存、商品库存详情页**后置**，不混入三页；库存流水页保持只读，不改结构。
+- 三页分别建施工卡、按顺序做，不三页一起开工；每页按 `STOCK_MODULE_TEAM_ALIGNMENT.md` 的“首屏必须有/必须做到/不要做/做到什么算完”验收。
+- 本条只登记路由与范围，不改代码；实现前另批。
+
 ## 现场装车明细由 Web 采用并确认本次发货（生效，2026-12-04）
 
 用户希望预计包数与实装包数同时可见。原单按吨下达时，页面可同时展示按吨的发货进度与相对预计包数的装车差额。例见[出库事实 §5](OUTBOUND_FACT_SPEC.md)。此项为显示需求，待实现。
@@ -1705,3 +1764,26 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 | P32-15 | **合并与合并后收尾（2026-12-05）**：按用户批准以 `--no-ff` 合并 master **`1704078a`**（parents `037a3ddd` + `ce1460c1`；origin/master 同步）；代码/L3 仍 `32bc152a`，L3 数字（936/436+20）不变。**051 已应用预览** `maozhi_preview_ee33f6c8441a55c0`：`stock` 视图删除；`stock_aggregate` 126 行/4637 包/1393.1562 吨、`stock_legacy` 1 行 P001、`stock_journal` 846、`stock_buckets` 0。合并后收尾分支 `codex/p3-2-closeout` 仅 docs/.dsh，不改产品代码、不再合并；**P3 阶段完成，下一批 P5-0**。合并 ≠ 生产验收；FL-11 仍 OPEN（L3 绿不关闭既有 FL）。 | `P3_2_ACCEPTANCE.md` §1/§6；`IMPLEMENTATION_PLAN` P3-2；`PRODUCT_MASTER` |
 
 规则：①本条只登记 P3-2 规格与 051 设计，业务口径以 `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8 与 `P3_3B_SPEC` §4 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效；③视图是过渡读兼容层，P3-2 必须删除并登记；④写服务仍留各写入模块，不得把「只读 StockBalance」写成「写服务已统一」；⑤不改 044–049/`stock_journal`/桶层语义，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t2/t5 只增不删地补验证数字与合并信息。
+
+## P5-0 实账一致性：四态实发、归行与服务端拒绝（生效，2026-12-05；**052 归本批**）
+
+2026-12-05 P5-0 开工（分支 `codex/p5-0-ledger-consistency`，起点 `master@23b9b61a`）。t1 交付 [P5_0_SPEC.md](P5_0_SPEC.md) 的定稿补充与 [P5_0_DESIGN.md](P5_0_DESIGN.md)；t2 实现 052 与确认链路四态。以下只登记已确认口径，实现细节以 `P5_0_DESIGN.md` 为准。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P50-1 | **四态实发**：`shipped/not_shipped/weight_pending/unrecorded`；空白保持 null、服务端不补 0；只有 shipped 写库存/流水/发货数量，not_shipped 保留本趟 0/0 与原因，weight_pending/unrecorded 整车确认 422 零写入。 | `P5_0_SPEC` §2/§3；`packages/contracts/src/outbound-actual.ts` |
+| P50-2 | **旧请求兼容**：省略 `lineDisposition` 时，两个显式数字（含 0）=shipped；任一空白/缺行=unrecorded；新 UI 必须显式传状态。 | `P5_0_SPEC` §3.1 定稿补充；`resolveActualLines` |
+| P50-3 | **052 发货行状态**：`outbound_shipment_lines` 增 `line_disposition('shipped'|'not_shipped')`、`not_shipped_reason` 与三条 CHECK；历史行默认 shipped；down 有未装证据拒绝。 | `052_p50_ledger_disposition.{up,down}.sql` |
+| P50-4 | **052 盘盈货主**：`stocktake_discovery_lines` 增 `owner_code`（商品货主回填、NOT NULL、FK），update 触发器把 owner 列为不可改写；盘盈创建落实际货主，过账不再回退默认货主（读/过账完整切换由 t3 完成）。 | `052_*.sql`、`db/p50-migration.ts` |
+| P50-5 | **确认写路径**：跳过 not_shipped 与 0 变化，不写零流水、不建零库存行；循环盘点 cell 暂停只看 shipped 行，B 行未装不挡 A 行。 | `features/outbound/{actuals,shipments,bucket-actuals}.ts`、`features/shipments/create.ts` |
+| P50-6 | **错误码**：`ACTUAL_QUANTITY_INCOMPLETE`（单边空白）、`ACTUAL_QUANTITY_INVALID`（未装带正值/原因/桶）、`TRIP_NOT_READY`（待补/未录/缺行）、`LINE_NOT_IN_PLAN`（未进计划）；保留 `ACTUAL_LINES_INVALID/ACTUAL_EMPTY/OVERAGE_REASON_REQUIRED`。 | `features/outbound/actuals.ts`、`P5_0_SPEC` §3 |
+| P50-7 | **证据兼容**：发货证据与更正忽略零变化流水/零 0 行；`not_shipped` 不可作为更正目标；发货读模型返回 `lineDisposition/notShippedReason`。 | `features/corrections/{shipment-basis,effective,shipment-evidence}.ts`、`features/shipments/read.ts` |
+| P50-8 | **旧库回退**：未应用 052 时 shipped 照旧、not_shipped 409 `SCHEMA_NOT_MIGRATED`；盘盈读写回退商品货主；不要求旧库先迁移才能日常发货。 | `db/schema-support.ts`、`features/stocktake/discovery-command.ts` |
+| P50-9 | **保留到 P5-1**：006 持久化「待对应计划行」、正式计划加行、归行后确认；服务端跨会话「整趟待补重量」草稿；趟次/行余量/取消行。P5-0 只拒绝、`LINE_NOT_IN_PLAN`、零写入，A5.5/A5.7 不计 P5-0 通过。 | `P5_0_SPEC` §5 定稿补充；`P5_0_DESIGN` §7/§9 |
+| P50-10 | **保留边界**：P5-0 不改库存键/桶键/`stock_journal`/报表与 `StockBalance` 口径；PDA/小程序页面冻结；P5-0-D1 单列 OPEN；仓储/生产库不写、不合并 master（需用户明确批准）。 | `P5_0_DESIGN` §7；`AGENTS.md` 红线 |
+
+规则：①本批不迁移历史单据、不承接未完成单据；②扫码/作业清单仍只形成作业结果，Web 确认是唯一扣减点；③not_shipped 不是 0 发货，已确认后不能改回；④052 的 down 有业务证据就必须拒绝，不得以清 NULL 掩盖；⑤t2 只登记实现口径，t3 的归行/盘盈读模型与 t4 Web、t5 评审、t6 L3 另记；⑥合并/推送需用户明确批准。
+
+2026-12-05 t3 实现补充（生效，2026-12-05）：①扫码记录/批量可带 `lineId`，服务端按原计划行校验商品与货主；错商品/错行 `LINE_PRODUCT_MISMATCH`、未进计划 `LINE_NOT_IN_PLAN`、跨货主 `OWNER_MISMATCH`、同包跨行/跨作业次 `PACKAGE_ALREADY_COUNTED`（替换作业清单原 `DUPLICATE_BARCODE` 跨行场景），同 `clientKey`/`scanFactId` 重放仍幂等；②盘盈发现行读模型返回实际货主，过账按 `owner_code` 写库存行，不回退默认货主；③工作台“待发货”=`quickStatus=pending`（open/partially/frozen 且非历史来源）、入库待确认链接带 `history=live`、超时组 `stale=true`，列表 total 与工作台分项计数同口径；④P50-A6 行包/吨合计不变、仅逐桶分布变化的更正不再判 `CORRECTION_NO_CHANGE`：不写零差额 `document_correction_lines`（DB `correction_line_nonzero`），只写 046 桶证据并由读模型合成只读明细；⑤P50-A5.5/A5.7 仍归 P5-1，P5-0 不持久化 006 待归行。见 `P5_0_DESIGN.md` §6/§7、`P5_0_SPEC.md` §3/§5。
+
+2026-12-05 t6 收口（P5-0，未合并 master）：最终代码 `8e5903c5`（t7 R1/R2/R4），L3 在测试修复 SHA `72dd0233` 一次常规运行：完整单测 **950/950 pass**；完整 E2E **主 441 passed + 1 failed（FL-13 既有 OPEN，日期面板点击时序）**、**目录 20/20**，主/目录分别记录，总 exit 1。按 L3 纪律**未宣称 L3 通过、未重跑同 SHA 全量、未用 retries 刷绿**；FL-13 隔离 repeat5 4/5 复现 1 次，保持 OPEN；未新增 FL。L0 `check:preflight`/`build` exit 0。A5.5/A5.7 归 P5-1，PDA/小程序冻结，P5-0-D1 OPEN；表头计划/已发/待补列 100px 下裁约 7px 记 P5-0 低风险并转 P8-1。**052 未应用预览/样本库，未合并 master；合并需用户明确批准**。验收见 `docs/P5_0_ACCEPTANCE.md`。

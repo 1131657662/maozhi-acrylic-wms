@@ -35,6 +35,8 @@ export const filterText = {
     productMode: '匹配方式',
     status: '状态',
     statusMissing: '状态',
+    stale: '扫码超时',
+    history: '来源范围',
     postingState: '入账状态',
     billType: documentExtraCopy.billType,
     product: '商品',
@@ -49,6 +51,12 @@ export function filterValue(key: string, value: string, kind: 'inbound' | 'outbo
   if (key === 'postingState') return postingText[value as keyof typeof postingText] ?? '待识别';
   if (key === 'billType') return billTypeText(kind, value);
   if (key === 'statusMissing') return '未记录';
+  if (key === 'stale') return value === 'true' ? '仅看已扫码超时' : '待识别';
+  if (key === 'history') return value === 'live' ? '不含历史来源' : value === 'all' ? '含历史来源' : '待识别';
+  if (key === 'quickStatus') {
+    if (value === 'pending') return kind === 'outbound' ? '待发货' : statusText(value, kind);
+    return knownStatus(value, kind) ? statusText(value, kind) : '待识别';
+  }
   if (key === 'status') return knownStatus(value, kind) ? statusText(value, kind) : '待识别';
   if (key === 'from' || key === 'to') return value.slice(0, 10);
   return value;

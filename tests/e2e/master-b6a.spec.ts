@@ -38,6 +38,8 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   expect(receipt.code).toBe('OK');
   await expect(page.getByText('冻结型号甲', { exact: true })).toBeVisible();
   await page.goto('/outbound/new');
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
   await page.getByLabel('商品', { exact: true }).fill(name);
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).first().click();
   await expect(

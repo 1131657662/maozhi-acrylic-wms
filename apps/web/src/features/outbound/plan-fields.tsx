@@ -9,6 +9,7 @@ import {
   type ShipmentQuantity,
 } from '@wms/contracts';
 import { Button, Form, Popconfirm, Tooltip } from 'antd';
+import { useEffect, useRef } from 'react';
 import { MasterSelect } from '../master-data/select';
 import { productLabel } from '../../lib/product-label';
 import { CustomFieldLineFields } from '../custom-fields/fields';
@@ -82,12 +83,7 @@ function NewPlanMeasure({ index, ownerCode }: { index: number; ownerCode?: strin
   const form = Form.useFormInstance();
   const productCode = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
   return (
-    <LineMeasureFields
-      namePrefix={[]}
-      watchPrefix={['lines', index]}
-      ownerCode={ownerCode}
-      productCode={productCode}
-    />
+    <LineMeasureFields namePrefix={[]} watchPrefix={['lines', index]} ownerCode={ownerCode} productCode={productCode} />
   );
 }
 function NewPlanLines({ ownerCode }: { ownerCode?: string | undefined }) {
@@ -107,8 +103,18 @@ function NewPlanLines({ ownerCode }: { ownerCode?: string | undefined }) {
           <div role="row" className="receipt-columns receipt-line">
             <span role="rowheader">{index + 1}</span>
             <div role="cell">
-              <ProForm.Item name="productCode" label={text.product} rules={[{ required: true }]}>
-                <MasterSelect catalog="products" dropdownCreateLabel={text.createProduct} />
+              <ProForm.Item
+                name="productCode"
+                label={text.product}
+                rules={[{ required: true }]}
+              >
+                <MasterSelect
+                  catalog="products"
+                  owner={ownerCode ? [ownerCode] : undefined}
+                  disabled={!ownerCode}
+                  placeholder={ownerCode ? undefined : text.chooseOwnerFirst}
+                  dropdownCreateLabel={text.createProduct}
+                />
               </ProForm.Item>
             </div>
             <PlanAmounts index={index} editing={false} />
@@ -153,6 +159,25 @@ export function PlanLines({
   const form = Form.useFormInstance();
   const watchedOwner = Form.useWatch<string | undefined>('ownerCode', form);
   const owner = ownerCode ?? watchedOwner;
+  const previousOwner = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (order) return;
+    const previous = previousOwner.current;
+    previousOwner.current = owner;
+    // 新单切换货主：已选商品/批次/等级一定不再属于新货主，清空后让用户重选。
+    if (!previous || previous === owner) return;
+    const rows = (form.getFieldValue('lines') as Record<string, unknown>[] | undefined) ?? [];
+    form.setFieldsValue({
+      lines: rows.map((row) => ({
+        ...row,
+        productCode: undefined,
+        batchId: null,
+        grade: null,
+        measureMode: 'package_tonne',
+        pieceWeightsGrams: undefined,
+      })),
+    });
+  }, [form, order, owner]);
   const headings: string[] = [
     text.sequence,
     text.product,
@@ -179,9 +204,7 @@ export function PlanLines({
               <div key={line.id} className="receipt-line-group">
                 <div role="row" className="receipt-columns receipt-line">
                   <span role="rowheader">{index + 1}</span>
-                  <span role="cell">
-                    {productLabel(line.productName, line.productCode)}
-                  </span>
+                  <span role="cell">{productLabel(line.productName, line.productCode)}</span>
                   {order.status === 'partially_shipped' ? (
                     <PlanAmounts index={index} editing balance={balances?.find((b) => b.lineId === line.id)} />
                   ) : (
@@ -191,7 +214,10 @@ export function PlanLines({
                     </>
                   )}
                   <Extras index={index} />
-                  <CustomFieldLineFields objectType="outbound_line" namePrefix={['lineExtras', index, 'customFields']} />
+                  <CustomFieldLineFields
+                    objectType="outbound_line"
+                    namePrefix={['lineExtras', index, 'customFields']}
+                  />
                 </div>
                 <LineMeasureFields
                   namePrefix={['lineExtras', index]}

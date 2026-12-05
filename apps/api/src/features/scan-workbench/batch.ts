@@ -24,6 +24,7 @@ export async function addScanBatch(db: Database, id: string, input: ScanBatchInp
         ...item,
         ok: false,
         reason: error instanceof AppError ? error.message : '处理结果待核实，请刷新记录后重试',
+        ...(error instanceof AppError ? { errorCode: error.code } : {}),
       });
     }
   }

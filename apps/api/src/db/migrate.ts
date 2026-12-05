@@ -17,6 +17,7 @@ import { guardMasterImportDown } from './master-import-migration.ts';
 import { guardP3_0EDown } from './p3-0e-migration.ts';
 import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-migration.ts';
 import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
+import { guardP5_0Down, preflightP5_0Up } from './p50-migration.ts';
 import {
   guardBucketLayerDown,
   guardBucketStocktakeDown,
@@ -194,6 +195,8 @@ const migrations = [
   { id: '050_stock_aggregate_key', guardedTables: [] },
   // 051 只删除 050 的 stock 读兼容视图；物理表不动，down 守卫由 guardStockViewDown 负责。
   { id: '051_stock_view_drop', guardedTables: [] },
+  // 052 只加发货行状态与盘盈实际货主；down 守卫由 guardP5_0Down 负责。
+  { id: '052_p50_ledger_disposition', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -214,6 +217,12 @@ async function statements(db: Database, sql: string): Promise<void> {
     .map((line) => line.trim())
     .filter(Boolean))
     await db.run(statement);
+}
+/** 052 的触发器是复合语句：按 marker 切成“普通语句 + 末尾触发器”，避免被 ; 拆分。 */
+async function statementsWithTrailingTrigger(db: Database, sql: string, marker: string): Promise<void> {
+  const [structure, trigger] = sql.split(marker);
+  await statements(db, structure!);
+  if (trigger?.trim()) await db.run(trigger.trim());
 }
 async function lockMigration<T>(
   db: Database,
@@ -258,6 +267,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '047_bucket_stocktake') await preflightBucketStocktakeUp(connection);
       if (migration.id === '050_stock_aggregate_key') await preflightAggregateKey(connection);
       if (migration.id === '051_stock_view_drop') await preflightStockViewDrop(connection);
+      if (migration.id === '052_p50_ledger_disposition') await preflightP5_0Up(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -268,6 +278,8 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
         await statements(connection, structure!);
         await migrateCatalogData(connection);
         await statements(connection, finalize!);
+      } else if (migration.id === '052_p50_ledger_disposition') {
+        await statementsWithTrailingTrigger(connection, sql, '-- P50_TRIGGER');
       } else if (migration.id === '025_stocktake_discoveries') {
         await statements(connection, sql.split('-- DISCOVERY_TRIGGER')[0]!);
         await installDiscoveryTriggers(connection, sql);
@@ -308,6 +320,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '049_p3_0e_exception_cycle_count') await guardP3_0EDown(connection);
         if (migration.id === '050_stock_aggregate_key') await guardAggregateKeyDown(connection);
         if (migration.id === '051_stock_view_drop') await guardStockViewDown(connection);
+        if (migration.id === '052_p50_ledger_disposition') await guardP5_0Down(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0
@@ -390,7 +403,10 @@ export async function migrateDown(db: Database): Promise<void> {
         }
         await connection.run("UPDATE schema_migrations SET state='reverting' WHERE id=?", [migration.id]);
         if (migration.id === '009_stocktake') await prepareStocktakeDown(connection);
-        await statements(connection, migrationSql(migration.id, 'down'));
+        const downSql = migrationSql(migration.id, 'down');
+        if (migration.id === '052_p50_ledger_disposition') {
+          await statementsWithTrailingTrigger(connection, downSql, '-- P50_TRIGGER');
+        } else await statements(connection, downSql);
         await connection.run('DELETE FROM schema_migrations WHERE id=?', [migration.id]);
         return;
       }

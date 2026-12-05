@@ -5,6 +5,8 @@ import { post, screenshotWidths } from './inventory-helpers';
 import {
   shipmentOrder,
   inputShipment,
+  markNotShipped,
+  setLineDisposition,
   sendShipment,
   shipmentRecords,
   shipmentDialogScreenshots,
@@ -56,7 +58,7 @@ test('B5c-3 三次人工发货后短关，保留记录和未发证据', async ({
   await expect(page.getByRole('button', { name: '本次发货', exact: true })).toHaveCount(0);
 });
 
-test('B5c-3 空白按零且全零禁止，逐行填写溢发原因并复核', async ({ page }) => {
+test('B5c-3 四态实发：空白不补零、未装行保留本趟记录、溢发原因复核', async ({ page }) => {
   const order = await shipmentOrder(page, true);
   await page.goto(`/outbound/${order.id}`);
   await page.getByRole('button', { name: '本次发货', exact: true }).click();
@@ -64,6 +66,7 @@ test('B5c-3 空白按零且全零禁止，逐行填写溢发原因并复核', as
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill('101');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill('30.3');
+  await markNotShipped(page, 2, '上游取消本趟');
   await expect(page.getByTestId('actual-lines')).toContainText(/\+1 包\s*\+0\.3000 吨（溢发）/);
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -72,16 +75,22 @@ test('B5c-3 空白按零且全零禁止，逐行填写溢发原因并复核', as
   await page.getByRole('textbox', { name: '溢发原因 1' }).fill('客户追加');
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('本次：1 行，共 101 包 / 30.3000 吨');
+  await expect(dialog).toContainText('本次：1 行实发，1 行本趟未装，共 101 包 / 30.3000 吨');
   await expect(dialog).toContainText('+1 包 / +0.3000 吨（溢发）');
   await expect(dialog).toContainText('溢发原因：客户追加');
+  await expect(dialog).toContainText('本趟未装');
+  await expect(dialog).toContainText('上游取消本趟');
   await shipmentDialogScreenshots(page, 'b5c-3-visual-confirm');
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const records = await shipmentRecords(page, order.id);
   expect(records.items).toHaveLength(1);
   expect(records.items[0]!.lines.map((line) => line.packages)).toEqual([101, 0]);
+  expect(records.items[0]!.lines.map((line) => line.lineDisposition)).toEqual(['shipped', 'not_shipped']);
+  expect(records.items[0]!.lines[1]!.notShippedReason).toBe('上游取消本趟');
   expect(records.remainingPackages).toBe(10);
+  await page.getByTestId('shipment-records').locator('button.ant-table-row-expand-icon').first().click();
+  await expect(page.getByTestId('shipment-records')).toContainText('本趟未装');
 });
 
 test('B5c-3 改计划归零后显式完成，不新增发货记录', async ({ page }) => {
@@ -127,4 +136,116 @@ test('B5c-3 连续两次发满自动结单', async ({ page }) => {
     lines: [{ lineId: order.lines[0]!.id, actualPackages: 1, actualWeightGrams: 300000 }],
   });
   expect(blocked.status()).toBe(409);
+});
+
+test('P5-0 A1/A2 空白不补零：只填包数或只填吨数均 422，表单保留可补齐', async ({ page }) => {
+  test.setTimeout(90000);
+  const order = await shipmentOrder(page);
+  await page.goto(`/outbound/${order.id}`);
+  await page.getByRole('button', { name: '本次发货', exact: true }).click();
+  const confirm = page.getByRole('button', { name: '确认本次发货', exact: true });
+  const packages = page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true });
+  const tonnes = page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true });
+
+  await packages.fill('1');
+  await expect(page.getByTestId('shipment-review-bar')).toContainText('共 数量待补');
+  await expect(page.getByTestId('shipment-review-bar')).not.toContainText('0.0000');
+  await confirm.click();
+  let dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('数量待补');
+  await expect(dialog).not.toContainText('0.0000');
+  await expect(dialog).not.toContainText('确认后将扣减库存');
+  await expect(dialog).toContainText('补齐后才会扣减库存');
+  await screenshotWidths(page, 'p5-0-blank-summary');
+  let response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  expect((await response).status()).toBe(422);
+  await expect(dialog).toContainText('实发包数与实发重量必须同时填写');
+  await expect(dialog).toContainText('第 1 行');
+  expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
+  await dialog.getByRole('button', { name: '返回核对' }).click();
+  await expect(packages).toHaveValue('1');
+  await expect(tonnes).toHaveValue('');
+
+  await packages.fill('');
+  await tonnes.fill('0.3');
+  await expect(page.getByTestId('shipment-review-bar')).toContainText('共 数量待补');
+  await expect(page.getByTestId('shipment-review-bar')).not.toContainText('0.0000');
+  await confirm.click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('数量待补');
+  await expect(dialog).not.toContainText('0.0000');
+  response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  expect((await response).status()).toBe(422);
+  await expect(dialog).toContainText('实发包数与实发重量必须同时填写');
+  expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
+  await dialog.getByRole('button', { name: '返回核对' }).click();
+
+  await packages.fill('1');
+  await confirm.click();
+  await page.getByRole('dialog').getByRole('button', { name: '确认发货', exact: true }).click();
+  await expect(page.getByText('部分发货', { exact: true }).first()).toBeVisible();
+  const records = await shipmentRecords(page, order.id);
+  expect(records.items[0]!.lines[0]!.lineDisposition).toBe('shipped');
+  expect([records.items[0]!.lines[0]!.packages, records.items[0]!.lines[0]!.weightGrams]).toEqual([1, 300000]);
+});
+
+test('P5-0 A3/A4 待补重量不能整车确认，未装行保留 0/0 记录且只扣实发行', async ({ page }) => {
+  test.setTimeout(120000);
+  const order = await shipmentOrder(page, true);
+  await page.goto(`/outbound/${order.id}`);
+  await page.getByRole('button', { name: '本次发货', exact: true }).click();
+  await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill('10');
+  await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill('3');
+  await setLineDisposition(page, 2, '待补重量');
+  await expect(page.getByTestId('shipment-review-bar')).toContainText('还有 1 行待补重量、尚无记录或数量未补齐');
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    const row = page.getByTestId('actual-lines').locator('tbody tr[data-row-key]').nth(1);
+    const stateCell = row.locator('td').nth(4);
+    const selected = stateCell.getByText('待补重量', { exact: true }).filter({ visible: true });
+    await expect(selected).toBeVisible();
+    const [cellBox, selectedBox] = await Promise.all([stateCell.boundingBox(), selected.boundingBox()]);
+    expect(selectedBox!.width).toBeLessThanOrEqual(cellBox!.width);
+    const hint = stateCell.getByText(/已装但数量未补齐/);
+    const hintBox = await hint.boundingBox();
+    expect(hintBox!.x).toBeGreaterThanOrEqual(cellBox!.x - 1);
+    expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width + 1);
+    expect(hintBox!.width).toBeLessThanOrEqual(cellBox!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({
+      path: `.local/evidence/p5-0-four-state-pending-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+  await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
+  let dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('还有 1 行待补重量、尚无记录或数量未补齐');
+  const blocked = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  expect((await blocked).status()).toBe(422);
+  await expect(dialog).toContainText('第 2 行');
+  await expect(dialog).toContainText('待补重量');
+  expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
+  await dialog.getByRole('button', { name: '返回核对' }).click();
+  await expect(page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true })).toHaveValue('10');
+
+  await setLineDisposition(page, 2, '实发');
+  await page.getByRole('spinbutton', { name: '本次实发包数 2', exact: true }).fill('1');
+  await page.getByRole('spinbutton', { name: '本次实发吨数 2', exact: true }).fill('0.3');
+  await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('部分发货', { exact: true }).first()).toBeVisible();
+  const records = await shipmentRecords(page, order.id);
+  expect(records.items[0]!.lines.map((line) => line.lineDisposition)).toEqual(['shipped', 'shipped']);
+  expect(records.items[0]!.lines.map((line) => line.packages)).toEqual([10, 1]);
+
+  await page.getByRole('button', { name: '本次发货', exact: true }).click();
+  await markNotShipped(page, 1, '本车已发完');
+  await markNotShipped(page, 2, '本车已发完');
+  await expect(page.getByText('本次没有实发行，不能整车确认；全部未装请使用短关。', { exact: true })).toBeVisible();
 });

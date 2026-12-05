@@ -51,7 +51,8 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
   // 046 未应用的旧库：只读聚合更正证据，桶更正路径由写入端 409 fail closed。
   const bucketRows = (await correctionBucketLinesReady(db))
     ? await db.all(
-        `SELECT b.* FROM document_correction_bucket_lines b
+        `SELECT b.*,ol.product_code FROM document_correction_bucket_lines b
+        LEFT JOIN outbound_lines ol ON ol.id=b.outbound_line_id
         WHERE b.correction_id IN (${ids.map(() => '?').join(',')})
         ORDER BY b.outbound_line_id,b.piece_weight_grams`,
         ids,
@@ -84,6 +85,64 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
       )
     : [];
   const byShipment = new Map(shipments.map((row) => [String(row.id), row]));
+  // P5-0 A6：行合计不变、仅逐桶分布变化的更正没有 document_correction_lines 行
+  // （DB 约束 correction_line_nonzero 拒绝 0 差额）；由 046 桶证据合成只读明细。
+  const bucketOnly = new Map<string, { correctionId: string; lineId: string; shipmentLineId: string; productCode: string; rows: Row[] }>();
+  for (const bucket of bucketRows) {
+    const correctionId = String(bucket.correction_id);
+    const lineId = String(bucket.outbound_line_id);
+    const shipmentLineId = String(bucket.shipment_line_id);
+    if (
+      rows.some(
+        (row) =>
+          String(row.correction_id) === correctionId &&
+          String(row.outbound_line_id) === lineId &&
+          String(row.shipment_line_id) === shipmentLineId,
+      )
+    )
+      continue;
+    const key = `${correctionId}\u0000${lineId}\u0000${shipmentLineId}`;
+    const group = bucketOnly.get(key) ?? {
+      correctionId,
+      lineId,
+      shipmentLineId,
+      productCode: String(bucket.product_code ?? ''),
+      rows: [],
+    };
+    group.rows.push(bucket);
+    bucketOnly.set(key, group);
+  }
+  const bucketOnlyLines = (correctionId: string) =>
+    [...bucketOnly.values()]
+      .filter((group) => group.correctionId === correctionId)
+      .map((group) => {
+        const buckets = bucketQuantities(group.rows);
+        const total = (side: 'before' | 'after' | 'delta') =>
+          buckets.reduce(
+            (sum, bucket) => ({
+              packages: sum.packages + bucket[side].packages,
+              weightGrams: sum.weightGrams + bucket[side].weightGrams,
+            }),
+            { packages: 0, weightGrams: 0 },
+          );
+        return {
+          originalLineId: group.lineId,
+          shipmentLineId: group.shipmentLineId,
+          measureMode: 'piece_weight' as const,
+          shipment: byShipment.get(group.shipmentLineId)
+            ? {
+                seq: Number(byShipment.get(group.shipmentLineId)!.seq),
+                vehicleNo: String(byShipment.get(group.shipmentLineId)!.vehicle_no),
+                shippedAt: isoDate(byShipment.get(group.shipmentLineId)!.shipped_at),
+              }
+            : null,
+          productCode: group.productCode,
+          before: total('before'),
+          after: total('after'),
+          delta: total('delta'),
+          buckets,
+        };
+      });
   return headers.map((h) =>
     correctionSchema.parse({
       id: h.id,
@@ -119,8 +178,9 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
                         (bucket) => bucket.correction_id === h.id && bucket.outbound_line_id === row.outbound_line_id,
                       ),
                     )
-                : [],
+            : [],
           })),
+        ...bucketOnlyLines(String(h.id)),
       ].sort((a, b) => a.originalLineId.localeCompare(b.originalLineId)),
     }),
   );

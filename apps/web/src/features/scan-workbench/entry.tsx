@@ -7,10 +7,12 @@ import type { CountingCommand } from './use-counting-command';
 
 export function CountingEntry({
   id,
+  lineId,
   productCode,
   command,
 }: {
   id: string;
+  lineId: string;
   productCode: string;
   command: CountingCommand;
 }) {
@@ -22,7 +24,7 @@ export function CountingEntry({
   async function add() {
     if (!value.trim() || command.busy) return;
     try {
-      await command.run({ kind: 'record', input: { barcode: value.trim(), productCode, source } });
+      await command.run({ kind: 'record', input: { barcode: value.trim(), productCode, lineId, source } });
       setValue('');
       setSearched('');
     } catch {
@@ -55,7 +57,14 @@ export function CountingEntry({
         {text.search}
       </Button>
       {query && (
-        <Candidates key={`${productCode}:${query}`} id={id} productCode={productCode} query={query} command={command} />
+        <Candidates
+          key={`${lineId}:${query}`}
+          id={id}
+          lineId={lineId}
+          productCode={productCode}
+          query={query}
+          command={command}
+        />
       )}
     </Flex>
   );

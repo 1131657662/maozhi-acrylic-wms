@@ -95,6 +95,8 @@ export const workListLineSchema = z.object({
   productCode: z.string(),
   productName: z.string(),
   productModel: z.string().nullable(),
+  contractNo: z.string().nullable(),
+  memo: z.string().nullable(),
   batchId: z.uuid().nullable(),
   batchNo: z.string().nullable(),
   grade: z.string().nullable(),

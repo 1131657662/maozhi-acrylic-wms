@@ -2,6 +2,7 @@ import { Alert, Flex, Form, InputNumber, Table, Typography, theme } from 'antd';
 import {
   OUTBOUND_ACTUAL_MAX_PACKAGES,
   type BucketAllocation,
+  type LineDisposition,
   type OutboundBucketOption,
   type OutboundBucketOptionsLine,
   type ShipmentQuantity,
@@ -64,9 +65,16 @@ function bucketLabel(bucket: OutboundBucketOption): string {
 }
 
 /** 件重行的「本次实发」列：由所选桶汇总，不单独录入包数/吨数，避免与桶件数不一致。 */
+function useDisposition(index: number): LineDisposition {
+  const form = Form.useFormInstance<ActualForm>();
+  return (Form.useWatch(['lines', index, 'lineDisposition'], form) as LineDisposition | undefined) ?? 'unrecorded';
+}
+
 export function BucketActualValue({ index, options }: { index: number; options?: OutboundBucketOptionsLine }) {
   const form = Form.useFormInstance<ActualForm>();
+  const disposition = useDisposition(index);
   const values = Form.useWatch(['lines', index, 'bucketPieces'], form) as Record<string, number | null> | undefined;
+  if (disposition !== 'shipped') return <Typography.Text type="secondary">{text.blank}</Typography.Text>;
   if (!options) return <Typography.Text type="secondary">{text.bucketLoading}</Typography.Text>;
   if (!options.buckets.length) return <Typography.Text type="secondary">{text.empty}</Typography.Text>;
   const totals = selectedBucketTotals(options, values);
@@ -97,6 +105,14 @@ export function BucketLinePicker({
   options?: OutboundBucketOptionsLine;
 }) {
   const { token } = theme.useToken();
+  const disposition = useDisposition(index);
+  const disabled = disposition !== 'shipped' && disposition !== 'unrecorded';
+  if (disabled)
+    return (
+      <Typography.Text type="secondary" data-testid={`bucket-picker-disabled-${line.lineId}`}>
+        {disposition === 'not_shipped' ? text.notShippedHint : text.weightPendingHint}
+      </Typography.Text>
+    );
   if (!options) return <Typography.Text type="secondary">{text.bucketLoading}</Typography.Text>;
   if (!options.buckets.length)
     return <Alert type="warning" showIcon title={text.bucketEmpty} data-testid="bucket-empty" />;

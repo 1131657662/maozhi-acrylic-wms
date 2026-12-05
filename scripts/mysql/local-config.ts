@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { openDatabase, type DatabaseConfig } from '../../apps/api/src/db/mysql.ts';
 
@@ -11,8 +12,11 @@ export async function adminDatabase() {
   const db = openDatabase(adminConfig());
   const server = await db.get('SELECT VERSION() AS version,@@datadir AS directory');
   if (!String(server?.version).startsWith('8.')) { await db.close(); throw new Error('必须使用 MySQL 8'); }
-  const expected = new URL('../../.local/mysql/data/', import.meta.url).pathname.replace(/^\//,'').toLowerCase();
-  if (String(server?.directory).replaceAll('\\','/').toLowerCase() !== expected) {
+  // LOCAL-ONLY worktree adapter: the worktree `.local` is a junction to the main checkout.
+  const expected = realpathSync(fileURLToPath(new URL('../../.local/mysql/data/', import.meta.url)))
+    .replaceAll('\\','/').replace(/\/$/,'').toLowerCase();
+  const actual = String(server?.directory).replaceAll('\\','/').replace(/\/$/,'').toLowerCase();
+  if (actual !== expected) {
     await db.close(); throw new Error('实例目录不匹配，禁止连接已有服务');
   }
   return db;

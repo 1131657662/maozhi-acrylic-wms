@@ -15,6 +15,8 @@ test('入库三个下拉内建档，商品回填发起行', async ({ page }) => 
     await page.getByRole('dialog').getByRole('button', { name: /^取\s*消$/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await popup.locator('.ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
   const rows = page.locator('.receipt-line');
   await rows.first().getByRole('combobox').fill('ACR-032');
   await popup.locator('.ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
@@ -63,6 +65,9 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 1280, height: 800
   test('明细列宽、数字占位与下拉入口 ' + viewport.width, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/inbound/new');
+    // P5-0：商品下拉必须先选货主才可用。
+    await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
     const row = page.locator('.receipt-line');
     await row.scrollIntoViewIfNeeded();
     await expect(row.locator('[aria-label="plus"], .ant-input-number-actions, .ant-input-number-handler-wrap')).toHaveCount(0);

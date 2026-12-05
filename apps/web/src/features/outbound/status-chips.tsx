@@ -8,6 +8,8 @@ export function OutboundStatusChips({ state }: { state: ListState }) {
     const next = { ...state.params };
     if (choice.value) next.quickStatus = choice.value;
     else delete next.quickStatus;
+    // stale 是附加条件，切换 chip 时必须清掉，避免隐藏条件残留。
+    delete next.stale;
     state.searchFor(next);
   }
   return (

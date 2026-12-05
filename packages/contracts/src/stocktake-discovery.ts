@@ -22,6 +22,9 @@ export const discoverySchema = discoveryMetadataSchema.extend({
   warehouseCode: z.string(),
   productCode: z.string(),
   productName: z.string(),
+  /** P5-0：盘盈行实际货主（商品货主快照），过账写库存行使用。 */
+  ownerCode: z.string(),
+  ownerName: z.string().nullable(),
   packages: stockBalanceSchema.shape.packages,
   weightGrams: stockBalanceSchema.shape.weightGrams,
 });

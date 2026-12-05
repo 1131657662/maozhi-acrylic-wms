@@ -17,6 +17,8 @@
 > **P3-3b2b-3 聚合库存切桶（已完成并已按用户批准合并 master `b0bd793`，parents `4719a19e` + `b7216d5`，origin 同步；2026-12-04）**：分支 `codex/p3-3b2b3-bucket-switch`（起点 `master@4719a19e`），代码/L3 `ea2822c1`；合并后收尾 `codex/p3-3b2b3-closeout` 仅 docs/.dsh；规格 `docs/P3_3B2B3_SPEC.md`、验收 `docs/P3_3B2B3_ACCEPTANCE.md`。维护页「库存切换」页签（admin，不新增路由/侧栏）：live 聚合 cell（del=0）按可重建（仅纯聚合 cell）或逐桶实盘候选建影子 run（`is_shadow=1`，不写流水、不改聚合），提升写同一 `stock.bucket_switch` 成对流水、聚合 cell 置 0、影子转正/并入并把影子行保留 0 件，abort/`superseded` 接管链零删除；影子期聚合层写入 409 守卫（件重桶写入/日期更正不拦）；审计含 cell/expected/水位/影子键件数。无迁移（P2-6 仍 **048**）；L3 单测 **892/892**、E2E **主 423/423 + 目录 20/20**（exit 0/flaky 0）。
 
 
+> **P5-0 实账一致性（2026-12-05，分支 `codex/p5-0-ledger-consistency`，起点 `master@23b9b61a`；最终代码 `8e5903c5`，L3 测试修复 `72dd0233`）**：052 增 `outbound_shipment_lines.line_disposition/not_shipped_reason`（历史行=shipped；down 有未装证据拒绝）与 `stocktake_discovery_lines.owner_code`（商品货主回填、过账归实际货主）；确认四态（shipped/not_shipped/weight_pending/unrecorded），空白不补零、未装行 0/0 保留本趟记录、整车确认只接受 shipped/not_shipped、0 变化不写流水；扫码/作业项按 `lineId` 归行，错商品/错行/未进计划/跨货主/重复包分别 422；工作台 `quickStatus=pending`/`history=live`/`stale=true` 与列表同口径；A6 同合计逐桶更正只写 046 证据。**L3 `72dd0233`：完整单测 950/950；E2E 主 441/442（唯一失败 FL-13 既有 OPEN，目录 20/20），主/目录分别记录，L3 未全绿、不宣称通过**；L0 build/preflight 0。A5.5/A5.7 归 P5-1；PDA/小程序冻结；P5-0-D1 OPEN；**未应用预览/样本库、未合并 master**。验收 `docs/P5_0_ACCEPTANCE.md`。
+
 ## 1. 一句话定位
 
 **茂智云仓 · 腈纶仓储管理系统**（简称「茂智腈纶仓」，英文 **Maozhi Acrylic Fiber WMS**）是四端全新实现的腈纶仓储管理系统，用本地 MySQL 8 合成样本跑通「入库 → 扫码 → Web 人工确认出库 → 库存/流水/报表」闭环，并配套盘点、主数据、条码目录、操作日志、备份恢复与只读查询端。它**不是生产版**，也不承接旧系统历史单据。

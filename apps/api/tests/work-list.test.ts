@@ -176,7 +176,7 @@ test('P4-1 三端共用清单：PDA 登记 A/C，Web 换 A 为 B，重开为 B/C
       entryMethod: 'scan',
     });
     assert.equal(blocked.status, 422);
-    assert.equal(blocked.body.code, 'DUPLICATE_BARCODE');
+    assert.equal(blocked.body.code, 'PACKAGE_ALREADY_COUNTED');
 
     assert.deepEqual(await stockFingerprint(c.db), before, '作业清单写入不得改库存/流水');
     assert.equal(

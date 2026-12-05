@@ -47,6 +47,9 @@ export const shipmentSchema = z.object({
       shipmentLineId: shipmentLineIdSchema,
       productCode: z.string(),
       productName: z.string(),
+      /** P5-0：本趟该行是否实际发货；not_shipped 行 packages/weightGrams 必为 0。 */
+      lineDisposition: z.enum(['shipped', 'not_shipped']).default('shipped'),
+      notShippedReason: z.string().nullable().default(null),
       measureMode: lineMeasureModeSchema.default('package_tonne'),
       packages: z.number().int(),
       weightGrams: z.number().int(),
@@ -109,7 +112,8 @@ export const shipmentListSchema = z.object({
     .object({ at: z.string(), reason: z.string(), packages: z.number().int(), weightGrams: z.number().int() })
     .nullable(),
 });
-export type ShipmentInput = z.infer<typeof shipmentInputSchema>;
+/** 确认请求输入类型（允许空白/null 由服务端归一；解析后的输出由内部 z.infer 使用）。 */
+export type ShipmentInput = z.input<typeof shipmentInputSchema>;
 export type ShipmentPlan = z.infer<typeof shipmentPlanSchema>;
 export type ShipmentList = z.infer<typeof shipmentListSchema>;
 export type ShipmentQuantity = z.infer<typeof shipmentQuantitySchema>;

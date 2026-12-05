@@ -125,8 +125,13 @@ interface ResolvedWeight {
 async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInput, line: Line): Promise<ResolvedWeight> {
   if (input.scanFactId) {
     const fact = await db.get(
-      `SELECT id,plan_id AS planId,barcode,weight_tonnes AS weightTonnes,catalog_version AS catalogVersion,
-      revoked_at AS revokedAt FROM scan_facts WHERE id=?`,
+      `SELECT f.id,f.plan_id AS planId,f.barcode,f.weight_tonnes AS weightTonnes,f.catalog_version AS catalogVersion,
+      f.revoked_at AS revokedAt,ce.legacy_product_code AS mappedProductCode,
+      mp.name AS mappedProductName,mp.owner_code AS mappedOwnerCode
+      FROM scan_facts f
+      LEFT JOIN catalog_entries ce ON ce.version_id=f.catalog_version AND ce.barcode=f.barcode
+      LEFT JOIN master_products mp ON mp.code=ce.legacy_product_code AND mp.inventory_eligible=1
+      WHERE f.id=?`,
       [input.scanFactId],
     );
     if (fact) {
@@ -134,6 +139,21 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
         throw new AppError('FACT_ORDER_MISMATCH', workListCopy.factOrderMismatch, 422);
       if (input.barcode != null && input.barcode !== String(fact.barcode))
         throw new AppError('FACT_MISMATCH', workListCopy.factMismatch, 422);
+      if (fact.mappedOwnerCode != null && String(fact.mappedOwnerCode) !== ctx.order.ownerCode)
+        throw new AppError('OWNER_MISMATCH', '扫码记录属于其他货主，不能挂到本单作业项', 422, {
+          barcodeOwnerCode: String(fact.mappedOwnerCode),
+          orderOwnerCode: ctx.order.ownerCode,
+        });
+      if (fact.mappedProductCode != null && String(fact.mappedProductCode) !== line.productCode)
+        throw new AppError(
+          'LINE_PRODUCT_MISMATCH',
+          `扫码记录属于商品：${String(fact.mappedProductName ?? fact.mappedProductCode)}，不能挂到第 ${lineNoOf(line)} 行`,
+          422,
+          {
+            lineNo: lineNoOf(line),
+            barcodeProduct: { code: String(fact.mappedProductCode), name: String(fact.mappedProductName ?? fact.mappedProductCode) },
+          },
+        );
       const weightGrams = decimalToGrams(fact.weightTonnes);
       return {
         barcode: String(fact.barcode),
@@ -146,7 +166,10 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
     }
   }
   if (input.barcode != null) {
-    const catalog = await barcodeEntry(db, input.barcode, line.productCode);
+    const catalog = await barcodeEntry(db, input.barcode, line.productCode, {
+      lineNo: lineNoOf(line),
+      orderOwnerCode: ctx.order.ownerCode,
+    });
     return {
       barcode: input.barcode,
       unitWeightGrams: decimalToGrams(catalog.weightTonnes),
@@ -279,7 +302,9 @@ async function applyAdd(
   if (existing) {
     if (existing.otherAttempt) {
       if (existing.status === 'active' && input.scanFactId)
-        throw new AppError('DUPLICATE_BARCODE', workListCopy.duplicateInOtherAttempt, 422);
+        throw new AppError('PACKAGE_ALREADY_COUNTED', workListCopy.duplicateInOtherAttempt, 422, {
+          scanFactId: input.scanFactId,
+        });
       return { itemId: existing.id, outcome: existing.status === 'active' ? 'duplicate' : 'not_active' };
     }
     return { itemId: existing.id, outcome: existing.status === 'active' ? 'duplicate' : 'not_active' };
@@ -299,10 +324,10 @@ async function applyAdd(
     if (duplicate) {
       const otherAttempt = String(duplicate.sessionId) !== sessionId;
       throw new AppError(
-        'DUPLICATE_BARCODE',
+        'PACKAGE_ALREADY_COUNTED',
         `${otherAttempt ? workListCopy.duplicateInOtherAttempt : workListCopy.duplicateBarcode}（第 ${Number(duplicate.lineNo)} 行）`,
         422,
-        { lineNo: Number(duplicate.lineNo) },
+        { barcode: weight.barcode, originalLineNo: Number(duplicate.lineNo) },
       );
     }
   }

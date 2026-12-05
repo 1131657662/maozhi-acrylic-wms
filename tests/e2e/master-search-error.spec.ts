@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from './list-test';
-import { masterPage, mockProduct, searchOptions, searchPopup } from './master-search-helpers';
+import { masterPage, mockProduct, searchOptions, searchPopup, selectDemoOwner } from './master-search-helpers';
 
 test('B6g-2 搜索失败保留中文重试入口，重试恢复候选', async ({ page }) => {
   let failing = true;
@@ -9,6 +9,7 @@ test('B6g-2 搜索失败保留中文重试入口，重试恢复候选', async ({
     else await masterPage(route, [mockProduct('RETRY')]);
   });
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   await page.getByLabel('商品', { exact: true }).fill('retry');
   await expect(searchPopup(page)).toContainText('加载失败，请重试');
   failing = false;

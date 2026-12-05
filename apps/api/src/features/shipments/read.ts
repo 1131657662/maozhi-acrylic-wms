@@ -156,6 +156,8 @@ export async function shipmentList(db: Database, id: string) {
               shipmentLineId: String(line.id),
               productCode: line.product_code,
               productName: line.product_name,
+              lineDisposition: line.line_disposition === 'not_shipped' ? 'not_shipped' : 'shipped',
+              notShippedReason: line.not_shipped_reason == null ? null : String(line.not_shipped_reason),
               measureMode: line.measure_mode === 'piece_weight' ? 'piece_weight' : 'package_tonne',
               packages: Number(line.packages),
               weightGrams: Number(line.weight_grams),

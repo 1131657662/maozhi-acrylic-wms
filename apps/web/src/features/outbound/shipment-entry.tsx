@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Button, Flex, Form, Typography, theme } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { ActualQuantity, ShipmentList } from '@wms/contracts';
+import type { ActualQuantity, LineDisposition, ShipmentList } from '@wms/contracts';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
 import { tonnesDeltaToGrams } from '../../lib/weight-input';
@@ -28,6 +28,57 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
   const bucketQuery = useQuery({ ...outboundKeys.bucketOptions(id), enabled: Boolean(id) });
   const { token } = theme.useToken();
   const values = Form.useWatch('lines', form) as ActualForm['lines'] | undefined;
+  // 状态默认「尚无记录」；经办人在该行输入数量/件重后自动转为「实发」，仍可手动改回未装/待补。
+  function applyValues(changed: ActualForm, all: ActualForm) {
+    const changedLines = changed?.lines ?? [];
+    changedLines.forEach((line, index) => {
+      if (!line || !Object.prototype.hasOwnProperty.call(line, 'lineDisposition')) return;
+      // 本趟未装或清空为「尚无记录」时，不保留数量/件重桶/溢发原因，避免状态与输入矛盾。
+      if (line.lineDisposition === 'not_shipped' || line.lineDisposition === undefined) {
+        form.setFieldsValue({
+          lines: all.lines.map((row, rowIndex) =>
+            rowIndex === index
+              ? {
+                  ...row,
+                  actualPackages: null,
+                  actualWeightTonnes: null,
+                  bucketPieces: undefined,
+                  overageReason: undefined,
+                  notShippedReason: line.lineDisposition === 'not_shipped' ? row.notShippedReason : null,
+                }
+              : row,
+          ),
+        });
+      } else if (line.lineDisposition === 'weight_pending') {
+        if (form.getFieldValue(['lines', index, 'bucketPieces']) != null)
+          form.setFieldValue(['lines', index, 'bucketPieces'], undefined);
+        if (form.getFieldValue(['lines', index, 'notShippedReason']) != null)
+          form.setFieldValue(['lines', index, 'notShippedReason'], null);
+      } else if (form.getFieldValue(['lines', index, 'notShippedReason']) != null) {
+        form.setFieldValue(['lines', index, 'notShippedReason'], null);
+      }
+    });
+    const typedRows = changedLines
+      .map((line, index) => ({ line, index }))
+      .filter(
+        ({ line }) =>
+          line &&
+          (Object.prototype.hasOwnProperty.call(line, 'actualPackages') ||
+            Object.prototype.hasOwnProperty.call(line, 'actualWeightTonnes') ||
+            Object.prototype.hasOwnProperty.call(line, 'bucketPieces')),
+      );
+    if (!typedRows.length) return;
+    const lines = all?.lines ?? [];
+    lines.forEach((line, index) => {
+      const disposition = line?.lineDisposition ?? 'unrecorded';
+      if (disposition !== 'unrecorded') return;
+      const typed =
+        line?.actualPackages != null ||
+        line?.actualWeightTonnes != null ||
+        Object.values(line?.bucketPieces ?? {}).some((pieces) => pieces != null);
+      if (typed) form.setFieldValue(['lines', index, 'lineDisposition'], 'shipped');
+    });
+  }
   const optionsByLine = new Map((bucketQuery.data?.lines ?? []).map((line) => [line.lineId, line]));
   const pieceLines = snapshot.lines.filter((line) => lineInfo?.get(line.lineId)?.measureMode === 'piece_weight');
   const missingOptions = pieceLines.some((line) => !optionsByLine.has(line.lineId));
@@ -35,30 +86,59 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
     pieceLines.length > 0 &&
     (!bucketQuery.data || bucketQuery.isPending || Boolean(bucketQuery.error) || missingOptions);
   const lines = snapshot.lines.map((line, index) => {
+    const disposition: LineDisposition =
+      (values?.[index]?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
     const overageReason = values?.[index]?.overageReason?.trim();
     if (lineInfo?.get(line.lineId)?.measureMode === 'piece_weight') {
       const options = optionsByLine.get(line.lineId);
       const allocations = selectedBucketAllocations(options, values?.[index]?.bucketPieces);
       const totals = selectedBucketTotals(options, values?.[index]?.bucketPieces);
+      if (disposition === 'not_shipped')
+        return {
+          lineId: line.lineId,
+          lineDisposition: disposition,
+          actualPackages: null,
+          actualWeightGrams: null,
+          notShippedReason: values?.[index]?.notShippedReason?.trim() || null,
+        } satisfies ActualQuantity;
       return {
         lineId: line.lineId,
-        actualPackages: totals.pieces,
-        actualWeightGrams: totals.grams,
-        overageReason,
-        // 未选桶的件重行不传 buckets（服务端把 0/0 视为本行未发）。
-        ...(allocations.length ? { buckets: allocations } : {}),
+        lineDisposition: disposition,
+        // 件重行的实发由所选桶汇总；未选桶时不补 0，服务端按 shipped 缺数量拒绝。
+        actualPackages: allocations.length ? totals.pieces : null,
+        actualWeightGrams: allocations.length ? totals.grams : null,
+        ...(disposition === 'shipped' && allocations.length ? { buckets: allocations } : {}),
+        ...(disposition === 'shipped' && overageReason ? { overageReason } : {}),
       };
     }
+    if (disposition === 'not_shipped')
+      return {
+        lineId: line.lineId,
+        lineDisposition: disposition,
+        actualPackages: null,
+        actualWeightGrams: null,
+        notShippedReason: values?.[index]?.notShippedReason?.trim() || null,
+      } satisfies ActualQuantity;
+    const weightTonnes = values?.[index]?.actualWeightTonnes;
     return {
       lineId: line.lineId,
-      actualPackages: values?.[index]?.actualPackages ?? 0,
-      actualWeightGrams: tonnesDeltaToGrams(values?.[index]?.actualWeightTonnes ?? 0),
-      overageReason,
+      lineDisposition: disposition,
+      // 空白保持 null；只有经办人输入的数字才进入请求。
+      actualPackages: values?.[index]?.actualPackages ?? null,
+      actualWeightGrams: weightTonnes == null ? null : tonnesDeltaToGrams(weightTonnes),
+      ...(disposition === 'shipped' && overageReason ? { overageReason } : {}),
     };
   });
-  const active = lines.filter((line) => line.actualPackages || line.actualWeightGrams);
-  const packages = active.reduce((sum, l) => sum + l.actualPackages, 0);
-  const grams = active.reduce((sum, l) => sum + l.actualWeightGrams, 0);
+  const shipped = lines.filter((line) => line.lineDisposition === 'shipped');
+  const notShipped = lines.filter((line) => line.lineDisposition === 'not_shipped');
+  const pending = lines.length - shipped.length - notShipped.length;
+  // R2：shipped 行只填了一边时不得在合计里补 0；显示“数量待补”。
+  const incomplete = shipped.filter((line) => line.actualPackages == null || line.actualWeightGrams == null);
+  const blocking = pending + incomplete.length;
+  const entered = shipped.some((line) => line.actualPackages != null || line.actualWeightGrams != null);
+  const allNotShipped = lines.length > 0 && notShipped.length === lines.length;
+  const packages = shipped.reduce((sum, l) => sum + (l.actualPackages ?? 0), 0);
+  const grams = shipped.reduce((sum, l) => sum + (l.actualWeightGrams ?? 0), 0);
   async function ask() {
     if (bucketBlocked) return;
     try {
@@ -66,28 +146,40 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
     } catch {
       return;
     }
-    if (active.length)
-      setReview(
-        lines.map((line, index) => ({
-          ...line,
-          overageReason:
-            line.actualPackages > snapshot.lines[index]!.remainingPackages ||
-            line.actualWeightGrams > snapshot.lines[index]!.remainingWeightGrams
-              ? line.overageReason
-              : undefined,
-        })),
-      );
+    if (!entered) return;
+    setReview(
+      lines.map((line, index) => ({
+        ...line,
+        overageReason:
+          line.lineDisposition === 'shipped' &&
+          ((line.actualPackages ?? 0) > snapshot.lines[index]!.remainingPackages ||
+            (line.actualWeightGrams ?? 0) > snapshot.lines[index]!.remainingWeightGrams)
+            ? line.overageReason
+            : undefined,
+      })),
+    );
   }
   return (
     <Form
       form={form}
       disabled={awaitingResult}
-      onValuesChange={draft.change}
+      onValuesChange={(_changed, all) => {
+        draft.change();
+        applyValues(_changed as ActualForm, all as ActualForm);
+      }}
       initialValues={{
-        lines: snapshot.lines.map((line) => ({
-          actualPackages: line.prefillPackages,
-          actualWeightTonnes: line.prefillWeightGrams == null ? null : line.prefillWeightGrams / ui.gramsPerTonne,
-        })),
+        lines: snapshot.lines.map((line) => {
+          const prefilled =
+            line.prefillPackages != null &&
+            line.prefillWeightGrams != null &&
+            (line.prefillPackages > 0 || line.prefillWeightGrams > 0);
+          return {
+            // 未选择状态时保持 undefined，Select 显示「尚无记录」占位，不出现内部状态值。
+            lineDisposition: prefilled ? ('shipped' satisfies LineDisposition) : undefined,
+            actualPackages: prefilled ? line.prefillPackages : null,
+            actualWeightTonnes: prefilled ? line.prefillWeightGrams! / ui.gramsPerTonne : null,
+          };
+        }),
       }}
     >
       <Flex vertical gap="middle">
@@ -117,15 +209,19 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
           }}
         >
           <Typography.Text strong aria-live="polite">
-            {text.total(active.length, text.quantity(packages, grams))}
+            {incomplete.length
+              ? text.totalPending(shipped.length, notShipped.length)
+              : text.total(shipped.length, text.quantity(packages, grams), notShipped.length)}
           </Typography.Text>
+          {blocking > 0 && <Typography.Text type="warning">{text.pendingRows(blocking)}</Typography.Text>}
+          {allNotShipped && <Typography.Text type="secondary">{text.noShipped}</Typography.Text>}
           <Flex gap="small">
             <Button disabled={awaitingResult} onClick={() => void draft.leave(close)}>
               {text.leave}
             </Button>
             <Button
               type="primary"
-              disabled={!active.length || bucketBlocked || (stale && !awaitingResult)}
+              disabled={!entered || bucketBlocked || (stale && !awaitingResult)}
               onClick={() => void ask()}
             >
               {text.review}

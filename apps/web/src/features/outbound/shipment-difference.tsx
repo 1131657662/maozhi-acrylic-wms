@@ -1,6 +1,6 @@
 import { Form, Input, Typography, type FormInstance } from 'antd';
 import type { ReactNode } from 'react';
-import { tonnes, type OutboundBucketOptionsLine, type ShipmentQuantity } from '@wms/contracts';
+import { tonnes, type LineDisposition, type OutboundBucketOptionsLine, type ShipmentQuantity } from '@wms/contracts';
 import type { ActualForm } from './actual-form';
 import { selectedBucketTotals } from './bucket-picker';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
@@ -18,6 +18,13 @@ export function ShipmentDifference({
   bucket?: OutboundBucketOptionsLine;
 }) {
   const value = Form.useWatch(['lines', index], form) as ActualForm['lines'][number] | undefined;
+  const disposition = (value?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
+  if (disposition !== 'shipped')
+    return (
+      <div style={{ textAlign: 'left' }}>
+        <Typography.Text type="secondary">{text.blank}</Typography.Text>
+      </div>
+    );
   const totals = bucket ? selectedBucketTotals(bucket, value?.bucketPieces) : null;
   const packages = totals
     ? totals.pieces - line.remainingPackages
@@ -60,8 +67,10 @@ export function ShipmentDifferenceValue({
   separator?: ReactNode;
 }) {
   if (packages === null && grams === null) return <>{text.empty}</>;
-  const overage = (packages ?? 0) > 0 || (grams ?? 0) > 0;
-  const shortage = (packages ?? 0) < 0 || (grams ?? 0) < 0;
+  // R2：一边空白时差异为未知，不能把空白当 0 推断“溢发/欠发”。
+  const known = packages !== null && grams !== null;
+  const overage = known && ((packages ?? 0) > 0 || (grams ?? 0) > 0);
+  const shortage = known && ((packages ?? 0) < 0 || (grams ?? 0) < 0);
   const mixed = overage && shortage;
   const tone = (value: number | null) => (value != null && value > 0 ? 'warning' : undefined);
   const word = (value: number | null) => ((value ?? 0) > 0 ? text.overageWord : text.shortageWord);
@@ -75,7 +84,7 @@ export function ShipmentDifferenceValue({
         <Typography.Text type={tone(grams)} style={{ fontSize: 'inherit' }}>
           {signedQuantity(grams, true)}
         </Typography.Text>
-        {mixed ? (
+        {!known ? null : mixed ? (
           <>
             （
             <Typography.Text type={tone(packages)} style={{ fontSize: 'inherit' }}>

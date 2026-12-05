@@ -17,6 +17,7 @@ import { lockInventoryWriter } from '../inventory/operation.ts';
 import { lockCounting } from './window.ts';
 import { discovery, discoverySelect } from './discovery-read.ts';
 import { validateNewDiscovery, validateDiscoveryProduct } from './discovery-validation.ts';
+import { discoveryOwnerReady } from '../../db/schema-support.ts';
 
 interface Command {
   id: string;
@@ -26,7 +27,7 @@ interface Command {
   actor: Actor;
 }
 async function current(db: Database, id: string, lineId: string) {
-  const row = await db.get(`${discoverySelect} WHERE d.stocktake_id=? AND d.id=?`, [id, lineId]);
+  const row = await db.get(`${await discoverySelect(db)} WHERE d.stocktake_id=? AND d.id=?`, [id, lineId]);
   ensure(row, 'DISCOVERY_NOT_FOUND', discoveryCopy.missing);
   return discovery(row);
 }
@@ -37,21 +38,41 @@ async function changed(db: Database, command: Command, action: string, before: u
 async function insert(db: Database, command: Command, input: CreateDiscovery, warehouse: string) {
   const lineId = randomUUID();
   await validateNewDiscovery(db, command.id, warehouse, input.productCode);
-  await db.run(
-    `INSERT INTO stocktake_discovery_lines
-    (id,stocktake_id,warehouse_code,product_code,packages,weight_grams,reason,actor,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
-    [
-      lineId,
-      command.id,
-      warehouse,
-      input.productCode,
-      input.packages,
-      input.weightGrams,
-      input.reason,
-      command.actor.username,
-    ],
-  );
+  if (await discoveryOwnerReady(db)) {
+    // 052：盘盈行落实际货主（商品货主），后续过账不再回退默认货主。
+    await db.run(
+      `INSERT INTO stocktake_discovery_lines
+      (id,stocktake_id,warehouse_code,owner_code,product_code,packages,weight_grams,reason,actor,created_at,updated_at)
+      SELECT ?,?,?,p.owner_code,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)
+      FROM master_products p WHERE p.code=?`,
+      [
+        lineId,
+        command.id,
+        warehouse,
+        input.productCode,
+        input.packages,
+        input.weightGrams,
+        input.reason,
+        command.actor.username,
+        input.productCode,
+      ],
+    );
+  } else
+    await db.run(
+      `INSERT INTO stocktake_discovery_lines
+      (id,stocktake_id,warehouse_code,product_code,packages,weight_grams,reason,actor,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      [
+        lineId,
+        command.id,
+        warehouse,
+        input.productCode,
+        input.packages,
+        input.weightGrams,
+        input.reason,
+        command.actor.username,
+      ],
+    );
   return current(db, command.id, lineId);
 }
 export async function createDiscovery(db: Database, command: Command) {

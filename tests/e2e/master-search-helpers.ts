@@ -10,6 +10,17 @@ export function masterOption(page: Page, name: string, code?: string) {
 }
 export const searchPopup = (page: Page) => page.locator('.ant-select-dropdown:visible');
 
+/** P5-0：商品候选按货主过滤，未选货主时商品下拉禁用；主数据下拉用例先选默认货主。 */
+export async function selectDemoOwner(page: Page) {
+  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  await searchOptions(page)
+    .filter({ has: page.getByText('合成货主', { exact: true }) })
+    .first()
+    .click();
+  await expect(searchPopup(page)).toHaveCount(0);
+  await expect(page.getByLabel('商品', { exact: true }).first()).toBeEnabled();
+}
+
 export async function searchProduct(page: Page) {
   const id = randomUUID().slice(0, 8);
   const response = await page.request.post('/api/v1/master/products', {

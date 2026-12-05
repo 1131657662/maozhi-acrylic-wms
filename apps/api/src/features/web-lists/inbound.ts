@@ -71,6 +71,7 @@ export function inboundPredicate(
     parts.sql += ' AND r.posting_state=?';
     parts.values.push(query.postingState);
   }
+  if (query.history === 'live') parts.sql += ' AND r.source_id IS NULL';
   if (query.billType) {
     parts.sql += ' AND r.bill_type=?';
     parts.values.push(query.billType);
