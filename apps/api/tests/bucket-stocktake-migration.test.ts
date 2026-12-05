@@ -5,13 +5,16 @@ import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 
+import { stockReadTable } from '../src/db/schema-support.ts';
+
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function fingerprint(db: Db) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS tonnes,
+    (SELECT COUNT(*) FROM ${table}) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) AS packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) AS tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journalRows,
     (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal) AS journalPackages,
     (SELECT COALESCE(SUM(tonnes_delta),0) FROM stock_journal) AS journalTonnes`);
@@ -166,6 +169,7 @@ test('P3-3b2b1 047 up/down/再 up：盘点头分层、桶键快照/读数、约�
     // down 守卫：桶层盘点头即拒绝；即使表头清掉，表内数据仍由 guardedTables 拒绝。
     const snapshotStructure = await showCreate(c.db, 'stocktake_bucket_snapshots');
     const readingStructure = await showCreate(c.db, 'stocktake_bucket_readings');
+    await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(c.db); // 049 P3-0e（空表）
     await migrateDown(c.db); // 048 导入任务（空表）

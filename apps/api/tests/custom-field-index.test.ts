@@ -12,6 +12,7 @@ import { seedDemo } from '../src/db/seed-test.ts';
 import { settleCustomFieldBackfill } from '../src/features/custom-fields/backfill.ts';
 import { webExports } from '../src/features/web-exports/service.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 /**
  * P2-5：038 索引表 + 回填任务 + 按自定义字段值筛选 + 导出列。
@@ -31,10 +32,11 @@ async function loginWeb(app: Parameters<typeof request.agent>[0]) {
 
 /** 库存/流水指纹：P2-5 只写派生索引，库存与数量必须零变化。 */
 async function stockFingerprint(db: Database) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stock_rows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS stock_packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS stock_tonnes,
+    (SELECT COUNT(*) FROM ${table}) AS stock_rows,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) AS stock_packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) AS stock_tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journal_rows,
     (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal) AS journal_packages,
     (SELECT COALESCE(SUM(tonnes_delta),0) FROM stock_journal) AS journal_tonnes`);
@@ -151,6 +153,7 @@ test('P2-5 038 建 custom_field_index + 回填任务表：列/主键/CHECK 就�
       VALUES('inbound_header','doc-1','contract_no','HT-1',UTC_TIMESTAMP(3))`,
     );
     // 有索引数据时拒绝回退（派生数据也要显式确认，避免静默丢弃回填结果）。
+    await migrateDown(db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务（空表）

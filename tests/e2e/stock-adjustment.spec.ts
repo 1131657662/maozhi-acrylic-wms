@@ -116,7 +116,7 @@ async function assertAdjustmentRecords(db: Database, result: StockAdjustmentResu
 }
 
 async function adjustmentRecords(db: Database, cell: StockCell) {
-  const balance = await db.get('SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND product_code=?', [
+  const balance = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code=? AND product_code=?', [
     cell.warehouseCode,
     cell.productCode,
   ]);
@@ -138,7 +138,7 @@ async function adjustmentRecords(db: Database, cell: StockCell) {
 }
 
 async function assertStockBalance(db: Database, result: StockAdjustmentResult): Promise<void> {
-  const balance = await db.get('SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND product_code=?', [
+  const balance = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code=? AND product_code=?', [
     result.warehouseCode,
     result.productCode,
   ]);

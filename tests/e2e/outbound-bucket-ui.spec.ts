@@ -283,13 +283,13 @@ test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层',
     });
     // 件重行只扣桶、不写聚合 stock；包/吨行只扣聚合层。
     expect(
-      Number((await db.get(`SELECT COUNT(*) AS count FROM stock WHERE product_code=?`, [seed.product.id])).count),
+      Number((await db.get(`SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code=?`, [seed.product.id])).count),
     ).toBe(0);
     expect(
       Number((await db.get(`SELECT pieces FROM stock_buckets WHERE product_id=?`, [seed.product.id])).pieces),
     ).toBe(0);
     const stockRow = await db.get(
-      `SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND owner_code='DEMO-SUPPLIER' AND product_code=?`,
+      `SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code=? AND owner_code='DEMO-SUPPLIER' AND product_code=?`,
       [seed.warehouse.code, aggregate.id],
     );
     expect([Number(stockRow!.packages), Number(stockRow!.weight_tonnes)]).toEqual([18, 5.4]);

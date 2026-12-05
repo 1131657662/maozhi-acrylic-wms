@@ -11,7 +11,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
     try {
       const original = await c.db.get(`SELECT * FROM ${c.table} WHERE id=?`, [c.target.id]);
       const journal = await c.db.all('SELECT * FROM stock_journal ORDER BY id');
-      const stock = await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,product_code');
+      const stock = await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,product_code');
       const operations = await c.db.all('SELECT * FROM inventory_operations ORDER BY id');
       const previousMonth = shiftedDate(`${shanghaiToday().slice(0, 7)}-01`, -1);
       const query = { source: 'erp-product', fromDay: previousMonth, toDay: shanghaiToday(), product: 'ACR-032' };
@@ -57,7 +57,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
         assert.equal(row.effective_date, secondInput.afterDate);
         assert.equal(row.effective_date_source, 'business_date');
       }
-      assert.deepEqual(await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,product_code'), stock);
+      assert.deepEqual(await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,product_code'), stock);
       assert.deepEqual(await c.db.all('SELECT * FROM inventory_operations ORDER BY id'), operations);
       assert.deepEqual(await reports(), beforeReports);
       assert.equal(

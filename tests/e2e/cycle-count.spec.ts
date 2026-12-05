@@ -116,7 +116,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   const db = e2eDatabase();
   try {
     const stock = await db.get(
-      'SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND product_code=? AND source_del_flag=0',
+      'SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code=? AND product_code=? AND source_del_flag=0',
       [cell.warehouseCode, cell.productCode],
     );
     expect(Number(stock?.packages)).toBe(5);
@@ -143,7 +143,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
     expect(
       Number(
         (
-          await db2.get('SELECT packages FROM stock WHERE warehouse_code=? AND product_code=?', [
+          await db2.get('SELECT packages FROM stock_aggregate WHERE warehouse_code=? AND product_code=?', [
             cell.warehouseCode,
             cell.productCode,
           ])
@@ -259,7 +259,7 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
     );
     expect(Number(bucket?.pieces)).toBe(1);
     expect(
-      await db.get('SELECT 1 FROM stock WHERE warehouse_code=? AND source_del_flag=0', [warehouseCode]),
+      await db.get('SELECT 1 FROM stock_aggregate WHERE warehouse_code=? AND source_del_flag=0', [warehouseCode]),
     ).toBeUndefined();
     expect(
       Number(

@@ -2,6 +2,7 @@ import { discoveryCopy } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { assertStocktakeOwnerUnique } from './owner-guard.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 export async function validateNewDiscovery(db: Database, id: string, warehouse: string, product: string) {
   if (
@@ -28,6 +29,7 @@ export async function validateDiscoveryProduct(db: Database, warehouse: string, 
   await assertStocktakeOwnerUnique(db, warehouse, [product]);
 }
 export async function discoveryState(db: Database, id: string, warehouse: string) {
+  const table = await stockReadTable(db);
   const overlap = await db.get(
     `SELECT COUNT(*) AS n FROM stocktake_discovery_lines d
     JOIN stocktake_snapshots s ON s.stocktake_id=d.stocktake_id AND s.product_code=d.product_code
@@ -37,7 +39,7 @@ export async function discoveryState(db: Database, id: string, warehouse: string
   const invalid = await db.get(
     `SELECT COUNT(DISTINCT d.id) AS n FROM stocktake_discovery_lines d
     LEFT JOIN master_products p ON p.code=d.product_code
-    LEFT JOIN stock b ON b.warehouse_code=d.warehouse_code AND b.product_code=d.product_code
+    LEFT JOIN ${table} b ON b.warehouse_code=d.warehouse_code AND b.product_code=d.product_code
     WHERE d.stocktake_id=? AND (d.warehouse_code<>? OR p.code IS NULL OR p.active<>1
     OR p.inventory_eligible<>1 OR p.source_del_flag<>0 OR b.source_del_flag<>0
     OR COALESCE(b.packages,0)<>0 OR COALESCE(b.weight_tonnes,0)<>0)`,

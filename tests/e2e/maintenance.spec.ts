@@ -42,9 +42,10 @@ test('B8a-1 点击真实备份、防连点、校验下载与双宽页面', async
     bytes = await readFile((await downloaded.path())!);
   expect(bytes.length).toBe(file.bytes);
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(file.sha256);
-  // P3-1（050）：物理表改名 stock_aggregate，stock 以兼容视图随备份导出。
+  // P3-2（051）：stock 兼容视图已删除；备份只含 stock_aggregate 与 stock_legacy 物理表。
   expect(bytes.toString()).toContain('CREATE TABLE `stock_aggregate`');
-  expect(bytes.toString()).toContain('VIEW `stock` AS');
+  expect(bytes.toString()).toContain('CREATE TABLE `stock_legacy`');
+  expect(bytes.toString()).not.toContain('VIEW `stock` AS');
   await screenshotWidths(page, 'b8a1/backup');
   await page.getByRole('tab', { name: '健康', exact: true }).click();
   await expect(page.getByTestId('maintenance-health-database')).toContainText('正常');

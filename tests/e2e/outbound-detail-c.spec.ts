@@ -77,7 +77,7 @@ test('U07 库存不足留在确认弹窗且整笔回滚', async ({ page }) => {
   expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
   const db = e2eDatabase();
   try {
-    const stock = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [
+    const stock = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [
       order.lines[0]!.productCode,
     ]);
     expect([Number(stock!.packages), Number(stock!.weight_tonnes)]).toEqual([200, 60]);

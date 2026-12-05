@@ -6,7 +6,7 @@ WITH sources AS (
 ), scoped AS (
   SELECT s.*, CASE WHEN p.source_kind IN ('erp-product','sku-spec')
     THEN p.source_kind ELSE 'unclassified' END AS source
-  FROM stock s LEFT JOIN master_products p ON p.code=s.product_code WHERE s.source_del_flag=0
+  FROM stock_aggregate s LEFT JOIN master_products p ON p.code=s.product_code WHERE s.source_del_flag=0
 )
 SELECT sources.source,COUNT(scoped.product_code) AS stock_rows,
   CASE WHEN sources.source='unclassified' THEN NULL ELSE COALESCE(SUM(scoped.packages),0) END AS packages,
@@ -16,7 +16,7 @@ FROM sources LEFT JOIN scoped ON scoped.source=sources.source GROUP BY sources.s
 WITH scoped AS (
   SELECT s.*,CASE WHEN p.source_kind IN ('erp-product','sku-spec')
     THEN p.source_kind ELSE 'unclassified' END AS source
-  FROM stock s LEFT JOIN master_products p ON p.code=s.product_code WHERE s.source_del_flag=0
+  FROM stock_aggregate s LEFT JOIN master_products p ON p.code=s.product_code WHERE s.source_del_flag=0
 ), subtotal AS (
   SELECT source,SUM(packages) AS packages,SUM(weight_tonnes) AS tonnes FROM scoped
   WHERE source IN ('erp-product','sku-spec') GROUP BY source

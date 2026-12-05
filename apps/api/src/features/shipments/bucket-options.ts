@@ -3,6 +3,7 @@ import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { outboundBucketLineMeta } from '../outbound/bucket-actuals.ts';
+import { getBuckets } from '../stock/balance.ts';
 
 /**
  * P3-3b2a：出库确认前的只读实桶候选（Web 渠道）。
@@ -21,14 +22,19 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
       const buckets =
         row.measureMode === 'piece_weight'
           ? (
-              await tx.all(
-                `SELECT piece_weight_grams AS pieceWeightGrams,pieces FROM stock_buckets
-                WHERE warehouse_code=? AND owner_code=? AND product_id=?
-                  AND batch_id <=> ? AND grade <=> ? AND is_shadow=0 AND pieces>0
-                ORDER BY piece_weight_grams`,
-                [order.warehouseCode, ownerCode, row.productId, row.batchId, row.grade],
+              await getBuckets(
+                tx,
+                {
+                  warehouseCode: order.warehouseCode,
+                  ownerCode,
+                  productCode: line.productCode,
+                  productId: row.productId,
+                },
+                { includeEmpty: false },
               )
-            ).map((bucket) => ({
+            )
+              .filter((bucket) => bucket.batchId === (row.batchId ?? null) && bucket.grade === (row.grade ?? null))
+              .map((bucket) => ({
               id: `${line.id}:${row.batchId ?? ''}:${row.grade ?? ''}:${bucket.pieceWeightGrams}`,
               batchId: row.batchId,
               batchNo: line.batchNo ?? null,
@@ -36,7 +42,7 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
               pieceWeightGrams: Number(bucket.pieceWeightGrams),
               pieces: Number(bucket.pieces),
               weightGrams: Number(bucket.pieces) * Number(bucket.pieceWeightGrams),
-            }))
+              }))
           : [];
       lines.push({
         lineId: line.id,

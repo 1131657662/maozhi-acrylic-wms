@@ -178,7 +178,7 @@ test('P3-0d 重开：原因+二次确认、保留快照版本、重开后可补�
     const wrongConfirm = await c.reopen(c.target, { reason: '补录 11 月送货单', confirm: false }).expect(422);
     assert.equal(wrongConfirm.body.code, 'VALIDATION_ERROR');
 
-    const stockBefore = await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockBefore = await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
     const journalBefore = await c.db.all('SELECT * FROM stock_journal ORDER BY id');
     const reopened = accountingPeriodDetailSchema.parse(
       (await c.reopen(c.target, { reason: '补录 11 月送货单', confirm: true }).expect(200)).body.data,
@@ -191,7 +191,7 @@ test('P3-0d 重开：原因+二次确认、保留快照版本、重开后可补�
     assert.equal(reopened.reopenReason, '补录 11 月送货单');
     assert.equal(reopened.snapshots.length, 1, '重开保留历史快照');
     // 重开不动库存与流水。
-    assert.deepEqual(await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code'), stockBefore);
+    assert.deepEqual(await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'), stockBefore);
     assert.deepEqual(await c.db.all('SELECT * FROM stock_journal ORDER BY id'), journalBefore);
     const duplicate = await c.reopen(c.target, { reason: '重复重开', confirm: true }).expect(409);
     assert.equal(duplicate.body.code, 'ACCOUNTING_PERIOD_NOT_CLOSED');

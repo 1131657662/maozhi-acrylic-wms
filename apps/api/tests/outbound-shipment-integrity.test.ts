@@ -42,7 +42,7 @@ test('B4d manual shipment and scan snapshots roll back on posting failure', asyn
 test('B4d duplicate product lines support correction and reversal with net zero stock', async () => {
   const c = await fixture();
   try {
-    const before = await c.db.get('SELECT packages,weight_tonnes FROM stock');
+    const before = await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate');
     const order = await createOutboundPlan(
       c.db,
       {
@@ -85,7 +85,7 @@ test('B4d duplicate product lines support correction and reversal with net zero 
       actor,
       input: { reason: 'B4d 同商品两行撤销', expectedToken: preview.token },
     });
-    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock'), before);
+    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), before);
     assert.equal((await getOrder(c.db, order.id)).actualPackages, 2);
     console.log('B4D_CORRECTION lines=2 confirm=2/400000g corrected=4/600000g reversed_net=0 shipment_immutable=true');
   } finally {

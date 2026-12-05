@@ -22,7 +22,7 @@ test('B2a 后续入库/调整/出库及库存缺口阻断，拒绝时全库不�
       if (dependency === 'inbound') await prepared(db, 'inbound');
       if (dependency === 'outbound') await prepared(db, 'outbound');
       if (dependency === 'adjustment') {
-        const stock = (await db.get('SELECT packages,weight_tonnes FROM stock'))!;
+        const stock = (await db.get('SELECT packages,weight_tonnes FROM stock_aggregate'))!;
         await adjustStock(
           db,
           {

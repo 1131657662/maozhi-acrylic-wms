@@ -8,6 +8,7 @@ import { inboundBucketReversalProof } from './inbound-bucket-proof.ts';
 import { shipmentReversalRows } from './shipment-proof.ts';
 import { outboundBucketReversalProof } from './outbound-bucket-proof.ts';
 import { stockJournalLayersReady } from '../../db/schema-support.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 const incomplete = {
   code: 'ORIGINAL_EVIDENCE_MISSING',
@@ -36,15 +37,16 @@ function matches(doc: LifecycleDocument, rows: Row[]) {
   );
 }
 async function inspectLine(db: Database, row: Row) {
-  const params = [String(row.warehouse_code), String(row.product_code)];
+  const params = [String(row.warehouse_code), String(row.owner_code), String(row.product_code)];
   const later = await db.all(
     `SELECT id,operation_id,order_id,inbound_receipt_id FROM stock_journal
-    WHERE warehouse_code=? AND product_code=? AND inventory_layer='aggregate' AND source_del_flag=0 AND id>?
+    WHERE warehouse_code=? AND owner_code=? AND product_code=? AND inventory_layer='aggregate' AND source_del_flag=0 AND id>?
     ORDER BY id LIMIT 21`,
     [...params, Number(row.id)],
   );
+  const table = await stockReadTable(db);
   const stock = await db.get(
-    'SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND product_code=? AND source_del_flag=0',
+    `SELECT packages,weight_tonnes FROM ${table} WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
     params,
   );
   const before = { packages: Number(stock?.packages ?? 0), grams: stock ? decimalToGrams(stock.weight_tonnes) : 0 };
@@ -73,7 +75,7 @@ async function inspectLine(db: Database, row: Row) {
     blockers,
     line: {
       journalId: Number(row.id),
-      productCode: params[1]!,
+      productCode: params[2]!,
       warehouseCode: params[0]!,
       packagesDelta,
       weightDeltaGrams,

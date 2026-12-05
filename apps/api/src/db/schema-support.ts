@@ -9,6 +9,7 @@ const correctionBuckets = new WeakSet<object>();
 const stocktakeLayers = new WeakSet<object>();
 const bucketSwitches = new WeakSet<object>();
 const p3_0e = new WeakSet<object>();
+const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
   if (!(await db.get("SHOW TABLES LIKE 'stock_buckets'"))) return false;
@@ -20,6 +21,23 @@ export async function stockJournalLayersReady(db: Database): Promise<boolean> {
   if (!(await db.get("SHOW COLUMNS FROM stock_journal LIKE 'inventory_layer'"))) return false;
   layers.add(db.readCacheClock);
   return true;
+}
+// P3-2：050 之后聚合库存是 stock_aggregate；未应用 050 的旧库仍是 stock 基表。
+// 正结果按连接缓存，负结果每次复查（同一库可能在会话内迁移）。
+export async function stockAggregateReady(db: Database): Promise<boolean> {
+  const cached = aggregateTables.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const row = await db.get(
+    `SELECT TABLE_NAME AS name FROM information_schema.TABLES
+     WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='stock_aggregate' AND TABLE_TYPE='BASE TABLE'`,
+  );
+  const ready = Boolean(row);
+  aggregateTables.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+/** 运行时聚合库存读的表名（白名单字面量）；051 起新库恒为 stock_aggregate。 */
+export async function stockReadTable(db: Database): Promise<'stock_aggregate' | 'stock'> {
+  return (await stockAggregateReady(db)) ? 'stock_aggregate' : 'stock';
 }
 // 046 只服务件重桶更正证据；未应用 046 的旧库聚合更正/详情仍可用，桶更正必须 fail closed。
 export async function correctionBucketLinesReady(db: Database): Promise<boolean> {
@@ -48,7 +66,7 @@ export async function stocktakeLayersReady(db: Database): Promise<boolean> {
 // 049 P3-0e：异常包/粗位置/循环盘点。旧库（未应用 049）三组接口 fail closed，写入守卫 no-op。
 export async function p3_0eReady(db: Database): Promise<boolean> {
   if (p3_0e.has(db.readCacheClock)) return true;
-  if (!(await db.get('SHOW COLUMNS FROM stock LIKE \'rough_area\''))) return false;
+  if (!(await db.get(`SHOW COLUMNS FROM ${await stockReadTable(db)} LIKE 'rough_area'`))) return false;
   if (!(await db.get('SHOW COLUMNS FROM stock_buckets LIKE \'rough_area\''))) return false;
   if (!(await db.get("SHOW COLUMNS FROM cycle_counts LIKE 'inventory_layer'"))) return false;
   for (const table of [

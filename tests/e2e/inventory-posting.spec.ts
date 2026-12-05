@@ -17,7 +17,7 @@ test('B1a3 入库明确确认与同键重试，创建不入账', async ({ page }
     await loginInventory(page);
     const cell = await inventoryCell(db);
     const created = await receipt(page, cell);
-    expect((await db.get('SELECT packages FROM stock WHERE product_code=?', [cell.productCode]))?.packages).toBe(6);
+    expect((await db.get('SELECT packages FROM stock_aggregate WHERE product_code=?', [cell.productCode]))?.packages).toBe(6);
     await page.goto(`/inbound/${created.id}`);
     await expect(page.getByText('待确认 · 尚未计入库存', { exact: true })).toBeVisible();
     await screenshotWidths(page, 'b1a3-inbound-confirm');
@@ -28,7 +28,7 @@ test('B1a3 入库明确确认与同键重试，创建不入账', async ({ page }
     const key = (await request).headers()['idempotency-key']!;
     await expect(page.getByText('已入账，只读；调整请用数量更正', { exact: true })).toBeVisible();
     expect((await post(page, `/inbound/${created.id}/confirm`, {}, key)).status()).toBe(200);
-    expect((await db.get('SELECT packages FROM stock WHERE product_code=?', [cell.productCode]))?.packages).toBe(7);
+    expect((await db.get('SELECT packages FROM stock_aggregate WHERE product_code=?', [cell.productCode]))?.packages).toBe(7);
     expect((await db.all('SELECT id FROM stock_journal WHERE inbound_receipt_id=?', [created.id])).length).toBe(1);
     console.log('B1A3_E2E repeat_inbound_confirm=200 journal_rows=1 stock=6->7 created_stock_unchanged=true');
   } finally {

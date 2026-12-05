@@ -99,7 +99,7 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
     await expect(page.getByTestId('object-audit-timeline')).toContainText('登记盘盈发现商品');
     await screenshotWidths(page, 'b6e-2-discovery-completed');
     expect(
-      await db.get('SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND product_code=?', [
+      await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code=? AND product_code=?', [
         cell.warehouseCode,
         code,
       ]),

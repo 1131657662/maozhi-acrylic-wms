@@ -15,7 +15,7 @@ for (const kind of ['use', 'qualified'] as const) {
     try {
       const content =
         kind === 'use'
-          ? `USE \`${c.name}\`; UPDATE stock SET packages=0;`
+          ? `USE \`${c.name}\`; UPDATE stock_aggregate SET packages=0;`
           : `UPDATE \`${c.name}\`.stock SET packages=0;`;
       const file = await artifactFixture(c.db, { root: c.options.directory, at: new Date().toISOString(), content });
       const before = await originalBusinessFingerprint(c);

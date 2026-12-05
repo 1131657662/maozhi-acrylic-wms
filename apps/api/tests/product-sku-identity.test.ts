@@ -8,6 +8,7 @@ import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { rewindTo } from './migration-boundary.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 const origin = 'http://127.0.0.1:5173';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,14 +23,15 @@ async function loginWeb(app: Parameters<typeof request.agent>[0]) {
 }
 
 async function businessCounts(db: import('../src/db/mysql.ts').Database) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
     (SELECT COUNT(*) FROM master_products) products,
     (SELECT COUNT(*) FROM inbound_receipts) inbound,
     (SELECT COUNT(*) FROM outbound_orders) outbound,
-    (SELECT COUNT(*) FROM stock) stock,
+    (SELECT COUNT(*) FROM ${table}) stock,
     (SELECT COUNT(*) FROM stock_journal) journal,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) tonnes`);
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) tonnes`);
 }
 
 test('P2-1 034 回填商品 UUID/货主，库存与单据计数不变，down 守卫与再迁移可用', async () => {

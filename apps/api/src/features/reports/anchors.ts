@@ -7,7 +7,7 @@ import { cellFor, mark } from './periods.ts';
 import { markInterval } from './accumulate.ts';
 import { objectJson, nullableInt, optionalGrams } from './source-values.ts';
 import { reportCopy } from './copy.ts';
-import { stockBucketsReady } from '../../db/schema-support.ts';
+import { stockBucketsReady, stockReadTable } from '../../db/schema-support.ts';
 import { contains } from '../web-lists/query.ts';
 
 interface Anchors {
@@ -144,10 +144,11 @@ function bucketFilter(query: ReportQuery) {
 }
 export async function validateAnchors(db: Database, state: Anchors): Promise<void> {
   const filter = dimensionFilter(state.query);
+  const table = await stockReadTable(db);
   const rows = await db.all(
     `SELECT s.warehouse_code,s.product_code,s.packages,s.weight_tonnes,s.source_row_json,
     p.name AS productName,COALESCE(w.name,s.warehouse_code) AS warehouseName
-    FROM stock s JOIN master_products p ON p.code=s.product_code AND p.inventory_eligible=1
+    FROM ${table} s JOIN master_products p ON p.code=s.product_code AND p.inventory_eligible=1
     LEFT JOIN master_warehouses w ON w.code=s.warehouse_code WHERE s.source_del_flag=0 ${filter.sql}`,
     filter.values,
   );

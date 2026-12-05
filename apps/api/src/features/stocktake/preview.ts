@@ -8,12 +8,14 @@ import { isBlindHidden } from './visibility.ts';
 import { ensure } from '../../shared/errors.ts';
 import { discoveryState } from './discovery-validation.ts';
 import { assertStocktakeOwnerUnique, resolvedOwnerSql } from './owner-guard.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 export async function balanceMismatches(db: Database, id: string, warehouse: string): Promise<number> {
+  const table = await stockReadTable(db);
   const row = await db.get(
     `SELECT COUNT(*) AS n FROM stocktake_snapshots s
-    LEFT JOIN stock b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
-      AND b.owner_code=${resolvedOwnerSql('?', 's.product_code')}
+    LEFT JOIN ${table} b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
+      AND b.owner_code=${resolvedOwnerSql('?', 's.product_code', table)}
     WHERE s.stocktake_id=? AND (s.packages<>COALESCE(b.packages,0) OR s.weight_tonnes<>COALESCE(b.weight_tonnes,0))`,
     [warehouse, warehouse, id],
   );
@@ -110,6 +112,7 @@ async function bucketPreview(db: Database, take: Stocktake) {
 }
 
 export async function stocktakePreview(db: Database, id: string) {
+  const table = await stockReadTable(db);
   const take = await getStocktake(db, id);
   ensure(!isBlindHidden(take), 'STOCKTAKE_NOT_REVEALED', stocktakeCopy.revealFirst);
   if (take.inventoryLayer === 'bucket') return bucketPreview(db, take);
@@ -129,7 +132,7 @@ export async function stocktakePreview(db: Database, id: string) {
       ? Number(
           (
             await db.get(
-              `SELECT COUNT(DISTINCT b.product_code) AS n FROM stock b
+              `SELECT COUNT(DISTINCT b.product_code) AS n FROM ${table} b
     JOIN master_products p ON p.code=b.product_code AND p.inventory_eligible=1 AND p.source_del_flag=0
     WHERE b.warehouse_code=? AND b.source_del_flag=0 AND (b.packages<>0 OR b.weight_tonnes<>0)
     AND NOT EXISTS(SELECT 1 FROM stocktake_snapshots s

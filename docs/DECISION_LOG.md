@@ -1641,5 +1641,66 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 
 ## 现场接班与跨月提货对账（生效，2026-12-05）
 
+微信发货入口层级（2026-12-05 用户明确）：首先展示跨货主的待发货单列表，以货主和发货车号识别单据。点开一张单后，按 Web 计划展示本单产品明细。扫码或选件重从对应产品行进入。配色与控件仍为意向。见[端侧作业规格 §4](DEVICE_ENDPOINT_SPEC.md)。
+
+2026-12-05 补充。同一货主、仓库、车号、产品可对应不同收货方。用户在 Web 按收货方分别建计划，例如中新在龙山库的同车两单。用户确认装车时已分清每包给谁，现场按收货方分别记。端侧查同车列出各单和收货方，向另一家装货时主动切到该家计划，Web 按原计划分别确认实发。[设备规格 §4](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 用户确认微信切单顺序（生效）。切到另一张计划后先看该单产品，再点对应行的「扫码记录」。单行计划与多行计划均按此顺序。[设备规格 §4](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 用户确认微信选件重顺序（生效）。进入计划产品行后，先按标签找到批号和等级，再在该批的具体件重旁点「＋」记一包。同重跨批分别记录，汇入本行小计。[设备规格 §4.1](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 用户确认微信选件重的两种记数方式（生效）。现场以逐包核标签、核好一包点一次「＋」为主，也保留直接填写同批同等级同件重包数的入口。[设备规格 §4.1](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 用户确认「本趟未装」为现场可选的逐行标记（生效）。已知本趟没有装的产品可明确标记，其余无人登记的行保持「尚无装车记录」。两类行分别展示，均允许其余已装行回传。本趟标记的作用范围是当前趟次与计划行，原单余量由 Web 经办人处理。[设备规格 §5.1](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 用户确认装车中途收到新增规格时，两种作业顺序都需支持（生效，待实现）。有网时可由 Web 经办人先改计划，仓管员取到新行再登记。PDA 无网时也可先按新通知装货、现场记录实物，联网后补传，待 Web 有正式计划行再核对归入。库存以 Web 确认实发为准。[设备规格 §5.1](DEVICE_ENDPOINT_SPEC.md) · [原单变更方案](IMPLEMENTATION_PLAN.md)
+
+2026-12-05 原单变更方案（生效，待实现）。同一张通知由 Web 经办人点「变更计划」，在原单一次完成取消余量、新增规格及原行加减量。手持端取到变更后在原趟继续作业。被取消且已有装车记录的行保留记录，现场核对实际装卸后由 Web 确认。[设备规格 §5.1](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 补充离线换规格的验码设计（待实现）。旧单 003 临时改发 006 时，原行仍按 003 校验。现场按变更通知显式指定 006 后，按本机货主目录逐包核验，匹配的包暂记在本趟 006 下。未知包保留原码待核对，正式归行由 Web 对照新版计划办理。[设备规格 §5.1](DEVICE_ENDPOINT_SPEC.md)
+
 - 一趟通常一人负责，偶尔换人接班；手持端需覆盖原趟交接。页面稿为评审草案。[设备规格](DEVICE_ENDPOINT_SPEC.md)
 - 11 月通知 100 包、当月实发已确认 96 包、剩余 4 包明确 12 月提时，11 月按 96 包对账，4 包留在原通知，下月按实际发货入账。正式月单按货主使用用户的积木报表格式。内部硬关账是否允许仍有待提通知另议。[打印规格](PRINT_SPEC.md) · [Web 审查](WEB_OPERATIONS_DESIGN_REVIEW.md)
+
+2026-12-05 装车差额处置（生效，待实现验收）。计划 4 包、3 吨，实际已装 10 包、2.8 吨时，分别显示多 6 包、少 0.2 吨。是否按当前实装收单或再加装一包，由经办人按业务决定。Web 按最后确认的实发记账。[出库事实 §3](OUTBOUND_FACT_SPEC.md)
+
+2026-12-05 空车换车（生效，待实现验收）。来车不合适、一包未装离场，原通知保留全部待发量。上游重新安排车辆并给出新车号后，Web 在原单登记换车，保留原车号和变更记录，新车沿原单装货。旧车此次没有实发和库存流水。[设备规格 §5.1](DEVICE_ENDPOINT_SPEC.md)
+
+2026-12-05 中新发货通知行合同号（已确认，生效）。合同号来自中新原始发货单，由仓库逐行照抄，允许留空。空合同号的行可正常建计划、登记装车和确认实发。同品多行按选定的原计划行归集。[出库事实 §4.1](OUTBOUND_FACT_SPEC.md) · [方案审定稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md)
+
+2026-12-05 仓库审定逐行收尾、整车待补重量和已发月单更正（生效，待实施验收）。① 上游明确取消某行尾数，开单仓管员可在 Web 直接结束该行待发并填原因，留操作人、时间和取消量；无需管理员审批，其他行照常提货，不改实发和流水。此前「管理员代为逐行收尾」建议已废弃，由本决定取代；既有整单短关权限另按双角色规格。② 某款已装但实重完全未知，整趟保留各行已记明细，补齐后一次确认。③ 月单原版留存可重印，默认按受影响趟次出上月更正版，列原因与差额；货主要求本月列调整时只计一次。正式样张和设备实测依既定批次办理。[交接稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md) · [角色权限](MULTI_USER_SPEC.md) · [出库事实](OUTBOUND_FACT_SPEC.md) · [打印规格](PRINT_SPEC.md)
+
+2026-12-05 微信跨仓看单、按行登记与逐包撤回（设计口径生效，正式端待实现验收）。微信待发货默认显示全部仓库，可选单仓。每行均提供扫码、手输完整条码和选件重，中新与加成都可使用。扫码和手输按同一货主目录核验同一码，选件重按本仓本货主本商品的件重资料。三种入口均可查看本行记录并撤回指定包；同重多包按原批号、等级和件重减一，保留操作痕迹。撤回更新有效装车量；已经确认的实发由 Web 更正。PDA 离线撤回与恢复联网后的回传沿用原单、原行和去重规则。[设备规格](DEVICE_ENDPOINT_SPEC.md) · [逐页设计](HANDHELD_PAGE_REVIEW.md) · [微信交互预览](WECHAT_DISPATCH_PREVIEW.html)
+
+2026-12-05 本行记录与本趟回传入口（设计口径生效，正式端待实施验收）。微信扫码操作下方优先显示当前原计划行最近的有效包码和件重。「本行记录」只看本单本趟所选行，可核对或撤回，返回原作业页。整趟回传仅在发货详情进入的本单本趟汇总办理；同车不同收货方仍分单回传。[设备规格](DEVICE_ENDPOINT_SPEC.md) · [逐页设计](HANDHELD_PAGE_REVIEW.md)
+
+2026-12-05 微信发货详情短屏与计划包吨（设计口径生效，正式端待实施验收）。完整收货方单头随产品滚动，滑出后保留一行收货方与车号，底部保留本趟复核。所有现场计划量统一先包后吨，原通知数与开单时库存均重换算的「约」数各自标清；缺少可用均重时保留待估状态。已记与实发独立累计。[设备规格](DEVICE_ENDPOINT_SPEC.md) · [出库事实](OUTBOUND_FACT_SPEC.md)
+
+2026-12-05 微信发货模块交互深化（设计评审稿，正式端待实施验收）。同车分单标识和多条件搜单、长单展开原行、件重按批号等级及重量搜索、本行撤回、整趟复核与版本回执形成一条操作路径。上次已回传且未修改时查看原回执；修改后重新复核并回传，保留先前回执。Web 确认实发与库存的规则继续生效。[设备规格](DEVICE_ENDPOINT_SPEC.md) · [微信交付与验收](HANDHELD_PAGE_REVIEW.md#微信发货交付与验收)
+
+2026-12-05 微信本单产品排序、视觉层次及货主简称（设计评审，正式端和货主字段待实施）。列表可切显示顺序，原单原行归属保留。收货方降低字重，产品、规格、计划与本行已记作为详情重点。建议货主档案新增可选简称，作业端简称优先、缺失回退全称，正式名称快照保留。[设备规格](DEVICE_ENDPOINT_SPEC.md) · [微信设计与主数据建议](HANDHELD_PAGE_REVIEW.md#微信发货交付与验收)
+
+2026-12-05 微信发货首页精简（设计稿）。底部「发货」标识当前模块，导航栏下直接显示搜索框；列表以「发货计划」为标题，涵盖各作业状态。[设备规格](DEVICE_ENDPOINT_SPEC.md)
+
+## P3-2 完整 StockBalance 双层读模型与删除 `stock` 兼容视图（生效，t1 规格口径，2026-12-05；**051 归本批**）
+
+2026-12-05 P3-2 开工（分支 `codex/p3-2-stock-balance`，起点 `master@037a3ddd`）：P3-1 已合并 master `1041addc` 并收尾 `037a3ddd`，050 已应用预览（`stock` 视图 127 行 = `stock_aggregate` 126 + `stock_legacy` 1/P001）。本批按 `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8、`P3_3B_SPEC` §4.4 与 P31-6/P31-15 完成只读 `StockBalance` 并删除过渡视图。**本条只登记 t1 规格口径；不创建 051、不改代码/测试/夹具/Web、不应用任何库、不合并 master**，实现细节以 [P3_2_SPEC.md](P3_2_SPEC.md) 为准。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P32-1 | **迁移判断与编号**：P3-2 需要 **051**（`DROP VIEW stock`；不改表、不搬数据）；050 之后首号，不复用不跳号；t1 只交文档，051 由 t2 创建/注册并在克隆库演练。**未创建/未注册 051 前不得写「视图已删除」**。 | `P3_2_SPEC.md` §2；`IMPLEMENTATION_PLAN` P3-2 |
+| P32-2 | **先切读、后删视图**：t2 必须先让全部运行时读改用 `stock_aggregate`/解析表名并跑通定向与受影响 E2E，再创建/应用 051；051 up 用不带 `IF EXISTS` 的 `DROP VIEW stock`，视图缺失/被改写/结构不完整一律 fail closed。051 后运行时、测试、验收 SQL 不得再依赖 `stock` 视图。 | `P3_2_SPEC.md` §2.2/§2.3；P31-6 |
+| P32-3 | **表名解析 helper**：`db/schema-support.ts` 新增 `stockAggregateReady`/`stockReadTable`，按 `information_schema.TABLES` 返回 `stock_aggregate`（新库）或 `stock`（未应用 050 的旧库）；只返回白名单字面量、正结果按 `readCacheClock` 缓存、负结果复查。运行时读一律使用；`FROM stock` 只允许留在迁移历史 SQL、050/049/032 迁移守卫、`through<050` 测试分支与 `stock_legacy` 自身。 | `P3_2_SPEC.md` §3.2；`db/schema-support.ts` |
+| P32-4 | **完整只读 StockBalance**：补齐 `getAggregate`/`aggregateRows`/`getBuckets`/`bucketBalances`/`cellBalances(db,filter,at)`/`totalPackages`/`totalTonnes`/`available(db,key,layer,bucketKey?)`；`pendingByLayer` 键改为仓库+货主+商品并补 `o.owner_code`；`layerDelta` 补 alias 列变体供看板复用。**本批只交付读侧**；`applyInbound/applyOutbound/applyAdjust/applyStocktake/reverse` 仍留各写入模块，不搬事务/错误码；不建 reservation、`available` 只读提示。 | `P3_2_SPEC.md` §3；`features/stock/balance.ts`；P3B2B2-17 F5 |
+| P32-5 | **消费方接入**：库存页/导出、报表锚点与看板 CTE、截止库存/040 快照、盘点快照/差异/守卫、循环盘点、旧 `/stock` 出库可用量、出库选桶候选、主数据停用/货主候选、单据证据、负库存告警、粗位置、备份基线全部改走解析表名/`StockBalance`；写入事务内的锁定读/校验 SQL 可留在写入模块但只换表名。响应字段/排序/单位/错误码不变；不新增公开路由。 | `P3_2_SPEC.md` §4；`P3_3B_SPEC` §4.4 |
+| P32-6 | **051 down 与回退**：down 守卫要求 `stock` 名称不存在、aggregate/legacy 结构完整、legacy 仍全部软删 0/0，然后精确重建 050 视图（显式列清单、`SQL SECURITY INVOKER`、`ALGORITHM=UNDEFINED`）；down 顺序必须是 051（重建视图）→ 050（`guardAggregateKeyDown` 校验后 DROP VIEW 并还原）。全量 down 链各加 051 一步；050 专属测试隔离到 through 050。 | `P3_2_SPEC.md` §2.4/§2.5 |
+| P32-7 | **`stock_legacy` 只读归档**：051 后不进入任何日常读/合计/可用量/报表/盘点/导出；不并入 aggregate、不删除、不建触发器；备份/恢复仍包含该物理表，库存 inventory 指纹只来自 `stock_aggregate`（预览 126 行/4637 包/1393.1562 吨）。归档/冷存另行立项并按会计留存与用户确认。 | `P3_2_SPEC.md` §5；P31-15/§4.2 |
+| P32-8 | **测试/夹具/验收 SQL**：新增 `stock-view-drop-migration.test.ts` 与 `stock-balance.test.ts`；最新 schema 的 API 测试/脚本/E2E 读 SQL 改 `stock_aggregate`，`through<050` 保留 `stock`；`scripts/stock-fixture.ts` 与 `scripts/e2e-source-fixtures.ts` 先解析表名再探测列；13 个 `verify-*.sql` 改 aggregate 且语句数/列断言不变；读 SQL 条数断言只随有意统一更新并说明；不得删断言或放宽阈值。 | `P3_2_SPEC.md` §6 |
+| P32-9 | **不变量与证据边界**：051 前后 `stock_aggregate`/`stock_legacy`/`stock_journal`/`stock_buckets` 行数与逐行指纹不变；对 `source_del_flag=0` 的聚合和实桶，库存页/报表/盘点/可用量结果逐字段不回归；一层只算一次、影子不计、桶行聚合 delta=0；旧库不 500。代码完成/单测/构建/克隆演练/预览应用/生产验收分别报告，不得互相替代。 | `P3_2_SPEC.md` §1/§7 |
+| P32-10 | **t1 交付边界**：本笔只交付 `P3_2_SPEC.md` + 本台账 + `IMPLEMENTATION_PLAN` + `docs/README`；**不创建 051、不注册迁移、不改产品代码/测试/夹具/Web、不应用预览/样本库、不写 `.dsh`、不合并 master**。t2 实现、t3 独立验证、t4 评审、t5 收口 L3/验收。 | `docs/P3_2_SPEC.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/README.md` |
+| P32-11 | **明确不做**：不搬写服务、不做预占/锁定、不做分层周转/分层列与报表按货主/层完整重构（P5-1）、不做库存页新增路由/新列/分层筛选（P5-1）、不改契约字段/Web/端侧、不迁历史单据/期初、不做 P2-6/P5-1、不应用 `maozhi_dev_sample`/生产。发现必须扩大时停下报告。 | `P3_2_SPEC.md` §1/§4 |
+| P32-12 | **开工基线**：`master@037a3ddd`；050 applied（preview `maozhi_preview_ee33f6c8441a55c0`：`stock`=VIEW 127 = aggregate 126 + legacy 1/P001，4637 包/1393.1562 吨、journal 846、bucket 0）；`stock_journal`/桶层 044–049 不回改；P3-2 不改 P3-1 的 `product_code`/`product_id` 双身份与等价唯一键。合并/推送需用户明确批准。 | `P3_2_SPEC.md` §1；P31-17 |
+| P32-13 | **t2 实现与 t4→t6 修复（2026-12-05，未合并 master）**：t2 `51a372cb` 实现 051、`stockReadTable`、完整只读 `StockBalance`、消费方切换、测试/夹具/脚本/E2E；t3 Web 30 spec 99/99、P3-1 vs P3-2 API 快照 0 差异；t4 发现 18 个稳定红灯+2 low；t6 `32bc152a` 修复 catalog-fixture（`physicalStockTable` 保留逻辑键）、inbound-per-line、verify-inventory-posting（按物理表分流）、analysis-cache（schema 探测预热/缓存）、inventorySnapshot、stock-balance 6 用例、verify-catalog-migration、t3/.dsh 表述；t7 复审 **pass**（无 findings）。**代码/L3 SHA `32bc152a`；期间 P5 docs 提交不属于 P3-2 产品代码。** | `P3_2_ACCEPTANCE.md` §1/§4；`P3_2_SPEC.md`；`.dsh/features/inventory.md` |
+| P32-14 | **t5 收口与 L3（2026-12-05，未合并 master）**：`32bc152a` 一次常规 L3——完整单测 **936/936 pass**（exit 0，3,106,853 ms）；完整 E2E **主 436/436 + 目录 20/20**，均 0 failed/0 flaky，2/2 exit 0；未重跑同 SHA、未用 retries 刷绿。`check:preflight`/`build` exit 0。**未应用预览（仍 050，051 应用另立批准）、未合并 master；合并/推送需用户明确批准**。L3 通过、flaky 状态、可合并性三结论分离；本批不把 L3 绿写成生产可用。 | `P3_2_ACCEPTANCE.md` §3/§6；`E2E_FLAKE_LEDGER`（本轮 flaky 0，无新增 FL） |
+
+规则：①本条只登记 P3-2 规格与 051 设计，业务口径以 `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8 与 `P3_3B_SPEC` §4 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效；③视图是过渡读兼容层，P3-2 必须删除并登记；④写服务仍留各写入模块，不得把「只读 StockBalance」写成「写服务已统一」；⑤不改 044–049/`stock_journal`/桶层语义，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t2/t5 只增不删地补验证数字与合并信息。

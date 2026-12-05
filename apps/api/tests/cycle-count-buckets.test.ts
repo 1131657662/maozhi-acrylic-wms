@@ -61,7 +61,7 @@ test('P3-0e 循环盘点（件重桶层）：完整桶键抽盘、只暂停抽�
     await seedBucket(db, productId, 305500, 2, 'A区');
     await seedBucket(db, productId, 306000, 1, null);
     const aggregateBefore = await db.get(
-      "SELECT packages,weight_tonnes FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0",
+      "SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0",
     );
     const journalBefore = Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n);
 
@@ -188,7 +188,7 @@ test('P3-0e 循环盘点（件重桶层）：完整桶键抽盘、只暂停抽�
     assert.equal(await bucketPieces(db, productId, 306000), 2);
     assert.deepEqual(
       await db.get(
-        "SELECT packages,weight_tonnes FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0",
+        "SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0",
       ),
       aggregateBefore,
       '桶层回写不得改变聚合层',

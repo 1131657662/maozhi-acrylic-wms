@@ -75,7 +75,7 @@ test('B4g 清点三通道、人工归属、撤销与导出一致，带入可改�
     await page.getByRole('button', { name: '清点工作台', exact: true }).click();
     await expect(drawer.getByLabel('条码或片段', { exact: true })).toHaveCount(0);
     await expect(drawer.getByRole('button', { name: '撤销上一条' })).toBeDisabled();
-    expect(await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [cell.productCode])).toEqual({
+    expect(await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [cell.productCode])).toEqual({
       packages: 5,
       weight_tonnes: '1.5000',
     });

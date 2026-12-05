@@ -57,7 +57,7 @@ try {
     'EXPLAIN SELECT id,action,created_at FROM operation_log ORDER BY created_at DESC,id DESC LIMIT 50',
   );
   report.reconciliation = await context.db.all(
-    "SELECT COUNT(*) AS rows_count,SUM(packages) AS packages,SUM(weight_tonnes) AS tonnes FROM stock WHERE source_del_flag=0 AND product_code LIKE 'WL-P%'",
+    "SELECT COUNT(*) AS rows_count,SUM(packages) AS packages,SUM(weight_tonnes) AS tonnes FROM stock_aggregate WHERE source_del_flag=0 AND product_code LIKE 'WL-P%'",
   );
   assert.equal(Number((report.reconciliation as { rows_count: string }[])[0]!.rows_count), 10000);
   const file = '.local/evidence/b1b1-query-performance.json';

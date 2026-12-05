@@ -13,7 +13,7 @@ test('80 scans against plan 100 close and reopen without stock changes, with ide
   const c = await fixture();
   try {
     await c.db.run("UPDATE outbound_lines SET planned_packages=100 WHERE order_id='DEMO-001'");
-    const stock = await c.db.all('SELECT * FROM stock');
+    const stock = await c.db.all('SELECT * FROM stock_aggregate');
     for (let i = 0; i < 80; i++) {
       const barcode = `CLOSE-${i}`;
       await addV1Fixture(c.db, { barcode, product: 'ACR-032', tonnes: '0.3025' });
@@ -40,7 +40,7 @@ test('80 scans against plan 100 close and reopen without stock changes, with ide
       expected: await getOrder(c.db, plan.id),
     });
     assert.ok(closedAgain.scanClosedAt);
-    assert.deepEqual(await c.db.all('SELECT * FROM stock'), stock);
+    assert.deepEqual(await c.db.all('SELECT * FROM stock_aggregate'), stock);
     assert.equal((await c.db.all("SELECT id FROM operation_log WHERE action='scan.reopen'")).length, 1);
     console.log('B4D_CLOSE planned=100 scans=80 status=open closed=true reopen=null reclose=true stock_unchanged=true');
   } finally {

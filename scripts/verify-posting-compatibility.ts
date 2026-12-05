@@ -12,7 +12,7 @@ async function digest(db: Database) {
   const snapshots = await Promise.all([
     db.all('SELECT id,status,source_id FROM inbound_receipts ORDER BY id'),
     db.all('SELECT id,status,source_id FROM outbound_orders ORDER BY id'),
-    db.all('SELECT * FROM stock ORDER BY warehouse_code,product_code,source_del_flag'),
+    db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,product_code,source_del_flag'),
     db.all('SELECT id,packages_delta,tonnes_delta,source_business_type,source_row_json FROM stock_journal ORDER BY id'),
   ]);
   return createHash('sha256').update(JSON.stringify(snapshots)).digest('hex');

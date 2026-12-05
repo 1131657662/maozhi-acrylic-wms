@@ -5,6 +5,7 @@ import { publishCatalog } from '../src/features/catalog/publish.ts';
 import { readEntries, getVersion } from '../src/features/catalog/repository.ts';
 import { contentHash, bytesHash } from '../src/features/catalog/hash.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { physicalStockTable } from '../../../scripts/stock-fixture.ts';
 
 export { actor, fact };
 export async function catalogFixture() {
@@ -33,15 +34,22 @@ export async function publish(db: Database, id: number) {
 }
 export async function catalogSnapshot(db: Database) {
   const result: Record<string, unknown> = {};
-  for (const table of CATALOG_SNAPSHOT_TABLES)
-    result[table] = (await db.all(`SELECT * FROM ${table}`)).map((r) => JSON.stringify(r)).sort();
+  for (const [key, table] of await catalogSnapshotTables(db))
+    result[key] = (await db.all(`SELECT * FROM ${table}`)).map((r) => JSON.stringify(r)).sort();
   return result;
 }
 export async function catalogRowCounts(db: Database) {
   const result: Record<string, unknown> = {};
-  for (const table of CATALOG_SNAPSHOT_TABLES)
-    result[table] = Number((await db.get(`SELECT COUNT(*) AS rowCount FROM ${table}`))?.rowCount ?? 0);
+  for (const [key, table] of await catalogSnapshotTables(db))
+    result[key] = Number((await db.get(`SELECT COUNT(*) AS rowCount FROM ${table}`))?.rowCount ?? 0);
   return result;
+}
+async function catalogSnapshotTables(db: Database): Promise<[string, string][]> {
+  // 逻辑键保留 stock，物理表按 050/051 解析，避免 051 后 SELECT * FROM stock 报错。
+  return [
+    ...CATALOG_SNAPSHOT_TABLES.map((table) => [table, table] as [string, string]),
+    ['stock', await physicalStockTable(db)],
+  ];
 }
 const CATALOG_SNAPSHOT_TABLES = [
   'catalog_versions',
@@ -56,7 +64,6 @@ const CATALOG_SNAPSHOT_TABLES = [
   'scan_fact_context',
   'scan_submissions',
   'outbound_orders',
-  'stock',
   'stock_journal',
   'operation_log',
   'idempotent_commands',

@@ -35,7 +35,7 @@ const screenshotReports = [
 test.beforeAll(async () => {
   const db = e2eDatabase();
   try {
-    const fixture = await db.get("SELECT COUNT(*) AS count FROM stock WHERE product_code='B3C-DAY'");
+    const fixture = await db.get("SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code='B3C-DAY'");
     if (Number(fixture?.count ?? 0) === 0) await seedB3cFixtures(db);
   } finally {
     await db.close();

@@ -73,8 +73,8 @@ try {
     GROUP BY f.plan_id,f.catalog_version ORDER BY f.plan_id,f.catalog_version`;
   console.log(sql);
   console.log(JSON.stringify(await db.all(sql)));
-  console.log("SELECT * FROM stock WHERE product_code='TEST-ERP'");
-  console.log(JSON.stringify(await db.all("SELECT * FROM stock WHERE product_code='TEST-ERP'")));
+  console.log("SELECT * FROM stock_aggregate WHERE product_code='TEST-ERP'");
+  console.log(JSON.stringify(await db.all("SELECT * FROM stock_aggregate WHERE product_code='TEST-ERP'")));
 } finally {
   await db.close();
 }

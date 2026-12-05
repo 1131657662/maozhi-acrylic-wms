@@ -38,7 +38,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
         ),
         1,
       );
-      assert.deepEqual(await db.get('SELECT packages,weight_tonnes FROM stock'), {
+      assert.deepEqual(await db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), {
         packages: 6,
         weight_tonnes: '1.8000',
       });

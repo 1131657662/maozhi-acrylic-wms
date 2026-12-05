@@ -2,7 +2,7 @@ import type { MasterCatalog } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { stockBucketsReady } from '../../db/schema-support.ts';
-import { p3_0eReady } from '../../db/schema-support.ts';
+import { p3_0eReady, stockReadTable } from '../../db/schema-support.ts';
 
 export interface MasterReference {
   kind: string;
@@ -40,8 +40,9 @@ export async function masterReferences(db: Database, catalog: MasterCatalog, cod
   }
   if (product || catalog === 'warehouses') references.push(...(await inventoryReferences(db, { product, code })));
   if (owner) {
+    const table = await stockReadTable(db);
     const stock = await db.get(
-      'SELECT 1 FROM stock WHERE owner_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1',
+      `SELECT 1 FROM ${table} WHERE owner_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1`,
       [code],
     );
     const bucket = (await stockBucketsReady(db))
@@ -112,7 +113,7 @@ export async function assertMasterUnused(db: Database, catalog: MasterCatalog, c
   if (
     catalog === 'warehouses' &&
     ((await db.get(
-      'SELECT 1 FROM stock WHERE warehouse_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1',
+      `SELECT 1 FROM ${await stockReadTable(db)} WHERE warehouse_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1`,
       [code],
     )) ||
       ((await stockBucketsReady(db)) &&

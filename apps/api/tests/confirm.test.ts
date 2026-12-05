@@ -25,8 +25,8 @@ test('确认按实重扣减一次，重复确认返回原结果', async () => {
     const first = await confirmOutbound(db, command);
     const replay = await confirmOutbound(db, command);
     assert.deepEqual(replay, first);
-    assert.equal((await db.get('SELECT packages FROM stock'))?.packages, 4);
-    assert.equal((await db.get('SELECT weight_tonnes FROM stock'))?.weight_tonnes, '1.2000');
+    assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 4);
+    assert.equal((await db.get('SELECT weight_tonnes FROM stock_aggregate'))?.weight_tonnes, '1.2000');
     assert.equal((await db.all('SELECT * FROM stock_journal')).length, 1);
     assert.equal((await db.all("SELECT * FROM operation_log WHERE action='outbound.confirm'")).length, 1);
     await assert.rejects(confirmOutbound(db, { ...command, key: randomUUID() }), { code: 'STALE_PLAN' });
@@ -45,7 +45,7 @@ test('库存不足使确认、流水和状态一起回滚', async () => {
     assert.equal((await getOrder(db, frozen.id)).status, 'open');
     assert.equal((await getOrder(db, frozen.id)).scanClosedAt, frozen.scanClosedAt);
     assert.equal((await db.all('SELECT * FROM stock_journal')).length, 0);
-    assert.equal((await db.get('SELECT packages FROM stock'))?.packages, 6);
+    assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 6);
   } finally {
     await dispose();
   }

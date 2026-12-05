@@ -44,7 +44,7 @@ test('B5c-3 发货响应丢失，返回核对再提交保留原键和正文且�
   expect(records.effectivePackages).toBe(101);
   const db = e2eDatabase();
   try {
-    const stock = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [
+    const stock = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [
       order.lines[0]!.productCode,
     ]);
     expect([Number(stock!.packages), Number(stock!.weight_tonnes)]).toEqual([99, 30]);

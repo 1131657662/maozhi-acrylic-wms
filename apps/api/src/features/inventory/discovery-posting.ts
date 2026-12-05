@@ -7,6 +7,7 @@ import { effectiveDateFor, type EffectiveDate } from './effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertStocktakeOwnerUnique, resolvedOwnerSql } from '../stocktake/owner-guard.ts';
 import { assertNoShadowSwitch } from '../stock/bucket-switch/guard.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 async function lockDiscoveries(db: Database, id: string, warehouse: string) {
   const lines = await db.all(
@@ -91,8 +92,9 @@ async function writeBatch(
 }
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
   await lockDiscoveries(db, operation.targetId, warehouse);
+  const table = await stockReadTable(db);
   const changed = await db.all(
-    `SELECT d.product_code,${resolvedOwnerSql('?', 'd.product_code')} AS owner_code
+    `SELECT d.product_code,${resolvedOwnerSql('?', 'd.product_code', table)} AS owner_code
      FROM stocktake_discovery_lines d
      WHERE d.stocktake_id=? AND (d.packages<>0 OR d.weight_grams<>0)`,
     [warehouse, operation.targetId],
@@ -108,7 +110,7 @@ export async function postDiscoveredInventory(db: Database, operation: Inventory
     count = 0;
   for (;;) {
     const rows = await db.all(
-      `SELECT d.product_code,d.packages,d.weight_grams,p.id AS product_id,${resolvedOwnerSql('?', 'd.product_code')} AS owner_code
+      `SELECT d.product_code,d.packages,d.weight_grams,p.id AS product_id,${resolvedOwnerSql('?', 'd.product_code', table)} AS owner_code
       FROM stocktake_discovery_lines d JOIN master_products p ON p.code=d.product_code
       WHERE d.stocktake_id=? AND d.product_code>? AND (d.packages<>0 OR d.weight_grams<>0)
       ORDER BY d.product_code LIMIT ?`,

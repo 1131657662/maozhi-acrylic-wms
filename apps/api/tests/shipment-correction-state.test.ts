@@ -26,7 +26,7 @@ test('B5c-2 confirmed correction reopens pending; replenishment closes with orig
     const preview = (await c.web.get(`/api/v1${c.path}/lifecycle`).expect(200)).body.data;
     assert.equal(preview.allowed, true);
     await c.send(`${c.path}/reverse`, { reason: '交错流水全部撤销', expectedToken: preview.token }).expect(200);
-    assert.equal((await c.db.get("SELECT packages FROM stock WHERE product_code='ACR-032'"))!.packages, 200);
+    assert.equal((await c.db.get("SELECT packages FROM stock_aggregate WHERE product_code='ACR-032'"))!.packages, 200);
     console.log(
       'B5C2_STATE confirmed=100 correction=-20 partial_pending=20 replenished=20 confirmed=true interleaved_reverse_stock=200',
     );

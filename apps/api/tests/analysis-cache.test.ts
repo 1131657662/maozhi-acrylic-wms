@@ -9,6 +9,7 @@ import { confirmInbound } from '../src/features/inbound/confirm.ts';
 import { analysis, clearAnalysisCache } from '../src/features/analysis/cache.ts';
 import { readAnalysis } from '../src/features/analysis/read.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 test('analysis coalesces and clones, keys by range/basis, expires and invalidates after writes', async (t) => {
   const c = await numberingFixture(),
@@ -50,6 +51,8 @@ test('analysis executes a fixed number of batch reads in one snapshot', async ()
   const c = await numberingFixture(),
     query = { fromDay: shanghaiToday(), toDay: shanghaiToday(), basis: 'posted' as const };
   try {
+    // 051 的表名探测按 readCacheClock.version 缓存；预热到快照外，快照内只统计业务查询（12 条）。
+    await stockReadTable(c.db);
     const sql: string[] = [];
     await c.db.readSnapshot(async (tx) => {
       const all = tx.all.bind(tx);

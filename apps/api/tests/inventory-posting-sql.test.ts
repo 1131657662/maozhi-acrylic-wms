@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 import { insertStockCell } from '../../../scripts/stock-fixture.ts';
+import { physicalStockTable } from '../../../scripts/stock-fixture.ts';
 
 // P3-1 F2：同仓同商品多货主时，聚合流水链必须按 owner 分区/关联，不能跨货主串链。
 test('P3-1 F2 库存流水校验按 owner 分区：同仓同商品两货主各自平衡', async () => {
@@ -68,7 +69,11 @@ test('P3-1 F2 库存流水校验按 owner 分区：同仓同商品两货主各�
     await journal(operations[2]!, 'DEMO-SUPPLIER', 2, 5, '0.6000', '1.5000');
     await journal(operations[3]!, secondOwner, 1, 4, '0.3000', '1.2000');
 
-    const sql = readFileSync('scripts/sql/verify-inventory-posting.sql', 'utf8');
+    const stockTable = await physicalStockTable(c.db);
+    const sql = readFileSync('scripts/sql/verify-inventory-posting.sql', 'utf8').replace(
+      /\bstock_aggregate\b/g,
+      stockTable,
+    );
     const statements = sql
       .replace(/^--.*$/gm, '')
       .split(';')

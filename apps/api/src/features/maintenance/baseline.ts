@@ -1,7 +1,7 @@
 import { RESTORE, physicalBaselineSchema, type BackupBaseline } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { databaseTables, fingerprint, sqlIdentifier, tableFingerprint } from './baseline-tables.ts';
-import { stockBucketsReady } from '../../db/schema-support.ts';
+import { stockBucketsReady, stockReadTable } from '../../db/schema-support.ts';
 
 export async function captureBaseline(db: Database): Promise<Extract<BackupBaseline, { version: 2 }>> {
   const names = await databaseTables(db),
@@ -21,11 +21,12 @@ export async function captureBaseline(db: Database): Promise<Extract<BackupBasel
   });
 }
 async function captureInventory(db: Database) {
+  const table = await stockReadTable(db);
   const totals = await db.get(
-    'SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock',
+    `SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM ${table}`,
   );
   const cells = await db.all(
-    'SELECT warehouse_code,product_code,source_del_flag,packages,weight_tonnes FROM stock ORDER BY warehouse_code,product_code,source_del_flag',
+    `SELECT warehouse_code,product_code,source_del_flag,packages,weight_tonnes FROM ${table} ORDER BY warehouse_code,product_code,source_del_flag`,
   );
   const buckets = (await stockBucketsReady(db))
     ? await db.get(

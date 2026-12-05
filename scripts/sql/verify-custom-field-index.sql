@@ -57,9 +57,9 @@ SELECT object_type,field_key,COUNT(*) AS rows_indexed
 FROM custom_field_index GROUP BY object_type,field_key ORDER BY object_type,field_key;
 
 -- 7 信息项：P2-5 不碰库存/单据；迁移前后逐项应相等。
-SELECT 'stock' k,COUNT(*) c FROM stock
+SELECT 'stock' k,COUNT(*) c FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'inbound_receipts',COUNT(*) FROM inbound_receipts
 UNION ALL SELECT 'outbound_orders',COUNT(*) FROM outbound_orders
 ORDER BY k;
-SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock;
+SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock_aggregate;

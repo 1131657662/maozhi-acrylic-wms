@@ -37,7 +37,7 @@ test('同单混版：目录移除旧码、改重后，原事实/摘要不变且�
     assert.equal((await getOrder(db, mixed.id)).digest, frozen.digest);
     const confirmed = await confirmOutbound(db, { planId: mixed.id, expected: frozen, key: randomUUID(), actor });
     assert.equal(confirmed.status, 'confirmed');
-    assert.equal((await db.get("SELECT packages FROM stock WHERE product_code='ACR-032'"))?.packages, 3);
+    assert.equal((await db.get("SELECT packages FROM stock_aggregate WHERE product_code='ACR-032'"))?.packages, 3);
     console.log(
       'B1C1_MIXED versions=[1,1,2] grams=900000 old_fact_unchanged=true publish_digest_unchanged=true empty_v3_confirm=success',
     );

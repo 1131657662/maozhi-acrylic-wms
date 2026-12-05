@@ -1,6 +1,7 @@
 import type { Database } from './mysql.ts';
 import { createHash } from 'node:crypto';
 import { intValue, jsonRow, optional, readSampleCsv, required, type SampleRow } from './sample-reader.ts';
+import { stockReadTable } from './schema-support.ts';
 
 const defaultOwner = '(SELECT code FROM master_owners WHERE is_default=1)';
 const defaultOwnerName = '(SELECT name FROM master_owners WHERE is_default=1)';
@@ -12,7 +13,7 @@ export async function seedHistory(db: Database, now: string): Promise<void> {
   const outboundLines = readSampleCsv('outbound_order_detail');
   const stock = readSampleCsv('stock');
   // 050（P3-1）后聚合库存改名 stock_aggregate 且必须写 product_id；旧库仍写 stock。
-  const aggregateKey = Boolean(await db.get("SHOW COLUMNS FROM stock LIKE 'product_id'"));
+  const aggregateKey = (await stockReadTable(db)) === 'stock_aggregate';
   const journals = readSampleCsv('stock_journal');
   const inboundIds = new Map(inbound.map((row) => [required(row, 'order_no'), `erp-inbound-${required(row, 'id')}`]));
   const outboundIds = new Map(outbound.map((row) => [required(row, 'order_no'), `erp-outbound-${required(row, 'id')}`]));

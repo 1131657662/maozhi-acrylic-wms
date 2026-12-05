@@ -27,7 +27,7 @@ test('B4d manual quantities determine stock and shipment; late scans cannot chan
       actor,
     };
     const confirmed = await confirmOutbound(c.db, command);
-    const stock = await c.db.get('SELECT packages,weight_tonnes FROM stock');
+    const stock = await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate');
     assert.deepEqual(stock, { packages: 5, weight_tonnes: '1.6000' });
     assert.equal(confirmed.actualWeightGrams, 200000);
     assert.equal(confirmed.scanWeightGrams, 302500);
@@ -43,7 +43,7 @@ test('B4d manual quantities determine stock and shipment; late scans cannot chan
       await c.db.all('SELECT scan_packages,scan_weight_grams FROM outbound_lines ORDER BY id'),
       snapshot,
     );
-    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock'), stock);
+    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), stock);
     assert.deepEqual(await confirmOutbound(c.db, command), confirmed);
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_shipments'))?.n), 1);
     console.log(

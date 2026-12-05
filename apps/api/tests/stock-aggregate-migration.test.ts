@@ -99,7 +99,7 @@ test('P3-1 050 up：历史 P001 移入 stock_legacy；aggregate 只含可解析�
     const before = await inventoryFingerprint(c.db);
     const rowsBefore = await stockRowFingerprint(c.db);
 
-    await migrateUp(c.db);
+    await migrateUp(c.db, '050_stock_aggregate_key');
 
     assert.equal(
       (await c.db.get("SELECT state FROM schema_migrations WHERE id='050_stock_aggregate_key'"))?.state,
@@ -254,7 +254,7 @@ test('P3-1 050 down/再 up：legacy 行原样恢复、逐行指纹精确还原�
     const rowsBefore = await stockRowFingerprint(c.db);
     const structureBefore = await structure(c.db, 'stock');
 
-    await migrateUp(c.db); // 050
+    await migrateUp(c.db, '050_stock_aggregate_key'); // 050
     const upStructure = await structure(c.db, 'stock_aggregate');
 
     await migrateDown(c.db); // 050
@@ -281,7 +281,7 @@ test('P3-1 050 down/再 up：legacy 行原样恢复、逐行指纹精确还原�
     assert.equal(restored?.weight_tonnes, '0.0000');
     assert.match(String(restored?.source_row_json), /P001/);
 
-    await migrateUp(c.db); // 再 up
+    await migrateUp(c.db, '050_stock_aggregate_key'); // 再 up
     assert.deepEqual(await structure(c.db, 'stock_aggregate'), upStructure, '再 up 结构应一致');
     assert.deepEqual(await inventoryFingerprint(c.db), before);
     assert.deepEqual(await stockRowFingerprint(c.db), rowsBefore);
@@ -295,7 +295,7 @@ test('P3-1 050 down 拒绝：旧键重复/legacy 非 0/0/商品身份不一致/�
   try {
     await seedDemo(c.db, 'test-only-password');
     await seedHistoricalException(c.db);
-    await migrateUp(c.db);
+    await migrateUp(c.db, '050_stock_aggregate_key');
 
     // legacy 行与 aggregate 的旧键重复（同为软删 ACR-032 行）。
     await c.db.run(

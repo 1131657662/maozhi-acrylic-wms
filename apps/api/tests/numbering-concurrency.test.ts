@@ -44,7 +44,7 @@ test('每类 50 个并发 HTTP 创建均唯一，幂等重放不消耗额外单�
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM outbound_orders'))?.n), 53);
     const inbound = await db.get('SELECT SUM(packages) AS packages,SUM(weight_tonnes) AS tonnes FROM inbound_lines');
     const stock = await db.get(
-      "SELECT packages,weight_tonnes AS tonnes FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0",
+      "SELECT packages,weight_tonnes AS tonnes FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032' AND source_del_flag=0",
     );
     const journal = Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n);
     const audit = Number((await db.get("SELECT COUNT(*) AS n FROM operation_log WHERE action='inbound.confirm'"))?.n);

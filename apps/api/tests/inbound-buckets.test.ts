@@ -87,7 +87,7 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
 
     // 聚合层：按件重行不写 stock；seedDemo 的 6 包/1.8000 吨保持不变。
     assert.deepEqual(
-      await context.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"),
+      await context.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"),
       { packages: 6, weight_tonnes: '1.8000' },
     );
     const buckets = await context.db.all(
@@ -352,7 +352,7 @@ test('P3-3b1 混合单：按包/吨行仍只写聚合层，按件重行只写桶
     await confirmInbound(context.db, receipt.id, randomUUID(), actor);
     // 只有 package_tonne 行进入聚合层：+1 包 / +0.3000 吨。
     assert.deepEqual(
-      await context.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"),
+      await context.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"),
       { packages: 7, weight_tonnes: '2.1000' },
     );
     assert.equal(

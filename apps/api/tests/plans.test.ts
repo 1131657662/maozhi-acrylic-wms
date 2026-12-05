@@ -39,7 +39,7 @@ test('待扫码计划可修改且不预占库存；重复创建请求幂等', as
     assert.equal(edited.revision, created.revision + 1);
     assert.deepEqual(edited.lines, created.lines);
     assert.equal(edited.memo, '仅改表头');
-    assert.equal((await db.get('SELECT packages FROM stock WHERE product_code=?', ['ACR-032']))?.packages, 6);
+    assert.equal((await db.get('SELECT packages FROM stock_aggregate WHERE product_code=?', ['ACR-032']))?.packages, 6);
   } finally {
     await dispose();
   }
@@ -123,7 +123,7 @@ test('P3-3a 完整明细格式换商品 422 LINE_PRODUCT_NOT_EDITABLE 零写入�
       FROM outbound_lines WHERE order_id=? ORDER BY id`;
     const linesBefore = await db.all(lineSelect, [created.id]);
     const stockBefore = await db.all(
-      'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock ORDER BY warehouse_code,owner_code,product_code',
+      'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code',
     );
     const web = request.agent(app);
     await web
@@ -153,7 +153,7 @@ test('P3-3a 完整明细格式换商品 422 LINE_PRODUCT_NOT_EDITABLE 零写入�
     assert.deepEqual(await db.all(lineSelect, [created.id]), linesBefore);
     assert.deepEqual(
       await db.all(
-        'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock ORDER BY warehouse_code,owner_code,product_code',
+        'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code',
       ),
       stockBefore,
     );

@@ -1,4 +1,5 @@
 import type { Database } from '../apps/api/src/db/mysql.ts';
+import { stockAggregateReady, stockReadTable } from '../apps/api/src/db/schema-support.ts';
 
 /**
  * P3-1（050）后的库存夹具写入口。
@@ -35,10 +36,11 @@ const schemaCache = new WeakMap<Database, StockSchema>();
 async function stockSchema(db: Database): Promise<StockSchema> {
   const cached = schemaCache.get(db);
   if (cached) return cached;
-  const has = async (column: string) => Boolean(await db.get(`SHOW COLUMNS FROM stock LIKE '${column}'`));
+  const table = await stockReadTable(db);
+  const has = async (column: string) => Boolean(await db.get(`SHOW COLUMNS FROM ${table} LIKE '${column}'`));
   const productId = await has('product_id');
   const schema: StockSchema = {
-    table: productId ? 'stock_aggregate' : 'stock',
+    table,
     owner: await has('owner_code'),
     productId,
     sourceDelFlag: await has('source_del_flag'),
@@ -56,10 +58,7 @@ export async function stockTable(db: Database): Promise<'stock' | 'stock_aggrega
 
 /** 只按 `stock` 当前是表还是视图返回物理表名；供故障注入等需要真实表的夹具使用。 */
 export async function physicalStockTable(db: Database): Promise<'stock' | 'stock_aggregate'> {
-  const row = await db.get(
-    "SELECT TABLE_TYPE AS type FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='stock'",
-  );
-  return String(row?.type) === 'VIEW' ? 'stock_aggregate' : 'stock';
+  return (await stockAggregateReady(db)) ? 'stock_aggregate' : 'stock';
 }
 
 interface Token {

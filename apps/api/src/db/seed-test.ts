@@ -4,6 +4,7 @@ import { initializeCatalogV1 } from './catalog-bootstrap.ts';
 import { decimalToGrams } from './weight.ts';
 import type { CatalogEntry } from '../features/catalog/hash.ts';
 import { backfillSeedSearchText } from '../features/master-data/search-text-backfill.ts';
+import { stockReadTable } from './schema-support.ts';
 
 // The test fixture keeps the historical DEMO-SUPPLIER code; after 032 that code is the default owner.
 export async function seedDemo(db: Database, password: string): Promise<void> {
@@ -14,7 +15,8 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
   // 044 (P3-3b1) 之后单据行必须写 owner_code/product_id；旧库（through<044）仍按 code 身份播种。
   const lineIdentity = Boolean(await db.get("SHOW COLUMNS FROM inbound_lines LIKE 'owner_code'"));
   // 050 (P3-1) 之后聚合库存改名 stock_aggregate 且必须写 product_id；旧库（through<050）仍写 stock。
-  const aggregateKey = Boolean(await db.get("SHOW COLUMNS FROM stock LIKE 'product_id'"));
+  const stockTable = await stockReadTable(db);
+  const aggregateKey = stockTable === 'stock_aggregate';
   const passwordHash = await bcrypt.hash(password, 4);
   await db.transaction(async (tx) => {
     await tx.run('INSERT INTO app_meta(meta_key,value) VALUES(?,?)', ['identity', 'maozhi-local-mysql8-v1']);
@@ -53,18 +55,18 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
     if (aggregateKey) {
       const productId = String((await tx.get("SELECT id FROM master_products WHERE code='ACR-032'"))?.id);
       await tx.run(
-        `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+        `INSERT INTO ${stockTable}(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
         VALUES(?,?,?,?,?,?,?)`,
         ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', productId, 6, '1.8000', 0],
       );
     } else if (ownerBase)
       await tx.run(
-        'INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,?)',
+        `INSERT INTO ${stockTable}(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,?)`,
         ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', 6, '1.8000', 0],
       );
     else
       await tx.run(
-        'INSERT INTO stock(warehouse_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?)',
+        `INSERT INTO ${stockTable}(warehouse_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?)`,
         ['DEMO-WH', 'ACR-032', 6, '1.8000', 0],
       );
     const entries: CatalogEntry[] = [];

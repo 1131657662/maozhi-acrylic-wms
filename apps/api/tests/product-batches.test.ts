@@ -6,6 +6,7 @@ import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 import { rewindTo } from './migration-boundary.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -21,24 +22,26 @@ async function loginWeb(app: Parameters<typeof request.agent>[0]) {
 }
 
 async function businessCounts(db: import('../src/db/mysql.ts').Database) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
     (SELECT COUNT(*) FROM master_products) products,
     (SELECT COUNT(*) FROM inbound_receipts) inbound,
     (SELECT COUNT(*) FROM outbound_orders) outbound,
-    (SELECT COUNT(*) FROM stock) stock,
+    (SELECT COUNT(*) FROM ${table}) stock,
     (SELECT COUNT(*) FROM stock_journal) journal,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) tonnes`);
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) tonnes`);
 }
 
 async function documentCounts(db: import('../src/db/mysql.ts').Database) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
     (SELECT COUNT(*) FROM inbound_receipts) inbound,
     (SELECT COUNT(*) FROM inbound_lines) inbound_lines,
     (SELECT COUNT(*) FROM outbound_orders) outbound,
     (SELECT COUNT(*) FROM outbound_lines) outbound_lines,
-    (SELECT COUNT(*) FROM stock) stock,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) stock_packages`);
+    (SELECT COUNT(*) FROM ${table}) stock,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) stock_packages`);
 }
 
 test('P2-2 035 建 product_batches：唯一键/复合外键/索引就位，库存与单据计数不变，down 守卫与再迁移可用', async () => {

@@ -95,6 +95,15 @@
 | 文档 | 作用 |
 |---|---|
 | `IMPLEMENTATION_PLAN.md` | 实施进度与未决项（实时更新） |
+| `P5_HANDOVER_REGISTER.md` | P5 多货主现场作业与月结交接登记（2026-12-05）：主交接稿/审查报告/双端设计稿的定位，P5-0…P5-3 顺序与验收例、待定项；Web+API 范围，PDA/小程序与 B9 暂缓 |
+| `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
+| `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
+| `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
+| `MULTI_OWNER_CAPABILITY_AUDIT.md` | 多货主适配审查（2026-12-05）：现场原件与代码对照、商品搜索/计量/实发一致性/独立条码目录的已复现缺陷与建议；P5-0/P5-3 对照材料 |
+| `WEB_OPERATIONS_DESIGN_REVIEW.md` | Web 日常管理与月结审查（2026-12-05）：工作台跳转、盘点实重、跨月余量、月结、审计与恢复的评审建议；按批次采用 |
+| `HANDHELD_PAGE_REVIEW.md` | 双端逐页设计稿（2026-12-05）：找车→认货→记录→复核→回传、离线/交接/状态；**页面布局评审稿，未定稿** |
+| `HANDHELD_STORYBOARD.html` | 双端关键屏并排图稿（2026-12-05）；设计评审用，不作为验收或视觉规范 |
+| `HANDHELD_CHANGE_VERIFICATION.md` | 双端闭环补查与核验记录（2026-12-05）；含已复现缺口的源码证据与待现场项 |
 | `DOC_REVIEW.md` | 实现方评审：代码证据、规格冲突、缺失迁移/接口、矩阵修订及C01–C18闭环（四项决策已关闭） |
 | `MIGRATION_011_APPLICATION_PLAN.md` | 011 开发库备份、指纹、副本演练、应用与冒烟原始记录 |
 | `PARITY_MATRIX.md` | P/U/N 对齐矩阵 |
@@ -122,6 +131,8 @@
 | `P3_3B2C_SPEC.md` | P3-3b2c 入库件重单撤销/更正短规格：撤销按完整原桶键回补、更正按原桶键改件数（折吨随件数）、聚合零变化、净额零/混合单/下游依赖/更正链与证据、读模型与 Web 复用；**无迁移（048 仍 P2-6）**；不做 outbound/盘点/切换/端侧 |
 | `P3_1_SPEC.md` | P3-1（**050**，已实现并已按 FL-11 例外合并 master `1041addc`）聚合库存表短规格：F2 硬门禁先行（`verify-inventory-posting.sql` 补 `owner_code`，语句数保持 3）；`stock`→`stock_aggregate`、`product_id` 回填进主键、`product_code` 保留别名 + 等价唯一键；软删 0/0 无法解析历史行移入 `stock_legacy`（不建占位商品），`stock` 视图 = `stock_aggregate UNION ALL stock_legacy`（TEMPTABLE）；8 条写语句/锁读改基表；up/down 守卫、preview 克隆 up/down/再 up、逐行指纹；不改桶层 044–049/`stock_journal`/报表口径 |
 | `P3_1_ACCEPTANCE.md` | P3-1 验收：F2/050/`stock_legacy`/视图/写路径/恢复兼容；preview 新鲜克隆 127 行/4637 包/1393.1562 吨、journal 846；L3 单测 926/926、E2E 主 435/436（唯一失败为既有 FL-11 `reports-charts:56`，隔离 repeat5 10/10 未复现、保持 OPEN）+ 目录 20/20；**L3 未全绿；已按用户批准的 FL-11 例外合并 master `1041addc`（例外 ≠ FL-11 关闭）；050 已应用预览（127 = aggregate 126 + legacy 1/P001）** |
+| `P3_2_SPEC.md` | P3-2（**051**，t1 规格）完整只读 `StockBalance` 与删除 `stock` 兼容视图：`DROP VIEW stock`（不改表/不搬数据）、先切读后删视图、up/down 守卫与精确重建；`stockReadTable` 表名解析（新库 aggregate/旧库 stock）；`getAggregate`/`aggregateRows`/`getBuckets`/`bucketBalances`/`cellBalances(at)`/`total`/`available` 与 owner 待发；库存页/报表/盘点/出库可用量/主数据/证据/备份接入；`stock_legacy` 只读归档；**写服务不搬、不做预占/分层周转/新列** |
+| `P3_2_ACCEPTANCE.md` | P3-2 验收（代码/L3 `32bc152a`，未合并 master）：051 视图删除/重建与守卫、`stockReadTable`、完整只读 `StockBalance`、消费方切换、`stock_legacy` 归档、t4→t6 红灯修复、t7 复审 pass；L3 单测 **936/936**、E2E **主 436/436 + 目录 20/20**（exit 0/flaky 0，一次运行未重跑）；L0/build exit 0；预览仍 050、未应用/未合并 |
 | `P3_0E_SPEC.md` | P3-0e 字段级规格（2026-12-04；t2 API/t3 Web 已实现，t4 needs_revision → t6 修 F1–F7 → t7 pass，已按 FL-09 例外合并 master `26503937`）：异常包台账（`exception_packages`，只记包/原因/日期，不扫码/不绑包/不拦出库）、粗位置/包装特征（`stock`/`stock_buckets` 信息字段，不进库存键、不建库位档案）、循环盘点（`cycle_counts` 快照+读数+cell/桶键级暂停，区域/指定商品/随机抽盘，不锁全仓、**聚合层或件重桶层（一张单只盘一层）**、差异只写差异行、与全仓盘点同仓互斥）；**迁移 049**（7 张新表 + 粗位置列/索引，不新增 operation_type；2026-12-04 用户确认支持件重桶层；049 已应用预览、指纹未变）；不做盲盘/发现行/导出/入库行粗位置 |
 | `P3_0E_ACCEPTANCE.md` | P3-0e 验收：异常包/粗位置/循环盘点（聚合+件重桶双层）、049 迁移与 down 守卫、t4 needs_revision → t6 修 F1–F7 → t7 pass、t5 迁移链/选择器修复；L3 `f49464a3` 单测 **921/921**、主 **435/436**（唯一失败 FL-09 既有环境 flaky、L-6 例外）、目录 **20/20**，未宣称全绿；**已按 FL-09 例外合并 master `26503937`，049 已应用预览、指纹不变** |
 | `P3_3B2B3_ACCEPTANCE.md` | P3-3b2b-3 验收：t1–t7 审查链（t4 needs_revision → t6 修 F1–F6 → t7 pass）、L3 完整单测 **892/892** + E2E 主 **423/423** + 目录 **20/20**（exit 0/flaky 0，代码 `ea2822c1`）、预览库只读指纹与 switch runs 0、边界/延期（实盘差异先走聚合盘点、b2c 未做、t7 低风险观察）；**已按用户批准 merge `b0bd793`（parents `4719a19e` + `b7216d5`），origin 同步；合并后收尾仅 docs/.dsh** |

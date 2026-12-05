@@ -33,7 +33,7 @@ WHERE COALESCE(i.status,o.status)<>IF(c.action='reverse','cancelled','voided')
 
 -- Current cell balance equals its last effective, fully evidenced journal after-value.
 SELECT COUNT(*) AS mismatches FROM stock_journal j
-JOIN stock s ON s.warehouse_code=j.warehouse_code AND s.product_code=j.product_code AND s.source_del_flag=0
+JOIN stock_aggregate s ON s.warehouse_code=j.warehouse_code AND s.product_code=j.product_code AND s.source_del_flag=0
 WHERE j.source_del_flag=0 AND j.operation_id IS NOT NULL
  AND NOT EXISTS (SELECT 1 FROM stock_journal later WHERE later.warehouse_code=j.warehouse_code
    AND later.product_code=j.product_code AND later.source_del_flag=0 AND later.id>j.id)

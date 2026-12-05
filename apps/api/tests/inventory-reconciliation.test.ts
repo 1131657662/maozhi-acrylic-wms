@@ -41,8 +41,8 @@ test('跨单调整：两张入库和一张出库共用库存格；SQL 验证整�
     await confirmInbound(db, second.id, randomUUID(), actor);
     const plan = await frozenOrder(db);
     await confirmOutbound(db, { planId: plan.id, key: randomUUID(), expected: plan, actor });
-    assert.equal((await db.get('SELECT packages FROM stock'))?.packages, 5);
-    assert.equal((await db.get('SELECT weight_tonnes FROM stock'))?.weight_tonnes, '1.5947');
+    assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 5);
+    assert.equal((await db.get('SELECT weight_tonnes FROM stock_aggregate'))?.weight_tonnes, '1.5947');
     assert.ok((await db.all('SELECT packages FROM inbound_lines')).every((row) => row.packages === 1));
     const { evidence, balances, missing } = await reconciliation(db);
     assert.equal(Number(evidence[0]?.mismatches), 0);

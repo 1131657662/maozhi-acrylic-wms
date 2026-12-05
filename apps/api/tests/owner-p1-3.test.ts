@@ -165,7 +165,7 @@ test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未
     const ambiguous = await adjust({ expected: { packages: 6, weightGrams: 1800000 } }).expect(422);
     assert.equal(ambiguous.body.code, 'STOCK_ADJUST_OWNER_AMBIGUOUS');
     assert.match(ambiguous.body.message, /多个货主/);
-    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock'))?.n), 2);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_aggregate'))?.n), 2);
 
     // O2: 该仓该商品没有任何库存行且未指定货主 → 422，禁止回退默认货主。
     await db.run(
@@ -180,7 +180,7 @@ test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未
     assert.equal(missing.body.code, 'STOCK_ADJUST_OWNER_REQUIRED');
     assert.equal(missing.body.message, '库存调整必须指定货主');
     assert.equal(
-      Number((await db.get("SELECT COUNT(*) AS n FROM stock WHERE product_code='O2-NOSTOCK'"))?.n),
+      Number((await db.get("SELECT COUNT(*) AS n FROM stock_aggregate WHERE product_code='O2-NOSTOCK'"))?.n),
       0,
     );
 
@@ -193,13 +193,13 @@ test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未
     assert.deepEqual(explicit.body.data.after, { packages: 2, weightGrams: 300000 });
     assert.equal(
       Number(
-        (await db.get("SELECT packages FROM stock WHERE owner_code=? AND product_code='ACR-032'", [second.code]))?.packages,
+        (await db.get("SELECT packages FROM stock_aggregate WHERE owner_code=? AND product_code='ACR-032'", [second.code]))?.packages,
       ),
       2,
     );
     assert.equal(
       Number(
-        (await db.get("SELECT packages FROM stock WHERE owner_code='DEMO-SUPPLIER' AND product_code='ACR-032'"))?.packages,
+        (await db.get("SELECT packages FROM stock_aggregate WHERE owner_code='DEMO-SUPPLIER' AND product_code='ACR-032'"))?.packages,
       ),
       6,
     );

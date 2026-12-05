@@ -52,7 +52,7 @@ test('库存分页、原排序和全筛选 subtotal 与独立原库存聚合一�
   try {
     await seedListEvidence(c.db, 60);
     const expected = await c.db.all(
-      "SELECT warehouse_code,product_code,packages,weight_tonnes FROM stock WHERE product_code LIKE 'WL-P%' ORDER BY product_code DESC",
+      "SELECT warehouse_code,product_code,packages,weight_tonnes FROM stock_aggregate WHERE product_code LIKE 'WL-P%' ORDER BY product_code DESC",
     );
     const first = await readStock(c.web, { product: 'WL-P', pageSize: 50, sortBy: 'productCode', direction: 'desc' });
     const second = await readStock(c.web, {

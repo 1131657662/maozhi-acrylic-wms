@@ -258,7 +258,7 @@ test('P3-3b2b-2 工作台今日/趋势并入实桶；只读调用不改库存/�
     await seedLayers(f.db, input);
     const web = await loginWeb(f.app);
     const before = await f.db.get(
-      `SELECT (SELECT SUM(packages) FROM stock) AS packages,
+      `SELECT (SELECT SUM(packages) FROM stock_aggregate) AS packages,
         (SELECT SUM(pieces) FROM stock_buckets WHERE is_shadow=0) AS pieces,
         (SELECT MAX(id) FROM stock_journal) AS journal`,
     );
@@ -269,7 +269,7 @@ test('P3-3b2b-2 工作台今日/趋势并入实桶；只读调用不改库存/�
     const point = dashboard.trend14d.data!.find((item) => item.day === day(0))!;
     assert.ok((point.inbound.grams.value ?? 0) >= 300_000);
     const after = await f.db.get(
-      `SELECT (SELECT SUM(packages) FROM stock) AS packages,
+      `SELECT (SELECT SUM(packages) FROM stock_aggregate) AS packages,
         (SELECT SUM(pieces) FROM stock_buckets WHERE is_shadow=0) AS pieces,
         (SELECT MAX(id) FROM stock_journal) AS journal`,
     );

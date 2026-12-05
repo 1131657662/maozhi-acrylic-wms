@@ -88,7 +88,7 @@ async function bucketPieces(db: Database, productCode = 'ACR-032') {
 }
 
 async function aggregateStock(db: Database, productCode = 'ACR-032') {
-  return db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=? AND source_del_flag=0', [productCode]);
+  return db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=? AND source_del_flag=0', [productCode]);
 }
 
 async function bucketJournal(db: Database, receiptId: string) {

@@ -7,7 +7,7 @@ import { seedB3cFixtures } from '../../scripts/report-derived-fixtures';
 test.beforeAll(async () => {
   const db = e2eDatabase();
   try {
-    if (!(await db.get("SELECT 1 FROM stock WHERE product_code='B3C-DAY' LIMIT 1"))) await seedB3cFixtures(db);
+    if (!(await db.get("SELECT 1 FROM stock_aggregate WHERE product_code='B3C-DAY' LIMIT 1"))) await seedB3cFixtures(db);
   } finally {
     await db.close();
   }

@@ -28,7 +28,7 @@ UNION ALL SELECT 'outbound_orders',COUNT(*) FROM outbound_orders
 UNION ALL SELECT 'outbound_lines',COUNT(*) FROM outbound_lines
 UNION ALL SELECT 'outbound_shipments',COUNT(*) FROM outbound_shipments
 UNION ALL SELECT 'outbound_shipment_lines',COUNT(*) FROM outbound_shipment_lines
-UNION ALL SELECT 'stock',COUNT(*) FROM stock
+UNION ALL SELECT 'stock',COUNT(*) FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'customers',COUNT(*) FROM master_customers
 UNION ALL SELECT 'warehouses',COUNT(*) FROM master_warehouses
@@ -37,7 +37,7 @@ UNION ALL SELECT 'contacts',COUNT(*) FROM party_contacts
 UNION ALL SELECT 'contact_defaults',COUNT(*) FROM party_contact_defaults
 ORDER BY k;
 SELECT warehouse_code,product_code,SUM(packages) pk,SUM(weight_tonnes) t
-FROM stock GROUP BY warehouse_code,product_code ORDER BY warehouse_code,product_code;
+FROM stock_aggregate GROUP BY warehouse_code,product_code ORDER BY warehouse_code,product_code;
 SELECT 'inbound' k,SUM(packages) pk,SUM(weight_tonnes) t FROM inbound_lines
 UNION ALL SELECT 'outbound_plan',SUM(planned_packages),SUM(planned_weight_tonnes) FROM outbound_lines
 UNION ALL SELECT 'shipment',SUM(packages),SUM(weight_grams)/1000000 FROM outbound_shipment_lines;
@@ -54,12 +54,12 @@ SELECT COUNT(*) AS legacy_mismatch FROM master_owners WHERE is_default=0 AND leg
 -- 7.4 非空与孤儿（期望全 0）
 SELECT
  (SELECT COUNT(*) FROM inbound_receipts WHERE owner_code IS NULL) inbound_null,
- (SELECT COUNT(*) FROM stock WHERE owner_code IS NULL) stock_null,
+ (SELECT COUNT(*) FROM stock_aggregate WHERE owner_code IS NULL) stock_null,
  (SELECT COUNT(*) FROM stock_journal WHERE owner_code IS NULL) journal_null,
  (SELECT COUNT(*) FROM outbound_orders WHERE owner_code IS NULL) outbound_null,
  (SELECT COUNT(*) FROM inbound_receipts r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) inbound_orphan,
  (SELECT COUNT(*) FROM outbound_orders r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) outbound_orphan,
- (SELECT COUNT(*) FROM stock r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) stock_orphan,
+ (SELECT COUNT(*) FROM stock_aggregate r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) stock_orphan,
  (SELECT COUNT(*) FROM stock_journal r LEFT JOIN master_owners o ON o.code=r.owner_code WHERE o.code IS NULL) journal_orphan;
 
 -- 7.5 流水与单据一致、历史留证（期望全 0；non_default_* 仅信息项，见下）
@@ -68,7 +68,7 @@ SELECT COUNT(*) AS outbound_journal_mismatch FROM stock_journal j JOIN outbound_
 -- 信息项（P1-1/P1-2 的 G0 期望 0，P1-3 放开默认货主限制后允许非默认货主数据，不参与失败判定）：
 SELECT COUNT(*) AS inbound_non_default FROM inbound_receipts WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 SELECT COUNT(*) AS outbound_non_default FROM outbound_orders WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
-SELECT COUNT(*) AS stock_non_default FROM stock WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
+SELECT COUNT(*) AS stock_non_default FROM stock_aggregate WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 SELECT COUNT(*) AS legacy_missing FROM inbound_receipts WHERE legacy_supplier_code IS NULL;
 SELECT COUNT(*) AS owner_snapshot_present FROM inbound_receipts WHERE owner_name_snapshot IS NOT NULL;
 
@@ -95,5 +95,5 @@ FROM outbound_orders;
 
 -- 7.9 G0（历史/信息项）：032~P1-2 期间「非默认货主库存必须为 0」；P1-3 起放开默认货主限制，
 -- 该计数只作迁移前后对照，不再断言为 0。失败判定与 verify-owner-base.ts 的 informational 口径一致。
-SELECT COUNT(*) AS non_default_stock FROM stock
+SELECT COUNT(*) AS non_default_stock FROM stock_aggregate
 WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);

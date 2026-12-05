@@ -73,9 +73,9 @@ async function bucketPieces(db: Database, productName: string) {
 
 async function aggregateSnapshot(db: Database) {
   return db.get(
-    `SELECT (SELECT COUNT(*) FROM stock) AS stockRows,
-     (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
-     (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS tonnes,
+    `SELECT (SELECT COUNT(*) FROM stock_aggregate) AS stockRows,
+     (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) AS packages,
+     (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock_aggregate) AS tonnes,
      (SELECT COUNT(*) FROM stock_journal WHERE inventory_layer='aggregate') AS aggregateJournals,
      (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal WHERE inventory_layer='aggregate') AS aggregateDelta`,
   );

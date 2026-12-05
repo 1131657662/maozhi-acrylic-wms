@@ -116,13 +116,13 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
     await expect(page).toHaveURL(`/stocktakes/${take.id}`);
     await expect(page.getByText(/盘点进行中只能作废后提前恢复/)).toBeVisible();
     await screenshotWidths(page, 'b3a-forgotten-window');
-    const before = await db.all('SELECT * FROM stock'),
+    const before = await db.all('SELECT * FROM stock_aggregate'),
       journal = await db.all('SELECT * FROM stock_journal');
     await page.getByRole('button', { name: '作废盘点', exact: true }).click();
     await page.getByLabel('作废原因', { exact: true }).fill('现场暂停，保留本次实盘记录');
     await page.getByRole('button', { name: '确认作废盘点', exact: true }).click();
     await expect(page.getByText('已作废', { exact: true })).toBeVisible();
-    expect(await db.all('SELECT * FROM stock')).toEqual(before);
+    expect(await db.all('SELECT * FROM stock_aggregate')).toEqual(before);
     expect(await db.all('SELECT * FROM stock_journal')).toEqual(journal);
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveCount(0);
     expect((await post(page, `/inbound/${pending.id}/confirm`, {})).status()).toBe(200);

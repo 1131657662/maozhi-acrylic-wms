@@ -40,7 +40,7 @@ test('B6e-3 部分发货含快照前单；登记未收妥去重，补传使旧AC
     const result = await postStocktake(c.db, command);
     assert.equal(result.status, 'completed');
     const stock = await c.db.get(
-      "SELECT packages,weight_tonnes FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'",
+      "SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'",
     );
     assert.equal(Number(stock?.packages), 179);
     assert.equal(String(stock?.weight_tonnes), '53.7000');

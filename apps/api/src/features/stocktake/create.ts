@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createStocktakeSchema, stocktakeSchema, type CreateStocktake } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { stocktakeLayersReady } from '../../db/schema-support.ts';
+import { stockReadTable, stocktakeLayersReady } from '../../db/schema-support.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { hash } from '../../shared/hash.ts';
@@ -29,6 +29,7 @@ async function validateProductScope(db: Database, payload: CreateStocktake) {
 async function captureAggregate(db: Database, id: string, input: CreateStocktake) {
   const codes = input.productCodes;
   if (codes) await validateProductScope(db, input);
+  const table = await stockReadTable(db);
   const filter = codes
     ? `p.active=1 AND p.code IN (${codes.map(() => '?').join(',')})`
     : 's.product_code IS NOT NULL AND (p.active=1 OR s.packages<>0 OR s.weight_tonnes<>0)';
@@ -36,8 +37,8 @@ async function captureAggregate(db: Database, id: string, input: CreateStocktake
   await db.run(
     `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,packages,weight_tonnes)
     SELECT ?,p.code,p.name,COALESCE(s.packages,0),COALESCE(s.weight_tonnes,0)
-    FROM master_products p LEFT JOIN stock s ON s.product_code=p.code AND s.warehouse_code=? AND s.source_del_flag=0
-      AND s.owner_code=${resolvedOwnerSql('?', 'p.code')}
+    FROM master_products p LEFT JOIN ${table} s ON s.product_code=p.code AND s.warehouse_code=? AND s.source_del_flag=0
+      AND s.owner_code=${resolvedOwnerSql('?', 'p.code', table)}
     WHERE p.inventory_eligible=1 AND p.source_del_flag=0 AND ${filter}`,
     [id, input.warehouseCode, input.warehouseCode, ...(codes ?? [])],
   );

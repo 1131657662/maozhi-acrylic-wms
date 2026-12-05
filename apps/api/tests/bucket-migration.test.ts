@@ -4,14 +4,16 @@ import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function fingerprint(db: Db) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS tonnes,
+    (SELECT COUNT(*) FROM ${table}) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) AS packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) AS tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journalRows,
     (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal) AS journalPackages,
     (SELECT COALESCE(SUM(tonnes_delta),0) FROM stock_journal) AS journalTonnes`);
@@ -296,6 +298,7 @@ test('P3-3b1 044/045 up/down/再 up：行身份回填、桶层结构、库层约
     const journalStructure = await showCreate(c.db, 'stock_journal');
     const bucketStructure = await showCreate(c.db, 'stock_buckets');
     // 047（桶层盘点）/046（桶更正证据）在 045 之上且当前为空表，可先安全回退；否则守卫断言会先落到 046。
+    await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(c.db); // 049 P3-0e（空表）
     await migrateDown(c.db); // 048 导入任务（空表）

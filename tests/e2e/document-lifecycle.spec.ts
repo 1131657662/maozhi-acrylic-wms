@@ -194,7 +194,7 @@ test('B2a 下游依赖可见且零写入；未入账作废不占库存/不复用
     expect(
       Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal WHERE inbound_receipt_id=?', [pending.id]))?.n),
     ).toBe(0);
-    expect((await db.get('SELECT packages FROM stock WHERE product_code=?', [cell.productCode]))?.packages).toBe(6);
+    expect((await db.get('SELECT packages FROM stock_aggregate WHERE product_code=?', [cell.productCode]))?.packages).toBe(6);
     await screenshotWidths(page, 'b2a-voided');
     console.log(
       'B2A_E2E dependency=409 all_tables_unchanged=true blocker_visible=true void_stock_unchanged=true void_journal=0',

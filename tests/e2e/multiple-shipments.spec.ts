@@ -54,7 +54,7 @@ test('B5c-1 分三次发货、短关与整单撤销；现有详情正确显示�
         await post(page, `/outbound/${order.id}/reverse`, { expectedToken: preview.token, reason: '整单撤销测试' })
       ).status(),
     ).toBe(200);
-    expect(await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [cell.productCode])).toEqual({
+    expect(await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [cell.productCode])).toEqual({
       packages: 200,
       weight_tonnes: '60.0000',
     });
