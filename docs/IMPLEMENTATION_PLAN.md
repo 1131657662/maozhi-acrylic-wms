@@ -14,7 +14,7 @@
 
 > **2026-12-01 端侧修正（生效）**：PDA 与微信小程序功能对等，都能查库存、看入/出库单、扫码或选件重桶、回传 Web；PDA（Mobydata m71，480×800）可离线、实体扫码、小屏，必须无网作业并联网自动上传；小程序手机、相机扫码、在线、大屏；没有扫码纸单；两端不确认/不扣库存。旧“纸单/PDA 二选一、小程序只读/只辅助纸单”口径废止，见 `DEVICE_ENDPOINT_SPEC.md` 与 `DECISION_LOG`「PDA/小程序端侧作业口径」。P4 仍可沿用原批次编号，但通道/页面/离线要求按新规格重写。
 
-## P5-0 实账一致性（2026-12-05 **t1–t4 已交付；t5 needs_revision 的 R1–R5 已由 t7/t8 修复、t9 复审 pass；t6 收口完成（L3/验收/台账/.dsh，不合并 master）**；分支 `codex/p5-0-ledger-consistency`，最终代码 SHA `8e5903c5`，L3 测试修复 `72dd0233`，起点 `master@23b9b61a`，迁移 **052**）
+## P5-0 实账一致性（2026-12-05 **t1–t4 已交付；t5 needs_revision 的 R1–R5 已由 t7/t8 修复、t9 复审 pass；t6 收口完成并已按 FL-13 例外合并 master `c76e15f0`、052 已应用预览；合并后收尾完成**；分支 `codex/p5-0-ledger-consistency`，最终代码 SHA `8e5903c5`，L3 测试修复 `72dd0233`，起点 `master@23b9b61a`，迁移 **052**）
 
 - 口径：规格 [P5_0_SPEC.md](P5_0_SPEC.md)、设计 [P5_0_DESIGN.md](P5_0_DESIGN.md)、`DECISION_LOG` P50-1…10；O1 006 待归行/计划加行归 P5-1；O2 省略 `lineDisposition` 两个显式数字=shipped、任一空白=unrecorded；O7 不做服务端跨会话草稿。
 - t1：设计 + `P5_0_SPEC` 定稿补充，提交 `6aa9aedb`（worktree `.local/p5-0-work`）。
@@ -25,9 +25,10 @@
 - t7：Web 修复 R1 状态列 170px + `white-space:normal`、提示换行且 Select 完整显示；R2 单边空白显示“数量待补/— 吨”，不再出现 0.0000 或“确认后将扣减库存”，保留 422 与表单；R4 合计卡改链 `/#workbench-todos`、入库 `history=live` 显示可移除条件标签；提交 `8e5903c5`（父 `5dac5bd2`）。
 - t8：R3 补 `p5-0-migration` 的 052 三条 CHECK 正反向永久用例、`p5-0-actual-state` 的 A5.6 `LINE_NOT_IN_PLAN` 零写入用例；只加断言、不改产品代码、不降低既有断言。R5 更新本行 t4/t5 状态并说明非 P5-0 docs 提交归属；提交 `5dac5bd2`。
 - t9：独立复审 **pass**，R1–R5 关闭；R1 复测 cell=170/hint=154/无横溢、R2 无 0.0000 且保留 422、R4 合计卡 `/#workbench-todos` 滚动与 history 标签移除、R3 API 14/14、R5 台账已更新。残余（低，不阻塞）：表头 `plan/shipped/pending` 100px 下 `scrollWidth=107`，最后“数”字裁约 7px 且无 tooltip，记 **P5-0 low-risk**，转 P8-1 列表施工卡处理。
-- t6：收口完成。`72dd0233` 一次常规 L3：完整单测 **950/950 pass**；完整 E2E **主 441 passed + 1 failed（FL-13 既有 OPEN）**、**目录 20/20**，主/目录分别记录，总 exit 1；按纪律**未宣称 L3 通过、未重跑同 SHA 全量**；FL-13 隔离 repeat5 4/5 复现 1 次、保持 OPEN，未新增 FL；L0 `check:preflight`/`build` exit 0。**未应用预览/样本库、未合并 master**；验收 [P5_0_ACCEPTANCE.md](P5_0_ACCEPTANCE.md)。
+- t6：收口完成。`72dd0233` 一次常规 L3：完整单测 **950/950 pass**；完整 E2E **主 441 passed + 1 failed（FL-13 既有 OPEN）**、**目录 20/20**，主/目录分别记录，总 exit 1；按纪律**未宣称 L3 通过、未重跑同 SHA 全量**；FL-13 隔离 repeat5 4/5 复现 1 次、保持 OPEN，未新增 FL；L0 `check:preflight`/`build` exit 0。验收 [P5_0_ACCEPTANCE.md](P5_0_ACCEPTANCE.md)。
+- 合并/收尾：用户已批准按 **FL-13 例外**合并 master **`c76e15f0`**（parents `23b9b61a` + `5452f68b`，`merge: P5-0 ledger consistency (FL-13 exception)`）并 push；**052 已应用预览**，指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0；`codex/p5-0-closeout` 仅 docs/.dsh。**例外 ≠ FL-13 关闭（仍 OPEN）**；未写生产/样本库。**下一批 P5-1**。
 - **分支 docs 提交归属**：`e86abb2d` P6、`8cdbaf48`/`c5bccd6e` P7/P8、`6eb13fc0`/`a18e1426` 库存组等 docs 提交是用户另行要求登记的其他批次材料，不是 P5-0 产品代码；合并/收口时需单独确认归属，不并入 P5-0 产品实现说明。
-- 边界：不改库存键/桶键/`stock_journal`/报表口径；PDA/小程序冻结；P5-0-D1 单列 OPEN；不合并 master、不写样本库/预览库。t2 的 worktree 测试需要 `.local` 指向主检出（`local-config`/`local-admin` 已按真实路径校验，仅解决 worktree 路径，不改变主检出行为）。
+- 边界：不改库存键/桶键/`stock_journal`/报表口径；PDA/小程序冻结；P5-0-D1 单列 OPEN；已合并 master `c76e15f0` 并 push、052 已应用预览，不写生产/样本库；A5.5/A5.7 归 P5-1。t2 的 worktree 测试需要 `.local` 指向主检出（`local-config`/`local-admin` 已按真实路径校验，仅解决 worktree 路径，不改变主检出行为）。
 
 ## P3-0e 异常包台账 / 粗位置与包装特征 / 循环盘点（2026-12-04 **t1 规格 + 049 判断完成，实现待 t2/t3**；分支 `codex/p3-0e-exceptions-cycle-count`，起点 `master@972eb0a5`，迁移 **049**）
 
