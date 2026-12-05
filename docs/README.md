@@ -95,6 +95,7 @@
 | 文档 | 作用 |
 |---|---|
 | `IMPLEMENTATION_PLAN.md` | 实施进度与未决项（实时更新） |
+| `P5_HANDOVER_REGISTER.md` | P5 多货主现场作业与月结交接登记（2026-12-05）：主交接稿/审查报告/双端设计稿的定位，P5-0…P5-3 顺序与验收例、待定项；Web+API 范围，PDA/小程序与 B9 暂缓 |
 | `DOC_REVIEW.md` | 实现方评审：代码证据、规格冲突、缺失迁移/接口、矩阵修订及C01–C18闭环（四项决策已关闭） |
 | `MIGRATION_011_APPLICATION_PLAN.md` | 011 开发库备份、指纹、副本演练、应用与冒烟原始记录 |
 | `PARITY_MATRIX.md` | P/U/N 对齐矩阵 |
