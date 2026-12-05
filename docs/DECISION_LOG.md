@@ -1,5 +1,28 @@
 # 决策台账（DECISION_LOG）
 
+## 报表分析 REPORTS-v1（P9，登记，2026-12-06）
+
+报表分析分组最终 6 张报表，登记为 **P9**，排在 **P8 入库/出库之后、Web 全页面验收之前**；只登记，不改代码/迁移/测试。
+
+| # | 报表 | 路由 | 说明 |
+|---|---|---|---|
+| P9-1 | 出入库明细 | `/reports/details` | 保留 |
+| P9-1 | 收发存汇总 | `/reports/stock-summary` | 新；旧 `/reports/monthly` 重定向并保留筛选参数 |
+| P9-2 | 库存流水 | `/reports/stock-ledger` | 新；复用 `/stock/journal` 读模型，侧栏只出现一次 |
+| P9-2 | 库存库龄 | `/reports/aging` | 保留 |
+| P9-3 | 周转率 | `/reports/turnover` | 保留但压缩 |
+| P9-3 | 盘点差异 | `/reports/count-variance` | 新增 |
+
+硬约束：左侧栏唯一同级导航、页面内不加报表 tabs；不做报表中心/收藏页/批次页；跨报表只用带条件的“相关分析”链接；批次只做可选列/行详情，不做独立查询对象。
+
+统一壳：面包屑 → 页头 → 范围条 → 筛选 → KPI → 表格 → 对账/准确率 → 相关分析；首屏结论 + 4–5 行；筛选最多两行；列设置/拖宽/显隐/持久化；1440/1280 页面不横滚；日期 `YYYY-MM-DD HH:mm` 完整年份；对账通过折叠、异常展开；空/不可验证不补零、不画假图。
+
+API：保持 `GET /api/v1/web/reports/:kind`；kinds `report-details`/`report-stock-summary`/`report-aging`/`report-turnover`/`report-count-variance`；流水复用 `/web/stock/journal`；统一 `meta/summary/chart/items/totals/facets/page/pageSize/viewToken/related`；`summary/chart/items` 同快照同 asOf；导出复用 `viewToken`；收发存 `groupBy`，盘点差异 `summary.accuracy`，库龄/周转 `emptyReason`；不新增表/迁移、不改库存/对账写链。
+
+不做：库存余额另造报表页、货主对账（3PL 另议）、库存估值/ABC/效期/作业效率。
+
+施工：P9-1 明细+收发存 → P9-2 流水+库龄 → P9-3 周转+盘点差异；每批独立 1440/1280 验收。详见 `REPORTS_UI_OPTIMIZATION_PLAN.md`。
+
 ## 入库/出库页面 v3（P8，登记，2026-12-05）
 
 `/inbound`、`/outbound` 及列表内表格/筛选/批量/预览、入库详情、出库详情、新建入库、新建/编辑出库、表单下拉/创建抽屉/确认弹窗，登记为 **P8**。因范围大、互相遮挡，拆 4 步，一卡一验收：

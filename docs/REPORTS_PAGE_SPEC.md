@@ -2,6 +2,21 @@
 
 > 本文档中的状态、类型、结果等库值仅作实现标识；界面显示必须按 docs/UX_STANDARDS.md 映射为中文。
 
+## 0. REPORTS-v1 六页定稿（P9，2026-12-06 登记，待实现）
+
+报表分析分组最终 6 张，取代下文旧“四页/月度汇总”口径：
+
+| # | 报表 | 路由 |
+|---|---|---|
+| 1 | 出入库明细 | `/reports/details` |
+| 2 | 收发存汇总 | `/reports/stock-summary`（旧 `/reports/monthly` 重定向，筛选参数保留） |
+| 3 | 库存流水 | `/reports/stock-ledger`（复用 `/stock/journal` 读模型，侧栏一次） |
+| 4 | 库存库龄 | `/reports/aging` |
+| 5 | 周转率 | `/reports/turnover`（压缩） |
+| 6 | 盘点差异 | `/reports/count-variance` |
+
+规则：左侧栏唯一导航、无页面内报表 tabs、无报表中心/收藏页/批次页；批次只做可选列/行详情；统一壳为面包屑→页头→范围条→筛选→KPI→表格→对账/准确率→相关分析；日期 `YYYY-MM-DD HH:mm`、完整年份；1440/1280 页面不横滚；空/不可验证不补零、不画假图。API 与验收见 `REPORTS_UI_OPTIMIZATION_PLAN.md`、`DECISION_LOG` REPORTS-v1。下文旧“月度汇总”页面不再生效，历史保留。
+
 ## 1. 定位
 
 | 报表 | 回答 |

@@ -4,6 +4,8 @@
 >
 > 依据：`.local/page-inventory-matrix.md`（设计输入）、`.local/multi-owner-design-decisions.md` D1–D10（2026-11-28 用户确认，业务决定由 [DECISION_LOG.md](DECISION_LOG.md) 与 [MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §20 承载）、`.local/print-design.md`（B9 打印设计锁定，规格落 PRINT_SPEC）。生成于 P1-5 收口，分支 `codex/multi-owner-design-closeout`；本批只改文档，不写代码、不合并 master。
 
+> **P9 报表分析 REPORTS-v1（2026-12-06 登记，待实现）**：最终 6 张报表替代旧四页——`/reports/details`、`/reports/stock-summary`（旧 `/reports/monthly` 重定向）、`/reports/stock-ledger`（复用 `/stock/journal`，侧栏一次）、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`。无页面内报表 tabs、无报表中心/收藏页/批次页；批次只做字段。详见 `REPORTS_UI_OPTIMIZATION_PLAN.md` 与 `DECISION_LOG` P9。
+
 ## 1. 读法与列定义
 
 - **类型**：总览 / 列表 / 表单 / 详情 / 报表 / 配置 / 查询 / 独立页（登录、404）。类型决定用哪个 Layout 与页面模板（`PAGE_REDESIGN_SPEC` §四、`VISUAL_SPEC` §11）。

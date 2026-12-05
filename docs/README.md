@@ -109,6 +109,7 @@
 | `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md` | **入库/出库页面优化清单（P8 · INBOUND-OUTBOUND v3）**：P8-1 列表与预览 → P8-2 表单与基础资料 → P8-3 入库详情 → P8-4 出库详情/发货；不新增迁移/路由/UI 库 |
 | `INBOUND_OUTBOUND_LIST_REDESIGN.md` | 入库/出库列表、表单、详情、下拉与发货确认严格审查/最终态设计（2026-12-05）；设计提案，未实现 |
 | `INBOUND_OUTBOUND_TEAM_ALIGNMENT.md` | 入库/出库 v3 团队记录卡与图片 manifest：决策、施工顺序、12 张设计稿路径 |
+| `REPORTS_UI_OPTIMIZATION_PLAN.md` | **报表分析优化清单（P9 · REPORTS-v1）**：6 张报表/路由、无 tabs/无报表中心/无批次页、统一壳、API envelope/groupBy/accuracy/emptyReason、16 张设计稿路径；P8 后实施 |
 | `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
 | `P5_0_DESIGN.md` | P5-0 本批理解 + 052 设计：现状/缺陷、四态归一与确认守卫、052 两组 DDL/守卫/旧库回退、接口/错误码、A1–A10 与 A5.1–A5.8 映射、t2–t6 拆分 |
 | `P5_0_ACCEPTANCE.md` | P5-0 验收与合并后收尾：代码/L3 SHA、052 已应用预览、四态/归行/盘盈/工作台结果、L3 单测与主/目录 E2E、FL-13 例外合并 `c76e15f0`、R1–R5 关闭、低风险残留与 A5.5/A5.7/PDA/小程序/下一批 P5-1 边界 |
