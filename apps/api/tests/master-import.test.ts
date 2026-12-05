@@ -48,9 +48,9 @@ async function templateBook(web: ReturnType<typeof request.agent>, kind: string)
 }
 async function fingerprint(db: import('../src/db/mysql.ts').Database) {
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS tonnes,
+    (SELECT COUNT(*) FROM stock_aggregate) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) AS packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock_aggregate) AS tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journalRows,
     (SELECT COUNT(*) FROM inbound_receipts) AS inbound,
     (SELECT COUNT(*) FROM outbound_orders) AS outbound`);

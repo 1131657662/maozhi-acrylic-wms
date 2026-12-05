@@ -7,6 +7,7 @@ import {
   type CycleCountPayload,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 import { p3_0eReady } from '../../db/schema-support.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensureStatus } from '../../shared/errors.ts';
@@ -41,13 +42,14 @@ async function validateProducts(db: Database, payload: CycleCountPayload): Promi
 }
 
 async function captureAggregate(db: Database, id: string, payload: CycleCountPayload, warehouse: string) {
+  const table = await stockReadTable(db);
   if (payload.scopeKind === 'products') {
     const codes = await validateProducts(db, payload);
     for (const code of codes)
       await db.run(
         `INSERT INTO cycle_count_snapshots(cycle_count_id,owner_code,product_id,product_code,product_name,packages,weight_tonnes)
          SELECT ?,p.owner_code,p.id,p.code,p.name,COALESCE(s.packages,0),COALESCE(s.weight_tonnes,0)
-         FROM master_products p LEFT JOIN stock s ON s.warehouse_code=? AND s.product_code=p.code
+         FROM master_products p LEFT JOIN ${table} s ON s.warehouse_code=? AND s.product_code=p.code
            AND s.owner_code=p.owner_code AND s.source_del_flag=0
          WHERE p.code=?`,
         [id, warehouse, code],
@@ -60,7 +62,7 @@ async function captureAggregate(db: Database, id: string, payload: CycleCountPay
     await db.run(
       `INSERT INTO cycle_count_snapshots(cycle_count_id,owner_code,product_id,product_code,product_name,packages,weight_tonnes)
        SELECT ?,s.owner_code,p.id,p.code,p.name,s.packages,s.weight_tonnes
-       FROM stock s JOIN master_products p ON p.code=s.product_code
+       FROM ${table} s JOIN master_products p ON p.code=s.product_code
        WHERE ${positive} AND s.rough_area=?`,
       [id, warehouse, payload.scopeArea],
     );
@@ -69,7 +71,7 @@ async function captureAggregate(db: Database, id: string, payload: CycleCountPay
   const total = Number(
     (
       await db.get(
-        `SELECT COUNT(*) AS n FROM stock s JOIN master_products p ON p.code=s.product_code WHERE ${positive}`,
+        `SELECT COUNT(*) AS n FROM ${table} s JOIN master_products p ON p.code=s.product_code WHERE ${positive}`,
         [warehouse],
       )
     )?.n ?? 0,
@@ -80,7 +82,7 @@ async function captureAggregate(db: Database, id: string, payload: CycleCountPay
   await db.run(
     `INSERT INTO cycle_count_snapshots(cycle_count_id,owner_code,product_id,product_code,product_name,packages,weight_tonnes)
      SELECT ?,s.owner_code,p.id,p.code,p.name,s.packages,s.weight_tonnes
-     FROM stock s JOIN master_products p ON p.code=s.product_code
+     FROM ${table} s JOIN master_products p ON p.code=s.product_code
      WHERE ${positive}
      ORDER BY CRC32(CONCAT(?,s.owner_code,s.product_code)) LIMIT ?`,
     [id, warehouse, id, take],

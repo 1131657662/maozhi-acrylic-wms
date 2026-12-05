@@ -8,6 +8,7 @@ import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 import { rowToken } from '../src/features/web-lists/query.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 const origin = 'http://127.0.0.1:5173';
 const ENDPOINT = '/api/v1/master/custom-fields';
@@ -32,10 +33,11 @@ async function loginWeb(app: Parameters<typeof request.agent>[0]) {
 
 /** 库存/流水指纹：P2-4 只允许给单据/主数据写字段值，库存、流水与数量必须零变化。 */
 async function stockFingerprint(db: Database) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stock_rows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS stock_packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS stock_tonnes,
+    (SELECT COUNT(*) FROM ${table}) AS stock_rows,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) AS stock_packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) AS stock_tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journal_rows,
     (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal) AS journal_packages,
     (SELECT COALESCE(SUM(tonnes_delta),0) FROM stock_journal) AS journal_tonnes`);
@@ -103,6 +105,7 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
     ]);
     // 043（作业清单）、042（单据行批次/计量）、041（基础多用户）、040（会计期间）、039（归属日派生列）、
     // 038（索引/回填表为空，可安全删除）依次回退，之后才轮到 037 的值列守卫。
+    await migrateDown(db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务（空表）

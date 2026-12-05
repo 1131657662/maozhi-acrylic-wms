@@ -14,7 +14,7 @@ import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock, type AgingCell } from '../stock/aging.ts';
 import { cellBalanceSource } from '../stock/balance.ts';
 import { stockBucketSubtotal } from '../stock/buckets.ts';
-import { p3_0eReady, stockBucketsReady } from '../../db/schema-support.ts';
+import { p3_0eReady, stockBucketsReady, stockReadTable } from '../../db/schema-support.ts';
 import { aggregateGrams, pageResult, readPage, textFilter, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 
@@ -30,9 +30,13 @@ const sortColumns = {
   packages: 's.packages',
   weightGrams: 's.weight_tonnes',
 };
-export function stockPredicate(query: Omit<WebStockQuery, 'pageSize'> & { pageSize: number }, owners: OwnerScope) {
+export function stockPredicate(
+  table: string,
+  query: Omit<WebStockQuery, 'pageSize'> & { pageSize: number },
+  owners: OwnerScope,
+) {
   const parts = {
-    sql: `FROM stock s JOIN master_products p ON p.code=s.product_code
+    sql: `FROM ${table} s JOIN master_products p ON p.code=s.product_code
     LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
     LEFT JOIN master_owners o ON o.code=s.owner_code
     WHERE s.source_del_flag=0 AND p.inventory_eligible=1${query.source ? " AND p.source_kind='erp-product'" : ''}`,
@@ -58,13 +62,14 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     const owners = await resolveOwnerScope(tx, query.owner);
     const bucketsReady = await stockBucketsReady(tx);
     const roughReady = await p3_0eReady(tx);
+    const table = await stockReadTable(tx);
     // P3-3b2b-2：默认「全部层」合并视图；layer=aggregate 保留改造前聚合层单层列表。
     const allLayers = query.layer !== 'aggregate';
-    const aggregatePredicate = stockPredicate(query, owners);
+    const aggregatePredicate = stockPredicate(table, query, owners);
     const page = allLayers
       ? await readPage(
           tx,
-          cellBalanceSource(query, owners, {
+          await cellBalanceSource(tx, query, owners, {
             bucketsReady,
             roughReady,
             sort: { sortBy: query.sortBy, direction: query.direction },
@@ -153,7 +158,11 @@ async function stockItems(
 ) {
   const { query, asOf, allLayers } = context;
   const items = rows.map((row) => normalizeItem(row, allLayers));
-  const keys = items.map((item) => ({ warehouseCode: item.warehouseCode, productCode: item.productCode }));
+  const keys = items.map((item) => ({
+    warehouseCode: item.warehouseCode,
+    ownerCode: item.ownerCode,
+    productCode: item.productCode,
+  }));
   const balances = await (query.exportKeyset ? pendingExportStock(db, keys) : pendingByLayer(db, keys));
   const agingCells: AgingCell[] = items.map((item) => ({
     warehouseCode: item.warehouseCode,
@@ -164,7 +173,9 @@ async function stockItems(
     const ages = await agingStock(db, agingCells, asOf, allLayers);
   return items.map((item) => {
     const id = JSON.stringify([item.warehouseCode, item.productCode]);
-    const pending = layeredPending(balances.get(id));
+    const pending = layeredPending(
+      balances.get(JSON.stringify([item.warehouseCode, item.ownerCode, item.productCode])),
+    );
     const bucket = allLayers ? item.bucket : { pieces: 0, weightGrams: 0 };
     const aggregateOnHand = item.aggregate;
     const aggregatePending = pending.aggregate;

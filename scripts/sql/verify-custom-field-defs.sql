@@ -53,11 +53,11 @@ SELECT object_type,data_type,active,COUNT(*) AS definitions
 FROM custom_field_defs GROUP BY object_type,data_type,active ORDER BY object_type,data_type,active;
 
 -- 6 信息项：P2 不碰库存/单据；迁移前后逐项应相等。
-SELECT 'stock' k,COUNT(*) c FROM stock
+SELECT 'stock' k,COUNT(*) c FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'inbound_receipts',COUNT(*) FROM inbound_receipts
 UNION ALL SELECT 'inbound_lines',COUNT(*) FROM inbound_lines
 UNION ALL SELECT 'outbound_orders',COUNT(*) FROM outbound_orders
 UNION ALL SELECT 'outbound_lines',COUNT(*) FROM outbound_lines
 ORDER BY k;
-SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock;
+SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock_aggregate;

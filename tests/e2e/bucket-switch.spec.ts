@@ -177,7 +177,7 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
   await expect(cellRow(page, cell.productName).getByTestId('switch-cell-run')).toContainText('影子期');
   await expect(cellRow(page, cell.productName).getByRole('button', { name: '发起切换', exact: true })).toBeDisabled();
   const stock = await dbGet<{ packages: number }>(
-    `SELECT packages FROM stock WHERE product_code=? AND source_del_flag=0`,
+    `SELECT packages FROM stock_aggregate WHERE product_code=? AND source_del_flag=0`,
     [cell.productCode],
   );
   expect(Number(stock?.packages)).toBe(2);
@@ -211,7 +211,7 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
   await expect(run).toContainText('已提升');
   await expect(run.getByRole('button', { name: /对\s*账/ })).toHaveCount(0);
   const after = await dbGet<{ packages: number }>(
-    `SELECT packages FROM stock WHERE product_code=? AND source_del_flag=0`,
+    `SELECT packages FROM stock_aggregate WHERE product_code=? AND source_del_flag=0`,
     [cell.productCode],
   );
   expect(Number(after?.packages)).toBe(0);
@@ -293,7 +293,7 @@ test('中止与接管：影子桶零删除、旧运行保留、接管后原地�
   expect(Number(kept?.is_shadow)).toBe(1);
   expect(Number(kept?.pieces)).toBe(2);
   const stockBefore = await dbGet<{ packages: number }>(
-    `SELECT packages FROM stock WHERE product_code=? AND source_del_flag=0`,
+    `SELECT packages FROM stock_aggregate WHERE product_code=? AND source_del_flag=0`,
     [cell.productCode],
   );
   expect(Number(stockBefore?.packages)).toBe(2);

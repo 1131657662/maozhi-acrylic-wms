@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
@@ -26,10 +27,11 @@ async function triggers(db: Db, table: string): Promise<string[]> {
   ).map((row) => String(row.name));
 }
 async function fingerprint(db: Db) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS tonnes,
+    (SELECT COUNT(*) FROM ${table}) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) AS packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) AS tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journalRows,
     (SELECT COUNT(*) FROM stock_buckets) AS bucketRows`);
 }
@@ -59,7 +61,7 @@ test('P3-0e 049 up/down/再 up：异常包/粗位置/循环盘点结构、约束
       'cycle_count_cells',
     ])
       assert.ok(await c.db.get(`SHOW TABLES LIKE '${table}'`), `${table} 应存在`);
-    for (const table of ['stock', 'stock_buckets'])
+    for (const table of ['stock_aggregate', 'stock_buckets'])
       assert.deepEqual(
         (await columns(c.db, table)).filter((name) => ['rough_area', 'packaging_trait', 'rough_location_updated_at'].includes(name)),
         ['rough_area', 'packaging_trait', 'rough_location_updated_at'],
@@ -162,6 +164,7 @@ test('P3-0e 049 up/down/再 up：异常包/粗位置/循环盘点结构、约束
     );
 
     // 回退守卫：先回退 050（聚合表改名，结构回退），再验证 049 的新表/粗位置守卫。
+    await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
     await assert.rejects(migrateDown(c.db), /exception_packages|粗位置|禁止删除/);
     await c.db.run('DELETE FROM exception_packages WHERE id=?', [exceptionId]);

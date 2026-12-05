@@ -10,10 +10,10 @@ test('B6e-1 揭示审计及全部审计出口不携带账面，保留实盘前�
   const c = await blindFixture();
   try {
     await saveBlind(c);
-    const before = await c.db.all('SELECT * FROM stock');
+    const before = await c.db.all('SELECT * FROM stock_aggregate');
     const journal = await c.db.all('SELECT * FROM stock_journal');
     assert.equal((await revealBlind(c)).status, 200);
-    assert.deepEqual(await c.db.all('SELECT * FROM stock'), before);
+    assert.deepEqual(await c.db.all('SELECT * FROM stock_aggregate'), before);
     assert.deepEqual(await c.db.all('SELECT * FROM stock_journal'), journal);
     const logs = await c.db.all('SELECT * FROM operation_log WHERE target_id=?', [c.take.id]);
     assert.equal(logs.filter((row) => row.action === 'stocktake.reveal').length, 1);

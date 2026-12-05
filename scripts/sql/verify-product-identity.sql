@@ -47,7 +47,7 @@ SELECT SUM(id=code) AS code_is_identity, SUM(id<>code) AS legacy_code_kept FROM 
 SELECT unit,COUNT(*) FROM master_products GROUP BY unit;
 
 -- 7 库存与单据计数（迁移前后逐项相等）
-SELECT 'stock' k,COUNT(*) c FROM stock
+SELECT 'stock' k,COUNT(*) c FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'inbound_receipts',COUNT(*) FROM inbound_receipts
 UNION ALL SELECT 'inbound_lines',COUNT(*) FROM inbound_lines
@@ -55,4 +55,4 @@ UNION ALL SELECT 'outbound_orders',COUNT(*) FROM outbound_orders
 UNION ALL SELECT 'outbound_lines',COUNT(*) FROM outbound_lines
 UNION ALL SELECT 'products',COUNT(*) FROM master_products
 ORDER BY k;
-SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock;
+SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock_aggregate;

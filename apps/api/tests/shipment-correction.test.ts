@@ -118,7 +118,7 @@ test('B5c-2 concurrent correction replay posts one result and invalidates an old
         lines: [{ lineId: old.lines[0]!.id, actualPackages: 10, actualWeightGrams: 3000000 }],
       })
       .expect(409);
-    assert.equal((await c.db.get("SELECT packages FROM stock WHERE product_code='ACR-032'"))!.packages, 110);
+    assert.equal((await c.db.get("SELECT packages FROM stock_aggregate WHERE product_code='ACR-032'"))!.packages, 110);
     console.log('B5C2_CONCURRENCY requests=10 corrections=1 success_events=1 stale_shipment=409 stock=110');
   } finally {
     await c.dispose();
@@ -135,7 +135,7 @@ test('B5c-2 whole reversal compensates all shipments and correction once', async
       key = randomUUID();
     await c.send(`${c.path}/reverse`, body, key).expect(200);
     await c.send(`${c.path}/reverse`, body, key).expect(200);
-    assert.deepEqual(await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"), {
+    assert.deepEqual(await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"), {
       packages: 200,
       weight_tonnes: '60.0000',
     });

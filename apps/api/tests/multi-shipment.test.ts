@@ -19,14 +19,14 @@ test('B5c-1 three shipments 40/30/20 short-close ten without posting; reverse al
       ],
     );
     assert.equal(shipped.remainingPackages, 10);
-    const stock = await c.db.get('SELECT packages,weight_tonnes FROM stock');
+    const stock = await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate');
     assert.deepEqual(stock, { packages: 110, weight_tonnes: '33.0000' });
     const journals = await c.db.all('SELECT * FROM stock_journal ORDER BY id');
     const closed = await c
       .send(`${c.path}/short-close`, { ...version(await c.current()), reason: '客户取消余量' })
       .expect(200);
     assert.equal(closed.body.data.status, 'short_closed');
-    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock'), stock);
+    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), stock);
     assert.deepEqual(await c.db.all('SELECT * FROM stock_journal ORDER BY id'), journals);
     const result = await c.records();
     assert.equal(result.remainingPackages, 0);
@@ -39,7 +39,7 @@ test('B5c-1 three shipments 40/30/20 short-close ten without posting; reverse al
       input = { expectedToken: preview.body.data.token, reason: '撤销全部三次发货' };
     await c.send(`${c.path}/reverse`, input, key).expect(200);
     await c.send(`${c.path}/reverse`, input, key).expect(200);
-    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock'), {
+    assert.deepEqual(await c.db.get('SELECT packages,weight_tonnes FROM stock_aggregate'), {
       packages: 200,
       weight_tonnes: '60.0000',
     });

@@ -59,7 +59,7 @@ SELECT COUNT(*) AS expired_preview_jobs FROM master_import_jobs
 WHERE status='previewed' AND expires_at < UTC_TIMESTAMP(3);
 
 -- 7 库存与单据指纹（迁移 / 导入前后逐项相等；导入不写库存、不建单据）
-SELECT 'stock' k,COUNT(*) c FROM stock
+SELECT 'stock' k,COUNT(*) c FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'inbound_receipts',COUNT(*) FROM inbound_receipts
 UNION ALL SELECT 'inbound_lines',COUNT(*) FROM inbound_lines
@@ -68,4 +68,4 @@ UNION ALL SELECT 'outbound_lines',COUNT(*) FROM outbound_lines
 UNION ALL SELECT 'products',COUNT(*) FROM master_products
 UNION ALL SELECT 'product_batches',COUNT(*) FROM product_batches
 ORDER BY k;
-SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock;
+SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock_aggregate;

@@ -14,6 +14,7 @@ import { voidCycleCount } from '../src/features/cycle-count/void.ts';
 import { cycleCountLines, getCycleCount, listCycleCounts } from '../src/features/cycle-count/read-model.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 const today = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
@@ -23,8 +24,9 @@ const today = new Intl.DateTimeFormat('en-CA', {
 }).format(new Date());
 const id = (prefix = '') => `${prefix}${randomUUID()}`;
 async function stockRow(db: Awaited<ReturnType<typeof fixture>>['db'], productCode: string) {
+  const table = await stockReadTable(db);
   return db.get(
-    "SELECT packages,weight_tonnes FROM stock WHERE warehouse_code='DEMO-WH' AND product_code=? AND source_del_flag=0",
+    `SELECT packages,weight_tonnes FROM ${table} WHERE warehouse_code='DEMO-WH' AND product_code=? AND source_del_flag=0`,
     [productCode],
   );
 }

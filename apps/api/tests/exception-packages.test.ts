@@ -11,8 +11,8 @@ import { accountFixture, accountOrigin as origin, loginWeb, operatorPassword } f
 
 async function fingerprint(db: Awaited<ReturnType<typeof fixture>>['db']) {
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
+    (SELECT COUNT(*) FROM stock_aggregate) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) AS packages,
     (SELECT COUNT(*) FROM stock_journal) AS journalRows,
     (SELECT COUNT(*) FROM stock_buckets) AS bucketRows,
     (SELECT COUNT(*) FROM inventory_operations) AS operations`);

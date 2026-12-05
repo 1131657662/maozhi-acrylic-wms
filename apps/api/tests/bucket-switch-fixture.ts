@@ -47,7 +47,7 @@ export async function createRun(c: SwitchFixture, overrides: Record<string, unkn
 
 export async function stockOf(db: Database) {
   const row = await db.get(
-    `SELECT packages,weight_tonnes FROM stock
+    `SELECT packages,weight_tonnes FROM stock_aggregate
      WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
     [cell.warehouseCode, cell.ownerCode, cell.productCode],
   );

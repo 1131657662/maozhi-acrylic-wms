@@ -98,7 +98,7 @@ export async function inventoryFingerprint() {
   try {
     return {
       stock: await db.all(
-        'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock ORDER BY warehouse_code,owner_code,product_code',
+        'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code',
       ),
       journal: await db.all(
         'SELECT id,order_id,warehouse_code,owner_code,product_code,packages_delta,tonnes_delta FROM stock_journal ORDER BY id',

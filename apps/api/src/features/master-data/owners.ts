@@ -1,5 +1,6 @@
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 // `owner` is the only business party type after 032; `supplier` is accepted as a deprecated alias.
 export function canonicalPartyType(value: string): 'customer' | 'owner' {
@@ -12,8 +13,9 @@ export function canonicalPartyType(value: string): 'customer' | 'owner' {
 export async function stockOwnerForCell(db: Database, warehouse: string, productCode: string): Promise<string> {
   // P3-3b1：库存调整仍只写聚合层；件重桶调整归 P3-3b2，这里不把桶货主并入候选，
   // 避免桶-only cell 被解析出货主后误写聚合库存。桶级调整入口在 b2 单独实现。
+  const table = await stockReadTable(db);
   const rows = await db.all(
-    `SELECT DISTINCT owner_code FROM stock
+    `SELECT DISTINCT owner_code FROM ${table}
     WHERE warehouse_code=? AND product_code=? AND source_del_flag=0 ORDER BY owner_code LIMIT 2`,
     [warehouse, productCode],
   );

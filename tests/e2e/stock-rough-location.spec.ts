@@ -75,7 +75,7 @@ test('库存页粗位置：聚合层与件重桶层各自维护、可清空，�
   const db = e2eDatabase();
   try {
     const stock = await db.get(
-      'SELECT rough_area,packaging_trait,rough_location_updated_at,packages FROM stock WHERE warehouse_code=? AND product_code=?',
+      'SELECT rough_area,packaging_trait,rough_location_updated_at,packages FROM stock_aggregate WHERE warehouse_code=? AND product_code=?',
       [cell.warehouseCode, cell.productCode],
     );
     expect(String(stock?.rough_area)).toBe('B区');

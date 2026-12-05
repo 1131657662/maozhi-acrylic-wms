@@ -110,7 +110,7 @@ test('P3-3b2a 确认按桶扣减：桶流水/发货桶明细/聚合层不变', a
   const c = await bucketFixture();
   try {
     const order = await c.create([pieceLine]);
-    const aggregateBefore = await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'");
+    const aggregateBefore = await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'");
     const confirmed = detailSchema.parse(
       (
         await c
@@ -147,7 +147,7 @@ test('P3-3b2a 确认按桶扣减：桶流水/发货桶明细/聚合层不变', a
       ],
     );
     assert.deepEqual(
-      await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"),
+      await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"),
       aggregateBefore,
     );
     const line = (await c.records(order.id)).items[0]!.lines[0]!;
@@ -266,7 +266,7 @@ test('P3-3b2a 撤销按原桶键回补，聚合层不变', async () => {
         ]),
       )
       .expect(200);
-    const aggregateBefore = await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'");
+    const aggregateBefore = await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'");
     const p = await preview(c, order.id);
     assert.equal(p.body.data.allowed, true);
     assert.deepEqual(
@@ -307,7 +307,7 @@ test('P3-3b2a 撤销按原桶键回补，聚合层不变', async () => {
       ],
     );
     assert.deepEqual(
-      await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"),
+      await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"),
       aggregateBefore,
     );
     assert.equal((await c.current(order.id)).status, 'cancelled');
@@ -420,7 +420,7 @@ test('P3-3b2a 混合层单据：聚合行与桶行同时反向，聚合层不串
       { productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000 },
       pieceLine,
     ]);
-    const aggregateBefore = await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'");
+    const aggregateBefore = await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'");
     await c
       .ship(order.id, {
         ...version(order),
@@ -438,7 +438,7 @@ test('P3-3b2a 混合层单据：聚合行与桶行同时反向，聚合层不串
         ],
       })
       .expect(200);
-    assert.deepEqual(await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"), {
+    assert.deepEqual(await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"), {
       packages: Number(aggregateBefore!.packages) - 1,
       weight_tonnes: '1.5000',
     });
@@ -453,7 +453,7 @@ test('P3-3b2a 混合层单据：聚合行与桶行同时反向，聚合层不串
       .send(`/outbound/${order.id}/reverse`, { reason: '混合层回退验收', expectedToken: p.body.data.token })
       .expect(200);
     assert.deepEqual(
-      await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'"),
+      await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'"),
       aggregateBefore,
     );
     assert.deepEqual(await bucketPieces(c.db), [

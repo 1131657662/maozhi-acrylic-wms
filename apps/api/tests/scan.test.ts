@@ -9,7 +9,7 @@ import { getOrder } from '../src/features/outbound/repository.ts';
 test('不同逐包实重独立累计，冻结不扣库存', async () => {
   const { db, dispose } = await fixture();
   try {
-    const before = await db.all('SELECT * FROM stock');
+    const before = await db.all('SELECT * FROM stock_aggregate');
     await recordFact(db, { planId: 'DEMO-001', fact: fact(), actor });
     const plan = await recordFact(db, {
       planId: 'DEMO-001',
@@ -20,7 +20,7 @@ test('不同逐包实重独立累计，冻结不扣库存', async () => {
     assert.equal(frozen.scanWeightGrams, 600000);
     assert.equal(frozen.status, 'open');
     assert.ok(frozen.scanClosedAt);
-    assert.deepEqual(await db.all('SELECT * FROM stock'), before);
+    assert.deepEqual(await db.all('SELECT * FROM stock_aggregate'), before);
     assert.equal((await db.all('SELECT * FROM stock_journal')).length, 0);
   } finally {
     await dispose();

@@ -5,13 +5,16 @@ import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 
+import { stockReadTable } from '../src/db/schema-support.ts';
+
 type Db = Awaited<ReturnType<typeof createTestDatabase>>['db'];
 
 async function fingerprint(db: Db) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS tonnes,
+    (SELECT COUNT(*) FROM ${table}) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) AS packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) AS tonnes,
     (SELECT COUNT(*) FROM stock_journal) AS journalRows,
     (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal) AS journalPackages,
     (SELECT COALESCE(SUM(tonnes_delta),0) FROM stock_journal) AS journalTonnes`);
@@ -178,6 +181,7 @@ test('P3-3b2a 046 up/down/再 up：桶更正证据表、约束负例与 down 数
     // down 守卫：先回退空的 047（桶层盘点），再有更正证据时拒绝 046；
     // 删除证据后 046 down/再 up 结构一致，库存/流水指纹不变。
     const structure = await showCreate(c.db, 'document_correction_bucket_lines');
+    await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(c.db); // 049 P3-0e（空表）
     await migrateDown(c.db); // 048 导入任务（空表）

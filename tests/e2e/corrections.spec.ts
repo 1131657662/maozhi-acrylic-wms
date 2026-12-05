@@ -28,7 +28,7 @@ for (const kind of ['inbound', 'outbound'] as const)
     try {
       const doc = await confirmedDocument(page, db, kind);
       const original = (await (await page.request.get(`/api/v1/${kind}/${doc.id}`)).json()).data;
-      const before = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [doc.productCode]);
+      const before = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [doc.productCode]);
       await page.goto(`/${kind}/${doc.id}`);
       const footer = page.getByTestId('document-bottom-actions');
       const print = page.getByRole('button', { name: kind === 'inbound' ? /打\s*印/ : '打印送货单' });
@@ -97,7 +97,7 @@ for (const kind of ['inbound', 'outbound'] as const)
       await expect(panel).toContainText('更正1 · 已被更正：+1 包');
       expect(detail.lines).toEqual(original.lines);
       expect(detail.businessDate).toBe(original.businessDate);
-      const after = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', [doc.productCode]);
+      const after = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [doc.productCode]);
       expect(Number(after?.packages) - Number(before?.packages)).toBe(kind === 'inbound' ? 1 : -1);
       expect(after?.weight_tonnes).toBe(before?.weight_tonnes);
       await screenshotWidths(page, `b5a-${kind}-detail`);

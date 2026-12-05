@@ -6,6 +6,7 @@ import { fixture } from './fixture.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
+import { stockReadTable } from '../src/db/schema-support.ts';
 
 const origin = 'http://127.0.0.1:5173';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,14 +22,15 @@ async function loginWeb(app: Parameters<typeof request.agent>[0]) {
 }
 
 async function businessCounts(db: import('../src/db/mysql.ts').Database) {
+  const table = await stockReadTable(db);
   return db.get(`SELECT
     (SELECT COUNT(*) FROM master_products) products,
     (SELECT COUNT(*) FROM inbound_receipts) inbound,
     (SELECT COUNT(*) FROM outbound_orders) outbound,
-    (SELECT COUNT(*) FROM stock) stock,
+    (SELECT COUNT(*) FROM ${table}) stock,
     (SELECT COUNT(*) FROM stock_journal) journal,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) tonnes`);
+    (SELECT COALESCE(SUM(packages),0) FROM ${table}) packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM ${table}) tonnes`);
 }
 
 test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位，库存与单据计数不变，down 守卫与再迁移可用', async () => {
@@ -152,6 +154,7 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
     // 042（单据行批次/计量）、041（基础多用户）
     // 040（会计期间）、039（归属日派生列）、038（索引/回填表）、037（值列），最后才轮到 036；
     // 有定义时拒绝，定义是配置历史，禁止随迁移静默删除。
+    await migrateDown(db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务

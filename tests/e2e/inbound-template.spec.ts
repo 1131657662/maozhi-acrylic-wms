@@ -32,7 +32,7 @@ for (const entry of ['list', 'detail'] as const)
         await db.get('SELECT * FROM inbound_receipts WHERE id=?', [source.id]),
         await db.all('SELECT * FROM inbound_lines WHERE receipt_id=?', [source.id]),
         await db.all('SELECT * FROM operation_log WHERE target_id=? ORDER BY id', [source.id]),
-        await db.get('SELECT * FROM stock WHERE product_code=?', [cell.productCode]),
+        await db.get('SELECT * FROM stock_aggregate WHERE product_code=?', [cell.productCode]),
       ];
       const before = await fingerprint();
       await page.goto(entry === 'list' ? '/inbound?keyword=' + source.receiptNo : '/inbound/' + source.id);

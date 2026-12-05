@@ -93,7 +93,7 @@ try {
     await migrateDown(restored);
     await migrateUp(restored, '009_stocktake');
     console.log('B3A_SAMPLE_EMPTY_DOWN success=true re_up=true historical_rows_preserved=true');
-    const cell = await restored.get(`SELECT s.warehouse_code,s.product_code FROM stock s
+    const cell = await restored.get(`SELECT s.warehouse_code,s.product_code FROM stock_aggregate s
       JOIN master_products p ON p.code=s.product_code AND p.source_kind='erp-product' AND p.source_del_flag=0
       JOIN master_warehouses w ON w.code=s.warehouse_code AND w.active=1 AND w.source_del_flag=0
       WHERE s.source_del_flag=0 AND s.packages>=0 AND s.weight_tonnes>=0 LIMIT 1`);

@@ -52,7 +52,7 @@ async function otherOwnerProduct(db: Database) {
 async function documentFingerprint(db: Database) {
   return {
     stock: await db.all(
-      'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock ORDER BY warehouse_code,owner_code,product_code',
+      'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code',
     ),
     journal: await db.all(
       'SELECT id,operation_id,warehouse_code,product_code,packages_delta,tonnes_delta FROM stock_journal ORDER BY id',
@@ -440,11 +440,11 @@ test('按件重入库确认只写件重桶层，聚合层不重复计入（P3-3b
       randomUUID(),
       actor,
     );
-    const stockBefore = await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', ['ACR-032']);
+    const stockBefore = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', ['ACR-032']);
     const confirmed = await confirmInbound(db, receipt.id, randomUUID(), actor);
     assert.equal(confirmed.status, 'confirmed');
     assert.deepEqual(
-      await db.get('SELECT packages,weight_tonnes FROM stock WHERE product_code=?', ['ACR-032']),
+      await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', ['ACR-032']),
       { packages: Number(stockBefore?.packages), weight_tonnes: String(stockBefore?.weight_tonnes) },
     );
     const journals = await db.all('SELECT * FROM stock_journal WHERE inbound_receipt_id=?', [receipt.id]);

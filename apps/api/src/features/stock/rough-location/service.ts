@@ -7,7 +7,7 @@ import {
 } from '@wms/contracts';
 import type { Database, Row } from '../../../db/mysql.ts';
 import { isoDate } from '../../../db/dates.ts';
-import { p3_0eReady } from '../../../db/schema-support.ts';
+import { p3_0eReady, stockReadTable } from '../../../db/schema-support.ts';
 import { AppError, ensureStatus } from '../../../shared/errors.ts';
 import { audit, type Actor } from '../../../shared/audit.ts';
 
@@ -26,8 +26,9 @@ function normalize(value: string | null | undefined, label: string): string | nu
 }
 
 async function options(db: Database, warehouse: string) {
+  const table = await stockReadTable(db);
   const areas = await db.all(
-    `SELECT DISTINCT rough_area AS value FROM stock
+    `SELECT DISTINCT rough_area AS value FROM ${table}
       WHERE warehouse_code=? AND source_del_flag=0 AND rough_area IS NOT NULL
      UNION SELECT DISTINCT rough_area AS value FROM stock_buckets
       WHERE warehouse_code=? AND is_shadow=0 AND rough_area IS NOT NULL
@@ -35,7 +36,7 @@ async function options(db: Database, warehouse: string) {
     [warehouse, warehouse],
   );
   const traits = await db.all(
-    `SELECT DISTINCT packaging_trait AS value FROM stock
+    `SELECT DISTINCT packaging_trait AS value FROM ${table}
       WHERE warehouse_code=? AND source_del_flag=0 AND packaging_trait IS NOT NULL
      UNION SELECT DISTINCT packaging_trait AS value FROM stock_buckets
       WHERE warehouse_code=? AND is_shadow=0 AND packaging_trait IS NOT NULL

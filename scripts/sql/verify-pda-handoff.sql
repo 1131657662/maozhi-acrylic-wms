@@ -18,4 +18,4 @@ SELECT o.id,o.operation_type,j.product_code,j.packages_before,j.packages_after,j
  (j.packages_after-j.packages_before=j.packages_delta AND j.tonnes_after-j.tonnes_before=j.tonnes_delta) AS delta_matches
 FROM inventory_operations o JOIN stock_journal j ON j.operation_id=o.id ORDER BY o.id;
 
-SELECT product_code,packages,weight_tonnes FROM stock ORDER BY product_code;
+SELECT product_code,packages,weight_tonnes FROM stock_aggregate ORDER BY product_code;

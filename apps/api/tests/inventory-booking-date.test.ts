@@ -98,7 +98,7 @@ test('P3-0c 入库撤销缺省归原单据业务日（不是今天），可选�
 
     const first = await inbound(db, businessDate);
     const before = await journals(db);
-    const stockBefore = await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockBefore = await db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
     await reverse(db, first.receipt.id);
     const after = await journals(db);
     assert.equal(after.length, before.length + 1, '撤销只新增一条反向流水');
@@ -107,7 +107,7 @@ test('P3-0c 入库撤销缺省归原单据业务日（不是今天），可选�
     assert.equal(reversal.effective_date, businessDate, '缺省归原单据业务日');
     assert.equal(reversal.effective_date_source, 'business_date');
     assert.notEqual(reversal.effective_date, today, '缺省日期绝不能用今天');
-    const stockAfter = await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockAfter = await db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
     assert.equal(stockAfter.length, stockBefore.length, '撤销不增减库存行');
     const audit = await db.get(
       "SELECT before_json,after_json FROM operation_log WHERE action='inbound.reverse' AND target_id=?",
@@ -145,7 +145,7 @@ test('P3-0c 入库数量更正缺省归原确认流水业务日，显式新日�
     assert.deepEqual(summary.originalEffectiveDates, [businessDate]);
     assert.equal(summary.lines[0]?.effectiveBusinessDate, businessDate, '逐行日期供切换以重算');
     const before = await journals(db);
-    const stockBefore = await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockBefore = await db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
     const correction = await correctInbound(db, target.receipt.id, target.lineId, 2);
     const after = await journals(db);
     assert.equal(after.length, before.length + 1, '更正只新增一条差额流水');
@@ -155,7 +155,7 @@ test('P3-0c 入库数量更正缺省归原确认流水业务日，显式新日�
     assert.equal(row?.effective_date_source, 'business_date');
     assert.notEqual(row?.effective_date, today, '缺省日期绝不能用今天');
     assert.equal(Number(row?.packages_delta), 1);
-    const stockAfter = await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockAfter = await db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
     assert.equal(stockAfter.length, stockBefore.length, '更正不增减库存行');
     const audit = await db.get("SELECT after_json FROM operation_log WHERE action='stock.correct' AND target_id=?", [
       correction.id,
@@ -188,7 +188,7 @@ test('P3-0c 未来/非法日历日一律 422，且不写流水、库存与更正
     const target = await inbound(c.db, businessDate);
     const preview = await lifecyclePreview(c.db, { kind: 'inbound', id: target.receipt.id });
     const journalBefore = await journals(c.db);
-    const stockBefore = await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockBefore = await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
     const reverseBody = (effectiveBusinessDate: string) => ({
       reason: 'P3-0c 未来日期验收',
       expectedToken: preview.token,
@@ -219,7 +219,7 @@ test('P3-0c 未来/非法日历日一律 422，且不写流水、库存与更正
     }
     assert.deepEqual(await journals(c.db), journalBefore, '422 不得新增/修改流水');
     assert.deepEqual(
-      await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code'),
+      await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
       stockBefore,
       '422 不得改库存',
     );

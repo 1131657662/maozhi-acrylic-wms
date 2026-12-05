@@ -42,7 +42,7 @@ test('P3-3b2b3 del=1 历史快照不参与、不被置 0；水位忽略 del=1 �
     await c.post(`/stock/bucket-switch/runs/${created.run.id}/promote`, { reason: '验收 del=1' }).expect(200);
     assert.deepEqual(await stockOf(c.db), { packages: 0, tonnes: '0.0000' });
     const deleted = await c.db.get(
-      'SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=1',
+      'SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=1',
       [cell.warehouseCode, cell.ownerCode, cell.productCode],
     );
     assert.equal(Number(deleted?.packages), 9);

@@ -15,7 +15,7 @@ async function snapshot(c: Awaited<ReturnType<typeof countingFixture>>) {
   return {
     facts: Number((await c.db.get('SELECT COUNT(*) n FROM scan_facts'))?.n),
     log: Number((await c.db.get("SELECT COUNT(*) n FROM operation_log WHERE action LIKE 'scan.%'"))?.n),
-    stock: (await c.db.all('SELECT * FROM stock')).map((row) => JSON.stringify(row)).sort(),
+    stock: (await c.db.all('SELECT * FROM stock_aggregate')).map((row) => JSON.stringify(row)).sort(),
   };
 }
 

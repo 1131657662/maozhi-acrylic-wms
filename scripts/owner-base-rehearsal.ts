@@ -13,11 +13,11 @@ async function fingerprint(db: Database) {
     (SELECT COUNT(*) FROM inbound_lines) inboundLines,
     (SELECT COUNT(*) FROM outbound_orders) outbound,
     (SELECT COUNT(*) FROM outbound_lines) outboundLines,
-    (SELECT COUNT(*) FROM stock) stock,
+    (SELECT COUNT(*) FROM stock_aggregate) stock,
     (SELECT COUNT(*) FROM stock_journal) journal,
     (SELECT COUNT(*) FROM party_contacts) contacts,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) packages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) tonnes,
+    (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) packages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock_aggregate) tonnes,
     (SELECT COUNT(*) FROM outbound_orders WHERE customer_name='') emptyCustomer`);
 }
 

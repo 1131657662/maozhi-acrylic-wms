@@ -20,11 +20,11 @@ export async function verifyOwnerBase(db: Database) {
   await count('legacyMismatch', 'SELECT COUNT(*) AS n FROM master_owners WHERE is_default=0 AND legacy_code<>code');
   await count('docNull', `SELECT COUNT(*) AS n FROM (
     SELECT owner_code FROM inbound_receipts UNION ALL SELECT owner_code FROM outbound_orders
-    UNION ALL SELECT owner_code FROM stock UNION ALL SELECT owner_code FROM stock_journal) owners
+    UNION ALL SELECT owner_code FROM stock_aggregate UNION ALL SELECT owner_code FROM stock_journal) owners
     WHERE owner_code IS NULL`);
   await count('docNonDefault', `SELECT COUNT(*) AS n FROM (
     SELECT owner_code FROM inbound_receipts UNION ALL SELECT owner_code FROM outbound_orders
-    UNION ALL SELECT owner_code FROM stock UNION ALL SELECT owner_code FROM stock_journal) owners
+    UNION ALL SELECT owner_code FROM stock_aggregate UNION ALL SELECT owner_code FROM stock_journal) owners
     WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1)`);
   await count('legacySupplierMissing', 'SELECT COUNT(*) AS n FROM inbound_receipts WHERE legacy_supplier_code IS NULL');
   await count('invalidPartyType', "SELECT COUNT(*) AS n FROM party_contacts WHERE party_type NOT IN ('customer','owner')");
@@ -34,7 +34,7 @@ export async function verifyOwnerBase(db: Database) {
     'generatedMismatch',
     'SELECT COUNT(*) AS n FROM party_contacts WHERE owner_code<>COALESCE(customer_code,owner_ref_code)',
   );
-  await count('nonDefaultStock', `SELECT COUNT(*) AS n FROM stock WHERE owner_code<>${DEFAULT}`);
+  await count('nonDefaultStock', `SELECT COUNT(*) AS n FROM stock_aggregate WHERE owner_code<>${DEFAULT}`);
   // 033 (P1-3): the nullable-owner transition is closed; no outbound order may miss its owner.
   await count('outboundOwnerNull', 'SELECT COUNT(*) AS n FROM outbound_orders WHERE owner_code IS NULL');
   await count(

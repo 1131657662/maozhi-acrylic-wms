@@ -16,6 +16,7 @@ import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './prod
 import { guardMasterImportDown } from './master-import-migration.ts';
 import { guardP3_0EDown } from './p3-0e-migration.ts';
 import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-migration.ts';
+import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
 import {
   guardBucketLayerDown,
   guardBucketStocktakeDown,
@@ -191,6 +192,8 @@ const migrations = [
   },
   // 050 只做 stock 改名/加列/回填与兼容视图；不新建可空表，down 守卫由 guardAggregateKeyDown 负责。
   { id: '050_stock_aggregate_key', guardedTables: [] },
+  // 051 只删除 050 的 stock 读兼容视图；物理表不动，down 守卫由 guardStockViewDown 负责。
+  { id: '051_stock_view_drop', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -254,6 +257,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '046_bucket_correction') await preflightBucketCorrectionUp(connection);
       if (migration.id === '047_bucket_stocktake') await preflightBucketStocktakeUp(connection);
       if (migration.id === '050_stock_aggregate_key') await preflightAggregateKey(connection);
+      if (migration.id === '051_stock_view_drop') await preflightStockViewDrop(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -303,6 +307,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '048_master_import_jobs') await guardMasterImportDown(connection);
         if (migration.id === '049_p3_0e_exception_cycle_count') await guardP3_0EDown(connection);
         if (migration.id === '050_stock_aggregate_key') await guardAggregateKeyDown(connection);
+        if (migration.id === '051_stock_view_drop') await guardStockViewDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

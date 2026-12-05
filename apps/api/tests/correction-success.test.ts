@@ -11,11 +11,11 @@ for (const kind of ['inbound', 'outbound'] as const)
     const c = await correctionFixture(kind);
     try {
       const original = (await c.detail()).body.data;
-      const before = await c.db.get("SELECT * FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'");
+      const before = await c.db.get("SELECT * FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'");
       const correction = correctionSchema.parse((await c.post(await c.input()).expect(200)).body.data);
       const result = (await c.detail()).body.data,
         summary = correctionSummarySchema.parse(result.corrections);
-      const after = await c.db.get("SELECT * FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'");
+      const after = await c.db.get("SELECT * FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'");
       const journal = await c.db.get('SELECT * FROM stock_journal WHERE correction_id=?', [correction.id]);
       assert.equal(Number(after?.packages) - Number(before?.packages), kind === 'inbound' ? 1 : -1);
       assert.equal(after?.weight_tonnes, before?.weight_tonnes);
@@ -78,7 +78,7 @@ test('B5a 入库→连续更正包数→撤销，库存净零且链已抵消', a
     assert.equal(summary.allowed, false);
     assert.equal(new Set(summary.records.map((r) => r.offsetOperationId)).size, 1);
     await c.post(await c.input()).expect(409);
-    const stock = await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='ACR-032'");
+    const stock = await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'");
     assert.deepEqual(stock, { packages: 6, weight_tonnes: '1.8000' });
     const sql = readFileSync('scripts/sql/verify-document-lifecycle.sql', 'utf8');
     for (const statement of sql

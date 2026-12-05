@@ -2,11 +2,13 @@ import { cycleCountPreviewSchema, periodOf, shanghaiToday, type CycleCountPrevie
 import type { Database } from '../../db/mysql.ts';
 import { hash } from '../../shared/hash.ts';
 import { getCycleCount } from './read-model.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 async function aggregateMismatch(db: Database, id: string, warehouse: string): Promise<number> {
+  const table = await stockReadTable(db);
   const row = await db.get(
     `SELECT COUNT(*) AS n FROM cycle_count_snapshots s
-     LEFT JOIN stock b ON b.warehouse_code=? AND b.owner_code=s.owner_code AND b.product_code=s.product_code
+     LEFT JOIN ${table} b ON b.warehouse_code=? AND b.owner_code=s.owner_code AND b.product_code=s.product_code
        AND b.source_del_flag=0
      WHERE s.cycle_count_id=? AND (s.packages<>COALESCE(b.packages,0) OR s.weight_tonnes<>COALESCE(b.weight_tonnes,0))`,
     [warehouse, id],

@@ -4,6 +4,7 @@ import { decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
 import { assertOriginalEvidence, assertPriorCorrectionEvidence } from '../corrections/evidence.ts';
 import type { LifecycleDocument } from './document.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 const incomplete: LifecycleBlocker = {
   code: 'ORIGINAL_EVIDENCE_MISSING',
@@ -17,9 +18,9 @@ const mismatch: LifecycleBlocker = {
 
 async function cellChain(db: Database, warehouse: string, entries: Row[]) {
   const first = entries[0]!;
-  const cell = [warehouse, String(first.product_code)];
+  const cell = [warehouse, String(first.owner_code), String(first.product_code)];
   const rows = await db.all(
-    "SELECT * FROM stock_journal WHERE warehouse_code=? AND product_code=? AND inventory_layer='aggregate' AND source_del_flag=0 AND id>=? ORDER BY id LIMIT ?",
+    "SELECT * FROM stock_journal WHERE warehouse_code=? AND owner_code=? AND product_code=? AND inventory_layer='aggregate' AND source_del_flag=0 AND id>=? ORDER BY id LIMIT ?",
     [...cell, String(first.id), entries.length + 1],
   );
   if (rows.length !== entries.length || rows.some((row, index) => row.id !== entries[index]?.id)) return downstream;
@@ -32,8 +33,9 @@ async function cellChain(db: Database, warehouse: string, entries: Row[]) {
     )
   )
     return mismatch;
+  const table = await stockReadTable(db);
   const stock = await db.get(
-    'SELECT packages,weight_tonnes FROM stock WHERE warehouse_code=? AND product_code=? AND source_del_flag=0',
+    `SELECT packages,weight_tonnes FROM ${table} WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
     cell,
   );
   const last = entries.at(-1)!;

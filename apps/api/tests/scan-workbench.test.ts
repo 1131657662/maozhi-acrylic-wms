@@ -12,7 +12,7 @@ import { actor } from './fixture.ts';
 test('B4g attribution: manual/catalog, product mismatch and required product, trusted audit', async () => {
   const c = await countingFixture();
   try {
-    const stock = await c.db.all('SELECT * FROM stock');
+    const stock = await c.db.all('SELECT * FROM stock_aggregate');
     const input = { barcode: 'UNMAPPED-001', productCode: 'ACR-032', source: 'manual' };
     const saved = await c.post(input).expect(200);
     assert.equal(saved.body.data.attribution, 'manual');
@@ -31,7 +31,7 @@ test('B4g attribution: manual/catalog, product mismatch and required product, tr
       .expect((r) => assert.equal(r.body.message, '已录入'));
     const mapped = await c.post({ barcode: 'DEMO-032-11', productCode: 'ACR-032', source: 'search' }).expect(200);
     assert.equal(mapped.body.data.attribution, 'catalog');
-    assert.deepEqual(await c.db.all('SELECT * FROM stock'), stock);
+    assert.deepEqual(await c.db.all('SELECT * FROM stock_aggregate'), stock);
     const candidates = await c.web
       .get('/api/v1/outbound/DEMO-001/scan-candidates?query=SECOND&productCode=ACR-032')
       .expect(200);

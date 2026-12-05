@@ -24,7 +24,7 @@ test('库存待发只累计对应仓库商品，保留负可发且不修改在�
     assert.deepEqual(second.pending, { packages: 7, weightGrams: 1500000 });
     assert.deepEqual(second.onHand, { packages: 3, weightGrams: 1000000 });
     assert.deepEqual(second.available, { packages: -4, weightGrams: -500000 });
-    const stock = await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE warehouse_code='PENDING-W2'");
+    const stock = await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE warehouse_code='PENDING-W2'");
     assert.deepEqual(stock, { packages: 3, weight_tonnes: '1.0000' });
   } finally {
     await c.dispose();

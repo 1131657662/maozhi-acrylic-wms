@@ -90,7 +90,7 @@ test('P3-0b 截止库存按业务日期聚合、负数标记与待确认清单',
       randomUUID(),
       actor,
     );
-    const stockBefore = await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code');
+    const stockBefore = await db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code');
 
     const asOfMid = await readStockAsOf(db, { date: mid });
     assert.equal(asOfMid.cutoff, `${mid}T23:59:59.999+08:00`);
@@ -145,7 +145,7 @@ test('P3-0b 截止库存按业务日期聚合、负数标记与待确认清单',
       assert.equal((await readStockAsOf(db, query)).rows.length, 1, JSON.stringify(query));
     await assert.rejects(readStockAsOf(db, { date: previousEnd, owner: ['NO-SUCH-OWNER'] }), /未识别的货主筛选/);
     assert.deepEqual(
-      await db.all('SELECT * FROM stock ORDER BY warehouse_code,owner_code,product_code'),
+      await db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
       stockBefore,
       '截止查询不得改当前库存',
     );

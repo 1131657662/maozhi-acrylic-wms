@@ -2,6 +2,7 @@ import type { Database } from '../apps/api/src/db/mysql.ts';
 import { addV1Fixture } from '../apps/api/tests/catalog-fixture.ts';
 import { insertStockCell } from './stock-fixture.ts';
 import { randomUUID } from 'node:crypto';
+import { stockReadTable } from '../apps/api/src/db/schema-support.ts';
 
 // Disposable adversarial fixtures: non-ERP stock is invalid business data used to prove exclusion.
 // Never creates inventory in the sample development database.
@@ -15,8 +16,7 @@ export async function seedSourceEvidence(db: Database): Promise<void> {
   await addProductStock(db, owner, { code: 'ERP-LOOKALIKE', source: 'sku-spec', packages: 17, tonnes: '5.2310' });
   await addProductStock(db, owner, { code: 'SRC-LOCAL', source: 'app', packages: 3, tonnes: '0.9300' });
   // 对抗夹具：库存行引用主数据里不存在的商品编码（未识别来源），050 后仍用匿名 product_id 构造该历史形状。
-  const missingProduct = await db.get("SHOW COLUMNS FROM stock LIKE 'product_id'");
-  if (missingProduct)
+  if ((await stockReadTable(db)) === 'stock_aggregate')
     await db.run(
       `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes)
        VALUES('DEMO-WH',?,'SRC-MISSING',?,2,'0.6100')`,

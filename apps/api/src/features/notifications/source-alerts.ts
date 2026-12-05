@@ -2,6 +2,7 @@ import { MESSAGES } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { messageSelect } from './source-documents.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 export async function backupSources(db: Database, now: Date) {
   const at = sqlDate(now.toISOString());
@@ -19,13 +20,14 @@ export async function backupSources(db: Database, now: Date) {
   );
 }
 export async function anomalySources(db: Database) {
+  const table = await stockReadTable(db);
   return db.all(
     `WITH differences AS (
     SELECT s.stocktake_id FROM stocktake_snapshots s JOIN stocktake_readings r USING(stocktake_id,product_code)
     WHERE r.packages IS NOT NULL AND ABS(r.packages-s.packages)>GREATEST(s.packages*?,?)
     UNION SELECT stocktake_id FROM stocktake_discovery_lines WHERE packages>?
   ) ${messageSelect} 'stock' AS object_type,CAST(JSON_ARRAY(warehouse_code,product_code) AS CHAR) AS id,
-    '' AS name,'negative' AS anchor FROM stock WHERE source_del_flag=0 AND (packages<0 OR weight_tonnes<0)
+    '' AS name,'negative' AS anchor FROM ${table} WHERE source_del_flag=0 AND (packages<0 OR weight_tonnes<0)
     UNION ALL SELECT 'stocktake',t.id,t.number,t.snapshot_at FROM stocktakes t
     JOIN differences d ON d.stocktake_id=t.id
     WHERE t.status='counting' AND (t.mode='open' OR t.revealed_at IS NOT NULL)`,

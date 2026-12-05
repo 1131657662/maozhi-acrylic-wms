@@ -169,7 +169,7 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
       Number(lineEvidence!.tonnesAfter),
       Number(lineEvidence!.tonnesDelta),
     ]).toEqual([3, 2, -1, 0.917, 0.6115, -0.3055]);
-    expect(Number((await db.get('SELECT COUNT(*) AS count FROM stock WHERE product_code=?', [product.id])).count)).toBe(
+    expect(Number((await db.get('SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code=?', [product.id])).count)).toBe(
       0,
     );
     expect(
@@ -226,7 +226,7 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
     );
     expect(Number(net!.net)).toBe(0);
     expect(
-      Number((await closed.get('SELECT COUNT(*) AS count FROM stock WHERE product_code=?', [product.id])).count),
+      Number((await closed.get('SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code=?', [product.id])).count),
     ).toBe(0);
   } finally {
     await closed.close();
@@ -288,7 +288,7 @@ test('P3-3b2c 混合入库单撤销预览同时列出聚合层与件重桶层，
       ['aggregate', 2],
       ['bucket', 2],
     ]);
-    const stock = await db.get('SELECT packages,weight_tonnes AS tonnes FROM stock WHERE product_code=?', [
+    const stock = await db.get('SELECT packages,weight_tonnes AS tonnes FROM stock_aggregate WHERE product_code=?', [
       aggregateProduct.id,
     ]);
     expect([Number(stock!.packages), Number(stock!.tonnes)]).toEqual([0, 0]);

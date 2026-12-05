@@ -36,7 +36,7 @@ test('B6e-2 发现差异以零为基数，与普通差异同操作入账且快�
     const result = await postStocktake(c.db, command);
     assert.deepEqual(await postStocktake(c.db, command), result);
     assert.equal(result.status, 'completed');
-    assert.deepEqual(await c.db.get("SELECT packages,weight_tonnes FROM stock WHERE product_code='DISC-001'"), {
+    assert.deepEqual(await c.db.get("SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='DISC-001'"), {
       packages: 3,
       weight_tonnes: '0.8123',
     });

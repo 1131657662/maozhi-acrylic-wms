@@ -1,5 +1,6 @@
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
+import { stockReadTable } from '../../db/schema-support.ts';
 
 // G1 (P1_1 §3.6): before P5-2 adds `stocktakes.owner_code`, stocktake must still resolve exactly one
 // owner per (warehouse, product) cell. Opening the default-owner limit in P1-3 is only allowed while
@@ -28,8 +29,12 @@ interface Cell {
 
 /** Resolves the owner of one stock cell as SQL: the sole owner that holds stock, else the only
  *  remaining stock-row owner, else the default owner for cells without any stock row. */
-export function resolvedOwnerSql(warehouseExpression: string, productExpression: string): string {
-  return `COALESCE((SELECT b.owner_code FROM stock b
+export function resolvedOwnerSql(
+  warehouseExpression: string,
+  productExpression: string,
+  table: 'stock' | 'stock_aggregate' = 'stock',
+): string {
+  return `COALESCE((SELECT b.owner_code FROM ${table} b
     WHERE b.warehouse_code=${warehouseExpression} AND b.product_code=${productExpression} AND b.source_del_flag=0
     ORDER BY (b.packages<>0 OR b.weight_tonnes<>0) DESC, b.owner_code LIMIT 1),
     ${defaultOwnerSql()})`;
@@ -76,11 +81,12 @@ export async function assertStocktakeOwnerUnique(
   productCodes?: string[],
 ): Promise<void> {
   if (productCodes && !productCodes.length) return;
+  const table = await stockReadTable(db);
   const scope = productCodes ? ` AND b.product_code IN (${productCodes.map(() => '?').join(',')})` : '';
   const rows = (await db.all(
     `SELECT b.product_code,COALESCE(p.name,b.product_code) AS product_name,b.owner_code,
     COALESCE(o.name,b.owner_code) AS owner_name,(b.packages<>0 OR b.weight_tonnes<>0) AS has_stock
-    FROM stock b
+    FROM ${table} b
     LEFT JOIN master_products p ON p.code=b.product_code
     LEFT JOIN master_owners o ON o.code=b.owner_code
     WHERE b.warehouse_code=? AND b.source_del_flag=0${scope}

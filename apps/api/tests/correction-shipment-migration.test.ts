@@ -48,7 +48,10 @@ test('020 multiple shipments or unmatched original lines stay NULL, legacy order
     const preview = (await c.web.get(`/api/v1${c.path}/lifecycle`).expect(200)).body.data;
     assert.equal(preview.allowed, true);
     await c.send(`${c.path}/reverse`, { reason: '旧更正仍可撤销', expectedToken: preview.token }).expect(200);
-    assert.equal((await c.db.get("SELECT packages FROM stock WHERE product_code='ACR-032'"))?.packages, 200);
+    assert.equal(
+      (await c.db.get("SELECT packages FROM stock_aggregate WHERE product_code='ACR-032'"))?.packages,
+      200,
+    );
     // A header pointing at an order without a matching shipment must not be guessed from another order's line.
     await c.db.run("UPDATE document_corrections SET outbound_order_id='DEMO-001'");
     await c.web.post('/api/v1/auth/logout').expect(200);

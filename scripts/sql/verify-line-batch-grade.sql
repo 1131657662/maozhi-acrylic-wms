@@ -76,14 +76,14 @@ WHERE l.measure_mode='piece_weight'
   );
 
 -- 8 库存与流水对照（迁移前后逐项相等；本批不改变库存聚合与扣减口径）
-SELECT 'stock' k,COUNT(*) c FROM stock
+SELECT 'stock' k,COUNT(*) c FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'inbound_receipts',COUNT(*) FROM inbound_receipts
 UNION ALL SELECT 'inbound_lines',COUNT(*) FROM inbound_lines
 UNION ALL SELECT 'outbound_orders',COUNT(*) FROM outbound_orders
 UNION ALL SELECT 'outbound_lines',COUNT(*) FROM outbound_lines
 ORDER BY k;
-SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock;
+SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock_aggregate;
 
 -- 9 信息项：计量模式与批次使用分布
 SELECT 'inbound' AS kind,measure_mode,COUNT(*) AS line_count FROM inbound_lines GROUP BY measure_mode

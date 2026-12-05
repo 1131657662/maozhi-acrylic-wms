@@ -34,7 +34,9 @@ for (const replenish of [false, true])
         "UPDATE operation_log SET after_json=JSON_REMOVE(after_json,'$.shipmentId') WHERE action='outbound.confirm'",
       );
       const original = (await c.detail()).body.data;
-      const stock = Number((await c.db.get("SELECT packages FROM stock WHERE product_code='ACR-032'"))!.packages);
+      const stock = Number(
+        (await c.db.get("SELECT packages FROM stock_aggregate WHERE product_code='ACR-032'"))!.packages,
+      );
       const response = await c.post(await c.input({ packages: -1, weightGrams: -300000 })).expect(200);
       assert.equal(response.body.data.lines[0].shipmentLineId, null);
       let current = (await c.detail()).body.data;
@@ -73,7 +75,7 @@ for (const replenish of [false, true])
       assert.equal(preview.allowed, true, JSON.stringify(preview.blockers));
       await send('reverse', { reason: '旧更正兼容验收', expectedToken: preview.token }).expect(200);
       assert.equal(
-        (await c.db.get("SELECT packages FROM stock WHERE product_code='ACR-032'"))!.packages,
+        (await c.db.get("SELECT packages FROM stock_aggregate WHERE product_code='ACR-032'"))!.packages,
         stock + original.actualPackages,
       );
       console.log(

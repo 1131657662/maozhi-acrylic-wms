@@ -18,7 +18,7 @@ test('入库 20 并发同键确认只入账一次；异正文冲突；新键不�
     const key = randomUUID();
     const results = await Promise.all(Array.from({ length: 20 }, () => confirmInbound(db, receipt.id, key, actor)));
     assert.equal(new Set(results.map((row) => row.confirmationOperationId)).size, 1);
-    assert.equal((await db.get('SELECT packages FROM stock'))?.packages, 7);
+    assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 7);
     await assert.rejects(confirmInbound(db, other.id, key, actor), { code: 'IDEMPOTENCY_CONFLICT' });
     await assert.rejects(confirmInbound(db, receipt.id, randomUUID(), actor), { code: 'ALREADY_CONFIRMED' });
     assert.equal((await db.all('SELECT * FROM inventory_operations')).length, 1);

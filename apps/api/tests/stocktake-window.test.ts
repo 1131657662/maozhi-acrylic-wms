@@ -37,7 +37,7 @@ test('B3a 仓库暂停所有库存写入但不阻断PDA补传冻结；作废保�
         (e) => e instanceof AppError && e.code === 'WAREHOUSE_STOCKTAKE_PAUSED' && e.status === 409,
       );
     assert.deepEqual(await businessFingerprint(db), before);
-    const stock = await db.all('SELECT * FROM stock'),
+    const stock = await db.all('SELECT * FROM stock_aggregate'),
       journal = await db.all('SELECT * FROM stock_journal');
     const command = {
       id: take.id,
@@ -48,7 +48,7 @@ test('B3a 仓库暂停所有库存写入但不阻断PDA补传冻结；作废保�
     const result = await voidStocktake(db, command);
     assert.equal(result.status, 'voided');
     assert.deepEqual(await voidStocktake(db, command), result);
-    assert.deepEqual(await db.all('SELECT * FROM stock'), stock);
+    assert.deepEqual(await db.all('SELECT * FROM stock_aggregate'), stock);
     assert.deepEqual(await db.all('SELECT * FROM stock_journal'), journal);
     assert.equal((await confirmInbound(db, pending.id, randomUUID(), actor)).status, 'confirmed');
     console.log(

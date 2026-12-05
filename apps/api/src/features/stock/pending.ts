@@ -2,7 +2,7 @@ import type { WebStockRow } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { pendingStockSql } from './pending-query.ts';
 
-type StockKey = Pick<WebStockRow, 'warehouseCode' | 'productCode'>;
+type StockKey = Pick<WebStockRow, 'warehouseCode' | 'ownerCode' | 'productCode'>;
 export interface PendingLayers {
   aggregate: { packages: number; weightGrams: number };
   bucket: { pieces: number; weightGrams: number };
@@ -18,9 +18,9 @@ export async function pendingStock(db: Database, keys: StockKey[]): Promise<Map<
   if (!keys.length) return new Map();
   const rows = await db.all(
     pendingStockSql(keys.length),
-    keys.flatMap((key) => [key.warehouseCode, key.productCode]),
+    keys.flatMap((key) => [key.warehouseCode, key.ownerCode, key.productCode]),
   );
   return new Map(
-    rows.map((row) => [JSON.stringify([row.warehouseCode, row.productCode]), pendingLayers(row)]),
+    rows.map((row) => [JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]), pendingLayers(row)]),
   );
 }

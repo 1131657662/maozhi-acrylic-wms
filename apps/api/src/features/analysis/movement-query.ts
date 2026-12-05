@@ -5,6 +5,7 @@ import { normalizeEvent } from '../reports/normalize.ts';
 import { snapshotLocalTime, type ReportSnapshot } from '../reports/snapshot.ts';
 import { ownerScopeCte, type OwnerScope } from '../master-data/owner-filter.ts';
 import { stockJournalLayersReady } from '../../db/schema-support.ts';
+import { layerDeltaColumns } from '../stock/balance.ts';
 
 const compactable = `s.source_id IS NOT NULL AND s.operation_id IS NULL AND s.correction_id IS NULL
   AND (s.source_order_no IS NULL OR s.source_order_no='') AND s.inbound_receipt_id IS NULL AND s.order_id IS NULL`;
@@ -16,12 +17,18 @@ const validBusiness = validReportTime("CONCAT(businessDay,' 00:00:00')");
 // P3-3b2b-2：桶行聚合 delta 恒 0，按件数×具体件重折算为层内等价包/克后再参与看板汇总。
 const source = (scope: OwnerScope, layered: boolean) => {
   const linkedFields = ledgerFields(layered).replace(/,\s*c\.original_operation_id AS originalOperationId$/, '');
-  const packages = layered
-      ? "CASE WHEN inventoryLayer='bucket' THEN piecesDelta ELSE packages_delta END"
-      : 'packages_delta',
-    tonnes = layered
-      ? "CASE WHEN inventoryLayer='bucket' THEN ROUND(piecesDelta*pieceWeightGrams/1000000,4) ELSE tonnes_delta END"
-      : 'tonnes_delta';
+  const converted = layerDeltaColumns(
+    {
+      layer: 'inventoryLayer',
+      pieces: 'piecesDelta',
+      grams: 'pieceWeightGrams',
+      packages: 'packages_delta',
+      tonnes: 'tonnes_delta',
+    },
+    layered,
+  );
+  const packages = converted.packages,
+    tonnes = converted.tonnes;
   return `WITH owner_scope AS (${ownerScopeCte(scope).sql}), history AS (
   SELECT CAST(${historicalPostedLocal} AS CHAR(32)) COLLATE utf8mb4_0900_bin AS reportLocalTime,
     s.product_code AS productCode,s.source_business_type,MIN(s.id) AS id,

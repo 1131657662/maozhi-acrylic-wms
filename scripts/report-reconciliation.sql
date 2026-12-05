@@ -33,7 +33,7 @@ WITH raw AS (
  FROM raw WHERE stamp>=@report_start AND stamp<@report_end GROUP BY warehouse_code,product_code
 ), dimensions AS (
  SELECT warehouse_code,product_code FROM raw
- UNION SELECT s.warehouse_code,s.product_code FROM stock s JOIN master_products p ON p.code=s.product_code AND p.source_kind='erp-product' WHERE s.source_del_flag=0
+ UNION SELECT s.warehouse_code,s.product_code FROM stock_aggregate s JOIN master_products p ON p.code=s.product_code AND p.source_kind='erp-product' WHERE s.source_del_flag=0
 )
 SELECT d.warehouse_code,d.product_code,b.aq AS opening_packages,b.aw AS opening_tonnes,
  COALESCE(m.iq,0) AS inbound_packages,COALESCE(m.iw,0) AS inbound_tonnes,

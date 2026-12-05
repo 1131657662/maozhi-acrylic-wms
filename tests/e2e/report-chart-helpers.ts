@@ -10,7 +10,7 @@ export const chartReports = [
 export async function seedChartEvidence() {
   const db = e2eDatabase();
   try {
-    const row = await db.get("SELECT COUNT(*) AS count FROM stock WHERE product_code='B3C-DAY'");
+    const row = await db.get("SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code='B3C-DAY'");
     if (Number(row?.count ?? 0) === 0) await seedB3cFixtures(db);
   } finally {
     await db.close();

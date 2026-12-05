@@ -134,21 +134,21 @@ test('G1 正向：同仓不同商品各属一个货主可盘点，回写按商�
     assert.equal(after.status, 'completed');
     assert.equal(
       Number(
-        (await db.get("SELECT packages FROM stock WHERE warehouse_code='DEMO-WH' AND owner_code='DEMO-SUPPLIER' AND product_code='ACR-032'"))
+        (await db.get("SELECT packages FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND owner_code='DEMO-SUPPLIER' AND product_code='ACR-032'"))
           ?.packages,
       ),
       5,
     );
     assert.equal(
       Number(
-        (await db.get("SELECT packages FROM stock WHERE warehouse_code='DEMO-WH' AND owner_code='S9001' AND product_code='G1-P2'"))
+        (await db.get("SELECT packages FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND owner_code='S9001' AND product_code='G1-P2'"))
           ?.packages,
       ),
       3,
     );
     assert.equal(
       Number(
-        (await db.get("SELECT COUNT(*) AS n FROM stock WHERE warehouse_code='DEMO-WH' AND owner_code='DEMO-SUPPLIER' AND product_code='G1-P2'"))?.n,
+        (await db.get("SELECT COUNT(*) AS n FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND owner_code='DEMO-SUPPLIER' AND product_code='G1-P2'"))?.n,
       ),
       0,
     );

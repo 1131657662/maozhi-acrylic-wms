@@ -64,24 +64,24 @@ test('032 up 建默认货主、回填单据/库存/联系人并打迁移标记�
     );
     assert.equal((await db.get('SELECT owner_code FROM outbound_orders LIMIT 1'))?.owner_code, 'S0001');
     assert.equal((await db.get('SELECT owner_name_snapshot FROM outbound_orders LIMIT 1'))?.owner_name_snapshot, '默认货主');
-    assert.deepEqual(await db.all('SELECT DISTINCT owner_code FROM stock'), [{ owner_code: 'S0001' }]);
+    assert.deepEqual(await db.all('SELECT DISTINCT owner_code FROM stock_aggregate'), [{ owner_code: 'S0001' }]);
     assert.equal((await db.get('SELECT party_type FROM party_contacts LIMIT 1'))?.party_type, 'owner');
     assert.equal(
       (await db.get('SELECT owner_ref_code FROM party_contacts LIMIT 1'))?.owner_ref_code,
       'DEMO-SUPPLIER',
     );
     assert.equal(
-      Number((await db.get('SELECT COUNT(*) AS n FROM stock WHERE owner_code<>?', ['S0001']))?.n),
+      Number((await db.get('SELECT COUNT(*) AS n FROM stock_aggregate WHERE owner_code<>?', ['S0001']))?.n),
       0,
     );
     const after = await db.get(`SELECT
       (SELECT COUNT(*) FROM inbound_receipts) inbound,
       (SELECT COUNT(*) FROM inbound_lines) inboundLines,
       (SELECT COUNT(*) FROM outbound_orders) outbound,
-      (SELECT COUNT(*) FROM stock) stock,
+      (SELECT COUNT(*) FROM stock_aggregate) stock,
       (SELECT COUNT(*) FROM stock_journal) journal,
       (SELECT COUNT(*) FROM party_contacts) contacts,
-      (SELECT COALESCE(SUM(packages),0) FROM stock) packages,
+      (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) packages,
       (SELECT COUNT(*) FROM outbound_orders WHERE customer_name='') emptyCustomer`);
     assert.deepEqual(after, before);
 
@@ -291,7 +291,7 @@ test('P1-3 放开 G0：新单可选全部启用货主，出库必选且不可改
       .expect(200);
     assert.equal(legacyContact.body.data.partyType, 'owner');
     assert.equal(
-      Number((await db.get('SELECT COUNT(*) AS n FROM stock WHERE owner_code<>?', [defaultCode]))?.n),
+      Number((await db.get('SELECT COUNT(*) AS n FROM stock_aggregate WHERE owner_code<>?', [defaultCode]))?.n),
       0,
     );
   } finally {

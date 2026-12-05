@@ -49,7 +49,7 @@ test('Web 详情核对与一次出库确认', async ({ page, request }) => {
   let before = 0;
   try {
     before = Number(
-      (await db.get("SELECT weight_tonnes FROM stock WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'"))
+      (await db.get("SELECT weight_tonnes FROM stock_aggregate WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'"))
         ?.weight_tonnes,
     );
   } finally {

@@ -16,7 +16,7 @@ test('P3-0e 粗位置/包装特征：信息字段不写流水、不进数量、�
   const { db, dispose } = await fixture();
   try {
     const before = await db.get(`SELECT
-      (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
+      (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) AS packages,
       (SELECT COUNT(*) FROM stock_journal) AS journalRows,
       (SELECT COUNT(*) FROM inventory_operations) AS operations`);
     const updated = await updateRoughLocation(
@@ -29,7 +29,7 @@ test('P3-0e 粗位置/包装特征：信息字段不写流水、不进数量、�
     assert.ok(updated.updatedAt);
     assert.deepEqual(
       await db.get(`SELECT
-        (SELECT COALESCE(SUM(packages),0) FROM stock) AS packages,
+        (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) AS packages,
         (SELECT COUNT(*) FROM stock_journal) AS journalRows,
         (SELECT COUNT(*) FROM inventory_operations) AS operations`),
       before,

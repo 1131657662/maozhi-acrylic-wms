@@ -96,9 +96,9 @@ async function bucketPieces(db: Database) {
 
 async function inventoryFingerprint(db: Database) {
   return db.get(`SELECT
-    (SELECT COUNT(*) FROM stock) AS stockRows,
-    (SELECT COALESCE(SUM(packages),0) FROM stock) AS stockPackages,
-    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock) AS stockTonnes,
+    (SELECT COUNT(*) FROM stock_aggregate) AS stockRows,
+    (SELECT COALESCE(SUM(packages),0) FROM stock_aggregate) AS stockPackages,
+    (SELECT COALESCE(SUM(weight_tonnes),0) FROM stock_aggregate) AS stockTonnes,
     (SELECT COUNT(*) FROM stock_journal WHERE inventory_layer='aggregate') AS aggregateJournal,
     (SELECT COALESCE(SUM(packages_delta),0) FROM stock_journal WHERE inventory_layer='aggregate') AS aggregateDelta,
     (SELECT COUNT(*) FROM stock_journal WHERE inventory_layer='bucket') AS bucketJournal,

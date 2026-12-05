@@ -20,7 +20,7 @@ async function edit(c: ShipmentFixture, packages: number, grams = packages * 300
 async function unchangedEvidence(c: ShipmentFixture) {
   return {
     shipments: (await c.records()).items,
-    stock: await c.db.all('SELECT * FROM stock ORDER BY warehouse_code,product_code'),
+    stock: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,product_code'),
     journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
     actual: (await c.current()).actualPackages,
   };

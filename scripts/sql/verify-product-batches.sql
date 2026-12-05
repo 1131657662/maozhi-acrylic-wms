@@ -46,7 +46,7 @@ WHERE table_schema=DATABASE() AND column_name='batch_id'
 SELECT owner_code,active,COUNT(*) AS batches FROM product_batches GROUP BY owner_code,active ORDER BY owner_code,active;
 
 -- 6 库存与单据计数（迁移前后逐项相等；P2-2 不写单据行、不碰库存）
-SELECT 'stock' k,COUNT(*) c FROM stock
+SELECT 'stock' k,COUNT(*) c FROM stock_aggregate
 UNION ALL SELECT 'stock_journal',COUNT(*) FROM stock_journal
 UNION ALL SELECT 'inbound_receipts',COUNT(*) FROM inbound_receipts
 UNION ALL SELECT 'inbound_lines',COUNT(*) FROM inbound_lines
@@ -54,4 +54,4 @@ UNION ALL SELECT 'outbound_orders',COUNT(*) FROM outbound_orders
 UNION ALL SELECT 'outbound_lines',COUNT(*) FROM outbound_lines
 UNION ALL SELECT 'products',COUNT(*) FROM master_products
 ORDER BY k;
-SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock;
+SELECT COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_tonnes),0) AS tonnes FROM stock_aggregate;
