@@ -1,7 +1,8 @@
-import type { ActualQuantity, Detail } from '@wms/contracts';
+import type { Detail } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import type { OutboundBucketChange } from '../inventory/outbound-bucket-posting.ts';
+import type { ResolvedActualLine } from './actuals.ts';
 
 export interface OutboundBucketLineMeta {
   lineId: string;
@@ -53,12 +54,13 @@ export async function outboundBucketLineMeta(
  */
 export function validateBucketActuals(
   _order: Detail,
-  lines: ActualQuantity[],
+  lines: ResolvedActualLine[],
   meta: Map<string, OutboundBucketLineMeta>,
 ): void {
   for (const line of lines) {
     const row = meta.get(line.lineId);
     if (!row) throw new AppError('ACTUAL_LINES_INVALID', '明细行不属于本单', 422);
+    if (line.disposition === 'not_shipped') continue;
     if (row.measureMode === 'package_tonne') {
       if (line.buckets) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶选择', 422);
       continue;
@@ -90,13 +92,14 @@ export function validateBucketActuals(
 /** 本次确认的桶层扣减：只生成负数 piecesDelta，完整桶键回原桶。 */
 export function bucketChangesFor(
   order: Detail,
-  lines: ActualQuantity[],
+  lines: ResolvedActualLine[],
   meta: Map<string, OutboundBucketLineMeta>,
 ): OutboundBucketChange[] {
   const ownerCode = order.ownerCode;
   if (!ownerCode) throw new AppError('OWNER_MISSING', '出库单缺少货主，无法扣减库存', 409);
   const changes: OutboundBucketChange[] = [];
   for (const line of lines) {
+    if (line.disposition === 'not_shipped') continue;
     const row = meta.get(line.lineId);
     if (!row || row.measureMode !== 'piece_weight' || !line.buckets?.length) continue;
     for (const bucket of line.buckets) {

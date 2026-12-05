@@ -1,4 +1,4 @@
-import type { Detail, ActualQuantity } from '@wms/contracts';
+import type { Detail } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 
@@ -35,7 +35,10 @@ export function remainingTotal(order: Detail) {
     { packages: 0, weightGrams: 0 },
   );
 }
-export function validateOverages(order: Detail, lines: ActualQuantity[]): void {
+export function validateOverages(
+  order: Detail,
+  lines: Array<{ lineId: string; actualPackages: number; actualWeightGrams: number; overageReason?: string }>,
+): void {
   const remaining = remainingLines(order);
   const missing = lines.flatMap((line, index) => {
     const pending = remaining.find((item) => item.lineId === line.lineId)!;

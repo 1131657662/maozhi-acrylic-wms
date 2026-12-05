@@ -426,3 +426,4 @@ ALTER TABLE stocktake_discovery_lines
 ## 修订记录
 
 - 2026-12-05 t1：创建本批理解与 052 设计；只读核对，不创建迁移、不改代码、不应用库、不合并 master。
+- 2026-12-05 t2：按队长口径 O1/O2/O7 落实现：052 已创建/注册（发货行 disposition + 盘盈 owner_code）；确认链路空白不补零、四态归一、整车守卫、证据/更正适配；新增 `p5-0-actual-state` / `p5-0-migration` 单测，迁移链与受影响 API 回归通过；t3 的扫码归行/盘盈读模型与 t4 Web 未做。

@@ -9,6 +9,8 @@ const correctionBuckets = new WeakSet<object>();
 const stocktakeLayers = new WeakSet<object>();
 const bucketSwitches = new WeakSet<object>();
 const p3_0e = new WeakSet<object>();
+const shipmentDispositions = new WeakSet<object>();
+const discoveryOwners = new WeakSet<object>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -80,5 +82,19 @@ export async function p3_0eReady(db: Database): Promise<boolean> {
   ])
     if (!(await db.get(`SHOW TABLES LIKE '${table}'`))) return false;
   p3_0e.add(db.readCacheClock);
+  return true;
+}
+// 052 (P5-0)：发货行四态列。旧库（未应用 052）只允许 shipped，not_shipped 由调用方 fail closed。
+export async function shipmentDispositionReady(db: Database): Promise<boolean> {
+  if (shipmentDispositions.has(db.readCacheClock)) return true;
+  if (!(await db.get("SHOW COLUMNS FROM outbound_shipment_lines LIKE 'line_disposition'"))) return false;
+  shipmentDispositions.add(db.readCacheClock);
+  return true;
+}
+// 052 (P5-0)：盘盈发现行实际货主列。旧库回退商品货主，不阻塞日常读写。
+export async function discoveryOwnerReady(db: Database): Promise<boolean> {
+  if (discoveryOwners.has(db.readCacheClock)) return true;
+  if (!(await db.get("SHOW COLUMNS FROM stocktake_discovery_lines LIKE 'owner_code'"))) return false;
+  discoveryOwners.add(db.readCacheClock);
   return true;
 }

@@ -14,6 +14,7 @@ const shipments: ShipmentBasis[] = [40, 60].map((packages, i) => ({
   shippedAt: '',
   lineId: 'line',
   productCode: 'P1',
+  disposition: 'shipped' as const,
   original: quantity(packages),
   journalId: BigInt(i * 10 + 1),
 }));

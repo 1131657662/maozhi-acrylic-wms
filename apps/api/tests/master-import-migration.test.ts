@@ -171,6 +171,7 @@ test('P2-6 048 up/down/再 up：导入任务与逐行暂存、约束、级联与
     // down 守卫：已确认导入是证据 → 拒绝；仅预览/过期预览可回退。
     const jobsStructure = await showCreate(c.db, 'master_import_jobs');
     const rowsStructure = await showCreate(c.db, 'master_import_rows');
+  await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）
   await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
   await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
   await migrateDown(c.db); // 049 P3-0e（空表）

@@ -57,8 +57,8 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
     };
   });
   const active = lines.filter((line) => line.actualPackages || line.actualWeightGrams);
-  const packages = active.reduce((sum, l) => sum + l.actualPackages, 0);
-  const grams = active.reduce((sum, l) => sum + l.actualWeightGrams, 0);
+  const packages = active.reduce((sum, l) => sum + (l.actualPackages ?? 0), 0);
+  const grams = active.reduce((sum, l) => sum + (l.actualWeightGrams ?? 0), 0);
   async function ask() {
     if (bucketBlocked) return;
     try {
@@ -71,8 +71,8 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
         lines.map((line, index) => ({
           ...line,
           overageReason:
-            line.actualPackages > snapshot.lines[index]!.remainingPackages ||
-            line.actualWeightGrams > snapshot.lines[index]!.remainingWeightGrams
+            (line.actualPackages ?? 0) > snapshot.lines[index]!.remainingPackages ||
+            (line.actualWeightGrams ?? 0) > snapshot.lines[index]!.remainingWeightGrams
               ? line.overageReason
               : undefined,
         })),

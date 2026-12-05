@@ -14,6 +14,13 @@
 
 > **2026-12-01 端侧修正（生效）**：PDA 与微信小程序功能对等，都能查库存、看入/出库单、扫码或选件重桶、回传 Web；PDA（Mobydata m71，480×800）可离线、实体扫码、小屏，必须无网作业并联网自动上传；小程序手机、相机扫码、在线、大屏；没有扫码纸单；两端不确认/不扣库存。旧“纸单/PDA 二选一、小程序只读/只辅助纸单”口径废止，见 `DEVICE_ENDPOINT_SPEC.md` 与 `DECISION_LOG`「PDA/小程序端侧作业口径」。P4 仍可沿用原批次编号，但通道/页面/离线要求按新规格重写。
 
+## P5-0 实账一致性（2026-12-05 **t1 设计 + t2 052/四态确认已交付；t3 归行/盘盈、t4 Web、t5/t6 待做**；分支 `codex/p5-0-ledger-consistency`，起点 `master@23b9b61a`，迁移 **052**）
+
+- 口径：规格 [P5_0_SPEC.md](P5_0_SPEC.md)、设计 [P5_0_DESIGN.md](P5_0_DESIGN.md)、`DECISION_LOG` P50-1…10；O1 006 待归行/计划加行归 P5-1；O2 省略 `lineDisposition` 两个显式数字=shipped、任一空白=unrecorded；O7 不做服务端跨会话草稿。
+- t1：设计 + `P5_0_SPEC` 定稿补充，提交 `6aa9aedb`（worktree `.local/p5-0-work`）。
+- t2：052 已创建/注册（`outbound_shipment_lines.line_disposition/not_shipped_reason` + CHECK；`stocktake_discovery_lines.owner_code` 回填/FK/触发器不可改；preflight/down 守卫/旧库回退）；确认链路空白不补零、四态归一、not_shipped 0/0 本趟记录、weight_pending/unrecorded 422、0 变化不写流水/零库存行、证据/更正适配；新增 `p5-0-actual-state`/`p5-0-migration` 单测，迁移链与受影响 API 回归通过。
+- 边界：不改库存键/桶键/`stock_journal`/报表口径；PDA/小程序冻结；P5-0-D1 单列 OPEN；不合并 master、不写样本库/预览库。t2 的 worktree 测试需要 `.local` 指向主检出（`local-config`/`local-admin` 已按真实路径校验，仅解决 worktree 路径，不改变主检出行为）。
+
 ## P3-0e 异常包台账 / 粗位置与包装特征 / 循环盘点（2026-12-04 **t1 规格 + 049 判断完成，实现待 t2/t3**；分支 `codex/p3-0e-exceptions-cycle-count`，起点 `master@972eb0a5`，迁移 **049**）
 
 - 口径：字段级规格 [P3_0E_SPEC.md](P3_0E_SPEC.md)，`DECISION_LOG`「P3-0e」P3E-1…13；`PRODUCT_MASTER` §6.2 的原意图落地为：**异常包只记包数/原因/日期**（不扫码、不绑包、不拦出库、不写库存/流水）；**粗位置=区域+包装特征**（选填、可后补、落在库存行，不建库位档案、不进库存键）；**循环盘点=周/月/季抽盘**（区域/指定商品/随机比例，只锁抽中的库存格/桶键、不锁全仓，**聚合层与件重桶层分别可盘、一张单只盘一层**，差异只写差异行）。

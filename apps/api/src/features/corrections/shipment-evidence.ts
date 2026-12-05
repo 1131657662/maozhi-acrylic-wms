@@ -30,10 +30,16 @@ async function shipmentMatches(db: Database, header: Row, journals: Row[], lines
   const expected = await db.all(
     `SELECT l.product_code,SUM(sl.packages) AS packages,SUM(sl.weight_grams) AS grams
     FROM outbound_shipment_lines sl JOIN outbound_lines l ON l.id=sl.order_line_id
-    WHERE sl.shipment_id=? AND l.order_id=? AND l.measure_mode<>'piece_weight' GROUP BY l.product_code`,
+    WHERE sl.shipment_id=? AND l.order_id=? AND l.measure_mode<>'piece_weight'
+      AND (sl.packages<>0 OR sl.weight_grams<>0) GROUP BY l.product_code`,
     [String(header.id), String(header.order_id)],
   );
-  const aggregateRows = journals.filter((row) => row.inventory_layer === 'aggregate');
+  // 旧确认可能为显式 0/0 行写过零变化流水；P5-0 起不再写零变化行。
+  // 两侧都忽略零变化，保证历史发货证据与新发货证据可同样撤销/更正。
+  const aggregateRows = journals.filter(
+    (row) =>
+      row.inventory_layer === 'aggregate' && (Number(row.packages_delta) !== 0 || decimalToGrams(row.tonnes_delta) !== 0),
+  );
   const validAggregate =
     expected.length === 0
       ? aggregateRows.length === 0
