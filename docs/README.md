@@ -73,7 +73,7 @@
 | 文档 | 页面 |
 |---|---|
 | `WORKBENCH_SPEC.md` | 工作台 + 数据看板 |
-| `STOCK_PAGE_SPEC.md` | 库存概览 + 流水 |
+| `STOCK_PAGE_SPEC.md` | 库存模块：**2026-12-05 三页定稿**（`/stock` 概览、`/stock/query` 查询、`/stock/as-of` 截止库存）+ 流水；三页独立路由，旧 `/stock?...` 重定向查询 |
 | `STOCKTAKE_SPEC.md` | 库存盘点 |
 | `REPORTS_PAGE_SPEC.md` | 报表四页 |
 | `CATALOG_PAGE_SPEC.md` | 条码目录 |
@@ -96,6 +96,9 @@
 |---|---|
 | `IMPLEMENTATION_PLAN.md` | 实施进度与未决项（实时更新） |
 | `P5_HANDOVER_REGISTER.md` | P5 多货主现场作业与月结交接登记（2026-12-05）：主交接稿/审查报告/双端设计稿的定位，P5-0…P5-3 顺序与验收例、待定项；Web+API 范围，PDA/小程序与 B9 暂缓 |
+| `STOCK_MODULE_TEAM_ALIGNMENT.md` | 库存模块三页施工卡与团队对账清单（2026-12-05）：每页首屏必须有/必须做到/不要做/做到什么算完；三页分卡、不并行 |
+| `STOCK_MODULE_REDESIGN_PROPOSAL.md` | 库存模块最终态设计提案（2026-12-05）：概览/查询/截止库存三页的信息架构、交互、边界与迁移 |
+| `WEB_FINAL_OPTIMIZATION_PLAN.md` | Web 最终优化页面矩阵（2026-12-05）：全项目页面清单与后续优化批次；库存三页只作其中一项 |
 | `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
 | `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
 | `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
