@@ -1,4 +1,5 @@
 import type { Database } from '../src/db/mysql.ts';
+import { insertStockRows } from '../../../scripts/stock-fixture.ts';
 
 export async function seedStocktakeVolume(db: Database, count = 10000) {
   const name = String((await db.get('SELECT DATABASE() AS name'))?.name);
@@ -17,10 +18,9 @@ export async function seedStocktakeVolume(db: Database, count = 10000) {
       ${codes.map(() => "(?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))").join(',')}`,
       codes.flatMap((c) => [c, `合成盘点商品 ${c}`]),
     );
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES
-      ${codes.map(() => "('COUNT-WH',?,?,2,'0.6000')").join(',')}`,
-      codes.flatMap((c) => [owner, c]),
+    await insertStockRows(
+      db,
+      codes.map((code) => ({ warehouseCode: 'COUNT-WH', ownerCode: owner, productCode: code, packages: 2, tonnes: '0.6000' })),
     );
   }
 }

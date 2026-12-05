@@ -114,7 +114,7 @@ export async function promoteRun(
       ]);
     const stock = product
       ? await tx.get(
-          `SELECT packages,weight_tonnes FROM stock
+          `SELECT packages,weight_tonnes FROM stock_aggregate
            WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0 FOR UPDATE`,
           [run.warehouseCode, run.ownerCode, productCode],
         )
@@ -234,7 +234,7 @@ export async function promoteRun(
     }
     await insertBucketJournal(tx, operation, run.warehouseCode, changes, effective);
     await tx.run(
-      `UPDATE stock SET packages=0,weight_tonnes=0
+      `UPDATE stock_aggregate SET packages=0,weight_tonnes=0
        WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
       [run.warehouseCode, run.ownerCode, productCode],
     );

@@ -9,6 +9,7 @@ import {
   removeDiscovery,
   discoveryInput,
 } from './stocktake-discovery-fixture.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 import { stocktakePreview } from '../src/features/stocktake/preview.ts';
 import { postStocktake } from '../src/features/stocktake/post.ts';
 import { postCommand } from './stocktake-fixture.ts';
@@ -57,13 +58,11 @@ test('B6e-2 快照内、当前非零与同单重复商品分别422', async () =>
       (await addDiscovery(c, { ...discoveryInput, productCode: 'ACR-032' }).expect(422)).body.code,
       'DISCOVERY_IN_SNAPSHOT',
     );
-    await c.db.run(
-      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'DISC-001',0,0.0001)",
-    );
+    await insertStockCell(c.db, { warehouseCode: 'DEMO-WH', productCode: 'DISC-001', packages: 0, tonnes: 0.0001 });
     assert.equal((await addDiscovery(c).expect(422)).body.message, discoveryCopy.existingStock);
-    await c.db.run("UPDATE stock SET weight_tonnes=0,packages=1 WHERE product_code='DISC-001'");
+    await c.db.run("UPDATE stock_aggregate SET weight_tonnes=0,packages=1 WHERE product_code='DISC-001'");
     assert.equal((await addDiscovery(c).expect(422)).body.code, 'DISCOVERY_STOCK_EXISTS');
-    await c.db.run("UPDATE stock SET packages=0 WHERE product_code='DISC-001'");
+    await c.db.run("UPDATE stock_aggregate SET packages=0 WHERE product_code='DISC-001'");
     await addDiscovery(c).expect(200);
     assert.equal((await addDiscovery(c).expect(422)).body.code, 'DISCOVERY_DUPLICATE');
   } finally {

@@ -8,6 +8,7 @@ import { commandFor } from './lifecycle-fixture.ts';
 import { executeLifecycle } from '../src/features/document-lifecycle/execute.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
 import { confirmInbound } from '../src/features/inbound/confirm.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 test('B6b Step 3 批量撤销逐单部分成功且重放不重复补偿', async () => {
   const { db, web, dispose } = await numberingFixture();
@@ -20,10 +21,7 @@ test('B6b Step 3 批量撤销逐单部分成功且重放不重复补偿', async 
            VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'local',1,(SELECT code FROM master_owners WHERE is_default=1))`,
           [productCode, `批量验收商品 ${productCode}`],
         );
-        await db.run(
-          'INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,10,?,0)',
-          ['DEMO-WH', productCode, '3.0000'],
-        );
+        await insertStockCell(db, { warehouseCode: 'DEMO-WH', productCode, packages: 10, tonnes: '3.0000' });
       }
       const receipt = await createInbound(
         db,

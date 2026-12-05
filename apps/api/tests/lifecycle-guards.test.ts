@@ -37,7 +37,7 @@ test('B2a 后续入库/调整/出库及库存缺口阻断，拒绝时全库不�
           actor,
         );
       }
-      if (dependency === 'balance-gap') await db.run('UPDATE stock SET packages=0,weight_tonnes=0');
+      if (dependency === 'balance-gap') await db.run('UPDATE stock_aggregate SET packages=0,weight_tonnes=0');
       const before = await businessFingerprint(db),
         preview = await lifecyclePreview(db, target);
       assert.equal(preview.allowed, false);

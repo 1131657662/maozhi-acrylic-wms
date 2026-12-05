@@ -36,7 +36,7 @@ test('B3b: unknown types and missing/invalid dates cannot silently become verifi
     assert.ok(details.items.every((r) => r.postedAt));
     assert.equal(details.total, 6);
     assert.equal(details.report.reconciliation.checkState, '不可验证');
-    await f.db.run(`UPDATE stock SET source_row_json=JSON_SET(source_row_json,'$.stock_weight','invalid')
+    await f.db.run(`UPDATE stock_aggregate SET source_row_json=JSON_SET(source_row_json,'$.stock_weight','invalid')
       WHERE product_code='RPT-P1' AND warehouse_code='RPT-W1'`);
     const invalidAnchor = reportMonthlySchema.parse(await read('monthly'));
     assert.ok(invalidAnchor.items.every((r) => r.checkState === '不可验证'));

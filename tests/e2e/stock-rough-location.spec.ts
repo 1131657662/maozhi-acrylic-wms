@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { confirmReceipt, e2eDatabase, post } from './inventory-helpers';
+import { insertStockCell } from '../../scripts/stock-fixture';
 
 async function openApp(page: Page) {
   await page.goto('/');
@@ -33,11 +34,7 @@ async function createAggregateCell() {
        VALUES(?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,1)`,
       [code, randomUUID(), owner, name],
     );
-    await db.run('INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES(?,?,?,6,1.8000)', [
-      code,
-      owner,
-      code,
-    ]);
+    await insertStockCell(db, { warehouseCode: code, ownerCode: owner, productCode: code, packages: 6, tonnes: 1.8 });
     return { warehouseCode: code, warehouseName: `粗位置仓-${suffix}`, productCode: code, productName: name };
   } finally {
     await db.close();

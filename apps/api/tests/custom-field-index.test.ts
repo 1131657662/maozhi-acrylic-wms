@@ -151,6 +151,7 @@ test('P2-5 038 建 custom_field_index + 回填任务表：列/主键/CHECK 就�
       VALUES('inbound_header','doc-1','contract_no','HT-1',UTC_TIMESTAMP(3))`,
     );
     // 有索引数据时拒绝回退（派生数据也要显式确认，避免静默丢弃回填结果）。
+    await migrateDown(db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务（空表）
     await migrateDown(db); // 047 桶层盘点

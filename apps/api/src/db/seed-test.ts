@@ -13,6 +13,8 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
   const productIdentity = Boolean(await db.get("SHOW COLUMNS FROM master_products LIKE 'owner_code'"));
   // 044 (P3-3b1) 之后单据行必须写 owner_code/product_id；旧库（through<044）仍按 code 身份播种。
   const lineIdentity = Boolean(await db.get("SHOW COLUMNS FROM inbound_lines LIKE 'owner_code'"));
+  // 050 (P3-1) 之后聚合库存改名 stock_aggregate 且必须写 product_id；旧库（through<050）仍写 stock。
+  const aggregateKey = Boolean(await db.get("SHOW COLUMNS FROM stock LIKE 'product_id'"));
   const passwordHash = await bcrypt.hash(password, 4);
   await db.transaction(async (tx) => {
     await tx.run('INSERT INTO app_meta(meta_key,value) VALUES(?,?)', ['identity', 'maozhi-local-mysql8-v1']);
@@ -48,7 +50,14 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
         'INSERT INTO master_customers(code,name,active,created_at,updated_at,source_del_flag) VALUES(?,?,?,?,?,?)',
         [`DEMO-CUST-${n}`, `合成客户 ${n}`, 1, '2026-11-07 00:00:00.000', '2026-11-07 00:00:00.000', 0],
       );
-    if (ownerBase)
+    if (aggregateKey) {
+      const productId = String((await tx.get("SELECT id FROM master_products WHERE code='ACR-032'"))?.id);
+      await tx.run(
+        `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+        VALUES(?,?,?,?,?,?,?)`,
+        ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', productId, 6, '1.8000', 0],
+      );
+    } else if (ownerBase)
       await tx.run(
         'INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag) VALUES(?,?,?,?,?,?)',
         ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', 6, '1.8000', 0],

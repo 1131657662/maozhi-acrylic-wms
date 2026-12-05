@@ -10,7 +10,7 @@ test('B1a3 出库不足 409 全回滚；PDA/小程序确认和调整全部 403',
   try {
     await loginInventory(page);
     const cell = await inventoryCell(db);
-    await db.run('UPDATE stock SET packages=0,weight_tonnes=0 WHERE product_code=?', [cell.productCode]);
+    await db.run('UPDATE stock_aggregate SET packages=0,weight_tonnes=0 WHERE product_code=?', [cell.productCode]);
     const barcode = `TEST-${randomUUID()}`;
     await addV1Fixture(db, { barcode, product: cell.productCode, tonnes: '0.3025' });
     const planResponse = await post(page, '/outbound', {

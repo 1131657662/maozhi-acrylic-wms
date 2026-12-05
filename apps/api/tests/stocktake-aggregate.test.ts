@@ -6,6 +6,7 @@ import { fixture, actor } from './fixture.ts';
 import { createStocktake } from '../src/features/stocktake/create.ts';
 import { saveReading } from '../src/features/stocktake/save-reading.ts';
 import { listStocktakes, stocktakeLines } from '../src/features/stocktake/read-model.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 import { decimalSumToGrams, decimalToGrams } from '../src/db/weight.ts';
 
 const maxCellTonnes = '50000000.0000';
@@ -19,11 +20,8 @@ test('F08 两格各到单格上限时合计可读，单格精度不放宽', asyn
       `INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
       VALUES('AGG-002','合计边界合成商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
     );
-    await db.run(
-      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'AGG-002',1,?)",
-      [maxCellTonnes],
-    );
-    await db.run("UPDATE stock SET packages=1,weight_tonnes=? WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'", [
+    await insertStockCell(db, { warehouseCode: 'DEMO-WH', productCode: 'AGG-002', packages: 1, tonnes: maxCellTonnes });
+    await db.run("UPDATE stock_aggregate SET packages=1,weight_tonnes=? WHERE warehouse_code='DEMO-WH' AND product_code='ACR-032'", [
       maxCellTonnes,
     ]);
     const take = await createStocktake(db, { warehouseCode: 'DEMO-WH' }, randomUUID(), actor);

@@ -39,7 +39,7 @@ test('B6i-1 snapshot allows concurrent list reads and writes without table locks
       checked = true;
       await f.db.withConnection(async (db) => {
         await db.run('SET SESSION innodb_lock_wait_timeout=1');
-        await db.run("UPDATE stock SET packages=99,weight_tonnes=29.7000 WHERE product_code='WL-P001199'");
+        await db.run("UPDATE stock_aggregate SET packages=99,weight_tonnes=29.7000 WHERE product_code='WL-P001199'");
       });
       const list = await f.api
         .get('/api/v1/web/lists/stock')

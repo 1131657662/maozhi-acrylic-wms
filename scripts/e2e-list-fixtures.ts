@@ -1,4 +1,5 @@
 import type { Database } from '../apps/api/src/db/mysql.ts';
+import { insertStockRows } from './stock-fixture.ts';
 
 async function insertBatch(db: Database, sql: string, rows: (string | number | null)[][]): Promise<void> {
   const placeholders = rows.map((row) => '(' + row.map(() => '?').join(',') + ')').join(',');
@@ -12,13 +13,16 @@ async function seedBatch(db: Database, start: number, count: number, owner: stri
     'INSERT INTO master_products(code,name,active,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)',
     numbers.map((n) => ['WL-P' + n, '列表验收腈纶长规格名称 ' + n, 1, 'erp-product', date, date, 'legacy', 1, owner]),
   );
-  await insertBatch(db, 'INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes)', numbers.map((n) => [
-    'DEMO-WH',
-    owner,
-    'WL-P' + n,
-    2,
-    '0.6000',
-  ]));
+  await insertStockRows(
+    db,
+    numbers.map((n) => ({
+      warehouseCode: 'DEMO-WH',
+      ownerCode: owner,
+      productCode: 'WL-P' + n,
+      packages: 2,
+      tonnes: '0.6000',
+    })),
+  );
   const productIds = new Map(
     (
       await db.all("SELECT code,id FROM master_products WHERE code LIKE 'WL-P%'")

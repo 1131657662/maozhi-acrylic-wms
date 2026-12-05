@@ -81,9 +81,9 @@ test('B3a 零差异需人工完成但不制造流水；空原因422契约、漂�
     const preview = await counted(db, { packages: 6, weightGrams: 1800000 }),
       command = postCommand(preview);
     await assert.rejects(postStocktake(db, { ...command, input: { ...command.input, reason: '  ' } }));
-    await db.run("UPDATE stock SET packages=7 WHERE warehouse_code='DEMO-WH'");
+    await db.run("UPDATE stock_aggregate SET packages=7 WHERE warehouse_code='DEMO-WH'");
     await assert.rejects(postStocktake(db, command), /外部修改/);
-    await db.run("UPDATE stock SET packages=6 WHERE warehouse_code='DEMO-WH'");
+    await db.run("UPDATE stock_aggregate SET packages=6 WHERE warehouse_code='DEMO-WH'");
     const after = await postStocktake(db, command);
     assert.equal(after.status, 'completed');
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), 0);

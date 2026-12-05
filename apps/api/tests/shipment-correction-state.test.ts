@@ -69,7 +69,7 @@ test('B5c-2 short-closed corrections update remaining evidence without reopening
 test('B5c-2 confirmed positive correction with insufficient inventory rolls back quantity and status', async () => {
   const c = await shipmentCorrectionFixture();
   try {
-    await c.db.run("UPDATE stock SET packages=5,weight_tonnes='1.5000' WHERE product_code='ACR-032'");
+    await c.db.run("UPDATE stock_aggregate SET packages=5,weight_tonnes='1.5000' WHERE product_code='ACR-032'");
     const before = await businessFingerprint(c.db);
     await c.send(`${c.path}/corrections`, await correctionInput(c, 2, 70)).expect(409);
     assert.deepEqual(await businessFingerprint(c.db), before);

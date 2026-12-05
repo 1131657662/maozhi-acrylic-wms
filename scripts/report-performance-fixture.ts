@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../apps/api/src/db/mysql.ts';
 import { reportMasters } from './report-fixtures.ts';
+import { insertStockCell } from './stock-fixture.ts';
 
 export async function seedReportPerformance(db: Database, count: number): Promise<void> {
   await reportMasters(db, 'PERF-REPORT');
@@ -44,9 +45,13 @@ export async function seedReportPerformance(db: Database, count: number): Promis
         values,
       );
     }
-    await tx.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES('PERF-REPORT',?,'PERF-REPORT',?,?,?)`,
-      [owner, count, tonne(count), JSON.stringify({ stock_qty: count, stock_weight: tonne(count) })],
-    );
+    await insertStockCell(tx, {
+      warehouseCode: 'PERF-REPORT',
+      ownerCode: owner,
+      productCode: 'PERF-REPORT',
+      packages: count,
+      tonnes: tonne(count),
+      sourceRowJson: JSON.stringify({ stock_qty: count, stock_weight: tonne(count) }),
+    });
   });
 }

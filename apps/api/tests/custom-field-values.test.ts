@@ -103,6 +103,7 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
     ]);
     // 043（作业清单）、042（单据行批次/计量）、041（基础多用户）、040（会计期间）、039（归属日派生列）、
     // 038（索引/回填表为空，可安全删除）依次回退，之后才轮到 037 的值列守卫。
+    await migrateDown(db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(db); // 049 P3-0e（空表）
     await migrateDown(db); // 048 导入任务（空表）
     await migrateDown(db); // 047 桶层盘点

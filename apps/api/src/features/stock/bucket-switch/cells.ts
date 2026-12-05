@@ -89,7 +89,7 @@ export async function listSwitchCells(db: Database, query: BucketSwitchCellQuery
     `SELECT s.warehouse_code,w.name AS warehouse_name,s.owner_code,ow.name AS owner_name,
       s.product_code,p.name AS product_name,p.model AS product_model,p.id AS product_id,
       s.packages,s.weight_tonnes
-     FROM stock s
+     FROM stock_aggregate s
      JOIN master_products p ON p.code=s.product_code
      LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
      LEFT JOIN master_owners ow ON ow.code=s.owner_code

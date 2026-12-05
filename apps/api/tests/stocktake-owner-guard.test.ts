@@ -8,6 +8,7 @@ import { stocktakePreview } from '../src/features/stocktake/preview.ts';
 import { postStocktake } from '../src/features/stocktake/post.ts';
 import { createDiscovery } from '../src/features/stocktake/discovery-command.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 // G1 (P1_1 §3.6, P1-3 派发合同第 1 项): opening G0 is only allowed while stocktake rejects cells
 // whose stock belongs to more than one owner, before create / continue counting / preview / post.
@@ -28,11 +29,7 @@ async function addProduct(db: Database, code: string, name: string) {
 }
 
 async function addStock(db: Database, owner: string, product: string, packages: number, tonnes: string) {
-  await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-    VALUES('DEMO-WH',?,?,?,?,0)`,
-    [owner, product, packages, tonnes],
-  );
+  await insertStockCell(db, { warehouseCode: 'DEMO-WH', ownerCode: owner, productCode: product, packages, tonnes });
 }
 
 test('G1 创建盘点：同仓同商品两个有库存货主 → 422 并提示商品与货主', async () => {

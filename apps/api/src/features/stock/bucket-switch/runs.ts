@@ -66,7 +66,7 @@ export async function reconcileRun(db: Database, id: string): Promise<BucketSwit
   await requireSwitchReady(db);
   const run = await readRunOrThrow(db, id);
   const cell = await db.get(
-    `SELECT packages,weight_tonnes FROM stock
+    `SELECT packages,weight_tonnes FROM stock_aggregate
      WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
     [run.warehouseCode, run.ownerCode, run.productCode],
   );

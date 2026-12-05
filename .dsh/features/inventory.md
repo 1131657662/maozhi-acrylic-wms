@@ -5,12 +5,14 @@
 
 ## 1. 职责
 
-库存是本系统的账实核心：以 `(仓库, 货主, 商品)` 为库存格（032 起 `stock.owner_code` 进主键），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行：G1 守卫（P1-3 上线）在建单/继续录入/预览/回写时检查，多货主歧义（含库存行全为零但货主不唯一）返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，回写按商品各自货主记库存与流水。
+库存是本系统的账实核心：以 `(仓库, 货主, 商品 UUID)` 为库存格（032 起 `owner_code` 进主键；050/P3-1 起物理表为 `stock_aggregate`、`product_id` 进主键，`stock` 是读兼容视图），所有增减都必须经过 `features/inventory/posting.ts` 写入 `stock_aggregate` 与 `stock_journal`；扫码、报表、条码目录都不直接改库存。盘点通过固定快照 + 锁仓 + 差异回写修正库存；032 后、P5-2 前盘点按「该仓该商品唯一货主」运行：G1 守卫（P1-3 上线）在建单/继续录入/预览/回写时检查，多货主歧义（含库存行全为零但货主不唯一）返回 422 `STOCKTAKE_OWNER_AMBIGUOUS`，回写按商品各自货主记库存与流水。
 
 **P3-3b1 当前边界（2026-12-03，已合并 master `ab364b4`）**：044 已注册/应用、045 已建桶层结构（层列/桶键/FK/索引/CHECK、switch runs、`switch_run_id`、`stock.bucket_switch`、down 守卫）。**t2 起入库确认已按件重行写桶**：同仓+货主+商品 UUID+可选批次+可选等级+具体克重归组，同克重合并，只写实桶；桶层流水 `packages_delta/tonnes_delta=0`，聚合层不重复计入。**读路径已适配**：`GET /stock/buckets`、`/web/lists/stock` 的 `bucketSubtotal`、截止库存、040 关账快照、来源库存/小计、旧 `/stock` 合计、备份基线（`inventory.buckets`）、货主/仓库停用守卫都算「聚合+实桶」；P3-3b2b1 起聚合层盘点不再因存在实桶被整体拒绝，改为按 `inventory_layer` 分层建单。含桶入库单的撤销/更正已由 P3-3b2c 按原桶键支持（撤销按有效净额反向回原桶、更正只改原桶键件数，纯桶单聚合层零变化；证据不足/同键后续动作仍阻断），`BUCKET_LAYER_UNSUPPORTED` 对入库不再返回。**t3 起 Web 库存页可看桶**：库存概览按「聚合层 / 件重桶层（实桶）/ 两层合计」分列，页面内 Segmented 切 `/stock?layer=bucket` 只读展示实桶（商品/型号/批号/等级/具体件重/件数/吨），不新增路由/侧栏，不提供出库扣桶或库存调整。**P3-3b2a（已完成并合并 master `b167f12`，origin 同步；代码/L3 `ac1a242`）**：出库确认按件重行选具体桶扣减 `stock_buckets` 并写桶层流水（`inventory/outbound-bucket-posting.ts`），发货明细桶明细由同事务流水派生；出库撤销/更正回原桶键，046 `document_correction_bucket_lines` 存桶级更正证据（046 已应用预览，库存/流水指纹不变）；`GET /outbound/:id/bucket-options` 只读候选。**P3-3b2b-2 起报表/工作台/看板已并入实桶，库存页默认「全部层」合并行；报表/工作台的「仅含聚合层」提示已删除**（分层周转/分层列仍归 P3-2/P5-1）。**t5 收口（`2f5ed73`）并已按用户批准合并 master（merge `ab364b4`，origin 同步；收尾 `codex/p3-3b1-closeout` 仅 docs/.dsh）**：完整单测 849/849、E2E 主 409/409 + 目录 20/20；验收 `docs/P3_3B1_ACCEPTANCE.md`；FL-13 保持 OPEN。
 
 **P3-3b2b1 桶级盘点与桶级调整（已完成并已按用户批准合并 master `1f9e578`，parents `6c16f8e` + `af93034`，origin 同步；代码/L3 `36e6c28`；t11 复审 pass；L3 单测 873/873、E2E 主 416/416 + 目录 20/20；047 已应用预览、指纹不变）**：047 给 `stocktakes` 加 `inventory_layer`（`aggregate`/`bucket`，一张单只盘一层），新增 `stocktake_bucket_snapshots`（不可变完整桶键快照）与 `stocktake_bucket_readings`（逐桶读数，NULL=未盘）。API：`POST /stocktakes` 支持 `inventoryLayer:'bucket'`（按完整桶键快照、同仓锁仓；桶层盲盘/无实桶 422）；`PUT /stocktakes/:id/bucket-lines` 按完整桶键保存件数（版本/幂等）；`GET /stocktakes/:id/lines` 与盘点头按层返回件数/折吨；预览/回写/作废只动 `stock_buckets.pieces` 与桶层流水（聚合列 0，不写 `stock`、不转聚合）；聚合/桶层路由错配 422，桶层导出/发现行 422。`POST /stock/bucket-adjustments`（管理员）只调已有实桶件数，货主是桶键定位项，`expectedPieces` 乐观校验、原因必填，不跨货主/不新建桶键/不写聚合。Web：盘点新建可选「盘点层」（桶层固定明盘并提示无桶 422），列表显示层标签与层筛选，详情按桶键展示商品/型号/批号/等级/具体件重/系统件数/实盘件数/差异件数/折吨，录入抽屉只填实盘件数，导出禁用，发现行/盲盘隐藏；库存页桶层行（管理员）新增「调整件数」抽屉（只读桶键、调整后预览、原因、`STALE_BUCKET` 保留输入并刷新）。**「只看差异/只看未盘」过滤未实现（聚合盘点页/API 同样未实现），本批登记延期、不新增参数/开关**。**仍不做（后续 b2b-2/b2b-3/b2c）**：报表/工作台并入实桶（b2b-2）、全层视图/聚合→桶切换/`StockBalance`（b2b-3）、桶层盲盘/发现行/导出、入库件重单撤销/更正（b2c）。验收 SQL `scripts/sql/verify-stocktake.sql` 已分层：聚合 query3 限定 `inventory_layer='aggregate'`，并补桶层差异/前后值/流水约束/当前余额/分层不变量查询；桶当前余额 query7 只校验「已完成桶层盘点」涉及的桶键且要求同仓（另一仓同桶键不误报；测试可能直接改桶件数而无流水，跨 spec 顺序风险；新增直接改桶 spec 须重跑 3-spec 组合）。outbound-bucket-ui 的随机批号/断言耦合已登记 FL-16 并改为按桶行文本断言。
 **P3-3b2b-2 报表并入实桶 + 全部层合并视图 + 只读 StockBalance（已完成并已按用户批准合并 master `510a358`，parents `ad9702a` + `76dfb6d`，origin 同步；2026-12-04）**：库存列表默认 `layer=all` 合并行（含桶-only 仓品，`packages/weightGrams/onHand/pending/available`=两层合计，`bucket/total/layers.*` 分层值），`layer=aggregate` 保留单层；待发按出库行 `measure_mode` 拆层、不预占；库存页库龄逐层 FIFO 后合计，历史入库行以 `stock.source_row_json` 作为 `AgingCell.sourceRow` 归龄；只读 StockBalance（`stock/balance.ts`）提供 `layerDelta`/`journalLayerSums`/`cellBalanceSource`/`pendingByLayer`（`cellBalances`/独立 `available` 延期 P3-2）。无迁移；L3 代码 `ab12de1`：单测 883/883、E2E 主 419/419 + 目录 20/20；验收 `docs/P3_3B2B2_ACCEPTANCE.md`；合并后收尾 `codex/p3-3b2b2-closeout` 仅 docs/.dsh。
+
+**P3-1 聚合库存表改名与 product_id 键（050，分支 `codex/p3-1-stock-aggregate`，起点 `master@16c9654d`；未合并）**：050 把物理表 `stock` 改名 `stock_aggregate`，按 `master_products.code` 回填 `product_id` 并把主键改为 `(warehouse_code, owner_code, product_id, source_del_flag)`，保留 `product_code` 历史别名与等价唯一键 `stock_aggregate_code_uq`。**t6 历史例外（t4 F1）**：软删且 0/0、商品已无法解析的存量行（如 preview `WH001/S0001/P001`）先复制到 `stock_legacy`（原 11 列原值 + `product_id` NULL + `legacy_reason`/`migrated_at`，不建占位商品）后从 `stock` 删除；`stock` 兼容视图 = `stock_aggregate UNION ALL stock_legacy`（历史行 `product_id` 为 NULL），保留旧读与总行数；因 UNION 只能 **TEMPTABLE**（不支持 MERGE），读会物化结果集，是 P3-1 过渡期代价，P3-2 `StockBalance` 接管读后删除视图。活行或非零无法解析仍 fail closed。写入统一走 `stock_aggregate` 并同时写 `product_code`/`product_id`（`inventory/posting.ts`、`inventory/stocktake-posting.ts`、`inventory/discovery-posting.ts`、`cycle-count/post.ts`、`stock/bucket-switch/{promote,shared,cells,runs}.ts`、`stock/rough-location/service.ts`；含 `FOR UPDATE` 的写事务读也指向基表）；视图不可写，夹具/测试的 `UPDATE/DELETE stock` 已改 `stock_aggregate`，纯读（库存列表/报表/工作台/备份基线/盘点建单与预览/流转 SQL）继续读视图。**050 不新增 stock 复合外键**（行层/桶层已由 044 保证商品属货主；保留 G1 多货主守卫对历史形状数据的可测性）；不建触发器、不复制数据。迁移守卫 `db/aggregate-key-migration.ts`：up 前拒绝「stock 不是基础表 / product_id 已存在 / 活行或非零无法解析 / 行货主与商品货主不一致 / 旧键重复」（软删 0/0 历史行允许移入 legacy）；down 前拒绝「product_id 为空或身份不一致 / legacy 非软删 0/0 / 回退后旧键或 source_id 重复 / 兼容视图未同时引用两表或列类型不一致」，down 先把 legacy 行原样插回 `stock` 再回退结构，逐行指纹精确还原。F2 硬门禁：`scripts/sql/verify-inventory-posting.sql` 的窗口/`GROUP BY`/`JOIN` 补 `owner_code`、语句数仍 3；`inventory-posting-sql.test.ts` 与 `stock-aggregate-migration.test.ts`（含历史形状/四类拒绝/逐行指纹）。测试/夹具走 `scripts/stock-fixture.ts` 列探测写入口（旧 `through<050` 库仍写 `stock`）。验收 `docs/P3_1_ACCEPTANCE.md`：preview 克隆 127/4637/1393.1562、journal 846；L3 单测 926/926、E2E 主 435/436（FL-11 既有）+ 目录 20/20，未合并 master。
 
 
 ## 2. 入口
@@ -65,7 +67,7 @@
 1. `assertWarehouseOpen`：该仓库若在盘点窗口内，拒绝确认、调整、撤销与更正。
 2. `activeMaster(warehouse)` 校验仓库启用。
 3. `balances`：`requireInventoryProduct`（有资格、启用）→ 按 `(warehouse, owner, product)` 锁定库存行 → 读取 before → 校验 `expected`（防止陈旧值）→ 计算 after → 非负 → 不超数据库精度。
-4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock`（含 `owner_code`）；插 `stock_journal`（含 `owner_code`、delta、before/after、operation、来源单据/行、correction）。
+4. `writeChange`：`INSERT ... ON DUPLICATE KEY UPDATE` 写 `stock_aggregate`（050 起含 `owner_code`、`product_code`、`product_id`；商品身份由 `master_products.code` 解析）；插 `stock_journal`（含 `owner_code`、delta、before/after、operation、来源单据/行、correction；聚合行 `product_id` 仍为 NULL）。
 5. 所有调用方必须在同一事务内先 `lockInventoryWriter`（全局写锁），再锁单据/盘点单；`owner_code` 由单据货主透传（入库/出库/更正/撤销），手工调整优先用请求 `ownerCode`、未传时只取该库存格唯一货主（**多货主 → 422 `STOCK_ADJUST_OWNER_AMBIGUOUS`；无任何库存行 → 422 `STOCK_ADJUST_OWNER_REQUIRED`，均不回退默认货主**），盘点按商品解析唯一货主（G1；不再整仓单一 owner）。
 
 ### 3.2 手工调整（`stock/adjust.ts`）
@@ -153,7 +155,8 @@
 
 | 表 | 用途 | 关键点 |
 |---|---|---|
-| `stock` | 库存格 | `(warehouse_code, product_code)` 唯一 + `source_del_flag`；包数与吨数 |
+| `stock_aggregate` | 库存格（050 起物理表） | 050 主键 `(warehouse_code, owner_code, product_id, source_del_flag)` + 唯一键 `(warehouse_code, owner_code, product_code, source_del_flag)`；包数/吨数；`stock` 为读兼容视图 |
+| `stock_legacy` | 050 历史例外 | 只存「软删且 0/0 且商品无法解析」的存量行：原 11 列 + `product_id`(NULL) + `legacy_reason`/`migrated_at`；`stock` 视图 UNION 展示，down 原样恢复后删除 |
 | `stock_journal` | 库存流水 | 每次变化一行；含 delta、before/after、operation、来源；P2-1 起行内附 `productName`（join `master_products`），流水「商品」列显示「品名 · 历史编码」，内部 UUID 编码不展示；P3-0a 起含 `effective_date`（业务日期）与 `effective_date_source`（`business_date`/`operation`/`created_at` 推算标记）；P3-0c 起撤销/更正流水按可选业务日写归属日（缺省该单全部流水最晚日） |
 | `stock_buckets` | 件重桶库存层 | 桶键 = 仓 + 货主 + `product_id` + 可选 `batch_id` + 可选 `grade` + 具体克重；`is_shadow=0` 为实桶；P3-3b1 起按件重确认入库逐桶 upsert；P3-3b2a 起出库确认/撤销/更正按桶增减（不新建桶、不删除空桶行） |
 | `document_correction_bucket_lines` | 046 桶更正证据 | 完整桶键 + `pieces_before/after/delta` + `shipment_line_id`；按 `(correction_id,outbound_line_id)` 归属，行级证据仍在 `document_correction_lines`；046 未就绪时聚合读路径可用、桶更正 409 |
@@ -176,7 +179,7 @@
 
 1. 库存只能通过明确确认链路（入库确认、发货确认、调整、撤销、更正、盘点回写）改变；扫码与条码目录不参与。
 2. 同一事务内：操作台账 + 库存 + 流水 + 单据状态 + 审计 + 幂等，缺一不可。
-3. 全局写锁 `lockInventoryWriter` 是单用户设计下的串行化手段；不要绕过它直接写 `stock`。
+3. 全局写锁 `lockInventoryWriter` 是单用户设计下的串行化手段；不要绕过它直接写 `stock_aggregate`（`stock` 是只读兼容视图）。
 4. 盘点期间该仓暂停库存写入；窗口释放只能由回写或作废触发。
 5. 快照固定：预览会校验漂移，不能用预览之外的数值强行覆盖。
 6. 未录入的实盘不是 0；差异 = 实盘 − 系统数，仅在明确录入后成立。快照表由触发器禁止 UPDATE/DELETE（迁移 009），不可改写。
@@ -192,6 +195,7 @@
 
 ## 8. P3-0e 异常包 / 粗位置 / 循环盘点（2026-12-04，t2 API 实现；049）
 
+- **迁移 050（P3-1）**：`stock` → `stock_aggregate` + `product_id` 回填/新主键 + `stock_aggregate_code_uq`；软删 0/0 无法解析历史行 → `stock_legacy`；`stock` 视图 = `stock_aggregate UNION ALL stock_legacy`（TEMPTABLE）；`db/aggregate-key-migration.ts` 的 preflight/down guard；不新增 stock 复合外键、不动 `stock_journal`/`stock_buckets`/044–049。
 - **迁移 049**：新增 `exception_packages`、`cycle_counts`（`inventory_layer=aggregate|bucket`）、`cycle_count_snapshots`/`cycle_count_readings`（聚合层，按货主+商品）、`cycle_count_bucket_snapshots`/`cycle_count_bucket_readings`（桶层，完整桶键 + `batch_key`/`grade_key` 生成列）、`cycle_count_cells`（`inventory_layer` + 完整桶键；聚合行 `piece_weight_grams=0`）；`stock`/`stock_buckets` 加 `rough_area`/`packaging_trait`/`rough_location_updated_at` 与区域索引。两张快照表由触发器禁止 UPDATE/DELETE。`migrate.ts` 注册 + `guardP3_0EDown`（任一新表非空或粗位置有值拒绝回退），`schema-support.p3_0eReady` 探测；旧库三组接口 409 `SCHEMA_NOT_MIGRATED`、守卫 no-op。
 - **异常包**：`features/exception-packages/*`，`GET/POST /exception-packages`、`POST /exception-packages/:id/void`（admin）。只写 `exception_packages` 与审计，不写库存/流水/操作；作废只改 `voided_at/void_reason/voided_by`，不删除。
 - **粗位置**：`features/stock/rough-location/*`，`PATCH /stock/rough-location`（聚合层 live 行或完整桶键实桶）、`GET /stock/rough-locations/options`。只改信息列与 `rough_location_updated_at`，写审计；不进库存键、不写流水。库存列表/桶列表读模型按 `p3_0eReady` 决定是否带 `roughArea`/`packagingTrait`（旧库返回 NULL 字段不报错）。

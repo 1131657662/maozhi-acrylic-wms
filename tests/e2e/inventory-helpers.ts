@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { openDatabase, type Database } from '../../apps/api/src/db/mysql';
 import { adminConfig } from '../../scripts/mysql/local-config';
 import { login } from '../../apps/api/src/features/auth/service';
+import { insertStockCell } from '../../scripts/stock-fixture';
 
 export function e2eDatabase() {
   const { name } = z
@@ -48,9 +49,7 @@ export async function inventoryCell(db: Database) {
     VALUES(?, '入账验收商品',1,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
     [code],
   );
-  await db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),?,6,'1.8000')`, [
-    code,
-  ]);
+  await insertStockCell(db, { warehouseCode: 'DEMO-WH', productCode: code, packages: 6, tonnes: '1.8000' });
   return { productCode: code, warehouseCode: 'DEMO-WH' };
 }
 export async function post(page: Page, path: string, data: unknown, key = randomUUID()) {

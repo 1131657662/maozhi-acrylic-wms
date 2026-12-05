@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../apps/api/src/db/mysql.ts';
 import { reportMasters } from './report-fixtures.ts';
+import { insertStockCell } from './stock-fixture.ts';
 
 const tonnes = (grams: number) => (grams / 1_000_000).toFixed(4);
 const utc = (local: string) => new Date(local.replace(' ', 'T') + '+08:00').toISOString().replace('T', ' ').slice(0, 23);
@@ -81,10 +82,14 @@ async function addClosure(
 
 async function storeBalance(db: Database, warehouse: string, product: string, packages: number, grams: number) {
   const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
-  await db.run(
-    `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_row_json) VALUES(?,?,?,?,?,?)`,
-    [warehouse, owner, product, packages, tonnes(grams), JSON.stringify({ stock_qty: packages, stock_weight: tonnes(grams) })],
-  );
+  await insertStockCell(db, {
+    warehouseCode: warehouse,
+    ownerCode: owner,
+    productCode: product,
+    packages,
+    tonnes: tonnes(grams),
+    sourceRowJson: JSON.stringify({ stock_qty: packages, stock_weight: tonnes(grams) }),
+  });
 }
 
 async function seedDaily(db: Database) {

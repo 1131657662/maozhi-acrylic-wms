@@ -4,6 +4,7 @@ import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { e2eDatabase, post, screenshotWidths } from './inventory-helpers';
 import { signInAs } from './session';
 import { test } from './list-test';
+import { insertStockCell } from '../../scripts/stock-fixture';
 
 /**
  * P3-3b2b-3 库存切换页签验收：可切 cell、来源提示、预检、影子运行、提升二次确认、
@@ -32,11 +33,13 @@ async function seedCell(page: Page, options: { batch?: boolean } = {}): Promise<
   const product = (await created.json()).data as { id: string; code: string };
   const db = e2eDatabase();
   try {
-    await db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-       VALUES('DEMO-WH','DEMO-SUPPLIER',?,2,'0.6000',0)`,
-      [product.id],
-    );
+    await insertStockCell(db, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: 'DEMO-SUPPLIER',
+      productCode: product.id,
+      packages: 2,
+      tonnes: '0.6000',
+    });
   } finally {
     await db.close();
   }

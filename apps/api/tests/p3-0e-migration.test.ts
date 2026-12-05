@@ -161,7 +161,8 @@ test('P3-0e 049 up/down/再 up：异常包/粗位置/循环盘点结构、约束
       /check constraint/i,
     );
 
-    // 回退守卫：新表有数据或粗位置有值都拒绝。
+    // 回退守卫：先回退 050（聚合表改名，结构回退），再验证 049 的新表/粗位置守卫。
+    await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
     await assert.rejects(migrateDown(c.db), /exception_packages|粗位置|禁止删除/);
     await c.db.run('DELETE FROM exception_packages WHERE id=?', [exceptionId]);
     await c.db.run("DROP TRIGGER cycle_count_snapshot_no_update");

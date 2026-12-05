@@ -4,6 +4,7 @@ import { numberingFixture } from './numbering-fixture.ts';
 import { shipmentFixture, shipmentBody } from './multi-shipment-fixture.ts';
 import { correctionInput } from './shipment-correction-fixture.ts';
 import { pendingPlan, readStock } from './stock-pending-fixture.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 test('库存待发只累计对应仓库商品，保留负可发且不修改在库', async () => {
   const c = await numberingFixture();
@@ -12,9 +13,7 @@ test('库存待发只累计对应仓库商品，保留负可发且不修改在�
     await c.db.run(
       "INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES('PENDING-W2','待发第二仓',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
     );
-    await c.db.run(
-      "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('PENDING-W2',(SELECT code FROM master_owners WHERE is_default=1),'ACR-032',3,'1.0000')",
-    );
+    await insertStockCell(c.db, { warehouseCode: 'PENDING-W2', productCode: 'ACR-032', packages: 3, tonnes: '1.0000' });
     await pendingPlan(c.db, { packages: 5, tonnes: '2.0000' });
     await pendingPlan(c.db, { warehouse: 'PENDING-W2', packages: 7, tonnes: '1.5000' });
     const page = await readStock(c.web);

@@ -3,6 +3,7 @@ import { tonnes } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
 import { normalizeEvent } from '../src/features/reports/normalize.ts';
 import type { LedgerEvent } from '../src/features/reports/types.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 export const AGING_AS_OF = '2026-11-14T12:00:00.000Z';
 export function agingEvent(overrides: Partial<LedgerEvent> = {}): LedgerEvent {
@@ -33,10 +34,7 @@ export async function agingCell(db: Database, product = `AGE-${randomUUID().slic
     VALUES(?,'库龄验收商品',1,'local','local',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),(SELECT code FROM master_owners WHERE is_default=1))`,
     [product],
   );
-  await db.run(`INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES(?,(SELECT code FROM master_owners WHERE is_default=1),?,0,'0.0000')`, [
-    warehouse,
-    product,
-  ]);
+  await insertStockCell(db, { warehouseCode: warehouse, productCode: product, packages: 0, tonnes: '0.0000' });
   return { warehouseCode: warehouse, productCode: product };
 }
 
@@ -80,7 +78,7 @@ export async function agingMovement(
     ],
   );
   if (!input.deleted)
-    await db.run('UPDATE stock SET weight_tonnes=? WHERE warehouse_code=? AND product_code=?', [
+    await db.run('UPDATE stock_aggregate SET weight_tonnes=? WHERE warehouse_code=? AND product_code=?', [
       tonnes(after),
       cell.warehouseCode,
       cell.productCode,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { actor } from './fixture.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 import {
   cell,
   countCandidates,
@@ -15,11 +16,14 @@ import {
 test('P3-3b2b3 del=1 历史快照不参与、不被置 0；水位忽略 del=1 流水', async () => {
   const c = await switchFixture();
   try {
-    await c.db.run(
-      `INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes,source_del_flag)
-       VALUES(?,?,?,9,'2.7000',1)`,
-      [cell.warehouseCode, cell.ownerCode, cell.productCode],
-    );
+    await insertStockCell(c.db, {
+      warehouseCode: cell.warehouseCode,
+      ownerCode: cell.ownerCode,
+      productCode: cell.productCode,
+      packages: 9,
+      tonnes: '2.7000',
+      sourceDelFlag: 1,
+    });
     await c.db.run(
       `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,inventory_layer,
         packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,
@@ -58,7 +62,7 @@ test('P3-3b2b3 可重建：纯聚合 cell 从件重入库证据推导候选并�
   const c = await switchFixture();
   try {
     await c.db.run(
-      `UPDATE stock SET packages=0,weight_tonnes=0
+      `UPDATE stock_aggregate SET packages=0,weight_tonnes=0
        WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
       [cell.warehouseCode, cell.ownerCode, cell.productCode],
     );
@@ -108,7 +112,7 @@ test('P3-3b2b3 可重建：纯聚合 cell 从件重入库证据推导候选并�
       ],
     );
     await c.db.run(
-      `UPDATE stock SET packages=?,weight_tonnes=? WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
+      `UPDATE stock_aggregate SET packages=?,weight_tonnes=? WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
       [Number(line?.packages), String(line?.weight_tonnes), cell.warehouseCode, cell.ownerCode, cell.productCode],
     );
 

@@ -123,7 +123,7 @@ test('B7a-3: missing balances stay text and later balance changes preserve the o
     assert.equal(sheet.getCell(REPORT_HEADER_ROW + 1, 2).value, '-');
     assert.equal(sheet.getCell(REPORT_HEADER_ROW + 1, 4).value, '-');
     assert.equal(book.getWorksheet('收发存对账')!.getCell(3, 2).value, '—（不可验证）');
-    await f.db.run("UPDATE stock SET packages=packages+1 WHERE warehouse_code='RPT-W1' AND product_code='RPT-P1'");
+    await f.db.run("UPDATE stock_aggregate SET packages=packages+1 WHERE warehouse_code='RPT-W1' AND product_code='RPT-P1'");
     const original = await f.service.create({ ...input, requestId: randomUUID() }, actor);
     assert.equal((await waitExport(f, original.id)).state, 'ready');
     const replay = await workbook(f, original.id);

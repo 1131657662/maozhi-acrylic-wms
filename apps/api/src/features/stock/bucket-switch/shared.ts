@@ -62,7 +62,7 @@ export async function loadLiveCell(db: Database, key: CellKey, lock = false): Pr
     '商品不属于所选货主，不能切换该库存',
   );
   const stock = await db.get(
-    `SELECT packages,weight_tonnes FROM stock
+    `SELECT packages,weight_tonnes FROM stock_aggregate
      WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0 ${lock ? 'FOR UPDATE' : ''}`,
     [key.warehouseCode, key.ownerCode, key.productCode],
   );

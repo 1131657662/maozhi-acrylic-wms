@@ -115,17 +115,17 @@ export async function updateRoughLocation(db: Database, input: unknown, actor: A
     sets.push('rough_location_updated_at=UTC_TIMESTAMP(3)');
     if (payload.layer === 'aggregate') {
       const before = await tx.get(
-        `SELECT * FROM stock WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0 FOR UPDATE`,
+        `SELECT * FROM stock_aggregate WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0 FOR UPDATE`,
         [payload.warehouseCode, payload.ownerCode, payload.productCode],
       );
       if (!before) throw new AppError('STOCK_CELL_NOT_FOUND', '库存行不存在，不能更新粗位置', 404);
       await tx.run(
-        `UPDATE stock SET ${sets.join(',')}
+        `UPDATE stock_aggregate SET ${sets.join(',')}
          WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
         [...setValues, payload.warehouseCode, payload.ownerCode, payload.productCode],
       );
       const row = await tx.get(
-        `SELECT * FROM stock WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
+        `SELECT * FROM stock_aggregate WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0`,
         [payload.warehouseCode, payload.ownerCode, payload.productCode],
       );
       const target = targetId(payload, undefined, null);

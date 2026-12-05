@@ -178,6 +178,7 @@ test('P3-3b2a 046 up/down/再 up：桶更正证据表、约束负例与 down 数
     // down 守卫：先回退空的 047（桶层盘点），再有更正证据时拒绝 046；
     // 删除证据后 046 down/再 up 结构一致，库存/流水指纹不变。
     const structure = await showCreate(c.db, 'document_correction_bucket_lines');
+    await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）
     await migrateDown(c.db); // 049 P3-0e（空表）
     await migrateDown(c.db); // 048 导入任务（空表）
     await migrateDown(c.db); // 047 桶层盘点（空表）

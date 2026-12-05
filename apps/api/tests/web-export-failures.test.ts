@@ -35,7 +35,7 @@ test('B1b2 snapshot survives concurrent updates; second task reports busy; retry
       .expect(409);
     assert.equal(response.body.code, 'EXPORT_BUSY');
     assert.equal((await f.service.create(input, actor)).id, job.id);
-    await f.db.run("UPDATE stock SET packages=99,weight_tonnes=29.7000 WHERE product_code='WL-P001199'");
+    await f.db.run("UPDATE stock_aggregate SET packages=99,weight_tonnes=29.7000 WHERE product_code='WL-P001199'");
     release();
     const end = await waitExport(f, job.id);
     assert.equal(end.state, 'ready', end.error ?? '');

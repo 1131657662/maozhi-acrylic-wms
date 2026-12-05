@@ -11,6 +11,8 @@ export async function seedHistory(db: Database, now: string): Promise<void> {
   const outbound = readSampleCsv('outbound_order');
   const outboundLines = readSampleCsv('outbound_order_detail');
   const stock = readSampleCsv('stock');
+  // 050（P3-1）后聚合库存改名 stock_aggregate 且必须写 product_id；旧库仍写 stock。
+  const aggregateKey = Boolean(await db.get("SHOW COLUMNS FROM stock LIKE 'product_id'"));
   const journals = readSampleCsv('stock_journal');
   const inboundIds = new Map(inbound.map((row) => [required(row, 'order_no'), `erp-inbound-${required(row, 'id')}`]));
   const outboundIds = new Map(outbound.map((row) => [required(row, 'order_no'), `erp-outbound-${required(row, 'id')}`]));
@@ -18,7 +20,7 @@ export async function seedHistory(db: Database, now: string): Promise<void> {
   for (const row of inboundLines) await insertInboundLine(db, row, inboundIds);
   for (const row of outbound) await insertOutbound(db, row, now);
   for (const row of outboundLines) await insertOutboundLine(db, row, outboundIds);
-  for (const row of stock) await insertStock(db, row);
+  for (const row of stock) await insertStock(db, row, aggregateKey);
   for (const row of journals) await insertJournal(db, row, now);
 }
 
@@ -65,8 +67,17 @@ async function insertOutboundLine(db: Database, row: SampleRow, ids: Map<string,
     intValue(row, 'del_flag'), jsonRow(row)]);
 }
 
-async function insertStock(db: Database, row: SampleRow): Promise<void> {
+async function insertStock(db: Database, row: SampleRow, aggregateKey: boolean): Promise<void> {
   const sourceId = `erp-stock-${required(row, 'id')}`;
+  if (aggregateKey) {
+    await db.run(`INSERT INTO stock_aggregate
+      (warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_id,source_del_flag,source_row_json)
+      VALUES(?,?,?,(SELECT id FROM master_products WHERE code=?),?,?,?,?,?)`, [
+      required(row, 'warehouse_code'), defaultOwner, required(row, 'product_code'), required(row, 'product_code'),
+      intValue(row, 'stock_qty'), required(row, 'stock_weight'), sourceId, intValue(row, 'del_flag'), jsonRow(row),
+    ]);
+    return;
+  }
   await db.run(`INSERT INTO stock
     (warehouse_code,owner_code,product_code,packages,weight_tonnes,source_id,source_del_flag,source_row_json)
     VALUES(?,?,?,?,?,?,?,?)`, [required(row, 'warehouse_code'), defaultOwner, required(row, 'product_code'),

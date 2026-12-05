@@ -59,7 +59,7 @@ test('F05 新流水只有软删库存格时，对账指明缺格仓品且不平�
   try {
     const receipt = await createInbound(db, newReceipt(), randomUUID(), actor);
     await confirmInbound(db, receipt.id, randomUUID(), actor);
-    await db.run('UPDATE stock SET source_del_flag=1 WHERE warehouse_code=? AND product_code=?', [
+    await db.run('UPDATE stock_aggregate SET source_del_flag=1 WHERE warehouse_code=? AND product_code=?', [
       'DEMO-WH',
       'ACR-032',
     ]);

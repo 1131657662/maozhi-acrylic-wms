@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../src/db/mysql.ts';
+import { physicalStockTable } from '../../../scripts/stock-fixture.ts';
 import { actor, fact } from './fixture.ts';
 import { recordFact } from '../src/features/scan/service.ts';
 import { freezePlan } from '../src/features/scan/freeze.ts';
@@ -63,7 +64,8 @@ export async function failAfter(db: Database, table: string, event: 'INSERT' | '
     'idempotent_commands',
   ];
   if (!allowed.includes(table)) throw new Error('Unsupported failure target');
+  const target = table === 'stock' ? await physicalStockTable(db) : table;
   await db.run(
-    `CREATE TRIGGER b1a_fail AFTER ${event} ON ${table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='B1A injected failure'`,
+    `CREATE TRIGGER b1a_fail AFTER ${event} ON ${target} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='B1A injected failure'`,
   );
 }

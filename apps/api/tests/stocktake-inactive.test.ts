@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { numberingFixture, origin } from './numbering-fixture.ts';
 import { assertNoBook } from './stocktake-blind-fixture.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 
 for (const mode of ['open', 'blind']) {
   test(`F01 全仓 ${mode} 纳入停用有余额、排除停用零余额，账实一致可回写`, async () => {
@@ -13,9 +14,7 @@ for (const mode of ['open', 'blind']) {
       await db.run("UPDATE master_products SET active=0 WHERE code='ACR-032'");
       await db.run(`INSERT INTO master_products(code,name,active,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
         VALUES('EMPTY','停用零余额',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'local',1,(SELECT code FROM master_owners WHERE is_default=1))`);
-      await db.run(
-        "INSERT INTO stock(warehouse_code,owner_code,product_code,packages,weight_tonnes) VALUES('DEMO-WH',(SELECT code FROM master_owners WHERE is_default=1),'EMPTY',0,0)",
-      );
+      await insertStockCell(db, { warehouseCode: 'DEMO-WH', productCode: 'EMPTY', packages: 0, tonnes: 0 });
       const created = await post('/api/v1/stocktakes', { warehouseCode: 'DEMO-WH', mode }).expect(200);
       const base = `/api/v1/stocktakes/${created.body.data.id}`;
       const lines = await web.get(`${base}/lines`).expect(200);
@@ -36,10 +35,10 @@ for (const mode of ['open', 'blind']) {
       }
       const preview = await web.get(`${base}/preview`).expect(200);
       assert.deepEqual(preview.body.data.blockers, []);
-      await db.run("UPDATE stock SET weight_tonnes=0.001 WHERE product_code='EMPTY'");
+      await db.run("UPDATE stock_aggregate SET weight_tonnes=0.001 WHERE product_code='EMPTY'");
       const drift = await web.get(`${base}/preview`).expect(200);
       assert.ok(drift.body.data.blockers.some((blocker: { code: string }) => blocker.code === 'STOCKTAKE_STOCK_DRIFT'));
-      await db.run("UPDATE stock SET weight_tonnes=0 WHERE product_code='EMPTY'");
+      await db.run("UPDATE stock_aggregate SET weight_tonnes=0 WHERE product_code='EMPTY'");
       const completed = await post(`${base}/post`, {
         expectedToken: preview.body.data.token,
         reason: '人工核对一致',
