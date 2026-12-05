@@ -1630,6 +1630,8 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 
 | P31-16 | **t5 收口（2026-12-05，未合并 master）**：代码/L3 SHA `df3f7fbb`；L0 exit 0、build exit 0；完整单测 **926/926 pass**；完整 E2E（`retries=0`）主套件 **435/436**（唯一失败为既有 FL-11 `reports-charts:56` turnover，隔离 `--repeat-each=5` **10/10 未复现**、保持 OPEN）+ 目录 **20/20**。**主套件非全绿，按纪律不宣称 L3 通过、不重跑同 SHA 全量、不用重试刷绿；L3 未通过 ≠ FL-11 关闭 ≠ 可合并**。preview 新鲜克隆 up/down/再 up：127 行/4637 包/1393.1562 吨、journal 846、bucket 0 不变，down 逐行指纹精确还原。t7 两项文档 low findings 已修（P31-5/P31-11 标已废弃、`stock_legacy` 后续处置、11 个原列口径）。未应用任何常驻库（preview/dev 仍 049）；合并/推送需用户明确批准。验收 `docs/P3_1_ACCEPTANCE.md`。 | `docs/P3_1_ACCEPTANCE.md`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`.dsh` |
 
+| P31-17 | **P3-1 合并后收尾（t8，2026-12-05）**：已按用户批准的 **FL-11 例外**（`reports-charts:56` turnover；L3 主 435/436、隔离 repeat5 10/10 未复现）以 `--no-ff` 合并 master **merge `1041addc`**（parents `16c9654d` + `bc14a9be`），origin/master 同步；代码/L3 仍 `df3f7fbb`，L3 数字（单测 926/926、主 435/436、目录 20/20）不变，**FL-11 保持 OPEN（例外 ≠ 关闭）**。**050 已应用预览** `maozhi_preview_ee33f6c8441a55c0`：`stock`=VIEW，**127 行 = `stock_aggregate` 126 + `stock_legacy` 1（P001）**，视图 4637 包/1393.1562 吨、journal 846、bucket 0 不变；P001 软删 0/0、`product_id` NULL、无占位商品。`maozhi_dev_sample`/`maozhi_dev` 仍 049。合并后收尾 `codex/p3-1-closeout` 仅 docs/.dsh；**下一批 P3-2**（`StockBalance` 双层读 + 库存页两层；删除 `stock` 视图、`stock_legacy` 保留只读历史表）。 | `P3_1_ACCEPTANCE.md` §7、`IMPLEMENTATION_PLAN` P3-1、`E2E_FLAKE_LEDGER` R26、`.dsh` |
+
 规则：①本条只登记 P3-1 规格与迁移设计，业务口径以 `MULTI_OWNER_SPEC` §5.3/§14 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效，本批只改聚合表名与键，不把批次/等级带进聚合键；③F2 是硬门禁，未修不得开 050；④视图是过渡读兼容层，不是第二事实来源，P3-2 必须移除并登记；⑤不改 044–049/`stock_journal`/报表口径，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t4/t5 只增不删地补验证数字与合并信息。
 
 ## PDA 整趟离线与每月货主对账单（生效，2026-12-05）

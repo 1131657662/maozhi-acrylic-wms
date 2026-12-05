@@ -1,9 +1,9 @@
 # P3-1 聚合库存表改名 `stock_aggregate` 与 `product_id` 键：本批理解 + 050 设计
 
-> 批次：P3-1（`MULTI_OWNER_SPEC` §15.3 P3 第 1 批），分支 `codex/p3-1-stock-aggregate`，起点 `master@16c9654d`（`merge: P3-0e closeout verification note`）。
+> 批次：P3-1（`MULTI_OWNER_SPEC` §15.3 P3 第 1 批），分支 `codex/p3-1-stock-aggregate`（已按 FL-11 例外合并 master `1041addc`），起点 `master@16c9654d`（`merge: P3-0e closeout verification note`）。
 > **迁移判断：本批需要 050**（`stock` 改名 + `product_id` 键 + 回填）。**t1 只交规格与设计**：不创建 `050_*.sql`、不改 `migrate.ts`、不改业务代码、不应用预览/样本库、不合并 master；050 归 t2 实现并在克隆库演练。
 > 口径以本文件 + `MULTI_OWNER_SPEC` §5.3/§14.1/§14.4/§14.8/§15.3 + `DECISION_LOG` P31-1…12 为准；`P3_3B_SPEC`/044–049 的桶层结构、`stock_journal` 契约、报表/工作台/库存页口径**不回改**。
-> 状态（2026-12-05）：t1 规格交付，P3-1 **未开工实现**；F2 修复、050、写路径与夹具均待 t2。
+> 状态（2026-12-05）：P3-1 已实现并已按用户批准的 FL-11 例外合并 master `1041addc`；050 已应用预览（`stock`=VIEW 127 行 = aggregate 126 + legacy 1/P001）；L3 单测 926/926、E2E 主 435/436（FL-11 保持 OPEN）+ 目录 20/20；验收见 `P3_1_ACCEPTANCE.md`。
 
 ## 1. 本批理解
 
