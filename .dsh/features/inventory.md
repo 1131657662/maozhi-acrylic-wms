@@ -1,6 +1,6 @@
 # 功能：库存与盘点
 
-> 代码事实摘要。最后核对：2026-12-05，分支 `codex/p3-2-stock-balance`（P3-2 已完成，代码/L3 `32bc152a`；未合并 master；预览仍 050）；051 删除 `stock` 兼容视图，运行时读统一走 `stock_aggregate`（旧库回退 `stock` 基表）。历史：**P3-1 050 已按 FL-11 例外合并 master `1041addc`**（`stock` → `stock_aggregate` + `product_id` 键、`stock_legacy`、兼容视图）；**P3-0d 已按授权合并**（merge `4bf50e0`、代码 HEAD `c8cf3f8`）；**P3-0a/b 已合并**（merge `8eee934`、代码 HEAD `614b2b2`）。
+> 代码事实摘要。最后核对：2026-12-05，分支 `codex/p3-2-stock-balance`（P3-2 已完成，代码/L3 `32bc152a`；已合并 master `1704078a`；051 已应用预览，`stock` 视图删除）；051 删除 `stock` 兼容视图，运行时读统一走 `stock_aggregate`（旧库回退 `stock` 基表）。历史：**P3-1 050 已按 FL-11 例外合并 master `1041addc`**（`stock` → `stock_aggregate` + `product_id` 键、`stock_legacy`、兼容视图）；**P3-0d 已按授权合并**（merge `4bf50e0`、代码 HEAD `c8cf3f8`）；**P3-0a/b 已合并**（merge `8eee934`、代码 HEAD `614b2b2`）。
 > 权威规格：`docs/DOMAIN_RULES.md`、`docs/STOCK_PAGE_SPEC.md`、`docs/STOCKTAKE_SPEC.md`、`docs/REPORT_SPEC.md`。
 
 ## 1. 职责
@@ -206,11 +206,11 @@
 - **t5 收口（2026-12-04，未合并 master）**：t7 复审 pass；L3 代码 `f49464a3` 单测 **921/921**、主 E2E **435/436**（唯一失败 FL-09 `list-ux-a-resize` outbound 长任务 52ms，既有环境 flaky、L-6 例外；隔离 repeat5 9/10）、目录 **20/20**。首轮 `2c1efe13` 的 cycle-count 失败为测试选择器（strict mode 命中页头+对象链接），修复后重做 L3；按纪律未宣称 L3 全绿、未重跑同 SHA。验收 `docs/P3_0E_ACCEPTANCE.md`；**已按 FL-09 例外合并 master `26503937`（parents `972eb0a5`+`5f92beeb`），049 已应用预览（指纹 127/4637/1393.1562 不变），未写样本库；下一批 P3-1/P3-2**。
 - **Web（t3，2026-12-04）**：`features/exception-packages/*` 台账页 `/exceptions`（日期范围/仓库/货主/商品/原因/状态筛选、合计包数、登记抽屉、admin 作废）；`features/cycle-count/*` 列表 `/cycle-counts`（到期提示、层/周期/状态筛选、建单抽屉、作废）与详情 `/cycle-counts/:id`（聚合层包/吨或桶层逐桶件数录入、差异、预览回写、作废、审计时间线）；库存页聚合层/件重桶层各加「区域」「包装特征」列与 `rough-location/drawer`，全部层只在展开分层明细显示并维护各层值。侧栏库存组 15→17（`DECISION_LOG` P3E-14），1280×800 侧栏内部滚动。
 
-## 9. P3-2 完整 StockBalance 与删除 `stock` 视图（051，已完成，代码/L3 `32bc152a`，未合并）
+## 9. P3-2 完整 StockBalance 与删除 `stock` 视图（051，已完成并合并 master `1704078a`，代码/L3 `32bc152a`）
 
 - **迁移**：`apps/api/migrations/051_stock_view_drop.{up,down}.sql`；`migrate.ts` 注册 `051_stock_view_drop`，`db/stock-view-migration.ts` 提供 `preflightStockViewDrop`/`guardStockViewDown`。up 只 `DROP VIEW stock`（校验视图=aggregate UNION legacy、列/类型、legacy 全软删 0/0、`product_id` 可解析）；down 重建 050 视图（`ALGORITHM=UNDEFINED SQL SECURITY INVOKER`），回退顺序 051 → 050。051 后 `stock` 名称不存在，`stock_legacy` 保留。
 - **表名解析**：`db/schema-support.ts` 的 `stockAggregateReady`/`stockReadTable` 按 `information_schema` 返回 `stock_aggregate` 或 `stock`（未应用 050 的旧库）；按 `readCacheClock.version` 缓存/失效，迁移 down 后不会继续命中旧表。
 - **读模型**：`features/stock/balance.ts` 补齐 `getAggregate`/`aggregateRows`/`getBuckets`/`bucketBalances`/`cellBalances(db,filter,at)`/`totalPackages`/`totalWeightGrams`/`totalTonnes`/`available`；`pendingByLayer` 键改为仓库+货主+商品（`pending-query.ts` 用 `o.owner_code`，兼容未应用 044 的旧库），`layerDeltaColumns` 供看板复用。写服务仍在各写入模块，`StockBalance` 只读。
 - **消费方**：库存列表/导出（`web-lists/stock.ts`、`web-exports/pending-stock.ts`）用 `cellBalanceSource`/`pendingByLayer`；旧 `/stock`（`outbound/read-models.ts`）用 `cellBalances`；选桶候选（`shipments/bucket-options.ts`）用 `getBuckets`；`stock-balance.test` 覆盖 `getAggregate`/`cellBalances(at)`/`available`。报表锚点（`reports/anchors.ts`）、看板 CTE（`analysis/movement-query.ts`）、盘点/循环盘点（`stocktake/*`、`cycle-count/*`）、主数据守卫、单据证据（按仓+货主+商品）、负库存告警、粗位置、备份基线按 `stockReadTable` 解析表名；写入事务内锁定/校验 SQL 仍留在各写入模块，仅换表名。备份/恢复不再含 `stock` 视图。
 - **测试/夹具**：新增 `apps/api/tests/stock-view-drop-migration.test.ts`（051 up/down/再 up、拒绝条件、逐行指纹）与 `stock-balance.test.ts`（聚合/桶/合计/owner 可用量/只读）；050 测试隔离到 through 050；全量 down 链补 051 一步；最新 schema 测试/脚本/E2E 读 SQL 改 `stock_aggregate`，`through<050` 保留 `stock`。
-- **验收/L3（t5）**：`docs/P3_2_ACCEPTANCE.md`；`32bc152a` 一次常规 L3——完整单测 936/936、E2E 主 436/436 + 目录 20/20（exit 0/flaky 0）；`check:preflight`/`build` exit 0；**未应用预览（仍 050）、未合并 master**。
+- **验收/L3（t5）**：`docs/P3_2_ACCEPTANCE.md`；`32bc152a` 一次常规 L3——完整单测 936/936、E2E 主 436/436 + 目录 20/20（exit 0/flaky 0）；`check:preflight`/`build` exit 0；**051 已应用预览（`stock` 视图删除；aggregate 126 行/4637 包/1393.1562 吨、legacy 1、journal 846、bucket 0）、已合并 master `1704078a`（parents `037a3ddd` + `ce1460c1`）；合并后收尾仅 docs/.dsh；P3 完成、下一批 P5-0**。

@@ -1,8 +1,8 @@
 # P3-2 验收：完整 StockBalance 与删除 `stock` 兼容视图（051）
 
-> 批次：P3-2（`MULTI_OWNER_SPEC` §15.3 P3 第 2 批）；分支 `codex/p3-2-stock-balance`（起点 `master@037a3ddd`）。本验收对应代码/L3 SHA **`32bc152a`**；此时 `051_stock_view_drop` 已在所有测试/迁移库应用，**预览库仍 050、未合并 master**。
-> 依据：[P3_2_SPEC.md](P3_2_SPEC.md)、`DECISION_LOG` P32-1…14、`MULTI_OWNER_SPEC` §5.5/§5.6/§5.8、`P3_3B_SPEC` §4.4。
-> 边界：本文件区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本批只完成前三项。未应用预览、未合并、未做生产验收。
+> 批次：P3-2（`MULTI_OWNER_SPEC` §15.3 P3 第 2 批）；分支 `codex/p3-2-stock-balance`（起点 `master@037a3ddd`）。本验收对应代码/L3 SHA **`32bc152a`**；`051_stock_view_drop` 已在测试/迁移库与 **预览库**应用；已按用户批准以 `--no-ff` 合并 master **`1704078a`**（parents `037a3ddd` + `ce1460c1`），合并后收尾 `codex/p3-2-closeout` 仅 docs/.dsh。
+> 依据：[P3_2_SPEC.md](P3_2_SPEC.md)、`DECISION_LOG` P32-1…15、`MULTI_OWNER_SPEC` §5.5/§5.6/§5.8、`P3_3B_SPEC` §4.4。
+> 边界：本文件区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本批完成前四项，**未做生产/实体设备验收**。
 
 ## 1. 交付事实
 
@@ -16,7 +16,8 @@
 | 消费方 | 库存页/导出、报表锚点、看板 CTE、盘点/循环盘点、旧 `/stock`、选桶候选、主数据守卫、单据证据、负库存告警、粗位置、备份基线；写事务锁定读仍在写入模块 |
 | `stock_legacy` | 只读归档：不并入 `stock_aggregate`、不参与日常读/合计/可用量；备份/恢复仍包含物理表；051 守卫校验仍全部软删 0/0 |
 | 测试/夹具 | 新增 `stock-view-drop-migration.test.ts`、`stock-balance.test.ts`；最新 schema 测试/脚本/E2E 读 SQL 改 `stock_aggregate`，旧库保留 `stock`；全量 down 链补 051 一步 |
-| 未做 | 未应用预览/样本库/生产；未合并 master；不搬写服务、不做预占、不做分层周转/列与库存页新列（P5-1） |
+| 合并/预览 | 已按用户批准以 `--no-ff` 合并 master **`1704078a`**（parents `037a3ddd` + `ce1460c1`；origin/master 同步）；051 已应用预览（`stock` 视图删除；aggregate 126 行/4637 包/1393.1562 吨；legacy 1 行 P001；journal 846；bucket 0）；合并后收尾 `codex/p3-2-closeout` 仅 docs/.dsh |
+| 未做 | 未做生产/实体设备验收；不搬写服务、不做预占、不做分层周转/列与库存页新列（P5-1） |
 
 ### 1.1 提交链
 
@@ -25,7 +26,9 @@
 | `90251238` | t1：`P3_2_SPEC.md` + `DECISION_LOG` P32-1…12 + 计划/README（仅文档） |
 | `51a372cb` | t2：051、`StockBalance`、读路径切换、测试/夹具/脚本/E2E、`.dsh`（149 文件） |
 | `32bc152a` | t6：t4 红灯修复（catalog/inbound/verify/analysis/inventory fixture/stock-balance 用例/verify-catalog-migration；仅 tests/scripts/.dsh） |
-| t5 收口 | 本文件 + `IMPLEMENTATION_PLAN`/`DECISION_LOG`/`README`/`.dsh`（仅文档） |
+| `ce1460c1` | t5 收口：本文件 + `IMPLEMENTATION_PLAN`/`DECISION_LOG`/`README`/`.dsh`（仅文档） |
+| `1704078a` | 合并：`merge: P3-2 complete StockBalance and drop stock view`（parents `037a3ddd` + `ce1460c1`；origin/master 同步） |
+| closeout | `codex/p3-2-closeout`：合并后收尾，仅 docs/.dsh（不写产品代码） |
 
 ## 2. 验收范围与结果
 
@@ -80,7 +83,7 @@ SHA: 32bc152a
 
 ## 5. 不变量与边界
 
-- **库存零变化**：051 只删视图；`stock_aggregate` 126 行/4637 包/1393.1562 吨（预览 050 口径）、`stock_legacy` 1 行 P001、`stock_journal` 846、`stock_buckets` 0 未变；L3 测试库中 051 前后 aggregate/legacy 逐行指纹一致。
+- **库存零变化**：051 只删视图；预览应用后 `stock` 视图已删除，`stock_aggregate` 126 行/4637 包/1393.1562 吨、`stock_legacy` 1 行 P001、`stock_journal` 846、`stock_buckets` 0 未变；L3 测试库中 051 前后 aggregate/legacy 逐行指纹一致。
 - **日常读不含 legacy**：库存页/报表/盘点/可用量/备份 inventory 指纹只来自 `stock_aggregate`；`stock_legacy` 只读归档，不建触发器、不并入、不删除。
 - **一层只算一次**：合计 = 聚合 + 实桶（1 件=1 包；件×克÷1e6）；影子桶不计；桶行聚合 delta=0。
 - **接口字段不变**：库存页/旧 `/stock`/as-of/报表/盘点/导出响应字段、排序、单位、错误码不变；不新增公开路由。
@@ -90,14 +93,14 @@ SHA: 32bc152a
 
 ## 6. 预览、合并与证据边界
 
-- **未应用预览**：`maozhi_preview_ee33f6c8441a55c0` 仍为 050（`stock`=VIEW，127 行=aggregate 126+legacy 1/P001）；051 应用需另立备份+指纹+用户确认。
-- **未合并 master**：合并/推送需用户明确批准；本验收不构成合并授权。分支中 P5 docs 提交（`51faefde`…`90cf6ca7`）不属于 P3-2 产品代码变更。
+- **051 已应用预览**：`maozhi_preview_ee33f6c8441a55c0` 已应用 051，`stock` 视图删除；`stock_aggregate` 126 行/4637 包/1393.1562 吨、`stock_legacy` 1 行 P001、`stock_journal` 846、`stock_buckets` 0。
+- **已合并 master**：按用户批准以 `--no-ff` 合并 **`1704078a`**（parents `037a3ddd` + `ce1460c1`），origin/master 同步；合并后收尾 `codex/p3-2-closeout` 仅 docs/.dsh。分支中 P5 docs 提交（`51faefde`…`90cf6ca7`）不属于 P3-2 产品代码变更。
 - **未做生产验收/实体设备验收**；文档不把 L3 绿写成生产可用。
 - **工作区**：L3 时存在与本批无关的未提交 docs WIP（微信/现场评审页），产品代码相对 `32bc152a` 无 diff；未把 WIP 纳入本批提交。
-- **L3 结论分离**：① L3 通过（936 + 436+20，exit 0）；② 本轮 flaky 0，无需登记新 FL；既有 FL 状态不变；③ 可合并性仍由用户批准、验收记录与证据边界决定。
+- **L3 结论分离**：① L3 通过（936 + 436+20，exit 0）；② 本轮 flaky 0，无需登记新 FL；既有 FL 状态不变；③ 合并已由用户批准并以 `1704078a` 完成，不等于生产验收。
 
 ## 7. 后续与交接
 
-- t5 仅文档收口；代码/L3 SHA 保持 `32bc152a`，收口文档提交不改变 L3 数字。
-- 合并前需用户明确批准；合并后按惯例另开 `codex/p3-2-closeout` 仅 docs/.dsh（不在本任务内）。
-- 遗留登记：P5-1 分层周转/分层列、库存页新列/分层筛选；预览应用 051 另立批准；写服务统一仍为后续目标。
+- 代码/L3 SHA 保持 `32bc152a`；合并 `1704078a`，收尾仅 docs/.dsh，不改变 L3 数字。
+- 遗留登记：P5-1 分层周转/分层列、库存页新列/分层筛选；写服务统一仍为后续目标。
+- 下一批：**P5-0**（按实施批次表）；P3-2 完成后 P3 阶段收口。
