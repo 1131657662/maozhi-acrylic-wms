@@ -1643,3 +1643,24 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 
 - 一趟通常一人负责，偶尔换人接班；手持端需覆盖原趟交接。页面稿为评审草案。[设备规格](DEVICE_ENDPOINT_SPEC.md)
 - 11 月通知 100 包、当月实发已确认 96 包、剩余 4 包明确 12 月提时，11 月按 96 包对账，4 包留在原通知，下月按实际发货入账。正式月单按货主使用用户的积木报表格式。内部硬关账是否允许仍有待提通知另议。[打印规格](PRINT_SPEC.md) · [Web 审查](WEB_OPERATIONS_DESIGN_REVIEW.md)
+
+## P3-2 完整 StockBalance 双层读模型与删除 `stock` 兼容视图（生效，t1 规格口径，2026-12-05；**051 归本批**）
+
+2026-12-05 P3-2 开工（分支 `codex/p3-2-stock-balance`，起点 `master@037a3ddd`）：P3-1 已合并 master `1041addc` 并收尾 `037a3ddd`，050 已应用预览（`stock` 视图 127 行 = `stock_aggregate` 126 + `stock_legacy` 1/P001）。本批按 `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8、`P3_3B_SPEC` §4.4 与 P31-6/P31-15 完成只读 `StockBalance` 并删除过渡视图。**本条只登记 t1 规格口径；不创建 051、不改代码/测试/夹具/Web、不应用任何库、不合并 master**，实现细节以 [P3_2_SPEC.md](P3_2_SPEC.md) 为准。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P32-1 | **迁移判断与编号**：P3-2 需要 **051**（`DROP VIEW stock`；不改表、不搬数据）；050 之后首号，不复用不跳号；t1 只交文档，051 由 t2 创建/注册并在克隆库演练。**未创建/未注册 051 前不得写「视图已删除」**。 | `P3_2_SPEC.md` §2；`IMPLEMENTATION_PLAN` P3-2 |
+| P32-2 | **先切读、后删视图**：t2 必须先让全部运行时读改用 `stock_aggregate`/解析表名并跑通定向与受影响 E2E，再创建/应用 051；051 up 用不带 `IF EXISTS` 的 `DROP VIEW stock`，视图缺失/被改写/结构不完整一律 fail closed。051 后运行时、测试、验收 SQL 不得再依赖 `stock` 视图。 | `P3_2_SPEC.md` §2.2/§2.3；P31-6 |
+| P32-3 | **表名解析 helper**：`db/schema-support.ts` 新增 `stockAggregateReady`/`stockReadTable`，按 `information_schema.TABLES` 返回 `stock_aggregate`（新库）或 `stock`（未应用 050 的旧库）；只返回白名单字面量、正结果按 `readCacheClock` 缓存、负结果复查。运行时读一律使用；`FROM stock` 只允许留在迁移历史 SQL、050/049/032 迁移守卫、`through<050` 测试分支与 `stock_legacy` 自身。 | `P3_2_SPEC.md` §3.2；`db/schema-support.ts` |
+| P32-4 | **完整只读 StockBalance**：补齐 `getAggregate`/`aggregateRows`/`getBuckets`/`bucketBalances`/`cellBalances(db,filter,at)`/`totalPackages`/`totalTonnes`/`available(db,key,layer,bucketKey?)`；`pendingByLayer` 键改为仓库+货主+商品并补 `o.owner_code`；`layerDelta` 补 alias 列变体供看板复用。**本批只交付读侧**；`applyInbound/applyOutbound/applyAdjust/applyStocktake/reverse` 仍留各写入模块，不搬事务/错误码；不建 reservation、`available` 只读提示。 | `P3_2_SPEC.md` §3；`features/stock/balance.ts`；P3B2B2-17 F5 |
+| P32-5 | **消费方接入**：库存页/导出、报表锚点与看板 CTE、截止库存/040 快照、盘点快照/差异/守卫、循环盘点、旧 `/stock` 出库可用量、出库选桶候选、主数据停用/货主候选、单据证据、负库存告警、粗位置、备份基线全部改走解析表名/`StockBalance`；写入事务内的锁定读/校验 SQL 可留在写入模块但只换表名。响应字段/排序/单位/错误码不变；不新增公开路由。 | `P3_2_SPEC.md` §4；`P3_3B_SPEC` §4.4 |
+| P32-6 | **051 down 与回退**：down 守卫要求 `stock` 名称不存在、aggregate/legacy 结构完整、legacy 仍全部软删 0/0，然后精确重建 050 视图（显式列清单、`SQL SECURITY INVOKER`、`ALGORITHM=UNDEFINED`）；down 顺序必须是 051（重建视图）→ 050（`guardAggregateKeyDown` 校验后 DROP VIEW 并还原）。全量 down 链各加 051 一步；050 专属测试隔离到 through 050。 | `P3_2_SPEC.md` §2.4/§2.5 |
+| P32-7 | **`stock_legacy` 只读归档**：051 后不进入任何日常读/合计/可用量/报表/盘点/导出；不并入 aggregate、不删除、不建触发器；备份/恢复仍包含该物理表，库存 inventory 指纹只来自 `stock_aggregate`（预览 126 行/4637 包/1393.1562 吨）。归档/冷存另行立项并按会计留存与用户确认。 | `P3_2_SPEC.md` §5；P31-15/§4.2 |
+| P32-8 | **测试/夹具/验收 SQL**：新增 `stock-view-drop-migration.test.ts` 与 `stock-balance.test.ts`；最新 schema 的 API 测试/脚本/E2E 读 SQL 改 `stock_aggregate`，`through<050` 保留 `stock`；`scripts/stock-fixture.ts` 与 `scripts/e2e-source-fixtures.ts` 先解析表名再探测列；13 个 `verify-*.sql` 改 aggregate 且语句数/列断言不变；读 SQL 条数断言只随有意统一更新并说明；不得删断言或放宽阈值。 | `P3_2_SPEC.md` §6 |
+| P32-9 | **不变量与证据边界**：051 前后 `stock_aggregate`/`stock_legacy`/`stock_journal`/`stock_buckets` 行数与逐行指纹不变；对 `source_del_flag=0` 的聚合和实桶，库存页/报表/盘点/可用量结果逐字段不回归；一层只算一次、影子不计、桶行聚合 delta=0；旧库不 500。代码完成/单测/构建/克隆演练/预览应用/生产验收分别报告，不得互相替代。 | `P3_2_SPEC.md` §1/§7 |
+| P32-10 | **t1 交付边界**：本笔只交付 `P3_2_SPEC.md` + 本台账 + `IMPLEMENTATION_PLAN` + `docs/README`；**不创建 051、不注册迁移、不改产品代码/测试/夹具/Web、不应用预览/样本库、不写 `.dsh`、不合并 master**。t2 实现、t3 独立验证、t4 评审、t5 收口 L3/验收。 | `docs/P3_2_SPEC.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/README.md` |
+| P32-11 | **明确不做**：不搬写服务、不做预占/锁定、不做分层周转/分层列与报表按货主/层完整重构（P5-1）、不做库存页新增路由/新列/分层筛选（P5-1）、不改契约字段/Web/端侧、不迁历史单据/期初、不做 P2-6/P5-1、不应用 `maozhi_dev_sample`/生产。发现必须扩大时停下报告。 | `P3_2_SPEC.md` §1/§4 |
+| P32-12 | **开工基线**：`master@037a3ddd`；050 applied（preview `maozhi_preview_ee33f6c8441a55c0`：`stock`=VIEW 127 = aggregate 126 + legacy 1/P001，4637 包/1393.1562 吨、journal 846、bucket 0）；`stock_journal`/桶层 044–049 不回改；P3-2 不改 P3-1 的 `product_code`/`product_id` 双身份与等价唯一键。合并/推送需用户明确批准。 | `P3_2_SPEC.md` §1；P31-17 |
+
+规则：①本条只登记 P3-2 规格与 051 设计，业务口径以 `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8 与 `P3_3B_SPEC` §4 为准，本文件不重复定义；②D2「聚合层不区分批次/等级」继续生效；③视图是过渡读兼容层，P3-2 必须删除并登记；④写服务仍留各写入模块，不得把「只读 StockBalance」写成「写服务已统一」；⑤不改 044–049/`stock_journal`/桶层语义，扩范围先停下报告；⑥不写样本库/预览库/生产，应用另立批准；⑦t2/t5 只增不删地补验证数字与合并信息。
