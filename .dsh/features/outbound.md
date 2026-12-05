@@ -7,6 +7,14 @@
 
 Web 建出库计划 → 端侧作业（PDA 扫码/小程序只读查询为当前；目标为 PDA 与小程序都能扫码或选件重桶，见 `DEVICE_ENDPOINT_SPEC.md`）→ Web 按**人工填写的本次实发**确认发货 → 同一事务扣库存、写流水与审计。支持分批、短关、完成、重新扫码；端侧扫码/选桶永不参与库存计算。P3-3a 起计划行可带可选批次、等级（依附批次：无批号=无等级）与计量模式（按包/吨或按件重）。**P3-3b2a 起**：按包/吨行只扣聚合层；按件重行由 Web 按具体桶选件数，服务端按桶扣减 `stock_buckets` 并写桶层流水（聚合 delta=0），发货明细带桶明细；撤销/更正只回原桶键。
 
+### 1.1 P5-0 实发四态与归行（2026-12-05）
+
+- 确认请求每行可带 `lineDisposition`（`shipped/not_shipped/weight_pending/unrecorded`）；省略时两个显式数字=shipped、任一空白/缺行=unrecorded；服务端绝不补 0。
+- `shipped` 两值必填；`not_shipped` 只写 0/0 + `not_shipped_reason`，保留本趟发货行但不扣库存；`weight_pending`/`unrecorded` 整车确认 422 `TRIP_NOT_READY`/`ACTUAL_QUANTITY_INCOMPLETE`，零写入。`POST /outbound/:id/confirm` 与 `/shipments` 同处理器。
+- 单边空白 422 `ACTUAL_QUANTITY_INCOMPLETE`；未进计划行 422 `LINE_NOT_IN_PLAN`；0 变化不写 `stock_journal`/零库存行；确认审计 `after.lineDispositions`。
+- `scan-records`/`batch` 可带 `lineId`；错商品/错行 `LINE_PRODUCT_MISMATCH`、未进计划 `LINE_NOT_IN_PLAN`、跨货主 `OWNER_MISMATCH`、同包跨行/跨作业次 `PACKAGE_ALREADY_COUNTED`；同 `clientKey`/`scanFactId` 重放幂等。
+- 发货读模型每行带 `lineDisposition/notShippedReason`；`not_shipped` 不可作更正目标。A5.5/A5.7（006 待归行/计划加行/归行后确认）归 P5-1。
+
 ## 2. 入口
 
 | 类型 | 位置 | 说明 |
