@@ -84,7 +84,7 @@ P1-3 起同仓同商品可有多个货主（G1 守卫只拦盘点歧义，不拦
 
 不在 `product_code` 上重建 FK：003 已删除该 FK，别名一致性由「`code` 全局唯一 + 双唯一键 + 应用层映射」保证；重建 FK 只会增加删/改商品编码时的误拒面，且新复合 FK 已覆盖货主-商品归属。
 
-**历史例外 `stock_legacy`（t4 F1 / 2026-12-05）**：只收「`source_del_flag=1` 且 `packages=0` 且 `weight_tonnes=0` 且商品无法解析」的存量行；列 = 050 前 `stock` 的 12 个原列（原值）+ `product_id CHAR(36) NULL`（恒 NULL，仅用于 UNION 视图类型对齐）+ `legacy_reason`/`migrated_at`；主键沿用旧库存键，`source_id` 唯一。**不建占位商品、不猜商品**。活行或非零无法解析仍 fail closed。
+**历史例外 `stock_legacy`（t4 F1 / 2026-12-05）**：只收「`source_del_flag=1` 且 `packages=0` 且 `weight_tonnes=0` 且商品无法解析」的存量行；列 = 050 前 `stock` 的 **11 个原列**（原值）+ `product_id CHAR(36) NULL`（恒 NULL，仅用于 UNION 视图类型对齐）+ `legacy_reason`/`migrated_at`；主键沿用旧库存键，`source_id` 唯一。**不建占位商品、不猜商品**。活行或非零无法解析仍 fail closed。
 
 ### 3.3 up 步骤（DDL 草图）
 
@@ -92,7 +92,7 @@ P1-3 起同仓同商品可有多个货主（G1 守卫只拦盘点歧义，不拦
 SET SESSION lock_wait_timeout=5;
 
 -- 0) 历史例外：只把「软删且 0/0 且商品无法解析」的行复制到 stock_legacy 后从 stock 删除
-CREATE TABLE stock_legacy (... 12 个原列 + product_id NULL + legacy_reason + migrated_at ...);
+CREATE TABLE stock_legacy (... 11 个原列 + product_id NULL + legacy_reason + migrated_at ...);
 INSERT INTO stock_legacy(...)
 SELECT ..., '050:soft-deleted zero unresolved product', UTC_TIMESTAMP(3)
 FROM stock s LEFT JOIN master_products p ON p.code=s.product_code
@@ -212,7 +212,7 @@ DROP TABLE stock_legacy;
 | 写 | **视图不可写**（TEMPTABLE）：产品代码与测试夹具一律 `INSERT/UPDATE/DELETE stock_aggregate`；写入同时写 `product_code`/`product_id`。`product_id NOT NULL` 使漏改写入显式报错，不会静默写入半套身份 |
 | 锁 | 写路径的 `SELECT … FOR UPDATE` 一律指向 `stock_aggregate`，不依赖视图的加锁行为；迁移演练仍要验证一次视图 `FOR UPDATE` 的基表加锁可复现（仅作记录，不作为写路径依赖） |
 | 语义 | 视图不是第二事实来源：不建触发器、不复制数据、不做层/货主推断；`stock` 与 `stock_aggregate` 永远同源 |
-| 生命周期 | P3-1 保留；**P3-2 由 `StockBalance` 接管读后删除视图**（届时取当时下一个迁移号，或并入 P3-2 迁移），删除前不得新增 `FROM stock` 读引用；P5 前必须移除 |
+| 生命周期 | P3-1 保留；**P3-2 由 `StockBalance` 接管读后删除视图**（届时取当时下一个迁移号，或并入 P3-2 迁移），删除前不得新增 `FROM stock` 读引用；P5 前必须移除。删除视图时 `stock_legacy` **保留为只读历史表**（不并入 `stock_aggregate`、不删除、不参与日常可用量），其归档/删除须另行立项并按会计留存与用户确认执行 |
 
 ### 4.3 谁必须改（写路径，t2）
 
