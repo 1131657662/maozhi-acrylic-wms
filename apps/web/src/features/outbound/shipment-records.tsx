@@ -1,4 +1,4 @@
-import { Button, Descriptions, Table, Tooltip, Typography } from 'antd';
+import { Button, Descriptions, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ShipmentList } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { gramsToKilograms } from '../document-lines/measure-format';
@@ -87,7 +87,12 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
                     title: text.product,
                     render: (_, line) => (
                       <div>
-                        <div>{line.productName}</div>
+                        <div>
+                          {line.productName}{' '}
+                          {line.lineDisposition === 'not_shipped' && (
+                            <Tag data-testid="shipment-not-shipped">{text.notShipped}</Tag>
+                          )}
+                        </div>
                         {line.buckets.length > 0 && (
                           <Typography.Text type="secondary">
                             {text.bucketBreakdown(
@@ -106,14 +111,26 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
                   {
                     title: text.original,
                     align: 'right',
-                    render: (_, line) => text.quantity(line.packages, line.weightGrams),
+                    render: (_, line) =>
+                      line.lineDisposition === 'not_shipped'
+                        ? text.blank
+                        : text.quantity(line.packages, line.weightGrams),
                   },
                   {
                     title: text.effective,
                     align: 'right',
-                    render: (_, line) => text.quantity(line.effectivePackages, line.effectiveWeightGrams),
+                    render: (_, line) =>
+                      line.lineDisposition === 'not_shipped'
+                        ? text.blank
+                        : text.quantity(line.effectivePackages, line.effectiveWeightGrams),
                   },
-                  { title: text.reason, render: (_, line) => line.overageReason || text.empty },
+                  {
+                    title: text.reason,
+                    render: (_, line) =>
+                      line.lineDisposition === 'not_shipped'
+                        ? line.notShippedReason || text.notShippedNoReason
+                        : line.overageReason || text.empty,
+                  },
                 ]}
               />
             </div>

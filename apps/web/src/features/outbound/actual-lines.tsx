@@ -1,12 +1,24 @@
 import { DocumentSummaryRow } from '../../components/DocumentSummaryRow';
 import { OverflowText } from '../../components/OverflowText';
 import { objectCopy as copy } from './object-copy';
-import { ConfigProvider, Form, InputNumber, Table, Typography, Flex, theme, type FormInstance } from 'antd';
+import {
+  ConfigProvider,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Table,
+  Typography,
+  Flex,
+  theme,
+  type FormInstance,
+} from 'antd';
 import {
   OUTBOUND_ACTUAL_MAX_GRAMS,
   OUTBOUND_ACTUAL_MAX_PACKAGES,
   documentExtraCopy,
   tonnes,
+  type LineDisposition,
   type OutboundBucketOptionsLine,
   type ShipmentQuantity,
 } from '@wms/contracts';
@@ -79,6 +91,7 @@ export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions
                 null,
                 null,
                 null,
+                null,
               ]}
             />
           )
@@ -132,6 +145,17 @@ export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions
               ),
           },
           {
+            title: text.disposition,
+            width: ui.stateWidth,
+            onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+            render: (_, line, index) =>
+              form ? (
+                <ActualStateCell index={index} piece={pieceMode(line)} />
+              ) : (
+                <Typography.Text type="secondary">{text.dispositionUnrecorded}</Typography.Text>
+              ),
+          },
+          {
             title: text.actual,
             width: ui.inputWidth,
             render: (_, line, index) =>
@@ -166,6 +190,42 @@ export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions
         ]}
       />
     </ConfigProvider>
+  );
+}
+
+function useDisposition(index: number): LineDisposition {
+  const form = Form.useFormInstance<ActualForm>();
+  return (Form.useWatch(['lines', index, 'lineDisposition'], form) as LineDisposition | undefined) ?? 'unrecorded';
+}
+
+function ActualStateCell({ index, piece }: { index: number; piece: boolean }) {
+  const { token } = theme.useToken();
+  const disposition = useDisposition(index);
+  return (
+    <Flex vertical gap={token.marginXXS}>
+      <Form.Item name={['lines', index, 'lineDisposition']} noStyle>
+        <Select<LineDisposition>
+          aria-label={`${text.disposition} ${index + 1}`}
+          allowClear
+          placeholder={text.dispositionPlaceholder}
+          options={[...text.dispositionChoices]}
+        />
+      </Form.Item>
+      {disposition === 'not_shipped' && (
+        <Form.Item name={['lines', index, 'notShippedReason']} noStyle>
+          <Input
+            aria-label={`${text.notShippedReason} ${index + 1}`}
+            placeholder={text.notShippedReasonPlaceholder}
+            maxLength={ui.reasonMax}
+          />
+        </Form.Item>
+      )}
+      {disposition === 'not_shipped' && <Typography.Text type="secondary">{text.notShippedHint}</Typography.Text>}
+      {disposition === 'weight_pending' && <Typography.Text type="secondary">{text.weightPendingHint}</Typography.Text>}
+      {disposition === 'unrecorded' && piece && (
+        <Typography.Text type="secondary">{text.unrecordedHint}</Typography.Text>
+      )}
+    </Flex>
   );
 }
 
@@ -207,27 +267,31 @@ function QuantityCell({ packages, grams }: { packages: number; grams: number }) 
 }
 
 function ActualInputs({ index }: { index: number }) {
+  const disposition = useDisposition(index);
+  const disabled = disposition === 'not_shipped';
   return (
     <Flex vertical gap="small">
       <Form.Item name={['lines', index, 'actualPackages']} noStyle>
         <InputNumber
           aria-label={`${text.packages} ${index + 1}`}
-          placeholder={text.zero}
+          placeholder={text.blank}
           min={0}
           max={OUTBOUND_ACTUAL_MAX_PACKAGES}
           precision={0}
           suffix={text.packageUnit}
+          disabled={disabled}
         />
       </Form.Item>
       <Form.Item name={['lines', index, 'actualWeightTonnes']} noStyle>
         <InputNumber
           aria-label={`${text.tonnes} ${index + 1}`}
-          placeholder={text.zero}
+          placeholder={text.blank}
           min={0}
           max={OUTBOUND_ACTUAL_MAX_GRAMS / ui.gramsPerTonne}
           precision={ui.tonnePrecision}
           step={ui.tonneStep}
           suffix={text.tonneUnit}
+          disabled={disabled}
         />
       </Form.Item>
     </Flex>

@@ -6,9 +6,9 @@ import { Section } from './section';
 import { paths, text, viewLimits } from './display';
 
 const groups = [
-  { key: 'stale', label: text.stale, href: '/outbound' },
+  { key: 'stale', label: text.stale, href: paths.stale },
   { key: 'inbound', label: text.inboundPending, href: paths.pending },
-  { key: 'outbound', label: text.outboundPending, href: '/outbound' },
+  { key: 'outbound', label: text.outboundPending, href: paths.pendingOutbound },
   { key: 'stocktake', label: text.stocktake, href: paths.counting },
 ] as const;
 type Group = (typeof groups)[number];
@@ -64,7 +64,7 @@ function TodoGroup({ group, data }: { group: Group; data: NonNullable<Workbench[
 export function Todos({ block }: { block: Workbench['pending'] }) {
   return (
     <div id="workbench-todos" data-testid="workbench-todos">
-      <Section title={text.todos} block={block} href="/outbound" action={text.viewOutbound}>
+      <Section title={text.todos} block={block} href={paths.pendingOutbound} action={text.viewOutbound}>
         {(data) => (
           <div className="wb-todos">
             {groups.map((group) => (

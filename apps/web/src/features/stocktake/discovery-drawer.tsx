@@ -18,6 +18,8 @@ import { tonnesDeltaToGrams } from '../../lib/weight-input';
 import { productLabel } from '../../lib/product-label';
 import { request } from '../../api/client';
 import { useDiscovery } from './use-discovery';
+import { useMasterItem } from '../master-data/use-master-item';
+import { discoveryOwnerCopy } from './owner-copy';
 
 interface Values {
   productCode: string;
@@ -28,10 +30,13 @@ interface Values {
 export function DiscoveryDrawer({
   id,
   line,
+  ownerName,
   onClose,
 }: {
   id: string;
   line?: PublicStocktakeLine;
+  /** 已保存盘盈行的实际货主（来自 discoveries 读模型）。 */
+  ownerName?: string | null;
   onClose: () => void;
 }) {
   const [current, setCurrent] = useState(line),
@@ -39,6 +44,11 @@ export function DiscoveryDrawer({
   const mutation = useDiscovery(id),
     lock = useSubmitLock();
   const [form] = Form.useForm<Values>();
+  const selectedProduct = Form.useWatch('productCode', form);
+  const product = useMasterItem('products', line ? undefined : selectedProduct);
+  const shownOwner = line
+    ? (ownerName ?? discoveryOwnerCopy.unknown)
+    : (product.data?.ownerName ?? discoveryOwnerCopy.chooseProduct);
   const draft = useFormDraft(form, 'stocktake-discovery', `${id}:${line?.discovery?.id ?? 'new'}`);
   useFormErrors(mutation.error, form);
   async function refresh() {
@@ -90,6 +100,13 @@ export function DiscoveryDrawer({
           {t.packages} / {t.tonnes}：{current.actual?.packages} / {tonnes(current.actual?.weightGrams ?? 0)}
           <br />
           {t.reason}：{current.discovery?.reason}
+          <br />
+          {discoveryOwnerCopy.owner}：{shownOwner}
+        </p>
+      )}
+      {!line && (
+        <p>
+          {discoveryOwnerCopy.owner}：{shownOwner}
         </p>
       )}
       {(mutation.error || reloadError) && (

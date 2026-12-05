@@ -1,6 +1,6 @@
 import { Form, Input, Typography, type FormInstance } from 'antd';
 import type { ReactNode } from 'react';
-import { tonnes, type OutboundBucketOptionsLine, type ShipmentQuantity } from '@wms/contracts';
+import { tonnes, type LineDisposition, type OutboundBucketOptionsLine, type ShipmentQuantity } from '@wms/contracts';
 import type { ActualForm } from './actual-form';
 import { selectedBucketTotals } from './bucket-picker';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
@@ -18,6 +18,13 @@ export function ShipmentDifference({
   bucket?: OutboundBucketOptionsLine;
 }) {
   const value = Form.useWatch(['lines', index], form) as ActualForm['lines'][number] | undefined;
+  const disposition = (value?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
+  if (disposition !== 'shipped')
+    return (
+      <div style={{ textAlign: 'left' }}>
+        <Typography.Text type="secondary">{text.blank}</Typography.Text>
+      </div>
+    );
   const totals = bucket ? selectedBucketTotals(bucket, value?.bucketPieces) : null;
   const packages = totals
     ? totals.pieces - line.remainingPackages

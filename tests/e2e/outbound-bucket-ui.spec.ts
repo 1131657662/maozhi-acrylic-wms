@@ -141,7 +141,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
     await screenshotWidths(page, 'p3-3b2a-bucket-entry');
     await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('本次：1 行，共 2 包 / 0.6115 吨');
+    await expect(dialog).toContainText('本次：1 行实发，共 2 包 / 0.6115 吨');
     await expect(dialog.getByTestId('confirm-bucket-lines')).toContainText('305.5 kg × 1 件');
     await expect(dialog.getByTestId('confirm-bucket-lines')).toContainText('306 kg × 1 件');
     for (const width of [1440, 1280]) {
@@ -264,7 +264,7 @@ test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层',
     await fillBucket(page, 1, '305.5', 1);
     await page.getByRole('spinbutton', { name: '本次实发包数 2', exact: true }).fill('2');
     await page.getByRole('spinbutton', { name: '本次实发吨数 2', exact: true }).fill('0.6');
-    await expect(page.getByTestId('shipment-review-bar')).toContainText('本次：2 行，共 3 包 / 0.9055 吨');
+    await expect(page.getByTestId('shipment-review-bar')).toContainText('本次：2 行实发，共 3 包 / 0.9055 吨');
     await screenshotWidths(page, 'p3-3b2a-bucket-mixed');
     await confirmShipment(page);
 

@@ -32,6 +32,15 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
   const staging = useWorkListStaging();
   const [entry, setEntry] = useState<EntryState | null>(null);
   const list = query.data;
+  const remaining = new Map(
+    order.lines.map((line) => [
+      line.id,
+      {
+        packages: Math.max(0, line.plannedPackages - line.actualPackages),
+        weightGrams: Math.max(0, line.plannedWeightGrams - line.actualWeightGrams),
+      },
+    ]),
+  );
   const writable = !readOnly && order.status === 'open';
   const conflict = conflictVersion(save.error) != null;
   async function reload() {
@@ -89,9 +98,7 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
         <Alert type="warning" showIcon title={copy.readOnly} className="work-list-hint" />
       )}
       {query.isLoading && <Skeleton active />}
-      {query.error && (
-        <RequestError error={query.error} retry={() => void query.refetch()} title={copy.loadError} />
-      )}
+      {query.error && <RequestError error={query.error} retry={() => void query.refetch()} title={copy.loadError} />}
       {list && (
         <Flex vertical gap="middle">
           {writable && (
@@ -99,7 +106,11 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
               <Typography.Paragraph type="secondary" className="work-list-hint">
                 {copy.linesHint}
               </Typography.Paragraph>
-              <WorkListLines lines={list.lines} add={(line) => setEntry({ line, replaceOf: null })} />
+              <WorkListLines
+                lines={list.lines}
+                remaining={remaining}
+                add={(line) => setEntry({ line, replaceOf: null })}
+              />
             </div>
           )}
           <div>
@@ -162,9 +173,7 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
               }
             />
           )}
-          {save.error && !conflict && (
-            <RequestError error={save.error} retry={() => void persist()} />
-          )}
+          {save.error && !conflict && <RequestError error={save.error} retry={() => void persist()} />}
           <WorkListHistory items={list.items} />
         </Flex>
       )}

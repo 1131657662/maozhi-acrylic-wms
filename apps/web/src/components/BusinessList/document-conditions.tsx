@@ -49,6 +49,7 @@ export function conditions(
         'billType',
         'status',
         'statusMissing',
+        'stale',
         'warehouse',
         'productCodes',
         'createdBy',
@@ -66,7 +67,7 @@ export function conditions(
       keys: product ? [key, 'productMode'] : [key],
       value: product
         ? value + '（' + filterValue('productMode', params.productMode || 'any', kind) + '）'
-        : filterValue(key === 'quickStatus' ? 'status' : key, value, kind),
+        : filterValue(key, value, kind),
     });
   }
   // P2-5：已应用的自定义字段筛选同样出现在条件标签里，用中文标签而不是内部字段键。

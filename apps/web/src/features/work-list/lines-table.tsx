@@ -4,7 +4,15 @@ import { batchGradeText, modelText, productLine } from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 
 /** 按商品行加入：每条单据行一个入口，行上的型号、批次与等级随作业项一并登记。 */
-export function WorkListLines({ lines, add }: { lines: WorkListLine[]; add: (line: WorkListLine) => void }) {
+export function WorkListLines({
+  lines,
+  remaining,
+  add,
+}: {
+  lines: WorkListLine[];
+  remaining?: ReadonlyMap<string, { packages: number; weightGrams: number }>;
+  add: (line: WorkListLine) => void;
+}) {
   return (
     <Table<WorkListLine>
       rowKey="id"
@@ -23,6 +31,21 @@ export function WorkListLines({ lines, add }: { lines: WorkListLine[]; add: (lin
             <Flex vertical>
               <span>{productLine(line)}</span>
               <Typography.Text type="secondary">{modelText(line.productModel)}</Typography.Text>
+              {(line.contractNo?.trim() || line.memo?.trim()) && (
+                <Typography.Text type="secondary">
+                  {[
+                    line.contractNo?.trim() ? copy.contractNo(line.contractNo.trim()) : '',
+                    line.memo?.trim() ? copy.memo(line.memo.trim()) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Typography.Text>
+              )}
+              {remaining?.get(line.id) && (
+                <Typography.Text type="secondary">
+                  {copy.remaining(remaining.get(line.id)!.packages, tonnes(remaining.get(line.id)!.weightGrams))}
+                </Typography.Text>
+              )}
             </Flex>
           ),
         },

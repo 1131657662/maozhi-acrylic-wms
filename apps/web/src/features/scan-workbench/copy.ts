@@ -4,7 +4,13 @@ export const COUNTING_DRAWER_WIDTH = 720;
 export const COUNTING_TABLE_WIDTH = 660;
 export const text = {
   title: '清点工作台',
-  current: '当前商品',
+  targetLine: '目标行',
+  targetLinePlaceholder: '选择本趟扫码归属的计划行',
+  targetLineRequired: '同品多行不会自动按首行归行；请先选择目标行再扫码或粘贴。',
+  lineOption: (lineNo: number, productName: string) => `第 ${lineNo} 行 · ${productName}`,
+  lineExtras: (contractNo: string, memo: string) =>
+    [contractNo ? `合同号 ${contractNo}` : '', memo ? `备注 ${memo}` : ''].filter(Boolean).join(' · '),
+  lineRemaining: (packages: number, weightTonnes: string) => `待发 ${packages} 包 / ${weightTonnes} 吨`,
   source: '录入方式',
   barcode: '条码',
   spec: '规格',
@@ -59,3 +65,12 @@ export const text = {
 };
 export { scanSourceLabels as sourceText, scanAttributionLabels as attributionText } from '@wms/contracts';
 export const candidateStatusText = { available: '可计入', recorded: '已录入', revoked: '已录入（已撤销）' };
+/** 服务端稳定错误码 → 网页中文提示（003/006 错规格、未进计划、跨货主、重复包）。 */
+export const scanErrorText: Record<string, string> = {
+  LINE_PRODUCT_MISMATCH: '条码商品与目标行商品不一致，请核对行号或先改计划',
+  LINE_NOT_IN_PLAN: '该商品尚未进入本单计划，请先改计划或归行',
+  OWNER_MISMATCH: '条码商品不属于本单货主，不能跨货主登记',
+  PACKAGE_ALREADY_COUNTED: '该包装已在其他行或其他作业次计入，原记录保留',
+  PRODUCT_MISMATCH: '商品与条码目录不一致，请核对商品',
+  DUPLICATE_BARCODE: '该条码已录入',
+};

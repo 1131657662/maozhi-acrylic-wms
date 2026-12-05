@@ -32,7 +32,7 @@ const maxTonnes = 99999999.9999;
 function rejectSignedOrExponentialPaste(event: ClipboardEvent<HTMLInputElement>) {
   if (/[eE+-]/.test(event.clipboardData.getData('text/plain'))) event.preventDefault();
 }
-function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
+function LineFields({ index, ownerCode, onAdd }: { index: number; ownerCode?: string; onAdd: () => void }) {
   const form = Form.useFormInstance();
   const code = Form.useWatch(['lines', index, 'productCode'], form);
   const mode = Form.useWatch<LineMeasureMode | undefined>(['lines', index, 'measureMode'], form) ?? 'package_tonne';
@@ -41,29 +41,46 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
   const client = useQueryClient();
   return (
     <>
-      <div role="cell" onKeyDownCapture={(event) => {
-        if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLInputElement)) return;
-        if (event.target.getAttribute('aria-expanded') === 'true') return;
-        event.preventDefault();
-        form.scrollToField(['lines', index, 'packages'], { focus: true, block: 'nearest' });
-      }}>
+      <div
+        role="cell"
+        onKeyDownCapture={(event) => {
+          if (event.key !== 'Tab' || event.shiftKey || !(event.target instanceof HTMLInputElement)) return;
+          if (event.target.getAttribute('aria-expanded') === 'true') return;
+          event.preventDefault();
+          form.scrollToField(['lines', index, 'packages'], { focus: true, block: 'nearest' });
+        }}
+      >
         <ProForm.Item
           name="productCode"
           label={text.product}
-          extra={product.data && !product.data.active ? <strong className="receipt-inactive">{text.inactiveProduct}</strong> : undefined}
+          extra={
+            product.data && !product.data.active ? (
+              <strong className="receipt-inactive">{text.inactiveProduct}</strong>
+            ) : undefined
+          }
           rules={[
             { required: true, message: text.choose },
             {
               validator: async (_, code) => {
                 if (!code) return;
-                const query = { ...masterDataKeys.detail('products', code), networkMode: 'always' as const, retry: false };
+                const query = {
+                  ...masterDataKeys.detail('products', code),
+                  networkMode: 'always' as const,
+                  retry: false,
+                };
                 const item = navigator.onLine ? await client.fetchQuery(query) : await client.ensureQueryData(query);
                 if (!item.active) throw new Error(text.inactiveProduct);
               },
             },
           ]}
         >
-          <MasterSelect catalog="products" placeholder={text.searchProduct} dropdownCreateLabel={text.createProduct} />
+          <MasterSelect
+            catalog="products"
+            owner={ownerCode ? [ownerCode] : undefined}
+            disabled={!ownerCode}
+            placeholder={ownerCode ? text.searchProduct : text.chooseOwnerFirst}
+            dropdownCreateLabel={text.createProduct}
+          />
         </ProForm.Item>
       </div>
       <div role="cell">
@@ -101,13 +118,23 @@ function LineFields({ index, onAdd }: { index: number; onAdd: () => void }) {
                   { required: true, message: text.enterTonnes },
                   {
                     validator: async (_, value) => {
-                      if (value != null && !inboundLineInputSchema.shape.weightGrams.safeParse(tonnesToGrams(value)).success)
+                      if (
+                        value != null &&
+                        !inboundLineInputSchema.shape.weightGrams.safeParse(tonnesToGrams(value)).success
+                      )
                         throw new Error(text.tonneRange);
                     },
                   },
                 ]
           }
-          fieldProps={{ controls: false, onPaste: rejectSignedOrExponentialPaste, min: tonneStep, max: maxTonnes, precision: 4, step: tonneStep }}
+          fieldProps={{
+            controls: false,
+            onPaste: rejectSignedOrExponentialPaste,
+            min: tonneStep,
+            max: maxTonnes,
+            precision: 4,
+            step: tonneStep,
+          }}
         />
       </div>
       <div role="cell">
@@ -171,12 +198,24 @@ function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabl
   const [confirming, setConfirming] = useState(false);
   return (
     <Popconfirm
-      title={text.confirmRemoval(index)} okText={text.confirmDelete} cancelText={text.cancel}
-      disabled={disabled} onOpenChange={setConfirming} onConfirm={() => { if (!disabled) onRemove(); }}
+      title={text.confirmRemoval(index)}
+      okText={text.confirmDelete}
+      cancelText={text.cancel}
+      disabled={disabled}
+      onOpenChange={setConfirming}
+      onConfirm={() => {
+        if (!disabled) onRemove();
+      }}
     >
       <span>
-        <HintIconButton type="text" className="receipt-delete" icon={<DeleteOutlined />}
-          disabled={disabled} aria-label={text.remove(index)} hideHint={confirming} />
+        <HintIconButton
+          type="text"
+          className="receipt-delete"
+          icon={<DeleteOutlined />}
+          disabled={disabled}
+          aria-label={text.remove(index)}
+          hideHint={confirming}
+        />
       </span>
     </Popconfirm>
   );
@@ -185,6 +224,24 @@ function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabl
 export function ReceiptLines({ busy }: { busy: boolean }) {
   const form = Form.useFormInstance();
   const ownerCode = Form.useWatch<string | undefined>('ownerCode', form);
+  const previousOwner = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const previous = previousOwner.current;
+    previousOwner.current = ownerCode;
+    // 新单切换货主：已选商品/批次/等级不再属于新货主，清空后让用户重选。
+    if (!previous || previous === ownerCode) return;
+    const rows = (form.getFieldValue('lines') as ReceiptLine[] | undefined) ?? [];
+    form.setFieldsValue({
+      lines: rows.map((row) => ({
+        ...row,
+        productCode: undefined,
+        batchId: null,
+        grade: null,
+        measureMode: 'package_tonne',
+        pieceWeightsGrams: undefined,
+      })),
+    });
+  }, [form, ownerCode]);
   const headings = [text.sequence, text.product, text.packages, text.tonnes, documentExtraCopy.lineMemo, text.action];
   return (
     <section className="receipt-section">
@@ -214,6 +271,7 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                   <span role="rowheader">{index + 1}</span>
                   <LineFields
                     index={index}
+                    ownerCode={ownerCode}
                     onAdd={() => {
                       if (busy || count >= maxLines) return;
                       actions.add({}, index + 1);
@@ -224,16 +282,24 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                   />
                   <CustomFieldLineFields objectType="inbound_line" namePrefix={['customFields']} />
                   <div role="cell" className="receipt-actions">
-                    <HintIconButton type="text" icon={<CopyOutlined />} disabled={busy || count >= maxLines}
-                      aria-label={text.copyRow(index)} onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)} />
-                    <LineDeleteButton index={index} disabled={busy || count <= 1} onRemove={() => actions.remove(index)} />
+                    <HintIconButton
+                      type="text"
+                      icon={<CopyOutlined />}
+                      disabled={busy || count >= maxLines}
+                      aria-label={text.copyRow(index)}
+                      onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)}
+                    />
+                    <LineDeleteButton
+                      index={index}
+                      disabled={busy || count <= 1}
+                      onRemove={() => actions.remove(index)}
+                    />
                   </div>
                 </div>
                 <LineMeasureRow index={index} ownerCode={ownerCode} />
               </div>
             )}
           </ProFormList>
-
         </div>
       </div>
     </section>

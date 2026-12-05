@@ -1,11 +1,19 @@
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
-import { searchOptions, searchPopup, searchProduct, mockProduct, masterPage } from './master-search-helpers';
+import {
+  searchOptions,
+  searchPopup,
+  searchProduct,
+  mockProduct,
+  masterPage,
+  selectDemoOwner,
+} from './master-search-helpers';
 
 test('B6g-2 商品全拼、首字母、编码片段、型号通过 q 匹配，20 条分页', async ({ page }) => {
   const product = await searchProduct(page);
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   const input = page.getByLabel('商品', { exact: true });
   for (const word of ['jl', 'jinglun', product.code.slice(5), product.model!]) {
     const response = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === word);
@@ -27,6 +35,7 @@ test('B6g-2 300ms 防抖合并快速输入，仅主动展开读取首页，60 �
     await masterPage(route, []);
   });
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   const input = page.getByLabel('商品', { exact: true });
   await input.focus();
   await page.clock.install();
@@ -68,6 +77,7 @@ test('B6g-2 加载显示小 Spin，零结果显示商品空态', async ({ page }
     await masterPage(route, []);
   });
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   await page.getByLabel('商品', { exact: true }).fill('查不到');
   await expect(searchPopup(page).getByRole('status', { name: '正在搜索' })).toBeVisible();
   await expect(searchPopup(page)).not.toContainText('暂无匹配商品');
@@ -93,6 +103,7 @@ test('B6g-2 旧搜索响应晚到不覆盖新词，防抖期间不展示旧候�
     await masterPage(route, [mockProduct(q === 'old' ? 'OLD' : 'NEW')]);
   });
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   const input = page.getByLabel('商品', { exact: true });
   await input.fill('old');
   await expect.poll(() => oldStarted).toBe(true);
@@ -114,6 +125,7 @@ test('B6g-2 停用和无库存资格商品不进入候选，旧 keyword 列表�
   });
   expect(response.ok()).toBe(true);
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   for (const word of [product.code, 'SRC-LOCAL']) {
     await page.getByLabel('商品', { exact: true }).fill(word);
     await expect(searchPopup(page)).toContainText('暂无匹配商品');
@@ -131,6 +143,7 @@ test('B6g-2 停用和无库存资格商品不进入候选，旧 keyword 列表�
 test('B6g-2 键盘上下选择回车确认，表单值保留，重开草稿回填且停用值不混入候选', async ({ page }) => {
   const product = await searchProduct(page);
   await page.goto('/inbound/new');
+  await selectDemoOwner(page);
   const input = page.getByLabel('商品', { exact: true });
   await input.fill(product.code);
   await expect(searchOptions(page).filter({ hasText: product.code })).toBeVisible();

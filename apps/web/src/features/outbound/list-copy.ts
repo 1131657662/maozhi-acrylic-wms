@@ -2,6 +2,7 @@ export const receiptAnchor = 'outbound-receipt';
 export const dispatchAnchor = 'shipment-entry';
 export const outboundStatusChoices = [
   { value: '', label: '全部' },
+  { value: 'pending', label: '待发货' },
   { value: 'open', label: '计划中' },
   { value: 'partially_shipped', label: '部分发货' },
   { value: 'confirmed', label: '已出库' },

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test } from './list-test';
-import { mockProduct, searchOptions, searchPopup } from './master-search-helpers';
+import { mockProduct, searchOptions, searchPopup, selectDemoOwner } from './master-search-helpers';
 
 async function samplePages(page: Page) {
   await page.route('**/api/v1/master/products?**', async route => {
@@ -27,6 +27,7 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 1280, height: 800
     await page.setViewportSize(viewport);
     await samplePages(page);
     await page.goto('/inbound/new');
+    await selectDemoOwner(page);
     const input = page.getByLabel('商品', { exact: true });
     const trigger = page.locator('.receipt-line .ant-select');
     const popup = searchPopup(page);

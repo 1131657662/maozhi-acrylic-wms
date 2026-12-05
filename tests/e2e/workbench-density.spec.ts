@@ -66,7 +66,7 @@ for (const [width, height] of [
     await expect(page.getByTestId('workbench-outbound')).toContainText('0.0085');
     await expect(page.getByTestId('workbench-pending').getByRole('link', { name: /出库/ })).toHaveAttribute(
       'href',
-      '/outbound?status=open',
+      '/outbound?quickStatus=pending',
     );
     await expect(page.getByRole('tab', { name: '作业' })).toHaveAttribute('aria-selected', 'true');
     await expect(content.locator('.wb-log:visible')).toHaveCount(5);
@@ -102,15 +102,15 @@ for (const [width, height] of [
     await expect(page.locator('.wb-log:visible')).toHaveCount(4);
   });
 }
-test('待确认副链接分别应用入库入账状态与出库计划中筛选', async ({ page }) => {
+test('待确认副链接分别应用入库入账状态与出库待发货筛选', async ({ page }) => {
   for (const [kind, label, key, value] of [
     ['inbound', '入库', 'postingState', 'pending'],
-    ['outbound', '出库', 'status', 'open'],
+    ['outbound', '出库', 'quickStatus', 'pending'],
   ] as const) {
     await page.goto('/');
     const pending = page.getByTestId('workbench-pending');
     await pending.getByRole('button', { name: /统计说明/ }).focus();
-    await expect(page.getByRole('tooltip')).toContainText('点击只打开计划中');
+    await expect(page.getByRole('tooltip')).toContainText('点击出库行只打开待发货');
     const result = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return url.pathname.endsWith('/web/lists/' + kind) && url.searchParams.get(key) === value && response.ok();

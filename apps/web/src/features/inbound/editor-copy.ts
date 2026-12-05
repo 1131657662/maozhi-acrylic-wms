@@ -40,6 +40,7 @@ export const receiptEditorCopy = {
   action: '操作',
   searchProduct: '搜索编码、名称或型号',
   createProduct: '新建商品档案',
+  chooseOwnerFirst: '请先选择货主，商品候选只显示当前货主的商品',
   createOwner: '新建货主档案',
   createWarehouse: '新建仓库档案',
   confirmRemoval: (index: number) => `确定删除第 ${index + 1} 行？`,
