@@ -93,9 +93,15 @@ export const shipmentCopy = {
   quantity: (packages: number, grams: number) => `${packages} 包 / ${tonnes(grams)} 吨`,
   total: (count: number, quantity: string, notShipped = 0) =>
     `本次：${count} 行实发${notShipped ? `，${notShipped} 行本趟未装` : ''}，共 ${quantity}`,
-  pendingRows: (count: number) => `还有 ${count} 行待补重量或尚无记录，整车确认会被拒绝`,
+  totalPending: (count: number, notShipped = 0) =>
+    `本次：${count} 行实发${notShipped ? `，${notShipped} 行本趟未装` : ''}，共 数量待补`,
+  quantityPartial: (packages: number | null, grams: number | null) =>
+    `${packages ?? '—'} 包 / ${grams == null ? '—' : tonnes(grams)} 吨`,
+  incompleteTag: '（数量待补）',
+  pendingRows: (count: number) => `还有 ${count} 行待补重量、尚无记录或数量未补齐，整车确认会被拒绝`,
   noShipped: '本次没有实发行，不能整车确认；全部未装请使用短关。',
-  confirmPending: (count: number) => `确认前请先处理 ${count} 行待补重量或尚无记录的行，否则服务端会拒绝整车确认。`,
+  confirmMissing: (count: number) =>
+    `还有 ${count} 行待补重量、尚无记录或数量未补齐，本次不能确认；补齐后才会扣减库存并生成发货记录。`,
   notShippedSummary: (count: number) => `本趟未装 ${count} 行`,
   errorRows: '以下行未通过确认：',
   errorRow: (lineNo: number, productName: string, reason: string) => `第 ${lineNo} 行 · ${productName}：${reason}`,
@@ -138,9 +144,9 @@ export const SHIPMENT_UI = {
   tableWidth: 980,
   recordWidth: 820,
   productWidth: 200,
-  quantityWidth: 120,
-  stateWidth: 100,
-  inputWidth: 140,
+  quantityWidth: 100,
+  stateWidth: 170,
+  inputWidth: 130,
   differenceWidth: 180,
   bucketInputWidth: 130,
   tonnePrecision: 4,

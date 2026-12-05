@@ -11,11 +11,12 @@ export const text = {
   openInbound: '按今日入账时间统计，点击查看入库记录。',
   openOutbound: '按今日入账时间统计，点击查看出库记录。',
   openPending:
-    '待确认入库与未完成出库合计；点击入库行只打开非历史来源的待确认入库，点击出库行只打开待发货（计划中、部分发货与历史兼容状态）。',
+    '待确认入库与未完成出库合计；点击卡片查看下方待办（同时列出待确认入库与待发货出库），也可分别从入库/出库行打开对应列表。',
   openStocktake: '当前进行中的盘点单数，点击查看进行中盘点。',
   shown: (shown: number, count: number) => `已展示 ${shown} 条，共 ${count} 条`,
 };
 export const paths = {
+  todos: '/#workbench-todos',
   pending: '/inbound?postingState=pending&history=live',
   pendingOutbound: '/outbound?quickStatus=pending',
   stale: '/outbound?quickStatus=pending&stale=true',

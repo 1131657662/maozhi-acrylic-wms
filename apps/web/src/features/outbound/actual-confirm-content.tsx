@@ -10,6 +10,8 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
   const shipped = lines.filter((line) => disposition(line) === 'shipped');
   const notShipped = lines.filter((line) => disposition(line) === 'not_shipped');
   const pending = lines.length - shipped.length - notShipped.length;
+  const incomplete = shipped.filter((line) => line.actualPackages == null || line.actualWeightGrams == null);
+  const blocking = pending + incomplete.length;
   // P5-0：只有 shipped 行进入本次合计；not_shipped 保留本趟 0/0 记录，pending 行不参与。
   const packages = shipped.reduce((sum, line) => sum + (line.actualPackages ?? 0), 0);
   const grams = shipped.reduce((sum, line) => sum + (line.actualWeightGrams ?? 0), 0);
@@ -17,16 +19,21 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
     <Flex vertical gap="middle">
       <VehicleField />
       <Typography.Text strong>
-        {text.total(shipped.length, text.quantity(packages, grams), notShipped.length)}
+        {incomplete.length
+          ? text.totalPending(shipped.length, notShipped.length)
+          : text.total(shipped.length, text.quantity(packages, grams), notShipped.length)}
       </Typography.Text>
-      {pending > 0 && <Alert type="warning" showIcon title={text.confirmPending(pending)} />}
       {lines.map((line, index) =>
         disposition(line) === 'shipped' ? (
           <div key={line.lineId} data-testid={`confirm-shipped-${line.lineId}`}>
             <div>
               <Typography.Text>{data.lines[index]!.productName}</Typography.Text>
             </div>
-            <Typography.Text>{text.quantity(line.actualPackages ?? 0, line.actualWeightGrams ?? 0)}</Typography.Text>
+            <Typography.Text>
+              {line.actualPackages != null && line.actualWeightGrams != null
+                ? text.quantity(line.actualPackages, line.actualWeightGrams)
+                : `${text.quantityPartial(line.actualPackages ?? null, line.actualWeightGrams ?? null)}${text.incompleteTag}`}
+            </Typography.Text>
             {line.buckets?.length ? (
               <div data-testid="confirm-bucket-lines">
                 <Typography.Text type="secondary">
@@ -41,15 +48,17 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
                 </Typography.Text>
               </div>
             ) : null}
-            <div>
-              <Typography.Text type="secondary">
-                {text.difference}：
-                <ShipmentDifferenceValue
-                  packages={(line.actualPackages ?? 0) - data.lines[index]!.remainingPackages}
-                  grams={(line.actualWeightGrams ?? 0) - data.lines[index]!.remainingWeightGrams}
-                />
-              </Typography.Text>
-            </div>
+            {line.actualPackages != null && line.actualWeightGrams != null && (
+              <div>
+                <Typography.Text type="secondary">
+                  {text.difference}：
+                  <ShipmentDifferenceValue
+                    packages={line.actualPackages - data.lines[index]!.remainingPackages}
+                    grams={line.actualWeightGrams - data.lines[index]!.remainingWeightGrams}
+                  />
+                </Typography.Text>
+              </div>
+            )}
             {line.overageReason && (
               <Typography.Text>
                 {text.reason}：{line.overageReason}
@@ -74,7 +83,11 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
           </div>
         ),
       )}
-      <Alert type="warning" title={text.notice(data.nextSeq)} />
+      {blocking > 0 ? (
+        <Alert type="warning" showIcon title={text.confirmMissing(blocking)} />
+      ) : (
+        <Alert type="warning" title={text.notice(data.nextSeq)} />
+      )}
     </Flex>
   );
 }

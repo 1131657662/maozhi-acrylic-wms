@@ -71,7 +71,7 @@ export function Kpis({ data }: { data: Workbench }) {
       <Movement kind="outbound" data={data} />
       <Kpi
         kind="pending"
-        href={paths.pending}
+        href={paths.todos}
         help={[text.openPending, data.pending.reason].filter(Boolean).join(' ')}
         value={count(pendingValue)}
         unit={pendingValue == null ? undefined : text.documents}

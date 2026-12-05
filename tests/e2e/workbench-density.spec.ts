@@ -110,7 +110,7 @@ test('待确认副链接分别应用入库入账状态与出库待发货筛选',
     await page.goto('/');
     const pending = page.getByTestId('workbench-pending');
     await pending.getByRole('button', { name: /统计说明/ }).focus();
-    await expect(page.getByRole('tooltip')).toContainText('点击出库行只打开待发货');
+    await expect(page.getByRole('tooltip')).toContainText('点击卡片查看下方待办');
     const result = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return url.pathname.endsWith('/web/lists/' + kind) && url.searchParams.get(key) === value && response.ok();

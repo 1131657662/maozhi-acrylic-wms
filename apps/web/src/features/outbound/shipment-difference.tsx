@@ -67,8 +67,10 @@ export function ShipmentDifferenceValue({
   separator?: ReactNode;
 }) {
   if (packages === null && grams === null) return <>{text.empty}</>;
-  const overage = (packages ?? 0) > 0 || (grams ?? 0) > 0;
-  const shortage = (packages ?? 0) < 0 || (grams ?? 0) < 0;
+  // R2：一边空白时差异为未知，不能把空白当 0 推断“溢发/欠发”。
+  const known = packages !== null && grams !== null;
+  const overage = known && ((packages ?? 0) > 0 || (grams ?? 0) > 0);
+  const shortage = known && ((packages ?? 0) < 0 || (grams ?? 0) < 0);
   const mixed = overage && shortage;
   const tone = (value: number | null) => (value != null && value > 0 ? 'warning' : undefined);
   const word = (value: number | null) => ((value ?? 0) > 0 ? text.overageWord : text.shortageWord);
@@ -82,7 +84,7 @@ export function ShipmentDifferenceValue({
         <Typography.Text type={tone(grams)} style={{ fontSize: 'inherit' }}>
           {signedQuantity(grams, true)}
         </Typography.Text>
-        {mixed ? (
+        {!known ? null : mixed ? (
           <>
             （
             <Typography.Text type={tone(packages)} style={{ fontSize: 'inherit' }}>

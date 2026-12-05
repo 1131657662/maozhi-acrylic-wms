@@ -148,6 +148,8 @@ export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions
             title: text.disposition,
             width: ui.stateWidth,
             onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+            // P5-0 R1：对象页表格默认 nowrap；状态列允许换行，提示不越出单元格。
+            onCell: () => ({ style: { whiteSpace: 'normal' } }),
             render: (_, line, index) =>
               form ? (
                 <ActualStateCell index={index} piece={pieceMode(line)} />
@@ -207,6 +209,7 @@ function ActualStateCell({ index, piece }: { index: number; piece: boolean }) {
         <Select<LineDisposition>
           aria-label={`${text.disposition} ${index + 1}`}
           allowClear
+          style={{ width: '100%' }}
           placeholder={text.dispositionPlaceholder}
           options={[...text.dispositionChoices]}
         />
@@ -217,13 +220,24 @@ function ActualStateCell({ index, piece }: { index: number; piece: boolean }) {
             aria-label={`${text.notShippedReason} ${index + 1}`}
             placeholder={text.notShippedReasonPlaceholder}
             maxLength={ui.reasonMax}
+            style={{ width: '100%' }}
           />
         </Form.Item>
       )}
-      {disposition === 'not_shipped' && <Typography.Text type="secondary">{text.notShippedHint}</Typography.Text>}
-      {disposition === 'weight_pending' && <Typography.Text type="secondary">{text.weightPendingHint}</Typography.Text>}
+      {disposition === 'not_shipped' && (
+        <Typography.Text type="secondary" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+          {text.notShippedHint}
+        </Typography.Text>
+      )}
+      {disposition === 'weight_pending' && (
+        <Typography.Text type="secondary" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+          {text.weightPendingHint}
+        </Typography.Text>
+      )}
       {disposition === 'unrecorded' && piece && (
-        <Typography.Text type="secondary">{text.unrecordedHint}</Typography.Text>
+        <Typography.Text type="secondary" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+          {text.unrecordedHint}
+        </Typography.Text>
       )}
     </Flex>
   );

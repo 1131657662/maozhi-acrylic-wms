@@ -148,8 +148,15 @@ test('P5-0 A1/A2 空白不补零：只填包数或只填吨数均 422，表单�
   const tonnes = page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true });
 
   await packages.fill('1');
+  await expect(page.getByTestId('shipment-review-bar')).toContainText('共 数量待补');
+  await expect(page.getByTestId('shipment-review-bar')).not.toContainText('0.0000');
   await confirm.click();
   let dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('数量待补');
+  await expect(dialog).not.toContainText('0.0000');
+  await expect(dialog).not.toContainText('确认后将扣减库存');
+  await expect(dialog).toContainText('补齐后才会扣减库存');
+  await screenshotWidths(page, 'p5-0-blank-summary');
   let response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   expect((await response).status()).toBe(422);
@@ -162,8 +169,12 @@ test('P5-0 A1/A2 空白不补零：只填包数或只填吨数均 422，表单�
 
   await packages.fill('');
   await tonnes.fill('0.3');
+  await expect(page.getByTestId('shipment-review-bar')).toContainText('共 数量待补');
+  await expect(page.getByTestId('shipment-review-bar')).not.toContainText('0.0000');
   await confirm.click();
   dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('数量待补');
+  await expect(dialog).not.toContainText('0.0000');
   response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   expect((await response).status()).toBe(422);
@@ -188,11 +199,30 @@ test('P5-0 A3/A4 待补重量不能整车确认，未装行保留 0/0 记录且�
   await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill('10');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill('3');
   await setLineDisposition(page, 2, '待补重量');
-  await expect(page.getByTestId('shipment-review-bar')).toContainText('还有 1 行待补重量或尚无记录');
-  await screenshotWidths(page, 'p5-0-four-state-pending');
+  await expect(page.getByTestId('shipment-review-bar')).toContainText('还有 1 行待补重量、尚无记录或数量未补齐');
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    const row = page.getByTestId('actual-lines').locator('tbody tr[data-row-key]').nth(1);
+    const stateCell = row.locator('td').nth(4);
+    const selected = stateCell.getByText('待补重量', { exact: true }).filter({ visible: true });
+    await expect(selected).toBeVisible();
+    const [cellBox, selectedBox] = await Promise.all([stateCell.boundingBox(), selected.boundingBox()]);
+    expect(selectedBox!.width).toBeLessThanOrEqual(cellBox!.width);
+    const hint = stateCell.getByText(/已装但数量未补齐/);
+    const hintBox = await hint.boundingBox();
+    expect(hintBox!.x).toBeGreaterThanOrEqual(cellBox!.x - 1);
+    expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width + 1);
+    expect(hintBox!.width).toBeLessThanOrEqual(cellBox!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({
+      path: `.local/evidence/p5-0-four-state-pending-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
   let dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('确认前请先处理 1 行待补重量或尚无记录的行');
+  await expect(dialog).toContainText('还有 1 行待补重量、尚无记录或数量未补齐');
   const blocked = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   expect((await blocked).status()).toBe(422);

@@ -35,7 +35,7 @@ test('AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动'
       .locator('thead th')
       .evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
     expect(widths[0]).toBeGreaterThanOrEqual(200);
-    widths.slice(1).forEach((value, index) => expect(value).toBeCloseTo([120, 120, 120, 100, 140, 180][index]!, 0));
+    widths.slice(1).forEach((value, index) => expect(value).toBeCloseTo([100, 100, 100, 170, 130, 180][index]!, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const difference = table.locator('tbody tr[data-row-key]').first().locator('td:last-child');
     await expect(difference).toHaveCSS('white-space', 'nowrap');

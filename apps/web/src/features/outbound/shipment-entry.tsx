@@ -132,6 +132,9 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
   const shipped = lines.filter((line) => line.lineDisposition === 'shipped');
   const notShipped = lines.filter((line) => line.lineDisposition === 'not_shipped');
   const pending = lines.length - shipped.length - notShipped.length;
+  // R2：shipped 行只填了一边时不得在合计里补 0；显示“数量待补”。
+  const incomplete = shipped.filter((line) => line.actualPackages == null || line.actualWeightGrams == null);
+  const blocking = pending + incomplete.length;
   const entered = shipped.some((line) => line.actualPackages != null || line.actualWeightGrams != null);
   const allNotShipped = lines.length > 0 && notShipped.length === lines.length;
   const packages = shipped.reduce((sum, l) => sum + (l.actualPackages ?? 0), 0);
@@ -206,9 +209,11 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
           }}
         >
           <Typography.Text strong aria-live="polite">
-            {text.total(shipped.length, text.quantity(packages, grams), notShipped.length)}
+            {incomplete.length
+              ? text.totalPending(shipped.length, notShipped.length)
+              : text.total(shipped.length, text.quantity(packages, grams), notShipped.length)}
           </Typography.Text>
-          {pending > 0 && <Typography.Text type="warning">{text.pendingRows(pending)}</Typography.Text>}
+          {blocking > 0 && <Typography.Text type="warning">{text.pendingRows(blocking)}</Typography.Text>}
           {allNotShipped && <Typography.Text type="secondary">{text.noShipped}</Typography.Text>}
           <Flex gap="small">
             <Button disabled={awaitingResult} onClick={() => void draft.leave(close)}>

@@ -86,6 +86,12 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
     'href',
     '/outbound?quickStatus=pending',
   );
+  const pendingCard = page.getByTestId('workbench-pending');
+  await expect(pendingCard.locator('.wb-card-link')).toHaveAttribute('href', '/#workbench-todos');
+  await pendingCard.locator('.wb-card-link').click();
+  await expect(page).toHaveURL(/#workbench-todos$/);
+  await expect(todos.getByText('待确认入库', { exact: true })).toBeVisible();
+  await expect(todos.getByText('待发货', { exact: true })).toBeVisible();
   await screenshotWidths(page, 'p5-0-workbench-links');
 
   await todos.locator('[data-group="outbound"] h3 a').click();
@@ -98,6 +104,9 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
   await page.getByRole('button', { name: '计划中', exact: true }).click();
   await expect(page).not.toHaveURL(/stale=true/);
   await screenshotWidths(page, 'p5-0-outbound-pending');
+  await page.goto('/inbound?postingState=pending&history=live');
+  await expect(page.getByText('来源范围：不含历史来源', { exact: true })).toBeVisible();
+  await screenshotWidths(page, 'p5-0-inbound-history');
 });
 
 test('P5-0 A5.1/A5.4 同品多行按目标行归行，重复包与错规格 422 原样提示', async ({ page }) => {

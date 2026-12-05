@@ -36,6 +36,7 @@ export function conditions(
         'status',
         'statusMissing',
         'postingState',
+        'history',
         'warehouse',
         'productCodes',
         'deliveryNo',
