@@ -1,6 +1,7 @@
 import {
   tripDetailSchema,
   tripListSchema,
+  tripSummaryListSchema,
   tripVehicleChangeListSchema,
   type Trip,
   type TripDetail,
@@ -220,5 +221,58 @@ export async function tripVehicleChanges(db: Database, orderId: string) {
       changedBy: String(row.changedBy),
       changedAt: isoDate(row.changedAt),
     })),
+  });
+}
+
+/** 列表 chip 用只读批量摘要；未知/已删除 id 返回 found:false，不抛 404。 */
+export async function tripSummaries(db: Database, orderIds: string[]) {
+  await requireP51(db);
+  const ids = [...new Set(orderIds)];
+  if (!ids.length) return tripSummaryListSchema.parse({ items: [] });
+  const slots = ids.map(() => '?').join(',');
+  const orders = await db.all(
+    `SELECT id FROM outbound_orders WHERE source_del_flag=0 AND id IN (${slots})`,
+    ids,
+  );
+  const found = new Set(orders.map((row) => String(row.id)));
+  const trips = found.size
+    ? await db.all(
+        `SELECT id,order_id AS orderId,trip_no AS tripNo,status
+         FROM outbound_trips WHERE order_id IN (${[...found].map(() => '?').join(',')})
+         ORDER BY order_id,trip_no`,
+        [...found],
+      )
+    : [];
+  const byOrder = new Map<
+    string,
+    Array<{ id: string; tripNo: number; status: 'loading' | 'weight_pending' | 'confirmed' | 'cancelled' }>
+  >();
+  for (const row of trips) {
+    const orderId = String(row.orderId);
+    const list = byOrder.get(orderId) ?? [];
+    list.push({
+      id: String(row.id),
+      tripNo: Number(row.tripNo),
+      status: String(row.status) as 'loading' | 'weight_pending' | 'confirmed' | 'cancelled',
+    });
+    byOrder.set(orderId, list);
+  }
+  return tripSummaryListSchema.parse({
+    items: ids.map((orderId) => {
+      const list = byOrder.get(orderId) ?? [];
+      const currentTrip = list.find((trip) => ['loading', 'weight_pending'].includes(trip.status)) ?? null;
+      const lastTrip = list.at(-1) ?? null;
+      const effective = currentTrip ?? lastTrip;
+      return {
+        orderId,
+        found: found.has(orderId),
+        tripStatus: effective?.status ?? null,
+        tripNo: effective?.tripNo ?? null,
+        currentTrip,
+        lastTrip,
+        nextTripNo: (lastTrip?.tripNo ?? 0) + 1,
+        tripCount: list.length,
+      };
+    }),
   });
 }

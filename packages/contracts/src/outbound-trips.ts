@@ -126,3 +126,23 @@ export const tripVehicleChangeSchema = z.object({
 });
 export type TripVehicleChange = z.infer<typeof tripVehicleChangeSchema>;
 export const tripVehicleChangeListSchema = z.object({ items: z.array(tripVehicleChangeSchema) });
+
+export const TRIP_SUMMARY_MAX_IDS = 100;
+const tripSummaryTripSchema = z.object({
+  id: z.uuid(),
+  tripNo: z.number().int().positive(),
+  status: tripStatusSchema,
+});
+export const tripSummarySchema = z.object({
+  orderId: z.string(),
+  found: z.boolean(),
+  tripStatus: tripStatusSchema.nullable(),
+  tripNo: z.number().int().positive().nullable(),
+  currentTrip: tripSummaryTripSchema.nullable(),
+  lastTrip: tripSummaryTripSchema.nullable(),
+  nextTripNo: z.number().int().positive(),
+  tripCount: z.number().int().nonnegative(),
+});
+export type TripSummary = z.infer<typeof tripSummarySchema>;
+export const tripSummaryListSchema = z.object({ items: z.array(tripSummarySchema) });
+export const tripSummaryQuerySchema = z.strictObject({ ids: z.string().trim().min(1).max(8000) });

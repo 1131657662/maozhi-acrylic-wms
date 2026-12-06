@@ -6,10 +6,20 @@ import {
   tripStartInputSchema,
   tripVehicleInputSchema,
   tripVehicleChangeListSchema,
+  tripSummaryListSchema,
+  tripSummaryQuerySchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
 export const tripOperations: Operation[] = [
+  {
+    method: 'get',
+    path: '/outbound/trip-summaries',
+    summary: '按单据 ids 批量读取趟次 chip 摘要（只读，未知 id 返回 found:false）',
+    query: tripSummaryQuerySchema,
+    response: tripSummaryListSchema,
+    channel: 'web',
+  },
   {
     method: 'get',
     path: '/outbound/{id}/trips',

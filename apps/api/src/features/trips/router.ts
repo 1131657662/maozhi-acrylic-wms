@@ -8,6 +8,7 @@ export function tripRouter(db: Database, origins: string[]) {
   const router = Router();
   const controller = tripController(db);
   const web = requireChannel('web', origins);
+  router.get('/outbound/trip-summaries', web, controller.summary);
   router.get('/outbound/:id/trips', web, controller.list);
   router.post('/outbound/:id/trips', web, controller.start);
   router.get('/outbound/:id/trips/vehicle-changes', web, controller.vehicleChanges);

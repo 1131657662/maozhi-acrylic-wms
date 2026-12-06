@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { idSchema } from '@wms/contracts';
+import { idSchema, TRIP_SUMMARY_MAX_IDS, tripSummaryQuerySchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok } from '../../middleware/http.ts';
-import { tripDetail, tripList, tripVehicleChanges } from './read.ts';
+import { AppError } from '../../shared/errors.ts';
+import { tripDetail, tripList, tripSummaries, tripVehicleChanges } from './read.ts';
 import { cancelTrip, changeTripVehicle, saveTrip, startTrip } from './service.ts';
 
 function tripCommand(req: Request, res: Response) {
@@ -62,6 +63,15 @@ export function tripController(db: Database) {
     vehicleChanges: async (req: Request, res: Response) => {
       z.strictObject({}).parse(req.query);
       ok(res, await tripVehicleChanges(db, idSchema.parse(req.params.id)));
+    },
+    summary: async (req: Request, res: Response) => {
+      const parsed = tripSummaryQuerySchema.safeParse(req.query);
+      if (!parsed.success) throw new AppError('TRIP_SUMMARY_IDS_REQUIRED', 'ids 不能为空', 422);
+      const ids = [...new Set(parsed.data.ids.split(',').map((id) => id.trim()).filter(Boolean))];
+      if (!ids.length) throw new AppError('TRIP_SUMMARY_IDS_REQUIRED', 'ids 不能为空', 422);
+      if (ids.length > TRIP_SUMMARY_MAX_IDS)
+        throw new AppError('TRIP_SUMMARY_IDS_TOO_MANY', `一次最多查询 ${TRIP_SUMMARY_MAX_IDS} 个单据`, 422);
+      ok(res, await tripSummaries(db, ids.map((id) => idSchema.parse(id))));
     },
   };
 }
