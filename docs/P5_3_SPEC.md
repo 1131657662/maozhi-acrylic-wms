@@ -200,7 +200,7 @@
 
 - 发布 = 该货主当前版切换：`baseVersionId/baseRevision` 必须等于该货主当前 head；内容哈希/条目数复核；CAS 冲突 409 `CATALOG_BASE_CHANGED`。
 - 发布门禁：全局设备/待补传门禁（沿用现有 `publicationGate`）+ **该货主启用目录** + 货主未停用 + 迁移已应用；不满足给出中文原因。
-- 候选可放弃/重建（现有能力保留）；发布为 admin 写操作。
+- 候选可放弃/重建（现有能力保留）；**上传候选 operator+admin（只建候选、不发布）**；发布/放弃/重建为 admin 写操作。
 - 旧全局目录（`is_legacy=1, owner_code=NULL`）只读，不允许直接发布/上传；发布任何货主目录不移动旧全局当前版。
 
 ### 6.5 查码语义（Web）
@@ -241,7 +241,7 @@
 | 能力档案 | `GET /master/owners/:code/capability`、`GET .../versions`、`GET .../versions/:versionId`、`GET .../effective?productId=`；`POST .../versions`（保存并生效，admin，幂等 + baseRevision CAS） |
 | 目录 | `GET /catalog?ownerCode=`、`GET /catalog/versions?ownerCode=`、`POST /catalog/uploads?ownerCode=`、`GET /catalog/search|lookup|spec-summary|barcode-trace?ownerCode=`、`GET /catalog/export?ownerCode=`、`POST /catalog/versions/:id/publish`；原文件下载 `GET /catalog/versions/:id/source`；旧版只读 `GET /catalog/legacy/overview|versions|versions/:id/entries|barcode-trace`；复制 `POST /catalog/legacy/versions/:id/copy` |
 | 商品 | 现有 `/master/products` 检索/新建/编辑/导入确认接入能力字段；新增商品导出 `GET /master/exports/products`（CSV，登录态） |
-| 权限 | 读=登录态（admin/operator）；能力保存、目录上传/复制/放弃/重建/发布=admin；operator 直调写接口 403 且零写入；小程序渠道 403 |
+| 权限 | 读=登录态（admin/operator）；能力保存=admin；**目录上传候选=operator+admin（只建候选、不发布）**；目录复制/放弃/重建/发布=admin；operator 仅候选上传 200，其余写接口 403 且零写入；小程序渠道 403 |
 | 审计 | `owner.capability.save`、`catalog.upload/publish`（补 owner/版本）、`catalog.copy_legacy`；记录前后版本/哈希/差异计数，不落完整配置明文 |
 | 错误码 | `CAPABILITY_CONFIG_INVALID`(422)、`CAPABILITY_BASE_CHANGED`(409)、`CAPABILITY_UNCHANGED`(422)、`CAPABILITY_NOT_FOUND`(404)、`MEASURE_MODE_NOT_ALLOWED`(422)、`OWNER_FIELD_REQUIRED`(422)、`OWNER_FIELD_NOT_SEARCHABLE`(422)、`OWNER_FIELD_NOT_EXPORTABLE`(422)、`OWNER_CATALOG_DISABLED`(422)、`OWNER_REQUIRED`(422)、`BARCODE_OTHER_OWNER`(422)、`CATALOG_OWNER_MISMATCH`(422)、`CATALOG_LEGACY_IMMUTABLE`(422)；沿用 `UNKNOWN_BARCODE`/`CATALOG_BASE_CHANGED`/`CATALOG_NOT_PUBLISHABLE`/`SCHEMA_NOT_MIGRATED` |
 | 契约 | 新增 Zod schema 与 OpenAPI；`ownerCode` 用内部编码只在接口/URL，不在界面显示；所有写命令带 `Idempotency-Key` |
@@ -251,7 +251,7 @@
 | 页面 | 本批增量 | 入口 | 计数影响 |
 |---|---|---|---|
 | `/master-data?tab=owners` | 行内“作业设置”抽屉：当前版本/历史/编辑/预览保存；字段、搜索、计量、现场、目录配置；admin 可写、operator 只读 | 货主页签行操作 | 无新路由/侧栏 |
-| `/catalog` | 货主选择器（`?owner=`）、当前版/历史/门禁、上传预览/发布、查码/搜索/规格汇总/导出、原文件下载；折叠“历史全局目录”只读面板 + 复制到当前货主 | 现有侧栏「条码目录」 | 无新路由/侧栏 |
+| `/catalog` | 货主选择器（`?owner=`）、当前版/历史/门禁、候选上传（operator+admin）/发布（admin）、查码/搜索/规格汇总/导出、原文件下载；折叠“历史全局目录”只读面板 + 复制到当前货主 | 现有侧栏「条码目录」 | 无新路由/侧栏 |
 | `/inbound/new`、`/outbound/new`、`/outbound/:id/edit` | 商品搜索/展示/必填按货主当前能力；计量默认/允许、商品覆盖；未选货主不选商品（沿用） | 现有表单 | 无新路由 |
 | `/inbound/:id`、`/outbound/:id` | 显示“作业设置 vN/历史未配置”；出库两层可用量与切换提示；扫描查码按货主 | 现有详情 | 无新路由 |
 | 全局 | 保持 **32 path / 12 hideInMenu / 18 侧栏 / 报表 5 项**；不改 `routes.ts`/侧栏 IA/面包屑 | — | 0 |
@@ -268,7 +268,7 @@
   - P53-B4 计量：默认包吨/允许两项时件重可入；商品覆盖件重生效；允许仅包吨时件重新行 422；默认值不阻断。
   - P53-B5 现场：默认扫码/手选只影响初始焦点，可切换、无服务端阻断、库存零变化。
   - P53-B6 目录配置：列位置/单位 g/t/商品编码列在候选预览生效；未映射行允许；跨货主商品行整版拒绝；关闭目录后上传/发布 422；`full_exact` 不接受截码配置。
-  - P53-B7 权限/审计/幂等：operator 读 200、写 403 零写入；保存/上传/发布/复制审计可查；同 `Idempotency-Key` 重放同结果；旧库 409；错误码中文可读。
+  - P53-B7 权限/审计/幂等：operator 读 200、候选上传 200（只建候选、当前版不变）、发布/复制/放弃/重建 403 零写入；admin 发布成功；保存/上传/发布/复制审计可查；同 `Idempotency-Key` 重放同结果；旧库 409；错误码中文可读。
 - **M 组（迁移）**：
   - P53-M1 055 up/down/再 up：历史单 `capability_version_id` 保持 NULL；库存指纹不变；down 有版本/绑定拒绝。
   - P53-M2 056 up/down/再 up：旧版本数/条目/哈希/原文件字节/扫描事实数不变且 owner=NULL/legacy；owner heads 为空；复制旧版到货主 → 候选条目逐一相同、内容哈希相同、原版本不变；发布后新查码命中；旧事实回放仍指旧版本；down 有 owner 版本/商品映射拒绝。
@@ -291,9 +291,10 @@
 2. **旧全局目录归属**：本批默认不自动归属，只提供“复制到货主”；是否对可证明单一货主的旧版自动归属，待用户确认。
 3. **第三家真实数据**：本批只用合成第三家；真实货主目录/标签到达后另做样本核对。
 4. 目录格式扩展（xlsx/csv、自动建商品/批次、批号/等级列）是否纳入后续 P4-6。
-5. operator 是否应允许上传目录候选（本批按 admin 写；若业务要求仓管员导入，另行登记）。
-6. 字段隐藏是否应从 API/详情也隐藏（本批只影响表单/选择器/导出，历史值保留可查）。
-7. `allowedModes` 硬校验是否保留（本批按任务要求执行；若用户希望仅默认不阻断，改回旧 §5.2 口径需改台账）。
+5. 字段隐藏是否应从 API/详情也隐藏（本批只影响表单/选择器/导出，历史值保留可查）。
+6. `allowedModes` 硬校验是否保留（本批按任务要求执行；若用户希望仅默认不阻断，改回旧 §5.2 口径需改台账）。
+
+**已确认（2026-12-07，MU-13/P53-18）**：operator 可上传目录候选（只建候选、不发布）；发布/复制/放弃/重建仍 admin；不再列为待确认。
 
 **不做**：见 §2.3；另不做目录写库存、通用截码、跨货主共享当前目录、能力版本回滚、历史单迁移。
 

@@ -16,13 +16,14 @@
 | P53-8 | **旧全局目录冻结**：现有版本全部标记 legacy/owner=NULL，不自动归属、不猜默认货主；`catalog_head` 冻结为只读 `catalog_legacy_head`；提供“复制为货主候选”（条目/原文件/哈希原样，不重新解析、不改码），原版本和扫描事实不变。是否自动归属可证明单一货主的旧版列为待确认，本批不做。 | §6.6；`P5_3_DESIGN` §5.6 |
 | P53-9 | **owner 查码**：只查该货主当前 published 版本；未命中且他货主有同码 422 `BARCODE_OTHER_OWNER`；旧全局目录不参与新作业写路径查码；目录只供查资料/预填，不写库存。 | §6.5；`P5_3_DESIGN` §5.5 |
 | P53-10 | **导入解析**：按能力配置列映射/单位/商品编码列解析；未映射商品行允许（仅资料），跨货主商品整版拒绝；重复完整码整版拒绝；不自动创建商品/批次、不解析条码含义。 | §6.3；`P5_3_DESIGN` §5.3 |
-| P53-11 | **权限**：能力读取/目录读取登录态（admin/operator）；能力保存、目录上传/复制/放弃/重建/发布为 admin；operator 写 403 零写入；小程序渠道目录管理 403。 | §8；`P5_3_DESIGN` §9 |
+| P53-11 | **权限**：能力读取/目录读取登录态（admin/operator）；能力保存、目录上传/复制/放弃/重建/发布为 admin；operator 写 403 零写入；小程序渠道目录管理 403。（**历史行：其中“目录上传 admin-only”已由 P53-18 按 MU-13 修正为 operator 可上传候选；发布/复制/放弃/重建仍 admin**） | §8；`P5_3_DESIGN` §9 |
 | P53-12 | **审计/幂等/错误码**：`owner.capability.save`、`catalog.upload/publish`（补 owner/版本）、`catalog.copy_legacy`；写命令 Idempotency-Key + 输入哈希；`CAPABILITY_CONFIG_INVALID`/`CAPABILITY_BASE_CHANGED`/`CAPABILITY_UNCHANGED`/`MEASURE_MODE_NOT_ALLOWED`/`OWNER_FIELD_REQUIRED`/`OWNER_FIELD_NOT_SEARCHABLE`/`OWNER_FIELD_NOT_EXPORTABLE`/`OWNER_CATALOG_DISABLED`/`OWNER_REQUIRED`/`BARCODE_OTHER_OWNER`/`CATALOG_OWNER_MISMATCH`/`CATALOG_LEGACY_IMMUTABLE` 等。 | §8；`P5_3_DESIGN` §7/§9 |
 | P53-13 | **迁移拆 055/056**：055 货主能力档案（两表 + 入库/出库单 `capability_version_id` 可空），056 条码目录 owner 化（owner 列/版本号/heads/条目商品映射/旧 head 冻结）；056 依赖 055；down 有版本/绑定/owner 目录/商品映射拒绝；旧库新接口 409 `SCHEMA_NOT_MIGRATED`。**P12-1 原登记 055 顺延为 057+**。 | §7；`P5_3_DESIGN` §6；本文件 P12 段 |
 | P53-14 | **不新增侧栏/路由**：能力配置挂 `/master-data?tab=owners` 行内“作业设置”抽屉；目录按货主是 `/catalog` 页内选择器与只读历史面板；保持 P5-2 后 **32 path / 12 hideInMenu / 18 侧栏 / 报表 5 项**。 | §9；`P5_3_DESIGN` §8 |
 | P53-15 | **不做**：多租户/组织权限/复杂 RBAC/审批；货主编码展示；通用截前三位/条码含义解析；通用拖拽表单生成器；PDA/微信/B9；库存键/桶键/`stock_journal`/报表默认口径；目录自动建商品/批次、xlsx/csv、批号/等级列（留 P4-6/后续）；历史单据迁移；能力版本回滚。 | §2.3；`P5_3_DESIGN` §12 |
 | P53-16 | **首版目录格式**：继续空白分隔 TXT；xlsx/csv、自动建商品/批次、批号/等级列不在 P5-3。 | §4.6/§6.3 |
 | P53-17 | **验收分组**：P53-A1…A11 业务（双计量/第三家/同码/不截码/旧版回放）；P53-B1…P53-B7 能力档案/目录配置/权限/审计/幂等；P53-M1/P53-M2 055/056 迁移与回滚；第三家为合成数据、全部经配置/API 建立，不写死中新/加成。T4/T5/T6/T7 覆盖 A/B/M。 | `P5_3_SPEC` §10；`P5_3_DESIGN` §10 |
+| P53-18 | **目录上传权限按 MU-13（2026-12-07 用户确认，修正 P53-11 的上传部分）**：**operator 可上传目录候选（只建候选，不发布）**；operator **不能**发布/复制/放弃/重建；**admin 可发布/复制/放弃/重建**；能力保存仍 admin；读取为登录态。上传只创建候选，不切换当前目录；P53-17 验收分组不变，P53-B7 按本口径断言（operator 候选上传 200、发布/复制/放弃/重建 403）。 | `P5_3_SPEC` §8；`P5_3_DESIGN` §7/§9；P53-11 |
 
 规则：①本条登记 P5-3 规格/设计口径与迁移判断，不替代实现与验收；②与 `MULTI_OWNER_SPEC` §5/§7（双计量、目录辅助键、按货主隔离）一致，P53-4 仅取代其中“货主偏好不校验”的旧表述并保留无档案回退；③P5-0 实发状态、P5-1 趟次、P5-2 月单/对账、B9、P9、PDA/小程序冻结不变；④实现中的字段/错误码微调回写规格/设计；改业务口径须先改本条；⑤未合并 master、未应用 055/056 预览之前不得写成已完成。
 

@@ -299,8 +299,10 @@ CREATE TRIGGER catalog_legacy_head_no_delete BEFORE DELETE ON catalog_legacy_hea
 ### 5.3 上传/候选流水线
 
 ```
-POST /catalog/uploads?ownerCode=&encoding=&fileName=&rebuildOfVersionId=  (admin, Idempotency-Key)
+POST /catalog/uploads?ownerCode=&encoding=&fileName=&rebuildOfVersionId=  (operator+admin（仅候选）, Idempotency-Key)
 ```
+
+上传只创建候选，不发布、不切换当前目录；发布见 §5.4（admin）。
 
 1. 校验 056/055/货主启用/目录启用；加载该货主 active capability（无则默认）。
 2. 用配置的列位置/单位解析 TXT；条码完整码校验（1–80、可见非空白、区分大小写、保留前导零）；重量换算为整数克且 100g 整数倍；重复完整码 → 整版 422（行号/原文/原因）。
@@ -406,7 +408,7 @@ Body: { ownerCode, note? }
 | `POST /master/owners/:code/capability/versions` | admin | 保存并生效；幂等 + `baseRevision` | `CAPABILITY_CONFIG_INVALID`/`CAPABILITY_BASE_CHANGED`/`CAPABILITY_UNCHANGED` |
 | `GET /catalog?ownerCode=` | 登录态 | 该货主当前版/修订/门禁 | `OWNER_REQUIRED` |
 | `GET /catalog/versions?ownerCode=&page=` | 登录态 | 货主历史 | — |
-| `POST /catalog/uploads?ownerCode=&encoding=&fileName=&rebuildOfVersionId=` | admin | 候选上传/重建；幂等 | `CATALOG_FILE_INVALID`/`CATALOG_OWNER_MISMATCH`/`OWNER_CATALOG_DISABLED` |
+| `POST /catalog/uploads?ownerCode=&encoding=&fileName=&rebuildOfVersionId=` | operator+admin（仅候选） | 候选上传；只建候选、不发布；幂等 | `CATALOG_FILE_INVALID`/`CATALOG_OWNER_MISMATCH`/`OWNER_CATALOG_DISABLED` |
 | `GET /catalog/search?ownerCode=&q=&page=&pageSize=` | 登录态 | 该货主当前版搜索 | — |
 | `GET /catalog/spec-summary?ownerCode=` | 登录态 | 规格汇总 | — |
 | `GET /catalog/lookup?ownerCode=&barcode=` | 登录态 | 完整码查资料 | `UNKNOWN_BARCODE`/`BARCODE_OTHER_OWNER` |
@@ -437,7 +439,7 @@ Body: { ownerCode, note? }
   6. **条码目录**：启用、格式（只读）、列位置（规格/条码/重量/商品编码）、重量单位、解析（完整码，只读说明）。
   7. **预览与保存**：显示与当前版的差异摘要（字段/计量/目录段）、校验问题；主操作“保存并生效”（确认弹窗列变更），失败保留输入。
 - 历史：抽屉内“历史版本”列表（只读详情/复制为新版本），不提供删除/回滚。
-- 权限：operator 只读（禁用保存/隐藏入口），直调写接口 403；admin 可写。
+- 权限：能力配置 operator 只读（禁用保存/隐藏入口），能力保存接口 403；admin 可写（此处不涉及目录候选上传，见 §8.2）。
 - 旧单提示：入库/出库详情页头显示“作业设置 vN”或“历史未配置（系统默认）”；不显示 owner code。
 - 1440/1280：抽屉不横向滚动；字段表固定列；1280 下商品覆盖表横向滚动仅表内。
 
@@ -445,11 +447,11 @@ Body: { ownerCode, note? }
 
 - 顶部**货主选择器**（必选；`?owner=` 可分享/刷新保持；不预选默认货主；无选择显示空态“请选择货主”）。选择后所有查询/上传/历史/查码/导出带 owner。
 - 当前版卡片：版本号（货主内 vN）、状态、条目/规格数、发布时间/人、门禁原因（目录未启用/货主停用/设备待补传等）。
-- 上传：显示所用列映射/单位/能力版本；候选预览显示总行数/已映射/未映射/错误；整版失败列错误清单（可下载）；发布前差异；发布 admin。
+- 上传：显示所用列映射/单位/能力版本；候选预览显示总行数/已映射/未映射/错误；整版失败列错误清单（可下载）；上传候选 operator+admin，发布前差异，发布 admin。
 - 历史：该货主版本列表（只读、差异、原文件下载）；不回滚、不删除。
 - 查码：按当前货主完整码；命中显示商品归属/未映射、参考重量；未命中提示别的货主有同码（不显示他货主商品）；“目录只供查资料/预填，不写库存”常驻说明。
 - 历史全局目录：折叠面板（默认收起）；版本/条目/原文件/轨迹只读；admin 可“复制到当前货主”→ 生成候选并跳到发布流程；标注“未归属任何货主，不用于新作业查码”。
-- 空/错/禁用：无当前版给上传/复制入口；目录关闭显示原因；operator 隐藏写按钮；旧库 409 中文。
+- 空/错/禁用：无当前版给上传入口（operator+admin）/复制入口（admin）；目录关闭显示原因；operator 保留上传候选、隐藏发布/复制/放弃/重建按钮；旧库 409 中文。
 - 计数：`/catalog` 仍是现有侧栏项；`?owner=` 不增加路由/侧栏/面包屑层级。
 
 ### 8.3 入库/出库
@@ -463,12 +465,12 @@ Body: { ownerCode, note? }
 ### 8.4 文案/空态/权限
 
 - 全部业务中文；不展示 owner code/UUID/库值；版本号显示“v3”而非全局 version_id；错误按服务端中文原因展示，不拼内部码。
-- operator：能力/目录页面只读；写按钮隐藏/禁用；403 提示中文。
+- operator：能力配置只读；目录可上传候选（只建候选），发布/复制/放弃/重建按钮隐藏/禁用；其余写 403 提示中文。
 - 无新组件库/无新 UI 库；用 antd/ProComponents 现有组件；颜色/间距 token。
 
 ## 9. 权限、审计、错误码
 
-- 权限矩阵：读=登录态；能力保存、目录上传/复制/放弃/重建/发布、商品导出（读）按上文；小程序渠道 403（目录管理）；未登录 401。
+- 权限矩阵：读=登录态；能力保存=admin；目录上传候选=operator+admin（只建候选、不发布）；目录复制/放弃/重建/发布=admin；商品导出=登录态（只读）；小程序渠道 403（目录管理）；未登录 401。
 - 审计动作：
   - `owner.capability.save`：target ownerCode；before/after 版本 id/号/哈希/变更段；不落完整配置。
   - `catalog.upload`：补 ownerCode/ownerVersionNo/capabilityVersionId/mapped/unmapped。
@@ -497,7 +499,7 @@ Body: { ownerCode, note? }
 | P53-B4 | owner 默认包吨/允许两项 → 件重新行；商品覆盖件重；允许仅包吨 → 件重行 | 前两者 200 且层正确；仅包吨时件重 422 `MEASURE_MODE_NOT_ALLOWED`；默认不阻断 |
 | P53-B5 | 默认扫码 → 出库详情初始入口；切手选 | 初始焦点扫码；切换成功；无 422；库存零变化 |
 | P53-B6 | 列位置 2/1/3、单位 g、商品编码列；含跨货主商品行；关闭目录 | 预览列/单位/映射计数正确；未映射行允许；跨货主整版 422；关闭后上传/发布 422 |
-| P53-B7 | operator 读/写；同 key 重放；审计查询；旧库 | 读 200、写 403 零写入；重放同结果；审计动作/前后版本可查；旧库 409 中文 |
+| P53-B7 | operator 读/候选上传/发布；admin 发布；同 key 重放；审计查询；旧库 | operator 读 200、候选上传 200（只建候选、当前版不变）、发布/复制/放弃/重建 403 零写入；admin 发布成功；重放同结果；审计动作/前后版本可查；旧库 409 中文 |
 
 ### 10.3 M 组（迁移）
 
@@ -554,13 +556,14 @@ Body: { ownerCode, note? }
 | P53-8 | 旧全局目录冻结为 legacy、不自动归属；提供“复制为货主候选”，原版本/扫描事实不改 |
 | P53-9 | owner 查码只查该货主当前版；他货主同码 422；旧全局目录不参与新作业查码 |
 | P53-10 | 目录上传按能力列映射/单位/商品编码解析；未映射允许、跨货主商品整版拒绝；不自动建商品/批次 |
-| P53-11 | 权限：能力保存/目录上传/复制/放弃/重建/发布 admin；读登录态；operator 写 403 零写入 |
+| P53-11 | 权限：能力保存 admin；目录上传候选 operator+admin（只建候选）；目录复制/放弃/重建/发布 admin；读登录态；operator 仅候选上传 200，其余写 403 零写入；**上传部分由 P53-18 按 MU-13 修正** |
 | P53-12 | 审计/幂等/错误码：能力保存、目录上传/发布/复制审计；写命令 Idempotency-Key；错误码表见设计 |
 | P53-13 | 迁移拆 055（能力）/056（目录）；056 依赖 055；down 有数据守卫；P12-1 从 055 顺延 057+ |
 | P53-14 | 页面不新增侧栏/路由；保持 32 path/18 侧栏/报表 5 项；`/catalog?owner=` 与货主页签抽屉 |
 | P53-15 | 不做多租户/RBAC、货主编码展示、通用截码、拖拽表单生成器、PDA/小程序/B9、库存键/桶键/流水/报表默认口径 |
 | P53-16 | 首版目录仍为空白分隔 TXT；xlsx/csv、自动建商品/批次、批号/等级列留 P4-6/后续 |
 | P53-17 | 验收分 A（业务）/B（能力/权限）/M（迁移）；第三家为合成、配置化；P53-A1…A11 与 P53-B1…P53-B7/P53-M1/P53-M2 均由 T4/T5/T6/T7 覆盖 |
+| P53-18 | 目录上传按 MU-13：operator 可上传候选（只建候选、不发布），不能发布/复制/放弃/重建；admin 可发布/复制/放弃/重建；能力保存 admin；读登录态 |
 
 ## 14. 修订记录
 
