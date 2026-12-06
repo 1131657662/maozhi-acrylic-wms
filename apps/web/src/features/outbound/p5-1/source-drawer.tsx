@@ -13,10 +13,10 @@ import { p51Copy as text, P51_UI } from './copy';
 type OrderLine = OutboundDocument['lines'][number];
 
 const dispositionLabels = {
-  shipped: '实发',
-  not_shipped: '本趟未装',
-  weight_pending: '待补重量',
-  unrecorded: '尚无记录',
+  shipped: text.dispositionShipped,
+  not_shipped: text.dispositionNotShipped,
+  weight_pending: text.dispositionWeightPending,
+  unrecorded: text.dispositionUnrecorded,
 } as const;
 
 interface Props {
@@ -84,7 +84,10 @@ export function LineSourceDrawer({ open, line, trip, workList, pending, close }:
               { title: text.sourceBarcode, render: (_, item) => item.barcode ?? '—' },
               { title: text.sourcePieces, align: 'right', dataIndex: 'pieceCount' },
               { title: text.pendingWeight, align: 'right', render: (_, item) => `${tonnes(item.weightGrams)} 吨` },
-              { title: text.sourceStatus, render: (_, item) => <Tag>{item.status === 'active' ? '有效' : '已结束'}</Tag> },
+              {
+                title: text.sourceStatus,
+                render: (_, item) => <Tag>{item.status === 'active' ? text.sourceActive : text.sourceClosed}</Tag>,
+              },
             ]}
           />
           <Typography.Title level={5}>{text.sourcePending}</Typography.Title>

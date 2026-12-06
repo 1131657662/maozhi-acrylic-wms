@@ -1,4 +1,5 @@
 import type { PendingItemList, TripDetail, WorkList } from '@wms/contracts';
+import type { OutboundDocument } from '../object-header';
 
 export interface LineLoad {
   packages: number;
@@ -48,4 +49,13 @@ export function pendingByProduct(
     counts.set(item.productCode, (counts.get(item.productCode) ?? 0) + 1);
   }
   return counts;
+}
+
+/** 有效已发 = 最后一次更正后的有效数量；没有更正时沿用原始已发。 */
+export function effectiveShipped(
+  order: OutboundDocument,
+  line: OutboundDocument['lines'][number],
+): { packages: number; weightGrams: number } {
+  const effective = order.corrections?.lines.find((entry) => entry.originalLineId === line.id)?.effective;
+  return effective ?? { packages: line.actualPackages, weightGrams: line.actualWeightGrams };
 }

@@ -2,7 +2,7 @@ import type { PlanChangeLine } from '@wms/contracts';
 import type { OutboundDocument } from '../object-header';
 import { gramsToTonnes, tonnesToGrams } from '../../../lib/weight-input';
 import { p51Copy as text } from './copy';
-import type { LineLoad } from './loads';
+import { effectiveShipped, type LineLoad } from './loads';
 
 export type PlanMode = 'keep' | 'increase' | 'decrease' | 'end';
 
@@ -75,14 +75,15 @@ export function buildPlanChange(
       issues.push(`${line.productName}：${text.planPackagesRequired}`);
       continue;
     }
-    if (row.packages < line.actualPackages || weightGrams < line.actualWeightGrams)
+    const shipped = effectiveShipped(order, line);
+    if (row.packages < shipped.packages || weightGrams < shipped.weightGrams)
       issues.push(`${line.productName}：${text.planBelowShipped}`);
     const load = loads.get(line.id) ?? { packages: 0, weightGrams: 0 };
     if (row.packages < load.packages || weightGrams < load.weightGrams)
       issues.push(`${line.productName}：${text.planBelowLoaded}`);
     const unchanged = row.packages === line.plannedPackages && weightGrams === line.plannedWeightGrams;
     if (unchanged) {
-      issues.push(`${line.productName}：计划数量与重量均未变化`);
+      issues.push(`${line.productName}：${text.planUnchanged}`);
       continue;
     }
     changes.push({

@@ -23,28 +23,28 @@ export function TripHistory({ trips }: { trips: Trip[] }) {
         pagination={false}
         scroll={{ x: P51_UI.tableWidth }}
         columns={[
-          { title: text.trips, width: 90, render: (_, trip) => text.tripNo(trip.tripNo) },
-          { title: text.vehicle, dataIndex: 'vehicleNo', width: 120 },
+          { title: text.trips, width: 80, render: (_, trip) => text.tripNo(trip.tripNo) },
+          { title: text.vehicle, dataIndex: 'vehicleNo', width: 110 },
           {
             title: text.tripStatus,
-            width: 100,
+            width: 90,
             render: (_, trip) => <Tag color={statusColor[trip.status]}>{tripStatusLabels[trip.status]}</Tag>,
           },
-          { title: text.businessDate, dataIndex: 'businessDate', width: 110, render: (date) => date ?? text.noPending },
-          { title: text.openedAt, width: 160, render: (_, trip) => formatTime(trip.openedAt) },
+          { title: text.businessDate, dataIndex: 'businessDate', width: 100, render: (date) => date ?? text.noPending },
+          { title: text.openedAt, width: 140, render: (_, trip) => formatTime(trip.openedAt) },
           {
             title: text.closedAt,
-            width: 160,
+            width: 140,
             render: (_, trip) => (trip.closedAt ? formatTime(trip.closedAt) : text.noPending),
           },
           {
             title: text.recorded,
-            width: 170,
+            width: 150,
             render: (_, trip) => text.quantity(trip.packages, trip.weightGrams),
           },
           {
-            title: '发货记录',
-            width: 130,
+            title: text.shipmentRecordTitle,
+            width: 110,
             render: (_, trip) =>
               trip.shipmentId ? (
                 <a href={`#${dispatchAnchor}`}>{text.shipmentRecord(trip.tripNo)}</a>

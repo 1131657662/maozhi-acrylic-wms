@@ -9,6 +9,7 @@ import { MasterSelect } from '../../master-data/select';
 import type { OutboundDocument } from '../object-header';
 import { p51Copy as text, P51_UI } from './copy';
 import type { LineLoad } from './loads';
+import { effectiveShipped } from './loads';
 import {
   buildPlanChange,
   emptyAddedLine,
@@ -109,12 +110,12 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
           data-testid="plan-change-lines"
           columns={[
             {
-              title: '商品',
+              title: text.lineProduct,
               width: 170,
               render: (_, line) => <OverflowText text={line.productName} />,
             },
             {
-              title: '原计划',
+              title: text.planOriginal,
               width: 130,
               align: 'right',
               render: (_, line) => text.quantity(line.plannedPackages, line.plannedWeightGrams),
@@ -123,7 +124,10 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
               title: text.planShipped,
               width: 120,
               align: 'right',
-              render: (_, line) => text.quantity(line.actualPackages, line.actualWeightGrams),
+              render: (_, line) => {
+                const shipped = effectiveShipped(order, line);
+                return text.quantity(shipped.packages, shipped.weightGrams);
+              },
             },
             {
               title: text.planLoaded,
@@ -141,7 +145,7 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
                 const row = rowOf(line);
                 return (
                   <Select<PlanMode>
-                    aria-label={`变更方式 ${line.productName}`}
+                    aria-label={`${text.planChangeMode} ${line.productName}`}
                     value={row.mode}
                     onChange={(mode) => updateRow(line.id, { mode })}
                     options={
@@ -160,7 +164,7 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
               width: 190,
               render: (_, line) => {
                 const row = rowOf(line);
-                if (row.mode === 'keep') return <Typography.Text type="secondary">—</Typography.Text>;
+                if (row.mode === 'keep') return <Typography.Text type="secondary">{text.noPending}</Typography.Text>;
                 if (row.mode === 'end')
                   return (
                     <Typography.Text>
@@ -170,7 +174,7 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
                 return (
                   <Space size={4} direction="vertical" style={{ width: '100%' }}>
                     <InputNumber
-                      aria-label={`改后包数 ${line.productName}`}
+                      aria-label={`${text.planNewPackages} ${line.productName}`}
                       min={1}
                       precision={0}
                       value={row.packages}
@@ -179,13 +183,13 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
                       style={{ width: '100%' }}
                     />
                     <InputNumber
-                      aria-label={`改后吨数 ${line.productName}`}
+                      aria-label={`${text.planNewTonnes} ${line.productName}`}
                       min={0}
                       precision={P51_UI.tonnePrecision}
                       step={P51_UI.tonneStep}
                       value={row.weightTonnes}
                       onChange={(value) => updateRow(line.id, { weightTonnes: value ?? null })}
-                      suffix="吨"
+                      suffix={text.planUnitTonnes}
                       style={{ width: '100%' }}
                     />
                   </Space>
@@ -283,7 +287,7 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
           <Alert
             type="warning"
             showIcon
-            title="请先处理以下问题"
+            title={text.planIssuesTitle}
             description={
               <ul>
                 {issues.map((issue) => (

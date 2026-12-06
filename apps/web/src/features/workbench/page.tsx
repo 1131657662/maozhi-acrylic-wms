@@ -14,14 +14,16 @@ import { Activity, Vehicles } from './activity';
 import { AfterPaint } from './after-paint';
 import { timeText } from './metric';
 import { TrendFallback } from './trend-panel';
+import { useOutboundO10 } from './outbound-o10';
 
 const Trend = lazy(() => import('./trend'));
 function Content({ data }: { data: Workbench }) {
+  const adjusted = useOutboundO10(data);
   return (
     <div className="wb-content" data-testid="workbench-content">
       {data.verification === 'failed' && <Alert title={copy.partial} type="warning" showIcon />}
-      <Kpis data={data} />
-      <Todos block={data.pending} />
+      <Kpis data={adjusted} />
+      <Todos block={adjusted.pending} />
       <AfterPaint>
         <Suspense fallback={<TrendFallback block={data.trend14d} />}>
           <Trend block={data.trend14d} />

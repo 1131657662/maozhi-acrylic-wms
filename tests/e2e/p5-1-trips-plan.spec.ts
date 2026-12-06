@@ -1,6 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { detailSchema, pendingItemListSchema, shipmentListSchema, tripListSchema } from '@wms/contracts';
+import {
+  detailSchema,
+  pendingItemListSchema,
+  shipmentListSchema,
+  tripListSchema,
+  workbenchSchema,
+} from '@wms/contracts';
 import { p51Db, p51Get, p51Order, p51Product, p51Send, p51Stock } from './p5-1-helpers';
 import { test } from './list-test';
 import { setLineDisposition } from './shipment-ui-helpers';
@@ -22,7 +28,15 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
   await vehicleDialog.getByLabel('换车原因').fill('空车换车');
   await vehicleDialog.getByRole('button', { name: '确认换车' }).click();
   await expect(vehicleDialog).toHaveCount(0);
+  await expect(page.getByTestId('trip-current')).toContainText('第 2 趟');
   await expect(page.getByTestId('trip-current')).toContainText('苏F51002');
+  await expect(page.getByTestId('trip-history')).toContainText('第 1 趟');
+  await expect(page.getByTestId('trip-history')).toContainText('已取消');
+  await expect(page.getByTestId('trip-history')).toContainText('苏F51001');
+  const history = page.getByTestId('vehicle-history');
+  await expect(history).toContainText('苏F51001');
+  await expect(history).toContainText('苏F51002');
+  await expect(history).toContainText('空车换车');
   const changes = await p51Db((db) =>
     db.all('SELECT old_vehicle_no,new_vehicle_no FROM outbound_trip_vehicle_changes WHERE order_id=?', [order.id]),
   );
@@ -35,21 +49,21 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
   await page.getByLabel('未装原因 2').fill('本趟未装');
   await page.getByRole('button', { name: '确认本次发货' }).click();
   const confirm = page.getByRole('dialog');
-  await expect(confirm.getByTestId('confirm-trip-label')).toContainText('第 1 趟');
+  await expect(confirm.getByTestId('confirm-trip-label')).toContainText('第 2 趟');
   await confirm.getByRole('button', { name: '确认发货' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('trip-current-empty')).toBeVisible();
   await expect(page.getByTestId('trip-history')).toContainText('已确认');
 
   await page.getByRole('button', { name: '开始下一趟' }).click();
-  await expect(page.getByTestId('trip-current')).toContainText('第 2 趟');
+  await expect(page.getByTestId('trip-current')).toContainText('第 3 趟');
   await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1' }).fill('12');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1' }).fill('3.6');
   await page.getByRole('spinbutton', { name: '本次实发包数 2' }).fill('10');
   await page.getByRole('spinbutton', { name: '本次实发吨数 2' }).fill('3.0');
   await page.getByRole('button', { name: '确认本次发货' }).click();
-  await expect(page.getByRole('dialog').getByTestId('confirm-trip-label')).toContainText('第 2 趟');
+  await expect(page.getByRole('dialog').getByTestId('confirm-trip-label')).toContainText('第 3 趟');
   await page.getByRole('dialog').getByRole('button', { name: '确认发货' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -57,8 +71,9 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
     (await (await p51Get(page, `/outbound/${order.id}/trips`)).json()).data,
   );
   expect(trips.items.map((trip) => [trip.tripNo, trip.status, trip.vehicleNo])).toEqual([
-    [1, 'confirmed', '苏F51002'],
+    [1, 'cancelled', '苏F51001'],
     [2, 'confirmed', '苏F51002'],
+    [3, 'confirmed', '苏F51002'],
   ]);
   const records = shipmentListSchema.parse(
     (await (await p51Get(page, `/outbound/${order.id}/shipments`)).json()).data,
@@ -67,7 +82,7 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
   expect(new Set(records.items.map((item) => item.tripId)).size).toBe(2);
   expect(records.items.map((item) => item.packages)).toEqual([8, 22]);
   await expect(page.getByTestId('trip-current')).toHaveCount(0);
-  await expect(page.getByTestId('trip-history')).toContainText('第 2 趟');
+  await expect(page.getByTestId('trip-history')).toContainText('第 3 趟');
 
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
@@ -79,7 +94,7 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
       animations: 'disabled',
     });
   }
-  console.log('P51_WEB_TRIPS trips=2 shipments=2 trip_ids=unique vehicles=kept');
+  console.log('P51_WEB_TRIPS cancelled=1 confirmed=2 shipments=2 trip_ids=unique vehicles=kept');
 });
 
 test('P5-1 A5/A7 计划变更与结束行待发：加量/结束余量/新增规格一次保存，零库存副作用', async ({ page }) => {
@@ -247,6 +262,173 @@ test('P5-1 A5/A6 行内结束待发：非最后一行可结束，最后一行提
   expect(stock[products[0]!]).toEqual({ packages: 200, weight_tonnes: '60.0000' });
   expect(stock[products[1]!]).toEqual({ packages: 190, weight_tonnes: '57.0000' });
   console.log('P51_WEB_END line=closed last_line=blocked');
+});
+
+test('P5-1 列表趟次提示：装车中 / 待补重量 / 空车取消', async ({ page }) => {
+  test.setTimeout(60_000);
+  const first = await p51Order(page, ['P5-1 列表装车']);
+  const firstDetail = detailSchema.parse(
+    (await (await p51Get(page, `/outbound/${first.order.id}`)).json()).data,
+  );
+  const started = tripListSchema.parse(
+    (
+      await (
+        await p51Send(page, 'POST', `/outbound/${first.order.id}/trips`, {
+          revision: firstDetail.revision,
+          digest: firstDetail.digest,
+          vehicleNo: '苏F51010',
+        })
+      ).json()
+    ).data,
+  );
+  await page.goto(`/outbound?keyword=${encodeURIComponent(first.order.orderNo)}`);
+  const firstRow = page.getByTestId('outbound-list').locator('tbody tr[data-row-key]').first();
+  await expect(firstRow.getByTestId(`trip-hint-${first.order.id}`)).toHaveText('装车中');
+
+  const saved = await p51Send(
+    page,
+    'PATCH',
+    `/outbound/${first.order.id}/trips/${started.current!.id}`,
+    {
+      revision: started.revision,
+      digest: started.digest,
+      status: 'weight_pending',
+      lines: [
+        {
+          lineId: first.order.lines[0]!.id,
+          disposition: 'weight_pending',
+          actualPackages: 20,
+          actualWeightGrams: null,
+          notShippedReason: null,
+        },
+      ],
+    },
+  );
+  expect(saved.status()).toBe(200);
+  await page.reload();
+  await expect(firstRow.getByTestId(`trip-hint-${first.order.id}`)).toHaveText('待补重量');
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.screenshot({
+      path: `.local/evidence/p5-1-web/list-chip-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+
+  const second = await p51Order(page, ['P5-1 列表取消']);
+  const secondDetail = detailSchema.parse(
+    (await (await p51Get(page, `/outbound/${second.order.id}`)).json()).data,
+  );
+  const secondTrip = tripListSchema.parse(
+    (
+      await (
+        await p51Send(page, 'POST', `/outbound/${second.order.id}/trips`, {
+          revision: secondDetail.revision,
+          digest: secondDetail.digest,
+        })
+      ).json()
+    ).data,
+  );
+  expect(
+    (
+      await p51Send(page, 'POST', `/outbound/${second.order.id}/trips/${secondTrip.current!.id}/cancel`, {
+        revision: secondTrip.revision,
+        digest: secondTrip.digest,
+        reason: '空车离场',
+      })
+    ).status(),
+  ).toBe(200);
+  await page.goto(`/outbound?keyword=${encodeURIComponent(second.order.orderNo)}`);
+  const secondRow = page.getByTestId('outbound-list').locator('tbody tr[data-row-key]').first();
+  await expect(secondRow.getByTestId(`trip-hint-${second.order.id}`)).toHaveText('空车取消');
+  console.log('P51_WEB_LIST_CHIP loading/weight_pending/cancelled=ok');
+});
+
+test('P5-1 有效已发列：显示更正后的有效数量与剩余', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { order } = await p51Order(page, ['P5-1 更正有效已发']);
+  const detail = detailSchema.parse(
+    (await (await p51Get(page, `/outbound/${order.id}`)).json()).data,
+  );
+  const confirmed = await p51Send(page, 'POST', `/outbound/${order.id}/shipments`, {
+    revision: detail.revision,
+    digest: detail.digest,
+    lines: [
+      {
+        lineId: order.lines[0]!.id,
+        lineDisposition: 'shipped',
+        actualPackages: 10,
+        actualWeightGrams: 3_000_000,
+      },
+    ],
+  });
+  expect(confirmed.status()).toBe(200);
+  const after = detailSchema.parse((await (await p51Get(page, `/outbound/${order.id}`)).json()).data);
+  const corrected = await p51Send(page, 'POST', `/outbound/${order.id}/corrections`, {
+    expectedCorrectionRevision: after.corrections?.revision ?? 0,
+    previousCorrectionId: after.corrections?.latest?.id ?? null,
+    reason: '少发更正',
+    lines: [{ originalLineId: order.lines[0]!.id, packages: 8, weightGrams: 2_400_000 }],
+  });
+  expect(corrected.status()).toBe(200);
+  await page.goto(`/outbound/${order.id}`);
+  const row = page.getByTestId('p51-line-balance').locator('tbody tr[data-row-key]').first();
+  await expect(row).toContainText('8 包 / 2.4000 吨');
+  await expect(row).toContainText('12 包 / 3.6000 吨');
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.screenshot({
+      path: `.local/evidence/p5-1-web/effective-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+  console.log('P51_WEB_EFFECTIVE corrected=8/2.4000 remaining=12/3.6000');
+});
+
+test('P5-1 工作台待发货 O10：剩余为 0 且无活动趟的单不再显示', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { order } = await p51Order(page, ['P5-1 O10 待办']);
+  const detail = detailSchema.parse(
+    (await (await p51Get(page, `/outbound/${order.id}`)).json()).data,
+  );
+  expect(
+    (
+      await p51Send(page, 'POST', `/outbound/${order.id}/shipments`, {
+        revision: detail.revision,
+        digest: detail.digest,
+        lines: [
+          {
+            lineId: order.lines[0]!.id,
+            lineDisposition: 'shipped',
+            actualPackages: 20,
+            actualWeightGrams: 6_000_000,
+          },
+        ],
+      })
+    ).status(),
+  ).toBe(200);
+  // 构造「剩余 0 但单据仍未结单」的 O10 边界（正常链路会直接结单）。
+  await p51Db((db) => db.run("UPDATE outbound_orders SET status='partially_shipped' WHERE id=?", [order.id]));
+  const raw = workbenchSchema.parse((await (await p51Get(page, '/web/dashboard')).json()).data);
+  const rawOutbound = raw.pending.data!.outbound;
+  expect(rawOutbound.items.some((item) => item.href.includes(order.id))).toBe(true);
+  const expected = (rawOutbound.count.value ?? 1) - 1;
+  await page.goto('/');
+  const group = page.locator('.wb-group[data-group="outbound"]');
+  await expect(group).not.toContainText(order.orderNo);
+  await expect(group.locator('.wb-pill')).toHaveText(String(expected));
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: `.local/evidence/p5-1-web/workbench-o10-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+  console.log('P51_WEB_O10 hidden=1 count=' + expected);
 });
 
 async function tripId(page: Page, orderId: string): Promise<string> {

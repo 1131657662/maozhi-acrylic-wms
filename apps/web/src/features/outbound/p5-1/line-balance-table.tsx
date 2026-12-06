@@ -4,7 +4,7 @@ import { OverflowText } from '../../../components/OverflowText';
 import { lineMeasureMeta } from '../../document-lines/measure-format';
 import type { OutboundDocument } from '../object-header';
 import { p51Copy as text, P51_UI } from './copy';
-import type { LineLoad } from './loads';
+import { effectiveShipped, type LineLoad } from './loads';
 
 type OrderLine = OutboundDocument['lines'][number];
 
@@ -31,7 +31,7 @@ export function LineBalanceTable({ order, trip, loads, pendingByProduct, editabl
       data-testid="p51-line-balance"
       columns={[
         {
-          title: '商品',
+          title: text.lineProduct,
           minWidth: 200,
           render: (_, line) => {
             const measure = lineMeasureMeta(line);
@@ -66,7 +66,10 @@ export function LineBalanceTable({ order, trip, loads, pendingByProduct, editabl
           title: text.lineEffective,
           width: 160,
           align: 'right',
-          render: (_, line) => text.quantity(line.actualPackages, line.actualWeightGrams),
+          render: (_, line) => {
+            const shipped = effectiveShipped(order, line);
+            return text.quantity(shipped.packages, shipped.weightGrams);
+          },
         },
         {
           title: text.lineRemaining,
@@ -124,7 +127,7 @@ export function LineBalanceTable({ order, trip, loads, pendingByProduct, editabl
           },
         },
       ]}
-      locale={{ emptyText: '本单暂无计划行' }}
+      locale={{ emptyText: text.lineEmpty }}
     />
   );
 }

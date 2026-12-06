@@ -1,6 +1,11 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 import type { QueryClient } from '@tanstack/react-query';
-import { pendingItemListSchema, tripDetailSchema, tripListSchema } from '@wms/contracts';
+import {
+  pendingItemListSchema,
+  tripDetailSchema,
+  tripListSchema,
+  tripVehicleChangeListSchema,
+} from '@wms/contracts';
 import { request } from '../../../api/client';
 
 export const p51Keys = createQueryKeys('outbound-p51', {
@@ -15,6 +20,10 @@ export const p51Keys = createQueryKeys('outbound-p51', {
   pendingItems: (orderId: string, tripId: string) => ({
     queryKey: [orderId, tripId],
     queryFn: () => request(`/outbound/${orderId}/trips/${tripId}/pending-items`, pendingItemListSchema),
+  }),
+  vehicleChanges: (orderId: string) => ({
+    queryKey: [orderId],
+    queryFn: () => request(`/outbound/${orderId}/trips/vehicle-changes`, tripVehicleChangeListSchema),
   }),
 });
 

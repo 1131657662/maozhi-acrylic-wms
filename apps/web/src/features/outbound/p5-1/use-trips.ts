@@ -28,6 +28,13 @@ export function useTripDetail(orderId: string, tripId: string | null | undefined
   });
 }
 
+export function useTripVehicleChanges(orderId: string, enabled = true) {
+  return useQuery({
+    ...p51Keys.vehicleChanges(orderId),
+    enabled: enabled && Boolean(orderId),
+  });
+}
+
 export function useStartTrip(orderId: string) {
   const client = useQueryClient();
   const intent = useSubmissionKey();

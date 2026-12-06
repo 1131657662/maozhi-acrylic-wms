@@ -16,12 +16,17 @@ import { ExportOutlined } from '@ant-design/icons';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { webListKeys } from '../web-lists/keys';
 import { outboundColumns } from './list-columns';
+import { useTripHints } from './p5-1/list-hints';
+import type { WebOutboundRow } from '@wms/contracts';
+
+const NO_ROWS: WebOutboundRow[] = [];
 
 export function OrderList() {
   const state = useListState();
   const query = useQuery({ ...webListKeys.outbound(state.params), placeholderData: keepPreviousData });
   const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
-  const columns = useMemo(() => outboundColumns(offset), [offset]);
+  const hints = useTripHints(query.data?.items ?? NO_ROWS);
+  const columns = useMemo(() => outboundColumns(offset, hints), [offset, hints]);
   return (
     <BusinessList
       state={state}

@@ -10,9 +10,9 @@ import { useAssignPendingItem, useRevokePendingItem } from './use-pending-items'
 type OrderLine = OutboundDocument['lines'][number];
 
 const sourceLabels: Record<PendingItem['source'], string> = {
-  web: '网页',
-  pda: 'PDA',
-  miniapp: '小程序',
+  web: text.sourceWeb,
+  pda: text.sourcePda,
+  miniapp: text.sourceMiniapp,
 };
 const statusColor: Record<PendingItem['status'], string> = {
   pending: 'warning',
@@ -118,12 +118,12 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                   width: 300,
                   render: (_, item) => {
                     if (item.status === 'revoked')
-                      return <Typography.Text type="secondary">{item.revokeReason || '已撤回'}</Typography.Text>;
+                      return <Typography.Text type="secondary">{item.revokeReason || text.sourceRevoked}</Typography.Text>;
                     if (item.status === 'assigned')
                       return (
                         <Flex gap="small">
                           <Typography.Text type="secondary">
-                            已归入 {lineNo(order.lines, item.assignedLineId)} 行
+                            {text.pendingAssignedTo(lineNo(order.lines, item.assignedLineId))}
                           </Typography.Text>
                           <Button size="small" type="link" onClick={() => void submitRevoke(item)}>
                             {text.pendingRevoke}

@@ -229,6 +229,7 @@
       "tests/e2e/workbench-kpi-layout.spec.ts",
       "tests/e2e/workbench-routing.spec.ts",
       "tests/e2e/workbench.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts"
     ],
     "apps/web/src/components/app-header/": [
@@ -486,7 +487,8 @@
       "tests/e2e/workbench-density.spec.ts",
       "tests/e2e/workbench-kpi-layout.spec.ts",
       "tests/e2e/workbench-routing.spec.ts",
-      "tests/e2e/workbench.spec.ts"
+      "tests/e2e/workbench.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts"
     ],
     "apps/api/src/app.ts": "all",
     "apps/api/src/openapi-schemas.ts": "all",

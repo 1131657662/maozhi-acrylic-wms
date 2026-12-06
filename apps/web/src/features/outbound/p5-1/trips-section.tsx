@@ -8,6 +8,7 @@ import { useWorkList } from '../../work-list/use-work-list';
 import type { OutboundDocument } from '../object-header';
 import { CurrentTripCard, EmptyTripCard } from './trip-current';
 import { TripHistory } from './trip-history';
+import { VehicleHistory } from './vehicle-history';
 import { LineBalanceTable } from './line-balance-table';
 import { PlanChangeDrawer } from './plan-change-drawer';
 import { EndPendingDialog } from './end-pending-dialog';
@@ -19,7 +20,7 @@ import { ChangeVehicleDialog, CancelTripDialog } from './trip-dialogs';
 import { p51Copy as text } from './copy';
 import { lineLoads, pendingByProduct } from './loads';
 import { usePendingItems } from './use-pending-items';
-import { useStartTrip, useTripDetail, useTrips } from './use-trips';
+import { useStartTrip, useTripDetail, useTripVehicleChanges, useTrips } from './use-trips';
 import './p5-1.css';
 
 type OrderLine = OutboundDocument['lines'][number];
@@ -36,6 +37,7 @@ export function TripsSection({ order, editable }: Props) {
   const detail = useTripDetail(order.id, current?.id);
   const workList = useWorkList(order.id);
   const pending = usePendingItems(order.id, current?.id);
+  const vehicleChanges = useTripVehicleChanges(order.id);
   const start = useStartTrip(order.id);
   const lock = useSubmitLock();
   const [vehicleOpen, setVehicleOpen] = useState(false);
@@ -114,9 +116,10 @@ export function TripsSection({ order, editable }: Props) {
       )}
 
       <TripHistory trips={trips.data.items.filter((trip) => trip.id !== current?.id)} />
+      <VehicleHistory items={vehicleChanges.data?.items ?? []} />
 
-      <section className="p51-balance" aria-label="行余量">
-        <Typography.Title level={4}>行余量</Typography.Title>
+      <section className="p51-balance" aria-label={text.lineTitle}>
+        <Typography.Title level={4}>{text.lineTitle}</Typography.Title>
         <LineBalanceTable
           order={order}
           trip={current}
