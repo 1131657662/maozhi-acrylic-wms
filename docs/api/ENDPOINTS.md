@@ -249,7 +249,8 @@
 | GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿与已记合计；不写库存 |
 | PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿或整趟待补重量；不写库存 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/cancel | web | 空车取消本趟并保留原因；有装车记录/待归行时拒绝 |
-| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车；保留旧车号与换车记录 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车：原趟取消，新建下一趟使用新车号；历史保留 |
+| GET | /api/v1/outbound/{id}/trips/vehicle-changes | web | 本单空车换车历史（旧趟/旧车号/新车号/原因/人/时间） |
 | POST | /api/v1/outbound/{id}/plan-changes | web | 一次保存取消余量/新增规格/加量减量；保留原行与已确认趟次，不写库存 |
 | POST | /api/v1/outbound/{id}/lines/{lineId}/end-pending | web | 结束指定行待发并记录取消量/原因/人/时间；不写库存，最后一行需整单短关 |
 | GET | /api/v1/outbound/{id}/trips/{tripId}/pending-items | web | 本趟 006 待归行与按商品小计；只读，不写库存 |

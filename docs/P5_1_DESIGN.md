@@ -116,7 +116,7 @@
 ### 3.4 多趟与换车
 
 - 下一趟由 `POST /outbound/:id/trips` 显式开始，或在确认后首次登记时自动开始；车号可传新值，默认沿用单头当前车号。
-- 空车换车 `POST /outbound/:id/trips/:tripId/vehicle`：仅 `loading/weight_pending`、无活动装车项/待归行；更新趟次车号与单头当前车号，写 `outbound_trip_vehicle_changes` 旧→新记录；原因可选；审计。
+- 空车换车 `POST /outbound/:id/trips/:tripId/vehicle`：仅 `loading/weight_pending`、无活动装车项/待归行；原趟置 `cancelled`（保留旧车号），新建下一趟 `loading` 使用新车号；更新单头当前车号，写 `outbound_trip_vehicle_changes` 旧→新记录；原因可选；审计；`GET /outbound/:id/trips/vehicle-changes` 可读历史。
 - 已确认趟次禁止换车；要换车只能下一趟。已装货的当前趟禁止换车（先撤回/替换或确认）。
 - 同车多收货方不建共享趟次；列表/详情只按车号+业务日做识别展示。
 
@@ -429,7 +429,8 @@ ALTER TABLE outbound_lines
 | POST | `/outbound/:id/trips` | `{ revision,digest, vehicleNo? }` → `trip` | operator/admin | 开始下一趟；已有活动趟 → 409 `TRIP_ALREADY_OPEN` 返回现有 |
 | PATCH | `/outbound/:id/trips/:tripId` | `{ revision,digest, lines:[{lineId,disposition,actualPackages?,actualWeightGrams?,notShippedReason?}] , status? }` | operator/admin | 保存当前趟草稿；存在待补行可置 `weight_pending`；不改库存 |
 | POST | `/outbound/:id/trips/:tripId/cancel` | `{ revision,digest,reason }` | operator/admin | 空车取消；有活动项/待归行 → 409 |
-| POST | `/outbound/:id/trips/:tripId/vehicle` | `{ revision,digest,vehicleNo,reason? }` | operator/admin | 空车换车；写换车记录并更新单头车号 |
+| POST | `/outbound/:id/trips/:tripId/vehicle` | `{ revision,digest,vehicleNo,reason? }` | operator/admin | 空车换车：原趟 cancelled，新建下一趟新车号，写换车历史并更新单头车号 |
+| GET | `/outbound/:id/trips/vehicle-changes` | `{ items:[{oldTripNo,oldVehicleNo,newVehicleNo,reason,changedBy,changedAt}] }` | 登录 Web | 空车换车历史；只读 |
 
 ### 6.2 确认/完成/短关
 
@@ -476,6 +477,7 @@ ALTER TABLE outbound_lines
 | `PLAN_CHANGE_EMPTY` | 422 | 无任何变更项 |
 | `PLAN_BELOW_SHIPPED` / `PLAN_BELOW_LOADED` | 422 | 改后计划小于有效已发/当前趟已装 |
 | `LINE_ALREADY_CLOSED` | 409 | 对已结束行再改/再装 |
+| `PACKAGE_CLAIM_BUSY` | 409 | 同货主同包登记锁等待超时；稍后重试 |
 | `LINE_HAS_ACTIVE_ITEMS` | 409 | 结束量小于当前趟已装有效数量 |
 | `SHORT_CLOSE_ADMIN_REQUIRED` | 409 | 仓管员结束最后一行剩余 |
 | `PENDING_ITEM_PRODUCT_IN_PLAN` | 422 | 待归行商品已在正式计划，应走正式行 |
@@ -571,7 +573,7 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 |---|---|---|
 | P51-1 | 趟次是出库单内的独立实体（`order_id+trip_no`）；同车多收货方建两单、各自趟次，不共享库存/作业/确认 | `P5_1_SPEC` §2；§3.1 |
 | P51-2 | 同一单最多一个活动趟；`loading/weight_pending → confirmed/cancelled`；确认后一趟一条发货记录且不可重开 | §3.2/§3.3；053 A/G |
-| P51-3 | 空车换车保留旧车号与换车记录；已发后换车由下一趟承接，各趟保留车号/日期/数量 | §3.3/§3.4；053 F |
+| P51-3 | 空车换车 = 原趟 `cancelled`（保留旧车号）+ 新趟 `loading` 使用新车号；写换车记录并可由历史接口读取；已发后换车由下一趟承接，各趟保留车号/日期/数量 | §3.3/§3.4；053 F |
 | P51-4 | 计划变更支持 add/increase/decrease，一次保存全成或全不成；原行/合同保留，已确认趟次不变；计划不得低于已发/已装 | §4.1；053 D/H |
 | P51-5 | 结束行待发：operator 可逐行结束，记录取消量/原因/人/时间，不写库存/流水；最后一行转 admin 短关 | §5；053 E |
 | P51-6 | 剩余 = max(计划 − 有效已发 − 已结束待发, 0)，包/克分别；工作台/完成/列表统一该口径 | §4.3；O3/O10 |
@@ -592,3 +594,6 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 - 2026-12-06 t2 验证：`tsc --noEmit -p apps/api` exit 0；`p5-1` 单测 6/6；迁移链/扫描/作业清单/出库/发货定向回归 39/39；P5-0 四态、多批发货、工作台、迁移 up/down 均通过。完整 API/E2E 与 Web 构建不在 t2 门禁，由 t4/t6 执行。
 - 2026-12-06 t3：实现 `POST /outbound/:id/plan-changes`（加量/减量/新增规格行，原行与已确认趟次保留，低于已发 422 `PLAN_BELOW_SHIPPED`、低于当前趟已装 422 `PLAN_BELOW_LOADED`）、`POST /outbound/:id/lines/:lineId/end-pending`（仓管员可结束非最后一行，最后一行 409 `SHORT_CLOSE_ADMIN_REQUIRED`，活动装车 409 `LINE_HAS_ACTIVE_ITEMS`，零库存/流水）、006 待归行 GET/POST/assign/revoke 与确认守卫（`PENDING_ITEMS_UNASSIGNED`/`PENDING_ITEMS_NOT_SHIPPED`）；`getOrder`/发货列表/出库列表返回扣减结束量的剩余与 `cancelled/pendingClosed/origin`；短关为每个剩余行写逐行结束证据；兼容 `PATCH /outbound/:id/plan` 数量变更写同一变更台账；新增 `p5-1-plan` 单测。
 - 2026-12-06 t3 验证：`tsc --noEmit -p apps/api` exit 0；`p5-1` 11/11（migration 2 + trips 4 + plan 5）；出库/发货/更正/扫描/作业清单/工作台/列表定向回归 51/51；未应用预览/样本库、未合并 master。
+- 2026-12-06 t7（提交 `942f635`，按 t5 1-6 修复）：旧库条码归属守卫先判 `p51Ready` 且不 JOIN 新表；`PATCH /outbound/:id/plan` 复用计划变更守卫（已结束 409、低于已装/已发 422）；同货主同包跨单并发使用 MySQL advisory lock + 锁定读；`loadedByLine` 只算当前活动趟；已结束行确认实发 409；空车换车改为原趟 `cancelled`+下一趟新车号+`GET /outbound/:id/trips/vehicle-changes`；`clientKey` 在正式加行后重放仍幂等。新增 `p5-1-fix` 回归。
+- 2026-12-06 t7 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1` 18/18（fix 7 + migration 2 + trips 4 + plan 5）；定向回归 49/49；跨单并发 3 次 200/409；未改 Web、未应用预览/样本库、未合并 master。
+- 2026-12-06 t7（提交 `942f635`，按 t5 1-6 修复）：旧库条码归属守卫先判 `p51Ready` 且不 JOIN 新表；`PATCH /outbound/:id/plan` 复用计划变更守卫（已结束 409、低于已装/已发 422）；同货主同包跨单并发使用 MySQL advisory lock + 锁定读；`loadedByLine` 只算当前活动趟；已结束行确认实发 409；空车换车改为原趟 `cancelled`+下一趟新车号+`GET /outbound/:id/trips/vehicle-changes`；`clientKey` 在正式加行后重放仍幂等。新增 `p5-1-fix` 回归。
