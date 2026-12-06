@@ -2,7 +2,7 @@
 
 > 这份文件回答：**产品做什么、现在做到哪、哪些已确认、下一步做什么、细节去哪看。**
 >
-> 事实基线：2026-12-04，`master` merge `b0bd793`（P3-3b2b-3 合并；parents `4719a19e` + `b7216d5`，代码/L3 `ea2822c1`，合并后收尾 `codex/p3-3b2b3-closeout` 仅 docs/.dsh；前序 P3-3b2b-2 merge `510a358`）。已合并 master：P3-3b2b-2 `510a358`、P3-3b2b-1 `1f9e578`、P3-3b2a `b167f12`、P3-3b1 `ab364b4`、P3-3b0 `f3523b1`、P4-1 `ee6480f`、基础多用户 `e8061a8`、P3-0d `4bf50e0`、P3-0c `b1e95db`、P3-0a/b `8eee934`。验收见 `P3_3B2B3_ACCEPTANCE.md`、`P3_3B2B2_ACCEPTANCE.md`、`P3_3B2B1_ACCEPTANCE.md`、`P3_3B2A_ACCEPTANCE.md`、`P3_3B1_ACCEPTANCE.md`、`P3_0D_ACCEPTANCE.md`、`P3_0C_ACCEPTANCE.md`、`P3_0_ACCEPTANCE.md`。
+> 事实基线：2026-12-06，`master` merge `1f923f4d`（P5-1 closeout；前序 P5-1 merge `335a2178`、P5-0 `c76e15f0`、P3-2 `1704078a`、P3-3b2b-3 `b0bd793`）。已合并 master：P5-1 `335a2178`、P5-0 `c76e15f0`、P3-2 `1704078a`、P3-3b2b-3 `b0bd793`、P3-3b2b-2 `510a358`、P3-3b2b-1 `1f9e578`、P3-3b2a `b167f12`、P3-3b1 `ab364b4`、P3-3b0 `f3523b1`、P4-1 `ee6480f`、基础多用户 `e8061a8`、P3-0d `4bf50e0`、P3-0c `b1e95db`、P3-0a/b `8eee934`。P5-2 规格/设计已完成（t1，未实现）；验收见 `P5_1_ACCEPTANCE.md`、`P5_0_ACCEPTANCE.md`、`P3_2_ACCEPTANCE.md`、`P3_3B2B3_ACCEPTANCE.md`、`P3_3B2B2_ACCEPTANCE.md`、`P3_3B2B1_ACCEPTANCE.md`、`P3_3B2A_ACCEPTANCE.md`、`P3_3B1_ACCEPTANCE.md`、`P3_0D_ACCEPTANCE.md`、`P3_0C_ACCEPTANCE.md`、`P3_0_ACCEPTANCE.md`。
 > 本文件是产品入口，不替代专项规格；冲突按 `docs/README.md` 权威顺序。代码完成、构建通过、设备/生产验收必须分开记录。
 
 ## 1. 定位
@@ -57,7 +57,7 @@
 | 异常包 | 无 | 数量台账：几包/原因/日期 | **P3-0e 规格已出（`P3_0E_SPEC.md` §4，迁移 049 `exception_packages`）；已实现并合并 master `26503937`（FL-09 例外；049 已应用预览、指纹未变）** |
 | 账号权限 | 管理员/仓管员双角色、账号管理、路由级 403 守卫、页面入口隐藏（041） | 复杂 RBAC/组织权限（明确不做） | 已实现（041 已合并 master，merge `e8061a8`；L3 R13 完整单测 825/825、主套件 398+1（FL-13 开放）、目录 20/20，R14（`d38d780`）主 399/目录 20；验收 `MULTI_USER_ACCEPTANCE.md`） |
 | 打印 | 占位 | 列表上方悬停下拉模板，接积木报表 | 未做 |
-| 对账单 | 仓内已有月度报表 | 每月为每个货主生成一份对账单，按用户指定的正式格式由积木报表生成 | 待接入、待样张验收 |
+| 对账单 | 仓内已有月度报表；**P5-2 规格完成，待实现** | 每月为每个货主生成一份业务月对账单：已确认入库/出库事实、原版/更正版、快照重印；正式格式由积木报表生成 | **P5-2 将交付对账文档/版本/快照重印（`/statements`，报表分析组独立第 7 入口，不并入 P9 六张报表）；B9 正式样张与计费后置** |
 | 计费 | 只有单据类型预留 | 吨位、集装箱/平板车，后置 | 未做 |
 | 测试预检 | L0/L1/L2/L3 已合并 | 保持 | 已实现 |
 
@@ -82,7 +82,7 @@
 | 决策 | 说明 |
 |---|---|
 | 库存截止/导出 | 按业务日期；选截止日 23:59:59.999；列待确认单；负数标出；导出必须带截止日期。**P3-0a/b 已实现为独立截止库存（含 XLSX/CSV 导出与待确认清单），默认报表口径不变；已按授权合并 master（merge `8eee934`）** |
-| 关账/重述 | 月度对账后关账；跨期更正默认当前月；改已关账月需显式重述。**P3-0d 已按授权合并 master（merge `4bf50e0`，代码 HEAD `c8cf3f8`）：关账前按有效业务日拦截该月 pending 入/出库；关账生成按仓/货主/商品包吨的版本快照；重开需原因+二次确认并保留历史版本；关账后新增/撤销/更正/建单/改日期一律 409** |
+| 关账/重述 | 月度对账后关账；跨期更正默认当前月；改已关账月需显式重述。**P3-0d 已按授权合并 master（merge `4bf50e0`，代码 HEAD `c8cf3f8`）：关账生成按仓/货主/商品包吨的版本快照；重开需原因+二次确认并保留历史版本；关账后新增/撤销/更正/建单/改日期一律 409**。**P5-2 规格（待实现）：待确认分类改为 `unposted`（待确认入库/活动趟/待归行/未关闭会话，阻断）与 `carryover`（余量待提，只提示），见 `P3_0D_SPEC` §3/§4/§8** |
 | 撤销/更正日期 | 默认原业务日期；可选当前月；只是日期错走日期更正。**P3-0c 已实现并合并 master（merge `b1e95db`）：缺省=该单全部库存流水最晚业务日，可改选非未来日期，as-of 随新日期重算** |
 | 循环盘点 | 按周期抽盘，不锁全仓。**P3-0e 规格已出**（`P3_0E_SPEC.md` §6）：独立循环盘点单、只暂停抽中的库存格/桶键、周/月/季+区域/指定商品/随机比例、**聚合层包/吨或件重桶层完整桶键件数（一张单只盘一层）**、差异只写差异行（桶层聚合零变化）；已实现并合并 master `26503937`（FL-09 例外；049 已应用预览、指纹未变） |
 | 仓库并库 | 商桥并A：库存/报表算A；老单据保留原字样并标“已并入A”；商桥停用；不改历史 |
@@ -92,9 +92,10 @@
 | 粗位置 | 只记大概区域+包装特征；不建库位档案；选填、可后补。**P3-0e 规格已出**（`P3_0E_SPEC.md` §5）：落在库存行（聚合层+实桶）信息字段、不进库存键、入库单不加字段；已实现并合并 master `26503937`（FL-09 例外；049 已应用预览、指纹未变） |
 | 出库预占 | 建计划先占库存；显示可用/已占；撤单/发完释放 |
 | 账号 | 管理员+仓管员；仓管员可确认；撤销/更正/主数据/账期只管理员。**041 已按用户授权合并 master（merge `e8061a8`）**：双角色、账号管理 API/页签、路由 403 守卫、页面入口隐藏 |
+| 业务月对账 | 每个业务月、每个货主一份月单，只取该月已确认入库/出库事实；跨月余量留原单；v1 原版不可变、可重印，vN 更正版列差额；**P5-2 规格完成、待实现**；内部硬关账只阻断 `unposted`，余量待提只提示；`/statements` 为报表分析组独立第 7 入口，不并入 P9 六报表（`P5_2_SPEC` §5–§9；`DECISION_LOG` P52-1…14） |
 | 端能力 | PDA 与小程序功能对等：查库存、看入库/出库单、扫码/选件重桶、回传 Web；PDA 是 M71 小屏/实体扫码/可离线，小程序是手机/相机/在线/大屏；都不确认库存；详见 `DEVICE_ENDPOINT_SPEC.md` |
 | 打印交互 | 列表上方按钮；悬停展开模板；点模板直接打印；不做第二层弹窗 |
-| 不做 | 收货差异（现场已核对）；送货签收（只管仓）；对账单后置 |
+| 不做 | 收货差异（现场已核对）；送货签收（只管仓）；**计费/单价/费用后置**；货主对账单本身由 P5-2 做，不等同计费 |
 
 ### 6.3 与现有规格冲突（以最新意图为准，待修规格）
 
@@ -139,6 +140,8 @@
 
 - **P5-1 趟次、改货与余量：已完成并合并 master（2026-12-06，分支 `codex/p5-1-trips-plan-changes`，起点 `master@1db3ffb2`；产品代码 `8d720c17`，L3 测试 `bf8f9d1`；合并 **`335a2178`**；验收 [P5_1_ACCEPTANCE.md](P5_1_ACCEPTANCE.md)）**：053 七表 + 关联列；多趟/换车（原趟 cancelled + 新趟）/同车多收货方；计划取消/新增规格/加量减量；逐行结束待发（最后一行管理员短关）；006 待归行/正式加行/归行；批量趟次摘要。L3 单测 978/978、E2E 主 449/449 + 目录 20/20、flaky 0；**053 已应用预览**：trips=8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0。PDA/小程序冻结；下一批 **P5-2**。
 
+- **P5-2 跨月余量与货主对账单：t1 规格/设计/5 项口径完成，requirements 门禁通过（2026-12-06，分支 `codex/p5-2-owner-statements`，起点 `master@1f923f4d`，迁移 **054** 设计）**：`/statements` 报表分析组新增唯一侧栏入口（详情隐藏）；月单按业务月×货主取已确认入库/出库事实，跨月余量留原单；v1/vN 版本、不可变快照、原版重印、停用货主查询；仅趟级业务日期更正（多趟整单 422）；硬关账只阻断 `unposted`、`carryover` 只提示；admin 生成/更正/关账、operator 只读；`/statements` 为独立第 7 入口，不并入 P9 六报表。**未写产品代码/测试/迁移、未应用数据库、未合并**。验收 A1–A9+入库辅助见 [P5_2_SPEC.md](P5_2_SPEC.md)。**P5-2 通过后下一批 P5-3**。
+
 **其后**
 - P3-1 已按用户批准的 FL-11 例外合并 master `1041addc`（050 已应用预览：`stock`=VIEW 127 行 = aggregate 126 + legacy 1/P001；L3 单测 926/926、E2E 主 435/436（FL-11 保持 OPEN）+ 目录 20/20）；**P3-2 已合并 master `1704078a`（051 已应用预览、`stock` 视图删除；下一批 P5-0）**；P3-3b 桶层收尾仍待做；**P3-3a（042）单据行批次/等级/计量/具体件重已合并 master（merge `3ace2b1`；docs merge `679b014`）**；**A（product_id + 复合 FK）是 P3-3b 前置**；P3-3b 桶键按「型号 + 批号 + 等级 + 具体件重」，**无批号件重可建桶、无批号=无等级**。**P3-3b0 已合并 master（merge `f3523b1`）：规格 + 044 DDL；P3-3b1 已合并 master（merge `ab364b4`）：044/045 应用 + 入库建桶/Web 看桶；P3-3b2a 已完成并已按用户批准合并 master `b167f12`（代码/L3 `ac1a242`；出库扣桶 + 046）；**P3-3b2b-1 已完成并已按用户批准合并 master `1f9e578`（代码/L3 `36e6c28`；桶级盘点/桶级调整 + 047；验收 `P3_3B2B1_ACCEPTANCE.md`）**；**P3-3b2b-2 已完成并合并 master `510a358`（代码/L3 `ab12de1`；报表/工作台并入实桶、全部层合并视图、只读 `StockBalance`；验收 `P3_3B2B2_ACCEPTANCE.md`）**；**P3-3b2b-3 已完成并已按用户批准合并 master `b0bd793`（代码/L3 `ea2822c1`；切换工具/影子/提升/abort/接管/守卫 + 维护页入口；验收 `P3_3B2B3_ACCEPTANCE.md`）**；**P3-3b2c 已完成并已按用户批准以 FL-11 例外合并 master `7bba0e1b`（parents `29e1346c` + `34821131`，origin 同步；代码/L3 `3ffa048c`；入库件重单撤销/更正，无迁移；L3 单测 901/901、E2E 主 425/426（FL-11 例外）+ 目录 20/20；FL-11 保持 OPEN；合并后收尾仅 docs/.dsh；验收 `P3_3B2C_ACCEPTANCE.md`）**；见 [P3_3B_SPEC.md](P3_3B_SPEC.md) 与 [P3_3B2A_SPEC.md](P3_3B2A_SPEC.md)。
 - **后续专项（P3-3a 收口登记，均不在 042）**：①**货主字段贯通 Web/两端**（自定义字段值/字段模板按货主启用，PDA/小程序同一口径）；②**无批号件重桶/旧聚合切换**（P3-3b：无批号件重可建桶、桶键可选批次/等级；旧聚合库存切换策略）；③**两端同单晚到重复复核**（PDA/小程序离线晚到记录与 Web 唯一确认的重复/冲突复核）。
@@ -177,6 +180,7 @@
 | 列表/页面历史 | [LIST_UX_AUDIT.md](LIST_UX_AUDIT.md)、[SIDEBAR_IA_ACCEPTANCE.md](SIDEBAR_IA_ACCEPTANCE.md)、[APP_HEADER_ACCEPTANCE.md](APP_HEADER_ACCEPTANCE.md)、[WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md) |
 | 入库/出库 | [OUTBOUND_FACT_SPEC.md](OUTBOUND_FACT_SPEC.md)、[B5C_SPEC.md](B5C_SPEC.md)、[INBOUND_PER_LINE_ACCEPTANCE.md](INBOUND_PER_LINE_ACCEPTANCE.md) |
 | 库存/盘点/报表 | [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md)、[STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md)、[REPORT_SPEC.md](REPORT_SPEC.md)、[REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) |
+| 月单/对账 | [P5_2_SPEC.md](P5_2_SPEC.md)、[P5_2_DESIGN.md](P5_2_DESIGN.md)、[PRINT_SPEC.md](PRINT_SPEC.md)「货主月度对账单」、[REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md) |
 | 主数据/目录/打印/编号 | [MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md)、[CATALOG_PAGE_SPEC.md](CATALOG_PAGE_SPEC.md)、[PRINT_SPEC.md](PRINT_SPEC.md)、[NUMBERING_SPEC.md](NUMBERING_SPEC.md) |
 | PDA/小程序 | [DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md)、[PDA_SCAN_SPEC.md](PDA_SCAN_SPEC.md)、[references/handoff/MINIAPP_REFERENCE.md](references/handoff/MINIAPP_REFERENCE.md) |
 | 运维/审计/恢复 | [OPS_PAGES_SPEC.md](OPS_PAGES_SPEC.md)、[AUDIT_PAGE_SPEC.md](AUDIT_PAGE_SPEC.md)、[B8A_2_ACCEPTANCE.md](B8A_2_ACCEPTANCE.md) |

@@ -2,6 +2,7 @@
 
 > 状态：已实现并**按用户授权合并 master**（t1 API/迁移、t2 写入守卫、t3 Web 页签、t6 建单守卫；t4 独立评审 **pass**；验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)）。merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。
 > 相关：`DECISION_LOG`「P3-0d 月度硬关账/重述」、`IMPLEMENTATION_PLAN` 批次表、`REPORT_SPEC` §11.3（截止库存）、`DOMAIN_RULES` §2.2。
+> **P5-2 修订（2026-12-06，规格口径；实现待 t2/t3）**：待确认分类从「入库 pending + 出库 open/partially_shipped 整单剩余」改为 **`unposted`（阻断） + `carryover`（只提示）**，见 §3/§4/§8 与 `DECISION_LOG` P52-5。关账快照、写入守卫、重开语义不变。
 
 ## 1. 范围与本批理解
 
@@ -22,21 +23,24 @@
 
 ## 3. 判定口径
 
-- **有效业务日**：与 P3-0b 截止库存、P3-0c 日期更正一致 —— 最新 `document_date_corrections.after_date` > 单据 `business_date`。没有有效业务日的历史/种子行无法归月，不参与 pending 判定（与截止库存待确认清单同口径）。
-- **pending 入/出库**（关账前统计该月有效业务日）：
-  - 入库：`inbound_receipts.source_del_flag=0` 且 `posting_state='pending'` 且 `status='pending'`；
-  - 出库：`outbound_orders.source_del_flag=0` 且 `status IN ('open','partially_shipped')`；
-  - 两类都必须 `有效业务日 BETWEEN 期间首日 AND 期间末日`；出库数量取**剩余待发**包吨。
+- **有效业务日**：与 P3-0b 截止库存、P3-0c 日期更正一致 —— 最新 `document_date_corrections.after_date` > 单据 `business_date`。没有有效业务日的历史/种子行无法归月，不参与 `unposted`/`carryover` 判定（与截止库存待确认清单同口径）。
+- **`unposted`（本月已发生待入账，阻断关账）**（关账前统计该月有效业务日）：
+  - 待确认入库：`inbound_receipts.source_del_flag=0` 且 `posting_state='pending'` 且 `status='pending'`；
+  - 活动趟/趟次草稿：`outbound_trips.status IN ('loading','weight_pending')`，归月日 = `COALESCE(trip.business_date, 开趟上海日期)`；
+  - 待归行：`outbound_pending_items.status='pending'`，归月日取所属趟的上述日期；
+  - 未关闭作业会话：`outbound_work_sessions.status='open'`，归月日 = 会话创建上海日期；
+  - 四类都必须落在 `期间首日…期间末日`；任一类 >0 即阻断，分项计数/列单号，不合并成「待确认出库」一个数字。
+- **`carryover`（余量待提，只提示、不阻断）**：`outbound_orders.source_del_flag=0` 且 `status IN ('open','partially_shipped')`、剩余待发 >0，且该单**未被任一 `unposted` 类别命中**（按单去重）；只进关账提示与审计摘要，不进入 422 条件，不改快照。
 - **关账快照**：同事务内按 `stock_journal.effective_date <= 期间末日` 聚合 `(warehouse_code,owner_code,product_code)` 的包/吨净额，只算可入账商品、零余额行不落行、负数保留。等价于「截止期间末日的截止库存」，**不是**当前 `stock` 值；因此补录次月流水不会改变旧版本快照。
-- **当前月**：上海自然月（`Asia/Shanghai`）。允许关当前月（只要无 pending）；禁止关未来月（422）。合法月范围 2000-01…2100-12。
+- **当前月**：上海自然月（`Asia/Shanghai`）。允许关当前月（只要 `unposted.total=0`，`carryover` 不影响）；禁止关未来月（422）。合法月范围 2000-01…2100-12。
 
 ## 4. API（均 Web 同源 Cookie 会话；`requireChannel('web')`）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/v1/accounting-periods?limit=24` | `current` + `items[]`：当前月往前的月份 ∪ 已落库期间，倒序；每项含状态、关账版本、待确认入/出库**数量** |
+| GET | `/api/v1/accounting-periods?limit=24` | `current` + `items[]`：当前月往前的月份 ∪ 已落库期间，倒序；每项含状态、关账版本、**`unpostedCount`（阻断）与 `carryoverCount`（提示）** |
 | GET | `/api/v1/accounting-periods/current` | 上海当前月详情 |
-| GET | `/api/v1/accounting-periods/{period}` | 单月详情：状态、待确认**单号/包吨**、`snapshots[]` 快照摘要（版本、时间、操作人、行数、合计、按仓汇总） |
+| GET | `/api/v1/accounting-periods/{period}` | 单月详情：状态、`pending.unposted`（四类单号/包吨/会话）与 `pending.carryover`（单数/包吨/摘要）、`snapshots[]` 快照摘要（版本、时间、操作人、行数、合计、按仓汇总） |
 | POST | `/api/v1/accounting-periods/{period}/close` | 关账；成功返回详情（含新快照）。需 `Idempotency-Key` |
 | POST | `/api/v1/accounting-periods/{period}/reopen` | 重开；body `{reason(2–500字), confirm:true}`。需 `Idempotency-Key` |
 
@@ -46,13 +50,31 @@
 |---|---|---|
 | `ACCOUNTING_PERIOD_INVALID` | 422 | 月份非法（含 2026-13、2026-1、超出 2000–2100） |
 | `ACCOUNTING_PERIOD_FUTURE` | 422 | 关账晚于上海当前月 |
-| `ACCOUNTING_PERIOD_HAS_PENDING` | 422 | `data.pending` 含 `inbound/outbound.items[].documentNo`、包吨、`total`、`truncated`（每类最多 50 条单号） |
+| `ACCOUNTING_PERIOD_HAS_PENDING` | 422 | `data.pending.unposted` 含 `inbound/outboundTrips/pendingItems/openSessions` 各自的 `items[]`（单号/趟次/包吨/日期）、`total`、`truncated`（每类最多 50 条）；`data.pending.carryover` 同时返回但**不参与 422 条件** |
 | `ACCOUNTING_PERIOD_ALREADY_CLOSED` | 409 | 重复关账（换新幂等键）。同键同正文重放返回原结果，不新增快照 |
 | `ACCOUNTING_PERIOD_NOT_CLOSED` | 409 | 对开启期间重开（换新幂等键）。同键同正文重放返回原结果 |
 | `VALIDATION_ERROR` | 422 | 重开缺原因 / `confirm` 不是 `true` |
 | `PERIOD_CLOSED` | 409 | 关账后任何新增/移动该月库存流水的写入入口（t2，见 §5）；`data.period` 给出期间 |
 
 并发与审计：关账/重开在同一事务内先 `lockInventoryWriter`（与库存写者同锁），再校验状态、写快照/状态与 `operation_log`（`accounting-period.close` / `accounting-period.reopen`，`target_kind=accounting-period`、`target_no=YYYY-MM`）。重开清空 `closed_at/by`，保留 `version` 与全部历史快照；再次关账 `version+1` 生成新版本作为重述证据。
+
+#### 4.1 `pending` 响应形状（P5-2 修订）
+
+```ts
+type AccountingPeriodPending = {
+  unposted: {
+    inbound: { count: number; items: PendingInbound[]; truncated: boolean };
+    outboundTrips: { count: number; items: PendingTrip[]; truncated: boolean };
+    pendingItems: { count: number; items: PendingItem[]; truncated: boolean };
+    openSessions: { count: number; items: OpenSession[]; truncated: boolean };
+    total: number; // 四类之和；不按单去重
+  };
+  carryover: { count: number; packages: number; weightGrams: number; items: CarryoverOrder[]; truncated: boolean };
+};
+```
+
+- `unposted.total > 0` 才 422；`carryover` 无论多少都不阻断。
+- 契约、OpenAPI、Web 与测试同批更新；当前只有 Web 消费，不保留旧字段别名。若实现期发现外部消费者，先回写本规格与台账再定兼容层。
 
 ## 5. 关账后写入守卫（t2 + t6 已实现）
 
@@ -65,6 +87,7 @@
 | 撤销（单笔/批量） | 同上（反向流水写入处） | 默认归属日 = 原流水最晚日，落在关账月即 409；**显式日期写进关账月同样 409** |
 | 数量更正 | 同上（差额流水写入处） | 同上；显式日期写入开账月允许，只新增差额流水 |
 | 日期更正（P3-0c） | `date-corrections/create.ts` + `documentSyncDates` | 同时检查**移出**的旧期间与**移入**的新期间；期间内改到另一天也视为移动旧流水；无变化不拦 |
+| **趟级日期更正（P5-2）** | `trips/date-corrections` + 该趟确认流水 | 只移动该趟 `stock_journal.effective_date`；同样检查移出/移入期间，任一关账 409；多趟整单更正 422 不进入本守卫 |
 | 库存调整 | 同上（`stock.adjust` 写流水） | 操作日 = 上海今天 |
 | 盘点回写（差异 + 盘盈发现） | `inventory/stocktake-posting.ts`、`discovery-posting.ts` | 操作日 = 上海今天 |
 | 未入账单据改业务日期（F1 前置） | `business-date/change.ts` | 显式用户日期不得落到关账月（此时尚未产生流水，但会形成关账月工作面） |
@@ -76,7 +99,8 @@
 ## 6. 明确不做与已知边界
 
 - 不做级联重算更晚已关账期间的快照；重开旧月份后，更晚期间的历史快照仍按其原关账时点保留（重述以新版本表达，不做自动重排）。
-- 无有效业务日的 pending 单据不参与关账拦截（同 P3-0b 口径）。
+- 无有效业务日的 `unposted` 单据不参与关账拦截（同 P3-0b 口径）；`carryover` 无有效业务日时也不归月、不提示（不猜测）。
+- **`carryover` 不阻断（P5-2）**：`open`/`partially_shipped` 的剩余计划量只作「余量待提」提示，关账按钮保持可用；关账审计 `after_json` 记录 carryover 摘要（单数/包吨），快照/版本口径不变。
 - **建单/改日期也拦（t6）**：关账月不能创建待确认入库/出库单，也不能把未入账单据的业务日期改到关账月（409 `PERIOD_CLOSED`，零写入，不占号）；开放月与默认日期行为不变，重开后恢复。确认/发货守卫（t2）保留为防御纵深：t6 后 API 已建不出关账月 pending 单，只有升级前存量数据或直接改库才可能到达。
 - 关账快照/关账记录列表的 UI 入口只覆盖最近 24 个月窗口（`GET /accounting-periods?limit=24`）；更早月份的详情 API 仍可访问，UI 入口待 Web 批补（AF-P3-0D-3）。
 - 关账月的建单表单未在 Web 端预先禁用，保存时由 API 返回 `PERIOD_CLOSED` 中文原因（AF-P3-0D-4）。
@@ -86,13 +110,14 @@
 
 t1（L2）：
 
-- `npx tsx --test apps/api/tests/accounting-period.test.ts`：3/3（pending 422 数量+单号与零写入、关账/快照 v1、同键重放、重复关 409、列表/当前月、非法月/未来月/未登录 401/PDA 403、空月份零行快照、重开三连 422、重开保留版本与快照、库存/流水不变、次月流水不入旧快照、补单再关 v2/v3 重述、审计 5 条）。
+- `npx tsx --test apps/api/tests/accounting-period.test.ts`：3/3（pending 422 数量+单号与零写入、关账/快照 v1、同键重放、重复关 409、列表/当前月、非法月/未来月/未登录 401/PDA 403、空月份零行快照、重开三连 422、重开保留版本与快照、库存/流水不变、次月流水不入旧快照、补单再关 v2/v3 重述、审计 5 条）。**P5-2 起**：关账用例改为 `unposted` 四类分别 422；新增「只有 carryover 时关账 200 + 提示摘要」。
 - `npx tsx --test apps/api/tests/accounting-period-migration.test.ts`：040 up/down/up、CHECK 约束、快照版本唯一、孤儿快照行拒绝、有数据拒绝回退。
 - 另跑 `npm run build` 与既有审计/截止库存定向测试；完整 test/E2E 与截图归 t4/t5（L3）。
 
 t2（L2）：
 
 - `npx tsx --test apps/api/tests/accounting-period-guard.test.ts`：9/9（确认/发货 409 + 库存指纹不变、撤销默认/显式关账月 409 与显式开账月允许、数量更正同上、日期更正移出/月内/移入 409 零写入 + 重开移动 + 再关快照为空、调整/盘点 409 + 重开允许、未入账改业务日期 409、三组并发：关账 vs 确认/撤销/日期更正）。
+- **P5-2 新增定向**：`accounting-period-unposted.test.ts`（活动趟/待补重量、待归行、未关闭作业会话、待确认入库四类分别阻断且零写入；四类同时存在时分类正确；关会话/归行/补齐后关账成功；`carryover` 不阻断、按单去重、`unposted` 优先）；`p5-2-migration.test.ts`（054 up/down/再 up、CHECK、唯一键、down 有数据拒绝、旧库 409）。
 
 t3（L2）：
 
@@ -114,10 +139,10 @@ t6（L2）：
 | 区域 | 内容 |
 |---|---|
 | 页签说明 | 关账后该月不能再新增、撤销或更正库存流水；重开需填写原因并二次确认 |
-| 月份列表 | `GET /accounting-periods?limit=24`：月份（当前月标「本月」）、状态（开启/已关账）、待确认入库/出库数量、关账版本（从未关账显示「—」）、关账时间、操作 |
+| 月份列表 | `GET /accounting-periods?limit=24`：月份（当前月标「本月」）、状态（开启/已关账）、**待入账数量（`unpostedCount`）与余量待提单数（`carryoverCount`）分列**、关账版本（从未关账显示「—」）、关账时间、操作 |
 | 行操作 | 查看（选中并展开期间详情）、关账（开启状态）、重开（已关账） |
-| 期间详情 | 状态、关账/重开时间与操作人、重开原因、关账版本；待确认单据（入库/出库单号、有效业务日、仓库、货主、待发包吨，含「共 N 条」与截断提示）与空态；关账记录（版本、关账时间、关账人、商品行数、合计包数/吨数、按仓库汇总）与空态 |
-| 关账确认 | 弹窗二次确认，说明关账影响并给出本次生成的版本；该月有待确认单据时改为拦截说明 + 单号表，确认按钮禁用且**不发请求**（服务端 422 兜底仍显示中文原因） |
+| 期间详情 | 状态、关账/重开时间与操作人、重开原因、关账版本；`unposted` 四类分区（待确认入库/活动趟或待补重量/待归行/未关闭作业会话，各含单号、趟次、有效业务日、仓库、货主、包吨、会话次数，含「共 N 条」与截断提示）与空态；`carryover` 提示区（余量待提单数/包吨/单号，明确「不阻断关账」）；关账记录（版本、关账时间、关账人、商品行数、合计包数/吨数、按仓库汇总）与空态 |
+| 关账确认 | 弹窗二次确认，说明关账影响并给出本次生成的版本；仅当 `unposted.total>0` 时拦截说明 + 分类单号表，确认按钮禁用且**不发请求**（服务端 422 兜底仍显示中文原因）；只有 `carryover` 时确认按钮可用，并显示「余量留原单，下月实际提走再计」提示 |
 | 重开确认 | 弹窗必填原因（2–500 字）+ 勾选「我已确认重开该期间」；未满足时确认禁用；成功后状态回到开启并保留关账记录 |
 
 口径与约束：
@@ -128,4 +153,3 @@ t6（L2）：
 - 成功或失败后失效期间列表与详情查询；选中期间保持，关闭月份后仍能看到新版本关账记录。
 - 建单页（入库/出库）未预先感知关账月：关账月仍可打开新建表单，保存时由 API 返回 `PERIOD_CLOSED` 中文原因（AF-P3-0D-4，待 UI 批优化）。
 - 布局：1440/1280 无整页横向滚动；表格列宽固定、按仓库汇总允许换行；时间按上海时间显示。
-

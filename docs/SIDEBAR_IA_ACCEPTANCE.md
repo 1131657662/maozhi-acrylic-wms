@@ -3,6 +3,8 @@
 > 状态：本地实现、测试与独立复验通过，**已以 `--no-ff` 合并并推送 `master`（merge `23568eb`）**。功能分支 `codex/web-sidebar-ia` 保留在本地。
 >
 > 规格与决策：[WEB_UX_SPEC §1–§1.4](WEB_UX_SPEC.md)、[DECISION_LOG「Web 侧栏信息架构（生效）」](DECISION_LOG.md)、[PAGE_REDESIGN_SPEC「侧栏 IA 修订」](PAGE_REDESIGN_SPEC.md)。
+>
+> **后续口径（2026-12-06，不改写本记录的历史数字）**：本文件中的「15 项 / 27 条」是 P1 当时基线；P3-0e 后当前为侧栏 **17 项**、路由 **30 条**；P5-2 起侧栏 **18 项**（报表分析组新增「货主对账单」）、路由 **32 条**；B9 起 **19 项 / 33 条**。以 `apps/web/config/routes.ts`、`apps/web/src/components/sidebar-menu/index.tsx` 与 `PAGE_INVENTORY.md` 为准；P5-2 实施批须把 `sidebar-ia.spec.ts` 的 17 项断言改为 18 并重跑 1280×800 内部滚动回归。
 
 ## 1. 范围
 
