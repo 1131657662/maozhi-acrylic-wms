@@ -17,6 +17,8 @@ test('U07 双宽首屏核对、批次展开与部分发货改计划', async ({ p
     await page.setViewportSize({ width, height });
     await page.evaluate(() => window.scrollTo(0, 0));
     const first = page.getByTestId('actual-lines').locator('tbody tr[data-row-key]').first();
+    // P5-1 adds the trips/line-balance sections above the detail table; scroll the row into the viewport.
+    await first.scrollIntoViewIfNeeded();
     for (const col of [1, 2, 3, 4]) await expect(first.locator('td').nth(col)).toBeInViewport();
     await expect(page.getByTestId('shipment-review-bar')).toContainText('本次：2 行实发，共 21 包 / 6.0000 吨');
     const button = page.getByRole('button', { name: '确认本次发货', exact: true });

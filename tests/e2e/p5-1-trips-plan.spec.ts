@@ -138,7 +138,12 @@ test('P5-1 A5/A7 计划变更与结束行待发：加量/结束余量/新增规�
   const after = await p51Stock(page, [...products, added]);
   expect(after).toEqual(before);
   const facts = await p51Db(async (db) => ({
-    changes: await db.all('SELECT operation,line_id FROM outbound_plan_change_lines ORDER BY id'),
+    changes: await db.all(
+      `SELECT pcl.operation,pcl.line_id FROM outbound_plan_change_lines pcl
+       JOIN outbound_plan_changes pc ON pc.id=pcl.change_id
+       WHERE pc.order_id=? ORDER BY pcl.id`,
+      [order.id],
+    ),
     closures: await db.all('SELECT line_id,cancelled_packages FROM outbound_line_closures WHERE order_id=?', [order.id]),
     added: await db.all("SELECT product_code,origin FROM outbound_lines WHERE order_id=? AND origin='added'", [order.id]),
   }));

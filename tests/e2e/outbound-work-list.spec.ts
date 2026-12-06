@@ -12,8 +12,28 @@ import {
   workOrder,
 } from './work-list-helpers';
 import { inputShipment, sendShipment } from './shipment-ui-helpers';
+import { e2eDatabase } from './inventory-helpers';
 
 const PANEL = '[data-testid="outbound-work-list"]';
+
+/** P5-1 同货主同包跨单唯一：本文件的临时作业项/条码事实不得污染后续 spec。 */
+async function clearActiveClaims() {
+  const db = e2eDatabase();
+  try {
+    await db.run(
+      "UPDATE outbound_work_items SET status='revoked',ended_at=UTC_TIMESTAMP(3),revoke_reason='e2e cleanup' WHERE status='active'",
+    );
+    await db.run(
+      "UPDATE outbound_pending_items SET status='revoked',revoked_at=UTC_TIMESTAMP(3),revoke_reason='e2e cleanup' WHERE status IN ('pending','assigned')",
+    );
+    await db.run('UPDATE scan_facts SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(3)) WHERE revoked_at IS NULL');
+  } finally {
+    await db.close();
+  }
+}
+
+test.beforeAll(clearActiveClaims);
+test.afterEach(clearActiveClaims);
 
 test('P4-1 作业清单：手输条码与无条码件重加入，整单保存后重开核对，库存始终不扣', async ({ page }) => {
   const order = await workOrder(page);
