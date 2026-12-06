@@ -63,6 +63,21 @@
 - **边界**：不做计费/单价/费用、B9 积木正式模板/自动发送、按趟重开/改车号/改数量、PDA/小程序、历史单据迁移、多租户/RBAC/审批、报表中心/页内 tabs。**下一批 P5-3**（P5-2 已合并，待启动）。
 - **t8 收口（2026-12-06/07，L3 R3 通过，已合并）**：验收 [P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)。L3 R1 `bfd5e1b2`：单测 993/993、目录 20/20、主 **455/456**（FL-17，已由 T25 `aa3bdf23` 修复：spec 6/6、repeat5 5/5）；L3 R2 `aa3bdf23`：单测 993/993、目录 20/20、主 **455/456**（FL-18，已由 T27 `c53d3057` 修复：p5-2 6/6、period-close 5/5、顺序 22/22）；**L3 R3 `c53d3057`（经批准第 3 次）通过**：单测 **993/993**、主 **456/456（flaky=0，exit 0，53.6m）**、目录 **20/20（exit 0，5.5m）**、汇总 `ok=true`。三轮均 `retries=0`、证据冻结；FL-17/FL-18 按关闭标准关闭。**054 已应用预览**（2026-12-07，用户批准）、**已合并 master `47a837a7` 并 push**、生产与实体设备未验收。**下一批 P5-3（P5-2 已合并，待启动）。**
 
+## P5-3 货主能力档案与独立条码目录（2026-12-07 **t1 规格/设计完成、requirements 门禁通过；实现待 T2/T3**；分支 `codex/p5-3-owner-capability-catalog`，worktree `.local/p5-3-work`，起点 `master@1f81cd9d`，迁移 **055/056**，未合并/push）
+
+- 口径：规格 [P5_3_SPEC.md](P5_3_SPEC.md)、设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)、`DECISION_LOG` P53-1…17；上游 [P5 交接登记](P5_HANDOVER_REGISTER.md) §6、[多货主规格](MULTI_OWNER_SPEC.md) §5/§7/§12、[多货主能力审计](MULTI_OWNER_CAPABILITY_AUDIT.md)。
+- **只读核对（2026-12-07）**：master `1f81cd9d`；054 已应用预览；下一号 055；`routes.ts` **32 path / 12 hideInMenu**、侧栏 **18**、报表分析 **5**（P5-3 不新增）；`master_owners` 只有 `preferred_measure_mode/preferred_pick_mode`；`custom_field_defs` 全局；`catalog_head id=1` 全局单目录；双计量已按行写聚合/桶。
+- **能力档案**：每货主连续版本 + 当前 head/revision；保存即生效、版本不可变、无回滚；新单绑定建单版本，旧单不回改。字段可见/必填/可搜索/导出（只收紧，`name/model` 不可隐藏/取消必填）、搜索展示顺序、计量默认+允许+商品覆盖、现场默认（两种始终可切换）、目录启用/列映射/单位/`full_exact` 解析。能力配置**不**新增页签/路由，挂 `/master-data?tab=owners` 行内“作业设置”抽屉。
+- **双计量**：A1–A7 以验证现有聚合层/桶层写链与合计为主；只修“新行默认未接货主能力”“出库看不到两层可用量”“allowed 未校验/商品覆盖缺失”；不改库存键/桶键/`stock_journal`/报表默认口径/`StockBalance`；一行仍一种模式，两层都有货时拆行。
+- **独立目录**：`catalog_versions.owner_code/owner_version_no/is_legacy/capability_version_id` + `catalog_owner_heads`；同货主完整码唯一、不同货主同码并存；按货主连续版本/原文件/旧版回放；Web 只供查资料/预填，不写库存、不截前三位；查码只查本货主当前版，他货主同码 422。
+- **旧全局目录**：现有版本全部 legacy/owner=NULL，不自动归属；`catalog_head` 冻结为只读 `catalog_legacy_head`；管理员可“复制为货主候选”（条目/原文件/哈希原样、不重新解析、不改码）再发布；原版本/扫描事实不变。
+- **055/056 判断**：055 能力档案（`owner_capability_versions`/`owner_capability_heads` + 入库/出库单 `capability_version_id` 可空）；056 目录 owner 化（owner/版本号/head 表/条目商品映射/旧 head 冻结）；056 依赖 055；down 有版本/绑定/owner 目录/商品映射拒绝；旧库新接口 409 `SCHEMA_NOT_MIGRATED`。**P12-1 原登记 055 顺延 057+**（P53-13）。
+- **权限/审计/错误码**：读登录态；能力保存、目录上传/复制/放弃/重建/发布 admin；operator 写 403 零写入；`owner.capability.save`/`catalog.upload|publish|copy_legacy` 审计；写命令幂等；错误码见 `P5_3_SPEC` §8。
+- **验收**：A1–A11（双计量/第三家/同码/不截码/旧版回放）+ P53-B1…P53-B7（能力档案/目录配置/权限/审计/幂等）+ P53-M1/P53-M2（055/056 up/down/回放）；第三家为合成数据、全部经配置/API 建立，不写死中新/加成。T4 独立验证、T5/T6 评审、T7 L3。
+- **任务**：T1 规格/设计/口径（本行，已完成）；T2 055/056 + 后端/契约/OpenAPI/定向测试；T3 Web 抽屉/`/catalog` 按货主/入出库表单与详情 + E2E/截图/impact-map；T4 独立验证；T5/T6 评审；T7 收口。
+- **边界/不做**：多租户/RBAC、货主编码展示、通用截码、拖拽表单生成器、PDA/小程序/B9、库存键/桶键/流水/报表默认口径、目录自动建商品/批次、xlsx/csv、历史单迁移、能力版本回滚、全量 test/E2E、合并/push。
+- **t1 只改 docs**：不建 055/056、不改 `apps/`/`packages/`/`tests/`、不应用数据库、不合并/不 push；T2 从 T1 requirements 门禁通过后启动。
+
 ## P9 报表分析 REPORTS-v1（2026-12-06 **只登记，未开工**；排在 P8 之后、Web 全页面验收之前）
 
 - 报表分析组最终 **6 张报表**：`/reports/details`、`/reports/stock-summary`（旧 `/reports/monthly` 重定向）、`/reports/stock-ledger`（复用 `/stock/journal` 读模型，侧栏一次）、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`；无页内 tabs、无报表中心/收藏页/批次页。
