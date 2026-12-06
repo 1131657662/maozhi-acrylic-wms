@@ -36,10 +36,18 @@ function versions(order: { revision: number; digest: string }) {
   return { revision: order.revision, digest: order.digest };
 }
 
+async function inventoryFingerprint(db: Database) {
+  return {
+    stock: await db.all('SELECT packages,weight_tonnes FROM stock_aggregate ORDER BY product_code'),
+    journal: await db.get('SELECT COUNT(*) AS n FROM stock_journal'),
+  };
+}
+
 test('P5-1 一趟一发货：草稿待补重量不可确认，补齐后确认生成 trip_id 唯一发货记录', async () => {
   const c = await setup();
   try {
     const order = c.order;
+    const inventoryBefore = await inventoryFingerprint(c.db);
     const started = tripListSchema.parse(
       (await c.send(`${c.path}/trips`, { ...versions(order), vehicleNo: 'P51-T1' }).expect(200)).body.data,
     );
@@ -72,6 +80,7 @@ test('P5-1 一趟一发货：草稿待补重量不可确认，补齐后确认生
     });
     assert.equal(early.status, 422);
     assert.equal(early.body.code, 'ACTUAL_QUANTITY_INCOMPLETE');
+    assert.deepEqual(await inventoryFingerprint(c.db), inventoryBefore);
     const confirmed = await c.send(`${c.path}/confirm`, {
       ...versions(started),
       tripId,
@@ -117,6 +126,7 @@ test('P5-1 一趟一发货：草稿待补重量不可确认，补齐后确认生
 test('P5-1 多趟/换车：空车换车保留旧车号，取消后下一趟独立', async () => {
   const c = await setup();
   try {
+    const inventoryBefore = await inventoryFingerprint(c.db);
     const started = tripListSchema.parse(
       (await c.send(`${c.path}/trips`, { ...versions(c.order), vehicleNo: 'P51-A' }).expect(200)).body.data,
     );
@@ -143,6 +153,7 @@ test('P5-1 多趟/换车：空车换车保留旧车号，取消后下一趟独�
     assert.equal(next.current?.tripNo, 2);
     assert.equal(next.items[0]?.status, 'cancelled');
     assert.equal(next.items[0]?.cancelReason, '空车离场');
+    assert.deepEqual(await inventoryFingerprint(c.db), inventoryBefore);
     console.log('P51_VEHICLE old=P51-A new=P51-B history=1 cancelled=1 next_trip=2');
   } finally {
     await c.dispose();
