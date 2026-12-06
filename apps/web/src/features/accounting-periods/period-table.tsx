@@ -39,16 +39,16 @@ export function PeriodTable({ items, loading, selected, select, close, reopen }:
         { title: t.columns.period, width: 120, render: (_, row) => <PeriodCell row={row} /> },
         { title: t.columns.status, width: 110, render: (_, row) => <PeriodStatusTag row={row} /> },
         {
-          title: t.columns.pendingInbound,
+          title: t.columns.unposted,
           width: 110,
           align: 'right',
-          render: (_, row) => <CountCell testId="period-pending-inbound" value={row.pending.inbound} />,
+          render: (_, row) => <CountCell testId="period-unposted" value={row.unpostedCount} />,
         },
         {
-          title: t.columns.pendingOutbound,
+          title: t.columns.carryover,
           width: 110,
           align: 'right',
-          render: (_, row) => <CountCell testId="period-pending-outbound" value={row.pending.outbound} />,
+          render: (_, row) => <CountCell testId="period-carryover" value={row.carryoverCount} />,
         },
         {
           title: t.columns.version,

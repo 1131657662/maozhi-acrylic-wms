@@ -6,6 +6,7 @@ import { actorFrom, ok } from '../../middleware/http.ts';
 import { AppError } from '../../shared/errors.ts';
 import { tripDetail, tripList, tripSummaries, tripVehicleChanges } from './read.ts';
 import { cancelTrip, changeTripVehicle, saveTrip, startTrip } from './service.ts';
+import { createTripDateCorrection, readTripDateCorrections } from './date-corrections.ts';
 
 function tripCommand(req: Request, res: Response) {
   return {
@@ -72,6 +73,30 @@ export function tripController(db: Database) {
       if (ids.length > TRIP_SUMMARY_MAX_IDS)
         throw new AppError('TRIP_SUMMARY_IDS_TOO_MANY', `一次最多查询 ${TRIP_SUMMARY_MAX_IDS} 个单据`, 422);
       ok(res, await tripSummaries(db, ids.map((id) => idSchema.parse(id))));
+    },
+    dateCorrections: async (req: Request, res: Response) => {
+      z.strictObject({}).parse(req.query);
+      ok(
+        res,
+        await readTripDateCorrections(
+          db,
+          idSchema.parse(req.params.id),
+          z.uuid().parse(req.params.tripId),
+        ),
+      );
+    },
+    dateCorrection: async (req: Request, res: Response) => {
+      const command = tripCommand(req, res);
+      ok(
+        res,
+        await createTripDateCorrection(db, {
+          orderId: command.orderId,
+          tripId: command.tripId,
+          input: command.input,
+          key: command.key,
+          actor: command.actor,
+        }),
+      );
     },
   };
 }

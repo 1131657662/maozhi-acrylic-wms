@@ -20,8 +20,8 @@ export function ClosePeriodModal({ row, close, done }: Props) {
   const detail = useAccountingPeriod(row.period);
   const mutation = useClosePeriod();
   const submitting = useRef(false);
-  const pending = detail.data?.pending ?? row.pending;
-  const blocked = pending.total > 0;
+  const unposted = detail.data?.pendingDocuments.unposted.total ?? row.unpostedCount;
+  const blocked = unposted > 0;
   const submit = async () => {
     if (submitting.current || blocked) return;
     submitting.current = true;
@@ -66,6 +66,9 @@ function ConfirmSection({ row }: { row: AccountingPeriodView }) {
     <>
       <Alert type="warning" showIcon title={t.closeForm.intro} />
       <Typography.Paragraph style={{ margin: 0 }}>{t.closeForm.recordNote}</Typography.Paragraph>
+      {row.carryoverCount > 0 && (
+        <Alert type="info" showIcon title={t.closeForm.carryoverNote(row.carryoverCount)} />
+      )}
       <Typography.Text strong>{t.closeForm.version(row.version + 1)}</Typography.Text>
     </>
   );

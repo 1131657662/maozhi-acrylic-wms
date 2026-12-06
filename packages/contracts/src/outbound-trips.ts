@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { plateSchema } from './vehicles.ts';
+import { businessDateSchema } from './business-date.ts';
 import {
   OUTBOUND_ACTUAL_MAX_GRAMS,
   OUTBOUND_ACTUAL_MAX_PACKAGES,
@@ -126,6 +127,46 @@ export const tripVehicleChangeSchema = z.object({
 });
 export type TripVehicleChange = z.infer<typeof tripVehicleChangeSchema>;
 export const tripVehicleChangeListSchema = z.object({ items: z.array(tripVehicleChangeSchema) });
+export const TRIP_DATE_CORRECTION_REASON_MIN = 2;
+export const TRIP_DATE_CORRECTION_REASON_MAX = 500;
+export const tripDateCorrectionText = {
+  notMigrated: '当前数据库未应用 054，趟级业务日期更正暂不可用；请先完成迁移',
+  notCorrectable: '仅已确认趟次可更正业务日期',
+  dateUnchanged: '新业务日期与当前有效业务日期相同，未新增更正记录',
+  documentLevelRequired: '该出库单有多个趟次，请按趟更正业务日期',
+  missingDate: '该趟缺少有效业务日期，不能更正',
+  orderClosed: '出库单已撤销或作废，不能更正趟次业务日期',
+} as const;
+export const tripDateCorrectionInputSchema = z.strictObject({
+  businessDate: businessDateSchema,
+  reason: z.string().trim().min(TRIP_DATE_CORRECTION_REASON_MIN).max(TRIP_DATE_CORRECTION_REASON_MAX),
+  backdateConfirmed: z.boolean().optional(),
+});
+export type TripDateCorrectionInput = z.infer<typeof tripDateCorrectionInputSchema>;
+export const tripDateCorrectionSchema = z.strictObject({
+  id: z.uuid(),
+  orderId: z.string(),
+  tripId: z.uuid(),
+  tripNo: z.number().int().positive(),
+  seq: z.number().int().positive(),
+  beforeDate: businessDateSchema,
+  afterDate: businessDateSchema,
+  reason: z.string(),
+  actor: z.string(),
+  createdAt: z.string(),
+});
+export type TripDateCorrection = z.infer<typeof tripDateCorrectionSchema>;
+export const tripDateCorrectionHistorySchema = z.strictObject({
+  tripId: z.uuid(),
+  tripNo: z.number().int().positive(),
+  businessDate: businessDateSchema.nullable(),
+  effectiveBusinessDate: businessDateSchema.nullable(),
+  revision: z.number().int().nonnegative(),
+  allowed: z.boolean(),
+  blockedReason: z.string().nullable(),
+  records: z.array(tripDateCorrectionSchema),
+});
+export type TripDateCorrectionHistory = z.infer<typeof tripDateCorrectionHistorySchema>;
 
 export const TRIP_SUMMARY_MAX_IDS = 100;
 const tripSummaryTripSchema = z.object({

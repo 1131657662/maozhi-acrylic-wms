@@ -348,6 +348,13 @@ function parameters(operation: Operation): object[] {
     });
   if (operation.path.includes('{id}'))
     result.push({ in: 'path', name: 'id', required: true, schema: { type: 'string' } });
+  if (operation.path.includes('{tripId}'))
+    result.push({
+      in: 'path',
+      name: 'tripId',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
   if (operation.path.includes('{targetId}'))
     result.push({ in: 'path', name: 'targetId', required: true, schema: { type: 'string', maxLength: 100 } });
   if (operation.path.includes('{catalog}'))

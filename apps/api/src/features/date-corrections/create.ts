@@ -15,6 +15,7 @@ import { documentSyncDates, syncDocumentEffectiveDate } from '../inventory/effec
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
 import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
+import { assertDocumentDateCorrectionTripLevel, mirrorDocumentDateCorrection } from '../trips/date-corrections.ts';
 import { dateCorrectionDocument, readDateCorrections } from './read.ts';
 
 interface Command extends CorrectionTarget {
@@ -43,6 +44,8 @@ async function append(db: Database, record: DateCorrection) {
   );
 }
 async function correct(db: Database, command: Command) {
+  // P5-2：多趟出库单的整单日期更正必须 422，零写入；单趟仍走兼容路径。
+  if (command.kind === 'outbound') await assertDocumentDateCorrectionTripLevel(db, command.id);
   const row = await dateCorrectionDocument(db, command, true);
   await assertWarehouseOpen(db, String(row.warehouse_code));
   const current = await readDateCorrections(db, command);
@@ -71,6 +74,16 @@ async function correct(db: Database, command: Command) {
   await append(db, record);
   // P3-0a：确认流水随单据有效业务日期移动，只改归属日，不改数量、不新增流水。
   const journalRows = await syncDocumentEffectiveDate(db, command.kind, command.id, validated.businessDate);
+  // P5-2：单趟出库的兼容路径同时补一条趟级更正链，使趟有效业务日/月单与整单更正一致。
+  const tripCorrection =
+    command.kind === 'outbound'
+      ? await mirrorDocumentDateCorrection(db, {
+          orderId: command.id,
+          afterDate: validated.businessDate,
+          reason: input.reason,
+          actor: command.actor,
+        })
+      : null;
   await audit(db, command.actor, {
     action: `date-correction.${command.kind}`,
     targetId: command.id,
@@ -84,6 +97,7 @@ async function correct(db: Database, command: Command) {
       businessDateConfirmation: validated,
       journalEffectiveDate: validated.businessDate,
       journalRows,
+      ...(tripCorrection ? { tripCorrectionId: tripCorrection.id, tripSeq: tripCorrection.seq } : {}),
       ...(command.kind === 'inbound' ? { receiptNo: row.receipt_no } : { orderNo: row.order_no }),
     },
   });

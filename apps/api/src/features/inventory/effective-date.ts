@@ -72,6 +72,36 @@ export async function documentEffectiveBusinessDate(
   return day(row?.day);
 }
 
+/** P5-2 趟次有效业务日 SQL：最新趟级更正 > 趟次原始业务日期。仅调用已应用 054 的库。 */
+export function outboundTripEffectiveDateSql(alias = 't'): string {
+  return `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c
+    WHERE c.trip_id=${alias}.id ORDER BY c.seq DESC LIMIT 1),${alias}.business_date)`;
+}
+
+/** 单趟当前有效业务日期（最新更正 > 原趟业务日期）。 */
+export async function outboundTripEffectiveDate(db: Database, tripId: string): Promise<string | null> {
+  const row = await db.get(
+    `SELECT ${outboundTripEffectiveDateSql('t')} AS day FROM outbound_trips t WHERE t.id=?`,
+    [tripId],
+  );
+  return day(row?.day);
+}
+
+/**
+ * P5-2 趟级日期更正只移动该趟确认流水（shipment.operation_id）的 effective_date，
+ * 不改数量、不新增/删除流水，也不改 outbound_trips/ outbound_shipments.business_date 原值。
+ */
+export async function syncTripEffectiveDate(db: Database, tripId: string, date: string): Promise<number> {
+  const result = await db.run(
+    `UPDATE stock_journal j
+     JOIN outbound_shipments sh ON sh.operation_id=j.operation_id
+     SET j.effective_date=?,j.effective_date_source='business_date'
+     WHERE sh.trip_id=? AND j.source_del_flag=0`,
+    [date, tripId],
+  );
+  return result.changes;
+}
+
 function journalDates(rows: Record<string, unknown>[]): EffectiveDate[] {
   return rows
     .map((row) => {

@@ -45,7 +45,8 @@ export async function closeAccountingPeriod(db: Database, command: CloseCommand)
         version: row.version,
       });
     const pending = await readPendingDocuments(tx, period);
-    if (pending.inbound.total + pending.outbound.total > 0)
+    // P5-2：只有 unposted（本月已发生待入账）阻断；carryover（余量待提）只进提示与审计摘要。
+    if (pending.unposted.total > 0)
       throw new AppError('ACCOUNTING_PERIOD_HAS_PENDING', accountingPeriodText.pending, 422, { period, pending });
     const version = (row?.version ?? 0) + 1;
     if (!row)
@@ -76,6 +77,11 @@ export async function closeAccountingPeriod(db: Database, command: CloseCommand)
         lineCount: snapshot.lineCount,
         totalPackages: snapshot.totalPackages,
         totalWeightGrams: snapshot.totalWeightGrams,
+        carryover: {
+          count: pending.carryover.count,
+          packages: pending.carryover.packages,
+          weightGrams: pending.carryover.weightGrams,
+        },
       },
     });
     const detail = await readAccountingPeriod(tx, period);

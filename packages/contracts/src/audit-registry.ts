@@ -124,6 +124,11 @@ export const auditActions: Record<string, AuditActionDefinition> = {
   'business-date.outbound': entry('更正出库日期', 'outbound', true, ['businessDate']),
   'date-correction.inbound': entry('更正已入账入库日期', 'inbound', true, ['businessDate', 'reason']),
   'date-correction.outbound': entry('更正已入账出库日期', 'outbound', true, ['businessDate', 'reason']),
+  'outbound-trip.date-correction': entry('更正趟次业务日期', 'outbound', true, [
+    'tripNo',
+    'businessDate',
+    'reason',
+  ]),
   'master.create': entry('新增基础资料', 'master', false, ['name', 'active']),
   'master.update': entry('修改基础资料', 'master', false, ['name', 'active']),
   'master.import': entry('导入基础资料', 'master', false, [
@@ -291,6 +296,7 @@ export const auditActions: Record<string, AuditActionDefinition> = {
     'version',
     'snapshotVersion',
     'lineCount',
+    'carryover',
   ]),
   'accounting-period.reopen': entry('重开关账', 'accounting-period', true, ['status', 'version', 'reason']),
   'accounting-period.read': entry('查看会计期间', 'accounting-period', false, []),
