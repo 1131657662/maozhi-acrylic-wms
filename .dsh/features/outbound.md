@@ -189,3 +189,4 @@ scan_closed_at 独立于 status，只表示「结束扫码」
 - 006 待归行：`GET/POST /outbound/:id/trips/:tripId/pending-items` + assign/revoke；未归行/归入未装行确认 422；正式加行后归行，确认只扣 006 实际量；clientKey 重放同 ID，跨单 tripId+ck 404。
 - 读模型：详情/发货/出库列表剩余 = max(计划 − 有效已发 − 已结束待发, 0)；`GET /outbound/trip-summaries?ids=` 批量 chip 摘要（最多 100，未知 found:false）；工作台 pending/stale 全量剩余>0 或存在 activeTrip，API count 与 Web 可见规则一致。
 - 不变量：只读/作业/计划/待归行/结束行均不写 `stock`/`stock_buckets`/`stock_journal`/发货；库存只由 Web 确认在单事务写入；PDA/小程序冻结，仅保持旧报文兼容。
+- 状态：产品 `8d720c17` / L3 `bf8f9d1`，已合并 master `335a2178`（--no-ff，origin 同步）；053 已应用预览 `maozhi_preview_ee33f6c8441a55c0`（trips=8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）；L3 单测 978/978、E2E 主 449/449 + 目录 20/20、flaky 0；下一批 P5-2。

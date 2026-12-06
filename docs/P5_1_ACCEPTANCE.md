@@ -1,6 +1,6 @@
 # P5-1 验收：趟次、改货与余量
 
-> 批次：P5-1（[P5 交接登记](P5_HANDOVER_REGISTER.md) 顺序 4）；分支 `codex/p5-1-trips-plan-changes`（起点 `master@1db3ffb2`）；本批**不合并 master、不应用预览/样本库**。
+> 批次：P5-1（[P5 交接登记](P5_HANDOVER_REGISTER.md) 顺序 4）；分支 `codex/p5-1-trips-plan-changes`（起点 `master@1db3ffb2`）；**已合并 master `335a2178`（--no-ff）并 push，053 已应用预览**；生产/实体设备未验收。
 > 依据：[P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](P5_1_DESIGN.md)、`DECISION_LOG` P51-1…P51-15、[P5_0_ACCEPTANCE.md](P5_0_ACCEPTANCE.md)。
 > 边界：区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本文件只覆盖前 3 项与本地合成库验证。
 
@@ -13,9 +13,12 @@
 | 代码 SHA（产品） | `8d720c17`（t14 文档收口；代码 `773dab5`） |
 | L3 SHA | **`bf8f9d1`（产品代码同 `8d720c17` + 仅 E2E/旧测试期望修复）** |
 | 迁移 | 仅 **053**：7 张表 + 发货/会话/扫码事实/计划行关联列；本批无 054/055 |
-| 合并 / 预览 | **未合并 master、未 push；053 未应用预览/样本库** |
+| 合并 | **master `335a2178`**（parents `1db3ffb2` + `72edf44`，`merge: P5-1 trips, plan changes and line remainder`；origin/master 同步） |
+| 预览 053 | **已应用预览** `maozhi_preview_ee33f6c8441a55c0`：7 张 P5-1 表、`outbound_trips=8`；库存指纹 **126 行/4637 包/1393.1562 吨**、legacy 1、journal 846、bucket 0，与合并前一致 |
 | 实现范围 | 多趟/换车/同车多收货方、计划取消/新增规格/加量减量、逐行结束待发、006 待归行/正式加行、趟次 chip 批量摘要；Web+API，PDA/小程序冻结 |
 | 明确不做 | 月单/跨月/按趟更正（P5-2）、独立条码目录（P5-3）、库存键/桶键/流水/报表口径、在途/预占、历史单据迁移、多租户/RBAC/审批、新侧栏/路由、生产/样本库写入 |
+
+预览指纹为只读核对（`fixed-preview.json`）：`schema_migrations` 已应用 `053_p51_trips_plan_changes`；7 张 P5-1 表存在；`outbound_trips=8`；`stock_aggregate=126/4637/1393.1562`、`stock_legacy=1`、`stock_journal=846`、`stock_buckets=0`。未写入生产/样本库。
 
 ### 1.1 提交链
 
@@ -35,6 +38,9 @@
 | `57c4486` | t6 验收 R1 记录（仅 docs） |
 | `68c5bc3` | t6 E2E R2 测试隔离修复（条码 claim/趟次变更断言/首屏滚动） |
 | `bf8f9d1` | t6 E2E R3 日期控件提交修复（仅测试） |
+| `72edf44` | t6 收口验收/台账/.dsh（仅 docs/.dsh） |
+| **`335a2178`** | **--no-ff 合并 master（parents `1db3ffb2` + `72edf44`）** |
+| closeout | `codex/p5-1-closeout`：合并后 docs/.dsh 收尾（本文件 053 应用/预览指纹） |
 
 ## 2. 验收结果
 
@@ -121,7 +127,7 @@
 
 ## 5. 边界与后续
 
-- **不合并 master、不 push、不应用预览/样本库**；053 只在隔离测试库演练。
+- **已合并 master `335a2178` 并 push；053 已应用预览**；生产/实体设备仍未验收，不得写成已验收。
 - PDA/小程序冻结：未改页面/队列/协议；只保证旧报文兼容。
 - P5-2（月单/跨月/按趟更正/重印）与 P5-3（货主能力/独立条码目录）不在本批。
 - 生产/实体设备、预览库应用均未做，不得写成已验收。
