@@ -36,5 +36,8 @@ export async function setReportRange(page: Page, fromDay: string, toDay: string)
   await inputs.nth(0).press('Tab');
   await inputs.nth(1).fill(toDay);
   await inputs.nth(1).press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(inputs.nth(0)).toHaveValue(fromDay);
+  await expect(inputs.nth(1)).toHaveValue(toDay);
   await page.getByRole('button', { name: /查\s*询/ }).click();
 }
