@@ -258,9 +258,9 @@ Web 可在出库单当前行输入／粘贴条码搜索，也可直接选具体�
 | PRE-2 | **L0 token 基线**：`check:design-tokens` 在本批前有 8 条未登记基线条目（`app-header/style.css` 5 条、`sidebar-menu/style.css` 3 条；AF-WLS-5 记录、相对 master 无 diff、非本批引入）。为使 L0 可用，按工具既有 allowlist 机制登记为 `batch: "B0"`（基线遗留，非清理批，待 UI token 批迁移后删除）；`B0` 只用于已核对的基线，**不得用于新增裸值**。登记后 `check:design-tokens` 现有 18、新增 0、exit 0。 | `scripts/design-tokens/allowlist.json`、`docs/AUDIT_FINDINGS.md` AF-WLS-5 |
 | PRE-3 | **L1 impact-map 与 fail closed**：`tests/e2e/impact-map.json` 路径前缀→spec，最长前缀命中；覆盖全部 119 个 spec、**103 个 map 前缀**，`master-data/custom-fields` 子目录只跑 `custom-fields.spec.ts`，inbound/outbound 各自 spec，契约/迁移/根配置映射 `all`；**`scripts/`、`scripts/mysql/` 与 E2E 服务器/夹具脚本映射 `all`（不再整体 skip）**，docs/.dsh/小程序/PDA/单测目录显式跳过。变更集 = `git diff`（含删除）+ 未跟踪文件（`git status --porcelain -z --untracked-files=all`）；未映射路径**列出并 exit 1**，不跑 smoke；未跟踪新文件按路径映射、删除产品文件仍选 spec、删除 spec 明确 fail closed；spec 改动只跑自身、helper/夹具跑全部；主套件与目录套件分别用对应 config 串行运行。`--dry-run`/`--paths` 只用于排障与验证。 | `tests/e2e/impact-map.json`、`scripts/e2e-impact.ts`、`scripts/e2e-impact/{map,changes}.ts` |
 | PRE-4 | **L2 批次收口**：`npm run build` + 定向 API/单测 + L1 受影响 E2E；**不跑完整 `npm run test`（737 项）与完整 E2E**。纯文档/文案批按既有口径 L0 + 构建、不跑 E2E、沿用上一轮完整证据并注明 HEAD；迁移相关加 up/down 演练、owner 空值/指纹与聚合差核对。 | `AGENTS.md`「验证与证据」 |
-| PRE-5 | **L3 合并队列**：合并 master 前完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）**各一次**，硬门禁；失败证据/flaky 台账/登录预算按「E2E 稳定性 P0 止血」条执行。**L3 通过后又改产品代码 → 按 impact-map 重跑受影响 E2E，再决定是否重新全量**；同一批不重复跑完整 E2E。 | `AGENTS.md`「验证与证据」「分支与提交纪律」 |
+| PRE-5 | **L3 合并队列**：合并 master 前完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）**各一次**，硬门禁；失败证据/flaky 台账/登录预算按「E2E 稳定性 P0 止血」条执行。**L3 通过后只允许 docs 变化；产品/测试代码再改必须新 SHA 再做新 L3**（TB-5）；旧「按 impact-map 重跑受影响 E2E 再决定是否全量」不再作为 L3 仍通过的依据。 | `AGENTS.md`「验证与证据」「分支与提交纪律」、`TEAM_TEST_GOVERNANCE.md` §5 |
 
-规则：①本分层只调整「什么时候跑、跑哪一部分」，不删测试、不降覆盖；②impact-map 无映射不得静默跳过、不得退回 smoke，新增/改名 spec 或新增目录须同步映射（单测校验全部 spec 均被映射）；③文案 allowlist 与 token `B0` 均为已登记既有项，新增豁免须写明原因并登记本台账；④L3 后代码有改必须重跑受影响 E2E，不得用旧的完整证据声称通过；⑤本批已按用户授权合并 master（merge `effd89b`）；此后若再改此口径须另开分支并重新登记。
+规则：①本分层只调整「什么时候跑、跑哪一部分」，不删测试、不降覆盖；②impact-map 无映射不得静默跳过、不得退回 smoke，新增/改名 spec 或新增目录须同步映射（单测校验全部 spec 均被映射）；③文案 allowlist 与 token `B0` 均为已登记既有项，新增豁免须写明原因并登记本台账；④L3 后只允许 docs 变化；产品/测试代码有改必须新 SHA 再做新 L3（TB-5），不得用旧证据或仅按 impact-map 重跑声称通过；⑤本批已按用户授权合并 master（merge `effd89b`）；此后若再改此口径须另开分支并重新登记。
 
 证据：`npm run check:preflight` exit 0（`check:copy` 0 命中：业务豁免 15、存量 12；`check:design-tokens` 现有 18、新增 0、待清理 0；`check:hover-tooltip` 0）；**L1 单测 18/18**（t6 后），`npm run test:e2e:impact -- --paths=apps/web/src/features/business-date/` 实跑只跑 `business-date.spec.ts`（1 passed，42s）；t6 `8b5436c` 修复未跟踪/删除与 `scripts/` 漏判、t7 复核 pass（全部脚本 108/108）；L2/L3 为口径登记，本批未跑完整 L3 全量。验收记录见 [TEST_PREFLIGHT_ACCEPTANCE.md](TEST_PREFLIGHT_ACCEPTANCE.md)（t4/t7 复核 pass；AF-TP-1/2 已关闭）。
 
@@ -286,6 +286,28 @@ Web 可在出库单当前行输入／粘贴条码搜索，也可直接选具体�
 规则：①本条与「测试预检 L0/L1/L2/L3（生效）」并存，不改变 L0/L1/L2/L3 的跑测时机与范围，只把 PRE-5 的「完整 test + 完整 E2E 各一次」细化为「同 SHA 同条件一次常规 L3 + 失败诊断」；②已合并批次（P3-0a/b R9/R10）的历史证据保持原样，不回填、不改写；③t6 的脚本改造只影响「主/目录是否短路」，不改变任何 spec 内容与断言；④本条自 2026-12-01 起对新批次生效，后续若再改口径须另开 `codex/*` 分支并重新登记；⑤不写产品代码、不改测试内容、不合并 master。
 
 证据：`docs/E2E_FLAKE_LEDGER.md`（FL-10 已关闭、**FL-11 开放**、§1.1 关闭标准）；`docs/P3_0_ACCEPTANCE.md` §4/§5（R9 两次 390+1、R10 391+20、L3 通过 ≠ FL-11 解决）；`AGENTS.md`「验证与证据」四层定义与「L3 失败诊断与重跑纪律」。
+
+## 团队测试预算与防重跑（生效，2026-12-06 登记）
+
+2026-12-06 按 P5-2 已执行的团队测试纪律，把「谁在什么时候跑哪一层、每批最多几次、失败如何缩小复现、如何留台账」从队长本地台账提升为 Git 内生效治理，防止后续批次在实现/评审阶段反复跑全量、同 SHA 反复全量、失败不隔离直接重跑。**目标不是省掉全量，而是不把全量当调试回路：L3 的完整 test + 完整 E2E 必须跑、L3 未通过不得合并；本条只补充执行边界，不改变 L0/L1/L2/L3 定义、测试内容、断言与覆盖；详细清单、台账模板与违规示例见 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md)，`AGENTS.md`「验证与证据」同步硬规则。**
+
+| # | 决定（2026-12-06 生效） | 落点 |
+|---|---|---|
+| TB-1 | **全量只属 L3，且 L3 必须跑全量**：T2/T3/T4/T5/T6/T7 禁止 `npm run test` 全量与 `npm run test:e2e` 全量；只跑任务合同的定向命令。T1 纯文档批按 L0 + 构建、不跑 E2E；L3 的完整 test + 完整 E2E 是正确性门禁，不得跳过/削减/只跑一部分。 | `AGENTS.md`「团队测试预算与防重跑」1；`TEAM_TEST_GOVERNANCE` §3/§5 |
+| TB-2 | **T5 只做 L2**：`check:preflight` + `build` + 定向 API/单测 + `test:e2e:impact --base=origin/master` 受影响 spec；本批有迁移时加 up/down/再 up、旧库 409 `SCHEMA_NOT_MIGRATED`、库存/流水指纹核对、预览重建。 | `TEAM_TEST_GOVERNANCE` §4 |
+| TB-3 | **T6/T7 只读评审**：最多单 spec/单用例复现（必要时 `--repeat-each=5`）；禁止用重跑全量代替评审，禁止改产品/测试代码。 | `TEAM_TEST_GOVERNANCE` §3/§6 |
+| TB-4 | **T8 才跑 L3**：在最终稳定 SHA 上完整 `npm run test` 与完整 `npm run test:e2e` 各一次；主套件与目录套件分别执行、分别记录、分别判定，任一失败即 L3 未通过。 | `TEAM_TEST_GOVERNANCE` §5；`AGENTS.md` L3 表 |
+| TB-5 | **次数与 SHA**：同 SHA 同条件只允许一次常规 L3；每批最多 2 次 L3（含失败轮），第 3 次须队长/用户明确批准并在测试台账写原因；**L3 后只允许 docs 变化；产品/测试代码再改必须新 SHA 再做新 L3**。旧「L3 后按 impact-map 重跑受影响 E2E 再决定是否全量」不再作为 L3 仍通过的依据（取代 PRE-5 该句）。 | `TEAM_TEST_GOVERNANCE` §5；本文件 PRE-5；`AGENTS.md`「L3 后只允许 docs 变化」 |
+| TB-6 | **失败处理**：先冻结 trace/截图/JSON/API 日志到 `.local/evidence/<轮次>/`；分类 产品/测试/环境/共享状态；隔离到单 spec→单用例→`--repeat-each=5` 并记录通过数；测试/环境修复只重跑受影响面，产品修复走定向 + L1；禁止 retries/sleep/fixme/放宽断言掩盖。 | `TEAM_TEST_GOVERNANCE` §6；`E2E_FLAKE_LEDGER` §1.1 |
+| TB-7 | **单跑者与串行**：L2 由 T5、L3 由 T8；同一时间只允许一个重负载；先清理 4313/5176/4312/5175 残留进程与 `maozhi_test_*` 临时库（确认非开发/预览/他人库）；`retries=0`、`workers=1`；环境冲突按环境失败停止。 | `TEAM_TEST_GOVERNANCE` §7 |
+| TB-8 | **impact-map 先行**：新增/改名 spec、目录或夹具先同步 `tests/e2e/impact-map.json`；L1 无映射列出并 exit 1，不得跳过或退回 smoke。 | `TEAM_TEST_GOVERNANCE` §8；`AGENTS.md`「impact-map 无映射 fail closed」 |
+| TB-9 | **测试运行台账**：每次 L2/L3/隔离复现登记 SHA、执行人、层级、命令、范围、结果、用时、证据、是否 L3；主/目录分开；台账放 `.local/<batch>-test-ledger.md`，不进 Git，不替代 `E2E_FLAKE_LEDGER`。 | `TEAM_TEST_GOVERNANCE` §9 |
+| TB-10 | **测试代码修改**：先证明旧写法稳定失败，再说明改动前后复现率、调用方回归、是否降低覆盖；测试改动与产品改动同等评审/登记；禁止用 retries/sleep/fixme/放宽断言掩盖。 | `TEAM_TEST_GOVERNANCE` §10；TG-10 |
+| TB-11 | **全量必跑，不是可选项**：L3 完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别）是正确性门禁，必须执行；不得以节省时间为由跳过、削减或只跑一部分；不得把「L3 通过」写成可以省略。 | `TEAM_TEST_GOVERNANCE` §1/§5；`AGENTS.md`「用户澄清」 |
+| TB-12 | **L3 未通过不得合并**：产品缺陷/测试缺陷/环境问题都必须定位；既有 FL 例外也必须用户明确批准；不允许带病提交、带病合并；不允许用 retries 刷绿。 | `TEAM_TEST_GOVERNANCE` §5；`AGENTS.md`「用户澄清」；`E2E_FLAKE_LEDGER` §1.1 |
+| TB-13 | **不把全量当调试回路**：实现/评审阶段用定向测试 + L1 + 评审 + 验收例建立高置信；最终 L3 仍必须跑；L3 失败一次即冻结/分类/隔离并落新 SHA，不是同 SHA 反复全量；不要求一次就绿，但每次失败必须说明根因、修复与新 SHA 再 L3；每批最多 2 次，第 3 次须队长/用户批准。 | `TEAM_TEST_GOVERNANCE` §1/§5/§6；`AGENTS.md`「用户澄清」 |
+
+规则：①本条只补充执行边界，**不改变** L0/L1/L2/L3 定义与「测试治理与 L3 失败诊断」TG-1…TG-12；②与 PRE-5 冲突处按 TB-5 执行（L3 后只允许 docs；代码/测试再改新 SHA 新 L3），旧句保留历史；③每批 L3 次数、第 3 次批准、测试台账必须可核；④T5/T6/T7/T8 的角色预算见 `TEAM_TEST_GOVERNANCE` §3–§5；⑤本条自 2026-12-06 起对新批次生效；后续若改 L0–L3 定义仍须另开 `codex/*` 分支并重新登记；⑥只改文档，不改产品代码/测试/迁移，不合并/不 push；⑦**TB-11…TB-13 为用户 2026-12-06 明确**：全量必跑（不是可选项）、L3 未通过不得合并（含 FL 例外须批准）、不把全量当调试回路；不得以节省时间为由跳过/削减/只跑一部分，也不得把 L3 通过写成可省略。
 
 ## P3-0c 撤销/更正业务日期：默认原业务日、可选新日、F1 统一（生效，实现口径；**已按授权合并 master：merge `b1e95db`**）
 

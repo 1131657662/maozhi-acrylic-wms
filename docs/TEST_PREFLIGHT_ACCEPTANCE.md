@@ -135,6 +135,7 @@ t4 只读评审 **verdict=pass**（分支 @`cef7ac3`，未改实现）：check:c
 - **impact-map 可靠性缺口**：t6 `8b5436c` 已修复、t7 复核 pass；AF-TP-1/2 已关闭（详见第 4/6 节与 `AUDIT_FINDINGS`）。
 - **design-tokens B0**：8 条基线遗留待 UI token 批迁移后删除；B0 不得用于新增裸值。
 - **后续扩展**：新增/改名 E2E spec 或目录必须同步 `tests/e2e/impact-map.json`；新增文案业务词/存量豁免须在 `scripts/copy/allowlist.json` 写明原因并更新台账。
+- **团队执行边界（2026-12-06）**：L0–L3 定义与本文件验收历史不变；T1–T8 的跑测预算、**全量必跑/L3 未通过不得合并**、防重跑、串行单跑者与测试台账规则见 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) 与 `DECISION_LOG` TB-1…TB-13。
 
 ---
 
@@ -143,3 +144,4 @@ t4 只读评审 **verdict=pass**（分支 @`cef7ac3`，未改实现）：check:c
 - 2026-11-30：新建本记录（t5 收口）。分支 `codex/test-preflight`（起点 `master@2ad1eb2`）；t5 时点 HEAD `cef7ac3`；t4 复核 pass；未合并 master，未跑完整 L3。
 - 2026-11-30：t6 `8b5436c` 修复 impact-map 未跟踪/删除与 `scripts/` 漏判，t7 复核 pass；本记录同步最终字节（HEAD `8b5436c`、103 前缀、18/18、108/108、AF-TP-1/2 关闭），`.dsh`/台账/计划/`DECISION_LOG` 同步；仍未合并 master、未跑完整 L3。
 - 2026-11-30：t8 `a0974ca` 同步 t7 后文档最终字节；t9 按用户授权以 `--no-ff` 合并 master（merge `effd89b`，parents `2ad1eb2` + `a0974ca`，origin/master 同步），本记录/台账/计划/`DECISION_LOG`/`.dsh` 改「已合并」并写入合并信息；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
+- 2026-12-06：补团队执行边界指针；L0–L3 定义与历史验收不变，新增 `TEAM_TEST_GOVERNANCE.md`（全量必跑、L3 未通过不得合并、防重跑、L2/L3 角色预算与台账）；只改文档，不改产品代码/测试/迁移。
