@@ -11,9 +11,11 @@ export const workListCopy = {
   hint: '作业清单只记录本次准备发货的包装与件重；未在网页确认发货前不扣库存，也不生成库存流水。',
   readOnly: '本单已发货或已关闭，作业清单只读，请按发货更正或撤销流程处理。',
   attempt: (attemptNo: number) => `第 ${attemptNo} 次作业`,
+  trip: (tripNo: number) => `本单 · 第 ${tripNo} 趟`,
   noAttempt: '尚未开始作业',
   sessionOpen: '作业中',
   sessionClosed: '已结束',
+  nextAttempt: '待开新作业次',
   summary: (items: number, pieces: number, grams: number) =>
     `本次有效：${items} 项 · ${pieces} 件 · ${tonnes(grams)} 吨`,
   linesTitle: '按商品行加入',

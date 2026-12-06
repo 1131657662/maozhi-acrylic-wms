@@ -23,10 +23,30 @@ import { CustomFieldReadonlySection, CustomFieldLineValues } from '../custom-fie
 import { productLabel } from '../../lib/product-label';
 import { lineMeasureMeta } from '../document-lines/measure-format';
 import { WorkListPanel } from '../work-list/panel';
+import { TripsSection } from './p5-1/trips-section';
+import { p51Copy } from './p5-1/copy';
+import { usePendingItems } from './p5-1/use-pending-items';
+import { useTripDetail, useTrips } from './p5-1/use-trips';
 
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
   const admin = useIsAdmin();
   const { data: shipments, error: shipmentError, refetch: reload } = useShipments(order.id);
+  const trips = useTrips(order.id, !order.historyReadOnly);
+  const trip = trips.data?.current ?? null;
+  const tripDetail = useTripDetail(order.id, trip?.id);
+  const pending = usePendingItems(order.id, trip?.id);
+  const unassigned = pending.data?.items.filter((item) => item.status === 'pending').length ?? 0;
+  const tripLabel = trip
+    ? p51Copy.confirmTrip(trip.tripNo)
+    : trips.data
+      ? p51Copy.confirmTripPending(trips.data.nextTripNo)
+      : '本单';
+  const confirmBlock =
+    trip?.status === 'weight_pending'
+      ? p51Copy.confirmWeightPending
+      : unassigned > 0
+        ? p51Copy.confirmPendingUnassigned(unassigned)
+        : null;
   const [entry, setEntry] = useState<ShipmentList | null>(null);
   const [awaitingResult, setAwaitingResult] = useState(false);
   const region = useRef<HTMLElement>(null);
@@ -64,10 +84,12 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
       measureMode: line.measureMode ?? 'package_tonne',
       productModel: line.productModel ?? null,
     });
+  const closedLineIds = order.lines.filter((line) => line.pendingClosed).map((line) => line.id);
   return (
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
       <ShipmentMetrics order={order} data={shipments} />
+      <TripsSection order={order} editable={editable} />
       <section className="object-main" ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
         <h2>{copy.items}</h2>
         {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
@@ -81,6 +103,11 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
             stale={!!stale}
             awaitingResult={awaitingResult}
             trackResult={setAwaitingResult}
+            tripId={trip?.id ?? null}
+            tripDetail={tripDetail.data ?? null}
+            tripLabel={tripLabel}
+            confirmBlock={confirmBlock}
+            closedLineIds={closedLineIds}
             close={() => {
               setEntry(null);
               setAwaitingResult(false);

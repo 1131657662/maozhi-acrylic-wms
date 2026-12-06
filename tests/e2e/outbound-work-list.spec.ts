@@ -39,45 +39,45 @@ test('P4-1 作业清单：手输条码与无条码件重加入，整单保存后
 test('P4-1 作业清单：PDA 登记 A/C，Web 换 A 为 B；痕迹可查、重开为 B/C、A 晚到不复活', async ({ page }) => {
   const order = await workOrder(page);
   const session = await startWorkSession(page, order.id);
-  const first = await itemInput(page, order.id, { barcode: 'DEMO-032-11' });
+  const first = await itemInput(page, order.id, { barcode: 'DEMO-032-21' });
   expect((await addWorkItem(page, order.id, session.id, first)).status).toBe(200);
   const second = await itemInput(page, order.id, { barcode: 'DEMO-032-12' });
   expect((await addWorkItem(page, order.id, session.id, second)).status).toBe(200);
   const seeded = await readWorkList(page, order.id);
-  const replaced = seeded.items.find((item) => item.barcode === 'DEMO-032-11')!;
+  const replaced = seeded.items.find((item) => item.barcode === 'DEMO-032-21')!;
   await page.goto('/outbound/' + order.id);
-  await expect(page.getByTestId('work-list-items')).toContainText('条码 DEMO-032-11');
-  await page.getByRole('button', { name: '换包 条码 DEMO-032-11' }).click();
+  await expect(page.getByTestId('work-list-items')).toContainText('条码 DEMO-032-21');
+  await page.getByRole('button', { name: '换包 条码 DEMO-032-21' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('原项：条码 DEMO-032-11');
-  await dialog.getByRole('searchbox', { name: '包装条码' }).fill('DEMO-032-21');
+  await expect(dialog).toContainText('原项：条码 DEMO-032-21');
+  await dialog.getByRole('searchbox', { name: '包装条码' }).fill('DEMO-032-22');
   await dialog.getByRole('button', { name: '从目录找包' }).click();
-  await expect(dialog).toContainText('参考重量 280.0 千克');
+  await expect(dialog).toContainText('参考重量 320.0 千克');
   await dialog.getByRole('button', { name: '确认换包' }).click();
   await expect(page.getByTestId('work-list-staging')).toContainText('暂存：新增 0、撤回 0、换包 1');
   await save(page);
-  await expect(page.getByTestId('work-list-summary')).toContainText('本次有效：2 项 · 2 件 · 0.5775 吨');
+  await expect(page.getByTestId('work-list-summary')).toContainText('本次有效：2 项 · 2 件 · 0.6175 吨');
   const history = page.getByTestId('work-list-history');
   await history.getByText('变更痕迹（1）').click();
-  await expect(history).toContainText('条码 DEMO-032-11');
+  await expect(history).toContainText('条码 DEMO-032-21');
   await expect(history).toContainText('已被替换');
-  await expect(history).toContainText('已换为 条码 DEMO-032-21');
+  await expect(history).toContainText('已换为 条码 DEMO-032-22');
   await page.reload();
   await expect(page.getByTestId('work-list-summary')).toContainText('本次有效：2 项');
   const afterReload = await readWorkList(page, order.id);
-  expect(activeBarcodes(afterReload)).toEqual(['DEMO-032-12', 'DEMO-032-21']);
+  expect(activeBarcodes(afterReload)).toEqual(['DEMO-032-12', 'DEMO-032-22']);
   expect(afterReload.items.find((item) => item.id === replaced.id)!.status).toBe('replaced');
   const late = await addWorkItem(
     page,
     order.id,
     session.id,
-    await itemInput(page, order.id, { barcode: 'DEMO-032-11', clientKey: replaced.clientKey ?? undefined }),
+    await itemInput(page, order.id, { barcode: 'DEMO-032-21', clientKey: replaced.clientKey ?? undefined }),
   );
   expect(late.status).toBe(200);
   expect(late.result!.outcome).toBe('not_active');
   const afterLate = await readWorkList(page, order.id);
-  expect(activeBarcodes(afterLate)).toEqual(['DEMO-032-12', 'DEMO-032-21']);
-  expect(afterLate.items.filter((item) => item.barcode === 'DEMO-032-11')).toHaveLength(1);
+  expect(activeBarcodes(afterLate)).toEqual(['DEMO-032-12', 'DEMO-032-22']);
+  expect(afterLate.items.filter((item) => item.barcode === 'DEMO-032-21')).toHaveLength(1);
   await workListShot(page, 'replace');
 });
 
@@ -85,9 +85,9 @@ test('P4-1 作业清单：无条码 305.5 换 306.0，撤回任意项并保留�
   const order = await workOrder(page);
   await page.goto('/outbound/' + order.id);
   await addWeight(page, '305.5', 1);
-  await addBarcode(page, 'DEMO-032-12');
+  await addBarcode(page, 'DEMO-032-31');
   await save(page);
-  await page.getByRole('button', { name: '移除 条码 DEMO-032-12' }).click();
+  await page.getByRole('button', { name: '移除 条码 DEMO-032-31' }).click();
   await page.getByRole('button', { name: '确认移除' }).click();
   await expect(page.getByTestId('work-list-staging')).toContainText('暂存：新增 0、撤回 1、换包 0');
   await save(page);
@@ -116,13 +116,13 @@ test('P4-1 作业清单：无条码 305.5 换 306.0，撤回任意项并保留�
 test('P4-1 作业清单：其他端先修改导致整单保存 409，暂存保留并可刷新核对', async ({ page }) => {
   const order = await workOrder(page);
   const session = await startWorkSession(page, order.id);
-  const first = await itemInput(page, order.id, { barcode: 'DEMO-032-11' });
+  const first = await itemInput(page, order.id, { barcode: 'DEMO-032-31' });
   expect((await addWorkItem(page, order.id, session.id, first)).status).toBe(200);
   await page.goto('/outbound/' + order.id);
-  await expect(page.getByTestId('work-list-items')).toContainText('条码 DEMO-032-11');
-  const second = await itemInput(page, order.id, { barcode: 'DEMO-032-12' });
+  await expect(page.getByTestId('work-list-items')).toContainText('条码 DEMO-032-31');
+  const second = await itemInput(page, order.id, { barcode: 'DEMO-032-32' });
   expect((await addWorkItem(page, order.id, session.id, second)).status).toBe(200);
-  await page.getByRole('button', { name: '移除 条码 DEMO-032-11' }).click();
+  await page.getByRole('button', { name: '移除 条码 DEMO-032-31' }).click();
   await page.getByRole('button', { name: '确认移除' }).click();
   const response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/save'));
   await page.getByRole('button', { name: '保存作业' }).click();
@@ -139,7 +139,7 @@ test('P4-1 作业清单：其他端先修改导致整单保存 409，暂存保�
   await refreshed;
   await expect(page.getByTestId('work-list-staging')).toContainText('暂存：无变更');
   await expect(page.locator(PANEL)).not.toContainText('作业清单已被其他端修改');
-  await expect(page.getByTestId('work-list-items')).toContainText('条码 DEMO-032-12');
+  await expect(page.getByTestId('work-list-items')).toContainText('条码 DEMO-032-32');
   const list = await readWorkList(page, order.id);
   expect(list.summary.itemCount).toBe(2);
   expect(list.session!.version).toBe(2);
@@ -155,6 +155,11 @@ test('P4-1 作业清单：发货后只读，保留有效项但不再提供加入
   await sendShipment(page);
   await expect(page.getByTestId('status-tag')).toHaveText('部分发货');
   const panel = page.locator(PANEL);
+  // P5-1：首趟确认后单据进入部分发货，下一趟仍可在本单继续作业。
+  await expect(panel).not.toContainText('作业清单只读');
+  await inputShipment(page, 9, '2.6945');
+  await sendShipment(page);
+  await expect(page.getByTestId('status-tag')).toHaveText('已出库');
   await expect(panel).toContainText('作业清单只读');
   await expect(panel.getByRole('button', { name: /加入本次作业|移除|换包|保存作业/ })).toHaveCount(0);
   await expect(page.getByTestId('work-list-summary')).toContainText('本次有效：1 项');

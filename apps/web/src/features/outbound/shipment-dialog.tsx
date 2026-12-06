@@ -21,6 +21,9 @@ interface Props {
   /** P3-3b2a：本单是否含按件重行（含则 409 提示可用量/单据已变化）。 */
   hasBuckets: boolean;
   refreshBuckets: () => void;
+  tripId: string | null;
+  tripLabel: string;
+  confirmBlock: string | null;
   close: () => void;
 }
 interface Reasons {
@@ -51,6 +54,9 @@ export function ShipmentDialog({
   trackResult,
   hasBuckets,
   refreshBuckets,
+  tripId,
+  tripLabel,
+  confirmBlock,
 }: Props) {
   const [form] = Form.useForm<Reasons>();
   const lock = useSubmitLock();
@@ -60,6 +66,7 @@ export function ShipmentDialog({
   const rows = errorLines(confirmError);
   const apiError = confirmError instanceof ApiError ? confirmError : undefined;
   async function submit() {
+    if (confirmBlock) return;
     try {
       await lock.run(async () => {
         const values = await form.validateFields();
@@ -70,6 +77,7 @@ export function ShipmentDialog({
             revision: data.revision,
             digest: data.digest,
             vehicleNo: values.vehicleNo,
+            tripId: tripId ?? undefined,
             lines,
           },
         });
@@ -88,7 +96,7 @@ export function ShipmentDialog({
       okText={lock.text(text.confirm)}
       okButtonProps={{
         ...lock.button,
-        disabled: lock.busy || (stale && !awaitingResult),
+        disabled: lock.busy || (stale && !awaitingResult) || Boolean(confirmBlock),
         'aria-label': lock.text(text.confirm),
         'aria-busy': lock.busy,
       }}
@@ -105,7 +113,7 @@ export function ShipmentDialog({
         initialValues={{ vehicleNo: data.vehicleNo }}
         onValuesChange={reset}
       >
-        <ActualConfirmContent data={data} lines={lines} />
+        <ActualConfirmContent data={data} lines={lines} tripLabel={tripLabel} confirmBlock={confirmBlock} />
         {bucketConflict ? (
           <Alert
             type="warning"

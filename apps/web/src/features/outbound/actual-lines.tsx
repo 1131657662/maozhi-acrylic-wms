@@ -37,9 +37,11 @@ interface Props {
   lineInfo?: ReadonlyMap<string, ActualLineInfo>;
   /** P3-3b2a：只读候选桶（按 lineId）；确认时服务端加锁复核。 */
   bucketOptions?: ReadonlyMap<string, OutboundBucketOptionsLine>;
+  /** P5-1：已结束待发的行不再接受新的装车登记。 */
+  lockedLineIds?: ReadonlySet<string>;
 }
 
-export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions }: Props) {
+export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions, lockedLineIds }: Props) {
   const { token } = theme.useToken();
   const pieceMode = (line: ShipmentQuantity) => lineInfo?.get(line.lineId)?.measureMode === 'piece_weight';
   const bucketRows = form
@@ -152,7 +154,7 @@ export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions
             onCell: () => ({ style: { whiteSpace: 'normal' } }),
             render: (_, line, index) =>
               form ? (
-                <ActualStateCell index={index} piece={pieceMode(line)} />
+                <ActualStateCell index={index} piece={pieceMode(line)} locked={lockedLineIds?.has(line.lineId)} />
               ) : (
                 <Typography.Text type="secondary">{text.dispositionUnrecorded}</Typography.Text>
               ),
@@ -166,7 +168,7 @@ export function ActualLines({ lines, form, lineMeasures, lineInfo, bucketOptions
               ) : pieceMode(line) ? (
                 <BucketActualValue index={index} options={bucketOptions?.get(line.lineId)} />
               ) : (
-                <ActualInputs index={index} />
+                <ActualInputs index={index} disabled={lockedLineIds?.has(line.lineId)} />
               ),
           },
           {
@@ -200,7 +202,7 @@ function useDisposition(index: number): LineDisposition {
   return (Form.useWatch(['lines', index, 'lineDisposition'], form) as LineDisposition | undefined) ?? 'unrecorded';
 }
 
-function ActualStateCell({ index, piece }: { index: number; piece: boolean }) {
+function ActualStateCell({ index, piece, locked }: { index: number; piece: boolean; locked?: boolean }) {
   const { token } = theme.useToken();
   const disposition = useDisposition(index);
   return (
@@ -209,6 +211,7 @@ function ActualStateCell({ index, piece }: { index: number; piece: boolean }) {
         <Select<LineDisposition>
           aria-label={`${text.disposition} ${index + 1}`}
           allowClear
+          disabled={locked}
           style={{ width: '100%' }}
           placeholder={text.dispositionPlaceholder}
           options={[...text.dispositionChoices]}
@@ -220,6 +223,7 @@ function ActualStateCell({ index, piece }: { index: number; piece: boolean }) {
             aria-label={`${text.notShippedReason} ${index + 1}`}
             placeholder={text.notShippedReasonPlaceholder}
             maxLength={ui.reasonMax}
+            disabled={locked}
             style={{ width: '100%' }}
           />
         </Form.Item>
@@ -280,9 +284,9 @@ function QuantityCell({ packages, grams }: { packages: number; grams: number }) 
   );
 }
 
-function ActualInputs({ index }: { index: number }) {
+function ActualInputs({ index, disabled: locked }: { index: number; disabled?: boolean }) {
   const disposition = useDisposition(index);
-  const disabled = disposition === 'not_shipped';
+  const disabled = disposition === 'not_shipped' || locked;
   return (
     <Flex vertical gap="small">
       <Form.Item name={['lines', index, 'actualPackages']} noStyle>

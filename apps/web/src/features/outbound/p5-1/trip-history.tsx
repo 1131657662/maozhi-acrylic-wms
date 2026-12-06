@@ -1,0 +1,61 @@
+import { Table, Tag, Typography } from 'antd';
+import { tripStatusLabels, type Trip } from '@wms/contracts';
+import { formatTime } from '../../../lib/format-time';
+import { dispatchAnchor } from '../list-copy';
+import { p51Copy as text, P51_UI } from './copy';
+
+const statusColor: Record<Trip['status'], string> = {
+  loading: 'processing',
+  weight_pending: 'warning',
+  confirmed: 'success',
+  cancelled: 'default',
+};
+
+export function TripHistory({ trips }: { trips: Trip[] }) {
+  if (!trips.length) return null;
+  return (
+    <section className="p51-history" aria-label={text.tripHistory} data-testid="trip-history">
+      <Typography.Title level={4}>{text.tripHistory}</Typography.Title>
+      <Table<Trip>
+        rowKey="id"
+        size="small"
+        dataSource={trips}
+        pagination={false}
+        scroll={{ x: P51_UI.tableWidth }}
+        columns={[
+          { title: text.trips, width: 90, render: (_, trip) => text.tripNo(trip.tripNo) },
+          { title: text.vehicle, dataIndex: 'vehicleNo', width: 120 },
+          {
+            title: text.tripStatus,
+            width: 100,
+            render: (_, trip) => <Tag color={statusColor[trip.status]}>{tripStatusLabels[trip.status]}</Tag>,
+          },
+          { title: text.businessDate, dataIndex: 'businessDate', width: 110, render: (date) => date ?? text.noPending },
+          { title: text.openedAt, width: 160, render: (_, trip) => formatTime(trip.openedAt) },
+          {
+            title: text.closedAt,
+            width: 160,
+            render: (_, trip) => (trip.closedAt ? formatTime(trip.closedAt) : text.noPending),
+          },
+          {
+            title: text.recorded,
+            width: 170,
+            render: (_, trip) => text.quantity(trip.packages, trip.weightGrams),
+          },
+          {
+            title: '发货记录',
+            width: 130,
+            render: (_, trip) =>
+              trip.shipmentId ? (
+                <a href={`#${dispatchAnchor}`}>{text.shipmentRecord(trip.tripNo)}</a>
+              ) : (
+                <Typography.Text type="secondary">
+                  {trip.status === 'cancelled' ? trip.cancelReason || text.noPending : text.noPending}
+                </Typography.Text>
+              ),
+          },
+        ]}
+      />
+    </section>
+  );
+}

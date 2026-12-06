@@ -73,6 +73,7 @@
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
@@ -89,6 +90,7 @@
       "tests/e2e/outbound-object.spec.ts",
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
@@ -413,10 +415,17 @@
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
+    ],
+    "apps/api/src/features/trips/": [
+      "tests/e2e/outbound-object.spec.ts",
+      "tests/e2e/outbound-work-list.spec.ts",
+      "tests/e2e/outbound.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts"
     ],
     "apps/api/src/features/reports/": [
       "tests/e2e/report-derived.spec.ts",
@@ -438,6 +447,7 @@
     "apps/api/src/features/shipments/": [
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts",
+      "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",

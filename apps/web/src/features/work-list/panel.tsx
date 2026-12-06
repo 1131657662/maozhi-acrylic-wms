@@ -41,7 +41,8 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
       },
     ]),
   );
-  const writable = !readOnly && order.status === 'open';
+  // P5-1：首趟确认后单据进入部分发货，第二趟仍可在本单继续作业；终态与历史单保持只读。
+  const writable = !readOnly && ['open', 'partially_shipped'].includes(order.status);
   const conflict = conflictVersion(save.error) != null;
   async function reload() {
     const result = await query.refetch();
@@ -52,12 +53,14 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
   }
   async function persist() {
     if (!list || !staging.operations.length) return;
+    const closedAttempt = list.session?.status === 'closed';
     try {
       await save.mutateAsync({
         orderId: order.id,
-        sessionId: list.session?.id ?? null,
-        version: list.session?.version ?? 0,
+        sessionId: closedAttempt ? null : (list.session?.id ?? null),
+        version: closedAttempt ? 0 : (list.session?.version ?? 0),
         operations: staging.operations,
+        newAttempt: closedAttempt,
       });
       staging.clear();
       setEntry(null);
@@ -81,9 +84,14 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
         ) : (
           <Tag>{copy.noAttempt}</Tag>
         )}
+        {list?.session?.tripNo && <Tag>{copy.trip(list.session.tripNo)}</Tag>}
         {list?.session && (
           <Tag color={writable && list.session.status === 'open' ? 'success' : 'default'}>
-            {writable && list.session.status === 'open' ? copy.sessionOpen : copy.sessionClosed}
+            {writable && list.session.status === 'open'
+              ? copy.sessionOpen
+              : writable
+                ? copy.nextAttempt
+                : copy.sessionClosed}
           </Tag>
         )}
         {list && (

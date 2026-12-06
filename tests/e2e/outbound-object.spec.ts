@@ -39,9 +39,12 @@ test('三行部分发货对象页双宽、批次证据和吸底导航零写入',
     await expect(page.locator('tfoot').first()).toContainText('计划合计（不扣库）30 包 / 9.0000 吨');
     const geometry = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      // P5-1：页头下新增趟次与余量区，纵向基准改为该区底部，仍约束单内表格与操作区高度。
+      const section = document.querySelector('[data-testid="trip-section"]')?.getBoundingClientRect();
+      const base = section?.bottom ?? 0;
       return {
-        foot: rect('.object-main tfoot').bottom,
-        actions: rect('[data-testid="document-bottom-actions"]').bottom,
+        foot: rect('.object-main tfoot').bottom - base,
+        actions: rect('[data-testid="document-bottom-actions"]').bottom - base,
         fold: rect('.receipt-lookups').height,
         overflow: document.documentElement.scrollWidth - innerWidth,
       };
