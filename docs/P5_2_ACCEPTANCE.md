@@ -10,9 +10,9 @@
 |---|---|
 | 分支 / worktree | `codex/p5-2-owner-statements` / `.local/p5-2-work`（主工作区仍为他批 WIP，未切换/未 stash/未覆盖） |
 | 起点 | `master@1f923f4d` |
-| 产品代码 SHA | **`bfd5e1b2`**（T20 修复 T6 findings；父 `78961e4b` 为 T22 Web 修复；R2 未改产品代码） |
-| L3 SHA | **R1 `bfd5e1b2`（未通过，FL-17）；R2 `aa3bdf23`（T25 仅测试夹具修复，产品仍 `bfd5e1b2`；未通过，FL-18）**。完整 `npm run test` / `npm run test:e2e` 各一次/轮，见 §3 |
-| 收口 docs SHA | `69ae3b79`（T24 补登 T21-BE-2）+ T8 docs `fb81501d`/`de451ff5`/`eae0b782` + 本次 R2 收口 docs 提交（仅 docs；不改变产品 SHA） |
+| 产品代码 SHA | **`bfd5e1b2`**（T20 修复 T6 findings；父 `78961e4b` 为 T22 Web 修复；R2/R3 均未改产品代码） |
+| L3 SHA | **R1 `bfd5e1b2`（未通过，FL-17）；R2 `aa3bdf23`（T25 仅测试夹具修复，未通过，FL-18）；R3 `c53d3057`（T27 仅测试夹具修复，产品仍 `bfd5e1b2`；通过）**。完整 `npm run test` / `npm run test:e2e` 各一次/轮，见 §3 |
+| 收口 docs SHA | `69ae3b79`（T24 补登 T21-BE-2）+ T8 docs `fb81501d`/`de451ff5`/`eae0b782`/`8195b29a` + 本次 R3 收口 docs 提交（仅 docs；不改变产品 SHA） |
 | 迁移 | **054**（`054_p52_owner_statements`）：5 张表 `monthly_statement_documents` / `monthly_statements`（版本）/ `monthly_statement_lines` / `monthly_statement_changes` / `outbound_trip_date_corrections`；不改库存键/桶键/`stock_journal` 结构/既有报表默认口径/`StockBalance`；down 有数据拒绝；旧库 409 `SCHEMA_NOT_MIGRATED` |
 | 预览 054 | **未应用**（未获用户批准）；预览库 `maozhi_preview_ee33f6c8441a55c0` 保持 053，`/api/v1/statements` 409 `SCHEMA_NOT_MIGRATED` 属预期 fail-closed |
 | 合并 / 推送 | **未合并、未 push**；合并需用户明确批准（§5 结论③） |
@@ -31,6 +31,7 @@
 | `bfd5e1b2` | T20 修复 T6 findings（旧库 mirror、并发生成 409、OpenAPI、skipped、盘点守卫、同日 422） |
 | `69ae3b79` | T24 补登 T21-BE-2 文档（同日 422/盘点守卫/批量 skipped；仅 docs） |
 | `aa3bdf23` | T25 修复 FL-17 测试隔离（仅 `tests/e2e/p5-2-owner-statements.spec.ts` +12/−1：专用 `periodBack(24)` + `backdateConfirmed`；未改产品/API/关账口径） |
+| `c53d3057` | T27 修复 FL-18 夹具月份（仅同 spec +4/−3：`periodBack(24)` → `periodBack(14)=2025-10`，晚于 period-close 的 16–20 月快照；未改产品/API/关账口径） |
 
 ### 1.2 交付内容
 
@@ -60,37 +61,40 @@
 
 ## 3. L3 证据
 
-> 纪律：同一 SHA、同一条件（`retries=0`、默认 worker 与临时库口径）只跑一次；主套件与目录套件分别执行、分别记录、分别判定。本批共 **2 次常规 L3**（已用满；第 3 次须队长/用户批准）：
+> 纪律：同一 SHA、同一条件（`retries=0`、默认 worker 与临时库口径）只跑一次；主套件与目录套件分别执行、分别记录、分别判定。本批共 **3 次常规 L3**（第 3 次经队长批准，为本批最后一次常规 L3）：
 > - **R1 @ `bfd5e1b2`**：完整单测 993/993；主套件 455/456（FL-17 `p5-2-owner-statements.spec.ts:350`）；目录 20/20。
 > - **R2 @ `aa3bdf23`**（T25 仅测试修复，产品仍 `bfd5e1b2`）：完整单测 993/993；主套件 455/456（FL-18 `period-close.spec.ts:161`）；目录 20/20。FL-17 用例在 R2 已通过。
-> 两轮均在 L3 开始前干净树（T5 两个未跟踪 independent 测试临时移出、未提交）执行；运行期间仅有他人 docs-only 提交，产品/测试字节未变（R2 的测试字节由 T25 `aa3bdf23` 固定）。
+> - **R3 @ `c53d3057`**（T27 仅测试修复，产品仍 `bfd5e1b2`）：完整单测 993/993；主套件 **456/456 全绿**；目录 **20/20**；汇总 `ok=true`、exit 0。
+> 三轮均在 L3 开始前干净树（T5 两个未跟踪 independent 测试临时移出、未提交）执行；运行期间仅有他人 docs-only 提交，产品/测试字节未变（R2 测试字节由 `aa3bdf23`、R3 由 `c53d3057` 固定）。
 
 ### 3.1 完整单测
 
 | 项 | 结果 |
 |---|---|
-| 命令 / SHA | `npm run test` / R1 `bfd5e1b2`；R2 `aa3bdf23` |
-| 结果 | R1 **993/993 pass，fail=0，exit 0；3,150,009 ms（约 52 分 30 秒）**；R2 **993/993 pass，fail=0，exit 0；3,118,851 ms（约 52 分）** |
-| 日志 | `.local/evidence/p5-2-t8-l3-test-bfd5e1b2.log`、`p5-2-t8-l3r2-test-aa3bdf23.log`、`p5-2-t8-l3r2-test-summary.txt` |
+| 命令 / SHA | `npm run test` / R1 `bfd5e1b2`；R2 `aa3bdf23`；R3 `c53d3057` |
+| 结果 | R1 **993/993 pass，fail=0，exit 0；3,150,009 ms**；R2 **993/993 pass，fail=0，exit 0；3,118,851 ms**；R3 **993/993 pass，fail=0，exit 0；3,138,081 ms（约 52 分）** |
+| 日志 | `.local/evidence/p5-2-t8-l3-test-bfd5e1b2.log`、`p5-2-t8-l3r2-test-aa3bdf23.log`、`p5-2-t8-l3r3-test-c53d3057.log`、`p5-2-t8-l3r3-test-summary.txt` |
 
 ### 3.2 完整 E2E
 
 | 套件 | 结果 | 证据 |
 |---|---|---|
-| 主套件（API 4313 / Web 5176） | R1 **455/456，flaky=0，exit 1；55.3 min（3,318,726 ms）**；R2 **455/456，flaky=0，exit 1；53.6 min（3,215,755 ms）** | `.local/e2e-artifacts/suites/main.log`（两轮同名文件，R2 覆盖）；冻结 `.local/evidence/p5-2-t8-l3-e2e-r1/`（R1）、`.local/evidence/p5-2-t8-l3r2-e2e/`（R2） |
-| 目录套件（API 4312 / Web 5175） | R1 **20/20，failed=0，flaky=0，exit 0；5.8 min（348,870 ms）**；R2 **20/20，failed=0，flaky=0，exit 0；5.6 min（334,618 ms）** | `.local/e2e-artifacts/suites/catalog.log`、`catalog.json`；冻结同目录 |
-| 汇总 | R1/R2 均 **`ok=false`，exit 1（主套件失败；目录套件独立运行通过，未抵销）** | `.local/e2e-artifacts/suites/summary.json` |
+| 主套件（API 4313 / Web 5176） | R1 **455/456，flaky=0，exit 1；55.3 min（3,318,726 ms）**；R2 **455/456，flaky=0，exit 1；53.6 min（3,215,755 ms）**；**R3 456/456 passed，failed=0，flaky=0，exit 0；53.6 min（3,214,651 ms）** | `.local/e2e-artifacts/suites/main.log`；冻结 `.local/evidence/p5-2-t8-l3-e2e-r1/`（R1）、`.local/evidence/p5-2-t8-l3r2-e2e/`（R2）、`.local/evidence/p5-2-t8-l3r3-e2e/`（R3） |
+| 目录套件（API 4312 / Web 5175） | R1 **20/20，5.8 min（348,870 ms）**；R2 **20/20，5.6 min（334,618 ms）**；**R3 20/20 passed，failed=0，flaky=0，exit 0；5.5 min（331,479 ms）** | `.local/e2e-artifacts/suites/catalog.log`、`catalog.json`；冻结同目录 |
+| 汇总 | R1/R2 `ok=false`、exit 1；**R3 `ok=true`、exit 0（主/目录均通过，分别判定）** | `.local/e2e-artifacts/suites/summary.json`；R3 冻结副本 `.local/evidence/p5-2-t8-l3r3-e2e/summary.json` |
 
 **L3 R1 失败项（FL-17，已在 R2 修复并验证）**：`p5-2-owner-statements.spec.ts:350`（断言 `:405`）关闭 `periodBack(3)=2026-09` 时实得 422 `ACCOUNTING_PERIOD_HAS_PENDING`，因 `business-date.spec` 在共享库留下 2026-09 待确认入库 `RK-20260905-001`；关账守卫正确，归测试/共享状态。T25 `aa3bdf23` 改用专用 `periodBack(24)=2024-12` + `backdateConfirmed`，目标 spec **6/6**、失败用例 `--repeat-each=5` **5/5**；R2 主套件该用例通过。台账 FL-17（按队长要求随批次 L3 未转绿保持 OPEN）。
 
-**L3 R2 失败项（FL-18）**：`period-close.spec.ts:161`（断言 `:181`）关闭 `monthsBack(19)=2025-05` 后断言关账记录含「合成仓库 2 包 / 0.6050 吨」，实得 v1 快照 **「合成仓库 -28 包 / -8.3950 吨」**。根因：关账快照按 `effective_date <= 期末` 累积全部库存流水，P5-2 夹具改到 2024-12 后其已确认出库流水（净 -30 包）落在 2025-05 期末之前，被计入 period-close 的全局仓库合计；period-close 断言假设合计只含自身 seed 的 2 包。**快照口径按设计正确，非产品缺陷**；归 **测试/共享状态**。已冻结 R2 失败证据（trace/error-context/截图/summary/catalog）；确定性复现：`p5-2-owner-statements.spec.ts` → `period-close.spec.ts` 顺序单跑 **10 passed / 1 failed**（同一 -28 值），`period-close.spec.ts` 单独 **5/5 pass**；未用重试、未重跑同 SHA 全量。修复须仅改测试并落新 SHA，再做第 3 次 L3（需队长/用户批准）。台账见 `E2E_FLAKE_LEDGER` FL-18 / R28。
+**L3 R2 失败项（FL-18，已在 R3 修复并验证）**：`period-close.spec.ts:161`（断言 `:181`）关闭 `monthsBack(19)=2025-05` 后断言关账记录含「合成仓库 2 包 / 0.6050 吨」，实得 v1 快照 **「合成仓库 -28 包 / -8.3950 吨」**。根因：关账快照按 `effective_date <= 期末` 累积全部库存流水，P5-2 夹具改到 2024-12 后其已确认出库流水（净 -30 包）落在 2025-05 期末之前，被计入 period-close 的全局仓库合计；period-close 断言假设合计只含自身 seed 的 2 包。**快照口径按设计正确，非产品缺陷**；归 **测试/共享状态**。确定性复现：`p5-2-owner-statements.spec.ts` → `period-close.spec.ts` 顺序单跑 **10 passed / 1 failed**（同一 -28 值），`period-close.spec.ts` 单独 **5/5 pass**。T27 `c53d3057` 将 P5-2 专用月份改为 `periodBack(14)=2025-10`（晚于 period-close 的 16–20 月快照），p5-2 6/6、period-close 5/5、顺序 **11/11 × 2 = 22/22**；R3 主套件 period-close 用例通过。台账见 `E2E_FLAKE_LEDGER` FL-18 / R28/R29。
+
+**L3 R3 结果（通过）**：`c53d3057` 上主套件 **456/456 passed、failed=0、flaky=0、exit 0**（53.6 min），目录套件 **20/20 passed、exit 0**（5.5 min），汇总 `ok=true`、exit 0；完整单测 **993/993**。同 SHA 同条件仅此一次，未用重试；L3 期间无产品/测试字节变化（产品仍 `bfd5e1b2`，测试由 `c53d3057` 固定）。
 
 ### 3.3 L0 / 构建 / 契约
 
 | 项 | 结果 |
 |---|---|
-| `npm run check:preflight` | R2 SHA `aa3bdf23` **exit 0**（禁用词 0、新增 token 0、裸 DOM title 0）；日志 `.local/evidence/p5-2-t8-l3r2-preflight-aa3bdf23.log` |
-| `npm run build` | R2 SHA `aa3bdf23` **exit 0**（typecheck + Web 生产构建；仅 caniuse-lite 过期提示）；日志 `.local/evidence/p5-2-t8-l3r2-build-aa3bdf23.log` |
+| `npm run check:preflight` | R3 SHA `c53d3057` **exit 0**（禁用词 0、新增 token 0、裸 DOM title 0）；日志 `.local/evidence/p5-2-t8-l3r3-preflight-c53d3057.log`（R2 日志亦保留） |
+| `npm run build` | R3 SHA `c53d3057` **exit 0**（typecheck + Web 生产构建；仅 caniuse-lite 过期提示）；日志 `.local/evidence/p5-2-t8-l3r3-build-c53d3057.log` |
 | `npm run openapi` | T20 已重生成并提交 `docs/api/openapi.json`/`ENDPOINTS.md`，T21 用纯函数逐字比对一致 |
 
 ### 3.4 预览核对（只读）
@@ -109,15 +113,16 @@
 | W-2-T | `pending-documents` 同单 2 条待归行 rowKey 多行回归用例缺失 | 组合 rowKey 已修；补例建议留后续 |
 | A4 长单分页 | 打印媒体在 1440 截图核对，A4 长单分页未演练 | 正式样张归 B9 打印模板 |
 | T21-BE-2 | 同日 422/盘点守卫/批量 skipped 未落规格与台账 | **已由 T24 `69ae3b79` 补登** `P5_2_SPEC` §11.1/§11.2、`P5_2_DESIGN` §6.2/§8、`DECISION_LOG` P52-15 |
-| FL-17 | P5-2 用例关账月被 `business-date.spec` 2026-09 待确认入库占用（R1 主套件唯一失败） | **已修 `aa3bdf23`**：专用 `periodBack(24)` + `backdateConfirmed`；spec 6/6、repeat5 5/5；R2 中该用例通过；按队长要求随批次 L3 未转绿保持 OPEN |
-| FL-18 | `period-close` 断言关账快照「合成仓库」全局合计只含自身 2 包；P5-2 的 2024-12 流水在 2025-05 期末之前被累积，合计 -28 包（R2 主套件唯一失败） | 确定性复现（p5-2→period-close 顺序 10/11，period-close 单跑 5/5）；归测试/共享状态；待仅改测试（限定本 spec 商品/调整专用月份）后新 SHA + **第 3 次 L3（需批准）**；保持 OPEN |
-| periodBack(24) 偏移 | T25 用相对偏移 24 个月作 P5-2 专用月份；未来若新增 21–24 月偏移 spec 可能再次重叠 | 当前全 E2E 唯一占用；后续新增 spec 前须重核并登记 |
+| FL-17 | P5-2 用例关账月被 `business-date.spec` 2026-09 待确认入库占用（R1 主套件唯一失败） | **已关闭**：修复 `aa3bdf23`（专用月份 + `backdateConfirmed`），spec 6/6、repeat5 5/5，R2/R3 该用例通过；R3 全绿 + 证据齐备，符合关闭标准 |
+| FL-18 | `period-close` 断言关账快照「合成仓库」全局合计只含自身 2 包；P5-2 的 2024-12 流水在 2025-05 期末之前被累积，合计 -28 包（R2 主套件唯一失败） | **已关闭**：修复 `c53d3057`（`periodBack(14)=2025-10`），p5-2 6/6、period-close 5/5、顺序 22/22，R3 全绿；证据齐备 |
+| periodBack(14) 偏移 | T27 用相对偏移 14 个月作 P5-2 专用月份；未来若新增 14 月偏移或 2025-10 固定夹具可能再次重叠 | 当前全 E2E 唯一占用；后续新增 spec 前须重核并登记 |
+| period-close 全局合计 | period-close 断言仍为仓库全局合计；若未来其他 spec 在 2025-04..2025-08 写入库存流水，仍可能污染该断言 | 本次仅修复已知 P5-2 污染源；后续新增历史月份夹具时须避开其 16–20 月窗口或改为限定本 spec 商品 |
 
 ## 5. 三个结论（分离）
 
-1. **L3 是否通过**：**未通过（R1、R2 均未通过，已用满本批 2 次常规 L3）**。R1 `bfd5e1b2`：单测 993/993、目录 20/20、主 455/456（FL-17）；R2 `aa3bdf23`：单测 993/993、目录 20/20、主 455/456（FL-18）。均 `retries=0`、无 flaky，未用重试刷绿、未重跑同 SHA 全量。
-2. **失败 / flaky 是否可归因、是否关闭**：FL-17 已修复（`aa3bdf23`，spec 6/6、repeat5 5/5，R2 中该用例通过），但因批次 L3 未转绿按队长要求**保持 OPEN**；FL-18 已归因 **测试/共享状态**（period-close 全局合计断言 vs P5-2 2024-12 流水），确定性复现、证据冻结，**OPEN 未关闭**。FL-09/11/13/14 本轮未复现但按台账保持 OPEN；本批未关闭任何既有 FL。
-3. **是否可合并**：**未合并、未 push；当前不可合并**（L3 硬门禁未通过，且本批已用满 2 次常规 L3）。后续需：仅改测试修复 FL-18 → 新 SHA → **第 3 次 L3（须队长/用户批准）** → 更新验收记录；之后仍需**用户明确批准**才能合并。L3 通过 ≠ flaky 已关闭 ≠ 可合并；054 应用预览也需用户另行批准。
+1. **L3 是否通过**：**通过（R3 @ `c53d3057`）**。完整单测 **993/993**；E2E 主套件 **456/456 passed、failed=0、flaky=0、exit 0**，目录 **20/20、exit 0**，汇总 `ok=true`；`retries=0`，未用重试刷绿、未重跑同 SHA 全量。R1/R2 的失败历史见 §3。
+2. **失败 / flaky 是否可归因、是否关闭**：FL-17 已归因测试/共享状态，修复 `aa3bdf23`（spec 6/6、repeat5 5/5，R2/R3 用例通过），**已关闭**；FL-18 已归因测试/共享状态，修复 `c53d3057`（p5-2 6/6、period-close 5/5、顺序 22/22），**已关闭**。关闭依据为 R3 全绿 + 各自隔离/repeat5/顺序证据；FL-09/11/13/14 未复现但按台账保持 OPEN。
+3. **是否可合并**：**具备提交用户批准合并的条件，但未合并、未 push**（L3 通过 + 本验收记录 + 证据边界齐全；合并本身仍需用户明确批准）。L3 通过 ≠ 既有 flaky 已全部关闭 ≠ 自动授权合并；054 应用预览也需用户另行批准。
 
 ## 6. 边界与后续
 
