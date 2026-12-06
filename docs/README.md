@@ -123,6 +123,10 @@
 | `MINIAPP_ACCOUNT_BINDING_SPEC.md` | 小程序账号绑定规范：首次账号密码 + OpenID、静默登录、冲突/停用/重置、隐私边界 |
 | `PDA_PERSISTENT_LOGIN_SPEC.md` | PDA 持久化登录规范：本地 7 天无操作、服务端 30 天、操作中不踢、队列不清、Room 迁移 |
 | `SYSTEM_MANAGEMENT_GROUP_REVIEW.md` | 系统管理分组审查：3 入口、账号管理独立、系统维护 4 tabs、角色可见性、危险区 |
+| `WECHAT_MINIAPP_P13_PLAN.md` | **微信小程序 V1 优化清单（P13）**：9 工作流 WX-0/W0–W7、页面→接口→字段→标识、appid/隐私/真机缺件、人天与依赖 |
+| `WECHAT_MINIAPP_DEV_HANDOFF.md` | 微信小程序 V1 开发交接包（2026-12-06）：原工程迭代、原生+Vant、四入口、现有/目标页面、API 缺口、验收 |
+| `WECHAT_MINIAPP_DEEP_REVIEW.md` | 微信小程序交互稿深度审查（2026-12-06）：320/390 走查、P0 原生壳/OpenID/写接口/实发字段/搜索竞态/演示文案 |
+| `MINIAPP_STACK_DECISION.md` | 小程序技术栈决策（2026-12-06）：微信原生 + Vant 1.11.7，不换 uni-app/Taro/TDesign |
 | `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
 | `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
 | `MULTI_OWNER_CAPABILITY_AUDIT.md` | 多货主适配审查（2026-12-05）：现场原件与代码对照、商品搜索/计量/实发一致性/独立条码目录的已复现缺陷与建议；P5-0/P5-3 对照材料 |
