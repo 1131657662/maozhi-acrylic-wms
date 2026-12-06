@@ -12,7 +12,7 @@
 
 **现状与证据**
 
-旧 ERP 的入库单列表已经有筛选抽屉、批量操作和导出，但入口与列表状态分散：[InboundOrderList.vue（634–678、790–981 行）](D:/wms-new/wms-frontend-pure/src/views/wms/InboundOrderList.vue#L634)；出库列表同样重复一套筛选和批量逻辑：[OutboundOrderList.vue（643–691、799–981 行）](D:/wms-new/wms-frontend-pure/src/views/wms/OutboundOrderList.vue#L643)。当前原型入库和出库列表都显式 `search={false}`，只保留单号关键词/状态：[inbound/list.tsx（44–69 行）](../apps/web/src/features/inbound/list.tsx#L44)、[outbound/list.tsx（61–108 行）](../apps/web/src/features/outbound/list.tsx#L61)。
+旧 ERP 的入库单列表已经有筛选抽屉、批量操作和导出，但入口与列表状态分散：[InboundOrderList.vue（634–678、790–981 行）](D:/wms-new/wms-frontend-pure/src/views/wms/InboundOrderList.vue#L634)；出库列表同样重复一套筛选和批量逻辑：[OutboundOrderList.vue（643–691、799–981 行）](D:/wms-new/wms-frontend-pure/src/views/wms/OutboundOrderList.vue#L643)。当前原型入库和出库列表都显式 `search={false}`，只保留单号关键词/状态：[inbound/list.tsx（44–69 行）](../../../apps/web/src/features/inbound/list.tsx#L44)、[outbound/list.tsx（61–108 行）](../../../apps/web/src/features/outbound/list.tsx#L61)。
 
 **方案 A 与方案 B**
 
@@ -33,7 +33,7 @@
 
 **现状与证据**
 
-旧 ERP 已有编号生成器：[bill_no.js:11](D:/wms-new/wms-backend/utils/bill_no.js#L11)。提案基线中两个表单各需手填一次；B1a 第 1 提交已改为服务端取号：[inbound/editor.tsx:80](../apps/web/src/features/inbound/editor.tsx#L80)、[outbound/editor.tsx:105](../apps/web/src/features/outbound/editor.tsx#L105)。现行 E2E 验证自动号与编辑保号：[outbound.spec.ts:76](../tests/e2e/outbound.spec.ts#L76)。
+旧 ERP 已有编号生成器：[bill_no.js:11](D:/wms-new/wms-backend/utils/bill_no.js#L11)。提案基线中两个表单各需手填一次；B1a 第 1 提交已改为服务端取号：[inbound/editor.tsx:80](../../../apps/web/src/features/inbound/editor.tsx#L80)、[outbound/editor.tsx:105](../../../apps/web/src/features/outbound/editor.tsx#L105)。现行 E2E 验证自动号与编辑保号：[outbound.spec.ts:76](../../../tests/e2e/outbound.spec.ts#L76)。
 
 **方案 A 与方案 B**
 
@@ -44,7 +44,7 @@
 
 **收益假设**
 
-建单各少 1 个手填字段。实测两类各 50 个并发 HTTP 创建，唯一率 100%，重复号 0：[numbering-concurrency.test.ts](../apps/api/tests/numbering-concurrency.test.ts)。两屏/键盘时长仍待实测，不把当前创建称为草稿。
+建单各少 1 个手填字段。实测两类各 50 个并发 HTTP 创建，唯一率 100%，重复号 0：[numbering-concurrency.test.ts](../../../apps/api/tests/numbering-concurrency.test.ts)。两屏/键盘时长仍待实测，不把当前创建称为草稿。
 
 **风险与回退**
 
@@ -54,7 +54,7 @@
 
 **现状与证据**
 
-样本重量范围 60–389.5kg，9018/9018 条码重量一致，说明统一件重反算不成立：[sku-analysis.json](../.local/prod-sample/sku-analysis.json)。当前入库表单已分别录包数和总吨数：[inbound/editor.tsx（112–123 行）](../apps/web/src/features/inbound/editor.tsx#L112)，但没有汇总差异提示。旧 ERP 入库审核会在同一动作中更新库存：[inbound_order.js（456–545 行）](D:/wms-new/wms-backend/controllers/inbound_order.js#L456)；当前出库则已把 PDA 事实与 Web 确认拆开：[confirm.ts（25–36 行）](../apps/api/src/features/outbound/confirm.ts#L25)。
+样本重量范围 60–389.5kg，9018/9018 条码重量一致，说明统一件重反算不成立：[sku-analysis.json](../../../.local/prod-sample/sku-analysis.json)。当前入库表单已分别录包数和总吨数：[inbound/editor.tsx（112–123 行）](../../../apps/web/src/features/inbound/editor.tsx#L112)，但没有汇总差异提示。旧 ERP 入库审核会在同一动作中更新库存：[inbound_order.js（456–545 行）](D:/wms-new/wms-backend/controllers/inbound_order.js#L456)；当前出库则已把 PDA 事实与 Web 确认拆开：[confirm.ts（25–36 行）](../../../apps/api/src/features/outbound/confirm.ts#L25)。
 
 **方案 A 与方案 B**
 
@@ -77,7 +77,7 @@
 
 **现状与证据**
 
-样本中单据状态为 `audited` 114/115（入库）、`audited` 414/415（出库）；流水类型为 `check` 47、`import` 60、`inbound` 182、`outbound` 539，且有 24 条软删：[prod-sample CSV 汇总](../.local/prod-sample/manifest.json)。基线只有出库部分映射；B1a 第 1 提交改为共享 [StatusTag](../apps/web/src/components/StatusTag/index.tsx#L1) 与 [JournalTypeTag](../apps/web/src/components/JournalTypeTag/index.tsx#L1)。
+样本中单据状态为 `audited` 114/115（入库）、`audited` 414/415（出库）；流水类型为 `check` 47、`import` 60、`inbound` 182、`outbound` 539，且有 24 条软删：[prod-sample CSV 汇总](../../../.local/prod-sample/manifest.json)。基线只有出库部分映射；B1a 第 1 提交改为共享 [StatusTag](../../../apps/web/src/components/StatusTag/index.tsx#L1) 与 [JournalTypeTag](../../../apps/web/src/components/JournalTypeTag/index.tsx#L1)。
 
 **方案 A 与方案 B**
 
@@ -98,7 +98,7 @@
 
 **现状与证据**
 
-当前备份脚本检查本地数据库身份并生成 SQL 文件，但没有产物摘要/大小清单或完成后校验：[backup.ts（7–29 行）](../scripts/backup.ts#L7)。恢复脚本会恢复到新库、校验库身份并在失败时清理本次新库，但没有校验和检查或数据级完整性对账：[restore.ts（7–28 行）](../scripts/restore.ts#L7)。操作日志由审计函数写入事务：[audit.ts（6–10 行）](../apps/api/src/shared/audit.ts#L6)。
+当前备份脚本检查本地数据库身份并生成 SQL 文件，但没有产物摘要/大小清单或完成后校验：[backup.ts（7–29 行）](../../../scripts/backup.ts#L7)。恢复脚本会恢复到新库、校验库身份并在失败时清理本次新库，但没有校验和检查或数据级完整性对账：[restore.ts（7–28 行）](../../../scripts/restore.ts#L7)。操作日志由审计函数写入事务：[audit.ts（6–10 行）](../../../apps/api/src/shared/audit.ts#L6)。
 
 **方案 A 与方案 B**
 
@@ -125,9 +125,9 @@
 
 现有模型不能直接覆盖目录后声称上述保证成立：
 
-- [001_initial.up.sql:37–52](../apps/api/migrations/001_initial.up.sql#L37) 将目录按 barcode 单键覆盖、版本限定为 1，事实外键还指向该目录；[契约 index.ts:37–46、79–84](../packages/contracts/src/index.ts#L37) 也将目录版本写死为 1。
-- [outbound/repository.ts:12–17](../apps/api/src/features/outbound/repository.ts#L12) 从当前目录取商品归属，[assemble.ts:14–22](../apps/api/src/features/outbound/assemble.ts#L14) 据此分配明细实扫量并生成摘要；删码/改规格可能使旧事实的明细归属丢失。冻结与确认依赖这份结果（[freeze.ts:14–18](../apps/api/src/features/scan/freeze.ts#L14)、[confirm.ts:27–35](../apps/api/src/features/outbound/confirm.ts#L27)）。
-- PDA [ScanRepository.kt:14–20](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/ScanRepository.kt#L14) 也用当前缓存分配商品及累计旧事实；[ScanDao.kt:23–24](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/data/ScanDao.kt#L23) 只按条码替换，没有整版切换，不能正确表达全量快照中的移除。
+- [001_initial.up.sql:37–52](../../../apps/api/migrations/001_initial.up.sql#L37) 将目录按 barcode 单键覆盖、版本限定为 1，事实外键还指向该目录；[契约 index.ts:37–46、79–84](../../../packages/contracts/src/index.ts#L37) 也将目录版本写死为 1。
+- [outbound/repository.ts:12–17](../../../apps/api/src/features/outbound/repository.ts#L12) 从当前目录取商品归属，[assemble.ts:14–22](../../../apps/api/src/features/outbound/assemble.ts#L14) 据此分配明细实扫量并生成摘要；删码/改规格可能使旧事实的明细归属丢失。冻结与确认依赖这份结果（[freeze.ts:14–18](../../../apps/api/src/features/scan/freeze.ts#L14)、[confirm.ts:27–35](../../../apps/api/src/features/outbound/confirm.ts#L27)）。
+- PDA [ScanRepository.kt:14–20](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/ScanRepository.kt#L14) 也用当前缓存分配商品及累计旧事实；[ScanDao.kt:23–24](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/data/ScanDao.kt#L23) 只按条码替换，没有整版切换，不能正确表达全量快照中的移除。
 
 **方案 A 与方案 B**
 
@@ -222,7 +222,7 @@ PDA 同步与新扫码（已定：本地同步版本 + 服务端接受历史版�
 
 **现状与证据**
 
-当前出库表已有固定状态/操作列和列显隐持久化：[outbound/list.tsx（21–34、76–77 行）](../apps/web/src/features/outbound/list.tsx#L21)，但入库表没有固定操作列且两个列表通过 `scroll.x` 硬撑：[inbound/list.tsx（44–52 行）](../apps/web/src/features/inbound/list.tsx#L44)。旧 StockList 同时放置库存重建、重置和清零等高风险按钮：[StockList.vue（777–816 行）](D:/wms-new/wms-frontend-pure/src/views/wms/StockList.vue#L777)。
+当前出库表已有固定状态/操作列和列显隐持久化：[outbound/list.tsx（21–34、76–77 行）](../../../apps/web/src/features/outbound/list.tsx#L21)，但入库表没有固定操作列且两个列表通过 `scroll.x` 硬撑：[inbound/list.tsx（44–52 行）](../../../apps/web/src/features/inbound/list.tsx#L44)。旧 StockList 同时放置库存重建、重置和清零等高风险按钮：[StockList.vue（777–816 行）](D:/wms-new/wms-frontend-pure/src/views/wms/StockList.vue#L777)。
 
 **方案 A 与方案 B**
 
@@ -264,7 +264,7 @@ PDA 同步与新扫码（已定：本地同步版本 + 服务端接受历史版�
 
 **现状与证据**
 
-旧入/出库表单将表头、客户/供应商、车辆、明细拆在长页面：[InboundOrderForm.vue（354–560 行）](D:/wms-new/wms-frontend-pure/src/views/wms/InboundOrderForm.vue#L354)、[OutboundOrderForm.vue（427–749 行）](D:/wms-new/wms-frontend-pure/src/views/wms/OutboundOrderForm.vue#L427)。当前 ProForm 已有字段级规则，但错误只通过 Alert 展示：[inbound/editor.tsx（64–65 行）](../apps/web/src/features/inbound/editor.tsx#L64)、[outbound/editor.tsx:88](../apps/web/src/features/outbound/editor.tsx#L88)。
+旧入/出库表单将表头、客户/供应商、车辆、明细拆在长页面：[InboundOrderForm.vue（354–560 行）](D:/wms-new/wms-frontend-pure/src/views/wms/InboundOrderForm.vue#L354)、[OutboundOrderForm.vue（427–749 行）](D:/wms-new/wms-frontend-pure/src/views/wms/OutboundOrderForm.vue#L427)。当前 ProForm 已有字段级规则，但错误只通过 Alert 展示：[inbound/editor.tsx（64–65 行）](../../../apps/web/src/features/inbound/editor.tsx#L64)、[outbound/editor.tsx:88](../../../apps/web/src/features/outbound/editor.tsx#L88)。
 
 **方案 A 与方案 B**
 
@@ -285,7 +285,7 @@ PDA 同步与新扫码（已定：本地同步版本 + 服务端接受历史版�
 
 **现状与证据**
 
-PDA 已在本机持久化扫码事实、断网后保留并重试，不能把这些已有能力误报为缺失：[ScanRepository.kt（8–23 行）](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/ScanRepository.kt#L8)、[SyncWorker.kt（19–33 行）](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/sync/SyncWorker.kt#L19)。扫码页显示服务端与待处理总数，但扫码、记录、补传分成独立操作，未逐条显示失败/冲突原因：[ScanScreen.kt（23–36 行）](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/ui/ScanScreen.kt#L23)。同步当前遇到第一个失败事实就退出本轮：[SyncRepository.kt（11–24 行）](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/SyncRepository.kt#L11)。仪器测试已覆盖重开数据库后队列仍存在及扫码冻结不扣库存：[ScanIntegrationTest.kt（21–44 行）](../apps/pda/app/src/androidTest/java/cn/maozhi/wms/pda/ScanIntegrationTest.kt#L21)。
+PDA 已在本机持久化扫码事实、断网后保留并重试，不能把这些已有能力误报为缺失：[ScanRepository.kt（8–23 行）](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/ScanRepository.kt#L8)、[SyncWorker.kt（19–33 行）](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/sync/SyncWorker.kt#L19)。扫码页显示服务端与待处理总数，但扫码、记录、补传分成独立操作，未逐条显示失败/冲突原因：[ScanScreen.kt（23–36 行）](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/ui/ScanScreen.kt#L23)。同步当前遇到第一个失败事实就退出本轮：[SyncRepository.kt（11–24 行）](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/SyncRepository.kt#L11)。仪器测试已覆盖重开数据库后队列仍存在及扫码冻结不扣库存：[ScanIntegrationTest.kt（21–44 行）](../../../apps/pda/app/src/androidTest/java/cn/maozhi/wms/pda/ScanIntegrationTest.kt#L21)。
 
 **方案 A 与方案 B**
 
@@ -306,7 +306,7 @@ PDA 已在本机持久化扫码事实、断网后保留并重试，不能把这�
 
 **现状与证据**
 
-小程序定位是只读查询，列表支持关键词和分页：[outbound/index.js（4–30 行）](../apps/miniapp/pages/outbound/index.js#L4)。进入详情后返回会触发 `onShow` 并重置加载第一页，虽然关键词保留，但已滚动位置/后续页需要重新加载：[outbound/index.js（5–7、39–40 行）](../apps/miniapp/pages/outbound/index.js#L5)、[detail/index.js（5–8 行）](../apps/miniapp/pages/detail/index.js#L5)。
+小程序定位是只读查询，列表支持关键词和分页：[outbound/index.js（4–30 行）](../../../apps/miniapp/pages/outbound/index.js#L4)。进入详情后返回会触发 `onShow` 并重置加载第一页，虽然关键词保留，但已滚动位置/后续页需要重新加载：[outbound/index.js（5–7、39–40 行）](../../../apps/miniapp/pages/outbound/index.js#L5)、[detail/index.js（5–8 行）](../../../apps/miniapp/pages/detail/index.js#L5)。
 
 **方案 A 与方案 B**
 
@@ -329,7 +329,7 @@ PDA 已在本机持久化扫码事实、断网后保留并重试，不能把这�
 
 **现状与证据**
 
-旧系统已有库存预警字段和库龄报表入口：[StockList.vue（140、1023–1055 行）](D:/wms-new/wms-frontend-pure/src/views/wms/StockList.vue#L140)、[StockAging.vue](D:/wms-new/wms-frontend-pure/src/views/wms/report/StockAging.vue)；当前原型固定展示 ERP 库存：[stock.tsx（16–22 行）](../apps/web/src/features/outbound/stock.tsx#L16)。样本库存 122 行，适合先做服务端聚合。
+旧系统已有库存预警字段和库龄报表入口：[StockList.vue（140、1023–1055 行）](D:/wms-new/wms-frontend-pure/src/views/wms/StockList.vue#L140)、[StockAging.vue](D:/wms-new/wms-frontend-pure/src/views/wms/report/StockAging.vue)；当前原型固定展示 ERP 库存：[stock.tsx（16–22 行）](../../../apps/web/src/features/outbound/stock.tsx#L16)。样本库存 122 行，适合先做服务端聚合。
 
 **方案 A 与方案 B**
 
@@ -350,7 +350,7 @@ PDA 已在本机持久化扫码事实、断网后保留并重试，不能把这�
 
 **现状与证据**
 
-sku.txt 的 9018 行、141 规格只说明目录规模：[sku-analysis.json](../.local/prod-sample/sku-analysis.json)。**全量条码目录上传/版本管理归 U-06 的 P 对齐项，不属于 N，不待通用导入批准。**本候选只评估以后是否需要多格式粘贴和辅助校验报告；尚无实际业务频率/耗时证据，不以旧入库逐行填表证明必须新增包级导入。
+sku.txt 的 9018 行、141 规格只说明目录规模：[sku-analysis.json](../../../.local/prod-sample/sku-analysis.json)。**全量条码目录上传/版本管理归 U-06 的 P 对齐项，不属于 N，不待通用导入批准。**本候选只评估以后是否需要多格式粘贴和辅助校验报告；尚无实际业务频率/耗时证据，不以旧入库逐行填表证明必须新增包级导入。
 
 **方案 A 与方案 B**
 

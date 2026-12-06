@@ -6,16 +6,16 @@
 
 - 实例：`127.0.0.1:3307`，当前开发库：`maozhi_dev_sample`；迁移前确认 4310 写服务停止。
 - 先完整备份并恢复至随机隔离库，全部表数据指纹相等，再对实际开发库执行 010。
-- [SQL 备份](../.local/backups/b4a-before-010-1794149745233.sql)；SHA-256：`f111a33171f69c2bddddbb94c8665945008e9a561d01b9fb597fcd399581f73a`。
-- [逐表迁移前后指纹](../.local/evidence/b4a-migration-1794149745233.json) 包含列清单、行数、SHA-256。新增 nullable memo 使 `outbound_orders` 完整行指纹变化，`schema_migrations` 新增 010；按原列投影比较，**35 张业务表原有数据全部不变**，新 memo 非空数为 0。
-- [开发库只读冒烟](../.local/evidence/b4a-development-smoke.json)：010 readiness 通过；414 张出库单的首批 50 张读取正常、memo 可读；全部表仍与迁移后指纹一致。
+- [SQL 备份](../../../.local/backups/b4a-before-010-1794149745233.sql)；SHA-256：`f111a33171f69c2bddddbb94c8665945008e9a561d01b9fb597fcd399581f73a`。
+- [逐表迁移前后指纹](../../../.local/evidence/b4a-migration-1794149745233.json) 包含列清单、行数、SHA-256。新增 nullable memo 使 `outbound_orders` 完整行指纹变化，`schema_migrations` 新增 010；按原列投影比较，**35 张业务表原有数据全部不变**，新 memo 非空数为 0。
+- [开发库只读冒烟](../../../.local/evidence/b4a-development-smoke.json)：010 readiness 通过；414 张出库单的首批 50 张读取正常、memo 可读；全部表仍与迁移后指纹一致。
 - 隔离测试验证：NULL memo 可 down/up，任何非 NULL memo 拒绝 down 且无 DDL；未应用 010 拒绝启动 API。开发库未执行 down。
 
 ## R1：保留行与离线事实
 
 真实浏览器编辑 + PDA 协议离线队列模拟：下载 → 序列化原始事实但不上传 → Web 仅提交车号/备注 → 原 JSON 补传 → 原 JSON 重传，均返回 200。数据库整行比较确认明细未重建；补传事实的 UUID、正文及 payload_hash 与离线原文一致；重传未增加事实。
 
-原始序列与 ID：[R1 浏览器证据](../.local/evidence/b4a-r1-e2e.json)；界面：[截图](../.local/evidence/b4a-r1-offline.png)。API 还验证了同键编辑重放、过期版本 `409 STALE_PLAN`、已扫后只改表头，以及拒绝改/删明细时所有表指纹不变。
+原始序列与 ID：[R1 浏览器证据](../../../.local/evidence/b4a-r1-e2e.json)；界面：[截图](../../../.local/evidence/b4a-r1-offline.png)。API 还验证了同键编辑重放、过期版本 `409 STALE_PLAN`、已扫后只改表头，以及拒绝改/删明细时所有表指纹不变。
 
 明细变更的实际错误：HTTP 409，`PLAN_LINES_IMMUTABLE`，文案：
 
@@ -42,8 +42,8 @@
 
 - API：商品、仓库、客户、供应商各插入 605 条，200 条/页依次返回 `200 / 200 / 200 / 5`，无重漏，末条 `B4A-0605` 可达；编码/名称搜索各返回 1 条。
 - 精确编码回查返回末条完整名称；停用后仍可回显，但 active 列表只剩 604 条。带点号/斜杠的编码也可精确读取，分页大小 501 返回 422，搜索特殊字符不被当作 SQL 或 LIKE 通配符。
-- 浏览器：四类各 605 条，20 条/页，第 2 页和第 31 页可达；名称搜索命中末条；单据下拉第 1/2 页可切换，编码搜索选择第 605 条后触发精确编码读取，切换搜索仍保留已选名称。[回显截图](../.local/evidence/b4a-r3-selected.png)。
-- R1/R3 本轮浏览器实际输出：[JSON 记录](../.local/evidence/b4a-browser-results.json)。
+- 浏览器：四类各 605 条，20 条/页，第 2 页和第 31 页可达；名称搜索命中末条；单据下拉第 1/2 页可切换，编码搜索选择第 605 条后触发精确编码读取，切换搜索仍保留已选名称。[回显截图](../../../.local/evidence/b4a-r3-selected.png)。
+- R1/R3 本轮浏览器实际输出：[JSON 记录](../../../.local/evidence/b4a-browser-results.json)。
 - 不再 `LIMIT 500` 截断；列表每页最大 200，选择器每页 20，不一次拉取全部资料。
 
 ## R5：每行计划重量上限
@@ -67,7 +67,7 @@
 {"type":"__proto__","period":"2026-02","unknownPackages":2,"unknownGrams":610000,"checkState":"不可验证","reasons":["未分类流水类型：__proto__"],"differencePackages":0,"differenceGrams":0}
 ```
 
-明细保留“仅出入库事件”的既有范围，未分类数量进入月报/对账，明细对账状态也为不可验证；未把未知类型错误算成收发或丢弃。完整返回对象见 [API 实际输出 JSON](../.local/evidence/b4a-api-results.json)。本项按中低风险修补，没有进行 R4 性能重构。
+明细保留“仅出入库事件”的既有范围，未分类数量进入月报/对账，明细对账状态也为不可验证；未把未知类型错误算成收发或丢弃。完整返回对象见 [API 实际输出 JSON](../../../.local/evidence/b4a-api-results.json)。本项按中低风险修补，没有进行 R4 性能重构。
 
 ## OpenAPI 生成物核对
 
@@ -89,9 +89,9 @@
 
 ## 回归结果
 
-- `npm run test`：**134 passed / 0 failed**，含既有 API/小程序及 B4a 新回归；[最终日志](../.local/evidence/b4a-test-final.log)。
-- `npm run build`：严格类型检查和 Web 构建通过；[构建日志](../.local/evidence/b4a-build.log)。新增精确编码读取约束修订后，类型检查再次通过。
+- `npm run test`：**134 passed / 0 failed**，含既有 API/小程序及 B4a 新回归；[最终日志](../../../.local/evidence/b4a-test-final.log)。
+- `npm run build`：严格类型检查和 Web 构建通过；[构建日志](../../../.local/evidence/b4a-build.log)。新增精确编码读取约束修订后，类型检查再次通过。
 - Ant Design 检查：主数据、入库、出库、盘点四个目录均 0 issues；OpenAPI 生成通过。
 - 验证过程修正了两处 Web 测试定位：Select 按当前 AntD DOM 验证已选值；撤销重试按钮忽略退出动画图标造成的无障碍名称前缀，同时显式断言按钮已启用且退出 loading，保留原键/回滚/并发断言。未修改撤销业务行为。历史迁移测试按目标版本建库，当前读模型测试使用最新 schema；没有修改 PDA/R9 测试。
-- `npm run test:e2e` 最终退出码 0：主套件 **48 passed（4.5m）**，独立目录套件 **9 passed（1.4m）**，合计 **57 passed / 0 failed**；[完整最终日志](../.local/evidence/b4a-e2e-final.log)。包含既有用例，无跳过。
+- `npm run test:e2e` 最终退出码 0：主套件 **48 passed（4.5m）**，独立目录套件 **9 passed（1.4m）**，合计 **57 passed / 0 failed**；[完整最终日志](../../../.local/evidence/b4a-e2e-final.log)。包含既有用例，无跳过。
 - 开发库只升级 010；测试全部使用随机隔离 MySQL 库。无生产连接、无 Android 修改/构建/设备验收、无提交。

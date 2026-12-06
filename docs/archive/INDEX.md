@@ -25,10 +25,10 @@
 
 ## 3. 当前候选统计（详见审计）
 
-- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）；**Phase 1 已归档 5，其余 119 待处理**。
-- SUPERSEDED：**2**（`UI_SPEC.md`、`UI_DESIGN_PLAN.md`）。
-- 合计候选：**126**；其中 ORPHAN 9（Phase 1 已归档 5 个全库零引用；余 4 个仅归档内引用）。
-- **Phase 1 移动：5**（全库零引用 ORPHAN）；其余 121 个候选尚未移动。
+- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）；**Phase 1–3 已归档 16，其余 108 待处理**。
+- SUPERSEDED：**2**（`UI_SPEC.md`、`UI_DESIGN_PLAN.md`）；**`UI_SPEC` 已归档，`UI_DESIGN_PLAN` 待 Phase 4**。
+- 合计候选：**126**；**Phase 1–3 已归档 17（含 `UI_SPEC`），余 109**；ORPHAN 9 已全部归档。
+- **Phase 1–3 移动：17**；Phase 4（109 个有 ACTIVE 入链）尚未移动。
 
 ## 4. 目录结构（建议，待批准）
 
@@ -41,7 +41,7 @@ docs/archive/
   superseded/              # 整份被取代文档（UI_SPEC/UI_DESIGN_PLAN）
 ```
 
-> 目录名与分组需用户确认；**Phase 1 已建 `acceptance/` 并移动 5 个文件**；`design/`、`plans/`、`superseded/` 尚未建立。
+> 目录名与分组需用户确认；**Phase 1–3 已建 `acceptance/`、`design/`、`plans/`、`superseded/` 并移动 17 个文件**。
 
 ## 5. 已归档清单
 
@@ -52,6 +52,18 @@ docs/archive/
 | 3 | `docs/INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md` | `docs/archive/acceptance/INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
 | 4 | `docs/LIST_UX_A_ACCEPTANCE.md` | `docs/archive/acceptance/LIST_UX_A_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
 | 5 | `docs/WEB_ACCEPTANCE_CHECKLIST.md` | `docs/archive/acceptance/WEB_ACCEPTANCE_CHECKLIST.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
+| 6 | `docs/B6I_2_ACCEPTANCE.md` | `docs/archive/acceptance/B6I_2_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `B6I_2B_ACCEPTANCE` 入链已改 |
+| 7 | `docs/HOVER_TOOLTIP_INVENTORY.md` | `docs/archive/design/HOVER_TOOLTIP_INVENTORY.md` | ARCHIVE / ORPHAN | 无（旧设计清单，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `HOVER_TOOLTIP_ACCEPTANCE` 入链已改 |
+| 8 | `docs/INBOUND_DETAIL_DESIGN_REVIEW.md` | `docs/archive/design/INBOUND_DETAIL_DESIGN_REVIEW.md` | ARCHIVE / ORPHAN | 无（旧设计评审，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `INBOUND_READING_ORDER_ACCEPTANCE` 入链已改 |
+| 9 | `docs/WEB_UX_B_COPY_CHANGES.md` | `docs/archive/acceptance/WEB_UX_B_COPY_CHANGES.md` | ARCHIVE / ORPHAN | 无（历史文案清单，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `ACCEPTANCE` 入链与 `WEB_UX_B_ACCEPTANCE` 文字路径已改 |
+| 10 | `docs/B4A_VALIDATION.md` | `docs/archive/acceptance/B4A_VALIDATION.md` | ARCHIVE | 无（历史验证证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `ACCEPTANCE` 入链已改 |
+| 11 | `docs/B5A_ACCEPTANCE.md` | `docs/archive/acceptance/B5A_ACCEPTANCE.md` | ARCHIVE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `PARITY_MATRIX` 入链已改；DOMAIN/IMPLEMENTATION/MIGRATION 文字引用未改（out of T13 scope） |
+| 12 | `docs/B7A_3_ACCEPTANCE.md` | `docs/archive/acceptance/B7A_3_ACCEPTANCE.md` | ARCHIVE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T13 | 无 markdown 入链；IMPLEMENTATION_PLAN 文字引用未改（out of T13 scope） |
+| 13 | `docs/DESIGN_DECISIONS.md` | `docs/archive/design/DESIGN_DECISIONS.md` | ARCHIVE | 无（旧设计决策，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | 无 markdown 入链；B1C1 文字引用未改（out of T13 scope） |
+| 14 | `docs/FOUNDATION_MIGRATION.md` | `docs/archive/plans/FOUNDATION_MIGRATION.md` | ARCHIVE | 无（旧迁移记录，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | `ACCEPTANCE` 文字路径已改；IMPLEMENTATION_PLAN/B1C1 文字引用未改（out of T13 scope） |
+| 15 | `docs/PARITY_MATRIX.md` | `docs/archive/design/PARITY_MATRIX.md` | ARCHIVE | 无（旧审计矩阵，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | 文档内相对链接已按归档位置改写 |
+| 16 | `docs/UI_SPEC.md` | `docs/archive/superseded/UI_SPEC.md` | SUPERSEDED | `UX_STANDARDS.md`/`WEB_UX_SPEC.md`/页面规格 | 2026-12-06 | spec | 用户授权 / 队长 T13 | `README` 示例路径已改；B1C1/DOC_REVIEW 文字引用未改（out of T13 scope） |
+| 17 | `docs/UPGRADE_PROPOSALS.md` | `docs/archive/plans/UPGRADE_PROPOSALS.md` | ARCHIVE | 无（旧升级提案，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | 无 markdown 入链；越界文字引用见审计 |
 
 ## 6. 执行规则
 
@@ -64,12 +76,12 @@ docs/archive/
 7. **不移动 `docs/references/`**：旧项目资料只读；不复制、不归档、不删除。
 8. **不移动 `docs/api/` 生成物**：如未来改为不跟踪生成物，另立审计与用户批准。
 
-## 7. Phase 1 结果与后续
+## 7. Phase 1–3 结果与后续
 
-Phase 1（5 个全库零引用 ORPHAN）**已完成**：
-`B6D_2_ACCEPTANCE.md`、`B6I_4_ACCEPTANCE.md`、`INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md`、`LIST_UX_A_ACCEPTANCE.md`、`WEB_ACCEPTANCE_CHECKLIST.md` → `docs/archive/acceptance/`；无链接需要更新。
-
-> Phase 2（4 个仅归档内引用）、Phase 3（8 个文本提及）、Phase 4（109 个有 ACTIVE 入链）见审计 §5；**尚未执行**。
+- Phase 1（5 个全库零引用 ORPHAN）**已完成**：`B6D_2_ACCEPTANCE`、`B6I_4_ACCEPTANCE`、`INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE`、`LIST_UX_A_ACCEPTANCE`、`WEB_ACCEPTANCE_CHECKLIST` → `acceptance/`。
+- Phase 2（4 个仅归档内引用 ORPHAN）**已完成**：`B6I_2_ACCEPTANCE`、`WEB_UX_B_COPY_CHANGES` → `acceptance/`；`HOVER_TOOLTIP_INVENTORY`、`INBOUND_DETAIL_DESIGN_REVIEW` → `design/`。
+- Phase 3（8 个无 ACTIVE markdown 入链、有文本提及）**已完成**：`B4A_VALIDATION`、`B5A_ACCEPTANCE`、`B7A_3_ACCEPTANCE` → `acceptance/`；`DESIGN_DECISIONS`、`PARITY_MATRIX` → `design/`；`FOUNDATION_MIGRATION`、`UPGRADE_PROPOSALS` → `plans/`；`UI_SPEC` → `superseded/`。
+- **Phase 4（109 个有 ACTIVE 入链）尚未执行**，需先逐批改写链接；本索引不预填未移动路径。
 
 ## 8. 维护
 
@@ -82,3 +94,4 @@ Phase 1（5 个全库零引用 ORPHAN）**已完成**：
 
 - 2026-12-06：建立骨架；定义状态标记、建议目录、执行规则与 Phase 1 名单；**未移动/删除任何文件**。
 - 2026-12-06（T12）：执行 Phase 1，建 `acceptance/` 并移动 5 个零引用文档；登记 §5；未改文档内容、未删除文件、未移动其他文档。
+- 2026-12-06（T13）：执行 Phase 2/3，建 `design/`、`plans/`、`superseded/` 并移动 12 个文档；更新入链、相对路径与 §5；未删除文件、未执行 Phase 4。

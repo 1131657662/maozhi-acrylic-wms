@@ -1,6 +1,6 @@
 # 悬浮提示：本地验收
 
-基线 `master@47aed42`；工作分支 `codex/hover-tooltip`。仅改变 Web 的提示与测试，不改业务、查询、接口或列表分页。完整改前清单见 [277 项源码位置与分类](HOVER_TOOLTIP_INVENTORY.md)。规范见 [VISUAL_SPEC §6](VISUAL_SPEC.md)。
+基线 `master@47aed42`；工作分支 `codex/hover-tooltip`。仅改变 Web 的提示与测试，不改业务、查询、接口或列表分页。完整改前清单见 [277 项源码位置与分类](archive/design/HOVER_TOOLTIP_INVENTORY.md)。规范见 [VISUAL_SPEC §6](VISUAL_SPEC.md)。
 
 ## 连续拖宽归因与轻量化复验
 

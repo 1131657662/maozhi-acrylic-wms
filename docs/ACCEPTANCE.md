@@ -22,7 +22,7 @@
 
 ## 体验修复 B：系统文案与保护（2026-11-11）
 
-本地独立合成库验收与原始证据见 [WEB_UX_B_ACCEPTANCE.md](WEB_UX_B_ACCEPTANCE.md)，逐条文案清单见 [WEB_UX_B_COPY_CHANGES.md](WEB_UX_B_COPY_CHANGES.md)。A/B 两批均已按用户授权合并并推送。仅验证 Chromium，不代表其他浏览器、实体设备或生产验收。
+本地独立合成库验收与原始证据见 [WEB_UX_B_ACCEPTANCE.md](WEB_UX_B_ACCEPTANCE.md)，逐条文案清单见 [WEB_UX_B_COPY_CHANGES.md](archive/acceptance/WEB_UX_B_COPY_CHANGES.md)。A/B 两批均已按用户授权合并并推送。仅验证 Chromium，不代表其他浏览器、实体设备或生产验收。
 
 本轮最终结果：test 212/212、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0；禁止词 50 → 0，四种重复提交场景均只产生 1 条记录或操作。
 
@@ -53,7 +53,7 @@ B6a 本轮复跑结果：test 179/179、build exit 0、E2E 66/0（主套件57 + 
 
 ## B4a：边界修补（2026-11-08）
 
-限定 R1/R2/R3/R5/R6；代码及本地验证完成，待用户验收。实现及逐项实际输出见 [B4a 验收证据](B4A_VALIDATION.md)。开发库 010 已升级，备份恢复核验通过，35 张业务表原有列指纹不变；API/小程序134项、E2E主套件48项＋目录套件9项全部通过，构建通过。代码/构建、API 测试、浏览器与离线协议模拟分别记录；不宣称实体 PDA 或生产验收，不将 B3c、打印及其他审计项标为完成。
+限定 R1/R2/R3/R5/R6；代码及本地验证完成，待用户验收。实现及逐项实际输出见 [B4a 验收证据](archive/acceptance/B4A_VALIDATION.md)。开发库 010 已升级，备份恢复核验通过，35 张业务表原有列指纹不变；API/小程序134项、E2E主套件48项＋目录套件9项全部通过，构建通过。代码/构建、API 测试、浏览器与离线协议模拟分别记录；不宣称实体 PDA 或生产验收，不将 B3c、打印及其他审计项标为完成。
 
 ## B3c：周转率、库龄与 XLSX（2026-11-09）
 
@@ -289,7 +289,7 @@ B2A_SAMPLE_DOWN Error: 拒绝回退：outbound_plan_exposures 含有数据，禁
 B2A_LOCAL_008 applied=true
 ```
 
-输出摘自`.local/evidence/b2a-local-migration.log`。停本地写服务后备份，先恢复独立库并核对30表指纹，再演练008、拒绝非空down，最后升级本地3307开发库；原29业务表未改。样本事实数0，不冒充非空真实队列验收。备份路径/SHA见FOUNDATION_MIGRATION；空库down/up及旧结构拒绝启动由`lifecycle-migration.test.ts`验证。有业务数据时只可保留兼容读取、禁用入口/前向修复，不直接down删记录或回退到可能重开原单的旧包。
+输出摘自`.local/evidence/b2a-local-migration.log`。停本地写服务后备份，先恢复独立库并核对30表指纹，再演练008、拒绝非空down，最后升级本地3307开发库；原29业务表未改。样本事实数0，不冒充非空真实队列验收。备份路径/SHA见`archive/plans/FOUNDATION_MIGRATION.md`；空库down/up及旧结构拒绝启动由`lifecycle-migration.test.ts`验证。有业务数据时只可保留兼容读取、禁用入口/前向修复，不直接down删记录或回退到可能重开原单的旧包。
 
 ### 测试与审查
 
@@ -562,7 +562,7 @@ B1C2_HANDOFF rollback_registered=0 pda_miniapp_confirm_adjust=403
 
 开发初测发现 worker 与手动交接竞态，产生两份对应相同 60 UUID 的清单；修复为共享 mutex + Room 原子 firstHandoff。历史清单均保留并收妥确认，未删证据；SQL 按事实 UUID 统计仍是 60，不按两份清单重复加总。20 并发本地回归实际仅一份，后续已确认清单只能明确重新清点产生新的头。
 
-本地样本库 007 前先备份并恢复到新库逐表比对，迁移后原表指纹完全一致：目录 9018、入库 115、出库 415、库存 122、流水 828；原库会话不变。样本事实为 0，非空兼容由实体合成队列另证。证据 `b1c2-local-backup.log / b1c2-local-restore.log / b1c2-local-migration.log`，备份 SHA 与回退边界见 `FOUNDATION_MIGRATION.md`。
+本地样本库 007 前先备份并恢复到新库逐表比对，迁移后原表指纹完全一致：目录 9018、入库 115、出库 415、库存 122、流水 828；原库会话不变。样本事实为 0，非空兼容由实体合成队列另证。证据 `b1c2-local-backup.log / b1c2-local-restore.log / b1c2-local-migration.log`，备份 SHA 与回退边界见 `archive/plans/FOUNDATION_MIGRATION.md`。
 
 ### 截图与验收限制
 
@@ -637,7 +637,7 @@ B1C1_E2E mixed=[1,1,2] old_facts_unchanged=true old_digest_unchanged=true empty_
 ```
 
 - 封存表写入另断言 `SCAN_CATALOG_READ_ONLY`；没有开放绕过写入口。只读测试与非空事实迁移在 `apps/api/tests/catalog-migration.test.ts`，可单独 `npx tsx --test apps/api/tests/catalog-migration.test.ts` 复跑。
-- 本机样本库备份并恢复到新库核验后执行 006；中途触发器权限失败按实际结构续作，最终 applied。原始失败、结构检查与恢复记录见 `FOUNDATION_MIGRATION.md`；最终 `.local/evidence/b1c1-local-migration-recovered.log` 中 `all_old_rows_unchanged=true`，非空 down 输出“拒绝回退：catalog_entries 含有数据，禁止删除历史数据”。未改全局权限或 binlog。
+- 本机样本库备份并恢复到新库核验后执行 006；中途触发器权限失败按实际结构续作，最终 applied。原始失败、结构检查与恢复记录见 `archive/plans/FOUNDATION_MIGRATION.md`；最终 `.local/evidence/b1c1-local-migration-recovered.log` 中 `all_old_rows_unchanged=true`，非空 down 输出“拒绝回退：catalog_entries 含有数据，禁止删除历史数据”。未改全局权限或 binlog。
 - `npx tsx scripts/verify-catalog-restore.ts`：`.local/evidence/b1c1-restore-drill.log` 记录 `versions=2 facts=2 mixed_versions=[1,2] source_bytes_sha=equal content_sha=equal all_rows=equal`。恢复目标始终是新隔离库，未覆盖开发库；已实际验证原文件字节、目录内容及上下文，而非仅检查备份文件存在。
 - `npx tsx scripts/verify-catalog-performance.ts C:\Users\qq113\Desktop\sku.txt`：原始输出 `.local/evidence/b1c1-performance.log`。该脚本仅在随机测试库运行，不在开发库发布样本目录。
 
@@ -684,7 +684,7 @@ B1C1_E2E mixed=[1,1,2] old_facts_unchanged=true old_digest_unchanged=true empty_
 - `npx tsx --test apps/api/tests/inventory-rollback.test.ts`：入库 6、出库 6、调整 5 个故障阶段；日志 `B1A3_ROLLBACK ... all_tables_unchanged=true`。故障仅存在临时数据库触发器，业务 API 无故障开关。
 - `npx tsx --test apps/api/tests/inventory-migration.test.ts`：`005 down empty=success`；历史非空 up 保留原状态；非空 down 输出“拒绝回退：inbound_receipts 含有数据，禁止删除历史数据”或 inventory_operations，同步保留迁移 applied 和全部数据。没有删除历史来绕过门禁。
 - `npx tsx scripts/verify-posting-compatibility.ts`：读取本地样本导入临时库执行 004→005；115 张入库、415 张出库原状态及库存指纹不变，828 条历史流水证据完整、delta 828/828 匹配；历史重复确认均拒绝。输出 `.local/evidence/b1a3-history.log`，不将原始业务行写进文档。
-- 本机开发样本库已经备份后 up 至 005；备份文件大小/SHA、迁移状态和指纹一致性见 `.local/evidence/b1a3-local-migration.log`；恢复与非空回退限制见 `FOUNDATION_MIGRATION.md`。不把文件校验声明为本轮完整恢复演练。
+- 本机开发样本库已经备份后 up 至 005；备份文件大小/SHA、迁移状态和指纹一致性见 `.local/evidence/b1a3-local-migration.log`；恢复与非空回退限制见 `archive/plans/FOUNDATION_MIGRATION.md`。不把文件校验声明为本轮完整恢复演练。
 - 截图均在 `.local/evidence/`：`b1a3-inbound-confirm-1440.png`、`b1a3-inbound-confirm-1280.png`、`b1a3-stock-adjustment-1440.png`、`b1a3-stock-adjustment-1280.png`。已检查主操作/前后值可见、无页面横向溢出；截图为合成验收数据，不进 Git。
 - 首轮全量 E2E 发现夹具共享编号、正常登录审计计入写入比较、旧按钮名/加载图标影响定位；已调整夹具和精确验收范围，完整重跑通过。初始失败输出留 `.local/evidence/b1a3-e2e-first-full.log`、`b1a3-e2e-second-full.log`，丢响应重试单独复核输出 `b1a3-retry.log`。
 

@@ -4,20 +4,20 @@
 
 ## DD-01 统一列表壳
 
-- 问题：B1b-1 前原型各页独立筛选，库存全量取回、日志只取最近 100 条；旧入库读取每条明细造成多次查询。旧实现保存在父提交 f7a8c070；当前实现为 [BusinessList](../apps/web/src/components/BusinessList/index.tsx)、[分页查询](../apps/api/src/features/web-lists/query.ts)，不再引用已改写文件的旧行号。
+- 问题：B1b-1 前原型各页独立筛选，库存全量取回、日志只取最近 100 条；旧入库读取每条明细造成多次查询。旧实现保存在父提交 f7a8c070；当前实现为 [BusinessList](../../../apps/web/src/components/BusinessList/index.tsx)、[分页查询](../../../apps/api/src/features/web-lists/query.ts)，不再引用已改写文件的旧行号。
 - 方案：四页共用 PageContainer + QueryFilter + ProTable，URL 保留筛选/排序/页码，列设置按页版本化存 localStorage；日期按上海时区整日边界；新 Web 只读端点独立，旧移动端契约不改。计划与实扫分开聚合，库存小计只认相同筛选的 ERP 有效行。
 - 布局决策：单号/商品名称/动作左固定，单据原始状态与行操作右固定；包数/吨数前置，避免窄屏先看到辅助字段。内边距使用 token.paddingLG，减少嵌套容器的横向留白；表体最大高 480px（4 的倍数），让 200 行在表内滚动，未重写默认行高/密度或 .ant-*。
 - 备选：四套独立列表或一次拉全量前端筛选；否决理由为口径/列设置漂移及数据量增长。选中不等于批量确认，跨页保留选择、筛选变化清空；XLSX导出在B1b-2复用查询与列配置；打印已延后，后续只代理积木PDF，不用列表schema生成版式。
 - U 指标与基线：同机临时 MySQL 10k 行各 30 次，旧入库 50 行查询 p95 303.62ms → 新 35.04ms；新第 200 页 37.27ms。旧库存全量查询 12.43ms、新带筛选小计 84.88ms，不能声称 SQL 全面提速；收益为传输/渲染上限 200 行。日志由截断 100 条改完整分页。生产构建浏览器首屏/翻页 30 次 p95 与运行条件见 ACCEPTANCE，本批不杜撰旧人机点击/耗时。
-- 验证方法：E2E [web-lists](../tests/e2e/web-lists.spec.ts)、[四态](../tests/e2e/web-list-states.spec.ts)、[列设置/跨页选择](../tests/e2e/web-list-preferences.spec.ts)；[SQL/旧新读模型计时](../scripts/verify-list-performance.ts)、[生产构建浏览器计时](../scripts/verify-list-browser-performance.ts)。1440/1280 图片存 .local/evidence/b1b1-{inbound,outbound,stock,audit}-{width}.png；这是合成隔离数据验收，不代替生产/真人计时。
+- 验证方法：E2E [web-lists](../../../tests/e2e/web-lists.spec.ts)、[四态](../../../tests/e2e/web-list-states.spec.ts)、[列设置/跨页选择](../../../tests/e2e/web-list-preferences.spec.ts)；[SQL/旧新读模型计时](../../../scripts/verify-list-performance.ts)、[生产构建浏览器计时](../../../scripts/verify-list-browser-performance.ts)。1440/1280 图片存 .local/evidence/b1b1-{inbound,outbound,stock,audit}-{width}.png；这是合成隔离数据验收，不代替生产/真人计时。
 - 回退：单独 revert B1b-1 提交即可撤回新 Web 路径与只读端点；没有新增依赖、迁移或业务写入；保留 B1a/B1c 的库存/目录事务与旧 API。首次扩充测试触发登录限流后，仅列表测试改用临时库专用会话，保留登录 UI 测试和真实限流。
 
 ## DD-02 入库重量独立录入
 
-- 问题：样本包重 60–389.5kg，9018 条条码实重独立存在（[sku-analysis.json](../.local/prod-sample/sku-analysis.json)）；统一件重会把估算写成事实。
+- 问题：样本包重 60–389.5kg，9018 条条码实重独立存在（[sku-analysis.json](../../../.local/prod-sample/sku-analysis.json)）；统一件重会把估算写成事实。
 - 方案：明细分别录包数和总吨数，实时累计但不反算；差异只提示或按配置校验。
 - 备选：输入件重后乘包数；否决原因是违背每包重量不同的业务边界。
-- U 指标与基线：新建目标 ≤2 屏，重量差异静默提交 0 次；当前表单已有两个独立字段（[inbound/editor.tsx（112–123 行）](../apps/web/src/features/inbound/editor.tsx#L112)，差异提示耗时待实测）。用 E2E 10 组差异输入和字段焦点序列测量。
+- U 指标与基线：新建目标 ≤2 屏，重量差异静默提交 0 次；当前表单已有两个独立字段（[inbound/editor.tsx（112–123 行）](../../../apps/web/src/features/inbound/editor.tsx#L112)，差异提示耗时待实测）。用 E2E 10 组差异输入和字段焦点序列测量。
 - 回退：历史异常只警示，新单硬校验可由 feature flag 关闭；不改历史重量。
 
 ## DD-03 出库冻结与确认分层
@@ -25,7 +25,7 @@
 - 问题：旧 ERP 审核直接联动扣库存（[outbound_order.js（443–536 行）](D:/wms-new/wms-backend/controllers/outbound_order.js#L443)）；PDA 冻结若被当成出库会误扣。
 - 方案：PDA 只写不可变扫码事实并冻结；Web 详情展示包级实重，确认事务同时写库存、流水、审计和幂等结果。
 - 备选：PDA 提交直接扣库存；否决原因是突破 AGENTS 的 Web 明确确认边界。
-- U 指标与基线：重复确认 0 次重复扣减；当前 API 已用事务和命令回放（[confirm.ts（25–36 行）](../apps/api/src/features/outbound/confirm.ts#L25)），E2E 已覆盖一次确认，重复请求和确认前后用时待实测。用同一幂等键重放 3 次并核对库存/流水。
+- U 指标与基线：重复确认 0 次重复扣减；当前 API 已用事务和命令回放（[confirm.ts（25–36 行）](../../../apps/api/src/features/outbound/confirm.ts#L25)），E2E 已覆盖一次确认，重复请求和确认前后用时待实测。用同一幂等键重放 3 次并核对库存/流水。
 - 回退：确认失败事务回滚，保留扫码事实；测试环境可关闭新确认按钮，历史记录不回滚删除。
 
 ## DD-04 RK/CK 自动单号
@@ -33,7 +33,7 @@
 - 问题：提案基线两个 ProForm 各需手填单号；旧 ERP 已有事务序列生成器（[bill_no.js:11](D:/wms-new/wms-backend/utils/bill_no.js#L11)）。B1a 第 1 提交已移除手填控件。
 - 方案：入库 `RK-YYYYMMDD-####`、出库 `CK-YYYYMMDD-####`；北京时间日序列、服务端事务取号，配置页非占号预览，最终号以创建成功响应为准；宽度只改补零。
 - 备选：前端独自计算预览；因无法校验历史占用及服务端业务日而否决。服务端预览同样不锁定未来单号，不把它承诺为预约号。
-- U 指标与基线：每单少 1 个手填字段；两类各 50 个并发 HTTP 创建 0 重复，[numbering-concurrency.test.ts](../apps/api/tests/numbering-concurrency.test.ts)；建单时长/键盘草稿仍待实测。
+- U 指标与基线：每单少 1 个手填字段；两类各 50 个并发 HTTP 创建 0 重复，[numbering-concurrency.test.ts](../../../apps/api/tests/numbering-concurrency.test.ts)；建单时长/键盘草稿仍待实测。
 - 回退：未提交事务同时回滚计数器；已提交号保留；Web/API 成套回退并保留非空 004 表；旧客户端原号兼容带弃用头，编辑仅可原样回传，不允许改单号。
 
 ## DD-05 库存与扫码目录用途隔离
@@ -41,15 +41,15 @@
 - 问题：`sku.txt` 的 9018 条包级记录、141 条规格是条码→规格+实重的扫码目录，不是库存；将其作为库存入口会制造不存在的业务口径。库存唯一依据是 428 个 ERP 商品的 `source_kind='erp-product'`。
 - 方案：库存与单据只认 ERP；库存页固定 ERP 查询、汇总、明细和流水，不显示来源切换。SPEC 仅属于 B1c 条码目录页面（B1c-1 Web 已验证）；未归属记录只在诊断日志提示行数，无用户入口。API 防混源参数守卫及严格响应校验保留。
 - 备选：保留 SPEC/未归属空页签；否决原因是暗示存在另一套库存，即使当前没有数字也会误导。按名称/前缀自动映射同样禁止。
-- U 指标与基线：原库存页 3 个入口改为唯一 ERP 视图，非 ERP 用户入口、请求及占位均为 0；[E2E](../tests/e2e/stock-source.spec.ts) 检查无页签、只请求 ERP、错源拒绝及四态；[API 测试](../apps/api/tests/stock-source.test.ts) 验证参数守卫和仅诊断日志提示。9018 条目录关联沿用原 DATA 基线。
+- U 指标与基线：原库存页 3 个入口改为唯一 ERP 视图，非 ERP 用户入口、请求及占位均为 0；[E2E](../../../tests/e2e/stock-source.spec.ts) 检查无页签、只请求 ERP、错源拒绝及四态；[API 测试](../../../apps/api/tests/stock-source.test.ts) 验证参数守卫和仅诊断日志提示。9018 条目录关联沿用原 DATA 基线。
 - 回退：本次无迁移，可整体回退代码；已否决的库存入口不得重新作为业务设计发布。原商品、库存、历史单据和条码目录数据不变，缺少可靠关联键继续留 B1c 核对，禁止猜测。
 
 ## DD-06 状态与流水类型原文回退
 
-- 问题：真实状态有 `audited`/`submit`，流水类型有 `check`/`import`；基线只在出库部分映射。B1a 第 1 提交已统一为 [StatusTag](../apps/web/src/components/StatusTag/index.tsx#L1) 与 [JournalTypeTag](../apps/web/src/components/JournalTypeTag/index.tsx#L1)，不替历史猜含义。
+- 问题：真实状态有 `audited`/`submit`，流水类型有 `check`/`import`；基线只在出库部分映射。B1a 第 1 提交已统一为 [StatusTag](../../../apps/web/src/components/StatusTag/index.tsx#L1) 与 [JournalTypeTag](../../../apps/web/src/components/JournalTypeTag/index.tsx#L1)，不替历史猜含义。
 - 方案：数据库保留原字符串；未知状态显示“状态待识别：原文”，详情常驻说明尚不能判定出入库、核对原始单号的下一步，以及出库确认禁用。库存常驻展示“库存口径：ERP 商品”，关键说明不依赖 tooltip。
 - 备选：导入时强制映射到有限枚举；否决原因是历史语义不可逆。
-- U 指标与基线：B1a 第 1 提交已用真实测试库未知值验证入/出库列表、详情及最近流水：0 空白、0 页面异常；报表未实现，不纳入已完成范围。见 [numbering.spec.ts:89](../tests/e2e/numbering.spec.ts#L89)。
+- U 指标与基线：B1a 第 1 提交已用真实测试库未知值验证入/出库列表、详情及最近流水：0 空白、0 页面异常；报表未实现，不纳入已完成范围。见 [numbering.spec.ts:89](../../../tests/e2e/numbering.spec.ts#L89)。
 - 回退：组件异常时显示纯原文字段，不修改数据库值。
 
 ## DD-07 库存调整与盘点回写
@@ -94,15 +94,15 @@
 
 ## DD-12 PDA 连续扫码与离线补传
 
-- 问题：PDA 已持久化事实并在联网时重试（[ScanRepository.kt:8](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/ScanRepository.kt#L8)、[SyncWorker.kt:19](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/sync/SyncWorker.kt#L19)），但主屏只显示队列总数且补传遇首个失败即退出本轮（[ScanScreen.kt:23](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/ui/ScanScreen.kt#L23)、[SyncRepository.kt:11](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/SyncRepository.kt#L11)）。现场需要连续录包并立刻知道失败、冲突和回传结果。
+- 问题：PDA 已持久化事实并在联网时重试（[ScanRepository.kt:8](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/ScanRepository.kt#L8)、[SyncWorker.kt:19](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/sync/SyncWorker.kt#L19)），但主屏只显示队列总数且补传遇首个失败即退出本轮（[ScanScreen.kt:23](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/ui/ScanScreen.kt#L23)、[SyncRepository.kt:11](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/SyncRepository.kt#L11)）。现场需要连续录包并立刻知道失败、冲突和回传结果。
 - 方案：扫码主屏保持输入焦点，显示最近扫码结果及待回传/失败/冲突/已回传分类；网络错误自动重试，真正冲突进入核对队列。B1c/DD-15 定义“本地同步版本 + 服务端接受历史版本事实”：常态断网扫码成功落盘，回有网处回传/刷新；当前目录改重或删码只提示，不阻断合法历史事实。
 - 备选：把状态放在独立记录页；否决原因是现场需离开扫码流程才能确认是否漏传。
-- U 指标与基线：当前仪器测试覆盖本机队列持久化和冻结不扣库存（[ScanIntegrationTest.kt:21](../apps/pda/app/src/androidTest/java/cn/maozhi/wms/pda/ScanIntegrationTest.kt#L21)），连续 100 包离线扫码焦点保持、错误分类可见性和实体扫码枪体验待实测；目标焦点保持率、冲突可见率、合法历史版本事实回传率均 100%。用 Android 仪器测试模拟全程断网新扫 100 包、新版改重后补传、版本不存在等真正冲突，并另做实体设备扫码枪计时。
+- U 指标与基线：当前仪器测试覆盖本机队列持久化和冻结不扣库存（[ScanIntegrationTest.kt:21](../../../apps/pda/app/src/androidTest/java/cn/maozhi/wms/pda/ScanIntegrationTest.kt#L21)），连续 100 包离线扫码焦点保持、错误分类可见性和实体扫码枪体验待实测；目标焦点保持率、冲突可见率、合法历史版本事实回传率均 100%。用 Android 仪器测试模拟全程断网新扫 100 包、新版改重后补传、版本不存在等真正冲突，并另做实体设备扫码枪计时。
 - 回退：异常时回到当前扫码记录/补传入口；Room 中 UUID 与正文不可变，任何重试都不删除或重写事实；PDA 永不确认出库或扣库存。
 
 ## DD-13 小程序只读查询上下文
 
-- 问题：列表保存关键词和分页（[outbound/index.js:4](../apps/miniapp/pages/outbound/index.js#L4)），但页面 `onShow` 会回到第一页，详情返回后需要重新定位（[outbound/index.js:5](../apps/miniapp/pages/outbound/index.js#L5)、[detail/index.js:5](../apps/miniapp/pages/detail/index.js#L5)）。现场常从长列表连续打开多张单据。
+- 问题：列表保存关键词和分页（[outbound/index.js:4](../../../apps/miniapp/pages/outbound/index.js#L4)），但页面 `onShow` 会回到第一页，详情返回后需要重新定位（[outbound/index.js:5](../../../apps/miniapp/pages/outbound/index.js#L5)、[detail/index.js:5](../../../apps/miniapp/pages/detail/index.js#L5)）。现场常从长列表连续打开多张单据。
 - 方案：详情返回时保留筛选、页码、已加载记录和滚动锚点，并静默刷新当前页；只读查询边界不变。
 - 备选：每次返回均重载第一页；否决原因是反复滚动/翻页会增加单手操作步骤。
 - U 指标与基线：当前从详情返回会重新加载第一页，恢复原位置动作数基线待实测；目标以 1 次系统返回恢复原页与滚动锚点，关键词重输次数为 0。用微信开发者工具固定在第 3 页开详情、返回，记录页码、锚点和输入事件。
@@ -110,7 +110,7 @@
 
 ## DD-14 备份产物校验与隔离恢复演练
 
-- 问题：备份脚本生成 SQL 但没有摘要清单（[backup.ts:7](../scripts/backup.ts#L7)）；恢复脚本会恢复到新库并在失败时清理，但不做摘要和数据级完整性对账（[restore.ts:7](../scripts/restore.ts#L7)）。仅“备份命令成功”不能证明产物可恢复。
+- 问题：备份脚本生成 SQL 但没有摘要清单（[backup.ts:7](../../../scripts/backup.ts#L7)）；恢复脚本会恢复到新库并在失败时清理，但不做摘要和数据级完整性对账（[restore.ts:7](../../../scripts/restore.ts#L7)）。仅“备份命令成功”不能证明产物可恢复。
 - 方案：每份备份附 SHA-256、大小、数据库身份和时间 manifest；先在隔离新库恢复，再核对身份、关键表行数与重量汇总；通过后仍由人显式决定是否切换。
 - 备选：只定期人工抽查页面；否决原因是不能稳定发现文件截断或历史行缺失。
 - U 指标与基线：当前无摘要 manifest 和数据对账步骤，恢复时长待实测；目标产物摘要校验率、恢复身份校验率和约定数据对账通过率均为 100%，隔离恢复耗时 <15 分钟。用单字节篡改样本、恢复新库并比较 manifest、表计数和重量汇总；每次迁移验收演练计时。
@@ -120,7 +120,7 @@
 
 落地补充：原文件采用同库 MEDIUMBLOB，避免文件与数据库双写；每版保留 source/content 两种 SHA。任一历史版内容相同默认不建版，显式二次确认才重建。发布门禁为部署开关、006/context 就绪及持久旧协议/未核实队列计数均通过，页面显示原因，不自动过期。旧 scan_catalog 变为不可更新 v1 视图，archive 三种 DML 触发器拒绝；非空版本禁止 down。Web 选择文件后失败保留输入/原请求键，已提交丢响应按上传 UUID 核验；刷新可从历史继续候选。9018 行本机 3307 的 20 次测试：解析+差异+候选提交 p95 176.88ms，发布事务 p95 25.97ms；不是网络/实体设备性能结论。
 
-- 问题：旧 PDA 已有 SKU 版本/导入/云更新（[V10SkuActivity.kt:101](D:/wms-new/wms-pda/app/src/main/java/com/jinglun/wmspda/ui/V10SkuActivity.kt#L101)），属于 P。计划基线版本锁死 v1；本批 [repository.ts](../apps/api/src/features/outbound/repository.ts) 已改按 context 归属，PDA ScanRepository 已按本地版本落盘并保存旁表 context；用户缺码补传目录后必须在原出库单续扫，不能让删码或改重破坏冻结/确认。
+- 问题：旧 PDA 已有 SKU 版本/导入/云更新（[V10SkuActivity.kt:101](D:/wms-new/wms-pda/app/src/main/java/com/jinglun/wmspda/ui/V10SkuActivity.kt#L101)），属于 P。计划基线版本锁死 v1；本批 [repository.ts](../../../apps/api/src/features/outbound/repository.ts) 已改按 context 归属，PDA ScanRepository 已按本地版本落盘并保存旁表 context；用户缺码补传目录后必须在原出库单续扫，不能让删码或改重破坏冻结/确认。
 - 方案：采用 U-06 的不可变整版 entries/versions、单行 head 与 fact context；Web 同页展示全量校验/差异后一次发布，历史在抽屉；消失码无失效审批、不自动扣库存。目录容器最大 1440px、抽屉最大 720px（均为 4 的倍数且随视口收缩），为条码/规格/新旧重量留出空间；其余沿用 token，不改组件默认密度。每条事实保存版本/规格/实重及原单 ERP 作业行绑定，同单可混版。“最新版”是 PDA 上次完整同步的本地版：本地同步版本 + 服务端接受历史版本事实，断网扫码成功落盘，联网按原 UUID/正文回传；新版改重/删码只给已接收差异提示，不改事实、不拒收，冻结不 join 当前目录。规格不模糊匹配 ERP，目录/库存/单据用途隔离。
 - 备选：当前表 + SCD 区间历史能省空间，但增加移除/重现/并发重建风险，按需更新约 9k 条规模不选；按整单固定目录版本虽简单，却无法让原单扫刷新后的新增码，也否决；每包在线解析违背现场常态断网，不采用。Web 仍是权威发布入口，USB 本机覆盖不替代可追溯的服务器发布/同步版本。
 - U 指标与基线：现状无 Web 上传且 v1 硬编码，时延基线待实测；目标全量解析/差异 <10s、发布事务 p95 <500ms、历史事实变化 0、原单重建 0、逐包版本/实重追溯 100%。U-06 场景 A 保留缺码补目录后原单混版冻结/确认；场景 B 明确第一段全程断网扫 3 包→回传→上传新目录→刷新→原单继续离线扫，并验证新版先发布仍接受旧版回传。API 故障注入/Playwright/Android 仪器测试及实体 PDA 分档测量，本批 Web/API 场景 A、坏文件/事务故障、同内容去重与历史事实回传已验证；M71 隔离包以 100 条全程断网、60*v1+1*v2 原单与逐字原文比对验证核心路径，真实业务/硬件扫码枪仍未验收。

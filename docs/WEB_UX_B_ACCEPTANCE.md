@@ -26,7 +26,7 @@
 
 ## 5. 业务文案
 
-- Web 手写源码禁止词出现次数：相对 A 合并点 50 → 0；文案子项开始时（错误提示子项已移除 1 处）49 → 0。排除生成目录，菜单配置、报表服务与共享文案也同步检查。逐条原文/替换在 `WEB_UX_B_COPY_CHANGES.md`，机器清单在 `.local/evidence/web-ux-b/copy-replacements.json`，全批基线计数在 `copy-final-count.json`。
+- Web 手写源码禁止词出现次数：相对 A 合并点 50 → 0；文案子项开始时（错误提示子项已移除 1 处）49 → 0。排除生成目录，菜单配置、报表服务与共享文案也同步检查。逐条原文/替换在 `archive/acceptance/WEB_UX_B_COPY_CHANGES.md`，机器清单在 `.local/evidence/web-ux-b/copy-replacements.json`，全批基线计数在 `copy-final-count.json`。
 - 状态/类型中文显示，未知值不输出原始库值；基础资料列表及选择器统一名称优先、编码辅助小字并可复制。报表明确按入账日期统计。
 - 五页定向 E2E：exit 0，5/5。截图：`copy-master-1440.png`、`copy-inbound-1440.png`、`copy-report-1440.png`、`copy-stocktake-1440.png`、`copy-catalog-1440.png`；均位于 `.local/evidence/web-ux-b/`，已检查。
 - 本项只调整审计界面文案及原始信息的折叠显示，不改审计查询接口、数据模型或 B6c 的检索能力。
