@@ -2,7 +2,7 @@
 
 > 批次：P5-2（[P5 交接登记](P5_HANDOVER_REGISTER.md) §2 顺序 5）；分支 `codex/p5-2-owner-statements`（起点 `master@1f923f4d`），worktree `.local/p5-2-work`。
 > 依据：[P5_2_SPEC.md](P5_2_SPEC.md)、[P5_2_DESIGN.md](P5_2_DESIGN.md)、`DECISION_LOG` P52-1…15、[P5_1_ACCEPTANCE.md](P5_1_ACCEPTANCE.md)（模板）、T5 独立验证、T6/T7 独立评审、T21/T23 复审与 T8 L3 收口。
-> 边界：区分**代码完成 / 构建通过 / L3 单测 / L3 E2E / 预览库只读核对 / 生产与实体设备验收**；本文件只覆盖前 5 项与本地合成库。**未合并 master、未 push、054 未应用预览、生产与实体设备未验收。**
+> 边界：区分**代码完成 / 构建通过 / L3 单测 / L3 E2E / 预览库只读核对 / 生产与实体设备验收**；本文件只覆盖前 5 项与本地合成库。**已合并 master `47a837a7`（2026-12-07，--no-ff）并 push；docs 治理合并 `6d06ac6c`；054 已获用户批准应用预览（2026-12-07）；生产与实体设备未验收。**
 
 ## 1. 交付事实
 
@@ -12,10 +12,10 @@
 | 起点 | `master@1f923f4d` |
 | 产品代码 SHA | **`bfd5e1b2`**（T20 修复 T6 findings；父 `78961e4b` 为 T22 Web 修复；R2/R3 均未改产品代码） |
 | L3 SHA | **R1 `bfd5e1b2`（未通过，FL-17）；R2 `aa3bdf23`（T25 仅测试夹具修复，未通过，FL-18）；R3 `c53d3057`（T27 仅测试夹具修复，产品仍 `bfd5e1b2`；通过）**。完整 `npm run test` / `npm run test:e2e` 各一次/轮，见 §3 |
-| 收口 docs SHA | `69ae3b79`（T24 补登 T21-BE-2）+ T8 docs `fb81501d`/`de451ff5`/`eae0b782`/`8195b29a` + 本次 R3 收口 docs 提交（仅 docs；不改变产品 SHA） |
+| 收口 docs SHA | `69ae3b79`（T24 补登 T21-BE-2）+ T8 docs `fb81501d`/`de451ff5`/`eae0b782`/`8195b29a`/`94815dcc` + 本次 closeout docs（仅 docs；不改变产品 SHA） |
 | 迁移 | **054**（`054_p52_owner_statements`）：5 张表 `monthly_statement_documents` / `monthly_statements`（版本）/ `monthly_statement_lines` / `monthly_statement_changes` / `outbound_trip_date_corrections`；不改库存键/桶键/`stock_journal` 结构/既有报表默认口径/`StockBalance`；down 有数据拒绝；旧库 409 `SCHEMA_NOT_MIGRATED` |
-| 预览 054 | **未应用**（未获用户批准）；预览库 `maozhi_preview_ee33f6c8441a55c0` 保持 053，`/api/v1/statements` 409 `SCHEMA_NOT_MIGRATED` 属预期 fail-closed |
-| 合并 / 推送 | **未合并、未 push**；合并需用户明确批准（§5 结论③） |
+| 预览 054 | **已应用（2026-12-07，用户批准）**：`schema_migrations` 54 条、`054_p52_owner_statements=applied`、5 张 054 表存在；登录后 `GET /api/v1/statements` **200**；库存指纹 126/4637/1393.1562 前后一致，未写业务数据 |
+| 合并 / 推送 | **已合并 master `47a837a7`（2026-12-07，--no-ff）并 push；docs 治理合并 `6d06ac6c`**；合并经用户明确批准（§5 结论③） |
 
 ### 1.1 提交链（`1f923f4d..HEAD`）
 
@@ -32,6 +32,8 @@
 | `69ae3b79` | T24 补登 T21-BE-2 文档（同日 422/盘点守卫/批量 skipped；仅 docs） |
 | `aa3bdf23` | T25 修复 FL-17 测试隔离（仅 `tests/e2e/p5-2-owner-statements.spec.ts` +12/−1：专用 `periodBack(24)` + `backdateConfirmed`；未改产品/API/关账口径） |
 | `c53d3057` | T27 修复 FL-18 夹具月份（仅同 spec +4/−3：`periodBack(24)` → `periodBack(14)=2025-10`，晚于 period-close 的 16–20 月快照；未改产品/API/关账口径） |
+| `47a837a7` | 用户批准后 P5-2 `--no-ff` 合并 master（parents `1f923f4d` + `94815dcc`）并 push |
+| `6d06ac6c` | docs governance 归档合并（125 归档/0 候选/删除 0） |
 
 ### 1.2 交付内容
 
@@ -97,12 +99,12 @@
 | `npm run build` | R3 SHA `c53d3057` **exit 0**（typecheck + Web 生产构建；仅 caniuse-lite 过期提示）；日志 `.local/evidence/p5-2-t8-l3r3-build-c53d3057.log` |
 | `npm run openapi` | T20 已重生成并提交 `docs/api/openapi.json`/`ENDPOINTS.md`，T21 用纯函数逐字比对一致 |
 
-### 3.4 预览核对（只读）
+### 3.4 预览核对（054 已应用）
 
-- 5174 Web / 4311 API 已在最终代码上重新构建并原端口重启（T5 脚本 `.local/fixed-preview-t5.mts`，只读核对；未改业务数据）。
-- 响应头：`X-Preview-Branch=codex/p5-2-owner-statements`、`X-Preview-Head` 与收口提交后的 `git rev-parse HEAD` 一致、`X-Preview-Dirty=false`；`/api/v1/health` 200、`/statements` 页面 200；证据 `.local/evidence/p5-2-t8-preview-check.json`。
-- 预览库 `maozhi_preview_ee33f6c8441a55c0`：`schema_migrations` 53 条、最高 **053**、`has054=false`、无 054 五表（`.local/evidence/p5-2-t8-preview-db-before.json`）；业务指纹 **stock_aggregate 126 行/4637 包/1393.1562 吨、stock_legacy 1、stock_buckets 0、stock_journal 846、outbound_shipments 8、inbound_receipts 121、outbound_orders 422、accounting_periods 0、outbound_trips 8**。
-- **054 未应用预览**（未获批准）：`/api/v1/statements` 登录后 409 `SCHEMA_NOT_MIGRATED` 属预期；未写样本/生产库、未改业务数据。
+- 5174 Web / 4311 API 已在产品树 `94815dcc` 上重新构建并原端口重启（脚本 `.local/fixed-preview-054.mts`，只读核对；未改业务数据）；预览 headers `X-Preview-Branch=codex/p5-2-owner-statements`、`X-Preview-Head=94815dcc`、`X-Preview-Dirty=false`。
+- **054 已应用**：`schema_migrations` 54 条、`054_p52_owner_statements=applied`、5 张 054 表存在；登录后 `GET /api/v1/statements` **200**（不再是 409）；`/api/v1/health` 200、`/statements` 页面 200。
+- 预览库 `maozhi_preview_ee33f6c8441a55c0` 业务指纹 **stock_aggregate 126 行/4637 包/1393.1562 吨、stock_legacy 1、stock_buckets 0、stock_journal 846、outbound_shipments 8、inbound_receipts 121、outbound_orders 422、accounting_periods 0、outbound_trips 8**；054 应用前后一致，未写样本/生产库、未改业务数据。
+- 证据：`.local/evidence/p5-2-preview-054.log`、`.local/p5-2-t8-preview-check.json`、`.local/p5-2-t8-preview-db-before/after.json`。
 
 ## 4. 低风险残留（不阻断）
 
@@ -122,13 +124,13 @@
 
 1. **L3 是否通过**：**通过（R3 @ `c53d3057`）**。完整单测 **993/993**；E2E 主套件 **456/456 passed、failed=0、flaky=0、exit 0**，目录 **20/20、exit 0**，汇总 `ok=true`；`retries=0`，未用重试刷绿、未重跑同 SHA 全量。R1/R2 的失败历史见 §3。
 2. **失败 / flaky 是否可归因、是否关闭**：FL-17 已归因测试/共享状态，修复 `aa3bdf23`（spec 6/6、repeat5 5/5，R2/R3 用例通过），**已关闭**；FL-18 已归因测试/共享状态，修复 `c53d3057`（p5-2 6/6、period-close 5/5、顺序 22/22），**已关闭**。关闭依据为 R3 全绿 + 各自隔离/repeat5/顺序证据；FL-09/11/13/14 未复现但按台账保持 OPEN。
-3. **是否可合并**：**具备提交用户批准合并的条件，但未合并、未 push**（L3 通过 + 本验收记录 + 证据边界齐全；合并本身仍需用户明确批准）。L3 通过 ≠ 既有 flaky 已全部关闭 ≠ 自动授权合并；054 应用预览也需用户另行批准。
+3. **是否可合并**：**已合并 master `47a837a7`（--no-ff）并 push；docs 治理合并 `6d06ac6c`；054 已应用预览**（用户明确批准）。L3 通过 ≠ 既有 flaky 已全部关闭 ≠ 生产验收；生产/实体设备未验收。
 
 ## 6. 边界与后续
 
 - **明确不做（本批）**：计费/单价/费用、B9 积木正式模板/自动发送、按趟重开/改车号/改数量、PDA/微信小程序、历史单据迁移、多租户/RBAC/审批、报表中心/页内 tabs、库存键/桶键/`stock_journal`/既有报表默认口径/`StockBalance` 改动、跨月余量预占或结转调整表。
 - **生产/实体设备未验收**：本文件只覆盖本地合成库与 L3 自动化证据，不等于生产验收，不得写成已上线。
-- PDA / 微信小程序冻结、B9 积木冻结、P5-3 冻结；本批未改端侧页面/队列/协议。
+- PDA / 微信小程序冻结、B9 积木冻结；本批未改端侧页面/队列/协议。P5-3 待启动。
 - 不改库存键/桶键/`stock_journal`/既有报表默认口径/`StockBalance`；月单只读事实，不写库存流水。
-- 054 已创建/注册但**未应用预览、未应用生产**；应用前需用户批准并按迁移演练记录。
-- 下一批：**P5-3**（货主能力档案与独立条码目录）；其后 P9 报表分析等按批次表。
+- 054 已应用预览（2026-12-07，用户批准），**未应用生产**；生产应用前需另行批准并按迁移演练记录。
+- 下一批：**P5-3**（货主能力档案与独立条码目录，P5-2 已合并，待启动）；其后 P9 报表分析等按批次表。
