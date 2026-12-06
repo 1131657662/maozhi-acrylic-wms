@@ -1,6 +1,6 @@
 # E2E P0 止血批验收记录（E2E_P0_ACCEPTANCE）
 
-> 批次：E2E 稳定性 P0 止血（审计 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 的 P0-1…P0-4 + W1 验证）
+> 批次：E2E 稳定性 P0 止血（审计 [E2E_STABILITY_AUDIT.md](../../E2E_STABILITY_AUDIT.md) §11 的 P0-1…P0-4 + W1 验证）
 > 分支：`codex/e2e-p0-hold`（起点 `master@9ad3385`；前置 `dc04d72` 仅新增审计文档）；合并后收尾：`codex/e2e-p0-closeout`（仅 docs/.dsh）
 > 代码 HEAD：`e939734`（`fix(scan): P0-4 …`）；收尾提交：`1f35f89`
 > 合并状态：**已合并 master（2026-11-30，用户授权 `--no-ff`）**：merge `5c9c638`（父提交 `9ad3385` + `1f35f89`），origin/master 同步 `5c9c638`；工作区干净
@@ -52,7 +52,7 @@ P0 四项（证据留存、MySQL 清理/调参/回收、登录 ≤6、paste 吞�
 | 增加 JSON reporter | `report.json`（list 仍保留） | `.local/e2e-artifacts/report.json` |
 | E2E API `LOG_LEVEL=info` 并落盘 | `scripts/e2e-api.ts` stdout/stderr → `e2e-api.log`；含启动/关闭与每请求 `traceId/status` | `.local/e2e-artifacts/e2e-api.log`（W1 有 database ready/seed/listening 标记） |
 | `--last-failed` 可用 | `outputDir/.last-run.json` 存在 | W1 未用（无失败） |
-| flake 台账模板 | 首跑/重试/隔离/repeat5/证据/关闭条件 + 每轮模板 | [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md) |
+| flake 台账模板 | 首跑/重试/隔离/repeat5/证据/关闭条件 + 每轮模板 | [E2E_FLAKE_LEDGER.md](../../E2E_FLAKE_LEDGER.md) |
 
 ### P0-2 MySQL 白名单清理、调参与库回收
 

@@ -3,7 +3,7 @@
 > 批次：P4-1（042 后首个 Web 功能批；三端共用 API 在此批定义，PDA/小程序接入属 P4-2）。迁移 **043**。分支 `codex/p4-1-work-list`（起点 `master@c08029a`）。
 > 状态：**已按用户批准以 `--no-ff` 合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`）；代码 HEAD `d8336b1`；origin/master 同步 `ee6480f`；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**。代码提交 `63dc7ad`（t1 043/契约/API）→ `9d414db`（impact-map）→ `21207d8`（docs）→ `28e925c`（t2 Web）→ `a5fa76f`（t4 修 t3 F1–F3）→ `1074092`（L3 首轮失败修复：迁移回退链随 043 补一次 down）；t3 独立验证与评审 **verdict=pass**（HEAD `28e925c`）；L3 在 `274a460` 执行一次，最终代码 HEAD `d8336b1`（L3 后仅 docs 回填）。L3 记录见 §5，合并与预览见 §7。
 > 日期：2026-12-02。评审链：t1（模型/API）→ t2（Web 交互）→ t3（独立验证与评审 pass，F1–F4 low；F1–F3 由 t4 修复，F4 转 P4-2 待定）→ t4（收口：F1–F3、验收/台账/.dsh/L3）→ 用户批准合并 `ee6480f` → t5（合并后收尾：状态/预览/FL-09，仅 docs/.dsh）。
-> 关联：规格 [WEB_UX_SPEC.md](WEB_UX_SPEC.md) §7.1「首版 P4-1 作业清单」、[DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md) §5.1；决策 `DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…10；批次表 `IMPLEMENTATION_PLAN` 首版出库作业批次；`.dsh/features/work-list.md`。
+> 关联：规格 [WEB_UX_SPEC.md](../../WEB_UX_SPEC.md) §7.1「首版 P4-1 作业清单」、[DEVICE_ENDPOINT_SPEC.md](../../DEVICE_ENDPOINT_SPEC.md) §5.1；决策 `DECISION_LOG`「P4-1 出库作业清单 043 与三端共用 API」P4A-1…10；批次表 `IMPLEMENTATION_PLAN` 首版出库作业批次；`.dsh/features/work-list.md`。
 
 ## 1. 交付范围
 

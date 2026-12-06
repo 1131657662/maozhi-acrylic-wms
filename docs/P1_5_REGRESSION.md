@@ -2,7 +2,7 @@
 
 > 状态：**只读回归完成，结论 pass（无阻塞项）**；2 项验收工具缺陷登记为非阻塞（见 §8.1 F1/F2），未改代码、未写样本库、未合并。
 > 执行：2026-11-29（Asia/Shanghai），设计收口批独立成员（reviewer）；本记录只写回归证据与结论，不重复 `MULTI_OWNER_SPEC` §15.1/§16 的业务定义。
-> 规格依据：[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.1 P1-5、§16.2 数据/迁移验收；[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §9.2.1/§9.3；[P1_3_ACCEPTANCE.md](P1_3_ACCEPTANCE.md)；[DECISION_LOG.md](DECISION_LOG.md)。
+> 规格依据：[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.1 P1-5、§16.2 数据/迁移验收；[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §9.2.1/§9.3；[P1_3_ACCEPTANCE.md](./archive/acceptance/P1_3_ACCEPTANCE.md)；[DECISION_LOG.md](DECISION_LOG.md)。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → 本记录。
 
 ## 1. 范围、口径与只读声明
@@ -29,7 +29,7 @@
 | 代码基线 | **master `b29d333`**（merge: multi owner P1-3 closeout；代码即 P1-3 的 `6c509d9` + 收口 `20c6433`） |
 | 验证时 HEAD | `17c4527`（本记录写入时；`b29d333` 之后的 master 提交均为 docs-only，`git diff --stat b29d333 HEAD -- apps packages scripts tests` = **0 行**，故代码结论对 `b29d333` 成立。若之后 master 再前进，只需复核该 diff 仍为 0；期间工作区有其他成员的 docs 改动，无产品代码改动） |
 | 主数据集 | `maozhi_preview_ee33f6c8441a55c0`（常驻预览 4311/5174 实际库，`.local/fixed-preview.mts:24` 断言库名前缀 `maozhi_preview_`） |
-| 基线数据集 | `maozhi_dev_sample`（**031 结构，未迁移**——`P1_1_ACCEPTANCE.md` §7「未应用开发样本库」既定，非本批失败） |
+| 基线数据集 | `maozhi_dev_sample`（**031 结构，未迁移**——`archive/acceptance/P1_1_ACCEPTANCE.md` §7「未应用开发样本库」既定，非本批失败） |
 | 联系人补充数据集 | `maozhi_test_5513579f16ac95a7a2021c04`（033 已应用、含 4 条联系人的 E2E 临时库残留，只读使用） |
 
 ### 2.1 主数据集事实（只读核对）
@@ -210,7 +210,7 @@ FROM grouped g LEFT JOIN stock s
 | **F3** | 低 | 本地 3307 实例残留 1226 个 `maozhi_*` 库：`dev` 1、`dev_sample` 1、`preview` 1、`test_*` 217、`restore_*` 1004、`heat/theme` 2；其中 **56 个已应用 033**（按 `maozhi_` 前缀的 `dev` / `dev_sample` / `preview` / `test_*` / `restore_*` 枚举） | 不影响 P1-5 结论，但（a）「033 已应用」必须按库声明，（b）实例资源占用与误连风险。清理属破坏性操作，须用户确认后另做，本批未删任何库 |
 | **F4** | 低（证据边界） | 本地**没有任何非默认货主的单据/库存/流水**：56 个已应用 033 的本地库（含预览克隆）的 `outbound/inbound/stock` 非默认货主计数均为 0 | 「全货主合计 = 各货主之和」「多货主出库/盘点」只有单测/E2E 证据（`owner-p1-3.test.ts` 双货主调整互不影响、`stocktake-owner-guard.test.ts` 四例、`owner-filter.test.ts` 过滤与候选、E2E `owner-filter.spec.ts` 10 例），**无持久化数据证据**；同名双货主也无专项用例（结构上 name 无唯一约束）。若要演示多货主数据，须另立受控造数/应用决定，不得在本批静默写样本库 |
 | **F5** | 信息 | 6 张入库单名称快照 ≠ 当前货主名称（§4 信息项） | 快照语义正确，非缺陷 |
-| **F6** | 信息 | `maozhi_dev_sample` 仍 031；032/033 未应用到开发样本库 | 既定（`P1_1_ACCEPTANCE.md` §7）；应用需用户确认 + 备份 + 指纹（`P1_1` §9.3）。另：预览克隆因存在 032 后新建货主，**032 down 会被 `guardOwnerBaseDown` 拒绝**（设计如此），回退证据只来自干净克隆演练 |
+| **F6** | 信息 | `maozhi_dev_sample` 仍 031；032/033 未应用到开发样本库 | 既定（`archive/acceptance/P1_1_ACCEPTANCE.md` §7）；应用需用户确认 + 备份 + 指纹（`P1_1` §9.3）。另：预览克隆因存在 032 后新建货主，**032 down 会被 `guardOwnerBaseDown` 拒绝**（设计如此），回退证据只来自干净克隆演练 |
 
 ### 8.2 证据边界
 

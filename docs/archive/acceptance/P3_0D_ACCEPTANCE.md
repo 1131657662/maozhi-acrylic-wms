@@ -3,7 +3,7 @@
 > 批次：P3-0d（040 会计期间/关账快照/重开 + 关账后写入守卫 + 关账月建单守卫 + Web 期间页签）
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步 `4bf50e0`**；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。
 > 日期：2026-12-01。评审：t4 独立验证 **verdict=pass**（findings 见 §5）。
-> 关联：`DECISION_LOG`「P3-0d 月度硬关账/重述」P3D-1…19、`IMPLEMENTATION_PLAN` 批次表、[P3_0D_SPEC.md](P3_0D_SPEC.md)、`AUDIT_FINDINGS` AF-P3-0D-1…4。
+> 关联：`DECISION_LOG`「P3-0d 月度硬关账/重述」P3D-1…19、`IMPLEMENTATION_PLAN` 批次表、[P3_0D_SPEC.md](../../P3_0D_SPEC.md)、`AUDIT_FINDINGS` AF-P3-0D-1…4。
 
 ## 1. 交付范围
 

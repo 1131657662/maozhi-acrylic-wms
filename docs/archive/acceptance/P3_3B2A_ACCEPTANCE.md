@@ -2,7 +2,7 @@
 
 > 批次：P3-3b2a（P3-3b2 前半段）。功能分支 `codex/p3-3b2a-outbound-bucket`（起点 `master@ba4e510`）。
 > **已按用户批准以 `--no-ff` 合并 master：merge `b167f12`（parents `ba4e510` + `19a4ad7`），origin/master 同步 `b167f12`**；代码/L3 最终 **`ac1a242`**（`45ac577` 收口补 O1/O2 + `ac1a242` 测试隔离修正），L3 只在该 SHA 跑一次；t5 收口 docs 为 `19a4ad7`（已随合并进入 master）。合并后收尾在 `codex/p3-3b2a-closeout`（**仅 docs/.dsh，不再合并**）。
-> 规格：[P3_3B2A_SPEC.md](P3_3B2A_SPEC.md)（§1–§12）；台账：`DECISION_LOG`「P3-3b2a」P3B2A-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2a/P3-3b2b；上一批：[P3_3B1_ACCEPTANCE.md](P3_3B1_ACCEPTANCE.md)。
+> 规格：[P3_3B2A_SPEC.md](../../P3_3B2A_SPEC.md)（§1–§12）；台账：`DECISION_LOG`「P3-3b2a」P3B2A-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2a/P3-3b2b；上一批：[P3_3B1_ACCEPTANCE.md](P3_3B1_ACCEPTANCE.md)。
 
 ## 1. 结论
 

@@ -2,7 +2,7 @@
 
 **P0：0 条 · P1：5 条 · P2：7 条 · P3：5 条，共 17 条。**
 
-上述计数为修前审计基线。F01、F04、F05、F03、F02 的修前复现、逐项修后验证、完整回归结果及未覆盖环境，见 [本批修复记录](FULLSTACK_P1_ACCEPTANCE.md)。F06、F07、F13、F15 已在 Web 缺陷清理批处理：前三项改代码并补 E2E，F15 复核为对象页改版后已满足、未改代码；证据见 [Web 缺陷清理批验收](WEB_AUDIT_UX_ACCEPTANCE.md)。F08、F09、F14、F17 已在审计 F08/F09 批处理：F08 改合计换算并补单测，F09 补启动器接线与端到端 E2E，F14 补文档披露，F17 按既有决定关闭；证据见 [审计 F08/F09 验收](AUDIT_F08_F09_ACCEPTANCE.md)。F10、F11、F12 已按最小规模在本机合成库量测，数字与限制见 [量测报告](MEASUREMENT_F10_F12.md)；F10 已在后续批按主键键集分页修复，F11/F12 未改代码，F16 未量测。其余 P2/P3 未在本批处理；后文的发现与优先级建议保留为历史证据。
+上述计数为修前审计基线。F01、F04、F05、F03、F02 的修前复现、逐项修后验证、完整回归结果及未覆盖环境，见 [本批修复记录](FULLSTACK_P1_ACCEPTANCE.md)。F06、F07、F13、F15 已在 Web 缺陷清理批处理：前三项改代码并补 E2E，F15 复核为对象页改版后已满足、未改代码；证据见 [Web 缺陷清理批验收]()。F08、F09、F14、F17 已在审计 F08/F09 批处理：F08 改合计换算并补单测，F09 补启动器接线与端到端 E2E，F14 补文档披露，F17 按既有决定关闭；证据见 [审计 F08/F09 验收]()。F10、F11、F12 已按最小规模在本机合成库量测，数字与限制见 [量测报告](MEASUREMENT_F10_F12.md)；F10 已在后续批按主键键集分页修复，F11/F12 未改代码，F16 未量测。其余 P2/P3 未在本批处理；后文的发现与优先级建议保留为历史证据。
 
 | 证据状态 | P0 | P1 | P2 | P3 | 合计 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -38,7 +38,7 @@
 
 **F09｜P2｜已证实问题｜通知定时触发到 Web 角标之间缺一段端到端验证。** 正式入口注入通知扫描回调，E2E 启动器没有注入该回调；消息夹具直接调用扫描，页面测试验证轮询，另有调度器单测。两端分别有证据，但不能证明启动后的时钟会触发扫描并刷新角标。证据：`apps/api/src/server.ts:68`、`scripts/e2e-api.ts:30`、`tests/e2e/messages-fixture.ts:46`、`tests/e2e/messages.spec.ts:85`、`apps/api/tests/messages-scheduler.test.ts:7`。这是覆盖缺口，不是已证实的定时器故障。
 
-**F10｜P2｜疑似风险｜备份持读锁的时长可能随数据量增长，影响正常写入。** 当前库表读锁覆盖导出和基线采集，表指纹按 OFFSET 分页；获取锁的等待上限不等于持锁总时长上限。证据：`apps/api/src/features/maintenance/backup-snapshot.ts:17`、`apps/api/src/features/maintenance/baseline-tables.ts:53`、`docs/DECISION_LOG.md:26`。没有持锁时长和并行业务写入延迟数据；应在授权隔离环境分量级测两者。直接取消一致性锁**与既有决定冲突**。已量测：10 万行 `operation_log` 时备份读锁约 8.2 s、并发写等待同量级，基线指纹占约 7.86 s；见 [量测报告](MEASUREMENT_F10_F12.md)。已修（2026-11-27）：基线指纹改为主键键集分页，同机同日同驱动 10 万行基线 **0.66 s**、备份总耗时 **1.18 s**、最大写等待 **1.06 s**；内容哈希、锁语义、dump 与恢复核验不变；见 [F10 验收](F10_BACKUP_LOCK_ACCEPTANCE.md)。
+**F10｜P2｜疑似风险｜备份持读锁的时长可能随数据量增长，影响正常写入。** 当前库表读锁覆盖导出和基线采集，表指纹按 OFFSET 分页；获取锁的等待上限不等于持锁总时长上限。证据：`apps/api/src/features/maintenance/backup-snapshot.ts:17`、`apps/api/src/features/maintenance/baseline-tables.ts:53`、`docs/DECISION_LOG.md:26`。没有持锁时长和并行业务写入延迟数据；应在授权隔离环境分量级测两者。直接取消一致性锁**与既有决定冲突**。已量测：10 万行 `operation_log` 时备份读锁约 8.2 s、并发写等待同量级，基线指纹占约 7.86 s；见 [量测报告](MEASUREMENT_F10_F12.md)。已修（2026-11-27）：基线指纹改为主键键集分页，同机同日同驱动 10 万行基线 **0.66 s**、备份总耗时 **1.18 s**、最大写等待 **1.06 s**；内容哈希、锁语义、dump 与恢复核验不变；见 [F10 验收]()。
 
 **F11｜P2｜疑似风险｜粘贴清点候选逐条串行校验，大批次等待可能过长。** 每条候选均等待一次接口，服务端候选查询再次读取计划和计数；到 200 条时往返次数随条数增长。证据：`apps/web/src/features/scan-workbench/paste-check.ts:25`、`apps/api/src/features/scan-workbench/queries.ts:15`、`packages/contracts/src/scan-workbench.ts:17`。未测真实网络和尾延迟；按 1、50、200 条分别记录请求数和用时，再决定是否优化，不能牺牲逐条失败原因。已量测：请求数严格 1:1，本机回环 200 条约 0.80–0.87 s；见 [量测报告](MEASUREMENT_F10_F12.md)。未改代码。
 
@@ -61,7 +61,7 @@
 - **起点与范围。** `git log --oneline -5`：048edfb、0eaad48、4e2fd8e、aaea2bc、83ca2a5；当前 `master`，按工作区可见规格审查。开始时已有 `.gitignore`、`docs/DECISION_LOG.md`、`docs/IMPLEMENTATION_PLAN.md` 未提交改动，均未改动。`Get-ChildItem apps/api/migrations`：最高 029，下一号 030，仅盘点。适用 `docs/IMPLEMENTATION_PLAN.md:553`、`docs/IMPLEMENTATION_PLAN.md:566` 的 B7c-1 范围；不启动 B7c-2、改版、打印、切换或设备验收。唯一交付为本报告，不提交、不更新台账，不作新决定。
 - **证据方法。** 按总控顺序读取项目、流程、导航、MySQL、E2E 六方面技能（UI/UX 仅取 A/B/C/D）；对照生效台账、规格、迁移、调用链、测试和最近 B8c 验收。不使用废弃设计。路由与契约使用本地文件和内存检查；导航为静态清点而非逐页浏览器复跑。
 - **本轮验证。** `npm run typecheck` 退出 0；`node --test apps/miniapp/tests/client.test.cjs` 4/4。仅尝试白名单本地非 root 连接 `127.0.0.1:3307/maozhi_dev_sample`，结果 `ECONNREFUSED`，没有执行任何 SQL。未启动服务、调度器或浏览器，未做备份、恢复、迁移、安装依赖、整套测试或构建。完整测试会写隔离库（见 F14），构建会落产物。
-- **历史验收，非本轮复跑。** B8c：完整测试 646/646、构建退出 0、浏览器 238/238（主套件 220、目录 18）；当时样本库 MySQL 8.0.46，迁移 029 后原有 55 张业务表指纹不变。证据：`docs/B8C_ACCEPTANCE.md:3`、`docs/B8C_ACCEPTANCE.md:7`、`docs/B8C_ACCEPTANCE.md:56`、`docs/B8C_ACCEPTANCE.md:60`。B8b 另有 PDA 模拟器和 JVM 记录 `docs/B8B_ACCEPTANCE.md:25`；均不等于实体 PDA、微信真机或生产验收。
+- **历史验收，非本轮复跑。** B8c：完整测试 646/646、构建退出 0、浏览器 238/238（主套件 220、目录 18）；当时样本库 MySQL 8.0.46，迁移 029 后原有 55 张业务表指纹不变。证据：`docs/archive/acceptance/B8C_ACCEPTANCE.md:3`、`docs/archive/acceptance/B8C_ACCEPTANCE.md:7`、`docs/archive/acceptance/B8C_ACCEPTANCE.md:56`、`docs/archive/acceptance/B8C_ACCEPTANCE.md:60`。B8b 另有 PDA 模拟器和 JVM 记录 `docs/archive/acceptance/B8B_ACCEPTANCE.md:25`；均不等于实体 PDA、微信真机或生产验收。
 
 | 层 | 技术与目录 | 实际边界、核对依据 |
 | --- | --- | --- |

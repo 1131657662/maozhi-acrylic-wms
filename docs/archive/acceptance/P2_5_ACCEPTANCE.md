@@ -1,7 +1,7 @@
 # P2-5 实现验收记录（P2_5_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `d9a031f`（parents `bf8d016` + `7add1f0`），代码 HEAD `6e2d679`、收尾 `7add1f0`，origin/master 同步 `d9a031f`**；合并后收尾在 `codex/p2-5-closeout`（仅 docs/.dsh）。分支原 `codex/multi-owner-p2-5`（起点 `master@bf8d016`）；实现链：`b2a490b`（038 + 回填 + 筛选/导出 API）→ `f299942`（Web 筛选抽屉与导出列）→ `6e2d679`（文案白名单修复）→ 收尾 `7add1f0`（本记录与台账/`.dsh`）。t3 独立验证通过、t4 评审 **verdict=pass**、t6/t7 修复与复核 **pass**、t5 收口、t8 合并后收尾。合并说明覆盖 **038**（`custom_field_index`/`custom_field_index_jobs` + 回填 + `cf.<fieldKey>` 筛选 + `custom:<fieldKey>` 导出列）、**t6 文案扫描白名单修复**（`web-ux-b-copy` 按 `scripts/copy/allowlist.json` 剔除已批准业务短语）与**三条非阻塞 AF**（AF-P2-5-1 `index-status` inactive 字段、AF-P2-5-2 停用与运行中回填窄竞态、AF-P2-5-3 数字上限 vs `DECIMAL(20,6)`）。
-> 规格：[P2_SPEC.md](P2_SPEC.md) §2.1 D/§3.4/§4.2 C-D/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §12.3/§12.4/§20.4；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-5 实现批」。
+> 规格：[P2_SPEC.md](../../P2_SPEC.md) §2.1 D/§3.4/§4.2 C-D/§4.3、[MASTER_DATA_SPEC.md](../../MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](../../MULTI_OWNER_SPEC.md) §12.3/§12.4/§20.4；实现口径登记在 [DECISION_LOG.md](../../DECISION_LOG.md)「多货主 P2-5 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
 ## 1. 本批理解（开工前结论）

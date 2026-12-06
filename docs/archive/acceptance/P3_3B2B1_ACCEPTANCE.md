@@ -2,7 +2,7 @@
 
 > 批次：P3-3b2b-1（P3-3b2b 前半段）。功能分支 `codex/p3-3b2b1-bucket-stocktake`（起点 `master@6c16f8e`）。
 > **代码/L3 最终 `36e6c28`（t10 修 T9-F1/F2；t11 复审 pass）**。**已按用户批准以 `--no-ff` 合并 master：merge `1f9e578`（parents `6c16f8e` + `af93034`），origin/master 同步 `1f9e578`**；合并后收尾在 `codex/p3-3b2b1-closeout`（**仅 docs/.dsh，不再合并**）。
-> 规格：[P3_3B2B1_SPEC.md](P3_3B2B1_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-1」P3B2B1-1…13；计划：`IMPLEMENTATION_PLAN` P3-3b2b-1；上一批：[P3_3B2A_ACCEPTANCE.md](P3_3B2A_ACCEPTANCE.md)。
+> 规格：[P3_3B2B1_SPEC.md](../../P3_3B2B1_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-1」P3B2B1-1…13；计划：`IMPLEMENTATION_PLAN` P3-3b2b-1；上一批：[P3_3B2A_ACCEPTANCE.md](P3_3B2A_ACCEPTANCE.md)。
 
 ## 1. 结论
 

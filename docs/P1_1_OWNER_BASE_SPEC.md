@@ -781,7 +781,7 @@ WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 
 - 负向接口用例（P1-1 测试笔 / P1-2 API 测试）：`POST /inbound`、`POST /outbound` 传非默认货主 → 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`，中文原因「该货主暂不可用于新单，P1-3 起开放」；传默认货主 → 成功。**P1-3 起该守卫已删除**（`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 全仓 0 命中）。
 - 候选接口（P1-2）：`/master/owners?status=active` 对"新单可用"只返回默认货主，或用独立 `selectableForNewDocuments=true` 过滤；P1-3 上线 G1 后放开——**P1-3 起该参数只过滤 `active=1`，返回全部启用货主**。
-- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫（已按此执行，见 `P1_3_ACCEPTANCE.md`）。
+- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫（已按此执行，见 `archive/acceptance/P1_3_ACCEPTANCE.md`）。
 - **库存调整货主口径（P1-3 t5 修复，生效）**：请求 `ownerCode` 优先；未传时只接受该仓该商品唯一库存行货主；多货主 → **422 `STOCK_ADJUST_OWNER_AMBIGUOUS`**；无任何库存行 → **422 `STOCK_ADJUST_OWNER_REQUIRED`**（中文「库存调整必须指定货主」），禁止回退默认货主。
 
 ## 8. 禁止项（032 交付红线）

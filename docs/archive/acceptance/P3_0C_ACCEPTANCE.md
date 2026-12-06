@@ -1,7 +1,7 @@
 # P3-0c 撤销/更正业务日期实现验收记录（P3_0C_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（代码 HEAD `3b657db`，origin/master 同步）；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）**。原分支 `codex/inventory-corrections`（起点 `master@359519a`），提交 `c0cf5f0`（t5 文档治理）→ `04052c3`（t6 主/目录套件独立执行）→ `1f1f738`（t1 撤销/更正业务日期 API）→ `a5c152c`（t2 Web 日期选择 + as-of 刷新）→ `a7f08ff`（t4 前置：A/B/C 修复）→ `3b657db`（t4 收口文档）；t3 独立验证与评审 **verdict=pass**；t4 收口（本记录/台账/`.dsh`/L3）。
-> 规格：实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「P3-0c 撤销/更正业务日期」；`REPORT_SPEC` §11.4、`DOMAIN_RULES` §2.2/§2.3/§5.1；验收口径本记录优先于页面示例。
+> 规格：实现口径登记在 [DECISION_LOG.md](../../DECISION_LOG.md)「P3-0c 撤销/更正业务日期」；`REPORT_SPEC` §11.4、`DOMAIN_RULES` §2.2/§2.3/§5.1；验收口径本记录优先于页面示例。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `REPORT_SPEC` → 本记录。
 
 ## 1. 本批理解（开工前结论）

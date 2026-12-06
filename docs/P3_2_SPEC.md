@@ -3,7 +3,7 @@
 > 批次：P3-2（`MULTI_OWNER_SPEC` §15.3 P3 第 2 批），分支 `codex/p3-2-stock-balance`，起点 `master@037a3ddd`（`merge: P3-1 closeout`）。
 > **迁移判断：本批需要 051**（删除 P3-1 的 `stock` 读兼容视图；不改表结构、不搬数据）。**t1 只交规格与设计**：不创建 `051_*.sql`、不改 `migrate.ts`、不改业务代码/测试/夹具/Web、不应用预览或样本库、不合并 master；051 与读模型归 t2 实现并在克隆库演练。
 > 口径以本文件 + `MULTI_OWNER_SPEC` §5.5/§5.6/§5.8/§13.1/§15.3 + `DECISION_LOG` P31-6/P31-15/P3B2B2-2/P3B2B2-17/P3B0-14 + P32-1…15 为准。桶层 044–049 结构、`stock_journal` 契约、账本/盘点/切换写入语义**不回改**。
-> 状态（2026-12-05）：P3-2 已完成并合并 master **`1704078a`**（代码/L3 `32bc152a`）；051 已应用预览、`stock` 视图删除；验收见 [P3_2_ACCEPTANCE.md](P3_2_ACCEPTANCE.md)。
+> 状态（2026-12-05）：P3-2 已完成并合并 master **`1704078a`**（代码/L3 `32bc152a`）；051 已应用预览、`stock` 视图删除；验收见 [P3_2_ACCEPTANCE.md](./archive/acceptance/P3_2_ACCEPTANCE.md)。
 
 ## 1. 本批理解
 
@@ -239,7 +239,7 @@ export async function stockReadTable(db: Database): Promise<'stock_aggregate' | 
 | t2 | 读模型/表名解析 + 消费方切换 → 051 SQL/注册/守卫/迁移测试 → 测试/夹具/验收 SQL/迁移链；先跑定向与受影响 E2E | 代码与单测；克隆 up/down 记录 |
 | t3 | 独立验证：051、读模型、旧库、owner 待发、归档、备份恢复、只读 | 验证记录 |
 | t4 | 独立评审（规格符合性、范围、回退/证据、无自审批） | verdict |
-| t5 | 收口：验收记录、L2、L3（完整 test/E2E 各一次，主/目录分别记录）、FL 台账 | `P3_2_ACCEPTANCE.md` |
+| t5 | 收口：验收记录、L2、L3（完整 test/E2E 各一次，主/目录分别记录）、FL 台账 | `archive/acceptance/P3_2_ACCEPTANCE.md` |
 
 规则：分支自 `037a3ddd`、不回补；未合并前不得写「已合并」；不得写成「双层库存全部完成」（P5-1/P2-6 仍未完成）；合并/推送需用户明确批准。
 

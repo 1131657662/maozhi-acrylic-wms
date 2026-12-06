@@ -1,7 +1,7 @@
 # P1-3 实现验收记录（P1_3_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master（merge `580ee89`，代码 HEAD `6c509d9` + 收口提交 `20c6433`），`origin/master` 同步 `580ee89`；合并后收尾在 `codex/multi-owner-p1-3-closeout`（仅 docs/.dsh，T8-1 已关闭）。评审记录：t6 复核 pass、t7 最终评审 pass、t8 最终复核 pass、t4 收口完成。**
-> 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §3.3/§3.6/§9.2.1/§9.3、[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md) §2.1、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.7、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P1-3 实现批」。
+> 规格：[P1_1_OWNER_BASE_SPEC.md](../../P1_1_OWNER_BASE_SPEC.md) §3.3/§3.6/§9.2.1/§9.3、[P1_2_OWNER_FILTER_SPEC.md](../../P1_2_OWNER_FILTER_SPEC.md) §2.1、[MULTI_OWNER_SPEC.md](../../MULTI_OWNER_SPEC.md) §15.7、[DECISION_LOG.md](../../DECISION_LOG.md)「多货主 P1-3 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → 本记录。
 
 ## 1. 本批理解（开工前结论，已按派发合同执行）

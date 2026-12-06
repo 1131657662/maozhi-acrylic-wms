@@ -13,4 +13,4 @@
 | 账号与消息 | 验证四项固定文案、显示名保存后的同步、方向键与回车、Esc 关闭并归还焦点。个人信息定位显示名，修改密码定位原密码并可直接输入；登录设备定位区块标题，下一次 Tab 进入会话操作。退出分别验证取消和确认。消息入口跳转、未读刷新、失败态及已读同步均由相关用例覆盖。 |
 | 当前页语义 | 五页末段均有 `aria-current="page"`，双段首项可聚焦。桌面 Chromium 的 Windows IA2 树在入库列表面包屑内暴露 `current:page`。未进行人工读屏语音试听。 |
 
-双宽截图仅存本机 [.local/evidence/app-header/](../.local/evidence/app-header/)。每档各有五页展开图和入库列表折叠图。示例：[1280 折叠](../.local/evidence/app-header/collapsed-1280.png)、[1440 入库详情](../.local/evidence/app-header/入库详情-1440.png)。浏览器专项使用一次性本地 MySQL。常驻预览使用独立样本克隆。验收限于本地 Web，无实体设备或生产验收。
+双宽截图仅存本机 [.local/evidence/app-header/](../../../.local/evidence/app-header/)。每档各有五页展开图和入库列表折叠图。示例：[1280 折叠](../../../.local/evidence/app-header/collapsed-1280.png)、[1440 入库详情](../../../.local/evidence/app-header/入库详情-1440.png)。浏览器专项使用一次性本地 MySQL。常驻预览使用独立样本克隆。验收限于本地 Web，无实体设备或生产验收。

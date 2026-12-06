@@ -1,7 +1,7 @@
 # P3-2 验收：完整 StockBalance 与删除 `stock` 兼容视图（051）
 
 > 批次：P3-2（`MULTI_OWNER_SPEC` §15.3 P3 第 2 批）；分支 `codex/p3-2-stock-balance`（起点 `master@037a3ddd`）。本验收对应代码/L3 SHA **`32bc152a`**；`051_stock_view_drop` 已在测试/迁移库与 **预览库**应用；已按用户批准以 `--no-ff` 合并 master **`1704078a`**（parents `037a3ddd` + `ce1460c1`），合并后收尾 `codex/p3-2-closeout` 仅 docs/.dsh。
-> 依据：[P3_2_SPEC.md](P3_2_SPEC.md)、`DECISION_LOG` P32-1…15、`MULTI_OWNER_SPEC` §5.5/§5.6/§5.8、`P3_3B_SPEC` §4.4。
+> 依据：[P3_2_SPEC.md](../../P3_2_SPEC.md)、`DECISION_LOG` P32-1…15、`MULTI_OWNER_SPEC` §5.5/§5.6/§5.8、`P3_3B_SPEC` §4.4。
 > 边界：本文件区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本批完成前四项，**未做生产/实体设备验收**。
 
 ## 1. 交付事实

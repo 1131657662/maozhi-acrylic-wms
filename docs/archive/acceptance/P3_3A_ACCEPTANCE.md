@@ -4,7 +4,7 @@
 > 状态：**已按用户授权以 `--no-ff` 合并 master**：merge `3ace2b1`（parents `2346e2d` + `2187fd0`）；P4-1 Web 作业清单规格随后并入 docs merge `679b014`（parents `3ace2b1` + `fb2a809`），**origin/master 同步 `679b014`**；合并后收尾在 `codex/p3-3a-closeout`（仅 docs/.dsh）。代码最终 SHA `8c8a049`（t9 修 T7-1/2/3）+ 收口 docs `c9ce9fb`；t7/t10 复审 **verdict=pass**；**L3 在 `c9ce9fb` 一次通过：完整单测 838/838、E2E 主 402/402、目录 20/20（分别记录，§4）**。
 > 预览：预览克隆 `maozhi_preview_ee33f6c8441a55c0` **042 已应用**（`state='applied'`）；库存指纹不变：`stock` **127 行 / 4637 包 / 1393.1562 吨**、`stock_journal` 846 行（见 §6）；开发样本库 `maozhi_dev_sample` 未写。
 > 日期：2026-12-02。评审链：t3 **needs_revision**（F1–F4）→ t5 `42addb8` → t6 **pass** → 用户更正商品层级（商品/型号 → 批号 → 等级）→ t4 `591b553` 修正 → t7 **needs_revision**（T7-1…5）→ t9 `8c8a049` 修 T7-1/2/3 → t10 **pass** → t8 收口 → 合并 `3ace2b1`。
-> 关联：规格 [P3_3A_SPEC.md](P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…16（P3A-10 旧口径保留为已废弃历史）、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
+> 关联：规格 [P3_3A_SPEC.md](../../P3_3A_SPEC.md)、`DECISION_LOG`「P3-3a …」P3A-1…16（P3A-10 旧口径保留为已废弃历史）、`IMPLEMENTATION_PLAN` P3-3a/P3-3b、`AUDIT_FINDINGS` P3-3a 段。
 
 ## 1. 交付范围
 

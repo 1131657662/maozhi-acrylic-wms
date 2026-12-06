@@ -1,6 +1,6 @@
 # 新建表单草稿槽位验收
 
-起点为本地 `master@c859244`，功能分支为 `codex/form-drafts`。本批改动覆盖 Web 新建入库与新建出库计划，规则见 [Web 交互规格 §10.5](WEB_UX_SPEC.md#105-新建表单草稿槽位)。数据库最大迁移仍为 031。
+起点为本地 `master@c859244`，功能分支为 `codex/form-drafts`。本批改动覆盖 Web 新建入库与新建出库计划，规则见 [Web 交互规格 §10.5](../../WEB_UX_SPEC.md#105-新建表单草稿槽位)。数据库最大迁移仍为 031。
 
 ## 浏览器验收
 
@@ -12,7 +12,7 @@
 | 过期与升级 | 31 天草稿打开、续填及未修改刷新均保留原内容和时间。明确重新开始才清槽；其他身份、旧复制草稿保持隔离。旧普通草稿从原键恢复，写失败保留原件，成功写入新槽后移除原键。 |
 | 离开保护 | 保存失败给出中文提示，站内返回保留输入，刷新出现原生确认。恢复写入后可正常刷新。已有出库计划编辑的离开确认单独回归。 |
 
-1440 × 960 取入库登记、1280 × 800 取新建出库计划，均为隔离 Chromium 合成数据。截图仅放本机 [1440 续填](../.local/evidence/form-drafts/resume-1440.png)、[1440 顶部提示](../.local/evidence/form-drafts/saved-1440.png)、[1280 续填](../.local/evidence/form-drafts/resume-1280.png)、[1280 顶部提示](../.local/evidence/form-drafts/saved-1280.png)。
+1440 × 960 取入库登记、1280 × 800 取新建出库计划，均为隔离 Chromium 合成数据。截图仅放本机 [1440 续填](../../../.local/evidence/form-drafts/resume-1440.png)、[1440 顶部提示](../../../.local/evidence/form-drafts/saved-1440.png)、[1280 续填](../../../.local/evidence/form-drafts/resume-1280.png)、[1280 顶部提示](../../../.local/evidence/form-drafts/saved-1280.png)。
 
 ## 验证记录
 
@@ -29,8 +29,8 @@
 | 未知状态中文回退 | 测试要求 `ant-tag-default`，实际为 Ant Design 的 filled 标签类。 |
 | 发货明细商品宽度 | 断言预期 200px，实际量得 226px。 |
 
-日志位于本机 [全量主套件](../.local/evidence/form-drafts/full-e2e.log)、[目录套件](../.local/evidence/form-drafts/catalog-e2e.log)、[分支复验](../.local/evidence/form-drafts/recheck.log)及[起点对照](../.local/evidence/form-drafts/control.log)。
+日志位于本机 [全量主套件](../../../.local/evidence/form-drafts/full-e2e.log)、[目录套件](../../../.local/evidence/form-drafts/catalog-e2e.log)、[分支复验](../../../.local/evidence/form-drafts/recheck.log)及[起点对照](../../../.local/evidence/form-drafts/control.log)。
 
-用户确认本批相关 E2E 26/26、单测 687/687，且复验的 6 项与草稿改动无关，授权本地合并。功能合并提交为 `3ef3fa7a8c0bbe9bf82c7899fd6ec58fcace71d6`。六项以「全量 E2E 基线失败，阻塞 push」登记；push 前必须清零 AF-064 至 AF-069。收尾沿用上述测试证据，断言与阈值均保留。[问题台账](AUDIT_FINDINGS.md)
+用户确认本批相关 E2E 26/26、单测 687/687，且复验的 6 项与草稿改动无关，授权本地合并。功能合并提交为 `3ef3fa7a8c0bbe9bf82c7899fd6ec58fcace71d6`。六项以「全量 E2E 基线失败，阻塞 push」登记；push 前必须清零 AF-064 至 AF-069。收尾沿用上述测试证据，断言与阈值均保留。[问题台账](../../AUDIT_FINDINGS.md)
 
 项目测试 687/687，失败与跳过均为 0。严格类型检查与 Web 构建通过。Token 扫描 493 个文件，既有 10 项、新增 0 项。浏览器首轮复验发现路由库注册的原生提示仍会阻断成功保存后的刷新；按浏览器监听器实际顺序修正，固定预览已验证失败提示和成功放行。常驻预览使用独立克隆与克隆带入的演示账号。未做设备或生产验收。

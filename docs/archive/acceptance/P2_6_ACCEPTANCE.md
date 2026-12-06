@@ -1,6 +1,6 @@
 # P2-6 商品/批次 Excel 导入验收记录（P2_6_ACCEPTANCE）
 
-> 批次：P2-6（P2 收尾批），规格 [P2_6_SPEC.md](P2_6_SPEC.md)。功能分支 `codex/p2-6-master-import`（起点 `master@1345725d`），迁移 **048**。
+> 批次：P2-6（P2 收尾批），规格 [P2_6_SPEC.md](../../P2_6_SPEC.md)。功能分支 `codex/p2-6-master-import`（起点 `master@1345725d`），迁移 **048**。
 > **代码/L3 SHA：`da0d3c77`**（t6 修复 t4 F1–F5）；**L3 运行 HEAD：`e39b553a`**（仅在其上修 t7 nit 的文档改动，产品代码与 `da0d3c77` 一致）；t5 收口只改 docs/.dsh。
 > **状态：P2-6 已完成并按用户批准的 FL-13 例外以 `--no-ff` 合并 master（merge `c905df6e`，parents `1345725d` + `24e72236`；origin/master 同步 `c905df6e`；2026-12-04）；合并后收尾在 `codex/p2-6-closeout`（仅 docs/.dsh）。未写样本库 `maozhi_dev_sample`。**
 > 评审链：t4 独立验证 **needs_revision**（2 medium + 3 low，均有复现）→ t6 修复 F1–F5 → t7 复审 **verdict=pass**。实现口径：`DECISION_LOG`「多货主 P2-6 实现批」P2-6-048/FLOW/TPL/VALID/CONFIRM/WEB/IMPORT-FIX。

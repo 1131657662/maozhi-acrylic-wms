@@ -1,7 +1,7 @@
 # P3-3b1 入库建桶 + Web 看桶 验收记录
 
 > 批次：P3-3b1。功能分支 `codex/p3-3b1-inbound-bucket`（起点 `master@ede5192`）；**已按用户批准以 `--no-ff` 合并 master：merge `ab364b4`（parents `ede5192` + `1df3ed0`），origin/master 同步 `ab364b4`**；合并后收尾在 `codex/p3-3b1-closeout`（仅 docs/.dsh，不再合并）。代码/测试最终提交 `2f5ed73`，L3 单测在 `19bf16d`（之后仅 E2E helper 改动），收口文档 `1df3ed0`。
-> 规格：[P3_3B_SPEC.md](P3_3B_SPEC.md)（§4/§8/§9/§10）；台账：`DECISION_LOG`「P3-3b1」P3B1-1/P3B1-2/P3B1-3；计划：`IMPLEMENTATION_PLAN` P3-3b1/P3-3b2；上一批：[P3_3B0_ACCEPTANCE.md](P3_3B0_ACCEPTANCE.md)。
+> 规格：[P3_3B_SPEC.md](../../P3_3B_SPEC.md)（§4/§8/§9/§10）；台账：`DECISION_LOG`「P3-3b1」P3B1-1/P3B1-2/P3B1-3；计划：`IMPLEMENTATION_PLAN` P3-3b1/P3-3b2；上一批：[P3_3B0_ACCEPTANCE.md](../../P3_3B0_ACCEPTANCE.md)。
 
 ## 1. 结论
 

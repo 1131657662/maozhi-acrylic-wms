@@ -24,7 +24,7 @@
 
 **修前核对：** 审计基线 `048edfb` 的 `apps/web/src/features/inbound/detail.tsx` 页题只有 `h1`，F15 当时成立。此后对象页改版 `5dea4cc` 与标题对齐 `ae52323` 已加入 `ImportOutlined`；当前 `.object-heading > .anticon` 取 `--wms-font-size-card-title`（16px），无底色、未放大。因此本批不改代码，只补断言与截图。
 
-**修后验证：** `inbound-object-page.spec.ts` 新增断言：标题左侧 `ImportOutlined` 可见、含 `svg`、计算字号 `16px`、背景透明、`background-image: none`、图标横坐标在 `h1` 之前。`inbound-object-page` 3/3。1440×960 截图：[inbound-detail-title-1440.png](../.local/evidence/f15/inbound-detail-title-1440.png)（`.local/evidence/`，不进 Git）。
+**修后验证：** `inbound-object-page.spec.ts` 新增断言：标题左侧 `ImportOutlined` 可见、含 `svg`、计算字号 `16px`、背景透明、`background-image: none`、图标横坐标在 `h1` 之前。`inbound-object-page` 3/3。1440×960 截图：[inbound-detail-title-1440.png](../../../.local/evidence/f15/inbound-detail-title-1440.png)（`.local/evidence/`，不进 Git）。
 
 ## 完整回归（本机实测）
 

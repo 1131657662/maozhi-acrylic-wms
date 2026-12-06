@@ -1,7 +1,7 @@
 # P2-2 实现验收记录（P2_2_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master（merge `ed698d5`，代码 HEAD `917271e`、收口提交 `bd5d4c3`，origin/master 同步 `ed698d5`）；实现 + 独立验证（t2 pass）+ 评审（t3 pass）+ 收口（t4）完成**。合并后收尾在 `codex/multi-owner-p2-2-closeout`（仅 docs/.dsh）。分支 `codex/multi-owner-p2-2`（起点 `master@eab83c4`）。
-> 规格：[P2_SPEC.md](P2_SPEC.md) §3.3/§4.2 B/§5、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.3/§14.6、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §4.2；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-2 实现批」。
+> 规格：[P2_SPEC.md](../../P2_SPEC.md) §3.3/§4.2 B/§5、[MASTER_DATA_SPEC.md](../../MASTER_DATA_SPEC.md) §14.3/§14.6、[MULTI_OWNER_SPEC.md](../../MULTI_OWNER_SPEC.md) §4.2；实现口径登记在 [DECISION_LOG.md](../../DECISION_LOG.md)「多货主 P2-2 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
 ## 1. 本批理解（开工前结论）

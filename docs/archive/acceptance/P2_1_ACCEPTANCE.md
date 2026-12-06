@@ -1,7 +1,7 @@
-﻿# P2-1 实现验收记录（P2_1_ACCEPTANCE）
+# P2-1 实现验收记录（P2_1_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master（merge `03c09e6`，代码 HEAD `e0f6a5a`），`origin/master` 同步 `03c09e6`；合并后收尾在 `codex/multi-owner-p2-1-closeout`（仅 docs/.dsh）**。分支 `codex/multi-owner-p2-1`（起点 `master@67bba7e`），收口提交 `71fe969`（其后仅 docs-only 引用修正与合并后收尾，无代码改动）。评审链：t2 独立验证（判 failed，提 T2-1 blocker + T2-2…T2-6）→ t5 修复 → t6 复核（判 failed，提 T6-1…T6-3）→ t7 修复 → t8 二次复核 pass → t3 评审 pass → t4 收口 → t9 最终复核 pass → t10 合并后收尾。
-> 规格：[P2_SPEC.md](P2_SPEC.md) §2/§3.1/§3.2/§4.2/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.2、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §4.1/§4.3/§14.3、[DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-1 实现批（034 商品/SKU 身份）」。
+> 规格：[P2_SPEC.md](../../P2_SPEC.md) §2/§3.1/§3.2/§4.2/§4.3、[MASTER_DATA_SPEC.md](../../MASTER_DATA_SPEC.md) §14.2、[MULTI_OWNER_SPEC.md](../../MULTI_OWNER_SPEC.md) §4.1/§4.3/§14.3、[DECISION_LOG.md](../../DECISION_LOG.md)「多货主 P2-1 实现批（034 商品/SKU 身份）」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` → 本记录。
 
 ## 1. 本批理解（开工前结论，已按派发合同执行）

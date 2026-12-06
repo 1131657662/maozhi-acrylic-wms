@@ -1,7 +1,7 @@
 # P2-4 实现验收记录（P2_4_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `891cf36`（parents `04a3f72` + `793e936`），代码 HEAD `76ea66a`、收尾 `793e936`，origin/master 同步 `891cf36`**；合并后收尾在 `codex/p2-4-closeout`（仅 docs/.dsh）。分支原 `codex/multi-owner-p2-4`（起点 `master@04a3f72`）；合并内容覆盖用户 docs-only `388ba23`（PRODUCT_MASTER/DECISION_LOG/README/AGENTS）、代码链 `dc622a8`（037 + 契约 + API + 测试）→ `5f8e51f`（Web 动态字段区）→ `969deec`（入库 Web 列表 rowToken 修复）→ `76ea66a`（回退超范围 `.dsh`）与收尾 `793e936`（本记录与台账）。t4 评审 **verdict=pass**，t7 复核 **pass**。
-> 规格：[P2_SPEC.md](P2_SPEC.md) §3.5/§4.2 D/§4.3、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §12/§20.4；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「多货主 P2-4 实现批」。
+> 规格：[P2_SPEC.md](../../P2_SPEC.md) §3.5/§4.2 D/§4.3、[MASTER_DATA_SPEC.md](../../MASTER_DATA_SPEC.md) §14.4/§14.5、[MULTI_OWNER_SPEC.md](../../MULTI_OWNER_SPEC.md) §12/§20.4；实现口径登记在 [DECISION_LOG.md](../../DECISION_LOG.md)「多货主 P2-4 实现批」。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → `P2_SPEC.md` / `MASTER_DATA_SPEC.md` → 本记录。
 
 ## 1. 本批理解（开工前结论）
