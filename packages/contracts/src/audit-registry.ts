@@ -124,6 +124,11 @@ export const auditActions: Record<string, AuditActionDefinition> = {
   'business-date.outbound': entry('更正出库日期', 'outbound', true, ['businessDate']),
   'date-correction.inbound': entry('更正已入账入库日期', 'inbound', true, ['businessDate', 'reason']),
   'date-correction.outbound': entry('更正已入账出库日期', 'outbound', true, ['businessDate', 'reason']),
+  'outbound-trip.date-correction': entry('更正趟次业务日期', 'outbound', true, [
+    'tripNo',
+    'businessDate',
+    'reason',
+  ]),
   'master.create': entry('新增基础资料', 'master', false, ['name', 'active']),
   'master.update': entry('修改基础资料', 'master', false, ['name', 'active']),
   'master.import': entry('导入基础资料', 'master', false, [
@@ -291,9 +296,18 @@ export const auditActions: Record<string, AuditActionDefinition> = {
     'version',
     'snapshotVersion',
     'lineCount',
+    'carryover',
   ]),
   'accounting-period.reopen': entry('重开关账', 'accounting-period', true, ['status', 'version', 'reason']),
   'accounting-period.read': entry('查看会计期间', 'accounting-period', false, []),
+  'statement.generate': entry('生成货主月单', 'statement', false, [
+    'period',
+    'version',
+    'status',
+    'reason',
+    'lineCount',
+  ]),
+  'statement.print': entry('重印货主月单', 'statement', false, ['period', 'version', 'reason']),
   'stock.bucket_switch.create': entry('创建库存切换运行', 'stock', false, [
     'status',
     'packages',
@@ -382,6 +396,7 @@ export const auditObjectNames: Record<string, string> = {
   stock: '库存调整',
   batch: '批量操作',
   'accounting-period': '会计期间',
+  statement: '货主对账单',
 };
 export function auditAction(value: string): AuditActionDefinition {
   return Object.hasOwn(auditActions, value) ? auditActions[value]! : entry('未识别', 'unknown', false, []);

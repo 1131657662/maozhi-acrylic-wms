@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import {
   pendingItemListSchema,
   tripDetailSchema,
+  tripDateCorrectionHistorySchema,
   tripListSchema,
   tripVehicleChangeListSchema,
   tripSummaryListSchema,
@@ -17,6 +18,11 @@ export const p51Keys = createQueryKeys('outbound-p51', {
   trip: (orderId: string, tripId: string) => ({
     queryKey: [orderId, tripId],
     queryFn: () => request(`/outbound/${orderId}/trips/${tripId}`, tripDetailSchema),
+  }),
+  tripDateCorrections: (orderId: string, tripId: string) => ({
+    queryKey: [orderId, tripId],
+    queryFn: () =>
+      request(`/outbound/${orderId}/trips/${tripId}/date-corrections`, tripDateCorrectionHistorySchema),
   }),
   pendingItems: (orderId: string, tripId: string) => ({
     queryKey: [orderId, tripId],

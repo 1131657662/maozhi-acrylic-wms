@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { stockAsOfPendingInboundSchema, stockAsOfPendingOutboundSchema } from './stock-as-of.ts';
+import { stockAsOfPendingInboundSchema } from './stock-as-of.ts';
+import { tripStatusSchema } from './outbound-trips.ts';
 
 /** 会计期间 key = YYYY-MM；只接受 2000-01…2100-12，避免手滑写成 2026-13 或 202-10。 */
 export const ACCOUNTING_PERIOD_MIN_YEAR = 2000;
@@ -15,7 +16,7 @@ export const ACCOUNTING_PERIOD_REOPEN_REASON_MAX = 500;
 export const accountingPeriodText = {
   invalid: '会计期间必须为 YYYY-MM（2000-01 至 2100-12）',
   future: '不能关账上海当前月之后的月份',
-  pending: '该月仍有待确认入库或出库，不能关账',
+  pending: '该月仍有本月已发生待入账作业，不能关账；余量待提只提示、不影响关账',
   alreadyClosed: '该期间已关账，未重复生成快照',
   notClosed: '该期间处于开启状态，没有可重开的关账记录',
   reason: '重开必须填写原因',
@@ -47,15 +48,71 @@ const count = z.number().int().nonnegative();
 const pendingList = <T extends z.ZodType>(item: T) =>
   z.strictObject({ items: z.array(item), total: count, truncated: z.boolean() });
 
-export const accountingPeriodPendingCountSchema = z.strictObject({
-  inbound: count,
-  outbound: count,
+export const accountingPeriodUnpostedInboundSchema = stockAsOfPendingInboundSchema;
+export const accountingPeriodUnpostedTripSchema = z.strictObject({
+  documentNo: z.string(),
+  tripNo: z.number().int().positive(),
+  status: tripStatusSchema,
+  /** 趟次原始业务日期；开趟草稿可为空。 */
+  businessDate: z.iso.date().nullable(),
+  effectiveBusinessDate: z.iso.date(),
+  warehouseName: z.string(),
+  ownerName: z.string(),
+  packages: count,
+  weightGrams: count,
+});
+export const accountingPeriodUnpostedPendingItemSchema = z.strictObject({
+  documentNo: z.string(),
+  tripNo: z.number().int().positive().nullable(),
+  businessDate: z.iso.date().nullable(),
+  effectiveBusinessDate: z.iso.date(),
+  warehouseName: z.string(),
+  ownerName: z.string(),
+  productName: z.string(),
+  packages: count,
+  weightGrams: count,
+});
+export const accountingPeriodUnpostedSessionSchema = z.strictObject({
+  documentNo: z.string(),
+  tripNo: z.number().int().positive().nullable(),
+  attemptNo: z.number().int().positive(),
+  effectiveBusinessDate: z.iso.date(),
+  warehouseName: z.string(),
+  ownerName: z.string(),
+});
+export const accountingPeriodCarryoverOrderSchema = z.strictObject({
+  documentNo: z.string(),
+  status: z.string(),
+  businessDate: z.iso.date().nullable(),
+  effectiveBusinessDate: z.iso.date(),
+  warehouseName: z.string(),
+  ownerName: z.string(),
+  packages: count,
+  weightGrams: count,
+});
+
+/** 关账拦截与期间详情共用：`unposted` 阻断，`carryover` 只提示。 */
+export const accountingPeriodUnpostedSchema = z.strictObject({
+  inbound: pendingList(accountingPeriodUnpostedInboundSchema),
+  outboundTrips: pendingList(accountingPeriodUnpostedTripSchema),
+  pendingItems: pendingList(accountingPeriodUnpostedPendingItemSchema),
+  openSessions: pendingList(accountingPeriodUnpostedSessionSchema),
   total: count,
 });
-/** 关账拦截与期间详情共用：单号、有效业务日、仓/货主与待处理包吨。 */
+export const accountingPeriodCarryoverSchema = z.strictObject({
+  count,
+  packages: z.number().int(),
+  weightGrams: z.number().int(),
+  items: z.array(accountingPeriodCarryoverOrderSchema),
+  truncated: z.boolean(),
+});
 export const accountingPeriodPendingSchema = z.strictObject({
-  inbound: pendingList(stockAsOfPendingInboundSchema),
-  outbound: pendingList(stockAsOfPendingOutboundSchema),
+  unposted: accountingPeriodUnpostedSchema,
+  carryover: accountingPeriodCarryoverSchema,
+});
+export const accountingPeriodPendingCountSchema = z.strictObject({
+  unposted: count,
+  carryover: count,
 });
 
 export const accountingPeriodSnapshotWarehouseSchema = z.strictObject({
@@ -85,7 +142,10 @@ export const accountingPeriodViewSchema = z.strictObject({
   closedBy: z.string().nullable(),
   /** 关账快照版本 = 成功关账次数；重开不回退，再关账 +1。 */
   version: count,
-  pending: accountingPeriodPendingCountSchema,
+  /** 本月已发生待入账（阻断关账）数量。 */
+  unpostedCount: count,
+  /** 余量待提单数（只提示，不阻断关账）。 */
+  carryoverCount: count,
 });
 export const accountingPeriodDetailSchema = accountingPeriodViewSchema.extend({
   reopenedAt: z.string().nullable(),
@@ -115,6 +175,12 @@ export const accountingPeriodReopenInputSchema = z.strictObject({
 export type AccountingPeriodStatus = z.infer<typeof accountingPeriodStatusSchema>;
 export type AccountingPeriodPendingCount = z.infer<typeof accountingPeriodPendingCountSchema>;
 export type AccountingPeriodPending = z.infer<typeof accountingPeriodPendingSchema>;
+export type AccountingPeriodUnposted = z.infer<typeof accountingPeriodUnpostedSchema>;
+export type AccountingPeriodCarryover = z.infer<typeof accountingPeriodCarryoverSchema>;
+export type AccountingPeriodUnpostedTrip = z.infer<typeof accountingPeriodUnpostedTripSchema>;
+export type AccountingPeriodUnpostedPendingItem = z.infer<typeof accountingPeriodUnpostedPendingItemSchema>;
+export type AccountingPeriodUnpostedSession = z.infer<typeof accountingPeriodUnpostedSessionSchema>;
+export type AccountingPeriodCarryoverOrder = z.infer<typeof accountingPeriodCarryoverOrderSchema>;
 export type AccountingPeriodSnapshotSummary = z.infer<typeof accountingPeriodSnapshotSummarySchema>;
 export type AccountingPeriodView = z.infer<typeof accountingPeriodViewSchema>;
 export type AccountingPeriodDetail = z.infer<typeof accountingPeriodDetailSchema>;

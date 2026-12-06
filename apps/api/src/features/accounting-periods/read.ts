@@ -69,8 +69,8 @@ export async function readAccountingPeriod(db: Database, period: string): Promis
   const snapshots = await readSnapshots(db, period);
   return accountingPeriodDetailSchema.parse({
     ...accountingPeriodView(period, row, current, {
-      inbound: pendingDocuments.inbound.total,
-      outbound: pendingDocuments.outbound.total,
+      unposted: pendingDocuments.unposted.total,
+      carryover: pendingDocuments.carryover.count,
     }),
     reopenedAt: row?.reopenedAt ?? null,
     reopenedBy: row?.reopenedBy ?? null,
@@ -86,8 +86,6 @@ function accountingPeriodView(
   current: string,
   pending?: PeriodPendingCount,
 ): AccountingPeriodView {
-  const inbound = pending?.inbound ?? 0,
-    outbound = pending?.outbound ?? 0;
   return accountingPeriodViewSchema.parse({
     period,
     status: row?.status ?? 'open',
@@ -95,7 +93,8 @@ function accountingPeriodView(
     closedAt: row?.closedAt ? isoDate(row.closedAt) : null,
     closedBy: row?.closedBy ?? null,
     version: row?.version ?? 0,
-    pending: { inbound, outbound, total: inbound + outbound },
+    unpostedCount: pending?.unposted ?? 0,
+    carryoverCount: pending?.carryover ?? 0,
   });
 }
 

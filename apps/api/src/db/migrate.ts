@@ -19,6 +19,7 @@ import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-mi
 import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
 import { guardP5_0Down, preflightP5_0Up } from './p50-migration.ts';
 import { guardP5_1Down, preflightP5_1Up } from './p51-migration.ts';
+import { preflightP5_2Up } from './statement-migration.ts';
 import {
   guardBucketLayerDown,
   guardBucketStocktakeDown,
@@ -200,6 +201,17 @@ const migrations = [
   { id: '052_p50_ledger_disposition', guardedTables: [] },
   // 053 建趟次/计划变更/待归行等 P5-1 结构并回填历史发货；down 守卫由 guardP5_1Down 负责。
   { id: '053_p51_trips_plan_changes', guardedTables: [] },
+  // 054 建货主月单文档/版本/行/差额与趟级日期更正链；已有月单/更正证据时拒绝回退。
+  {
+    id: '054_p52_owner_statements',
+    guardedTables: [
+      'monthly_statement_documents',
+      'monthly_statements',
+      'monthly_statement_lines',
+      'monthly_statement_changes',
+      'outbound_trip_date_corrections',
+    ],
+  },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -272,6 +284,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '051_stock_view_drop') await preflightStockViewDrop(connection);
       if (migration.id === '052_p50_ledger_disposition') await preflightP5_0Up(connection);
       if (migration.id === '053_p51_trips_plan_changes') await preflightP5_1Up(connection);
+      if (migration.id === '054_p52_owner_statements') await preflightP5_2Up(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,

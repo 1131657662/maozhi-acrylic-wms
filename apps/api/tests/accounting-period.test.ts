@@ -52,13 +52,15 @@ test('P3-0d 关账：待确认入/出库 422 拦截（数量+单号）、清空�
     // 关账前 pending 拦截：422 返回数量与单号，且不写期间/快照/审计。
     const blocked = await c.close(c.target).expect(422);
     assert.equal(blocked.body.code, 'ACCOUNTING_PERIOD_HAS_PENDING');
-    assert.equal(blocked.body.data.pending.inbound.total, 1);
-    assert.equal(blocked.body.data.pending.outbound.total, 1);
-    assert.equal(blocked.body.data.pending.inbound.items[0].documentNo, pendingInbound.receiptNo);
-    assert.equal(blocked.body.data.pending.inbound.items[0].packages, 2);
-    assert.equal(blocked.body.data.pending.inbound.items[0].weightGrams, 605000);
-    assert.equal(blocked.body.data.pending.outbound.items[0].documentNo, pendingPlan.orderNo);
-    assert.equal(blocked.body.data.pending.outbound.items[0].packages, 1);
+    assert.equal(blocked.body.data.pending.unposted.inbound.total, 1);
+    assert.equal(blocked.body.data.pending.unposted.total, 1);
+    assert.equal(blocked.body.data.pending.unposted.inbound.items[0].documentNo, pendingInbound.receiptNo);
+    assert.equal(blocked.body.data.pending.unposted.inbound.items[0].packages, 2);
+    assert.equal(blocked.body.data.pending.unposted.inbound.items[0].weightGrams, 605000);
+    // 仅计划、无活动趟/会话/待归行：余量待提只提示，不进入 422 条件。
+    assert.equal(blocked.body.data.pending.carryover.count, 1);
+    assert.equal(blocked.body.data.pending.carryover.items[0].documentNo, pendingPlan.orderNo);
+    assert.equal(blocked.body.data.pending.carryover.packages, 1);
     assert.equal(await c.db.get('SELECT period FROM accounting_periods'), undefined);
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS total FROM accounting_period_snapshots'))?.total), 0);
     const closeAudits = await c.db.get("SELECT COUNT(*) AS total FROM operation_log WHERE action='accounting-period.close'");
@@ -74,7 +76,8 @@ test('P3-0d 关账：待确认入/出库 422 拦截（数量+单号）、清空�
     assert.equal(closed.isCurrent, false);
     assert.equal(closed.closedBy, 'owner');
     assert.ok(closed.closedAt);
-    assert.deepEqual(closed.pending, { inbound: 0, outbound: 0, total: 0 });
+    assert.equal(closed.unpostedCount, 0);
+    assert.equal(closed.carryoverCount, 0);
     assert.equal(closed.snapshots.length, 1);
     const snapshot = closed.snapshots[0]!;
     assert.equal(snapshot.version, 1);
@@ -103,7 +106,7 @@ test('P3-0d 关账：待确认入/出库 422 拦截（数量+单号）、清空�
     assert.equal(current.status, 'open');
     assert.deepEqual(current.snapshots, []);
     console.log(
-      `P3D_CLOSE pending_422=inbound/${blocked.body.data.pending.inbound.total}+outbound/${blocked.body.data.pending.outbound.total} snapshot=v${snapshot.version}/${snapshot.totalPackages}packages/${snapshot.totalWeightGrams}g replay=once duplicate=409`,
+      `P3D_CLOSE pending_422=unposted/${blocked.body.data.pending.unposted.total}+carryover/${blocked.body.data.pending.carryover.count} snapshot=v${snapshot.version}/${snapshot.totalPackages}packages/${snapshot.totalWeightGrams}g replay=once duplicate=409`,
     );
   } finally {
     await c.dispose();

@@ -12,6 +12,7 @@ const p3_0e = new WeakSet<object>();
 const shipmentDispositions = new WeakSet<object>();
 const discoveryOwners = new WeakSet<object>();
 const p5_1 = new WeakMap<object, { version: number; ready: boolean }>();
+const p5_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -111,5 +112,26 @@ export async function p51Ready(db: Database): Promise<boolean> {
       (await db.get("SHOW COLUMNS FROM scan_facts LIKE 'trip_id'")),
   );
   p5_1.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+// 054 (P5-2)：货主月单与趟级日期更正。旧库（未应用 054）月单/趟级更正接口 fail closed，
+// 既有出库、确认、整单日期更正、关账与报表读取保持原行为。
+export async function p52Ready(db: Database): Promise<boolean> {
+  const cached = p5_2.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  let ready = true;
+  for (const table of [
+    'monthly_statement_documents',
+    'monthly_statements',
+    'monthly_statement_lines',
+    'monthly_statement_changes',
+    'outbound_trip_date_corrections',
+  ]) {
+    if (!(await db.get(`SHOW TABLES LIKE '${table}'`))) {
+      ready = false;
+      break;
+    }
+  }
+  p5_2.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

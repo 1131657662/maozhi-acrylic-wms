@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shareSchemas } from '../src/openapi-schemas.ts';
 import { shipmentOperations } from '../src/features/shipments/openapi.ts';
+import { operations } from '../src/openapi.ts';
 
 test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () => {
   const repeated = () => ({
@@ -54,4 +55,17 @@ test('O1：按桶实发候选接口已登记到 OpenAPI 生成器', () => {
   );
   assert.ok(operation, 'GET /outbound/{id}/bucket-options 必须出现在 docs/api 生成物中');
   assert.equal(operation?.channel, 'web');
+});
+
+test('P5-2 月单与趟级更正接口必须登记到 OpenAPI 生成器', () => {
+  const paths = new Set(operations.map((operation) => `${operation.method} ${operation.path}`));
+  for (const expected of [
+    'get /statements',
+    'get /statements/{id}',
+    'post /statements/generate',
+    'post /statements/{id}/print',
+    'get /outbound/{id}/trips/{tripId}/date-corrections',
+    'post /outbound/{id}/trips/{tripId}/date-corrections',
+  ])
+    assert.ok(paths.has(expected), expected);
 });

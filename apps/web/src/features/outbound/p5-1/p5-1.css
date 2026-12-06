@@ -47,6 +47,11 @@
   gap: var(--wms-space-8);
   min-width: 0;
 }
+
+.p51-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
 .p51-history .ant-table,
 .p51-vehicle-history .ant-table,
 .p51-balance .ant-table,

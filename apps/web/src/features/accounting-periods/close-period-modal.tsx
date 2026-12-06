@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Alert, Modal, Skeleton, Typography } from 'antd';
-import type { AccountingPeriodDetail, AccountingPeriodView } from '@wms/contracts';
+import { tonnes, type AccountingPeriodCarryover, type AccountingPeriodDetail, type AccountingPeriodView } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { spacing } from '../../theme/design-tokens';
 import { periodCopy as t } from './copy';
@@ -20,8 +20,8 @@ export function ClosePeriodModal({ row, close, done }: Props) {
   const detail = useAccountingPeriod(row.period);
   const mutation = useClosePeriod();
   const submitting = useRef(false);
-  const pending = detail.data?.pending ?? row.pending;
-  const blocked = pending.total > 0;
+  const unposted = detail.data?.pendingDocuments.unposted.total ?? row.unpostedCount;
+  const blocked = unposted > 0;
   const submit = async () => {
     if (submitting.current || blocked) return;
     submitting.current = true;
@@ -53,7 +53,7 @@ export function ClosePeriodModal({ row, close, done }: Props) {
         ) : blocked ? (
           <BlockedSection detail={detail.data} loading={detail.isLoading} />
         ) : (
-          <ConfirmSection row={row} />
+          <ConfirmSection row={row} carryover={detail.data?.pendingDocuments.carryover} />
         )}
         {mutation.error && <PeriodMutationError error={mutation.error} action="close" />}
       </div>
@@ -61,11 +61,22 @@ export function ClosePeriodModal({ row, close, done }: Props) {
   );
 }
 
-function ConfirmSection({ row }: { row: AccountingPeriodView }) {
+function ConfirmSection({ row, carryover }: { row: AccountingPeriodView; carryover?: AccountingPeriodCarryover }) {
   return (
     <>
       <Alert type="warning" showIcon title={t.closeForm.intro} />
       <Typography.Paragraph style={{ margin: 0 }}>{t.closeForm.recordNote}</Typography.Paragraph>
+      {row.carryoverCount > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          title={t.closeForm.carryoverNote(
+            row.carryoverCount,
+            carryover?.packages,
+            carryover ? tonnes(carryover.weightGrams) : undefined,
+          )}
+        />
+      )}
       <Typography.Text strong>{t.closeForm.version(row.version + 1)}</Typography.Text>
     </>
   );

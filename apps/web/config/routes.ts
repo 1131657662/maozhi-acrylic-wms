@@ -5,6 +5,8 @@ export default [
   { path: '/reports/monthly', name: '月度汇总', icon: 'barChart', component: './reports/monthly' },
   { path: '/reports/turnover', name: '周转率', icon: 'dashboard', component: './reports/turnover' },
   { path: '/reports/aging', name: '库存库龄', icon: 'history', component: './reports/aging' },
+  { path: '/statements', name: '货主对账单', icon: 'fileText', component: '../features/statements/page' },
+  { path: '/statements/:id', name: '对账单详情', hideInMenu: true, component: '../features/statements/detail-page' },
   { path: '/stocktakes', name: '库存盘点', icon: 'audit', component: './stocktakes/index' },
   { path: '/stocktakes/new', name: '新建盘点', hideInMenu: true, component: './stocktakes/new' },
   { path: '/stocktakes/:id', name: '盘点详情', hideInMenu: true, component: './stocktakes/detail' },

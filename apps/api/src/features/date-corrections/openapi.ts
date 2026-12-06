@@ -6,7 +6,10 @@ export const dateCorrectionOperations: Operation[] = (['inbound', 'outbound'] as
     path: `/${kind}/{id}/date-corrections`,
     channel: 'web',
     idempotent: true,
-    summary: '追加已入账业务日期更正；独立版本互斥与幂等，不改原日期或库存',
+    summary:
+      kind === 'outbound'
+        ? '追加已入账出库业务日期更正；多趟 422 要求按趟，单趟兼容；独立版本互斥与幂等，不改原日期或库存'
+        : '追加已入账入库业务日期更正；独立版本互斥与幂等，不改原日期或库存',
     body: dateCorrectionInputSchema,
     response: dateCorrectionSchema,
   },

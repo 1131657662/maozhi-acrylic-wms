@@ -13,21 +13,21 @@ export const accountingPeriodOperations: Operation[] = [
     channel: 'web',
     query: accountingPeriodListQuerySchema,
     response: accountingPeriodListSchema,
-    summary: '会计期间列表：当前月与最近月份状态、关账版本与待确认入库/出库数量',
+    summary: '会计期间列表：当前月与最近月份状态、关账版本、待入账（阻断）与余量待提（提示）计数',
   },
   {
     method: 'get',
     path: '/accounting-periods/current',
     channel: 'web',
     response: accountingPeriodDetailSchema,
-    summary: '上海当前月的期间状态、待确认单号与快照摘要',
+    summary: '上海当前月的期间状态、unposted/carryover 明细与快照摘要',
   },
   {
     method: 'get',
     path: '/accounting-periods/{period}',
     channel: 'web',
     response: accountingPeriodDetailSchema,
-    summary: '单月状态、待确认入库/出库单号与全部关账快照版本摘要',
+    summary: '单月状态、unposted 四类明细、carryover 提示与全部关账快照版本摘要',
   },
   {
     method: 'post',
@@ -35,7 +35,7 @@ export const accountingPeriodOperations: Operation[] = [
     channel: 'web',
     idempotent: true,
     response: accountingPeriodDetailSchema,
-    summary: '关账：校验合法月份与待确认入/出库；有 pending 返回 422 单号/数量，成功生成按仓/货主/商品包吨快照与审计',
+    summary: '关账：仅 unposted.total>0 返回 422 分类明细；carryover 只提示不阻断；成功生成按仓/货主/商品包吨快照与审计',
   },
   {
     method: 'post',

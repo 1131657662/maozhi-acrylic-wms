@@ -1,8 +1,9 @@
-import { Table, Tag, Typography } from 'antd';
+import { Button, Table, Tag, Typography } from 'antd';
 import { tripStatusLabels, type Trip } from '@wms/contracts';
 import { formatTime } from '../../../lib/format-time';
 import { dispatchAnchor } from '../list-copy';
 import { p51Copy as text, P51_UI } from './copy';
+import { tripDateCopy } from './trip-date-copy';
 
 const statusColor: Record<Trip['status'], string> = {
   loading: 'processing',
@@ -11,7 +12,13 @@ const statusColor: Record<Trip['status'], string> = {
   cancelled: 'default',
 };
 
-export function TripHistory({ trips }: { trips: Trip[] }) {
+export function TripHistory({
+  trips,
+  onCorrectDate,
+}: {
+  trips: Trip[];
+  onCorrectDate?: (trip: Trip) => void;
+}) {
   if (!trips.length) return null;
   return (
     <section className="p51-history" aria-label={text.tripHistory} data-testid="trip-history">
@@ -54,6 +61,21 @@ export function TripHistory({ trips }: { trips: Trip[] }) {
                 </Typography.Text>
               ),
           },
+          ...(onCorrectDate
+            ? [
+                {
+                  title: text.actions,
+                  key: 'actions',
+                  width: 150,
+                  render: (_: unknown, trip: Trip) =>
+                    trip.status === 'confirmed' ? (
+                      <Button type="link" size="small" onClick={() => onCorrectDate(trip)}>
+                        {tripDateCopy.edit}
+                      </Button>
+                    ) : null,
+                },
+              ]
+            : []),
         ]}
       />
     </section>
