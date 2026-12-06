@@ -250,6 +250,12 @@
 | PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿或整趟待补重量；不写库存 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/cancel | web | 空车取消本趟并保留原因；有装车记录/待归行时拒绝 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车；保留旧车号与换车记录 |
+| POST | /api/v1/outbound/{id}/plan-changes | web | 一次保存取消余量/新增规格/加量减量；保留原行与已确认趟次，不写库存 |
+| POST | /api/v1/outbound/{id}/lines/{lineId}/end-pending | web | 结束指定行待发并记录取消量/原因/人/时间；不写库存，最后一行需整单短关 |
+| GET | /api/v1/outbound/{id}/trips/{tripId}/pending-items | web | 本趟 006 待归行与按商品小计；只读，不写库存 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items | web | 登记未进正式计划的临时规格实物（006 待归行）；不写库存/不能直接确认 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items/{itemId}/assign | web | 把待归行归入正式计划行；保留原来源与撤回痕迹 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items/{itemId}/revoke | web | 撤回待归行并保留原因；未归行不得确认 |
 | POST | /api/v1/inbound/{id}/confirm | web | 明确确认待确认入库单；库存、流水、审计和幂等结果同事务 |
 | POST | /api/v1/stock/adjustments | web | 有资格商品库存调整；原因必填，校验当前值，原子记账 |
 | GET | /api/v1/stock/by-source | web | 单一商品来源库存与小计；source或scope=inventory二选一，无跨源合计；未归属不小计 |

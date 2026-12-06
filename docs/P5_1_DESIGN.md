@@ -442,7 +442,7 @@ ALTER TABLE outbound_lines
 
 | 方法 | 路径 | 请求 | 权限 |
 |---|---|---|---|
-| POST | `/outbound/:id/plan-changes` | `{ revision,digest,reason, changes:[{kind:'add_line',productCode,plannedPackages,plannedWeightGrams,contractNo?,memo?,batchId?,grade?,measureMode?} \| {kind:'increase_line'\|'decrease_line',lineId,plannedPackages,plannedWeightGrams}] }` → `{ changeId, changeNo, order }` | operator/admin |
+| POST | `/outbound/:id/plan-changes` | `{ revision,digest,reason, changes:[{kind:'add_line',productCode,plannedPackages,plannedWeightGrams,contractNo?,memo?,batchId?,grade?,measureMode?} \| {kind:'increase_line'\|'decrease_line',lineId,plannedPackages,plannedWeightGrams} \| {kind:'end_pending',lineId}] }` → `{ changeId, changeNo, order }`；一次保存可同时结束某行余量并给保留行加量 | operator/admin |
 | POST | `/outbound/:id/lines/:lineId/end-pending` | `{ revision,digest,reason }` → `{ closureId, cancelledPackages, cancelledWeightGrams, order }` | operator/admin；最后一行 409 |
 
 兼容：`PATCH /outbound/:id/plan` 继续接受既有 `{ revision, digest, plan:{ lines:[既有行] } }`，只做单行数量/合同/备注修改并写 P5-1 变更台账；请求含新增行/未知行 ID → 422 `PLAN_LINES_INVALID`，提示改用计划变更接口。
@@ -479,8 +479,12 @@ ALTER TABLE outbound_lines
 | `LINE_HAS_ACTIVE_ITEMS` | 409 | 结束量小于当前趟已装有效数量 |
 | `SHORT_CLOSE_ADMIN_REQUIRED` | 409 | 仓管员结束最后一行剩余 |
 | `PENDING_ITEM_PRODUCT_IN_PLAN` | 422 | 待归行商品已在正式计划，应走正式行 |
+| `PENDING_ITEM_PIECES_INVALID` | 422 | 有条码待归行件数不为 1 |
+| `PENDING_ITEM_WEIGHT_REQUIRED` / `PENDING_ITEM_WEIGHT_INVALID` | 422 | 无条码未填单件重 / 单件重非 100 克整数倍 |
 | `PENDING_ITEMS_UNASSIGNED` | 422 | 确认时仍有未归行/未撤待归行 |
+| `PENDING_ITEMS_NOT_SHIPPED` | 422 | 待归行已归入本趟标记未装的行 |
 | `PENDING_ITEM_LINE_MISMATCH` | 422 | 归入行商品/货主不符或行已结束 |
+| `PLAN_CHANGE_DUPLICATE_LINE` | 422 | 同一行在一次变更中出现多次 |
 | `PACKAGE_ALREADY_COUNTED`（扩展字段） | 409/422 | 同货主同包已在其他单/趟有效；返回原单/趟/行 |
 | `LINE_NOT_IN_PLAN` / `LINE_PRODUCT_MISMATCH` / `OWNER_MISMATCH` | 422 | 沿用 P5-0 |
 
@@ -586,3 +590,5 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 - 2026-12-06 t1：创建本批理解、趟次/改货/余量模型与 053 设计；只读核对，不创建迁移、不改代码/测试/Web、不应用数据库、不合并 master。
 - 2026-12-06 t2：实现 053（7 表 + 发货/会话/扫码事实/计划行关联列、历史发货回填、up/down 守卫、旧库 fail closed）与 trips API（开趟/草稿/换车/取消/读取）；确认绑定 `trip_id` 并固化本趟逐行四态；作业会话/扫码事实按趟关联、首趟确认后第二趟可写、同货主跨单同包 409、迟到事实归最近确认趟；新增 `p5-1-migration`/`p5-1-trips` 单测，调整迁移链测试的 053 down 计数与 P5-0 旧预期；不改库存写链、Web 页面、PDA/小程序。
 - 2026-12-06 t2 验证：`tsc --noEmit -p apps/api` exit 0；`p5-1` 单测 6/6；迁移链/扫描/作业清单/出库/发货定向回归 39/39；P5-0 四态、多批发货、工作台、迁移 up/down 均通过。完整 API/E2E 与 Web 构建不在 t2 门禁，由 t4/t6 执行。
+- 2026-12-06 t3：实现 `POST /outbound/:id/plan-changes`（加量/减量/新增规格行，原行与已确认趟次保留，低于已发 422 `PLAN_BELOW_SHIPPED`、低于当前趟已装 422 `PLAN_BELOW_LOADED`）、`POST /outbound/:id/lines/:lineId/end-pending`（仓管员可结束非最后一行，最后一行 409 `SHORT_CLOSE_ADMIN_REQUIRED`，活动装车 409 `LINE_HAS_ACTIVE_ITEMS`，零库存/流水）、006 待归行 GET/POST/assign/revoke 与确认守卫（`PENDING_ITEMS_UNASSIGNED`/`PENDING_ITEMS_NOT_SHIPPED`）；`getOrder`/发货列表/出库列表返回扣减结束量的剩余与 `cancelled/pendingClosed/origin`；短关为每个剩余行写逐行结束证据；兼容 `PATCH /outbound/:id/plan` 数量变更写同一变更台账；新增 `p5-1-plan` 单测。
+- 2026-12-06 t3 验证：`tsc --noEmit -p apps/api` exit 0；`p5-1` 11/11（migration 2 + trips 4 + plan 5）；出库/发货/更正/扫描/作业清单/工作台/列表定向回归 51/51；未应用预览/样本库、未合并 master。
