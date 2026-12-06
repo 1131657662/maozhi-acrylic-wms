@@ -244,6 +244,12 @@
 | POST | /api/v1/catalog/handoffs/{id}/bind | web | 按原单批量补齐 ERP 作业上下文；不改原事实 |
 | POST | /api/v1/catalog/handoffs/{id}/clients | web | 实物清点后审计关联旧会话/设备；不清零计数 |
 | POST | /api/v1/catalog/handoffs/{id}/confirm | web | 原正文全部收妥、清单完整且旧协议水位未变才确认交接 |
+| GET | /api/v1/outbound/{id}/trips | web | 本单全部趟次与当前趟；确认前只读作业结果，不写库存 |
+| POST | /api/v1/outbound/{id}/trips | web | 开始下一趟；同一单同一时刻只允许一个活动趟 |
+| GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿与已记合计；不写库存 |
+| PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿或整趟待补重量；不写库存 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/cancel | web | 空车取消本趟并保留原因；有装车记录/待归行时拒绝 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车；保留旧车号与换车记录 |
 | POST | /api/v1/inbound/{id}/confirm | web | 明确确认待确认入库单；库存、流水、审计和幂等结果同事务 |
 | POST | /api/v1/stock/adjustments | web | 有资格商品库存调整；原因必填，校验当前值，原子记账 |
 | GET | /api/v1/stock/by-source | web | 单一商品来源库存与小计；source或scope=inventory二选一，无跨源合计；未归属不小计 |
