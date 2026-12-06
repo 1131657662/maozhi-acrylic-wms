@@ -1,7 +1,7 @@
 # 文档归档索引（docs/archive/INDEX.md）
 
-> 状态：**骨架（2026-12-06 建立）**。本目录用于存放已归档的历史验收、旧设计、旧审计、旧计划与已被取代文档。
-> **截至本文件建立时，尚未移动任何文件**；下列「已归档清单」为空，待用户批准后按 [DOC_GOVERNANCE_AUDIT.md](../DOC_GOVERNANCE_AUDIT.md) 的阶段执行。
+> 状态：**Phase 1 已执行（2026-12-06）**。本目录用于存放已归档的历史验收、旧设计、旧审计、旧计划与已被取代文档。
+> **已按用户授权/队长执行移动 5 个 Phase 1 零引用文档到 `acceptance/`；其余候选尚未移动**；后续阶段按 [DOC_GOVERNANCE_AUDIT.md](../DOC_GOVERNANCE_AUDIT.md) 执行。
 > 当前活动索引见 [README.md](../README.md)；盘点数字、分类、入链影响与执行顺序见 [DOC_GOVERNANCE_AUDIT.md](../DOC_GOVERNANCE_AUDIT.md)。
 
 ## 1. 用途
@@ -25,10 +25,10 @@
 
 ## 3. 当前候选统计（详见审计）
 
-- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）。
+- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）；**Phase 1 已归档 5，其余 119 待处理**。
 - SUPERSEDED：**2**（`UI_SPEC.md`、`UI_DESIGN_PLAN.md`）。
-- 合计候选：**126**；其中 ORPHAN 9（5 个全库零引用、4 个仅归档内引用）。
-- 本任务移动：**0**。
+- 合计候选：**126**；其中 ORPHAN 9（Phase 1 已归档 5 个全库零引用；余 4 个仅归档内引用）。
+- **Phase 1 移动：5**（全库零引用 ORPHAN）；其余 121 个候选尚未移动。
 
 ## 4. 目录结构（建议，待批准）
 
@@ -41,15 +41,17 @@ docs/archive/
   superseded/              # 整份被取代文档（UI_SPEC/UI_DESIGN_PLAN）
 ```
 
-> 目录名与分组需用户确认；本任务只建 `INDEX.md`，不建子目录、不移动文件。
+> 目录名与分组需用户确认；**Phase 1 已建 `acceptance/` 并移动 5 个文件**；`design/`、`plans/`、`superseded/` 尚未建立。
 
-## 5. 已归档清单（当前为空）
-
-> 真正移动文件后逐行登记；未移动前不得填写假路径。建议列：
+## 5. 已归档清单
 
 | # | 原路径 | 归档路径 | 类别 | 替代文档/说明 | 移动时间 | 执行人 | 批准 | 链接已更新 |
 |---:|---|---|---|---|---|---|---|---|
-| — | — | — | — | 尚未移动任何文件 | — | — | — | — |
+| 1 | `docs/B6D_2_ACCEPTANCE.md` | `docs/archive/acceptance/B6D_2_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
+| 2 | `docs/B6I_4_ACCEPTANCE.md` | `docs/archive/acceptance/B6I_4_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
+| 3 | `docs/INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md` | `docs/archive/acceptance/INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
+| 4 | `docs/LIST_UX_A_ACCEPTANCE.md` | `docs/archive/acceptance/LIST_UX_A_ACCEPTANCE.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
+| 5 | `docs/WEB_ACCEPTANCE_CHECKLIST.md` | `docs/archive/acceptance/WEB_ACCEPTANCE_CHECKLIST.md` | ARCHIVE / ORPHAN | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T12 | 不适用（零引用） |
 
 ## 6. 执行规则
 
@@ -62,12 +64,12 @@ docs/archive/
 7. **不移动 `docs/references/`**：旧项目资料只读；不复制、不归档、不删除。
 8. **不移动 `docs/api/` 生成物**：如未来改为不跟踪生成物，另立审计与用户批准。
 
-## 7. 建议的首批（Phase 1）
+## 7. Phase 1 结果与后续
 
-5 个全库零引用 ORPHAN（无链接影响）：
-`B6D_2_ACCEPTANCE.md`、`B6I_4_ACCEPTANCE.md`、`INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md`、`LIST_UX_A_ACCEPTANCE.md`、`WEB_ACCEPTANCE_CHECKLIST.md` → `docs/archive/acceptance/`。
+Phase 1（5 个全库零引用 ORPHAN）**已完成**：
+`B6D_2_ACCEPTANCE.md`、`B6I_4_ACCEPTANCE.md`、`INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE.md`、`LIST_UX_A_ACCEPTANCE.md`、`WEB_ACCEPTANCE_CHECKLIST.md` → `docs/archive/acceptance/`；无链接需要更新。
 
-> Phase 2（4 个仅归档内引用）、Phase 3（8 个文本提及）、Phase 4（109 个有 ACTIVE 入链）见审计 §5；本任务不执行。
+> Phase 2（4 个仅归档内引用）、Phase 3（8 个文本提及）、Phase 4（109 个有 ACTIVE 入链）见审计 §5；**尚未执行**。
 
 ## 8. 维护
 
@@ -79,3 +81,4 @@ docs/archive/
 ## 9. 修订记录
 
 - 2026-12-06：建立骨架；定义状态标记、建议目录、执行规则与 Phase 1 名单；**未移动/删除任何文件**。
+- 2026-12-06（T12）：执行 Phase 1，建 `acceptance/` 并移动 5 个零引用文档；登记 §5；未改文档内容、未删除文件、未移动其他文档。
