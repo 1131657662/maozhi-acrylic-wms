@@ -1,7 +1,7 @@
 # P5-2 跨月余量与货主对账单：本批理解 + 054 迁移设计
 
 > 状态：2026-12-06 t1 规格/设计，**requirements 门禁通过**；**本文件不创建迁移、不写产品代码/测试/Web、不应用数据库、不合并 master**。
-> 上游：[P5_2_SPEC.md](P5_2_SPEC.md)、[P5_1_DESIGN.md](P5_1_DESIGN.md)、[P3_0D_SPEC.md](P3_0D_SPEC.md)、[PRINT_SPEC.md](PRINT_SPEC.md)「货主月度对账单」、[REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md)。
+> 上游：[P5_2_SPEC.md](P5_2_SPEC.md)、[P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md)、[P3_0D_SPEC.md](P3_0D_SPEC.md)、[PRINT_SPEC.md](PRINT_SPEC.md)「货主月度对账单」、[REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md)。
 > 分支/worktree：`codex/p5-2-owner-statements` / `.local/p5-2-work`，起点 `master@1f923f4d`。
 
 ## 1. 本批理解

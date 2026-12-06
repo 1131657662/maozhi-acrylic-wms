@@ -256,7 +256,7 @@ Ant Design Typography 的次级文本使用别名 `colorTextDescription`，其�
 - **刷新/排序/翻页**：保留旧数据与工具栏更新指示，不闪骨架、不清表（同 10 节「加载」与 `WEB_UX_SPEC` §4）。
 - **详情/表单**：分区骨架（摘要/字段/明细），保留页面标题与结构。
 - **图表**：卡片内骨架或小 spin，保留标题与容器高度；加载后 section 高度不变。
-- 只用 antd `Skeleton`/`Spin` 与既有 token；不引入新 UI 库。实现与证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
+- 只用 antd `Skeleton`/`Spin` 与既有 token；不引入新 UI 库。实现与证据见 [WEB_LOADING_STATE_ACCEPTANCE.md](./archive/acceptance/WEB_LOADING_STATE_ACCEPTANCE.md)。
 
 ## 11. 三个页面模板
 

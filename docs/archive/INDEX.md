@@ -25,10 +25,10 @@
 
 ## 3. 当前候选统计（详见审计）
 
-- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）；**Phase 1–4c 已归档 92，其余 32 待处理**。
+- ARCHIVE 候选：**123**（历史验收 102、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19；`TEST_PREFLIGHT_ACCEPTANCE` 经 T17 复核改归 ACTIVE）；**Phase 1–4d-a 已归档 96，其余 27 待处理**。
 - SUPERSEDED：**2**（`UI_SPEC.md`、`UI_DESIGN_PLAN.md`）；**`UI_SPEC` 已归档，`UI_DESIGN_PLAN` 待 Phase 4**。
-- 合计候选：**126**；**Phase 1–4c 已归档 93（含 `UI_SPEC`），余 33**；ORPHAN 9 已全部归档。
-- **Phase 1–4c 移动：93**；Phase 4d（余 33）尚未移动。
+- 合计候选：**125**；**Phase 1–4d-a 已归档 97（含 `UI_SPEC`），余 28**；ORPHAN 9 已全部归档。
+- **Phase 1–4d-a 移动：97**；Phase 4d-b（余 28）尚未移动；`TEST_PREFLIGHT_ACCEPTANCE` 保留 ACTIVE。
 
 ## 4. 目录结构（建议，待批准）
 
@@ -41,7 +41,7 @@ docs/archive/
   superseded/              # 整份被取代文档（UI_SPEC/UI_DESIGN_PLAN）
 ```
 
-> 目录名与分组需用户确认；**Phase 1–4c 已建 `acceptance/`、`design/`、`plans/`、`superseded/` 并移动 93 个文件**。
+> 目录名与分组需用户确认；**Phase 1–4d-a 已建 `acceptance/`、`design/`、`plans/`、`superseded/` 并移动 97 个文件**。
 
 ## 5. 已归档清单
 
@@ -140,6 +140,10 @@ docs/archive/
 | 91 | `docs/P3_0C_ACCEPTANCE.md` | `docs/archive/acceptance/P3_0C_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T16 | `AUDIT_FINDINGS`/`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`P3_0_ACCEPTANCE` 入链已改 |
 | 92 | `docs/P3_3B2B1_ACCEPTANCE.md` | `docs/archive/acceptance/P3_3B2B1_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T16 | `DECISION_LOG`/`IMPLEMENTATION_PLAN`/`P3_3B2B1_SPEC`/`PRODUCT_MASTER` 入链已改 |
 | 93 | `docs/P4_1_ACCEPTANCE.md` | `docs/archive/acceptance/P4_1_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T16 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN`/`MULTI_OWNER_CAPABILITY_AUDIT`/`PRODUCT_MASTER` 入链已改 |
+| 94 | `docs/ACCEPTANCE.md` | `docs/archive/acceptance/ACCEPTANCE.md` | ARCHIVE | 无（历史验收总表，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T17 | 38 处 ACTIVE/archive 入链已改；高风险逐份评估 |
+| 95 | `docs/WEB_LOADING_STATE_ACCEPTANCE.md` | `docs/archive/acceptance/WEB_LOADING_STATE_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T17 | 6 处入链已改 |
+| 96 | `docs/P3_0_ACCEPTANCE.md` | `docs/archive/acceptance/P3_0_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T17 | 5 处入链已改 |
+| 97 | `docs/P5_1_DESIGN.md` | `docs/archive/design/P5_1_DESIGN.md` | ARCHIVE / DESIGN | 无（已完成批次设计，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T17 | 7 处入链已改 |
 
 ## 6. 执行规则
 
@@ -162,6 +166,7 @@ docs/archive/
 - **Phase 4a（25 个低风险 acceptance）**：见 §5 行 18–42；链接改写源为 `CATALOG_PAGE_SPEC`、`STOCK_PAGE_SPEC`、`IMPLEMENTATION_PLAN`、`PAGE_REDESIGN_SPEC`、`AUDIT_FINDINGS`、`B6I_2_PERFORMANCE_SPEC`、`DECISION_LOG`，共 37 处 link target。
 - **Phase 4b（25 个 acceptance，nonAcc≤2）**：见 §5 行 43–67；6 个 nonAcc≤1（B8B/B8C/P1_1/P3_1/P3_3B2B3/P3_3B2C）+ 19 个 nonAcc=2；链接改写源为 `AUDIT_FINDINGS`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`，并修正 archive/design 的 1 条旧链与 INBOUND_OUTBOUND_TEAM_ALIGNMENT 的文字路径。
 - **Phase 4c（26 个 acceptance，nonAcc=3/4）**：见 §5 行 68–93；链接/文字改写源为 `AUDIT_FINDINGS`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`DECISION_LOG`、`PAGE_REDESIGN_SPEC` 及对应 P1/P2/P3 规格；高风险 5 个未动。
+- **Phase 4d-a（高风险 5 个逐份评估）**：移动 4 个——`ACCEPTANCE`、`WEB_LOADING_STATE_ACCEPTANCE`、`P3_0_ACCEPTANCE` → `acceptance/`；`P5_1_DESIGN` → `design/`。`TEST_PREFLIGHT_ACCEPTANCE` 经复核仍为 L0–L3 测试治理的现行验收/执行依据（AGENTS、TEAM_TEST_GOVERNANCE、T10 更新），**保留 ACTIVE，不移动**。
 
 ### 7.2 Phase 4 剩余 84 的分批计划
 
@@ -172,9 +177,10 @@ docs/archive/
 | 4a（已完成） | 25 个低风险 acceptance：13 个单一非验收入链（B6D_3A/B、B6F_1/2A/2B/2C、B6G、B6I_1/3、B7A_2、LAYOUT_C/D、SHELL_MIX）+ 12 个双入链（B7B_2、B7D、B6I_2B、B7C_2_T1、F11、HEADER、HOVER、INBOUND_LIST_B、INBOUND_LIST_HEADER、LIST_FILTERS、LIST_ROW_NUMBER、OUTBOUND_LIST_B） | 25 | CATALOG/STOCK/PAGE_REDESIGN/IMPLEMENTATION/AUDIT/B6I_2_PERFORMANCE/DECISION | 37 |
 | 4b（已完成） | 6 个 `nonAcc≤1`（B8B、B8C、P1_1、P3_1、P3_3B2B3、P3_3B2C）+ 19 个 `nonAcc=2`（AF_062_063、APP_HEADER_DETAIL_FIXES、INBOUND_COMPACT_TABLE、INBOUND_DETAIL_C、INBOUND_DETAIL_FINISH、INBOUND_LIST_CHIPS、INBOUND_LIST_TOOLBAR、INBOUND_OBJECT_PAGE、INBOUND_PER_LINE、INBOUND_READING_ORDER、INBOUND_STATUS_SHADOWS、LIST_COLUMN_FIXING、MASTER_OPTION_COLUMNS、MULTI_USER、OUTBOUND_DETAIL_C、OUTBOUND_DETAIL_OBJECT、OUTBOUND_EDITOR_C、OUTBOUND_EDITOR_CONSISTENCY、P1_2） | 25 | `AUDIT_FINDINGS`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER` | 约 50 |
 | 4c（已完成） | 26 个 acceptance `nonAcc=3/4`：18 + 8（APP_HEADER、AUDIT_F08_F09、B7B_1、B8A_2、FORM_DRAFTS、P1_3、P2_1–P2_5、P3_0D、P3_2、P3_3A、P3_3B1、P3_3B2A、P5_1、WEB_AUDIT_UX + AF_064_069、B7C_U01_U02、E2E_P0、F10_BACKUP_LOCK、P2_6、P3_0C、P3_3B2B1、P4_1） | 26 | `AUDIT_FINDINGS`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`DECISION_LOG`、`PAGE_REDESIGN_SPEC` 及对应 P1/P2/P3 规格 | 约 90 |
-| 4d | 余 33：19 个 acceptance（`nonAcc≥5`，含高风险 3 个 `WEB_LOADING_STATE_ACCEPTANCE`/`P3_0_ACCEPTANCE`/`TEST_PREFLIGHT_ACCEPTANCE`）+ 12 个 design/plans（含 `ACCEPTANCE`、`P5_1_DESIGN` 等高风险 2 个）+ `P1_5_REGRESSION` + `UI_DESIGN_PLAN`（superseded） | 33 | `DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`AUDIT_FINDINGS`、`PAGE_INVENTORY`、`P5_1_SPEC/DESIGN` 等；高风险需逐项 | 约 150+ |
+| 4d-a（已完成） | 高风险 5 个逐份评估：4 移（`ACCEPTANCE`、`WEB_LOADING_STATE_ACCEPTANCE`、`P3_0_ACCEPTANCE`、`P5_1_DESIGN`）+ 1 留 ACTIVE（`TEST_PREFLIGHT_ACCEPTANCE`） | 4 移 +1 留 | 所有 ACTIVE/archive 入链逐项 | 56 处 |
+| 4d-b | 余 28：16 个 acceptance（原 `nonAcc≥5` 余项）+ 10 个 design/plans + `P1_5_REGRESSION` + `UI_DESIGN_PLAN`（superseded）；高风险已在本批处置 | 28 | `DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`AUDIT_FINDINGS`、`PAGE_INVENTORY` 等 | 约 100+ |
 
-合计：4a 25 + 4b 25 + 4c 26 + 4d 33 = **109**（Phase 4 全量）；当前剩余 **33**（全部为 4d）。
+合计：4a 25 + 4b 25 + 4c 26 + 4d-a 4 + 4d-b 28 + 保留 ACTIVE 1 = **109**（Phase 4 全量）；当前剩余 **28**。
 
 > 4b/4c/4d 不在本任务执行；删除仍为 0。4d 的 5 个高风险文档必须单独评审链接影响，不得与低风险批混做。
 

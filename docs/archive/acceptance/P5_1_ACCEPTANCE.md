@@ -1,7 +1,7 @@
 # P5-1 验收：趟次、改货与余量
 
 > 批次：P5-1（[P5 交接登记](../../P5_HANDOVER_REGISTER.md) 顺序 4）；分支 `codex/p5-1-trips-plan-changes`（起点 `master@1db3ffb2`）；**已合并 master `335a2178`（--no-ff）并 push，053 已应用预览**；生产/实体设备未验收。
-> 依据：[P5_1_SPEC.md](../../P5_1_SPEC.md)、[P5_1_DESIGN.md](../../P5_1_DESIGN.md)、`DECISION_LOG` P51-1…P51-15、[P5_0_ACCEPTANCE.md](../../P5_0_ACCEPTANCE.md)。
+> 依据：[P5_1_SPEC.md](../../P5_1_SPEC.md)、[P5_1_DESIGN.md](../design/P5_1_DESIGN.md)、`DECISION_LOG` P51-1…P51-15、[P5_0_ACCEPTANCE.md](../../P5_0_ACCEPTANCE.md)。
 > 边界：区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本文件只覆盖前 3 项与本地合成库验证。
 
 ## 1. 交付事实

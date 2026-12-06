@@ -1,7 +1,7 @@
 # P3-0a/b 库存真实性实现验收记录（P3_0_ACCEPTANCE）
 
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`**；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。分支原 `codex/inventory-asof`（起点 `master@d76cc12`）；代码提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 截止日查询抽屉）→ 收尾 `a5071e3` + `614b2b2`（L3 R10）；t4 独立验证与评审 **verdict=pass**；t5 收口（本记录/台账/`.dsh`/L3）。
-> 规格：本批为 P3-0 第一阶段，设计基线见 `.local/inventory-asof-design.md`（用户 2026-11-30 确认方向与排期）；实现口径登记在 [DECISION_LOG.md](DECISION_LOG.md)「P3-0a/b 库存真实性」；`REPORT_SPEC` §11.3、`DOMAIN_RULES` §2/§2.3 与 `STOCK_PAGE_SPEC` 追加口径。
+> 规格：本批为 P3-0 第一阶段，设计基线见 `.local/inventory-asof-design.md`（用户 2026-11-30 确认方向与排期）；实现口径登记在 [DECISION_LOG.md](../../DECISION_LOG.md)「P3-0a/b 库存真实性」；`REPORT_SPEC` §11.3、`DOMAIN_RULES` §2/§2.3 与 `STOCK_PAGE_SPEC` 追加口径。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `REPORT_SPEC` / `STOCK_PAGE_SPEC` → 本记录。
 
 ## 1. 本批理解（开工前结论）
@@ -30,7 +30,7 @@
 - **截止库存**：只读已入账流水，不读 `stock` 当前值；`source_del_flag=0`、`inventory_eligible=1`、`effective_date<=date`；按仓/货主/商品 SUM 包/吨（整数克），净额为零的格不返回；负库存不隐藏并标记。
 - **待确认**：入库 `posting_state='pending' AND status='pending'`；出库 `open/partially_shipped`；按有效业务日期（未入账单无日期更正，等于 `business_date`）`<=` 截止日；出库「待发量」是**当前**实发/更正口径下的未发量，不是截止日时点余额（低优先边界，`AUDIT_FINDINGS` AF-P3-0-3）；每类最多 200 条并给总数/截断标记，数量不计入上方汇总。
 - **隔离**：新增端点与抽屉不改变现有库存列表、库龄、待发/可发与四类报表的默认口径；`stock` 表与当前库存数值零变化。
-- **已知边界（F1，归 P3-0c）**：「出库日期更正后继续发货」的**运行时**新批次流水取发货批次日期，而 039 回填/down-up 再迁移对同单所有 `outbound.confirm` 流水取「最新日期更正优先」；实测同时段 `live=[2026-11-10,2026-11-10,2026-11-25]`、回填后 `=[2026-11-10,2026-11-10,2026-11-10]`。仅影响派生归属日，不影响包/吨、`stock`、单据与审计；本批不扩代码、不改 039 回填条件，由 P3-0c 统一定「记到哪天」时一并处理（`AUDIT_FINDINGS` AF-P3-0-1）。**2026-12-01 已由 P3-0c 关闭（`a7f08ff`）：运行时改为最新日期更正优先，039 未改；见 [P3_0C_ACCEPTANCE.md](./archive/acceptance/P3_0C_ACCEPTANCE.md) §3。**
+- **已知边界（F1，归 P3-0c）**：「出库日期更正后继续发货」的**运行时**新批次流水取发货批次日期，而 039 回填/down-up 再迁移对同单所有 `outbound.confirm` 流水取「最新日期更正优先」；实测同时段 `live=[2026-11-10,2026-11-10,2026-11-25]`、回填后 `=[2026-11-10,2026-11-10,2026-11-10]`。仅影响派生归属日，不影响包/吨、`stock`、单据与审计；本批不扩代码、不改 039 回填条件，由 P3-0c 统一定「记到哪天」时一并处理（`AUDIT_FINDINGS` AF-P3-0-1）。**2026-12-01 已由 P3-0c 关闭（`a7f08ff`）：运行时改为最新日期更正优先，039 未改；见 [P3_0C_ACCEPTANCE.md](../.././archive/acceptance/P3_0C_ACCEPTANCE.md) §3。**
 
 ## 4. 验证证据
 

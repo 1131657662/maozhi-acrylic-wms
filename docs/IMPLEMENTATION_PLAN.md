@@ -32,7 +32,7 @@
 
 ## P5-1 趟次、改货与余量（2026-12-06 **已完成并合并 master `335a2178`（--no-ff）并 push；L3 单测 978/978、E2E 主 449/449 + 目录 20/20、flaky 0；053 已应用预览（trips 8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）**；分支 `codex/p5-1-trips-plan-changes`，起点 `master@1db3ffb2`，迁移 **053**）
 
-- 口径：规格 [P5_1_SPEC.md](P5_1_SPEC.md)、设计 [P5_1_DESIGN.md](P5_1_DESIGN.md)、`DECISION_LOG` P51-1…15；上游 [P5 交接登记](P5_HANDOVER_REGISTER.md) §4、[多货主审定稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md) §1/§2/§4/§5、[出库事实](OUTBOUND_FACT_SPEC.md)、[双角色规格](MULTI_USER_SPEC.md)；P5-0 的 O1（006 待归行/加行）与 A5.5/A5.7 在本批落地。
+- 口径：规格 [P5_1_SPEC.md](P5_1_SPEC.md)、设计 [P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md)、`DECISION_LOG` P51-1…15；上游 [P5 交接登记](P5_HANDOVER_REGISTER.md) §4、[多货主审定稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md) §1/§2/§4/§5、[出库事实](OUTBOUND_FACT_SPEC.md)、[双角色规格](MULTI_USER_SPEC.md)；P5-0 的 O1（006 待归行/加行）与 A5.5/A5.7 在本批落地。
 - t1：本批理解 + 053 设计，worktree `.local/p5-1-work`；定义趟次身份/状态机/一单一个活动趟、空车换车与已发后换车、同车多收货方跨单同包冲突、计划取消/新增规格/加量减量、结束行待发与最后一行归管理员短关、006 待归行与正式加行归行、整趟待补重量服务端草稿；053 预计 7 张新表（趟次/趟次行/待归行/计划变更头与行/行结束/换车记录）+ 发货、会话、扫码事实、计划行关联列与索引，含回填、up/down 守卫、旧库 fail closed。**t1 不创建迁移、不改代码/测试/Web、不应用数据库、不合并 master。**
 - t2（提交 `fbab12f`）：053 已创建/注册——7 张表（`outbound_trips`/`outbound_trip_lines`/`outbound_pending_items`/`outbound_plan_changes`/`outbound_plan_change_lines`/`outbound_line_closures`/`outbound_trip_vehicle_changes`）+ 发货 `trip_id`/会话/扫码事实/计划行 `origin` 关联列与索引；历史发货回填为 confirmed 趟次，历史会话/事实 `trip_id` 留空；up preflight/唯一活动趟、down 守卫、旧库 `SCHEMA_NOT_MIGRATED`。trips API：`GET/POST /outbound/:id/trips`、`GET/PATCH /outbound/:id/trips/:tripId`、`POST .../cancel`、`POST .../vehicle`；开趟/草稿（待补重量）/空车换车/取消，确认绑定 `trip_id` 并固化本趟逐行四态；作业会话/扫码事实按趟关联，首趟确认后第二趟可写，迟到事实归最近确认趟；同货主跨单同包 409 且零写入；`complete`/短关在有活动趟时拒绝。新增 `p5-1-migration`、`p5-1-trips` 单测；迁移链测试补 053 down 一步，P5-0/扫描/作业清单旧预期按 P5-1 更新。**未改库存写链、Web 页面、PDA/小程序；未应用预览/样本库；未合并 master。**
 - t2 验证：`tsc --noEmit -p apps/api` exit 0；定向 `p5-1` **6/6**、`p5-0`/迁移链/扫描/作业清单/出库/发货 **39/39**、此前的 P5-0 四态/多批发货/工作台回归均通过；**Web 构建与完整 E2E/完整 API 套件属 t4/t6 门禁，不在 t2 计通过**。OpenAPI 已由 `npm run openapi` 重新生成（提交 `051a36d`）。
@@ -124,7 +124,7 @@
 
 - 分支 `codex/inventory-asof`（起点 `master@d76cc12`），代码提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（库存页截止日查询抽屉）→ 收尾 `a5071e3`（验收/台账/`.dsh` + owner 选择 helper 修复）→ `614b2b2`（L3 R10 回填）；t4 独立验证与评审 **verdict=pass**（无阻断；F1/F2/F3 medium、F4–F9 low）；t5 收口（验收/台账/`.dsh`/L3）。**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）。**
 - 范围：**039** 给 `stock_journal` 加 `effective_date DATE NOT NULL`（业务日期）+ `effective_date_source`（`business_date/operation/created_at` 推算标记）+ 索引，并回填（入库确认=入库单有效业务日期、出库确认=发货批次 `business_date`、撤销/调整/盘点/数量更正=操作上海日、历史来源=`create_time` 优先否则 `created_at` 上海日并标记）；所有库存写入路径同事务写归属日；日期更正只移动该单 confirm 流水归属日（不改数量/单据/流水条数）；新增只读 `GET /api/v1/stock/as-of`（截止日含 23:59:59.999、只算已入账流水、负数标记、待确认入/出库清单）与 XLSX/CSV 导出（中文表头、只写名称与业务数量、负数标注）；库存页「截止日查询」抽屉（不新增路由/侧栏）。
-- 口径：`REPORT_SPEC` §11.3、`STOCK_PAGE_SPEC`「P3-0b 截止日查询抽屉」；实现口径见 `DECISION_LOG`「P3-0a/b 库存真实性」；验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)。
+- 口径：`REPORT_SPEC` §11.3、`STOCK_PAGE_SPEC`「P3-0b 截止日查询抽屉」；实现口径见 `DECISION_LOG`「P3-0a/b 库存真实性」；验收见 [P3_0_ACCEPTANCE.md](./archive/acceptance/P3_0_ACCEPTANCE.md)。
 - 验证：L3 完整 `npm run test` **791/791 pass（29m02s）**；完整 `npm run test:e2e`（R10，最终代码 `a5071e3`）**主套件 391/391 passed（45.7m）+ 目录套件 20/20 passed（4.8m），exit 0、无 retry/flaky**；同命令前两次各 390+1 failed：FL-10（`stock-as-of` owner 选择 helper 时序，已修并 repeat5 20/20、调用方 26/26，关闭）与 FL-11（既有 `reports-charts` turnover，非本批 039 路径，按队长不修、R10 未复现，开放跟踪），详见验收 §4/§5 与 `E2E_FLAKE_LEDGER` R9/R10。t4 独立运行时 11/11、相关 E2E 12 spec 34/34、`build`/`check:preflight` exit 0；未写样本库。
 - 不做：P3-0c 撤销/更正记到哪天与日期更正统一模式（含 F1 出库更正后继续发货边界）、P3-0d 关账/快照/重述、P3-0e 异常包/循环盘点、P2-6 导入、B9 打印、多用户/权限；**已合并 master，不在此收尾分支再合并**；预览库 039 迁移留合并后处理。FL-11 仍 OPEN：R10 只是未复现既有 `reports-charts` 时序 flake，**L3 通过 ≠ FL-11 解决**。
 
@@ -140,7 +140,7 @@
 - **已按用户授权以 `--no-ff` 合并 master**：merge `89cb29e`（parents `62faf3a` + `3d35c62`），代码 HEAD `5c6fff4`、收口 `3d35c62`；origin/master 同步 `89cb29e`；合并后收尾在 `codex/loading-closeout`（仅 docs/.dsh）。合并前分支 `codex/loading-rebase-w1`（基线 `master@62faf3a`）；原分支保留为备份 `codex/web-loading-states-pre-p0`（`84b6cb8`）。
 - **2026-11-30 rebase**：已 rebase 到 `master@62faf3a`（E2E P0 收尾）；冲突只在 docs/.dsh（`DECISION_LOG`/`AUDIT_FINDINGS`/`.dsh/architecture.md`，按「两边都保留、新段在前」合并），加载态产品代码与测试零冲突、零语义变化（t1 逐路径核对 + t3 patch-id 复核）；提交号映射见验收记录 §3。
 - 范围：路由切换页面骨架（Umi `src/loading.tsx`，保留 ProLayout 头部/侧栏，内容区 120ms 后出现，`role=status`/`aria-busy`/「正在加载页面」）；列表首载统一表内骨架（复用真实列管线，表头/列顺序/列宽/固定列 + 6 行，列偏好 `ready` 后绘制且骨架不写回）；刷新/筛选保留旧数据 + 工具栏更新指示；详情/表单 `PageDataSkeleton`；图表 fallback 同高并保留卡片标题。只改 Web 展示层，不改接口/契约/迁移/库存/业务，不新增 UI 库。
-- 决策与规格：`DECISION_LOG`「Web 加载态小批」L-1～L-6（L-6 为 FL-09 环境 flaky 例外）、`VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4；验收记录 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)。
+- 决策与规格：`DECISION_LOG`「Web 加载态小批」L-1～L-6（L-6 为 FL-09 环境 flaky 例外）、`VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4；验收记录 [WEB_LOADING_STATE_ACCEPTANCE.md](./archive/acceptance/WEB_LOADING_STATE_ACCEPTANCE.md)。
 - 验证（rebase 后 W1/R8 + t4 门禁补跑）：`npm run build` exit 0；`npm run typecheck` exit 0（t3 独立执行）；完整 `npm run test` **731/731 pass**（fail/cancelled/skipped/todo 0，约 25m28s）；完整主套件首跑 **377 expected + 2 flaky / 0 unexpected**（44.6 min，exit 0），重试后 **379/379**；目录套件 **20/20**（4.7 min）；定向加载态 **9/9**、`stock-source` 3/3；HTTP 登录 **5**（4×200 + 1×429 锁定用例预期，≤6）、ECONNREFUSED/RESET=0、MySQL 未重启、测试库 0 残留。2 条 flaky 均为 FL-09（`list-ux-a-resize` 长任务 51/61ms），隔离分支 6/10、同机 master 基线 3/10（更差），**用户 2026-11-30 接受为环境 flaky**（例外见 `DECISION_LOG` L-6、`E2E_FLAKE_LEDGER` FL-09）；未用重试冒充全绿。`check:hover-tooltip` 通过；`check:design-tokens` 仅 8 条基线遗留违规（本批 0 违规）。证据 `.local/evidence/w1-loading-rebase/`（不进 Git）。
 - 评审链：原批 t2 验证 pass（F1/F2）→ t5 修复 + F3 → t6 复核 pass → t7 评审 pass → t4 收口；rebase 收尾 t1（rebase）→ t2（W1/R8）→ t3（独立复核 **pass**）→ t4（收口）→ 合并 `89cb29e` → t5（合并后收尾）。
 - 边界：未写 `maozhi_dev_sample`；仅 Chromium + 本地合成/临时库；未做实体设备或生产验收；趋势 fallback 复核用同源 dev 探针（生产预览本轮未重启，见验收记录 §6）。合并已完成；合并后收尾仅 docs/.dsh（本表、`AUDIT_FINDINGS`、`.dsh` 时点）。
@@ -491,7 +491,7 @@ B 批最终验证 **212/113/0**：test 212/212、build exit 0、完整 E2E 113/0
 
 ## B4a 边界修补（2026-11-08，代码与本地验证完成，待用户验收）
 
-- 范围仅 R1/R2/R3/R5/R6；R4 报表性能、R7/R8 PDA、R9 Android 测试更新、B3c、打印均不在本轮。以下覆盖早期主数据 CRUD 与出库编辑描述，验收状态以 [ACCEPTANCE](ACCEPTANCE.md) 顶部为准。
+- 范围仅 R1/R2/R3/R5/R6；R4 报表性能、R7/R8 PDA、R9 Android 测试更新、B3c、打印均不在本轮。以下覆盖早期主数据 CRUD 与出库编辑描述，验收状态以 [ACCEPTANCE](./archive/acceptance/ACCEPTANCE.md) 顶部为准。
 - R1：本地 `open` 计划只允许修改车号/备注，不写明细行，行 ID 保留；已下发或已有事实仍可安全改表头。原客户、仓库、单号不可更换；旧客户端可以原样回传明细。明细变更返回 `409 PLAN_LINES_IMMUTABLE`，含用户确认的提示。沿用修订号/摘要、行锁、审计与命令幂等；冻结、终态、历史源单不可编辑。
 - 作废边界保持 B2a：提示同时说明已下发/已扫计划当前不能直接作废；B4a 不新增撤回、丢弃离线队列或放宽作废规则。
 - R2：用户已确认商品仅由 ERP 维护，Web 明示“商品由 ERP 维护，此处只读”；商品新增、编辑、启停 API 均拒绝。列表和选择器只返回 `erp-product`；入/出库建单均检查 ERP 来源。原有 `app`/`sku-spec` 资料保留，不清理、不改来源；仓库/客户/供应商保留维护入口。**（已废弃：B6a 起商品改由本系统维护，只读限制移除，见 MASTER_DATA_SPEC §2 与 DECISION_LOG）**
@@ -508,7 +508,7 @@ B 批最终验证 **212/113/0**：test 212/212、build exit 0、完整 E2E 113/0
 - D6 计算：每日 Q(d) 取可验证的日终 ERP 吨数；无流水日沿用前一日日终余额并仍计入 D。净出库 O 只含出库确认与撤销，M=ΣQ(d)/D，次数=O/M，天数=D×M/O；汇总重新计算比率。所有有效库存变化（含人工/导入调整、盘点回写）进入 Q(d)，不进入 O。页面和导出标“本期含调整 N 笔、含盘点回写 M 次”；调整按人工/导入流水行计，盘点按操作 ID 去重（历史无 ID 以流水 ID 计），未知类型另列诊断。报告说明写明调减/盘亏可降低分母、使周转率偏高。未知日/断链不补零或缩短 D；零分母、无出库等按 REPORT_SPEC 显示。
 - D7 库龄：同截止日/水位按已入账顺序重放吨数 FIFO，分 0–30 / 31–90 / 91–180 / 181–365 / >365 天及“无法归龄”；不按吨数反推包数。入库撤销若原层已被出库耗用，相关仓品剩余余额整体转“无法归龄”，不回填原层或重写既有出库层分配；新单据继续由 B2a 下游依赖检查阻断该撤销，保守分支处理历史/异常证据。可证归零后从可靠新层恢复估算。
 - 库龄查询另带与周转一致的本期起止日，用于两页逐仓品显示同一格式的调整/盘点回写笔数；截止日独立决定 FIFO 余额水位。选到今天时报告标“未完结”，本期计数截止昨日。
-- 独立只读 SQL 核日终结转、ΣQ、净出库、调整/盘点笔数、收发存等式及“五档+无法归龄=同水位吨数”；缺锚点/断链只报告未知。验收提供可手算逐日库存（含无流水日）、部分 FIFO 耗用、入/出库补偿夹具；逐字段比屏幕/API/XLSX，覆盖无出库、零日均、无法归龄及今日未完结。10k 有效流水在隔离测试库实测冷/热首屏、翻页和全量导出耗时；冷档含该报表首次查询/索引读取，不手工预热，但夹具写入可能触及 MySQL 缓冲池。首屏按冷档与 <1.5s 比较，实测超标如实记录。测试、构建、E2E 与浏览器验证分层记录，生产/实体设备不在本批验收；数字及限制见 [ACCEPTANCE](ACCEPTANCE.md)。
+- 独立只读 SQL 核日终结转、ΣQ、净出库、调整/盘点笔数、收发存等式及“五档+无法归龄=同水位吨数”；缺锚点/断链只报告未知。验收提供可手算逐日库存（含无流水日）、部分 FIFO 耗用、入/出库补偿夹具；逐字段比屏幕/API/XLSX，覆盖无出库、零日均、无法归龄及今日未完结。10k 有效流水在隔离测试库实测冷/热首屏、翻页和全量导出耗时；冷档含该报表首次查询/索引读取，不手工预热，但夹具写入可能触及 MySQL 缓冲池。首屏按冷档与 <1.5s 比较，实测超标如实记录。测试、构建、E2E 与浏览器验证分层记录，生产/实体设备不在本批验收；数字及限制见 [ACCEPTANCE](./archive/acceptance/ACCEPTANCE.md)。
 
 ## B3b 出入库明细与月度汇总（2026-11-08，已实现/本地验证，待验收）
 

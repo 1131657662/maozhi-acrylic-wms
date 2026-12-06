@@ -27,7 +27,7 @@
 
 ## P5-1 趟次、改货与余量（生效，2026-12-06 t1 设计口径；实现待 t2/t3/t4）
 
-2026-12-06 按 2026-12-05 已审定的逐行收尾、整趟待补重量、临时改规格与数量、空车换车、同车多收货方规则，落地为 P5-1 专项规格 [P5_1_SPEC.md](P5_1_SPEC.md) 与设计 [P5_1_DESIGN.md](P5_1_DESIGN.md)。本条只登记口径与迁移判断；**t1 不写代码、不建 053、不应用数据库、不合并 master**。实现以规格/设计为准，后续补充验证数字时只增不删。
+2026-12-06 按 2026-12-05 已审定的逐行收尾、整趟待补重量、临时改规格与数量、空车换车、同车多收货方规则，落地为 P5-1 专项规格 [P5_1_SPEC.md](P5_1_SPEC.md) 与设计 [P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md)。本条只登记口径与迁移判断；**t1 不写代码、不建 053、不应用数据库、不合并 master**。实现以规格/设计为准，后续补充验证数字时只增不删。
 
 | # | 决定 | 落点 |
 |---|---|---|
@@ -280,12 +280,12 @@ Web 可在出库单当前行输入／粘贴条码搜索，也可直接选具体�
 | TG-8 | **主/目录独立记录与判定**：主套件与目录套件分别运行、分别记录、分别判定；任一套件失败即 L3 未通过，不得相互抵销，不得只报合计或只报主套件。脚本侧要求（`npm run test:e2e` 主/目录独立执行、不用 `&&` 短路）由同批 t6 落地；落地前报告必须显式写明目录套件是否运行，**未运行不得计为通过**。 | `AGENTS.md`、`package.json`（t6）、`docs/E2E_FLAKE_LEDGER.md` §3 |
 | TG-9 | **FL 关闭标准**：`首跑 / 重试 / 隔离 / repeat5 / 证据` 五列齐备，且产品修复或测试修复后 repeat5 通过（如 `20/20`；环境项须证实消除并有同机/基线对比）；仅一次重跑通过或一次全量未复现**都不得关闭**；关闭写修复提交与通过次数，历史行只增不删。 | `docs/E2E_FLAKE_LEDGER.md` §1.1、`AGENTS.md` |
 | TG-10 | **测试代码修改须单独说明**：为让 L3 通过而改 spec/helper/断言/时序，须先证明「是测试问题而非产品问题」（旧写法稳定失败的复现数据），并说明改动前后复现率、调用方回归范围、是否降低覆盖；**禁止**删断言、加固定 sleep、加 retries、fixme、放宽阈值掩盖；测试改动与产品改动同等进评审与台账。 | `AGENTS.md`、`docs/E2E_FLAKE_LEDGER.md` §1.1 |
-| TG-11 | **三个结论分离**：① L3 是否通过（SHA/命令/数字）；② 失败与 flaky 是否可归因、是否关闭（台账状态）；③ 是否可合并（用户批准 + 验收记录 + 证据边界）。三者不得互相替代：**L3 通过 ≠ flaky 已解决 ≠ 可合并**（P3-0a/b 即 L3 绿而 FL-11 仍开放）。 | `AGENTS.md`、`docs/P3_0_ACCEPTANCE.md` §5 |
+| TG-11 | **三个结论分离**：① L3 是否通过（SHA/命令/数字）；② 失败与 flaky 是否可归因、是否关闭（台账状态）；③ 是否可合并（用户批准 + 验收记录 + 证据边界）。三者不得互相替代：**L3 通过 ≠ flaky 已解决 ≠ 可合并**（P3-0a/b 即 L3 绿而 FL-11 仍开放）。 | `AGENTS.md`、`docs/archive/acceptance/P3_0_ACCEPTANCE.md` §5 |
 | TG-12 | **合并需用户明确批准**：队长只汇总上述三个结论与证据，不自行 merge/push；「L3 绿」不是合并授权，用户明确批准后才能合并。 | `AGENTS.md`「会话边界与交接」「分支与提交纪律」 |
 
 规则：①本条与「测试预检 L0/L1/L2/L3（生效）」并存，不改变 L0/L1/L2/L3 的跑测时机与范围，只把 PRE-5 的「完整 test + 完整 E2E 各一次」细化为「同 SHA 同条件一次常规 L3 + 失败诊断」；②已合并批次（P3-0a/b R9/R10）的历史证据保持原样，不回填、不改写；③t6 的脚本改造只影响「主/目录是否短路」，不改变任何 spec 内容与断言；④本条自 2026-12-01 起对新批次生效，后续若再改口径须另开 `codex/*` 分支并重新登记；⑤不写产品代码、不改测试内容、不合并 master。
 
-证据：`docs/E2E_FLAKE_LEDGER.md`（FL-10 已关闭、**FL-11 开放**、§1.1 关闭标准）；`docs/P3_0_ACCEPTANCE.md` §4/§5（R9 两次 390+1、R10 391+20、L3 通过 ≠ FL-11 解决）；`AGENTS.md`「验证与证据」四层定义与「L3 失败诊断与重跑纪律」。
+证据：`docs/E2E_FLAKE_LEDGER.md`（FL-10 已关闭、**FL-11 开放**、§1.1 关闭标准）；`docs/archive/acceptance/P3_0_ACCEPTANCE.md` §4/§5（R9 两次 390+1、R10 391+20、L3 通过 ≠ FL-11 解决）；`AGENTS.md`「验证与证据」四层定义与「L3 失败诊断与重跑纪律」。
 
 ## 团队测试预算与防重跑（生效，2026-12-06 登记）
 
@@ -402,7 +402,7 @@ Web 可在出库单当前行输入／粘贴条码搜索，也可直接选具体�
 
 ## Web 加载态小批：路由/列表/详情/图表统一加载态（生效，实现口径；已合并 master；merge `89cb29e`）
 
-**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；原分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。**2026-11-30 rebase：已 rebase 到 `master@62faf3a`（E2E P0 收尾；工作分支 `codex/loading-rebase-w1`，原分支备份 `codex/web-loading-states-pre-p0`），只解 docs/.dsh 冲突、产品代码零语义变化；提交号映射见验收记录 §3。** rebase 后 W1/R8 验证（t2）与独立复核（t3 **pass**）：主套件首跑 377 expected + 2 flaky / 0 unexpected（重试后 379/379）、目录 20/20、定向 9/9、登录 5、测试库 0；2 条 flaky 为 FL-09，**用户 2026-11-30 接受为环境 flaky（见 L-6）**。**已按用户授权以 `--no-ff` 合并 master：merge `89cb29e`（parents `62faf3a` + `3d35c62`），代码 HEAD `5c6fff4`、收口 `3d35c62`，origin/master 同步 `89cb29e`；合并后收尾在 `codex/loading-closeout`（仅 docs/.dsh）。** 决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
+**状态：生效（2026-11-29 实现；t2 独立验证通过并提 F1/F2，t5 修复 + F3 测试补强，t6 复核 pass、t7 最终评审 pass、t4 收口；原分支 `codex/web-loading-states`（起点 `master@9ad3385`），代码 HEAD `3ec9e13`；验收记录见 [WEB_LOADING_STATE_ACCEPTANCE.md](./archive/acceptance/WEB_LOADING_STATE_ACCEPTANCE.md)）。** 本批只改 Web 展示层加载态，不改接口/契约/迁移/库存/业务逻辑，不新增 UI 库。**2026-11-30 rebase：已 rebase 到 `master@62faf3a`（E2E P0 收尾；工作分支 `codex/loading-rebase-w1`，原分支备份 `codex/web-loading-states-pre-p0`），只解 docs/.dsh 冲突、产品代码零语义变化；提交号映射见验收记录 §3。** rebase 后 W1/R8 验证（t2）与独立复核（t3 **pass**）：主套件首跑 377 expected + 2 flaky / 0 unexpected（重试后 379/379）、目录 20/20、定向 9/9、登录 5、测试库 0；2 条 flaky 为 FL-09，**用户 2026-11-30 接受为环境 flaky（见 L-6）**。**已按用户授权以 `--no-ff` 合并 master：merge `89cb29e`（parents `62faf3a` + `3d35c62`），代码 HEAD `5c6fff4`、收口 `3d35c62`，origin/master 同步 `89cb29e`；合并后收尾在 `codex/loading-closeout`（仅 docs/.dsh）。** 决定如下（旧行不删；与 `VISUAL_SPEC` §10.1、`WEB_UX_SPEC` §4 的旧表述冲突处按本条实现口径为准）：
 
 
 | # | 决定（2026-11-29 生效，实现口径） | 落点 |
@@ -484,7 +484,7 @@ Web 可在出库单当前行输入／粘贴条码搜索，也可直接选具体�
 
 ## P3-0a/b 库存真实性：039 流水业务日期、截止库存查询/导出与待确认清单（生效，实现口径；**已按授权合并 master：merge `8eee934`**）
 
-**状态：生效（2026-12-01 实现；分支 `codex/inventory-asof`（起点 `master@d76cc12`），提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 截止日查询抽屉）→ `a5071e3` + `614b2b2`（L3 收口）；t4 独立验证与评审 **verdict=pass**（无阻断；F1/F2/F3 medium、F4–F9 low）；t5 收口（L3/验收/台账/`.dsh`）；**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）**；验收记录见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)）。** 本批按用户 2026-11-30 确认的「库存导出必须支持截止日期、截止口径按业务日期、先做 P3-0a/b」方向实现；业务口径以本表为准（与旧表述冲突处按本条），旧行不删：
+**状态：生效（2026-12-01 实现；分支 `codex/inventory-asof`（起点 `master@d76cc12`），提交 `ccc7f61`（039 + 归属日写入/回填）→ `722c249`（截止库存 API/导出/待确认）→ `7e54b49`（Web 截止日查询抽屉）→ `a5071e3` + `614b2b2`（L3 收口）；t4 独立验证与评审 **verdict=pass**（无阻断；F1/F2/F3 medium、F4–F9 low）；t5 收口（L3/验收/台账/`.dsh`）；**已按用户授权以 `--no-ff` 合并 master：merge `8eee934`（parents `d76cc12` + `614b2b2`），代码 HEAD `614b2b2`，origin/master 同步 `8eee934`；合并后收尾在 `codex/p3-0-closeout`（仅 docs/.dsh）**；验收记录见 [P3_0_ACCEPTANCE.md](./archive/acceptance/P3_0_ACCEPTANCE.md)）。** 本批按用户 2026-11-30 确认的「库存导出必须支持截止日期、截止口径按业务日期、先做 P3-0a/b」方向实现；业务口径以本表为准（与旧表述冲突处按本条），旧行不删：
 
 | # | 决定（2026-12-01 生效，实现口径） | 落点 |
 |---|---|---|

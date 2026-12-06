@@ -66,6 +66,10 @@
 | `UI_SPEC.md` | 标题即「已废弃」；现行依据 `UX_STANDARDS.md`、`WEB_UX_SPEC.md` 与各页面 `*_SPEC.md`。保留历史，不再按本文实现 |
 | `UI_DESIGN_PLAN.md` | 2026-11-18 原始设计草稿；现行依据 `UX_STANDARDS`/`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`。保留历史 |
 
+### 2.4 T17 分类修正（2026-12-06）
+
+`TEST_PREFLIGHT_ACCEPTANCE.md` 经 T17 复核：它仍是 L0/L1/L2/L3 测试治理的**现行验收/执行依据**（`AGENTS.md`「验证与证据」、`TEAM_TEST_GOVERNANCE.md` 关联引用，T10 刚按 TB-5 更新其中 L3 重跑表述），**改归 ACTIVE，不归档**。因此当前分类为 **ACTIVE 90 / ARCHIVE 123 / SUPERSEDED 2 = 候选 125**；§1/§2.1/§2.2 的 89/124/126 为 T11 基线快照，不再作为当前计数。
+
 ## 3. ORPHAN（无 ACTIVE inbound 候选，9）
 
 判定：ACTIVE 文档中**无 markdown 入链、也无文件名文本提及**。其中 5 个连全库文本提及也为 0，可无链接影响地先归档；4 个仅被其他 ARCHIVE 文档引用，移动前需改那 4 条归档内链接。
@@ -122,7 +126,7 @@
 
 > 首批建议只做 **Phase 1（5 个）**；`Phase 2/3/4` 的链接改写成本高，等用户确认归档目录结构与命名后再做。**本任务不移动任何文件。**
 
-> **Phase 4 执行进展（2026-12-06 T16）**：Phase 4 的分批计划（4a/4b/4c/4d）与 4a/4b/4c 已完成的 76 个 acceptance 见 [archive/INDEX.md](archive/INDEX.md) §7；本审计 §5 保留 T11 基线（109 待处理），当前剩余 33 见 INDEX §3/§7。审计基线数字不随执行回改。
+> **Phase 4 执行进展（2026-12-06 T17）**：Phase 4 分批计划与 4a/4b/4c/4d-a 已完成的 80 个 acceptance 见 [archive/INDEX.md](archive/INDEX.md) §7；`TEST_PREFLIGHT_ACCEPTANCE` 复核后保留 ACTIVE；本审计 §5 保留 T11 基线（109 待处理），当前剩余 28 见 INDEX §3/§7。审计基线数字不随执行回改。
 
 ## 6. 建议删除清单
 

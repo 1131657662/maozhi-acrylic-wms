@@ -1,42 +1,42 @@
 # 第一里程碑验收记录
 
-- 2026-11-30：**E2E 稳定性 P0 止血批**（分支 `codex/e2e-p0-hold`，代码 HEAD `e939734`、收尾 `1f35f89`）完成 P0-1…P0-4 与 W1 干净全量：主套件 **377/377**（42.1 min）、目录套件 **20/20**（4.7 min）首跑全绿、flaky=0，HTTP `/auth/login` **5 次/轮**，MySQL 冷启动 72 s→0.9 s、W1 零新增 redo 告警；t6 复核 **pass**、`npm run test` 731/731、`npm run build` exit 0。**已按用户授权以 `--no-ff` 合并 master（merge `5c9c638`），origin/master 同步；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）；详见 [E2E_P0_ACCEPTANCE.md](./archive/acceptance/E2E_P0_ACCEPTANCE.md)。**
+- 2026-11-30：**E2E 稳定性 P0 止血批**（分支 `codex/e2e-p0-hold`，代码 HEAD `e939734`、收尾 `1f35f89`）完成 P0-1…P0-4 与 W1 干净全量：主套件 **377/377**（42.1 min）、目录套件 **20/20**（4.7 min）首跑全绿、flaky=0，HTTP `/auth/login` **5 次/轮**，MySQL 冷启动 72 s→0.9 s、W1 零新增 redo 告警；t6 复核 **pass**、`npm run test` 731/731、`npm run build` exit 0。**已按用户授权以 `--no-ff` 合并 master（merge `5c9c638`），origin/master 同步；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）；详见 [E2E_P0_ACCEPTANCE.md](../.././archive/acceptance/E2E_P0_ACCEPTANCE.md)。**
 
-- 2026-11-12：**B5c-1 多次发货、发满结单与短关**代码及本地自动化验证完成，test 295/295、build exit 0、完整 E2E 121/0（主 112 + catalog 9），三项 exit 均为 0。019 仅在随机测试库验证，未应用开发样本库；未合并、未推送。原始输出与后续边界见 [B5C_SPEC.md §15](B5C_SPEC.md#15-实施拆分与工作量)。
+- 2026-11-12：**B5c-1 多次发货、发满结单与短关**代码及本地自动化验证完成，test 295/295、build exit 0、完整 E2E 121/0（主 112 + catalog 9），三项 exit 均为 0。019 仅在随机测试库验证，未应用开发样本库；未合并、未推送。原始输出与后续边界见 [B5C_SPEC.md §15](../../B5C_SPEC.md#15-实施拆分与工作量)。
 
-- 2026-11-11：**B4d 人工实发与发货 #1** 代码与本地合成验证完成，test 252/252、build exit 0、E2E 117/117（主108 + catalog9）；未应用开发样本库，未合并或推送，详见 [B4D_ACCEPTANCE.md](B4D_ACCEPTANCE.md)。
+- 2026-11-11：**B4d 人工实发与发货 #1** 代码与本地合成验证完成，test 252/252、build exit 0、E2E 117/117（主108 + catalog9）；未应用开发样本库，未合并或推送，详见 [B4D_ACCEPTANCE.md](../../B4D_ACCEPTANCE.md)。
 
-- 2026-11-11：**B6c 三小步完成并通过用户验收，240/116/0**（test 240/240、完整 E2E 116/0、build exit 0；三项 exit 均为 0），详见 [B6C_3_ACCEPTANCE.md](B6C_3_ACCEPTANCE.md)。
+- 2026-11-11：**B6c 三小步完成并通过用户验收，240/116/0**（test 240/240、完整 E2E 116/0、build exit 0；三项 exit 均为 0），详见 [B6C_3_ACCEPTANCE.md](../../B6C_3_ACCEPTANCE.md)。
 
 ## B6c-3：操作记录页面与导出（2026-11-11）
 
-代码与本地验证完成：test 240/240、build exit 0、完整 E2E 116/0（主 107 + catalog 9），三项 exit 均为 0。真实 100000 条 XLSX 45.584 秒、无重复；100001 拒绝 422，过期视图 409，失败/取消无半文件。逐字段比对、10 张截图、完整结果及限制见 [B6C_3_ACCEPTANCE.md](B6C_3_ACCEPTANCE.md)。本地合成库/Chromium，用户验收通过，按授权随 B6c 统一合并推送。
+代码与本地验证完成：test 240/240、build exit 0、完整 E2E 116/0（主 107 + catalog 9），三项 exit 均为 0。真实 100000 条 XLSX 45.584 秒、无重复；100001 拒绝 422，过期视图 409，失败/取消无半文件。逐字段比对、10 张截图、完整结果及限制见 [B6C_3_ACCEPTANCE.md](../../B6C_3_ACCEPTANCE.md)。本地合成库/Chromium，用户验收通过，按授权随 B6c 统一合并推送。
 
 ## B6c-2：安全查询与时间线（2026-11-11）
 
-用户验收通过：全量 test 238/238、最终审计补测 11/11、build exit 0、完整 E2E 114/0（主 105 + catalog 9），命令 exit 均为 0。原始失败、修正及最终结果见 [B6C_2_ACCEPTANCE.md](B6C_2_ACCEPTANCE.md)。仅 Chromium、本地合成库及开发样本库冒烟，分支未合并、未推送，B6c-3 当前进度见上节。
+用户验收通过：全量 test 238/238、最终审计补测 11/11、build exit 0、完整 E2E 114/0（主 105 + catalog 9），命令 exit 均为 0。原始失败、修正及最终结果见 [B6C_2_ACCEPTANCE.md](../../B6C_2_ACCEPTANCE.md)。仅 Chromium、本地合成库及开发样本库冒烟，分支未合并、未推送，B6c-3 当前进度见上节。
 
 ## B6c-1：操作记录留证基础（2026-11-11）
 
-用户验收通过：test 227/227、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0。015 已备份后应用开发样本库，恢复校验 46 张数据表指纹一致；422 一条失败尝试、确认重放成功事件一条，页面冒烟由 B6c-2 补验通过。合并与远端 HEAD `c9311d8455214ebb188dfe30e5926073be9319a8`，push exit 0。结果与证据见 [B6C_1_ACCEPTANCE.md](B6C_1_ACCEPTANCE.md)，不代表生产验收。
+用户验收通过：test 227/227、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0。015 已备份后应用开发样本库，恢复校验 46 张数据表指纹一致；422 一条失败尝试、确认重放成功事件一条，页面冒烟由 B6c-2 补验通过。合并与远端 HEAD `c9311d8455214ebb188dfe30e5926073be9319a8`，push exit 0。结果与证据见 [B6C_1_ACCEPTANCE.md](../../B6C_1_ACCEPTANCE.md)，不代表生产验收。
 
 ## 体验修复 B：系统文案与保护（2026-11-11）
 
-本地独立合成库验收与原始证据见 [WEB_UX_B_ACCEPTANCE.md](WEB_UX_B_ACCEPTANCE.md)，逐条文案清单见 [WEB_UX_B_COPY_CHANGES.md](archive/acceptance/WEB_UX_B_COPY_CHANGES.md)。A/B 两批均已按用户授权合并并推送。仅验证 Chromium，不代表其他浏览器、实体设备或生产验收。
+本地独立合成库验收与原始证据见 [WEB_UX_B_ACCEPTANCE.md](../../WEB_UX_B_ACCEPTANCE.md)，逐条文案清单见 [WEB_UX_B_COPY_CHANGES.md](WEB_UX_B_COPY_CHANGES.md)。A/B 两批均已按用户授权合并并推送。仅验证 Chromium，不代表其他浏览器、实体设备或生产验收。
 
 本轮最终结果：test 212/212、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0；禁止词 50 → 0，四种重复提交场景均只产生 1 条记录或操作。
 
-- 2026-11-11：**B 批已完成、用户验收通过（212/113/0）**，合并及远端 HEAD `19ebad05a092f0ec7a8e47d8a832e62381697a97`、push exit 0；详见 [WEB_UX_B_ACCEPTANCE.md](WEB_UX_B_ACCEPTANCE.md)。
+- 2026-11-11：**B 批已完成、用户验收通过（212/113/0）**，合并及远端 HEAD `19ebad05a092f0ec7a8e47d8a832e62381697a97`、push exit 0；详见 [WEB_UX_B_ACCEPTANCE.md](../../WEB_UX_B_ACCEPTANCE.md)。
 
 ## B6a-num：系统生成编码与三位单据号（2026-11-10）
 
-**B6a-num 已完成，用户验收通过：test 208/208、E2E 86/0（主 77 + catalog 9）、build exit 0（208/86/0），三项 exit 均为 0；014 已备份后应用 3307 开发样本库，预期结构差异及旧数据指纹核验通过。详见 [docs/B6A_NUM_ACCEPTANCE.md](B6A_NUM_ACCEPTANCE.md)。**
+**B6a-num 已完成，用户验收通过：test 208/208、E2E 86/0（主 77 + catalog 9）、build exit 0（208/86/0），三项 exit 均为 0；014 已备份后应用 3307 开发样本库，预期结构差异及旧数据指纹核验通过。详见 [docs/B6A_NUM_ACCEPTANCE.md](../../B6A_NUM_ACCEPTANCE.md)。**
 
 开发样本库真实页面冒烟：C00001、W01、RK-20261110-001（待确认），库存未变；样本旧号 IN20261107001 查询打开成功。样本库没有 RK/CK 四位序号旧号，独立合成库 RK-20260101-0088 列表→详情复核 1/1、exit 0，不记作样本库存量验证。完整 208/86/0 为已验收基线，本轮未重新全量执行。固定 3 位、规则页只读；014 空库 up/down/up、非空拒绝回退见原验收。外部 UX 规范原样提交，体验修复批、B10 重编及 B6c 均未开始；不代表实体设备或生产验收。
 
 ## B6b：公共交互（2026-11-10）
 
-**B6b 已完成，用户验收通过：test 200/200、E2E 84/0（主 75 + catalog 9）、build exit 0，三项 exit 均为 0；013 已应用 3307 开发样本库，备份、结构指纹与列宽持久化冒烟通过。详见 [docs/B6B_ACCEPTANCE.md](B6B_ACCEPTANCE.md)。**
+**B6b 已完成，用户验收通过：test 200/200、E2E 84/0（主 75 + catalog 9）、build exit 0，三项 exit 均为 0；013 已应用 3307 开发样本库，备份、结构指纹与列宽持久化冒烟通过。详见 [docs/B6B_ACCEPTANCE.md](../../B6B_ACCEPTANCE.md)。**
 
 1440/1280 四态无页面横向溢出，勾选/批量栏位移 0px；拖宽单号 100px 时其他列不变，显隐/顺序/宽度服务端保存。完整回归及本地开发库验收不代表生产或实体设备验收，B6c 未开始。
 
@@ -47,13 +47,13 @@
 
 ## B6a：主数据与单据快照（2026-11-10）
 
-批准范围已实现，012 已应用至本机 3307 开发样本库。迁移空库 up/down/up、非空拒绝回退、存量逐项资格报告、四类引用停用守卫、商品和联系人快照、车牌并发归一化均有原始输出；API/小程序测试 179 项、E2E 主套件 57 项与 catalog 套件 9 项、生产构建全部通过。逐条结果、迁移指纹、备份与日志位置见 [B6a 验收记录](B6A_ACCEPTANCE.md)。未执行生产迁移或实体设备验收。
+批准范围已实现，012 已应用至本机 3307 开发样本库。迁移空库 up/down/up、非空拒绝回退、存量逐项资格报告、四类引用停用守卫、商品和联系人快照、车牌并发归一化均有原始输出；API/小程序测试 179 项、E2E 主套件 57 项与 catalog 套件 9 项、生产构建全部通过。逐条结果、迁移指纹、备份与日志位置见 [B6a 验收记录](../../B6A_ACCEPTANCE.md)。未执行生产迁移或实体设备验收。
 
-B6a 本轮复跑结果：test 179/179、build exit 0、E2E 66/0（主套件57 + catalog套件9）；详见 [docs/B6A_ACCEPTANCE.md](B6A_ACCEPTANCE.md)。
+B6a 本轮复跑结果：test 179/179、build exit 0、E2E 66/0（主套件57 + catalog套件9）；详见 [docs/B6A_ACCEPTANCE.md](../../B6A_ACCEPTANCE.md)。
 
 ## B4a：边界修补（2026-11-08）
 
-限定 R1/R2/R3/R5/R6；代码及本地验证完成，待用户验收。实现及逐项实际输出见 [B4a 验收证据](archive/acceptance/B4A_VALIDATION.md)。开发库 010 已升级，备份恢复核验通过，35 张业务表原有列指纹不变；API/小程序134项、E2E主套件48项＋目录套件9项全部通过，构建通过。代码/构建、API 测试、浏览器与离线协议模拟分别记录；不宣称实体 PDA 或生产验收，不将 B3c、打印及其他审计项标为完成。
+限定 R1/R2/R3/R5/R6；代码及本地验证完成，待用户验收。实现及逐项实际输出见 [B4a 验收证据](B4A_VALIDATION.md)。开发库 010 已升级，备份恢复核验通过，35 张业务表原有列指纹不变；API/小程序134项、E2E主套件48项＋目录套件9项全部通过，构建通过。代码/构建、API 测试、浏览器与离线协议模拟分别记录；不宣称实体 PDA 或生产验收，不将 B3c、打印及其他审计项标为完成。
 
 ## B3c：周转率、库龄与 XLSX（2026-11-09）
 
@@ -135,7 +135,7 @@ B3B_DIRECTION_EXPORT direction=inbound rows=24 mismatches=0 reconciliation=full-
 
 - 原始日志：`.local/evidence/b3b-test.log`、`b3b-build.log`、`b3b-e2e-full.log`、`b3b-e2e.log`；完整字段输出`B3B_XLSX`在test日志。既有四列表、盘点、撤销、目录E2E全绿；antd CLI检查0问题。
 - 性能复现：`npm run build`后`npx tsx scripts/verify-report-performance.ts`；原始JSON/log为`b3b-performance-100000.*`，完整文件`b3b-100000-details.xlsx`。这是本机合成验收，没有生产压测；本轮未追加Excel/WPS人工打开验收。
-- 三张截图均已实际查看，均为合成数据、不进Git：[明细1440](../.local/evidence/b3b-details-1440.png)、[月报1440](../.local/evidence/b3b-monthly-1440.png)、[月报1280断链及差额](../.local/evidence/b3b-monthly-1280.png)。没有视觉回归快照断言。
+- 三张截图均已实际查看，均为合成数据、不进Git：[明细1440](../../../.local/evidence/b3b-details-1440.png)、[月报1440](../../../.local/evidence/b3b-monthly-1440.png)、[月报1280断链及差额](../../../.local/evidence/b3b-monthly-1280.png)。没有视觉回归快照断言。
 - 回退为revert本批只读代码；不down009、不删除历史/事实/目录。OpenAPI更新声明源码，生成物按约定另批；本轮无生产、实体设备或B3c验收。
 
 ## B3a：Web 盘点闭环（2026-11-08）
@@ -188,7 +188,7 @@ B3A_VOLUME second_batch_failure_at=501 partial_writes=0 prior_batch_rolled_back=
 
 ### 全量 SQL 对账与末条证据
 
-可执行SQL：[`scripts/sql/verify-stocktake.sql`](../scripts/sql/verify-stocktake.sql)。通过 `npx tsx scripts/verify-stocktake-volume.ts` 创建随机临时库并实际执行，输出 `.local/evidence/b3a-volume-sql.json`（10000行完整结果）与 `b3a-volume-metrics.json`。浏览器完整闭环另输出 `b3a-e2e-sql.json`。不以开发样本库没有盘点记录的0行查询冒充验收。
+可执行SQL：[`scripts/sql/verify-stocktake.sql`](../../../scripts/sql/verify-stocktake.sql)。通过 `npx tsx scripts/verify-stocktake-volume.ts` 创建随机临时库并实际执行，输出 `.local/evidence/b3a-volume-sql.json`（10000行完整结果）与 `b3a-volume-metrics.json`。浏览器完整闭环另输出 `b3a-e2e-sql.json`。不以开发样本库没有盘点记录的0行查询冒充验收。
 
 | 对账 | 实际结果 |
 | --- | --- |
@@ -268,7 +268,7 @@ B2A_MULTILINE second_product_failure=true first_product_rollback=true all_tables
 
 ### 可执行 SQL 与结果
 
-SQL：[`scripts/sql/verify-document-lifecycle.sql`](../scripts/sql/verify-document-lifecycle.sql)，由E2E逐条真实执行于3307随机临时库；命令`npx playwright test tests/e2e/document-lifecycle.spec.ts`可重建夹具、重跑SQL并保留JSON。不能拿没有补偿的样本库0行结果代替净零验收。
+SQL：[`scripts/sql/verify-document-lifecycle.sql`](../../../scripts/sql/verify-document-lifecycle.sql)，由E2E逐条真实执行于3307随机临时库；命令`npx playwright test tests/e2e/document-lifecycle.spec.ts`可重建夹具、重跑SQL并保留JSON。不能拿没有补偿的样本库0行结果代替净零验收。
 
 | 核对 | 实际结果 |
 | --- | --- |
@@ -497,10 +497,10 @@ WHERE source_del_flag=0 AND product_code LIKE 'WL-P%';
 
 | 页面 | 1440 | 1280 |
 | --- | --- | --- |
-| 入库 | [.local/evidence/b1b1-inbound-1440.png](../.local/evidence/b1b1-inbound-1440.png) | [.local/evidence/b1b1-inbound-1280.png](../.local/evidence/b1b1-inbound-1280.png) |
-| 出库 | [.local/evidence/b1b1-outbound-1440.png](../.local/evidence/b1b1-outbound-1440.png) | [.local/evidence/b1b1-outbound-1280.png](../.local/evidence/b1b1-outbound-1280.png) |
-| 库存 | [.local/evidence/b1b1-stock-1440.png](../.local/evidence/b1b1-stock-1440.png) | [.local/evidence/b1b1-stock-1280.png](../.local/evidence/b1b1-stock-1280.png) |
-| 日志 | [.local/evidence/b1b1-audit-1440.png](../.local/evidence/b1b1-audit-1440.png) | [.local/evidence/b1b1-audit-1280.png](../.local/evidence/b1b1-audit-1280.png) |
+| 入库 | [.local/evidence/b1b1-inbound-1440.png](../../../.local/evidence/b1b1-inbound-1440.png) | [.local/evidence/b1b1-inbound-1280.png](../../../.local/evidence/b1b1-inbound-1280.png) |
+| 出库 | [.local/evidence/b1b1-outbound-1440.png](../../../.local/evidence/b1b1-outbound-1440.png) | [.local/evidence/b1b1-outbound-1280.png](../../../.local/evidence/b1b1-outbound-1280.png) |
+| 库存 | [.local/evidence/b1b1-stock-1440.png](../../../.local/evidence/b1b1-stock-1440.png) | [.local/evidence/b1b1-stock-1280.png](../../../.local/evidence/b1b1-stock-1280.png) |
+| 日志 | [.local/evidence/b1b1-audit-1440.png](../../../.local/evidence/b1b1-audit-1440.png) | [.local/evidence/b1b1-audit-1280.png](../../../.local/evidence/b1b1-audit-1280.png) |
 
 八图均已逐张查看；截图不进Git，不用toHaveScreenshot。当前提交独立revert即可撤回新列表与只读接口，不执行down，B1a/B1c数据及事务保持原状。OpenAPI仅更新定义源码，生成物未混入；B1b-2/3与其屏幕/导出/打印一致性验收待下一批。
 
@@ -609,7 +609,7 @@ B1C2_HANDOFF rollback_registered=0 pda_miniapp_confirm_adjust=403
 - `npm run test`：**75 passed / 0 failed**，`.local/evidence/b1c1-test-final.log`。含实际 MySQL、旧契约、小程序模块、历史事实、各阶段回滚和只读拒绝。
 - `npm run test:e2e`：既有 16 条 + 目录 8 条，原始输出 `.local/evidence/b1c1-e2e-final.log`；目录用例在 `tests/e2e/catalog-versioning.spec.ts`、`catalog-upload-errors.spec.ts`、`catalog-ui-states.spec.ts`。每例独立 3307 临时库；协议用 PDA 身份请求，不能等同 Android 离线验收。
 - `npm run build`：严格类型检查与 Web 构建通过，退出 0，`.local/evidence/b1c1-build-final.log`。AntD 检查 0 issues，`.local/evidence/b1c1-antd-lint-final.json`。OpenAPI 源码 9 个新路径校验通过，未写生成物，`.local/evidence/b1c1-openapi-check.log`。
-- 可执行 SQL：[verify-catalog-versioning.sql](../scripts/sql/verify-catalog-versioning.sql)。它用封存表 `scan_catalog_v1_archive` 双向核对 entries v1，不用迁移后的兼容视图做自比。`npx tsx scripts/verify-catalog-migration.ts` 从本地只读样本导入临时 005 库并执行 006，结果见 `.local/evidence/b1c1-sample-initial.log`。
+- 可执行 SQL：[verify-catalog-versioning.sql](../../../scripts/sql/verify-catalog-versioning.sql)。它用封存表 `scan_catalog_v1_archive` 双向核对 entries v1，不用迁移后的兼容视图做自比。`npx tsx scripts/verify-catalog-migration.ts` 从本地只读样本导入临时 005 库并执行 006，结果见 `.local/evidence/b1c1-sample-initial.log`。
 
 | 核对指标 | 迁移前 | 迁移后 |
 | --- | --- | --- |
@@ -680,7 +680,7 @@ B1C1_E2E mixed=[1,1,2] old_facts_unchanged=true old_digest_unchanged=true empty_
 - `npm run test`：**52 passed / 0 failed**，原始输出 `.local/evidence/b1a3-test.log`。包含 MySQL 真实事务、迁移、并发、源隔离、旧契约及实际小程序请求模块。
 - `npm run test:e2e`：**16 passed**，原始输出 `.local/evidence/b1a3-e2e.log`。本批新增 `tests/e2e/inventory-posting.spec.ts`（4 条）及 `inventory-outbound.spec.ts`（1 条）；其余既有 11 条回归通过。
 - `npm run build`：严格类型检查与 Web 构建通过，原始输出 `.local/evidence/b1a3-build.log`。`antd lint` 检查修改的入库/库存/标签与确认 hook，0 issues，输出 `.local/evidence/b1a3-antd-lint.log`。
-- [`verify-inventory-posting.sql`](../scripts/sql/verify-inventory-posting.sql) 可只读执行：逐条 after-before=delta；按库存格验证首笔前值+全部已提交 delta=最新后值=当前库存，并检查相邻流水连贯。`inventory-reconciliation.test.ts` 实测 4 条新流水、mismatches=0、chain_breaks=0、balanced=1；浏览器跨单调整也执行同一 SQL。历史导入流水不重复作为新记账量累加。
+- [`verify-inventory-posting.sql`](../../../scripts/sql/verify-inventory-posting.sql) 可只读执行：逐条 after-before=delta；按库存格验证首笔前值+全部已提交 delta=最新后值=当前库存，并检查相邻流水连贯。`inventory-reconciliation.test.ts` 实测 4 条新流水、mismatches=0、chain_breaks=0、balanced=1；浏览器跨单调整也执行同一 SQL。历史导入流水不重复作为新记账量累加。
 - `npx tsx --test apps/api/tests/inventory-rollback.test.ts`：入库 6、出库 6、调整 5 个故障阶段；日志 `B1A3_ROLLBACK ... all_tables_unchanged=true`。故障仅存在临时数据库触发器，业务 API 无故障开关。
 - `npx tsx --test apps/api/tests/inventory-migration.test.ts`：`005 down empty=success`；历史非空 up 保留原状态；非空 down 输出“拒绝回退：inbound_receipts 含有数据，禁止删除历史数据”或 inventory_operations，同步保留迁移 applied 和全部数据。没有删除历史来绕过门禁。
 - `npx tsx scripts/verify-posting-compatibility.ts`：读取本地样本导入临时库执行 004→005；115 张入库、415 张出库原状态及库存指纹不变，828 条历史流水证据完整、delta 828/828 匹配；历史重复确认均拒绝。输出 `.local/evidence/b1a3-history.log`，不将原始业务行写进文档。
@@ -746,12 +746,12 @@ B1C1_E2E mixed=[1,1,2] old_facts_unchanged=true old_digest_unchanged=true empty_
 
 ### 可执行 SQL、测试与截图
 
-- [`scripts/sql/verify-stock-sources.sql`](../scripts/sql/verify-stock-sources.sql)：第一条按来源出小计；第二条仅用于验收，计算禁止展示的跨源值并与库存明细/小计/最近流水的包数、吨数逐项比对。业务查询不引用该验收总计。
+- [`scripts/sql/verify-stock-sources.sql`](../../../scripts/sql/verify-stock-sources.sql)：第一条按来源出小计；第二条仅用于验收，计算禁止展示的跨源值并与库存明细/小计/最近流水的包数、吨数逐项比对。业务查询不引用该验收总计。
 - `npx tsx --test apps/api/tests/stock-source.test.ts`：在 3307 独立临时库建立两来源非零夹具，执行 SQL，打印 `B1A2_SQL`，结束后清理本次临时库。
 - `npx tsx scripts/verify-stock-sources.ts`：固定读取本机样本库，使用 READ ONLY 事务；真实输出留 `.local/evidence/b1a2-sample-sql-output.txt`。
 - **数学边界**：真实样本 SPEC 库存为零，因此 ERP+0 的数值必然等于 ERP 页面小计；真实 SQL 的 matches=1 是该巧合，不能宣称真实数据满足严格不等式。非零夹具 SQL 的两项 matches=0；来源参数、响应契约和实际 DOM 共同证明没有跨源计算路径。不把条码目录总重量伪装为 SPEC 库存。
 - `npm run test`：39/39 通过，`.local/evidence/b1a2-test-output.txt`；包含既有幂等/事务/编号及实际小程序模块回归。
-- `npm run test:e2e`：11/11 通过，`.local/evidence/b1a2-e2e-output.txt`；新的三个用例在 [`stock-source.spec.ts`](../tests/e2e/stock-source.spec.ts)，未知状态解释在 [`numbering.spec.ts`](../tests/e2e/numbering.spec.ts)。
+- `npm run test:e2e`：11/11 通过，`.local/evidence/b1a2-e2e-output.txt`；新的三个用例在 [`stock-source.spec.ts`](../../../tests/e2e/stock-source.spec.ts)，未知状态解释在 [`numbering.spec.ts`](../../../tests/e2e/numbering.spec.ts)。
 - `npm run build`：类型检查与生产构建通过，`.local/evidence/b1a2-build-output.txt`；AntD 检查 0 issues，`.local/evidence/b1a2-antd-lint.json`。
 - 首轮 E2E 发现旧 MFSU 缓存导致新增契约导出为 undefined；已排除工作区契约的依赖预编译，完整回归通过。失败日志保留 `.local/evidence/b1a2-e2e-before-cache-fix.txt`，不将首次失败隐去。
 - 截图：`.local/evidence/b1a2-stock-erp-product-1440.png`、`b1a2-stock-sku-spec-1440.png`、`b1a2-stock-spec-1280.png`、`b1a2-unknown-status-1440.png`、`b1a2-unknown-status-1280.png`、`b1a2-unknown-inbound-1440.png`、`b1a2-unknown-journal-1440.png`；均不进 Git。
