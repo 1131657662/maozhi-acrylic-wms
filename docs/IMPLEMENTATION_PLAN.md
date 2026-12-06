@@ -40,6 +40,8 @@
 - t3 验证：`tsc --noEmit -p apps/api` exit 0；`p5-1` **11/11**（migration 2 + trips 4 + plan 5）；出库/发货/更正/扫描/作业清单/工作台/列表定向回归 **51/51**；OpenAPI 已重新生成（待提交）。
 - t7（提交 `942f635`，t5 1-6 修复）：旧库条码归属先判 `p51Ready` 且不 JOIN 新表；`PATCH /outbound/:id/plan` 复用计划变更守卫（已结束 409、低于已装/已发 422）；同货主同包跨单并发 advisory lock + 锁定读；`loadedByLine` 只算当前活动趟；已结束行确认实发 409；空车换车=原趟 cancelled+新趟新车号+`GET /outbound/{id}/trips/vehicle-changes`；clientKey 在正式加行后重放仍幂等。新增 `p5-1-fix` 回归。
 - t7 验证：`npm run typecheck` exit 0；`npm run build` exit 0；`p5-1` **18/18**（fix 7 + migration 2 + trips 4 + plan 5）；定向回归 **49/49**；旧库条码、跨单并发 3 次均 200/409、active=1；未应用预览/样本库、未合并 master、未改 Web。
+- t10（提交 `7d4547e`，t9 F1/F2/F6/F7）：named lock 按事务深度仅最外层释放；工作台 pending/stale 全量剩余>0计数（不按 top5）；clientKey 趟次确认后重放 200 同结果；loadedByLine 纳入当前趟 trip_lines 草稿（逐行取较大值），上一趟不阻塞。新增 `p5-1-fix2` 并发回归。
+- t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` **5/5**；scan/pending 并发 3 次均 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。
 - 范围/边界：只做 Web + API；PDA/小程序冻结，只保证旧报文兼容；不改库存键/桶键/`stock_journal`/报表/`StockBalance`，不设预占/在途库存；月单/跨月/按趟更正归 P5-2，货主独立目录归 P5-3；不新造订单状态、不新增侧栏/路由。
 - 待确认项：趟次按单还是按车次（默认按单）、结束最后一行是否必须管理员短关（默认是）、有行结束时订单 `confirmed` 语义、减量低于当前趟已装是否禁止（默认禁止）、归行是否生成工作项（默认不生成）、已装趟是否允许换车（默认只允许空车）、历史会话/事实趟次回填（默认留空）、跨单查重是否含已确认事实（默认含）、结束行能否撤销（默认本批不做）、工作台是否按剩余 >0 统计（默认是）。
 - 任务：t2 053+趟次/确认/发货读模型/会话与事实关联；t3 计划变更/结束行/待归行/归行/跨单查重/剩余与工作台；t4 Web；t5 独立评审；t6 L3/验收/台账。分支从 `1db3ffb2` 新建，不回补。

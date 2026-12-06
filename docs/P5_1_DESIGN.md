@@ -152,7 +152,7 @@
 
 - `remaining(line) = max(planned - effectiveActual - cancelled, 0)`，包数与克数分别计算；`cancelled` 取 `outbound_line_closures`。
 - 详情/发货列表/工作台/导出统一使用该口径；`complete` 以新剩余判断；`short-close` 记录金额为结束前剩余。
-- 工作台「待发货」改为「状态 open/partially_shipped 且剩余 >0，或存在活动趟次」；仅有结束行、无剩余的旧状态单不再计入待办（O10）。
+- 工作台「待发货」改为「状态 open/partially_shipped 且剩余 >0，或存在活动趟次」；API `count` 按全量候选剩余计算，不依赖 top5 返回项；仅有结束行、无剩余的旧状态单不再计入待办（O10）。
 - 订单 `confirmed` 仍表示「无待发」；存在行结束时详情返回 `lineClosures`，不把取消量计为实发或出库量。
 
 ### 4.4 待归行（006）
@@ -596,4 +596,5 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 - 2026-12-06 t3 验证：`tsc --noEmit -p apps/api` exit 0；`p5-1` 11/11（migration 2 + trips 4 + plan 5）；出库/发货/更正/扫描/作业清单/工作台/列表定向回归 51/51；未应用预览/样本库、未合并 master。
 - 2026-12-06 t7（提交 `942f635`，按 t5 1-6 修复）：旧库条码归属守卫先判 `p51Ready` 且不 JOIN 新表；`PATCH /outbound/:id/plan` 复用计划变更守卫（已结束 409、低于已装/已发 422）；同货主同包跨单并发使用 MySQL advisory lock + 锁定读；`loadedByLine` 只算当前活动趟；已结束行确认实发 409；空车换车改为原趟 `cancelled`+下一趟新车号+`GET /outbound/:id/trips/vehicle-changes`；`clientKey` 在正式加行后重放仍幂等。新增 `p5-1-fix` 回归。
 - 2026-12-06 t7 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1` 18/18（fix 7 + migration 2 + trips 4 + plan 5）；定向回归 49/49；跨单并发 3 次 200/409；未改 Web、未应用预览/样本库、未合并 master。
-- 2026-12-06 t7（提交 `942f635`，按 t5 1-6 修复）：旧库条码归属守卫先判 `p51Ready` 且不 JOIN 新表；`PATCH /outbound/:id/plan` 复用计划变更守卫（已结束 409、低于已装/已发 422）；同货主同包跨单并发使用 MySQL advisory lock + 锁定读；`loadedByLine` 只算当前活动趟；已结束行确认实发 409；空车换车改为原趟 `cancelled`+下一趟新车号+`GET /outbound/:id/trips/vehicle-changes`；`clientKey` 在正式加行后重放仍幂等。新增 `p5-1-fix` 回归。
+- 2026-12-06 t10（提交 `7d4547e`，t9 F1/F2/F6/F7）：`Database.transaction` 按事务深度持有 named lock，仅最外层提交/回滚后释放（嵌套 `getOrder` 不提前释放）；工作台 pending/stale 计数改为全量剩余>0，不按 top5；`clientKey` 在趟次确认后重放仍返回原待归行；`loadedByLine` 纳入当前趟 `outbound_trip_lines` 草稿（与作业项/已归行取逐行较大值），上一趟不阻塞。新增 `p5-1-fix2` 并发回归。
+- 2026-12-06 t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` 5/5；scan/pending 并发 3 次 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。
