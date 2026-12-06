@@ -41,6 +41,7 @@ export * from './owner-filter.ts';
 export * from './inbound.ts';
 export * from './outbound-plan.ts';
 export * from './outbound-actual.ts';
+export * from './outbound-trips.ts';
 export * from './outbound-buckets.ts';
 export * from './line-measure.ts';
 export * from './work-list.ts';

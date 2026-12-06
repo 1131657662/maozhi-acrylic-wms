@@ -387,7 +387,7 @@ ALTER TABLE outbound_work_sessions ADD COLUMN trip_id CHAR(36) NULL AFTER order_
 ALTER TABLE scan_facts ADD COLUMN trip_id CHAR(36) NULL AFTER plan_id,
   ADD KEY fact_trip(plan_id,trip_id),
   ADD CONSTRAINT fact_trip_fk FOREIGN KEY(trip_id) REFERENCES outbound_trips(id) ON DELETE RESTRICT;
-ALTER TABLE outbound_work_items ADD KEY work_item_owner_barcode(owner_code,barcode,status);
+ALTER TABLE outbound_work_items ADD KEY work_item_owner_barcode(barcode,owner_code,status);
 ALTER TABLE outbound_lines
   ADD COLUMN origin VARCHAR(16) NOT NULL DEFAULT 'plan' AFTER line_position,
   ADD COLUMN added_change_id CHAR(36) NULL AFTER origin,
@@ -409,7 +409,7 @@ ALTER TABLE outbound_lines
 
 - `migrate.ts` 注册 `{ id: '053_p51_trips_plan_changes', guardedTables: [] }`；up 前调用 `preflightP5_1Up`，down 前调用 `guardP5_1Down`（`db/p51-migration.ts`）。
 - **up preflight**：任一 053 新表/列已存在 → 拒绝；存在重复 `(order_id,seq)` 发货（理论上唯一键已保证）→ 拒绝；`outbound_shipments` 引用的货主/车辆/经办人必须可解析；`outbound_work_items` 已存在同名索引 → 拒绝。
-- **down 守卫**（任一存在即拒绝，零删除）：`outbound_trips` 中存在非 `confirmed` 趟次或换车记录；`outbound_pending_items`/`outbound_plan_changes`/`outbound_plan_change_lines`/`outbound_line_closures`/`outbound_trip_lines` 任一非空；`outbound_lines.origin='added'` 或 `added_change_id` 非空；`scan_facts.trip_id`/`outbound_work_sessions.trip_id` 有 053 后新写入的非空值（历史回填本应为 NULL，故任何非空都按新证据处理）。
+- **down 守卫**（任一存在即拒绝，零删除）：`outbound_trips` 中存在非 `confirmed` 趟次或换车记录；`outbound_pending_items`/`outbound_plan_changes`/`outbound_plan_change_lines`/`outbound_line_closures` 任一非空；`outbound_lines.origin='added'` 或 `added_change_id` 非空。confirmed 趟次的 `outbound_trip_lines` 是发货行派生草稿、`scan_facts`/`outbound_work_sessions` 的 `trip_id` 是关联列，回退只丢失派生关联，事实/会话正文仍保留，不单独阻断。
 - **down 顺序**：删索引/外键/列（`outbound_lines` origin/added_change_id → work_items 索引 → scan_facts.trip_id → sessions.trip_id → shipments.trip_id/唯一键 → 删 7 张新表），不删发货记录/计划行。回退后旧流程必须可继续工作。
 - 迁移测试：空库 up/down/再 up；回填两条发货对应两条趟次且 `trip_id` 唯一；`trip_one_active` 唯一键并发插入两活动趟只成功一条；待归行/计划变更/结束行证据存在时 down 拒绝；旧库（未 053）新接口 409 且旧确认不 500。
 
@@ -584,3 +584,4 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 ## 修订记录
 
 - 2026-12-06 t1：创建本批理解、趟次/改货/余量模型与 053 设计；只读核对，不创建迁移、不改代码/测试/Web、不应用数据库、不合并 master。
+- 2026-12-06 t2：实现 053（7 表 + 发货/会话/扫码事实/计划行关联列、历史发货回填、up/down 守卫、旧库 fail closed）与 trips API（开趟/草稿/换车/取消/读取）；确认绑定 `trip_id` 并固化本趟逐行四态；作业会话/扫码事实按趟关联、首趟确认后第二趟可写、同货主跨单同包 409、迟到事实归最近确认趟；新增 `p5-1-migration`/`p5-1-trips` 单测，调整迁移链测试的 053 down 计数与 P5-0 旧预期；不改库存写链、Web 页面、PDA/小程序。

@@ -125,7 +125,9 @@ test('B4g concurrent same barcode writes once; revoke preserves evidence and exc
         actualWeightGrams: i ? 0 : 300000,
       })),
     });
-    await c.post({ ...input, barcode: 'DEMO-032-12' }).expect(409);
+    // P5-1：首趟确认后进入部分发货，新条码属于下一趟，允许登记（不再按整单只读拒绝）。
+    await c.post({ ...input, barcode: 'DEMO-032-12' }).expect(200);
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_trips WHERE order_id=?', ['DEMO-001']))?.n), 2);
     await c.web
       .delete(`/api/v1/outbound/DEMO-001/scan-records/${id}`)
       .set('Origin', 'http://127.0.0.1:5173')
@@ -150,7 +152,7 @@ test('B4g distinct command races, per-order uniqueness, auth and Web channel', a
       .set('Origin', 'http://127.0.0.1:5173')
       .set('Idempotency-Key', randomUUID())
       .send(input)
-      .expect(200);
+      .expect(409);
     await c.api.get('/api/v1/outbound/DEMO-001/scan-summary').expect(401);
     const login = await c.api
       .post('/api/v1/auth/login')

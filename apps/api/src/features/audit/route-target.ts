@@ -43,6 +43,22 @@ const routes: RouteRule[] = [
     channel: 'web',
   },
   {
+    pattern: /^\/outbound\/([^/]+)\/trips(?:\/([^/]+))?(?:\/(cancel|vehicle))?$/,
+    action: (m, method) =>
+      method === 'GET'
+        ? 'outbound.read'
+        : m[3] === 'cancel'
+          ? 'outbound.trip.cancel'
+          : m[3] === 'vehicle'
+            ? 'outbound.trip.vehicle-change'
+            : method === 'POST'
+              ? 'outbound.trip.open'
+              : 'outbound.trip.draft',
+    kind: 'outbound',
+    id: 1,
+    channel: 'web',
+  },
+  {
     pattern: /^\/outbound\/([^/]+)\/(shipments|complete|short-close|plan)$/,
     action: (m, method) =>
       method === 'GET'

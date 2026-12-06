@@ -9,35 +9,87 @@ import { gramsToDecimal } from '../../db/weight.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { validateFact } from './validate.ts';
 import { resolveContext, saveFactContext, contextHash } from './context.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+import {
+  activeTrip,
+  assertBarcodeOwnedElsewhere,
+  ensureActiveTrip,
+  loadTrip,
+  type TripRow,
+} from '../trips/policy.ts';
 
 interface ScanCommand {
   planId: string;
   fact: FactInput;
   actor: Actor;
   context?: ScanContextInput;
+  /** P5-1：可选趟次；省略时解析当前活动趟（已确认单归最近确认趟作为迟到证据）。 */
+  tripId?: string;
   metadata?: { source: 'scanner' | 'search' | 'paste' | 'manual'; attribution: 'catalog' | 'manual' };
 }
 async function insertFact(db: Database, command: ScanCommand, payloadHash: string): Promise<void> {
   const { planId, fact, actor } = command;
-  await db.run(
-    `INSERT INTO scan_facts(id,plan_id,barcode,weight_tonnes,catalog_version,weight_source,
-    device_id,scanned_at,received_at,recorded_by,payload_hash,source,attribution) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [
-      fact.id,
-      planId,
-      fact.barcode,
-      gramsToDecimal(fact.weightGrams),
-      fact.catalogVersion,
-      fact.weightSource,
-      fact.deviceId,
-      sqlDate(fact.scannedAt),
-      sqlDate(new Date().toISOString()),
-      actor.username,
-      payloadHash,
-      command.metadata?.source ?? 'scanner',
-      command.metadata?.attribution ?? null,
-    ],
+  const tripId = command.tripId;
+  const tripReady = tripId != null && (await p51Ready(db));
+  if (tripReady)
+    await db.run(
+      `INSERT INTO scan_facts(id,plan_id,trip_id,barcode,weight_tonnes,catalog_version,weight_source,
+      device_id,scanned_at,received_at,recorded_by,payload_hash,source,attribution) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        fact.id,
+        planId,
+        tripId!,
+        fact.barcode,
+        gramsToDecimal(fact.weightGrams),
+        fact.catalogVersion,
+        fact.weightSource,
+        fact.deviceId,
+        sqlDate(fact.scannedAt),
+        sqlDate(new Date().toISOString()),
+        actor.username,
+        payloadHash,
+        command.metadata?.source ?? 'scanner',
+        command.metadata?.attribution ?? null,
+      ],
+    );
+  else
+    await db.run(
+      `INSERT INTO scan_facts(id,plan_id,barcode,weight_tonnes,catalog_version,weight_source,
+      device_id,scanned_at,received_at,recorded_by,payload_hash,source,attribution) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        fact.id,
+        planId,
+        fact.barcode,
+        gramsToDecimal(fact.weightGrams),
+        fact.catalogVersion,
+        fact.weightSource,
+        fact.deviceId,
+        sqlDate(fact.scannedAt),
+        sqlDate(new Date().toISOString()),
+        actor.username,
+        payloadHash,
+        command.metadata?.source ?? 'scanner',
+        command.metadata?.attribution ?? null,
+      ],
+    );
+}
+
+async function resolveFactTrip(
+  db: Database,
+  plan: Detail,
+  requested: string | undefined,
+  actor: Actor,
+): Promise<TripRow | null> {
+  if (!(await p51Ready(db))) return null;
+  if (requested) return loadTrip(db, plan.id, requested);
+  const active = await activeTrip(db, plan.id);
+  if (active) return active;
+  if (['open', 'partially_shipped'].includes(plan.status)) return ensureActiveTrip(db, plan, actor);
+  const latest = await db.get(
+    `SELECT id FROM outbound_trips WHERE order_id=? AND status='confirmed' ORDER BY trip_no DESC LIMIT 1`,
+    [plan.id],
   );
+  return latest ? loadTrip(db, plan.id, String(latest.id)) : null;
 }
 export async function recordFact(db: Database, command: ScanCommand): Promise<Detail> {
   return db.transaction(async (tx) => {
@@ -65,12 +117,19 @@ export async function recordFact(db: Database, command: ScanCommand): Promise<De
       'PLAN_CLOSED',
       '单据已结束扫码或终结，原有记录保留',
     );
+    if (plan.ownerCode)
+      await assertBarcodeOwnedElsewhere(tx, planId, String(plan.ownerCode), fact.barcode);
+    const trip = await resolveFactTrip(tx, plan, command.tripId, actor);
     const context = await resolveContext(tx, command);
     await validateFact(tx, plan, fact, context.outboundLineId);
     try {
       await insertFact(
         tx,
-        { ...command, metadata: command.metadata ?? { source: 'scanner', attribution: context.attribution } },
+        {
+          ...command,
+          tripId: trip?.id,
+          metadata: command.metadata ?? { source: 'scanner', attribution: context.attribution },
+        },
         payloadHash,
       );
     } catch (error) {
@@ -91,6 +150,8 @@ export async function recordFact(db: Database, command: ScanCommand): Promise<De
         source: command.metadata?.source ?? 'scanner',
         attribution: command.metadata?.attribution ?? context.attribution,
         orderNo: plan.orderNo,
+        tripId: trip?.id ?? null,
+        tripNo: trip?.tripNo ?? null,
       },
     });
     return getOrder(tx, planId);

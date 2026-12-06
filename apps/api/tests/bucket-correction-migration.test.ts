@@ -42,11 +42,25 @@ async function operation(db: Db, type: string, target: string) {
 
 async function shipment(db: Db, orderId: string, seq: number, opId: string) {
   const id = randomUUID();
-  await db.run(
-    `INSERT INTO outbound_shipments(id,order_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id)
-    VALUES(?,?,?,'测试车辆',UTC_TIMESTAMP(3),CURDATE(),'owner',?)`,
-    [id, orderId, seq, opId],
-  );
+  if (await db.get("SHOW COLUMNS FROM outbound_shipments LIKE 'trip_id'")) {
+    const tripId = randomUUID();
+    await db.run(
+      `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,business_date,opened_by,opened_at,
+        closed_by,closed_at) VALUES(?,?,?,'confirmed','测试车辆',CURDATE(),'owner',UTC_TIMESTAMP(3),
+        'owner',UTC_TIMESTAMP(3))`,
+      [tripId, orderId, seq],
+    );
+    await db.run(
+      `INSERT INTO outbound_shipments(id,order_id,trip_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id)
+      VALUES(?,?,?,?,'测试车辆',UTC_TIMESTAMP(3),CURDATE(),'owner',?)`,
+      [id, orderId, tripId, seq, opId],
+    );
+  } else
+    await db.run(
+      `INSERT INTO outbound_shipments(id,order_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id)
+      VALUES(?,?,?,'测试车辆',UTC_TIMESTAMP(3),CURDATE(),'owner',?)`,
+      [id, orderId, seq, opId],
+    );
   return id;
 }
 
@@ -181,6 +195,7 @@ test('P3-3b2a 046 up/down/再 up：桶更正证据表、约束负例与 down 数
     // down 守卫：先回退空的 047（桶层盘点），再有更正证据时拒绝 046；
     // 删除证据后 046 down/再 up 结构一致，库存/流水指纹不变。
     const structure = await showCreate(c.db, 'document_correction_bucket_lines');
+    await migrateDown(c.db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）
     await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）

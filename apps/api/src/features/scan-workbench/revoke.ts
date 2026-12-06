@@ -5,6 +5,7 @@ import { lockPlan } from '../../shared/command.ts';
 import { AppError } from '../../shared/errors.ts';
 import { saveCommand, replayCommand } from '../../shared/idempotency.ts';
 import { writableOrder } from './record.ts';
+import { p51Ready } from '../../db/schema-support.ts';
 
 const resultSchema = z.object({ recordId: z.string(), revoked: z.literal(true) });
 export async function revokeScanRecord(db: Database, id: string, recordId: string, key: string, actor: Actor) {
@@ -13,6 +14,15 @@ export async function revokeScanRecord(db: Database, id: string, recordId: strin
     const input = { id, recordId };
     const previous = await replayCommand(tx, 'web.scan.revoke', key, input, actor, resultSchema);
     if (previous) return previous;
+    if (await p51Ready(tx)) {
+      const factTrip = await tx.get(
+        `SELECT t.status AS tripStatus FROM scan_facts f
+         LEFT JOIN outbound_trips t ON t.id=f.trip_id WHERE f.id=? AND f.plan_id=?`,
+        [recordId, id],
+      );
+      if (factTrip && ['confirmed', 'cancelled'].includes(String(factTrip.tripStatus)))
+        throw new AppError('PLAN_CLOSED', '该记录属于已确认或已取消趟次，只能查看，不能撤销', 409);
+    }
     const order = await writableOrder(tx, id, false);
     const fact = order.facts.find((f) => f.id === recordId);
     if (!fact) throw new AppError('NOT_FOUND', '记录不存在或已撤销', 404);

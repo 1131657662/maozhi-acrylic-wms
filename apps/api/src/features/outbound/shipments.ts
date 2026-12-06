@@ -3,7 +3,7 @@ import { type Detail, type LineDisposition } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import type { Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
-import { shipmentDispositionReady } from '../../db/schema-support.ts';
+import { p51Ready, shipmentDispositionReady } from '../../db/schema-support.ts';
 import type { ResolvedActualLine } from './actuals.ts';
 
 /** 旧库（未应用 052）没有 line_disposition 列：not_shipped 必须 fail closed，shipped 照旧。 */
@@ -20,17 +20,26 @@ export async function createShipment(
   lines: ResolvedActualLine[],
   operationId: string,
   actor: Actor,
+  tripId?: string | null,
 ) {
   const dispositionReady = await shipmentDispositionReady(db);
+  const tripReady = tripId != null && (await p51Ready(db));
   const id = randomUUID();
   const seq = Number(
     (await db.get('SELECT COALESCE(MAX(seq),0)+1 AS seq FROM outbound_shipments WHERE order_id=?', [order.id]))?.seq,
   );
-  await db.run(
-    `INSERT INTO outbound_shipments(id,order_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id)
-    VALUES(?,?,?,?,UTC_TIMESTAMP(3),COALESCE(?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR)),?,?)`,
-    [id, order.id, seq, order.vehicleNo, order.businessDate, actor.username, operationId],
-  );
+  if (tripReady)
+    await db.run(
+      `INSERT INTO outbound_shipments(id,order_id,trip_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id)
+      VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),COALESCE(?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR)),?,?)`,
+      [id, order.id, tripId, seq, order.vehicleNo, order.businessDate, actor.username, operationId],
+    );
+  else
+    await db.run(
+      `INSERT INTO outbound_shipments(id,order_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id)
+      VALUES(?,?,?,?,UTC_TIMESTAMP(3),COALESCE(?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR)),?,?)`,
+      [id, order.id, seq, order.vehicleNo, order.businessDate, actor.username, operationId],
+    );
   for (const line of lines) {
     if (dispositionReady)
       await db.run(

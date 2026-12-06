@@ -6,7 +6,7 @@ import { remainingTotal } from './policy.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { shipmentDisplay } from './display.ts';
-import { correctionBucketLinesReady, stockJournalLayersReady } from '../../db/schema-support.ts';
+import { correctionBucketLinesReady, p51Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export async function shipmentList(db: Database, id: string) {
   return db.readSnapshot(async (tx) => {
@@ -15,7 +15,14 @@ export async function shipmentList(db: Database, id: string) {
     const quantities = new Map(
       basis.map((sh) => [sh.shipmentLineId, effectiveShipment(sh, order.corrections?.records ?? [])]),
     );
-    const headers = await tx.all('SELECT * FROM outbound_shipments WHERE order_id=? ORDER BY seq', [id]);
+    const tripReady = await p51Ready(tx);
+    const headers = await tx.all(
+      tripReady
+        ? `SELECT s.*,t.trip_no AS trip_no,t.status AS trip_status FROM outbound_shipments s
+           LEFT JOIN outbound_trips t ON t.id=s.trip_id WHERE s.order_id=? ORDER BY s.seq`
+        : 'SELECT * FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+      [id],
+    );
     const lines = await tx.all(
       `SELECT sl.*,l.product_code,l.product_name,l.measure_mode FROM outbound_shipment_lines sl
       JOIN outbound_shipments sh ON sh.id=sl.shipment_id JOIN outbound_lines l ON l.id=sl.order_line_id
@@ -125,10 +132,17 @@ export async function shipmentList(db: Database, id: string) {
       : remainingTotal(order);
     return shipmentListSchema.parse({
       ...shipmentDisplay(order),
-      nextSeq: Number(headers.at(-1)?.seq ?? 0) + 1,
+      nextSeq: tripReady
+        ? Number(
+            (await tx.get('SELECT COALESCE(MAX(trip_no),0)+1 AS n FROM outbound_trips WHERE order_id=?', [id]))?.n,
+          )
+        : Number(headers.at(-1)?.seq ?? 0) + 1,
       items: headers.map((row) => ({
         id: row.id,
         seq: Number(row.seq),
+        tripId: row.trip_id == null ? null : String(row.trip_id),
+        tripNo: row.trip_no == null ? null : Number(row.trip_no),
+        tripStatus: row.trip_status == null ? null : String(row.trip_status),
         vehicleNo: row.vehicle_no,
         shippedAt: isoDate(row.shipped_at),
         businessDate: row.business_date,

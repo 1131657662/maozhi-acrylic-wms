@@ -18,6 +18,7 @@ import { guardP3_0EDown } from './p3-0e-migration.ts';
 import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-migration.ts';
 import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
 import { guardP5_0Down, preflightP5_0Up } from './p50-migration.ts';
+import { guardP5_1Down, preflightP5_1Up } from './p51-migration.ts';
 import {
   guardBucketLayerDown,
   guardBucketStocktakeDown,
@@ -197,6 +198,8 @@ const migrations = [
   { id: '051_stock_view_drop', guardedTables: [] },
   // 052 只加发货行状态与盘盈实际货主；down 守卫由 guardP5_0Down 负责。
   { id: '052_p50_ledger_disposition', guardedTables: [] },
+  // 053 建趟次/计划变更/待归行等 P5-1 结构并回填历史发货；down 守卫由 guardP5_1Down 负责。
+  { id: '053_p51_trips_plan_changes', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -268,6 +271,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '050_stock_aggregate_key') await preflightAggregateKey(connection);
       if (migration.id === '051_stock_view_drop') await preflightStockViewDrop(connection);
       if (migration.id === '052_p50_ledger_disposition') await preflightP5_0Up(connection);
+      if (migration.id === '053_p51_trips_plan_changes') await preflightP5_1Up(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -321,6 +325,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '050_stock_aggregate_key') await guardAggregateKeyDown(connection);
         if (migration.id === '051_stock_view_drop') await guardStockViewDown(connection);
         if (migration.id === '052_p50_ledger_disposition') await guardP5_0Down(connection);
+        if (migration.id === '053_p51_trips_plan_changes') await guardP5_1Down(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

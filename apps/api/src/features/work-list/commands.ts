@@ -19,6 +19,8 @@ import { lockPlan } from '../../shared/command.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { barcodeEntry } from '../scan-workbench/catalog.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+import { assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/policy.ts';
 import {
   itemRowSchema,
   lineNoOf,
@@ -51,9 +53,32 @@ export async function writableWorkOrder(db: Database, orderId: string): Promise<
   await lockPlan(db, orderId);
   const order = await loadOrder(db, orderId);
   const shipped = await db.get('SELECT id FROM outbound_shipments WHERE order_id=? LIMIT 1', [orderId]);
-  if (order.status !== 'open' || order.sourceId != null || shipped)
+  const p51 = await p51Ready(db);
+  const writableStatus = p51 ? ['open', 'partially_shipped'].includes(order.status) : order.status === 'open';
+  if (!writableStatus || order.sourceId != null || (!p51 && shipped))
     throw new AppError('PLAN_CLOSED', workListCopy.lineClosed, 409);
   return order;
+}
+
+/** 作业会话必须属于当前活动趟；迁移前遗留的空 trip 会话在下一次写入时绑定。 */
+async function bindSessionTrip(
+  db: Database,
+  orderId: string,
+  session: Session,
+  actor: Actor,
+): Promise<Session> {
+  if (!(await p51Ready(db))) return session;
+  const active = await ensureActiveTripForOrder(db, orderId, actor);
+  if (session.tripId == null) {
+    await db.run('UPDATE outbound_work_sessions SET trip_id=? WHERE id=?', [active.id, session.id]);
+    return { ...session, tripId: active.id, tripNo: active.tripNo };
+  }
+  if (session.tripId !== active.id)
+    throw new AppError('TRIP_NOT_OPEN', '该作业次属于已结束趟次，请开始新一趟后再登记', 409, {
+      tripId: session.tripId,
+      activeTripId: active.id,
+    });
+  return session;
 }
 
 async function lockSession(db: Database, orderId: string, sessionId: string): Promise<Session> {
@@ -330,6 +355,7 @@ async function applyAdd(
         { barcode: weight.barcode, originalLineNo: Number(duplicate.lineNo) },
       );
     }
+    await assertBarcodeOwnedElsewhere(db, ctx.orderId, ctx.order.ownerCode, weight.barcode);
   }
   const itemId = await insertItem(db, ctx, sessionId, input, line, weight, replacesItemId);
   await insertEvent(db, {
@@ -507,11 +533,14 @@ export async function createWorkSession(
     const previous = await replayCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, workListWriteResultSchema);
     if (previous) return previous;
     const order = await writableWorkOrder(tx, orderId);
+    const p51 = await p51Ready(tx);
+    const activeTrip = p51 ? await ensureActiveTripForOrder(tx, orderId, actor) : null;
     const current = await loadSession(tx, orderId);
     const channel = (actor.channel ?? 'web') as Channel;
     const now = sqlDate(new Date().toISOString());
     let sessionId: string;
-    if (current?.status === 'open' && !input.newAttempt) sessionId = current.id;
+    const currentMatchesTrip = !p51 || current?.tripId == null || current.tripId === activeTrip?.id;
+    if (current?.status === 'open' && !input.newAttempt && currentMatchesTrip) sessionId = current.id;
     else {
       if (current?.status === 'open') {
         await tx.run(`UPDATE outbound_work_sessions SET status='closed',closed_by=?,closed_at=?,updated_at=? WHERE id=?`, [
@@ -532,11 +561,18 @@ export async function createWorkSession(
       }
       sessionId = randomUUID();
       const attemptNo = Number(current?.attemptNo ?? 0) + 1;
-      await tx.run(
-        `INSERT INTO outbound_work_sessions(id,order_id,attempt_no,version,status,created_by,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?)`,
-        [sessionId, orderId, attemptNo, 0, 'open', actor.username, now, now],
-      );
+      if (activeTrip)
+        await tx.run(
+          `INSERT INTO outbound_work_sessions(id,order_id,trip_id,attempt_no,version,status,created_by,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?,?)`,
+          [sessionId, orderId, activeTrip.id, attemptNo, 0, 'open', actor.username, now, now],
+        );
+      else
+        await tx.run(
+          `INSERT INTO outbound_work_sessions(id,order_id,attempt_no,version,status,created_by,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?)`,
+          [sessionId, orderId, attemptNo, 0, 'open', actor.username, now, now],
+        );
       await insertEvent(tx, {
         sessionId,
         orderId,
@@ -544,9 +580,15 @@ export async function createWorkSession(
         itemId: null,
         actor,
         channel,
-        detail: { attemptNo },
+        detail: { attemptNo, tripId: activeTrip?.id ?? null, tripNo: activeTrip?.tripNo ?? null },
       });
-      await writeAudit(tx, { orderId, order, lines: [], actor, channel }, 'work-list.create', {}, { version: 0, attemptNo });
+      await writeAudit(
+        tx,
+        { orderId, order, lines: [], actor, channel },
+        'work-list.create',
+        {},
+        { version: 0, attemptNo, tripId: activeTrip?.id ?? null, tripNo: activeTrip?.tripNo ?? null },
+      );
     }
     const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
     await saveCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, result);
@@ -574,7 +616,7 @@ export async function addWorkItem(
     );
     if (previous) return previous;
     const order = await writableWorkOrder(tx, orderId);
-    await lockSession(tx, orderId, sessionId);
+    await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
     const applied = await applyAdd(tx, ctx, sessionId, input);
     if (applied.outcome === 'applied') {
@@ -616,7 +658,7 @@ export async function removeWorkItem(
     );
     if (previous) return previous;
     const order = await writableWorkOrder(tx, orderId);
-    await lockSession(tx, orderId, sessionId);
+    await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
     const applied = await applyRemove(tx, ctx, sessionId, itemId, reason);
     if (applied.outcome === 'applied') {
@@ -655,7 +697,7 @@ export async function replaceWorkItem(
     );
     if (previous) return previous;
     const order = await writableWorkOrder(tx, orderId);
-    await lockSession(tx, orderId, sessionId);
+    await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
     const applied = await applyReplace(tx, ctx, sessionId, itemId, reason, input);
     if (applied.outcome === 'applied') {
@@ -700,6 +742,7 @@ export async function saveWorkList(
     if (previous) return previous;
     const order = await writableWorkOrder(tx, orderId);
     const session = await lockSession(tx, orderId, sessionId);
+    await bindSessionTrip(tx, orderId, session, actor);
     if (session.version !== input.version)
       throw new AppError('WORK_LIST_CONFLICT', workListCopy.conflict, 409, { version: session.version });
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };

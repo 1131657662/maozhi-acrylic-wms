@@ -21,6 +21,8 @@ export const scanRecordInputSchema = z.strictObject({
   productCode: code,
   // P5-0：绑定原出库明细行；省略时按商品取首行（旧行为）。错行/错商品由服务端 422。
   lineId: z.string().min(1).max(80).optional(),
+  /** P5-1：可选趟次；省略时解析当前活动趟，已确认后归最近一趟。 */
+  tripId: z.uuid().optional(),
   source: scanSourceSchema,
 });
 export const scanBatchInputSchema = z.strictObject({
@@ -30,6 +32,7 @@ export const scanBatchInputSchema = z.strictObject({
         barcode: z.string().trim().min(1).max(64),
         productCode: code,
         lineId: z.string().min(1).max(80).optional(),
+        tripId: z.uuid().optional(),
       }),
     )
     .min(1)

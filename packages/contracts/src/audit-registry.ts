@@ -33,6 +33,19 @@ export const auditActions: Record<string, AuditActionDefinition> = {
     'plannedWeightGrams',
   ]),
   'outbound.confirm': entry('确认出库', 'outbound'),
+  'outbound.trip.open': entry('开始出库趟次', 'outbound', false, ['tripNo', 'vehicleNo', 'status']),
+  'outbound.trip.draft': entry('保存本趟实发草稿', 'outbound', false, [
+    'tripNo',
+    'status',
+    'lines',
+  ]),
+  'outbound.trip.cancel': entry('取消空车趟次', 'outbound', true, ['tripNo', 'vehicleNo', 'reason']),
+  'outbound.trip.vehicle-change': entry('出库趟次换车', 'outbound', true, [
+    'tripNo',
+    'vehicleNo',
+    'oldVehicleNo',
+    'reason',
+  ]),
   'outbound.complete': entry('完成发货', 'outbound'),
   'outbound.correction': entry('更正后更新发货状态', 'outbound', true, [
     'status',

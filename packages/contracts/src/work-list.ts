@@ -120,6 +120,9 @@ export type WorkListOrder = z.infer<typeof workListOrderSchema>;
 export const workListSessionSchema = z.object({
   id: z.uuid(),
   orderId: z.string(),
+  /** P5-1：作业会话归属一趟；历史会话可为空。 */
+  tripId: z.uuid().nullable().default(null),
+  tripNo: z.number().int().positive().nullable().default(null),
   attemptNo: z.number().int().positive(),
   version: z.number().int().nonnegative(),
   status: z.enum(['open', 'closed']),

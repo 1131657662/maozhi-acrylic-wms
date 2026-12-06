@@ -9,14 +9,17 @@ import { decimalToGrams } from '../../db/weight.ts';
 import { recordFact } from '../scan/service.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { writeLine, barcodeEntry } from './catalog.ts';
+import { p51Ready } from '../../db/schema-support.ts';
 
 export async function writableOrder(db: Database, id: string, adding: boolean): Promise<Detail> {
   const order = await getOrder(db, id);
   const header = await db.get('SELECT source_id FROM outbound_orders WHERE id=?', [id]);
   const shipped = await db.get('SELECT id FROM outbound_shipments WHERE order_id=? LIMIT 1', [id]);
-  if (order.status !== 'open' || header?.source_id != null || shipped)
+  const p51 = await p51Ready(db);
+  const writable = p51 ? ['open', 'partially_shipped'].includes(order.status) : order.status === 'open';
+  if (!writable || header?.source_id != null || (!p51 && shipped))
     throw new AppError('PLAN_CLOSED', '该单据只读，不能修改清点记录');
-  if (adding && order.scanClosedAt) throw new AppError('PLAN_CLOSED', '已结束扫码，请先重新开启扫码');
+  if (adding && !p51 && order.scanClosedAt) throw new AppError('PLAN_CLOSED', '已结束扫码，请先重新开启扫码');
   return order;
 }
 export async function addScanRecord(
@@ -57,6 +60,7 @@ export async function addScanRecord(
     await recordFact(tx, {
       planId: id,
       actor,
+      tripId: entry.tripId,
       metadata: { source: entry.source, attribution: catalog.attribution },
       fact: {
         id: recordId,
