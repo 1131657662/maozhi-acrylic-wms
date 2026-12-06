@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import {
   ACCOUNT_TEXT,
+  backdateThreshold,
   detailSchema,
   periodFirstDay,
   periodOf,
@@ -59,6 +60,7 @@ async function createOrder(
     ownerCode: input.ownerCode ?? OWNER,
     vehicleNo: input.vehicleNo,
     businessDate: input.businessDate,
+    ...(input.businessDate < backdateThreshold(shanghaiToday()) ? { backdateConfirmed: true } : {}),
     lines: input.lines,
   });
   expect(response.status(), await response.text()).toBe(200);
@@ -85,6 +87,7 @@ async function confirmTrip(
     revision: detail.revision,
     digest: detail.digest,
     businessDate,
+    ...(businessDate < backdateThreshold(shanghaiToday()) ? { backdateConfirmed: true } : {}),
     lines,
   });
   expect(response.status(), await response.text()).toBe(200);
@@ -349,7 +352,9 @@ test('P5-2 权限：operator 只读，页面无生成/更正入口，写请求�
 
 test('P5-2 多趟整单 422、单趟隔离与已关账 409：其他趟/库存不变，关账月仍可重印月单', async ({ page }) => {
   test.setTimeout(120_000);
-  const period = periodBack(3);
+  // FL-17：2026-09 被 business-date.spec 的 pending inbound RK-20260905-001 占用；
+  // 本用例改用专用历史月份，避免与其他 spec 共享关账月份。
+  const period = periodBack(24);
   const day = dayOf(period, 15);
   const { order, products } = await twoTripOrder(page, period, 'P52-03');
   const beforeStock = await p51Stock(page, products);
@@ -383,7 +388,10 @@ test('P5-2 多趟整单 422、单趟隔离与已关账 409：其他趟/库存不
   await firstTrip.getByRole('button', { name: '更正本趟业务日期', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await drawer.getByLabel('新业务日期', { exact: true }).fill(dayOf(period, 20));
+  await drawer.getByLabel('新业务日期', { exact: true }).press('Enter');
   await drawer.getByLabel('更正原因', { exact: true }).fill('只更正第 1 趟');
+  const backdate = drawer.getByRole('checkbox', { name: /我确认回填/ });
+  if (await backdate.count()) await backdate.check();
   const corrected = page.waitForResponse((response) => response.url().endsWith('/date-corrections') && response.request().method() === 'POST');
   await drawer.getByRole('button', { name: '提交更正', exact: true }).click();
   expect((await corrected).status()).toBe(200);
@@ -411,7 +419,10 @@ test('P5-2 多趟整单 422、单趟隔离与已关账 409：其他趟/库存不
   await closedRow.getByRole('button', { name: '更正本趟业务日期', exact: true }).click();
   const closedDrawer = page.getByRole('dialog');
   await closedDrawer.getByLabel('新业务日期', { exact: true }).fill(dayOf(period, 21));
+  await closedDrawer.getByLabel('新业务日期', { exact: true }).press('Enter');
   await closedDrawer.getByLabel('更正原因', { exact: true }).fill('关账后更正应被拦截');
+  const closedBackdate = closedDrawer.getByRole('checkbox', { name: /我确认回填/ });
+  if (await closedBackdate.count()) await closedBackdate.check();
   const blocked = page.waitForResponse((response) => response.url().endsWith('/date-corrections') && response.request().method() === 'POST');
   await closedDrawer.getByRole('button', { name: '提交更正', exact: true }).click();
   expect((await blocked).status()).toBe(409);
