@@ -167,6 +167,13 @@ export async function addPendingItem(
       pendingItemSchema,
     );
     if (previous) return previous;
+    if (input.clientKey) {
+      const existing = await tx.get(
+        `${itemSelect} WHERE trip_id=? AND client_key=?`,
+        [tripId, input.clientKey],
+      );
+      if (existing) return mapItem(existing);
+    }
     const order = await getOrder(tx, orderId);
     ensure(order.ownerCode, 'OWNER_MISSING', '出库单缺少货主，不能登记待归行');
     ensure(
@@ -175,13 +182,6 @@ export async function addPendingItem(
       '单据已结单，不能登记待归行',
     );
     await assertTripOpen(tx, orderId, tripId);
-    if (input.clientKey) {
-      const existing = await tx.get(
-        `${itemSelect} WHERE trip_id=? AND client_key=?`,
-        [tripId, input.clientKey],
-      );
-      if (existing) return mapItem(existing);
-    }
     if (order.lines.some((line) => line.productCode === input.productCode))
       throw new AppError('PENDING_ITEM_PRODUCT_IN_PLAN', '该商品已在正式计划中，请直接在对应计划行登记', 422);
     const product = await activeProduct(tx, input.productCode, order.ownerCode);

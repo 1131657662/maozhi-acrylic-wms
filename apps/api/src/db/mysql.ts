@@ -8,6 +8,7 @@ type Values = readonly (string | number | null | Buffer)[];
 export class Database {
   private wrote = false;
   private namedLocks = new Set<string>();
+  private lockDepth = 0;
   constructor(private readonly executor: Pool | PoolConnection, private readonly pool?: Pool,
     readonly readCacheClock = { version: 0 }) {}
   async all(sql: string, values: Values = []): Promise<Row[]> {
@@ -54,12 +55,14 @@ export class Database {
     const connection = await this.pool.getConnection();
     let reusable = true;
     const db = new Database(connection, undefined, this.readCacheClock);
+    db.lockDepth = 1;
     try { return await work(db); }
     catch (error) {
       if (error instanceof TransactionOutcomeUnknown) { reusable = false; connection.destroy(); }
       throw error;
     }
     finally {
+      db.lockDepth = 0;
       if (reusable) {
         await db.releaseNamedLocks();
         connection.release();
@@ -68,10 +71,12 @@ export class Database {
   }
   async transaction<T>(work: (db: Database) => Promise<T>): Promise<T> {
     if (!this.pool) {
+      this.lockDepth += 1;
       try {
         return await work(this);
       } finally {
-        await this.releaseNamedLocks();
+        this.lockDepth -= 1;
+        if (this.lockDepth === 0) await this.releaseNamedLocks();
       }
     }
     return this.withConnection((db) => executeTransaction(db, work));

@@ -2,6 +2,7 @@ import { WORKBENCH } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { select } from './metrics.ts';
+import { outboundActuals } from '../web-lists/outbound-actual.ts';
 
 const outbound =
   "FROM outbound_orders o WHERE o.source_del_flag=0 AND o.source_id IS NULL AND o.status IN ('open','frozen','partially_shipped')";
@@ -46,10 +47,43 @@ const items = categories
   .join(' UNION ALL ');
 export async function pendingRows(db: Database, asOf: string) {
   const staleBefore = sqlDate(new Date(Date.parse(asOf) - WORKBENCH.staleDays * WORKBENCH.dayMs).toISOString());
-  return db.all(
+  const rows = await db.all(
     `WITH counts AS (${counts}),items AS (${items})
     ${select} items.*,counts.total,counts.missing_time FROM items JOIN counts ON counts.kind=items.kind
     ORDER BY items.kind,items.at DESC,items.id DESC`,
     [staleBefore, staleBefore],
   );
+  // O10 count must cover all remaining-positive orders, not only the top-N items.
+  const candidates = await db.all(
+    `SELECT o.id,o.status,o.scan_closed_at AS scanClosedAt FROM outbound_orders o
+     WHERE o.source_del_flag=0 AND o.source_id IS NULL AND o.status IN ('open','frozen','partially_shipped')`,
+  );
+  const actuals = candidates.length
+    ? await outboundActuals(
+        db,
+        candidates.map((row) => String(row.id)),
+      )
+    : new Map();
+  const hasRemaining = (id: string) => {
+    const value = actuals.get(id);
+    return Boolean(value && (value.remainingPackages > 0 || value.remainingWeightGrams > 0));
+  };
+  const outboundRows = candidates.filter((row) => hasRemaining(String(row.id)));
+  const outboundTotal = outboundRows.length;
+  const outboundMissing = outboundRows.filter(
+    (row) => row.status === 'frozen' && row.scanClosedAt == null,
+  ).length;
+  const staleTotal = outboundRows.filter(
+    (row) => row.scanClosedAt != null && String(row.scanClosedAt) <= staleBefore,
+  ).length;
+  for (const row of rows) {
+    if (row.kind === 'outbound') {
+      row.total = outboundTotal;
+      row.missing_time = outboundMissing;
+    } else if (row.kind === 'stale') {
+      row.total = staleTotal;
+      row.missing_time = 0;
+    }
+  }
+  return rows;
 }

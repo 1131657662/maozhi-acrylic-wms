@@ -60,6 +60,26 @@ export async function loadedByLine(db: Database, orderId: string): Promise<Map<s
     [tripId],
   ))
     add(String(row.lineId), Number(row.packages), Number(row.weightGrams));
+  const drafts = new Map<string, LineLoad>();
+  for (const row of await db.all(
+    `SELECT line_id AS lineId,COALESCE(SUM(packages),0) AS packages,
+      COALESCE(SUM(weight_grams),0) AS weightGrams
+     FROM outbound_trip_lines
+     WHERE trip_id=? AND disposition<>'unrecorded'
+     GROUP BY line_id`,
+    [tripId],
+  ))
+    drafts.set(String(row.lineId), {
+      packages: Number(row.packages),
+      weightGrams: Number(row.weightGrams),
+    });
+  for (const [lineId, draft] of drafts) {
+    const current = result.get(lineId) ?? { packages: 0, weightGrams: 0 };
+    result.set(lineId, {
+      packages: Math.max(current.packages, draft.packages),
+      weightGrams: Math.max(current.weightGrams, draft.weightGrams),
+    });
+  }
   return result;
 }
 
