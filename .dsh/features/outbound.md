@@ -180,3 +180,12 @@ scan_closed_at 独立于 status，只表示「结束扫码」
 - `docs/FULLSTACK_AUDIT.md` 记录的 F11「Web 清点粘贴候选逐条串行校验」已在本分支改为批量校验（`POST /outbound/:id/scan-candidates/check`，每批 ≤100），分支 `codex/f11-paste-batch` 尚未合并；F11/F12 台账状态见 `docs/AUDIT_FINDINGS.md`。
 - 「部分发货后可修改计划行」的字段范围由 `shipmentPlanSchema`（严格对象）与 `updatePlanLines` 决定：不接受 P3-3a 的批次/等级/计量字段；需要改这些字段时只能在 `open` 状态走 `PATCH /outbound/:id`。
 - 扫码记录的 `payload_hash` 只覆盖 `{planId, fact}`；若上下文（作业行归属）变化，另由 `context_hash` 拦截。
+## 8. P5-1 趟次、改货与余量（2026-12-06）
+
+- 迁移 053 新增 `outbound_trips`/`outbound_trip_lines`/`outbound_pending_items`/`outbound_plan_changes`/`outbound_plan_change_lines`/`outbound_line_closures`/`outbound_trip_vehicle_changes`，并给 `outbound_shipments.trip_id`、作业会话/扫码事实/计划行加关联列；旧库未迁移时 P5-1 新接口 409 `SCHEMA_NOT_MIGRATED`，既有发货/扫码/确认/短关/更正不中断。
+- 趟次：`POST/GET /outbound/:id/trips`、`GET/PATCH /outbound/:id/trips/:tripId`、`cancel`、`vehicle`；确认时绑定 `trip_id` 并固化本趟四态，一趟确认一条发货记录。空车换车=原趟 cancelled（旧车号留痕）+ 新趟 loading 新车号，`GET /outbound/:id/trips/vehicle-changes` 读历史。
+- 计划变更：`POST /outbound/:id/plan-changes` 一次保存 add_line/increase/decrease/end_pending；保留原行/合同/已确认趟次；低于有效已发 `PLAN_BELOW_SHIPPED`、低于当前趟已装/草稿 `PLAN_BELOW_LOADED`；变更写头/行台账；兼容 `PATCH /outbound/:id/plan` 同步台账。
+- 结束行待发：`POST /outbound/:id/lines/:lineId/end-pending` 记录取消包/吨/原因/人/时间，不写库存/流水；最后一行 409 `SHORT_CLOSE_ADMIN_REQUIRED`；活动装车/待归行 409 `LINE_HAS_ACTIVE_ITEMS`；短关为剩余行写逐行结束证据。
+- 006 待归行：`GET/POST /outbound/:id/trips/:tripId/pending-items` + assign/revoke；未归行/归入未装行确认 422；正式加行后归行，确认只扣 006 实际量；clientKey 重放同 ID，跨单 tripId+ck 404。
+- 读模型：详情/发货/出库列表剩余 = max(计划 − 有效已发 − 已结束待发, 0)；`GET /outbound/trip-summaries?ids=` 批量 chip 摘要（最多 100，未知 found:false）；工作台 pending/stale 全量剩余>0 或存在 activeTrip，API count 与 Web 可见规则一致。
+- 不变量：只读/作业/计划/待归行/结束行均不写 `stock`/`stock_buckets`/`stock_journal`/发货；库存只由 Web 确认在单事务写入；PDA/小程序冻结，仅保持旧报文兼容。
