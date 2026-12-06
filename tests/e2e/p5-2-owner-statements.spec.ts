@@ -352,9 +352,10 @@ test('P5-2 权限：operator 只读，页面无生成/更正入口，写请求�
 
 test('P5-2 多趟整单 422、单趟隔离与已关账 409：其他趟/库存不变，关账月仍可重印月单', async ({ page }) => {
   test.setTimeout(120_000);
-  // FL-17：2026-09 被 business-date.spec 的 pending inbound RK-20260905-001 占用；
-  // 本用例改用专用历史月份，避免与其他 spec 共享关账月份。
-  const period = periodBack(24);
+  // FL-17/FL-18：periodBack(3) 被 business-date.spec 的 pending inbound RK-20260905-001 占用；
+  // periodBack(14) 无其他 spec 使用，且比 period-close 的 monthsBack(16..20) 目标月份更晚，
+  // 避免 P5-2 已确认流水计入 period-close 目标月末快照。
+  const period = periodBack(14);
   const day = dayOf(period, 15);
   const { order, products } = await twoTripOrder(page, period, 'P52-03');
   const beforeStock = await p51Stock(page, products);
