@@ -3,6 +3,9 @@ import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { select } from './metrics.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+
+const ACTUALS_CHUNK = 200;
 
 const outbound =
   "FROM outbound_orders o WHERE o.source_del_flag=0 AND o.source_id IS NULL AND o.status IN ('open','frozen','partially_shipped')";
@@ -58,17 +61,29 @@ export async function pendingRows(db: Database, asOf: string) {
     `SELECT o.id,o.status,o.scan_closed_at AS scanClosedAt FROM outbound_orders o
      WHERE o.source_del_flag=0 AND o.source_id IS NULL AND o.status IN ('open','frozen','partially_shipped')`,
   );
-  const actuals = candidates.length
-    ? await outboundActuals(
-        db,
-        candidates.map((row) => String(row.id)),
+  const candidateIds = candidates.map((row) => String(row.id));
+  const actuals = new Map<string, { remainingPackages: number; remainingWeightGrams: number }>();
+  for (let start = 0; start < candidateIds.length; start += ACTUALS_CHUNK) {
+    const chunk = candidateIds.slice(start, start + ACTUALS_CHUNK);
+    for (const [id, value] of await outboundActuals(db, chunk)) actuals.set(id, value);
+  }
+  const activeOrders = (await p51Ready(db))
+    ? new Set(
+        (
+          await db.all(
+            "SELECT DISTINCT order_id AS orderId FROM outbound_trips WHERE status IN ('loading','weight_pending')",
+          )
+        ).map((row) => String(row.orderId)),
       )
-    : new Map();
+    : new Set<string>();
   const hasRemaining = (id: string) => {
     const value = actuals.get(id);
     return Boolean(value && (value.remainingPackages > 0 || value.remainingWeightGrams > 0));
   };
-  const outboundRows = candidates.filter((row) => hasRemaining(String(row.id)));
+  const outboundRows = candidates.filter((row) => {
+    const id = String(row.id);
+    return hasRemaining(id) || activeOrders.has(id);
+  });
   const outboundTotal = outboundRows.length;
   const outboundMissing = outboundRows.filter(
     (row) => row.status === 'frozen' && row.scanClosedAt == null,

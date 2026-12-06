@@ -169,19 +169,19 @@ export async function addPendingItem(
     if (previous) return previous;
     if (input.clientKey) {
       const existing = await tx.get(
-        `${itemSelect} WHERE trip_id=? AND client_key=?`,
-        [tripId, input.clientKey],
+        `${itemSelect} WHERE order_id=? AND trip_id=? AND client_key=?`,
+        [orderId, tripId, input.clientKey],
       );
       if (existing) return mapItem(existing);
     }
     const order = await getOrder(tx, orderId);
     ensure(order.ownerCode, 'OWNER_MISSING', '出库单缺少货主，不能登记待归行');
+    await assertTripOpen(tx, orderId, tripId);
     ensure(
       ['open', 'partially_shipped'].includes(order.status),
       'PLAN_CLOSED',
       '单据已结单，不能登记待归行',
     );
-    await assertTripOpen(tx, orderId, tripId);
     if (order.lines.some((line) => line.productCode === input.productCode))
       throw new AppError('PENDING_ITEM_PRODUCT_IN_PLAN', '该商品已在正式计划中，请直接在对应计划行登记', 422);
     const product = await activeProduct(tx, input.productCode, order.ownerCode);
@@ -328,6 +328,7 @@ export async function revokePendingItem(
     if (previous) return previous;
     await assertTripOpen(tx, orderId, tripId);
     const before = await item(tx, tripId, itemId);
+    if (before.orderId !== orderId) throw new AppError('PENDING_ITEM_NOT_FOUND', '待归行不属于本单', 404);
     if (before.status === 'revoked') return before;
     await tx.run(
       `UPDATE outbound_pending_items SET status='revoked',revoked_by=?,revoked_at=?,revoke_reason=?

@@ -9,6 +9,7 @@ export const p51Copy = {
   tripHistory: '历史趟次',
   currentTrip: '当前趟',
   noTrip: '尚未开始装车',
+  needTrip: '本趟尚未建立，请先开始当前趟。',
   noTripHint: (tripNo: number) => `首次装车或点击「开始第 ${tripNo} 趟」后形成当前趟；本趟确认前不写库存。`,
   historyEmpty: '暂无历史趟次。',
   lineTitle: '行余量',

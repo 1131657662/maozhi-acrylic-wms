@@ -6,6 +6,7 @@ import {
 import { request } from '../../../api/client';
 import { useSubmissionKey } from '../../../components/form-protection/use-submission-key';
 import { p51Keys, refreshP51 } from './keys';
+import { p51Copy } from './copy';
 
 type PendingItemAssign = { lineId: string };
 type PendingItemRevoke = { reason?: string | null };
@@ -27,7 +28,7 @@ function usePendingMutation<TInput>(
   const intent = useSubmissionKey();
   return useMutation({
     mutationFn: ({ input, itemId }: { input: TInput; itemId?: string }) => {
-      if (!tripId) return Promise.reject(new Error('本趟尚未建立'));
+      if (!tripId) return Promise.reject(new Error(p51Copy.needTrip));
       return request(action(`/outbound/${orderId}/trips/${tripId}/pending-items${itemId ? `/${itemId}` : ''}`), schema, {
         method: 'POST',
         headers: { 'Idempotency-Key': intent.value() },
