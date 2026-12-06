@@ -1,7 +1,6 @@
 import { Descriptions, Drawer, Table, Tag, Typography } from 'antd';
 import {
   pendingItemStatusLabels,
-  tonnes,
   type PendingItemList,
   type TripDetail,
   type WorkList,
@@ -83,7 +82,7 @@ export function LineSourceDrawer({ open, line, trip, workList, pending, close }:
             columns={[
               { title: text.sourceBarcode, render: (_, item) => item.barcode ?? '—' },
               { title: text.sourcePieces, align: 'right', dataIndex: 'pieceCount' },
-              { title: text.pendingWeight, align: 'right', render: (_, item) => `${tonnes(item.weightGrams)} 吨` },
+              { title: text.pendingWeight, align: 'right', render: (_, item) => text.weightTonnes(item.weightGrams) },
               {
                 title: text.sourceStatus,
                 render: (_, item) => <Tag>{item.status === 'active' ? text.sourceActive : text.sourceClosed}</Tag>,
@@ -100,7 +99,7 @@ export function LineSourceDrawer({ open, line, trip, workList, pending, close }:
             columns={[
               { title: text.sourceBarcode, render: (_, item) => item.barcode ?? '—' },
               { title: text.sourcePieces, align: 'right', dataIndex: 'pieces' },
-              { title: text.pendingWeight, align: 'right', render: (_, item) => `${tonnes(item.weightGrams)} 吨` },
+              { title: text.pendingWeight, align: 'right', render: (_, item) => text.weightTonnes(item.weightGrams) },
               {
                 title: text.sourceStatus,
                 render: (_, item) => <Tag>{pendingItemStatusLabels[item.status]}</Tag>,

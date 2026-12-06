@@ -1,4 +1,5 @@
 import { tonnes } from '@wms/contracts';
+import { gramsToKilograms } from '../../document-lines/measure-format';
 
 /** P5-1 趟次、改货与余量的中文文案；界面不展示库值、UUID 或内部编号。 */
 export const p51Copy = {
@@ -50,6 +51,10 @@ export const p51Copy = {
   viewSource: '查看来源',
   noLineAction: '—',
   quantity: (packages: number, grams: number) => `${packages} 包 / ${tonnes(grams)} 吨`,
+  weightTonnes: (grams: number) => `${tonnes(grams)} 吨`,
+  pieceWeightKg: (grams: number) => `${gramsToKilograms(grams)} kg`,
+  piecesCount: (pieces: number) => `${pieces} 件`,
+  lineOption: (lineNo: number, quantity: string) => `${lineNo} 行 · ${quantity}`,
   vehicleDialogTitle: '空车换车',
   vehicleDialogHint:
     '仅适用于本趟没有任何装车记录或待归行的空车。原趟按空车取消结束并保留旧车号，新车号开始下一趟；待发数量不变，不写库存。',

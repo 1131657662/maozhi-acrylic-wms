@@ -6,20 +6,14 @@ import { p51Keys } from '../outbound/p5-1/keys';
 
 const NO_ITEMS: WorkbenchTodo[] = [];
 
-type PendingData = NonNullable<Workbench['pending']['data']>;
-type Metric = PendingData['total'];
-
 function orderIdOf(href: string): string {
   return /\/outbound\/([^/?#]+)/.exec(href)?.[1] ?? '';
 }
 
-function decrease(metric: Metric, by: number): Metric {
-  return metric.value == null || by <= 0 ? metric : { ...metric, value: Math.max(0, metric.value - by) };
-}
-
 /**
- * P5-1 O10：工作台「待发货」只保留仍有待发数量或存在活动趟次的单。
- * API 待办仍按状态取数，Web 在展示层逐个核对剩余；读取失败时保守保留，避免误吞待办。
+ * P5-1 O10：工作台「待发货」可见项只保留仍有待发数量或存在活动趟次的单。
+ * t10 起 API count 已按全量剩余>0 计算；Web 只过滤 top-N 可见项，不再按可见项扣减计数。
+ * 读取失败时保守保留，避免误吞待办。
  */
 export function useOutboundO10(data: Workbench): Workbench {
   const pending = data.pending.data;
@@ -62,10 +56,8 @@ export function useOutboundO10(data: Workbench): Workbench {
       ...data.pending,
       data: {
         ...pending,
-        total: decrease(pending.total, removed),
         outbound: {
           ...pending.outbound,
-          count: decrease(pending.outbound.count, removed),
           items: visible,
         },
       },

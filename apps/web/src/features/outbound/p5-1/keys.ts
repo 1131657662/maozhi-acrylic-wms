@@ -5,6 +5,7 @@ import {
   tripDetailSchema,
   tripListSchema,
   tripVehicleChangeListSchema,
+  tripSummaryListSchema,
 } from '@wms/contracts';
 import { request } from '../../../api/client';
 
@@ -24,6 +25,14 @@ export const p51Keys = createQueryKeys('outbound-p51', {
   vehicleChanges: (orderId: string) => ({
     queryKey: [orderId],
     queryFn: () => request(`/outbound/${orderId}/trips/vehicle-changes`, tripVehicleChangeListSchema),
+  }),
+  tripSummaries: (ids: string[]) => ({
+    queryKey: [ids],
+    queryFn: () =>
+      request(
+        `/outbound/trip-summaries?ids=${encodeURIComponent(ids.join(','))}`,
+        tripSummaryListSchema,
+      ),
   }),
 });
 

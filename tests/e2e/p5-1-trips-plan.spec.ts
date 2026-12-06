@@ -281,9 +281,18 @@ test('P5-1 列表趟次提示：装车中 / 待补重量 / 空车取消', async 
       ).json()
     ).data,
   );
+  const summaryCalls: string[] = [];
+  const perOrderTripCalls: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/outbound/trip-summaries') summaryCalls.push(path);
+    else if (/^\/api\/v1\/outbound\/[^/]+\/trips$/.test(path)) perOrderTripCalls.push(path);
+  });
   await page.goto(`/outbound?keyword=${encodeURIComponent(first.order.orderNo)}`);
   const firstRow = page.getByTestId('outbound-list').locator('tbody tr[data-row-key]').first();
   await expect(firstRow.getByTestId(`trip-hint-${first.order.id}`)).toHaveText('装车中');
+  expect(summaryCalls.length).toBe(1);
+  expect(perOrderTripCalls).toEqual([]);
 
   const saved = await p51Send(
     page,
@@ -307,6 +316,7 @@ test('P5-1 列表趟次提示：装车中 / 待补重量 / 空车取消', async 
   expect(saved.status()).toBe(200);
   await page.reload();
   await expect(firstRow.getByTestId(`trip-hint-${first.order.id}`)).toHaveText('待补重量');
+  expect(perOrderTripCalls).toEqual([]);
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await page.screenshot({
@@ -414,7 +424,7 @@ test('P5-1 工作台待发货 O10：剩余为 0 且无活动趟的单不再显�
   const raw = workbenchSchema.parse((await (await p51Get(page, '/web/dashboard')).json()).data);
   const rawOutbound = raw.pending.data!.outbound;
   expect(rawOutbound.items.some((item) => item.href.includes(order.id))).toBe(true);
-  const expected = (rawOutbound.count.value ?? 1) - 1;
+  const expected = rawOutbound.count.value ?? 0;
   await page.goto('/');
   const group = page.locator('.wb-group[data-group="outbound"]');
   await expect(group).not.toContainText(order.orderNo);
@@ -428,7 +438,7 @@ test('P5-1 工作台待发货 O10：剩余为 0 且无活动趟的单不再显�
       animations: 'disabled',
     });
   }
-  console.log('P51_WEB_O10 hidden=1 count=' + expected);
+  console.log('P51_WEB_O10 hidden=1 apiCount=' + expected);
 });
 
 async function tripId(page: Page, orderId: string): Promise<string> {

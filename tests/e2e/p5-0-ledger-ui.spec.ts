@@ -63,13 +63,26 @@ test('P5-0 A7 商品下拉按当前货主过滤，未选货主禁用，切换货
 test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径', async ({ page }) => {
   const dashboard = (await (await page.request.get('/api/v1/web/dashboard')).json()).data;
   const pending = dashboard.pending.data;
-  const totals = async (path: string) =>
-    (await (await page.request.get(`/api/v1/web/lists/${path}`)).json()).data.total as number;
-  expect(await totals('outbound?quickStatus=pending&page=1&pageSize=20')).toBe(pending.outbound.count.value);
+  const list = async (path: string) =>
+    (await (await page.request.get(`/api/v1/web/lists/${path}`)).json()).data as {
+      total: number;
+      items: Array<{ remainingPackages: number; remainingWeightGrams: number }>;
+    };
+  const totals = async (path: string) => (await list(path)).total;
+  const remainingPositive = async (path: string) =>
+    (await list(path)).items.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0).length;
+  // P5-1 O10：工作台待发货只计剩余>0 的单，列表快捷筛选仍按状态取数，不能再用 total 直接相等。
+  const pendingOutbound = await list('outbound?quickStatus=pending&page=1&pageSize=200');
+  expect(pendingOutbound.total).toBeLessThanOrEqual(200);
+  expect(pendingOutbound.items.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0)).toHaveLength(
+    pending.outbound.count.value,
+  );
   expect(await totals('inbound?postingState=pending&history=live&page=1&pageSize=20')).toBe(
     pending.inbound.count.value,
   );
-  expect(await totals('outbound?quickStatus=pending&stale=true&page=1&pageSize=20')).toBe(pending.stale.count.value);
+  expect(await remainingPositive('outbound?quickStatus=pending&stale=true&page=1&pageSize=200')).toBe(
+    pending.stale.count.value,
+  );
   await page.goto('/');
   const todos = page.getByTestId('workbench-todos');
   await expect(todos).toBeVisible();

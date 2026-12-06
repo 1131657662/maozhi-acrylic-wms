@@ -1,8 +1,7 @@
 import { Alert, App, Button, Flex, Popconfirm, Select, Table, Tag, Typography } from 'antd';
-import { pendingItemStatusLabels, tonnes, type PendingItem, type PendingItemList } from '@wms/contracts';
+import { pendingItemStatusLabels, type PendingItem, type PendingItemList } from '@wms/contracts';
 import { useState } from 'react';
 import { RequestError } from '../../../components/RequestError';
-import { gramsToKilograms } from '../../document-lines/measure-format';
 import type { OutboundDocument } from '../object-header';
 import { p51Copy as text, P51_UI } from './copy';
 import { useAssignPendingItem, useRevokePendingItem } from './use-pending-items';
@@ -96,14 +95,14 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                   title: text.pendingItemWeight,
                   width: 120,
                   align: 'right',
-                  render: (_, item) => `${gramsToKilograms(item.unitWeightGrams)} kg`,
+                  render: (_, item) => text.pieceWeightKg(item.unitWeightGrams),
                 },
                 { title: text.pendingPieces, width: 80, align: 'right', dataIndex: 'pieces' },
                 {
                   title: text.pendingWeight,
                   width: 130,
                   align: 'right',
-                  render: (_, item) => `${tonnes(item.weightGrams)} 吨`,
+                  render: (_, item) => text.weightTonnes(item.weightGrams),
                 },
                 { title: text.pendingSource, width: 100, render: (_, item) => sourceLabels[item.source] },
                 {
@@ -145,10 +144,10 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                               onChange={(lineId) => setTargets((current) => ({ ...current, [item.id]: lineId }))}
                               options={lines.map((line) => ({
                                 value: line.id,
-                                label: `${lineNo(order.lines, line.id)} 行 · ${text.quantity(
-                                  line.plannedPackages,
-                                  line.plannedWeightGrams,
-                                )}`,
+                                label: text.lineOption(
+                                  lineNo(order.lines, line.id),
+                                  text.quantity(line.plannedPackages, line.plannedWeightGrams),
+                                ),
                               }))}
                             />
                             <Button size="small" onClick={() => void submitAssign(item)}>

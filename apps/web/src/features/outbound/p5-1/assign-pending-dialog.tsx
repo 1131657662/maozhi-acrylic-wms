@@ -56,7 +56,7 @@ export function AssignPendingDialog({ open, order, tripId, line, items, close }:
               ]}
             >
               <List.Item.Meta
-                title={item.barcode ?? `${item.pieces} 件`}
+                title={item.barcode ?? text.piecesCount(item.pieces)}
                 description={
                   <Typography.Text type="secondary">
                     {text.quantity(item.pieces, item.weightGrams)}
