@@ -426,6 +426,7 @@ ALTER TABLE outbound_lines
 | 方法 | 路径 | 请求/响应 | 权限 | 说明 |
 |---|---|---|---|---|
 | GET | `/outbound/:id/trips` | `{ items:[trip], current:trip\|null, nextTripNo }` | 登录 Web | 当前趟 + 历史趟（含已确认/取消）、各趟包/吨与待归行计数 |
+| GET | `/outbound/trip-summaries?ids=...` | `{ items:[{orderId,found,tripStatus,tripNo,currentTrip,lastTrip,nextTripNo,tripCount}] }` | 登录 Web | 列表 chip 批量只读摘要；最多 100 个；未知 id 返回 `found:false`，不写链 |
 | POST | `/outbound/:id/trips` | `{ revision,digest, vehicleNo? }` → `trip` | operator/admin | 开始下一趟；已有活动趟 → 409 `TRIP_ALREADY_OPEN` 返回现有 |
 | PATCH | `/outbound/:id/trips/:tripId` | `{ revision,digest, lines:[{lineId,disposition,actualPackages?,actualWeightGrams?,notShippedReason?}] , status? }` | operator/admin | 保存当前趟草稿；存在待补行可置 `weight_pending`；不改库存 |
 | POST | `/outbound/:id/trips/:tripId/cancel` | `{ revision,digest,reason }` | operator/admin | 空车取消；有活动项/待归行 → 409 |
@@ -597,4 +598,7 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 - 2026-12-06 t7（提交 `942f635`，按 t5 1-6 修复）：旧库条码归属守卫先判 `p51Ready` 且不 JOIN 新表；`PATCH /outbound/:id/plan` 复用计划变更守卫（已结束 409、低于已装/已发 422）；同货主同包跨单并发使用 MySQL advisory lock + 锁定读；`loadedByLine` 只算当前活动趟；已结束行确认实发 409；空车换车改为原趟 `cancelled`+下一趟新车号+`GET /outbound/:id/trips/vehicle-changes`；`clientKey` 在正式加行后重放仍幂等。新增 `p5-1-fix` 回归。
 - 2026-12-06 t7 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1` 18/18（fix 7 + migration 2 + trips 4 + plan 5）；定向回归 49/49；跨单并发 3 次 200/409；未改 Web、未应用预览/样本库、未合并 master。
 - 2026-12-06 t10（提交 `7d4547e`，t9 F1/F2/F6/F7）：`Database.transaction` 按事务深度持有 named lock，仅最外层提交/回滚后释放（嵌套 `getOrder` 不提前释放）；工作台 pending/stale 计数改为全量剩余>0，不按 top5；`clientKey` 在趟次确认后重放仍返回原待归行；`loadedByLine` 纳入当前趟 `outbound_trip_lines` 草稿（与作业项/已归行取逐行较大值），上一趟不阻塞。新增 `p5-1-fix2` 并发回归。
+- 2026-12-06 t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` 5/5；scan/pending 并发 3 次 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。
+- 2026-12-06 t13（提交 `c1e3968`）：新增 `GET /outbound/trip-summaries?ids=` 只读批量趟次摘要，一次返回 found/tripStatus/tripNo/currentTrip/lastTrip/nextTripNo/tripCount，消除列表 chip 的 N+1；最多 100 个 id，空/超限 422，未知 id `found:false`，旧库 409；无写链/无迁移/不改 Web。
+- 2026-12-06 t13 验证：`npm run typecheck` exit 0；`p5-1-trip-summary` 3/3；与 P5-1 fix/fix2/trips 合跑 19/19；旧库 409、空/超限 422、未知 found:false、匿名 401、PDA 403；未改 Web、无迁移/写链。
 - 2026-12-06 t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` 5/5；scan/pending 并发 3 次 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。

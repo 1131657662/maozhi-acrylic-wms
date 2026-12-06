@@ -244,6 +244,7 @@
 | POST | /api/v1/catalog/handoffs/{id}/bind | web | 按原单批量补齐 ERP 作业上下文；不改原事实 |
 | POST | /api/v1/catalog/handoffs/{id}/clients | web | 实物清点后审计关联旧会话/设备；不清零计数 |
 | POST | /api/v1/catalog/handoffs/{id}/confirm | web | 原正文全部收妥、清单完整且旧协议水位未变才确认交接 |
+| GET | /api/v1/outbound/trip-summaries | web | 按单据 ids 批量读取趟次 chip 摘要（只读，未知 id 返回 found:false） |
 | GET | /api/v1/outbound/{id}/trips | web | 本单全部趟次与当前趟；确认前只读作业结果，不写库存 |
 | POST | /api/v1/outbound/{id}/trips | web | 开始下一趟；同一单同一时刻只允许一个活动趟 |
 | GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿与已记合计；不写库存 |
