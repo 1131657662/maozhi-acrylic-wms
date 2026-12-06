@@ -16,7 +16,7 @@ L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射
 |---|---|
 | L0 `npm run check:preflight` | **exit 0**：typecheck + `check:copy`（0 命中）+ `check:design-tokens`（现有 18 / 新增 0）+ `check:hover-tooltip`（0 裸 DOM title），不启动浏览器 |
 | L1 `npm run test:e2e:impact` | 119 个 spec / **103 个 map 前缀**全量映射；变更集含 git diff（含删除）与未跟踪文件；custom-fields 子目录只选 `custom-fields.spec.ts`，inbound/outbound 各自 spec；无映射路径列出并 **exit 1**；实跑只跑 `business-date.spec.ts`（1 passed，42.0s） |
-| L2 / L3 口径 | 已写入 `AGENTS.md` 与 `DECISION_LOG` PRE-0…PRE-5；L2 不跑完整 test/E2E，L3 合并前完整 test + 完整 E2E 各一次；L3 后改代码重跑受影响 E2E |
+| L2 / L3 口径 | 已写入 `AGENTS.md` 与 `DECISION_LOG` PRE-0…PRE-5；L2 不跑完整 test/E2E，L3 合并前完整 test + 完整 E2E 各一次；**L3 后只允许 docs 变化，产品/测试代码再改必须新 SHA 再做新 L3**（TB-5；原「L3 后改代码重跑受影响 E2E」已被取代，历史保留） |
 | 产品影响 | **零产品代码/接口/契约/迁移/库存改动**；未写 `maozhi_dev_sample`；已合并 master（merge `effd89b`） |
 | 遗留 | 完整 L3 未执行（本次合并按用户授权，不宣称完整 test/E2E 通过）；design-tokens B0 8 条待 UI token 批清理；AF-TP-3（custom-fields 子目录只跑自身 spec）为设计取舍，由 L3 全量兜底 |
 
@@ -78,7 +78,7 @@ L0 文案静态扫描 + allowlist、L1 impact-map 变更路径→E2E（无映射
 | L2 批次收口 | `npm run build` + 定向 API/单测 + L1 受影响 E2E；不跑完整 `npm run test` 与完整 E2E | 同上；`DECISION_LOG` PRE-4 |
 | L3 合并队列 | 合并 master 前完整 `npm run test` 与完整 `npm run test:e2e`（主套件 + 目录套件）各一次；硬门禁 | `AGENTS.md`；`DECISION_LOG` PRE-5 |
 | impact-map 无映射 fail closed | 不得静默跳过或退回 smoke；新增/改名 spec 或目录必须同步映射，单测校验全部 spec 被映射 | `AGENTS.md`；L1 单测 |
-| L3 后改代码重跑 | L3 通过后又改产品代码，至少按 impact-map 重跑受影响 E2E，再决定是否重新全量；同一批不重复跑完整 E2E | `AGENTS.md`；`DECISION_LOG` PRE-5 |
+| L3 后只允许 docs 变化 | L3 通过后只允许 docs 变化；产品/测试代码再改必须新 SHA 再做一次新 L3，不得只跑 impact-map 就宣称 L3 仍通过。原句「L3 通过后又改产品代码，至少按 impact-map 重跑受影响 E2E，再决定是否重新全量；同一批不重复跑完整 E2E」已由 2026-12-06 TB-5 取代，历史保留 | `AGENTS.md`「L3 后只允许 docs 变化」；`DECISION_LOG` PRE-5/TB-5；`TEAM_TEST_GOVERNANCE.md` §5 |
 | 旧决定处理 | 旧「测试分层与验证节奏（2026-11-28）」标已废弃并保留历史；E2E P0 证据/flaky/登录预算继续有效 | `DECISION_LOG` 标题与本条；t4 复核 |
 
 ---
@@ -145,3 +145,4 @@ t4 只读评审 **verdict=pass**（分支 @`cef7ac3`，未改实现）：check:c
 - 2026-11-30：t6 `8b5436c` 修复 impact-map 未跟踪/删除与 `scripts/` 漏判，t7 复核 pass；本记录同步最终字节（HEAD `8b5436c`、103 前缀、18/18、108/108、AF-TP-1/2 关闭），`.dsh`/台账/计划/`DECISION_LOG` 同步；仍未合并 master、未跑完整 L3。
 - 2026-11-30：t8 `a0974ca` 同步 t7 后文档最终字节；t9 按用户授权以 `--no-ff` 合并 master（merge `effd89b`，parents `2ad1eb2` + `a0974ca`，origin/master 同步），本记录/台账/计划/`DECISION_LOG`/`.dsh` 改「已合并」并写入合并信息；合并后收尾在 `codex/test-preflight-closeout`（仅 docs/.dsh）。
 - 2026-12-06：补团队执行边界指针；L0–L3 定义与历史验收不变，新增 `TEAM_TEST_GOVERNANCE.md`（全量必跑、L3 未通过不得合并、防重跑、L2/L3 角色预算与台账）；只改文档，不改产品代码/测试/迁移。
+- 2026-12-06（t10）：§1「L2 / L3 口径」与 §3.3「L3 后改代码重跑」旧句对齐 TB-5——L3 后只允许 docs 变化；产品/测试代码再改必须新 SHA 再做一次新 L3；原句保留并标注被 TB-5 取代，历史不删。与 `DECISION_LOG` TB-5/PRE-5、`AGENTS.md` 新规则一致。
