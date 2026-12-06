@@ -44,6 +44,8 @@
 - t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` **5/5**；scan/pending 并发 3 次均 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。
 - t13（提交 `c1e3968`）：新增 `GET /outbound/trip-summaries?ids=` 只读批量摘要（found/tripStatus/tripNo/currentTrip/lastTrip/nextTripNo/tripCount），最多 100 个，空/超限 422、未知 id found:false、旧库 409；不改写链、不加迁移、不改 Web；新增 `p5-1-trip-summary` 测试。
 - t13 验证：`npm run typecheck` exit 0；`p5-1-trip-summary` 3/3；与 p5-1 fix/fix2/trips 合跑 19/19；旧库 409、空/超限 422、未知 found:false、匿名 401、PDA 403；未改 Web、无迁移、无写链。
+- t14（提交 `773dab5`）：`addPendingItem` clientKey 查询加 order_id 并先按 (orderId,tripId) 校验归属，跨单 B tripId+ck 在 A 单 404/409 且不返回 B；同单确认后重放仍 200 同 ID。工作台 pending/stale 候选纳入 activeTrip（remaining=0 也计数），`outboundActuals` 200 分片；F4-lite 待归行文案进 copy；新增 `p5-1-fix3` 跨单/活动趟回归。
+- t14 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix3` 2/2；fix3+workbench+fix2 11/11；attribution/report 7/7；跨单 B tripId+ck 在 A 单 404、A 无记录；活动趟零剩余计入 pending/stale；未合并 master。
 - 范围/边界：只做 Web + API；PDA/小程序冻结，只保证旧报文兼容；不改库存键/桶键/`stock_journal`/报表/`StockBalance`，不设预占/在途库存；月单/跨月/按趟更正归 P5-2，货主独立目录归 P5-3；不新造订单状态、不新增侧栏/路由。
 - 待确认项：趟次按单还是按车次（默认按单）、结束最后一行是否必须管理员短关（默认是）、有行结束时订单 `confirmed` 语义、减量低于当前趟已装是否禁止（默认禁止）、归行是否生成工作项（默认不生成）、已装趟是否允许换车（默认只允许空车）、历史会话/事实趟次回填（默认留空）、跨单查重是否含已确认事实（默认含）、结束行能否撤销（默认本批不做）、工作台是否按剩余 >0 统计（默认是）。
 - 任务：t2 053+趟次/确认/发货读模型/会话与事实关联；t3 计划变更/结束行/待归行/归行/跨单查重/剩余与工作台；t4 Web；t5 独立评审；t6 L3/验收/台账。分支从 `1db3ffb2` 新建，不回补。

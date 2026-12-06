@@ -601,4 +601,6 @@ t2/t3 的 contracts `index.ts` 与 `audit-registry.ts` 有交集，按任务串�
 - 2026-12-06 t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` 5/5；scan/pending 并发 3 次 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。
 - 2026-12-06 t13（提交 `c1e3968`）：新增 `GET /outbound/trip-summaries?ids=` 只读批量趟次摘要，一次返回 found/tripStatus/tripNo/currentTrip/lastTrip/nextTripNo/tripCount，消除列表 chip 的 N+1；最多 100 个 id，空/超限 422，未知 id `found:false`，旧库 409；无写链/无迁移/不改 Web。
 - 2026-12-06 t13 验证：`npm run typecheck` exit 0；`p5-1-trip-summary` 3/3；与 P5-1 fix/fix2/trips 合跑 19/19；旧库 409、空/超限 422、未知 found:false、匿名 401、PDA 403；未改 Web、无迁移/写链。
+- 2026-12-06 t14（提交 `773dab5`，t12 F6/F2/F4-lite）：`addPendingItem` 的 clientKey 查询加 `order_id` 约束并先校验 trip 归属；工作台 pending/stale 候选纳入当前活动趟（即使剩余=0），`outboundActuals` 按 200 分片；F4-lite 待归行“本趟尚未建立”文案进 `copy.ts`；补充跨单 clientKey 负向/活动趟计数回归。
+- 2026-12-06 t14 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix3` 2/2；fix3+workbench+fix2 11/11；跨单 404、活动趟计数、F4-lite copy、200 分片均通过；未合并 master。
 - 2026-12-06 t10 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix2` 5/5；scan/pending 并发 3 次 200/409；工作台 7 个零剩余单不计数、正剩余 +1（HTTP API count）；未改 Web、未合并 master。
