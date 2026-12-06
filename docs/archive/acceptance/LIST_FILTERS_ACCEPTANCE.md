@@ -12,7 +12,7 @@
 | 入库登记人精确匹配 | ref，created_by 索引 | 单一登记人样本按时间索引扫描 |
 | 出库建单人，命中 50 单 | 主表 ALL，估算 9,776 行，建计划证据按 operation_target 查找 | 主表使用 outbound_created，审计子查询每次估算 1 行 |
 
-入库两个新增前缀对 `!`、`%`、`_` 作字面转义，出库车号继续包含匹配。两类建单账号均精确匹配。入库行数超过 50,000 或查询 p95 超过 300ms 时补索引，跟踪见 [AUDIT_FINDINGS](AUDIT_FINDINGS.md)。迁移仍到 031。
+入库两个新增前缀对 `!`、`%`、`_` 作字面转义，出库车号继续包含匹配。两类建单账号均精确匹配。入库行数超过 50,000 或查询 p95 超过 300ms 时补索引，跟踪见 [AUDIT_FINDINGS](../../AUDIT_FINDINGS.md)。迁移仍到 031。
 
 API 覆盖字面通配符、非前缀输入、登记人、首条成功建计划证据、上海自然日边界和不相容条件。浏览器分别按随货单号、车号、登记人查询，并验证两处未提交值由任一查询提交，单端日期可录入、移除、保存和恢复。商品及其匹配方式共计一项，起止日期共计一项。快捷状态与抽屉条件交集为空时仍保留生效条件。
 
@@ -24,11 +24,11 @@ API 覆盖字面通配符、非前缀输入、登记人、首条成功建计划�
 
 | 页面 | 1440 × 960 | 1280 × 800 |
 |---|---|---|
-| 入库 | [工具栏](../.local/evidence/list-filters/inbound-1440-toolbar.png) · [抽屉](../.local/evidence/list-filters/inbound-1440-drawer.png) | [工具栏](../.local/evidence/list-filters/inbound-1280-toolbar.png) · [抽屉](../.local/evidence/list-filters/inbound-1280-drawer.png) |
-| 出库 | [工具栏](../.local/evidence/list-filters/outbound-1440-toolbar.png) · [抽屉](../.local/evidence/list-filters/outbound-1440-drawer.png) | [工具栏](../.local/evidence/list-filters/outbound-1280-toolbar.png) · [抽屉](../.local/evidence/list-filters/outbound-1280-drawer.png) |
+| 入库 | [工具栏](../../../.local/evidence/list-filters/inbound-1440-toolbar.png) · [抽屉](../../../.local/evidence/list-filters/inbound-1440-drawer.png) | [工具栏](../../../.local/evidence/list-filters/inbound-1280-toolbar.png) · [抽屉](../../../.local/evidence/list-filters/inbound-1280-drawer.png) |
+| 出库 | [工具栏](../../../.local/evidence/list-filters/outbound-1440-toolbar.png) · [抽屉](../../../.local/evidence/list-filters/outbound-1440-drawer.png) | [工具栏](../../../.local/evidence/list-filters/outbound-1280-toolbar.png) · [抽屉](../../../.local/evidence/list-filters/outbound-1280-drawer.png) |
 
 ## 自动化结果
 
-- 项目单测 688/688，失败、跳过、取消均为 0。[单测日志](../.local/evidence/list-filters/unit.log)
-- 相关 E2E 56/56，最终筛选及布局专项复跑 7/7，覆盖两页筛选、视图、三种导出范围、表格列偏好和既有入口。首轮专项发现单端开始日期丢失与抽屉组标题实测 14px，两项修复后复验通过。最终截图等待下拉项加载并核对中文选中值。[相关 E2E](../.local/evidence/list-filters/related-e2e.log) · [最终专项](../.local/evidence/list-filters/final-filters.log)
-- 严格类型检查与 Web 构建通过。Token 检查 494 个 Web 文件，既有 10 项，新增 0 项。[构建](../.local/evidence/list-filters/build-final.log) · [Token](../.local/evidence/list-filters/tokens.log)
+- 项目单测 688/688，失败、跳过、取消均为 0。[单测日志](../../../.local/evidence/list-filters/unit.log)
+- 相关 E2E 56/56，最终筛选及布局专项复跑 7/7，覆盖两页筛选、视图、三种导出范围、表格列偏好和既有入口。首轮专项发现单端开始日期丢失与抽屉组标题实测 14px，两项修复后复验通过。最终截图等待下拉项加载并核对中文选中值。[相关 E2E](../../../.local/evidence/list-filters/related-e2e.log) · [最终专项](../../../.local/evidence/list-filters/final-filters.log)
+- 严格类型检查与 Web 构建通过。Token 检查 494 个 Web 文件，既有 10 项，新增 0 项。[构建](../../../.local/evidence/list-filters/build-final.log) · [Token](../../../.local/evidence/list-filters/tokens.log)

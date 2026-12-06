@@ -8,8 +8,8 @@
 
 | 视口 | 改前 | 改后 | 提交按钮顶部 y：改前 → 改后 | 页面 scrollWidth：改前 → 改后 |
 |---|---|---|---:|---:|
-| 1440×960 | [改前](../.local/evidence/layout-c-inbound/before-1440.png) | [改后](../.local/evidence/layout-c-inbound/after-1440.png) | 1401.14 → 912.50 | 1440 → 1440 |
-| 1280×800 | [改前](../.local/evidence/layout-c-inbound/before-1280.png) | [改后](../.local/evidence/layout-c-inbound/after-1280.png) | 1401.14 → 752.50 | 1280 → 1280 |
+| 1440×960 | [改前](../../../.local/evidence/layout-c-inbound/before-1440.png) | [改后](../../../.local/evidence/layout-c-inbound/after-1440.png) | 1401.14 → 912.50 | 1440 → 1440 |
+| 1280×800 | [改前](../../../.local/evidence/layout-c-inbound/before-1280.png) | [改后](../../../.local/evidence/layout-c-inbound/after-1280.png) | 1401.14 → 752.50 | 1280 → 1280 |
 
 改前是「单据信息＋商品明细」，两行但无合计，创建按钮位于首屏以下。改后按基本信息、往来与仓库、运输、商品明细组织；两行显示 **本单登记合计（未入账）：8 包、1.6666 吨**。每张图同名 JSON 记录视口、日期、行数、按钮坐标、页面宽度与 SHA-256。截图中的克隆编号接口返回 500，故显示「创建时按业务日期生成」；不能把这张图当作候选号成功的证据。
 
@@ -21,8 +21,8 @@
 | 标签、控件与默认值 | ✓ 标签常显，必填标记可见。日期控件默认上海当天、不开放未来日期；单据类型默认采购入库，供应商／商品／仓库沿用远程选择器，柜号与两级备注保留。 |
 | 字段联动 | ✓ 保留供应商变更清空旧联系人、仅显示对应送货人及原档案管理；不新增车号、逐行保存或第二份编辑数据。 |
 | 自动、只读、人工值 | ✓ 页头为「未创建」。隔离 E2E 实际编号响应与当前业务日期匹配才显示候选号和「未占用」；业务日期改为前一天立即退回生成说明，切回匹配日恢复预览。捕获的建单正文不含 `receiptNo`。包数和总吨数分别手填。 |
-| 行数、增删与校验 | ✓ 仅剩一行时不可删（不是固定保留第 1 行）；恢复 49 行后加至 50，不能添加第 51 行，删回 49 可继续添加。空行商品／包数／吨数均有提示；半填行聚焦缺失重量；重复商品定位后出现的行。三个失败场景均无建单请求。[边界记录](../.local/evidence/layout-c-inbound/limits.json) |
-| 首错滚动与底部遮挡 | ✓ 空行商品控件获得焦点，错误文案下缘 857.56／697.56，均在吸底栏上缘 896／736 以上。滚至页末，最后一行下缘 692.56／532.56，小于提交栏上缘 813.56／653.56；底部留白与栏高均为 64px。[双宽 DOM 实测](../.local/evidence/layout-c-inbound/interaction.json) |
+| 行数、增删与校验 | ✓ 仅剩一行时不可删（不是固定保留第 1 行）；恢复 49 行后加至 50，不能添加第 51 行，删回 49 可继续添加。空行商品／包数／吨数均有提示；半填行聚焦缺失重量；重复商品定位后出现的行。三个失败场景均无建单请求。[边界记录](../../../.local/evidence/layout-c-inbound/limits.json) |
+| 首错滚动与底部遮挡 | ✓ 空行商品控件获得焦点，错误文案下缘 857.56／697.56，均在吸底栏上缘 896／736 以上。滚至页末，最后一行下缘 692.56／532.56，小于提交栏上缘 813.56／653.56；底部留白与栏高均为 64px。[双宽 DOM 实测](../../../.local/evidence/layout-c-inbound/interaction.json) |
 | 数量、反馈与库存影响 | ✓ 合计分列，重量按整数克累计再显示四位吨；删去第二行后为 3 包、0.4321 吨。唯一主操作位于吸底区，保留提交锁、草稿、原键重试、失败保留输入。取消提示未保存，确认离开不发建单请求。浏览器专项截获并中止提交模拟失败；真实建单在随机 E2E 库另验。 |
 | 详情／审批 | 不适用：本页没有已创建单据，不展示假单号、审核节点或确认入账按钮。详情与库存链路未改。 |
 
@@ -30,11 +30,11 @@
 
 | 验证 | 退出码 | 结果 |
 |---|---:|---|
-| `npm run test` | 0 | 673/673 通过，失败 0、跳过 0，用时 25 分 16 秒。[完整日志](../.local/evidence/layout-c-inbound/test.log) |
-| `npm run build` | 0 | 在 `27e400f` 上重跑；API、Web 与 Token 检查脚本的严格类型检查及 Web 生产构建通过。[最终构建](../.local/evidence/layout-c-inbound/build-final.log) |
-| 相关 Playwright 用例，首轮 | 1 | 35/36 通过。业务日期输入按 Enter 时，原生提交按钮提前触发回填确认，阻挡了用例预期的点击。[首次运行](../.local/evidence/layout-c-inbound/e2e.log) |
-| 同组 Playwright 用例，修复后 | 0 | 改为由创建按钮显式提交表单，未修改测试或放宽断言。36/36 通过，用时 7.8 分钟，包括超过三个月回填的二次确认；本批未运行全站 E2E。[最终运行](../.local/evidence/layout-c-inbound/e2e-final.log) |
-| `npm run check:design-tokens` | 0 | 扫描 444 个 Web 文件，既有 10 项，新增 0 项。[检查日志](../.local/evidence/layout-c-inbound/tokens-final.log) |
+| `npm run test` | 0 | 673/673 通过，失败 0、跳过 0，用时 25 分 16 秒。[完整日志](../../../.local/evidence/layout-c-inbound/test.log) |
+| `npm run build` | 0 | 在 `27e400f` 上重跑；API、Web 与 Token 检查脚本的严格类型检查及 Web 生产构建通过。[最终构建](../../../.local/evidence/layout-c-inbound/build-final.log) |
+| 相关 Playwright 用例，首轮 | 1 | 35/36 通过。业务日期输入按 Enter 时，原生提交按钮提前触发回填确认，阻挡了用例预期的点击。[首次运行](../../../.local/evidence/layout-c-inbound/e2e.log) |
+| 同组 Playwright 用例，修复后 | 0 | 改为由创建按钮显式提交表单，未修改测试或放宽断言。36/36 通过，用时 7.8 分钟，包括超过三个月回填的二次确认；本批未运行全站 E2E。[最终运行](../../../.local/evidence/layout-c-inbound/e2e-final.log) |
+| `npm run check:design-tokens` | 0 | 扫描 444 个 Web 文件，既有 10 项，新增 0 项。[检查日志](../../../.local/evidence/layout-c-inbound/tokens-final.log) |
 
 最终构建后，在原预览克隆与原登录态上按相同条件重拍两张改后图，未提交表单。四张图片的 SHA-256 均与各自同名 JSON 一致，两张改前图与开工时的哈希一致。截图、浏览器登录态、原始日志均留在 `.local/`，不进 Git。
 
@@ -52,9 +52,9 @@
 
 | 验证 | 通过数 | 退出码 | 日志 |
 |---|---:|---:|---|
-| 修前定向 Playwright | 0/1 | 1 | [失败断言：预期 2，实际 0](../.local/evidence/layout-c-inbound/b01-red.log) |
-| 修后定向 Playwright | 1/1 | 0 | [提交锁、失败恢复、原样重试](../.local/evidence/layout-c-inbound/b01-green.log) |
-| `npm run build` | 构建通过 | 0 | [构建日志](../.local/evidence/layout-c-inbound/b01-build.log) |
-| `git diff --check` | 无空白错误 | 0 | [差异检查](../.local/evidence/layout-c-inbound/b01-diff-check.log) |
+| 修前定向 Playwright | 0/1 | 1 | [失败断言：预期 2，实际 0](../../../.local/evidence/layout-c-inbound/b01-red.log) |
+| 修后定向 Playwright | 1/1 | 0 | [提交锁、失败恢复、原样重试](../../../.local/evidence/layout-c-inbound/b01-green.log) |
+| `npm run build` | 构建通过 | 0 | [构建日志](../../../.local/evidence/layout-c-inbound/b01-build.log) |
+| `git diff --check` | 无空白错误 | 0 | [差异检查](../../../.local/evidence/layout-c-inbound/b01-diff-check.log) |
 
 本次为交互修复，沿用本页已有双视口改前、改后四张截图，不重拍；请求期间行为以定向 E2E 为证。

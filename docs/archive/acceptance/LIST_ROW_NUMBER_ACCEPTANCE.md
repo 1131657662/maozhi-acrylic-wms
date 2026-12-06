@@ -17,5 +17,5 @@
 
 | 页面 | 1440×960 | 1280×800 |
 | --- | --- | --- |
-| 入库 | [截图](../.local/evidence/list-row-number/inbound-1440.png) | [截图](../.local/evidence/list-row-number/inbound-1280.png) |
-| 出库 | [截图](../.local/evidence/list-row-number/outbound-1440.png) | [截图](../.local/evidence/list-row-number/outbound-1280.png) |
+| 入库 | [截图](../../../.local/evidence/list-row-number/inbound-1440.png) | [截图](../../../.local/evidence/list-row-number/inbound-1280.png) |
+| 出库 | [截图](../../../.local/evidence/list-row-number/outbound-1440.png) | [截图](../../../.local/evidence/list-row-number/outbound-1280.png) |

@@ -2,7 +2,7 @@
 
 > 状态：实现、测试、独立复验与完整 E2E 已通过；**未合并、未推送，等待用户确认**。功能分支 `codex/web-shell-mix`（起点 `master@2bcc60c`）保留在本地。
 >
-> 规格与决策：[VISUAL_SPEC「内容区顶栏」](VISUAL_SPEC.md)、[DECISION_LOG「Web 壳改用 ProLayout 官方 mix header（生效）」](DECISION_LOG.md)、[PAGE_REDESIGN_SPEC「Web 壳改用 ProLayout 官方 mix header」](PAGE_REDESIGN_SPEC.md)。
+> 规格与决策：[VISUAL_SPEC「内容区顶栏」](../../VISUAL_SPEC.md)、[DECISION_LOG「Web 壳改用 ProLayout 官方 mix header（生效）」](../../DECISION_LOG.md)、[PAGE_REDESIGN_SPEC「Web 壳改用 ProLayout 官方 mix header」](../../PAGE_REDESIGN_SPEC.md)。
 
 ## 1. 范围
 

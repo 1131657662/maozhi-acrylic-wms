@@ -52,7 +52,7 @@ EXPLAIN显示流水按`stock_journal`现有PRIMARY索引范围读取。两条诊
 
 ## 证据与验证边界
 
-- 30次改后p95与原始性能验收：[B6I_2_ACCEPTANCE.md](archive/acceptance/B6I_2_ACCEPTANCE.md)，`.local/evidence/b6i2/after/summary.json`。
+- 30次改后p95与原始性能验收：[B6I_2_ACCEPTANCE.md](B6I_2_ACCEPTANCE.md)，`.local/evidence/b6i2/after/summary.json`。
 - SQL逐条等待与EXPLAIN/EXPLAIN ANALYZE：`.local/evidence/b6i2/after/turnover-profile-requests.json`、`.local/evidence/b6i2/after/turnover-profile-plans.json`。
-- 离线trace分类与三次重复请求：[breakdown.json](../.local/evidence/b6i2b/diagnosis/breakdown.json)、[repeat60-summary.json](../.local/evidence/b6i2b/diagnosis/repeat60-summary.json)。
+- 离线trace分类与三次重复请求：[breakdown.json](../../../.local/evidence/b6i2b/diagnosis/breakdown.json)、[repeat60-summary.json](../../../.local/evidence/b6i2b/diagnosis/repeat60-summary.json)。
 - 评估使用本地隔离合成数据库；数据库buffer pool未清空。没有改代码，故未运行完整test/build/E2E，也没有新增改后30次样本。B6i-2原验收的数值一致性及完整验证记录仍以B6I_2_ACCEPTANCE为准。

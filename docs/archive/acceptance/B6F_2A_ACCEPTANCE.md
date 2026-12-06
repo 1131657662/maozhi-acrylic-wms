@@ -66,8 +66,8 @@
 
 | 宽度 | 负数和 tooltip |
 |---|---|
-| 1440 | [截图](../.local/evidence/b6f-2a-stock-shortage-1440.png) |
-| 1280 | [截图](../.local/evidence/b6f-2a-stock-shortage-1280.png) |
+| 1440 | [截图](../../../.local/evidence/b6f-2a-stock-shortage-1440.png) |
+| 1280 | [截图](../../../.local/evidence/b6f-2a-stock-shortage-1280.png) |
 
 两张截图已逐张视觉复核：完整显示 −3 包/−0.5000 吨、错误色和 tooltip，区块布局正常，无页面横向溢出。截图、日志和本地审查记录均在 `.local/evidence/`，由 Git 忽略，不进入提交；没有向开发样本库写入截图数据。
 

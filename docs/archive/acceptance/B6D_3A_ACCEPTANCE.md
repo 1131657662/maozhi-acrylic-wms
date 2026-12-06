@@ -53,8 +53,8 @@ API 测试使用可销毁的 `maozhi_test_*` 合成数据库，页面测试使�
 
 构建只有既有 `caniuse-lite` 过期提示。原始日志和截图只存 Git 外：
 
-- [证据索引](../.local/evidence/b6d3a-index.md)
-- [完整测试日志](../.local/evidence/b6d3a-test.log)、[构建日志](../.local/evidence/b6d3a-build.log)、[E2E 日志](../.local/evidence/b6d3a-e2e.log)
+- [证据索引](../../../.local/evidence/b6d3a-index.md)
+- [完整测试日志](../../../.local/evidence/b6d3a-test.log)、[构建日志](../../../.local/evidence/b6d3a-build.log)、[E2E 日志](../../../.local/evidence/b6d3a-e2e.log)
 - 导出、版本对比、三条错误、超过 500 条错误四个场景均提供 1440/1280 截图，文件名见索引；页面宽度检查无横向溢出。
 
 ## 状态与边界

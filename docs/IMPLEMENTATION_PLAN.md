@@ -234,7 +234,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 起点 `master@2bcc60c`，分支 `codex/web-shell-mix`，提交 `ac48ff9`（规格与组件规则）、`e2f1018`（实现）、`f8bca2d`（E2E）、`c9a4fa2`（收回超范围 `.dsh`）、`7e3f473`（F1 账号菜单回焦）、`891ba2e`（F2–F4 官方开关与规格路径）。Web 壳改为 ProLayout 官方 mix header：Logo 用 `headerTitleRender` 进顶栏、面包屑 `headerContentRender`、铃铛 `actionsRender`、账号 `avatarProps`，`menuHeaderRender: false` 从源头关闭侧栏品牌；`layout: 'mix'`、`splitMenus: false`、`fixSiderbar`/`fixedHeader`，header 48px 由官方 token 固定；删除自定义 `ContentLayout` 顶栏，内容区仅保留 24px 内距与标题前缀。侧栏六组、15 项、折叠记忆与盘点角标保持 master 状态（菜单代码零改动）；27 条 path 与 master 全等同序，无 API/契约/迁移/小程序/PDA 改动。表头 48px 视口偏移依赖未合并的 `codex/web-header-sticky`（`5dc466f`/`f02abe2`），本批不生效、由本批取代，留后续批。
 
-验证：受影响 9 个 spec 31/31；账号菜单 `--repeat-each=20` 20/20；`npm run test` 706/706、`npm run build` exit 0；收口前用仓库启动器跑完整 `npm run test:e2e`（独立临时库、不复用预览）：主套件 361/361、目录套件 20/20、整体 exit 0（`.local/t5-full-e2e.log`）。t2 阶段完整主套件曾为 360/361，唯一失败 `list-ux-a-resize` 长任务 53ms>50ms 属性能抖动，单独重跑 4/4 通过，未写成一次全绿。1440×960 与 1280×800 截图、独立复验（t7 pass）与评审（t4 verdict=pass）见 [验收记录](SHELL_MIX_ACCEPTANCE.md)。
+验证：受影响 9 个 spec 31/31；账号菜单 `--repeat-each=20` 20/20；`npm run test` 706/706、`npm run build` exit 0；收口前用仓库启动器跑完整 `npm run test:e2e`（独立临时库、不复用预览）：主套件 361/361、目录套件 20/20、整体 exit 0（`.local/t5-full-e2e.log`）。t2 阶段完整主套件曾为 360/361，唯一失败 `list-ux-a-resize` 长任务 53ms>50ms 属性能抖动，单独重跑 4/4 通过，未写成一次全绿。1440×960 与 1280×800 截图、独立复验（t7 pass）与评审（t4 verdict=pass）见 [验收记录](archive/acceptance/SHELL_MIX_ACCEPTANCE.md)。
 
 已按用户 2026-11-27 授权以 `--no-ff` 合并并推送 `master`（merge `28c7dc0`，远端 HEAD 同步）；本文收尾随 `codex/web-shell-mix-closeout` 合并，最终以 `origin/master` 为准。
 
@@ -244,7 +244,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## F11 粘贴清点批量候选校验（已完成并合并推送）
 
-起点 `master@262b4de`，分支 `codex/f11-paste-batch`（已以 `--no-ff` 合并推送，merge `0bb4ebf`），提交 `16491f1`（契约）、`894b2aa`（API + API 测试）、`3c58979`（Web + 单测 + E2E 适配），复核后 `99541b2` 重新生成契约文档并让条码长度单一来源；分支另含前置规则 `6a2e917`、规格 `5b6ff9d` 与用户要求的 UI 组件规则 `5bf88dd`（非本批实现，合并说明需单列）。把 Web 粘贴清点的候选校验从「每候选 1 次 `GET /outbound/:id/scan-candidates`」改为只读 `POST /outbound/:id/scan-candidates/check`：`outboundId` 走路径、体 `{ productCode, barcodes }`、每批 ≤100（200 条即两请求），响应逐条 `{ barcode, acceptable, reasonCode, reason }`，原因码 5 个且与逐条 GET 精确命中语义等价；失败只重试该批、已返回批次不重发；旧逐条 GET 保留。服务端每批单读快照 + 目录/已录各一次 `IN`，走默认 10 KiB 限额（不进 256 KiB 白名单），清点只计数不扣库。本机回环实测 1 条 1 请求 7.03 ms、50 条 1 请求中位 7.36 ms、200 条 2 请求中位 13.08 ms（修前 200 请求 / 0.80–0.87 s），阈值 50 条 ≤150 ms、200 条 ≤300 ms 均达标。无迁移（最高仍 031，下一号 032 未使用），不改库存写链、鉴权、PDA/小程序与全局 JSON 限额。项目测试 706/706、构建 exit 0；受影响 E2E `scan-paste-retry`、`scan-workbench` 各 1 passed；未重跑全量主套件与目录套件，未做实体设备与生产验收。已按用户授权以 `--no-ff` 合并并推送 `master`（merge `0bb4ebf`）。[验收记录](F11_PASTE_BATCH_ACCEPTANCE.md)
+起点 `master@262b4de`，分支 `codex/f11-paste-batch`（已以 `--no-ff` 合并推送，merge `0bb4ebf`），提交 `16491f1`（契约）、`894b2aa`（API + API 测试）、`3c58979`（Web + 单测 + E2E 适配），复核后 `99541b2` 重新生成契约文档并让条码长度单一来源；分支另含前置规则 `6a2e917`、规格 `5b6ff9d` 与用户要求的 UI 组件规则 `5bf88dd`（非本批实现，合并说明需单列）。把 Web 粘贴清点的候选校验从「每候选 1 次 `GET /outbound/:id/scan-candidates`」改为只读 `POST /outbound/:id/scan-candidates/check`：`outboundId` 走路径、体 `{ productCode, barcodes }`、每批 ≤100（200 条即两请求），响应逐条 `{ barcode, acceptable, reasonCode, reason }`，原因码 5 个且与逐条 GET 精确命中语义等价；失败只重试该批、已返回批次不重发；旧逐条 GET 保留。服务端每批单读快照 + 目录/已录各一次 `IN`，走默认 10 KiB 限额（不进 256 KiB 白名单），清点只计数不扣库。本机回环实测 1 条 1 请求 7.03 ms、50 条 1 请求中位 7.36 ms、200 条 2 请求中位 13.08 ms（修前 200 请求 / 0.80–0.87 s），阈值 50 条 ≤150 ms、200 条 ≤300 ms 均达标。无迁移（最高仍 031，下一号 032 未使用），不改库存写链、鉴权、PDA/小程序与全局 JSON 限额。项目测试 706/706、构建 exit 0；受影响 E2E `scan-paste-retry`、`scan-workbench` 各 1 passed；未重跑全量主套件与目录套件，未做实体设备与生产验收。已按用户授权以 `--no-ff` 合并并推送 `master`（merge `0bb4ebf`）。[验收记录](archive/acceptance/F11_PASTE_BATCH_ACCEPTANCE.md)
 
 ## F10 备份基线指纹键集分页（已本地合并）
 
@@ -264,7 +264,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## Layout D 第一批：编号预览与消息筛选（已本地合并）
 
-起点 `master@ed56327`，分支 `codex/layout-d-1` 三笔功能/测试提交加文档收尾，并压掉两个 `fixup!`（压前后工作树 hash 一致）。单据编号页把类别、今日下一号、未占用标识与刷新同组前置，刷新失败保留上次预览；消息中心类型与阅读状态常显、筛选和页码随 URL 恢复，普通点击先跳转再异步标读。项目测试 688/688，构建 exit 0，本批相关 E2E 12/12（messages-layout、messages、numbering、master-numbering）。全量主套件 346 项为 343 通过 / 3 失败，三条失败已隔离复跑 3/3 通过并定性为负载敏感抖动，目录套件 18 项本批未跑；因此不声称全量 E2E 全绿，47 分钟全量未重跑。[验收与失败定性](LAYOUT_D_1_ACCEPTANCE.md)
+起点 `master@ed56327`，分支 `codex/layout-d-1` 三笔功能/测试提交加文档收尾，并压掉两个 `fixup!`（压前后工作树 hash 一致）。单据编号页把类别、今日下一号、未占用标识与刷新同组前置，刷新失败保留上次预览；消息中心类型与阅读状态常显、筛选和页码随 URL 恢复，普通点击先跳转再异步标读。项目测试 688/688，构建 exit 0，本批相关 E2E 12/12（messages-layout、messages、numbering、master-numbering）。全量主套件 346 项为 343 通过 / 3 失败，三条失败已隔离复跑 3/3 通过并定性为负载敏感抖动，目录套件 18 项本批未跑；因此不声称全量 E2E 全绿，47 分钟全量未重跑。[验收与失败定性](archive/acceptance/LAYOUT_D_1_ACCEPTANCE.md)
 
 ## 工作台信息密度与图表统一（已本地合并）
 
@@ -274,11 +274,11 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## 入库与出库列表筛选补全（已本地合并）
 
-起点 `master@5da777b`，分支 `codex/list-filters`。顶部/抽屉共享条件，状态 AND、前缀条件、双宽布局和三范围导出按 DECISION_LOG/WEB_UX_SPEC 验收。已加入 `deliveryNo`、`vehicleNo`、`createdBy` 查询，无新迁移。构建、相关 56 项 E2E、单测与 Token 记录见 [验收](LIST_FILTERS_ACCEPTANCE.md)。本地 `master` 以 `--no-ff` 合入 `codex/list-filters@a6352c9` 四笔提交，单测 688/688，相关 E2E 56/56、专项复跑 7/7，构建通过，Token 新增 0；本批交付止于本地合并。
+起点 `master@5da777b`，分支 `codex/list-filters`。顶部/抽屉共享条件，状态 AND、前缀条件、双宽布局和三范围导出按 DECISION_LOG/WEB_UX_SPEC 验收。已加入 `deliveryNo`、`vehicleNo`、`createdBy` 查询，无新迁移。构建、相关 56 项 E2E、单测与 Token 记录见 [验收](archive/acceptance/LIST_FILTERS_ACCEPTANCE.md)。本地 `master` 以 `--no-ff` 合入 `codex/list-filters@a6352c9` 四笔提交，单测 688/688，相关 E2E 56/56、专项复跑 7/7，构建通过，Token 新增 0；本批交付止于本地合并。
 
 ## 顶栏面包屑位置固定（已本地合并）
 
-从 `master@6cf0cf1` 开工，`codex/header-breadcrumb-pin@568a740` 以 `--no-ff` 合入本地 master。四档视口、两种侧栏状态、入库两页共 16 点均为侧栏右缘 + 24px，页面间差值为 0。项目单测 687/687，构建通过，Token 新增 0。最终主套件 330 项首次通过、账号菜单焦点 1 项重试通过，目录 18/18，退出 0。[本批验收](HEADER_BREADCRUMB_PIN_ACCEPTANCE.md)
+从 `master@6cf0cf1` 开工，`codex/header-breadcrumb-pin@568a740` 以 `--no-ff` 合入本地 master。四档视口、两种侧栏状态、入库两页共 16 点均为侧栏右缘 + 24px，页面间差值为 0。项目单测 687/687，构建通过，Token 新增 0。最终主套件 330 项首次通过、账号菜单焦点 1 项重试通过，目录 18/18，退出 0。[本批验收](archive/acceptance/HEADER_BREADCRUMB_PIN_ACCEPTANCE.md)
 
 ## AF-064 至 AF-069 全量 E2E 基线清零（已本地合并）
 
@@ -300,7 +300,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## 入出库列表序号（本地合并）
 
-起点 `master@788fadb`，功能提交 `aad157c`。两张列表的序号按当前结果连续编号，默认与最小宽度 56px。展示列随当前浏览器的列偏好及命名视图恢复。项目测试 687/687，相关 E2E 30/30，固定与视图专项重复 6/6，构建通过，Token 新增 0。1440 与 1280 均已验收，全量 E2E 留至推送前。[验收记录](LIST_ROW_NUMBER_ACCEPTANCE.md)
+起点 `master@788fadb`，功能提交 `aad157c`。两张列表的序号按当前结果连续编号，默认与最小宽度 56px。展示列随当前浏览器的列偏好及命名视图恢复。项目测试 687/687，相关 E2E 30/30，固定与视图专项重复 6/6，构建通过，Token 新增 0。1440 与 1280 均已验收，全量 E2E 留至推送前。[验收记录](archive/acceptance/LIST_ROW_NUMBER_ACCEPTANCE.md)
 
 ## 缺陷清理 AF-062 / AF-063（本地合并）
 
@@ -336,7 +336,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## Layout B 出库列表 U05（本地合并）
 
-起点 `master@124b5b5`。规格 `febc31e`、只读契约 `c5214cd`、页面 `0e10867`、验收 `409491b`。列表、详情、单据导出的有效已发及逐行待发已核对。项目测试 685/685，新增契约 1/1，相关 E2E 28/28，最终 U05 复验 4/4。双宽实测行高 44px，勾选位移 0px。构建通过，Token 新增违规 0。[验收记录](OUTBOUND_LIST_B_ACCEPTANCE.md)
+起点 `master@124b5b5`。规格 `febc31e`、只读契约 `c5214cd`、页面 `0e10867`、验收 `409491b`。列表、详情、单据导出的有效已发及逐行待发已核对。项目测试 685/685，新增契约 1/1，相关 E2E 28/28，最终 U05 复验 4/4。双宽实测行高 44px，勾选位移 0px。构建通过，Token 新增违规 0。[验收记录](archive/acceptance/OUTBOUND_LIST_B_ACCEPTANCE.md)
 
 ## 入库列表原生冻结阴影（本地合并）
 
@@ -360,7 +360,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## 入库列表三项收尾（本地合并）
 
-`master@1d19d91` 起，功能提交 `0665ed8`。仅当前页合计、会话级入库提示与多选文案；不改 API、全筛选汇总或批量资格。[验收记录](INBOUND_LIST_HEADER_ACCEPTANCE.md)：完整单测 683/683、构建通过、Token 新增 0、全量 E2E 263＋18 全绿。
+`master@1d19d91` 起，功能提交 `0665ed8`。仅当前页合计、会话级入库提示与多选文案；不改 API、全筛选汇总或批量资格。[验收记录](archive/acceptance/INBOUND_LIST_HEADER_ACCEPTANCE.md)：完整单测 683/683、构建通过、Token 新增 0、全量 E2E 263＋18 全绿。
 
 ## Layout C 入库详情 U06（本地合并）
 
@@ -372,7 +372,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## Layout B 入库列表 U04/U05（2026-11-20，本地合并门禁通过）
 
-起点 `master@9bc4ba7`；仅入库列表及详情定位，不含出库改版、B9 打印、迁移或历史回填。布局、四态、双宽与合并门禁见[入库列表验收表](INBOUND_LIST_B_ACCEPTANCE.md)。首轮主套件 252/256、另跑目录 18/18；四项分别三次单跑 11/12。`64a3cd3` 隔离丢响应重试的登录准备；最终同一命令主 256/256、目录 18/18、退出 0，原四项均通过。独跑观测到的 57 ms 超限保留在 AUDIT_FINDINGS，不把最终全量通过写成性能长尾已消除。
+起点 `master@9bc4ba7`；仅入库列表及详情定位，不含出库改版、B9 打印、迁移或历史回填。布局、四态、双宽与合并门禁见[入库列表验收表](archive/acceptance/INBOUND_LIST_B_ACCEPTANCE.md)。首轮主套件 252/256、另跑目录 18/18；四项分别三次单跑 11/12。`64a3cd3` 隔离丢响应重试的登录准备；最终同一命令主 256/256、目录 18/18、退出 0，原四项均通过。独跑观测到的 57 ms 超限保留在 AUDIT_FINDINGS，不把最终全量通过写成性能长尾已消除。
 
 ## 入库明细行与主数据下拉整改（2026-11-20，已合并本地 master）
 
@@ -382,7 +382,7 @@ P2-5 实现批（分支 `codex/multi-owner-p2-5`，起点 `master@bf8d016`）已
 
 ## 全站悬浮提示统一（2026-11-20，已合并本地 master）
 
-Tooltip 批次完成。本地合并提交为 `6314fc63b3224f97c0c2f774b3dd7e0b2afb70f5`，功能分支末笔为 `d843f68`。业务说明支持悬停与键盘聚焦，表格全文只在溢出时提示，拖宽仍执行 50 ms 门槛。规范见 [VISUAL_SPEC 悬浮提示](VISUAL_SPEC.md#悬浮提示)，性能对照见[本批验收记录](HOVER_TOOLTIP_ACCEPTANCE.md)。
+Tooltip 批次完成。本地合并提交为 `6314fc63b3224f97c0c2f774b3dd7e0b2afb70f5`，功能分支末笔为 `d843f68`。业务说明支持悬停与键盘聚焦，表格全文只在溢出时提示，拖宽仍执行 50 ms 门槛。规范见 [VISUAL_SPEC 悬浮提示](VISUAL_SPEC.md#悬浮提示)，性能对照见[本批验收记录](archive/acceptance/HOVER_TOOLTIP_ACCEPTANCE.md)。
 
 首轮全站主套件 239/242，目录套件未启动。入库、出库列表各失败一项：选区辅助只查单元格的直接文本子节点，包装后找不到文字；`6fe2824` 改为按后代文本实际位置拖选，保留文字选中且行不勾选的断言。第三项是入库删除首行：确认框缺少可定位的 DOM 锚点；补锚点后按钮虽在吸底栏上方，中心仍被删除图标的 Tooltip 盖住。`d843f68` 补锚点并在确认期间收起提示。
 
@@ -869,8 +869,8 @@ SQL：[`scripts/sql/verify-stock-sources.sql`](../scripts/sql/verify-stock-sourc
 |---|---|---|---|---|
 | UI-3 | B7b 工作台/数据看板 | WORKBENCH_SPEC | **B7b-1/2全部完成，用户验收通过，561/221/0**。时效按验收修正后功能合并推送 `19b88faaa2db8e2152f3b8abd51ff2d494114e87`；追加完整test565/565、看板E2E3/3、build exit0。无DDL；完成后停止，不开始B7d | 已完成 |
 | B7b-1 | 工作台与出库路由迁移；WORKBENCH_SPEC §10 | **已完成并通过用户验收，非快进合并推送 `0217a573e4a6573f126c46867e6f64fba5464566`**。工作台八区块、单次聚合、同报表口径及出库路由兼容完成，看板/analysis后置；test/E2E/build=`546/218/0`。冷热并发1/5各30次：接口p95≤623.35ms，首屏p95≤991.20ms。原始样本、SQL、环境和数据截图存档于本机 `.local/evidence/b7b1/`。无DDL；详见 [B7B_1_ACCEPTANCE.md](B7B_1_ACCEPTANCE.md) | 已完成 |
-| B7b-2 | 数据看板聚合与只读页面；WORKBENCH_SPEC §11 | **已完成并通过用户验收，561/221/0**。前置B7b-1、B7a、B6f；单快照固定8次SQL、日期/basis缓存、共享月聚合、Top/库龄/周转/183日热力/时效，无DDL。有发货短关进入均值，撤销/作废/零发货短关分原因计数排除，修复 `1abb264`。修正后完整test565/565、看板E2E3/3、build exit0；冷热并发1/5各30次，首屏p95最高1909.70ms，样本全部有效。功能合并推送 `19b88faaa2db8e2152f3b8abd51ff2d494114e87`，checkout/merge/push/远端核对exit均0。证据在 `.local/evidence/b7b-2/`，详见 [B7B_2_ACCEPTANCE.md](B7B_2_ACCEPTANCE.md)；B7b全部完成，收尾后停止，不开始B7d | 已完成并合并推送 |
-| B7d | 导航与行点击交互修复；WEB_UX_SPEC §4/5、REPORTS_PAGE_SPEC §8 | **已完成并通过用户验收，565/222/0；交互修复，不含视觉改版**。前置B7b已完成，位置在B7b之后/B8之前；内部页面同标签路由，Link原生Ctrl/Cmd开新标签，导出下载保持_blank；删除250ms行点击延迟，单击立即切换，双击打开详情并显式选中，空格行为不变。起点2f92d56，分支codex/b7d-navigation-row-click，无DDL、不改业务计算与写链；完整test565/565、build exit0、完整E2E204+18=222/222，失败/跳过/重试0；token新增0。第1笔590b8a9登记规格，第2笔15edc25实现/回归/验收；功能非快进合并推送 `eb44ff2be4287adc1e34a815d1e84fbac7eac2a8`，checkout/merge/push/远端核对exit均0。详见[B7D_ACCEPTANCE.md](B7D_ACCEPTANCE.md)；收尾后停止，不开始B8a | 已完成并合并推送 |
+| B7b-2 | 数据看板聚合与只读页面；WORKBENCH_SPEC §11 | **已完成并通过用户验收，561/221/0**。前置B7b-1、B7a、B6f；单快照固定8次SQL、日期/basis缓存、共享月聚合、Top/库龄/周转/183日热力/时效，无DDL。有发货短关进入均值，撤销/作废/零发货短关分原因计数排除，修复 `1abb264`。修正后完整test565/565、看板E2E3/3、build exit0；冷热并发1/5各30次，首屏p95最高1909.70ms，样本全部有效。功能合并推送 `19b88faaa2db8e2152f3b8abd51ff2d494114e87`，checkout/merge/push/远端核对exit均0。证据在 `.local/evidence/b7b-2/`，详见 [B7B_2_ACCEPTANCE.md](archive/acceptance/B7B_2_ACCEPTANCE.md)；B7b全部完成，收尾后停止，不开始B7d | 已完成并合并推送 |
+| B7d | 导航与行点击交互修复；WEB_UX_SPEC §4/5、REPORTS_PAGE_SPEC §8 | **已完成并通过用户验收，565/222/0；交互修复，不含视觉改版**。前置B7b已完成，位置在B7b之后/B8之前；内部页面同标签路由，Link原生Ctrl/Cmd开新标签，导出下载保持_blank；删除250ms行点击延迟，单击立即切换，双击打开详情并显式选中，空格行为不变。起点2f92d56，分支codex/b7d-navigation-row-click，无DDL、不改业务计算与写链；完整test565/565、build exit0、完整E2E204+18=222/222，失败/跳过/重试0；token新增0。第1笔590b8a9登记规格，第2笔15edc25实现/回归/验收；功能非快进合并推送 `eb44ff2be4287adc1e34a815d1e84fbac7eac2a8`，checkout/merge/push/远端核对exit均0。详见[B7D_ACCEPTANCE.md](archive/acceptance/B7D_ACCEPTANCE.md)；收尾后停止，不开始B8a | 已完成并合并推送 |
 | UI-4 | B6f 库存概览/流水 | STOCK_PAGE_SPEC | 已整体完成、用户验收通过；B6f-1/2a/2b/2c 均已合并推送，最终 471/170/0；无新增迁移，性能专项仍归 B6i | 6（已完成） |
 | UI-5 | B7a 报表页面 | REPORTS_PAGE_SPEC + REPORT_SPEC | 先B5d更正分列/日期更正重述（M-DATE-CORRECTIONS）；正式开账证据由B10/M-CUTOVER-ANCHOR提供，未有锚点仍标不可验证 | 7 |
 | UI-6 | B6d 条码目录 | CATALOG_PAGE_SPEC | M-CATALOG-CANDIDATES；保留006/007与既有交接门禁，不在本批加设备实时协议 | 4 |
@@ -971,7 +971,7 @@ B4d 出库手工实发
 
 - B7c-1 只读体检：全项目架构、业务流程、导航、MySQL、E2E 五项审查，产出缺陷清单（P0–P3，带文件:行）；
 - B7c-2 T1 主题验收已完成；后续全局布局 → Layout A → B → C → D 分批实施，均未在本轮启动；
-- **Layout C 单页试点（例外，已完成并合并）**：从 `39c4f47` 先行验证 `/inbound/new` 的分组、明细校验、登记合计与吸底提交，见[试点验收记录](LAYOUT_C_INBOUND_PILOT_ACCEPTANCE.md)。2026-11-19 在 `f58d1b4` 上连续三次通过目录套件（各 18/18），全站 E2E 通过（主套件 226/226，目录 18/18，退出码 0），合入本地 `master`（`b37a668`）。其余 C 类页面未开始，后续仍按 A→B→C→D 排期。[回归日志](../.local/evidence/b7c-4c-f58d1b4/full-e2e.log)
+- **Layout C 单页试点（例外，已完成并合并）**：从 `39c4f47` 先行验证 `/inbound/new` 的分组、明细校验、登记合计与吸底提交，见[试点验收记录](archive/acceptance/LAYOUT_C_INBOUND_PILOT_ACCEPTANCE.md)。2026-11-19 在 `f58d1b4` 上连续三次通过目录套件（各 18/18），全站 E2E 通过（主套件 226/226，目录 18/18，退出码 0），合入本地 `master`（`b37a668`）。其余 C 类页面未开始，后续仍按 A→B→C→D 排期。[回归日志](../.local/evidence/b7c-4c-f58d1b4/full-e2e.log)
 - B7c-3 复验：同页同数据重截，缺陷逐条关闭，输出对照表。
 
 入库车号与入库登记两卡已于 2026-11-19 合入本地 master（`3f3666d`）。本批三笔为 `76c7ccc`、`6f4d438`、`a7d9bf6`。完整测试 676/676，相关 E2E 14/14，全站主套件 231/231、目录 18/18。见[三档布局验收](INBOUND_COMPACT_TABLE_ACCEPTANCE.md)。
@@ -980,7 +980,7 @@ B4d 出库手工实发
 
 | 子批次 | 范围 | 前置与边界 | 完成标志 |
 |---|---|---|---|
-| B7c-2 T1 对比度修复与验收（已完成，2026-11-19） | 次文字色、四页改后图、看板双尺寸、热力图 tooltip、全量回归 | 前置 `85ef7ca`；不加迁移、不改布局、不启动 Layout 样板页。全量 E2E 用自建随机库；后续单独授权只读克隆开发样本库取证，不写源库，不连接生产 | [验收记录](B7C_2_T1_ACCEPTANCE.md)：次文 **151/151** ≥4.5:1；最终全量 E2E **244/244**（226+18，退出 0）；[正值、负值、未知 tooltip 共 6 张](B7C_3D_HEATMAP_EVIDENCE.md)。用户确认 T1 正式定案，仅授权本地合并，不推送 |
+| B7c-2 T1 对比度修复与验收（已完成，2026-11-19） | 次文字色、四页改后图、看板双尺寸、热力图 tooltip、全量回归 | 前置 `85ef7ca`；不加迁移、不改布局、不启动 Layout 样板页。全量 E2E 用自建随机库；后续单独授权只读克隆开发样本库取证，不写源库，不连接生产 | [验收记录](archive/acceptance/B7C_2_T1_ACCEPTANCE.md)：次文 **151/151** ≥4.5:1；最终全量 E2E **244/244**（226+18，退出 0）；[正值、负值、未知 tooltip 共 6 张](B7C_3D_HEATMAP_EVIDENCE.md)。用户确认 T1 正式定案，仅授权本地合并，不推送 |
 
 待办：状态标签补独立图标归 Layout B/C；1280 入库列表需表内横滚查看单据类型归 Layout B。
 
@@ -1162,7 +1162,7 @@ B4d 出库手工实发
 - 起点 `3ae28f8`，分支 `codex/b6g-persisted-search-text`，新增迁移 022；前置 B6d-1 已完成。
 - 已批准范围：pinyin-pro 固定版本、四表 search_text 与索引、统一生成/写入同步、NULL 幂等回填、q/keyword 兼容、开发样本库回填和 EXPLAIN/p95 实测。规格为 UX_STANDARDS §12.8，相关决定见 DECISION_LOG B6g。
 - 不做：前端全量过滤/缓存、最近使用、统一新联想接口、全站输入改版、单据多值输入、B6d-2、库存行为变更、生产/设备验收。
-- 完成验证：`npm run test` **406/406**；`npm run build` exit 0；完整 `npm run test:e2e` **142/142**（主套件 131/131、目录专项 11/11）。两个原失败均非 search_text 功能断言；审计筛选单独连跑 3 次通过；入库拖拽首组分布 67ms 失败/无长任务通过/无长任务通过，后续正式连跑 3 次均通过（观测区间 2922.6/2877.9/2910.3ms，均无 >50ms 长任务）。门槛及断言未改，已知偶发记入 AF-056 并归 B6i。详情见 [B6G_ACCEPTANCE.md](B6G_ACCEPTANCE.md)。
+- 完成验证：`npm run test` **406/406**；`npm run build` exit 0；完整 `npm run test:e2e` **142/142**（主套件 131/131、目录专项 11/11）。两个原失败均非 search_text 功能断言；审计筛选单独连跑 3 次通过；入库拖拽首组分布 67ms 失败/无长任务通过/无长任务通过，后续正式连跑 3 次均通过（观测区间 2922.6/2877.9/2910.3ms，均无 >50ms 长任务）。门槛及断言未改，已知偶发记入 AF-056 并归 B6i。详情见 [B6G_ACCEPTANCE.md](archive/acceptance/B6G_ACCEPTANCE.md)。
 - 样本开发库已备份并应用 022；首次回填商品/客户/供应商/车辆分别 569/377/2/4 行，复跑各 0，原业务字段指纹一致。EXPLAIN/p95 及当前数据量结论见验收记录。
 - 代码完成、构建通过、完整自动化 E2E 通过；拖拽长任务有一次 67ms 偶发失败，后续连续三次及完整主套件通过，归 AF-056/B6i；022 已应用，四表 search_text 无 NULL。实现 `d01b135`、验收 `e46edde` 已按用户授权以 `--no-ff` 合并为 `2e86824`；合并后更新本表与 AUDIT_FINDINGS。本批收尾文档同样经 codex 分支非快进合并，推送 origin/master 后停止，不开始 B6g-2。未做实体设备或生产验收。
 
@@ -1196,7 +1196,7 @@ B4d 出库手工实发
 - 不做 chips、点击过滤/下钻、表底对账行、导出文件名、生产/设备验收；原四笔提交后停止、不合并推送的阶段约束已由用户验收后授权取代：补日期更正计数展示与收发表头修正，完整验证通过后合并推送；不开始 B7a-3。
 - 实现提交：`1ff4da6` 规格与决策、`17d6775` 服务端聚合、`7c790dc` 图表页面与 E2E。ECharts 已在 B7a-1 固定为 `6.1.0`（Apache-2.0），本批未新增依赖；最大迁移 025，未新增迁移。
 - 初次验收验证：完整 `npm run test` **515/515**；完整 `npm run build` exit 0；完整 `npm run test:e2e` 主套件 **177/177**、目录套件 **18/18**，共 **195/195**，exit 0；图表 API 专项 **6/6**、图表浏览器专项 **9/9**；`check:design-tokens` 扫描 344 个 Web 文件，现有 22、新增 0、待清理 0；本批 TS/TSX/E2E Prettier 检查与 `git diff --check` 通过。拖拽性能断言未失败，门槛未改。
-- 月报、周转、库龄 1440/1280 共 6 张最终截图已复核，位于 `.local/evidence/b7a-2/`；初次专项的报表断言/空态定位与 1280 图表宽度问题均已修复，最终专项与完整 E2E 通过，未放宽超时或布局断言。报告见 [B7A_2_ACCEPTANCE.md](B7A_2_ACCEPTANCE.md)，运行日志同目录。
+- 月报、周转、库龄 1440/1280 共 6 张最终截图已复核，位于 `.local/evidence/b7a-2/`；初次专项的报表断言/空态定位与 1280 图表宽度问题均已修复，最终专项与完整 E2E 通过，未放宽超时或布局断言。报告见 [B7A_2_ACCEPTANCE.md](archive/acceptance/B7A_2_ACCEPTANCE.md)，运行日志同目录。
 - 用户验收通过后的两处修正已完成：日期更正条数取同快照集合，口径条不展示 UUID；入库/出库包吨列改短标签，屏幕与 XLSX 共用。四页 1440/1280 及月报收发表头截图已复核，见 `.local/evidence/b7a-2-closeout/`。收尾完整 test **515/515**、build exit 0、token 新增 0。
 - 收尾历史：完整 E2E 主套件曾两次 **180/181**、exit 1，唯一失败为盲盘下拉动画竞态；独立复验 **3/3** 通过。用户授权后仅在该用例增加下拉层隐藏条件等待，无固定延时、不改产品代码、原流程或断言门槛；「盲盘用例下拉动画竞态，已改为等待隐藏；非产品缺陷」。首次重复启动导致的 trace 临时文件错误与后续复验均保留在验收记录。
 - 最终完整 `npm run test:e2e` **199/199**（主 **181/181**、目录 **18/18**），失败 0、exit **0**；盲盘及两项拖拽性能断言均通过。最终验证为 **515/199/0**（test/E2E/build exit code），token 新增 **0**；本轮只改测试与文档，同一产品代码的 test/build/token 结果沿用。无实体设备或生产验收。

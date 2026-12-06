@@ -54,8 +54,8 @@
 
 | 宽度 | 改前 | 改后 |
 |---|---|---|
-| 1440 | [截图](../.local/evidence/b6f-1-before-1440.png) | [截图](../.local/evidence/b6f-1-after-1440.png) |
-| 1280 | [截图](../.local/evidence/b6f-1-before-1280.png) | [截图](../.local/evidence/b6f-1-after-1280.png) |
+| 1440 | [截图](../../../.local/evidence/b6f-1-before-1440.png) | [截图](../../../.local/evidence/b6f-1-after-1440.png) |
+| 1280 | [截图](../../../.local/evidence/b6f-1-before-1280.png) | [截图](../../../.local/evidence/b6f-1-after-1280.png) |
 
 四张截图及日志均位于 `.local/evidence/`，由 Git 忽略，不进入提交。没有为了截图向开发样本库写数据。
 

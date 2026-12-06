@@ -25,10 +25,10 @@
 
 ## 3. 当前候选统计（详见审计）
 
-- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）；**Phase 1–3 已归档 16，其余 108 待处理**。
+- ARCHIVE 候选：**124**（历史验收 103、历史验证 1、历史回归 1、旧设计/旧计划/旧审计 19）；**Phase 1–4a 已归档 41，其余 83 待处理**。
 - SUPERSEDED：**2**（`UI_SPEC.md`、`UI_DESIGN_PLAN.md`）；**`UI_SPEC` 已归档，`UI_DESIGN_PLAN` 待 Phase 4**。
-- 合计候选：**126**；**Phase 1–3 已归档 17（含 `UI_SPEC`），余 109**；ORPHAN 9 已全部归档。
-- **Phase 1–3 移动：17**；Phase 4（109 个有 ACTIVE 入链）尚未移动。
+- 合计候选：**126**；**Phase 1–4a 已归档 42（含 `UI_SPEC`），余 84**；ORPHAN 9 已全部归档。
+- **Phase 1–4a 移动：42**；Phase 4b/4c/4d（余 84）尚未移动。
 
 ## 4. 目录结构（建议，待批准）
 
@@ -41,7 +41,7 @@ docs/archive/
   superseded/              # 整份被取代文档（UI_SPEC/UI_DESIGN_PLAN）
 ```
 
-> 目录名与分组需用户确认；**Phase 1–3 已建 `acceptance/`、`design/`、`plans/`、`superseded/` 并移动 17 个文件**。
+> 目录名与分组需用户确认；**Phase 1–4a 已建 `acceptance/`、`design/`、`plans/`、`superseded/` 并移动 42 个文件**。
 
 ## 5. 已归档清单
 
@@ -64,6 +64,31 @@ docs/archive/
 | 15 | `docs/PARITY_MATRIX.md` | `docs/archive/design/PARITY_MATRIX.md` | ARCHIVE | 无（旧审计矩阵，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | 文档内相对链接已按归档位置改写 |
 | 16 | `docs/UI_SPEC.md` | `docs/archive/superseded/UI_SPEC.md` | SUPERSEDED | `UX_STANDARDS.md`/`WEB_UX_SPEC.md`/页面规格 | 2026-12-06 | spec | 用户授权 / 队长 T13 | `README` 示例路径已改；B1C1/DOC_REVIEW 文字引用未改（out of T13 scope） |
 | 17 | `docs/UPGRADE_PROPOSALS.md` | `docs/archive/plans/UPGRADE_PROPOSALS.md` | ARCHIVE | 无（旧升级提案，保留历史） | 2026-12-06 | spec | 用户授权 / 队长 T13 | 无 markdown 入链；越界文字引用见审计 |
+| 18 | `docs/B6D_3A_ACCEPTANCE.md` | `docs/archive/acceptance/B6D_3A_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `CATALOG_PAGE_SPEC` 入链已改 |
+| 19 | `docs/B6D_3B_ACCEPTANCE.md` | `docs/archive/acceptance/B6D_3B_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `CATALOG_PAGE_SPEC` 入链已改 |
+| 20 | `docs/B6F_1_ACCEPTANCE.md` | `docs/archive/acceptance/B6F_1_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `STOCK_PAGE_SPEC` 入链已改 |
+| 21 | `docs/B6F_2A_ACCEPTANCE.md` | `docs/archive/acceptance/B6F_2A_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `STOCK_PAGE_SPEC` 入链已改 |
+| 22 | `docs/B6F_2B_ACCEPTANCE.md` | `docs/archive/acceptance/B6F_2B_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `STOCK_PAGE_SPEC` 入链已改 |
+| 23 | `docs/B6F_2C_ACCEPTANCE.md` | `docs/archive/acceptance/B6F_2C_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `STOCK_PAGE_SPEC` 入链已改 |
+| 24 | `docs/B6G_ACCEPTANCE.md` | `docs/archive/acceptance/B6G_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `IMPLEMENTATION_PLAN` 入链已改 |
+| 25 | `docs/B6I_1_ACCEPTANCE.md` | `docs/archive/acceptance/B6I_1_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `PAGE_REDESIGN_SPEC` 入链已改 |
+| 26 | `docs/B6I_3_ACCEPTANCE.md` | `docs/archive/acceptance/B6I_3_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `PAGE_REDESIGN_SPEC` 入链已改 |
+| 27 | `docs/B7A_2_ACCEPTANCE.md` | `docs/archive/acceptance/B7A_2_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `IMPLEMENTATION_PLAN` 入链已改 |
+| 28 | `docs/LAYOUT_C_INBOUND_PILOT_ACCEPTANCE.md` | `docs/archive/acceptance/LAYOUT_C_INBOUND_PILOT_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `IMPLEMENTATION_PLAN` 入链已改 |
+| 29 | `docs/LAYOUT_D_1_ACCEPTANCE.md` | `docs/archive/acceptance/LAYOUT_D_1_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `IMPLEMENTATION_PLAN` 入链已改 |
+| 30 | `docs/SHELL_MIX_ACCEPTANCE.md` | `docs/archive/acceptance/SHELL_MIX_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `IMPLEMENTATION_PLAN` 入链已改 |
+| 31 | `docs/B7B_2_ACCEPTANCE.md` | `docs/archive/acceptance/B7B_2_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `IMPLEMENTATION_PLAN`/`PAGE_REDESIGN_SPEC` 入链已改 |
+| 32 | `docs/B7D_ACCEPTANCE.md` | `docs/archive/acceptance/B7D_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 33 | `docs/B6I_2B_ACCEPTANCE.md` | `docs/archive/acceptance/B6I_2B_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `B6I_2_PERFORMANCE_SPEC`/`PAGE_REDESIGN_SPEC` 入链已改 |
+| 34 | `docs/B7C_2_T1_ACCEPTANCE.md` | `docs/archive/acceptance/B7C_2_T1_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `DECISION_LOG`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 35 | `docs/F11_PASTE_BATCH_ACCEPTANCE.md` | `docs/archive/acceptance/F11_PASTE_BATCH_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 36 | `docs/HEADER_BREADCRUMB_PIN_ACCEPTANCE.md` | `docs/archive/acceptance/HEADER_BREADCRUMB_PIN_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 37 | `docs/HOVER_TOOLTIP_ACCEPTANCE.md` | `docs/archive/acceptance/HOVER_TOOLTIP_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 38 | `docs/INBOUND_LIST_B_ACCEPTANCE.md` | `docs/archive/acceptance/INBOUND_LIST_B_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 39 | `docs/INBOUND_LIST_HEADER_ACCEPTANCE.md` | `docs/archive/acceptance/INBOUND_LIST_HEADER_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 40 | `docs/LIST_FILTERS_ACCEPTANCE.md` | `docs/archive/acceptance/LIST_FILTERS_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 41 | `docs/LIST_ROW_NUMBER_ACCEPTANCE.md` | `docs/archive/acceptance/LIST_ROW_NUMBER_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
+| 42 | `docs/OUTBOUND_LIST_B_ACCEPTANCE.md` | `docs/archive/acceptance/OUTBOUND_LIST_B_ACCEPTANCE.md` | ARCHIVE / ACCEPTANCE | 无（历史验收证据，保留原结论） | 2026-12-06 | spec | 用户授权 / 队长 T14 | `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN` 入链已改 |
 
 ## 6. 执行规则
 
@@ -76,12 +101,29 @@ docs/archive/
 7. **不移动 `docs/references/`**：旧项目资料只读；不复制、不归档、不删除。
 8. **不移动 `docs/api/` 生成物**：如未来改为不跟踪生成物，另立审计与用户批准。
 
-## 7. Phase 1–3 结果与后续
+## 7. Phase 1–4a 结果与 Phase 4 分批计划
 
-- Phase 1（5 个全库零引用 ORPHAN）**已完成**：`B6D_2_ACCEPTANCE`、`B6I_4_ACCEPTANCE`、`INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE`、`LIST_UX_A_ACCEPTANCE`、`WEB_ACCEPTANCE_CHECKLIST` → `acceptance/`。
-- Phase 2（4 个仅归档内引用 ORPHAN）**已完成**：`B6I_2_ACCEPTANCE`、`WEB_UX_B_COPY_CHANGES` → `acceptance/`；`HOVER_TOOLTIP_INVENTORY`、`INBOUND_DETAIL_DESIGN_REVIEW` → `design/`。
-- Phase 3（8 个无 ACTIVE markdown 入链、有文本提及）**已完成**：`B4A_VALIDATION`、`B5A_ACCEPTANCE`、`B7A_3_ACCEPTANCE` → `acceptance/`；`DESIGN_DECISIONS`、`PARITY_MATRIX` → `design/`；`FOUNDATION_MIGRATION`、`UPGRADE_PROPOSALS` → `plans/`；`UI_SPEC` → `superseded/`。
-- **Phase 4（109 个有 ACTIVE 入链）尚未执行**，需先逐批改写链接；本索引不预填未移动路径。
+### 7.1 已完成
+
+- Phase 1（5 个全库零引用 ORPHAN）：`B6D_2_ACCEPTANCE`、`B6I_4_ACCEPTANCE`、`INBOUND_VEHICLE_FOUR_CARDS_ACCEPTANCE`、`LIST_UX_A_ACCEPTANCE`、`WEB_ACCEPTANCE_CHECKLIST` → `acceptance/`。
+- Phase 2（4 个仅归档内引用 ORPHAN）：`B6I_2_ACCEPTANCE`、`WEB_UX_B_COPY_CHANGES` → `acceptance/`；`HOVER_TOOLTIP_INVENTORY`、`INBOUND_DETAIL_DESIGN_REVIEW` → `design/`。
+- Phase 3（8 个无 ACTIVE markdown 入链、有文本提及）：`B4A_VALIDATION`、`B5A_ACCEPTANCE`、`B7A_3_ACCEPTANCE` → `acceptance/`；`DESIGN_DECISIONS`、`PARITY_MATRIX` → `design/`；`FOUNDATION_MIGRATION`、`UPGRADE_PROPOSALS` → `plans/`；`UI_SPEC` → `superseded/`。
+- **Phase 4a（25 个低风险 acceptance）**：见 §5 行 18–42；链接改写源为 `CATALOG_PAGE_SPEC`、`STOCK_PAGE_SPEC`、`IMPLEMENTATION_PLAN`、`PAGE_REDESIGN_SPEC`、`AUDIT_FINDINGS`、`B6I_2_PERFORMANCE_SPEC`、`DECISION_LOG`，共 37 处 link target。
+
+### 7.2 Phase 4 剩余 84 的分批计划
+
+> 排序按「ACTIVE 入链来源数/风险」从低到高；每批执行前必须重新跑一次 inbound 清单（文档可能已变化），**不得按本表静态假设直接移动**。高风险 5 个（`ACCEPTANCE` 20、`P5_1_DESIGN` 6、`WEB_LOADING_STATE_ACCEPTANCE` 6、`P3_0_ACCEPTANCE` 5、`TEST_PREFLIGHT_ACCEPTANCE` 5）不进 4a/4b/4c，统一留 4d。
+
+| 批次 | 候选 | 数量 | 需改 ACTIVE/来源文档 | 预计链接数 |
+|---|---|---:|---|---:|
+| 4a（已完成） | 25 个低风险 acceptance：13 个单一非验收入链（B6D_3A/B、B6F_1/2A/2B/2C、B6G、B6I_1/3、B7A_2、LAYOUT_C/D、SHELL_MIX）+ 12 个双入链（B7B_2、B7D、B6I_2B、B7C_2_T1、F11、HEADER、HOVER、INBOUND_LIST_B、INBOUND_LIST_HEADER、LIST_FILTERS、LIST_ROW_NUMBER、OUTBOUND_LIST_B） | 25 | CATALOG/STOCK/PAGE_REDESIGN/IMPLEMENTATION/AUDIT/B6I_2_PERFORMANCE/DECISION | 37 |
+| 4b | 余下 acceptance 中 6 个 `nonAcc≤1`（B8B、B8C、P1_1、P3_1、P3_3B2B3、P3_3B2C）+ 19 个 `nonAcc=2` | 25 | `AUDIT_FINDINGS`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_REDESIGN_SPEC`、`DECISION_LOG` 等 | 约 50 |
+| 4c | acceptance `nonAcc=3/4`：18 + 8 | 26 | 同上 + 个别当前模块规格 | 约 90 |
+| 4d | 余 33：19 个 acceptance（`nonAcc≥5`，含高风险 3 个 `WEB_LOADING_STATE_ACCEPTANCE`/`P3_0_ACCEPTANCE`/`TEST_PREFLIGHT_ACCEPTANCE`）+ 12 个 design/plans（含 `ACCEPTANCE`、`P5_1_DESIGN` 等高风险 2 个）+ `P1_5_REGRESSION` + `UI_DESIGN_PLAN`（superseded） | 33 | `DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`AUDIT_FINDINGS`、`PAGE_INVENTORY`、`P5_1_SPEC/DESIGN` 等；高风险需逐项 | 约 150+ |
+
+合计：4a 25 + 4b 25 + 4c 26 + 4d 33 = **109**（Phase 4 全量）；当前剩余 **84**。
+
+> 4b/4c/4d 不在本任务执行；删除仍为 0。4d 的 5 个高风险文档必须单独评审链接影响，不得与低风险批混做。
 
 ## 8. 维护
 
