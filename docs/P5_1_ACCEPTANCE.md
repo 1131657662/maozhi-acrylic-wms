@@ -11,7 +11,7 @@
 | 分支 / worktree | `codex/p5-1-trips-plan-changes` / `.local/p5-1-work` |
 | 起点 | `master@1db3ffb2` |
 | 代码 SHA（产品） | `8d720c17`（t14 文档收口；代码 `773dab5`） |
-| L3 SHA | **`3933fbc`（产品代码同 `8d720c17` + 旧测试期望修复）** |
+| L3 SHA | **`bf8f9d1`（产品代码同 `8d720c17` + 仅 E2E/旧测试期望修复）** |
 | 迁移 | 仅 **053**：7 张表 + 发货/会话/扫码事实/计划行关联列；本批无 054/055 |
 | 合并 / 预览 | **未合并 master、未 push；053 未应用预览/样本库** |
 | 实现范围 | 多趟/换车/同车多收货方、计划取消/新增规格/加量减量、逐行结束待发、006 待归行/正式加行、趟次 chip 批量摘要；Web+API，PDA/小程序冻结 |
@@ -31,6 +31,10 @@
 | `7d4547e` / `caef80e` | t10 named lock 深度/工作台计数/clientKey |
 | `773dab5` / `8d720c1` | t14 跨单 clientKey/活动趟计数/F4-lite |
 | `59898294` | t11/t8 Web 列表 chip、工作台 O10 与文案收口 |
+| `3933fbc` | t6 L3 R1 旧 `scan.test` 跨单期望修复（仅测试；产品代码同 `8d720c17`） |
+| `57c4486` | t6 验收 R1 记录（仅 docs） |
+| `68c5bc3` | t6 E2E R2 测试隔离修复（条码 claim/趟次变更断言/首屏滚动） |
+| `bf8f9d1` | t6 E2E R3 日期控件提交修复（仅测试） |
 
 ## 2. 验收结果
 
@@ -63,29 +67,49 @@
 
 | 项 | 结果 |
 |---|---|
-| 命令 / SHA | `npm run test` / `3933fbc` |
-| 结果 | **待 R2 完成后填写** |
+| 命令 / SHA | `npm run test` / `3933fbc`（产品代码 `8d720c17`；后续 `68c5bc3`/`bf8f9d1` 仅改 E2E 测试） |
+| 结果 | **978/978 pass，exit 0；用时 3,119,076 ms（约 52 分钟）** |
 | 日志 | `.local/evidence/p5-1-t6/npm-test-r2.log` |
 
 ### 3.2 完整 E2E
 
 | 套件 | 结果 | 日志 |
 |---|---|---|
-| 主套件（4313/5176） | **待填** | `.local/e2e-artifacts/suites/main.log` |
-| 目录套件（4312/5175） | **待填** | `.local/e2e-artifacts/suites/catalog.log` |
+| 主套件（4313/5176） | **449/449 pass，failed=0，flaky=0，exit 0；3267.4s** | `.local/evidence/p5-1-t6/e2e-main-r4.log` / `e2e-report-r4.json` |
+| 目录套件（4312/5175） | **20/20 pass，failed=0，flaky=0，exit 0；327.7s** | `.local/evidence/p5-1-t6/e2e-catalog-r4.log` / `e2e-catalog-r4.json` |
 
 ### 3.3 L0 / 构建
 
 | 项 | 结果 |
 |---|---|
-| `npm run check:preflight` | **待填** |
-| `npm run build` | **待填** |
+| `npm run check:preflight` | **exit 0**（typecheck + 文案 0 新增禁用词 + token 新增 0 + 裸 title 0） |
+| `npm run build` | **exit 0**（API/Web 严格类型 + Web 构建） |
+| `npm run openapi` | **exit 0，无 diff** |
 
 ### 3.4 首轮 L3 失败与修复（R1）
 
 - R1 完整单测（SHA `1c2e7ff2`，产品代码 `8d720c17`）**977/978 pass**；唯一失败 `apps/api/tests/scan.test.ts::B4g 同单条码重复拒绝，跨计划各自保留记录`。根因是**旧 P5-0 测试期望**：同货主同条码跨单在 P5-1 改为 `PACKAGE_ALREADY_COUNTED` 409（P51-A4/O8），测试仍期待 `DEMO-002` 跨单成功并保留 2 条事实。
 - 分类：**测试/旧期望**，非产品缺陷；修复提交 `3933fbc` 仅改该测试期望为跨单 409 且事实数 1，产品代码未改。日志 `.local/evidence/p5-1-t6/npm-test-r1.log`。
 - E2E 首次尝试与完整单测并发运行，B6i-4 resize 性能用例在 12 核机器上超时；该轮因**并发负载污染**中止，不计入 L3；已保留 `.local/evidence/p5-1-t6/e2e-main-contaminated.log`，完整 E2E 在单测结束后单独重跑。
+
+### 3.5 E2E R2 失败与测试隔离修复
+
+- R2（`3933fbc`，单测结束后单独运行）：主套件 **443 passed / 6 failed / 0 flaky**，目录套件 **20/20**；日志 `.local/evidence/p5-1-t6/e2e-main-r2.log`、`e2e-report-r2.json`。
+- 6 个失败均为**测试夹具/旧首屏假设**，不是 P5-1 产品写链缺陷：
+  1. `p5-1-trips-plan` 计划变更断言查询未按 `order_id` 过滤，读到其他 spec 的 decrease 行；补 `outbound_plan_change_lines -> outbound_plan_changes` 归属过滤。
+  2. `outbound-work-list` 两条用例复用 `DEMO-032-31` 等固定条码；P5-1 跨单同包守卫按设计返回 409。测试文件增加 beforeAll/afterEach 清理 active 作业项/待归行/扫码事实，避免临时 claim 污染后续 spec。
+  3. `outbound.spec` 的 DEMO-001 扫码被前置 work-list 临时 claim 占用；由同一清理修复。
+  4. `outbound-detail-c` 依赖“实际明细首行在第一屏”，P5-1 新增趟次/行余量区后不再成立；测试先 `scrollIntoViewIfNeeded` 再核对首行与确认条，布局本身有 t4/t15 1440/1280 截图。
+  5. `reports-charts` 日期区间用例在隔离单跑与受影响 spec 合跑均通过，R2 失败按共享状态/时序残留处理；R3 全量复跑确认。
+- 修复提交 `68c5bc3`（仅测试）；修复后受影响 5 个 spec 合跑 **29/29 passed**。E2E R3 在单测结束、无并发负载条件下单独重跑。
+
+### 3.6 E2E R3 剩余 1 个日期控件竞态
+
+- R3（`68c5bc3`）：主套件 **448 passed / 1 failed / 0 flaky**，目录套件 **20/20**；唯一失败 `reports-charts.spec.ts:56` turnover 缩短日期。
+- 证据截图显示开始日期仍为默认 `2025-11-01`、结束日期已改为 `2026-04-06`，即 AntD RangePicker 第一次 fill 未提交；隔离/受影响合跑均通过。
+- 分类：**测试时序/共享状态**，非 P5-1 产品代码。修复 `bf8f9d1`：`setReportRange` 两次 fill 后 `Escape` 提交并断言开始/结束输入值，再点击查询；`--repeat-each=3` **6/6 passed**。
+- 日志 `.local/evidence/p5-1-t6/e2e-main-r3.log` / `e2e-report-r3.json`。
+- **R4 全量重跑通过**：主套件 449/449、目录 20/20、failed=0、flaky=0、exit 0；证据 `.local/evidence/p5-1-t6/e2e-main-r4.log`、`e2e-report-r4.json`、`e2e-summary-r4.json`、`e2e-api-r4.log`。
 
 ## 4. 低风险残留
 

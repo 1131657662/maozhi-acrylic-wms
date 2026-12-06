@@ -23,7 +23,7 @@
 | 1 | **P3-1** `stock → stock_aggregate`、`product_id` 键、`stock_legacy` | 已完成并合并 `1041addc`；050 已应用预览 |
 | 2 | **P3-2** 完整 `StockBalance`、删除 `stock` 兼容视图、`stock_legacy` 退出日常读 | 已完成并合并 `1704078a`；051 已应用预览 |
 | 3 | **P5-0** 实账一致性 | 已完成并合并 `c76e15f0`；052 已应用预览 |
-| 4 | **P5-1** 趟次、改货与余量 | t1 设计已交付（2026-12-06）；实现待 t2/t3，见 [P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](P5_1_DESIGN.md) |
+| 4 | **P5-1** 趟次、改货与余量 | **已交付并 L3 通过（2026-12-06；产品 `8d720c17`，L3 测试 `bf8f9d1`）**；未合并 master；见 [P5_1_ACCEPTANCE.md](P5_1_ACCEPTANCE.md)、[P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](P5_1_DESIGN.md) |
 | 5 | **P5-2** 跨月余量与货主对账 | 待 P5-1 |
 | 6 | **P5-3** 货主能力档案与独立条码目录 | 待 P5-2 |
 | 7 | Web 全页面串联验收 | 最后 |
