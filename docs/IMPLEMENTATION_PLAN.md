@@ -30,7 +30,7 @@
 - **分支 docs 提交归属**：`e86abb2d` P6、`8cdbaf48`/`c5bccd6e` P7/P8、`6eb13fc0`/`a18e1426` 库存组等 docs 提交是用户另行要求登记的其他批次材料，不是 P5-0 产品代码；合并/收口时需单独确认归属，不并入 P5-0 产品实现说明。
 - 边界：不改库存键/桶键/`stock_journal`/报表口径；PDA/小程序冻结；P5-0-D1 单列 OPEN；已合并 master `c76e15f0` 并 push、052 已应用预览，不写生产/样本库；A5.5/A5.7 归 P5-1。t2 的 worktree 测试需要 `.local` 指向主检出（`local-config`/`local-admin` 已按真实路径校验，仅解决 worktree 路径，不改变主检出行为）。
 
-## P5-1 趟次、改货与余量（2026-12-06 **t6 收口：L3 单测 978/978、E2E 主 449/449 + 目录 20/20、flaky 0；未合并 master**；分支 `codex/p5-1-trips-plan-changes`，起点 `master@1db3ffb2`，迁移 **053**）
+## P5-1 趟次、改货与余量（2026-12-06 **已完成并合并 master `335a2178`（--no-ff）并 push；L3 单测 978/978、E2E 主 449/449 + 目录 20/20、flaky 0；053 已应用预览（trips 8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）**；分支 `codex/p5-1-trips-plan-changes`，起点 `master@1db3ffb2`，迁移 **053**）
 
 - 口径：规格 [P5_1_SPEC.md](P5_1_SPEC.md)、设计 [P5_1_DESIGN.md](P5_1_DESIGN.md)、`DECISION_LOG` P51-1…15；上游 [P5 交接登记](P5_HANDOVER_REGISTER.md) §4、[多货主审定稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md) §1/§2/§4/§5、[出库事实](OUTBOUND_FACT_SPEC.md)、[双角色规格](MULTI_USER_SPEC.md)；P5-0 的 O1（006 待归行/加行）与 A5.5/A5.7 在本批落地。
 - t1：本批理解 + 053 设计，worktree `.local/p5-1-work`；定义趟次身份/状态机/一单一个活动趟、空车换车与已发后换车、同车多收货方跨单同包冲突、计划取消/新增规格/加量减量、结束行待发与最后一行归管理员短关、006 待归行与正式加行归行、整趟待补重量服务端草稿；053 预计 7 张新表（趟次/趟次行/待归行/计划变更头与行/行结束/换车记录）+ 发货、会话、扫码事实、计划行关联列与索引，含回填、up/down 守卫、旧库 fail closed。**t1 不创建迁移、不改代码/测试/Web、不应用数据库、不合并 master。**
@@ -46,10 +46,10 @@
 - t13 验证：`npm run typecheck` exit 0；`p5-1-trip-summary` 3/3；与 p5-1 fix/fix2/trips 合跑 19/19；旧库 409、空/超限 422、未知 found:false、匿名 401、PDA 403；未改 Web、无迁移、无写链。
 - t14（提交 `773dab5`）：`addPendingItem` clientKey 查询加 order_id 并先按 (orderId,tripId) 校验归属，跨单 B tripId+ck 在 A 单 404/409 且不返回 B；同单确认后重放仍 200 同 ID。工作台 pending/stale 候选纳入 activeTrip（remaining=0 也计数），`outboundActuals` 200 分片；F4-lite 待归行文案进 copy；新增 `p5-1-fix3` 跨单/活动趟回归。
 - t14 验证：`npm run typecheck`/`npm run build` exit 0；`p5-1-fix3` 2/2；fix3+workbench+fix2 11/11；attribution/report 7/7；跨单 B tripId+ck 在 A 单 404、A 无记录；活动趟零剩余计入 pending/stale；未合并 master。
-- t6 收口（2026-12-06，产品 `8d720c17`，L3 测试 `bf8f9d1`）：完整单测 **978/978**（R1 唯一失败为旧 `scan.test` 跨单期望，`3933fbc` 测试修复）；完整 E2E **主 449/449 + 目录 20/20、flaky 0**（R2/R3 测试隔离/日期控件修复 `68c5bc3`/`bf8f9d1`，R4 通过）；`check:preflight`/`build` exit 0，OpenAPI 无 diff；**未合并 master、未应用预览/样本库**。验收见 [P5_1_ACCEPTANCE.md](P5_1_ACCEPTANCE.md)。
+- t6 收口（2026-12-06，产品 `8d720c17`，L3 测试 `bf8f9d1`）：完整单测 **978/978**（R1 唯一失败为旧 `scan.test` 跨单期望，`3933fbc` 测试修复）；完整 E2E **主 449/449 + 目录 20/20、flaky 0**（R2/R3 测试隔离/日期控件修复 `68c5bc3`/`bf8f9d1`，R4 通过）；`check:preflight`/`build` exit 0，OpenAPI 无 diff；**已合并 master `335a2178`（parents `1db3ffb2` + `72edf44`）并 push；053 已应用预览**，预览 trips=8、库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0。验收见 [P5_1_ACCEPTANCE.md](P5_1_ACCEPTANCE.md)；下一批 **P5-2**。
 - 范围/边界：只做 Web + API；PDA/小程序冻结，只保证旧报文兼容；不改库存键/桶键/`stock_journal`/报表/`StockBalance`，不设预占/在途库存；月单/跨月/按趟更正归 P5-2，货主独立目录归 P5-3；不新造订单状态、不新增侧栏/路由。
-- 待确认项：趟次按单还是按车次（默认按单）、结束最后一行是否必须管理员短关（默认是）、有行结束时订单 `confirmed` 语义、减量低于当前趟已装是否禁止（默认禁止）、归行是否生成工作项（默认不生成）、已装趟是否允许换车（默认只允许空车）、历史会话/事实趟次回填（默认留空）、跨单查重是否含已确认事实（默认含）、结束行能否撤销（默认本批不做）、工作台是否按剩余 >0 统计（默认是）。
-- 任务：t2 053+趟次/确认/发货读模型/会话与事实关联；t3 计划变更/结束行/待归行/归行/跨单查重/剩余与工作台；t4 Web；t5 独立评审；t6 L3/验收/台账。分支从 `1db3ffb2` 新建，不回补。
+- 已确认项（P51-1…15/O1–O10）：趟次按单、最后一行必须管理员短关、剩余归零沿用既有 `settleStatus`/`complete`、减量低于已发/已装禁止、归行不生成工作项、仅空车可换车、历史会话/事实趟次留空、跨单查重含已确认事实、本批不做结束行撤销、工作台按剩余>0 或 activeTrip 统计。
+- 任务：t2 053+趟次/确认/发货读模型/会话与事实关联；t3 计划变更/结束行/待归行/归行/跨单查重/剩余与工作台；t4 Web；t5 独立评审；t6 L3/验收/台账/合并。**t6 已完成并合并；下一批 P5-2**。
 
 ## P3-0e 异常包台账 / 粗位置与包装特征 / 循环盘点（2026-12-04 **t1 规格 + 049 判断完成，实现待 t2/t3**；分支 `codex/p3-0e-exceptions-cycle-count`，起点 `master@972eb0a5`，迁移 **049**）
 
