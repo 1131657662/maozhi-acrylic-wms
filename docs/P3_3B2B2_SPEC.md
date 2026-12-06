@@ -3,7 +3,7 @@
 > 批次：P3-3b2b-2（P3-3b2b 的第二段），分支 `codex/p3-3b2b2-reports-layers`，起点 `master@ad9702a`（P3-3b2b-1 合并后收尾）。**已按用户批准以 `--no-ff` 合并 master：merge `510a358`（parents `ad9702a` + `76dfb6d`），origin/master 同步**；合并后收尾 `codex/p3-3b2b2-closeout` 仅 docs/.dsh。**本批无迁移**，下一个迁移号仍为 **048（P2-6）**。
 > 本批**只做读口径与展示**：四类报表（月度汇总/出入库明细/周转率/库存库龄）与工作台「今日入库/出库、14 日趋势」并入 `is_shadow=0` 实桶；统一只读 `StockBalance` 双层读模型；Web 库存页新增「全部层」合并视图并移除报表/工作台/库存页的「仅聚合层」提示。
 > **不做**：旧聚合切换工具（保留/可重建/实盘/影子/接管）、盘点写入改动、入库件重单撤销/更正（保持 409 `BUCKET_LAYER_UNSUPPORTED`）、`stock`→`stock_aggregate`（P3-1）、出库确认/撤销/更正/调整/盘点的写入路径改动、PDA/小程序、P2-6 导入、历史单据迁移、桶键/`is_shadow` 语义变更。
-> 口径以本文件为准；`P3_3B_SPEC` §3/§4/§5.4 的桶键、层契约、影子/切换语义、`MULTI_OWNER_SPEC` §5.5/§13.1/§13.2/§13.4 的双层合计与按层核对规则**不回改**。验收记录在 `P3_3B2B2_ACCEPTANCE.md`（收口批产出）。
+> 口径以本文件为准；`P3_3B_SPEC` §3/§4/§5.4 的桶键、层契约、影子/切换语义、`MULTI_OWNER_SPEC` §5.5/§13.1/§13.2/§13.4 的双层合计与按层核对规则**不回改**。验收记录在 `./archive/acceptance/P3_3B2B2_ACCEPTANCE.md`（收口批产出）。
 
 ## 1. 本批理解
 
@@ -200,7 +200,7 @@
 | 库存 API | `features/stock/{as-of,aging,aging-projection,buckets,pending,pending-query,balance}.ts`、`features/web-lists/stock.ts`、`features/web-exports/{read,keyset,keyset-sql,pending-stock}.ts`、`features/accounting-periods/snapshot.ts` |
 | Web | `features/stock/{workspace,list-columns,list-subtotal,table-summary,page-totals,available-stock,adjustment-drawer,use-adjust-stock,peek-content,bucket-copy,bucket-panel}.tsx`、`features/reports/{report-shell,columns}.tsx`、`features/workbench/page.tsx`、`business-copy`/`workbench-copy`/`report copy` 引用 |
 | 测试 | `apps/api/tests/`：报表 A+B（monthly/details/turnover/aging/anchors/restated/export）、workbench、库存列表/库龄/待发、旧库回退、只读零写入；fixtures/seed 支持桶；`tests/e2e/`：库存三层视图、报表并入、工作台；`tests/e2e/impact-map.json` 映射新 spec |
-| 文档 | 本规格、`P3_3B_SPEC`、`REPORT_SPEC`、`WORKBENCH_SPEC`、`STOCK_PAGE_SPEC`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`docs/README`；收口批补 `P3_3B2B2_ACCEPTANCE.md`、`PRODUCT_MASTER`、`.dsh` |
+| 文档 | 本规格、`P3_3B_SPEC`、`REPORT_SPEC`、`WORKBENCH_SPEC`、`STOCK_PAGE_SPEC`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`docs/README`；收口批补 `./archive/acceptance/P3_3B2B2_ACCEPTANCE.md`、`PRODUCT_MASTER`、`.dsh` |
 
 ## 12. 测试与验收（t2/t3/t4/t5）
 
@@ -229,7 +229,7 @@
 - t2：实现 §3–§5、§9 与读数相关契约/单测（不含 Web）；先做 `StockBalance` 与报表归一，再改工作台/库存列表；不得改写入路径与迁移。
 - t3：Web 库存页三层视图、明细层列、提示替换、工作台文案；补 1440/1280 截图与受影响 E2E；不得新增路由/侧栏或 UI 库。
 - t4：独立验证/评审（重点 A+B、影子、旧库回退、只读零写入、基线字段、请求数/性能门槛）。
-- t5：收口 L3、`P3_3B2B2_ACCEPTANCE.md`、`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`.dsh`；**未合并 master 前不得写「已合并」；合并需用户明确批准**。
+- t5：收口 L3、`./archive/acceptance/P3_3B2B2_ACCEPTANCE.md`、`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`.dsh`；**未合并 master 前不得写「已合并」；合并需用户明确批准**。
 
 ## 15. t4 评审修复（2026-12-04，F1–F6）
 

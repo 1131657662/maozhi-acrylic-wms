@@ -1,7 +1,7 @@
 # E2E Flake 台账（E2E Flake Ledger）
 
 > 用途：登记主套件 / 目录套件的失败与抖动证据，明确区分 **首跑失败**、**重试通过（flaky）**、**隔离复现** 与 **repeat5 通过率**，作为合并门槛「失败可归因、可隔离」的记录载体。
-> 关系：`docs/E2E_STABILITY_AUDIT.md` §10 是 2026-11-30 的只读基线快照；**本文件是可写的现行台账**，两者冲突时以本文件的最新证据为准，并在本文件记录变更。
+> 关系：`docs/archive/plans/E2E_STABILITY_AUDIT.md` §10 是 2026-11-30 的只读基线快照；**本文件是可写的现行台账**，两者冲突时以本文件的最新证据为准，并在本文件记录变更。
 > 证据位置（`.local/` 已被 `.gitignore` 忽略，**不进 Git**）：
 > - `outputDir`：`.local/e2e-artifacts/main/<用例目录>/`
 >   - `trace.zip`（失败保留）
@@ -142,7 +142,7 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 | 日期 | 变更 | 说明 |
 |---|---|---|
-| 2026-11-30 | 初版 | P0-1 证据留存配套模板；基线条目取自 `docs/E2E_STABILITY_AUDIT.md` §10（首跑/重试/隔离/repeat5 待 W1 补齐） |
+| 2026-11-30 | 初版 | P0-1 证据留存配套模板；基线条目取自 `docs/archive/plans/E2E_STABILITY_AUDIT.md` §10（首跑/重试/隔离/repeat5 待 W1 补齐） |
 | 2026-12-02 | R14 回填 | 041 收口 L3 重跑（`d38d780`，代码同 `d9c9a2a`）：主套件 **399/399**（44.6 min）、目录 **20/20**（4.5 min），exit 0、flaky 0；FL-13 未复现，保持 OPEN |
 | 2026-12-02 | R13 回填 + FL-13 | 041 收口 L3（`d9c9a2a`）：完整单测 825/825；主套件首跑 398+1（FL-13 corrections 日期面板点击时序，隔离 15/15 不复现）、目录 20/20；登记 FL-13（开放） |
 | 2026-11-30 | R7(W1) 回填 | 主套件 377/377 + 目录 20/20 首跑全绿、flaky=0、登录 5；关闭 FL-03（登录收敛）、FL-06（paste 修复 + repeat5 10/10）；FL-04/05/07 未复现但保持开放；FL-08 累计 3 轮 20/20 |
@@ -152,7 +152,7 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 2026-12-01 | R10 回填（P3-0a/b 收口，最终代码 `a5071e3`） | 完整 `npm run test:e2e`（`retries=0`）**主套件 391/391 passed（45.7 min）+ 目录套件 20/20 passed（4.8 min），exit 0、flaky=0**；FL-11 未复现，保持开放跟踪；L3 E2E 达成；证据 `.local/evidence/p3-0-l3-e2e-3.log` |
 | 2026-12-01 | 新增 §1.1 关闭标准（澄清）与 §3 判定补强 | 固化 FL 关闭「五列齐备 + 按根因给证据」、仅一次重跑或一次全量未复现不得关闭；FL-11 明确保持 **OPEN**（R10 未复现不算关闭）；§3 增加主/目录独立判定与「L3 通过 ≠ FL 关闭」；口径见 `DECISION_LOG`「测试治理与 L3 失败诊断（生效）」与 `AGENTS.md`「L3 失败诊断与重跑纪律」 |
 | 2026-12-01 | R11 回填（P3-0c 收口 L3，`a7f08ff`） | 新运行器首个完整 L3：主套件 **393/393 passed（46.7 min，2800.2s）** + 目录套件 **20/20 passed（4.8 min，288.0s）**，exit 0、无 retry、flaky=0；主/目录独立记录与判定；FL-11 未复现，**保持 OPEN（L3 通过 ≠ FL-11 关闭）**；证据 `.local/evidence/p3-0c-l3/` |
-| 2026-12-01 | R12 回填（P3-0d 收口 L3，`5873c2a`；合并 `4bf50e0`） | t4 独立验证完整 L3：完整 `npm run test` **816/816**；主套件 **397/397 passed（44.9 min）** + 目录套件 **20/20 passed（4.5 min）**，flaky=0、两套件 exit 0；FL-11 未复现，**保持 OPEN**；t5 仅文档（`c8cf3f8`）、t7 仅文档/.dsh，按「同 SHA 同条件只允许一次常规 L3」不重跑；验收 `docs/P3_0D_ACCEPTANCE.md` §4 |
+| 2026-12-01 | R12 回填（P3-0d 收口 L3，`5873c2a`；合并 `4bf50e0`） | t4 独立验证完整 L3：完整 `npm run test` **816/816**；主套件 **397/397 passed（44.9 min）** + 目录套件 **20/20 passed（4.5 min）**，flaky=0、两套件 exit 0；FL-11 未复现，**保持 OPEN**；t5 仅文档（`c8cf3f8`）、t7 仅文档/.dsh，按「同 SHA 同条件只允许一次常规 L3」不重跑；验收 `docs/archive/acceptance/P3_0D_ACCEPTANCE.md` §4 |
 | 2026-12-02 | R15 回填（P4-1 收口 L3，`274a460`；未合并 master） | 完整 `npm run test` **842/842 pass（33m22.8s）**；完整 `npm run test:e2e`（`retries=0`）：主套件 **406 passed + 1 failed（48.2 min）**，唯一失败 FL-09（`list-ux-a-resize:50` outbound 长任务 52 ms，既有环境 flaky、L-6 例外），目录套件 **20/20 passed（4.8 min）**。按纪律不重跑同 SHA 全量；隔离 `list-ux-a-resize.spec.ts --repeat-each=5` **10/10 通过**（未复现）。**L3 首跑非全绿（主套件 406/407）**，按 L-6 不阻断合并，但 L3 通过 ≠ FL-09 关闭（保持开放）、≠ 可合并（本批未合并）；证据 `.local/evidence/p4-1/`。另：收口过程中本机会话中断导致 `.local` MySQL 3307 停机，一次单测运行全为 ECONNREFUSED（环境，不计 L3），重启实例后重跑本行结果 |
 | 2026-12-03 | P3-3b2b-2 t2 L1 观察（FL-13 复现） | `test:e2e:impact --base=HEAD` 主套件 **415 passed + 1 failed**（47.6 min）：唯一失败 `corrections.spec.ts:192` 即 **FL-13**（日期面板入场动画，断言业务日期实得 `2026-11-17`）；隔离单跑 **1/1**、失败用例 `--repeat-each=5` **4/5**（复现 1 次）。本批只改报表/工作台/库存只读口径与展示，未改更正日期默认逻辑与 `corrections.spec`；FL-13 保持 **OPEN**，不关闭、不新增条目。证据 `.local/p3b2b2-e2e-impact.log`、`.local/p3b2b2-corrections.log`、`.local/p3b2b2-corrections-repeat.log`（不进 Git） |
 | 2026-12-04 | P3-3b2b-2 合并后收尾 | 已按用户批准 merge `510a358`（parents `ad9702a` + `76dfb6d`），origin/master 同步；R21 L3 主 419/419 + 目录 20/20（exit 0/flaky 0）；FL-13/FL-14 保持 OPEN，FL-15/16 已关闭，未新增 FL；收尾仅 docs/.dsh |

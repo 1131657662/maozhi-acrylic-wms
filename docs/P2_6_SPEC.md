@@ -2,7 +2,7 @@
 
 > 批次：P2-6（P2 收尾批），分支 `codex/p2-6-master-import`，起点 `master@1345725d`（P3-3b2c 合并后收尾；工作区干净）。
 > **迁移判断：需要 048**——两步式导入需要持久化「预览任务 + 逐行暂存」，否则无法在确认时安全重放、幂等与留证；048 只建导入元数据表，不写单据/库存，也不改商品/批次既有结构。下一个迁移号随之变成 **049**。
-> **状态（2026-12-04）**：**P2-6 已按用户批准的 FL-13 例外以 `--no-ff` 合并 master（merge `c905df6e`，parents `1345725d` + `24e72236`；origin/master 同步 `c905df6e`）**；合并后收尾 `codex/p2-6-closeout` 仅 docs/.dsh。代码/L3 `da0d3c77`（L3 运行 HEAD `e39b553a`，仅其上的 t7 nit 文档修正）；t4 独立评审 needs_revision → t6 修复 F1–F5 → t7 复审 **pass**；t5 收口与合并结论见 [P2_6_ACCEPTANCE.md](P2_6_ACCEPTANCE.md)。未写样本库；048 已应用预览库，库存指纹 127/4637/1393.1562 不变。**FL-13 例外不关闭 FL-13**（FL-11/13/14 保持 OPEN）。
+> **状态（2026-12-04）**：**P2-6 已按用户批准的 FL-13 例外以 `--no-ff` 合并 master（merge `c905df6e`，parents `1345725d` + `24e72236`；origin/master 同步 `c905df6e`）**；合并后收尾 `codex/p2-6-closeout` 仅 docs/.dsh。代码/L3 `da0d3c77`（L3 运行 HEAD `e39b553a`，仅其上的 t7 nit 文档修正）；t4 独立评审 needs_revision → t6 修复 F1–F5 → t7 复审 **pass**；t5 收口与合并结论见 [P2_6_ACCEPTANCE.md](./archive/acceptance/P2_6_ACCEPTANCE.md)。未写样本库；048 已应用预览库，库存指纹 127/4637/1393.1562 不变。**FL-13 例外不关闭 FL-13**（FL-11/13/14 保持 OPEN）。
 > 业务口径以 `P2_SPEC` §3.2/§3.3/§4、`MASTER_DATA_SPEC` §14.3/§14.6、`MULTI_OWNER_SPEC` §4.2/§4.4（Q11）为准，与旧表述冲突处按本文件「§12 口径变更」执行；旧行不删。
 
 ## 1. 本批理解
@@ -297,7 +297,7 @@
 - **t2**：按 §4–§8、§11、§15 实现模板/预览/确认 API、契约、审计与单测；删除旧一次性端点并改写受影响测试；跑定向 `npm run test`、`check:preflight`、`npm run build`、`npm run openapi`。
 - **t3**：按 §9 落地 Web 两处导入入口与错误行 CSV；E2E + `impact-map.json` + 1440/1280 截图（`.local/evidence/`）。
 - **t4**：独立验证/评审，必须覆盖文件级/行级错误、文件内重复、自动建商品与必填字段阻断、确认原子与重复确认、并发冲突、operator 403、库存指纹零变化；评审 `verdict=pass` 才可收口。
-- **t5**：收口 L3（完整 test + 完整 E2E 各一次，主/目录分别记录）、写 `P2_6_ACCEPTANCE.md`（含 P2 收尾验收）、台账/`.dsh` 更新；合并/推送需用户明确批准，未合并不写「已合并」。
+- **t5**：收口 L3（完整 test + 完整 E2E 各一次，主/目录分别记录）、写 `archive/acceptance/P2_6_ACCEPTANCE.md`（含 P2 收尾验收）、台账/`.dsh` 更新；合并/推送需用户明确批准，未合并不写「已合并」。
 
 修订记录：2026-12-04 首版（P2-6 开工，048 迁移判断=有迁移；两步式预览/确认、模板列、逐行校验、错误行报告、幂等/权限/审计、Web 不新增路由；记录 D1–D6 口径变更）。
 

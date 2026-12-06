@@ -750,7 +750,7 @@ UNION ALL SELECT 'journal',COUNT(*),0,0 FROM stock_journal;
 SELECT COUNT(*) FROM master_suppliers WHERE legacy_code IS NOT NULL AND legacy_code<>code;
 ```
 6. 拒绝条件验证（§5.1）：①新建 `legacy_code` 为空的非默认货主（或使用预置的"032 后新建货主"）→ 条件 2 拒绝；②把单据/库存挂非默认货主或 owner 写成 NULL → 条件 3 拒绝；③给默认货主建联系人/默认项 → 条件 5a/5b 拒绝；④清空 `legacy_supplier_code` → 条件 4 拒绝；
-7. 演练记录写 `P1_1_ACCEPTANCE.md`（实施批产出，本文件不代写），必须含 down 命令、exit code、结构与数据比对结果、步骤 4a 回填前后行数（④）；**down 未成功或差异超出 4 项即 P1-1 不合格，不得合入**。
+7. 演练记录写 `archive/acceptance/P1_1_ACCEPTANCE.md`（实施批产出，本文件不代写），必须含 down 命令、exit code、结构与数据比对结果、步骤 4a 回填前后行数（④）；**down 未成功或差异超出 4 项即 P1-1 不合格，不得合入**。
 
 ### 7.8 客户名称为空（R8）
 
@@ -781,7 +781,7 @@ WHERE owner_code<>(SELECT code FROM master_owners WHERE is_default=1);
 
 - 负向接口用例（P1-1 测试笔 / P1-2 API 测试）：`POST /inbound`、`POST /outbound` 传非默认货主 → 422 `OWNER_NOT_SELECTABLE_UNTIL_P1_3`，中文原因「该货主暂不可用于新单，P1-3 起开放」；传默认货主 → 成功。**P1-3 起该守卫已删除**（`OWNER_NOT_SELECTABLE_UNTIL_P1_3` 全仓 0 命中）。
 - 候选接口（P1-2）：`/master/owners?status=active` 对"新单可用"只返回默认货主，或用独立 `selectableForNewDocuments=true` 过滤；P1-3 上线 G1 后放开——**P1-3 起该参数只过滤 `active=1`，返回全部启用货主**。
-- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫（已按此执行，见 `P1_3_ACCEPTANCE.md`）。
+- 时间边界：P1-3 同批先上线 G1、再放开默认货主限制并执行 033；两笔顺序在 P1-3 派发合同中固定，不得先放开后补守卫（已按此执行，见 `archive/acceptance/P1_3_ACCEPTANCE.md`）。
 - **库存调整货主口径（P1-3 t5 修复，生效）**：请求 `ownerCode` 优先；未传时只接受该仓该商品唯一库存行货主；多货主 → **422 `STOCK_ADJUST_OWNER_AMBIGUOUS`**；无任何库存行 → **422 `STOCK_ADJUST_OWNER_REQUIRED`**（中文「库存调整必须指定货主」），禁止回退默认货主。
 
 ## 8. 禁止项（032 交付红线）

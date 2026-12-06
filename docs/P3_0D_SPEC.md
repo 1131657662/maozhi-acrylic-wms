@@ -1,6 +1,6 @@
 # P3-0d 月度硬关账/重述 — 规格（040 迁移 + 会计期间 API + 关账后写入守卫 + Web 页签）
 
-> 状态：已实现并**按用户授权合并 master**（t1 API/迁移、t2 写入守卫、t3 Web 页签、t6 建单守卫；t4 独立评审 **pass**；验收见 [P3_0D_ACCEPTANCE.md](P3_0D_ACCEPTANCE.md)）。merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。
+> 状态：已实现并**按用户授权合并 master**（t1 API/迁移、t2 写入守卫、t3 Web 页签、t6 建单守卫；t4 独立评审 **pass**；验收见 [P3_0D_ACCEPTANCE.md](./archive/acceptance/P3_0D_ACCEPTANCE.md)）。merge `4bf50e0`（parents `c1d5a6e` + `c8cf3f8`），代码 HEAD `c8cf3f8`（产品代码 `5873c2a`），origin/master 同步；合并后收尾在 `codex/p3-0d-closeout`（仅 docs/.dsh）。
 > 相关：`DECISION_LOG`「P3-0d 月度硬关账/重述」、`IMPLEMENTATION_PLAN` 批次表、`REPORT_SPEC` §11.3（截止库存）、`DOMAIN_RULES` §2.2。
 > **P5-2 修订（2026-12-06，规格口径；实现待 t2/t3）**：待确认分类从「入库 pending + 出库 open/partially_shipped 整单剩余」改为 **`unposted`（阻断） + `carryover`（只提示）**，见 §3/§4/§8 与 `DECISION_LOG` P52-5。关账快照、写入守卫、重开语义不变。
 

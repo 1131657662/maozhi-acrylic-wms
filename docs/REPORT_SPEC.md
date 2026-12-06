@@ -4,7 +4,7 @@
 
 状态：**D1–D7 主口径及入库撤销已耗用层的处理均已由用户确认；B3b 已实现并完成本地验证，待用户验收；B3c 代码已完成，周转率冷首屏未达性能目标；B5c-2 实现有效收发量及更正明细，验证见 B5C_SPEC 本批记录；B5d-1 日期更正已完成，B5d-2 重述读模型已完成、用户验收通过，349/134/0，见 §10.2–10.3；页面重做留 B7a。** 文档日期：2026-11-12；旧实现核对代码基线：`3f4c29efea1f010194f62bcbc0c8df2f587da4ca`；B3b 开工基线：`e37083c79dd81465aa84367f5a0bb2d00502d879`。
 
-B3b 范围为月度汇总、出入库明细及既有 XLSX 通道；未新增迁移、依赖或库存写逻辑，没有连接生产。第 1–7 节的主口径已确认，其中第 6–7 节由 B3c 实施。下述实施边界和 [ACCEPTANCE](ACCEPTANCE.md) 区分代码、自动化/浏览器验证及未进行的生产验收。
+B3b 范围为月度汇总、出入库明细及既有 XLSX 通道；未新增迁移、依赖或库存写逻辑，没有连接生产。第 1–7 节的主口径已确认，其中第 6–7 节由 B3c 实施。下述实施边界和 [ACCEPTANCE](./archive/acceptance/ACCEPTANCE.md) 区分代码、自动化/浏览器验证及未进行的生产验收。
 
 用户追加的三条硬规则已实现：每张报表常驻 `期初 + 入库 − 出库 ± 调整 = 期末` 的包/吨对账行；历史无时区时间按上海本地原文解释并标“时间未核实”，不整体加八小时；断链区间标“不可验证”，未知边界为 null，不填 0、不生成补平调整。
 
@@ -239,7 +239,7 @@ B6f-2b 库存页复用上述 FIFO 核心及未知池规则，按用户确认采�
 - Web `/reports/details`、`/reports/monthly`；Web-only API `GET /api/v1/web/reports/details`、`GET /api/v1/web/reports/monthly`。日期、仓库、ERP 商品筛选与稳定排序；明细另有movement=all/inbound/outbound（含撤销）。方向仅限制明细，屏幕/附页对账仍含完整收发；月报非all方向422拒绝，互跳恢复all。分页20/50/100/200，每次查询只读快照。月报单数按单号去重，撤销按操作计数，不跨商品求和；关联缺失显示 `—`。
 - API/屏幕/XLSX 共用 `report-fields` 与 `report-reconciliation`。主 sheet 只合计本次导出的发生额；“收发存对账”附页固定为全部筛选区间，不能把选中记录伪装成完整收发存。跨月期初/期末、逐行 before/after 不相加。历史/当前名称依据另列，原单号可进入原详情。
 - 可复现 SQL：[report-reconciliation.sql](../scripts/report-reconciliation.sql)；三个样本月份：[verify-report-samples.ts](../scripts/verify-report-samples.ts)，原始明细只在 `.local/evidence/b3b-sample-reconciliation.json`。脚本只恢复既有 CSV 到 3307 随机临时库，完成后释放该临时库，不读取生产。
-- 自动化：[reports.test.ts](../apps/api/tests/reports.test.ts)、[report-integrity.test.ts](../apps/api/tests/report-integrity.test.ts)、[report-export.test.ts](../apps/api/tests/report-export.test.ts)、[report-pagination.test.ts](../apps/api/tests/report-pagination.test.ts)、[reports.spec.ts](../tests/e2e/reports.spec.ts)。实测数字、三张截图与性能限制见 [ACCEPTANCE](ACCEPTANCE.md)。
+- 自动化：[reports.test.ts](../apps/api/tests/reports.test.ts)、[report-integrity.test.ts](../apps/api/tests/report-integrity.test.ts)、[report-export.test.ts](../apps/api/tests/report-export.test.ts)、[report-pagination.test.ts](../apps/api/tests/report-pagination.test.ts)、[reports.spec.ts](../tests/e2e/reports.spec.ts)。实测数字、三张截图与性能限制见 [ACCEPTANCE](./archive/acceptance/ACCEPTANCE.md)。
 - 万级/十万级流水按 2000 条投影、1000 条流式导出，不把全部事实放进 Node 内存；保留仓品月份级聚合。仅在全范围时间与 ID 单调性已验证时用 keyset，其他情况仍按规范化时间/ID 排序；后者大规模性能待测，超时不给截断文件。查询尚未达到此前 U 的首屏/翻页目标，不能以导出完整性替代延迟验收。
 
 | 项目 | 验证要求（周转/库龄待 B3c） |
@@ -428,7 +428,7 @@ Q2 的 COALESCE 仅用于这条“把缺行视作零再比较”的诊断假设�
 
 ### 11.3 P3-0a：流水归属日与截止库存口径（2026-12-01，分支 `codex/inventory-asof`，未合并 master）
 
-本批补「按业务日期截止」的库存事实层：039 给 `stock_journal` 加 `effective_date`（业务日期）与 `effective_date_source`（业务日期/操作日/推算标记），所有库存写入路径写归属日，日期更正只移动派生归属日；新增只读截止库存查询/导出与待确认清单。默认报表（月度/明细/周转/库龄）归期与库存口径不变，本批不改任何报表 SQL 的默认字段。实现口径见 `DECISION_LOG`「P3-0a/b 库存真实性」；验收见 [P3_0_ACCEPTANCE.md](P3_0_ACCEPTANCE.md)。
+本批补「按业务日期截止」的库存事实层：039 给 `stock_journal` 加 `effective_date`（业务日期）与 `effective_date_source`（业务日期/操作日/推算标记），所有库存写入路径写归属日，日期更正只移动派生归属日；新增只读截止库存查询/导出与待确认清单。默认报表（月度/明细/周转/库龄）归期与库存口径不变，本批不改任何报表 SQL 的默认字段。实现口径见 `DECISION_LOG`「P3-0a/b 库存真实性」；验收见 [P3_0_ACCEPTANCE.md](./archive/acceptance/P3_0_ACCEPTANCE.md)。
 
 - **归属日写入**：入库确认=入库单有效业务日期（有日期更正取最新）；出库确认=本次发货批次 `business_date`（部分发货可跨天；同单日期更正优先，无批次回退出库单日期）；**撤销/数量更正=原流水/单据业务日（P3-0c 取代，见 §11.4）**；调整/盘点=操作上海日；确认类缺业务日期与历史流水回退 `created_at` 上海日并标 `created_at`（旧系统来源优先 `source_row_json.create_time`）。**确认/入账时间不参与归期**：11/30 入库、12/1 确认仍算 11/30。
 - **日期更正（本节相对 §11 的补充）**：已入账日期更正除追加版本链外，现同步把该单据 `confirm` 流水与**该单数量更正流水**的 `effective_date` 移到最新有效业务日期（`effective_date_source='business_date'`，P3-0c 起含更正流水）；**仍不新增/删除库存流水、不改包/吨数量、不改单据头与发货记录**，调整/盘点流水保留各自操作日。审计 after 增 `journalEffectiveDate/journalRows`。原 §11「不写库存流水」按「不新增/删除流水」继续成立。
@@ -439,7 +439,7 @@ Q2 的 COALESCE 仅用于这条“把缺行视作零再比较”的诊断假设�
 
 ### 11.4 P3-0c 撤销/更正业务日期（2026-12-01，已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`）
 
-本批只定「撤销/更正记到哪天」：撤销（单笔/批量）与数量更正请求增加**可选** `effectiveBusinessDate`；缺省按原单据/原流水业务日，允许用户改选；只改本次反向/差额流水的归属日，不改数量、单据头与原始流水；截止库存随新日期重算。实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」；验收见 [P3_0C_ACCEPTANCE.md](P3_0C_ACCEPTANCE.md)。
+本批只定「撤销/更正记到哪天」：撤销（单笔/批量）与数量更正请求增加**可选** `effectiveBusinessDate`；缺省按原单据/原流水业务日，允许用户改选；只改本次反向/差额流水的归属日，不改数量、单据头与原始流水；截止库存随新日期重算。实现口径见 `DECISION_LOG`「P3-0c 撤销/更正业务日期」；验收见 [P3_0C_ACCEPTANCE.md](./archive/acceptance/P3_0C_ACCEPTANCE.md)。
 
 - **缺省归属日**：撤销 = 该单全部库存流水（确认 + 数量更正）的**最晚** `effective_date`；无流水回退单据有效业务日（最新日期更正 > 头表 `business_date`），再回退操作日；**绝不用今天**。更正 = 被更正原行的确认流水归属日（多行/多批次取最晚，只对差额≠0 的行）。多批次/多行取最晚可保证「截止该日净额归零/已更正」，更早截止日保留当日历史事实。
 - **显式改选**：合法日历日（非法日期 422）+ 不晚于上海今天（未来 422）；只作用于本次新增的反向/差额流水，`effective_date_source` 仍为 `business_date`（039 CHECK 仅三值，不扩枚举），审计 `basis=user` 区分用户选择。

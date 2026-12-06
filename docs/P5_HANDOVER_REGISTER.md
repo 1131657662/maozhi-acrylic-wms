@@ -23,9 +23,9 @@
 | 1 | **P3-1** `stock → stock_aggregate`、`product_id` 键、`stock_legacy` | 已完成并合并 `1041addc`；050 已应用预览 |
 | 2 | **P3-2** 完整 `StockBalance`、删除 `stock` 兼容视图、`stock_legacy` 退出日常读 | 已完成并合并 `1704078a`；051 已应用预览 |
 | 3 | **P5-0** 实账一致性 | 已完成并合并 `c76e15f0`；052 已应用预览 |
-| 4 | **P5-1** 趟次、改货与余量 | **已完成并合并 master `335a2178`（2026-12-06）；053 已应用预览（trips=8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）**；见 [P5_1_ACCEPTANCE.md](P5_1_ACCEPTANCE.md)、[P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](P5_1_DESIGN.md) |
-| 5 | **P5-2** 跨月余量与货主对账 | **代码/独立验证/评审完成；L3 R3 通过，FL-17/FL-18 已关闭，未合并（2026-12-06/07）**：产品 `bfd5e1b2`，L3 R3 测试 SHA `c53d3057`，迁移 **054** 已创建/注册、**未应用预览（未获批准）**；A1–A9+A10 通过（T5），T6/T7 findings 修复后 T21/T23 复审 pass；R1/R2 曾因 FL-17/FL-18 测试/共享状态未通过（分别由 `aa3bdf23`、`c53d3057` 仅改测试修复）；**R3 完整单测 993/993、主 456/456（flaky=0，exit 0）、目录 20/20（exit 0）、汇总 ok=true**；FL-17/FL-18 按关闭标准关闭；下一步：用户批准合并 P5-2（合并/推送由队长按用户授权执行）。验收 [P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)、规格 [P5_2_SPEC.md](P5_2_SPEC.md)、设计 [P5_2_DESIGN.md](P5_2_DESIGN.md) |
-| 6 | **P5-3** 货主能力档案与独立条码目录 | 待 P5-2（用户批准合并 P5-2 后启动） |
+| 4 | **P5-1** 趟次、改货与余量 | **已完成并合并 master `335a2178`（2026-12-06）；053 已应用预览（trips=8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）**；见 [P5_1_ACCEPTANCE.md](./archive/acceptance/P5_1_ACCEPTANCE.md)、[P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md) |
+| 5 | **P5-2** 跨月余量与货主对账 | **已合并 master `47a837a7`（2026-12-07，--no-ff）并 push；L3 R3 通过（产品 `bfd5e1b2`，测试 `c53d3057`；单测 993/993、主 456/456、目录 20/20、flaky 0）；054 已应用预览（2026-12-07，用户批准）；FL-17/FL-18 已关闭**；验收 [P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)、规格 [P5_2_SPEC.md](P5_2_SPEC.md)、设计 [P5_2_DESIGN.md](P5_2_DESIGN.md) |
+| 6 | **P5-3** 货主能力档案与独立条码目录 | P5-2 已合并，待启动 |
 | 7 | Web 全页面串联验收 | 最后 |
 
 专项规格：[P5_0_SPEC.md](P5_0_SPEC.md)（实发空白/未装/待补重量、003→006、归行）、[P5_1_SPEC.md](P5_1_SPEC.md)（趟次/多趟/换车、计划取消/新增规格/加量、结束行待发、006 待归行与加行）、[P5_2_SPEC.md](P5_2_SPEC.md)（业务月月单/版本/快照重印/趟级更正/硬关账分离）、[P5_3_SPEC.md](P5_3_SPEC.md)（货主能力、独立目录、同货主同商品双计量）。

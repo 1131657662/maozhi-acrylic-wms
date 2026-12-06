@@ -1,329 +1,151 @@
 # 文档索引与权威顺序（docs/README.md）
 
-> 2026-11-09 文档入库状态：C01–C18已按通过的评审和四项用户决策定点修订，闭环见 [DOC_REVIEW.md](DOC_REVIEW.md) §9；规格已对齐不表示服务能力已实现。已有批次的“完成”须按原验收记录区分代码、自动化、设备与生产。011 开发库已按
-
-> **产品状态（2026-12-02）：首版业务需求定稿，专项规格分批收口。** 见 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §7；**P4-1 Web 作业清单 + 三端共用 API（043）已按用户批准合并 master（merge `ee6480f`；代码 HEAD `d8336b1`；origin/master 同步）**，见 [P4_1_ACCEPTANCE.md](P4_1_ACCEPTANCE.md)（L3 `274a460`：单测 842/842；E2E 主 406/407，唯一失败 FL-09 既有环境 flaky、保持 OPEN；目录 20/20；预览 043 已应用、库存指纹未变）；P3-3a（042）**已合并 master（merge `3ace2b1`；docs merge `679b014`，origin/master 同步）**，验收见 [P3_3A_ACCEPTANCE.md](P3_3A_ACCEPTANCE.md)（L3 `c9ce9fb`：单测 838/838、E2E 主 402/目录 20；预览库存指纹 127/4637/1393.1562 未变）。 [应用计划与执行记录](MIGRATION_011_APPLICATION_PLAN.md) 应用；B6a与012的本地验收见 [B6A_ACCEPTANCE.md](B6A_ACCEPTANCE.md)。
+> **状态：2026-12-06 按 docs 治理重写为「当前活动索引」；Phase 1–4d 已归档 125 个文档，归档候选清零；`TEST_PREFLIGHT_ACCEPTANCE` 复核后保留 ACTIVE。** 本页只列权威/现行文档与归档入口；历史验收、旧设计、旧审计、旧计划不在此逐份展开，统一由 [archive/INDEX.md](archive/INDEX.md) 索引；**候选 0、删除 0**。盘点数字、分类、建议归档/删除与链接影响见 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md)。
+>
+> 文档状态不等于代码状态：代码完成、构建通过、L0–L3 验证、设备/生产验收分别记录，最终以 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §5/§7、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 与各批验收记录为准。
+>
+> **不写死会漂移的路由/侧栏数**：页面与入口数量以 [PAGE_INVENTORY.md](PAGE_INVENTORY.md) §2 的当时核对值为准；本页不固化旧数字，也不把某次核对的计数当作长期常量。
 
 ## 1. 权威顺序（冲突时从上到下）
 
-1. `AGENTS.md`（项目硬约束）
-2. `DOMAIN_RULES.md`（业务规则总纲）
-3. `UX_STANDARDS.md`（文案、格式、图标、无硬编码、操作舒适度）
-4. `WEB_UX_SPEC.md`（全局交互：操作分层、选择、查询抽屉、商品反查）
-5. `REPORT_SPEC.md`（报表会计口径D1–D7及§10更正/重述，算术优先于页面示例；仍服从DOMAIN）
-6. 各页面规格（`*_PAGE_SPEC.md`、`*_SPEC.md`）
-7. 批次记录（`B*_ACCEPTANCE.md`、`B*_VALIDATION.md`、`B*_IMPLEMENTATION_PLAN.md`）
+1. `AGENTS.md`（项目硬约束；含 L0/L1/L2/L3、团队测试预算与防重跑）。
+2. [DOMAIN_RULES.md](DOMAIN_RULES.md)（业务规则总纲）。
+3. [UX_STANDARDS.md](UX_STANDARDS.md)（文案、格式、图标、无硬编码、操作舒适度）。
+4. [WEB_UX_SPEC.md](WEB_UX_SPEC.md)（全局交互、操作分层、选择、查询抽屉）。
+5. [REPORT_SPEC.md](REPORT_SPEC.md)（报表会计口径与不可验证规则；算术优先于页面示例，仍服从 DOMAIN）。
+6. 各模块/页面规格（`*_SPEC.md`、`*_PAGE_SPEC.md`）与当前批次规格（`P*_SPEC.md`）。
+7. 历史验收/旧设计与旧计划：只在 [archive/INDEX.md](archive/INDEX.md) 追溯，**不作为当前规则依据**。
 
-页面规格与 UX_STANDARDS 冲突时，以 UX_STANDARDS 为准。
+页面规格与 `UX_STANDARDS` 冲突时，以 `UX_STANDARDS` 为准；同一规则只保留一处权威，其他文档引用不重复定义。
 
-## 1.1 权威来源（同一类规则只看一处）
+## 2. 权威来源（同一类规则只看一处）
 
 | 规则类型 | 只看这份 |
 |---|---|
-| 业务规则（更正、日期、发货、盘点、取样） | `DOMAIN_RULES.md` |
-| 文案、错误提示、语言、格式、图标、防重复 | `UX_STANDARDS.md` |
-| 间距、字号、颜色、栅格、卡片、响应式 | `VISUAL_SPEC.md` |
-| 操作入口、选择、查询抽屉、详情多入口 | `WEB_UX_SPEC.md` |
-| 报表算术与对账等式 | `REPORT_SPEC.md` |
-| 测试层级（L0/L1/L2/L3）、L3 失败诊断与重跑纪律、flaky 关闭标准 | `AGENTS.md`「验证与证据」+ `DECISION_LOG.md`「测试治理与 L3 失败诊断（生效）」 |
-| 某条决定是否还有效 | `DECISION_LOG.md` |
+| 业务规则（更正、日期、发货、盘点、取样、对账文档） | [DOMAIN_RULES.md](DOMAIN_RULES.md) |
+| 文案、错误提示、语言、格式、图标、防重复 | [UX_STANDARDS.md](UX_STANDARDS.md) |
+| 间距、字号、颜色、栅格、卡片、响应式 | [VISUAL_SPEC.md](VISUAL_SPEC.md) |
+| 操作入口、选择、查询抽屉、详情多入口 | [WEB_UX_SPEC.md](WEB_UX_SPEC.md) |
+| 报表算术与对账等式 | [REPORT_SPEC.md](REPORT_SPEC.md) |
+| 测试层级（L0/L1/L2/L3）、L3 失败诊断与重跑纪律、团队测试预算、flaky 关闭标准 | `AGENTS.md`「验证与证据」+ [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) + [DECISION_LOG.md](DECISION_LOG.md) TB-1…TB-13/TG-1…TG-12 |
+| 某条决定是否还有效 | [DECISION_LOG.md](DECISION_LOG.md) |
+| 页面/路由/侧栏清单与当前计数 | [PAGE_INVENTORY.md](PAGE_INVENTORY.md) §2 |
+| 产品状态与下一步 | [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §5/§7 + [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
 
-其他文档只引用，不重复定义；同一规则在两处出现且不一致时，按本表判定。
+## 3. 当前活动文档
 
-## 1.2 文档冻结规则（2026-11-11 起）
-
-1. **不再新增大文档**；新规则写进上表对应的现有文档；多货主五阶段（P1–P5）允许按阶段新增**单阶段落地规格**（如 `P1_1_OWNER_BASE_SPEC.md`、`P1_2_OWNER_FILTER_SPEC.md`），只写该阶段 DDL/契约/验收口径并引用既有规格，不复制主规格条款；
-2. 新增文件必须先在 README 登记，否则不算生效；
-3. 页面规格只做增量修订，不重写全文；
-4. 历史批次记录（`B*_ACCEPTANCE` 等）只增不改；
-5. 推翻旧决定时，在 `DECISION_LOG` 把旧行标「已废弃」，不删除。
-
-## 1.3 两个专项批次（不属于普通功能批）
-
-| 批次 | 内容 | 触发时机 |
-|---|---|---|
-| **B6i 性能** | 排序绘制 579ms、反查翻页 850ms、10 万行导出 45.6s | B7b 工作台之前 |
-| **B10 上线** | 打印真实模板联调、切换演练、备份恢复演练 | B5c 之后、上线前 |
-
-这两项不还清，系统“能用但慢”且“上不了线”。
-
-## 2. 文档分类
-
-### 规则与标准
-
-本批验收记录：[B8B_ACCEPTANCE.md](B8B_ACCEPTANCE.md)，记录身份与个人中心的代码、自动化和模拟器验证状态。
+### 3.1 治理、入口与台账
 
 | 文档 | 作用 |
 |---|---|
-| `DECISION_LOG.md` | **决策台账**：每条决定的状态（生效/已废弃/待定）与落点；开工前必查 |
-| `PRODUCT_MASTER.md` | **产品总纲**：定位、角色、业务闭环、功能状态矩阵、已确认决策与路线图；看这一份知道产品要什么，细节仍以专项规格为准 |
-| `AUDIT_FINDINGS.md` | **验收问题台账**：历次审计发现的问题、状态、归属批次；待办队列 |
-| `DOMAIN_RULES.md` | 更正、业务日期、入出库异常、取样、报表口径、分批 |
-| `UX_STANDARDS.md` | 文案映射、数值格式、图标、配置默认值、错误提示、界面语言、数据联想、防重复提交、评审清单 |
-| `VISUAL_SPEC.md` | 全局视觉与布局：栅格、间距 4/8/16/24、字号、卡片、表格、表单、响应式 |
-| `OUTBOUND_FACT_SPEC.md` | 出库事实来源：人工实发为准、扫码只预填、单位换算与多行分配 |
-| `B5C_SPEC.md` | 出库分批发货：发货记录、短关、溢发、打印与更正衔接 |
-| `REPORT_SPEC.md` | 报表会计口径（D1–D7）与不可验证规则 |
-| `WEB_UX_SPEC.md` | 全局交互与查询规范（含行点击选择、表单未保存保护） |
-| `NUMBERING_SPEC.md` | 单据号与主数据编码规则、容量与切换重编 |
-| `LIST_UX_AUDIT.md` | 表格交互问题清单、大厂对标、优化路线与验收指标 |
+| [PRODUCT_MASTER.md](PRODUCT_MASTER.md) | 产品总纲：定位、角色、业务闭环、状态矩阵、已确认决策与路线图；产品导航入口 |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | 批次表、实施进度、未决项与验证要求（实时更新） |
+| [DECISION_LOG.md](DECISION_LOG.md) | 决策台账：生效/已废弃/待定与落点；开工前必查 |
+| [PAGE_INVENTORY.md](PAGE_INVENTORY.md) | 页面清单矩阵、路由/侧栏计数与「增强 vs 新建路由」判定；数字以该文当时核对值为准 |
+| [AUDIT_FINDINGS.md](AUDIT_FINDINGS.md) | 验收问题台账：历次审计发现、状态、归属批次与待办 |
+| [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md) | E2E flaky 台账：首跑/重试/隔离/repeat5、关闭标准与历史轮次 |
+| [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) | 团队测试预算与防重跑：角色层级、L2/L3 清单、失败隔离、串行单跑者、测试台账 |
+| [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md) | 2026-12-06 docs 盘点、分类、归档/删除建议、链接影响与执行顺序 |
+| [archive/INDEX.md](archive/INDEX.md) | 归档索引：历史验收/旧设计/已取代文档的状态、替代与禁止删除规则；Phase 1–4d 已登记 125 个 |
 
-### 页面规格
-
-| 文档 | 页面 |
-|---|---|
-| `WORKBENCH_SPEC.md` | 工作台 + 数据看板 |
-| `STOCK_PAGE_SPEC.md` | 库存模块：**2026-12-05 三页定稿**（`/stock` 概览、`/stock/query` 查询、`/stock/as-of` 截止库存）+ 流水；三页独立路由，旧 `/stock?...` 重定向查询 |
-| `STOCKTAKE_SPEC.md` | 库存盘点 |
-| `REPORTS_PAGE_SPEC.md` | 报表四页 |
-| `CATALOG_PAGE_SPEC.md` | 条码目录 |
-| `MASTER_DATA_SPEC.md` | 基础资料（商品/分类/仓库/客户/货主/车辆） |
-| `MULTI_OWNER_SPEC.md` | 多货主模式正式规格（货主化、SKU/批次、双层库存、订单行锚点、条码、纸单/PDA 互斥、拣货任务、Web 唯一实发、自定义字段、迁移与五阶段分批）；**用户已确认（2026-11-27）；P1-1 已实现并合并 master（merge `f1e78ff`，origin/master 同步；代码 HEAD `747e36d`）、032 已启用**；其中纸单/PDA/小程序旧通道口径已被 `DEVICE_ENDPOINT_SPEC.md` 取代 |
-| `DEVICE_ENDPOINT_SPEC.md` | **2026-12-01 生效**：PDA 与微信小程序功能对等；两端都能查库存、看入库/出库单、扫码/选件重桶、回传 Web；PDA（Mobydata m71，480×800）可离线、实体扫码、小屏，必须无网作业并联网自动上传；小程序手机/相机/在线/大屏；没有扫码纸单；两端不确认/不扣库存。取代旧“纸单/PDA 二选一、小程序只读/只辅助纸单”口径 |
-| `MULTI_USER_SPEC.md` | **041 基础多用户**：admin/operator 双角色、账号管理 API（列表/创建/停用/启用/重置密码/改角色）、登录与鉴权返回角色、最后管理员与停用自己守卫、审计；不做多租户/复杂 RBAC/审批/找回密码/OAuth |
-| `P1_1_OWNER_BASE_SPEC.md` | P1-1 货主底座与迁移 032 规格：DDL、默认货主、联系人重建、单据/库存/流水货主列回填、历史单据、回滚、验收 SQL、禁止项与提交拆分 |
-| `P1_2_OWNER_FILTER_SPEC.md` | P1-2 货主过滤与 API/契约规格（`master/owners`、旧别名、响应/错误文案、列表与库存/报表/盘点/看板货主过滤默认全部） |
-| `P2_SPEC.md` | P2 设计收口（2026-11-28）：商品/SKU（UUID 身份 + `external_code`）、批次/等级（含等级标准建议）、自定义字段（单位/小数位/必填/可搜索/可导出）与第 7 页签「字段配置」的范围、页面/字段、不做项、验收与 P3–P5/B9 边界；只改文档，P2 未开工 |
-| `P2_6_SPEC.md` | P2-6 商品/批次 Excel 导入短规格（2026-12-04 已按 FL-13 例外合并 master `c905df6e`）：模板 → 预览 → 确认两步式、**048** `master_import_jobs`/`master_import_rows`、核心列 + 自定义字段列、逐行/文件级校验、错误行报告、幂等/权限/审计、批次导入自动建商品（Q11）与等级不进模板；只建商品/批次主数据，不建单据/不动库存；Web 商品页签/批次子视图内导入，不新增路由；验收 `P2_6_ACCEPTANCE.md`（L3 单测 912/912、E2E 主 430/431（FL-13 OPEN）+ 目录 20/20） |
-| `PAGE_INVENTORY.md` | 页面清单矩阵：现网 27 条路由逐条（类型/阶段/货主·批次·层/查询维度/主操作/空错禁用/打印导出/权限）+ P2–P5/B9 待补入口、页面增强 vs 新建路由判定与阶段门槛 |
-| `AUDIT_PAGE_SPEC.md` | 操作记录 |
-| `PDA_SCAN_SPEC.md` | PDA 连续扫码：交互、性能、离线补传（参考旧项目但不沿用其流程） |
-| `OPS_PAGES_SPEC.md` | 消息中心 + 系统维护 + 个人中心 |
-
-### 计划与记录
+### 3.2 业务规则、标准与跨模块规格
 
 | 文档 | 作用 |
 |---|---|
-| `IMPLEMENTATION_PLAN.md` | 实施进度与未决项（实时更新） |
-| `P5_HANDOVER_REGISTER.md` | P5 多货主现场作业与月结交接登记（2026-12-05）：主交接稿/审查报告/双端设计稿的定位，P5-0…P5-3 顺序与验收例、待定项；Web+API 范围，PDA/小程序与 B9 暂缓 |
-| `STOCK_MODULE_TEAM_ALIGNMENT.md` | 库存模块三页施工卡与团队对账清单（2026-12-05）：每页首屏必须有/必须做到/不要做/做到什么算完；三页分卡、不并行 |
-| `STOCK_MODULE_REDESIGN_PROPOSAL.md` | 库存模块最终态设计提案（2026-12-05）：概览/查询/截止库存三页的信息架构、交互、边界与迁移 |
-| `STOCK_MODULE_VISUAL_REFERENCES.md` | 库存模块视觉参考清单（2026-12-05）：三页/后置详情页 10 张 1440·1280 设计稿路径、现有实现截图对照、使用边界；截图存 `.local/evidence/`，不进 Git |
-| `WEB_FINAL_OPTIMIZATION_PLAN.md` | Web 最终优化页面矩阵（2026-12-05）：全项目页面清单与后续优化批次；库存三页只作其中一项 |
-| `STOCK_GROUP_UI_OPTIMIZATION_PLAN.md` | **库存组页面优化清单（P6）**：P5 合并后立即开始；P6-1 库存三页 → P6-2 异常包台账 → P6-3 循环盘点列表/日程 → P6-4 循环盘点详情；详情页/流水页边界 |
-| `CYCLE_COUNT_EXCEPTION_REDESIGN.md` | 循环盘点/异常包严格审查与最终态设计（2026-12-05）：两页结构、6 个高优先级问题、状态/审计/版面方案；设计提案，未实现 |
-| `CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md` | 循环盘点/异常包团队对账卡：三页结构、施工顺序、每页“做到什么算完”、10 分钟对账清单 |
-| `OVERVIEW_UI_OPTIMIZATION_PLAN.md` | **总览两页优化清单（P7 · OVERVIEW v3）**：P6 后工作台 → 数据看板；KPI/待办/趋势/看板叙事/图片与 6 项规格修正 |
-| `OVERVIEW_PAGES_TEAM_ALIGNMENT.md` | 总览两页团队记录卡/图片 manifest（2026-12-05）：工作台/看板结构、图片路径与 SHA-256、记录方式 |
-| `OVERVIEW_PAGES_REDESIGN.md` | 工作台/数据看板严格审查与最终态设计（2026-12-05）：问题清单、加减法、最终布局、规格修正；设计提案，未实现 |
-| `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md` | **入库/出库页面优化清单（P8 · INBOUND-OUTBOUND v3）**：P8-1 列表与预览 → P8-2 表单与基础资料 → P8-3 入库详情 → P8-4 出库详情/发货；不新增迁移/路由/UI 库 |
-| `INBOUND_OUTBOUND_LIST_REDESIGN.md` | 入库/出库列表、表单、详情、下拉与发货确认严格审查/最终态设计（2026-12-05）；设计提案，未实现 |
-| `INBOUND_OUTBOUND_TEAM_ALIGNMENT.md` | 入库/出库 v3 团队记录卡与图片 manifest：决策、施工顺序、12 张设计稿路径 |
-| `REPORTS_UI_OPTIMIZATION_PLAN.md` | **报表分析优化清单（P9 · REPORTS-v1）**：6 张报表/路由、无 tabs/无报表中心/无批次页、统一壳、API envelope/groupBy/accuracy/emptyReason、16 张设计稿路径；P8 后实施 |
-| `P5_0_SPEC.md` | P5-0 实账一致性专项规格：空白≠0、`not_shipped`/`weight_pending`/`shipped`/`unrecorded` 四态、同品多行归行、003→006 错规格 API 验收、小程序查车延期边界；待 P3-2 后实施 |
-| `P5_0_DESIGN.md` | P5-0 本批理解 + 052 设计：现状/缺陷、四态归一与确认守卫、052 两组 DDL/守卫/旧库回退、接口/错误码、A1–A10 与 A5.1–A5.8 映射、t2–t6 拆分 |
-| `P5_0_ACCEPTANCE.md` | P5-0 验收与合并后收尾：代码/L3 SHA、052 已应用预览、四态/归行/盘盈/工作台结果、L3 单测与主/目录 E2E、FL-13 例外合并 `c76e15f0`、R1–R5 关闭、低风险残留与 A5.5/A5.7/PDA/小程序/下一批 P5-1 边界 |
-| `P5_1_SPEC.md` | P5-1 趟次、改货与余量专项规格：趟次身份/多趟/换车/同车多收货方、计划取消/新增规格/加量减量、结束行待发与最后一行权限、006 待归行与正式加行、待补重量、P51-A1…A18 验收；Web+API，053 迁移 |
-| `P5_1_DESIGN.md` | P5-1 本批理解 + 053 设计：现状缺口、趟次状态机与一单一个活动趟、计划变更/行结束/待归行模型、053 七表与关联列/回填/守卫/旧库回退、接口/错误码、t2–t6 拆分与 P51-1…15 |
-| `SYSTEM_MGMT_P12_PLAN.md` | **系统管理/账号身份/端侧登录优化清单（P12）**：ID-1 后端 → SM-1 IA → OPS-1 系统维护 → MP-1 小程序 → PDA-1；054 迁移、PDA Room 本地迁移、验收分工、隐私/微信审核项 |
-| `SYSTEM_MGMT_DEV_HANDOFF.md` | 系统管理 + 账号身份 + 端侧登录开发交接包（2026-12-06）：3 入口、4 tabs、后端会话/OpenID/PDA 规则、页面效果图索引 |
-| `WEB_SHELL_REVIEW.md` | Web 壳 + 系统管理导航审查（2026-12-06）：展开 208px 六组、折叠 64px 六图标、环境标识 topbar、面包屑带组；SHELL-1 依据 |
-| `WEB_SIDEBAR_COLLAPSE_ANALYSIS.md` | Web 侧栏折叠分析（2026-12-06）：六组图标、浮层选项、17/23 项不铺墙、1280/1440 行为 |
-| `ACCOUNT_IDENTITY_SPEC.md` | 账号与身份后端规范：会话 TTL、OpenID 绑定表、密码重置解绑、离线队列账号、审计 |
-| `MINIAPP_ACCOUNT_BINDING_SPEC.md` | 小程序账号绑定规范：首次账号密码 + OpenID、静默登录、冲突/停用/重置、隐私边界 |
-| `PDA_PERSISTENT_LOGIN_SPEC.md` | PDA 持久化登录规范：本地 7 天无操作、服务端 30 天、操作中不踢、队列不清、Room 迁移 |
-| `SYSTEM_MANAGEMENT_GROUP_REVIEW.md` | 系统管理分组审查：3 入口、账号管理独立、系统维护 4 tabs、角色可见性、危险区 |
-| `WECHAT_MINIAPP_P13_PLAN.md` | **微信小程序 V1 优化清单（P13）**：9 工作流 WX-0/W0–W7、页面→接口→字段→标识、appid/隐私/真机缺件、人天与依赖 |
-| `WECHAT_MINIAPP_DEV_HANDOFF.md` | 微信小程序 V1 开发交接包（2026-12-06）：原工程迭代、原生+Vant、四入口、现有/目标页面、API 缺口、验收 |
-| `WECHAT_MINIAPP_DEEP_REVIEW.md` | 微信小程序交互稿深度审查（2026-12-06）：320/390 走查、P0 原生壳/OpenID/写接口/实发字段/搜索竞态/演示文案 |
-| `MINIAPP_STACK_DECISION.md` | 小程序技术栈决策（2026-12-06）：微信原生 + Vant 1.11.7，不换 uni-app/Taro/TDesign |
-| `P5_3_SPEC.md` | P5-3 货主能力档案与独立条码目录专项规格：货主字段/搜索/计量/作业方式、同货主同商品两次来货不同计量的分层验收、第三家货主与同码隔离；待 P5-2 后实施 |
-| `MULTI_OWNER_WORKFLOW_PROPOSAL.md` | **P5 主交接稿**（2026-12-05 审定）：多货主进出仓已确认规则、Web 建单/确认/收尾/月单、P5-0…P5-3 实施顺序与验收例、第 6 节待定项；PDA/小程序与 B9 暂缓 |
-| `MULTI_OWNER_CAPABILITY_AUDIT.md` | 多货主适配审查（2026-12-05）：现场原件与代码对照、商品搜索/计量/实发一致性/独立条码目录的已复现缺陷与建议；P5-0/P5-3 对照材料 |
-| `WEB_OPERATIONS_DESIGN_REVIEW.md` | Web 日常管理与月结审查（2026-12-05）：工作台跳转、盘点实重、跨月余量、月结、审计与恢复的评审建议；按批次采用 |
-| `HANDHELD_PAGE_REVIEW.md` | 双端逐页设计稿（2026-12-05）：找车→认货→记录→复核→回传、离线/交接/状态；**页面布局评审稿，未定稿** |
-| `HANDHELD_STORYBOARD.html` | 双端关键屏并排图稿（2026-12-05）；设计评审用，不作为验收或视觉规范 |
-| `HANDHELD_CHANGE_VERIFICATION.md` | 双端闭环补查与核验记录（2026-12-05）；含已复现缺口的源码证据与待现场项 |
-| `DOC_REVIEW.md` | 实现方评审：代码证据、规格冲突、缺失迁移/接口、矩阵修订及C01–C18闭环（四项决策已关闭） |
-| `MIGRATION_011_APPLICATION_PLAN.md` | 011 开发库备份、指纹、副本演练、应用与冒烟原始记录 |
-| `PARITY_MATRIX.md` | P/U/N 对齐矩阵 |
-| `UPGRADE_PROPOSALS.md` | 升级提案 |
-| `DESIGN_DECISIONS.md` | 设计决策 |
-| `UI_DESIGN_PLAN.md` | **已被 UX_STANDARDS / WEB_UX_SPEC 取代**，仅作历史参考 |
-| `UI_SPEC.md` | **已被页面规格取代**，仅作历史参考 |
-| `ACCEPTANCE.md` | 总验收记录 |
-| `P1_1_ACCEPTANCE.md` | P1-1 货主底座与迁移 032：up/down 演练、默认货主/回填、stock/journal 写链适配、G0 负向用例、完整 test/E2E/构建与合并记录（merge `f1e78ff`） |
-| `P1_2_ACCEPTANCE.md` | P1-2 货主过滤：14 页筛选/URL/空态、契约 `owner`、候选限制、E2E 适配与完整 test/E2E/构建；如实保留两轮 369/371 与隔离重跑记录（merge `f860510`） |
-| `P1_3_ACCEPTANCE.md` | P1-3：G1 盘点歧义守卫 → 放开 G0 → 迁移 033 收紧、G4 停用守卫、货主页签列与 F4 空态；完整 test 717/717、build 0、主 E2E 372/372 + 目录 20/20、迁移演练 PASS（merge `580ee89`） |
-| `P1_5_REGRESSION.md` | P1-5 回归与迁移验收（只读）：033 应用与 checksum、owner 空值/孤儿、按货主分区的聚合对账、联系人/默认货主/停用/同名约束、复用完整 test/E2E/构建证据、P2 go（有条件）与 F1–F6 |
-| `E2E_STABILITY_AUDIT.md` | E2E 稳定性只读审计（2026-11-30，基线 `84b6cb8`）：五轮失败分布、根因、P0/P1/P2 整改路线与合并缺口 |
-| `E2E_FLAKE_LEDGER.md` | E2E flaky 台账（现行）：首跑/重试/隔离/repeat5 记录、§1.1 关闭标准、W1/R8–R10 轮次与 FL-01~11 状态（**FL-11 开放**） |
-| `E2E_P0_ACCEPTANCE.md` | E2E P0 止血批验收：证据留存、MySQL 清理/调参/回收、登录 ≤6、paste 修复与 W1 全量（已合并 master：merge `5c9c638`；代码 HEAD `e939734`、收尾 `1f35f89`） |
-| `TEST_PREFLIGHT_ACCEPTANCE.md` | 测试预检 L0/L1/L2/L3 批验收：`check:preflight`、文案/token 基线、impact-map 与 fail closed、L1 单测 18/18、t6 漏判修复、L2/L3 口径登记（已合并 master：merge `effd89b`；代码 HEAD `a0974ca`） |
-| `P3_0_ACCEPTANCE.md` | P3-0a/b 库存真实性验收：039 归属日与回填、截止库存 API/导出、Web 截止日抽屉；含 R9 两次 390+1（FL-10/FL-11）与 R10 391+20 的 L3 记录、L3 通过 ≠ FL-11 解决（已合并 master：merge `8eee934`） |
-| `P3_0C_ACCEPTANCE.md` | P3-0c 撤销/更正业务日期验收：默认原业务日（该单全部流水最晚日）、可选非未来日期、审计 before/after、F1 统一、日期更正同步更正流水、Web 抽屉与 as-of 重算；t3 评审 pass（F-A/B/C 已在 `a7f08ff` 修复）、L2/L3 证据与 039 down/up 边界；**已按授权合并 master：merge `b1e95db`，代码 HEAD `3b657db`** |
-| `MULTI_USER_ACCEPTANCE.md` | 基础多用户 041 验收：041 迁移与回填、账号管理 API/登录角色、路由级角色守卫（34 条 admin-only 反向 + operator 正向）、Web 账号页签与入口隐藏、审计与登录失效；t4 评审 pass、L3 证据与本机边界；**已按授权合并 master：merge `e8061a8`，代码 HEAD `d7c6b3b`，origin/master 同步；合并后收尾 `codex/multi-user-closeout`（仅 docs/.dsh）** |
-| `P3_3A_SPEC.md` | P3-3a（042）单据行批次/等级/计量模式/具体件重短规格：字段与 NULL 语义、批次归属/等级/件重校验、B 收口（不加复合外键）与 A 归 P3-3b 前置 |
-| `P3_3A_ACCEPTANCE.md` | P3-3a（042）验收：B 收口四类异常（入库/出库分别计数 0 + 逐行清单）、编辑零写入与同事务、Web 行编辑/详情与截图证据、L3 主/目录分别记录；**已合并 master（merge `3ace2b1`；docs merge `679b014`）** |
-| `P3_3B2A_SPEC.md` | P3-3b2a 出库扣桶短规格：按件重行选具体桶实发、按桶扣减/桶层流水、发货记录/差异、出库撤销/更正回原桶键、按桶可用量；**046** `document_correction_bucket_lines` 桶更正证据；入库桶撤销/更正保持 409 延期；不盘点/报表/切换 |
-| `P3_3B2B2_SPEC.md` | P3-3b2b-2 报表并入实桶 + 全部层合并视图 + 只读 `StockBalance` 短规格：桶流水归一与逐层重放、明细「库存层」列、周转/库龄/锚点/重述、工作台趋势、库存页三视图与按层可用量、删除「仅聚合层」提示；**无迁移**；不做切换工具/写入路径/入库件重撤销 |
-| `P3_3B2B3_SPEC.md` | P3-3b2b-3 聚合库存切桶（影子/提升/接管）短规格：live cell、expected 与水位、可重建/实盘候选、影子 run、`stock.bucket_switch` 成对流水与提升、abort/`superseded` 接管链、写入守卫、审计与维护页运维入口；**无迁移（048 仍 P2-6）**；默认保留聚合、不改日常口径；实盘差异先走聚合层盘点 |
-| `P3_3B2C_SPEC.md` | P3-3b2c 入库件重单撤销/更正短规格：撤销按完整原桶键回补、更正按原桶键改件数（折吨随件数）、聚合零变化、净额零/混合单/下游依赖/更正链与证据、读模型与 Web 复用；**无迁移（048 仍 P2-6）**；不做 outbound/盘点/切换/端侧 |
-| `P3_1_SPEC.md` | P3-1（**050**，已实现并已按 FL-11 例外合并 master `1041addc`）聚合库存表短规格：F2 硬门禁先行（`verify-inventory-posting.sql` 补 `owner_code`，语句数保持 3）；`stock`→`stock_aggregate`、`product_id` 回填进主键、`product_code` 保留别名 + 等价唯一键；软删 0/0 无法解析历史行移入 `stock_legacy`（不建占位商品），`stock` 视图 = `stock_aggregate UNION ALL stock_legacy`（TEMPTABLE）；8 条写语句/锁读改基表；up/down 守卫、preview 克隆 up/down/再 up、逐行指纹；不改桶层 044–049/`stock_journal`/报表口径 |
-| `P3_1_ACCEPTANCE.md` | P3-1 验收：F2/050/`stock_legacy`/视图/写路径/恢复兼容；preview 新鲜克隆 127 行/4637 包/1393.1562 吨、journal 846；L3 单测 926/926、E2E 主 435/436（唯一失败为既有 FL-11 `reports-charts:56`，隔离 repeat5 10/10 未复现、保持 OPEN）+ 目录 20/20；**L3 未全绿；已按用户批准的 FL-11 例外合并 master `1041addc`（例外 ≠ FL-11 关闭）；050 已应用预览（127 = aggregate 126 + legacy 1/P001）** |
-| `P3_2_SPEC.md` | P3-2（**051**，t1 规格）完整只读 `StockBalance` 与删除 `stock` 兼容视图：`DROP VIEW stock`（不改表/不搬数据）、先切读后删视图、up/down 守卫与精确重建；`stockReadTable` 表名解析（新库 aggregate/旧库 stock）；`getAggregate`/`aggregateRows`/`getBuckets`/`bucketBalances`/`cellBalances(at)`/`total`/`available` 与 owner 待发；库存页/报表/盘点/出库可用量/主数据/证据/备份接入；`stock_legacy` 只读归档；**写服务不搬、不做预占/分层周转/新列** |
-| `P3_2_ACCEPTANCE.md` | P3-2 验收（代码/L3 `32bc152a`，已合并 master `1704078a`）：051 视图删除/重建与守卫、`stockReadTable`、完整只读 `StockBalance`、消费方切换、`stock_legacy` 归档、t4→t6 红灯修复、t7 复审 pass；L3 单测 **936/936**、E2E **主 436/436 + 目录 20/20**（exit 0/flaky 0，一次运行未重跑）；L0/build exit 0；051 已应用预览（`stock` 视图删除；aggregate 126 行/4637 包/1393.1562 吨、legacy 1、journal 846、bucket 0）；收尾 `codex/p3-2-closeout` 仅 docs/.dsh；下一批 P5-0 |
-| `P3_0E_SPEC.md` | P3-0e 字段级规格（2026-12-04；t2 API/t3 Web 已实现，t4 needs_revision → t6 修 F1–F7 → t7 pass，已按 FL-09 例外合并 master `26503937`）：异常包台账（`exception_packages`，只记包/原因/日期，不扫码/不绑包/不拦出库）、粗位置/包装特征（`stock`/`stock_buckets` 信息字段，不进库存键、不建库位档案）、循环盘点（`cycle_counts` 快照+读数+cell/桶键级暂停，区域/指定商品/随机抽盘，不锁全仓、**聚合层或件重桶层（一张单只盘一层）**、差异只写差异行、与全仓盘点同仓互斥）；**迁移 049**（7 张新表 + 粗位置列/索引，不新增 operation_type；2026-12-04 用户确认支持件重桶层；049 已应用预览、指纹未变）；不做盲盘/发现行/导出/入库行粗位置 |
-| `P3_0E_ACCEPTANCE.md` | P3-0e 验收：异常包/粗位置/循环盘点（聚合+件重桶双层）、049 迁移与 down 守卫、t4 needs_revision → t6 修 F1–F7 → t7 pass、t5 迁移链/选择器修复；L3 `f49464a3` 单测 **921/921**、主 **435/436**（唯一失败 FL-09 既有环境 flaky、L-6 例外）、目录 **20/20**，未宣称全绿；**已按 FL-09 例外合并 master `26503937`，049 已应用预览、指纹不变** |
-| `P3_3B2B3_ACCEPTANCE.md` | P3-3b2b-3 验收：t1–t7 审查链（t4 needs_revision → t6 修 F1–F6 → t7 pass）、L3 完整单测 **892/892** + E2E 主 **423/423** + 目录 **20/20**（exit 0/flaky 0，代码 `ea2822c1`）、预览库只读指纹与 switch runs 0、边界/延期（实盘差异先走聚合盘点、b2c 未做、t7 低风险观察）；**已按用户批准 merge `b0bd793`（parents `4719a19e` + `b7216d5`），origin 同步；合并后收尾仅 docs/.dsh** |
-| `P3_3B2C_ACCEPTANCE.md` | P3-3b2c 入库件重单撤销/更正验收：t1 无迁移规格 → t2 API（桶证据回原桶键/更正按原桶键绝对件数）→ t3 Web/E2E → t4 **pass**（2 条非阻断观察）→ t5 L3 收口 → t6 合并后收尾；L3 代码 `3ffa048c` 完整单测 **901/901**、E2E **主 425/426**（唯一失败为既有 FL-11，隔离 repeat5 10/10 未复现、保持 OPEN）+ **目录 20/20**（即 **901/425+20**，总 exit 1）；**已按用户批准以 FL-11 例外 merge `7bba0e1b`（parents `29e1346c` + `34821131`），origin 同步；FL-11 例外 ≠ 关闭；无迁移、P2-6 仍 048** |
-| `P3_3B2B2_ACCEPTANCE.md` | P3-3b2b-2 验收：t1–t7 审查链、F1–F6 修复、L3 完整单测 **883/883** + E2E 主 **419/419** + 目录 **20/20**（exit 0/flaky 0）、预览指纹与示例库只读核对、边界/延期（F5/F6、t3 调整入口）与下一批；**已按用户批准 merge `510a358`（parents `ad9702a` + `76dfb6d`），origin 同步；合并后收尾仅 docs/.dsh** |
-| `P3_3B2A_ACCEPTANCE.md` | P3-3b2a 出库扣桶验收：t1–t7 交付/复审链、F1–F6 修复与 O1/O2 收口、046 迁移与预览指纹、L3 R1（`45ac577` 测试/共享状态失败）与 R2（`ac1a242` 单测 866/866、E2E 主 413/413 + 目录 20/20）证据；**已按用户批准合并 master `b167f12`，origin 同步** |
-| `P4_1_ACCEPTANCE.md` | P4-1 出库作业清单 + 三端共用 API（043）验收：作业会话/项/事件、7 条共用 API、撤回/换包/整单保存、重传不复活、零库存/流水、Web 详情区块与 E2E；t3 评审 pass、t4 修 F1–F3、F4 转 P4-2；L3 主/目录分别记录；**已按用户批准合并 master（merge `ee6480f`；代码 HEAD `d8336b1`；origin/master 同步）；预览 043 已应用、库存指纹未变** |
-| `B6A_ACCEPTANCE.md` | B6a 主数据/快照、资格逐项报告及012开发库应用证据 |
-| `B6B_ACCEPTANCE.md` | B6b 公共交互、导出、完整回归、两档截图与性能实测；保留超阈值项 |
-| `B6C_1_ACCEPTANCE.md` | B6c-1 失败留证、015 开发样本库应用与冒烟、合并推送记录 |
-| `B6C_2_ACCEPTANCE.md` | B6c-2 安全投影、受控原始数据、诊断导出与对象时间线；验证与查询成本 |
-| `B6C_3_ACCEPTANCE.md` | B6c-3 当前筛选统计、页面/保存视图、真实 10 万条 XLSX、完整回归和双宽度截图 |
-| `B5A_ACCEPTANCE.md` | B5a 更正与业务日期的逐项验收证据 |
-| `B4A_VALIDATION.md` | B4a 边界修补的验收证据 |
-| `B1C1_IMPLEMENTATION_PLAN.md` | B1c-1 目录版本化的实施计划（历史） |
-| `FOUNDATION_MIGRATION.md` | 基础迁移与回退说明（历史） |
-| `B*_ACCEPTANCE.md` / `B*_VALIDATION.md` / `B*_IMPLEMENTATION_PLAN.md` | 单批次记录，作为历史证据 |
+| [DOMAIN_RULES.md](DOMAIN_RULES.md) | 业务规则总纲：时间/业务月、数量更正、入出库异常、趟次、取样、报表与对账 |
+| [UX_STANDARDS.md](UX_STANDARDS.md) | 文案映射、数值格式、图标、配置默认、错误提示、界面语言、数据联想、防重复提交、评审清单 |
+| [VISUAL_SPEC.md](VISUAL_SPEC.md) | 全局视觉与布局：栅格、间距、字号、卡片、表格、表单、响应式 |
+| [WEB_UX_SPEC.md](WEB_UX_SPEC.md) | 全局交互与查询：操作分层、选择、查询抽屉、表单保护、页面地图 |
+| [REPORT_SPEC.md](REPORT_SPEC.md) | 报表会计口径、期间/重述、不可验证规则 |
+| [OUTBOUND_FACT_SPEC.md](OUTBOUND_FACT_SPEC.md) | 出库事实来源：人工实发为准、扫码只预填、单位换算与多行分配 |
+| [B5C_SPEC.md](B5C_SPEC.md) | 出库分批发货：发货记录、短关、溢发、打印与更正衔接 |
+| [PRINT_SPEC.md](PRINT_SPEC.md) | 打印子系统：模板、别名、打印记录、对账单打印边界（B9 未解冻部分为设计口径） |
+| [DEVICE_ENDPOINT_SPEC.md](DEVICE_ENDPOINT_SPEC.md) | PDA 与微信小程序功能对等、离线/在线、作业结果回传与 Web 唯一确认 |
+| [MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) | 多货主模式正式规格：货主化、SKU/批次、双层库存、行锚点、条码、自定义字段与迁移 |
+| [MULTI_USER_SPEC.md](MULTI_USER_SPEC.md) | 基础双角色 admin/operator、账号管理、路由守卫与审计边界 |
+| [NUMBERING_SPEC.md](NUMBERING_SPEC.md) | 单据号与主数据编码规则、容量与切换重编 |
 
-### 已废弃
+### 3.3 页面与模块规格
 
-- `docs/references/handoff/figma/`：废弃设计，禁止引用。
-
-## 3. 术语表
-
-| 术语 | 含义 |
+| 文档 | 页面/模块 |
 |---|---|
-| 本系统 | 本项目，替代老系统的仓储业务系统 |
-| 老系统 | `https://erp.nbsmzwl.cn`，历史数据与旧版业务入口；文档中常写作“ERP”，两者同义 |
-| 历史导入 | 从老系统导入的商品、客户、供应商等**主数据**；历史单据不导入，期初库存单独导入 |
-| 条码目录 | 用户手动上传的 sku.txt 全量快照，条码 → 规格 + 实重，只用于扫码 |
-| 货主 | 仓库内货物的来源方/货权方（来货方）；原供应商档案改称货主，界面不显示「供应商」、不展示货主编码（多货主规格 §2、§18 C3/C30） |
-| 客户 | 货物发给谁（收货方），出库单收货对象；与货主不是同一概念 |
-| 默认货主 | 迁移时创建的唯一条存量承接货主（`is_default=1`）；承载全部历史库存/单据/条码；新单不预选、不可停用/删除、可改名留审计 |
-| 计量模式 | 入库/出库明细行的计量方式：`package_tonne`（按包/吨）或 `piece_weight`（按件重，逐件人工重量、100 克精度）；按行选择，不按货主定死 |
-| 聚合层 | 按仓库 + 货主 + 商品记包数/吨数的库存层；老库存所在层（多货主规格 §5.3） |
-| 件重桶层 | 按仓库 + 货主 + 商品 + 批次 + 等级 + 单件重量记件数的库存层（多货主规格 §5.4） |
-| 批次 / 等级 | 批次 = 货主 + 商品 + 批号；等级是批次属性（空 = 未分级；**无批号=无等级**），不建等级主数据（§18 C4） |
-| 拣货通道 | **旧口径已废弃（2026-12-01）**：不再按 `paper`/`pda` 二选一限制端功能；PDA/小程序功能对等，见 `DEVICE_ENDPOINT_SPEC.md`。历史 `pick_channel` 字段是否保留由后续实现另定 |
-| 拣货任务 | **旧口径已废弃（2026-12-01）**：没有扫码纸单；纸单任务不再是端侧功能前提。历史保留，P4 按新规格重写 |
-| 唯一实发 | Web 人工逐行/逐桶录入并确认的实发量，是唯一库存扣减依据；端侧扫码/选桶只是预填 |
-| 扫码记录 | PDA/小程序扫到的条码与重量，仅作计数参考/预填，不参与库存计算 |
-| 开始扫码 / 结束扫码 | 端侧作业状态；结束扫码或提交选择不等于出库 |
-| 确认 | Web 端明确操作，按人工填写的实发量写库存、流水、审计 |
-| 更正 | 对已入账单据的数量修正，引用原单，不改原值 |
-| 小程序 | 手机作业端：与 PDA 功能对等，可查库存、看入/出库单、相机扫码、选件重桶、查商品/包装并回传 Web；不确认、不扣库存；不是客户订货端（`DEVICE_ENDPOINT_SPEC.md`） |
-| PDA | M71 小屏作业端：与小程序功能对等，实体扫码、可离线、必须无网作业并联网自动上传；不确认、不扣库存 |
+| [PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md) | Web 页面改版总规格：Layout、路由落位、交互与判定规则 |
+| [WORKBENCH_SPEC.md](WORKBENCH_SPEC.md) | 工作台 + 数据看板 |
+| [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md) | 库存概览/查询/截止库存与流水 |
+| [STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md) | 库存盘点 |
+| [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) | 报表页面规范 |
+| [CATALOG_PAGE_SPEC.md](CATALOG_PAGE_SPEC.md) | 条码目录 |
+| [MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) | 基础资料（商品/分类/仓库/客户/货主/车辆/字段配置） |
+| [AUDIT_PAGE_SPEC.md](AUDIT_PAGE_SPEC.md) | 操作记录 |
+| [OPS_PAGES_SPEC.md](OPS_PAGES_SPEC.md) | 消息中心 / 系统维护 / 个人中心 |
+| [PDA_SCAN_SPEC.md](PDA_SCAN_SPEC.md) | PDA 连续扫码、离线补传与作业结果边界 |
+| [CUTOVER_PLAN.md](CUTOVER_PLAN.md) | 切换方案：期初库存、主数据重编、单号切点、校验与回滚 |
 
-| 锁仓 | 盘点期间禁止该仓的库存变动操作 |
+### 3.4 当前与近期批次规格
 
-> 历史文档（`IMPLEMENTATION_PLAN`、`DESIGN_DECISIONS`、`UPGRADE_PROPOSALS`、`FOUNDATION_MIGRATION`、`UI_SPEC`）中的「事实 / 扫码事实」是当时的写法，现行术语以本表为准：扫码相关一律叫「扫码记录」，且不参与库存。
-
-## 4. 当前实现状态（以 IMPLEMENTATION_PLAN 为准）
-
-| 批次 | 状态 |
-|---|---|
-| B1a 取号/状态回退/用途隔离/确认与调整事务 | 已完成 |
-| B1b-1 列表与分页查询 | 已完成 |
-| B1b-2 XLSX 导出 | 已完成 |
-| B1c-1 目录版本化与上传 | 已完成 |
-| B1c-2 PDA 离线目录与队列交接 | 已完成 |
-| B2a 撤销与作废 | 已完成 |
-| B3a 盘点 | 已完成 |
-| B3b 明细/月报 | 已完成 |
-| B3c 周转/库龄 | 代码及本地验证已有；周转率冷首屏未达目标，非生产验收 |
-| B4a 边界修补（更正入口相关、商品维护） | 已完成 |
-| B4b OpenAPI 生成器重构 | 已完成 |
-| B5a 更正与业务日期 | 代码与本地验收已有；011已应用3307并冒烟，B6a回归见最新验收记录 |
-| B6a 主数据与单据快照 | 已实现批准范围，012已应用3307；验证层次与原始输出见 B6A_ACCEPTANCE |
-| B6b / UI-2 公共交互 | 批准范围已实现、本地回归通过；性能存在超阈值项，见 B6B_ACCEPTANCE |
-| 操作记录 B6c | B6c-1/2/3 已完成、验收通过并合并推送（240/116/0）；015 已应用 3307；见 B6C_3_ACCEPTANCE |
-| B4d 出库手工实发与发货记录 #1 | 进行中（016 未应用、未合并） |
-| B4g Web 清点工作台 | 未开始 |
-| 工作台/看板/库存/报表/目录/运维页面改造 | 未开始 |
-| 打印集成（积木） | 未开始，依赖配置 |
-
-## 4.1 不做清单（防范围蔓延）
-
-以下功能**明确不做**，任何人提出前先看这里；要改必须走 `DECISION_LOG` 并说明理由。
-
-| 不做 | 原因 |
-|---|---|
-| 往来对账（客户欠款/货主应付） | 本系统只做仓储账，不接应收应付 |
-| 库存预警（上下限） | 无业务场景，商品不留预警字段 |
-| 多仓调拨 | 单仓作业，后置 |
-| 借出流程 | 无此业务 |
-| 客户退货 RMA | 后置；退货只作为单据类型分类 |
-| 多用户/角色权限 | 单用户 |
-| 暗色模式 | 仓库强光环境无价值 |
-| AI 建议/自动填单 | 数据量与场景不需要 |
-| 无限滚动 | 分页更利于对账定位 |
-| 行内编辑单据 | 必须走确认链路 |
-| 表级审计查询 | 业务视角用单据/商品足够 |
-| 批次/序列号管理 | **已修订（多货主规格 2026-11-27 确认）**：批次/等级纳入首版（批次 = 货主 + 商品 + 批号，等级为批次属性，P2 落地）；序列号、件级追溯、标签打印仍不做 |
-| 库存金额/成本 | 成本价未同步 |
-| 多货主自助端 / 货主登录 / 多租户 | 货主只是单用户内的数据维度，不登录、不隔离租户（多货主规格 §2.1） |
-| 计费/结算/发票/对账单 | 首版只留货主备注/自定义字段与单据类型口子，不建合同/费率/对账/发票表、不算价、不开票（多货主规格 §1.2/§1.3） |
-| 库位/垛位管理、标签打印 | 位置只作信息字段，不建库位主数据、不做移库/移垛；不买打印机、不做标签模板、不生成条码（多货主规格 §1.2） |
-
-## 5. 上线相关
-
-| 文档 | 说明 |
-|---|---|
-| `CUTOVER_PLAN.md` | 切换方案：期初库存导入、不承接未完成单据、主数据重编、单号切点、校验与回滚 |
-| `PRINT_SPEC.md` | 积木报表打印：配置表、代理调用、模板映射、安全与验收 |
-
-## 6. 维护规则
-
-1. 规格变更先改文档、再改代码；代码超出规格视为缺陷。
-2. 每批完成后更新 `IMPLEMENTATION_PLAN.md` 与 `ACCEPTANCE.md`。
-3. 已废弃文档在标题下标注「已废弃」并说明替代文档。
-4. 不新增第 5 份 UI 规范——UI 约束只放 `UX_STANDARDS.md` 与 `WEB_UX_SPEC.md`。
-
-## 7. 页面改造批次索引
-
-沿用页面编号；正式实施编号、迁移职责与依赖顺序见 [IMPLEMENTATION_PLAN](IMPLEMENTATION_PLAN.md) 末节，DOC_REVIEW第6节保留历史建议。以下是计划映射，不是本轮功能实施授权。
-
-| 页面批次 | 实施批次 | 规格 |
+| 批次/主题 | 规格 | 说明 |
 |---|---|---|
-| UI-3 工作台与看板 | B7b | WORKBENCH_SPEC.md |
-| UI-4 库存概览与流水 | B6f | STOCK_PAGE_SPEC.md |
-| UI-5 报表四页 | B7a（B5d为业务前置） | REPORTS_PAGE_SPEC.md + REPORT_SPEC.md |
-| UI-6 条码目录 | B6d | CATALOG_PAGE_SPEC.md |
-| UI-7 操作记录 | B6c | AUDIT_PAGE_SPEC.md |
-| UI-8 消息、维护、个人中心 | B8a维护 / B8b身份 / B8c通知 | OPS_PAGES_SPEC.md |
+| **P5-2 跨月余量与货主对账单（当前）** | [P5_2_SPEC.md](P5_2_SPEC.md) · [P5_2_DESIGN.md](P5_2_DESIGN.md) | 业务月月单、v1/vN、快照重印、趟级日期更正、硬关账 `unposted`/`carryover` 分离；`/statements` 独立第 7 入口 |
+| P5-1 趟次/改货/余量 | [P5_1_SPEC.md](P5_1_SPEC.md) | 已交付；趟次、计划变更、结束行待发、待归行、待补重量 |
+| P5-0 实账一致性 | [P5_0_SPEC.md](P5_0_SPEC.md) | 已交付；四态实发、归行、盘盈归属、工作台口径 |
+| P5-3 货主能力档案/独立目录 | [P5_3_SPEC.md](P5_3_SPEC.md) | 待实施；货主字段/搜索/计量/目录隔离 |
+| P5 交接 | [P5_HANDOVER_REGISTER.md](P5_HANDOVER_REGISTER.md) | P5-0…P5-3 顺序、验收例与待定项 |
+| P3 库存底座/桶层 | [P3_0D_SPEC.md](P3_0D_SPEC.md) · [P3_0E_SPEC.md](P3_0E_SPEC.md) · [P3_1_SPEC.md](P3_1_SPEC.md) · [P3_2_SPEC.md](P3_2_SPEC.md) · [P3_3A_SPEC.md](P3_3A_SPEC.md) · [P3_3B_SPEC.md](P3_3B_SPEC.md) · [P3_3B2A_SPEC.md](P3_3B2A_SPEC.md) · [P3_3B2B1_SPEC.md](P3_3B2B1_SPEC.md) · [P3_3B2B2_SPEC.md](P3_3B2B2_SPEC.md) · [P3_3B2B3_SPEC.md](P3_3B2B3_SPEC.md) · [P3_3B2C_SPEC.md](P3_3B2C_SPEC.md) | 会计期间/关账、异常包/循环盘点、聚合键、`StockBalance`、批次/等级、件重桶、切换 |
+| P2 主数据/字段 | [P2_SPEC.md](P2_SPEC.md) · [P2_6_SPEC.md](P2_6_SPEC.md) | 商品/SKU、批次/等级、字段配置、Excel 导入 |
+| P1 货主底座/过滤 | [P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) · [P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md) | 货主表/默认货主/回填、页面与 API 过滤 |
+| B6i 导出/性能 | [B6I_1_EXPORT_SPEC.md](B6I_1_EXPORT_SPEC.md) · [B6I_2_PERFORMANCE_SPEC.md](B6I_2_PERFORMANCE_SPEC.md) · [B6I_3_PERFORMANCE_SPEC.md](B6I_3_PERFORMANCE_SPEC.md) · [B6I_4_PERFORMANCE_SPEC.md](B6I_4_PERFORMANCE_SPEC.md) | 导出与列表/查询性能口径 |
 
-MASTER_DATA_SPEC归B6a、STOCKTAKE_SPEC归B6e、PRINT_SPEC归B9、CUTOVER_PLAN归B10；公共UI-2归B6b，B5b/c/d业务批次保留，不因页面编号遗漏。四项业务问题均已决策，剩余决策0；后续连接/模板/现场证据是执行输入。
+### 3.5 当前计划、设计与交接输入（非验收权威）
 
-### 7.1 补充批次（2026-11-11 确认）
+> 以下为**当前/后续批次的计划或设计输入**，可指导排期与设计，但未写入规格/台账前不等于生效规则。
 
-| 批次 | 内容 | 时机 | 依据 |
-|---|---|---|---|
-| **B4e 单据字段扩展** | 出库：柜号、收货人/电话/地址快照、合同号、行备注；入库：送货联系人/电话、柜号、行备注；单据类型落库 | B4d 之后 | MASTER_DATA_SPEC §9 |
-| **B4g Web 清点工作台** | 扫码/手输/批量粘贴三通道、实时进度、撤销、一键带入实发 | B4e 之后 | OUTBOUND_FACT_SPEC §5.1 |
-| **B4f PDA 文案改口** | 只改文案不改功能：扫码记录、结束扫码、出库数量以网页为准 | B4d 合并后立即 | PDA_SCAN_SPEC §8.1 |
-| **B8d 小程序补页** | 补入库列表、库存、流水三个只读页 | B8c 之后 | 术语表「小程序」定义 |
+| 主题 | 文档 |
+|---|---|
+| 库存组 P6 | [STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) · [STOCK_MODULE_TEAM_ALIGNMENT.md](STOCK_MODULE_TEAM_ALIGNMENT.md) · [STOCK_MODULE_REDESIGN_PROPOSAL.md](STOCK_MODULE_REDESIGN_PROPOSAL.md) · [STOCK_MODULE_VISUAL_REFERENCES.md](STOCK_MODULE_VISUAL_REFERENCES.md) |
+| 总览 P7 | [OVERVIEW_UI_OPTIMIZATION_PLAN.md](OVERVIEW_UI_OPTIMIZATION_PLAN.md) · [OVERVIEW_PAGES_TEAM_ALIGNMENT.md](OVERVIEW_PAGES_TEAM_ALIGNMENT.md) · [OVERVIEW_PAGES_REDESIGN.md](OVERVIEW_PAGES_REDESIGN.md) |
+| 入库/出库 P8 | [INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md](INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md) · [INBOUND_OUTBOUND_LIST_REDESIGN.md](INBOUND_OUTBOUND_LIST_REDESIGN.md) · [INBOUND_OUTBOUND_TEAM_ALIGNMENT.md](INBOUND_OUTBOUND_TEAM_ALIGNMENT.md) |
+| 报表 P9 | [REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md) |
+| 系统管理/账号 P12 | [SYSTEM_MGMT_P12_PLAN.md](SYSTEM_MGMT_P12_PLAN.md) · [SYSTEM_MGMT_DEV_HANDOFF.md](SYSTEM_MGMT_DEV_HANDOFF.md) · [SYSTEM_MANAGEMENT_GROUP_REVIEW.md](SYSTEM_MANAGEMENT_GROUP_REVIEW.md) · [WEB_SHELL_REVIEW.md](WEB_SHELL_REVIEW.md) · [WEB_SIDEBAR_COLLAPSE_ANALYSIS.md](WEB_SIDEBAR_COLLAPSE_ANALYSIS.md) · [ACCOUNT_IDENTITY_SPEC.md](ACCOUNT_IDENTITY_SPEC.md) · [PDA_PERSISTENT_LOGIN_SPEC.md](PDA_PERSISTENT_LOGIN_SPEC.md) · [MINIAPP_ACCOUNT_BINDING_SPEC.md](MINIAPP_ACCOUNT_BINDING_SPEC.md) |
+| 小程序 P13 | [WECHAT_MINIAPP_P13_PLAN.md](WECHAT_MINIAPP_P13_PLAN.md) · [WECHAT_MINIAPP_DEV_HANDOFF.md](WECHAT_MINIAPP_DEV_HANDOFF.md) · [WECHAT_MINIAPP_DEEP_REVIEW.md](WECHAT_MINIAPP_DEEP_REVIEW.md) · [MINIAPP_STACK_DECISION.md](MINIAPP_STACK_DECISION.md) |
+| Web 全局优化 | [WEB_FINAL_OPTIMIZATION_PLAN.md](WEB_FINAL_OPTIMIZATION_PLAN.md) |
+| 循环盘点/异常包设计 | [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md) · [CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md) |
+| P5 主交接/审查 | [MULTI_OWNER_WORKFLOW_PROPOSAL.md](MULTI_OWNER_WORKFLOW_PROPOSAL.md) · [MULTI_OWNER_CAPABILITY_AUDIT.md](MULTI_OWNER_CAPABILITY_AUDIT.md) · [WEB_OPERATIONS_DESIGN_REVIEW.md](WEB_OPERATIONS_DESIGN_REVIEW.md) |
+| 双端设计评审 | [HANDHELD_PAGE_REVIEW.md](HANDHELD_PAGE_REVIEW.md) · [HANDHELD_CHANGE_VERIFICATION.md](HANDHELD_CHANGE_VERIFICATION.md) · [HANDHELD_STORYBOARD.html](HANDHELD_STORYBOARD.html) · [WECHAT_DISPATCH_PREVIEW.html](WECHAT_DISPATCH_PREVIEW.html) |
 
-修订记录：C07 报表算术权威高于页面示例，状态保留B3c性能差距。
-修订记录：C01 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C02 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C03 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C04 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C05 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C06 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C08 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C09 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C10 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C11 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C12 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C13 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C14 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C15 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C16 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C17 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：C18 索引指向定点修订闭环及UI实施编号，区分规格/代码/数据库/现场验收。
-修订记录：2026-11-27 按 `MULTI_OWNER_SPEC` §18 C3/C4/C5 修订：①术语表增货主/客户/默认货主/计量模式/批次等级/拣货通道/拣货任务/唯一实发，货主与双层库存条目去掉「待合并」；②小程序定义由「纯只读」改为「只读查询 + 仅纸单提交发货选择」；③不做清单把批次/序列号行改为「批次/等级纳入首版、序列号/件级与标签打印仍不做」，并补多货主自助端、计费结算、库位垛位与标签打印边界；④登记 `P1_1_OWNER_BASE_SPEC.md` 与 `P1_2_OWNER_FILTER_SPEC.md`（新增文件按 §1.2 先登记）。代码、接口、迁移（最高仍 031，032 未启用）与页面均未实现，本次只改文档。
-修订记录：2026-12-01 登记「测试治理与 L3 失败诊断」索引：§1.1 增「测试层级（L0/L1/L2/L3）、L3 失败诊断与重跑纪律、flaky 关闭标准」的权威来源（`AGENTS.md`「验证与证据」+ `DECISION_LOG.md` 同名条）；补登记原未入索引的 `TEST_PREFLIGHT_ACCEPTANCE.md` 与 `P3_0_ACCEPTANCE.md`；台账行更新为 FL-01~11（FL-11 开放）并指向 §1.1 关闭标准。只改文档，不改代码与测试脚本。
+### 3.6 归档与只读参考
 
-修订记录：2026-12-01 登记 P3-0c 撤销/更正业务日期验收与索引：补 `P3_0C_ACCEPTANCE.md`；§1.1 权威来源不变（测试层级仍只看 `AGENTS.md` + `DECISION_LOG`）；**已按用户授权以 `--no-ff` 合并 master：merge `b1e95db`（parents `359519a` + `3b657db`），代码 HEAD `3b657db`，origin/master 同步；合并后收尾在 `codex/p3-0c-closeout`（仅 docs/.dsh）**。
+| 位置 | 说明 |
+|---|---|
+| [archive/INDEX.md](archive/INDEX.md) | 历史验收/验证/回归、已完成批次设计、旧计划/旧审计、已被取代文档的归档索引；**Phase 1–4d 已归档 125 个，候选 0** |
+| `docs/references/` | 旧项目/旧设计只读参考（136 个文件），禁止作为当前实现依据；其中 `references/handoff/figma/` 为废弃设计 |
+| `docs/api/ENDPOINTS.md`、`docs/api/openapi.json` | 后端契约生成物/API 清单，随 `npm run openapi` 更新；不是业务规则 |
 
-### B4d 本轮验收登记（2026-11-11）
+## 4. 文档状态与维护规则
 
-[B4D_ACCEPTANCE.md](B4D_ACCEPTANCE.md)：人工实发、发货 #1、016 迁移与合成库验证；扫码状态拆分留后续。依据：[OUTBOUND_FACT_SPEC.md](OUTBOUND_FACT_SPEC.md)、[B5C_SPEC.md](B5C_SPEC.md) §3.1。
+1. **ACTIVE**：现行权威、当前批次规格或当前计划/设计输入；链接列入 §3。
+2. **ARCHIVE**：历史验收、旧设计、旧审计、旧计划；迁入 `docs/archive/` 后由 [archive/INDEX.md](archive/INDEX.md) 索引。**Phase 1–4d 已移动 125 个，候选 0；`TEST_PREFLIGHT_ACCEPTANCE` 保留 ACTIVE。**
+3. **SUPERSEDED**：已被明确取代的整份文档（如 `UI_SPEC.md`、`./archive/superseded/UI_DESIGN_PLAN.md`）；保留历史，必须标注替代文档。`UI_SPEC` 已归档到 `archive/superseded/`。
+4. **REFERENCE**：`docs/references/` 与生成的 API 文档；只读，不参与当前规则。
+5. **WIP**：主工作区未跟踪的 HTML/JS/CSS 预览；只在 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md) 列建议，不放入 docs 索引、不移动。
+6. 新增/改名/移动/删除文档时，**先改本页与 archive/INDEX，再改文件**；移动后必须更新所有入链，不得留断链。
+7. **不删除历史验收/变更证据**；删除或整份归档必须用户明确批准并记录在 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md)。
+8. 不新增第 5 份 UI 规范：UI 约束只放 `UX_STANDARDS.md` 与 `WEB_UX_SPEC.md`；新规则优先写入现有权威文档，治理/索引文档例外。
+9. 文档中的代码完成、构建通过、L0–L3、设备/生产验收必须分开写；历史批次的验收数字不回填、不改写。
 
-修订记录：2026-12-01 登记 DEVICE_ENDPOINT_SPEC.md：PDA 与小程序功能对等，都能查库存/看入出库单/扫码或选件重桶/回传 Web；PDA（Mobydata m71，480×800）可离线、实体扫码、小屏，小程序手机/相机/在线/大屏；没有扫码纸单；两端不确认/不扣库存。旧纸单/PDA 二选一、小程序只读/只辅助纸单口径由新规格取代，历史保留。
+## 5. 维护检查
+
+- 本页新增链接必须指向存在的文件；改动后检查相对链接（`git diff --check` 不能替代链接检查）。
+- 路由/侧栏/页面数量不在本页写死；以 [PAGE_INVENTORY.md](PAGE_INVENTORY.md) §2 的核对值为准。
+- 归档/移动/删除前先跑 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md) 中的 inbound 引用检查，列出受影响链接与替代文档。
+- 历史验收记录只增不改；`archive/INDEX.md` 的「已归档清单」已登记 Phase 1–4d 的 125 个。
+
+## 6. 修订记录
+
+- 2026-12-06：按 docs 治理第一步，将 README 由历史堆积索引重写为当前活动索引；只列 ACTIVE 文档与 archive/API/references 指针；删除写死的路由/侧栏计数与已完成 B1–B8 状态表，改由 `PAGE_INVENTORY`/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN` 提供；增加文档状态、归档与禁止删除历史证据规则。**未移动/删除任何文件；未改产品代码/测试/迁移；不合并/不 push。**
+- 2026-12-06（T12）：Phase 1 归档 5 个零引用文档到 `docs/archive/acceptance/`；README 的归档状态由「未移动」改为「Phase 1 已移动 5 个、其余未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T13）：Phase 2/3 归档 12 个文档到 `docs/archive/acceptance|design|plans|superseded/`；同步相关文档的入链与文字路径；README 状态改为「Phase 1+2+3 已归档 17 个、其余 109 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T14）：Phase 4a 归档 25 个低风险 acceptance 到 `docs/archive/acceptance/`；同步 7 个 ACTIVE 文档的 37 处入链；README 状态改为「Phase 1–4a 已归档 42 个、其余 84 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T15）：Phase 4b 归档 25 个 acceptance（nonAcc≤2）；同步 `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER` 入链、1 条 archive/design 旧链与 `INBOUND_OUTBOUND_TEAM_ALIGNMENT` 文字路径；README 改为「Phase 1–4b 已归档 67 个、其余 59 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T16）：Phase 4c 归档 26 个 acceptance（nonAcc=3/4）；同步 `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`DECISION_LOG`/`PAGE_REDESIGN_SPEC` 及 P1/P2/P3 规格入链与文字路径；README 改为「Phase 1–4c 已归档 93 个、其余 33 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T17）：Phase 4d-a 逐份评估高风险 5 个；移动 `ACCEPTANCE`、`WEB_LOADING_STATE_ACCEPTANCE`、`P3_0_ACCEPTANCE`、`P5_1_DESIGN`，`TEST_PREFLIGHT_ACCEPTANCE` 复核后保留 ACTIVE；README 改为「Phase 1–4d-a 已归档 97 个、其余 28 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T18）：Phase 4d-b 归档最后 28 个（17 acceptance/regression +5 design +5 plans + `UI_DESIGN_PLAN` superseded）；归档候选清零 125/0；`TEST_PREFLIGHT_ACCEPTANCE` 保留 ACTIVE；未删除文件、未改产品代码/测试/迁移、不合并/不 push。

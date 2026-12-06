@@ -3,7 +3,7 @@
 > 批次：P3-3b2b-3（P3-3b 切换工具段），分支 `codex/p3-3b2b3-bucket-switch`，起点 `master@4719a19e`（P3-3b2b-2 合并后收尾）。**本批无迁移**，下一个迁移号仍为 **048（P2-6）**。
 > 本批**只做** `P3_3B_SPEC` §5.4 的切换运行：按 live 聚合 cell（`source_del_flag=0`）建 run 与影子桶（`is_shadow=1`）、expected 包/吨与水位、对账、提升（`stock.bucket_switch` 成对流水 + 聚合 cell 置 0）、abort、`superseded` 接管链、审计，以及写入端「影子期」守卫与 Web 运维入口。候选来源为 §5.2 可重建（纯聚合 cell 证据推导）与 §5.3 实盘（逐桶件数录入）；默认策略仍是 §5.1 保留聚合，不自动切换。
 > **不做**：§5.1 保留策略的代码（默认即不操作）；按比例/平均值拆分；层间互转（桶→聚合）；入库件重单撤销/更正（仍 409 `BUCKET_LAYER_UNSUPPORTED`）；盘点、报表、工作台、库存列表的**口径与展示**改动（只加守卫）；P3-1/P3-2/P5-1；PDA/小程序；P2-6 导入；历史单据迁移；新增 `inventory_layer='switch'` 或第三层。
-> 口径以本文件为准；`P3_3B_SPEC` §3/§4/§5.4/§5.5 的桶键、层契约、live cell、水位、成对流水与接管语义**不回改**。验收记录在 `P3_3B2B3_ACCEPTANCE.md`（收口批产出）。
+> 口径以本文件为准；`P3_3B_SPEC` §3/§4/§5.4/§5.5 的桶键、层契约、live cell、水位、成对流水与接管语义**不回改**。验收记录在 `archive/acceptance/P3_3B2B3_ACCEPTANCE.md`（收口批产出）。
 
 ## 1. 本批理解
 
@@ -253,11 +253,11 @@ shadow ──promote──> promoted（终态，不可再提升/中止/接管）
 | 旧库探测 | `apps/api/src/db/schema-support.ts` 增 `bucketSwitchReady` |
 | Web | `apps/web/src/features/maintenance/page.tsx` 增页签；新增 `apps/web/src/features/stock/bucket-switch/*`（页签、列表、抽屉、确认、copy、hooks/queries）；API client |
 | 测试 | `apps/api/tests/bucket-switch*.test.ts`（live/水位/提升/abort/接管/守卫/幂等/审计/旧库）；`tests/e2e/bucket-switch.spec.ts` + `impact-map.json`；既有写入回归 |
-| 文档 | 本规格；`P3_3B_SPEC` §5.4 状态与 §10 批次表；`IMPLEMENTATION_PLAN`；`DECISION_LOG`；`docs/README`；收口批补 `P3_3B2B3_ACCEPTANCE.md`、`PRODUCT_MASTER`、`.dsh` |
+| 文档 | 本规格；`P3_3B_SPEC` §5.4 状态与 §10 批次表；`IMPLEMENTATION_PLAN`；`DECISION_LOG`；`docs/README`；收口批补 `archive/acceptance/P3_3B2B3_ACCEPTANCE.md`、`PRODUCT_MASTER`、`.dsh` |
 
 ## 12. 交接
 
 - **t2（API）**：实现 §4–§7、§9 与契约/OpenAPI/单测；先做只读 cells/preview/reconcile 与 guard，再做 create/abort/retry，最后 promote；不得改迁移、不得改日常写入数量口径；提升只写 §4.6。
 - **t3（Web）**：维护页「库存切换」页签与 §8；不新增路由/侧栏/UI 库；补 1440/1280 截图与受影响 E2E。
 - **t4（独立验证/评审）**：重点 live/del=1、水位并发、提升守恒、abort/接管链、零删除、审计、守卫回归、Web 权限；verdict/findings。
-- **t5（收口）**：L3 最终 SHA（完整 test + 主/目录 E2E 分别记录）、`P3_3B2B3_ACCEPTANCE.md`、台账/计划/`PRODUCT_MASTER`/`.dsh`；**不合并 master，合并需用户明确批准**。
+- **t5（收口）**：L3 最终 SHA（完整 test + 主/目录 E2E 分别记录）、`archive/acceptance/P3_3B2B3_ACCEPTANCE.md`、台账/计划/`PRODUCT_MASTER`/`.dsh`；**不合并 master，合并需用户明确批准**。
