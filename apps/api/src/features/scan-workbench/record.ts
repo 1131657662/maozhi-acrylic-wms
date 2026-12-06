@@ -37,6 +37,11 @@ export async function addScanRecord(
     if (previous) return previous;
     const order = await writableOrder(tx, id, true);
     const line = writeLine(order, entry.productCode, entry.lineId);
+    if (await p51Ready(tx)) {
+      const closure = await tx.get('SELECT id FROM outbound_line_closures WHERE line_id=?', [line.id]);
+      if (closure)
+        throw new AppError('LINE_ALREADY_CLOSED', '该行已结束待发，不能继续登记装车', 409);
+    }
     const lineNo = order.lines.indexOf(line) + 1;
     const existing = await tx.get(
       `SELECT f.revoked_at,ctx.outbound_line_id AS lineId FROM scan_facts f

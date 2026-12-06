@@ -1,0 +1,67 @@
+import {
+  endPendingInputSchema,
+  endPendingResultSchema,
+  pendingItemAssignSchema,
+  pendingItemInputSchema,
+  pendingItemListSchema,
+  pendingItemRevokeSchema,
+  pendingItemSchema,
+  planChangeInputSchema,
+  planChangeResultSchema,
+} from '@wms/contracts';
+import type { Operation } from '../../openapi.ts';
+
+export const outboundChangeOperations: Operation[] = [
+  {
+    method: 'post',
+    path: '/outbound/{id}/plan-changes',
+    summary: '一次保存取消余量/新增规格/加量减量；保留原行与已确认趟次，不写库存',
+    body: planChangeInputSchema,
+    response: planChangeResultSchema,
+    channel: 'web',
+    idempotent: true,
+  },
+  {
+    method: 'post',
+    path: '/outbound/{id}/lines/{lineId}/end-pending',
+    summary: '结束指定行待发并记录取消量/原因/人/时间；不写库存，最后一行需整单短关',
+    body: endPendingInputSchema,
+    response: endPendingResultSchema,
+    channel: 'web',
+    idempotent: true,
+  },
+  {
+    method: 'get',
+    path: '/outbound/{id}/trips/{tripId}/pending-items',
+    summary: '本趟 006 待归行与按商品小计；只读，不写库存',
+    response: pendingItemListSchema,
+    channel: 'web',
+  },
+  {
+    method: 'post',
+    path: '/outbound/{id}/trips/{tripId}/pending-items',
+    summary: '登记未进正式计划的临时规格实物（006 待归行）；不写库存/不能直接确认',
+    body: pendingItemInputSchema,
+    response: pendingItemSchema,
+    channel: 'web',
+    idempotent: true,
+  },
+  {
+    method: 'post',
+    path: '/outbound/{id}/trips/{tripId}/pending-items/{itemId}/assign',
+    summary: '把待归行归入正式计划行；保留原来源与撤回痕迹',
+    body: pendingItemAssignSchema,
+    response: pendingItemSchema,
+    channel: 'web',
+    idempotent: true,
+  },
+  {
+    method: 'post',
+    path: '/outbound/{id}/trips/{tripId}/pending-items/{itemId}/revoke',
+    summary: '撤回待归行并保留原因；未归行不得确认',
+    body: pendingItemRevokeSchema,
+    response: pendingItemSchema,
+    channel: 'web',
+    idempotent: true,
+  },
+];

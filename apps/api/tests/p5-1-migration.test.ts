@@ -6,6 +6,9 @@ import { createOutboundPlan } from '../src/features/outbound/plans.ts';
 import { getOrder } from '../src/features/outbound/repository.ts';
 import { confirmOutbound } from '../src/features/outbound/confirm.ts';
 import { tripList } from '../src/features/trips/read.ts';
+import { changeOutboundPlan } from '../src/features/outbound/plan-changes.ts';
+import { endPendingLine } from '../src/features/outbound/line-closures.ts';
+import { listPendingItems } from '../src/features/outbound/pending-items.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import type { Database } from '../src/db/mysql.ts';
 
@@ -35,12 +38,49 @@ async function confirm(db: Database, orderId: string) {
   });
 }
 
+const versions = (order: { revision: number; digest: string }) => ({
+  revision: order.revision,
+  digest: order.digest,
+});
+
 test('P5-1 053 up：七表/关联列存在，历史发货回填唯一趟次，单活动趟唯一键生效，旧库 fail closed', async () => {
   const c = await fixture('052_p50_ledger_disposition');
   try {
     const order = await plan(c.db);
     await confirm(c.db, order.id);
     await assert.rejects(tripList(c.db, order.id), (error: { code?: string }) => error.code === 'SCHEMA_NOT_MIGRATED');
+    const current = await getOrder(c.db, order.id);
+    await assert.rejects(
+      changeOutboundPlan(
+        c.db,
+        order.id,
+        {
+          ...versions(current),
+          reason: '旧库变更',
+          changes: [
+            { kind: 'increase_line', lineId: current.lines[0]!.id, plannedPackages: 11, plannedWeightGrams: 3300000 },
+          ],
+        },
+        randomUUID(),
+        actor,
+      ),
+      (error: { code?: string }) => error.code === 'SCHEMA_NOT_MIGRATED',
+    );
+    await assert.rejects(
+      endPendingLine(
+        c.db,
+        order.id,
+        current.lines[0]!.id,
+        { ...versions(current), reason: '旧库结束' },
+        randomUUID(),
+        actor,
+      ),
+      (error: { code?: string }) => error.code === 'SCHEMA_NOT_MIGRATED',
+    );
+    await assert.rejects(
+      listPendingItems(c.db, order.id, randomUUID()),
+      (error: { code?: string }) => error.code === 'SCHEMA_NOT_MIGRATED',
+    );
     await migrateUp(c.db);
     const trip = await c.db.get('SELECT id,order_id,trip_no,status,vehicle_no FROM outbound_trips WHERE order_id=?', [
       order.id,

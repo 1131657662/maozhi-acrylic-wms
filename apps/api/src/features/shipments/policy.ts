@@ -12,22 +12,22 @@ export async function assertShipmentOrder(db: Database, order: Detail, allowComp
   );
 }
 export function remainingLines(order: Detail) {
-  return order.lines.map((line) => ({
-    lineId: line.id,
-    productCode: line.productCode,
-    productName: line.productName,
-    packages: Math.max(
-      0,
-      line.plannedPackages -
-        (order.corrections?.lines.find((l) => l.originalLineId === line.id)?.effective.packages ?? line.actualPackages),
-    ),
-    weightGrams: Math.max(
-      0,
-      line.plannedWeightGrams -
-        (order.corrections?.lines.find((l) => l.originalLineId === line.id)?.effective.weightGrams ??
-          line.actualWeightGrams),
-    ),
-  }));
+  return order.lines.map((line) => {
+    const effective = order.corrections?.lines.find((item) => item.originalLineId === line.id)?.effective;
+    return {
+      lineId: line.id,
+      productCode: line.productCode,
+      productName: line.productName,
+      packages: Math.max(
+        0,
+        line.plannedPackages - (effective?.packages ?? line.actualPackages) - line.cancelledPackages,
+      ),
+      weightGrams: Math.max(
+        0,
+        line.plannedWeightGrams - (effective?.weightGrams ?? line.actualWeightGrams) - line.cancelledWeightGrams,
+      ),
+    };
+  });
 }
 export function remainingTotal(order: Detail) {
   return remainingLines(order).reduce(
@@ -35,6 +35,7 @@ export function remainingTotal(order: Detail) {
     { packages: 0, weightGrams: 0 },
   );
 }
+
 export function validateOverages(
   order: Detail,
   lines: Array<{ lineId: string; actualPackages: number; actualWeightGrams: number; overageReason?: string }>,

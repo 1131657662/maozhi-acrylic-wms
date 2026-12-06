@@ -9,6 +9,8 @@ import { assertShipmentOrder, remainingTotal } from './policy.ts';
 import type { ShipmentCommand } from './create.ts';
 import { p51Ready } from '../../db/schema-support.ts';
 import { activeTrip } from '../trips/policy.ts';
+import { randomUUID } from 'node:crypto';
+import { sqlDate } from '../../db/dates.ts';
 
 export async function shortCloseShipment(db: Database, command: ShipmentCommand) {
   const input = shortCloseSchema.parse(command.input),
@@ -30,6 +32,26 @@ export async function shortCloseShipment(db: Database, command: ShipmentCommand)
     }
     ensure(before.status === 'partially_shipped', 'NO_SHIPMENT', '尚未发货，不能短关，请使用作废');
     const remaining = remainingTotal(before);
+    if (await p51Ready(tx)) {
+      const now = sqlDate(new Date().toISOString());
+      for (const line of before.lines) {
+        if (line.remainingPackages === 0 && line.remainingWeightGrams === 0) continue;
+        await tx.run(
+          `INSERT INTO outbound_line_closures(id,order_id,line_id,plan_change_id,cancelled_packages,
+            cancelled_weight_grams,reason,closed_by,closed_at) VALUES(?,?,?,NULL,?,?,?,?,?)`,
+          [
+            randomUUID(),
+            before.id,
+            line.id,
+            line.remainingPackages,
+            line.remainingWeightGrams,
+            input.reason,
+            command.actor.username,
+            now,
+          ],
+        );
+      }
+    }
     await tx.run(
       `UPDATE outbound_orders SET status='short_closed',short_closed_at=UTC_TIMESTAMP(3),
       short_close_reason=?,short_closed_packages=?,short_closed_grams=?,revision=revision+1 WHERE id=?`,

@@ -46,6 +46,36 @@ export const auditActions: Record<string, AuditActionDefinition> = {
     'oldVehicleNo',
     'reason',
   ]),
+  'outbound.plan-change': entry('变更出库计划', 'outbound', true, [
+    'changeNo',
+    'reason',
+    'changes',
+    'plannedPackages',
+    'plannedWeightGrams',
+  ]),
+  'outbound.line.end-pending': entry('结束出库行待发', 'outbound', true, [
+    'lineId',
+    'productCode',
+    'cancelledPackages',
+    'cancelledWeightGrams',
+    'reason',
+  ]),
+  'outbound.pending-item.add': entry('登记待归行', 'outbound', false, [
+    'pendingItemId',
+    'productCode',
+    'barcode',
+    'pieces',
+    'weightGrams',
+  ]),
+  'outbound.pending-item.assign': entry('待归行归入正式行', 'outbound', false, [
+    'pendingItemId',
+    'lineId',
+    'productCode',
+  ]),
+  'outbound.pending-item.revoke': entry('撤回待归行', 'outbound', true, [
+    'pendingItemId',
+    'reason',
+  ]),
   'outbound.complete': entry('完成发货', 'outbound'),
   'outbound.correction': entry('更正后更新发货状态', 'outbound', true, [
     'status',

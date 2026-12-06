@@ -19,6 +19,7 @@ import { assertShipmentOrder, validateOverages, remainingTotal } from './policy.
 import { resolveActualLines, type ResolvedActualLine } from '../outbound/actuals.ts';
 import { finishTrip, resolveConfirmTrip } from '../trips/policy.ts';
 import { recordConfirmedTripLines } from '../trips/service.ts';
+import { assertTripPendingResolved } from '../outbound/pending-items.ts';
 
 export interface ShipmentCommand {
   id: string;
@@ -74,6 +75,7 @@ async function postShipment(
   const date = validateBusinessDate(input);
   const trip = await resolveConfirmTrip(tx, before, input.tripId, input.vehicleNo, actor);
   const vehicleNo = input.vehicleNo ?? trip?.vehicleNo ?? before.vehicleNo;
+  if (trip) await assertTripPendingResolved(tx, trip.id, lines);
   const operation = await createOperation(tx, 'outbound.confirm', before.id, '确认本次发货', actor);
   const shipmentId = await createShipment(
     tx,

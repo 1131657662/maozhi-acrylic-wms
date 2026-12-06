@@ -10,6 +10,8 @@ import { assertShipmentOrder } from './policy.ts';
 import { updatePlanLines } from './plan-lines.ts';
 import { AppError } from '../../shared/errors.ts';
 import type { ShipmentCommand } from './create.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+import { addChangeLine, insertChangeHeader } from '../outbound/plan-changes.ts';
 
 export async function editShipmentPlan(db: Database, command: ShipmentCommand) {
   const input = shipmentPlanSchema.parse(command.input),
@@ -34,7 +36,31 @@ export async function editShipmentPlan(db: Database, command: ShipmentCommand) {
     const { plan } = input;
     if (plan.vehicleNo && plan.vehicleNo !== before.vehicleNo)
       await captureVehicle(tx, { id: before.id, plate: plan.vehicleNo }, command.actor);
-    if (plan.lines) await updatePlanLines(tx, before, plan.lines);
+    if (plan.lines) {
+      const changes = await updatePlanLines(tx, before, plan.lines);
+      if (changes.length && (await p51Ready(tx))) {
+        const change = await insertChangeHeader(tx, {
+          orderId: before.id,
+          reason: '兼容入口修改计划',
+          baseRevision: before.revision,
+          actor: command.actor,
+        });
+        for (const item of changes)
+          await addChangeLine(tx, {
+            changeId: change.id,
+            operation:
+              item.afterPackages < item.beforePackages || item.afterWeightGrams < item.beforeWeightGrams
+                ? 'decrease_line'
+                : 'increase_line',
+            lineId: item.lineId,
+            productCode: item.productCode,
+            beforePackages: item.beforePackages,
+            beforeWeightGrams: item.beforeWeightGrams,
+            afterPackages: item.afterPackages,
+            afterWeightGrams: item.afterWeightGrams,
+          });
+      }
+    }
     await tx.run(
       'UPDATE outbound_orders SET vehicle_no=?,memo=?,bill_type=?,container_no=?,revision=revision+1 WHERE id=?',
       [

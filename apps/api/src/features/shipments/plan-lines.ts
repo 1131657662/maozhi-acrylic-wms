@@ -40,14 +40,38 @@ function validateShippedMinimum(order: Detail, lines: PlanLines) {
     });
 }
 
-export async function updatePlanLines(db: Database, order: Detail, lines: NonNullable<ShipmentPlan['plan']['lines']>) {
+export async function updatePlanLines(
+  db: Database,
+  order: Detail,
+  lines: NonNullable<ShipmentPlan['plan']['lines']>,
+) {
   const ids = lines.map((line) => line.id);
   if (new Set(ids).size !== ids.length || ids.some((id) => !order.lines.some((line) => line.id === id)))
     throw new AppError('PLAN_LINES_INVALID', '明细重复或不属于本单', 422);
   validateShippedMinimum(order, lines);
   // PATCH supplied existing lines; omitted lines and all shipment snapshots remain unchanged.
+  const changes: Array<{
+    lineId: string;
+    productCode: string;
+    beforePackages: number;
+    beforeWeightGrams: number;
+    afterPackages: number;
+    afterWeightGrams: number;
+  }> = [];
   for (const line of lines) {
     const old = order.lines.find((item) => item.id === line.id)!;
+    if (
+      old.plannedPackages !== line.plannedPackages ||
+      old.plannedWeightGrams !== line.plannedWeightGrams
+    )
+      changes.push({
+        lineId: line.id,
+        productCode: old.productCode,
+        beforePackages: old.plannedPackages,
+        beforeWeightGrams: old.plannedWeightGrams,
+        afterPackages: line.plannedPackages,
+        afterWeightGrams: line.plannedWeightGrams,
+      });
     await db.run(
       `UPDATE outbound_lines SET planned_packages=?,planned_weight_tonnes=?,contract_no=?,memo=? WHERE id=? AND order_id=?`,
       [
@@ -60,4 +84,5 @@ export async function updatePlanLines(db: Database, order: Detail, lines: NonNul
       ],
     );
   }
+  return changes;
 }

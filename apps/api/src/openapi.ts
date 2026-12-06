@@ -24,6 +24,7 @@ import { scanWorkbenchOperations } from './features/scan-workbench/openapi.ts';
 import { workListOperations } from './features/work-list/openapi.ts';
 import { shipmentOperations } from './features/shipments/openapi.ts';
 import { tripOperations } from './features/trips/openapi.ts';
+import { outboundChangeOperations } from './features/outbound/change-openapi.ts';
 import { auditObjectNames } from '@wms/contracts';
 import { exportKindSchema } from '@wms/contracts';
 import { confirmInboundSchema, stockAdjustmentSchema, stockAdjustmentResultSchema } from '@wms/contracts';
@@ -135,6 +136,7 @@ export const operations: Operation[] = [
   ...catalogOperations,
   ...handoffOperations,
   ...tripOperations,
+  ...outboundChangeOperations,
   {
     method: 'post',
     path: '/inbound/{id}/confirm',

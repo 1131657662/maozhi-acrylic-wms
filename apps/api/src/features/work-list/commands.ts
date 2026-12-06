@@ -336,6 +336,10 @@ async function applyAdd(
   }
   const line = ctx.lines.find((item) => item.id === input.lineId);
   if (!line) throw new AppError('LINE_NOT_IN_ORDER', workListCopy.lineNotInOrder, 422);
+  if (await p51Ready(db)) {
+    const closure = await db.get('SELECT id FROM outbound_line_closures WHERE line_id=?', [line.id]);
+    if (closure) throw new AppError('LINE_ALREADY_CLOSED', '该行已结束待发，不能继续登记装车', 409);
+  }
   if ((await activeCount(db, sessionId)) >= WORK_LIST_LIMITS.maxActiveItems)
     throw new AppError('WORK_LIST_FULL', workListCopy.listFull, 422);
   const weight = await resolveWeight(db, ctx, input, line);
