@@ -227,11 +227,11 @@
 | GET | `/api/v1/statements/:id` | admin/operator | 版本详情：头、合计、参考期初/期末、事实行、差额区、版本链 |
 | POST | `/api/v1/statements/generate` | **admin** | body `{period, ownerCode, mode:'original'/'correction', reason?, expectedLatestVersion?}`；需 `Idempotency-Key`；支持单货主；批量见 §11.2 |
 | POST | `/api/v1/statements/:id/print` | admin/operator | 按快照返回打印数据并记打印审计；不改月单 |
-| POST | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | **admin** | 趟级日期更正；需 `Idempotency-Key` |
+| POST | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | **admin** | 趟级日期更正；需 `Idempotency-Key`；同日 → 422 `TRIP_DATE_UNCHANGED`；仓库盘点暂停 → 409 `WAREHOUSE_STOCKTAKE_PAUSED` |
 | GET | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | admin/operator | 该趟更正链（原值/后值/原因/人/时间） |
 | POST | `/api/v1/outbound/:id/date-corrections`（既有） | **admin** | 多趟（≥2 趟）→ 422 `TRIP_LEVEL_DATE_CORRECTION_REQUIRED`；单趟兼容 |
 
-错误码：`STATEMENT_NOT_FOUND` 404、`STATEMENT_VERSION_CONFLICT` 409（版本被他人推进）、`STATEMENT_NO_CHANGES` 422、`STATEMENT_INVALID_PERIOD` 422、`OWNER_INACTIVE` 422、`TRIP_LEVEL_DATE_CORRECTION_REQUIRED` 422、`TRIP_NOT_CORRECTABLE` 422（非已确认趟）、`SCHEMA_NOT_MIGRATED` 409、`PERIOD_CLOSED` 409（沿用）。被拒绝请求零写入。
+错误码：`STATEMENT_NOT_FOUND` 404、`STATEMENT_VERSION_CONFLICT` 409（版本被他人推进）、`STATEMENT_NO_CHANGES` 422、`STATEMENT_INVALID_PERIOD` 422、`OWNER_INACTIVE` 422、`TRIP_LEVEL_DATE_CORRECTION_REQUIRED` 422、`TRIP_NOT_CORRECTABLE` 422（非已确认趟）、`TRIP_DATE_UNCHANGED` 422（同日更正）、`WAREHOUSE_STOCKTAKE_PAUSED` 409（仓库盘点暂停）、`SCHEMA_NOT_MIGRATED` 409、`PERIOD_CLOSED` 409（沿用）。被拒绝请求零写入。
 
 ### 11.2 页面
 
@@ -239,6 +239,7 @@
 - **详情 `/statements/:id`**（隐藏）：页头（单号、货主、业务月、版本、状态、生成信息）、参考期初/期末、入库/出库合计、事实行表（方向用筛选器，不加页内 tabs）、更正版差额区、版本链（可跳到同月其他版本）、重印按钮。operator 只读。
 - **重印**：同一详情 URL 的打印态/打印弹层，按快照渲染；不新增路由、不加 tabs。
 - **空/错/禁用**：无月单空态给「生成月单」；无数据月单显示 0 与说明；停用货主生成按钮禁用并说明；版本冲突提示刷新；关账月不影响月单查看/重印。
+- **批量生成 skipped**：`ownerCode` 数组或 `allOwnersWithData:true` 时，停用货主（原版/更正）与无数据货主（原版）逐项返回 `result:'skipped'` + 中文原因（「货主已停用，批量生成已跳过」/「本业务月无已确认收发，批量生成已跳过」），**零月单/零版本落库**，其他货主继续；单货主行为不变：停用 422 `OWNER_INACTIVE`，无数据仍允许生成 0 行原版。
 - 1440/1280 无整页横滚；表格内部横滚；不使用裸色值/新 token；状态一律显示中文（原版/更正版、已确认等），不显示 `original`/`correction` 库值。
 
 ### 11.3 权限

@@ -306,9 +306,9 @@ CREATE TABLE outbound_trip_date_corrections (
 
 ### 6.2 更正命令
 
-1. 校验：单存在、趟属于单、`trip.status='confirmed'`；`businessDate` 合法、不晚于上海今天；原因 2–500；幂等键。
-2. 关账守卫：锁旧/新期间行，任一 `closed` → 409 `PERIOD_CLOSED`（与 P3-0a/0d 一致）。
-3. 写更正行 `seq = max+1`；`before_date` = 当前有效日期；更新该趟确认流水 `stock_journal.effective_date`（`operation_id = shipment.operation_id`，`effective_date_source='business_date'`）；**不改** `outbound_trips.business_date`、`outbound_shipments.business_date`、数量、车号、客户、其他趟。
+1. 校验：单存在、趟属于单、`trip.status='confirmed'`；`businessDate` 合法、不晚于上海今天；原因 2–500；幂等键。`businessDate` 与当前有效日期相同 → 422 `TRIP_DATE_UNCHANGED`（中文「新业务日期与当前有效业务日期相同，未新增更正记录」），零写入。
+2. 关账/仓库守卫：锁旧/新期间行，任一 `closed` → 409 `PERIOD_CLOSED`（与 P3-0a/0d 一致）；锁出库单后读取 `warehouse_code` 并调用 `assertWarehouseOpen`，仓库盘点暂停 → 409 `WAREHOUSE_STOCKTAKE_PAUSED`（与整单更正一致）。
+3. 写更正行 `seq = max+1`；`before_date` = 当前有效日期；更新该趟确认流水 `stock_journal.effective_date`（`operation_id = shipment.operation_id`，`effective_date_source='business_date'`）；**不改** `outbound_trips.business_date`、`outbound_shipments.business_date`、数量、车号、客户、其他趟。整单兼容 mirror 同日不写 `before_date=after_date` 空链。
 4. 审计 `outbound-trip.date-correction`（before/after/reason/trip/order）；失败尝试另记。
 5. 不改已生成月单；提示管理员「如需更新已出月单，请生成该月更正版」。
 
@@ -385,13 +385,13 @@ type AccountingPeriodPending = {
 |---|---|---|---|
 | GET | `/api/v1/statements` | web | `period` 可选、`ownerCode` 可选（含停用）、`status` 可选；分页；返回最新版本列表+版本数 |
 | GET | `/api/v1/statements/:id` | web | 404 `STATEMENT_NOT_FOUND`；返回头/行/参考/差额/版本链 |
-| POST | `/api/v1/statements/generate` | admin | `Idempotency-Key`；`period`、`ownerCode`、`mode`、`reason?`、`expectedLatestVersion?`；422/409 见 §4.1 |
+| POST | `/api/v1/statements/generate` | admin | `Idempotency-Key`；`period`、`ownerCode`（字符串/数组/`allOwnersWithData`）、`mode`、`reason?`、`expectedLatestVersion?`；422/409 见 §4.1；批量停用/无数据 skipped |
 | POST | `/api/v1/statements/:id/print` | web | 返回快照打印数据 + 审计；404/409 旧库 |
 | GET | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | web | 更正链 |
-| POST | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | admin | `Idempotency-Key`；`businessDate`、`reason`；422/409 见 §6 |
+| POST | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | admin | `Idempotency-Key`；`businessDate`、`reason`；同日 422 `TRIP_DATE_UNCHANGED`；盘点暂停 409 `WAREHOUSE_STOCKTAKE_PAUSED`；422/409 见 §6 |
 | POST | `/api/v1/outbound/:id/date-corrections`（既有） | admin | ≥2 趟 → 422 `TRIP_LEVEL_DATE_CORRECTION_REQUIRED` |
 
-批量生成：`POST /statements/generate` 的 `ownerCode` 支持字符串数组（最多 100 个）或 `allOwnersWithData:true`；逐货主返回 `{ownerCode, result:'created'|'unchanged'|'skipped'|'failed', statementId?, reason?}`；整批不因单货主失败回滚其他货主，但每个失败必须有中文原因；批量也为每货主写独立幂等结果/审计。**本批页面只提供一个主操作「生成月单」**，批量在弹窗内勾选。
+批量生成：`POST /statements/generate` 的 `ownerCode` 支持字符串数组（最多 100 个）或 `allOwnersWithData:true`；逐货主返回 `{ownerCode, result:'created'|'unchanged'|'skipped'|'failed', statementId?, reason?}`；整批不因单货主失败回滚其他货主，但每个失败必须有中文原因；批量也为每货主写独立幂等结果/审计。**批量 skipped 条件**：停用货主（原版/更正）与无数据货主（原版）返回 `skipped` + 中文原因且零月单/零版本落库，其他货主继续；单货主行为不变（停用 422 `OWNER_INACTIVE`、无数据仍允许 0 行原版）。**本批页面只提供一个主操作「生成月单」**，批量在弹窗内勾选。
 
 ## 9. Web 设计
 
