@@ -11,8 +11,9 @@
 | P12-3 | OPS-1 系统维护页 | 4 tabs/URL：健康/备份恢复/会计期间/高级 |
 | P12-4 | MP-1 小程序绑定 | OpenID 绑定/静默登录/解绑；小程序解冻后 |
 | P12-5 | PDA-1 PDA 持久化登录 | 7 天无操作/30 天服务端上限、操作中不踢、队列不清；PDA 解冻后 |
+| P12-6 | SHELL-1 Web 壳 | 展开 208px 六组标题/当前组展开；折叠 64px 六组图标 + hover/focus 浮层；环境标识 topbar；面包屑带组；不做全局搜索/新建；SM-1 菜单数据后验收 |
 
-已定稿：系统管理 3 入口、账号管理独立页、系统维护 4 tabs/URL；小程序 OpenID 绑定账号且不采集昵称/头像/手机号；PDA 7/30 天、操作中不踢、队列不清；密码重置撤销全部会话并解绑小程序；打印配置仍留资料与配置另行排期；不做复杂 RBAC/SSO/多租户。迁移：master 当前最大 **052**，P5-1 分支占 **053**，本包从 **054** 起；PDA Room 本地 schema 单独迁移。详见 `SYSTEM_MGMT_P12_PLAN.md`、`SYSTEM_MGMT_DEV_HANDOFF.md`、`ACCOUNT_IDENTITY_SPEC.md`、`MINIAPP_ACCOUNT_BINDING_SPEC.md`、`PDA_PERSISTENT_LOGIN_SPEC.md`。
+已定稿：系统管理 3 入口、账号管理独立页、系统维护 4 tabs/URL；SHELL-1 展开/折叠六组、环境标识 topbar、面包屑带组；小程序 OpenID 绑定账号且不采集昵称/头像/手机号；PDA 7/30 天、操作中不踢、队列不清；密码重置撤销全部会话并解绑小程序；打印配置仍留资料与配置另行排期；不做复杂 RBAC/SSO/多租户。迁移：master 当前最大 **052**，P5-1 分支占 **053**，本包从 **054** 起；PDA Room 本地 schema 单独迁移。详见 `SYSTEM_MGMT_P12_PLAN.md`、`SYSTEM_MGMT_DEV_HANDOFF.md`、`WEB_SHELL_REVIEW.md`、`WEB_SIDEBAR_COLLAPSE_ANALYSIS.md`、`ACCOUNT_IDENTITY_SPEC.md`、`MINIAPP_ACCOUNT_BINDING_SPEC.md`、`PDA_PERSISTENT_LOGIN_SPEC.md`。
 
 ## P5-1 趟次、改货与余量（生效，2026-12-06 t1 设计口径；实现待 t2/t3/t4）
 

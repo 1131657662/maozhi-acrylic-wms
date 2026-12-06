@@ -117,6 +117,8 @@
 | `P5_1_DESIGN.md` | P5-1 本批理解 + 053 设计：现状缺口、趟次状态机与一单一个活动趟、计划变更/行结束/待归行模型、053 七表与关联列/回填/守卫/旧库回退、接口/错误码、t2–t6 拆分与 P51-1…15 |
 | `SYSTEM_MGMT_P12_PLAN.md` | **系统管理/账号身份/端侧登录优化清单（P12）**：ID-1 后端 → SM-1 IA → OPS-1 系统维护 → MP-1 小程序 → PDA-1；054 迁移、PDA Room 本地迁移、验收分工、隐私/微信审核项 |
 | `SYSTEM_MGMT_DEV_HANDOFF.md` | 系统管理 + 账号身份 + 端侧登录开发交接包（2026-12-06）：3 入口、4 tabs、后端会话/OpenID/PDA 规则、页面效果图索引 |
+| `WEB_SHELL_REVIEW.md` | Web 壳 + 系统管理导航审查（2026-12-06）：展开 208px 六组、折叠 64px 六图标、环境标识 topbar、面包屑带组；SHELL-1 依据 |
+| `WEB_SIDEBAR_COLLAPSE_ANALYSIS.md` | Web 侧栏折叠分析（2026-12-06）：六组图标、浮层选项、17/23 项不铺墙、1280/1440 行为 |
 | `ACCOUNT_IDENTITY_SPEC.md` | 账号与身份后端规范：会话 TTL、OpenID 绑定表、密码重置解绑、离线队列账号、审计 |
 | `MINIAPP_ACCOUNT_BINDING_SPEC.md` | 小程序账号绑定规范：首次账号密码 + OpenID、静默登录、冲突/停用/重置、隐私边界 |
 | `PDA_PERSISTENT_LOGIN_SPEC.md` | PDA 持久化登录规范：本地 7 天无操作、服务端 30 天、操作中不踢、队列不清、Room 迁移 |
