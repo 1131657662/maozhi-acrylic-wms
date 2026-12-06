@@ -1,16 +1,15 @@
+import { Alert } from 'antd';
 import { DateCorrectionPanel } from '../date-corrections/panel';
 import { CorrectionSummaryPanel } from '../corrections/summary';
 import { CorrectionDetailActions } from '../corrections/detail-actions';
 import { useIsAdmin } from '../auth/role-gate';
 import { billTypeText, documentExtraCopy } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
+import { spacing } from '../../theme/design-tokens';
 import { detailCopy as text } from '../inbound/detail-copy';
 import { objectCopy as t } from './object-copy';
 import { Facts } from './facts';
 import type { OutboundDocument } from './object-header';
-import { Alert } from 'antd';
-import { spacing } from '../../theme/design-tokens';
-import { objectCopy } from './object-copy';
 
 type Props = { order: OutboundDocument; readOnly: boolean };
 export function OrderOperations({ order, readOnly }: Props) {
@@ -56,7 +55,7 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
         <Alert
           type="info"
           showIcon
-          title={objectCopy.multiTripDateHint}
+          title={t.multiTripDateHint}
           style={{ marginBottom: spacing[8] }}
           data-testid="multi-trip-date-hint"
         />

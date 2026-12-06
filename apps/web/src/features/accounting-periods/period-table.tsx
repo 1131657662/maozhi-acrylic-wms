@@ -40,14 +40,16 @@ export function PeriodTable({ items, loading, selected, select, close, reopen }:
         { title: t.columns.status, width: 110, render: (_, row) => <PeriodStatusTag row={row} /> },
         {
           title: t.columns.unposted,
-          width: 110,
+          width: 160,
           align: 'right',
+          onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
           render: (_, row) => <CountCell testId="period-unposted" value={row.unpostedCount} />,
         },
         {
           title: t.columns.carryover,
-          width: 110,
+          width: 160,
           align: 'right',
+          onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
           render: (_, row) => <CountCell testId="period-carryover" value={row.carryoverCount} />,
         },
         {

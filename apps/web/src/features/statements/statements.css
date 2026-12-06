@@ -50,18 +50,52 @@
   }
 
   .statement-print-modal .ant-modal {
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    top: 0;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    top: 0 !important;
   }
 
   .statement-print-modal .ant-modal-content {
     box-shadow: none;
   }
 
+  .statement-print-modal .ant-modal-body {
+    padding: 0;
+  }
+
   .statement-print-modal .ant-modal-footer,
   .statement-print-modal .ant-modal-close {
     display: none;
+  }
+
+  .statement-print-view .statement-table-scroll,
+  .statement-print-view .ant-table-wrapper,
+  .statement-print-view .ant-table-content,
+  .statement-print-view .ant-table-body {
+    overflow: visible !important;
+  }
+
+  .statement-print-view .ant-table table {
+    table-layout: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .statement-print-view col {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  .statement-print-view .ant-table-cell {
+    padding: var(--wms-space-4) !important;
+    white-space: normal !important;
+    word-break: break-all;
+    font-size: 10px;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
   }
 }

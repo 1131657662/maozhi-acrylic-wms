@@ -144,7 +144,7 @@ export function PendingDocuments({
           </SubSection>
           <SubSection title={t.detail.pendingOutbound} page={pending.unposted.outboundTrips} testId={`${testId}-outbound`}>
             <Table<AccountingPeriodUnpostedTrip>
-              rowKey="documentNo"
+              rowKey={(row, index) => `${row.documentNo}-${row.tripNo}-${index ?? 0}`}
               dataSource={pending.unposted.outboundTrips.items}
               loading={loading}
               size="small"
@@ -155,7 +155,9 @@ export function PendingDocuments({
           </SubSection>
           <SubSection title={t.detail.pendingItems} page={pending.unposted.pendingItems} testId={`${testId}-pending-items`}>
             <Table<AccountingPeriodUnpostedPendingItem>
-              rowKey="documentNo"
+              rowKey={(row, index) =>
+                `${row.documentNo}-${row.tripNo ?? 0}-${row.productName}-${row.packages}-${row.weightGrams}-${index ?? 0}`
+              }
               dataSource={pending.unposted.pendingItems.items}
               loading={loading}
               size="small"
@@ -166,7 +168,7 @@ export function PendingDocuments({
           </SubSection>
           <SubSection title={t.detail.openSessions} page={pending.unposted.openSessions} testId={`${testId}-open-sessions`}>
             <Table<AccountingPeriodUnpostedSession>
-              rowKey="documentNo"
+              rowKey={(row, index) => `${row.documentNo}-${row.tripNo ?? 0}-${row.attemptNo}-${index ?? 0}`}
               dataSource={pending.unposted.openSessions.items}
               loading={loading}
               size="small"

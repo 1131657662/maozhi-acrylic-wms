@@ -217,6 +217,18 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
   await expect(print).toContainText(OWNER_NAME);
   await expect(print).toContainText('30 包 / 9.0000 吨');
   await screenshotWidths(page, 'p5-2-statements-print');
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ media: 'print' });
+  await expect(print.getByRole('columnheader', { name: '包数' }).first()).toBeVisible();
+  await expect(print.getByRole('columnheader', { name: '吨数' }).first()).toBeVisible();
+  await expect(print).toContainText('9.0000');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({
+    path: '.local/evidence/p5-2-statements-print-media-1440.png',
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await page.emulateMedia({ media: 'screen' });
   await page.getByRole('dialog').getByRole('button', { name: /^关\s*闭$/ }).last().click();
 
   // 改货主名后，v1 重印仍按生成时名称展示。
@@ -320,6 +332,8 @@ test('P5-2 权限：operator 只读，页面无生成/更正入口，写请求�
 
   await page.goto(`/statements?period=${period}`);
   await expect(page.getByRole('button', { name: '生成月单', exact: true })).toHaveCount(0);
+  await page.goto('/statements?period=2020-01');
+  await expect(page.getByText('暂无货主对账单。月单由管理员生成后在此查看。', { exact: true })).toBeVisible();
   await page.goto(`/statements/${statement.statementId}`);
   await expect(page.getByTestId('statement-header')).toContainText(OWNER_NAME);
   await expect(page.getByRole('button', { name: '生成更正版', exact: true })).toHaveCount(0);

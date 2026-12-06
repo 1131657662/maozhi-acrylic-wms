@@ -220,7 +220,7 @@ export function StatementDetailPage() {
             items={[
               {
                 key: 'changes',
-                label: `${t.detail.changesTitle}（${detail.changes.length} 行）`,
+                label: t.detail.changesTitleWithCount(detail.changes.length),
                 children: (
                   <>
                     <Typography.Paragraph type="secondary">{t.detail.changesHint}</Typography.Paragraph>

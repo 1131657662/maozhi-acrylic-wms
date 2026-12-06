@@ -152,7 +152,11 @@ export function StatementList() {
                   setSearch({ ...Object.fromEntries(search.entries()), page: String(nextPage), pageSize: String(pageSize) }),
               }}
               locale={{
-                emptyText: <EmptyState description={ownerCode || status ? t.emptyFiltered : t.empty} />,
+                emptyText: (
+                  <EmptyState
+                    description={ownerCode || status ? t.emptyFiltered : admin ? t.empty : t.emptyReadOnly}
+                  />
+                ),
               }}
               columns={columns({ reprint })}
             />

@@ -1,3 +1,8 @@
+import {
+  TRIP_DATE_CORRECTION_REASON_MAX,
+  TRIP_DATE_CORRECTION_REASON_MIN,
+} from '@wms/contracts';
+
 export const tripDateCopy = {
   edit: '更正本趟业务日期',
   title: (tripNo: number) => `更正本趟业务日期 · 第 ${tripNo} 趟`,
@@ -6,8 +11,8 @@ export const tripDateCopy = {
   original: '原始业务日期',
   next: '新业务日期',
   reason: '更正原因',
-  reasonPlaceholder: '说明本次更正原因（2–500 字）',
-  reasonRule: '请填写 2–500 个字的更正原因',
+  reasonPlaceholder: `说明本次更正原因（${TRIP_DATE_CORRECTION_REASON_MIN}–${TRIP_DATE_CORRECTION_REASON_MAX} 字）`,
+  reasonRule: `请填写 ${TRIP_DATE_CORRECTION_REASON_MIN}–${TRIP_DATE_CORRECTION_REASON_MAX} 个字的更正原因`,
   backdate: '我确认回填超过 3 个月的业务日期，并已核对原始凭据',
   blocked: '该趟暂不能更正业务日期',
   historyTitle: '该趟日期更正记录',
@@ -23,7 +28,6 @@ export const tripDateCopy = {
   failed: '更正未完成，请核对后重试',
   periodClosed: '该月已关账，不能移动库存流水；请先由管理员重开该月',
   statementHint: '已生成的月单不会自动改写；如需更新，请到「货主对账单」生成该月更正版。',
-  multiTripHint: '该出库单有多个趟次，请在各已确认趟次上按趟更正业务日期。',
   noDate: '未记录',
 } as const;
 

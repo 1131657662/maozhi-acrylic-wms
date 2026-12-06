@@ -161,7 +161,7 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       expect(box.x).toBeGreaterThanOrEqual(sider.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(sider.x + sider.width + 1);
     }
-    // 侧栏 17 项在 1280×800 需要内部滚动；滚到底后最后一组必须位于环境标识之上，不互相遮挡。
+    // 侧栏 18 项在 1280×800 需要内部滚动；滚到底后最后一组必须位于环境标识之上，不互相遮挡。
     const scroller = side(page).locator('.ant-pro-sider-menu');
     await scroller.evaluate((element) => {
       const parent = element.parentElement!;

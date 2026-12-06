@@ -4,22 +4,19 @@ import { listTime, statementStatusLabels } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { changeColumns, lineColumns } from './columns';
 import { STATEMENT_UI, statementCopy as t } from './copy';
-import { StatementError } from './error';
 import './statements.css';
 
 export function StatementPrintModal({
   result,
-  error,
   onClose,
 }: {
   result: StatementPrintResult;
-  error?: unknown;
   onClose: () => void;
 }) {
   return (
     <Modal
       open
-      className="statement-print-modal"
+      wrapClassName="statement-print-modal"
       width={STATEMENT_UI.printWidth}
       title={t.print.preview(result.statement.statementNo)}
       onCancel={onClose}
@@ -32,7 +29,6 @@ export function StatementPrintModal({
         </Button>,
       ]}
     >
-      {error ? <StatementError error={error} /> : null}
       <Alert type="info" showIcon title={t.print.note} style={{ marginBottom: spacing[16] }} />
       <StatementPrintView result={result} />
     </Modal>
