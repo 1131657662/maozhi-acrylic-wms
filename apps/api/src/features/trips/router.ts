@@ -10,6 +10,7 @@ export function tripRouter(db: Database, origins: string[]) {
   const web = requireChannel('web', origins);
   router.get('/outbound/:id/trips', web, controller.list);
   router.post('/outbound/:id/trips', web, controller.start);
+  router.get('/outbound/:id/trips/vehicle-changes', web, controller.vehicleChanges);
   router.get('/outbound/:id/trips/:tripId', web, controller.detail);
   router.patch('/outbound/:id/trips/:tripId', web, controller.save);
   router.post('/outbound/:id/trips/:tripId/cancel', web, controller.cancel);

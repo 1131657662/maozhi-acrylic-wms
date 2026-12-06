@@ -345,9 +345,10 @@ async function applyAdd(
   const weight = await resolveWeight(db, ctx, input, line);
   if (weight.factRevoked) return { itemId: '', outcome: 'not_active' };
   if (weight.barcode != null) {
+    await assertBarcodeOwnedElsewhere(db, ctx.orderId, ctx.order.ownerCode, weight.barcode);
     const duplicate = await db.get(
       `SELECT id,line_no AS lineNo,session_id AS sessionId FROM outbound_work_items
-      WHERE order_id=? AND barcode=? AND status='active'`,
+      WHERE order_id=? AND barcode=? AND status='active' FOR UPDATE`,
       [ctx.orderId, weight.barcode],
     );
     if (duplicate) {
@@ -359,7 +360,6 @@ async function applyAdd(
         { barcode: weight.barcode, originalLineNo: Number(duplicate.lineNo) },
       );
     }
-    await assertBarcodeOwnedElsewhere(db, ctx.orderId, ctx.order.ownerCode, weight.barcode);
   }
   const itemId = await insertItem(db, ctx, sessionId, input, line, weight, replacesItemId);
   await insertEvent(db, {

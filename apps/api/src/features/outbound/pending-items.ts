@@ -87,7 +87,7 @@ async function assertNoDuplicate(
   if (!barcode) return;
   const pending = await db.get(
     `SELECT id,product_code AS productCode FROM outbound_pending_items
-     WHERE order_id=? AND barcode=? AND status IN ('pending','assigned') LIMIT 1`,
+     WHERE order_id=? AND barcode=? AND status IN ('pending','assigned') LIMIT 1 FOR UPDATE`,
     [orderId, barcode],
   );
   if (pending)
@@ -96,7 +96,7 @@ async function assertNoDuplicate(
       pendingItemId: String(pending.id),
     });
   const work = await db.get(
-    "SELECT id FROM outbound_work_items WHERE order_id=? AND barcode=? AND status='active' LIMIT 1",
+    "SELECT id FROM outbound_work_items WHERE order_id=? AND barcode=? AND status='active' LIMIT 1 FOR UPDATE",
     [orderId, barcode],
   );
   if (work) throw new AppError('PACKAGE_ALREADY_COUNTED', '该包已登记在本单作业清单', 409, { barcode });
@@ -175,6 +175,13 @@ export async function addPendingItem(
       '单据已结单，不能登记待归行',
     );
     await assertTripOpen(tx, orderId, tripId);
+    if (input.clientKey) {
+      const existing = await tx.get(
+        `${itemSelect} WHERE trip_id=? AND client_key=?`,
+        [tripId, input.clientKey],
+      );
+      if (existing) return mapItem(existing);
+    }
     if (order.lines.some((line) => line.productCode === input.productCode))
       throw new AppError('PENDING_ITEM_PRODUCT_IN_PLAN', '该商品已在正式计划中，请直接在对应计划行登记', 422);
     const product = await activeProduct(tx, input.productCode, order.ownerCode);
@@ -189,13 +196,6 @@ export async function addPendingItem(
     const unitWeightGrams = catalog ? decimalToGrams(catalog.weightTonnes) : input.unitWeightGrams!;
     if (!Number.isInteger(unitWeightGrams) || unitWeightGrams <= 0 || unitWeightGrams % 100 !== 0)
       throw new AppError('PENDING_ITEM_WEIGHT_INVALID', '单件重量必须是 100 克的整数倍且大于 0', 422);
-    if (input.clientKey) {
-      const existing = await tx.get(
-        `${itemSelect} WHERE trip_id=? AND client_key=?`,
-        [tripId, input.clientKey],
-      );
-      if (existing) return mapItem(existing);
-    }
     await assertNoDuplicate(tx, orderId, order.ownerCode, input.barcode);
     const meta = await tx.get('SELECT model FROM master_products WHERE code=?', [product.code]);
     const id = randomUUID();

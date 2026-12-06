@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { idSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok } from '../../middleware/http.ts';
-import { tripDetail, tripList } from './read.ts';
+import { tripDetail, tripList, tripVehicleChanges } from './read.ts';
 import { cancelTrip, changeTripVehicle, saveTrip, startTrip } from './service.ts';
 
 function tripCommand(req: Request, res: Response) {
@@ -58,6 +58,10 @@ export function tripController(db: Database) {
         res,
         await changeTripVehicle(db, command.orderId, command.tripId, command.input, command.key, command.actor),
       );
+    },
+    vehicleChanges: async (req: Request, res: Response) => {
+      z.strictObject({}).parse(req.query);
+      ok(res, await tripVehicleChanges(db, idSchema.parse(req.params.id)));
     },
   };
 }

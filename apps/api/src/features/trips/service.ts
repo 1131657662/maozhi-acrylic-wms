@@ -271,11 +271,23 @@ export async function changeTripVehicle(
     const vehicle = await resolveDocumentVehicle(tx, input.vehicleNo, actor);
     await recordVehicleUse(tx, vehicle.id, orderId);
     const now = sqlDate(new Date().toISOString());
-    await tx.run('UPDATE outbound_trips SET vehicle_no=?,vehicle_id=? WHERE id=?', [
-      input.vehicleNo,
-      vehicle.id,
-      trip.id,
-    ]);
+    const newTripId = randomUUID();
+    const newTripNo = await nextTripNo(tx, orderId);
+    const cancelReason = input.reason?.trim() || `换车：${trip.vehicleNo} → ${input.vehicleNo}`;
+    await tx.run(
+      `UPDATE outbound_trips SET status='cancelled',cancel_reason=?,closed_by=?,closed_at=? WHERE id=?`,
+      [cancelReason, actor.username, now, trip.id],
+    );
+    await tx.run(
+      `UPDATE outbound_work_sessions SET status='closed',closed_by=?,closed_at=?,updated_at=?
+       WHERE trip_id=? AND status='open'`,
+      [actor.username, now, now, trip.id],
+    );
+    await tx.run(
+      `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
+       VALUES(?,?,?,'loading',?,?,?,?)`,
+      [newTripId, orderId, newTripNo, input.vehicleNo, vehicle.id, actor.username, now],
+    );
     await tx.run('UPDATE outbound_orders SET vehicle_no=?,vehicle_id=?,revision=revision+1 WHERE id=?', [
       input.vehicleNo,
       vehicle.id,
@@ -302,14 +314,17 @@ export async function changeTripVehicle(
       targetId: orderId,
       before: { tripId: trip.id, tripNo: trip.tripNo, vehicleNo: trip.vehicleNo },
       after: {
-        tripId: trip.id,
-        tripNo: trip.tripNo,
+        tripId: newTripId,
+        tripNo: newTripNo,
+        oldTripId: trip.id,
+        oldTripNo: trip.tripNo,
         vehicleNo: input.vehicleNo,
         oldVehicleNo: trip.vehicleNo,
+        status: 'loading',
         reason: input.reason ?? null,
       },
     });
-    const result = await tripDetail(tx, orderId, trip.id);
+    const result = await tripDetail(tx, orderId, newTripId);
     await saveCommand(tx, 'outbound.trip.vehicle', key, { orderId, tripId, ...input }, actor, result);
     return result;
   });

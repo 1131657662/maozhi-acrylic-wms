@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   planChangeInputSchema,
   planChangeResultSchema,
+  type Detail,
   type PlanChangeInput,
   type PlanChangeLine,
 } from '@wms/contracts';
@@ -29,6 +30,12 @@ interface LineLoad {
 /** 当前活动趟在各行的有效装车量（作业项 + 已归行待归行）。 */
 export async function loadedByLine(db: Database, orderId: string): Promise<Map<string, LineLoad>> {
   const result = new Map<string, LineLoad>();
+  const trip = await db.get(
+    "SELECT id FROM outbound_trips WHERE order_id=? AND status IN ('loading','weight_pending') LIMIT 1",
+    [orderId],
+  );
+  if (!trip) return result;
+  const tripId = String(trip.id);
   const add = (lineId: string, packages: number, weightGrams: number) => {
     const item = result.get(lineId) ?? { packages: 0, weightGrams: 0 };
     item.packages += packages;
@@ -40,21 +47,45 @@ export async function loadedByLine(db: Database, orderId: string): Promise<Map<s
       COALESCE(SUM(wi.unit_weight_grams*wi.piece_count),0) AS weightGrams
      FROM outbound_work_items wi
      JOIN outbound_work_sessions ws ON ws.id=wi.session_id
-     JOIN outbound_trips t ON t.id=ws.trip_id
-     WHERE t.order_id=? AND t.status IN ('loading','weight_pending') AND wi.status='active'
+     WHERE ws.trip_id=? AND wi.status='active'
      GROUP BY wi.line_id`,
-    [orderId],
+    [tripId],
   ))
     add(String(row.lineId), Number(row.packages), Number(row.weightGrams));
   for (const row of await db.all(
     `SELECT assigned_line_id AS lineId,COALESCE(SUM(pieces),0) AS packages,
       COALESCE(SUM(weight_grams),0) AS weightGrams
      FROM outbound_pending_items
-     WHERE order_id=? AND status='assigned' AND assigned_line_id IS NOT NULL GROUP BY assigned_line_id`,
-    [orderId],
+     WHERE trip_id=? AND status='assigned' AND assigned_line_id IS NOT NULL GROUP BY assigned_line_id`,
+    [tripId],
   ))
     add(String(row.lineId), Number(row.packages), Number(row.weightGrams));
   return result;
+}
+
+/** PATCH /plan 兼容入口与计划变更共用同一数量守卫：已结束/低于已发/低于当前趟已装。 */
+export async function assertPlanQuantityChanges(
+  db: Database,
+  order: Detail,
+  changes: Array<{ lineId: string; plannedPackages: number; plannedWeightGrams: number }>,
+): Promise<void> {
+  const loaded = await loadedByLine(db, order.id);
+  for (const change of changes) {
+    const line = order.lines.find((item) => item.id === change.lineId);
+    if (!line) throw new AppError('PLAN_LINES_INVALID', '变更行不属于当前出库单', 422);
+    if (line.pendingClosed)
+      throw new AppError('LINE_ALREADY_CLOSED', '该行已结束待发，不能再变更计划数量', 409, {
+        lineId: line.id,
+      });
+    const effective = order.corrections?.lines.find((item) => item.originalLineId === line.id)?.effective;
+    const shippedPackages = effective?.packages ?? line.actualPackages;
+    const shippedWeightGrams = effective?.weightGrams ?? line.actualWeightGrams;
+    if (change.plannedPackages < shippedPackages || change.plannedWeightGrams < shippedWeightGrams)
+      throw new AppError('PLAN_BELOW_SHIPPED', '计划数量不能小于该行有效已发数量', 422, { lineId: line.id });
+    const loading = loaded.get(line.id) ?? { packages: 0, weightGrams: 0 };
+    if (change.plannedPackages < loading.packages || change.plannedWeightGrams < loading.weightGrams)
+      throw new AppError('PLAN_BELOW_LOADED', '计划数量不能小于当前趟已装数量', 422, { lineId: line.id });
+  }
 }
 
 async function nextChangeNo(db: Database, orderId: string): Promise<number> {

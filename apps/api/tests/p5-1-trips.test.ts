@@ -139,22 +139,26 @@ test('P5-1 多趟/换车：空车换车保留旧车号，取消后下一趟独�
       })
       .expect(200);
     assert.equal(changed.body.data.vehicleNo, 'P51-B');
+    const newTrip = tripDetailSchema.parse(changed.body.data);
+    assert.notEqual(newTrip.id, tripId);
+    assert.equal(newTrip.tripNo, 2);
     const history = await c.db.all('SELECT old_vehicle_no,new_vehicle_no,reason FROM outbound_trip_vehicle_changes');
     assert.deepEqual(history, [{ old_vehicle_no: 'P51-A', new_vehicle_no: 'P51-B', reason: '车型不合适' }]);
     const afterVehicle = await c.current();
     assert.equal(afterVehicle.vehicleNo, 'P51-B');
     const cancelled = await c
-      .send(`${c.path}/trips/${tripId}/cancel`, { ...versions(afterVehicle), reason: '空车离场' })
+      .send(`${c.path}/trips/${newTrip.id}/cancel`, { ...versions(afterVehicle), reason: '空车离场' })
       .expect(200);
     assert.equal(cancelled.body.data.current, null);
     const next = tripListSchema.parse(
       (await c.send(`${c.path}/trips`, { ...versions(afterVehicle), vehicleNo: 'P51-C' }).expect(200)).body.data,
     );
-    assert.equal(next.current?.tripNo, 2);
+    assert.equal(next.current?.tripNo, 3);
+    assert.equal(next.items.length, 3);
     assert.equal(next.items[0]?.status, 'cancelled');
-    assert.equal(next.items[0]?.cancelReason, '空车离场');
+    assert.equal(next.items[1]?.status, 'cancelled');
     assert.deepEqual(await inventoryFingerprint(c.db), inventoryBefore);
-    console.log('P51_VEHICLE old=P51-A new=P51-B history=1 cancelled=1 next_trip=2');
+    console.log('P51_VEHICLE old=P51-A new=P51-B history=1 cancelled=2 next_trip=3');
   } finally {
     await c.dispose();
   }

@@ -1,4 +1,10 @@
-import { tripDetailSchema, tripListSchema, type Trip, type TripDetail } from '@wms/contracts';
+import {
+  tripDetailSchema,
+  tripListSchema,
+  tripVehicleChangeListSchema,
+  type Trip,
+  type TripDetail,
+} from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { getOrder } from '../outbound/repository.ts';
@@ -189,4 +195,30 @@ export async function currentTrip(db: Database, orderId: string) {
   const row = await activeTrip(db, orderId);
   if (!row) return null;
   return tripDetail(db, orderId, row.id);
+}
+
+export async function tripVehicleChanges(db: Database, orderId: string) {
+  await requireP51(db);
+  const rows = await db.all(
+    `SELECT vc.id,vc.order_id AS orderId,vc.trip_id AS oldTripId,t.trip_no AS oldTripNo,
+      vc.old_vehicle_no AS oldVehicleNo,vc.new_vehicle_no AS newVehicleNo,vc.reason,
+      vc.changed_by AS changedBy,vc.changed_at AS changedAt
+     FROM outbound_trip_vehicle_changes vc
+     JOIN outbound_trips t ON t.id=vc.trip_id
+     WHERE vc.order_id=? ORDER BY vc.changed_at,vc.id`,
+    [orderId],
+  );
+  return tripVehicleChangeListSchema.parse({
+    items: rows.map((row) => ({
+      id: String(row.id),
+      orderId: String(row.orderId),
+      oldTripId: String(row.oldTripId),
+      oldTripNo: Number(row.oldTripNo),
+      oldVehicleNo: String(row.oldVehicleNo),
+      newVehicleNo: String(row.newVehicleNo),
+      reason: row.reason == null ? null : String(row.reason),
+      changedBy: String(row.changedBy),
+      changedAt: isoDate(row.changedAt),
+    })),
+  });
 }

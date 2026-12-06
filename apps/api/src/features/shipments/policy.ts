@@ -40,6 +40,14 @@ export function validateOverages(
   order: Detail,
   lines: Array<{ lineId: string; actualPackages: number; actualWeightGrams: number; overageReason?: string }>,
 ): void {
+  const closed = new Set(order.lines.filter((line) => line.pendingClosed).map((line) => line.id));
+  const closedShipped = lines.filter(
+    (line) => closed.has(line.lineId) && (line.actualPackages > 0 || line.actualWeightGrams > 0),
+  );
+  if (closedShipped.length)
+    throw new AppError('LINE_ALREADY_CLOSED', '已结束待发的行不能再确认实发，请改为本趟未装或撤回结束', 409, {
+      lines: closedShipped.map((line) => ({ lineId: line.lineId })),
+    });
   const remaining = remainingLines(order);
   const missing = lines.flatMap((line, index) => {
     const pending = remaining.find((item) => item.lineId === line.lineId)!;

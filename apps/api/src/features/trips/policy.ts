@@ -1,5 +1,5 @@
 import type { Detail } from '@wms/contracts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { p51Ready } from '../../db/schema-support.ts';
@@ -197,13 +197,17 @@ export async function assertBarcodeOwnedElsewhere(
   ownerCode: string,
   barcode: string,
 ): Promise<void> {
+  const lockName = `wms:package:${createHash('sha1').update(`${ownerCode}\0${barcode}`).digest('hex')}`;
+  if (!(await db.acquireNamedLock(lockName)))
+    throw new AppError('PACKAGE_CLAIM_BUSY', '该包正在其他单据登记，请稍后重试', 409, { barcode });
+  const ready = await p51Ready(db);
   const work = await db.get(
-    `SELECT o.order_no AS orderNo,t.trip_no AS tripNo,wi.line_no AS lineNo
+    `SELECT o.order_no AS orderNo,${ready ? 't.trip_no' : 'NULL'} AS tripNo,wi.line_no AS lineNo
      FROM outbound_work_items wi JOIN outbound_orders o ON o.id=wi.order_id
      LEFT JOIN outbound_work_sessions ws ON ws.id=wi.session_id
-     LEFT JOIN outbound_trips t ON t.id=ws.trip_id
+     ${ready ? 'LEFT JOIN outbound_trips t ON t.id=ws.trip_id' : ''}
      WHERE wi.owner_code=? AND wi.barcode=? AND wi.status='active' AND wi.order_id<>?
-       AND o.status NOT IN ('cancelled','voided') LIMIT 1`,
+       AND o.status NOT IN ('cancelled','voided') LIMIT 1 FOR UPDATE`,
     [ownerCode, barcode, orderId],
   );
   if (work)
@@ -218,13 +222,13 @@ export async function assertBarcodeOwnedElsewhere(
         originalLineNo: Number(work.lineNo),
       },
     );
-  if (!(await p51Ready(db))) return;
+  if (!ready) return;
   const pending = await db.get(
     `SELECT o.order_no AS orderNo,t.trip_no AS tripNo
      FROM outbound_pending_items pi JOIN outbound_orders o ON o.id=pi.order_id
-     LEFT JOIN outbound_trips t ON t.id=pi.trip_id
-     WHERE pi.owner_code=? AND pi.barcode=? AND pi.status IN ('pending','assigned') AND pi.order_id<>?
-       AND o.status NOT IN ('cancelled','voided') LIMIT 1`,
+       LEFT JOIN outbound_trips t ON t.id=pi.trip_id
+       WHERE pi.owner_code=? AND pi.barcode=? AND pi.status IN ('pending','assigned') AND pi.order_id<>?
+       AND o.status NOT IN ('cancelled','voided') LIMIT 1 FOR UPDATE`,
     [ownerCode, barcode, orderId],
   );
   if (pending)
@@ -241,9 +245,9 @@ export async function assertBarcodeOwnedElsewhere(
   const fact = await db.get(
     `SELECT o.order_no AS orderNo,t.trip_no AS tripNo
      FROM scan_facts f JOIN outbound_orders o ON o.id=f.plan_id
-     LEFT JOIN outbound_trips t ON t.id=f.trip_id
-     WHERE o.owner_code=? AND f.barcode=? AND f.revoked_at IS NULL AND f.plan_id<>?
-       AND o.status NOT IN ('cancelled','voided') LIMIT 1`,
+       LEFT JOIN outbound_trips t ON t.id=f.trip_id
+       WHERE o.owner_code=? AND f.barcode=? AND f.revoked_at IS NULL AND f.plan_id<>?
+       AND o.status NOT IN ('cancelled','voided') LIMIT 1 FOR UPDATE`,
     [ownerCode, barcode, orderId],
   );
   if (fact)

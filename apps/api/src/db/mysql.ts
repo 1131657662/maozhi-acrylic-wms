@@ -7,6 +7,7 @@ type Values = readonly (string | number | null | Buffer)[];
 
 export class Database {
   private wrote = false;
+  private namedLocks = new Set<string>();
   constructor(private readonly executor: Pool | PoolConnection, private readonly pool?: Pool,
     readonly readCacheClock = { version: 0 }) {}
   async all(sql: string, values: Values = []): Promise<Row[]> {
@@ -30,19 +31,49 @@ export class Database {
       if (end || /^\s*START TRANSACTION\b/i.test(sql)) this.wrote = false;
     }
   }
+  /** Hold a MySQL advisory lock on this connection until transaction end. */
+  async acquireNamedLock(name: string, timeoutSeconds = 5): Promise<boolean> {
+    const row = await this.get('SELECT GET_LOCK(?,?) AS ok', [name, timeoutSeconds]);
+    if (Number(row?.ok) !== 1) return false;
+    this.namedLocks.add(name);
+    return true;
+  }
+  async releaseNamedLocks(): Promise<void> {
+    const names = [...this.namedLocks];
+    this.namedLocks.clear();
+    for (const name of names) {
+      try {
+        await this.run('SELECT RELEASE_LOCK(?)', [name]);
+      } catch {
+        // Connection teardown releases advisory locks as well.
+      }
+    }
+  }
   async withConnection<T>(work: (db: Database) => Promise<T>): Promise<T> {
     if (!this.pool) return work(this);
     const connection = await this.pool.getConnection();
     let reusable = true;
-    try { return await work(new Database(connection, undefined, this.readCacheClock)); }
+    const db = new Database(connection, undefined, this.readCacheClock);
+    try { return await work(db); }
     catch (error) {
       if (error instanceof TransactionOutcomeUnknown) { reusable = false; connection.destroy(); }
       throw error;
     }
-    finally { if (reusable) connection.release(); }
+    finally {
+      if (reusable) {
+        await db.releaseNamedLocks();
+        connection.release();
+      }
+    }
   }
   async transaction<T>(work: (db: Database) => Promise<T>): Promise<T> {
-    if (!this.pool) return work(this);
+    if (!this.pool) {
+      try {
+        return await work(this);
+      } finally {
+        await this.releaseNamedLocks();
+      }
+    }
     return this.withConnection((db) => executeTransaction(db, work));
   }
   async readSnapshot<T>(work: (db: Database) => Promise<T>): Promise<T> {

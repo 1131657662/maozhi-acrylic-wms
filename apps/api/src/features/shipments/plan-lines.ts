@@ -2,6 +2,8 @@ import type { Detail, ShipmentPlan } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { gramsToDecimal } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+import { assertPlanQuantityChanges } from '../outbound/plan-changes.ts';
 
 type PlanLines = NonNullable<ShipmentPlan['plan']['lines']>;
 function validateShippedMinimum(order: Detail, lines: PlanLines) {
@@ -72,6 +74,19 @@ export async function updatePlanLines(
         afterPackages: line.plannedPackages,
         afterWeightGrams: line.plannedWeightGrams,
       });
+  }
+  if (changes.length && (await p51Ready(db)))
+    await assertPlanQuantityChanges(
+      db,
+      order,
+      changes.map((change) => ({
+        lineId: change.lineId,
+        plannedPackages: change.afterPackages,
+        plannedWeightGrams: change.afterWeightGrams,
+      })),
+    );
+  for (const line of lines) {
+    const old = order.lines.find((item) => item.id === line.id)!;
     await db.run(
       `UPDATE outbound_lines SET planned_packages=?,planned_weight_tonnes=?,contract_no=?,memo=? WHERE id=? AND order_id=?`,
       [

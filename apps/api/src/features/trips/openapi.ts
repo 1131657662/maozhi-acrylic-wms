@@ -5,6 +5,7 @@ import {
   tripSaveInputSchema,
   tripStartInputSchema,
   tripVehicleInputSchema,
+  tripVehicleChangeListSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
@@ -53,10 +54,17 @@ export const tripOperations: Operation[] = [
   {
     method: 'post',
     path: '/outbound/{id}/trips/{tripId}/vehicle',
-    summary: '空车换车；保留旧车号与换车记录',
+    summary: '空车换车：原趟取消，新建下一趟使用新车号；历史保留',
     body: tripVehicleInputSchema,
     response: tripDetailSchema,
     channel: 'web',
     idempotent: true,
+  },
+  {
+    method: 'get',
+    path: '/outbound/{id}/trips/vehicle-changes',
+    summary: '本单空车换车历史（旧趟/旧车号/新车号/原因/人/时间）',
+    response: tripVehicleChangeListSchema,
+    channel: 'web',
   },
 ];

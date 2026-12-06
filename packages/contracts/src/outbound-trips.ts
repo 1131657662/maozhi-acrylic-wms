@@ -112,3 +112,17 @@ export const tripLineSchema = z.object({
 });
 export const tripDetailSchema = tripSchema.extend({ lines: z.array(tripLineSchema) });
 export type TripDetail = z.infer<typeof tripDetailSchema>;
+
+export const tripVehicleChangeSchema = z.object({
+  id: z.uuid(),
+  orderId: z.string(),
+  oldTripId: z.uuid(),
+  oldTripNo: z.number().int().positive(),
+  oldVehicleNo: z.string(),
+  newVehicleNo: z.string(),
+  reason: z.string().nullable(),
+  changedBy: z.string(),
+  changedAt: z.string(),
+});
+export type TripVehicleChange = z.infer<typeof tripVehicleChangeSchema>;
+export const tripVehicleChangeListSchema = z.object({ items: z.array(tripVehicleChangeSchema) });
