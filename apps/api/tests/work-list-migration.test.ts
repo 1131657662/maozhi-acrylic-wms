@@ -27,6 +27,7 @@ test('P4-1 043 up/down：作业清单三表按依赖顺序建立与回退，可�
       ORDER BY column_name`,
     );
     assert.equal(columns.length, 5);
+  await migrateDown(db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
   await migrateDown(db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）
   await migrateDown(db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
   await migrateDown(db); // 050 聚合表改名（结构回退，保留库存）

@@ -2,6 +2,8 @@ import type { Detail, ShipmentPlan } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { gramsToDecimal } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+import { assertPlanQuantityChanges } from '../outbound/plan-changes.ts';
 
 type PlanLines = NonNullable<ShipmentPlan['plan']['lines']>;
 function validateShippedMinimum(order: Detail, lines: PlanLines) {
@@ -40,12 +42,49 @@ function validateShippedMinimum(order: Detail, lines: PlanLines) {
     });
 }
 
-export async function updatePlanLines(db: Database, order: Detail, lines: NonNullable<ShipmentPlan['plan']['lines']>) {
+export async function updatePlanLines(
+  db: Database,
+  order: Detail,
+  lines: NonNullable<ShipmentPlan['plan']['lines']>,
+) {
   const ids = lines.map((line) => line.id);
   if (new Set(ids).size !== ids.length || ids.some((id) => !order.lines.some((line) => line.id === id)))
     throw new AppError('PLAN_LINES_INVALID', '明细重复或不属于本单', 422);
   validateShippedMinimum(order, lines);
   // PATCH supplied existing lines; omitted lines and all shipment snapshots remain unchanged.
+  const changes: Array<{
+    lineId: string;
+    productCode: string;
+    beforePackages: number;
+    beforeWeightGrams: number;
+    afterPackages: number;
+    afterWeightGrams: number;
+  }> = [];
+  for (const line of lines) {
+    const old = order.lines.find((item) => item.id === line.id)!;
+    if (
+      old.plannedPackages !== line.plannedPackages ||
+      old.plannedWeightGrams !== line.plannedWeightGrams
+    )
+      changes.push({
+        lineId: line.id,
+        productCode: old.productCode,
+        beforePackages: old.plannedPackages,
+        beforeWeightGrams: old.plannedWeightGrams,
+        afterPackages: line.plannedPackages,
+        afterWeightGrams: line.plannedWeightGrams,
+      });
+  }
+  if (changes.length && (await p51Ready(db)))
+    await assertPlanQuantityChanges(
+      db,
+      order,
+      changes.map((change) => ({
+        lineId: change.lineId,
+        plannedPackages: change.afterPackages,
+        plannedWeightGrams: change.afterWeightGrams,
+      })),
+    );
   for (const line of lines) {
     const old = order.lines.find((item) => item.id === line.id)!;
     await db.run(
@@ -60,4 +99,5 @@ export async function updatePlanLines(db: Database, order: Detail, lines: NonNul
       ],
     );
   }
+  return changes;
 }

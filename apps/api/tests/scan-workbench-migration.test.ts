@@ -32,6 +32,9 @@ test('018 down refuses new evidence before DDL without changing schema', async (
     for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
+    // P5-1 053：本用例只验证 018 扫码回退；清掉 053 的趟次关联，避免 053 down 守卫拦截。
+    await c.db.run('UPDATE scan_facts SET trip_id=NULL');
+    await c.db.run('DELETE FROM outbound_trips');
     await rewindTo(c.db, '018_scan_workbench');
     const plan = await c.db.all("EXPLAIN SELECT id FROM scan_facts WHERE plan_id='DEMO-001' AND barcode='DEMO-032-11'");
     assert.equal(plan[0]?.key, 'fact_order_barcode');

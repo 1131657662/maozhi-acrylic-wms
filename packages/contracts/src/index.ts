@@ -41,6 +41,9 @@ export * from './owner-filter.ts';
 export * from './inbound.ts';
 export * from './outbound-plan.ts';
 export * from './outbound-actual.ts';
+export * from './outbound-trips.ts';
+export * from './outbound-plan-changes.ts';
+export * from './outbound-pending-items.ts';
 export * from './outbound-buckets.ts';
 export * from './line-measure.ts';
 export * from './work-list.ts';
@@ -81,6 +84,13 @@ export const lineSchema = z.object({
   scanWeightGrams: z.number().int().nullable().default(null),
   actualPackages: z.number().int(),
   actualWeightGrams: z.number().int(),
+  // P5-1: planned - effective shipped - closed pending; legacy/no closure = 0.
+  remainingPackages: z.number().int().nonnegative().default(0),
+  remainingWeightGrams: z.number().int().nonnegative().default(0),
+  cancelledPackages: z.number().int().nonnegative().default(0),
+  cancelledWeightGrams: z.number().int().nonnegative().default(0),
+  pendingClosed: z.boolean().default(false),
+  origin: z.enum(['plan', 'added']).default('plan'),
 });
 export const factInputSchema = z.strictObject({
   id: z.uuid(),
@@ -137,6 +147,8 @@ export const orderSchema = z.object({
   scanWeightGrams: z.number().int().nullable().default(null),
   actualPackages: z.number().int(),
   actualWeightGrams: z.number().int(),
+  remainingPackages: z.number().int().nonnegative().default(0),
+  remainingWeightGrams: z.number().int().nonnegative().default(0),
 });
 export const detailSchema = orderSchema.extend({
   corrections: correctionSummarySchema.nullable().default(null),
@@ -147,6 +159,17 @@ export const detailSchema = orderSchema.extend({
 export const webOutboundDetailSchema = detailSchema.extend({
   historyReadOnly: z.boolean(),
   createdBy: z.string().nullable(),
+});
+export const planChangeResultSchema = z.object({
+  changeId: z.uuid(),
+  changeNo: z.number().int().positive(),
+  order: detailSchema,
+});
+export const endPendingResultSchema = z.object({
+  closureId: z.uuid(),
+  cancelledPackages: z.number().int().nonnegative(),
+  cancelledWeightGrams: z.number().int().nonnegative(),
+  order: detailSchema,
 });
 export const listSchema = z.object({
   items: z.array(orderSchema),

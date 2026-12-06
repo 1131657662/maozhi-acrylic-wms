@@ -169,6 +169,7 @@ test('P3-3b2b1 047 up/down/再 up：盘点头分层、桶键快照/读数、约�
     // down 守卫：桶层盘点头即拒绝；即使表头清掉，表内数据仍由 guardedTables 拒绝。
     const snapshotStructure = await showCreate(c.db, 'stocktake_bucket_snapshots');
     const readingStructure = await showCreate(c.db, 'stocktake_bucket_readings');
+    await migrateDown(c.db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）
     await migrateDown(c.db); // 051 删除 stock 兼容视图（结构回退，保留物理表）
     await migrateDown(c.db); // 050 聚合表改名（结构回退，保留库存）

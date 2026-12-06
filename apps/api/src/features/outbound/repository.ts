@@ -6,6 +6,7 @@ import { AppError } from '../../shared/errors.ts';
 import { assembleOrders } from './assemble.ts';
 import { correctionSummary } from '../corrections/summary.ts';
 import { headerSql, lineSql, factSql, headerSchema, rawLineSchema, rawFactSchema } from './rows.ts';
+import { p51Ready } from '../../db/schema-support.ts';
 
 async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): Promise<Detail[]> {
   if (!headers.length) return [];
@@ -26,7 +27,34 @@ async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): 
       ids,
     ),
   );
-  return assembleOrders(headers, { lines, facts, products: new Map(contexts.map((row) => [row.factId, row.lineId])) });
+  let lineMeta:
+    | Map<string, { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number }>
+    | undefined;
+  if (await p51Ready(db)) {
+    const metaRows = await db.all(
+      `SELECT l.id,l.origin,c.cancelled_packages AS cancelledPackages,
+        c.cancelled_weight_grams AS cancelledWeightGrams
+       FROM outbound_lines l LEFT JOIN outbound_line_closures c ON c.line_id=l.id
+       WHERE l.order_id IN (${slots}) AND l.source_del_flag=0`,
+      ids,
+    );
+    lineMeta = new Map(
+      metaRows.map((row) => [
+        String(row.id),
+        {
+          origin: String(row.origin) === 'added' ? 'added' : 'plan',
+          cancelledPackages: Number(row.cancelledPackages ?? 0),
+          cancelledWeightGrams: Number(row.cancelledWeightGrams ?? 0),
+        },
+      ]),
+    );
+  }
+  return assembleOrders(headers, {
+    lines,
+    facts,
+    products: new Map(contexts.map((row) => [row.factId, row.lineId])),
+    lineMeta,
+  });
 }
 export async function getOrder(db: Database, id: string): Promise<Detail> {
   return db.transaction(async (tx) => {
@@ -35,22 +63,36 @@ export async function getOrder(db: Database, id: string): Promise<Detail> {
     const detail = (await assemble(tx, [headerSchema.parse(row)]))[0];
     if (!detail) throw new AppError('NOT_FOUND', '出库计划不存在', 404);
     const source = await tx.get('SELECT source_id FROM outbound_orders WHERE id=?', [id]);
+    const corrections = await correctionSummary(tx, {
+      kind: 'outbound',
+      id,
+      eligible:
+        source?.source_id === null && ['confirmed', 'partially_shipped', 'short_closed'].includes(detail.status),
+      lines: detail.lines.map((l) => ({
+        id: l.id,
+        productCode: l.productCode,
+        productName: l.productName,
+        packages: l.actualPackages,
+        weightGrams: l.actualWeightGrams,
+        measureMode: l.measureMode,
+      })),
+    });
+    const lines = detail.lines.map((line) => {
+      const effective = corrections.lines.find((item) => item.originalLineId === line.id)?.effective;
+      const actualPackages = effective?.packages ?? line.actualPackages;
+      const actualWeightGrams = effective?.weightGrams ?? line.actualWeightGrams;
+      return {
+        ...line,
+        remainingPackages: Math.max(0, line.plannedPackages - actualPackages - line.cancelledPackages),
+        remainingWeightGrams: Math.max(0, line.plannedWeightGrams - actualWeightGrams - line.cancelledWeightGrams),
+      };
+    });
     return {
       ...detail,
-      corrections: await correctionSummary(tx, {
-        kind: 'outbound',
-        id,
-        eligible:
-          source?.source_id === null && ['confirmed', 'partially_shipped', 'short_closed'].includes(detail.status),
-        lines: detail.lines.map((l) => ({
-          id: l.id,
-          productCode: l.productCode,
-          productName: l.productName,
-          packages: l.actualPackages,
-          weightGrams: l.actualWeightGrams,
-          measureMode: l.measureMode,
-        })),
-      }),
+      corrections,
+      lines,
+      remainingPackages: lines.reduce((sum, line) => sum + line.remainingPackages, 0),
+      remainingWeightGrams: lines.reduce((sum, line) => sum + line.remainingWeightGrams, 0),
     };
   });
 }

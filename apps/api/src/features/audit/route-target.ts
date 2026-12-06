@@ -43,6 +43,50 @@ const routes: RouteRule[] = [
     channel: 'web',
   },
   {
+    pattern: /^\/outbound\/([^/]+)\/plan-changes$/,
+    action: () => 'outbound.plan-change',
+    kind: 'outbound',
+    id: 1,
+    channel: 'web',
+  },
+  {
+    pattern: /^\/outbound\/([^/]+)\/lines\/([^/]+)\/end-pending$/,
+    action: () => 'outbound.line.end-pending',
+    kind: 'outbound',
+    id: 1,
+    channel: 'web',
+  },
+  {
+    pattern: /^\/outbound\/([^/]+)\/trips\/([^/]+)\/pending-items(?:\/([^/]+))?(?:\/(assign|revoke))?$/,
+    action: (_m, method) =>
+      method === 'GET'
+        ? 'outbound.read'
+        : _m[4] === 'assign'
+          ? 'outbound.pending-item.assign'
+          : _m[4] === 'revoke'
+            ? 'outbound.pending-item.revoke'
+            : 'outbound.pending-item.add',
+    kind: 'outbound',
+    id: 1,
+    channel: 'web',
+  },
+  {
+    pattern: /^\/outbound\/([^/]+)\/trips(?:\/([^/]+))?(?:\/(cancel|vehicle))?$/,
+    action: (m, method) =>
+      method === 'GET'
+        ? 'outbound.read'
+        : m[3] === 'cancel'
+          ? 'outbound.trip.cancel'
+          : m[3] === 'vehicle'
+            ? 'outbound.trip.vehicle-change'
+            : method === 'POST'
+              ? 'outbound.trip.open'
+              : 'outbound.trip.draft',
+    kind: 'outbound',
+    id: 1,
+    channel: 'web',
+  },
+  {
     pattern: /^\/outbound\/([^/]+)\/(shipments|complete|short-close|plan)$/,
     action: (m, method) =>
       method === 'GET'

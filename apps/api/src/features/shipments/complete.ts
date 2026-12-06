@@ -7,6 +7,8 @@ import { AppError, ensure } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { assertShipmentOrder, remainingLines } from './policy.ts';
 import type { ShipmentCommand } from './create.ts';
+import { p51Ready } from '../../db/schema-support.ts';
+import { activeTrip } from '../trips/policy.ts';
 
 export async function completeShipment(db: Database, command: ShipmentCommand) {
   const input = completeShipmentSchema.parse(command.input),
@@ -18,6 +20,14 @@ export async function completeShipment(db: Database, command: ShipmentCommand) {
     const before = await getOrder(tx, command.id);
     await assertShipmentOrder(tx, before, true);
     checkRevision(before, input);
+    if (await p51Ready(tx)) {
+      const active = await activeTrip(tx, command.id);
+      if (active)
+        throw new AppError('TRIP_ALREADY_OPEN', `本单第 ${active.tripNo} 趟尚未确认或取消，不能完成发货`, 409, {
+          tripId: active.id,
+          tripNo: active.tripNo,
+        });
+    }
     const remaining = remainingLines(before).filter((line) => line.packages > 0 || line.weightGrams > 0);
     if (remaining.length)
       throw new AppError('SHIPMENT_REMAINING', '仍有待发数量，请继续发货或填写原因短关', 422, { lines: remaining });

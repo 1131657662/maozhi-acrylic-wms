@@ -13,6 +13,8 @@ import { QuantitySortMenu } from './quantity-sort-menu';
 import { matchedSummary } from '../../components/BusinessList/matched-lines';
 import { COLUMN_WIDTH } from '../../components/BusinessList/column-settings';
 import { rowNumberColumn } from '../../components/BusinessList/row-number-column';
+import { p51Copy } from './p5-1/copy';
+import type { TripHint } from './p5-1/list-hints';
 
 type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
 type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
@@ -37,7 +39,21 @@ function quantityColumn(label: string, packages: PackageField, weight: WeightFie
   };
 }
 
-export const outboundColumns = (offset: number): ProColumns<WebOutboundRow>[] => [
+const tripHintText: Record<TripHint, string> = {
+  loading: p51Copy.tripChipLoading,
+  weight_pending: p51Copy.tripChipWeightPending,
+  cancelled: p51Copy.tripChipCancelled,
+};
+const tripHintColor: Record<TripHint, string> = {
+  loading: 'processing',
+  weight_pending: 'warning',
+  cancelled: 'default',
+};
+
+export const outboundColumns = (
+  offset: number,
+  tripHints: Map<string, TripHint> = new Map(),
+): ProColumns<WebOutboundRow>[] => [
   {
     title: '出库单号',
     dataIndex: 'orderNo',
@@ -87,7 +103,21 @@ export const outboundColumns = (offset: number): ProColumns<WebOutboundRow>[] =>
     ellipsis: false,
     onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-    render: (_, row) => <StatusTag status={row.status} />,
+    // 趟次提示来自列表行之外的查询，同一行对象也要随提示更新。
+    shouldCellUpdate: () => true,
+    render: (_, row) => {
+      const hint = tripHints.get(row.id);
+      return (
+        <span className="outbound-status-cell">
+          <StatusTag status={row.status} />
+          {hint && (
+            <Tag color={tripHintColor[hint]} data-testid={`trip-hint-${row.id}`}>
+              {tripHintText[hint]}
+            </Tag>
+          )}
+        </span>
+      );
+    },
   },
   { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
   {

@@ -1,0 +1,78 @@
+.p51-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-16);
+  margin-bottom: var(--wms-space-16);
+  padding: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+  min-width: 0;
+}
+.p51-heading h2,
+.p51-heading h4,
+.p51-history h4,
+.p51-vehicle-history h4,
+.p51-balance h4,
+.p51-pending h4 {
+  margin: 0;
+}
+.p51-heading-actions {
+  margin-inline-start: auto;
+}
+.p51-current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+  padding: var(--wms-space-16);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-control);
+}
+.p51-current-actions {
+  margin-inline-start: auto;
+}
+.p51-current-empty {
+  border-style: dashed;
+  color: var(--wms-color-text-secondary);
+}
+.p51-current .ant-descriptions {
+  margin-top: var(--wms-space-4);
+}
+.p51-history,
+.p51-vehicle-history,
+.p51-balance,
+.p51-pending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+.p51-history .ant-table,
+.p51-vehicle-history .ant-table,
+.p51-balance .ant-table,
+.p51-pending .ant-table {
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-control);
+}
+.p51-pending-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+  margin-top: var(--wms-space-8);
+}
+.p51-added-line {
+  padding: var(--wms-space-8);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-control);
+}
+.p51-added-line .ant-form-item {
+  margin-bottom: 0;
+}
+.p51-lines .ant-table-cell {
+  vertical-align: top;
+}
+@media (max-width: 1280px) {
+  .p51-section {
+    padding: var(--wms-space-8);
+  }
+}

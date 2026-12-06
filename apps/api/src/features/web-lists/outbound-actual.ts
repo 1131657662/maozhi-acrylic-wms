@@ -1,5 +1,6 @@
 import type { Database } from '../../db/mysql.ts';
 import { originalActualSql } from '../outbound/original-actual.ts';
+import { p51Ready } from '../../db/schema-support.ts';
 
 const original = originalActualSql({ orderId: 'l.order_id', lineId: 'l.id', productCode: 'l.product_code' });
 
@@ -23,12 +24,21 @@ export const actualPackagesSql = orderTotal(packages);
 export const actualGramsSql = orderTotal(grams);
 
 export async function outboundActuals(db: Database, ids: string[]) {
+  const closureReady = await p51Ready(db);
+  const cancelledPackages = closureReady
+    ? '(SELECT COALESCE(SUM(clo.cancelled_packages),0) FROM outbound_line_closures clo WHERE clo.line_id=l.id)'
+    : '0';
+  const cancelledGrams = closureReady
+    ? '(SELECT COALESCE(SUM(clo.cancelled_weight_grams),0) FROM outbound_line_closures clo WHERE clo.line_id=l.id)'
+    : '0';
   const rows = await db.all(
     `SELECT id, SUM(packages) AS packages, SUM(grams) AS grams,
-       SUM(GREATEST(0,plannedPackages-packages)) AS remainingPackages,
-       SUM(GREATEST(0,plannedGrams-grams)) AS remainingGrams
+       SUM(remainingPackages) AS remainingPackages,
+       SUM(remainingGrams) AS remainingGrams
      FROM (SELECT l.order_id AS id, l.planned_packages AS plannedPackages,
-       l.planned_weight_tonnes*1000000 AS plannedGrams, ${packages} AS packages, ${grams} AS grams
+       l.planned_weight_tonnes*1000000 AS plannedGrams, ${packages} AS packages, ${grams} AS grams,
+       GREATEST(0, l.planned_packages - (${packages}) - ${cancelledPackages}) AS remainingPackages,
+       GREATEST(0, l.planned_weight_tonnes*1000000 - (${grams}) - ${cancelledGrams}) AS remainingGrams
        FROM outbound_lines l JOIN outbound_orders o ON o.id=l.order_id
        WHERE l.source_del_flag=0 AND l.order_id IN (${ids.map(() => '?').join(',')})) quantities GROUP BY id`,
     ids,

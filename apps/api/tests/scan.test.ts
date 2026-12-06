@@ -40,13 +40,15 @@ test('同一事实重试不新增记录，正文冲突拒绝', async () => {
     await dispose();
   }
 });
-test('B4g 同单条码重复拒绝，跨计划各自保留记录', async () => {
+test('B4g 同单条码重复拒绝，同货主跨单条码按 P5-1 冲突拒绝', async () => {
   const { db, dispose } = await fixture();
   try {
     await recordFact(db, { planId: 'DEMO-001', fact: fact(), actor });
     await assert.rejects(recordFact(db, { planId: 'DEMO-001', fact: fact(), actor }), { code: 'DUPLICATE_BARCODE' });
-    await recordFact(db, { planId: 'DEMO-002', fact: fact(), actor });
-    assert.equal((await db.all('SELECT id FROM scan_facts')).length, 2);
+    await assert.rejects(recordFact(db, { planId: 'DEMO-002', fact: fact(), actor }), {
+      code: 'PACKAGE_ALREADY_COUNTED',
+    });
+    assert.equal((await db.all('SELECT id FROM scan_facts')).length, 1);
   } finally {
     await dispose();
   }

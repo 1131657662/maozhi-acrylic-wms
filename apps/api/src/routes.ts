@@ -34,6 +34,8 @@ import { auditRouter, auditOk } from './features/audit/router.ts';
 import { scanWorkbenchRouter } from './features/scan-workbench/router.ts';
 import { workListRouter } from './features/work-list/router.ts';
 import { shipmentRouter } from './features/shipments/router.ts';
+import { tripRouter } from './features/trips/router.ts';
+import { outboundChangeRouter } from './features/outbound/change-router.ts';
 import { dateCorrectionRouter } from './features/date-corrections/router.ts';
 import { dashboardRouter } from './features/workbench/router.ts';
 import { analysisRouter } from './features/analysis/router.ts';
@@ -61,6 +63,8 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(bucketSwitchRouter(db, origins));
   router.use(accountingPeriodRouter(db, origins));
   router.use(dateCorrectionRouter(db, origins));
+  router.use(outboundChangeRouter(db, origins));
+  router.use(tripRouter(db, origins));
   router.use(shipmentRouter(db, origins));
   router.use(scanWorkbenchRouter(db, origins));
   router.use(workListRouter(db, origins));

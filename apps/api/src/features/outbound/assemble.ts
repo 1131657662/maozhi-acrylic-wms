@@ -11,6 +11,10 @@ interface Data {
   lines: Line[];
   facts: Fact[];
   products: Map<string, string>;
+  lineMeta?: Map<
+    string,
+    { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number }
+  >;
 }
 export function assembleOrders(headers: Header[], data: Data): Detail[] {
   return headers.map((header) => assembleOrder(header, data));
@@ -27,7 +31,9 @@ function assembleOrder(header: Header, data: Data): Detail {
     sourceLines,
     facts.map((fact) => ({ productCode: fact.productCode ?? '', weightGrams: fact.weightGrams })),
   );
-  const lines = sourceLines.map((line) => projectLine(line, scans.get(line.id)!, header, facts, data.products));
+  const lines = sourceLines.map((line) =>
+    projectLine(line, scans.get(line.id)!, header, facts, data.products, data.lineMeta?.get(line.id)),
+  );
   return detailSchema.parse({
     ...header,
     lines,
@@ -38,6 +44,8 @@ function assembleOrder(header: Header, data: Data): Detail {
     scanWeightGrams: lines.reduce((sum, line) => sum + (line.scanWeightGrams ?? 0), 0),
     actualPackages: lines.reduce((sum, line) => sum + line.actualPackages, 0),
     actualWeightGrams: lines.reduce((sum, line) => sum + line.actualWeightGrams, 0),
+    remainingPackages: lines.reduce((sum, line) => sum + line.remainingPackages, 0),
+    remainingWeightGrams: lines.reduce((sum, line) => sum + line.remainingWeightGrams, 0),
     digest: factDigest(facts),
   });
 }
@@ -47,14 +55,25 @@ function projectLine(
   header: Header,
   facts: Fact[],
   bindings: Map<string, string>,
+  meta?: { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number },
 ) {
   const legacy = ['confirmed', 'cancelled'].includes(header.status) && line.actualPackages === null;
   const old = legacy ? facts.filter((fact) => bindings.get(fact.id) === line.id) : [];
+  const actualPackages = line.actualPackages ?? old.length;
+  const actualWeightGrams = line.actualWeightGrams ?? old.reduce((sum, fact) => sum + fact.weightGrams, 0);
+  const cancelledPackages = meta?.cancelledPackages ?? 0;
+  const cancelledWeightGrams = meta?.cancelledWeightGrams ?? 0;
   return {
     ...line,
     scanPackages: line.scanPackages ?? (scan.scanPackages || null),
     scanWeightGrams: line.scanWeightGrams ?? (scan.scanPackages ? scan.scanWeightGrams : null),
-    actualPackages: line.actualPackages ?? old.length,
-    actualWeightGrams: line.actualWeightGrams ?? old.reduce((sum, fact) => sum + fact.weightGrams, 0),
+    actualPackages,
+    actualWeightGrams,
+    cancelledPackages,
+    cancelledWeightGrams,
+    pendingClosed: cancelledPackages > 0 || cancelledWeightGrams > 0,
+    origin: meta?.origin ?? 'plan',
+    remainingPackages: Math.max(0, line.plannedPackages - actualPackages - cancelledPackages),
+    remainingWeightGrams: Math.max(0, line.plannedWeightGrams - actualWeightGrams - cancelledWeightGrams),
   };
 }

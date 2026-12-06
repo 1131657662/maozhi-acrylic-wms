@@ -5,7 +5,17 @@ import { VehicleField } from '../master-data/vehicle-field';
 import { shipmentCopy as text } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
 
-export function ActualConfirmContent({ data, lines }: { data: ShipmentList; lines: ActualQuantity[] }) {
+export function ActualConfirmContent({
+  data,
+  lines,
+  tripLabel,
+  confirmBlock,
+}: {
+  data: ShipmentList;
+  lines: ActualQuantity[];
+  tripLabel?: string;
+  confirmBlock?: string | null;
+}) {
   const disposition = (line: ActualQuantity): LineDisposition => line.lineDisposition ?? 'unrecorded';
   const shipped = lines.filter((line) => disposition(line) === 'shipped');
   const notShipped = lines.filter((line) => disposition(line) === 'not_shipped');
@@ -17,6 +27,11 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
   const grams = shipped.reduce((sum, line) => sum + (line.actualWeightGrams ?? 0), 0);
   return (
     <Flex vertical gap="middle">
+      {tripLabel && (
+        <Typography.Text strong data-testid="confirm-trip-label">
+          {tripLabel}
+        </Typography.Text>
+      )}
       <VehicleField />
       <Typography.Text strong>
         {incomplete.length
@@ -88,6 +103,7 @@ export function ActualConfirmContent({ data, lines }: { data: ShipmentList; line
       ) : (
         <Alert type="warning" title={text.notice(data.nextSeq)} />
       )}
+      {confirmBlock && <Alert type="error" showIcon title={confirmBlock} data-testid="confirm-blocked" />}
     </Flex>
   );
 }

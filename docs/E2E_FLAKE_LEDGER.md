@@ -154,3 +154,15 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 2026-12-04 | R22 回填（P3-3b2b-3 收口 L3，`ea2822c1`；已合并 master `b0bd793`） | 完整单测 **892/892 pass（38m17.1s）**；完整 E2E（`retries=0`，主/目录分别执行）**主 423/423（49m15.3s）+ 目录 20/20（5m14.3s）**，两套件 exit 0、skipped 0、flaky 0。FL-13/FL-14 未复现但保持 **OPEN**（L3 通过 ≠ FL 关闭）；FL-15/16 已关闭，未新增 FL。证据 `.local/evidence/p3-3b2b3-l3-r1/`；**已按用户批准 merge `b0bd793`（parents `4719a19e` + `b7216d5`），origin/master 同步；合并后收尾仅 docs/.dsh** |
 | 2026-12-04 | P3-3b2c 合并后收尾（t6） | **已按用户批准以 FL-11 例外 merge `7bba0e1b`（parents `29e1346c` + `34821131`，`--no-ff`），origin/master 同步**；代码/L3 仍 `3ffa048c`，L3 **901/425+20**（单测 901/901；主 425/426 唯一失败 FL-11；目录 20/20；总 exit 1）不变；**FL-11 保持 OPEN（例外 ≠ 关闭）**，FL-13/14 OPEN、FL-15/16 已关闭；无迁移、P2-6 仍 048；预览 047 applied、指纹 126 live/4637/1393.1562、journal 846、bucket 0、switch runs/操作 0 不变；合并后收尾 `codex/p3-3b2c-closeout` 仅 docs/.dsh，不再合并 |
 | 2026-12-05 | R27（L3，P5-0） | `codex/p5-0-ledger-consistency` / `72dd0233`（最终代码 `8e5903c5` + 并发测试断言修复；工作区在 L3 期间仅 docs/.dsh 改动） | 干净 | `npm run test`；`npm run test:e2e`（主/目录串行、失败不短路；`retries=0`） | 单测 **950/950 pass（45.7m）**；主套件 **441 passed + 1 failed（51.7m；FL-13 `corrections.spec.ts:192` 日期面板点击时序复发）** | 未使用重试（L3 首跑不启用；失败轮不追记、不重跑同 SHA 全量） | **20/20 passed（5.2m）** | FL-13（既有 OPEN，复发 1 次；同用例 `--repeat-each=5` **4/5** 复现 1 次，保持 OPEN）；未新增 FL；**L3 主套件非全绿（441/442），未宣称通过；用户已批准按 FL-13 例外合并 master `c76e15f0` 并 push（例外 ≠ FL-13 关闭）** | `.local/evidence/p5-0-t6-l3-r2/`（`npm-test.log`、`npm-e2e.log`、`e2e-main.log`、`e2e-catalog.log`、`e2e-summary.json`、`isolate-corrections-r5.log`、失败 repeat4 trace/error-context/截图、`preflight.log`、`build.log`）；首轮 R1 冻结在 `.local/evidence/p5-0-t6-l3-r1/` |
+
+## P5-1 L3 轮次（2026-12-06）
+
+| 轮次 | SHA | 套件 | 首跑 | 重试 | 隔离 / repeat | 归类 | 证据 |
+|---|---|---|---|---|---|---|---|
+| R1 | `1c2e7ff2` | 完整单测 | 977/978 | 未启用 | `scan.test` 单测隔离稳定失败；修复测试期望 `3933fbc` | 测试/旧 P5-0 期望 | `.local/evidence/p5-1-t6/npm-test-r1.log` |
+| R2 | `3933fbc` | 完整单测 | **978/978 pass** | 未启用 | — | 通过 | `npm-test-r2.log` |
+| R2 | `3933fbc` | E2E 主/目录 | 主 443/449，目录 20/20 | 未启用 | 6 失败：P5-1 断言缺 order 过滤、work-list/outbound 共用条码、detail-c 首屏、reports 日期控件 | 测试夹具/旧首屏假设；修复 `68c5bc3` | `e2e-main-r2.log` |
+| R3 | `68c5bc3` | E2E 主/目录 | 主 448/449，目录 20/20 | 未启用 | 唯一 reports 日期控件开始日期未提交；受影响 29/29；repeat3 6/6 | 测试时序；修复 `bf8f9d1` | `e2e-main-r3.log` |
+| R4 | `bf8f9d1` | E2E 主 + 目录 | **主 449/449 + 目录 20/20，flaky=0，exit 0** | 未启用 | 主/目录分别执行、分别记录 | 通过 | `e2e-main-r4.log` / `e2e-catalog-r4.log` / `e2e-summary-r4.json` |
+
+说明：E2E 首次尝试与完整单测并发运行，B6i-4 resize 性能用例被并发负载拖超时；该轮中止并保留 `e2e-main-contaminated.log`，不作为 L3 轮次。R2–R4 均为单测结束后的单套件运行。R4 通过不等于后续任何生产/实体设备验收。

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Alert, Button, Flex, Form, Typography, theme } from 'antd';
+import { Alert, App, Button, Flex, Form, Typography, theme } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { ActualQuantity, LineDisposition, ShipmentList } from '@wms/contracts';
+import type { ActualQuantity, LineDisposition, ShipmentList, TripDetail } from '@wms/contracts';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { RequestError } from '../../components/RequestError';
 import { tonnesDeltaToGrams } from '../../lib/weight-input';
 import { ActualLines, type ActualForm } from './actual-lines';
@@ -11,6 +12,8 @@ import { selectedBucketAllocations, selectedBucketTotals } from './bucket-picker
 import { ShipmentDialog } from './shipment-dialog';
 import { outboundKeys } from './keys';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
+import { p51Copy } from './p5-1/copy';
+import { useSaveTrip, useStartTrip, useTrips } from './p5-1/use-trips';
 
 interface Props {
   id: string;
@@ -20,9 +23,32 @@ interface Props {
   stale: boolean;
   awaitingResult: boolean;
   trackResult: (pending: boolean) => void;
+  tripId: string | null;
+  tripDetail: TripDetail | null;
+  tripLabel: string;
+  confirmBlock: string | null;
+  closedLineIds: string[];
 }
-export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingResult, trackResult }: Props) {
+export function ShipmentEntry({
+  id,
+  snapshot,
+  lineInfo,
+  close,
+  stale,
+  awaitingResult,
+  trackResult,
+  tripId,
+  tripDetail,
+  tripLabel,
+  confirmBlock,
+  closedLineIds,
+}: Props) {
+  const { message } = App.useApp();
   const [form] = Form.useForm<ActualForm>();
+  const draftLock = useSubmitLock();
+  const trips = useTrips(id);
+  const start = useStartTrip(id);
+  const saveTrip = useSaveTrip(id);
   const draft = useFormDraft(form, 'outbound-shipment', `${id}:${snapshot.revision}`);
   const [review, setReview] = useState<ActualQuantity[] | null>(null);
   const bucketQuery = useQuery({ ...outboundKeys.bucketOptions(id), enabled: Boolean(id) });
@@ -86,6 +112,15 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
     pieceLines.length > 0 &&
     (!bucketQuery.data || bucketQuery.isPending || Boolean(bucketQuery.error) || missingOptions);
   const lines = snapshot.lines.map((line, index) => {
+    if (closedLineIds.includes(line.lineId))
+      return {
+        lineId: line.lineId,
+        lineDisposition: 'not_shipped' as LineDisposition,
+        actualPackages: null,
+        actualWeightGrams: null,
+        notShippedReason: p51Copy.closedLineReason,
+        overageReason: undefined,
+      } satisfies ActualQuantity;
     const disposition: LineDisposition =
       (values?.[index]?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
     const overageReason = values?.[index]?.overageReason?.trim();
@@ -159,6 +194,69 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
       })),
     );
   }
+  function draftLines(): {
+    lineId: string;
+    disposition: LineDisposition;
+    actualPackages: number | null;
+    actualWeightGrams: number | null;
+    notShippedReason: string | null;
+  }[] {
+    return lines.map((line) => {
+      const packages = line.actualPackages ?? null;
+      const weightGrams = line.actualWeightGrams ?? null;
+      const disposition = line.lineDisposition ?? 'unrecorded';
+      if (disposition === 'not_shipped')
+        return {
+          lineId: line.lineId,
+          disposition,
+          actualPackages: 0,
+          actualWeightGrams: 0,
+          notShippedReason: line.notShippedReason ?? null,
+        };
+      if (disposition === 'shipped' && packages != null && weightGrams != null)
+        return {
+          lineId: line.lineId,
+          disposition: 'shipped',
+          actualPackages: packages,
+          actualWeightGrams: weightGrams,
+          notShippedReason: null,
+        };
+      return {
+        lineId: line.lineId,
+        disposition: disposition === 'shipped' ? 'weight_pending' : disposition,
+        actualPackages: packages,
+        actualWeightGrams: weightGrams,
+        notShippedReason: null,
+      };
+    });
+  }
+  async function persistTrip(status: 'loading' | 'weight_pending') {
+    if (status === 'weight_pending' && !draftLines().some((line) => line.disposition === 'weight_pending')) {
+      void message.warning(p51Copy.draftBlocked);
+      return;
+    }
+    await draftLock.run(async () => {
+      try {
+        let activeId = tripId ?? trips.data?.current?.id ?? null;
+        let version = trips.data
+          ? { revision: trips.data.revision, digest: trips.data.digest }
+          : { revision: snapshot.revision, digest: snapshot.digest };
+        if (!activeId) {
+          const started = await start.mutateAsync({ revision: snapshot.revision, digest: snapshot.digest });
+          activeId = started.current?.id ?? null;
+          version = { revision: started.revision, digest: started.digest };
+        }
+        if (!activeId) return;
+        await saveTrip.mutateAsync({
+          tripId: activeId,
+          input: { ...version, status, lines: draftLines() },
+        });
+        message.success(status === 'weight_pending' ? p51Copy.weightPendingSaved : p51Copy.draftSaved);
+      } catch {
+        /* 错误通过 saveTrip.error / start.error 在下方提示。 */
+      }
+    });
+  }
   return (
     <Form
       form={form}
@@ -169,6 +267,21 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
       }}
       initialValues={{
         lines: snapshot.lines.map((line) => {
+          if (closedLineIds.includes(line.lineId))
+            return {
+              lineDisposition: 'not_shipped' satisfies LineDisposition,
+              actualPackages: null,
+              actualWeightTonnes: null,
+              notShippedReason: p51Copy.closedLineReason,
+            };
+          const saved = tripDetail?.lines.find((item) => item.lineId === line.lineId);
+          if (saved && saved.disposition !== 'unrecorded')
+            return {
+              lineDisposition: saved.disposition satisfies LineDisposition,
+              actualPackages: saved.actualPackages,
+              actualWeightTonnes:
+                saved.actualWeightGrams == null ? null : saved.actualWeightGrams / ui.gramsPerTonne,
+            };
           const prefilled =
             line.prefillPackages != null &&
             line.prefillWeightGrams != null &&
@@ -184,6 +297,9 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
     >
       <Flex vertical gap="middle">
         <Typography.Text type="secondary">{text.inputHint}</Typography.Text>
+        <Typography.Text type="secondary" data-testid="entry-trip-label">
+          {tripLabel}
+        </Typography.Text>
         {bucketBlocked &&
           (bucketQuery.error ? (
             <RequestError
@@ -194,7 +310,13 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
           ) : (
             <Alert type="info" showIcon title={text.bucketLoading} />
           ))}
-        <ActualLines lines={snapshot.lines} form={form} lineInfo={lineInfo} bucketOptions={optionsByLine} />
+        <ActualLines
+          lines={snapshot.lines}
+          form={form}
+          lineInfo={lineInfo}
+          bucketOptions={optionsByLine}
+          lockedLineIds={new Set(closedLineIds)}
+        />
         <Flex
           align="center"
           justify="space-between"
@@ -216,6 +338,16 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
           {blocking > 0 && <Typography.Text type="warning">{text.pendingRows(blocking)}</Typography.Text>}
           {allNotShipped && <Typography.Text type="secondary">{text.noShipped}</Typography.Text>}
           <Flex gap="small">
+            <Button disabled={awaitingResult} loading={draftLock.busy} onClick={() => void persistTrip('loading')}>
+              {p51Copy.saveDraft}
+            </Button>
+            <Button
+              disabled={awaitingResult}
+              loading={draftLock.busy}
+              onClick={() => void persistTrip('weight_pending')}
+            >
+              {p51Copy.saveWeightPending}
+            </Button>
             <Button disabled={awaitingResult} onClick={() => void draft.leave(close)}>
               {text.leave}
             </Button>
@@ -228,6 +360,13 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
             </Button>
           </Flex>
         </Flex>
+        {(start.error || saveTrip.error) && (
+          <Alert
+            type="error"
+            showIcon
+            title={start.error instanceof Error ? start.error.message : saveTrip.error instanceof Error ? saveTrip.error.message : ''}
+          />
+        )}
       </Flex>
       <ShipmentDialog
         open={review !== null}
@@ -239,6 +378,9 @@ export function ShipmentEntry({ id, snapshot, lineInfo, close, stale, awaitingRe
         lines={review ?? []}
         hasBuckets={pieceLines.length > 0}
         refreshBuckets={() => void bucketQuery.refetch()}
+        tripId={tripId}
+        tripLabel={tripLabel}
+        confirmBlock={confirmBlock}
         close={() => setReview(null)}
         saved={() => {
           draft.saved();

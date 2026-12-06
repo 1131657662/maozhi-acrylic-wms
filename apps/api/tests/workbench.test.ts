@@ -77,7 +77,8 @@ test('B7b bounded snapshot queries, pending limits, active locks and stale scans
       };
       return readDashboard(tx);
     });
-    assert.ok(sql.length <= 13, `bounded queries: ${sql.length}`);
+    // F2 full pending count adds bounded aggregate/active-trip queries (candidate rows + remaining + active).
+    assert.ok(sql.length <= 17, `bounded queries: ${sql.length}`);
     assert.equal(data.pending.data!.inbound.count.value, 7);
     assert.equal(data.pending.data!.inbound.items.length, 5);
     assert.equal(data.pending.data!.stocktake.count.value, 1);

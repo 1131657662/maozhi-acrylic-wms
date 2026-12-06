@@ -8,6 +8,8 @@ import { lineMeasureModeSchema } from './line-measure.ts';
 
 export const shipmentInputSchema = confirmOutboundSchema.extend({
   vehicleNo: plateSchema.optional(),
+  /** P5-1：本次所确认的趟次；省略时解析当前活动趟或自动建立。 */
+  tripId: z.uuid().optional(),
   ...businessDateFields,
 });
 export const completeShipmentSchema = confirmOutboundSchema.omit({ lines: true });
@@ -33,6 +35,10 @@ export const shipmentPlanSchema = completeShipmentSchema.extend({
 export const shipmentSchema = z.object({
   id: z.string(),
   seq: z.number().int().positive(),
+  /** P5-1：每条发货记录对应一趟；旧库/历史可为空。 */
+  tripId: z.uuid().nullable().default(null),
+  tripNo: z.number().int().positive().nullable().default(null),
+  tripStatus: z.enum(['loading', 'weight_pending', 'confirmed', 'cancelled']).nullable().default(null),
   vehicleNo: z.string(),
   shippedAt: z.string(),
   businessDate: z.string(),

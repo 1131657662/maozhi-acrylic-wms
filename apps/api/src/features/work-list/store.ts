@@ -10,6 +10,7 @@ import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
+import { p51Ready } from '../../db/schema-support.ts';
 
 export const workOrderRowSchema = z.object({
   id: z.string(),
@@ -42,6 +43,8 @@ export const workLineRowSchema = z.object({
 export const sessionRowSchema = z.object({
   id: z.uuid(),
   orderId: z.string(),
+  tripId: z.uuid().nullable().default(null),
+  tripNo: z.coerce.number().int().positive().nullable().default(null),
   attemptNo: z.coerce.number().int().positive(),
   version: z.coerce.number().int().nonnegative(),
   status: z.enum(['open', 'closed']),
@@ -141,7 +144,19 @@ export async function loadSession(
   const row = sessionId
     ? await db.get(`${sessionSql} WHERE id=? AND order_id=?`, [sessionId, orderId])
     : await db.get(`${sessionSql} WHERE order_id=? ORDER BY attempt_no DESC LIMIT 1`, [orderId]);
-  return row ? sessionRowSchema.parse(row) : undefined;
+  if (!row) return undefined;
+  const session = sessionRowSchema.parse(row);
+  if (!(await p51Ready(db))) return session;
+  const trip = await db.get(
+    `SELECT t.id AS tripId,t.trip_no AS tripNo FROM outbound_work_sessions ws
+     LEFT JOIN outbound_trips t ON t.id=ws.trip_id WHERE ws.id=?`,
+    [session.id],
+  );
+  return sessionRowSchema.parse({
+    ...session,
+    tripId: trip?.tripId ?? null,
+    tripNo: trip?.tripNo ?? null,
+  });
 }
 export function lineNoOf(line: z.infer<typeof workLineRowSchema>): number {
   // outbound_lines.line_position 从 1 开始（历史行为 0），行号 = 至少第 1 行，不再 +1。

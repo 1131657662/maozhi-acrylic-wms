@@ -11,6 +11,7 @@ const bucketSwitches = new WeakSet<object>();
 const p3_0e = new WeakSet<object>();
 const shipmentDispositions = new WeakSet<object>();
 const discoveryOwners = new WeakSet<object>();
+const p5_1 = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -97,4 +98,18 @@ export async function discoveryOwnerReady(db: Database): Promise<boolean> {
   if (!(await db.get("SHOW COLUMNS FROM stocktake_discovery_lines LIKE 'owner_code'"))) return false;
   discoveryOwners.add(db.readCacheClock);
   return true;
+}
+// 053 (P5-1)：趟次与关联列。旧库（未应用 053）趟次/改计划/待归行接口 fail closed，
+// 既有开单、扫码、确认、短关、更正保持原行为。
+export async function p51Ready(db: Database): Promise<boolean> {
+  const cached = p5_1.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(
+    (await db.get("SHOW TABLES LIKE 'outbound_trips'")) &&
+      (await db.get("SHOW COLUMNS FROM outbound_shipments LIKE 'trip_id'")) &&
+      (await db.get("SHOW COLUMNS FROM outbound_work_sessions LIKE 'trip_id'")) &&
+      (await db.get("SHOW COLUMNS FROM scan_facts LIKE 'trip_id'")),
+  );
+  p5_1.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
 }

@@ -17,6 +17,9 @@ import { bucketChangesFor, outboundBucketLineMeta, validateBucketActuals } from 
 import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
 import { assertShipmentOrder, validateOverages, remainingTotal } from './policy.ts';
 import { resolveActualLines, type ResolvedActualLine } from '../outbound/actuals.ts';
+import { finishTrip, resolveConfirmTrip } from '../trips/policy.ts';
+import { recordConfirmedTripLines } from '../trips/service.ts';
+import { assertTripPendingResolved } from '../outbound/pending-items.ts';
 
 export interface ShipmentCommand {
   id: string;
@@ -27,9 +30,14 @@ export interface ShipmentCommand {
 function payloadFor(id: string, input: ShipmentInput) {
   const base: unknown[] = [id, { revision: input.revision, digest: input.digest }, input.lines];
   // Preserve old /confirm keys and make both HTTP aliases replay the same command.
-  const { vehicleNo, businessDate, backdateConfirmed } = input;
-  if (vehicleNo !== undefined || businessDate !== undefined || backdateConfirmed !== undefined)
-    base.push({ vehicleNo, businessDate, backdateConfirmed });
+  const { vehicleNo, businessDate, backdateConfirmed, tripId } = input;
+  if (
+    vehicleNo !== undefined ||
+    businessDate !== undefined ||
+    backdateConfirmed !== undefined ||
+    tripId !== undefined
+  )
+    base.push({ vehicleNo, businessDate, backdateConfirmed, tripId });
   return base;
 }
 export async function confirmShipment(db: Database, command: ShipmentCommand) {
@@ -65,13 +73,17 @@ async function postShipment(
 ) {
   const { before, input, lines, actor, bucketMeta } = context;
   const date = validateBusinessDate(input);
+  const trip = await resolveConfirmTrip(tx, before, input.tripId, input.vehicleNo, actor);
+  const vehicleNo = input.vehicleNo ?? trip?.vehicleNo ?? before.vehicleNo;
+  if (trip) await assertTripPendingResolved(tx, trip.id, lines);
   const operation = await createOperation(tx, 'outbound.confirm', before.id, '确认本次发货', actor);
   const shipmentId = await createShipment(
     tx,
-    { ...before, vehicleNo: input.vehicleNo ?? before.vehicleNo, businessDate: date.businessDate },
+    { ...before, vehicleNo, businessDate: date.businessDate },
     lines,
     operation.id,
     actor,
+    trip?.id ?? null,
   );
   const aggregateChanges = shipmentStockChanges(before, lines);
   if (aggregateChanges.length) await postInventory(tx, operation, before.warehouseCode, aggregateChanges);
@@ -81,6 +93,10 @@ async function postShipment(
     orderId: before.id,
     changes: bucketChangesFor(before, lines, bucketMeta),
   });
+  if (trip) {
+    await recordConfirmedTripLines(tx, trip.id, before.id, lines, actor);
+    await finishTrip(tx, trip, vehicleNo, date.businessDate, actor);
+  }
   await settleStatus(tx, before.id);
   const after = await getOrder(tx, before.id);
   await audit(tx, actor, {
@@ -90,6 +106,8 @@ async function postShipment(
     after: {
       ...after,
       shipmentId,
+      tripId: trip?.id ?? null,
+      tripNo: trip?.tripNo ?? null,
       operationId: operation.id,
       businessDateConfirmation: date,
       lineDispositions: lines.map((line) => ({

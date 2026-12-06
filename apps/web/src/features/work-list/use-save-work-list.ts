@@ -9,6 +9,8 @@ interface SaveWorkListInput {
   sessionId: string | null;
   version: number;
   operations: WorkListOperation[];
+  /** P5-1：上一趟已结束作业次时，保存时开新作业次并绑定当前趟。 */
+  newAttempt?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export function useSaveWorkList() {
     return existing;
   }
   const mutation = useMutation({
-    mutationFn: async ({ orderId, sessionId, version, operations }: SaveWorkListInput) => {
+    mutationFn: async ({ orderId, sessionId, version, operations, newAttempt }: SaveWorkListInput) => {
       let target = sessionId;
       let base = version;
       if (!target) {
@@ -32,7 +34,7 @@ export function useSaveWorkList() {
         const created = await request(`/outbound/${orderId}/work-sessions`, workListWriteResultSchema, {
           method: 'POST',
           headers: { 'Idempotency-Key': keyOf(sessionSignature) },
-          body: JSON.stringify({ newAttempt: false }),
+          body: JSON.stringify({ newAttempt: newAttempt ?? false }),
         });
         keys.current.delete(sessionSignature);
         target = created.list.session!.id;

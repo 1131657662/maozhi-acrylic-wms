@@ -139,6 +139,7 @@ test('P5-0 052 up：历史发货行=shipped、盘盈回填商品货主、触发�
       ]),
       /immutable/,
     );
+    await migrateDown(c.db); // 053 P5-1 趟次（本用例只有已确认趟次，允许结构回退）
     await assert.rejects(migrateDown(c.db), /拒绝回退 052/);
     console.log(
       'P50_052_UP shipment=shipped discovery_owner=DEMO-SUPPLIER triggers=3 check_positive/negative=pass fingerprint=unchanged down=guarded',
@@ -158,7 +159,12 @@ test('P5-0 052 down：无未装/盘盈证据可回退并再 up', async () => {
     await migrateUp(c.db);
     assert.ok((await columns(c.db, 'outbound_shipment_lines')).includes('line_disposition'));
 
-    await migrateDown(c.db);
+    await migrateDown(c.db); // 053 P5-1 趟次/计划变更（本用例只有已确认趟次，允许结构回退）
+    assert.equal(
+      await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"),
+      undefined,
+    );
+    await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主
     assert.equal(
       await c.db.get("SELECT id FROM schema_migrations WHERE id='052_p50_ledger_disposition'"),
       undefined,
@@ -192,6 +198,9 @@ test('P5-0 052 down：存在本趟未装证据拒绝回退', async () => {
         actualWeightGrams: null,
       },
     ]);
+    // 053 的趟次行是 P5-1 证据；本用例只验证 052 的 not_shipped 守卫，先清掉 053 证据再回退。
+    await c.db.run('DELETE FROM outbound_trip_lines');
+    await migrateDown(c.db); // 053 P5-1 趟次/计划变更（已确认趟次，允许结构回退）
     await assert.rejects(migrateDown(c.db), /本趟未装/);
     assert.equal(
       (await c.db.get("SELECT state FROM schema_migrations WHERE id='052_p50_ledger_disposition'"))?.state,
