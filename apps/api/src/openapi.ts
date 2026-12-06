@@ -4,6 +4,7 @@ import { stockAsOfOperations } from './features/stock/as-of-openapi.ts';
 import { stockBucketOperations } from './features/stock/bucket-openapi.ts';
 import { bucketSwitchOperations } from './features/stock/bucket-switch/openapi.ts';
 import { accountingPeriodOperations } from './features/accounting-periods/openapi.ts';
+import { statementOperations } from './features/statements/openapi.ts';
 import { masterOperations } from './features/master-data/openapi.ts';
 import { shareSchemas, type OpenApiPaths } from './openapi-schemas.ts';
 import { webListOperations } from './features/web-lists/openapi.ts';
@@ -93,6 +94,7 @@ export const operations: Operation[] = [
   ...stockBucketOperations,
   ...bucketSwitchOperations,
   ...accountingPeriodOperations,
+  ...statementOperations,
   ...shipmentOperations,
   ...scanWorkbenchOperations,
   ...workListOperations,

@@ -27,6 +27,7 @@ export * from './stock-bucket-switch.ts';
 export * from './stock-rough-location.ts';
 export * from './inventory-layer.ts';
 export * from './accounting-periods.ts';
+export * from './owner-statements.ts';
 export * from './stock-source.ts';
 export * from './master-data.ts';
 export * from './master-import.ts';

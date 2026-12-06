@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fixture } from './fixture.ts';
+import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
+import { migrateDown, migrateUp } from '../src/db/migrate.ts';
+
+const upSql = readFileSync(new URL('../migrations/054_p52_owner_statements.up.sql', import.meta.url), 'utf8');
+
+test('P5-2 054 在完整迁移链中：校验和稳定、重复 up 幂等、不触库存/流水/单据结构与数据', async () => {
+  const c = await createTestDatabase();
+  try {
+    const row = await c.db.get("SELECT checksum,state FROM schema_migrations WHERE id='054_p52_owner_statements'");
+    assert.equal(row?.state, 'applied');
+    const checksum = createHash('sha256').update(upSql.replace(/\r\n/g, '\n')).digest('hex');
+    assert.equal(row?.checksum, checksum);
+    await migrateUp(c.db);
+    assert.equal(
+      Number((await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id='054_p52_owner_statements'"))?.n),
+      1,
+    );
+    assert.doesNotMatch(
+      upSql,
+      /ALTER\s+TABLE\s+(stock|stock_aggregate|stock_buckets|stock_journal|outbound_orders|outbound_lines|inbound_receipts|inbound_lines)\b/i,
+    );
+    assert.doesNotMatch(upSql, /\bDELETE\s+FROM\b/i);
+    console.log('P52_CHAIN checksum=stable up_idempotent=ok inventory_untouched=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/单据数据保持原样', async () => {
+  const c = await fixture('053_p51_trips_plan_changes');
+  const fingerprint = async () => ({
+    stock: await c.db.all(
+      'SELECT warehouse_code,owner_code,product_code,packages,weight_tonnes FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code',
+    ),
+    journal: await c.db.get(
+      `SELECT COUNT(*) AS rows_,COALESCE(SUM(packages_delta),0) AS packages,
+        COALESCE(SUM(tonnes_delta),0) AS tonnes FROM stock_journal`,
+    ),
+    outbound: await c.db.get('SELECT COUNT(*) AS rows_ FROM outbound_orders'),
+    inbound: await c.db.get('SELECT COUNT(*) AS rows_ FROM inbound_receipts'),
+  });
+  try {
+    const before = await fingerprint();
+    await migrateUp(c.db);
+    assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
+    await migrateDown(c.db);
+    assert.equal(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"), undefined);
+    assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trips'"));
+    assert.ok(await c.db.get("SHOW TABLES LIKE 'accounting_periods'"));
+    assert.deepEqual(await fingerprint(), before);
+    await migrateUp(c.db);
+    assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trip_date_corrections'"));
+    assert.deepEqual(await fingerprint(), before);
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"));
+    console.log('P52_CHAIN down_up=ok previous_migrations=kept stock_journal_docs_unchanged=ok');
+  } finally {
+    await c.dispose();
+  }
+});

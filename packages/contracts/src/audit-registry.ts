@@ -294,6 +294,14 @@ export const auditActions: Record<string, AuditActionDefinition> = {
   ]),
   'accounting-period.reopen': entry('重开关账', 'accounting-period', true, ['status', 'version', 'reason']),
   'accounting-period.read': entry('查看会计期间', 'accounting-period', false, []),
+  'statement.generate': entry('生成货主月单', 'statement', false, [
+    'period',
+    'version',
+    'status',
+    'reason',
+    'lineCount',
+  ]),
+  'statement.print': entry('重印货主月单', 'statement', false, ['period', 'version', 'reason']),
   'stock.bucket_switch.create': entry('创建库存切换运行', 'stock', false, [
     'status',
     'packages',
@@ -382,6 +390,7 @@ export const auditObjectNames: Record<string, string> = {
   stock: '库存调整',
   batch: '批量操作',
   'accounting-period': '会计期间',
+  statement: '货主对账单',
 };
 export function auditAction(value: string): AuditActionDefinition {
   return Object.hasOwn(auditActions, value) ? auditActions[value]! : entry('未识别', 'unknown', false, []);

@@ -39,6 +39,7 @@ import { outboundChangeRouter } from './features/outbound/change-router.ts';
 import { dateCorrectionRouter } from './features/date-corrections/router.ts';
 import { dashboardRouter } from './features/workbench/router.ts';
 import { analysisRouter } from './features/analysis/router.ts';
+import { statementRouter } from './features/statements/router.ts';
 
 export function businessRouter(db: Database, origins: string[], catalogPublishEnabled = false): Router {
   const router = Router();
@@ -62,6 +63,7 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(exceptionPackageRouter(db, origins));
   router.use(bucketSwitchRouter(db, origins));
   router.use(accountingPeriodRouter(db, origins));
+  router.use(statementRouter(db, origins));
   router.use(dateCorrectionRouter(db, origins));
   router.use(outboundChangeRouter(db, origins));
   router.use(tripRouter(db, origins));
