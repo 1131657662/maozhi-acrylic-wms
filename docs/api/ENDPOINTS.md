@@ -45,11 +45,15 @@
 | POST | /api/v1/stock/bucket-switch/runs/{id}/promote | web | 提升切换：成对 stock.bucket_switch 流水、聚合 cell 置 0、影子转实桶；失败零库存写入并中止 |
 | POST | /api/v1/stock/bucket-switch/runs/{id}/abort | web | 中止切换：只改状态并留审计；影子桶保留、库存零变化 |
 | POST | /api/v1/stock/bucket-switch/runs/{id}/retry | web | 接管/重开切换：旧 run 置 superseded，新 run 重算 expected/水位并原地复用影子桶 |
-| GET | /api/v1/accounting-periods | web | 会计期间列表：当前月与最近月份状态、关账版本与待确认入库/出库数量 |
-| GET | /api/v1/accounting-periods/current | web | 上海当前月的期间状态、待确认单号与快照摘要 |
-| GET | /api/v1/accounting-periods/{period} | web | 单月状态、待确认入库/出库单号与全部关账快照版本摘要 |
-| POST | /api/v1/accounting-periods/{period}/close | web | 关账：校验合法月份与待确认入/出库；有 pending 返回 422 单号/数量，成功生成按仓/货主/商品包吨快照与审计 |
+| GET | /api/v1/accounting-periods | web | 会计期间列表：当前月与最近月份状态、关账版本、待入账（阻断）与余量待提（提示）计数 |
+| GET | /api/v1/accounting-periods/current | web | 上海当前月的期间状态、unposted/carryover 明细与快照摘要 |
+| GET | /api/v1/accounting-periods/{period} | web | 单月状态、unposted 四类明细、carryover 提示与全部关账快照版本摘要 |
+| POST | /api/v1/accounting-periods/{period}/close | web | 关账：仅 unposted.total>0 返回 422 分类明细；carryover 只提示不阻断；成功生成按仓/货主/商品包吨快照与审计 |
 | POST | /api/v1/accounting-periods/{period}/reopen | web | 重开：原因必填且二次确认；保留历史快照与版本（重述证据），写 open 与审计 |
+| GET | /api/v1/statements | web | 货主月单列表：按业务月/货主/版本状态筛选；停用货主历史月单显式查询仍可返回 |
+| GET | /api/v1/statements/{id} | web | 月单版本详情：头、合计、参考期初/期末、事实/更正行、差额区与版本链 |
+| POST | /api/v1/statements/generate | web | 生成原版/更正版月单：单货主、货主列表或本月有数据货主；更正版必须有原因且与上一版有差异 |
+| POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
 | GET | /api/v1/outbound/{id}/bucket-options | web | 按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
@@ -158,9 +162,9 @@
 | POST | /api/v1/outbound/{id}/corrections | web | 只更正包数/吨数；按件重行按原桶键改件数（换桶/改具体件重须撤销重录）；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/outbound/{id}/corrections | web | 查询原单更正链及抵消标记 |
 | PATCH | /api/v1/outbound/{id}/business-date | web | 仅未锁定原单修改业务日期；未来/超期未确认/入账后修改422 |
-| POST | /api/v1/inbound/{id}/date-corrections | web | 追加已入账业务日期更正；独立版本互斥与幂等，不改原日期或库存 |
+| POST | /api/v1/inbound/{id}/date-corrections | web | 追加已入账入库业务日期更正；独立版本互斥与幂等，不改原日期或库存 |
 | GET | /api/v1/inbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
-| POST | /api/v1/outbound/{id}/date-corrections | web | 追加已入账业务日期更正；独立版本互斥与幂等，不改原日期或库存 |
+| POST | /api/v1/outbound/{id}/date-corrections | web | 追加已入账出库业务日期更正；多趟 422 要求按趟，单趟兼容；独立版本互斥与幂等，不改原日期或库存 |
 | GET | /api/v1/outbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
 | GET | /api/v1/web/reports/details | web | 出入库事件明细，默认入账口径；支持重述、截止时间与双水位、未归期及分类桥接，实际余额独立保留 |
 | GET | /api/v1/web/reports/monthly | web | 仓库商品月报，支持入账/重述及守恒桥接；实际余额不切换，无锚点的重述余额为 null |
@@ -252,6 +256,8 @@
 | POST | /api/v1/outbound/{id}/trips/{tripId}/cancel | web | 空车取消本趟并保留原因；有装车记录/待归行时拒绝 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车：原趟取消，新建下一趟使用新车号；历史保留 |
 | GET | /api/v1/outbound/{id}/trips/vehicle-changes | web | 本单空车换车历史（旧趟/旧车号/新车号/原因/人/时间） |
+| GET | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 该趟业务日期更正链：原值/后值/原因/操作人/时间与当前有效业务日期 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 按趟更正已确认趟次业务日期；只移动该趟确认流水 effective_date，已关账月 409 |
 | POST | /api/v1/outbound/{id}/plan-changes | web | 一次保存取消余量/新增规格/加量减量；保留原行与已确认趟次，不写库存 |
 | POST | /api/v1/outbound/{id}/lines/{lineId}/end-pending | web | 结束指定行待发并记录取消量/原因/人/时间；不写库存，最后一行需整单短关 |
 | GET | /api/v1/outbound/{id}/trips/{tripId}/pending-items | web | 本趟 006 待归行与按商品小计；只读，不写库存 |

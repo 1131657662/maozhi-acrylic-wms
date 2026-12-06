@@ -21,6 +21,8 @@ export const statementText = {
   busy: '该货主本月月单正在生成，请稍后重试',
   batchLimit: `批量生成最多 ${STATEMENT_BATCH_LIMIT} 个货主`,
   invalidTarget: '生成月单必须且只能指定一个货主、货主列表或本月有数据货主',
+  skippedInactive: '货主已停用，批量生成已跳过',
+  skippedNoData: '本业务月无已确认收发，批量生成已跳过',
   missingOwner: '历史未记录',
   emptyMonth: '本业务月无已确认收发',
   referenceUnavailable: '历史库存链不完整，无法计算参考库存',
@@ -187,12 +189,7 @@ export const statementListQuerySchema = z.strictObject({
   ownerCode: z.string().trim().min(1).max(80).optional(),
   status: statementStatusSchema.optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
-  pageSize: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(STATEMENT_LIST_MAX_PAGE_SIZE)
-    .default(STATEMENT_LIST_DEFAULT_PAGE_SIZE),
+  pageSize: z.coerce.number().int().min(1).max(STATEMENT_LIST_MAX_PAGE_SIZE).default(STATEMENT_LIST_DEFAULT_PAGE_SIZE),
 });
 export type StatementListQuery = z.infer<typeof statementListQuerySchema>;
 
@@ -224,8 +221,7 @@ export const statementGenerateInputSchema = z
       value.ownerCodes !== undefined,
       value.allOwnersWithData === true,
     ].filter(Boolean).length;
-    if (targets !== 1)
-      ctx.addIssue({ code: 'custom', message: statementText.invalidTarget, path: ['ownerCode'] });
+    if (targets !== 1) ctx.addIssue({ code: 'custom', message: statementText.invalidTarget, path: ['ownerCode'] });
     if (value.mode === 'correction' && (!value.reason || value.reason.length < STATEMENT_REASON_MIN))
       ctx.addIssue({ code: 'custom', message: statementText.reasonRequired, path: ['reason'] });
   });

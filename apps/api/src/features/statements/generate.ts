@@ -34,6 +34,13 @@ export interface GenerateCommand {
 
 const SCOPE = 'statement.generate';
 
+/** 批量生成时无数据货主只跳过，不落空月单；单货主仍按 T1 允许生成 0 行月单。 */
+class StatementSkipped extends Error {}
+
+function isDuplicate(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ER_DUP_ENTRY';
+}
+
 function outcomeOf(
   result: 'created' | 'unchanged',
   detail: StatementDetail,
@@ -59,10 +66,34 @@ export async function generateStatements(db: Database, command: GenerateCommand)
   const items: StatementGenerateOutcome[] = [];
   for (const ownerCode of targets) {
     try {
-      const stored = await generateForOwner(db, input, ownerCode, command.key, command.actor);
+      const stored = await generateForOwner(db, input, ownerCode, command.key, command.actor, !single);
       items.push(stored.outcome);
     } catch (error) {
+      if (error instanceof StatementSkipped) {
+        items.push({
+          ownerCode,
+          ownerName: await ownerNameOrCode(db, ownerCode),
+          result: 'skipped',
+          statementId: null,
+          statementNo: null,
+          version: null,
+          reason: error.message,
+        });
+        continue;
+      }
       if (single || !(error instanceof AppError)) throw error;
+      if (error.code === 'OWNER_INACTIVE') {
+        items.push({
+          ownerCode,
+          ownerName: await ownerNameOrCode(db, ownerCode),
+          result: 'skipped',
+          statementId: null,
+          statementNo: null,
+          version: null,
+          reason: statementText.skippedInactive,
+        });
+        continue;
+      }
       items.push({
         ownerCode,
         ownerName: await ownerNameOrCode(db, ownerCode),
@@ -120,24 +151,31 @@ async function generateForOwner(
   ownerCode: string,
   key: string,
   actor: Actor,
+  batch: boolean,
 ): Promise<StatementGenerateStored> {
   return db.transaction(async (tx) => {
     const owner = await loadStatementOwner(tx, ownerCode);
-    const document = await tx.get(
-      'SELECT id,statement_no,owner_code,period,owner_seq FROM monthly_statement_documents WHERE owner_code=? AND period=?',
-      [ownerCode, input.period],
-    );
-    const latest = document
-      ? await tx.get('SELECT id,version,status FROM monthly_statements WHERE document_id=? ORDER BY version DESC LIMIT 1', [
-          String(document.id),
-        ])
-      : undefined;
-    assertOwnerGeneratable(owner, { existing: Boolean(document), mode: input.mode });
-    if (!(await tx.acquireNamedLock(`p52:statement:${ownerCode}:${input.period}`)))
+    // P5-2 修复：先拿生成锁再读 document/latest，避免 REPEATABLE READ 旧快照造成并发 500。
+    if (!(await tx.acquireNamedLock(`p52:statement:${ownerCode}:${input.period}`, 0)))
       throw new AppError('STATEMENT_BUSY', statementText.busy, 409, {
         period: input.period,
         ownerCode,
       });
+    if (input.mode === 'original' && !(await tx.acquireNamedLock(`p52:statement:seq:${input.period}`, 0)))
+      throw new AppError('STATEMENT_BUSY', statementText.busy, 409, { period: input.period });
+    const document = await tx.get(
+      `SELECT id,statement_no,owner_code,period,owner_seq
+       FROM monthly_statement_documents WHERE owner_code=? AND period=? FOR UPDATE`,
+      [ownerCode, input.period],
+    );
+    const latest = document
+      ? await tx.get(
+          `SELECT id,version,status FROM monthly_statements
+           WHERE document_id=? ORDER BY version DESC LIMIT 1 FOR UPDATE`,
+          [String(document.id)],
+        )
+      : undefined;
+    assertOwnerGeneratable(owner, { existing: Boolean(document), mode: input.mode });
     const reason = input.mode === 'correction' ? (input.reason ?? '').trim() : null;
     const payload = {
       period: input.period,
@@ -170,21 +208,22 @@ async function generateForOwner(
         ownerCode,
       });
     const extracted = await extractStatement(tx, { period: input.period, ownerCode });
+    if (batch && input.mode === 'original' && !latest && extracted.lines.length === 0)
+      throw new StatementSkipped(statementText.skippedNoData);
     let changes: StatementChange[] = [];
     if (input.mode === 'correction') {
       const previous = await readStatementDetail(tx, String(latest!.id));
       changes = diffLines(previous.lines, extracted.lines);
-      if (!changes.length) throw new AppError('STATEMENT_NO_CHANGES', statementText.noChanges, 422, {
-        period: input.period,
-        ownerCode,
-      });
+      if (!changes.length)
+        throw new AppError('STATEMENT_NO_CHANGES', statementText.noChanges, 422, {
+          period: input.period,
+          ownerCode,
+        });
     }
 
     let documentId: string;
     let statementNo: string;
     if (!document) {
-      if (!(await tx.acquireNamedLock(`p52:statement:seq:${input.period}`)))
-        throw new AppError('STATEMENT_BUSY', statementText.busy, 409, { period: input.period });
       const seq = Number(
         (
           await tx.get('SELECT COALESCE(MAX(owner_seq),0)+1 AS seq FROM monthly_statement_documents WHERE period=?', [
@@ -194,11 +233,20 @@ async function generateForOwner(
       );
       documentId = randomUUID();
       statementNo = `DZ${input.period.replace('-', '')}-${String(seq).padStart(3, '0')}`;
-      await tx.run(
-        `INSERT INTO monthly_statement_documents(id,statement_no,period,owner_seq,owner_code,created_at,created_by)
-         VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),?)`,
-        [documentId, statementNo, input.period, seq, ownerCode, actor.username],
-      );
+      try {
+        await tx.run(
+          `INSERT INTO monthly_statement_documents(id,statement_no,period,owner_seq,owner_code,created_at,created_by)
+           VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),?)`,
+          [documentId, statementNo, input.period, seq, ownerCode, actor.username],
+        );
+      } catch (error) {
+        if (isDuplicate(error))
+          throw new AppError('STATEMENT_BUSY', statementText.busy, 409, {
+            period: input.period,
+            ownerCode,
+          });
+        throw error;
+      }
     } else {
       documentId = String(document.id);
       statementNo = String(document.statement_no);
@@ -212,39 +260,48 @@ async function generateForOwner(
     const totals = extracted.totals;
     const openingWeight = extracted.reference.opening.weightGrams;
     const closingWeight = extracted.reference.closing.weightGrams;
-    await tx.run(
-      `INSERT INTO monthly_statements(
+    try {
+      await tx.run(
+        `INSERT INTO monthly_statements(
         id,document_id,version,status,supersedes_statement_id,supersedes_version,owner_name_snapshot,reason,
         generated_at,generated_by,generated_by_name,line_count,
         total_inbound_packages,total_inbound_weight_tonnes,total_outbound_packages,total_outbound_weight_tonnes,
         opening_packages,opening_weight_tonnes,closing_packages,closing_weight_tonnes,
         unattributed_count,warnings_json)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        statementId,
-        documentId,
-        version,
-        status,
-        latest ? String(latest.id) : null,
-        latest ? Number(latest.version) : null,
-        owner.name,
-        reason,
-        generatedAt,
-        actor.username,
-        generatedByName,
-        extracted.lines.length,
-        totals.inbound.packages,
-        gramsToDecimal(totals.inbound.weightGrams),
-        totals.outbound.packages,
-        gramsToDecimal(totals.outbound.weightGrams),
-        extracted.reference.opening.packages,
-        openingWeight == null ? null : gramsToDecimal(openingWeight),
-        extracted.reference.closing.packages,
-        closingWeight == null ? null : gramsToDecimal(closingWeight),
-        extracted.warnings.unattributed.count,
-        JSON.stringify(extracted.warnings),
-      ],
-    );
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          statementId,
+          documentId,
+          version,
+          status,
+          latest ? String(latest.id) : null,
+          latest ? Number(latest.version) : null,
+          owner.name,
+          reason,
+          generatedAt,
+          actor.username,
+          generatedByName,
+          extracted.lines.length,
+          totals.inbound.packages,
+          gramsToDecimal(totals.inbound.weightGrams),
+          totals.outbound.packages,
+          gramsToDecimal(totals.outbound.weightGrams),
+          extracted.reference.opening.packages,
+          openingWeight == null ? null : gramsToDecimal(openingWeight),
+          extracted.reference.closing.packages,
+          closingWeight == null ? null : gramsToDecimal(closingWeight),
+          extracted.warnings.unattributed.count,
+          JSON.stringify(extracted.warnings),
+        ],
+      );
+    } catch (error) {
+      if (isDuplicate(error))
+        throw new AppError('STATEMENT_BUSY', statementText.busy, 409, {
+          period: input.period,
+          ownerCode,
+        });
+      throw error;
+    }
     await insertLines(tx, statementId, extracted.lines);
     if (changes.length) await insertChanges(tx, statementId, changes);
     const detail = await readStatementDetail(tx, statementId);

@@ -16,7 +16,8 @@ const origin = 'http://127.0.0.1:5173';
 
 async function setup(through?: string) {
   const c = await fixture(through);
-  if (!through) await c.db.run("UPDATE stock_aggregate SET packages=500,weight_tonnes='150.0000' WHERE product_code='ACR-032'");
+  if (!through)
+    await c.db.run("UPDATE stock_aggregate SET packages=500,weight_tonnes='150.0000' WHERE product_code='ACR-032'");
   const web = await loginWeb(c.app, 'owner', 'test-only-password');
   const send = (path: string, body: object = {}, method: 'post' | 'patch' = 'post', key = randomUUID()) =>
     web[method](`/api/v1${path}`).set('Origin', origin).set('Idempotency-Key', key).send(body);
@@ -192,7 +193,10 @@ test('P5-2 趟级日期更正：只移动该趟确认流水，原趟/发货/其�
     const trip1Journal = after.journal.filter((row) => row.operationId === operation1);
     const trip2Journal = after.journal.filter((row) => row.operationId === operation2);
     assert.ok(trip1Journal.length > 0 && trip1Journal.every((row) => row.effectiveDate === '2026-12-05'));
-    assert.deepEqual(trip2Journal, before.journal.filter((row) => row.operationId === operation2));
+    assert.deepEqual(
+      trip2Journal,
+      before.journal.filter((row) => row.operationId === operation2),
+    );
     assert.deepEqual(
       after.journal.map((row) => [row.operationId, row.packages, row.tonnes, row.pieces]),
       before.journal.map((row) => [row.operationId, row.packages, row.tonnes, row.pieces]),
@@ -234,6 +238,13 @@ test('P5-2 趟级日期更正：只移动该趟确认流水，原趟/发货/其�
     assert.equal(history.revision, 1);
     assert.equal(history.allowed, true);
     assert.equal(history.records[0]!.reason, '客户要求 12 月提走');
+    const unchanged = await c.send(`/outbound/${orderId}/trips/${trip1}/date-corrections`, {
+      businessDate: '2026-12-05',
+      reason: '日期没有变化',
+    });
+    assert.equal(unchanged.status, 422);
+    assert.equal(unchanged.body.code, 'TRIP_DATE_UNCHANGED');
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_trip_date_corrections'))?.n), 1);
 
     // 同键同正文重放返回原记录且不新增；不同正文 409。
     const replay = tripDateCorrectionSchema.parse(
@@ -304,19 +315,15 @@ test('P5-2 趟级日期更正关账守卫：移出/移入/月内均 409 零写�
   const c = await setup();
   try {
     const { orderId, trip1, trip2 } = await twoTripOrder(c);
-    await c.send(`/outbound/${orderId}/trips/${trip1}/date-corrections`, {
-      businessDate: '2026-12-05',
-      reason: '先移出 11 月',
-    }).expect(200);
-    const close = (period: string) =>
-      c.send(`/accounting-periods/${period}/close`, {}, 'post', randomUUID());
+    await c
+      .send(`/outbound/${orderId}/trips/${trip1}/date-corrections`, {
+        businessDate: '2026-12-05',
+        reason: '先移出 11 月',
+      })
+      .expect(200);
+    const close = (period: string) => c.send(`/accounting-periods/${period}/close`, {}, 'post', randomUUID());
     const reopen = (period: string) =>
-      c.send(
-        `/accounting-periods/${period}/reopen`,
-        { reason: '测试重开', confirm: true },
-        'post',
-        randomUUID(),
-      );
+      c.send(`/accounting-periods/${period}/reopen`, { reason: '测试重开', confirm: true }, 'post', randomUUID());
     assert.equal((await close('2026-11')).status, 200);
 
     // 移出已关账 11 月：409，且不新增更正、不移动流水。
@@ -393,14 +400,27 @@ test('P5-2 单趟兼容：整单日期更正作用于唯一趟并补趟级更正
     assert.equal(history.records[0]!.reason, '单趟整单改期');
     const tripNow = await tripRows(c.db, order.id);
     assert.equal(tripNow[0]!.businessDate, '2026-11-15');
-    const shipment = await c.db.get('SELECT business_date AS businessDate,operation_id AS operationId FROM outbound_shipments WHERE order_id=?', [
-      order.id,
-    ]);
+    const shipment = await c.db.get(
+      'SELECT business_date AS businessDate,operation_id AS operationId FROM outbound_shipments WHERE order_id=?',
+      [order.id],
+    );
     assert.equal(shipment?.businessDate, '2026-11-15');
     const journal = await c.db.all('SELECT effective_date AS effectiveDate FROM stock_journal WHERE operation_id=?', [
       String(shipment?.operationId),
     ]);
     assert.ok(journal.length > 0 && journal.every((row) => row.effectiveDate === '2026-12-05'));
+    // 整单同日再更正：文档链可追加，但趟级链不写 before=after 的空变更。
+    await c
+      .send(`/outbound/${order.id}/date-corrections`, {
+        afterDate: '2026-12-05',
+        reason: '整单同日确认',
+        expectedRevision: 1,
+      })
+      .expect(200);
+    const sameDayHistory = tripDateCorrectionHistorySchema.parse(
+      (await c.web.get(`/api/v1/outbound/${order.id}/trips/${trip!.id}/date-corrections`).expect(200)).body.data,
+    );
+    assert.equal(sameDayHistory.records.length, 1);
     console.log('P52_TRIP_SINGLE_COMPAT doc_correction=Dec05 trip_chain=1 originals_kept=ok');
   } finally {
     await c.dispose();
@@ -410,9 +430,7 @@ test('P5-2 单趟兼容：整单日期更正作用于唯一趟并补趟级更正
   try {
     const orderId = randomUUID();
     const tripId = randomUUID();
-    const get = await old.web
-      .get(`/api/v1/outbound/${orderId}/trips/${tripId}/date-corrections`)
-      .expect(409);
+    const get = await old.web.get(`/api/v1/outbound/${orderId}/trips/${tripId}/date-corrections`).expect(409);
     assert.equal(get.body.code, 'SCHEMA_NOT_MIGRATED');
     const post = await old
       .send(`/outbound/${orderId}/trips/${tripId}/date-corrections`, {
@@ -421,6 +439,36 @@ test('P5-2 单趟兼容：整单日期更正作用于唯一趟并补趟级更正
       })
       .expect(409);
     assert.equal(post.body.code, 'SCHEMA_NOT_MIGRATED');
+    // 053 旧库的既有单趟整单日期更正仍走原路径：200，不访问 054 表、不补趟级链。
+    const order = await createOrder(old, { businessDate: '2026-11-01', planned: 10 });
+    await confirmTrip(old, order.id, { businessDate: '2026-11-15', packages: 1, grams: 300_000 });
+    const corrected = await old
+      .send(`/outbound/${order.id}/date-corrections`, {
+        afterDate: '2026-12-05',
+        reason: '旧库单趟整单改期',
+        expectedRevision: 0,
+      })
+      .expect(200);
+    assert.equal(corrected.body.data.afterDate, '2026-12-05');
+    assert.equal(
+      Number(
+        (
+          await old.db.get(
+            "SELECT COUNT(*) AS n FROM document_date_corrections WHERE document_kind='outbound' AND document_id=?",
+            [order.id],
+          )
+        )?.n,
+      ),
+      1,
+    );
+    const shipment = await old.db.get('SELECT operation_id AS operationId FROM outbound_shipments WHERE order_id=?', [
+      order.id,
+    ]);
+    const journal = await old.db.all('SELECT effective_date AS effectiveDate FROM stock_journal WHERE operation_id=?', [
+      String(shipment?.operationId),
+    ]);
+    assert.ok(journal.length > 0 && journal.every((row) => row.effectiveDate === '2026-12-05'));
+    assert.equal(await old.db.get("SHOW TABLES LIKE 'outbound_trip_date_corrections'"), undefined);
     console.log('P52_TRIP_OLD_DB get=409 post=409 SCHEMA_NOT_MIGRATED');
   } finally {
     await old.dispose();

@@ -80,12 +80,10 @@ async function createInboundFact(
   return { receipt, lineId: receipt.lines[0]!.id };
 }
 
-async function generate(
-  c: Awaited<ReturnType<typeof setup>>,
-  body: Record<string, unknown>,
-  key = randomUUID(),
-) {
-  return statementGenerateResponseSchema.parse((await c.send('/statements/generate', body, 'post', key).expect(200)).body.data);
+async function generate(c: Awaited<ReturnType<typeof setup>>, body: Record<string, unknown>, key = randomUUID()) {
+  return statementGenerateResponseSchema.parse(
+    (await c.send('/statements/generate', body, 'post', key).expect(200)).body.data,
+  );
 }
 
 async function detail(c: Awaited<ReturnType<typeof setup>>, id: string) {
@@ -124,11 +122,7 @@ test('P5-2 月单：出库按业务月+货主取已确认事实，原版 v1 不�
     });
     const before = await fingerprint(c.db);
     const key = randomUUID();
-    const created = await generate(
-      c,
-      { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' },
-      key,
-    );
+    const created = await generate(c, { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' }, key);
     assert.equal(created.items.length, 1);
     assert.equal(created.items[0]!.result, 'created');
     assert.equal(created.items[0]!.version, 1);
@@ -173,10 +167,7 @@ test('P5-2 月单：出库按业务月+货主取已确认事实，原版 v1 不�
     const unchanged = await generate(c, { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' });
     assert.equal(unchanged.items[0]!.result, 'unchanged');
     assert.equal(unchanged.items[0]!.version, 1);
-    assert.equal(
-      Number((await c.db.get("SELECT COUNT(*) AS n FROM monthly_statements"))?.n),
-      1,
-    );
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements'))?.n), 1);
 
     // 批量「本月有数据货主」也返回已有版本。
     const batch = await generate(c, { period: '2026-11', allOwnersWithData: true, mode: 'original' });
@@ -212,7 +203,9 @@ test('P5-2 月单：出库按业务月+货主取已确认事实，原版 v1 不�
         })
       ).body.data,
     );
-    const currentOrder = detailSchema.parse((await c.web.get(`/api/v1/outbound/${fact.order.id}`).expect(200)).body.data);
+    const currentOrder = detailSchema.parse(
+      (await c.web.get(`/api/v1/outbound/${fact.order.id}`).expect(200)).body.data,
+    );
     const second = await c.send(`/outbound/${fact.order.id}/confirm`, {
       revision: currentOrder.revision,
       digest: currentOrder.digest,
@@ -251,10 +244,7 @@ test('P5-2 月单：出库按业务月+货主取已确认事实，原版 v1 不�
       .set('Idempotency-Key', randomUUID())
       .send({ period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' });
     assert.equal(denied.status, 403);
-    assert.equal(
-      Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statement_documents'))?.n),
-      3,
-    );
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statement_documents'))?.n), 3);
     console.log('P52_STATEMENT outbound=96 carryover=4 v1_unchanged=ok idempotent=ok operator=403 fingerprint=0');
   } finally {
     await c.dispose();
@@ -270,7 +260,10 @@ test('P5-2 更正版：无差异 422，趟级日期更正后 v2 保留 v1，差�
       grams: 28_800_000,
       vehicleNo: 'P52-C1',
     });
-    const v1 = await detail(c, (await generate(c, { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' })).items[0]!.statementId!);
+    const v1 = await detail(
+      c,
+      (await generate(c, { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' })).items[0]!.statementId!,
+    );
 
     const noChanges = await c.send('/statements/generate', {
       period: '2026-11',
@@ -458,6 +451,66 @@ test('P5-2 入库辅助与停用货主：数量更正带符号差、unattributed
     assert.equal(blockedOriginal.body.code, 'OWNER_INACTIVE');
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements'))?.n), 1);
     console.log('P52_INBOUND fact=10 correction=-1 total=9 unattributed=1 inactive_read=ok inactive_generate=422');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P5-2 生成并发：同货主同月一个 200 一个 409，文档/版本各 1', async () => {
+  const c = await setup();
+  try {
+    const period = '2026-09';
+    const body = { period, ownerCode: 'DEMO-SUPPLIER', mode: 'original' };
+    // 先启动第一个生成，等它真正持有 GET_LOCK 后再发第二个请求。
+    const firstRequest = c.send('/statements/generate', body, 'post', randomUUID());
+    const firstPromise = firstRequest.then((response) => response);
+    let lockHeld = false;
+    for (let attempt = 0; attempt < 500 && !lockHeld; attempt++) {
+      const row = await c.db.get('SELECT IS_USED_LOCK(?) AS id', [`p52:statement:DEMO-SUPPLIER:${period}`]);
+      if (row?.id != null) lockHeld = true;
+      else await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    assert.equal(lockHeld, true, '第一个生成请求应先持有 p52:statement 锁');
+    const second = await c.send('/statements/generate', body, 'post', randomUUID());
+    const first = await firstPromise;
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal(second.status, 409);
+    assert.equal(second.body.code, 'STATEMENT_BUSY');
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statement_documents'))?.n), 1);
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements'))?.n), 1);
+    console.log('P52_GENERATE_CONCURRENT first=200 second=409 documents=1 versions=1');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P5-2 批量生成：停用货主与无数据货主返回 skipped + 中文原因且不落空月单', async () => {
+  const c = await setup();
+  try {
+    await c.db.run(
+      `INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag)
+       VALUES('S8-OFF','批量停用货主',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0),
+             ('S8-EMPTY','批量无数据货主',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+    );
+    const response = await c.send('/statements/generate', {
+      period: '2026-09',
+      ownerCodes: ['S8-OFF', 'S8-EMPTY'],
+      mode: 'original',
+    });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    const result = statementGenerateResponseSchema.parse(response.body.data);
+    assert.deepEqual(
+      result.items.map((item) => [item.ownerCode, item.result]),
+      [
+        ['S8-OFF', 'skipped'],
+        ['S8-EMPTY', 'skipped'],
+      ],
+    );
+    assert.match(result.items[0]!.reason!, /停用/);
+    assert.match(result.items[1]!.reason!, /无.*收发/);
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statement_documents'))?.n), 0);
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements'))?.n), 0);
+    console.log('P52_GENERATE_SKIPPED inactive=skipped no_data=skipped documents=0');
   } finally {
     await c.dispose();
   }

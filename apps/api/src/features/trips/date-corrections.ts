@@ -13,11 +13,9 @@ import { AppError, ensure } from '../../shared/errors.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
-import {
-  outboundTripEffectiveDate,
-  syncTripEffectiveDate,
-} from '../inventory/effective-date.ts';
+import { outboundTripEffectiveDate, syncTripEffectiveDate } from '../inventory/effective-date.ts';
 import { assertPeriodsOpen } from '../accounting-periods/guard.ts';
+import { assertWarehouseOpen } from '../stocktake/window.ts';
 import { validateBusinessDate } from '../business-date/policy.ts';
 import { loadTrip } from './policy.ts';
 
@@ -67,7 +65,9 @@ export async function readTripDateCorrections(
 ): Promise<TripDateCorrectionHistory> {
   await requireP52TripDates(db);
   const trip = await loadTrip(db, orderId, tripId);
-  const order = await db.get('SELECT status,source_del_flag AS sourceDelFlag FROM outbound_orders WHERE id=?', [orderId]);
+  const order = await db.get('SELECT status,source_del_flag AS sourceDelFlag FROM outbound_orders WHERE id=?', [
+    orderId,
+  ]);
   const records = await recordsFor(db, tripId);
   let effective = trip.businessDate;
   for (const [index, record] of records.entries()) {
@@ -119,16 +119,17 @@ export async function mirrorDocumentDateCorrection(
   db: Database,
   input: { orderId: string; afterDate: string; reason: string; actor: Actor },
 ): Promise<{ id: string; seq: number; beforeDate: string } | null> {
-  if (!(await p51Ready(db))) return null;
+  // 旧库（053/未 054）：只走原有整单日期更正，不补趟级链，也不访问 054 表。
+  if (!(await p51Ready(db)) || !(await p52Ready(db))) return null;
   const trips = await db.all('SELECT id,status FROM outbound_trips WHERE order_id=?', [input.orderId]);
   if (trips.length !== 1 || String(trips[0]!.status) !== 'confirmed') return null;
   const tripId = String(trips[0]!.id);
   const beforeDate = await outboundTripEffectiveDate(db, tripId);
   if (!beforeDate) return null;
+  if (beforeDate === input.afterDate) return null;
   const seq = Number(
-    (await db.get('SELECT COALESCE(MAX(seq),0)+1 AS seq FROM outbound_trip_date_corrections WHERE trip_id=?', [
-      tripId,
-    ]))?.seq,
+    (await db.get('SELECT COALESCE(MAX(seq),0)+1 AS seq FROM outbound_trip_date_corrections WHERE trip_id=?', [tripId]))
+      ?.seq,
   );
   const id = randomUUID();
   const reason = input.reason.trim().length >= 2 ? input.reason.trim() : '整单日期更正';
@@ -154,11 +155,12 @@ export async function createTripDateCorrection(
   return db.transaction(async (tx) => {
     await lockInventoryWriter(tx);
     const order = await tx.get(
-      'SELECT id,order_no AS orderNo,status,source_del_flag AS sourceDelFlag FROM outbound_orders WHERE id=? FOR UPDATE',
+      `SELECT id,order_no AS orderNo,status,source_del_flag AS sourceDelFlag,
+        warehouse_code AS warehouseCode
+       FROM outbound_orders WHERE id=? FOR UPDATE`,
       [command.orderId],
     );
-    if (!order || Number(order.sourceDelFlag) !== 0)
-      throw new AppError('NOT_FOUND', '出库单不存在', 404);
+    if (!order || Number(order.sourceDelFlag) !== 0) throw new AppError('NOT_FOUND', '出库单不存在', 404);
     const trip = await loadTrip(tx, command.orderId, command.tripId, true);
     const payload = { orderId: command.orderId, tripId: command.tripId, ...input };
     const replay = await replayCommand(
@@ -195,6 +197,12 @@ export async function createTripDateCorrection(
       businessDate: input.businessDate,
       backdateConfirmed: input.backdateConfirmed,
     });
+    if (validated.businessDate === beforeDate)
+      throw new AppError('TRIP_DATE_UNCHANGED', tripDateCorrectionText.dateUnchanged, 422, {
+        tripId: trip.id,
+        businessDate: beforeDate,
+      });
+    await assertWarehouseOpen(tx, String(order.warehouseCode));
     // 移出/移入任一已关账月都 409；零写入由事务回滚保证。
     await assertPeriodsOpen(tx, [beforeDate, validated.businessDate]);
     const seq = Number(
