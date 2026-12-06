@@ -3,7 +3,7 @@
 > 状态：**实现、独立验证（t2）、评审（t3/t6/t7）与收口（t4）均已完成；已合并 master（merge `f860510`，origin/master 同步 `f860510`）**。
 > 实现分支 `codex/multi-owner-p1-2`；起点 `master@d4906e9`（`merge: multi owner P1-1 closeout`）；已按用户授权以 `--no-ff` 合并 master（merge `f860510`，代码 HEAD `5226d0d`）。
 > 实现提交：`5f5b9d1`（契约/API）、`160afda`（Web）、`a0837c7`（E2E）、`962c643`（出库详情货主）、`18c6d61`（F1/F2/F3/F5/F7 修复）、`5226d0d`（t4 验收收口 + app-header test-only）；合并后文档收尾在 `codex/multi-owner-p1-2-closeout`（仅 docs/.dsh）。
-> 规格：[P1_2_OWNER_FILTER_SPEC.md](P1_2_OWNER_FILTER_SPEC.md)、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §6/§14、[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)、[DECISION_LOG.md](DECISION_LOG.md)「六项界面/目录决定」（Q1/Q2/Q5/Q6/Q11）；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` 为准。
+> 规格：[P1_2_OWNER_FILTER_SPEC.md](../../P1_2_OWNER_FILTER_SPEC.md)、[WEB_UX_SPEC.md](../../WEB_UX_SPEC.md) §6/§14、[P1_1_OWNER_BASE_SPEC.md](../../P1_1_OWNER_BASE_SPEC.md)、[DECISION_LOG.md](../../DECISION_LOG.md)「六项界面/目录决定」（Q1/Q2/Q5/Q6/Q11）；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` 为准。
 
 ## 1. 本批理解（开工前结论）
 

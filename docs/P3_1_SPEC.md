@@ -3,7 +3,7 @@
 > 批次：P3-1（`MULTI_OWNER_SPEC` §15.3 P3 第 1 批），分支 `codex/p3-1-stock-aggregate`（已按 FL-11 例外合并 master `1041addc`），起点 `master@16c9654d`（`merge: P3-0e closeout verification note`）。
 > **迁移判断：本批需要 050**（`stock` 改名 + `product_id` 键 + 回填）。**t1 只交规格与设计**：不创建 `050_*.sql`、不改 `migrate.ts`、不改业务代码、不应用预览/样本库、不合并 master；050 归 t2 实现并在克隆库演练。
 > 口径以本文件 + `MULTI_OWNER_SPEC` §5.3/§14.1/§14.4/§14.8/§15.3 + `DECISION_LOG` P31-1…12 为准；`P3_3B_SPEC`/044–049 的桶层结构、`stock_journal` 契约、报表/工作台/库存页口径**不回改**。
-> 状态（2026-12-05）：P3-1 已实现并已按用户批准的 FL-11 例外合并 master `1041addc`；050 已应用预览（`stock`=VIEW 127 行 = aggregate 126 + legacy 1/P001）；L3 单测 926/926、E2E 主 435/436（FL-11 保持 OPEN）+ 目录 20/20；验收见 `P3_1_ACCEPTANCE.md`。
+> 状态（2026-12-05）：P3-1 已实现并已按用户批准的 FL-11 例外合并 master `1041addc`；050 已应用预览（`stock`=VIEW 127 行 = aggregate 126 + legacy 1/P001）；L3 单测 926/926、E2E 主 435/436（FL-11 保持 OPEN）+ 目录 20/20；验收见 `archive/acceptance/P3_1_ACCEPTANCE.md`。
 
 ## 1. 本批理解
 
@@ -353,7 +353,7 @@ SELECT COUNT(*), COALESCE(SUM(packages_delta),0), COALESCE(SUM(tonnes_delta),0) 
 | t2 | F2 修复独立提交 → 050 SQL + 迁移注册/守卫 → 8 条写路径 + 种子/夹具/E2E + 050 迁移测试（**已完成 2026-12-05**：L0/build exit 0；迁移链 938 例 933 pass，5 个 B8a 失败修复后四文件重跑 10/10；定向写路径 23/23；新测试 5/5；未应用任何库） | 代码与单测；克隆库 up/down 记录 |
 | t3 | 独立验证：F2 多货主、050 结构/回填/视图/锁定读、写路径回归、旧库 fail closed、备份/恢复 | 验证记录 |
 | t4 | 独立评审（规格符合性、范围、回退/证据、无自审批） | verdict |
-| t5 | 收口：验收记录、L2、L3（完整 test/E2E 各一次，主/目录分别记录）、FL 台账 | `P3_1_ACCEPTANCE.md` |
+| t5 | 收口：验收记录、L2、L3（完整 test/E2E 各一次，主/目录分别记录）、FL 台账 | `archive/acceptance/P3_1_ACCEPTANCE.md` |
 | t6 | 修 t4 F1：`stock_legacy` 分流 + UNION 视图 + down 原样恢复 + 历史形状测试 + F2/F3/F4 低项；preview 新鲜克隆 up/down/再 up 证据 | 新 SHA 交 t7 |
 
 规则：分支自 `16c9654d`、不回补；未合并前不得写「已合并」；不得写成「双层库存可用」（P3-2 仍未完成）；合并/推送需用户明确批准。

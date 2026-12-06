@@ -750,7 +750,7 @@ UNION ALL SELECT 'journal',COUNT(*),0,0 FROM stock_journal;
 SELECT COUNT(*) FROM master_suppliers WHERE legacy_code IS NOT NULL AND legacy_code<>code;
 ```
 6. 拒绝条件验证（§5.1）：①新建 `legacy_code` 为空的非默认货主（或使用预置的"032 后新建货主"）→ 条件 2 拒绝；②把单据/库存挂非默认货主或 owner 写成 NULL → 条件 3 拒绝；③给默认货主建联系人/默认项 → 条件 5a/5b 拒绝；④清空 `legacy_supplier_code` → 条件 4 拒绝；
-7. 演练记录写 `P1_1_ACCEPTANCE.md`（实施批产出，本文件不代写），必须含 down 命令、exit code、结构与数据比对结果、步骤 4a 回填前后行数（④）；**down 未成功或差异超出 4 项即 P1-1 不合格，不得合入**。
+7. 演练记录写 `archive/acceptance/P1_1_ACCEPTANCE.md`（实施批产出，本文件不代写），必须含 down 命令、exit code、结构与数据比对结果、步骤 4a 回填前后行数（④）；**down 未成功或差异超出 4 项即 P1-1 不合格，不得合入**。
 
 ### 7.8 客户名称为空（R8）
 

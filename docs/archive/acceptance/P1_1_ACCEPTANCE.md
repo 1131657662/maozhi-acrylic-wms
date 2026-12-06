@@ -2,7 +2,7 @@
 
 > 状态：**已合并（merge `f1e78ff`，origin/master 同步 `f1e78ff`）**。实现、独立验证（t2）、评审（t3）与收口（t4）均已完成；合并前代码 HEAD `747e36d` + 收口文档 `ea69c0a`。
 > 分支 `codex/multi-owner-p1-1`；起点 `master@b516349`（`merge: multi owner P1 docs ready`）。
-> 规格：[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md)；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → P1_1 为准。
+> 规格：[P1_1_OWNER_BASE_SPEC.md](../../P1_1_OWNER_BASE_SPEC.md)；口径以 `AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → P1_1 为准。
 
 ## 1. 本批理解（开工前结论）
 

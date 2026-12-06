@@ -1,6 +1,6 @@
 # 出库详情对象页验收
 
-起点 `master@969f776`。本批将发货信息、实发录入与回执放入单栏对象页，沿用已登记的状态映射、发货资格与提交链路。[页面规格](PAGE_REDESIGN_SPEC.md) · [决策台账](DECISION_LOG.md)
+起点 `master@969f776`。本批将发货信息、实发录入与回执放入单栏对象页，沿用已登记的状态映射、发货资格与提交链路。[页面规格](../../PAGE_REDESIGN_SPEC.md) · [决策台账](../../DECISION_LOG.md)
 
 ## 双宽实测
 
@@ -15,7 +15,7 @@
 | 审计时间列宽 | 160 | 160 | 160 |
 | 吸底「本次发货」按钮 | 完整可见 | 完整可见 | 完整可见 |
 
-首屏包含单据身份、关键信息、明细及合计。截图限本机留存。[1440×900 截图](../.local/evidence/outbound-detail-object/partial-1440.png) · [1280×800 截图](../.local/evidence/outbound-detail-object/partial-1280.png)
+首屏包含单据身份、关键信息、明细及合计。截图限本机留存。[1440×900 截图](../../../.local/evidence/outbound-detail-object/partial-1440.png) · [1280×800 截图](../../../.local/evidence/outbound-detail-object/partial-1280.png)
 
 ## 状态与业务回归
 

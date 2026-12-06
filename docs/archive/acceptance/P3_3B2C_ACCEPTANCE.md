@@ -3,7 +3,7 @@
 > 批次：P3-3b2c（P3-3b 收尾段）。功能分支 `codex/p3-3b2c-inbound-bucket-reversal`（起点 `master@29e1346c`）。
 > **代码/L3 最终 `3ffa048c`（t3 Web 提交；t4 独立验证与评审 pass）；t5 收尾仅 docs/.dsh（`34821131`，不改产品代码）**。
 > **已按用户批准以 FL-11 例外以 `--no-ff` 合并 master：merge `7bba0e1b`（parents `29e1346c` + `34821131`），origin/master 同步 `7bba0e1b`**；合并后收尾在 `codex/p3-3b2c-closeout`（**仅 docs/.dsh，不再合并**）。
-> 规格：[P3_3B2C_SPEC.md](P3_3B2C_SPEC.md)；台账：`DECISION_LOG`「P3-3b2c」P3B2C-1…8；计划：`IMPLEMENTATION_PLAN` P3-3b2c；上一批：[P3_3B2B3_ACCEPTANCE.md](P3_3B2B3_ACCEPTANCE.md)。
+> 规格：[P3_3B2C_SPEC.md](../../P3_3B2C_SPEC.md)；台账：`DECISION_LOG`「P3-3b2c」P3B2C-1…8；计划：`IMPLEMENTATION_PLAN` P3-3b2c；上一批：[P3_3B2B3_ACCEPTANCE.md](P3_3B2B3_ACCEPTANCE.md)。
 
 ## 1. 结论
 

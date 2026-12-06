@@ -1,6 +1,6 @@
 # 文档索引与权威顺序（docs/README.md）
 
-> **状态：2026-12-06 按 docs 治理重写为「当前活动索引」；Phase 1–4a 已归档 42 个文档。** 本页只列权威/现行文档与归档入口；历史验收、旧设计、旧审计、旧计划不在此逐份展开，统一由 [archive/INDEX.md](archive/INDEX.md) 索引；**除已归档 42 个外，其余 84 个候选尚未移动、未删除**。盘点数字、分类、建议归档/删除与链接影响见 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md)。
+> **状态：2026-12-06 按 docs 治理重写为「当前活动索引」；Phase 1–4b 已归档 67 个文档。** 本页只列权威/现行文档与归档入口；历史验收、旧设计、旧审计、旧计划不在此逐份展开，统一由 [archive/INDEX.md](archive/INDEX.md) 索引；**除已归档 67 个外，其余 59 个候选尚未移动、未删除**。盘点数字、分类、建议归档/删除与链接影响见 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md)。
 >
 > 文档状态不等于代码状态：代码完成、构建通过、L0–L3 验证、设备/生产验收分别记录，最终以 [PRODUCT_MASTER.md](PRODUCT_MASTER.md) §5/§7、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 与各批验收记录为准。
 >
@@ -46,7 +46,7 @@
 | [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md) | E2E flaky 台账：首跑/重试/隔离/repeat5、关闭标准与历史轮次 |
 | [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) | 团队测试预算与防重跑：角色层级、L2/L3 清单、失败隔离、串行单跑者、测试台账 |
 | [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md) | 2026-12-06 docs 盘点、分类、归档/删除建议、链接影响与执行顺序 |
-| [archive/INDEX.md](archive/INDEX.md) | 归档索引：历史验收/旧设计/已取代文档的状态、替代与禁止删除规则；Phase 1–4a 已登记 42 个 |
+| [archive/INDEX.md](archive/INDEX.md) | 归档索引：历史验收/旧设计/已取代文档的状态、替代与禁止删除规则；Phase 1–4b 已登记 67 个 |
 
 ### 3.2 业务规则、标准与跨模块规格
 
@@ -116,14 +116,14 @@
 
 | 位置 | 说明 |
 |---|---|
-| [archive/INDEX.md](archive/INDEX.md) | 历史验收/验证/回归、已完成批次设计、旧计划/旧审计、已被取代文档的归档索引；**Phase 1–4a 已归档 42 个，其余 84 个尚未移动** |
+| [archive/INDEX.md](archive/INDEX.md) | 历史验收/验证/回归、已完成批次设计、旧计划/旧审计、已被取代文档的归档索引；**Phase 1–4b 已归档 67 个，其余 59 个尚未移动** |
 | `docs/references/` | 旧项目/旧设计只读参考（136 个文件），禁止作为当前实现依据；其中 `references/handoff/figma/` 为废弃设计 |
 | `docs/api/ENDPOINTS.md`、`docs/api/openapi.json` | 后端契约生成物/API 清单，随 `npm run openapi` 更新；不是业务规则 |
 
 ## 4. 文档状态与维护规则
 
 1. **ACTIVE**：现行权威、当前批次规格或当前计划/设计输入；链接列入 §3。
-2. **ARCHIVE**：历史验收、旧设计、旧审计、旧计划；迁入 `docs/archive/` 后由 [archive/INDEX.md](archive/INDEX.md) 索引。**Phase 1–4a 已移动 42 个；Phase 4b/4c/4d（余 84）待批准。**
+2. **ARCHIVE**：历史验收、旧设计、旧审计、旧计划；迁入 `docs/archive/` 后由 [archive/INDEX.md](archive/INDEX.md) 索引。**Phase 1–4b 已移动 67 个；Phase 4c/4d（余 59）待批准。**
 3. **SUPERSEDED**：已被明确取代的整份文档（如 `UI_SPEC.md`、`UI_DESIGN_PLAN.md`）；保留历史，必须标注替代文档。`UI_SPEC` 已归档到 `archive/superseded/`。
 4. **REFERENCE**：`docs/references/` 与生成的 API 文档；只读，不参与当前规则。
 5. **WIP**：主工作区未跟踪的 HTML/JS/CSS 预览；只在 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md) 列建议，不放入 docs 索引、不移动。
@@ -137,7 +137,7 @@
 - 本页新增链接必须指向存在的文件；改动后检查相对链接（`git diff --check` 不能替代链接检查）。
 - 路由/侧栏/页面数量不在本页写死；以 [PAGE_INVENTORY.md](PAGE_INVENTORY.md) §2 的核对值为准。
 - 归档/移动/删除前先跑 [DOC_GOVERNANCE_AUDIT.md](DOC_GOVERNANCE_AUDIT.md) 中的 inbound 引用检查，列出受影响链接与替代文档。
-- 历史验收记录只增不改；`archive/INDEX.md` 的「已归档清单」已登记 Phase 1–4a 的 42 个，后续移动时续填。
+- 历史验收记录只增不改；`archive/INDEX.md` 的「已归档清单」已登记 Phase 1–4b 的 67 个，后续移动时续填。
 
 ## 6. 修订记录
 
@@ -145,3 +145,4 @@
 - 2026-12-06（T12）：Phase 1 归档 5 个零引用文档到 `docs/archive/acceptance/`；README 的归档状态由「未移动」改为「Phase 1 已移动 5 个、其余未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
 - 2026-12-06（T13）：Phase 2/3 归档 12 个文档到 `docs/archive/acceptance|design|plans|superseded/`；同步相关文档的入链与文字路径；README 状态改为「Phase 1+2+3 已归档 17 个、其余 109 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
 - 2026-12-06（T14）：Phase 4a 归档 25 个低风险 acceptance 到 `docs/archive/acceptance/`；同步 7 个 ACTIVE 文档的 37 处入链；README 状态改为「Phase 1–4a 已归档 42 个、其余 84 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。
+- 2026-12-06（T15）：Phase 4b 归档 25 个 acceptance（nonAcc≤2）；同步 `AUDIT_FINDINGS`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER` 入链、1 条 archive/design 旧链与 `INBOUND_OUTBOUND_TEAM_ALIGNMENT` 文字路径；README 改为「Phase 1–4b 已归档 67 个、其余 59 个未移动」；未删除文件、未改产品代码/测试/迁移、不合并/不 push。

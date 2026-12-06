@@ -24,10 +24,10 @@
 
 | 截图 | 内容宽 | 页面宽 | 日期／类型控件宽 | 首行底边／提交栏顶边 | 表内宽度 |
 |---|---:|---:|---:|---:|---:|
-| [1280×800](../.local/evidence/inbound-lines-and-copy/after-1280.png) | 992 | 1280 | 896／896 | 1308／736 | 896／1056 |
-| [1366×768](../.local/evidence/inbound-lines-and-copy/after-1366.png) | 1078 | 1366 | 371／371 | 698／704 | 982／982 |
-| [1440×960](../.local/evidence/inbound-lines-and-copy/after-1440.png) | 1152 | 1440 | 520／520 | 854／896 | 1056／1056 |
-| [2560×1440](../.local/evidence/inbound-lines-and-copy/after-2560.png) | 1400 | 2560 | 644／644 | 854／998 | 1304／1304 |
+| [1280×800](../../../.local/evidence/inbound-lines-and-copy/after-1280.png) | 992 | 1280 | 896／896 | 1308／736 | 896／1056 |
+| [1366×768](../../../.local/evidence/inbound-lines-and-copy/after-1366.png) | 1078 | 1366 | 371／371 | 698／704 | 982／982 |
+| [1440×960](../../../.local/evidence/inbound-lines-and-copy/after-1440.png) | 1152 | 1440 | 520／520 | 854／896 | 1056／1056 |
+| [2560×1440](../../../.local/evidence/inbound-lines-and-copy/after-2560.png) | 1400 | 2560 | 644／644 | 854／998 | 1304／1304 |
 
 ## 回归记录
 

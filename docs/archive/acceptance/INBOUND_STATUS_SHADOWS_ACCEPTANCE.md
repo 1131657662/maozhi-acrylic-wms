@@ -2,7 +2,7 @@
 
 起点 `master@72ba93e`。以下记录来自隔离测试库的 Chromium 验证。
 
-本页保留该批历史实测。冻结阴影已改用原生行为，新验收见[冻结列原生阴影](INBOUND_NATIVE_SHADOWS_ACCEPTANCE.md)。
+本页保留该批历史实测。冻结阴影已改用原生行为，新验收见[冻结列原生阴影](../../INBOUND_NATIVE_SHADOWS_ACCEPTANCE.md)。
 
 | 核对项 | 结果 |
 |---|---|

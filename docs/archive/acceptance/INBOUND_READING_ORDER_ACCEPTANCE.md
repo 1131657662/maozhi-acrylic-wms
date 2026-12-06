@@ -1,6 +1,6 @@
 # 入库详情阅读顺序验收
 
-方案甲从 `master@579f9a1` 开始，先登记规格与决定（`32093c2`），再调整更正证据、折叠区（`65cd515`）和待确认吸底栏（`2e0629d`）。[设计评审与基线](archive/design/INBOUND_DETAIL_DESIGN_REVIEW.md)
+方案甲从 `master@579f9a1` 开始，先登记规格与决定（`32093c2`），再调整更正证据、折叠区（`65cd515`）和待确认吸底栏（`2e0629d`）。[设计评审与基线](../../archive/design/INBOUND_DETAIL_DESIGN_REVIEW.md)
 
 ## 双宽实测
 
@@ -22,8 +22,8 @@
 
 | 样本 | 1440×900 | 1280×800 |
 | --- | --- | --- |
-| 已入账 | [首屏](../.local/evidence/inbound-detail-reading-order/posted-1440.png) | [首屏](../.local/evidence/inbound-detail-reading-order/posted-1280.png) |
-| 待确认 | [首屏](../.local/evidence/inbound-detail-reading-order/pending-1440.png) | [首屏](../.local/evidence/inbound-detail-reading-order/pending-1280.png) |
+| 已入账 | [首屏](../../../.local/evidence/inbound-detail-reading-order/posted-1440.png) | [首屏](../../../.local/evidence/inbound-detail-reading-order/posted-1280.png) |
+| 待确认 | [首屏](../../../.local/evidence/inbound-detail-reading-order/pending-1440.png) | [首屏](../../../.local/evidence/inbound-detail-reading-order/pending-1280.png) |
 
 ## 自动化回归
 

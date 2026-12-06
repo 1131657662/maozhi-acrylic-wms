@@ -144,7 +144,7 @@ D. API/逻辑
   - 表单 owner 作用域、破坏性变更确认。
 - `DECISION_LOG.md`
   - 新增本批决策行；旧“双击详情”行按取代关系更新，不删除历史。
-- 验收表：`INBOUND_LIST_B_ACCEPTANCE.md`、`OUTBOUND_LIST_B_ACCEPTANCE.md` 需新增/更新用例；不得改旧断言来掩盖行为变化。
+- 验收表：`archive/acceptance/INBOUND_LIST_B_ACCEPTANCE.md`、`archive/acceptance/OUTBOUND_LIST_B_ACCEPTANCE.md` 需新增/更新用例；不得改旧断言来掩盖行为变化。
 
 ---
 

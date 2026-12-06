@@ -3,7 +3,7 @@
 > 批次：基础多用户 041（`owner.role`/`disabled_at`、存量回填 admin、管理员账号管理 API 与系统维护页「账号」页签、登录/鉴权返回角色、路由级 `requireRole('admin')` 守卫、仓管员页面入口隐藏）
 > 分支：`codex/multi-user-basic`（起点 `master@88451d9`），代码 HEAD `d7c6b3b`（t3 代码 `d9c9a2a` + t5 文档提交），迁移号 **041**（040 已用于 P3-0d）。
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；本批 t4 评审 pass、L3 R14 通过；FL-13 保持 OPEN。日期：2026-12-02。
-> 评审：t4 独立验证与评审 **verdict=pass**（findings 见 §5）。关联：`DECISION_LOG`「基础多用户 041」MU-1…18、`IMPLEMENTATION_PLAN` 批次表、[MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)、`AUDIT_FINDINGS` AF-MU-1…5。
+> 评审：t4 独立验证与评审 **verdict=pass**（findings 见 §5）。关联：`DECISION_LOG`「基础多用户 041」MU-1…18、`IMPLEMENTATION_PLAN` 批次表、[MULTI_USER_SPEC.md](../../MULTI_USER_SPEC.md)、`AUDIT_FINDINGS` AF-MU-1…5。
 
 ## 1. 交付范围
 

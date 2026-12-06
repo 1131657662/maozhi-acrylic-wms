@@ -3,7 +3,7 @@
 > 批次：P3-1（`MULTI_OWNER_SPEC` §15.3 P3 第 1 批），分支 `codex/p3-1-stock-aggregate`（已按 FL-11 例外合并 master），起点 `master@16c9654d`。
 > 代码/L3 SHA：`df3f7fbb`；合并：**merge `1041addc`**（parents `16c9654d` + `bc14a9be`，`--no-ff`）；合并后收尾：`codex/p3-1-closeout`（仅 docs/.dsh）。
 > 结论：**代码、构建、单测通过；完整 E2E 主套件 435/436（唯一失败为既有 FL-11 `reports-charts:56` turnover），目录套件 20/20；按纪律不宣称 L3 全绿；已按用户批准的 FL-11 例外合并 master `1041addc`，FL-11 保持 OPEN。**
-> 规格：[P3_1_SPEC.md](P3_1_SPEC.md)；台账 `DECISION_LOG` P31-1…17；计划 `IMPLEMENTATION_PLAN` P3-1。
+> 规格：[P3_1_SPEC.md](../../P3_1_SPEC.md)；台账 `DECISION_LOG` P31-1…17；计划 `IMPLEMENTATION_PLAN` P3-1。
 
 ## 1. 交付内容
 
