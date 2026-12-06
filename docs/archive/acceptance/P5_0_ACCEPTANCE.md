@@ -1,7 +1,7 @@
 # P5-0 验收：实账一致性（052 四态实发 / 归行 / 一致性）
 
-> 批次：P5-0（[P5 交接登记](P5_HANDOVER_REGISTER.md) 顺序 3）；分支 `codex/p5-0-ledger-consistency`（起点 `master@23b9b61a`），最终代码 SHA **`8e5903c5`**；L3 在测试修复 SHA **`72dd0233`**（仅 `account-admin-guards` 并发断言，产品代码与 `8e5903c5` 相同）；**已按用户批准的 FL-13 例外合并 master `c76e15f0`**（parents `23b9b61a` + `5452f68b`），**052 已应用预览**（指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）。
-> 依据：[P5_0_SPEC.md](P5_0_SPEC.md)、[P5_0_DESIGN.md](P5_0_DESIGN.md)、[OUTBOUND_FACT_SPEC.md](OUTBOUND_FACT_SPEC.md)、`DECISION_LOG` P50-1…10、[P5_HANDOVER_REGISTER.md](P5_HANDOVER_REGISTER.md) §3。
+> 批次：P5-0（[P5 交接登记](../../P5_HANDOVER_REGISTER.md) 顺序 3）；分支 `codex/p5-0-ledger-consistency`（起点 `master@23b9b61a`），最终代码 SHA **`8e5903c5`**；L3 在测试修复 SHA **`72dd0233`**（仅 `account-admin-guards` 并发断言，产品代码与 `8e5903c5` 相同）；**已按用户批准的 FL-13 例外合并 master `c76e15f0`**（parents `23b9b61a` + `5452f68b`），**052 已应用预览**（指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）。
+> 依据：[P5_0_SPEC.md](../../P5_0_SPEC.md)、[P5_0_DESIGN.md](../design/P5_0_DESIGN.md)、[OUTBOUND_FACT_SPEC.md](../../OUTBOUND_FACT_SPEC.md)、`DECISION_LOG` P50-1…10、[P5_HANDOVER_REGISTER.md](../../P5_HANDOVER_REGISTER.md) §3。
 > 边界：本文件区分**代码完成 / 单测 L3 / E2E L3 / 预览应用 / 生产验收**；本批完成代码、单测 L3、E2E L3（FL-13 例外）与预览应用，**未做生产或实体设备验收**。合并按用户批准的 FL-13 例外执行，**FL-13 保持 OPEN（例外 ≠ 关闭）**。A5.5/A5.7 按 O1 归 P5-1；P5-0-D1 单列 OPEN；PDA/小程序冻结。
 
 ## 1. 交付事实

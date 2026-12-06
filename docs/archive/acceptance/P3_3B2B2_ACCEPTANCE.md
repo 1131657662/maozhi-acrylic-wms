@@ -2,7 +2,7 @@
 
 > 批次：P3-3b2b-2（P3-3b2b 的第二段）。功能分支 `codex/p3-3b2b2-reports-layers`（起点 `master@ad9702a`）。
 > **代码/L3 最终 `ab12de1`（t6 修 t4 F1–F6；t7 复审 pass）；L3 运行 HEAD `fd80c5a`（仅文档差异）**。**已按用户批准以 `--no-ff` 合并 master：merge `510a358`（parents `ad9702a` + `76dfb6d`），origin/master 同步 `510a358`**；合并后收尾在 `codex/p3-3b2b2-closeout`（**仅 docs/.dsh，不再合并**）。
-> 规格：[P3_3B2B2_SPEC.md](P3_3B2B2_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-2」P3B2B2-1…19；计划：`IMPLEMENTATION_PLAN` P3-3b2b-2；上一批：[P3_3B2B1_ACCEPTANCE.md](./archive/acceptance/P3_3B2B1_ACCEPTANCE.md)。
+> 规格：[P3_3B2B2_SPEC.md](../../P3_3B2B2_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-2」P3B2B2-1…19；计划：`IMPLEMENTATION_PLAN` P3-3b2b-2；上一批：[P3_3B2B1_ACCEPTANCE.md](../.././archive/acceptance/P3_3B2B1_ACCEPTANCE.md)。
 
 ## 1. 结论
 

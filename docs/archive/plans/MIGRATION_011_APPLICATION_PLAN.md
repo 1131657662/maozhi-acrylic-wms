@@ -144,4 +144,4 @@ B2_VERIFIED {
 
 开发API启动、登录、入库/出库/库存/盘点/编号/历史详情/月报读取均200。首次冒烟选中了软删历史入库导致404，已保留失败日志；改为可见历史单后重试通过。迁移后业务指纹比较在登录前完成；重试登录单列 sessions 5→6、operation_log 9→10，不将这些认证写入称为迁移零差异。
 
-原始证据：[目录](../.local/evidence/migration-011-20261109/)、[应用](../.local/evidence/migration-011-20261109/dev-up.log)、[副本演练](../.local/evidence/migration-011-20261109/rehearsal.log)、[指纹](../.local/evidence/migration-011-20261109/postflight.log)、[26项验收](../.local/evidence/migration-011-20261109/isolated-smoke.log)、[开发库冒烟](../.local/evidence/migration-011-20261109/dev-smoke-retry.log)。这是本地合成开发库应用，不是生产/实体设备验收。后续012状态见 B6A_ACCEPTANCE。
+原始证据：[目录](../../../.local/evidence/migration-011-20261109/)、[应用](../../../.local/evidence/migration-011-20261109/dev-up.log)、[副本演练](../../../.local/evidence/migration-011-20261109/rehearsal.log)、[指纹](../../../.local/evidence/migration-011-20261109/postflight.log)、[26项验收](../../../.local/evidence/migration-011-20261109/isolated-smoke.log)、[开发库冒烟](../../../.local/evidence/migration-011-20261109/dev-smoke-retry.log)。这是本地合成开发库应用，不是生产/实体设备验收。后续012状态见 B6A_ACCEPTANCE。

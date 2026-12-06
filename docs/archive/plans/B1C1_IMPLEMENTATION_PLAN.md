@@ -26,11 +26,11 @@
 
 以下为计划基线时识别的耦合点；原逻辑以计划基线 commit 为准，当前文件已改造：
 
-- [001_initial.up.sql:37](../apps/api/migrations/001_initial.up.sql#L37)：目录 barcode 单键；事实版本限制为 1，且外键引用旧目录。
-- [contracts/index.ts](../packages/contracts/src/index.ts)、[rows.ts](../apps/api/src/features/outbound/rows.ts)：基线事实/目录版本在契约和读取中写死为 1；现已放宽。
-- [repository.ts](../apps/api/src/features/outbound/repository.ts)：基线从当前目录获取旧事实商品归属，现读取不可变 context；[assemble.ts](../apps/api/src/features/outbound/assemble.ts)：基线直接序列化事实数组生成摘要，现用保持旧字段顺序的稳定投影。
-- [validate.ts](../apps/api/src/features/scan/validate.ts)：基线七天回传窗口及当前目录验证不适用于离线历史版；现按历史版接收且无过去七天限制。
-- [PDA FactBuilder.kt:12](../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/FactBuilder.kt#L12)：旧设备只支持 v1。本批只读检查，不改 Android 代码、不声称完成离线端验收。
+- [001_initial.up.sql:37](../../../apps/api/migrations/001_initial.up.sql#L37)：目录 barcode 单键；事实版本限制为 1，且外键引用旧目录。
+- [contracts/index.ts](../../../packages/contracts/src/index.ts)、[rows.ts](../../../apps/api/src/features/outbound/rows.ts)：基线事实/目录版本在契约和读取中写死为 1；现已放宽。
+- [repository.ts](../../../apps/api/src/features/outbound/repository.ts)：基线从当前目录获取旧事实商品归属，现读取不可变 context；[assemble.ts](../../../apps/api/src/features/outbound/assemble.ts)：基线直接序列化事实数组生成摘要，现用保持旧字段顺序的稳定投影。
+- [validate.ts](../../../apps/api/src/features/scan/validate.ts)：基线七天回传窗口及当前目录验证不适用于离线历史版；现按历史版接收且无过去七天限制。
+- [PDA FactBuilder.kt:12](../../../apps/pda/app/src/main/java/cn/maozhi/wms/pda/scan/FactBuilder.kt#L12)：旧设备只支持 v1。本批只读检查，不改 Android 代码、不声称完成离线端验收。
 
 2026-11-08 计划阶段只读检查：显式连接 `127.0.0.1:3307`，先设会话只读并使用只读事务；目录 **9018 条 / 141 规格 / 2707.9025 吨 / 全部 v1**，扫码事实 **0**，冻结记录 **0**，出库单 **415（全部历史来源）**。目录吨数仅用于迁移校验，不是库存或经营统计。当前样本没有事实，必须另用非空合成历史夹具验证迁移，不能将零行核对当作历史冻结/确认通过。
 

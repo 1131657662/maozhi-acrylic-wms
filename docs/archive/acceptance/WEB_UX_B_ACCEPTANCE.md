@@ -73,11 +73,11 @@
 
 | 场景 | 截图 |
 |---|---|
-| 中文错误提示 | [error-1440.png](../.local/evidence/web-ux-b/error-1440.png) |
-| 未保存离开确认 | [leave-confirm-1440.png](../.local/evidence/web-ux-b/leave-confirm-1440.png) |
-| 提交中按钮 | [submitting-1440.png](../.local/evidence/web-ux-b/submitting-1440.png) |
-| 基础资料文案 | [copy-master-1440.png](../.local/evidence/web-ux-b/copy-master-1440.png) |
-| 入库文案 | [copy-inbound-1440.png](../.local/evidence/web-ux-b/copy-inbound-1440.png) |
-| 报表文案 | [copy-report-1440.png](../.local/evidence/web-ux-b/copy-report-1440.png) |
-| 盘点文案 | [copy-stocktake-1440.png](../.local/evidence/web-ux-b/copy-stocktake-1440.png) |
-| 条码目录文案 | [copy-catalog-1440.png](../.local/evidence/web-ux-b/copy-catalog-1440.png) |
+| 中文错误提示 | [error-1440.png](../../../.local/evidence/web-ux-b/error-1440.png) |
+| 未保存离开确认 | [leave-confirm-1440.png](../../../.local/evidence/web-ux-b/leave-confirm-1440.png) |
+| 提交中按钮 | [submitting-1440.png](../../../.local/evidence/web-ux-b/submitting-1440.png) |
+| 基础资料文案 | [copy-master-1440.png](../../../.local/evidence/web-ux-b/copy-master-1440.png) |
+| 入库文案 | [copy-inbound-1440.png](../../../.local/evidence/web-ux-b/copy-inbound-1440.png) |
+| 报表文案 | [copy-report-1440.png](../../../.local/evidence/web-ux-b/copy-report-1440.png) |
+| 盘点文案 | [copy-stocktake-1440.png](../../../.local/evidence/web-ux-b/copy-stocktake-1440.png) |
+| 条码目录文案 | [copy-catalog-1440.png](../../../.local/evidence/web-ux-b/copy-catalog-1440.png) |

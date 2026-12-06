@@ -1,6 +1,6 @@
 # P5-0 实账一致性：本批理解 + 052 迁移设计
 
-> 批次：P5-0（[P5 交接登记](P5_HANDOVER_REGISTER.md) 顺序 3），规格 [P5_0_SPEC.md](P5_0_SPEC.md)。
+> 批次：P5-0（[P5 交接登记](../../P5_HANDOVER_REGISTER.md) 顺序 3），规格 [P5_0_SPEC.md](../../P5_0_SPEC.md)。
 > 基线：`master@23b9b61a`（P3-2 closeout merge）；`apps/api/migrations` 最新为 `051_stock_view_drop`，**下一号 052 未被占用**。
 > **迁移判断：本批需要 052**（发货行实发状态 + 盘盈发现行实际货主）。**t1 只交本批理解与设计**：不创建 `052_*.sql`、不改 `migrate.ts`/业务代码/测试/Web、不应用任何库、不合并 master；052 与 API 由 t2/t3 实现，Web 由 t4 实现，L3/收口由 t6 执行。
 > 冻结边界：PDA/微信小程序页面、P5-1 趟次/变更计划/行余量、P5-2 月单、P5-3 独立条码目录均不在本批。

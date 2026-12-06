@@ -260,7 +260,7 @@ b59b5ec feat(ui1): unify inbound pages with Ant Design Pro
 
 主数据开放方向、负库存禁止、数量更正公式、入账后日期锁定、重述视图和更正不得重复入收发量已有上位规则，不再次请求批准。来源映射、事务锁序、兼容路由、失败日志分表、打印凭证保管等由实现方形成具体修订；打印的地址/模板参数/旧PDF属于后续集成输入，不在本轮索要密钥。
 
-011 的备份、指纹、应用、冒烟与回退另见 [MIGRATION_011_APPLICATION_PLAN.md](MIGRATION_011_APPLICATION_PLAN.md)。本轮到文档入库结束，不开始任何功能批次。
+011 的备份、指纹、应用、冒烟与回退另见 [MIGRATION_011_APPLICATION_PLAN.md](./MIGRATION_011_APPLICATION_PLAN.md)。本轮到文档入库结束，不开始任何功能批次。
 
 ## 9. C01–C18定点修订闭环（本轮）
 

@@ -3,7 +3,7 @@
 > 批次：**P3-0e**（P3-0 库存真实性收尾段），分支 `codex/p3-0e-exceptions-cycle-count`，起点 `master@972eb0a5`（P2-6 合并后收尾）。本任务 t1 **只交付规格与 049 迁移判断**：不改产品代码、不建表、不写页面、不写样本库/预览库、不合并 master。
 > **2026-12-04 用户确认范围变更（t2 实现口径）**：循环盘点**必须支持件重桶层**（一张单只盘一层：`inventory_layer=aggregate|bucket`），聚合层口径保持；049 增 `cycle_count_bucket_snapshots`/`cycle_count_bucket_readings`，并把库存格暂停扩到**完整桶键**（货主+商品+可选批次+可选等级+具体件重克）。桶层回写只改 `stock_buckets.pieces` 与桶层流水，聚合层零变化。
 > 口径优先级：本文件 > `PRODUCT_MASTER` §6.2 的产品意图；与 `STOCKTAKE_SPEC`/`MULTI_OWNER_SPEC` §13.3 冲突处**只对「循环盘点」这一新单据类型按本文件**，全仓盘点（`stocktakes`）行为不变（§6.1）。
-> 实现与验收：t2（049+API）→ t3（Web+E2E）→ t4（独立验证与评审）→ t5（L3/验收/台账/`.dsh`）；验收记录 `P3_0E_ACCEPTANCE.md` 由收口批产出。
+> 实现与验收：t2（049+API）→ t3（Web+E2E）→ t4（独立验证与评审）→ t5（L3/验收/台账/`.dsh`）；验收记录 `./archive/acceptance/P3_0E_ACCEPTANCE.md` 由收口批产出。
 
 > **2026-12-05 页面收口设计（只登记，未实现）**：`/exceptions`、`/cycle-counts`、`/cycle-counts/:id` 的最终态与施工顺序见 [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md)、[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md) 和 [STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) P6-2…P6-4。该设计**不改本批业务口径**（异常包零库存副作用；循环盘点只锁抽中格、两层分开、只写差异行），只修页面结构/快照/审计/状态语义/危险操作层级。P5 完成并合并后按 P6-2 → P6-3 → P6-4 逐页施工，开工前再把本页范围登记到本规格/台账。
 
@@ -15,7 +15,7 @@
 | 涉及文件 | 本规格；`DECISION_LOG`（P3E-1…12）、`IMPLEMENTATION_PLAN`（本节 + 批次表行）、`DOMAIN_RULES` §11、`STOCKTAKE_SPEC` §18、`STOCK_PAGE_SPEC` P3-0e 段、`PRODUCT_MASTER` §5/§6.2/§7、`docs/README.md` 索引；实现清单见 §13。 |
 | 必须守住的不变量 | ① **异常包零库存副作用**：登记/作废前后 `stock`、`stock_journal`、`inventory_operations`、`stock_buckets` 指纹不变；不参与可用量/待发/报表/盘点差异；不拦截任何出库确认；不建包装/条码绑定。② **粗位置不是库存属性**：两列不进任何库存键/主键/唯一键，不参与数量、金额、负库存、盘点差异、报表口径与校验；不建库位主数据；不写流水。③ **循环盘点只锁抽中的库存格**：聚合层只暂停被抽中 `(仓+货主+商品)` 的聚合数量变动；件重桶层只暂停被抽中的**完整桶键**（仓+货主+商品+批次+等级+具体件重克）；同仓其他 cell/桶键、其他仓库、另一层写入照常；不写 `stocktake_windows`、不产生整仓暂停。④ **快照不可变**：`cycle_count_snapshots`/`cycle_count_bucket_snapshots` 只允许 INSERT（库层触发器拒绝 UPDATE/DELETE），范围创建后不可改/不可刷新。⑤ **差异只来自「实盘 − 快照」**：回写前当前库存（聚合包/吨或桶件数）必须等于快照（cell 已暂停，出现漂移即 409 不写）；只写差异行，零差异不写流水；聚合层不写桶层、桶层不写聚合层；不写发现行/盘盈行（聚合层指定商品的零账面行按差异写）。⑥ **同仓盘点互斥**：全仓盘点进行中不能建循环盘点，循环盘点进行中不能建全仓盘点；同仓同时最多一张进行中循环盘点（两层也只能串行）。⑦ **复用现有盘点入账语义**：差异流水 `operation_type='stocktake.post'`（中文「盘点回写」）、归属日=操作上海日、受会计期间关账守卫、负库存禁止、审计与幂等沿用；聚合层写聚合流水，桶层写桶流水（`inventory_layer='bucket'`、聚合列全 0）；**不新增 operation_type、不改报表类型映射**。⑧ **不改既有日常口径**：全仓盘点、入库/出库/调整/撤销/更正、桶层、报表、工作台在无循环盘点时的行为、SQL 结果与错误码不变；新增守卫只在存在进行中循环盘点时对锁定格生效。⑨ 端侧（PDA/小程序）不参与本批；Web 是唯一确认点。 |
 | 明确不做 | 循环盘点盲盘/揭示、盘盈发现行、只读导出（XLSX/CSV）、「只看差异/只看未盘」筛选、工作台待办/消息通知、端侧入口、异常包导出台账/图片附件/关联单据/重量/吨数、入库行粗位置字段、按区域筛选库存页、粗位置变更历史（只保留审计）、库位/垛位主数据、移库/移垛/容量、多租户/RBAC、P2-6/P3-1/P3-2/P5-1 任何改动、历史单据迁移。详见 §2.2。 |
-| 验证 | 本批 t1：文档一致性 + 049 判断可复核（结构逐项对照现有迁移；不改代码）。t2：049 up/down 演练（新表非空/新列有值拒绝回退）+ API 定向单测 + 旧库 fail closed/守卫 no-op + `check:preflight`/`build`/`openapi`。t3：受影响 E2E（台账页、库存页粗位置、循环盘点列表/详情/读数/预览/回写/作废/权限/空错态，1440/1280）。t5：L3 完整 test + 主/目录 E2E 分别记录（同 SHA 同条件一次），`P3_0E_ACCEPTANCE.md`、台账/计划/`.dsh`。 |
+| 验证 | 本批 t1：文档一致性 + 049 判断可复核（结构逐项对照现有迁移；不改代码）。t2：049 up/down 演练（新表非空/新列有值拒绝回退）+ API 定向单测 + 旧库 fail closed/守卫 no-op + `check:preflight`/`build`/`openapi`。t3：受影响 E2E（台账页、库存页粗位置、循环盘点列表/详情/读数/预览/回写/作废/权限/空错态，1440/1280）。t5：L3 完整 test + 主/目录 E2E 分别记录（同 SHA 同条件一次），`./archive/acceptance/P3_0E_ACCEPTANCE.md`、台账/计划/`.dsh`。 |
 
 ## 2. 范围与边界
 
@@ -630,11 +630,11 @@ CREATE TABLE cycle_count_cells (
 | API | `features/exception-packages/*`；`features/cycle-count/*`；`features/stock/rough-location/*`；`routes.ts`；写入守卫 `features/inventory/posting.ts`、`features/stock/bucket-switch/promote.ts`、`features/stocktake/create.ts`、`features/master-data/references.ts`；Web 读模型 `web-lists/stock`、`stock/bucket-router` |
 | Web | `apps/web/config/routes.ts`（两路由）；`features/exception-packages/*`；`features/cycle-count/*`；`features/stock/{rough-location-drawer,list-columns,workspace}.tsx`；`features/sidebar-menu`（入口/角标按现有机制） |
 | 测试 | `apps/api/tests/p3-0e-migration.test.ts`、`{exception-packages,cycle-count,cycle-count-buckets,stock-rough-location}.test.ts`；`tests/e2e/{exception-packages,cycle-count}.spec.ts`（粗位置可并入 stock 相关 spec）+ `tests/e2e/impact-map.json`；既有入/出库/调整/盘点/桶层回归 |
-| 文档 | 本规格；`DECISION_LOG` P3E-1…12；`IMPLEMENTATION_PLAN`；`DOMAIN_RULES` §11；`STOCKTAKE_SPEC` §18；`STOCK_PAGE_SPEC` P3-0e 段；`PRODUCT_MASTER`；`docs/README.md`；t5 补 `P3_0E_ACCEPTANCE.md`/`AUDIT_FINDINGS`/`.dsh` |
+| 文档 | 本规格；`DECISION_LOG` P3E-1…12；`IMPLEMENTATION_PLAN`；`DOMAIN_RULES` §11；`STOCKTAKE_SPEC` §18；`STOCK_PAGE_SPEC` P3-0e 段；`PRODUCT_MASTER`；`docs/README.md`；t5 补 `./archive/acceptance/P3_0E_ACCEPTANCE.md`/`AUDIT_FINDINGS`/`.dsh` |
 
 ## 14. 交接
 
 - **t2（API/049）**：先落 049（7 张表 + 粗位置列/索引 + cycle_counts.inventory_layer）+ `migrate.ts`/`schema-support` + down 守卫与演练；再异常包 → 粗位置 → 循环盘点（建单/两层读数/预览/两层回写/作废）→ 聚合层与桶层两组写入守卫 + 停用引用；契约/OpenAPI/单测同批；不得改 044–048、不得改日常数量口径、不得写样本库/预览。
 - **t3（Web/E2E）**：两新路由 + 库存页两列/抽屉 + 循环盘点**选层、聚合包/吨录入、桶键件数录入、差异/回写/作废**；不新增 UI 库、颜色/间距只用 token；1440/1280 截图、`impact-map`、定向 E2E；不改后端口径。
 - **t4（独立验证/评审）**：重点 049 回退守卫、异常包零副作用、粗位置不进键、cell 锁粒度与「不锁全仓」、快照不可变、漂移/关账/幂等/并发、与全仓盘点互斥、停用守卫、Web 权限与输入保留；verdict/findings。
-- **t5（收口）**：L3 最终 SHA（完整 test + 主/目录 E2E 分别记录）、`P3_0E_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN`/`DECISION_LOG`/`PRODUCT_MASTER`/`AUDIT_FINDINGS`/`.dsh`；**不合并 master，合并需用户明确批准**；不写样本库/预览。
+- **t5（收口）**：L3 最终 SHA（完整 test + 主/目录 E2E 分别记录）、`./archive/acceptance/P3_0E_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN`/`DECISION_LOG`/`PRODUCT_MASTER`/`AUDIT_FINDINGS`/`.dsh`；**不合并 master，合并需用户明确批准**；不写样本库/预览。

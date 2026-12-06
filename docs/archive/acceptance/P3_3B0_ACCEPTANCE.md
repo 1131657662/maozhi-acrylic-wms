@@ -2,7 +2,7 @@
 
 > 批次：P3-3b0（P3-3b 前置段）。功能分支 `codex/p3-3b0-bucket-base`（起点 `master@c1ad379`），已按用户批准以 `--no-ff` **合并 master：merge `f3523b1`（parents `c1ad379` + `c72b4b1`），origin/master 同步 `f3523b1`**；合并后收尾在 `codex/p3-3b0-closeout`（仅 docs/.dsh，不再合并）。
 > 迁移 **044**（`044_bucket_base.{up,down}.sql`）**已 staged 到 master，但未注册 `apps/api/src/db/migrate.ts`、未应用预览/开发样本库**；本批只交付规格 + DDL，不做入库建桶/出库扣桶/Web/端侧。
-> 规格：[P3_3B_SPEC.md](P3_3B_SPEC.md)；台账：`DECISION_LOG`「P3-3b0」P3B0-1…19；计划：`IMPLEMENTATION_PLAN` P3-3b0/P3-3b1。
+> 规格：[P3_3B_SPEC.md](../../P3_3B_SPEC.md)；台账：`DECISION_LOG`「P3-3b0」P3B0-1…19；计划：`IMPLEMENTATION_PLAN` P3-3b0/P3-3b1。
 
 ## 1. 结论
 

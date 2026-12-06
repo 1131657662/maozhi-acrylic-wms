@@ -57,11 +57,11 @@ B6c-2 的安全 API 测试全部纳入本轮 `npm run test`，包含匿名 401�
 
 | 状态 | 1440 | 1280 |
 |---|---|---|
-| 列表 | [截图](../.local/evidence/b6c-3-list-1440.png) | [截图](../.local/evidence/b6c-3-list-1280.png) |
-| 时间线 | [截图](../.local/evidence/b6c-3-timeline-1440.png) | [截图](../.local/evidence/b6c-3-timeline-1280.png) |
-| 详情 | [截图](../.local/evidence/b6c-3-detail-1440.png) | [截图](../.local/evidence/b6c-3-detail-1280.png) |
-| 失败筛选 | [截图](../.local/evidence/b6c-3-failed-1440.png) | [截图](../.local/evidence/b6c-3-failed-1280.png) |
-| 原始数据展开 | [截图](../.local/evidence/b6c-3-raw-1440.png) | [截图](../.local/evidence/b6c-3-raw-1280.png) |
+| 列表 | [截图](../../../.local/evidence/b6c-3-list-1440.png) | [截图](../../../.local/evidence/b6c-3-list-1280.png) |
+| 时间线 | [截图](../../../.local/evidence/b6c-3-timeline-1440.png) | [截图](../../../.local/evidence/b6c-3-timeline-1280.png) |
+| 详情 | [截图](../../../.local/evidence/b6c-3-detail-1440.png) | [截图](../../../.local/evidence/b6c-3-detail-1280.png) |
+| 失败筛选 | [截图](../../../.local/evidence/b6c-3-failed-1440.png) | [截图](../../../.local/evidence/b6c-3-failed-1280.png) |
+| 原始数据展开 | [截图](../../../.local/evidence/b6c-3-raw-1440.png) | [截图](../../../.local/evidence/b6c-3-raw-1280.png) |
 
 ## 完整验证
 

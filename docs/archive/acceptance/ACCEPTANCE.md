@@ -4,39 +4,39 @@
 
 - 2026-11-12：**B5c-1 多次发货、发满结单与短关**代码及本地自动化验证完成，test 295/295、build exit 0、完整 E2E 121/0（主 112 + catalog 9），三项 exit 均为 0。019 仅在随机测试库验证，未应用开发样本库；未合并、未推送。原始输出与后续边界见 [B5C_SPEC.md §15](../../B5C_SPEC.md#15-实施拆分与工作量)。
 
-- 2026-11-11：**B4d 人工实发与发货 #1** 代码与本地合成验证完成，test 252/252、build exit 0、E2E 117/117（主108 + catalog9）；未应用开发样本库，未合并或推送，详见 [B4D_ACCEPTANCE.md](../../B4D_ACCEPTANCE.md)。
+- 2026-11-11：**B4d 人工实发与发货 #1** 代码与本地合成验证完成，test 252/252、build exit 0、E2E 117/117（主108 + catalog9）；未应用开发样本库，未合并或推送，详见 [B4D_ACCEPTANCE.md](../acceptance/./B4D_ACCEPTANCE.md)。
 
-- 2026-11-11：**B6c 三小步完成并通过用户验收，240/116/0**（test 240/240、完整 E2E 116/0、build exit 0；三项 exit 均为 0），详见 [B6C_3_ACCEPTANCE.md](../../B6C_3_ACCEPTANCE.md)。
+- 2026-11-11：**B6c 三小步完成并通过用户验收，240/116/0**（test 240/240、完整 E2E 116/0、build exit 0；三项 exit 均为 0），详见 [B6C_3_ACCEPTANCE.md](../acceptance/./B6C_3_ACCEPTANCE.md)。
 
 ## B6c-3：操作记录页面与导出（2026-11-11）
 
-代码与本地验证完成：test 240/240、build exit 0、完整 E2E 116/0（主 107 + catalog 9），三项 exit 均为 0。真实 100000 条 XLSX 45.584 秒、无重复；100001 拒绝 422，过期视图 409，失败/取消无半文件。逐字段比对、10 张截图、完整结果及限制见 [B6C_3_ACCEPTANCE.md](../../B6C_3_ACCEPTANCE.md)。本地合成库/Chromium，用户验收通过，按授权随 B6c 统一合并推送。
+代码与本地验证完成：test 240/240、build exit 0、完整 E2E 116/0（主 107 + catalog 9），三项 exit 均为 0。真实 100000 条 XLSX 45.584 秒、无重复；100001 拒绝 422，过期视图 409，失败/取消无半文件。逐字段比对、10 张截图、完整结果及限制见 [B6C_3_ACCEPTANCE.md](../acceptance/./B6C_3_ACCEPTANCE.md)。本地合成库/Chromium，用户验收通过，按授权随 B6c 统一合并推送。
 
 ## B6c-2：安全查询与时间线（2026-11-11）
 
-用户验收通过：全量 test 238/238、最终审计补测 11/11、build exit 0、完整 E2E 114/0（主 105 + catalog 9），命令 exit 均为 0。原始失败、修正及最终结果见 [B6C_2_ACCEPTANCE.md](../../B6C_2_ACCEPTANCE.md)。仅 Chromium、本地合成库及开发样本库冒烟，分支未合并、未推送，B6c-3 当前进度见上节。
+用户验收通过：全量 test 238/238、最终审计补测 11/11、build exit 0、完整 E2E 114/0（主 105 + catalog 9），命令 exit 均为 0。原始失败、修正及最终结果见 [B6C_2_ACCEPTANCE.md](../acceptance/./B6C_2_ACCEPTANCE.md)。仅 Chromium、本地合成库及开发样本库冒烟，分支未合并、未推送，B6c-3 当前进度见上节。
 
 ## B6c-1：操作记录留证基础（2026-11-11）
 
-用户验收通过：test 227/227、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0。015 已备份后应用开发样本库，恢复校验 46 张数据表指纹一致；422 一条失败尝试、确认重放成功事件一条，页面冒烟由 B6c-2 补验通过。合并与远端 HEAD `c9311d8455214ebb188dfe30e5926073be9319a8`，push exit 0。结果与证据见 [B6C_1_ACCEPTANCE.md](../../B6C_1_ACCEPTANCE.md)，不代表生产验收。
+用户验收通过：test 227/227、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0。015 已备份后应用开发样本库，恢复校验 46 张数据表指纹一致；422 一条失败尝试、确认重放成功事件一条，页面冒烟由 B6c-2 补验通过。合并与远端 HEAD `c9311d8455214ebb188dfe30e5926073be9319a8`，push exit 0。结果与证据见 [B6C_1_ACCEPTANCE.md](../acceptance/./B6C_1_ACCEPTANCE.md)，不代表生产验收。
 
 ## 体验修复 B：系统文案与保护（2026-11-11）
 
-本地独立合成库验收与原始证据见 [WEB_UX_B_ACCEPTANCE.md](../../WEB_UX_B_ACCEPTANCE.md)，逐条文案清单见 [WEB_UX_B_COPY_CHANGES.md](WEB_UX_B_COPY_CHANGES.md)。A/B 两批均已按用户授权合并并推送。仅验证 Chromium，不代表其他浏览器、实体设备或生产验收。
+本地独立合成库验收与原始证据见 [WEB_UX_B_ACCEPTANCE.md](../acceptance/./WEB_UX_B_ACCEPTANCE.md)，逐条文案清单见 [WEB_UX_B_COPY_CHANGES.md](WEB_UX_B_COPY_CHANGES.md)。A/B 两批均已按用户授权合并并推送。仅验证 Chromium，不代表其他浏览器、实体设备或生产验收。
 
 本轮最终结果：test 212/212、build exit 0、完整 E2E 113/0（主 104 + catalog 9），三项 exit 均为 0；禁止词 50 → 0，四种重复提交场景均只产生 1 条记录或操作。
 
-- 2026-11-11：**B 批已完成、用户验收通过（212/113/0）**，合并及远端 HEAD `19ebad05a092f0ec7a8e47d8a832e62381697a97`、push exit 0；详见 [WEB_UX_B_ACCEPTANCE.md](../../WEB_UX_B_ACCEPTANCE.md)。
+- 2026-11-11：**B 批已完成、用户验收通过（212/113/0）**，合并及远端 HEAD `19ebad05a092f0ec7a8e47d8a832e62381697a97`、push exit 0；详见 [WEB_UX_B_ACCEPTANCE.md](../acceptance/./WEB_UX_B_ACCEPTANCE.md)。
 
 ## B6a-num：系统生成编码与三位单据号（2026-11-10）
 
-**B6a-num 已完成，用户验收通过：test 208/208、E2E 86/0（主 77 + catalog 9）、build exit 0（208/86/0），三项 exit 均为 0；014 已备份后应用 3307 开发样本库，预期结构差异及旧数据指纹核验通过。详见 [docs/B6A_NUM_ACCEPTANCE.md](../../B6A_NUM_ACCEPTANCE.md)。**
+**B6a-num 已完成，用户验收通过：test 208/208、E2E 86/0（主 77 + catalog 9）、build exit 0（208/86/0），三项 exit 均为 0；014 已备份后应用 3307 开发样本库，预期结构差异及旧数据指纹核验通过。详见 [docs/archive/acceptance/B6A_NUM_ACCEPTANCE.md](../acceptance/./B6A_NUM_ACCEPTANCE.md)。**
 
 开发样本库真实页面冒烟：C00001、W01、RK-20261110-001（待确认），库存未变；样本旧号 IN20261107001 查询打开成功。样本库没有 RK/CK 四位序号旧号，独立合成库 RK-20260101-0088 列表→详情复核 1/1、exit 0，不记作样本库存量验证。完整 208/86/0 为已验收基线，本轮未重新全量执行。固定 3 位、规则页只读；014 空库 up/down/up、非空拒绝回退见原验收。外部 UX 规范原样提交，体验修复批、B10 重编及 B6c 均未开始；不代表实体设备或生产验收。
 
 ## B6b：公共交互（2026-11-10）
 
-**B6b 已完成，用户验收通过：test 200/200、E2E 84/0（主 75 + catalog 9）、build exit 0，三项 exit 均为 0；013 已应用 3307 开发样本库，备份、结构指纹与列宽持久化冒烟通过。详见 [docs/B6B_ACCEPTANCE.md](../../B6B_ACCEPTANCE.md)。**
+**B6b 已完成，用户验收通过：test 200/200、E2E 84/0（主 75 + catalog 9）、build exit 0，三项 exit 均为 0；013 已应用 3307 开发样本库，备份、结构指纹与列宽持久化冒烟通过。详见 [docs/archive/acceptance/B6B_ACCEPTANCE.md](../acceptance/./B6B_ACCEPTANCE.md)。**
 
 1440/1280 四态无页面横向溢出，勾选/批量栏位移 0px；拖宽单号 100px 时其他列不变，显隐/顺序/宽度服务端保存。完整回归及本地开发库验收不代表生产或实体设备验收，B6c 未开始。
 
@@ -47,9 +47,9 @@
 
 ## B6a：主数据与单据快照（2026-11-10）
 
-批准范围已实现，012 已应用至本机 3307 开发样本库。迁移空库 up/down/up、非空拒绝回退、存量逐项资格报告、四类引用停用守卫、商品和联系人快照、车牌并发归一化均有原始输出；API/小程序测试 179 项、E2E 主套件 57 项与 catalog 套件 9 项、生产构建全部通过。逐条结果、迁移指纹、备份与日志位置见 [B6a 验收记录](../../B6A_ACCEPTANCE.md)。未执行生产迁移或实体设备验收。
+批准范围已实现，012 已应用至本机 3307 开发样本库。迁移空库 up/down/up、非空拒绝回退、存量逐项资格报告、四类引用停用守卫、商品和联系人快照、车牌并发归一化均有原始输出；API/小程序测试 179 项、E2E 主套件 57 项与 catalog 套件 9 项、生产构建全部通过。逐条结果、迁移指纹、备份与日志位置见 [B6a 验收记录](../acceptance/./B6A_ACCEPTANCE.md)。未执行生产迁移或实体设备验收。
 
-B6a 本轮复跑结果：test 179/179、build exit 0、E2E 66/0（主套件57 + catalog套件9）；详见 [docs/B6A_ACCEPTANCE.md](../../B6A_ACCEPTANCE.md)。
+B6a 本轮复跑结果：test 179/179、build exit 0、E2E 66/0（主套件57 + catalog套件9）；详见 [docs/archive/acceptance/B6A_ACCEPTANCE.md](../acceptance/./B6A_ACCEPTANCE.md)。
 
 ## B4a：边界修补（2026-11-08）
 

@@ -2,7 +2,7 @@
 
 ## 范围与环境
 
-基线为 B6c-1 合并提交 `c9311d8455214ebb188dfe30e5926073be9319a8`，当前分支 `codex/b6c-2-audit-projections`。仅实现用户批准的 B6c-2：安全查询、结构化详情、raw/trace 诊断与对象时间线，不开展统计条等 B6c-3 工作。没有新增迁移、索引或依赖；015 在开发样本库的应用记录见 [B6C_1_ACCEPTANCE.md](B6C_1_ACCEPTANCE.md)。
+基线为 B6c-1 合并提交 `c9311d8455214ebb188dfe30e5926073be9319a8`，当前分支 `codex/b6c-2-audit-projections`。仅实现用户批准的 B6c-2：安全查询、结构化详情、raw/trace 诊断与对象时间线，不开展统计条等 B6c-3 工作。没有新增迁移、索引或依赖；015 在开发样本库的应用记录见 [B6C_1_ACCEPTANCE.md](./B6C_1_ACCEPTANCE.md)。
 
 API 测试、EXPLAIN 与 E2E 使用本机 3307 随机 `maozhi_test_*` 独立合成库。开发样本库只复核已获授权的 015 冒烟证据；本批页面复核不重复创建或确认业务单据。仅验证 Chromium，不代表 Firefox/WebKit、实体设备或生产验收。
 

@@ -104,7 +104,7 @@
 
 ### E2E P0 止血批验收收口（2026-11-30；已合并 master：merge `5c9c638`；代码 HEAD `e939734`、收尾 `1f35f89`、origin/master 同步；t6 复核 pass）
 
-2026-11-30，E2E 稳定性 P0 止血批按 [E2E_STABILITY_AUDIT.md](E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量（1 worker、`--retries=1`）；提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），前置 `dc04d72` 仅审计文档。t6 只读复核 **verdict=pass**（逐项复算 + 补跑 `npm run test` 731/731），无阻塞项；验收见 [E2E_P0_ACCEPTANCE.md](./archive/acceptance/E2E_P0_ACCEPTANCE.md)，台账规则见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」与 [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md)。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master（merge `5c9c638`，代码 HEAD `e939734`、收尾 `1f35f89`），origin/master 同步；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）；未写样本库、未改业务语义。**
+2026-11-30，E2E 稳定性 P0 止血批按 [E2E_STABILITY_AUDIT.md](./archive/plans/E2E_STABILITY_AUDIT.md) §11 完成 P0-1…P0-4，并跑 W1 干净全量（1 worker、`--retries=1`）；提交 `49096e5`（证据留存）→ `9449c4b`（MySQL 清理/调参/回收）→ `b75a075`（登录收敛）→ `e939734`（paste 修复），前置 `dc04d72` 仅审计文档。t6 只读复核 **verdict=pass**（逐项复算 + 补跑 `npm run test` 731/731），无阻塞项；验收见 [E2E_P0_ACCEPTANCE.md](./archive/acceptance/E2E_P0_ACCEPTANCE.md)，台账规则见 [DECISION_LOG](DECISION_LOG.md)「E2E 稳定性 P0 止血与证据/台账门槛」与 [E2E_FLAKE_LEDGER.md](E2E_FLAKE_LEDGER.md)。**已于 2026-11-30 按用户授权以 `--no-ff` 合并 master（merge `5c9c638`，代码 HEAD `e939734`、收尾 `1f35f89`），origin/master 同步；合并后收尾在 `codex/e2e-p0-closeout`（仅 docs/.dsh）；未写样本库、未改业务语义。**
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
@@ -178,14 +178,14 @@
 
 ### 多货主 P1-5 回归收口（2026-11-29，pass；F1/F2 转后续批次，F3/F4 非阻塞）
 
-2026-11-29，P1-5 由设计收口批独立成员（reviewer）**只读**执行：核对 master `b29d333`（验证时 HEAD `17c4527`，其间提交均 docs-only、`apps/packages/scripts/tests` 差 0），完成 033 应用与 checksum、四表 owner 空值/孤儿、按货主分区的聚合对账、031↔033 逐仓逐品比对、联系人/默认货主/停用/同名约束与零「供应商」核对；复用 P1-3 完整 test **717/717**、主 E2E **372/372**、目录 E2E **20/20**、build exit 0 与迁移演练 PASS。**结论：pass，无阻塞项；P2 go = 有条件（F1 须在 P2-1/034 前修，F2 须在 P3-1 前修）**，见 [P1_5_REGRESSION.md](P1_5_REGRESSION.md) §8。下表 F1–F4 均为非阻塞；同记录 §8.1 的 F5/F6 为信息项（名称快照语义正确、`maozhi_dev_sample` 仍 031 属既定），此处不重复。
+2026-11-29，P1-5 由设计收口批独立成员（reviewer）**只读**执行：核对 master `b29d333`（验证时 HEAD `17c4527`，其间提交均 docs-only、`apps/packages/scripts/tests` 差 0），完成 033 应用与 checksum、四表 owner 空值/孤儿、按货主分区的聚合对账、031↔033 逐仓逐品比对、联系人/默认货主/停用/同名约束与零「供应商」核对；复用 P1-3 完整 test **717/717**、主 E2E **372/372**、目录 E2E **20/20**、build exit 0 与迁移演练 PASS。**结论：pass，无阻塞项；P2 go = 有条件（F1 须在 P2-1/034 前修，F2 须在 P3-1 前修）**，见 [P1_5_REGRESSION.md](./archive/acceptance/P1_5_REGRESSION.md) §8。下表 F1–F4 均为非阻塞；同记录 §8.1 的 F5/F6 为信息项（名称快照语义正确、`maozhi_dev_sample` 仍 031 属既定），此处不重复。
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
 |---|---|---|---|
 | AF-P1-5-1 | medium | **F1**：`scripts/verify-owner-base.ts` 失败分类过时——`defaultOwners` 期望 1 却按「≠0 即失败」判定；`legacyNull` 在 032 后新建货主时必然 >0（预览克隆 `S0002` 建于 032 之后）也被判失败；且硬编码 `.local/mysql/dev.json`（031 库），直跑 `npx tsx scripts/verify-owner-base.ts` 报 `Table 'maozhi_dev_sample.master_owners' doesn't exist` 并 exit 1；把同一检查集指向 033 克隆得 `failures=[[defaultOwners,1],[legacyNull,1]]`、exit 1 | **P2-1/迁移 034 前必须修或参数化**（同时写入 `IMPLEMENTATION_PLAN` P2-1 前置与 P2 开工门禁④）：改期望值表（`newOwnerColumns=5`、`defaultOwners=1`、`outboundOwnerNullable=0` 等）、`legacyNull` 降为信息项或按迁移时点核对、库名参数化并在验收记录写明库名。**本批只登记，不改脚本**（不写代码）；性质是验收工具误导，不是数据缺陷 |
-| AF-P1-5-2 | low | **F2**：`scripts/sql/verify-inventory-posting.sql` 的窗口函数按 `(warehouse_code, product_code)` 分区、**未含 `owner_code`**；该 SQL 被 `tests/e2e/inventory-posting.spec.ts` 直接执行并断言 `balanced=1`。P1-3 起同仓同商品可有两个货主，会跨货主串行产生 `chain_breaks>0` 的**假失败**（当前所有库只有默认货主数据，372/372 未暴露） | **P3-1 前必须修（硬门禁，已写入 `IMPLEMENTATION_PLAN` P3 前置与 P3-1 行）**：把 `PARTITION BY` 加 `owner_code`（或改测试口径）；P1-5 已用 owner 版 SQL 得到 0 不平衡（`P1_5_REGRESSION.md` §5.1-1/§8.1 F2）。本批只登记，不改 SQL/测试 |
+| AF-P1-5-2 | low | **F2**：`scripts/sql/verify-inventory-posting.sql` 的窗口函数按 `(warehouse_code, product_code)` 分区、**未含 `owner_code`**；该 SQL 被 `tests/e2e/inventory-posting.spec.ts` 直接执行并断言 `balanced=1`。P1-3 起同仓同商品可有两个货主，会跨货主串行产生 `chain_breaks>0` 的**假失败**（当前所有库只有默认货主数据，372/372 未暴露） | **P3-1 前必须修（硬门禁，已写入 `IMPLEMENTATION_PLAN` P3 前置与 P3-1 行）**：把 `PARTITION BY` 加 `owner_code`（或改测试口径）；P1-5 已用 owner 版 SQL 得到 0 不平衡（`./archive/acceptance/P1_5_REGRESSION.md` §5.1-1/§8.1 F2）。本批只登记，不改 SQL/测试 |
 | AF-P1-5-3 | low | **F3**：本地 3307 实例残留 **1226 个 `maozhi_*` 库**：`dev` 1、`dev_sample` 1、`preview` 1、`test_*` 217、`restore_*` 1004、`heat/theme` 2；其中 **56 个已应用 033**（按 `maozhi_` 前缀的 `dev` / `dev_sample` / `preview` / `test_*` / `restore_*` 枚举） | **非阻塞、后续处理**：不影响 P1-5 结论，但（a）「033 已应用」必须按库声明、不能笼统说「已迁移」，（b）实例资源占用与误连风险。清理属破坏性操作，须用户确认后另做；本批未删任何库 |
-| AF-P1-5-4 | low（证据边界） | **F4**：本地**没有任何非默认货主的单据/库存/流水持久数据**（56 个已应用 033 的库含预览克隆，`outbound/inbound/stock` 非默认货主计数均为 0）；「全货主合计 = 各货主之和」「多货主出库/盘点」「同名双货主」只有单测/E2E 证据（`owner-p1-3.test.ts`、`stocktake-owner-guard.test.ts`、`owner-filter.test.ts`、E2E `owner-filter.spec.ts`），无持久化数据证据；同名货主结构上允许（`name` 无唯一约束）但无专项用例 | **非阻塞、后续**：不得据此宣称「多货主数据已验收」；P2 期间库存零变化的前提下不构成阻塞；若需演示多货主数据，须另立受控造数/应用决定（备份 + 指纹 + 用户确认），不得静默写开发样本库（同 `P1_5_REGRESSION.md` §8.1 F4/§8.3 条件 D） |
+| AF-P1-5-4 | low（证据边界） | **F4**：本地**没有任何非默认货主的单据/库存/流水持久数据**（56 个已应用 033 的库含预览克隆，`outbound/inbound/stock` 非默认货主计数均为 0）；「全货主合计 = 各货主之和」「多货主出库/盘点」「同名双货主」只有单测/E2E 证据（`owner-p1-3.test.ts`、`stocktake-owner-guard.test.ts`、`owner-filter.test.ts`、E2E `owner-filter.spec.ts`），无持久化数据证据；同名货主结构上允许（`name` 无唯一约束）但无专项用例 | **非阻塞、后续**：不得据此宣称「多货主数据已验收」；P2 期间库存零变化的前提下不构成阻塞；若需演示多货主数据，须另立受控造数/应用决定（备份 + 指纹 + 用户确认），不得静默写开发样本库（同 `./archive/acceptance/P1_5_REGRESSION.md` §8.1 F4/§8.3 条件 D） |
 
 ### 多货主 P1-3 验收收口（已合并 master；merge `580ee89`；代码 HEAD `6c509d9`、收口提交 `20c6433`；评审 pass）
 
@@ -236,7 +236,7 @@
 
 ### 全栈审计 P2 量测 F10/F11/F12（F10、F11 已修；F12 维持跟踪）
 
-本机合成数据量测，规模按最小集：F10 基础/5 万/10 万行 `operation_log`、F11 1/50/200 条粘贴候选、F12 基础/1,000 条待确认入库。关键数据：备份读锁窗口约 0.51 s → 2.54 s → **8.18 s**，时间主要花在逐表基线指纹（OFFSET 分页近似平方增长）；粘贴清点 **200 条 = 200 次请求**，本机回环 0.80–0.87 s；通知扫描 1,000 个活跃对象**稳态约 1.48 s**、扫描状态 120 KB（包上限 64 MiB）。量测批未改代码、未改锁/原子性/去重规则；F16 未量测。详见 [量测报告](MEASUREMENT_F10_F12.md)。
+本机合成数据量测，规模按最小集：F10 基础/5 万/10 万行 `operation_log`、F11 1/50/200 条粘贴候选、F12 基础/1,000 条待确认入库。关键数据：备份读锁窗口约 0.51 s → 2.54 s → **8.18 s**，时间主要花在逐表基线指纹（OFFSET 分页近似平方增长）；粘贴清点 **200 条 = 200 次请求**，本机回环 0.80–0.87 s；通知扫描 1,000 个活跃对象**稳态约 1.48 s**、扫描状态 120 KB（包上限 64 MiB）。量测批未改代码、未改锁/原子性/去重规则；F16 未量测。详见 [量测报告](./archive/design/MEASUREMENT_F10_F12.md)。
 
 **F10 已修（2026-11-27，分支 `codex/fix-backup-lock`）**：备份逐表基线指纹改为主键键集分页（单列 `pk > ?`；复合主键展开为 `(a > ?) OR (a = ? AND b > ?)`），每页仍 500 行；内容哈希、锁语义与顺序、dump、恢复核验、任务/审计/失败重试不变，视图无主键保留 OFFSET 兜底。同机同日同驱动：10 万行基线 **7.84 s → 0.66 s（−91.6%）**、备份总耗时 **8.29 s → 1.18 s**、最大写等待 **8.17 s → 1.06 s**；5 万行 2.23 s → 0.46 s；增长比 3.51 → 1.44。项目测试 698/698、构建 exit 0。详见 [F10 备份持锁验收]()。
 
@@ -268,7 +268,7 @@ F12 仍维持跟踪、未改代码。
 
 ### 工作台首次失败重试与视图测试（已关闭）
 
-工作台与侧栏订阅首次失败后保留错误供手动刷新。车号关联测试使用工作台区块定位；两条列表测试在视图菜单核验选中态。用户确认范围内的测试修订各连续三次通过，最终完整主套件 344/344、目录 18/18。已随 `codex/workbench-refine@a695b60` 合入本地 master。[验收记录](WORKBENCH_REFINE_ACCEPTANCE.md)
+工作台与侧栏订阅首次失败后保留错误供手动刷新。车号关联测试使用工作台区块定位；两条列表测试在视图菜单核验选中态。用户确认范围内的测试修订各连续三次通过，最终完整主套件 344/344、目录 18/18。已随 `codex/workbench-refine@a695b60` 合入本地 master。[验收记录](./archive/acceptance/WORKBENCH_REFINE_ACCEPTANCE.md)
 
 ### 入库随货单号、车号前缀计数（跟踪中）
 
@@ -343,7 +343,7 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 
 ### 入库列表停在最左时右侧冻结阴影缺失（已修）
 
-入库自定义样式把右阴影也绑定到左侧滚动条件。`ffa6149` 删除三条覆盖后，原生表格在最左显示右阴影。双宽验收检查了默认列以及调整固定位置后的布局；表头与表身实际绘制一致。[验收记录](INBOUND_NATIVE_SHADOWS_ACCEPTANCE.md)
+入库自定义样式把右阴影也绑定到左侧滚动条件。`ffa6149` 删除三条覆盖后，原生表格在最左显示右阴影。双宽验收检查了默认列以及调整固定位置后的布局；表头与表身实际绘制一致。[验收记录](./archive/acceptance/INBOUND_NATIVE_SHADOWS_ACCEPTANCE.md)
 
 ### 下拉候选缺值时列位置不一致（已修）
 
@@ -438,7 +438,7 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 
 ### B8d 全栈审计 P1（2026-11-18，用户验收通过）
 
-编号对应[全栈审计](FULLSTACK_AUDIT.md)，不与既有 `AF-` 编号混用。[修复与验收记录](FULLSTACK_P1_ACCEPTANCE.md)含逐项复现与验证；合并提交 `a13c3c4`。
+编号对应[全栈审计](./archive/plans/FULLSTACK_AUDIT.md)，不与既有 `AF-` 编号混用。[修复与验收记录](./archive/acceptance/FULLSTACK_P1_ACCEPTANCE.md)含逐项复现与验证；合并提交 `a13c3c4`。
 
 | 编号 | 修复内容 | 修复提交 | 状态 |
 | --- | --- | --- | --- |
@@ -497,7 +497,7 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 | AF-058 | 11-15 | B7a-3 明细方向单选被空多选参数覆盖，查询仍显示全部方向 | `reports/filters.tsx` | 单选变化时移除旧多选参数；保留原回归断言，入库恢复24条且全范围对账不变 | 已修 B7a-3 `9cadae1` |
 | AF-059 | 11-15 | 新增报表对账行按外层宽度计算会裁切，周转/库龄合计标签落入默认隐藏列 | `BusinessList/table-summary`、报表合计 | 复用ResizeObserver读取表格实际宽度，按可见宽度换行；标签放默认可见列；1440/1280截图与容器/列对齐断言通过 | 已修 B7a-3 `9cadae1` |
 | AF-061 | 11-17 | 恢复前提预检409的明确提示被通用单据冲突文案覆盖 | `web/api/errors.ts`、维护页 | 仅恢复接口409且正文精确匹配时显示固定管理员提示；其他正文/接口/状态安全过滤不变。错误回归4/4、真实trust=0页面拒绝、恢复E2E3/3、build均通过；修复e975f33，功能合并c27bc7f | 已修 B8a-2 `c27bc7f` |
-| AF-062 | 11-19 | P2：热力图按日净额（入−出）着色。样本窗口 183 天，116 个已知日中有 51 天为负，全部落入「净减少」同一色块，无法区分这些天的收发忙闲 | 看板收发热力图；[开发样本库克隆窗口](B7C_3D_HEATMAP_EVIDENCE.md) | 建议以吞吐量（入库量绝对值＋出库量绝对值）显示忙闲，净额移至 tooltip。本次仅登记，不改指标 | 已修。改用吞吐量着色，净额列于 Tooltip 末行。[AF-062 验收](archive/acceptance/AF_062_063_ACCEPTANCE.md) |
+| AF-062 | 11-19 | P2：热力图按日净额（入−出）着色。样本窗口 183 天，116 个已知日中有 51 天为负，全部落入「净减少」同一色块，无法区分这些天的收发忙闲 | 看板收发热力图；[开发样本库克隆窗口](./archive/design/B7C_3D_HEATMAP_EVIDENCE.md) | 建议以吞吐量（入库量绝对值＋出库量绝对值）显示忙闲，净额移至 tooltip。本次仅登记，不改指标 | 已修。改用吞吐量着色，净额列于 Tooltip 末行。[AF-062 验收](archive/acceptance/AF_062_063_ACCEPTANCE.md) |
 
 ## 3. 页面与功能缺口
 

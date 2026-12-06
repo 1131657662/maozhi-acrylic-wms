@@ -2,7 +2,7 @@
 
 > 状态：**只读回归完成，结论 pass（无阻塞项）**；2 项验收工具缺陷登记为非阻塞（见 §8.1 F1/F2），未改代码、未写样本库、未合并。
 > 执行：2026-11-29（Asia/Shanghai），设计收口批独立成员（reviewer）；本记录只写回归证据与结论，不重复 `MULTI_OWNER_SPEC` §15.1/§16 的业务定义。
-> 规格依据：[MULTI_OWNER_SPEC.md](MULTI_OWNER_SPEC.md) §15.1 P1-5、§16.2 数据/迁移验收；[P1_1_OWNER_BASE_SPEC.md](P1_1_OWNER_BASE_SPEC.md) §9.2.1/§9.3；[P1_3_ACCEPTANCE.md](./archive/acceptance/P1_3_ACCEPTANCE.md)；[DECISION_LOG.md](DECISION_LOG.md)。
+> 规格依据：[MULTI_OWNER_SPEC.md](../../MULTI_OWNER_SPEC.md) §15.1 P1-5、§16.2 数据/迁移验收；[P1_1_OWNER_BASE_SPEC.md](../../P1_1_OWNER_BASE_SPEC.md) §9.2.1/§9.3；[P1_3_ACCEPTANCE.md](../.././archive/acceptance/P1_3_ACCEPTANCE.md)；[DECISION_LOG.md](../../DECISION_LOG.md)。
 > 口径优先级：`AGENTS.md` → `DOMAIN_RULES.md` → `MULTI_OWNER_SPEC.md` → 本记录。
 
 ## 1. 范围、口径与只读声明

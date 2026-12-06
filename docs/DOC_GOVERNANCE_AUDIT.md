@@ -17,11 +17,11 @@
 | `docs/api/` | **2** | `ENDPOINTS.md` + `openapi.json`（生成物/契约参考） |
 | `*_ACCEPTANCE*` | **103** | 均在顶层，按历史验收证据处理 |
 | `*_VALIDATION*` | **1** | `B4A_VALIDATION.md` |
-| `*_REGRESSION*` | **1** | `P1_5_REGRESSION.md` |
+| `*_REGRESSION*` | **1** | `./archive/acceptance/P1_5_REGRESSION.md` |
 | `B*` 顶层文件 | **39** | B 系列规格/验收/计划 |
 | `P*` 批次日志/规格（`^P\d`） | **50** | P1–P5 规格/设计/验收 |
 | 含「已废弃/被取代/仅登记/未实现/历史保留」标记的文件 | **68** | 其中现行文档多为「历史段」，不等于整份过期 |
-| 整份被取代（SUPERSEDED） | **2** | `UI_SPEC.md`、`UI_DESIGN_PLAN.md` |
+| 整份被取代（SUPERSEDED） | **2** | `UI_SPEC.md`、`./archive/superseded/UI_DESIGN_PLAN.md` |
 
 **标记分布**：42 个 ACTIVE 文档含历史段（如 `DECISION_LOG`、`PRODUCT_MASTER`、`README`），20 个 ARCHIVE 文档含历史标记，2 个 SUPERSEDED，4 个 references/api 文档含相关词。**不能按标记词批量归档**；只有标题/元信息明确「整份已废弃/被取代」才按整份处理。
 
@@ -56,7 +56,7 @@
 |---|---:|---|
 | 历史验收 `*_ACCEPTANCE` | 103 | 验收证据；只增不改；不删除 |
 | 历史验证 `*_VALIDATION` | 1 | `B4A_VALIDATION.md` |
-| 历史回归 `*_REGRESSION` | 1 | `P1_5_REGRESSION.md` |
+| 历史回归 `*_REGRESSION` | 1 | `./archive/acceptance/P1_5_REGRESSION.md` |
 | 已完成批次设计/旧计划/旧审计/旧设计 | 19 | 如 `P5_0_DESIGN`、`P5_1_DESIGN`、`ACCEPTANCE`、`B1C1_IMPLEMENTATION_PLAN`、`E2E_STABILITY_AUDIT`、`FULLSTACK_AUDIT`、`DOC_REVIEW`、`PARITY_MATRIX`、`THEME_TRIAL`、`DESIGN_DECISIONS`、`UPGRADE_PROPOSALS`、`MIGRATION_011_APPLICATION_PLAN`、`FOUNDATION_MIGRATION` 等 |
 
 ### 2.3 SUPERSEDED（2）
@@ -64,7 +64,7 @@
 | 文档 | 替代/处理 |
 |---|---|
 | `UI_SPEC.md` | 标题即「已废弃」；现行依据 `UX_STANDARDS.md`、`WEB_UX_SPEC.md` 与各页面 `*_SPEC.md`。保留历史，不再按本文实现 |
-| `UI_DESIGN_PLAN.md` | 2026-11-18 原始设计草稿；现行依据 `UX_STANDARDS`/`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`。保留历史 |
+| `./archive/superseded/UI_DESIGN_PLAN.md` | 2026-11-18 原始设计草稿；现行依据 `UX_STANDARDS`/`WEB_UX_SPEC`/`PAGE_REDESIGN_SPEC`。保留历史 |
 
 ### 2.4 T17 分类修正（2026-12-06）
 
@@ -84,7 +84,7 @@
 | `B6I_2_ACCEPTANCE.md` | 0 | 1（`B6I_2B_ACCEPTANCE.md`） | 先改归档内链接再移动 |
 | `HOVER_TOOLTIP_INVENTORY.md` | 0 | 1（`HOVER_TOOLTIP_ACCEPTANCE.md`） | 先改归档内链接再移动 |
 | `INBOUND_DETAIL_DESIGN_REVIEW.md` | 0 | 1（`INBOUND_READING_ORDER_ACCEPTANCE.md`） | 先改归档内链接再移动 |
-| `WEB_UX_B_COPY_CHANGES.md` | 0 | 2（`ACCEPTANCE.md`、`WEB_UX_B_ACCEPTANCE.md`） | 先改归档内链接再移动 |
+| `WEB_UX_B_COPY_CHANGES.md` | 0 | 2（`ACCEPTANCE.md`、`./archive/acceptance/WEB_UX_B_ACCEPTANCE.md`） | 先改归档内链接再移动 |
 
 > 另有 8 个候选无 ACTIVE markdown 入链但有 ACTIVE 文本提及：`B4A_VALIDATION`、`B5A_ACCEPTANCE`、`B7A_3_ACCEPTANCE`、`DESIGN_DECISIONS`、`FOUNDATION_MIGRATION`、`PARITY_MATRIX`、`UI_SPEC`、`UPGRADE_PROPOSALS`；移动前需改文字引用（其中 `UI_SPEC` 同时为 SUPERSEDED）。
 
@@ -101,9 +101,9 @@
 | `P3_0_ACCEPTANCE.md` | 5 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`REPORT_SPEC` 等 |
 | `TEST_PREFLIGHT_ACCEPTANCE.md` | 5 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` |
 | `AF_064_069_ACCEPTANCE.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`WEB_UX_SPEC` |
-| `B7C_3D_HEATMAP_EVIDENCE.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC` |
-| `E2E_STABILITY_AUDIT.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`E2E_FLAKE_LEDGER`、`IMPLEMENTATION_PLAN` 等 |
-| `MEASUREMENT_F10_F12.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`OUTBOUND_FACT_SPEC` |
+| `./archive/design/B7C_3D_HEATMAP_EVIDENCE.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC` |
+| `./archive/plans/E2E_STABILITY_AUDIT.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`E2E_FLAKE_LEDGER`、`IMPLEMENTATION_PLAN` 等 |
+| `./archive/design/MEASUREMENT_F10_F12.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`OUTBOUND_FACT_SPEC` |
 | `P2_6_ACCEPTANCE.md` | 4 | `IMPLEMENTATION_PLAN`、`MULTI_OWNER_CAPABILITY_AUDIT`、`P2_6_SPEC` 等 |
 | `P3_0C_ACCEPTANCE.md` | 4 | `AUDIT_FINDINGS`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`REPORT_SPEC` |
 | `P3_3B2B1_ACCEPTANCE.md` | 4 | `DECISION_LOG`、`IMPLEMENTATION_PLAN`、`P3_3B2B1_SPEC`、`PRODUCT_MASTER` |
@@ -126,7 +126,7 @@
 
 > 首批建议只做 **Phase 1（5 个）**；`Phase 2/3/4` 的链接改写成本高，等用户确认归档目录结构与命名后再做。**本任务不移动任何文件。**
 
-> **Phase 4 执行进展（2026-12-06 T17）**：Phase 4 分批计划与 4a/4b/4c/4d-a 已完成的 80 个 acceptance 见 [archive/INDEX.md](archive/INDEX.md) §7；`TEST_PREFLIGHT_ACCEPTANCE` 复核后保留 ACTIVE；本审计 §5 保留 T11 基线（109 待处理），当前剩余 28 见 INDEX §3/§7。审计基线数字不随执行回改。
+> **Phase 4 完成（2026-12-06 T18）**：Phase 1–4 全部归档完成，`archive/INDEX.md` §5 共 125 个已归档，候选 0；`TEST_PREFLIGHT_ACCEPTANCE` 复核后保留 ACTIVE（当前分类 ACTIVE 90 / ARCHIVE 123 / SUPERSEDED 2 = 125，见 §2.4）。本审计 §5 保留 T11 基线（109 待处理），执行结果以 INDEX §3/§5/§7 为准；审计基线数字不随执行回改。**docs 治理 Phase 1–4 完成；是否合并 `codex/docs-governance` 仍由用户批准。**
 
 ## 6. 建议删除清单
 

@@ -2,7 +2,7 @@
 
 > 批次：P3-3b2b-3（P3-3b 切换工具段）。功能分支 `codex/p3-3b2b3-bucket-switch`（起点 `master@4719a19e`）。
 > **代码/L3 最终 `ea2822c1`（t6 修 t4 F1–F6；t7 复审 pass）；t5 收尾仅 docs/.dsh（不改产品代码）**。**已按用户批准以 `--no-ff` 合并 master：merge `b0bd793`（parents `4719a19e` + `b7216d5`），origin/master 同步 `b0bd793`**；合并后收尾在 `codex/p3-3b2b3-closeout`（**仅 docs/.dsh，不再合并**）。
-> 规格：[P3_3B2B3_SPEC.md](../../P3_3B2B3_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-3」P3B2B3-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2b-3；上一批：[P3_3B2B2_ACCEPTANCE.md](../../P3_3B2B2_ACCEPTANCE.md)。
+> 规格：[P3_3B2B3_SPEC.md](../../P3_3B2B3_SPEC.md)；台账：`DECISION_LOG`「P3-3b2b-3」P3B2B3-1…11；计划：`IMPLEMENTATION_PLAN` P3-3b2b-3；上一批：[P3_3B2B2_ACCEPTANCE.md](../acceptance/./P3_3B2B2_ACCEPTANCE.md)。
 
 ## 1. 结论
 
