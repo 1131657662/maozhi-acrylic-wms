@@ -20,6 +20,7 @@ export const objectCopy = {
   hint: '计划不扣库，确认本次实发后计入库存。',
   posted: '本单已发清，可按资格核对更正或撤销。',
   terminal: '单据已终结，可查阅发货和操作记录。',
+  multiTripDateHint: '该出库单有多个趟次，整单业务日期更正不可用；请在已确认趟次上按趟更正。',
   balance: (label: string, packs: number, grams: number) => `${label} ${packs} 包 · ${tonnes(grams)} 吨`,
 };
 export const progressLabels = new Map([

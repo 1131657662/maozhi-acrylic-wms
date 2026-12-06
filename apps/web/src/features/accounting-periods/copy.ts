@@ -72,6 +72,8 @@ export const periodCopy = {
     carryoverTitle: '余量待提（只提示，不阻断关账）',
     carryoverEmpty: '该月没有余量待提',
     carryoverHint: '余量留原单，下月实际提走再计；余量待提不影响关账。',
+    carryoverSummary: (count: number, packages: number, weight: string) =>
+      `${count} 单 · ${packages} 包 / ${weight} 吨`,
     recordsTitle: '关账记录',
     recordsEmpty: '该月还没有关账记录',
     recordVersion: '版本',
@@ -91,7 +93,10 @@ export const periodCopy = {
     version: (version: number) => `本次关账将生成关账版本 v${version}。`,
     blocked: '该月还有本月已发生待入账作业，不能关账',
     blockedHint: '先确认入库、确认趟次、归入待归行或关闭作业会话后再关账。',
-    carryoverNote: (count: number) => `该月还有 ${count} 单余量待提；只提示，不阻断关账。`,
+    carryoverNote: (count: number, packages?: number, weight?: string) =>
+      packages === undefined || weight === undefined
+        ? `该月还有 ${count} 单余量待提；只提示，不阻断关账。`
+        : `该月还有 ${count} 单余量待提（${packages} 包 / ${weight} 吨）；只提示，不阻断关账。`,
     ok: '确认关账',
     cancel: '取消',
     success: (period: string, version: number) => `${period} 已关账，关账版本 v${version}`,

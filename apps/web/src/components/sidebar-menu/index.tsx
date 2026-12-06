@@ -20,7 +20,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   {
     key: 'group-reports',
     name: '报表分析',
-    paths: ['/reports/details', '/reports/monthly', '/reports/turnover', '/reports/aging'],
+    paths: ['/reports/details', '/reports/monthly', '/reports/turnover', '/reports/aging', '/statements'],
   },
   { key: 'group-master', name: '资料与配置', paths: ['/master-data', '/catalog', '/system/document-numbering'] },
   { key: 'group-system', name: '系统管理', paths: ['/audit', '/maintenance'] },

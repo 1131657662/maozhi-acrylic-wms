@@ -5,6 +5,7 @@ import { ApiError } from '../../../api/client';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
 import { RequestError } from '../../../components/RequestError';
 import { useWorkList } from '../../work-list/use-work-list';
+import { useIsAdmin } from '../../auth/role-gate';
 import type { OutboundDocument } from '../object-header';
 import { CurrentTripCard, EmptyTripCard } from './trip-current';
 import { TripHistory } from './trip-history';
@@ -17,6 +18,7 @@ import { PendingItemsPanel } from './pending-items-panel';
 import { AssignPendingDialog } from './assign-pending-dialog';
 import { LineSourceDrawer } from './source-drawer';
 import { ChangeVehicleDialog, CancelTripDialog } from './trip-dialogs';
+import { TripDateCorrectionDrawer } from './trip-date-correction';
 import { p51Copy as text } from './copy';
 import { lineLoads, pendingByProduct } from './loads';
 import { usePendingItems } from './use-pending-items';
@@ -32,6 +34,7 @@ interface Props {
 
 export function TripsSection({ order, editable }: Props) {
   const { message } = App.useApp();
+  const admin = useIsAdmin();
   const trips = useTrips(order.id);
   const current = trips.data?.current ?? null;
   const detail = useTripDetail(order.id, current?.id);
@@ -47,6 +50,7 @@ export function TripsSection({ order, editable }: Props) {
   const [endLine, setEndLine] = useState<OrderLine | null>(null);
   const [assignLine, setAssignLine] = useState<OrderLine | null>(null);
   const [sourceLine, setSourceLine] = useState<OrderLine | null>(null);
+  const [correctingTrip, setCorrectingTrip] = useState<Trip | null>(null);
 
   const loads = lineLoads(detail.data ?? null, workList.data ?? null);
   const pendingProduct = pendingByProduct(pending.data ?? null, 'pending');
@@ -115,7 +119,10 @@ export function TripsSection({ order, editable }: Props) {
         <EmptyTripCard nextTripNo={trips.data.nextTripNo} editable={editable} />
       )}
 
-      <TripHistory trips={trips.data.items.filter((trip) => trip.id !== current?.id)} />
+      <TripHistory
+        trips={trips.data.items.filter((trip) => trip.id !== current?.id)}
+        onCorrectDate={admin ? setCorrectingTrip : undefined}
+      />
       <VehicleHistory items={vehicleChanges.data?.items ?? []} />
 
       <section className="p51-balance" aria-label={text.lineTitle}>
@@ -189,6 +196,13 @@ export function TripsSection({ order, editable }: Props) {
         />
       )}
       {planOpen && <PlanChangeDrawer open order={order} loads={loads} close={() => setPlanOpen(false)} />}
+      {correctingTrip ? (
+        <TripDateCorrectionDrawer
+          orderId={order.id}
+          trip={correctingTrip}
+          onClose={() => setCorrectingTrip(null)}
+        />
+      ) : null}
       <LineSourceDrawer
         open={Boolean(sourceLine)}
         line={sourceLine}

@@ -73,6 +73,7 @@
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts",
+      "tests/e2e/p5-2-owner-statements.spec.ts",
       "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/shipment-corrections.spec.ts",
@@ -191,7 +192,10 @@
       "tests/e2e/web-list-states.spec.ts",
       "tests/e2e/web-lists.spec.ts"
     ],
-    "apps/web/src/features/accounting-periods/": ["tests/e2e/period-close.spec.ts"],
+    "apps/web/src/features/accounting-periods/": [
+      "tests/e2e/p5-2-owner-statements.spec.ts",
+      "tests/e2e/period-close.spec.ts"
+    ],
     "apps/web/src/features/maintenance/": [
       "tests/e2e/bucket-switch.spec.ts",
       "tests/e2e/maintenance-restore.spec.ts",
@@ -274,7 +278,12 @@
     "apps/web/src/components/JournalTypeTag/": ["tests/e2e/stock-movements.spec.ts", "tests/e2e/web-exports.spec.ts"],
     "apps/web/src/components/loading/": ["tests/e2e/web-loading-route.spec.ts"],
     "apps/web/src/components/owner-filter/": ["tests/e2e/owner-filter.spec.ts"],
-    "apps/web/src/components/sidebar-menu/": ["tests/e2e/sidebar-ia.spec.ts", "tests/e2e/sidebar-table-layout.spec.ts"],
+    "apps/web/src/components/sidebar-menu/": [
+      "tests/e2e/p5-2-owner-statements.spec.ts",
+      "tests/e2e/sidebar-ia.spec.ts",
+      "tests/e2e/sidebar-table-layout.spec.ts"
+    ],
+    "apps/web/src/features/statements/": ["tests/e2e/p5-2-owner-statements.spec.ts"],
     "apps/web/src/components/StatusTag/": [
       "tests/e2e/document-lifecycle.spec.ts",
       "tests/e2e/list-status-layout.spec.ts",
@@ -306,6 +315,7 @@
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/period-close.spec.ts",
+      "tests/e2e/p5-2-owner-statements.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stocktake-discovery.spec.ts",
       "tests/e2e/stocktake.spec.ts"
@@ -340,7 +350,8 @@
     ],
     "apps/api/src/features/date-corrections/": [
       "tests/e2e/date-correction-state.spec.ts",
-      "tests/e2e/date-corrections.spec.ts"
+      "tests/e2e/date-corrections.spec.ts",
+      "tests/e2e/p5-2-owner-statements.spec.ts"
     ],
     "apps/api/src/features/document-lifecycle/": [
       "tests/e2e/document-draft-conflicts.spec.ts",
@@ -375,6 +386,7 @@
     "apps/api/src/features/inventory/": [
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inventory-posting.spec.ts",
+      "tests/e2e/p5-2-owner-statements.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stock-aging-summary.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
@@ -426,8 +438,10 @@
       "tests/e2e/outbound-object.spec.ts",
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
-      "tests/e2e/p5-1-trips-plan.spec.ts"
+      "tests/e2e/p5-1-trips-plan.spec.ts",
+      "tests/e2e/p5-2-owner-statements.spec.ts"
     ],
+    "apps/api/src/features/statements/": ["tests/e2e/p5-2-owner-statements.spec.ts"],
     "apps/api/src/features/reports/": [
       "tests/e2e/report-derived.spec.ts",
       "tests/e2e/report-interactions.spec.ts",

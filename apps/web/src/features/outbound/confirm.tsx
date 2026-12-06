@@ -142,7 +142,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           {shipments && <ShipmentRecords data={shipments} />}
         </section>
         <WorkListPanel order={order} readOnly={readOnly} />
-        <OrderLookups order={order} readOnly={readOnly} />
+        <OrderLookups order={order} readOnly={readOnly} tripCount={trips.data?.items.length ?? 0} />
         <CustomFieldReadonlySection objectType="outbound_header" values={order.customFields} />
         <DocumentAudit kind="outbound" id={order.id} />
       </div>

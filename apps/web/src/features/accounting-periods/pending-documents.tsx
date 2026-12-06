@@ -180,6 +180,11 @@ export function PendingDocuments({
       <PendingSection
         title={t.detail.carryoverTitle}
         total={pending.carryover.count}
+        summary={t.detail.carryoverSummary(
+          pending.carryover.count,
+          pending.carryover.packages,
+          tonnes(pending.carryover.weightGrams),
+        )}
         truncated={pending.carryover.truncated}
         testId={`${testId}-carryover`}
       >
@@ -205,6 +210,7 @@ function PendingSection(props: {
   title: string;
   total: number;
   truncated: boolean;
+  summary?: string;
   children: ReactNode;
 }) {
   return (
@@ -213,7 +219,8 @@ function PendingSection(props: {
         title={props.title}
         extra={
           <Typography.Text type="secondary" data-testid={`${props.testId}-total`}>
-            {totalText({ total: props.total, truncated: props.truncated })}
+            {props.summary ?? totalText({ total: props.total, truncated: props.truncated })}
+            {props.summary && props.truncated ? ` · ${t.detail.pendingTruncated(PERIOD_UI.pendingLimit)}` : ''}
           </Typography.Text>
         }
       />

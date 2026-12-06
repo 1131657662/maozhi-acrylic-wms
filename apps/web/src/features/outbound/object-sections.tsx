@@ -8,6 +8,9 @@ import { detailCopy as text } from '../inbound/detail-copy';
 import { objectCopy as t } from './object-copy';
 import { Facts } from './facts';
 import type { OutboundDocument } from './object-header';
+import { Alert } from 'antd';
+import { spacing } from '../../theme/design-tokens';
+import { objectCopy } from './object-copy';
 
 type Props = { order: OutboundDocument; readOnly: boolean };
 export function OrderOperations({ order, readOnly }: Props) {
@@ -29,8 +32,9 @@ export function OrderOperations({ order, readOnly }: Props) {
     </>
   );
 }
-export function OrderLookups({ order, readOnly }: Props) {
+export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripCount?: number }) {
   const admin = useIsAdmin();
+  const multipleTrips = tripCount >= 2;
   const fields = [
     [t.owner, order.ownerName ?? '历史未记录'],
     [t.customer, order.customerName],
@@ -48,9 +52,18 @@ export function OrderLookups({ order, readOnly }: Props) {
   ];
   return (
     <div className="receipt-lookups">
+      {multipleTrips ? (
+        <Alert
+          type="info"
+          showIcon
+          title={objectCopy.multiTripDateHint}
+          style={{ marginBottom: spacing[8] }}
+          data-testid="multi-trip-date-hint"
+        />
+      ) : null}
       <DateCorrectionPanel
         target={{ kind: 'outbound', id: order.id }}
-        readOnly={readOnly || !admin}
+        readOnly={readOnly || !admin || multipleTrips}
         renderHistory={(history, content) => (
           <details>
             <summary>
