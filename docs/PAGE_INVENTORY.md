@@ -6,7 +6,7 @@
 
 > **P9 报表分析 REPORTS-v1（2026-12-06 登记，待实现）**：最终 6 张报表替代旧四页——`/reports/details`、`/reports/stock-summary`（旧 `/reports/monthly` 重定向）、`/reports/stock-ledger`（复用 `/stock/journal`，侧栏一次）、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`。无页面内报表 tabs、无报表中心/收藏页/批次页；批次只做字段。详见 `REPORTS_UI_OPTIMIZATION_PLAN.md` 与 `DECISION_LOG` P9。
 >
-> **P5-2 货主对账单（2026-12-06 规格，待实现）**：`/statements` 是报表分析组内**独立第 7 入口/对账文档**，详情 `/statements/:id` 隐藏；**不属 P9 六张报表，不并入报表中心、不加页内 tabs**。P5-2 后报表分析组 5 项、侧栏 18 项；P9 后为 6 张报表 + 对账单 = 7 项。详见 `P5_2_SPEC.md`、`P5_2_DESIGN.md` 与 `DECISION_LOG` P52-6。
+> **P5-2 货主对账单（2026-12-06 规格，待实现）**：`/statements` 是报表分析组内**独立第 7 入口/对账文档**，详情 `/statements/:id` 隐藏；**不属 P9 六张报表，不并入报表中心、不加页内 tabs**。P5-2 后报表分析组 5 项、侧栏 18 项、`hideInMenu` 12 条；P9 后为 6 张报表 + 对账单 = 7 项。详见 `P5_2_SPEC.md`、`P5_2_DESIGN.md` 与 `DECISION_LOG` P52-6。
 
 ## 1. 读法与列定义
 
@@ -21,9 +21,9 @@
 
 ## 2. 路由矩阵（P1 基线 + P3-0e/P5-2 追加）
 
-**2026-12-06 只读核对（不得再用 27/15/16 旧数字）**：`apps/web/config/routes.ts` 共 **30 条** path（28 个业务页 + 登录 + 404）、11 条 `hideInMenu`；`apps/web/src/components/sidebar-menu/index.tsx` 六组 **17 项**（2/2/4/4/3/2）；`tests/e2e/sidebar-ia.spec.ts` 断言可见 17 项。28 个业务页 = 17 侧栏 + 2 页头入口（消息中心、个人中心）+ 9 个隐藏业务路由（`/stocktakes/new`、`/stocktakes/:id`、`/cycle-counts/:id`、`/inbound/new`、`/inbound/:id`、`/outbound/new`、`/outbound/:id/edit`、`/outbound/:id`、`/stock/journal`）。
+**2026-12-06 只读核对（不得再用 27/15/16 旧数字）**：P5-1 基线 `apps/web/config/routes.ts` 共 **30 条** path（28 个业务页 + 登录 + 404）、11 条 `hideInMenu`；P5-2 后 T4 实测 **32 条 path、12 条 `hideInMenu`、侧栏 18 项、报表分析 5 项**。`apps/web/src/components/sidebar-menu/index.tsx` P5-1 基线六组 **17 项**（2/2/4/4/3/2）；`tests/e2e/sidebar-ia.spec.ts` P5-1 断言可见 17 项。28 个业务页 = 17 侧栏 + 2 页头入口（消息中心、个人中心）+ 9 个隐藏业务路由（`/stocktakes/new`、`/stocktakes/:id`、`/cycle-counts/:id`、`/inbound/new`、`/inbound/:id`、`/outbound/new`、`/outbound/:id/edit`、`/outbound/:id`、`/stock/journal`）；P5-2 加 `/statements/:id` 后为 10 隐藏业务 +2 页头 = `hideInMenu` 12。
 
-下表 01–27 是 **P1 基线编号（历史保留，避免破坏 `PAGE_REDESIGN_SPEC` #26 等引用）**；P3-0e 的 3 条与 P5-2 的 2 条按规则追加在 28–32，物理注册顺序以 `routes.ts` 为准。**当前 30 条；P5-2 后 32 条、侧栏 18 项；B9 后 33 条、侧栏 19 项；P5-2+B9+P9 后 35 条、侧栏 21 项**（P9 为登记推算，见 `P5_2_SPEC` §3.2）。
+下表 01–27 是 **P1 基线编号（历史保留，避免破坏 `PAGE_REDESIGN_SPEC` #26 等引用）**；P3-0e 的 3 条与 P5-2 的 2 条按规则追加在 28–32，物理注册顺序以 `routes.ts` 为准。**当前 30 条；P5-2 后 32 条、侧栏 18 项、`hideInMenu` 12；B9 后 33 条、侧栏 19 项；P5-2+B9+P9 后 35 条、侧栏 21 项**（P9 为登记推算，见 `P5_2_SPEC` §3.2）。
 
 | # | 路由 | 入口 | 类型 | 阶段 | 货主 / 批次 / 层 | 查询维度 | 主操作 | 空 / 错 / 禁用 | 打印 / 导出 | 权限 |
 |---:|---|---|---|---|---|---|---|---|---|---|

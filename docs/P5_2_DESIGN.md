@@ -16,8 +16,8 @@
 |---|---|
 | 分支/起点 | `master@1f923f4d`（P5-1 closeout 合并后）；worktree `.local/p5-2-work` 工作区干净 |
 | 迁移 | `apps/api/migrations` 最新 **053**（P5-1，已合并并应用预览）；**054 可用**，归 P5-2 |
-| 路由 | `apps/web/config/routes.ts` 30 条 path、11 条 `hideInMenu`；见 `P5_2_SPEC` §3 |
-| 侧栏 | `SIDEBAR_GROUPS` 六组 2/2/4/4/3/2 = **17 项**；`sidebar-ia.spec.ts` 断言 17 |
+| 路由 | P5-1 基线 `apps/web/config/routes.ts` 30 条 path、11 条 `hideInMenu`；**P5-2 后实测 32 条 path、12 条 `hideInMenu`**（见 `P5_2_SPEC` §3.1/§3.2） |
+| 侧栏 | P5-1 基线 `SIDEBAR_GROUPS` 六组 2/2/4/4/3/2 = 17 项；**P5-2 后 18 项**；`sidebar-ia.spec.ts` P5-1 断言 17 |
 | 相关实现 | 会计期间 pending 仍在 `accounting-periods/pending.ts`：出库按 `open/partially_shipped` 整单剩余拦截（P5-2 要改为 `unposted`/`carryover` 分离）；日期更正为 `/:kind/:id/date-corrections` 整单路径；P5-1 已有 `outbound_trips`/`outbound_shipments.trip_id`；无月单表/接口 |
 | 相关生效决定 | `P50-1…10`（四态实发）、`P51-1…15`（趟次/计划变更/待归行）、2026-12-05「PDA 整趟离线与每月货主对账单」「跨月提货对账」「已发月单更正」、`P3-0d` 关账、`P9` 六报表 |
 | 明确不做 | PDA/小程序页面与队列、B9 积木/正式样张、计费/单价/费用、按趟重开/改车号/改数量、历史单据迁移、多租户/RBAC/审批、库存键/桶键/`stock_journal` 结构/既有报表默认口径、报表中心/页内 tabs |

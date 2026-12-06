@@ -67,11 +67,11 @@
 | —（不在侧栏） | 消息中心 | `/messages` | 页头铃铛，唯一入口（§1.3） |
 | —（不在侧栏） | 个人中心 | `/me` | 页头账号菜单 |
 
-不进侧栏的隐藏业务路由：`/inbound/new`、`/inbound/:id`、`/outbound/new`、`/outbound/:id/edit`、`/outbound/:id`、`/stocktakes/new`、`/stocktakes/:id`、`/cycle-counts/:id`、`/stock/journal`、`/statements/:id`（P5-2，每个版本一条记录）；独立页：`/user/login`、`/*`（404）。隐藏路由与独立页不因侧栏分组改变路径或入口。
+不进侧栏的隐藏业务路由：`/inbound/new`、`/inbound/:id`、`/outbound/new`、`/outbound/:id/edit`、`/outbound/:id`、`/stocktakes/new`、`/stocktakes/:id`、`/cycle-counts/:id`、`/stock/journal`、`/statements/:id`（P5-2，每个版本一条记录）；独立页：`/user/login`、`/*`（404）。**P5-2 后 `hideInMenu` 合计 12 = 上述 10 条隐藏业务路由 + 页头入口 `/messages`、`/me`**。隐藏路由与独立页不因侧栏分组改变路径或入口。
 
 **P1 起**「基础资料」页内六个页签：商品、分类、仓库、客户、**货主**、车辆——原「供应商」页签**原位改名**为「货主」，页签数与顺序不变。**P2 起**增加第七个页签「字段配置」（路由 `/master-data?tab=custom-fields`，不建三级菜单），P1 阶段该页签不出现。**侧栏阶段口径（2026-12-06 实测）**：当前 **17 项**（P3-0e 库存组新增 2 项）；**P5-2 起 18 项**（报表分析组新增「货主对账单」，详情隐藏）；**B9 起 19 项**（打印配置页，C17 明确例外）；字段配置页签本身不增项（`DECISION_LOG` P3E-14 / P52-6 / B9）。页签 key 与界面文案：`products`商品 / `categories`分类 / `warehouses`仓库 / `customers`客户 / `owners`货主 / `vehicles`车辆 /（P2）`custom-fields`字段配置。
 
-页面清单（类型、阶段、货主/批次/层、查询维度、主操作、空/错/禁用、打印/导出、权限，以及「页面增强 vs 新建路由」的判定）统一记在 [页面清单矩阵](PAGE_INVENTORY.md)；本节只定入口与层级。**当前 30 条业务路由**（17 侧栏 + 2 页头 + 9 隐藏 + 登录/404）；**P5-2 起 32 条**（`/statements` + 隐藏 `/statements/:id`、侧栏 18）；**B9 起 33 条、侧栏 19**（`/print-config`，C17 明确例外），须随 B9 批登记台账并重跑侧栏 IA 回归；交互见 §8 与 `PRINT_SPEC` §10。
+页面清单（类型、阶段、货主/批次/层、查询维度、主操作、空/错/禁用、打印/导出、权限，以及「页面增强 vs 新建路由」的判定）统一记在 [页面清单矩阵](PAGE_INVENTORY.md)；本节只定入口与层级。**当前 30 条业务路由**（17 侧栏 + 2 页头 + 9 隐藏 + 登录/404）；**P5-2 起 32 条、`hideInMenu` 12**（`/statements` + 隐藏 `/statements/:id`、侧栏 18）；**B9 起 33 条、侧栏 19**（`/print-config`，C17 明确例外），须随 B9 批登记台账并重跑侧栏 IA 回归；交互见 §8 与 `PRINT_SPEC` §10。
 **P3-0e 起**新增 `/cycle-counts`、`/cycle-counts/:id`（隐藏详情）、`/exceptions` 三条业务路由，侧栏「库存」组 15→17 项，见 `DECISION_LOG` P3E-14；**P5-2 起**新增 `/statements` 与隐藏 `/statements/:id`，侧栏「报表分析」组 4→5 项，见 `DECISION_LOG` P52-6；路由总数以 `apps/web/config/routes.ts` 为准，本表不再固定旧数字。
 
 ### 1.1 侧栏信息架构（2026-11-27 生效）
