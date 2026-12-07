@@ -135,6 +135,7 @@ async function uploadViaApi(page: Page, owner: Owner, content: string) {
 async function publishViaApi(page: Page, owner: Owner, version: { versionId: number; baseRevision: number; contentSha256: string }) {
   void owner;
   void page;
+  await clearCatalogPublicationGate();
   // 主套件 API 默认关闭目录发布；用同一测试库的 enabled=true 本地 API、服务级会话只发这一条写命令。
   const session = await ownerServiceLogin('web');
   const response = await fetch(`${PUBLISH_API}/catalog/versions/${version.versionId}/publish`, {
@@ -149,6 +150,26 @@ async function publishViaApi(page: Page, owner: Owner, version: { versionId: num
   });
   const text = await response.text();
   expect(response.status, text).toBe(200);
+}
+
+/**
+ * 目录发布门禁是共享 E2E 库的全局状态：前序 spec 触发的旧协议请求会遗留“未交接客户端”，
+ * 进而阻断本 spec 的发布。这里只清理测试库的门禁活动标记，不放宽 CATALOG_PUBLISH_BLOCKED，
+ * 也不触碰扫描事实 / 交接记录。
+ */
+async function clearCatalogPublicationGate(): Promise<void> {
+  const db = publishDb ?? e2eDatabase();
+  try {
+    // 只清没有交接客户端引用的活动行（避免触发 pda_handoff_clients 外键）；
+    // 已有确认交接的行本就不会被算作 outstanding，无需改动。
+    await db.run(
+      `DELETE a FROM catalog_client_activity a
+       LEFT JOIN pda_handoff_clients c ON c.client_key=a.client_key
+       WHERE c.client_key IS NULL`,
+    );
+  } finally {
+    if (!publishDb) await db.close();
+  }
 }
 
 async function ownerOption(page: Page, name: string) {
