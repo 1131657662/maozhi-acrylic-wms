@@ -2,8 +2,11 @@ import { Typography } from 'antd';
 import { billTypeText, documentExtraCopy, type InboundReceipt } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { detailCopy as text, detailValue } from './detail-copy';
+import { OwnerCapabilityTag } from '../master-data/owner-capability';
 
 export function ReceiptInformation({ receipt }: { receipt: InboundReceipt }) {
+  // T2 契约补充 capabilityVersionNo 后自动显示绑定版本；当前接口未返回时只显示当前设置提示。
+  const bound = receipt as InboundReceipt & { capabilityVersionNo?: number | null };
   const fields = [
     [text.owner, receipt.ownerName],
     [text.warehouse, receipt.warehouseName],
@@ -44,6 +47,13 @@ export function ReceiptInformation({ receipt }: { receipt: InboundReceipt }) {
           </div>
         ))}
       </dl>
+      <div style={{ marginTop: 8 }}>
+        <OwnerCapabilityTag
+          ownerCode={receipt.ownerCode}
+          boundVersionNo={bound.capabilityVersionNo}
+          boundVersionProvided={'capabilityVersionNo' in receipt}
+        />
+      </div>
     </details>
   );
 }

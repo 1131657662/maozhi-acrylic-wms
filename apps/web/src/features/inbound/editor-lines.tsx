@@ -19,7 +19,7 @@ export interface ReceiptLine {
   productCode?: string;
   packages?: number;
   weightTonnes?: number;
-  measureMode?: LineMeasureMode;
+  measureMode?: LineMeasureMode | null;
   batchId?: string | null;
   grade?: string | null;
   pieceWeightsGrams?: number[];
@@ -237,7 +237,8 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
         productCode: undefined,
         batchId: null,
         grade: null,
-        measureMode: 'package_tonne',
+        // 切货主后清空计量选择，让新行按新货主有效默认重新解析（不能沿用旧货主模式）。
+        measureMode: null,
         pieceWeightsGrams: undefined,
       })),
     });

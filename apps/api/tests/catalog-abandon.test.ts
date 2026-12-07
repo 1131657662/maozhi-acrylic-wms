@@ -44,7 +44,10 @@ test('整版放弃可查证据；同键重放，新键重复422，发布422，�
       Number((await c.db.get("SELECT COUNT(*) AS n FROM operation_log WHERE action='catalog.abandon'"))?.n),
       1,
     );
-    assert.equal((await traceCatalogBarcode(c.db, 'ABANDON-1')).versions[0]?.status, 'abandoned');
+    assert.equal(
+      (await traceCatalogBarcode(c.db, 'ABANDON-1', { ownerCode: 'DEMO-SUPPLIER' })).versions[0]?.status,
+      'abandoned',
+    );
   } finally {
     await c.dispose();
   }
@@ -53,7 +56,7 @@ test('整版放弃可查证据；同键重放，新键重复422，发布422，�
 test('已发布版本不可放弃', async () => {
   const c = await catalogFixture();
   try {
-    await assert.rejects(abandonCandidate(c.db, command(1)), { status: 422, code: 'CATALOG_NOT_ABANDONABLE' });
+    await assert.rejects(abandonCandidate(c.db, command(1)), { status: 422, code: 'CATALOG_LEGACY_IMMUTABLE' });
   } finally {
     await c.dispose();
   }
@@ -63,6 +66,7 @@ test('同内容重传返回已放弃版且不新建；原上传重试与查询�
   const c = await catalogFixture();
   try {
     const input = {
+      ownerCode: 'DEMO-SUPPLIER',
       bytes: Buffer.from('规格 SAME-1 300'),
       encoding: 'utf-8',
       fileName: 'sku.txt',

@@ -95,6 +95,7 @@ function WorkbenchBody({
               id={order.id}
               lineId={current.line.id}
               productCode={current.line.productCode}
+              ownerCode={order.ownerCode ?? undefined}
               command={command}
             />
             <Collapse

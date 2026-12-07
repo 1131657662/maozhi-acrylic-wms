@@ -7,7 +7,7 @@ import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { DiffPreview } from './diff-preview';
 import { catalogKeys } from './keys';
-import { catalogStatusPresentation } from './query-display';
+import { catalogStatusPresentation, catalogVersionLabel } from './query-display';
 import { CandidateAbandon } from './candidate-abandon';
 import { CandidateRebuild } from './candidate-rebuild';
 import { CandidateEvidence } from './candidate-evidence';
@@ -30,12 +30,12 @@ export function CatalogCandidate({
   return (
     <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
       <Card
-        title={<SectionTitle title={copy.candidateTitle(version.versionId, status.label)} />}
+        title={<SectionTitle title={copy.candidateTitle(catalogVersionLabel(version), status.label)} />}
         extra={<StatusTag status={status.label} type={status.tone} />}
         testId="catalog-candidate"
       >
         <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
-          <CandidateSummary version={version} />
+          <CandidateSummary version={version} upload={upload} />
           {detailError && (
             <RequestError
               type="error"
@@ -76,7 +76,7 @@ function CandidateActions({
     </Space>
   );
 }
-function CandidateSummary({ version }: { version: CatalogVersion }) {
+function CandidateSummary({ version, upload }: { version: CatalogVersion; upload: CatalogUploadResult }) {
   return (
     <>
       <Space wrap>
@@ -85,10 +85,26 @@ function CandidateSummary({ version }: { version: CatalogVersion }) {
         <strong>{copy.weightChanged(version.diffCounts.weight)}</strong>
         <span>{copy.specChanged(version.diffCounts.spec)}</span>
       </Space>
+      <Space wrap data-testid="candidate-mapping-counts">
+        <StatusTag status={`整版 ${version.entryCount} 条`} type="default" />
+        <StatusTag status={`已映射商品 ${mappingCount(upload.mappedCount)}`} type="processing" />
+        <StatusTag status={`未映射商品 ${mappingCount(upload.unmappedCount)}`} type="warning" />
+      </Space>
+      {(upload.unmappedCount ?? 0) > 0 && (
+        <Alert
+          type="info"
+          title="未映射条目只供资料/预填"
+          description="未映射商品的条码允许导入，但新作业查码只显示参考重量，不自动认商品；不自动创建商品或批次。"
+        />
+      )}
       <Alert type="info" title={copy.historyTitle} description={copy.historyHint} />
       {version.abandonment && <AbandonmentEvidence evidence={version.abandonment} />}
     </>
   );
+}
+/** 历史候选（版本历史恢复/旧目录复制）没有上传时的映射计数：显示“未统计”，不能伪装成 0。 */
+function mappingCount(value: number | undefined): string {
+  return value === undefined ? '未统计' : `${value} 条`;
 }
 function AbandonmentEvidence({ evidence }: { evidence: NonNullable<CatalogVersion['abandonment']> }) {
   return (

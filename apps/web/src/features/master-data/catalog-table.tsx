@@ -28,12 +28,14 @@ import {
   type CustomFieldFilterInput,
   type CustomFieldFilterParams,
 } from '../custom-fields/filters';
+import { OwnerCapabilityDrawer } from './owner-capability';
 
 type CatalogQuery = { page: number; pageSize: number; keyword: string } & CustomFieldFilterParams;
 
 export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
   const admin = useIsAdmin();
   const [contactOwner, setContactOwner] = useState<string | null>(null);
+  const [settingOwner, setSettingOwner] = useState<MasterItem | null>(null);
   const [editing, setEditing] = useState<MasterItem | null>(null);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState<CatalogQuery>({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '' });
@@ -100,35 +102,44 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
       title: '操作',
       key: 'actions',
       valueType: 'option',
-      width: 180,
+      width: ownerTab ? 300 : 180,
       render: (_, row) => (
         <Space>
-          {(catalog === 'customers' || catalog === 'owners') && (
+          {admin && (catalog === 'customers' || catalog === 'owners') && (
             <Button type="link" onClick={() => setContactOwner(row.code)}>
               {t.contacts}
             </Button>
           )}
-          <Button type="link" onClick={() => setEditing(row)}>
-            编辑
-          </Button>
-          <Popconfirm
-            title={`确认${row.active ? '停用' : '启用'} ${row.name}？`}
-            okText={lock.text(t.confirm)}
-            okButtonProps={lock.button}
-            onConfirm={() =>
-              lock.run(async () => {
-                try {
-                  await update.mutateAsync({ catalog, code: row.code, active: !row.active });
-                } catch {
-                  /* RequestError retains the failure and related documents below. */
-                }
-              })
-            }
-          >
-            <Button type="link" loading={update.isPending}>
-              {row.active ? '停用' : '启用'}
+          {catalog === 'owners' && (
+            <Button type="link" onClick={() => setSettingOwner(row)}>
+              作业设置
             </Button>
-          </Popconfirm>
+          )}
+          {admin && (
+            <>
+              <Button type="link" onClick={() => setEditing(row)}>
+                编辑
+              </Button>
+              <Popconfirm
+                title={`确认${row.active ? '停用' : '启用'} ${row.name}？`}
+                okText={lock.text(t.confirm)}
+                okButtonProps={lock.button}
+                onConfirm={() =>
+                  lock.run(async () => {
+                    try {
+                      await update.mutateAsync({ catalog, code: row.code, active: !row.active });
+                    } catch {
+                      /* RequestError retains the failure and related documents below. */
+                    }
+                  })
+                }
+              >
+                <Button type="link" loading={update.isPending}>
+                  {row.active ? '停用' : '启用'}
+                </Button>
+              </Popconfirm>
+            </>
+          )}
         </Space>
       ),
     },
@@ -165,7 +176,9 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
       )}
       <ProTable<MasterItem>
         rowKey="code"
-        columns={admin ? columns : columns.filter((column) => column.key !== 'actions')}
+        columns={
+          admin || ownerTab ? columns : columns.filter((column) => column.key !== 'actions')
+        }
         dataSource={error ? [] : data?.items}
         loading={isLoading}
         search={false}
@@ -209,6 +222,12 @@ export function CatalogTable({ catalog }: { catalog: MasterCatalog }) {
         <ContactDrawer
           owner={{ partyType: catalog === 'customers' ? 'customer' : 'owner', partyCode: contactOwner }}
           onClose={() => setContactOwner(null)}
+        />
+      )}
+      {settingOwner && (
+        <OwnerCapabilityDrawer
+          owner={{ code: settingOwner.code, name: settingOwner.name }}
+          onClose={() => setSettingOwner(null)}
         />
       )}
     </div>

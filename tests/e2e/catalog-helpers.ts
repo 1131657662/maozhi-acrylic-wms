@@ -23,6 +23,8 @@ export const test = base.extend<{ catalogDb: Database }>({
   ],
 });
 export { expect };
+export const CATALOG_OWNER_CODE = 'DEMO-SUPPLIER';
+export const CATALOG_OWNER_NAME = '合成货主';
 export async function loginCatalog(page: Page) {
   await page.goto('/user/login');
   await page.getByLabel('用户名', { exact: true }).fill('owner');
@@ -30,8 +32,8 @@ export async function loginCatalog(page: Page) {
   await page.getByRole('button', { name: /登\s*录/ }).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible();
-  await page.goto('/catalog');
-  await expect(page.getByText('服务端当前目录', { exact: true })).toBeVisible();
+  await page.goto(`/catalog?owner=${CATALOG_OWNER_CODE}`);
+  await expect(page.getByTestId('catalog-section-overview')).toBeVisible();
   await page.getByLabel('文件编码', { exact: true }).click();
   await page.getByTitle('UTF-8', { exact: true }).click();
 }

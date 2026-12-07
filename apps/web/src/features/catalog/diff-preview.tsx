@@ -7,6 +7,7 @@ import { CATALOG_DIFF_PAGE_SIZE, type CatalogDiffRow, type CatalogVersion } from
 import { catalogKeys } from './keys';
 import { EmptyState } from '../../components/ui';
 import { catalogReadCopy as copy } from './export-copy';
+import { catalogVersionLabel } from './query-display';
 
 const weight = (grams: number | null) =>
   grams === null ? '—' : `${grams / 1000} kg / ${(grams / 1000000).toFixed(4)} 吨`;
@@ -42,7 +43,15 @@ const columns: ProColumns<CatalogDiffRow>[] = [
     ),
   },
 ];
-export function DiffPreview({ version, against }: { version: CatalogVersion; against?: number }) {
+export function DiffPreview({
+  version,
+  against,
+  againstLabel,
+}: {
+  version: CatalogVersion;
+  against?: number;
+  againstLabel?: string | null;
+}) {
   const [kind, setKind] = useState('all');
   const [cursors, setCursors] = useState(['']);
   const {
@@ -79,7 +88,10 @@ export function DiffPreview({ version, against }: { version: CatalogVersion; aga
       )}
       <ProTable<CatalogDiffRow>
         rowKey="barcode"
-        headerTitle={copy.comparison(diff ? diff.baseVersionId : (against ?? version.baseVersionId), version.versionId)}
+        headerTitle={copy.comparison(
+          diff?.baseVersionId ? (againstLabel ?? `目录版本 ${diff.baseVersionId}`) : null,
+          catalogVersionLabel(version),
+        )}
         search={false}
         options={false}
         columns={columns}

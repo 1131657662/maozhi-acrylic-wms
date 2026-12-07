@@ -10,11 +10,13 @@ import {
 } from '@wms/contracts';
 import { Button, Form, Popconfirm, Tooltip } from 'antd';
 import { useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MasterSelect } from '../master-data/select';
 import { productLabel } from '../../lib/product-label';
 import { CustomFieldLineFields } from '../custom-fields/fields';
 import { LineMeasureFields } from '../document-lines/measure-fields';
 import { planEditorCopy as text } from './editor-copy';
+import { webListKeys } from '../web-lists/keys';
 
 type Name = string | (string | number)[];
 function PlanAmounts({ index, balance, editing }: { index: number; balance?: ShipmentQuantity; editing: boolean }) {
@@ -86,7 +88,59 @@ function NewPlanMeasure({ index, ownerCode }: { index: number; ownerCode?: strin
     <LineMeasureFields namePrefix={[]} watchPrefix={['lines', index]} ownerCode={ownerCode} productCode={productCode} />
   );
 }
-function NewPlanLines({ ownerCode }: { ownerCode?: string | undefined }) {
+/** P5-3：出库计划行显示聚合层与实桶层可用量，不把两层混成一列（`P5_3_SPEC` §5.2）。 */
+function LineStockLayers({
+  ownerCode,
+  warehouseCode,
+  productCode,
+}: {
+  ownerCode?: string | undefined;
+  warehouseCode?: string | undefined;
+  productCode?: string | undefined;
+}) {
+  const params = {
+    scope: 'inventory',
+    owner: ownerCode ?? '',
+    productCode: productCode ?? '',
+    warehouseCodes: warehouseCode ?? '',
+    layer: 'all',
+    page: '1',
+    pageSize: '20',
+  };
+  const query = useQuery({
+    ...webListKeys.stock(params),
+    enabled: Boolean(ownerCode && warehouseCode && productCode),
+  });
+  if (!ownerCode || !warehouseCode || !productCode) return null;
+  const row = query.data?.items.find(
+    (item) => item.warehouseCode === warehouseCode && item.productCode === productCode,
+  );
+  if (query.isLoading) return <span className="plan-stock-layers">可用量核对中…</span>;
+  if (query.error || !row)
+    return <span className="plan-stock-layers">该商品在所选仓库暂无可用库存</span>;
+  return (
+    <span className="plan-stock-layers" data-testid="plan-stock-layers">
+      可用量 · 聚合层 {row.layers.aggregate.available.packages} 包 /{' '}
+      {tonnes(row.layers.aggregate.available.weightGrams)} 吨；件重桶层{' '}
+      {row.layers.bucket.available.pieces} 件 / {tonnes(row.layers.bucket.available.weightGrams)} 吨；合计{' '}
+      {row.available.packages} 包 / {tonnes(row.available.weightGrams)} 吨
+    </span>
+  );
+}
+function PlanRowLayers({
+  index,
+  ownerCode,
+  warehouseCode,
+}: {
+  index: number;
+  ownerCode?: string | undefined;
+  warehouseCode?: string | undefined;
+}) {
+  const form = Form.useFormInstance();
+  const productCode = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
+  return <LineStockLayers ownerCode={ownerCode} warehouseCode={warehouseCode} productCode={productCode} />;
+}
+function NewPlanLines({ ownerCode, warehouseCode }: { ownerCode?: string | undefined; warehouseCode?: string | undefined }) {
   const form = Form.useFormInstance();
   return (
     <ProFormList
@@ -142,6 +196,7 @@ function NewPlanLines({ ownerCode }: { ownerCode?: string | undefined }) {
             </div>
           </div>
           <NewPlanMeasure index={index} ownerCode={ownerCode} />
+          <PlanRowLayers index={index} ownerCode={ownerCode} warehouseCode={warehouseCode} />
         </div>
       )}
     </ProFormList>
@@ -158,7 +213,9 @@ export function PlanLines({
 }) {
   const form = Form.useFormInstance();
   const watchedOwner = Form.useWatch<string | undefined>('ownerCode', form);
+  const watchedWarehouse = Form.useWatch<string | undefined>('warehouseCode', form);
   const owner = ownerCode ?? watchedOwner;
+  const warehouse = order?.warehouseCode ?? watchedWarehouse;
   const previousOwner = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (order) return;
@@ -173,7 +230,8 @@ export function PlanLines({
         productCode: undefined,
         batchId: null,
         grade: null,
-        measureMode: 'package_tonne',
+        // 切货主后清空计量选择，让新行按新货主有效默认重新解析。
+        measureMode: null,
         pieceWeightsGrams: undefined,
       })),
     });
@@ -225,11 +283,12 @@ export function PlanLines({
                   ownerCode={owner}
                   productCode={line.productCode}
                   disabled={order.status === 'partially_shipped'}
+                  applyCapability={false}
                 />
               </div>
             ))
           ) : (
-            <NewPlanLines ownerCode={owner} />
+            <NewPlanLines ownerCode={owner} warehouseCode={warehouse} />
           )}
         </div>
       </div>

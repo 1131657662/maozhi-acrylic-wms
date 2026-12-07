@@ -6,6 +6,7 @@ import { WEB_EXPORT_MAX_ROWS } from '@wms/contracts';
 import { catalogFixture } from './catalog-fixture.ts';
 import type { Database } from '../src/db/mysql.ts';
 import { insertEntries } from '../src/features/catalog/repository.ts';
+import { p53CatalogReady } from '../src/db/schema-support.ts';
 
 // Deliberately oversized historical snapshot in a disposable database only.
 async function oversizedFixture(db: Database) {
@@ -47,8 +48,10 @@ test('真实XLSX接口完整流式导出100000行，100001行在发文件前返�
   await oversizedFixture(f.db);
   const web = request.agent(f.app);
   await web.post('/api/v1/auth/login').send({ username: 'owner', password: 'test-only-password', channel: 'web' });
+  const headTable = (await p53CatalogReady(f.db)) ? 'catalog_legacy_head' : 'catalog_head';
+  const checksumSql = `CHECKSUM TABLE catalog_entries, catalog_versions, ${headTable}, stock, stock_journal, operation_log, operation_attempts, idempotent_commands`;
   const before = await f.db.all(
-    'CHECKSUM TABLE catalog_entries, catalog_versions, catalog_head, stock, stock_journal, operation_log, operation_attempts, idempotent_commands',
+    checksumSql,
   );
   const screen = await web.get('/api/v1/catalog/search').query({ q: 'BOUNDARY-MATCH' }).expect(200);
   assert.equal(screen.body.data.total, WEB_EXPORT_MAX_ROWS);
@@ -61,8 +64,8 @@ test('真实XLSX接口完整流式导出100000行，100001行在发文件前返�
     .expect(200);
   await verifyRows(response.body);
   assert.deepEqual(
-    await f.db.all(
-      'CHECKSUM TABLE catalog_entries, catalog_versions, catalog_head, stock, stock_journal, operation_log, operation_attempts, idempotent_commands',
+      await f.db.all(
+      checksumSql,
     ),
     before,
   );
@@ -72,7 +75,7 @@ test('真实XLSX接口完整流式导出100000行，100001行在发文件前返�
   assert.match(rejected.headers['content-type'] ?? '', /application\/json/);
   assert.equal(rejected.headers['content-disposition'], undefined);
   const after = await f.db.all(
-    'CHECKSUM TABLE catalog_entries, catalog_versions, catalog_head, stock, stock_journal, operation_log, idempotent_commands',
+    `CHECKSUM TABLE catalog_entries, catalog_versions, ${headTable}, stock, stock_journal, operation_log, idempotent_commands`,
   );
   assert.deepEqual(
     after,

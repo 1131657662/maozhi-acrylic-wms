@@ -1,61 +1,115 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 import {
   catalogBarcodeTraceResultSchema,
+  catalogEntryPageSchema,
   catalogHistorySchema,
   catalogDiffPageSchema,
   catalogLookupResultSchema,
-  catalogOverviewSchema,
+  catalogOwnerOverviewSchema,
   catalogSearchResultSchema,
   catalogSpecSummaryResultSchema,
-  type CatalogSearchQuery,
-  CATALOG_DIFF_PAGE_SIZE,
   catalogVersionSchema,
   catalogCandidateHandoffsSchema,
+  catalogCopyResultSchema,
+  catalogLegacyOverviewSchema,
+  type CatalogSearchQuery,
+  CATALOG_DIFF_PAGE_SIZE,
 } from '@wms/contracts';
 import { request } from '../../api/client';
 
+export function ownerQuery(ownerCode: string): string {
+  return `ownerCode=${encodeURIComponent(ownerCode)}`;
+}
+
+export function catalogVersionSourcePath(versionId: number, legacy: boolean): string {
+  return legacy
+    ? `/api/v1/catalog/legacy/versions/${versionId}/source`
+    : `/api/v1/catalog/versions/${versionId}/source`;
+}
+
+/**
+ * P5-3：目录读写全部显式带 ownerCode（T2 已知差异：省略会回退 legacy，Web 不依赖回退）。
+ * 旧全局目录只读走 `/catalog/legacy/*`。
+ */
 export const catalogKeys = createQueryKeys('catalog', {
   version: (id: number) => ({
-    queryKey: [id],
+    queryKey: ['version', id],
     queryFn: () => request(`/catalog/versions/${id}`, catalogVersionSchema),
   }),
   handoffs: (id: number, page: number) => ({
-    queryKey: [id, page],
+    queryKey: ['handoffs', id, page],
     queryFn: () => request(`/catalog/versions/${id}/handoffs?page=${page}`, catalogCandidateHandoffsSchema),
   }),
-  overview: { queryKey: null, queryFn: () => request('/catalog', catalogOverviewSchema) },
-  search: (query: CatalogSearchQuery) => ({
-    queryKey: [query],
+  overview: (ownerCode: string) => ({
+    queryKey: ['overview', ownerCode],
+    queryFn: () => request(`/catalog?${ownerQuery(ownerCode)}`, catalogOwnerOverviewSchema),
+  }),
+  search: (ownerCode: string, query: CatalogSearchQuery) => ({
+    queryKey: ['search', ownerCode, query],
     queryFn: () => {
-      const params = new URLSearchParams({ q: query.q, page: String(query.page), pageSize: String(query.pageSize) });
+      const params = new URLSearchParams({
+        ownerCode,
+        q: query.q,
+        page: String(query.page),
+        pageSize: String(query.pageSize),
+      });
       return request(`/catalog/search?${params}`, catalogSearchResultSchema);
     },
   }),
-  specSummary: { queryKey: null, queryFn: () => request('/catalog/spec-summary', catalogSpecSummaryResultSchema) },
-  trace: (barcode: string) => ({
-    queryKey: [barcode],
+  specSummary: (ownerCode: string) => ({
+    queryKey: ['specSummary', ownerCode],
+    queryFn: () => request(`/catalog/spec-summary?${ownerQuery(ownerCode)}`, catalogSpecSummaryResultSchema),
+  }),
+  trace: (ownerCode: string, barcode: string) => ({
+    queryKey: ['trace', ownerCode, barcode],
     queryFn: () => {
-      const params = new URLSearchParams({ barcode });
+      const params = new URLSearchParams({ barcode, ownerCode });
       return request(`/catalog/barcode-trace?${params}`, catalogBarcodeTraceResultSchema);
     },
   }),
-  lookup: (barcode: string) => ({
-    queryKey: [barcode],
+  lookup: (ownerCode: string, barcode: string) => ({
+    queryKey: ['lookup', ownerCode, barcode],
     queryFn: () => {
-      const params = new URLSearchParams({ barcode });
+      const params = new URLSearchParams({ barcode, ownerCode });
       return request(`/catalog/lookup?${params}`, catalogLookupResultSchema);
     },
   }),
-  history: (page: number) => ({
-    queryKey: [page],
-    queryFn: () => request(`/catalog/versions?page=${page}`, catalogHistorySchema),
+  history: (ownerCode: string, page: number) => ({
+    queryKey: ['history', ownerCode, page],
+    queryFn: () => request(`/catalog/versions?${ownerQuery(ownerCode)}&page=${page}`, catalogHistorySchema),
   }),
   diff: (version: number, kind: string, after: string, against?: number) => ({
-    queryKey: [version, kind, after, against],
+    queryKey: ['diff', version, kind, after, against],
     queryFn: () =>
       request(
         `/catalog/versions/${version}/diff?kind=${kind}&afterBarcode=${encodeURIComponent(after)}&limit=${CATALOG_DIFF_PAGE_SIZE}${against === undefined ? '' : `&against=${against}`}`,
         catalogDiffPageSchema,
       ),
   }),
+  legacyOverview: {
+    queryKey: ['legacy', 'overview'],
+    queryFn: () => request('/catalog/legacy/overview', catalogLegacyOverviewSchema),
+  },
+  legacyVersions: (page: number) => ({
+    queryKey: ['legacy', 'versions', page],
+    queryFn: () => request(`/catalog/legacy/versions?page=${page}`, catalogHistorySchema),
+  }),
+  legacyEntries: (versionId: number, after: string) => ({
+    queryKey: ['legacy', 'entries', versionId, after],
+    queryFn: () =>
+      request(
+        `/catalog/legacy/versions/${versionId}/entries?afterBarcode=${encodeURIComponent(after)}&limit=50`,
+        catalogEntryPageSchema,
+      ),
+  }),
+  legacyTrace: (barcode: string) => ({
+    queryKey: ['legacy', 'trace', barcode],
+    queryFn: () => {
+      const params = new URLSearchParams({ barcode });
+      return request(`/catalog/legacy/barcode-trace?${params}`, catalogBarcodeTraceResultSchema);
+    },
+  }),
 });
+
+export const copyLegacyPath = (versionId: number) => `/catalog/legacy/versions/${versionId}/copy`;
+export const copyLegacySchema = catalogCopyResultSchema;

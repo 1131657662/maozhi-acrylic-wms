@@ -10,6 +10,8 @@ import { listVehicles, readVehicle, createVehicle, updateVehicle } from './vehic
 import { masterImportRouter } from './import/router.ts';
 import { batchRouter } from '../batches/router.ts';
 import { customFieldRouter } from '../custom-fields/router.ts';
+import { ownerCapabilityRouter } from '../owner-capability/router.ts';
+import { exportProducts } from './export.ts';
 export function masterRouter(db: Database, origins: string[]): Router {
   const router = Router(),
     master = masterDataController(db),
@@ -41,10 +43,23 @@ export function masterRouter(db: Database, origins: string[]): Router {
   );
   // 批次主数据（P2-2）挂在基础资料前缀下：/master/batches，必须在 /:catalog 之前注册。
   router.use('/batches', batchRouter(db));
+  // P5-3 货主作业设置：/master/owners/:code/capability，必须在 /:catalog 之前注册。
+  router.use('/owners/:code/capability', ownerCapabilityRouter(db));
   // 字段定义（P2-3）：/master/custom-fields，同样必须在 /:catalog 之前注册。
   router.use('/custom-fields', customFieldRouter(db));
   // 商品/批次导入（P2-6）：模板 → 预览 → 确认，同样必须在 /:catalog 之前注册。
   router.use('/import', masterImportRouter(db));
+  // P5-3 商品导出（按货主作业设置字段）：/master/exports/products，必须在 /:catalog 之前注册。
+  router.get('/exports/products', async (req, res) => {
+    const { ownerCode } = z
+      .object({ ownerCode: z.string().trim().min(1).max(80).optional() })
+      .parse(req.query);
+    const result = await exportProducts(db, ownerCode);
+    res.set('Cache-Control', 'private, no-store');
+    res.attachment(result.fileName);
+    res.type('text/csv; charset=utf-8');
+    res.send(result.text);
+  });
   router.get('/:catalog', master.list);
   router.get('/:catalog/:code', master.read);
   router.post('/:catalog', admin, master.create);

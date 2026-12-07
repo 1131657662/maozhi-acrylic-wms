@@ -16,7 +16,7 @@ test('目录 HTTP：鉴权、空快照、旧协议计数持久门禁', async () 
       .send({ username: 'owner', password: 'test-only-password', channel: 'web' })
       .expect(200);
     const empty = await web
-      .post('/api/v1/catalog/uploads?encoding=utf-8&fileName=sku.txt')
+      .post('/api/v1/catalog/uploads?ownerCode=DEMO-SUPPLIER&encoding=utf-8&fileName=sku.txt')
       .set('Origin', origin)
       .set('Idempotency-Key', randomUUID())
       .set('Content-Type', 'application/octet-stream')
@@ -31,7 +31,7 @@ test('目录 HTTP：鉴权、空快照、旧协议计数持久门禁', async () 
       const token = String(login.body.data.token),
         before = await catalogSnapshot(db);
       await request(app)
-        .post('/api/v1/catalog/uploads?encoding=utf-8&fileName=sku.txt')
+        .post('/api/v1/catalog/uploads?ownerCode=DEMO-SUPPLIER&encoding=utf-8&fileName=sku.txt')
         .auth(token, { type: 'bearer' })
         .set('Content-Type', 'application/octet-stream')
         .send('规格 A 300')

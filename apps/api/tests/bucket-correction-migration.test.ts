@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { rewindP53Migrations } from './p53-fixture.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
@@ -195,6 +196,8 @@ test('P3-3b2a 046 up/down/再 up：桶更正证据表、约束负例与 down 数
     // down 守卫：先回退空的 047（桶层盘点），再有更正证据时拒绝 046；
     // 删除证据后 046 down/再 up 结构一致，库存/流水指纹不变。
     const structure = await showCreate(c.db, 'document_correction_bucket_lines');
+    await rewindP53Migrations(c.db);
+
     await migrateDown(c.db); // 054 P5-2 月单/趟级更正链（空表）
     await migrateDown(c.db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）

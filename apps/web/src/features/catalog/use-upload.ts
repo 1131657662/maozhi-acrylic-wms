@@ -5,6 +5,7 @@ import { ApiError, request } from '../../api/client';
 import { catalogKeys } from './keys';
 
 interface UploadInput {
+  ownerCode: string;
   file: File;
   encoding: string;
   rebuildOfVersionId?: number;
@@ -17,6 +18,7 @@ export function useUpload() {
       const old = pending.current;
       if (
         !old ||
+        old.input.ownerCode !== input.ownerCode ||
         old.input.file !== input.file ||
         old.input.encoding !== input.encoding ||
         old.input.rebuildOfVersionId !== input.rebuildOfVersionId
@@ -31,7 +33,11 @@ export function useUpload() {
   });
 }
 async function sendUpload(input: UploadInput, key: string) {
-  const params = new URLSearchParams({ encoding: input.encoding, fileName: input.file.name });
+  const params = new URLSearchParams({
+    ownerCode: input.ownerCode,
+    encoding: input.encoding,
+    fileName: input.file.name,
+  });
   if (input.rebuildOfVersionId) params.set('rebuildOfVersionId', String(input.rebuildOfVersionId));
   try {
     return await request(`/catalog/uploads?${params}`, catalogUploadResultSchema, {

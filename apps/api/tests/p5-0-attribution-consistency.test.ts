@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { fixture, actor, fact } from './fixture.ts';
-import { addV1Fixture } from './catalog-fixture.ts';
+import { addOwnerEntry, addV1Fixture } from './catalog-fixture.ts';
 import { createOutboundPlan } from '../src/features/outbound/plans.ts';
 import { addScanRecord } from '../src/features/scan-workbench/record.ts';
 import { recordFact } from '../src/features/scan/service.ts';
@@ -93,7 +93,7 @@ test('P5-0 归行：错商品/未进计划/跨货主分别拒绝且不写扫码�
 
     await addOwner(c.db, 'S9001', '第二货主');
     await addProduct(c.db, 'ACR-009', 'S9001');
-    await addV1Fixture(c.db, { barcode: 'P50-OWNER-1', product: 'ACR-009', tonnes: '0.3000' });
+    await addOwnerEntry(c.db, 'S9001', { barcode: 'P50-OWNER-1', product: 'ACR-009', tonnes: '0.3000' });
     await assert.rejects(
       addScanRecord(
         c.db,
@@ -102,7 +102,7 @@ test('P5-0 归行：错商品/未进计划/跨货主分别拒绝且不写扫码�
         randomUUID(),
         actor,
       ),
-      rejectCode('OWNER_MISMATCH'),
+      rejectCode('BARCODE_OTHER_OWNER'),
     );
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM scan_facts'))?.n), 0);
     console.log('P50_ATTRIBUTION line_product=422 not_in_plan=422 owner=422 facts=0');

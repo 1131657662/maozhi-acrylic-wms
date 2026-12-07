@@ -48,7 +48,9 @@ async function createReadFixture() {
       web,
       currentVersionId: current.version!.versionId,
       candidateVersionId: candidate.version!.versionId,
-      revision: Number((await db.get('SELECT revision FROM catalog_head WHERE id=1'))?.revision),
+      revision: Number(
+        (await db.get('SELECT revision FROM catalog_owner_heads WHERE owner_code=?', ['DEMO-SUPPLIER']))?.revision,
+      ),
     };
   } catch (error) {
     await dispose();
@@ -57,21 +59,30 @@ async function createReadFixture() {
 }
 
 async function assertSearch(web: WebClient, currentVersionId: number, revision: number) {
-  const exact = await web.get('/api/v1/catalog/search').query({ q: 'TRACE-BARCODE-001' }).expect(200);
+    const exact = await web
+      .get('/api/v1/catalog/search')
+      .query({ ownerCode: 'DEMO-SUPPLIER', q: 'TRACE-BARCODE-001' })
+      .expect(200);
   assert.equal(exact.body.data.total, 1);
   assert.equal(exact.body.data.items[0].barcode, 'TRACE-BARCODE-001');
   assert.deepEqual(exact.body.data.version, { versionId: currentVersionId, status: 'published', revision });
-  const fragment = await web.get('/api/v1/catalog/search').query({ q: 'TRACE-BARCODE-00' }).expect(200);
+    const fragment = await web
+      .get('/api/v1/catalog/search')
+      .query({ ownerCode: 'DEMO-SUPPLIER', q: 'TRACE-BARCODE-00' })
+      .expect(200);
   assert.equal(fragment.body.data.total, 2);
-  const spec = await web.get('/api/v1/catalog/search').query({ q: 'H815B' }).expect(200);
+    const spec = await web.get('/api/v1/catalog/search').query({ ownerCode: 'DEMO-SUPPLIER', q: 'H815B' }).expect(200);
   assert.equal(spec.body.data.total, 2);
-  const secondPage = await web.get('/api/v1/catalog/search').query({ q: 'PAGE-', page: 2, pageSize: 50 }).expect(200);
+    const secondPage = await web
+      .get('/api/v1/catalog/search')
+      .query({ ownerCode: 'DEMO-SUPPLIER', q: 'PAGE-', page: 2, pageSize: 50 })
+      .expect(200);
   assert.equal(secondPage.body.data.total, 51);
   assert.equal(secondPage.body.data.items.length, 1);
 }
 
 async function assertSummary(web: WebClient, db: Awaited<ReturnType<typeof catalogFixture>>['db'], versionId: number) {
-  const result = await web.get('/api/v1/catalog/spec-summary').expect(200);
+    const result = await web.get('/api/v1/catalog/spec-summary').query({ ownerCode: 'DEMO-SUPPLIER' }).expect(200);
   const summary = result.body.data.items.find((item: { sourceSpec: string }) => item.sourceSpec === 'H815B FIBER');
   assert.equal(result.body.data.version.versionId, versionId);
   assert.equal(summary.barcodeCount, 2);
@@ -88,7 +99,10 @@ async function assertSummary(web: WebClient, db: Awaited<ReturnType<typeof catal
 }
 
 async function assertTrace(web: WebClient, currentVersionId: number, candidateVersionId: number) {
-  const result = await web.get('/api/v1/catalog/barcode-trace').query({ barcode: 'TRACE-BARCODE-001' }).expect(200);
+    const result = await web
+      .get('/api/v1/catalog/barcode-trace')
+      .query({ ownerCode: 'DEMO-SUPPLIER', barcode: 'TRACE-BARCODE-001' })
+      .expect(200);
   const trace = result.body.data;
   assert.deepEqual(
     trace.versions.map((version: { versionId: number }) => version.versionId),
@@ -103,18 +117,29 @@ async function assertTrace(web: WebClient, currentVersionId: number, candidateVe
 }
 
 async function assertLookup(web: WebClient, currentVersionId: number, revision: number) {
-  const found = await web.get('/api/v1/catalog/lookup').query({ barcode: 'TRACE-BARCODE-001' }).expect(200);
+    const found = await web
+      .get('/api/v1/catalog/lookup')
+      .query({ ownerCode: 'DEMO-SUPPLIER', barcode: 'TRACE-BARCODE-001' })
+      .expect(200);
   assert.deepEqual(found.body.data, {
     found: true,
     barcode: 'TRACE-BARCODE-001',
     version: { versionId: currentVersionId, status: 'published', revision },
     entry: { sourceSpec: 'H815B FIBER', weightGrams: 300000 },
+    ownerCode: 'DEMO-SUPPLIER',
+    attribution: 'unmapped',
+    product: null,
   });
-  const missing = await web.get('/api/v1/catalog/lookup').query({ barcode: 'ABSENT-BARCODE' }).expect(200);
+    const missing = await web
+      .get('/api/v1/catalog/lookup')
+      .query({ ownerCode: 'DEMO-SUPPLIER', barcode: 'ABSENT-BARCODE' })
+      .expect(200);
   assert.deepEqual(missing.body.data, {
     found: false,
     barcode: 'ABSENT-BARCODE',
     version: { versionId: currentVersionId, status: 'published', revision },
     entry: null,
+    ownerCode: 'DEMO-SUPPLIER',
+    otherOwner: false,
   });
 }

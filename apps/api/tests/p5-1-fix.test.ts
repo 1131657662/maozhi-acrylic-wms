@@ -10,6 +10,7 @@ import {
   tripVehicleChangeListSchema,
 } from '@wms/contracts';
 import { fixture } from './fixture.ts';
+import { addCatalogEntryForWrite } from './catalog-fixture.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 async function addProduct006(db: Database) {
@@ -24,10 +25,13 @@ async function addProduct006(db: Database) {
      VALUES('DEMO-WH','DEMO-SUPPLIER','ACR-006',?,10,'3.0000',0)`,
     [id],
   );
-  await db.run(
-    `INSERT INTO catalog_entries(version_id,barcode,source_spec,raw_weight_kg,weight_tonnes,legacy_product_code)
-     VALUES(1,'NEW-006-1','合成 006','300','0.3000','ACR-006')`,
-  );
+  await addCatalogEntryForWrite(db, {
+    barcode: 'NEW-006-1',
+    sourceSpec: '合成 006',
+    rawWeightKg: '300',
+    tonnes: '0.3000',
+    productCode: 'ACR-006',
+  });
 }
 
 async function setup(lines = 2, through?: string) {

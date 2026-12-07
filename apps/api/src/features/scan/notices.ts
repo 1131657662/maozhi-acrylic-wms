@@ -1,12 +1,26 @@
 import type { Database } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
+import { p53CatalogReady } from '../../db/schema-support.ts';
 
+/**
+ * 扫码事实上下文回放：原样返回当时目录版本/重量/归属，只把“当前目录”作为差异提示。
+ * P5-3：owner 版本对比该货主当前版；旧全局版本对比旧全局当前版（legacy head）。
+ */
 export async function factContexts(db: Database, planId: string, after: string) {
+  const ownerAware = await p53CatalogReady(db);
+  const activeExpression = ownerAware
+    ? `COALESCE(oh.active_version_id,CASE WHEN cv.is_legacy=1 THEN lh.active_version_id END)`
+    : 'h.active_version_id';
+  const source = ownerAware
+    ? `LEFT JOIN catalog_versions cv ON cv.version_id=c.catalog_version_id
+      LEFT JOIN catalog_owner_heads oh ON oh.owner_code=cv.owner_code
+      LEFT JOIN catalog_legacy_head lh ON lh.id=1`
+    : 'LEFT JOIN catalog_head h ON h.id=1';
   const rows = await db.all(
-    `SELECT c.*,h.active_version_id,e.weight_tonnes AS current_weight,e.source_spec AS current_spec
+    `SELECT c.*,${activeExpression} AS active_version_id,e.weight_tonnes AS current_weight,e.source_spec AS current_spec
     FROM scan_fact_context c JOIN scan_facts f ON f.id=c.fact_id
-    LEFT JOIN catalog_head h ON h.id=1
-    LEFT JOIN catalog_entries e ON e.version_id=h.active_version_id AND e.barcode=c.barcode
+    ${source}
+    LEFT JOIN catalog_entries e ON e.version_id=${activeExpression} AND e.barcode=c.barcode
     WHERE f.plan_id=? AND f.id>? ORDER BY f.id LIMIT 51`,
     [planId, after],
   );

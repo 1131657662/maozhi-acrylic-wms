@@ -8,6 +8,14 @@ const defaultOwnerCode = 'DEMO-SUPPLIER';
 const inactiveOwnerCode = 'S9002';
 const contactName = '陈敏';
 const contactAddress = '上海市合成路 1 号';
+/** P1-3 偏好只是本 spec 的展示夹具：afterAll 必须恢复，避免污染后续新单默认计量/现场入口。 */
+let originalPreferences:
+  | {
+      defaultCustomerCode: string | null;
+      preferredMeasureMode: string | null;
+      preferredPickMode: string | null;
+    }
+  | null = null;
 
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -32,10 +40,41 @@ test.beforeAll(async () => {
       [inactiveOwnerCode],
     );
     // P1-3 owner tab: preferences are display-only columns.
+    const original = await db.get(
+      'SELECT default_customer_code,preferred_measure_mode,preferred_pick_mode FROM master_owners WHERE code=?',
+      [defaultOwnerCode],
+    );
+    originalPreferences = original
+      ? {
+          defaultCustomerCode: original.default_customer_code == null ? null : String(original.default_customer_code),
+          preferredMeasureMode:
+            original.preferred_measure_mode == null ? null : String(original.preferred_measure_mode),
+          preferredPickMode: original.preferred_pick_mode == null ? null : String(original.preferred_pick_mode),
+        }
+      : null;
     await db.run(
       `UPDATE master_owners SET default_customer_code='DEMO-CUST-2',preferred_measure_mode='piece_weight',
       preferred_pick_mode='manual' WHERE code=?`,
       [defaultOwnerCode],
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test.afterAll(async () => {
+  if (!originalPreferences) return;
+  const db = e2eDatabase();
+  try {
+    await db.run(
+      `UPDATE master_owners SET default_customer_code=?,preferred_measure_mode=?,preferred_pick_mode=?
+      WHERE code=?`,
+      [
+        originalPreferences.defaultCustomerCode,
+        originalPreferences.preferredMeasureMode,
+        originalPreferences.preferredPickMode,
+        defaultOwnerCode,
+      ],
     );
   } finally {
     await db.close();

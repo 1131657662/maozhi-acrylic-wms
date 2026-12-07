@@ -63,10 +63,13 @@ test('目录 XLSX 导出完整搜索命中集且固定当前版本', async () =>
   const f = await apiFixture(true);
   try {
     const before = await catalogSnapshot(f.db);
-    const screen = await f.web.get('/api/v1/catalog/search').query({ q: 'EXPORT-' }).expect(200);
+    const screen = await f.web
+      .get('/api/v1/catalog/search')
+      .query({ ownerCode: 'DEMO-SUPPLIER', q: 'EXPORT-' })
+      .expect(200);
     const response = await f.web
       .get('/api/v1/catalog/export')
-      .query({ q: 'EXPORT-', versionId: f.base })
+      .query({ ownerCode: 'DEMO-SUPPLIER', q: 'EXPORT-', versionId: f.base })
       .buffer(true)
       .parse(readBuffer)
       .expect(200);
@@ -83,7 +86,7 @@ test('目录 XLSX 导出完整搜索命中集且固定当前版本', async () =>
     assert.equal(sheet.getRow(2).getCell(4).value, `第 ${f.base} 版`);
     await f.web
       .get('/api/v1/catalog/export')
-      .query({ q: '', versionId: f.base + 1 })
+      .query({ ownerCode: 'DEMO-SUPPLIER', q: '', versionId: f.base + 1 })
       .expect(409);
     assert.deepEqual(await catalogSnapshot(f.db), before);
   } finally {

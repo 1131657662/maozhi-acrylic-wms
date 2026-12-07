@@ -9,12 +9,12 @@ export const catalogReadCopy = {
   errorCount: (count: number) => `发现 ${count} 条错误，整版未导入`,
   compareTitle: '目录版本对比',
   chooseBase: '设为对比基准',
-  chooseBaseLabel: (id: number) => `将第 ${id} 版设为对比基准`,
-  compareWith: (id: number) => `与第 ${id} 版对比`,
-  comparisonBase: (id: number) => `对比基准：第 ${id} 版`,
+  chooseBaseLabel: (label: string) => `将 ${label} 设为对比基准`,
+  compareWith: (label: string) => `与 ${label} 对比`,
+  comparisonBase: (label: string) => `对比基准：${label}`,
   compareHint: '先选一个基准版本，再选择另一版对比；可翻页选择历史版本。',
-  comparison: (base: number | null, id: number) =>
-    base === null ? `初始空目录 → 第 ${id} 版` : `第 ${base} → ${id} 版差异`,
+  comparison: (base: string | null, label: string) =>
+    base === null ? `初始空目录 → ${label}` : `${base} → ${label} 差异`,
   allDiff: '全部差异与条目',
   added: '新增',
   removed: '消失',

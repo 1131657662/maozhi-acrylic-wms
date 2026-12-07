@@ -61,7 +61,8 @@ function useReceiptEditor(sourceNo?: string) {
             // P3-3a：按件重行的件数与总重量由逐件重量自动统计，不再取手填值。
             packages: pieceMode ? pieces.length : line.packages!,
             weightGrams: pieceMode ? piecesTotalGrams(pieces) : tonnesToGrams(line.weightTonnes!),
-            measureMode: line.measureMode ?? 'package_tonne',
+            // 未显式选择时交给服务端按该货主当前作业设置解析默认值（不强制包吨）。
+            measureMode: line.measureMode ?? undefined,
             batchId: line.batchId ?? null,
             grade: line.grade?.trim() || null,
             ...(pieceMode ? { pieceWeightsGrams: pieces } : {}),

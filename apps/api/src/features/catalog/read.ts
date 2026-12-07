@@ -1,19 +1,44 @@
 import type { Database } from '../../db/mysql.ts';
 import { ensure, AppError } from '../../shared/errors.ts';
 import { catalogUploadResultSchema } from '@wms/contracts';
-import { getVersion, head, entryRow } from './repository.ts';
+import { assertOwnerCatalogReady, getVersion, head, entryRow, ownerHead } from './repository.ts';
 import { publicationGate } from './gate.ts';
 import { queryVersionDiff } from './diff-query.ts';
 import { catalogDiffQuerySchema } from '@wms/contracts';
 import { projectUploadResult } from './upload-projection.ts';
+import { effectiveOwnerCapability, loadOwnerPreferences } from '../owner-capability/service.ts';
 
-export async function overview(db: Database, enabled: boolean) {
+export async function overview(db: Database, enabled: boolean, ownerCode?: string) {
+  if (!ownerCode) {
+    return db.transaction(async (tx) => {
+      const current = await head(tx);
+      return {
+        current: current ? await getVersion(tx, current.versionId) : null,
+        revision: current?.revision ?? 0,
+        gate: await publicationGate(tx, enabled),
+        ownerCode: null,
+        isLegacy: true,
+      };
+    });
+  }
   return db.transaction(async (tx) => {
-    const current = await head(tx);
+    await assertOwnerCatalogReady(tx);
+    const owner = await loadOwnerPreferences(tx, ownerCode);
+    if (!owner) throw new AppError('OWNER_NOT_FOUND', '货主不存在', 404);
+    const effective = await effectiveOwnerCapability(tx, ownerCode);
+    const current = await ownerHead(tx, ownerCode);
+    const version = current ? await getVersion(tx, current.versionId) : null;
+    const gate = await publicationGate(tx, enabled);
+    if (!owner.active) gate.reasons.push('货主已停用，只能查看历史目录');
+    if (!effective.catalog.enabled) gate.reasons.push('该货主已关闭条码目录');
     return {
-      current: current ? await getVersion(tx, current.versionId) : null,
+      ownerCode,
+      ownerVersionNo: version?.ownerVersionNo ?? null,
+      ownerActive: owner.active,
+      ownerCatalogEnabled: effective.catalog.enabled,
+      current: version,
       revision: current?.revision ?? 0,
-      gate: await publicationGate(tx, enabled),
+      gate,
     };
   });
 }
@@ -34,6 +59,7 @@ export async function versionDiff(
     ...catalogDiffQuerySchema.parse({ kind: input.kind, afterBarcode: input.after, limit: input.limit }),
   });
 }
+/** 设备清单仍读旧全局目录（旧设备/回放兼容）；owner 目录按货主同步留 P4-2。 */
 export async function manifest(db: Database) {
   const current = await head(db);
   ensure(current, 'CATALOG_MIGRATION_NOT_READY', '目录尚未初始化');
@@ -68,5 +94,8 @@ export async function versionEntries(db: Database, input: { versionId: number; a
     versionId: input.versionId,
     contentSha256: version.contentSha256,
     entryCount: version.entryCount,
+    ownerCode: version.ownerCode,
+    ownerVersionNo: version.ownerVersionNo,
+    isLegacy: version.isLegacy,
   };
 }

@@ -78,7 +78,9 @@ test('B7b bounded snapshot queries, pending limits, active locks and stale scans
       return readDashboard(tx);
     });
     // F2 full pending count adds bounded aggregate/active-trip queries (candidate rows + remaining + active).
-    assert.ok(sql.length <= 17, `bounded queries: ${sql.length}`);
+    // P5-3 056：dashboard 目录块按迁移状态探测 schema 并读 catalog_legacy_head（+3 固定查询），
+    // 仍是无 N+1 的常量上界；原上界 17 → 20。
+    assert.ok(sql.length <= 20, `bounded queries: ${sql.length}`);
     assert.equal(data.pending.data!.inbound.count.value, 7);
     assert.equal(data.pending.data!.inbound.items.length, 5);
     assert.equal(data.pending.data!.stocktake.count.value, 1);

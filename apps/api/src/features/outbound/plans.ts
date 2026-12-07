@@ -24,6 +24,8 @@ import { captureOutboundSnapshots, captureVehicle } from './snapshots.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 import { resolveEditedLineMeasure, resolveNewLineMeasure } from '../document-lines/measure.ts';
+import { currentCapabilityVersionId } from '../owner-capability/service.ts';
+import { p53CapabilityReady } from '../../db/schema-support.ts';
 
 export async function createOutboundPlan(db: Database, input: OutboundPlanFields, key: string, actor: Actor) {
   const plan = createOutboundPlanSchema.parse(input);
@@ -42,10 +44,14 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
     const orderNo = await allocateNumber(tx, 'outbound', plan.orderNo, date.businessDate.replaceAll('-', ''));
     // 自定义字段（P2-4）：主表与明细都按定义校验后才落库。
     const headerFields = await resolveCustomFieldValues(tx, 'outbound_header', plan.customFields);
+    // P5-3：出库计划在建单时绑定货主当前作业设置版本；无版本写 NULL。
+    // 旧库（未应用 055）没有该列，保持原 INSERT 不变。
+    const capabilityReady = await p53CapabilityReady(tx);
+    const capabilityVersionId = capabilityReady ? await currentCapabilityVersionId(tx, owner.code) : null;
     try {
       await tx.run(
-        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date,custom_fields)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date,custom_fields${capabilityReady ? ',capability_version_id' : ''})
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?${capabilityReady ? ',?' : ''})`,
         [
           id,
           orderNo,
@@ -61,13 +67,14 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
           createdAt,
           date.businessDate,
           customFieldsJson(headerFields),
+          ...(capabilityReady ? [capabilityVersionId] : []),
         ],
       );
     } catch (error) {
       if (duplicate(error)) throw duplicateOrder();
       throw error;
     }
-    await insertLines(tx, id, plan, owner.code, references.products);
+    await insertLines(tx, id, plan, owner.code, references.products, capabilityVersionId);
     // P2-5：字段值与搜索索引同一事务（明细索引在 insertLines 内写）。
     await syncCustomFieldIndex(tx, 'outbound_header', id, headerFields);
     await captureOutboundSnapshots(tx, { id, plan }, actor);
@@ -91,6 +98,11 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
     const replay = await replayCommand(tx, 'outbound.edit', key, [id, command], actor, detailSchema);
     if (replay) return replay;
     const before = await getOrder(tx, id);
+    // 计划行编辑按单据建单绑定版本校验显式模式（与 plan-changes 新行同口径；无绑定=旧单不阻断）。
+    const binding = (await p53CapabilityReady(tx))
+      ? await tx.get('SELECT capability_version_id FROM outbound_orders WHERE id=?', [id])
+      : undefined;
+    const boundVersionId = binding?.capability_version_id == null ? null : String(binding.capability_version_id);
     // The owner is frozen once the plan exists; only a client echoing the same owner is tolerated.
     if (command.plan.ownerCode && command.plan.ownerCode !== before.ownerCode)
       throw new AppError('OWNER_NOT_EDITABLE', '货主在保存后不可修改', 422);
@@ -121,6 +133,10 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
         line.customFields === undefined
           ? previous.customFields
           : await resolveCustomFieldValues(tx, 'outbound_line', line.customFields, previous.customFields);
+      const lineIdentity =
+        line.measureMode === undefined
+          ? undefined
+          : await tx.get('SELECT product_id FROM outbound_lines WHERE id=?', [previous.id]);
       // P3-3a：批次/等级/计量模式按行维护；未提交的字段保持原值，切换批次时才重新校验归属与启用状态。
       const measure = await resolveEditedLineMeasure(
         tx,
@@ -132,7 +148,13 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
           grade: previous.grade,
           pieceWeightsGrams: [],
         },
-        { ownerCode: String(before.ownerCode), productCode: previous.productCode, expectPieceWeights: false },
+        {
+          ownerCode: String(before.ownerCode),
+          productCode: previous.productCode,
+          productId: lineIdentity?.product_id == null ? undefined : String(lineIdentity.product_id),
+          capabilityVersionId: boundVersionId,
+          expectPieceWeights: false,
+        },
       );
       await tx.run(
         `UPDATE outbound_lines SET contract_no=?,memo=?,custom_fields=?,measure_mode=?,batch_id=?,batch_no_snapshot=?,grade=?
@@ -175,6 +197,7 @@ async function insertLines(
   plan: OutboundPlanFields,
   ownerCode: string,
   products: { code: string; name: string; id: string; active: true }[],
+  capabilityVersionId: string | null,
 ): Promise<void> {
   for (const [index, line] of plan.lines.entries()) {
     const customFields = await resolveCustomFieldValues(db, 'outbound_line', line.customFields);
@@ -182,6 +205,8 @@ async function insertLines(
     const measure = await resolveNewLineMeasure(db, line, {
       ownerCode,
       productCode: products[index]!.code,
+      productId: products[index]!.id,
+      capabilityVersionId,
       expectPieceWeights: false,
     });
     const lineId = randomUUID();

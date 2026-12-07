@@ -13,6 +13,8 @@ const shipmentDispositions = new WeakSet<object>();
 const discoveryOwners = new WeakSet<object>();
 const p5_1 = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_2 = new WeakMap<object, { version: number; ready: boolean }>();
+const p5_3Capability = new WeakMap<object, { version: number; ready: boolean }>();
+const p5_3Catalog = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -133,5 +135,34 @@ export async function p52Ready(db: Database): Promise<boolean> {
     }
   }
   p5_2.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 055 (P5-3)：货主能力档案版本表与单据绑定列。旧库（未应用 055）能力接口 fail closed 409，
+// 建单/行解析回退到旧偏好，既有单据行为不变。
+export async function p53CapabilityReady(db: Database): Promise<boolean> {
+  const cached = p5_3Capability.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(
+    (await db.get("SHOW TABLES LIKE 'owner_capability_versions'")) &&
+      (await db.get("SHOW TABLES LIKE 'owner_capability_heads'")) &&
+      (await db.get("SHOW COLUMNS FROM inbound_receipts LIKE 'capability_version_id'")) &&
+      (await db.get("SHOW COLUMNS FROM outbound_orders LIKE 'capability_version_id'")),
+  );
+  p5_3Capability.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 056 (P5-3)：条码目录 owner 维度与旧全局目录冻结。旧库（未应用 056）owner 目录接口 fail closed 409，
+// 旧全局目录读写保持原行为。
+export async function p53CatalogReady(db: Database): Promise<boolean> {
+  const cached = p5_3Catalog.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(
+    (await db.get("SHOW COLUMNS FROM catalog_versions LIKE 'owner_code'")) &&
+      (await db.get("SHOW TABLES LIKE 'catalog_owner_heads'")) &&
+      (await db.get("SHOW TABLES LIKE 'catalog_legacy_head'")),
+  );
+  p5_3Catalog.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

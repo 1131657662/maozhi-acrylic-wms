@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { rewindP53Migrations } from './p53-fixture.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -105,6 +106,8 @@ test('P2-4 037 为 7 类对象加 custom_fields JSON：默认 NULL、down 有值
     ]);
     // 043（作业清单）、042（单据行批次/计量）、041（基础多用户）、040（会计期间）、039（归属日派生列）、
     // 038（索引/回填表为空，可安全删除）依次回退，之后才轮到 037 的值列守卫。
+    await rewindP53Migrations(db);
+
     await migrateDown(db); // 054 P5-2 月单/趟级更正链（空表）
     await migrateDown(db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）

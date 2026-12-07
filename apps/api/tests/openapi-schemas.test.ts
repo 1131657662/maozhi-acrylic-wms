@@ -69,3 +69,27 @@ test('P5-2 月单与趟级更正接口必须登记到 OpenAPI 生成器', () => 
   ])
     assert.ok(paths.has(expected), expected);
 });
+
+test('P5-3 目录 OpenAPI：uploads ownerCode 必填、spec-summary 声明 ownerCode、rebuild 标注 admin', () => {
+  const upload = operations.find((item) => item.method === 'post' && item.path === '/catalog/uploads');
+  assert.ok(upload?.query, 'uploads 必须声明 query');
+  assert.equal(upload!.query!.safeParse({ encoding: 'utf-8', fileName: 'sku.txt' }).success, false);
+  assert.equal(
+    upload!.query!.safeParse({ ownerCode: 'DEMO-SUPPLIER', encoding: 'utf-8', fileName: 'sku.txt' }).success,
+    true,
+  );
+  assert.equal(
+    upload!.query!.safeParse({
+      ownerCode: 'DEMO-SUPPLIER',
+      encoding: 'utf-8',
+      fileName: 'sku.txt',
+      rebuildOfVersionId: 3,
+    }).success,
+    true,
+  );
+  assert.match(upload!.summary, /rebuildOfVersionId.*admin/);
+  const summary = operations.find((item) => item.method === 'get' && item.path === '/catalog/spec-summary');
+  assert.ok(summary?.query, 'spec-summary 必须声明 ownerCode');
+  assert.equal(summary!.query!.safeParse({ ownerCode: 'DEMO-SUPPLIER' }).success, true);
+  assert.equal(summary!.query!.safeParse({}).success, true);
+});

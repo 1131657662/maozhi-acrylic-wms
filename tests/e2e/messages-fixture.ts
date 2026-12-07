@@ -8,7 +8,11 @@ import { saveReading } from '../../apps/api/src/features/stocktake/save-reading'
 import { scanMessages } from '../../apps/api/src/features/notifications/scan';
 import { insertBackup } from '../../apps/api/src/features/maintenance/jobs';
 import { newPlan, newReceipt } from '../../apps/api/tests/numbering-fixture';
-import { oldTime } from '../../apps/api/tests/messages-scan-fixture';
+import {
+  oldTime,
+  restoreCatalogPublishedAt,
+  setCatalogPublishedAt,
+} from '../../apps/api/tests/messages-scan-fixture';
 import { actor } from '../../apps/api/tests/fixture';
 
 /** 只造一条到期前的待确认入库，不调用扫描；只有调度轮才能把它变成提醒。 */
@@ -37,24 +41,19 @@ export async function browserMessageSources() {
   });
   const now = new Date(Date.now() + 1000),
     job = await insertBackup(db, actor, randomUUID());
-  const catalog = await db.get(
-    'SELECT v.version_id,v.published_at FROM catalog_head h JOIN catalog_versions v ON v.version_id=h.active_version_id WHERE h.id=1',
-  );
   await db.run('UPDATE inbound_receipts SET created_at=? WHERE id=?', [oldTime(now, 1), receipt.id]);
   await db.run('UPDATE outbound_orders SET scan_closed_at=? WHERE id=?', [oldTime(now, 8), plan.id]);
   await db.run('UPDATE stocktake_windows SET started_at=? WHERE stocktake_id=?', [oldTime(now, 2), take.id]);
-  await db.run('UPDATE catalog_versions SET published_at=? WHERE version_id=?', [
-    oldTime(now, 31),
-    String(catalog!.version_id),
-  ]);
+  // 056：目录提醒取 legacy 与各货主当前版的最新发布；E2E 种子两者都置旧以触发本用例。
+  const catalogTimes = await setCatalogPublishedAt(db, oldTime(now, 31));
   await db.run(
     "UPDATE maintenance_jobs SET status='failed',finished_at=UTC_TIMESTAMP(3),error='消息验收备份失败' WHERE id=?",
     [job],
   );
   await scanMessages(db, now);
   const messages = await db.all(
-    'SELECT id,type,title,link_path FROM notifications WHERE resolved_at IS NULL AND object_id IN (?,?,?,?,?)',
-    [receipt.id, plan.id, take.id, job, '1'],
+    "SELECT id,type,title,link_path FROM notifications WHERE resolved_at IS NULL AND (object_id IN (?,?,?,?) OR object_type='catalog')",
+    [receipt.id, plan.id, take.id, job],
   );
   // The full suite has older synthetic documents too. Keep this case's seven
   // notifications unread, so its navigation checks do not assume page one.
@@ -62,10 +61,7 @@ export async function browserMessageSources() {
     `UPDATE notifications SET read_at=UTC_TIMESTAMP(3) WHERE id NOT IN (${messages.map(() => '?').join(',')})`,
     messages.map((row) => String(row.id)),
   );
-  await db.run('UPDATE catalog_versions SET published_at=? WHERE version_id=?', [
-    String(catalog!.published_at),
-    String(catalog!.version_id),
-  ]);
+  await restoreCatalogPublishedAt(db, catalogTimes);
   await db.run('UPDATE stocktake_windows SET released_at=UTC_TIMESTAMP(3) WHERE stocktake_id=?', [take.id]);
   await db.run("UPDATE stocktakes SET status='voided' WHERE id=?", [take.id]);
   return { db, messages };

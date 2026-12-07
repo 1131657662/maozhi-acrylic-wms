@@ -6,10 +6,16 @@ import { catalogQueryCopy, CATALOG_QUERY_DEFAULT_PAGE_SIZE } from './query-copy'
 import { DirectorySearchTable } from './directory-search-table';
 import { BarcodeTraceDrawer } from './barcode-trace-drawer';
 
-export function CatalogDirectorySearch() {
+export function CatalogDirectorySearch({
+  ownerCode,
+  ownerVersionNo,
+}: {
+  ownerCode: string;
+  ownerVersionNo?: number | null;
+}) {
   const [query, setQuery] = useState({ q: '', page: 1, pageSize: CATALOG_QUERY_DEFAULT_PAGE_SIZE });
   const [barcode, setBarcode] = useState<string | null>(null);
-  const result = useQuery(catalogKeys.search(query));
+  const result = useQuery(catalogKeys.search(ownerCode, query));
   return (
     <>
       <Card title={catalogQueryCopy.searchTitle} testId="catalog-directory-search">
@@ -24,9 +30,11 @@ export function CatalogDirectorySearch() {
           }
           onTrace={setBarcode}
           onRetry={() => void result.refetch()}
+          ownerCode={ownerCode}
+          ownerVersionNo={ownerVersionNo}
         />
       </Card>
-      <BarcodeTraceDrawer barcode={barcode} onClose={() => setBarcode(null)} />
+      <BarcodeTraceDrawer ownerCode={ownerCode} barcode={barcode} onClose={() => setBarcode(null)} />
     </>
   );
 }

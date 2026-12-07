@@ -1,4 +1,38 @@
-# 决策台账（DECISION_LOG）
+﻿# 决策台账（DECISION_LOG）
+
+## P5-3 货主能力档案与独立条码目录（生效，2026-12-07 t1 规格/设计口径；实现/评审完成，L3 R3 未通过（单测 1004/1004、目录 20/20、主套件 461/463 仅 FL-09 2 条）；R2 共享状态失败已修复；未合并/push）
+
+2026-12-07 按 P5-3 已确认范围，落地为专项规格 [P5_3_SPEC.md](P5_3_SPEC.md) 与设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)。基线 master `1f81cd9d`（P5-2 已合并、054 已应用预览、docs governance 已合并）；**t1 只读核对并只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现与验收以规格/设计为准；后续补充验证数字只增不删。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P53-1 | **能力档案按货主版本化**：每货主连续版本号 + 当前 head/revision；保存即生效、旧版本不可变、不可回滚（只能复制旧配置为新版本）；新单绑定建单时版本，旧单/历史单不回改。 | `P5_3_SPEC` §4.1；`P5_3_DESIGN` §3 |
+| P53-2 | **商品字段只收紧不放宽**：内置+product 自定义字段可配可见/必填/可搜索/导出；`name/model` 始终可见必填，全局必填不可取消、全局不可搜索/导出不可开启；隐藏不删历史值，只影响表单/选择器/导出。 | §4.2；`P5_3_DESIGN` §3.2/§3.6 |
+| P53-3 | **搜索展示**：`search.resultFields` 决定商品选择器/搜索结果列顺序；关闭字段的显式筛选 422；关键字 `q` 仍用现有 `search_text`，不按货主重做全文索引。 | §4.3；`P5_3_DESIGN` §3.6 |
+| P53-4 | **计量默认+允许+商品覆盖**：`defaultMode` 只作默认；`allowedModes` 对新行执行（不在集合内 422 `MEASURE_MODE_NOT_ALLOWED`）；商品覆盖只能更窄；默认必须落在最终允许集合。**`MULTI_OWNER_SPEC` §5.2 “货主偏好只作默认、不校验不阻断”中货主能力档案部分由本条取代**（仅新行；无档案时旧 `preferred_measure_mode` 仍只作默认不阻断）。A4“默认包吨不阻塞件重”仍成立。 | §4.4；`P5_3_DESIGN` §3.7 |
+| P53-5 | **现场作业默认**：`defaultPickMode` 只决定出库作业初始入口/焦点；扫码与手选始终可切换、服务端不阻断、不成为通道开关。 | §4.5；`P5_3_DESIGN` §3.6/§8.3 |
+| P53-6 | **目录配置**：启用开关、固定 `whitespace_txt_v1`、规格/条码/重量/可选商品编码列位置、`kg/g/t` 单位、`full_exact` 完整码；不截前三位、不做前缀/大小写归一、前导零保留；换算后必须精确 100g。 | §4.6；`P5_3_DESIGN` §5.3 |
+| P53-7 | **目录按货主独立**：`catalog_versions.owner_code/owner_version_no` + 每货主 `catalog_owner_heads`；同货主内完整码唯一，不同货主同码并存；版本按货主连续、旧版只读、不删除。 | §6.1/§6.2；`P5_3_DESIGN` §5.1/§5.2 |
+| P53-8 | **旧全局目录冻结**：现有版本全部标记 legacy/owner=NULL，不自动归属、不猜默认货主；`catalog_head` 冻结为只读 `catalog_legacy_head`；提供“复制为货主候选”（条目/原文件/哈希原样，不重新解析、不改码），原版本和扫描事实不变。是否自动归属可证明单一货主的旧版列为待确认，本批不做。 | §6.6；`P5_3_DESIGN` §5.6 |
+| P53-9 | **owner 查码**：只查该货主当前 published 版本；未命中且他货主有同码 422 `BARCODE_OTHER_OWNER`；旧全局目录不参与新作业写路径查码；目录只供查资料/预填，不写库存。 | §6.5；`P5_3_DESIGN` §5.5 |
+| P53-10 | **导入解析**：按能力配置列映射/单位/商品编码列解析；未映射商品行允许（仅资料），跨货主商品整版拒绝；重复完整码整版拒绝；不自动创建商品/批次、不解析条码含义。 | §6.3；`P5_3_DESIGN` §5.3 |
+| P53-11 | **权限**：能力读取/目录读取登录态（admin/operator）；能力保存、目录上传/复制/放弃/重建/发布为 admin；operator 写 403 零写入；小程序渠道目录管理 403。（**历史行：其中“目录上传 admin-only”已由 P53-18 按 MU-13 修正为 operator 可上传候选；发布/复制/放弃/重建仍 admin**） | §8；`P5_3_DESIGN` §9 |
+| P53-12 | **审计/幂等/错误码**：`owner.capability.save`、`catalog.upload/publish`（补 owner/版本）、`catalog.copy_legacy`；写命令 Idempotency-Key + 输入哈希；`CAPABILITY_CONFIG_INVALID`/`CAPABILITY_BASE_CHANGED`/`CAPABILITY_UNCHANGED`/`MEASURE_MODE_NOT_ALLOWED`/`OWNER_FIELD_REQUIRED`/`OWNER_FIELD_NOT_SEARCHABLE`/`OWNER_FIELD_NOT_EXPORTABLE`/`OWNER_CATALOG_DISABLED`/`OWNER_REQUIRED`/`BARCODE_OTHER_OWNER`/`CATALOG_OWNER_MISMATCH`/`CATALOG_LEGACY_IMMUTABLE` 等。 | §8；`P5_3_DESIGN` §7/§9 |
+| P53-13 | **迁移拆 055/056**：055 货主能力档案（两表 + 入库/出库单 `capability_version_id` 可空），056 条码目录 owner 化（owner 列/版本号/heads/条目商品映射/旧 head 冻结）；056 依赖 055；down 有版本/绑定/owner 目录/商品映射拒绝；旧库新接口 409 `SCHEMA_NOT_MIGRATED`。**P12-1 原登记 055 顺延为 057+**。 | §7；`P5_3_DESIGN` §6；本文件 P12 段 |
+| P53-14 | **不新增侧栏/路由**：能力配置挂 `/master-data?tab=owners` 行内“作业设置”抽屉；目录按货主是 `/catalog` 页内选择器与只读历史面板；保持 P5-2 后 **32 path / 12 hideInMenu / 18 侧栏 / 报表 5 项**。 | §9；`P5_3_DESIGN` §8 |
+| P53-15 | **不做**：多租户/组织权限/复杂 RBAC/审批；货主编码展示；通用截前三位/条码含义解析；通用拖拽表单生成器；PDA/微信/B9；库存键/桶键/`stock_journal`/报表默认口径；目录自动建商品/批次、xlsx/csv、批号/等级列（留 P4-6/后续）；历史单据迁移；能力版本回滚。 | §2.3；`P5_3_DESIGN` §12 |
+| P53-16 | **首版目录格式**：继续空白分隔 TXT；xlsx/csv、自动建商品/批次、批号/等级列不在 P5-3。 | §4.6/§6.3 |
+| P53-17 | **验收分组**：P53-A1…A11 业务（双计量/第三家/同码/不截码/旧版回放）；P53-B1…P53-B7 能力档案/目录配置/权限/审计/幂等；P53-M1/P53-M2 055/056 迁移与回滚；第三家为合成数据、全部经配置/API 建立，不写死中新/加成。T4/T5/T6/T7 覆盖 A/B/M。 | `P5_3_SPEC` §10；`P5_3_DESIGN` §10 |
+| P53-18 | **目录上传权限按 MU-13（2026-12-07 用户确认，修正 P53-11 的上传部分）**：**operator 可上传目录候选（只建候选，不发布）**；operator **不能**发布/复制/放弃/重建；**admin 可发布/复制/放弃/重建**；能力保存仍 admin；读取为登录态。上传只创建候选，不切换当前目录；P53-17 验收分组不变，P53-B7 按本口径断言（operator 候选上传 200、发布/复制/放弃/重建 403）。 | `P5_3_SPEC` §8；`P5_3_DESIGN` §7/§9；P53-11 |
+| P53-19 | **通知目录新鲜度口径（2026-12-07 登记，来自 T15 非阻断提醒）**：通知扫描（`catalog_stale`）按 `p53CatalogReady` 选表；未应用 056 的旧库仍读 `catalog_head`；056 库以 `catalog_legacy_head` + 各货主 `catalog_owner_heads` 关联的 published 版本中最新 `published_at` 为“最近发布”，任一货主发布新目录即刷新并在下一次扫描解除提醒，冻结旧目录不产生永久误报；扫描只读，不改旧版本/原文件/扫描事实/库存。 | `P5_3_DESIGN` §5.9；`P5_3_SPEC` §6.4 |
+
+规则：①本条登记 P5-3 规格/设计口径与迁移判断，不替代实现与验收；②与 `MULTI_OWNER_SPEC` §5/§7（双计量、目录辅助键、按货主隔离）一致，P53-4 仅取代其中“货主偏好不校验”的旧表述并保留无档案回退；③P5-0 实发状态、P5-1 趟次、P5-2 月单/对账、B9、P9、PDA/小程序冻结不变；④实现中的字段/错误码微调回写规格/设计；改业务口径须先改本条；⑤未合并 master、未应用 055/056 预览之前不得写成已完成。
+
+2026-12-07 t7 集成收口（**L3 R1 未通过，未合并/未 push**）：产品/测试字节 `55474a6a`（T16 Web 修复；运行期他人 docs-only `79140999` = P53-19，产品/测试字节未变），worktree 干净。完整单测 `npm run test` **未通过：tests 1004 / pass 978 / fail 26（exit 1，3,509,137.67 ms）**——26 条全部为旧迁移链/旧库契约测试（`apps/api/tests` 21 个文件）：①055/056 加在迁移链头后，旧测试按条数硬编码的连续 `migrateDown` 整体错位 2 步（`Missing expected rejection`/表未删除）；②`fixture()` 在 056 就绪时默认 `seedOwnerCatalog`，`rewindTo()` 退 056 被 down 守卫拒绝「已存在货主条码目录版本」；③`catalog-abandon-migration` 仍按 pre-056 旧库可上传断言（T14 F2 后应为 409 `SCHEMA_NOT_MIGRATED`）。P5-3 功能套件（capability/catalog-owner/dual-measure/edit-measure/audit-registry/056 通知扫描/目录 OpenAPI/055-056 迁移）本轮全部通过。归类 **测试**；产品 056 down 守卫与旧库 409 符合 P53-13/§8，非产品缺陷。完整 E2E **未运行**（单测硬门禁确定性失败，按纪律不在同 SHA 追加/重跑；主/目录均未判定通过）。→ **本批 L3 未通过、不可合并**；修复须落新 SHA 后做本批第 2 次常规 L3（完整 test + 完整 E2E 主/目录分别、`retries=0`）。**055/056 未应用预览**（预览库 `maozhi_preview_ee33f6c8441a55c0` 54 条迁移、末条 `054_p52_owner_statements`、无 055/056 表；指纹 126 行/4637 包/1393.1562 吨、journal 846、bucket 0 未变）；生产/实体设备未验收。验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)；失败证据 `.local/evidence/p5-3-t7-l3-r1/`（不进 Git）。
+
+2026-12-07 t7 集成收口 **L3 R2（未通过，未合并/未 push）**：T19 测试修复 `b86d65c7`（父 `0368ffd8`；仅 16 个 `apps/api/tests/` 路径含 `p53-fixture.ts`，产品/迁移/契约/Web 字节仍 `55474a6a`），T20 复审 pass；worktree 干净。**完整单测 `npm run test` 通过：tests 1004 / pass 1004 / fail 0 / skipped 0（exit 0，3,526,379.83 ms）**。**完整 E2E 主套件未通过：463 项中 417 passed + 46 failed，flaky 0，skipped 0（exit 1，4,161,860.26 ms）**；**目录套件未完成**（运行至 9/20 用例时会话额度中断，无 summary.json/catalog.json，不判定通过）。失败时序：前 77 个 spec 全绿，首个失败为 `p5-1-trips-plan`（6/7），随后 p5-2/p5-3/shipment/stocktake/web-ux-b/inventory 等级联。**根因（已缩小复现，归类共享状态/测试隔离）**：①`tests/e2e/owner-filter.spec.ts:34-39` 在共享 E2E 库把 DEMO-SUPPLIER `preferred_measure_mode` 永久改为 `piece_weight`（P1-3 时该列仅展示、注释如此），P5-3（P53-4）起该偏好成为无能力版本时新单默认 → 后续 spec 新建行默认件重、确认缺桶 422 `BUCKET_REQUIRED`/桶 UI 超时；②`p5-3-owner-capability-catalog` 的 3 条为发布门禁被前序旧协议请求占用（`CATALOG_PUBLISH_BLOCKED`），该 spec 独立运行 7/7 通过。隔离证据：`p5-1` 单跑 **7 passed**；`owner-filter → p5-1` 顺序 **5 failed / 18**（确定性）。→ **本批 L3 未通过、不可合并**；需测试修复（owner-filter 恢复货主偏好、p5-3 发布门禁隔离）落新 SHA，再做**第 3 次常规 L3（需用户批准）**（完整 test + 完整 E2E 主/目录分别、`retries=0`），禁止同 SHA 重跑。**055/056 未应用预览**（54 条迁移、末条 054、无 055/056 表；指纹 126/4637/1393.1562、journal 846、bucket 0 未变）；生产/实体设备未验收。证据 `.local/evidence/p5-3-t7-l3-r2/`（report.json/main.log/e2e.log/catalog.log 片段 + 隔离日志；失败用例 trace/截图目录被随后隔离运行的 outputDir 清理覆盖，如实记录）；验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md) §3.2。
+
+2026-12-07 t7 集成收口 **L3 R3（硬门禁未通过，未合并/未 push）**：T21 E2E 测试修复 `d6a8ee57`（父 `3ff35c60`；仅 2 个 `tests/e2e/` 路径：`owner-filter.spec.ts` 在 `beforeAll` 保存并在 `afterAll` 恢复 `default_customer_code/preferred_measure_mode/preferred_pick_mode` 原值（含 NULL）；`p5-3-owner-capability-catalog.spec.ts` 发布前删除无 `pda_handoff_clients` 引用的 `catalog_client_activity` 残留，不放宽 `CATALOG_PUBLISH_BLOCKED`、不触碰扫描事实/交接记录），T22 复审 pass；产品/迁移/契约/Web 字节仍 `55474a6a`。按 T7 派发合同在最终稳定 SHA 执行本批**第 3 次常规 L3**（工作区干净；`workers=1`、`retries=0`；主/目录分别执行、分别记录）。**完整单测 `npm run test` 通过：tests 1004 / pass 1004 / fail 0 / skipped 0（exit 0，3,377,829.65 ms）**；**完整 E2E 主套件：463 项中 461 passed + 2 failed，flaky 0，skipped 0（exit 1，3,438,282 ms）**；**目录套件：20/20 passed，flaky 0（exit 0，357,978 ms）**；汇总 `ok=false`、`exitCode=1`。失败仅 **FL-09 `list-ux-a-resize.spec.ts:50` inbound 51 ms / outbound 55 ms 长任务超 50 ms 阈值**（既有 OPEN 环境/性能项；本批未改该 spec 与拖拽路径）；隔离 `--repeat-each=5 --retries=0` **10/10 passed（2.2 分钟）**、未复现，按关闭标准**保持 OPEN**（一次隔离通过不算关闭）。R2 的共享状态级联在 R3 全量顺序中未复现（`p5-1-trips-plan`、`p5-3` spec 均通过；无 `BUCKET_REQUIRED`/`CATALOG_PUBLISH_BLOCKED`）。→ **主套件非全绿（461/463），按硬门禁本批 L3 未通过、不可合并**；FL-09 是否按用户例外处理需明确认定（2026-11-30 L-6 例外针对当时加载态批，未自动延伸至本批），055/056 预览未应用。证据 `.local/evidence/p5-3-t7-l3-r3/`（unit-test.log、e2e/report.json/main.log/catalog.log/catalog.json/summary.json/e2e-api.log/artifacts-main 失败 trace 截图（隔离前冻结）、e2e-console.log、fl-09-isolate-repeat5.log）；验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md) §3.3/§5；测试台账 `.local/p5-3-test-ledger.md` §14；`E2E_FLAKE_LEDGER` R32。
 
 ## 微信小程序 V1（P13，登记，2026-12-06）
 
@@ -16,14 +50,14 @@
 
 | 批次 | 工作流 | 范围 |
 |---|---|---|
-| P12-1 | ID-1 账号身份后端 | 渠道会话 TTL、OpenID 绑定表、重置解绑、队列账号、审计；迁移 **055**（原登记 054 已由 P5-2 占用，见「P5-2」P52-9 与本段迁移更正） |
+| P12-1 | ID-1 账号身份后端 | 渠道会话 TTL、OpenID 绑定表、重置解绑、队列账号、审计；迁移 **057**（原登记 054 已由 P5-2 占用，055/056 已由 P5-3 占用，见「P5-2」P52-9、「P5-3」P53-13 与本段迁移更正；历史保留） |
 | P12-2 | SM-1 系统管理 IA | 3 入口：操作记录/账号管理/系统维护 |
 | P12-3 | OPS-1 系统维护页 | 4 tabs/URL：健康/备份恢复/会计期间/高级 |
 | P12-4 | MP-1 小程序绑定 | OpenID 绑定/静默登录/解绑；小程序解冻后 |
 | P12-5 | PDA-1 PDA 持久化登录 | 7 天无操作/30 天服务端上限、操作中不踢、队列不清；PDA 解冻后 |
 | P12-6 | SHELL-1 Web 壳 | 展开 208px 六组标题/当前组展开；折叠 64px 六组图标 + hover/focus 浮层；环境标识 topbar；面包屑带组；不做全局搜索/新建；SM-1 菜单数据后验收 |
 
-已定稿：系统管理 3 入口、账号管理独立页、系统维护 4 tabs/URL；SHELL-1 展开/折叠六组、环境标识 topbar、面包屑带组；小程序 OpenID 绑定账号且不采集昵称/头像/手机号；PDA 7/30 天、操作中不踢、队列不清；密码重置撤销全部会话并解绑小程序；打印配置仍留资料与配置另行排期；不做复杂 RBAC/SSO/多租户。迁移：**2026-12-06 更正**——master 已含 P5-1 的 **053**，P5-2 紧接实施占 **054**；本包 P12-1 从 **055** 起（原登记「从 054 起」由 P52-9 取代，历史保留）。PDA Room 本地 schema 单独迁移。详见 `SYSTEM_MGMT_P12_PLAN.md`、`SYSTEM_MGMT_DEV_HANDOFF.md`、`WEB_SHELL_REVIEW.md`、`WEB_SIDEBAR_COLLAPSE_ANALYSIS.md`、`ACCOUNT_IDENTITY_SPEC.md`、`MINIAPP_ACCOUNT_BINDING_SPEC.md`、`PDA_PERSISTENT_LOGIN_SPEC.md`。
+已定稿：系统管理 3 入口、账号管理独立页、系统维护 4 tabs/URL；SHELL-1 展开/折叠六组、环境标识 topbar、面包屑带组；小程序 OpenID 绑定账号且不采集昵称/头像/手机号；PDA 7/30 天、操作中不踢、队列不清；密码重置撤销全部会话并解绑小程序；打印配置仍留资料与配置另行排期；不做复杂 RBAC/SSO/多租户。迁移：**2026-12-07 更正**——master 已含 P5-1 的 **053**、P5-2 的 **054**；P5-3 占 **055/056**；本包 P12-1 从 **057** 起（原登记「从 054 起」由 P52-9 取代、「从 055 起」由 P53-13 取代，历史保留）。PDA Room 本地 schema 单独迁移。详见 `SYSTEM_MGMT_P12_PLAN.md`、`SYSTEM_MGMT_DEV_HANDOFF.md`、`WEB_SHELL_REVIEW.md`、`WEB_SIDEBAR_COLLAPSE_ANALYSIS.md`、`ACCOUNT_IDENTITY_SPEC.md`、`MINIAPP_ACCOUNT_BINDING_SPEC.md`、`PDA_PERSISTENT_LOGIN_SPEC.md`。
 
 ## P5-1 趟次、改货与余量（生效，2026-12-06 t1 设计口径；实现待 t2/t3/t4）
 
@@ -49,7 +83,7 @@
 
 规则：①本条登记 P5-1 设计口径与 053 判断，不替代实现与验收；②`P50-9` 保留的 006 待归行/正式加行/整趟草稿/趟次/行余量由本条落地；③P5-0 四态、库存底座、Web 唯一确认、端侧冻结均不变；④实现中的字段/错误码微调回写规格与设计，改业务口径须先改本条；⑤未合并 master、未应用 053、未写样本/生产库前不得写成已完成。
 
-## P5-2 跨月余量与货主对账单（生效，2026-12-06 t1 规格口径；t2/t3/t4 已实现，T5/T6/T7/T21/T23 验收与评审完成；**L3 R3 通过（`c53d3057`，主 456/456 + 目录 20/20 + 单测 993/993），FL-17/FL-18 已关闭；未合并（合并待用户批准）**）
+## P5-2 跨月余量与货主对账单（生效，2026-12-06 t1 规格口径；t2/t3/t4 已实现，T5/T6/T7/T21/T23 验收与评审完成；**L3 R3 通过（`c53d3057`，主 456/456 + 目录 20/20 + 单测 993/993），FL-17/FL-18 已关闭；已合并 master `47a837a7` 并 push；054 已应用预览（用户批准）**）
 
 2026-12-06 按用户已确认的 5 项口径，落地为 P5-2 专项规格 [P5_2_SPEC.md](P5_2_SPEC.md) 与设计 [P5_2_DESIGN.md](P5_2_DESIGN.md)。本条只登记口径与 054 判断；**t1 不写代码、不建 054、不应用数据库、不合并 master**。实现以规格/设计为准，后续补充验证数字时只增不删。
 
@@ -73,7 +107,7 @@
 
 规则：①本条登记 P5-2 规格口径与 054 判断，不替代实现与验收；②与 `P3-0d`、`P5-1`、`PRINT_SPEC`「货主月度对账单」、2026-12-05「跨月提货对账」「已发月单更正」一致；③P9 六报表、B9 积木、PDA/小程序、P5-3 冻结不变；④实现中的字段/错误码微调回写规格与设计，改业务口径须先改本条；⑤未合并 master、未应用 054、未写样本/生产库前不得写成已完成。
 
-**2026-12-06/07 t8 收口（L3 R3 通过，未合并）**：产品代码 `bfd5e1b2`（054 五表 + 月单取数/生成/版本/原版快照重印 + 趟级业务日期更正 + `unposted`/`carryover` 硬关账分类 + `/statements` Web）；独立验证 A1–A9+A10 通过（T5），T6/T7 findings 修复后 T21/T23 复审 **pass**，T24 `69ae3b79` 补登 P52-15。**L3 R1（`bfd5e1b2`）未通过**：单测 993/993、目录 20/20、主 **455/456**（FL-17：`p5-2-owner-statements.spec.ts:350` 关闭 2026-09 时被共享库残留未入账入库 `RK-20260905-001` 阻断；测试/共享状态）。T25 `aa3bdf23` 仅改测试夹具（`periodBack(24)` + `backdateConfirmed`，spec 6/6、repeat5 5/5）。**L3 R2（`aa3bdf23`）仍未通过**：单测 993/993、目录 20/20、主 **455/456**（FL-18：`period-close.spec.ts:161` 关账快照按 `effective_date<=期末` 累积，P5-2 2024-12 流水被计入 2025-05 合计，期望 2 包/0.6050 吨实得 -28 包/-8.3950 吨；确定性复现，测试/共享状态）。T27 `c53d3057` 仅改测试夹具（`periodBack(14)=2025-10`，晚于 period-close 的 16–20 月窗口；p5-2 6/6、period-close 5/5、顺序 22/22）。**L3 R3（`c53d3057`，经队长批准的第 3 次、本批最后一次常规 L3）通过**：完整单测 **993/993**、主套件 **456/456 passed（flaky=0，exit 0，53.6m）**、目录套件 **20/20（exit 0，5.5m）**、汇总 `ok=true`；`retries=0`、未重跑同 SHA 全量。**FL-17、FL-18 按关闭标准关闭**（修复 SHA + spec/顺序/repeat5 + R3 全绿）。**预览保持 053（054 未获批准未应用，`/statements` 409 `SCHEMA_NOT_MIGRATED` 为预期）；未合并、未 push；合并需用户明确批准。** 下一批 **P5-3**（待用户批准合并 P5-2 后启动）。验收见 `P5_2_ACCEPTANCE.md`。
+**2026-12-06/07 t8 收口（L3 R3 通过；2026-12-07 状态更正：已合并/已应用预览）**：产品代码 `bfd5e1b2`（054 五表 + 月单取数/生成/版本/原版快照重印 + 趟级业务日期更正 + `unposted`/`carryover` 硬关账分类 + `/statements` Web）；独立验证 A1–A9+A10 通过（T5），T6/T7 findings 修复后 T21/T23 复审 **pass**，T24 `69ae3b79` 补登 P52-15。**L3 R1（`bfd5e1b2`）未通过**：单测 993/993、目录 20/20、主 **455/456**（FL-17：`p5-2-owner-statements.spec.ts:350` 关闭 2026-09 时被共享库残留未入账入库 `RK-20260905-001` 阻断；测试/共享状态）。T25 `aa3bdf23` 仅改测试夹具（`periodBack(24)` + `backdateConfirmed`，spec 6/6、repeat5 5/5）。**L3 R2（`aa3bdf23`）仍未通过**：单测 993/993、目录 20/20、主 **455/456**（FL-18：`period-close.spec.ts:161` 关账快照按 `effective_date<=期末` 累积，P5-2 2024-12 流水被计入 2025-05 合计，期望 2 包/0.6050 吨实得 -28 包/-8.3950 吨；确定性复现，测试/共享状态）。T27 `c53d3057` 仅改测试夹具（`periodBack(14)=2025-10`，晚于 period-close 的 16–20 月窗口；p5-2 6/6、period-close 5/5、顺序 22/22）。**L3 R3（`c53d3057`，经队长批准的第 3 次、本批最后一次常规 L3）通过**：完整单测 **993/993**、主套件 **456/456 passed（flaky=0，exit 0，53.6m）**、目录套件 **20/20（exit 0，5.5m）**、汇总 `ok=true`；`retries=0`、未重跑同 SHA 全量。**FL-17、FL-18 按关闭标准关闭**（修复 SHA + spec/顺序/repeat5 + R3 全绿）。**2026-12-07 状态更正**：P5-2 已获用户批准以 `--no-ff` 合并 master **`47a837a7`** 并 push，**054 已获用户批准应用预览**（2026-12-07）；t8 当时记录的“预览保持 053/未合并/未 push”保留为历史，不再作为当前状态。下一批 **P5-3**。验收见 `P5_2_ACCEPTANCE.md`。
 
 ## 侧栏/路由计数口径更正（生效，2026-12-06）
 

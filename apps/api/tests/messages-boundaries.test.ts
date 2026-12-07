@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fixture, actor } from './fixture.ts';
-import { sixMessageSources, oldTime } from './messages-scan-fixture.ts';
+import { sixMessageSources, oldTime, setCatalogPublishedAt } from './messages-scan-fixture.ts';
 import { scanMessages } from '../src/features/notifications/scan.ts';
 import {
   pendingSources,
@@ -21,10 +21,7 @@ test('B8c时间恰好达阈值才触发，空扫码时间和终态不猜测', as
     await c.db.run('UPDATE inbound_receipts SET created_at=? WHERE id=?', [oldTime(now, 2 / 24), receipt.id]);
     await c.db.run("UPDATE outbound_orders SET scan_closed_at=? WHERE id='DEMO-001'", [oldTime(now, 7)]);
     await c.db.run('UPDATE stocktake_windows SET started_at=? WHERE stocktake_id=?', [oldTime(now, 1), take.id]);
-    await c.db.run(
-      'UPDATE catalog_versions SET published_at=? WHERE version_id=(SELECT active_version_id FROM catalog_head WHERE id=1)',
-      [oldTime(now, 30)],
-    );
+    await setCatalogPublishedAt(c.db, oldTime(now, 30));
     const justBefore = new Date(now.getTime() - 1);
     assert.equal((await pendingSources(c.db, justBefore)).filter((r) => r.object_type === 'inbound').length, 0);
     assert.equal((await pendingSources(c.db, now)).filter((r) => r.object_type === 'inbound').length, 1);

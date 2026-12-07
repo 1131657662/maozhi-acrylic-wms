@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { catalogVersionId } from './catalog.ts';
+import { catalogOwnerCodeSchema, catalogVersionId } from './catalog.ts';
 
 export const CATALOG_SEARCH_PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
 export const CATALOG_SEARCH_DEFAULT_PAGE_SIZE = 50;
@@ -14,11 +14,17 @@ const pageSizeSchema = z.coerce
 const barcodeQuerySchema = z.string().trim().min(1).max(CATALOG_BARCODE_MAX_LENGTH);
 
 export const catalogSearchQuerySchema = z.object({
+  /** 指定货主；省略时仅兼容旧全局目录只读（写路径/新 Web 必须显式传 ownerCode）。 */
+  ownerCode: catalogOwnerCodeSchema.optional(),
   q: z.string().trim().max(CATALOG_SEARCH_MAX_QUERY_LENGTH).default(''),
   page: z.coerce.number().int().min(1).max(CATALOG_SEARCH_MAX_PAGE).default(1),
   pageSize: pageSizeSchema.default(CATALOG_SEARCH_DEFAULT_PAGE_SIZE),
 });
-export const catalogBarcodeQuerySchema = z.object({ barcode: barcodeQuerySchema });
+export const catalogBarcodeQuerySchema = z.object({
+  barcode: barcodeQuerySchema,
+  /** 指定货主；省略时查码/轨迹仅回放旧全局目录，不跨货主。 */
+  ownerCode: catalogOwnerCodeSchema.optional(),
+});
 
 export const catalogVersionContextSchema = z.object({
   versionId: catalogVersionId,
@@ -76,12 +82,20 @@ export const catalogLookupResultSchema = z.discriminatedUnion('found', [
     barcode: z.string(),
     version: catalogVersionContextSchema,
     entry: catalogQueryEntrySchema.pick({ sourceSpec: true, weightGrams: true }),
+    ownerCode: z.string().max(80).nullable().default(null),
+    attribution: z.enum(['catalog', 'unmapped']).default('catalog'),
+    product: z
+      .object({ id: z.uuid(), name: z.string(), externalCode: z.string().nullable() })
+      .nullable()
+      .default(null),
   }),
   z.object({
     found: z.literal(false),
     barcode: z.string(),
     version: catalogVersionContextSchema.nullable(),
     entry: z.null(),
+    ownerCode: z.string().max(80).nullable().default(null),
+    otherOwner: z.boolean().default(false),
   }),
 ]);
 

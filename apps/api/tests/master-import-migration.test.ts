@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { rewindP53Migrations } from './p53-fixture.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
@@ -171,6 +172,8 @@ test('P2-6 048 up/down/再 up：导入任务与逐行暂存、约束、级联与
     // down 守卫：已确认导入是证据 → 拒绝；仅预览/过期预览可回退。
     const jobsStructure = await showCreate(c.db, 'master_import_jobs');
     const rowsStructure = await showCreate(c.db, 'master_import_rows');
+  await rewindP53Migrations(c.db);
+
   await migrateDown(c.db); // 054 P5-2 月单/趟级更正链（空表）
   await migrateDown(c.db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
   await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）

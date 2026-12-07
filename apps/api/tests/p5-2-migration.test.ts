@@ -239,6 +239,8 @@ test('P5-2 054 up：旧库月单接口 409 且既有出库不 500；五表/索�
       c.db.run("UPDATE outbound_trip_date_corrections SET after_date='2026-12-03' WHERE trip_id=?", [tripId]),
       /immutable/i,
     );
+    await migrateDown(c.db); // 056 P5-3 目录 owner 化（测试库无货主目录/商品映射）
+    await migrateDown(c.db); // 055 P5-3 货主作业设置（空表、无绑定）
     await assert.rejects(migrateDown(c.db), /monthly_statement_documents/);
     console.log('P52_054_UP tables=5 indexes=7 triggers=10 constraints=ok old_db=SCHEMA_NOT_MIGRATED down_guard=ok');
   } finally {
@@ -250,7 +252,9 @@ test('P5-2 054 down：空表可回退并再 up，回退只影响 054', async () 
   const c = await fixture('053_p51_trips_plan_changes');
   try {
     await migrateUp(c.db);
-    await migrateDown(c.db);
+    await migrateDown(c.db); // 056
+    await migrateDown(c.db); // 055
+    await migrateDown(c.db); // 054
     assert.deepEqual(await statementTables(c.db), []);
     assert.equal(await p52Ready(c.db), false);
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"));

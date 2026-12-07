@@ -9,8 +9,8 @@ import { formatCatalogWeight } from './query-display';
 
 type SummaryItem = CatalogSpecSummaryResult['items'][number];
 
-export function CatalogSpecSummary() {
-  const query = useQuery(catalogKeys.specSummary);
+export function CatalogSpecSummary({ ownerCode }: { ownerCode: string }) {
+  const query = useQuery(catalogKeys.specSummary(ownerCode));
   return (
     <Card title={catalogQueryCopy.summaryTitle}>
       {query.error && (

@@ -9,7 +9,7 @@ import { head } from '../src/features/catalog/repository.ts';
 test('发布各写入阶段失败全部回滚，原键可恢复并重放', async () => {
   for (const [table, event] of [
     ['catalog_versions', 'UPDATE'],
-    ['catalog_head', 'UPDATE'],
+    ['catalog_owner_heads', 'INSERT'],
     ['operation_log', 'INSERT'],
     ['idempotent_commands', 'INSERT'],
   ]) {
@@ -54,6 +54,7 @@ test('上传条目中途或候选完成后失败，无半套候选', async () =>
         `CREATE TRIGGER catalog_fail AFTER ${event} ON ${table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='CATALOG injected upload failure'`,
       );
       const cmd = {
+        ownerCode: 'DEMO-SUPPLIER',
         bytes: Buffer.from('规格 A 300\n规格 B 302'),
         encoding: 'utf-8',
         fileName: 'sku.txt',

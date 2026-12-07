@@ -20,6 +20,8 @@ interface SearchTableProps {
   onPage: (page: number, pageSize: number) => void;
   onTrace: (barcode: string) => void;
   onRetry: () => void;
+  ownerCode: string;
+  ownerVersionNo?: number | null;
 }
 
 export function DirectorySearchTable(props: SearchTableProps) {
@@ -35,7 +37,7 @@ export function DirectorySearchTable(props: SearchTableProps) {
       )}
       <Table<SearchItem>
         rowKey="barcode"
-        columns={searchColumns(props.onTrace, props.result?.version?.versionId)}
+        columns={searchColumns(props.onTrace, props.result?.version?.versionId, props.ownerVersionNo)}
         dataSource={props.error ? [] : props.result?.items}
         loading={props.loading}
         locale={{ emptyText: catalogQueryCopy.searchEmpty }}
@@ -53,7 +55,7 @@ export function DirectorySearchTable(props: SearchTableProps) {
   );
 }
 
-function SearchToolbar({ query, result, loading, error, onSearch }: SearchTableProps) {
+function SearchToolbar({ query, result, loading, error, onSearch, ownerCode, ownerVersionNo }: SearchTableProps) {
   return (
     <Space wrap size={spacing[8]} style={{ width: '100%' }}>
       <Input.Search
@@ -68,17 +70,28 @@ function SearchToolbar({ query, result, loading, error, onSearch }: SearchTableP
         style={{ width: 'min(480px, 100%)' }}
       />
       {result?.version && (
-        <StatusTag status={catalogQueryCopy.currentVersion(result.version.versionId)} type="processing" />
+        <StatusTag
+          status={
+            ownerVersionNo
+              ? catalogQueryCopy.currentOwnerVersion(ownerVersionNo)
+              : catalogQueryCopy.currentVersion(result.version.versionId)
+          }
+          type="processing"
+        />
       )}
       <CatalogExportButton
-        query={result?.version ? { q: query.q, versionId: result.version.versionId } : null}
+        query={result?.version ? { q: query.q, versionId: result.version.versionId, ownerCode } : null}
         disabled={loading || !!error || !result?.total}
       />
     </Space>
   );
 }
 
-function searchColumns(onTrace: (barcode: string) => void, versionId?: number): TableColumnsType<SearchItem> {
+function searchColumns(
+  onTrace: (barcode: string) => void,
+  versionId?: number,
+  ownerVersionNo?: number | null,
+): TableColumnsType<SearchItem> {
   return [
     {
       title: catalogQueryCopy.barcode,
@@ -103,6 +116,10 @@ function searchColumns(onTrace: (barcode: string) => void, versionId?: number): 
       render: (spec: string | null) => spec ?? catalogQueryCopy.noSpec,
     },
     { title: catalogReadCopy.weight, dataIndex: 'weightGrams', render: formatCatalogWeight, align: 'right' },
-    { title: catalogReadCopy.version, render: () => (versionId ? catalogReadCopy.versionLabel(versionId) : '—') },
+    {
+      title: catalogReadCopy.version,
+      render: () =>
+        ownerVersionNo ? `v${ownerVersionNo}` : versionId ? catalogReadCopy.versionLabel(versionId) : '—',
+    },
   ];
 }

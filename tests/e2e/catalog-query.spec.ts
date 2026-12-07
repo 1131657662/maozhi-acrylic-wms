@@ -30,7 +30,7 @@ async function searchCurrentBarcode(page: Parameters<typeof loginCatalog>[0]) {
   await expect(
     page.getByTestId('catalog-directory-search').getByRole('table').getByText('TRACE-BARCODE-001'),
   ).toBeVisible();
-  await expect(page.getByText('当前目录 · 第 2 版')).toBeVisible();
+  await expect(page.getByText('当前目录 · v1')).toBeVisible();
 }
 
 async function openBarcodeTrace(page: Parameters<typeof loginCatalog>[0]) {
