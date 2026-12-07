@@ -20,6 +20,7 @@ import { activeProduct } from '../master-data/catalogs.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 import { resolveNewLineMeasure } from '../document-lines/measure.ts';
+import { p53CapabilityReady } from '../../db/schema-support.ts';
 import { getOrder } from './repository.ts';
 
 interface LineLoad {
@@ -170,6 +171,9 @@ async function addLine(db: Database, orderId: string, changeId: string, change: 
   ensure(order.ownerCode, 'OWNER_MISSING', '出库单缺少货主，不能新增规格行');
   const product = await activeProduct(db, change.productCode, order.ownerCode ?? undefined);
   await requireInventoryProduct(db, product.code);
+  const binding = (await p53CapabilityReady(db))
+    ? await db.get('SELECT capability_version_id FROM outbound_orders WHERE id=?', [orderId])
+    : undefined;
   const measure = await resolveNewLineMeasure(
     db,
     {
@@ -177,7 +181,13 @@ async function addLine(db: Database, orderId: string, changeId: string, change: 
       batchId: change.batchId,
       grade: change.grade,
     },
-    { ownerCode: String(order.ownerCode), productCode: product.code, expectPieceWeights: false },
+    {
+      ownerCode: String(order.ownerCode),
+      productCode: product.code,
+      productId: product.id,
+      capabilityVersionId: binding?.capability_version_id == null ? null : String(binding.capability_version_id),
+      expectPieceWeights: false,
+    },
   );
   const meta = await db.get('SELECT model,package_type FROM master_products WHERE code=?', [product.code]);
   const customFields = await resolveCustomFieldValues(db, 'outbound_line', undefined);

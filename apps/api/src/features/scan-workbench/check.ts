@@ -7,7 +7,8 @@ import {
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { catalogFrom, selectedLine } from './catalog.ts';
+import { catalogFrom, ownerCatalogFrom, selectedLine } from './catalog.ts';
+import { p53CatalogReady } from '../../db/schema-support.ts';
 
 function item(barcode: string, reasonCode: ScanCandidateCheckReason) {
   return {
@@ -24,14 +25,19 @@ function item(barcode: string, reasonCode: ScanCandidateCheckReason) {
  */
 export async function scanCandidateCheck(db: Database, id: string, input: ScanCandidateCheckInput) {
   return db.readSnapshot(async (tx) => {
-    selectedLine(await getOrder(tx, id), input.productCode);
+    const order = await getOrder(tx, id);
+    selectedLine(order, input.productCode);
+    const ownerAware = Boolean(order.ownerCode) && (await p53CatalogReady(tx));
+    const from = ownerAware ? ownerCatalogFrom : catalogFrom;
+    const head = ownerAware ? 'h.owner_code=?' : 'h.id=1';
+    const headArgs = ownerAware ? [String(order.ownerCode)] : [];
     const lookup = [...new Set(input.barcodes)].filter((barcode) => SCAN_BARCODE_PATTERN.test(barcode));
     const marks = lookup.map(() => '?').join(',');
     const catalog = new Map<string, string | null>();
     if (lookup.length) {
       const rows = await tx.all(
-        `SELECT e.barcode, p.code AS mapped_code ${catalogFrom} WHERE h.id=1 AND e.barcode IN (${marks})`,
-        lookup,
+        `SELECT e.barcode, p.code AS mapped_code ${from} WHERE ${head} AND e.barcode IN (${marks})`,
+        [...headArgs, ...lookup],
       );
       for (const row of rows) {
         const barcode = String(row.barcode);

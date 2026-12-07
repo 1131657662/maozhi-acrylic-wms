@@ -16,7 +16,7 @@ async function reportFixture() {
   const send = (text: string) =>
     web
       .post('/api/v1/catalog/uploads')
-      .query({ encoding: 'utf-8', fileName: 'sku.txt' })
+      .query({ ownerCode: 'DEMO-SUPPLIER', encoding: 'utf-8', fileName: 'sku.txt' })
       .set('Origin', 'http://localhost:5173')
       .set('Idempotency-Key', randomUUID())
       .set('Content-Type', 'application/octet-stream')

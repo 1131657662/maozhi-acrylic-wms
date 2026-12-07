@@ -4,8 +4,10 @@ import {
   catalogBarcodeQuerySchema,
   catalogDiffQuerySchema,
   catalogExportQuerySchema,
+  catalogOwnerCodeSchema,
   catalogPublishInputSchema,
   catalogSearchQuerySchema,
+  catalogCopyInputSchema,
   idSchema,
   sessionSchema,
 } from '@wms/contracts';
@@ -16,13 +18,17 @@ import { queryVersionDiff } from './diff-query.ts';
 import { exportCatalog } from './export.ts';
 import { uploadCatalog } from './upload.ts';
 import { publishCatalog } from './publish.ts';
-import { history } from './repository.ts';
+import { getVersion, history, ownerHistory } from './repository.ts';
 import { overview, uploadResult, manifest, versionEntries } from './read.ts';
 import { lookupCatalogBarcode, searchCatalog, summarizeCatalogSpecs, traceCatalogBarcode } from './query.ts';
+import { copyLegacyVersion, legacyOverview, legacyVersions } from './legacy.ts';
+import { readCatalogSource, safeDownloadName } from './source.ts';
 import { factContexts } from '../scan/notices.ts';
 import { attachCandidateRoutes } from './candidate-routes.ts';
 
+const ownerCodeQuery = z.object({ ownerCode: catalogOwnerCodeSchema.optional() });
 const uploadQuery = z.object({
+  ownerCode: catalogOwnerCodeSchema,
   encoding: z.enum(['utf-8', 'gb18030']),
   fileName: z
     .string()
@@ -39,7 +45,21 @@ const versionId = z.coerce.number().int().positive();
 export function catalogRouter(db: Database, origins: string[], enabled: boolean): express.Router {
   const router = express.Router();
   const web = requireChannel('web', origins);
-  router.get('/catalog', web, async (_req, res) => ok(res, await overview(db, enabled)));
+  attachOwnerRoutes(router, db, web, enabled);
+  attachLegacyRoutes(router, db, web);
+  attachCandidateRoutes(router, db, web);
+  attachReaders(router, db);
+  return router;
+}
+function attachOwnerRoutes(
+  router: express.Router,
+  db: Database,
+  web: express.RequestHandler,
+  enabled: boolean,
+): void {
+  router.get('/catalog', web, async (req, res) =>
+    ok(res, await overview(db, enabled, ownerCodeQuery.parse(req.query).ownerCode)),
+  );
   router.get('/catalog/export', web, async (req, res) => {
     try {
       await exportCatalog(db, catalogExportQuerySchema.parse(req.query), res);
@@ -54,18 +74,28 @@ export function catalogRouter(db: Database, origins: string[], enabled: boolean)
   router.get('/catalog/search', web, async (req, res) =>
     ok(res, await searchCatalog(db, catalogSearchQuerySchema.parse(req.query))),
   );
-  router.get('/catalog/spec-summary', web, async (_req, res) => ok(res, await summarizeCatalogSpecs(db)));
+  router.get('/catalog/spec-summary', web, async (req, res) =>
+    ok(res, await summarizeCatalogSpecs(db, ownerCodeQuery.parse(req.query).ownerCode)),
+  );
   router.get('/catalog/barcode-trace', web, async (req, res) => {
-    const { barcode } = catalogBarcodeQuerySchema.parse(req.query);
-    ok(res, await traceCatalogBarcode(db, barcode));
+    const query = catalogBarcodeQuerySchema.parse(req.query);
+    ok(res, await traceCatalogBarcode(db, query.barcode, { ownerCode: query.ownerCode }));
   });
   router.get('/catalog/lookup', web, async (req, res) => {
-    const { barcode } = catalogBarcodeQuerySchema.parse(req.query);
-    ok(res, await lookupCatalogBarcode(db, barcode));
+    const query = catalogBarcodeQuerySchema.parse(req.query);
+    ok(res, await lookupCatalogBarcode(db, query.barcode, query.ownerCode));
   });
-  router.get('/catalog/versions', web, async (req, res) =>
-    ok(res, await history(db, z.coerce.number().int().min(1).default(1).parse(req.query.page))),
-  );
+  router.get('/catalog/versions', web, async (req, res) => {
+    const query = ownerCodeQuery.extend({ page: z.coerce.number().int().min(1).default(1) }).parse(req.query);
+    ok(res, query.ownerCode ? await ownerHistory(db, query.ownerCode, query.page) : await history(db, query.page));
+  });
+  router.get('/catalog/versions/:versionId/source', web, async (req, res) => {
+    const source = await readCatalogSource(db, versionId.parse(req.params.versionId));
+    res.set('Cache-Control', 'private, no-store');
+    res.set('Content-Type', 'application/octet-stream');
+    res.attachment(safeDownloadName(source.name));
+    res.send(source.bytes);
+  });
   router.post(
     '/catalog/uploads',
     web,
@@ -108,10 +138,51 @@ export function catalogRouter(db: Database, origins: string[], enabled: boolean)
       }),
     ),
   );
-  attachReaders(router, db);
-  attachCandidateRoutes(router, db, web);
-  return router;
 }
+
+function attachLegacyRoutes(router: express.Router, db: Database, web: express.RequestHandler): void {
+  router.get('/catalog/legacy', web, async (_req, res) => ok(res, await legacyOverview(db)));
+  router.get('/catalog/legacy/overview', web, async (_req, res) => ok(res, await legacyOverview(db)));
+  router.get('/catalog/legacy/versions', web, async (req, res) => {
+    const page = z.coerce.number().int().min(1).default(1).parse(req.query.page);
+    ok(res, await legacyVersions(db, page));
+  });
+  router.get('/catalog/legacy/versions/:versionId/entries', web, async (req, res) => {
+    const p = paging.parse(req.query);
+    const id = versionId.parse(req.params.versionId);
+    const version = await getVersion(db, id);
+    if (!version.isLegacy)
+      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '该版本不是旧全局目录，请从货主目录查看', 422);
+    ok(res, await versionEntries(db, { versionId: id, after: p.afterBarcode, limit: p.limit }));
+  });
+  router.get('/catalog/legacy/versions/:versionId/source', web, async (req, res) => {
+    const id = versionId.parse(req.params.versionId);
+    const version = await getVersion(db, id);
+    if (!version.isLegacy)
+      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '该版本不是旧全局目录，请从货主目录查看', 422);
+    const source = await readCatalogSource(db, id);
+    res.set('Cache-Control', 'private, no-store');
+    res.set('Content-Type', 'application/octet-stream');
+    res.attachment(safeDownloadName(source.name));
+    res.send(source.bytes);
+  });
+  router.get('/catalog/legacy/barcode-trace', web, async (req, res) => {
+    const query = catalogBarcodeQuerySchema.parse(req.query);
+    ok(res, await traceCatalogBarcode(db, query.barcode, { legacyOnly: true }));
+  });
+  router.post('/catalog/legacy/versions/:versionId/copy', web, requireRole('admin'), async (req, res) =>
+    ok(
+      res,
+      await copyLegacyVersion(db, {
+        sourceVersionId: versionId.parse(req.params.versionId),
+        input: catalogCopyInputSchema.parse(req.body),
+        key: z.uuid().parse(req.get('Idempotency-Key')),
+        actor: actorFrom(res),
+      }),
+    ),
+  );
+}
+
 function attachReaders(router: express.Router, db: Database): void {
   const read: express.RequestHandler = (_req, res, next) => {
     if (sessionSchema.parse(res.locals.session).channel === 'miniapp')

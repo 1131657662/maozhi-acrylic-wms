@@ -91,6 +91,12 @@
 | GET | /api/v1/audit/{id} | web | 结构化变化与关联摘要；无原始数据 |
 | GET | /api/v1/me/list-preferences/{kind} | web | 当前登录身份的列偏好；未保存时返回空值 |
 | PUT | /api/v1/me/list-preferences/{kind} | web | 保存当前登录身份的列偏好；空 columns 重置；旧版本按列键保留 |
+| GET | /api/v1/master/owners/{code}/capability | web | 货主作业设置当前生效版本与历史数量；读取需登录态 |
+| GET | /api/v1/master/owners/{code}/capability/versions | web | 货主作业设置历史版本（不可变，按版本号倒序） |
+| GET | /api/v1/master/owners/{code}/capability/versions/{versionId} | web | 指定作业设置版本完整配置（只读） |
+| GET | /api/v1/master/owners/{code}/capability/effective | web | 按货主有效配置解析字段/搜索/计量/现场/目录；可带 productId 解析商品覆盖 |
+| POST | /api/v1/master/owners/{code}/capability/versions | web | 保存并生效新版本（admin；baseRevision CAS + 幂等键） |
+| GET | /api/v1/master/exports/products | web | 商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护 |
 | GET | /api/v1/master/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -123,6 +129,12 @@
 | GET | /api/v1/master/import/{kind}/template | web | 下载商品/批次导入模板 XLSX：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
 | POST | /api/v1/master/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论；不创建商品/批次、不写库存 |
 | POST | /api/v1/master/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增商品/批次主数据），错误行不落库；重复确认返回首次结果 |
+| GET | /api/v1/master-data/owners/{code}/capability | web | 货主作业设置当前生效版本与历史数量；读取需登录态 |
+| GET | /api/v1/master-data/owners/{code}/capability/versions | web | 货主作业设置历史版本（不可变，按版本号倒序） |
+| GET | /api/v1/master-data/owners/{code}/capability/versions/{versionId} | web | 指定作业设置版本完整配置（只读） |
+| GET | /api/v1/master-data/owners/{code}/capability/effective | web | 按货主有效配置解析字段/搜索/计量/现场/目录；可带 productId 解析商品覆盖 |
+| POST | /api/v1/master-data/owners/{code}/capability/versions | web | 保存并生效新版本（admin；baseRevision CAS + 幂等键） |
+| GET | /api/v1/master-data/exports/products | web | 商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护 |
 | GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -227,19 +239,26 @@
 | POST | /api/v1/catalog/versions/{id}/abandon | web | 整版放弃；原因必填、追加证据与审计同事务；同键重放成功，新键重复422 |
 | POST | /api/v1/catalog/versions/{id}/rebuild | web | 从上传原文显式重建新候选，使用当前基准，不恢复旧版本 |
 | GET | /api/v1/catalog/export | web | 当前搜索全部命中结果 XLSX，固定屏幕版本，不持久化；超过十万行422 |
-| GET | /api/v1/catalog | web | 当前目录与可执行发布门禁；仅扫码取重，不参与库存 |
+| GET | /api/v1/catalog | web | 当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容） |
 | GET | /api/v1/catalog/search | web | 当前已发布目录条码/规格分页搜索；只读 |
 | GET | /api/v1/catalog/spec-summary | web | 当前已发布目录按规格汇总重量；只读 |
 | GET | /api/v1/catalog/barcode-trace | web | 查询条码在已发布版本和待发布候选中的出现轨迹；只读 |
 | GET | /api/v1/catalog/lookup | web | 当前目录只读扫描测试；无匹配时返回 found=false |
 | POST | /api/v1/catalog/uploads | web | 整版校验 txt；422最多返回500条行错误，不持久化；相同内容默认不建版 |
 | GET | /api/v1/catalog/uploads/{id} | web | 按原上传 UUID 核验结果，支持响应丢失恢复 |
-| GET | /api/v1/catalog/versions | web | 不可变版本历史（包括完整未发布候选） |
+| GET | /api/v1/catalog/versions | web | 不可变版本历史；ownerCode 指定货主，缺省为旧全局目录 |
+| GET | /api/v1/catalog/versions/{versionId}/source | web | 下载原文件；owner/legacy 版本均可读，不写库 |
 | GET | /api/v1/catalog/versions/{versionId}/diff | web | 任意两版游标分页；against缺省沿用基线；不存在404、未校验422 |
 | POST | /api/v1/catalog/versions/{versionId}/publish | web | 门禁通过后原子发布；指针、审计、幂等结果同事务 |
 | GET | /api/v1/scan/catalog/manifest | web-pda | 当前已发布目录清单；不要求 PDA 在线扫码 |
 | GET | /api/v1/scan/catalog/versions/{versionId}/entries | web-pda | 固定历史版分页；同期发布不会混页 |
 | GET | /api/v1/scan/plans/{id}/fact-contexts | web-pda | 事实当时版本、ERP作业行、规格及当前版本差异；不改变事实或摘要 |
+| GET | /api/v1/catalog/legacy/overview | web | 旧全局目录冻结概况（只读，不参与新作业查码） |
+| GET | /api/v1/catalog/legacy/versions | web | 旧全局目录版本历史（只读） |
+| GET | /api/v1/catalog/legacy/versions/{versionId}/entries | web | 旧全局目录版本条目分页回放（只读） |
+| GET | /api/v1/catalog/legacy/versions/{versionId}/source | web | 旧全局目录原文件下载（只读） |
+| GET | /api/v1/catalog/legacy/barcode-trace | web | 旧全局目录条码轨迹（只读，不跨货主） |
+| POST | /api/v1/catalog/legacy/versions/{versionId}/copy | web | 旧全局目录复制为货主候选（admin；逐条复制、内容哈希不变） |
 | POST | /api/v1/scan/handoffs | pda | 上报不可变队列清单；X-Device-Id 必须匹配 deviceId |
 | POST | /api/v1/scan/handoffs/{id}/records | pda | 分块登记原 UUID/原正文/原 SHA；X-Device-Id 必须匹配交接设备 |
 | GET | /api/v1/scan/handoffs/{id} | pda | 设备分页拉取不可变上下文；须 X-Device-Id |

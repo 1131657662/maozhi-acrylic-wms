@@ -8,6 +8,7 @@ import {
   type LineMeasureInput,
   type LineMeasureMode,
 } from '@wms/contracts';
+import { measurePolicyFor } from '../owner-capability/service.ts';
 
 /**
  * P3-3a 单据行批次/等级/计量模式解析与校验。
@@ -67,10 +68,40 @@ export async function resolveLineBatch(
 export async function resolveNewLineMeasure(
   db: Database,
   line: LineMeasureInput,
-  context: { ownerCode: string; productCode: string; expectPieceWeights: boolean },
+  context: {
+    ownerCode: string;
+    productCode: string;
+    productId?: string;
+    /** 建单/计划变更时单据绑定的作业设置版本；未传=无能力版本（旧单/系统默认）。 */
+    capabilityVersionId?: string | null;
+    expectPieceWeights: boolean;
+  },
 ): Promise<ResolvedLineMeasure> {
-  assertLineMeasureFields(line, context.expectPieceWeights);
-  const measureMode = line.measureMode ?? 'package_tonne';
+  // P5-3：显式选择 > 商品覆盖 > 货主生效版本 > 旧偏好 > 系统默认；无版本时保持旧行为不阻断。
+  const policy = await measurePolicyFor(db, {
+    ownerCode: context.ownerCode,
+    versionId: context.capabilityVersionId ?? null,
+    productId: context.productId ?? null,
+  });
+  const fallbackMode = line.measureMode ?? policy.defaultMode;
+  const measureMode =
+    fallbackMode ?? (policy.allowedModes.includes('package_tonne') ? 'package_tonne' : null);
+  if (!measureMode)
+    throw new AppError(
+      'MEASURE_MODE_NOT_ALLOWED',
+      `该货主允许的计量方式为：${policy.allowedModes.join('、')}，请显式选择`,
+      422,
+      { allowedModes: policy.allowedModes },
+    );
+  if (policy.configured && !policy.allowedModes.includes(measureMode))
+    throw new AppError(
+      'MEASURE_MODE_NOT_ALLOWED',
+      `该货主不允许「${measureMode === 'piece_weight' ? '按件重' : '按包/吨'}」计量`,
+      422,
+      { allowedModes: policy.allowedModes, requested: measureMode },
+    );
+  // 组合校验必须使用解析后的实际模式（默认件重时不能把未传模式的件重行当包吨）。
+  assertLineMeasureFields({ ...line, measureMode }, context.expectPieceWeights);
   const batch = line.batchId
     ? await resolveLineBatch(db, { ownerCode: context.ownerCode, productCode: context.productCode, batchId: line.batchId })
     : null;

@@ -7,7 +7,7 @@ import {
 import type { Response } from 'express';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
-import { head, entryRow } from './repository.ts';
+import { head, entryRow, ownerHead } from './repository.ts';
 import { XlsxWriter } from '../web-exports/writer.ts';
 import type { XlsxField } from '../web-exports/xlsx-config.ts';
 
@@ -52,7 +52,7 @@ async function appendCatalog(db: Database, writer: XlsxWriter, input: CatalogExp
 }
 export async function exportCatalog(db: Database, input: CatalogExportQuery, response: Response): Promise<void> {
   await db.readSnapshot(async (tx) => {
-    const current = await head(tx);
+    const current = input.ownerCode ? await ownerHead(tx, input.ownerCode) : await head(tx);
     if (current?.versionId !== input.versionId)
       throw new AppError('EXPORT_VIEW_CHANGED', '目录版本已变化，请刷新后重新导出', 409);
     const filter = catalogSearchFilter(input.q);

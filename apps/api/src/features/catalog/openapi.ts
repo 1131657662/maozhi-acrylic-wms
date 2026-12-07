@@ -17,6 +17,10 @@ import {
   catalogDiffQuerySchema,
   catalogExportQuerySchema,
   catalogUploadErrorsSchema,
+  catalogCopyInputSchema,
+  catalogCopyResultSchema,
+  catalogLegacyOverviewSchema,
+  catalogOwnerOverviewSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 import { candidateOperations } from './candidate-openapi.ts';
@@ -35,8 +39,9 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog',
-    summary: '当前目录与可执行发布门禁；仅扫码取重，不参与库存',
-    response: catalogOverviewSchema,
+    summary: '当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）',
+    query: z.object({ ownerCode: z.string().max(80).optional() }),
+    response: z.union([catalogOverviewSchema, catalogOwnerOverviewSchema]),
     channel: 'web',
   },
   {
@@ -100,9 +105,17 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/versions',
-    summary: '不可变版本历史（包括完整未发布候选）',
-    query: z.object({ page: z.number().int().positive().optional() }),
+    summary: '不可变版本历史；ownerCode 指定货主，缺省为旧全局目录',
+    query: z.object({ page: z.number().int().positive().optional(), ownerCode: z.string().max(80).optional() }),
     response: catalogHistorySchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/catalog/versions/{versionId}/source',
+    summary: '下载原文件；owner/legacy 版本均可读，不写库',
+    response: z.string(),
+    responseMedia: 'application/octet-stream',
     channel: 'web',
   },
   {
@@ -149,5 +162,53 @@ export const catalogOperations: Operation[] = [
     query: z.object({ afterFactId: z.string().optional() }),
     response: factContextPageSchema,
     channel: 'web-pda',
+  },
+  {
+    method: 'get',
+    path: '/catalog/legacy/overview',
+    summary: '旧全局目录冻结概况（只读，不参与新作业查码）',
+    response: catalogLegacyOverviewSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/catalog/legacy/versions',
+    summary: '旧全局目录版本历史（只读）',
+    query: z.object({ page: z.number().int().positive().optional() }),
+    response: catalogHistorySchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/catalog/legacy/versions/{versionId}/entries',
+    summary: '旧全局目录版本条目分页回放（只读）',
+    query: z.object({ afterBarcode: z.string().optional(), limit: z.number().optional() }),
+    response: catalogEntryPageSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/catalog/legacy/versions/{versionId}/source',
+    summary: '旧全局目录原文件下载（只读）',
+    response: z.string(),
+    responseMedia: 'application/octet-stream',
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/catalog/legacy/barcode-trace',
+    summary: '旧全局目录条码轨迹（只读，不跨货主）',
+    query: catalogBarcodeQuerySchema,
+    response: catalogBarcodeTraceResultSchema,
+    channel: 'web',
+  },
+  {
+    method: 'post',
+    path: '/catalog/legacy/versions/{versionId}/copy',
+    summary: '旧全局目录复制为货主候选（admin；逐条复制、内容哈希不变）',
+    body: catalogCopyInputSchema,
+    response: catalogCopyResultSchema,
+    channel: 'web',
+    idempotent: true,
   },
 ];

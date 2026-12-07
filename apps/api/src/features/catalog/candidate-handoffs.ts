@@ -1,12 +1,15 @@
 import { CATALOG_HANDOFF_PAGE_SIZE, catalogCandidateHandoffsSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { handoffRows, handoffSummary } from '../handoff/read.ts';
-import { getVersion } from './repository.ts';
+import { getVersion, head } from './repository.ts';
 import { isoDate } from '../../db/dates.ts';
 
 export async function candidateHandoffs(db: Database, input: { versionId: number; page: number }) {
   return db.readSnapshot(async (tx) => {
-    const { baseVersionId } = await getVersion(tx, input.versionId);
+    const version = await getVersion(tx, input.versionId);
+    // 货主首个候选尚无 owner 基线时，展示旧设备待补传队列（全局发布门禁证据）；不改变候选自身 base。
+    const baseVersionId =
+      version.baseVersionId ?? (version.isLegacy ? null : ((await head(tx))?.versionId ?? null));
     const count = await tx.get('SELECT COUNT(*) AS n FROM pda_handoffs WHERE catalog_version=?', [baseVersionId]);
     const headers = await tx.all(
       'SELECT * FROM pda_handoffs WHERE catalog_version=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?',

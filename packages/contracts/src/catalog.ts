@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { catalogAbandonmentSchema } from './catalog-candidates.ts';
 
 export const catalogVersionId = z.number().int().positive().max(2_147_483_647);
+export const catalogOwnerCodeSchema = z.string().trim().min(1).max(80);
 export const catalogEntrySchema = z.object({
   barcode: z.string(),
   sourceSpec: z.string().nullable(),
@@ -21,6 +22,11 @@ export const catalogVersionSchema = z.object({
   uploadId: z.string(),
   status: z.enum(['validated', 'published', 'abandoned']),
   abandonment: catalogAbandonmentSchema.nullable().default(null),
+  // P5-3：版本归属（旧全局目录 isLegacy=true、ownerCode/ownerVersionNo 为 null）。
+  ownerCode: z.string().max(80).nullable().default(null),
+  ownerVersionNo: z.number().int().positive().nullable().default(null),
+  isLegacy: z.boolean().default(false),
+  capabilityVersionId: z.uuid().nullable().default(null),
   baseVersionId: catalogVersionId.nullable(),
   baseRevision: z.number().int(),
   contentSha256: z.string(),
@@ -28,6 +34,7 @@ export const catalogVersionSchema = z.object({
   entryCount: z.number().int(),
   specCount: z.number().int(),
   sourceName: z.string(),
+  sourceKind: z.string().default('upload'),
   createdAt: z.string(),
   publishedAt: z.string().nullable(),
   diffCounts: catalogDiffCountsSchema,
@@ -38,6 +45,11 @@ export const catalogUploadResultSchema = z.object({
   matchedVersionId: catalogVersionId.nullable(),
   message: z.string(),
   version: catalogVersionSchema.nullable(),
+  ownerCode: z.string().max(80).nullable().optional(),
+  ownerVersionNo: z.number().int().positive().nullable().optional(),
+  capabilityVersionId: z.uuid().nullable().optional(),
+  mappedCount: z.number().int().nonnegative().optional(),
+  unmappedCount: z.number().int().nonnegative().optional(),
 });
 export const catalogGateSchema = z.object({
   allowed: z.boolean(),
@@ -49,6 +61,8 @@ export const catalogOverviewSchema = z.object({
   current: catalogVersionSchema.nullable(),
   revision: z.number().int(),
   gate: catalogGateSchema,
+  ownerCode: z.string().max(80).nullable().default(null),
+  isLegacy: z.boolean().default(false),
 });
 export const catalogPublishInputSchema = z.strictObject({
   baseRevision: z.number().int().nonnegative(),
@@ -59,6 +73,8 @@ export const catalogPublishResultSchema = z.object({
   revision: z.number().int(),
   operationId: z.string(),
   publishedAt: z.string(),
+  ownerCode: z.string().max(80).nullable().default(null),
+  ownerVersionNo: z.number().int().positive().nullable().default(null),
 });
 export const catalogDiffRowSchema = z.object({
   barcode: z.string(),

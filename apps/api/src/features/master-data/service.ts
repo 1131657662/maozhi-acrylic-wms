@@ -14,6 +14,7 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { refreshMasterSearchText } from './search-text-write.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
+import { productRequiredIssues } from '../owner-capability/service.ts';
 export { listMasterItems, readMasterItem } from './read.ts';
 
 interface ProductIdentity {
@@ -118,6 +119,21 @@ async function saveCustomFields(
   await syncCustomFieldIndex(db, objectType, objectId, value);
 }
 
+/** P5-3：只对已配置作业设置的货主执行商品新必填；隐藏字段/未配置字段不阻断。 */
+async function assertOwnerRequiredProductFields(db: Database, ownerCode: string, code: string): Promise<void> {
+  const row = await db.get('SELECT * FROM master_products WHERE code=?', [code]);
+  if (!row) return;
+  const item = masterItem(row, 'products') as Record<string, unknown>;
+  const issues = await productRequiredIssues(
+    db,
+    ownerCode,
+    item,
+    (item.customFields ?? {}) as Record<string, unknown>,
+  );
+  if (issues.length)
+    throw new AppError('OWNER_FIELD_REQUIRED', issues[0]!.reason, 422, { issues });
+}
+
 export async function createMasterItem(
   db: Database,
   catalog: MasterCatalog,
@@ -165,6 +181,7 @@ export async function createMasterItem(
         await tx.run("UPDATE master_products SET origin_kind='local',inventory_eligible=1 WHERE code=?", [code]);
       await saveFields(tx, { catalog, code }, input);
       await saveCustomFields(tx, catalog, code, input, null, true);
+      if (catalog === 'products') await assertOwnerRequiredProductFields(tx, ownerCode!, code);
       const after = await readMasterItem(tx, catalog, code);
       await audit(tx, actor, { action: 'master.create', targetId: `${catalog}:${code}`, before: null, after });
       if (key) await saveCommand(tx, 'master.create', key, payload, actor, after);
@@ -230,6 +247,7 @@ export async function updateMasterItem(
       ]);
       await saveFields(tx, { catalog, code }, input);
       await saveCustomFields(tx, catalog, code, input, before.customFields ?? null, false);
+      if (catalog === 'products') await assertOwnerRequiredProductFields(tx, String(row.owner_code), code);
       const after = await readMasterItem(tx, catalog, code);
       await audit(tx, actor, { action: 'master.update', targetId: `${catalog}:${code}`, before, after });
       return after;

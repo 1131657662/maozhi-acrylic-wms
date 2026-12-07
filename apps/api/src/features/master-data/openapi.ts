@@ -21,8 +21,19 @@ import type { Operation } from '../../openapi.ts';
 import { batchOperations } from '../batches/openapi.ts';
 import { customFieldOperations } from '../custom-fields/openapi.ts';
 import { masterImportOperations } from './import/openapi.ts';
+import { ownerCapabilityOperations } from '../owner-capability/openapi.ts';
 
 const routes: Operation[] = [
+  ...ownerCapabilityOperations,
+  {
+    method: 'get',
+    path: '/exports/products',
+    summary: '商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护',
+    query: z.object({ ownerCode: z.string().max(80).optional() }),
+    response: z.string(),
+    responseMedia: 'text/csv',
+    channel: 'web',
+  },
   {
     method: 'get',
     path: '/{catalog}',

@@ -4,6 +4,7 @@ import {
   CATALOG_UPLOAD_MAX_BYTES,
   CATALOG_UPLOAD_MAX_ROWS,
   catalogExportCopy,
+  type OwnerCatalogConfig,
   type CatalogUploadErrors,
 } from '@wms/contracts';
 import { AppError } from '../../shared/errors.ts';
@@ -39,7 +40,15 @@ function retainError(report: CatalogUploadErrors, input: { error: unknown; line:
     });
   else report.truncated = true;
 }
-export function parseCatalog(bytes: Buffer, encoding: string): CatalogEntry[] {
+export const defaultParseConfig: Pick<OwnerCatalogConfig, 'columns' | 'weightUnit'> = {
+  columns: { spec: 1, barcode: 2, weight: 3, productCode: null },
+  weightUnit: 'kg',
+};
+export function parseCatalog(
+  bytes: Buffer,
+  encoding: string,
+  config: Pick<OwnerCatalogConfig, 'columns' | 'weightUnit'> = defaultParseConfig,
+): CatalogEntry[] {
   const lines = decodeCatalog(bytes, encoding)
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/);
@@ -49,7 +58,7 @@ export function parseCatalog(bytes: Buffer, encoding: string): CatalogEntry[] {
   for (const [index, line] of lines.entries()) {
     if (!line.trim()) continue;
     try {
-      const entry = parseCatalogLine(line, index + 1);
+      const entry = parseCatalogLine(line, index + 1, config);
       if (seen.has(entry.barcode)) invalidCatalogLine(index + 1, '条码重复，整版未导入');
       seen.add(entry.barcode);
       if (entries.length >= CATALOG_UPLOAD_MAX_ROWS) invalidCatalogLine(index + 1, '有效行数超过 100000');

@@ -48,15 +48,24 @@ test('同单混版：目录移除旧码、改重后，原事实/摘要不变且�
 test('新版先发布仍接受七天以前的历史版事实，差异仅提示，冻结后原 UUID 可重放', async () => {
   const { db, dispose } = await catalogFixture();
   try {
-    const version = (await upload(db, '变更规格 DEMO-032-11 302')).version!;
+    // P5-3：事实只与其所属目录版本的货主当前版比较；旧全局目录单独回放。
+    const version = (await upload(db, '变更规格 DEMO-032-11 300\n变更规格 DEMO-032-12 297.5')).version!;
     await publish(db, version.versionId);
-    const old = fact({ scannedAt: '2020-01-01T00:00:00.000Z' });
-    await recordFact(db, { planId: 'DEMO-001', fact: old, actor });
+    const old = fact({
+      catalogVersion: version.versionId,
+      weightGrams: 300000,
+      scannedAt: '2020-01-01T00:00:00.000Z',
+    });
+    const context = { outboundLineId: 'DEMO-001-L1', sourceSpec: '变更规格', resolvedAt: null };
+    await recordFact(db, { planId: 'DEMO-001', fact: old, context, actor });
     const plan = await recordFact(db, {
       planId: 'DEMO-001',
-      fact: fact({ barcode: 'DEMO-032-12', weightGrams: 297500 }),
+      fact: fact({ barcode: 'DEMO-032-12', weightGrams: 297500, catalogVersion: version.versionId }),
+      context,
       actor,
     });
+    const changed = (await upload(db, '变更规格 DEMO-032-11 302')).version!;
+    await publish(db, changed.versionId);
     const notices = await factContexts(db, plan.id, '');
     assert.equal(notices.items.length, 2);
     assert(notices.items.every((n) => n.notice));

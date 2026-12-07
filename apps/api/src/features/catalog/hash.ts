@@ -5,6 +5,8 @@ export interface CatalogEntry {
   rawWeightKg: string;
   weightGrams: number;
   legacyProductCode: string | null;
+  productId?: string | null;
+  sourceProductCode?: string | null;
 }
 export function contentHash(entries: CatalogEntry[]): string {
   const ordered = [...entries].sort((a, b) => Buffer.compare(Buffer.from(a.barcode), Buffer.from(b.barcode)));

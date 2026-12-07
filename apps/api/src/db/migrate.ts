@@ -20,6 +20,7 @@ import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migrati
 import { guardP5_0Down, preflightP5_0Up } from './p50-migration.ts';
 import { guardP5_1Down, preflightP5_1Up } from './p51-migration.ts';
 import { preflightP5_2Up } from './statement-migration.ts';
+import { guardCapabilityDown, guardCatalogOwnerDown } from './p53-migration.ts';
 import {
   guardBucketLayerDown,
   guardBucketStocktakeDown,
@@ -212,6 +213,10 @@ const migrations = [
       'outbound_trip_date_corrections',
     ],
   },
+  // 055 建货主能力版本/生效指针与单据绑定列；down 守卫由 guardCapabilityDown 负责。
+  { id: '055_p53_owner_capability', guardedTables: [] },
+  // 056 条码目录 owner 化并把旧全局目录冻结为 catalog_legacy_head；down 守卫由 guardCatalogOwnerDown 负责。
+  { id: '056_p53_catalog_owner_scope', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -238,6 +243,12 @@ async function statementsWithTrailingTrigger(db: Database, sql: string, marker: 
   const [structure, trigger] = sql.split(marker);
   await statements(db, structure!);
   if (trigger?.trim()) await db.run(trigger.trim());
+}
+/** 普通语句按 ; 拆分；marker 之后的每段触发器保持复合语句整体执行。 */
+async function statementsWithTriggers(db: Database, sql: string, marker: string): Promise<void> {
+  const [structure, ...triggers] = sql.split(marker);
+  await statements(db, structure!);
+  for (const trigger of triggers) if (trigger.trim()) await db.run(trigger.trim());
 }
 async function lockMigration<T>(
   db: Database,
@@ -297,6 +308,8 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
         await statements(connection, finalize!);
       } else if (migration.id === '052_p50_ledger_disposition') {
         await statementsWithTrailingTrigger(connection, sql, '-- P50_TRIGGER');
+      } else if (migration.id === '056_p53_catalog_owner_scope') {
+        await statementsWithTriggers(connection, sql, '-- P53_TRIGGER');
       } else if (migration.id === '025_stocktake_discoveries') {
         await statements(connection, sql.split('-- DISCOVERY_TRIGGER')[0]!);
         await installDiscoveryTriggers(connection, sql);
@@ -339,6 +352,8 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '051_stock_view_drop') await guardStockViewDown(connection);
         if (migration.id === '052_p50_ledger_disposition') await guardP5_0Down(connection);
         if (migration.id === '053_p51_trips_plan_changes') await guardP5_1Down(connection);
+        if (migration.id === '055_p53_owner_capability') await guardCapabilityDown(connection);
+        if (migration.id === '056_p53_catalog_owner_scope') await guardCatalogOwnerDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

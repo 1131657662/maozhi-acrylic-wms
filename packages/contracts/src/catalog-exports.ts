@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { catalogVersionId } from './catalog.ts';
+import { catalogOwnerCodeSchema, catalogVersionId } from './catalog.ts';
 import { catalogSearchQuerySchema, CATALOG_BARCODE_MAX_LENGTH } from './catalog-query.ts';
 
 export const CATALOG_ERROR_MAX_ROWS = 500;
@@ -16,6 +16,7 @@ export const catalogDiffQuerySchema = z.object({
 });
 export const catalogExportQuerySchema = catalogSearchQuerySchema.pick({ q: true }).extend({
   versionId: z.coerce.number().pipe(catalogVersionId),
+  ownerCode: catalogOwnerCodeSchema.optional(),
 });
 export const catalogUploadErrorsSchema = z.object({
   errors: z

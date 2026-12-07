@@ -26,6 +26,8 @@ export async function abandonCandidate(db: Database, command: AbandonCommand) {
     );
     if (old) return old;
     const version = await getVersion(tx, input.versionId);
+    if (version.isLegacy)
+      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已冻结，不能放弃', 422);
     if (version.status === 'abandoned') throw new AppError('CATALOG_ABANDONED', catalogCandidateCopy.abandoned, 422);
     if (version.status !== 'validated')
       throw new AppError('CATALOG_NOT_ABANDONABLE', catalogCandidateCopy.notAbandonable, 422);

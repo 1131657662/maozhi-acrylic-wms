@@ -24,6 +24,8 @@ import { captureOutboundSnapshots, captureVehicle } from './snapshots.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 import { resolveEditedLineMeasure, resolveNewLineMeasure } from '../document-lines/measure.ts';
+import { currentCapabilityVersionId } from '../owner-capability/service.ts';
+import { p53CapabilityReady } from '../../db/schema-support.ts';
 
 export async function createOutboundPlan(db: Database, input: OutboundPlanFields, key: string, actor: Actor) {
   const plan = createOutboundPlanSchema.parse(input);
@@ -42,10 +44,14 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
     const orderNo = await allocateNumber(tx, 'outbound', plan.orderNo, date.businessDate.replaceAll('-', ''));
     // 自定义字段（P2-4）：主表与明细都按定义校验后才落库。
     const headerFields = await resolveCustomFieldValues(tx, 'outbound_header', plan.customFields);
+    // P5-3：出库计划在建单时绑定货主当前作业设置版本；无版本写 NULL。
+    // 旧库（未应用 055）没有该列，保持原 INSERT 不变。
+    const capabilityReady = await p53CapabilityReady(tx);
+    const capabilityVersionId = capabilityReady ? await currentCapabilityVersionId(tx, owner.code) : null;
     try {
       await tx.run(
-        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date,custom_fields)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,memo,bill_type,container_no,created_at,business_date,custom_fields${capabilityReady ? ',capability_version_id' : ''})
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?${capabilityReady ? ',?' : ''})`,
         [
           id,
           orderNo,
@@ -61,13 +67,14 @@ export async function createOutboundPlan(db: Database, input: OutboundPlanFields
           createdAt,
           date.businessDate,
           customFieldsJson(headerFields),
+          ...(capabilityReady ? [capabilityVersionId] : []),
         ],
       );
     } catch (error) {
       if (duplicate(error)) throw duplicateOrder();
       throw error;
     }
-    await insertLines(tx, id, plan, owner.code, references.products);
+    await insertLines(tx, id, plan, owner.code, references.products, capabilityVersionId);
     // P2-5：字段值与搜索索引同一事务（明细索引在 insertLines 内写）。
     await syncCustomFieldIndex(tx, 'outbound_header', id, headerFields);
     await captureOutboundSnapshots(tx, { id, plan }, actor);
@@ -175,6 +182,7 @@ async function insertLines(
   plan: OutboundPlanFields,
   ownerCode: string,
   products: { code: string; name: string; id: string; active: true }[],
+  capabilityVersionId: string | null,
 ): Promise<void> {
   for (const [index, line] of plan.lines.entries()) {
     const customFields = await resolveCustomFieldValues(db, 'outbound_line', line.customFields);
@@ -182,6 +190,8 @@ async function insertLines(
     const measure = await resolveNewLineMeasure(db, line, {
       ownerCode,
       productCode: products[index]!.code,
+      productId: products[index]!.id,
+      capabilityVersionId,
       expectPieceWeights: false,
     });
     const lineId = randomUUID();

@@ -13,7 +13,16 @@ export async function projectUploadResult(db: Database, result: CatalogUploadRes
       ...result,
       message: abandoned ? catalogCandidateCopy.duplicateAbandoned(id) : `与第 ${id} 版内容一致`,
       version: abandoned ? version : null,
+      ownerCode: version.ownerCode,
+      ownerVersionNo: version.ownerVersionNo,
+      capabilityVersionId: version.capabilityVersionId,
     };
   }
-  return { ...result, version };
+  return {
+    ...result,
+    version,
+    ownerCode: version.ownerCode,
+    ownerVersionNo: version.ownerVersionNo,
+    capabilityVersionId: version.capabilityVersionId,
+  };
 }

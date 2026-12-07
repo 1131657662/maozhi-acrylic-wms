@@ -10,21 +10,35 @@ import type { Database } from '../../db/mysql.ts';
 import { decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { catalogFrom, selectedLine } from './catalog.ts';
+import { catalogFrom, ownerCatalogFrom, selectedLine } from './catalog.ts';
+import { p53CatalogReady } from '../../db/schema-support.ts';
 
 export async function scanCandidates(db: Database, id: string, query: ScanCandidateQuery) {
   return db.readSnapshot(async (tx) => {
-    selectedLine(await getOrder(tx, id), query.productCode);
-    const exact = await tx.get(`SELECT e.barcode ${catalogFrom} WHERE h.id=1 AND e.barcode=?`, [query.query]);
+    const order = await getOrder(tx, id);
+    selectedLine(order, query.productCode);
+    const ownerAware = Boolean(order.ownerCode) && (await p53CatalogReady(tx));
+    const from = ownerAware ? ownerCatalogFrom : catalogFrom;
+    const head = ownerAware ? 'h.owner_code=?' : 'h.id=1';
+    const headArgs = ownerAware ? [String(order.ownerCode)] : [];
+    const exact = await tx.get(`SELECT e.barcode ${from} WHERE ${head} AND e.barcode=?`, [
+      ...headArgs,
+      query.query,
+    ]);
     if (!exact && query.query.length < SCAN_FRAGMENT_MIN)
       throw new AppError('SCAN_QUERY_SHORT', `请输入完整条码或至少 ${SCAN_FRAGMENT_MIN} 位片段`, 422);
-    const from = `${catalogFrom} LEFT JOIN scan_facts f ON f.plan_id=? AND f.barcode=e.barcode`;
-    const where = `WHERE h.id=1 AND (p.code IS NULL OR p.code=?) AND ${exact ? 'e.barcode=?' : "e.barcode LIKE ? ESCAPE '!'"}`;
-    const args = [id, query.productCode, exact ? query.query : `%${query.query.replace(/[!%_]/g, '!$&')}%`];
-    const total = Number((await tx.get(`SELECT COUNT(*) AS n ${from} ${where}`, args))?.n ?? 0);
+    const withFacts = `${from} LEFT JOIN scan_facts f ON f.plan_id=? AND f.barcode=e.barcode`;
+    const where = `WHERE ${head} AND (p.code IS NULL OR p.code=?) AND ${exact ? 'e.barcode=?' : "e.barcode LIKE ? ESCAPE '!'"}`;
+    const args = [
+      id,
+      ...headArgs,
+      query.productCode,
+      exact ? query.query : `%${query.query.replace(/[!%_]/g, '!$&')}%`,
+    ];
+    const total = Number((await tx.get(`SELECT COUNT(*) AS n ${withFacts} ${where}`, args))?.n ?? 0);
     const rows = await tx.all(
       `SELECT e.barcode,e.source_spec,e.weight_tonnes,p.code AS mapped_code,f.id,f.revoked_at
-      ${from} ${where} ORDER BY e.barcode LIMIT ? OFFSET ?`,
+      ${withFacts} ${where} ORDER BY e.barcode LIMIT ? OFFSET ?`,
       [...args, SCAN_CANDIDATE_PAGE_SIZE, (query.page - 1) * SCAN_CANDIDATE_PAGE_SIZE],
     );
     return scanCandidatesSchema.parse({

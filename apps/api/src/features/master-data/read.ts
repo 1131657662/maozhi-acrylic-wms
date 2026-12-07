@@ -6,6 +6,7 @@ import { masterItem } from './fields.ts';
 import { partyProjection } from './party-projection.ts';
 import { masterListPredicate } from './search-query.ts';
 import { resolveCustomFieldFilters, takeCustomFieldFilters } from '../custom-fields/filter.ts';
+import { assertOwnerFiltersSearchable } from './owner-fields.ts';
 
 export function sourcePredicate(catalog: MasterCatalog): string {
   return `source_del_flag=0${catalog === 'products' ? " AND source_kind<>'sku-spec'" : ''}`;
@@ -36,6 +37,19 @@ export async function listMasterItems(db: Database, input: MasterCatalog, query:
   if (filters.length && !objectType)
     throw new AppError('CUSTOM_FIELD_FILTER_UNSUPPORTED', '该资料类型不支持按自定义字段筛选', 422);
   return db.readSnapshot(async (tx) => {
+    if (catalog === 'products')
+      await assertOwnerFiltersSearchable(
+        tx,
+        parsed.owner,
+        {
+          externalCode: parsed.externalCode || undefined,
+          categoryCode: parsed.categoryCode || undefined,
+          packageType: parsed.packageType || undefined,
+          packageColor: parsed.packageColor || undefined,
+          unit: parsed.unit || undefined,
+        },
+        filters,
+      );
     const customPredicates = objectType
       ? await resolveCustomFieldFilters(
           tx,

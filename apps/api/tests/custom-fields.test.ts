@@ -154,6 +154,8 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
     // 042（单据行批次/计量）、041（基础多用户）
     // 040（会计期间）、039（归属日派生列）、038（索引/回填表）、037（值列），最后才轮到 036；
     // 有定义时拒绝，定义是配置历史，禁止随迁移静默删除。
+    await migrateDown(db); // 056 P5-3 目录 owner 化（无货主目录/商品映射）
+    await migrateDown(db); // 055 P5-3 货主作业设置（空表、无绑定）
     await migrateDown(db); // 054 P5-2 月单/趟级更正链（空表）
     await migrateDown(db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）

@@ -6,11 +6,24 @@ import {
   type CatalogSearchQuery,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
-import { entryRow, head } from './repository.ts';
+import { p53CatalogReady } from '../../db/schema-support.ts';
+import { AppError } from '../../shared/errors.ts';
+import { entryRow, head, ownerHead } from './repository.ts';
+
+async function currentVersion(db: Database, ownerCode?: string) {
+  if (ownerCode) {
+    const ownerAware = await p53CatalogReady(db);
+    if (!ownerAware) return null;
+    const active = await ownerHead(db, ownerCode);
+    return active ? { versionId: active.versionId, status: 'published' as const, revision: active.revision } : null;
+  }
+  const active = await head(db);
+  return active ? { versionId: active.versionId, status: 'published' as const, revision: active.revision } : null;
+}
 
 export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
   return db.readSnapshot(async (tx) => {
-    const version = await currentVersion(tx);
+    const version = await currentVersion(tx, query.ownerCode);
     if (!version) return catalogSearchResultSchema.parse({ version, items: [], total: 0, ...query });
     const filter = query.q ? " AND (barcode LIKE ? ESCAPE '!' OR source_spec LIKE ? ESCAPE '!')" : '';
     const pattern = `%${escapeLike(query.q)}%`;
@@ -35,9 +48,9 @@ export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
   });
 }
 
-export async function summarizeCatalogSpecs(db: Database) {
+export async function summarizeCatalogSpecs(db: Database, ownerCode?: string) {
   return db.readSnapshot(async (tx) => {
-    const version = await currentVersion(tx);
+    const version = await currentVersion(tx, ownerCode);
     if (!version) return catalogSpecSummaryResultSchema.parse({ version, items: [] });
     const rows = await tx.all(
       `SELECT source_spec AS sourceSpec,COUNT(*) AS barcodeCount,
@@ -52,15 +65,26 @@ export async function summarizeCatalogSpecs(db: Database) {
   });
 }
 
-export async function traceCatalogBarcode(db: Database, barcode: string) {
+export async function traceCatalogBarcode(
+  db: Database,
+  barcode: string,
+  options: { ownerCode?: string; legacyOnly?: boolean } = {},
+) {
   return db.readSnapshot(async (tx) => {
+    const ownerAware = await p53CatalogReady(tx);
+    const clauses = ["e.barcode=?", "v.status IN ('validated','published')"];
+    const values: (string | number)[] = [barcode];
+    if (ownerAware && options.ownerCode) {
+      clauses.push('v.owner_code=?');
+      values.push(options.ownerCode);
+    } else if (ownerAware && options.legacyOnly) clauses.push('v.is_legacy=1');
     const rows = await tx.all(
       `SELECT e.*,CASE WHEN a.version_id IS NOT NULL THEN 'abandoned' ELSE v.status END AS status,
       v.created_at AS createdAt,v.published_at AS publishedAt
       FROM catalog_entries e INNER JOIN catalog_versions v ON v.version_id=e.version_id
       LEFT JOIN catalog_candidate_abandons a ON a.version_id=v.version_id
-      WHERE e.barcode=? AND v.status IN ('validated','published') ORDER BY e.version_id`,
-      [barcode],
+      WHERE ${clauses.join(' AND ')} ORDER BY e.version_id`,
+      values,
     );
     const versions = rows.map(traceRow);
     return catalogBarcodeTraceResultSchema.parse({
@@ -72,28 +96,59 @@ export async function traceCatalogBarcode(db: Database, barcode: string) {
   });
 }
 
-export async function lookupCatalogBarcode(db: Database, barcode: string) {
+export async function lookupCatalogBarcode(db: Database, barcode: string, ownerCode?: string) {
   return db.readSnapshot(async (tx) => {
-    const version = await currentVersion(tx);
-    if (!version) return catalogLookupResultSchema.parse({ found: false, barcode, version, entry: null });
-    const row = await tx.get('SELECT * FROM catalog_entries WHERE version_id=? AND barcode=?', [
-      version.versionId,
-      barcode,
-    ]);
-    if (!row) return catalogLookupResultSchema.parse({ found: false, barcode, version, entry: null });
+    const version = await currentVersion(tx, ownerCode);
+    if (!version)
+      return catalogLookupResultSchema.parse({ found: false, barcode, version, entry: null, ownerCode: ownerCode ?? null });
+    const ownerAware = await p53CatalogReady(tx);
+    const row = ownerAware
+      ? await tx.get(
+          `SELECT e.*,p.id AS product_ref,p.name AS product_name,p.external_code AS product_external_code
+          FROM catalog_entries e LEFT JOIN master_products p ON p.id=e.product_id
+          WHERE e.version_id=? AND e.barcode=?`,
+          [version.versionId, barcode],
+        )
+      : await tx.get('SELECT * FROM catalog_entries WHERE version_id=? AND barcode=?', [version.versionId, barcode]);
+    if (!row) {
+      if (ownerCode && ownerAware && (await otherOwnerHasBarcode(tx, ownerCode, barcode)))
+        throw new AppError('BARCODE_OTHER_OWNER', '该条码属于其他货主目录，不能跨货主使用', 422);
+      return catalogLookupResultSchema.parse({
+        found: false,
+        barcode,
+        version,
+        entry: null,
+        ownerCode: ownerCode ?? null,
+      });
+    }
     const entry = entryRow(row);
+    const mapped = row.product_name !== undefined && row.product_name !== null && row.product_ref !== null;
     return catalogLookupResultSchema.parse({
       found: true,
       barcode,
       version,
       entry: { sourceSpec: entry.sourceSpec, weightGrams: entry.weightGrams },
+      ownerCode: ownerCode ?? null,
+      attribution: mapped ? 'catalog' : 'unmapped',
+      product: mapped
+        ? {
+            id: String(row.product_ref),
+            name: String(row.product_name),
+            externalCode: row.product_external_code === null ? null : String(row.product_external_code),
+          }
+        : null,
     });
   });
 }
 
-async function currentVersion(db: Database) {
-  const active = await head(db);
-  return active ? { versionId: active.versionId, status: 'published' as const, revision: active.revision } : null;
+async function otherOwnerHasBarcode(db: Database, ownerCode: string, barcode: string): Promise<boolean> {
+  const row = await db.get(
+    `SELECT 1 AS hit FROM catalog_owner_heads h
+    JOIN catalog_entries e ON e.version_id=h.active_version_id
+    WHERE h.owner_code<>? AND e.barcode=? LIMIT 1`,
+    [ownerCode, barcode],
+  );
+  return Boolean(row);
 }
 
 function summaryRow(row: Row) {

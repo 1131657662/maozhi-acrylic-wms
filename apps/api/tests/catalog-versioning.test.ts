@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { catalogFixture, upload, publish, actor, catalogSnapshot } from './catalog-fixture.ts';
-import { head, getVersion } from '../src/features/catalog/repository.ts';
+import { ownerHead, getVersion } from '../src/features/catalog/repository.ts';
 import { publishCatalog } from '../src/features/catalog/publish.ts';
 import { uploadCatalog } from '../src/features/catalog/upload.ts';
 import { noteLegacyClient, publicationGate } from '../src/features/catalog/gate.ts';
@@ -36,6 +36,7 @@ test('上传和发布同键重放；并发 base 只有一份生效；固定版�
   const { db, dispose } = await catalogFixture();
   try {
     const command = {
+      ownerCode: 'DEMO-SUPPLIER',
       bytes: Buffer.from('规格 A 300\n规格 B 302'),
       fileName: 'sku.txt',
       encoding: 'utf-8',
@@ -47,7 +48,7 @@ test('上传和发布同键重放；并发 base 只有一份生效；固定版�
     const c = await upload(db, '规格 C 300');
     const results = await Promise.allSettled([publish(db, a.version!.versionId), publish(db, c.version!.versionId)]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
-    const active = (await head(db))!;
+    const active = (await ownerHead(db, 'DEMO-SUPPLIER'))!;
     const version = await getVersion(db, active.versionId);
     const replay = {
       versionId: version.versionId,
