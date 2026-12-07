@@ -151,7 +151,7 @@ export interface StockSort {
 export function cellFields(roughReady: boolean) {
   return `m.warehouse_code AS warehouseCode,m.owner_code AS ownerCode,m.product_code AS productCode,
   COALESCE(w.name,m.warehouse_code) AS warehouseName,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-  p.name AS productName,p.source_kind AS sourceKind,
+  p.name AS productName,COALESCE(NULLIF(p.model,''),p.source_model) AS productModel,p.source_kind AS sourceKind,
   m.agg_packages AS aggPackages,m.agg_tonnes AS aggTonnes,
   m.bucket_pieces AS bucketPieces,m.bucket_grams AS bucketGrams,
   m.packages AS totalPackages,m.tonnes AS totalTonnes,

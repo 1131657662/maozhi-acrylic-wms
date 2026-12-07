@@ -205,7 +205,7 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
     const asOf = stockAsOfSchema.parse(
       (await web.get(`/api/v1/stock/as-of?date=${confirmed.businessDate}`).expect(200)).body.data,
     );
-    assert.deepEqual(asOf.totals, { packages: 5, weightGrams: 1_502_500 });
+    assert.deepEqual(asOf.totals, { packages: 5, weightGrams: 1_502_500, productCount: 1 });
     const legacyStock = stockSchema.parse((await web.get('/api/v1/stock').expect(200)).body.data);
     assert.deepEqual(
       legacyStock.find((row) => row.warehouseCode === 'DEMO-WH' && row.productCode === 'ACR-032'),

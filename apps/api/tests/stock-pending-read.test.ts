@@ -7,7 +7,7 @@ import { numberingFixture } from './numbering-fixture.ts';
 import { seedListEvidence } from '../../../scripts/e2e-list-fixtures.ts';
 import { pendingPlan, readStock } from './stock-pending-fixture.ts';
 
-test('50 行库存只执行一次待发和一次库龄批量 SQL，查询条数不随行数增加', async (t) => {
+test('50 行库存的待发/库龄/汇总均为常数批 SQL，查询条数不随页大小增加', async (t) => {
   const c = await numberingFixture();
   try {
     await seedListEvidence(c.db, 60);
@@ -33,13 +33,16 @@ test('50 行库存只执行一次待发和一次库龄批量 SQL，查询条数�
         webStockQuerySchema.parse({ scope: 'inventory', product: 'WL-P', pageSize }),
       );
       assert.equal(page.items.length, pageSize);
-      assert.equal(reads.filter((sql) => sql.startsWith('WITH selected_lines')).length, 1);
+      // 本页待发 + P6-1 全筛选汇总待发：两条批量 CTE，均与行数/页大小无关。
+      assert.equal(reads.filter((sql) => sql.startsWith('WITH selected_lines')).length, 2);
       assert.equal(reads.filter((sql) => sql.includes('/* stock-aging-batch */')).length, 1);
-      // P3-3b1/P3-3b2b-2：桶层诊断 + 桶小计 + 全部层合并列表/计数 + 库龄桶键余额，均为常数批 SQL。
-      assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 5);
-      assert.equal(reads.length, 9);
+      // P3-3b1/P3-3b2b-2：桶层诊断 + 桶小计 + 全部层合并列表/计数 + 库龄桶键余额；
+      // P6-1 全筛选汇总/仓库条复用同一合并源，桶子查询各出现一次，均为常数批 SQL。
+      assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 7);
+      // +P6-1 全筛选汇总（cell 汇总/仓库条聚合/最近变动）仍是常数批 SQL。
+      assert.equal(reads.length, 13);
       assert.equal(controls.length, 3);
-      console.log(`B6F2B_SQL rows=${pageSize} select=9 pending_batch=1 aging_batch=1 bucket_batch=5 transaction=3 total=12`);
+      console.log(`B6F2B_SQL rows=${pageSize} select=13 pending_batch=2 aging_batch=1 bucket_batch=7 transaction=3 total=16`);
     }
   } finally {
     t.mock.restoreAll();

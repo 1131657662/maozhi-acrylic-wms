@@ -32,7 +32,7 @@ export const webListOperations: Operation[] = [
   {
     method: 'get',
     path: '/web/lists/stock',
-    summary: 'Web 库存分页、全筛选在库小计与本页待发/可发/FIFO 库龄；统一读取快照',
+    summary: 'Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照',
     query: webStockQuerySchema,
     response: webStockListSchema,
     channel: 'web',
