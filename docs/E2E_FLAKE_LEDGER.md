@@ -170,6 +170,10 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 | 2026-12-07 | R32 回填（L3 R3，P5-3；**主套件 461/463，仅 FL-09；L3 未通过，未合并**） | `codex/p5-3-owner-capability-catalog` / `d6a8ee57`（T21 仅测试修复；产品字节仍 `55474a6a`；T22 pass）；工作区干净 | 干净 | `npm run test`；`npm run test:e2e -- --retries=0`（主→目录、失败不短路） | 单测 **1004/1004 pass（exit 0，56.3m）**；主套件 **461 passed + 2 failed / 463，flaky=0，exit 1（57.3m）**；目录 **20/20 pass（exit 0，6.0m）** | 未启用（未同 SHA 重跑） | 20/20 passed | FL-09（既有 OPEN，环境/性能阈值；隔离 repeat5 10/10 未复现）；R2 共享状态级联未复现；FL-09/11/13/14 保持 OPEN | `.local/evidence/p5-3-t7-l3-r3/`。**L3 未通过 ≠ FL-09 关闭 ≠ 可合并；055/056 未应用预览；未合并/未 push** |
 
+| 2026-12-08 | R33 回填（L3 R1，P6-1；**单测 1010/1009/1 failed；完整 E2E 未运行；L3 未通过，未合并**） | `codex/p6-1-stock-three-pages` / `dfb139fe`（T11，含 T13 `12277789`；工作区干净） | 干净 | `npm run test`；完整 E2E **未运行**（单测门禁确定性失败，按纪律不在同 SHA 追加/重跑） | 单测 **tests 1010 / pass 1009 / fail 1 / skipped 0，exit 1（55.2m，3311138.9ms）**；唯一失败 `apps/api/tests/report-interactions.test.ts:108`（B7a-3 报表库龄下钻期望 `/^\/stock\?/`，P61-2 已改为 `/stock/query?...`） | 未启用（未同 SHA 重跑） | **未运行**（主/目录均未启动，不判定通过） | 归类 **测试（过期断言）**：产品按 P61-2 改为 `/stock/query?...`，API 单测断言未同步；非产品回归、非 E2E flaky；FL-09/11/13/14 本轮未触发，保持 OPEN | `.local/t7-full-test.log`；冻结 `.local/evidence/p6-1-t7-l3-r1/{unit-test.log,summary.txt}`；`.local/p6-1-test-ledger.md` §2；`docs/P6_1_ACCEPTANCE.md` §3。**L3 未通过 ≠ 可合并；须新 SHA 同步断言后重做第 2 次常规 L3（完整 test + 完整 E2E 主/目录分别）；055/056 已应用预览、P6-1 无迁移；未合并/未 push** |
+
+> **2026-12-08 P6-1 T14 定向 E2E 并发首跑（非 L3，不改变 FL 状态）**：T14 复跑 `web-exports` 时首跑 **4 failed / 1 passed**，原因是 T12 Web 复审的 E2E 同时占用 4313/5176，web dev server 被终止（`npm dev:e2e` exit 4294967295、5176 `ERR_CONNECTION_REFUSED`），非 stock 代码路径；T12 结束后无并发复跑 **5/5 passed（1.6m）**。归类 **环境/共享端口并发**；`docs/AGENTS` 纪律下「仅重试通过」不关闭任何项，本项不是 FL 新增、也不关闭既有 FL；证据 `.local/review-t14-e2e-wepexports.log`（首跑）、`.local/review-t14-e2e-wepexports-r2.log`（无并发 5/5）。L3 独立复核时以完整主套件结果为准。
+
 ## P5-1 L3 轮次（2026-12-06）
 
 | 轮次 | SHA | 套件 | 首跑 | 重试 | 隔离 / repeat | 归类 | 证据 |
@@ -185,3 +189,5 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 > **2026-12-07 R32 FL-09 例外**：用户明确批准 P5-3 以 FL-09 既有环境/性能阈值项例外合并 master **`912ccc5d`**；R32 主套件 461/463，仅 FL-09 2 条（51/55 ms），隔离 repeat5 10/10 未复现。**FL-09 保持 OPEN，例外 ≠ 关闭**；055/056 未应用预览。
 > **2026-12-07 P5-3 用户验收容差**：FL-09 两条 51/55 ms 超 50 ms 1–5 ms，用户确认无实际影响，**P5-3 验收计为通过**；原始主套件 461/463 保留，不修改测试/不重跑全量。FL-09 通用性能项保持 OPEN；容差只适用于 P5-3，不自动延伸。
 > **2026-12-07 055/056 预览应用**：用户确认可用后应用到 `maozhi_preview_ee33f6c8441a55c0`；schema 56 条、末条 056；health/statements/dashboard/capability/catalog 200；owner capability/owner heads 0（默认/空）；库存指纹 126/4637/1393.1562、journal 846、bucket 0 不变。生产未应用。
+>
+> **2026-12-08 P6-1 预览核对（T7，只读）**：`/api/v1/health` 200、`/stock` 200；`X-Preview-Head=dd1ad146`（P5-3 树，P6-1 未重建预览）；预览库 schema 56 条、末条 056；指纹 126/4637/1393.1562、journal 846、bucket 0 未变。

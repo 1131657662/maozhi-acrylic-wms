@@ -132,3 +132,10 @@
 3. 不把 `MULTI_OWNER_CAPABILITY_AUDIT`/`WEB_OPERATIONS_DESIGN_REVIEW`/`HANDHELD_PAGE_REVIEW` 的评审建议直接当已确认需求；需逐条评审后进批次。
 4. PDA/微信小程序、积木 B9 未解冻前，不写端侧实现、不接积木。
 5. 任何新决定仍同步 `DECISION_LOG` 与对应专项规格；本文件不是决策台账。
+
+## 9. P6-1 交接登记（2026-12-08）
+
+- **P5 已全部收口**（P5-0…P5-3 均已合并 master；见 §2 表）；P6-1 库存三页已在独立 worktree `.local/p6-1-work`（分支 `codex/p6-1-stock-three-pages`，基线 `master@0f24d78f`）完成实现与评审，最终稳定 SHA **`dfb139fe`**，未合并/未 push。
+- P6-1 交付：`/stock` 概览、`/stock/query` 查询、`/stock/as-of` 截止三独立路由/侧栏项；旧 `/stock?...` replace 到 `/stock/query?...`；概览 4 KPI/每仓卡/最近 6 变动/提示；查询完整承接 + 仓库条/全筛选汇总/当前页合计/层视图；截止独立 URL/分页/仓库汇总/三 Tabs/待确认不计合计/负数标签；**34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；无迁移、不改库存读模型/写链/权限。
+- **L3 R1 未通过**：完整单测 tests 1010 / pass 1009 / fail 1（exit 1，55.2 分钟），唯一失败 `apps/api/tests/report-interactions.test.ts:108` 仍断言旧 `/stock?...`（P61-2 已改 `/stock/query?...`），归类测试/过期断言；完整 E2E 主/目录**未运行**。须新 SHA 同步断言后重做第 2 次常规 L3；**不可合并**。验收 [P6_1_ACCEPTANCE.md](P6_1_ACCEPTANCE.md)、测试台账 `.local/p6-1-test-ledger.md`。
+- 055/056 已应用本地预览（schema 56/末条 056；预览服务仍 P5-3 树 `dd1ad146`，P6-1 未预览）；P6-1 无迁移；生产/实体设备未验收。
