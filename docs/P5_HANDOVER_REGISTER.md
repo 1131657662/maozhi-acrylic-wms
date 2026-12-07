@@ -25,7 +25,7 @@
 | 3 | **P5-0** 实账一致性 | 已完成并合并 `c76e15f0`；052 已应用预览 |
 | 4 | **P5-1** 趟次、改货与余量 | **已完成并合并 master `335a2178`（2026-12-06）；053 已应用预览（trips=8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）**；见 [P5_1_ACCEPTANCE.md](./archive/acceptance/P5_1_ACCEPTANCE.md)、[P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md) |
 | 5 | **P5-2** 跨月余量与货主对账 | **已合并 master `47a837a7`（2026-12-07，--no-ff）并 push；L3 R3 通过（产品 `bfd5e1b2`，测试 `c53d3057`；单测 993/993、主 456/456、目录 20/20、flaky 0）；054 已应用预览（2026-12-07，用户批准）；FL-17/FL-18 已关闭**；验收 [P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)、规格 [P5_2_SPEC.md](P5_2_SPEC.md)、设计 [P5_2_DESIGN.md](P5_2_DESIGN.md) |
-| 6 | **P5-3** 货主能力档案与独立条码目录 | **实现/评审完成（2026-12-07，T13/T15/T17 复审 pass）；L3 R1 未通过（单测 978/1004，26 项旧迁移测试未同步 055/056，待测试修复后新 SHA 做 R2）；迁移 055/056 未应用预览；未合并/push**；见 [P5_3_SPEC.md](P5_3_SPEC.md)、[P5_3_DESIGN.md](P5_3_DESIGN.md)、[P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)、`DECISION_LOG` P53-1…19 |
+| 6 | **P5-3** 货主能力档案与独立条码目录 | **实现/评审完成（2026-12-07，T13/T15/T17 复审 pass、T19 修复经 T20 pass）；L3 R2 未通过（单测 1004/1004 通过；E2E 主套件 417/463·46 failed，目录 9/20 中断；共享状态/测试隔离），待测试修复 + 用户批准第 3 次 L3；迁移 055/056 未应用预览；未合并/push**；见 [P5_3_SPEC.md](P5_3_SPEC.md)、[P5_3_DESIGN.md](P5_3_DESIGN.md)、[P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)、`DECISION_LOG` P53-1…19 |
 | 7 | Web 全页面串联验收 | 最后 |
 
 专项规格：[P5_0_SPEC.md](P5_0_SPEC.md)（实发空白/未装/待补重量、003→006、归行）、[P5_1_SPEC.md](P5_1_SPEC.md)（趟次/多趟/换车、计划取消/新增规格/加量、结束行待发、006 待归行与加行）、[P5_2_SPEC.md](P5_2_SPEC.md)（业务月月单/版本/快照重印/趟级更正/硬关账分离）、[P5_3_SPEC.md](P5_3_SPEC.md)（货主能力、独立目录、同货主同商品双计量）。
@@ -88,13 +88,14 @@
 - **验收**：P53-A1…A11 + P53-B1…P53-B7（能力/目录/权限/审计）+ P53-M1/P53-M2（055/056 up/down/回放）；第三家为合成数据、全部经配置/API 建立，不写死中新/加成。
 - **未做**：产品代码/测试/迁移、055/056 预览应用、合并/push。
 
-**2026-12-07 t7 集成收口（L3 R1 未通过，不可合并）**
+**2026-12-07 t7 集成收口（L3 R1/R2 均未通过，不可合并）**
 
-- 验收：[P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)；失败证据 `.local/evidence/p5-3-t7-l3-r1/`（不进 Git）；测试台账 `.local/p5-3-test-ledger.md` §10–§11。
-- 产品/测试字节 **`55474a6a`**（T16 Web 修复）+ 运行期他人 docs-only `79140999`（P53-19 通知目录新鲜度口径）；worktree 干净、未合并/未 push（分支领先 origin/master，收口 docs 提交后 13 个提交）。
-- **L3 R1 未通过**：完整单测 **tests 1004 / pass 978 / fail 26 / exit 1（约 58.5 分钟）**；26 条全部为旧迁移链/旧库契约测试（21 个文件）——055/056 在链头导致硬编码 `migrateDown` 错位 2 步、`fixture()` 默认 `seedOwnerCatalog` 使 `rewindTo()` 被 056 down 守卫拒绝、`catalog-abandon-migration` 旧库上传断言未同步 409 `SCHEMA_NOT_MIGRATED`；P5-3 功能套件全部通过；归类**测试**。完整 E2E（主/目录）**未运行**（单测门禁确定性失败，按纪律不在同 SHA 追加/重跑）。
+- 验收：[P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)；失败证据 `.local/evidence/p5-3-t7-l3-r1/`、`.local/evidence/p5-3-t7-l3-r2/`（不进 Git）；测试台账 `.local/p5-3-test-ledger.md` §10–§13。
+- 产品/测试字节 **`55474a6a`**（T16 Web 修复）+ 运行期他人 docs-only `79140999`（P53-19 通知目录新鲜度口径）；worktree 干净、未合并/未 push（分支领先 origin/master，R2 收口 docs 前 14 个提交）。
+- **L3 R1 未通过**（`55474a6a`）：完整单测 **tests 1004 / pass 978 / fail 26 / exit 1**；26 条为旧迁移链/旧库契约测试（T19 `b86d65c7` 修复、T20 pass）；P5-3 功能套件全部通过；E2E 未运行。
+- **L3 R2 未通过**（`b86d65c7`，产品/迁移/契约/Web 字节仍 `55474a6a`）：完整单测 **1004/1004 通过（exit 0，58.8 分钟）**；完整 E2E 主套件 **417/463（46 failed，flaky=0，exit 1，69.4 分钟）**，目录套件运行至 **9/20 被会话额度中断、未完成**。首败 `p5-1-trips-plan`（6/7）后级联；**归类共享状态/测试隔离**：`owner-filter.spec.ts:34-39` 永久改共享货主 `preferred_measure_mode=piece_weight`（P1-3 时仅展示列），P5-3（P53-4）起成为新单默认 → 缺桶 422/桶 UI 超时；`p5-3` spec 3 条 `CATALOG_PUBLISH_BLOCKED`（独立 7/7 通过）。隔离：`p5-1` 单跑 **7 passed**；`owner-filter→p5-1` **5 failed/18**（确定性）。失败用例 trace/截图目录被随后隔离运行 `outputDir` 清理覆盖，已如实记录。
 - **A/B/M 证据**：T4 L2 独立验证（@`0ee46b9b`：A1–A11/B1–B7/M1/M2 全 PASS）+ T15/T13/T17 评审 pass + 最终 SHA 的 P5-3 套件全绿；不替代 L3。
-- **下一步**：T2/后端测试面按验收 §3.1 修复旧迁移测试 → 新提交（新 SHA）→ 本批第 2 次常规 L3（完整 test + 完整 E2E 主/目录分别、`retries=0`）→ 通过且用户批准后再谈 055/056 预览应用与合并。
+- **下一步**：T2/后端测试面按验收 §3.2 修复 `owner-filter` 货主偏好写回、p5-3 发布门禁隔离 → 新提交（新 SHA）→ **经用户批准**做本批第 3 次常规 L3（完整 test + 完整 E2E 主/目录分别、`retries=0`）→ 通过且用户批准后再谈 055/056 预览应用与合并。
 - **055/056 预览未应用**：预览库 `maozhi_preview_ee33f6c8441a55c0` `schema_migrations` 54 条（末条 `054_p52_owner_statements`），无 `catalog_owner_heads`/`catalog_legacy_head`/`owner_capability_*`；服务仍 P5-2 树（`X-Preview-Head=94815dcc`）；指纹 126/4637/1393.1562、journal 846、bucket 0 未变。生产/实体设备未验收。
 
 ## 6.1 旧 P5 编号到新批次的任务去向

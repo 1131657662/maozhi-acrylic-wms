@@ -1,6 +1,6 @@
 ﻿# 决策台账（DECISION_LOG）
 
-## P5-3 货主能力档案与独立条码目录（生效，2026-12-07 t1 规格/设计口径；实现/评审完成，L3 R1 未通过待测试修复）
+## P5-3 货主能力档案与独立条码目录（生效，2026-12-07 t1 规格/设计口径；实现/评审完成，L3 R2 未通过（单测通过、E2E 共享状态失败）待测试修复）
 
 2026-12-07 按 P5-3 已确认范围，落地为专项规格 [P5_3_SPEC.md](P5_3_SPEC.md) 与设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)。基线 master `1f81cd9d`（P5-2 已合并、054 已应用预览、docs governance 已合并）；**t1 只读核对并只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现与验收以规格/设计为准；后续补充验证数字只增不删。
 
@@ -29,6 +29,8 @@
 规则：①本条登记 P5-3 规格/设计口径与迁移判断，不替代实现与验收；②与 `MULTI_OWNER_SPEC` §5/§7（双计量、目录辅助键、按货主隔离）一致，P53-4 仅取代其中“货主偏好不校验”的旧表述并保留无档案回退；③P5-0 实发状态、P5-1 趟次、P5-2 月单/对账、B9、P9、PDA/小程序冻结不变；④实现中的字段/错误码微调回写规格/设计；改业务口径须先改本条；⑤未合并 master、未应用 055/056 预览之前不得写成已完成。
 
 2026-12-07 t7 集成收口（**L3 R1 未通过，未合并/未 push**）：产品/测试字节 `55474a6a`（T16 Web 修复；运行期他人 docs-only `79140999` = P53-19，产品/测试字节未变），worktree 干净。完整单测 `npm run test` **未通过：tests 1004 / pass 978 / fail 26（exit 1，3,509,137.67 ms）**——26 条全部为旧迁移链/旧库契约测试（`apps/api/tests` 21 个文件）：①055/056 加在迁移链头后，旧测试按条数硬编码的连续 `migrateDown` 整体错位 2 步（`Missing expected rejection`/表未删除）；②`fixture()` 在 056 就绪时默认 `seedOwnerCatalog`，`rewindTo()` 退 056 被 down 守卫拒绝「已存在货主条码目录版本」；③`catalog-abandon-migration` 仍按 pre-056 旧库可上传断言（T14 F2 后应为 409 `SCHEMA_NOT_MIGRATED`）。P5-3 功能套件（capability/catalog-owner/dual-measure/edit-measure/audit-registry/056 通知扫描/目录 OpenAPI/055-056 迁移）本轮全部通过。归类 **测试**；产品 056 down 守卫与旧库 409 符合 P53-13/§8，非产品缺陷。完整 E2E **未运行**（单测硬门禁确定性失败，按纪律不在同 SHA 追加/重跑；主/目录均未判定通过）。→ **本批 L3 未通过、不可合并**；修复须落新 SHA 后做本批第 2 次常规 L3（完整 test + 完整 E2E 主/目录分别、`retries=0`）。**055/056 未应用预览**（预览库 `maozhi_preview_ee33f6c8441a55c0` 54 条迁移、末条 `054_p52_owner_statements`、无 055/056 表；指纹 126 行/4637 包/1393.1562 吨、journal 846、bucket 0 未变）；生产/实体设备未验收。验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)；失败证据 `.local/evidence/p5-3-t7-l3-r1/`（不进 Git）。
+
+2026-12-07 t7 集成收口 **L3 R2（未通过，未合并/未 push）**：T19 测试修复 `b86d65c7`（父 `0368ffd8`；仅 16 个 `apps/api/tests/` 路径含 `p53-fixture.ts`，产品/迁移/契约/Web 字节仍 `55474a6a`），T20 复审 pass；worktree 干净。**完整单测 `npm run test` 通过：tests 1004 / pass 1004 / fail 0 / skipped 0（exit 0，3,526,379.83 ms）**。**完整 E2E 主套件未通过：463 项中 417 passed + 46 failed，flaky 0，skipped 0（exit 1，4,161,860.26 ms）**；**目录套件未完成**（运行至 9/20 用例时会话额度中断，无 summary.json/catalog.json，不判定通过）。失败时序：前 77 个 spec 全绿，首个失败为 `p5-1-trips-plan`（6/7），随后 p5-2/p5-3/shipment/stocktake/web-ux-b/inventory 等级联。**根因（已缩小复现，归类共享状态/测试隔离）**：①`tests/e2e/owner-filter.spec.ts:34-39` 在共享 E2E 库把 DEMO-SUPPLIER `preferred_measure_mode` 永久改为 `piece_weight`（P1-3 时该列仅展示、注释如此），P5-3（P53-4）起该偏好成为无能力版本时新单默认 → 后续 spec 新建行默认件重、确认缺桶 422 `BUCKET_REQUIRED`/桶 UI 超时；②`p5-3-owner-capability-catalog` 的 3 条为发布门禁被前序旧协议请求占用（`CATALOG_PUBLISH_BLOCKED`），该 spec 独立运行 7/7 通过。隔离证据：`p5-1` 单跑 **7 passed**；`owner-filter → p5-1` 顺序 **5 failed / 18**（确定性）。→ **本批 L3 未通过、不可合并**；需测试修复（owner-filter 恢复货主偏好、p5-3 发布门禁隔离）落新 SHA，再做**第 3 次常规 L3（需用户批准）**（完整 test + 完整 E2E 主/目录分别、`retries=0`），禁止同 SHA 重跑。**055/056 未应用预览**（54 条迁移、末条 054、无 055/056 表；指纹 126/4637/1393.1562、journal 846、bucket 0 未变）；生产/实体设备未验收。证据 `.local/evidence/p5-3-t7-l3-r2/`（report.json/main.log/e2e.log/catalog.log 片段 + 隔离日志；失败用例 trace/截图目录被随后隔离运行的 outputDir 清理覆盖，如实记录）；验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md) §3.2。
 
 ## 微信小程序 V1（P13，登记，2026-12-06）
 
