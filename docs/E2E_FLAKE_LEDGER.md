@@ -174,6 +174,8 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 > **2026-12-08 P6-1 T14 定向 E2E 并发首跑（非 L3，不改变 FL 状态）**：T14 复跑 `web-exports` 时首跑 **4 failed / 1 passed**，原因是 T12 Web 复审的 E2E 同时占用 4313/5176，web dev server 被终止（`npm dev:e2e` exit 4294967295、5176 `ERR_CONNECTION_REFUSED`），非 stock 代码路径；T12 结束后无并发复跑 **5/5 passed（1.6m）**。归类 **环境/共享端口并发**；`docs/AGENTS` 纪律下「仅重试通过」不关闭任何项，本项不是 FL 新增、也不关闭既有 FL；证据 `.local/review-t14-e2e-wepexports.log`（首跑）、`.local/review-t14-e2e-wepexports-r2.log`（无并发 5/5）。L3 独立复核时以完整主套件结果为准。
 
+| 2026-12-08 | R34 回填（L3 R2，P6-1；**单测 1010/1010、目录 20/20；主套件 470/474，4 failed 均测试侧；L3 未通过，未合并**） | `codex/p6-1-stock-three-pages` / `99eee3a1`（T15 仅改 1 个 API 测试；产品字节仍 `dfb139fe`；工作区干净） | 干净 | `npm run test`；`npm run test:e2e`（主→目录、失败不短路；`retries=0`） | 单测 **1010/1010 pass（exit 0，54.2m，3250852.9ms）**；主套件 **470 passed + 4 failed / 474，flaky=0，exit 1（55.8m，3349353ms）**；目录 **20/20 pass（exit 0，5.7m，341526ms）** | 未启用（未同 SHA 重跑） | 20/20 passed | 4 条失败均归类 **测试侧**：① `p5-2-owner-statements.spec.ts:153` 路由计数 32 未随 P6-1 的 34 更新；② `stock-layers.spec.ts:197` 与 ④ `web-list-states.spec.ts:97` 仍断言旧通用空态文案；③ `web-exports.spec.ts:83` 期望 240 行被 `stock-three-pages` 的 P6-1 fixture 行（实得 246）污染，隔离复跑 **1/1 passed（37.1s）** → 共享状态/数据隔离。未发现产品回归；未新增/关闭 FL，FL-09/11/13/14 保持 OPEN | `.local/t16-full-test.log`、`.local/t16-full-e2e.log`、`.local/e2e-artifacts/suites/`；冻结 `.local/evidence/p6-1-t16-l3-r2/`（4 条失败截图/error-context/trace、`isolate-web-exports.log`、`summary.txt`）；`.local/p6-1-test-ledger.md` §2.1。**L3 未通过 ≠ 可合并；本批已用满 2 次常规 L3，第 3 次须队长/用户批准；修复须仅改 `tests/e2e/` 后落新 SHA；未合并/未 push** |
+
 ## P5-1 L3 轮次（2026-12-06）
 
 | 轮次 | SHA | 套件 | 首跑 | 重试 | 隔离 / repeat | 归类 | 证据 |
@@ -190,4 +192,6 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 > **2026-12-07 P5-3 用户验收容差**：FL-09 两条 51/55 ms 超 50 ms 1–5 ms，用户确认无实际影响，**P5-3 验收计为通过**；原始主套件 461/463 保留，不修改测试/不重跑全量。FL-09 通用性能项保持 OPEN；容差只适用于 P5-3，不自动延伸。
 > **2026-12-07 055/056 预览应用**：用户确认可用后应用到 `maozhi_preview_ee33f6c8441a55c0`；schema 56 条、末条 056；health/statements/dashboard/capability/catalog 200；owner capability/owner heads 0（默认/空）；库存指纹 126/4637/1393.1562、journal 846、bucket 0 不变。生产未应用。
 >
-> **2026-12-08 P6-1 预览核对（T7，只读）**：`/api/v1/health` 200、`/stock` 200；`X-Preview-Head=dd1ad146`（P5-3 树，P6-1 未重建预览）；预览库 schema 56 条、末条 056；指纹 126/4637/1393.1562、journal 846、bucket 0 未变。
+> **2026-12-08 P6-1 预览核对（T7/T16，只读）**：`/api/v1/health` 200、`/stock` 200；`X-Preview-Head=dd1ad146`（P5-3 树，P6-1 未重建预览）；预览库 schema 56 条、末条 056；指纹 126/4637/1393.1562、journal 846、bucket 0 未变。
+>
+> **2026-12-08 R34 回填（L3 R2，P6-1）**：`99eee3a1` 单测 **1010/1010**、目录 **20/20**、主套件 **470/474（4 failed，flaky 0）**；4 条均为测试侧（3 条过期断言 + 1 条共享状态，`web-exports` 隔离 1/1 通过），未发现产品回归；**L3 未通过**，本批已用满 2 次常规 L3，第 3 次须队长/用户批准；未合并/未 push。

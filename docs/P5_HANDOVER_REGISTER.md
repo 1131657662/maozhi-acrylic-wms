@@ -135,7 +135,8 @@
 
 ## 9. P6-1 交接登记（2026-12-08）
 
-- **P5 已全部收口**（P5-0…P5-3 均已合并 master；见 §2 表）；P6-1 库存三页已在独立 worktree `.local/p6-1-work`（分支 `codex/p6-1-stock-three-pages`，基线 `master@0f24d78f`）完成实现与评审，最终稳定 SHA **`dfb139fe`**，未合并/未 push。
+- **P5 已全部收口**（P5-0…P5-3 均已合并 master；见 §2 表）；P6-1 库存三页已在独立 worktree `.local/p6-1-work`（分支 `codex/p6-1-stock-three-pages`，基线 `master@0f24d78f`）完成实现与评审，产品字节 **`dfb139fe`** + T15 测试修复 **`99eee3a1`**，未合并/未 push。
 - P6-1 交付：`/stock` 概览、`/stock/query` 查询、`/stock/as-of` 截止三独立路由/侧栏项；旧 `/stock?...` replace 到 `/stock/query?...`；概览 4 KPI/每仓卡/最近 6 变动/提示；查询完整承接 + 仓库条/全筛选汇总/当前页合计/层视图；截止独立 URL/分页/仓库汇总/三 Tabs/待确认不计合计/负数标签；**34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；无迁移、不改库存读模型/写链/权限。
-- **L3 R1 未通过**：完整单测 tests 1010 / pass 1009 / fail 1（exit 1，55.2 分钟），唯一失败 `apps/api/tests/report-interactions.test.ts:108` 仍断言旧 `/stock?...`（P61-2 已改 `/stock/query?...`），归类测试/过期断言；完整 E2E 主/目录**未运行**。须新 SHA 同步断言后重做第 2 次常规 L3；**不可合并**。验收 [P6_1_ACCEPTANCE.md](P6_1_ACCEPTANCE.md)、测试台账 `.local/p6-1-test-ledger.md`。
+- **L3 R1 未通过**（`dfb139fe`）：完整单测 tests 1010 / pass 1009 / fail 1（exit 1，55.2 分钟），唯一失败 `apps/api/tests/report-interactions.test.ts:108` 旧 `/stock?...` 断言；T15 `99eee3a1` 已修复（仅该测试）。
+- **L3 R2 未通过**（`99eee3a1`，第 2 次常规 L3）：单测 **1010/1010 pass（exit 0，54.2 分钟）**；E2E **目录 20/20 pass（exit 0，5.7 分钟）**、**主套件 470 passed + 4 failed / 474（flaky 0，exit 1，55.8 分钟）**。4 条均为测试侧：`p5-2-owner-statements.spec.ts:153` 路由计数 32、`stock-layers.spec.ts:197` 与 `web-list-states.spec.ts:97` 旧空态文案、`web-exports.spec.ts:83` 240 行被 `stock-three-pages` fixture 行（246）污染（隔离 1/1 通过）；未发现产品回归。**不可合并**；本批已用满 2 次常规 L3，第 3 次须队长/用户批准，修复仅改 `tests/e2e/` 后落新 SHA。验收 [P6_1_ACCEPTANCE.md](P6_1_ACCEPTANCE.md)、测试台账 `.local/p6-1-test-ledger.md` §2.1。
 - 055/056 已应用本地预览（schema 56/末条 056；预览服务仍 P5-3 树 `dd1ad146`，P6-1 未预览）；P6-1 无迁移；生产/实体设备未验收。
