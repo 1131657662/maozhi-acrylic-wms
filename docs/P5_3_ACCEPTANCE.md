@@ -185,3 +185,10 @@
 - 原始 L3 记录保留：主套件 **461/463**；不改写为 463/463，不修改测试、不重跑全量。
 - FL-09 作为通用性能观察项继续保留 **OPEN**（后续由用户决定是否关闭）；本容差只适用于 P5-3，不自动延伸到其他批次。
 - P5-3 合并 `912ccc5d`、closeout `0eb9cae9` 不变；055/056 未应用预览。
+## 9. 055/056 预览应用（2026-12-07）
+
+- 用户确认“可以用用吧”；055/056 已应用到预览库 `maozhi_preview_ee33f6c8441a55c0`，`schema_migrations` **56 条**、末条 `056_p53_catalog_owner_scope`，5 张 P5-3 表存在（`owner_capability_heads/versions`、`catalog_owner_heads`、`catalog_legacy_head`）。
+- 预览 5174/4311 以 P5-3 产品树 `dd1ad146` 重建：health 200、`/statements` 200、`/api/v1/statements` 200、dashboard 200；owner S0001/S0002 capability effective 200；`/catalog?ownerCode=S0002` 200；legacy overview 200。
+- 预览库当前 owner capability 版本 0、owner catalog heads 0，页面显示默认/空，符合未配置状态；未写业务数据、未造配置。
+- 库存指纹 **126 行/4637 包/1393.1562 吨、journal 846、bucket 0** 应用前后一致。
+- 055/056 只应用本地预览；生产/实体设备未验收。
