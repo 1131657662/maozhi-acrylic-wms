@@ -51,7 +51,7 @@ export function rowDrilldown(kind: string, params: ListParams, row: Record<strin
     });
   if (kind === 'report-aging')
     return canOpenStock(params)
-      ? reportDrilldown('/stock', params, { ...exact, cutoffDay: params.cutoffDay!, drilldown: 'aging' })
+      ? reportDrilldown('/stock/query', params, { ...exact, cutoffDay: params.cutoffDay!, drilldown: 'aging' })
       : undefined;
   if (kind === 'report-details' && row.documentId)
     return reportDrilldown(

@@ -16,7 +16,11 @@ interface SidebarGroup {
 export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   { key: 'group-overview', name: '总览', paths: ['/', '/dashboard'] },
   { key: 'group-operations', name: '出入库作业', paths: ['/inbound', '/outbound'] },
-  { key: 'group-inventory', name: '库存', paths: ['/stock', '/stocktakes', '/cycle-counts', '/exceptions'] },
+  {
+    key: 'group-inventory',
+    name: '库存',
+    paths: ['/stock', '/stock/query', '/stock/as-of', '/stocktakes', '/cycle-counts', '/exceptions'],
+  },
   {
     key: 'group-reports',
     name: '报表分析',

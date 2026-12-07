@@ -1,5 +1,5 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { stockBalanceCopy, tonnes, type WebStockRow } from '@wms/contracts';
+import { listTime, stockBalanceCopy, tonnes, type WebStockRow } from '@wms/contracts';
 import { Button, Space } from 'antd';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
@@ -47,6 +47,14 @@ export function stockListColumns(
       fixed: 'left',
       sorter: true,
       hideInSetting: true,
+    },
+    {
+      // 规格取 master_products.model（历史 source_model 兜底）；与商品名同列区，保持左固定。
+      title: '商品规格',
+      dataIndex: 'productModel',
+      width: 160,
+      ellipsis: { showTitle: false },
+      render: (_, row) => row.productModel ?? '—',
     },
     {
       title: '货主',
@@ -123,6 +131,14 @@ export function stockListColumns(
       dataIndex: 'agingBuckets',
       width: 240,
       render: (_, row) => <StockAgingCell {...row} />,
+    },
+    {
+      // 可选列，默认隐藏；完整时间线由流水页承载。
+      title: '最近变动',
+      dataIndex: 'lastMovementAt',
+      width: 150,
+      hideInTable: true,
+      render: (_, row) => (row.lastMovementAt ? listTime(row.lastMovementAt) : '—'),
     },
     {
       title: '仓库',

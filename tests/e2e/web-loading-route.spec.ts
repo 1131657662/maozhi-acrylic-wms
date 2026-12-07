@@ -32,7 +32,7 @@ test('慢网点击五个菜单：逐次出现页面骨架、不白屏且最终�
     ['/reports/monthly', 'report-visualization'],
     ['/inbound', 'inbound-list'],
     ['/outbound', 'outbound-list'],
-    ['/stock', 'stock-list'],
+    ['/stock/query', 'stock-list'],
   ] as const;
   for (const [href, marker] of pages) {
     await page.locator(`.ant-pro-sider a[href="${href}"]`).click();

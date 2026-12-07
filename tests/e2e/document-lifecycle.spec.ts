@@ -282,21 +282,11 @@ test('P3-0c 撤销业务日期默认原业务日、可改选、未来禁用且 a
       ).data.totals.packages;
     expect(await asOf(businessDate)).toBe(1);
     expect(await asOf(chosen)).toBe(0);
-    // as-of 抽屉：撤销后按新业务日重算（不读当前库存快照），原业务日仍保留当日事实。
-    await page.goto('/stock');
-    await page.getByRole('button', { name: '截止日查询' }).click();
-    const asOfDrawer = page.getByRole('dialog', { name: '截止库存' });
-    await expect(asOfDrawer.getByTestId('as-of-cutoff')).toBeVisible();
-    const cutoff = asOfDrawer.getByLabel('截止日', { exact: true });
-    await cutoff.fill(businessDate);
-    await page.keyboard.press('Enter');
-    await asOfDrawer.getByLabel('商品', { exact: true }).fill(cell.productCode);
-    await asOfDrawer.getByRole('button', { name: /查\s*询/ }).click();
-    await expect(asOfDrawer.getByTestId('as-of-totals')).toHaveText('合计 1 包 / 0.3025 吨');
-    await cutoff.fill(chosen);
-    await page.keyboard.press('Enter');
-    await asOfDrawer.getByRole('button', { name: /查\s*询/ }).click();
-    await expect(asOfDrawer.getByTestId('as-of-totals')).toHaveText('合计 0 包 / 0.0000 吨');
+    // 截止库存独立页：撤销后按新业务日重算（不读当前库存快照），原业务日仍保留当日事实。
+    await page.goto(`/stock/as-of?date=${businessDate}&product=${encodeURIComponent(cell.productCode)}`);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
+    await page.goto(`/stock/as-of?date=${chosen}&product=${encodeURIComponent(cell.productCode)}`);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.0000 吨');
     await screenshotWidths(page, 'p3-0c-reverse-as-of');
     console.log(
       'P3_0C_REVERSE_DATE',

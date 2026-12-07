@@ -95,7 +95,7 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
 
   // 切到件重桶层：同一路由页内 Segmented 切换，不新增路由/侧栏；筛选条件保留。
   await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('件重桶层', { exact: true }).click();
-  await expect(page).toHaveURL(/\/stock\?.*layer=bucket/);
+  await expect(page).toHaveURL(/\/stock\/query\?.*layer=bucket/);
   await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
   const rows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
   await expect(rows).toHaveCount(1);

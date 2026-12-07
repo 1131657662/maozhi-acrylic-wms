@@ -17,7 +17,7 @@ async function headerSignature(page: Page, testId: string): Promise<HeaderSignat
 for (const [kind, path] of [
   ['inbound', '/inbound'],
   ['outbound', '/outbound'],
-  ['stock', '/stock'],
+  ['stock', '/stock/query'],
   ['audit', '/audit'],
 ]) {
   test('B1b1 ' + kind + ' 加载/空态/错误重试/无权限不残留数据', async ({ page }) => {
@@ -51,6 +51,13 @@ for (const [kind, path] of [
                         source: 'inventory',
                         subtotal: { packages: 0, weightGrams: 0 },
                         bucketSubtotal: { packages: 0, weightGrams: 0 },
+                        summary: {
+                          onHand: { packages: 0, weightGrams: 0 },
+                          pending: { packages: 0, weightGrams: 0 },
+                          available: { packages: 0, weightGrams: 0 },
+                          productCount: 0,
+                        },
+                        warehouseFacets: [],
                         asOf: '2026-11-14T00:00:00.000Z',
                         watermark: '0'.repeat(64),
                       }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { stockAsOfCopy } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { WEB_REQUEST_TIMEOUT_MS } from '../../text';
-import { asOfSearch, type AsOfParams } from './as-of-keys';
+import { asOfExportSearch, type AsOfParams } from './as-of-keys';
 
 export type AsOfFormat = 'xlsx' | 'csv';
 export interface AsOfExportInput {
@@ -19,7 +19,7 @@ export function useAsOfExport() {
 
 /** 导出是 GET 直链下载：以当前截止条件请求文件，失败时按普通请求错误展示中文原因。 */
 export async function downloadAsOf({ params, format }: AsOfExportInput): Promise<void> {
-  const search = asOfSearch(params);
+  const search = asOfExportSearch(params);
   search.set('format', format);
   const response = await send(search);
   if (!response.ok) throw await failure(response);

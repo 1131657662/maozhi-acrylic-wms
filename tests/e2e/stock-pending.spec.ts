@@ -76,7 +76,7 @@ test('前端直接展示服务端可发值，仅负数维度标红', async ({ pa
       .map((row: object) => ({ ...row, available: { packages: 123, weightGrams: -123400 } }));
     await route.fulfill({ response, json: body });
   });
-  await page.goto('/stock');
+  await page.goto('/stock/query');
   await expect(page.getByTestId('stock-available-packages')).toHaveText('123 包');
   await expect(page.getByTestId('stock-available-tonnes')).toHaveText('-0.1234 吨');
   expect(await page.getByTestId('stock-available-packages').evaluate((el) => (el as HTMLElement).style.color)).toBe('');

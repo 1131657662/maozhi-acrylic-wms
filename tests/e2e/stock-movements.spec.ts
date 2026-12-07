@@ -47,7 +47,7 @@ test('库存 50/100/200 行 Peek 单次批量，抽屉与流水页复用结果�
         await expect(movementRows).toHaveCount(20);
         const drawerIds = await movementRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key')));
         await screenshotWidths(page, 'b6f-2c-movement-drawer');
-        await page.getByRole('button', { name: '关闭' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click();
         await expect(page.getByTestId('stock-movement-table')).toBeHidden();
         expect(requests.filter((item) => item.url.includes('/stock/movements'))).toHaveLength(1);
         await page.getByRole('button', { name: '查看全部流水' }).click();
@@ -75,7 +75,7 @@ test('库存 50/100/200 行 Peek 单次批量，抽屉与流水页复用结果�
         await expect(page.getByText('该商品暂无流水', { exact: true })).toBeVisible();
         await expect(movementRows).toHaveCount(0);
         await page.getByRole('link', { name: '返回库存' }).click();
-        await expect(page).toHaveURL(/\/stock\?.*product=.*pageSize=100/);
+        await expect(page).toHaveURL(/\/stock\/query\?.*product=.*pageSize=100/);
       }
     }
     expect(requests.filter((item) => item.url.includes('/stock/peek'))).toHaveLength(3);

@@ -14,7 +14,6 @@ import { businessCopy } from '../../business-copy';
 import { useIsAdmin } from '../auth/role-gate';
 import { webListKeys } from '../web-lists/keys';
 import { AdjustmentDrawer } from './adjustment-drawer';
-import { StockAsOfEntry } from './as-of-panel';
 import { StockBucketPanel } from './bucket-panel';
 import { bucketCopy } from './bucket-copy';
 import { bucketPieceWeightGrams } from './bucket-params';
@@ -23,6 +22,8 @@ import { stockListColumns } from './list-columns';
 import { StockListSubtotal } from './list-subtotal';
 import { stockPageCopy } from './stock-copy';
 import { stockTableSummary } from './table-summary';
+import { StockQueryChips } from './query-chips';
+import { StockWarehouseBar } from './query-warehouse-bar';
 import { useStockPeek } from './use-stock-peek';
 import { MovementDrawer } from './movement-drawer';
 import { useLocation, useSearchParams } from '@umijs/max';
@@ -136,18 +137,26 @@ export function StockWorkspace() {
         )}
         filters={<StockFilters state={state} layer={layer} />}
         beforeResults={
-          <Toolbar>
-            <Segmented
-              aria-label={bucketCopy.layerLabel}
-              value={layer}
-              onChange={(value) => switchLayer(value as StockLayer)}
-              options={[
-                { label: bucketCopy.layerAll, value: ALL_LAYER },
-                { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
-                { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
-              ]}
+          <>
+            <StockQueryChips state={state} facets={stockListQuery.data?.warehouseFacets ?? []} />
+            <StockWarehouseBar
+              facets={stockListQuery.data?.warehouseFacets ?? []}
+              params={state.params}
+              change={state.change}
             />
-          </Toolbar>
+            <Toolbar>
+              <Segmented
+                aria-label={bucketCopy.layerLabel}
+                value={layer}
+                onChange={(value) => switchLayer(value as StockLayer)}
+                options={[
+                  { label: bucketCopy.layerAll, value: ALL_LAYER },
+                  { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
+                  { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
+                ]}
+              />
+            </Toolbar>
+          </>
         }
         summary={
           bucketView ? undefined : (
@@ -158,6 +167,7 @@ export function StockWorkspace() {
               <StockListSubtotal
                 subtotal={stockListQuery.data?.subtotal}
                 bucketSubtotal={stockListQuery.data?.bucketSubtotal}
+                summary={stockListQuery.data?.summary}
               />
             </>
           )
@@ -253,9 +263,9 @@ function stockListConfig(
 ) {
   return {
     name: 'stock' as const,
-    title: stockPageCopy.title,
+    title: stockPageCopy.queryTitle,
     icon: <InboxOutlined />,
-    description: stockPageCopy.description,
+    description: stockPageCopy.queryDescription,
     columns: stockListColumns(onAdjust, canAdjust, layer, onViewBucket, onRoughLocation),
     emptyText: (
       <OwnerEmpty
@@ -266,7 +276,6 @@ function stockListConfig(
     ),
     extra: (
       <Toolbar>
-        <StockAsOfEntry />
         <span data-testid="stock-source-label">
           <StatusTag status={businessCopy.outboundStock1} />
         </span>

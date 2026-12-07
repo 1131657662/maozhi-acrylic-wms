@@ -18,6 +18,7 @@ const FIELD_WIDTH = spacing[24] * 8;
 export function AsOfFilters(props: {
   form: FormInstance<AsOfFormValues>;
   today: string;
+  initial: AsOfFormValues;
   busy: boolean;
   submit: (values: AsOfFormValues) => void;
   reset: () => void;
@@ -30,7 +31,7 @@ export function AsOfFilters(props: {
     <Form<AsOfFormValues>
       form={props.form}
       layout="vertical"
-      initialValues={{ date: dayjs(props.today), owner: [] }}
+      initialValues={props.initial}
       onFinish={props.submit}
     >
       <Form.Item label={asOfCopy.presets} colon={false}>
@@ -45,7 +46,16 @@ export function AsOfFilters(props: {
           ))}
         </Space>
       </Form.Item>
-      <Space wrap size={spacing[16]} align="end" style={{ width: '100%' }}>
+      <div
+        style={{
+          alignItems: 'flex-end',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: spacing[16],
+          minWidth: 0,
+          width: '100%',
+        }}
+      >
         <Form.Item
           name="date"
           label={asOfCopy.date}
@@ -89,7 +99,7 @@ export function AsOfFilters(props: {
             {asOfCopy.reset}
           </Button>
         </Space>
-      </Space>
+      </div>
     </Form>
   );
 }

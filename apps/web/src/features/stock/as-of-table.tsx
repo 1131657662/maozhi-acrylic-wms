@@ -1,13 +1,44 @@
-import { Table, Tag, theme } from 'antd';
-import { tonnes, type StockAsOf } from '@wms/contracts';
+import { Table, Tag, theme, Tooltip } from 'antd';
+import type { TableProps } from 'antd';
+import { STOCK_AS_OF_PAGE_SIZES, tonnes, type StockAsOf } from '@wms/contracts';
 import { EmptyState } from '../../components/ui';
 import { asOfCopy } from './as-of-copy';
 
 type Row = StockAsOf['rows'][number];
+export type AsOfSort = 'warehouseCode' | 'productCode' | 'packages' | 'weightGrams';
 
-/** 汇总表：只显示仓库/货主/商品名称与业务数量，内部编码不进界面。 */
-export function AsOfSummaryTable({ data, loading }: { data: StockAsOf; loading: boolean }) {
+/** 库存结果：只显示仓库/货主/商品名称与业务数量，内部编码不进界面；分页与排序由服务端执行。 */
+export function AsOfSummaryTable({
+  data,
+  loading,
+  sortBy,
+  direction,
+  change,
+}: {
+  data: StockAsOf;
+  loading: boolean;
+  sortBy: AsOfSort;
+  direction: 'asc' | 'desc';
+  change: (patch: { page?: number; pageSize?: number; sortBy?: AsOfSort; direction?: 'asc' | 'desc' }) => void;
+}) {
   const { token } = theme.useToken();
+  const onChange: NonNullable<TableProps<Row>['onChange']> = (pagination, _filters, sorter, extra) => {
+    if (extra.action === 'sort') {
+      const current = Array.isArray(sorter) ? sorter[0] : sorter;
+      const field = current?.field;
+      if (current?.order && typeof field === 'string' && ['warehouseCode', 'productCode', 'packages', 'weightGrams'].includes(field))
+        change({
+          sortBy: field as AsOfSort,
+          direction: current.order === 'descend' ? 'desc' : 'asc',
+          page: 1,
+        });
+      return;
+    }
+    if (extra.action === 'filter') return;
+    const pageSize = pagination.pageSize ?? data.pageSize;
+    if (pageSize !== data.pageSize) change({ pageSize, page: 1 });
+    else if ((pagination.current ?? 1) !== data.page) change({ page: pagination.current ?? 1 });
+  };
   return (
     <Table<Row>
       data-testid="as-of-table"
@@ -15,18 +46,48 @@ export function AsOfSummaryTable({ data, loading }: { data: StockAsOf; loading: 
       dataSource={data.rows}
       loading={loading}
       size="small"
-      pagination={false}
+      onChange={onChange}
+      scroll={{ x: 860 }}
+      pagination={{
+        current: data.page,
+        pageSize: data.pageSize,
+        total: data.total,
+        pageSizeOptions: STOCK_AS_OF_PAGE_SIZES.map(String),
+        showSizeChanger: true,
+        showTotal: (total) => `共 ${total} 条`,
+      }}
       locale={{ emptyText: <EmptyState description={asOfCopy.empty} /> }}
-      onRow={(row) => (row.negative ? { style: { background: token.colorErrorBg } } : {})}
       columns={[
-        { title: asOfCopy.columns.warehouse, dataIndex: 'warehouseName', width: 140 },
+        {
+          title: asOfCopy.columns.warehouse,
+          key: 'warehouseCode',
+          dataIndex: 'warehouseName',
+          width: 140,
+          sorter: true,
+          sortOrder: sortBy === 'warehouseCode' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
+        },
+        {
+          title: asOfCopy.columns.product,
+          key: 'productCode',
+          dataIndex: 'productName',
+          width: 240,
+          sorter: true,
+          sortOrder: sortBy === 'productCode' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
+          render: (_, row) => (
+            <span data-testid="as-of-product">
+              {row.productName}
+              {row.productModel ? <span style={{ display: 'block', color: token.colorTextSecondary }}>{row.productModel}</span> : null}
+            </span>
+          ),
+        },
         { title: asOfCopy.columns.owner, dataIndex: 'ownerName', width: 140 },
-        { title: asOfCopy.columns.product, dataIndex: 'productName' },
         {
           title: asOfCopy.columns.packages,
           dataIndex: 'packages',
           width: 90,
           align: 'right',
+          sorter: true,
+          sortOrder: sortBy === 'packages' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
           render: (_, row) => (
             <span data-testid="as-of-packages" style={{ color: row.packages < 0 ? token.colorError : undefined }}>
               {row.packages}
@@ -38,6 +99,8 @@ export function AsOfSummaryTable({ data, loading }: { data: StockAsOf; loading: 
           dataIndex: 'weightGrams',
           width: 110,
           align: 'right',
+          sorter: true,
+          sortOrder: sortBy === 'weightGrams' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
           render: (_, row) => (
             <span data-testid="as-of-tonnes" style={{ color: row.weightGrams < 0 ? token.colorError : undefined }}>
               {tonnes(row.weightGrams)}
@@ -50,9 +113,11 @@ export function AsOfSummaryTable({ data, loading }: { data: StockAsOf; loading: 
           width: 160,
           render: (_, row) =>
             row.negative ? (
-              <Tag color="error" data-testid="as-of-negative">
-                {asOfCopy.negative}
-              </Tag>
+              <Tooltip title={asOfCopy.negative}>
+                <Tag color="error" data-testid="as-of-negative">
+                  {asOfCopy.negative}
+                </Tag>
+              </Tooltip>
             ) : (
               '—'
             ),
@@ -67,15 +132,17 @@ function SummaryRow({ data }: { data: StockAsOf }) {
   return (
     <Table.Summary.Row data-testid="as-of-total-row">
       <Table.Summary.Cell index={0} colSpan={3}>
-        {asOfCopy.totals}
+        <span data-testid="as-of-totals">
+          {asOfCopy.totals} {data.totals.packages} 包 / {tonnes(data.totals.weightGrams)} 吨
+        </span>
       </Table.Summary.Cell>
-      <Table.Summary.Cell index={1} align="right">
+      <Table.Summary.Cell index={3} align="right">
         {data.totals.packages}
       </Table.Summary.Cell>
-      <Table.Summary.Cell index={2} align="right">
+      <Table.Summary.Cell index={4} align="right">
         {tonnes(data.totals.weightGrams)}
       </Table.Summary.Cell>
-      <Table.Summary.Cell index={3} />
+      <Table.Summary.Cell index={5} />
     </Table.Summary.Row>
   );
 }

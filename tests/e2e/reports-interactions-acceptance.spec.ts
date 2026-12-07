@@ -73,7 +73,7 @@ test('B7a-3 aging canvas segment opens independent unaged band and current cutof
   );
   await expect(recordRows(page, 'aging')).toHaveCount(1);
   await recordRows(page, 'aging').locator('td[data-export-field="productName"] a').click();
-  await expect(page).toHaveURL(/\/stock\?.*productCode=B3C-COMP/);
+  await expect(page).toHaveURL(/\/stock\/query\?.*productCode=B3C-COMP/);
   await expect(page).toHaveURL(/warehouseCodes=B3C-WH/);
   await expect(page.getByTestId('stock-list')).toBeVisible();
   await expect(page.getByText(/此页显示当前库存/)).toBeVisible();

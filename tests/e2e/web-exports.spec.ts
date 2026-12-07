@@ -15,7 +15,7 @@ test.beforeAll(async () => {
 const pages = [
   { kind: 'inbound', url: '/inbound?keyword=WL-RK-&sortBy=receiptNo&direction=asc&pageSize=200' },
   { kind: 'outbound', url: '/?keyword=WL-CK-&sortBy=orderNo&direction=asc&pageSize=200' },
-  { kind: 'stock', url: '/stock?product=WL-P&sortBy=productCode&direction=asc&pageSize=200' },
+  { kind: 'stock', url: '/stock/query?product=WL-P&sortBy=productCode&direction=asc&pageSize=200' },
   { kind: 'audit', url: '/audit?action=list.fixture&sortBy=id&direction=asc&pageSize=200' },
 ];
 for (const config of pages)

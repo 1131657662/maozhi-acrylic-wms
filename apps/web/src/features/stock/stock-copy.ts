@@ -1,5 +1,7 @@
 export const stockPageCopy = {
   title: '库存概览',
+  queryTitle: '库存查询',
+  queryDescription: '按仓库、货主、商品查找库存，查看待发、可发与库龄。',
   description: '库存与单据使用有库存资格的商品；扫码目录只用于现场核对，不计入库存。包数与重量独立记录。',
   overviewSection: '库存概览',
   overviewDataTitle: '库存商品 · 当前筛选范围汇总（含全部分页）',

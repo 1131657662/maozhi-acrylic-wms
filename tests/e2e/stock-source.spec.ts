@@ -3,7 +3,7 @@ import { test } from './list-test';
 import { sourceStockSchema, tonnes, webStockListSchema } from '@wms/contracts';
 
 async function openStock(page: Page) {
-  await page.goto('/stock');
+  await page.goto('/stock/query');
 }
 
 async function expectedErpStock(page: Page) {
@@ -53,7 +53,7 @@ test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空�
   }
   await expect(page.getByText('未归属', { exact: false })).toHaveCount(0);
   await expect(page.getByText('SPEC 条码目录商品', { exact: false })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '库存概览', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '库存查询', level: 1 })).toBeVisible();
   await expect(page.locator('h2')).toHaveText(['库存概览', '在库明细', '最近变动']);
   await expect(page.locator('.ant-spin-blur')).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/b6f-1-after-1440.png', fullPage: true });
@@ -127,6 +127,13 @@ test('商品库存空态与无权限：不出现其他用途入口或占位', as
               viewToken: 'empty',
               subtotal: { packages: 0, weightGrams: 0 },
               bucketSubtotal: { packages: 0, weightGrams: 0 },
+              summary: {
+                onHand: { packages: 0, weightGrams: 0 },
+                pending: { packages: 0, weightGrams: 0 },
+                available: { packages: 0, weightGrams: 0 },
+                productCount: 0,
+              },
+              warehouseFacets: [],
               asOf: '2026-11-14T00:00:00.000Z',
               watermark: '0'.repeat(64),
             },

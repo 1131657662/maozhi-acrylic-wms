@@ -120,7 +120,7 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   await expect(page.locator('.ant-table-row').first()).toBeVisible();
 
   // 手工调整库存隐藏（库存查询保留）。
-  await page.goto('/stock');
+  await page.goto('/stock/query');
   await expect(page.getByTestId('stock-row-packages').first()).toBeVisible();
   await expect(page.getByRole('button', { name: '调整库存', exact: true })).toHaveCount(0);
 

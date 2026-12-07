@@ -35,14 +35,14 @@ test('P2-1 T2-1 新建商品的内部 UUID 不出现在库存页与库存流水'
   const receiptId = ((await receipt.json()).data as { id: string }).id;
   await confirmReceipt(page, receiptId);
 
-  await page.goto('/stock');
+  await page.goto('/stock/query');
   await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
   // 库存概览 / 库存流水 / 「商品编码」列都不得出现内部 UUID。
   await expect(page.getByText(product.code, { exact: true })).toHaveCount(0);
   const bodyText = await page.locator('body').innerText();
   expect(bodyText).not.toMatch(INTERNAL_UUID);
 
-  await page.goto('/stock?tab=source');
+  await page.goto('/stock/query?tab=source');
   await expect(page.getByText(product.code, { exact: true })).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toMatch(INTERNAL_UUID);
   console.log('P2_1_T2_1_UUID_HIDDEN', JSON.stringify({ product: product.name, uuid: product.code }));
