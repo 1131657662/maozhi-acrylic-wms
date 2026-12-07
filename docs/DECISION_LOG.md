@@ -1,6 +1,6 @@
-# 决策台账（DECISION_LOG）
+﻿# 决策台账（DECISION_LOG）
 
-## P5-3 货主能力档案与独立条码目录（生效，2026-12-07 t1 规格/设计口径；实现待 T2/T3）
+## P5-3 货主能力档案与独立条码目录（生效，2026-12-07 t1 规格/设计口径；实现/评审完成，L3 R1 未通过待测试修复）
 
 2026-12-07 按 P5-3 已确认范围，落地为专项规格 [P5_3_SPEC.md](P5_3_SPEC.md) 与设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)。基线 master `1f81cd9d`（P5-2 已合并、054 已应用预览、docs governance 已合并）；**t1 只读核对并只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现与验收以规格/设计为准；后续补充验证数字只增不删。
 
@@ -27,6 +27,8 @@
 | P53-19 | **通知目录新鲜度口径（2026-12-07 登记，来自 T15 非阻断提醒）**：通知扫描（`catalog_stale`）按 `p53CatalogReady` 选表；未应用 056 的旧库仍读 `catalog_head`；056 库以 `catalog_legacy_head` + 各货主 `catalog_owner_heads` 关联的 published 版本中最新 `published_at` 为“最近发布”，任一货主发布新目录即刷新并在下一次扫描解除提醒，冻结旧目录不产生永久误报；扫描只读，不改旧版本/原文件/扫描事实/库存。 | `P5_3_DESIGN` §5.9；`P5_3_SPEC` §6.4 |
 
 规则：①本条登记 P5-3 规格/设计口径与迁移判断，不替代实现与验收；②与 `MULTI_OWNER_SPEC` §5/§7（双计量、目录辅助键、按货主隔离）一致，P53-4 仅取代其中“货主偏好不校验”的旧表述并保留无档案回退；③P5-0 实发状态、P5-1 趟次、P5-2 月单/对账、B9、P9、PDA/小程序冻结不变；④实现中的字段/错误码微调回写规格/设计；改业务口径须先改本条；⑤未合并 master、未应用 055/056 预览之前不得写成已完成。
+
+2026-12-07 t7 集成收口（**L3 R1 未通过，未合并/未 push**）：产品/测试字节 `55474a6a`（T16 Web 修复；运行期他人 docs-only `79140999` = P53-19，产品/测试字节未变），worktree 干净。完整单测 `npm run test` **未通过：tests 1004 / pass 978 / fail 26（exit 1，3,509,137.67 ms）**——26 条全部为旧迁移链/旧库契约测试（`apps/api/tests` 21 个文件）：①055/056 加在迁移链头后，旧测试按条数硬编码的连续 `migrateDown` 整体错位 2 步（`Missing expected rejection`/表未删除）；②`fixture()` 在 056 就绪时默认 `seedOwnerCatalog`，`rewindTo()` 退 056 被 down 守卫拒绝「已存在货主条码目录版本」；③`catalog-abandon-migration` 仍按 pre-056 旧库可上传断言（T14 F2 后应为 409 `SCHEMA_NOT_MIGRATED`）。P5-3 功能套件（capability/catalog-owner/dual-measure/edit-measure/audit-registry/056 通知扫描/目录 OpenAPI/055-056 迁移）本轮全部通过。归类 **测试**；产品 056 down 守卫与旧库 409 符合 P53-13/§8，非产品缺陷。完整 E2E **未运行**（单测硬门禁确定性失败，按纪律不在同 SHA 追加/重跑；主/目录均未判定通过）。→ **本批 L3 未通过、不可合并**；修复须落新 SHA 后做本批第 2 次常规 L3（完整 test + 完整 E2E 主/目录分别、`retries=0`）。**055/056 未应用预览**（预览库 `maozhi_preview_ee33f6c8441a55c0` 54 条迁移、末条 `054_p52_owner_statements`、无 055/056 表；指纹 126 行/4637 包/1393.1562 吨、journal 846、bucket 0 未变）；生产/实体设备未验收。验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)；失败证据 `.local/evidence/p5-3-t7-l3-r1/`（不进 Git）。
 
 ## 微信小程序 V1（P13，登记，2026-12-06）
 

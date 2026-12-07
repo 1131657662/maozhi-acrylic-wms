@@ -63,7 +63,7 @@
 - **边界**：不做计费/单价/费用、B9 积木正式模板/自动发送、按趟重开/改车号/改数量、PDA/小程序、历史单据迁移、多租户/RBAC/审批、报表中心/页内 tabs。**下一批 P5-3**（P5-2 已合并，待启动）。
 - **t8 收口（2026-12-06/07，L3 R3 通过，已合并）**：验收 [P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)。L3 R1 `bfd5e1b2`：单测 993/993、目录 20/20、主 **455/456**（FL-17，已由 T25 `aa3bdf23` 修复：spec 6/6、repeat5 5/5）；L3 R2 `aa3bdf23`：单测 993/993、目录 20/20、主 **455/456**（FL-18，已由 T27 `c53d3057` 修复：p5-2 6/6、period-close 5/5、顺序 22/22）；**L3 R3 `c53d3057`（经批准第 3 次）通过**：单测 **993/993**、主 **456/456（flaky=0，exit 0，53.6m）**、目录 **20/20（exit 0，5.5m）**、汇总 `ok=true`。三轮均 `retries=0`、证据冻结；FL-17/FL-18 按关闭标准关闭。**054 已应用预览**（2026-12-07，用户批准）、**已合并 master `47a837a7` 并 push**、生产与实体设备未验收。**下一批 P5-3（P5-2 已合并，待启动）。**
 
-## P5-3 货主能力档案与独立条码目录（2026-12-07 **t1 规格/设计完成、requirements 门禁通过；实现待 T2/T3**；分支 `codex/p5-3-owner-capability-catalog`，worktree `.local/p5-3-work`，起点 `master@1f81cd9d`，迁移 **055/056**，未合并/push）
+## P5-3 货主能力档案与独立条码目录（2026-12-07 **实现/评审完成；L3 R1 未通过（单测 978/1004，26 项旧迁移测试未同步 055/056），待测试修复后新 SHA 做 L3 R2；不可合并**；分支 `codex/p5-3-owner-capability-catalog`，worktree `.local/p5-3-work`，起点 `master@1f81cd9d`，产品/测试 `55474a6a`，迁移 **055/056**，未合并/push）
 
 - 口径：规格 [P5_3_SPEC.md](P5_3_SPEC.md)、设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)、`DECISION_LOG` P53-1…17；上游 [P5 交接登记](P5_HANDOVER_REGISTER.md) §6、[多货主规格](MULTI_OWNER_SPEC.md) §5/§7/§12、[多货主能力审计](MULTI_OWNER_CAPABILITY_AUDIT.md)。
 - **只读核对（2026-12-07）**：master `1f81cd9d`；054 已应用预览；下一号 055；`routes.ts` **32 path / 12 hideInMenu**、侧栏 **18**、报表分析 **5**（P5-3 不新增）；`master_owners` 只有 `preferred_measure_mode/preferred_pick_mode`；`custom_field_defs` 全局；`catalog_head id=1` 全局单目录；双计量已按行写聚合/桶。
@@ -77,6 +77,7 @@
 - **任务**：T1 规格/设计/口径（本行，已完成）；T2 055/056 + 后端/契约/OpenAPI/定向测试；T3 Web 抽屉/`/catalog` 按货主/入出库表单与详情 + E2E/截图/impact-map；T4 独立验证；T5/T6 评审；T7 收口。
 - **边界/不做**：多租户/RBAC、货主编码展示、通用截码、拖拽表单生成器、PDA/小程序/B9、库存键/桶键/流水/报表默认口径、目录自动建商品/批次、xlsx/csv、历史单迁移、能力版本回滚、全量 test/E2E、合并/push。
 - **t1 只改 docs**：不建 055/056、不改 `apps/`/`packages/`/`tests/`、不应用数据库、不合并/不 push；T2 从 T1 requirements 门禁通过后启动。
+- **t7 集成收口（2026-12-07，L3 R1 未通过 → 不可合并）**：验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)。产品/测试 `55474a6a`（T16 Web 修复；运行期他人 docs-only `79140999`=P53-19）；worktree 干净、未合并/未 push。完整单测 `npm run test` **tests 1004 / pass 978 / fail 26（exit 1，约 58.5 分钟）**：26 条全部为旧迁移链/旧库契约测试（055/056 在链头导致硬编码 down 错位 2 步、`fixture()` 默认种 owner 目录使 `rewindTo()` 被 056 down 守卫拒绝、`catalog-abandon-migration` 旧库上传断言应为 409 `SCHEMA_NOT_MIGRATED`）；P5-3 功能套件全部通过；归类 **测试**。完整 E2E **未运行**（单测门禁确定性失败，按纪律不在同 SHA 追加/重跑）。**055/056 未应用预览**（54 条迁移、末条 054、无 055/056 表；指纹 126/4637/1393.1562、journal 846、bucket 0 未变）；生产/实体设备未验收。**下一步**：T2/后端测试面按 `P5_3_ACCEPTANCE` §3.1 修复旧迁移测试 → 新 SHA → 本批第 2 次常规 L3（完整 test + 完整 E2E 主/目录分别、`retries=0`）→ 通过且用户批准后应用预览/合并。
 
 ## P9 报表分析 REPORTS-v1（2026-12-06 **只登记，未开工**；排在 P8 之后、Web 全页面验收之前）
 
