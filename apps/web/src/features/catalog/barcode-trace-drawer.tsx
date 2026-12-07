@@ -1,16 +1,36 @@
 import { useQuery } from '@tanstack/react-query';
 import { Button, Drawer, Empty, Table, type TableColumnsType } from 'antd';
 import type { CatalogBarcodeTraceResult } from '@wms/contracts';
+import { catalogBarcodeTraceResultSchema } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { EmptyState, StatusTag } from '../../components/ui';
-import { catalogKeys } from './keys';
+import { request } from '../../api/client';
 import { catalogQueryCopy, CATALOG_TRACE_DRAWER_SIZE } from './query-copy';
 import { catalogStatusPresentation, formatCatalogWeight } from './query-display';
 
 type TraceVersion = CatalogBarcodeTraceResult['versions'][number];
 
-export function BarcodeTraceDrawer({ barcode, onClose }: { barcode: string | null; onClose: () => void }) {
-  const query = useQuery({ ...catalogKeys.trace(barcode ?? ''), enabled: Boolean(barcode) });
+export function BarcodeTraceDrawer({
+  ownerCode,
+  barcode,
+  onClose,
+}: {
+  ownerCode?: string;
+  barcode: string | null;
+  onClose: () => void;
+}) {
+  const query = useQuery({
+    queryKey: ['catalog', 'barcodeTrace', ownerCode ?? 'legacy', barcode ?? ''],
+    queryFn: () => {
+      const params = new URLSearchParams({ barcode: barcode ?? '' });
+      if (ownerCode) params.set('ownerCode', ownerCode);
+      return request(
+        `${ownerCode ? '/catalog/barcode-trace' : '/catalog/legacy/barcode-trace'}?${params}`,
+        catalogBarcodeTraceResultSchema,
+      );
+    },
+    enabled: Boolean(barcode),
+  });
   return (
     <Drawer
       title={`${catalogQueryCopy.traceTitle} · ${barcode ?? ''}`}

@@ -3,16 +3,23 @@ import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
 import { Alert, Button, Space, Upload } from 'antd';
 import { ProForm, ProFormSelect } from '@ant-design/pro-components';
-import type { CatalogUploadResult } from '@wms/contracts';
+import type { CatalogUploadResult, OwnerCatalogConfig } from '@wms/contracts';
 import { useUpload } from './use-upload';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { UploadErrors } from './upload-errors';
+import { candidateCopy } from './candidate-copy';
 
 export function CatalogUpload({
+  ownerCode,
+  catalogConfig,
+  capabilityVersionNo,
   onCandidate,
   hasCandidate,
 }: {
+  ownerCode: string;
+  catalogConfig?: OwnerCatalogConfig;
+  capabilityVersionNo?: number | null;
   onCandidate: (result: CatalogUploadResult) => void;
   hasCandidate: boolean;
 }) {
@@ -22,10 +29,19 @@ export function CatalogUpload({
   const lock = useSubmitLock();
   const run = (rebuildOfVersionId?: number) =>
     lock.run(async () => {
-      if (file) return upload({ file, encoding, rebuildOfVersionId }, { onSuccess: onCandidate });
+      if (file) return upload({ ownerCode, file, encoding, rebuildOfVersionId }, { onSuccess: onCandidate });
     });
   return (
     <ProForm submitter={false} layout="vertical" initialValues={{ encoding: 'gb18030' }}>
+      {catalogConfig && (
+        <Alert
+          type="info"
+          showIcon
+          title={`按${capabilityVersionNo ? `作业设置 v${capabilityVersionNo}` : '系统默认'}解析`}
+          description={`规格列 ${catalogConfig.columns.spec} · 条码列 ${catalogConfig.columns.barcode} · 重量列 ${catalogConfig.columns.weight} · 单位 ${catalogConfig.weightUnit} · 完整码精确匹配${catalogConfig.columns.productCode ? ` · 商品编码列 ${catalogConfig.columns.productCode}` : ' · 不做商品归属'}`}
+          style={{ marginBottom: 16 }}
+        />
+      )}
       <SnapshotFields
         file={file}
         encoding={encoding}
@@ -117,7 +133,11 @@ function DuplicateNotice({
     <Alert
       type="info"
       showIcon
-      title={result.message}
+      title={
+        result.version?.status === 'abandoned'
+          ? candidateCopy.duplicateAbandoned(duplicateLabel(result))
+          : candidateCopy.duplicate(duplicateLabel(result))
+      }
       description="未创建新版本，当前目录未变。只有确需保留新版本历史时才重建。"
       action={
         <Button onClick={rebuild} disabled={pending}>
@@ -126,4 +146,8 @@ function DuplicateNotice({
       }
     />
   );
+}
+
+function duplicateLabel(result: CatalogUploadResult): string {
+  return result.ownerVersionNo ? `v${result.ownerVersionNo}` : '该历史版本';
 }

@@ -153,7 +153,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
               productCode: line.productCode!,
               plannedPackages: line.plannedPackages!,
               plannedWeightGrams: tonnesToGrams(line.plannedWeightTonnes!),
-              measureMode: line.measureMode ?? 'package_tonne',
+              measureMode: line.measureMode,
               batchId: line.batchId ?? null,
               grade: line.grade?.trim() || null,
               contractNo: line.contractNo,

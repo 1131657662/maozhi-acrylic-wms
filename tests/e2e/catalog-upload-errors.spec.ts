@@ -31,15 +31,17 @@ test('catalog-publish-failure-keeps-v1：数据库中途失败可用原键恢复
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await loginCatalog(page);
   await uploadFile(page, '规格 RECOVERY-A 300');
-  await expect(page.getByText('第 2 版待发布', { exact: true })).toBeVisible();
+  await expect(page.getByText('v1 待发布', { exact: true })).toBeVisible();
   const before = await catalogSnapshot(db);
   await db.run(
-    "CREATE TRIGGER fail_publish AFTER UPDATE ON catalog_head FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='CATALOG E2E rollback'",
+    "CREATE TRIGGER fail_publish AFTER INSERT ON catalog_owner_heads FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='CATALOG E2E rollback'",
   );
   await publishFile(page);
   await expect(page.getByText(/发布未完成或结果待核验/)).toBeVisible();
   expect(await catalogSnapshot(db)).toEqual(before);
-  expect((await db.get('SELECT active_version_id FROM catalog_head'))?.active_version_id).toBe(1);
+  expect(
+    await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"),
+  ).toBeUndefined();
   await catalogShot(page, 'rollback');
   await db.run('DROP TRIGGER fail_publish');
   await page.getByRole('button', { name: '确认发布整版', exact: true }).click();
@@ -75,7 +77,9 @@ test('catalog-legacy-gate：旧协议请求产生持久门禁并显示原因', a
   await expect(page.getByText(/旧协议请求 1 次/)).toBeVisible();
   await uploadFile(page, '规格 BLOCKED-A 300');
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeDisabled();
-  expect((await db.get('SELECT active_version_id FROM catalog_head'))?.active_version_id).toBe(1);
+  expect(
+    await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"),
+  ).toBeUndefined();
   await catalogShot(page, 'gate');
   console.log('B1C1_E2E_GATE legacy_requests=1 publish_disabled=true current=v1');
 });

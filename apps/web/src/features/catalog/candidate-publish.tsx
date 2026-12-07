@@ -6,6 +6,7 @@ import { useLockedConfirm } from '../../components/form-protection/use-locked-co
 import { formCopy } from '../../components/form-protection/copy';
 import { usePublish } from './use-publish';
 import { candidateCopy as copy } from './candidate-copy';
+import { catalogVersionLabel } from './query-display';
 
 export function CandidatePublish({ version, allowed }: { version: CatalogVersion; allowed: boolean }) {
   const modal = useLockedConfirm();
@@ -13,7 +14,7 @@ export function CandidatePublish({ version, allowed }: { version: CatalogVersion
   if (version.status === 'published') return <Alert type="success" showIcon title={copy.published} />;
   const confirm = () =>
     modal.confirm({
-      title: copy.publishTitle(version.versionId),
+      title: copy.publishTitle(catalogVersionLabel(version)),
       content: `${copy.publishHint(version.entryCount)}${version.entryCount === 0 ? businessCopy.catalogCandidate1 : ''}`,
       okText: copy.confirmPublish,
       cancelText: copy.cancel,

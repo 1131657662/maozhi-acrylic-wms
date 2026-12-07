@@ -13,6 +13,16 @@ import { fact } from '../../apps/api/tests/fixture';
 test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结确认', async ({ page, catalogDb: db }) => {
   await db.run("UPDATE outbound_lines SET planned_packages=3,planned_weight_tonnes='0.9000' WHERE id='DEMO-001-L1'");
   await loginCatalog(page);
+  // 先把旧全局目录复制为 DEMO-SUPPLIER 的已发布 v1，作为“旧单当时的目录”基线；
+  // 后续上传才是新候选，差异应相对这份基线计算（旧全局目录本身保持只读）。
+  const copied = await catalogPost(page, '/catalog/legacy/versions/1/copy', { ownerCode: 'DEMO-SUPPLIER' });
+  expect(copied.status()).toBe(200);
+  const copiedVersion = (await copied.json()).data.version;
+  const seeded = await catalogPost(page, `/catalog/versions/${copiedVersion.versionId}/publish`, {
+    baseRevision: copiedVersion.baseRevision,
+    contentSha256: copiedVersion.contentSha256,
+  });
+  expect(seeded.status()).toBe(200);
   await catalogShot(page, 'upload');
   const token = await pdaToken(page);
   for (const item of [fact(), fact({ barcode: 'DEMO-032-12', weightGrams: 297500 })]) {
@@ -40,6 +50,9 @@ test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结
   await catalogShot(page, 'diff');
   await publishFile(page);
   await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  const ownerVersion = Number(
+    (await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"))?.active_version_id,
+  );
   const after = (await (await page.request.get('/api/v1/outbound/DEMO-001')).json()).data;
   expect(after).toEqual(before);
   expect(await db.all('SELECT * FROM scan_facts ORDER BY id')).toEqual(factsBefore);
@@ -48,14 +61,14 @@ test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结
     '/scan/plans/DEMO-001/facts',
     {
       schemaVersion: 2,
-      fact: fact({ barcode: 'NEW-C', weightGrams: 300000, catalogVersion: 2 }),
+      fact: fact({ barcode: 'NEW-C', weightGrams: 300000, catalogVersion: ownerVersion }),
       context: { outboundLineId: 'DEMO-001-L1', sourceSpec: '新版规格', resolvedAt: null },
     },
     token,
   );
   expect(response.status()).toBe(200);
   const mixed = (await response.json()).data;
-  expect(mixed.facts.map((f: { catalogVersion: number }) => f.catalogVersion).sort()).toEqual([1, 1, 2]);
+  expect(mixed.facts.map((f: { catalogVersion: number }) => f.catalogVersion).sort()).toEqual([1, 1, ownerVersion]);
   const freeze = await catalogPost(
     page,
     '/scan/plans/DEMO-001/submit',
@@ -66,7 +79,7 @@ test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结
   const frozen = (await freeze.json()).data;
   await page.getByRole('button', { name: '版本历史', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText('当前活动版本', { exact: true })).toBeVisible();
+  await expect(page.getByText(/当前活动版本/).first()).toBeVisible();
   await catalogShot(page, 'history');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -94,14 +107,14 @@ test('catalog-duplicate：重复文件不建版，只有二次确认才重建', 
   await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
   const before = await db.get('SELECT COUNT(*) AS n FROM catalog_versions');
   await uploadFile(page, '目录规格 CATALOG-A 300');
-  await expect(page.getByText('与第 2 版内容一致', { exact: true })).toBeVisible();
+  await expect(page.getByText('与 v1 内容一致', { exact: true })).toBeVisible();
   expect(await db.get('SELECT COUNT(*) AS n FROM catalog_versions')).toEqual(before);
   await catalogShot(page, 'duplicate');
   await page.getByRole('button', { name: '仍需重建' }).click();
   expect(await db.get('SELECT COUNT(*) AS n FROM catalog_versions')).toEqual(before);
   await page.getByRole('button', { name: '确认重建版本', exact: true }).click();
-  await expect(page.getByText('第 3 版待发布', { exact: true })).toBeVisible();
+  await expect(page.getByText('v2 待发布', { exact: true })).toBeVisible();
   console.log(
-    'B1C1_E2E_DUPLICATE versions_before=2 versions_after=2 message=与第 2 版内容一致 explicit_confirmation_creates=3',
+    'B1C1_E2E_DUPLICATE versions_before=2 versions_after=2 message=与 v1 内容一致 explicit_confirmation_creates=3',
   );
 });

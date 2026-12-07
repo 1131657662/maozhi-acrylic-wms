@@ -2,6 +2,7 @@ import { Typography } from 'antd';
 import { billTypeText, documentExtraCopy, type InboundReceipt } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { detailCopy as text, detailValue } from './detail-copy';
+import { OwnerCapabilityTag } from '../master-data/owner-capability';
 
 export function ReceiptInformation({ receipt }: { receipt: InboundReceipt }) {
   const fields = [
@@ -44,6 +45,9 @@ export function ReceiptInformation({ receipt }: { receipt: InboundReceipt }) {
           </div>
         ))}
       </dl>
+      <div style={{ marginTop: 8 }}>
+        <OwnerCapabilityTag ownerCode={receipt.ownerCode} />
+      </div>
     </details>
   );
 }

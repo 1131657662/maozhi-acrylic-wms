@@ -10,26 +10,33 @@ import { catalogKeys } from './keys';
 import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../components/ui';
 import { DiffPreview } from './diff-preview';
 import { catalogReadCopy as copy, CATALOG_COMPARE_DRAWER_SIZE } from './export-copy';
-import { catalogStatusPresentation } from './query-display';
+import { catalogStatusPresentation, catalogVersionLabel } from './query-display';
 import { candidateCopy } from './candidate-copy';
+import { catalogVersionSourcePath } from './keys';
 
 export function VersionHistory({
   open,
   onOpen,
   onClose,
-  currentVersionId,
+  ownerCode,
+  currentVersion,
   onSelect,
 }: {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  currentVersionId?: number;
+  ownerCode: string;
+  currentVersion?: CatalogVersion | null;
   onSelect: (version: CatalogVersion) => void;
 }) {
+  const currentVersionId = currentVersion?.versionId;
   const [page, setPage] = useState(1);
   const [base, setBase] = useState<CatalogVersion | null>(null);
   const [comparison, setComparison] = useState<{ version: CatalogVersion; against: number } | null>(null);
-  const { data: history, error, isLoading, refetch } = useQuery({ ...catalogKeys.history(page), enabled: open });
+  const { data: history, error, isLoading, refetch } = useQuery({
+    ...catalogKeys.history(ownerCode, page),
+    enabled: open,
+  });
   return (
     <section data-testid="catalog-section-history">
       <Card
@@ -42,8 +49,8 @@ export function VersionHistory({
           </Toolbar>
         }
       >
-        {currentVersionId ? (
-          <StatusTag status={`当前活动版本 · 第 ${currentVersionId} 版`} type="processing" />
+        {currentVersion ? (
+          <StatusTag status={`当前活动版本 · ${catalogVersionLabel(currentVersion)}`} type="processing" />
         ) : (
           <EmptyState description="暂无当前目录版本" />
         )}
@@ -56,7 +63,10 @@ export function VersionHistory({
             description="发布纠正版请重新上传完整文件。不能删除旧版本或直接退回 v1；历史扫码记录须继续追溯。"
           />
           {isLoading && <Skeleton active />}
-          <Alert type="info" title={base ? copy.comparisonBase(base.versionId) : copy.compareHint} />
+          <Alert
+            type="info"
+            title={base ? copy.comparisonBase(catalogVersionLabel(base)) : copy.compareHint}
+          />
           {error && (
             <RequestError
               type="error"
@@ -68,12 +78,12 @@ export function VersionHistory({
             <div key={version.versionId}>
               <VersionRecord version={version} />
               <Space wrap>
-                <Button aria-label={copy.chooseBaseLabel(version.versionId)} onClick={() => setBase(version)}>
+                <Button aria-label={copy.chooseBaseLabel(catalogVersionLabel(version))} onClick={() => setBase(version)}>
                   {copy.chooseBase}
                 </Button>
                 {base && (
                   <Button onClick={() => setComparison({ version, against: base.versionId })}>
-                    {copy.compareWith(version.versionId)}
+                    {copy.compareWith(catalogVersionLabel(version))}
                   </Button>
                 )}
               </Space>
@@ -86,8 +96,8 @@ export function VersionHistory({
                   }}
                 >
                   {version.status === 'abandoned'
-                    ? candidateCopy.reviewAbandoned(version.versionId)
-                    : `继续核对第 ${version.versionId} 版`}
+                    ? candidateCopy.reviewAbandoned(catalogVersionLabel(version))
+                    : `继续核对 ${catalogVersionLabel(version)}`}
                 </Button>
               )}
             </div>
@@ -114,6 +124,7 @@ export function VersionHistory({
             key={`${comparison.against}-${comparison.version.versionId}`}
             version={comparison.version}
             against={comparison.against}
+            againstLabel={base ? catalogVersionLabel(base) : null}
           />
         )}
       </Drawer>
@@ -124,7 +135,7 @@ function VersionRecord({ version }: { version: CatalogVersion }) {
   return (
     <Card
       padding="compact"
-      title={<SectionTitle title={`第 ${version.versionId} 版`} />}
+      title={<SectionTitle title={catalogVersionLabel(version)} />}
       extra={
         <StatusTag
           status={catalogStatusPresentation(version.status).label}
@@ -144,6 +155,12 @@ function VersionRecord({ version }: { version: CatalogVersion }) {
           {
             title: '内容 SHA-256',
             render: () => <span style={{ overflowWrap: 'anywhere' }}>{version.contentSha256}</span>,
+          },
+          {
+            title: '原文件',
+            render: () => (
+              <a href={catalogVersionSourcePath(version.versionId, version.isLegacy)}>下载原文件</a>
+            ),
           },
         ]}
       />

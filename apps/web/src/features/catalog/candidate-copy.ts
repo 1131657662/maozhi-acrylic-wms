@@ -31,13 +31,15 @@ export const candidateCopy = {
   historyTitle: '消失不等于删除历史',
   historyHint:
     '仅影响刷新到新版后的新扫码；已有扫码记录仍可查看和核对，出库数量以网页填写并确认为准。重量变化不会改动已有记录。',
-  candidateTitle: (id: number, status: string) => `第 ${id} 版${status}`,
+  candidateTitle: (label: string, status: string) => `${label} ${status}`,
+  duplicate: (label: string) => `与 ${label} 内容一致`,
+  duplicateAbandoned: (label: string) => `与 ${label} 内容一致，该候选已放弃；如需重新处理，请显式重建候选`,
   published: '整版发布成功，已有扫码记录未改变',
   publish: '发布整版',
-  publishTitle: (id: number) => `发布第 ${id} 版完整目录？`,
+  publishTitle: (label: string) => `发布 ${label} 完整目录？`,
   publishHint: (count: number) =>
     `发布后当前目录为 ${count} 条。消失条码不需失效确认；已有扫码记录仍保留原重量和版本。`,
   confirmPublish: '确认发布整版',
-  abandonedTitle: (id: number) => `第 ${id} 版已放弃`,
-  reviewAbandoned: (id: number) => `查看第 ${id} 版放弃记录`,
+  abandonedTitle: (label: string) => `${label} 已放弃`,
+  reviewAbandoned: (label: string) => `查看 ${label} 放弃记录`,
 };

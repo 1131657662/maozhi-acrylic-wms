@@ -2,7 +2,14 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { notifyError } from '../../api/error-events';
 import { useFormErrors } from '../../components/use-form-errors';
-import { DrawerForm, ProForm, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
+import {
+  DrawerForm,
+  ProForm,
+  ProFormDigit,
+  ProFormSelect,
+  ProFormText,
+  ProFormTextArea,
+} from '@ant-design/pro-components';
 import { App, Form } from 'antd';
 import { productUnitOptions, type MasterItem } from '@wms/contracts';
 import { useCreateMasterItem } from './use-create-master-item';
@@ -12,6 +19,8 @@ import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
 import { CustomFieldForm } from '../custom-fields/fields';
 import { CustomFieldHistory } from '../custom-fields/values';
 import { customFieldPayload } from '../custom-fields/format';
+import { useCustomFieldDefinitions } from '../custom-fields/queries';
+import { useOwnerCapabilityEffective } from './owner-capability';
 
 /** 商品抽屉字段（P2-1）：货主 + 品名 + 规格是 SKU 身份；外部编码是货主内可空可改的别名。 */
 export interface ProductFormValues {
@@ -24,6 +33,8 @@ export interface ProductFormValues {
   packageColor?: string | null;
   strapColor?: string | null;
   unit?: string | null;
+  minAlertTonnes?: number | null;
+  maxAlertTonnes?: number | null;
   memo?: string | null;
   customFields?: Record<string, unknown>;
 }
@@ -40,6 +51,8 @@ const initialOf = (item: MasterItem | null): Partial<ProductFormValues> | undefi
         packageColor: item.packageColor ?? null,
         strapColor: item.strapColor ?? null,
         unit: item.unit ?? null,
+        minAlertTonnes: item.minAlertTonnes ?? null,
+        maxAlertTonnes: item.maxAlertTonnes ?? null,
         memo: item.memo ?? null,
         customFields: item.customFields,
       }
@@ -61,6 +74,19 @@ export function ProductEditor({
   const draft = useFormDraft(form, 'master-products', editing?.code ?? 'new');
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
+  // P5-3：商品字段可见/必填按该货主当前作业设置；无能力版本时按全局默认，不阻断旧行为。
+  const ownerCode = Form.useWatch<string | undefined>('ownerCode', form);
+  const effective = useOwnerCapabilityEffective(ownerCode);
+  const definitions = useCustomFieldDefinitions('product', false);
+  const capabilityFields = new Map((effective.data?.fields ?? []).map((field) => [field.fieldKey, field]));
+  const visible = (fieldKey: string, fallback = true) => capabilityFields.get(fieldKey)?.visible ?? fallback;
+  const required = (fieldKey: string, fallback = false) => capabilityFields.get(fieldKey)?.required ?? fallback;
+  const customDefinitions = (definitions.data?.items ?? [])
+    .filter((definition) => definition.active && visible(`cf:${definition.fieldKey}`))
+    .map((definition) => ({
+      ...definition,
+      required: definition.required || required(`cf:${definition.fieldKey}`),
+    }));
   async function save(values: ProductFormValues): Promise<boolean> {
     try {
       const body = { ...values, customFields: customFieldPayload(values.customFields) };
@@ -109,21 +135,63 @@ export function ProductEditor({
       </ProForm.Item>
       <ProFormText name="name" label={t.productName} rules={[{ required: true, whitespace: true }]} />
       <ProFormText name="model" label={t.spec} rules={[{ required: true, whitespace: true }]} />
-      <ProFormText name="externalCode" label={t.externalCode} />
-      <ProForm.Item
-        name="categoryCode"
-        label={t.category}
-        normalize={(value: string | undefined) => value ?? null}
-        getValueProps={(value: string | null) => ({ value: value ?? undefined })}
-      >
-        <MasterSelect catalog="categories" dropdownCreateLabel="新建分类" />
-      </ProForm.Item>
-      <ProFormText name="packageType" label={t.packageType} />
-      <ProFormText name="packageColor" label={t.packageColor} />
-      <ProFormText name="strapColor" label={t.strapColor} />
-      <ProFormSelect name="unit" label={t.unit} options={[...productUnitOptions]} allowClear />
-      <ProFormTextArea name="memo" label={t.memo} fieldProps={{ maxLength: 500 }} />
-      <CustomFieldForm objectType="product" namePrefix={['customFields']} heading />
+      {visible('externalCode') && (
+        <ProFormText
+          name="externalCode"
+          label={t.externalCode}
+          rules={required('externalCode') ? [{ required: true, whitespace: true, message: `请填写${t.externalCode}` }] : undefined}
+        />
+      )}
+      {visible('categoryCode') && (
+        <ProForm.Item
+          name="categoryCode"
+          label={t.category}
+          normalize={(value: string | undefined) => value ?? null}
+          getValueProps={(value: string | null) => ({ value: value ?? undefined })}
+        >
+          <MasterSelect catalog="categories" dropdownCreateLabel="新建分类" />
+        </ProForm.Item>
+      )}
+      {visible('packageType') && (
+        <ProFormText
+          name="packageType"
+          label={t.packageType}
+          rules={required('packageType') ? [{ required: true, whitespace: true }] : undefined}
+        />
+      )}
+      {visible('packageColor') && (
+        <ProFormText
+          name="packageColor"
+          label={t.packageColor}
+          rules={required('packageColor') ? [{ required: true, whitespace: true }] : undefined}
+        />
+      )}
+      {visible('strapColor') && (
+        <ProFormText
+          name="strapColor"
+          label={t.strapColor}
+          rules={required('strapColor') ? [{ required: true, whitespace: true }] : undefined}
+        />
+      )}
+      {visible('unit') && <ProFormSelect name="unit" label={t.unit} options={[...productUnitOptions]} allowClear />}
+      {visible('minAlertTonnes') && (
+        <ProFormDigit
+          name="minAlertTonnes"
+          label={t.minAlertTonnes}
+          fieldProps={{ controls: false, min: 0, precision: 4 }}
+          rules={required('minAlertTonnes') ? [{ required: true }] : undefined}
+        />
+      )}
+      {visible('maxAlertTonnes') && (
+        <ProFormDigit
+          name="maxAlertTonnes"
+          label={t.maxAlertTonnes}
+          fieldProps={{ controls: false, min: 0, precision: 4 }}
+          rules={required('maxAlertTonnes') ? [{ required: true }] : undefined}
+        />
+      )}
+      {visible('memo') && <ProFormTextArea name="memo" label={t.memo} fieldProps={{ maxLength: 500 }} />}
+      <CustomFieldForm objectType="product" namePrefix={['customFields']} heading definitions={customDefinitions} />
       {editing && <CustomFieldHistory objectType="product" values={editing.customFields} />}
     </DrawerForm>
   );

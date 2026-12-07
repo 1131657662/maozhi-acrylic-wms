@@ -1,0 +1,403 @@
+import { randomUUID } from 'node:crypto';
+import type { Server } from 'node:http';
+import { expect, type Page } from '@playwright/test';
+import { test } from './list-test';
+import { ownerServiceLogin, signInAs } from './session';
+import { e2eDatabase } from './inventory-helpers';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { createApp } from '../../apps/api/src/app';
+
+/**
+ * P5-3 Web 验收：货主作业设置版本化（admin 写 / operator 只读）、
+ * 分货主条码目录（选择器/导入/发布/历史/查码隔离、不截码）、按货主选品与计量。
+ * 测试用合成第三家货主，不写死中新/加成；目录只查资料，不写库存。
+ */
+const API = '/api/v1';
+/** 主套件 API 默认关闭目录发布门禁；本 spec 用同一测试库起一个只用于本地写命令的 API（enabled=true）。 */
+const PUBLISH_PORT = 4325;
+const PUBLISH_API = `http://127.0.0.1:${PUBLISH_PORT}/api/v1`;
+const origin = { Origin: E2E_WEB_ORIGIN };
+
+let publishServer: Server | undefined;
+let publishDb: ReturnType<typeof e2eDatabase> | undefined;
+
+test.beforeAll(async () => {
+  publishDb = e2eDatabase();
+  publishServer = createApp(publishDb, [E2E_WEB_ORIGIN, `http://127.0.0.1:${PUBLISH_PORT}`], true).listen(
+    PUBLISH_PORT,
+    '127.0.0.1',
+  );
+  await new Promise<void>((resolve) => publishServer!.once('listening', resolve));
+});
+
+test.afterAll(async () => {
+  if (publishServer) await new Promise<void>((resolve) => publishServer!.close(() => resolve()));
+  await publishDb?.close();
+});
+
+interface Owner { code: string; name: string }
+interface Product { code: string; name: string }
+
+async function createOwner(page: Page, label: string): Promise<Owner> {
+  const name = `${label}${randomUUID().slice(0, 6)}`;
+  const response = await page.request.post(`${API}/master/owners`, { data: { name }, headers: origin });
+  expect(response.status()).toBe(200);
+  const body = (await response.json()).data;
+  return { code: body.code, name };
+}
+
+async function createProduct(page: Page, owner: Owner, name: string, externalCode?: string): Promise<Product> {
+  const response = await page.request.post(`${API}/master/products`, {
+    data: { ownerCode: owner.code, name, model: 'M-1', externalCode },
+    headers: origin,
+  });
+  expect(response.status()).toBe(200);
+  const body = (await response.json()).data;
+  return { code: body.code, name };
+}
+
+function capabilityConfig(options: {
+  defaultMode?: 'package_tonne' | 'piece_weight' | null;
+  allowedModes?: ('package_tonne' | 'piece_weight')[];
+  externalCodeRequired?: boolean;
+  hideMemo?: boolean;
+  productCodeColumn?: number | null;
+}) {
+  const fields = [
+    ...(options.externalCodeRequired
+      ? [{ fieldKey: 'externalCode', visible: true, required: true, searchable: true, exportable: true, sortOrder: 30 }]
+      : []),
+    ...(options.hideMemo
+      ? [{ fieldKey: 'memo', visible: false, required: false, searchable: false, exportable: false, sortOrder: 110 }]
+      : []),
+  ];
+  return {
+    schemaVersion: 1,
+    product: {
+      fields,
+      search: { resultFields: ['name', 'model', 'externalCode'] },
+    },
+    measure: {
+      defaultMode: options.defaultMode ?? null,
+      allowedModes: options.allowedModes ?? ['package_tonne', 'piece_weight'],
+      productOverrides: [],
+    },
+    siteWork: { defaultPickMode: 'scan' as const },
+    catalog: {
+      enabled: true,
+      format: 'whitespace_txt_v1' as const,
+      columns: { spec: 1, barcode: 2, weight: 3, productCode: options.productCodeColumn ?? null },
+      weightUnit: 'kg' as const,
+      barcodeMode: 'full_exact' as const,
+    },
+  };
+}
+
+async function saveCapability(
+  page: Page,
+  owner: Owner,
+  config: ReturnType<typeof capabilityConfig>,
+  baseRevision = 0,
+) {
+  const response = await page.request.post(`${API}/master/owners/${encodeURIComponent(owner.code)}/capability/versions`, {
+    data: { config, note: 'E2E 合成货主作业设置', baseRevision },
+    headers: { ...origin, 'Idempotency-Key': randomUUID() },
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data;
+}
+
+async function uploadViaApi(page: Page, owner: Owner, content: string) {
+  const response = await page.request.post(
+    `${API}/catalog/uploads?ownerCode=${encodeURIComponent(owner.code)}&encoding=utf-8&fileName=e2e.txt`,
+    {
+      data: Buffer.from(content, 'utf8'),
+      headers: { ...origin, 'Content-Type': 'application/octet-stream', 'Idempotency-Key': randomUUID() },
+    },
+  );
+  expect(response.status()).toBe(200);
+  return (await response.json()).data;
+}
+
+async function publishViaApi(page: Page, owner: Owner, version: { versionId: number; baseRevision: number; contentSha256: string }) {
+  void owner;
+  void page;
+  // 主套件 API 默认关闭目录发布；用同一测试库的 enabled=true 本地 API、服务级会话只发这一条写命令。
+  const session = await ownerServiceLogin('web');
+  const response = await fetch(`${PUBLISH_API}/catalog/versions/${version.versionId}/publish`, {
+    method: 'POST',
+    headers: {
+      ...origin,
+      Cookie: `wms_session=${session.token}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify({ baseRevision: version.baseRevision, contentSha256: version.contentSha256 }),
+  });
+  const text = await response.text();
+  expect(response.status, text).toBe(200);
+}
+
+async function ownerOption(page: Page, name: string) {
+  await page.getByLabel('货主', { exact: true }).click();
+  const option = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+}
+
+async function openOwnerSetting(page: Page, owner: Owner) {
+  await page.goto('/master-data?tab=owners');
+  const search = page.getByLabel('搜索基础资料');
+  await search.fill(owner.name);
+  await search.press('Enter');
+  const row = page.getByRole('row').filter({ hasText: owner.name });
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: '作业设置' }).click();
+  await expect(page.getByTestId('owner-capability-drawer')).toBeVisible();
+}
+
+test('P5-3 作业设置版本化：字段/搜索/计量/现场/目录可编辑，admin 保存生效，operator 只读', async ({ page }) => {
+  test.setTimeout(120000);
+  await signInAs(page, 'owner');
+  const owner = await createOwner(page, '作业设置货主');
+  await saveCapability(
+    page,
+    owner,
+    capabilityConfig({
+      defaultMode: 'piece_weight',
+      allowedModes: ['package_tonne', 'piece_weight'],
+      externalCodeRequired: true,
+      hideMemo: true,
+      productCodeColumn: 4,
+    }),
+  );
+  await openOwnerSetting(page, owner);
+  const drawer = page.getByTestId('owner-capability-drawer');
+  await expect(page.getByTestId('owner-capability-current')).toContainText('v1');
+  await expect(drawer.getByLabel('外部编码 · 必填')).toBeChecked();
+  await expect(drawer.getByLabel('备注 · 可见')).not.toBeChecked();
+  await expect(drawer.getByText('按件重', { exact: true }).first()).toBeVisible();
+  await expect(drawer.getByText('扫码', { exact: true }).first()).toBeVisible();
+  await expect(drawer.getByText('kg（千克）', { exact: true }).first()).toBeVisible();
+  await expect(drawer.getByLabel('商品编码列', { exact: true })).toHaveValue('4');
+  await expect(drawer.getByText('将变更', { exact: false })).toHaveCount(0);
+  // 修改默认计量后保存并生效。
+  await drawer.getByLabel('默认计量').click();
+  await page.getByTitle('按包/吨').click();
+  await expect(drawer.getByText('将变更：计量与允许', { exact: false })).toBeVisible();
+  await drawer.getByRole('button', { name: '保存并生效' }).click();
+  await page.getByRole('button', { name: '确认保存并生效' }).click();
+  await expect(page.getByText('作业设置 v2 已保存并生效')).toBeVisible();
+  await expect(page.getByTestId('owner-capability-drawer')).toHaveCount(0);
+  await openOwnerSetting(page, owner);
+  await expect(page.getByTestId('owner-capability-current')).toContainText('v2');
+  await page.getByTestId('owner-capability-history').getByText('v1', { exact: true }).click();
+  await expect(
+    page.getByTestId('owner-capability-history').getByRole('button', { name: '载入为新版本 v1' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // operator：入口保留、只读、无保存按钮。
+  const username = `cap-op-${randomUUID().slice(0, 6)}`;
+  const password = 'Operator-pass-123';
+  const account = await page.request.post(`${API}/accounts`, {
+    data: { username, displayName: '合成仓管员', password, role: 'operator' },
+    headers: origin,
+  });
+  expect(account.status()).toBe(200);
+  await signInAs(page, username, password);
+  await openOwnerSetting(page, owner);
+  await expect(page.getByText('仓管员只能查看作业设置；保存并生效仅管理员可操作。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '保存并生效' })).toHaveCount(0);
+  await expect(page.getByLabel('外部编码 · 可见')).toBeDisabled();
+  await page.getByRole('button', { name: /关\s*闭/ }).last().click();
+});
+
+test('P5-3 分货主目录：同码不同货主并存、完整码精确、不截前三码、历史全局目录只读', async ({ page }) => {
+  test.setTimeout(120000);
+  await signInAs(page, 'owner');
+  const ownerA = await createOwner(page, '目录货主甲');
+  const ownerB = await createOwner(page, '目录货主乙');
+  await saveCapability(
+    page,
+    ownerA,
+    capabilityConfig({ defaultMode: 'package_tonne', productCodeColumn: 4 }),
+  );
+  await saveCapability(page, ownerB, capabilityConfig({ defaultMode: 'package_tonne', productCodeColumn: null }));
+  const productA = await createProduct(page, ownerA, '腈纶目录商品甲', 'EXT-A');
+  const uploadedA = await uploadViaApi(
+    page,
+    ownerA,
+    `SPEC-A 001A 305.5 EXT-A\nSPEC-A ONLY-A 300.0 EXT-A\nSPEC-A 001B 299.0 EXT-A`,
+  );
+  expect(uploadedA.mappedCount).toBe(3);
+  expect(uploadedA.unmappedCount).toBe(0);
+  await publishViaApi(page, ownerA, uploadedA.version);
+  const uploadedB = await uploadViaApi(page, ownerB, 'SPEC-B 001A 612.0\nSPEC-B ONLY-B 100.0');
+  await publishViaApi(page, ownerB, uploadedB.version);
+
+  await page.goto(`/catalog?owner=${ownerA.code}`);
+  const section = page.getByTestId('catalog-section-overview');
+  await expect(section).toContainText('v1');
+  await expect(section).toContainText('3 条');
+  const lookup = page.getByLabel('扫描测试条码');
+  await lookup.fill('001A');
+  await lookup.press('Enter');
+  const lookupCard = page.getByTestId('catalog-barcode-lookup');
+  await expect(lookupCard.getByText('当前目录有效', { exact: true })).toBeVisible();
+  await expect(lookupCard.getByText('305.500 千克', { exact: true })).toBeVisible();
+  await expect(lookupCard.getByText('腈纶目录商品甲 · EXT-A', { exact: true })).toBeVisible();
+  for (const barcode of ['001', '001a']) {
+    await lookup.fill(barcode);
+    await lookup.press('Enter');
+    await expect(lookupCard.getByText('当前目录未找到该条码', { exact: true })).toBeVisible();
+  }
+  // 看他货主同码：提示中文且不返回他货主商品详情。
+  await lookup.fill('ONLY-B');
+  await lookup.press('Enter');
+  await expect(page.getByText('该条码属于其他货主目录，不能跨货主使用', { exact: false })).toBeVisible();
+  // 切到 B：同码 001A 命中 B 自己的重量，A 的目录不被覆盖。
+  await ownerOption(page, ownerB.name);
+  await expect(page).toHaveURL(new RegExp(`owner=${ownerB.code}`));
+  await lookup.fill('001A');
+  await lookup.press('Enter');
+  await expect(lookupCard.getByText('612.000 千克', { exact: true })).toBeVisible();
+  await page.goto(`/catalog?owner=${ownerA.code}`);
+  await expect(lookupCard.getByText('当前目录有效', { exact: true })).toHaveCount(0);
+  await lookup.fill('001A');
+  await lookup.press('Enter');
+  await expect(lookupCard.getByText('305.500 千克', { exact: true })).toBeVisible();
+  expect(productA.name).toBe('腈纶目录商品甲');
+
+  // 无选择货主：空态 + 旧全局目录只读，不预选默认货主。
+  await page.goto('/catalog');
+  await expect(page.getByText('请选择货主', { exact: false }).first()).toBeVisible();
+  await page.getByText('历史全局目录（只读）', { exact: true }).click();
+  await expect(page.getByText('未归属任何货主', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('不用于新作业查码', { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /复制到/ }).first()).toBeDisabled();
+});
+
+test('P5-3 按货主选品：切货主清空商品，计量默认/允许按当前能力，商品筛选按货主隔离', async ({ page }) => {
+  test.setTimeout(120000);
+  await signInAs(page, 'owner');
+  const ownerA = await createOwner(page, '选品货主甲');
+  const ownerB = await createOwner(page, '选品货主乙');
+  await saveCapability(page, ownerA, capabilityConfig({ defaultMode: 'piece_weight', externalCodeRequired: true }));
+  await saveCapability(page, ownerB, capabilityConfig({ defaultMode: 'package_tonne' }));
+  const productA = await createProduct(page, ownerA, '腈纶选品甲', 'EXT-SEL-A');
+  const productB = await createProduct(page, ownerB, '腈纶选品乙', 'EXT-SEL-B');
+
+  await page.goto('/inbound/new');
+  await ownerOption(page, ownerA.name);
+  await page.getByLabel('商品', { exact: true }).fill(productA.name);
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: productA.name }).first().click();
+  const measure = page.locator('.receipt-line-measure').first();
+  await expect(measure.locator('.ant-segmented-item-selected')).toHaveText('按件重');
+  // 切货主：已选商品清空，计量回落新货主默认。
+  await ownerOption(page, ownerB.name);
+  await expect(page.getByLabel('商品', { exact: true })).toHaveValue('');
+  await expect(measure.locator('.ant-segmented-item-selected')).toHaveText('按包/吨');
+  // B 的商品候选看不到 A 的商品。
+  await page.getByLabel('商品', { exact: true }).fill(productA.name);
+  await expect(page.getByText('暂无匹配商品', { exact: true })).toBeVisible();
+  await page.getByLabel('商品', { exact: true }).fill(productB.name);
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: productB.name }).first().click();
+  expect(productB.name).toBe('腈纶选品乙');
+
+  // 当前能力只允许按包/吨：件重选项禁用并说明。
+  await saveCapability(
+    page,
+    ownerA,
+    capabilityConfig({ defaultMode: 'package_tonne', allowedModes: ['package_tonne'], externalCodeRequired: true }),
+    1,
+  );
+  // 新开独立上下文（仅复制登录会话）避免上一个未提交草稿的提示；同一测试库、不同编辑面。
+  const storage = await page.context().storageState();
+  const restrictedContext = await page.context().browser()!.newContext({
+    storageState: { cookies: storage.cookies, origins: [] },
+  });
+  const restricted = await restrictedContext.newPage();
+  await restricted.goto('/inbound/new');
+  await ownerOption(restricted, ownerA.name);
+  await restricted.getByLabel('商品', { exact: true }).fill(productA.name);
+  await restricted
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: productA.name })
+    .first()
+    .click();
+  await expect(
+    restricted.locator('.receipt-line-measure').first().locator('.ant-segmented-item').filter({ hasText: '按件重' }),
+  ).toHaveClass(/ant-segmented-item-disabled/);
+  await expect(restricted.getByText('该货主当前只允许按包/吨', { exact: true })).toBeVisible();
+  await restrictedContext.close();
+});
+
+test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅能上传候选不能发布', async ({ page }) => {
+  test.setTimeout(120000);
+  await signInAs(page, 'owner');
+  const owner = await createOwner(page, '商品能力货主');
+  await saveCapability(
+    page,
+    owner,
+    capabilityConfig({ externalCodeRequired: true, hideMemo: true, productCodeColumn: null }),
+  );
+  await page.goto('/master-data?tab=products');
+  await page.getByRole('button', { name: '新增商品' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByLabel('货主', { exact: true }).click();
+  const ownerChoice = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: owner.name }).first();
+  await expect(ownerChoice).toBeVisible();
+  await ownerChoice.click();
+  await expect(drawer.getByLabel('备注', { exact: true })).toHaveCount(0);
+  await drawer.getByLabel('品名', { exact: true }).fill('能力商品');
+  await drawer.getByLabel('规格', { exact: true }).fill('M-CAP');
+  await page.getByRole('button', { name: /保\s*存/ }).click();
+  await expect(drawer.getByText('请填写外部编码', { exact: true })).toBeVisible();
+  await drawer.getByLabel('外部编码', { exact: true }).fill('EXT-CAP');
+  await page.getByRole('button', { name: /保\s*存/ }).click();
+  await expect(page.getByText('商品已保存')).toBeVisible();
+
+  // operator：目录可上传候选（只建候选），不出现发布/复制/放弃/重建。
+  const username = `cat-op-${randomUUID().slice(0, 6)}`;
+  const password = 'Operator-pass-123';
+  const account = await page.request.post(`${API}/accounts`, {
+    data: { username, displayName: '合成仓管员', password, role: 'operator' },
+    headers: origin,
+  });
+  expect(account.status()).toBe(200);
+  await signInAs(page, username, password);
+  await page.goto(`/catalog?owner=${owner.code}`);
+  await expect(page.getByTestId('catalog-section-overview')).toBeVisible();
+  await page.getByLabel('文件编码', { exact: true }).click();
+  await page.getByTitle('UTF-8', { exact: true }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'operator.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('OP-SPEC OP-BAR 900.0', 'utf8'),
+  });
+  await page.getByRole('button', { name: '上传并检查' }).click();
+  await expect(page.getByTestId('catalog-candidate')).toContainText('v1 待发布');
+  await expect(page.getByRole('button', { name: '发布整版', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '放弃整版候选', exact: true })).toHaveCount(0);
+  await expect(page.getByText('仓管员可上传候选（只建候选、不发布）', { exact: false })).toBeVisible();
+  // 管理员发布：运营员候选已被保留，可继续核对后发布。
+  await signInAs(page, 'owner');
+  await page.goto(`/catalog?owner=${owner.code}`);
+  await page.getByRole('button', { name: '版本历史', exact: true }).click();
+  await page.getByRole('button', { name: '继续核对 v1' }).click();
+  await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeVisible();
+  const db = e2eDatabase();
+  const candidate = await db.get(
+    'SELECT version_id,base_revision,content_sha256 FROM catalog_versions WHERE owner_code=? ORDER BY version_id DESC LIMIT 1',
+    [owner.code],
+  );
+  await db.close();
+  await publishViaApi(page, owner, {
+    versionId: Number(candidate!.version_id),
+    baseRevision: Number(candidate!.base_revision),
+    contentSha256: String(candidate!.content_sha256),
+  });
+  await page.goto(`/catalog?owner=${owner.code}`);
+  await expect(page.getByTestId('catalog-section-overview')).toContainText('v1');
+});

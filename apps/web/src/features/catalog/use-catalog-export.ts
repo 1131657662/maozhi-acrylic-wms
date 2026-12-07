@@ -20,6 +20,7 @@ async function downloadCatalog(query: CatalogExportQuery): Promise<void> {
 }
 async function fetchDownload(query: CatalogExportQuery): Promise<void> {
   const params = new URLSearchParams({ q: query.q, versionId: String(query.versionId) });
+  if (query.ownerCode) params.set('ownerCode', query.ownerCode);
   const response = await fetch(`/api/v1/catalog/export?${params}`, {
     credentials: 'include',
     signal: AbortSignal.timeout(WEB_REQUEST_TIMEOUT_MS),

@@ -33,7 +33,8 @@
       "tests/e2e/master-search.spec.ts",
       "tests/e2e/owner-filter.spec.ts",
       "tests/e2e/product-batches.spec.ts",
-      "tests/e2e/product-code-hidden.spec.ts"
+      "tests/e2e/product-code-hidden.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
     ],
     "apps/web/src/features/inbound/": [
       "tests/e2e/custom-field-search.spec.ts",
@@ -53,6 +54,7 @@
       "tests/e2e/line-batch-grade.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts",
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
@@ -73,6 +75,7 @@
       "tests/e2e/outbound-work-list.spec.ts",
       "tests/e2e/outbound.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts",
       "tests/e2e/p5-2-owner-statements.spec.ts",
       "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
@@ -135,7 +138,8 @@
       "tests/e2e/catalog-query.spec.ts",
       "tests/e2e/catalog-ui-states.spec.ts",
       "tests/e2e/catalog-upload-errors.spec.ts",
-      "tests/e2e/catalog-versioning.spec.ts"
+      "tests/e2e/catalog-versioning.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
     ],
     "apps/web/src/features/analysis/": ["tests/e2e/analysis-dashboard.spec.ts"],
     "apps/web/src/features/audit/": [

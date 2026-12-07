@@ -13,6 +13,7 @@ import { SearchFeedback } from './search-feedback';
 import { SelectFooter } from './select-footer';
 import { focusOptionCopy, MasterOptionLabel } from './option-label';
 import { isInternalProductCode } from '../../lib/product-label';
+import { useOwnerCapabilityEffective } from './owner-capability';
 
 interface Props {
   catalog: MasterCatalog;
@@ -27,9 +28,31 @@ interface Props {
 }
 export function MasterSelect({ catalog, dropdownCreateLabel, owner, ...props }: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
+  // P5-3：商品选择器展示列按该货主当前能力的结果字段顺序；未配置时保持「规格」单列。
+  const effective = useOwnerCapabilityEffective(catalog === 'products' ? owner?.[0] : undefined);
+  const resultFields = effective.data?.search.resultFields ?? [];
   // Owner rows and candidates show name + default contact + address so duplicate names stay distinguishable (Q11).
-  const note = (item: { contact?: string | null; phone?: string | null; address?: string | null; model?: string | null }) =>
-    hideCode ? ownerDisplayNote(item) : (item.model ?? null);
+  const note = (item: {
+    contact?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    model?: string | null;
+    externalCode?: string | null;
+    packageType?: string | null;
+    packageColor?: string | null;
+    categoryCode?: string | null;
+    unit?: string | null;
+    customFields?: Record<string, unknown>;
+  }) => {
+    if (hideCode) return ownerDisplayNote(item);
+    const extra = resultFields
+      .filter((key) => key !== 'name')
+      .map((key) => capabilityFieldText(item, key))
+      .filter(Boolean);
+    // 有作业设置时按配置的结果列展示（不额外补规格）；未配置时保持原有「规格」单列。
+    if (resultFields.length) return extra.join(' · ');
+    return item.model ?? null;
+  };
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState(false);
@@ -186,4 +209,13 @@ export function MasterSelect({ catalog, dropdownCreateLabel, owner, ...props }: 
         ))}
     </>
   );
+}
+
+function capabilityFieldText(item: { customFields?: Record<string, unknown> }, key: string): string {
+  if (key.startsWith('cf:')) {
+    const value = item.customFields?.[key.slice(3)];
+    return value === null || value === undefined || value === '' ? '' : String(value);
+  }
+  const value = (item as unknown as Record<string, unknown>)[key];
+  return value === null || value === undefined || value === '' ? '' : String(value);
 }

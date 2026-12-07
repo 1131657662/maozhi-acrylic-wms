@@ -9,6 +9,7 @@ import { itemLabel } from './format';
 
 interface Props {
   line: WorkListLine;
+  ownerCode: string;
   /** 换包时的原作业项；加入新项时为 null。 */
   replaceOf: WorkListItem | null;
   close: () => void;
@@ -21,7 +22,7 @@ type EntryMode = 'barcode' | 'weight';
  * 加入/换包弹窗：有包装条码时必须先从已发布目录核对到这一包（重量以目录为准、件数=1）；
  * 无条码时按当前商品行的型号、批次、等级登记具体单件净重与件数（`WEB_UX_SPEC` §7.1）。
  */
-export function WorkListEntryDialog({ line, replaceOf, close, submit }: Props) {
+export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit }: Props) {
   const [mode, setMode] = useState<EntryMode>(replaceOf?.barcode ? 'barcode' : replaceOf ? 'weight' : 'barcode');
   const [barcode, setBarcode] = useState(replaceOf?.barcode ?? '');
   const [queried, setQueried] = useState('');
@@ -31,7 +32,10 @@ export function WorkListEntryDialog({ line, replaceOf, close, submit }: Props) {
   const [count, setCount] = useState<number>(1);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const lookup = useQuery({ ...catalogKeys.lookup(queried), enabled: queried.length > 0 });
+  const lookup = useQuery({
+    ...catalogKeys.lookup(ownerCode, queried),
+    enabled: queried.length > 0 && Boolean(ownerCode),
+  });
   const matched = queried !== '' && queried === barcode.trim() ? lookup.data : undefined;
   const found = matched?.found === true;
   function search() {

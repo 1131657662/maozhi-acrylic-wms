@@ -6,6 +6,8 @@ import { LineBatchSelect } from './batch-select';
 import { PieceWeightsField } from './piece-weights-field';
 import { lineMeasureCopy as copy } from './copy';
 import './line-measure.css';
+import { useOwnerCapabilityEffective } from '../master-data/owner-capability';
+import { useMasterItem } from '../master-data/use-master-item';
 
 type Name = (string | number)[];
 
@@ -21,11 +23,6 @@ interface Props {
   disabled?: boolean;
 }
 
-const measureOptions = [
-  { label: copy.packageTonne, value: 'package_tonne' },
-  { label: copy.pieceWeight, value: 'piece_weight' },
-];
-
 /**
  * 单据行「批次 / 等级 / 计量模式（入库还含件重明细）」编辑区（P3-3a）。
  * 层级 = 商品/型号 → 批号 → 等级：批次可选，等级依附批次（无批号=无等级）；
@@ -33,8 +30,44 @@ const measureOptions = [
  */
 export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productCode, withPieceWeights, disabled }: Props) {
   const form = Form.useFormInstance();
-  const mode = Form.useWatch<LineMeasureMode | undefined>([...watchPrefix, 'measureMode'], form) ?? 'package_tonne';
+  const explicitMode = Form.useWatch<LineMeasureMode | undefined>([...watchPrefix, 'measureMode'], form);
   const batchId = Form.useWatch<string | null | undefined>([...watchPrefix, 'batchId'], form);
+  // P5-3：计量默认/允许/商品覆盖按该货主当前作业设置；未配置时回退旧偏好（API effective 已处理）。
+  const product = useMasterItem('products', productCode);
+  const effective = useOwnerCapabilityEffective(ownerCode, product.data?.id);
+  const measure = effective.data?.measure;
+  const override = product.data?.id
+    ? measure?.productOverrides.find((item) => item.productId === product.data?.id)
+    : undefined;
+  const allowed = override?.allowedModes?.length ? override.allowedModes : (measure?.allowedModes ?? [
+    'package_tonne',
+    'piece_weight',
+  ]);
+  const defaultMode = override?.defaultMode ?? measure?.defaultMode ?? 'package_tonne';
+  const mode = explicitMode ?? defaultMode;
+  const measureOptions = [
+    { label: copy.packageTonne, value: 'package_tonne' as LineMeasureMode, disabled: !allowed.includes('package_tonne') },
+    { label: copy.pieceWeight, value: 'piece_weight' as LineMeasureMode, disabled: !allowed.includes('piece_weight') },
+  ];
+  const allowedKey = allowed.join(',');
+  const autoMode = useRef<LineMeasureMode | undefined>(undefined);
+  useEffect(() => {
+    if (!effective.data) return;
+    const current = form.getFieldValue([...watchPrefix, 'measureMode']) as LineMeasureMode | undefined;
+    // 未选或仍是上次自动带出的默认值时，跟随当前货主/商品能力重新解析；用户显式选择后不覆盖。
+    if (current === undefined || current === autoMode.current) {
+      form.setFieldValue([...watchPrefix, 'measureMode'], defaultMode);
+      autoMode.current = defaultMode;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在能力默认值变化时联动
+  }, [defaultMode, effective.data]);
+  useEffect(() => {
+    if (!effective.data) return;
+    const current = form.getFieldValue([...watchPrefix, 'measureMode']) as LineMeasureMode | undefined;
+    if (current && !allowed.includes(current))
+      form.setFieldValue([...watchPrefix, 'measureMode'], defaultMode ?? allowed[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在允许集合变化时重解析
+  }, [allowedKey, effective.data]);
   const name = (key: string): Name => [...namePrefix, key];
   const previousBatch = useRef<string | null | undefined>(batchId);
   useEffect(() => {
@@ -66,7 +99,16 @@ export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productC
           disabled={disabled || !gradeEnabled}
         />
       </ProForm.Item>
-      <ProForm.Item name={name('measureMode')} label={copy.measureMode} initialValue="package_tonne">
+      <ProForm.Item
+        name={name('measureMode')}
+        label={copy.measureMode}
+        getValueProps={(value: LineMeasureMode | undefined) => ({ value: value ?? defaultMode })}
+        extra={
+          allowed.length === 1
+            ? `该货主当前只允许${allowed[0] === 'piece_weight' ? copy.pieceWeight : copy.packageTonne}`
+            : undefined
+        }
+      >
         <Segmented options={measureOptions} disabled={disabled} />
       </ProForm.Item>
       {withPieceWeights && mode === 'piece_weight' && (

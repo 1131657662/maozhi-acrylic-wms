@@ -188,6 +188,7 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
       {entry && (
         <WorkListEntryDialog
           line={entry.line}
+          ownerCode={order.ownerCode ?? ''}
           replaceOf={entry.replaceOf}
           close={() => setEntry(null)}
           submit={submitEntry}

@@ -27,7 +27,7 @@ export function useHandoffCommand() {
     },
     onSettled: async () => {
       await client.invalidateQueries({ queryKey: handoffKeys._def });
-      await client.invalidateQueries({ queryKey: catalogKeys.overview.queryKey });
+      await client.invalidateQueries({ queryKey: catalogKeys._def });
     },
   });
 }

@@ -9,6 +9,7 @@ import { spacing } from '../../theme/design-tokens';
 import { detailCopy as text } from '../inbound/detail-copy';
 import { objectCopy as t } from './object-copy';
 import { Facts } from './facts';
+import { OwnerCapabilityTag } from '../master-data/owner-capability';
 import type { OutboundDocument } from './object-header';
 
 type Props = { order: OutboundDocument; readOnly: boolean };
@@ -98,6 +99,9 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
           ))}
         </dl>
         <Facts order={order} />
+        <div style={{ marginTop: spacing[8] }}>
+          <OwnerCapabilityTag ownerCode={order.ownerCode} />
+        </div>
       </details>
     </div>
   );

@@ -77,15 +77,15 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
 test('catalog-arbitrary-diff：版本历史选择两版并区分五类条目', async ({ page, catalogDb }) => {
   await loginCatalog(page);
   await uploadFile(page, '旧规格 WEIGHT-A 300\n旧规格 SPEC-B 300\n旧规格 REMOVED-C 300\n旧规格 STABLE-D 300');
-  await expect(page.getByText('第 2 版待发布', { exact: true })).toBeVisible();
+  await expect(page.getByText('v1 待发布', { exact: true })).toBeVisible();
   await uploadFile(page, '旧规格 WEIGHT-A 301\n新规格 SPEC-B 300\n旧规格 STABLE-D 300\n新规格 ADDED-E 300');
-  await expect(page.getByText('第 3 版待发布', { exact: true })).toBeVisible();
+  await expect(page.getByText('v2 待发布', { exact: true })).toBeVisible();
   const before = await catalogSnapshot(catalogDb);
   await page.getByRole('button', { name: '版本历史', exact: true }).click();
-  await page.getByRole('button', { name: '将第 2 版设为对比基准' }).click();
-  await page.getByRole('button', { name: '与第 3 版对比' }).click();
+  await page.getByRole('button', { name: '将 v1 设为对比基准' }).click();
+  await page.getByRole('button', { name: '与 v2 对比' }).click();
   const dialog = page.getByRole('dialog', { name: '目录版本对比' });
-  await expect(dialog).toContainText('第 2 → 3 版差异');
+  await expect(dialog).toContainText('v1 → v2 差异');
   for (const [barcode, kind] of [
     ['ADDED-E', '新增'],
     ['REMOVED-C', '消失'],
