@@ -171,3 +171,11 @@
 - **生产/实体设备未验收**：本文件只覆盖本地合成库、L2 独立验证与 L3 自动化证据；不得写成已上线。
 - **证据边界（如实记录）**：R2 主套件失败用例的 `trace.zip`/截图/`error-context` 目录在随后单 spec 隔离运行时被 Playwright `outputDir` 清理覆盖，E2E API 日志亦被截断；已冻结 JSON 报告、`main.log`、runner `e2e.log`、`catalog.log` 与隔离日志，见 `.local/evidence/p5-3-t7-l3-r2/`。**R3 已在隔离前先冻结** `report.json`、`main.log`、`catalog.log/json`、`summary.json`、`e2e-api.log` 与 `artifacts-main/`（2 条 FL-09 trace/error-context/截图），见 `.local/evidence/p5-3-t7-l3-r3/`。
 - **下一步（按顺序）**：① 队长/用户决定既有 FL-09 是否按例外处理（如按例外，需明确记录“L3 主套件 461/463、仅 FL-09、不阻断本批”）；② 用户明确批准 055/056 预览应用（本批未应用）；③ 用户明确批准合并/push（`--no-ff`）；④ L3 未通过期间不得合并，FL-09 保持 OPEN。
+
+## 7. FL-09 例外与合并收口（2026-12-07）
+
+- L3 R3 @ `d6a8ee57`：完整单测 **1004/1004 pass**；E2E 主套件 **461/463**（仅既有 FL-09 `list-ux-a-resize.spec.ts:50` 两条长任务 51/55 ms，flaky=0），目录 **20/20**，汇总 exit 1；L3 仍按门禁判未通过。
+- FL-09 为既有 OPEN 环境/性能阈值项，本批未改该 spec/拖拽路径；隔离 `--repeat-each=5` **10/10**，未复现，不关闭。
+- 用户 2026-12-07 **明确批准 FL-09 例外并允许合并**；R2 共享状态失败已由 T21 `d6a8ee57` 修复、T22 pass。
+- 已合并 master **`912ccc5d`**（`--no-ff`，parents `92f25212` + `dd1ad146`）并 push；**FL-09 保持 OPEN，例外 ≠ 关闭**。
+- 055/056 **未应用预览**；生产/实体设备未验收；下一批 P6。
