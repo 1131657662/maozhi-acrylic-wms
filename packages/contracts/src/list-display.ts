@@ -121,14 +121,19 @@ export const listFields: Record<ExportKind, ListField[]> = {
     f('createdAt', '建单时间', 'date', 24),
   ],
   stock: [
+    f('warehouseName', '仓库'),
     f('productName', '商品名称', 'text', 48),
+    f('productModel', '商品规格'),
+    f('ownerName', '货主'),
     f('packages', '库存包数', 'integer', 14),
     f('weightGrams', '库存重量（吨）', 'tonnes', 20),
     f('pending', stockBalanceCopy.pending, 'text', 32),
     f('available', stockBalanceCopy.available, 'text', 32),
-    f('ownerName', '货主'),
+    f('agingOver90Grams', '超 90 天吨数（吨）', 'tonnes', 20),
+    f('unagingGrams', '不可归龄吨数（吨）', 'tonnes', 20),
+    f('lastMovementAt', '最近变动', 'date', 24),
+    f('warehouseCode', '仓库编码', 'text', 32),
     f('productCode', '商品编码'),
-    f('warehouseCode', '仓库', 'text', 32),
   ],
   audit: [
     f('createdAt', '时间', 'date', 24),
@@ -181,6 +186,12 @@ export function listCellText(kind: ExportKind, field: ListField, row: Record<str
     const quantity = webStockQuantitySchema.parse(value);
     return `${quantity.packages} ${stockBalanceCopy.packages} / ${(quantity.weightGrams / 1_000_000).toFixed(4)} ${stockBalanceCopy.tonnes}`;
   }
+  // 库存导出：超 90 天吨数由同快照的五档库龄派生，取服务端 agingBuckets，不在前端重算库存合计。
+  if (kind === 'stock' && field.key === 'agingOver90Grams') {
+    const buckets = Array.isArray(row.agingBuckets) ? row.agingBuckets : [];
+    const grams = Number(buckets[3] ?? 0) + Number(buckets[4] ?? 0);
+    return (grams / 1_000_000).toFixed(4);
+  }
   if (kind.startsWith('report-') && field.key === 'source')
     return ['erp-product', 'inventory-eligible'].includes(String(value)) ? '库存商品' : businessLabels.unknown;
   if (kind.startsWith('report-') && field.key === 'billType')
@@ -209,7 +220,7 @@ export function listCellText(kind: ExportKind, field: ListField, row: Record<str
   if (field.key === 'postingState') return postingText[value as keyof typeof postingText] ?? '未识别';
   if (['products', 'productModels'].includes(field.key))
     return Array.isArray(value) ? value.join('；') || '无有效明细' : '';
-  if (kind === 'stock' && field.key === 'warehouseCode') return `${row.warehouseName}（${value}）`;
+  if (kind === 'stock' && field.key === 'warehouseCode') return String(value);
   if (field.type === 'date') return listTime(String(value));
   if (field.type === 'tonnes') return (Number(value) / 1_000_000).toFixed(4);
   if (field.type === 'kilograms') return (Number(value) / 1000).toFixed(3);

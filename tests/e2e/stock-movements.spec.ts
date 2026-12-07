@@ -104,7 +104,7 @@ test('翻页、筛选与刷新清空 Peek 缓存，失败可重试且不显示�
     await stockRow(page, prefix, 20).getByRole('button', { name: '展开最近流水' }).click();
     await expect(page.getByTestId('stock-peek')).toContainText('该商品暂无流水');
     expect(peeks).toBe(2);
-    await page.getByPlaceholder('商品名称或编码').fill(`${prefix}-000`);
+    await chooseProduct(page, `${prefix}-000`);
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     await expect(stockRow(page, prefix, 0)).toBeVisible();
     await expect(page.getByTestId('stock-peek')).toHaveCount(0);
@@ -144,6 +144,17 @@ test('翻页、筛选与刷新清空 Peek 缓存，失败可重试且不显示�
 function stockRow(page: import('@playwright/test').Page, prefix: string, index: number) {
   const code = `${prefix}-${index.toString().padStart(3, '0')}`;
   return page.getByTestId('stock-list').getByRole('row').filter({ hasText: code });
+}
+
+async function chooseProduct(page: import('@playwright/test').Page, text: string) {
+  const scope = page.getByTestId('list-filters');
+  const input = scope.getByLabel('商品', { exact: true });
+  await input.click();
+  await input.fill(text);
+  const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await page.keyboard.press('Escape');
 }
 
 async function seedStockRows(db: Database, count: number) {

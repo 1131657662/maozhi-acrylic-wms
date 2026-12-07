@@ -19,9 +19,11 @@ export function OverviewWarehouses({ data }: { data: StockOverview }) {
       {data.warehouses.length === 0 ? (
         <EmptyState description={overviewCopy.empty} />
       ) : data.warehouses.length > 6 ? (
-        <CompactWarehouseTable warehouses={data.warehouses} totalGrams={totalGrams} />
+        <div data-testid="overview-warehouse-compact" style={styles.compact}>
+          <CompactWarehouseTable warehouses={data.warehouses} totalGrams={totalGrams} />
+        </div>
       ) : (
-        <div style={styles.grid}>
+        <div data-testid="overview-warehouse-grid" style={styles.grid}>
           {data.warehouses.map((warehouse) => (
             <WarehouseCard key={warehouse.warehouseCode} warehouse={warehouse} totalGrams={totalGrams} />
           ))}
@@ -165,7 +167,8 @@ function DefaultTable({ rows, columns }: { rows: Warehouse[]; columns: TableProp
       columns={columns}
       pagination={false}
       size="small"
-      scroll={{ x: 1220 }}
+      tableLayout="fixed"
+      scroll={{ x: 'max-content' }}
     />
   );
 }
@@ -188,11 +191,12 @@ function WarehouseName({ row }: { row: Warehouse }) {
 }
 
 const styles = {
-  section: { display: 'grid', gap: spacing[8], minWidth: 0 },
+  section: { display: 'grid', gap: spacing[8], maxWidth: '100%', minWidth: 0 },
+  compact: { maxWidth: '100%', minWidth: 0, overflow: 'hidden' },
   grid: {
     display: 'grid',
     gap: spacing[16],
-    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     minWidth: 0,
   },
   card: { display: 'grid', gap: spacing[8], minWidth: 0 },

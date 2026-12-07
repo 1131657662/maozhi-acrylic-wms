@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { tonnes } from '@wms/contracts';
 import { test } from './list-test';
 import { confirmReceipt, post } from './inventory-helpers';
@@ -7,6 +7,16 @@ import { confirmReceipt, post } from './inventory-helpers';
 interface Product {
   id: string;
   name: string;
+}
+
+async function chooseMaster(page: Page, scope: Locator, label: string, text: string) {
+  const input = scope.getByLabel(label, { exact: true });
+  await input.click();
+  await input.fill(text);
+  const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await page.keyboard.press('Escape');
 }
 
 async function openApp(page: Page) {
@@ -115,12 +125,6 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await expect(page.getByRole('button', { name: '调整件数', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /扣\s*桶|调整库存|出\s*库/ })).toHaveCount(0);
 
-  // P3-3b1 t6 F3：最近变动显示层标记与件数/克重，桶入库不再显示 0 包/0 吨。
-  const recent = page.getByTestId('stock-recent-movements');
-  await expect(recent).toContainText('件重桶');
-  await expect(recent).toContainText('2 件');
-  await expect(recent).toContainText(tonnes(611000));
-
   // 排序/翻页等列表交互仍留在桶层视图（layer 参数不丢）。
   await page.getByRole('columnheader', { name: /具体件重/ }).click();
   await expect(page).toHaveURL(/sortBy=pieceWeightGrams/);
@@ -137,8 +141,8 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   // 具体件重筛选按 0.1kg 输入（305.5 kg → 305500 克）；不存在的件重显示空态。
   // 显式限定本用例的商品/仓库：其他 E2E 也可能产生 306kg 桶；不加范围会命中他批数据，
   // 把「本商品无该件重」误判成全局空态（P3-3b2a L3 R1 失败根因，测试隔离修正）。
-  await page.getByLabel('商品', { exact: true }).fill(product.name);
-  await page.getByLabel('仓库', { exact: true }).fill(warehouse.name);
+  await chooseMaster(page, page.getByTestId('list-filters'), '商品', product.name);
+  await chooseMaster(page, page.getByTestId('list-filters'), '仓库', warehouse.name);
   await page.getByLabel('具体件重', { exact: true }).fill('306');
   await page.getByTestId('list-filters').getByRole('button', { name: /查\s*询/ }).click();
   await expect(page.getByText('没有符合条件的件重桶，可调整筛选条件或重置后重试')).toBeVisible();
@@ -147,6 +151,14 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
 
   await screenshotWidths(page, 'p3-3b1-stock-buckets');
+  // P3-3b1 t6 F3：完整时间线在流水页展示层标记与件数/克重，桶入库不再显示 0 包/0 吨。
+  await page.goto(
+    `/stock/journal?warehouseCode=${encodeURIComponent(warehouse.code)}&productCode=${encodeURIComponent(product.id)}&owner=DEMO-SUPPLIER`,
+  );
+  const recent = page.getByTestId('stock-movement-table');
+  await expect(recent).toContainText('件重桶');
+  await expect(recent).toContainText('2 件');
+  await expect(recent).toContainText(tonnes(611000));
   console.log(
     'P3_3B1_WEB_BUCKETS',
     JSON.stringify({ product: product.name, batchNo: batch.batchNo, pieces: 2, grams: 611000 }),

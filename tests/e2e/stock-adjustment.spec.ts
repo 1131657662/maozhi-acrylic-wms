@@ -34,8 +34,7 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
   await expect(page.getByTestId('stock-peek')).toContainText('该商品暂无流水');
   await page
     .getByTestId('stock-list')
-    .getByRole('row')
-    .filter({ hasText: cell.productCode })
+    .locator(`tbody tr[data-row-key*="${cell.productCode}"]`)
     .getByRole('button', { name: '调整库存' })
     .click();
   await page.getByLabel('包数调整量', { exact: true }).fill('2');
@@ -85,7 +84,7 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
   const result = stockAdjustmentResultSchema.parse((await saved.json()).data);
   expect(result.before).toEqual({ packages: 6, weightGrams: 1800000 });
   expect(result.after).toEqual({ packages: 8, weightGrams: 2050000 });
-  const row = page.getByTestId('stock-list').getByRole('row').filter({ hasText: cell.productCode });
+  const row = page.getByTestId('stock-list').locator(`tbody tr[data-row-key*="${cell.productCode}"]`);
   await expect(row.getByTestId('stock-row-packages')).toHaveText('8');
   await expect(row.getByTestId('stock-row-tonnes')).toHaveText('2.0500');
   await expect(page.getByRole('dialog', { name: '库存调整 · 库存商品' })).toBeHidden();
@@ -94,14 +93,17 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
   expect((await refreshedPeek).status()).toBe(200);
   await expect(page.getByTestId('stock-peek')).toContainText('库存调整');
   await expect(page.getByTestId('stock-peek').locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await page.goto(
+    `/stock/journal?warehouseCode=${encodeURIComponent(cell.warehouseCode)}&productCode=${encodeURIComponent(cell.productCode)}`,
+  );
   const journalRow = page
-    .getByTestId('stock-recent-movements')
+    .getByTestId('stock-movement-table')
     .getByRole('row')
-    .filter({ hasText: cell.productCode })
+    .filter({ hasText: '库存调整' })
     .first();
   await expect(journalRow).toContainText('库存调整');
-  await expect(journalRow.getByTestId('journal-row-packages')).toHaveText('2 包');
-  await expect(journalRow.getByTestId('journal-row-tonnes')).toHaveText('0.2500');
+  await expect(journalRow).toContainText('2 包');
+  await expect(journalRow).toContainText('0.2500');
   return {
     result,
     body: saved.request().postDataJSON(),

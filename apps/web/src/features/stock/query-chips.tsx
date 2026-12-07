@@ -1,8 +1,10 @@
 import { Tag, theme } from 'antd';
+import { useQuery } from '@tanstack/react-query';
 import type { WebStockWarehouseFacet } from '@wms/contracts';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { displayProductCode } from '../../lib/product-label';
+import { masterDataKeys } from '../master-data/keys';
 import { spacing } from '../../theme/design-tokens';
 import { bucketCopy } from './bucket-copy';
 
@@ -17,6 +19,11 @@ export function StockQueryChips({
   const { token } = theme.useToken();
   const { byCode } = useOwnerDirectory();
   const params = state.params;
+  const product = useQuery({
+    ...masterDataKeys.detail('products', params.productCode ?? ''),
+    enabled: Boolean(params.productCode),
+    staleTime: 60_000,
+  });
   const owners = (params.owner ?? '')
     .split(',')
     .filter(Boolean)
@@ -57,7 +64,7 @@ export function StockQueryChips({
       ? [
           {
             key: 'product-code',
-            text: `商品编码：${displayProductCode(params.productCode, '已选商品')}`,
+            text: `商品：${product.data ? `${product.data.name}${product.data.model ? ` · ${product.data.model}` : ''}` : displayProductCode(params.productCode, '已选商品')}`,
             remove: () => remove({ productCode: '' }),
           },
         ]

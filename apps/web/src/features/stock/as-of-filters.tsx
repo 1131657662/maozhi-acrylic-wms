@@ -1,10 +1,11 @@
-import { Button, DatePicker, Form, Input, Space, Tooltip } from 'antd';
+import { Button, DatePicker, Form, Space, Tooltip } from 'antd';
 import type { FormInstance } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { OwnerSelect } from '../../components/owner-filter/owner-select';
 import { spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
 import { AS_OF_PRESETS, presetDate, presetEnabled, type AsOfPreset } from './as-of-dates';
+import { ProductMasterField, WarehouseMasterField } from './stock-master-fields';
 
 export interface AsOfFormValues {
   date: Dayjs;
@@ -70,27 +71,15 @@ export function AsOfFilters(props: {
             style={{ width: FIELD_WIDTH }}
           />
         </Form.Item>
-        <Form.Item name="warehouse" label={asOfCopy.warehouse}>
-          <Input
-            aria-label={asOfCopy.warehouse}
-            allowClear
-            maxLength={120}
-            placeholder={asOfCopy.warehousePlaceholder}
-            style={{ width: FIELD_WIDTH }}
-          />
-        </Form.Item>
+        <div style={{ width: FIELD_WIDTH }}>
+          <WarehouseMasterField name="warehouse" initialValue={props.initial.warehouse} />
+        </div>
         <Form.Item name="owner" label={asOfCopy.owner} style={{ width: spacing[24] * 10 }}>
           <OwnerSelect aria-label={asOfCopy.owner} />
         </Form.Item>
-        <Form.Item name="product" label={asOfCopy.product}>
-          <Input
-            aria-label={asOfCopy.product}
-            allowClear
-            maxLength={120}
-            placeholder={asOfCopy.productPlaceholder}
-            style={{ width: FIELD_WIDTH }}
-          />
-        </Form.Item>
+        <div style={{ width: FIELD_WIDTH }}>
+          <ProductMasterField name="product" initialValue={props.initial.product} />
+        </div>
         <Space size={spacing[8]}>
           <Button type="primary" htmlType="submit" loading={props.busy}>
             {asOfCopy.query}

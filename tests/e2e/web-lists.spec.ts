@@ -68,14 +68,19 @@ for (const item of pages) {
       String(expected.data.items[0].id),
     );
     await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
-    const input =
-      item.kind === 'audit'
-        ? page.getByRole('textbox', { name: '关键字' })
-        : item.field === 'keyword'
-          ? page.getByRole('searchbox', { name: item.label })
-          : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
-    await input.fill('NO-MATCH');
-    await input.press('Enter');
+    if (item.kind === 'stock') {
+      // 查询页商品条件已改为主数据联想；无匹配走 URL 兼容旧文本参数。
+      await page.goto('/stock/query?product=NO-MATCH');
+    } else {
+      const input =
+        item.kind === 'audit'
+          ? page.getByRole('textbox', { name: '关键字' })
+          : item.field === 'keyword'
+            ? page.getByRole('searchbox', { name: item.label })
+            : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
+      await input.fill('NO-MATCH');
+      await input.press('Enter');
+    }
     await expect(
       page.getByText(
         item.kind === 'audit'

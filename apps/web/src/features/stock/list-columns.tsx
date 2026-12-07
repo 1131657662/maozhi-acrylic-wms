@@ -40,9 +40,17 @@ export function stockListColumns(
     row.bucket.pieces === 0;
   return [
     {
+      title: '仓库',
+      dataIndex: 'warehouseCode',
+      width: 120,
+      fixed: 'left',
+      sorter: true,
+      render: (_, row) => row.warehouseName,
+    },
+    {
       title: '商品名称',
       dataIndex: 'productName',
-      width: 240,
+      width: 220,
       ellipsis: { showTitle: false },
       fixed: 'left',
       sorter: true,
@@ -98,14 +106,6 @@ export function stockListColumns(
       align: 'right',
       render: (_, row) => <AvailableStock quantity={row.available} />,
     },
-    {
-      title: '商品编码',
-      dataIndex: 'productCode',
-      width: 180,
-      sorter: true,
-      // P2-1：新商品的编码是内部 UUID，只在历史人工编码时展示。
-      render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
-    },
     ...(showRough
       ? [
           {
@@ -141,11 +141,13 @@ export function stockListColumns(
       render: (_, row) => (row.lastMovementAt ? listTime(row.lastMovementAt) : '—'),
     },
     {
-      title: '仓库',
-      dataIndex: 'warehouseCode',
+      title: '商品编码',
+      dataIndex: 'productCode',
       width: 180,
       sorter: true,
-      render: (_, row) => row.warehouseName + '（' + row.warehouseCode + '）',
+      // 历史人工编码默认隐藏，列设置开启后才显示；导出仍保留编码列。
+      hideInTable: true,
+      render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
     },
     // 手工调整库存仅管理员可做；合并行还需额外提供「查看件重桶」次操作。
     ...(canAdjust || (merged && onViewBucket) || (showRough && onRoughLocation)

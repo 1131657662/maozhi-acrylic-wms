@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { shanghaiToday, stockAsOfCopy, STOCK_AS_OF_EXPORT_HEADERS } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { test } from './list-test';
@@ -57,6 +57,16 @@ async function pickDate(page: Page, date: string) {
   await expect(input).toHaveValue(date);
 }
 
+async function chooseMaster(page: Page, scope: Locator, label: string, text: string) {
+  const input = scope.getByLabel(label, { exact: true });
+  await input.click();
+  await input.fill(text);
+  const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await page.keyboard.press('Escape');
+}
+
 async function search(page: Page): Promise<URL> {
   const response = page.waitForResponse((res) => asOfApi(res.url()));
   await page.getByRole('button', { name: /^查\s*询$/ }).click();
@@ -89,7 +99,7 @@ test('截止库存独立 URL：上月末预设、商品筛选、汇总不显示�
   page.on('request', (request) => {
     if (asOfApi(request.url())) requests.push(request.url());
   });
-  await page.getByRole('textbox', { name: '商品', exact: true }).fill(positive.productCode);
+  await chooseMaster(page, page.locator('form'), '商品', positive.productCode);
   const url = await search(page);
   expect(url.searchParams.get('date')).toBe(lastEnd);
   expect(url.searchParams.get('product')).toBe(positive.productCode);
@@ -119,11 +129,11 @@ test('负数行标红并提示，仓库/货主/商品筛选生效，无匹配时
   await openPage(page, `?date=${mid}`);
   await pickDate(page, mid);
   await chooseOwner(page, page.getByTestId('stock-as-of'), '合成货主');
-  await page.getByRole('textbox', { name: '仓库', exact: true }).fill('合成仓库');
-  await page.getByRole('textbox', { name: '商品', exact: true }).fill(negative.productCode);
+  await chooseMaster(page, page.locator('form'), '仓库', '合成仓库');
+  await chooseMaster(page, page.locator('form'), '商品', negative.productCode);
   const url = await search(page);
   expect(url.searchParams.get('date')).toBe(mid);
-  expect(url.searchParams.get('warehouse')).toBe('合成仓库');
+  expect(url.searchParams.get('warehouse')).toBe('DEMO-WH');
   expect(url.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
 
   await expect(page.getByTestId('as-of-kpi-negativeRows-value')).toHaveText('1 行');
@@ -132,8 +142,7 @@ test('负数行标红并提示，仓库/货主/商品筛选生效，无匹配时
   await expect(page.getByTestId('as-of-tonnes')).toHaveText('-0.3025');
   await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('-0.3025 吨');
 
-  await page.getByRole('textbox', { name: '仓库', exact: true }).fill('不存在的仓库');
-  await search(page);
+  await openPage(page, `?date=${mid}&product=NOT-EXIST-P61`);
   await expect(page.getByTestId('as-of-table')).toContainText('该截止日没有已入账库存');
   await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.0000 吨');
 });

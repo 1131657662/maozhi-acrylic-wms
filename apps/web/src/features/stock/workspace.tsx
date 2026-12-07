@@ -5,7 +5,7 @@ import { ProFormText } from '@ant-design/pro-components';
 import { Segmented } from 'antd';
 import type { StockBucketRow, WebStockRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
-import { ListFilters, WarehouseFilter } from '../../components/BusinessList/filters';
+import { ListFilters } from '../../components/BusinessList/filters';
 import { OwnerFormField } from '../../components/owner-filter/owner-field';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
@@ -17,7 +17,6 @@ import { AdjustmentDrawer } from './adjustment-drawer';
 import { StockBucketPanel } from './bucket-panel';
 import { bucketCopy } from './bucket-copy';
 import { bucketPieceWeightGrams } from './bucket-params';
-import { StockJournal } from './journal';
 import { stockListColumns } from './list-columns';
 import { StockListSubtotal } from './list-subtotal';
 import { stockPageCopy } from './stock-copy';
@@ -26,10 +25,11 @@ import { StockQueryChips } from './query-chips';
 import { StockWarehouseBar } from './query-warehouse-bar';
 import { useStockPeek } from './use-stock-peek';
 import { MovementDrawer } from './movement-drawer';
-import { useLocation, useSearchParams } from '@umijs/max';
+import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { reportInteractionCopy } from '../reports/interaction-copy';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
+import { ProductMasterField, WarehouseMasterField } from './stock-master-fields';
 
 type StockLayer = 'all' | 'aggregate' | 'bucket';
 
@@ -202,9 +202,7 @@ export function StockWorkspace() {
         }
         tableSummary={bucketView ? undefined : stockTableSummary}
         expandable={expandable}
-      >
-        <StockJournal />
-      </BusinessList>
+      />
       {selected && <AdjustmentDrawer row={selected} onClose={() => setSelected(null)} />}
       {journalRow && (
         <MovementDrawer
@@ -224,8 +222,14 @@ function StockFilters({ state, layer }: { state: ListState; layer: StockLayer })
   return (
     <ListFilters state={state} collapsed={false}>
       <OwnerFormField />
-      <ProFormText name="product" label="商品" placeholder="商品名称或编码" />
-      <WarehouseFilter />
+      <ProFormText name="warehouse" hidden />
+      <ProFormText name="product" hidden />
+      <WarehouseMasterField
+        name="warehouseCodes"
+        initialValue={state.params.warehouseCodes}
+        clearLegacy="warehouse"
+      />
+      <ProductMasterField name="productCode" initialValue={state.params.productCode} clearLegacy="product" />
       {layer === BUCKET_LAYER && (
         <>
           <ProFormText
@@ -276,6 +280,9 @@ function stockListConfig(
     ),
     extra: (
       <Toolbar>
+        <Link to="/stock/journal" data-testid="stock-all-movements">
+          查看全部流水
+        </Link>
         <span data-testid="stock-source-label">
           <StatusTag status={businessCopy.outboundStock1} />
         </span>

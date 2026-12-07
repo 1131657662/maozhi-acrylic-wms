@@ -53,8 +53,7 @@ test('B1a3 调整空原因 422、库存不足 409；错误保留输入且数据�
     await page.goto(`/stock/query?product=${encodeURIComponent(cell.productCode)}`);
     await page
       .getByTestId('stock-list')
-      .getByRole('row')
-      .filter({ hasText: cell.productCode })
+      .locator(`tbody tr[data-row-key*="${cell.productCode}"]`)
       .getByRole('button', { name: '调整库存' })
       .click();
     await page.getByLabel('包数调整量', { exact: true }).fill('-7');
@@ -112,8 +111,7 @@ test('B1a3 跨单调整：不改两张单据，调整前后值与 SQL delta 一�
     await page.goto(`/stock/query?product=${encodeURIComponent(cell.productCode)}`);
     await page
       .getByTestId('stock-list')
-      .getByRole('row')
-      .filter({ hasText: cell.productCode })
+      .locator(`tbody tr[data-row-key*="${cell.productCode}"]`)
       .getByRole('button', { name: '调整库存' })
       .click();
     await page.getByLabel('包数调整量', { exact: true }).fill('-1');

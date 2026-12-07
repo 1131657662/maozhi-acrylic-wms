@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { shanghaiToday, stockOverviewSchema, tonnes, webStockListSchema } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
+import { insertStockCell, stockTable } from '../../scripts/stock-fixture';
 
 const INVENTORY_ITEMS = ['/stock', '/stock/query', '/stock/as-of', '/stocktakes', '/cycle-counts', '/exceptions'];
 
@@ -21,6 +22,16 @@ async function widths(page: Page, path: string, marker: string) {
   }
 }
 
+async function chooseMaster(page: Page, scope: Locator, label: string, text: string) {
+  const input = scope.getByLabel(label, { exact: true });
+  await input.click();
+  await input.fill(text);
+  const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await page.keyboard.press('Escape');
+}
+
 test.beforeAll(async () => {
   const db = e2eDatabase();
   try {
@@ -32,6 +43,35 @@ test.beforeAll(async () => {
        WHERE NOT EXISTS (SELECT 1 FROM stock_journal WHERE source_business_type='inbound.confirm' AND product_code='WL-P000000')`,
       [owner, shanghaiToday()],
     );
+    await db.run(`DELETE FROM ${await stockTable(db)} WHERE warehouse_code LIKE 'P61-WH-%'`);
+    for (const suffix of ['A', 'B', 'C', 'D', 'E', 'F']) {
+      const warehouseCode = `P61-WH-${suffix}`;
+      await db.run(
+        `INSERT IGNORE INTO master_warehouses(code,name,active,created_at,updated_at)
+         VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+        [warehouseCode, `P6-1 仓库 ${suffix}`],
+      );
+      await insertStockCell(db, {
+        warehouseCode,
+        ownerCode: owner,
+        productCode: 'WL-P000000',
+        packages: 1,
+        tonnes: '0.1000',
+      });
+    }
+    await db.run(
+      `INSERT IGNORE INTO master_products(code,name,model,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,owner_code)
+       VALUES('P61-FILTER-P','筛选规格验收商品','1.2dtex*38mm',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,?)`,
+      [owner],
+    );
+    await db.run(`DELETE FROM ${await stockTable(db)} WHERE product_code='P61-FILTER-P'`);
+    await insertStockCell(db, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: owner,
+      productCode: 'P61-FILTER-P',
+      packages: 1,
+      tonnes: '0.1000',
+    });
   } finally {
     await db.close();
   }
@@ -160,13 +200,61 @@ test('P61 概览加载与失败：保留页头、骨架/错误重试，不用 0 
   await expect(page.getByTestId('overview-kpi')).toHaveCount(0);
 });
 
+test('P61 概览仓库布局：>6 仓紧凑表 1440/1280 无页面横滚；≤6 仓固定 3 列', async ({ page }) => {
+  await page.goto('/stock');
+  await expect(page.getByTestId('overview-kpi')).toBeVisible();
+  const overview = stockOverviewSchema.parse(
+    ((await (await page.request.get('/api/v1/web/stock/overview')).json()) as { data: unknown }).data,
+  );
+  expect(overview.warehouses.length).toBeGreaterThan(6);
+  await expect(page.getByTestId('overview-warehouse-compact')).toBeVisible();
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  }
+
+  const few = {
+    ...overview,
+    totals: { ...overview.totals, warehouseCount: 3 },
+    warehouses: overview.warehouses.slice(0, 3),
+  };
+  await page.route('**/api/v1/web/stock/overview', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'OK', message: '', traceId: 'p61-grid', data: few }),
+    }),
+  );
+  await page.reload();
+  await expect(page.getByTestId('overview-warehouse-grid')).toBeVisible();
+  await expect(page.getByTestId('overview-warehouse-card')).toHaveCount(3);
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    expect(
+      await page.getByTestId('overview-warehouse-grid').evaluate((node) =>
+        getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean).length,
+      ),
+    ).toBe(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  }
+  await page.unroute('**/api/v1/web/stock/overview');
+});
+
 test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页合计/Peek/规格列，1280 表内滚动', async ({ page }) => {
   await page.goto('/stock/query?product=WL-P&pageSize=20');
   await expect(page.getByTestId('stock-list')).toBeVisible();
   await expect(page.getByTestId('stock-filter-summary')).toContainText('全筛选合计');
   await expect(page.getByTestId('stock-warehouse-bar')).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '商品规格', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '商品编码', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '仓库', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '最近变动', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('stock-recent-movements')).toHaveCount(0);
+  await expect(page.getByTestId('stock-all-movements')).toBeVisible();
+  await expect(page.getByTestId('list-filters').getByLabel('仓库', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('list-filters').getByLabel('商品', { exact: true })).toBeVisible();
   await expect(page.locator('[data-summary-field="productName"]')).toHaveText('当前页合计');
   const layers = page.getByRole('radiogroup', { name: '库存层视图' });
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
@@ -179,6 +267,7 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
 
   const first = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+  await expect(first.locator('td[data-export-field="warehouseCode"]')).not.toContainText('（');
   await first.getByRole('button', { name: '展开最近流水' }).click();
   await expect(page.getByTestId('stock-peek')).toBeVisible();
   await expect(page.getByRole('button', { name: '导出', exact: true })).toBeVisible();
@@ -188,6 +277,32 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByRole('columnheader', { name: '商品名称', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /可发（合计）/ })).toBeVisible();
   await expect(page.getByTestId('stock-list').locator('.ant-table-body')).toBeVisible();
+});
+
+test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips 显示名称+规格，旧文本参数仍兼容', async ({ page }) => {
+  await page.goto('/stock/query');
+  const filters = page.getByTestId('list-filters');
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+  await chooseMaster(page, filters, '仓库', '合成仓库');
+  await chooseMaster(page, filters, '商品', '筛选规格验收商品');
+  const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
+  await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+  await response;
+  await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBe('P61-FILTER-P');
+  await expect(new URL(page.url()).searchParams.get('warehouse')).toBeNull();
+  await expect(new URL(page.url()).searchParams.get('product')).toBeNull();
+  const chips = page.getByTestId('stock-query-chips');
+  await expect(chips).toContainText('仓库：合成仓库');
+  await expect(chips).toContainText('商品：筛选规格验收商品 · 1.2dtex*38mm');
+
+  await page.goto('/stock/query?warehouse=DEMO-WH&product=ACR-032');
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+  const legacy = new URL(page.url());
+  expect(legacy.searchParams.get('warehouse')).toBe('DEMO-WH');
+  expect(legacy.searchParams.get('product')).toBe('ACR-032');
+  await expect(page.getByTestId('stock-query-chips')).toContainText('仓库筛选：DEMO-WH');
+  await expect(page.getByTestId('stock-query-chips')).toContainText('商品：ACR-032');
 });
 
 test('P61 三页 1440/1280 无页面横滚，截止页独立 URL 可刷新', async ({ page }) => {

@@ -54,7 +54,7 @@ test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空�
   await expect(page.getByText('未归属', { exact: false })).toHaveCount(0);
   await expect(page.getByText('SPEC 条码目录商品', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '库存查询', level: 1 })).toBeVisible();
-  await expect(page.locator('h2')).toHaveText(['库存概览', '在库明细', '最近变动']);
+  await expect(page.locator('h2')).toHaveText(['库存概览', '在库明细']);
   await expect(page.locator('.ant-spin-blur')).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/b6f-1-after-1440.png', fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
