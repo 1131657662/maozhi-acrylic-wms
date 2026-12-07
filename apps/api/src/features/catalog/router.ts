@@ -18,10 +18,10 @@ import { queryVersionDiff } from './diff-query.ts';
 import { exportCatalog } from './export.ts';
 import { uploadCatalog } from './upload.ts';
 import { publishCatalog } from './publish.ts';
-import { getVersion, history, ownerHistory } from './repository.ts';
+import { assertOwnerCatalogReady, history, ownerHistory } from './repository.ts';
 import { overview, uploadResult, manifest, versionEntries } from './read.ts';
 import { lookupCatalogBarcode, searchCatalog, summarizeCatalogSpecs, traceCatalogBarcode } from './query.ts';
-import { copyLegacyVersion, legacyOverview, legacyVersions } from './legacy.ts';
+import { copyLegacyVersion, legacyOverview, legacyVersions, readLegacyVersion } from './legacy.ts';
 import { readCatalogSource, safeDownloadName } from './source.ts';
 import { factContexts } from '../scan/notices.ts';
 import { attachCandidateRoutes } from './candidate-routes.ts';
@@ -45,7 +45,7 @@ const versionId = z.coerce.number().int().positive();
 export function catalogRouter(db: Database, origins: string[], enabled: boolean): express.Router {
   const router = express.Router();
   const web = requireChannel('web', origins);
-  attachOwnerRoutes(router, db, web, enabled);
+  attachOwnerRoutes(router, db, web, enabled, requireRole('admin'));
   attachLegacyRoutes(router, db, web);
   attachCandidateRoutes(router, db, web);
   attachReaders(router, db);
@@ -56,6 +56,7 @@ function attachOwnerRoutes(
   db: Database,
   web: express.RequestHandler,
   enabled: boolean,
+  admin: express.RequestHandler,
 ): void {
   router.get('/catalog', web, async (req, res) =>
     ok(res, await overview(db, enabled, ownerCodeQuery.parse(req.query).ownerCode)),
@@ -90,6 +91,7 @@ function attachOwnerRoutes(
     ok(res, query.ownerCode ? await ownerHistory(db, query.ownerCode, query.page) : await history(db, query.page));
   });
   router.get('/catalog/versions/:versionId/source', web, async (req, res) => {
+    await assertOwnerCatalogReady(db);
     const source = await readCatalogSource(db, versionId.parse(req.params.versionId));
     res.set('Cache-Control', 'private, no-store');
     res.set('Content-Type', 'application/octet-stream');
@@ -102,6 +104,8 @@ function attachOwnerRoutes(
     express.raw({ type: 'application/octet-stream', limit: '5mb' }),
     async (req, res) => {
       const query = uploadQuery.parse(req.query);
+      // MU-13：普通候选上传仍允许 operator；带 rebuildOfVersionId 的“重建”属 admin 写操作。
+      if (query.rebuildOfVersionId !== undefined) admin(req, res, () => {});
       if (!Buffer.isBuffer(req.body)) throw new AppError('CATALOG_FILE_INVALID', '请选择完整的 txt 文件', 422);
       ok(
         res,
@@ -150,16 +154,12 @@ function attachLegacyRoutes(router: express.Router, db: Database, web: express.R
   router.get('/catalog/legacy/versions/:versionId/entries', web, async (req, res) => {
     const p = paging.parse(req.query);
     const id = versionId.parse(req.params.versionId);
-    const version = await getVersion(db, id);
-    if (!version.isLegacy)
-      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '该版本不是旧全局目录，请从货主目录查看', 422);
+    await readLegacyVersion(db, id);
     ok(res, await versionEntries(db, { versionId: id, after: p.afterBarcode, limit: p.limit }));
   });
   router.get('/catalog/legacy/versions/:versionId/source', web, async (req, res) => {
     const id = versionId.parse(req.params.versionId);
-    const version = await getVersion(db, id);
-    if (!version.isLegacy)
-      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '该版本不是旧全局目录，请从货主目录查看', 422);
+    await readLegacyVersion(db, id);
     const source = await readCatalogSource(db, id);
     res.set('Cache-Control', 'private, no-store');
     res.set('Content-Type', 'application/octet-stream');
@@ -167,6 +167,7 @@ function attachLegacyRoutes(router: express.Router, db: Database, web: express.R
     res.send(source.bytes);
   });
   router.get('/catalog/legacy/barcode-trace', web, async (req, res) => {
+    await assertOwnerCatalogReady(db);
     const query = catalogBarcodeQuerySchema.parse(req.query);
     ok(res, await traceCatalogBarcode(db, query.barcode, { legacyOnly: true }));
   });

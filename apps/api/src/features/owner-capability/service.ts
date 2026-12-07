@@ -227,6 +227,20 @@ function normalizeConfig(config: OwnerCapabilityConfig): OwnerCapabilityConfig {
   };
 }
 
+/** 身份字段（name/model）必须可见且必填；在归一化前校验，隐藏/取消必填返回 422。 */
+function identityFieldIssues(config: OwnerCapabilityConfig): OwnerCapabilityIssue[] {
+  return config.product.fields
+    .filter(
+      (field) =>
+        productIdentityFieldKeys.includes(field.fieldKey as ProductBuiltinFieldKey) &&
+        (!field.visible || !field.required),
+    )
+    .map((field) => ({
+      path: `product.fields.${field.fieldKey}`,
+      reason: ownerCapabilityCopy.identityMustStayVisible(field.fieldKey === 'name' ? '品名' : '规格'),
+    }));
+}
+
 /** 语义校验：只收紧不放宽（`P5_3_SPEC` §4.2/§4.4）。返回问题清单，空数组表示可保存。 */
 export async function capabilityIssues(
   db: Database,
@@ -311,6 +325,9 @@ export async function saveOwnerCapability(db: Database, command: CapabilitySaveC
   const parsed = parseOwnerCapabilityConfig(input.config);
   if (!parsed.ok)
     throw new AppError('CAPABILITY_CONFIG_INVALID', ownerCapabilityCopy.invalid, 422, { issues: parsed.issues });
+  const identityIssues = identityFieldIssues(parsed.config);
+  if (identityIssues.length)
+    throw new AppError('CAPABILITY_CONFIG_INVALID', identityIssues[0]!.reason, 422, { issues: identityIssues });
   const config = normalizeConfig(parsed.config);
   const issues = await capabilityIssues(db, command.ownerCode, config);
   if (issues.length)
@@ -448,8 +465,9 @@ function effectiveFields(
       options: definition.options,
       visible: entry ? entry.visible : true,
       required: definition.required || (entry?.required ?? false),
-      searchable: definition.searchable && (entry?.searchable ?? false),
-      exportable: definition.exportable && (entry?.exportable ?? false),
+      // 未显式配置的字段沿用全局定义（SPEC §4.2#3：有效值 = 全局 AND 货主）。
+      searchable: definition.searchable && (entry?.searchable ?? true),
+      exportable: definition.exportable && (entry?.exportable ?? true),
       sortOrder: entry?.sortOrder ?? definition.sortOrder,
     });
   }

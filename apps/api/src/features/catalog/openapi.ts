@@ -21,6 +21,7 @@ import {
   catalogCopyResultSchema,
   catalogLegacyOverviewSchema,
   catalogOwnerOverviewSchema,
+  catalogOwnerCodeSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 import { candidateOperations } from './candidate-openapi.ts';
@@ -47,7 +48,7 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/search',
-    summary: '当前已发布目录条码/规格分页搜索；只读',
+    summary: '当前已发布目录搜索；ownerCode 指定货主，省略=旧全局目录只读兼容',
     query: catalogSearchQuerySchema,
     response: catalogSearchResultSchema,
     channel: 'web',
@@ -55,14 +56,15 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/spec-summary',
-    summary: '当前已发布目录按规格汇总重量；只读',
+    summary: '当前已发布目录按规格汇总重量；ownerCode 指定货主，省略=旧全局目录只读兼容',
+    query: z.object({ ownerCode: catalogOwnerCodeSchema.optional() }),
     response: catalogSpecSummaryResultSchema,
     channel: 'web',
   },
   {
     method: 'get',
     path: '/catalog/barcode-trace',
-    summary: '查询条码在已发布版本和待发布候选中的出现轨迹；只读',
+    summary: '条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主',
     query: catalogBarcodeQuerySchema,
     response: catalogBarcodeTraceResultSchema,
     channel: 'web',
@@ -70,7 +72,7 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/lookup',
-    summary: '当前目录只读扫描测试；无匹配时返回 found=false',
+    summary: '按货主当前目录查码；他货主同码 422 BARCODE_OTHER_OWNER，无匹配 found=false',
     query: catalogBarcodeQuerySchema,
     response: catalogLookupResultSchema,
     channel: 'web',
@@ -78,9 +80,10 @@ export const catalogOperations: Operation[] = [
   {
     method: 'post',
     path: '/catalog/uploads',
-    summary: '整版校验 txt；422最多返回500条行错误，不持久化；相同内容默认不建版',
+    summary: '整版校验 txt；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；422最多返回500条行错误',
     rawBody: true,
     query: z.object({
+      ownerCode: catalogOwnerCodeSchema,
       encoding: z.enum(['utf-8', 'gb18030']),
       fileName: z.string(),
       rebuildOfVersionId: z.number().int().positive().optional(),
@@ -105,7 +108,7 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/versions',
-    summary: '不可变版本历史；ownerCode 指定货主，缺省为旧全局目录',
+    summary: '不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容',
     query: z.object({ page: z.number().int().positive().optional(), ownerCode: z.string().max(80).optional() }),
     response: catalogHistorySchema,
     channel: 'web',

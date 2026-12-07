@@ -240,13 +240,13 @@
 | POST | /api/v1/catalog/versions/{id}/rebuild | web | 从上传原文显式重建新候选，使用当前基准，不恢复旧版本 |
 | GET | /api/v1/catalog/export | web | 当前搜索全部命中结果 XLSX，固定屏幕版本，不持久化；超过十万行422 |
 | GET | /api/v1/catalog | web | 当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容） |
-| GET | /api/v1/catalog/search | web | 当前已发布目录条码/规格分页搜索；只读 |
-| GET | /api/v1/catalog/spec-summary | web | 当前已发布目录按规格汇总重量；只读 |
-| GET | /api/v1/catalog/barcode-trace | web | 查询条码在已发布版本和待发布候选中的出现轨迹；只读 |
-| GET | /api/v1/catalog/lookup | web | 当前目录只读扫描测试；无匹配时返回 found=false |
-| POST | /api/v1/catalog/uploads | web | 整版校验 txt；422最多返回500条行错误，不持久化；相同内容默认不建版 |
+| GET | /api/v1/catalog/search | web | 当前已发布目录搜索；ownerCode 指定货主，省略=旧全局目录只读兼容 |
+| GET | /api/v1/catalog/spec-summary | web | 当前已发布目录按规格汇总重量；ownerCode 指定货主，省略=旧全局目录只读兼容 |
+| GET | /api/v1/catalog/barcode-trace | web | 条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主 |
+| GET | /api/v1/catalog/lookup | web | 按货主当前目录查码；他货主同码 422 BARCODE_OTHER_OWNER，无匹配 found=false |
+| POST | /api/v1/catalog/uploads | web | 整版校验 txt；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；422最多返回500条行错误 |
 | GET | /api/v1/catalog/uploads/{id} | web | 按原上传 UUID 核验结果，支持响应丢失恢复 |
-| GET | /api/v1/catalog/versions | web | 不可变版本历史；ownerCode 指定货主，缺省为旧全局目录 |
+| GET | /api/v1/catalog/versions | web | 不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容 |
 | GET | /api/v1/catalog/versions/{versionId}/source | web | 下载原文件；owner/legacy 版本均可读，不写库 |
 | GET | /api/v1/catalog/versions/{versionId}/diff | web | 任意两版游标分页；against缺省沿用基线；不存在404、未校验422 |
 | POST | /api/v1/catalog/versions/{versionId}/publish | web | 门禁通过后原子发布；指针、审计、幂等结果同事务 |

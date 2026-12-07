@@ -14,6 +14,7 @@ const pageSizeSchema = z.coerce
 const barcodeQuerySchema = z.string().trim().min(1).max(CATALOG_BARCODE_MAX_LENGTH);
 
 export const catalogSearchQuerySchema = z.object({
+  /** 指定货主；省略时仅兼容旧全局目录只读（写路径/新 Web 必须显式传 ownerCode）。 */
   ownerCode: catalogOwnerCodeSchema.optional(),
   q: z.string().trim().max(CATALOG_SEARCH_MAX_QUERY_LENGTH).default(''),
   page: z.coerce.number().int().min(1).max(CATALOG_SEARCH_MAX_PAGE).default(1),
@@ -21,6 +22,7 @@ export const catalogSearchQuerySchema = z.object({
 });
 export const catalogBarcodeQuerySchema = z.object({
   barcode: barcodeQuerySchema,
+  /** 指定货主；省略时查码/轨迹仅回放旧全局目录，不跨货主。 */
   ownerCode: catalogOwnerCodeSchema.optional(),
 });
 

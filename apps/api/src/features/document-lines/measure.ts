@@ -122,9 +122,31 @@ export async function resolveEditedLineMeasure(
   db: Database,
   line: LineMeasureInput,
   previous: ResolvedLineMeasure,
-  context: { ownerCode: string; productCode: string; expectPieceWeights: boolean },
+  context: {
+    ownerCode: string;
+    productCode: string;
+    productId?: string;
+    /** 单据建单时绑定的作业设置版本；null=旧单/系统默认（不阻断）。 */
+    capabilityVersionId?: string | null;
+    expectPieceWeights: boolean;
+  },
 ): Promise<ResolvedLineMeasure> {
   const measureMode = line.measureMode ?? previous.measureMode;
+  // 显式改模式才按单据绑定版本校验 allowed；未提交模式的旧行保持原值（P5-3 §3.5/§3.7）。
+  if (line.measureMode !== undefined) {
+    const policy = await measurePolicyFor(db, {
+      ownerCode: context.ownerCode,
+      versionId: context.capabilityVersionId ?? null,
+      productId: context.productId ?? null,
+    });
+    if (policy.configured && !policy.allowedModes.includes(measureMode))
+      throw new AppError(
+        'MEASURE_MODE_NOT_ALLOWED',
+        `该货主不允许「${measureMode === 'piece_weight' ? '按件重' : '按包/吨'}」计量`,
+        422,
+        { allowedModes: policy.allowedModes, requested: measureMode },
+      );
+  }
   const batchId = line.batchId === undefined ? previous.batchId : line.batchId;
   const merged: LineMeasureInput = { measureMode, batchId, grade: line.grade === undefined ? previous.grade : line.grade };
   assertLineMeasureFields(merged, context.expectPieceWeights);

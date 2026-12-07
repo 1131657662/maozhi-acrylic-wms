@@ -5,6 +5,8 @@ import request from 'supertest';
 import { fixture, actor } from './fixture.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
 import { createMasterItem } from '../src/features/master-data/service.ts';
+import { createCustomField } from '../src/features/custom-fields/service.ts';
+import { effectiveOwnerCapability } from '../src/features/owner-capability/service.ts';
 import type { Database } from '../src/db/mysql.ts';
 import type { CreateInbound } from '@wms/contracts';
 
@@ -192,6 +194,53 @@ test('P5-3 货主作业设置：版本化、新单绑定、旧单不回改、权
     const history = await web.get(`/api/v1/master/owners/${owner}/capability/versions`).expect(200);
     assert.equal(history.body.data.total, 6);
     assert.equal(history.body.data.items[0].versionNo, 6);
+
+    // 身份字段必须可见且必填：隐藏 name/model 在归一化前 422（SPEC §4.2#4/B2）。
+    const hiddenName = baseConfig();
+    hiddenName.product.fields = [
+      { fieldKey: 'name', visible: false, required: false, searchable: true, exportable: true, sortOrder: 10 },
+    ];
+    const hidden = await save(web, 6, hiddenName).expect(422);
+    assert.equal(hidden.body.code, 'CAPABILITY_CONFIG_INVALID');
+    assert.match(hidden.body.message, /身份字段|必须可见/);
+    assert.equal(
+      Number((await db.get("SELECT COUNT(*) AS n FROM owner_capability_versions WHERE owner_code=?", [owner]))?.n),
+      6,
+    );
+
+    // 自定义字段未在作业设置中列出时沿用全局 searchable/exportable；全局 AND 货主。
+    const customField = await createCustomField(
+      db,
+      {
+        objectType: 'product',
+        fieldKey: 'p53_fineness',
+        label: '细度',
+        dataType: 'number',
+        unit: 'dtex',
+        searchable: true,
+        exportable: true,
+        active: true,
+      },
+      actor,
+    );
+    for (const [label, effective] of [
+      ['legacy-defaults', await effectiveOwnerCapability(db, owner, { versionId: null })],
+      ['configured-not-listed', await effectiveOwnerCapability(db, owner)],
+    ] as const) {
+      const field = effective.fields.find((item) => item.fieldKey === 'cf:p53_fineness');
+      assert.ok(field, `${label} 应包含自定义字段`);
+      assert.equal(field.searchable, true, `${label} 未列出时沿用全局可搜索`);
+      assert.equal(field.exportable, true, `${label} 未列出时沿用全局可导出`);
+    }
+    await db.run(
+      `INSERT INTO custom_field_index_jobs(id,object_type,field_key,status,total,processed,created_at,updated_at)
+      VALUES(UUID(),'product',?, 'succeeded',0,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+      ON DUPLICATE KEY UPDATE status='succeeded',total=0,processed=0,updated_at=UTC_TIMESTAMP(3)`,
+      [customField.fieldKey],
+    );
+    await web.get('/api/v1/master/products').query({ owner, 'cf.p53_fineness': '1' }).expect(200);
+    const customCsv = await web.get('/api/v1/master/exports/products').query({ ownerCode: owner }).expect(200);
+    assert.ok(String(customCsv.text).split('\r\n')[0]!.includes('细度'));
 
     // 有效配置：字段来源/顺序、计量默认与允许、现场、目录。
     const effective = await web

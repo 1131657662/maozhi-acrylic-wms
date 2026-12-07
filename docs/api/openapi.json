@@ -16143,7 +16143,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "查询条码在已发布版本和待发布候选中的出现轨迹；只读",
+        "summary": "条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主",
         "x-client-channel": "web"
       }
     },
@@ -18270,7 +18270,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "当前目录只读扫描测试；无匹配时返回 found=false",
+        "summary": "按货主当前目录查码；他货主同码 422 BARCODE_OTHER_OWNER，无匹配 found=false",
         "x-client-channel": "web"
       }
     },
@@ -18490,13 +18490,22 @@
             "bearerAuth": []
           }
         ],
-        "summary": "当前已发布目录条码/规格分页搜索；只读",
+        "summary": "当前已发布目录搜索；ownerCode 指定货主，省略=旧全局目录只读兼容",
         "x-client-channel": "web"
       }
     },
     "/catalog/spec-summary": {
       "get": {
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ownerCode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -18674,7 +18683,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "当前已发布目录按规格汇总重量；只读",
+        "summary": "当前已发布目录按规格汇总重量；ownerCode 指定货主，省略=旧全局目录只读兼容",
         "x-client-channel": "web"
       }
     },
@@ -18687,6 +18696,14 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/S_4cd0b4f653d64777"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownerCode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
             }
           },
           {
@@ -18838,7 +18855,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "整版校验 txt；422最多返回500条行错误，不持久化；相同内容默认不建版",
+        "summary": "整版校验 txt；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；422最多返回500条行错误",
         "x-client-channel": "web"
       }
     },
@@ -19098,7 +19115,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "不可变版本历史；ownerCode 指定货主，缺省为旧全局目录",
+        "summary": "不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容",
         "x-client-channel": "web"
       }
     },

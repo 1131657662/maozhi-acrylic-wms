@@ -44,7 +44,10 @@ test('整版放弃可查证据；同键重放，新键重复422，发布422，�
       Number((await c.db.get("SELECT COUNT(*) AS n FROM operation_log WHERE action='catalog.abandon'"))?.n),
       1,
     );
-    assert.equal((await traceCatalogBarcode(c.db, 'ABANDON-1')).versions[0]?.status, 'abandoned');
+    assert.equal(
+      (await traceCatalogBarcode(c.db, 'ABANDON-1', { ownerCode: 'DEMO-SUPPLIER' })).versions[0]?.status,
+      'abandoned',
+    );
   } finally {
     await c.dispose();
   }

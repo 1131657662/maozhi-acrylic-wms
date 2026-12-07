@@ -1,7 +1,7 @@
 import type { Database } from '../../db/mysql.ts';
 import { ensure, AppError } from '../../shared/errors.ts';
 import { catalogUploadResultSchema } from '@wms/contracts';
-import { getVersion, head, entryRow, ownerHead } from './repository.ts';
+import { assertOwnerCatalogReady, getVersion, head, entryRow, ownerHead } from './repository.ts';
 import { publicationGate } from './gate.ts';
 import { queryVersionDiff } from './diff-query.ts';
 import { catalogDiffQuerySchema } from '@wms/contracts';
@@ -22,6 +22,7 @@ export async function overview(db: Database, enabled: boolean, ownerCode?: strin
     });
   }
   return db.transaction(async (tx) => {
+    await assertOwnerCatalogReady(tx);
     const owner = await loadOwnerPreferences(tx, ownerCode);
     if (!owner) throw new AppError('OWNER_NOT_FOUND', '货主不存在', 404);
     const effective = await effectiveOwnerCapability(tx, ownerCode);

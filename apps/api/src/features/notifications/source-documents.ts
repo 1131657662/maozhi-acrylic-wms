@@ -1,6 +1,7 @@
 import { MESSAGES, WORKBENCH } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
+import { p53CatalogReady } from '../../db/schema-support.ts';
 
 export const messageSelect = `SELECT /*+ MAX_EXECUTION_TIME(${MESSAGES.queryTimeoutMs}) */`;
 const outbound = "source_id IS NULL AND source_del_flag=0 AND status IN ('open','frozen','partially_shipped')";
@@ -32,10 +33,29 @@ export async function stocktakeSources(db: Database, now: Date) {
   );
 }
 export async function catalogSources(db: Database, now: Date) {
+  const threshold = before(now, WORKBENCH.catalogDays * MESSAGES.dayMs);
+  // 056 起旧全局目录冻结为 catalog_legacy_head，目录新鲜度取“旧目录 + 各货主当前版”的最新发布；
+  // 任一货主发布新目录即可解除提醒，避免冻结的旧目录产生永久误报。
+  if (await p53CatalogReady(db))
+    return db.all(
+      `WITH versions AS (
+        SELECT v.version_id,v.published_at FROM catalog_legacy_head h
+          JOIN catalog_versions v ON v.version_id=h.active_version_id AND v.status='published'
+        UNION ALL
+        SELECT v.version_id,v.published_at FROM catalog_owner_heads h
+          JOIN catalog_versions v ON v.version_id=h.active_version_id AND v.status='published'
+      ), latest AS (
+        SELECT version_id,published_at FROM versions WHERE published_at IS NOT NULL
+        ORDER BY published_at DESC,version_id DESC LIMIT 1
+      )
+      ${messageSelect} 'catalog' AS object_type,CAST(l.version_id AS CHAR) AS id,'' AS name,
+      CAST(l.version_id AS CHAR) AS anchor FROM latest l WHERE l.published_at<=?`,
+      [threshold],
+    );
   return db.all(
     `${messageSelect} 'catalog' AS object_type,CAST(h.id AS CHAR) AS id,'' AS name,
     CAST(v.version_id AS CHAR) AS anchor FROM catalog_head h JOIN catalog_versions v ON v.version_id=h.active_version_id
     WHERE h.id=1 AND v.published_at<=?`,
-    [before(now, WORKBENCH.catalogDays * MESSAGES.dayMs)],
+    [threshold],
   );
 }

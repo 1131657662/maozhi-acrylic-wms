@@ -98,6 +98,11 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
     const replay = await replayCommand(tx, 'outbound.edit', key, [id, command], actor, detailSchema);
     if (replay) return replay;
     const before = await getOrder(tx, id);
+    // 计划行编辑按单据建单绑定版本校验显式模式（与 plan-changes 新行同口径；无绑定=旧单不阻断）。
+    const binding = (await p53CapabilityReady(tx))
+      ? await tx.get('SELECT capability_version_id FROM outbound_orders WHERE id=?', [id])
+      : undefined;
+    const boundVersionId = binding?.capability_version_id == null ? null : String(binding.capability_version_id);
     // The owner is frozen once the plan exists; only a client echoing the same owner is tolerated.
     if (command.plan.ownerCode && command.plan.ownerCode !== before.ownerCode)
       throw new AppError('OWNER_NOT_EDITABLE', '货主在保存后不可修改', 422);
@@ -128,6 +133,10 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
         line.customFields === undefined
           ? previous.customFields
           : await resolveCustomFieldValues(tx, 'outbound_line', line.customFields, previous.customFields);
+      const lineIdentity =
+        line.measureMode === undefined
+          ? undefined
+          : await tx.get('SELECT product_id FROM outbound_lines WHERE id=?', [previous.id]);
       // P3-3a：批次/等级/计量模式按行维护；未提交的字段保持原值，切换批次时才重新校验归属与启用状态。
       const measure = await resolveEditedLineMeasure(
         tx,
@@ -139,7 +148,13 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
           grade: previous.grade,
           pieceWeightsGrams: [],
         },
-        { ownerCode: String(before.ownerCode), productCode: previous.productCode, expectPieceWeights: false },
+        {
+          ownerCode: String(before.ownerCode),
+          productCode: previous.productCode,
+          productId: lineIdentity?.product_id == null ? undefined : String(lineIdentity.product_id),
+          capabilityVersionId: boundVersionId,
+          expectPieceWeights: false,
+        },
       );
       await tx.run(
         `UPDATE outbound_lines SET contract_no=?,memo=?,custom_fields=?,measure_mode=?,batch_id=?,batch_no_snapshot=?,grade=?

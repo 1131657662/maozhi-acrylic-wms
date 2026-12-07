@@ -17,10 +17,11 @@ function upload(
   ownerCode: string,
   text: string,
   fileName = 'sku.txt',
+  rebuildOfVersionId?: number,
 ) {
   return web
     .post('/api/v1/catalog/uploads')
-    .query({ ownerCode, encoding: 'utf-8', fileName })
+    .query({ ownerCode, encoding: 'utf-8', fileName, ...(rebuildOfVersionId ? { rebuildOfVersionId } : {}) })
     .set('Origin', origin)
     .set('Idempotency-Key', randomUUID())
     .set('Content-Type', 'application/octet-stream')
@@ -104,6 +105,17 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
       .expect(200);
     assert.equal(bLookup.body.data.entry.weightGrams, 400000);
 
+    // 本货主尚无已发布 head 时，仍要提示“条码属于其他货主”（F8）。
+    await db.run(
+      `INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag)
+       VALUES('S9002','无目录货主',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+    );
+    const noHeadLookup = await web
+      .get('/api/v1/catalog/lookup')
+      .query({ ownerCode: 'S9002', barcode: '001A' })
+      .expect(422);
+    assert.equal(noHeadLookup.body.code, 'BARCODE_OTHER_OWNER');
+
     // 完整码精确：大小写、前导零、前缀都不归一；他货主条码明确 422。
     for (const barcode of ['001a', '001', '01A']) {
       const miss = await web
@@ -112,6 +124,23 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
         .expect(200);
       assert.equal(miss.body.data.found, false, `完整码不应命中 ${barcode}`);
     }
+    // 省略 ownerCode 只回放 legacy，不跨货主汇总（F9）；指定 ownerCode 才按货主轨迹。
+    const legacyTrace = await web
+      .get('/api/v1/catalog/barcode-trace')
+      .query({ barcode: 'DEMO-032-11' })
+      .expect(200);
+    assert.ok(legacyTrace.body.data.versions.every((item: { versionId: number }) => item.versionId === 1));
+    const ownerTrace = await web
+      .get('/api/v1/catalog/barcode-trace')
+      .query({ ownerCode: ownerA, barcode: 'DEMO-032-11' })
+      .expect(200);
+    const ownerVersionIds = (
+      await db.all('SELECT version_id FROM catalog_versions WHERE owner_code=?', [ownerA])
+    ).map((row) => Number(row.version_id));
+    assert.ok(ownerTrace.body.data.versions.length >= 1);
+    assert.ok(
+      ownerTrace.body.data.versions.every((item: { versionId: number }) => ownerVersionIds.includes(item.versionId)),
+    );
     const bOnly = (await upload(web, ownerB, '规格B B-ONLY 410').expect(200)).body.data;
     await publishNew(web, bOnly);
     const other = await web
@@ -205,6 +234,17 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
     assert.ok(history.body.data.items.every((item: { isLegacy: boolean }) => item.isLegacy === false));
     await db.run("UPDATE owner SET role='operator' WHERE username='owner'");
     const candidate = (await upload(web, ownerA, '规格A 900A 300').expect(200)).body.data;
+    const ownerVersionsBefore = Number(
+      (await db.get('SELECT COUNT(*) AS n FROM catalog_versions WHERE owner_code=?', [ownerA]))?.n,
+    );
+    const deniedRebuild = await upload(web, ownerA, '规格A 900A 300', 'sku.txt', candidate.version.versionId).expect(
+      403,
+    );
+    assert.equal(deniedRebuild.body.code, 'ROLE_NOT_ALLOWED');
+    assert.equal(
+      Number((await db.get('SELECT COUNT(*) AS n FROM catalog_versions WHERE owner_code=?', [ownerA]))?.n),
+      ownerVersionsBefore,
+    );
     const deniedPublish = await publish(
       web,
       candidate.version.versionId,
@@ -229,6 +269,12 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
     );
     assert.equal(versions, 6);
     await db.run("UPDATE owner SET role='admin' WHERE username='owner'");
+    const rebuilt = await upload(web, ownerA, '规格A 900A 300', 'sku.txt', candidate.version.versionId).expect(200);
+    assert.equal(rebuilt.body.data.duplicate, false);
+    assert.equal(
+      Number((await db.get('SELECT COUNT(*) AS n FROM catalog_versions WHERE owner_code=?', [ownerA]))?.n),
+      ownerVersionsBefore + 1,
+    );
 
     // 商品导出按作业设置字段（B 未配置字段覆盖 → 默认可见/可导出列）。
     const csv = await web.get('/api/v1/master/exports/products').query({ ownerCode: ownerB }).expect(200);

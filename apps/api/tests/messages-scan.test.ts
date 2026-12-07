@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, actor } from './fixture.ts';
-import { sixMessageSources, oldTime } from './messages-scan-fixture.ts';
+import { sixMessageSources, oldTime, setCatalogPublishedAt } from './messages-scan-fixture.ts';
+import { upload, publish } from './catalog-fixture.ts';
 import { scanMessages } from '../src/features/notifications/scan.ts';
 import { markRead } from '../src/features/notifications/mark-read.ts';
 import { unreadCount } from '../src/features/notifications/read.ts';
@@ -98,6 +99,33 @@ test('B8c未揭示盲盘无差异通知，源失败事务回滚且状态可查',
     await c.db.run('DROP TRIGGER b8c_fail');
     await scanMessages(c.db, now);
     assert.equal(Number((await c.db.get("SELECT COUNT(*) AS n FROM notifications WHERE type='anomaly'"))?.n), 1);
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P5-3 056 通知扫描读 legacy head：health=succeeded，发布新目录后目录提醒解除且不反复误报', async () => {
+  const c = await fixture();
+  try {
+    const now = new Date(Date.now() + 1000);
+    await setCatalogPublishedAt(c.db, oldTime(now, 31));
+    await scanMessages(c.db, now);
+    assert.equal((await messageScanHealth(c.db)).status, 'succeeded');
+    const active = await c.db.all("SELECT * FROM notifications WHERE object_type='catalog' AND resolved_at IS NULL");
+    assert.equal(active.length, 1);
+    // 任一货主发布新目录后，旧冻结目录不再构成“目录长期未更新”永久误报。
+    const version = (await upload(c.db, '新目录 NEW-CAT-1 300')).version!;
+    await publish(c.db, version.versionId);
+    await scanMessages(c.db, new Date(now.getTime() + 1000));
+    assert.equal(
+      Number(
+        (await c.db.get("SELECT COUNT(*) AS n FROM notifications WHERE object_type='catalog' AND resolved_at IS NULL"))
+          ?.n,
+      ),
+      0,
+    );
+    await scanMessages(c.db, new Date(now.getTime() + 2000));
+    assert.equal(Number((await c.db.get("SELECT COUNT(*) AS n FROM notifications WHERE object_type='catalog'"))?.n), 1);
   } finally {
     await c.dispose();
   }

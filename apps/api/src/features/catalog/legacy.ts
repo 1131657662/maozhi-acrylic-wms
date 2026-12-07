@@ -9,12 +9,21 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { p53CatalogReady } from '../../db/schema-support.ts';
-import { getVersion, head, insertEntries, nextOwnerVersionNo, ownerHead, readEntries } from './repository.ts';
+import {
+  assertOwnerCatalogReady,
+  getVersion,
+  head,
+  insertEntries,
+  nextOwnerVersionNo,
+  ownerHead,
+  readEntries,
+} from './repository.ts';
 import { catalogDiff, diffCounts } from './diff.ts';
 import { history } from './repository.ts';
 import { effectiveOwnerCapability, loadOwnerPreferences } from '../owner-capability/service.ts';
 
 export async function legacyOverview(db: Database) {
+  await assertOwnerCatalogReady(db);
   const current = await head(db);
   const version = current ? await getVersion(db, current.versionId) : null;
   const count = await db.get('SELECT COUNT(*) AS n FROM catalog_versions WHERE is_legacy=1');
@@ -27,7 +36,15 @@ export async function legacyOverview(db: Database) {
 }
 
 export function legacyVersions(db: Database, page: number) {
-  return history(db, page);
+  return assertOwnerCatalogReady(db).then(() => history(db, page));
+}
+
+/** 旧全局目录只读版本校验：旧库/非 legacy 版本明确失败，不误报缺列或可写。 */
+export async function readLegacyVersion(db: Database, versionId: number) {
+  await assertOwnerCatalogReady(db);
+  const version = await getVersion(db, versionId);
+  ensure(version.isLegacy, 'CATALOG_LEGACY_IMMUTABLE', '该版本不是旧全局目录，请从货主目录查看');
+  return version;
 }
 
 export interface CopyLegacyCommand {

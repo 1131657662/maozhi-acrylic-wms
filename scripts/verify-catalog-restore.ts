@@ -11,6 +11,7 @@ import { upload, publish, fact, actor } from '../apps/api/tests/catalog-fixture.
 import { recordFact } from '../apps/api/src/features/scan/service.ts';
 import { readEntries } from '../apps/api/src/features/catalog/repository.ts';
 import { contentHash, bytesHash } from '../apps/api/src/features/catalog/hash.ts';
+import { p53CatalogReady } from '../apps/api/src/db/schema-support.ts';
 
 async function sqlTransfer(database: string, path: string, direction: 'dump' | 'restore') {
   const config = adminConfig();
@@ -42,10 +43,11 @@ async function sqlTransfer(database: string, path: string, direction: 'dump' | '
 }
 async function fingerprint(db: Database) {
   const values = [];
+  const headTable = (await p53CatalogReady(db)) ? 'catalog_legacy_head' : 'catalog_head';
   for (const table of [
     'catalog_versions',
     'catalog_entries',
-    'catalog_head',
+    headTable,
     'scan_fact_context',
     'scan_facts',
     'scan_submissions',

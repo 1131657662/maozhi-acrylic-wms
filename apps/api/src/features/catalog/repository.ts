@@ -6,6 +6,12 @@ import type { CatalogEntry } from './hash.ts';
 import { isoDate } from '../../db/dates.ts';
 import { p53CatalogReady } from '../../db/schema-support.ts';
 
+/** 056 才有的 owner 目录/legacy 新接口：旧库 fail closed 409，不落到缺列 SQL 500。 */
+export async function assertOwnerCatalogReady(db: Database): Promise<void> {
+  if (!(await p53CatalogReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录迁移尚未完成，请先完成迁移', 409);
+}
+
 const baseVersionFields = `v.version_id AS versionId,v.upload_uuid AS uploadId,
   CASE WHEN a.version_id IS NOT NULL THEN 'abandoned' ELSE v.status END AS status,
   v.base_version_id AS baseVersionId,v.base_revision AS baseRevision,
@@ -129,6 +135,7 @@ export async function history(db: Database, page: number) {
   return { items: rows.map(versionRow), total };
 }
 export async function ownerHistory(db: Database, ownerCode: string, page: number) {
+  await assertOwnerCatalogReady(db);
   const total = Number(
     (
       await db.get("SELECT COUNT(*) AS n FROM catalog_versions WHERE owner_code=? AND status<>'staging'", [

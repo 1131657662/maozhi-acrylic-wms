@@ -8,7 +8,7 @@ import {
 import type { Database, Row } from '../../db/mysql.ts';
 import { p53CatalogReady } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
-import { entryRow, head, ownerHead } from './repository.ts';
+import { assertOwnerCatalogReady, entryRow, head, ownerHead } from './repository.ts';
 
 async function currentVersion(db: Database, ownerCode?: string) {
   if (ownerCode) {
@@ -23,6 +23,7 @@ async function currentVersion(db: Database, ownerCode?: string) {
 
 export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
   return db.readSnapshot(async (tx) => {
+    if (query.ownerCode) await assertOwnerCatalogReady(tx);
     const version = await currentVersion(tx, query.ownerCode);
     if (!version) return catalogSearchResultSchema.parse({ version, items: [], total: 0, ...query });
     const filter = query.q ? " AND (barcode LIKE ? ESCAPE '!' OR source_spec LIKE ? ESCAPE '!')" : '';
@@ -50,6 +51,7 @@ export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
 
 export async function summarizeCatalogSpecs(db: Database, ownerCode?: string) {
   return db.readSnapshot(async (tx) => {
+    if (ownerCode) await assertOwnerCatalogReady(tx);
     const version = await currentVersion(tx, ownerCode);
     if (!version) return catalogSpecSummaryResultSchema.parse({ version, items: [] });
     const rows = await tx.all(
@@ -72,12 +74,15 @@ export async function traceCatalogBarcode(
 ) {
   return db.readSnapshot(async (tx) => {
     const ownerAware = await p53CatalogReady(tx);
+    if (options.ownerCode) await assertOwnerCatalogReady(tx);
+    // 省略 ownerCode 仅兼容旧全局目录：只回放 legacy 版本，不跨货主汇总（T5 F9）。
+    const legacyOnly = options.legacyOnly || (ownerAware && !options.ownerCode);
     const clauses = ["e.barcode=?", "v.status IN ('validated','published')"];
     const values: (string | number)[] = [barcode];
     if (ownerAware && options.ownerCode) {
       clauses.push('v.owner_code=?');
       values.push(options.ownerCode);
-    } else if (ownerAware && options.legacyOnly) clauses.push('v.is_legacy=1');
+    } else if (ownerAware && legacyOnly) clauses.push('v.is_legacy=1');
     const rows = await tx.all(
       `SELECT e.*,CASE WHEN a.version_id IS NOT NULL THEN 'abandoned' ELSE v.status END AS status,
       v.created_at AS createdAt,v.published_at AS publishedAt
@@ -98,10 +103,15 @@ export async function traceCatalogBarcode(
 
 export async function lookupCatalogBarcode(db: Database, barcode: string, ownerCode?: string) {
   return db.readSnapshot(async (tx) => {
-    const version = await currentVersion(tx, ownerCode);
-    if (!version)
-      return catalogLookupResultSchema.parse({ found: false, barcode, version, entry: null, ownerCode: ownerCode ?? null });
     const ownerAware = await p53CatalogReady(tx);
+    if (ownerCode) await assertOwnerCatalogReady(tx);
+    const version = await currentVersion(tx, ownerCode);
+    if (!version) {
+      // 本货主尚无已发布 head 时也要判断他货主同码（SPEC §6.5）。
+      if (ownerCode && ownerAware && (await otherOwnerHasBarcode(tx, ownerCode, barcode)))
+        throw new AppError('BARCODE_OTHER_OWNER', '该条码属于其他货主目录，不能跨货主使用', 422);
+      return catalogLookupResultSchema.parse({ found: false, barcode, version, entry: null, ownerCode: ownerCode ?? null });
+    }
     const row = ownerAware
       ? await tx.get(
           `SELECT e.*,p.id AS product_ref,p.name AS product_name,p.external_code AS product_external_code
