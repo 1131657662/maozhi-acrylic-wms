@@ -65,6 +65,7 @@
 
 ## P5-3 货主能力档案与独立条码目录（2026-12-07 **实现/评审完成；L3 R3 未通过硬门禁（单测 1004/1004、目录 20/20 通过；主套件 461/463，仅既有 FL-09 2 条；R2 共享状态失败已由 T21 修复且未复现）；不可合并**；分支 `codex/p5-3-owner-capability-catalog`，worktree `.local/p5-3-work`，起点 `master@1f81cd9d`，产品/迁移/契约/Web `55474a6a`，测试 `d6a8ee57`，迁移 **055/056**，未合并/push）
 
+- **状态更正（2026-12-07 晚，当前基线）**：P5-3 已按用户批准的 FL-09 例外以 `--no-ff` 合并 master **`912ccc5d`** 并 push；**055/056 已应用本地预览**（`maozhi_preview_ee33f6c8441a55c0`，schema 56 条、末条 056；未写业务数据、生产未应用）。下文 T7 的“未合并/未应用预览/不可合并”为当时历史；L3 R3 数字与 FL-09 保持 OPEN 的事实不变。**下一批 P6-1。**
 - 口径：规格 [P5_3_SPEC.md](P5_3_SPEC.md)、设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)、`DECISION_LOG` P53-1…17；上游 [P5 交接登记](P5_HANDOVER_REGISTER.md) §6、[多货主规格](MULTI_OWNER_SPEC.md) §5/§7/§12、[多货主能力审计](MULTI_OWNER_CAPABILITY_AUDIT.md)。
 - **只读核对（2026-12-07）**：master `1f81cd9d`；054 已应用预览；下一号 055；`routes.ts` **32 path / 12 hideInMenu**、侧栏 **18**、报表分析 **5**（P5-3 不新增）；`master_owners` 只有 `preferred_measure_mode/preferred_pick_mode`；`custom_field_defs` 全局；`catalog_head id=1` 全局单目录；双计量已按行写聚合/桶。
 - **能力档案**：每货主连续版本 + 当前 head/revision；保存即生效、版本不可变、无回滚；新单绑定建单版本，旧单不回改。字段可见/必填/可搜索/导出（只收紧，`name/model` 不可隐藏/取消必填）、搜索展示顺序、计量默认+允许+商品覆盖、现场默认（两种始终可切换）、目录启用/列映射/单位/`full_exact` 解析。能力配置**不**新增页签/路由，挂 `/master-data?tab=owners` 行内“作业设置”抽屉。
@@ -78,6 +79,17 @@
 - **边界/不做**：多租户/RBAC、货主编码展示、通用截码、拖拽表单生成器、PDA/小程序/B9、库存键/桶键/流水/报表默认口径、目录自动建商品/批次、xlsx/csv、历史单迁移、能力版本回滚、全量 test/E2E、合并/push。
 - **t1 只改 docs**：不建 055/056、不改 `apps/`/`packages/`/`tests/`、不应用数据库、不合并/不 push；T2 从 T1 requirements 门禁通过后启动。
 - **t7 集成收口（2026-12-07，L3 R1/R2/R3 均未通过硬门禁 → 不可合并）**：验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)。产品/迁移/契约/Web `55474a6a`（T16 Web 修复；运行期他人 docs-only `79140999`=P53-19）；测试 `d6a8ee57`（T19 `b86d65c7` + T21 `d6a8ee57`，T20/T22 复审 pass）；worktree 干净、未合并/未 push。完整单测 `npm run test` R1 **tests 1004 / pass 978 / fail 26（exit 1，约 58.5 分钟）**：26 条全部为旧迁移链/旧库契约测试（055/056 在链头导致硬编码 down 错位 2 步、`fixture()` 默认种 owner 目录使 `rewindTo()` 被 056 down 守卫拒绝、`catalog-abandon-migration` 旧库上传断言应为 409 `SCHEMA_NOT_MIGRATED`）；P5-3 功能套件全部通过；归类 **测试**。完整 E2E R1 **未运行**（单测门禁确定性失败，按纪律不在同 SHA 追加/重跑）。**R2 `b86d65c7`**：单测 **1004/1004 通过（exit 0，58.8 分钟）**，完整 E2E 主套件 **417/463（46 failed，flaky=0，exit 1，69.4 分钟）**，目录套件运行至 9/20 被会话额度中断、未完成；失败已归因 **共享状态/测试隔离**（`owner-filter` spec 永久改共享货主 `preferred_measure_mode=piece_weight`，P5-3 起成为新单默认 → 缺桶 422/桶 UI 超时级联；`p5-3` spec 独立 7/7 通过），隔离 `p5-1` 单跑 7/7、`owner-filter→p5-1` 顺序 5 failed/18。**R3 `d6a8ee57`（第 3 次常规 L3，按 T7 派发合同）**：完整单测 **1004/1004 通过（exit 0，56.3 分钟）**；完整 E2E 主套件 **461/463（2 failed，均为既有 FL-09 `list-ux-a-resize` 拖拽长任务 51/55 ms，flaky=0，exit 1，57.3 分钟）**；目录套件 **20/20 通过（exit 0，6.0 分钟）**；R2 的共享状态级联未复现（`p5-1-trips-plan`、`p5-3` spec 均通过）。FL-09 隔离 repeat5 **10/10 通过、未复现**，按关闭标准保持 OPEN。**055/056 未应用预览**（54 条迁移、末条 054、无 055/056 表；指纹 126/4637/1393.1562、journal 846、bucket 0 未变）；生产/实体设备未验收。**下一步**：① 队长/用户决定既有 FL-09 是否按例外处理；② 用户明确批准 055/056 预览应用；③ 用户明确批准合并/push（`--no-ff`）。L3 未通过期间不得合并。
+
+## P6-1 库存三页（2026-12-07 **T1 requirements/design 完成（verdict=pass）；实现待 T2 后端 / T3 Web；未写产品代码/测试/迁移，未合并/push**；基线 **master `0f24d78f`**（P5-3 已合并、055/056 已应用本地预览）；分支/工期待实现开工时按队长派发创建，迁移 **无**）
+
+- 口径：页面/接口规格 [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md) §0；决策 [DECISION_LOG.md](DECISION_LOG.md) P61-1…12；设计来源 `STOCK_MODULE_REDESIGN_PROPOSAL.md` §4–§10、施工卡 `STOCK_MODULE_TEAM_ALIGNMENT.md` §3、视觉索引 `STOCK_MODULE_VISUAL_REFERENCES.md`；IA/页面清单 `WEB_UX_SPEC.md` §1/§14.6、`PAGE_INVENTORY.md`。
+- **范围**：`/stock` 库存概览、`/stock/query` 库存查询、`/stock/as-of` 截止库存；侧栏库存组 4→6；旧 `/stock?...` 以 `replace` 到 `/stock/query?...`；概览 4 KPI/每仓卡/最近 6 变动/提示；查询完整承接老列表+三快捷条件+仓库条+全筛选汇总/当前页合计+层视图；截止独立 URL/日期/KPI/仓库汇总/三 Tabs/分页/导出；1440/1280。
+- **API 边界**：新增 `GET /api/v1/web/stock/overview`；`GET /api/v1/web/lists/stock` 只增 `productModel/lastMovementAt/summary/warehouseFacets`；`GET /api/v1/stock/as-of` 增分页/排序/productModel/productCount/warehouseTotals；错误/权限/只读语义不变；无迁移。
+- **计数**：P5-3 后 32 path/12 hideInMenu/18 侧栏/5 报表 → **P6-1 后 34 path/12 hideInMenu/20 侧栏/5 报表**；业务页 32 = 20 侧栏 + 2 页头 + 10 隐藏；详情/隐藏路由留 **P6-5**。
+- **任务**：T1 规格/设计/台账（本行，2026-12-07 完成，verdict=pass）；T2 后端/契约/OpenAPI/定向测试（overview/list 扩展/as-of 扩展；无迁移；不改库存读模型/写链/权限）；T3 Web 三页/旧链接/下钻/侧栏/计数/1440-1280 截图/定向 E2E；T4 独立验证（三页/重定向/同快照/KPI/URL/待确认/负数/计数/视觉）；T5/T6 评审；T7 L3/验收/收口。顺序 T3 依赖 T2，T4 依赖 T3，T5/T6 依赖 T4，T7 依赖 T5/T6。
+- **验收**：P61-A1…A9 见 `STOCK_PAGE_SPEC` §0.7；重点：旧链接条件不丢、概览/查询同快照数字一致、查询完整承接老能力、截止待确认不计合计/未来 422/负数标签、34/20/5、1440/1280 无页面横滚、读操作库存/流水/审计零变化、无 P6-2..P6-4/详情/流水结构/迁移。
+- **边界/不做**：P6-2/P6-3/P6-4、仓库/商品详情页（P6-5）、库存流水结构、库存写链/口径/权限对象、迁移、新 UI 库/字体、查询高级筛选、合并/push。PDA/微信/B9 不动。
+- **T1 只改 docs**：不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`、不应用数据库、不合并/不 push；T2 从 T1 requirements 门禁通过后启动。
 
 ## P9 报表分析 REPORTS-v1（2026-12-06 **只登记，未开工**；排在 P8 之后、Web 全页面验收之前）
 
