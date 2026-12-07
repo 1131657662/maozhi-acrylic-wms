@@ -34,6 +34,29 @@ async function confirmedInbound(
   return receipt;
 }
 
+async function confirmedBucketInbound(db: Database, businessDate: string, weights: number[]) {
+  const receipt = await createInbound(
+    db,
+    {
+      ...newReceipt(),
+      businessDate,
+      lines: [
+        {
+          productCode: 'ACR-032',
+          packages: weights.length,
+          weightGrams: weights.reduce((sum, weight) => sum + weight, 0),
+          measureMode: 'piece_weight' as const,
+          pieceWeightsGrams: weights,
+        },
+      ],
+    },
+    randomUUID(),
+    actor,
+  );
+  await confirmInbound(db, receipt.id, randomUUID(), actor);
+  return receipt;
+}
+
 async function pendingInbound(
   db: Database,
   businessDate: string,
@@ -297,6 +320,69 @@ test('P6-1 概览/截止在 043 旧库可用：无桶表、无层列不 500', as
     assert.equal(asOf.page, 1);
     assert.deepEqual(asOf.totals, { packages: 0, weightGrams: 0, productCount: 0 });
     console.log(`P61_OLDDB onHand=${JSON.stringify(overview.totals.onHand)} asOf=${JSON.stringify(asOf.totals)}`);
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P6-1 overview/list eligible 对齐：无资格商品聚合行不计入，eligible 商品与桶层不变', async () => {
+  const context = await numberingFixture();
+  try {
+    const today = shanghaiToday();
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible,origin_kind)
+       VALUES('ACR-X',UUID(),'DEMO-SUPPLIER','无库存资格样本',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,0,'legacy')`,
+    );
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('DEMO-WH','DEMO-SUPPLIER','ACR-X',(SELECT id FROM master_products WHERE code='ACR-X'),33,'10.0740',0)`,
+    );
+    // eligible 商品新增 2 个实桶（1 件 = 1 包），聚合层保持 6 包/1.8t。
+    await confirmedBucketInbound(context.db, today, [302500, 302500]);
+
+    const overview = stockOverviewSchema.parse(await readStockOverview(context.db));
+    const list = webStockListSchema.parse(
+      (await context.web.get('/api/v1/web/lists/stock').query({ scope: 'inventory', pageSize: 50 }).expect(200))
+        .body.data,
+    );
+    // 只算 eligible：6 包/1.8t（聚合）+ 2 件/0.605t（实桶）；不含 ACR-X 的 33 包/10.074t。
+    assert.deepEqual(overview.totals.onHand, { packages: 8, weightGrams: 2_405_000 });
+    assert.equal(overview.totals.productCount, 1);
+    assert.deepEqual(list.summary.onHand, overview.totals.onHand);
+    assert.deepEqual(list.summary.pending, overview.totals.pending);
+    assert.deepEqual(list.summary.available, overview.totals.available);
+    assert.equal(list.summary.productCount, overview.totals.productCount);
+    assert.deepEqual(overview.warehouses[0]!.topProducts[0]!.packages, 8);
+    const aged = overview.aging.buckets.reduce((sum, value) => sum + value, 0) + overview.aging.unagingGrams;
+    assert.equal(aged, overview.totals.onHand.weightGrams, 'eligible 库龄合计仍与在库对平');
+
+    assert.ok(!list.items.some((row) => row.productCode === 'ACR-X'), '无资格商品不进入库存行');
+    const item = list.items.find((row) => row.productCode === 'ACR-032')!;
+    assert.deepEqual(item.layers.aggregate.onHand, { packages: 6, weightGrams: 1_800_000 });
+    assert.deepEqual(item.bucket, { pieces: 2, weightGrams: 605_000 });
+    assert.deepEqual(item.total, { packages: 8, weightGrams: 2_405_000 });
+    assert.deepEqual(list.bucketSubtotal, { packages: 2, weightGrams: 605_000 });
+    const aggregateList = webStockListSchema.parse(
+      (
+        await context.web
+          .get('/api/v1/web/lists/stock')
+          .query({ scope: 'inventory', layer: 'aggregate', pageSize: 50 })
+          .expect(200)
+      ).body.data,
+    );
+    assert.equal(aggregateList.total, 1);
+    assert.ok(!aggregateList.items.some((row) => row.productCode === 'ACR-X'));
+    const aggregate = await context.db.get(
+      "SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code='ACR-032'",
+    );
+    assert.deepEqual(
+      { packages: Number(aggregate!.packages), weightGrams: Number(aggregate!.weight_tonnes) * 1_000_000 },
+      { packages: 6, weightGrams: 1_800_000 },
+      'eligible 商品聚合行保持原值',
+    );
+    console.log(
+      `P61_ELIGIBLE onHand=${JSON.stringify(overview.totals.onHand)} summary=${JSON.stringify(list.summary.onHand)} ineligible_excluded=true buckets=2/605000`,
+    );
   } finally {
     await context.dispose();
   }

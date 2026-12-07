@@ -457,7 +457,11 @@ export async function cellBalances(db: Database, filter: CellFilter = {}, at?: C
       s.packages AS agg_packages,s.weight_tonnes AS agg_tonnes,0 AS bucket_pieces,0 AS bucket_grams,
       s.source_row_json
     FROM ${table} s
-    ${eligible || filter.source ? 'JOIN master_products p ON p.code=s.product_code' : ''}
+    ${
+      eligible || filter.source
+        ? `JOIN master_products p ON p.code=s.product_code${eligible ? ' AND p.inventory_eligible=1' : ''}`
+        : ''
+    }
     WHERE s.source_del_flag=0${aggregateParts.sql}`;
   const bucket = bucketsReady
     ? ` UNION ALL SELECT b.warehouse_code,b.owner_code,p.code,
