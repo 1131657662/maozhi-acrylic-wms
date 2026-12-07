@@ -72,7 +72,7 @@
 - **独立目录**：`catalog_versions.owner_code/owner_version_no/is_legacy/capability_version_id` + `catalog_owner_heads`；同货主完整码唯一、不同货主同码并存；按货主连续版本/原文件/旧版回放；Web 只供查资料/预填，不写库存、不截前三位；查码只查本货主当前版，他货主同码 422。
 - **旧全局目录**：现有版本全部 legacy/owner=NULL，不自动归属；`catalog_head` 冻结为只读 `catalog_legacy_head`；管理员可“复制为货主候选”（条目/原文件/哈希原样、不重新解析、不改码）再发布；原版本/扫描事实不变。
 - **055/056 判断**：055 能力档案（`owner_capability_versions`/`owner_capability_heads` + 入库/出库单 `capability_version_id` 可空）；056 目录 owner 化（owner/版本号/head 表/条目商品映射/旧 head 冻结）；056 依赖 055；down 有版本/绑定/owner 目录/商品映射拒绝；旧库新接口 409 `SCHEMA_NOT_MIGRATED`。**P12-1 原登记 055 顺延 057+**（P53-13）。
-- **权限/审计/错误码**：读登录态；能力保存、目录上传/复制/放弃/重建/发布 admin；operator 写 403 零写入；`owner.capability.save`/`catalog.upload|publish|copy_legacy` 审计；写命令幂等；错误码见 `P5_3_SPEC` §8。
+- **权限/审计/错误码**：读登录态；能力保存 admin；**目录上传候选 operator+admin（只建候选、不发布）**；目录复制/放弃/重建/发布 admin；operator 候选上传 200、其余写 403 零写入；`owner.capability.save`/`catalog.upload|publish|copy_legacy` 审计；写命令幂等；错误码见 `P5_3_SPEC` §8。
 - **验收**：A1–A11（双计量/第三家/同码/不截码/旧版回放）+ P53-B1…P53-B7（能力档案/目录配置/权限/审计/幂等）+ P53-M1/P53-M2（055/056 up/down/回放）；第三家为合成数据、全部经配置/API 建立，不写死中新/加成。T4 独立验证、T5/T6 评审、T7 L3。
 - **任务**：T1 规格/设计/口径（本行，已完成）；T2 055/056 + 后端/契约/OpenAPI/定向测试；T3 Web 抽屉/`/catalog` 按货主/入出库表单与详情 + E2E/截图/impact-map；T4 独立验证；T5/T6 评审；T7 收口。
 - **边界/不做**：多租户/RBAC、货主编码展示、通用截码、拖拽表单生成器、PDA/小程序/B9、库存键/桶键/流水/报表默认口径、目录自动建商品/批次、xlsx/csv、历史单迁移、能力版本回滚、全量 test/E2E、合并/push。
