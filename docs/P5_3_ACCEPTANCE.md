@@ -1,9 +1,9 @@
 # P5-3 验收：货主能力档案与独立条码目录
 
 > 批次：P5-3（[P5 交接登记](P5_HANDOVER_REGISTER.md) §2 顺序 6）；分支 `codex/p5-3-owner-capability-catalog`（起点 `master@1f81cd9d`），worktree `.local/p5-3-work`。
-> 依据：[P5_3_SPEC.md](P5_3_SPEC.md)、[P5_3_DESIGN.md](P5_3_DESIGN.md)、`DECISION_LOG` P53-1…19、[P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)（模板）、T4 独立验证（L2）、T5/T6 评审与 T13/T15/T17 复审、T14/T16/T19 修复、T18 文档登记、T20 复审、T7 L3 R1/R2。
+> 依据：[P5_3_SPEC.md](P5_3_SPEC.md)、[P5_3_DESIGN.md](P5_3_DESIGN.md)、`DECISION_LOG` P53-1…19、[P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)（模板）、T4 独立验证（L2）、T5/T6 评审与 T13/T15/T17 复审、T14/T16/T19 修复、T18 文档登记、T20 复审、T21 E2E 隔离修复与 T22 复审、T7 L3 R1/R2/R3。
 > 边界：区分**代码完成 / 构建通过 / L3 单测 / L3 E2E / 预览库只读核对 / 生产与实体设备验收**。
-> **当前状态：实现与评审完成；L3 R2（`b86d65c7`）完整单测通过（1004/1004），但完整 E2E 主套件未通过（463 项中 46 failed、flaky=0），目录套件运行至 9/20 被会话额度中断、未完成 → 本批 L3 未通过、不可合并。失败已缩小复现并归类为“共享状态（测试隔离）”：`owner-filter` spec 永久改写共享货主计量偏好，P5-3 起该偏好成为新单默认，导致后续 spec 级联失败；P5-3 spec 的 3 条失败为发布门禁被前序旧协议请求占用（独立运行 7/7 通过）。055/056 未应用预览；生产/实体设备未验收；未合并/未 push。**
+> **当前状态：实现与评审完成；L3 R3（`d6a8ee57`）完整单测通过（1004/1004），完整 E2E 目录套件 20/20 通过，完整 E2E 主套件 461/463（2 failed，均为既有 FL-09 拖拽长任务 51/55 ms 超 50 ms 阈值，flaky=0）→ 按 L3 硬门禁**未通过**、不可合并。R2 的共享状态/测试隔离失败已由 T21 `d6a8ee57` 修复、T22 复审 pass，并在 R3 全量顺序中未复现（`p5-1-trips-plan`、`p5-3` spec 均通过，无 `BUCKET_REQUIRED`/`CATALOG_PUBLISH_BLOCKED`）；FL-09 为既有 OPEN 环境项（用户 2026-11-30 已接受 L-6 例外，但例外≠关闭，也不等于本批自动可合并），隔离 `--repeat-each=5` 10/10 通过、未复现。055/056 未应用预览；生产/实体设备未验收；未合并/未 push。**
 
 ## 1. 交付事实
 
@@ -11,12 +11,12 @@
 |---|---|
 | 分支 / worktree | `codex/p5-3-owner-capability-catalog` / `.local/p5-3-work` |
 | 起点 | `master@1f81cd9d`（P5-2 已合并、054 已应用预览） |
-| 产品/测试 SHA | **`b86d65c7`**（T19 仅测试修复：16 个 `apps/api/tests/` 路径含新增 `p53-fixture.ts`；产品/迁移/契约/Web 字节仍为 `55474a6a`） |
-| L3 SHA | **R1 `55474a6a`（未通过：单测 978/1004，26 failed）；R2 `b86d65c7`（未通过：单测 1004/1004，但主套件 417/463 中 46 failed；目录未完成）** |
-| 收口 docs | `0368ffd8`（R1 失败记录）+ 本次 T7 R2 收口 docs（仅 docs；不改变产品/测试字节） |
+| 产品/测试 SHA | 产品/迁移/契约/Web **`55474a6a`**（T16）；测试 **`d6a8ee57`**（T19 `b86d65c7` 旧迁移链/旧库测试修复 + T21 `d6a8ee57` E2E 共享状态/发布门禁隔离修复；T20/T22 复审 pass） |
+| L3 SHA | **R1 `55474a6a`（未通过：单测 978/1004，26 failed）；R2 `b86d65c7`（未通过：单测 1004/1004，主套件 417/463 中 46 failed；目录 9/20 中断）；R3 `d6a8ee57`（未通过硬门禁：单测 1004/1004、主套件 461/463 中 2 failed 均为 FL-09、目录 20/20）** |
+| 收口 docs | `0368ffd8`（R1）+ `3ff35c60`（R2）+ 本次 T7 R3 收口 docs（仅 docs；不改变产品/测试字节） |
 | 迁移 | **055** `owner_capability_versions`/`owner_capability_heads` + 入库/出库 `capability_version_id`；**056** 目录 owner 化（owner 列/版本号/heads/条目商品映射/旧 `catalog_head`→只读 `catalog_legacy_head`）；不改库存键/桶键/`stock_journal`/报表默认口径 |
 | 预览 055/056 | **未应用**：`maozhi_preview_ee33f6c8441a55c0` 54 条迁移（末条 `054_p52_owner_statements`）；无 `catalog_owner_heads`/`catalog_legacy_head`/`owner_capability_*`；服务仍 P5-2 树（`X-Preview-Head=94815dcc`）；指纹 126 行/4637 包/1393.1562 吨、journal 846、bucket 0 未变 |
-| 合并 / 推送 | **未合并、未 push**（origin/master 仍 `1f81cd9d`；分支领先 15 个提交，含 R2 收口 docs） |
+| 合并 / 推送 | **未合并、未 push**（origin/master `92f2521`，分支基于 `1f81cd9d`；R3 收口 docs 前分支领先 16 个提交） |
 | 页面计数 | `routes.ts` **32 path / 12 hideInMenu / 18 侧栏 / 5 报表**；未改 `routes.ts` |
 
 ### 1.1 提交链（`1f81cd9d..HEAD`）
@@ -31,6 +31,8 @@
 | `79140999` | T18 docs：通知目录新鲜度口径（P53-19） |
 | `0368ffd8` | T7 R1 收口 docs：L3 R1 单测失败记录（仅 docs） |
 | `b86d65c7` | T19 测试修复：21 个旧迁移/旧库测试适配 055/056（`rewindP53Migrations`/`clearP53OwnerData`/fixture 表存在判断/旧库上传断言 409），T20 pass |
+| `3ff35c60` | T7 R2 收口 docs：L3 R2 单测通过、主套件 46 failed / 目录中断与共享状态根因（仅 docs） |
+| `d6a8ee57` | T21 E2E 测试修复：`owner-filter` 恢复共享货主偏好、p5-3 发布前清理无交接引用的门禁活动；T22 pass（仅 2 个 `tests/e2e/` 路径） |
 
 ### 1.2 交付内容
 
@@ -42,7 +44,7 @@
 
 ## 2. 验收结果（P53-A1…A11 + B1…B7 + M1/M2）
 
-> 细项证据来源：**T4 L2 独立验证 @ `0ee46b9b`**（`.local/p5-3-test-ledger.md` §3–§5：独立脚本 PASS 7+8+5+2、定向 API 4/4、回归 32/32、显式 E2E）；T14/T16/T19 修复面经 T15/T13/T17/T20 评审 pass；**最终 SHA `b86d65c7` 的 P5-3 功能测试在 L3 R2 完整单测中全部通过**（p5-3-capability / catalog-owner / dual-measure / edit-measure / audit-registry / 056 通知扫描 / 目录 OpenAPI / 055-056 迁移）。
+> 细项证据来源：**T4 L2 独立验证 @ `0ee46b9b`**（`.local/p5-3-test-ledger.md` §3–§5：独立脚本 PASS 7+8+5+2、定向 API 4/4、回归 32/32、显式 E2E）；T14/T16/T19/T21 修复面经 T15/T13/T17/T20/T22 评审 pass；**最终 SHA `d6a8ee57` 的 P5-3 功能测试在 L3 R3 完整单测中全部通过**（p5-3-capability / catalog-owner / dual-measure / edit-measure / audit-registry / 056 通知扫描 / 目录 OpenAPI / 055-056 迁移），`p5-3-owner-capability-catalog` E2E 在 R3 全量主套件顺序中通过（无 `CATALOG_PUBLISH_BLOCKED`）。
 
 | # | 验收点 | 结果 | 证据摘要 |
 |---|---|---|---|
@@ -112,7 +114,22 @@
 2. `p5-3-owner-capability-catalog.spec.ts` 发布前清理/确认旧协议待补传门禁（或在 spec 内显式处理 handoff），保证在完整套件顺序下也能发布；不得删断言或放宽门禁。
 3. 修复落**新提交（新 SHA）**，再做本批**第 3 次常规 L3**（需用户批准）：完整 test + 完整 E2E 主/目录分别、`retries=0`；禁止同 SHA 重跑。
 
-### 3.3 L0 / 构建（非 T7 重跑，沿用成员记录）
+**执行结果（T21 `d6a8ee57`，T22 pass，R3 验证）**：T21 仅改 2 个 `tests/e2e/` 路径——`owner-filter.spec.ts` 在 `beforeAll` 读取并保存 `default_customer_code/preferred_measure_mode/preferred_pick_mode` 原值（含 NULL），`afterAll` 在 `finally` 恢复；`p5-3-owner-capability-catalog.spec.ts` 发布前删除无 `pda_handoff_clients` 引用的 `catalog_client_activity` 残留（不放宽 `CATALOG_PUBLISH_BLOCKED`、不触碰扫描事实/交接记录）。T22 复审 pass（+60/-0，无产品/API/契约/迁移/Web 改动）。R3 全量顺序中 `p5-1-trips-plan`、`p5-3` spec 均通过，无 `BUCKET_REQUIRED`/`CATALOG_PUBLISH_BLOCKED` 失败——R2 的 46 条级联未复现。
+
+### 3.3 L3 R3 @ `d6a8ee57`（第 3 次常规 L3，未通过硬门禁）
+
+| 项 | 结果 |
+|---|---|
+| 完整单测 `npm run test` | **通过：tests 1004 / pass 1004 / fail 0 / skipped 0，duration 3,377,829.65 ms（约 56.3 分钟），exit 0** |
+| 完整 E2E 主套件（4313/5176，`retries=0`，workers=1） | **461 passed + 2 failed / 463，flaky 0，skipped 0，duration 3,438,282 ms（约 57.3 分钟），exit 1** |
+| 完整 E2E 目录套件（4312/5175，`retries=0`，workers=1） | **20/20 passed，flaky 0，skipped 0，duration 357,978 ms（约 6.0 分钟），exit 0** |
+| 套件汇总 | `summary.json`：`ok=false`、`exitCode=1`（主套件 2 failed；目录通过） |
+| 失败项 | `list-ux-a-resize.spec.ts:50` inbound 长任务 **51 ms**、outbound **55 ms**，均超过 `>50ms` 断言——既有 **FL-09**（环境/性能阈值；本批未改该 spec 与拖拽路径） |
+| 隔离复现 | `list-ux-a-resize.spec.ts --repeat-each=5 --retries=0`：**10/10 passed（2.2 分钟，exit 0）**；本轮未复现，FL-09 保持 OPEN |
+| 纪律 | 同一 SHA、同一命令与参数只跑一次；未使用 retries 刷绿、未同 SHA 重跑；主/目录分别记录、分别判定 |
+| 证据 | `.local/evidence/p5-3-t7-l3-r3/`：`unit-test.log`；`e2e/{report.json,main.log,catalog.log,catalog.json,summary.json,e2e-api.log,artifacts-main/}`（2 条失败 trace/截图，隔离前已冻结）；`e2e-console.log`；`fl-09-isolate-repeat5.log`；台账 §14（`E2E_FLAKE_LEDGER` R32） |
+
+### 3.4 L0 / 构建（非 T7 重跑，沿用成员记录）
 
 | 项 | 结果 |
 |---|---|
@@ -120,11 +137,11 @@
 | `npm run build` | T14/T16/T19 分别记录 exit 0（typecheck + Web 构建；T7 未重跑） |
 | `npm run openapi` | T14 已重生成；T15 用生成器逐字节比对一致 |
 
-### 3.4 预览核对（只读，2026-12-07 T7）
+### 3.5 预览核对（只读，2026-12-07 T7 R3 复核）
 
-- 5174 Web / 4311 API 仍为 **P5-2 树**（`X-Preview-Head=94815dcc`、`X-Preview-Branch=codex/p5-2-owner-statements`、`X-Preview-Dirty=false`），`/api/v1/health` 200、`/inbound` 200。
-- 预览库 `maozhi_preview_ee33f6c8441a55c0`：`schema_migrations` **54 条**（05x 为 050–054，末条 `054_p52_owner_statements`）；表集合仅 `catalog_head`。
-- 库存指纹 126 行/4637 包/1393.1562 吨、`stock_journal` 846、`stock_buckets` 0（未写业务数据）。
+- 5174 Web / 4311 API 仍为 **P5-2 树**（`X-Preview-Head=94815dcc`、`X-Preview-Branch=codex/p5-2-owner-statements`、`X-Preview-Dirty=false`），`/api/v1/health` 200、`/inbound` 200（2026-12-07 复核）。
+- 预览库 `maozhi_preview_ee33f6c8441a55c0`：`schema_migrations` **54 条**（05x 为 050–054，末条 `054_p52_owner_statements`）；表集合仅 `catalog_head`，无 `catalog_owner_heads`/`catalog_legacy_head`/`owner_capability_*`；`catalog_versions` 1 行（legacy）。
+- 库存指纹 126 行/4637 包/1393.1562 吨、`stock_journal` 846、`stock_buckets` 0（未写业务数据；与 R1/R2 一致）。
 - 结论：**055/056 未应用预览**（需用户批准）；本次只读，未建表/未迁移/未写样本库。
 
 ## 4. 已知差异与低风险残留（不阻断行为，但需后续收口）
@@ -138,18 +155,19 @@
 | R5 | T11 后 dashboard 目录块只读 legacy 当前版，不展示 owner 目录 | 设计口径（T11 目标） |
 | R6 | 审计新增 owner/版本/哈希字段在 `changes.ts` 无业务标签，结构化变更表不展示（原始数据可查） | 低风险；补标签时注意不显示货主编码 |
 | R7 | T19 测试 helper `clearP53OwnerData` 注释称“不触碰 legacy 全局目录与扫描事实”，实现会把 owner 条目相关 `scan_facts/context` 改指 legacy 或删除（legacy 与业务数据不动） | **仅测试专用 helper**，T20 已登记为非阻断观察；不阻塞，不改产品/测试 |
-| R8 | E2E 共享库状态污染：`owner-filter` 永久改货主计量偏好（P1-3 遗留假设）× P5-3 起偏好成为新单默认 → 46 条级联失败；p5-3 spec 发布门禁受前序旧协议请求影响 | 见 §3.2 修复要求（测试修复 + 新 SHA + 第 3 次 L3） |
-| FL | 本批 L3 R2 为**单测通过、E2E 共享状态失败**；未新增 E2E flaky（flaky=0）；既有 FL-09/11/13/14 保持 OPEN | 按 `E2E_FLAKE_LEDGER` R30/R31 记录 |
+| R8 | E2E 共享库状态污染：`owner-filter` 永久改货主计量偏好（P1-3 遗留假设）× P5-3 起偏好成为新单默认 → 46 条级联失败；p5-3 spec 发布门禁受前序旧协议请求影响 | **已修复**：T21 `d6a8ee57` 恢复货主偏好、发布前清理无交接引用门禁活动；T22 pass；R3 全量顺序未复现（p5-1/p5-3 均通过） |
+| R9 | FL-09：`list-ux-a-resize.spec.ts:50` 拖拽长任务 51/55 ms 超 50 ms 阈值 | 既有 OPEN 环境/性能项；本批未改该 spec/拖拽路径；隔离 repeat5 10/10 通过、未复现；不关闭 |
+| FL | 本批 L3 R3 为**单测通过、目录 20/20 通过、主套件仅 FL-09 2 条失败（flaky=0）**；R2 共享状态失败已修复且未复现；未新增 E2E flaky；FL-09/11/13/14 保持 OPEN | 按 `E2E_FLAKE_LEDGER` R30/R31/R32 记录 |
 
 ## 5. 三个结论（分离）
 
-1. **L3 是否通过**：**未通过**。R1 `55474a6a`：单测 978/1004（26 failed）、E2E 未运行；**R2 `b86d65c7`：单测 1004/1004 通过，但完整 E2E 主套件 417/463（46 failed，flaky=0，exit 1），目录套件运行至 9/20 被额度中断、未完成**。主/目录均未判定为通过；同 SHA 未重跑，未用 retries 刷绿。
-2. **失败/flaky 是否可归因、是否关闭**：**已归因（共享状态 / 测试隔离）**，并已缩小复现：`p5-1` 单跑 7/7 通过、`owner-filter → p5-1` 顺序 5 failed（确定性），`p5-3` spec 独立 7/7 通过。**未关闭**：需测试修复（owner-filter 恢复货主偏好 + p5-3 发布门禁隔离）落新 SHA，再做第 3 次 L3；既有 FL 状态不变（flaky=0 无新增）。
-3. **是否可合并**：**不可合并**。前置：测试修复 → 新 SHA → 第 3 次常规 L3（需用户批准）通过 → 用户明确批准 055/056 预览应用 → 用户明确批准合并（`--no-ff`）。L3 未通过 ≠ 可合并；本批未合并、未 push。
+1. **L3 是否通过**：**未通过（硬门禁）**。R1 `55474a6a`：单测 978/1004（26 failed）、E2E 未运行；R2 `b86d65c7`：单测 1004/1004 通过，但主套件 417/463（46 failed）、目录 9/20 中断；**R3 `d6a8ee57`（第 3 次常规 L3）：单测 1004/1004 通过、目录 20/20 通过、主套件 461/463（2 failed，均为既有 FL-09 长任务 51/55 ms，flaky=0，exit 1）**。主套件非全绿 → 未判定 L3 通过；同一 SHA 未重跑、未用 retries 刷绿。
+2. **失败/flaky 是否可归因、是否关闭**：R2 的共享状态/测试隔离失败**已归因并已修复**（T21 `d6a8ee57`，T22 pass），R3 全量顺序未复现（`p5-1-trips-plan`、`p5-3` spec 均通过）。R3 唯一失败为**既有 FL-09**（环境/性能阈值），**未关闭**：隔离 `list-ux-a-resize.spec.ts --repeat-each=5` **10/10 通过、未复现**，但按关闭标准一次隔离通过不构成关闭；FL-09/11/13/14 均保持 OPEN，本轮 flaky=0、未新增 FL。
+3. **是否可合并**：**当前不可合并**。前置：① 既有 FL-09 是否按用户例外处理（2026-11-30 的 L-6 例外针对当时加载态批，未自动延伸至本批，需用户明确认定）；② 如按例外继续，仍需用户明确批准 055/056 预览应用；③ 合并/push 需用户明确批准（`--no-ff`）。L3 未通过 ≠ FL-09 关闭 ≠ 可合并；本批未合并、未 push。
 
 ## 6. 边界与后续
 
 - **明确不做**（本批）：多租户/组织权限/复杂 RBAC/审批、货主编码展示、通用截码/条码含义解析、通用拖拽表单生成器、PDA/小程序/B9、库存键/桶键/`stock_journal`/报表默认口径/`StockBalance` 改动、xlsx/csv 目录格式与自动建商品/批次、历史单据迁移、能力版本回滚。
 - **生产/实体设备未验收**：本文件只覆盖本地合成库、L2 独立验证与 L3 自动化证据；不得写成已上线。
-- **证据边界（如实记录）**：R2 主套件失败用例的 `trace.zip`/截图/`error-context` 目录在随后单 spec 隔离运行时被 Playwright `outputDir` 清理覆盖，E2E API 日志（`e2e-api.log`）亦在隔离运行启动时被截断未保留；已冻结 JSON 报告（`report.json`，含每条失败与错误消息）、`main.log`、runner `e2e.log`、`catalog.log`（中断片段）、`main-failures*.json` 与两份隔离运行日志，见 `.local/evidence/p5-3-t7-l3-r2/`。
-- **下一步（按顺序）**：① T2/后端（测试面）按 §3.2 修复 `owner-filter` 与 p5-3 发布门禁隔离；② 新提交（新 SHA）；③ 经用户批准后做本批第 3 次常规 L3（完整 `npm run test` + 完整 `npm run test:e2e` 主/目录分别、`retries=0`）；④ L3 通过并经用户批准后应用 055/056 预览；⑤ 合并/push 需用户明确批准（`--no-ff`）。
+- **证据边界（如实记录）**：R2 主套件失败用例的 `trace.zip`/截图/`error-context` 目录在随后单 spec 隔离运行时被 Playwright `outputDir` 清理覆盖，E2E API 日志亦被截断；已冻结 JSON 报告、`main.log`、runner `e2e.log`、`catalog.log` 与隔离日志，见 `.local/evidence/p5-3-t7-l3-r2/`。**R3 已在隔离前先冻结** `report.json`、`main.log`、`catalog.log/json`、`summary.json`、`e2e-api.log` 与 `artifacts-main/`（2 条 FL-09 trace/error-context/截图），见 `.local/evidence/p5-3-t7-l3-r3/`。
+- **下一步（按顺序）**：① 队长/用户决定既有 FL-09 是否按例外处理（如按例外，需明确记录“L3 主套件 461/463、仅 FL-09、不阻断本批”）；② 用户明确批准 055/056 预览应用（本批未应用）；③ 用户明确批准合并/push（`--no-ff`）；④ L3 未通过期间不得合并，FL-09 保持 OPEN。
