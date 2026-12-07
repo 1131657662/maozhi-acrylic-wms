@@ -57,8 +57,16 @@ test('023 非空 down 在任何DDL及迁移状态改变之前拒绝', async () =
   const c = await catalogFixture();
   try {
     await rewindTo(c.db, '023_catalog_candidate_abandons');
-    const v = (await upload(c.db, '')).version!;
-    await abandonCandidate(c.db, { versionId: v.versionId, key: randomUUID(), reason: '保留证据', actor });
+    // 未应用 055/056 的旧库：owner 目录上传已 fail closed 409。
+    await assert.rejects(upload(c.db, ''), { code: 'SCHEMA_NOT_MIGRATED', status: 409 });
+    const versionId = Number(
+      (await c.db.get('SELECT version_id FROM catalog_versions ORDER BY version_id DESC LIMIT 1'))?.version_id,
+    );
+    await c.db.run(
+      `INSERT INTO catalog_candidate_abandons(version_id,reason,actor,operation_id,created_at)
+      VALUES(?,?,?,?,UTC_TIMESTAMP(3))`,
+      [versionId, '保留证据', 'owner', randomUUID()],
+    );
     const before = await c.db.all('SELECT * FROM catalog_candidate_abandons'),
       statements: string[] = [];
     const connection = c.db.withConnection.bind(c.db);

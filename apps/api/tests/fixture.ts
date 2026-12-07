@@ -15,7 +15,13 @@ export async function fixture(through?: string, options: { ownerCatalog?: boolea
     await seedDemo(db, 'test-only-password');
     // P5-3 合成测试夹具：旧全局目录不自动归属，但测试显式复制为默认货主已发布目录，
     // 让既有扫码/写路径用例继续按货主当前目录工作（产品代码生产路径不做自动归属）。
-    if (options.ownerCatalog !== false && (await p53CatalogReady(db))) await seedOwnerCatalog(db);
+    // through<006 的旧库还没有 catalog_versions；p53CatalogReady 的 SHOW COLUMNS 会抛缺表。
+    if (
+      options.ownerCatalog !== false &&
+      (await db.get("SHOW TABLES LIKE 'catalog_versions'")) &&
+      (await p53CatalogReady(db))
+    )
+      await seedOwnerCatalog(db);
   } catch (error) {
     await dispose();
     throw error;

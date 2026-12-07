@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { rewindP53Migrations } from './p53-fixture.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -153,6 +154,8 @@ test('P2-5 038 建 custom_field_index + 回填任务表：列/主键/CHECK 就�
       VALUES('inbound_header','doc-1','contract_no','HT-1',UTC_TIMESTAMP(3))`,
     );
     // 有索引数据时拒绝回退（派生数据也要显式确认，避免静默丢弃回填结果）。
+    await rewindP53Migrations(db);
+
     await migrateDown(db); // 054 P5-2 月单/趟级更正链（空表）
     await migrateDown(db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）

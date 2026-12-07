@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { rewindP53Migrations } from './p53-fixture.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fixture, actor } from './fixture.ts';
@@ -129,6 +130,8 @@ test('P5-1 053 down：仅有已确认趟次可回退并再 up；开放趟次/计
     const order = await plan(c.db);
     await confirm(c.db, order.id);
     await migrateUp(c.db);
+    await rewindP53Migrations(c.db);
+
     await migrateDown(c.db); // 054 P5-2 月单/趟级更正链（空表）
     await migrateDown(c.db); // 053 P5-1
     assert.equal(await c.db.get("SHOW COLUMNS FROM outbound_shipments LIKE 'trip_id'"), undefined);
@@ -148,6 +151,8 @@ test('P5-1 053 down：仅有已确认趟次可回退并再 up；开放趟次/计
        VALUES(?,?,1,'loading','P51-M','owner',UTC_TIMESTAMP(3))`,
       [randomUUID(), order.id],
     );
+    await rewindP53Migrations(open.db);
+
     await migrateDown(open.db); // 054 P5-2 月单/趟级更正链（空表）
     await assert.rejects(migrateDown(open.db), /未确认\/已取消的趟次/);
   } finally {
@@ -162,6 +167,8 @@ test('P5-1 053 down：仅有已确认趟次可回退并再 up；开放趟次/计
        VALUES(?,?,1,'测试变更',0,'owner',UTC_TIMESTAMP(3))`,
       [randomUUID(), order.id],
     );
+    await rewindP53Migrations(change.db);
+
     await migrateDown(change.db); // 054 P5-2 月单/趟级更正链（空表）
     await assert.rejects(migrateDown(change.db), /outbound_plan_changes/);
   } finally {

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { rewindP53Migrations } from './p53-fixture.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
@@ -169,6 +170,8 @@ test('P3-3b2b1 047 up/down/再 up：盘点头分层、桶键快照/读数、约�
     // down 守卫：桶层盘点头即拒绝；即使表头清掉，表内数据仍由 guardedTables 拒绝。
     const snapshotStructure = await showCreate(c.db, 'stocktake_bucket_snapshots');
     const readingStructure = await showCreate(c.db, 'stocktake_bucket_readings');
+    await rewindP53Migrations(c.db);
+
     await migrateDown(c.db); // 054 P5-2 月单/趟级更正链（空表）
     await migrateDown(c.db); // 053 P5-1 趟次/计划变更（空证据，结构回退）
     await migrateDown(c.db); // 052 P5-0 发货行四态/盘盈货主（空证据，结构回退）
