@@ -1,8 +1,12 @@
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Database } from './mysql.ts';
 import { initializeCatalogV1 } from './catalog-bootstrap.ts';
 import { decimalToGrams } from './weight.ts';
-import type { CatalogEntry } from '../features/catalog/hash.ts';
+import { contentHash, type CatalogEntry } from '../features/catalog/hash.ts';
+import { insertEntries } from '../features/catalog/repository.ts';
+import { catalogDiff, diffCounts } from '../features/catalog/diff.ts';
 import { backfillSeedSearchText } from '../features/master-data/search-text-backfill.ts';
 import { stockReadTable } from './schema-support.ts';
 
@@ -72,8 +76,75 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
     const entries: CatalogEntry[] = [];
     for (let n = 1; n <= 3; n++) entries.push(...(await seedPlan(tx, n, ownerBase, lineIdentity)));
     await initializeCatalogV1(tx, entries);
+    // P5-3 056：旧全局目录保持只读；另为合成默认货主显式复制一份已发布目录，
+    // 让按“单据货主当前目录”查码的 Web 清点/扫码写路径在测试/E2E 种子下可用。
+    await seedOwnerCatalog(tx, entries);
     await backfillSeedSearchText(tx);
   });
+}
+
+async function seedOwnerCatalog(db: Database, legacyEntries: CatalogEntry[]): Promise<void> {
+  // 旧库（through<056）没有 owner 目录结构；旧库测试继续只读 legacy。
+  if (!(await db.get("SHOW TABLES LIKE 'catalog_owner_heads'"))) return;
+  // 仅 E2E 种子库补 owner 目录：scripts/e2e-api.ts 在 seedDemo 前把本轮临时库写入
+  // `.local/e2e-database.json`。API 单测的临时库不在该指针上，继续只用 legacy 目录，
+  // 避免改变既有 catalog 版本计数/回放夹具的语义。
+  if (!(await isRecordedE2eDatabase(db))) return;
+  const ownerCode = 'DEMO-SUPPLIER';
+  if (!(await db.get('SELECT code FROM master_owners WHERE code=? AND source_del_flag=0', [ownerCode]))) return;
+  if (await db.get('SELECT owner_code FROM catalog_owner_heads WHERE owner_code=?', [ownerCode])) return;
+  const legacy = await db.get(
+    `SELECT source_name,source_encoding,source_sha256,parser_version,source_bytes FROM catalog_versions
+    WHERE version_id=1`,
+  );
+  if (!legacy) return;
+  const products = await db.all(
+    'SELECT code,id FROM master_products WHERE owner_code=? AND source_del_flag=0',
+    [ownerCode],
+  );
+  const productIdByCode = new Map(products.map((row) => [String(row.code), String(row.id)]));
+  const entries = legacyEntries.map((entry) => ({
+    ...entry,
+    productId: entry.legacyProductCode ? (productIdByCode.get(entry.legacyProductCode) ?? null) : null,
+    sourceProductCode: null,
+  }));
+  const uploadId = randomUUID();
+  await db.run(
+    `INSERT INTO catalog_versions(upload_uuid,owner_code,owner_version_no,is_legacy,capability_version_id,
+    base_version_id,base_revision,status,source_kind,source_name,source_encoding,source_sha256,content_sha256,
+    parser_version,source_bytes,entry_count,spec_count,diff_json,actor,created_at,published_at)
+    VALUES(?,?,1,0,NULL,NULL,0,'published','legacy-copy',?,?,?,?,?,?,?,?,?,'seed',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    [
+      uploadId,
+      ownerCode,
+      String(legacy.source_name),
+      String(legacy.source_encoding),
+      String(legacy.source_sha256),
+      contentHash(entries),
+      String(legacy.parser_version),
+      legacy.source_bytes as Buffer,
+      entries.length,
+      new Set(entries.map((entry) => entry.sourceSpec)).size,
+      JSON.stringify(diffCounts(catalogDiff([], entries))),
+    ],
+  );
+  const inserted = await db.get('SELECT version_id FROM catalog_versions WHERE upload_uuid=?', [uploadId]);
+  const versionId = Number(inserted!.version_id);
+  await insertEntries(db, versionId, entries);
+  await db.run(
+    'INSERT INTO catalog_owner_heads(owner_code,active_version_id,revision,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3))',
+    [ownerCode, versionId],
+  );
+}
+
+async function isRecordedE2eDatabase(db: Database): Promise<boolean> {
+  try {
+    const current = String((await db.get('SELECT DATABASE() AS name'))?.name ?? '');
+    const recorded: unknown = JSON.parse(readFileSync('.local/e2e-database.json', 'utf8')).name;
+    return typeof recorded === 'string' && recorded !== '' && recorded === current;
+  } catch {
+    return false;
+  }
 }
 
 async function seedPlan(db: Database, n: number, ownerBase: boolean, lineIdentity: boolean): Promise<CatalogEntry[]> {
