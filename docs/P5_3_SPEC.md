@@ -202,6 +202,7 @@
 - 发布门禁：全局设备/待补传门禁（沿用现有 `publicationGate`）+ **该货主启用目录** + 货主未停用 + 迁移已应用；不满足给出中文原因。
 - 候选可放弃/重建（现有能力保留）；**上传候选 operator+admin（只建候选、不发布）**；发布/放弃/重建为 admin 写操作。
 - 旧全局目录（`is_legacy=1, owner_code=NULL`）只读，不允许直接发布/上传；发布任何货主目录不移动旧全局当前版。
+- **通知目录新鲜度（056 后）**：扫描按 `p53CatalogReady` 选表；056 库取 `catalog_legacy_head` + 各货主 `catalog_owner_heads` 关联 published 版本的最新发布时间，任一货主发布新目录即刷新并在下一次扫描解除提醒；旧库仍按 `catalog_head`。详见 `P5_3_DESIGN` §5.9。
 
 ### 6.5 查码语义（Web）
 

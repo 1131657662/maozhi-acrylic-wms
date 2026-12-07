@@ -367,6 +367,13 @@ Body: { ownerCode, note? }
 - `GET /scan/catalog/manifest` 与 `/scan/catalog/versions/:id/entries` 保持旧设备可读 legacy head（PDA/小程序冻结）；设备按货主同步目录留 P4-2，不在本批实现。
 - 不新增设备写接口；设备仍不能确认/扣库存。
 
+### 5.9 通知扫描与目录新鲜度（056 后，T15 提醒登记）
+
+- 通知扫描（`catalog_stale`）按 `p53CatalogReady` 选表：未应用 056 的旧库仍读 `catalog_head id=1`；056 库读 `catalog_legacy_head` + 各货主 `catalog_owner_heads`。
+- 056 库的“目录最近发布” = 上述 heads 关联的 `catalog_versions.status='published'` 中最新 `published_at`（按 `published_at DESC, version_id DESC` 取 1 条）；任一货主发布新目录都会刷新该时间，下一次扫描不再满足 `catalog_stale` 阈值并按既有消息解除逻辑解除提醒，冻结的 legacy head 不产生永久误报。
+- 扫描只读：不写目录、库存、流水或扫描事实；不改旧版本/原文件/历史事实。
+- 验收：056 库只有 legacy 且已超过新鲜度阈值 → 提醒；任一货主发布新目录后下一次扫描提醒解除；054 旧库仍按 `catalog_head` 行为。
+
 ## 6. 迁移 055/056
 
 ### 6.1 055 up/down
@@ -476,6 +483,7 @@ Body: { ownerCode, note? }
   - `catalog.upload`：补 ownerCode/ownerVersionNo/capabilityVersionId/mapped/unmapped。
   - `catalog.publish`：补 ownerCode/ownerVersionNo/baseVersionId。
   - `catalog.copy_legacy`：source/target/entryCount/hash。
+- 审计结构化变更表暂不展示 owner/version/hash 标签，原始数据仍可在审计详情“原始数据”折叠区查询（T15 非阻断提醒；不改变审计投影/筛选与 F3 修复）。
 - 错误码分层：配置校验 422（issues 数组：fieldKey/label/reason）；并发 409；未迁移 409；权限 403；不存在 404；目录文件 422/413/415（沿用）。
 - 幂等：能力保存/目录上传/复制/发布均要求 `Idempotency-Key`；重放返回同一结果（含 owner/version）；输入哈希不同但同键 → 409 `IDEMPOTENCY_CONFLICT`（沿用现有语义）。
 
