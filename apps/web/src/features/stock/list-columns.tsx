@@ -43,7 +43,6 @@ export function stockListColumns(
       title: '仓库',
       dataIndex: 'warehouseCode',
       width: 120,
-      fixed: 'left',
       sorter: true,
       render: (_, row) => row.warehouseName,
     },

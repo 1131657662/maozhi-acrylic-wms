@@ -106,6 +106,22 @@ test('P61 路由计数：34 path / 12 hideInMenu / 20 侧栏 / 报表 5 项，�
   await expect(page.getByRole('heading', { name: '库存概览', exact: true })).toBeVisible();
 });
 
+test('P61 侧栏高亮：/stock→概览、query/journal→查询、as-of→截止，各只高亮一项', async ({ page }) => {
+  const cases = [
+    ['/stock', '库存概览'],
+    ['/stock/query', '库存查询'],
+    ['/stock/as-of', '截止库存'],
+    ['/stock/journal', '库存查询'],
+  ] as const;
+  for (const [path, expected] of cases) {
+    await page.goto(path);
+    await expect(page.locator('aside.ant-layout-sider a[href="/stock"]')).toBeVisible();
+    const selected = page.locator('aside.ant-layout-sider .ant-menu-item-selected');
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toHaveText(expected);
+  }
+});
+
 test('P61 旧链接：/stock?... 以 replace 跳到 /stock/query 且条件不丢，返回不回到旧链接', async ({ page }) => {
   await page.goto('/inbound');
   await expect(page.getByTestId('inbound-list')).toBeVisible({ timeout: 120000 });
@@ -250,6 +266,7 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByRole('columnheader', { name: '商品规格', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '商品编码', exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '仓库', exact: true })).toBeVisible();
+  await expect(page.locator('th[data-column-key="warehouseCode"]')).not.toHaveClass(/ant-table-cell-fix-left/);
   await expect(page.getByRole('columnheader', { name: '最近变动', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('stock-recent-movements')).toHaveCount(0);
   await expect(page.getByTestId('stock-all-movements')).toBeVisible();
@@ -283,6 +300,7 @@ test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips �
   await page.goto('/stock/query');
   const filters = page.getByTestId('list-filters');
   await expect(page.getByTestId('stock-list')).toBeVisible();
+  await expect(filters.getByRole('button', { name: /^查\s*询$/ })).toHaveClass(/ant-btn-primary/);
   await chooseMaster(page, filters, '仓库', '合成仓库');
   await chooseMaster(page, filters, '商品', '筛选规格验收商品');
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
@@ -296,6 +314,20 @@ test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips �
   await expect(chips).toContainText('仓库：合成仓库');
   await expect(chips).toContainText('商品：筛选规格验收商品 · 1.2dtex*38mm');
 
+  await chips.locator('.ant-tag').filter({ hasText: '仓库：合成仓库' }).locator('.ant-tag-close-icon').click();
+  await chips.locator('.ant-tag').filter({ hasText: '商品：筛选规格验收商品' }).locator('.ant-tag-close-icon').click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBeNull();
+  await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBeNull();
+  await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBeNull();
+  await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBeNull();
+
+  const barChip = page.getByTestId('stock-warehouse-bar').getByTestId('stock-warehouse-facet').filter({ hasText: '合成仓库' });
+  await barChip.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+
   await page.goto('/stock/query?warehouse=DEMO-WH&product=ACR-032');
   await expect(page.getByTestId('stock-list')).toBeVisible();
   const legacy = new URL(page.url());
@@ -303,6 +335,20 @@ test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips �
   expect(legacy.searchParams.get('product')).toBe('ACR-032');
   await expect(page.getByTestId('stock-query-chips')).toContainText('仓库筛选：DEMO-WH');
   await expect(page.getByTestId('stock-query-chips')).toContainText('商品：ACR-032');
+});
+
+test('P61 查询空态：普通/商品两类文案与清空/查看全部动作', async ({ page }) => {
+  const filters = page.getByTestId('list-filters');
+  await page.goto('/stock/query?productCode=NO-SUCH-PRODUCT');
+  await expect(page.getByText('未找到该商品', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '清空条件' })).toBeVisible();
+  await page.getByRole('button', { name: '查看全部库存' }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBeNull();
+  await expect(page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first()).toBeVisible();
+
+  await page.goto('/stock/query?warehouse=NO-SUCH-WAREHOUSE');
+  await expect(page.getByText('没有符合条件的库存', { exact: true })).toBeVisible();
+  await expect(filters.getByRole('button', { name: /^查\s*询$/ })).toHaveClass(/ant-btn-primary/);
 });
 
 test('P61 三页 1440/1280 无页面横滚，截止页独立 URL 可刷新', async ({ page }) => {

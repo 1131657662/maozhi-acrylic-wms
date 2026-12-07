@@ -22,6 +22,9 @@ export function filterValues(params: ListParams): Record<string, unknown> {
     'traceId',
     'productCodes',
     'productMode',
+    // 库存查询页主数据快捷条件：刷新/返回时 select 必须从 URL 回填。
+    'warehouseCodes',
+    'productCode',
     // 库存页件重桶层筛选（P3-3b1）；其他列表不使用这几个键，回填保留即可。
     'batchNo',
     'grade',
@@ -86,10 +89,13 @@ export function ListFilters({
   state,
   children,
   collapsed = true,
+  primarySearch = false,
 }: {
   state: ListState;
   children: ReactNode;
   collapsed?: boolean;
+  /** 仅本页需要：查询按钮为页面唯一 primary（不改其他列表）。 */
+  primarySearch?: boolean;
 }) {
   return (
     <>
@@ -107,7 +113,7 @@ export function ListFilters({
         dateFormatter="string"
         searchText="查询"
         resetText="重置"
-        submitter={{ submitButtonProps: { type: 'default' } }}
+        submitter={{ submitButtonProps: { type: primarySearch ? 'primary' : 'default' } }}
       >
         {children}
       </QueryFilter>

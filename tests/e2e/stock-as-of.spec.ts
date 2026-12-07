@@ -137,7 +137,9 @@ test('负数行标红并提示，仓库/货主/商品筛选生效，无匹配时
   expect(url.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
 
   await expect(page.getByTestId('as-of-kpi-negativeRows-value')).toHaveText('1 行');
+  await expect(page.getByTestId('as-of-kpi-negativeRows')).not.toHaveAttribute('role', 'button');
   await expect(page.getByTestId('as-of-negative')).toHaveText(stockAsOfCopy.negative);
+  await expect(page.getByTestId('as-of-negative').locator('.anticon-warning')).toBeVisible();
   await expect(page.getByTestId('as-of-packages')).toHaveText('-1');
   await expect(page.getByTestId('as-of-tonnes')).toHaveText('-0.3025');
   await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('-0.3025 吨');

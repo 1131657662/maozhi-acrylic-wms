@@ -141,7 +141,9 @@ test('商品库存空态与无权限：不出现其他用途入口或占位', as
     }),
   );
   await openStock(page);
-  await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
+  await expect(page.getByText('没有符合条件的库存', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '清空条件' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '查看全部库存' })).toBeVisible();
   await expect(page.getByTestId('stock-subtotal-packages')).toHaveText('0');
   await expect(page.getByRole('tab')).toHaveCount(0);
   forbidden = true;

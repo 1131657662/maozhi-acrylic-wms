@@ -87,7 +87,9 @@ for (const item of pages) {
           ? '该时间范围内没有操作记录'
           : item.kind === 'inbound'
             ? '暂无匹配单据'
-            : '没有符合条件的记录，可调整筛选条件或重置后重试',
+            : item.kind === 'stock'
+              ? '未找到该商品'
+              : '没有符合条件的记录，可调整筛选条件或重置后重试',
       ),
     ).toBeVisible();
     await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);

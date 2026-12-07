@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StrictMode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { cloneElement, isValidElement, StrictMode } from 'react';
 import { App as AntApp, ConfigProvider, Result, Button } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { QueryClient, QueryCache, MutationCache, QueryClientProvider } from '@tanstack/react-query';
@@ -87,6 +87,20 @@ function Brand() {
   );
 }
 
+/** `/stock` 是 `/stock/query` 的前缀；库存组按 pathname 精确/最近匹配，避免双高亮。 */
+function stockMenuSelection(pathname: string): string | undefined {
+  if (pathname === '/stock') return '/stock';
+  if (pathname === '/stock/query' || pathname === '/stock/journal') return '/stock/query';
+  if (pathname === '/stock/as-of') return '/stock/as-of';
+  return undefined;
+}
+
+function menuDomWithSelection(dom: ReactNode, pathname: string): ReactNode {
+  const selected = stockMenuSelection(pathname);
+  if (!selected || !isValidElement(dom)) return dom;
+  return cloneElement(dom as ReactElement<{ selectedKeys?: string[] }>, { selectedKeys: [selected] });
+}
+
 export const layout: RunTimeLayoutConfig = () => ({
   layout: 'mix',
   splitMenus: false,
@@ -124,7 +138,11 @@ export const layout: RunTimeLayoutConfig = () => ({
       dom
     ),
   subMenuItemRender: (_, dom) => <span className="sidebar-group-title">{dom}</span>,
-  menuContentRender: (props, dom) => <SidebarMenuHost collapsed={props.collapsed}>{dom}</SidebarMenuHost>,
+  menuContentRender: (props, dom) => (
+    <SidebarMenuHost collapsed={props.collapsed}>
+      {menuDomWithSelection(dom, window.location.pathname)}
+    </SidebarMenuHost>
+  ),
   menuFooterRender: () => <span className="environment-label">{identityCopy.environment}</span>,
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

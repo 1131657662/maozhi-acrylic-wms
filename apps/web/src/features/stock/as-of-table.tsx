@@ -1,5 +1,6 @@
 import { Table, Tag, theme, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
 import { STOCK_AS_OF_PAGE_SIZES, tonnes, type StockAsOf } from '@wms/contracts';
 import { EmptyState } from '../../components/ui';
 import { asOfCopy } from './as-of-copy';
@@ -115,6 +116,7 @@ export function AsOfSummaryTable({
             row.negative ? (
               <Tooltip title={asOfCopy.negative}>
                 <Tag color="error" data-testid="as-of-negative">
+                  <WarningOutlined aria-label={asOfCopy.negative} />
                   {asOfCopy.negative}
                 </Tag>
               </Tooltip>

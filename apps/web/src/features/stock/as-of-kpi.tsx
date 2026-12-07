@@ -33,7 +33,6 @@ export function AsOfKpi({
       label: asOfCopy.kpi.negativeRows,
       value: `${data.negativeRows} 行`,
       tone: data.negativeRows > 0 ? 'error' : undefined,
-      onClick: () => openTab('result'),
     },
     {
       key: 'pendingInbound',

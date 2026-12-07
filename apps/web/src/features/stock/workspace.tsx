@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { InboxOutlined } from '@ant-design/icons';
 import { ProFormText } from '@ant-design/pro-components';
-import { Segmented } from 'antd';
+import { Button, Segmented, Space } from 'antd';
 import type { StockBucketRow, WebStockRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { ListFilters } from '../../components/BusinessList/filters';
@@ -220,7 +220,7 @@ export function StockWorkspace() {
 
 function StockFilters({ state, layer }: { state: ListState; layer: StockLayer }) {
   return (
-    <ListFilters state={state} collapsed={false}>
+    <ListFilters state={state} collapsed={false} primarySearch>
       <OwnerFormField />
       <ProFormText name="warehouse" hidden />
       <ProFormText name="product" hidden />
@@ -274,7 +274,7 @@ function stockListConfig(
     emptyText: (
       <OwnerEmpty
         state={state}
-        fallback={<EmptyState description={stockPageCopy.emptyList} />}
+        fallback={<StockEmptyState state={state} />}
         description="该货主暂无库存"
       />
     ),
@@ -292,4 +292,27 @@ function stockListConfig(
     designViewToolbar: true,
     resultCardTitle: stockPageCopy.listSection,
   };
+}
+
+/** §0.3 空态：普通无结果与商品精确无结果分开，并提供清空/查看全部动作。 */
+function StockEmptyState({ state }: { state: ListState }) {
+  const productFiltered = Boolean(state.params.productCode || state.params.product);
+  return (
+    <EmptyState
+      description={productFiltered ? '未找到该商品' : '没有符合条件的库存'}
+      action={
+        <Space size={8} wrap>
+          <Button onClick={() => state.reset()}>清空条件</Button>
+          <Button
+            type="primary"
+            onClick={() =>
+              state.change({ product: '', productCode: '', warehouse: '', warehouseCodes: '', page: '1' })
+            }
+          >
+            查看全部库存
+          </Button>
+        </Space>
+      }
+    />
+  );
 }
