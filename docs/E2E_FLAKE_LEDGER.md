@@ -181,3 +181,5 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | R4 | `bf8f9d1` | E2E 主 + 目录 | **主 449/449 + 目录 20/20，flaky=0，exit 0** | 未启用 | 主/目录分别执行、分别记录 | 通过 | `e2e-main-r4.log` / `e2e-catalog-r4.log` / `e2e-summary-r4.json` |
 
 说明：E2E 首次尝试与完整单测并发运行，B6i-4 resize 性能用例被并发负载拖超时；该轮中止并保留 `e2e-main-contaminated.log`，不作为 L3 轮次。R2–R4 均为单测结束后的单套件运行。R4 通过不等于后续任何生产/实体设备验收。
+
+> **2026-12-07 R32 FL-09 例外**：用户明确批准 P5-3 以 FL-09 既有环境/性能阈值项例外合并 master **`912ccc5d`**；R32 主套件 461/463，仅 FL-09 2 条（51/55 ms），隔离 repeat5 10/10 未复现。**FL-09 保持 OPEN，例外 ≠ 关闭**；055/056 未应用预览。

@@ -1,4 +1,4 @@
-﻿# P5 多货主现场作业与月结交接登记
+# P5 多货主现场作业与月结交接登记
 
 > 登记日期：2026-12-05。来源为用户提供的三份 Web 补充开发材料。
 > 本文件是 **P5 批次的登记与交接索引**，不替代专项规格；实现前仍按 `AGENTS.md` 完成每批「本批理解」。
@@ -25,7 +25,7 @@
 | 3 | **P5-0** 实账一致性 | 已完成并合并 `c76e15f0`；052 已应用预览 |
 | 4 | **P5-1** 趟次、改货与余量 | **已完成并合并 master `335a2178`（2026-12-06）；053 已应用预览（trips=8，库存指纹 126/4637/1393.1562、legacy 1、journal 846、bucket 0）**；见 [P5_1_ACCEPTANCE.md](./archive/acceptance/P5_1_ACCEPTANCE.md)、[P5_1_SPEC.md](P5_1_SPEC.md)、[P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md) |
 | 5 | **P5-2** 跨月余量与货主对账 | **已合并 master `47a837a7`（2026-12-07，--no-ff）并 push；L3 R3 通过（产品 `bfd5e1b2`，测试 `c53d3057`；单测 993/993、主 456/456、目录 20/20、flaky 0）；054 已应用预览（2026-12-07，用户批准）；FL-17/FL-18 已关闭**；验收 [P5_2_ACCEPTANCE.md](P5_2_ACCEPTANCE.md)、规格 [P5_2_SPEC.md](P5_2_SPEC.md)、设计 [P5_2_DESIGN.md](P5_2_DESIGN.md) |
-| 6 | **P5-3** 货主能力档案与独立条码目录 | **实现/评审完成（2026-12-07，T13/T15/T17 复审 pass、T19 修复经 T20 pass、T21 E2E 隔离修复经 T22 pass）；L3 R3 未通过硬门禁（单测 1004/1004、目录 20/20 通过；主套件 461/463，仅既有 FL-09 2 条；R2 共享状态失败已修复且未复现）；迁移 055/056 未应用预览；未合并/push**；见 [P5_3_SPEC.md](P5_3_SPEC.md)、[P5_3_DESIGN.md](P5_3_DESIGN.md)、[P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)、`DECISION_LOG` P53-1…19 |
+| 6 | **P5-3** 货主能力档案与独立条码目录 | **已合并 master `912ccc5d`（2026-12-07，--no-ff，FL-09 例外）并 push；L3 R3 @d6a8ee57 单测 1004/1004、目录 20/20、主套件 461/463（仅既有 FL-09）；R2 共享状态失败已修复未复现；FL-09 保持 OPEN（例外≠关闭）；055/056 未应用预览；下一批 P6**；见 [P5_3_SPEC.md](P5_3_SPEC.md)、[P5_3_DESIGN.md](P5_3_DESIGN.md)、[P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md)、`DECISION_LOG` P53-1…19 |
 | 7 | Web 全页面串联验收 | 最后 |
 
 专项规格：[P5_0_SPEC.md](P5_0_SPEC.md)（实发空白/未装/待补重量、003→006、归行）、[P5_1_SPEC.md](P5_1_SPEC.md)（趟次/多趟/换车、计划取消/新增规格/加量、结束行待发、006 待归行与加行）、[P5_2_SPEC.md](P5_2_SPEC.md)（业务月月单/版本/快照重印/趟级更正/硬关账分离）、[P5_3_SPEC.md](P5_3_SPEC.md)（货主能力、独立目录、同货主同商品双计量）。
