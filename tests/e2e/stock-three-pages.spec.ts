@@ -77,6 +77,19 @@ test.beforeAll(async () => {
   }
 });
 
+// 共享 E2E 库：本 spec 的额外仓/商品必须在结束时清理，避免污染后续 240 行导出断言。
+test.afterAll(async () => {
+  const db = e2eDatabase();
+  try {
+    const table = await stockTable(db);
+    await db.run(`DELETE FROM ${table} WHERE warehouse_code LIKE 'P61-WH-%' OR product_code='P61-FILTER-P'`);
+    await db.run(`DELETE FROM master_warehouses WHERE code LIKE 'P61-WH-%'`);
+    await db.run(`DELETE FROM master_products WHERE code='P61-FILTER-P'`);
+  } finally {
+    await db.close();
+  }
+});
+
 test('P61 路由计数：34 path / 12 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);

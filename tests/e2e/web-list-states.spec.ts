@@ -92,9 +92,15 @@ for (const [kind, path] of [
           ? '该时间范围内没有操作记录'
           : kind === 'inbound'
             ? '暂无匹配单据'
-            : '没有符合条件的记录，可调整筛选条件或重置后重试',
+            : kind === 'stock'
+              ? '没有符合条件的库存'
+              : '没有符合条件的记录，可调整筛选条件或重置后重试',
       ),
     ).toBeVisible();
+    if (kind === 'stock') {
+      await expect(page.getByRole('button', { name: '清空条件' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '查看全部库存' })).toBeVisible();
+    }
     mode = 'forbidden';
     await page.reload();
     await expect(page.getByText('没有权限执行此操作')).toBeVisible();
