@@ -64220,7 +64220,8 @@
               "default": "all",
               "enum": [
                 "all",
-                "aggregate"
+                "aggregate",
+                "bucket"
               ],
               "type": "string"
             }

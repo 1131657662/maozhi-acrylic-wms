@@ -130,6 +130,23 @@ test('P5-3 同货主同商品双计量：包吨写聚合层、件重写桶层，
     assert.deepEqual(aggregateRow.layers.aggregate.onHand, { packages: 20, weightGrams: 6_100_000 });
     assert.deepEqual(aggregateRow.bucket, { pieces: 0, weightGrams: 0 });
     assert.deepEqual(aggregateRow.packages, 20);
+    const bucketOnly = await web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', owner, product: product.code, layer: 'bucket' })
+      .expect(200);
+    const bucketRow = bucketOnly.body.data.items.find(
+      (item: { productCode: string }) => item.productCode === product.code,
+    );
+    assert.deepEqual(bucketRow.layers.aggregate.onHand, { packages: 0, weightGrams: 0 });
+    assert.deepEqual(bucketRow.layers.bucket.onHand, { pieces: 3, weightGrams: 917_000 });
+    assert.deepEqual(bucketRow.total, { packages: 3, weightGrams: 917_000 });
+    assert.deepEqual(bucketOnly.body.data.subtotal, { packages: 0, weightGrams: 0 });
+    // 仅聚合层的商品不出现在桶层列表。
+    const aggregateOnlyProduct = await web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', owner, product: 'ACR-032', layer: 'bucket' })
+      .expect(200);
+    assert.equal(aggregateOnlyProduct.body.data.items.length, 0);
     console.log(
       `P53_DUAL_MEASURE aggregate=20/6.1000 bucket=3/0.9170 total=23/7.0170 product=${productId}`,
     );

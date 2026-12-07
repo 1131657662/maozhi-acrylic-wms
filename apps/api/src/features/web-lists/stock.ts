@@ -65,8 +65,11 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     const table = await stockReadTable(tx);
     // P3-3b2b-2：默认「全部层」合并视图；layer=aggregate 保留改造前聚合层单层列表。
     const allLayers = query.layer !== 'aggregate';
+    const bucketOnly = query.layer === 'bucket';
     const aggregatePredicate = stockPredicate(table, query, owners);
-    const page = allLayers
+    const page = bucketOnly
+      ? await bucketPage(tx, query, owners)
+      : allLayers
       ? await readPage(
           tx,
           await cellBalanceSource(tx, query, owners, {
@@ -86,14 +89,16 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
           },
           query,
         );
-    const subtotal = query.exportSnapshot?.subtotal ?? (await stockSubtotal(tx, aggregatePredicate));
+    const subtotal =
+      query.exportSnapshot?.subtotal ??
+      (bucketOnly ? { packages: 0, weightGrams: 0 } : await stockSubtotal(tx, aggregatePredicate));
     // 件重桶独立一层，只读实桶；页面按层展示，聚合小计不能把它算进来。
     const bucketSubtotal = bucketsReady
       ? await stockBucketSubtotal(tx, query, owners)
       : { packages: 0, weightGrams: 0 };
     const clock = await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf');
     const asOf = isoDate(clock?.asOf);
-    const items = await stockItems(tx, page.rows, { query, asOf, allLayers });
+    const items = await stockItems(tx, page.rows, { query, asOf, allLayers, bucketOnly });
     const result = {
       ...pageResult(items, page.total, query),
       source: (query.scope ?? query.source)!,
@@ -154,9 +159,9 @@ function difference(onHand: { packages: number; weightGrams: number }, pending: 
 async function stockItems(
   db: Database,
   rows: Row[],
-  context: { query: ListReadQuery<WebStockQuery>; asOf: string; allLayers: boolean },
+  context: { query: ListReadQuery<WebStockQuery>; asOf: string; allLayers: boolean; bucketOnly?: boolean },
 ) {
-  const { query, asOf, allLayers } = context;
+  const { query, asOf, allLayers, bucketOnly = false } = context;
   const items = rows.map((row) => normalizeItem(row, allLayers));
   const keys = items.map((item) => ({
     warehouseCode: item.warehouseCode,
@@ -178,7 +183,7 @@ async function stockItems(
     );
     const bucket = allLayers ? item.bucket : { pieces: 0, weightGrams: 0 };
     const aggregateOnHand = item.aggregate;
-    const aggregatePending = pending.aggregate;
+    const aggregatePending = bucketOnly ? { packages: 0, weightGrams: 0 } : pending.aggregate;
     const bucketPending = allLayers ? pending.bucket : { pieces: 0, weightGrams: 0 };
     const totalOnHand = allLayers
       ? { packages: aggregateOnHand.packages + bucket.pieces, weightGrams: aggregateOnHand.weightGrams + bucket.weightGrams }
@@ -225,6 +230,68 @@ async function stockItems(
       ...(ages.get(id) ?? { agingBuckets: [0, 0, 0, 0, 0] as [number, number, number, number, number], unagingGrams: 0 }),
     } satisfies WebStockRow;
   });
+}
+
+/**
+ * P5-3 `layer=bucket`：只列实桶层（按仓库+货主+商品聚合件数与折吨），
+ * 聚合层与聚合待发在响应中固定为 0，避免把两层混成一列。
+ */
+async function bucketPage(
+  db: Database,
+  query: ListReadQuery<WebStockQuery>,
+  owners: OwnerScope,
+) {
+  const predicate = bucketPredicate(query, owners);
+  const total = Number(
+    (
+      await db.get(`SELECT COUNT(*) AS total FROM (SELECT 1 ${predicate.sql}) grouped`, predicate.values)
+    )?.total ?? 0,
+  );
+  const sort = {
+    warehouseCode: 's.warehouse_code',
+    productCode: 'p.code',
+    productName: 'p.name',
+    packages: 'bucketPieces',
+    weightGrams: 'bucketGrams',
+  }[query.sortBy];
+  return readPage(
+    db,
+    {
+      fields: `s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
+        s.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
+        p.code AS productCode,p.name AS productName,p.source_kind AS sourceKind,
+        0 AS aggPackages,'0.0000' AS aggTonnes,
+        SUM(s.pieces) AS bucketPieces,SUM(s.pieces*s.piece_weight_grams) AS bucketGrams`,
+      predicate,
+      keys: ['s.warehouse_code', 's.owner_code', 'p.id'],
+      order: `${sort} ${query.direction},s.warehouse_code ${query.direction},s.owner_code ${query.direction},p.code ${query.direction}`,
+    },
+    { ...query, knownTotal: total, exportKeyset: undefined },
+  );
+}
+
+function bucketPredicate(query: ListReadQuery<WebStockQuery>, owners: OwnerScope) {
+  const parts = {
+    sql: `FROM stock_buckets s JOIN master_products p ON p.id=s.product_id
+    LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
+    LEFT JOIN master_owners o ON o.code=s.owner_code
+    WHERE s.is_shadow=0 AND s.pieces>0 AND p.inventory_eligible=1${query.source ? " AND p.source_kind='erp-product'" : ''}`,
+    values: [] as string[],
+  };
+  textFilter(parts, ['p.code', 'p.name'], query.product);
+  textFilter(parts, ['s.warehouse_code', 'w.name'], query.warehouse);
+  ownerScopeFilter(parts, 's.owner_code', owners);
+  const warehouses = reportSelections(query.warehouseCodes);
+  if (warehouses.length) {
+    parts.sql += ` AND s.warehouse_code IN (${warehouses.map(() => '?').join(',')})`;
+    parts.values.push(...warehouses);
+  }
+  if (query.productCode) {
+    parts.sql += ' AND p.code=?';
+    parts.values.push(query.productCode);
+  }
+  parts.sql += ' GROUP BY s.warehouse_code,s.owner_code,p.id,p.code,p.name,p.source_kind,w.name,o.name';
+  return parts;
 }
 async function stockSubtotal(db: Database, predicate: Predicate) {
   const sum = await db.get(
