@@ -215,6 +215,30 @@ async function stockSnapshot(page: Page, owner: Owner, product: Product) {
   };
 }
 
+async function createProductCustomField(page: Page) {
+  const key = `finish${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+  const label = `整理剂${key.slice(-4)}`;
+  const response = await page.request.post(`${API}/master/custom-fields`, {
+    data: { objectType: 'product', fieldKey: key, label, dataType: 'text', searchable: true, exportable: true },
+    headers: origin,
+  });
+  expect(response.status()).toBe(200);
+  return { key, label };
+}
+
+async function effectiveFields(page: Page, owner: Owner) {
+  const response = await page.request.get(
+    `${API}/master/owners/${encodeURIComponent(owner.code)}/capability/effective`,
+  );
+  expect(response.status()).toBe(200);
+  return (await response.json()).data.fields as {
+    fieldKey: string;
+    visible: boolean;
+    searchable: boolean;
+    exportable: boolean;
+  }[];
+}
+
 test('P5-3 作业设置版本化：字段/搜索/计量/现场/目录可编辑，admin 保存生效，operator 只读', async ({ page }) => {
   test.setTimeout(120000);
   await signInAs(page, 'owner');
@@ -575,4 +599,46 @@ test('P5-3 B5 现场入口：按货主默认为扫码/手工，可切换且库�
     timeout: 15000,
   });
   await page.unroute('**/catalog/lookup**');
+});
+
+test('P5-3 作业设置草稿：未列出自定义字段默认 true，显式 false 保留且导出列不丢', async ({ page }) => {
+  test.setTimeout(120000);
+  await signInAs(page, 'owner');
+  const field = await createProductCustomField(page);
+  const owner = await createOwner(page, '自定义字段货主');
+  // v1 不列自定义字段（服务端 effective 默认 true）；v2 制造历史，供“载入为新版本”走 draftFromConfig。
+  await saveCapability(page, owner, capabilityConfig({ defaultMode: 'package_tonne' }));
+  await saveCapability(page, owner, capabilityConfig({ defaultMode: 'piece_weight' }), 1);
+  await openOwnerSetting(page, owner);
+  const drawer = page.getByTestId('owner-capability-drawer');
+  await expect(page.getByTestId('owner-capability-current')).toContainText('v2');
+  await page.getByTestId('owner-capability-history').getByText('v1', { exact: true }).click();
+  await page.getByTestId('owner-capability-history').getByRole('button', { name: '载入为新版本 v1' }).click();
+  // 未列出 ≠ false：与后端 effective 一致，默认可见/可搜索/可导出。
+  await expect(drawer.getByLabel(`${field.label} · 可见`)).toBeChecked();
+  await expect(drawer.getByLabel(`${field.label} · 可搜索`)).toBeChecked();
+  await expect(drawer.getByLabel(`${field.label} · 可导出`)).toBeChecked();
+  await drawer.getByRole('button', { name: '保存并生效' }).click();
+  await page.getByRole('button', { name: '确认保存并生效' }).click();
+  await expect(page.getByText('作业设置 v3 已保存并生效')).toBeVisible();
+
+  const effective = await effectiveFields(page, owner);
+  const custom = effective.find((item) => item.fieldKey === `cf:${field.key}`);
+  expect(custom).toMatchObject({ visible: true, searchable: true, exportable: true });
+  const csv = await page.request.get(`${API}/master/exports/products?ownerCode=${encodeURIComponent(owner.code)}`);
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).toContain(field.label);
+
+  // 显式 false 必须保留：再存一版只关闭该字段，载入历史草稿后仍为 false。
+  const explicitOff = capabilityConfig({ defaultMode: 'package_tonne' });
+  explicitOff.product.fields = [
+    { fieldKey: `cf:${field.key}`, visible: true, required: false, searchable: false, exportable: false, sortOrder: 120 },
+  ];
+  await saveCapability(page, owner, explicitOff, 3);
+  await openOwnerSetting(page, owner);
+  await expect(page.getByTestId('owner-capability-current')).toContainText('v4');
+  await page.getByTestId('owner-capability-history').getByText('v4', { exact: true }).click();
+  await page.getByTestId('owner-capability-history').getByRole('button', { name: '载入为新版本 v4' }).click();
+  await expect(drawer.getByLabel(`${field.label} · 可搜索`)).not.toBeChecked();
+  await expect(drawer.getByLabel(`${field.label} · 可导出`)).not.toBeChecked();
 });

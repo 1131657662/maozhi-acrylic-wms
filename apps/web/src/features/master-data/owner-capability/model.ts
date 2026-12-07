@@ -133,8 +133,10 @@ export function draftFromConfig(config: OwnerCapabilityConfig, definitions: read
       builtin: false,
       visible: entry?.visible ?? true,
       required: definition.required || (entry?.required ?? false),
-      searchable: definition.searchable && (entry?.searchable ?? false),
-      exportable: definition.exportable && (entry?.exportable ?? false),
+      // 未显式配置的自定义字段沿用全局定义（与后端 effective 的 `?? true` 对齐）；
+      // 只有配置里显式 false 才关闭，避免“载入旧版本再保存”把筛选/导出列写没。
+      searchable: definition.searchable && (entry?.searchable ?? true),
+      exportable: definition.exportable && (entry?.exportable ?? true),
       sortOrder: entry?.sortOrder ?? definition.sortOrder,
     });
   }
