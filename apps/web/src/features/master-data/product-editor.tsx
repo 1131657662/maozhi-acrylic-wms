@@ -146,6 +146,7 @@ export function ProductEditor({
         <ProForm.Item
           name="categoryCode"
           label={t.category}
+          rules={required('categoryCode') ? [{ required: true, message: `请选择${t.category}` }] : undefined}
           normalize={(value: string | undefined) => value ?? null}
           getValueProps={(value: string | null) => ({ value: value ?? undefined })}
         >
@@ -173,7 +174,15 @@ export function ProductEditor({
           rules={required('strapColor') ? [{ required: true, whitespace: true }] : undefined}
         />
       )}
-      {visible('unit') && <ProFormSelect name="unit" label={t.unit} options={[...productUnitOptions]} allowClear />}
+      {visible('unit') && (
+        <ProFormSelect
+          name="unit"
+          label={t.unit}
+          options={[...productUnitOptions]}
+          allowClear
+          rules={required('unit') ? [{ required: true, message: `请选择${t.unit}` }] : undefined}
+        />
+      )}
       {visible('minAlertTonnes') && (
         <ProFormDigit
           name="minAlertTonnes"
@@ -190,7 +199,14 @@ export function ProductEditor({
           rules={required('maxAlertTonnes') ? [{ required: true }] : undefined}
         />
       )}
-      {visible('memo') && <ProFormTextArea name="memo" label={t.memo} fieldProps={{ maxLength: 500 }} />}
+      {visible('memo') && (
+        <ProFormTextArea
+          name="memo"
+          label={t.memo}
+          fieldProps={{ maxLength: 500 }}
+          rules={required('memo') ? [{ required: true, whitespace: true, message: `请填写${t.memo}` }] : undefined}
+        />
+      )}
       <CustomFieldForm objectType="product" namePrefix={['customFields']} heading definitions={customDefinitions} />
       {editing && <CustomFieldHistory objectType="product" values={editing.customFields} />}
     </DrawerForm>

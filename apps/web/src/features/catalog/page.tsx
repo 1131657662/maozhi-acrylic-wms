@@ -90,7 +90,8 @@ export function CatalogPage() {
                 value={ownerCode || undefined}
                 onChange={selectOwner}
                 placeholder={copy.ownerPlaceholder}
-                dropdownCreateLabel={copy.createOwner}
+                canCreate={admin}
+                dropdownCreateLabel={admin ? copy.createOwner : undefined}
               />
             </div>
             <Typography.Text type="secondary">{copy.ownerHint}</Typography.Text>

@@ -9,6 +9,7 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { UploadErrors } from './upload-errors';
 import { candidateCopy } from './candidate-copy';
+import { useIsAdmin } from '../auth/role-gate';
 
 export function CatalogUpload({
   ownerCode,
@@ -121,10 +122,11 @@ function DuplicateNotice({
   onRebuild: (id?: number) => Promise<unknown>;
 }) {
   const modal = useLockedConfirm();
+  const admin = useIsAdmin();
   const rebuild = () =>
     modal.confirm({
       title: '确认重建相同内容的版本？',
-      content: `内容与第 ${result.matchedVersionId} 版相同。重建会保留一条新的版本历史，仍需另行发布。`,
+      content: `内容与 ${duplicateLabel(result)} 相同。重建会保留一条新的版本历史，仍需另行发布。`,
       okText: '确认重建版本',
       cancelText: '不重建',
       onOk: () => onRebuild(result.matchedVersionId ?? undefined),
@@ -138,11 +140,17 @@ function DuplicateNotice({
           ? candidateCopy.duplicateAbandoned(duplicateLabel(result))
           : candidateCopy.duplicate(duplicateLabel(result))
       }
-      description="未创建新版本，当前目录未变。只有确需保留新版本历史时才重建。"
+      description={
+        admin
+          ? '未创建新版本，当前目录未变。只有确需保留新版本历史时才重建。'
+          : '未创建新版本，当前目录未变。重建候选仅管理员可操作。'
+      }
       action={
-        <Button onClick={rebuild} disabled={pending}>
-          仍需重建
-        </Button>
+        admin ? (
+          <Button onClick={rebuild} disabled={pending}>
+            仍需重建
+          </Button>
+        ) : undefined
       }
     />
   );

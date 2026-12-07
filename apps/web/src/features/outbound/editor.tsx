@@ -32,7 +32,7 @@ interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 
     plannedWeightTonnes?: number;
     contractNo?: string | null;
     memo?: string | null;
-    measureMode?: LineMeasureMode;
+    measureMode?: LineMeasureMode | null;
     batchId?: string | null;
     grade?: string | null;
     customFields?: Record<string, unknown>;
@@ -40,7 +40,7 @@ interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 
   lineExtras?: {
     contractNo?: string | null;
     memo?: string | null;
-    measureMode?: LineMeasureMode;
+    measureMode?: LineMeasureMode | null;
     batchId?: string | null;
     grade?: string | null;
     customFields?: Record<string, unknown>;
@@ -153,7 +153,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
               productCode: line.productCode!,
               plannedPackages: line.plannedPackages!,
               plannedWeightGrams: tonnesToGrams(line.plannedWeightTonnes!),
-              measureMode: line.measureMode,
+              measureMode: line.measureMode ?? undefined,
               batchId: line.batchId ?? null,
               grade: line.grade?.trim() || null,
               contractNo: line.contractNo,

@@ -90,6 +90,8 @@ export const workListCopy = {
   lookupWeight: (kilograms: string) => `参考重量 ${kilograms} 千克`,
   lookupNotFound: '目录无此条码，请核对标签后重试',
   lookupFailed: '目录查询失败，请重试',
+  lookupOtherOwner: '该条码属于其他货主目录，不能跨货主使用',
+  lookupNetwork: '网络异常，未能查询目录；请检查网络后重试',
   weightLabel: '具体单件净重（千克）',
   countLabel: '件数',
   lineInfo: (model: string | null, batchNo: string | null, grade: string | null) => {

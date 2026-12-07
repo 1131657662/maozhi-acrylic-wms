@@ -62,7 +62,7 @@ function useReceiptEditor(sourceNo?: string) {
             packages: pieceMode ? pieces.length : line.packages!,
             weightGrams: pieceMode ? piecesTotalGrams(pieces) : tonnesToGrams(line.weightTonnes!),
             // 未显式选择时交给服务端按该货主当前作业设置解析默认值（不强制包吨）。
-            measureMode: line.measureMode,
+            measureMode: line.measureMode ?? undefined,
             batchId: line.batchId ?? null,
             grade: line.grade?.trim() || null,
             ...(pieceMode ? { pieceWeightsGrams: pieces } : {}),

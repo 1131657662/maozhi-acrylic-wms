@@ -21,6 +21,12 @@ interface Props {
   /** 只有入库行录件重明细；出库计划行只选计量模式（实发件重归 P3-3b/P4）。 */
   withPieceWeights?: boolean;
   disabled?: boolean;
+  /**
+   * 是否按货主当前能力解析默认/允许/商品覆盖。
+   * 新单为 true；已建单据（出库计划编辑）必须为 false：旧单按建单时绑定版本，
+   * Web 不得用当前能力改写或禁用原模式；需要变更时由服务端按绑定版本校验。
+   */
+  applyCapability?: boolean;
 }
 
 /**
@@ -28,13 +34,21 @@ interface Props {
  * 层级 = 商品/型号 → 批号 → 等级：批次可选，等级依附批次（无批号=无等级）；
  * 未选批次时等级禁用，切换/清空批次时清空等级；等级候选只是建议，允许自由输入。
  */
-export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productCode, withPieceWeights, disabled }: Props) {
+export function LineMeasureFields({
+  namePrefix,
+  watchPrefix,
+  ownerCode,
+  productCode,
+  withPieceWeights,
+  disabled,
+  applyCapability = true,
+}: Props) {
   const form = Form.useFormInstance();
   const explicitMode = Form.useWatch<LineMeasureMode | undefined>([...watchPrefix, 'measureMode'], form);
   const batchId = Form.useWatch<string | null | undefined>([...watchPrefix, 'batchId'], form);
   // P5-3：计量默认/允许/商品覆盖按该货主当前作业设置；未配置时回退旧偏好（API effective 已处理）。
   const product = useMasterItem('products', productCode);
-  const effective = useOwnerCapabilityEffective(ownerCode, product.data?.id);
+  const effective = useOwnerCapabilityEffective(applyCapability ? ownerCode : undefined, product.data?.id);
   const measure = effective.data?.measure;
   const override = product.data?.id
     ? measure?.productOverrides.find((item) => item.productId === product.data?.id)
@@ -43,31 +57,50 @@ export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productC
     'package_tonne',
     'piece_weight',
   ]);
-  const defaultMode = override?.defaultMode ?? measure?.defaultMode ?? 'package_tonne';
-  const mode = explicitMode ?? defaultMode;
+  // 默认值只在允许集合内回退；允许仅件重时选件重，绝不预选包吨。
+  const configuredDefault = override?.defaultMode ?? measure?.defaultMode ?? null;
+  const defaultMode = applyCapability
+    ? configuredDefault && allowed.includes(configuredDefault)
+      ? configuredDefault
+      : allowed.length === 1
+        ? allowed[0]
+        : null
+    : null;
+  const mode = explicitMode ?? defaultMode ?? undefined;
   const measureOptions = [
-    { label: copy.packageTonne, value: 'package_tonne' as LineMeasureMode, disabled: !allowed.includes('package_tonne') },
-    { label: copy.pieceWeight, value: 'piece_weight' as LineMeasureMode, disabled: !allowed.includes('piece_weight') },
+    {
+      label: copy.packageTonne,
+      value: 'package_tonne' as LineMeasureMode,
+      disabled: applyCapability && !allowed.includes('package_tonne'),
+    },
+    {
+      label: copy.pieceWeight,
+      value: 'piece_weight' as LineMeasureMode,
+      disabled: applyCapability && !allowed.includes('piece_weight'),
+    },
   ];
   const allowedKey = allowed.join(',');
-  const autoMode = useRef<LineMeasureMode | undefined>(undefined);
+  const autoMode = useRef<LineMeasureMode | null | undefined>(undefined);
   useEffect(() => {
-    if (!effective.data) return;
-    const current = form.getFieldValue([...watchPrefix, 'measureMode']) as LineMeasureMode | undefined;
+    if (!applyCapability || !effective.data) return;
+    const current = form.getFieldValue([...watchPrefix, 'measureMode']) as LineMeasureMode | null | undefined;
     // 未选或仍是上次自动带出的默认值时，跟随当前货主/商品能力重新解析；用户显式选择后不覆盖。
-    if (current === undefined || current === autoMode.current) {
-      form.setFieldValue([...watchPrefix, 'measureMode'], defaultMode);
+    if (current == null || current === autoMode.current) {
+      form.setFieldValue([...watchPrefix, 'measureMode'], defaultMode ?? undefined);
       autoMode.current = defaultMode;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在能力默认值变化时联动
-  }, [defaultMode, effective.data]);
+  }, [defaultMode, effective.data, applyCapability]);
   useEffect(() => {
-    if (!effective.data) return;
+    if (!applyCapability || !effective.data) return;
     const current = form.getFieldValue([...watchPrefix, 'measureMode']) as LineMeasureMode | undefined;
-    if (current && !allowed.includes(current))
-      form.setFieldValue([...watchPrefix, 'measureMode'], defaultMode ?? allowed[0]);
+    if (current && !allowed.includes(current)) {
+      const next = defaultMode ?? allowed[0];
+      form.setFieldValue([...watchPrefix, 'measureMode'], next);
+      autoMode.current = next;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在允许集合变化时重解析
-  }, [allowedKey, effective.data]);
+  }, [allowedKey, effective.data, applyCapability]);
   const name = (key: string): Name => [...namePrefix, key];
   const previousBatch = useRef<string | null | undefined>(batchId);
   useEffect(() => {
@@ -102,9 +135,13 @@ export function LineMeasureFields({ namePrefix, watchPrefix, ownerCode, productC
       <ProForm.Item
         name={name('measureMode')}
         label={copy.measureMode}
-        getValueProps={(value: LineMeasureMode | undefined) => ({ value: value ?? defaultMode })}
+        getValueProps={(value: LineMeasureMode | null | undefined) => ({
+          value: applyCapability ? (value ?? defaultMode ?? undefined) : value,
+        })}
         extra={
-          allowed.length === 1
+          !applyCapability
+            ? copy.boundVersionHint
+            : allowed.length === 1
             ? `该货主当前只允许${allowed[0] === 'piece_weight' ? copy.pieceWeight : copy.packageTonne}`
             : undefined
         }

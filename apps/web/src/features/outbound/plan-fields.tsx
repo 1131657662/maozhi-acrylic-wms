@@ -230,7 +230,8 @@ export function PlanLines({
         productCode: undefined,
         batchId: null,
         grade: null,
-        measureMode: 'package_tonne',
+        // 切货主后清空计量选择，让新行按新货主有效默认重新解析。
+        measureMode: null,
         pieceWeightsGrams: undefined,
       })),
     });
@@ -282,6 +283,7 @@ export function PlanLines({
                   ownerCode={owner}
                   productCode={line.productCode}
                   disabled={order.status === 'partially_shipped'}
+                  applyCapability={false}
                 />
               </div>
             ))

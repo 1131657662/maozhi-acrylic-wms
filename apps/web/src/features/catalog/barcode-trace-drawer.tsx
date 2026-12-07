@@ -46,19 +46,27 @@ export function BarcodeTraceDrawer({
           action={<Button onClick={() => void query.refetch()}>{catalogQueryCopy.retryTrace}</Button>}
         />
       )}
-      {query.data && <TraceContent trace={query.data} loading={query.isLoading} />}
+      {query.data && <TraceContent trace={query.data} loading={query.isLoading} ownerAware={Boolean(ownerCode)} />}
     </Drawer>
   );
 }
 
-function TraceContent({ trace, loading }: { trace: CatalogBarcodeTraceResult; loading: boolean }) {
+function TraceContent({
+  trace,
+  loading,
+  ownerAware,
+}: {
+  trace: CatalogBarcodeTraceResult;
+  loading: boolean;
+  ownerAware: boolean;
+}) {
   if (!trace.versions.length) return <EmptyState description={catalogQueryCopy.traceEmpty} />;
   return (
     <>
-      <TraceRange first={trace.firstVersionId!} last={trace.lastVersionId!} />
+      <TraceRange first={trace.firstVersionId!} last={trace.lastVersionId!} ownerAware={ownerAware} />
       <Table<TraceVersion>
         rowKey="versionId"
-        columns={traceColumns()}
+        columns={traceColumns(ownerAware)}
         dataSource={trace.versions}
         loading={loading}
         pagination={false}
@@ -68,18 +76,28 @@ function TraceContent({ trace, loading }: { trace: CatalogBarcodeTraceResult; lo
   );
 }
 
-function TraceRange({ first, last }: { first: number; last: number }) {
+function TraceRange({ first, last, ownerAware }: { first: number; last: number; ownerAware: boolean }) {
   return (
     <div>
-      <StatusTag status={`${catalogQueryCopy.firstVersion} · 第 ${first} 版`} type="processing" />
-      <StatusTag status={`${catalogQueryCopy.lastVersion} · 第 ${last} 版`} type="processing" />
+      <StatusTag
+        status={`${catalogQueryCopy.firstVersion} · ${ownerAware ? catalogQueryCopy.ownerVersion : `第 ${first} 版`}`}
+        type="processing"
+      />
+      <StatusTag
+        status={`${catalogQueryCopy.lastVersion} · ${ownerAware ? catalogQueryCopy.ownerVersion : `第 ${last} 版`}`}
+        type="processing"
+      />
     </div>
   );
 }
 
-function traceColumns(): TableColumnsType<TraceVersion> {
+function traceColumns(ownerAware: boolean): TableColumnsType<TraceVersion> {
   return [
-    { title: catalogQueryCopy.version, dataIndex: 'versionId', render: (versionId: number) => `第 ${versionId} 版` },
+    {
+      title: catalogQueryCopy.version,
+      dataIndex: 'versionId',
+      render: (versionId: number) => (ownerAware ? catalogQueryCopy.ownerVersion : `第 ${versionId} 版`),
+    },
     {
       title: catalogQueryCopy.status,
       dataIndex: 'status',

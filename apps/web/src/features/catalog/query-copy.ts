@@ -16,6 +16,7 @@ export const catalogQueryCopy = {
   barcode: '条码',
   spec: '规格',
   version: '版本',
+  ownerVersion: '该货主目录版本',
   status: '状态',
   weight: '重量',
   searchEmpty: '没有匹配的条码',

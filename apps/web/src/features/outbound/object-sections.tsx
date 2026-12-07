@@ -34,6 +34,7 @@ export function OrderOperations({ order, readOnly }: Props) {
 }
 export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripCount?: number }) {
   const admin = useIsAdmin();
+  const bound = order as OutboundDocument & { capabilityVersionNo?: number | null };
   const multipleTrips = tripCount >= 2;
   const fields = [
     [t.owner, order.ownerName ?? '历史未记录'],
@@ -100,7 +101,11 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
         </dl>
         <Facts order={order} />
         <div style={{ marginTop: spacing[8] }}>
-          <OwnerCapabilityTag ownerCode={order.ownerCode} />
+          <OwnerCapabilityTag
+            ownerCode={order.ownerCode}
+            boundVersionNo={bound.capabilityVersionNo}
+            boundVersionProvided={'capabilityVersionNo' in order}
+          />
         </div>
       </details>
     </div>

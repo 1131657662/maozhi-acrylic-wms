@@ -85,10 +85,10 @@ function CandidateSummary({ version, upload }: { version: CatalogVersion; upload
         <strong>{copy.weightChanged(version.diffCounts.weight)}</strong>
         <span>{copy.specChanged(version.diffCounts.spec)}</span>
       </Space>
-      <Space wrap>
+      <Space wrap data-testid="candidate-mapping-counts">
         <StatusTag status={`整版 ${version.entryCount} 条`} type="default" />
-        <StatusTag status={`已映射商品 ${upload.mappedCount ?? 0} 条`} type="processing" />
-        <StatusTag status={`未映射商品 ${upload.unmappedCount ?? 0} 条`} type="warning" />
+        <StatusTag status={`已映射商品 ${mappingCount(upload.mappedCount)}`} type="processing" />
+        <StatusTag status={`未映射商品 ${mappingCount(upload.unmappedCount)}`} type="warning" />
       </Space>
       {(upload.unmappedCount ?? 0) > 0 && (
         <Alert
@@ -101,6 +101,10 @@ function CandidateSummary({ version, upload }: { version: CatalogVersion; upload
       {version.abandonment && <AbandonmentEvidence evidence={version.abandonment} />}
     </>
   );
+}
+/** 历史候选（版本历史恢复/旧目录复制）没有上传时的映射计数：显示“未统计”，不能伪装成 0。 */
+function mappingCount(value: number | undefined): string {
+  return value === undefined ? '未统计' : `${value} 条`;
 }
 function AbandonmentEvidence({ evidence }: { evidence: NonNullable<CatalogVersion['abandonment']> }) {
   return (

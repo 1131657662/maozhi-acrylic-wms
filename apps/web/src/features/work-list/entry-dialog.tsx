@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Flex, Input, InputNumber, Modal, Radio, Typography } from 'antd';
 import { WORK_LIST_LIMITS, type WorkListItem, type WorkListItemInput, type WorkListLine } from '@wms/contracts';
 import { catalogKeys } from '../catalog/keys';
+import { ApiError } from '../../api/client';
 import { kilogramsToGrams } from '../document-lines/measure-format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 import { itemLabel } from './format';
@@ -137,7 +138,7 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
               />
             )}
             {matched?.found === false && <Alert type="warning" showIcon title={copy.lookupNotFound} />}
-            {lookup.error && <Alert type="error" showIcon title={copy.lookupFailed} />}
+            {lookup.error && <Alert type="error" showIcon title={lookupFailureText(lookup.error)} />}
           </Flex>
         ) : (
           <Flex gap="middle" align="flex-end" wrap>
@@ -194,4 +195,13 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
       </Flex>
     </Modal>
   );
+}
+
+/** 从 ApiError 区分他货主、未知条码（200 found=false）与网络失败；不把内部码/堆栈展示给用户。 */
+export function lookupFailureText(error: unknown): string {
+  if (!(error instanceof ApiError)) return copy.lookupFailed;
+  if (error.status === 0 || error.kind === 'NETWORK') return copy.lookupNetwork;
+  if (error.serverMessage.includes('其他货主')) return copy.lookupOtherOwner;
+  if (error.status === 422 && error.message) return error.message;
+  return copy.lookupFailed;
 }

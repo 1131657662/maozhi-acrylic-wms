@@ -25,6 +25,7 @@ export const lineMeasureCopy = {
   batchFailed: '批次加载失败',
   retry: '重试',
   measureHint: '按件重时件数与总重量自动统计',
+  boundVersionHint: '已建单据按建单时作业设置；修改计量由服务端按绑定版本核对',
   packagesAuto: '件数（自动）',
   pieceWeightsEmpty: '尚未录入件重',
   pieceWeightsSummary: (count: number, weight: string) => `${count} 件 · 合计 ${weight} 吨`,
