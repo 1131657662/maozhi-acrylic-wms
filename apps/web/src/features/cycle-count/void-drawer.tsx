@@ -1,6 +1,6 @@
-import { App, Drawer, Form } from 'antd';
+import { App, Descriptions, Drawer, Form } from 'antd';
 import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
-import type { CycleCountRow } from '@wms/contracts';
+import { cycleCountStatusLabels, type CycleCountRow } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
@@ -37,7 +37,17 @@ export function VoidCycleCountDrawer({ row, onClose }: { row: CycleCountRow; onC
       mask={{ closable: false }}
       keyboard={!lock.busy && !voidCount.isPending}
     >
-      <p>{copy.voidDescription}</p>
+      <Descriptions
+        size="small"
+        column={1}
+        data-testid="cycle-void-summary"
+        items={[
+          { key: 'number', label: copy.columns.number, children: row.number },
+          { key: 'warehouse', label: copy.columns.warehouse, children: row.warehouseName },
+          { key: 'status', label: copy.columns.status, children: cycleCountStatusLabels[row.status] },
+        ]}
+      />
+      <p data-testid="cycle-void-description">{copy.voidDescription}</p>
       {voidCount.error && (
         <RequestError type="error" error={voidCount.error} description="原因已保留，核对后可重试。" />
       )}

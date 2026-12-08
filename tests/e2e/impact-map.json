@@ -84,7 +84,10 @@
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
     ],
-    "apps/web/src/features/cycle-count/": ["tests/e2e/cycle-count.spec.ts"],
+    "apps/web/src/features/cycle-count/": [
+      "tests/e2e/cycle-count.spec.ts",
+      "tests/e2e/cycle-counts-schedule.spec.ts"
+    ],
     "apps/web/src/features/exception-packages/": ["tests/e2e/exceptions-ledger.spec.ts"],
     "apps/web/src/features/work-list/": [
       "tests/e2e/multiple-shipments.spec.ts",
