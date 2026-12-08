@@ -152,3 +152,5 @@
 - L2：T4 定向 API 4/4 + 定向 E2E 3/3 + 探针 + 独立指纹/审计脚本 + preflight/build 0；T5 后端/契约/迁移评审 pass；T6 Web/UX/IA 评审 pass（3 条 low 非阻断：默认月 chip 关闭无可见效果、重置连带清 status、docs spec 名滞后——后者 T7 已 docs-only 修正）。
 - **L3 @ `90cb3710` 通过**：完整单测 **1011/1011 pass（exit 0，58.3 分钟）**；完整 E2E **主套件 474/474 + 目录套件 20/20，failed 0/flaky 0，2/2 exit 0**；`retries=0`、未同 SHA 重跑。**L3 通过 ≠ FL 关闭 ≠ 自动授权合并**；FL-05/09/11/13/14/19 状态按台账保持。验收 [P6_2_ACCEPTANCE.md](P6_2_ACCEPTANCE.md)、台账 `E2E_FLAKE_LEDGER` R36、`.local/p6-2-test-ledger.md` §7。
 - 预览（T7 只读）：health 200、`/exceptions` 200；`X-Preview-Head=c8c1a109`（P6-1 树，P6-2 未重建预览）；预览库 schema 56 条、末条 056、`exception_packages` 0 行且无规格快照列（057 未应用）；指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16 未变。
+
+- **2026-12-08 P6-2 合并收口**：L3 @90cb3710 单测 1011/1011、E2E 主 474/474、目录 20/20，failed=0/flaky=0；合并 master **`cbc52248`**（--no-ff）并 push；057 已应用本地预览（schema 57/末条 057，product_model_snapshot，exception_packages 0 行）；/exceptions 200；库存指纹不变；下一批 P6-3。

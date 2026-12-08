@@ -224,3 +224,5 @@
 2026-12-08 P6-2 异常包台账 requirements 门禁：T1 只读核对 master `f7838307`（P6-1 已合并）后，登记 `/exceptions` 重做口径：tabs/三快捷+高级/chips/有效包数/7 列+次行+行展开/admin 更多→作废/登记抽屉；历史名/规格用 `productNameSnapshot`/`productModelSnapshot`，**新增迁移 057**；`productKeyword` 匹配快照并转义；作废审计 before 完整原行；保持 34 path/12 hideInMenu/20 侧栏/5 报表；零库存副作用。**只改文档，未写产品代码/测试/迁移，未合并/push；实现未开始。**
 
 2026-12-08 P6-2 异常包台账实现与 L3 收口：T2 `923cf0b2` 落 057 规格快照 + 行契约改快照字段 + 关键词转义 + 作废审计完整原行；T3 `90cb3710` 重做 `/exceptions`（tabs/筛选/chips/有效包数/7 列+次行+展开/admin 作废/登记抽屉/空错加载）并重命名 E2E spec。T4 独立验证、T5/T6 评审均 pass（T6 3 条 low 非阻断）。**L3 @ `90cb3710` 一次常规运行通过：完整单测 1011/1011（exit 0，58.3 分钟）；E2E 主 474/474 + 目录 20/20（failed 0/flaky 0，2/2 exit 0）；`retries=0`、未同 SHA 重跑。** 057 未应用预览/样本库/生产（预览仍 P6-1 树 `c8c1a109`、schema 56/末条 056、`exception_packages` 0 行无规格快照列；指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16 未变），**预览应用 057 需用户单独批准**。**未合并/未 push**；合并/推送须用户明确批准。详见 `P6_2_ACCEPTANCE.md`、`E2E_FLAKE_LEDGER` R36、`.local/p6-2-test-ledger.md` §7。
+
+2026-12-08 P6-2 合并收口：L3 单测 1011/1011、E2E 主 474/474、目录 20/20；合并 master cbc52248 并 push；057 已应用本地预览（schema 57，product_model_snapshot，exception_packages 0 行）；/exceptions 200；指纹不变；下一批 P6-3。

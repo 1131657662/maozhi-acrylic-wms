@@ -124,3 +124,13 @@
 - L2：`.local/p6-2-t4-test-ledger.md`、`.local/evidence/p6-2-t4-{api,e2e,probe-e2e,audit-fingerprint,preflight,build}.log`；截图 `.local/evidence/p6-2-exceptions-{1440,1280}.png`。
 - 评审：T5 `.local/evidence/p6-2-t5-{api-full,audit}.log`、`.local/p6-2-t5-audit.ts`；T6 `.local/evidence-review-t6-*`、`.local/evidence-review-t6-{create,void}-drawer*.png`。
 - 预览：T7 只读核对记录（health 200、`/exceptions` 200、`X-Preview-Head=c8c1a109`、schema 56/末条 056、057 未应用、指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16）。
+
+## 6. 合并与 057 预览（2026-12-08）
+
+- P6-2 已合并 master **`cbc52248`**（`--no-ff`，parents `f7838307` + `8678b275`）并 push；产品/测试/迁移字节 `90cb3710`，docs `8678b275`。
+- L3 @`90cb3710`：单测 **1011/1011**；E2E 主 **474/474**；目录 **20/20**；failed=0/flaky=0，exit 0；未重跑。
+- 057 已应用本地预览：`schema_migrations` **57 条**、末条 `057_p62_exception_model_snapshot`；`exception_packages.product_model_snapshot` `varchar(200) NULL`；`exception_packages` 0 行。
+- 预览 `X-Preview-Head=8678b275`、branch `codex/p6-2-exception-ledger`、Dirty=false；`/exceptions` 200；登录后 `/api/v1/exception-packages` 200、items=[]、summary.packages=0。
+- 库存指纹 **126/4637/1393.1562**、journal **846**、bucket **0**、inventory_operations 16 不变；057 只加列/回填，无业务数据。
+- 例外/失败：本轮无失败/flaky，未新增/未关闭 FL（FL-05/09/11/13/14/19 OPEN）；T6 3 条 low 不阻断。
+- 下一批 P6-3 循环盘点列表/日程；生产/实体设备未验收。

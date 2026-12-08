@@ -1265,3 +1265,5 @@ B4d 出库手工实发
 2026-12-08 P6-1 合并收口：已按用户批准的 FL-05/FL-19 例外合并 master 86846e87 并 push；L3 R3 单测 1010/1010、E2E 主 472/474、目录 20/20；FL 保持 OPEN；3 次 L3 用尽；055/056 预览已应用，P6-1 预览未重建；下一批 P6-2。
 
 2026-12-08 P6-2 收口与 L3：最终稳定 SHA **`90cb3710`**（T1 `b31971b0`/`70eb0d67` + T2 `923cf0b2` + T3 `90cb3710`；工作区干净），T4/T5/T6 均 pass。**L3 一次常规运行通过**：完整单测 **1011/1011 pass（exit 0，58.3 分钟）**；完整 E2E **主 474/474 + 目录 20/20，failed 0/flaky 0，2/2 exit 0**；`retries=0`、未同 SHA 重跑。057 未应用预览/样本库/生产（预览仍 P6-1 树 `c8c1a109`、schema 56/末条 056、`exception_packages` 0 行无规格快照列；指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16 未变）；**预览应用 057 需用户单独批准**。**未合并/未 push**；合并/推送须用户明确批准。验收 `P6_2_ACCEPTANCE.md`、台账 `E2E_FLAKE_LEDGER` R36、`.local/p6-2-test-ledger.md` §7。
+
+2026-12-08 P6-2 合并收口：L3 单测 1011/1011、E2E 主 474/474、目录 20/20；合并 master cbc52248 并 push；057 已应用本地预览（schema 57，product_model_snapshot，exception_packages 0 行）；/exceptions 200；指纹不变；下一批 P6-3。

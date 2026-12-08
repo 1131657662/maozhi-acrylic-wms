@@ -202,3 +202,5 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 > **2026-12-08 R35 回填（L3 R3，P6-1，用户批准第 3 次）**：`d8984ce2` 单测 **1010/1010**、目录 **20/20**、主套件 **472/474（2 failed，flaky 0）**；2 条为环境/测试时序 flaky：**FL-05 复发**（`inbound-list-toolbar` 焦点，隔离 repeat5 5/5 未复现）与**新增 FL-19**（`stock-as-of` waitForResponse 超时，隔离该用例 repeat5 5/5 未复现）；均不关闭，无产品回归证据。**L3 未通过**；3 次自动 L3 已用尽，失败不再自动第 4 次；后续须用户决定 FL-05/FL-19 例外或新修 + 批准第 4 次 L3；未合并/未 push。
 > **2026-12-08 P6-1 FL-05/FL-19 例外合并**：用户批准按 FL-05 复发 + FL-19 环境/时序 flaky 例外合并 master `86846e87`；R3 单测 1010/1010、主 472/474（仅 2 条）、目录 20/20；FL-05/FL-19 保持 OPEN，例外≠关闭；3 次 L3 用尽，不再第 4 次。
 > **2026-12-08 R36 回填（L3 R1，P6-2）**：`90cb3710` 单测 **1011/1011**、E2E 主 **474/474** + 目录 **20/20**，failed=0、flaky=0、2/2 exit 0，`retries=0`、未同 SHA 重跑 → **L3 通过**；未新增/关闭任何 FL（FL-05/09/11/13/14/19 保持 OPEN）。057 未应用本地预览/样本库/生产；未合并/未 push。证据 `.local/evidence/p6-2-t7/`、`.local/p6-2-test-ledger.md` §7。
+
+> **2026-12-08 P6-2 L3 通过/合并/057 预览**：L3 单测 1011/1011、E2E 主 474/474、目录 20/20，failed=0/flaky=0；合并 master `cbc52248`；057 应用本地预览（schema 57/末条 057，product_model_snapshot，exception_packages 0 行）；指纹不变；无 FL 新增/关闭；下一批 P6-3。
