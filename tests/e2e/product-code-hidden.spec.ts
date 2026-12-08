@@ -35,7 +35,9 @@ test('P2-1 T2-1 新建商品的内部 UUID 不出现在库存页与库存流水'
   const receiptId = ((await receipt.json()).data as { id: string }).id;
   await confirmReceipt(page, receiptId);
 
-  await page.goto('/stock/query');
+  // 共享库库存行数超过一页（L3 共享状态），按商品名关键词定位本用例新建的商品；
+  // 不放宽 UUID 隐藏断言，只避免依赖新商品恰好落在第一页。
+  await page.goto(`/stock/query?product=${encodeURIComponent(name)}`);
   await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
   // 库存概览 / 库存流水 / 「商品编码」列都不得出现内部 UUID。
   await expect(page.getByText(product.code, { exact: true })).toHaveCount(0);
