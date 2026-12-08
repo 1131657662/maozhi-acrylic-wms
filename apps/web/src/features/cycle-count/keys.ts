@@ -7,6 +7,7 @@ import {
   cycleCountPreviewSchema,
   cycleCountRowSchema,
   type CreateCycleCount,
+  type CycleCountLine,
   type CycleCountPreview,
   type PostCycleCount,
   type SaveCycleBucketReading,
@@ -42,6 +43,20 @@ export const cycleCountKeys = createQueryKeys('cycle-counts', {
     queryFn: () => request(`/cycle-counts/${id}/preview`, cycleCountPreviewSchema),
   }),
 });
+
+/**
+ * P6-4 读数抽屉刷新按完整行身份直接取行：聚合层 ownerCode+productCode，
+ * 桶层再加 batchId+grade+pieceWeightGrams；不再用关键词分页后前端查找。
+ */
+export function cycleLineKeyPath(id: string, line: CycleCountLine): string {
+  const params = new URLSearchParams({ ownerCode: line.ownerCode, productCode: line.productCode });
+  if (line.bucket) {
+    if (line.bucket.batchId) params.set('batchId', line.bucket.batchId);
+    if (line.bucket.grade) params.set('grade', line.bucket.grade);
+    params.set('pieceWeightGrams', String(line.bucket.pieceWeightGrams));
+  }
+  return `/cycle-counts/${id}/lines/by-key?${params.toString()}`;
+}
 
 export function useCycleCounts(params: Record<string, string>) {
   return useQuery({ ...cycleCountKeys.list(params), placeholderData: (previous) => previous });

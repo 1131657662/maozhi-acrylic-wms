@@ -73,8 +73,8 @@ export function PostCycleCountDrawer({
         已录 {head.recordedCount} / {head.lineCount}
         {bucket ? ' 桶' : ' 行'}；差异始终按盘点开始时库存计算。
       </p>
-      {preview.blockers.map((blocker) => (
-        <Alert key={blocker.code} type="error" showIcon title={blocker.message} />
+      {preview.blockers.map((blocker, index) => (
+        <Alert key={`${blocker.code}-${index}`} type="error" showIcon title={blocker.message} />
       ))}
       {(post.error || refreshError) && (
         <RequestError

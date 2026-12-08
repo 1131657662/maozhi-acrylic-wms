@@ -1,21 +1,15 @@
 import { useState } from 'react';
 import { Alert, Button, Drawer, Form } from 'antd';
 import { ProDescriptions, ProForm, ProFormDigit } from '@ant-design/pro-components';
-import { cycleCountLinesSchema, type CycleCountLine } from '@wms/contracts';
+import { cycleCountLineSchema, type CycleCountLine } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useFormErrors } from '../../components/use-form-errors';
 import { RequestError } from '../../components/RequestError';
 import { request } from '../../api/client';
 import { gramsToKilograms } from '../document-lines/measure-format';
-import { useSaveCycleBucketReading } from './keys';
+import { cycleLineKeyPath, useSaveCycleBucketReading } from './keys';
 import { cyclePageCopy as copy } from './copy';
-
-function sameBucket(a: NonNullable<CycleCountLine['bucket']>, b: NonNullable<CycleCountLine['bucket']>) {
-  return (
-    a.batchId === b.batchId && a.grade === b.grade && a.pieceWeightGrams === b.pieceWeightGrams
-  );
-}
 
 export function CycleBucketReadingDrawer({
   id,
@@ -28,6 +22,7 @@ export function CycleBucketReadingDrawer({
 }) {
   const bucket = line.bucket;
   const [current, setCurrent] = useState(line);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
   const [form] = Form.useForm<{ pieces: number }>();
   const draft = useFormDraft(
     form,
@@ -40,20 +35,12 @@ export function CycleBucketReadingDrawer({
   if (!bucket) return null;
   async function refresh() {
     try {
-      const data = await request(
-        `/cycle-counts/${id}/lines?keyword=${encodeURIComponent(line.productCode)}&pageSize=100`,
-        cycleCountLinesSchema,
-      );
-      const found = data.items.find(
-        (row) =>
-          row.ownerCode === line.ownerCode &&
-          row.productCode === line.productCode &&
-          row.bucket !== undefined &&
-          sameBucket(row.bucket, bucket!),
-      );
-      if (found) setCurrent(found);
-    } catch {
-      // 刷新失败时保留输入；保存时会再次校验行版本。
+      setCurrent(await request(cycleLineKeyPath(id, line), cycleCountLineSchema));
+      setRefreshError(null);
+      save.reset();
+    } catch (error) {
+      // 刷新失败时保留输入；只更新“已保存值/版本”基准。
+      setRefreshError(error);
     }
   }
   async function submit(values: { pieces: number }) {
@@ -110,6 +97,13 @@ export function CycleBucketReadingDrawer({
         <RequestError
           error={save.error}
           description={copy.reading.staleHint}
+          action={<Button onClick={() => void refresh()}>{copy.reading.refresh}</Button>}
+        />
+      )}
+      {refreshError !== null && (
+        <RequestError
+          error={refreshError}
+          description={copy.reading.refreshFailed}
           action={<Button onClick={() => void refresh()}>{copy.reading.refresh}</Button>}
         />
       )}

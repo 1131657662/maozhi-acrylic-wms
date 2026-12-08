@@ -31,7 +31,7 @@ export function VoidCycleCountDrawer({ row, onClose }: { row: CycleCountRow; onC
     <Drawer
       open
       title={copy.voidForm.title(row.number)}
-      size={480}
+      size={500}
       onClose={lock.busy || voidCount.isPending ? undefined : () => void draft.leave(onClose)}
       closable={{ disabled: lock.busy || voidCount.isPending }}
       mask={{ closable: false }}

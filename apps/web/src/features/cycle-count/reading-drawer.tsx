@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Drawer, Form } from 'antd';
 import { ProForm, ProFormDigit } from '@ant-design/pro-components';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
-import { cycleCountLinesSchema, tonnes, type CycleCountLine } from '@wms/contracts';
+import { cycleCountLineSchema, tonnes, type CycleCountLine } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useFormErrors } from '../../components/use-form-errors';
 import { RequestError } from '../../components/RequestError';
 import { request } from '../../api/client';
-import { useSaveCycleReading } from './keys';
+import { cycleLineKeyPath, useSaveCycleReading } from './keys';
 import { cyclePageCopy as copy } from './copy';
 
 interface Values {
@@ -30,6 +30,7 @@ export function CycleReadingDrawer({
   onClose: () => void;
 }) {
   const [current, setCurrent] = useState(line);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
   const [form] = Form.useForm<Values>();
   const draft = useFormDraft(form, 'cycle-count-reading', `${id}:${line.ownerCode}:${line.productCode}`);
   const lock = useSubmitLock();
@@ -45,16 +46,12 @@ export function CycleReadingDrawer({
   }, [packages, tonnesEdited, current.snapshot, form]);
   async function refresh() {
     try {
-      const data = await request(
-        `/cycle-counts/${id}/lines?keyword=${encodeURIComponent(line.productCode)}&pageSize=50`,
-        cycleCountLinesSchema,
-      );
-      const found = data.items.find(
-        (row) => row.ownerCode === line.ownerCode && row.productCode === line.productCode,
-      );
-      if (found) setCurrent(found);
-    } catch {
-      // 刷新失败时保留输入；错误由下一次保存或用户重试再次提示。
+      setCurrent(await request(cycleLineKeyPath(id, line), cycleCountLineSchema));
+      setRefreshError(null);
+      save.reset();
+    } catch (error) {
+      // 刷新失败时保留输入；只更新“已保存值/版本”基准。
+      setRefreshError(error);
     }
   }
   async function submit(values: Values) {
@@ -97,6 +94,13 @@ export function CycleReadingDrawer({
         <RequestError
           error={save.error}
           description={copy.reading.staleHint}
+          action={<Button onClick={() => void refresh()}>{copy.reading.refresh}</Button>}
+        />
+      )}
+      {refreshError !== null && (
+        <RequestError
+          error={refreshError}
+          description={copy.reading.refreshFailed}
           action={<Button onClick={() => void refresh()}>{copy.reading.refresh}</Button>}
         />
       )}
