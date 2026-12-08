@@ -25,6 +25,9 @@ const fields: Record<string, { label: string; unit: string }> = {
   displayName: { label: '显示名', unit: '' },
   barcode: { label: '条码', unit: '' },
   productName: { label: '商品', unit: '' },
+  productNameSnapshot: { label: '商品', unit: '' },
+  productModelSnapshot: { label: '规格', unit: '' },
+  number: { label: '单号', unit: '' },
   source: { label: '录入方式', unit: '' },
   attribution: { label: '归属方式', unit: '' },
   scanClosedAt: { label: '扫码进度', unit: '' },
@@ -47,6 +50,12 @@ const fields: Record<string, { label: string; unit: string }> = {
   productionDate: { label: '生产日期', unit: '' },
   originPlace: { label: '产地', unit: '' },
   memo: { label: '备注', unit: '' },
+  remark: { label: '备注', unit: '' },
+  createdBy: { label: '登记人', unit: '' },
+  createdAt: { label: '登记时间', unit: '' },
+  voidReason: { label: '作废原因', unit: '' },
+  voidedBy: { label: '作废人', unit: '' },
+  voidedAt: { label: '作废时间', unit: '' },
   label: { label: '字段标签', unit: '' },
   objectType: { label: '对象类型', unit: '' },
   fieldKey: { label: '字段键', unit: '' },
@@ -108,7 +117,7 @@ export function parsedAuditObject(value: unknown) {
 function display(field: string, value: unknown, kind: string): string {
   if (field === 'scanClosedAt') return value == null ? '可扫码' : '已结束扫码';
   if (value == null) return '未记录';
-  if (field === 'updatedAt' && typeof value === 'string') {
+  if (['updatedAt', 'createdAt', 'voidedAt'].includes(field) && typeof value === 'string') {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime()))
       return new Intl.DateTimeFormat('zh-CN', {

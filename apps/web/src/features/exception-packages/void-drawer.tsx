@@ -1,6 +1,7 @@
-import { App, Drawer, Form } from 'antd';
+import { Alert, App, Descriptions, Drawer, Form } from 'antd';
 import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
-import type { ExceptionPackageRow } from '@wms/contracts';
+import { exceptionPackageReasonLabels, type ExceptionPackageRow } from '@wms/contracts';
+import { friendlyError } from '../../api/errors';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
@@ -13,6 +14,7 @@ export function VoidExceptionPackageDrawer({ row, onClose }: { row: ExceptionPac
   const lock = useSubmitLock();
   const voidPackage = useVoidExceptionPackage();
   const { message } = App.useApp();
+  const conflict = Boolean(voidPackage.error && friendlyError(voidPackage.error).status === 409);
   async function submit(values: { reason: string }) {
     try {
       await voidPackage.mutateAsync({ id: row.id, input: { reason: values.reason.trim() } });
@@ -28,15 +30,36 @@ export function VoidExceptionPackageDrawer({ row, onClose }: { row: ExceptionPac
     <Drawer
       open
       title={`${copy.voidTitle} · ${row.number}`}
-      size={480}
+      size={500}
       onClose={lock.busy || voidPackage.isPending ? undefined : () => void draft.leave(onClose)}
       closable={{ disabled: lock.busy || voidPackage.isPending }}
       mask={{ closable: false }}
       keyboard={!lock.busy && !voidPackage.isPending}
     >
-      <p>{copy.voidDescription}</p>
+      <Descriptions
+        size="small"
+        column={2}
+        title={copy.voidSummary}
+        items={[
+          { key: 'date', label: copy.dateLabel, children: row.businessDate },
+          { key: 'packages', label: copy.packagesColumn, children: row.packages },
+          {
+            key: 'product',
+            label: copy.productLabel,
+            children: `${row.productNameSnapshot}${row.productModelSnapshot ? ` · ${row.productModelSnapshot}` : ''}`,
+            span: 2,
+          },
+          { key: 'reason', label: copy.reasonColumn, children: exceptionPackageReasonLabels[row.reason] },
+        ]}
+      />
+      <Alert type="warning" showIcon title={copy.voidNoStock} />
       {voidPackage.error && (
-        <RequestError type="error" error={voidPackage.error} description={copy.keepInput} />
+        <RequestError
+          type="error"
+          error={voidPackage.error}
+          title={conflict ? copy.conflictVoided : undefined}
+          description={conflict ? undefined : copy.keepInput}
+        />
       )}
       <ProForm<{ reason: string }>
         form={form}

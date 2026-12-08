@@ -15,6 +15,7 @@ const p5_1 = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_3Capability = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_3Catalog = new WeakMap<object, { version: number; ready: boolean }>();
+const p6_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -164,5 +165,18 @@ export async function p53CatalogReady(db: Database): Promise<boolean> {
       (await db.get("SHOW TABLES LIKE 'catalog_legacy_head'")),
   );
   p5_3Catalog.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 057 (P6-2)：异常包商品规格快照列。旧库（未应用 057）异常包三接口 fail closed 409；
+// 不并入 p3_0eReady，避免循环盘点/粗位置被本批迁移绑住。
+export async function p62Ready(db: Database): Promise<boolean> {
+  const cached = p6_2.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(
+    (await db.get("SHOW TABLES LIKE 'exception_packages'")) &&
+      (await db.get("SHOW COLUMNS FROM exception_packages LIKE 'product_model_snapshot'")),
+  );
+  p6_2.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

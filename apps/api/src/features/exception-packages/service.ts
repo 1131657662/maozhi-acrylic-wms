@@ -10,19 +10,25 @@ import {
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
-import { p3_0eReady } from '../../db/schema-support.ts';
+import { p3_0eReady, p62Ready } from '../../db/schema-support.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 
 const notMigrated = () =>
   new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+const notP62Migrated = () =>
+  new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P6-2 迁移（057），异常包台账暂不可用', 409);
 
 const from = `FROM exception_packages e
   JOIN master_owners o ON o.code=e.owner_code
-  JOIN master_warehouses w ON w.code=e.warehouse_code
-  JOIN master_products p ON p.code=e.product_code`;
-const select = `SELECT e.*,o.name AS owner_name,w.name AS warehouse_name,p.name AS product_name,p.model AS product_model ${from}`;
+  JOIN master_warehouses w ON w.code=e.warehouse_code`;
+const select = `SELECT e.*,o.name AS owner_name,w.name AS warehouse_name ${from}`;
+
+/** 关键词 LIKE 按字面匹配：先转义 `\`/`%`/`_`，SQL 侧显式 ESCAPE '\\'。 */
+function likeLiteral(value: string): string {
+  return `%${value.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
 
 function rowValue(row: Row) {
   return exceptionPackageRowSchema.parse({
@@ -34,8 +40,8 @@ function rowValue(row: Row) {
     warehouseCode: row.warehouse_code,
     warehouseName: row.warehouse_name,
     productCode: row.product_code,
-    productName: row.product_name,
-    productModel: row.product_model == null ? null : String(row.product_model),
+    productNameSnapshot: String(row.product_name_snapshot),
+    productModelSnapshot: row.product_model_snapshot == null ? null : String(row.product_model_snapshot),
     batchNo: row.batch_no_snapshot == null ? null : String(row.batch_no_snapshot),
     grade: row.grade == null ? null : String(row.grade),
     packages: Number(row.packages),
@@ -58,6 +64,7 @@ export async function getExceptionPackage(db: Database, id: string) {
 
 export async function listExceptionPackages(db: Database, query: ExceptionPackageQuery) {
   if (!(await p3_0eReady(db))) throw notMigrated();
+  if (!(await p62Ready(db))) throw notP62Migrated();
   return db.transaction(async (tx) => {
     const where = ['1=1'],
       values: (string | number)[] = [];
@@ -78,8 +85,10 @@ export async function listExceptionPackages(db: Database, query: ExceptionPackag
       values.push(query.ownerCode);
     }
     if (query.productKeyword) {
-      where.push('(e.product_code LIKE ? OR p.name LIKE ? OR p.model LIKE ?)');
-      const like = `%${query.productKeyword}%`;
+      where.push(
+        "(e.product_name_snapshot LIKE ? ESCAPE '\\\\' OR e.product_code LIKE ? ESCAPE '\\\\' OR e.product_model_snapshot LIKE ? ESCAPE '\\\\')",
+      );
+      const like = likeLiteral(query.productKeyword.trim());
       values.push(like, like, like);
     }
     if (query.reason) {
@@ -114,6 +123,7 @@ export async function createExceptionPackage(db: Database, input: unknown, key: 
   const payload = createExceptionPackageSchema.parse(input);
   return db.transaction(async (tx) => {
     if (!(await p3_0eReady(tx))) throw notMigrated();
+    if (!(await p62Ready(tx))) throw notP62Migrated();
     const replay = await replayCommand(tx, 'exception_package.create', key, payload, actor, exceptionPackageRowSchema);
     if (replay) return replay;
     const today = shanghaiToday();
@@ -124,7 +134,7 @@ export async function createExceptionPackage(db: Database, input: unknown, key: 
       '原因为「其他」时必须填写备注',
     );
     const product = await tx.get(
-      `SELECT id,code,name,active,owner_code,source_del_flag FROM master_products WHERE code=?`,
+      `SELECT id,code,name,model,active,owner_code,source_del_flag FROM master_products WHERE code=?`,
       [payload.productCode],
     );
     ensure(product, 'EXCEPTION_PACKAGE_INVALID', '商品不存在');
@@ -149,10 +159,12 @@ export async function createExceptionPackage(db: Database, input: unknown, key: 
     const id = randomUUID();
     const now = String((await tx.get('SELECT UTC_TIMESTAMP(3) AS time'))?.time);
     const number = `YC-${now.slice(0, 10).replaceAll('-', '')}-${id.replaceAll('-', '').slice(0, 10).toUpperCase()}`;
+    const productModelSnapshot = product.model == null || String(product.model) === '' ? null : String(product.model);
     await tx.run(
       `INSERT INTO exception_packages(id,number,owner_code,warehouse_code,product_id,product_code,product_name_snapshot,
-        batch_id,batch_no_snapshot,grade,packages,reason_code,business_date,remark,created_by,created_at,updated_at)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        product_model_snapshot,batch_id,batch_no_snapshot,grade,packages,reason_code,business_date,remark,created_by,
+        created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         id,
         number,
@@ -161,6 +173,7 @@ export async function createExceptionPackage(db: Database, input: unknown, key: 
         String(product.id),
         payload.productCode,
         String(product.name),
+        productModelSnapshot,
         payload.batchId,
         batchNo,
         payload.grade,
@@ -185,7 +198,8 @@ export async function createExceptionPackage(db: Database, input: unknown, key: 
         warehouseName: String(
           (await tx.get('SELECT name FROM master_warehouses WHERE code=?', [payload.warehouseCode]))?.name ?? '',
         ),
-        productName: String(product.name),
+        productNameSnapshot: String(product.name),
+        productModelSnapshot,
         batchNo,
         grade: payload.grade,
         packages: payload.packages,
@@ -202,6 +216,7 @@ export async function voidExceptionPackage(db: Database, id: string, input: unkn
   const payload = voidExceptionPackageSchema.parse(input);
   return db.transaction(async (tx) => {
     if (!(await p3_0eReady(tx))) throw notMigrated();
+    if (!(await p62Ready(tx))) throw notP62Migrated();
     const replay = await replayCommand(tx, 'exception_package.void', key, { id, ...payload }, actor, exceptionPackageRowSchema);
     if (replay) return replay;
     await tx.get('SELECT id FROM exception_packages WHERE id=? FOR UPDATE', [id]);
@@ -213,11 +228,33 @@ export async function voidExceptionPackage(db: Database, id: string, input: unkn
       [payload.reason, actor.username, id],
     );
     const after = await getExceptionPackage(tx, id);
+    const beforeAudit = {
+      number: before.number,
+      businessDate: before.businessDate,
+      ownerName: before.ownerName,
+      warehouseName: before.warehouseName,
+      productNameSnapshot: before.productNameSnapshot,
+      productModelSnapshot: before.productModelSnapshot,
+      batchNo: before.batchNo,
+      grade: before.grade,
+      packages: before.packages,
+      reason: exceptionPackageReasonLabels[before.reason],
+      remark: before.remark,
+      status: 'active',
+      createdBy: before.createdBy,
+      createdAt: before.createdAt,
+    };
     await audit(tx, actor, {
       action: 'exception_package.void',
       targetId: id,
-      before: { status: 'active' },
-      after: { status: 'voided', reason: payload.reason },
+      before: beforeAudit,
+      after: {
+        ...beforeAudit,
+        status: 'voided',
+        voidReason: payload.reason,
+        voidedBy: after.voidedBy,
+        voidedAt: after.voidedAt,
+      },
     });
     await saveCommand(tx, 'exception_package.void', key, { id, ...payload }, actor, after);
     return after;

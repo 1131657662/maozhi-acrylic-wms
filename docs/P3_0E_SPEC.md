@@ -6,6 +6,8 @@
 > 实现与验收：t2（049+API）→ t3（Web+E2E）→ t4（独立验证与评审）→ t5（L3/验收/台账/`.dsh`）；验收记录 `./archive/acceptance/P3_0E_ACCEPTANCE.md` 由收口批产出。
 
 > **2026-12-05 页面收口设计（只登记，未实现）**：`/exceptions`、`/cycle-counts`、`/cycle-counts/:id` 的最终态与施工顺序见 [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md)、[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md) 和 [STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) P6-2…P6-4。该设计**不改本批业务口径**（异常包零库存副作用；循环盘点只锁抽中格、两层分开、只写差异行），只修页面结构/快照/审计/状态语义/危险操作层级。P5 完成并合并后按 P6-2 → P6-3 → P6-4 逐页施工，开工前再把本页范围登记到本规格/台账。
+>
+> **2026-12-08 P6-2 异常包台账 requirements 门禁通过（生效，实现未开始）**：基线 `master@f7838307`（P6-1 已合并），工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`。P6-2 施工/验收口径以本文件 **§15** 为准；与 §4/§9/§10.1 冲突处以 §15 为准。规格快照结论：**新增迁移 057 `product_model_snapshot`**（登记时冻结 + 历史行回填）；页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；T1 只改文档，不写产品代码/测试/迁移、不合并/不 push。
 
 ## 1. 本批理解
 
@@ -356,6 +358,7 @@ CREATE TABLE cycle_count_cells (
 | 仓库 | `warehouse_code` | FK 必填 | 启用仓库 |
 | 商品 | `product_id` + `product_code` | FK 必填 | `product_code` 为历史别名；列表显示品名·规格 |
 | 商品名称快照 | `product_name_snapshot` | VARCHAR(200) 必填 | 登记时冻结；商品改名不回写 |
+| 商品规格快照 | `product_model_snapshot` | VARCHAR(200) 可空 | 登记时冻结；商品改规格不回写。**P6-2 迁移 057 新增**；历史行按迁移时 `master_products.model` 回填（best-effort，非登记时值） |
 | 批次 | `batch_id` | FK 可空 | 必须存在且属于该商品/货主；不要求批次启用（停用批次仍可登记，历史记录不受影响） |
 | 批号快照 | `batch_no_snapshot` | VARCHAR(64) 可空 | 批次改名不回写 |
 | 等级 | `grade` | VARCHAR(32) 可空 | **等级依附批次**：有等级必须有批次；无批次=无等级；空串拒绝 |
@@ -370,7 +373,7 @@ CREATE TABLE cycle_count_cells (
 
 - 校验：货主/仓库/商品存在且启用（停用主数据只能读历史，不得新增引用；与现有主数据守卫一致）；商品必须属货主；批次只需存在且属该商品/货主（停用批次允许）；`packages>0` 且 ≤ 1,000,000；原因白名单；`other` 备注必填；日期非未来；等级依附批次；单号服务端生成不接收。
 - 权限：登记 = admin/operator；作废 = **admin only**（台账纠错属更正类，按 041 口径）。
-- 审计：`exception_package.create`（after 全量业务字段）、`exception_package.void`（before/after + 原因）；`target_id` = 台账 id；列表不出现 UUID。
+- 审计：`exception_package.create`（after 全量业务字段，含名称/规格快照）、`exception_package.void`（**before = 完整原行**；after = 原行 + 作废原因/人/时间）；`target_id` = 台账 id；列表不出现 UUID。P6-2 只补字段，不新增审计动作。
 - 幂等：登记/作废均要求 `Idempotency-Key`，同键同正文重放原结果，异正文 409。
 - 并发：作废以 `voided_at IS NULL` 条件更新，重复作废 409 `EXCEPTION_PACKAGE_VOIDED`；登记无需行锁。
 
@@ -378,8 +381,8 @@ CREATE TABLE cycle_count_cells (
 
 | 方法/路径 | 说明 |
 |---|---|
-| `GET /exception-packages` | 列表：`dateFrom`/`dateTo`（缺省本月）、`warehouseCode`、`ownerCode`、`productKeyword`（品名/编码/规格）、`reason`、`status`（`active`/`voided`/全部）、`page`/`pageSize`（20/50/100/200）、`sortBy=date\|packages`；返回单号/日期/货主/仓库/商品名·规格/批号/等级/包数/原因中文/备注/状态/登记人/登记时间；`total` 按筛选计数（可含已作废），**合计 `{packages}` 只含未作废（有效）行**；因 `status=voided` 时合计自然为 0。 |
-| `POST /exception-packages` | 登记（正文 `ownerCode`/`warehouseCode`/`productCode`/`batchId?`/`grade?`/`packages`/`reason`/`businessDate`/`remark?`）；返回台账行。列表即台账全量视图，不提供单独详情端点。 |
+| `GET /exception-packages` | 列表：`dateFrom`/`dateTo`（缺省本月）、`warehouseCode`、`ownerCode`、`productKeyword`（**快照名/编码/规格快照**，转义 LIKE `%/_`）、`reason`、`status`（`active`/`voided`/全部）、`page`/`pageSize`（20/50/100/200）、`sortBy=date\|packages`；返回单号/日期/货主/仓库/**`productNameSnapshot`/`productModelSnapshot`**/批号/等级/包数/原因中文/备注/状态/登记人/登记时间；`total` 按筛选计数（可含已作废），**合计 `{packages}` 只含未作废（有效）行**；因 `status=voided` 时合计自然为 0。**不再返回当前主数据的 `productName`/`productModel`**（见 §15.3）。 |
+| `POST /exception-packages` | 登记（正文 `ownerCode`/`warehouseCode`/`productCode`/`batchId?`/`grade?`/`packages`/`reason`/`businessDate`/`remark?`）；返回台账行（含名称/规格快照）。列表即台账全量视图，不提供单独详情端点。 |
 | `POST /exception-packages/:id/void` | 作废：原因必填；admin；返回作废后行。 |
 
 错误码：`EXCEPTION_PACKAGE_NOT_FOUND`(404)、`EXCEPTION_PACKAGE_VOIDED`(409)、`EXCEPTION_PACKAGE_INVALID`(422，数量/日期/原因/等级/批次/备注)、`SCHEMA_NOT_MIGRATED`(409)。契约放 `packages/contracts/src/exception-packages.ts`，文案映射集中（原因/状态中文），OpenAPI 由 `npm run openapi` 生成。
@@ -555,8 +558,8 @@ CREATE TABLE cycle_count_cells (
 
 | 动作 | kind / dangerous | 触发 | before/after |
 |---|---|---|---|
-| `exception_package.create` | `exception` / 否 | 登记 | after = 全部业务字段（含名称快照） |
-| `exception_package.void` | `exception` / **是** | 作废 | before/after = 原行 + 作废原因/人/时间 |
+| `exception_package.create` | `exception` / 否 | 登记 | after = 全部业务字段（含名称快照、规格快照、备注） |
+| `exception_package.void` | `exception` / **是** | 作废 | **before = 完整原行**（单号、日期、货主/仓库名称、名称/规格快照、批号、等级、包数、原因、备注、状态、登记人/时间）；after = 原行 + 作废原因/人/时间 |
 | `stock.rough_location.update` | `stock` / 否 | 更新粗位置 | before/after = 层（聚合层/件重桶层）、批号、等级、具体件重克、区域/包装特征、更新时间；`target_id` = `仓/货主/商品`，桶层追加 `#b=<批号或->;g=<等级或->;w=<克重>g`（≤100 字符，完整键另见 before/after） |
 | `cycle_count.create` | `stocktake` / 否 | 建单 | after = 单号、日期、周期、层（聚合层/件重桶层）、范围类型、抽盘区域、抽盘比例、行数、锁定格数 |
 | `cycle_count.reading` | `stocktake` / 否 | 单行保存 | before/after = 实盘包/吨 + 行版本 |
@@ -570,11 +573,12 @@ CREATE TABLE cycle_count_cells (
 
 ### 10.1 异常包台账
 
-- **新路由** `/exceptions`「异常包台账」（侧栏入口，`@ant-design/icons` 16px 线性图标，不加底色）；不新增子路由。
-- 列表：日期范围（缺省本月）/仓库/货主/商品/原因/状态筛选；列＝单号、日期、货主、仓库、商品（品名·规格）、批号、等级、包数、原因（中文）、备注、状态（已登记/已作废）、登记人/时间、操作（作废）；表下合计包数取服务端；空态/错误/加载齐备；分页 20/50/100/200；筛选与页码进 URL。
-- 主操作「登记异常包」（打开抽屉）；危险操作「作废」不同主操作并排、二次确认（admin 才可见）。
-- 登记抽屉：货主（不预选默认货主）→ 仓库 → 商品（按货主/关键字）→ 批次（可选，按商品）→ 等级（依附批次，禁用条件与 P3-3a 一致）→ 包数（>0 整数）→ 原因（4 选 1）→ 日期（默认今天，禁未来）→ 备注（其他原因必填）；提交锁、失败保留输入、成功刷新列表与合计。
-- 页面明确提示（非阻断）：「异常包只登记数量，不扫码、不绑包、不影响出库与库存」。不提供导出/附件/批量/编辑。
+- **路由不变**：`/exceptions`「异常包台账」（侧栏入口，`@ant-design/icons` 16px 线性图标，不加底色）；不新增子路由、不新增侧栏项，P6-2 后仍 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**。
+- 页面结构：页头（图标+标题+一句描述+唯一主操作「登记异常包」）→ 一条说明 → 状态 tabs（全部/已登记/已作废，写 URL）→ 日期范围/仓库/原因三快捷条件 + 查询/重置/高级筛选 → 生效 chips → 有效包数汇总 → 7 列表格 → 分页。删除与页头重复的蓝色 Alert。
+- 默认 7 列：日期、单号、商品与来源、包数、原因、状态、操作；商品与来源第二行放仓库/货主/批号/等级；1440/1280 均直接看到包数/原因/状态；行展开显示备注、登记人/时间、作废原因/人/时间；不新增详情接口。
+- 主操作「登记异常包」（打开抽屉）；危险操作「作废」只进 admin 的「更多 ▾」，二次确认抽屉；operator 不渲染入口。
+- 登记抽屉（720px、两列）：货主/仓库 → 商品 → 批次/等级 → 包数/原因 → 异常发生日期 → 备注；原因不预选；`other` 备注必填；日期默认今天、禁未来；提交锁、失败保留输入、成功刷新列表与合计。
+- 页面明确提示（非阻断）：「只登记数量，不扫码、不绑包、不影响出库与库存」。不提供导出/附件/批量/编辑。
 
 ### 10.2 粗位置/包装特征（库存页）
 
@@ -638,3 +642,146 @@ CREATE TABLE cycle_count_cells (
 - **t3（Web/E2E）**：两新路由 + 库存页两列/抽屉 + 循环盘点**选层、聚合包/吨录入、桶键件数录入、差异/回写/作废**；不新增 UI 库、颜色/间距只用 token；1440/1280 截图、`impact-map`、定向 E2E；不改后端口径。
 - **t4（独立验证/评审）**：重点 049 回退守卫、异常包零副作用、粗位置不进键、cell 锁粒度与「不锁全仓」、快照不可变、漂移/关账/幂等/并发、与全仓盘点互斥、停用守卫、Web 权限与输入保留；verdict/findings。
 - **t5（收口）**：L3 最终 SHA（完整 test + 主/目录 E2E 分别记录）、`./archive/acceptance/P3_0E_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN`/`DECISION_LOG`/`PRODUCT_MASTER`/`AUDIT_FINDINGS`/`.dsh`；**不合并 master，合并需用户明确批准**；不写样本库/预览。
+
+## 15. P6-2 异常包台账收口口径（生效，2026-12-08 requirements 门禁通过；实现未开始）
+
+> 基线 `master@f7838307`（P6-1 已合并）；工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`。设计来源 [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md) §3/§6.1/§9、[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md)、[STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) §3；本节是 P6-2 施工与验收的唯一页面/字段口径，与 §4/§9/§10.1 冲突时以本节为准。T1 只改文档，不写产品代码/测试/迁移、不合并/不 push。
+
+### 15.1 范围、计数与不变量
+
+- **只重做 `/exceptions` 台账**：不写 `stock`/`stock_buckets`/`stock_journal`/`inventory_operations`；不拦出库、不参与可用量/待发/库龄/报表/盘点差异；不扫码、不绑包、不做件级追溯。
+- **不做**：详情路由、导出、编辑、附件、批量、扫码/绑包、库存拦截、新权限点、新审计动作、新 UI 库/字体；P6-3/P6-4 循环盘点不在本批。
+- **计数不变**：P6-2 后保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；`/exceptions` 仍是库存组第 6 项，不新增路由/侧栏/隐藏路由。
+- **零库存副作用**：登记/作废前后库存、桶、流水、操作指纹不变；此条沿用 §4.1，P6-2 不得放宽。
+
+### 15.2 迁移 057（结论：新增 `product_model_snapshot`）
+
+为避免「商品名用历史快照、规格却跟当前主数据变」的半快照状态，P6-2 **选择补规格快照列**，而不是在列头标注「规格按当前资料」。
+
+| 项 | 口径 |
+|---|---|
+| 编号/文件 | **057**：`apps/api/migrations/057_p62_exception_model_snapshot.up.sql` / `.down.sql` |
+| up | `ALTER TABLE exception_packages ADD COLUMN product_model_snapshot VARCHAR(200) NULL AFTER product_name_snapshot;` 然后 `UPDATE exception_packages e JOIN master_products p ON p.code=e.product_code SET e.product_model_snapshot=p.model;` |
+| 回填来源 | 只取 `master_products.model`（与现有列表 `p.model` 展示一致）；不取 `source_model`、不做名称/规格推断 |
+| 回填性质 | **best-effort**：057 之前的行拿到的是「迁移时当前规格」，不是登记时规格；规格为空则保持 `NULL`。不得在界面宣称历史行规格一定是登记时值 |
+| down | `ALTER TABLE exception_packages DROP COLUMN product_model_snapshot;`（只丢快照列；不删台账行、不改库存；回退即接受历史规格丢失） |
+| 注册/守卫 | `apps/api/src/db/migrate.ts` 注册 `{ id: '057_p62_exception_model_snapshot', guardedTables: [] }`；`schema-support.ts` 增 `p62Ready`（检查 `exception_packages.product_model_snapshot` 列）。异常包三个接口先判 `p3_0eReady`（049，缺失沿用 049 文案）再判 `p62Ready`（057，缺失 409 `SCHEMA_NOT_MIGRATED` 中文「数据库未应用 P6-2 迁移（057），异常包台账暂不可用」）。**不把 057 并入 `p3_0eReady`**，避免循环盘点/粗位置被 057 绑住 |
+| 影响面 | 057 只加一列并回填，不写库存/流水、不改 049 既有列/索引/约束；049 不改写 |
+
+### 15.3 行契约与历史快照
+
+- `exceptionPackageRowSchema` 行字段改为 **`productNameSnapshot`（必填）**、**`productModelSnapshot`（可空）**、`productCode`；**移除当前主数据的 `productName`/`productModel`**，页面不得再从 `master_products` 取名/规格冒充历史值。
+- 列表 SQL 不再为名称/规格 `JOIN master_products`；只保留货主/仓库名称 JOIN。`getExceptionPackage`、登记返回、作废返回都读快照列。
+- 登记时在同一 `INSERT` 写入 `product_name_snapshot=product.name`、`product_model_snapshot=product.model`（`product.model` 为空则 `NULL`）；创建前的商品查询需补选 `model`。
+- 货主/仓库名称仍按当前主数据显示（049 无名称快照列）；P6-2 **不新增货主/仓库快照列**，此边界写入 §15.9。
+- 既有 API/E2E 断言若使用 `productName`/`productModel`，随实现同步改为快照字段；不得保留两套字段让页面误用。
+- 契约改名后，P6-2 之前写入 `idempotent_commands.result_json` 的旧行形状不再保证可重放；当前仅本地合成数据、生产未上线，**不迁移历史幂等缓存**，T2 用新幂等键验收重放。
+
+### 15.4 关键词、筛选、合计与 URL
+
+- `productKeyword`：trim 后 ≤80 字；同时匹配 `e.product_name_snapshot`、`e.product_code`、`e.product_model_snapshot`；**不匹配当前主数据**。
+- LIKE 转义：先把 `\`、`%`、`_` 转义，再拼 `%…%`，SQL 显式 `ESCAPE '\\'`；不得把用户输入直接拼进 SQL。
+- 快捷条件只有 3 个：日期范围（默认本月 1 日至上海今天）、仓库、原因；高级筛选抽屉放货主、商品关键词；状态只由 tabs 控制，不再作为筛选字段。
+- 生效 chips：日期范围、仓库、原因、货主、商品关键词各一枚，可单独移除；「清空」恢复默认本月 + 全部仓库/原因，并删除 `status`。
+- URL：`status`、`dateFrom`、`dateTo`、`warehouseCode`、`ownerCode`、`reason`、`productKeyword`、`page`、`pageSize`、`sortBy`、`direction`；刷新/分享保持条件；`status=active|voided`，全部时删除。
+- 合计：`summary.packages` = 当前全部筛选（**含 status 条件**）下未作废行的包数之和；`total` = 当前筛选可见行数。因此「已作废」tab 的有效包数自然为 0，不另造语义。
+- **状态计数（tabs 括号）本批不做**：不新增 `summary.activeCount/voidedCount`，tabs 只显示文字；避免多一次聚合与伪造计数。后续需要另批登记。
+- 排序仍只允许 `date`/`packages`；分页 20/50/100/200。
+
+### 15.5 页面结构、7 列、行展开与抽屉
+
+**页头与说明**
+
+- `WarningOutlined` 16px + 标题「异常包台账」20/28 + 一句描述「记录包装异常的包数、原因与日期；只做台账，不改库存、不拦出库」。
+- 唯一主操作「登记异常包」；说明只保留页头下一条 info 行「只登记数量，不扫码、不绑包、不影响出库与库存」，删除重复蓝色 Alert。
+
+**状态 tabs**
+
+- 全部 / 已登记 / 已作废；下划线 2px 主色；写 URL，不把状态塞进筛选行；无计数括号。
+
+**筛选**
+
+- 单行：日期范围、仓库、原因、查询、重置、高级筛选；生效 chips 另起一行；筛选区在 1440/1280 不折成三行。
+- 仓库/货主用联想选择；筛选态传 `canCreate={false}`，**隐藏「新增基础资料」**；新增入口只保留在登记抽屉。
+- 商品关键词用 `AutoComplete`/输入框，候选显示「品名 · 规格」，提交文本 `productKeyword`；不用精确商品选择冒充关键词。
+
+**表格（默认 7 列；1280 也完整）**
+
+| 列 | 宽度 | 说明 |
+|---|---:|---|
+| 日期 | 100 | `YYYY-MM-DD` |
+| 单号 | 190 | 文本/可复制；无详情路由、不做链接 |
+| 商品与来源 | 自适应 | 第一行 `productNameSnapshot` + `productModelSnapshot`；第二行「仓库 · 货主 · 批次（批号） · 等级」，空批号/等级不显示 |
+| 包数 | 70 | 右对齐、整数 |
+| 原因 | 90 | 中文（破损/受潮/污染/其他）；不用库值 |
+| 状态 | 90 | 已登记/已作废 Tag；已作废行文字次色 |
+| 操作 | 64 | admin 且 active 显示「更多 ▾」；operator/已作废显示「—」 |
+
+- 行高 44；表头 12 次色；数字右对齐；不整行染色；`scroll.x` 收敛到 0/自适应，1440/1280 均无页面横滚。
+- **行展开**：首列展开图标；展开显示备注、登记人/登记时间、作废原因/作废人/作废时间；一次只展开一行；只使用列表已有字段，不新增详情接口。
+- 列设置保留；备注/登记人/时间默认收进展开行。
+
+**作废**
+
+- 只从行「更多 ▾」进入，菜单项危险色；打开 480–520px 抽屉，显示记录摘要（日期、商品、包数、原因）+ 作废原因必填 + 说明「记录保留为已作废，不能恢复；库存不变」。
+- operator 不渲染入口；重复作废由服务端 409 兜底并显示中文。
+
+**登记抽屉**
+
+- 720px 两列；分组：异常对象（货主/仓库 → 商品 → 批次/等级）→ 异常信息（包数/原因 → 异常发生日期 → 备注）。
+- 原因不预选、placeholder「请选择异常原因」；`other` 备注必填；日期默认今天、禁未来；包数 >0 整数；顶部说明只形成台账。
+- 保留草稿、未保存保护、提交锁、失败保留输入；成功后关闭抽屉、刷新列表和合计，提示「异常包已登记：YC-…」。
+
+**空/错/加载**
+
+- 默认本月空：「本月暂无异常包记录」+「登记异常包」+「查看全部时间」；筛选空：「没有符合条件的记录」+「清空条件」；已作废 tab 空：「暂无已作废记录」。
+- 加载：表内骨架，保留筛选；失败：原因 + 重试，保留条件与页码。
+
+### 15.6 审计（作废 before 必须是完整原行）
+
+- `exception_package.void`：
+  - `before` = 完整原行：`number`、`businessDate`、`ownerName`、`warehouseName`、`productNameSnapshot`、`productModelSnapshot`、`batchNo`、`grade`、`packages`、`reason`（中文）、`remark`、`status='active'`、`createdBy`、`createdAt`。
+  - `after` = `before` + `status='voided'`、`voidReason`、`voidedBy`、`voidedAt`。
+- `exception_package.create`：after 增 `productNameSnapshot`/`productModelSnapshot`/`remark`，与列表字段同名。
+- `packages/contracts/src/audit-registry.ts` 的 `exception_package.void.fields` 扩为上述业务字段（不含 UUID/内部 id）；审计列表/详情仍按中文动作与业务值显示。
+
+### 15.7 权限、错误与幂等
+
+- 列表/登记：登录用户（admin/operator）；作废：**admin only**，路由 `requireRole('admin')` 不变；operator 直接调接口 403，页面不渲染入口。
+- 重复作废 409 `EXCEPTION_PACKAGE_VOIDED` 中文；不存在 404；包数/日期/原因/等级/批次/备注 422；未应用 057 409 `SCHEMA_NOT_MIGRATED`。
+- 登记/作废继续要求 `Idempotency-Key`；同键同正文重放原结果，异正文 409；不新增权限点/状态机。
+
+### 15.8 验收（P62-A1…A14）
+
+| # | 验收 |
+|---|---|
+| P62-A1 | `/exceptions` 可达；页面计数仍 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；无新路由/侧栏/隐藏路由 |
+| P62-A2 | tabs 全部/已登记/已作废可切换且写 URL；刷新/分享保持；全部时 URL 无 `status` |
+| P62-A3 | 日期/仓库/原因三快捷 + 高级（货主/商品关键词）+ 生效 chips + 清空恢复本月；筛选态无「新增基础资料」 |
+| P62-A4 | 7 列完整；1440/1280 无页面横滚，包数/原因/状态首屏可见；第二行仓库/货主/批号/等级 |
+| P62-A5 | 行展开显示备注/登记人时间/作废信息；一次只展开一行 |
+| P62-A6 | 商品改名/改规格后历史行用 `productNameSnapshot`/`productModelSnapshot` 不跟变；057 前历史行规格为迁移时值且界面不宣称登记时值 |
+| P62-A7 | `productKeyword` 命中快照名/编码/规格快照；`%`、`_`、`\` 按字面匹配；不命中当前主数据新名 |
+| P62-A8 | 作废审计 `before` 为完整原行、`after` 含原因/人/时间；审计注册字段可见；列表不出现 UUID |
+| P62-A9 | 登记抽屉原因不预选、`other` 备注必填、日期禁未来、包数 >0；草稿/提交锁/失败保留/成功刷新 |
+| P62-A10 | 作废仅 admin；operator 无入口且 API 403；作废 480–520 抽屉含摘要与不可恢复说明；重复作废 409 中文 |
+| P62-A11 | 有效包数汇总只含未作废；已作废 tab 为 0；`total` 与可见行一致 |
+| P62-A12 | 空/错/加载三态；默认月空/筛选空/已作废 tab 空文案分离；错误重试保留条件与页码 |
+| P62-A13 | 登记/作废前后 `stock`/`stock_buckets`/`stock_journal`/`inventory_operations` 指纹不变；不拦出库、不写库存/流水 |
+| P62-A14 | 057 up/down/再 up 演练；旧库（056）异常包接口 409 不 500；直接 E2E/API/构建证据按 L2 收口 |
+
+### 15.9 不做与边界
+
+- 不做 P6-3/P6-4 循环盘点、详情路由、导出、编辑、附件、批量、扫码/绑包、库存/出库拦截、新权限点、状态 tabs 计数。
+- 不新增货主/仓库名称快照列；货主/仓库改名会反映在台账（本批只修商品名/规格）。
+- 不改 049 表结构/索引/约束，不改库存读模型/写链/报表口径；不引入新 UI 库/字体；不合并/不 push。
+
+### 15.10 涉及文件（实现清单）
+
+| 层 | 文件 |
+|---|---|
+| 迁移 | `apps/api/migrations/057_p62_exception_model_snapshot.{up,down}.sql`；`apps/api/src/db/migrate.ts`（注册）；`apps/api/src/db/schema-support.ts`（`p62Ready`） |
+| 契约 | `packages/contracts/src/exception-packages.ts`（行字段/查询/文案）；`packages/contracts/src/audit-registry.ts`（作废字段） |
+| API | `apps/api/src/features/exception-packages/{service,controller,router}.ts`（快照读写、关键词转义、审计完整原行、p62Ready） |
+| Web | `apps/web/src/features/exception-packages/{page,columns,copy,create-drawer,void-drawer}.tsx`；`apps/web/src/pages/exceptions/index.tsx` 不变 |
+| 测试 | `apps/api/tests/exception-packages.test.ts`、`apps/api/tests/p6-2-migration.test.ts`；`tests/e2e/exceptions-ledger.spec.ts`（P6-2 由 `exception-packages.spec.ts` 重命名）；`tests/e2e/impact-map.json`（覆盖本 spec，不改路径映射） |

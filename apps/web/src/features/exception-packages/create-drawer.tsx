@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
-import { Alert, App, Drawer, Form } from 'antd';
-import { ProForm, ProFormDatePicker, ProFormDigit, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
+import { Alert, App, Col, Drawer, Form, Row, Typography } from 'antd';
 import {
-  exceptionPackageReasonSchema,
+  ProForm,
+  ProFormDatePicker,
+  ProFormDigit,
+  ProFormSelect,
+  ProFormText,
+  ProFormTextArea,
+} from '@ant-design/pro-components';
+import {
   exceptionPackageReasonLabels,
+  exceptionPackageReasonSchema,
   shanghaiToday,
   type ExceptionPackageRow,
 } from '@wms/contracts';
@@ -12,6 +19,7 @@ import { MasterSelect } from '../master-data/select';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
+import { spacing } from '../../theme/design-tokens';
 import { ExceptionBatchSelect } from './batch-select';
 import { useCreateExceptionPackage } from './keys';
 import { exceptionPageCopy as copy } from './copy';
@@ -33,6 +41,14 @@ function businessDateText(value: Dayjs | string | undefined): string | undefined
   return typeof value === 'string' ? value.slice(0, 10) : value.format('YYYY-MM-DD');
 }
 
+function Section({ title }: { title: string }) {
+  return (
+    <Typography.Text strong style={{ display: 'block', marginBlockEnd: spacing[8] }}>
+      {title}
+    </Typography.Text>
+  );
+}
+
 export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void }) {
   const [form] = Form.useForm<Values>();
   const draft = useFormDraft(form, 'exception-package-create', 'new');
@@ -51,7 +67,7 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
         warehouseCode: values.warehouseCode!,
         productCode: values.productCode!,
         batchId: values.batchId ?? null,
-        grade: values.batchId ? (values.grade?.trim() || null) : null,
+        grade: values.batchId ? values.grade?.trim() || null : null,
         packages: Number(values.packages),
         reason: values.reason!,
         businessDate: businessDateText(values.businessDate)!,
@@ -74,16 +90,14 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
     <Drawer
       open={open}
       title={copy.createTitle}
-      size={620}
+      size={720}
       onClose={close}
       closable={{ disabled: lock.busy || create.isPending }}
       mask={{ closable: false }}
       keyboard={!lock.busy && !create.isPending}
     >
       <Alert type="info" showIcon title={copy.noWriteHint} />
-      {create.error && (
-        <RequestError type="error" error={create.error} description={copy.keepInput} />
-      )}
+      {create.error && <RequestError type="error" error={create.error} description={copy.keepInput} />}
       <ProForm<Values>
         form={form}
         layout="vertical"
@@ -91,28 +105,33 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
         onFinish={(values) => lock.run(() => submit(values))}
         loading={lock.busy || create.isPending}
         disabled={lock.busy || create.isPending}
-        initialValues={{ businessDate: dayjs(shanghaiToday()), reason: 'damaged' }}
+        initialValues={{ businessDate: dayjs(shanghaiToday()) }}
         submitter={{
           submitButtonProps: lock.button,
           resetButtonProps: false,
           searchConfig: { submitText: lock.text(copy.create) },
         }}
       >
-        <ProForm.Item name="ownerCode" label={copy.ownerLabel} rules={[{ required: true, message: copy.ownerRequired }]}>
-          <MasterSelect
-            catalog="owners"
-            onChange={() => {
-              form.setFieldsValue({ productCode: undefined, batchId: null, grade: null });
-            }}
-          />
-        </ProForm.Item>
-        <ProForm.Item
-          name="warehouseCode"
-          label={copy.warehouseLabel}
-          rules={[{ required: true, message: copy.warehouseRequired }]}
-        >
-          <MasterSelect catalog="warehouses" />
-        </ProForm.Item>
+        <Section title={copy.sectionObject} />
+        <Row gutter={spacing[16]}>
+          <Col span={12}>
+            <ProForm.Item name="ownerCode" label={copy.ownerLabel} rules={[{ required: true, message: copy.ownerRequired }]}>
+              <MasterSelect
+                catalog="owners"
+                onChange={() => form.setFieldsValue({ productCode: undefined, batchId: null, grade: null })}
+              />
+            </ProForm.Item>
+          </Col>
+          <Col span={12}>
+            <ProForm.Item
+              name="warehouseCode"
+              label={copy.warehouseLabel}
+              rules={[{ required: true, message: copy.warehouseRequired }]}
+            >
+              <MasterSelect catalog="warehouses" />
+            </ProForm.Item>
+          </Col>
+        </Row>
         <ProForm.Item
           name="productCode"
           label={copy.productLabel}
@@ -124,56 +143,71 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
             onChange={() => form.setFieldsValue({ batchId: null, grade: null })}
           />
         </ProForm.Item>
-        <ProForm.Item name="batchId" label={copy.batchLabel} extra={copy.batchOptional}>
-          <ExceptionBatchSelect
-            ownerCode={ownerCode}
-            productCode={productCode}
-            onChange={(value) => {
-              form.setFieldValue('batchId', value);
-              if (!value) form.setFieldValue('grade', undefined);
-            }}
-          />
-        </ProForm.Item>
-        <ProFormText
-          name="grade"
-          label={copy.gradeLabel}
-          extra={batchId ? copy.gradeHint : '先选批次才能填写等级'}
-          fieldProps={{ maxLength: 32, disabled: !batchId }}
-        />
-        <ProFormDigit
-          name="packages"
-          label={copy.packagesLabel}
-          rules={[{ required: true, message: copy.packagesRequired }]}
-          fieldProps={{ min: 1, max: 1_000_000, precision: 0 }}
-        />
-        <ProFormSelect
-          name="reason"
-          label={copy.reasonLabel}
-          rules={[{ required: true, message: copy.reasonRequired }]}
-          options={exceptionPackageReasonSchema.options.map((value) => ({
-            value,
-            label: exceptionPackageReasonLabels[value],
-          }))}
-          fieldProps={{ allowClear: false }}
-        />
-        <ProFormDatePicker
-          name="businessDate"
-          label={copy.businessDateLabel}
-          extra={copy.dateHint}
-          rules={[{ required: true, message: copy.dateRequired }]}
-          fieldProps={{ format: 'YYYY-MM-DD', disabledDate: (current) => current.isAfter(dayjs(), 'day') }}
-        />
+        <Row gutter={spacing[16]}>
+          <Col span={12}>
+            <ProForm.Item name="batchId" label={copy.batchLabel} extra={copy.batchOptional}>
+              <ExceptionBatchSelect
+                ownerCode={ownerCode}
+                productCode={productCode}
+                onChange={(value) => {
+                  form.setFieldValue('batchId', value);
+                  if (!value) form.setFieldValue('grade', undefined);
+                }}
+              />
+            </ProForm.Item>
+          </Col>
+          <Col span={12}>
+            <ProFormText
+              name="grade"
+              label={copy.gradeLabel}
+              extra={batchId ? copy.gradeHint : copy.gradeBeforeBatch}
+              fieldProps={{ maxLength: 32, disabled: !batchId }}
+            />
+          </Col>
+        </Row>
+        <Section title={copy.sectionInfo} />
+        <Row gutter={spacing[16]}>
+          <Col span={12}>
+            <ProFormDigit
+              name="packages"
+              label={copy.packagesLabel}
+              rules={[{ required: true, type: 'number', min: 1, message: copy.packagesRequired }]}
+              fieldProps={{ min: 1, max: 1_000_000, precision: 0 }}
+            />
+          </Col>
+          <Col span={12}>
+            <ProFormSelect
+              name="reason"
+              label={copy.reasonLabel}
+              placeholder={copy.reasonPlaceholder}
+              rules={[{ required: true, message: copy.reasonRequired }]}
+              options={exceptionPackageReasonSchema.options.map((value) => ({
+                value,
+                label: exceptionPackageReasonLabels[value],
+              }))}
+              fieldProps={{ allowClear: false }}
+            />
+          </Col>
+        </Row>
+        <Row gutter={spacing[16]}>
+          <Col span={12}>
+            <ProFormDatePicker
+              name="businessDate"
+              label={copy.businessDateLabel}
+              extra={copy.dateHint}
+              rules={[{ required: true, message: copy.dateRequired }]}
+              fieldProps={{
+                format: 'YYYY-MM-DD',
+                disabledDate: (current) => current.isAfter(dayjs(shanghaiToday()), 'day'),
+              }}
+            />
+          </Col>
+        </Row>
         <ProFormTextArea
           name="remark"
           label={copy.remarkLabel}
           placeholder={copy.remarkPlaceholder}
-          rules={[
-            {
-              required: reason === 'other',
-              whitespace: true,
-              message: copy.otherRemarkRequired,
-            },
-          ]}
+          rules={[{ required: reason === 'other', whitespace: true, message: copy.otherRemarkRequired }]}
           fieldProps={{ maxLength: 500, rows: 3, showCount: true }}
         />
       </ProForm>

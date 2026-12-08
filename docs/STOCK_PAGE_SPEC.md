@@ -6,6 +6,8 @@
 
 > 基线：`master@0f24d78f`（P5-3 已合并、055/056 已应用本地预览）。P6-1 只做本三页；仓库/商品详情页留 P6-5，库存流水保持只读、不改结构；P6-2/P6-3/P6-4 不在本批。
 > 本文 §0 是 P6-1 施工与验收的唯一页面口径；§1–§12 是历史/既有库存页口径，与 §0 冲突时以 §0 为准。设计来源：`STOCK_MODULE_REDESIGN_PROPOSAL.md` §4–§10、`STOCK_MODULE_TEAM_ALIGNMENT.md` §3、`STOCK_MODULE_VISUAL_REFERENCES.md`。
+>
+> **P6-2 异常包台账不在本文范围**：`/exceptions` 台账重做另按 `P3_0E_SPEC` §15 与 `DECISION_LOG` P62-* 施工；P6-2 **不新增/不改库存页路由、不改库存读模型/写链**，页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**。本文 §0 的库存三页口径不受 P6-2 影响。
 
 ### 0.1 三页、侧栏、旧链接与下钻
 

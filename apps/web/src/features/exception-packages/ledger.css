@@ -1,0 +1,28 @@
+/* 异常包台账：7 列固定布局；次行与表头用次色，已作废行整体次色。 */
+.exceptions-ledger .ant-table-thead > tr > th {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+.exceptions-ledger .ant-table-tbody > tr > td {
+  height: 44px;
+  padding-block: 0;
+}
+
+.exceptions-ledger .exception-source-line {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+
+.exceptions-ledger .exception-number-cell {
+  white-space: nowrap;
+}
+
+.exceptions-ledger .exception-number-cell .ant-typography {
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+.exceptions-ledger .ant-table-tbody > tr.exception-voided-row > td {
+  color: var(--wms-color-text-secondary);
+}

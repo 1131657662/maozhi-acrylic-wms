@@ -94,6 +94,7 @@ test('055/056 迁移：旧全局目录冻结回放、历史数据不变、down �
       'txt-v1',X'00',0,0,JSON_OBJECT(),'owner',UTC_TIMESTAMP(3),NULL)`,
       [randomUUID(), owner],
     );
+    await migrateDown(db); // 057 P6-2 异常包规格快照（只删列）
     await assert.rejects(migrateDown(db), /拒绝回退：已存在货主条码目录版本/);
     await db.run('DELETE FROM catalog_versions WHERE is_legacy=0');
     await migrateDown(db);
@@ -121,6 +122,7 @@ test('055/056 迁移：旧全局目录冻结回放、历史数据不变、down �
       'INSERT INTO owner_capability_heads(owner_code,active_version_id,revision,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3))',
       [owner, versionId],
     );
+    await migrateDown(db); // 057 P6-2 异常包规格快照（只删列）
     await migrateDown(db); // 先回退 056（无 owner 目录数据）
     await assert.rejects(migrateDown(db), /拒绝回退：货主作业设置已有版本/);
     await db.run('DELETE FROM owner_capability_heads');

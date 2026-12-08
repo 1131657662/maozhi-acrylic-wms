@@ -6,6 +6,7 @@ import {
   listExceptionPackages,
   voidExceptionPackage,
 } from '../src/features/exception-packages/service.ts';
+import { auditChanges } from '../src/features/audit/changes.ts';
 import { fixture, actor } from './fixture.ts';
 import { accountFixture, accountOrigin as origin, loginWeb, operatorPassword } from './account-fixture.ts';
 
@@ -18,9 +19,11 @@ async function fingerprint(db: Awaited<ReturnType<typeof fixture>>['db']) {
     (SELECT COUNT(*) FROM inventory_operations) AS operations`);
 }
 async function productIdentity(db: Awaited<ReturnType<typeof fixture>>['db']) {
-  return (await db.get("SELECT id,owner_code FROM master_products WHERE code='ACR-032'")) as {
+  return (await db.get("SELECT id,owner_code,name,model FROM master_products WHERE code='ACR-032'")) as {
     id: string;
     owner_code: string;
+    name: string;
+    model: string | null;
   };
 }
 const today = new Intl.DateTimeFormat('en-CA', {
@@ -52,6 +55,8 @@ test('P3-0e 异常包：纯台账零库存副作用、校验、作废留痕与�
     assert.match(created.number, /^YC-\d{8}-[A-F0-9]{10}$/);
     assert.equal(created.status, 'active');
     assert.equal(created.packages, 3);
+    assert.equal(created.productNameSnapshot, product.name, '登记时冻结商品名');
+    assert.equal(created.productModelSnapshot, product.model, '登记时冻结规格');
     assert.deepEqual(await fingerprint(db), before, '异常包不得改变库存/流水/桶/操作');
 
     const list = await listExceptionPackages(db, {
@@ -63,6 +68,72 @@ test('P3-0e 异常包：纯台账零库存副作用、校验、作废留痕与�
     });
     assert.equal(list.total, 1);
     assert.equal(list.summary.packages, 3);
+    assert.deepEqual(Object.keys(list.summary), ['packages'], '本批不做 status 计数');
+
+    // P62-A6：商品改名/改规格后，历史行仍读快照；关键词不命中当前主数据新名。
+    await db.run("UPDATE master_products SET name='改名后的商品',model='改名后的规格' WHERE code='ACR-032'");
+    const frozen = await listExceptionPackages(db, {
+      page: 1,
+      pageSize: 20,
+      productKeyword: '',
+      sortBy: 'date',
+      direction: 'desc',
+    });
+    assert.equal(frozen.items[0]?.productNameSnapshot, product.name);
+    assert.equal(frozen.items[0]?.productModelSnapshot, product.model);
+    assert.equal(
+      (
+        await listExceptionPackages(db, {
+          page: 1,
+          pageSize: 20,
+          productKeyword: '改名后的商品',
+          sortBy: 'date',
+          direction: 'desc',
+        })
+      ).total,
+      0,
+      '关键词不得匹配当前主数据新名',
+    );
+
+    // P62-A7：%/_/\ 按字面匹配；同时命中快照名/编码/规格快照。
+    await db.run(
+      "UPDATE exception_packages SET product_name_snapshot='100%纯腈纶_A\\\\B',product_model_snapshot='规格%_A' WHERE id=?",
+      [created.id],
+    );
+    for (const keyword of ['%', '_', '\\', '100%纯', '规格%_A', 'ACR-032']) {
+      const matched = await listExceptionPackages(db, {
+        page: 1,
+        pageSize: 20,
+        productKeyword: keyword,
+        sortBy: 'date',
+        direction: 'desc',
+      });
+      assert.equal(matched.total, 1, `关键词 ${keyword} 应按字面命中 1 行`);
+    }
+    assert.equal(
+      (
+        await listExceptionPackages(db, {
+          page: 1,
+          pageSize: 20,
+          productKeyword: '纯腈纶',
+          sortBy: 'date',
+          direction: 'desc',
+        })
+      ).total,
+      1,
+    );
+    assert.equal(
+      (
+        await listExceptionPackages(db, {
+          page: 1,
+          pageSize: 20,
+          productKeyword: '不存在',
+          sortBy: 'date',
+          direction: 'desc',
+        })
+      ).total,
+      0,
+    );
 
     // 原因 other 必须备注；未来日期；等级无批次；商品与货主不匹配。
     const base = {
@@ -113,13 +184,57 @@ test('P3-0e 异常包：纯台账零库存副作用、校验、作废留痕与�
     assert.ok(voided.voidedAt);
     await assert.rejects(
       voidExceptionPackage(db, created.id, { reason: '重复作废' }, randomUUID(), actor),
-      /已作废/,
+      (error: { code?: string; status?: number; message?: string }) =>
+        error.code === 'EXCEPTION_PACKAGE_VOIDED' && error.status === 409 && /已作废/.test(String(error.message)),
     );
     const audit = await db.get(
       "SELECT COUNT(*) AS n FROM operation_log WHERE target_id=? AND action IN ('exception_package.create','exception_package.void')",
       [created.id],
     );
     assert.equal(Number(audit?.n), 2);
+    const voidAudit = await db.get(
+      "SELECT before_json,after_json FROM operation_log WHERE target_id=? AND action='exception_package.void'",
+      [created.id],
+    );
+    const beforeJson = JSON.parse(String(voidAudit?.before_json));
+    const afterJson = JSON.parse(String(voidAudit?.after_json));
+    for (const key of [
+      'number',
+      'businessDate',
+      'ownerName',
+      'warehouseName',
+      'productNameSnapshot',
+      'productModelSnapshot',
+      'batchNo',
+      'grade',
+      'packages',
+      'reason',
+      'remark',
+      'status',
+      'createdBy',
+      'createdAt',
+    ])
+      assert.ok(key in beforeJson, `作废 before 应含完整原行字段 ${key}`);
+    assert.equal(beforeJson.status, 'active');
+    assert.equal(afterJson.status, 'voided');
+    assert.equal(afterJson.voidReason, '登记错误');
+    assert.equal(afterJson.voidedBy, 'owner');
+    assert.ok(afterJson.voidedAt);
+    const voidChanges = auditChanges('exception_package.void', voidAudit?.before_json, voidAudit?.after_json);
+    assert.ok(
+      voidChanges.some(
+        (change) => change.field === 'status' && change.before === '已登记' && change.after === '已作废',
+      ),
+      '审计状态按中文显示',
+    );
+    assert.ok(
+      voidChanges.some((change) => change.field === 'voidReason' && change.after === '登记错误'),
+      '作废原因可见',
+    );
+    assert.ok(
+      voidChanges.some((change) => change.field === 'voidedBy' && change.after === 'owner'),
+      '作废人可见',
+    );
     // F7：合计只含有效行；作废后同一筛选合计归 0。
     const afterVoid = await listExceptionPackages(db, {
       page: 1,
