@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@umijs/max';
-import { Alert, App, AutoComplete, Drawer, Form } from 'antd';
+import { Alert, App, AutoComplete, Col, Drawer, Form, Row, Typography } from 'antd';
 import {
   ProForm,
   ProFormDatePicker,
@@ -18,10 +18,12 @@ import {
   type CycleCountRow,
 } from '@wms/contracts';
 import { MasterSelect } from '../master-data/select';
+import { useMasterItem } from '../master-data/use-master-item';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
 import { request } from '../../api/client';
+import { spacing } from '../../theme/design-tokens';
 import { stocktakeKeys } from '../stocktake/keys';
 import { useRoughLocationOptions } from '../stock/rough-location/use-rough-location';
 import { cycleCountKeys, useCreateCycleCount } from './keys';
@@ -45,7 +47,21 @@ function businessDateText(value: Dayjs | string | undefined): string | undefined
   return typeof value === 'string' ? value.slice(0, 10) : value.format('YYYY-MM-DD');
 }
 
-export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
+function Section({ title }: { title: ReactNode }) {
+  return (
+    <Col span={24}>
+      <Typography.Text strong>{title}</Typography.Text>
+    </Col>
+  );
+}
+
+export function CreateCycleCountDrawer({
+  onClose,
+  initialWarehouseCode,
+}: {
+  onClose: () => void;
+  initialWarehouseCode?: string;
+}) {
   const [form] = Form.useForm<Values>();
   const draft = useFormDraft(form, 'cycle-count-create', 'new');
   const lock = useSubmitLock();
@@ -57,6 +73,7 @@ export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
   const layer = (Form.useWatch('inventoryLayer', form) as Layer | undefined) ?? 'aggregate';
   const scopeKind = (Form.useWatch('scopeKind', form) as ScopeKind | undefined) ?? 'area';
   const areas = useRoughLocationOptions(warehouseCode);
+  const warehouse = useMasterItem('warehouses', warehouseCode);
   const activeTake = useQuery({ ...stocktakeKeys.active, refetchOnMount: 'always' });
   const activeCycle = useQuery({
     ...cycleCountKeys.list({ page: '1', pageSize: '200', status: 'counting' }),
@@ -68,13 +85,15 @@ export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
     const cycle = (activeCycle.data?.items ?? []).some((item) => item.warehouseCode === warehouseCode);
     return take || cycle;
   }, [warehouseCode, activeTake.data, activeCycle.data]);
-  const warehouseName = useMemo(() => {
-    if (!warehouseCode) return '';
+  const conflictName = useMemo(() => {
+    if (!conflict || !warehouseCode) return '';
     return (
+      warehouse.data?.name ??
       (activeTake.data?.items ?? []).find((item) => item.warehouseCode === warehouseCode)?.warehouseName ??
-      warehouseCode
+      (activeCycle.data?.items ?? []).find((item) => item.warehouseCode === warehouseCode)?.warehouseName ??
+      '该仓库'
     );
-  }, [warehouseCode, activeTake.data]);
+  }, [conflict, warehouseCode, warehouse.data, activeTake.data, activeCycle.data]);
   async function submit(values: Values) {
     try {
       const payload: CreateCycleCount = {
@@ -108,7 +127,7 @@ export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
     <Drawer
       open={open}
       title={copy.createTitle}
-      size={640}
+      size={720}
       onClose={close}
       closable={{ disabled: lock.busy || create.isPending }}
       mask={{ closable: false }}
@@ -116,9 +135,17 @@ export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
     >
       <Alert type="info" showIcon title={copy.lockedHint} />
       {conflict && (
-        <Alert type="warning" showIcon title={copy.createForm.conflict(warehouseName || '该仓库')} />
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="cycle-create-conflict"
+          style={{ marginBlockStart: spacing[8] }}
+          title={copy.createForm.conflict(conflictName)}
+        />
       )}
-      {create.error && <RequestError type="error" error={create.error} description={copy.createForm.keepInput} />}
+      {create.error && (
+        <RequestError type="error" error={create.error} description={copy.createForm.keepInput} />
+      )}
       <ProForm<Values>
         form={form}
         layout="vertical"
@@ -127,6 +154,7 @@ export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
         loading={lock.busy || create.isPending}
         disabled={lock.busy || create.isPending}
         initialValues={{
+          warehouseCode: initialWarehouseCode,
           inventoryLayer: 'aggregate',
           cycleType: 'monthly',
           scopeKind: 'area',
@@ -138,101 +166,123 @@ export function CreateCycleCountDrawer({ onClose }: { onClose: () => void }) {
           searchConfig: { submitText: lock.text(copy.createForm.submit) },
         }}
       >
-        <ProForm.Item
-          name="warehouseCode"
-          label={copy.createForm.warehouse}
-          rules={[{ required: true, message: '请选择盘点仓库' }]}
-        >
-          <MasterSelect
-            catalog="warehouses"
-            onChange={() => {
-              form.setFieldsValue({ scopeArea: undefined, productCodes: undefined });
-            }}
-          />
-        </ProForm.Item>
-        <ProFormSelect
-          name="inventoryLayer"
-          label={copy.createForm.layer}
-          rules={[{ required: true }]}
-          allowClear={false}
-          options={[
-            { value: 'aggregate', label: copy.layerAggregate },
-            { value: 'bucket', label: copy.layerBucket },
-          ]}
-          extra={layer === 'bucket' ? copy.createForm.layerHintBucket : copy.createForm.layerHintAggregate}
-        />
-        <ProFormSelect
-          name="cycleType"
-          label={copy.createForm.cycleType}
-          rules={[{ required: true }]}
-          allowClear={false}
-          options={Object.entries(cycleTypeLabels).map(([value, label]) => ({ value, label }))}
-        />
-        <ProFormSelect
-          name="scopeKind"
-          label={copy.createForm.scopeKind}
-          rules={[{ required: true }]}
-          allowClear={false}
-          options={Object.entries(cycleCountScopeLabels).map(([value, label]) => ({ value, label }))}
-        />
-        {scopeKind === 'area' && (
-          <Form.Item
-            name="scopeArea"
-            label={copy.createForm.scopeArea}
-            extra={copy.createForm.scopeAreaHint}
-            rules={[{ required: true, whitespace: true, message: copy.areaRequired }]}
-          >
-            <AutoComplete
-              allowClear
-              disabled={!warehouseCode}
-              options={(areas.data?.areas ?? []).map((value) => ({ value }))}
-              placeholder={warehouseCode ? copy.createForm.scopeAreaPlaceholder : '先选择仓库'}
-              filterOption={(input, option) =>
-                String(option?.value ?? '')
-                  .toLowerCase()
-                  .includes(input.trim().toLowerCase())
-              }
+        <Row gutter={[spacing[16], 0]}>
+          <Section title={copy.createForm.groupTarget} />
+          <Col span={12}>
+            <ProForm.Item
+              name="warehouseCode"
+              label={copy.createForm.warehouse}
+              rules={[{ required: true, message: '请选择盘点仓库' }]}
+            >
+              <MasterSelect
+                catalog="warehouses"
+                onChange={() => {
+                  form.setFieldsValue({ scopeArea: undefined, productCodes: undefined });
+                }}
+              />
+            </ProForm.Item>
+          </Col>
+          <Col span={12}>
+            <ProFormSelect
+              name="inventoryLayer"
+              label={copy.createForm.layer}
+              rules={[{ required: true }]}
+              allowClear={false}
+              options={[
+                { value: 'aggregate', label: copy.layerAggregate },
+                { value: 'bucket', label: copy.layerBucket },
+              ]}
+              extra={layer === 'bucket' ? copy.createForm.layerHintBucket : copy.createForm.layerHintAggregate}
             />
-          </Form.Item>
-        )}
-        {scopeKind === 'products' && (
-          <ProFormSelect
-            name="productCodes"
-            label={copy.createForm.products}
-            mode="multiple"
-            showSearch
-            debounceTime={300}
-            rules={[{ required: true, message: '请选择至少一个商品' }]}
-            request={async ({ keyWords }) =>
-              (
-                await request(
-                  `/stocktakes/options/products?keyword=${encodeURIComponent(keyWords ?? '')}`,
-                  masterItemsSchema,
-                )
-              ).map((product) => ({
-                value: product.code,
-                label: product.model ? `${product.name} · ${product.model}` : product.name,
-              }))
-            }
-            fieldProps={{ maxCount: 200 }}
-            extra={copy.createForm.productsHint}
-          />
-        )}
-        {scopeKind === 'sample' && (
-          <ProFormDigit
-            name="samplePercent"
-            label={copy.createForm.samplePercent}
-            rules={[{ required: true, message: '请填写 1–100 的随机比例' }]}
-            fieldProps={{ min: 1, max: 100, precision: 0 }}
-            extra={copy.createForm.sampleHint}
-          />
-        )}
-        <ProFormDatePicker
-          name="businessDate"
-          label={copy.createForm.businessDate}
-          extra={copy.createForm.businessDateHint}
-          fieldProps={{ format: 'YYYY-MM-DD', disabledDate: (current) => current.isAfter(dayjs(), 'day') }}
-        />
+          </Col>
+          <Section title={copy.createForm.groupRules} />
+          <Col span={12}>
+            <ProFormSelect
+              name="cycleType"
+              label={copy.createForm.cycleType}
+              rules={[{ required: true }]}
+              allowClear={false}
+              options={Object.entries(cycleTypeLabels).map(([value, label]) => ({ value, label }))}
+            />
+          </Col>
+          <Col span={12}>
+            <ProFormSelect
+              name="scopeKind"
+              label={copy.createForm.scopeKind}
+              rules={[{ required: true }]}
+              allowClear={false}
+              options={Object.entries(cycleCountScopeLabels).map(([value, label]) => ({ value, label }))}
+            />
+          </Col>
+          <Section title={copy.createForm.groupScope} />
+          {scopeKind === 'area' && (
+            <Col span={24}>
+              <ProForm.Item
+                name="scopeArea"
+                label={copy.createForm.scopeArea}
+                extra={copy.createForm.scopeAreaHint}
+                rules={[{ required: true, whitespace: true, message: copy.areaRequired }]}
+              >
+                <AutoComplete
+                  allowClear
+                  disabled={!warehouseCode}
+                  options={(areas.data?.areas ?? []).map((value) => ({ value }))}
+                  placeholder={warehouseCode ? copy.createForm.scopeAreaPlaceholder : '先选择仓库'}
+                  filterOption={(input, option) =>
+                    String(option?.value ?? '')
+                      .toLowerCase()
+                      .includes(input.trim().toLowerCase())
+                  }
+                />
+              </ProForm.Item>
+            </Col>
+          )}
+          {scopeKind === 'products' && (
+            <Col span={24}>
+              <ProFormSelect
+                name="productCodes"
+                label={copy.createForm.products}
+                mode="multiple"
+                showSearch
+                debounceTime={300}
+                rules={[{ required: true, message: '请选择至少一个商品' }]}
+                request={async ({ keyWords }) =>
+                  (
+                    await request(
+                      `/stocktakes/options/products?keyword=${encodeURIComponent(keyWords ?? '')}`,
+                      masterItemsSchema,
+                    )
+                  ).map((product) => ({
+                    value: product.code,
+                    label: product.model ? `${product.name} · ${product.model}` : product.name,
+                  }))
+                }
+                fieldProps={{ maxCount: 200 }}
+                extra={copy.createForm.productsHint}
+              />
+            </Col>
+          )}
+          {scopeKind === 'sample' && (
+            <Col span={24}>
+              <ProFormDigit
+                name="samplePercent"
+                label={copy.createForm.samplePercent}
+                rules={[{ required: true, message: '请填写 1–100 的随机比例' }]}
+                fieldProps={{ min: 1, max: 100, precision: 0 }}
+                extra={copy.createForm.sampleHint}
+              />
+            </Col>
+          )}
+          <Section title={copy.createForm.groupDate} />
+          <Col span={24}>
+            <ProFormDatePicker
+              name="businessDate"
+              label={copy.createForm.businessDate}
+              extra={copy.createForm.businessDateHint}
+              fieldProps={{ format: 'YYYY-MM-DD', disabledDate: (current) => current.isAfter(dayjs(), 'day') }}
+            />
+          </Col>
+        </Row>
       </ProForm>
     </Drawer>
   );

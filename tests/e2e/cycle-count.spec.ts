@@ -54,7 +54,7 @@ async function screenshotWidths(page: Page, name: string) {
 async function createByArea(page: Page, cell: Awaited<ReturnType<typeof aggregateCell>>, area: string) {
   await page.goto('/cycle-counts');
   await expect(page.locator('main').getByText('循环盘点', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  await page.getByTestId('cycle-create').click();
   const drawer = page.locator('.ant-drawer').filter({ hasText: '新建循环盘点' });
   await expect(drawer).toBeVisible();
   await pickMaster(drawer, '盘点仓库', cell.warehouseCode, cell.warehouseName);
@@ -126,8 +126,8 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
     await db.close();
   }
   await page.goto('/cycle-counts');
-  const due = page.locator('[data-testid="cycle-due"]').filter({ hasText: cell.warehouseName });
-  await expect(due).toContainText('循环盘点已到期');
+  const due = page.getByTestId('cycle-schedule').locator('tbody tr').filter({ hasText: cell.warehouseName });
+  await expect(due).toContainText('已到期');
   await expect(due).toContainText('月盘');
   await expect(page.locator('tbody tr[data-row-key]').filter({ hasText: count.number })).toHaveCount(1);
 
@@ -206,7 +206,7 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
   await confirmReceipt(page, receiptId);
 
   await page.goto('/cycle-counts');
-  await page.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  await page.getByTestId('cycle-create').click();
   const drawer = page.locator('.ant-drawer').filter({ hasText: '新建循环盘点' });
   await pickMaster(drawer, '盘点仓库', warehouseCode, `桶盘仓-${suffix}`);
   await drawer.getByLabel('盘点层', { exact: true }).click();

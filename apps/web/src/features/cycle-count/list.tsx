@@ -1,273 +1,134 @@
-import { useState } from 'react';
-import dayjs from 'dayjs';
+import { useMemo, useState } from 'react';
 import { ScheduleOutlined } from '@ant-design/icons';
-import { Link, useLocation, useSearchParams } from '@umijs/max';
-import { Alert, Button, Tag } from 'antd';
-import {
-  PageContainer,
-  ProForm,
-  ProFormDatePicker,
-  ProFormSelect,
-  ProTable,
-  QueryFilter,
-  type ProColumns,
-} from '@ant-design/pro-components';
-import {
-  cycleCountStatusLabels,
-  cycleTypeLabels,
-  listTime,
-  type CycleCountRow,
-} from '@wms/contracts';
-import { fontSize, spacing } from '../../theme/design-tokens';
-import { EmptyState } from '../../components/ui';
-import { RequestError } from '../../components/RequestError';
+import { useSearchParams } from '@umijs/max';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Tabs } from 'antd';
+import type { CycleCountRow } from '@wms/contracts';
+import { friendlyError } from '../../api/errors';
 import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
-import { MasterSelect } from '../master-data/select';
+import { RequestError } from '../../components/RequestError';
+import { PageShell } from '../../components/ui';
+import { spacing } from '../../theme/design-tokens';
+import { masterDataKeys } from '../master-data/keys';
+import { CycleAdvancedFilters } from './advanced-filters';
+import { cyclePageCopy as copy } from './copy';
+import { CycleEmpty } from './empty-state';
+import { CycleFilters, type CycleFilterValues } from './filters';
+import { useCycleCounts } from './keys';
+import {
+  clearCycleFilters,
+  cycleQuery,
+  patchCycleSearch,
+  readCycleList,
+} from './list-params';
+import { CycleChips } from './query-chips';
+import { CycleCountSchedule } from './schedule';
+import { CycleTable } from './table';
 import { CreateCycleCountDrawer } from './create-drawer';
 import { VoidCycleCountDrawer } from './void-drawer';
-import { useCycleCountDue, useCycleCounts } from './keys';
-import { cyclePageCopy as copy } from './copy';
+import './cycle-counts.css';
 
-const PAGE_SIZES = [20, 50, 100, 200];
-const DEFAULT_PAGE_SIZE = '20';
-
-function listParams(search: string): Record<string, string> {
-  return { page: '1', pageSize: DEFAULT_PAGE_SIZE, ...Object.fromEntries(new URLSearchParams(search)) };
-}
-
-const nonEmpty = (values: Record<string, unknown>): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(values)
-      .filter(([, value]) => value !== undefined && value !== null && value !== '')
-      .map(([key, value]) => [key, String(value)]),
-  );
-
-function statusTag(status: CycleCountRow['status']) {
-  const color = status === 'counting' ? 'warning' : status === 'completed' ? 'success' : 'default';
-  return <Tag color={color}>{cycleCountStatusLabels[status]}</Tag>;
-}
-
-function scopeText(row: CycleCountRow): string {
-  if (row.scopeKind === 'area') return copy.scopeArea(row.scopeArea ?? '—');
-  if (row.scopeKind === 'sample') return copy.scopeSample(row.samplePercent ?? 0);
-  return `指定商品 · ${row.lineCount} 行`;
-}
-
-function columns(onVoid: (row: CycleCountRow) => void): ProColumns<CycleCountRow>[] {
-  return [
-    {
-      title: copy.columns.number,
-      dataIndex: 'number',
-      width: 210,
-      fixed: 'left',
-      render: (_, row) => (
-        <Link to={`/cycle-counts/${row.id}`} data-testid="cycle-number">
-          {row.number}
-        </Link>
-      ),
-    },
-    { title: copy.columns.warehouse, dataIndex: 'warehouseName', width: 130 },
-    {
-      title: copy.columns.layer,
-      dataIndex: 'inventoryLayer',
-      width: 110,
-      render: (_, row) => (
-        <Tag color={row.inventoryLayer === 'bucket' ? 'processing' : 'default'}>
-          {row.inventoryLayer === 'bucket' ? copy.layerBucket : copy.layerAggregate}
-        </Tag>
-      ),
-    },
-    {
-      title: copy.columns.cycleType,
-      dataIndex: 'cycleType',
-      width: 90,
-      render: (_, row) => cycleTypeLabels[row.cycleType],
-    },
-    {
-      title: copy.columns.scope,
-      dataIndex: 'scopeKind',
-      width: 180,
-      render: (_, row) => <span data-testid="cycle-scope">{scopeText(row)}</span>,
-    },
-    { title: copy.columns.businessDate, dataIndex: 'businessDate', width: 120 },
-    {
-      title: copy.columns.progress,
-      dataIndex: 'recordedCount',
-      width: 120,
-      render: (_, row) => (
-        <span data-testid="cycle-progress">
-          {copy.progress(row.recordedCount, row.lineCount, row.inventoryLayer === 'bucket' ? '桶' : '行')}
-        </span>
-      ),
-    },
-    {
-      title: copy.columns.delta,
-      dataIndex: 'changedCount',
-      width: 100,
-      render: (_, row) => (
-        <span data-testid="cycle-delta">
-          {row.inventoryLayer === 'bucket' ? copy.deltaLine(row.changedCount) : copy.deltaLines(row.changedCount)}
-        </span>
-      ),
-    },
-    {
-      title: copy.columns.locked,
-      dataIndex: 'lockedCellCount',
-      width: 100,
-      render: (_, row) => copy.lockedCells(row.lockedCellCount),
-    },
-    {
-      title: copy.columns.status,
-      dataIndex: 'status',
-      width: 100,
-      render: (_, row) => statusTag(row.status),
-    },
-    { title: copy.columns.createdBy, dataIndex: 'createdBy', width: 110 },
-    {
-      title: copy.columns.createdAt,
-      dataIndex: 'createdAt',
-      width: 160,
-      render: (_, row) => listTime(row.createdAt),
-    },
-    {
-      title: copy.columns.actions,
-      key: 'action',
-      width: 130,
-      fixed: 'right',
-      hideInSetting: true,
-      render: (_, row) => (
-        <>
-          <Link to={`/cycle-counts/${row.id}`}>
-            {row.status === 'counting' ? copy.continue : copy.view}
-          </Link>
-          {row.status === 'counting' && (
-            <>
-              {' '}
-              <Button type="link" danger onClick={() => onVoid(row)}>
-                {copy.void}
-              </Button>
-            </>
-          )}
-        </>
-      ),
-    },
-  ];
-}
+const TAB_ITEMS = [
+  { key: 'all', label: copy.tabs.all },
+  { key: 'counting', label: copy.tabs.counting },
+  { key: 'completed', label: copy.tabs.completed },
+  { key: 'voided', label: copy.tabs.voided },
+];
 
 export function CycleCountList() {
-  const location = useLocation();
-  const [, setSearch] = useSearchParams();
-  const params = listParams(location.search);
-  const query = useCycleCounts(params);
-  const due = useCycleCountDue();
-  const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useSearchParams();
+  const state = readCycleList(search);
+  const query = useCycleCounts(cycleQuery(state));
+  const warehouses = useQuery({
+    ...masterDataKeys.list('warehouses', { page: 1, pageSize: 200, status: 'all' }),
+    staleTime: 60_000,
+  });
+  const warehouseActive = useMemo(
+    () => new Map((warehouses.data?.items ?? []).map((item) => [item.code, item.active])),
+    [warehouses.data],
+  );
+  const [creating, setCreating] = useState<{ warehouseCode?: string } | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   const [voiding, setVoiding] = useState<CycleCountRow | null>(null);
-  const filters = Object.fromEntries(Object.entries(params).filter(([key]) => !['page', 'pageSize'].includes(key)));
-  const overdue = (due.data?.items ?? []).filter((item) => item.overdue);
+
+  const change = (values: Record<string, string | undefined>) => setSearch(patchCycleSearch(search, values));
+  const clear = () => setSearch(clearCycleFilters(search));
+  const changeTab = (key: string) =>
+    change({ status: key === 'all' ? undefined : key, page: '1' });
+  const submitFilters = (values: CycleFilterValues) =>
+    change({
+      warehouseCode: values.warehouseCode,
+      inventoryLayer: values.inventoryLayer,
+      cycleType: values.cycleType,
+      page: '1',
+    });
+  const applyAdvanced = (values: { dateFrom?: string; dateTo?: string; keyword?: string }) =>
+    change({ ...values, page: '1' });
+
+  const errorInfo = query.error ? friendlyError(query.error) : undefined;
+  const migrated = errorInfo?.serverMessage.includes('049');
   return (
-    <PageContainer
-      title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: spacing[4] }}>
-          <ScheduleOutlined style={{ fontSize: fontSize.cardTitle }} />
-          {copy.title}
-        </span>
-      }
-      className="business-list"
-      content={copy.description}
-      extra={
-        <Button type="primary" onClick={() => setCreating(true)}>
+    <PageShell
+      title={copy.title}
+      icon={<ScheduleOutlined />}
+      description={copy.description}
+      actions={
+        <Button type="primary" data-testid="cycle-create" onClick={() => setCreating({})}>
           {copy.create}
         </Button>
       }
     >
-      {overdue.map((item) => (
-        <Alert
-          key={item.warehouseCode}
-          type="warning"
-          showIcon
-          data-testid="cycle-due"
-          title={copy.dueTitle(
-            item.warehouseName,
-            item.lastCountedOn ?? '—',
-            item.cycleType ? cycleTypeLabels[item.cycleType] : '—',
-          )}
-        />
-      ))}
-      <QueryFilter
-        initialValues={{
-          ...filters,
-          dateFrom: filters.dateFrom ? dayjs(filters.dateFrom) : undefined,
-          dateTo: filters.dateTo ? dayjs(filters.dateTo) : undefined,
-        }}
-        defaultCollapsed={false}
-        dateFormatter="string"
-        searchText={copy.query}
-        resetText={copy.reset}
-        onFinish={async (values) => {
-          setSearch({ page: '1', pageSize: params.pageSize ?? DEFAULT_PAGE_SIZE, ...nonEmpty(values) });
-        }}
-        onReset={() => setSearch({ page: '1', pageSize: DEFAULT_PAGE_SIZE })}
+      <div
+        className="cycle-counts"
+        style={{ display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0,1fr)', minWidth: 0 }}
       >
-        <ProFormDatePicker name="dateFrom" label="起始日期" fieldProps={{ format: 'YYYY-MM-DD' }} />
-        <ProFormDatePicker name="dateTo" label="截止日期" fieldProps={{ format: 'YYYY-MM-DD' }} />
-        <ProForm.Item name="warehouseCode" label={copy.filterWarehouse}>
-          <MasterSelect catalog="warehouses" />
-        </ProForm.Item>
-        <ProFormSelect
-          name="status"
-          label={copy.filterStatus}
-          placeholder={copy.allStatuses}
-          options={Object.entries(cycleCountStatusLabels).map(([value, label]) => ({ value, label }))}
+        <CycleCountSchedule onCreate={(warehouseCode) => setCreating({ warehouseCode })} />
+        <Tabs activeKey={state.tab} onChange={changeTab} items={TAB_ITEMS} />
+        <CycleFilters
+          key={JSON.stringify([state.warehouseCode, state.inventoryLayer, state.cycleType])}
+          state={state}
+          busy={query.isFetching}
+          submit={submitFilters}
+          reset={clear}
+          advanced={() => setAdvanced(true)}
         />
-        <ProFormSelect
-          name="inventoryLayer"
-          label={copy.filterLayer}
-          placeholder={copy.allLayers}
-          options={[
-            { value: 'aggregate', label: copy.layerAggregate },
-            { value: 'bucket', label: copy.layerBucket },
-          ]}
+        <CycleChips state={state} remove={change} clear={clear} />
+        {query.error ? (
+          <RequestError
+            error={query.error}
+            retry={query.refetch}
+            title={migrated ? '数据库未应用 P6-3 迁移（049），循环盘点暂不可用' : copy.loadFailed}
+          />
+        ) : query.isPending ? (
+          <PageDataSkeleton />
+        ) : (
+          <CycleTable
+            rows={query.data?.items ?? []}
+            total={query.data?.total ?? 0}
+            loading={query.isFetching}
+            state={state}
+            warehouseActive={warehouseActive}
+            emptyText={
+              <CycleEmpty state={state} create={() => setCreating({})} clear={clear} />
+            }
+            onVoid={setVoiding}
+            change={change}
+          />
+        )}
+        <CycleAdvancedFilters
+          open={advanced}
+          state={state}
+          close={() => setAdvanced(false)}
+          apply={applyAdvanced}
         />
-        <ProFormSelect
-          name="cycleType"
-          label={copy.filterCycleType}
-          placeholder={copy.allCycleTypes}
-          options={Object.entries(cycleTypeLabels).map(([value, label]) => ({ value, label }))}
-        />
-      </QueryFilter>
-      {query.error ? (
-        <RequestError error={query.error} retry={query.refetch} title={copy.loadFailed} />
-      ) : query.isPending ? (
-        <PageDataSkeleton />
-      ) : (
-        <ProTable<CycleCountRow>
-          rowKey="id"
-          headerTitle={copy.listTitle}
-          columns={columns(setVoiding)}
-          dataSource={query.data?.items ?? []}
-          loading={query.isFetching}
-          search={false}
-          options={false}
-          scroll={{ x: 1860 }}
-          pagination={{
-            current: Number(params.page),
-            pageSize: Number(params.pageSize),
-            total: query.data?.total,
-            showSizeChanger: true,
-            pageSizeOptions: PAGE_SIZES.map(String),
-            showTotal: (count) => copy.total(count),
-            onChange: (page, pageSize) =>
-              setSearch({ ...filters, page: String(page), pageSize: String(pageSize) }),
-          }}
-          locale={{
-            emptyText: (
-              <EmptyState description={Object.keys(filters).length ? copy.emptyFiltered : copy.empty} />
-            ),
-          }}
-        />
-      )}
-      {creating && <CreateCycleCountDrawer onClose={() => setCreating(false)} />}
-      {voiding && <VoidCycleCountDrawer row={voiding} onClose={() => setVoiding(null)} />}
-    </PageContainer>
+        {creating && (
+          <CreateCycleCountDrawer
+            initialWarehouseCode={creating.warehouseCode}
+            onClose={() => setCreating(null)}
+          />
+        )}
+        {voiding && <VoidCycleCountDrawer row={voiding} onClose={() => setVoiding(null)} />}
+      </div>
+    </PageShell>
   );
 }

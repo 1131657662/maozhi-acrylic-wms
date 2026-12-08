@@ -1,0 +1,30 @@
+/* 循环盘点列表：8 列固定布局；次行用次色，行高与库存组列表一致。 */
+.cycle-counts .ant-table-thead > tr > th,
+.cycle-schedule .ant-table-thead > tr > th {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+.cycle-counts .ant-table-tbody > tr > td {
+  height: 44px;
+  padding-block: 0;
+}
+
+.cycle-counts .cycle-secondary {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+
+.cycle-counts .cycle-delta-nonzero {
+  color: var(--wms-color-warning);
+}
+
+.cycle-counts .ant-table-tbody > tr[data-testid='cycle-row'] {
+  cursor: pointer;
+}
+
+.cycle-counts .ant-table-tbody > tr[data-testid='cycle-row']:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: -2px;
+}
