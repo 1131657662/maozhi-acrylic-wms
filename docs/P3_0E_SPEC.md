@@ -784,4 +784,4 @@ CREATE TABLE cycle_count_cells (
 | 契约 | `packages/contracts/src/exception-packages.ts`（行字段/查询/文案）；`packages/contracts/src/audit-registry.ts`（作废字段） |
 | API | `apps/api/src/features/exception-packages/{service,controller,router}.ts`（快照读写、关键词转义、审计完整原行、p62Ready） |
 | Web | `apps/web/src/features/exception-packages/{page,columns,copy,create-drawer,void-drawer}.tsx`；`apps/web/src/pages/exceptions/index.tsx` 不变 |
-| 测试 | `apps/api/tests/exception-packages.test.ts`；`tests/e2e/exception-packages.spec.ts`；`tests/e2e/impact-map.json`（覆盖面，不改路径映射） |
+| 测试 | `apps/api/tests/exception-packages.test.ts`、`apps/api/tests/p6-2-migration.test.ts`；`tests/e2e/exceptions-ledger.spec.ts`（P6-2 由 `exception-packages.spec.ts` 重命名）；`tests/e2e/impact-map.json`（覆盖本 spec，不改路径映射） |

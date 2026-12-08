@@ -143,3 +143,12 @@
 - 055/056 已应用本地预览（schema 56/末条 056；预览服务仍 P5-3 树 `dd1ad146`，P6-1 未预览）；P6-1 无迁移；生产/实体设备未验收。
 
 - **2026-12-08 合并收口**：用户批准 FL-05/FL-19 例外，P6-1 已合并 master **`86846e87`**（--no-ff）并 push；L3 R3 单测 1010/1010、主 472/474、目录 20/20；FL-05/FL-19 保持 OPEN；3 次 L3 用尽；055/056 预览已应用，P6-1 预览未重建；下一批 P6-2。
+
+## 10. P6-2 交接登记（2026-12-08）
+
+- **P6-2 异常包台账**在独立 worktree `.local/p6-2-work`（分支 `codex/p6-2-exception-ledger`，基线 `master@f7838307`）完成实现与评审：T1 `b31971b0`/`70eb0d67`（docs）、T2 `923cf0b2`（057 + 后端/契约）、T3 `90cb3710`（Web + E2E），最终稳定 SHA **`90cb3710`**，**未合并/未 push**。
+- 交付：`/exceptions` 台账重做（tabs 全部/已登记/已作废写 URL；默认本月 + 仓库/原因快捷 + 高级货主/商品关键词 + 生效 chips；有效包数汇总只计未作废；7 列 + 次行 + 单行展开；admin「更多→作废」500px 抽屉、operator 无入口；登记抽屉 720px 两列/原因不预选/`other` 必填/日期禁未来）；历史商品名/规格用 `productNameSnapshot`/`productModelSnapshot`；`productKeyword` 匹配快照名/编码/规格且 `\`/`%`/`_` 字面；作废审计 before 完整原行；**仍 34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；零库存副作用。
+- **迁移 057**（`exception_packages.product_model_snapshot`，up 加列 + 按 `master_products.model` 回填、down 只删列、`p62Ready` 旧库 409）**未应用本地预览/样本库/生产**；如需预览验收须用户单独批准应用 057 并重建预览。
+- L2：T4 定向 API 4/4 + 定向 E2E 3/3 + 探针 + 独立指纹/审计脚本 + preflight/build 0；T5 后端/契约/迁移评审 pass；T6 Web/UX/IA 评审 pass（3 条 low 非阻断：默认月 chip 关闭无可见效果、重置连带清 status、docs spec 名滞后——后者 T7 已 docs-only 修正）。
+- **L3 @ `90cb3710` 通过**：完整单测 **1011/1011 pass（exit 0，58.3 分钟）**；完整 E2E **主套件 474/474 + 目录套件 20/20，failed 0/flaky 0，2/2 exit 0**；`retries=0`、未同 SHA 重跑。**L3 通过 ≠ FL 关闭 ≠ 自动授权合并**；FL-05/09/11/13/14/19 状态按台账保持。验收 [P6_2_ACCEPTANCE.md](P6_2_ACCEPTANCE.md)、台账 `E2E_FLAKE_LEDGER` R36、`.local/p6-2-test-ledger.md` §7。
+- 预览（T7 只读）：health 200、`/exceptions` 200；`X-Preview-Head=c8c1a109`（P6-1 树，P6-2 未重建预览）；预览库 schema 56 条、末条 056、`exception_packages` 0 行且无规格快照列（057 未应用）；指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16 未变。

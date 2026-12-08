@@ -470,5 +470,5 @@
 
 - 后端：057 + `migrate.ts` 注册 + `p62Ready` 守卫；异常包列表/登记/作废改读写快照字段；作废审计完整原行；关键词转义。旧库（056）三接口 409 不 500；不把 057 并入 `p3_0eReady`。
 - 前端：`features/exception-packages/*` 重排 page/columns/copy/create-drawer/void-drawer；tabs/高级筛选/chips/合计/7 列/行展开/更多菜单；筛选选择器 `canCreate={false}`。
-- 测试：`tests/e2e/exception-packages.spec.ts` 的旧断言（行内「作废」、`当前筛选合计包数…`、旧列顺序）随页面同步；新增快照/审计/关键词转义/057 旧库断言；`impact-map` 无新增路径也要覆盖本 spec。
+- 测试：`tests/e2e/exceptions-ledger.spec.ts`（P6-2 由 `exception-packages.spec.ts` 重命名）的旧断言（行内「作废」、`当前筛选合计包数…`、旧列顺序）随页面同步；新增快照/审计/关键词转义/057 旧库断言；`impact-map` 无新增路由路径也覆盖本 spec。
 - 验收：`P3_0E_SPEC` §15.8 P62-A1…A14；1440/1280 + 空/错/加载 + admin/operator + 409 + 快照/审计 + 零库存指纹。
