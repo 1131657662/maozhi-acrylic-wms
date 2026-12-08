@@ -1,13 +1,13 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { cycleCountQuerySchema } from '@wms/contracts';
+import { cycleCountLineKeyQuerySchema, cycleCountQuerySchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok } from '../../middleware/http.ts';
 import { createCycleCount } from './create.ts';
 import { cycleCountDue } from './due.ts';
 import { postCycleCount } from './post.ts';
 import { cycleCountPreview } from './preview.ts';
-import { cycleCountLines, getCycleCount, listCycleCounts } from './read-model.ts';
+import { cycleCountLineByKey, cycleCountLines, getCycleCount, listCycleCounts } from './read-model.ts';
 import { saveCycleBucketReading, saveCycleReading } from './readings.ts';
 import { voidCycleCount } from './void.ts';
 
@@ -23,6 +23,13 @@ export function cycleCountController(db: Database) {
       ok(
         res,
         await db.readSnapshot((tx) => cycleCountLines(tx, id(req), cycleCountQuerySchema.parse(req.query))),
+      ),
+    lineByKey: async (req: Request, res: Response) =>
+      ok(
+        res,
+        await db.readSnapshot((tx) =>
+          cycleCountLineByKey(tx, id(req), cycleCountLineKeyQuerySchema.parse(req.query)),
+        ),
       ),
     preview: async (req: Request, res: Response) =>
       ok(res, await db.readSnapshot((tx) => cycleCountPreview(tx, id(req)))),

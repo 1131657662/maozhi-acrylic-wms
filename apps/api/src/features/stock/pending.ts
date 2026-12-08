@@ -24,3 +24,16 @@ export async function pendingStock(db: Database, keys: StockKey[]): Promise<Map<
     rows.map((row) => [JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]), pendingLayers(row)]),
   );
 }
+
+/** 按 300 个键分块查询待发，避免一次绑定过多占位符。 */
+export async function pendingByLayerChunked(
+  db: Database,
+  keys: StockKey[],
+): Promise<Map<string, PendingLayers>> {
+  const merged = new Map<string, PendingLayers>();
+  for (let index = 0; index < keys.length; index += 300) {
+    const chunk = keys.slice(index, index + 300);
+    for (const [key, value] of await pendingStock(db, chunk)) merged.set(key, value);
+  }
+  return merged;
+}

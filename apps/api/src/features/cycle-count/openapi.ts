@@ -2,6 +2,7 @@ import {
   createCycleCountSchema,
   cycleCountDueSchema,
   cycleCountLineSchema,
+  cycleCountLineKeyQuerySchema,
   cycleCountLinesSchema,
   cycleCountListSchema,
   cycleCountPreviewSchema,
@@ -53,6 +54,14 @@ export const cycleCountOperations: Operation[] = [
     summary: '循环盘点行（按层）：聚合层包/吨；件重桶层完整桶键与件数',
     query: cycleCountQuerySchema,
     response: cycleCountLinesSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/cycle-counts/{id}/lines/by-key',
+    summary: '按完整行身份取循环盘点行（读数刷新用）：聚合层 2 键、件重桶层 5 键；只读',
+    query: cycleCountLineKeyQuerySchema,
+    response: cycleCountLineSchema,
     channel: 'web',
   },
   {

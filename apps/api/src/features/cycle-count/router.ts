@@ -13,6 +13,7 @@ export function cycleCountRouter(db: Database, origins: string[]): Router {
   router.post('/cycle-counts', controller.create);
   router.get('/cycle-counts/:id', controller.detail);
   router.get('/cycle-counts/:id/lines', controller.lines);
+  router.get('/cycle-counts/:id/lines/by-key', controller.lineByKey);
   router.get('/cycle-counts/:id/preview', controller.preview);
   router.put('/cycle-counts/:id/readings', controller.saveReading);
   router.put('/cycle-counts/:id/bucket-readings', controller.saveBucketReading);
