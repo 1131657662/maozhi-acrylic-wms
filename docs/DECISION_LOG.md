@@ -284,6 +284,57 @@ P5-0…P5-3 完成并合并后**立即开始**库存组页面收口，不插其�
 
 规则：①本条登记 P6-3 实施口径，不替代实现与验收；②P6-3 以 master `6ade3a90` 为基线，P6-2 已合并、057 已应用预览；③业务不变量不变：只锁抽中格/桶键、两层分开、只写差异行；④实现中的字段/文案微调回写本条与 `P3_0E_SPEC` §16；改业务口径须先改本条；⑤T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push；⑥P6-4 不在本批；⑦L3 未通过期间不得合并。
 
+## P6-4 循环盘点详情/读数 + P6-5 仓库/商品库存详情（合并发布单元）实施口径（生效，2026-12-08 t1 requirements 门禁通过；实现未开始）
+
+2026-12-08 按 master **`e1fa431c`**（P6-1/P6-2/P6-3 已合并；预览 P6-3 head `3f37beee`）在干净工作区 `.local/p6-4-5-work`、分支 `codex/p6-4-5-stock-details` 落地 P6-4+P6-5 合并发布单元规格：[P3_0E_SPEC.md](P3_0E_SPEC.md) §17、[STOCK_MODULE_REDESIGN_PROPOSAL.md](STOCK_MODULE_REDESIGN_PROPOSAL.md) §18、[CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md) §12/§13、[PAGE_INVENTORY.md](PAGE_INVENTORY.md)、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §14.9/§14.10、[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §15。本条只登记实施口径；**T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现以 §17/§18 为准。
+
+### P6-4 决策
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P64-1 | **只做详情/读数、计数不变**：只重做已有隐藏 `/cycle-counts/:id` 详情与聚合层/件重桶层读数抽屉；列表/日程（P6-3）冻结不改。P6-4 不新增路由/侧栏，单独保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**。 | `P3_0E_SPEC` §17.1；`PAGE_INVENTORY` 行 29/§3/§4；`WEB_UX_SPEC` §14.9 |
+| P64-2 | **详情 4 KPI + 状态信息条 + 紧凑概览**：实盘进度/差异行数/差异合计/锁定格数；进行中/已完成/已作废各一条信息条；概览 2–3 列，终态显示完成时间/回写原因；页头左侧返回+面包屑，不在右上放返回按钮。 | §17.2 |
+| P64-3 | **明细状态唯一口径**：`actual=null` 未盘、`actual=snapshot` 已盘、其余有差异；**零账面是附加标签不是状态**，零账面实盘 >0 显示「有差异（盘盈）」。 | §17.3；`CYCLE_COUNT_EXCEPTION_REDESIGN` §12.2 |
+| P64-4 | **列收敛**：聚合层 9 列、桶层 11 列，状态/操作固定可见；1280 聚合层完整、桶层可表内横滚；操作仅进行中「录入/修改」，终态 `—`。 | §17.3 |
+| P64-5 | **唯一主操作与危险层级**：进行中底部条 `更多 ▾（作废）` + primary「核对差异并回写」；危险不与 primary 并排；终态无底部条、只读。 | §17.4 |
+| P64-6 | **读数刷新按完整行身份**：新增只读 `GET /cycle-counts/:id/lines/by-key`（聚合 2 键、桶 5 键）；刷新不再使用 keyword+pageSize 后前端查找；只读、不 `FOR UPDATE`。 | §17.5/§17.7；`router.ts`/`read-model.ts`/`openapi.ts` |
+| P64-7 | **读数规则不变**：聚合吨折算 100g 可覆盖、0 必须明确填；桶层 0 允许、空=未盘；保存只改读数不改库存；保存锁/幂等/409 `STALE_READING` 沿用。 | §17.5 |
+| P64-8 | **不改回写/作废/锁/权限/迁移**：只写差异、零差异不写流水、桶层只改实桶与桶流水；作废只释放 cell、保留快照/读数；无迁移（下一号 058 不动）、无新权限点/审计动作。 | §17.1/§17.6/§17.9 |
+| P64-9 | **空/错/加载/权限/1440-1280**：404 结果态 + 返回；旧库 409 迁移提示；分区骨架/错误重试；admin/operator 同权；页面无横滚；不引入新 UI 库/字体。 | §17.6 |
+| P64-10 | **验收**：P64-A1…A14；实现后由独立验证/评审通过，再进入 P6 组级 L3（P6G-*）。 | §17.8 |
+
+### P6-5 决策
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P65-1 | **两隐藏路由、不新增侧栏**：新增 `/stock/warehouses/:code`、`/stock/products/:code`，均 `hideInMenu`；库存组仍 6 项/侧栏 20 项；P6-5 后 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**（与 P6-4 合并发布单元最终数字一致）。 | `STOCK_MODULE_REDESIGN_PROPOSAL` §18.1；`PAGE_INVENTORY` 行 35/36/§3；`WEB_UX_SPEC` §14.10 |
+| P65-2 | **入口/互链/返回来源**：概览仓库卡、查询仓库条/商品行、详情互链进入；流水 `returnTo` 白名单扩到两详情；无来源回 `/stock/query`；不新增侧栏入口。 | §18.2 |
+| P65-3 | **仓库详情**：页头+描述+导出本仓/刷新；4 KPI（总库存/商品货主/待发/可发）；7 列商品表+当前页合计；库龄五档+不可归龄；最近 6 变动；admin「更多→调整库存/更新粗位置」；无 primary。 | §18.3；`STOCK_MODULE_REDESIGN_PROPOSAL` §8 |
+| P65-4 | **商品详情**：页头+KPI（总库存/待发/可发/库龄>90天）；仓库分布 7 列；件重桶明细仅实桶、无桶一句说明；待发明细只计 open/partially_shipped；最近 6 流水；admin「更多→调整库存/调整件数」；无 primary。 | §18.4；`STOCK_MODULE_REDESIGN_PROPOSAL` §9 |
+| P65-5 | **件重桶/待发上限**：buckets/pendingOutbound 最多 200 条 + `truncated` 明示；不静默截断；不显示 batchId/UUID；影子桶不计。 | §18.4/§18.5 |
+| P65-6 | **只读 API**：新增 `GET /api/v1/web/stock/warehouses/:code`、`GET /api/v1/web/stock/products/:code`；同一快照 `asOf`/`watermark`；服务端合计、前端不重算；404 `WAREHOUSE_NOT_FOUND`/`PRODUCT_NOT_FOUND`。 | §18.5 |
+| P65-7 | **调整入口复用现有写链**：admin 行内「更多」打开现有 `POST /stock/adjustments`/`POST /stock/bucket-adjustments` 抽屉；operator 无入口；不新增写接口/事务/锁语义/权限点。 | §18.3/§18.4/§18.6 |
+| P65-8 | **不改库存/口径/权限/迁移**：不改库存键/桶键/`stock_aggregate`/`stock_buckets`/`stock_journal`/`StockBalance`/报表默认口径/待发/可发/库龄算法；读操作零写入；无迁移（下一号 058 不动）。 | §18.1/§18.5/§18.7 |
+| P65-9 | **空/错/加载/1440-1280**：404 结果态 + 返回；无库存空态；读取失败保留页头 + 重试；分区骨架；页面无横滚；不引入新 UI 库/字体。 | §18.4 |
+| P65-10 | **验收**：P65-A1…A14；实现后由独立验证/评审通过，再进入 P6 组级 L3（P6G-*）。 | §18.6 |
+
+### P6 组级 L3 与合并候选冻结
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P6G-1 | **P6 是一个合并发布单元**：P6-1…P6-5 累计代码不按子批各自合并 master；子批只做冒烟+定向验证。 | [AGENTS.md](AGENTS.md)「P6 组级 L3 与合并候选冻结」；`TEAM_TEST_GOVERNANCE` §15.1 |
+| P6G-2 | **子批禁跑全量**：P6 各子批只跑 `check:preflight` + `build` + 定向 API/单测 + 受影响 E2E + 评审；不得跑完整 `npm run test`/完整 `npm run test:e2e`。 | `TEAM_TEST_GOVERNANCE` §15.1 |
+| P6G-3 | **组末一次完整组级 L3**：所有子批完成后，在包含 P6-1～P6-5 累计代码的 P6 合并候选 SHA 上跑一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；任一失败即未通过。 | `TEAM_TEST_GOVERNANCE` §15.2 |
+| P6G-4 | **closeout 文档入候选**：验收/测试台账/计划/产品状态/计数/决策回写必须在候选 SHA 内；**L3 通过后不得追加任何提交（含 docs）**；必须改则新 SHA 重做完整 L3。 | §15.2；`AGENTS.md` P6 组级第 3 条 |
+| P6G-5 | **失败先冻结/分类/隔离**：trace/截图/JSON/API 日志入 `.local/evidence/<轮次>/`；分类产品/测试/环境/共享状态；单 spec→单用例→`--repeat-each=5` 并记录通过数。 | §15.3；`AGENTS.md`「L3 失败诊断与重跑纪律」 |
+| P6G-6 | **repeat5 不覆盖首次失败**：隔离/重复通过不等于组级 L3 通过；不得据此关闭 FL 或改记通过。 | §15.3 |
+| P6G-7 | **修复后新 SHA 完整 L3**：产品/测试/环境修复落新提交，新 SHA 重做完整组级 L3；不得只重跑失败 spec/影响面；同 SHA 同条件只允许一次常规组级 L3。 | §15.3；`AGENTS.md` P6 组级第 5 条 |
+| P6G-8 | **主/目录分别记录**：主套件与目录套件分别执行/记录/判定；任一失败即组级 L3 未通过，不得只报合计。 | §15.2/§15.3 |
+| P6G-9 | **三个结论分离**：组级 L3 是否通过、FL 是否关闭、是否可合并不互相替代；组级 L3 通过 ≠ FL 关闭 ≠ 可合并。 | §15.2；`AGENTS.md` P6 组级第 6 条 |
+| P6G-10 | **合并仍需用户批准**：队长只汇总三个结论与证据，不自行 merge/push，不私自合并任一 P6 子批。 | §15.2；`AGENTS.md` P6 组级第 7 条 |
+
+规则：①本条登记 P6-4+P6-5 合并发布单元实施口径，不替代实现与验收；②基线 master `e1fa431c`，P6-1/P6-2/P6-3 已合并、预览 head `3f37beee`；③P6-4 只改已有详情/读数，P6-5 只新增两条隐藏详情；最终计数 36 path/14 hideInMenu/20 侧栏/5 报表；④无迁移（下一号 058 不动）、无库存写链/锁语义/权限扩展；⑤实现中的字段/文案/接口微调回写本条与 `P3_0E_SPEC` §17/`STOCK_MODULE_REDESIGN_PROPOSAL` §18；改业务口径须先改本条；⑥T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push；⑦P6 组级 L3 规则以 P6G-1…P6G-10 为准，失败不得带病合并。
+
 ## 现场装车明细由 Web 采用并确认本次发货（生效，2026-12-04）
 
 用户希望预计包数与实装包数同时可见。原单按吨下达时，页面可同时展示按吨的发货进度与相对预计包数的装车差额。例见[出库事实 §5](OUTBOUND_FACT_SPEC.md)。此项为显示需求，待实现。
@@ -2058,3 +2109,5 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 2026-12-08 P6-3 第 2 次常规 L3 与用户性能例外（生效）：T6 `59b1667e`（父 `18cbcc4d`，仅 `tests/e2e/product-code-hidden.spec.ts` +3/−1：`/stock/query?product=<唯一商品名>` 先过滤再断言；UUID 精确文本/body 正则断言未放宽）修复 R1 共享状态测试。T7 在最终稳定 SHA **`59b1667e`** 跑第 2 次常规 L3（用户已批准；`retries=0`、workers=1、同 SHA 未重跑）：完整单测 **1011/1011 pass（exit 0，58.8 分钟）**；完整 E2E **主套件 474 passed + 3 failed / 477（flaky 0，exit 1，60.3 分钟）+ 目录套件 20/20（exit 0，6.3 分钟）**，总 exit 1。3 条失败均为拖拽预览期 `longtask >50ms`：**b6i4-resize-performance 58 ms、list-ux-a-resize inbound 51 ms、outbound 51 ms**；隔离两条 spec ×5 共 20 次运行 **9 passed / 11 failed**（51–58 ms），归类 **环境/性能阈值**（FL-09 同族；b6i4 新登记 FL-20），与 P6-3 页面改动无直接关系。**用户 2026-12-08 明确「按建议来」：3 条按 1–8 ms 性能/环境例外接受，P6-3 验收计为通过；原始 L3 保留 474/477、不写成全绿、不关闭 FL、不改 50 ms 阈值。** 失败冻结 `.local/evidence/p6-3-t7-l3-r2/`。**P6-3 无迁移**；预览只读：health/`/cycle-counts` 200、`X-Preview-Head=8678b275`（仍 P6-2 树）、schema 57/末条 057、指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16 未变。**未合并、未 push；合并需用户另行明确批准**；**L3 原始未全绿 ≠ FL 关闭 ≠ 可合并**（FL-05/09/11/13/14/19 保持 OPEN，新增 FL-20 观察不关闭）。详见 `P6_3_ACCEPTANCE.md`、`E2E_FLAKE_LEDGER` R38、`.local/p6-3-test-ledger.md` §2。
 
 2026-12-08 P6-3 合并与预览（生效）：L3 R2 @59b1667e 单测 1011/1011、E2E 主 474/477（3 条 1–8ms longtask，用户性能例外接受）、目录 20/20；合并 master **`7c16e0f9`**（--no-ff，parents 6ade3a90+3f37beee）并 push。P6-3 Web-only 无迁移；预览重建到 P6-3（head 3f37beee），/cycle-counts 200，due/列表 200；schema 57/末条 057，指纹不变。下一批 P6-4+P6-5 合并为一个发布单元。
+
+2026-12-08 P6-4+P6-5 合并发布单元 requirements 门禁（生效）：T1 在 `.local/p6-4-5-work`、分支 `codex/p6-4-5-stock-details`（起点 master `e1fa431c`）登记——P6-4 重做已有隐藏 `/cycle-counts/:id` 详情/读数（4 KPI、三态信息条、未盘/已盘/有差异、零账面附加标签、唯一主操作、作废进更多、读数按完整行身份刷新 + 新增只读 `lines/by-key`）；P6-5 新增两条隐藏路由 `/stock/warehouses/:code`、`/stock/products/:code`（KPI/表/库龄/最近变动/待发/件重桶/调整入口，不新增侧栏）；**最终 36 path/14 hideInMenu/20 侧栏/5 报表**；无迁移、无库存写链/锁语义/权限扩展。同时登记 **P6 组级 L3 规则**（P6G-1…P6G-10）：子批只做冒烟+定向验证；所有子批完成后在包含 P6-1～P6-5 累计代码的合并候选 SHA 上跑一次完整组级 L3；closeout 文档必须在候选 SHA 内，L3 通过后不得再追加提交；失败精准重跑/新 SHA 完整 L3；repeat5 不覆盖首次失败。详见 `P3_0E_SPEC` §17、`STOCK_MODULE_REDESIGN_PROPOSAL` §18、`CYCLE_COUNT_EXCEPTION_REDESIGN` §12/§13、`TEAM_TEST_GOVERNANCE` §15、`AGENTS.md`「P6 组级 L3 与合并候选冻结」。**只改文档，未写产品代码/测试/迁移，未合并/未 push；实现未开始。**
