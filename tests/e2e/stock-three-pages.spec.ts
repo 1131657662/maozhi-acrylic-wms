@@ -90,20 +90,27 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：34 path / 12 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(34);
+  expect(paths).toHaveLength(36);
   expect(new Set(paths).size).toBe(paths.length);
-  expect(hidden).toBe(12);
+  expect(hidden).toBe(14);
   expect(paths.filter((path) => path === '/reports/details' || path === '/reports/monthly' || path === '/reports/turnover' || path === '/reports/aging' || path === '/statements')).toHaveLength(
     reportPaths.length + 1,
   );
   expect(reportPaths).toHaveLength(4);
   expect(paths.length - hidden - 2).toBe(20);
-  for (const path of ['/stock', '/stock/query', '/stock/as-of', '/stock/journal'])
+  for (const path of [
+    '/stock',
+    '/stock/query',
+    '/stock/as-of',
+    '/stock/warehouses/:code',
+    '/stock/products/:code',
+    '/stock/journal',
+  ])
     expect(paths).toContain(path);
 
   await page.goto('/stock');

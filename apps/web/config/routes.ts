@@ -88,6 +88,18 @@ export default [
     icon: 'calendar',
     component: '../features/stock/as-of-route',
   },
+  {
+    path: '/stock/warehouses/:code',
+    name: '仓库库存详情',
+    hideInMenu: true,
+    component: '../features/stock/warehouse-detail-route',
+  },
+  {
+    path: '/stock/products/:code',
+    name: '商品库存详情',
+    hideInMenu: true,
+    component: '../features/stock/product-detail-route',
+  },
   { path: '/stock/journal', name: '库存流水', hideInMenu: true, component: './stock-journal' },
   {
     path: '/audit',

@@ -5,7 +5,7 @@ import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
 import { Form, Alert, Button, Drawer, Space } from 'antd';
 import { ProDescriptions, ProForm } from '@ant-design/pro-components';
-import { tonnes, type SourceStockRow, type WebStockRow } from '@wms/contracts';
+import { tonnes, type WebStockRow } from '@wms/contracts';
 import { tonnesDeltaToGrams } from '../../lib/weight-input';
 import { useSourceStock } from './use-source-stock';
 import { useAdjustStock } from './use-adjust-stock';
@@ -14,10 +14,23 @@ import { useLockedConfirm } from '../../components/form-protection/use-locked-co
 import { movementCopy as copy } from './movement-copy';
 import { isInternalProductCode } from '../../lib/product-label';
 
-export function AdjustmentDrawer({ row, onClose }: { row: SourceStockRow | WebStockRow; onClose: () => void }) {
+/** 调整抽屉只需要定位键与前值；详情页可用仓库分布行构造，不必伪造完整库存行。 */
+export interface AdjustmentTarget {
+  warehouseCode: string;
+  warehouseName?: string;
+  productCode: string;
+  productName?: string | null;
+  ownerCode?: string;
+  ownerName?: string;
+  packages: number;
+  weightGrams: number;
+  layers?: WebStockRow['layers'];
+}
+
+export function AdjustmentDrawer({ row, onClose }: { row: AdjustmentTarget; onClose: () => void }) {
   // P3-3b2b-2：全部层合并行的 packages 为两层合计，聚合调整只作用于聚合层。
   const [before, setBefore] = useState(
-    'layers' in row
+    row.layers
       ? row.layers.aggregate.onHand
       : { packages: row.packages, weightGrams: row.weightGrams },
   );

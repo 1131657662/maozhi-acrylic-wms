@@ -1,12 +1,14 @@
 import type { ProColumns } from '@ant-design/pro-components';
 import { listTime, stockBalanceCopy, tonnes, type WebStockRow } from '@wms/contracts';
 import { Button, Space } from 'antd';
+import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
 import { bucketCopy } from './bucket-copy';
 import { stockPageCopy } from './stock-copy';
 import { isInternalProductCode } from '../../lib/product-label';
 import { roughLocationCopy } from '@wms/contracts';
+import { productDetailHref } from './detail-params';
 
 const BALANCE_COLUMN_WIDTH = 180;
 const ACTION_COLUMN_WIDTH = 200;
@@ -54,6 +56,11 @@ export function stockListColumns(
       fixed: 'left',
       sorter: true,
       hideInSetting: true,
+      render: (_, row) => (
+        <ListDetailLink to={productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)}>
+          {row.productName}
+        </ListDetailLink>
+      ),
     },
     {
       // 规格取 master_products.model（历史 source_model 兜底）；与商品名同列区，保持左固定。

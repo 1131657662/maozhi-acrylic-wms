@@ -2,6 +2,7 @@ import { Button, Dropdown, Tag, theme } from 'antd';
 import { tonnes, type WebStockWarehouseFacet } from '@wms/contracts';
 import type { ListParams } from '../web-lists/keys';
 import { spacing } from '../../theme/design-tokens';
+import { ListDetailLink } from '../../components/BusinessList/navigation';
 
 const INLINE_LIMIT = 5;
 
@@ -60,8 +61,24 @@ export function StockWarehouseBar({
           </Button>
         </Dropdown>
       )}
+      {selected.length === 1 && (
+        <ListDetailLink to={warehouseDetailLink(selected[0]!, params)}>
+          <Button size="small" type="link" data-testid="stock-warehouse-detail-link">
+            仓库详情 →
+          </Button>
+        </ListDetailLink>
+      )}
     </div>
   );
+}
+
+/** 只保留业务条件：当前货主与商品文本；不写内部 ID。 */
+function warehouseDetailLink(code: string, params: ListParams): string {
+  const search = new URLSearchParams();
+  if (params.owner) search.set('owner', params.owner);
+  if (params.product) search.set('product', params.product);
+  const query = search.toString();
+  return `/stock/warehouses/${encodeURIComponent(code)}${query ? `?${query}` : ''}`;
 }
 
 function selectedCodes(params: ListParams): string[] {
