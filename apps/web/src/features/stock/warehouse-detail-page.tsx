@@ -1,25 +1,25 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from '@umijs/max';
-import { ArrowLeftOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, DatabaseOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
 import { tonnes, type WebStockRow } from '@wms/contracts';
 import { ApiError } from '../../api/client';
-import { DetailBackArrow } from '../../components/BusinessList/navigation';
 import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
 import { spacing } from '../../theme/design-tokens';
 import { AdjustmentDrawer } from './adjustment-drawer';
-import { AgingDistribution } from './detail-aging';
+import { AgingDistribution, agingExportText } from './detail-aging';
 import { parseWarehouseDetailParams, type WarehouseDetailParams } from './detail-params';
 import { overviewTime } from './overview-format';
 import { RecentStockMovements } from './recent-movements';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
 import { stockDetailCopy } from './stock-detail-copy';
+import { StockDetailBackArrow } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
 import { downloadCsv } from './stock-detail-export';
-import { useStockWarehouseDetail } from './use-stock-detail';
+import { useStockWarehouseDetail, useStockWarehouseRowTotal } from './use-stock-detail';
 import { WarehouseDetailFilters } from './warehouse-detail-filters';
 import { WarehouseDetailKpi } from './warehouse-detail-kpi';
 import { WarehouseDetailTable } from './warehouse-detail-table';
@@ -31,6 +31,7 @@ export function WarehouseDetailPage() {
   const [search, setSearch] = useSearchParams();
   const params = parseWarehouseDetailParams(search);
   const query = useStockWarehouseDetail(code, params);
+  const totalQuery = useStockWarehouseRowTotal(code, params);
   const admin = useIsAdmin();
   const [adjust, setAdjust] = useState<WebStockRow | null>(null);
   const [rough, setRough] = useState<RoughLocationTarget | null>(null);
@@ -51,7 +52,7 @@ export function WarehouseDetailPage() {
   const exportCurrent = () => {
     if (!data) return;
     downloadCsv(`${data.warehouse.name}_库存详情`, [
-      ['商品', '规格', '货主', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数'],
+      ['商品', '规格', '货主', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', stockDetailCopy.agingColumn],
       ...data.items.map((row) => [
         row.productName,
         row.productModel ?? '',
@@ -62,6 +63,7 @@ export function WarehouseDetailPage() {
         tonnes(row.pending.weightGrams),
         row.available.packages,
         tonnes(row.available.weightGrams),
+        agingExportText({ buckets: row.agingBuckets, unagingGrams: row.unagingGrams }),
       ]),
     ]);
   };
@@ -69,7 +71,8 @@ export function WarehouseDetailPage() {
   const hasStock = data ? data.totals.onHand.packages !== 0 || data.totals.onHand.weightGrams !== 0 : false;
   return (
     <StockDetailShell
-      back={<DetailBackArrow fallback="/stock/query" label={stockDetailCopy.back} />}
+      back={<StockDetailBackArrow label={stockDetailCopy.back} />}
+      icon={<DatabaseOutlined />}
       title={
         <Space size={spacing[8]}>
           <span>{data?.warehouse.name ?? stockDetailCopy.warehouseTitle}</span>
@@ -89,7 +92,11 @@ export function WarehouseDetailPage() {
       }
       actions={
         <Space size={spacing[8]}>
-          <Button icon={<DownloadOutlined />} onClick={exportCurrent} disabled={!data || data.items.length === 0}>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={exportCurrent}
+            disabled={!data || data.items.length === 0}
+          >
             {stockDetailCopy.exportWarehouse}
           </Button>
           <Button
@@ -168,6 +175,7 @@ export function WarehouseDetailPage() {
                 <WarehouseDetailTable
                   data={data}
                   params={params}
+                  totalCount={totalQuery.data}
                   admin={admin}
                   change={change}
                   onAdjust={setAdjust}

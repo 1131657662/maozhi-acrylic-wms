@@ -8,6 +8,14 @@ import { stockDetailCopy } from './stock-detail-copy';
 
 type AgingRow = { buckets: readonly number[]; unagingGrams: number };
 
+/** 导出用库龄文本：五档档名 + 不可归龄，与屏幕库龄列同源。 */
+export function agingExportText(aging: AgingRow): string {
+  return [
+    ...aging.buckets.map((grams, index) => `${stockPageCopy.agingBands[index]} ${tonnes(grams)} ${stockDetailCopy.tonnesUnit}`),
+    `${stockPageCopy.unaging} ${tonnes(aging.unagingGrams)} ${stockDetailCopy.tonnesUnit}`,
+  ].join('；');
+}
+
 /**
  * 库龄分布：五档固定顺序 + 不可归龄；条/吨/百分比。
  * 不可验证（没有任何可归龄吨数）时显示「— + 原因」，不画 0。

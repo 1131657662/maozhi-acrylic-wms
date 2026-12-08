@@ -3,8 +3,8 @@ import { Button, Dropdown, Space, Table } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockWarehouseDetail, type WebStockRow } from '@wms/contracts';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
-import { StockAgingCell } from './aging-cell';
 import { AvailableStock } from './available-stock';
+import { DetailAgingCell } from './detail-aging-cell';
 import type { WarehouseDetailParams } from './detail-params';
 import { productDetailHref } from './detail-params';
 import { stockDetailCopy } from './stock-detail-copy';
@@ -15,6 +15,7 @@ type Row = WebStockRow;
 export function WarehouseDetailTable({
   data,
   params,
+  totalCount,
   admin,
   change,
   onAdjust,
@@ -22,6 +23,7 @@ export function WarehouseDetailTable({
 }: {
   data: StockWarehouseDetail;
   params: WarehouseDetailParams;
+  totalCount?: number;
   admin: boolean;
   change: (patch: Partial<WarehouseDetailParams>) => void;
   onAdjust: (row: Row) => void;
@@ -29,19 +31,21 @@ export function WarehouseDetailTable({
 }) {
   const navigate = useNavigate();
   const total =
-    data.items.length < params.pageSize
+    totalCount ??
+    (data.items.length < params.pageSize
       ? (params.page - 1) * params.pageSize + data.items.length
-      : (params.page - 1) * params.pageSize + data.items.length + 1;
+      : (params.page - 1) * params.pageSize + data.items.length + 1);
   const sorter = (field: WarehouseDetailParams['sortBy']) =>
     params.sortBy === field
       ? { sortOrder: (params.direction === 'asc' ? 'ascend' : 'descend') as 'ascend' | 'descend' }
       : {};
-  const onChange: TableProps<Row>['onChange'] = (pagination, _filters, next) => {
+  const onChange: TableProps<Row>['onChange'] = (pagination, _filters, next, extra) => {
     const patch: Partial<WarehouseDetailParams> = {
       page: pagination.current ?? 1,
       pageSize: (pagination.pageSize ?? params.pageSize) as WarehouseDetailParams['pageSize'],
     };
-    if (!Array.isArray(next) && next.order) {
+    // 分页时 antd 会连同当前排序一起回传；只有 sort 动作才改排序并回到第 1 页。
+    if (extra.action === 'sort' && !Array.isArray(next) && next.order) {
       patch.sortBy = next.field as WarehouseDetailParams['sortBy'];
       patch.direction = next.order === 'ascend' ? 'asc' : 'desc';
       patch.page = 1;
@@ -64,6 +68,7 @@ export function WarehouseDetailTable({
           total,
           showSizeChanger: true,
           pageSizeOptions: [20, 50, 100, 200],
+          showTotal: (count) => `共 ${count} 行`,
         }}
         columns={[
           {
@@ -122,7 +127,7 @@ export function WarehouseDetailTable({
             title: stockDetailCopy.table.aging,
             key: 'aging',
             width: 150,
-            render: (_, row) => <StockAgingCell agingBuckets={row.agingBuckets} unagingGrams={row.unagingGrams} />,
+            render: (_, row) => <DetailAgingCell agingBuckets={row.agingBuckets} unagingGrams={row.unagingGrams} />,
           },
           {
             title: stockDetailCopy.table.action,

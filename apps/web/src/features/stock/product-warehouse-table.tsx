@@ -1,10 +1,10 @@
 import { useNavigate } from '@umijs/max';
-import { Button, Dropdown, Space, Table, Tooltip } from 'antd';
+import { Button, Dropdown, Space, Table } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockProductDetail } from '@wms/contracts';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { AvailableStock } from './available-stock';
-import { AgingBar, AgingTooltip } from './overview-aging';
+import { DetailAgingCell } from './detail-aging-cell';
 import { overviewTime } from './overview-format';
 import type { ProductDetailParams } from './detail-params';
 import { warehouseDetailHref } from './detail-params';
@@ -102,11 +102,9 @@ export function ProductWarehouseTable({
             key: 'aging',
             width: 160,
             render: (_, row) => (
-              <Tooltip title={<AgingTooltip aging={row.aging} />}>
-                <span data-testid="product-warehouse-aging">
-                  <AgingBar aging={row.aging} />
-                </span>
-              </Tooltip>
+              <span data-testid="product-warehouse-aging">
+                <DetailAgingCell agingBuckets={row.aging.buckets} unagingGrams={row.aging.unagingGrams} />
+              </span>
             ),
           },
           {

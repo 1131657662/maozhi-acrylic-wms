@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from '@umijs/max';
-import { ArrowLeftOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, DownloadOutlined, ProfileOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
 import { tonnes, webStockListSchema } from '@wms/contracts';
 import { ApiError, request } from '../../api/client';
-import { DetailBackArrow } from '../../components/BusinessList/navigation';
 import { RequestError } from '../../components/RequestError';
 import { Card, SectionTitle } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
 import { spacing } from '../../theme/design-tokens';
 import { AdjustmentDrawer, type AdjustmentTarget } from './adjustment-drawer';
 import { parseProductDetailParams, type ProductDetailParams } from './detail-params';
+import { agingExportText } from './detail-aging';
 import { overviewTime } from './overview-format';
 import { ProductBuckets } from './product-buckets';
 import { ProductDetailKpi } from './product-detail-kpi';
@@ -18,6 +18,7 @@ import { ProductPending } from './product-pending';
 import { ProductWarehouseTable } from './product-warehouse-table';
 import { RecentStockMovements } from './recent-movements';
 import { stockDetailCopy } from './stock-detail-copy';
+import { StockDetailBackArrow } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
 import { downloadCsv } from './stock-detail-export';
 import { useStockProductDetail } from './use-stock-detail';
@@ -50,7 +51,7 @@ export function ProductDetailPage() {
   const exportCurrent = () => {
     if (!data) return;
     downloadCsv(`${data.product.name}_库存详情`, [
-      ['仓库', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', '最近变动'],
+      ['仓库', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', stockDetailCopy.agingColumn, '最近变动'],
       ...data.warehouses.map((row) => [
         row.warehouseName,
         row.onHand.packages,
@@ -59,6 +60,7 @@ export function ProductDetailPage() {
         tonnes(row.pending.weightGrams),
         row.available.packages,
         tonnes(row.available.weightGrams),
+        agingExportText(row.aging),
         row.lastMovementAt ? overviewTime(row.lastMovementAt) : '',
       ]),
     ]);
@@ -95,7 +97,8 @@ export function ProductDetailPage() {
   const filtered = Boolean(params.warehouse) || params.owner.length > 0;
   return (
     <StockDetailShell
-      back={<DetailBackArrow fallback="/stock/query" label={stockDetailCopy.back} />}
+      back={<StockDetailBackArrow label={stockDetailCopy.back} />}
+      icon={<ProfileOutlined />}
       title={
         <Space size={spacing[8]}>
           <span>{data?.product.name ?? stockDetailCopy.productTitle}</span>
@@ -120,7 +123,11 @@ export function ProductDetailPage() {
       }
       actions={
         <Space size={spacing[8]}>
-          <Button icon={<DownloadOutlined />} onClick={exportCurrent} disabled={!data || data.warehouses.length === 0}>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={exportCurrent}
+            disabled={!data || data.warehouses.length === 0}
+          >
             {stockDetailCopy.exportProduct}
           </Button>
           <Button
@@ -209,7 +216,7 @@ export function ProductDetailPage() {
           <RecentStockMovements
             rows={data.recentMovements}
             mode="product"
-            journalHref={journalHref(data.product.code, params.warehouse ?? data.warehouses[0]?.warehouseCode)}
+            journalHref={journalHref(data.product.code, params.warehouse)}
             returnTo={location.pathname + location.search}
             emptyText={stockDetailCopy.movements.emptyProduct}
             testId="product-detail-movements"

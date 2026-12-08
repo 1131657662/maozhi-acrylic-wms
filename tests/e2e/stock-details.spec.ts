@@ -33,6 +33,34 @@ test('P65 两个隐藏详情路由：计数 36/14/20/5，侧栏无入口，404 �
   await expect(page.getByRole('button', { name: '返回库存查询' })).toBeVisible();
 });
 
+test('P65 详情返回来源：概览/详情互链/查询+hash 保留，无 state 才回库存查询', async ({ page }) => {
+  await page.goto('/stock');
+  await page.getByRole('link', { name: /查看仓库详情/ }).first().click();
+  await expect(page).toHaveURL(/\/stock\/warehouses\//);
+  await page.getByTestId('stock-detail-back').click();
+  await expect(page).toHaveURL(/\/stock$/);
+
+  await page.goto(`/stock/warehouses/${DEMO_WAREHOUSE}`);
+  const productLink = page.getByTestId('warehouse-detail-table').locator('tbody tr[data-row-key] a').first();
+  await expect(productLink).toBeVisible();
+  await productLink.click();
+  await expect(page).toHaveURL(/\/stock\/products\/.+\?warehouse=/);
+  await page.getByTestId('stock-detail-back').click();
+  await expect(page).toHaveURL(new RegExp(`/stock/warehouses/${DEMO_WAREHOUSE}$`));
+
+  await page.goto(`/stock/query?warehouseCodes=${DEMO_WAREHOUSE}&pageSize=20#stock-query`);
+  const warehouseLink = page.getByTestId('stock-warehouse-detail-link');
+  await expect(warehouseLink).toBeVisible();
+  await warehouseLink.click();
+  await expect(page).toHaveURL(new RegExp(`/stock/warehouses/${DEMO_WAREHOUSE}`));
+  await page.getByTestId('stock-detail-back').click();
+  await expect(page).toHaveURL(`/stock/query?warehouseCodes=${DEMO_WAREHOUSE}&pageSize=20#stock-query`);
+
+  await page.goto(`/stock/warehouses/${DEMO_WAREHOUSE}`);
+  await page.getByTestId('stock-detail-back').click();
+  await expect(page).toHaveURL('/stock/query');
+});
+
 test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前页合计、库龄与最近 6 变动', async ({ page }) => {
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === `/api/v1/web/stock/warehouses/${DEMO_WAREHOUSE}`);
   await page.goto(`/stock/warehouses/${DEMO_WAREHOUSE}`);
@@ -66,6 +94,23 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   await expect(page.getByTestId('warehouse-detail-aging')).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
+  const icon = page.getByTestId('stock-detail-title-icon');
+  await expect(icon).toBeVisible();
+  expect(Math.round((await icon.boundingBox())!.width)).toBe(16);
+
+  const unaging = page.getByTestId('detail-aging-unaging').first();
+  if (await unaging.count()) {
+    await unaging.hover();
+    await expect(page.getByTestId('detail-aging-tooltip-reason')).toContainText('不可归龄');
+  }
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出当前页' }).click();
+  const download = await downloadPromise;
+  const csv = await readFile((await download.path())!, 'utf8');
+  const lines = csv.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  expect(lines[0]).toContain('库龄');
+  expect(lines).toHaveLength(detail.items.length + 1);
 
   if (detail.items.length > 0) {
     await expect(page.getByTestId('warehouse-row-more').first()).toBeVisible();
@@ -85,6 +130,11 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
       fullPage: true,
       animations: 'disabled',
     });
+  }
+  if (detail.items.length > 0) {
+    const firstCell = rows.first().locator('td').first();
+    await expect(firstCell).toContainText(detail.items[0]!.productName);
+    await expect(firstCell).toContainText(detail.items[0]!.productModel ?? '—');
   }
 });
 
@@ -122,6 +172,14 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   await expect(page.getByTestId('product-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
 
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出当前页' }).click();
+  const download = await downloadPromise;
+  const csv = await readFile((await download.path())!, 'utf8');
+  const lines = csv.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  expect(lines[0]).toContain('库龄');
+  expect(lines).toHaveLength(detail.warehouses.length + 1);
+
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -138,6 +196,57 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
     await warehouseLink.click();
     await expect(page).toHaveURL(/\/stock\/warehouses\/.+\?product=/);
   }
+});
+
+test('P65 仓库分页由服务端行数驱动（>40 行），不用当前页长度推算', async ({ page }) => {
+  const pattern = '**/api/v1/web/lists/stock**';
+  await page.route(pattern, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.data.total = 45;
+    await route.fulfill({ response, json: body });
+  });
+  const detailPath = `/api/v1/web/stock/warehouses/${DEMO_WAREHOUSE}`;
+  const first = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === detailPath && new URL(res.url()).searchParams.get('page') === '1',
+  );
+  await page.goto(`/stock/warehouses/${DEMO_WAREHOUSE}?page=1&pageSize=20`);
+  await first;
+  await expect(page.getByText('共 45 行')).toBeVisible();
+  await expect(page.locator('.ant-pagination-item-3')).toBeVisible();
+  await page.locator('.ant-pagination-item-2').click();
+  await expect(page).toHaveURL(/page=2/);
+  await page.unroute(pattern);
+});
+
+test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouseCode', async ({ page }) => {
+  const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
+  const row = webStockListSchema.parse((await listResponse.json()).data).items[0]!;
+  const path = `/api/v1/web/stock/products/${row.productCode}`;
+  const pattern = `**${path}**`;
+  await page.route(pattern, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const first = body.data.warehouses[0];
+    if (first) {
+      body.data.warehouses = [
+        first,
+        { ...first, warehouseCode: 'DEMO-WH-2', warehouseName: '合成二仓', active: true },
+      ];
+      body.data.totals.warehouseCount = 2;
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}`);
+  await expect(page.getByTestId('product-warehouse-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+  const allHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
+  expect(allHref).toContain(`productCode=${row.productCode}`);
+  expect(allHref).not.toContain('warehouseCode=');
+
+  await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}?warehouse=${DEMO_WAREHOUSE}`);
+  const scopedHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
+  expect(scopedHref).toContain(`warehouseCode=${DEMO_WAREHOUSE}`);
+  await page.unroute(pattern);
 });
 
 test('P65 仓库详情加载/失败/空态：页头保留、重试可用、不用空表冒充 0 库存', async ({ page }) => {

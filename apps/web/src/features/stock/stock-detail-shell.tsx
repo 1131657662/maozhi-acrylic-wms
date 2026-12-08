@@ -9,12 +9,14 @@ import { color, createDesignCssVariables, fontSize, fontWeight, lineHeight, spac
 export function StockDetailShell({
   title,
   back,
+  icon,
   description,
   actions,
   children,
 }: {
   title: ReactNode;
   back?: ReactNode;
+  icon?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -27,6 +29,11 @@ export function StockDetailShell({
         <div>
           <div className="wms-page-title-row" style={styles.titleRow}>
             {back}
+            {icon && (
+              <span data-testid="stock-detail-title-icon" style={styles.icon}>
+                {icon}
+              </span>
+            )}
             <h1 style={{ ...styles.title, color: colors.text }}>{title}</h1>
           </div>
           {description && <div style={{ ...styles.description, color: colors.textSecondary }}>{description}</div>}
@@ -53,6 +60,7 @@ const styles = {
     marginBottom: spacing[16],
   },
   titleRow: { display: 'flex', alignItems: 'center', gap: spacing[4] },
+  icon: { display: 'inline-flex', flex: 'none', fontSize: fontSize.cardTitle },
   title: {
     fontSize: fontSize.pageTitle,
     fontWeight: fontWeight.semibold,

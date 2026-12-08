@@ -6,8 +6,9 @@ export const stockDetailCopy = {
   back: '返回',
   backToQuery: '返回库存查询',
   refresh: '刷新',
-  exportWarehouse: '导出本仓',
-  exportProduct: '导出该商品',
+  exportWarehouse: '导出当前页',
+  exportProduct: '导出当前页',
+  exportHint: '导出当前页筛选结果，列与屏幕一致，格式为 CSV。',
   inactive: '已停用',
   active: '启用',
   missing: '—',
@@ -127,5 +128,6 @@ export const stockDetailCopy = {
   },
   pageSubtotal: '当前页合计',
   exportDone: '已导出当前页数据',
+  agingColumn: '库龄',
   bucketLimitHint: '件重桶按实桶统计，影子桶不计。',
 } as const;
