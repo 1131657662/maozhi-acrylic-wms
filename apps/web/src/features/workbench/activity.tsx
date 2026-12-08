@@ -1,30 +1,66 @@
-import { Tabs, Space, Typography } from 'antd';
+import { Button, Popover, Tabs, Typography } from 'antd';
 import { Link } from '@umijs/max';
 import { auditObjectNames, auditResultText, type Workbench, type AuditRow } from '@wms/contracts';
-import { spacing } from '../../theme/design-tokens';
 import { Section } from './section';
 import { Metric, timeText } from './metric';
-import { text as copy, viewLimits } from './display';
+import { paths, text as copy, viewLimits } from './display';
 import './rows.css';
+
+function VehicleList({ data }: { data: NonNullable<Workbench['vehicleOrders']['data']> }) {
+  return (
+    <ul className="wb-vehicle-list">
+      {data.items.map((item) => (
+        <li key={`${item.vehicle}-${item.href}`}>
+          <span className="wb-vehicle-no">{item.vehicle}</span>
+          <Link to={item.href}>{item.number}</Link>
+          <span className="wb-vehicle-label">{item.label}</span>
+        </li>
+      ))}
+      <li className="wb-vehicle-note">{copy.vehicleLimitNote}</li>
+    </ul>
+  );
+}
 
 export function Vehicles({ block }: { block: Workbench['vehicleOrders'] }) {
   return (
-    <Section title={copy.vehicles} block={block} href="/outbound" action={copy.viewOutbound}>
+    <Section
+      title={copy.vehicles}
+      block={block}
+      href={paths.outbound}
+      action={copy.viewOutboundList}
+    >
       {(data) => (
         <>
-          <Typography.Paragraph type="secondary">
+          <Typography.Paragraph type="secondary" className="wb-vehicle-summary">
             {copy.vehicleNote} <Metric metric={data.total} />
           </Typography.Paragraph>
           {data.items.length ? (
-            <Space wrap size={spacing[16]}>
-              {data.items.map((item) => (
-                <span key={`${item.vehicle}-${item.href}`}>
-                  {item.vehicle} · <Link to={item.href}>{item.number}</Link> · {item.label}
-                </span>
-              ))}
-            </Space>
+            <div className="wb-vehicles">
+              <div className="wb-vehicle-chips">
+                {data.items.slice(0, viewLimits.vehicleChips).map((item) => (
+                  <span className="wb-vehicle-chip" key={`${item.vehicle}-${item.href}`}>
+                    {item.vehicle} · <Link to={item.href}>{item.number}</Link> · {item.label}
+                  </span>
+                ))}
+              </div>
+              {data.items.length > viewLimits.vehicleChips && (
+                <Popover
+                  trigger="click"
+                  placement="bottomRight"
+                  title={copy.vehicles}
+                  content={<VehicleList data={data} />}
+                >
+                  <Button type="link" size="small" className="wb-vehicle-all" data-testid="workbench-vehicles-all">
+                    {data.total.value === null ? copy.all : copy.allCount(data.total.value)}
+                  </Button>
+                </Popover>
+              )}
+            </div>
           ) : (
-            <span className="wb-empty">{copy.noTrend}</span>
+            <div className="wb-empty-state">
+              <span>{copy.noVehicles}</span>
+              <Link to={paths.outbound}>{copy.viewOutboundList}</Link>
+            </div>
           )}
         </>
       )}
@@ -43,7 +79,8 @@ const operationTypes = new Set(
     'stock',
     'master',
     'master.customers',
-    'master.owners', 'master.suppliers',
+    'master.owners',
+    'master.suppliers',
     'master.warehouses',
     'master.products',
     'master.categories',
@@ -57,7 +94,7 @@ const operationTypes = new Set(
 );
 
 function RecentRows({ rows }: { rows: AuditRow[] }) {
-  if (!rows.length) return <span className="wb-empty">{copy.noTrend}</span>;
+  if (!rows.length) return <span className="wb-empty">{copy.emptyRecent}</span>;
   return (
     <div>
       {rows.slice(0, viewLimits.activity).map((row) => (
@@ -82,10 +119,11 @@ function RecentRows({ rows }: { rows: AuditRow[] }) {
     </div>
   );
 }
+
 export function Activity({ data }: { data: Workbench }) {
   return (
     <div className="wb-activity">
-      <Section title={copy.recent} block={data.recent} href="/audit" action={copy.all}>
+      <Section title={copy.recent} block={data.recent} href={paths.audit} action={copy.all}>
         {(rows) => (
           <Tabs
             defaultActiveKey="operations"
@@ -116,7 +154,7 @@ export function Activity({ data }: { data: Workbench }) {
               ))}
             </div>
           ) : (
-            <span className="wb-empty">{copy.noTrend}</span>
+            <span className="wb-empty">{copy.shortcutsUnavailable}</span>
           )
         }
       </Section>

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import type { Workbench, WorkbenchTodo } from '@wms/contracts';
 import { test } from './list-test';
 
-const evidence = '.local/evidence/workbench-refine';
+const evidence = '.local/evidence/p7-1';
 async function sample(page: Page, zero = false) {
   await page.route('**/api/v1/web/dashboard', async (route) => {
     const response = await route.fetch(),
@@ -71,22 +71,31 @@ for (const [width, height] of [
     await expect(page.getByRole('tab', { name: '作业' })).toHaveAttribute('aria-selected', 'true');
     await expect(content.locator('.wb-log:visible')).toHaveCount(5);
     const firstGroup = content.locator('.wb-group').first();
-    await expect(firstGroup).toContainText('已展示 5 条，共 8 条');
-    await expect(firstGroup.locator('.ant-tag-error')).toHaveCount(5);
+    await expect(firstGroup).toContainText('已显示 3 条，共 8 条');
+    await expect(firstGroup.locator('.ant-tag-error')).toHaveCount(3);
+    await expect(firstGroup.getByRole('link', { name: '查看全部 8', exact: true })).toHaveAttribute(
+      'href',
+      '/outbound?quickStatus=pending&stale=true',
+    );
+    await expect(page.getByTestId('workbench-inbound').locator('.wb-spark svg')).toHaveCount(1);
+    await expect(page.getByTestId('workbench-pending').locator('.wb-spark svg')).toHaveCount(0);
+    await expect(page.getByTestId('workbench-trend-summary')).toContainText('14 天合计');
     const dims = await content.evaluate((node) => ({
       content: node.getBoundingClientRect().width,
       overflow: document.documentElement.scrollWidth - innerWidth,
+      pageHeight: document.documentElement.scrollHeight,
       heights: Array.from(node.querySelectorAll('.wb-kpi'), (el) => el.getBoundingClientRect().height),
       evidence: Array.from(node.querySelectorAll('.wb-evidence > section'), (el) => el.getBoundingClientRect().height),
       changeColors: Array.from(node.querySelectorAll('.wb-change'), (el) => getComputedStyle(el).color),
     }));
     expect(dims.content).toBeLessThanOrEqual(1400);
     expect(dims.overflow).toBe(0);
+    if (width === 1440) expect(dims.pageHeight).toBeLessThanOrEqual(2000);
     for (const heights of [dims.heights, dims.evidence])
       expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
     expect(new Set(dims.changeColors)).toEqual(new Set(['rgb(82, 97, 109)']));
     await mkdir(evidence, { recursive: true });
-    await page.screenshot({ path: `${evidence}/workbench-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${evidence}/density-${width}.png`, fullPage: true });
     await writeFile(`${evidence}/layout-${width}.json`, JSON.stringify(dims, null, 2));
     await trend.locator('canvas').scrollIntoViewIfNeeded();
     const box = (await trend.locator('canvas').boundingBox())!;
@@ -126,6 +135,8 @@ test('全零趋势保留画布、空态与每日零值', async ({ page }) => {
   const trend = page.getByTestId('workbench-trend');
   await expect(trend.getByRole('status')).toHaveText('暂无数据');
   await expect(trend.locator('canvas')).toBeVisible();
+  await expect(page.getByTestId('workbench-inbound').locator('.wb-spark-empty')).toContainText('暂无');
+  await expect(page.getByTestId('workbench-inbound').locator('.wb-spark svg')).toHaveCount(0);
   await trend.getByText('每日明细').click();
   await expect(trend.locator('details div').first()).toContainText('0.0000 吨');
 });
