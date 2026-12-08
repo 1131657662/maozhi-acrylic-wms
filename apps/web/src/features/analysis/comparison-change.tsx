@@ -10,9 +10,9 @@ function change(now: number | null, previous: number | null): string {
 
 export function ComparisonChange({ data }: { data: NonNullable<Analysis['comparison']['data']> }) {
   return (
-    <Typography.Paragraph type="secondary">
+    <Typography.Text type="secondary">
       {copy.inboundChange}：{change(data.current.inboundGrams, data.previous.inboundGrams)}；{copy.outboundChange}：
       {change(data.current.outboundGrams, data.previous.outboundGrams)}
-    </Typography.Paragraph>
+    </Typography.Text>
   );
 }

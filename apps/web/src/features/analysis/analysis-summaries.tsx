@@ -12,11 +12,20 @@ function knownTotal(values: (number | null)[]): number | null {
   return values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 }
 
-export function MovementSummary({ points, children }: { points: MovementPoint[]; children?: ReactNode }) {
+export function MovementSummary({
+  points,
+  label,
+  children,
+}: {
+  points: MovementPoint[];
+  label?: string;
+  children?: ReactNode;
+}) {
   const inbound = knownTotal(points.map((point) => point.inboundGrams)),
     outbound = knownTotal(points.map((point) => point.outboundGrams));
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[16], marginBottom: spacing[8] }}>
+    <div className="an-summary" style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[16], marginTop: spacing[8] }}>
+      {label && <Typography.Text strong>{label}：</Typography.Text>}
       <Typography.Text>
         {chartCopy.inbound}：{chartTonnes(inbound)} {copy.tonnes}
       </Typography.Text>

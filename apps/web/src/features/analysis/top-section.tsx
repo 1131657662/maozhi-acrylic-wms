@@ -1,65 +1,94 @@
-import { useMemo } from 'react';
-import { theme } from 'antd';
+import { Tooltip, Typography } from 'antd';
 import { Link } from '@umijs/max';
 import type { Analysis } from '@wms/contracts';
 import { publicReportText } from '@wms/contracts';
-import { spacing } from '../../theme/design-tokens';
+import { chartPalette } from '../../theme/design-tokens';
 import { AnalysisSection, type AnalysisBlock } from './analysis-section';
-import { AnalysisPlot } from './analysis-plot';
-import { dashboardCopy as copy } from './dashboard-copy';
-import { topOption } from './movement-chart-options';
+import { dashboardCopy as copy, dashboardLimits } from './dashboard-copy';
 import { chartTonnes } from '../reports/chart-options';
-import { openReport } from '../reports/navigation';
-import { analysisLink } from './drilldown';
+import { analysisLink, topsEntry } from './drilldown';
 
 type TopRows = NonNullable<Analysis['tops']['data']>['products'];
+type TopKind = 'products' | 'customers' | 'owners';
+type TopTarget = 'product' | 'customer';
 
-function TopChart({
-  title,
+function TopRow({
+  item,
+  max,
+  target,
+  block,
+  color,
+  kind,
+}: {
+  item: TopRows[number];
+  max: number;
+  target?: TopTarget;
+  block: AnalysisBlock<unknown>;
+  color: string;
+  kind: TopKind;
+}) {
+  const name = publicReportText(item.name ?? item.code),
+    width = max > 0 ? Math.max((item.rankedGrams / max) * 100, 2) : 0,
+    detail = `${copy[kind]}：${name}\n${copy.topCaption[kind]}\n${copy.tonnes}：${chartTonnes(item.rankedGrams)}`;
+  return (
+    <li className="an-top-row">
+      <Tooltip title={detail} trigger={['hover', 'focus']}>
+        <span className="an-top-name" tabIndex={0}>
+          {target ? <Link to={analysisLink(target, block, item.code)}>{name}</Link> : name}
+        </span>
+      </Tooltip>
+      <span className="an-top-bar" aria-hidden="true">
+        <span style={{ width: `${width}%`, backgroundColor: color }} />
+      </span>
+      <span className="an-top-value">
+        {chartTonnes(item.rankedGrams)} <small>{copy.tonnes}</small>
+      </span>
+    </li>
+  );
+}
+
+function TopColumn({
+  kind,
   block,
   data,
-  metric,
-  description,
   target,
+  metric,
 }: {
-  title: string;
-  block: AnalysisBlock<TopRows>;
+  kind: TopKind;
+  block: AnalysisBlock<unknown>;
   data: TopRows;
+  target?: TopTarget;
   metric: 'inbound' | 'outbound';
-  description: string;
-  target?: 'product' | 'customer';
 }) {
-  const { token } = theme.useToken(),
-    option = useMemo(() => topOption(data, metric, token), [data, metric, token]);
+  const visible = data.slice(0, dashboardLimits.topVisible),
+    max = visible.reduce((value, item) => Math.max(value, item.rankedGrams), 0),
+    color = metric === 'inbound' ? chartPalette[0] : chartPalette[1];
   return (
-    <div aria-label={title}>
-      <strong>{title}</strong>
-      <ol style={{ paddingInlineStart: spacing[24] }}>
-        {data.map((item) => (
-          <li key={item.code}>
-            {target ? (
-              <Link to={analysisLink(target, block, item.code)}>{publicReportText(item.name ?? item.code)}</Link>
-            ) : (
-              publicReportText(item.name ?? item.code)
-            )}
-            ：{chartTonnes(item.rankedGrams)} {copy.tonnes}
-          </li>
-        ))}
-      </ol>
-      <AnalysisPlot
-        block={{ ...block, data }}
-        option={option}
-        description={description}
-        onPointClick={
-          target
-            ? (event) => {
-                const item = data[event.dataIndex ?? -1];
-                if (item) openReport(analysisLink(target, block, item.code));
-              }
-            : undefined
-        }
-        hasVisibleData={data.length > 0}
-      />
+    <div className="an-top-col" aria-label={copy[kind]}>
+      <div className="an-top-head">
+        <strong>{copy[kind]}</strong>
+        <Link to={topsEntry(kind, { ...block, data })}>{copy.viewAll}</Link>
+      </div>
+      <Typography.Text type="secondary" className="an-top-caption">
+        {copy.topCaption[kind]}
+      </Typography.Text>
+      {visible.length ? (
+        <ol className="an-top-list">
+          {visible.map((item) => (
+            <TopRow
+              key={item.code}
+              item={item}
+              max={max}
+              target={target}
+              block={{ ...block, data }}
+              color={color}
+              kind={kind}
+            />
+          ))}
+        </ol>
+      ) : (
+        <Typography.Text type="secondary">{copy.topEmpty}</Typography.Text>
+      )}
     </div>
   );
 }
@@ -68,36 +97,10 @@ export function TopSection({ block }: { block: Analysis['tops'] }) {
   return (
     <AnalysisSection title={copy.tops} block={block}>
       {(data) => (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(auto-fit, minmax(${spacing[16] * 16}px, 1fr))`,
-            gap: spacing[16],
-          }}
-        >
-          <TopChart
-            block={{ ...block, data: data.products }}
-            title={copy.products}
-            target="product"
-            data={data.products}
-            metric="outbound"
-            description={copy.chartDescription.products}
-          />
-          <TopChart
-            block={{ ...block, data: data.customers }}
-            title={copy.customers}
-            target="customer"
-            data={data.customers}
-            metric="outbound"
-            description={copy.chartDescription.customers}
-          />
-          <TopChart
-            block={{ ...block, data: data.owners }}
-            title={copy.owners}
-            data={data.owners}
-            metric="inbound"
-            description={copy.chartDescription.owners}
-          />
+        <div className="an-top-grid">
+          <TopColumn kind="products" block={block} data={data.products} target="product" metric="outbound" />
+          <TopColumn kind="customers" block={block} data={data.customers} target="customer" metric="outbound" />
+          <TopColumn kind="owners" block={block} data={data.owners} metric="inbound" />
         </div>
       )}
     </AnalysisSection>

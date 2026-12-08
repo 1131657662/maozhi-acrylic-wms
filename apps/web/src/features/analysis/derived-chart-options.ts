@@ -4,10 +4,11 @@ import type { ChartOption } from '../../components/ui/chart-runtime';
 import { chartAxis, chartBase, chartTheme } from '../reports/chart-theme';
 import { chartTonnes } from '../reports/chart-options';
 import { chartCopy as copy } from '../reports/chart-copy';
-import { spacing } from '../../theme/design-tokens';
+import { chartPalette, spacing } from '../../theme/design-tokens';
 import { heatmapSeries } from './heatmap-series';
 import type { HeatmapWindow } from './heatmap-window';
 import { dashboardCopy } from './dashboard-copy';
+import type { WeekdayLoad } from './weekday';
 
 type TurnoverData = NonNullable<Analysis['turnover']['data']>;
 type AgingData = NonNullable<Analysis['aging']['data']>;
@@ -86,6 +87,50 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
         return point
           ? `${point.month}\n${copy.turnoverTurns}：${point.turns ?? copy.unknown}\n${copy.turnoverDays}：${point.turnoverDays ?? copy.unknown}\n${point.reasons.join('；')}`
           : '';
+      },
+    },
+  };
+}
+
+export function weekdayOption(load: WeekdayLoad, token: GlobalToken): ChartOption {
+  const average = load.overall ?? 0;
+  return {
+    ...chartBase(token),
+    grid: { ...chartBase(token).grid, top: spacing[8], bottom: spacing[8] },
+    xAxis: { ...chartAxis(token), type: 'category', data: [...dashboardCopy.weekdayLabels] },
+    yAxis: { ...chartAxis(token), type: 'value', name: copy.tonnes, splitNumber: 3 },
+    legend: { show: false },
+    series: [
+      {
+        name: dashboardCopy.weekdayThroughput,
+        type: 'bar',
+        barMaxWidth: spacing[24] + spacing[16],
+        data: load.averages.map((grams) => ({
+          value: grams === null ? null : grams / 1_000_000,
+          itemStyle: {
+            color: grams !== null && grams >= average ? chartPalette[0] : token.colorPrimaryBorder,
+          },
+        })),
+        label: {
+          show: true,
+          position: 'top',
+          color: token.colorTextSecondary,
+          fontSize: token.fontSizeSM,
+          formatter: (params: { value?: unknown }) =>
+            typeof params.value === 'number' ? params.value.toFixed(1) : '',
+        },
+      },
+    ],
+    tooltip: {
+      ...chartBase(token).tooltip,
+      formatter: (params) => {
+        const first = Array.isArray(params) ? params[0] : params,
+          index = first?.dataIndex,
+          grams = index === undefined ? null : (load.averages[index] ?? null);
+        if (index === undefined) return '';
+        return grams === null
+          ? `${dashboardCopy.weekdayLabels[index]}\n${dashboardCopy.weekdayUnavailable}`
+          : `${dashboardCopy.weekdayLabels[index]}\n${dashboardCopy.weekdayThroughput}：${chartTonnes(Math.round(grams))} ${copy.tonnes}`;
       },
     },
   };

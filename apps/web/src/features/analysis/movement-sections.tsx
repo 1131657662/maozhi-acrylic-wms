@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { theme, Segmented } from 'antd';
+import { Segmented, theme, Typography } from 'antd';
 import type { Analysis } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { AnalysisSection } from './analysis-section';
@@ -13,6 +13,8 @@ import { openReport } from '../reports/navigation';
 import { analysisLink } from './drilldown';
 import { ComparisonChange } from './comparison-change';
 
+const sidedHeight = 220;
+
 export function TrendSection({ block }: { block: Analysis['monthly'] }) {
   const { token } = theme.useToken(),
     [unit, setUnit] = useState<'grams' | 'packages'>('grams'),
@@ -25,30 +27,61 @@ export function TrendSection({ block }: { block: Analysis['monthly'] }) {
       ),
     );
   return (
-    <AnalysisSection title={copy.trend} block={block}>
+    <AnalysisSection
+      title={copy.trend}
+      block={block}
+      scope={copy.scope.trend}
+      extra={
+        <Segmented
+          aria-label={copy.trendUnit}
+          size="small"
+          value={unit}
+          onChange={setUnit}
+          options={[
+            { value: 'grams', label: chartCopy.quantity },
+            { value: 'packages', label: chartCopy.packages },
+          ]}
+        />
+      }
+    >
       {(data) => (
         <>
-          <MovementSummary points={data.points}>
-            <Segmented
-              aria-label={copy.trendUnit}
-              value={unit}
-              onChange={setUnit}
-              options={[
-                { value: 'grams', label: chartCopy.quantity },
-                { value: 'packages', label: chartCopy.packages },
-              ]}
-            />
-          </MovementSummary>
           <AnalysisPlot
             block={block}
             option={option}
             onPointClick={(event) => openReport(analysisLink('monthly', block, event.name))}
             description={copy.chartDescription.trend}
             hasVisibleData={hasData}
+            height={sidedHeight}
           />
+          <MovementSummary points={data.points} label={copy.trendTotal} />
         </>
       )}
     </AnalysisSection>
+  );
+}
+
+function SideSummary({
+  label,
+  fromDay,
+  toDay,
+  inbound,
+  outbound,
+}: {
+  label: string;
+  fromDay: string;
+  toDay: string;
+  inbound: number | null;
+  outbound: number | null;
+}) {
+  return (
+    <div className="an-side-summary">
+      <Typography.Text type="secondary">
+        {label} {fromDay === toDay ? fromDay : `${fromDay}～${toDay}`}
+      </Typography.Text>
+      <SummaryValue label={chartCopy.inbound} value={chartTonnes(inbound)} unit={copy.tonnes} />
+      <SummaryValue label={chartCopy.outbound} value={chartTonnes(outbound)} unit={copy.tonnes} />
+    </div>
   );
 }
 
@@ -58,20 +91,9 @@ export function ComparisonSection({ block }: { block: Analysis['comparison'] }) 
     sides = block.data ? [block.data.current, block.data.previous] : [],
     hasData = sides.some((side) => (side.inboundGrams ?? 0) !== 0 || (side.outboundGrams ?? 0) !== 0);
   return (
-    <AnalysisSection title={copy.comparison} block={block}>
+    <AnalysisSection title={copy.comparison} block={block} scope={copy.scope.comparison}>
       {(data) => (
         <>
-          <TypographySummary
-            label={data.current.fromDay + ' 至 ' + data.current.toDay}
-            inbound={data.current.inboundGrams}
-            outbound={data.current.outboundGrams}
-          />
-          <TypographySummary
-            label={data.previous.fromDay + ' 至 ' + data.previous.toDay}
-            inbound={data.previous.inboundGrams}
-            outbound={data.previous.outboundGrams}
-          />
-          <ComparisonChange data={data} />
           <AnalysisPlot
             block={block}
             option={option}
@@ -80,27 +102,27 @@ export function ComparisonSection({ block }: { block: Analysis['comparison'] }) 
             }
             description={copy.chartDescription.comparison}
             hasVisibleData={hasData}
+            height={sidedHeight}
           />
+          <div style={{ display: 'grid', gap: spacing[4] }}>
+            <SideSummary
+              label={copy.scope.current}
+              fromDay={data.current.fromDay}
+              toDay={data.current.toDay}
+              inbound={data.current.inboundGrams}
+              outbound={data.current.outboundGrams}
+            />
+            <SideSummary
+              label={copy.scope.comparison}
+              fromDay={data.previous.fromDay}
+              toDay={data.previous.toDay}
+              inbound={data.previous.inboundGrams}
+              outbound={data.previous.outboundGrams}
+            />
+            <ComparisonChange data={data} />
+          </div>
         </>
       )}
     </AnalysisSection>
-  );
-}
-
-function TypographySummary({
-  label,
-  inbound,
-  outbound,
-}: {
-  label: string;
-  inbound: number | null;
-  outbound: number | null;
-}) {
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[16], marginBottom: spacing[8] }}>
-      <strong>{label}</strong>
-      <SummaryValue label={chartCopy.inbound} value={chartTonnes(inbound)} unit={copy.tonnes} />
-      <SummaryValue label={chartCopy.outbound} value={chartTonnes(outbound)} unit={copy.tonnes} />
-    </div>
   );
 }

@@ -15,6 +15,7 @@ export function AnalysisPlot({
   hasVisibleData,
   onPointClick,
   presentation,
+  height,
 }: {
   block: AnalysisBlock<unknown>;
   option: ChartOption | null;
@@ -22,19 +23,20 @@ export function AnalysisPlot({
   hasVisibleData: boolean;
   presentation?: { state: ReturnType<typeof chartState>; message: string };
   onPointClick?: (event: { name: string; seriesIndex?: number; dataIndex?: number }) => void;
+  height?: number;
 }) {
   const state = presentation?.state ?? chartState(block, hasVisibleData),
     message = presentation?.message ?? (state === 'ready' ? '' : chartCopy[state]),
-    height = state === 'ready' ? componentSize.reportChart : componentSize.compactEmpty;
+    plotHeight = state === 'ready' ? (height ?? componentSize.reportChart) : componentSize.compactEmpty;
   return (
     <AfterPaint>
-      <Suspense fallback={<ChartLoading height={height} message={chartCopy.loading} />}>
+      <Suspense fallback={<ChartLoading height={plotHeight} message={chartCopy.loading} />}>
         <Chart
           option={option}
           state={state}
           message={message}
           description={description}
-          height={height}
+          height={plotHeight}
           onPointClick={onPointClick}
         />
       </Suspense>

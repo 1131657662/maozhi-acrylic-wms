@@ -31,6 +31,9 @@ function initializeChartSamples(data: Analysis) {
     },
   };
   data.tops.data ??= { products: [], customers: [], owners: [] };
+  data.aging.data = { buckets: [0, 0, 0, 0, 0], unagedGrams: 0, closingGrams: 0 };
+  data.aging.verification = 'verified';
+  data.aging.reason = null;
   data.heatmap.data ??= {
     goLiveDate: data.heatmap.period.fromDay,
     goLiveSource: 'configured',
@@ -73,9 +76,13 @@ function setDashboardChartSamples(data: Analysis) {
   data.comparison.data.current.inboundGrams = 1_000_000;
   data.comparison.data.current.outboundGrams = 2_000_000;
   data.tops.data = {
-    products: [
-      { code: 'RPT-P1', name: '合成商品', inboundGrams: 1_000_000, outboundGrams: 2_000_000, rankedGrams: 2_000_000 },
-    ],
+    products: Array.from({ length: 6 }, (_, index) => ({
+      code: `RPT-P${index + 1}`,
+      name: index === 0 ? '合成商品' : `合成商品${index + 1}`,
+      inboundGrams: 1_000_000 - index * 100_000,
+      outboundGrams: 2_000_000 - index * 100_000,
+      rankedGrams: 2_000_000 - index * 100_000,
+    })),
     customers: [
       { code: 'RPT-C1', name: '合成客户', inboundGrams: 0, outboundGrams: 2_000_000, rankedGrams: 2_000_000 },
     ],
@@ -94,6 +101,22 @@ function setDashboardChartSamples(data: Analysis) {
     throughputGrams: 7_000_000,
     netGrams: 3_000_000,
   };
+  const recentDay = data.heatmap.data.days.at(-1);
+  if (!recentDay) throw new Error('Heatmap fixture has no recent day');
+  data.heatmap.data.days[data.heatmap.data.days.length - 1] = {
+    ...recentDay,
+    inboundGrams: 4_000_000,
+    outboundGrams: -1_000_000,
+    throughputGrams: 5_000_000,
+    netGrams: 3_000_000,
+  };
+  data.aging.data = {
+    buckets: [1_000_000, 1_000_000, 2_000_000, 1_000_000, 0],
+    unagedGrams: 0,
+    closingGrams: 4_000_000,
+  };
+  data.aging.verification = 'verified';
+  data.aging.reason = null;
 }
 
 export async function fulfillAnalysisWithCharts(route: Route) {

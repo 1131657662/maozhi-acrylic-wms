@@ -1,4 +1,4 @@
-import { DatePicker, Segmented, Select, Space, Typography } from 'antd';
+import { DatePicker, Segmented, Select, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSearchParams } from '@umijs/max';
 import type { AnalysisQuery } from '@wms/contracts';
@@ -68,13 +68,14 @@ type FilterState = ReturnType<typeof useDashboardFilterState>;
 
 function PresetField({ state }: { state: FilterState }) {
   return (
-    <div style={{ display: 'grid', gap: spacing[4], flex: `1 1 ${spacing[24] * 9}px`, minWidth: 0 }}>
+    <div className="an-field">
       <Typography.Text type="secondary">{copy.range}</Typography.Text>
       <Select
         aria-label={copy.range}
         value={state.selectedPreset}
         options={ANALYSIS_PRESETS.map((preset) => ({ value: preset, label: copy.preset[preset] }))}
         onChange={state.selectPreset}
+        style={{ width: '100%' }}
       />
     </div>
   );
@@ -83,7 +84,7 @@ function PresetField({ state }: { state: FilterState }) {
 function DateRangeField({ state }: { state: FilterState }) {
   const nextDates = pickerDates(state.fromDay, state.toDay);
   return (
-    <div style={{ display: 'grid', gap: spacing[4], flex: `1 1 ${spacing[24] * 12}px`, minWidth: 0 }}>
+    <div className="an-field">
       <Typography.Text type="secondary">{copy.period}</Typography.Text>
       <RangePicker
         aria-label={copy.period}
@@ -101,6 +102,21 @@ function DateRangeField({ state }: { state: FilterState }) {
   );
 }
 
+function OwnerField({ state }: { state: FilterState }) {
+  function changeOwner(codes: string[]) {
+    const next = new URLSearchParams(state.search);
+    if (codes.length) next.set('owner', codes.join(','));
+    else next.delete('owner');
+    state.setSearch(next);
+  }
+  return (
+    <div className="an-field">
+      <Typography.Text type="secondary">{ownerFilterCopy.label}</Typography.Text>
+      <OwnerSelect value={state.owner} onChange={changeOwner} aria-label={ownerFilterCopy.label} />
+    </div>
+  );
+}
+
 function BasisField({ state }: { state: FilterState }) {
   function changeBasis(value: string) {
     const next = new URLSearchParams(state.search);
@@ -108,7 +124,7 @@ function BasisField({ state }: { state: FilterState }) {
     state.setSearch(next);
   }
   return (
-    <div style={{ display: 'grid', gap: spacing[4] }}>
+    <div className="an-field">
       <Typography.Text type="secondary">{copy.basis}</Typography.Text>
       <Segmented<string>
         aria-label={copy.basis}
@@ -123,36 +139,15 @@ function BasisField({ state }: { state: FilterState }) {
   );
 }
 
-function OwnerField({ state }: { state: FilterState }) {
-  function changeOwner(codes: string[]) {
-    const next = new URLSearchParams(state.search);
-    if (codes.length) next.set('owner', codes.join(','));
-    else next.delete('owner');
-    state.setSearch(next);
-  }
-  return (
-    <div style={{ display: 'grid', gap: spacing[4], flex: `1 1 ${spacing[24] * 10}px`, minWidth: 0 }}>
-      <Typography.Text type="secondary">{ownerFilterCopy.label}</Typography.Text>
-      <OwnerSelect value={state.owner} onChange={changeOwner} aria-label={ownerFilterCopy.label} />
-    </div>
-  );
-}
-
-function FilterControls({ state }: { state: FilterState }) {
-  return (
-    <Space wrap size={spacing[16]} align="end" style={{ width: '100%' }}>
-      <PresetField state={state} />
-      <DateRangeField state={state} />
-      <OwnerField state={state} />
-      <BasisField state={state} />
-    </Space>
-  );
-}
-
 export function DashboardFilters({ state }: { state: FilterState }) {
   return (
     <section aria-label={copy.filters} data-testid="analysis-filters">
-      <FilterControls state={state} />
+      <div className="an-filters">
+        <PresetField state={state} />
+        <DateRangeField state={state} />
+        <OwnerField state={state} />
+        <BasisField state={state} />
+      </div>
       {state.invalidRange && (
         <Typography.Text type="danger" role="alert" style={{ display: 'block', marginTop: spacing[8] }}>
           {copy.dateInvalid}
