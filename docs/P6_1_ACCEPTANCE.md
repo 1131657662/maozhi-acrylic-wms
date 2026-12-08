@@ -152,3 +152,11 @@
 - L3 R3：`.local/t18-full-test.log`、`.local/t18-full-e2e.log`、`.local/e2e-artifacts/suites/{main.log,catalog.log,catalog.json,summary.json}`、`.local/e2e-artifacts/report.json`、`.local/e2e-artifacts/e2e-api.log`；冻结 `.local/evidence/p6-1-t18-l3-r3/`（2 条失败截图/error-context/trace、`isolate-stock-as-of-single-repeat5.log`、`isolate-inbound-toolbar-repeat5.log`、`isolate-stock-as-of-repeat5.log`、`summary.txt`）；`.local/p6-1-test-ledger.md` §2.2。
 - L2：`.local/p6-1-t4-verification.md`、`.local/p6-1-t10-verification.md`、`.local/p6-1-t12-web-review.md`；日志 `.local/p6-1-t4-*`、`p6-1-t10-*`、`p6-1-t12-*`；截图 `.local/evidence/p6-1-t4/`、`p6-1-t10/`、`p6-1-stock-as-of-1440/1280.png`。
 - 预览：T7/T16/T18 只读核对记录（health 200、`/stock` 200、`X-Preview-Head=dd1ad146`、schema 56/末条 056、指纹 126/4637/1393.1562、journal 846、bucket 0）。
+
+## 5. FL-05/FL-19 例外与合并（2026-12-08）
+
+- 用户明确批准按 **FL-05（既有复发）/ FL-19（新增）环境/测试时序 flaky 例外**接受 L3 R3，并批准合并 P6-1。
+- 原始结果保留：单测 **1010/1010**；E2E 主 **472/474**（2 failed，flaky 0）；目录 **20/20**。L3 仍记“未通过”，不伪写绿。
+- 已合并 master **`86846e87`**（`--no-ff`，parents `0f24d78f` + `c8c1a109`）并 push；**FL-05/FL-19 保持 OPEN，例外 ≠ 关闭**。
+- 本批 3 次常规 L3 已用尽，不再自动第 4 次；例外不再延伸其他批次。
+- 055/056 已应用本地预览（schema 56/末条 056）；预览服务仍 P5-3 树 `dd1ad146`，P6-1 未重建预览；P6-1 无迁移；生产/实体设备未验收。
