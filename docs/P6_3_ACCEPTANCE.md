@@ -137,3 +137,11 @@
 - L2：`.local/evidence/p6-3-verify-report.md`、`p6-3-verify-{e2e,page-counts,api,independent}.log`、`p6-3-cycle-counts-{1440,1280}.png`、`p6-3-cycle-count-create.png`。
 - 预览：T5/T7 只读核对（health 200、`/cycle-counts` 200、`X-Preview-Head=8678b275`、schema 57/末条 057、指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16）。
 - 评审：T4 pass（`379d61ec`），3 条 low 见 §5；T6 修复 `59b1667e`。
+
+## 6. 合并与预览（2026-12-08）
+
+- P6-3 已合并 master **`7c16e0f9`**（`--no-ff`，parents `6ade3a90` + `3f37beee`）并 push；产品/页面 `379d61ec`，T6 `59b1667e`，docs `3f37beee`。
+- L3 R2 @59b1667e：单测 **1011/1011**；E2E 主 **474/477**（3 条 1–8ms longtask）；目录 **20/20**；原始未全绿，按用户性能例外接受；FL-09/FL-20 保持 OPEN。
+- P6-3 Web-only，无迁移；预览已重建到 P6-3：`X-Preview-Branch=codex/p6-3-cycle-list`、`Head=3f37beee`、Dirty=false；`/cycle-counts` 200；登录后 `/api/v1/cycle-counts/due` 200、列表 200。
+- schema 57/末条 057；库存指纹 126/4637/1393.1562、journal 846、bucket 0、inventory_operations 16 不变。
+- 下一批按讨论将 P6-4+P6-5 合并为一个发布单元；生产/实体设备未验收。
