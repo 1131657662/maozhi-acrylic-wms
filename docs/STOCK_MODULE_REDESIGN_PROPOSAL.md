@@ -934,6 +934,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
       aging: { buckets: [5], unagingGrams },
       lastMovementAt: ISO|null
     }],
+    pageSubtotal: { packages, weightGrams },
     buckets: [{
       warehouseCode, warehouseName, ownerCode, ownerName,
       batchNo, grade, pieceWeightGrams, pieces, weightGrams
@@ -951,7 +952,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
     asOf, watermark
   }
   ```
-- 口径：`totals` 为商品全部仓库合计（受 `warehouse/owner` 过滤）；`pending` 只计 `open/partially_shipped`，`shipped` 为有效已发（不是扫码数量），`pending` = 计划 − 有效已发；`buckets` 只含实桶（`is_shadow=0`），最多 200 条，`bucketTruncated` 明确；`pendingOutbound` 最多 200 条，`pendingTruncated` 明确，不静默截断；`recentMovements` 同时按商品过滤，最多 6 条。
+- 口径：`totals` 为商品全部仓库合计（受 `warehouse/owner` 过滤）；`pageSubtotal` 只含仓库分布**当前页**合计（与全商品 `totals` 区分，T6-F1 回写）；`pending` 只计 `open/partially_shipped`，`shipped` 为有效已发（不是扫码数量），`pending` = 计划 − 有效已发；`buckets` 只含实桶（`is_shadow=0`），最多 200 条，`bucketTruncated` 明确；`pendingOutbound` 最多 200 条，`pendingTruncated` 明确，不静默截断；`recentMovements` 同时按商品过滤，最多 6 条。
 - 错误：商品不存在 404 `PRODUCT_NOT_FOUND`（中文「商品不存在」）；无库存但存在历史流水仍返回 200 + `recentMovements`；旧库不得 500。
 - 性能：按 `warehouseCode + productCode` 批量读取；禁止逐仓请求；同一快照。
 
@@ -987,7 +988,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
 |---|---|
 | Web | `apps/web/src/features/stock/{warehouse-detail,warehouse-kpi,warehouse-table,product-detail,product-kpi,product-warehouse-table,product-buckets,product-pending,recent-movements}.tsx`；`apps/web/config/routes.ts` 两条 hidden；`apps/web/src/features/stock/{overview-warehouse,query-warehouse-bar,workspace}.tsx` 入口链接；`apps/web/src/features/stock/movement-page.tsx` 返回来源白名单 |
 | API/契约 | `apps/api/src/features/stock/{warehouse-detail,product-detail}.ts` + 只读 router 注册；`packages/contracts/src/stock-details.ts`（新 schema）；`apps/api/src/openapi.ts` 新 operation；`npm run openapi` 产物 |
-| 测试 | `tests/e2e/stock-warehouse-detail.spec.ts`、`tests/e2e/stock-product-detail.spec.ts`；`tests/e2e/sidebar-ia.spec.ts` 路由计数 36/14/20/5；`tests/e2e/impact-map.json` 新映射；定向 API 覆盖 404/空/truncated/合计/权限 |
+| 测试 | `tests/e2e/stock-details.spec.ts`（仓库/商品详情合并一条 spec；原设计曾拆 `stock-warehouse-detail`/`stock-product-detail`，实现改为单文件）；`tests/e2e/sidebar-ia.spec.ts` 与 `stock-three-pages`/`p5-2` 计数断言 36/14/20/5；`tests/e2e/impact-map.json` 新增 `stock-details` 与 `routes.ts` 映射；定向 API 覆盖 404/空/truncated/合计/权限 |
 | 不改 | `apps/api/migrations/`（下一号 058 不动）、库存写链/锁/权限/审计实现、总览/查询/截止三页结构与 `/stock/journal` 结构 |
 
 ### 18.9 T1 边界
