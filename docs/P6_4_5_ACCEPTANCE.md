@@ -5,7 +5,7 @@
 > 依赖：T1 requirements（pass，`5e6aa340`）；T2 后端/契约（`f705199d`）；T3 P6-4 Web（`159df982`）；T4 P6-5 Web（`e28891e6`）；T5 独立验证（L2 pass）；T6 后端/契约评审（pass，reviewed `f705199d`）；T7 P6-4 Web 评审（pass）；T9 复审修复（`f0b58f7e`）；T10 Web 复审（pass，reviewed `f0b58f7e`）；T8 组级 L3/收口（本文件）。
 > 边界：区分 **代码完成 / 构建通过 / 定向验证（L2）/ 组级 L3 硬门禁 / 生产与实体设备验收**。本批只本地合成数据，生产、PDA/微信实体设备均未验收。
 
-**当前状态：P6-4/P6-5 实现、子批定向验证（L2）与两轮评审均完成；最终子批 HEAD `f0b58f7e`（工作区干净）。验收文档随 P6 合并候选 SHA 一并提交；组级完整 L3 在候选 SHA 上执行一次（`retries=0`），结果按 P6G-3 **不追记进 Git**，只落 `.local/p6-4-5-test-ledger.md` 与 `.local/evidence/`。L3 通过后候选 SHA 冻结、不再追加任何提交（含 docs）；失败则冻结证据、分类、修复落新 SHA 并重做完整组级 L3。未合并、未 push；合并需用户明确批准。**
+**当前状态：P6-4/P6-5 实现、子批定向验证（L2）与两轮评审均完成；最终子批 HEAD `f0b58f7e`，closeout 文档提交 `0d689095`。组级 L3 **R1 @ `d8c9890d` 未通过**（单测 1018/1018 通过；E2E 主 486/488、目录 20/20，2 条失败均为测试定位/数据假设，产品零改动），已冻结证据、隔离（3/3 确定性 / 3/3 隔离通过）并修复为测试提交 **`73f5946a`**（`check:preflight` 0、定向 13/13）；随后以 `master@e1fa431c` 重建候选 `codex/p6-4-5-candidate-r2` 并在新候选 SHA 上重做**完整**组级 L3。R2 通过后候选冻结、不再追加任何提交（含 docs）；R2 执行数字落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（P6G-3）。未合并、未 push；合并需用户明确批准。**
 
 ## 1. 交付事实
 
@@ -20,7 +20,7 @@
 | 合并 / 推送 | **未合并、未 push**；合并与预览重建需用户另行明确批准 |
 | 验收结论 | 子批验收条目全部成立；组级 L3 结论见 §3 与 `.local/p6-4-5-test-ledger.md` |
 
-### 1.1 提交链（`e1fa431c..f0b58f7e`）
+### 1.1 提交链（`e1fa431c..73f5946a`）
 
 | 提交 | 内容 |
 |---|---|
@@ -29,8 +29,10 @@
 | `e28891e6` | T4 P6-5 Web：两条隐藏路由、仓库/商品详情、入口互链/返回来源、导出当前页、计数断言同步 |
 | `159df982` | T3 P6-4 Web：详情/读数重做、4 KPI、三态信息条、明细状态、1280 状态/操作可见、唯一主操作、读数按完整行身份刷新、E2E 同步 |
 | `f0b58f7e` | T9 修复轮：F1 返回来源白名单（`stock-return.ts` + `stock-detail-back.tsx`，保留 query/hash，无 state 才回 `/stock/query`）；同批 low：导出改「导出当前页」+库龄列、仓库分页改用 `/web/lists/stock` 服务端 total、库龄「— + Tooltip 原因」、标题 16px 图标、商品流水仅显式 `warehouse` 带 `warehouseCode` |
-| （docs 提交） | T8 收口：本文件 + `PAGE_INVENTORY`/`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`E2E_FLAKE_LEDGER`/`STOCK_MODULE_REDESIGN_PROPOSAL` §18.5.2·§18.8 回写（全部在候选 SHA 内） |
-| （候选合并提交） | `merge: P6-4/P6-5 release unit（--no-ff）`，父 = `master@e1fa431c` + `f0b58f7e` 后的 docs 提交 |
+| `0d689095` | T8 收口 docs：本文件 + `PAGE_INVENTORY`/`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`E2E_FLAKE_LEDGER`/`STOCK_MODULE_REDESIGN_PROPOSAL` §18.5.2·§18.8 回写 |
+| `73f5946a` | L3 R1 修复（仅 `tests/e2e/`）：详情页头单号断言去歧义；仓库条在「更多仓库」下拉时按同一筛选路径选择（产品零改动） |
+| L3 R1 候选 `d8c9890d` | `merge: P6-4/P6-5 release unit（--no-ff）`，父 = `master@e1fa431c` + `0d689095`；**该候选 L3 未通过，已冻结不再使用** |
+| L3 R2 候选（`codex/p6-4-5-candidate-r2`） | `merge: P6-4/P6-5 release unit（--no-ff, r2）`，父 = `master@e1fa431c` + `73f5946a`；R2 在此 SHA 上执行 |
 
 ### 1.2 交付内容
 
@@ -98,13 +100,26 @@
 
 ## 3. 组级 L3（P6G）
 
-> **一次常规组级 L3**：同一候选 SHA、同一条件（`retries=0`、`workers=1`、独立临时库、主套件 4313/5176、目录套件 4312/5175）只跑一次；主套件与目录套件**分别执行、分别记录、分别判定**，任一失败即组级 L3 未通过。
+> **一次常规组级 L3**：同一候选 SHA、同一条件（`retries=0`、`workers=1`、独立临时库、主套件 4313/5176、目录套件 4312/5175）只跑一次；主套件与目录套件**分别执行、分别记录、分别判定**，任一失败即组级 L3 未通过。R1 未通过后按 P6G-5 修复落新 SHA 并重建候选，在新候选上重做**完整**组级 L3；同 SHA 不原样重跑、`repeat5` 不覆盖首次失败。
 
-- 执行对象：P6 合并候选 SHA（含 P6-1～P6-5 累计代码 + 本文件及全部 closeout 文档）。
-- 命令：完整 `npm run test` 一次；完整 `npm run test:e2e -- --retries=0` 一次（脚本按主套件→目录套件顺序执行，失败不短路）。
-- 判定：单测全绿 + 主套件 `failed=0`/`flaky=0`/exit 0 + 目录套件 `failed=0`/`flaky=0`/exit 0 → 组级 L3 通过；否则未通过。
-- **结果记录位置（P6G-3 约束）**：closeout 文档已在候选 SHA 内；L3 通过后不得再追加任何提交（含 docs），因此**执行数字与逐条证据只落 `.local/p6-4-5-test-ledger.md` 与 `.local/evidence/p6-l3/`（不进 Git），不追记进本文件**。若 L3 未通过：冻结证据 → 分类 → 修复落新 SHA → 新候选重做**完整**组级 L3；此时本文件随新 SHA 更新失败/修复记录。
-- 失败纪律：`repeat5` 只用于缩小复现，**不覆盖首次失败**、不据此关闭 FL；同 SHA 不原样重跑；不得用 retries 刷绿；主/目录不得相互抵销。
+### 3.1 组级 L3 R1 @ `d8c9890d`（未通过；已修复测试，见 §3.2）
+
+| 项 | 结果 |
+|---|---|
+| 完整 `npm run test` | **PASS**：tests 1018 / pass 1018 / fail 0 / skipped 0 / exit 0（duration 3,368,392 ms ≈ 56.1 分钟） |
+| 完整 E2E 主套件（4313/5176；`retries=0`、workers=1） | **486 passed + 2 failed / 488（skipped 0、flaky 0、exit 1，约 58.7 分钟）** |
+| 完整 E2E 目录套件（4312/5175；`retries=0`） | **20 passed / 20（failed 0、flaky 0、exit 0，约 5.8 分钟）** |
+| 套件汇总 | `summary.json`：`ok=false`、`exitCode=1`（主套件失败不短路，目录套件已执行） |
+| 失败 1 | `tests/e2e/cycle-counts-schedule.spec.ts:426`：创建后断言页头单号可见，P6-4 详情页头同时渲染面包屑与标题两份单号，`getByText(..., { exact: true })` strict mode 命中 2 个元素 → 测试定位歧义（非产品缺陷）。隔离 `--repeat-each=3` **3/3 失败**（确定性）。 |
+| 失败 2 | `tests/e2e/stock-three-pages.spec.ts:346`：全量数据下仓库条内联仅前 5 项（`INLINE_LIMIT=5`，按仓库编码序），`合成仓库` 落入「更多仓库（25）」下拉，用例仍按内联 facet 定位 → 30s 超时。隔离 `--repeat-each=3` **3/3 通过** → 全量数据集/测试假设问题（非产品缺陷）。 |
+| 归类 | 均为 **测试（定位/数据假设）**，无产品回归证据；未用 retries 刷绿、未放宽断言、未删除断言。 |
+| 证据 | 冻结 `.local/evidence/p6-l3/`（`main-report.json`、`summary.json`、`main.log`、`catalog.log`、两条失败截图/error-context/trace）；隔离日志 `isolate-repeat3.log`、修复验证 `verify-fix-full.log`。 |
+
+### 3.2 L3 修复与 R2 计划（新 SHA）
+
+- 修复提交 **`73f5946a`**（仅 `tests/e2e/`，产品零改动）：① 详情页头断言取首个可见元素（仍断言单号可见，未放宽）；② 仓库条选择先试内联 facet，缺失时打开「更多仓库」下拉选择同一仓库（两条路径都走仓库条筛选，未改产品行为）。
+- 修复后定向验证：`cycle-counts-schedule.spec.ts` + `stock-three-pages.spec.ts` **13/13 passed**（隔离临时库，`retries=0`）；`check:preflight` exit 0。
+- **R2**：用 `master@e1fa431c` 重建候选分支 `codex/p6-4-5-candidate-r2`，`--no-ff` 合并 `codex/p6-4-5-stock-details`（tip 含 docs + 测试修复），在新候选 SHA 上重做**完整**组级 L3（完整 test + 完整 E2E 主/目录分别，`retries=0`）。按 P6G-3，R2 通过后候选冻结、不再追加提交；R2 执行数字落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）。
 
 ## 4. 已知观察 / 残留（不阻断）
 
@@ -125,8 +140,8 @@
 
 ## 5. 三个结论（分离）
 
-1. **组级 L3 是否通过**：见 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3/`（候选 SHA、命令、主/目录各自数字）；本文件不追记（P6G-3）。**子批 L2 通过 ≠ 组级 L3 通过。**
-2. **失败/flaky 是否可归因、是否关闭**：本批首跑失败均为测试写法/探针 locator 失败，已隔离并登记台账；**FL-05/09/11/13/14/19/20 保持 OPEN**，本批不关闭任何 FL；组级 L3 若出现失败，按 P6G-4 冻结/分类，`repeat5` 不覆盖首次失败。
+1. **组级 L3 是否通过**：**R1 @ `d8c9890d` 未通过**（单测 1018/1018 通过；E2E 主 486/488、目录 20/20，2 条测试侧失败）。已修复为 `73f5946a` 并在新候选（r2）上重做完整 L3；R2 结果见 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不追记进 Git，P6G-3）。**子批 L2 通过 ≠ 组级 L3 通过；R1 失败 ≠ 产品回归。**
+2. **失败/flaky 是否可归因、是否关闭**：R1 两条失败均归 **测试（定位/数据假设）**：详情页头单号两份致 strict mode（隔离 3/3 失败）、仓库条内联 5 项上限使合成仓库落入「更多仓库」（隔离 3/3 通过）；已改测试定位、未放宽/未删断言、未用 retries。子批首跑为测试写法/探针 locator 失败。**FL-05/09/11/13/14/19/20 保持 OPEN**，本批不关闭任何 FL。
 3. **是否可合并**：**未合并、未 push**。组级 L3 通过只是硬门禁之一；合并仍需用户明确批准 + 本验收记录 + 证据边界（本地合成数据；生产/实体设备未验收）。合并后按流程更新 `IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`。
 
 ## 6. 证据清单
@@ -134,5 +149,6 @@
 - 子批验证：`.local/p6-4-5-t5-verification.md`、`.local/evidence/p6-4-5-t5/`；T6 评审记录（`.local/p6-4-5-work`，评审时 diff 为空）；T10 独立复跑 `stock-details.spec.ts` 8/8。
 - P6-4：`.local/evidence/p6-4-cycle-detail-1440.png`、`p6-4-cycle-detail-1280.png`、`p6-4-web-r1..r3`（测试写法首跑失败）。
 - P6-5：`.local/evidence/p6-4-5-t5/` 截图与日志；T4/T9 定向 E2E。
-- 组级 L3：`.local/evidence/p6-l3/`（`summary.json`/`main.log`/`catalog.log`/JSON 报告/失败截图+error-context+trace，如有）、`.local/p6-4-5-test-ledger.md` §3。
+- 组级 L3 R1（未通过，已冻结）：`.local/evidence/p6-l3/`（`summary.json`/`main-report.json`/`main.log`/`catalog.log`/两条失败截图+error-context+trace、`isolate-repeat3.log`、`verify-fix-full.log`）。
+- 组级 L3 R2（新候选）：`.local/evidence/p6-l3-r2/`、`.local/p6-4-5-test-ledger.md` §3。
 - 台账：`E2E_FLAKE_LEDGER.md`「P6-4/P6-5 段」、`DECISION_LOG` P64/P65/P6G/P6-4-5 收口行。
