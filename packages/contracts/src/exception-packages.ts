@@ -41,8 +41,10 @@ export const exceptionPackageRowSchema = z.strictObject({
   warehouseCode: code,
   warehouseName: z.string(),
   productCode: code,
-  productName: z.string(),
-  productModel: z.string().max(200).nullable(),
+  /** 登记时冻结的商品名；商品改名后历史行不跟变。 */
+  productNameSnapshot: z.string().max(200),
+  /** 登记时冻结的规格；057 前历史行为迁移时当前规格（best-effort）。 */
+  productModelSnapshot: z.string().max(200).nullable(),
   batchNo: z.string().max(64).nullable(),
   grade: z.string().max(32).nullable(),
   packages: integer.positive(),

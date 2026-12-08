@@ -217,6 +217,8 @@ const migrations = [
   { id: '055_p53_owner_capability', guardedTables: [] },
   // 056 条码目录 owner 化并把旧全局目录冻结为 catalog_legacy_head；down 守卫由 guardCatalogOwnerDown 负责。
   { id: '056_p53_catalog_owner_scope', guardedTables: [] },
+  // 057 P6-2 异常包商品规格快照列 + 按当前商品资料回填；down 只删列，不删台账行/不改库存。
+  { id: '057_p62_exception_model_snapshot', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {

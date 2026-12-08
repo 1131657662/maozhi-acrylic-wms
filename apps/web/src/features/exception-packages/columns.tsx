@@ -33,13 +33,13 @@ export function exceptionColumns(
     },
     {
       title: '商品',
-      dataIndex: 'productName',
+      dataIndex: 'productNameSnapshot',
       width: 240,
       ellipsis: { showTitle: false },
       render: (_, row) => (
         <span data-testid="exception-product">
-          {row.productName}
-          {row.productModel ? ` · ${row.productModel}` : ''}
+          {row.productNameSnapshot}
+          {row.productModelSnapshot ? ` · ${row.productModelSnapshot}` : ''}
         </span>
       ),
     },

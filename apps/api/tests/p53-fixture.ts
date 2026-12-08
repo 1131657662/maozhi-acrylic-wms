@@ -7,9 +7,14 @@ import { migrateDown } from '../src/db/migrate.ts';
  * 不含 056 的库上是 no-op；不改变任何产品迁移/守卫语义。
  */
 export async function rewindP53Migrations(db: Database): Promise<void> {
-  const applied = new Set(
-    (await db.all("SELECT id FROM schema_migrations WHERE state='applied'")).map((row) => String(row.id)),
-  );
+  let applied = new Set((await db.all("SELECT id FROM schema_migrations WHERE state='applied'")).map((row) => String(row.id)));
+  // P6-2 057 在 056 之后：先回退比 056 新的迁移，保持本函数只负责 056/055 的既有语义。
+  let latest = (await db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest;
+  while (latest != null && String(latest) > '056_p53_catalog_owner_scope') {
+    await migrateDown(db);
+    applied = new Set((await db.all("SELECT id FROM schema_migrations WHERE state='applied'")).map((row) => String(row.id)));
+    latest = (await db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest;
+  }
   if (applied.has('056_p53_catalog_owner_scope')) {
     await clearP53OwnerData(db);
     await migrateDown(db);
