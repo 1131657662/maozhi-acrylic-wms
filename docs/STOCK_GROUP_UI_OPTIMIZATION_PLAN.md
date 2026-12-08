@@ -8,8 +8,8 @@
 
 | 顺序 | 批次 | 页面 | 类型 | 状态 |
 |---|---|---|---|---|
-| P6-1 | 库存三页 | `/stock`、`/stock/query`、`/stock/as-of` | 页面结构重做 + 旧链接重定向 | 设计已登记，待实现 |
-| P6-2 | 异常包台账 | `/exceptions` | 页面重做 + 快照/审计/逻辑修正 | 设计已登记，待实现 |
+| P6-1 | 库存三页 | `/stock`、`/stock/query`、`/stock/as-of` | 页面结构重做 + 旧链接重定向 | 已实现并合并 master `86846e87`（FL-05/FL-19 例外；L3 未通过，例外≠关闭） |
+| P6-2 | 异常包台账 | `/exceptions` | 页面重做 + 快照/审计/逻辑修正 | **requirements 门禁通过（2026-12-08），待实现** |
 | P6-3 | 循环盘点列表/日程 | `/cycle-counts` | 页面重做 + 日程/状态/列收敛 | 设计已登记，待实现 |
 | P6-4 | 循环盘点详情 | `/cycle-counts/:id` | 页面重做 + 状态语义/危险操作/1280 | 设计已登记，待实现 |
 | P6-5 | 仓库/商品库存详情 | 后置详情页 | 单独对，不进 P6-1 | 后置 |
@@ -46,7 +46,10 @@
 - 结构：状态 tabs（全部/已登记/已作废）→ 日期/仓库/原因三快捷条件 → 高级筛选 → 有效包数汇总 → 表格。
 - 默认 7 列：日期、单号、商品与来源、包数、原因、状态、操作；第二行仓库/货主/批次/等级；1440/1280 必须看到包数/原因/状态。
 - 商品筛选用关键词；原因不预选；其他原因必须备注；作废仅 admin 在“更多”二次确认。
-- 历史名用 `product_name_snapshot`；规格无快照必须标“按当前资料”；作废审计 before 完整原行。
+- 历史名用 `product_name_snapshot`；**规格快照已定：新增迁移 057 `product_model_snapshot`**（登记时冻结、历史行回填迁移时当前规格）；作废审计 before 完整原行。
+- 行契约用 `productNameSnapshot`/`productModelSnapshot`；`productKeyword` 匹配快照名/编码/规格并转义 LIKE `%/_`；tabs 本批不做计数。
+- **页面计数保持 34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；不新增路由/侧栏/权限点。
+- 实施状态：requirements 门禁通过（2026-12-08，基线 `master@f7838307`，工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`），实现未开始；口径见 `P3_0E_SPEC` §15。
 - 设计：[CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md) §3；施工卡：[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md)。
 
 ## 4. P6-3 循环盘点列表/日程
