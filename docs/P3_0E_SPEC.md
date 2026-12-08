@@ -7,7 +7,9 @@
 
 > **2026-12-05 页面收口设计（只登记，未实现）**：`/exceptions`、`/cycle-counts`、`/cycle-counts/:id` 的最终态与施工顺序见 [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md)、[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md) 和 [STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) P6-2…P6-4。该设计**不改本批业务口径**（异常包零库存副作用；循环盘点只锁抽中格、两层分开、只写差异行），只修页面结构/快照/审计/状态语义/危险操作层级。P5 完成并合并后按 P6-2 → P6-3 → P6-4 逐页施工，开工前再把本页范围登记到本规格/台账。
 >
-> **2026-12-08 P6-2 异常包台账 requirements 门禁通过（生效，实现未开始）**：基线 `master@f7838307`（P6-1 已合并），工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`。P6-2 施工/验收口径以本文件 **§15** 为准；与 §4/§9/§10.1 冲突处以 §15 为准。规格快照结论：**新增迁移 057 `product_model_snapshot`**（登记时冻结 + 历史行回填）；页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；T1 只改文档，不写产品代码/测试/迁移、不合并/不 push。
+> **2026-12-08 P6-2 异常包台账 requirements 门禁通过（后已实现并合并 `cbc52248`/`6ade3a90`；057 已应用本地预览）**：基线 `master@f7838307`（P6-1 已合并），工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`。P6-2 施工/验收口径以本文件 **§15** 为准；与 §4/§9/§10.1 冲突处以 §15 为准。规格快照结论：**新增迁移 057 `product_model_snapshot`**（登记时冻结 + 历史行回填）；页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；T1 只改文档，不写产品代码/测试/迁移、不合并/不 push。
+>
+> **2026-12-08 P6-3 循环盘点列表/日程 requirements 门禁通过（生效，实现未开始）**：基线 `master@6ade3a90`（P6-2 已合并、057 已应用本地预览），工作区 `.local/p6-3-work`、分支 `codex/p6-3-cycle-list`。P6-3 施工/验收口径以本文件 **§16** 为准；与 §6/§10.3 冲突处以 §16 为准。页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；不改 API/契约/迁移/库存锁语义/权限；P6-4 详情/读数不做；T1 只改文档，不写产品代码/测试/迁移、不合并/不 push。
 
 ## 1. 本批理解
 
@@ -785,3 +787,133 @@ CREATE TABLE cycle_count_cells (
 | API | `apps/api/src/features/exception-packages/{service,controller,router}.ts`（快照读写、关键词转义、审计完整原行、p62Ready） |
 | Web | `apps/web/src/features/exception-packages/{page,columns,copy,create-drawer,void-drawer}.tsx`；`apps/web/src/pages/exceptions/index.tsx` 不变 |
 | 测试 | `apps/api/tests/exception-packages.test.ts`、`apps/api/tests/p6-2-migration.test.ts`；`tests/e2e/exceptions-ledger.spec.ts`（P6-2 由 `exception-packages.spec.ts` 重命名）；`tests/e2e/impact-map.json`（覆盖本 spec，不改路径映射） |
+
+## 16. P6-3 循环盘点列表/日程收口口径（生效，2026-12-08 requirements 门禁通过；实现未开始）
+
+> 基线 `master@6ade3a90`（P6-2 已合并、057 已应用本地预览）；工作区 `.local/p6-3-work`、分支 `codex/p6-3-cycle-list`。本节把 `CYCLE_COUNT_EXCEPTION_REDESIGN` §4.1/§4.2 固化为可施工口径；P6-4 详情/读数不在本批。
+
+### 16.1 范围、计数与不变量
+
+- 只重做 `/cycle-counts` 列表/日程与列表页「新建循环盘点」抽屉；`/cycle-counts/:id` 详情/读数不改（P6-4）。
+- **页面计数保持 34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；`/cycle-counts` 仍是库存组第 5 项，不新增路由/侧栏/隐藏路由。
+- 不新增 API、契约字段、迁移、权限点、审计动作；列表/日程使用现有 `GET /cycle-counts`、`GET /cycle-counts/due`、`POST /cycle-counts`、`POST /cycle-counts/:id/void`。
+- 业务不变量不变：一张单只盘一层；只暂停抽中的库存格/桶键、不锁全仓；只写差异行；创建/作废沿用现有事务与幂等；不改库存/流水口径。
+- 页面读操作零写入；创建只锁格/不写库存，作废只释放格/不改库存。
+
+### 16.2 日程卡（全部启用仓库三态）
+
+- 位置：页头下第一块卡片，标题「循环盘点日程」，右上说明「只在本页提示，不进入工作台待办」。
+- 数据：`GET /cycle-counts/due` 的**全部 `items`**；不按 `overdue` 过滤，不逐仓渲染 Alert。接口已按 `master_warehouses.active=1` 返回全部启用仓库。
+- 列（6 列）：仓库、最近盘点、周期、下次到期、状态、操作。
+  - 仓库：`warehouseName`；不显示编码。
+  - 最近盘点：`lastCountedOn`（YYYY-MM-DD），空显示 `—`。
+  - 周期：`cycleType` 中文（周盘/月盘/季盘），空 `—`。
+  - 下次到期：`nextDueOn`（YYYY-MM-DD），空 `—`。
+  - 状态：`nextDueOn == null` → **未安排**（info）；`overdue == true` → **已到期**（warning）；其余 → **未到期**（default）。三态都必须出现，不能只显示已到期。
+  - 操作：`新建` 链接/按钮，打开新建抽屉并预填该仓 `warehouseCode`；不新增路由。
+- 顺序：按 `/due` 返回顺序（仓库编码）原样展示，本批不前端重排；「未安排」= 从未完成过循环盘点，进行中单不改变日程，完成回写后才推进 `nextDueOn`。
+- 仓库多时卡片内纵向滚动（约 6 行高度、表头固定），不撑高页面、不页面横滚；不新增「查看全部仓库」路由。
+- 空：无启用仓库时显示「暂无启用仓库，请先在基础资料维护启用仓库」+ 去 `/master-data?tab=warehouses` 的链接；不显示空表头。
+- 错/加载：日程块独立加载/错误/重试，不阻塞下方列表；加载用 3 行骨架，错误给中文原因 + 重试，保留列表。
+
+### 16.3 列表（默认 8 列）
+
+- 表头标题「循环盘点记录」，右上「列设置」；分页 20/50/100/200；行高沿用库存组列表密度（约 44px）。
+- 默认 8 列与宽度（合计最小约 994px，1280 仍完整可见；1440 由范围列吸收余量）：
+
+| 列 | 宽度 | 内容与规则 |
+|---|---:|---|
+| 单号 | 180 | `number`，链接到 `/cycle-counts/:id`；左固定；支持键盘 Enter |
+| 仓库 | 100 | `warehouseName`；停用仓用现有 `GET /master/warehouses?status=all` 只读判定加「已停用」Tag；无法判定时不显示标签，不显示编码 |
+| 范围 | 200 | 第一行：按区域 `按区域：<scopeArea>`；指定商品 `指定商品 N 项`（聚合层，N=lineCount）/`指定商品 N 桶`（桶层，N=lineCount）；随机 `随机 N%`。第二行：`聚合层/件重桶层 · 周盘/月盘/季盘` |
+| 盘点日期 | 104 | `businessDate`，YYYY-MM-DD |
+| 实盘进度 | 110 | 第一行 `recordedCount / lineCount 行`（桶层 `桶`）；第二行 `锁定 N 格`（`lockedCellCount`） |
+| 差异 | 130 | 第一行 `changedCount 行`（桶层 `桶`）；第二行带符号 `±N 包/件 · ±X.XXXX 吨`（`packagesDelta` + `weightDeltaGrams`）；非零用 warning 文字，零用次色 |
+| 状态 | 90 | `counting` 进行中（warning）/`completed` 已完成（success）/`voided` 已作废（default） |
+| 操作 | 80 | 进行中：`继续`（链接）+ `更多 ▾`（仅「作废」danger）；已完成/已作废：仅 `查看`（无更多） |
+
+- `createdBy`/`createdAt` 保留在列定义但默认隐藏，可在「列设置」开启；锁定格数不单独占列；不恢复 12 列。
+- 不整行染色、不铺红底；差异只用文字/数字与状态标签表达。
+- 行点击进入详情；单号链接支持键盘 Enter；行内链接、更多菜单、分页、筛选阻止冒泡，不误跳。
+- 不新增排序（接口无排序参数）；固定 `business_date DESC, created_at DESC, id DESC`（接口现序）。
+
+### 16.4 tabs、快捷筛选、高级筛选、chips 与 URL
+
+- 状态 tabs（下划线，不用卡片/按钮堆）：全部/进行中/已完成/已作废。
+  - key：`all`/`counting`/`completed`/`voided`；**全部删除 URL `status`**，其余写 `status=counting|completed|voided`。
+  - 切换 tab 保留快捷/高级条件与 `pageSize`，`page` 回 1；刷新/分享保持。
+  - **不做 tabs 计数**（不新增 summary/4 次请求）。
+- 快捷 3 项（单行，1440/1280 不换行）：仓库 `warehouseCode`（启用仓库选择，`canCreate={false}`）、盘点层 `inventoryLayer`（全部层/聚合层/件重桶层）、周期 `cycleType`（全部周期/周盘/月盘/季盘）。
+- 高级筛选（右侧抽屉 420–480）：盘点日期范围 `dateFrom/dateTo`（允许单端、可清空）、单号关键词 `keyword`（trim ≤80）；应用后 `page=1`，取消不改条件。
+- **不设默认日期范围**：首屏为全部时间；日期只在用户设置后生效。筛选态与全部时间空态文案分开。
+- 生效 chips：只显示当前生效条件（日期/仓库/层/周期/单号），单个可移除；无生效条件时隐藏 chips 行；「清空」清除快捷+高级并 `page=1`，**保留当前 tab 与 pageSize**。
+- 筛选行右侧：`查询`（primary）/`重置`/`高级筛选`；重置=清空快捷+高级并 `page=1`，保留 tab/pageSize。
+- URL 白名单：`status`、`warehouseCode`、`inventoryLayer`、`cycleType`、`dateFrom`、`dateTo`、`keyword`、`page`、`pageSize`；非法值按默认处理，不透传给 API。`pageSize` 仅 20/50/100/200，默认 20；`page` 正整数，默认 1。
+- 筛选/翻页请求期间保留上次列表；不因加载清空表格。
+
+### 16.5 操作、作废与权限
+
+- 行操作：进行中 `继续` 进详情；终态 `查看`；更多菜单只在进行中出现，菜单项「作废」danger。
+- 作废：480–520px 抽屉，显示单号/仓库/状态摘要 + 原因必填（1–500）+「作废不改库存、保留快照与已录数据、释放锁格、不可恢复」；提交锁/失败保留；成功后刷新列表与日程。
+- 作废仅 `counting`；终态无入口；重复作废 409 中文；版本冲突 409 保留输入并提示刷新核对后重试。
+- **权限沿用现有**：创建/查看/继续/作废均为登录用户（admin/operator），不新增权限点、不做 admin-only；operator 与 admin 看到相同入口。
+- 创建/作废后 `cycleCountKeys` 相关列表与 `due` 失效刷新；不新增后端审计动作。
+
+### 16.6 新建循环盘点抽屉（列表页承接）
+
+- 720px，四段分组：**盘点对象**（仓库/盘点层，两列）→ **盘点规则**（周期/抽盘范围，两列）→ **范围明细**（按区域/指定商品/随机比例）→ **盘点日期**。
+- 字段与默认：仓库必填（启用仓）；盘点层必填默认聚合层；周期必填默认月盘；抽盘范围必填默认按区域；范围明细随范围类型切换；盘点日期默认上海今天、禁未来。
+- 顶部 info：「只暂停抽中的库存格，不锁全仓」；层切换显示聚合层包/吨或桶层逐桶件数提示；区域候选来自现有粗位置候选（只读）；指定商品多选 ≤200；随机比例 1–100。
+- 仓库冲突：以现有「进行中全仓盘点 + 进行中循环盘点」查询检测；冲突时**显示仓库名称**（主数据名称优先，其次进行中行 `warehouseName`，兜底「该仓库」），不显示编码；提交禁用并说明原因。检测查询失败不阻断提交，由服务端 409 兜底，页面显示中文业务原因。
+- 草稿/提交锁/失败保留输入沿用现有 `useFormDraft`/`useSubmitLock`；关闭有未保存提示；成功 `message` 后跳现有 `/cycle-counts/:id`（详情重做归 P6-4）。
+- **不提供建单前只读预检**；不新增 API；不提供跨层一张单/整仓锁。
+
+### 16.7 空/错/加载、权限与 1440/1280
+
+- 分区状态：日程块与列表块独立；日程失败不影响列表；列表失败/加载不清日程。
+- 列表空：无条件「暂无循环盘点」+「新建循环盘点」；筛选态「没有符合条件的循环盘点」+「清空筛选」；保留当前 tab。
+- 列表错：中文原因 + 重试；旧库 409 `SCHEMA_NOT_MIGRATED` 显示迁移提示；刷新保留旧数据。
+- 加载：首屏列表骨架；翻页/刷新小 loading，不清表；日程 3 行骨架。
+- 权限：登录态（AuthGate）；admin/operator 同权；401 走现有登录跳转；403 不出现新入口。
+- 1440/1280：页面无横向滚动；8 列完整可见；日程 6 列完整；表内横滚仅在 <1280 或缩放时出现，单号/操作固定；页头/筛选/分页不溢出。
+- 不引入新 UI 库/字体，颜色/间距只用现有 token；图标只用 `@ant-design/icons`。
+
+### 16.8 验收（P63-A1…A14）
+
+| # | 验收 |
+|---|---|
+| P63-A1 | `/cycle-counts` 可达；页面计数仍 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；`routes.ts`/侧栏无新增/删除；无新隐藏路由 |
+| P63-A2 | 日程列出**全部启用仓库**，三态「已到期/未到期/未安排」都能出现；未安排不被过滤；不逐仓 Alert；只在本页提示、不进工作台待办 |
+| P63-A3 | 日程 6 列（仓库/最近盘点/周期/下次到期/状态/操作）完整；日期/周期空值显示 `—`；行「新建」预填仓库；多仓卡片内滚动、页面不横滚 |
+| P63-A4 | 列表默认 8 列完整；1440/1280 首屏可见；范围第二行显示层/周期；进度第二行显示锁定格；差异第二行带符号包/件与吨；不出现 12 列 |
+| P63-A5 | 创建人/创建时间默认隐藏、列设置可开启；不整行染色；行点击/单号 Enter 进详情；终态无「更多」 |
+| P63-A6 | tabs 全部/进行中/已完成/已作废写 URL；刷新/分享保持；全部时 URL 无 `status`；不做计数；切 tab 保留筛选/pageSize、页码回 1 |
+| P63-A7 | 快捷仓库/层/周期 + 高级日期/单号 + 生效 chips/清空；无默认日期；单端日期可用；非法 URL 回退默认；清空保留 tab/pageSize |
+| P63-A8 | 作废只在进行中「更多 ▾」，无行内红字；480–520 抽屉原因必填/不可恢复说明；终态无入口；admin/operator 同权；重复/版本冲突 409 中文且输入保留 |
+| P63-A9 | 新建抽屉 720px 四段分组；三种范围/两层/日期/冲突检测；冲突显示仓库名称不显示编码并禁用提交；服务端 409 中文兜底；草稿/提交锁/失败保留；成功进详情；无建单前预检 |
+| P63-A10 | 日程与列表空/错/加载分区；列表刷新保留旧数据；无条件下空态给新建、筛选态空态给清空；错误重试保留条件 |
+| P63-A11 | 登录态 admin/operator 均可查看/新建/继续/作废；无新权限点/隐藏入口；401 走登录 |
+| P63-A12 | 无 API/契约/迁移 diff；列表读零写入；创建只锁格、作废只释放格，`stock`/`stock_buckets`/`stock_journal` 不变；幂等/锁语义沿用 |
+| P63-A13 | 1440/1280 截图；页面无横向滚动；日程 6 列、列表 8 列完整；筛选行单行；分页不溢出 |
+| P63-A14 | `tests/e2e/cycle-count.spec.ts` 旧断言（逐仓 Alert、行内作废、旧列）随页面同步；`impact-map` 不改映射；L0/build + 定向 E2E 证据 |
+
+### 16.9 不做与边界
+
+- 不做 P6-4 详情/读数、详情版面/状态语义/危险操作层级、读数抽屉刷新；列表只保留现有详情入口，不改详情。
+- 不做导出、盲盘、发现行、只看差异/未盘、跨层一张单、整仓锁、工作台待办、tabs 计数、保存视图。
+- 不改 API/契约/迁移/库存锁语义/权限点/审计动作；不新增路由/侧栏/隐藏路由。
+- 不新增「停用仓」接口字段；仓库停用标签只用现有主数据只读接口，判定失败不猜测。
+- 不引入新 UI 库/字体；不合并/push。
+
+### 16.10 涉及文件（实现清单）
+
+| 层 | 文件 |
+|---|---|
+| Web | `apps/web/src/features/cycle-count/{list,schedule,table,filters,advanced-filters,query-chips,list-params,copy,create-drawer,void-drawer}.tsx/ts`；`apps/web/src/pages/cycle-counts/index.tsx` 保持薄壳 |
+| 测试 | `tests/e2e/cycle-count.spec.ts`（日程三态/8 列/tabs/更多作废/抽屉）；`tests/e2e/impact-map.json`（已有 `apps/web/src/features/cycle-count/` 映射，不改路径） |
+| 不改 | `apps/api/`、`packages/contracts/`、`apps/api/migrations/`、权限/审计/库存锁实现 |
+
+### 16.11 T1 边界
+
+- 本节只登记 requirements/设计口径；T1 不写产品代码/测试/迁移、不应用数据库、不合并/push。
+- 实现中的字段/文案微调回写本节与 `DECISION_LOG` P63-*；改业务口径须先改本节。

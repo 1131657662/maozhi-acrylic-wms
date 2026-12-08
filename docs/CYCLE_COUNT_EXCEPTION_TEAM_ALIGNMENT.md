@@ -1,6 +1,6 @@
 # 循环盘点 / 异常包台账 · 团队对账卡与执行提示词
 
-> **状态：P6-2 异常包台账 requirements 门禁已通过（2026-12-08），实现未开始；P6-3/P6-4 仍未开工，未改产品代码。**
+> **状态：P6-2 异常包台账已实现并合并（`cbc52248`/`6ade3a90`），057 已应用本地预览；P6-3 循环盘点列表/日程 requirements 门禁通过（2026-12-08），实现未开始；P6-4 未开工。**
 > 用途：把这两页的最终态先交给团队“记下来”，到了对应页面就按这张卡做，不再临时改结构、改口径。
 > 开工前仍按项目规则把本页范围登记到 `P3_0E_SPEC` / `DECISION_LOG` / 页面清单；这份卡先作为团队对账和施工基线。
 
@@ -141,8 +141,10 @@
 
 | 批次 | 页面 | 状态 |
 |---|---|---|
-| P6-2 | `/exceptions` 异常包台账 | **requirements 门禁通过（2026-12-08）**：基线 `master@f7838307`，工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`；施工口径见 `CYCLE_COUNT_EXCEPTION_REDESIGN` §10 与 `P3_0E_SPEC` §15；**实现未开始** |
-| P6-3 | `/cycle-counts` 循环盘点列表/日程 | 未开工；设计仍见本文与 `CYCLE_COUNT_EXCEPTION_REDESIGN` §4 |
+| P6-2 | `/exceptions` 异常包台账 | **已实现并合并 master `cbc52248`（merge `6ade3a90`）**：L3 @ `90cb3710` 单测 1011/1011、E2E 主 474/474 + 目录 20/20；**057 已应用本地预览**；施工口径见 `CYCLE_COUNT_EXCEPTION_REDESIGN` §10 与 `P3_0E_SPEC` §15 |
+| P6-3 | `/cycle-counts` 循环盘点列表/日程 | **requirements 门禁通过（2026-12-08）**：基线 `master@6ade3a90`，工作区 `.local/p6-3-work`、分支 `codex/p6-3-cycle-list`；施工口径见 `CYCLE_COUNT_EXCEPTION_REDESIGN` §11 与 `P3_0E_SPEC` §16；**实现未开始** |
 | P6-4 | `/cycle-counts/:id` 循环盘点详情 | 未开工；同上 §4.3 |
 
 **P6-2 已定**：只做台账，不写库存/流水、不拦出库、不扫码/绑包、无详情/导出/编辑/新权限；tabs 全部/已登记/已作废（URL，不做计数）；日期/仓库/原因三快捷 + 高级（货主/商品关键词）；有效包数汇总；7 列 + 次行 + 行展开；admin「更多 → 作废」抽屉；登记抽屉原因不预选、`other` 必填、日期禁未来；历史名/规格用 `productNameSnapshot`/`productModelSnapshot`（迁移 **057**）；`productKeyword` 匹配快照名/编码/规格并转义 LIKE；作废审计 before 完整原行；页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；1440/1280 + 空/错/加载 + admin/operator/409/快照/审计验收。测试同步更新 `tests/e2e/exceptions-ledger.spec.ts`（P6-2 由 `exception-packages.spec.ts` 重命名）旧断言。
+
+**P6-3 已定**：只做 `/cycle-counts` 列表/日程与列表页新建抽屉，不改详情/读数（P6-4）、不改 API/契约/迁移/库存锁语义/权限；页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**。日程用 `GET /cycle-counts/due` **全部 items** 列全部启用仓库，三态「已到期/未到期/未安排」，不是一仓一个 Alert、不只显示 overdue，也不进工作台待办；日程 6 列 + 行「新建」预填仓库。列表默认 **8 列**：单号/仓库/范围/盘点日期/实盘进度（含锁定格）/差异/状态/操作，层/周期放范围第二行，创建人/时间默认隐藏可选；状态 tabs 全部/进行中/已完成/已作废写 URL；快捷仓库/层/周期 + 高级日期/单号 + chips/清空；作废只在进行中「更多 ▾」，不做行内红字；新建抽屉 720px 四段分组、三种范围、两层、日期禁未来、冲突显示仓库名称不显示编码、草稿/提交锁/失败保留。1440/1280 无页面横滚；空/错/加载/权限/409 分区验收。详见 `CYCLE_COUNT_EXCEPTION_REDESIGN` §11、`P3_0E_SPEC` §16、`DECISION_LOG` P63-*。
