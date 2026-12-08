@@ -124,7 +124,7 @@ test('合计行跟随列显隐、重排、宽度和固定列；其他列表没�
     },
   });
   expect(saved.status()).toBe(200);
-  await page.goto('/stock');
+  await page.goto('/stock/query');
   await expect(summary(page, 'productName')).toHaveText('当前页合计');
   await expect(summary(page, 'pending')).toHaveCount(0);
   await assertAlignment(page);

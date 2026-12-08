@@ -1,6 +1,6 @@
 # 库存模块信息架构与页面重设计（最终态 v2）
 
-> **状态：最终态设计提案，未生效，未改产品代码。** 本文只回答“最终应该长成什么样”，不替代 `DECISION_LOG`、`STOCK_PAGE_SPEC`、`WEB_UX_SPEC`、`PAGE_INVENTORY` 的正式修订。全部内容按**一次目标态**设计，不设一期/二期，不做“先这样、以后再补”；落地时只按依赖拆提交，不按能力分期上线。
+> **状态：最终态设计提案；P6-1 已于 2026-12-07 选为三页实施基线（requirements 门禁通过），§4–§10 的概览/查询/截止已登记到正式规格；§8/§9 仓库库存、商品库存详情页留 P6-5；未改产品代码。** 本文只回答“最终应该长成什么样”，不替代 `DECISION_LOG`、`STOCK_PAGE_SPEC`、`WEB_UX_SPEC`、`PAGE_INVENTORY` 的正式修订。全部内容按**一次目标态**设计，不设一期/二期，不做“先这样、以后再补”；落地时只按依赖拆提交，不按能力分期上线。
 >
 > 审计起点：`codex/p3-2-stock-balance`（工作区已有文档改动，不是干净基线）。界面证据来自 `.local/evidence/` 的库存页、截止库存抽屉截图与现有代码；数据规模来自本地预览克隆的只读查询。本文不把预览库、截图或样本数据当作生产验收。
 > 全项目页面完成度矩阵与跨页统一规则见 [WEB_FINAL_OPTIMIZATION_PLAN.md](WEB_FINAL_OPTIMIZATION_PLAN.md)。
@@ -140,11 +140,12 @@
 | 路由 | 菜单 | 类型 | 任务 | 是否新增 |
 |---|---|---|---|---|
 | `/stock` | 库存 · 库存概览 | 总览 Layout A | 总量、仓库结构、Top 商品、最近变动、异常提示 | 路径不变，内容重做 |
-| `/stock/query` | 库存 · 库存查询 | 查询核对 Layout B | 按仓/货主/商品找库存，导出、调整、进详情 | 新增 |
-| `/stock/as-of` | 库存 · 截止库存 | 查询核对 Layout B | 按业务日期查历史库存、待确认单据、导出 | 新增 |
-| `/stock/warehouses/:code` | 隐藏 | 对象页 Layout C | 单仓总量、商品明细、库龄、最近变动、导出 | 新增 |
-| `/stock/products/:code` | 隐藏 | 对象页 Layout C | 单商品跨仓分布、件重桶、待发、流水、调整入口 | 新增 |
-| `/stock/journal` | 隐藏 | 查询核对 Layout B | 按仓/商品追溯库存流水 | 保留 |
+| `/stock` | 库存 · 库存概览 | 总览 Layout A | 总量、仓库结构、Top 商品、最近变动、异常提示 | P6-1：路径不变，内容重做 |
+| `/stock/query` | 库存 · 库存查询 | 查询核对 Layout B | 按仓/货主/商品找库存，导出、调整、进详情 | P6-1：新增（详情入口留 P6-5） |
+| `/stock/as-of` | 库存 · 截止库存 | 查询核对 Layout B | 按业务日期查历史库存、待确认单据、导出 | P6-1：新增 |
+| `/stock/warehouses/:code` | 隐藏 | 对象页 Layout C | 单仓总量、商品明细、库龄、最近变动、导出 | **P6-5（后置，P6-1 不建）** |
+| `/stock/products/:code` | 隐藏 | 对象页 Layout C | 单商品跨仓分布、件重桶、待发、流水、调整入口 | **P6-5（后置，P6-1 不建）** |
+| `/stock/journal` | 隐藏 | 查询核对 Layout B | 按仓/商品追溯库存流水 | P6-1：保留，不改结构 |
 
 **侧栏变化**：库存组由 4 项变为 6 项：
 
@@ -160,18 +161,20 @@
 
 不做三级菜单，不重排六组，不合并“循环盘点/异常包台账”。新增侧栏项按 `DECISION_LOG` 的“新增侧栏项 = 改 IA = 必须登记”执行，并同步 `PAGE_INVENTORY`、`PAGE_REDESIGN_SPEC` §七、`WEB_UX_SPEC` §1。
 
+**P6-1 实施状态（2026-12-07）**：上表 `/stock`、`/stock/query`、`/stock/as-of` 归 P6-1；仓库/商品详情 `/stock/warehouses/:code`、`/stock/products/:code` 归 P6-5，本批不建路由。P6-1 施工以 `STOCK_PAGE_SPEC` §0 为准；本文 §8/§9 只作为 P6-5 的设计参考，不要求 P6-1 实现。P6-1 页面计数为 **34 path / 12 hideInMenu / 20 侧栏 / 报表分析 5 项**。
+
 ### 4.2 页面关系
 
 ```
 工作台
   └─ 库存概览 /stock
-       ├─ 仓库卡片 ───────────────→ 仓库库存 /stock/warehouses/:code
-       │                                ├─ 商品行 ──→ 商品库存 /stock/products/:code
+       ├─ 仓库卡片 ───────────────→ P6-1：/stock/query?warehouseCodes=...（P6-5 再接详情）
+       │                                ├─ 商品行 ──→ P6-5：商品库存 /stock/products/:code
        │                                └─ 流水 ───→ /stock/journal?warehouseCode=...
-       ├─ 商品 Top / 最近变动 ─────→ 商品库存 / 流水
+       ├─ 商品 Top / 最近变动 ─────→ P6-1：流水；商品详情 P6-5
        ├─ 查询库存 ───────────────→ 库存查询 /stock/query
-       │                                ├─ 仓库筛选 ─→ 仓库库存
-       │                                └─ 商品筛选 ─→ 商品库存
+       │                                ├─ 仓库筛选 ─→ 本页筛选（P6-5 再接仓库详情）
+       │                                └─ 商品筛选 ─→ 本页筛选（P6-5 再接商品详情）
        └─ 截止库存 ───────────────→ 截止库存 /stock/as-of
                                         ├─ 待确认入库 → /inbound/:id
                                         └─ 待确认出库 → /outbound/:id
@@ -181,9 +184,9 @@
 
 - 旧 `/stock?...` 带查询参数的书签、报表下钻、工作台链接：进入 `/stock` 时若存在业务查询参数（`warehouse`、`product`、`owner`、`layer`、`page` 等），用 `replace` 重定向到 `/stock/query?...`，不丢条件。
 - 报表库龄下钻 `rowDrilldown` 的 `/stock` 改为 `/stock/query`；工作台/看板/库龄的“查看当前库存”同步改目标。
-- `/stock/journal` 的“返回库存”从 `/stock` 改为来源页：查询 → `/stock/query`；仓库详情 → `/stock/warehouses/:code`；商品详情 → `/stock/products/:code`；总览 → `/stock`。
-- 侧栏高亮：`/stock/warehouses/*`、`/stock/products/*`、`/stock/journal` 高亮“库存查询”；`/stock/as-of` 高亮“截止库存”；`/stock` 高亮“库存概览”。详情页不新增侧栏项。
-- 面包屑：总览“工作台 › 库存概览”；查询“工作台 › 库存查询”；截止“工作台 › 截止库存”；详情优先使用来源页（`location.state.from`），无来源时退回“工作台 › 库存查询 › 仓库库存/商品库存”。直接打开详情要能工作，不依赖来源状态。
+- `/stock/journal` 的“返回库存”改为来源页：查询 → `/stock/query`；总览 → `/stock`；无来源 → `/stock/query`。P6-1 不接受不存在的仓库/商品详情作为来源；P6-5 建详情后再扩展来源枚举。
+- 侧栏高亮：`/stock/journal` 高亮“库存查询”；`/stock/as-of` 高亮“截止库存”；`/stock` 高亮“库存概览”；P6-1 的 `/stock/query` 高亮“库存查询”。P6-5 的 `/stock/warehouses/*`、`/stock/products/*` 再按本表补高亮，且不新增侧栏项。
+- 面包屑：总览“工作台 › 库存概览”；查询“工作台 › 库存查询”；截止“工作台 › 截止库存”；流水“工作台 › 库存查询 › 库存流水”。P6-5 详情页优先使用来源页（`location.state.from`），无来源时退回“工作台 › 库存查询 › 仓库库存/商品库存”；直接打开详情要能工作，不依赖来源状态。
 
 ---
 
@@ -427,7 +430,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
 
 ---
 
-## 8. 仓库库存 `/stock/warehouses/:code`
+## 8. 仓库库存 `/stock/warehouses/:code`（P6-5 后置；P6-1 不实施、不建路由）
 
 ### 8.1 页面目标
 
@@ -478,7 +481,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
 
 ---
 
-## 9. 商品库存 `/stock/products/:code`
+## 9. 商品库存 `/stock/products/:code`（P6-5 后置；P6-1 不实施、不建路由）
 
 ### 9.1 页面目标
 
@@ -661,6 +664,8 @@ KPI 条（4 张）：结论数字 + 一句辅助
 
 ### 13.2 建议新增/扩展
 
+> **P6-1 落地以 `STOCK_PAGE_SPEC` §0.5 为准**：P6-1 的 overview 不带 `owner` 查询、每仓 Top 取 2（不是 3）、不返回每仓 `negativeRows/planGapRows/lastMovementAt`、不返回 `aging.verified/reason`；列表不新增 `productCodes/keyword/hasPending/zeroStock/agingBucket/数量范围/changedFrom/To` 高级筛选，排序也不新增 `lastMovementAt`（该列仅展示/默认隐藏）；as-of 不加 `negativeRowsByWarehouse`，用 `warehouseTotals[].negativeRows` 表达。上述字段/筛选仍可作为最终态后续批次，不纳入 P6-1 验收。
+
 1. **`GET /api/v1/web/stock/overview`**
    - 查询：可选 `owner`（默认全部；不把筛选后置）。
    - 响应：同一只读快照内返回
@@ -705,6 +710,8 @@ KPI 条（4 张）：结论数字 + 一句辅助
 ## 14. 全量交付范围（一次目标态）
 
 > 不分期、不做“先简版、以后再补”。下列全部属于最终态；落地时只按依赖拆提交，不按能力分阶段上线。
+
+> **P6-1 范围（2026-12-07）**：上表只有 `/stock`、`/stock/query`、`/stock/as-of` 归 P6-1；`/stock/warehouses/:code`、`/stock/products/:code` 与“详情链接/双击进详情”归 P6-5，P6-1 不实施、不建路由。P6-1 的查询页以 `STOCK_PAGE_SPEC` §0.3 为准（详情入口留 P6-5）。
 
 ### 14.1 页面与能力清单
 

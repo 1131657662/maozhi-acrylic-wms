@@ -69,9 +69,12 @@ export function displayColumn<Row>(
   const outboundQuantity =
     kind === 'outbound' && ['plannedPackages', 'actualPackages', 'remainingPackages'].includes(field.key);
   const stockQuantity = kind === 'stock' && ['packages', 'weightGrams', 'pending', 'available'].includes(field.key);
+  // 库存表仓库列只显示名称；导出仍用 warehouseCode 字段保留编码，避免把编码带进表格。
+  const stockWarehouse = kind === 'stock' && field.key === 'warehouseCode';
   const preserve =
     outboundQuantity ||
     stockQuantity ||
+    stockWarehouse ||
     (kind === 'inbound' && field.key === 'postingState') ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||
@@ -80,7 +83,7 @@ export function displayColumn<Row>(
     ...column,
     hideInTable: false,
     // 库存列随视图改写列名（如「库存包数（合计）」），保留页面传入的标题。
-    title: outboundQuantity || stockQuantity ? column.title : field.label,
+    title: outboundQuantity || stockQuantity || stockWarehouse ? column.title : field.label,
     ellipsis: column.ellipsis === false ? false : { showTitle: false },
     onCell: (row, index) =>
       ({ ...column.onCell?.(row, index), 'data-export-field': field.key }) as HTMLAttributes<HTMLElement>,

@@ -242,7 +242,7 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
     const suffix = randomUUID().slice(0, 8);
     await openApp(page);
     const seeded = await seedBuckets(page, suffix);
-    await page.goto(`/stock?layer=bucket&product=${encodeURIComponent(seeded.product.name)}`);
+    await page.goto(`/stock/query?layer=bucket&product=${encodeURIComponent(seeded.product.name)}`);
     await expect(page.getByTestId('stock-bucket-table')).toBeVisible();
     const row = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]').filter({ hasText: '300.0 kg' });
     await expect(row.getByTestId('stock-bucket-pieces')).toHaveText('2');

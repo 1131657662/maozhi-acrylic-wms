@@ -150,17 +150,20 @@ async function generateByApi(page: Page, period: string, ownerCode = OWNER, mode
 test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐藏，计数与规格一致', async ({ page }) => {
   test.setTimeout(90_000);
   const routes = readFileSync('apps/web/config/routes.ts', 'utf8');
-  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(32);
+  // P6-1 后 34 path / 12 hideInMenu / 20 侧栏 / 报表 5 项。
+  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(34);
   expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(12);
 
   await page.goto('/inbound');
   const side = page.locator('aside.ant-layout-sider');
   await expect(side).toBeVisible({ timeout: 60_000 });
-  await expect(side.locator('.ant-menu a:visible')).toHaveCount(18);
+  await expect(side.locator('.ant-menu a:visible')).toHaveCount(20);
   const reports = side.getByText('报表分析', { exact: true });
   await expect(reports).toBeVisible();
   const statementLink = side.getByRole('link', { name: '货主对账单', exact: true });
   await expect(statementLink).toBeVisible();
+  for (const name of ['出入库明细', '月度汇总', '周转率', '库存库龄', '货主对账单'])
+    await expect(side.getByRole('link', { name, exact: true })).toBeVisible();
   await statementLink.click();
   await expect(page).toHaveURL('/statements');
   await expect(page.getByTestId('statement-page-title')).toContainText('货主对账单');

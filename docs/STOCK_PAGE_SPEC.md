@@ -2,23 +2,260 @@
 
 > 本文档中的状态、类型、结果等库值仅作实现标识；界面显示必须按 docs/UX_STANDARDS.md 映射为中文。
 
-## 0. 2026-12-05 三页定稿（生效）
+## 0. 2026-12-07 P6-1 三页实施口径（生效，requirements 门禁通过；实现待 T2/T3）
 
-老 `/stock` 拆为三个独立路由和侧栏入口，**不是 Tab、不是抽屉**：
+> 基线：`master@0f24d78f`（P5-3 已合并、055/056 已应用本地预览）。P6-1 只做本三页；仓库/商品详情页留 P6-5，库存流水保持只读、不改结构；P6-2/P6-3/P6-4 不在本批。
+> 本文 §0 是 P6-1 施工与验收的唯一页面口径；§1–§12 是历史/既有库存页口径，与 §0 冲突时以 §0 为准。设计来源：`STOCK_MODULE_REDESIGN_PROPOSAL.md` §4–§10、`STOCK_MODULE_TEAM_ALIGNMENT.md` §3、`STOCK_MODULE_VISUAL_REFERENCES.md`。
 
-| 路由 | 页面 | 范围 |
-|---|---|---|
-| `/stock` | 库存概览 | 4 个 KPI + 每仓一张卡片 + 最近 6 条变动 + 库存提示；不放完整明细表/20 条流水/截止抽屉 |
-| `/stock/query` | 库存查询 | 老列表/筛选/导出/调整迁入；三快捷条件 + 仓库切换条 + 仓库×商品明细表 |
-| `/stock/as-of` | 截止库存 | 老截止抽屉独立成页；截止日/快捷日期、KPI、仓库汇总、库存结果/待确认入库/待确认出库 Tabs、分页/导出；条件写 URL |
+### 0.1 三页、侧栏、旧链接与下钻
 
-规则：
+老 `/stock` 一个页面里的三个任务，拆为三个独立路由、三个侧栏入口，**不是 Tab、不是抽屉、不是同一页的三个视图**：
 
-- 侧栏顺序：库存概览 → 库存查询 → 截止库存 → 库存盘点 → 循环盘点 → 异常包台账。
-- 旧 `/stock?...` 带条件链接重定向到 `/stock/query?...`；`/stock` 不再出现截止库存抽屉。
-- 仓库库存/商品库存详情页后置，不混入三页；库存流水页保持只读。
-- 三页分别施工、按顺序验收；施工卡见 `STOCK_MODULE_TEAM_ALIGNMENT.md`。
-- 下方旧“库存概览”章节保留为历史口径，与本节冲突时以本节三页拆分为准。
+| 路由 | 侧栏名 | 页面类型 | P6-1 范围 |
+|---|---|---|---|
+| `/stock` | 库存概览 | 总览 | 4 KPI + 每仓卡片 + 最近 6 条变动 + 库存提示；无完整明细、无 20 条流水、无截止抽屉 |
+| `/stock/query` | 库存查询 | 列表/查询 | 承接老 `/stock` 的列表、筛选、排序、分页、导出、调整、Peek、列设置、保存视图；三快捷条件 + 仓库条 + 全筛选汇总 + 当前页合计；层视图 `all/aggregate/bucket` |
+| `/stock/as-of` | 截止库存 | 查询（只读） | 老截止抽屉独立成页；截止日/快捷日期 + KPI + 仓库汇总 + 库存结果/待确认入库/待确认出库 Tabs + 分页/导出；条件写 URL |
+
+侧栏「库存」组固定 6 项、顺序固定：
+
+```
+库存概览   /stock
+库存查询   /stock/query
+截止库存   /stock/as-of
+库存盘点   /stocktakes
+循环盘点   /cycle-counts
+异常包台账 /exceptions
+```
+
+- 库存组由 4 项增至 6 项；六组名称与组间顺序不变，只在本组内追加。`/stock/journal` 仍为隐藏路由，不新增侧栏项。
+- 三页都不在页内放另一页的 Tab/抽屉。`/stock` 不再有截止抽屉或“截止日查询”按钮；只保留去 `/stock/as-of` 的链接。截止页自身的「库存结果 / 待确认入库 / 待确认出库」Tabs 是页内结果分类，不属于跨页 Tab，仍按 §0.4 保留。
+- 侧栏高亮：`/stock` → 库存概览；`/stock/query`、`/stock/journal` → 库存查询；`/stock/as-of` → 截止库存；`/stocktakes`、`/cycle-counts`、`/exceptions` 保持各自。隐藏路由无侧栏项时按所属任务高亮，不新增入口。
+- 面包屑：概览「工作台 › 库存概览」；查询「工作台 › 库存查询」；截止「工作台 › 截止库存」；流水沿用「工作台 › 库存查询 › 库存流水」（直接打开时可退回查询）。P6-1 不新增详情页，因此不产生详情面包屑。
+
+**旧链接与下钻**：
+
+1. 进入 `/stock` 时，只要 `location.search` 非空（`warehouse`、`product`、`owner`、`layer`、`page`、`scope`、`warehouseCodes`、`productCode`、`drilldown` 等任意业务参数），用 **`replace`** 跳到 `/stock/query` 并原样带上同一查询串；不丢条件、不新增历史记录。空查询串 `/stock` 才显示概览。重定向只做一次，`/stock/query` 不得再跳回。
+2. 库龄报表 `rowDrilldown('report-aging')` 的目标由 `/stock` 改为 `/stock/query`；`warehouseCodes`、`productCode`、`cutoffDay`、`drilldown=aging` 等条件原样保留；查询页显示「来自库龄报表 · 当前库存」提示。
+3. 工作台/看板/其他页面若已有或新增“查看当前库存”链接：带业务条件的一律指向 `/stock/query?...`；无条件的“查看库存概览”才指向 `/stock`。P6-1 只读核对现状：当前代码里 **库龄报表 `rowDrilldown` 是唯一 `/stock` 下钻**，工作台/看板当前没有 `/stock` 链接；P6-1 只改这一个既有目标，不新增看板卡片/入口。实现中若新增下钻，必须按本规则指向查询页。
+4. 库存流水 `/stock/journal` 的“返回库存”：优先用 `location.state.returnTo`；接受 `/stock` 与 `/stock/query` 两种来源，拒绝其他目标；无来源或目标非法时回退 `/stock/query`。从概览最近变动进入时传 `returnTo=/stock`，从查询页进入时传 `returnTo=/stock/query`。
+5. P6-1 **不新增** `/stock/warehouses/:code`、`/stock/products/:code` 或任何详情路由。概览仓库卡片、查询页行/列均不得链接到不存在的详情页：仓库卡片和仓库条指向 `/stock/query?warehouseCodes=<仓库编码>`，商品只显示名称+规格，不提供详情链接。详情页由 P6-5 单独开批，届时再替换入口。
+
+### 0.2 库存概览 `/stock`
+
+**目标**：10 秒内回答“总共多少、每个仓库多少、仓里主要是什么、哪里要处理”。
+
+**首屏结构（自上而下）**：
+
+1. 页头：图标 + 标题「库存概览」+ 一句描述（查看全部仓库的库存总量、商品结构与库龄；合计含聚合层与件重桶层）；主操作「查询库存」→ `/stock/query`，次操作「截止库存」→ `/stock/as-of`，刷新图标按钮；刷新保留旧数据 + 小 spin，不清空页面。
+2. 数据截至行：`数据截至 YYYY-MM-DD HH:mm · 统计范围：有库存资格的商品`，12px 次色；一个 `ⓘ` 说明「合计 = 聚合层 + 件重桶层；1 件 = 1 包；影子桶不计」。
+3. 4 个 KPI（同一行，1280 仍四列、内容宽不足时 2×2；卡高一致）：
+   - **总库存**：主值 `X.XXXX 吨`；副值 `N 包 · M 个仓库 · K 种商品`。
+   - **待发**：主值 `N 包`；副值 `X.XXXX 吨 · 涉及 D 张出库单`；无待发显示「无待发」。点击切到截止库存待确认出库 Tab（`/stock/as-of?date=<今天>&tab=pending-outbound`）。
+   - **可发**：主值 `N 包`；副值 `X.XXXX 吨 · 可发 = 在库 − 待发`；负数显示「计划缺口」并标错误色（总计负数同样标）。
+   - **库龄**：主值 `超 90 天 X.X%`；副值 `不可归龄 X.XXXX 吨`；比例 = `(91–180 天 + >180 天) ÷ 在库吨数`。在库为 0、或五档全 0 且不可归龄 >0（无可确认库龄）时主值显示 `—`，不填 0；有可确认库龄时按上式显示。点击进入 `/reports/aging?band=over90&cutoffDay=<今天>`。
+   - 数值全部来自 overview 同一响应、同一服务端快照；前端只做百分比显示换算，不改变数量。
+4. 每仓一张卡片：仓库名 + 停用标签（仅停用时）+ 总吨/包 + 占全部比例（总库存为 0 时显示 `—`）+ 商品数/货主数 + 待发/可发 + 库龄五段微条 + Top 2 商品（名称+规格、吨数、占比）+ 「查看本仓库存 →」。≤6 个仓库用 `repeat(auto-fit,minmax(260px,1fr))` 网格，1440/1280 均 3 列；>6 个仓库改用相同字段的紧凑表格，不横向滚动。停用仓仍显示；空仓显示 0 与「该仓库暂无库存」。库龄不可验证 = 五档全 0 且 `unagingGrams > 0`：微条为空、显示「—」+ Tooltip「无可确认库龄（FIFO 证据不足）」，不填 0。
+5. 最近变动：最多 6 条，列 = 时间、类型（中文）、仓库、商品（名称+规格）、变动（聚合层包/吨；件重桶层显示件/吨并标「件重桶」）、依据（跳 `/stock/journal?warehouseCode=...&productCode=...`，无依据显示 `—`）；右上「查看全部流水 →」→ `/stock/journal`。不做筛选、导出、分页，不显示 20 条。
+6. 库存提示：有异常才显示，不渲染空卡：
+   - 负库存：`⚠ N 行负库存，需核对`（行数，不是吨数）；
+   - 计划缺口：`⚠ N 行待发超过在库`；
+   - 待确认单据：`ℹ N 张待确认入库 / M 张待确认出库`，链接到 `/stock/as-of?date=<今天>&tab=pending-inbound|pending-outbound`。
+   - P6-1 的负库存/计划缺口提示**不带筛选链接**（查询页本批不新增该筛选）；只给文字与“到库存查询核对”说明，避免跳到未过滤结果。待确认提示与截止库存今日口径一致，数量必须能对上。
+
+**空/错/加载**：
+
+- 空库存：KPI 显示 0 /「暂无库存」；仓库区空态「暂无库存，去登记入库或查看库存查询」，给「查询库存」「登记入库」两个导航动作（登记入库是跳转，不是本页主操作）。
+- 概览使用**单个 overview 请求**保证同快照；请求失败显示整块错误 + 重试，保留页头，不拼半页、不用 0 冒充。若未来拆请求，必须重新定义同快照方案，不得静默改变。
+- 加载：KPI 4 骨架、仓库 3 骨架、最近变动 6 行骨架；刷新保留旧值。
+- 1440/1280 无页面横向滚动；卡片/表格内部可滚动。
+
+**不做**：完整明细表、20 条流水、流水导出、筛选器、截止抽屉/内嵌截止结果、可配置卡片、大屏图表、装饰性趋势；不重算库存；不新增写操作。
+
+### 0.3 库存查询 `/stock/query`
+
+**目标**：日常找货、核数、导出、调整；老 `/stock` 的列表能力完整迁入，不新造第二套列表。
+
+**页头**：图标 + 标题「库存查询」+ 描述（按仓库、货主、商品查找库存，查看待发、可发与库龄）；工具栏「导出」「刷新」；无页头写主操作。页内唯一 primary 是筛选区的「查询」。
+
+**查询区（严格三个快捷条件）**：
+
+- 货主：`OwnerSelect` 多选，默认全部；显示名称+联系人+地址，不显示货主编码；chip 可单个移除。
+- 仓库：主数据候选 Select（按名称显示，选中存 `warehouseCodes=<编码>`，支持逗号多值但 P6-1 UI 只单选）；默认全部；停用仓可查并标「已停用」；不把仓库编码当主标签。
+- 商品：主数据联想选择（名称/规格/编码），选中存 `productCode=<编码>`，chip 显示「名称 + 规格」；输入过程不发请求，选完或点「查询」才提交。
+- 兼容旧参数：`warehouse`、`product` 文本参数继续接受（书签/报表/旧链接），与 `warehouseCodes`/`productCode` 同时出现时按 AND 处理；新 UI 不再产生裸文本条件。
+- 按钮：「查询」primary、「重置」次按钮；生效条件 chips 可单个移除 +「清空」；条件全部写 URL，刷新/返回保持。
+- P6-1 **不新增高级筛选**（待发、零库存、负库存、计划缺口、包/吨范围、库龄档、最近变动区间均不在本批）；保留现有层视图和已支持参数。查询区不放假筛选入口。
+
+**汇总与仓库条**：
+
+- 全筛选汇总（服务端 `summary`，不是当前页）：`X.XXXX 吨 · N 包 · K 种商品 · 待发 N 包 / X.XXXX 吨`；同时按现有分层汇总显示聚合层/件重桶层/合计，列名标层。
+- 仓库条：`全部` + 每个仓「名称 · 吨 · 包」，来自服务端 `warehouseFacets`；当前筛选下为 0 的仓隐藏（选中项除外）；点击 chip = `warehouseCodes` 单仓筛选，`全部` 复位；>5 个仓横向滚动 +「更多仓库」浮层，不换行、不挤压表格。
+- 表底固定「当前页合计」：只加当前页返回的库存/待发/可发；与顶部全筛选汇总分开标注。零/缺值显示 `—`，有效 0 显示 0；前端只加服务端字段，不重算可发。
+
+**结果表**：
+
+1. 仓库（名称；停用标签；不显示编码）
+2. 商品（名称 + 规格；不显示 UUID；历史人工编码只在列设置开启时显示、不设默认列）
+3. 货主（名称）
+4. 库存（包 / 吨；全部层视图列头标「合计」，分层值在展开行）
+5. 待发（包 / 吨；0 显示 `0 包 / 0.0000 吨`）
+6. 可发（包 / 吨；负数保留负号 + 错误色 +「计划缺口」Tooltip）
+7. 库龄（五段微条 + 不可归龄；不可验证显示 `—` + 原因）
+8. 操作（管理员：调整库存；全部层有实桶：查看件重桶；聚合层/桶层：更新粗位置）
+9. 最近变动（可选列，默认隐藏；完整时间线由流水页承载）
+
+- 行高 44；表头 12px 次色；数字右对齐、等宽；吨 4 位小数、包整数；空值 `—`。
+- 固定：商品列左固定，操作列右固定；仓库是普通第一列。1280 允许表内横滚，页面不横滚。
+- 全部层视图的库存/待发/可发列头必须标「合计」/「（合计）」；切到聚合层/件重桶层恢复单层列名。不得出现未标注的混层数字。
+- 行内 Peek：保留最近 3 条流水，一次只展开一行；全部层先显示分层明细（聚合层包/吨、件重桶层件/吨、合计）再显示流水；翻页/筛选/排序/调整成功后失效缓存。
+- 分页：20/50/100/200，默认 50；URL 保存 page/pageSize/sortBy/direction；排序三态；翻页保留旧数据 + 小更新指示，不闪骨架。
+- 操作：调整沿用现有抽屉/幂等/负库存守卫；桶层「调整件数」仍在件重桶视图/管理员；P6-1 不新增详情入口，双击/Enter 不跳不存在的详情页。
+- 层视图：`Segmented`「全部层 / 聚合层 / 件重桶层」，URL `layer=all|aggregate|bucket`（缺省 all）；切层清空分页/排序，保留货主/仓库/商品条件；件重桶视图沿用现有列、筛选、空/错/无桶状态与调整入口。
+- 列设置/保存视图：沿用现有 `BusinessList`/`useListViews`；`kind` 仍为 `stock`，不换 localStorage key，保证老保存视图可恢复；保存条件+排序+列。
+- 导出：沿用 `kind=stock` 的当前筛选/排序/层口径和 viewToken；全部层列名标「合计」，聚合层保持单层列名；至少包含仓库名称、商品名称、商品规格、货主、库存/待发/可发（包/吨）、超 90 天吨数、不可归龄吨数、最近变动；保留现有仓库编码/商品编码列在末尾（商品 UUID 按现有规则显示 `—`）；不含 UUID/内部键。件重桶视图不新增逐桶导出，导出仍按合并行口径并标「合计」，不得声称已导出逐桶明细。
+
+**空/错/加载**：首载表内骨架（真实表头/列宽/6 行）；刷新/排序/翻页保留旧表 + 工具栏更新指示；空结果「没有符合条件的库存」+「清空条件」+「查看全部库存」；商品精确无结果给「未找到该商品」，不静默显示 0；错误保留条件 + 重试；导出失败单独提示，不清表；列偏好未就绪不写回。
+
+**不做**：按商品/按仓库分组表、截止 Tab、20 条流水、第二套表格/筛选/导出、详情页/流水结构、新权限点、库存写链/口径改动。
+
+### 0.4 截止库存 `/stock/as-of`
+
+**目标**：按业务日期看历史库存，独立 URL、可刷新、可分享、可导出；只读，与当前库存和报表默认口径隔离。
+
+**页头**：图标 + 标题「截止库存」+ 描述（按业务日期查看历史库存；只读，不影响当前库存和报表）；操作「导出」（XLSX/CSV）+「返回库存查询」`/stock/query`；无页头写主操作。
+
+**日期与筛选**：
+
+- 截止日 `date`（YYYY-MM-DD），禁用未来日期；服务端仍以 `STOCK_AS_OF_FUTURE` 422 同口径兜底。无 `date` 时默认上海今天，并用 `replace` 写回 URL。
+- 快捷「今天 / 上月末 / 本月末」；本月末为未来时禁用并 Tooltip「本月末还没到，不能查询未来日期」。点击快捷即查询并写 URL。
+- 文案「统计至 YYYY-MM-DD 当天结束」，不显示 `23:59:59.999`；需要时 Tooltip 说明「含当天已入账流水」。
+- 筛选：仓库（Select，名称）、货主（OwnerSelect）、商品（联想名称/规格/编码）；点「查询」才提交；`date`、`warehouse`、`owner`、`product`、`tab`、`page`、`pageSize`、`sortBy`、`direction` 全写 URL；`tab=result|pending-inbound|pending-outbound` 默认为 `result`；刷新/直接打开/分享恢复。
+- 提示：截止今天只统计已入账库存，待确认单据未计入；当前库存可能不同。不把截止数与 `/stock` 当前数强行相等。
+
+**KPI 4 卡**：截止库存（吨/包/商品数）、负库存行数（需核对）、待确认入库单数、待确认出库单数；待确认卡点击切对应 Tab；负数卡只展示，不加筛选链接。数量定义：截止库存取 `totals`（全筛选，不受分页影响）；负库存行数取 `negativeRows`（全筛选）；待确认入库/出库单数取 `pending.inbound.total`/`pending.outbound.total`，与 Tab 标题计数同源。数字全部来自同一 as-of 响应。
+
+**仓库汇总**：列 = 仓库、包数、吨数、商品数、负库存行数；数据来自服务端 `warehouseTotals`，不是前端按明细重算；行点击 = 单仓筛选；合计行；1440/1280 不横向滚动。
+
+**Tabs**：
+
+- **库存结果（N）**：仓库、商品（名称+规格）、货主、包数、吨数、数据提示；服务端分页 50/100/200（默认 50），排序 `warehouseCode|productCode|packages|weightGrams`；表底合计取服务端 `totals`；负数行只标「负库存，需核对」+ 数字错误色 + 警示图标，不做整行红底。
+- **待确认入库（N）**：单号、业务日期（有效日期，日期更正 Tooltip 原日期）、仓库、货主、包数、吨数；单号链接 `/inbound/:id`；明确「不计入截止库存汇总」。每类最多 200 条，超过显示「仅显示前 200 条」+ 总数，不静默截断；P6-1 待确认列表不分页。
+- **待确认出库（N）**：单号、业务日期、状态（中文）、仓库、货主、当前待发包数/吨数；列头明确「当前待发」；明确「待发是当前未发量，不是截止日余额」「不计入汇总」；单号链接 `/outbound/:id`。
+
+**导出**：按最近一次成功查询的条件导出 `GET /api/v1/stock/as-of/export`；XLSX 默认、CSV 可选；导出**全部筛选行**（不受当前分页限制）+ 合计行；列 = 仓库/货主/商品/规格/包数/吨数/截止日/数据提示；不含内部编码/UUID；负数标「负库存，需核对」；文件名含截止日；行数超上限 422、网络失败在页面内给中文原因，不静默失败。待确认单据不进入库存结果导出。
+
+**空/错/加载**：未来日期控件禁用 + 快捷禁用，服务端 422 显示中文原因；空结果「该截止日没有已入账库存」+ 调整日期/清空筛选；读取失败保留条件 + 错误 + 重试，不用 0 冒充空；加载 KPI/表格骨架，查询中禁用「查询」并 loading，保留旧结果。
+
+**不做**：写库存、改当前库存/报表默认口径、关账/重述入口、趋势图、修改历史、待确认计入合计、详情页、库存流水结构。
+
+### 0.5 API 与契约（P6-1）
+
+**结论：新增 `GET /api/v1/web/stock/overview`。** 理由：总览需要同一快照下的总 KPI、每仓汇总、Top 商品、库龄、最近 6 条变动和三类提示；复用 `/web/lists/stock` 只能拿分页明细，需多次请求或前端扫全表，无法满足“数字同一快照、不重算”。列表与截止接口只做**向后兼容的字段/筛选扩展**，不新造第二套列表。
+
+#### 0.5.1 `GET /api/v1/web/stock/overview`
+
+- 权限：登录态（admin/operator 均可读）；只读，不写审计/库存/流水。
+- 查询参数：无；严格校验，未知参数 422。
+- 响应（`application/json`，`ok` 包装）：
+
+```
+{
+  source: "inventory",
+  asOf: ISO-8601,
+  watermark: "sha256 hex",
+  totals: {
+    onHand: { packages, weightGrams },
+    pending: { packages, weightGrams },
+    available: { packages, weightGrams },
+    productCount, warehouseCount, ownerCount,
+    pendingDocumentCount
+  },
+  aging: { buckets: [5 个整数克], unagingGrams },
+  warehouses: [{
+    warehouseCode, warehouseName, active,
+    packages, weightGrams,
+    productCount, ownerCount,
+    pending: { packages, weightGrams },
+    available: { packages, weightGrams },
+    aging: { buckets: [5 个整数克], unagingGrams },
+    topProducts: [{ productCode, productName, productModel, packages, weightGrams }]
+  }],
+  recentMovements: [{
+    id, createdAt, type, inventoryLayer,
+    warehouseName, productName, productModel,
+    packagesDelta, weightGramsDelta,
+    piecesDelta?, pieceWeightGrams?, evidenceHref
+  }],
+  alerts: { negativeRows, planGapRows, pendingInboundCount, pendingOutboundCount }
+}
+```
+
+- 口径：`onHand` = 聚合层 + 实桶层（1 件 = 1 包，件重×件数折吨，4 位小数）；影子桶不计；`pending` = 现有待发口径（open/partially_shipped，排除软删、撤销、短关；包/克独立）；`available` = onHand − pending，允许负数；`buckets` 固定顺序 0–30/31–60/61–90/91–180/>180 天，`unagingGrams` 不计入五档；`productCount`/`warehouseCount`/`ownerCount` 去重。
+- `warehouses` 范围：有 live 聚合行（含数量为 0 的行）或有实桶的仓库；停用但仍有库存的仓库必须返回；只有主数据、从未有库存行的空仓库不返回。`warehouseCount` = 返回的仓库数；空仓指返回仓但合计为 0，卡片显示 0 与「该仓库暂无库存」。
+- `pendingDocumentCount` = 有未发余量的 open/partially_shipped 出库单数；`alerts.pendingInboundCount/pendingOutboundCount` 与“截止今天”的 as-of 待确认 `total` 同口径（有效业务日期 ≤ 上海今天）。
+- `topProducts` 每仓最多 2 个，按 `weightGrams` 降序，同吨按商品编码升序；`recentMovements` 最多 6 条，按 `created_at DESC, id DESC`，类型返回库值由 UI 按 `UX_STANDARDS` 映射中文；依据只返回 `/stock/journal?...` 链接，不裸露 UUID。
+- `asOf` 为同一只读快照读取时间；`watermark` 为业务内容摘要（不含 asOf），数据不变时稳定；所有数字来自同一事务/快照，前端不得重算合计。
+- 旧库兼容：未应用 045/049/050 的演练库不得 500；无桶/无粗位置时按可用层返回。P6-1 无新迁移、无新错误码；不要新增 `SCHEMA_NOT_MIGRATED`。
+
+#### 0.5.2 `GET /api/v1/web/lists/stock` 扩展（兼容）
+
+保留现有 `page/pageSize/direction/sortBy/owner/warehouse/product/layer/source|scope/warehouseCodes/productCode`、`items/subtotal/bucketSubtotal/asOf/watermark/viewToken/rowTokens` 语义；本批只增不改名、不删除。
+
+- 行新增：`productModel: string|null`（`master_products.model` 优先，历史 `source_model` 兜底）；`lastMovementAt: string|null`（该仓×货主×商品最近一条库存流水的记录时间，无流水为 null）。
+- 响应新增：
+  - `summary: { onHand:{packages,weightGrams}, pending:{packages,weightGrams}, available:{packages,weightGrams}, productCount }`，为**全部筛选结果**（不是当前页）同快照汇总；`onHand` 为两层合计，`pending/available` 为两层合计口径；分层 onHand 继续取 `subtotal`/`bucketSubtotal`，不重复返回。
+  - `warehouseFacets: [{ warehouseCode, warehouseName, packages, weightGrams, productCount }]`，按“当前 `layer` + 除 `warehouse`/`warehouseCodes` 外的其余筛选”聚合，供仓库条切换；`全部` 值取 `summary.onHand`。
+- 不变：`subtotal` 仍为聚合层全筛选小计，`bucketSubtotal` 仍为件重桶全筛选小计；`items[].packages/weightGrams/onHand/pending/available/layers` 不变；`layer=all|aggregate|bucket` 不变；分页/排序/导出口径不变。
+- 当前页合计仍由前端只加当前页服务端字段（现有 `stockPageTotals`），不把全筛选 `summary` 当页合计；`viewToken`/导出一致性沿用现有实现。
+- P6-1 **不新增**待发/零库存/负库存/计划缺口/库龄/数量范围/最近变动区间筛选参数；查询页不展示对应高级筛选入口。
+
+#### 0.5.3 `GET /api/v1/stock/as-of` 扩展（兼容）
+
+保留 `date` 必填、`warehouse`、`owner`、`product`、未来日期 422、只读、待确认不计合计、负数标记、导出同条件；新增：
+
+- 查询：`page`（默认 1）、`pageSize`（50/100/200，默认 50）、`sortBy`（`warehouseCode|productCode|packages|weightGrams`，默认 `warehouseCode`）、`direction`（`asc|desc`，默认 `asc`）；`date` 未来仍 422 `STOCK_AS_OF_FUTURE`。
+- 行新增：`productModel: string|null`；保留 `packages/weightGrams/negative`。
+- 响应新增：`total/page/pageSize`；`totals.productCount`；`warehouseTotals:[{warehouseCode,warehouseName,packages,weightGrams,productCount,negativeRows}]`；`rows` 只含当前页，`totals` 与 `warehouseTotals` 始终为**全部筛选结果**（不受分页影响）。
+- 待确认：`pending.inbound/outbound` 保留 `items/total/truncated`，每类最多 200；不由分页参数控制；`truncated` 时 UI 显示「仅显示前 200 条」；待确认仍**不进入** `totals`/`warehouseTotals`。
+- 导出：`GET /api/v1/stock/as-of/export` 接受同一筛选（忽略 page/pageSize），导出**全部筛选行** + 合计；不得复用分页后的 `rows` 作为导出源；不含内部编码/UUID。
+- 向下兼容：旧抽屉已删除；无其他消费者依赖 `rows` 不分页的假设。若外部仍调用，`page` 缺省 1、`pageSize` 缺省 50，`totals` 仍全量。
+
+#### 0.5.4 通用
+
+- 所有响应保留 `asOf`/`watermark`；概览、查询、截止各自在自己的快照内一致。
+- 概览与查询（无条件时）的 `onHand/pending/available/productCount` 必须一致；截止是“业务日期 + 已入账流水”口径，允许与当前库存不同，页面必须说明。
+- 无迁移、无新表、无新权限点、无新审计动作；P6-1 所有读接口不得写库存聚合表（`stock_aggregate`；旧库兼容 `stock`）/`stock_buckets`/`stock_journal`/`operation_log`。
+- OpenAPI 生成与契约同步；`npm run openapi` 产物随实现提交。
+
+### 0.6 页面计数
+
+P5-3 后基线（2026-12-07 只读核对 `apps/web/config/routes.ts`）：**32 path / 12 hideInMenu / 18 侧栏 / 报表分析 5 项**；业务页 30 = 18 侧栏 + 2 页头（`/messages`、`/me`）+ 10 隐藏业务路由；独立页 `/user/login`、`/*`。
+
+P6-1 后（目标态）：**34 path / 12 hideInMenu / 20 侧栏 / 报表分析 5 项**；业务页 32 = 20 侧栏 + 2 页头 + 10 隐藏业务路由；独立页仍 2。新增的 2 条为可见侧栏 `/stock/query`、`/stock/as-of`；隐藏路由不变，详情/隐藏路由留 P6-5。
+
+`tests/e2e/sidebar-ia.spec.ts` 与任何路由计数校验同步为 34/20/5；六组名称与顺序不变，库存组 4→6。
+
+### 0.7 P6-1 验收
+
+- **P61-A1 路由/侧栏/计数**：`/stock`、`/stock/query`、`/stock/as-of` 可直达；侧栏库存组 6 项且顺序正确；`routes.ts` 34 path、12 hideInMenu、侧栏 20、报表 5；`/stock/journal` 仍隐藏；无详情路由。
+- **P61-A2 旧链接/下钻**：`/stock?warehouse=...&owner=...&layer=...&page=2` 以 replace 到 `/stock/query?...` 且条件不丢；浏览器返回不回到 `/stock?...`；库龄报表下钻落到 `/stock/query` 并带 `warehouseCodes/productCode/cutoffDay/drilldown`；流水返回来源正确（概览→`/stock`、查询→`/stock/query`、无来源→查询）。
+- **P61-A3 概览**：4 KPI、每仓卡（含停用/空仓）、Top 2、最近 6 条、三类提示；数字来自 overview 同一响应；无 20 条流水/截止抽屉/完整明细；空/错/加载/刷新保留旧值；1440/1280 无页面横滚。
+- **P61-A4 同快照**：同一时点、无写入时，overview 的 `onHand/pending/available/productCount` 与 `/stock/query` 全筛选 `summary` 一致；overview `aging.buckets` 五档之和 + `unagingGrams` = `onHand.weightGrams`；前端不重算；`asOf/watermark` 存在。
+- **P61-A5 查询承接**：三快捷条件（货主/仓库/商品）+ chips + 仓库条 + 全筛选汇总 + 当前页合计；现有筛选/排序/分页/导出/调整/Peek/列设置/保存视图全部可用；老保存视图（kind=stock）可恢复；层视图三种、列头标「合计」、切层保留条件并清分页/排序；1280 关键列可见、表内横滚、页面不横滚。
+- **P61-A6 截止**：独立 URL/刷新/分享；日期/快捷/未来禁用 + 服务端 422；KPI/仓库汇总/三 Tabs/分页/导出；待确认不计合计，出库列头「当前待发」；负数标签+错误色+非整行红底；空/错/加载；1440/1280 筛选两行不溢出。
+- **P61-A7 零副作用**：三页读操作前后库存聚合表（`stock_aggregate`；旧库 `stock`）/`stock_buckets`/`stock_journal`/`operation_log` 指纹不变；无迁移；无新权限点/写链/口径改动。
+- **P61-A8 不做项**：无 P6-2/3/4、仓库/商品详情、库存流水结构、Tab/抽屉复用三页、新 UI 库/字体、历史数据迁移。
+- **P61-A9 证据**：1440/1280 截图（概览/查询/截止 + 空/错/加载 + 停用仓）、定向 E2E/API、页面计数断言、OpenAPI diff；截图只存 `.local/evidence/`，不进 Git。
+
+### 0.8 P6-1 不做与不变量
+
+- 不做 P6-2 异常包、P6-3 循环盘点列表、P6-4 循环盘点详情；不顺手改 `/exceptions`、`/cycle-counts`。
+- 不做仓库库存/商品库存详情页（P6-5）；不新造详情路由、不在三页内嵌详情抽屉。
+- 不改库存流水结构/`/stock/journal` 页面结构；只保留只读与返回来源。
+- 不改库存键、桶键、`stock_journal`、`stock_buckets`、`StockBalance`、库存聚合表结构、报表默认口径、待发/可发/库龄算法、权限与审计。
+- 不新增迁移；不写样本库/预览库/生产；不合并/不 push（由队长按用户批准处理）。
+- 不引入新 UI 库/字体；颜色/间距/圆角只用 token；每页最多 1 个 primary；数字等宽右对齐；吨 4 位、包整数。
 
 ## 1. 定位
 
@@ -163,6 +400,8 @@ B6f（UI-4）需要新增上述库存/流水读模型，原列表仅有在库数
 对账从有操作编号的有效库存流水出发，按仓品匹配有效库存格。缺失格不等于零库存：余额对账标为不平衡，并另列仓库、商品及相关流水条数；正常验收要求缺格数为零。历史流水不重放，也不自动补格。
 
 ## P3-0b 截止日查询抽屉（2026-12-01，实现口径；分支 `codex/inventory-asof`，未合并 master）
+
+> **P6-1 取代（2026-12-07）**：本段所述 `/stock` 页头截止抽屉已由 `/stock/as-of` 独立页取代（§0.4、`DECISION_LOG` P61-8）；本节保留为历史实现口径，P6-1 不再存在该抽屉。
 
 本批在库存概览页头增加只读「截止日查询」入口，按**业务日期**看历史截止库存；不新增侧栏与路由，不改变本页在库/待发/可发、库龄、合计、保存视图与导出的默认口径。实现口径见 `DECISION_LOG`「P3-0a/b 库存真实性」，验收见 [P3_0_ACCEPTANCE.md](./archive/acceptance/P3_0_ACCEPTANCE.md)。
 

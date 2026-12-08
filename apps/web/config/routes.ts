@@ -76,6 +76,18 @@ export default [
     icon: 'database',
     component: './stock',
   },
+  {
+    path: '/stock/query',
+    name: '库存查询',
+    icon: 'search',
+    component: '../features/stock/query-route',
+  },
+  {
+    path: '/stock/as-of',
+    name: '截止库存',
+    icon: 'calendar',
+    component: '../features/stock/as-of-route',
+  },
   { path: '/stock/journal', name: '库存流水', hideInMenu: true, component: './stock-journal' },
   {
     path: '/audit',

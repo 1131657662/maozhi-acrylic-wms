@@ -153,7 +153,7 @@ test('P1_2 看板与库存流水的未知货主给出专用清除动作', async 
 test('P1_2 库存概览显示货主列，默认全部货主时每行可区分', async ({ page }) => {
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
-    await page.goto('/stock');
+    await page.goto('/stock/query');
     const list = page.getByTestId('stock-list');
     await expect(list.getByRole('columnheader', { name: '货主', exact: true })).toBeVisible();
     await expect(list.locator('tbody tr[data-row-key]').first()).toContainText('合成货主');
@@ -283,7 +283,7 @@ for (const width of [1440, 1280])
     for (const path of [
       '/inbound?owner=DEMO-SUPPLIER',
       '/outbound',
-      '/stock?scope=inventory&owner=DEMO-SUPPLIER',
+      '/stock/query?scope=inventory&owner=DEMO-SUPPLIER',
       '/reports/details?owner=DEMO-SUPPLIER',
       '/dashboard?fromDay=2026-11-01&toDay=2026-11-20&owner=DEMO-SUPPLIER',
     ]) {

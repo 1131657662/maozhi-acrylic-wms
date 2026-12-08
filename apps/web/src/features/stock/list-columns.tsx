@@ -1,5 +1,5 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { stockBalanceCopy, tonnes, type WebStockRow } from '@wms/contracts';
+import { listTime, stockBalanceCopy, tonnes, type WebStockRow } from '@wms/contracts';
 import { Button, Space } from 'antd';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
@@ -40,13 +40,28 @@ export function stockListColumns(
     row.bucket.pieces === 0;
   return [
     {
+      title: '仓库',
+      dataIndex: 'warehouseCode',
+      width: 120,
+      sorter: true,
+      render: (_, row) => row.warehouseName,
+    },
+    {
       title: '商品名称',
       dataIndex: 'productName',
-      width: 240,
+      width: 220,
       ellipsis: { showTitle: false },
       fixed: 'left',
       sorter: true,
       hideInSetting: true,
+    },
+    {
+      // 规格取 master_products.model（历史 source_model 兜底）；与商品名同列区，保持左固定。
+      title: '商品规格',
+      dataIndex: 'productModel',
+      width: 160,
+      ellipsis: { showTitle: false },
+      render: (_, row) => row.productModel ?? '—',
     },
     {
       title: '货主',
@@ -90,14 +105,6 @@ export function stockListColumns(
       align: 'right',
       render: (_, row) => <AvailableStock quantity={row.available} />,
     },
-    {
-      title: '商品编码',
-      dataIndex: 'productCode',
-      width: 180,
-      sorter: true,
-      // P2-1：新商品的编码是内部 UUID，只在历史人工编码时展示。
-      render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
-    },
     ...(showRough
       ? [
           {
@@ -125,11 +132,21 @@ export function stockListColumns(
       render: (_, row) => <StockAgingCell {...row} />,
     },
     {
-      title: '仓库',
-      dataIndex: 'warehouseCode',
+      // 可选列，默认隐藏；完整时间线由流水页承载。
+      title: '最近变动',
+      dataIndex: 'lastMovementAt',
+      width: 150,
+      hideInTable: true,
+      render: (_, row) => (row.lastMovementAt ? listTime(row.lastMovementAt) : '—'),
+    },
+    {
+      title: '商品编码',
+      dataIndex: 'productCode',
       width: 180,
       sorter: true,
-      render: (_, row) => row.warehouseName + '（' + row.warehouseCode + '）',
+      // 历史人工编码默认隐藏，列设置开启后才显示；导出仍保留编码列。
+      hideInTable: true,
+      render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
     },
     // 手工调整库存仅管理员可做；合并行还需额外提供「查看件重桶」次操作。
     ...(canAdjust || (merged && onViewBucket) || (showRough && onRoughLocation)

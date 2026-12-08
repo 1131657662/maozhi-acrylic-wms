@@ -298,8 +298,13 @@ test('P3-0c 出库多批次撤销缺省取最晚原流水业务日，as-of 按�
     assert.deepEqual((await readStockAsOf(db, { date: earlierDate })).totals, {
       packages: -1,
       weightGrams: -302500,
+      productCount: 1,
     });
-    assert.deepEqual((await readStockAsOf(db, { date: businessDate })).totals, { packages: 0, weightGrams: 0 });
+    assert.deepEqual((await readStockAsOf(db, { date: businessDate })).totals, {
+      packages: 0,
+      weightGrams: 0,
+      productCount: 0,
+    });
     assert.deepEqual((await readStockAsOf(db, { date: today })).rows, []);
     const audit = await db.get(
       "SELECT before_json,after_json FROM operation_log WHERE action='outbound.reverse' AND target_id=?",
@@ -339,7 +344,11 @@ test('P3-0c 撤销缺省取该单全部流水最晚日：确认+后记更正撤�
       assert.ok(asOf.totals.packages >= 0, `as-of ${day} 包数不得为负`);
       assert.ok(asOf.totals.weightGrams >= 0, `as-of ${day} 吨数不得为负`);
     }
-    assert.deepEqual((await readStockAsOf(db, { date: today })).totals, { packages: 0, weightGrams: 0 });
+    assert.deepEqual((await readStockAsOf(db, { date: today })).totals, {
+      packages: 0,
+      weightGrams: 0,
+      productCount: 0,
+    });
     const audit = await db.get(
       "SELECT before_json,after_json FROM operation_log WHERE action='inbound.reverse' AND target_id=?",
       [target.receipt.id],
@@ -415,6 +424,7 @@ test('P3-0c F1 出库日期更正后继续发货：runtime 与 039 回填口径�
     assert.deepEqual((await readStockAsOf(db, { date: corrected })).totals, {
       packages: -2,
       weightGrams: -605000,
+      productCount: 1,
     });
     assert.deepEqual(
       (await readStockAsOf(db, { date: shiftDay(corrected, -1) })).rows,
@@ -459,6 +469,7 @@ test('P3-0c 日期更正同时移动该单数量更正流水，as-of 净额一�
     assert.deepEqual((await readStockAsOf(db, { date: corrected })).totals, {
       packages: 2,
       weightGrams: 605000,
+      productCount: 1,
     });
   } finally {
     await dispose();

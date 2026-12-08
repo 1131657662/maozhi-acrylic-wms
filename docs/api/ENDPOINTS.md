@@ -32,8 +32,9 @@
 | GET | /api/v1/web/analysis | web | 数据看板聚合；单次只读快照、30秒按日期范围和口径缓存 |
 | POST | /api/v1/stock/peek | web | 本页最多200个仓品，一条只读SQL取各自最近3条有效库存流水 |
 | GET | /api/v1/stock/movements | web | 库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品 |
-| GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记，并返回截止日前未确认入/出库清单 |
-| GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
+| GET | /api/v1/web/stock/overview | web | 库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示 |
+| GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记；rows 服务端分页，totals/warehouseTotals 为全筛选结果，另返回截止日前未确认入/出库清单（不计入合计） |
+| GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；同筛选全部行（忽略分页）+ 合计；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
 | GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
 | POST | /api/v1/stock/bucket-adjustments | web | 桶级手工调整：只调已有实桶件数，货主为桶键必需定位项；不跨货主/不新建桶键/不写聚合层 |
 | GET | /api/v1/stock/bucket-switch/cells | web | 可切 live 聚合库存列表（del=0）：expected 包/克重、可重建提示、切换运行与盘点暂停状态 |
@@ -225,7 +226,7 @@
 | POST | /api/v1/outbound/{id}/void | web | 仅可证未入账且无现场下发风险单据作废；原号不复用 |
 | GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选 |
 | GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总 |
-| GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计与本页待发/可发/FIFO 库龄；统一读取快照 |
+| GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照 |
 | GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON |
 | GET | /api/v1/web/lists/audit/{id} | web | 服务端结构化变化与关联摘要；原始数据需专用入口 |
 | GET | /api/v1/web/lists/{kind}/statuses | web | 入库/出库原始状态选项，保留未知值和空值 |

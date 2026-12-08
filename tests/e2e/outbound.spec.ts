@@ -88,9 +88,9 @@ test('Web 详情核对与一次出库确认', async ({ page, request }) => {
   await page.getByRole('button', { name: '确认发货', exact: true }).click();
   await expect(page.getByText('已出库', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '本次发货', exact: true })).toHaveCount(0);
-  await page.getByText('库存概览', { exact: true }).click();
+  await page.getByText('库存查询', { exact: true }).click();
   await expect(page.getByTestId('source-stock')).toHaveAttribute('data-source', 'inventory');
-  await page.goto('/stock?product=ACR-032');
+  await page.goto('/stock/query?product=ACR-032');
   await expect(
     page
       .getByTestId('stock-list')

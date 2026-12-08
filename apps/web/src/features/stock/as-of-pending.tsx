@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Space, Table, Tooltip, Typography } from 'antd';
+import { Table, Tooltip, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import {
   STOCK_AS_OF_PENDING_LIMIT,
@@ -42,9 +42,9 @@ const outboundColumns: Columns<StockAsOfPendingOutbound> = [
   },
   { title: '仓库', dataIndex: 'warehouseName', width: 140 },
   { title: '货主', dataIndex: 'ownerName', width: 140 },
-  { title: '待发包数', dataIndex: 'packages', width: 100, align: 'right' },
+  { title: '当前待发包数', dataIndex: 'packages', width: 120, align: 'right' },
   {
-    title: '待发吨数',
+    title: '当前待发吨数',
     dataIndex: 'weightGrams',
     width: 110,
     align: 'right',
@@ -53,32 +53,46 @@ const outboundColumns: Columns<StockAsOfPendingOutbound> = [
 ];
 
 /** 待确认清单：截止日前还没入账的入库/出库单据，单独列出以免被误当作已入账数量。 */
-export function AsOfPending({ pending, loading }: { pending: Pending; loading: boolean }) {
-  return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+export function AsOfPendingSection({
+  kind,
+  pending,
+  loading,
+}: {
+  kind: 'inbound' | 'outbound';
+  pending: Pending;
+  loading: boolean;
+}) {
+  if (kind === 'inbound')
+    return (
       <PendingSection testId="as-of-pending-inbound" title={asOfCopy.pendingInbound} page={pending.inbound}>
         <Table<StockAsOfPendingInbound>
           rowKey="documentNo"
           dataSource={pending.inbound.items}
           loading={loading}
           size="small"
+          scroll={{ x: 760 }}
           pagination={false}
           locale={{ emptyText: <EmptyState description={asOfCopy.pendingEmpty} /> }}
           columns={inboundColumns}
         />
       </PendingSection>
-      <PendingSection testId="as-of-pending-outbound" title={asOfCopy.pendingOutbound} page={pending.outbound}>
-        <Table<StockAsOfPendingOutbound>
-          rowKey="documentNo"
-          dataSource={pending.outbound.items}
-          loading={loading}
-          size="small"
-          pagination={false}
-          locale={{ emptyText: <EmptyState description={asOfCopy.pendingEmpty} /> }}
-          columns={outboundColumns}
-        />
-      </PendingSection>
-    </Space>
+    );
+  return (
+    <PendingSection testId="as-of-pending-outbound" title={asOfCopy.pendingOutbound} page={pending.outbound}>
+      <Typography.Paragraph type="secondary" style={{ marginBlock: spacing[4] }}>
+        {asOfCopy.pendingOutboundCurrent}
+      </Typography.Paragraph>
+      <Table<StockAsOfPendingOutbound>
+        rowKey="documentNo"
+        dataSource={pending.outbound.items}
+        loading={loading}
+        size="small"
+        scroll={{ x: 900 }}
+        pagination={false}
+        locale={{ emptyText: <EmptyState description={asOfCopy.pendingEmpty} /> }}
+        columns={outboundColumns}
+      />
+    </PendingSection>
   );
 }
 
@@ -99,7 +113,7 @@ function PendingSection(props: {
         }
       />
       <Typography.Paragraph type="secondary" style={{ marginBlock: spacing[8] }}>
-        {asOfCopy.pendingHint}
+        {asOfCopy.pendingNotCounted} · {asOfCopy.pendingHint}
       </Typography.Paragraph>
       {props.children}
     </section>

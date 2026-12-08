@@ -1,6 +1,8 @@
 import {
   stockMovementQuerySchema,
   stockMovementPageSchema,
+  stockOverviewQuerySchema,
+  stockOverviewSchema,
   stockPeekInputSchema,
   stockPeekSchema,
 } from '@wms/contracts';
@@ -22,5 +24,14 @@ export const stockMovementOperations: Operation[] = [
     query: stockMovementQuerySchema,
     response: stockMovementPageSchema,
     summary: '库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品',
+  },
+  {
+    method: 'get',
+    path: '/web/stock/overview',
+    channel: 'web',
+    query: stockOverviewQuerySchema,
+    response: stockOverviewSchema,
+    summary:
+      '库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示',
   },
 ];

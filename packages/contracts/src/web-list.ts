@@ -87,6 +87,10 @@ export const webStockRowSchema = z.strictObject({
   ownerName: z.string(),
   productCode: z.string(),
   productName: z.string(),
+  /** P6-1：规格取 master_products.model，历史 source_model 兜底。 */
+  productModel: z.string().max(200).nullable(),
+  /** P6-1：该仓库×货主×商品最近一条库存流水的记录时间；无流水为 null。 */
+  lastMovementAt: z.iso.datetime().nullable(),
   /** 合计（聚合层 + 实桶，1 件 = 1 包、件数×件重折吨）；聚合层视图下等于聚合层值。 */
   packages: integer,
   weightGrams: integer,
@@ -124,6 +128,21 @@ export const webOutboundListSchema = z.strictObject({
   matchedTotals: webMatchedTotalsSchema.optional(),
   items: z.array(webOutboundRowSchema),
 });
+/** P6-1：全部筛选结果（不是当前页）同快照汇总；onHand 为聚合层 + 实桶合计。 */
+export const webStockSummarySchema = z.strictObject({
+  onHand: webStockQuantitySchema,
+  pending: webStockQuantitySchema,
+  available: webStockQuantitySchema,
+  productCount: integer.nonnegative(),
+});
+/** P6-1 仓库条：按当前 layer + 除 warehouse/warehouseCodes 外的其余筛选聚合。 */
+export const webStockWarehouseFacetSchema = z.strictObject({
+  warehouseCode: z.string(),
+  warehouseName: z.string(),
+  packages: integer,
+  weightGrams: integer,
+  productCount: integer.nonnegative(),
+});
 export const webStockListSchema = z.strictObject({
   ...envelope,
   source: inventoryScopeResult,
@@ -131,6 +150,8 @@ export const webStockListSchema = z.strictObject({
   subtotal: z.strictObject({ packages: integer, weightGrams: integer }),
   // 聚合层（stock）小计；件重桶单独汇总，页面按层展示，不得把两层混成一列。
   bucketSubtotal: webStockQuantitySchema,
+  summary: webStockSummarySchema,
+  warehouseFacets: z.array(webStockWarehouseFacetSchema),
   asOf: z.iso.datetime(),
   watermark: z.string().regex(/^[a-f0-9]{64}$/),
 });
@@ -142,5 +163,7 @@ export const webAuditListSchema = z.strictObject({
 export type WebInboundRow = z.infer<typeof webInboundRowSchema>;
 export type WebOutboundRow = z.infer<typeof webOutboundRowSchema>;
 export type WebStockRow = z.infer<typeof webStockRowSchema>;
+export type WebStockSummary = z.infer<typeof webStockSummarySchema>;
+export type WebStockWarehouseFacet = z.infer<typeof webStockWarehouseFacetSchema>;
 export type WebAuditRow = z.infer<typeof webAuditRowSchema>;
 export type WebAuditDetail = z.infer<typeof webAuditDetailSchema>;

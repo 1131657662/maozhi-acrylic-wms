@@ -6,7 +6,7 @@ import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 const pages = [
   { kind: 'inbound', path: '/inbound', field: 'keyword', prefix: 'WL-RK-', label: '搜索入库单', sort: '登记时间' },
   { kind: 'outbound', path: '/', field: 'keyword', prefix: 'WL-CK-', label: '搜索出库单', sort: '建单时间' },
-  { kind: 'stock', path: '/stock', field: 'product', prefix: 'WL-P', label: '商品', sort: '库存包数（合计）' },
+  { kind: 'stock', path: '/stock/query', field: 'product', prefix: 'WL-P', label: '商品', sort: '库存包数（合计）' },
   { kind: 'audit', path: '/audit', field: 'action', prefix: 'list.fixture', label: '操作类型', sort: '时间' },
 ] as const;
 
@@ -68,21 +68,28 @@ for (const item of pages) {
       String(expected.data.items[0].id),
     );
     await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
-    const input =
-      item.kind === 'audit'
-        ? page.getByRole('textbox', { name: '关键字' })
-        : item.field === 'keyword'
-          ? page.getByRole('searchbox', { name: item.label })
-          : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
-    await input.fill('NO-MATCH');
-    await input.press('Enter');
+    if (item.kind === 'stock') {
+      // 查询页商品条件已改为主数据联想；无匹配走 URL 兼容旧文本参数。
+      await page.goto('/stock/query?product=NO-MATCH');
+    } else {
+      const input =
+        item.kind === 'audit'
+          ? page.getByRole('textbox', { name: '关键字' })
+          : item.field === 'keyword'
+            ? page.getByRole('searchbox', { name: item.label })
+            : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
+      await input.fill('NO-MATCH');
+      await input.press('Enter');
+    }
     await expect(
       page.getByText(
         item.kind === 'audit'
           ? '该时间范围内没有操作记录'
           : item.kind === 'inbound'
             ? '暂无匹配单据'
-            : '没有符合条件的记录，可调整筛选条件或重置后重试',
+            : item.kind === 'stock'
+              ? '未找到该商品'
+              : '没有符合条件的记录，可调整筛选条件或重置后重试',
       ),
     ).toBeVisible();
     await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);

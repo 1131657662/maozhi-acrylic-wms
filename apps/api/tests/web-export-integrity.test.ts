@@ -54,17 +54,55 @@ test('B1b2 whitelist/source/idempotency guards and empty range reject explicitly
     const { input } = await exportInput(f, 'stock');
     const post = (body: object) =>
       f.api.post('/api/v1/web/exports').set('Cookie', f.cookie).set('Origin', 'http://localhost:5173').send(body);
-    await post({ ...input, columns: ['productName', 'secret'] }).expect(422);
+    // P6-1 T13：stock 导出兼容旧 productName-first 与新 warehouseName-first；未知/重复列仍 422。
+    await post({ ...input, requestId: randomUUID(), columns: ['productName', 'secret'] }).expect(422);
+    await post({ ...input, requestId: randomUUID(), columns: ['warehouseName', 'secret'] }).expect(422);
+    await post({ ...input, requestId: randomUUID(), columns: ['warehouseName', 'custom:contract_no'] }).expect(422);
+    await post({ ...input, requestId: randomUUID(), columns: ['warehouseName', 'warehouseName'] }).expect(422);
     await post({ ...input, query: { ...input.query, source: 'all' } }).expect(422);
+    // 旧保存视图列序（productName-first）继续可用。
     await f.service.create(input, actor);
     await waitExport(f, input.requestId);
+    // 新视图列序（warehouseName-first）同样可用。
+    const newOrder = await f.service.create(
+      {
+        ...input,
+        requestId: randomUUID(),
+        columns: [
+          'warehouseName',
+          'productName',
+          'productModel',
+          'ownerName',
+          'packages',
+          'weightGrams',
+          'pending',
+          'available',
+          'agingOver90Grams',
+          'unagingGrams',
+          'lastMovementAt',
+          'warehouseCode',
+          'productCode',
+        ],
+      },
+      actor,
+    );
+    const newResult = await waitExport(f, newOrder.id);
+    assert.equal(newResult.state, 'ready', newResult.error ?? '');
+    assert.equal(newResult.columns[0]!.label, '仓库');
     await post({ ...input, scope: 'page' }).expect(409);
     const query = { ...input.query, product: 'NO-SUCH-EXPORT-FIXTURE' };
     const empty = await f.api.get('/api/v1/web/lists/stock').query(query).set('Cookie', f.cookie).expect(200);
     const next = { ...input, requestId: randomUUID(), query, viewToken: empty.body.data.viewToken };
     await f.service.create(next, actor);
     assert.equal((await waitExport(f, next.requestId)).errorCode, 'EXPORT_EMPTY');
-    await evidence('B1B2_GUARDS', { illegalColumn: 422, crossSource: 422, changedRetry: 409, empty: 'EXPORT_EMPTY' });
+    await evidence('B1B2_GUARDS', {
+      illegalColumn: 422,
+      oldColumnOrder: 'ready',
+      newColumnOrder: 'ready',
+      crossSource: 422,
+      changedRetry: 409,
+      empty: 'EXPORT_EMPTY',
+    });
   } finally {
     await f.dispose();
   }

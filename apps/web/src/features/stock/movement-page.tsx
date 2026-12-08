@@ -28,7 +28,7 @@ export function StockMovementPage() {
     location.state !== null &&
     'returnTo' in location.state &&
     typeof location.state.returnTo === 'string' &&
-    location.state.returnTo.startsWith('/stock?')
+    isValidStockReturn(location.state.returnTo)
       ? location.state.returnTo
       : undefined;
   const query = useStockMovements(parsed.success ? parsed.data : undefined);
@@ -70,7 +70,7 @@ export function StockMovementPage() {
     <PageShell title={copy.title} icon={<HistoryOutlined />} description={copy.description}>
       <Card
         title={<SectionTitle title={copy.title} />}
-        extra={<Link to={returnTo ?? '/stock'}>{copy.returnToStock}</Link>}
+        extra={<Link to={returnTo ?? '/stock/query'}>{copy.returnToStock}</Link>}
       >
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <div data-testid="movement-owner-scope">
@@ -117,4 +117,9 @@ export function StockMovementPage() {
       </Card>
     </PageShell>
   );
+}
+
+/** 流水返回只接受库存概览或库存查询；其他来源回退查询页。 */
+function isValidStockReturn(value: string): boolean {
+  return value === '/stock' || value === '/stock/query' || value.startsWith('/stock?') || value.startsWith('/stock/query?');
 }

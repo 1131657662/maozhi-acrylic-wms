@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { InboxOutlined } from '@ant-design/icons';
 import { ProFormText } from '@ant-design/pro-components';
-import { Segmented } from 'antd';
+import { Button, Segmented, Space } from 'antd';
 import type { StockBucketRow, WebStockRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
-import { ListFilters, WarehouseFilter } from '../../components/BusinessList/filters';
+import { ListFilters } from '../../components/BusinessList/filters';
 import { OwnerFormField } from '../../components/owner-filter/owner-field';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
@@ -14,21 +14,22 @@ import { businessCopy } from '../../business-copy';
 import { useIsAdmin } from '../auth/role-gate';
 import { webListKeys } from '../web-lists/keys';
 import { AdjustmentDrawer } from './adjustment-drawer';
-import { StockAsOfEntry } from './as-of-panel';
 import { StockBucketPanel } from './bucket-panel';
 import { bucketCopy } from './bucket-copy';
 import { bucketPieceWeightGrams } from './bucket-params';
-import { StockJournal } from './journal';
 import { stockListColumns } from './list-columns';
 import { StockListSubtotal } from './list-subtotal';
 import { stockPageCopy } from './stock-copy';
 import { stockTableSummary } from './table-summary';
+import { StockQueryChips } from './query-chips';
+import { StockWarehouseBar } from './query-warehouse-bar';
 import { useStockPeek } from './use-stock-peek';
 import { MovementDrawer } from './movement-drawer';
-import { useLocation, useSearchParams } from '@umijs/max';
+import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { reportInteractionCopy } from '../reports/interaction-copy';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
+import { ProductMasterField, WarehouseMasterField } from './stock-master-fields';
 
 type StockLayer = 'all' | 'aggregate' | 'bucket';
 
@@ -136,18 +137,26 @@ export function StockWorkspace() {
         )}
         filters={<StockFilters state={state} layer={layer} />}
         beforeResults={
-          <Toolbar>
-            <Segmented
-              aria-label={bucketCopy.layerLabel}
-              value={layer}
-              onChange={(value) => switchLayer(value as StockLayer)}
-              options={[
-                { label: bucketCopy.layerAll, value: ALL_LAYER },
-                { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
-                { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
-              ]}
+          <>
+            <StockQueryChips state={state} facets={stockListQuery.data?.warehouseFacets ?? []} />
+            <StockWarehouseBar
+              facets={stockListQuery.data?.warehouseFacets ?? []}
+              params={state.params}
+              change={state.change}
             />
-          </Toolbar>
+            <Toolbar>
+              <Segmented
+                aria-label={bucketCopy.layerLabel}
+                value={layer}
+                onChange={(value) => switchLayer(value as StockLayer)}
+                options={[
+                  { label: bucketCopy.layerAll, value: ALL_LAYER },
+                  { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
+                  { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
+                ]}
+              />
+            </Toolbar>
+          </>
         }
         summary={
           bucketView ? undefined : (
@@ -158,6 +167,7 @@ export function StockWorkspace() {
               <StockListSubtotal
                 subtotal={stockListQuery.data?.subtotal}
                 bucketSubtotal={stockListQuery.data?.bucketSubtotal}
+                summary={stockListQuery.data?.summary}
               />
             </>
           )
@@ -192,9 +202,7 @@ export function StockWorkspace() {
         }
         tableSummary={bucketView ? undefined : stockTableSummary}
         expandable={expandable}
-      >
-        <StockJournal />
-      </BusinessList>
+      />
       {selected && <AdjustmentDrawer row={selected} onClose={() => setSelected(null)} />}
       {journalRow && (
         <MovementDrawer
@@ -212,10 +220,16 @@ export function StockWorkspace() {
 
 function StockFilters({ state, layer }: { state: ListState; layer: StockLayer }) {
   return (
-    <ListFilters state={state} collapsed={false}>
+    <ListFilters state={state} collapsed={false} primarySearch>
       <OwnerFormField />
-      <ProFormText name="product" label="商品" placeholder="商品名称或编码" />
-      <WarehouseFilter />
+      <ProFormText name="warehouse" hidden />
+      <ProFormText name="product" hidden />
+      <WarehouseMasterField
+        name="warehouseCodes"
+        initialValue={state.params.warehouseCodes}
+        clearLegacy="warehouse"
+      />
+      <ProductMasterField name="productCode" initialValue={state.params.productCode} clearLegacy="product" />
       {layer === BUCKET_LAYER && (
         <>
           <ProFormText
@@ -253,20 +267,22 @@ function stockListConfig(
 ) {
   return {
     name: 'stock' as const,
-    title: stockPageCopy.title,
+    title: stockPageCopy.queryTitle,
     icon: <InboxOutlined />,
-    description: stockPageCopy.description,
+    description: stockPageCopy.queryDescription,
     columns: stockListColumns(onAdjust, canAdjust, layer, onViewBucket, onRoughLocation),
     emptyText: (
       <OwnerEmpty
         state={state}
-        fallback={<EmptyState description={stockPageCopy.emptyList} />}
+        fallback={<StockEmptyState state={state} />}
         description="该货主暂无库存"
       />
     ),
     extra: (
       <Toolbar>
-        <StockAsOfEntry />
+        <Link to="/stock/journal" data-testid="stock-all-movements">
+          查看全部流水
+        </Link>
         <span data-testid="stock-source-label">
           <StatusTag status={businessCopy.outboundStock1} />
         </span>
@@ -276,4 +292,27 @@ function stockListConfig(
     designViewToolbar: true,
     resultCardTitle: stockPageCopy.listSection,
   };
+}
+
+/** §0.3 空态：普通无结果与商品精确无结果分开，并提供清空/查看全部动作。 */
+function StockEmptyState({ state }: { state: ListState }) {
+  const productFiltered = Boolean(state.params.productCode || state.params.product);
+  return (
+    <EmptyState
+      description={productFiltered ? '未找到该商品' : '没有符合条件的库存'}
+      action={
+        <Space size={8} wrap>
+          <Button onClick={() => state.reset()}>清空条件</Button>
+          <Button
+            type="primary"
+            onClick={() =>
+              state.change({ product: '', productCode: '', warehouse: '', warehouseCodes: '', page: '1' })
+            }
+          >
+            查看全部库存
+          </Button>
+        </Space>
+      }
+    />
+  );
 }

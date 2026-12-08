@@ -62,7 +62,7 @@ for (const kind of ['inbound', 'stock'] as const) {
       page.waitForResponse(
         (response) => new URL(response.url()).pathname === `/api/v1/web/lists/${kind}` && response.ok(),
       ),
-      page.goto(stock ? '/stock?product=WL-P000001' : '/inbound?keyword=WL-RK-000001'),
+      page.goto(stock ? '/stock/query?product=WL-P000001' : '/inbound?keyword=WL-RK-000001'),
     ]);
     const list = page.getByTestId(`${kind}-list`);
     await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);

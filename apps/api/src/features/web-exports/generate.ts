@@ -57,9 +57,12 @@ export function requestedFields(request: ExportRequest, extra: ListField[] = [])
   }
   const fields = request.columns.map((key) => allowed.find((f) => f.key === key));
   const identityKey = base[0]!.key;
-  const hasIdentity = request.kind === 'inbound' || request.kind === 'outbound'
-    ? request.columns.includes(identityKey)
-    : request.columns[0] === identityKey;
+  // P6-1 T13：stock 导出同时兼容旧保存视图（productName 首列）与新视图（warehouseName 首列）。
+  // 不按首列判定 identity；未知列、重复列、空列仍由下面的 allowed/Set/schema 校验拒绝。
+  const hasIdentity =
+    request.kind === 'inbound' || request.kind === 'outbound'
+      ? request.columns.includes(identityKey)
+      : request.kind === 'stock' || request.columns[0] === identityKey;
   if (fields.some((f) => !f) || new Set(request.columns).size !== fields.length || !hasIdentity)
     throw new AppError('EXPORT_COLUMNS', '导出列不合法，请刷新列设置', 422);
   return fields.filter((f): f is ListField => !!f);

@@ -31,6 +31,7 @@ export async function columnMetrics(page: Page, kind: string) {
 }
 
 export async function revealTableCell(target: Locator) {
+  await target.scrollIntoViewIfNeeded();
   await expect(target).toBeVisible();
   await target.evaluate((node) => {
     const header = node.closest<HTMLElement>('th,td')!;

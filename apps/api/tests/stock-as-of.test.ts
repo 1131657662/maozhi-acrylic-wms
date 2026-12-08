@@ -103,8 +103,21 @@ test('P3-0b 截止库存按业务日期聚合、负数标记与待确认清单',
       },
       { packages: -1, weightGrams: -302500, negative: true },
     );
-    assert.deepEqual(asOfMid.totals, { packages: -1, weightGrams: -302500 });
+    assert.deepEqual(asOfMid.totals, { packages: -1, weightGrams: -302500, productCount: 1 });
     assert.equal(asOfMid.negativeRows, 1);
+    assert.equal(asOfMid.total, 1);
+    assert.equal(asOfMid.page, 1);
+    assert.equal(asOfMid.pageSize, 50);
+    assert.deepEqual(asOfMid.warehouseTotals, [
+      {
+        warehouseCode: 'DEMO-WH',
+        warehouseName: '合成仓库',
+        packages: -1,
+        weightGrams: -302500,
+        productCount: 1,
+        negativeRows: 1,
+      },
+    ]);
     assert.equal(asOfMid.pending.inbound.total, 1);
     assert.equal(asOfMid.pending.outbound.total, 1);
     assert.deepEqual(asOfMid.pending.inbound.items[0]?.documentNo, pendingInbound.receiptNo);
@@ -126,12 +139,13 @@ test('P3-0b 截止库存按业务日期聚合、负数标记与待确认清单',
       asOfEnd.rows.map((row) => [row.packages, row.weightGrams, row.negative]),
       [[1, 302500, false]],
     );
-    assert.deepEqual(asOfEnd.totals, { packages: 1, weightGrams: 302500 });
+    assert.deepEqual(asOfEnd.totals, { packages: 1, weightGrams: 302500, productCount: 1 });
     assert.equal(asOfEnd.negativeRows, 0);
 
     const empty = await readStockAsOf(db, { date: beforeAll });
     assert.deepEqual(empty.rows, []);
-    assert.deepEqual(empty.totals, { packages: 0, weightGrams: 0 });
+    assert.deepEqual(empty.totals, { packages: 0, weightGrams: 0, productCount: 0 });
+    assert.deepEqual(empty.warehouseTotals, []);
     assert.equal(empty.pending.inbound.total, 0);
     assert.equal(empty.pending.outbound.total, 0);
 
@@ -190,12 +204,16 @@ test('P3-0b 截止日未来 422、非法日期 422，撤销/调整/盘点各按�
       randomUUID(),
       actor,
     );
-    assert.deepEqual((await readStockAsOf(db, { date: today })).totals, { packages: 2, weightGrams: 605000 });
+    assert.deepEqual((await readStockAsOf(db, { date: today })).totals, {
+      packages: 2,
+      weightGrams: 605000,
+      productCount: 1,
+    });
 
     const stocktake = await counted(db, { packages: 7, weightGrams: 2102500 });
     await postStocktake(db, postCommand(stocktake));
     const afterStocktake = await readStockAsOf(db, { date: today });
-    assert.deepEqual(afterStocktake.totals, { packages: 1, weightGrams: 302500 });
+    assert.deepEqual(afterStocktake.totals, { packages: 1, weightGrams: 302500, productCount: 1 });
     assert.equal(
       (await readStockAsOf(db, { date: previousEnd })).totals.packages,
       0,
@@ -228,8 +246,8 @@ test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数�
       .split('\r\n');
     assert.equal(lines[0], STOCK_AS_OF_EXPORT_HEADERS.join(','));
     assert.equal(lines.length, 3, '表头 + 一行数据 + 合计');
-    assert.equal(lines[1], '合成仓库,合成货主,腈纶原料 · 合成样本,-1,-0.3025,' + mid + ',负库存，需核对');
-    assert.equal(lines[2], `合计,,,-1,-0.3025,${mid},`);
+    assert.equal(lines[1], '合成仓库,合成货主,腈纶原料 · 合成样本,,-1,-0.3025,' + mid + ',负库存，需核对');
+    assert.equal(lines[2], `合计,,,,-1,-0.3025,${mid},`);
     for (const hidden of ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', '00000000-'])
       assert.equal(text.includes(hidden), false, `导出不得出现内部标识 ${hidden}`);
 
@@ -245,17 +263,18 @@ test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数�
     assert.equal(sheet.getRow(2).getCell(1).text, '合成仓库');
     assert.equal(sheet.getRow(2).getCell(2).text, '合成货主');
     assert.equal(sheet.getRow(2).getCell(3).text, '腈纶原料 · 合成样本');
-    assert.equal(sheet.getRow(2).getCell(4).value, -1);
-    assert.equal(sheet.getRow(2).getCell(5).text, '-0.3025');
-    assert.equal(sheet.getRow(2).getCell(6).text, mid);
-    assert.equal(sheet.getRow(2).getCell(7).text, '负库存，需核对');
+    assert.equal(sheet.getRow(2).getCell(4).text, '');
+    assert.equal(sheet.getRow(2).getCell(5).value, -1);
+    assert.equal(sheet.getRow(2).getCell(6).text, '-0.3025');
+    assert.equal(sheet.getRow(2).getCell(7).text, mid);
+    assert.equal(sheet.getRow(2).getCell(8).text, '负库存，需核对');
     assert.equal(sheet.getRow(3).getCell(1).text, '合计');
-    assert.equal(sheet.getRow(3).getCell(4).text, '-1');
+    assert.equal(sheet.getRow(3).getCell(5).text, '-1');
 
     const positive = await exportStockAsOf(db, { date: previousEnd, format: 'csv' });
     assert.equal(
       positive.buffer.toString('utf8').split('\r\n')[1],
-      `合成仓库,合成货主,腈纶原料 · 合成样本,1,0.3025,${previousEnd},`,
+      `合成仓库,合成货主,腈纶原料 · 合成样本,,1,0.3025,${previousEnd},`,
     );
     console.log(`P3B_EXPORT csv=${lines.length}行 xlsx=截止库存列/负数提示 名称-only=true`);
   } finally {
@@ -271,7 +290,11 @@ test('P3-0b HTTP：Web 会话可查截止库存与导出，未登录 401、未�
     assert.equal(read.body.data.date, today);
     assert.equal(read.body.data.cutoff, `${today}T23:59:59.999+08:00`);
     assert.deepEqual(read.body.data.rows, []);
-    assert.deepEqual(read.body.data.totals, { packages: 0, weightGrams: 0 });
+    assert.deepEqual(read.body.data.totals, { packages: 0, weightGrams: 0, productCount: 0 });
+    assert.equal(read.body.data.total, 0);
+    assert.equal(read.body.data.page, 1);
+    assert.equal(read.body.data.pageSize, 50);
+    assert.deepEqual(read.body.data.warehouseTotals, []);
     assert.equal(read.body.data.pending.inbound.total, 0);
     assert.equal(read.body.data.pending.outbound.total, 0);
 

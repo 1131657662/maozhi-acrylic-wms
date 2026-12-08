@@ -6,12 +6,12 @@ import {
   stockAsOfCopy,
   stockAsOfExportQuerySchema,
   type StockAsOf,
-  type StockAsOfExportQuery,
+  type StockAsOfExportQueryInput,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { csvCell } from '../web-exports/csv-writer.ts';
-import { readStockAsOf } from './as-of.ts';
+import { readStockAsOfAll } from './as-of.ts';
 
 export interface StockAsOfFile {
   filename: string;
@@ -19,9 +19,10 @@ export interface StockAsOfFile {
   buffer: Buffer;
 }
 
-export async function exportStockAsOf(db: Database, input: StockAsOfExportQuery): Promise<StockAsOfFile> {
+export async function exportStockAsOf(db: Database, input: StockAsOfExportQueryInput): Promise<StockAsOfFile> {
   const query = stockAsOfExportQuerySchema.parse(input);
-  const data = await readStockAsOf(db, query);
+  // 导出全部筛选行，不复用分页后的 rows。
+  const data = await readStockAsOfAll(db, query);
   if (data.rows.length > WEB_EXPORT_MAX_ROWS)
     throw new AppError('EXPORT_TOO_LARGE', stockAsOfCopy.exportTooLarge, 422, { actualRows: data.rows.length });
   return {
@@ -40,6 +41,7 @@ function rowCells(data: StockAsOf, row: StockAsOf['rows'][number]): (string | nu
     row.warehouseName,
     row.ownerName,
     row.productName,
+    row.productModel ?? '',
     row.packages,
     tonnes(row.weightGrams),
     data.date,
@@ -47,7 +49,7 @@ function rowCells(data: StockAsOf, row: StockAsOf['rows'][number]): (string | nu
   ];
 }
 function totalCells(data: StockAsOf): (string | number)[] {
-  return ['合计', '', '', data.totals.packages, tonnes(data.totals.weightGrams), data.date, ''];
+  return ['合计', '', '', '', data.totals.packages, tonnes(data.totals.weightGrams), data.date, ''];
 }
 
 async function xlsxBuffer(data: StockAsOf): Promise<Buffer> {
@@ -57,6 +59,7 @@ async function xlsxBuffer(data: StockAsOf): Promise<Buffer> {
     { header: '仓库', width: 22 },
     { header: '货主', width: 22 },
     { header: '商品', width: 32 },
+    { header: '规格', width: 20 },
     { header: '包数', width: 12 },
     { header: '吨数', width: 16 },
     { header: '截止日', width: 14 },
@@ -73,8 +76,8 @@ function csvBuffer(data: StockAsOf): Buffer {
   const header = [...STOCK_AS_OF_EXPORT_HEADERS];
   const lines = [
     line(header, header.map(() => true)),
-    ...data.rows.map((row) => line(rowCells(data, row), [true, true, true, false, false, false, true])),
-    line(totalCells(data), [true, true, true, false, false, false, true]),
+    ...data.rows.map((row) => line(rowCells(data, row), [true, true, true, true, false, false, false, true])),
+    line(totalCells(data), [true, true, true, true, false, false, false, true]),
   ];
   return Buffer.from(`\ufeff${lines.join('\r\n')}\r\n`, 'utf8');
 }

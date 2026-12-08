@@ -120,7 +120,8 @@
       "tests/e2e/stock-rough-location.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
-      "tests/e2e/stock-source.spec.ts"
+      "tests/e2e/stock-source.spec.ts",
+      "tests/e2e/stock-three-pages.spec.ts"
     ],
     "apps/web/src/features/stocktake/": [
       "tests/e2e/stocktake-blind.spec.ts",

@@ -193,9 +193,15 @@ test('只有桶库存的仓品出现在全部层；可查看件重桶，不提�
   await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
 
   // 空范围：全部层合并列表给出空态，汇总按现有口径显示缺值。
-  await page.goto('/stock?product=nonexistent-p3-3b2b2');
-  await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
+  await page.goto('/stock/query?product=nonexistent-p3-3b2b2');
+  await expect(page.getByText('未找到该商品', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '清空条件' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '查看全部库存' })).toBeVisible();
   await expect(page.locator('[data-summary-field="packages"]')).toHaveText('—');
+  await page.goto('/stock/query?warehouse=nonexistent-p3-3b2b2');
+  await expect(page.getByText('没有符合条件的库存', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '清空条件' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '查看全部库存' })).toBeVisible();
   await screenshotWidths(page, 'p3-3b2b2-stock-all-layers-empty');
 });
 

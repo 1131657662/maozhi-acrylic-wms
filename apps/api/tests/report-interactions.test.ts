@@ -105,5 +105,6 @@ test('B7a-3 six drilldowns whitelist conditions, preserve basis, clip month and 
   assert.equal(canOpenStock(params), false);
   assert.equal(rowDrilldown('report-aging', params, row), undefined);
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-  assert.match(rowDrilldown('report-aging', { ...params, cutoffDay: today }, row)!, /^\/stock\?/);
+  // P61-2：报表库龄下钻已改到查询页 `/stock/query?...`；旧 `/stock?...` 断言过期（2026-12-08 T15）。
+  assert.match(rowDrilldown('report-aging', { ...params, cutoffDay: today }, row)!, /^\/stock\/query\?/);
 });

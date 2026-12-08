@@ -1,6 +1,7 @@
 import type { Key } from 'react';
 import type { ListTableProps } from './table-types';
 import { ExportPanel } from '../../features/web-exports/panel';
+import { stockListFields } from '@wms/contracts';
 
 const outboundWeightFields: Record<string, string> = {
   plannedPackages: 'plannedWeightGrams',
@@ -30,7 +31,9 @@ export function ListExportPanel<Row extends { id: Key }>({
               ? columnPrefs.visible.flatMap((key) => {
                   return outboundWeightFields[key] ? [key, outboundWeightFields[key]!] : [key];
                 })
-              : columnPrefs.visible,
+              : name === 'stock'
+                ? stockListFields(state.params.layer === 'aggregate' ? 'aggregate' : 'all').map((field) => field.key)
+                : columnPrefs.visible,
           viewToken: data.viewToken ?? '',
           selected: selection.keys.map((id) => ({ id: String(id), token: selection.tokens[String(id)] ?? '' })),
           total: data.total,
