@@ -28,3 +28,57 @@
   outline: 2px solid var(--wms-color-primary);
   outline-offset: -2px;
 }
+
+.cycle-count-detail .ant-table-thead > tr > th {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+.cycle-count-detail .ant-table-tbody > tr > td {
+  height: 44px;
+  padding-block: 0;
+}
+
+.cycle-count-detail .ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle-count-detail .ant-descriptions-item-label {
+  color: var(--wms-color-text-secondary);
+}
+
+.cycle-count-detail-page {
+  min-height: calc(100dvh - 120px);
+}
+
+.cycle-count-detail-page > * {
+  min-width: 0;
+}
+
+.cycle-count-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-16);
+  min-height: 64px;
+  margin-block-start: auto;
+  padding-block: var(--wms-space-8);
+  padding-inline: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border-top: 1px solid var(--wms-color-border);
+}
+
+.cycle-count-action-bar > span {
+  color: var(--wms-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cycle-count-action-bar-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--wms-space-8);
+}

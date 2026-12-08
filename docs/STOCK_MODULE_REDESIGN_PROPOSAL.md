@@ -430,7 +430,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
 
 ---
 
-## 8. 仓库库存 `/stock/warehouses/:code`（P6-5 后置；P6-1 不实施、不建路由）
+## 8. 仓库库存 `/stock/warehouses/:code`（P6-5 实施口径见 §18；P6-1 不实施、不建路由）
 
 ### 8.1 页面目标
 
@@ -481,7 +481,7 @@ KPI 条（4 张）：结论数字 + 一句辅助
 
 ---
 
-## 9. 商品库存 `/stock/products/:code`（P6-5 后置；P6-1 不实施、不建路由）
+## 9. 商品库存 `/stock/products/:code`（P6-5 实施口径见 §18；P6-1 不实施、不建路由）
 
 ### 9.1 页面目标
 
@@ -822,3 +822,176 @@ KPI 条（4 张）：结论数字 + 一句辅助
 - 京东物流供应链大屏设计实践（指标一致性/指标分层）：<https://www.modb.pro/db/1899743523923046400>
 - Ant Design Pro `StatisticCard`：<https://procomponents.ant.design/components/statistic-card>
 - Ant Design Pro `ProTable`：<https://procomponents.ant.design/components/table>
+
+---
+
+## 18. P6-5 仓库/商品库存详情实施口径（生效，2026-12-08 requirements 门禁通过；实现未开始）
+
+> 基线 `master@e1fa431c`（P6-1/P6-2/P6-3 已合并；预览 P6-3 head `3f37beee`）；工作区 `.local/p6-4-5-work`、分支 `codex/p6-4-5-stock-details`。P6-4（循环盘点详情/读数）与 P6-5 合并为一个发布单元；本节把 §8/§9/§13 的最终态固化为可施工口径，字段级细节以本节为准。
+
+### 18.1 范围、路由、计数与不变量
+
+- 新增两个**隐藏**路由：`/stock/warehouses/:code` 仓库库存详情、`/stock/products/:code` 商品库存详情；**不新增侧栏项/菜单组/权限点**，不改变库存组 6 项。
+- **计数：P6-5 后最终 36 path / 14 hideInMenu / 20 侧栏 / 5 报表**；业务页 34 = 20 侧栏 + 2 页头（消息中心、个人中心）+ 12 隐藏业务路由（原 10 条 + 本次 2 条）。P6-4 只重做已有隐藏详情，不改变计数；合并发布单元以 **36/14/20/5** 为最终验收数字。
+- API：新增 2 个只读详情查询（§18.5）；复用现有总览/列表/桶/流水/待发/主数据只读能力；调整入口复用现有 `POST /stock/adjustments`、`POST /stock/bucket-adjustments` 与抽屉，**不新增写接口/写链/事务/锁语义**。
+- **无迁移**（下一号 058 不动）；不改库存键/桶键/`stock_aggregate`/`stock_buckets`/`stock_journal`/`StockBalance`/报表默认口径/待发/可发/库龄算法；不新增权限点/审计动作；所有读接口零写入，读操作前后库存/流水/审计指纹不变。
+- 不新增侧栏「仓库库存」「商品库存」入口；详情只从库存概览仓库卡、库存查询仓库条/商品行、流水返回来源进入。
+
+### 18.2 路由、入口与返回来源
+
+- `/stock/warehouses/:code`、`/stock/products/:code` 均 `hideInMenu: true`；面包屑首段「库存查询」，第二段为仓库名/商品名；页头左侧返回箭头优先回来源页（保留筛选/页码），无来源回 `/stock/query`。
+- 入口（P6-5 内接通，不新增路由）：
+  - 概览每仓卡「查看仓库」/仓库名 → `/stock/warehouses/:code`；
+  - 查询页仓库条/仓库卡片 → `/stock/warehouses/:code?<保留 owner/product/layer 条件>`；
+  - 查询页商品名链接/行双击 → `/stock/products/:code?warehouse=<当前仓>&<保留 owner 条件>`；
+  - 仓库详情商品行/商品名 → `/stock/products/:code?warehouse=<当前仓>`；商品详情仓库行 → `/stock/warehouses/:code?product=<当前商品>`；
+  - 流水「返回来源」支持仓库/商品详情（`returnTo` 白名单扩展到 `/stock/warehouses/`、`/stock/products/`），仍回原详情；不新增流水页结构。
+- URL 条件（只放业务条件，不放内部 ID/UUID）：
+  - 仓库详情：`owner`、`product`、`page`、`pageSize`、`sortBy`、`direction`（表格默认全部层合计，不提供层切换）；
+  - 商品详情：`warehouse`、`owner`（兼容多货主历史行时可用）、`page`、`pageSize`（仓库分布分页）。
+- 未找到仓库/商品：结果态 404「仓库不存在」/「商品不存在」+ 返回查询；不得显示空表头或 0 库存冒充存在。
+
+### 18.3 仓库库存详情页
+
+- 页头：返回箭头 + 仓库名称 + 启用/已停用 Tag（仅停用时）；描述一行 `N 种商品 · M 个货主 · X 包 / Y 吨 · 数据截至 …`；操作：`导出本仓`（次按钮）+ 刷新；**无 primary**。
+- **KPI 4 卡**：总库存（吨，副包数）、商品/货主（N 种 · M 个货主）、待发（包/吨）、可发（包/吨）。数值来自同一只读详情响应的全仓汇总，不是当前页累加；可发负数显示「计划缺口」标签 + 错误色文字，不整行红底。
+- **商品库存表**（默认 7 列）：商品（名称 + 规格第二行）、货主、库存（包/吨两行）、待发、可发、库龄、操作。
+  - 商品名链接 → 商品详情并带当前 `warehouse`；行双击/Enter 同目标。
+  - 默认按库存吨数降序；支持商品名/规格搜索 `product`、货主筛选 `owner`、排序、分页 20/50/100/200；筛选/排序/分页写 URL。
+  - 表底固定当前页合计（包/吨），并标注「当前页合计」；顶部 KPI 标注「全仓汇总」，两者不得混用。
+  - 库龄列用五档微条 + 档名；不可归龄显示 `—` + Tooltip 原因，不画 0。
+  - 操作列：`详情` 链接；admin 另有 `更多 ▾`（`调整库存` 聚合层、`更新粗位置`，均打开现有抽屉）；operator 不显示「更多」；不新增写链。
+- **库龄分布**：五档固定顺序 + 不可归龄；横向条 + 吨/百分比；不可验证时显示 `— + 原因`，不画 0；颜色只用库龄 token，文字标档名。
+- **最近变动**：最多 6 条，列同总览（时间/类型/商品/变动/依据），链接 `/stock/journal?warehouseCode=...`；不在此页放 20 条。
+- 空/错/加载：该仓无库存 → 「该仓库暂无库存」+「查看全部库存/去登记入库」；汇总失败仍显示页头，表格区错误 + 重试；加载分区块骨架，刷新保留旧值；不使用空表冒充 0 库存。
+- 1440/1280：页面无横向滚动；7 列完整；KPI 4 列（1280 最小 180）或 2×2；库龄/最近变动 2:1 或堆叠。
+
+### 18.4 商品库存详情页
+
+- 页头：返回箭头 + 商品名称（主）+ 规格（次）+ 货主；停用商品加灰色「已停用」；不显示 UUID；历史编码只在 Tooltip/「历史编码」次要信息出现。描述：`分布在 N 个仓库 · X 包 / Y 吨 · 数据截至 …`。操作：`导出该商品`（次按钮）+ 刷新；无 primary。
+- **KPI 4 卡**：总库存（吨，副包数）、待发（包/吨）、可发（包/吨）、库龄（>90 天占比，副「不可归龄 X 吨」）；可发负数标「计划缺口」；库龄不可验证显示 `— + 原因`。
+- **仓库分布表**（默认 7 列）：仓库、库存（包/吨）、待发、可发、库龄、最近变动（`YYYY-MM-DD HH:mm`，空 `—`）、操作（`仓库详情` + admin `更多→调整库存`）。
+  - 行点击/仓库名链接 → 仓库详情并带 `product=<当前商品>`；分页 20/50/100/200，表底当前页合计。
+- **件重桶明细**：仅存在实桶时显示表；列：批号、等级、具体件重（kg，1 位）、件数、吨数；按批号/件重排序；影子桶不计；不显示 `batchId`/UUID。
+  - 无实桶：不显示空表头，给一句「该商品按包/吨计量，无件重桶明细」；有实桶但当前筛选无结果给「当前筛选下暂无可显示件重桶」。
+  - 数组最多 200 条；`bucketTruncated=true` 时显示「仅显示前 200 条，共 N 条」。
+  - 桶行 admin `更多→调整件数`，打开现有桶调整抽屉（同事务/幂等/负库存守卫不变）；operator 无入口。
+- **待发明细**：列：出库单号（链接）、客户、状态、计划（包/吨）、有效已发（包/吨）、待发（包/吨）；只统计 `open/partially_shipped`；不把扫码/通道数量当实发；日期更正显示原业务日期 Tooltip；最多 200 条 + `pendingTruncated` 提示。
+  - 接口不具备时显示「待发明细暂不可用，查看相关出库单」并说明原因，不显示 0；空态「该商品暂无待发」。
+- **最近流水**：最多 6 条，链接 `/stock/journal?warehouseCode=...&productCode=...`；空态「该商品暂无流水」。
+- 空/错/加载：商品不存在 404 结果态 + 返回；无库存但有历史流水 → 显示「当前无库存」+ 流水；读取失败保留页头 + 重试；加载分区骨架。
+- 1440/1280：页面无横向滚动；仓库分布 7 列完整；件重桶/待发表可表内横滚；不引入新 UI 库/字体。
+
+### 18.5 API 契约（只读）
+
+> 两个接口均返回同一只读快照的 `asOf`/`watermark`；前端不得重算合计；无迁移、无写链、无新权限点。
+
+#### 18.5.1 `GET /api/v1/web/stock/warehouses/:code`
+
+- 权限：登录态（admin/operator 均可读）；只读。
+- 查询（strict，未知参数 422）：
+  - `owner`：货主编码多选（沿用 `ownerCodesSchema`）；缺省启用货主范围（与列表一致）；
+  - `product`：商品名称/编码文本（trim ≤200）；
+  - `page`（默认 1）、`pageSize`（20/50/100/200，默认 20）、`sortBy`（`productName|packages|weightGrams|lastMovementAt`，默认 `weightGrams`）、`direction`（默认 `desc`）。
+- 响应：
+  ```
+  {
+    warehouse: { code, name, active },
+    totals: {
+      onHand: { packages, weightGrams }, pending: {...}, available: {...},
+      productCount, ownerCount,
+      aging: { buckets: [5 个整数克], unagingGrams }
+    },
+    items: WebStockRow[],
+    pageSubtotal: { packages, weightGrams },
+    layerSubtotal: {
+      aggregate: { packages, weightGrams },
+      bucket: { packages, weightGrams }
+    },
+    recentMovements: StockOverviewMovement[] (≤6),
+    asOf, watermark
+  }
+  ```
+- 口径：`onHand` = 聚合层 + 实桶（1 件 = 1 包，件重×件数折吨）；`pending` = open/partially_shipped 未发余量；`available` = onHand − pending（允许负数）；`totals` 为**全仓 + 当前筛选**（不受分页）；`pageSubtotal/layerSubtotal` 只含当前页；库龄复用现有 FIFO 五档 + 不可归龄；`recentMovements` 按 `created_at DESC, id DESC`，只返回依据链接。
+- 错误：仓库不存在 404 `WAREHOUSE_NOT_FOUND`（中文「仓库不存在」）；旧库/缺表不得 500；无库存返回空 `items` + 0 KPI（不是 404）。
+- 性能：批量读取 cell/pending/aging/lastMovement，禁止逐行 N+1；同一快照。
+
+#### 18.5.2 `GET /api/v1/web/stock/products/:code`
+
+- 权限：登录态；只读。
+- 查询（strict）：`warehouse`（仓库编码，可选精确过滤）、`owner`（可选，兼容历史多货主行）、`page/pageSize`（仓库分布，默认 1/20，20/50/100/200）。
+- 响应：
+  ```
+  {
+    product: { code, name, model, ownerCode, ownerName, active, sourceKind },
+    totals: {
+      onHand: { packages, weightGrams }, pending: {...}, available: {...},
+      warehouseCount, aging: { buckets: [5], unagingGrams }
+    },
+    warehouses: [{
+      warehouseCode, warehouseName, active,
+      onHand: {...}, pending: {...}, available: {...},
+      aging: { buckets: [5], unagingGrams },
+      lastMovementAt: ISO|null
+    }],
+    pageSubtotal: { packages, weightGrams },
+    buckets: [{
+      warehouseCode, warehouseName, ownerCode, ownerName,
+      batchNo, grade, pieceWeightGrams, pieces, weightGrams
+    }],
+    bucketTotal, bucketTruncated,
+    pendingOutbound: [{
+      id, number, customerName, status, businessDate,
+      planned: { packages, weightGrams },
+      shipped: { packages, weightGrams },
+      pending: { packages, weightGrams },
+      href: "/outbound/<id>"
+    }],
+    pendingTotal, pendingTruncated,
+    recentMovements: StockOverviewMovement[] (≤6),
+    asOf, watermark
+  }
+  ```
+- 口径：`totals` 为商品全部仓库合计（受 `warehouse/owner` 过滤）；`pageSubtotal` 只含仓库分布**当前页**合计（与全商品 `totals` 区分，T6-F1 回写）；`pending` 只计 `open/partially_shipped`，`shipped` 为有效已发（不是扫码数量），`pending` = 计划 − 有效已发；`buckets` 只含实桶（`is_shadow=0`），最多 200 条，`bucketTruncated` 明确；`pendingOutbound` 最多 200 条，`pendingTruncated` 明确，不静默截断；`recentMovements` 同时按商品过滤，最多 6 条。
+- 错误：商品不存在 404 `PRODUCT_NOT_FOUND`（中文「商品不存在」）；无库存但存在历史流水仍返回 200 + `recentMovements`；旧库不得 500。
+- 性能：按 `warehouseCode + productCode` 批量读取；禁止逐仓请求；同一快照。
+
+### 18.6 计数与验收（P65-A1…A14）
+
+| # | 验收 |
+|---|---|
+| P65-A1 | `/stock/warehouses/:code`、`/stock/products/:code` 可直达且 `hideInMenu`；侧栏 20 项不变；最终 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**；无新权限点 |
+| P65-A2 | 概览仓库卡、查询仓库条/商品行、详情互链、流水返回来源均落到正确详情并保留条件；无来源回 `/stock/query`；面包屑正确 |
+| P65-A3 | 仓库详情页头/描述/启用标签/导出/刷新；KPI 4 卡来自全仓汇总，非当前页累加；无 primary |
+| P65-A4 | 仓库商品表 7 列完整（商品/货主/库存/待发/可发/库龄/操作）；商品名+规格两行；默认吨降序；分页/搜索/货主筛选/排序写 URL；当前页合计与全仓 KPI 标注区分 |
+| P65-A5 | 仓库库龄五档 + 不可归龄、条/吨/百分比；不可验证显示「— + 原因」；最近变动 ≤6 条并链到流水 |
+| P65-A6 | 商品详情 KPI 4 卡（总库存/待发/可发/库龄）；可发负数「计划缺口」；库龄 >90 天占比与不可归龄吨 |
+| P65-A7 | 商品仓库分布 7 列（仓库/库存/待发/可发/库龄/最近变动/操作）；行/仓库名进仓库详情并带 `product`；当前页合计 |
+| P65-A8 | 件重桶明细仅实桶、列批号/等级/具体件重/件数/吨数；无桶显示一句说明不显示空表头；不显示 batchId/UUID；`truncated` 明示 |
+| P65-A9 | 待发明细列单号/客户/状态/计划/有效已发/待发；只计 open/partially_shipped；不把扫码当实发；无接口显示不可用原因不显示 0；`truncated` 明示 |
+| P65-A10 | 最近流水 ≤6 条；空态「该商品暂无流水」；链接带 warehouseCode/productCode |
+| P65-A11 | admin 在仓库/商品行可见「更多→调整库存/更新粗位置/调整件数」，打开现有抽屉；operator 无入口；不新增写链/事务/权限 |
+| P65-A12 | 仓库/商品不存在 404 结果态 + 返回；无库存空态；读取失败保留页头 + 重试；加载分区骨架；旧库不 500 |
+| P65-A13 | 读操作零写入：`stock_aggregate`（旧库 `stock`）/`stock_buckets`/`stock_journal`/审计指纹不变；无迁移；无新错误码用于写路径 |
+| P65-A14 | 1440/1280 截图 + 定向 E2E/API；页面无横滚；路由计数/sidebar-ia 断言同步 36/14/20/5；`impact-map` 覆盖新页面 spec；不引入新 UI 库/字体 |
+
+### 18.7 不做与边界
+
+- 不做仓库容量/库位/移库/跨仓调拨、商品趋势预测、批次级成本、标签打印；不做详情内嵌完整流水表/导出明细之外的新报表。
+- 不新增侧栏/菜单组/详情页之外的入口；不新增写接口/写链/锁语义/权限点/审计动作/迁移。
+- 不把扫码/通道数量当实发；不显示内部 ID/UUID/货主编码；不改库存键、桶键、流水结构、报表默认口径。
+- 不引入新 UI 库/字体；不合并/push（由队长按用户批准处理）。
+
+### 18.8 涉及文件（实现清单）
+
+| 层 | 文件 |
+|---|---|
+| Web | `apps/web/src/features/stock/{warehouse-detail,warehouse-kpi,warehouse-table,product-detail,product-kpi,product-warehouse-table,product-buckets,product-pending,recent-movements}.tsx`；`apps/web/config/routes.ts` 两条 hidden；`apps/web/src/features/stock/{overview-warehouse,query-warehouse-bar,workspace}.tsx` 入口链接；`apps/web/src/features/stock/movement-page.tsx` 返回来源白名单 |
+| API/契约 | `apps/api/src/features/stock/{warehouse-detail,product-detail}.ts` + 只读 router 注册；`packages/contracts/src/stock-details.ts`（新 schema）；`apps/api/src/openapi.ts` 新 operation；`npm run openapi` 产物 |
+| 测试 | `tests/e2e/stock-details.spec.ts`（仓库/商品详情合并一条 spec；原设计曾拆 `stock-warehouse-detail`/`stock-product-detail`，实现改为单文件）；`tests/e2e/sidebar-ia.spec.ts` 与 `stock-three-pages`/`p5-2` 计数断言 36/14/20/5；`tests/e2e/impact-map.json` 新增 `stock-details` 与 `routes.ts` 映射；定向 API 覆盖 404/空/truncated/合计/权限 |
+| 不改 | `apps/api/migrations/`（下一号 058 不动）、库存写链/锁/权限/审计实现、总览/查询/截止三页结构与 `/stock/journal` 结构 |
+
+### 18.9 T1 边界
+
+- 本节只登记 requirements/设计口径；T1 不写产品代码/测试/迁移、不应用数据库、不合并/push。
+- 实现中的字段/文案/接口微调回写本节与 `DECISION_LOG` P65-*；改业务口径须先改本节。

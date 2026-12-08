@@ -33,6 +33,8 @@
 | POST | /api/v1/stock/peek | web | 本页最多200个仓品，一条只读SQL取各自最近3条有效库存流水 |
 | GET | /api/v1/stock/movements | web | 库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品 |
 | GET | /api/v1/web/stock/overview | web | 库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示 |
+| GET | /api/v1/web/stock/warehouses/{code} | web | 仓库库存详情：全仓 KPI/商品×货主行/当前页合计/库龄/最近变动（只读同快照） |
+| GET | /api/v1/web/stock/products/{code} | web | 商品库存详情：跨仓分布/件重桶明细/待发明细/最近流水（只读同快照，仅实桶） |
 | GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日23:59:59.999，只算已入账流水，负数行标记；rows 服务端分页，totals/warehouseTotals 为全筛选结果，另返回截止日前未确认入/出库清单（不计入合计） |
 | GET | /api/v1/stock/as-of/export | web | 导出截止库存 XLSX/CSV；同筛选全部行（忽略分页）+ 合计；中文表头，只写仓库/货主/商品名称与包吨，负数行标数据提示 |
 | GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
@@ -207,6 +209,7 @@
 | POST | /api/v1/cycle-counts | web | 新建循环盘点：聚合层按包/吨或件重桶层按完整桶键抽样；只暂停抽中的库存格，不锁全仓；不写 stocktake_windows |
 | GET | /api/v1/cycle-counts/{id} | web | 循环盘点摘要：周期/范围/层/进度/差异合计/锁定格数 |
 | GET | /api/v1/cycle-counts/{id}/lines | web | 循环盘点行（按层）：聚合层包/吨；件重桶层完整桶键与件数 |
+| GET | /api/v1/cycle-counts/{id}/lines/by-key | web | 按完整行身份取循环盘点行（读数刷新用）：聚合层 2 键、件重桶层 5 键；只读 |
 | PUT | /api/v1/cycle-counts/{id}/readings | web | 聚合层单行实盘包/吨（版本校验及幂等；不改库存） |
 | PUT | /api/v1/cycle-counts/{id}/bucket-readings | web | 件重桶层逐桶实盘件数（完整桶键由快照决定；版本校验及幂等；不改库存） |
 | GET | /api/v1/cycle-counts/{id}/preview | web | 循环盘点差异预览与阻断项；token 绑定读数版本/快照/水位/漂移 |

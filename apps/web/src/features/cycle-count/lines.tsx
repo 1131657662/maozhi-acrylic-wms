@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from 'antd';
+import { Button, Tag } from 'antd';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
 import { tonnes, type CycleCountLine, type CycleCountRow } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
@@ -9,14 +9,36 @@ import { gramsToKilograms } from '../document-lines/measure-format';
 import { CycleReadingDrawer } from './reading-drawer';
 import { CycleBucketReadingDrawer } from './bucket-reading-drawer';
 import { cycleCountKeys } from './keys';
-import { cyclePageCopy as copy } from './copy';
+import { signedPackages, signedTonnes, cyclePageCopy as copy } from './copy';
 
 const PAGE_SIZES = [20, 50, 100, 200];
 
 function statusText(line: CycleCountLine): string {
-  if (!line.actual) return '未盘';
-  if (line.zeroBook) return '零账面';
-  return line.packagesDelta === 0 && line.weightDeltaGrams === 0 ? '已盘' : '有差异';
+  if (!line.actual) return copy.detail.statusUnrecorded;
+  const unchanged =
+    line.actual.packages === line.snapshot.packages &&
+    line.actual.weightGrams === line.snapshot.weightGrams;
+  if (unchanged) return copy.detail.statusRecorded;
+  const gain =
+    line.zeroBook && (line.actual.packages > 0 || line.actual.weightGrams > 0);
+  return gain ? copy.detail.statusGain : copy.detail.statusChanged;
+}
+
+function StatusText({ line }: { line: CycleCountLine }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+      <span data-testid="cycle-line-status">{statusText(line)}</span>
+      {line.zeroBook && (
+        <Tag bordered={false} style={{ marginInlineEnd: 0 }} data-testid="cycle-line-zero-book">
+          {copy.detail.zeroBook}
+        </Tag>
+      )}
+    </span>
+  );
+}
+
+function actionText(line: CycleCountLine): string {
+  return line.actual ? copy.detail.modify : copy.detail.record;
 }
 
 function lineKey(line: CycleCountLine): string {
@@ -31,11 +53,11 @@ function lineKey(line: CycleCountLine): string {
 
 function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: boolean): ProColumns<CycleCountLine>[] {
   return [
-    { title: '货主', dataIndex: 'ownerName', width: 130 },
+    { title: '货主', dataIndex: 'ownerName', width: 96, fixed: 'left', ellipsis: true },
     {
       title: '商品',
       dataIndex: 'productName',
-      width: 240,
+      width: 148,
       fixed: 'left',
       ellipsis: { showTitle: false },
       render: (_, row) => (
@@ -48,40 +70,40 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
     {
       title: '系统包数',
       dataIndex: 'snapshot',
-      width: 100,
+      width: 76,
       align: 'right',
       render: (_, row) => row.snapshot.packages,
     },
     {
       title: '系统吨数',
       dataIndex: 'snapshot',
-      width: 120,
+      width: 92,
       align: 'right',
       render: (_, row) => tonnes(row.snapshot.weightGrams),
     },
     {
       title: '实盘包数',
       dataIndex: 'actual',
-      width: 110,
+      width: 76,
       align: 'right',
       render: (_, row) => (row.actual ? row.actual.packages : '—'),
     },
     {
       title: '实盘吨数',
       dataIndex: 'actual',
-      width: 130,
+      width: 92,
       align: 'right',
       render: (_, row) => (row.actual ? tonnes(row.actual.weightGrams) : '—'),
     },
     {
       title: '差异（包 / 吨）',
       key: 'delta',
-      width: 170,
+      width: 128,
       align: 'right',
       render: (_, row) =>
         row.actual ? (
           <span data-testid="cycle-line-delta">
-            {row.packagesDelta} / {tonnes(row.weightDeltaGrams ?? 0)}
+            {signedPackages(row.packagesDelta ?? 0)} / {signedTonnes(row.weightDeltaGrams ?? 0)}
           </span>
         ) : (
           '—'
@@ -90,22 +112,21 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
     {
       title: '状态',
       key: 'status',
-      width: 100,
-      render: (_, row) => <span data-testid="cycle-line-status">{statusText(row)}</span>,
+      width: 176,
+      render: (_, row) => <StatusText line={row} />,
     },
     {
       title: '操作',
       key: 'action',
-      width: 90,
-      fixed: 'right',
+      width: 76,
       hideInSetting: true,
       render: (_, row) =>
         editable ? (
           <Button type="link" onClick={() => onEdit(row)}>
-            {copy.detail.record}
+            {actionText(row)}
           </Button>
         ) : (
-          copy.detail.readonly
+          <span data-testid="cycle-line-readonly">{copy.detail.readonly}</span>
         ),
     },
   ];
@@ -113,11 +134,11 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
 
 function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean): ProColumns<CycleCountLine>[] {
   return [
-    { title: '货主', dataIndex: 'ownerName', width: 120 },
+    { title: '货主', dataIndex: 'ownerName', width: 100, fixed: 'left', ellipsis: true },
     {
       title: '商品',
       dataIndex: 'productName',
-      width: 220,
+      width: 180,
       fixed: 'left',
       ellipsis: { showTitle: false },
       render: (_, row) => (
@@ -130,19 +151,20 @@ function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean
     {
       title: '批号',
       key: 'batchNo',
-      width: 120,
+      width: 100,
+      ellipsis: true,
       render: (_, row) => row.bucket?.batchNo ?? '未分批',
     },
     {
       title: '等级',
       key: 'grade',
-      width: 90,
+      width: 80,
       render: (_, row) => row.bucket?.grade ?? '未分级',
     },
     {
       title: '具体件重（kg）',
       key: 'pieceWeight',
-      width: 130,
+      width: 110,
       align: 'right',
       render: (_, row) =>
         row.bucket ? `${gramsToKilograms(row.bucket.pieceWeightGrams).toFixed(1)} kg` : '—',
@@ -150,50 +172,52 @@ function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean
     {
       title: '系统件数',
       dataIndex: 'snapshot',
-      width: 100,
+      width: 90,
       align: 'right',
       render: (_, row) => row.snapshot.packages,
     },
     {
       title: '实盘件数',
       dataIndex: 'actual',
-      width: 100,
+      width: 90,
       align: 'right',
       render: (_, row) => (row.actual ? row.actual.packages : '—'),
     },
     {
       title: '差异件数',
       key: 'delta',
-      width: 100,
+      width: 90,
       align: 'right',
-      render: (_, row) => (row.packagesDelta === null ? '—' : row.packagesDelta),
+      render: (_, row) =>
+        row.packagesDelta === null ? '—' : signedPackages(row.packagesDelta),
     },
     {
       title: '折吨',
       dataIndex: 'actual',
-      width: 110,
+      width: 100,
       align: 'right',
       render: (_, row) => (row.actual ? tonnes(row.actual.weightGrams) : '—'),
     },
     {
       title: '状态',
       key: 'status',
-      width: 100,
-      render: (_, row) => <span data-testid="cycle-line-status">{statusText(row)}</span>,
+      width: 96,
+      fixed: 'right',
+      render: (_, row) => <StatusText line={row} />,
     },
     {
       title: '操作',
       key: 'action',
-      width: 90,
+      width: 76,
       fixed: 'right',
       hideInSetting: true,
       render: (_, row) =>
         editable ? (
           <Button type="link" onClick={() => onEdit(row)}>
-            {copy.detail.record}
+            {actionText(row)}
           </Button>
         ) : (
-          copy.detail.readonly
+          <span data-testid="cycle-line-readonly">{copy.detail.readonly}</span>
         ),
     },
   ];
@@ -215,25 +239,29 @@ export function CycleCountLines({
   const bucket = layer === 'bucket';
   return (
     <>
-      <ProTable<CycleCountLine>
-        rowKey={lineKey}
-        headerTitle={copy.detail.lines}
-        search={false}
-        options={false}
-        scroll={{ x: bucket ? 1380 : 1180 }}
-        dataSource={query.data?.items ?? []}
-        loading={query.isFetching}
-        columns={bucket ? bucketColumns(setEditing, editable) : aggregateColumns(setEditing, editable)}
-        pagination={{
-          current: Number(params.page),
-          pageSize: Number(params.pageSize),
-          total: query.data?.total,
-          showSizeChanger: true,
-          pageSizeOptions: PAGE_SIZES.map(String),
-          onChange: (page, pageSize) => setParams({ page: String(page), pageSize: String(pageSize) }),
-        }}
-        locale={{ emptyText: <EmptyState description={copy.detail.linesEmpty} /> }}
-      />
+      <div style={{ minWidth: 0, overflow: 'hidden' }}>
+        <ProTable<CycleCountLine>
+          rowKey={lineKey}
+          className="cycle-count-detail"
+          headerTitle={copy.detail.lines}
+          search={false}
+          options={false}
+          tableLayout="fixed"
+          scroll={{ x: bucket ? 1120 : 960 }}
+          dataSource={query.data?.items ?? []}
+          loading={query.isFetching}
+          columns={bucket ? bucketColumns(setEditing, editable) : aggregateColumns(setEditing, editable)}
+          pagination={{
+            current: Number(params.page),
+            pageSize: Number(params.pageSize),
+            total: query.data?.total,
+            showSizeChanger: true,
+            pageSizeOptions: PAGE_SIZES.map(String),
+            onChange: (page, pageSize) => setParams({ page: String(page), pageSize: String(pageSize) }),
+          }}
+          locale={{ emptyText: <EmptyState description={copy.detail.linesEmpty} /> }}
+        />
+      </div>
       {editing &&
         (bucket ? (
           <CycleBucketReadingDrawer id={id} line={editing} onClose={() => setEditing(null)} />

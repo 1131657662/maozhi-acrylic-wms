@@ -1,0 +1,239 @@
+import { useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from '@umijs/max';
+import { ArrowLeftOutlined, DownloadOutlined, ProfileOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
+import { tonnes, webStockListSchema } from '@wms/contracts';
+import { ApiError, request } from '../../api/client';
+import { RequestError } from '../../components/RequestError';
+import { Card, SectionTitle } from '../../components/ui';
+import { useIsAdmin } from '../auth/role-gate';
+import { spacing } from '../../theme/design-tokens';
+import { AdjustmentDrawer, type AdjustmentTarget } from './adjustment-drawer';
+import { parseProductDetailParams, type ProductDetailParams } from './detail-params';
+import { agingExportText } from './detail-aging';
+import { overviewTime } from './overview-format';
+import { ProductBuckets } from './product-buckets';
+import { ProductDetailKpi } from './product-detail-kpi';
+import { ProductPending } from './product-pending';
+import { ProductWarehouseTable } from './product-warehouse-table';
+import { RecentStockMovements } from './recent-movements';
+import { stockDetailCopy } from './stock-detail-copy';
+import { StockDetailBackArrow } from './stock-detail-back';
+import { StockDetailShell } from './stock-detail-shell';
+import { downloadCsv } from './stock-detail-export';
+import { useStockProductDetail } from './use-stock-detail';
+
+export function ProductDetailPage() {
+  const { token } = theme.useToken();
+  const { code = '' } = useParams();
+  const location = useLocation();
+  const [search, setSearch] = useSearchParams();
+  const params = parseProductDetailParams(search);
+  const query = useStockProductDetail(code, params);
+  const admin = useIsAdmin();
+  const [adjust, setAdjust] = useState<AdjustmentTarget | null>(null);
+  const [adjusting, setAdjusting] = useState('');
+  const [adjustError, setAdjustError] = useState('');
+  const data = query.data;
+  const notFound = query.error instanceof ApiError && query.error.status === 404;
+  const change = (patch: Partial<ProductDetailParams>) => {
+    const next = new URLSearchParams(search);
+    for (const [key, value] of Object.entries(patch)) {
+      if (key === 'owner') {
+        const owner = (value as string[]).join(',');
+        if (owner) next.set('owner', owner);
+        else next.delete('owner');
+      } else if (value === undefined || value === '') next.delete(key);
+      else next.set(key, String(value));
+    }
+    setSearch(next);
+  };
+  const exportCurrent = () => {
+    if (!data) return;
+    downloadCsv(`${data.product.name}_库存详情`, [
+      ['仓库', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', stockDetailCopy.agingColumn, '最近变动'],
+      ...data.warehouses.map((row) => [
+        row.warehouseName,
+        row.onHand.packages,
+        tonnes(row.onHand.weightGrams),
+        row.pending.packages,
+        tonnes(row.pending.weightGrams),
+        row.available.packages,
+        tonnes(row.available.weightGrams),
+        agingExportText(row.aging),
+        row.lastMovementAt ? overviewTime(row.lastMovementAt) : '',
+      ]),
+    ]);
+  };
+  /** 调整聚合层前先按「仓库×货主×商品」取库存行，用其聚合层前值；不能拿含件重桶的合计冒充。 */
+  async function openAdjust(row: NonNullable<typeof data>['warehouses'][number]) {
+    if (!data) return;
+    setAdjusting(row.warehouseCode);
+    setAdjustError('');
+    const searchParams = new URLSearchParams({
+      scope: 'inventory',
+      warehouseCodes: row.warehouseCode,
+      productCode: data.product.code,
+      owner: data.product.ownerCode,
+      page: '1',
+      pageSize: '20',
+    });
+    try {
+      const result = await request(`/web/lists/stock?${searchParams}`, webStockListSchema);
+      const found = result.items.find(
+        (item) =>
+          item.warehouseCode === row.warehouseCode &&
+          item.productCode === data.product.code &&
+          item.ownerCode === data.product.ownerCode,
+      );
+      if (found) setAdjust(found);
+      else setAdjustError(stockDetailCopy.loadStockRowMissing);
+    } catch (cause) {
+      setAdjustError(cause instanceof Error ? cause.message : stockDetailCopy.loadStockRowFailed);
+    } finally {
+      setAdjusting('');
+    }
+  }
+  const filtered = Boolean(params.warehouse) || params.owner.length > 0;
+  return (
+    <StockDetailShell
+      back={<StockDetailBackArrow label={stockDetailCopy.back} />}
+      icon={<ProfileOutlined />}
+      title={
+        <Space size={spacing[8]}>
+          <span>{data?.product.name ?? stockDetailCopy.productTitle}</span>
+          {data && !data.product.active && <Tag>{stockDetailCopy.inactive}</Tag>}
+        </Space>
+      }
+      description={
+        data
+          ? [
+              data.product.model,
+              stockDetailCopy.productOwner(data.product.ownerName),
+              stockDetailCopy.productSummary(
+                data.totals.warehouseCount,
+                data.totals.onHand.packages,
+                tonnes(data.totals.onHand.weightGrams),
+                overviewTime(data.asOf),
+              ),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '查看单个商品的跨仓分布、件重桶、待发明细与最近流水。'
+      }
+      actions={
+        <Space size={spacing[8]}>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={exportCurrent}
+            disabled={!data || data.warehouses.length === 0}
+          >
+            {stockDetailCopy.exportProduct}
+          </Button>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={query.isFetching}
+            onClick={() => void query.refetch()}
+            aria-label={stockDetailCopy.refresh}
+          />
+        </Space>
+      }
+    >
+      <Breadcrumb
+        data-testid="product-detail-breadcrumb"
+        items={[
+          { title: <Link to="/stock/query">{stockDetailCopy.breadcrumb}</Link> },
+          { title: data?.product.name ?? stockDetailCopy.productTitle },
+        ]}
+        style={{ marginBlockEnd: spacing[16] }}
+      />
+      {notFound ? (
+        <Result
+          status="404"
+          title={stockDetailCopy.notFoundProduct}
+          subTitle={stockDetailCopy.notFoundHint}
+          extra={
+            <Link to="/stock/query">
+              <Button icon={<ArrowLeftOutlined />}>{stockDetailCopy.backToQuery}</Button>
+            </Link>
+          }
+        />
+      ) : query.error ? (
+        <RequestError error={query.error} retry={query.refetch} description={stockDetailCopy.loadFailed} />
+      ) : !data ? (
+        <div data-testid="product-detail-loading" role="status" aria-busy="true">
+          <Skeleton active paragraph={{ rows: 8 }} />
+        </div>
+      ) : (
+        <div data-testid="product-detail" style={styles.content}>
+          {filtered && (
+            <Alert
+              type="info"
+              showIcon
+              title={
+                params.warehouse
+                  ? `当前只看仓库：${data.warehouses.find((row) => row.warehouseCode === params.warehouse)?.warehouseName ?? params.warehouse}`
+                  : '当前已按货主筛选'
+              }
+              action={<Button onClick={() => change({ warehouse: undefined, owner: [], page: 1 })}>查看全部仓库</Button>}
+            />
+          )}
+          <span data-testid="product-detail-kpi-scope" style={{ color: token.colorTextSecondary }}>
+            {stockDetailCopy.productKpiScope}
+          </span>
+          <ProductDetailKpi totals={data.totals} />
+          {data.totals.onHand.packages === 0 && data.totals.onHand.weightGrams === 0 && (
+            <Alert type="info" showIcon title={stockDetailCopy.productEmptyHistory} />
+          )}
+          {adjustError && <Alert type="warning" showIcon title={adjustError} closable onClose={() => setAdjustError('')} />}
+          <Card padding="large">
+            <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
+              <SectionTitle
+                title={stockDetailCopy.warehouseDistribution}
+                extra={stockDetailCopy.warehouseCountText(data.totals.warehouseCount)}
+              />
+              <ProductWarehouseTable
+                data={data}
+                params={params}
+                admin={admin}
+                change={change}
+                onAdjust={(row) => void openAdjust(row)}
+              />
+              {adjusting && <span>{stockDetailCopy.readingStockRow}</span>}
+            </Space>
+          </Card>
+          <Card padding="large">
+            <SectionTitle title={stockDetailCopy.bucketSection} extra={stockDetailCopy.bucketLimitHint} />
+            <ProductBuckets data={data} admin={admin} filtered={filtered} />
+          </Card>
+          <Card padding="large">
+            <SectionTitle
+              title={stockDetailCopy.pendingSection}
+              extra={stockDetailCopy.pendingCountText(data.pendingTotal)}
+            />
+            <ProductPending data={data} />
+          </Card>
+          <RecentStockMovements
+            rows={data.recentMovements}
+            mode="product"
+            journalHref={journalHref(data.product.code, params.warehouse)}
+            returnTo={location.pathname + location.search}
+            emptyText={stockDetailCopy.movements.emptyProduct}
+            testId="product-detail-movements"
+          />
+        </div>
+      )}
+      {adjust && <AdjustmentDrawer row={adjust} onClose={() => setAdjust(null)} />}
+    </StockDetailShell>
+  );
+}
+
+function journalHref(productCode: string, warehouseCode?: string): string {
+  const search = new URLSearchParams({ productCode });
+  if (warehouseCode) search.set('warehouseCode', warehouseCode);
+  return `/stock/journal?${search}`;
+}
+
+const styles = {
+  content: { display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 },
+} as const;

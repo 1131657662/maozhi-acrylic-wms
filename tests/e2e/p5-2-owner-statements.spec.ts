@@ -150,9 +150,9 @@ async function generateByApi(page: Page, period: string, ownerCode = OWNER, mode
 test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐藏，计数与规格一致', async ({ page }) => {
   test.setTimeout(90_000);
   const routes = readFileSync('apps/web/config/routes.ts', 'utf8');
-  // P6-1 后 34 path / 12 hideInMenu / 20 侧栏 / 报表 5 项。
-  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(34);
-  expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(12);
+  // P6-5 后 36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项。
+  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(36);
+  expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(14);
 
   await page.goto('/inbound');
   const side = page.locator('aside.ant-layout-sider');

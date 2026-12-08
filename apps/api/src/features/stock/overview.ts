@@ -2,16 +2,15 @@ import {
   shanghaiToday,
   stockOverviewSchema,
   type StockOverview,
-  type StockOverviewMovement,
   type StockOverviewWarehouse,
 } from '@wms/contracts';
-import type { Database, Row } from '../../db/mysql.ts';
+import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { hash } from '../../shared/hash.ts';
-import { stockJournalLayersReady } from '../../db/schema-support.ts';
-import { cellBalances, pendingByLayer, type CellBalance, type PendingLayers } from './balance.ts';
+import { cellBalances, type CellBalance, type PendingLayers } from './balance.ts';
 import { agingStock } from './aging.ts';
-import { journalItem } from './journal-row.ts';
+import { pendingByLayerChunked } from './pending.ts';
+import { recentStockMovements } from './recent-movements.ts';
 import { countPendingInbound, countPendingOutbound } from './as-of.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
 
@@ -36,7 +35,7 @@ export async function readStockOverview(db: Database): Promise<StockOverview> {
       ownerCode: cell.ownerCode,
       productCode: cell.productCode,
     }));
-    const pending = await pendingByLayerInChunks(tx, keys);
+    const pending = await pendingByLayerChunked(tx, keys);
     const pairs = aggregatePairs(cells);
     const ages = await agingStock(
       tx,
@@ -145,7 +144,7 @@ export async function readStockOverview(db: Database): Promise<StockOverview> {
       },
       aging: total.aging,
       warehouses: warehouseItems,
-      recentMovements: await recentMovements(tx),
+      recentMovements: await recentStockMovements(tx),
       alerts,
     };
     return stockOverviewSchema.parse({
@@ -245,18 +244,6 @@ function pendingQuantity(value: PendingLayers | undefined): Quantity {
     weightGrams: value.aggregate.weightGrams + value.bucket.weightGrams,
   };
 }
-/** 避免一次绑定过多占位符：按 300 个仓×货主×商品分块查询待发。 */
-async function pendingByLayerInChunks(
-  db: Database,
-  keys: { warehouseCode: string; ownerCode: string; productCode: string }[],
-): Promise<Map<string, PendingLayers>> {
-  const merged = new Map<string, PendingLayers>();
-  for (let index = 0; index < keys.length; index += 300) {
-    const chunk = keys.slice(index, index + 300);
-    for (const [key, value] of await pendingByLayer(db, chunk)) merged.set(key, value);
-  }
-  return merged;
-}
 function aggregatePairs(cells: CellBalance[]): PairAccumulator[] {
   const pairs = new Map<string, PairAccumulator>();
   for (const cell of cells) {
@@ -312,46 +299,4 @@ async function pendingDocumentCount(db: Database): Promise<number> {
   );
   return [...actuals.values()].filter((actual) => actual.remainingPackages > 0 || actual.remainingWeightGrams > 0)
     .length;
-}
-async function recentMovements(db: Database): Promise<StockOverviewMovement[]> {
-  const layered = await stockJournalLayersReady(db);
-  const rows = await db.all(
-    `SELECT j.id,j.warehouse_code,j.product_code,j.owner_code,j.packages_delta,j.tonnes_delta,j.created_at,
-      j.source_id,j.source_business_type,j.source_row_json,j.operation_id,j.inbound_receipt_id,j.order_id,
-      j.packages_before,j.packages_after,j.tonnes_before,j.tonnes_after,
-      ${layered ? 'j.inventory_layer,j.pieces_delta,j.piece_weight_grams,j.pieces_before,j.pieces_after,' : ''}
-      o.operation_type,o.reason,p.name AS product_name,w.name AS warehouse_name,
-      COALESCE(NULLIF(p.model,''),p.source_model) AS product_model
-     FROM stock_journal j
-     JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
-     LEFT JOIN master_warehouses w ON w.code=j.warehouse_code
-     LEFT JOIN inventory_operations o ON o.id=j.operation_id
-     WHERE j.source_del_flag=0 AND j.owner_code IN (SELECT code FROM master_owners WHERE active=1)
-     ORDER BY j.created_at DESC,j.id DESC LIMIT 6`,
-  );
-  return rows.map((row) => overviewMovement(row));
-}
-function overviewMovement(row: Row): StockOverviewMovement {
-  const item = journalItem(row);
-  return {
-    id: item.id,
-    createdAt: item.createdAt,
-    type: item.type == null ? null : String(item.type),
-    inventoryLayer: item.inventoryLayer === 'bucket' ? 'bucket' : 'aggregate',
-    warehouseName: row.warehouse_name == null ? null : String(row.warehouse_name),
-    productName: row.product_name == null ? null : String(row.product_name),
-    productModel: row.product_model == null ? null : String(row.product_model),
-    packagesDelta: item.packagesDelta,
-    weightGramsDelta: item.weightDeltaGrams,
-    ...(item.piecesDelta == null
-      ? {}
-      : {
-          piecesDelta: item.piecesDelta,
-          ...(item.pieceWeightGrams == null ? {} : { pieceWeightGrams: item.pieceWeightGrams }),
-        }),
-    evidenceHref: `/stock/journal?${new URLSearchParams({
-      warehouseCode: String(row.warehouse_code),
-      productCode: String(row.product_code),
-    })}`,
-  };
 }

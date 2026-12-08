@@ -90,20 +90,27 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：34 path / 12 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(34);
+  expect(paths).toHaveLength(36);
   expect(new Set(paths).size).toBe(paths.length);
-  expect(hidden).toBe(12);
+  expect(hidden).toBe(14);
   expect(paths.filter((path) => path === '/reports/details' || path === '/reports/monthly' || path === '/reports/turnover' || path === '/reports/aging' || path === '/statements')).toHaveLength(
     reportPaths.length + 1,
   );
   expect(reportPaths).toHaveLength(4);
   expect(paths.length - hidden - 2).toBe(20);
-  for (const path of ['/stock', '/stock/query', '/stock/as-of', '/stock/journal'])
+  for (const path of [
+    '/stock',
+    '/stock/query',
+    '/stock/as-of',
+    '/stock/warehouses/:code',
+    '/stock/products/:code',
+    '/stock/journal',
+  ])
     expect(paths).toContain(path);
 
   await page.goto('/stock');
@@ -335,8 +342,20 @@ test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips �
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBeNull();
   await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBeNull();
 
-  const barChip = page.getByTestId('stock-warehouse-bar').getByTestId('stock-warehouse-facet').filter({ hasText: '合成仓库' });
-  await barChip.click();
+  // 仓库条内联最多 5 项，全量数据下合成仓库可能落入「更多仓库」下拉；两条路径都按仓库条选择同一条件。
+  const bar = page.getByTestId('stock-warehouse-bar');
+  await expect(bar).toBeVisible();
+  const inlineFacet = bar.getByTestId('stock-warehouse-facet').filter({ hasText: '合成仓库' });
+  if (await inlineFacet.count()) {
+    await inlineFacet.first().click();
+  } else {
+    await bar.getByRole('button', { name: /更多仓库/ }).click();
+    await page
+      .locator('.ant-dropdown:visible .ant-dropdown-menu-item')
+      .filter({ hasText: '合成仓库' })
+      .first()
+      .click();
+  }
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
   await filters.getByRole('button', { name: /^查\s*询$/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');

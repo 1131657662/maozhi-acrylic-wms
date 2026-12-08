@@ -1,7 +1,7 @@
 import { cycleCountCopy } from '@wms/contracts';
 
-const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
-const signedTonnes = (grams: number) => {
+export const signedPackages = (value: number) => (value > 0 ? `+${value}` : String(value));
+export const signedTonnes = (grams: number) => {
   const text = (grams / 1_000_000).toFixed(4);
   return grams > 0 ? `+${text}` : text;
 };
@@ -87,7 +87,7 @@ export const cyclePageCopy = {
   deltaLines: (changed: number) => `${changed} 行`,
   deltaLine: (changed: number) => `${changed} 桶`,
   deltaDetail: (packages: number, weightGrams: number, unit: string) =>
-    `${signed(packages)} ${unit} · ${signedTonnes(weightGrams)} 吨`,
+    `${signedPackages(packages)} ${unit} · ${signedTonnes(weightGrams)} 吨`,
   lockedCells: (count: number) => `${count} 格`,
   continue: '继续',
   view: '查看',
@@ -145,12 +145,36 @@ export const cyclePageCopy = {
     lines: '盘点明细',
     lineCount: '盘点行数',
     changedCount: '差异行数',
-    packagesDelta: '差异合计（包 / 件）',
-    weightDelta: '差异折吨',
     record: '录入',
-    readonly: '已终结',
-    noActions: '盘点已完成或已作废，明细只读。',
-    lockedHint: '本次抽中的库存格在回写/作废前暂停本层数量变动；其他库存格不受影响。',
+    modify: '修改',
+    readonly: '—',
+    kpiProgress: '实盘进度',
+    kpiChanged: '差异行数',
+    kpiDelta: '差异合计',
+    kpiLocked: '锁定格数',
+    unitLine: '行',
+    unitBucket: '桶',
+    unitPackage: '包',
+    unitPiece: '件',
+    unitTonnes: '吨',
+    unitCell: '格',
+    progressHint: (recorded: number, remaining: number) => `已录 ${recorded}，剩 ${remaining} 未盘`,
+    changedHint: '与账面不一致',
+    lockedHint: '回写/作废前暂停本层',
+    statusCounting: '本次抽中的库存格在回写/作废前暂停本层数量变动；其他库存格、其他仓库不受影响。',
+    statusCompleted: '本次抽中的库存格已释放；盘点结果只读。',
+    statusVoided: '已作废，盘点时的账面数据与读数保留；库存未变。',
+    footerProgress: (recorded: number, total: number, unit: string, locked: number) =>
+      `已录 ${recorded} / ${total} ${unit}；回写后释放 ${locked} 个库存格`,
+    more: '更多',
+    post: '核对差异并回写',
+    statusUnrecorded: '未盘',
+    statusRecorded: '已盘',
+    statusChanged: '有差异',
+    statusGain: '有差异（盘盈）',
+    zeroBook: '零账面',
+    notFound: '循环盘点不存在或已被删除',
+    migrated: '数据库未应用 P6-3 迁移（049），循环盘点暂不可用',
     bucketLineHint: '件重桶层逐桶录入实盘件数；空值=未盘，0 件允许。',
     aggregateLineHint: '包数与吨数独立录入；未录不等于零。',
     linesEmpty: '本次抽盘没有明细行。',
@@ -170,6 +194,7 @@ export const cyclePageCopy = {
     bucketKey: '桶键（只读）',
     refresh: '刷新已保存值',
     staleHint: '输入保留。数据冲突时先刷新已保存值，核对后再重试。',
+    refreshFailed: '刷新已保存值失败；输入已保留，请重试。',
   },
   postForm: {
     title: (number: string) => `核对差异并回写 · ${number}`,

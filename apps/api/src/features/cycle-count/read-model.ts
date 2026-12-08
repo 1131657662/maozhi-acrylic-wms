@@ -4,12 +4,13 @@ import {
   cycleCountRowSchema,
   type CycleCountQuery,
   type CycleCountLine,
+  type CycleCountLineKeyQuery,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
 import { p3_0eReady } from '../../db/schema-support.ts';
-import { AppError } from '../../shared/errors.ts';
+import { AppError, ensureStatus } from '../../shared/errors.ts';
 
 const aggregateTotals = `SELECT cycle_count_id,COUNT(*) AS total_lines,COUNT(r.packages) AS recorded,
   COALESCE(SUM(s.packages),0) AS sp,COALESCE(SUM(s.weight_tonnes),0) AS sw,
@@ -235,5 +236,44 @@ export async function bucketReadingLine(
       AND s.batch_key=IFNULL(?,'') AND s.grade_key=IFNULL(?,'') AND s.piece_weight_grams=?`,
     [id, key.ownerCode, key.productCode, key.batchId, key.grade, key.pieceWeightGrams],
   );
+}
+
+/**
+ * P6-4 读数刷新：按完整行身份直接取行，不依赖商品关键词分页。
+ * 聚合层 2 键（ownerCode+productCode）；桶层 5 键（再加 batchId/grade/pieceWeightGrams）。
+ * 只读；层与参数不匹配 422，行不在本次快照 422，单据不存在 404。
+ */
+export async function cycleCountLineByKey(
+  db: Database,
+  id: string,
+  key: CycleCountLineKeyQuery,
+): Promise<CycleCountLine> {
+  const head = await getCycleCount(db, id);
+  if (head.inventoryLayer === 'aggregate') {
+    ensureStatus(
+      key.batchId === undefined && key.grade === undefined && key.pieceWeightGrams === undefined,
+      'CYCLE_COUNT_LAYER_MISMATCH',
+      '该单是聚合层循环盘点，按完整行身份查询不需要桶键',
+      422,
+    );
+    const row = await aggregateReadingLine(db, id, key.ownerCode, key.productCode);
+    ensureStatus(row, 'CYCLE_COUNT_LINE_MISSING', '该盘点行不在本次抽盘范围中，请刷新明细', 422);
+    return aggregateLine(row);
+  }
+  ensureStatus(
+    key.pieceWeightGrams !== undefined,
+    'CYCLE_COUNT_LAYER_MISMATCH',
+    '该单是件重桶层循环盘点，请提供完整桶键',
+    422,
+  );
+  const row = await bucketReadingLine(db, id, {
+    ownerCode: key.ownerCode,
+    productCode: key.productCode,
+    batchId: key.batchId ?? null,
+    grade: key.grade ?? null,
+    pieceWeightGrams: key.pieceWeightGrams,
+  });
+  ensureStatus(row, 'CYCLE_COUNT_LINE_MISSING', '该盘点行不在本次抽盘范围中，请刷新明细', 422);
+  return bucketLine(row);
 }
 export { aggregateLine, bucketLine };

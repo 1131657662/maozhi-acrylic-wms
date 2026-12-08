@@ -77,7 +77,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   await openApp(page);
   const cell = await aggregateCell('A区');
   const count = await createByArea(page, cell, 'A区');
-  await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('进行中', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('聚合层', { exact: true }).first()).toBeVisible();
   const line = page.locator('tbody tr[data-row-key]').filter({ hasText: cell.productName });
@@ -94,7 +94,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   await expect(line.getByTestId('cycle-line-status')).toHaveText('有差异');
   await expect(line.getByTestId('cycle-line-delta')).toContainText('-1');
 
-  await page.getByRole('button', { name: '回写差异', exact: true }).click();
+  await page.getByRole('button', { name: '核对差异并回写', exact: true }).click();
   const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并回写' });
   await expect(postDrawer).toBeVisible();
   await expect(postDrawer).toContainText('差异 1 行');
@@ -133,7 +133,8 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
 
   // 同仓第二张（已完成释放后可再建）：作废释放库存格且不改库存。
   const second = await createByArea(page, cell, 'A区');
-  await page.getByRole('button', { name: /作\s*废/ }).click();
+  await page.getByTestId('cycle-count-action-bar').getByRole('button', { name: /更多/ }).click();
+  await page.getByRole('menuitem', { name: '作废', exact: true }).click();
   const voidDrawer = page.locator('.ant-drawer').filter({ hasText: '作废循环盘点' });
   await voidDrawer.getByLabel('作废原因', { exact: true }).fill('抽盘范围调整');
   await voidDrawer.getByRole('button', { name: '确认作废', exact: true }).click();
@@ -232,7 +233,7 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
   await reading.getByLabel('实盘件数', { exact: true }).fill('1');
   await reading.getByRole('button', { name: '保存实盘', exact: true }).click();
   await expect(reading).toHaveCount(0);
-  await page.getByRole('button', { name: '回写差异', exact: true }).click();
+  await page.getByRole('button', { name: '核对差异并回写', exact: true }).click();
   const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并回写' });
   await expect(postDrawer).toContainText('差异 1 桶');
   await postDrawer.getByLabel('回写原因', { exact: true }).fill('桶层抽盘差异');

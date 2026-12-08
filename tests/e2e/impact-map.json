@@ -85,6 +85,7 @@
       "tests/e2e/shipment-ui.spec.ts"
     ],
     "apps/web/src/features/cycle-count/": [
+      "tests/e2e/cycle-count-detail.spec.ts",
       "tests/e2e/cycle-count.spec.ts",
       "tests/e2e/cycle-counts-schedule.spec.ts"
     ],
@@ -118,12 +119,19 @@
       "tests/e2e/stock-aging-summary.spec.ts",
       "tests/e2e/stock-as-of.spec.ts",
       "tests/e2e/stock-buckets.spec.ts",
+      "tests/e2e/stock-details.spec.ts",
       "tests/e2e/stock-layers.spec.ts",
       "tests/e2e/stocktake-buckets.spec.ts",
       "tests/e2e/stock-rough-location.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts",
+      "tests/e2e/stock-three-pages.spec.ts"
+    ],
+    "apps/web/config/routes.ts": [
+      "tests/e2e/p5-2-owner-statements.spec.ts",
+      "tests/e2e/sidebar-ia.spec.ts",
+      "tests/e2e/stock-details.spec.ts",
       "tests/e2e/stock-three-pages.spec.ts"
     ],
     "apps/web/src/features/stocktake/": [

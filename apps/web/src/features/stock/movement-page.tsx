@@ -119,7 +119,14 @@ export function StockMovementPage() {
   );
 }
 
-/** 流水返回只接受库存概览或库存查询；其他来源回退查询页。 */
+/** 流水返回只接受库存概览、库存查询或仓库/商品详情；其他来源回退查询页。 */
 function isValidStockReturn(value: string): boolean {
-  return value === '/stock' || value === '/stock/query' || value.startsWith('/stock?') || value.startsWith('/stock/query?');
+  return (
+    value === '/stock' ||
+    value === '/stock/query' ||
+    value.startsWith('/stock?') ||
+    value.startsWith('/stock/query?') ||
+    value.startsWith('/stock/warehouses/') ||
+    value.startsWith('/stock/products/')
+  );
 }

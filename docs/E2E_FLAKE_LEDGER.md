@@ -211,3 +211,37 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 2026-12-08 | R38 回填（L3 R2，P6-3；**原始未全绿，用户性能例外接受**） | `codex/p6-3-cycle-list` / `59b1667e`（产品/页面 `379d61ec` + docs `18cbcc4d` + T6 `59b1667e` 仅 `product-code-hidden` 测试 +3/−1；工作区 L3 前干净，期间仅写 `.local/` 证据） | 干净 | `npm run test`；`npm run test:e2e -- --retries=0`（主→目录、失败不短路；`retries=0`、workers=1） | 单测 **1011/1011 pass（exit 0，58.8 分钟）**；主套件 **474 passed + 3 failed / 477（flaky=0、skipped=0、exit 1，60.3 分钟）**；目录 **20/20 passed（failed=0、flaky=0、exit 0，6.3 分钟）**；汇总 `ok=false`/`exitCode=1` | 未启用（未同 SHA 重跑） | 两条 spec 的 inbound/outbound ×5 共 20 次运行 **9 passed / 11 failed（9.6 分钟）**，失败值 51–58 ms（`isolate-longtask-repeat5.log`） | **环境 / 性能阈值（1–8 ms 超出 50 ms）**：① b6i4 58 ms（新 FL-20）；②/③ list-ux inbound/outbound 各 51 ms（FL-09 同族）。R1 的 `product-code-hidden` 经 T6 修复后通过；无 retry/flaky 通过项。**用户 2026-12-08 按 1–8 ms 性能/环境例外接受 P6-3 验收；原始 474/477 保留、不写成全绿、FL 不关闭、阈值不改**；未自动加跑第 3 次 L3 | 冻结 `.local/evidence/p6-3-t7-l3-r2/`（summary/main/catalog/main-report/3 条失败截图+error-context+trace、`isolate-longtask-repeat5.log`）；`.local/evidence/p6-3-l3-r2-test.log`、`p6-3-l3-r2-e2e.log`；台账 `.local/p6-3-test-ledger.md` §2；**P6-3 无迁移，预览仍 P6-2 树 `8678b275`；不合并/不 push，合并需用户另行批准** |
 
 > **2026-12-08 P6-3 合并/预览**：L3 单测 1011/1011、主 474/477（3 条 1–8ms longtask，用户性能例外）、目录 20/20；合并 master `7c16e0f9`；预览重建 P6-3 head 3f37beee；/cycle-counts 200；FL-09/FL-20 保持 OPEN；下一批 P6-4+P6-5 一个发布单元。
+## P6-4/P6-5 子批与 P6 组级 L3（2026-12-08）
+
+> P6-4+P6-5 为合并发布单元；子批只做冒烟 + 定向验证，组末在含 P6-1～P6-5 累计代码的 P6 合并候选 SHA 上跑一次完整组级 L3（P6G-1…P6G-10）。本节登记子批首跑失败与组级 L3 指针；**本批不关闭任何既有 FL**（FL-05/09/11/13/14/19/20 保持 OPEN）。
+
+### 子批（定向/L2，非 L3）
+
+| 轮次 | SHA / 分支 | 范围 | 首跑结果 | 隔离/复跑 | 归类 | 证据 |
+|---|---|---|---|---|---|---|
+| P6-4 Web r1–r3 | `159df982` / `codex/p6-4-5-stock-details` | `cycle-count-detail.spec.ts` 定向 | r1–r3 失败（详情断言写法 + 应用未预热） | 修正测试写法/预热后 **5/5**（含旧 `cycle-count` 2/2）；T5 独立库复跑 28/28、`retries=0` | **测试写法 / 环境（非产品）** | `.local/evidence/p6-4-web-r1..r3` |
+| P6-5/T5 探针 r1 | `159df982` | 独立 admin/operator 探针 | r1 失败（探针 locator 写法） | 修正 locator 后 **1/1** | **测试写法（非产品）** | `.local/p6-4-5-t5-operator.log` |
+| T9 回归 | `f0b58f7e` | `stock-details.spec.ts` 两组 | 首跑 8/8 通过 | 无需重跑；T10 独立复跑 **8/8** | — | `.local/evidence/p6-4-5-t5/` |
+
+> 子批首跑失败均**不是产品缺陷**，未新增 FL 编号、未用 retries 刷绿；失败证据已保留在 `.local/`（不进 Git）。
+
+### 组级 L3 R1 @ `d8c9890d`（未通过；测试侧修复 `73f5946a`）
+
+| 项 | 内容 |
+|---|---|
+| 候选 | `codex/p6-4-5-candidate`；`master@e1fa431c` + `--no-ff` 合并 `codex/p6-4-5-stock-details`（docs `0d689095`） |
+| 条件 | 完整 `npm run test` + 完整 `npm run test:e2e -- --retries=0`；`workers=1`、独立临时库；主 4313/5176、目录 4312/5175 分别执行/记录/判定 |
+| 单测 | **1018/1018 pass，exit 0**（约 56.1 分钟） |
+| E2E 主套件 | **486 passed + 2 failed / 488（flaky 0，exit 1，约 58.7 分钟）** |
+| E2E 目录套件 | **20/20 pass，exit 0**（约 5.8 分钟） |
+| 失败 1 | `cycle-counts-schedule.spec.ts:426`：P6-4 详情页头同时渲染面包屑与标题两份单号，`getByText(...,{exact:true})` strict mode 命中 2 元素；隔离 `--repeat-each=3` **3/3 失败** → **测试定位（非产品）** |
+| 失败 2 | `stock-three-pages.spec.ts:346`：全量数据 29 仓，仓库条内联仅前 5 项，`合成仓库` 落入「更多仓库（25）」下拉；隔离 `--repeat-each=3` **3/3 通过** → **测试数据/定位假设（非产品）** |
+| 修复 | `73f5946a`（仅 `tests/e2e/`，产品零改动）：页头单号断言取首个可见；仓库条缺少内联 facet 时走「更多仓库」下拉同一筛选路径。`check:preflight` 0；两 spec 定向 **13/13** |
+| 纪律 | 未同 SHA 重跑、未用 retries、未放宽/删除断言；`repeat5` 仅用于缩小复现、不覆盖首次失败；R2 在新候选 SHA 上重做完整 L3 |
+| 证据 | 冻结 `.local/evidence/p6-l3/`（`summary.json`/`main-report.json`/`main.log`/`catalog.log`/失败截图+error-context+trace、`isolate-repeat3.log`、`verify-fix-full.log`）；台账 `.local/p6-4-5-test-ledger.md` §3 |
+
+### P6 组级 L3 R2（新候选）
+
+- **候选**：`master@e1fa431c` 重建 `codex/p6-4-5-candidate-r2`，`--no-ff` 合并 `codex/p6-4-5-stock-details`（tip `73f5946a`，含 docs 与测试修复）。
+- **结果记录**：按 P6G-3，R2 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）**，本台账不追记数字。
+- **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**

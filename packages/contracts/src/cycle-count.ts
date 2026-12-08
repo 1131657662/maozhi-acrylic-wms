@@ -114,6 +114,17 @@ export const cycleCountQuerySchema = z.strictObject({
   dateTo: businessDateSchema.optional(),
   keyword: z.string().trim().max(80).default(''),
 });
+/**
+ * P6-4 只读精确行查询：聚合层按 ownerCode+productCode，桶层再加完整桶键。
+ * 层与参数是否匹配由 API 按单据层校验（422 CYCLE_COUNT_LAYER_MISMATCH）。
+ */
+export const cycleCountLineKeyQuerySchema = z.strictObject({
+  ownerCode: code,
+  productCode: code,
+  batchId: z.uuid().optional(),
+  grade: z.string().trim().min(1).max(32).optional(),
+  pieceWeightGrams: z.coerce.number().int().positive().multipleOf(100).optional(),
+});
 export const cycleCountListSchema = z.strictObject({ items: z.array(cycleCountRowSchema), total: integer.nonnegative() });
 export const cycleCountLinesSchema = z.strictObject({
   items: z.array(cycleCountLineSchema),
@@ -177,6 +188,7 @@ export const cycleCountDueSchema = z.strictObject({
   ),
 });
 export type CycleCountQuery = z.infer<typeof cycleCountQuerySchema>;
+export type CycleCountLineKeyQuery = z.infer<typeof cycleCountLineKeyQuerySchema>;
 export type CreateCycleCount = z.input<typeof createCycleCountSchema>;
 export type CycleCountPayload = z.output<typeof createCycleCountSchema>;
 export type SaveCycleReading = z.infer<typeof saveCycleReadingSchema>;

@@ -1,13 +1,14 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Link } from '@umijs/max';
 import { Table, Tag, theme, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockOverview, type StockOverviewWarehouse } from '@wms/contracts';
+import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
 import { fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
 import { overviewCopy } from './overview-copy';
 import { overviewPercent } from './overview-format';
 import { AgingBar, AgingTooltip } from './overview-aging';
+import { warehouseDetailHref } from './detail-params';
 
 type Warehouse = StockOverviewWarehouse;
 
@@ -64,9 +65,9 @@ function WarehouseCard({ warehouse, totalGrams }: { warehouse: Warehouse; totalG
           <AgingBar aging={warehouse.aging} />
         )}
         <TopProducts warehouse={warehouse} />
-        <Link to={`/stock/query?warehouseCodes=${encodeURIComponent(warehouse.warehouseCode)}`}>
+        <ListDetailLink to={warehouseDetailHref(warehouse.warehouseCode)}>
           {overviewCopy.warehouseLink} →
-        </Link>
+        </ListDetailLink>
       </div>
     </Card>
   );
@@ -149,9 +150,9 @@ function CompactWarehouseTable({ warehouses, totalGrams }: { warehouses: Warehou
           key: 'action',
           width: 120,
           render: (_, row) => (
-            <Link to={`/stock/query?warehouseCodes=${encodeURIComponent(row.warehouseCode)}`}>
+            <ListDetailLink to={warehouseDetailHref(row.warehouseCode)}>
               {overviewCopy.warehouseLink}
-            </Link>
+            </ListDetailLink>
           ),
         },
       ]}

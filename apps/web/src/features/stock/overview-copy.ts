@@ -18,7 +18,7 @@ export const overviewCopy = {
   warehouses: (count: number) => `${count} 个有库存仓库`,
   activeHint: '已停用',
   emptyWarehouse: '该仓库暂无库存',
-  warehouseLink: '查看本仓库存',
+  warehouseLink: '查看仓库详情',
   share: (percent: string) => `占全部 ${percent}`,
   warehouseMeta: (products: number, owners: number) => `${products} 种商品 · ${owners} 个货主`,
   topProducts: '主要商品',
