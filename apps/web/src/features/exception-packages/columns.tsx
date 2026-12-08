@@ -1,117 +1,105 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { exceptionPackageReasonLabels, listTime, type ExceptionPackageRow } from '@wms/contracts';
-import { Button, Tag } from 'antd';
+import { DownOutlined } from '@ant-design/icons';
+import { Button, Dropdown, Tag, Typography } from 'antd';
+import { exceptionPackageReasonLabels, type ExceptionPackageRow } from '@wms/contracts';
 import { exceptionPageCopy as copy } from './copy';
+import type { LedgerState } from './ledger-params';
 
 export function exceptionColumns(
+  state: LedgerState,
   onVoid: (row: ExceptionPackageRow) => void,
   canVoid: boolean,
 ): ProColumns<ExceptionPackageRow>[] {
-  return [
+  const order = state.direction === 'asc' ? 'ascend' : 'descend';
+  const columns: ProColumns<ExceptionPackageRow>[] = [
     {
-      title: '单号',
-      dataIndex: 'number',
-      width: 210,
-      fixed: 'left',
-      copyable: false,
-      render: (_, row) => <span data-testid="exception-number">{row.number}</span>,
-    },
-    {
-      title: '日期',
+      title: copy.dateLabel,
       dataIndex: 'businessDate',
-      width: 110,
+      width: 100,
       sorter: true,
-      sortOrder: undefined,
+      sortOrder: state.sortBy === 'date' ? order : null,
       render: (_, row) => row.businessDate,
     },
-    { title: copy.ownerLabel, dataIndex: 'ownerName', width: 130, ellipsis: { showTitle: false } },
     {
-      title: copy.warehouseLabel,
-      dataIndex: 'warehouseName',
-      width: 140,
-      render: (_, row) => row.warehouseName,
-    },
-    {
-      title: '商品',
-      dataIndex: 'productNameSnapshot',
-      width: 240,
-      ellipsis: { showTitle: false },
+      title: copy.numberLabel,
+      dataIndex: 'number',
+      width: 190,
+      className: 'exception-number-cell',
       render: (_, row) => (
-        <span data-testid="exception-product">
-          {row.productNameSnapshot}
-          {row.productModelSnapshot ? ` · ${row.productModelSnapshot}` : ''}
-        </span>
+        <Typography.Text data-testid="exception-number" copyable={{ text: row.number, tooltips: ['复制单号', '已复制'] }}>
+          {row.number}
+        </Typography.Text>
       ),
     },
     {
-      title: copy.batchLabel,
-      dataIndex: 'batchNo',
-      width: 120,
-      render: (_, row) => row.batchNo ?? '—',
+      title: copy.productSourceLabel,
+      dataIndex: 'productNameSnapshot',
+      ellipsis: { showTitle: false },
+      render: (_, row) => (
+        <div data-testid="exception-product">
+          <div>
+            {row.productNameSnapshot}
+            {row.productModelSnapshot ? ` · ${row.productModelSnapshot}` : ''}
+          </div>
+          <div data-testid="exception-source" className="exception-source-line">
+            {sourceLine(row)}
+          </div>
+        </div>
+      ),
     },
     {
-      title: copy.gradeLabel,
-      dataIndex: 'grade',
-      width: 90,
-      render: (_, row) => row.grade ?? '—',
-    },
-    {
-      title: copy.packagesLabel,
+      title: copy.packagesColumn,
       dataIndex: 'packages',
-      width: 110,
+      width: 70,
       align: 'right',
       sorter: true,
+      sortOrder: state.sortBy === 'packages' ? order : null,
       render: (_, row) => <span data-testid="exception-packages">{row.packages}</span>,
     },
     {
-      title: copy.reasonLabel,
+      title: copy.reasonColumn,
       dataIndex: 'reason',
-      width: 100,
-      render: (_, row) => <Tag>{exceptionPackageReasonLabels[row.reason]}</Tag>,
-    },
-    {
-      title: copy.remarkLabel,
-      dataIndex: 'remark',
-      width: 200,
-      ellipsis: { showTitle: false },
-      render: (_, row) => row.remark ?? '—',
-    },
-    {
-      title: copy.filterStatus,
-      dataIndex: 'status',
-      width: 100,
+      width: 90,
       render: (_, row) => (
-        <Tag color={row.status === 'voided' ? 'default' : 'success'}>
+        <span data-testid="exception-reason">{exceptionPackageReasonLabels[row.reason]}</span>
+      ),
+    },
+    {
+      title: copy.statusLabel,
+      dataIndex: 'status',
+      width: 90,
+      render: (_, row) => (
+        <Tag data-testid="exception-status" color={row.status === 'voided' ? 'default' : 'success'}>
           {row.status === 'voided' ? copy.statusVoided : copy.statusActive}
         </Tag>
       ),
     },
     {
-      title: copy.createdBy,
-      dataIndex: 'createdBy',
-      width: 110,
-      render: (_, row) => row.createdBy,
-    },
-    {
-      title: copy.registeredAt,
-      dataIndex: 'createdAt',
-      width: 160,
-      render: (_, row) => listTime(row.createdAt),
-    },
-    {
-      title: '操作',
+      title: copy.actionLabel,
       key: 'action',
-      width: 90,
-      fixed: 'right',
+      width: 64,
       hideInSetting: true,
       render: (_, row) =>
         canVoid && row.status === 'active' ? (
-          <Button type="link" danger onClick={() => onVoid(row)}>
-            {copy.void}
-          </Button>
+          <Dropdown
+            trigger={['click']}
+            menu={{ items: [{ key: 'void', label: copy.void, danger: true, onClick: () => onVoid(row) }] }}
+          >
+            <Button type="link" size="small" style={{ paddingInline: 0 }}>
+              {copy.more} <DownOutlined />
+            </Button>
+          </Dropdown>
         ) : (
           '—'
         ),
     },
   ];
+  return columns;
+}
+
+/** 次行：仓库 · 货主 · 批次（批号） · 等级；空批号/等级不显示。 */
+function sourceLine(row: ExceptionPackageRow): string {
+  return [row.warehouseName, row.ownerName, row.batchNo ? `批次 ${row.batchNo}` : null, row.grade ? `等级 ${row.grade}` : null]
+    .filter(Boolean)
+    .join(' · ');
 }

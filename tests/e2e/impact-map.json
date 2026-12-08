@@ -85,7 +85,7 @@
       "tests/e2e/shipment-ui.spec.ts"
     ],
     "apps/web/src/features/cycle-count/": ["tests/e2e/cycle-count.spec.ts"],
-    "apps/web/src/features/exception-packages/": ["tests/e2e/exception-packages.spec.ts"],
+    "apps/web/src/features/exception-packages/": ["tests/e2e/exceptions-ledger.spec.ts"],
     "apps/web/src/features/work-list/": [
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
@@ -347,7 +347,7 @@
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts"
     ],
     "apps/api/src/features/cycle-count/": ["tests/e2e/cycle-count.spec.ts"],
-    "apps/api/src/features/exception-packages/": ["tests/e2e/exception-packages.spec.ts"],
+    "apps/api/src/features/exception-packages/": ["tests/e2e/exceptions-ledger.spec.ts"],
     "apps/api/src/features/custom-fields/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
