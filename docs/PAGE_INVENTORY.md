@@ -12,7 +12,7 @@
 >
 > **P6-1 库存三页（2026-12-08 实现/评审完成；产品 `dfb139fe` + T15 `99eee3a1` + T17 `d8984ce2` 测试修复；L3 R1/R2/R3 未通过）**：`/stock` 重做为库存概览、新增 `/stock/query` 库存查询与 `/stock/as-of` 截止库存，侧栏「库存」组 4→6 项；旧 `/stock?...` 以 replace 到 `/stock/query?...`；仓库/商品详情页与隐藏路由留 P6-5。**P6-1 后 34 path / 12 hideInMenu / 侧栏 20 项 / 报表分析 5 项**；业务页 32 = 20 侧栏 + 2 页头 + 10 隐藏业务路由。L2 验证/评审 pass；L3 R1 单测 1010/1009/1（过期断言）；R2 单测 1010/1010 + 目录 20/20 + 主 470/474（4 failed 测试侧）；R3 用户批准第 3 次：单测 1010/1010 + 目录 20/20 + 主 472/474（2 failed = FL-05 复发 + FL-19，隔离 5/5 未复现）→ **L3 未通过、不可合并；3 次自动 L3 用尽**。详见 `STOCK_PAGE_SPEC` §0、`DECISION_LOG` P61-1…P61-15、`P6_1_ACCEPTANCE.md`。
 >
-> **P6-2 异常包台账（2026-12-08 requirements 门禁通过；实现未开始）**：`/exceptions` 仍是库存组第 6 项、不新增路由/侧栏；页面重做为 tabs+三快捷+高级筛选+有效包数汇总+7 列+行展开+admin「更多→作废」+登记抽屉；历史商品名/规格用快照（**迁移 057 `product_model_snapshot`**），`productKeyword` 匹配快照名/编码/规格，作废审计 before 完整原行。**P6-2 后保持 34 path / 12 hideInMenu / 20 侧栏 / 5 报表**。详见 `P3_0E_SPEC` §15、`DECISION_LOG` P62-*、`CYCLE_COUNT_EXCEPTION_REDESIGN` §10。
+> **P6-2 异常包台账（2026-12-08 requirements 门禁通过；实现未开始）**：`/exceptions` 仍是库存组第 6 项、不新增路由/侧栏；页面重做为 tabs+三快捷+高级筛选+有效包数汇总+7 列+行展开+admin「更多→作废」+登记抽屉；历史商品名/规格用 `productNameSnapshot`/`productModelSnapshot`（**迁移 057 `product_model_snapshot`**），`productKeyword` 匹配快照名/编码/规格，作废审计 before 完整原行。**P6-2 后保持 34 path / 12 hideInMenu / 20 侧栏 / 5 报表**。详见 `P3_0E_SPEC` §15、`DECISION_LOG` P62-*、`CYCLE_COUNT_EXCEPTION_REDESIGN` §10。
 
 ## 1. 读法与列定义
 

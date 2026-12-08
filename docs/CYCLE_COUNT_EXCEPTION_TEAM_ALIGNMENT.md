@@ -145,4 +145,4 @@
 | P6-3 | `/cycle-counts` 循环盘点列表/日程 | 未开工；设计仍见本文与 `CYCLE_COUNT_EXCEPTION_REDESIGN` §4 |
 | P6-4 | `/cycle-counts/:id` 循环盘点详情 | 未开工；同上 §4.3 |
 
-**P6-2 已定**：只做台账，不写库存/流水、不拦出库、不扫码/绑包、无详情/导出/编辑/新权限；tabs 全部/已登记/已作废（URL，不做计数）；日期/仓库/原因三快捷 + 高级（货主/商品关键词）；有效包数汇总；7 列 + 次行 + 行展开；admin「更多 → 作废」抽屉；登记抽屉原因不预选、`other` 必填、日期禁未来；历史名/规格用 `productNameSnapshot`/`productModelSnapshot`（迁移 **057**）；`productKeyword` 匹配快照名/编码/规格并转义 LIKE；作废审计 before 完整原行；页面计数保持 **34/12/20/5**；1440/1280 + 空/错/加载 + admin/operator/409/快照/审计验收。测试需同步更新 `tests/e2e/exception-packages.spec.ts` 旧断言。
+**P6-2 已定**：只做台账，不写库存/流水、不拦出库、不扫码/绑包、无详情/导出/编辑/新权限；tabs 全部/已登记/已作废（URL，不做计数）；日期/仓库/原因三快捷 + 高级（货主/商品关键词）；有效包数汇总；7 列 + 次行 + 行展开；admin「更多 → 作废」抽屉；登记抽屉原因不预选、`other` 必填、日期禁未来；历史名/规格用 `productNameSnapshot`/`productModelSnapshot`（迁移 **057**）；`productKeyword` 匹配快照名/编码/规格并转义 LIKE；作废审计 before 完整原行；页面计数保持 **34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；1440/1280 + 空/错/加载 + admin/operator/409/快照/审计验收。测试需同步更新 `tests/e2e/exception-packages.spec.ts` 旧断言。

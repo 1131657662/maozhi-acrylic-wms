@@ -775,3 +775,13 @@ CREATE TABLE cycle_count_cells (
 - 不做 P6-3/P6-4 循环盘点、详情路由、导出、编辑、附件、批量、扫码/绑包、库存/出库拦截、新权限点、状态 tabs 计数。
 - 不新增货主/仓库名称快照列；货主/仓库改名会反映在台账（本批只修商品名/规格）。
 - 不改 049 表结构/索引/约束，不改库存读模型/写链/报表口径；不引入新 UI 库/字体；不合并/不 push。
+
+### 15.10 涉及文件（实现清单）
+
+| 层 | 文件 |
+|---|---|
+| 迁移 | `apps/api/migrations/057_p62_exception_model_snapshot.{up,down}.sql`；`apps/api/src/db/migrate.ts`（注册）；`apps/api/src/db/schema-support.ts`（`p62Ready`） |
+| 契约 | `packages/contracts/src/exception-packages.ts`（行字段/查询/文案）；`packages/contracts/src/audit-registry.ts`（作废字段） |
+| API | `apps/api/src/features/exception-packages/{service,controller,router}.ts`（快照读写、关键词转义、审计完整原行、p62Ready） |
+| Web | `apps/web/src/features/exception-packages/{page,columns,copy,create-drawer,void-drawer}.tsx`；`apps/web/src/pages/exceptions/index.tsx` 不变 |
+| 测试 | `apps/api/tests/exception-packages.test.ts`；`tests/e2e/exception-packages.spec.ts`；`tests/e2e/impact-map.json`（覆盖面，不改路径映射） |
