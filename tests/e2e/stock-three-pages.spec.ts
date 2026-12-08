@@ -342,8 +342,20 @@ test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips �
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBeNull();
   await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBeNull();
 
-  const barChip = page.getByTestId('stock-warehouse-bar').getByTestId('stock-warehouse-facet').filter({ hasText: '合成仓库' });
-  await barChip.click();
+  // 仓库条内联最多 5 项，全量数据下合成仓库可能落入「更多仓库」下拉；两条路径都按仓库条选择同一条件。
+  const bar = page.getByTestId('stock-warehouse-bar');
+  await expect(bar).toBeVisible();
+  const inlineFacet = bar.getByTestId('stock-warehouse-facet').filter({ hasText: '合成仓库' });
+  if (await inlineFacet.count()) {
+    await inlineFacet.first().click();
+  } else {
+    await bar.getByRole('button', { name: /更多仓库/ }).click();
+    await page
+      .locator('.ant-dropdown:visible .ant-dropdown-menu-item')
+      .filter({ hasText: '合成仓库' })
+      .first()
+      .click();
+  }
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
   await filters.getByRole('button', { name: /^查\s*询$/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');

@@ -423,7 +423,8 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
   expect(response.ok()).toBe(true);
   const count = (await response.json()).data as { id: string; number: string };
   await expect(page).toHaveURL(new RegExp(`/cycle-counts/${count.id}`));
-  await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true })).toBeVisible();
+  // P6-4 详情页头同时展示面包屑与标题两份单号，取首个可见即可（断言未放宽）。
+  await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true }).first()).toBeVisible();
 
   // 冲突检测查询失败不阻断提交，由服务端 409 中文兜底且输入保留。
   await page.route('**/api/v1/cycle-counts?page=1&pageSize=200&status=counting', (route) =>
