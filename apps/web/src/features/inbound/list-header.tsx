@@ -1,29 +1,19 @@
-import { Alert, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
-import { useState } from 'react';
 import { tonnes, type WebInboundRow, type WebInboundSummary } from '@wms/contracts';
 import { inboundListCopy as text } from './list-copy';
 
-const dismissedKey = 'inbound-list:guidance-dismissed';
-
+/** P8 H3：页头一句任务说明；技术口径收进 ⓘ，不再常驻 Alert。 */
 export function useInboundGuidance() {
-  const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(dismissedKey) === '1');
-  if (dismissed) return null;
   return (
-    <Alert
-      className="inbound-list-guidance"
-      type="info"
-      showIcon
-      icon={<InfoCircleOutlined />}
-      description={text.guidance}
-      closable={{
-        'aria-label': text.closeGuidance,
-        onClose: () => {
-          sessionStorage.setItem(dismissedKey, '1');
-          setDismissed(true);
-        },
-      }}
-    />
+    <span className="inbound-list-description">
+      入库单按登记时间倒序排列；核对明细后确认入账，才计入库存。
+      <Tooltip title={text.guidance} trigger={['hover', 'focus']}>
+        <span className="inbound-list-info" tabIndex={0} role="img" aria-label="入库计量与入账说明">
+          <InfoCircleOutlined aria-hidden />
+        </span>
+      </Tooltip>
+    </span>
   );
 }
 

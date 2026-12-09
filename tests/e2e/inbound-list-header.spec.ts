@@ -6,7 +6,8 @@ import { test } from './list-test';
 const url = '/inbound?keyword=WL-RK-&pageSize=200&sortBy=receiptNo&direction=asc';
 const totals = (page: Page) => page.getByTestId('inbound-page-totals');
 const rows = (page: Page) => page.getByTestId('inbound-list').locator('tbody tr[data-row-key]');
-const notice = '包数、总重量独立记录；创建后待确认，确认入账后才计入库存';
+const description = '入库单按登记时间倒序排列；核对明细后确认入账，才计入库存。';
+const technical = '包数、总重量独立记录；创建后待确认，确认入账后才计入库存';
 
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -65,16 +66,25 @@ test('入库本页合计只取显示行，等待与空页不同，跨页选择�
   }
 });
 
-test('入库标题与工具按钮双宽，提示只在本次会话关闭', async ({ page }) => {
+test('入库页头一句描述 + 技术口径 ⓘ，未选/已选双宽不挤压', async ({ page }) => {
   await page.goto('/inbound?keyword=WL-RK-000001');
   await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: technical })).toHaveCount(0);
+  const info = page.getByRole('img', { name: '入库计量与入账说明' });
+  await expect(info).toBeVisible();
+  await info.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(technical);
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await info.focus();
+  await expect(page.getByRole('tooltip')).toHaveText(technical);
+  await info.blur();
   await rows(page).first().getByRole('checkbox').check();
-  const info = page.getByRole('alert').filter({ hasText: notice });
-  const close = info.getByRole('button', { name: '关闭入库提示' });
   const resultTitle = page.getByText('已选 1 条', { exact: true });
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
-    for (const label of [resultTitle, totals(page), info.getByText(notice, { exact: true })]) {
+    for (const label of [resultTitle, totals(page)]) {
       expect(
         await label.evaluate((el) => {
           const range = document.createRange();
@@ -106,15 +116,14 @@ test('入库标题与工具按钮双宽，提示只在本次会话关闭', async
   page.on('request', (req) => {
     if (req.method() === 'POST' || req.method() === 'PATCH' || req.method() === 'PUT') writes.push(req.url());
   });
-  await close.press('Enter');
-  await expect(info).toHaveCount(0);
-  expect(page.url()).toBe(before);
-  expect(writes).toEqual([]);
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
-  await expect(info).toHaveCount(0);
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: technical })).toHaveCount(0);
   await rows(page).first().getByRole('link', { name: 'WL-RK-000001', exact: true }).click();
   await page.getByRole('link', { name: '返回入库记录' }).click();
   await expect(rows(page)).toHaveCount(1);
-  await expect(info).toHaveCount(0);
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
+  expect(page.url()).toBe(before);
+  expect(writes).toEqual([]);
 });

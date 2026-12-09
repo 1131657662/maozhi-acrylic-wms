@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button, Tooltip } from 'antd';
@@ -112,10 +112,12 @@ function OutboundResultSummary({
   summary,
   reason,
   loading,
+  compact,
 }: {
   summary?: WebOutboundSummary | null;
   reason?: string | null;
   loading?: boolean;
+  compact?: boolean;
 }) {
   if (loading) return <span className="business-list-summary" data-testid="outbound-summary">全量 —</span>;
   if (!summary)
@@ -126,11 +128,26 @@ function OutboundResultSummary({
         </span>
       </Tooltip>
     );
+  const full = `全量：计划 ${summary.plannedPackages} 包 / ${tonnes(summary.plannedWeightGrams)} 吨 · 已发 ${summary.actualPackages} 包 / ${tonnes(summary.actualWeightGrams)} 吨 · 待发 ${summary.remainingPackages} 包 / ${tonnes(summary.remainingWeightGrams)} 吨`;
+  const narrow = `全量 计划 ${summary.plannedPackages} 包 · 已发 ${summary.actualPackages} 包 · 待发 ${summary.remainingPackages} 包`;
   return (
     <span className="business-list-summary" data-testid="outbound-summary">
-      {`全量：计划 ${summary.plannedPackages} 包 / ${tonnes(summary.plannedWeightGrams)} 吨 · 已发 ${summary.actualPackages} 包 / ${tonnes(summary.actualWeightGrams)} 吨 · 待发 ${summary.remainingPackages} 包 / ${tonnes(summary.remainingWeightGrams)} 吨`}
+      {compact ? narrow : full}
     </span>
   );
+}
+
+/** 1280 结果条宽度有限：选中态用包数紧凑口径，吨数在 1440/详情/导出仍完整。 */
+function useCompactSummary() {
+  const query = '(max-width: 1439px)';
+  const [compact, setCompact] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setCompact(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return compact;
 }
 
 function OutboundPreview({
@@ -216,6 +233,7 @@ export function OrderList() {
   const [preview, setPreview] = useState<WebOutboundRow | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const loadingSummary = query.isPending || query.isPlaceholderData;
+  const compactSummary = useCompactSummary();
   return (
     <>
       <BusinessList
@@ -240,6 +258,7 @@ export function OrderList() {
                 summary={query.data?.summary}
                 reason={query.data?.summaryReason}
                 loading={loadingSummary}
+                compact={compactSummary}
               />
             ),
           },

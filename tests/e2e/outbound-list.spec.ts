@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -16,6 +16,28 @@ async function shot(page: Page, name: string) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     await page.screenshot({ path: `.local/evidence/p8-list/${name}-${width}.png`, animations: 'disabled' });
   }
+}
+
+/** P8 H1：出库选中行与入库同一 token——8% 主色浅底 + 首格 2px 内条。 */
+async function selectedPaint(row: Locator) {
+  return row.evaluate((element) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const rgba = (color: string) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data).join();
+    };
+    const style = getComputedStyle(element);
+    const expected = rgba(
+      `color-mix(in srgb, ${style.getPropertyValue('--wms-color-primary')} 8%, ${style.getPropertyValue('--wms-color-surface')})`,
+    );
+    const cells = Array.from(element.querySelectorAll('td'));
+    return {
+      allMatch: cells.every((cell) => rgba(getComputedStyle(cell).backgroundColor) === expected),
+      stripe: getComputedStyle(cells[0]!).boxShadow,
+    };
+  });
 }
 
 test.beforeAll(async () => {
@@ -98,6 +120,17 @@ test('出库结果条替换批量栏、零位移，双击只读预览且不发�
   await expect(page.getByTestId('outbound-batch-actions')).toBeVisible();
   await expect(page.getByRole('button', { name: '批量导出', exact: true })).toBeVisible();
   expect(await container.boundingBox()).toMatchObject({ y: before!.y, height: before!.height });
+  await expect.poll(async () => (await selectedPaint(rows(page).first())).allMatch).toBe(true);
+  expect((await selectedPaint(rows(page).first())).stripe).toMatch(/2px 0px 0px 0px inset/);
+  const summary = page.getByTestId('outbound-summary');
+  await expect(summary).toContainText('待发');
+  expect(await summary.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  expect(await summary.evaluate((node) => getComputedStyle(node).textOverflow)).not.toBe('ellipsis');
+  const titleGroup = list(page).locator('.business-list-title-group').first();
+  expect(await titleGroup.evaluate((node) => getComputedStyle(node).overflow)).not.toBe('hidden');
+  const batchStatus = page.getByTestId('outbound-batch-actions').getByRole('status');
+  expect(await batchStatus.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  await shot(page, 'outbound-selected');
   await page.getByRole('button', { name: '清空选择' }).click();
   const writes: string[] = [];
   page.on('request', (request) => {

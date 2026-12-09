@@ -63,7 +63,9 @@
   overflow: hidden;
 }
 .business-list .ant-pro-table-list-toolbar-container {
+  height: 52px;
   min-height: 52px;
+  padding-block: 0;
   align-items: center;
 }
 .business-list .ant-pro-table-list-toolbar-left,
@@ -81,8 +83,8 @@
 .business-list .business-list-title-group.business-list-selection-title {
   gap: var(--wms-space-8);
   flex-wrap: nowrap;
-  overflow: hidden;
-  white-space: nowrap;
+  overflow: visible;
+  white-space: normal;
 }
 .business-list-selection-hint {
   color: var(--wms-color-text-secondary);
@@ -140,11 +142,15 @@
 .business-list-summary {
   color: var(--wms-color-text-secondary);
   font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
   font-variant-numeric: tabular-nums;
   font-weight: normal;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* P8 H2：结果条文字不得挤压截断；空间不足时在条内换行。 */
+  display: inline-block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
 }
 .business-list-page-hint {
   color: var(--wms-color-text-secondary);
@@ -152,6 +158,13 @@
   font-variant-numeric: tabular-nums;
   font-weight: normal;
   white-space: nowrap;
+}
+/* P8 H2：1280 选中态优先保留全量结论，隐藏可省略的提示与页计数，避免第三行被裁切。 */
+@media (max-width: 1439px) {
+  .business-list .business-list-selection-title .business-list-selection-hint,
+  .business-list .business-list-selection-title .business-list-page-hint {
+    display: none;
+  }
 }
 .business-list-toolbar-slot {
   box-sizing: border-box;
@@ -162,4 +175,23 @@
 }
 .business-list-export-proxy {
   display: none;
+}
+.business-filter-chips {
+  row-gap: var(--wms-space-4);
+}
+.business-filter-chips-label {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.business-list .business-filter-chip.ant-tag {
+  margin-inline-end: 0;
+  padding-inline: var(--wms-space-8);
+  border: thin solid var(--wms-color-border);
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-surface);
+  font-variant-numeric: tabular-nums;
+}
+.business-filter-clear.ant-btn {
+  padding-inline: var(--wms-space-4);
+  height: auto;
 }

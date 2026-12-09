@@ -7,6 +7,7 @@ import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { actor } from '../../apps/api/tests/fixture';
 import { createInbound } from '../../apps/api/src/features/inbound/create';
 import { confirmInbound } from '../../apps/api/src/features/inbound/confirm';
+import { verifyPaint } from './inbound-row-colors';
 
 const prefix = `P8L-${randomUUID().slice(0, 6)}`;
 const crossPrefix = `P8X-${randomUUID().slice(0, 6)}`;
@@ -167,6 +168,12 @@ test('入库结果条替换批量栏：零位移、浅底、单次批量预览',
     (cell) => getComputedStyle(cell).backgroundColor,
   );
   expect(selectedColor).not.toBe('rgba(0, 0, 0, 0)');
+  await verifyPaint(rows(page).first(), 8);
+  await expect(page.getByTestId('inbound-summary')).toHaveText(/全量 .* 包 · .* 吨/);
+  expect(
+    await page.getByTestId('inbound-summary').evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+  ).toBe(true);
+  await shot(page, 'inbound-selected');
   const previews: string[] = [];
   const single: string[] = [];
   page.on('request', (request) => {
@@ -175,14 +182,48 @@ test('入库结果条替换批量栏：零位移、浅底、单次批量预览',
   });
   await page.getByRole('button', { name: '批量撤销', exact: true }).click();
   const modal = page.getByRole('dialog');
+  await expect(modal.locator('.ant-table').first()).toBeVisible();
   await expect(modal.getByTestId('inbound-batch-preview')).toContainText(`${prefix}-1`);
   await expect(modal.getByTestId('inbound-batch-preview')).toContainText(`${prefix}-2`);
   await expect(modal).toContainText('可撤销');
+  await expect
+    .poll(
+      async () =>
+        (await page.locator('.ant-modal').filter({ hasText: '确认批量撤销' }).boundingBox())?.width ?? 0,
+    )
+    .toBeGreaterThanOrEqual(720);
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await expect
+      .poll(
+        async () =>
+          (await page.locator('.ant-modal').filter({ hasText: '确认批量撤销' }).boundingBox())?.width ?? 0,
+      )
+      .toBeGreaterThanOrEqual(720);
+    await page.screenshot({
+      path: `.local/evidence/p8-list/inbound-batch-modal-${width}.png`,
+      animations: 'disabled',
+    });
+  }
   expect(previews).toHaveLength(1);
   expect(single).toHaveLength(0);
   await modal.getByRole('button', { name: /取\s*消/ }).click();
   await page.getByRole('button', { name: '清空选择' }).click();
   await expect(page.getByText('查询结果 · 2 条', { exact: true })).toBeVisible();
+});
+
+test('入库条件 chips 与清空全部', async ({ page }) => {
+  await page.goto('/inbound?keyword=WL-RK-&billType=purchase');
+  const chips = page.getByRole('group', { name: '已用筛选条件' });
+  await expect(chips).toBeVisible();
+  await expect(chips.locator('.business-filter-chip')).toHaveCount(2);
+  await expect(chips.getByText('已应用条件', { exact: true })).toBeVisible();
+  await chips.getByRole('button', { name: '清空全部' }).click();
+  await expect(page.getByRole('group', { name: '已用筛选条件' })).toHaveCount(0);
+  const search = new URL(page.url()).searchParams;
+  expect(search.has('keyword')).toBe(false);
+  expect(search.has('billType')).toBe(false);
+  await expect(page.getByRole('searchbox')).toHaveValue('');
 });
 
 test('入库空、错、加载与 tabs 保留', async ({ page }) => {

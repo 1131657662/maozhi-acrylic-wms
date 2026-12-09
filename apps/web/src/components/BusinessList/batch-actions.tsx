@@ -144,6 +144,7 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
       )}
       <Modal
         title="确认批量撤销"
+        width={840}
         open={open}
         onCancel={() => (mutation.isPending ? undefined : setOpen(false))}
         afterOpenChange={(nextOpen) => {
@@ -203,8 +204,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
                   size="small"
                   rowKey="id"
                   pagination={false}
-                  dataSource={Object.values(previews)}
-                  scroll={{ y: 220 }}
+                dataSource={Object.values(previews)}
+                scroll={{ x: 'max-content', y: 220 }}
                   columns={[
                   { title: '单号', dataIndex: 'number', ellipsis: true },
                   {
