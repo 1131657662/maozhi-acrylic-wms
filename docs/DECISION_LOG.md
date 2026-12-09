@@ -185,7 +185,7 @@ P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBO
 
 同时修：`WORKBENCH_SPEC` 的“供应商 Top”改“货主 Top”；KPI 迷你线只给今日收发；最近操作 5、常规待办 3 写回规格；看板“报表口径/视图”改“统计方式/按入账日期/按重述后”；待办组标题各带筛选、去掉整卡“查看出库”；车号/最近操作/快捷入口专用空态。设计/图片 manifest 见 `OVERVIEW_UI_OPTIMIZATION_PLAN.md`、`OVERVIEW_PAGES_TEAM_ALIGNMENT.md`、`OVERVIEW_PAGES_REDESIGN.md`。
 
-## P7 总览组实施口径（生效，2026-12-09 t1 requirements 门禁通过；实现未开始）
+## P7 总览组实施口径（生效，2026-12-09 t1 requirements 门禁通过；实现完成并由 P7C-1…P7C-5 收口）
 
 2026-12-09 按 master **`ab5fa4b3`**（P6-4/P6-5 合并发布单元已合并，含 P6-1～P6-5 累计代码与 closeout 文档）在干净工作区 `.local/p7-work`、分支 `codex/p7-overview-pages` 落地 P7 可执行规格 [OVERVIEW_PAGES_REDESIGN.md](OVERVIEW_PAGES_REDESIGN.md) **§9**、[WORKBENCH_SPEC.md](WORKBENCH_SPEC.md)「P7 总览两页最终态」、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §14.11/§14.12。本条只登记实施口径；**T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现以 §9 为准。
 
@@ -241,6 +241,18 @@ P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBO
 | P7G-10 | **合并仍需用户批准**：队长只汇总三个结论与证据，不自行 merge/push，不私自合并任一 P7 子批；「组级 L3 绿」不是合并授权。 | 同上 §8.10 |
 
 规则：①本条登记 P7 实施口径，不替代实现与验收；②基线 master `ab5fa4b3`，P6 已完成、P6-1～P6-5 累计代码已在 master；③两页均只做展示层收口，**保持 36 path/14 hideInMenu/20 侧栏/5 报表**、无 API/契约/迁移/路由/侧栏/权限变化；④工作台不改库存/单据/审计写链，看板只读、不改统计口径；⑤实现中的字段/文案微调回写本条与 `OVERVIEW_PAGES_REDESIGN` §9、`WORKBENCH_SPEC`「P7 总览两页最终态」；改业务口径须先改本条；⑥T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push；⑦P7 组级 L3 规则以 P7G-1…P7G-10 为准，失败不得带病合并；⑧`AGENTS.md`/`TEAM_TEST_GOVERNANCE` 的 P7 对应段落按同一口径由队长在组级收口时另行登记，不在 T1 范围。
+
+### P7 实现与组级收口（2026-12-09，T6）
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P7C-1 | **P7-1/P7-2 实现完成**：P7-1 `398253bb`、P7-2 `667d27b7`（父链 `8e50c7e2`）；累计 diff 仅 `apps/web/src/features/workbench/**`、`apps/web/src/features/analysis/**`、4 个 P7 E2E 与 9 份 docs；`routes.ts`/`sidebar-menu`/`packages/contracts`/`apps/api`（含 migrations）相对 `ab5fa4b3` 零 diff，**36/14/20/5 不变**、迁移仍 057。 | T2/T3 提交；`P7_ACCEPTANCE` §1 |
+| P7C-2 | **子批验证与评审通过**：T4 L2（preflight/build exit 0、定向 E2E 35/35 `retries=0`、定向 API 7/7、1440/1280 证据、计数 36/14/20/5）；T5 Web/UX/IA 评审 verdict=pass（独立复跑 `analysis-dashboard.spec.ts` 6/6、metrics 1440 2246/1280 2396 无横滚、preflight exit 0）。均不构成组级 L3。 | `P7_ACCEPTANCE` §2；`.local/evidence/p7-verify/`、`.local/evidence/p7-*/` |
+| P7C-3 | **T5 low 残留登记、不扩修**：①P7-2 库存周转紧凑卡被等高网格拉伸约 310px@1440（P72-5 字面 ≤160px，内容/原因/入口正确，页高与横滚合规）；②KPI 副行「上期为零/不可验证」重复「上期」；③`check:copy` 1 条 stale「口径」白名单告警（代码 0 命中）。均为 low residual，不影响信息/交互/权限/首屏。 | `P7_ACCEPTANCE` §4；交后续 UI/文案清理批 |
+| P7C-4 | **候选与组级 L3**：closeout docs 入 P7 分支 tip；由 `master@ab5fa4b3` 建 `codex/p7-overview-pages-candidate` 并 `--no-ff` 合并，候选 SHA 含 P6 累计 + P7 全部代码 + docs；在该 SHA 上按 P7G-3 跑一次完整 test + 完整 E2E（主/目录分别，`retries=0`、`workers=1`、独立临时库）；**L3 执行数字、失败冻结与证据按 P7G-4 只落 `.local/p7-test-ledger.md` 与 `.local/evidence/p7-l3/`，不进 Git**。 | `P7_ACCEPTANCE` §3；`AGENTS.md`/`TEAM_TEST_GOVERNANCE` P7 段 |
+| P7C-5 | **L3 后冻结、不合并/push**：L3 通过后候选冻结、不再追加任何提交（含 docs）；删除候选分支/改动须重做完整 L3。合并与预览重建需用户明确批准；**L3 通过 ≠ FL 关闭 ≠ 可合并**。 | `P7_ACCEPTANCE` §5；`P7G-4/9/10` |
+
+规则：①本条只登记 P7 实现与组级收口事实，不追记 L3 执行数字（P7G-4）；②T6 只改 docs 与 `.local/`，不写 `apps/`/`packages/`/`tests/`/迁移；③未合并/未 push，P8/P9 未动。
 
 ## 库存组页面优化清单（P6，登记，2026-12-05）
 

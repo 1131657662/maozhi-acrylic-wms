@@ -245,3 +245,27 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **候选**：`master@e1fa431c` 重建 `codex/p6-4-5-candidate-r2`，`--no-ff` 合并 `codex/p6-4-5-stock-details`（tip `73f5946a`，含 docs 与测试修复）。
 - **结果记录**：按 P6G-3，R2 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）**，本台账不追记数字。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
+## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）
+
+> P7-1+P7-2 为**合并发布单元**；子批只做冒烟 + 定向验证（P7G-2），组末在含两页累计代码的 P7 合并候选 SHA 上跑一次完整组级 L3（P7G-3）。本节登记子批执行状态与组级 L3 口径；**按 P7G-4，组级 L3 执行数字与失败证据只落 `.local/p7-test-ledger.md` 与 `.local/evidence/p7-l3/`，本台账不追记数字**。本批不新增/关闭任何 FL。
+
+### 子批（定向 L2，非 L3）
+
+| 轮次 | SHA / 分支 | 范围 | 首跑结果 | 隔离/复跑 | 归类 | 证据 |
+|---|---|---|---|---|---|---|
+| T2 P7-1 定向 | `398253bb` / `codex/p7-overview-pages` | 4 份工作台 spec | **23 passed / 0 failed** | 无需重跑 | — | `.local/evidence/p7-1/` |
+| T3 P7-2 定向 | `667d27b7` | `analysis-dashboard.spec.ts` | **6 passed / 0 failed** | 无需重跑 | — | `.local/evidence/p7-2/` |
+| T4 独立验证 L2 | `667d27b7`（worktree 干净） | 定向 6 spec + 定向 API 7 | **E2E 35/35 passed（retries=0，2.3m）；API 7/7（46.2s）** | 无需重跑 | — | `.local/evidence/p7-verify/L2_VERIFICATION.md`、`.local/e2e-artifacts/report.json` |
+| T5 评审独立复跑 | `667d27b7` | `analysis-dashboard.spec.ts` | **6/6 passed（41.2s）** | 无 | — | T5 评审记录；`.local/evidence/p7-2/metrics.json` 重生成 1440 2246 / 1280 2396 |
+
+> 子批零失败、无 retry/flaky 通过项；未新增 FL 编号。T5 发现的两条 low（周转紧凑卡等高拉伸、KPI 副行重复「上期」）为展示残留，不是 E2E flaky，登记于 `P7_ACCEPTANCE` §4，不扩修。
+
+### 组级 L3（候选 SHA）
+
+- **候选**：`master@ab5fa4b3` 建 `codex/p7-overview-pages-candidate`，`--no-ff` 合并 `codex/p7-overview-pages`（tip 含 P7-1/P7-2 代码、4 个 P7 E2E 与 closeout docs）。
+- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175）。
+- **结果记录**：按 P7G-4，组级 L3 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p7-test-ledger.md` §L3 与 `.local/evidence/p7-l3/`（不进 Git）**，本台账不追记数字。
+- **失败处理**：若失败，冻结 trace/截图/JSON/API 日志，分类 产品/测试/环境/共享状态，隔离 repeat5 并记录通过数；修复落新 SHA 后**重做完整组级 L3**，`repeat5` 不覆盖首次失败，同 SHA 不反复全量。
+- **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL。
+- **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
