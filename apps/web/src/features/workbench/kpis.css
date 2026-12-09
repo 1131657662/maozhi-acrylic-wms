@@ -56,6 +56,42 @@
   min-height: var(--wms-line-height-body);
   font-size: var(--wms-font-size-body);
 }
+.wb-spark-slot {
+  margin-top: var(--wms-space-8);
+}
+.wb-spark {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  overflow: hidden;
+}
+.wb-spark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wb-spark-line {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.wb-spark-line.wb-spark-inbound {
+  stroke: var(--wms-color-primary);
+}
+.wb-spark-line.wb-spark-outbound {
+  stroke: var(--wms-color-warning);
+}
+.wb-spark-dot.wb-spark-inbound {
+  fill: var(--wms-color-primary);
+}
+.wb-spark-dot.wb-spark-outbound {
+  fill: var(--wms-color-warning);
+}
+.wb-spark-empty {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
 .wb-change {
   margin-top: var(--wms-space-8);
   font-size: var(--wms-font-size-auxiliary);

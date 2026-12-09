@@ -69,6 +69,184 @@
 .wb-evidence > .wb-panel {
   padding: 0;
 }
+
+/* 数据行：一行短句 + ⓘ 技术说明 */
+.wb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  margin-bottom: var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+.wb-meta-info {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--wms-color-text-secondary);
+  cursor: help;
+}
+.wb-block-retry {
+  position: relative;
+  z-index: 2;
+  padding: 0;
+  height: auto;
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+/* 「今天先处理」摘要条 */
+.wb-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8) var(--wms-space-24);
+  min-width: 0;
+  background: var(--wms-color-surface);
+  border-radius: var(--wms-radius-control);
+  padding: var(--wms-space-16);
+}
+.wb-summary-skeleton {
+  min-height: 56px;
+}
+.wb-summary-title {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-summary-clear {
+  color: var(--wms-color-text);
+  font-size: var(--wms-font-size-body);
+}
+.wb-summary-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8) var(--wms-space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.wb-summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--wms-space-8);
+  color: var(--wms-color-text);
+}
+.wb-summary-label {
+  font-size: var(--wms-font-size-body);
+}
+.wb-summary-count {
+  font-size: var(--wms-font-size-card-title);
+  line-height: var(--wms-line-height-card-title);
+  font-weight: var(--wms-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 专用空态：文案 + 下一步动作 */
+.wb-empty-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+/* 车号：6 条 chip + 查看全部弹出层 */
+.wb-vehicles {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+.wb-vehicle-chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--wms-space-8);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wb-vehicle-chips::-webkit-scrollbar {
+  display: none;
+}
+.wb-vehicle-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--wms-space-4);
+  max-width: 100%;
+  padding: var(--wms-space-4) var(--wms-space-8);
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-row-hover);
+  font-size: var(--wms-font-size-auxiliary);
+  color: var(--wms-color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-vehicle-all {
+  flex: 0 0 auto;
+  padding: 0;
+  height: auto;
+}
+.wb-vehicle-list {
+  display: grid;
+  gap: var(--wms-space-4);
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-vehicle-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+.wb-vehicle-no {
+  color: var(--wms-color-text-secondary);
+  white-space: nowrap;
+}
+.wb-vehicle-label {
+  margin-inline-start: auto;
+  color: var(--wms-color-text-secondary);
+  white-space: nowrap;
+}
+.wb-vehicle-note {
+  color: var(--wms-color-text-secondary);
+}
+.wb-vehicle-summary {
+  margin-bottom: var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+/* 趋势汇总行 + 每日明细折叠 */
+.wb-trend-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wms-space-4) var(--wms-space-16);
+  margin-top: var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+  color: var(--wms-color-text-secondary);
+}
+.wb-trend-summary-label {
+  color: var(--wms-color-text);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.wb-panel details {
+  margin-top: var(--wms-space-4);
+  font-size: var(--wms-font-size-auxiliary);
+  color: var(--wms-color-text-secondary);
+}
+.wb-panel details summary {
+  cursor: pointer;
+}
+
 @media (max-width: 700px) {
   .wb-evidence {
     grid-template-columns: 1fr;

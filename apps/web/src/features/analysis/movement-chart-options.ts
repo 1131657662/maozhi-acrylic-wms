@@ -1,5 +1,4 @@
 import type { GlobalToken } from 'antd';
-import { publicReportText } from '@wms/contracts';
 import type { Analysis } from '@wms/contracts';
 import type { ChartOption } from '../../components/ui/chart-runtime';
 import { chartAxis, chartBase, chartTheme } from '../reports/chart-theme';
@@ -8,7 +7,6 @@ import { chartCopy as copy } from '../reports/chart-copy';
 
 type MonthlyData = NonNullable<Analysis['monthly']['data']>;
 type ComparisonData = NonNullable<Analysis['comparison']['data']>;
-type TopItem = NonNullable<Analysis['tops']['data']>['products'][number];
 const tonnesValue = (grams: number | null) => (grams === null ? null : grams / 1_000_000);
 
 export function trendOption(data: MonthlyData, token: GlobalToken, unit: 'grams' | 'packages' = 'grams'): ChartOption {
@@ -80,42 +78,6 @@ export function compareOption(data: ComparisonData, token: GlobalToken): ChartOp
         const first = Array.isArray(params) ? params[0] : params,
           item = first?.dataIndex === 1 ? data.previous : data.current;
         return `${item.fromDay} ~ ${item.toDay}\n${copy.inbound}：${chartTonnes(item.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(item.outboundGrams)} ${copy.tonnes}`;
-      },
-    },
-  };
-}
-
-export function topOption(data: TopItem[], metric: 'inbound' | 'outbound', token: GlobalToken): ChartOption {
-  const colors = chartTheme(token);
-  const metricColor = metric === 'inbound' ? colors.inbound : colors.outbound,
-    metricLabel = metric === 'inbound' ? copy.inbound : copy.outbound;
-  return {
-    ...chartBase(token),
-    grid: { ...chartBase(token).grid, left: token.paddingLG, right: token.paddingLG },
-    xAxis: { ...chartAxis(token), type: 'value', name: copy.tonnes },
-    yAxis: {
-      ...chartAxis(token),
-      type: 'category',
-      inverse: true,
-      data: data.map((item) => publicReportText(item.code)),
-      axisLabel: { color: token.colorTextSecondary, width: token.fontSize * 12, overflow: 'truncate' },
-    },
-    series: [
-      {
-        name: metricLabel,
-        type: 'bar',
-        itemStyle: { color: metricColor },
-        data: data.map((item) => tonnesValue(item.rankedGrams)),
-      },
-    ],
-    tooltip: {
-      ...chartBase(token).tooltip,
-      formatter: (params) => {
-        const first = Array.isArray(params) ? params[0] : params,
-          item = first && data[first.dataIndex];
-        return item
-          ? `${publicReportText(item.name ? `${item.name}（${item.code}）` : item.code)}\n${copy.inbound}：${chartTonnes(item.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(item.outboundGrams)} ${copy.tonnes}`
-          : '';
       },
     },
   };

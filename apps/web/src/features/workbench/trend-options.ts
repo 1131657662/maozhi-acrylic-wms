@@ -6,20 +6,31 @@ import { spacing } from '../../theme/design-tokens';
 import { text, viewLimits } from './display';
 
 export type TrendPoints = NonNullable<Workbench['trend14d']['data']>;
+
+function quantityLine(quantity: TrendPoints[number]['inbound']) {
+  const grams = quantity.grams.value,
+    packages = quantity.packages.value;
+  const weight = grams === null ? text.unknown : `${tonnes(grams)} ${text.tonnes}`;
+  if (packages === null) return `${weight} · ${text.unknown} ${text.packages}`;
+  return `${weight} · ${packages.toLocaleString('zh-CN')} ${text.packages}`;
+}
+
 export function trendLines(point: TrendPoints[number]) {
   const inbound = point.inbound.grams.value,
     outbound = point.outbound.grams.value;
-  const withUnit = (grams: number | null) => (grams === null ? text.unknown : `${tonnes(grams)} ${text.tonnes}`);
+  const net = inbound === null || outbound === null ? null : inbound - outbound;
   return [
     point.day,
-    `${text.inboundLine}　${withUnit(inbound)}`,
-    `${text.outboundLine}　${withUnit(outbound)}`,
-    `${text.total}　${withUnit(inbound === null || outbound === null ? null : inbound - outbound)}`,
+    `${text.inboundLine}　${quantityLine(point.inbound)}`,
+    `${text.outboundLine}　${quantityLine(point.outbound)}`,
+    `${text.net}　${net === null ? text.unknown : `${tonnes(net)} ${text.tonnes}`}`,
   ];
 }
+
 export function hasMovement(points: TrendPoints) {
   return points.some((p) => [p.inbound, p.outbound].some((q) => q.grams.value !== null && q.grams.value !== 0));
 }
+
 function tooltip(token: GlobalToken, points: TrendPoints): ChartOption['tooltip'] {
   return {
     trigger: 'axis',
@@ -39,6 +50,7 @@ function tooltip(token: GlobalToken, points: TrendPoints): ChartOption['tooltip'
     },
   };
 }
+
 function yAxis(points: TrendPoints, token: GlobalToken): ChartOption['yAxis'] {
   const values = points
     .flatMap((p) => [p.inbound.grams.value, p.outbound.grams.value])
@@ -57,11 +69,17 @@ function yAxis(points: TrendPoints, token: GlobalToken): ChartOption['yAxis'] {
     min: start,
     max: start + divisions * interval,
     interval,
+    name: text.tonnes,
+    nameLocation: 'end',
+    nameGap: spacing[4],
+    nameTextStyle: { color: token.colorTextSecondary, align: 'left' },
     axisLabel: { color: token.colorTextSecondary },
     splitLine: { lineStyle: { type: 'dashed', color: token.colorBorderSecondary } },
   };
 }
-export function trendOptions(points: TrendPoints, token: GlobalToken): ChartOption {
+
+/** 1280 收敛到 5–6 个日期刻度，1440 保持 7–8 个；由页面宽度选择，不用固定隔天。 */
+export function trendOptions(points: TrendPoints, token: GlobalToken, compact = false): ChartOption {
   const color = chartTheme(token),
     showLines = hasMovement(points);
   return {
@@ -72,7 +90,7 @@ export function trendOptions(points: TrendPoints, token: GlobalToken): ChartOpti
       type: 'category',
       boundaryGap: false,
       data: points.map((p) => p.day),
-      axisLabel: { interval: 1, formatter: (day) => day.slice(5), color: token.colorTextSecondary },
+      axisLabel: { interval: compact ? 2 : 1, formatter: (day) => day.slice(5), color: token.colorTextSecondary },
     },
     grid: { left: spacing[16], right: spacing[24], top: spacing[24] * 2, bottom: spacing[16], outerBoundsMode: 'same' },
     yAxis: yAxis(points, token),

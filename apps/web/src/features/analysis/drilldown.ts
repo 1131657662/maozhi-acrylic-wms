@@ -19,3 +19,21 @@ export function analysisLink(kind: string, block: AnalysisBlock<unknown>, value:
   const data = block.data as { current: typeof params; previous: typeof params };
   return reportDrilldown('/reports/monthly', params, value === 'previous' ? data.previous : data.current);
 }
+
+function reportParams(block: AnalysisBlock<unknown>) {
+  const owner = currentOwner();
+  return { ...block.period, basis: block.basis, ...(owner ? { owner } : {}) };
+}
+
+/** 「查看全部」入口：库龄、周转、Top 排行都落到同条件报表，不新增页面。 */
+export function reportEntry(kind: 'aging' | 'turnover', block: AnalysisBlock<unknown>): string {
+  return reportDrilldown(`/reports/${kind}`, reportParams(block), kind === 'aging' ? { band: 'all' } : {});
+}
+
+export function topsEntry(kind: 'products' | 'customers' | 'owners', block: AnalysisBlock<unknown>): string {
+  return reportDrilldown(
+    '/reports/details',
+    reportParams(block),
+    kind === 'owners' ? { movement: 'inbound' } : { movement: 'outbound' },
+  );
+}

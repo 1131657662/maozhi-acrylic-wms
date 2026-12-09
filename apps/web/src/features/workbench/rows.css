@@ -33,8 +33,18 @@
 }
 .wb-empty-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--wms-space-8);
   min-height: 44px;
+}
+.wb-group-note {
+  display: block;
+}
+.wb-group-all {
+  display: inline-flex;
+  margin-top: var(--wms-space-4);
+  font-size: var(--wms-font-size-auxiliary);
 }
 .wb-pill {
   background: var(--wms-color-row-hover);
