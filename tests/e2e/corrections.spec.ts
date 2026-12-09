@@ -3,6 +3,7 @@ import { test } from './list-test';
 import { shanghaiToday } from '@wms/contracts';
 import { e2eDatabase, inventoryCell, post, screenshotWidths } from './inventory-helpers';
 import { confirmedDocument } from './lifecycle-helpers';
+import { openDetailMore } from './shipment-ui-helpers';
 
 function shiftDay(day: string, delta: number) {
   return new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
@@ -36,6 +37,7 @@ for (const kind of ['inbound', 'outbound'] as const)
       await print.locator('..').hover();
       await expect(page.getByRole('tooltip')).toHaveText('待接入积木报表');
       await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
+      if (kind === 'outbound') await openDetailMore(page);
       await footer.getByRole('button', { name: '数量更正' }).click();
       const drawer = page.getByRole('dialog', { name: /数量更正/ });
       await expect(drawer.getByText('原单值：1 包 / 0.3025 吨')).toBeVisible();
@@ -146,9 +148,7 @@ for (const kind of ['inbound', 'outbound'] as const)
           });
         const before = await box();
         await row.getByRole('checkbox').check();
-        await expect(
-          page.getByText(kind === 'inbound' ? '已选 1 条' : '已选择 1 条；变更筛选将清空选择', { exact: true }),
-        ).toBeVisible();
+        await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
         const selected = await box();
         expect(selected).toEqual(before);
         await expect(row.getByRole('button', { name: '数量更正', exact: true })).toHaveCount(0);

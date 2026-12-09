@@ -246,6 +246,65 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **结果记录**：按 P6G-3，R2 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）**，本台账不追记数字。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
+## P8 入出库组（2026-12-09）
+
+> P8-L/F/D 为合并发布单元，子批只做冒烟 + 定向验证；组级 L3 数字按 P8G 规则只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`。本节登记 T17 修复的测试侧 flaky。
+
+### T15 B7d：出库双击在 CPU 负载下识别为两次单击（测试输入/环境）
+
+| 项 | 内容 |
+|---|---|
+| 轮次 / 分支 | T6 验证轮（首跑失败）；T15 修复 @ `codex/p8-inbound-outbound`（`33f1000b`） |
+| 首跑 | `tests/e2e/list-ux-a-selection.spec.ts` ›「B7d outbound 双击最终选中并打开只读预览，焦点行 Enter 进详情」在全量轮失败；单跑 1/1 通过；并发环境 repeat5 曾 3/5、0/5（并发轮按纪律作废） |
+| 隔离（证明负载相关） | 安静基线 `--grep "B7d outbound" --repeat-each=5` **5/5 passed**；同命令与 `npm run build` 并发 **1/5 passed / 4 failed**；失败断言 `changes.filter(v=>'false')` 收到 `["false"]`，未见 `true` |
+| 归类 | **环境（并发负载输入时序）/ 测试输入方式**：产品双击窗口为两次 click 间隔 ≤500ms，CPU 负载下 Playwright 两次 `click` 协议往返可超窗，产品按设计识别为两次单击；**非产品缺陷，未改 `apps/`** |
+| 修复 / 复跑 | 测试侧新增 `doubleClick()`：用 CDP `Input.dispatchMouseEvent` 显式 `clickCount=1→2` 派发真实鼠标事件，让浏览器按双击语义派发 click/dblclick；断言未删、未放宽（仍验证最终选中、预览、URL、Enter 详情）。修复后安静 **5/5**、负载 **5/5**；T18 L2 定向轮与合同轮均通过 |
+| 证据 | `.local/t15-b7d-quiet.log`、`.local/t15-b7d-load.log`（修复前）；`.local/t15-b7d-quiet2.log`、`.local/t15-b7d-load2.log`（修复后）；`.local/p8-fl-ledger.md` |
+
+### T17 V4：入库日期快捷 presets 读取竞态（测试侧，非产品）
+
+| 项 | 内容 |
+|---|---|
+| 轮次 / 分支 | T16 定向轮 @ `0e297c79`；T17 修复 `e9a366a9` @ `codex/p8-inbound-outbound` |
+| 首跑 | T16 定向轮 `inbound-list.spec.ts`「入库日期快捷：今天点击即查询；跨年日期完整显示」读取 `.ant-picker-presets li` 文本时得到空集，四标签断言失败；同轮其余列表用例通过 |
+| 隔离（证明竞态） | 同一用例点击日期框后**立即**读取预设项数量 20 次：`0` 出现 **9/20**、`4` 出现 11/20 → antd 预设面板在弹层挂载后才渲染，旧写法读取早于渲染；非产品功能问题 |
+| repeat5 / 复跑 | 加 `await expect(presets).toHaveCount(4)` 后：安静 `--repeat-each=5` **5/5**、`--repeat-each=20` **20/20**；全量定向轮（inbound-list + p5-0-ledger-ui + list-ux-a-selection）**14/14 passed** |
+| 归类 | **测试（异步读取竞态）**：未等待 antd 弹层/presets 就绪；不是产品缺陷，`datePresets` 在重渲染中未丢失，不改 RangePicker/presets |
+| 修复 | `tests/e2e/inbound-list.spec.ts`：读取文本前先 `await expect(presets).toHaveCount(4)`；保留原四标签断言，不删断言、不放宽 |
+| 证据 | `.local/t17-presets-old.log`、`.local/t17-presets-wait.log`（immediate count 0/4 分布 + 20/20）、`.local/t17-presets-repeat5.log`、`.local/t17-targeted.log` |
+
+### P8 组级 L3 R1 @ `24ed91e4`（未通过；测试漂移为主 + FL-05/FL-09）
+
+| 项 | 内容 |
+|---|---|
+| 候选 / 条件 | `codex/p8-inbound-outbound-candidate` = `master@d01b3505` + `--no-ff` 合并 P8 分支（docs `e3104b32`）；完整 `npm run test` + `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库） |
+| 首跑 | 完整单测通过；E2E **主套件有 17 条失败、目录套件 20/20** → 组级 L3 未通过。失败冻结 `.local/evidence/p8-l3/`（`main-report.json`/`main.log`/`catalog.log`/`summary.json`/artifacts 59 files/API 日志） |
+| 归类 | **测试漂移 15 条**：P8 规格已改变摘要项数（明细事实 3→4）、表单分组标题（单据/货主与仓库）、状态快捷 chips→tabs、发货明细列宽（980/100→1100/140）、入库页脚合计、列表 mock 缺 `summary`/`statusCounts`、切货主新增二次确认、车号新增 `match=exact` 即时提示、列表量>200 等，旧全量 spec 未同步；**既有 flaky 2 条**：FL-05（`inbound-list-toolbar` 焦点，隔离通过）与 FL-09（`list-ux-a-resize` 长任务 51–60ms，repeat3 3/6 通过）；**无新增产品缺陷** |
+| 修复 | `358f772d`（仅 `tests/e2e/`，10 files +46/−28）：按 P8 行为更新断言/夹具/mock，未删断言、未放宽阈值、未加 retries；FL-05 增加“菜单/弹窗关闭后再断言焦点”的稳定等待；FL-09 保持阈值与 OPEN 状态 |
+| 证据 | `.local/evidence/p8-l3/` 与 `.local/p8-test-ledger.md` §L3；按 P8G-4 不在 Git 追记执行数字 |
+
+### P8 组级 L3 R2 @ `9755fe51`（未通过；共享状态/owner 目录首屏）
+
+| 项 | 内容 |
+|---|---|
+| 候选 / 条件 | `codex/p8-inbound-outbound-candidate-r2` = `master@d01b3505` + `--no-ff` 合并 P8 分支（含 `358f772d`、docs `b4bb5b3c`）；完整 test + E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库） |
+| 首跑 | 完整单测通过；E2E **主套件 1 条失败、目录套件 20/20** → 组级 L3 未通过。失败冻结 `.local/evidence/p8-l3-r2/` |
+| 失败 / 归类 | `p5-2-owner-statements.spec.ts:445`「停用货主：显式筛选仍可查历史并重印」：全量套件累计 owner 超过 owner 目录 `pageSize=200`，新建夹具未出现在虚拟列表可见候选（勾选“显示停用货主”后仍不可见）。**共享状态/测试数据量**；owner 目录首屏上限为既有实现，不是 P8 产品回归。该用例单独运行通过 |
+| 修复 | `a550701c`（仅 `p5-2-owner-statements.spec.ts` +2）：打开货主选择器后键入夹具名称，用组件自带搜索定位；断言未放宽 |
+| 后续 | 按 T9 合同失败处理重建候选 R3，做完整组级 L3；R3 数字/证据只落 `.local` |
+
+### P8 组级 L3 R3 @ `2ad4cf44`（未通过；API 单测全局锁共享状态，T23 修复）
+
+| 项 | 内容 |
+|---|---|
+| 候选 / 条件 | `codex/p8-inbound-outbound-candidate-r3` = `master@d01b3505` + `--no-ff` 合并 P8 分支（含 `a550701c`、docs `51492bd1`）；完整 test + E2E（主/目录分别、`retries=0`、`workers=1`） |
+| 首跑 | 单测 **1023/1024**；唯一失败 `apps/api/tests/p5-2-trip-date-correction.test.ts:126`「P5-2 趟级日期更正…」：期望 200 得 **409 Conflict**；单测已失败，E2E 未执行 → L3 未通过。证据 `.local/evidence/p8-l3-r3/unit-test.log` |
+| 归类 | **共享状态/环境**：月单生成使用 MySQL 全局命名锁 `p52:statement:*`（跨测试库共享），全量并行时 `p5-2-statements` 同月 2026-11 持锁返回 `STATEMENT_BUSY`；该文件单独运行 **3/3 通过**（`isolate-p52-trip-unit.log`），非 P8 产品回归 |
+| 修复 | T23 `a157457c`（P8 分支 cherry-pick `e309be31`）：该用例改为写入唯一 document/statement/line 快照夹具、不调用生成接口/不占锁；原 statementBefore/After 深比较断言保留；单文件 repeat5 5×3/3、并行 10/10、合同 3/3、preflight 0 |
+| 后续 | 用户批准第 4 次 L3；候选 R4 完整重跑（主/目录分别），R4 失败不再自动第 5 次 |
+
+> **T9 回写（2026-12-09）**：B7d（环境/测试输入）与 V4（测试异步读取竞态）均已在测试侧修复并有安静/负载或 repeat5/repeat20 通过记录，按关闭标准登记为「测试侧已消除」；组级 L3 若复现则重开并保留证据。既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；本批不关闭任何既有 FL。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
 ## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）
 
 > P7-1+P7-2 为**合并发布单元**；子批只做冒烟 + 定向验证（P7G-2），组末在含两页累计代码的 P7 合并候选 SHA 上跑一次完整组级 L3（P7G-3）。本节登记子批执行状态与组级 L3 口径；**按 P7G-4，组级 L3 执行数字与失败证据只落 `.local/p7-test-ledger.md` 与 `.local/evidence/p7-l3/`，本台账不追记数字**。本批不新增/关闭任何 FL。

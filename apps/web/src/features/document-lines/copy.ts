@@ -50,4 +50,6 @@ export const lineMeasureCopy = {
   pieceWeightsRequired: '请逐件录入单件重量',
   batchHint: (date: string) => `生产日期 ${date}`,
   batchLimited: '仅显示前 200 个批次',
+  newBatch: '新建批次',
+  batchCreateLocked: '按当前行货主与商品建档',
 } as const;

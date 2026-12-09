@@ -1,24 +1,10 @@
-.inbound-status-chips .ant-btn {
-  height: var(--wms-line-height-page-title);
-  border-radius: var(--wms-radius-control);
-  padding-inline: var(--wms-space-16);
+.business-status-tabs {
+  margin: 0;
 }
 [data-testid='inbound-table-shell'] td:is([data-export-field='receiptNo'], [data-export-field='packages'], [data-export-field='weightGrams']) {
   font-variant-numeric: tabular-nums;
 }
 
-.inbound-list-guidance.ant-alert {
-  padding: 0 var(--wms-space-8);
-  border: 0;
-  align-items: center;
-  line-height: var(--wms-line-height-body);
-}
-
-.inbound-list-guidance.ant-alert-with-description .ant-alert-icon {
-  font-size: var(--wms-font-size-body);
-}
-
-.inbound-list-guidance .ant-alert-description,
 [data-testid='inbound-table-shell'] .business-list-title-group > span {
   white-space: nowrap;
 }
@@ -37,9 +23,26 @@
 [data-testid='inbound-table-shell'] .business-list-title-group {
   display: flex;
   max-width: 100%;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
   align-items: baseline;
   column-gap: var(--wms-space-8);
+}
+
+[data-testid='inbound-table-shell'] .business-list-title-group > .business-list-summary {
+  white-space: normal;
+}
+
+.inbound-list-description {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+}
+
+.inbound-list-info {
+  display: inline-flex;
+  color: var(--wms-color-text-secondary);
+  cursor: help;
 }
 
 .inbound-page-totals {

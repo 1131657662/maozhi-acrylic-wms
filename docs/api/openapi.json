@@ -553,6 +553,15 @@
         ],
         "type": "string"
       },
+      "S_075e36638e7cab18": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/S_83f6485d0d169a84"
+        },
+        "propertyNames": {
+          "$ref": "#/components/schemas/S_00404e686415370f"
+        },
+        "type": "object"
+      },
       "S_079351b9a074d8c6": {
         "anyOf": [
           {
@@ -3205,6 +3214,16 @@
         ],
         "type": "string"
       },
+      "S_3cc5affcba6c389f": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/S_b5934460c19665a0"
+          },
+          {
+            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+          }
+        ]
+      },
       "S_3d5e7acebaa4c028": {
         "items": {
           "$ref": "#/components/schemas/S_ecfcf7573bd8699d"
@@ -5258,6 +5277,16 @@
           "customerName"
         ],
         "type": "object"
+      },
+      "S_6908d56d04400196": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/S_075e36638e7cab18"
+          },
+          {
+            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+          }
+        ]
       },
       "S_6952acb59d671bb9": {
         "additionalProperties": false,
@@ -9177,6 +9206,10 @@
           "unchanged"
         ],
         "type": "object"
+      },
+      "S_b5934460c19665a0": {
+        "maxLength": 120,
+        "type": "string"
       },
       "S_b5ab9f10a56a70d5": {
         "anyOf": [
@@ -62231,6 +62264,238 @@
         "x-client-channel": "web"
       }
     },
+    "/web/lifecycle/batch-preview": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "$ref": "#/components/schemas/S_8be39a00885cebc9"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "kind": {
+                    "$ref": "#/components/schemas/S_ec263776b1517059"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "$ref": "#/components/schemas/S_b4685c29266fd612"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "allowed": {
+                                "$ref": "#/components/schemas/S_7cb541e84f226754"
+                              },
+                              "blockers": {
+                                "$ref": "#/components/schemas/S_aac005ebd51395b6"
+                              },
+                              "id": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "number": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "originalEffectiveDates": {
+                                "items": {
+                                  "$ref": "#/components/schemas/S_d66426f1d7997a59"
+                                },
+                                "type": "array"
+                              },
+                              "packages": {
+                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                              },
+                              "status": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                              },
+                              "token": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
+                              "weightGrams": {
+                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "status",
+                              "allowed",
+                              "token",
+                              "packages",
+                              "weightGrams",
+                              "originalEffectiveDates",
+                              "blockers"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "kind": {
+                          "$ref": "#/components/schemas/S_ec263776b1517059"
+                        },
+                        "total": {
+                          "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "total",
+                        "items"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    },
+                    "traceId": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计",
+        "x-client-channel": "web"
+      }
+    },
     "/web/lifecycle/batch-reverse": {
       "post": {
         "parameters": [],
@@ -64109,6 +64374,39 @@
                         "rowTokens": {
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
+                        "statusCounts": {
+                          "$ref": "#/components/schemas/S_6908d56d04400196"
+                        },
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "documents": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "packages": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "weightGrams": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                }
+                              },
+                              "required": [
+                                "documents",
+                                "packages",
+                                "weightGrams"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+                            }
+                          ]
+                        },
+                        "summaryReason": {
+                          "$ref": "#/components/schemas/S_3cc5affcba6c389f"
+                        },
                         "total": {
                           "$ref": "#/components/schemas/S_83f6485d0d169a84"
                         },
@@ -64121,6 +64419,8 @@
                         "page",
                         "pageSize",
                         "viewToken",
+                        "summary",
+                        "statusCounts",
                         "items"
                       ],
                       "type": "object"
@@ -64243,7 +64543,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Web 入库分页；登记时间、原始状态与入账状态独立筛选",
+        "summary": "Web 入库分页；登记时间、原始状态与入账状态独立筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts",
         "x-client-channel": "web"
       }
     },
@@ -64580,7 +64880,59 @@
                         "rowTokens": {
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
+                        "statusCounts": {
+                          "$ref": "#/components/schemas/S_6908d56d04400196"
+                        },
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "actualPackages": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "actualWeightGrams": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "documents": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "plannedPackages": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "plannedWeightGrams": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "remainingPackages": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                },
+                                "remainingWeightGrams": {
+                                  "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                                }
+                              },
+                              "required": [
+                                "documents",
+                                "plannedPackages",
+                                "plannedWeightGrams",
+                                "actualPackages",
+                                "actualWeightGrams",
+                                "remainingPackages",
+                                "remainingWeightGrams"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+                            }
+                          ]
+                        },
+                        "summaryReason": {
+                          "$ref": "#/components/schemas/S_3cc5affcba6c389f"
+                        },
                         "total": {
+                          "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                        },
+                        "unknownStatusCount": {
                           "$ref": "#/components/schemas/S_83f6485d0d169a84"
                         },
                         "viewToken": {
@@ -64592,6 +64944,8 @@
                         "page",
                         "pageSize",
                         "viewToken",
+                        "summary",
+                        "statusCounts",
                         "items"
                       ],
                       "type": "object"
@@ -64714,7 +65068,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Web 出库分页；计划与扫码实绩分别汇总",
+        "summary": "Web 出库分页；计划与扫码实绩分别汇总；返回全量 summary/statusCounts 与未知状态计数",
         "x-client-channel": "web"
       }
     },

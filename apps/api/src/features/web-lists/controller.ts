@@ -14,11 +14,25 @@ export function webListController(db: Database): Record<'inbound' | 'outbound' |
     inbound: async (req, res) => {
       // P2-5：先摘出 `cf.<fieldKey>=值`，其余参数仍按严格 schema 解析（未知参数照旧 422）。
       const { query, filters } = takeCustomFieldFilters(req.query);
-      ok(res, await listWebInbound(db, { ...webInboundQuerySchema.parse(query), reuseSummary: true, ...(filters.length ? { customFieldFilters: filters } : {}) }));
+      ok(
+        res,
+        await listWebInbound(
+          db,
+          { ...webInboundQuerySchema.parse(query), reuseSummary: true, ...(filters.length ? { customFieldFilters: filters } : {}) },
+          String(res.locals.traceId),
+        ),
+      );
     },
     outbound: async (req, res) => {
       const { query, filters } = takeCustomFieldFilters(req.query);
-      ok(res, await listWebOutbound(db, { ...webOutboundQuerySchema.parse(query), reuseSummary: true, ...(filters.length ? { customFieldFilters: filters } : {}) }));
+      ok(
+        res,
+        await listWebOutbound(
+          db,
+          { ...webOutboundQuerySchema.parse(query), reuseSummary: true, ...(filters.length ? { customFieldFilters: filters } : {}) },
+          String(res.locals.traceId),
+        ),
+      );
     },
     stock: async (req, res) => ok(res, await listWebStock(db, webStockQuerySchema.parse(req.query))),
     statuses: async (req, res) => {

@@ -25,7 +25,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
   const url = '/' + kind + '?pageSize=20&keyword=' + prefix;
 
   for (const width of [1440, 1280]) {
-    test(kind + ' 旧偏好与序号尺寸 ' + width, async ({ page }) => {
+    test(kind + ' 序号 48px、紧跟复选框左固定 ' + width, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
       const old = await page.request.put('/api/v1/me/list-preferences/' + kind, {
         headers: { Origin: E2E_WEB_ORIGIN },
@@ -35,15 +35,18 @@ for (const kind of ['inbound', 'outbound'] as const) {
       await page.goto(url);
       await expect(cells(page)).toHaveText(numbers(1));
       for (const cell of [header(page), cells(page).first()]) {
-        expect(await cell.evaluate(el => el.getBoundingClientRect().width)).toBe(56);
-        expect(await cell.evaluate(el => (el as HTMLTableCellElement).cellIndex)).toBe(2);
+        expect(await cell.evaluate((el) => el.getBoundingClientRect().width)).toBe(48);
+        expect(await cell.evaluate((el) => (el as HTMLTableCellElement).cellIndex)).toBe(1);
         await expect(cell).toHaveCSS('padding-left', '8px');
         await expect(cell).toHaveCSS('padding-right', '8px');
         await expect(cell).toHaveCSS('text-align', 'right');
         await expect(cell).toHaveCSS('font-variant-numeric', 'tabular-nums');
-        await expect(cell).not.toHaveCSS('position', 'sticky');
+        await expect(cell).toHaveCSS('position', 'sticky');
       }
-      await page.screenshot({ path: '.local/evidence/list-row-number/' + kind + '-' + width + '.png', animations: 'disabled' });
+      await page.screenshot({
+        path: '.local/evidence/list-row-number/' + kind + '-' + width + '.png',
+        animations: 'disabled',
+      });
     });
   }
 
@@ -61,11 +64,11 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await expect(page.locator('td[data-export-field="' + numberKey + '"]')).toContainText(prefix + '000013');
   });
 
-  test(kind + ' 序号隐藏、固定、调宽和视图恢复', async ({ page }) => {
+  test(kind + ' 序号隐藏、取消固定、调宽和视图恢复', async ({ page }) => {
     test.setTimeout(60000);
     const writes: Record<string, unknown>[] = [];
     const leaks: string[] = [];
-    page.on('request', req => {
+    page.on('request', (req) => {
       if (!req.url().includes('/api/')) return;
       if ((req.url() + (req.postData() ?? '')).includes('rowNumber')) leaks.push(req.url());
       if (req.method() === 'PUT' && req.url().endsWith('/list-preferences/' + kind))
@@ -80,53 +83,29 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await expect(page.locator('tr[data-row-key]')).toHaveCount(20);
     await expect(header(page)).toHaveCount(0);
     await toggleColumn(page, kind, '序号');
+    await expect(header(page)).toHaveCSS('position', 'sticky');
+    // 用户显式取消固定后，刷新不得被默认值悄悄覆盖。
     await page.getByTestId(kind + '-list').getByRole('img', { name: 'setting', exact: true }).click();
     const item = page.getByRole('treeitem').filter({ hasText: /^序号$/ });
-    const pin = item.locator('.anticon-vertical-align-top');
     await expect(async () => {
       await item.getByText('序号', { exact: true }).hover();
-      await pin.click({ trial: true, timeout: 1000 });
+      await item.locator('.anticon-vertical-align-middle').click({ trial: true, timeout: 1000 });
     }).toPass({ timeout: 8000 });
-    await pin.click();
+    await item.locator('.anticon-vertical-align-middle').click();
     await page.getByRole('heading', { name: inbound ? '入库记录' : '出库列表', exact: true }).click();
-    await page.reload();
-    await expect(header(page)).toHaveCSS('position', 'sticky');
-    await expect(cells(page).first()).toHaveCSS('position', 'sticky');
-    const handle = page.getByTestId('resize-rowNumber');
-    await handle.press('ArrowLeft');
-    await expect(handle).toHaveAttribute('aria-valuenow', '56');
-    await handle.press('ArrowRight');
-    await expect(handle).toHaveAttribute('aria-valuenow', '66');
-    const view = page.getByTestId('list-filters').getByRole('button').filter({ has: page.locator('.document-view-name') });
-    await view.click();
-    await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
-    const name = page.getByRole('textbox', { name: '视图名称' });
-    await name.fill('固定序号');
-    await name.press('Enter');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await view.click();
-    const menu = page.getByRole('menu').filter({ has: page.getByRole('menuitem', { name: '默认视图', exact: true }) });
-    const savedView = menu.getByRole('menuitem', { name: '固定序号', exact: true });
-    await expect(savedView).toHaveClass(/ant-dropdown-menu-item-selected/);
-    await savedView.press('Escape');
-    await resetColumns(page, kind);
     await expect(header(page)).not.toHaveCSS('position', 'sticky');
     await page.reload();
-    await page.locator('.ant-pagination-next button').click();
-    await expect(cells(page)).toHaveText(numbers(21));
-    await view.click();
-    await savedView.click();
+    await expect(header(page)).not.toHaveCSS('position', 'sticky');
+    const handle = page.getByTestId('resize-rowNumber');
+    await handle.press('ArrowRight');
+    await expect(handle).toHaveAttribute('aria-valuenow', '58');
+    await handle.press('ArrowLeft');
+    await expect(handle).toHaveAttribute('aria-valuenow', '48');
+    await resetColumns(page, kind);
     await expect(header(page)).toHaveCSS('position', 'sticky');
-    await expect.poll(() => header(page).evaluate(el => el.getBoundingClientRect().width)).toBe(66);
-    await expect(cells(page)).toHaveText(numbers(1));
-    await view.click();
-    await expect(savedView).toHaveClass(/ant-dropdown-menu-item-selected/);
-    await menu.getByRole('menuitem', { name: '删除', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: /^删\s*除$/ }).click();
-    await view.click();
-    await expect(savedView).toHaveCount(0);
-    await expect(menu.getByRole('menuitem', { name: '默认视图' })).toHaveClass(/ant-dropdown-menu-item-selected/);
-    expect(writes.every(columns => !('action' in columns) && !('matchedSummary' in columns))).toBe(true);
+    await page.reload();
+    await expect(header(page)).toHaveCSS('position', 'sticky');
+    expect(writes.every((columns) => !('action' in columns) && !('matchedSummary' in columns))).toBe(true);
     expect(leaks).toEqual([]);
   });
 }

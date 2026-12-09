@@ -15,7 +15,7 @@ for (const width of [1440, 1366, 1280, 2560]) {
     await page.goto('/inbound/new');
     const cards = page.locator('section.receipt-section');
     await expect(cards.locator('h2')).toHaveText(['单据信息', '商品明细']);
-    await expect(cards.first().locator('h3')).toHaveText(['基本信息', '往来与仓库', '运输']);
+    await expect(cards.first().locator('h3')).toHaveText(['单据', '货主与仓库', '运输']);
     const input = page.getByLabel('车号（选填）', { exact: true });
     await input.fill(plate.toLowerCase());
     await expect(cards.first().getByText('已有', { exact: true })).toBeVisible();
@@ -41,7 +41,7 @@ for (const width of [1440, 1366, 1280, 2560]) {
         .locator('.receipt-fields')
         .first()
         .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
-    ).toBe(width === 1280 ? 1 : 2);
+    ).toBe(2);
     await input.press('Escape');
     await page.evaluate(() => window.scrollTo(0, 0));
     const viewport = page.locator('.receipt-table-scroll');

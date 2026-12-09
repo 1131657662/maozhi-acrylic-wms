@@ -101,5 +101,5 @@ export function useFormDraft(form: FormInstance, kind: string, id = 'new') {
       asking.current = false;
     }
   };
-  return { change, saved, leave };
+  return { change, saved, leave, flush };
 }

@@ -1,7 +1,9 @@
-.outbound-status-chips .ant-btn {
-  height: var(--wms-line-height-page-title);
-  border-radius: var(--wms-radius-control);
-  padding-inline: var(--wms-space-16);
+.business-status-tabs {
+  margin: 0;
+}
+
+.outbound-unknown-entry {
+  padding-inline: var(--wms-space-8);
 }
 
 .business-list [data-testid='outbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td.ant-table-cell {
@@ -27,13 +29,20 @@
   line-height: var(--wms-line-height-auxiliary);
 }
 
-/* Default columns through remaining quantity, plus the pinned status and actions. */
-[data-testid='outbound-table-shell'] .ant-table-wrapper:has(th.business-list-row-number) {
-  --outbound-quantity-viewport: 976px;
-  max-inline-size: none;
-  margin-inline: clamp(
-    calc(-1 * var(--wms-space-16)),
-    calc((100% - var(--outbound-quantity-viewport)) / 2),
-    0px
-  );
+.outbound-status-warning {
+  margin-inline-start: var(--wms-space-4);
+  color: var(--wms-color-warning);
+}
+
+/* P8 H1：出库选中态与入库一致——8% 主色浅底 + 首格 2px 内条，不改变行高。 */
+[data-testid='outbound-table-shell'] .ant-table-tbody > tr[data-row-key]:hover > td.ant-table-cell {
+  background-color: var(--wms-color-row-hover);
+}
+
+[data-testid='outbound-table-shell'] .ant-table-tbody > tr[data-row-key].ant-table-row-selected > td.ant-table-cell {
+  background-color: var(--wms-color-row-selected);
+}
+
+[data-testid='outbound-table-shell'] .ant-table-row-selected > td.ant-table-selection-column {
+  box-shadow: inset var(--wms-row-selection-stroke) 0 var(--wms-color-primary);
 }

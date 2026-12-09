@@ -39,7 +39,8 @@ export async function assertDetailGeometry(page: Page, parent: string, width: nu
   const count = await box(badge.locator('sup'));
   expect(count.x + count.width / 2).toBeGreaterThanOrEqual(bell.x + bell.width - 3);
   expect(count.y + count.height / 2).toBeLessThanOrEqual(bell.y + 3);
-  await equalColumns(page.locator('.object-facts dl').last(), 3);
+  // P8-D：入库摘要改为 6 项（缺失项不渲染），该夹具可见 4 项；出库仍为 3 项发货指标。
+  await equalColumns(page.locator('.object-facts dl').last(), parent === '入库记录' ? 4 : 3);
   if (parent === '入库记录') {
     await expect(page.getByTestId('object-audit-timeline')).toContainText('暂无操作记录');
     const crumb = await box(page.locator('.app-header-breadcrumbs > :first-child'));
@@ -48,22 +49,5 @@ export async function assertDetailGeometry(page: Page, parent: string, width: nu
       path: `.local/evidence/app-header-detail-fixes/detail-${width}-${state}.png`,
       animations: 'disabled',
     });
-    await checkFourFacts(page.locator('.object-facts dl').last());
-  }
-}
-
-async function checkFourFacts(row: Locator) {
-  // Current documents expose three quantities. Mount a four-item copy to exercise the same grid rule.
-  const sample = await row.evaluateHandle((el) => {
-    const copy = el.cloneNode(true) as HTMLElement;
-    copy.append(copy.firstElementChild!.cloneNode(true));
-    el.parentElement!.append(copy);
-    return copy;
-  });
-  try {
-    await equalColumns(row.locator('..').locator('dl:last-child'), 4);
-  } finally {
-    await sample.evaluate((el) => el.remove());
-    await sample.dispose();
   }
 }

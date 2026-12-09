@@ -67,7 +67,9 @@ for (const kind of ['inbound', 'outbound'] as const) {
     const key = kind === 'inbound' ? 'receiptNo' : 'orderNo';
     const positions = await fixedPositions(page);
     expect(positions.keys).toEqual(
-      kind === 'inbound' ? [key, 'status', 'postingState', 'action'] : [key, 'status', 'action'],
+      kind === 'inbound'
+        ? ['rowNumber', key, 'status', 'postingState', 'action']
+        : ['rowNumber', key, 'status', 'action'],
     );
     await list.locator('.ant-table-body').evaluate((body) => {
       body.scrollLeft = 500;

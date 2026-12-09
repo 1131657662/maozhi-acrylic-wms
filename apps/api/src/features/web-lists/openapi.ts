@@ -9,14 +9,25 @@ import {
   webAuditListSchema,
   webAuditDetailSchema,
   webStatusOptionsSchema,
+  batchPreviewCommandSchema,
+  batchPreviewResponseSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
 export const webListOperations: Operation[] = [
   {
+    method: 'post',
+    path: '/web/lifecycle/batch-preview',
+    summary: '一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计',
+    channel: 'web',
+    body: batchPreviewCommandSchema,
+    response: batchPreviewResponseSchema,
+  },
+  {
     method: 'get',
     path: '/web/lists/inbound',
-    summary: 'Web 入库分页；登记时间、原始状态与入账状态独立筛选',
+    summary:
+      'Web 入库分页；登记时间、原始状态与入账状态独立筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts',
     query: webInboundQuerySchema,
     response: webInboundListSchema,
     channel: 'web',
@@ -24,7 +35,7 @@ export const webListOperations: Operation[] = [
   {
     method: 'get',
     path: '/web/lists/outbound',
-    summary: 'Web 出库分页；计划与扫码实绩分别汇总',
+    summary: 'Web 出库分页；计划与扫码实绩分别汇总；返回全量 summary/statusCounts 与未知状态计数',
     query: webOutboundQuerySchema,
     response: webOutboundListSchema,
     channel: 'web',

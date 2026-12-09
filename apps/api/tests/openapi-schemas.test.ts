@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shareSchemas } from '../src/openapi-schemas.ts';
 import { shipmentOperations } from '../src/features/shipments/openapi.ts';
-import { operations } from '../src/openapi.ts';
+import { openApiDocument, operations } from '../src/openapi.ts';
 
 test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () => {
   const repeated = () => ({
@@ -92,4 +92,21 @@ test('P5-3 目录 OpenAPI：uploads ownerCode 必填、spec-summary 声明 owner
   assert.ok(summary?.query, 'spec-summary 必须声明 ownerCode');
   assert.equal(summary!.query!.safeParse({ ownerCode: 'DEMO-SUPPLIER' }).success, true);
   assert.equal(summary!.query!.safeParse({}).success, true);
+});
+
+test('P8-L batch-preview 只读预览不声明 Idempotency-Key', () => {
+  const operation = operations.find(
+    (item) => item.method === 'post' && item.path === '/web/lifecycle/batch-preview',
+  );
+  assert.ok(operation, 'POST /web/lifecycle/batch-preview 必须登记到 OpenAPI 生成器');
+  assert.notEqual(operation?.idempotent, true);
+  const document = openApiDocument() as {
+    paths: Record<string, { post?: { parameters?: { in?: string; name?: string; required?: boolean }[] } }>;
+  };
+  const parameters = document.paths['/web/lifecycle/batch-preview']?.post?.parameters ?? [];
+  assert.equal(
+    parameters.some((parameter) => parameter.in === 'header' && parameter.name === 'Idempotency-Key'),
+    false,
+  );
+  assert.equal(parameters.some((parameter) => parameter.in === 'header' && parameter.required), false);
 });

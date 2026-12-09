@@ -22,8 +22,11 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
   await page.locator('.ant-select-dropdown:visible').getByRole('button', { name: '新建商品档案', exact: true }).click();
   const drawer = page.getByRole('dialog');
   // P2-1：商品身份 = 货主 + 品名 + 规格；抽屉不预选默认货主，也不再填写内部编码。
-  await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+  // P8-F：从行内新建商品时预填并锁定当前货主。
+  await expect(drawer.getByLabel('货主', { exact: true })).toBeDisabled();
+  await expect(
+    drawer.locator('.ant-form-item').filter({ hasText: '货主' }).first().locator('.ant-select-content'),
+  ).toContainText('合成货主');
   await drawer.getByLabel('品名', { exact: true }).fill(name);
   await drawer.getByLabel('规格', { exact: true }).fill('冻结型号甲');
   await expect(drawer.getByLabel('编码', { exact: true })).toHaveCount(0);

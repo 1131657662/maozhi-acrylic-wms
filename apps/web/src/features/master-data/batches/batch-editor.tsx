@@ -53,10 +53,17 @@ export function BatchEditor({
   editing,
   onClose,
   onSaved,
+  initialOwnerCode,
+  initialProductId,
+  lockParties = false,
 }: {
   editing: BatchItem | null;
   onClose: () => void;
   onSaved: (item: BatchItem) => void;
+  /** P8-F：从单据行新建批次时预填并锁定当前行货主/商品，保存后自动选中。 */
+  initialOwnerCode?: string;
+  initialProductId?: string;
+  lockParties?: boolean;
 }) {
   const { message } = App.useApp();
   const create = useCreateBatch();
@@ -100,7 +107,15 @@ export function BatchEditor({
       title={editing ? `${editing.batchNo} · ${t.edit}` : batchCopy.newBatchTitle}
       open
       width={MASTER_DRAWER_SIZE}
-      initialValues={initialOf(editing)}
+      initialValues={
+        editing
+          ? initialOf(editing)
+          : {
+              activeStatus: 'active',
+              ...(initialOwnerCode ? { ownerCode: initialOwnerCode } : {}),
+              ...(initialProductId ? { productId: initialProductId } : {}),
+            }
+      }
       onOpenChange={(next) => {
         if (!next) void draft.leave(onClose);
       }}
@@ -116,22 +131,33 @@ export function BatchEditor({
         name="ownerCode"
         label={t.owner}
         rules={[{ required: true, message: batchCopy.ownerRequired }]}
-        extra={editing ? batchCopy.ownerLocked : undefined}
+        extra={editing ? batchCopy.ownerLocked : lockParties ? '按当前单据行货主建档' : undefined}
       >
         {/* 不预选默认货主：批次必须显式选货主（P1-3 起不再回退默认货主）。 */}
-        <MasterSelect catalog="owners" disabled={Boolean(editing)} dropdownCreateLabel="新建货主" />
+        <MasterSelect
+          catalog="owners"
+          disabled={Boolean(editing) || (lockParties && Boolean(initialOwnerCode))}
+          dropdownCreateLabel="新建货主"
+        />
       </ProForm.Item>
       <ProForm.Item
         name="productId"
         label={batchCopy.batchName}
         rules={[{ required: true, message: batchCopy.productRequired }]}
-        extra={editing ? batchCopy.productLocked : '商品候选按所选货主过滤'}
+        extra={
+          editing
+            ? batchCopy.productLocked
+            : lockParties && initialProductId
+              ? '按当前单据行商品建档'
+              : '商品候选按所选货主过滤'
+        }
       >
         {/* 批次必须挂在同货主商品上：商品候选跟着货主走，服务端再校验一次。 */}
         <MasterSelect
           catalog="products"
-          disabled={Boolean(editing) || !ownerCode}
+          disabled={Boolean(editing) || (lockParties && Boolean(initialProductId)) || !ownerCode}
           owner={ownerCode ? [ownerCode] : undefined}
+          createOwnerCode={ownerCode}
           dropdownCreateLabel="新建商品"
         />
       </ProForm.Item>

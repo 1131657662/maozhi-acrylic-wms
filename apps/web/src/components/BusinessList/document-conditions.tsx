@@ -1,4 +1,4 @@
-import { Space, Tag } from 'antd';
+import { Button, Space, Tag } from 'antd';
 import type { CustomFieldSearchField } from '@wms/contracts';
 import { filterText as text, filterValue } from './filter-text';
 import type { ListState } from './use-list-state';
@@ -86,11 +86,19 @@ export function DocumentConditions({ state, kind }: { state: ListState; kind: Do
   const customFields = useCustomFieldIndexStatus(kind === 'inbound' ? 'inbound_header' : 'outbound_header').data;
   const items = conditions(state.params, kind, customFields);
   if (!items.length) return null;
+  function clearAll() {
+    const next = { ...state.params };
+    for (const item of items) item.keys.forEach((key) => delete next[key]);
+    delete next.productMode;
+    state.searchFor(next);
+  }
   return (
-    <Space wrap role="group" aria-label={text.applied}>
+    <Space wrap role="group" aria-label={text.applied} className="business-filter-chips">
+      <span className="business-filter-chips-label">{text.chipGroup}</span>
       {items.map(({ keys, label, value }) => (
         <Tag
           key={keys[0]}
+          className="business-filter-chip"
           closable={{ 'aria-label': text.remove(label) }}
           onClose={() => {
             const next = { ...state.params };
@@ -101,6 +109,9 @@ export function DocumentConditions({ state, kind }: { state: ListState; kind: Do
           {`${label}：${keys[0] === 'owner' ? ownerLabel(ownerCodes({ owner: state.params.owner }), byCode) : value}`}
         </Tag>
       ))}
+      <Button type="link" size="small" className="business-filter-clear" onClick={clearAll}>
+        {text.clearAll}
+      </Button>
     </Space>
   );
 }

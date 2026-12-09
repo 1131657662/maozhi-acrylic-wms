@@ -97,7 +97,7 @@ test('U07 主读失败保留已知单号、来源返回与重试', async ({ page
   await page.getByRole('link', { name: order.orderNo, exact: true }).click();
   await expect(page.getByRole('heading', { name: order.orderNo })).toBeVisible();
   await expect(page.getByRole('link', { name: /返回出库列表/ })).toHaveAttribute('href', list);
-  await expect(page.getByRole('button', { name: '本次发货' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '开始本次发货' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^重\s*试$/ })).toBeVisible();
   await page.unroute(detail);
   await page.getByRole('button', { name: /^重\s*试$/ }).click();

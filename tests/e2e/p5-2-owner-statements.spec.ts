@@ -462,6 +462,8 @@ test('P5-2 停用货主：显式筛选仍可查历史并重印，新生成/更�
     await page.goto(`/statements?period=${period}`);
     await page.getByLabel('货主', { exact: true }).click();
     const dropdown = page.locator('.ant-select-dropdown:visible').first();
+    // 全量套件累计 owner 可能超过目录首屏；用选择器自带搜索定位本次夹具，避免虚拟列表未渲染底部项。
+    await page.getByLabel('货主', { exact: true }).fill(name);
     await expect(dropdown.locator('.ant-select-item-option').filter({ hasText: name })).toHaveCount(0);
     await dropdown.getByRole('checkbox', { name: '显示停用货主' }).check();
     const option = dropdown.locator('.ant-select-item-option').filter({ hasText: name });

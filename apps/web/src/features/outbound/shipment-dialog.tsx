@@ -24,6 +24,9 @@ interface Props {
   tripId: string | null;
   tripLabel: string;
   confirmBlock: string | null;
+  /** P8-D：弹窗标题单号与客户/仓库副标题。 */
+  documentLabel: string;
+  subtitle?: string;
   close: () => void;
 }
 interface Reasons {
@@ -57,6 +60,8 @@ export function ShipmentDialog({
   tripId,
   tripLabel,
   confirmBlock,
+  documentLabel,
+  subtitle,
 }: Props) {
   const [form] = Form.useForm<Reasons>();
   const lock = useSubmitLock();
@@ -89,7 +94,7 @@ export function ShipmentDialog({
   return (
     <Modal
       open={open}
-      title={text.review}
+      title={`${text.confirmTitle} · ${documentLabel}`}
       width={ui.modalWidth}
       onCancel={close}
       onOk={() => void submit()}
@@ -113,7 +118,13 @@ export function ShipmentDialog({
         initialValues={{ vehicleNo: data.vehicleNo }}
         onValuesChange={reset}
       >
-        <ActualConfirmContent data={data} lines={lines} tripLabel={tripLabel} confirmBlock={confirmBlock} />
+        <ActualConfirmContent
+          data={data}
+          lines={lines}
+          tripLabel={tripLabel}
+          confirmBlock={confirmBlock}
+          subtitle={subtitle}
+        />
         {bucketConflict ? (
           <Alert
             type="warning"

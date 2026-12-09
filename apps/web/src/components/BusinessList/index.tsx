@@ -92,6 +92,7 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
           exportInHeader={config.exportInHeader}
           resultCardTitle={config.resultCardTitle}
           tableLabels={config.tableLabels}
+          preview={config.preview}
           emptyText={config.emptyText}
           query={query}
           state={state}

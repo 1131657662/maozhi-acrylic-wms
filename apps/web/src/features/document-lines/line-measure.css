@@ -39,10 +39,22 @@
   grid-column: 1 / -1;
   font-size: var(--wms-font-size-auxiliary);
 }
+.receipt-line-measure-events {
+  display: contents;
+}
 .line-batch-failed {
   display: flex;
   align-items: center;
   gap: var(--wms-space-4);
+}
+.line-batch-popup {
+  padding-block-end: var(--wms-space-4);
+}
+.line-batch-create {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--wms-space-4) var(--wms-space-8) 0;
+  border-block-start: 1px solid var(--wms-color-border);
 }
 .piece-weight-field {
   display: flex;

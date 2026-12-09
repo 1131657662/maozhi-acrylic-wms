@@ -163,14 +163,13 @@ async function geometry(row: Locator) {
 }
 
 async function firstScreen(row: Locator, width: number) {
-  const keys = [
-    'receiptNo',
-    'packages',
-    'weightGrams',
-    ...(width === 1440 ? ['ownerName'] : []),
-    'status',
-    'postingState',
-    'action',
+    const keys = [
+      'receiptNo',
+      'packages',
+      ...(width === 1440 ? ['weightGrams'] : []),
+      'status',
+      'postingState',
+      'action',
   ];
   return row.evaluate((element, keys) => {
     const root = element.closest('.ant-table-wrapper')!;

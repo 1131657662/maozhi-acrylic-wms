@@ -3,8 +3,8 @@ import { DOCUMENT_EXTRA_LIMITS, documentExtraCopy, outboundBillTypeOptions, type
 import { BusinessDateField } from '../business-date/field';
 import { PartyFields } from '../master-data/party-fields';
 import { MasterSelect } from '../master-data/select';
-import { VehicleField } from '../master-data/vehicle-field';
 import { planEditorCopy as text } from './editor-copy';
+import { OutboundVehicleField } from './editor-vehicle';
 import type { ReactNode } from 'react';
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -35,6 +35,9 @@ export function PlanInformation({ order }: { order?: Detail }) {
           placeholder={order && order.billType == null ? text.missing : documentExtraCopy.chooseType}
           rules={order && order.billType == null ? [] : [{ required: true }]}
         />
+        <div className="receipt-field-wide">
+          <ProFormTextArea name="memo" label={text.memo} fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo, rows: 2 }} />
+        </div>
       </Group>
       <Group title={text.party}>
         {order ? (
@@ -56,14 +59,13 @@ export function PlanInformation({ order }: { order?: Detail }) {
         )}
       </Group>
       <Group title={text.transport}>
-        <VehicleField />
+        <OutboundVehicleField />
         <ProFormText
           name="containerNo"
           label={documentExtraCopy.containerNo}
           fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.containerNo }}
         />
       </Group>
-      <ProFormTextArea name="memo" label={text.memo} fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.memo, rows: 2 }} />
     </section>
   );
 }

@@ -64,16 +64,21 @@ export function PlanFooter({
   busy,
   blocked,
   cancel,
+  onSaveDraft,
 }: {
   order?: Detail;
   busy: boolean;
   blocked: boolean;
   cancel: () => void;
+  onSaveDraft: () => void;
 }) {
   return (
     <footer className="receipt-submit">
       <PlanTotals order={order} />
       <Space>
+        <Button disabled={busy} onClick={onSaveDraft}>
+          {text.saveDraft}
+        </Button>
         <Button disabled={busy} onClick={cancel}>
           {text.cancel}
         </Button>

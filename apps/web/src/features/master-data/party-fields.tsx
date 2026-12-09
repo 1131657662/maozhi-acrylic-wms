@@ -79,7 +79,16 @@ function ContactPicker({
         </Typography.Text>
       )}
       {error && <RequestError type="error" error={error} />}
-      {open && <ContactDrawer owner={owner} onClose={() => setOpen(false)} />}
+      {open && (
+        <ContactDrawer
+          owner={owner}
+          onSelect={(id, close) => {
+            onChange?.(id);
+            if (close) setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

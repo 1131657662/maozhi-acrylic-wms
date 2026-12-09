@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { shanghaiToday } from '@wms/contracts';
 import { e2eDatabase, post, receipt, inventoryCell, screenshotWidths } from './inventory-helpers';
 import { confirmedDocument, previewFor } from './lifecycle-helpers';
+import { openDetailMore } from './shipment-ui-helpers';
 import { businessFingerprint, injectLifecycleFailure } from '../../apps/api/tests/lifecycle-fixture';
 
 function shiftDay(day: string, delta: number) {
@@ -36,6 +37,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
       const doc = await confirmedDocument(page, db, kind);
       const original = await db.all('SELECT * FROM scan_facts WHERE plan_id=?', [doc.id]);
       await page.goto(`/${kind}/${doc.id}`);
+      if (kind === 'outbound') await openDetailMore(page);
       await page.getByRole('button', { name: '核对撤销误确认' }).click();
       await page.getByLabel('误确认原因', { exact: true }).fill('误点确认，复核原操作后冲回；不涉及实物退货');
       await screenshotWidths(page, `b2a-${kind}-reverse-preview`);

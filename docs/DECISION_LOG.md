@@ -159,7 +159,21 @@ API：保持 `GET /api/v1/web/reports/:kind`；kinds `report-details`/`report-st
 
 ## 入库/出库页面 v3（P8，登记，2026-12-05）
 
-`/inbound`、`/outbound` 及列表内表格/筛选/批量/预览、入库详情、出库详情、新建入库、新建/编辑出库、表单下拉/创建抽屉/确认弹窗，登记为 **P8**。因范围大、互相遮挡，拆 4 步，一卡一验收：
+`/inbound`、`/outbound` 及列表内表格/筛选/批量/预览、入库详情、出库详情、新建入库、新建/编辑出库、表单下拉/创建抽屉/确认弹窗，登记为 **P8**。因范围大、互相遮挡，拆步施工，一卡一验收。
+
+### 2026-12-09 P8 requirements 门禁：施工卡收敛为 3 张
+
+基线 master **`d01b3505`**（`merge: P7 release unit r2`，P7 已完成），工作区 `.local/p8-work`、分支 `codex/p8-inbound-outbound`（从 `d01b3505` 新建）。3 张卡同分支串行；原 2026-12-05 的 4 卡表保留为页面级范围与验收细分（历史），P8-D 覆盖 P8-3+P8-4，但入库详情/出库详情仍分别 1440/1280 截图与验收。
+
+| 卡 | 范围 | 关键验收 |
+|---|---|---|
+| **P8-L 列表与预览** | 两页列表/表格/列设置/冻结/序号/完整年份日期/日期快捷/状态 tabs+count/全量 summary/批量栏替换/双击与 Enter/Space 预览/滚动恢复/未识别；API `summary`/`statusCounts`/`batch-preview` | 细列不合并；勾选→序号→单号三者左固定；批量栏零位移；预览只读带 `listReturn`；1280 页面零横滚；列表零库存写入 |
+| **P8-F 表单与基础资料** | 入库登记、新建/编辑出库；三列/两列、吸底合计+唯一主操作、下拉 owner 过滤、切换确认、批次新建、计量切换、件重弹窗、草稿/未保存/删除/复制/50 行、640px 新建抽屉、联系档案 | owner 未选禁用商品；切换先确认且取消不丢输入；件重 100g；抽屉保存后自动选中；1280 两列、明细表内横滚 |
+| **P8-D 详情与确认** | 入库详情、出库详情、发货确认（两页分别截图/验收） | 入库唯一吸底确认；出库唯一吸底开始/确认本次发货；840px 逐行确认；短关/更正/撤销进更多；1280 单栏；确认是唯一库存写入点 |
+
+### 2026-12-05 原 4 卡登记（历史，页面级细分继续有效）
+
+因范围大、互相遮挡，原拆 4 步，一卡一验收：
 
 | # | 批次 | 范围 |
 |---|---|---|
@@ -168,7 +182,7 @@ API：保持 `GET /api/v1/web/reports/:kind`；kinds `report-details`/`report-st
 | P8-3 | 入库详情与确认 | 摘要+明细+右栏事实/审计、唯一吸底“核对并确认入库”、去空卡/重复确认 |
 | P8-4 | 出库详情与发货 | 计划/已发/待发+本次发货、唯一吸底“开始本次发货”、840px 逐行确认、短关/更正/撤销进更多、完成发货仅待发=0 |
 
-规则：顺序 P8-1 → P8-2 → P8-3 → P8-4；列表/预览不确认、不发货；确认入账/发货仍是唯一库存写入点；不新增表/迁移/路由/UI 库；不改库存写链/确认口径/权限；不做批量确认。开工前登记 `PAGE_REDESIGN_SPEC`/`WEB_UX_SPEC`/台账。
+规则：原顺序 P8-1 → P8-2 → P8-3 → P8-4；2026-12-09 起施工顺序改为 **P8-L → P8-F → P8-D**（见下方「P8 入出库组实施口径」）。列表/预览不确认、不发货；确认入账/发货仍是唯一库存写入点；不新增表/迁移/页面路由/UI 库；不改库存写链/确认口径/权限；不做批量确认。规格已写回 `PAGE_REDESIGN_SPEC`/`WEB_UX_SPEC`/本条。
 
 P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md`、`INBOUND_OUTBOUND_LIST_REDESIGN.md`、`INBOUND_OUTBOUND_TEAM_ALIGNMENT.md`。
 
@@ -256,6 +270,120 @@ P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBO
 | P7C-8 | **候选 R2 与第 2 次组级 L3**：closeout docs（本文件/P7_ACCEPTANCE/PLAN/PRODUCT_MASTER/P5_HANDOVER/PAGE_INVENTORY/FL 台账）提交到 P7 分支后，由 `master@ab5fa4b3` 重建候选 `codex/p7-overview-pages-candidate` 并 `--no-ff` 合并（含 P6 累计 + P7 + T7 + docs）；候选 SHA 上做本批第 2 次也是最后一次完整组级 L3（完整 test + E2E 主/目录分别，`retries=0`、`workers=1`）。R2 执行数字与证据只落 `.local/p7-test-ledger.md` §L3 R2 与 `.local/evidence/p7-l3/`（P7G-4）；R2 通过后候选冻结、不追加提交；失败即停止，不再自动第 3 次。 | `P7_ACCEPTANCE` §3.3/§3.4；`TEAM_TEST_GOVERNANCE` §16 |
 
 规则：①本条只登记 P7 实现与组级收口事实，不追记 L3 执行数字（P7G-4）；②T6/T8 只改 docs 与 `.local/`，不写 `apps/`/`packages/`/`tests/`/迁移；③未合并/未 push，P8/P9 未动。
+
+## P8 入出库组实施口径（生效，2026-12-09 t1 requirements 门禁通过；实现未开始）
+
+2026-12-09 按 master **`d01b3505`**（P7 release unit r2 已合并）在干净工作区 `.local/p8-work`、分支 `codex/p8-inbound-outbound` 落地 P8 可执行口径：设计依据 [`INBOUND_OUTBOUND_LIST_REDESIGN.md`](INBOUND_OUTBOUND_LIST_REDESIGN.md) §4–§14、[`INBOUND_OUTBOUND_TEAM_ALIGNMENT.md`](INBOUND_OUTBOUND_TEAM_ALIGNMENT.md) §6、[`INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md`](INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md) §6；布局写入 [`PAGE_REDESIGN_SPEC.md`](PAGE_REDESIGN_SPEC.md)「入出库列表/表单/详情 P8 最终态」；交互写入 [`WEB_UX_SPEC.md`](WEB_UX_SPEC.md) §14.13。本条只登记实施口径；**T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/不 push**。
+
+### P8-L 列表与预览决策
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P8L-1 | **默认列序与序号**：复选框 → 序号 → 单号，三者连续左固定；序号 48px（原 56 保留历史）、默认固定、等宽右对齐；已有用户显式隐藏/移动/改宽/取消固定继续生效，重置恢复新默认；**不新增/合并列 key、不提高 schemaVersion**；导出仍含完整字段。 | `PAGE_REDESIGN_SPEC` P8；`INBOUND_OUTBOUND_LIST_REDESIGN` §5.1/§6.1/§7.4 |
+| P8L-2 | **保留细列与冻结**：保留全部细列、左右冻结、列显隐、拖宽、重排、排序、服务端持久化；入库右固定 原始状态/入账状态/操作；出库右固定 状态/操作；表内横滚、页面不横滚。 | 同上 §5.1/§6.1 |
+| P8L-3 | **日期完整年份**：列表、筛选、详情、预览、导出统一 `YYYY-MM-DD HH:mm`（业务日期 `YYYY-MM-DD`，上海时区）；禁止 `MM-DD` 作唯一证据；跨年查询必须可直接区分。 | §9；`PAGE_REDESIGN_SPEC` P8 |
+| P8L-4 | **日期快捷**：入库登记时间/出库建单时间改 `RangePicker` + presets 今天/昨天/本周/本月；点击即应用并查询；自定义范围走查询/Enter；保留单端日期。 | §7.1；`WEB_UX_SPEC` §6.1/§14.13 |
+| P8L-5 | **状态 tabs + count**：计数来自 API `statusCounts`（其他条件不变、排除 status/quickStatus/statusMissing facet）；0 显示 0、加载中 `—`、失败不显示 0；未识别单独 warning 入口，不混入 tabs。 | §7.2；`WEB_UX_SPEC` §14.13 |
+| P8L-6 | **全量 summary**：结果条全量合计来自 API `summary`（当前查询全量）；页脚只算当前页；聚合失败行照常、合计 `—` + 原因，不显示 0。 | §5.3/§6.3/§8.1 |
+| P8L-7 | **批量栏替换结果条**：固定 52px、原地替换；未选 = 查询结果 + 全量合计 + 导出/刷新/列设置；选中 = 已选 N + 批量导出（出库 admin 批量撤销，危险动作分隔）+ 清空；选择浅主色 8% + 首格 2px 内条，表格零位移。 | §7.3；`WEB_UX_SPEC` §4/§14.13 |
+| P8L-8 | **双击/Space 预览、Enter 详情**：双击/Space = 只读预览抽屉（720px、1280 92%）；Enter/单号 = 完整详情；单击仍切换选中；预览 footer 只导航且带 `listReturn`；不写库存、不确认、不发货。 | §7.5/§7.10；`WEB_UX_SPEC` §5/§14.13 |
+| P8L-9 | **滚动恢复**：按列表 scope + 筛选 + 页码记录 `scrollTop`/选中行；从详情返回恢复；筛选变化清空选择且不恢复旧位置；列偏好按既有语义恢复。 | §8.4；`WEB_UX_SPEC` §14.13 |
+| P8L-10 | **未识别入口**：状态列 warning + tooltip“状态未记录/无法识别，不能发货，请核对原始单据”；出库提供 `未识别 N` 入口（`statusMissing=1`）；**非空但未识别的值只在行内提示，不并入计数、不新增筛选参数**。 | §6.2/§7.2；`INBOUND_OUTBOUND_LIST_REDESIGN` §8.1 |
+| P8L-11 | **1280 口径**：删除 `--outbound-quantity-viewport` 负 margin hack；首屏看到单号/序号、状态、时间、操作 + 数量或主要往来；页面零横滚、表内横滚；P5-0 遗留 100px 表头裁字由 P8-L 修（≥107 或 tooltip）。 | `PAGE_REDESIGN_SPEC` P8；`IMPLEMENTATION_PLAN` P5-0 低风险转 P8-1 |
+| P8L-12 | **列表/预览零写入**：列表与预览不确认、不发货、不批量确认；确认入账/发货仍只在详情，是唯一库存写入点。 | §0.1/§11；`WEB_UX_SPEC` §14.13 |
+
+### P8-F 表单与基础资料决策
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P8F-1 | **版式**：入库登记、新建/编辑出库 1440 三列 / 1280 两列；分组 单据/往来仓库/运输/明细；行号从 1 开始；吸底合计 + 唯一主操作；1280 无页面横滚、明细表内横滚。 | `PAGE_REDESIGN_SPEC` P8；`INBOUND_OUTBOUND_LIST_REDESIGN` §7.9.5 |
+| P8F-2 | **草稿/提交锁/未保存/行内错误**：沿用 `WEB_UX_SPEC` §10.5 的 `inbound-new`/`outbound-new` 槽位；字段变化 2s 防抖、恢复弹窗、成功清槽；提交锁、离开保护、错误定位到字段；失败保留输入。 | §7.9.5/§10.5；`WEB_UX_SPEC` §10 |
+| P8F-3 | **下拉统一契约**：输入即搜索（300ms、≥1 字符）、分页、空/加载/错误、选中/停用、底部新建；货主不显示编码、同名靠联系人/地址区分；商品不显示 UUID；选择后关闭、新建后打开抽屉。 | §7.11.1；`WEB_UX_SPEC` §14.13 |
+| P8F-4 | **owner 作用域与破坏性确认**：商品候选按当前 owner 过滤；未选货主禁用并提示“先选货主”；切货主/商品有已填行先确认，确认后清商品/批次/等级/件重；取消恢复原值。 | §7.11.2/§8.5；`WEB_UX_SPEC` §14.13 |
+| P8F-5 | **计量模式/件重**：有数量时切换先确认；确认后清另一侧；取消不丢输入；件重弹窗 720px、100g 精度、件数自动、合计四位吨；取消保留原值。 | §7.11.4/§10.6；`WEB_UX_SPEC` §14.13 |
+| P8F-6 | **批次新建**：批次空态/页脚“新建批次”，预填 owner+product；保存后自动选中并回焦；不显示 UUID；停用批次只回显。 | §7.11.2；`WEB_UX_SPEC` §14.13 |
+| P8F-7 | **新建基础资料**：640px 抽屉；保存后自动选中/回焦/toast；取消/脏关闭确认；失败保留输入；商品抽屉预填并锁定当前货主，新建分类走同抽屉 step；联系档案单抽屉 list↔edit，保存后自动选中。 | §7.11.3；`WEB_UX_SPEC` §14.13 |
+| P8F-8 | **行操作**：回填超 3 个月二次确认；删除行 Popconfirm；复制行带商品/批次/模式/数量；最多 50 行；行号显示重排、行身份不重排。 | §7.11.2/§7.11.4 |
+| P8F-9 | **出库编辑态**：锁客户/仓库/已发批次与计划数量规则，只允许运输/备注/允许字段；入库字段与权限不变；不新增主数据字段。 | `PAGE_REDESIGN_SPEC` Layout C；§7.9.5 |
+| P8F-10 | **不做**：不改库存写链/确认口径/权限；不做服务端草稿/自动提交；不叠第二层抽屉；不引入新 UI 库/字体。 | §7.11.3/§11 |
+
+### P8-D 详情与确认决策
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P8D-1 | **入库详情唯一主操作**：吸底“核对并确认入库”；确认区只解释影响，不出现第二个主操作；去掉空“单据操作”卡与重复确认；确认资格/幂等不变。 | §7.9.3；`PAGE_REDESIGN_SPEC` P8 |
+| P8D-2 | **出库详情唯一主操作**：吸底“开始本次发货”→ 录入态“确认本次发货”；“完成发货”仅待发=0 出现；短关/数量更正/撤销进“更多”、二次确认、不与主操作并排；清点/预填为右栏辅助。 | §7.9.4；`PAGE_REDESIGN_SPEC` P8 |
+| P8D-3 | **发货确认 840px 逐行表格**：行/商品/待发/本次实发/差异/溢发原因；只列非零行；表体滚动、footer sticky；顶部四个合计；不可遮罩关闭；现有 `SHIPMENT_UI.modalWidth=720` 改 840。 | §7.7；`PAGE_REDESIGN_SPEC` P8；`outbound/shipment-copy.ts` |
+| P8D-4 | **提交与失败**：沿用提交锁、同键重试、409 刷新；成功回读态、刷新摘要/记录、焦点回本次记录；失败保留输入与滚动位置。 | §7.9.4；`WEB_UX_SPEC` §14.13 |
+| P8D-5 | **1280 单栏**：摘要 → 明细 → 本次发货 → 操作/记录；页面不横滚；吸底主操作常驻；审计 3 条 + 查看全部。 | §7.9.3/§7.9.4 |
+| P8D-6 | **唯一库存写入点**：列表/预览不确认、不发货；确认/发货仍只经详情；不改库存写链、确认口径、审计。 | §0.1/§11 |
+| P8D-7 | **两页分别验收**：P8-D 合并施工不等于合并验收；入库详情、出库详情分别 1440/1280 截图与验收，组级 L3 前两页都完成。 | `INBOUND_OUTBOUND_TEAM_ALIGNMENT` §6 |
+
+### P8-A API 决策
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P8A-1 | **列表 `summary`**：当前查询（含全部条件）全量合计；入库 `documents/packages/weightGrams`；出库 `documents/plannedPackages/plannedWeightGrams/actualPackages/actualWeightGrams/remainingPackages/remainingWeightGrams`；与 items 同一只读事务/快照；不新增表/迁移。 | `INBOUND_OUTBOUND_LIST_REDESIGN` §8.1；`packages/contracts` `web-list.ts` |
+| P8A-2 | **`statusCounts`**：其他条件不变、排除 status/quickStatus/statusMissing 的 facet，按原始 status `GROUP BY`；缺失补 0；出库 `unknownStatusCount` = `status IS NULL`；`summaryReason` ≤120 字中文。 | §8.1 |
+| P8A-3 | **聚合失败不阻断行**：`summary`/`statusCounts` 为 null + reason；UI 显示 `—`，行照常；不把失败显示成 0。 | §8.1/§10.2 |
+| P8A-4 | **批量预览**：`POST /api/v1/web/lifecycle/batch-preview`（web 频道 + admin，1–50、去重）；逐单返回 `allowed/token/packages/weightGrams/originalEffectiveDates/blockers`；单号不存在项级 `allowed=false` + 中文原因，不整体 404；非法/超限 422；只读、不写库存/审计。 | §8.2 |
+| P8A-5 | **批量撤销写入不变**：`POST /web/lifecycle/batch-reverse` 仍逐单事务/幂等/部分成功，提交带逐单 `token`；权限仍 admin-only，不新增权限点。 | §8.2；`document-lifecycle` 现有契约 |
+| P8A-6 | **预览复用详情**：快速预览复用现有 `GET /inbound/:id`、`GET /outbound/:id`，不新增写接口、不拼假详情；失败给原因+重试。 | §8.3 |
+| P8A-7 | **边界**：不新增页面路由（含隐藏）/侧栏/权限点/迁移；`routes.ts` 仍 **36 path / 14 hideInMenu**、侧栏 20、报表 5；OpenAPI/ENDPOINTS 同步，契约只做兼容性增量。 | `IMPLEMENTATION_PLAN` P8；`PAGE_INVENTORY` |
+
+### P8 组级 L3 与合并候选冻结
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P8G-1 | **P8 是合并发布单元**：P8-L/F/D 累计代码不按卡各自合并 master。 | `INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN` §6；`INBOUND_OUTBOUND_TEAM_ALIGNMENT` §6 |
+| P8G-2 | **子批只做冒烟 + 定向验证**：`check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审；禁止子批跑完整 `npm run test`/完整 `npm run test:e2e`。 | 同上 §6.2 |
+| P8G-3 | **契约路径触发 all**：`packages/contracts/` 在 impact-map 映射 `all`；子批若因此展开全量，改用任务合同定向 spec 集并在验证记录写明命令/清单；全量只留组级 L3。 | `tests/e2e/impact-map.json`；`TEAM_TEST_GOVERNANCE` §17 |
+| P8G-4 | **组末一次完整组级 L3**：三卡完成后由 `master@d01b3505` 建候选分支并 `--no-ff` 合并 `codex/p8-inbound-outbound`，候选含 **P6+P7+P8 累计代码**；在候选 SHA 上跑一次完整 test + 完整 E2E（主/目录分别执行/记录/判定；`retries=0`、`workers=1`、独立临时库；先清端口与 `maozhi_test_*`）。 | 同上 §6.2 |
+| P8G-5 | **closeout 文档入候选、L3 后冻结**：验收/台账/计划/产品状态/计数/决策回写必须随候选 SHA 提交；**L3 通过后不得追加任何提交（含 docs）**；必须改则新 SHA 重做完整 L3。 | 同上 §6.2 |
+| P8G-6 | **失败先冻结再定位**：trace/error-context/截图/JSON/API 日志入 `.local/evidence/<轮次>/`；分类 产品/测试/环境/共享状态（归不进写「不可归因」，不可合并）；缩到单 spec→单用例→`--repeat-each=5` 并记录通过数。 | 同上 §6.2；`AGENTS.md` L3 纪律 |
+| P8G-7 | **repeat5 不覆盖首次失败**：隔离/重复通过不改变首次失败；不得据此关闭 FL 或改记通过。 | 同上 §6.2 |
+| P8G-8 | **修复后新 SHA 完整 L3**：产品/测试/环境修复落新提交，新 SHA 重做**完整**组级 L3；不得只重跑失败 spec；同 SHA 同条件只允许一次常规组级 L3。 | 同上 §6.2 |
+| P8G-9 | **主/目录分别记录、三个结论分离**：任一失败即未通过、不相互抵销；L3 是否通过（SHA/命令/数字）、FL 是否关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代。 | 同上 §6.2 |
+| P8G-10 | **合并仍需用户批准**：队长只汇总结论与证据，不自行 merge/push，不私自合并任一 P8 子批；「组级 L3 绿」不是合并授权。 | 同上 §6.2 |
+
+规则：①本条登记 P8 实施口径，不替代实现与验收；②基线 master `d01b3505`，P6/P7 已完成并在 master；③保持 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**、无页面路由/侧栏/权限点/迁移，API 只新增列表 `summary`/`statusCounts` 与只读 `batch-preview`；④列表/预览不确认、不发货，不改库存写链/确认口径/审计；⑤实现中的字段/文案微调回写本条、`INBOUND_OUTBOUND_LIST_REDESIGN` §14、`INBOUND_OUTBOUND_TEAM_ALIGNMENT` §6；改业务口径须先改本条；⑥T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push；⑦P8 组级 L3 以 P8G-1…P8G-10 为准；⑧L3 执行数字与证据只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`（不进 Git），仓库内验收文档只登记口径与指针。
+
+## P8 入出库组收口（生效，2026-12-09 T9 组级候选与验收）
+
+P8-L/F/D 实现、子批 L2、独立评审与设计理念审计均完成后，按 P8G 规则做合并候选、一次组级 L3 与收口文档冻结。本条登记收口结论与边界；执行数字与失败证据只落 `.local`（P8G-4/P8G-9）。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| P8C-1 | **P8-L/F/D 实现完成**：P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1`（父链 `e565fc16` → `0b614514`），加修复 `01454156`/`f3f340d8`/`33f1000b`/`0e297c79`/`e9a366a9`/`093d941c`/`099e945f`；最终子批 HEAD **`099e945f`**。累计 diff 覆盖 `apps/web/src/features/inbound|outbound|web-lists|shared`、`apps/api/src/features/web-lists`、`packages/contracts`、P8 E2E 与 docs；**36 path / 14 hideInMenu / 20 侧栏 / 5 报表**、迁移仍 **057**、无页面路由/侧栏/权限点/写链变化。 | `P8_ACCEPTANCE` §1；T3/T2/P8-F/P8-D 提交 |
+| P8C-2 | **子批验证/评审/审计通过**：T18 L2（preflight/build exit 0、P8 API 5/5、合同 E2E 8/8、定向 44 spec **161/161** `retries=0`、边界 36/14/20/5）；T20/T22 独立复核 verdict=pass（关闭 T7/T8 全部 findings）；T10/T14 设计理念审计 **PASS**（12 张参考图逐图 aligned/acceptable deviation，B1/B2/H1–H5 关闭，无 blocker/high/principle gap）。均不构成组级 L3。 | `P8_ACCEPTANCE` §2；`.local/p8-l2-verification-r3.md`；`.local/p8-visual-audit.md` |
+| P8C-3 | **残留登记、不扩修**：1280 列表部分数量列表内横滚、件重弹窗标题缺上下文、快速预览缺状态/最近操作、创建抽屉缺副标题、入库详情单栏/表单两层明细行/出库两行数量行高约 56、`WEB_FINAL` 1280 单列文档冲突、状态 facet 独立失败回退求和、outbound-object 旧几何锚——均为 acceptable deviation/low observation，不影响工作流/层级/权限/首屏；FL-09 保持 OPEN。 | `P8_ACCEPTANCE` §4；`E2E_FLAKE_LEDGER` P8 段 |
+| P8C-4 | **候选与一次组级 L3**：closeout docs 入 P8 分支 tip；由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate` 并 `--no-ff` 合并，候选含 **P6+P7+P8** 全部代码 + docs；在该 SHA 上按 P8G-4 跑**一次**完整 test + 完整 E2E（主/目录分别，`retries=0`、`workers=1`、独立临时库）；L3 数字/失败冻结/证据只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`。 | `P8_ACCEPTANCE` §3；`TEAM_TEST_GOVERNANCE` §17；`AGENTS.md` P8 段 |
+| P8C-5 | **L3 后冻结、不合并/push**：L3 通过后候选冻结、不再追加任何提交（含 docs）；必须改则新 SHA 重做完整 L3。合并与预览重建需用户明确批准；**L3 通过 ≠ FL 关闭 ≠ 可合并**。 | `P8_ACCEPTANCE` §5；P8G-5/P8G-10 |
+| P8C-6 | **Flaky 回写**：T15 B7d 双击（环境/测试输入，显式 clickCount 后安静/负载各 5/5）与 T17 V4 日期 presets（测试异步读取竞态，repeat5 5/5、repeat20 20/20）登记正式台账；FL-09 保持 OPEN；本批不关闭任何既有 FL。 | `E2E_FLAKE_LEDGER` P8 段；`.local/p8-fl-ledger.md` |
+| P8C-7 | **组级 L3 R1 @ `24ed91e4` 未通过、测试对齐后 R2**：完整单测通过；E2E 主套件有 17 条失败、目录 20/20。逐条隔离后：15 条为 P8 行为已按规格变化但旧全量 spec 未同步（摘要项数/分组标题/状态 tabs/发货明细列宽/页脚/mock 字段/切货主确认/车号即时提示/列表量>200），2 条为既有 FL-05/FL-09；无新增产品缺陷。测试对齐 `358f772d`（仅 `tests/e2e/`，未删断言/未放宽阈值/未加 retries），重建候选 R2 后重做完整组级 L3；R1 证据冻结 `.local/evidence/p8-l3/`，数字按 P8G-4 只落 `.local`。 | `P8_ACCEPTANCE` §3.2/§4 R14；`E2E_FLAKE_LEDGER` P8 段；`.local/p8-test-ledger.md` §L3 |
+| P8C-8 | **组级 L3 R2 @ `9755fe51` 未通过、夹具修正后 R3**：完整单测通过；E2E 主套件 1 条失败、目录 20/20。唯一失败 `p5-2-owner-statements:445`：全量累计 owner 超出 owner 目录首屏/虚拟列表，新建夹具不可见；属共享状态/测试数据量，非 P8 产品回归（单独运行通过）。夹具改用选择器自带搜索 `a550701c`（断言未放宽），按 T9 合同失败处理重建候选 R3 做完整组级 L3；R2 证据冻结 `.local/evidence/p8-l3-r2/`。 | `P8_ACCEPTANCE` §3.2/§4 R15；`E2E_FLAKE_LEDGER` P8 段；`.local/p8-test-ledger.md` §L3 |
+| P8C-9 | **组级 L3 R3 @ `2ad4cf44` 未通过、T23 隔离修复与第 4 次 L3（用户批准）**：R3 单测 1023/1024；唯一失败 `p5-2-trip-date-correction`（期望 200 得 409）根因为月单生成 MySQL 全局命名锁 `p52:statement:*` 与并行 `p5-2-statements` 同月冲突；单独 3/3 通过，非 P8 产品回归。T23 `a157457c`（P8 分支 cherry-pick `e309be31`）改为唯一快照夹具、不占锁，原深比较断言保留。用户批准 B：重建候选 R4 执行第 4 次完整组级 L3（P8G 预算例外，登记原因）；R4 失败不再自动第 5 次。 | `P8_ACCEPTANCE` §3.2/§4 R16；`E2E_FLAKE_LEDGER` P8 段；`.local/p8-test-ledger.md` §L3 |
+
+规则：①本条登记 P8 收口结论，不替代实现与验收；②候选基线 `master@d01b3505`，P6/P7 已在 master；③保持 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**、迁移 057、无页面路由/侧栏/权限点/写链变化；④L3 执行数字与证据不追记进 Git；⑤T9 只改在 scope 的 docs 与 `.local`，不改产品/测试/API/迁移；⑥不合并/不 push，push/预览需用户批准。
+
+## 设计理念审计（组级门禁，生效，2026-12-09 用户确认）
+
+用户确认：后续团队都必须做设计理念审计，**参考图是参考不是像素标准**。每个 P 组/发布单元在组级 L3 前对照对应参考图与实现页审计工作流、层级、密度与组件语言；只把破坏工作流/层级/扫读性的问题判为 principle gap 并阻断。详细执行清单见 `TEAM_TEST_GOVERNANCE` §18、`AGENTS.md`「设计理念审计（组级门禁）」；P8 先例见 `.local/p8-visual-audit.md`。本条只登记决策；**不改产品/测试/API/迁移，不合并/不 push**。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| DA-1 | **设计理念审计是组级门禁**：每个 P 组/发布单元（含 P8、P9、P10 及后续；P7 已合并页补审）在组级 L3 前必须完成；审计未关闭不得进 L3/合并。 | `AGENTS.md`「设计理念审计」；`TEAM_TEST_GOVERNANCE` §18 |
+| DA-2 | **参考图非像素标准**：不要求逐像素/逐色值/逐间距一致；允许真实数据、业务规则、antd/ProComponents/响应式导致的合理偏差；**禁止**为“像参考图”引入新 UI 库/字体、随意改设计系统或像素级返工。 | §18.2/§18.7 |
+| DA-3 | **三类判定**：`aligned` / `acceptable deviation` / `principle gap`；逐图/逐页矩阵，含参考图与实现图路径、组件/布局证据。 | §18.2/§18.4 |
+| DA-4 | **审计维度**：工作清单扫读性、信息层级/主次操作、密度、工具栏/结果条/批量栏、预览/详情分工、表单分组/流程/吸底/唯一主操作/行内校验、详情渐进披露/危险动作、组件语言（antd/ProComponents/token）、1440/1280、空/错/加载/禁用/未知。 | §18.3 |
+| DA-5 | **阻断与 residual**：只有 `principle gap` 阻断组级 L3/合并；必须修复，确因业务约束保留须用户明确批准并登记 residual；`acceptable deviation` 不阻断但必须写理由与影响；审计通过 ≠ L3 通过 ≠ 可合并。 | §18.2/§18.5 |
+| DA-6 | **执行者与时点**：组末、L3 前；由非实现者的独立验证/评审成员执行；实现者不得自审自签；子批可增量核查，正式审计以组末累计页面为准。 | §18.1 |
+| DA-7 | **证据与输出**：`.local/<组>-visual-audit.md` 审计报告、`.local/evidence/<组>-visual/` 1440/1280 + 关键态截图；报告不进 Git；仓库内验收文档只登记结论与指针；设计稿不作验收证据。 | §18.4 |
+| DA-8 | **与 L0–L3 关系**：审计不替代 typecheck/build/单测/E2E、不改变覆盖；修复 principle gap 后落新 SHA 跑受影响验证并重审受影响页；组级 L3 后 UI 再改，按新 SHA 重做 L3 并重审。 | §18.5 |
+| DA-9 | **过渡范围**：P7 已合并页面（工作台/看板）在 P9 组级 L3 或 Web 全页面验收前补审，不回滚 P7，gap 转后续 UI 清理/下一组；P8 由 T10 执行（B1/B2/H1/H2 未关闭前 T9 阻断）；P9/P10 及后续每个 P 组适用；纯文档/测试/无 UI 批可记 N/A。 | §18.6；`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER` |
+| DA-10 | **禁止事项**：实现者自审自签、用测试断言替代视觉证据、用设计稿冒充实现、隐藏/裁剪不利截图、以 acceptable deviation 为名保留破坏工作流/层级/扫读性的问题、principle gap 未修复/未获用户批准就进 L3/合并。 | §18.7/§18.8 |
+
+规则：①本条登记用户确认的设计审计门禁，不替代具体组的设计规格/验收；②基线现状为 P8 分支 T10 已执行、P7 已合并待补审；③审计只改文档与 `.local` 证据，不改产品/测试/API/迁移；④P9/P10 及后续组在各自组末执行；⑤审计报告与截图不进 Git，closeout docs 只入结论与指针；⑥T11 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/不 push。
 
 ## 库存组页面优化清单（P6，登记，2026-12-05）
 
@@ -2189,3 +2317,15 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 2026-12-08 P6 组级候选与收口文档冻结（生效）：T8 在 `.local/p6-4-5-work` 完成 closeout 文档（`P6_4_5_ACCEPTANCE.md`、`PAGE_INVENTORY` 行 29/35/36 与 P6 汇总、本台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER`、`E2E_FLAKE_LEDGER`、`STOCK_MODULE_REDESIGN_PROPOSAL` §18.5.2/§18.8、`.local/p6-4-5-test-ledger.md`），文档提交落在 `codex/p6-4-5-stock-details`；再从 `master@e1fa431c` 建 P6 合并候选分支并 `--no-ff` 合并该分支，候选 SHA 含 **P6-1～P6-5 全部代码 + 全部 closeout 文档**。在候选 SHA 上执行**一次**完整组级 L3（完整 `npm run test` + 完整 `npm run test:e2e -- --retries=0`，主套件 4313/5176 与目录套件 4312/5175 分别执行/记录/判定，`workers=1`、独立临时库）。按 **P6G-3**，L3 通过后候选冻结、不再追加任何提交（含 docs），因此**执行数字与逐条证据只落 `.local/p6-4-5-test-ledger.md` 与 `.local/evidence/p6-l3/`（不进 Git），不在通过后回写 Git 文档**；若未通过则冻结证据、分类（产品/测试/环境/共享状态）、修复落新 SHA 并在新候选上重做完整组级 L3，`repeat5` 只用于缩小复现、不覆盖首次失败。**三个结论分离：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）。本任务不合并、不 push；push/预览需用户批准。**
 
 2026-12-08 P6 组级 L3 R1 未通过与测试侧修复（生效）：候选 `d8c9890d`（`master@e1fa431c` + `--no-ff` 合并 `codex/p6-4-5-stock-details`，含 docs `0d689095`）上执行一次完整组级 L3：完整 `npm run test` **1018/1018 pass（exit 0，56.1 分钟）**；完整 `npm run test:e2e -- --retries=0` **主套件 486 passed + 2 failed / 488（flaky 0，exit 1，58.7 分钟）+ 目录套件 20/20（exit 0，5.8 分钟）**，总 exit 1 → **组级 L3 未通过，不可合并**。失败均为**测试侧**：① `cycle-counts-schedule.spec.ts:426` 详情页头同时渲染面包屑与标题两份单号，`getByText(...,{exact:true})` strict mode 命中 2 元素，隔离 `--repeat-each=3` **3/3 失败**（确定性定位问题）；② `stock-three-pages.spec.ts:346` 全量数据 29 仓时仓库条内联仅前 5 项，`合成仓库` 落入「更多仓库（25）」下拉，隔离 `--repeat-each=3` **3/3 通过**（数据/定位假设，非产品）。**产品零改动**；修复落 `73f5946a`（仅 `tests/e2e/`：页头单号取首个可见、仓库条缺失内联 facet 时走「更多仓库」下拉同一筛选路径），`check:preflight` exit 0、两 spec 定向 13/13。按 P6G-5 以 `master@e1fa431c` 重建候选 `codex/p6-4-5-candidate-r2` 并在新候选 SHA 上重做**完整**组级 L3；同 SHA 未重跑、未用 retries、未放宽/删除断言，`repeat5` 不覆盖首次失败。失败冻结 `.local/evidence/p6-l3/`；R2 数字与证据按 P6G-3 落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）。**R1 未通过 ≠ 产品回归；R2 通过前仍不可合并。**
+
+2026-12-09 设计理念审计门禁（生效）：按用户确认，后续所有 P 组/发布单元在组级 L3 前必须做设计理念审计——参考图是参考不是像素标准，按 aligned/acceptable deviation/principle gap 三类判定；只有 principle gap 阻断 L3/合并，acceptable deviation 记录理由与影响，principle gap residual 须用户明确批准；审计由非实现者执行，报告 `.local/<组>-visual-audit.md`、证据 `.local/evidence/<组>-visual/`（不进 Git）。P7 已合并页面在 P9 组级 L3/Web 全页面验收前补审，不回滚 P7；P8 由 T10 先例执行（B1/B2/H1/H2 未关闭前 T9 阻断）；P9/P10 及后续组适用。禁止为“像参考图”引入新 UI 库/字体、随意改设计系统或像素级返工。详见 `TEAM_TEST_GOVERNANCE` §18、`AGENTS.md`「设计理念审计（组级门禁）」、本台账 DA-1…DA-10。**只改文档，未写产品代码/测试/迁移，未合并/未 push。**
+
+2026-12-09 P8 入出库组 requirements 门禁（生效）：T1 在干净工作区 `.local/p8-work`、分支 `codex/p8-inbound-outbound`（起点 master `d01b3505`，P7 release unit r2 已合并）把 2026-12-05 的 P8 设计落成可执行口径——3 张施工卡 **P8-L 列表与预览 → P8-F 表单与基础资料 → P8-D 详情与确认**（原 4 卡保留为页面级细分）；列表保留细列/左右冻结/列设置/序号 48px 左固定/日期完整年份与快捷/状态 tabs+count/全量 summary/批量栏替换结果条/选择零位移/双击与 Space 预览/Enter 详情/滚动恢复/未识别入口；表单 1440 三列/1280 两列、分组/行号/吸底/草稿/提交锁/行内校验、owner 过滤/切换确认/批次新建/件重/640px 抽屉/联系档案/50 行；详情入库唯一吸底确认、出库唯一吸底开始/确认本次发货、840px 逐行确认、短关/更正/撤销进更多、1280 单栏；API 列表新增 `summary`/`statusCounts` 与只读 `POST /web/lifecycle/batch-preview`，批量撤销写入语义不变；**保持 36 path/14 hideInMenu/20 侧栏/5 报表，无页面路由/侧栏/权限点/迁移，不改库存写链/确认口径**。同时登记 **P8 组级 L3 规则（P8G-1…P8G-10）**：子批只冒烟+定向；组末在含 P6+P7+P8 累计代码的候选 SHA 上跑一次完整组级 L3；closeout 文档入候选、L3 通过后不再追加提交（含 docs）；失败冻结/分类/隔离，修复落新 SHA 后重做完整 L3，repeat5 不覆盖首次失败；L3 通过 ≠ FL 关闭 ≠ 可合并。详见 `INBOUND_OUTBOUND_LIST_REDESIGN` §14、`INBOUND_OUTBOUND_TEAM_ALIGNMENT` §6、`INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN` §6、`PAGE_REDESIGN_SPEC` P8、`WEB_UX_SPEC` §14.13、`IMPLEMENTATION_PLAN`「P8 入库/出库页面 v3」、`TEAM_TEST_GOVERNANCE` §17、`AGENTS.md`「P8 组级 L3 与合并候选冻结」。**只改文档，未写产品代码/测试/迁移，未合并/未 push；实现未开始。**
+
+2026-12-09 P8 入出库组实现、子批 L2、评审与设计审计收口（生效）：P8-L `eac4ad6c`（列表/预览/API 消费）、P8-F `ec43040b`（表单/下拉/创建抽屉）、P8-D `eb011ac1`（详情/发货确认），加 `9532557c`/`bb6bd359` 样式收口、T12 `01454156`/`0e297c79`（出库详情首屏与列宽）、T13 `f3f340d8`（选中/结果条/页头/chips/批量弹窗）、T15 `33f1000b`（A7 同步、B7d 双击测试侧）、T17 `e9a366a9`（V4 presets 等待）、T19 `093d941c`（batch-preview OpenAPI/零明细单/BigInt 吨克/logger）、T21 `099e945f`（全部计数/单行页脚/日期提交/null 状态 warning/规格）；最终子批 HEAD **`099e945f`**，T2 后端 `0b614514` 含列表 `summary`/`statusCounts` 与只读 `POST /web/lifecycle/batch-preview`（批量撤销逐单事务/幂等/部分成功不变）。**保持 36 path/14 hideInMenu/20 侧栏/5 报表，迁移仍 057，无页面路由/侧栏/权限点/写链变化。** 验证：T18 L2 pass（preflight/build exit 0、P8 API 5/5、合同 E2E 8/8、定向 44 spec **161/161** `retries=0`、1440/1280 截图）；T20/T22 复核 pass；T10/T14 设计理念审计 PASS（12 张参考图逐图 aligned/acceptable deviation，B1/B2/H1–H5 关闭，无 blocker/high/principle gap）；B7d/V4 测试侧 flaky 入正式台账，FL-09 保持 OPEN。T9 closeout docs 入 P8 分支后由 `master@d01b3505` 重建候选 `--no-ff` 合并，在候选 SHA 做**一次**完整 P8 组级 L3（P8G-4；数字/证据只落 `.local`）；L3 通过后候选冻结、不追加提交，不合并/不 push，push/预览需用户批准。详见 `P8_ACCEPTANCE`、本台账 P8C-1…P8C-6、`E2E_FLAKE_LEDGER` P8 段、`TEAM_TEST_GOVERNANCE` §17、`.local/p8-visual-audit.md`。**本任务只改在 scope 的 docs 与 `.local`，未写产品代码/测试/API/迁移。**
+
+2026-12-09 P8 组级 L3 R1 失败、测试对齐与 R2 候选（生效）：候选 `24ed91e4`（`master@d01b3505` + `--no-ff` 合并 P8 分支含 closeout docs `e3104b32`）上完成第 1 次完整组级 L3——完整 `npm run test` 通过；完整 E2E **主套件 17 条失败、目录套件 20/20**，组级 L3 **未通过**；失败冻结 `.local/evidence/p8-l3/`。逐条隔离/分类：**15 条测试漂移**（P8 规格已改变摘要项数、表单分组标题、状态 tabs、发货明细列宽 1100/140、入库页脚、列表 mock 的 summary/statusCounts、切货主二次确认、车号 `match=exact` 即时提示、列表量>200 等，旧 spec 未同步），**2 条既有 flaky**（FL-05 `inbound-list-toolbar` 焦点、FL-09 `list-ux-a-resize` 长任务 51–60ms，repeat3 3/6），**无新增产品缺陷**。测试对齐落 `358f772d`（仅 `tests/e2e/`，10 files +46/−28，未删断言/未放宽阈值/未加 retries）。按 P8G-5/6/8，由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate-r2` 并 `--no-ff` 合并 P8 分支 tip，在 R2 SHA 重做**完整**组级 L3（主/目录分别、`retries=0`、`workers=1`）；R2 数字/证据只落 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`。**未合并/未 push；L3 通过 ≠ FL 关闭 ≠ 可合并。** 详见 `P8_ACCEPTANCE` §3.2/§4 R14、`E2E_FLAKE_LEDGER` P8 段。
+
+2026-12-09 P8 组级 L3 R2 未通过、夹具修正与 R3（生效）：候选 `9755fe51`（`master@d01b3505` + `--no-ff` 合并 P8 分支含 `358f772d`、docs `b4bb5b3c`）上第 2 次完整组级 L3——完整单测通过；完整 E2E **主套件 1 条失败、目录 20/20**，**未通过**；失败冻结 `.local/evidence/p8-l3-r2/`。唯一失败 `p5-2-owner-statements:445`：全量套件累计 owner 超过 owner 目录首屏 `pageSize=200`，新建停用货主夹具不在虚拟列表可见候选；单独运行通过；归类**共享状态/测试数据量**，owner 目录首屏上限为既有实现，**非 P8 产品回归**。夹具修正 `a550701c`（仅该 spec +2：打开货主选择器后键入夹具名称，用组件自带搜索定位；断言未放宽）。按 T9 合同失败处理路径重建 `codex/p8-inbound-outbound-candidate-r3` 并做完整组级 L3（主/目录分别、`retries=0`、`workers=1`）；R3 数字/证据只落 `.local`。**未合并/未 push；L3 通过 ≠ FL 关闭 ≠ 可合并。** 详见 `P8_ACCEPTANCE` §3.2/§4 R15、`E2E_FLAKE_LEDGER` P8 段。
+
+2026-12-09 P8 组级 L3 R3 未通过、T23 隔离修复与用户批准第 4 次 L3（生效）：候选 `2ad4cf44` 上第 3 次完整组级 L3——单测 **1023/1024**；唯一失败 `apps/api/tests/p5-2-trip-date-correction.test.ts:126`，期望 200 得 **409 Conflict**；单测已失败，E2E 未执行，L3 **未通过**。根因：月单生成使用 MySQL 全局命名锁 `p52:statement:*`（跨测试库共享），全量并行时 `p5-2-statements` 同月 2026-11 持锁返回 `STATEMENT_BUSY`；该文件单独运行 **3/3 通过**，**非 P8 产品回归**。T23 修复 `a157457c`（P8 分支 cherry-pick `e309be31`）：改为写入唯一 document/statement/line 快照夹具、不调用生成接口/不占锁，原 statementBefore/After 深比较断言保留；单文件 repeat5 5×3/3、并行 10/10、合同 3/3、preflight exit 0。**用户批准 B：** 用新 SHA 重建候选并执行**第 4 次完整组级 L3**（P8G 预算例外；R4 失败不再自动第 5 次）；R4 数字/证据只落 `.local`。**未合并/未 push；L3 通过 ≠ FL 关闭 ≠ 可合并。** 详见 `P8_ACCEPTANCE` §3.2/§4 R16、`E2E_FLAKE_LEDGER` P8 段、本台账 P8C-9。

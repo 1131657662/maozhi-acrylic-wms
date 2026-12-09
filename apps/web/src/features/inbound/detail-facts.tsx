@@ -12,43 +12,41 @@ export function receiptAmounts(lines: InboundReceipt['lines']) {
 export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
   const sum = receiptAmounts(receipt.lines);
   const corrected = receipt.corrections?.records.length ? receipt.corrections.effective : null;
-  const rows = [
-    [
-      [text.owner, receipt.ownerName],
-      [text.warehouse, receipt.warehouseName],
-      [text.date, receipt.effectiveBusinessDate],
-      [text.vehicleNo, receipt.vehicleNo],
-    ],
-    [
-      [text.rows, String(receipt.lines.length)],
-      ...(corrected
-        ? [
-            [text.original, text.quantity(sum.packages, tonnes(sum.grams))],
-            [text.effective, text.quantity(corrected.packages, tonnes(corrected.weightGrams))],
-          ]
-        : [
-            [text.packages, String(sum.packages)],
-            [text.tonnes, tonnes(sum.grams)],
-          ]),
-    ],
+  // P8-D：摘要带一行 6 项（货主/仓库/业务日期/车号/行数/包吨）；有数量更正时并列原单与当前有效。
+  const row = [
+    [text.owner, receipt.ownerName],
+    [text.warehouse, receipt.warehouseName],
+    [text.date, receipt.effectiveBusinessDate],
+    [text.vehicleNo, receipt.vehicleNo],
+    [text.rows, String(receipt.lines.length)],
+    ...(corrected
+      ? [
+          [text.original, text.quantity(sum.packages, tonnes(sum.grams))],
+          [text.effective, text.quantity(corrected.packages, tonnes(corrected.weightGrams))],
+        ]
+      : [[text.packagesTonnes, text.quantity(sum.packages, tonnes(sum.grams))]]),
   ] as const;
   return (
     <section className="object-facts" aria-label={text.facts}>
-      {rows.map((row, i) => (
-        <dl key={i}>
-          {row.map(
-            ([label, value]) =>
-              detailValue(value) !== text.missing && (
+      <dl
+        style={{
+          gridTemplateColumns: 'repeat(5, minmax(0, 1fr)) minmax(0, 1.3fr)',
+          gridAutoFlow: 'row',
+          gap: '8px 16px',
+        }}
+      >
+        {row.map(
+          ([label, value]) =>
+            detailValue(value) !== text.missing && (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>
-                    {label === text.owner || label === text.warehouse ? <OverflowText text={value!} /> : value}
-                  </dd>
-                </div>
-              ),
-          )}
-        </dl>
-      ))}
+                  {label === text.owner || label === text.warehouse ? <OverflowText text={value!} /> : value}
+                </dd>
+              </div>
+            ),
+        )}
+      </dl>
     </section>
   );
 }

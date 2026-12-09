@@ -8,7 +8,7 @@ import {
   type Detail,
   type ShipmentQuantity,
 } from '@wms/contracts';
-import { Button, Form, Popconfirm, Tooltip } from 'antd';
+import { App, Button, Form, Popconfirm, Tooltip } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MasterSelect } from '../master-data/select';
@@ -88,6 +88,69 @@ function NewPlanMeasure({ index, ownerCode }: { index: number; ownerCode?: strin
     <LineMeasureFields namePrefix={[]} watchPrefix={['lines', index]} ownerCode={ownerCode} productCode={productCode} />
   );
 }
+function NewPlanProduct({ index, ownerCode }: { index: number; ownerCode?: string | undefined }) {
+  const form = Form.useFormInstance();
+  const { modal } = App.useApp();
+  const code = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
+  const previousProduct = useRef<string | undefined>(undefined);
+  const skipProduct = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const previous = previousProduct.current;
+    previousProduct.current = code;
+    if (previous === undefined || previous === code) return;
+    if (skipProduct.current === code) {
+      skipProduct.current = undefined;
+      return;
+    }
+    const row = (form.getFieldValue(['lines', index]) as Record<string, unknown> | undefined) ?? {};
+    // 换商品后批次/等级不再属于该行商品；已有计划数量时先确认，取消不丢输入。
+    const dirty = Boolean(
+      row.batchId || row.grade || row.plannedPackages || row.plannedWeightTonnes,
+    );
+    const clearMeasure = () => {
+      const rows = (form.getFieldValue('lines') as Record<string, unknown>[] | undefined) ?? [];
+      form.setFieldsValue({
+        lines: rows.map((item, position) =>
+          position === index ? { ...item, batchId: null, grade: null } : item,
+        ),
+      });
+    };
+    if (!dirty) {
+      clearMeasure();
+      return;
+    }
+    void (async () => {
+      const ok = await modal.confirm({
+        title: text.productSwitchTitle,
+        content: text.productSwitchContent,
+        okText: text.productSwitchOk,
+        cancelText: text.cancel,
+        okButtonProps: { type: 'default' },
+        autoFocusButton: 'cancel',
+      });
+      if (ok) clearMeasure();
+      else {
+        skipProduct.current = previous;
+        previousProduct.current = previous;
+        form.setFieldValue(['lines', index, 'productCode'], previous);
+      }
+    })();
+  }, [code, form, index, modal]);
+  return (
+    <div role="cell">
+      <ProForm.Item name="productCode" label={text.product} rules={[{ required: true }]}>
+        <MasterSelect
+          catalog="products"
+          owner={ownerCode ? [ownerCode] : undefined}
+          createOwnerCode={ownerCode}
+          disabled={!ownerCode}
+          placeholder={ownerCode ? undefined : text.chooseOwnerFirst}
+          dropdownCreateLabel={text.createProduct}
+        />
+      </ProForm.Item>
+    </div>
+  );
+}
 /** P5-3：出库计划行显示聚合层与实桶层可用量，不把两层混成一列（`P5_3_SPEC` §5.2）。 */
 function LineStockLayers({
   ownerCode,
@@ -156,21 +219,7 @@ function NewPlanLines({ ownerCode, warehouseCode }: { ownerCode?: string | undef
         <div className="receipt-line-group">
           <div role="row" className="receipt-columns receipt-line">
             <span role="rowheader">{index + 1}</span>
-            <div role="cell">
-              <ProForm.Item
-                name="productCode"
-                label={text.product}
-                rules={[{ required: true }]}
-              >
-                <MasterSelect
-                  catalog="products"
-                  owner={ownerCode ? [ownerCode] : undefined}
-                  disabled={!ownerCode}
-                  placeholder={ownerCode ? undefined : text.chooseOwnerFirst}
-                  dropdownCreateLabel={text.createProduct}
-                />
-              </ProForm.Item>
-            </div>
+            <NewPlanProduct index={index} ownerCode={ownerCode} />
             <PlanAmounts index={index} editing={false} />
             <Extras />
             <CustomFieldLineFields objectType="outbound_line" namePrefix={['customFields']} />
@@ -181,7 +230,13 @@ function NewPlanLines({ ownerCode, warehouseCode }: { ownerCode?: string | undef
                   icon={<CopyOutlined />}
                   aria-label={text.copy}
                   disabled={count >= OUTBOUND_MAX_LINES}
-                  onClick={() => action.add({ ...form.getFieldValue(['lines', index]) }, index + 1)}
+                  onClick={() => {
+                    if (count >= OUTBOUND_MAX_LINES) return;
+                    action.add({ ...form.getFieldValue(['lines', index]) }, index + 1);
+                    requestAnimationFrame(() =>
+                      form.scrollToField(['lines', index + 1, 'productCode'], { focus: true, block: 'nearest' }),
+                    );
+                  }}
                 />
               </Tooltip>
               <Popconfirm title={text.confirmRemove} disabled={count <= 1} onConfirm={() => action.remove(index)}>
@@ -212,30 +267,59 @@ export function PlanLines({
   balances?: ShipmentQuantity[];
 }) {
   const form = Form.useFormInstance();
+  const { modal } = App.useApp();
   const watchedOwner = Form.useWatch<string | undefined>('ownerCode', form);
   const watchedWarehouse = Form.useWatch<string | undefined>('warehouseCode', form);
   const owner = ownerCode ?? watchedOwner;
   const warehouse = order?.warehouseCode ?? watchedWarehouse;
   const previousOwner = useRef<string | undefined>(undefined);
+  const skipOwner = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (order) return;
     const previous = previousOwner.current;
     previousOwner.current = owner;
-    // 新单切换货主：已选商品/批次/等级一定不再属于新货主，清空后让用户重选。
-    if (!previous || previous === owner) return;
+    if (previous === undefined || previous === owner) return;
+    if (skipOwner.current === owner) {
+      skipOwner.current = undefined;
+      return;
+    }
     const rows = (form.getFieldValue('lines') as Record<string, unknown>[] | undefined) ?? [];
-    form.setFieldsValue({
-      lines: rows.map((row) => ({
-        ...row,
-        productCode: undefined,
-        batchId: null,
-        grade: null,
-        // 切货主后清空计量选择，让新行按新货主有效默认重新解析。
-        measureMode: null,
-        pieceWeightsGrams: undefined,
-      })),
-    });
-  }, [form, order, owner]);
+    const clearRows = () => {
+      // 新单切换货主：已选商品/批次/等级一定不再属于新货主，清空后让用户重选。
+      form.setFieldsValue({
+        lines: rows.map((row) => ({
+          ...row,
+          productCode: undefined,
+          batchId: null,
+          grade: null,
+          // 切货主后清空计量选择，让新行按新货主有效默认重新解析。
+          measureMode: null,
+          pieceWeightsGrams: undefined,
+        })),
+      });
+    };
+    if (!rows.some((row) => row?.productCode)) {
+      clearRows();
+      return;
+    }
+    void (async () => {
+      const ok = await modal.confirm({
+        title: text.ownerSwitchTitle,
+        content: text.ownerSwitchContent,
+        okText: text.ownerSwitchOk,
+        cancelText: text.cancel,
+        okButtonProps: { type: 'default' },
+        autoFocusButton: 'cancel',
+      });
+      if (ok) {
+        clearRows();
+        return;
+      }
+      skipOwner.current = previous;
+      previousOwner.current = previous;
+      form.setFieldValue('ownerCode', previous);
+    })();
+  }, [form, order, owner, modal]);
   const headings: string[] = [
     text.sequence,
     text.product,

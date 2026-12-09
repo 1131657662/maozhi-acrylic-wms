@@ -5,6 +5,8 @@ export const FILTER_DRAWER_WIDTH = 480;
 export const filterText = {
   title: '高级筛选',
   applied: '已用筛选条件',
+  clearAll: '清空全部',
+  chipGroup: '已应用条件',
   remove: (label: string) => '移除' + label,
   vehiclePrefix: '输入车号前缀',
   deliveryPrefix: '输入随货单号前缀',

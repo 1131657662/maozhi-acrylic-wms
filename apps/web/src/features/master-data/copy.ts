@@ -38,6 +38,7 @@ export const masterCopy = {
   inactive: '停用',
   contacts: '收送货档案',
   newContact: '新增档案',
+  backToList: '返回档案列表',
   defaultContact: '设为默认',
   receiver: '收货人',
   deliverer: '送货人',

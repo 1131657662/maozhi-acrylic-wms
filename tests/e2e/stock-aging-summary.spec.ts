@@ -137,8 +137,9 @@ test('合计行跟随列显隐、重排、宽度和固定列；其他列表没�
       body.scrollLeft = body.scrollWidth;
     });
   await assertAlignment(page);
-  await page.goto('/inbound');
-  await expect(page.getByTestId('inbound-list')).toBeVisible();
+  // P8-L 起入库/出库列表有“本页合计”行；这里改用没有合计行的操作记录列表验证不全局渲染。
+  await page.goto('/audit');
+  await expect(page.getByRole('table').first()).toBeVisible();
   await expect(page.locator('.ant-table-summary')).toHaveCount(0);
 });
 

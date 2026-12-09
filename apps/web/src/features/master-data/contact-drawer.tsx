@@ -10,27 +10,63 @@ import { useSetDefaultContact } from './use-set-default-contact';
 import { useUpdateContact } from './use-update-contact';
 import { ContactEditor } from './contact-editor';
 import { masterCopy as t, MASTER_DRAWER_SIZE, MASTER_PAGE_SIZE } from './copy';
-export function ContactDrawer({ owner, onClose }: { owner: PartyOwner; onClose: () => void }) {
+export function ContactDrawer({
+  owner,
+  onClose,
+  onSelect,
+}: {
+  owner: PartyOwner;
+  onClose: () => void;
+  /** 选中/新建联系人后回填发起字段（P8-F 联系档案单抽屉）。 */
+  onSelect?: (id: string, close?: boolean) => void;
+}) {
   const { data: contacts, isLoading: loading, error } = useQuery(contactKeys.list(owner));
   const [editor, setEditor] = useState<{ item: Contact | null } | null>(null),
     setDefault = useSetDefaultContact(),
     update = useUpdateContact();
   const lock = useSubmitLock();
   const report = (error: unknown) => notifyError(error);
+  const closeEditor = () => setEditor(null);
   return (
     <Drawer
       open
       title={t.contacts}
       size={MASTER_DRAWER_SIZE}
-      onClose={onClose}
-      extra={<Button onClick={onClose}>{t.complete}</Button>}
+      onClose={() => void (editor ? closeEditor() : onClose())}
+      extra={
+        <Button onClick={() => (editor ? closeEditor() : onClose())}>
+          {editor ? t.backToList : t.complete}
+        </Button>
+      }
     >
+      {editor ? (
+        <ContactEditor
+          key={editor.item?.id ?? 'new'}
+          embedded
+          owner={owner}
+          editing={editor.item}
+          onClose={closeEditor}
+          onSaved={(contact) => {
+            closeEditor();
+            onSelect?.(contact.id);
+          }}
+        />
+      ) : (
+        <>
       {error && <RequestError type="error" error={error} />}
       <Table<Contact>
         rowKey="id"
         loading={loading}
         dataSource={contacts?.items}
         pagination={{ pageSize: MASTER_PAGE_SIZE }}
+        onRow={(row) => ({
+          onClick: (event) => {
+            // 行内编辑/停用/默认按钮不触发「选中并关闭」。
+            if (event.target instanceof Element && event.target.closest('button,a,input,label')) return;
+            onSelect?.(row.id, true);
+          },
+          style: { cursor: onSelect ? 'pointer' : undefined },
+        })}
         columns={[
           {
             title: t.defaultContact,
@@ -39,7 +75,11 @@ export function ContactDrawer({ owner, onClose }: { owner: PartyOwner; onClose: 
                 aria-label={`${t.defaultContact} ${row.name}`}
                 checked={row.isDefault}
                 disabled={!row.active || setDefault.isPending || lock.busy}
-                onChange={() => void lock.run(() => setDefault.mutateAsync(row.id)).catch(report)}
+                onChange={() =>
+                  void lock.run(() => setDefault.mutateAsync(row.id))
+                    .then(() => onSelect?.(row.id, false))
+                    .catch(report)
+                }
               />
             ),
           },
@@ -73,7 +113,8 @@ export function ContactDrawer({ owner, onClose }: { owner: PartyOwner; onClose: 
       <Button type="primary" onClick={() => setEditor({ item: null })}>
         {t.newContact}
       </Button>
-      {editor && <ContactEditor owner={owner} editing={editor.item} onClose={() => setEditor(null)} />}
+        </>
+      )}
     </Drawer>
   );
 }

@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { Button, DatePicker, Form, Space } from 'antd';
+import { Button, DatePicker, Form } from 'antd';
 import { FilterOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
+import { shanghaiToday } from '@wms/contracts';
 import { AdvancedFilters } from './advanced-filters';
 import { conditions, type DocumentKind } from './document-conditions';
 import { filterText } from './filter-text';
@@ -25,18 +26,70 @@ interface FormProps extends Omit<Props, 'viewMenu'> {
   initial: Record<string, unknown>;
 }
 
+type DateRange = [Dayjs | null, Dayjs | null] | null;
+const dateText = { today: '今天', yesterday: '昨天', week: '本周', month: '本月' };
+
+function offsetDay(date: string, days: number): string {
+  return dayjs(date).add(days, 'day').format('YYYY-MM-DD');
+}
+/** P8-L：今天/昨天/本周/本月；日期一律完整年份，跨年查询可直接区分。 */
+function datePresets() {
+  const today = shanghaiToday();
+  const weekday = (dayjs(today).day() + 6) % 7;
+  const day = (value: string) => dayjs(value);
+  return [
+    { label: dateText.today, value: [day(today), day(today)] as [Dayjs, Dayjs] },
+    {
+      label: dateText.yesterday,
+      value: [day(offsetDay(today, -1)), day(offsetDay(today, -1))] as [Dayjs, Dayjs],
+    },
+    {
+      label: dateText.week,
+      value: [day(offsetDay(today, -weekday)), day(today)] as [Dayjs, Dayjs],
+    },
+    {
+      label: dateText.month,
+      value: [day(today).startOf('month'), day(today)] as [Dayjs, Dayjs],
+    },
+  ];
+}
+function isPreset(range: DateRange): boolean {
+  if (!range?.[0] || !range?.[1]) return false;
+  const key = (value: Dayjs) => value.format('YYYY-MM-DD');
+  return datePresets().some(
+    (preset) => key(preset.value[0]) === key(range[0]!) && key(preset.value[1]) === key(range[1]!),
+  );
+}
+
+const rangeKey = (range: DateRange): string =>
+  `${range?.[0]?.format('YYYY-MM-DD') ?? ''}~${range?.[1]?.format('YYYY-MM-DD') ?? ''}`;
+const hasDate = (range: DateRange): boolean => Boolean(range?.[0] || range?.[1]);
+
 function FilterForm({ id, state, kind, children, advanced, initial, open, close, reset }: FormProps) {
   const [form] = Form.useForm();
+  const rangeRef = useRef<HTMLDivElement>(null);
   const dates = initial.dateRange;
-  const initialValues = {
-    ...initial,
-    startDay: Array.isArray(dates) && dates[0] ? dayjs(dates[0]) : null,
-    endDay: Array.isArray(dates) && dates[1] ? dayjs(dates[1]) : null,
+  const [range, setRange] = useState<DateRange>(() =>
+    Array.isArray(dates) && (dates[0] || dates[1])
+      ? [dates[0] ? dayjs(dates[0] as string) : null, dates[1] ? dayjs(dates[1] as string) : null]
+      : null,
+  );
+  const submitted = useRef<string>(rangeKey(range));
+  const typedValues = (root: HTMLElement | null): [string, string] => {
+    const inputs = Array.from(root?.querySelectorAll<HTMLInputElement>('input') ?? []).filter(
+      (input) => input.offsetParent !== null,
+    );
+    return [inputs[0]?.value.trim() ?? '', inputs[1]?.value.trim() ?? ''];
   };
-  function submit() {
+  const parsedRange = (values: [string, string]): DateRange => {
+    const parse = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? dayjs(value) : null);
+    return [parse(values[0]), parse(values[1])];
+  };
+  function submit(nextRange?: DateRange) {
     const values: Record<string, unknown> = form.getFieldsValue(true);
-    const range = [values.startDay, values.endDay] as (Dayjs | null)[];
-    const filters = toParams({ ...values, dateRange: range?.map((date) => date?.format('YYYY-MM-DD')) });
+    const chosen = nextRange === undefined ? range : nextRange;
+    submitted.current = rangeKey(chosen);
+    const filters = toParams({ ...values, dateRange: chosen?.map((date) => date?.format('YYYY-MM-DD')) });
     if (state.params.quickStatus) filters.quickStatus = state.params.quickStatus;
     if (open) close();
     state.searchFor(filters);
@@ -46,22 +99,51 @@ function FilterForm({ id, state, kind, children, advanced, initial, open, close,
       id={id}
       form={form}
       layout="vertical"
-      initialValues={initialValues}
+      initialValues={initial}
       className="document-toolbar-conditions"
-      onFinish={submit}
+      onFinish={() => submit()}
     >
-      <Form.Item label={kind === 'inbound' ? filterText.inboundDate : filterText.outboundDate} htmlFor={id + '-start'}>
-        <Space.Compact block>
-          <Form.Item name="startDay" noStyle>
-            <DatePicker id={id + '-start'} aria-label={filterText.fields.from} placeholder={filterText.fields.from} />
-          </Form.Item>
-          <Form.Item name="endDay" noStyle>
-            <DatePicker aria-label={filterText.fields.to} placeholder={filterText.fields.to} />
-          </Form.Item>
-        </Space.Compact>
+      <Form.Item label={kind === 'inbound' ? filterText.inboundDate : filterText.outboundDate} htmlFor={id + '-range'}>
+        <div
+          ref={rangeRef}
+          onBlur={(event) => {
+            const next = parsedRange(typedValues(rangeRef.current));
+            setRange(next);
+            const target = (event.relatedTarget as Element | null) ?? null;
+            const leavingPicker = !rangeRef.current?.contains(target);
+            const toPanelOrActions =
+              Boolean(target?.closest('.ant-picker-dropdown')) || Boolean(target?.closest('.document-toolbar-actions'));
+            // P8W-3：值合法且离开日期控件（非进入日历面板/查询按钮）时提交；点击“查询”仍走按钮提交。
+            if (leavingPicker && !toPanelOrActions && hasDate(next) && rangeKey(next) !== submitted.current)
+              submit(next);
+          }}
+        >
+        <DatePicker.RangePicker
+          id={id + '-range'}
+          className="document-toolbar-range"
+          aria-label={kind === 'inbound' ? filterText.inboundDate : filterText.outboundDate}
+          allowEmpty={[true, true]}
+          value={range}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            const next = parsedRange(typedValues(event.currentTarget as HTMLElement));
+            if (!hasDate(next)) return;
+            setRange(next);
+            event.preventDefault();
+            event.stopPropagation();
+            if (hasDate(next)) submit(next);
+          }}
+          presets={datePresets().map((preset) => ({ label: preset.label, value: preset.value }))}
+          onChange={(next) => {
+            setRange(next);
+            // 快捷日期点击即应用并查询；自定义范围仍由“查询”/Enter 提交。
+            if (isPreset(next)) setTimeout(() => submit(next), 0);
+          }}
+        />
+        </div>
       </Form.Item>
       {children}
-      <AdvancedFilters open={open} close={close} reset={reset} submit={submit}>
+      <AdvancedFilters open={open} close={close} reset={reset} submit={() => submit()}>
         {advanced}
       </AdvancedFilters>
     </Form>

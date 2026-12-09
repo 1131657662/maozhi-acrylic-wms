@@ -29,6 +29,7 @@ interface Props<Row extends { id: Key }> {
     isPlaceholderData?: boolean;
     refetch: () => unknown;
   };
+  preview?: (row: Row) => void;
   state: ListState;
   selection: ReturnType<typeof useListSelection>;
   columns: ListColumnPreferences<Row>;
@@ -111,6 +112,7 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
           expandable={props.expandable}
           emptyText={props.emptyText}
           rowHref={props.rowHref}
+          preview={props.preview}
         />
       )}
       {props.children}

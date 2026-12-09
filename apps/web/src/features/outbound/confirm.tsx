@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from '@umijs/max';
 import { dispatchAnchor } from './list-copy';
-import { Alert, Button, Flex, Skeleton } from 'antd';
+import { Alert, Button, Flex, Skeleton, Typography } from 'antd';
+import { formatTime } from '../../lib/format-time';
 import type { ShipmentList } from '@wms/contracts';
 import { Workbench } from '../scan-workbench/workbench';
 import { RequestError } from '../../components/RequestError';
@@ -11,14 +12,13 @@ import { useShipments } from './use-shipments';
 import { ShipmentEntry } from './shipment-entry';
 import { OrderHeader, type OutboundDocument } from './object-header';
 import { objectCopy as copy } from './object-copy';
-import { LifecyclePanel } from '../document-lifecycle/panel';
-import { useIsAdmin } from '../auth/role-gate';
-import { OrderOperations, OrderLookups } from './object-sections';
+import { OrderLookups, ShipmentMoreActions } from './object-sections';
 import { DocumentAudit } from '../inbound/receipt-audit';
 import { ShipmentMetrics } from './shipment-metrics';
-import { ShipmentCloseActions } from './shipment-close-actions';
+import { CompleteShipmentAction } from './shipment-close-actions';
 import { ShipmentRecords, ClosureEvidence } from './shipment-records';
 import { shipmentCopy as text } from './shipment-copy';
+import { LifecyclePanel } from '../document-lifecycle/panel';
 import { CustomFieldReadonlySection, CustomFieldLineValues } from '../custom-fields/values';
 import { productLabel } from '../../lib/product-label';
 import { lineMeasureMeta } from '../document-lines/measure-format';
@@ -28,8 +28,32 @@ import { p51Copy } from './p5-1/copy';
 import { usePendingItems } from './p5-1/use-pending-items';
 import { useTripDetail, useTrips } from './p5-1/use-trips';
 
+function DispatchFacts({ data }: { data?: ShipmentList }) {
+  if (!data) return null;
+  const last = data.items[data.items.length - 1];
+  const rows = [
+    [text.dispatchPending, copy.balance('', data.remainingPackages, data.remainingWeightGrams).trim()],
+    [text.dispatchProgress, text.dispatchProgressValue(data.effectivePackages, data.plannedPackages)],
+    [
+      text.dispatchLast,
+      last
+        ? text.dispatchLastValue(last.seq, text.quantity(last.effectivePackages, last.effectiveWeightGrams), formatTime(last.shippedAt))
+        : text.dispatchNone,
+    ],
+  ] as const;
+  return (
+    <dl className="object-meta" data-testid="dispatch-facts" style={{ marginBottom: 8 }}>
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly: boolean }) {
-  const admin = useIsAdmin();
   const { data: shipments, error: shipmentError, refetch: reload } = useShipments(order.id);
   const trips = useTrips(order.id, !order.historyReadOnly);
   const trip = trips.data?.current ?? null;
@@ -49,7 +73,9 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
         : null;
   const [entry, setEntry] = useState<ShipmentList | null>(null);
   const [awaitingResult, setAwaitingResult] = useState(false);
+  const [focusRecords, setFocusRecords] = useState(false);
   const region = useRef<HTMLElement>(null);
+  const records = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
   const ready = !!shipments;
   useEffect(() => {
@@ -58,6 +84,14 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
       region.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [hash, order.id, ready]);
+  // P8-D：确认成功回到阅读态后，焦点落在本次发货记录区。
+  useEffect(() => {
+    if (!focusRecords || entry) return;
+    if (!records.current) return;
+    records.current.focus({ preventScroll: true });
+    records.current.scrollIntoView({ block: 'nearest' });
+    setFocusRecords(false);
+  }, [focusRecords, entry, shipments]);
   const editable =
     !!shipments &&
     !readOnly &&
@@ -85,11 +119,12 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
       productModel: line.productModel ?? null,
     });
   const closedLineIds = order.lines.filter((line) => line.pendingClosed).map((line) => line.id);
+  const remaining = !!shipments && (shipments.remainingPackages !== 0 || shipments.remainingWeightGrams !== 0);
+  const subtitle = text.confirmSubtitle(order.customerName, order.warehouseName);
   return (
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
       <ShipmentMetrics order={order} data={shipments} />
-      <TripsSection order={order} editable={editable} />
       <section className="object-main" ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
         <h2>{copy.items}</h2>
         {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
@@ -108,6 +143,9 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
             tripLabel={tripLabel}
             confirmBlock={confirmBlock}
             closedLineIds={closedLineIds}
+            documentLabel={order.orderNo}
+            subtitle={subtitle}
+            onSaved={() => setFocusRecords(true)}
             close={() => {
               setEntry(null);
               setAwaitingResult(false);
@@ -127,38 +165,75 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
       </section>
 
       <div className="object-sections">
-        <section className="outbound-operations">
-          <div data-testid="document-bottom-actions">
-            <h2>{copy.actions}</h2>
+        <section className="outbound-dispatch" data-testid="dispatch-card">
+          <div className="receipt-audit-heading" style={{ marginBottom: 8 }}>
+            <h2>{text.dispatch}</h2>
+            {!entering && shipments && (
+              <Typography.Text type="secondary">{copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}</Typography.Text>
+            )}
+          </div>
+          <DispatchFacts data={shipments} />
+          <div data-testid="document-bottom-actions" style={{ position: 'relative' }}>
             <Flex wrap gap="small" align="center">
               {shipments && !entry && !readOnly && <Workbench order={order} prefill={prefill} />}
               {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
-              {editable && !entry && <ShipmentCloseActions id={order.id} number={order.orderNo} data={shipments} />}
-              <OrderOperations order={order} readOnly={readOnly} />
+              <ShipmentMoreActions order={order} readOnly={readOnly} data={shipments} />
+              {!remaining && shipments && editable && !entry && (
+                <Typography.Text type="secondary">{text.completeHint}</Typography.Text>
+              )}
             </Flex>
-            {shipments && <ClosureEvidence data={shipments} />}
-            <LifecyclePanel inline={{}} kind="outbound" id={order.id} readOnly={readOnly || !admin} />
           </div>
-          {shipments && <ShipmentRecords data={shipments} />}
+          {shipments && <ClosureEvidence data={shipments} />}
+          {/* 终态回执常显：撤销/作废后即使更多入口隐藏，也要能读到闭环原因与时间。 */}
+          <LifecyclePanel kind="outbound" id={order.id} readOnly />
         </section>
+        <div
+          ref={records}
+          tabIndex={-1}
+          aria-label={text.records}
+          className="outbound-records-anchor"
+          data-testid="shipment-records-anchor"
+        >
+          {shipments && <ShipmentRecords data={shipments} />}
+        </div>
+        {/* P8 B1 修复：趟次/历史/行余量折叠下移到发货记录之后，不再挤占首屏。 */}
+        {!(
+          order.historyReadOnly &&
+          trips.data &&
+          trips.data.items.length === 0
+        ) &&
+          (trips.isLoading || trips.error || trips.data) && (
+            <details data-testid="trips-fold" open style={{ padding: 0 }}>
+              <summary
+                style={{ cursor: 'pointer', paddingBlock: 'var(--wms-space-8)', fontSize: 16, fontWeight: 600 }}
+              >
+                {text.tripsSummary}
+              </summary>
+              <TripsSection order={order} editable={editable} />
+            </details>
+          )}
         <WorkListPanel order={order} readOnly={readOnly} />
         <OrderLookups order={order} readOnly={readOnly} tripCount={trips.data?.items.length ?? 0} />
         <CustomFieldReadonlySection objectType="outbound_header" values={order.customFields} />
         <DocumentAudit kind="outbound" id={order.id} />
       </div>
-      {editable && !entering && (
+      {editable && !entering && shipments && (
         <section className="object-confirm" aria-label={text.start}>
           <strong>{copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}</strong>
-          <Button
-            type="primary"
-            onClick={() => {
-              setEntry(shipments);
-              region.current?.scrollIntoView({ block: 'nearest' });
-              region.current?.focus({ preventScroll: true });
-            }}
-          >
-            {text.start}
-          </Button>
+          {remaining ? (
+            <Button
+              type="primary"
+              onClick={() => {
+                setEntry(shipments);
+                region.current?.scrollIntoView({ block: 'nearest' });
+                region.current?.focus({ preventScroll: true });
+              }}
+            >
+              {text.start}
+            </Button>
+          ) : (
+            <CompleteShipmentAction id={order.id} number={order.orderNo} data={shipments} />
+          )}
         </section>
       )}
     </>

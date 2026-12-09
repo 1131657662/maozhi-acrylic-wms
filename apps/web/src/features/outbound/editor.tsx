@@ -9,7 +9,7 @@ import { PlanInformation } from './editor-information';
 import { useFormErrors } from '../../components/use-form-errors';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
-import { Alert, Form, Skeleton, type FormInstance } from 'antd';
+import { Alert, App, Form, Skeleton, type FormInstance } from 'antd';
 import { Link, useNavigate, useParams } from '@umijs/max';
 import { ProForm } from '@ant-design/pro-components';
 import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
@@ -63,20 +63,31 @@ export function OutboundPlanEditor() {
 function ExistingPlanEditor({ order }: { order: Detail }) {
   const [form] = Form.useForm<PlanFormValues>();
   const draft = useFormDraft(form, 'outbound', order.id);
-  return <LoadedPlanEditor id={order.id} order={order} form={form} draft={draft} />;
+  const { message } = App.useApp();
+  const saveDraft = () => {
+    draft.flush();
+    void message.success(text.draftSaved);
+  };
+  return <LoadedPlanEditor id={order.id} order={order} form={form} draft={draft} onSaveDraft={saveDraft} />;
 }
 function NewPlanEditor() {
   const [form] = Form.useForm<PlanFormValues>();
   const draft = useDocumentDraft(form, 'outbound');
+  const { message } = App.useApp();
+  const saveDraft = () => {
+    if (draft.session.flush()) void message.success(text.draftSaved);
+  };
   return <LoadedPlanEditor id="" form={form} draft={draft} onBlur={draft.blur} ready={draft.ready}
+    onSaveDraft={saveDraft}
     panel={busy => <DocumentDraftPanel key="draft" draft={draft} restart={draft.session.restart} busy={busy} />} />;
 }
 interface EditorProps {
   id: string; order?: Detail; form: FormInstance<PlanFormValues>;
   draft: { change: () => void; saved: () => void }; onBlur?: FocusEventHandler;
   ready?: boolean; panel?: (busy: boolean) => ReactNode;
+  onSaveDraft: () => void;
 }
-function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true, panel }: EditorProps) {
+function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true, panel, onSaveDraft }: EditorProps) {
   const [order] = useState(loaded);
   const partial = order?.status === 'partially_shipped';
   const balances = useShipments(partial ? id : '');
@@ -224,6 +235,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
           order={order}
           busy={lock.busy || create.isPending || update.isPending}
           blocked={blocked}
+          onSaveDraft={onSaveDraft}
           cancel={() => navigate(order ? '/outbound/' + order.id : '/outbound')}
         />
       </ProForm>

@@ -5,8 +5,9 @@ import { Database } from '../src/db/mysql.ts';
 import { numberingFixture } from './numbering-fixture.ts';
 import { seedListEvidence } from '../../../scripts/e2e-list-fixtures.ts';
 
+// P8 起列表固定返回 summary/statusCounts；这里只统计“商品反查命中汇总”语句，仍验证缓存命中。
 const countStatements = (sqls: string[]) =>
-  sqls.filter((sql) => /^\s*SELECT\s+(?:\/\*.*?\*\/\s*)?COUNT\s*\(/i.test(sql)).length;
+  sqls.filter((sql) => sql.includes('JOIN_ORDER(l,r)') && sql.includes('COUNT(DISTINCT l.receipt_id)')).length;
 
 test('商品反查第5页复用首查汇总，明细更新后重新计算', async (t) => {
   const context = await numberingFixture();

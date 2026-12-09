@@ -49,7 +49,14 @@ test('P5-0 A7 商品下拉按当前货主过滤，未选货主禁用，切换货
 
   await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
   await masterOption(page, '合成货主').click();
+  // P8-F：已选商品行时切换货主先二次确认；确认后才会清空商品行。
+  const ownerSwitch = page.getByRole('dialog').filter({ hasText: '切换货主？' });
+  await expect(ownerSwitch).toBeVisible();
+  await expect(ownerSwitch).toContainText('已选商品、批次和等级会被清空');
+  await ownerSwitch.getByRole('button', { name: '切换并清空' }).click();
   await expect(productSelect).not.toContainText(productName);
+  await expect(productField).toBeEnabled();
+  await productField.click();
   await productField.fill('ACR-032');
   await expect(
     page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }),
@@ -72,9 +79,17 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
   const remainingPositive = async (path: string) =>
     (await list(path)).items.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0).length;
   // P5-1 O10：工作台待发货只计剩余>0 的单，列表快捷筛选仍按状态取数，不能再用 total 直接相等。
-  const pendingOutbound = await list('outbound?quickStatus=pending&page=1&pageSize=200');
-  expect(pendingOutbound.total).toBeLessThanOrEqual(200);
-  expect(pendingOutbound.items.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0)).toHaveLength(
+  const pendingRows: Array<{ remainingPackages: number; remainingWeightGrams: number }> = [];
+  let pendingPage = 1;
+  let pendingTotal = 0;
+  do {
+    const chunk = await list(`outbound?quickStatus=pending&page=${pendingPage}&pageSize=200`);
+    pendingTotal = chunk.total;
+    pendingRows.push(...chunk.items);
+    pendingPage += 1;
+  } while (pendingRows.length < pendingTotal && pendingPage <= 10);
+  expect(pendingRows).toHaveLength(pendingTotal);
+  expect(pendingRows.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0)).toHaveLength(
     pending.outbound.count.value,
   );
   expect(await totals('inbound?postingState=pending&history=live&page=1&pageSize=20')).toBe(
@@ -109,12 +124,11 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
 
   await todos.locator('[data-group="outbound"] h3 a').click();
   await expect(page.getByRole('heading', { name: '出库列表', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '待发货', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('待发货', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('tab').filter({ hasText: '待发货' })).toHaveAttribute('aria-selected', 'true');
   await page.goto('/outbound?quickStatus=pending&stale=true');
-  await expect(page.getByRole('button', { name: '待发货', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab').filter({ hasText: '待发货' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('扫码超时：仅看已扫码超时', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '计划中', exact: true }).click();
+  await page.getByRole('tab').filter({ hasText: '计划中' }).click();
   await expect(page).not.toHaveURL(/stale=true/);
   await screenshotWidths(page, 'p5-0-outbound-pending');
   await page.goto('/inbound?postingState=pending&history=live');

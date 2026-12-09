@@ -111,6 +111,27 @@ export const webStockRowSchema = z.strictObject({
 });
 export const webAuditRowSchema = auditRowSchema;
 export const webAuditDetailSchema = auditDetailSchema;
+/** P8-L：当前查询全量（不是当前页）的入库合计。 */
+export const webInboundSummarySchema = z.strictObject({
+  documents: integer.nonnegative(),
+  packages: integer.nonnegative(),
+  weightGrams: integer.nonnegative(),
+});
+/** P8-L：当前查询全量出库计划/已发/待发；已短关/撤销/作废的待发为 0。 */
+export const webOutboundSummarySchema = z.strictObject({
+  documents: integer.nonnegative(),
+  plannedPackages: integer.nonnegative(),
+  plannedWeightGrams: integer.nonnegative(),
+  actualPackages: integer.nonnegative(),
+  actualWeightGrams: integer.nonnegative(),
+  remainingPackages: integer.nonnegative(),
+  remainingWeightGrams: integer.nonnegative(),
+});
+/** P8-L：排除 status/quickStatus/statusMissing facet 后按原始 status 分组计数。 */
+export const webStatusCountsSchema = z.record(z.string(), integer.nonnegative());
+export type WebInboundSummary = z.infer<typeof webInboundSummarySchema>;
+export type WebOutboundSummary = z.infer<typeof webOutboundSummarySchema>;
+export type WebStatusCounts = z.infer<typeof webStatusCountsSchema>;
 const envelope = {
   total: integer.nonnegative(),
   page: integer.positive(),
@@ -120,11 +141,19 @@ const envelope = {
 };
 export const webInboundListSchema = z.strictObject({
   ...envelope,
+  summary: webInboundSummarySchema.nullable(),
+  statusCounts: webStatusCountsSchema.nullable(),
+  summaryReason: z.string().max(120).nullable().optional(),
   matchedTotals: webMatchedTotalsSchema.optional(),
   items: z.array(webInboundRowSchema),
 });
 export const webOutboundListSchema = z.strictObject({
   ...envelope,
+  summary: webOutboundSummarySchema.nullable(),
+  statusCounts: webStatusCountsSchema.nullable(),
+  /** 仅出库：同一 facet 基线下 status IS NULL 的单数；statusMissing=1 是唯一入口。 */
+  unknownStatusCount: integer.nonnegative().optional(),
+  summaryReason: z.string().max(120).nullable().optional(),
   matchedTotals: webMatchedTotalsSchema.optional(),
   items: z.array(webOutboundRowSchema),
 });

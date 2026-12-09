@@ -30,6 +30,7 @@ interface ResultsProps<Row extends { id: Key }> {
   expandable?: TableProps<Row>['expandable'];
   emptyText?: ReactNode;
   rowHref?: (row: Row) => string | undefined;
+  preview?: (row: Row) => void;
 }
 export function ListResults<Row extends { id: Key }>({
   config,
@@ -46,6 +47,7 @@ export function ListResults<Row extends { id: Key }>({
   expandable,
   emptyText,
   rowHref,
+  preview,
 }: ResultsProps<Row>) {
   const table = (
     <ListTable
@@ -59,6 +61,7 @@ export function ListResults<Row extends { id: Key }>({
       columnPrefs={columnPrefs}
       emptyText={emptyText}
       rowHref={rowHref}
+      preview={preview}
       exportInHeader={config.exportInHeader}
       tableSummary={tableSummary}
       tableLabels={tableLabels}

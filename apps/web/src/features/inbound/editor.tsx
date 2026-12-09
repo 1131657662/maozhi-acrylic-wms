@@ -2,7 +2,7 @@ import { InboxOutlined } from '@ant-design/icons';
 import { PageContainer, ProForm } from '@ant-design/pro-components';
 import { Link, useLocation, useNavigate } from '@umijs/max';
 import type { CreateInbound, InboundReceipt } from '@wms/contracts';
-import { Form, Result, Tag, theme } from 'antd';
+import { App, Form, Result, Tag, theme } from 'antd';
 import type { CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
@@ -92,12 +92,16 @@ export function InboundEditor() {
 function ReceiptEntry({ template }: { template?: InboundReceipt }) {
   const { form, create, draft, lock, submit } = useReceiptEditor(template?.receiptNo);
   const { token } = theme.useToken();
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const busy = lock.busy || create.isPending || !draft.ready;
   const restart = () => {
     if (draft.session.restart() && template) navigate('/inbound/new', { replace: true });
   };
   const back = <Link key="back" to="/inbound">{text.back}</Link>;
+  const saveDraft = () => {
+    if (draft.session.flush()) void message.success(text.draftSaved);
+  };
   return (
     <PageContainer
       className="receipt-editor"
@@ -140,6 +144,7 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
             busy={busy}
             resetPrompt={template ? text.resetTemplatePrompt : text.resetPrompt}
             onReset={() => { form.resetFields(); draft.change(); }}
+            onSaveDraft={saveDraft}
             submitLabel={lock.text(text.submit)}
             onCancel={() => navigate('/inbound')}
           />

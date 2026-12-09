@@ -83,7 +83,7 @@ test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流
   await expect(tag).toHaveClass(/\bant-tag-filled\b/);
   await expect(tag).not.toHaveClass(/\bant-tag-(success|error|warning|processing)\b/);
   await expect(page.getByText('PDA 扫码', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '本次发货', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '开始本次发货', exact: true })).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/b1a2-unknown-status-1440.png', fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await noPageOverflow(page);

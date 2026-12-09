@@ -13,7 +13,15 @@ import { matchedSummary } from '../../components/BusinessList/matched-lines';
 import { COLUMN_WIDTH } from '../../components/BusinessList/column-settings';
 import { rowNumberColumn } from '../../components/BusinessList/row-number-column';
 
+/** P8-L：列表时间列统一完整年份 `YYYY-MM-DD HH:mm`；详情/审计可到秒。 */
+const listMinute = (iso: string) => formatTime(iso).slice(0, 16);
+
+/**
+ * P8-L 默认列序：复选框 → 序号 → 单号（三者连续左固定，序号 48px）；
+ * 中间保留全部细列并把登记时间前置；原始/入账状态与操作右固定。列显隐/拖宽/重排/持久化语义不变。
+ */
 export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
+  rowNumberColumn(offset),
   {
     title: '入库单号',
     dataIndex: 'receiptNo',
@@ -32,7 +40,13 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
       );
     },
   },
-  rowNumberColumn(offset),
+  {
+    title: '登记时间',
+    dataIndex: 'createdAt',
+    width: 180,
+    sorter: true,
+    render: (_, row) => listMinute(row.createdAt),
+  },
   { title: '包数', dataIndex: 'packages', sorter: true, width: 100, align: 'right' },
   {
     title: '总重量（吨）',
@@ -44,6 +58,46 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
   },
   { title: '货主', dataIndex: 'ownerName', width: 160, ellipsis: { showTitle: false }, sorter: true },
   { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
+  {
+    title: '车号',
+    dataIndex: 'vehicleNo',
+    width: 140,
+    ellipsis: { showTitle: false },
+    render: (_, row) => row.vehicleNo || text.missingVehicle,
+  },
+  {
+    title: documentExtraCopy.billType,
+    dataIndex: 'billType',
+    width: 130,
+    render: (_, row) => billTypeText('inbound', row.billType),
+  },
+  {
+    title: '商品明细',
+    dataIndex: 'products',
+    width: 220,
+    ellipsis: { showTitle: false },
+    render: (_, row) => row.products.join('；') || '无有效明细',
+  },
+  {
+    title: '商品反查',
+    dataIndex: 'matchedSummary',
+    key: 'matchedSummary',
+    width: 300,
+    hideInSetting: true,
+    render: (_, row) => (
+      <div data-testid="matched-summary">
+        <OverflowText text={matchedSummary(row.matchedLines)} />
+      </div>
+    ),
+  },
+  { title: '随货单号', dataIndex: 'deliveryNo', width: 160, hideInTable: true },
+  { title: '登记人', dataIndex: 'createdBy', width: 120, hideInTable: true },
+  {
+    title: dateText.title,
+    dataIndex: 'effectiveBusinessDate',
+    width: DATE_CORRECTION_UI.dateWidth,
+    render: (_, row) => row.effectiveBusinessDate ?? dateText.unknown,
+  },
   {
     title: '原始状态',
     dataIndex: 'status',
@@ -66,43 +120,6 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     render: (_, row) => <InboundPostingStatus postingState={row.postingState} />,
   },
-  {
-    title: dateText.title,
-    dataIndex: 'effectiveBusinessDate',
-    width: DATE_CORRECTION_UI.dateWidth,
-    render: (_, row) => row.effectiveBusinessDate ?? dateText.unknown,
-  },
-  {
-    title: documentExtraCopy.billType,
-    dataIndex: 'billType',
-    width: 130,
-    render: (_, row) => billTypeText('inbound', row.billType),
-  },
-  {
-    title: '商品明细',
-    dataIndex: 'products',
-    width: 220,
-    ellipsis: { showTitle: false },
-    render: (_, row) => row.products.join('；') || '无有效明细',
-  },
-  {
-    title: '商品反查',
-    dataIndex: 'matchedSummary',
-    key: 'matchedSummary',
-    width: 300,
-    hideInSetting: true,
-    render: (_, row) => <div data-testid="matched-summary"><OverflowText text={matchedSummary(row.matchedLines)} /></div>,
-  },
-  { title: '随货单号', dataIndex: 'deliveryNo', width: 160, hideInTable: true },
-  { title: '车号', dataIndex: 'vehicleNo', width: 140, hideInTable: true },
-  {
-    title: '登记时间',
-    dataIndex: 'createdAt',
-    width: 180,
-    sorter: true,
-    render: (_, row) => formatTime(row.createdAt),
-  },
-  { title: '登记人', dataIndex: 'createdBy', width: 120, hideInTable: true },
   {
     title: '操作',
     valueType: 'option',

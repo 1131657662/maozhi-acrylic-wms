@@ -1,37 +1,133 @@
-import { Alert } from 'antd';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, Flex, Popover, Typography } from 'antd';
+import { billTypeText, documentExtraCopy, type LifecyclePreview, type ShipmentList } from '@wms/contracts';
 import { DateCorrectionPanel } from '../date-corrections/panel';
 import { CorrectionSummaryPanel } from '../corrections/summary';
-import { CorrectionDetailActions } from '../corrections/detail-actions';
+import { CorrectionDrawer } from '../corrections/drawer';
+import { useOpenCorrection } from '../corrections/use-open-correction';
+import { LifecycleDrawer } from '../document-lifecycle/drawer';
+import { lifecycleKeys } from '../document-lifecycle/keys';
 import { useIsAdmin } from '../auth/role-gate';
-import { billTypeText, documentExtraCopy } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { spacing } from '../../theme/design-tokens';
 import { detailCopy as text } from '../inbound/detail-copy';
 import { objectCopy as t } from './object-copy';
 import { Facts } from './facts';
+import { ShortCloseDialog } from './short-close-dialog';
+import { shipmentCopy } from './shipment-copy';
 import { OwnerCapabilityTag } from '../master-data/owner-capability';
 import type { OutboundDocument } from './object-header';
 
 type Props = { order: OutboundDocument; readOnly: boolean };
-export function OrderOperations({ order, readOnly }: Props) {
+type MoreProps = Props & { data?: ShipmentList };
+
+const MORE_ACTIONS = ['open', 'partially_shipped', 'confirmed', 'short_closed'];
+
+/**
+ * P8-D：短关/数量更正/撤销-作废统一收进「更多」，各自保留原有二次确认与资格，
+ * 危险动作不与吸底主操作并排；无可用动作时不渲染入口。
+ */
+export function ShipmentMoreActions({ order, readOnly, data }: MoreProps) {
   const admin = useIsAdmin();
+  const [open, setOpen] = useState(false);
+  const [shortOpen, setShortOpen] = useState(false);
+  const [closure, setClosure] = useState<LifecyclePreview | null>(null);
+  const target = { kind: 'outbound' as const, id: order.id };
+  const correction = useOpenCorrection(target);
+  const lifecycle = useQuery(lifecycleKeys.detail('outbound', order.id));
+  const status = order.status;
+  if (!admin || readOnly || !MORE_ACTIONS.includes(status)) return null;
+  const preview = lifecycle.data;
+  const canShort = status === 'partially_shipped' && !!data;
+  const canCorrect = status !== 'open' && (order.corrections?.allowed ?? false);
+  const canClose = !!preview && !preview.closure && preview.blockers.length === 0;
+  const actionStyle = { display: 'flex', flexDirection: 'column' as const, gap: 4, alignItems: 'flex-start' as const };
+  const actions = [
+    canShort ? (
+      <div key="short" style={actionStyle}>
+        <Button
+          danger
+          onClick={() => {
+            setOpen(false);
+            setShortOpen(true);
+          }}
+        >
+          {shipmentCopy.short}
+        </Button>
+        <Typography.Text type="secondary">{shipmentCopy.moreShortHint}</Typography.Text>
+      </div>
+    ) : null,
+    canCorrect ? (
+      <div key="correct" data-testid="more-correction" style={actionStyle}>
+        <Button
+          loading={correction.loading}
+          onClick={() => {
+            setOpen(false);
+            void correction.open();
+          }}
+        >
+          {shipmentCopy.moreCorrect}
+        </Button>
+        <Typography.Text type="secondary">{shipmentCopy.moreCorrectHint}</Typography.Text>
+      </div>
+    ) : null,
+    canClose ? (
+      <div key="close" data-testid="more-lifecycle" style={actionStyle}>
+        <Button
+          danger
+          onClick={() => {
+            setOpen(false);
+            setClosure(preview!);
+          }}
+        >
+          {preview!.action === 'reverse' ? shipmentCopy.moreReverse : shipmentCopy.moreVoid}
+        </Button>
+        <Typography.Text type="secondary">
+          {preview!.action === 'reverse' ? shipmentCopy.moreReverseHint : shipmentCopy.moreVoidHint}
+        </Typography.Text>
+      </div>
+    ) : null,
+  ].filter(Boolean);
+  const blocked = preview?.blockers.length ? preview.blockers.map((item) => item.message).join('；') : '';
   return (
     <>
-      {!readOnly && admin && (
-        <CorrectionDetailActions
-          inline
-          primary={false}
-          hidePrint
-          hideUnavailable
-          kind="outbound"
-          id={order.id}
+      <Popover
+        open={open}
+        onOpenChange={setOpen}
+        trigger="click"
+        placement="topRight"
+        title={shipmentCopy.moreTitle}
+        destroyOnHidden
+        getPopupContainer={(node) =>
+          (node.parentElement?.closest('[data-testid="document-bottom-actions"]') as HTMLElement | null) ??
+          document.body
+        }
+        content={
+          <Flex vertical gap="small" style={{ maxWidth: 360 }}>
+            {actions.length ? actions : <Typography.Text type="secondary">{shipmentCopy.moreEmpty}</Typography.Text>}
+            {blocked && <Typography.Text type="secondary">{blocked}</Typography.Text>}
+          </Flex>
+        }
+      >
+        <Button autoInsertSpace={false}>{shipmentCopy.more}</Button>
+      </Popover>
+      {shortOpen && data && (
+        <ShortCloseDialog id={order.id} number={order.orderNo} snapshot={data} close={() => setShortOpen(false)} />
+      )}
+      {correction.snapshot && (
+        <CorrectionDrawer
+          target={target}
           number={order.orderNo}
-          allowed={order.corrections?.allowed ?? false}
+          initial={correction.snapshot}
+          onClose={correction.close}
         />
       )}
+      {closure && <LifecycleDrawer initial={closure} onClose={() => setClosure(null)} />}
     </>
   );
 }
+
 export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripCount?: number }) {
   const admin = useIsAdmin();
   const bound = order as OutboundDocument & { capabilityVersionNo?: number | null };

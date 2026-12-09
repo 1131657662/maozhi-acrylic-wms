@@ -23,7 +23,8 @@ const orderTotal = (amount: string) =>
 export const actualPackagesSql = orderTotal(packages);
 export const actualGramsSql = orderTotal(grams);
 
-export async function outboundActuals(db: Database, ids: string[]) {
+/** P8-L：全量汇总与逐行共用同一套实发/待发表达式，避免两处口径漂移。 */
+export async function outboundLineQuantities(db: Database) {
   const closureReady = await p51Ready(db);
   const cancelledPackages = closureReady
     ? '(SELECT COALESCE(SUM(clo.cancelled_packages),0) FROM outbound_line_closures clo WHERE clo.line_id=l.id)'
@@ -31,6 +32,11 @@ export async function outboundActuals(db: Database, ids: string[]) {
   const cancelledGrams = closureReady
     ? '(SELECT COALESCE(SUM(clo.cancelled_weight_grams),0) FROM outbound_line_closures clo WHERE clo.line_id=l.id)'
     : '0';
+  return { packages, grams, cancelledPackages, cancelledGrams };
+}
+
+export async function outboundActuals(db: Database, ids: string[]) {
+  const { packages, grams, cancelledPackages, cancelledGrams } = await outboundLineQuantities(db);
   const rows = await db.all(
     `SELECT id, SUM(packages) AS packages, SUM(grams) AS grams,
        SUM(remainingPackages) AS remainingPackages,

@@ -60,6 +60,8 @@ test('B6b Step 3 详情入口/批量撤销部分成功/无位移/重放幂等', 
     await expect(row(documents[1]!.id)).toBeVisible();
 
     await row(documents[1]!.id).locator('td').nth(1).dblclick();
+    await expect(page.getByTestId('inbound-preview')).toBeVisible();
+    await page.getByRole('dialog').getByRole('link', { name: '打开完整详情' }).click();
     await expect(page).toHaveURL(new RegExp(`/inbound/${documents[1]!.id}$`));
     await page.getByRole('link', { name: '返回入库记录' }).click();
     await expect(row(documents[2]!.id)).toBeVisible();

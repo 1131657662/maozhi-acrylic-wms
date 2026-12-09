@@ -28,6 +28,23 @@ export const batchReverseCommandSchema = z.strictObject({
   effectiveBusinessDate: businessDateSchema.optional(),
   items: z.array(batchReverseItemSchema).min(1).max(MAX_BATCH_REVERSE_ITEMS),
 });
+/** P8-L：批量撤销前一次只读预览；1–50 单，去重后校验。 */
+export const batchPreviewCommandSchema = z.strictObject({
+  kind: documentKindLifecycleSchema,
+  ids: z.preprocess(
+    (value) => (Array.isArray(value) ? [...new Set(value)] : value),
+    z
+      .array(
+        z
+          .string()
+          .min(1)
+          .max(64)
+          .regex(/^[a-zA-Z0-9_-]+$/),
+      )
+      .min(1)
+      .max(MAX_BATCH_REVERSE_ITEMS),
+  ),
+});
 export const lifecycleBlockerSchema = z.object({ code: z.string(), message: z.string() });
 export const compensationLineSchema = z.object({
   journalId: z.number().int(),
@@ -90,9 +107,27 @@ export const batchReverseResponseSchema = z.strictObject({
   failed: z.number().int().nonnegative(),
   results: z.array(batchReverseResultSchema),
 });
+export const batchPreviewItemSchema = z.strictObject({
+  id: z.string(),
+  number: z.string(),
+  status: z.string().nullable(),
+  allowed: z.boolean(),
+  token: z.string(),
+  packages: z.number().int().nonnegative(),
+  weightGrams: z.number().int().nonnegative(),
+  originalEffectiveDates: z.array(businessDateSchema),
+  blockers: z.array(lifecycleBlockerSchema),
+});
+export const batchPreviewResponseSchema = z.strictObject({
+  kind: documentKindLifecycleSchema,
+  total: z.number().int().nonnegative(),
+  items: z.array(batchPreviewItemSchema),
+});
 export type LifecyclePreview = z.infer<typeof lifecyclePreviewSchema>;
 export type LifecycleCommand = z.infer<typeof lifecycleCommandSchema>;
 export type LifecycleAction = z.infer<typeof lifecycleActionSchema>;
 export type LifecycleBlocker = z.infer<typeof lifecycleBlockerSchema>;
 export type BatchReverseCommand = z.infer<typeof batchReverseCommandSchema>;
 export type BatchReverseResponse = z.infer<typeof batchReverseResponseSchema>;
+export type BatchPreviewCommand = z.infer<typeof batchPreviewCommandSchema>;
+export type BatchPreviewResponse = z.infer<typeof batchPreviewResponseSchema>;

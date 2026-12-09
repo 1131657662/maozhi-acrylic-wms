@@ -177,6 +177,12 @@ async function ownerOption(page: Page, name: string) {
   const option = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).first();
   await expect(option).toBeVisible();
   await option.click();
+  // P8-F：已有商品/批次时切换货主先二次确认，确认后才清空并切换。
+  const confirm = page.getByRole('button', { name: '切换并清空' });
+  if ((await confirm.count()) > 0) {
+    await confirm.click();
+    await expect(page.getByRole('dialog', { name: '切换货主？' })).toHaveCount(0);
+  }
 }
 
 async function openOwnerSetting(page: Page, owner: Owner) {

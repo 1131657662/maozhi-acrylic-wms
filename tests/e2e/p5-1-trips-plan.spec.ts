@@ -42,7 +42,7 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
   );
   expect(changes).toEqual([{ old_vehicle_no: '苏F51001', new_vehicle_no: '苏F51002' }]);
 
-  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
+  await page.getByRole('button', { name: /^(开始本次发货|本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1' }).fill('8');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1' }).fill('2.4');
   await setLineDisposition(page, 2, '本趟未装');
@@ -57,7 +57,7 @@ test('P5-1 A1/A2/A3 多趟与空车换车：两趟各自保留车号与数量，
 
   await page.getByRole('button', { name: '开始下一趟' }).click();
   await expect(page.getByTestId('trip-current')).toContainText('第 3 趟');
-  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
+  await page.getByRole('button', { name: /^(开始本次发货|本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1' }).fill('12');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1' }).fill('3.6');
   await page.getByRole('spinbutton', { name: '本次实发包数 2' }).fill('10');
@@ -215,7 +215,7 @@ test('P5-1 A8/A9 006 待归行：未归行禁止确认，正式加行归行后�
   await panel.getByRole('button', { name: /归\s*入/ }).click();
   await expect(panel).toContainText('已归行');
 
-  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
+  await page.getByRole('button', { name: /^(开始本次发货|本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1' }).fill('10');
   await page.getByRole('spinbutton', { name: '本次实发吨数 1' }).fill('3.0');
   await page.getByRole('spinbutton', { name: '本次实发包数 2' }).fill('2');
@@ -255,7 +255,7 @@ test('P5-1 A5/A6 行内结束待发：非最后一行可结束，最后一行提
   await expect(lastDialog.getByRole('button', { name: '确认结束本行' })).toBeDisabled();
   await lastDialog.getByRole('button', { name: /返\s*回/ }).click();
 
-  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
+  await page.getByRole('button', { name: /^(开始本次发货|本次发货|继续发货)$/ }).click();
   await expect(page.getByLabel('本趟状态 1')).toBeDisabled();
   await page.getByRole('spinbutton', { name: '本次实发包数 2' }).fill('10');
   await page.getByRole('spinbutton', { name: '本次实发吨数 2' }).fill('3.0');

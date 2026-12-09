@@ -35,7 +35,7 @@ test('三行部分发货对象页双宽、批次证据和吸底导航零写入',
     await expect(page.getByTestId('object-audit-timeline').locator('time').first()).toHaveCSS('width', '160px');
     await expect(page.locator('.object-header p')).toHaveText('待发 28 包 · 8.4000 吨');
     await expect(page.locator('.object-confirm')).toContainText('待发 28 包 · 8.4000 吨');
-    await expect(page.getByRole('button', { name: '本次发货', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: '开始本次发货', exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.locator('tfoot').first()).toContainText('计划合计（不扣库）30 包 / 9.0000 吨');
     const geometry = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
@@ -70,7 +70,7 @@ test('三行部分发货对象页双宽、批次证据和吸底导航零写入',
     expected.lines[0]!.productName,
   ])
     await expect(evidence).toContainText(value);
-  await page.getByRole('button', { name: '本次发货', exact: true }).click();
+  await page.getByRole('button', { name: '开始本次发货', exact: true }).click();
   await expect(page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true })).toBeVisible();
   expect(writes).toEqual([]);
 });
@@ -96,5 +96,5 @@ test('批次读取失败保留主单、预检、快照与审计，行内重试�
   fail = false;
   await retry.click();
   await recovered;
-  await expect(page.getByRole('button', { name: '本次发货', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '开始本次发货', exact: true })).toBeVisible();
 });
