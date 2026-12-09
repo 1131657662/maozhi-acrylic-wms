@@ -16,6 +16,7 @@ import {
 } from './query.ts';
 import { outboundMatchedTotals } from './outbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
+import { listFacets, nullStatusCount, outboundSummaryFor, statusCountsFor } from './summary.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { resolveCustomFieldFilters, type CustomFieldPredicate } from '../custom-fields/filter.ts';
 
@@ -229,8 +230,19 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
         ? (matched?.get(String(row.id)) ?? { matchedLineCount: 0, matchedLines: [] })
         : {}),
     }));
+    // P8-L：summary 用当前查询全量；statusCounts/unknownStatusCount 去掉状态 facet（其余条件不变）。
+    const facets = await listFacets(async () => {
+      const statusQuery = { ...query, status: undefined, statusMissing: undefined, quickStatus: undefined };
+      const facetPredicate = outboundPredicate(statusQuery, owners, customPredicates);
+      return {
+        summary: await outboundSummaryFor(tx, predicate),
+        statusCounts: await statusCountsFor(tx, facetPredicate, 'o.status'),
+        unknownStatusCount: await nullStatusCount(tx, facetPredicate, 'o.status'),
+      };
+    });
     return webOutboundListSchema.parse({
       ...pageResult(items, page.total, query),
+      ...facets,
       ...(matchedTotals ? { matchedTotals } : {}),
     });
   });

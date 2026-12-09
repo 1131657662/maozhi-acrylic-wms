@@ -227,8 +227,9 @@
 | GET | /api/v1/outbound/{id}/lifecycle | web | 误确认撤销/未入账作废预览；列出下游阻断证据 |
 | POST | /api/v1/outbound/{id}/reverse | web | 原流水反向补偿；保留原单与事实，不涉及实物退货 |
 | POST | /api/v1/outbound/{id}/void | web | 仅可证未入账且无现场下发风险单据作废；原号不复用 |
-| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选 |
-| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总 |
+| POST | /api/v1/web/lifecycle/batch-preview | web | 一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计 |
+| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
+| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；返回全量 summary/statusCounts 与未知状态计数 |
 | GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照 |
 | GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON |
 | GET | /api/v1/web/lists/audit/{id} | web | 服务端结构化变化与关联摘要；原始数据需专用入口 |
