@@ -20,7 +20,6 @@ export const webListOperations: Operation[] = [
     path: '/web/lifecycle/batch-preview',
     summary: '一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计',
     channel: 'web',
-    idempotent: true,
     body: batchPreviewCommandSchema,
     response: batchPreviewResponseSchema,
   },

@@ -62266,16 +62266,7 @@
     },
     "/web/lifecycle/batch-preview": {
       "post": {
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/S_4cd0b4f653d64777"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {

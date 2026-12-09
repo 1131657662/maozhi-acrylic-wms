@@ -160,7 +160,7 @@ async function matchedLineMap(db: Database, ids: string[], productCodes?: string
   }
   return result;
 }
-export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutboundQuery>) {
+export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutboundQuery>, traceId = 'unknown') {
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
     const customPredicates = await resolveCustomFieldFilters(
@@ -231,15 +231,18 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
         : {}),
     }));
     // P8-L：summary 用当前查询全量；statusCounts/unknownStatusCount 去掉状态 facet（其余条件不变）。
-    const facets = await listFacets(async () => {
-      const statusQuery = { ...query, status: undefined, statusMissing: undefined, quickStatus: undefined };
-      const facetPredicate = outboundPredicate(statusQuery, owners, customPredicates);
-      return {
-        summary: await outboundSummaryFor(tx, predicate),
-        statusCounts: await statusCountsFor(tx, facetPredicate, 'o.status'),
-        unknownStatusCount: await nullStatusCount(tx, facetPredicate, 'o.status'),
-      };
-    });
+    const facets = await listFacets(
+      async () => {
+        const statusQuery = { ...query, status: undefined, statusMissing: undefined, quickStatus: undefined };
+        const facetPredicate = outboundPredicate(statusQuery, owners, customPredicates);
+        return {
+          summary: await outboundSummaryFor(tx, predicate),
+          statusCounts: await statusCountsFor(tx, facetPredicate, 'o.status'),
+          unknownStatusCount: await nullStatusCount(tx, facetPredicate, 'o.status'),
+        };
+      },
+      { traceId, route: '/web/lists/outbound', kind: 'outbound' },
+    );
     return webOutboundListSchema.parse({
       ...pageResult(items, page.total, query),
       ...facets,

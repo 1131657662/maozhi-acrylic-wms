@@ -1,5 +1,6 @@
 import type { WebInboundSummary, WebOutboundSummary } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
+import { logger } from '../../shared/logger.ts';
 import { aggregateGrams, type Predicate } from './query.ts';
 import { outboundLineQuantities } from './outbound-actual.ts';
 
@@ -13,6 +14,26 @@ export interface ListFacets<S> {
   summaryReason: string | null;
 }
 
+export interface FacetLogContext {
+  traceId: string;
+  route: string;
+  kind: 'inbound' | 'outbound';
+}
+
+/** 精确 decimal→整数克：tonnes 右移 6 位，grams 要求小数部分为 0；用 BigInt 避免浮点误差。 */
+function decimalGrams(value: unknown, unit: 'tonnes' | 'grams'): number {
+  const decimal = String(value ?? 0);
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(decimal);
+  if (!match) throw new Error('汇总重量格式不正确');
+  const [, sign, whole, fraction = ''] = match;
+  const scale = unit === 'tonnes' ? 6 : 0;
+  if (fraction.length > scale && !/^0+$/.test(fraction.slice(scale))) throw new Error('汇总重量精度超出范围');
+  const digits = whole + (fraction.slice(0, scale) || '').padEnd(scale, '0');
+  const result = Number(BigInt(sign + digits));
+  if (!Number.isSafeInteger(result)) throw new Error('汇总重量超出安全整数范围');
+  return result;
+}
+
 /** 同一次只读事务内取 summary/statusCounts；任一失败返回 null + 中文原因，行照常返回。 */
 export async function listFacets<S>(
   load: () => Promise<{
@@ -20,6 +41,7 @@ export async function listFacets<S>(
     statusCounts: Record<string, number>;
     unknownStatusCount?: number;
   }>,
+  context: FacetLogContext,
 ): Promise<ListFacets<S>> {
   try {
     const { summary, statusCounts, unknownStatusCount } = await load();
@@ -29,7 +51,17 @@ export async function listFacets<S>(
       ...(unknownStatusCount === undefined ? {} : { unknownStatusCount }),
       summaryReason: null,
     };
-  } catch {
+  } catch (error) {
+    logger.error(
+      {
+        event: 'web_list_summary_failed',
+        traceId: context.traceId,
+        route: context.route,
+        kind: context.kind,
+        err: error,
+      },
+      '列表汇总失败，已降级为 —',
+    );
     return { summary: null, statusCounts: null, summaryReason: SUMMARY_FAILURE_REASON };
   }
 }
@@ -75,7 +107,7 @@ export async function outboundSummaryFor(db: Database, predicate: Predicate): Pr
   const { packages, grams, cancelledPackages, cancelledGrams } = await outboundLineQuantities(db);
   const sql = predicate.sql.replace(
     'FROM outbound_orders o',
-    'FROM outbound_lines l JOIN outbound_orders o ON o.id=l.order_id',
+    'FROM outbound_orders o LEFT JOIN outbound_lines l ON l.order_id=o.id AND l.source_del_flag=0',
   );
   const remainingPackages = `CASE WHEN o.status IN ('short_closed','cancelled','voided') THEN 0
     ELSE GREATEST(0,l.planned_packages-(${packages})-${cancelledPackages}) END`;
@@ -87,16 +119,16 @@ export async function outboundSummaryFor(db: Database, predicate: Predicate): Pr
       COALESCE(SUM(${packages}),0) AS actualPackages,COALESCE(SUM(${grams}),0) AS actualGrams,
       COALESCE(SUM(${remainingPackages}),0) AS remainingPackages,
       COALESCE(SUM(${remainingGrams}),0) AS remainingGrams
-      ${sql} AND l.source_del_flag=0`,
+      ${sql}`,
     predicate.values,
   );
   return {
     documents: Number(row?.documents ?? 0),
     plannedPackages: Number(row?.plannedPackages ?? 0),
-    plannedWeightGrams: Math.round(Number(row?.plannedTonnes ?? 0) * 1_000_000),
+    plannedWeightGrams: decimalGrams(row?.plannedTonnes, 'tonnes'),
     actualPackages: Number(row?.actualPackages ?? 0),
-    actualWeightGrams: Math.round(Number(row?.actualGrams ?? 0)),
+    actualWeightGrams: decimalGrams(row?.actualGrams, 'grams'),
     remainingPackages: Number(row?.remainingPackages ?? 0),
-    remainingWeightGrams: Math.round(Number(row?.remainingGrams ?? 0)),
+    remainingWeightGrams: decimalGrams(row?.remainingGrams, 'grams'),
   };
 }
