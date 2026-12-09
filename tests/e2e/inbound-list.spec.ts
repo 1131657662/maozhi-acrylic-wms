@@ -123,6 +123,8 @@ test('入库日期快捷：今天点击即查询；跨年日期完整显示', as
   await expect(rows(page)).toHaveCount(2);
   await page.locator('.document-toolbar-range').click();
   const presets = page.locator('.ant-picker-dropdown:visible .ant-picker-presets li');
+  // antd 预设面板在弹层挂载后才渲染；先等 4 个预设就绪，避免读取早于渲染的竞态。
+  await expect(presets).toHaveCount(4);
   expect((await presets.allTextContents()).map((label) => label.trim())).toEqual(['今天', '昨天', '本周', '本月']);
   await presets.filter({ hasText: '今天' }).click();
   const today = shanghaiToday();

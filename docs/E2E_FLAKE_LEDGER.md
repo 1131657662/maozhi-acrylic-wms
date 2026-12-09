@@ -246,6 +246,24 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **结果记录**：按 P6G-3，R2 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）**，本台账不追记数字。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
+## P8 入出库组（2026-12-09）
+
+> P8-L/F/D 为合并发布单元，子批只做冒烟 + 定向验证；组级 L3 数字按 P8G 规则只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`。本节登记 T17 修复的测试侧 flaky。
+
+### T17 V4：入库日期快捷 presets 读取竞态（测试侧，非产品）
+
+| 项 | 内容 |
+|---|---|
+| 轮次 / 分支 | T16 定向轮 @ `0e297c79`；T17 修复 @ `codex/p8-inbound-outbound`（修复提交见同批 `test(p8-r3)`） |
+| 首跑 | T16 定向轮 `inbound-list.spec.ts`「入库日期快捷：今天点击即查询；跨年日期完整显示」读取 `.ant-picker-presets li` 文本时得到空集，四标签断言失败；同轮其余列表用例通过 |
+| 隔离（证明竞态） | 同一用例点击日期框后**立即**读取预设项数量 20 次：`0` 出现 **9/20**、`4` 出现 11/20 → antd 预设面板在弹层挂载后才渲染，旧写法读取早于渲染；非产品功能问题 |
+| repeat5 / 复跑 | 加 `await expect(presets).toHaveCount(4)` 后：安静 `--repeat-each=5` **5/5**、`--repeat-each=20` **20/20**；全量定向轮（inbound-list + p5-0-ledger-ui + list-ux-a-selection）**14/14 passed** |
+| 归类 | **测试（异步读取竞态）**：未等待 antd 弹层/presets 就绪；不是产品缺陷，`datePresets` 在重渲染中未丢失，不改 RangePicker/presets |
+| 修复 | `tests/e2e/inbound-list.spec.ts`：读取文本前先 `await expect(presets).toHaveCount(4)`；保留原四标签断言，不删断言、不放宽 |
+| 证据 | `.local/t17-presets-old.log`、`.local/t17-presets-wait.log`（immediate count 0/4 分布 + 20/20）、`.local/t17-presets-repeat5.log`、`.local/t17-targeted.log` |
+
+> 既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；T15 的 B7d 双击负载项见 `.local/p8-fl-ledger.md`。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
 ## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）
 
 > P7-1+P7-2 为**合并发布单元**；子批只做冒烟 + 定向验证（P7G-2），组末在含两页累计代码的 P7 合并候选 SHA 上跑一次完整组级 L3（P7G-3）。本节登记子批执行状态与组级 L3 口径；**按 P7G-4，组级 L3 执行数字与失败证据只落 `.local/p7-test-ledger.md` 与 `.local/evidence/p7-l3/`，本台账不追记数字**。本批不新增/关闭任何 FL。
