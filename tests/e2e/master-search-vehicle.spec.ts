@@ -49,7 +49,9 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
     release = resolve;
   });
   await page.route('**/api/v1/master/vehicles?**', async (route) => {
-    requests.push(new URL(route.request().url()).searchParams.get('q')!);
+    const url = new URL(route.request().url());
+    // P8-F 车牌输入另有 match=exact 的即时提示查询；本用例只验证防抖后的候选搜索。
+    if (url.searchParams.get('match') !== 'exact') requests.push(url.searchParams.get('q')!);
     await blocked;
     await masterPage(route, []);
   });

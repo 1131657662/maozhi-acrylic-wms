@@ -50,10 +50,12 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   await trigger(page).press('Enter');
   await expect(page.getByRole('menuitem', { name: '删除' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: '默认视图', exact: true }).press('Escape');
+  await expect(page.getByRole('menuitem', { name: '默认视图', exact: true })).toHaveCount(0);
   await expect(trigger(page)).toBeFocused();
   await trigger(page).press('ArrowDown');
   await page.getByRole('menuitem', { name: '保存当前视图…' }).press('Enter');
   await page.getByRole('dialog').press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(trigger(page)).toBeFocused();
   await trigger(page).click();
   await page.getByRole('menuitem', { name: '保存当前视图…' }).click();

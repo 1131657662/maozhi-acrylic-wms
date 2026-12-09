@@ -46,6 +46,14 @@ for (const [kind, path] of [
                   page: 1,
                   pageSize: 20,
                   viewToken: 'empty',
+                  ...(kind === 'inbound' || kind === 'outbound'
+                    ? {
+                        summary: null,
+                        statusCounts: null,
+                        summaryReason: null,
+                        ...(kind === 'outbound' ? { unknownStatusCount: 0 } : {}),
+                      }
+                    : {}),
                   ...(kind === 'stock'
                     ? {
                         source: 'inventory',

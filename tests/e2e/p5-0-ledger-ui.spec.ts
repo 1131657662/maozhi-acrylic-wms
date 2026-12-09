@@ -79,9 +79,17 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
   const remainingPositive = async (path: string) =>
     (await list(path)).items.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0).length;
   // P5-1 O10：工作台待发货只计剩余>0 的单，列表快捷筛选仍按状态取数，不能再用 total 直接相等。
-  const pendingOutbound = await list('outbound?quickStatus=pending&page=1&pageSize=200');
-  expect(pendingOutbound.total).toBeLessThanOrEqual(200);
-  expect(pendingOutbound.items.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0)).toHaveLength(
+  const pendingRows: Array<{ remainingPackages: number; remainingWeightGrams: number }> = [];
+  let pendingPage = 1;
+  let pendingTotal = 0;
+  do {
+    const chunk = await list(`outbound?quickStatus=pending&page=${pendingPage}&pageSize=200`);
+    pendingTotal = chunk.total;
+    pendingRows.push(...chunk.items);
+    pendingPage += 1;
+  } while (pendingRows.length < pendingTotal && pendingPage <= 10);
+  expect(pendingRows).toHaveLength(pendingTotal);
+  expect(pendingRows.filter((row) => row.remainingPackages > 0 || row.remainingWeightGrams > 0)).toHaveLength(
     pending.outbound.count.value,
   );
   expect(await totals('inbound?postingState=pending&history=live&page=1&pageSize=20')).toBe(

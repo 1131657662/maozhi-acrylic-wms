@@ -35,8 +35,14 @@ test('AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动'
       .locator('thead th')
       .evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
     expect(widths[0]).toBeGreaterThanOrEqual(200);
-    widths.slice(1).forEach((value, index) => expect(value).toBeCloseTo([100, 100, 100, 170, 130, 180][index]!, 0));
+    widths
+      .slice(1)
+      .forEach((value, index) => expect(value).toBeCloseTo([140, 140, 140, 170, 130, 180][index]!, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // P8：明细表总宽 1100，1280 下需要表内横向滚动；先把表滚到最右再验证差异列完整可读。
+    await scroll.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
     const difference = table.locator('tbody tr[data-row-key]').first().locator('td:last-child');
     await expect(difference).toHaveCSS('white-space', 'nowrap');
     await expect(difference.locator('.ant-typography > span')).toHaveText(['−60 包', '−18.0000 吨（欠发）']);

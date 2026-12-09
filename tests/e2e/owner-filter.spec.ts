@@ -221,7 +221,8 @@ test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车牌只在�
   await page.goto('/outbound');
   const bar = page.getByTestId('list-filters');
   await expect(bar.getByRole('button', { name: /筛选/ })).toBeVisible();
-  await expect(page.getByRole('group', { name: '出库状态快捷筛选' })).toBeVisible();
+  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /全部/ })).toBeVisible();
   await expect(bar.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
     '建单时间',
     '关键字',
