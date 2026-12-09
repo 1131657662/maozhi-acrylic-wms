@@ -25,13 +25,16 @@ export function renderTableSummary<Row>(props: {
   expandable?: boolean;
   containerWidth?: number;
 }) {
+  const columns = summaryColumns(props.columns, props.preferences);
+  // P8W-2：只有调用方提供了列级 cells 时才渲染列汇总行；否则只保留“本页合计”一行。
+  const hasCells = columns.some((column) => props.cells[columnKey(column)] !== undefined);
   return (
     <Table.Summary fixed="bottom">
       {props.cells.__reconciliation && (
         <Table.Summary.Row>
           <Table.Summary.Cell
             index={0}
-            colSpan={summaryColumns(props.columns, props.preferences).length + (props.expandable ? 2 : 1)}
+            colSpan={columns.length + (props.expandable ? 2 : 1)}
           >
             <div
               style={{
@@ -46,15 +49,17 @@ export function renderTableSummary<Row>(props: {
           </Table.Summary.Cell>
         </Table.Summary.Row>
       )}
-      <Table.Summary.Row>
-        <Table.Summary.Cell index={0} />
-        {props.expandable && <Table.Summary.Cell index={1} />}
-        {summaryColumns(props.columns, props.preferences).map((column, index) => (
-          <Table.Summary.Cell key={columnKey(column)} index={index + (props.expandable ? 2 : 1)} align={column.align}>
-            <span data-summary-field={columnKey(column)}>{props.cells[columnKey(column)] ?? '—'}</span>
-          </Table.Summary.Cell>
-        ))}
-      </Table.Summary.Row>
+      {hasCells && (
+        <Table.Summary.Row>
+          <Table.Summary.Cell index={0} />
+          {props.expandable && <Table.Summary.Cell index={1} />}
+          {columns.map((column, index) => (
+            <Table.Summary.Cell key={columnKey(column)} index={index + (props.expandable ? 2 : 1)} align={column.align}>
+              <span data-summary-field={columnKey(column)}>{props.cells[columnKey(column)] ?? '—'}</span>
+            </Table.Summary.Cell>
+          ))}
+        </Table.Summary.Row>
+      )}
     </Table.Summary>
   );
 }

@@ -52,9 +52,13 @@ const tripHintColor: Record<TripHint, string> = {
 };
 const unknownStatusHint = '状态未记录或无法识别，不能发货，请核对原始单据';
 
-/** P8-L：状态列对非空但未识别的值给 warning + 原因；未识别计数只走 statusMissing=1 入口。 */
+/**
+ * P8-L/P8W-4：null/空状态与“非空但不识别”都给 warning + 原因；
+ * 计数仍只由服务端 statusMissing=1 提供，非空未识别不并入计数。
+ */
 function OutboundStatusCell({ row, hint }: { row: WebOutboundRow; hint?: TripHint }) {
-  const unknown = row.status != null && row.status !== '' && !knownStatus(row.status, 'outbound');
+  const missing = row.status == null || row.status === '';
+  const unknown = missing || !knownStatus(row.status, 'outbound');
   return (
     <span className="outbound-status-cell">
       <Tooltip title={unknown ? unknownStatusHint : undefined} trigger={['hover', 'focus']}>

@@ -3,7 +3,7 @@ import { DocumentConditions } from '../../components/BusinessList/document-condi
 import { DocumentListLayout } from '../../components/BusinessList/document-layout';
 import { DocumentViewMenu } from '../../components/BusinessList/document-view-menu';
 import './list.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button, Empty } from 'antd';
@@ -99,12 +99,25 @@ export function InboundList() {
   const columns = useMemo(() => inboundColumns(offset), [offset]);
   const [preview, setPreview] = useState<WebInboundRow | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  // 全量 tab 计数：未加状态条件时取列表 total；加条件后沿用最近一次无状态条件的 total。
-  const allCount = useRef<number | null>(null);
   const statusFiltered = Boolean(state.params.quickStatus || state.params.status || state.params.statusMissing);
-  useEffect(() => {
-    if (!statusFiltered && query.data) allCount.current = query.data.total;
-  }, [statusFiltered, query.data]);
+  /**
+   * P8W-1：选中状态 tab 后，非状态条件（关键词/日期等）仍可能变化。
+   * 用一次同条件但去掉 status/quickStatus/statusMissing 的只读列表请求取可信 total，
+   * 不复用可能过期的上一次 total。
+   */
+  const facetParams = useMemo(() => {
+    const next = { ...state.params };
+    delete next.status;
+    delete next.quickStatus;
+    delete next.statusMissing;
+    return next;
+  }, [state.params]);
+  const facetQuery = useQuery({
+    ...webListKeys.inbound(facetParams),
+    enabled: statusFiltered,
+    staleTime: 5_000,
+  });
+  const allCount = statusFiltered ? facetQuery.data?.total : query.data?.total;
   const loadingSummary = query.isPending || query.isPlaceholderData;
   return (
     <>
@@ -167,7 +180,7 @@ export function InboundList() {
             <InboundStatusTabs
               state={state}
               counts={query.data?.statusCounts}
-              allCount={statusFiltered ? allCount.current : query.data?.total}
+              allCount={allCount}
             />
             <DocumentConditions state={state} kind="inbound" />
           </>

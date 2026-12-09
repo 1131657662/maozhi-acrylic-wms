@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -108,6 +109,43 @@ test('出库状态 tabs 计数、全量 summary 与未识别入口', async ({ pa
   await expect(page).toHaveURL(/statusMissing=true/);
   await total(page, api.unknownStatusCount);
   await expect(unknown).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('出库空状态行 warning/tooltip，且不并入未识别计数', async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const id = `P8W-${suffix}`;
+  const number = `P8WNULL-${suffix}`;
+  const db = e2eDatabase();
+  try {
+    // outbound_orders.status NOT NULL；用空字符串模拟“空状态”，验证行内 warning 且 unknownStatusCount（IS NULL）不受影响。
+    await db.run(
+      `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,status,created_at)
+       VALUES(?,?,'空状态客户','DEMO-CUST-1','DEMO-SUPPLIER','合成货主','DEMO-WH','空状态车牌','',UTC_TIMESTAMP(3))`,
+      [id, number],
+    );
+  } finally {
+    await db.close();
+  }
+  try {
+    await page.goto(`/outbound?keyword=${number}`);
+    await expect(rows(page)).toHaveCount(1);
+    const row = rows(page).first();
+    await expect(row.getByTestId('status-tag')).toHaveText('—');
+    await expect(row.locator('.outbound-status-warning')).toBeVisible();
+    const warning = row.locator('[aria-label^="未识别状态"]');
+    await expect(warning).toBeVisible();
+    await warning.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('状态未记录或无法识别，不能发货，请核对原始单据');
+    await expect(page.getByTestId('status-count-all')).toHaveText('1');
+    await expect(page.getByRole('button', { name: /^未识别 0$/ })).toBeVisible();
+  } finally {
+    const clean = e2eDatabase();
+    try {
+      await clean.run('DELETE FROM outbound_orders WHERE id=?', [id]);
+    } finally {
+      await clean.close();
+    }
+  }
 });
 
 test('出库结果条替换批量栏、零位移，双击只读预览且不发写请求', async ({ page }) => {

@@ -98,6 +98,8 @@ test('入库列表：细列、左右冻结、序号 48、完整年份 1440/1280'
   const first = rows(page).first();
   await expect(first.locator('td[data-export-field="createdAt"]')).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   await expect(first.locator('td[data-export-field="createdAt"]')).toHaveText('2026-11-02 00:00');
+  // P8W-2：没有列级 cells 时只保留“本页合计”一行，不再渲染全 — 的第二行。
+  await expect(list(page).locator('tfoot tr')).toHaveCount(1);
   expect(await first.evaluate((row) => row.getBoundingClientRect().height)).toBe(44);
   for (const key of ['rowNumber', 'receiptNo']) {
     await expect(list(page).locator(`thead th[data-column-key="${key}"]`)).toHaveCSS('position', 'sticky');
@@ -153,6 +155,37 @@ test('入库状态 tabs 计数与全量 summary 与接口同源', async ({ page 
   await expect(page).toHaveURL(/quickStatus=pending/);
   await total(page, api.statusCounts.pending);
   await expect(page.getByTestId('status-count-all')).toHaveText(String(api.total));
+});
+
+test('入库“全部”计数跟随当前非状态条件（tab 选中后改关键词）', async ({ page }) => {
+  const params = 'keyword=WL-RK-&pageSize=20';
+  const api = (await (await page.request.get(`/api/v1/web/lists/inbound?${params}`)).json()).data;
+  await page.goto(`/inbound?${params}`);
+  await expect(page.getByTestId('status-count-all')).toHaveText(String(api.total));
+  await page.getByRole('tab').filter({ hasText: '待确认入账' }).click();
+  await expect(page).toHaveURL(/quickStatus=pending/);
+  await expect(page.getByTestId('status-count-all')).toHaveText(String(api.total));
+  // 改关键词后，全部=当前非状态条件（keyword=本批 fixture）的 total=2；不得沿用旧 240。
+  await page.getByRole('searchbox').fill(prefix);
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(new RegExp(`keyword=${prefix}`));
+  await expect(page).toHaveURL(/quickStatus=pending/);
+  await expect(page.getByText('查询结果 · 0 条', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('status-count-all')).toHaveText('2');
+});
+
+test('入库自定义日期 Enter 与失焦提交', async ({ page }) => {
+  await page.goto('/inbound?keyword=WL-RK-');
+  const range = page.locator('.document-toolbar-range');
+  await range.click();
+  const inputs = range.locator('input');
+  await inputs.nth(0).fill('2026-11-01');
+  await inputs.nth(0).press('Enter');
+  await expect(page).toHaveURL(/from=2026-11-01T00/);
+  await range.click();
+  await inputs.nth(1).fill('2026-11-30');
+  await page.getByRole('searchbox').click();
+  await expect(page).toHaveURL(/to=2026-11-30T23/);
 });
 
 test('入库结果条替换批量栏：零位移、浅底、单次批量预览', async ({ page }) => {

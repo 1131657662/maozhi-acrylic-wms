@@ -61,6 +61,10 @@ function isPreset(range: DateRange): boolean {
   );
 }
 
+const rangeKey = (range: DateRange): string =>
+  `${range?.[0]?.format('YYYY-MM-DD') ?? ''}~${range?.[1]?.format('YYYY-MM-DD') ?? ''}`;
+const hasDate = (range: DateRange): boolean => Boolean(range?.[0] || range?.[1]);
+
 function FilterForm({ id, state, kind, children, advanced, initial, open, close, reset }: FormProps) {
   const [form] = Form.useForm();
   const rangeRef = useRef<HTMLDivElement>(null);
@@ -70,9 +74,21 @@ function FilterForm({ id, state, kind, children, advanced, initial, open, close,
       ? [dates[0] ? dayjs(dates[0] as string) : null, dates[1] ? dayjs(dates[1] as string) : null]
       : null,
   );
+  const submitted = useRef<string>(rangeKey(range));
+  const typedValues = (root: HTMLElement | null): [string, string] => {
+    const inputs = Array.from(root?.querySelectorAll<HTMLInputElement>('input') ?? []).filter(
+      (input) => input.offsetParent !== null,
+    );
+    return [inputs[0]?.value.trim() ?? '', inputs[1]?.value.trim() ?? ''];
+  };
+  const parsedRange = (values: [string, string]): DateRange => {
+    const parse = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? dayjs(value) : null);
+    return [parse(values[0]), parse(values[1])];
+  };
   function submit(nextRange?: DateRange) {
     const values: Record<string, unknown> = form.getFieldsValue(true);
     const chosen = nextRange === undefined ? range : nextRange;
+    submitted.current = rangeKey(chosen);
     const filters = toParams({ ...values, dateRange: chosen?.map((date) => date?.format('YYYY-MM-DD')) });
     if (state.params.quickStatus) filters.quickStatus = state.params.quickStatus;
     if (open) close();
@@ -90,10 +106,16 @@ function FilterForm({ id, state, kind, children, advanced, initial, open, close,
       <Form.Item label={kind === 'inbound' ? filterText.inboundDate : filterText.outboundDate} htmlFor={id + '-range'}>
         <div
           ref={rangeRef}
-          onBlur={() => {
-            const inputs = Array.from(rangeRef.current?.querySelectorAll('input') ?? []);
-            const parse = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? dayjs(value.trim()) : null);
-            setRange([parse(inputs[0]?.value ?? ''), parse(inputs[1]?.value ?? '')]);
+          onBlur={(event) => {
+            const next = parsedRange(typedValues(rangeRef.current));
+            setRange(next);
+            const target = (event.relatedTarget as Element | null) ?? null;
+            const leavingPicker = !rangeRef.current?.contains(target);
+            const toPanelOrActions =
+              Boolean(target?.closest('.ant-picker-dropdown')) || Boolean(target?.closest('.document-toolbar-actions'));
+            // P8W-3：值合法且离开日期控件（非进入日历面板/查询按钮）时提交；点击“查询”仍走按钮提交。
+            if (leavingPicker && !toPanelOrActions && hasDate(next) && rangeKey(next) !== submitted.current)
+              submit(next);
           }}
         >
         <DatePicker.RangePicker
@@ -104,17 +126,12 @@ function FilterForm({ id, state, kind, children, advanced, initial, open, close,
           value={range}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return;
-            const input = event.target as HTMLInputElement;
-            const value = input.value.trim();
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-            const inputs = Array.from((event.currentTarget as HTMLElement).querySelectorAll('input'));
-            const next: DateRange =
-              inputs.indexOf(input) === 0
-                ? [dayjs(value), range?.[1] ?? null]
-                : [range?.[0] ?? null, dayjs(value)];
+            const next = parsedRange(typedValues(event.currentTarget as HTMLElement));
+            if (!hasDate(next)) return;
             setRange(next);
             event.preventDefault();
             event.stopPropagation();
+            if (hasDate(next)) submit(next);
           }}
           presets={datePresets().map((preset) => ({ label: preset.label, value: preset.value }))}
           onChange={(next) => {
