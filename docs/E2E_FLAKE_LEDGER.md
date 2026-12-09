@@ -261,11 +261,29 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 > 子批零失败、无 retry/flaky 通过项；未新增 FL 编号。T5 发现的两条 low（周转紧凑卡等高拉伸、KPI 副行重复「上期」）为展示残留，不是 E2E flaky，登记于 `P7_ACCEPTANCE` §4，不扩修。
 
-### 组级 L3（候选 SHA）
+### 组级 L3 R1 @ `ab8b5e25`（未通过；产品展示密度 + 测试夹具，T7 修复 `a0b334b7`）
 
-- **候选**：`master@ab5fa4b3` 建 `codex/p7-overview-pages-candidate`，`--no-ff` 合并 `codex/p7-overview-pages`（tip 含 P7-1/P7-2 代码、4 个 P7 E2E 与 closeout docs）。
+| 项 | 内容 |
+|---|---|
+| 候选 | `codex/p7-overview-pages-candidate`；`master@ab5fa4b3` + `--no-ff` 合并 `codex/p7-overview-pages`（T6 docs `8061f932`） |
+| 工作区 / 分支 | `codex/p7-overview-pages-candidate`，L3 前 `git status --porcelain` 空；仅写 `.local/` 证据 |
+| 条件 | 完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175） |
+| 单测 | **1018/1018 pass，fail 0 / skipped 0，exit 0**（约 55.8 分钟） |
+| E2E 主套件 | **498 passed + 1 failed / 499（flaky 0、skipped 0、exit 1，约 60.1 分钟）** |
+| E2E 目录套件 | **20/20 pass，exit 0**（约 6.1 分钟） |
+| 失败用例与断言 | `tests/e2e/workbench-density.spec.ts:55:3` › 工作台 1440 密度、真实悬停与四档截图：`expect(dims.pageHeight).toBeLessThanOrEqual(2000)`，Expected ≤2000，**Received 2012** |
+| 上下文 | 全量数据集下工作台车号区 6 条（95 单），`wb-vehicle-chips` `flex-wrap: wrap` + chip nowrap 在 1440 内容宽 1184 下换行；页高 1945→2012（+67px），其余 498 主套件用例通过、单测全绿 |
+| 隔离 | 同 SHA 孤立库 `--grep 1440 --repeat-each=5` **5/5 passed（1945）**；4 个造车号 spec 同库 **16/16 passed（未复现，车号不足 6）** |
+| 归类 | **产品（展示密度）为主**：P71-A9 在最大 6 车号数据下未满足；**测试（夹具覆盖）为辅**：density 未固定车号数据。非环境/随机 flake；`repeat5` 不覆盖首次失败 |
+| 纪律 | 未同 SHA 重跑完整套件、未用 retries、未放宽/删除断言；首次失败保留 |
+| 修复 | `a0b334b7`（产品 + 测试）：`.wb-vehicles` 单行 flex / `.wb-vehicle-chips` nowrap + 自身横向滚动 /「查看全部」同排；density `sample()` 固定 10 条车号响应（前 6 chip）+ total=95，先复现 2012/`chipRows=2`，修复后 1945/`chipRows=1`；保留 ≤2000 断言并新增 6 chip/查看全部 95/弹层 11 条/单行断言；density 6/6、四档 overflow=0 |
+| 证据 | 冻结 `.local/evidence/p7-l3/`（`unit-test.log`/`e2e.log`/`main.log`/`catalog.log`/`summary.json`/`main-report.json`、失败截图/error-context/trace、隔离日志）与 `.local/p7-test-ledger.md` §L3 R1；T7 截图 `.local/evidence/p7-1/` |
+
+### 组级 L3 R2（新候选，第 2 次 / 本批最后一次）
+
+- **候选**：`master@ab5fa4b3` 重建 `codex/p7-overview-pages-candidate`，`--no-ff` 合并 `codex/p7-overview-pages`（tip 含 P7-1/P7-2 代码、T7 `a0b334b7`、4 个 P7 E2E 与 T8 closeout docs）。
 - **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175）。
-- **结果记录**：按 P7G-4，组级 L3 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p7-test-ledger.md` §L3 与 `.local/evidence/p7-l3/`（不进 Git）**，本台账不追记数字。
-- **失败处理**：若失败，冻结 trace/截图/JSON/API 日志，分类 产品/测试/环境/共享状态，隔离 repeat5 并记录通过数；修复落新 SHA 后**重做完整组级 L3**，`repeat5` 不覆盖首次失败，同 SHA 不反复全量。
+- **结果记录**：按 P7G-4，组级 L3 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p7-test-ledger.md` §L3 R2 与 `.local/evidence/p7-l3/`（不进 Git）**，本台账不追记数字。
+- **失败处理**：R2 若失败即停止（本批不再自动第 3 次）；冻结 trace/截图/JSON/API 日志，分类并隔离，`repeat5` 不覆盖首次失败。
 - **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**

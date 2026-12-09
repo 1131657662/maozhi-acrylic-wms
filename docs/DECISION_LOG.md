@@ -185,7 +185,7 @@ P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBO
 
 同时修：`WORKBENCH_SPEC` 的“供应商 Top”改“货主 Top”；KPI 迷你线只给今日收发；最近操作 5、常规待办 3 写回规格；看板“报表口径/视图”改“统计方式/按入账日期/按重述后”；待办组标题各带筛选、去掉整卡“查看出库”；车号/最近操作/快捷入口专用空态。设计/图片 manifest 见 `OVERVIEW_UI_OPTIMIZATION_PLAN.md`、`OVERVIEW_PAGES_TEAM_ALIGNMENT.md`、`OVERVIEW_PAGES_REDESIGN.md`。
 
-## P7 总览组实施口径（生效，2026-12-09 t1 requirements 门禁通过；实现完成并由 P7C-1…P7C-5 收口）
+## P7 总览组实施口径（生效，2026-12-09 t1 requirements 门禁通过；实现完成并由 P7C-1…P7C-8 收口）
 
 2026-12-09 按 master **`ab5fa4b3`**（P6-4/P6-5 合并发布单元已合并，含 P6-1～P6-5 累计代码与 closeout 文档）在干净工作区 `.local/p7-work`、分支 `codex/p7-overview-pages` 落地 P7 可执行规格 [OVERVIEW_PAGES_REDESIGN.md](OVERVIEW_PAGES_REDESIGN.md) **§9**、[WORKBENCH_SPEC.md](WORKBENCH_SPEC.md)「P7 总览两页最终态」、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §14.11/§14.12。本条只登记实施口径；**T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现以 §9 为准。
 
@@ -251,8 +251,11 @@ P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBO
 | P7C-3 | **T5 low 残留登记、不扩修**：①P7-2 库存周转紧凑卡被等高网格拉伸约 310px@1440（P72-5 字面 ≤160px，内容/原因/入口正确，页高与横滚合规）；②KPI 副行「上期为零/不可验证」重复「上期」；③`check:copy` 1 条 stale「口径」白名单告警（代码 0 命中）。均为 low residual，不影响信息/交互/权限/首屏。 | `P7_ACCEPTANCE` §4；交后续 UI/文案清理批 |
 | P7C-4 | **候选与组级 L3**：closeout docs 入 P7 分支 tip；由 `master@ab5fa4b3` 建 `codex/p7-overview-pages-candidate` 并 `--no-ff` 合并，候选 SHA 含 P6 累计 + P7 全部代码 + docs；在该 SHA 上按 P7G-3 跑一次完整 test + 完整 E2E（主/目录分别，`retries=0`、`workers=1`、独立临时库）；**L3 执行数字、失败冻结与证据按 P7G-4 只落 `.local/p7-test-ledger.md` 与 `.local/evidence/p7-l3/`，不进 Git**。 | `P7_ACCEPTANCE` §3；`AGENTS.md`/`TEAM_TEST_GOVERNANCE` P7 段 |
 | P7C-5 | **L3 后冻结、不合并/push**：L3 通过后候选冻结、不再追加任何提交（含 docs）；删除候选分支/改动须重做完整 L3。合并与预览重建需用户明确批准；**L3 通过 ≠ FL 关闭 ≠ 可合并**。 | `P7_ACCEPTANCE` §5；`P7G-4/9/10` |
+| P7C-6 | **组级 L3 R1 未通过（`ab8b5e25`）**：完整单测 1018/1018 pass；E2E 主套件 498 passed + 1 failed / 499（flaky 0，exit 1）、目录 20/20（exit 0）；唯一失败 `workbench-density.spec.ts:55` 工作台 1440 `pageHeight=2012 > 2000`——全量数据下 6 条车号（95 单）chip `flex-wrap` 换行，较孤立库 1945 增高 67px。已冻结证据（`.local/evidence/p7-l3/`）、repeat5 5/5（1945）、4 个造车号 spec 同库 16/16（未复现）；归类 **产品展示密度为主 + 测试夹具覆盖为辅**，非环境/随机 flake；repeat5 不覆盖首次失败。 | `P7_ACCEPTANCE` §3.1；`E2E_FLAKE_LEDGER` P7 段；`.local/p7-test-ledger.md` §L3 R1 |
+| P7C-7 | **T7 修复 `a0b334b7`**（2 files +50/−4）：`.wb-vehicles` 单行 flex、`.wb-vehicle-chips` nowrap + flex:1 + 自身横向滚动（隐藏滚动条、页面不横滚）、「查看全部」固定同排；仍渲染 6 chip、弹层不变。density `sample()` 固定 10 条车号响应（前 6 chip）+ total=95，先复现 2012/`chipRows=2`，修复后 1945/`chipRows=1`；保留 ≤2000 断言并新增 6 chip/查看全部 95/弹层 11 条/单行断言（未放宽阈值）。验证：typecheck/build/preflight 0；density 6/6；四档 overflow=0。 | `P7_ACCEPTANCE` §3.2；T7 提交与 `.local/evidence/p7-1/` |
+| P7C-8 | **候选 R2 与第 2 次组级 L3**：closeout docs（本文件/P7_ACCEPTANCE/PLAN/PRODUCT_MASTER/P5_HANDOVER/PAGE_INVENTORY/FL 台账）提交到 P7 分支后，由 `master@ab5fa4b3` 重建候选 `codex/p7-overview-pages-candidate` 并 `--no-ff` 合并（含 P6 累计 + P7 + T7 + docs）；候选 SHA 上做本批第 2 次也是最后一次完整组级 L3（完整 test + E2E 主/目录分别，`retries=0`、`workers=1`）。R2 执行数字与证据只落 `.local/p7-test-ledger.md` §L3 R2 与 `.local/evidence/p7-l3/`（P7G-4）；R2 通过后候选冻结、不追加提交；失败即停止，不再自动第 3 次。 | `P7_ACCEPTANCE` §3.3/§3.4；`TEAM_TEST_GOVERNANCE` §16 |
 
-规则：①本条只登记 P7 实现与组级收口事实，不追记 L3 执行数字（P7G-4）；②T6 只改 docs 与 `.local/`，不写 `apps/`/`packages/`/`tests/`/迁移；③未合并/未 push，P8/P9 未动。
+规则：①本条只登记 P7 实现与组级收口事实，不追记 L3 执行数字（P7G-4）；②T6/T8 只改 docs 与 `.local/`，不写 `apps/`/`packages/`/`tests/`/迁移；③未合并/未 push，P8/P9 未动。
 
 ## 库存组页面优化清单（P6，登记，2026-12-05）
 
