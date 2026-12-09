@@ -293,6 +293,16 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 修复 | `a550701c`（仅 `p5-2-owner-statements.spec.ts` +2）：打开货主选择器后键入夹具名称，用组件自带搜索定位；断言未放宽 |
 | 后续 | 按 T9 合同失败处理重建候选 R3，做完整组级 L3；R3 数字/证据只落 `.local` |
 
+### P8 组级 L3 R3 @ `2ad4cf44`（未通过；API 单测全局锁共享状态，T23 修复）
+
+| 项 | 内容 |
+|---|---|
+| 候选 / 条件 | `codex/p8-inbound-outbound-candidate-r3` = `master@d01b3505` + `--no-ff` 合并 P8 分支（含 `a550701c`、docs `51492bd1`）；完整 test + E2E（主/目录分别、`retries=0`、`workers=1`） |
+| 首跑 | 单测 **1023/1024**；唯一失败 `apps/api/tests/p5-2-trip-date-correction.test.ts:126`「P5-2 趟级日期更正…」：期望 200 得 **409 Conflict**；单测已失败，E2E 未执行 → L3 未通过。证据 `.local/evidence/p8-l3-r3/unit-test.log` |
+| 归类 | **共享状态/环境**：月单生成使用 MySQL 全局命名锁 `p52:statement:*`（跨测试库共享），全量并行时 `p5-2-statements` 同月 2026-11 持锁返回 `STATEMENT_BUSY`；该文件单独运行 **3/3 通过**（`isolate-p52-trip-unit.log`），非 P8 产品回归 |
+| 修复 | T23 `a157457c`（P8 分支 cherry-pick `e309be31`）：该用例改为写入唯一 document/statement/line 快照夹具、不调用生成接口/不占锁；原 statementBefore/After 深比较断言保留；单文件 repeat5 5×3/3、并行 10/10、合同 3/3、preflight 0 |
+| 后续 | 用户批准第 4 次 L3；候选 R4 完整重跑（主/目录分别），R4 失败不再自动第 5 次 |
+
 > **T9 回写（2026-12-09）**：B7d（环境/测试输入）与 V4（测试异步读取竞态）均已在测试侧修复并有安静/负载或 repeat5/repeat20 通过记录，按关闭标准登记为「测试侧已消除」；组级 L3 若复现则重开并保留证据。既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；本批不关闭任何既有 FL。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
 ## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）

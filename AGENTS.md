@@ -181,7 +181,7 @@ P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础
 7. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。
 8. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P8 子批。
 
-**P8 执行现状（2026-12-09 T9）**：P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1`（修复 `01454156`/`f3f340d8`/`33f1000b`/`0e297c79`/`e9a366a9`/`093d941c`/`099e945f`）完成，最终子批 HEAD `099e945f`；子批 L2（T18 定向 161/161、P8 API 5/5）、T20/T22 复核与 T10/T14 设计理念审计均通过。closeout docs 入分支 tip 后由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate` 并 `--no-ff` 合并（含 P6+P7+P8 累计 + docs），在候选 SHA 上跑**一次**完整组级 L3；数字/证据只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`。L3 通过后候选冻结、不追加提交（含 docs）；未合并/未 push，合并与预览需用户批准。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-1…P8C-6。
+**P8 执行现状（2026-12-09 T9/T24）**：P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1`（修复 `01454156`/`f3f340d8`/`33f1000b`/`0e297c79`/`e9a366a9`/`093d941c`/`099e945f`）完成，最终子批 HEAD `099e945f`；子批 L2（T18 定向 161/161、P8 API 5/5）、T20/T22 复核与 T10/T14 设计理念审计均通过。三次组级 L3 未通过（R1 测试漂移 + FL-05/FL-09；R2 owner 目录首屏/共享状态；R3 API 单测全局命名锁共享状态），均为测试侧、无新增产品缺陷。T23 隔离修复 `a157457c`（P8 分支 `e309be31`）后，用户批准第 4 次 L3（预算例外，登记 `DECISION_LOG` P8C-9）。closeout docs 入候选后由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate-r4` 并 `--no-ff` 合并（含 P6+P7+P8+T23+docs），对 R4 跑完整 test + 完整 E2E 主/目录各一次；数字/证据只落 `.local`。R4 通过后候选冻结、不追加提交；失败不再自动第 5 次；未合并/未 push，合并与预览需用户批准。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-1…P8C-9。
 
 ### 设计理念审计（组级门禁，2026-12-09 生效）
 
@@ -240,6 +240,8 @@ P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础
 修订记录：2026-12-09 按用户确认登记「设计理念审计（组级门禁）」到「验证与证据」：每个 P 组/发布单元在组级 L3 前对照参考图与实现页做设计理念审计；参考图非像素标准；按 aligned/acceptable deviation/principle gap 三类判定；principle gap 阻断 L3/合并，acceptable deviation 记录理由与影响；禁止为新 UI 库/像素返工；P7 已合并页面在 P9 L3/Web 全页面验收前补审，P9/P10 及后续组适用。详见 `docs/TEAM_TEST_GOVERNANCE.md` §18、`docs/DECISION_LOG.md` DA-1…DA-10、`.local/p8-visual-audit.md`。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 修订记录：2026-12-09 按 P8 入出库组收口在「P8 组级 L3 与合并候选冻结」补执行现状：P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1` 及修复完成，最终子批 HEAD `099e945f`；子批 L2/复核/设计审计通过；closeout docs 入分支 tip 后由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate` 并 `--no-ff` 合并（含 P6+P7+P8 累计 + docs），在候选 SHA 上跑一次完整组级 L3；数字/证据只落 `.local`，通过后候选冻结、不追加提交（含 docs）；未合并/未 push，合并与预览需用户批准。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-1…P8C-6。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
+
+修订记录：2026-12-09 按 P8 组级 L3 R1/R2/R3 失败与用户批准第 4 次 L3 更新「P8 执行现状」：R1 测试漂移 + FL-05/FL-09（修复 `358f772d`）、R2 owner 目录首屏/共享状态（修复 `a550701c`）、R3 API 单测全局命名锁共享状态（T23 `a157457c`，P8 分支 `e309be31`），均测试侧、无新增产品缺陷；用户批准 B 重建候选 R4 执行第 4 次完整 L3（预算例外，登记 `DECISION_LOG` P8C-9），失败不再自动第 5 次；未合并/未 push。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-7/8/9、`TEAM_TEST_GOVERNANCE` §17.5。
 
 
 <claude-mem-context>

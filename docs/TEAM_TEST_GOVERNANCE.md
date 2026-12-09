@@ -296,6 +296,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - P8-L/F/D 实现完成（P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1`，加修复 `01454156`/`f3f340d8`/`33f1000b`/`0e297c79`/`e9a366a9`/`093d941c`/`099e945f`），最终子批 HEAD **`099e945f`**。
 - 子批 L2 与评审：T18 独立验证 L2 pass（preflight/build exit 0、P8 API 5/5、合同 E2E 8/8、定向 44 spec **161/161** `retries=0`、1440/1280、计数 36/14/20/5）；T20/T22 复核 pass；T10/T14 设计理念审计 **PASS**（B1/B2/H1–H5 关闭，无 blocker/high/principle gap）。
 - 候选：closeout docs 入 P8 分支 tip 后，由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate` 并 `--no-ff` 合并，候选含 **P6+P7+P8 累计代码 + docs**；在该 SHA 上跑一次完整组级 L3。执行数字、失败冻结与证据只落 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`；通过后候选冻结、不追加提交（含 docs）；未合并/未 push。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
+- **P8 第 4 次 L3（用户批准例外）**：R1/R2/R3 分别因测试漂移、owner 目录首屏共享状态、API 单测全局命名锁共享状态失败，均无新增产品缺陷；T23 隔离修复后用户明确批准以新 SHA 重建候选 R4 执行第 4 次完整 L3（超出每批 2 次默认预算，原因与批准已登记 `DECISION_LOG` P8C-9）。R4 失败不再自动第 5 次；数字/证据只落 `.local`。
 
 ## 18. 设计理念审计（组级门禁，2026-12-09 生效）
 
