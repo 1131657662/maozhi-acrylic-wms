@@ -250,11 +250,22 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 > P8-L/F/D 为合并发布单元，子批只做冒烟 + 定向验证；组级 L3 数字按 P8G 规则只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`。本节登记 T17 修复的测试侧 flaky。
 
+### T15 B7d：出库双击在 CPU 负载下识别为两次单击（测试输入/环境）
+
+| 项 | 内容 |
+|---|---|
+| 轮次 / 分支 | T6 验证轮（首跑失败）；T15 修复 @ `codex/p8-inbound-outbound`（`33f1000b`） |
+| 首跑 | `tests/e2e/list-ux-a-selection.spec.ts` ›「B7d outbound 双击最终选中并打开只读预览，焦点行 Enter 进详情」在全量轮失败；单跑 1/1 通过；并发环境 repeat5 曾 3/5、0/5（并发轮按纪律作废） |
+| 隔离（证明负载相关） | 安静基线 `--grep "B7d outbound" --repeat-each=5` **5/5 passed**；同命令与 `npm run build` 并发 **1/5 passed / 4 failed**；失败断言 `changes.filter(v=>'false')` 收到 `["false"]`，未见 `true` |
+| 归类 | **环境（并发负载输入时序）/ 测试输入方式**：产品双击窗口为两次 click 间隔 ≤500ms，CPU 负载下 Playwright 两次 `click` 协议往返可超窗，产品按设计识别为两次单击；**非产品缺陷，未改 `apps/`** |
+| 修复 / 复跑 | 测试侧新增 `doubleClick()`：用 CDP `Input.dispatchMouseEvent` 显式 `clickCount=1→2` 派发真实鼠标事件，让浏览器按双击语义派发 click/dblclick；断言未删、未放宽（仍验证最终选中、预览、URL、Enter 详情）。修复后安静 **5/5**、负载 **5/5**；T18 L2 定向轮与合同轮均通过 |
+| 证据 | `.local/t15-b7d-quiet.log`、`.local/t15-b7d-load.log`（修复前）；`.local/t15-b7d-quiet2.log`、`.local/t15-b7d-load2.log`（修复后）；`.local/p8-fl-ledger.md` |
+
 ### T17 V4：入库日期快捷 presets 读取竞态（测试侧，非产品）
 
 | 项 | 内容 |
 |---|---|
-| 轮次 / 分支 | T16 定向轮 @ `0e297c79`；T17 修复 @ `codex/p8-inbound-outbound`（修复提交见同批 `test(p8-r3)`） |
+| 轮次 / 分支 | T16 定向轮 @ `0e297c79`；T17 修复 `e9a366a9` @ `codex/p8-inbound-outbound` |
 | 首跑 | T16 定向轮 `inbound-list.spec.ts`「入库日期快捷：今天点击即查询；跨年日期完整显示」读取 `.ant-picker-presets li` 文本时得到空集，四标签断言失败；同轮其余列表用例通过 |
 | 隔离（证明竞态） | 同一用例点击日期框后**立即**读取预设项数量 20 次：`0` 出现 **9/20**、`4` 出现 11/20 → antd 预设面板在弹层挂载后才渲染，旧写法读取早于渲染；非产品功能问题 |
 | repeat5 / 复跑 | 加 `await expect(presets).toHaveCount(4)` 后：安静 `--repeat-each=5` **5/5**、`--repeat-each=20` **20/20**；全量定向轮（inbound-list + p5-0-ledger-ui + list-ux-a-selection）**14/14 passed** |
@@ -262,7 +273,7 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 修复 | `tests/e2e/inbound-list.spec.ts`：读取文本前先 `await expect(presets).toHaveCount(4)`；保留原四标签断言，不删断言、不放宽 |
 | 证据 | `.local/t17-presets-old.log`、`.local/t17-presets-wait.log`（immediate count 0/4 分布 + 20/20）、`.local/t17-presets-repeat5.log`、`.local/t17-targeted.log` |
 
-> 既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；T15 的 B7d 双击负载项见 `.local/p8-fl-ledger.md`。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
+> **T9 回写（2026-12-09）**：B7d（环境/测试输入）与 V4（测试异步读取竞态）均已在测试侧修复并有安静/负载或 repeat5/repeat20 通过记录，按关闭标准登记为「测试侧已消除」；组级 L3 若复现则重开并保留证据。既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；本批不关闭任何既有 FL。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
 ## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）
 
