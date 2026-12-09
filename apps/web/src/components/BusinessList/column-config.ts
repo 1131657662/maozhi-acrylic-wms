@@ -75,6 +75,8 @@ export function displayColumn<Row>(
     outboundQuantity ||
     stockQuantity ||
     stockWarehouse ||
+    // P8-L：入库/出库列表时间列用页面提供的完整年份到分钟格式（导出仍按完整字段）。
+    ((kind === 'inbound' || kind === 'outbound') && field.key === 'createdAt') ||
     (kind === 'inbound' && field.key === 'postingState') ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||

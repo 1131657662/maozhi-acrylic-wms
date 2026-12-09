@@ -2,15 +2,22 @@ import { errorMessage } from '../../api/errors';
 import { RequestError } from '../RequestError';
 import { useRef, useState } from 'react';
 import type { Dayjs } from 'dayjs';
-import { Alert, Button, DatePicker, Input, Modal, Space, Spin, Tooltip, Typography, theme } from 'antd';
+import { Alert, Button, DatePicker, Input, Modal, Space, Spin, Table, Tooltip, Typography, theme } from 'antd';
 import { batchText, type ExcludedBatchRow } from './batch-text';
-import { shanghaiToday, type LifecycleKind, type BatchReverseResponse } from '@wms/contracts';
+import {
+  shanghaiToday,
+  statusText,
+  tonnes,
+  type LifecycleKind,
+  type BatchReverseResponse,
+} from '@wms/contracts';
 import {
   BATCH_CONFIRM_DISPLAY_LIMIT,
-  lifecyclePreviewSchema,
+  batchPreviewResponseSchema,
   type BatchReverseCommand,
-  type LifecyclePreview,
 } from '@wms/contracts';
+
+type BatchPreviewItem = import('@wms/contracts').BatchPreviewResponse['items'][number];
 import { request } from '../../api/client';
 import { useIsAdmin } from '../../features/auth/role-gate';
 import { useBatchReverse } from '../../features/document-lifecycle/use-batch-reverse';
@@ -45,7 +52,7 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
   const [reason, setReason] = useState('批量撤销误确认');
   // P3-0c：可选业务日期；留空时逐单按原业务日（服务端缺省），填写后整批记到该日。
   const [businessDate, setBusinessDate] = useState<Dayjs | null>(null);
-  const [previews, setPreviews] = useState<Record<string, LifecyclePreview>>({});
+  const [previews, setPreviews] = useState<Record<string, BatchPreviewItem>>({});
   const [prepareError, setPrepareError] = useState('');
   const [result, setResult] = useState<BatchReverseResponse | null>(null);
   const pendingCommand = useRef<BatchReverseCommand | null>(null);
@@ -74,12 +81,12 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
     setPreviews({});
     pendingCommand.current = null;
     try {
-      const values = await Promise.all(
-        rows.map(
-          async (row) => [row.id, await request(`/${kind}/${row.id}/lifecycle`, lifecyclePreviewSchema)] as const,
-        ),
-      );
-      setPreviews(Object.fromEntries(values));
+      // P8-L：一次只读 batch-preview 取代逐单 GET lifecycle（50 单不再发 50 个请求）。
+      const preview = await request('/web/lifecycle/batch-preview', batchPreviewResponseSchema, {
+        method: 'POST',
+        body: JSON.stringify({ kind, ids: rows.map((row) => row.id) }),
+      });
+      setPreviews(Object.fromEntries(preview.items.map((item) => [item.id, item])));
     } catch (error) {
       setPrepareError(errorMessage(error));
     }
@@ -190,6 +197,45 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
         )}
         {!result && (
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+            {Object.keys(previews).length > 0 && (
+              <div data-testid={`${kind}-batch-preview`}>
+                <Table<BatchPreviewItem>
+                  size="small"
+                  rowKey="id"
+                  pagination={false}
+                  dataSource={Object.values(previews)}
+                  scroll={{ y: 220 }}
+                  columns={[
+                  { title: '单号', dataIndex: 'number', ellipsis: true },
+                  {
+                    title: '状态',
+                    dataIndex: 'status',
+                    width: 96,
+                    render: (status: string | null) => statusText(status, kind),
+                  },
+                  {
+                    title: '数量',
+                    key: 'quantity',
+                    width: 130,
+                    render: (_, row) => `${row.packages} 包 · ${tonnes(row.weightGrams)} 吨`,
+                  },
+                  {
+                    title: '原业务日',
+                    key: 'dates',
+                    width: 130,
+                    render: (_, row) => row.originalEffectiveDates.join('、') || '—',
+                  },
+                  {
+                    title: '撤销资格',
+                    key: 'allowed',
+                    width: 150,
+                    render: (_, row) =>
+                      row.allowed ? '可撤销' : row.blockers.map((blocker) => blocker.message).join('；') || '不可撤销',
+                  },
+                  ]}
+                />
+              </div>
+            )}
             <Typography.Text>{dateText.batchLabel}</Typography.Text>
             <DatePicker
               style={{ width: '100%' }}

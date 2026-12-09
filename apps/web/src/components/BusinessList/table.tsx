@@ -8,13 +8,13 @@ import { useColumnLayout } from './use-column-layout';
 import { ResizeEnabled, ResizeHeader, type ResizeHeaderProps } from './resize-header';
 import { useMatchedExpansion } from './use-matched-expansion';
 import { COLUMN_WIDTH } from './column-settings';
-import { useMemo, type Key, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, type Key, type KeyboardEvent } from 'react';
 import { Button, Skeleton, Spin, theme } from 'antd';
 import { ProTable } from '@ant-design/pro-components';
 import { useLocation, useNavigate } from '@umijs/max';
 import { BatchReverseActions, type BatchRow } from './batch-actions';
 import type { ListSelectionRow } from './use-list-selection';
-import { documentNumber, isEligible, exclusionReason, isTextEntry } from './table-helpers';
+import { documentNumber, isEligible, exclusionReason, isInteractiveTarget, isTextEntry } from './table-helpers';
 import { useRowInteractions } from './use-row-interactions';
 import { tableChange } from './table-change';
 import { internalDestination, outboundDetailPath } from '../../features/outbound/list-route';
@@ -23,6 +23,9 @@ import { renderTableSummary } from './table-summary';
 import '../loading/style.css';
 
 const SKELETON_ROWS = 6;
+
+/** P8-L：按列表 URL（含筛选/页码）记住表内滚动位置，从详情/预览返回时恢复。 */
+const scrollMemory = new Map<string, number>();
 
 function skeletonCell() {
   return <Skeleton.Input active block size="small" style={{ width: '70%', minWidth: 0, height: 12 }} />;
@@ -44,6 +47,8 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
   const { token } = theme.useToken();
   const location = useLocation();
   const navigate = useNavigate();
+  const scrollKey = location.pathname + location.search;
+  const restored = useRef('');
   const configured = useMemo(
     () =>
       columnPrefs.configured
@@ -64,17 +69,31 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
     ],
   );
   const reverseLookup = name === 'inbound' || name === 'outbound';
+  // P8-L 两页把批量栏原地替换结果条；其他列表保持原有常驻批量提示行。
+  const resultBar = Boolean(props.tableLabels);
   const lifecycleKind = reverseLookup ? name : null;
-  const selectedRows = data.items.filter((row) => selected.includes(row.id));
-  const currentSelectionRows: ListSelectionRow[] = data.items.map((row) => ({
-    id: row.id,
-    number: documentNumber(name, row),
-    eligible: isEligible(name, row),
-    exclusionReason: exclusionReason(name, row),
-  }));
-  const batchRows: BatchRow[] = Object.values(props.selection.rows)
-    .filter((row) => selected.some((id) => String(id) === String(row.id)) && row.eligible)
-    .map((row) => ({ id: String(row.id), number: row.number ?? String(row.id) }));
+  const selectedRows = useMemo(
+    () => data.items.filter((row) => selected.includes(row.id)),
+    [data.items, selected],
+  );
+  const currentSelectionRows: ListSelectionRow[] = useMemo(
+    () =>
+      data.items.map((row) => ({
+        id: row.id,
+        number: documentNumber(name, row),
+        eligible: isEligible(name, row),
+        exclusionReason: exclusionReason(name, row),
+      })),
+    [data.items, name],
+  );
+  const selectionRows = props.selection.rows;
+  const batchRows: BatchRow[] = useMemo(
+    () =>
+      Object.values(selectionRows)
+        .filter((row) => selected.some((id) => String(id) === String(row.id)) && row.eligible)
+        .map((row) => ({ id: String(row.id), number: row.number ?? String(row.id) })),
+    [selectionRows, selected],
+  );
   const openDetail = (row: Row) => {
     if (!reverseLookup) return;
     const path = name === 'outbound' ? outboundDetailPath(row) : `/${name}/${String(row.id)}`;
@@ -95,9 +114,46 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
     },
     rows: currentSelectionRows,
     open: openDetail,
+    preview: props.preview ? (row) => props.preview?.(row) : undefined,
   });
   const expansion = useMatchedExpansion(configured, reverseLookup && Boolean(state.params.productCodes));
   const layout = useColumnLayout(expansion.columns, columnPrefs, state);
+  useEffect(() => {
+    if (skeleton) return;
+    const root = layout.root.current;
+    if (!root) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    // 从详情/预览返回时 ProTable 可能重建表体，分几次恢复同一个滚动位置。
+    if (restored.current !== scrollKey) {
+      const stored = Number(sessionStorage.getItem(`wms:list-scroll:${scrollKey}`) ?? '');
+      const top = Math.max(scrollMemory.get(scrollKey) ?? 0, Number.isFinite(stored) ? stored : 0);
+      if (top) {
+        const apply = () => {
+          const node = root?.querySelector<HTMLElement>('.ant-table-body');
+          if (node) node.scrollTop = top;
+        };
+        apply();
+        for (const delay of [0, 80, 240, 600])
+          timers.push(
+            setTimeout(() => {
+              apply();
+              restored.current = scrollKey;
+            }, delay),
+          );
+      } else restored.current = scrollKey;
+    }
+    // 捕获阶段监听：ProTable 重建表体后仍能记录当前 .ant-table-body 的滚动位置。
+    const remember = () => {
+      const node = root.querySelector<HTMLElement>('.ant-table-body');
+      if (node) scrollMemory.set(scrollKey, node.scrollTop);
+    };
+    root.addEventListener('scroll', remember, true);
+    return () => {
+      remember();
+      root.removeEventListener('scroll', remember, true);
+      timers.forEach(clearTimeout);
+    };
+  }, [skeleton, scrollKey, layout.root, data.items.length]);
   const expandable = props.expandable ?? expansion.expandable;
   const skeletonExpandable = expandable
     ? { ...expandable, expandedRowKeys: [], onExpand: () => undefined, expandIcon: () => null }
@@ -124,12 +180,39 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
   const resultTitle = data.matchedTotals
     ? `查询结果 · ${data.matchedTotals.documentCount} 单 · ${data.matchedTotals.lineCount} 行 · ${data.matchedTotals.packages} 包 · ${tonnes(data.matchedTotals.weightGrams)} 吨`
     : `查询结果 · ${data.total} 条`;
+  const selectedLabel = `已选 ${selected.length} 条`;
+  const title = useMemo(
+    () =>
+      resultBar && selected.length ? (
+        <span className="business-list-title-group business-list-selection-title">
+          <span>{selectedLabel}</span>
+          <span className="business-list-selection-hint">切换筛选将清空选择</span>
+          {props.tableLabels?.summary}
+          {props.tableLabels?.titleSuffix}
+        </span>
+      ) : (
+        <span className="business-list-title-group">
+          <span>{resultTitle}</span>
+          {props.tableLabels?.summary}
+          {props.tableLabels?.titleSuffix}
+        </span>
+      ),
+    [resultBar, selected.length, selectedLabel, resultTitle, props.tableLabels],
+  );
   return (
     <div
       ref={layout.root}
       data-table-resize-root
       aria-busy={skeleton ? true : props.refreshing}
       onKeyDown={handleEnter}
+      onDoubleClick={(event) => {
+        if (!props.preview || skeleton || props.placeholder) return;
+        if (isInteractiveTarget(event.target)) return;
+        const element = event.target instanceof Element ? event.target.closest('tr[data-row-key]') : null;
+        const id = element?.getAttribute('data-row-key');
+        const row = id == null ? undefined : data.items.find((item) => String(item.id) === id);
+        if (row) props.preview(row);
+      }}
       tabIndex={-1}
       role={skeleton ? 'status' : undefined}
       aria-label={skeleton ? listFeedback.loading : undefined}
@@ -163,7 +246,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
               skeleton ? (
                 <Skeleton.Input active size="small" style={{ width: 180, minWidth: 0, height: 16 }} />
               ) : props.tableLabels ? (
-                <span className="business-list-title-group"><span>{resultTitle}</span>{props.tableLabels.titleSuffix}</span>
+                title
               ) : (
                 resultTitle
               )
@@ -187,37 +270,49 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                   }
             }
             columnsState={skeleton ? { value: columnPrefs.state.value, onChange: () => undefined } : columnPrefs.state}
-            toolBarRender={skeleton ? () => skeletonToolbar(props.exportInHeader) : () => [
-              <span
-                key="refresh"
-                className="business-list-toolbar-slot"
-                style={{ width: token.controlHeightSM }}
-                role={props.refreshing ? 'status' : undefined}
-                aria-label={props.refreshing ? listFeedback.refreshing : undefined}
-              >
-                <Spin size="small" spinning={props.refreshing} />
-              </span>,
-              ...(selected.length > 0 && reverseLookup
-                ? [
-                    <BatchReverseActions
-                      key="batch-reverse"
-                      kind={lifecycleKind!}
-                      refreshing={props.refreshing}
-                      rows={batchRows}
-                      excluded={Object.values(props.selection.rows)
-                        .filter((row) => !row.eligible)
-                        .map((row) => ({
-                          id: String(row.id),
-                          number: row.number ?? '',
-                          reason: row.exclusionReason ?? '',
-                        }))}
-                      selectedCount={selected.length}
-                      onClear={() => setSelected([])}
-                    />,
+            toolBarRender={
+              skeleton
+                ? () => skeletonToolbar(props.exportInHeader)
+                : () => [
+                    <span
+                      key="refresh"
+                      className="business-list-toolbar-slot"
+                      style={{ width: token.controlHeightSM }}
+                      role={props.refreshing ? 'status' : undefined}
+                      aria-label={props.refreshing ? listFeedback.refreshing : undefined}
+                    >
+                      <Spin size="small" spinning={props.refreshing} />
+                    </span>,
+                    ...(selected.length > 0 && reverseLookup
+                      ? [
+                          <BatchReverseActions
+                            key="batch-reverse"
+                            kind={lifecycleKind!}
+                            refreshing={props.refreshing}
+                            rows={batchRows}
+                            excluded={Object.values(props.selection.rows)
+                              .filter((row) => !row.eligible)
+                              .map((row) => ({
+                                id: String(row.id),
+                                number: row.number ?? '',
+                                reason: row.exclusionReason ?? '',
+                              }))}
+                            selectedCount={selected.length}
+                            onClear={() => setSelected([])}
+                          />,
+                        ]
+                      : []),
+                    ...(!props.exportInHeader
+                      ? [
+                          <ListExportPanel
+                            key="export"
+                            {...props}
+                            label={resultBar && selected.length > 0 ? '批量导出' : undefined}
+                          />,
+                        ]
+                      : []),
                   ]
-                : []),
-              ...(!props.exportInHeader ? [<ListExportPanel key="export" {...props} />] : []),
-            ]}
+            }
             scroll={{ x: layout.width, y: 480, scrollToFirstRowOnChange: false }}
             locale={{ emptyText: skeleton ? ' ' : (props.emptyText ?? LIST_EMPTY_TEXT) }}
             rowSelection={
@@ -229,7 +324,6 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     columnWidth: COLUMN_WIDTH.selection,
                   }
                 : {
-                    alwaysShowAlert: true,
                     selectedRowKeys: selected,
                     onChange: (keys) => {
                       if (!props.placeholder) setSelected(keys, currentSelectionRows);
@@ -244,12 +338,19 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     ),
                   }
             }
-            tableAlertRender={() => <span role="status">{props.tableLabels?.selection(selected.length) ?? `已选择 ${selected.length} 条；变更筛选将清空选择`}</span>}
-            tableAlertOptionRender={() => (
-              <Button type="link" onClick={() => setSelected([])}>
-                清空选择
-              </Button>
-            )}
+            {...(resultBar
+              ? { tableAlertRender: false, tableAlertOptionRender: false }
+              : {
+                  alwaysShowAlert: true,
+                  tableAlertRender: () => (
+                    <span role="status">{`已选择 ${selected.length} 条；变更筛选将清空选择`}</span>
+                  ),
+                  tableAlertOptionRender: () => (
+                    <Button type="link" onClick={() => setSelected([])}>
+                      清空选择
+                    </Button>
+                  ),
+                })}
             onRow={
               skeleton
                 ? undefined
@@ -263,6 +364,22 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                           return;
                         const href = props.rowHref?.(row);
                         if (href) navigate(href);
+                      },
+                      onDoubleClick: (event) => {
+                        if (
+                          props.placeholder ||
+                          !props.preview ||
+                          (event.target as HTMLElement).closest('a,button,input,[role="checkbox"]')
+                        )
+                          return;
+                        props.preview(row);
+                      },
+                      onKeyDown: (event) => {
+                        if (event.key !== ' ' || !props.preview) return;
+                        if (event.target instanceof Element && event.target.closest('a,button,input,[role="checkbox"]'))
+                          return;
+                        event.preventDefault();
+                        props.preview(row);
                       },
                     })
                   : onRow

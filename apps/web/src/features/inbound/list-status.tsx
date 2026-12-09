@@ -1,6 +1,9 @@
 import { Tag, Tooltip } from 'antd';
 import type { WebInboundRow } from '@wms/contracts';
 import { StatusTag } from '../../components/StatusTag';
+import { StatusTabs } from '../../components/BusinessList/status-tabs';
+import type { ListState } from '../../components/BusinessList/use-list-state';
+import { inboundListCopy as text, inboundStatusChoices as choices } from './list-copy';
 
 type Label = { text: string; hint: string };
 
@@ -47,5 +50,35 @@ export function InboundPostingStatus({
         {label.text}
       </Tag>
     </Tooltip>
+  );
+}
+
+/** P8-L：状态 tabs + 计数；计数来自列表 statusCounts，切换写 quickStatus，不新增确认动作。 */
+export function InboundStatusTabs({
+  state,
+  counts,
+  allCount,
+}: {
+  state: ListState;
+  counts?: Record<string, number> | null;
+  allCount?: number | null;
+}) {
+  const active = state.params.quickStatus ?? '';
+  const total = counts ? Object.values(counts).reduce((sum, value) => sum + value, 0) : undefined;
+  return (
+    <StatusTabs
+      ariaLabel={text.statusTabs}
+      choices={choices}
+      active={active}
+      counts={counts}
+      total={total}
+      allCount={allCount}
+      onChange={(value) => {
+        const next = { ...state.params };
+        if (value) next.quickStatus = value;
+        else delete next.quickStatus;
+        state.searchFor(next);
+      }}
+    />
   );
 }

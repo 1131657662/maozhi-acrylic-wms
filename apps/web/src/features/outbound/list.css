@@ -1,7 +1,9 @@
-.outbound-status-chips .ant-btn {
-  height: var(--wms-line-height-page-title);
-  border-radius: var(--wms-radius-control);
-  padding-inline: var(--wms-space-16);
+.business-status-tabs {
+  margin: 0;
+}
+
+.outbound-unknown-entry {
+  padding-inline: var(--wms-space-8);
 }
 
 .business-list [data-testid='outbound-table-shell'] .ant-table-wrapper .ant-table-tbody > tr[data-row-key] > td.ant-table-cell {
@@ -27,13 +29,7 @@
   line-height: var(--wms-line-height-auxiliary);
 }
 
-/* Default columns through remaining quantity, plus the pinned status and actions. */
-[data-testid='outbound-table-shell'] .ant-table-wrapper:has(th.business-list-row-number) {
-  --outbound-quantity-viewport: 976px;
-  max-inline-size: none;
-  margin-inline: clamp(
-    calc(-1 * var(--wms-space-16)),
-    calc((100% - var(--outbound-quantity-viewport)) / 2),
-    0px
-  );
+.outbound-status-warning {
+  margin-inline-start: var(--wms-space-4);
+  color: var(--wms-color-warning);
 }

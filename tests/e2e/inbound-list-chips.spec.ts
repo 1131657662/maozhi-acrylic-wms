@@ -14,7 +14,8 @@ const current = [
   ['cancelled', 'reversed', 'purchase'],
 ];
 const receiptNo = (index: number) => `${prefix}-${String(index).padStart(3, '0')}`;
-const group = (page: Page) => page.getByRole('group', { name: '入库状态快捷筛选' });
+const tabs = (page: Page) => page.getByRole('tablist');
+const tab = (page: Page, label: string) => tabs(page).getByRole('tab').filter({ hasText: label });
 const rows = (page: Page) => page.locator('tbody tr[data-row-key]');
 const total = (page: Page, count: number) =>
   expect(page.getByText(`查询结果 · ${count} 条`, { exact: true })).toBeVisible();
@@ -47,11 +48,12 @@ test.afterAll(async () => {
   }
 });
 
-test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) => {
+test('入库状态 tabs 计数、历史行与刷新返回', async ({ page }) => {
   await page.goto(`${listUrl}&pageSize=200`);
   await total(page, 119);
-  await expect(group(page).getByRole('button')).toHaveCount(5);
-  await expect(group(page).getByRole('button', { name: /^全\s*部$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs(page).getByRole('tab')).toHaveCount(5);
+  await expect(tab(page, '全部')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('status-count-all')).toHaveText('119');
   await expect(rows(page).locator('td[data-export-field="receiptNo"]').getByText('历史', { exact: true })).toHaveCount(
     114,
   );
@@ -66,17 +68,18 @@ test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) 
     ['已作废', 'voided', 1, 'delete'],
     ['已撤销', 'cancelled', 1, 'rollback'],
   ] as const) {
-    const chip = group(page).getByRole('button', { name: label, exact: true });
-    await chip.press('Space');
+    const target = tab(page, label);
+    await expect(page.getByTestId(`status-count-${status}`)).toHaveText(String(count));
+    await target.click();
     await total(page, count);
-    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await expect(target).toHaveAttribute('aria-selected', 'true');
     expect(new URL(page.url()).searchParams.get('quickStatus')).toBe(status);
     await expect(rows(page).getByText('历史', { exact: true })).toHaveCount(0);
     await expect(rows(page).locator(`[data-testid="status-tag"] .anticon-${icon}`)).toHaveCount(count);
   }
   const expected = page.url();
   await page.reload();
-  await expect(group(page).getByRole('button', { name: '已撤销' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tab(page, '已撤销')).toHaveAttribute('aria-selected', 'true');
   await rows(page)
     .getByRole('link', { name: receiptNo(4) })
     .click();
@@ -87,13 +90,14 @@ test('入库五项快捷筛选、历史计数与刷新返回', async ({ page }) 
 
 test('高级筛选叠加快捷状态，空结果重置全部条件', async ({ page }) => {
   await page.goto(`${listUrl}&quickStatus=pending`);
+  await expect(tab(page, '待确认入账')).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: /^筛选 / }).click();
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
   await drawer.getByRole('combobox', { name: '入账状态' }).click();
   await page.locator('.ant-select-item-option').getByText('历史记录（只读）', { exact: true }).click();
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
   await total(page, 0);
-  await expect(group(page).getByRole('button', { name: '待确认入账' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tab(page, '待确认入账')).toHaveAttribute('aria-selected', 'true');
   expect(new URL(page.url()).searchParams.get('quickStatus')).toBe('pending');
   await expect(page).toHaveURL(/postingState=legacy/);
   await page.getByRole('searchbox').fill('NO-MATCH-' + prefix);
@@ -118,9 +122,9 @@ test('跨页选择与禁用原因、切换范围及已入账全量 XLSX', async 
   await expect(reverse).toBeDisabled();
   await reverse.locator('..').focus();
   await expect(page.getByRole('tooltip')).toHaveText('选中单据均不可撤销');
-  await group(page).getByRole('button', { name: '已入账' }).click();
+  await tab(page, '已入账').click();
   await total(page, 2);
-  await expect(page.getByText('已选 0 条，切换筛选会清空选中', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^已选 \d+ 条$/)).toHaveCount(0);
   expect(new URL(page.url()).searchParams.get('page')).toBe('1');
   await page.getByRole('button', { name: /^导\s*出$/ }).click();
   await page.getByRole('radio', { name: '全部筛选结果 · 2 条' }).check();

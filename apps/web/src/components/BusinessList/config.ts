@@ -12,6 +12,8 @@ export interface BusinessListConfig<Row> {
   extra?: ReactNode;
   columns: ProColumns<Row>[];
   rowHref?: (row: Row) => string | undefined;
+  /** P8-L：双击/Space 打开只读快速预览。 */
+  preview?: (row: Row) => void;
   emptyText?: ReactNode;
   exportInHeader?: boolean;
   onExportOpen?: () => void;
@@ -27,6 +29,8 @@ export interface BusinessListConfig<Row> {
 export interface ListTableLabels {
   titleSuffix: ReactNode;
   selection: (count: number) => string;
+  /** P8-L：结果条上的当前查询全量合计（来自 API summary），不是当前页。 */
+  summary?: ReactNode;
 }
 
 /** Default "no rows" copy; owner-filtered lists replace it only when an owner is actually selected. */

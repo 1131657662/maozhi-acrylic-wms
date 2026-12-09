@@ -62,10 +62,104 @@
   border-radius: 4px;
   overflow: hidden;
 }
+.business-list .ant-pro-table-list-toolbar-container {
+  min-height: 52px;
+  align-items: center;
+}
+.business-list .ant-pro-table-list-toolbar-left,
+.business-list .ant-pro-table-list-toolbar-title {
+  min-width: 0;
+  flex: 1;
+}
+.business-list .ant-pro-table-list-toolbar-right {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+.business-list .business-list-batch-slot > :is(span, div) {
+  white-space: nowrap;
+}
+.business-list .business-list-title-group.business-list-selection-title {
+  gap: var(--wms-space-8);
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.business-list-selection-hint {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-weight: normal;
+}
+.business-list .business-status-tabs {
+  margin: 0;
+}
+.business-list .business-status-tabs .ant-tabs-nav {
+  margin: 0;
+}
+.business-list .business-status-tabs .ant-tabs-tab {
+  padding-block: var(--wms-space-8);
+}
+.business-status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+}
+.business-status-count {
+  min-width: calc(3 * var(--wms-space-8));
+  padding-inline: var(--wms-space-4);
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-background);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.business-status-tabs .ant-tabs-tab-active .business-status-count {
+  background: var(--wms-color-primary);
+  color: var(--wms-color-text-on-solid);
+}
+.business-preview-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+.business-preview-section-title {
+  margin: 0 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-body);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.business-preview-memo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--wms-color-text-secondary);
+}
+.business-preview-footer {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+.business-list-summary {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.business-list-page-hint {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+  white-space: nowrap;
+}
 .business-list-toolbar-slot {
   box-sizing: border-box;
   height: 34px;
   min-height: 34px;
   display: flex;
   align-items: center;
+}
+.business-list-export-proxy {
+  display: none;
 }

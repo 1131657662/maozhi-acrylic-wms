@@ -109,12 +109,11 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
 
   await todos.locator('[data-group="outbound"] h3 a').click();
   await expect(page.getByRole('heading', { name: '出库列表', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '待发货', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('待发货', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('tab').filter({ hasText: '待发货' })).toHaveAttribute('aria-selected', 'true');
   await page.goto('/outbound?quickStatus=pending&stale=true');
-  await expect(page.getByRole('button', { name: '待发货', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab').filter({ hasText: '待发货' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('扫码超时：仅看已扫码超时', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '计划中', exact: true }).click();
+  await page.getByRole('tab').filter({ hasText: '计划中' }).click();
   await expect(page).not.toHaveURL(/stale=true/);
   await screenshotWidths(page, 'p5-0-outbound-pending');
   await page.goto('/inbound?postingState=pending&history=live');

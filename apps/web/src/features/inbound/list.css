@@ -1,7 +1,5 @@
-.inbound-status-chips .ant-btn {
-  height: var(--wms-line-height-page-title);
-  border-radius: var(--wms-radius-control);
-  padding-inline: var(--wms-space-16);
+.business-status-tabs {
+  margin: 0;
 }
 [data-testid='inbound-table-shell'] td:is([data-export-field='receiptNo'], [data-export-field='packages'], [data-export-field='weightGrams']) {
   font-variant-numeric: tabular-nums;

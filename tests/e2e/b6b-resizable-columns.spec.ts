@@ -30,7 +30,7 @@ for (const kind of ['inbound', 'outbound'])
       expect(defaults.widths[numberKey]).toBe(220);
       expect(defaults.widths[packagesKey]).toBe(100);
       expect(defaults.widths.status).toBe(kind === 'inbound' ? 120 : 112);
-      expect(defaults.widths.action).toBe(kind === 'inbound' ? 150 : 120);
+      expect(defaults.widths.action).toBe(150);
       if (kind === 'inbound') expect(defaults.widths.postingState).toBe(120);
       await resizeColumn(page, packagesKey, 20);
       await expect
@@ -90,7 +90,7 @@ for (const kind of ['inbound', 'outbound'])
       expect(selected.rect).toEqual(unselected.rect);
       expect(selected.pageScrollWidth).toBe(width);
       await page.screenshot({ path: `${root}/${kind}-batch-${width}.png`, fullPage: true, animations: 'disabled' });
-      await list.getByRole('button', { name: '导出', exact: true }).click();
+      await list.getByRole('button', { name: '批量导出', exact: true }).click();
       await expect(page.getByRole('radio', { name: '选中记录 · 1 单' })).toBeVisible();
       await page.screenshot({ path: `${root}/${kind}-export-${width}.png`, fullPage: true, animations: 'disabled' });
       await page.keyboard.press('Escape');

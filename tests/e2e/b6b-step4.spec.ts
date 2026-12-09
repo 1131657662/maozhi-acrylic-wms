@@ -25,7 +25,7 @@ test('B6b Step 4 1440 导出面板显示命中明细范围和条数', async ({ p
   const list = page.getByTestId('inbound-list');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
-  await list.getByRole('button', { name: '导出', exact: true }).click();
+  await list.getByRole('button', { name: '批量导出', exact: true }).click();
   await expect(page.getByRole('radio', { name: '命中明细 · 2 行' })).toBeVisible();
   await page.getByRole('radio', { name: '命中明细 · 2 行' }).check();
   await expect(page.getByRole('radio', { name: '全部筛选结果 · 2 行' })).toBeVisible();

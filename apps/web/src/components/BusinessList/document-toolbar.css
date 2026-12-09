@@ -66,6 +66,9 @@
 .document-toolbar-conditions .ant-picker {
   width: 50%;
 }
+.document-toolbar-conditions .ant-picker.document-toolbar-range {
+  width: 100%;
+}
 .document-toolbar-conditions .ant-select {
   width: 100%;
 }

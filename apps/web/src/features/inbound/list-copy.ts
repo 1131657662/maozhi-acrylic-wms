@@ -24,6 +24,15 @@ export const inboundListCopy = {
   posting: '入账状态',
   allPosting: '全部入账状态',
   legacy: '历史记录（只读）',
+  missingVehicle: '未记录车号',
+  statusTabs: '入库状态筛选',
+  summaryAll: '全量',
+  summaryUnavailable: '汇总数据暂时不可用',
+  previewTitle: '快速预览',
+  previewLines: '商品明细',
+  previewDetail: '打开完整详情',
+  previewConfirm: '去核对入账',
+  previewClose: '关闭预览',
 };
 export const postingOptions = Object.entries(postingText).map(([value, label]) => ({
   value,

@@ -19,7 +19,7 @@ test('B6b 历史单可选择导出，撤销排除历史单并解释原因', asyn
   for (const document of documents.slice(1))
     await list.locator(`tr[data-row-key="${document.id}"]`).getByRole('checkbox').check();
   await expect(batch.getByRole('status')).toHaveText('可撤销 1 张 · 不可撤销 2 张（历史导入单据）');
-  await list.getByRole('button', { name: '导出', exact: true }).click();
+  await list.getByRole('button', { name: '批量导出', exact: true }).click();
   await page.getByRole('radio', { name: '选中记录 · 3 单' }).check();
   await page.getByRole('button', { name: '生成 XLSX' }).click();
   await downloadAndCompare(page, { kind: 'inbound', scope: 'mixed-history', expected });

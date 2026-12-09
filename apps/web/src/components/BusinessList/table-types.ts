@@ -36,6 +36,8 @@ export interface ListTableProps<Row> {
   exportInHeader?: boolean;
   tableSummary?: ListTableSummary<Row>;
   expandable?: TableProps<Row>['expandable'];
+  /** P8-L：双击/Space 的只读快速预览；缺省时双击仍进详情。 */
+  preview?: (row: Row) => void;
   /** Renders the real column pipeline (same visible columns/order/widths) with six placeholder rows. */
   skeleton?: boolean;
 }

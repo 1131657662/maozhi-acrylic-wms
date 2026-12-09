@@ -24,13 +24,12 @@ for (const width of [1440, 1280])
     await page.goto('/inbound');
     await expect(page.getByTestId('inbound-page-totals')).not.toHaveText('—');
     await expect(toolbar(page).locator('button:disabled')).toHaveCount(0);
-    const chips = page.getByRole('group', { name: '入库状态快捷筛选' });
+    const chips = page.getByRole('tablist');
     const bounds = await toolbar(page).boundingBox();
     const left = await toolbar(page).getByRole('searchbox').boundingBox();
     const right = await trigger(page).boundingBox();
     if (width === 1440) expect(bounds!.height).toBeLessThanOrEqual(88);
     if (width === 1440) expect(Math.abs(left!.y + left!.height / 2 - right!.y - right!.height / 2)).toBeLessThan(3);
-    await expect(chips.getByRole('button').first()).toHaveCSS('height', '28px');
     expect(
       (await page.getByTestId('list-results').boundingBox())!.y -
         (await chips.boundingBox())!.y -
@@ -83,7 +82,7 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
     .getByRole('button', { name: /重\s*置/ })
     .click();
   await expect(keyword).toHaveValue('');
-  await expect(page.getByRole('button', { name: /^全\s*部$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab').filter({ hasText: '全部' })).toHaveAttribute('aria-selected', 'true');
   await trigger(page).click();
   await page.getByRole('menuitem', { name: '待核对视图' }).click();
   await expect(keyword).toHaveValue('WL-RK-');
@@ -101,7 +100,7 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   await trigger(page).click();
   await expect(page.getByRole('menuitem', { name: '副本视图' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: '待核对视图' }).press('Enter');
-  await expect(page.getByRole('button', { name: '待确认入账', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab').filter({ hasText: '待确认入账' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('searchbox')).toHaveValue('WL-RK-');
   await expect(page.getByRole('columnheader', { name: '车号', exact: true })).toBeVisible();
   await expect(trigger(page)).toBeFocused();

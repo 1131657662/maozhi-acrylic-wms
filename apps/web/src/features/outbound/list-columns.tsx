@@ -1,8 +1,9 @@
-import { Tag } from 'antd';
+import { Tag, Tooltip } from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
 import { dateCorrectionCopy as dateText, DATE_CORRECTION_UI } from '../date-corrections/copy';
 import { documentExtraCopy } from '@wms/contracts';
 import type { ProColumns } from '@ant-design/pro-components';
-import { billTypeText, tonnes, type WebOutboundRow } from '@wms/contracts';
+import { billTypeText, knownStatus, tonnes, type WebOutboundRow } from '@wms/contracts';
 import { StatusTag } from '../../components/StatusTag';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
@@ -49,11 +50,40 @@ const tripHintColor: Record<TripHint, string> = {
   weight_pending: 'warning',
   cancelled: 'default',
 };
+const unknownStatusHint = '状态未记录或无法识别，不能发货，请核对原始单据';
 
+/** P8-L：状态列对非空但未识别的值给 warning + 原因；未识别计数只走 statusMissing=1 入口。 */
+function OutboundStatusCell({ row, hint }: { row: WebOutboundRow; hint?: TripHint }) {
+  const unknown = row.status != null && row.status !== '' && !knownStatus(row.status, 'outbound');
+  return (
+    <span className="outbound-status-cell">
+      <Tooltip title={unknown ? unknownStatusHint : undefined} trigger={['hover', 'focus']}>
+        <span tabIndex={unknown ? 0 : undefined} aria-label={unknown ? `未识别状态：${unknownStatusHint}` : undefined}>
+          <StatusTag status={row.status} />
+          {unknown && <WarningOutlined className="outbound-status-warning" aria-hidden />}
+        </span>
+      </Tooltip>
+      {hint && (
+        <Tag color={tripHintColor[hint]} data-testid={`trip-hint-${row.id}`}>
+          {tripHintText[hint]}
+        </Tag>
+      )}
+    </span>
+  );
+}
+
+/** P8-L：列表时间列统一完整年份 `YYYY-MM-DD HH:mm`；详情/审计可到秒。 */
+const listMinute = (iso: string) => formatTime(iso).slice(0, 16);
+
+/**
+ * P8-L 默认列序：复选框 → 序号 → 单号（三者连续左固定，序号 48px）；
+ * 客户/建单时间/三组数量/仓库/业务日期/单据类型/车牌/货主保持独立细列；状态与操作右固定。
+ */
 export const outboundColumns = (
   offset: number,
   tripHints: Map<string, TripHint> = new Map(),
 ): ProColumns<WebOutboundRow>[] => [
+  rowNumberColumn(offset),
   {
     title: '出库单号',
     dataIndex: 'orderNo',
@@ -68,8 +98,14 @@ export const outboundColumns = (
       </span>
     ),
   },
-  rowNumberColumn(offset),
   { title: text.customer, dataIndex: 'customerName', width: 120, ellipsis: { showTitle: false }, sorter: true },
+  {
+    title: '建单时间',
+    dataIndex: 'createdAt',
+    width: 180,
+    sorter: true,
+    render: (_, row) => listMinute(row.createdAt),
+  },
   quantityColumn(text.planned, 'plannedPackages', 'plannedWeightGrams'),
   quantityColumn(text.shipped, 'actualPackages', 'actualWeightGrams'),
   quantityColumn(text.remaining, 'remainingPackages', 'remainingWeightGrams'),
@@ -86,6 +122,8 @@ export const outboundColumns = (
     width: 130,
     render: (_, row) => billTypeText('outbound', row.billType),
   },
+  { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
+  { title: '货主', dataIndex: 'ownerName', width: 140, ellipsis: { showTitle: false } },
   {
     title: '商品反查',
     dataIndex: 'matchedSummary',
@@ -94,6 +132,7 @@ export const outboundColumns = (
     hideInSetting: true,
     render: (_, row) => <span data-testid="matched-summary">{matchedSummary(row.matchedLines)}</span>,
   },
+  { title: text.createdBy, dataIndex: 'createdBy', width: 120, hideInTable: true },
   {
     title: '状态',
     dataIndex: 'status',
@@ -105,35 +144,13 @@ export const outboundColumns = (
     onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     // 趟次提示来自列表行之外的查询，同一行对象也要随提示更新。
     shouldCellUpdate: () => true,
-    render: (_, row) => {
-      const hint = tripHints.get(row.id);
-      return (
-        <span className="outbound-status-cell">
-          <StatusTag status={row.status} />
-          {hint && (
-            <Tag color={tripHintColor[hint]} data-testid={`trip-hint-${row.id}`}>
-              {tripHintText[hint]}
-            </Tag>
-          )}
-        </span>
-      );
-    },
+    render: (_, row) => <OutboundStatusCell row={row} hint={tripHints.get(row.id)} />,
   },
-  { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
-  {
-    title: '建单时间',
-    dataIndex: 'createdAt',
-    width: 180,
-    sorter: true,
-    render: (_, row) => formatTime(row.createdAt),
-  },
-  { title: text.createdBy, dataIndex: 'createdBy', width: 120 },
-  { title: '货主', dataIndex: 'ownerName', width: 140, ellipsis: { showTitle: false } },
   {
     title: '操作',
     valueType: 'option',
     key: 'action',
-    width: 120,
+    width: 150,
     fixed: 'right',
     disable: { checkbox: true },
     render: (_, row) => <OutboundRowActions row={row} />,

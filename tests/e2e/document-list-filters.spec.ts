@@ -132,7 +132,7 @@ test('筛选结果、本页和跨页选中逐行核对 XLSX', async ({ page }) =
     ['page', '当前页 · 1 条', second],
     ['selected', '选中记录 · 2 单', [first[0]!, second[0]!]],
   ] as const) {
-    await list.getByRole('button', { name: /^导\s*出$/ }).click();
+    await list.getByRole('button', { name: /(批量)?导\s*出/ }).click();
     await page.getByRole('radio', { name: label }).check();
     await page.getByRole('button', { name: '生成 XLSX' }).click();
     await downloadAndCompare(page, { kind: 'inbound', scope: 'list-filters-' + scope, expected: [...expected] });

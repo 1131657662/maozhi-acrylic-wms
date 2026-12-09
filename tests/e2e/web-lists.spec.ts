@@ -46,8 +46,10 @@ for (const item of pages) {
     await screenshotWidths(page, 'b1b1-' + item.kind);
     const table = page.getByTestId(item.kind + '-list');
     await table.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
-    const selectedLabel = item.kind === 'inbound' ? '已选 1 条' : '已选择 1 条；变更筛选将清空选择';
-    await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
+    const p8List = item.kind === 'inbound' || item.kind === 'outbound';
+    const selectedLabel = '已选择 1 条；变更筛选将清空选择';
+    if (p8List) await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+    else await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
     if (item.kind === 'inbound' || item.kind === 'outbound') {
       await table.evaluate((root, kind) => {
         const left = root
@@ -67,7 +69,8 @@ for (const item of pages) {
       'data-row-key',
       String(expected.data.items[0].id),
     );
-    await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
+    if (p8List) await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+    else await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
     if (item.kind === 'stock') {
       // 查询页商品条件已改为主数据联想；无匹配走 URL 兼容旧文本参数。
       await page.goto('/stock/query?product=NO-MATCH');
@@ -92,7 +95,8 @@ for (const item of pages) {
               : '没有符合条件的记录，可调整筛选条件或重置后重试',
       ),
     ).toBeVisible();
-    await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);
+    if (p8List) await expect(page.getByText(/^已选 \d+ 条$/)).toHaveCount(0);
+    else await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);
     await page.getByRole('button', { name: item.kind === 'inbound' ? '重置筛选' : /^重\s*置$/ }).click();
     await expect(
       page

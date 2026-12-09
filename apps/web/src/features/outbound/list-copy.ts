@@ -2,7 +2,6 @@ export const receiptAnchor = 'outbound-receipt';
 export const dispatchAnchor = 'shipment-entry';
 export const outboundStatusChoices = [
   { value: '', label: '全部' },
-  { value: 'pending', label: '待发货' },
   { value: 'open', label: '计划中' },
   { value: 'partially_shipped', label: '部分发货' },
   { value: 'confirmed', label: '已出库' },
@@ -10,6 +9,10 @@ export const outboundStatusChoices = [
   { value: 'voided', label: '已作废（未入账）' },
   { value: 'cancelled', label: '已撤销' },
 ];
+/** 工作台「待发货」深链仍使用 quickStatus=pending；它不是状态 tab，到达时临时显示为当前项。 */
+export const outboundQuickOnlyLabels: Record<string, string> = {
+  pending: '待发货',
+};
 export const outboundListCopy = {
   history: '历史',
   title: '出库列表',
@@ -41,4 +44,15 @@ export const outboundListCopy = {
   viewScope: '保存当前条件、筛选、列设置和排序，不保存页码。',
   statusChips: '出库状态快捷筛选',
   empty: '暂无出库单',
+  statusTabs: '出库状态筛选',
+  unknownStatus: '未识别',
+  unknownHint: '状态未记录或无法识别，不能发货，请核对原始单据',
+  summaryAll: '全量',
+  summaryUnavailable: '汇总数据暂时不可用',
+  previewTitle: '快速预览',
+  previewLines: '商品明细',
+  previewDetail: '打开完整详情',
+  previewDispatch: '去发货',
+  previewReceipt: '查看回执',
+  previewClose: '关闭预览',
 };

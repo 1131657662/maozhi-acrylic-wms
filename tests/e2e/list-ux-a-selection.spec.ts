@@ -76,8 +76,9 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await expect(checkbox).not.toBeChecked();
     await row.focus();
     await page.keyboard.press('Space');
-    await expect(checkbox).toBeChecked();
-    await page.keyboard.press('Space');
+    await expect(page.getByTestId(`${kind}-preview`)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId(`${kind}-preview`)).toBeHidden();
     await expect(checkbox).not.toBeChecked();
     await checkbox.check();
     await page.waitForTimeout(350);
@@ -115,7 +116,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
     );
   });
 
-  test(`B7d ${kind} 双击最终选中并打开详情，焦点行Enter保持`, async ({ page }) => {
+  test(`B7d ${kind} 双击最终选中并打开只读预览，焦点行Enter进详情`, async ({ page }) => {
     const list = await baseline(page, kind);
     const row = list.locator('tbody tr[data-row-key]').first();
     const id = await row.getAttribute('data-row-key');
@@ -147,12 +148,13 @@ for (const kind of ['inbound', 'outbound'] as const) {
       await revealTableCell(cell);
       await page.evaluate(() => window.getSelection()?.removeAllRanges());
       await cell.dblclick({ delay: 60 });
-      await expect(page).toHaveURL(new RegExp(`/${kind}/${id}$`));
+      await expect(page.getByTestId(`${kind}-preview`)).toBeVisible();
+      await expect(page).toHaveURL(source);
       const changes: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem('row-selection-changes')!));
       expect(changes.at(-1)).toBe('true');
       expect(changes.filter((value) => value === 'false')).toHaveLength(initiallySelected ? 1 : 0);
-      await page.goBack();
-      await expect(page).toHaveURL(source);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId(`${kind}-preview`)).toBeHidden();
       await expect(row).toBeVisible();
     }
     await row.focus();

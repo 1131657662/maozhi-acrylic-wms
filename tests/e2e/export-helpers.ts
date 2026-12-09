@@ -54,6 +54,8 @@ function excelText(cell: ExcelJS.Cell): string {
   if (cell.numFmt === '0.0000' && typeof cell.value === 'number') return cell.value.toFixed(4);
   return cell.text;
 }
+// P8-L：屏幕时间列按 YYYY-MM-DD HH:mm，导出保留秒；对照时统一到分钟。
+const minute = (text: string) => text.replace(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):\d{2}$/, '$1');
 export async function downloadAndCompare(
   page: Page,
   input: { kind: string; scope: string; expected: Awaited<ReturnType<typeof screenRows>> },
@@ -73,8 +75,8 @@ export async function downloadAndCompare(
   const actual = input.expected.map((_row, i) =>
     input.expected[0]!.cells.map((_cell, c) => excelText(sheet.getCell(i + 2, c + 1))),
   );
-  const expected = input.expected.map((row) => row.cells.map((c) => c.text));
-  expect(actual).toEqual(expected);
+  const expected = input.expected.map((row) => row.cells.map((c) => minute(c.text)));
+  expect(actual.map((row) => row.map(minute))).toEqual(expected);
   const headers = page.getByTestId('export-fields');
   const labels = (sheet.getRow(1).values as string[]).slice(1);
   expect(await headers.textContent()).toBe('导出列顺序：' + labels.join('、'));

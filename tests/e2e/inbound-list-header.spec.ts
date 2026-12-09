@@ -47,7 +47,6 @@ test('入库本页合计只取显示行，等待与空页不同，跨页选择�
     await expect(totals(page)).toHaveText('—');
     first.resolve();
     const firstSum = await checkRowSum(page, 200);
-    await expect(page.getByText('已选 0 条，切换筛选会清空选中', { exact: true })).toBeVisible();
     await rows(page).first().getByRole('checkbox').check();
     await page.locator('li[title="2"]').click();
     await expect(totals(page)).toHaveText('—');
@@ -72,7 +71,7 @@ test('入库标题与工具按钮双宽，提示只在本次会话关闭', async
   await rows(page).first().getByRole('checkbox').check();
   const info = page.getByRole('alert').filter({ hasText: notice });
   const close = info.getByRole('button', { name: '关闭入库提示' });
-  const resultTitle = page.getByText('查询结果 · 1 条', { exact: true });
+  const resultTitle = page.getByText('已选 1 条', { exact: true });
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     for (const label of [resultTitle, totals(page), info.getByText(notice, { exact: true })]) {
@@ -87,7 +86,7 @@ test('入库标题与工具按钮双宽，提示只在本次会话关闭', async
     await expect(totals(page)).toHaveCSS('font-variant-numeric', 'tabular-nums');
     const totalBox = (await totals(page).boundingBox())!;
     const actions = [
-      page.getByRole('button', { name: /^导\s*出$/ }),
+      page.getByRole('button', { name: /(批量)?导\s*出/ }),
       page.getByRole('img', { name: 'reload', exact: true }),
     ];
     for (const action of actions) {

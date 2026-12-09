@@ -127,8 +127,11 @@ for (const width of [1440, 1280]) {
     await checkScroll(page, width);
     await gear(page).click();
     for (const label of ['入库单号', '登记时间', '原始状态', '操作']) await pin(page, label, 'middle');
-    await expect(panel(page).getByRole('tree')).toHaveCount(1);
-    await expect(page.locator('thead .ant-table-cell-fix')).toHaveCount(0);
+    await expect(panel(page).getByRole('tree')).toHaveCount(2);
+    // 序号仍按 P8-L 默认左固定，其余四列取消固定。
+    for (const key of ['receiptNo', 'createdAt', 'status', 'action'])
+      await expect(page.locator(`thead th[data-column-key="${key}"]`)).not.toHaveCSS('position', 'sticky');
+    await expect(page.locator('thead th[data-column-key="rowNumber"]')).toHaveCSS('position', 'sticky');
     await page.getByRole('heading', { name: '入库记录' }).click();
     await resetColumns(page, 'inbound');
     await expect.poll(saved).toEqual({});

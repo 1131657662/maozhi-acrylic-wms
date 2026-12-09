@@ -42,7 +42,7 @@ for (const width of [1440, 1280])
     const visibleFields =
       width === 1440
         ? ['customerName', 'plannedPackages', 'actualPackages', 'remainingPackages', 'status']
-        : ['remainingPackages', 'status'];
+        : ['plannedPackages', 'status'];
     for (const key of visibleFields) {
       const cell = row.locator(`td[data-export-field="${key}"]`);
       expect(
@@ -86,6 +86,14 @@ test('U05 状态动作、历史来源与建单人缺证', async ({ page }) => {
   await page.goto('/outbound?keyword=U05-');
   const list = page.getByTestId('outbound-list');
   const row = (i: number) => list.locator(`tr[data-row-key="U05-${i}"]`);
+  await list.getByRole('img', { name: 'setting', exact: true }).click();
+  await page.locator('.ant-tree-list-holder').evaluateAll((nodes) =>
+    nodes.forEach((node) => {
+      node.scrollTop = node.scrollHeight;
+    }),
+  );
+  await page.getByRole('treeitem').filter({ hasText: '建单人' }).locator('.ant-tree-checkbox').click();
+  await page.getByRole('heading', { name: '出库列表', exact: true }).click();
   await expect(row(0).getByTestId('status-tag')).toHaveText('计划中');
   for (const i of [0, 1]) await expect(row(i).getByRole('link', { name: '去发货' })).toBeVisible();
   await row(2).getByRole('button', { name: /更多/ }).click();
@@ -106,6 +114,8 @@ test('U05 状态动作、历史来源与建单人缺证', async ({ page }) => {
   await page.getByTestId('outbound-batch-actions').getByRole('status').hover();
   await expect(page.getByRole('tooltip').filter({ hasText: '单据已撤销' })).toBeVisible();
   await row(3).getByRole('cell', { name: '核对客户' }).dblclick();
+  await expect(page.getByTestId('outbound-preview')).toBeVisible();
+  await page.getByRole('dialog').getByRole('link', { name: '查看回执' }).click();
   await expect(page).toHaveURL(/U05-3#outbound-receipt$/);
   await page.getByRole('link', { name: /返回出库列表/ }).click();
   await row(4).press('Enter');
