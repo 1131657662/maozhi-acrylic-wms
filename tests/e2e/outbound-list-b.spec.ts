@@ -75,7 +75,7 @@ test('U05 发货定位和列表返回全程只读', async ({ page }) => {
   });
   await link.click();
   await expect(page.getByRole('region', { name: '本次实发' })).toBeFocused();
-  await expect(page.getByRole('button', { name: '本次发货', exact: true })).toBeInViewport();
+  await expect(page.getByRole('button', { name: '开始本次发货', exact: true })).toBeInViewport();
   await page.getByRole('link', { name: /返回出库列表/ }).click();
   await expect(page).toHaveURL(url);
   await expect(link).toBeVisible();

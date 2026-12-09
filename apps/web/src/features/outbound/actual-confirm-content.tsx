@@ -1,22 +1,102 @@
-import { Alert, Tag, Typography, Flex } from 'antd';
+import { Alert, Flex, Table, Tag, Typography } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { tonnes, type ActualQuantity, type LineDisposition, type ShipmentList } from '@wms/contracts';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { VehicleField } from '../master-data/vehicle-field';
-import { shipmentCopy as text } from './shipment-copy';
+import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
+
+type Row = ActualQuantity & { index: number };
+
+function disposition(line: ActualQuantity): LineDisposition {
+  return line.lineDisposition ?? 'unrecorded';
+}
+
+function Quantity({ packages, grams }: { packages: number; grams: number }) {
+  return (
+    <span className="shipment-confirm-quantity">
+      <span>
+        {packages} {text.packageUnit}
+      </span>
+      <span>
+        {tonnes(grams)} {text.tonneUnit}
+      </span>
+    </span>
+  );
+}
+
+function difference(line: Row, data: ShipmentList) {
+  const planned = data.lines[line.index]!;
+  if (line.actualPackages == null || line.actualWeightGrams == null) return text.empty;
+  return (
+    <ShipmentDifferenceValue
+      packages={line.actualPackages - planned.remainingPackages}
+      grams={line.actualWeightGrams - planned.remainingWeightGrams}
+    />
+  );
+}
+
+function ActualCell({ line }: { line: Row }) {
+  if (disposition(line) === 'not_shipped')
+    return (
+      <span>
+        <Tag>{text.notShipped}</Tag>
+      </span>
+    );
+  if (line.actualPackages == null || line.actualWeightGrams == null)
+    return (
+      <Typography.Text type="warning">
+        {text.quantityPartial(line.actualPackages ?? null, line.actualWeightGrams ?? null)}
+        {text.incompleteTag}
+      </Typography.Text>
+    );
+  return (
+    <div data-testid={`confirm-shipped-${line.lineId}`}>
+      <Quantity packages={line.actualPackages} grams={line.actualWeightGrams} />
+      {line.buckets?.length ? (
+        <Typography.Text type="secondary" data-testid="confirm-bucket-lines">
+          {text.bucketBreakdown(
+            line.buckets
+              .map(
+                (bucket) =>
+                  `${gramsToKilograms(bucket.pieceWeightGrams)} kg × ${bucket.pieces} ${text.pieceUnit}（${tonnes(bucket.pieces * bucket.pieceWeightGrams)} 吨）`,
+              )
+              .join('、'),
+          )}
+        </Typography.Text>
+      ) : null}
+    </div>
+  );
+}
+
+function ReasonCell({ line }: { line: Row }) {
+  if (disposition(line) === 'not_shipped')
+    return (
+      <Typography.Text type="secondary" data-testid={`confirm-not-shipped-${line.lineId}`}>
+        {line.notShippedReason?.trim() || text.notShippedNoReason}
+      </Typography.Text>
+    );
+  if (!line.overageReason?.trim()) return <Typography.Text type="secondary">{text.empty}</Typography.Text>;
+  return (
+    <Typography.Text>
+      {text.reason}：{line.overageReason}
+    </Typography.Text>
+  );
+}
 
 export function ActualConfirmContent({
   data,
   lines,
   tripLabel,
   confirmBlock,
+  subtitle,
 }: {
   data: ShipmentList;
   lines: ActualQuantity[];
   tripLabel?: string;
   confirmBlock?: string | null;
+  subtitle?: string;
 }) {
-  const disposition = (line: ActualQuantity): LineDisposition => line.lineDisposition ?? 'unrecorded';
   const shipped = lines.filter((line) => disposition(line) === 'shipped');
   const notShipped = lines.filter((line) => disposition(line) === 'not_shipped');
   const pending = lines.length - shipped.length - notShipped.length;
@@ -25,79 +105,90 @@ export function ActualConfirmContent({
   // P5-0：只有 shipped 行进入本次合计；not_shipped 保留本趟 0/0 记录，pending 行不参与。
   const packages = shipped.reduce((sum, line) => sum + (line.actualPackages ?? 0), 0);
   const grams = shipped.reduce((sum, line) => sum + (line.actualWeightGrams ?? 0), 0);
+  const rows: Row[] = lines
+    .map((line, index) => ({ ...line, index }))
+    .filter((line) => disposition(line) !== 'unrecorded');
+  const columns: TableColumnsType<Row> = [
+    { title: text.confirmLineNo, width: ui.confirmRowWidth, align: 'right', render: (_, line) => line.index + 1 },
+    {
+      title: text.confirmProduct,
+      width: ui.confirmProductWidth,
+      ellipsis: true,
+      render: (_, line) => data.lines[line.index]!.productName,
+    },
+    {
+      title: text.confirmPendingQuantity,
+      width: ui.confirmPendingWidth,
+      align: 'right',
+      render: (_, line) => {
+        const planned = data.lines[line.index]!;
+        return <Quantity packages={planned.remainingPackages} grams={planned.remainingWeightGrams} />;
+      },
+    },
+    {
+      title: text.confirmActualQuantity,
+      width: ui.confirmActualWidth,
+      align: 'right',
+      render: (_, line) => <ActualCell line={line} />,
+    },
+    {
+      title: text.confirmDifference,
+      width: ui.confirmDifferenceWidth,
+      align: 'right',
+      render: (_, line) => difference(line, data),
+    },
+    {
+      title: text.confirmReason,
+      width: ui.confirmReasonWidth,
+      render: (_, line) => <ReasonCell line={line} />,
+    },
+  ];
+  const totals: [string, string][] = [
+    [text.confirmPlan, text.quantity(data.plannedPackages, data.plannedWeightGrams)],
+    [text.confirmShipped, text.quantity(data.effectivePackages, data.effectiveWeightGrams)],
+    [text.confirmPending, text.quantity(data.remainingPackages, data.remainingWeightGrams)],
+    [
+      text.confirmActual,
+      incomplete.length ? text.confirmPendingValue : text.quantity(packages, grams),
+    ],
+  ];
   return (
     <Flex vertical gap="middle">
+      {subtitle ? (
+        <Typography.Text type="secondary" data-testid="confirm-subtitle">
+          {subtitle}
+        </Typography.Text>
+      ) : null}
       {tripLabel && (
         <Typography.Text strong data-testid="confirm-trip-label">
           {tripLabel}
         </Typography.Text>
       )}
+      <dl className="shipment-confirm-totals" data-testid="confirm-totals">
+        {totals.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       <VehicleField />
-      <Typography.Text strong>
+      <Typography.Text strong data-testid="confirm-total-line">
         {incomplete.length
           ? text.totalPending(shipped.length, notShipped.length)
           : text.total(shipped.length, text.quantity(packages, grams), notShipped.length)}
       </Typography.Text>
-      {lines.map((line, index) =>
-        disposition(line) === 'shipped' ? (
-          <div key={line.lineId} data-testid={`confirm-shipped-${line.lineId}`}>
-            <div>
-              <Typography.Text>{data.lines[index]!.productName}</Typography.Text>
-            </div>
-            <Typography.Text>
-              {line.actualPackages != null && line.actualWeightGrams != null
-                ? text.quantity(line.actualPackages, line.actualWeightGrams)
-                : `${text.quantityPartial(line.actualPackages ?? null, line.actualWeightGrams ?? null)}${text.incompleteTag}`}
-            </Typography.Text>
-            {line.buckets?.length ? (
-              <div data-testid="confirm-bucket-lines">
-                <Typography.Text type="secondary">
-                  {text.bucketBreakdown(
-                    line.buckets
-                      .map(
-                        (bucket) =>
-                          `${gramsToKilograms(bucket.pieceWeightGrams)} kg × ${bucket.pieces} ${text.pieceUnit}（${tonnes(bucket.pieces * bucket.pieceWeightGrams)} 吨）`,
-                      )
-                      .join('、'),
-                  )}
-                </Typography.Text>
-              </div>
-            ) : null}
-            {line.actualPackages != null && line.actualWeightGrams != null && (
-              <div>
-                <Typography.Text type="secondary">
-                  {text.difference}：
-                  <ShipmentDifferenceValue
-                    packages={line.actualPackages - data.lines[index]!.remainingPackages}
-                    grams={line.actualWeightGrams - data.lines[index]!.remainingWeightGrams}
-                  />
-                </Typography.Text>
-              </div>
-            )}
-            {line.overageReason && (
-              <Typography.Text>
-                {text.reason}：{line.overageReason}
-              </Typography.Text>
-            )}
-          </div>
-        ) : disposition(line) === 'not_shipped' ? (
-          <div key={line.lineId} data-testid={`confirm-not-shipped-${line.lineId}`}>
-            <Typography.Text>{data.lines[index]!.productName}</Typography.Text> <Tag>{text.notShipped}</Tag>
-            <div>
-              <Typography.Text type="secondary">
-                {line.notShippedReason?.trim() || text.notShippedNoReason}
-              </Typography.Text>
-            </div>
-          </div>
-        ) : (
-          <div key={line.lineId} data-testid={`confirm-pending-${line.lineId}`}>
-            <Typography.Text>{data.lines[index]!.productName}</Typography.Text>{' '}
-            <Tag color="warning">
-              {disposition(line) === 'weight_pending' ? text.weightPending : text.dispositionUnrecorded}
-            </Tag>
-          </div>
-        ),
-      )}
+      <Table<Row>
+        rowKey="lineId"
+        size="small"
+        pagination={false}
+        dataSource={rows}
+        columns={columns}
+        tableLayout="fixed"
+        scroll={{ y: ui.confirmTableHeight }}
+        locale={{ emptyText: text.confirmEmpty }}
+        data-testid="confirm-lines"
+      />
       {blocking > 0 ? (
         <Alert type="warning" showIcon title={text.confirmMissing(blocking)} />
       ) : (

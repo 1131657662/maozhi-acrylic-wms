@@ -28,6 +28,11 @@ interface Props {
   tripLabel: string;
   confirmBlock: string | null;
   closedLineIds: string[];
+  /** P8-D：确认弹窗标题用单号与客户/仓库副标题。 */
+  documentLabel: string;
+  subtitle?: string;
+  /** P8-D：成功后回到阅读态并聚焦本次发货记录。 */
+  onSaved?: () => void;
 }
 export function ShipmentEntry({
   id,
@@ -42,6 +47,9 @@ export function ShipmentEntry({
   tripLabel,
   confirmBlock,
   closedLineIds,
+  documentLabel,
+  subtitle,
+  onSaved,
 }: Props) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ActualForm>();
@@ -381,10 +389,13 @@ export function ShipmentEntry({
         tripId={tripId}
         tripLabel={tripLabel}
         confirmBlock={confirmBlock}
+        documentLabel={documentLabel}
+        subtitle={subtitle}
         close={() => setReview(null)}
         saved={() => {
           draft.saved();
           close();
+          onSaved?.();
         }}
       />
     </Form>

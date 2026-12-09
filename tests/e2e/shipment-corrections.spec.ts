@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { detailSchema, shipmentListSchema } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
+import { openDetailMore } from './shipment-ui-helpers';
 
 test('B5c-2 发货行更正后，详情实发、差异与列表显示有效量', async ({ page }) => {
   test.setTimeout(90000);
@@ -37,6 +38,7 @@ test('B5c-2 发货行更正后，详情实发、差异与列表显示有效量',
     };
     expect((await post(page, `/outbound/${order.id}/corrections`, input)).status()).toBe(422);
     await page.goto(`/outbound/${order.id}`);
+    await openDetailMore(page);
     await page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' }).click();
     const drawer = page.getByRole('dialog', { name: /数量更正/ });
     await drawer.getByLabel('选择发货批次').click();

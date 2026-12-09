@@ -42,11 +42,19 @@ for (const [state, label] of Object.entries({
     await expect(page.getByTestId('date-correction-panel')).toBeVisible();
     const editable = ['open', 'partially_shipped'].includes(state);
     await expect(page.getByRole('link', { name: '编辑计划' })).toHaveCount(editable ? 1 : 0);
-    await expect(page.getByRole('button', { name: /^(本次发货|继续发货)$/ })).toHaveCount(editable ? 1 : 0);
-    await expect(page.getByRole('button', { name: /^短\s*关$/ })).toHaveCount(state === 'partially_shipped' ? 1 : 0);
-    await expect(page.getByRole('button', { name: '数量更正' })).toHaveCount(
-      ['partially_shipped', 'confirmed', 'short_closed'].includes(state) ? 1 : 0,
+    await expect(page.getByRole('button', { name: /^(开始本次发货|继续发货)$/ })).toHaveCount(editable ? 1 : 0);
+    // P8-D：短关/数量更正收进「更多」，默认不渲染在页面上，也不与吸底主操作并排。
+    const actionable = ['open', 'partially_shipped', 'confirmed', 'short_closed'].includes(state);
+    await expect(page.getByTestId('document-bottom-actions').getByRole('button', { name: '更多' })).toHaveCount(
+      actionable ? 1 : 0,
     );
+    await expect(page.getByRole('button', { name: /^短\s*关$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '数量更正' })).toHaveCount(0);
+    if (state === 'partially_shipped') {
+      await page.getByTestId('document-bottom-actions').getByRole('button', { name: '更多' }).click();
+      await expect(page.locator('.ant-popover:visible').getByRole('button', { name: /^短\s*关$/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
     await expect(page.getByRole('button', { name: /打\s*印/ })).toHaveCount(1);
     await expect(page.getByRole('button', { name: '打印送货单' })).toBeDisabled();
     if (['cancelled', 'voided', 'audited'].includes(state)) {

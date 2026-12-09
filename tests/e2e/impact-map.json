@@ -45,6 +45,7 @@
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
+      "tests/e2e/inbound-detail.spec.ts",
       "tests/e2e/inbound-form.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
       "tests/e2e/inbound-list-b.spec.ts",
@@ -77,6 +78,7 @@
       "tests/e2e/line-batch-grade.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
+      "tests/e2e/outbound-detail.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
       "tests/e2e/outbound-editor-c.spec.ts",
       "tests/e2e/outbound-form.spec.ts",
@@ -96,6 +98,7 @@
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
+      "tests/e2e/outbound-shipping-confirm.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
     ],
     "apps/web/src/features/cycle-count/": [
@@ -406,6 +409,7 @@
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
+      "tests/e2e/inbound-detail.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
       "tests/e2e/inbound-list-b.spec.ts",
       "tests/e2e/inbound-list-chips.spec.ts",
@@ -452,6 +456,7 @@
       "tests/e2e/inventory-outbound.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
+      "tests/e2e/outbound-detail.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
       "tests/e2e/outbound-editor-c.spec.ts",
       "tests/e2e/outbound-editor-consistency.spec.ts",
@@ -465,6 +470,7 @@
       "tests/e2e/shipment-corrections.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
+      "tests/e2e/outbound-shipping-confirm.spec.ts",
       "tests/e2e/shipment-ui.spec.ts"
     ],
     "apps/api/src/features/trips/": [

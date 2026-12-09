@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { detailSchema, outboundBucketOptionsSchema, shipmentListSchema, type Detail } from '@wms/contracts';
 import { test } from './list-test';
 import { confirmReceipt, e2eDatabase, post, screenshotWidths } from './inventory-helpers';
+import { openDetailMore } from './shipment-ui-helpers';
 import { insertStockCell } from '../../scripts/stock-fixture';
 
 interface Seed {
@@ -99,7 +100,7 @@ async function createPieceOrder(page: Page, seed: Seed, planned: number[]): Prom
 }
 
 async function enterShipment(page: Page) {
-  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
+  await page.getByRole('button', { name: /^(开始本次发货|本次发货|继续发货)$/ }).click();
   await expect(page.getByTestId('bucket-options-table').first()).toBeVisible();
 }
 
@@ -181,6 +182,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
     await screenshotWidths(page, 'p3-3b2a-bucket-record');
 
     // 撤销：分层预览按原桶键反向（件重桶行不显示成 0 包 0 吨）。
+    await openDetailMore(page);
     await page.getByRole('button', { name: '核对撤销误确认' }).click();
     const drawer = page.getByRole('dialog', { name: /撤销误确认/ });
     await expect(drawer).toContainText('件重桶 · 305.5 kg');
@@ -316,6 +318,7 @@ test('P3-3b2a 件重桶更正按原桶键回加件数，发货记录有效件数
     await confirmShipment(page);
 
     // 更正抽屉：件重行按原桶键填写更正后绝对件数，包数/吨数由桶件数汇总。
+    await openDetailMore(page);
     await page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' }).click();
     const drawer = page.getByRole('dialog', { name: /数量更正/ });
     await expect(drawer.getByTestId('correction-buckets')).toContainText('305.5 kg');

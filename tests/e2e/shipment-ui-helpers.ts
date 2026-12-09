@@ -23,9 +23,15 @@ export async function shipmentOrder(page: Page, multi = false): Promise<Detail> 
   }
 }
 export async function inputShipment(page: Page, packages: number, tonnes: string): Promise<void> {
-  await page.getByRole('button', { name: /^(本次发货|继续发货)$/ }).click();
+  await page.getByRole('button', { name: /^(开始本次发货|本次发货|继续发货)$/ }).click();
   await page.getByRole('spinbutton', { name: '本次实发包数 1', exact: true }).fill(String(packages));
   await page.getByRole('spinbutton', { name: '本次实发吨数 1', exact: true }).fill(tonnes);
+}
+
+/** P8-D：短关/数量更正/撤销收进详情「更多」，先展开再点具体动作。 */
+export async function openDetailMore(page: Page): Promise<void> {
+  await page.getByTestId('document-bottom-actions').getByRole('button', { name: '更多', exact: true }).click();
+  await expect(page.locator('.ant-popover:visible')).toBeVisible();
 }
 /** P5-0 四态：选择某行本趟状态（实发 / 本趟未装 / 待补重量）。 */
 export async function setLineDisposition(

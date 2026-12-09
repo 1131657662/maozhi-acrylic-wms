@@ -153,6 +153,19 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
+/* P8-D：入库摘要带一行 6 项（有数量更正时 7 项换行）。 */
+.object-facts--inbound dl,
+.object-facts--inbound dl:last-child {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: row;
+  gap: var(--wms-space-8) var(--wms-space-16);
+}
+@media (max-width: 1439px) {
+  .object-facts--inbound dl,
+  .object-facts--inbound dl:last-child {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .object-sections h2,
 .object-main h2 {
   margin: 0 0 var(--wms-space-8);

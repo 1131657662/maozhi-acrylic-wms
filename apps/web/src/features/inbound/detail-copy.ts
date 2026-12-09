@@ -62,6 +62,7 @@ export const detailCopy = {
   rows: '明细行数',
   packages: '总包数',
   tonnes: '总吨数',
+  packagesTonnes: '包 / 吨',
   linesTitle: (count: number) => `商品明细 · ${count} 行`,
 };
 
