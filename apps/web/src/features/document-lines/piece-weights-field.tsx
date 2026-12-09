@@ -109,7 +109,7 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
         okText={copy.confirm}
         cancelText={copy.cancel}
         okButtonProps={{ 'aria-label': copy.confirm }}
-        width={640}
+        width={720}
       >
         <Typography.Paragraph type="secondary">{copy.dialogHint}</Typography.Paragraph>
         <div className="piece-weight-entry">

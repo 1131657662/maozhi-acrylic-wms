@@ -22,6 +22,8 @@
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/custom-fields.spec.ts",
+      "tests/e2e/form-dropdowns.spec.ts",
+      "tests/e2e/inbound-form.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
       "tests/e2e/master-dropdown.spec.ts",
       "tests/e2e/master-first-page.spec.ts",
@@ -34,6 +36,7 @@
       "tests/e2e/owner-filter.spec.ts",
       "tests/e2e/product-batches.spec.ts",
       "tests/e2e/product-code-hidden.spec.ts",
+      "tests/e2e/outbound-form.spec.ts",
       "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
     ],
     "apps/web/src/features/inbound/": [
@@ -42,6 +45,7 @@
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/inbound-delete-confirm.spec.ts",
       "tests/e2e/inbound-detail-c.spec.ts",
+      "tests/e2e/inbound-form.spec.ts",
       "tests/e2e/inbound-line-details.spec.ts",
       "tests/e2e/inbound-list-b.spec.ts",
       "tests/e2e/inbound-list-chips.spec.ts",
@@ -60,7 +64,12 @@
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
-    "apps/web/src/features/document-lines/": ["tests/e2e/line-batch-grade.spec.ts", "tests/e2e/master-b6a.spec.ts"],
+    "apps/web/src/features/document-lines/": [
+      "tests/e2e/inbound-form.spec.ts",
+      "tests/e2e/line-batch-grade.spec.ts",
+      "tests/e2e/master-b6a.spec.ts",
+      "tests/e2e/outbound-form.spec.ts"
+    ],
     "apps/web/src/features/outbound/": [
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
@@ -70,6 +79,7 @@
       "tests/e2e/outbound-detail-c.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
       "tests/e2e/outbound-editor-c.spec.ts",
+      "tests/e2e/outbound-form.spec.ts",
       "tests/e2e/outbound-editor-consistency.spec.ts",
       "tests/e2e/outbound-list-b.spec.ts",
       "tests/e2e/outbound-list.spec.ts",

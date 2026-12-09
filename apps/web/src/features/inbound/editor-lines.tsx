@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { masterDataKeys } from '../master-data/keys';
 import { useMasterItem } from '../master-data/use-master-item';
-import { Form, Popconfirm } from 'antd';
+import { App, Form, Popconfirm } from 'antd';
 import { gramsToTonnes, tonnesToGrams } from '../../lib/weight-input';
 import { HintIconButton } from '../../components/HintIconButton';
 import { MasterSelect } from '../master-data/select';
@@ -34,11 +34,56 @@ function rejectSignedOrExponentialPaste(event: ClipboardEvent<HTMLInputElement>)
 }
 function LineFields({ index, ownerCode, onAdd }: { index: number; ownerCode?: string; onAdd: () => void }) {
   const form = Form.useFormInstance();
+  const { modal } = App.useApp();
   const code = Form.useWatch(['lines', index, 'productCode'], form);
   const mode = Form.useWatch<LineMeasureMode | undefined>(['lines', index, 'measureMode'], form) ?? 'package_tonne';
   const pieceMode = mode === 'piece_weight';
   const product = useMasterItem('products', code);
   const client = useQueryClient();
+  const previousProduct = useRef<string | undefined>(undefined);
+  const skipProduct = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const previous = previousProduct.current;
+    previousProduct.current = code;
+    if (previous === undefined || previous === code) return;
+    if (skipProduct.current === code) {
+      skipProduct.current = undefined;
+      return;
+    }
+    const row = (form.getFieldValue(['lines', index]) as ReceiptLine | undefined) ?? {};
+    // 换商品后批次/等级/件重不再属于该行商品；已有数量时先确认，取消不丢输入。
+    const dirty = Boolean(
+      row.batchId || row.grade || row.pieceWeightsGrams?.length || row.packages || row.weightTonnes,
+    );
+    const clearMeasure = () => {
+      const rows = (form.getFieldValue('lines') as ReceiptLine[] | undefined) ?? [];
+      form.setFieldsValue({
+        lines: rows.map((item, position) =>
+          position === index ? { ...item, batchId: null, grade: null, pieceWeightsGrams: undefined } : item,
+        ),
+      });
+    };
+    if (!dirty) {
+      clearMeasure();
+      return;
+    }
+    void (async () => {
+      const ok = await modal.confirm({
+        title: text.productSwitchTitle,
+        content: text.productSwitchContent,
+        okText: text.productSwitchOk,
+        cancelText: text.cancel,
+        okButtonProps: { type: 'default' },
+        autoFocusButton: 'cancel',
+      });
+      if (ok) clearMeasure();
+      else {
+        skipProduct.current = previous;
+        previousProduct.current = previous;
+        form.setFieldValue(['lines', index, 'productCode'], previous);
+      }
+    })();
+  }, [code, form, index, modal]);
   return (
     <>
       <div
@@ -77,6 +122,7 @@ function LineFields({ index, ownerCode, onAdd }: { index: number; ownerCode?: st
           <MasterSelect
             catalog="products"
             owner={ownerCode ? [ownerCode] : undefined}
+            createOwnerCode={ownerCode}
             disabled={!ownerCode}
             placeholder={ownerCode ? text.searchProduct : text.chooseOwnerFirst}
             dropdownCreateLabel={text.createProduct}
@@ -163,34 +209,80 @@ function LineFields({ index, ownerCode, onAdd }: { index: number; ownerCode?: st
  */
 function LineMeasureRow({ index, ownerCode }: { index: number; ownerCode?: string }) {
   const form = Form.useFormInstance();
+  const { modal } = App.useApp();
   const code = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
   const mode = Form.useWatch<LineMeasureMode | undefined>(['lines', index, 'measureMode'], form) ?? 'package_tonne';
   const pieces = Form.useWatch<number[] | undefined>(['lines', index, 'pieceWeightsGrams'], form);
   const previousMode = useRef(mode);
+  // 确认弹窗未决时不要先同步/清空，保证「取消不丢输入」。
+  const confirming = useRef(false);
+  // 只有用户主动点计量模式才确认；模板/草稿回填与复制行不算切换。
+  const userToggled = useRef(false);
   useEffect(() => {
-    if (previousMode.current === mode) return;
+    const previous = previousMode.current;
+    if (previous === mode) return;
     previousMode.current = mode;
-    if (mode !== 'piece_weight') {
+    const byUser = userToggled.current;
+    userToggled.current = false;
+    const packages = form.getFieldValue(['lines', index, 'packages']) as number | undefined;
+    const weight = form.getFieldValue(['lines', index, 'weightTonnes']) as number | undefined;
+    const currentPieces = form.getFieldValue(['lines', index, 'pieceWeightsGrams']) as number[] | undefined;
+    const lostInput = previous === 'piece_weight' ? Boolean(currentPieces?.length) : Boolean(packages || weight);
+    const apply = () => {
+      if (mode === 'piece_weight') {
+        // 切到按件重：件数/吨数按已录件重自动统计，替代另一侧手填值。
+        const next = form.getFieldValue(['lines', index, 'pieceWeightsGrams']) as number[] | undefined;
+        form.setFieldValue(['lines', index, 'packages'], next?.length ?? 0);
+        form.setFieldValue(['lines', index, 'weightTonnes'], next?.length ? gramsToTonnes(piecesTotalGrams(next)) : 0);
+        return;
+      }
       form.setFieldValue(['lines', index, 'pieceWeightsGrams'], undefined);
+    };
+    if (!lostInput || !byUser) {
+      apply();
       return;
     }
-    form.setFieldValue(['lines', index, 'packages'], pieces?.length ?? 0);
-    form.setFieldValue(['lines', index, 'weightTonnes'], pieces?.length ? gramsToTonnes(piecesTotalGrams(pieces)) : 0);
+    confirming.current = true;
+    void (async () => {
+      const ok = await modal.confirm({
+        title: text.measureSwitchTitle,
+        content: text.measureSwitchContent,
+        okText: text.measureSwitchOk,
+        cancelText: text.cancel,
+        okButtonProps: { type: 'default' },
+        autoFocusButton: 'cancel',
+      });
+      confirming.current = false;
+      if (ok) {
+        apply();
+        return;
+      }
+      previousMode.current = previous;
+      form.setFieldValue(['lines', index, 'measureMode'], previous);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在计量模式切换时同步
-  }, [mode]);
+  }, [mode, form, index, modal]);
   useEffect(() => {
+    if (confirming.current) return;
     if (mode !== 'piece_weight') return;
     form.setFieldValue(['lines', index, 'packages'], pieces?.length ?? 0);
     form.setFieldValue(['lines', index, 'weightTonnes'], pieces?.length ? gramsToTonnes(piecesTotalGrams(pieces)) : 0);
   }, [form, index, mode, pieces]);
   return (
-    <LineMeasureFields
-      namePrefix={[]}
-      watchPrefix={['lines', index]}
-      ownerCode={ownerCode}
-      productCode={code}
-      withPieceWeights
-    />
+    <div
+      className="receipt-line-measure-events"
+      onClickCapture={(event) => {
+        if (event.target instanceof Element && event.target.closest('.ant-segmented')) userToggled.current = true;
+      }}
+    >
+      <LineMeasureFields
+        namePrefix={[]}
+        watchPrefix={['lines', index]}
+        ownerCode={ownerCode}
+        productCode={code}
+        withPieceWeights
+      />
+    </div>
   );
 }
 
@@ -223,26 +315,65 @@ function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabl
 
 export function ReceiptLines({ busy }: { busy: boolean }) {
   const form = Form.useFormInstance();
+  const { modal } = App.useApp();
   const ownerCode = Form.useWatch<string | undefined>('ownerCode', form);
+  const contactId = Form.useWatch<string | undefined>('contactId', form);
   const previousOwner = useRef<string | undefined>(undefined);
+  const skipOwner = useRef<string | undefined>(undefined);
+  const contactByOwner = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (contactId && ownerCode) contactByOwner.current[ownerCode] = contactId;
+  }, [contactId, ownerCode]);
   useEffect(() => {
     const previous = previousOwner.current;
     previousOwner.current = ownerCode;
-    // 新单切换货主：已选商品/批次/等级不再属于新货主，清空后让用户重选。
-    if (!previous || previous === ownerCode) return;
+    if (previous === undefined || previous === ownerCode) return;
+    if (skipOwner.current === ownerCode) {
+      skipOwner.current = undefined;
+      return;
+    }
     const rows = (form.getFieldValue('lines') as ReceiptLine[] | undefined) ?? [];
-    form.setFieldsValue({
-      lines: rows.map((row) => ({
-        ...row,
-        productCode: undefined,
-        batchId: null,
-        grade: null,
-        // 切货主后清空计量选择，让新行按新货主有效默认重新解析（不能沿用旧货主模式）。
-        measureMode: null,
-        pieceWeightsGrams: undefined,
-      })),
-    });
-  }, [form, ownerCode]);
+    const clearRows = () => {
+      // 新单切换货主：已选商品/批次/等级/件重不再属于新货主，清空后让用户重选。
+      form.setFieldsValue({
+        lines: rows.map((row) => ({
+          ...row,
+          productCode: undefined,
+          batchId: null,
+          grade: null,
+          // 切货主后清空计量选择，让新行按新货主有效默认重新解析（不能沿用旧货主模式）。
+          measureMode: null,
+          pieceWeightsGrams: undefined,
+        })),
+      });
+    };
+    // 没有已填商品行时不存在跨货主数据，直接清空。
+    if (!rows.some((row) => row?.productCode)) {
+      clearRows();
+      return;
+    }
+    void (async () => {
+      const ok = await modal.confirm({
+        title: text.ownerSwitchTitle,
+        content: text.ownerSwitchContent,
+        okText: text.ownerSwitchOk,
+        cancelText: text.cancel,
+        okButtonProps: { type: 'default' },
+        autoFocusButton: 'cancel',
+      });
+      if (ok) {
+        clearRows();
+        return;
+      }
+      // 取消恢复原货主与送货人，行内输入保持不变。
+      skipOwner.current = previous;
+      previousOwner.current = previous;
+      form.setFieldsValue({
+        ownerCode: previous,
+        ...(contactByOwner.current[previous] ? { contactId: contactByOwner.current[previous] } : {}),
+      });
+    })();
+  }, [form, ownerCode, modal]);
   const headings = [text.sequence, text.product, text.packages, text.tonnes, documentExtraCopy.lineMemo, text.action];
   return (
     <section className="receipt-section">
@@ -288,7 +419,13 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                       icon={<CopyOutlined />}
                       disabled={busy || count >= maxLines}
                       aria-label={text.copyRow(index)}
-                      onClick={() => actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1)}
+                      onClick={() => {
+                        if (busy || count >= maxLines) return;
+                        actions.add({ ...form.getFieldValue(['lines', index]) }, index + 1);
+                        requestAnimationFrame(() =>
+                          form.scrollToField(['lines', index + 1, 'productCode'], { focus: true, block: 'nearest' }),
+                        );
+                      }}
                     />
                     <LineDeleteButton
                       index={index}

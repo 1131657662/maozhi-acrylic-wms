@@ -62,10 +62,13 @@ export function ProductEditor({
   editing,
   onClose,
   onSaved,
+  lockOwnerCode,
 }: {
   editing: MasterItem | null;
   onClose: () => void;
   onSaved: (item: MasterItem) => void;
+  /** P8-F：从单据行新建商品时预填并锁定当前货主。 */
+  lockOwnerCode?: string;
 }) {
   const { message } = App.useApp();
   const create = useCreateMasterItem();
@@ -112,7 +115,7 @@ export function ProductEditor({
       title={editing ? `${editing.name} · ${t.edit}` : t.newProductTitle}
       open
       width={MASTER_DRAWER_SIZE}
-      initialValues={initialOf(editing)}
+      initialValues={initialOf(editing) ?? (lockOwnerCode ? { ownerCode: lockOwnerCode } : undefined)}
       onOpenChange={(next) => {
         if (!next) void draft.leave(onClose);
       }}
@@ -128,10 +131,14 @@ export function ProductEditor({
         name="ownerCode"
         label={t.owner}
         rules={[{ required: true, message: t.ownerRequired }]}
-        extra={editing ? '商品建档后所属货主不可修改' : undefined}
+        extra={editing ? '商品建档后所属货主不可修改' : lockOwnerCode ? '按当前单据货主建档；保存后自动选用' : undefined}
       >
         {/* 不预选默认货主：新商品必须显式选择货主（P1-3 起不再回退默认货主）。 */}
-        <MasterSelect catalog="owners" disabled={Boolean(editing)} dropdownCreateLabel="新建货主" />
+        <MasterSelect
+          catalog="owners"
+          disabled={Boolean(editing) || Boolean(lockOwnerCode)}
+          dropdownCreateLabel="新建货主"
+        />
       </ProForm.Item>
       <ProFormText name="name" label={t.productName} rules={[{ required: true, whitespace: true }]} />
       <ProFormText name="model" label={t.spec} rules={[{ required: true, whitespace: true }]} />

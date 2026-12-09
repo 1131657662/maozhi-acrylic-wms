@@ -34,7 +34,17 @@ export function ReceiptFields() {
             options={[...inboundBillTypeOptions]}
             rules={[{ required: true }]}
           />
-
+          <div className="receipt-field-wide">
+            <ProFormTextArea
+              name="memo"
+              label={text.memo}
+              fieldProps={{
+                rows: 2,
+                maxLength: DOCUMENT_EXTRA_LIMITS.memo,
+                showCount: memo.length >= DOCUMENT_EXTRA_LIMITS.memo * 0.9,
+              }}
+            />
+          </div>
         </div>
       </section>
       <section className="receipt-group">
@@ -59,7 +69,6 @@ export function ReceiptFields() {
           <ProFormText name="deliveryNo" label={text.deliveryNo} placeholder={text.optional} fieldProps={{ maxLength: 100 }} />
         </div>
       </section>
-      <ProFormTextArea name="memo" label={text.memo} fieldProps={{ rows: 2, maxLength: DOCUMENT_EXTRA_LIMITS.memo, showCount: memo.length >= DOCUMENT_EXTRA_LIMITS.memo * 0.9 }} />
     </section>
   );
 }

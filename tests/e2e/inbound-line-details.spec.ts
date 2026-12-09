@@ -30,16 +30,23 @@ test('入库三个下拉内建档，商品回填发起行', async ({ page }) => 
   await create.press('Enter');
   const drawer = page.getByRole('dialog');
   // P2-1：商品按「货主 + 品名 + 规格」建档，界面不再填写内部编码（新商品 code 即 UUID，不展示）。
-  await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+  // P8-F：从行内新建商品时预填并锁定当前货主，保存后自动选中。
+  await expect(drawer.getByLabel('货主', { exact: true })).toBeDisabled();
+  await expect(
+    drawer.locator('.ant-form-item').filter({ hasText: '货主' }).first().locator('.ant-select-content'),
+  ).toContainText('合成货主');
   await drawer.getByLabel('品名', { exact: true }).fill('明细建档样本');
   await drawer.getByLabel('规格', { exact: true }).fill('1.5dtex * 38mm');
   await drawer.getByRole('button', { name: /保\s*存/ }).click();
   await expect(drawer).toHaveCount(0);
   await expect(rows.first()).toContainText('ACR-032');
   await expect(rows.nth(1)).toContainText('明细建档样本');
-  // 内部 UUID 编码不上屏。
-  await expect(rows.nth(1)).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  // 内部 UUID 编码不上屏：只看选择器可见内容（行内无障碍播报节点不算界面文案）。
+  const selectedLabel = rows.nth(1).locator('.ant-select-content').first();
+  await expect(selectedLabel).toContainText('明细建档样本');
+  expect(await selectedLabel.innerText()).not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+  );
 });
 
 async function checkNumericField(input: Locator, placeholder: string) {

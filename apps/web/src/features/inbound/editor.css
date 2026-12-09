@@ -63,6 +63,9 @@
 .receipt-fields > * {
   min-width: 0;
 }
+.receipt-field-wide {
+  grid-column: 1 / -1;
+}
 .receipt-fields .ant-form-item {
   margin-block-end: 0;
 }
@@ -100,6 +103,11 @@
 }
 .receipt-submit .receipt-totals span { font-weight: var(--wms-font-weight-semibold); }
 @media (max-width: 1280px) {
+  .receipt-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
   .receipt-fields {
     grid-template-columns: minmax(0, 1fr);
   }

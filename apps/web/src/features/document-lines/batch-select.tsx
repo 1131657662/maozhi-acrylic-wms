@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Select } from 'antd';
+import type { RefSelectProps } from 'antd/es/select';
 import { batchKeys } from '../master-data/batches/use-batches';
+import { BatchEditor } from '../master-data/batches/batch-editor';
 import { useMasterItem } from '../master-data/use-master-item';
 import { lineMeasureCopy as copy } from './copy';
 
@@ -21,6 +23,8 @@ export function LineBatchSelect({ ownerCode, productCode, value, onChange, disab
   const product = useMasterItem('products', productCode);
   const productId = product.data?.id;
   const enabled = Boolean(ownerCode && productId);
+  const [creating, setCreating] = useState(false);
+  const select = useRef<RefSelectProps>(null);
   const query = useQuery({
     ...batchKeys.list({
       owner: ownerCode ? [ownerCode] : [],
@@ -54,33 +58,70 @@ export function LineBatchSelect({ ownerCode, productCode, value, onChange, disab
   }));
   if (value && !selectable.some((batch) => batch.id === value)) options.unshift({ value, label: copy.batchUnknown });
 
+  const create = enabled && !disabled ? (
+    <Button
+      type="link"
+      size="small"
+      aria-label={copy.newBatch}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => setCreating(true)}
+    >
+      ＋ {copy.newBatch}
+    </Button>
+  ) : null;
   return (
-    <Select<string>
-      className="line-batch-select"
-      value={value ?? undefined}
-      onChange={(next) => onChange?.(next ?? null)}
-      allowClear
-      showSearch
-      optionFilterProp="label"
-      options={options}
-      disabled={disabled || !enabled}
-      loading={query.isLoading}
-      placeholder={enabled ? copy.batchPlaceholder : copy.batchNeedsParties}
-      aria-label={copy.batch}
-      notFoundContent={
-        query.isError ? (
-          <span className="line-batch-failed">
-            {copy.batchFailed}
-            <Button type="link" size="small" onClick={() => void query.refetch()}>
-              {copy.retry}
-            </Button>
-          </span>
-        ) : enabled ? (
-          copy.batchEmpty
-        ) : (
-          copy.batchNeedsParties
-        )
-      }
-    />
+    <>
+      <Select<string>
+        className="line-batch-select"
+        ref={select}
+        value={value ?? undefined}
+        onChange={(next) => onChange?.(next ?? null)}
+        allowClear
+        showSearch
+        optionFilterProp="label"
+        options={options}
+        disabled={disabled || !enabled}
+        loading={query.isLoading}
+        placeholder={enabled ? copy.batchPlaceholder : copy.batchNeedsParties}
+        aria-label={copy.batch}
+        popupRender={(menu) => (
+          <div className="line-batch-popup">
+            {menu}
+            {create && <div className="line-batch-create">{create}</div>}
+          </div>
+        )}
+        notFoundContent={
+          query.isError ? (
+            <span className="line-batch-failed">
+              {copy.batchFailed}
+              <Button type="link" size="small" onClick={() => void query.refetch()}>
+                {copy.retry}
+              </Button>
+            </span>
+          ) : enabled ? (
+            <span className="line-batch-failed">
+              {copy.batchEmpty}
+              {create}
+            </span>
+          ) : (
+            copy.batchNeedsParties
+          )
+        }
+      />
+      {creating && (
+        <BatchEditor
+          editing={null}
+          initialOwnerCode={ownerCode}
+          initialProductId={productId}
+          lockParties
+          onClose={() => setCreating(false)}
+          onSaved={(item) => {
+            setCreating(false);
+            onChangeRef.current?.(item.id);
+            window.setTimeout(() => select.current?.focus(), 0);
+          }}
+        />
+      )}
+    </>
   );
 }

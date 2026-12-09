@@ -27,8 +27,10 @@ interface Props {
   canCreate?: boolean;
   /** 商品候选按货主过滤（批次抽屉 P2-2）；其他 catalog 忽略。 */
   owner?: string[];
+  /** P8-F：从单据行新建商品时预填并锁定当前货主，保存后自动选用。 */
+  createOwnerCode?: string;
 }
-export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, owner, ...props }: Props) {
+export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, owner, createOwnerCode, ...props }: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
   // P5-3：商品选择器展示列按该货主当前能力的结果字段顺序；未配置时保持「规格」单列。
   const effective = useOwnerCapabilityEffective(catalog === 'products' ? owner?.[0] : undefined);
@@ -192,10 +194,12 @@ export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, o
         (catalog === 'products' ? (
           <ProductEditor
             editing={null}
+            lockOwnerCode={createOwnerCode}
             onClose={() => setCreating(false)}
             onSaved={(item) => {
               setCreating(false);
               props.onChange?.(item.code);
+              window.setTimeout(() => select.current?.focus(), 0);
             }}
           />
         ) : (
@@ -206,6 +210,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, o
             onSaved={(item) => {
               setCreating(false);
               props.onChange?.(item.code);
+              window.setTimeout(() => select.current?.focus(), 0);
             }}
           />
         ))}

@@ -46,8 +46,11 @@ async function createFromDropdown(page: Page, label: string, name: string, index
   const drawer = page.getByRole('dialog');
   if (label === '商品') {
     // P2-1：商品按「货主 + 品名 + 规格」建档，界面不再填写内部编码（新商品 code 即 UUID，不展示）。
-    await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).first().click();
+    // P8-F：从行内新建商品时预填并锁定当前货主。
+    await expect(drawer.getByLabel('货主', { exact: true })).toBeDisabled();
+    await expect(
+      drawer.locator('.ant-form-item').filter({ hasText: '货主' }).first().locator('.ant-select-content'),
+    ).toContainText('合成货主');
     await drawer.getByLabel('品名', { exact: true }).fill(name);
     await drawer.getByLabel('规格', { exact: true }).fill('1.5dtex * 38mm');
   } else {
