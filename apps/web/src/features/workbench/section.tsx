@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Alert } from 'antd';
+import { Alert, Button } from 'antd';
 import { Link } from '@umijs/max';
 import { workbenchCopy as copy, type WorkbenchBlock } from '@wms/contracts';
+import { useRetry } from './retry';
 
 export function Section<T>({
   title,
@@ -16,6 +17,7 @@ export function Section<T>({
   action?: string;
   children: (data: T) => ReactNode;
 }) {
+  const retry = useRetry();
   return (
     <section className="wb-panel">
       <header className="wb-heading">
@@ -25,7 +27,18 @@ export function Section<T>({
       {block.data !== null ? (
         children(block.data)
       ) : (
-        <Alert type={block.verification === 'failed' ? 'error' : 'info'} title={block.reason ?? copy.failed} showIcon />
+        <Alert
+          type={block.verification === 'failed' ? 'error' : 'info'}
+          title={block.reason ?? copy.failed}
+          showIcon
+          action={
+            block.verification === 'failed' && retry ? (
+              <Button size="small" onClick={retry}>
+                {copy.retry}
+              </Button>
+            ) : undefined
+          }
+        />
       )}
     </section>
   );

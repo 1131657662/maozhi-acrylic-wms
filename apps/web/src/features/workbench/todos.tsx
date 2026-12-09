@@ -6,10 +6,28 @@ import { Section } from './section';
 import { paths, text, viewLimits } from './display';
 
 const groups = [
-  { key: 'stale', label: text.stale, href: paths.stale },
-  { key: 'inbound', label: text.inboundPending, href: paths.pending },
-  { key: 'outbound', label: text.outboundPending, href: paths.pendingOutbound },
-  { key: 'stocktake', label: text.stocktake, href: paths.counting },
+  { key: 'stale', label: text.stale, href: paths.stale, emptyAction: text.viewOutboundList, emptyHref: paths.outbound },
+  {
+    key: 'inbound',
+    label: text.inboundPending,
+    href: paths.pending,
+    emptyAction: text.goRegisterInbound,
+    emptyHref: paths.registerInbound,
+  },
+  {
+    key: 'outbound',
+    label: text.outboundPending,
+    href: paths.pendingOutbound,
+    emptyAction: text.viewOutboundList,
+    emptyHref: paths.outbound,
+  },
+  {
+    key: 'stocktake',
+    label: text.stocktake,
+    href: paths.counting,
+    emptyAction: text.goStartStocktake,
+    emptyHref: paths.startStocktake,
+  },
 ] as const;
 type Group = (typeof groups)[number];
 
@@ -35,10 +53,11 @@ function Todo({ item, kind }: { item: WorkbenchTodo; kind: Group['key'] }) {
     </Link>
   );
 }
+
 function TodoGroup({ group, data }: { group: Group; data: NonNullable<Workbench['pending']['data']> }) {
   const { items, count } = data[group.key];
   const unique = Array.from(new Map(items.map((item) => [item.href, item])).values());
-  const visible = group.key === 'stale' ? unique : unique.slice(0, viewLimits.regularTodos);
+  const visible = unique.slice(0, viewLimits.regularTodos);
   return (
     <section className="wb-group" data-group={group.key}>
       <h3>
@@ -46,25 +65,36 @@ function TodoGroup({ group, data }: { group: Group; data: NonNullable<Workbench[
         <span className="wb-pill">{count.value ?? text.unknown}</span>
       </h3>
       {visible.length ? (
-        visible.map((item) => <Todo key={item.href} item={item} kind={group.key} />)
+        <>
+          {visible.map((item) => (
+            <Todo key={item.href} item={item} kind={group.key} />
+          ))}
+          {group.key === 'stale' && count.value !== null && count.value > visible.length && (
+            <small className="wb-group-note">{text.shown(visible.length, count.value)}</small>
+          )}
+          {group.key === 'stale' && (data.missingScanTime.value ?? 0) > 0 && (
+            <small className="wb-group-note">
+              {text.missingScan} · {data.missingScanTime.value} {text.documents}
+            </small>
+          )}
+          <Link className="wb-group-all" to={group.href}>
+            {count.value === null ? text.all : text.allCount(count.value)}
+          </Link>
+        </>
       ) : (
-        <span className="wb-empty-group">{text.emptyGroup}</span>
-      )}
-      {group.key === 'stale' && count.value !== null && count.value > visible.length && (
-        <small>{text.shown(visible.length, count.value)}</small>
-      )}
-      {group.key === 'stale' && (data.missingScanTime.value ?? 0) > 0 && (
-        <small>
-          {text.missingScan} · {data.missingScanTime.value} {text.documents}
-        </small>
+        <div className="wb-empty-group">
+          <span>{text.emptyGroup}</span>
+          <Link to={group.emptyHref}>{group.emptyAction}</Link>
+        </div>
       )}
     </section>
   );
 }
+
 export function Todos({ block }: { block: Workbench['pending'] }) {
   return (
     <div id="workbench-todos" data-testid="workbench-todos">
-      <Section title={text.todos} block={block} href={paths.pendingOutbound} action={text.viewOutbound}>
+      <Section title={text.todos} block={block}>
         {(data) => (
           <div className="wb-todos">
             {groups.map((group) => (

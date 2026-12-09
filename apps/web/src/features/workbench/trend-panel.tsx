@@ -1,11 +1,30 @@
 import type { ReactNode } from 'react';
-import { Alert } from 'antd';
+import { Alert, Button } from 'antd';
 import { Link } from '@umijs/max';
 import type { Workbench } from '@wms/contracts';
 import { ChartLoading } from '../../components/ui/chart-loading';
 import { text, viewLimits } from './display';
+import { useRetry } from './retry';
 
 const reportsPath = '/reports/monthly?scope=inventory&basis=posted';
+
+function TrendFailure({ block }: { block: Workbench['trend14d'] }) {
+  const retry = useRetry();
+  return (
+    <Alert
+      type={block.verification === 'failed' ? 'error' : 'info'}
+      title={block.reason ?? text.failed}
+      showIcon
+      action={
+        block.verification === 'failed' && retry ? (
+          <Button size="small" onClick={retry}>
+            {text.retry}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
 
 /** Workbench trend card shell. Kept eager so the Suspense fallback keeps the heading in place. */
 export function TrendPanel({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
@@ -22,20 +41,25 @@ export function TrendPanel({ children, footer }: { children: ReactNode; footer?:
 }
 
 /**
- * Fallback while the lazy trend chart chunk downloads. It renders the real card shell and the
- * collapsed 每日明细 row so the section height matches the loaded card and content below never shifts.
+ * Fallback while the lazy trend chart chunk downloads. It renders the real card shell,
+ * the summary row and the collapsed 每日明细 so the section height matches the loaded card.
  */
 export function TrendFallback({ block }: { block: Workbench['trend14d'] }) {
   if (block.data === null)
     return (
       <TrendPanel>
-        <Alert type={block.verification === 'failed' ? 'error' : 'info'} title={block.reason ?? text.failed} showIcon />
+        <TrendFailure block={block} />
       </TrendPanel>
     );
   return (
     <TrendPanel
       footer={
-        block.data.length > 0 ? <div aria-hidden style={{ blockSize: 'var(--wms-line-height-body)' }} /> : undefined
+        block.data.length > 0 ? (
+          <>
+            <div aria-hidden style={{ blockSize: 'var(--wms-line-height-body)' }} />
+            <div aria-hidden style={{ blockSize: 'var(--wms-line-height-body)' }} />
+          </>
+        ) : undefined
       }
     >
       <div className="wb-plot">
