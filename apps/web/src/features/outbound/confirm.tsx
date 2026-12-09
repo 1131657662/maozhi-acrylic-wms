@@ -42,7 +42,7 @@ function DispatchFacts({ data }: { data?: ShipmentList }) {
     ],
   ] as const;
   return (
-    <dl className="object-meta outbound-dispatch-facts" data-testid="dispatch-facts">
+    <dl className="object-meta" data-testid="dispatch-facts" style={{ marginBottom: 8 }}>
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
@@ -167,14 +167,14 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
 
       <div className="object-sections">
         <section className="outbound-dispatch" data-testid="dispatch-card">
-          <div className="receipt-audit-heading">
+          <div className="receipt-audit-heading" style={{ marginBottom: 8 }}>
             <h2>{text.dispatch}</h2>
             {!entering && shipments && (
               <Typography.Text type="secondary">{copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}</Typography.Text>
             )}
           </div>
           <DispatchFacts data={shipments} />
-          <div data-testid="document-bottom-actions" className="outbound-dispatch-actions">
+          <div data-testid="document-bottom-actions" style={{ position: 'relative' }}>
             <Flex wrap gap="small" align="center">
               {shipments && !entry && !readOnly && <Workbench order={order} prefill={prefill} />}
               {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}

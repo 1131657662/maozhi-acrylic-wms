@@ -27,14 +27,20 @@ export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
       : [[text.packagesTonnes, text.quantity(sum.packages, tonnes(sum.grams))]]),
   ] as const;
   return (
-    <section className="object-facts object-facts--inbound" aria-label={text.facts}>
-      <dl>
+    <section className="object-facts" aria-label={text.facts}>
+      <dl
+        style={{
+          gridTemplateColumns: 'repeat(5, minmax(0, 1fr)) minmax(0, 1.3fr)',
+          gridAutoFlow: 'row',
+          gap: '8px 16px',
+        }}
+      >
         {row.map(
           ([label, value]) =>
             detailValue(value) !== text.missing && (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
                   {label === text.owner || label === text.warehouse ? <OverflowText text={value!} /> : value}
                 </dd>
               </div>

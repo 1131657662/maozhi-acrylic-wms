@@ -59,8 +59,8 @@ test('P8-D 入库详情唯一吸底确认、摘要带六项与双宽单栏', asy
     const rowTops = await facts(page)
       .locator('dl > div')
       .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
-    // 1440 一行六项；1280 允许折成两行但不超过两行。
-    expect(new Set(rowTops).size).toBe(width === 1440 ? 1 : 2);
+    // 摘要带六项同一行（窄屏由单元格内省略/换行承担，不额外增高）。
+    expect(new Set(rowTops).size).toBe(1);
     // 「单据操作」卡有可用动作时不留空白、不重复主操作：只有危险作废，无禁用按钮。
     const actions = page.getByTestId('document-bottom-actions');
     await expect(actions).toBeVisible();

@@ -42,9 +42,10 @@ export function ShipmentMoreActions({ order, readOnly, data }: MoreProps) {
   const canShort = status === 'partially_shipped' && !!data;
   const canCorrect = status !== 'open' && (order.corrections?.allowed ?? false);
   const canClose = !!preview && !preview.closure && preview.blockers.length === 0;
+  const actionStyle = { display: 'flex', flexDirection: 'column' as const, gap: 4, alignItems: 'flex-start' as const };
   const actions = [
     canShort ? (
-      <div key="short">
+      <div key="short" style={actionStyle}>
         <Button
           danger
           onClick={() => {
@@ -58,7 +59,7 @@ export function ShipmentMoreActions({ order, readOnly, data }: MoreProps) {
       </div>
     ) : null,
     canCorrect ? (
-      <div key="correct" data-testid="more-correction">
+      <div key="correct" data-testid="more-correction" style={actionStyle}>
         <Button
           loading={correction.loading}
           onClick={() => {
@@ -72,7 +73,7 @@ export function ShipmentMoreActions({ order, readOnly, data }: MoreProps) {
       </div>
     ) : null,
     canClose ? (
-      <div key="close" data-testid="more-lifecycle">
+      <div key="close" data-testid="more-lifecycle" style={actionStyle}>
         <Button
           danger
           onClick={() => {
@@ -103,7 +104,7 @@ export function ShipmentMoreActions({ order, readOnly, data }: MoreProps) {
           document.body
         }
         content={
-          <Flex vertical gap="small" className="outbound-more-actions">
+          <Flex vertical gap="small" style={{ maxWidth: 360 }}>
             {actions.length ? actions : <Typography.Text type="secondary">{shipmentCopy.moreEmpty}</Typography.Text>}
             {blocked && <Typography.Text type="secondary">{blocked}</Typography.Text>}
           </Flex>

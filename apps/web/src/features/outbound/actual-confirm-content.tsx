@@ -14,7 +14,14 @@ function disposition(line: ActualQuantity): LineDisposition {
 
 function Quantity({ packages, grams }: { packages: number; grams: number }) {
   return (
-    <span className="shipment-confirm-quantity">
+    <span
+      style={{
+        display: 'inline-flex',
+        flexDirection: 'column',
+        alignItems: 'flex-end',
+        lineHeight: 'var(--wms-line-height-auxiliary)',
+      }}
+    >
       <span>
         {packages} {text.packageUnit}
       </span>
@@ -164,11 +171,14 @@ export function ActualConfirmContent({
           {tripLabel}
         </Typography.Text>
       )}
-      <dl className="shipment-confirm-totals" data-testid="confirm-totals">
+      <dl
+        data-testid="confirm-totals"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 16, margin: 0 }}
+      >
         {totals.map(([label, value]) => (
           <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dt style={{ color: 'var(--wms-color-text-secondary)', fontSize: 12 }}>{label}</dt>
+            <dd style={{ margin: 0, fontWeight: 600, whiteSpace: 'nowrap' }}>{value}</dd>
           </div>
         ))}
       </dl>
