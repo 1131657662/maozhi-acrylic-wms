@@ -5,7 +5,7 @@
 > 依赖：T1 requirements（`e565fc16`）；T2 后端 API（`0b614514`，修复 `093d941c`）；T3 P8-L Web（`eac4ad6c`，修复 `f3f340d8`/`099e945f`/`e9a366a9`）；P8-F Web（`ec43040b`）；P8-D Web（`eb011ac1`/`9532557c`/`bb6bd359`，修复 `01454156`/`0e297c79`）；T10 设计理念审计（`.local/p8-visual-audit.md`，PASS）；T14 视觉复审计（PASS）；T18 独立验证 L2（pass，161/161）；T19/T21 修复；T20/T22 复核（pass）；T9 候选/组级 L3/收口（本文件）。
 > 边界：区分 **代码完成 / 构建通过 / 定向验证（L2）/ 组级 L3 硬门禁 / 生产与实体设备验收**。本批只本地合成数据；生产、PDA/微信实体设备均未验收。
 
-**当前状态：P8-L/F/D 实现、子批定向验证（L2）、独立评审与设计理念审计均完成；最终子批 HEAD `099e945f`（父 `093d941c`），含 P6+P7 累计、P8 全部代码/测试与治理文档。T9 将 closeout docs（本文件及 `DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS`/`TEAM_TEST_GOVERNANCE` 回写）提交到 P8 分支后，由 `master@d01b3505` **重建**候选分支 `codex/p8-inbound-outbound-candidate` 并 `--no-ff` 合并（候选含 P6+P7+P8 累计代码 + docs），在该 SHA 上做**一次**完整 P8 组级 L3（`retries=0`、`workers=1`、独立临时库，主/目录分别执行、分别记录、分别判定）。按 P8G-4，L3 执行数字、失败冻结与证据只落 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`（不进 Git）；L3 通过后候选冻结、不再追加任何提交（含 docs）。未合并、未 push；合并与预览重建需用户明确批准。**
+**当前状态：P8-L/F/D 实现、子批定向验证（L2）、独立评审与设计理念审计均完成；最终子批 HEAD `099e945f`（父 `093d941c`），含 P6+P7 累计、P8 全部代码/测试与治理文档。T9 closeout docs 入 P8 分支后，由 `master@d01b3505` 重建候选 `codex/p8-inbound-outbound-candidate`（`24ed91e4`）并 `--no-ff` 合并，在该 SHA 上完成第 1 次完整 P8 组级 L3：单测通过；E2E 主套件有 17 条失败、目录套件 20/20，组级 L3 R1 **未通过**。失败已冻结并逐条隔离：绝大多数为 P8 行为已变但全量 spec 未同步（测试漂移），另有 FL-05/FL-09 既有 flaky；修复落 `358f772d`（仅 `tests/e2e/`，断言未放宽）。随后重建候选 R2 并做本批第 2 次也是最后一次完整组级 L3（`retries=0`、`workers=1`、独立临时库，主/目录分别执行、分别记录、分别判定）。按 P8G-4，L3 执行数字、失败冻结与证据只落 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`（不进 Git）；L3 通过后候选冻结、不再追加任何提交（含 docs）。未合并、未 push；合并与预览重建需用户明确批准。**
 
 ## 1. 交付事实
 
@@ -39,7 +39,9 @@
 | `093d941c` | T19 复核修复：batch-preview OpenAPI 去掉多余幂等头；出库 summary LEFT JOIN 零明细单计数；吨→克 BigInt 精确换算；聚合失败 logger.error（traceId/route/kind） |
 | `099e945f` | T21 复核修复：状态 tab 下「全部」计数可信、入库页脚仅一行、自定义日期 Enter/失焦提交、出库 null/空状态 warning、规格对齐 |
 | T9 closeout docs 提交 | 本文件 R1 口径/验收/残留/证据 + `DECISION_LOG` P8C、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER`、`PAGE_INVENTORY`、`E2E_FLAKE_LEDGER` 回写、`AGENTS`/`TEAM_TEST_GOVERNANCE` P8 段 |
-| 候选合并提交 | `merge: P8 release unit（--no-ff）`，父 = `master@d01b3505` + P8 分支 tip（含代码、测试与 closeout docs）；候选 SHA 见任务报告与候选分支 tip |
+| 候选 R1 合并提交 | `merge: P8 release unit（--no-ff）`，父 = `master@d01b3505` + P8 分支 tip（含代码、测试与 closeout docs）→ `24ed91e4`；**L3 R1 未通过，已冻结** |
+| `358f772d` | T9 L3 R1 后的测试对齐（仅 `tests/e2e/`，10 files +46/−28）：P8 摘要 4 项、表单分组标题、状态 tabs、发货明细宽度 1100/140、入库页脚、列表 mock 的 summary/statusCounts、切换货主确认、车号 match=exact 提示查询、`pageSize` 超 200 分页、菜单关闭后焦点断言；断言未放宽 |
+| 候选 R2 合并提交 | 由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate-r2`，`--no-ff` 合并 P8 分支（含 `358f772d` 与 docs）；R2 SHA 见任务报告与候选分支 tip |
 
 ### 1.2 交付内容
 
@@ -140,7 +142,10 @@
 
 ### 3.2 本轮执行结果
 
-按 P8G-4，组级 L3 的执行数字、失败证据、隔离复现与归类结论只登记在 `.local/p8-test-ledger.md` 的 L3 段与 `.local/evidence/p8-l3/`（不进 Git）。**本文件在候选 SHA 内完成，L3 通过后不再修改；三个结论中的「L3 是否通过」以该本地台账与任务报告为准，「FL 是否关闭」以 `E2E_FLAKE_LEDGER` 为准，「是否可合并」以用户批准为准（§5）。**
+- **R1 @ `24ed91e4`：未通过。** 完整单测通过；E2E 主套件有 17 条失败、目录套件 20/20；失败已冻结 `.local/evidence/p8-l3/`。隔离与归类：15 条为**测试漂移**（P8 已按规格改变摘要项数、分组标题、状态 tabs、发货明细列宽、列表页脚与 mock 响应字段、切货主二次确认、车号即时 match=exact 提示、列表量超 200 等，旧 spec 未同步），2 条为既有 **FL-05**（inbound-list-toolbar 焦点）与 **FL-09**（list-ux-a-resize 长任务 51–60ms）；无新增产品缺陷。测试对齐落 `358f772d`（仅 `tests/e2e/`，断言未删/未放宽）。
+- **R2**：候选由 `master@d01b3505` 重建并 `--no-ff` 合并 P8 分支 tip（含 `358f772d`），按 P8G-4 重做**完整** test + 完整 E2E（主/目录分别，`retries=0`、`workers=1`）。R2 数字、失败冻结与证据只落 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`（不进 Git）。
+
+**本文件在候选 SHA 内完成，R2 通过后不再修改；三个结论中的「R2 是否通过」以该本地台账与任务报告为准，「FL 是否关闭」以 `E2E_FLAKE_LEDGER` 为准，「是否可合并」以用户批准为准（§5）。**
 
 ## 4. 已知观察 / 残留（不阻断）
 
@@ -159,12 +164,13 @@
 | R11 | **FL-09 `list-ux-a-resize` 长任务 51–58ms**：既有环境/性能项 | 保持 OPEN，不因本批关闭/改阈值；组级 L3 如复现按既有台账处理 |
 | R12 | 预览仍为 P7 树（按队长 2026-12-09 口径）；P8 无迁移，未重建预览 | 预览重建需用户明确批准；生产与实体设备未验收 |
 | R13 | P8 子批未跑完整 test/E2E | 符合 P8G-2；组级 L3 覆盖全量 |
+| R14 | **组级 L3 R1 的 17 条失败均为测试漂移或既有 FL**：P8 规格变更后旧全量 spec 未同步（摘要项数、表单分组、状态 tabs、发货明细列宽、列表页脚、mock 字段、切货主确认、车号即时提示、列表量>200），无产品缺陷；FL-05/FL-09 保持 OPEN | 测试对齐 `358f772d`；R2 完整 L3 复核；FL 台账见 `E2E_FLAKE_LEDGER` P8 段 |
 
 **不变量复核**：无迁移（仍 057）；无页面路由（含隐藏）/侧栏/权限点/审计动作；列表/预览零库存写入，确认/发货仍唯一写入点；无新 UI 库/字体；`routes.ts`/`sidebar-menu` 零 diff。
 
 ## 5. 三个结论（分离）
 
-1. **组级 L3 是否通过**：在由 `master@d01b3505` 重建并 `--no-ff` 合并 P8 分支的候选 SHA 上按 P8G-4 执行**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别）。**结果见 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`，以及任务报告。子批 L2 通过 ≠ 组级 L3 通过。**
+1. **组级 L3 是否通过**：R1 @ `24ed91e4` **未通过**（测试漂移为主 + FL-05/FL-09），已修复落 `358f772d` 并重建候选 R2；R2 按 P8G-4 执行**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别）。**R2 结果见 `.local/p8-test-ledger.md` §L3 与 `.local/evidence/p8-l3/`，以及任务报告。子批 L2 通过 ≠ 组级 L3 通过。**
 2. **失败/flaky 是否可归因、是否关闭**：本批子批无新增未归因失败；B7d（环境/测试输入）与 V4（测试异步读取竞态）均在测试侧修复并登记 `E2E_FLAKE_LEDGER` P8 段；FL-09 保持 OPEN。组级 L3 若有失败，按 P8G-6 冻结/分类/隔离并登记；`repeat5` 通过不覆盖首次失败。**L3 通过 ≠ FL 关闭。**
 3. **是否可合并**：**未合并、未 push**。组级 L3 通过只是硬门禁之一；合并仍需用户明确批准 + 本验收记录 + 证据边界（本地合成数据；生产/实体设备未验收）。合并后按流程更新 `IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS` 与预览。
 

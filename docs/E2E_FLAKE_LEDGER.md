@@ -273,6 +273,16 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 修复 | `tests/e2e/inbound-list.spec.ts`：读取文本前先 `await expect(presets).toHaveCount(4)`；保留原四标签断言，不删断言、不放宽 |
 | 证据 | `.local/t17-presets-old.log`、`.local/t17-presets-wait.log`（immediate count 0/4 分布 + 20/20）、`.local/t17-presets-repeat5.log`、`.local/t17-targeted.log` |
 
+### P8 组级 L3 R1 @ `24ed91e4`（未通过；测试漂移为主 + FL-05/FL-09）
+
+| 项 | 内容 |
+|---|---|
+| 候选 / 条件 | `codex/p8-inbound-outbound-candidate` = `master@d01b3505` + `--no-ff` 合并 P8 分支（docs `e3104b32`）；完整 `npm run test` + `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库） |
+| 首跑 | 完整单测通过；E2E **主套件有 17 条失败、目录套件 20/20** → 组级 L3 未通过。失败冻结 `.local/evidence/p8-l3/`（`main-report.json`/`main.log`/`catalog.log`/`summary.json`/artifacts 59 files/API 日志） |
+| 归类 | **测试漂移 15 条**：P8 规格已改变摘要项数（明细事实 3→4）、表单分组标题（单据/货主与仓库）、状态快捷 chips→tabs、发货明细列宽（980/100→1100/140）、入库页脚合计、列表 mock 缺 `summary`/`statusCounts`、切货主新增二次确认、车号新增 `match=exact` 即时提示、列表量>200 等，旧全量 spec 未同步；**既有 flaky 2 条**：FL-05（`inbound-list-toolbar` 焦点，隔离通过）与 FL-09（`list-ux-a-resize` 长任务 51–60ms，repeat3 3/6 通过）；**无新增产品缺陷** |
+| 修复 | `358f772d`（仅 `tests/e2e/`，10 files +46/−28）：按 P8 行为更新断言/夹具/mock，未删断言、未放宽阈值、未加 retries；FL-05 增加“菜单/弹窗关闭后再断言焦点”的稳定等待；FL-09 保持阈值与 OPEN 状态 |
+| 证据 | `.local/evidence/p8-l3/` 与 `.local/p8-test-ledger.md` §L3；按 P8G-4 不在 Git 追记执行数字 |
+
 > **T9 回写（2026-12-09）**：B7d（环境/测试输入）与 V4（测试异步读取竞态）均已在测试侧修复并有安静/负载或 repeat5/repeat20 通过记录，按关闭标准登记为「测试侧已消除」；组级 L3 若复现则重开并保留证据。既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；本批不关闭任何既有 FL。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
 ## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）
