@@ -1,6 +1,6 @@
 # 入库记录 / 出库列表及其子页面 · 最严格审查与最终态设计
 
-> **状态：设计方向已确认（2026-12-05），实现未开始，未改产品代码。** 范围：`/inbound` 入库记录、`/outbound` 出库列表，以及两页的筛选抽屉、批量栏、行快速预览、出库发货确认弹窗、入库/出库详情对象页、发货录入区、新建/编辑表单和表单下拉/创建抽屉/确认弹窗。
+> **状态（2026-12-09）：P8 requirements 门禁通过；设计方向已确认（2026-12-05），实现未开始，未改产品代码。** 施工拆 3 张子批卡（P8-L 列表与预览 → P8-F 表单与基础资料 → P8-D 详情与确认），同分支串行；P8 为合并发布单元，组末在含 P6+P7+P8 累计代码的候选 SHA 上做一次完整组级 L3（§14）。范围：`/inbound` 入库记录、`/outbound` 出库列表，以及两页的筛选抽屉、批量栏、行快速预览、出库发货确认弹窗、入库/出库详情对象页、发货录入区、新建/编辑表单和表单下拉/创建抽屉/确认弹窗。
 >
 > 证据：`.local/evidence/inbound-list-b/`、`.local/evidence/outbound-list-b/`、当前代码 `apps/web/src/features/{inbound,outbound}/*`、`apps/web/src/components/BusinessList/*`、`docs/WEB_UX_SPEC.md`、`docs/PAGE_REDESIGN_SPEC.md`。旧截图里可能还有“供应商”旧词；当前代码已零供应商，缺陷以当前代码+新截图为准。
 > 团队记录卡与图片 manifest：[`INBOUND_OUTBOUND_TEAM_ALIGNMENT.md`](INBOUND_OUTBOUND_TEAM_ALIGNMENT.md)。
@@ -37,6 +37,7 @@
 8. **API**：列表增加 `summary`/`statusCounts`，批量撤销增加一次预览接口；不新增表/迁移、不改库存写链。
 9. **双击**：双击 = 只读快速预览；Enter/单号 = 完整详情；`Space` 也可预览；预览 footer 带 `listReturn`。
 10. **执行边界**：开工前把本页范围、序号顺序和上述交互写回 `PAGE_REDESIGN_SPEC`/`DECISION_LOG`；本轮只改文档和静态稿，未改产品代码。
+11. **P8 施工与组级（2026-12-09 requirements 通过）**：基线 master `d01b3505`（P7 release unit r2 已合并），工作区 `.local/p8-work`、分支 `codex/p8-inbound-outbound`；3 张子批卡（L/F/D）同分支串行；保持 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**、不新增页面路由/侧栏/权限点、无迁移（057 不动）；API 只新增列表 `summary`/`statusCounts` 与只读 `batch-preview`，不改库存写链；子批只冒烟 + 定向验证，组末一次完整组级 L3，closeout 文档入候选、L3 后冻结。详见 §14。
 
 ---
 
@@ -588,16 +589,14 @@
 
 ## 8. API 与逻辑改动
 
-### 8.1 列表响应增加 facets（推荐）
+### 8.1 列表响应增加 facets（P8 必做）
 
-`GET /api/v1/web/lists/inbound`、`/outbound` 增加：
+`GET /api/v1/web/lists/inbound`、`/outbound` 在现有 envelope（`total/page/pageSize/viewToken/rowTokens/items`）上新增：
 
 ```ts
 summary: {
   // inbound
-  documents: number;
-  packages: number;
-  weightGrams: number;
+  documents: number; packages: number; weightGrams: number;
 } | {
   // outbound
   documents: number;
@@ -606,24 +605,34 @@ summary: {
   remainingPackages: number; remainingWeightGrams: number;
 } | null;
 statusCounts: Record<string, number> | null;
-unknownStatusCount?: number;
-summaryReason?: string | null;
+unknownStatusCount?: number;   // 仅出库；status IS NULL 计数
+summaryReason?: string | null; // 聚合失败中文原因，≤120 字
 ```
 
-- `summary` = **当前查询**（含 quickStatus/status）的全量合计，用于结果条。
-- `statusCounts` = **其他条件不变、排除 quickStatus/status** 的 facet 计数；用于 tabs。切换 tab 计数不跳。
-- `unknownStatusCount` 只对出库；`statusMissing=1` 可筛。
-- 聚合在同一个只读事务；一条条件聚合 SQL，不做逐行/逐页请求；不新增表/迁移。
-- 聚合失败不能阻断行：`summary:null` + reason；UI 显示 `—`，行照常。
+- `summary` = **当前查询**（含 quickStatus/status/statusMissing 等全部条件）的全量合计，不是当前页；结果条只用它。
+- `statusCounts` = 其他条件不变、**排除 status/quickStatus/statusMissing 的 facet**，按原始 `status` 分组计数（`GROUP BY status`）；UI 只读取自己的 tab 键；缺失状态补 0；未识别不混进 tab。
+- 出库 `unknownStatusCount` = 同一 facet 基线下 `status IS NULL` 的单数；`statusMissing=1` 是它的唯一入口。**非空但未识别的状态值只在行内显示 warning + tooltip，不并入该计数、不新增筛选参数。**
+- 聚合在同一个只读事务，与 items 同快照；一条条件聚合 SQL，不做逐行/逐页请求；不新增表/迁移。
+- 聚合失败不能阻断行：`summary:null` / `statusCounts:null` + `summaryReason`；UI 显示 `—`，行照常。
+- 出库 `remaining*` 仍按计划行 `max(0, 计划−有效实发)` 汇总；已短关/已撤销/已作废的待发为 0；不把计划当实发。
 - 单位统一整数克；前端只格式化四位吨，不重算。
 
-### 8.2 批量预览（可选，建议）
+### 8.2 批量预览（P8 必做）
 
-`POST /api/v1/web/lifecycle/batch-preview`，入参 `{kind, ids[]}`，返回逐单 `{id, number, status, packages, weightGrams, originalDate, eligible, reason, token}`。
+`POST /api/v1/web/lifecycle/batch-preview`（web 频道 + admin，与批量撤销同一角色边界，不新增权限点），入参 `{kind:'inbound'|'outbound', ids:string[]}`（1–50，去重，超限 422）：
 
-- 替代 `batch-actions.tsx` 里 `Promise.all(rows.map(GET lifecycle))` 的 N 个请求。
-- 不改批量撤销写入语义；仍逐单预检、逐单幂等、逐单事务/部分成功。
-- 无新表/迁移。
+```ts
+{ kind, total, items: [{
+  id, number, status, allowed, token,
+  packages, weightGrams, originalEffectiveDates: string[],
+  blockers: [{ code, message }]
+}] }
+```
+
+- 只读：一次请求返回全部逐单资格/数量/原业务日/阻断原因；服务端在同一只读事务内复用现有 lifecycle 预览判定，不写库存/审计。
+- 单号不存在/不可撤不整体 404：该项 `allowed=false` + blocker 中文原因，其余照常返回；非法 id 格式/超限 422。
+- 替代 `batch-actions.tsx` 里 `Promise.all(rows.map(GET lifecycle))` 的 N 个请求；**不改变** `POST /web/lifecycle/batch-reverse` 的逐单事务/幂等/部分成功语义，提交仍带逐单 `token`。
+- 无新表/迁移；OpenAPI/ENDPOINTS 同步。
 
 ### 8.3 预览复用现有详情
 
@@ -700,11 +709,12 @@ summaryReason?: string | null;
 
 ### 10.3 工程验证
 
-- L0 `npm run check:preflight`；L1 受影响 E2E（inbound/outbound/list/selection/columns/export/batch）；L2 build + 定向 API/单测 + L1；L3 合并前完整 test/E2E 各一次（按项目纪律）。
-- 新增 API 响应 schema 测试：summary/statusCounts 空、失败、边界；权限/owner 过滤；无 N+1。
-- 列偏好迁移测试：旧 schema、隐藏列、自定义顺序、缺 key、重置。
-- 预览抽屉 E2E：双击/Space/Esc/焦点/返回滚动/无写请求。
-- 发货确认弹窗 E2E：行数、差异、溢发原因、提交锁、409 刷新、同键重试。
+- 子批（P8-L/F/D）只做 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E（inbound/outbound/list/selection/columns/export/batch/detail/shipment）+ 独立验证/评审；**禁止**子批跑完整 `npm run test` / 完整 `npm run test:e2e`。
+- 契约路径（`packages/contracts/`）在 impact-map 映射为 `all`；若 `test:e2e:impact --base=origin/master` 因此展开全量，子批改用任务合同列出的定向 spec 集并在验证记录写明命令与清单；全量只留组级 L3，不得在子批用「全量重跑」代替定向。
+- 新增 API 响应 schema 测试：summary/statusCounts 空、失败、边界、状态 facet 去重；batch-preview 1/50/51、未知 id、重复 id、admin/operator；权限/owner 过滤；无 N+1。
+- 列偏好测试：旧 schema、隐藏列、自定义顺序、缺 key、重置；序号默认位置/固定/48px 只作用于无偏好用户。
+- 预览抽屉 E2E：双击/Space/Esc/焦点/返回滚动/无写请求；发货确认 E2E：行数、差异、溢发原因、提交锁、409/同键重试。
+- 组级：closeout 文档入候选 SHA 后，在该 SHA 上跑一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行/记录/判定；`retries=0`、`workers=1`、独立临时库）；失败冻结/分类/隔离，修复落新 SHA 后重做完整组级 L3，repeat5 不覆盖首次失败。
 - 截图只存 `.local/evidence/`，不进 Git；设计稿不作验收证据。
 
 ---
@@ -749,3 +759,41 @@ summaryReason?: string | null;
 - Jira issue navigator / configure columns：<https://support.atlassian.com/jira-software-cloud/docs/configure-columns/>
 - Linear custom views / peek：<https://linear.app/docs/custom-views>
 - Ant Design ProTable：<https://procomponents.ant.design/components/table>
+
+---
+
+## 14. P8 实施口径与组级规则（2026-12-09 requirements 通过；实现未开始）
+
+> 本条是 P8 的可执行施工口径，不替代 §4–§10 的设计细节。基线 master **`d01b3505`**（`merge: P7 release unit r2`，P7 已完成），工作区 `.local/p8-work`、分支 `codex/p8-inbound-outbound`（从 `d01b3505` 新建）。**只改文档，未写产品代码/测试/迁移，未合并/未 push。**
+
+### 14.1 三张施工卡（同分支串行）
+
+| 卡 | 范围 | 必做验收 | 明确不做 |
+|---|---|---|---|
+| **P8-L 列表与预览** | `/inbound`、`/outbound` 列表、表格、列设置/左右冻结、序号、完整年份日期、日期快捷、状态 tabs+count、全量 summary、批量栏替换结果条、选择不位移、双击/Space 预览、Enter 详情、滚动恢复、未识别入口；API `summary`/`statusCounts`/`batch-preview` | 细列不合并；默认列序 勾选→序号→单号（三者左固定）；序号 48px；日期 `YYYY-MM-DD HH:mm`；tabs 计数同条件去重；全量合计与同条件汇总一致；批量栏替换结果条 52px 零位移；预览只读且带 `listReturn`；1280 页面零横滚、表内横滚；列表零库存写入 | 列表/预览确认入账或发货；批量确认/批量发货；合并列 key；提高 schemaVersion；新增页面路由 |
+| **P8-F 表单与基础资料** | `/inbound/new`、`/outbound/new`、`/outbound/:id/edit`；1440 三列/1280 两列、分组、行号、吸底合计+唯一主操作、草稿/提交锁/未保存保护/行内校验；下拉统一契约、商品 owner 过滤、切换确认、批次新建、件重弹窗、新建抽屉、联系档案、最多 50 行 | 字段/权限不变；货主不预选、商品未选货主禁用；切货主/商品/计量模式先确认且取消不丢输入；批次空态可新建并自动选中；件重 100g 精度；新建基础资料 640px 抽屉保存后自动选中/回焦；草稿恢复/未保存离开；1280 两列、明细表内横滚 | 改主数据字段/权限/库存写链；叠第二层抽屉；服务端草稿；自动提交 |
+| **P8-D 详情与确认** | 入库详情 `/inbound/:id` + 出库详情 `/outbound/:id` + 发货确认；唯一吸底主操作、更多动作分层、840px 逐行确认、1280 单栏 | 入库唯一“核对并确认入库”；出库唯一“开始本次发货”→“确认本次发货”；短关/数量更正/撤销进更多并二次确认；完成发货只在待发=0；确认弹窗 840px 逐行/差异/溢发原因/提交锁/同键重试/409；两页分别 1440/1280 截图与验收；确认仍是唯一库存写入点 | 把确认/发货搬进列表或预览；危险动作与主操作并排；改库存写链/确认口径/审计 |
+
+### 14.2 API 与计数边界
+
+- 列表新增 `summary`/`statusCounts`（§8.1）与只读 `POST /web/lifecycle/batch-preview`（§8.2）；批量撤销写入语义不变。
+- **不新增页面路由/侧栏/权限点**；`apps/web/config/routes.ts` 保持 **36 path / 14 hideInMenu**，侧栏 **20** 项、报表分析 **5** 项；`packages/contracts` 只做兼容性增量。
+- **无迁移**（仍 057，下一号 058 不动）、无新表、无新写链；API 新增端点不改变 admin/operator 权限矩阵。
+- 页面计数与路由零 diff 由 T4/T5 独立核对并在验收记录写明。
+
+### 14.3 验证、组级 L3 与候选冻结
+
+- 子批只做冒烟 + 定向验证：`check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审；禁止子批跑完整 test/E2E。
+- P8 是**合并发布单元**（P8-L/F/D 累计代码不按卡各自合并 master）；三卡完成后由 `master@d01b3505` 建候选分支 `--no-ff` 合并 `codex/p8-inbound-outbound`，候选包含 **P6+P7+P8 累计代码 + 全部 closeout docs**。
+- 组级 L3 一次：在候选 SHA 上跑完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行/记录/判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）；任一失败即未通过。
+- closeout 文档（验收、台账、计划、产品状态、页面计数、决策回写）必须随候选 SHA 提交；**L3 通过后不得追加任何提交（含 docs）**；必须改则新 SHA 重做完整组级 L3。
+- 失败先冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/<轮次>/`，分类 产品/测试/环境/共享状态；缩到单 spec→单用例→`--repeat-each=5` 并记录通过数；repeat5 不覆盖首次失败。
+- 修复必须落新 SHA 并重做**完整**组级 L3，不得只重跑失败 spec；同 SHA 同条件只允许一次常规组级 L3。
+- 三个结论分离：L3 是否通过（SHA/命令/数字）、FL 是否关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+- 执行数字与逐条证据按 P8G 规则只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`（不进 Git）；仓库内验收文档只登记口径与指针。
+
+### 14.4 状态口径与不做项
+
+- 状态文案一律按 `UX_STANDARDS` 中文映射；未识别 = warning + 原因 + `statusMissing=1` 入口，不猜状态、不显示库值。
+- 日期一律完整年份；`MM-DD` 不得作为唯一时间证据；跨年查询必须可直接区分。
+- 不做：批量确认/批量发货、无限滚动、行内编辑、AI 建议、暗色模式、删除历史/审计/导出/列设置/视图、引入新 UI 库/字体、P9/PDA/小程序、私合/私 push。

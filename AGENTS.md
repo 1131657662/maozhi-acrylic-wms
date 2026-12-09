@@ -168,6 +168,19 @@ P7 是一个**合并发布单元**（P7-1 工作台 `/` + P7-2 数据看板 `/da
 6. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。
 7. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P7 子批。
 
+### P8 组级 L3 与合并候选冻结（2026-12-09 生效）
+
+P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础资料 + P8-D 详情与确认累计），不按子批各自合并 master。执行边界如下；详细清单与台账模板见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §17，台账条目见 `docs/DECISION_LOG.md` P8L-*/P8F-*/P8D-*/P8A-*/P8G-*。**不改变 L0/L1/L2/L3 的测试内容与覆盖**，只约束组级时机、候选冻结与失败重跑。**P8 组级以本节为准；第 3 条对 P8 取代前文「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+1. **子批只做冒烟 + 定向验证**：P8-L/F/D 各子批只跑 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审；**禁止**在子批内跑完整 `npm run test`/完整 `npm run test:e2e`，不得把子批 L2 当组级 L3。
+2. **契约路径触发 all 的处理**：`packages/contracts/` 在 `tests/e2e/impact-map.json` 映射为 `all`；若 `test:e2e:impact --base=origin/master` 因此展开全量，子批改用任务合同列出的定向 spec 集（inbound/outbound/list/selection/columns/export/batch/detail/shipment）并在验证记录写明命令与清单；全量只留组级 L3，不得用「全量重跑」代替定向。`impact-map` 无映射仍 fail closed。
+3. **组末一次完整 P8 组级 L3**：三卡完成后，在一个**包含 P6+P7+P8 累计代码**的 P8 合并候选 SHA 上跑一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。
+4. **closeout 文档必须在候选 SHA 内**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、页面计数/决策回写等收口文档，必须随候选 SHA 一并提交；**不得在 L3 通过后追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3；不得只跑受影响 E2E 替代。
+5. **失败先冻结再精准重跑**：失败立即冻结 trace/截图/JSON/API 日志到 `.local/evidence/<轮次>/`，分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；**repeat5 通过不覆盖首次失败**，不得据此关闭 FL 或宣称通过。
+6. **修复后新 SHA 完整 L3**：产品/测试/环境修复都必须落新提交；修复后在**新 SHA** 上重做**完整**组级 L3，不得只重跑失败用例后宣称通过；同 SHA 同条件只允许一次常规组级 L3，禁止反复全量碰绿。
+7. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。
+8. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P8 子批。
+
 ## 分支与提交纪律
 
 - 所有功能与修复提交必须落在 `codex/*` 分支，**master 只接受 `--no-ff` 合并提交**；
@@ -206,6 +219,8 @@ P7 是一个**合并发布单元**（P7-1 工作台 `/` + P7-2 数据看板 `/da
 修订记录：2026-12-08 按 P6-4+P6-5 合并发布单元 requirements 门禁登记「P6 组级 L3 与合并候选冻结」到「验证与证据」：P6-1…P6-5 子批只做冒烟 + 定向验证，不跑完整 test/E2E；所有子批完成后，在包含 P6-1～P6-5 累计代码的 P6 合并候选 SHA 上跑一次完整组级 L3；closeout 文档必须在候选 SHA 内，L3 通过后不得追加任何提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，产品/测试修复落新 SHA 后重做完整组级 L3；同 SHA 不反复全量；主/目录分别记录；组级 L3 通过 ≠ FL 关闭 ≠ 可合并，合并仍需用户明确批准。详见 `docs/TEAM_TEST_GOVERNANCE.md` §15、`docs/DECISION_LOG.md` P6G-1…P6G-10。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 修订记录：2026-12-09 按 P7 总览组合并发布单元 requirements/收口登记「P7 组级 L3 与合并候选冻结」到「验证与证据」：P7-1 工作台 + P7-2 数据看板子批只做冒烟 + 定向验证，不跑完整 test/E2E；两页完成后在包含 P7-1+P7-2 累计代码的 P7 合并候选 SHA 上跑一次完整组级 L3；closeout 文档必须在候选 SHA 内，L3 通过后不得追加任何提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，产品/测试修复落新 SHA 后重做完整组级 L3；同 SHA 不反复全量；主/目录分别记录；组级 L3 通过 ≠ FL 关闭 ≠ 可合并，合并仍需用户明确批准。详见 `docs/TEAM_TEST_GOVERNANCE.md` §16、`docs/DECISION_LOG.md` P7G-1…P7G-10 与 P7C-1…P7C-5。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
+
+修订记录：2026-12-09 按 P8 入出库组 requirements 门禁登记「P8 组级 L3 与合并候选冻结」到「验证与证据」：P8-L 列表与预览、P8-F 表单与基础资料、P8-D 详情与确认三张子批卡同分支串行，只做冒烟 + 定向验证；`packages/contracts/` 触发 impact-map `all` 时子批改用合同定向 spec 集，全量只留组级 L3；三卡完成后在含 P6+P7+P8 累计代码的 P8 合并候选 SHA 上跑一次完整组级 L3；closeout 文档必须在候选 SHA 内，L3 通过后不得追加任何提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，产品/测试修复落新 SHA 后重做完整组级 L3；同 SHA 不反复全量；主/目录分别记录；组级 L3 通过 ≠ FL 关闭 ≠ 可合并，合并仍需用户明确批准。保持 36 path/14 hideInMenu/20 侧栏/5 报表、无迁移、不改库存写链。详见 `docs/INBOUND_OUTBOUND_LIST_REDESIGN.md` §14、`docs/INBOUND_OUTBOUND_TEAM_ALIGNMENT.md` §6、`docs/DECISION_LOG.md` P8G-1…P8G-10、`docs/TEAM_TEST_GOVERNANCE.md` §17。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 
 <claude-mem-context>
