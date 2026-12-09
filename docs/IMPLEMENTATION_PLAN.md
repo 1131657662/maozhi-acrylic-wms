@@ -167,7 +167,7 @@
 
 - **设计理念审计（2026-12-09 起）**：P7 已合并页面（工作台/看板）须在 P9 组级 L3 或 Web 全页面验收前补审；P7 合并不回滚，principle gap 转后续 UI 清理/下一组。见「设计理念审计（后续所有组）」、`TEAM_TEST_GOVERNANCE` §18。
 
-## P8 入库/出库页面 v3（合并发布单元）（2026-12-09 **实现完成、子批 L2/评审/设计审计通过；组级 L3 R1 未通过、测试对齐 `358f772d` 后 R2 候选待最终 L3**；分支 `codex/p8-inbound-outbound`，worktree `.local/p8-work`，基线 **master `d01b3505`**（P7 release unit r2 已合并），迁移 **无**（057 不动））
+## P8 入库/出库页面 v3（合并发布单元）（2026-12-09 **实现完成、子批 L2/评审/设计审计通过；组级 L3 R1/R2 未通过，测试对齐 `358f772d` + 夹具修正 `a550701c` 后 R3 候选待最终 L3**；分支 `codex/p8-inbound-outbound`，worktree `.local/p8-work`，基线 **master `d01b3505`**（P7 release unit r2 已合并），迁移 **无**（057 不动））
 
 - 口径：可执行判据 [INBOUND_OUTBOUND_LIST_REDESIGN.md](INBOUND_OUTBOUND_LIST_REDESIGN.md) **§14** + §4–§10；施工卡 [INBOUND_OUTBOUND_TEAM_ALIGNMENT.md](INBOUND_OUTBOUND_TEAM_ALIGNMENT.md) §6；清单 [INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md](INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN.md) §6；布局 [PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)「入出库列表/表单/详情 P8 最终态」；交互 [WEB_UX_SPEC.md](WEB_UX_SPEC.md) §14.13；决策 `DECISION_LOG` P8L-*/P8F-*/P8D-*/P8A-*/P8G-*；页面清单 `PAGE_INVENTORY` 行 16–22。
 - **合并发布单元**：P8-L 列表与预览 → P8-F 表单与基础资料 → P8-D 详情与确认，三卡同分支串行，累计代码不按卡各自合并 master；**保持 36 path / 14 hideInMenu / 20 侧栏 / 5 报表**（`apps/web/config/routes.ts`、`apps/web/src/components/sidebar-menu/index.tsx` 相对 `d01b3505` 零 diff）；**无迁移**（下一号 058 不动）、无新表/新写链。

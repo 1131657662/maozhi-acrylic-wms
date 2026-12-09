@@ -283,6 +283,16 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 修复 | `358f772d`（仅 `tests/e2e/`，10 files +46/−28）：按 P8 行为更新断言/夹具/mock，未删断言、未放宽阈值、未加 retries；FL-05 增加“菜单/弹窗关闭后再断言焦点”的稳定等待；FL-09 保持阈值与 OPEN 状态 |
 | 证据 | `.local/evidence/p8-l3/` 与 `.local/p8-test-ledger.md` §L3；按 P8G-4 不在 Git 追记执行数字 |
 
+### P8 组级 L3 R2 @ `9755fe51`（未通过；共享状态/owner 目录首屏）
+
+| 项 | 内容 |
+|---|---|
+| 候选 / 条件 | `codex/p8-inbound-outbound-candidate-r2` = `master@d01b3505` + `--no-ff` 合并 P8 分支（含 `358f772d`、docs `b4bb5b3c`）；完整 test + E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库） |
+| 首跑 | 完整单测通过；E2E **主套件 1 条失败、目录套件 20/20** → 组级 L3 未通过。失败冻结 `.local/evidence/p8-l3-r2/` |
+| 失败 / 归类 | `p5-2-owner-statements.spec.ts:445`「停用货主：显式筛选仍可查历史并重印」：全量套件累计 owner 超过 owner 目录 `pageSize=200`，新建夹具未出现在虚拟列表可见候选（勾选“显示停用货主”后仍不可见）。**共享状态/测试数据量**；owner 目录首屏上限为既有实现，不是 P8 产品回归。该用例单独运行通过 |
+| 修复 | `a550701c`（仅 `p5-2-owner-statements.spec.ts` +2）：打开货主选择器后键入夹具名称，用组件自带搜索定位；断言未放宽 |
+| 后续 | 按 T9 合同失败处理重建候选 R3，做完整组级 L3；R3 数字/证据只落 `.local` |
+
 > **T9 回写（2026-12-09）**：B7d（环境/测试输入）与 V4（测试异步读取竞态）均已在测试侧修复并有安静/负载或 repeat5/repeat20 通过记录，按关闭标准登记为「测试侧已消除」；组级 L3 若复现则重开并保留证据。既有 FL-09（`list-ux-a-resize` 长任务 51–58ms）仍为环境/性能项，保持 OPEN；本批不关闭任何既有 FL。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
 ## P7 总览组（P7-1 工作台 / P7-2 数据看板）（2026-12-09）
