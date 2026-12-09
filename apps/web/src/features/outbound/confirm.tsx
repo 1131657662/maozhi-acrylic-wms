@@ -125,7 +125,6 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
       <ShipmentMetrics order={order} data={shipments} />
-      <TripsSection order={order} editable={editable} />
       <section className="object-main" ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
         <h2>{copy.items}</h2>
         {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
@@ -197,6 +196,22 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
         >
           {shipments && <ShipmentRecords data={shipments} />}
         </div>
+        {/* P8 B1 修复：趟次/历史/行余量折叠下移到发货记录之后，不再挤占首屏。 */}
+        {!(
+          order.historyReadOnly &&
+          trips.data &&
+          trips.data.items.length === 0
+        ) &&
+          (trips.isLoading || trips.error || trips.data) && (
+            <details data-testid="trips-fold" open style={{ padding: 0 }}>
+              <summary
+                style={{ cursor: 'pointer', paddingBlock: 'var(--wms-space-8)', fontSize: 16, fontWeight: 600 }}
+              >
+                {text.tripsSummary}
+              </summary>
+              <TripsSection order={order} editable={editable} />
+            </details>
+          )}
         <WorkListPanel order={order} readOnly={readOnly} />
         <OrderLookups order={order} readOnly={readOnly} tripCount={trips.data?.items.length ?? 0} />
         <CustomFieldReadonlySection objectType="outbound_header" values={order.customFields} />

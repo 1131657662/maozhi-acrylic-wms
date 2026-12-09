@@ -62,6 +62,7 @@ export const shipmentCopy = {
   moreShortHint: '短关后剩余不再发货，不能重开；本次不改变库存。',
   moreCorrectHint: '数量更正按发货批次调整，需二次确认；不改变本次确认入口。',
   dispatch: '本次发货',
+  tripsSummary: '趟次、历史与行余量（可展开）',
   dispatchPending: '当前待发',
   dispatchProgress: '发货进度',
   dispatchLast: '上次发货',

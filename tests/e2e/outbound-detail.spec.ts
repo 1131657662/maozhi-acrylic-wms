@@ -120,3 +120,64 @@ test('P8-D 完成发货仅待发为零时出现', async ({ page }) => {
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('status-tag')).toHaveText('已出库');
 });
+
+/**
+ * T12 / P8 B1 修复：首屏顺序 = 摘要 → 明细 → 本次发货 → 发货记录，趟次/历史/行余量折叠下移；
+ * 开始下一趟/变更计划/结束行待发/短关/更正/撤销不与吸底主操作并排。
+ */
+test('P8 B1 出库详情首屏见待发与本次发货，趟次折叠下移', async ({ page }) => {
+  const order = await shipmentOrder(page, true);
+  await page.goto(`/outbound/${order.id}`);
+  await inputShipment(page, 10, '3');
+  await markNotShipped(page, 2, '本趟未装');
+  await sendShipment(page);
+  await expect(page.getByTestId('status-tag')).toHaveText('部分发货');
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // 摘要带 + 待发在首屏。
+    await expect(page.getByTestId('shipment-metrics')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('shipment-metrics')).toContainText('待发合计');
+    // 本次发货卡不再被趟次/历史挤到首屏以下。
+    const card = page.getByTestId('dispatch-card');
+    await expect(card).toBeInViewport({ ratio: 0.6 });
+    await expect(card.getByRole('heading', { name: '本次发货' })).toBeInViewport();
+    await expect(card.getByTestId('dispatch-facts')).toContainText('当前待发');
+    // 吸底唯一主操作仍在首屏。
+    await expect(page.locator('.object-confirm')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: '开始本次发货', exact: true })).toBeInViewport({ ratio: 1 });
+    // 次要/危险动作不与吸底主操作同排：短关/更正/撤销仍在「更多」，趟次动作已下移到首屏外。
+    await expect(page.getByRole('button', { name: /短\s*关/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '数量更正', exact: true })).toHaveCount(0);
+    await expect(page.locator('.object-confirm').getByRole('button', { name: /开始下一趟|变更计划|结束本行待发/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '开始下一趟' })).not.toBeInViewport();
+    await expect(page.getByRole('button', { name: '变更计划' })).not.toBeInViewport();
+    // DOM 顺序：明细 → 本次发货 → 发货记录 → 趟次；趟次可折叠。
+    const ordering = await page.evaluate(() => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      return {
+        mainToCard: rect('[data-testid="dispatch-card"]').top > rect('.object-main').top,
+        cardToRecords:
+          rect('[data-testid="shipment-records-anchor"]').top > rect('[data-testid="dispatch-card"]').top,
+        recordsToTrips:
+          rect('[data-testid="trip-section"]').top > rect('[data-testid="shipment-records-anchor"]').top,
+      };
+    });
+    expect(ordering).toEqual({ mainToCard: true, cardToRecords: true, recordsToTrips: true });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: `.local/evidence/inbound-outbound-redesign/outbound-detail-${width}.png`,
+      animations: 'disabled',
+    });
+    const fold = page.getByTestId('trips-fold');
+    await expect(fold).toHaveAttribute('open', '');
+    await fold.locator('summary').click();
+    await expect(fold).not.toHaveAttribute('open', '');
+    await expect(page.getByTestId('trip-section')).toBeHidden();
+    await fold.locator('summary').click();
+    await expect(page.getByTestId('trip-section')).toBeVisible();
+  }
+});
