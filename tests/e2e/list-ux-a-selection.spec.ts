@@ -52,6 +52,33 @@ async function selectText(page: Page, cell: Locator) {
   });
 }
 
+/**
+ * 负载下 Playwright 两次 click 的协议往返可能超过产品 500ms 双击窗口，导致被正确识别为两次单击。
+ * 用 CDP 显式 clickCount=1→2 派发真实鼠标事件，让浏览器按双击语义派发 click/dblclick，
+ * 不改变被测的产品交互，只消除测试输入时序对机器负载的依赖。
+ */
+async function doubleClick(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    for (const clickCount of [1, 2]) {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount });
+      await cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x,
+        y,
+        button: 'left',
+        buttons: 0,
+        clickCount,
+      });
+    }
+  } finally {
+    await cdp.detach();
+  }
+}
+
 for (const kind of ['inbound', 'outbound'] as const) {
   test(`体验A ${kind} 行点击/键盘/交互与文本选择排除，勾选零位移`, async ({ page }) => {
     const list = await baseline(page, kind);
@@ -147,7 +174,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
       const cell = row.locator(`td[data-export-field="${kind === 'inbound' ? 'packages' : 'plannedPackages'}"]`);
       await revealTableCell(cell);
       await page.evaluate(() => window.getSelection()?.removeAllRanges());
-      await cell.dblclick({ delay: 60 });
+      await doubleClick(page, cell);
       await expect(page.getByTestId(`${kind}-preview`)).toBeVisible();
       await expect(page).toHaveURL(source);
       const changes: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem('row-selection-changes')!));

@@ -49,7 +49,14 @@ test('P5-0 A7 商品下拉按当前货主过滤，未选货主禁用，切换货
 
   await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
   await masterOption(page, '合成货主').click();
+  // P8-F：已选商品行时切换货主先二次确认；确认后才会清空商品行。
+  const ownerSwitch = page.getByRole('dialog').filter({ hasText: '切换货主？' });
+  await expect(ownerSwitch).toBeVisible();
+  await expect(ownerSwitch).toContainText('已选商品、批次和等级会被清空');
+  await ownerSwitch.getByRole('button', { name: '切换并清空' }).click();
   await expect(productSelect).not.toContainText(productName);
+  await expect(productField).toBeEnabled();
+  await productField.click();
   await productField.fill('ACR-032');
   await expect(
     page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }),
