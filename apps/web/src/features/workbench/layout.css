@@ -156,17 +156,27 @@
 
 /* 车号：6 条 chip + 查看全部弹出层 */
 .wb-vehicles {
-  display: grid;
+  display: flex;
+  align-items: center;
   gap: var(--wms-space-8);
+  min-width: 0;
 }
 .wb-vehicle-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   gap: var(--wms-space-8);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wb-vehicle-chips::-webkit-scrollbar {
+  display: none;
 }
 .wb-vehicle-chip {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: var(--wms-space-4);
   max-width: 100%;
   padding: var(--wms-space-4) var(--wms-space-8);
@@ -179,7 +189,7 @@
   text-overflow: ellipsis;
 }
 .wb-vehicle-all {
-  justify-self: start;
+  flex: 0 0 auto;
   padding: 0;
   height: auto;
 }
