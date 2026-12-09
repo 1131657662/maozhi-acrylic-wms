@@ -181,6 +181,19 @@ P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础
 7. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。
 8. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P8 子批。
 
+### 设计理念审计（组级门禁，2026-12-09 生效）
+
+每个 P 组/发布单元在组级 L3 前，必须完成一次**设计理念审计**。参考图是参考，不是像素稿；只审工作流、信息层级、密度、操作主次与组件语言，不要求逐像素一致。详细清单见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §18，台账条目见 `docs/DECISION_LOG.md` DA-1…DA-10。
+
+1. **时点与执行者**：组末、组级 L3 之前完成；由非实现者的独立验证/评审成员执行，实现者不得给自己签视觉通过。审计未关闭不得进组级 L3/合并。
+2. **参考图非像素标准**：允许因真实数据、业务规则、antd/ProComponents 约束产生的合理偏差；**禁止**为“像参考图”引入新 UI 库/字体、随意改设计系统或做像素级返工。
+3. **审计维度**：工作清单扫读性（高频字段/状态/时间/单号层级、信息密度）、信息层级与主次操作、工具栏/结果条/批量栏关系、快速预览 vs 详情分工、表单分组/流程/吸底/唯一主操作/行内校验、详情渐进披露/危险动作分层、组件语言（antd/ProComponents/token）、1440/1280、空/错/加载/禁用/未知态。
+4. **三类判定**：`aligned`（意图一致）/ `acceptable deviation`（意图保留，有业务/数据/antd 理由并记录影响）/ `principle gap`（破坏工作流/层级/扫读性）。逐图/逐页矩阵必须带参考图与实现图路径、组件/布局证据。
+5. **阻断规则**：`principle gap` 必须修复后才能组级 L3/合并；确因业务约束保留的，须用户明确批准并登记 residual。`acceptable deviation` 不阻断，但必须写理由与影响。**审计通过 ≠ 组级 L3 通过 ≠ 可合并**。
+6. **证据**：实现 1440/1280 截图（关键态另存）放 `.local/evidence/<组>-visual/`；审计报告 `.local/<组>-visual-audit.md`（不进 Git）；仓库内验收文档只登记结论与指针；设计稿不作验收证据。
+7. **与 L0–L3 关系**：审计不替代 typecheck/build/单测/E2E，不改变 L0/L1/L2/L3 覆盖；修复 principle gap 后按新 SHA 跑受影响验证；组级 L3 后 UI 再改，按新 SHA 重做 L3 并重审受影响页。
+8. **过渡范围**：P7 已合并页面（工作台/看板）在 P9 组级 L3 或 Web 全页面验收前补审；不回滚 P7 合并，principle gap 记入后续 UI 清理或下一组门禁。P9、P10 及后续每个 P 组均适用；P8 已由 T10 执行（见 `.local/p8-visual-audit.md`）。
+
 ## 分支与提交纪律
 
 - 所有功能与修复提交必须落在 `codex/*` 分支，**master 只接受 `--no-ff` 合并提交**；
@@ -221,6 +234,8 @@ P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础
 修订记录：2026-12-09 按 P7 总览组合并发布单元 requirements/收口登记「P7 组级 L3 与合并候选冻结」到「验证与证据」：P7-1 工作台 + P7-2 数据看板子批只做冒烟 + 定向验证，不跑完整 test/E2E；两页完成后在包含 P7-1+P7-2 累计代码的 P7 合并候选 SHA 上跑一次完整组级 L3；closeout 文档必须在候选 SHA 内，L3 通过后不得追加任何提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，产品/测试修复落新 SHA 后重做完整组级 L3；同 SHA 不反复全量；主/目录分别记录；组级 L3 通过 ≠ FL 关闭 ≠ 可合并，合并仍需用户明确批准。详见 `docs/TEAM_TEST_GOVERNANCE.md` §16、`docs/DECISION_LOG.md` P7G-1…P7G-10 与 P7C-1…P7C-5。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 修订记录：2026-12-09 按 P8 入出库组 requirements 门禁登记「P8 组级 L3 与合并候选冻结」到「验证与证据」：P8-L 列表与预览、P8-F 表单与基础资料、P8-D 详情与确认三张子批卡同分支串行，只做冒烟 + 定向验证；`packages/contracts/` 触发 impact-map `all` 时子批改用合同定向 spec 集，全量只留组级 L3；三卡完成后在含 P6+P7+P8 累计代码的 P8 合并候选 SHA 上跑一次完整组级 L3；closeout 文档必须在候选 SHA 内，L3 通过后不得追加任何提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，产品/测试修复落新 SHA 后重做完整组级 L3；同 SHA 不反复全量；主/目录分别记录；组级 L3 通过 ≠ FL 关闭 ≠ 可合并，合并仍需用户明确批准。保持 36 path/14 hideInMenu/20 侧栏/5 报表、无迁移、不改库存写链。详见 `docs/INBOUND_OUTBOUND_LIST_REDESIGN.md` §14、`docs/INBOUND_OUTBOUND_TEAM_ALIGNMENT.md` §6、`docs/DECISION_LOG.md` P8G-1…P8G-10、`docs/TEAM_TEST_GOVERNANCE.md` §17。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
+
+修订记录：2026-12-09 按用户确认登记「设计理念审计（组级门禁）」到「验证与证据」：每个 P 组/发布单元在组级 L3 前对照参考图与实现页做设计理念审计；参考图非像素标准；按 aligned/acceptable deviation/principle gap 三类判定；principle gap 阻断 L3/合并，acceptable deviation 记录理由与影响；禁止为新 UI 库/像素返工；P7 已合并页面在 P9 L3/Web 全页面验收前补审，P9/P10 及后续组适用。详见 `docs/TEAM_TEST_GOVERNANCE.md` §18、`docs/DECISION_LOG.md` DA-1…DA-10、`.local/p8-visual-audit.md`。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 
 <claude-mem-context>

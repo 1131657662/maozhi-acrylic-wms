@@ -348,6 +348,25 @@ P8 排在 P7 之后、Web 全页面串联验收之前；设计与图片见 `INBO
 
 规则：①本条登记 P8 实施口径，不替代实现与验收；②基线 master `d01b3505`，P6/P7 已完成并在 master；③保持 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**、无页面路由/侧栏/权限点/迁移，API 只新增列表 `summary`/`statusCounts` 与只读 `batch-preview`；④列表/预览不确认、不发货，不改库存写链/确认口径/审计；⑤实现中的字段/文案微调回写本条、`INBOUND_OUTBOUND_LIST_REDESIGN` §14、`INBOUND_OUTBOUND_TEAM_ALIGNMENT` §6；改业务口径须先改本条；⑥T1 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push；⑦P8 组级 L3 以 P8G-1…P8G-10 为准；⑧L3 执行数字与证据只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`（不进 Git），仓库内验收文档只登记口径与指针。
 
+## 设计理念审计（组级门禁，生效，2026-12-09 用户确认）
+
+用户确认：后续团队都必须做设计理念审计，**参考图是参考不是像素标准**。每个 P 组/发布单元在组级 L3 前对照对应参考图与实现页审计工作流、层级、密度与组件语言；只把破坏工作流/层级/扫读性的问题判为 principle gap 并阻断。详细执行清单见 `TEAM_TEST_GOVERNANCE` §18、`AGENTS.md`「设计理念审计（组级门禁）」；P8 先例见 `.local/p8-visual-audit.md`。本条只登记决策；**不改产品/测试/API/迁移，不合并/不 push**。
+
+| # | 决定 | 落点 |
+|---|---|---|
+| DA-1 | **设计理念审计是组级门禁**：每个 P 组/发布单元（含 P8、P9、P10 及后续；P7 已合并页补审）在组级 L3 前必须完成；审计未关闭不得进 L3/合并。 | `AGENTS.md`「设计理念审计」；`TEAM_TEST_GOVERNANCE` §18 |
+| DA-2 | **参考图非像素标准**：不要求逐像素/逐色值/逐间距一致；允许真实数据、业务规则、antd/ProComponents/响应式导致的合理偏差；**禁止**为“像参考图”引入新 UI 库/字体、随意改设计系统或像素级返工。 | §18.2/§18.7 |
+| DA-3 | **三类判定**：`aligned` / `acceptable deviation` / `principle gap`；逐图/逐页矩阵，含参考图与实现图路径、组件/布局证据。 | §18.2/§18.4 |
+| DA-4 | **审计维度**：工作清单扫读性、信息层级/主次操作、密度、工具栏/结果条/批量栏、预览/详情分工、表单分组/流程/吸底/唯一主操作/行内校验、详情渐进披露/危险动作、组件语言（antd/ProComponents/token）、1440/1280、空/错/加载/禁用/未知。 | §18.3 |
+| DA-5 | **阻断与 residual**：只有 `principle gap` 阻断组级 L3/合并；必须修复，确因业务约束保留须用户明确批准并登记 residual；`acceptable deviation` 不阻断但必须写理由与影响；审计通过 ≠ L3 通过 ≠ 可合并。 | §18.2/§18.5 |
+| DA-6 | **执行者与时点**：组末、L3 前；由非实现者的独立验证/评审成员执行；实现者不得自审自签；子批可增量核查，正式审计以组末累计页面为准。 | §18.1 |
+| DA-7 | **证据与输出**：`.local/<组>-visual-audit.md` 审计报告、`.local/evidence/<组>-visual/` 1440/1280 + 关键态截图；报告不进 Git；仓库内验收文档只登记结论与指针；设计稿不作验收证据。 | §18.4 |
+| DA-8 | **与 L0–L3 关系**：审计不替代 typecheck/build/单测/E2E、不改变覆盖；修复 principle gap 后落新 SHA 跑受影响验证并重审受影响页；组级 L3 后 UI 再改，按新 SHA 重做 L3 并重审。 | §18.5 |
+| DA-9 | **过渡范围**：P7 已合并页面（工作台/看板）在 P9 组级 L3 或 Web 全页面验收前补审，不回滚 P7，gap 转后续 UI 清理/下一组；P8 由 T10 执行（B1/B2/H1/H2 未关闭前 T9 阻断）；P9/P10 及后续每个 P 组适用；纯文档/测试/无 UI 批可记 N/A。 | §18.6；`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER` |
+| DA-10 | **禁止事项**：实现者自审自签、用测试断言替代视觉证据、用设计稿冒充实现、隐藏/裁剪不利截图、以 acceptable deviation 为名保留破坏工作流/层级/扫读性的问题、principle gap 未修复/未获用户批准就进 L3/合并。 | §18.7/§18.8 |
+
+规则：①本条登记用户确认的设计审计门禁，不替代具体组的设计规格/验收；②基线现状为 P8 分支 T10 已执行、P7 已合并待补审；③审计只改文档与 `.local` 证据，不改产品/测试/API/迁移；④P9/P10 及后续组在各自组末执行；⑤审计报告与截图不进 Git，closeout docs 只入结论与指针；⑥T11 只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/不 push。
+
 ## 库存组页面优化清单（P6，登记，2026-12-05）
 
 P5-0…P5-3 完成并合并后**立即开始**库存组页面收口，不插其他功能批。顺序：
@@ -2280,5 +2299,7 @@ R23 规则：①L3 在代码 `3ffa048c` 只跑一次常规（单测 + 完整 E2E
 2026-12-08 P6 组级候选与收口文档冻结（生效）：T8 在 `.local/p6-4-5-work` 完成 closeout 文档（`P6_4_5_ACCEPTANCE.md`、`PAGE_INVENTORY` 行 29/35/36 与 P6 汇总、本台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER`、`E2E_FLAKE_LEDGER`、`STOCK_MODULE_REDESIGN_PROPOSAL` §18.5.2/§18.8、`.local/p6-4-5-test-ledger.md`），文档提交落在 `codex/p6-4-5-stock-details`；再从 `master@e1fa431c` 建 P6 合并候选分支并 `--no-ff` 合并该分支，候选 SHA 含 **P6-1～P6-5 全部代码 + 全部 closeout 文档**。在候选 SHA 上执行**一次**完整组级 L3（完整 `npm run test` + 完整 `npm run test:e2e -- --retries=0`，主套件 4313/5176 与目录套件 4312/5175 分别执行/记录/判定，`workers=1`、独立临时库）。按 **P6G-3**，L3 通过后候选冻结、不再追加任何提交（含 docs），因此**执行数字与逐条证据只落 `.local/p6-4-5-test-ledger.md` 与 `.local/evidence/p6-l3/`（不进 Git），不在通过后回写 Git 文档**；若未通过则冻结证据、分类（产品/测试/环境/共享状态）、修复落新 SHA 并在新候选上重做完整组级 L3，`repeat5` 只用于缩小复现、不覆盖首次失败。**三个结论分离：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）。本任务不合并、不 push；push/预览需用户批准。**
 
 2026-12-08 P6 组级 L3 R1 未通过与测试侧修复（生效）：候选 `d8c9890d`（`master@e1fa431c` + `--no-ff` 合并 `codex/p6-4-5-stock-details`，含 docs `0d689095`）上执行一次完整组级 L3：完整 `npm run test` **1018/1018 pass（exit 0，56.1 分钟）**；完整 `npm run test:e2e -- --retries=0` **主套件 486 passed + 2 failed / 488（flaky 0，exit 1，58.7 分钟）+ 目录套件 20/20（exit 0，5.8 分钟）**，总 exit 1 → **组级 L3 未通过，不可合并**。失败均为**测试侧**：① `cycle-counts-schedule.spec.ts:426` 详情页头同时渲染面包屑与标题两份单号，`getByText(...,{exact:true})` strict mode 命中 2 元素，隔离 `--repeat-each=3` **3/3 失败**（确定性定位问题）；② `stock-three-pages.spec.ts:346` 全量数据 29 仓时仓库条内联仅前 5 项，`合成仓库` 落入「更多仓库（25）」下拉，隔离 `--repeat-each=3` **3/3 通过**（数据/定位假设，非产品）。**产品零改动**；修复落 `73f5946a`（仅 `tests/e2e/`：页头单号取首个可见、仓库条缺失内联 facet 时走「更多仓库」下拉同一筛选路径），`check:preflight` exit 0、两 spec 定向 13/13。按 P6G-5 以 `master@e1fa431c` 重建候选 `codex/p6-4-5-candidate-r2` 并在新候选 SHA 上重做**完整**组级 L3；同 SHA 未重跑、未用 retries、未放宽/删除断言，`repeat5` 不覆盖首次失败。失败冻结 `.local/evidence/p6-l3/`；R2 数字与证据按 P6G-3 落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）。**R1 未通过 ≠ 产品回归；R2 通过前仍不可合并。**
+
+2026-12-09 设计理念审计门禁（生效）：按用户确认，后续所有 P 组/发布单元在组级 L3 前必须做设计理念审计——参考图是参考不是像素标准，按 aligned/acceptable deviation/principle gap 三类判定；只有 principle gap 阻断 L3/合并，acceptable deviation 记录理由与影响，principle gap residual 须用户明确批准；审计由非实现者执行，报告 `.local/<组>-visual-audit.md`、证据 `.local/evidence/<组>-visual/`（不进 Git）。P7 已合并页面在 P9 组级 L3/Web 全页面验收前补审，不回滚 P7；P8 由 T10 先例执行（B1/B2/H1/H2 未关闭前 T9 阻断）；P9/P10 及后续组适用。禁止为“像参考图”引入新 UI 库/字体、随意改设计系统或像素级返工。详见 `TEAM_TEST_GOVERNANCE` §18、`AGENTS.md`「设计理念审计（组级门禁）」、本台账 DA-1…DA-10。**只改文档，未写产品代码/测试/迁移，未合并/未 push。**
 
 2026-12-09 P8 入出库组 requirements 门禁（生效）：T1 在干净工作区 `.local/p8-work`、分支 `codex/p8-inbound-outbound`（起点 master `d01b3505`，P7 release unit r2 已合并）把 2026-12-05 的 P8 设计落成可执行口径——3 张施工卡 **P8-L 列表与预览 → P8-F 表单与基础资料 → P8-D 详情与确认**（原 4 卡保留为页面级细分）；列表保留细列/左右冻结/列设置/序号 48px 左固定/日期完整年份与快捷/状态 tabs+count/全量 summary/批量栏替换结果条/选择零位移/双击与 Space 预览/Enter 详情/滚动恢复/未识别入口；表单 1440 三列/1280 两列、分组/行号/吸底/草稿/提交锁/行内校验、owner 过滤/切换确认/批次新建/件重/640px 抽屉/联系档案/50 行；详情入库唯一吸底确认、出库唯一吸底开始/确认本次发货、840px 逐行确认、短关/更正/撤销进更多、1280 单栏；API 列表新增 `summary`/`statusCounts` 与只读 `POST /web/lifecycle/batch-preview`，批量撤销写入语义不变；**保持 36 path/14 hideInMenu/20 侧栏/5 报表，无页面路由/侧栏/权限点/迁移，不改库存写链/确认口径**。同时登记 **P8 组级 L3 规则（P8G-1…P8G-10）**：子批只冒烟+定向；组末在含 P6+P7+P8 累计代码的候选 SHA 上跑一次完整组级 L3；closeout 文档入候选、L3 通过后不再追加提交（含 docs）；失败冻结/分类/隔离，修复落新 SHA 后重做完整 L3，repeat5 不覆盖首次失败；L3 通过 ≠ FL 关闭 ≠ 可合并。详见 `INBOUND_OUTBOUND_LIST_REDESIGN` §14、`INBOUND_OUTBOUND_TEAM_ALIGNMENT` §6、`INBOUND_OUTBOUND_UI_OPTIMIZATION_PLAN` §6、`PAGE_REDESIGN_SPEC` P8、`WEB_UX_SPEC` §14.13、`IMPLEMENTATION_PLAN`「P8 入库/出库页面 v3」、`TEAM_TEST_GOVERNANCE` §17、`AGENTS.md`「P8 组级 L3 与合并候选冻结」。**只改文档，未写产品代码/测试/迁移，未合并/未 push；实现未开始。**
