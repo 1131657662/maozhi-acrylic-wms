@@ -128,11 +128,33 @@ test('P5-2 趟级日期更正：只移动该趟确认流水，原趟/发货/其�
   try {
     const { orderId, trip1, trip2 } = await twoTripOrder(c);
     const before = await snapshot(c.db, orderId);
-    // 先出一版 11 月月单，证明趟级更正不静默改写已生成月单。
-    const statementResponse = await c
-      .send('/statements/generate', { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' })
-      .expect(200);
-    const statementId = String(statementResponse.body.data.items[0].statementId);
+    // 先准备一版 11 月月单快照，证明趟级更正不静默改写已生成月单。
+    // 月单生成使用 MySQL 全局命名锁（p52:statement:*，跨测试库共享），全量并行单测时
+    // p5-2-statements 等同月生成会短暂持锁并返回 409 STATEMENT_BUSY。本用例只验证更正
+    // 不改写既有月单，不依赖“生成”动作，故直接写入唯一快照夹具，避免占用全局锁；
+    // 生成/并发语义仍由 p5-2-statements 覆盖，本用例断言不减少、不降级。
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
+    const statementId = randomUUID();
+    const statementDocumentId = randomUUID();
+    const orderNo = String((await c.db.get('SELECT order_no AS orderNo FROM outbound_orders WHERE id=?', [orderId]))?.orderNo);
+    await c.db.run(
+      `INSERT INTO monthly_statement_documents(id,statement_no,period,owner_seq,owner_code,created_at,created_by)
+       VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),'owner')`,
+      [statementDocumentId, `DZ202611-${suffix}`, '2026-11', 1, 'DEMO-SUPPLIER'],
+    );
+    await c.db.run(
+      `INSERT INTO monthly_statements(id,document_id,version,status,owner_name_snapshot,generated_at,generated_by,generated_by_name,
+        line_count,total_inbound_packages,total_inbound_weight_tonnes,total_outbound_packages,total_outbound_weight_tonnes,
+        opening_packages,closing_packages,unattributed_count)
+       VALUES(?,?,1,'original','合成货主',UTC_TIMESTAMP(3),'owner','系统管理员',1,0,0,30,9.0000,0,0,0)`,
+      [statementId, statementDocumentId],
+    );
+    await c.db.run(
+      `INSERT INTO monthly_statement_lines(id,statement_id,line_no,direction,line_kind,source_kind,source_id,source_no,document_no,
+        trip_id,trip_no,business_date,vehicle_no,customer_name,warehouse_code,warehouse_name,product_code,product_name,packages,weight_tonnes)
+       VALUES(?,?,1,'outbound','fact','outbound_trip',?,?,?,?,1,'2026-11-10','P52-D1','演示客户','DEMO-WH','演示仓库','ACR-032','腈纶短纤',30,9.0000)`,
+      [randomUUID(), statementId, trip1, '1', orderNo, trip1],
+    );
     const statementBefore = await c.db.get(
       'SELECT id,version,line_count AS lineCount,total_outbound_packages AS packages FROM monthly_statements WHERE id=?',
       [statementId],
