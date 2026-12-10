@@ -191,14 +191,20 @@
 - **P8（本组）**：T10 首审 + T14 复审计 **PASS**（`.local/p8-visual-audit.md`）；B1/B2/H1–H5 全部关闭，12 张参考图逐图 aligned/acceptable deviation，无 blocker/high/principle gap；acceptable deviation 与 residual 见 `P8_ACCEPTANCE` §4。P8 closeout docs 已带审计结论与指针并进入组级候选。**审计通过 ≠ L3 通过 ≠ 可合并。**
 - **P9（报表分析 REPORTS-v1）**：6 张报表 + 对账单入口完成后、组级 L3 前，必须对 6 页做设计理念审计；重点：报表壳/筛选/报表 KPI/图表/对账/空错加载/1440-1280；不得用“功能断言通过”代替视觉审计。
 - **P10 及后续**：每个 P 组/发布单元同样在组末 L3 前执行；纯文档/测试/无 UI 批可记 N/A；UI 清理批也按受影响页审计。
-- **P7（已合并）**：P7-1 工作台 + P7-2 数据看板已在 master `d01b3505` 合并，但设计理念审计尚未做；须在 **P9 组级 L3 或 Web 全页面验收前**补审（对照 `OVERVIEW_PAGES_REDESIGN` §9 / `WORKBENCH_SPEC` 参考图与实现截图）。**不回滚 P7 合并**；principle gap 记入后续 UI 清理批或下一组门禁，不以此阻断 P8。
+- **P7（已合并，补审已完成）**：P7-1 工作台 + P7-2 数据看板已在 master `d01b3505` 合并；2026-12-10 由 P9 T1（非实现者）完成设计理念补审（报告 `.local/p9-visual-audit.md`）：两页 **aligned**，**无 principle gap**；2 条 acceptable deviation（工作台全未知趋势仍画坐标轴+原因、看板周转不可验证紧凑卡被 1:1 网格拉伸）记后续 UI 清理，**不回滚 P7 合并**，不阻断 P9。P9 六页审计仍在组级 L3 前单独执行。
 - **禁止**：为“像参考图”引入新 UI 库/字体、随意改设计系统、像素级返工；用测试断言替代视觉证据；用设计稿冒充实现。
 
-## P9 报表分析 REPORTS-v1（2026-12-06 **只登记，未开工**；排在 P8 之后、Web 全页面验收之前）
+## P9 报表分析 REPORTS-v1（2026-12-10 **requirements 通过，实现待 T2–T5**；基线 `master 60a55bc2`，P8 已完成；工作区 `.local/p9-work` / 分支 `codex/p9-reports`）
 
-- 报表分析组最终 **6 张报表**：`/reports/details`、`/reports/stock-summary`（旧 `/reports/monthly` 重定向）、`/reports/stock-ledger`（复用 `/stock/journal` 读模型，侧栏一次）、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`；无页内 tabs、无报表中心/收藏页/批次页。
-- **与 P5-2 的关系**：`/statements` 货主对账单是组内独立第 7 入口/对账文档，**不属 P9 六张报表**；P9 实施不得删除/并入/改名/迁移/隐藏该入口。P5-2 后侧栏 18 项、报表分析 5 项；P9 后 6 报表 + 对账单 = 7 项、侧栏 20 项（P5-2+P9）；再叠加 B9 为 21 项。P9 为登记推算，实施时按当时 `routes.ts` 重核。
-- 只登记，不改代码/迁移/测试；详见 `REPORTS_UI_OPTIMIZATION_PLAN.md`、`DECISION_LOG`「报表分析 REPORTS-v1（P9）」。
+- 口径：页面/API 规格 [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) §0、优化清单 [REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md) §11、决策 `DECISION_LOG` P9R-1…P9R-9；设计参考（只读，不进 Git）`.local/evidence/reports-redesign/` 6 页 1440/1280 效果稿。
+- **实测计数（2026-12-10，非推算）**：基线 `routes.ts` **36 path / 14 hideInMenu**、侧栏 **2/2/6/5/3/2=20**、报表分析 **5**。P9 目标 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**：`/reports/stock-summary` 新增、`/reports/monthly` 改隐藏重定向（保留 search/hash）、`/reports/stock-ledger` 新增并退役隐藏 `/stock/journal` 页面路由、`/reports/count-variance` 新增；明细/库龄/周转保留；`/statements` + `/statements/:id` 独立保留（第 7 项，不改路径/入口/详情/权限）。侧栏报表组顺序：明细、收发存、流水、库龄、周转、盘点差异、对账单。
+- **六页**：明细 4 KPI/原单号可点；收发存 5 KPI + 趋势 + 期初/入库/出库/调整/其他/期末/差额 + `groupBy=product|warehouse|owner`；流水 4 KPI + 时间/类型/来源/仓库/层/商品/变动/变动后 + 行抽屉，复用 `/web/stock/journal` 读模型；库龄 4 KPI + 五档堆叠 + 不可归龄独立段；周转 4 KPI + ≥2 完整月才画趋势 + 单月紧凑态；盘点差异默认只看差异 + 差异包/吨 + 有差异行 + 准确率（`1 − 有差异行/盘点总行`）+ 未确认盘点，行跳对应盘点详情，本页零写操作。
+- **API/数据**：`GET /api/v1/web/reports/:kind` kinds `report-details`/`report-stock-summary`/`report-aging`/`report-turnover`/`report-count-variance`（移除 `report-monthly`）；统一信封在现有字段上增量 `meta/summary/chart/items/totals/facets/page/pageSize/viewToken/related`，同快照同 asOf，导出复用 `viewToken`；流水扩展 `/web/stock/journal`（筛选/分页/asOf/报表信封，导出 kind `stock-journal`）。**无迁移，不改库存键/桶键/`stock_journal`/`StockBalance`/对账写链；不新增权限点，admin/operator 同权只读；`/statements` 不动。**
+- **P7 补审**：T1 已对照 P7 参考图/实现截图完成工作台+看板补审，**aligned + 2 条 acceptable deviation，无 principle gap**；不回滚 P7，偏差转后续 UI 清理。P9 六页设计审计在组级 L3 前由 T8 执行。
+- **组级 L3/候选冻结**：P9 是合并发布单元（P9-1/2/3 串行）。T2–T5 子批只做冒烟+定向验证（`check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审），**禁止完整 test/E2E**；T6/T7/T8 通过后由 T9 在**含 P6+P7+P8+P9 累计代码 + closeout docs** 的候选 SHA 上跑一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）；**closeout docs 入候选、L3 后不得追加任何提交（含 docs）**；失败冻结/分类/隔离，repeat5 不覆盖首次失败，修复落新 SHA 后重做完整组级 L3；**L3 通过 ≠ FL 关闭 ≠ 可合并**，合并/推送需用户明确批准。详见 `AGENTS.md`「P9 组级 L3 与合并候选冻结」、`TEAM_TEST_GOVERNANCE` §19、`DECISION_LOG` P9R-8。
+- **验收**：P9-A1…A20 见 `REPORTS_PAGE_SPEC` §0.10（计数、重定向、6 页 1440/1280、KPI/表格/对账/准确率、空/错/加载、API 同快照、导出、零写链/零迁移、P7 补审、组级 L3）。
+- **任务**：T1 规格/设计+补审（本行，requirements pass）；T2 后端/契约/OpenAPI/定向测试；T3 P9-1 明细+收发存；T4 P9-2 流水+库龄；T5 P9-3 周转+盘点差异；T6 子批 L2；T7 后端/契约评审；T8 Web 评审+六页设计审计；T9 候选+组级 L3+收口（不 push）。T3 依赖 T2，T4 依赖 T3，T5 依赖 T4，T6 依赖 T3/T4/T5，T7/T8 依赖 T6，T9 依赖 T7/T8/T1。
+- **边界/不做**：报表中心/收藏页/批次页/页内 tabs；库存余额另造报表页；库存估值/ABC/效期/作业效率/计费；新 UI/图表库/字体；P10/后续；主工作区；合并/push。**T1 只改 docs，不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`，不应用数据库，不合并/不 push。**
 
 ## P3-0e 异常包台账 / 粗位置与包装特征 / 循环盘点（2026-12-04 **t1 规格 + 049 判断完成，实现待 t2/t3**；分支 `codex/p3-0e-exceptions-cycle-count`，起点 `master@972eb0a5`，迁移 **049**）
 

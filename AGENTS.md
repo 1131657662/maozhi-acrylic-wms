@@ -183,6 +183,20 @@ P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础
 
 **P8 执行现状（2026-12-09 T9/T24）**：P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1`（修复 `01454156`/`f3f340d8`/`33f1000b`/`0e297c79`/`e9a366a9`/`093d941c`/`099e945f`）完成，最终子批 HEAD `099e945f`；子批 L2（T18 定向 161/161、P8 API 5/5）、T20/T22 复核与 T10/T14 设计理念审计均通过。三次组级 L3 未通过（R1 测试漂移 + FL-05/FL-09；R2 owner 目录首屏/共享状态；R3 API 单测全局命名锁共享状态），均为测试侧、无新增产品缺陷。T23 隔离修复 `a157457c`（P8 分支 `e309be31`）后，用户批准第 4 次 L3（预算例外，登记 `DECISION_LOG` P8C-9）。closeout docs 入候选后由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate-r4` 并 `--no-ff` 合并（含 P6+P7+P8+T23+docs），对 R4 跑完整 test + 完整 E2E 主/目录各一次；数字/证据只落 `.local`。R4 通过后候选冻结、不追加提交；失败不再自动第 5 次；未合并/未 push，合并与预览需用户批准。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-1…P8C-9。
 
+### P9 组级 L3 与合并候选冻结（2026-12-10 生效）
+
+P9 是一个**合并发布单元**（P9-1 明细+收发存 + P9-2 流水+库龄 + P9-3 周转+盘点差异累计 + `/statements` 独立保留），不按子批各自合并 master。执行边界如下；详细清单与台账模板见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §19，台账条目见 `docs/DECISION_LOG.md` P9R-1…P9R-9。**不改变 L0/L1/L2/L3 的测试内容与覆盖**，只约束组级时机、候选冻结与失败重跑。**P9 组级以本节为准；第 3 条对 P9 取代前文「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+1. **子批只做冒烟 + 定向验证**：T2（API）、T3/T4/T5（Web 三子批）、T6（子批 L2）、T7/T8（评审）只跑 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审；**禁止**在子批内跑完整 `npm run test`/完整 `npm run test:e2e`，不得把子批 L2 当组级 L3。若 `packages/contracts/` 使 impact-map 展开 `all`，子批改用合同定向 spec 集并记录清单；全量只留组级 L3。
+2. **组末一次完整 P9 组级 L3**：T3/T4/T5 完成且 T6/T7/T8 通过后，在一个**包含 P6+P7+P8+P9 累计代码 + closeout docs** 的 P9 合并候选 SHA 上跑一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。
+3. **closeout 文档必须在候选 SHA 内**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、页面计数/决策回写等收口文档，必须随候选 SHA 一并提交；**不得在 L3 通过后追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3；不得只跑受影响 E2E 替代。
+4. **失败先冻结再精准重跑**：失败立即冻结 trace/截图/JSON/API 日志到 `.local/evidence/<轮次>/`，分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；**repeat5 通过不覆盖首次失败**，不得据此关闭 FL 或宣称通过。
+5. **修复后新 SHA 完整 L3**：产品/测试/环境修复都必须落新提交；修复后在**新 SHA** 上重做**完整**组级 L3，不得只重跑失败用例后宣称通过；同 SHA 同条件只允许一次常规组级 L3，禁止反复全量碰绿。
+6. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。
+7. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P9 子批，也不私自 push 候选。
+
+**P9 执行现状（2026-12-10 T1）**：requirements 门禁通过；工作区 `.local/p9-work` / 分支 `codex/p9-reports`（从 `master@60a55bc2` 新建）；实测基线 36/14/20/5，目标 38/14/22/7；P7 工作台/看板补审完成（aligned + 2 acceptable deviation，无 principle gap，见 `.local/p9-visual-audit.md`）；六页设计审计待 T8。T1 只改 docs，未写产品代码/测试/迁移，未合并/未 push。
+
 ### 设计理念审计（组级门禁，2026-12-09 生效）
 
 每个 P 组/发布单元在组级 L3 前，必须完成一次**设计理念审计**。参考图是参考，不是像素稿；只审工作流、信息层级、密度、操作主次与组件语言，不要求逐像素一致。详细清单见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §18，台账条目见 `docs/DECISION_LOG.md` DA-1…DA-10。
@@ -194,7 +208,7 @@ P8 是一个**合并发布单元**（P8-L 列表与预览 + P8-F 表单与基础
 5. **阻断规则**：`principle gap` 必须修复后才能组级 L3/合并；确因业务约束保留的，须用户明确批准并登记 residual。`acceptable deviation` 不阻断，但必须写理由与影响。**审计通过 ≠ 组级 L3 通过 ≠ 可合并**。
 6. **证据**：实现 1440/1280 截图（关键态另存）放 `.local/evidence/<组>-visual/`；审计报告 `.local/<组>-visual-audit.md`（不进 Git）；仓库内验收文档只登记结论与指针；设计稿不作验收证据。
 7. **与 L0–L3 关系**：审计不替代 typecheck/build/单测/E2E，不改变 L0/L1/L2/L3 覆盖；修复 principle gap 后按新 SHA 跑受影响验证；组级 L3 后 UI 再改，按新 SHA 重做 L3 并重审受影响页。
-8. **过渡范围**：P7 已合并页面（工作台/看板）在 P9 组级 L3 或 Web 全页面验收前补审；不回滚 P7 合并，principle gap 记入后续 UI 清理或下一组门禁。P9、P10 及后续每个 P 组均适用；P8 已由 T10 执行（见 `.local/p8-visual-audit.md`）。
+8. **过渡范围**：P7 已合并页面（工作台/看板）已在 2026-12-10 由 P9 T1 补审（`.local/p9-visual-audit.md`）：两页 aligned、无 principle gap、2 条 acceptable deviation 转后续 UI 清理；不回滚 P7 合并。P9 六页审计在 P9 组级 L3 前由 T8 执行；P10 及后续每个 P 组均适用；P8 已由 T10 执行（见 `.local/p8-visual-audit.md`）。
 
 ## 分支与提交纪律
 

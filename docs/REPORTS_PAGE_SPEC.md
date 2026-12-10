@@ -2,36 +2,147 @@
 
 > 本文档中的状态、类型、结果等库值仅作实现标识；界面显示必须按 docs/UX_STANDARDS.md 映射为中文。
 
-## 0. REPORTS-v1 六页定稿（P9，2026-12-06 登记，待实现）
+## 0. REPORTS-v1 六页定稿（P9，2026-12-10 requirements 通过，待实现）
 
-报表分析分组最终 6 张，取代下文旧“四页/月度汇总”口径：
+> 本节是 P9 实现的唯一页面口径，取代下文旧“四页/月度汇总”页面内容；旧章节保留为历史，冲突处以本节为准。决策见 `DECISION_LOG`「P9 报表分析 requirements 门禁」P9R-1…P9R-9。
 
-| # | 报表 | 路由 |
-|---|---|---|
-| 1 | 出入库明细 | `/reports/details` |
-| 2 | 收发存汇总 | `/reports/stock-summary`（旧 `/reports/monthly` 重定向，筛选参数保留） |
-| 3 | 库存流水 | `/reports/stock-ledger`（复用 `/stock/journal` 读模型，侧栏一次） |
-| 4 | 库存库龄 | `/reports/aging` |
-| 5 | 周转率 | `/reports/turnover`（压缩） |
-| 6 | 盘点差异 | `/reports/count-variance` |
+### 0.1 路由、入口与计数（实测重核）
 
-规则：左侧栏唯一导航、无页面内报表 tabs、无报表中心/收藏页/批次页；批次只做可选列/行详情；统一壳为面包屑→页头→范围条→筛选→KPI→表格→对账/准确率→相关分析；日期 `YYYY-MM-DD HH:mm`、完整年份；1440/1280 页面不横滚；空/不可验证不补零、不画假图。API 与验收见 `REPORTS_UI_OPTIMIZATION_PLAN.md`、`DECISION_LOG` REPORTS-v1。下文旧“月度汇总”页面不再生效，历史保留。
+基线 `master 60a55bc2` 实测：`apps/web/config/routes.ts` **36 path / 14 `hideInMenu`**；侧栏六组 `2/2/6/5/3/2 = 20` 项；报表分析 **5** 项（明细、月度汇总、周转率、库龄、对账单）。P9 目标：**38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**。增量固定如下，不得用“再加一个重定向路由”等方式改变计数：
+
+| 路由 | 处理 | path | hideInMenu | 侧栏 | 报表组 |
+|---|---|---:|---:|---:|---:|
+| `/reports/details` | 保留 | 0 | 0 | 0 | 0 |
+| `/reports/stock-summary` | 新增；取代月度汇总 | +1 | 0 | +1（占原月度位） | +1 |
+| `/reports/monthly` | 改为隐藏重定向到 `/reports/stock-summary`，保留 `search`/`hash` | 0 | +1 | −1 | 0 |
+| `/reports/stock-ledger` | 新增；承载原 `/stock/journal` 页面能力 | +1 | 0 | +1 | +1 |
+| `/stock/journal` | 退役隐藏路由与页面；内部入口全部改指 stock-ledger，不保留第二个入口 | −1 | −1 | 0 | 0 |
+| `/reports/aging` | 保留 | 0 | 0 | 0 | 0 |
+| `/reports/turnover` | 保留（压缩） | 0 | 0 | 0 | 0 |
+| `/reports/count-variance` | 新增 | +1 | 0 | +1 | +1 |
+| `/statements` | 独立保留；不改路径/入口/详情 | 0 | 0 | 0 | 0 |
+| `/statements/:id` | 独立隐藏详情保留 | 0 | 0 | 0 | 0 |
+
+净变化：path `+3−1=+2` → **38**；hideInMenu `+1−1=0` → **14**；侧栏 `−1+3=+2` → **22**；报表组 `5→7`。侧栏「报表分析」组内顺序固定为：**出入库明细、收发存汇总、库存流水、库存库龄、周转率、盘点差异、货主对账单**；对账单始终第 7 项，不并入六张报表。
+
+硬约束：
+
+1. 左侧栏是唯一同级导航，页面内**零报表 tabs**；不做报表中心、收藏页、批次追溯页。
+2. 报表收藏星从报表壳移除，不保留收藏入口；保存视图与列设置仍按现有列表能力保留。
+3. `/reports/monthly` 只做重定向，不渲染第二张月度页；重定向不写库、不请求报表接口。
+4. `/stock/journal` 退役后不得在库存组或页内抽屉再出现同名入口；库存概览、库存查询行抽屉、仓库/商品详情、移动抽屉、工作台/看板下钻等全部内链改指 `/reports/stock-ledger`，并同步 E2E。
+5. `/statements` 与 `/statements/:id` 的路径、侧栏位置、详情、权限、打印/快照语义均不变；P9 不改对账单接口、不迁移、不隐藏。
+6. 面包屑统一为 `工作台 / 报表分析 / 当前报表`；`/reports/stock-ledger` 归属报表分析，不归属库存组（高亮只由侧栏 path 决定）。
+
+### 0.2 统一报表壳
+
+```
+面包屑
+页头：标题 + 一句话问题 + 刷新 / 导出
+范围条：统计方式 + 期间/截止日 + 货主/仓库/商品 + 数据截至 + 数据版本
+筛选条：常用条件（最多两行）+ 更多筛选 + 保存视图
+结论区：2–5 个 KPI（可点）
+结果区：表格（默认关键列；列设置/拖宽/显隐/持久化保留）
+证据区：对账（通过折叠；异常展开）或盘点准确率
+相关分析：任务链接（携带目标页支持的条件）
+```
+
+- 首屏必须有结论（KPI 或图表）+ 至少 4–5 行表格；不得只有筛选、对账或空图。
+- 日期统一 `YYYY-MM-DD HH:mm`（筛选范围带完整年份，跨年可区分）；表格数量列右对齐、`tabular-nums`；吨沿用现有四位/两位显示规则，包为整数。
+- 1440/1280 页面不横滚；表格内部横滚或减少默认列。每页最多一个 primary（查询/导出中的页头动作按现有 BusinessList 规则）。
+- 对账通过默认折叠；差额 ≠ 0、不可验证或准确率异常自动展开原因。空/不可验证不补 0、不画假图。
+- 相关分析：明细→收发存/流水；收发存→当期明细/周转；周转→该商品期间明细/收发存；库龄→期间明细/流水（仅截止日为上海今天可跳库存概览）；流水→明细/库存概览；盘点差异→盘点详情/库存流水。目标页不支持的条件丢弃并提示，不静默改条件；链接只用 path+query，不带 `viewToken`、行 token、UUID 或内部 ID。
+
+### 0.3 出入库明细 `/reports/details`
+
+- KPI（4）：入库（单/包/吨）、出库（单/包/吨）、净入库、对账差额；全筛选范围汇总。
+- 无图表；主表优先。默认列：入账时间、方向、原单号、类型、仓库/货主（双行）、商品、包数、吨数、完整性；往来单位、库存层、批次/等级、件重进列设置。
+- 原单号必须可点；无来源显示「未关联原单」，不得空。撤销/更正/抵消为独立类型，对账行覆盖全类型；方向/类型筛选不裁剪对账。
+- 保留现有三范围导出（全部筛选/当前页/选中）与 `viewToken` 快照。
+
+### 0.4 收发存汇总 `/reports/stock-summary`
+
+- KPI（5）：入库吨、出库吨、净入库吨、期末吨、对账差额。
+- 图表：期间按月收发趋势（柱+线，约 240 高）；点柱过滤归后续，不在本批扩交互；图表与表格同快照。
+- 分组方式（页内 `Segmented`，写 URL）：`groupBy=product`（默认，货主+仓库+商品）、`groupBy=warehouse`（货主+仓库）、`groupBy=owner`（货主）。切换分组只重置分页，保留期间、货主、仓库、商品、basis 与列设置。
+- 表：期间、货主、仓库、商品、期初、入库、出库、调整、其他库存变动、期末、差额、完整性；数量列显示「包 / 吨」两行；包数列可进列设置但不牺牲期末/差额首屏可见。
+- 期末/差额默认可见，不靠横向滚动；对账折叠、异常展开；单数按业务单号去重，不把各行文档数相加。
+- 旧 `/reports/monthly` 与旧链接（工作台趋势、看板下钻、报表内部链接）全部指向本页；旧参数（`scope`、`basis`、`fromDay`、`toDay`、`owner`、`warehouse`、`product`、`page`、`sortBy` 等）原样保留。
+
+### 0.5 库存流水 `/reports/stock-ledger`
+
+- 复用 `/web/stock/journal` 读模型，不建第二套流水数据；原隐藏 `/stock/journal` 页面能力迁入本页并升级为报表壳。
+- KPI（4）：本期变动笔数（含撤销/更正）、本期入库（包/吨）、本期出库（包/吨）、期末结存（包/吨，取同快照）。
+- 表：时间、业务类型+方向（双行）、来源单号、仓库/层、商品、变动（包/吨）、变动后（包/吨）、完整性；批次/件重只做行详情或可选列，不做独立批次查询。
+- 行点击抽屉：变动前后、来源单/操作人/依据；只读，不在此页调整库存。无趋势图。
+- 筛选：时间范围、货主、仓库、商品、层（全部/聚合层/件重桶层）、业务类型、来源单号；高级条件进「更多筛选」。分页/排序/层写 URL。
+- 导出复用现有三范围与快照；导出 kind 为 `stock-journal`，列名与屏幕一致，不输出 UUID/token/内部 ID。
+
+### 0.6 库存库龄 `/reports/aging`
+
+- KPI（4）：截止库存、超 90 天占比（后三档/截止库存，未知不推测）、不可归龄、可归龄覆盖率。
+- 图表：0–30 / 31–90 / 91–180 / 181–365 / >365 五档横向堆叠条；不可归龄为独立第六段，不并入任何档。仅有可归龄数据时绘制；全部不可归龄/不可验证时用紧凑状态 + 原因，不画空坐标轴。
+- 表：仓库、商品、截止库存、五档吨数、无法归龄、覆盖率、状态；截止日默认上海今天，可回选历史日期（只读，禁止回写库存），历史日期不得下钻库存概览。
+- 五档 + 不可归龄 = 同截止库存；任一不可验证保留 null 与原因，不填 0。
+
+### 0.7 周转率 `/reports/turnover`
+
+- KPI（4）：周转次数、周转天数、净出库吨、平均库存吨；按总净出库/总日终库存累计重算，不平均各仓品比率或月度天数。
+- 图表：≥2 个完整月才画趋势（折线，按所选范围截首末月）；不足 2 个完整月给紧凑状态「当前范围不足 2 个完整月，不显示趋势」，不画大坐标轴。
+- 表：仓库、商品、净出库吨、平均库存吨、周转次数、周转天数、状态（正常/无出库/不适用/不可验证）。
+- 「调整/盘点计入余额但不计入净出库」进 info popover 或计算校验条，不占两行横幅；公式与数据来源通过 `?`/计算条可见。
+
+### 0.8 盘点差异 `/reports/count-variance`
+
+- 数据来源：现有库存盘点（`stocktakes`）与循环盘点（`cycle_counts`）只读模型；排除 `voided`，保留 `counting`（未确认）与 `completed`（已确认）；**不新增表、迁移或写链**。
+- 日期口径：库存盘点取 `snapshot_at` 的上海自然日；循环盘点取 `business_date`；筛选 `fromDay/toDay` 为闭区间。
+- 默认 `scope=diff`（只看有差异行）；可切 `scope=all`（全部盘点行，分母可见）。`direction=all|surplus|shortage` 筛选差异方向。
+- KPI（4）：差异包数（净额 + 盘盈/盘亏分项）、差异吨数（净额 + 盘盈/盘亏分项）、有差异行（副标题给「N 行中 M 行 · 准确率 X%」）、未确认盘点单数。
+- 准确率 `accuracy = 1 − 有差异行 / 盘点总行`；分母为当前筛选范围内全部盘点行（库存盘点 = 快照行 + 发现行，循环盘点 = 快照行；未盘行仍是分母、不计分子），`totalLines=0` 时值为 `null` 并给原因，不显示 0% 或 100%。
+- 表：盘点日期、盘点单号、类型（全盘/循环）、仓库/货主、商品、账面（包/吨）、实盘（包/吨）、差异（包/吨）、原因（盘盈/盘亏 + 已确认/待复核，来自现有方向/状态字段，不新增自由文本原因）、状态、确认人/时间（已确认 operation 的 actor/时间；未确认显示「—」）、完整性。
+- 行跳对应盘点详情：库存盘点→`/stocktakes/:id`，循环盘点→`/cycle-counts/:id`；不在本页调整、复核或作废。
+
+### 0.9 API 与导出
+
+- `GET /api/v1/web/reports/:kind`，kinds 固定为 `report-details`、`report-stock-summary`、`report-aging`、`report-turnover`、`report-count-variance`；`report-monthly` 从契约移除（页面重定向不调用旧 kind；导出任务为进程内存，部署即失效，不做旧 kind 别名）。
+- 统一响应在现有 `report`/`view`/`totals`/`facets`/`page`/`pageSize`/`total`/`viewToken`/`rowTokens` 基础上**增量**提供：`meta`（kind/fromDay/toDay/basis/asOf/watermarks/scopeStatus/timeStatus/filters）、`summary`（kpis[]、reconciliation、count-variance 的 accuracy）、`chart`（kind/series/emptyReason?，明细为 `kind:'none'`）、`related`（目标报表 + 可携带条件，不含内部 ID）。`summary`/`chart`/`items`/`totals` 必须来自同一次快照与同一 `asOf`/watermark；导出复用该 `viewToken`。
+- 收发存 `groupBy=product|warehouse|owner`；盘点差异 `summary.accuracy`；库龄 `chart.emptyReason=no-data|unverifiable`，周转 `chart.emptyReason=insufficient-points|no-data`；未知 KPI 用 `null + reason`，不补 0。
+- 库存流水走 `GET /api/v1/web/stock/journal` 扩展读模型：时间/货主/仓库/商品/层/类型/来源单/分页/排序/asOf，返回 `items/total/page/pageSize/totals/summary/watermarks/asOf/facets/emptyReason/related`；同一 `stock_journal` 快照，无新表/迁移；导出 kind `stock-journal`。
+- **不新增表/迁移；不改库存键/桶键/`stock_journal`/`StockBalance`/对账写链；不新增权限点；所有接口保持登录态 `requireChannel('web')`，admin/operator 同权只读。** `/statements` 接口与权限不动。
+
+### 0.10 P9 验收（实现/独立验证按此展开）
+
+1. 计数实测 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**；侧栏组顺序与报表组顺序固定；`/statements` 仍在第 7 项、详情隐藏路由不变。
+2. 旧 `/reports/monthly?...` 重定向到 `/reports/stock-summary?...`，筛选参数与 hash 保留；工作台趋势、看板下钻、报表内部链接均指向新路由；`/stock/journal` 不再作为页面入口，内部链接全部到 `/reports/stock-ledger`。
+3. 6 页各有 1440/1280 截图（不进 Git）；页面无横滚、表格内部横滚/列设置/持久化可用；首屏有结论 + ≥4–5 行。
+4. 6 页对账/准确率/空态/错误/加载/未知态齐全；空/不可验证不补 0、不画假图；周转 <2 完整月与库龄全部不可归龄为紧凑状态。
+5. API：kinds 与路由对应；`groupBy` 三种分组、`summary.accuracy`、`chart.emptyReason`、`viewToken` 同快照；未知 owner 422；未来日期 422；导出与页面同 basis/asOf/筛选。
+6. 流水页复用 journal 读模型，KPI/表格/抽屉同快照；`stock-journal` 导出列名与屏幕一致。
+7. 盘点差异默认只看差异、准确率分母可见、行跳对应盘点详情、本页零写操作；库存/流水/审计指纹在整批读操作前后不变。
+8. 无迁移、无库存/对账写链、无权限点变化；`packages/contracts` 变更单独登记 OpenAPI/ENDPOINTS 并做导出回归。
+9. P7 工作台/看板补审结论已登记（aligned + acceptable deviation，无 principle gap）；6 页设计理念审计在组级 L3 前完成。
+10. 子批只做冒烟+定向验证；组末在含 P6+P7+P8+P9 的候选 SHA 上做一次完整 L3；closeout docs 入候选、L3 后冻结（详见 `AGENTS.md`「P9 组级 L3 与合并候选冻结」、`TEAM_TEST_GOVERNANCE` §19）。
 
 ## 1. 定位
+
+P9 后六张报表的定位如下（旧“月度汇总”由收发存汇总取代；下文旧图仅作历史）：
 
 | 报表 | 回答 |
 |---|---|
 | 出入库明细 | 每一笔发生了什么 |
-| 月度汇总 | 每个月进出多少、净增多少 |
+| 收发存汇总 | 期初 + 入库 − 出库 ± 调整 = 期末，差额在哪 |
+| 库存流水 | 库存为什么变成现在这个数 |
 | 周转率 | 货在仓里转得快不快 |
 | 库龄 | 哪些货压得太久 |
+| 盘点差异 | 账实差多少、差在哪些货、是否已确认 |
+| 货主对账单（独立第 7 入口） | 每个货主每个业务月的收发对账文档，不属六张报表 |
 
 口径以 docs/REPORT_SPEC.md 为准；本文件定页面、图表、联动与交互。
 
 ## 2. 统一外壳
 
 ```
-┌ 页头：标题 + [收藏] [打印（占位）] [导出] ───────────────────┐
+┌ 页头：标题 + [刷新] [打印（占位）] [导出] ───────────────────┐
 │ 时间范围 [近 12 个月 ▾]  仓库 [全部 ▾]  商品 [______] [筛选 ·N]│
 ├──────────────────────────────────────────────────────────────┤
 │ 视觉筛选：仓库 主仓(121) 二仓(62) ｜ 方向 入库(128) 出库(96)  │
@@ -53,7 +164,7 @@
 3. **图表即筛选器**：点柱子/分段过滤表格，再点一次取消；
 4. **每个指标旁有 ? 图标**，悬停显示公式与数据来源。
 
-B7a-1 页头使用 16px 线性标题图标，提供报表收藏、禁用的打印占位和现有三范围导出入口。收藏按报表类型保存在当前浏览器，不绑定当前筛选条件；保存视图仍独立保留筛选条件。公共外壳包含筛选、口径、水位、可选图表插槽与结果区域。
+B7a-1 页头使用 16px 线性标题图标，提供禁用的打印占位和现有三范围导出入口。**P9 移除报表收藏星与收藏入口**（6 张报表侧栏足够，收藏列表是死入口）；保存视图仍独立保留筛选条件。公共外壳包含筛选、口径、水位、可选图表插槽与结果区域。
 
 ## 3. 视觉筛选（Visual Filter）
 
@@ -87,7 +198,9 @@ B7a-1 页头使用 16px 线性标题图标，提供报表收藏、禁用的打�
 
 差额 ≠ 0 时显示「差异 X 吨 · 不可验证 N 项 ›」。
 
-## 5. 月度汇总
+## 5. 月度汇总（历史；P9 起由收发存汇总取代，不再有独立页面）
+
+> 本节保留旧月度汇总的图表、环比/同比与对账口径作为数据参考；P9 页面按 §0.4 收发存汇总实现，`/reports/monthly` 仅重定向。旧月度页面的“月度/仓库/商品”主表不再渲染，月度趋势仍保留在收发存汇总图表中。
 
 **汇总卡**：所选期间入库吨数、出库吨数、净入库吨数；净入库 = 有效入库 − 有效出库，不等于总库存变化。
 
@@ -203,11 +316,13 @@ ECharts 按需注册（Line、Bar + Grid、Tooltip、Legend、CanvasRenderer）�
 ## 13. 接口
 
 GET /api/v1/web/reports/details
-GET /api/v1/web/reports/monthly
+GET /api/v1/web/reports/stock-summary
 GET /api/v1/web/reports/turnover
 GET /api/v1/web/reports/aging
+GET /api/v1/web/reports/count-variance
+GET /api/v1/web/stock/journal（库存流水复用；扩展为报表读模型）
 
-保留现有fromDay/toDay、warehouse/product、movement、page/pageSize、sortBy及items/summary/reconciliation/viewToken/行token；可选扩展types、basis=posted|restated、asOf、watermark、unverified、图表聚合。禁止改名from/to/direction/rows破坏既有调用方。公共查询/导出行为见WEB_UX_SPEC §11。
+P9 kinds 固定为 `report-details`、`report-stock-summary`、`report-aging`、`report-turnover`、`report-count-variance`；`report-monthly` 移除。保留现有 fromDay/toDay、warehouse/product、movement、page/pageSize、sortBy 及 items/totals/facets/report/view/viewToken/rowTokens；增量扩展 `groupBy`、`basis=posted|restated`、`asOf`、`watermarks`、`chart.emptyReason`、`summary`、`meta`、`related`、盘点差异 `summary.accuracy`。禁止改名 from/to/direction/rows 破坏既有调用方。同快照、导出与 `viewToken` 规则见 §0.9；公共查询/导出行为见 WEB_UX_SPEC §11、§14.14。
 
 ## 14. 不做
 
@@ -221,6 +336,8 @@ GET /api/v1/web/reports/aging
 
 ## 15. 验收
 
+**P9 六页验收以 §0.10 为准**；下列旧条目仅保留 P1/B7a 已实现的通用核对项，不再按“四页”验收：
+
 1. 数量按全筛选范围累加，单数按业务单号去重、比率按总分子/分母重算；跨月期初/期末不相加，分页合计与全量summary分别验证；
 2. 明细对账行等式成立，差额可见；
 3. 月报 12 柱 + 环比 + 同比计算正确，点柱过滤生效；
@@ -230,7 +347,7 @@ GET /api/v1/web/reports/aging
 7. 六条下钻路径全部可达且条件正确；
 8. 指标 ? 悬停显示公式；
 9. 导出与屏幕逐字段一致（抽 1 个月、1 个商品）；
-10. 1440/1280 截图（四页，含图表、对账行、不可验证提示、视觉筛选）。
+10. 1440/1280 截图（P9 六页 + 对账单入口；含图表、对账/准确率、不可验证提示、视觉筛选）。
 
 ## 16. 服务能力与验收补充
 
@@ -242,3 +359,4 @@ B5d先补更正/抵消明细、独立分类与日期更正/重述投影，再由
 修订记录：C16 沿用既有参数/items/token，引用公共查询导出及缓存水位。
 修订记录：C17 图表改theme token，移除装饰动画要求。
 修订记录：C20 更正计入有效收发、不计入调整；B7a-1 固定 ECharts 6.1.0（Apache-2.0）、保留口径选择跨筛选重置，并明确报表收藏只按浏览器和报表类型保存。
+修订记录：2026-12-10 P9 requirements 门禁：六页定稿（明细/收发存/流水/库龄/周转/盘点差异）+ `/statements` 独立第 7 入口；实测基线 36/14/20/5 → 目标 38/14/22/7（月度重定向 + 流水路由替换 journal、退役隐藏 `/stock/journal`）；API kinds、groupBy、accuracy、emptyReason、viewToken/同快照、无迁移/写链/权限；移除报表收藏星；P7 补审结论与 P9 组级 L3/候选冻结见 §0.10、`DECISION_LOG` P9R-1…P9R-9、`AGENTS.md`、`TEAM_TEST_GOVERNANCE` §19。**只改文档，未写产品代码/测试/迁移，未合并/未 push。**
