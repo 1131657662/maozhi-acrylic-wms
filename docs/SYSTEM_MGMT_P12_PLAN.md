@@ -8,7 +8,7 @@
 
 | 批次 | 工作流 | 范围 | 依赖/档期 |
 |---|---|---|---|
-| P12-1 | ID-1 账号身份后端 | 会话 TTL、OpenID 绑定表、重置解绑、队列账号、审计 | 先做；迁移 **054** |
+| P12-1 | ID-1 账号身份后端 | 会话 TTL、OpenID 绑定表、重置解绑、队列账号、审计 | 先做；迁移 **058**（当前最新 057；P6-2 已用 057） |
 | P12-2 | SM-1 系统管理 IA | 3 入口：操作记录/账号管理/系统维护 | 依赖 P12-1 |
 | P12-3 | OPS-1 系统维护页 | 4 tabs/URL：健康/备份恢复/会计期间/高级 | 依赖 P12-1；与 P12-2 同批 Web 或紧随 |
 | P12-4 | MP-1 小程序绑定 | OpenID 绑定、静默登录、解绑 | 依赖 P12-1；小程序解冻后 |
@@ -48,8 +48,8 @@
 ## 3. 迁移编号
 
 - 仓库 master 当前最大 **052**；P5-1 分支已占 **053**（未合并）。
-- 本包后端从 **054** 起：
-  - **054** `account_wechat_binding`（id/owner_id/appid/openid_hash/status/bound_at/last_login_at/unbound_at + 唯一约束）+ `facts/submissions.account`（如服务端需要）；
+- 本包后端从 **058** 起（2026-12-10 按当前 master 重核：055/056 归 P5-3，057 已被 P6-2 使用；旧计划中的 054 不再有效）：
+  - **058** `account_wechat_binding`（id/owner_id/appid/openid_hash/status/bound_at/last_login_at/unbound_at + 唯一约束）+ `facts/submissions.account`（如服务端需要）；
   - `sessions` 现有 `channel/expires_at/epoch` 可支持渠道 TTL，优先不改表；
   - 若拆分，后续 055 归 PDA 服务端字段/索引；开工前以当时迁移表为准。
 - PDA Room 本地迁移单独：
