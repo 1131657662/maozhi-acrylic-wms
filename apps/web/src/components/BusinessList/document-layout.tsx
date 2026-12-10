@@ -8,6 +8,7 @@ export function DocumentListLayout({
   description,
   actions,
   filters,
+  defaultBar,
   beforeResults,
   results,
 }: BusinessListLayoutProps) {
@@ -15,6 +16,7 @@ export function DocumentListLayout({
     <PageShell title={title} icon={icon} description={description} actions={actions}>
       <div className="business-list document-list-layout">
         {filters}
+        {defaultBar}
         {beforeResults}
         {results}
       </div>

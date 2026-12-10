@@ -24,7 +24,7 @@ function filterScope(params: Record<string, string>) {
 }
 
 export function Audit() {
-  const state = useListState('createdAt', {}, auditDateDefaults());
+  const state = useListState('createdAt', {}, auditDateDefaults(), [], { kind: 'audit' });
   const query = useQuery({
     ...webListKeys.audit(state.params),
     placeholderData: (previous, previousQuery) => {

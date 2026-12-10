@@ -118,7 +118,7 @@ for (const width of [1440, 1280]) {
     await page.getByRole('textbox', { name: '视图名称' }).press('Enter');
     await view.click();
     await expect(page.getByRole('menuitem', { name: '固定列视图' })).toHaveClass(/selected/);
-    await page.getByRole('menuitem', { name: '默认视图' }).click();
+    await page.getByRole('menuitem', { name: '全部' }).click();
     await resetColumns(page, 'inbound');
     await expect(page.locator(selector('postingState')).first()).toHaveCSS('position', 'sticky');
     await view.click();

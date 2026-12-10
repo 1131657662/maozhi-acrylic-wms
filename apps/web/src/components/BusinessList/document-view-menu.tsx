@@ -1,23 +1,31 @@
 import { useRef, useState } from 'react';
-import { Button, Dropdown, Input, Modal, type MenuProps } from 'antd';
+import { App, Button, Dropdown, Input, Modal, type MenuProps } from 'antd';
 import { DownOutlined } from '@ant-design/icons';
 import type { ColumnStates } from './column-settings';
 import type { ListState } from './use-list-state';
-import type { useListViews } from './use-list-views';
+import type { ListViewModel } from './use-list-views';
 import { viewCopy as text } from './view-copy';
+import { ViewOptionLabel } from './view-mark';
 
-type Model = ReturnType<typeof useListViews>;
-type Dialog = 'save' | 'copy' | 'delete';
+type Dialog = 'save' | 'copy' | 'delete' | 'rename';
 
-function viewItems(model: Model, custom: boolean): MenuProps['items'] {
+function viewItems(model: ListViewModel, selected: string | undefined): MenuProps['items'] {
+  const isDefault = (name: string) => model.defaultName === name;
   return [
-    { key: 'default', label: text.default },
-    ...model.views.map((view) => ({ key: 'view:' + view.name, label: view.name })),
+    { key: 'all', label: text.all },
+    ...model.views.map((view) => ({
+      key: 'view:' + view.name,
+      label: <ViewOptionLabel name={view.name} isDefault={isDefault(view.name)} />,
+    })),
     { type: 'divider' },
     { key: 'save', label: text.save },
-    ...(custom
+    ...(selected
       ? [
           { key: 'copy', label: text.copy },
+          { key: 'rename', label: text.rename },
+          ...(isDefault(selected)
+            ? [{ key: 'clearDefault', label: text.clearDefault }]
+            : [{ key: 'setDefault', label: text.setDefault }]),
           { key: 'delete', label: text.remove, danger: true },
         ]
       : []),
@@ -29,35 +37,42 @@ export function DocumentViewMenu({
   state,
   scope = text.scope,
 }: {
-  model: Model;
+  model: ListViewModel;
   state: ListState;
   scope?: string;
 }) {
+  const { message } = App.useApp();
   const trigger = useRef<HTMLButtonElement>(null);
   const previousColumns = useRef<ColumnStates | null>(null);
-  const [selected, select] = useState<string>();
+  const [selected, select] = useState<string | undefined>(state.defaultView?.name);
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog>();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const current = model.views.find((view) => view.name === selected);
   const focusTrigger = () => trigger.current?.focus({ preventScroll: true });
-  function applyDefault() {
+  function applyAll() {
     if (previousColumns.current) model.applyColumns(previousColumns.current);
     previousColumns.current = null;
     select(undefined);
-    state.reset();
+    state.viewAll();
   }
   function choose(key: string) {
     setOpen(false);
-    if (key === 'save' || key === 'copy' || key === 'delete') {
-      setName(key === 'save' ? (current?.name ?? '') : '');
+    if (key === 'save' || key === 'copy' || key === 'delete' || key === 'rename') {
+      setName(key === 'save' ? (current?.name ?? '') : key === 'rename' ? (current?.name ?? '') : '');
       setError('');
       setDialog(key);
       return;
     }
-    if (key === 'default') applyDefault();
-    else {
+    if (key === 'all') applyAll();
+    else if (key === 'setDefault' && current) {
+      if (model.setDefault(current.name)) message.success(text.savedDefault(current.name));
+      else message.error(text.setDefaultFailed);
+    } else if (key === 'clearDefault') {
+      if (model.clearDefault()) message.success(text.clearedDefault);
+      else message.error(text.clearDefaultFailed);
+    } else {
       const view = model.views.find((item) => 'view:' + item.name === key);
       if (view) {
         previousColumns.current ??= model.readColumns();
@@ -68,12 +83,22 @@ export function DocumentViewMenu({
     focusTrigger();
   }
   function confirm() {
+    const trimmed = name.trim();
     if (dialog === 'delete' && current) {
+      const wasDefault = model.defaultName === current.name;
       model.remove(current.name);
-      applyDefault();
+      applyAll();
+      if (wasDefault) message.success(text.defaultRemoved);
+    } else if (dialog === 'rename' && current) {
+      if (trimmed === current.name) return setDialog(undefined);
+      if (!trimmed || trimmed === text.all) return setError(text.invalid);
+      if (model.views.some((view) => view.name === trimmed)) return setError(text.duplicate);
+      const wasDefault = model.defaultName === current.name;
+      if (!model.rename(current.name, trimmed)) return setError(text.renameFailed);
+      select(trimmed);
+      message.success(wasDefault ? text.renamedDefault(trimmed) : text.renamed(trimmed));
     } else {
-      const trimmed = name.trim();
-      if (!trimmed || trimmed === text.default) return setError(text.invalid);
+      if (!trimmed || trimmed === text.all) return setError(text.invalid);
       if (model.views.some((view) => view.name === trimmed) && !(dialog === 'save' && current?.name === trimmed))
         return setError(text.duplicate);
       previousColumns.current ??= model.readColumns();
@@ -94,9 +119,9 @@ export function DocumentViewMenu({
           if (!next) focusTrigger();
         }}
         menu={{
-          items: viewItems(model, !!current),
+          items: viewItems(model, current?.name),
           selectable: true,
-          selectedKeys: [current ? 'view:' + current.name : 'default'],
+          selectedKeys: [current ? 'view:' + current.name : 'all'],
           onClick: ({ key, domEvent }) => {
             domEvent.preventDefault();
             domEvent.stopPropagation();
@@ -127,7 +152,15 @@ export function DocumentViewMenu({
       </Dropdown>
       <Modal
         open={!!dialog}
-        title={dialog === 'delete' ? text.confirmDelete : dialog === 'copy' ? text.copy : text.save}
+        title={
+          dialog === 'delete'
+            ? text.confirmDelete
+            : dialog === 'copy'
+              ? text.copy
+              : dialog === 'rename'
+                ? text.rename
+                : text.save
+        }
         okText={dialog === 'delete' ? text.remove : text.confirm}
         cancelText={text.cancel}
         okButtonProps={{ danger: dialog === 'delete' }}
@@ -142,7 +175,7 @@ export function DocumentViewMenu({
           <>
             <p>{scope}</p>
             <Input
-              aria-label={text.name}
+              aria-label={dialog === 'rename' ? text.newName : text.name}
               autoFocus
               maxLength={40}
               value={name}

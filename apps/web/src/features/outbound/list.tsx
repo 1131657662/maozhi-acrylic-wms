@@ -225,7 +225,7 @@ function OutboundPreview({
 }
 
 export function OrderList() {
-  const state = useListState();
+  const state = useListState('createdAt', {}, {}, [], { kind: 'outbound' });
   const query = useQuery({ ...webListKeys.outbound(state.params), placeholderData: keepPreviousData });
   const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
   const hints = useTripHints(query.data?.items ?? NO_ROWS);

@@ -11,6 +11,7 @@ export function ReportShell({
   description,
   actions,
   filters,
+  defaultBar,
   ownerBar,
   beforeResults,
   chart,
@@ -57,6 +58,7 @@ export function ReportShell({
           {beforeResults && <div style={{ marginBottom: spacing[8] }}>{beforeResults}</div>}
           {filters}
         </section>
+        {defaultBar}
         {chart && (
           <section aria-label={businessCopy.reportsChartLabel} data-testid="report-chart-slot">
             {chart}

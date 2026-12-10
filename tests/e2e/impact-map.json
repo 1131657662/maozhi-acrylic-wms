@@ -121,6 +121,7 @@
       "tests/e2e/shipment-ui.spec.ts"
     ],
     "apps/web/src/features/reports/": [
+      "tests/e2e/list-default-view.spec.ts",
       "tests/e2e/report-derived.spec.ts",
       "tests/e2e/report-interactions.spec.ts",
       "tests/e2e/reports-basis.spec.ts",
@@ -302,6 +303,7 @@
       "tests/e2e/b6i4-resize-performance.spec.ts",
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/list-column-fixing.spec.ts",
+      "tests/e2e/list-default-view.spec.ts",
       "tests/e2e/list-row-number.spec.ts",
       "tests/e2e/list-status-layout.spec.ts",
       "tests/e2e/list-ux-a-resize.spec.ts",

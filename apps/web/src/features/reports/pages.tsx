@@ -51,7 +51,7 @@ export function ReportDetails() {
     'source',
     'drilldown',
     'sourceMovement',
-  ]);
+  ], { kind: 'report-details' });
   const query = reportDisplayQuery(useQuery(reportKeys.details(state.params)));
   const hrefs = {
     inbound: reportHref('/reports/details', state.params, { movement: 'inbound' }),
@@ -105,7 +105,7 @@ export function ReportStockSummary() {
     'source',
     'drilldown',
     'sourceMovement',
-  ]);
+  ], { kind: 'report-stock-summary' });
   const query = reportDisplayQuery(useQuery(reportKeys.stockSummary(state.params)));
   const paramsKey = JSON.stringify(state.params);
   const columns = useMemo(
@@ -172,7 +172,7 @@ export function ReportAging() {
       'source',
       'sourceMovement',
       'drilldown',
-    ]),
+    ], { kind: 'report-aging' }),
     query = reportDisplayQuery(useQuery(reportKeys.aging(state.params))),
     paramsKey = JSON.stringify(state.params),
     columns = useMemo(() => agingColumns(state.params), [paramsKey]),

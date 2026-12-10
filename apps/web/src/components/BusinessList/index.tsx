@@ -4,10 +4,12 @@ import { theme } from 'antd';
 import { ListExportPanel } from './list-export';
 import { BusinessListFilterContent } from './filter-content';
 import { BusinessListFrame } from './frame';
+import { DefaultViewBar, DefaultViewNotice } from './default-view-bar';
 import type { BusinessListConfig } from './config';
 import { BusinessListResults } from './results-content';
 import type { ListData } from './table';
 import type { ListState } from './use-list-state';
+import { useDefaultViewValidity } from './use-default-view-validity';
 import { useListSelection } from './use-list-selection';
 import { useListColumns } from './use-list-columns';
 import { useListViews } from './use-list-views';
@@ -48,8 +50,18 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
     identity = session?.username ?? 'anonymous',
     scopeKey = listScopeKey(state),
     selection = useListSelection(scopeKey, query.data?.rowTokens),
-    columns = useListColumns(config.name, config.columns, identity),
+    // P10：默认视图的列作为显示覆盖在首屏即生效（不写列偏好），无「先本地列再闪成视图列」。
+    columns = useListColumns(config.name, config.columns, identity, state.defaultView?.columns),
     views = useListViews({ kind: config.name, identity, state, columns: columns.read, applyColumns: columns.apply }),
+    notice = useDefaultViewValidity(state) ?? state.entryNotice,
+    defaultBar = state.defaultActive ? (
+      <>
+        <DefaultViewBar name={state.defaultView?.name ?? ''} viewAll={state.viewAll} />
+        {notice && <DefaultViewNotice text={notice} />}
+      </>
+    ) : notice ? (
+      <DefaultViewNotice text={notice} />
+    ) : null,
     exportAction = config.exportInHeader ? (
       <ListExportPanel
         name={config.name}
@@ -71,16 +83,15 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
       config={config}
       token={token}
       exportAction={exportAction}
+      defaultBar={defaultBar}
       beforeResults={props.beforeResults}
       filters={typeof props.filters === 'function' ? props.filters(views) : (
         <BusinessListFilterContent
           identity={identity}
           scopeKey={scopeKey}
           design={config.designShell && config.designViewToolbar}
-          views={views.views}
-          apply={views.apply}
-          save={views.save}
-          remove={views.remove}
+          model={views}
+          state={state}
         >
           {props.filters}
         </BusinessListFilterContent>

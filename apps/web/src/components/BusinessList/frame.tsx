@@ -10,6 +10,7 @@ interface Props<Row> {
   config: BusinessListConfig<Row>;
   token: GlobalToken;
   filters: ReactNode;
+  defaultBar?: ReactNode;
   exportAction?: ReactNode;
   beforeResults?: ReactNode;
   results: ReactNode;
@@ -86,6 +87,7 @@ function customLayoutProps<Row>(props: Props<Row>, action: ReactNode): BusinessL
       action
     ),
     filters: props.filters,
+    defaultBar: props.defaultBar,
     ownerBar: config.ownerBar,
     beforeResults: props.beforeResults,
     chart: config.chart,
@@ -94,7 +96,7 @@ function customLayoutProps<Row>(props: Props<Row>, action: ReactNode): BusinessL
 }
 
 export function BusinessListFrame<Row>(props: Props<Row>) {
-  const { config, token, filters, beforeResults, results, exportAction } = props;
+  const { config, token, filters, defaultBar, beforeResults, results, exportAction } = props;
   if (config.layout) {
     const Layout = config.layout;
     return <Layout {...customLayoutProps(props, exportAction)} />;
@@ -105,6 +107,7 @@ export function BusinessListFrame<Row>(props: Props<Row>) {
       <FilterSurface design={config.designShell} token={token}>
         {filters}
       </FilterSurface>
+      {defaultBar}
       {beforeResults}
       {results}
     </>

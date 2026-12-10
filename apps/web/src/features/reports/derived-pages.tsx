@@ -50,7 +50,7 @@ export function ReportTurnover() {
       'source',
       'sourceMovement',
       'drilldown',
-    ]),
+    ], { kind: 'report-turnover' }),
     query = reportDisplayQuery(useQuery(reportKeys.turnover(state.params))),
     paramsKey = JSON.stringify(state.params),
     columns = useMemo(() => turnoverColumns(state.params), [paramsKey]),
