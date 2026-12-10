@@ -11,7 +11,12 @@ export async function reportScreen(page: Page, kind: string) {
   return recordRows(page, kind).evaluateAll((rows) =>
     rows.map((r) => ({
       id: r.getAttribute('data-row-key')!,
-      cells: Array.from(r.querySelectorAll('td[data-export-field]')).map((c) => (c.textContent ?? '').trim()),
+      cells: Array.from(r.querySelectorAll('td[data-export-field]')).map((c) => {
+        // P9 双行单元格（如仓库/货主、包/吨）在屏幕上一格两行，导出仍按字段拆分；
+        // 逐格对比取第一行主字段，第二行另由页面断言覆盖。
+        const lines = c.querySelectorAll(':scope > span > span');
+        return (lines.length >= 2 ? lines[0]!.textContent : c.textContent ?? '').trim();
+      }),
     })),
   );
 }
@@ -49,8 +54,14 @@ export async function compareReportDownload(
     }),
   );
   expect(actual).toEqual(expected.map((r) => r.cells));
-  const screenBalance = await page
-    .getByTestId('report-reconciliation')
+  const reconciliationSection = page.getByTestId('report-reconciliation');
+  if ((await reconciliationSection.locator('table').count()) === 0)
+    await reconciliationSection.evaluate((section) => {
+      const details = section.querySelector('details');
+      if (details && !details.open) details.open = true;
+    });
+  await expect(reconciliationSection.locator('table')).toBeVisible();
+  const screenBalance = await reconciliationSection
     .locator('tbody tr')
     .evaluateAll((rows) =>
       rows.map((r) =>

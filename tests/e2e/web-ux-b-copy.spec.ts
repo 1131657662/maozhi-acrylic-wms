@@ -43,6 +43,11 @@ for (const [name, path, ready] of [
     // 防回退：剔除逻辑不能把裸开发词一起放过。
     expect(withoutApprovedPhrases('字段配置 / 自定义字段 / 待接入积木报表 / 裸字段')).toMatch(/字段/);
     expect(withoutApprovedPhrases('待接入积木报表 / 待接入')).toMatch(/待接入/);
-    if (name === 'report') await expect(page.getByText('按入账日期统计', { exact: true })).toBeVisible();
+    if (name === 'report')
+      await expect(
+        page.getByText('按入账日追溯有效收发、更正与撤销。方向只筛选明细，下方对账保留全部库存变动。', {
+          exact: true,
+        }),
+      ).toBeVisible();
     await page.screenshot({ path: `.local/evidence/web-ux-b/copy-${name}-1440.png`, fullPage: true });
   });

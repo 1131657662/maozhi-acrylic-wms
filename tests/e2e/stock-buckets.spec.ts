@@ -159,10 +159,18 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
     )}&product=${encodeURIComponent(product.id)}&pageSize=50`,
   );
   const recent = page.getByTestId('stock-journal-list');
+  // P9 库存层默认进列设置；先断言默认隐藏，再从列设置打开后断言层标签。
+  await expect(recent.locator('thead th[data-column-key="inventoryLayerLabel"]')).toHaveCount(0);
+  await recent.getByRole('img', { name: 'setting', exact: true }).click();
+  const panel = page.locator('.ant-popover:visible').filter({ has: page.getByRole('tree') });
+  await panel.getByRole('treeitem').filter({ hasText: '库存层' }).locator('.ant-tree-checkbox').click();
+  await page.keyboard.press('Escape');
+  await expect(recent.locator('thead th[data-column-key="inventoryLayerLabel"]')).toBeVisible();
   const bucketRow = recent.locator('tbody tr[data-row-key]').filter({ hasText: '件重桶层' }).first();
   await expect(bucketRow.locator('td[data-export-field="inventoryLayerLabel"]')).toHaveText('件重桶层');
-  await expect(bucketRow.locator('td[data-export-field="packagesDelta"]')).toHaveText('2');
-  await expect(bucketRow.locator('td[data-export-field="gramsDelta"]')).toHaveText(tonnes(611000));
+  const deltaCell = bucketRow.locator('td[data-export-field="packagesDelta"]');
+  await expect(deltaCell.locator(':scope > span > span').nth(0)).toHaveText('2');
+  await expect(deltaCell.locator(':scope > span > span').nth(1)).toHaveText(`${tonnes(611000)} 吨`);
   console.log(
     'P3_3B1_WEB_BUCKETS',
     JSON.stringify({ product: product.name, batchNo: batch.batchNo, pieces: 2, grams: 611000 }),

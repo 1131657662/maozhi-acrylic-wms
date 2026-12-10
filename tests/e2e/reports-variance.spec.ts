@@ -87,7 +87,8 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
   test.setTimeout(120000);
   const seeded = await seedVariance(page);
   const day = today(),
-    query = `fromDay=${day}&toDay=${day}`,
+    // 用本用例唯一仓库隔离全量累计盘点单，分母只含本夹具 2 行。
+    query = `fromDay=${day}&toDay=${day}&warehouse=${encodeURIComponent(seeded.warehouseCode)}`,
     writes: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/v1') && request.method() !== 'GET')
