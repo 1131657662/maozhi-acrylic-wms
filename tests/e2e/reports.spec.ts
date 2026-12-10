@@ -45,7 +45,9 @@ for (const kind of ['details', 'stock-summary'])
       if (kind === 'stock-summary' && width === 1280) {
         await page.goto('/reports/stock-summary?' + reportQuery.replace('RPT-P', 'RPT-GAP'));
         await expect(recordRows(page, kind)).toHaveCount(3);
-        await page.getByTestId('report-reconciliation').locator('summary').click();
+        const gapBalance = page.getByTestId('report-reconciliation');
+        if ((await gapBalance.locator('details').first().getAttribute('open')) === null)
+          await gapBalance.locator('details > summary').first().click();
         await expect(page.getByTestId('report-reconciliation')).toContainText('相邻库存记录的前后数量不衔接');
       }
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -69,7 +71,8 @@ test('B3b gap, null, empty, denied and retry states are explicit', async ({ page
   await page.goto('/reports/stock-summary?' + reportQuery.replace('RPT-P', 'RPT-GAP'));
   const balance = page.getByTestId('report-reconciliation');
   await expect(balance).toContainText('不可验证');
-  await balance.locator('summary').click();
+  if ((await balance.locator('details').first().getAttribute('open')) === null)
+    await balance.locator('details > summary').first().click();
   await expect(balance).toContainText('相邻库存记录的前后数量不衔接');
   await page.goto('/reports/stock-summary?' + reportQuery.replace('RPT-P', 'RPT-NO-MATCH'));
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();

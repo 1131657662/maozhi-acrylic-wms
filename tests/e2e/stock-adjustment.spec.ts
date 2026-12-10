@@ -104,9 +104,11 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
     .locator('tbody tr[data-row-key]')
     .filter({ hasText: '人工调整' })
     .first();
-  await expect(journalRow.locator('td[data-export-field="typeLabel"]')).toHaveText('人工调整');
-  await expect(journalRow.locator('td[data-export-field="packagesDelta"]')).toHaveText('2');
-  await expect(journalRow.locator('td[data-export-field="gramsDelta"]')).toHaveText('0.2500');
+  // P9 流水「业务类型」双行：业务类型 + 方向。
+  await expect(journalRow.locator('td[data-export-field="typeLabel"]')).toHaveText('人工调整调整');
+  const deltaCell = journalRow.locator('td[data-export-field="packagesDelta"]');
+  await expect(deltaCell.locator(':scope > span > span').nth(0)).toHaveText('2');
+  await expect(deltaCell.locator(':scope > span > span').nth(1)).toHaveText('0.2500 吨');
   return {
     result,
     body: saved.request().postDataJSON(),

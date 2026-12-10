@@ -103,7 +103,8 @@ test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流
     .getByTestId('stock-journal-list')
     .locator(`tr[data-row-key="${journalId}"]`)
     .locator('td[data-export-field="typeLabel"]');
-  await expect(journal).toHaveText('未分类');
+  // P9 流水「业务类型」双行：业务类型 + 方向，单元格合并文本。
+  await expect(journal).toHaveText('未分类调整');
   await expect(page.locator('.ant-spin-blur')).toHaveCount(0);
   await page.screenshot({
     path: '.local/evidence/erp-inventory-unknown-journal-1440.png',
