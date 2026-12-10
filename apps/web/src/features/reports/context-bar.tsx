@@ -81,7 +81,7 @@ export function ReportContextBar({
       data-testid="report-context-bar"
       style={{
         display: 'grid',
-        gap: token.marginSM,
+        gap: token.marginXS,
         padding: token.paddingSM,
         border: `1px solid ${token.colorBorderSecondary}`,
         borderRadius: token.borderRadiusSM,
@@ -89,25 +89,26 @@ export function ReportContextBar({
       }}
     >
       <div
-        data-testid="report-basis-label"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: token.marginSM,
+          gap: token.marginXS,
           flexWrap: 'wrap',
         }}
       >
-        <span>
-          <strong>{businessCopy.reportsCurrentBasis}</strong>
-          {basisLabel}
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: token.marginXS }}>
+          <span data-testid="report-basis-label">
+            <strong>{businessCopy.reportsCurrentBasis}</strong>
+            {basisLabel}
+          </span>
+          <span data-testid="report-layer-basis" style={{ color: token.colorTextTertiary }}>
+            {businessCopy.reportsLayerBasis}
+          </span>
+          {basisControl}
         </span>
-        {basisControl}
+        <ReportWatermarks view={view} status={status} gap={token.margin} />
       </div>
-      <p data-testid="report-layer-basis" style={{ margin: 0 }}>
-        {businessCopy.reportsLayerBasis}
-      </p>
-      <ReportWatermarks view={view} status={status} gap={token.margin} />
       <BalanceWarning view={view} />
     </section>
   );

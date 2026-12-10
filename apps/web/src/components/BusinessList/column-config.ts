@@ -81,6 +81,8 @@ export function displayColumn<Row>(
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     // 周转率：页面按 §0.7 改写「平均库存/周转次数/周转天数」列名，保留页面标题。
     (kind === 'report-turnover' && ['averageInventory', 'turns', 'turnoverDays'].includes(field.key)) ||
+    // P9 报表列允许页面自定义单元格（仓库/货主、包/吨双行等），保留其 render。
+    ((kind.startsWith('report-') || kind === 'stock-journal') && Boolean(column.render)) ||
     // 盘点差异：单号必须可点跳对应盘点详情（REPORTS_PAGE_SPEC §0.8）。
     (kind === 'report-count-variance' && field.key === 'documentNo') ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||

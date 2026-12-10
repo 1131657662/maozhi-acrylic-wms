@@ -8,13 +8,24 @@ import {
   type ReportTurnoverRow,
   type StockJournalReportRow,
 } from '@wms/contracts';
-import { Tooltip } from 'antd';
+import { Tooltip, Typography } from 'antd';
 import { OverflowText } from '../../components/OverflowText';
 import { Link } from '@umijs/max';
 import type { ListParams } from '../web-lists/keys';
 import { rowDrilldown, varianceDetailHref } from './drilldown';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
+
+const { Text } = Typography;
+
+function stacked(primary: string, secondary: string) {
+  return (
+    <span style={{ display: 'grid', gap: 0 }}>
+      <span>{primary}</span>
+      <Text type="secondary">{secondary}</Text>
+    </span>
+  );
+}
 
 function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'right' | undefined {
   if (index === 0) return 'left';
@@ -25,7 +36,8 @@ function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'righ
   return key === 'checkState' || measures.includes(key) ? 'right' : undefined;
 }
 export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): ProColumns<Row>[] {
-  return listFields[kind].map((f, i) => ({
+  const fields = new Map(listFields[kind].map((field) => [field.key, field]));
+  const columns: ProColumns<Row>[] = listFields[kind].map((f, i) => ({
     title: f.label,
     dataIndex: f.key,
     key: f.key,
@@ -56,7 +68,7 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
     fixed: fixedSide(kind, f.key, i),
     hideInSetting: i === 0,
     sorter: ['postedAt', 'period', 'productCode', 'warehouseCode'].includes(f.key),
-    align: f.type === 'integer' || f.type === 'tonnes' ? 'right' : undefined,
+    align: f.type === 'integer' || f.type === 'tonnes' ? ('right' as const) : undefined,
     render: (_, row) => {
       const record = row as Record<string, unknown>,
         text = listCellText(kind, f, record);
@@ -83,6 +95,30 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
       return <OverflowText text={text} />;
     },
   }));
+  if (kind !== 'report-details' && kind !== 'report-stock-summary') return columns;
+  // 仓库/货主合并为双行，货主列进列设置（F-02），避免 1440 默认列过宽。
+  const owner = columns.find((column) => column.dataIndex === 'ownerName');
+  return columns
+    .filter((column) => column.dataIndex !== 'ownerName')
+    .map((column) =>
+      column.dataIndex === 'warehouseName'
+        ? {
+            ...column,
+            width: kind === 'report-details' ? 120 : 128,
+            ellipsis: false,
+            render: (_: unknown, row: Row) => {
+              const record = row as Record<string, unknown>,
+                warehouse = fields.get('warehouseName'),
+                ownerField = fields.get('ownerName');
+              return stacked(
+                warehouse ? listCellText(kind, warehouse, record) : '',
+                ownerField ? listCellText(kind, ownerField, record) : '',
+              );
+            },
+          }
+        : column,
+    )
+    .concat(owner ? [{ ...owner, hideInTable: true } as ProColumns<Row>] : []);
 }
 
 /** 库存库龄：按 §0.6 固定首屏列顺序；截止库存/覆盖率默认可见（合同字段默认隐藏，不改契约）。 */
@@ -202,125 +238,185 @@ export function turnoverColumns(params: ListParams = {}): ProColumns<ReportTurno
 
 /** 盘点差异：§0.8 表列；行跳对应盘点详情，确认人/时间默认可见（未确认显示「—」）。 */
 export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
-  const base = reportColumns<ReportCountVarianceRow>('report-count-variance'),
-    byKey = new Map(base.map((column) => [String(column.dataIndex), column])),
-    widths: Record<string, number> = {
-      countDate: 104,
-      documentNo: 142,
-      countKindLabel: 76,
-      warehouseName: 104,
-      ownerName: 88,
-      productName: 132,
-      bookPackages: 76,
-      bookGrams: 88,
-      actualPackages: 76,
-      actualGrams: 88,
-      differencePackages: 76,
-      differenceGrams: 88,
-      directionLabel: 76,
-      statusLabel: 76,
-      confirmedBy: 88,
-      confirmedAt: 148,
-      checkState: 88,
+  const fields = new Map(listFields['report-count-variance'].map((field) => [field.key, field])),
+    value = (key: string, row: ReportCountVarianceRow) => {
+      const field = fields.get(key);
+      return field ? listCellText('report-count-variance', field, row as Record<string, unknown>) : '';
     },
-    order = [
-      'countDate',
-      'documentNo',
-      'countKindLabel',
-      'warehouseName',
-      'ownerName',
-      'productName',
-      'bookPackages',
-      'bookGrams',
-      'actualPackages',
-      'actualGrams',
-      'differencePackages',
-      'differenceGrams',
-      'directionLabel',
-      'statusLabel',
-      'confirmedBy',
-      'confirmedAt',
-      'checkState',
-    ],
-    columns: ProColumns<ReportCountVarianceRow>[] = [];
-  for (const key of order) {
-    const column = byKey.get(key);
-    if (!column) continue;
-    const sized = { ...column, width: widths[key] ?? column.width };
-    if (key === 'documentNo') {
-      columns.push({
-        ...sized,
-        render: (_: unknown, row: ReportCountVarianceRow) => {
-          const href = varianceDetailHref(row);
-          return href ? (
-            <OverflowText text={row.documentNo} link={<Link to={href} />} />
-          ) : (
-            <OverflowText text={row.documentNo} />
-          );
-        },
-      });
-      continue;
-    }
-    // 合同把这些审核列默认隐藏；盘点差异表按 §0.8 需要首屏可见，固定可见但不改契约。
-    if (key === 'confirmedBy' || key === 'confirmedAt') {
-      columns.push({ ...sized, disable: { checkbox: true } });
-      continue;
-    }
-    columns.push(sized);
-  }
+    hidden = (key: string): ProColumns<ReportCountVarianceRow> => {
+      const field = fields.get(key)!;
+      return {
+        title: field.label,
+        dataIndex: key,
+        key,
+        width: Math.min(176, Math.max(64, field.width * 6)),
+        align: field.type === 'integer' || field.type === 'tonnes' ? 'right' : undefined,
+        hideInTable: true,
+      };
+    },
+    pair = (
+      key: string,
+      gramKey: string,
+      title: string,
+      width: number,
+      fixed?: 'right',
+    ): ProColumns<ReportCountVarianceRow> => ({
+      title,
+      dataIndex: key,
+      key,
+      width,
+      align: 'right',
+      ellipsis: false,
+      ...(fixed ? { fixed } : {}),
+      render: (_: unknown, row: ReportCountVarianceRow) => stacked(value(key, row), value(gramKey, row)),
+    });
   return [
-    ...columns,
-    ...base.filter(
-      (column) => !order.includes(String(column.dataIndex)) && String(column.dataIndex) !== 'reasons',
-    ),
+    {
+      title: fields.get('countDate')!.label,
+      dataIndex: 'countDate',
+      key: 'countDate',
+      width: 92,
+      sorter: true,
+      render: (_: unknown, row: ReportCountVarianceRow) => value('countDate', row),
+    },
+    {
+      title: fields.get('documentNo')!.label,
+      dataIndex: 'documentNo',
+      key: 'documentNo',
+      width: 120,
+      render: (_: unknown, row: ReportCountVarianceRow) => {
+        const href = varianceDetailHref(row);
+        return href ? (
+          <OverflowText text={row.documentNo} link={<Link to={href} />} />
+        ) : (
+          <OverflowText text={row.documentNo} />
+        );
+      },
+    },
+    { title: fields.get('countKindLabel')!.label, dataIndex: 'countKindLabel', key: 'countKindLabel', width: 58 },
+    {
+      title: fields.get('warehouseName')!.label,
+      dataIndex: 'warehouseName',
+      key: 'warehouseName',
+      width: 116,
+      ellipsis: false,
+      render: (_: unknown, row: ReportCountVarianceRow) =>
+        stacked(value('warehouseName', row), value('ownerName', row)),
+    },
+    {
+      title: fields.get('productName')!.label,
+      dataIndex: 'productName',
+      key: 'productName',
+      width: 112,
+      render: (_: unknown, row: ReportCountVarianceRow) => <OverflowText text={value('productName', row)} />,
+    },
+    pair('bookPackages', 'bookGrams', fields.get('bookPackages')!.label, 84),
+    pair('actualPackages', 'actualGrams', fields.get('actualPackages')!.label, 84),
+    pair('differencePackages', 'differenceGrams', fields.get('differencePackages')!.label, 84, 'right'),
+    { title: fields.get('directionLabel')!.label, dataIndex: 'directionLabel', key: 'directionLabel', width: 62 },
+    { title: fields.get('statusLabel')!.label, dataIndex: 'statusLabel', key: 'statusLabel', width: 62 },
+    {
+      title: fields.get('checkState')!.label,
+      dataIndex: 'checkState',
+      key: 'checkState',
+      width: 72,
+      fixed: 'right',
+    },
+    hidden('ownerName'),
+    hidden('bookGrams'),
+    hidden('actualGrams'),
+    hidden('differenceGrams'),
   ];
 }
 
 /** 库存流水：列 key 与 `listFields['stock-journal']` 一致，屏幕列名、导出列和 viewToken 同源。 */
 export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
   const fields = new Map(listFields['stock-journal'].map((field) => [field.key, field])),
-    widths: Record<string, number> = {
-      createdAt: 150,
-      typeLabel: 88,
-      directionLabel: 60,
-      sourceNo: 130,
-      warehouseName: 112,
-      inventoryLayerLabel: 78,
-      productName: 132,
-      packagesDelta: 92,
-      gramsDelta: 96,
-      afterPackages: 92,
-      afterGrams: 96,
-      checkState: 88,
+    value = (key: string, row: StockJournalReportRow) => {
+      const field = fields.get(key);
+      return field ? listCellText('stock-journal', field, row as Record<string, unknown>) : '';
     },
-    keys = [
-      'createdAt',
-      'typeLabel',
-      'directionLabel',
-      'sourceNo',
-      'warehouseName',
-      'inventoryLayerLabel',
-      'productName',
-      'packagesDelta',
-      'gramsDelta',
-      'afterPackages',
-      'afterGrams',
-      'checkState',
-    ];
-  return keys.flatMap((key) => {
-    const field = fields.get(key);
-    if (!field) return [];
-    return [
-      {
+    hidden = (key: string): ProColumns<StockJournalReportRow> => {
+      const field = fields.get(key)!;
+      return {
         title: field.label,
         dataIndex: key,
         key,
-        width: widths[key] ?? Math.min(176, Math.max(84, field.width * 6)),
+        width: Math.min(176, Math.max(64, field.width * 6)),
         align: field.type === 'integer' || field.type === 'tonnes' ? 'right' : undefined,
-        sorter: key === 'createdAt',
-        fixed: key === 'checkState' ? 'right' : undefined,
-        ellipsis: { showTitle: false },
-      } satisfies ProColumns<StockJournalReportRow>,
-    ];
-  });
+        hideInTable: true,
+      };
+    },
+    pair = (
+      key: string,
+      gramKey: string,
+      title: string,
+      width: number,
+      fixed?: 'right',
+    ): ProColumns<StockJournalReportRow> => ({
+      title,
+      dataIndex: key,
+      key,
+      width,
+      align: 'right',
+      ellipsis: false,
+      ...(fixed ? { fixed } : {}),
+      render: (_: unknown, row: StockJournalReportRow) => stacked(value(key, row), value(gramKey, row)),
+    });
+  return [
+    {
+      title: fields.get('createdAt')!.label,
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 132,
+      sorter: true,
+      render: (_: unknown, row: StockJournalReportRow) => value('createdAt', row),
+    },
+    {
+      title: fields.get('typeLabel')!.label,
+      dataIndex: 'typeLabel',
+      key: 'typeLabel',
+      width: 96,
+      ellipsis: false,
+      render: (_: unknown, row: StockJournalReportRow) =>
+        stacked(value('typeLabel', row), value('directionLabel', row)),
+    },
+    {
+      title: fields.get('sourceNo')!.label,
+      dataIndex: 'sourceNo',
+      key: 'sourceNo',
+      width: 118,
+      render: (_: unknown, row: StockJournalReportRow) => <OverflowText text={value('sourceNo', row)} />,
+    },
+    {
+      title: fields.get('warehouseName')!.label,
+      dataIndex: 'warehouseName',
+      key: 'warehouseName',
+      width: 108,
+      ellipsis: false,
+      render: (_: unknown, row: StockJournalReportRow) =>
+        stacked(value('warehouseName', row), value('inventoryLayerLabel', row)),
+    },
+    {
+      title: fields.get('productName')!.label,
+      dataIndex: 'productName',
+      key: 'productName',
+      width: 120,
+      render: (_: unknown, row: StockJournalReportRow) => <OverflowText text={value('productName', row)} />,
+    },
+    pair('packagesDelta', 'gramsDelta', fields.get('packagesDelta')!.label, 94),
+    pair('afterPackages', 'afterGrams', fields.get('afterPackages')!.label, 94, 'right'),
+    {
+      title: fields.get('checkState')!.label,
+      dataIndex: 'checkState',
+      key: 'checkState',
+      width: 76,
+      fixed: 'right',
+    },
+    hidden('directionLabel'),
+    hidden('inventoryLayerLabel'),
+    hidden('gramsDelta'),
+    hidden('afterGrams'),
+    hidden('ownerName'),
+  ];
 }

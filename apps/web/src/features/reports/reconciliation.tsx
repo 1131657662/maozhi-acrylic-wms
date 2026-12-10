@@ -1,6 +1,8 @@
 import { businessCopy } from '../../business-copy';
 import { Alert, Table, Tag, theme } from 'antd';
+import { useEffect, useState } from 'react';
 import { reconciliationLines, type ReportMeta, type ReportBalance } from '@wms/contracts';
+import { reportPageCopy } from './report-page-copy';
 
 function BalanceTable({ balance }: { balance: ReportBalance }) {
   const fields = reconciliationLines(balance);
@@ -49,8 +51,39 @@ function BalanceNotice({ report }: { report: ReportMeta }) {
     </>
   );
 }
+
+/**
+ * 对账证据区：可验证且差额为 0 时默认折叠，仅保留一行摘要 +「展开对账明细」；
+ * 差额≠0、不可验证、缺有效时间或来源未识别时自动展开。KPI「对账差额」的
+ * `#report-reconciliation` 与表底「查看原因」的 hash 都会触发展开。
+ */
 export function Reconciliation({ report }: { report: ReportMeta }) {
-  const { token } = theme.useToken();
+  const { token } = theme.useToken(),
+    balance = report.reconciliation,
+    anomalous =
+      balance.checkState !== '可验证' ||
+      balance.differencePackages === null ||
+      balance.differenceGrams === null ||
+      balance.differencePackages !== 0 ||
+      balance.differenceGrams !== 0 ||
+      report.missingTime > 0 ||
+      report.unassignedRows > 0,
+    [open, setOpen] = useState(anomalous),
+    differenceText =
+      balance.differenceGrams === null
+        ? '差额 —'
+        : `差额 ${(balance.differenceGrams / 1_000_000).toFixed(4)} 吨`;
+  useEffect(() => {
+    if (anomalous) setOpen(true);
+  }, [anomalous]);
+  useEffect(() => {
+    const expandFromHash = () => {
+      if (window.location.hash.startsWith('#report-reconciliation')) setOpen(true);
+    };
+    expandFromHash();
+    window.addEventListener('hashchange', expandFromHash);
+    return () => window.removeEventListener('hashchange', expandFromHash);
+  }, []);
   return (
     <section
       id="report-reconciliation"
@@ -63,13 +96,25 @@ export function Reconciliation({ report }: { report: ReportMeta }) {
         padding: token.padding,
       }}
     >
-      <p style={{ marginTop: 0 }}>
-        <Tag>{businessCopy.reportsReconciliation1}</Tag>
-        <Tag color={report.timeStatus === '时间未核实' ? 'warning' : undefined}>{report.timeStatus}</Tag>
-        <strong>全部筛选区间对账</strong> · {report.fromDay} 至 {report.toDay}
-      </p>
-      <BalanceTable balance={report.reconciliation} />
-      <BalanceNotice report={report} />
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} style={{ margin: 0 }}>
+        <summary style={{ cursor: 'pointer' }}>
+          <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: token.marginXS }}>
+            <Tag>{businessCopy.reportsReconciliation1}</Tag>
+            <Tag color={report.timeStatus === '时间未核实' ? 'warning' : undefined}>{report.timeStatus}</Tag>
+            <strong>全部筛选区间对账</strong> · {report.fromDay} 至 {report.toDay} · {balance.checkState} ·{' '}
+            {differenceText}
+            <span style={{ color: token.colorLink }}>
+              {open ? reportPageCopy.collapseReconciliation : reportPageCopy.expandReconciliation}
+            </span>
+          </span>
+        </summary>
+        {open && (
+          <>
+            <BalanceTable balance={balance} />
+            <BalanceNotice report={report} />
+          </>
+        )}
+      </details>
     </section>
   );
 }

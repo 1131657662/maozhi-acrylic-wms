@@ -22,8 +22,6 @@ export const businessCopy = {
   outboundEditor1: '计划不会占用库存；核对实物并确认出库后才扣减库存。',
   outboundStock1: '统计范围：库存商品',
   reportsDetailsBasis: '按入账日追溯有效收发、更正与撤销。方向只筛选明细，下方对账保留全部库存变动。',
-  reportsFavorite: '收藏报表',
-  reportsUnfavorite: '取消收藏',
   reportsPrintUnavailable: '打印暂不可用',
   reportsBasisPosted: '入账日',
   reportsBasisRestated: '重述视图 · 按有效业务日期',

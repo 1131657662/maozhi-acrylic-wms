@@ -40,9 +40,9 @@ test('P9-3 周转率：4 个结论、≥2 个完整月才画趋势、表列与 1
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expectedKpi(data, key));
 
   await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', data.viewToken);
-  await expect(page.getByTestId('report-turnover-compact')).toHaveCount(0);
-  await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
-  await expect(page.getByTestId('chart').locator('canvas')).toBeVisible();
+  // 2 个多月但仅 1 个非空周转点：按 F-06 走紧凑态，不画近空坐标轴。
+  await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
+  await expect(page.getByTestId('chart')).toHaveCount(0);
   await expect(page.getByTestId('report-turnover-check')).toContainText('本期含调整');
   await expect(page.getByTestId('report-related')).toBeVisible();
 
@@ -67,7 +67,7 @@ test('P9-3 周转率：4 个结论、≥2 个完整月才画趋势、表列与 1
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({
-      path: `.local/evidence/reports-redesign/reports-turnover-${width}.png`,
+      path: `.local/evidence/p9-visual/reports-turnover-${width}.png`,
       fullPage: true,
       animations: 'disabled',
     });

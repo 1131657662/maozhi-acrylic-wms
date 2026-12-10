@@ -50,26 +50,31 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   for (const [key, label] of [
     ['createdAt', '时间'],
     ['typeLabel', '业务类型'],
-    ['directionLabel', '方向'],
     ['sourceNo', '来源单号'],
     ['warehouseName', '仓库'],
-    ['inventoryLayerLabel', '库存层'],
     ['productName', '商品名称'],
     ['packagesDelta', '变动（包）'],
-    ['gramsDelta', '变动（吨）'],
     ['afterPackages', '变动后（包）'],
-    ['afterGrams', '变动后（吨）'],
     ['checkState', '完整性'],
   ])
     await expect(shell.locator(`thead th[data-column-key="${key}"]`)).toContainText(label);
   await expect(page.getByTestId('resize-createdAt')).toBeVisible();
 
+  const container = await shell.locator('.ant-table-container').boundingBox();
+  for (const key of ['packagesDelta', 'afterPackages']) {
+    const box = await shell.locator(`thead th[data-column-key="${key}"]`).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(container!.x);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(container!.x + container!.width + 1);
+  }
+
   const first = rows(page).first();
   const firstId = await first.getAttribute('data-row-key');
   const item = data.items.find((row: { id: string }) => row.id === firstId);
-  await first.locator('td[data-export-field="productName"]').click();
+  await first.locator('td[data-export-field="productName"]').dblclick();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
+  await expect(page.locator('tr.ant-table-row-selected')).toHaveCount(0);
   await expect(drawer).toContainText('库存流水依据');
   await expect(page.getByTestId('journal-drawer-before')).toContainText(/包 \/|件 \/|—/);
   await expect(page.getByTestId('journal-drawer-delta')).toContainText(/包 \/|件 \//);
@@ -87,10 +92,22 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({
-      path: `.local/evidence/reports-redesign/reports-ledger-${width}.png`,
+      path: `.local/evidence/p9-visual/reports-ledger-${width}.png`,
       fullPage: true,
       animations: 'disabled',
     });
+  }
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await rows(page).first().locator('td[data-export-field="productName"]').dblclick();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.screenshot({
+      path: `.local/evidence/p9-visual/reports-ledger-drawer-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+    await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
   }
 });
 

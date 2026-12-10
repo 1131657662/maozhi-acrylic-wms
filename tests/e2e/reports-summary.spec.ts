@@ -36,7 +36,6 @@ test('P9-1 收发存汇总：5 个结论、期初-期末-差额列、同快照�
   const shell = page.getByTestId('report-stock-summary-table-shell');
   for (const [key, label] of [
     ['period', '入账月份'],
-    ['ownerName', '货主'],
     ['warehouseName', '仓库'],
     ['productName', '商品名称'],
     ['openingGrams', '期初（吨）'],
@@ -58,11 +57,26 @@ test('P9-1 收发存汇总：5 个结论、期初-期末-差额列、同快照�
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({
-      path: `.local/evidence/reports-redesign/reports-summary-${width}.png`,
+      path: `.local/evidence/p9-visual/reports-summary-${width}.png`,
       fullPage: true,
       animations: 'disabled',
     });
   }
+});
+
+test('P9-1 收发存汇总：对账默认折叠，hash/KPI 链接展开', async ({ page }) => {
+  await page.goto('/reports/stock-summary?' + summaryQuery);
+  const reconciliation = page.getByTestId('report-reconciliation');
+  await expect(reconciliation.locator('details').first()).not.toHaveAttribute('open', '');
+  await expect(reconciliation).toContainText('展开对账明细');
+
+  await page.goto('/reports/stock-summary?' + summaryQuery + '#report-reconciliation');
+  await expect(page.getByTestId('report-reconciliation').locator('details').first()).toHaveAttribute('open', '');
+  await expect(page.getByTestId('report-reconciliation').locator('table')).toBeVisible();
+
+  await page.goto('/reports/stock-summary?' + summaryQuery);
+  await page.locator('[data-kpi-key="differenceGrams"] a').click();
+  await expect(page.getByTestId('report-reconciliation').locator('details').first()).toHaveAttribute('open', '');
 });
 
 test('P9-1 收发存汇总：groupBy 商品/仓库/货主三口径写 URL，切换分组保留期间与筛选', async ({ page }) => {

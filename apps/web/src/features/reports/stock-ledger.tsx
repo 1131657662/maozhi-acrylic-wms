@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SwapOutlined } from '@ant-design/icons';
 import {
@@ -95,13 +95,6 @@ function ledgerReportHref(path: string, params: ListParams, patch: ListParams): 
   return path + '?' + new URLSearchParams(next);
 }
 
-function isInteractive(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    Boolean(target.closest('a,button,input,select,textarea,[role="checkbox"],.ant-pagination'))
-  );
-}
-
 /** 库存流水报表：复用 `/web/stock/journal` 读模型与统一报表壳，行点击只读抽屉查看前后值与依据。 */
 export function ReportStockLedger() {
   const [selected, setSelected] = useState<StockJournalReportRow | null>(null);
@@ -124,15 +117,8 @@ export function ReportStockLedger() {
         }
       : undefined;
   const openRow = (row: StockJournalReportRow) => setSelected(row);
-  const onListClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (isInteractive(event.target)) return;
-    const element = event.target instanceof Element ? event.target.closest('tr[data-row-key]') : null;
-    const id = element?.getAttribute('data-row-key');
-    const row = id == null ? undefined : query.data?.items.find((item) => item.id === id);
-    if (row) openRow(row);
-  };
   return (
-    <div onClick={onListClick} data-testid="ledger-list-host">
+    <>
       <BusinessList
         state={state}
         query={query}
@@ -146,6 +132,8 @@ export function ReportStockLedger() {
           ownerBar: <ReportOwnerBar state={state} />,
           description: reportPageCopy.stockLedgerBasis,
           preview: openRow,
+          // 行级只开抽屉：双击/Space 走 preview，不切换勾选（F-05）。
+          rowHref: () => undefined,
         }}
         filters={<LedgerFilters state={state} />}
         beforeResults={
@@ -170,6 +158,6 @@ export function ReportStockLedger() {
         {query.data && <ReportRelatedLinks related={query.data.related} />}
       </BusinessList>
       <LedgerDrawer row={selected} open={selected !== null} onClose={() => setSelected(null)} />
-    </div>
+    </>
   );
 }

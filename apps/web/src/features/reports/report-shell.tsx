@@ -41,10 +41,8 @@ export function ReportShell({
         </div>
       }
     >
-      <div style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
+      <div style={{ display: 'grid', gap: spacing[8], minWidth: 0 }}>
         {ownerBar}
-        {/* 统一报表壳：范围条（口径/水位）在筛选条之前（REPORTS_PAGE_SPEC §0.2）。 */}
-        {beforeResults}
         <section
           aria-label={businessCopy.reportsFiltersLabel}
           data-testid="report-filter-section"
@@ -55,6 +53,8 @@ export function ReportShell({
             padding: token.padding,
           }}
         >
+          {/* 范围条与筛选合并为同一声明区，压缩 1440 首屏高度（F-03）。 */}
+          {beforeResults && <div style={{ marginBottom: spacing[8] }}>{beforeResults}</div>}
           {filters}
         </section>
         {chart && (

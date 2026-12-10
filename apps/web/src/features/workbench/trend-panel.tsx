@@ -6,7 +6,7 @@ import { ChartLoading } from '../../components/ui/chart-loading';
 import { text, viewLimits } from './display';
 import { useRetry } from './retry';
 
-const reportsPath = '/reports/monthly?scope=inventory&basis=posted';
+const reportsPath = '/reports/stock-summary?scope=inventory&basis=posted';
 
 function TrendFailure({ block }: { block: Workbench['trend14d'] }) {
   const retry = useRetry();

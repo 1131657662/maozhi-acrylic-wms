@@ -128,24 +128,26 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
       ['documentNo', '盘点单号'],
       ['countKindLabel', '类型'],
       ['warehouseName', '仓库'],
-      ['ownerName', '货主'],
       ['productName', '商品名称'],
       ['bookPackages', '账面（包）'],
-      ['bookGrams', '账面（吨）'],
       ['actualPackages', '实盘（包）'],
-      ['actualGrams', '实盘（吨）'],
       ['differencePackages', '差异（包）'],
-      ['differenceGrams', '差异（吨）'],
       ['directionLabel', '差异原因'],
       ['statusLabel', '状态'],
-      ['confirmedBy', '确认人'],
-      ['confirmedAt', '确认时间'],
       ['checkState', '完整性'],
     ])
       await expect(shell.locator(`thead th[data-column-key="${key}"]`)).toContainText(label);
     await expect(page.getByTestId('resize-documentNo')).toBeVisible();
+    for (const hidden of ['ownerName', 'confirmedBy', 'confirmedAt'])
+      await expect(shell.locator(`thead th[data-column-key="${hidden}"]`)).toHaveCount(0);
     await expect(rows(page).first()).toContainText('待复核');
-    await expect(rows(page).first().locator('td[data-export-field="confirmedBy"]')).toHaveText('-');
+    const container = await shell.locator('.ant-table-container').boundingBox();
+    for (const key of ['differencePackages', 'checkState']) {
+      const box = await shell.locator(`thead th[data-column-key="${key}"]`).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(container!.x);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(container!.x + container!.width + 1);
+    }
 
     const detailLink = rows(page).first().locator('td[data-export-field="documentNo"] a');
     await expect(detailLink).toHaveAttribute('href', `/stocktakes/${seeded.take.id}`);
@@ -180,7 +182,7 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
       await page.evaluate(() => window.scrollTo(0, 0));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
       await page.screenshot({
-        path: `.local/evidence/reports-redesign/reports-variance-${width}.png`,
+        path: `.local/evidence/p9-visual/reports-variance-${width}.png`,
         fullPage: true,
         animations: 'disabled',
       });

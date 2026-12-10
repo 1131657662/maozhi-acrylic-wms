@@ -60,7 +60,9 @@ function agingCompactMessage(chart: ReportAgingChart | undefined): string | null
 /** 周转紧凑态：不足 2 个完整月不画大坐标轴，KPI 仍保留；不补 0、不画假趋势。 */
 function turnoverCompactMessage(chart: ReportTurnoverChart | undefined): string | null {
   if (!chart || chart.empty) return null;
-  if (chart.emptyReason === 'insufficient-points' || chart.points.length < 2)
+  // 非空点数 < 2 即走紧凑态；月点数够但只有一个有效周转点仍不画近空坐标轴（F-06）。
+  const points = chart.points.filter((point) => point.turnoverDays !== null).length;
+  if (chart.emptyReason === 'insufficient-points' || points < 2)
     return reportEmptyReasonText['insufficient-points'];
   return null;
 }

@@ -34,7 +34,6 @@ test('P9-1 出入库明细：4 个结论、关键列、原单号可点、1440/12
     ['orderNo', '原单号'],
     ['operationLabel', '类型'],
     ['warehouseName', '仓库'],
-    ['ownerName', '货主'],
     ['productName', '商品名称'],
     ['packages', '业务包数'],
     ['weightGrams', '业务重量（吨）'],
@@ -55,11 +54,36 @@ test('P9-1 出入库明细：4 个结论、关键列、原单号可点、1440/12
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     await page.screenshot({
-      path: `.local/evidence/reports-redesign/reports-details-${width}.png`,
+      path: `.local/evidence/p9-visual/reports-details-${width}.png`,
       fullPage: true,
       animations: 'disabled',
     });
   }
+});
+
+test('P9-1 出入库明细：对账默认折叠，异常/hash/KPI 链接自动展开', async ({ page }) => {
+  await page.goto('/reports/details?' + reportQuery);
+  const reconciliation = page.getByTestId('report-reconciliation');
+  const details = reconciliation.locator('details').first();
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(reconciliation).toContainText('展开对账明细');
+  await expect(reconciliation.locator('table')).toHaveCount(0);
+  await reconciliation.locator('summary').click();
+  await expect(details).toHaveAttribute('open', '');
+  await expect(reconciliation.locator('table')).toBeVisible();
+
+  await page.goto('/reports/details?' + reportQuery + '#report-reconciliation');
+  await expect(page.getByTestId('report-reconciliation').locator('details').first()).toHaveAttribute('open', '');
+  await expect(page.getByTestId('report-reconciliation').locator('table')).toBeVisible();
+
+  await page.goto('/reports/details?' + reportQuery);
+  await page.locator('[data-kpi-key="differenceGrams"] a').click();
+  await expect(page).toHaveURL(/#report-reconciliation/);
+  await expect(page.getByTestId('report-reconciliation').locator('details').first()).toHaveAttribute('open', '');
+
+  await page.goto('/reports/details?' + reportQuery.replace('RPT-P', 'RPT-GAP'));
+  await expect(page.getByTestId('report-reconciliation').locator('details').first()).toHaveAttribute('open', '');
+  await expect(page.getByTestId('report-reconciliation')).toContainText('不可验证');
 });
 
 test('P9-1 出入库明细：快捷筛选最多两行，方向筛选不裁剪全范围对账，相关分析带条件', async ({ page }) => {

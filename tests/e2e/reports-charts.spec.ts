@@ -132,3 +132,20 @@ test('B7a-2 charts and cards fit 1440/1280 and resize the same ECharts instance'
     await expect(page.getByRole('tooltip')).toContainText('来源');
   }
 });
+
+test('B7a-2 turnover with only one non-empty point uses compact state instead of a near-empty chart', async ({
+  page,
+}) => {
+  const pending = reportResponse(page, 'turnover');
+  await page.goto(
+    '/reports/turnover?scope=inventory&basis=posted&fromDay=2026-02-02&toDay=2026-03-31&product=B3C-FIFO',
+  );
+  const data = (await (await pending).json()).data;
+  expect(data.chart.points.length).toBeGreaterThanOrEqual(2);
+  expect(data.chart.points.filter((point: { turnoverDays: string | null }) => point.turnoverDays !== null)).toHaveLength(
+    1,
+  );
+  await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
+  await expect(page.getByTestId('chart')).toHaveCount(0);
+  await expect(page.getByTestId('report-kpi-cards').locator('[data-kpi-value]')).toHaveCount(4);
+});
