@@ -181,10 +181,11 @@
 | GET | /api/v1/inbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
 | POST | /api/v1/outbound/{id}/date-corrections | web | 追加已入账出库业务日期更正；多趟 422 要求按趟，单趟兼容；独立版本互斥与幂等，不改原日期或库存 |
 | GET | /api/v1/outbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
-| GET | /api/v1/web/reports/details | web | 出入库事件明细，默认入账口径；支持重述、截止时间与双水位、未归期及分类桥接，实际余额独立保留 |
-| GET | /api/v1/web/reports/monthly | web | 仓库商品月报，支持入账/重述及守恒桥接；实际余额不切换，无锚点的重述余额为 null |
-| GET | /api/v1/web/reports/turnover | web | 吨数净出库除以完整日逐日日终平均库存，含调整盘点说明和对账诊断 |
-| GET | /api/v1/web/reports/aging | web | 截止水位吨数 FIFO 库龄五档，未知余额独立显示并提供对账诊断 |
+| GET | /api/v1/web/reports/details | web | 出入库明细，默认入账口径；支持重述、截止时间与双水位、未归期及分类桥接，实际余额独立保留；统一 meta/summary/chart/related 信封 |
+| GET | /api/v1/web/reports/stock-summary | web | 收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf |
+| GET | /api/v1/web/reports/turnover | web | 吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势 |
+| GET | /api/v1/web/reports/aging | web | 截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴 |
+| GET | /api/v1/web/reports/count-variance | web | 盘点差异：只读 stocktakes/cycle_counts，默认 scope=diff 只看差异行；summary.accuracy=1−有差异行/盘点总行，行跳对应盘点详情 |
 | POST | /api/v1/stocktake/{id}/discoveries | web | 登记快照外零账面商品，独立包克及原因必填，不写库存 |
 | PATCH | /api/v1/stocktake/{id}/discoveries/{lineId} | web | 版本校验后修改进行中发现行，旧回写令牌失效 |
 | DELETE | /api/v1/stocktake/{id}/discoveries/{lineId} | web | 版本校验后删除进行中发现行，保留删除审计 |
@@ -233,6 +234,7 @@
 | GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照 |
 | GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON |
 | GET | /api/v1/web/lists/audit/{id} | web | 服务端结构化变化与关联摘要；原始数据需专用入口 |
+| GET | /api/v1/web/stock/journal | web | P9 库存流水报表：复用 stock_journal，按时间/货主/仓库/商品/层/类型/来源单筛选，返回同快照分页、合计、KPI、facet 与 emptyReason |
 | GET | /api/v1/web/lists/{kind}/statuses | web | 入库/出库原始状态选项，保留未知值和空值 |
 | POST | /api/v1/web/exports | web | 固定筛选、列与视图摘要，异步生成 XLSX 或 CSV；第二任务返回 EXPORT_BUSY |
 | GET | /api/v1/web/exports/active | web | 当前生成任务；没有任务返回 null |

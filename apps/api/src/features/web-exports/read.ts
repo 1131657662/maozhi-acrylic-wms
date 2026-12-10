@@ -7,6 +7,9 @@ import {
   reportQuerySchema,
   reportTurnoverQuerySchema,
   reportAgingQuerySchema,
+  reportStockSummaryQuerySchema,
+  reportCountVarianceQuerySchema,
+  stockJournalReportQuerySchema,
   type ReportMeta,
   type DerivedReportMeta,
   type ReportView,
@@ -20,6 +23,9 @@ import type { ExportSnapshot, ListReadQuery } from '../web-lists/query.ts';
 import type { ExportCursor } from './keyset.ts';
 import { reportReader } from '../reports/read.ts';
 import { derivedReportReader } from '../reports/derived-read.ts';
+import { stockSummaryReader } from '../reports/stock-summary.ts';
+import { countVarianceReader } from '../reports/count-variance.ts';
+import { journalReportReader } from '../web-lists/journal.ts';
 import { reportExportReplay } from './report-replay.ts';
 import { reportKindSchema } from '@wms/contracts';
 import { takeCustomFieldFilters, type CustomFieldFilter } from '../custom-fields/filter.ts';
@@ -45,7 +51,8 @@ export function exportReader(
   viewToken?: string,
 ): (db: Database, batch?: ExportBatch) => Promise<ExportPage> {
   const reportKind = reportKindSchema.safeParse(kind);
-  if (viewToken && reportKind.success) return reportExportReplay(reportKind.data, input, viewToken);
+  if (viewToken && (reportKind.success || kind === 'stock-journal'))
+    return reportExportReplay(kind, input, viewToken);
   switch (kind) {
     case 'report-monthly':
     case 'report-details':
@@ -54,11 +61,22 @@ export function exportReader(
       return reportBatchReader(derivedReportReader(kind, reportTurnoverQuerySchema.parse(input), viewToken));
     case 'report-aging':
       return reportBatchReader(derivedReportReader(kind, reportAgingQuerySchema.parse(input), viewToken));
+    case 'report-stock-summary':
+      return reportBatchReader(
+        stockSummaryReader(reportStockSummaryQuerySchema.parse(input), viewToken),
+      );
+    case 'report-count-variance':
+      return reportBatchReader(countVarianceReader(reportCountVarianceQuerySchema.parse(input)));
+    case 'stock-journal':
+      return reportBatchReader(journalReportReader(stockJournalReportQuerySchema.parse(input)));
     default:
       return listExportReader(kind, input);
   }
 }
-function listExportReader(kind: Exclude<ExportKind, `report-${string}`>, input: Record<string, string>) {
+function listExportReader(
+  kind: Exclude<ExportKind, `report-${string}` | 'stock-journal'>,
+  input: Record<string, string>,
+) {
   // P2-5：导出必须与列表当前筛选一致，`cf.<fieldKey>=值` 同样参与范围判定。
   const { query, filters } = takeCustomFieldFilters(input);
   switch (kind) {

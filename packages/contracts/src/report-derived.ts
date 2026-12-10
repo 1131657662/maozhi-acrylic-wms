@@ -4,6 +4,7 @@ import { derivedReportMetaSchema } from './report-metadata.ts';
 import { reportViewFields } from './report-view.ts';
 import { reportAgingChartSchema, reportTurnoverChartSchema } from './report-charts.ts';
 import { reportFacetsSchema } from './report-interactions.ts';
+import { reportEnvelopeFields } from './report-envelope.ts';
 const integer = z.number().int().safe();
 const day = z.iso.date();
 
@@ -16,6 +17,7 @@ const derivedEnvelopeSchema = {
   viewToken: z.string(),
   rowTokens: z.record(z.string(), z.string()),
   report: derivedReportMetaSchema,
+  ...reportEnvelopeFields,
 };
 const dimensionFields = {
   id: z.string(),

@@ -124,6 +124,7 @@ function documentFields(
 }
 function identityFields(row: Row, source: Record<string, unknown>) {
   return {
+    ownerCode: String(row.ownerCode ?? ''),
     warehouseCode: String(row.warehouseCode),
     warehouseName: String(source.warehouse_name ?? row.warehouseName ?? row.warehouseCode),
     productCode: String(row.productCode),

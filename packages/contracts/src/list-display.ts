@@ -1,5 +1,6 @@
 import { snapshotText } from './snapshots.ts';
 import type { ExportKind } from './export-kind.ts';
+import type { ReportKind } from './report-kind.ts';
 import { reportFields } from './report-fields.ts';
 import { businessLabels } from './business-labels.ts';
 import { billTypeText, documentExtraCopy } from './document-types.ts';
@@ -74,7 +75,8 @@ const f = (key: string, label: string, type: ListField['type'] = 'text', width =
   type,
   width,
 });
-export const listFields: Record<ExportKind, ListField[]> = {
+/** 报表页按 `ReportKind` 取列；导出按 `ExportKind` 取列（P9 新增报表 kind 暂不进入导出枚举）。 */
+export const listFields: Record<ExportKind | ReportKind, ListField[]> = {
   ...reportFields,
   inbound: [
     f('receiptNo', '入库单号'),
@@ -144,6 +146,23 @@ export const listFields: Record<ExportKind, ListField[]> = {
     f('result', '结果'),
     { ...f('actor', '操作人'), defaultHidden: true },
   ],
+  'stock-journal': [
+    f('createdAt', '时间', 'date', 24),
+    f('typeLabel', '业务类型'),
+    f('directionLabel', '方向'),
+    f('warehouseName', '仓库'),
+    f('productName', '商品名称', 'text', 40),
+    f('ownerName', '货主'),
+    f('inventoryLayerLabel', '库存层'),
+    f('sourceNo', '来源单号'),
+    f('packagesDelta', '变动（包）', 'integer', 14),
+    f('gramsDelta', '变动（吨）', 'tonnes', 18),
+    { ...f('beforePackages', '变动前（包）', 'integer', 14), total: false },
+    { ...f('beforeGrams', '变动前（吨）', 'tonnes', 18), total: false },
+    { ...f('afterPackages', '变动后（包）', 'integer', 14), total: false },
+    { ...f('afterGrams', '变动后（吨）', 'tonnes', 18), total: false },
+    f('checkState', '完整性'),
+  ],
 };
 export function matchedLineFields(kind: 'inbound' | 'outbound'): ListField[] {
   return [
@@ -170,7 +189,7 @@ export function stockListFields(layer: 'all' | 'aggregate' = 'all'): ListField[]
     labels[field.key] ? { ...field, label: labels[field.key]! } : field,
   );
 }
-export function listCellText(kind: ExportKind, field: ListField, row: Record<string, unknown>): string {
+export function listCellText(kind: ExportKind | ReportKind, field: ListField, row: Record<string, unknown>): string {
   const value = row[field.key];
   // P2-1：商品编码可能是内部 UUID；列表与导出（含 XLSX）按占位符处理，历史人工编码保留。
   if (field.key === 'productCode') return displayProductCode(value == null ? null : String(value), '-');

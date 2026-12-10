@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  reportAgingSchema,
+  reportDetailsSchema,
+  reportStockSummarySchema,
+  reportTurnoverSchema,
+} from '@wms/contracts';
+import { derivedReportFixture, reportFixture, reportParams } from './report-fixture.ts';
+
+const range = { ...reportParams };
+
+async function read(
+  f: Awaited<ReturnType<typeof reportFixture>>,
+  kind: string,
+  query: Record<string, string>,
+) {
+  return (
+    await f.api
+      .get(`/api/v1/web/reports/${kind}`)
+      .query(query)
+      .set('Cookie', f.cookie)
+      .expect(200)
+  ).body.data as Record<string, unknown>;
+}
+
+test('P9 收发存：groupBy 三口径、期初-期末-差额、同快照同 asOf、单数去重', async () => {
+  const f = await reportFixture();
+  try {
+    const product = reportStockSummarySchema.parse(await read(f, 'stock-summary', { ...range, groupBy: 'product' }));
+    assert.equal(product.meta.kind, 'report-stock-summary');
+    assert.equal(product.meta.groupBy, 'product');
+    assert.equal(product.meta.asOf, product.watermarks.asOf);
+    assert.equal(product.meta.asOf, product.meta.watermarks.asOf);
+    assert.ok(product.summary.reconciliation);
+    assert.equal(product.summary.reconciliation.inboundGrams, product.report.reconciliation.inboundGrams);
+    assert.ok(product.summary.kpis.length >= 5);
+    assert.ok(product.items.length > 0);
+    for (const row of product.items) {
+      assert.equal(row.groupBy, 'product');
+      assert.notEqual(row.ownerName, '');
+      assert.notEqual(row.productCode, '');
+      if (row.openingGrams !== null && row.closingGrams !== null && row.differenceGrams !== null) {
+        assert.equal(
+          row.closingGrams,
+          row.openingGrams +
+            row.inboundGrams -
+            row.outboundGrams +
+            row.adjustmentGrams +
+            row.otherMovementGrams +
+            row.differenceGrams,
+        );
+      }
+    }
+    const sum = (rows: { inboundGrams: number }[]) => rows.reduce((total, row) => total + row.inboundGrams, 0);
+    assert.equal(sum(product.items), product.totals.inboundGrams);
+    assert.equal(product.viewToken.length, 64);
+    // 旧 /reports/monthly 重定向参数（scope/basis/sortBy/pageSize）原样兼容。
+    const legacy = reportStockSummarySchema.parse(
+      await read(f, 'stock-summary', {
+        scope: 'inventory',
+        basis: 'posted',
+        fromDay: '2026-01-01',
+        toDay: '2026-03-31',
+        product: 'RPT-P',
+        groupBy: 'product',
+        sortBy: 'period',
+        direction: 'asc',
+        page: '1',
+        pageSize: '20',
+      }),
+    );
+    assert.equal(legacy.meta.filters.basis, 'posted');
+    assert.equal(legacy.chart.kind, 'stock-summary');
+    assert.ok(legacy.chart.points.length >= 2);
+    assert.ok(legacy.chart.series?.length);
+
+    const warehouse = reportStockSummarySchema.parse(
+      await read(f, 'stock-summary', { ...range, groupBy: 'warehouse' }),
+    );
+    assert.ok(warehouse.items.length > 0);
+    for (const row of warehouse.items) {
+      assert.equal(row.groupBy, 'warehouse');
+      assert.equal(row.productCode, '');
+      assert.notEqual(row.warehouseCode, '');
+      assert.notEqual(row.ownerName, '');
+    }
+    assert.equal(sum(warehouse.items), warehouse.totals.inboundGrams);
+
+    const owner = reportStockSummarySchema.parse(await read(f, 'stock-summary', { ...range, groupBy: 'owner' }));
+    assert.ok(owner.items.length > 0);
+    for (const row of owner.items) {
+      assert.equal(row.groupBy, 'owner');
+      assert.equal(row.productCode, '');
+      assert.equal(row.warehouseCode, '');
+      assert.notEqual(row.ownerName, '');
+    }
+    assert.equal(sum(owner.items), owner.totals.inboundGrams);
+
+    // 单数按业务单号去重：分组后的单数不得超过各商品单数之和。
+    for (const row of owner.items) {
+      const parts = product.items.filter(
+        (part) => part.ownerName === row.ownerName && part.period === row.period,
+      );
+      if (!parts.length || row.inboundDocuments === null) continue;
+      const partDocuments = parts.reduce((total, part) => total + (part.inboundDocuments ?? 0), 0);
+      assert.ok(row.inboundDocuments <= partDocuments);
+    }
+
+    for (const query of [
+      { ...range, groupBy: 'product', owner: 'NOPE-OWNER' },
+      { ...range, groupBy: 'product', toDay: '2099-01-01' },
+    ])
+      await f.api
+        .get('/api/v1/web/reports/stock-summary')
+        .query(query)
+        .set('Cookie', f.cookie)
+        .expect(422);
+    console.log(
+      'P9_SUMMARY',
+      JSON.stringify({
+        productRows: product.items.length,
+        warehouseRows: warehouse.items.length,
+        ownerRows: owner.items.length,
+        asOf: product.meta.asOf,
+      }),
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('P9 统一信封：明细无图表、meta/summary/related 与 viewToken 同快照', async () => {
+  const f = await reportFixture();
+  try {
+    const details = reportDetailsSchema.parse(await read(f, 'details', range));
+    assert.equal(details.chart.kind, 'none');
+    assert.equal(details.meta.kind, 'report-details');
+    assert.equal(details.meta.asOf, details.watermarks.asOf);
+    assert.ok(details.summary.kpis.some((item) => item.key === 'inboundGrams'));
+    assert.ok(details.related.some((item) => item.kind === 'report-stock-summary'));
+    assert.ok(details.related.every((item) => !('viewToken' in item.params)));
+    assert.equal(details.viewToken.length, 64);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('P9 库龄/周转空态原因：不足 2 完整月与无数据不画假图', async () => {
+  const f = await derivedReportFixture();
+  try {
+    const turnover = reportTurnoverSchema.parse(
+      await read(f, 'turnover', {
+        ...range,
+        fromDay: '2026-01-01',
+        toDay: '2026-01-31',
+      }),
+    );
+    assert.equal(turnover.chart.kind, 'turnover');
+    assert.equal(turnover.chart.emptyReason, 'insufficient-points');
+    assert.equal(turnover.meta.asOf, turnover.watermarks.asOf);
+    assert.ok(turnover.summary.kpis.some((item) => item.key === 'turns'));
+
+    const aging = reportAgingSchema.parse(
+      await read(f, 'aging', {
+        ...range,
+        cutoffDay: '2026-03-31',
+        product: 'RPT-NOT-EXIST',
+      }),
+    );
+    assert.equal(aging.chart.kind, 'aging');
+    assert.equal(aging.chart.emptyReason, 'no-data');
+    assert.equal(aging.items.length, 0);
+    assert.equal(aging.summary.kpis.find((item) => item.key === 'coverage')?.value, null);
+
+    const emptyTurnover = reportTurnoverSchema.parse(
+      await read(f, 'turnover', { ...range, product: 'RPT-NOT-EXIST' }),
+    );
+    assert.equal(emptyTurnover.chart.emptyReason, 'no-data');
+  } finally {
+    await f.dispose();
+  }
+});

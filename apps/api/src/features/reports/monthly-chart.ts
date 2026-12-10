@@ -37,9 +37,11 @@ export function monthlyChart(
       outboundDocuments: counts.get(month)?.missingOutbound ? null : (counts.get(month)?.outbound.size ?? 0),
     }));
   return {
+    kind: 'monthly' as const,
     points,
     totals: movementTotal(rows),
     empty: ![...counts.values()].some((item) => item.activity > 0),
     reasons: projection.metadata.missingTime ? ['存在时间未核实的流水，图表仅包含可归期的发生额'] : [],
+    emptyReason: [...counts.values()].some((item) => item.activity > 0) ? null : ('no-data' as const),
   };
 }

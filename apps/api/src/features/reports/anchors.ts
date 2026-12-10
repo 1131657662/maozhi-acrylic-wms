@@ -16,6 +16,8 @@ interface Anchors {
   query: ReportQuery;
   digest: Hash;
   layered: boolean;
+  /** P9 收发存：按 (货主,仓库,商品) 拆分单元时同步按货主核对锚点。 */
+  byOwner?: boolean;
 }
 /**
  * 锚点失败必须同时落到层链与 `cell.periods`：projection 先 mergeChains 再 validateAnchors，
@@ -55,12 +57,18 @@ function validateStock(cell: Cell, chain: CellChain | undefined, row: Row, perio
     for (const item of cell.periods.values()) mark(item, reportCopy.importedStockMismatch);
   }
 }
-function cellKeyOf(warehouseCode: unknown, productCode: unknown): string {
-  return JSON.stringify([String(warehouseCode), String(productCode)]);
+function cellKeyOf(warehouseCode: unknown, productCode: unknown, ownerCode?: unknown): string {
+  return JSON.stringify([String(ownerCode ?? ''), String(warehouseCode), String(productCode)]);
+}
+/** 单元键：按 owner 拆分时带 owner 前缀，否则保持 P8 的 (仓库,商品) 键。 */
+function cellKey(state: Anchors, warehouseCode: unknown, productCode: unknown, ownerCode?: unknown): string {
+  return state.byOwner
+    ? cellKeyOf(warehouseCode, productCode, ownerCode)
+    : JSON.stringify([String(warehouseCode), String(productCode)]);
 }
 function observeStock(row: Row, state: Anchors): string {
   state.digest.update(JSON.stringify(row));
-  const key = cellKeyOf(row.warehouse_code, row.product_code);
+  const key = cellKey(state, row.warehouse_code, row.product_code, row.owner_code);
   const cell =
     state.cells.get(key) ??
     cellFor(
@@ -69,8 +77,11 @@ function observeStock(row: Row, state: Anchors): string {
         warehouseName: String(row.warehouseName),
         productCode: String(row.product_code),
         productName: String(row.productName),
+        ownerCode: String(row.owner_code ?? ''),
+        ownerName: String(row.ownerName ?? '历史未记录'),
       },
       state.periods,
+      state.byOwner,
     );
   state.cells.set(key, cell);
   cell.snapshotPackages = nullableInt(row.packages);
@@ -83,7 +94,7 @@ function bucketChainKey(row: Row): string {
 }
 function observeBucket(row: Row, state: Anchors): string {
   state.digest.update(JSON.stringify(row));
-  const key = cellKeyOf(row.warehouse_code, row.product_code);
+  const key = cellKey(state, row.warehouse_code, row.product_code, row.owner_code);
   const cell =
     state.cells.get(key) ??
     cellFor(
@@ -92,8 +103,11 @@ function observeBucket(row: Row, state: Anchors): string {
         warehouseName: String(row.warehouseName),
         productCode: String(row.product_code),
         productName: String(row.productName),
+        ownerCode: String(row.owner_code ?? ''),
+        ownerName: String(row.ownerName ?? '历史未记录'),
       },
       state.periods,
+      state.byOwner,
     );
   state.cells.set(key, cell);
   const chain = cell.chains.get(bucketChainKey(row));
@@ -146,10 +160,12 @@ export async function validateAnchors(db: Database, state: Anchors): Promise<voi
   const filter = dimensionFilter(state.query);
   const table = await stockReadTable(db);
   const rows = await db.all(
-    `SELECT s.warehouse_code,s.product_code,s.packages,s.weight_tonnes,s.source_row_json,
-    p.name AS productName,COALESCE(w.name,s.warehouse_code) AS warehouseName
+    `SELECT s.warehouse_code,s.owner_code,s.product_code,s.packages,s.weight_tonnes,s.source_row_json,
+    p.name AS productName,COALESCE(w.name,s.warehouse_code) AS warehouseName,COALESCE(ow.name,'历史未记录') AS ownerName
     FROM ${table} s JOIN master_products p ON p.code=s.product_code AND p.inventory_eligible=1
-    LEFT JOIN master_warehouses w ON w.code=s.warehouse_code WHERE s.source_del_flag=0 ${filter.sql}`,
+    LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
+    LEFT JOIN master_owners ow ON ow.code=s.owner_code
+    WHERE s.source_del_flag=0 ${filter.sql}`,
     filter.values,
   );
   const seen = new Set<string>();
@@ -158,24 +174,33 @@ export async function validateAnchors(db: Database, state: Anchors): Promise<voi
   if (state.layered && (await stockBucketsReady(db))) {
     // 桶余额锚点按完整桶键（NULL 安全）与层链末笔核对；影子桶不参与。
     const buckets = await db.all(
-      `SELECT b.warehouse_code,p.code AS product_code,p.name AS productName,w.name AS warehouseName,
+      `SELECT b.warehouse_code,b.owner_code,p.code AS product_code,p.name AS productName,w.name AS warehouseName,
+        COALESCE(ow.name,'历史未记录') AS ownerName,
         b.product_id AS productId,b.batch_id AS batchId,b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams,
         b.pieces AS pieces
       FROM stock_buckets b JOIN master_products p ON p.id=b.product_id AND p.inventory_eligible=1
       LEFT JOIN master_warehouses w ON w.code=b.warehouse_code
+      LEFT JOIN master_owners ow ON ow.code=b.owner_code
       WHERE b.is_shadow=0 ${bucketFilter(state.query).sql}`,
       bucketFilter(state.query).values,
     );
     const balanced = new Set<string>();
     for (const row of buckets) {
-      balanced.add(JSON.stringify([cellKeyOf(row.warehouse_code, row.product_code), bucketChainKey(row)]));
+      balanced.add(
+        JSON.stringify([cellKey(state, row.warehouse_code, row.product_code, row.owner_code), bucketChainKey(row)]),
+      );
       seen.add(observeBucket(row, state));
     }
     for (const cell of state.cells.values())
       for (const chain of cell.chains.values())
         if (
           chain.layer === 'bucket' &&
-          !balanced.has(JSON.stringify([cellKeyOf(cell.warehouseCode, cell.productCode), chain.key]))
+          !balanced.has(
+            JSON.stringify([
+              cellKey(state, cell.warehouseCode, cell.productCode, cell.ownerCode),
+              chain.key,
+            ]),
+          )
         )
           markChainInterval(cell, chain, state.periods, {
             start: chain.auditTail?.localTime ?? '',

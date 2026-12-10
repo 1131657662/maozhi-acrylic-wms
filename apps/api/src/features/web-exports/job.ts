@@ -28,7 +28,8 @@ export function newExportJob(request: ExportRequest, extra: ListField[] = []): E
   const fields = exportFields(request, extra);
   return {
     id: request.requestId,
-    kind: request.kind,
+    // P9：新报表/流水 kind 可由 API 导出；任务标题映射（exportJobKindSchema）随 Web 子批扩展。
+    kind: request.kind as ExportJob['kind'],
     scope: request.scope,
     schema,
     format,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { listFields, listCellText, type ExportRequest, type ReportKind } from '@wms/contracts';
+import { listFields, listCellText, type ExportKind, type ExportRequest } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 import { waitExport, workbook } from './export-fixture.ts';
 import { actor } from './fixture.ts';
@@ -10,7 +10,7 @@ import { REPORT_HEADER_ROW } from '../src/features/web-exports/report-header.ts'
 test('B3b: both XLSX reports match every field in all/page/selected scopes and never sum balances', async () => {
   const f = await reportFixture();
   try {
-    for (const kind of ['report-details', 'report-monthly'] as ReportKind[]) {
+    for (const kind of ['report-details', 'report-monthly'] as ExportKind[]) {
       const path = '/api/v1/web/reports/' + kind.slice(7),
         query = { ...reportParams, pageSize: '20', page: kind === 'report-details' ? '2' : '1' };
       const current = (await f.api.get(path).query(query).set('Cookie', f.cookie).expect(200)).body.data;

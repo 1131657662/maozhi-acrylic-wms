@@ -1,7 +1,13 @@
 import { z } from 'zod';
+import { reportEmptyReasonSchema } from './report-envelope.ts';
 
 const integer = z.number().int().safe();
-const chartState = { empty: z.boolean(), reasons: z.array(z.string()) };
+const chartState = {
+  empty: z.boolean(),
+  reasons: z.array(z.string()),
+  /** 空态原因：不补 0、不画假图、不画空坐标轴。 */
+  emptyReason: reportEmptyReasonSchema,
+};
 const movements = {
   inboundGrams: integer,
   outboundGrams: integer,
@@ -9,9 +15,16 @@ const movements = {
   inboundPackages: integer,
   outboundPackages: integer,
 };
+const chartSeriesSchema = z.strictObject({
+  key: z.string(),
+  label: z.string(),
+  type: z.enum(['bar', 'line']),
+});
 export const reportMonthlyChartSchema = z.strictObject({
+  kind: z.enum(['monthly', 'stock-summary']),
   ...chartState,
   totals: z.strictObject(movements),
+  series: z.array(chartSeriesSchema).optional(),
   points: z.array(
     z.strictObject({
       month: z.string(),
@@ -30,11 +43,13 @@ export const turnoverMetricsSchema = z.strictObject({
   reasons: z.array(z.string()),
 });
 export const reportTurnoverChartSchema = z.strictObject({
+  kind: z.literal('turnover'),
   ...chartState,
   totals: turnoverMetricsSchema,
   points: z.array(turnoverMetricsSchema.extend({ month: z.string(), fromDay: z.iso.date(), toDay: z.iso.date() })),
 });
 export const reportAgingChartSchema = z.strictObject({
+  kind: z.literal('aging'),
   ...chartState,
   buckets: z.tuple([
     integer.nullable(),
@@ -51,3 +66,4 @@ export type ReportMonthlyChart = z.infer<typeof reportMonthlyChartSchema>;
 export type ReportTurnoverChart = z.infer<typeof reportTurnoverChartSchema>;
 export type ReportAgingChart = z.infer<typeof reportAgingChartSchema>;
 export type TurnoverMetrics = z.infer<typeof turnoverMetricsSchema>;
+export type ReportChartSeries = z.infer<typeof chartSeriesSchema>;

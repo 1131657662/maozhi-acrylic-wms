@@ -76,7 +76,8 @@ test('B7a-2 monthly chart follows restatement and historical asOf while details 
       [1234500, 0],
     );
     assert.equal(earlier.watermarks.dateCorrectionMaxId, null);
-    assert.equal('chart' in (await f.details()), false);
+    // P9：明细统一信封要求 chart.kind='none'，不再省略 chart 字段。
+    assert.deepEqual((await f.details()).chart, { kind: 'none' });
   } finally {
     await f.dispose();
   }

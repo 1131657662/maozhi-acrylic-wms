@@ -11,6 +11,8 @@ import {
   webStatusOptionsSchema,
   batchPreviewCommandSchema,
   batchPreviewResponseSchema,
+  stockJournalReportQuerySchema,
+  stockJournalReportSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
@@ -63,6 +65,15 @@ export const webListOperations: Operation[] = [
     summary: '服务端结构化变化与关联摘要；原始数据需专用入口',
     response: webAuditDetailSchema,
     safeEnvelope: true,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/web/stock/journal',
+    summary:
+      'P9 库存流水报表：复用 stock_journal，按时间/货主/仓库/商品/层/类型/来源单筛选，返回同快照分页、合计、KPI、facet 与 emptyReason',
+    query: stockJournalReportQuerySchema,
+    response: stockJournalReportSchema,
     channel: 'web',
   },
   {

@@ -33,13 +33,17 @@ interface ProjectionState {
   turnoverOnly: boolean;
   analysis: boolean;
   layered: boolean;
+  byOwner: boolean;
+  countDocuments: boolean;
 }
 function consumeRow(state: ProjectionState, row: Row, event = normalizeEvent(row)): void {
   if (!state.analysis) state.digest.update(JSON.stringify(row));
   state.cursor = event.sequence;
   if (event.deleted) return;
-  const key = JSON.stringify([event.warehouseCode, event.productCode]);
-  const cell = state.cells.get(key) ?? cellFor(event, state.periods);
+  const key = state.byOwner
+    ? JSON.stringify([event.ownerCode, event.warehouseCode, event.productCode])
+    : JSON.stringify([event.warehouseCode, event.productCode]);
+  const cell = state.cells.get(key) ?? cellFor(event, state.periods, state.byOwner);
   state.cells.set(key, cell);
   cell.auditTail = event;
   if (event.historical) cell.auditHistoricalTail = event;
@@ -96,10 +100,20 @@ async function readEvents(db: Database, state: ProjectionState, query: ReportQue
     for (const row of rows) consumeRow(state, row);
   }
 }
+export interface BuildProjectionOptions {
+  captureEvents?: boolean;
+  snapshot?: ReportSnapshot;
+  turnoverOnly?: boolean;
+  analysis?: boolean;
+  /** P9 收发存：按 (货主,仓库,商品) 拆分单元，供 groupBy=product|warehouse|owner 汇总。 */
+  byOwner?: boolean;
+  /** 收发存的单数按业务单号去重，由读取层从事件重算；跳过逐单元 SQL 计数。 */
+  countDocuments?: boolean;
+}
 export async function buildProjection(
   db: Database,
   query: ReportQuery,
-  options: { captureEvents?: boolean; snapshot?: ReportSnapshot; turnoverOnly?: boolean; analysis?: boolean } = {},
+  options: BuildProjectionOptions = {},
 ): Promise<Projection> {
   const snapshot = options.snapshot ?? (await reportSnapshot(db, query));
   const layered = await stockJournalLayersReady(db);
@@ -121,11 +135,13 @@ export async function buildProjection(
     turnoverOnly: options.turnoverOnly ?? false,
     analysis: options.analysis ?? false,
     layered,
+    byOwner: options.byOwner ?? false,
+    countDocuments: options.countDocuments ?? true,
   };
   await readEvents(db, state, query);
   // 先按层链重放，再合并为仓品月度行；单数与锚点只作用于合并行。
   for (const cell of state.cells.values()) mergeChains(cell, state.periods);
-  if (!options.turnoverOnly && !options.analysis)
+  if (!options.turnoverOnly && !options.analysis && state.countDocuments)
     await documentCounts(db, state.cells, { query, snapshot: state.snapshot });
   await validateAnchors(db, { ...state, query });
   if (!options.turnoverOnly && !options.analysis) await hashReferences(db, state.digest);
