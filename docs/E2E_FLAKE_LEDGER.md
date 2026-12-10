@@ -353,10 +353,11 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 - P9 子批只做 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 评审，未跑完整 test/E2E；T6/T12 定向 E2E 88/88、T14/T18 ledger/turnover/variance 定向通过；未见新增首跑失败。
 
-### 组级 L3（候选 `codex/p9-candidate`，一次）
+### 组级 L3 轮次（候选 `codex/p9-candidate`）
 
-- **候选**：`master@60a55bc2` + `--no-ff` 合并 `codex/p9-reports@5c20918c`（合并提交 `acaf7d96`）+ closeout docs；含 P6+P7+P8+P9 累计代码；工作区干净。
-- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175；先清端口与 `maozhi_test_*`）。
-- **结果记录**：按 P9R-12，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p9-test-ledger.md` §L3 与 `.local/evidence/p9-l3/`（不进 Git）**；本台账不预写、不追记数字。**无首跑失败时不新增 FL 行；若失败，先冻结证据并按 §1.1 登记首跑/重试/隔离/repeat5/证据五列，`repeat5` 通过不覆盖首次失败，修复落新 SHA 后重做完整组级 L3。**
-- **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL。
+- **R1（`5fafba67`）**：完整单测 1033/1034 未通过——`scripts/e2e-impact/map.test.ts` 发现 `reports-turnover/variance` 未被 impact-map 引用（测试侧）；E2E 未执行。修复 T19 `7d3eaa06`（impact-map +4；map 14/14、changes 4/4）。
+- **R2（`7d3eaa06`）**：完整单测 1034/1034 通过；完整 E2E 主套件 **546 passed / 12 failed / 0 flaky**、目录 **19/20（1 failed）** → 未通过。分类：7 条确定性测试 drift（旧 spec/helper 未同步 P9 双行类型+方向、库存层隐藏、仓库+货主双行、对账嵌套 summary、新文案；fresh DB 隔离 7 failed/9 passed）；3 条既有 FL/共享状态（`corrections` 与 FL-13 同族、`reports-charts` 与 FL-11 同族、`reports-variance` 全量累计盘点单；隔离均通过）；2 条 FL-09 同族 longtask（53ms）；1 条 `catalog-abandon` teardown 超 60s（隔离通过）。**无新增产品缺陷。** 修复 T21 `95d3c80e`（仅 tests/e2e 7 文件；drift 同步 + variance warehouse 隔离）。
+- **R3（用户批准 A）**：在含 T21 的新候选 SHA 上执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`）。按 P9R-14：若**仅剩** FL-09/11/13 与 catalog teardown 既有例外，记原始数字、**不写全绿、不关闭 FL**，候选冻结可交付；新增产品/确定性缺陷则停止报告；不再自动第 4 次。
+- **结果记录**：按 P9R-12/P9R-14，R3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p9-test-ledger.md` §L3 R3 与 `.local/evidence/p9-l3-r3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 R3 数字。
+- **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL；FL-09/11/13 与 catalog teardown 的例外接受不等于关闭。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**

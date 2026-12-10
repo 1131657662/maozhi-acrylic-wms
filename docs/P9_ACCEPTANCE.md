@@ -60,9 +60,12 @@
 
 ## 6. 组级 L3 与三个结论
 
-1. **L3 是否通过**：T9 在候选 SHA 上按 P9R-8 执行**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）。执行数字、失败分类/冻结/隔离与证据见 `.local/p9-test-ledger.md` §L3 与 `.local/evidence/p9-l3/`；**本记录不预写 L3 结论**。
-2. **失败/flaky 是否可归因、是否关闭**：本批不新增/不关闭任何 FL；既有 FL 状态按 `E2E_FLAKE_LEDGER` 保持。若 L3 首跑失败，立即冻结证据、归类（产品/测试/环境/共享状态）并缩小复现，`repeat5` 通过不覆盖首次失败；修复落新 SHA 后重做完整组级 L3。
-3. **是否可合并**：**未授权**。候选冻结、**未合并 master、未 push**；预览未重建（仍为 P8/P7 树）；合并与预览需用户明确批准。**L3 通过 ≠ FL 关闭 ≠ 可合并。**
+1. **L3 执行与判定**：P9 组级 L3 在候选 SHA 上按 P9R-8/P9R-14 执行；数字、冻结与证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3*/`，本记录不预写当次结论。已发生轮次：
+   - **R1（`5fafba67`）未通过**：完整单测 1033/1034，唯一失败 `scripts/e2e-impact/map.test.ts`（`reports-turnover/variance` 未被 impact-map 引用，测试侧）；E2E 未执行。T19 `7d3eaa06` 补齐 impact-map（+4 行）。
+   - **R2（`7d3eaa06`）未通过**：完整单测 **1034/1034 通过**；完整 E2E 主套件 **546/558（12 failed，0 flaky）**、目录 **19/20（1 failed，0 flaky）**。分类：7 条确定性测试 drift（P9 双行类型+方向、库存层隐藏、仓库+货主双行 screen↔XLSX、对账 details 嵌套 summary、报表新文案；旧 spec/helper 未同步）、3 条既有 FL/共享状态（FL-13 同族、FL-11、variance 共享库累计盘点单）、2 条 FL-09 同族 longtask、1 条 catalog teardown 超时；**未建立新产品缺陷**。T21 `95d3c80e` 修 7 条 drift + variance 唯一 warehouse 隔离。
+   - **R3（本候选，用户批准 A）**：按 P9R-14 在含 P6+P7+P8+P9+T21+docs 的新候选 SHA 上执行**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库）；执行数字/失败冻结/证据只落 `.local`，待执行后回填台账。
+2. **失败/flaky 与既有例外**：本批不新增/不关闭任何 FL；FL-09（longtask 阈值）、FL-11（turnover preset 竞态）、FL-13 同族（日期面板时序）与 catalog teardown 为既有/环境例外。按用户批准 A：R3 若**仅剩**这些既有例外，记原始数字（**不写成全绿**）、不关闭 FL、候选可冻结交付；若出现**新增产品/确定性缺陷**，停止并报告，不再自动第 4 次。
+3. **是否可合并**：**未授权**。候选冻结、**未合并 master、未 push**；预览未重建（仍为 P8/P7 树）；合并与预览需用户明确批准。**L3 通过 ≠ FL 关闭 ≠ 可合并；既有例外接受 ≠ FL 关闭。**
 
 ## 7. 未做 / 边界
 
@@ -72,7 +75,7 @@
 
 ## 8. 证据指针
 
-- 规格与决策：`REPORTS_PAGE_SPEC` §0、`REPORTS_UI_OPTIMIZATION_PLAN` §11、`DECISION_LOG` P9R-1…P9R-13。
+- 规格与决策：`REPORTS_PAGE_SPEC` §0、`REPORTS_UI_OPTIMIZATION_PLAN` §11、`DECISION_LOG` P9R-1…P9R-14。
 - 子批记录：`.local/p9-captain-ledger.md`、`.local/p9-t6-test-ledger.md`、`.local/p9-t12-test-ledger.md`、`.local/p9-t14-test-ledger.md`、`.local/p9-t18-test-ledger.md`。
 - 设计审计：`.local/p9-visual-audit.md`、`.local/evidence/p9-visual/`（不进 Git）。
-- 组级 L3：`.local/p9-test-ledger.md`、`.local/evidence/p9-l3/`（不进 Git）。
+- 组级 L3：`.local/p9-test-ledger.md`、`.local/evidence/p9-l3/`、`.local/evidence/p9-l3-r2/`、`.local/evidence/p9-l3-r3/`（不进 Git）。
