@@ -177,6 +177,19 @@ API：保持 `GET /api/v1/web/reports/:kind`；kinds `report-details`/`report-st
 
 规则：①本条登记 P9 requirements 口径与实现边界，不替代实现与验收；②与 REPORTS-v1 2026-12-06 登记、P52-6/P52-12、P7G/DA 门禁一致；③任何计数变化须以 `routes.ts` 实测重核并同步 `REPORTS_PAGE_SPEC`/`WEB_UX_SPEC`/`PAGE_INVENTORY`/侧栏 IA 回归；④P9 子批与组级 L3 按 P9R-8 执行，不私自合并/push；⑤未实现前不得写成已完成。
 
+### 2026-12-10 P9 实现收口与差异口径（生效）
+
+P9 六报表 + `/statements` 独立保留已在分支 `codex/p9-reports` 实现完成，最终子批 HEAD `5c20918c`；T6/T12 子批 L2、T7/T16 后端评审、T8/T14/T18 Web 与六页设计审计均通过。T9 由 `master 60a55bc2` 建候选分支 `codex/p9-candidate`，`--no-ff` 合并 `codex/p9-reports@5c20918c`（合并提交 `acaf7d96`）并加入 closeout docs；候选工作区干净、未合并 master、未 push。实测 `routes.ts` **38 path / 14 hideInMenu**、侧栏 **2/2/6/7/3/2=22**、报表分析 **7**；`apps/api/migrations` 仍 114 个文件（最新 057），与 master 零 diff。
+
+| # | 决定 | 依据/落点 |
+|---|---|---|
+| P9R-10 | **盘点差异差异行/方向/单数与准确率统一口径**：`scope=diff` 定义为包数或吨数任一不为 0（不再只看吨）；`direction` 先判吨、吨为 0 再判包（盘盈/盘亏）；`accuracy=1−有差异行/盘点总行`，分母为筛选范围内全部盘点行（含未盘）；表、导出、SQL `differenceLineCount` 与 `accuracy` 同口径；`applyDocumentCounts` 按事件本地日 `fromDay..toDay` 截断，部分月份单数按本地日统计。 | `REPORTS_PAGE_SPEC` §0.8；`apps/api/src/features/reports/count-variance.ts`；P9 T15/T16 |
+| P9R-11 | **库存流水 `asOf` 双语义 + 盘点差异无 `report` 的唯一例外**：流水 `asOf` 同时是数据上界与快照水位——`movementWhere` 取本地入账日 `< asOf`（缺省 now）、`journalMaxId` 取 asOf 前最大 id、期末结存上界取 `min(nextDay(toDay), asOf)`；count-variance 仍不返回 `report`（本页无收发存对账），不以 0 伪造对账，已在 `REPORTS_PAGE_SPEC` §0.9 与 OpenAPI 登记为统一信封唯一例外。`asOf` 恰等于流水时刻的开闭边界尚未定义（T16 low F6），后续统一 `<=` 并补边界用例。 | `REPORTS_PAGE_SPEC` §0.9；`apps/api/src/features/web-lists/journal.ts`；P9 T15/T16 |
+| P9R-12 | **P9 组级候选与 closeout 冻结**：候选含 **P6+P7+P8+P9** 累计代码 + 全部 closeout docs；组级 L3 只在该候选 SHA 上执行**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`）；L3 执行数字/失败冻结/证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3/`（不进 Git）；L3 后不追加任何提交（含 docs）；失败按 §1.1 冻结/分类/隔离，修复落新 SHA 后重做完整组级 L3；不合并、不 push。 | `AGENTS.md`「P9 组级 L3 与合并候选冻结」；`TEAM_TEST_GOVERNANCE` §19；P9R-8 |
+| P9R-13 | **P9 设计审计结论与 residual**：P7 工作台/看板补审 **aligned、无 principle gap、2 条 acceptable deviation**（不回滚 P7）；P9 六页 T14/T18 最终 **PASS**，principle gap 0，无 blocker/high/medium。**N-05（low）** 图表页首屏表格 <4 行与 §0.2/§0.5 文字收口（含流水“行点击/双击”表述）记 acceptable deviation，留后续纯文档批，不作像素返工；**N-06（low）** count-variance 1280 四列固定右侧致「实盘（包）」需表内横滚，记 acceptable deviation。 | `.local/p9-visual-audit.md` §7/§8；`P9_ACCEPTANCE` §5；`TEAM_TEST_GOVERNANCE` §18/§19 |
+
+规则：①本条登记 P9 实现收口后的差异口径、asOf 语义、候选冻结与审计 residual，不替代实现与验收；②与 P9R-1…P9R-9、P52-6/P52-12、P9 T15/T16/T17/T18 复审结论一致；③计数以 `routes.ts`/`SIDEBAR_GROUPS` 实测为准（38/14/22/7），迁移以 `apps/api/migrations` 实测为准（114，最新 057，无新增）；④组级 L3 只按 P9R-12 执行，数字/证据只落 `.local`，仓库内文档不预写 L3 结论；⑤候选冻结后不追加提交（含 docs），合并与推送需用户明确批准；⑥N-05/N-06/F6 为 low acceptable deviation/residual，不阻断 L3，不得据此宣称审计已全绿或可合并。
+
 ## 入库/出库页面 v3（P8，登记，2026-12-05）
 
 `/inbound`、`/outbound` 及列表内表格/筛选/批量/预览、入库详情、出库详情、新建入库、新建/编辑出库、表单下拉/创建抽屉/确认弹窗，登记为 **P8**。因范围大、互相遮挡，拆步施工，一卡一验收。

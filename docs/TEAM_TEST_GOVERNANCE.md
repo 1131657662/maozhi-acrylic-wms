@@ -410,8 +410,9 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
 - [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
 
-### 19.5 P9 执行状态（2026-12-10 T1）
+### 19.5 P9 执行状态（2026-12-10 T9）
 
-- T1 requirements **通过**；工作区 `.local/p9-work` / 分支 `codex/p9-reports`（从 `master@60a55bc2` 新建，干净）；实测基线 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**，目标 **38 / 14 / 22 / 7**；只改 docs，未写产品代码/测试/迁移，未合并/未 push。
-- P7 工作台/看板补审完成（非实现者 spec）：两页 **aligned**，**无 principle gap**；2 条 acceptable deviation（工作台全未知趋势仍画坐标轴+原因、看板周转不可验证紧凑卡被 1:1 网格拉伸）记后续 UI 清理；报告 `.local/p9-visual-audit.md`。
-- P9 六页设计理念审计由 T8 在组级 L3 前执行；实现/验证/评审待 T2–T8；T9 候选 + 组级 L3 + 收口（不 push）。
+- P9 六报表 + `/statements` 独立保留实现完成；工作区 `.local/p9-work` / 分支 `codex/p9-reports`，最终子批 HEAD `5c20918c`（干净）；T6/T12 子批 L2 与 F1 复核、T7/T16 后端评审、T8/T14/T18 Web 与六页设计审计均通过。实测候选 **38 path / 14 hideInMenu / 22 侧栏 / 7 报表**；迁移 114（最新 057）与 master 零 diff；无库存/对账写链、无权限点、无新 UI/图表库。
+- T9 从 `master@60a55bc2` 建候选 `codex/p9-candidate`，`--no-ff` 合并 `codex/p9-reports`（合并提交 `acaf7d96`）并加入全部 closeout docs；候选工作区干净。在候选 SHA 上按 §19.2 跑**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；数字/失败冻结/证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3/`（不进 Git）。
+- P7 工作台/看板补审保持 **aligned / 无 principle gap / 2 条 acceptable deviation**（不回滚 P7）；P9 六页审计 **PASS**（principle gap 0，无 blocker/high/medium；N-05 图表页首屏 <4 行 + §0.2/§0.5 文字、N-06 count-variance 1280 固定列过宽为 low acceptable deviation，见 `P9_ACCEPTANCE` §5）。
+- **候选冻结、未合并/未 push**；L3 后不追加提交（含 docs）；合并与预览需用户明确批准；**L3 通过 ≠ FL 关闭 ≠ 可合并**。

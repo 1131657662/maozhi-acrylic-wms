@@ -346,3 +346,17 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **失败处理**：R2 若失败即停止（本批不再自动第 3 次）；冻结 trace/截图/JSON/API 日志，分类并隔离，`repeat5` 不覆盖首次失败。
 - **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
+## P9 报表分析组（2026-12-10）
+
+### 子批定向/L2（非 L3）
+
+- P9 子批只做 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 评审，未跑完整 test/E2E；T6/T12 定向 E2E 88/88、T14/T18 ledger/turnover/variance 定向通过；未见新增首跑失败。
+
+### 组级 L3（候选 `codex/p9-candidate`，一次）
+
+- **候选**：`master@60a55bc2` + `--no-ff` 合并 `codex/p9-reports@5c20918c`（合并提交 `acaf7d96`）+ closeout docs；含 P6+P7+P8+P9 累计代码；工作区干净。
+- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175；先清端口与 `maozhi_test_*`）。
+- **结果记录**：按 P9R-12，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p9-test-ledger.md` §L3 与 `.local/evidence/p9-l3/`（不进 Git）**；本台账不预写、不追记数字。**无首跑失败时不新增 FL 行；若失败，先冻结证据并按 §1.1 登记首跑/重试/隔离/repeat5/证据五列，`repeat5` 通过不覆盖首次失败，修复落新 SHA 后重做完整组级 L3。**
+- **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL。
+- **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**

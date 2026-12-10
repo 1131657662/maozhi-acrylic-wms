@@ -195,7 +195,7 @@ P9 是一个**合并发布单元**（P9-1 明细+收发存 + P9-2 流水+库龄 
 6. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。
 7. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P9 子批，也不私自 push 候选。
 
-**P9 执行现状（2026-12-10 T1）**：requirements 门禁通过；工作区 `.local/p9-work` / 分支 `codex/p9-reports`（从 `master@60a55bc2` 新建）；实测基线 36/14/20/5，目标 38/14/22/7；P7 工作台/看板补审完成（aligned + 2 acceptable deviation，无 principle gap，见 `.local/p9-visual-audit.md`）；六页设计审计待 T8。T1 只改 docs，未写产品代码/测试/迁移，未合并/未 push。
+**P9 执行现状（2026-12-10 T9）**：P9 六报表 + `/statements` 独立保留实现完成，最终子批 HEAD `5c20918c`（分支 `codex/p9-reports`，工作区干净）；T6/T12 子批 L2 与 F1 复核、T7/T16 后端评审、T8/T14/T18 Web 与六页设计审计均通过（六页 aligned、principle gap 0、无 blocker/high/medium；N-05 图表页首屏 <4 行/§0.2/§0.5 文字与 N-06 count-variance 1280 固定列过宽为 low acceptable deviation，见 `.local/p9-visual-audit.md` 与 `P9_ACCEPTANCE` §5）。P7 工作台/看板补审保持 aligned + 2 acceptable deviation、无 principle gap。T9 从 `master@60a55bc2` 建候选 `codex/p9-candidate`（`--no-ff` 合并 `codex/p9-reports`，合并提交 `acaf7d96`）并加入 closeout docs；实测 **38 path / 14 hideInMenu / 22 侧栏 / 7 报表**，迁移 114（最新 057）与 master 零 diff，无写链/权限变化。候选 SHA 上只跑一次完整组级 L3（主/目录分别、`retries=0`、`workers=1`）；执行数字/失败冻结/证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3/`（不进 Git）。**候选冻结、未合并/未 push；合并与预览需用户明确批准；L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
 ### 设计理念审计（组级门禁，2026-12-09 生效）
 
