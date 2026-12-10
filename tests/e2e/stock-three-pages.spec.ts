@@ -90,12 +90,12 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：37 path / 14 hideInMenu / 21 侧栏 / 报表 6 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：38 path / 14 hideInMenu / 22 侧栏 / 报表 7 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(37);
+  expect(paths).toHaveLength(38);
   expect(new Set(paths).size).toBe(paths.length);
   expect(hidden).toBe(14);
   expect(reportPaths).toEqual(
@@ -104,14 +104,15 @@ test('P61 路由计数：37 path / 14 hideInMenu / 21 侧栏 / 报表 6 项，�
       '/reports/stock-summary',
       '/reports/stock-ledger',
       '/reports/monthly',
-      '/reports/aging',
-      '/reports/turnover',
-    ]),
+    '/reports/aging',
+    '/reports/turnover',
+    '/reports/count-variance',
+  ]),
   );
-  expect(reportPaths).toHaveLength(6);
+  expect(reportPaths).toHaveLength(7);
   expect(paths).not.toContain('/stock/journal');
   expect(paths).toContain('/statements');
-  expect(paths.length - hidden - 2).toBe(21);
+  expect(paths.length - hidden - 2).toBe(22);
   for (const path of [
     '/stock',
     '/stock/query',
@@ -130,7 +131,7 @@ test('P61 路由计数：37 path / 14 hideInMenu / 21 侧栏 / 报表 6 项，�
   expect(start).toBeGreaterThanOrEqual(0);
   expect(hrefs.slice(start, start + INVENTORY_ITEMS.length)).toEqual(INVENTORY_ITEMS);
   await expect(page.locator('aside.ant-layout-sider a[href="/stock/journal"]')).toHaveCount(0);
-  expect(hrefs).toHaveLength(21);
+  expect(hrefs).toHaveLength(22);
   await expect(page.getByRole('heading', { name: '库存概览', exact: true })).toBeVisible();
 });
 

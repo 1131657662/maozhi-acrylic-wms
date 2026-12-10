@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Tooltip, theme } from 'antd';
 import { Link } from '@umijs/max';
-import type { ReportKpi, ReportSummary } from '@wms/contracts';
+import type { ReportCountVarianceTotals, ReportKpi, ReportSummary } from '@wms/contracts';
 import { tonnes, type ReportAgingChart } from '@wms/contracts';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { Card } from '../../components/ui';
@@ -329,6 +329,96 @@ export function agingKpiCards(
       detail: kpis.coverage?.value == null ? undefined : copy.agingCoverageDetail,
       reason: kpis.coverage?.reason,
       formula: copy.agingCoverageFormula,
+    },
+  ];
+}
+
+/** 周转率 4 个结论：周转次数、周转天数、净出库吨、平均库存吨（未知不补 0，保留原因）。 */
+export function turnoverKpiCards(
+  summary: ReportSummary | undefined,
+  hrefs: { details: string },
+): ReportKpiCard[] {
+  const kpis = kpisByKey(summary);
+  return [
+    {
+      key: 'turns',
+      label: copy.turnoverTurns,
+      value: kpiValueText(kpis.turns),
+      reason: kpis.turns?.reason,
+      formula: copy.turnoverTurnsFormula,
+      href: hrefs.details,
+    },
+    {
+      key: 'turnoverDays',
+      label: copy.turnoverDays,
+      value: kpiValueText(kpis.turnoverDays),
+      reason: kpis.turnoverDays?.reason,
+      formula: copy.turnoverDaysFormula,
+      href: hrefs.details,
+    },
+    {
+      key: 'netOutboundGrams',
+      label: copy.turnoverNetOutbound,
+      value: gramsText(kpis.netOutboundGrams?.value),
+      reason: kpis.netOutboundGrams?.reason,
+      formula: copy.outboundFormula,
+      href: hrefs.details,
+    },
+    {
+      key: 'averageInventoryGrams',
+      label: copy.turnoverAverageInventory,
+      value: gramsText(kpis.averageInventoryGrams?.value),
+      reason: kpis.averageInventoryGrams?.reason,
+      formula: copy.turnoverAverageFormula,
+    },
+  ];
+}
+
+/** 盘点差异 4 个结论：差异包数/吨数（含盘盈盘亏分项）、有差异行（带准确率）、未确认盘点单。 */
+export function varianceKpiCards(
+  summary: ReportSummary | undefined,
+  totals: ReportCountVarianceTotals | undefined,
+  hrefs: { all: string },
+): ReportKpiCard[] {
+  const kpis = kpisByKey(summary),
+    splitPackages = `盘盈 ${countText(totals?.surplusPackages)} · 盘亏 ${countText(
+      totals ? Math.abs(totals.shortagePackages) : undefined,
+    )}`,
+    splitGrams = `盘盈 ${gramsText(totals?.surplusGrams)} ${copy.tonnes} · 盘亏 ${gramsText(
+      totals ? Math.abs(totals.shortageGrams) : undefined,
+    )} ${copy.tonnes}`;
+  return [
+    {
+      key: 'differencePackages',
+      label: copy.varianceDifferencePackages,
+      value: countText(kpis.differencePackages?.value),
+      detail: splitPackages,
+      reason: kpis.differencePackages?.reason,
+      formula: copy.varianceDifferenceFormula,
+    },
+    {
+      key: 'differenceGrams',
+      label: copy.varianceDifferenceGrams,
+      value: gramsText(kpis.differenceGrams?.value),
+      detail: splitGrams,
+      reason: kpis.differenceGrams?.reason,
+      formula: copy.varianceDifferenceFormula,
+    },
+    {
+      key: 'differenceLines',
+      label: copy.varianceDifferenceLines,
+      value: countText(kpis.differenceLines?.value),
+      detail: kpis.differenceLines?.detail,
+      reason: kpis.differenceLines?.reason,
+      formula: copy.varianceLinesFormula,
+      href: hrefs.all,
+    },
+    {
+      key: 'unconfirmedDocuments',
+      label: copy.varianceUnconfirmed,
+      value: countText(kpis.unconfirmedDocuments?.value),
+      reason: kpis.unconfirmedDocuments?.reason,
+      formula: copy.varianceUnconfirmedFormula,
     },
   ];
 }

@@ -10,17 +10,17 @@ import { test } from './list-test';
 
 const DEMO_WAREHOUSE = 'DEMO-WH';
 
-test('P65 两个隐藏详情路由：计数 37/14/21/6，侧栏无入口，404 结果态可返回', async ({ page }) => {
+test('P65 两个隐藏详情路由：计数 38/14/22/7，侧栏无入口，404 结果态可返回', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
-  expect(paths).toHaveLength(37);
+  expect(paths).toHaveLength(38);
   expect(hidden).toBe(14);
-  expect(paths.length - hidden - 2).toBe(21);
+  expect(paths.length - hidden - 2).toBe(22);
   for (const path of ['/stock/warehouses/:code', '/stock/products/:code']) expect(paths).toContain(path);
 
   await page.goto('/stock/query');
-  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(21);
+  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(22);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/warehouses"]')).toHaveCount(0);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/products"]')).toHaveCount(0);
 

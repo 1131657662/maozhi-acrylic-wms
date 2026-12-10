@@ -10,6 +10,7 @@ export const chartCopy = {
   agingCompactTitle: '库龄结构暂不绘制',
   agingAllUnaged: '截止库存全部无法归龄，不绘制空分布；未知年龄不并入任何档，也不补 0。',
   agingZero: '截止库存为 0，不绘制库龄分布。',
+  turnoverCompactTitle: '周转趋势暂不绘制',
   tonnes: '吨',
   days: '天',
   turns: '次',

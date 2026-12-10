@@ -3,15 +3,18 @@ import {
   listFields,
   listCellText,
   type ReportAgingRow,
+  type ReportCountVarianceRow,
   type ReportKind,
+  type ReportTurnoverRow,
   type StockJournalReportRow,
 } from '@wms/contracts';
 import { Tooltip } from 'antd';
 import { OverflowText } from '../../components/OverflowText';
 import { Link } from '@umijs/max';
 import type { ListParams } from '../web-lists/keys';
-import { rowDrilldown } from './drilldown';
+import { rowDrilldown, varianceDetailHref } from './drilldown';
 import { reportInteractionCopy as copy } from './interaction-copy';
+import { reportPageCopy } from './report-page-copy';
 
 function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'right' | undefined {
   if (index === 0) return 'left';
@@ -126,6 +129,149 @@ export function agingColumns(params: ListParams = {}): ProColumns<ReportAgingRow
     ...base.filter(
       (column) =>
         !order.includes(String(column.dataIndex)) && String(column.dataIndex) !== 'adjustmentSummary',
+    ),
+  ];
+}
+
+function turnoverStatus(row: ReportTurnoverRow): string {
+  if (row.checkState === '不可验证') return reportPageCopy.turnoverStatusUnverifiable;
+  if (row.netOutboundGrams === null && row.turns === null) return reportPageCopy.turnoverStatusUnverifiable;
+  if (row.netOutboundGrams === 0) return reportPageCopy.turnoverStatusNoOutbound;
+  if (row.turns === null) return reportPageCopy.turnoverStatusNotApplicable;
+  return reportPageCopy.turnoverStatusNormal;
+}
+
+/** 周转率：§0.7 表列固定为仓库、商品、净出库、平均库存、次数、天数、状态、完整性。 */
+export function turnoverColumns(params: ListParams = {}): ProColumns<ReportTurnoverRow>[] {
+  const base = reportColumns<ReportTurnoverRow>('report-turnover', params),
+    byKey = new Map(base.map((column) => [String(column.dataIndex), column])),
+    widths: Record<string, number> = {
+      warehouseName: 96,
+      productName: 132,
+      netOutboundGrams: 104,
+      averageInventory: 112,
+      turns: 92,
+      turnoverDays: 92,
+      status: 92,
+      checkState: 92,
+    },
+    titles: Record<string, string> = {
+      averageInventory: '平均库存（吨）',
+      turns: '周转次数',
+      turnoverDays: '周转天数',
+    },
+    order = [
+      'warehouseName',
+      'productName',
+      'netOutboundGrams',
+      'averageInventory',
+      'turns',
+      'turnoverDays',
+      'status',
+      'checkState',
+    ],
+    columns: ProColumns<ReportTurnoverRow>[] = [];
+  for (const key of order) {
+    if (key === 'status') {
+      columns.push({
+        title: '状态',
+        dataIndex: 'status',
+        key: 'status',
+        width: widths[key],
+        render: (_: unknown, row: ReportTurnoverRow) => <OverflowText text={turnoverStatus(row)} />,
+      });
+      continue;
+    }
+    const column = byKey.get(key);
+    if (column)
+      columns.push({
+        ...column,
+        title: titles[key] ?? column.title,
+        width: widths[key] ?? column.width,
+      });
+  }
+  return [
+    ...columns,
+    ...base.filter(
+      (column) =>
+        !order.includes(String(column.dataIndex)) &&
+        !['formula', 'adjustmentSummary', 'reasons'].includes(String(column.dataIndex)),
+    ),
+  ];
+}
+
+/** 盘点差异：§0.8 表列；行跳对应盘点详情，确认人/时间默认可见（未确认显示「—」）。 */
+export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
+  const base = reportColumns<ReportCountVarianceRow>('report-count-variance'),
+    byKey = new Map(base.map((column) => [String(column.dataIndex), column])),
+    widths: Record<string, number> = {
+      countDate: 104,
+      documentNo: 142,
+      countKindLabel: 76,
+      warehouseName: 104,
+      ownerName: 88,
+      productName: 132,
+      bookPackages: 76,
+      bookGrams: 88,
+      actualPackages: 76,
+      actualGrams: 88,
+      differencePackages: 76,
+      differenceGrams: 88,
+      directionLabel: 76,
+      statusLabel: 76,
+      confirmedBy: 88,
+      confirmedAt: 148,
+      checkState: 88,
+    },
+    order = [
+      'countDate',
+      'documentNo',
+      'countKindLabel',
+      'warehouseName',
+      'ownerName',
+      'productName',
+      'bookPackages',
+      'bookGrams',
+      'actualPackages',
+      'actualGrams',
+      'differencePackages',
+      'differenceGrams',
+      'directionLabel',
+      'statusLabel',
+      'confirmedBy',
+      'confirmedAt',
+      'checkState',
+    ],
+    columns: ProColumns<ReportCountVarianceRow>[] = [];
+  for (const key of order) {
+    const column = byKey.get(key);
+    if (!column) continue;
+    const sized = { ...column, width: widths[key] ?? column.width };
+    if (key === 'documentNo') {
+      columns.push({
+        ...sized,
+        render: (_: unknown, row: ReportCountVarianceRow) => {
+          const href = varianceDetailHref(row);
+          return href ? (
+            <OverflowText text={row.documentNo} link={<Link to={href} />} />
+          ) : (
+            <OverflowText text={row.documentNo} />
+          );
+        },
+      });
+      continue;
+    }
+    // 合同把这些审核列默认隐藏；盘点差异表按 §0.8 需要首屏可见，固定可见但不改契约。
+    if (key === 'confirmedBy' || key === 'confirmedAt') {
+      columns.push({ ...sized, disable: { checkbox: true } });
+      continue;
+    }
+    columns.push(sized);
+  }
+  return [
+    ...columns,
+    ...base.filter(
+      (column) => !order.includes(String(column.dataIndex)) && String(column.dataIndex) !== 'reasons',
     ),
   ];
 }

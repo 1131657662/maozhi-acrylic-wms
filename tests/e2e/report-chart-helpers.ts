@@ -4,7 +4,7 @@ import { seedB3cFixtures } from '../../scripts/report-derived-fixtures';
 
 export const chartReports = [
   { kind: 'stock-summary', query: 'fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P', cards: 5 },
-  { kind: 'turnover', query: 'fromDay=2026-04-01&toDay=2026-04-06&product=B3C-DAY', cards: 2 },
+  { kind: 'turnover', query: 'fromDay=2026-02-02&toDay=2026-03-31&product=B3C-FIFO', cards: 4 },
   { kind: 'aging', query: 'fromDay=2026-02-02&toDay=2026-03-03&cutoffDay=2026-03-03&product=B3C-FIFO', cards: 4 },
 ] as const;
 export async function seedChartEvidence() {

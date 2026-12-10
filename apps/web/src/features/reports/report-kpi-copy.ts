@@ -38,4 +38,24 @@ export const reportKpiCopy = {
   agingCoverage: '可归龄覆盖率',
   agingCoverageDetail: '已归龄吨数 ÷ 截止库存',
   agingCoverageFormula: '可归龄覆盖率 =（截止库存 − 不可归龄吨数）÷ 截止库存；零库存或证据不足显示「—」。',
+  turnoverTurns: '周转次数',
+  turnoverDays: '周转天数',
+  turnoverNetOutbound: '净出库吨',
+  turnoverAverageInventory: '平均库存吨',
+  turnoverTurnsFormula:
+    '周转次数 = 总净出库 ÷ 总日均库存；日均库存 = 总日终库存累计值 ÷ 完整日数。来源：同响应全范围合计，不平均各仓品比率。',
+  turnoverDaysFormula:
+    '周转天数 = 总日终库存累计值 ÷ 总净出库；无出库不填 0 天，证据不足显示「—」。来源：同响应全范围合计。',
+  turnoverAverageFormula:
+    '平均库存 = 总日终库存累计值 ÷ 完整日数；调整与盘点回写计入日终余额，未知余额不补 0。来源：同响应图表合计。',
+  varianceDifferencePackages: '差异包数',
+  varianceDifferenceGrams: '差异吨数',
+  varianceDifferenceLines: '有差异行',
+  varianceUnconfirmed: '未确认盘点单数',
+  varianceSurplus: '盘盈',
+  varianceShortage: '盘亏',
+  varianceDifferenceFormula:
+    '差异 = 实盘 − 账面，盘盈为正、盘亏为负；存在未盘行时差异合计显示「—」，不补 0。来源：同响应全范围盘点行。',
+  varianceLinesFormula: '有差异行 = 差异不为 0 的盘点行；准确率分母为当前筛选范围全部盘点行（含未盘行）。',
+  varianceUnconfirmedFormula: '未确认盘点单 = 状态仍为进行中（待复核）的盘点单数量，按单据去重。',
 } as const;

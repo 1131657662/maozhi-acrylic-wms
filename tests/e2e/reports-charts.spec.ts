@@ -9,7 +9,7 @@ test.beforeAll(seedChartEvidence);
 for (const report of chartReports) {
   test(`B7a-2 ${report.kind} basis updates chart, cards and table together`, async ({ page }) => {
     const posted = await openChart(page, report);
-    const cards = page.getByTestId(report.kind === 'turnover' ? 'report-stat-cards' : 'report-kpi-cards');
+    const cards = page.getByTestId('report-kpi-cards');
     await expect(cards.locator('strong')).toHaveCount(report.cards);
     await expect(cards.getByRole('button')).toHaveCount(0);
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', posted.viewToken);
@@ -74,15 +74,23 @@ for (const kind of ['stock-summary', 'turnover'] as const) {
     expect(shortened.chart.points).toHaveLength(1);
     expect(shortened.chart.points[0].month).toBe(fromDay.slice(0, 7));
     expect(shortened.chart.totals).not.toEqual(original.chart.totals);
-    await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
-    await expect(page.getByTestId('chart').getByRole('img')).toHaveAttribute(
-      'aria-label',
-      new RegExp(fromDay.slice(0, 7)),
-    );
+    if (kind === 'turnover') {
+      // P9 §0.7：不足 2 个完整月用紧凑状态，不画空坐标轴、不补 0。
+      expect(shortened.chart.emptyReason).toBe('insufficient-points');
+      await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
+      await expect(page.getByTestId('report-turnover-compact')).toContainText('不足 2 个完整月');
+      await expect(page.getByTestId('chart')).toHaveCount(0);
+      await expect(page.getByTestId('report-kpi-cards').locator('[data-kpi-value]')).toHaveCount(4);
+    } else {
+      await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
+      await expect(page.getByTestId('chart').getByRole('img')).toHaveAttribute(
+        'aria-label',
+        new RegExp(fromDay.slice(0, 7)),
+      );
+    }
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', shortened.viewToken);
     const rows = page.getByTestId(`report-${kind}-list`).locator('tbody tr[data-row-key]:has(td[data-export-field])');
     await expect(rows).toHaveCount(shortened.items.length);
-    if (kind === 'turnover') await expect(page.getByTestId('report-stat-cards')).toContainText('14.3');
   });
 }
 
@@ -117,7 +125,7 @@ test('B7a-2 charts and cards fit 1440/1280 and resize the same ECharts instance'
       });
     }
     await page
-      .getByTestId(report.kind === 'turnover' ? 'report-stat-cards' : 'report-kpi-cards')
+      .getByTestId('report-kpi-cards')
       .locator('[tabindex="0"]')
       .first()
       .hover();

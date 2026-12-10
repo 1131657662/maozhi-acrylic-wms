@@ -79,13 +79,23 @@ export function displayColumn<Row>(
     ((kind === 'inbound' || kind === 'outbound') && field.key === 'createdAt') ||
     (kind === 'inbound' && field.key === 'postingState') ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
+    // 周转率：页面按 §0.7 改写「平均库存/周转次数/周转天数」列名，保留页面标题。
+    (kind === 'report-turnover' && ['averageInventory', 'turns', 'turnoverDays'].includes(field.key)) ||
+    // 盘点差异：单号必须可点跳对应盘点详情（REPORTS_PAGE_SPEC §0.8）。
+    (kind === 'report-count-variance' && field.key === 'documentNo') ||
     (kind === 'audit' && ['action', 'objectLabel', 'result'].includes(field.key)) ||
     ['receiptNo', 'orderNo', 'status'].includes(field.key);
   return {
     ...column,
     hideInTable: false,
-    // 库存列随视图改写列名（如「库存包数（合计）」），保留页面传入的标题。
-    title: outboundQuantity || stockQuantity || stockWarehouse ? column.title : field.label,
+    // 库存列随视图改写列名（如「库存包数（合计）」），周转率按 §0.7 改写列名，均保留页面传入标题。
+    title:
+      outboundQuantity ||
+      stockQuantity ||
+      stockWarehouse ||
+      (kind === 'report-turnover' && ['averageInventory', 'turns', 'turnoverDays'].includes(field.key))
+        ? column.title
+        : field.label,
     ellipsis: column.ellipsis === false ? false : { showTitle: false },
     onCell: (row, index) =>
       ({ ...column.onCell?.(row, index), 'data-export-field': field.key }) as HTMLAttributes<HTMLElement>,

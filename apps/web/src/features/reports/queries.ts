@@ -4,6 +4,7 @@ import {
   reportStockSummarySchema,
   reportTurnoverSchema,
   reportAgingSchema,
+  reportCountVarianceSchema,
   stockJournalReportSchema,
 } from '@wms/contracts';
 import { request } from '../../api/client';
@@ -29,5 +30,10 @@ export const reportKeys = createQueryKeys('reports', {
   aging: (params: ListParams) => ({
     queryKey: [params],
     queryFn: () => request(`/web/reports/aging?${new URLSearchParams(params)}`, reportAgingSchema),
+  }),
+  countVariance: (params: ListParams) => ({
+    queryKey: [params],
+    queryFn: () =>
+      request(`/web/reports/count-variance?${new URLSearchParams(params)}`, reportCountVarianceSchema),
   }),
 });

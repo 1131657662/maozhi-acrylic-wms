@@ -11,7 +11,12 @@ import { Card, Chart } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { ReportStatCards } from './chart-cards';
 import { monthlyPresentation, turnoverPresentation, agingPresentation } from './chart-presentations';
-import { agingKpiCards, ReportKpiCards, stockSummaryKpiCards } from './report-kpis';
+import {
+  agingKpiCards,
+  ReportKpiCards,
+  stockSummaryKpiCards,
+  turnoverKpiCards,
+} from './report-kpis';
 import { chartCopy as copy } from './chart-copy';
 import type { ListParams } from '../web-lists/keys';
 import { cardDrilldown, chartDrilldown } from './drilldown';
@@ -31,7 +36,7 @@ type Props =
       kpiHrefs: { inbound: string; outbound: string; all: string; closing: string };
       groupByControl?: ReactNode;
     }
-  | { kind: 'turnover'; query: ChartQuery<ReportTurnoverChart> }
+  | { kind: 'turnover'; query: ChartQuery<ReportTurnoverChart>; summary?: ReportSummary }
   | { kind: 'aging'; query: ChartQuery<ReportAgingChart>; summary?: ReportSummary };
 
 /**
@@ -49,6 +54,14 @@ function agingCompactMessage(chart: ReportAgingChart | undefined): string | null
     chart.buckets.every((value) => value === null || value === 0)
   )
     return copy.agingAllUnaged;
+  return null;
+}
+
+/** 周转紧凑态：不足 2 个完整月不画大坐标轴，KPI 仍保留；不补 0、不画假趋势。 */
+function turnoverCompactMessage(chart: ReportTurnoverChart | undefined): string | null {
+  if (!chart || chart.empty) return null;
+  if (chart.emptyReason === 'insufficient-points' || chart.points.length < 2)
+    return reportEmptyReasonText['insufficient-points'];
   return null;
 }
 
@@ -86,7 +99,10 @@ export function ReportChartPanel(props: Props & { params: ListParams }) {
   const compact =
     (state === 'ready' || state === 'unverifiable') && props.kind === 'aging'
       ? agingCompactMessage(chart as ReportAgingChart)
-      : null;
+      : (state === 'ready' || state === 'unverifiable') && props.kind === 'turnover'
+        ? turnoverCompactMessage(chart as ReportTurnoverChart)
+        : null;
+  const compactTitle = props.kind === 'aging' ? copy.agingCompactTitle : copy.turnoverCompactTitle;
   return (
     <div
       data-testid="report-visualization"
@@ -109,6 +125,12 @@ export function ReportChartPanel(props: Props & { params: ListParams }) {
               : {},
           )}
         />
+      ) : props.kind === 'turnover' ? (
+        <ReportKpiCards
+          cards={turnoverKpiCards(props.summary, {
+            details: cardDrilldown('turnover', props.params, 0),
+          })}
+        />
       ) : (
         props.kind !== 'stock-summary' && (
           <ReportStatCards
@@ -126,13 +148,13 @@ export function ReportChartPanel(props: Props & { params: ListParams }) {
       )}
       <Card title={presentation.title}>
         {compact ? (
-          <div data-testid="report-aging-compact">
+          <div data-testid={props.kind === 'aging' ? 'report-aging-compact' : 'report-turnover-compact'}>
             <Alert
               type="info"
               showIcon
-              title={copy.agingCompactTitle}
+              title={compactTitle}
               description={compact}
-              aria-label={copy.agingCompactTitle}
+              aria-label={compactTitle}
             />
           </div>
         ) : (

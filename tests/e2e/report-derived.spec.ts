@@ -35,9 +35,8 @@ for (const report of reports)
     });
     // P3-3b2b-2：报表已并入实桶，「仅聚合层」标注必须移除。
     await expect(page.getByTestId('report-layer-notice')).toHaveCount(0);
-    const value = page.getByTestId('report-adjustment-summary'),
-      item = value.locator('xpath=ancestor::div[contains(@class,"ant-descriptions-item")]');
-    await expect(item.locator('.ant-descriptions-item-label')).toHaveText('本期库存变化说明');
+    // P9 §0.7：调整/盘点说明压缩进计算校验条，不再占两行横幅。
+    const value = page.getByTestId('report-adjustment-summary');
     await expect(value).toHaveText(report.summary);
     await mkdir('.local/evidence', { recursive: true });
     await page.screenshot({ path: `.local/evidence/b3c-${report.kind}-1440.png`, fullPage: true, animations: 'disabled' });

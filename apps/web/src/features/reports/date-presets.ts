@@ -34,6 +34,11 @@ export function stockLedgerDefaults() {
     toDay: today,
   };
 }
+/** 盘点差异默认当月（含今天）；盘点单按快照日/业务日归期，今天可能已有盘点行。 */
+export function countVarianceDefaults() {
+  const { today, monthStart } = dates();
+  return { fromDay: monthStart, toDay: today, scope: 'diff', direction: 'all' };
+}
 export function derivedReportDefaults(): { scope: string; basis: string; fromDay: string; toDay: string };
 export function derivedReportDefaults(aging: true): {
   scope: string;
