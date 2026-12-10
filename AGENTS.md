@@ -197,6 +197,19 @@ P9 是一个**合并发布单元**（P9-1 明细+收发存 + P9-2 流水+库龄 
 
 **P9 执行现状（2026-12-10 T22）**：P9 六报表 + `/statements` 独立保留实现完成，最终子批 HEAD `5c20918c`（分支 `codex/p9-reports`）；T6/T12 子批 L2 与 F1 复核、T7/T16 后端评审、T8/T14/T18 Web 与六页设计审计均通过（六页 aligned、principle gap 0、无 blocker/high/medium；N-05 图表页首屏 <4 行/§0.2/§0.5 文字与 N-06 count-variance 1280 固定列过宽为 low acceptable deviation，见 `.local/p9-visual-audit.md` 与 `P9_ACCEPTANCE` §5）。P7 工作台/看板补审保持 aligned + 2 acceptable deviation、无 principle gap。候选 `codex/p9-candidate` 从 `master@60a55bc2` `--no-ff` 合并 `codex/p9-reports`（`acaf7d96`）+ closeout docs（`5fafba67`）+ T19 impact-map（`7d3eaa06`）+ T21 测试 drift（`95d3c80e`）；实测 **38 path / 14 hideInMenu / 22 侧栏 / 7 报表**，迁移 114（最新 057）与 master 零 diff，无写链/权限变化。组级 L3：**R1 `5fafba67` 未通过**（impact-map 缺 2 spec，测试侧）；**R2 `7d3eaa06` 未通过**（单测 1034/1034 通过；E2E 主 546/558、目录 19/20；7 条确定性测试 drift + FL-09/11/13 同族/共享状态/catalog teardown，无新增产品缺陷）；T21 修复 7 条 drift + variance 隔离后，**用户批准 A 做第 3 次完整 L3（预算例外，P9R-14）**，在含 T21 的新候选 SHA 上执行一次完整 test + E2E 主/目录。R3 若仅剩 FL-09/11/13 与 catalog teardown 既有例外，按用户 A 记原始数字、不写全绿、不关 FL，候选可冻结交付；新增产品/确定性缺陷则停止报告；不再自动第 4 次。执行数字/证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3-r3/`（不进 Git）。**候选冻结、未合并/未 push；合并与预览需用户明确批准；L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
+### P10 组级 L3 与合并候选冻结（2026-12-10 生效）
+
+P10 是**一个合并发布单元**（**列表默认视图 LIST-DEFAULT-VIEW**：每用户/每页最多一个显式默认视图，覆盖 `/inbound`、`/outbound`、`/audit`、`/stock/query` 与 6 张报表共 10 页），不按子批各自合并 master。执行边界如下；详细清单与台账模板见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §20，台账条目见 `docs/DECISION_LOG.md` P10-1…P10-14。**不改变 L0/L1/L2/L3 的测试内容与覆盖**，只约束组级时机、候选冻结与失败重跑。**P10 组级以本节为准；第 3 条对 P10 取代前文「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+1. **子批只做冒烟 + 定向验证**：P10-1（公共能力：`use-list-views` 默认/重命名/失效解析、`use-list-state` 入口参数、顶部条、双外壳菜单、文案表）、P10-2（10 页逐页接入与报表壳插槽）、P10-3（测试同步 + 设计审计）只跑 `check:preflight` + `build` + 定向单测 + `test:e2e:impact --base=origin/master` 受影响 spec + 独立验证/评审；**禁止**在子批内跑完整 `npm run test`/完整 `npm run test:e2e`，不得把子批 L2 当组级 L3。若 `packages/contracts/` 使 impact-map 展开 `all`，子批改用任务合同定向 spec 集并记录清单；全量只留组级 L3。
+2. **组末一次完整 P10 组级 L3**：全部子批完成、独立验证/评审与设计理念审计通过后，在一个**包含 P6+P7+P8+P9+P10 累计代码 + 全部 closeout docs** 的 P10 合并候选 SHA 上跑一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。基线默认 `master 6ade9c3b`（P9 已合并）；本批工作区 `.local/p10-work`、分支 `codex/p10-list-default-view`。
+3. **closeout 文档必须在候选 SHA 内**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`/页面计数、`DECISION_LOG` 回写、设计审计结论与指针，必须随候选 SHA 一并提交；**不得在 L3 通过后追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3；不得只跑受影响 E2E 替代。
+4. **失败先冻结再精准重跑**：失败立即冻结 trace/截图/JSON/API 日志到 `.local/evidence/p10-l3/<轮次>/`（不进 Git），分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；**repeat5 通过不覆盖首次失败**，不得据此关闭 FL 或宣称通过。
+5. **修复后新 SHA 完整 L3**：产品/测试/环境修复都必须落新提交；修复后在**新 SHA** 上重做**完整**组级 L3，不得只重跑失败用例后宣称通过；同 SHA 同条件只允许一次常规组级 L3，每批默认最多 2 次、第 3 次须队长/用户批准并登记原因；禁止反复全量碰绿。
+6. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/`。
+7. **范围与不变量**：P10 **Web-only**——`apps/api`、`packages/contracts`、`apps/api/migrations` 零 diff（迁移 114/最新 057）；**不新增路由（含隐藏）/侧栏项/权限点/写链**，保持 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**；不改现有保存视图 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`，默认名用独立 key `b6b-list-default-view:${identity}:${kind}:v1`；不做逐字段默认、静默记忆上次、组织级/跨设备默认、P11/P12；超范围先停下报告。
+8. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P10 子批或候选；预览重建需用户明确要求。
+
 ### 设计理念审计（组级门禁，2026-12-09 生效）
 
 每个 P 组/发布单元在组级 L3 前，必须完成一次**设计理念审计**。参考图是参考，不是像素稿；只审工作流、信息层级、密度、操作主次与组件语言，不要求逐像素一致。详细清单见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §18，台账条目见 `docs/DECISION_LOG.md` DA-1…DA-10。
@@ -256,6 +269,8 @@ P9 是一个**合并发布单元**（P9-1 明细+收发存 + P9-2 流水+库龄 
 修订记录：2026-12-09 按 P8 入出库组收口在「P8 组级 L3 与合并候选冻结」补执行现状：P8-L `eac4ad6c`、P8-F `ec43040b`、P8-D `eb011ac1` 及修复完成，最终子批 HEAD `099e945f`；子批 L2/复核/设计审计通过；closeout docs 入分支 tip 后由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate` 并 `--no-ff` 合并（含 P6+P7+P8 累计 + docs），在候选 SHA 上跑一次完整组级 L3；数字/证据只落 `.local`，通过后候选冻结、不追加提交（含 docs）；未合并/未 push，合并与预览需用户批准。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-1…P8C-6。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 修订记录：2026-12-09 按 P8 组级 L3 R1/R2/R3 失败与用户批准第 4 次 L3 更新「P8 执行现状」：R1 测试漂移 + FL-05/FL-09（修复 `358f772d`）、R2 owner 目录首屏/共享状态（修复 `a550701c`）、R3 API 单测全局命名锁共享状态（T23 `a157457c`，P8 分支 `e309be31`），均测试侧、无新增产品缺陷；用户批准 B 重建候选 R4 执行第 4 次完整 L3（预算例外，登记 `DECISION_LOG` P8C-9），失败不再自动第 5 次；未合并/未 push。详见 `docs/P8_ACCEPTANCE.md`、`DECISION_LOG` P8C-7/8/9、`TEAM_TEST_GOVERNANCE` §17.5。
+
+修订记录：2026-12-10 按 P10 LIST-DEFAULT-VIEW requirements 门禁登记「P10 组级 L3 与合并候选冻结」到「验证与证据」：P10 子批（P10-1 公共能力 / P10-2 10 页接入 / P10-3 测试与设计审计）只做冒烟 + 定向验证，禁止完整 test/E2E；全部子批 + 独立验证/评审 + 设计理念审计通过后，在含 **P6+P7+P8+P9+P10** 累计代码 + 全部 closeout docs 的候选 SHA 上跑一次完整组级 L3（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；closeout 文档必须在候选 SHA 内，L3 通过后不得再追加任何提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，修复落新 SHA 后重做完整组级 L3；同 SHA 同条件一次、每批默认最多 2 次、第 3 次须队长/用户批准；**L3 通过 ≠ FL 关闭 ≠ 可合并**，合并仍需用户明确批准。P10 **Web-only**：无 API/契约/迁移/权限/写链变化（迁移 114/最新 057），保持 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**，不做逐字段默认/静默记忆/组织级/跨设备默认。详见 `docs/LIST_DEFAULT_VIEW_SPEC.md`、`docs/TEAM_TEST_GOVERNANCE.md` §20、`docs/DECISION_LOG.md` P10-1…P10-14、`docs/WEB_UX_SPEC.md` §14.15。本修订只改文档，未写产品代码/测试/迁移，未合并/未 push。
 
 
 <claude-mem-context>

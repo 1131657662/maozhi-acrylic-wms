@@ -417,3 +417,53 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - R3 在含 T21 的新候选 SHA 上按 §19.2 执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库）；数字/失败冻结/证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3-r3/`（不进 Git）。R3 若仅剩 FL-09/11/13 与 catalog teardown 既有例外，按用户 A 记原始数字、**不写全绿、不关 FL**，候选可冻结交付；新增产品/确定性缺陷则停止报告；不再自动第 4 次。
 - P7 工作台/看板补审保持 **aligned / 无 principle gap / 2 条 acceptable deviation**（不回滚 P7）；P9 六页审计 **PASS**（principle gap 0，无 blocker/high/medium；N-05/N-06 为 low acceptable deviation，见 `P9_ACCEPTANCE` §5）。
 - **候选冻结、未合并/未 push**；L3 后不追加提交（含 docs）；合并与预览需用户明确批准；**L3 通过 ≠ FL 关闭 ≠ 可合并；既有例外接受 ≠ FL 关闭**。
+
+## 20. P10 组级发布单元：子批冒烟 + 累计候选 L3（2026-12-10 生效）
+
+> 适用范围：P10 **列表默认视图 LIST-DEFAULT-VIEW**（每用户/每页最多一个显式默认视图，覆盖 `/inbound`、`/outbound`、`/audit`、`/stock/query` 与 6 张报表共 10 页）。**P10 整体作为一个合并发布单元**，不按子批各自合并 master。本节只约束组级时机、候选冻结与失败重跑，不改变 §1–§12 的 L0/L1/L2/L3 定义、测试内容与覆盖、L2/L3 命令与判定。**P10 组级以本节为准；§20.2 第 2 条对 P10 取代「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+### 20.1 子批执行边界
+
+1. P10 子批（P10-1 公共能力、P10-2 10 页接入、P10-3 测试同步 + 设计审计）只跑**冒烟 + 定向验证**：`check:preflight` + `build` + 定向单测 + `test:e2e:impact --base=origin/master` 受影响 spec + 独立验证/评审。
+2. **禁止**在子批内跑完整 `npm run test` 或完整 `npm run test:e2e`；子批 L2 通过不等于组级 L3 通过，不得作为合并证据。
+3. **契约路径触发 all**：P10 预期不改 `packages/contracts/`；若因其它路径使 impact-map 展开全量，子批改用任务合同列出的定向 spec 集（`list-default-view`（新增）、`inbound-list-toolbar`、`document-list-filters`、`audit-page`、`web-list-preferences`、`b6b-preferences`、`b6i4-resize-lifecycle`、`list-ux-a-*`、`reports-details`/`reports-stock-summary`/`reports-ledger`/`reports-aging`/`reports-turnover`/`reports-count-variance`、`sidebar-ia`）并写明命令与清单；全量只留组级 L3，不得用「全量重跑」代替定向。`impact-map` 无映射仍 fail closed。
+4. **spec 同步先行**：P10 改菜单文案（内置项「默认视图」→「全部」）、新增菜单动作、新增 `default` 本地 key；`inbound-list-toolbar`、`document-list-filters`、`audit-page`、`web-list-preferences`、`b6i4-resize-lifecycle`、`b6b-preferences` 等既有断言必须按新规格同步，**不得删断言、放宽阈值、加 retries/sleep/fixme**；新增 `tests/e2e/list-default-view.spec.ts` 时先同步 `tests/e2e/impact-map.json`。
+5. 子批失败仍按 §6 冻结/分类/隔离并落新 SHA；不得把子批失败留到组级 L3 才处理。
+
+### 20.2 P10 合并候选与组级 L3
+
+1. **候选 SHA**：P10-1/2/3 完成、独立验证/评审与设计理念审计通过后，由基线（默认 `master 6ade9c3b`，P9 已合并；队长可按用户最新口径指定）建候选分支 `--no-ff` 合并 `codex/p10-list-default-view`；候选必须包含 **P6+P7+P8+P9+P10 累计代码 + 全部 closeout docs**，不得用某个子批的旧 SHA。
+2. **closeout 文档入候选**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`/页面计数、`DECISION_LOG` 回写、设计审计结论与指针，必须在候选 SHA 内提交；**L3 通过后不得再追加任何提交（含 docs）**。
+3. **组级 L3 一次**：在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库、先清理 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。
+4. **候选冻结**：组级 L3 启动后不再改候选 SHA；若必须改产品/测试/文档，停止本轮，按新 SHA 重做完整组级 L3。
+5. **结果落点**：L3 执行数字、失败冻结与证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`（不进 Git）；仓库内验收文档只登记口径与指针。
+6. **合并授权**：组级 L3 通过 ≠ FL 关闭 ≠ 可合并；合并仍需用户明确批准，队长不自行 merge/push，也不私自合并/push 任一 P10 子批或候选。
+
+### 20.3 失败与重跑
+
+1. **先冻结证据**：trace / error-context / 截图 / JSON 报告 / API 日志复制到 `.local/evidence/p10-l3/<轮次>/`（不进 Git），登记 `E2E_FLAKE_LEDGER` 与 `.local/` 测试台账；主/目录分别记录。
+2. **分类**：产品 / 测试 / 环境 / 共享状态；归不进去写「不可归因」，不可归因不得合并。
+3. **缩小复现**：单 spec → 单用例 → `--repeat-each=5`，保留同机/同数据集/同 worker 上下文；记录通过数（如 `6/10`）。
+4. **repeat5 不覆盖首次失败**：即使隔离/重复通过，首次全量失败仍成立；不得据此关闭 FL、不得把组级 L3 改记为通过。
+5. **精准重跑**：仅失败面用于定位；要重新宣称组级 L3 通过，必须修复落**新 SHA** 后重做**完整**组级 L3（完整 test + 完整 E2E 主/目录），不得只重跑失败 spec 或只跑影响面。
+6. **禁止同 SHA 反复全量碰绿**：同 SHA 同条件只允许一次常规组级 L3；确需再跑必须有新提交或用户明确批准并登记原因；每批默认最多 2 次，第 3 次须队长/用户批准。
+7. **测试代码修改**：按 §10 证明旧写法稳定失败、说明复现率/回归/覆盖；与产品改动同等评审/登记；禁止 retries/sleep/fixme/放宽断言掩盖。
+
+### 20.4 组级 L3 前检查清单
+
+- [ ] 候选 SHA 包含 P6+P7+P8+P9+P10 累计代码、三子批最新 head 与 closeout docs，且工作区干净
+- [ ] 计数实测 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**；`routes.ts`/`sidebar-menu` 零 diff
+- [ ] `apps/api`、`packages/contracts`、`apps/api/migrations` 零 diff（迁移 114/最新 057）；无新权限点/写链
+- [ ] 10 页默认视图入口/顶部条/失效提示齐备；`/stock`、`/stock/as-of`、`/statements`、`/stocktakes`、`/cycle-counts`、`/exceptions` 未被误加视图入口
+- [ ] 现有保存视图 spec 已按新文案/存储同步（未删断言/未放宽）；新增 `list-default-view` spec 已入 `impact-map`
+- [ ] P10 设计理念审计已完成且无未关闭 principle gap（`.local/p10-visual-audit.md`，非实现者执行，1440/1280 + 关键态）
+- [ ] 子批均已完成 L1/定向验证/评审，没有留到组级 L3 的已知产品失败
+- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
+- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
+
+### 20.5 P10 执行状态（2026-12-10 T1）
+
+- **requirements 门禁通过**：`.local/p10-work` / 分支 `codex/p10-list-default-view` 从 `master 6ade9c3b` 新建；基线实测 38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7、迁移 114（最新 057）。T1 只改文档，未写产品代码/测试/迁移，未合并/未 push。
+- **覆盖 10 页**：`/inbound`、`/outbound`、`/audit`、`/stock/query`、`/reports/details`、`/reports/stock-summary`、`/reports/stock-ledger`、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`；其余页面当前不渲染保存视图入口，P10 不新增入口。
+- **实现未开始**：P10-1/2/3 与组级 L3 尚未执行；验收 P10-A1…A26 见 `LIST_DEFAULT_VIEW_SPEC` §8；设计审计、候选与 L3 数字在实现/收口批登记，本文不预写结论。
