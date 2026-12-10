@@ -150,9 +150,9 @@ async function generateByApi(page: Page, period: string, ownerCode = OWNER, mode
 test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐藏，计数与规格一致', async ({ page }) => {
   test.setTimeout(90_000);
   const routes = readFileSync('apps/web/config/routes.ts', 'utf8');
-  // P6-5 后 36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项。
-  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(36);
-  expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(14);
+  // P9-1 后 37 path / 15 hideInMenu / 20 侧栏 / 报表 6 项（收发存占原月度位，月度改为隐藏重定向）。
+  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(37);
+  expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(15);
 
   await page.goto('/inbound');
   const side = page.locator('aside.ant-layout-sider');
@@ -162,7 +162,7 @@ test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐�
   await expect(reports).toBeVisible();
   const statementLink = side.getByRole('link', { name: '货主对账单', exact: true });
   await expect(statementLink).toBeVisible();
-  for (const name of ['出入库明细', '月度汇总', '周转率', '库存库龄', '货主对账单'])
+  for (const name of ['出入库明细', '收发存汇总', '库存库龄', '周转率', '货主对账单'])
     await expect(side.getByRole('link', { name, exact: true })).toBeVisible();
   await statementLink.click();
   await expect(page).toHaveURL('/statements');

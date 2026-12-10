@@ -40,6 +40,13 @@ export function monthRange(params: ListParams, month: string): ListParams {
 }
 export function rowDrilldown(kind: string, params: ListParams, row: Record<string, unknown>): string | undefined {
   const exact = { warehouseCodes: String(row.warehouseCode), productCode: String(row.productCode) };
+  if (kind === 'report-stock-summary')
+    return reportDrilldown('/reports/details', params, {
+      ...monthRange(params, String(row.period)),
+      ...(row.warehouseCode ? { warehouseCodes: String(row.warehouseCode) } : {}),
+      ...(row.productCode ? { productCode: String(row.productCode) } : {}),
+      ...(row.ownerCode ? { owner: String(row.ownerCode) } : {}),
+    });
   if (kind === 'report-monthly')
     return reportDrilldown('/reports/details', params, { ...monthRange(params, String(row.period)), ...exact });
   if (kind === 'report-turnover')

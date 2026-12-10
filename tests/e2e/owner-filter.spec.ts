@@ -172,7 +172,7 @@ test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落
   });
   for (const [path, kind] of [
     ['/reports/details', 'details'],
-    ['/reports/monthly', 'monthly'],
+    ['/reports/stock-summary', 'stock-summary'],
     ['/reports/turnover', 'turnover'],
     ['/reports/aging', 'aging'],
   ] as const) {
@@ -196,9 +196,9 @@ test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落
   }
 
   // Drilldown keeps the owner on the target report.
-  await page.goto(`/reports/monthly?${base}`);
+  await page.goto(`/reports/stock-summary?${base}`);
   const drill = page
-    .getByTestId('report-monthly-list')
+    .getByTestId('report-stock-summary-list')
     .locator('tbody tr[data-row-key] a')
     .first();
   await expect(drill).toBeVisible();

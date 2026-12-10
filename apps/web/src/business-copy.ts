@@ -22,8 +22,8 @@ export const businessCopy = {
   outboundEditor1: '计划不会占用库存；核对实物并确认出库后才扣减库存。',
   outboundStock1: '统计范围：库存商品',
   reportsDetailsBasis: '按入账日追溯有效收发、更正与撤销。方向只筛选明细，下方对账保留全部库存变动。',
-  reportsFavorite: '收藏报表',
-  reportsUnfavorite: '取消收藏',
+  reportsStockSummaryBasis:
+    '期初 + 有效入库 − 有效出库 ± 调整/其他库存变动 = 期末，差额为期末与计算值的差。按货主、仓库、商品分组时单数按业务单号去重。',
   reportsPrintUnavailable: '打印暂不可用',
   reportsBasisPosted: '入账日',
   reportsBasisRestated: '重述视图 · 按有效业务日期',
@@ -67,7 +67,7 @@ export const businessCopy = {
   reportsFilterReset: '本月',
   reportsMonthlyBasis:
     '按仓库、商品与入账月份核对有效收发量。更正发生在哪个月就计入哪个月；调整只含盘点与期初，可展开查看更正明细。',
-  reportsPages1: '查看对应月度汇总',
+  reportsPages1: '查看对应收发存汇总',
   reportsPages2: '查看对应出入库明细',
   reportsReconciliation1: '仅统计库存商品',
   stockJournalDetail1: '本系统入账记录',

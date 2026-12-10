@@ -1,107 +1,102 @@
-import { useState } from 'react';
-import { Button, Drawer, Select, Tag } from 'antd';
+import { Button, Drawer, Select } from 'antd';
 import { agingBandLabels, reportSelections, type ReportFacets } from '@wms/contracts';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { spacing } from '../../theme/design-tokens';
 import { reportInteractionCopy as copy } from './interaction-copy';
 
-type Props = { state: ListState; facets?: ReportFacets; aging?: boolean; derived?: boolean };
-const dimensions = [
+type Dimension = keyof ReportFacets;
+
+const dimensions: readonly [Dimension, string, string][] = [
   ['warehouses', 'warehouseCodes', copy.warehouse],
   ['movements', 'movements', copy.movement],
   ['types', 'types', copy.type],
-] as const;
-function valuesFor(state: ListState, field: string) {
+];
+
+function valuesFor(state: ListState, field: string): string[] {
   return reportSelections(
     field === 'movements'
       ? (state.params.movements ?? (state.params.movement === 'all' ? '' : state.params.movement))
       : state.params[field],
   );
 }
-function optionsFor(facets: ReportFacets | undefined, dimension: keyof ReportFacets, selected: string[]) {
+
+function optionsFor(facets: ReportFacets | undefined, dimension: Dimension, selected: string[]) {
   const options = facets?.[dimension] ?? [];
   return [
     ...options,
     ...selected
-      .filter((value) => !options.some((o) => o.value === value))
+      .filter((value) => !options.some((option) => option.value === value))
       .map((value) => ({ value, label: value, count: 0 })),
   ];
 }
-export function VisualFilters({ state, facets, aging, derived }: Props) {
-  const [open, setOpen] = useState(false);
+
+/**
+ * P9：报表壳的「更多筛选」抽屉承载原先的视觉筛选 chip。
+ * 快捷筛选保持最多两行，chips 与抽屉共享同一 URL 状态，不再额外占行。
+ */
+export function ReportMoreFilters({
+  open,
+  onClose,
+  state,
+  facets,
+  aging,
+  derived,
+}: {
+  open: boolean;
+  onClose: () => void;
+  state: ListState;
+  facets?: ReportFacets;
+  aging?: boolean;
+  derived?: boolean;
+}) {
   const groups = dimensions.filter(([dimension]) => !derived || dimension === 'warehouses');
   const change = (field: string, values: string[]) =>
     state.change({ [field]: values.join(','), ...(field === 'movements' ? { movement: 'all' } : {}), page: '1' });
   return (
-    <section aria-label={copy.filters} style={{ display: 'grid', gap: spacing[8] }}>
-      {groups.map(([dimension, field, label]) => {
-        const selected = valuesFor(state, field),
-          options = optionsFor(facets, dimension, selected);
-        return (
-          <div key={dimension} role="group" aria-label={label}>
-            <span>{label}：</span>
-            {options.map((o) => (
-              <Tag.CheckableTag
-                key={o.value}
-                checked={selected.includes(o.value)}
-                onChange={(checked) =>
-                  change(field, checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))
-                }
-              >
-                {o.label} ({o.count})
-              </Tag.CheckableTag>
-            ))}
-            {!!selected.length && (
-              <Button type="link" size="small" onClick={() => change(field, [])}>
-                {copy.clear}
-                {label}
-              </Button>
-            )}
-          </div>
-        );
-      })}
-      {aging && <BandSelect state={state} />}
-      <div>
-        <Button onClick={() => setOpen(true)}>{copy.drawer}</Button>
+    <Drawer
+      title={copy.drawer}
+      open={open}
+      onClose={onClose}
+      width={360}
+      footer={
+        <Button type="primary" onClick={onClose}>
+          {copy.done}
+        </Button>
+      }
+    >
+      <div style={{ display: 'grid', gap: spacing[16] }}>
+        {groups.map(([dimension, field, label]) => {
+          const selected = valuesFor(state, field);
+          return (
+            <label key={dimension}>
+              {label}
+              <Select
+                mode="multiple"
+                aria-label={label}
+                value={selected}
+                allowClear
+                style={{ width: '100%' }}
+                options={optionsFor(facets, dimension, selected).map((option) => ({
+                  value: option.value,
+                  label: `${option.label} (${option.count})`,
+                }))}
+                onChange={(values) => change(field, values)}
+              />
+            </label>
+          );
+        })}
+        {aging && (
+          <label>
+            {copy.band}
+            <Select
+              aria-label={copy.band}
+              value={state.params.band ?? 'all'}
+              options={Object.entries(agingBandLabels).map(([value, label]) => ({ value, label }))}
+              onChange={(band) => state.change({ band, page: '1' })}
+            />
+          </label>
+        )}
       </div>
-      <Drawer title={copy.drawer} open={open} onClose={() => setOpen(false)}>
-        <div style={{ display: 'grid', gap: spacing[16] }}>
-          {groups.map(([dimension, field, label]) => {
-            const selected = valuesFor(state, field);
-            return (
-              <label key={dimension}>
-                {label}
-                <Select
-                  mode="multiple"
-                  aria-label={label}
-                  value={selected}
-                  allowClear
-                  style={{ width: '100%' }}
-                  options={optionsFor(facets, dimension, selected).map((o) => ({
-                    value: o.value,
-                    label: `${o.label} (${o.count})`,
-                  }))}
-                  onChange={(values) => change(field, values)}
-                />
-              </label>
-            );
-          })}
-          {aging && <BandSelect state={state} />}
-        </div>
-      </Drawer>
-    </section>
-  );
-}
-function BandSelect({ state }: { state: ListState }) {
-  return (
-    <label>
-      {copy.band}：
-      <Select
-        aria-label={copy.band}
-        value={state.params.band ?? 'all'}
-        options={Object.entries(agingBandLabels).map(([value, label]) => ({ value, label }))}
-        onChange={(band) => state.change({ band, page: '1' })}
-      />
-    </label>
+    </Drawer>
   );
 }

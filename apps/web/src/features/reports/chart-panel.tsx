@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { theme } from 'antd';
-import type { ReportMonthlyChart, ReportTurnoverChart, ReportAgingChart } from '@wms/contracts';
+import type { ReportMonthlyChart, ReportTurnoverChart, ReportAgingChart, ReportSummary } from '@wms/contracts';
 import { Card, Chart } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { ReportStatCards } from './chart-cards';
 import { monthlyPresentation, turnoverPresentation, agingPresentation } from './chart-presentations';
+import { ReportKpiCards, stockSummaryKpiCards } from './report-kpis';
 import { chartCopy as copy } from './chart-copy';
 import type { ListParams } from '../web-lists/keys';
 import { cardDrilldown, chartDrilldown } from './drilldown';
@@ -17,6 +18,13 @@ interface ChartQuery<C> {
 }
 type Props =
   | { kind: 'monthly'; query: ChartQuery<ReportMonthlyChart> }
+  | {
+      kind: 'stock-summary';
+      query: ChartQuery<ReportMonthlyChart>;
+      summary?: ReportSummary;
+      kpiHrefs: { inbound: string; outbound: string; all: string; closing: string };
+      groupByControl?: ReactNode;
+    }
   | { kind: 'turnover'; query: ChartQuery<ReportTurnoverChart> }
   | { kind: 'aging'; query: ChartQuery<ReportAgingChart> };
 
@@ -28,6 +36,8 @@ export function ReportChartPanel(props: Props & { params: ListParams }) {
       () =>
         props.kind === 'monthly'
           ? monthlyPresentation(chart as ReportMonthlyChart | undefined, token)
+          : props.kind === 'stock-summary'
+            ? monthlyPresentation(chart as ReportMonthlyChart | undefined, token)
           : props.kind === 'turnover'
             ? turnoverPresentation(chart as ReportTurnoverChart | undefined, token)
             : agingPresentation(chart as ReportAgingChart | undefined, token),
@@ -55,12 +65,22 @@ export function ReportChartPanel(props: Props & { params: ListParams }) {
       data-view-token={query.data?.viewToken}
       style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}
     >
-      <ReportStatCards
-        stats={presentation.stats}
-        hrefs={
-          query.data ? presentation.stats.map((_, index) => cardDrilldown(props.kind, props.params, index)) : undefined
-        }
-      />
+      {props.kind === 'stock-summary' && props.groupByControl && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>{props.groupByControl}</div>
+      )}
+      {props.kind !== 'stock-summary' && (
+        <ReportStatCards
+          stats={presentation.stats}
+          hrefs={
+            query.data
+              ? presentation.stats.map((_, index) => cardDrilldown(props.kind, props.params, index))
+              : undefined
+          }
+        />
+      )}
+      {props.kind === 'stock-summary' && (
+        <ReportKpiCards cards={stockSummaryKpiCards(props.summary, props.kpiHrefs)} />
+      )}
       <Card title={presentation.title}>
         <Chart
           option={presentation.option}

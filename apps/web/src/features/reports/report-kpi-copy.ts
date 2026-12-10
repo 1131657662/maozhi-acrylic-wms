@@ -1,0 +1,23 @@
+export const reportKpiCopy = {
+  label: '报表结论',
+  unknown: '—',
+  documents: '单',
+  packages: '包',
+  tonnes: '吨',
+  inbound: '入库',
+  outbound: '出库',
+  net: '净入库',
+  closing: '期末',
+  difference: '对账差额',
+  differenceReason: '期初/期末边界证据不足，差额不补 0。',
+  differenceBalanced: '全部筛选范围对账平衡。',
+  differenceFound: '差额非 0，已在对账区标出原因。',
+  reason: '查看原因',
+  formula: '公式与数据来源',
+  inboundFormula: '有效入库 = 原实收 + 更正净额 + 撤销冲回。来源：同统计方式、同数据截至时点的库存流水。',
+  outboundFormula:
+    '有效出库 = 原实发 + 更正净额 + 撤销冲回。来源：同统计方式、同数据截至时点的库存流水；扫码不计库存。',
+  netFormula: '净入库 = 有效入库 − 有效出库；不等于总库存变化。来源：同响应全范围合计。',
+  closingFormula: '期末 = 所选期间结束时的账面库存合计；未知余额不填零。来源：同数据截至时点的库存流水。',
+  differenceFormula: '对账差额 = 期末 −（期初 + 入库 − 出库 + 调整 + 其他库存变动）。来源：同响应全范围对账。',
+} as const;

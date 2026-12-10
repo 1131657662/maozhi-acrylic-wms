@@ -1,6 +1,7 @@
 export const reportInteractionCopy = {
   filters: '视觉筛选',
   drawer: '更多筛选',
+  done: '完成',
   warehouse: '仓库',
   movement: '方向',
   type: '类型',
@@ -10,6 +11,7 @@ export const reportInteractionCopy = {
   historicalStock: '仅截止日为今天时可查看库存概览；库存概览显示当前库存',
   currentStock: '来自库龄报表 · 此页显示当前库存，非历史截止日重建',
   filteredReconciliation: '对账含未显示类型',
+  unlinkedOrder: '未关联原单',
   pageTotal: '本页合计',
   filteredTotal: '筛选合计',
   fullReconciliation: '全范围入账对账',

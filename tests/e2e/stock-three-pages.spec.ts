@@ -90,18 +90,25 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：37 path / 15 hideInMenu / 20 侧栏 / 报表 6 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(36);
+  expect(paths).toHaveLength(37);
   expect(new Set(paths).size).toBe(paths.length);
-  expect(hidden).toBe(14);
-  expect(paths.filter((path) => path === '/reports/details' || path === '/reports/monthly' || path === '/reports/turnover' || path === '/reports/aging' || path === '/statements')).toHaveLength(
-    reportPaths.length + 1,
+  expect(hidden).toBe(15);
+  expect(reportPaths).toEqual(
+    expect.arrayContaining([
+      '/reports/details',
+      '/reports/stock-summary',
+      '/reports/monthly',
+      '/reports/aging',
+      '/reports/turnover',
+    ]),
   );
-  expect(reportPaths).toHaveLength(4);
+  expect(reportPaths).toHaveLength(5);
+  expect(paths).toContain('/statements');
   expect(paths.length - hidden - 2).toBe(20);
   for (const path of [
     '/stock',

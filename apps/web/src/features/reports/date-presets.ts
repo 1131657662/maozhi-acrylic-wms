@@ -22,6 +22,10 @@ export function reportDefaults(kind?: 'monthly') {
     toDay: today,
   };
 }
+/** 收发存汇总默认近 12 个月（含当前月），与旧月度汇总的默认窗口一致。 */
+export function stockSummaryDefaults() {
+  return { ...reportDefaults('monthly'), groupBy: 'product' };
+}
 export function derivedReportDefaults(): { scope: string; basis: string; fromDay: string; toDay: string };
 export function derivedReportDefaults(aging: true): {
   scope: string;

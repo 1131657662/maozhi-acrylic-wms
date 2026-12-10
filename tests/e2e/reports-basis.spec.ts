@@ -9,7 +9,7 @@ const sharedQuery =
 const CONTEXT_LOADING_DELAY_MS = 750;
 const reports = [
   { kind: 'details', suffix: '' },
-  { kind: 'monthly', suffix: '' },
+  { kind: 'stock-summary', suffix: '' },
   { kind: 'turnover', suffix: '' },
   { kind: 'aging', suffix: '&cutoffDay=2026-11-12' },
 ] as const;
@@ -20,8 +20,8 @@ const screenshotReports = [
     query: 'scope=inventory&fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P&warehouse=RPT-W',
   },
   {
-    kind: 'monthly',
-    title: '月度汇总',
+    kind: 'stock-summary',
+    title: '收发存汇总',
     query: 'scope=inventory&fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P&warehouse=RPT-W',
   },
   { kind: 'turnover', title: '周转率', query: 'scope=inventory&fromDay=2026-04-01&toDay=2026-04-06&product=B3C-DAY' },
@@ -92,7 +92,14 @@ for (const report of reports)
     expect(defaultResponse.status).toBe(200);
 
     const comparable = (data: Record<string, unknown>) => {
-      const { watermarks: _watermarks, viewToken: _viewToken, rowTokens: _rowTokens, ...stable } = data;
+      // P9 统一信封的 asOf/watermarks 天然随请求时刻变化；比较同 basis 的报表内容与筛选口径。
+      const {
+        watermarks: _watermarks,
+        viewToken: _viewToken,
+        rowTokens: _rowTokens,
+        meta: _meta,
+        ...stable
+      } = data;
       return stable;
     };
     expect(comparable(defaultResponse.body.data)).toEqual(comparable(postedPayload.data));
@@ -117,10 +124,10 @@ test('B7a-1 shared report shell fits 1440px and 1280px', async ({ page }) => {
 });
 
 test('B7a-1 reset filters preserves the current basis', async ({ page }) => {
-  await page.goto(`/reports/monthly?${sharedQuery}&basis=restated`);
+  await page.goto(`/reports/stock-summary?${sharedQuery}&basis=restated`);
   const responsePromise = page.waitForResponse((response) => {
     const url = new URL(response.url());
-    return url.pathname.endsWith('/web/reports/monthly') && url.searchParams.get('basis') === 'restated';
+    return url.pathname.endsWith('/web/reports/stock-summary') && url.searchParams.get('basis') === 'restated';
   });
   await page.getByRole('button', { name: /重置筛选/ }).click();
   const response = await responsePromise;
@@ -134,9 +141,9 @@ test('B7a-1 reset filters preserves the current basis', async ({ page }) => {
 test('B7a-1 restated context shows snapshot watermarks', async ({ page }) => {
   const responsePromise = page.waitForResponse((item) => {
     const url = new URL(item.url());
-    return url.pathname.endsWith('/web/reports/monthly') && url.searchParams.get('basis') === 'restated';
+    return url.pathname.endsWith('/web/reports/stock-summary') && url.searchParams.get('basis') === 'restated';
   });
-  await page.goto(`/reports/monthly?${sharedQuery}&basis=restated`);
+  await page.goto(`/reports/stock-summary?${sharedQuery}&basis=restated`);
   const context = page.getByTestId('report-context-bar'),
     watermarks = page.getByTestId('report-watermarks');
   await expect(context).toBeVisible();
@@ -155,11 +162,11 @@ test('B7a-1 restated context shows snapshot watermarks', async ({ page }) => {
 });
 
 test('B7a-1 context keeps the selected basis visible while loading', async ({ page }) => {
-  await page.route('**/web/reports/monthly?**', async (route) => {
+  await page.route('**/web/reports/stock-summary?**', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, CONTEXT_LOADING_DELAY_MS));
     await route.continue();
   });
-  await page.goto(`/reports/monthly?${sharedQuery}&basis=restated`);
+  await page.goto(`/reports/stock-summary?${sharedQuery}&basis=restated`);
 
   await expect(page.getByTestId('report-context-bar')).toBeVisible();
   await expect(page.getByTestId('report-basis-label')).toContainText('重述视图 · 按有效业务日期');
@@ -168,7 +175,7 @@ test('B7a-1 context keeps the selected basis visible while loading', async ({ pa
 
 test('B7a-1 unverifiable restated balance shows its reason without a zero value', async ({ page }) => {
   const reason = '测试原因：缺少期初锚点';
-  await page.route('**/web/reports/monthly?**', async (route) => {
+  await page.route('**/web/reports/stock-summary?**', async (route) => {
     const response = await route.fetch(),
       payload = await response.json();
     payload.data.balanceMode = 'unverifiable';
@@ -185,7 +192,7 @@ test('B7a-1 unverifiable restated balance shows its reason without a zero value'
     await route.fulfill({ response, body: JSON.stringify(payload) });
   });
 
-  await page.goto(`/reports/monthly?${sharedQuery}&basis=restated`);
+  await page.goto(`/reports/stock-summary?${sharedQuery}&basis=restated`);
   const notice = page.getByTestId('report-unverifiable-notice');
   await expect(notice).toContainText(reason);
   expect(await notice.innerText()).not.toContain('0');

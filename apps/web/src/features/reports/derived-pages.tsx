@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReportAgingRow, ReportTurnoverRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
-import { derivedReportDefaults, ReportFilters } from './filters';
+import { derivedReportDefaults, ReportBasisToggle, ReportFilters } from './filters';
 import { reportColumns } from './columns';
 import { DerivedSummary } from './derived-summary';
 import { Reconciliation } from './reconciliation';
@@ -52,6 +52,7 @@ export function ReportTurnover() {
           basis={state.params.basis === 'restated' ? 'restated' : 'posted'}
           pending={query.isPending || query.isPlaceholderData}
           unavailable={Boolean(query.error) && !query.data}
+          basisControl={<ReportBasisToggle state={state} />}
         />
       }
       summary={
@@ -104,6 +105,7 @@ export function ReportAging() {
           basis={state.params.basis === 'restated' ? 'restated' : 'posted'}
           pending={query.isPending || query.isPlaceholderData}
           unavailable={Boolean(query.error) && !query.data}
+          basisControl={<ReportBasisToggle state={state} />}
         />
       }
       summary={

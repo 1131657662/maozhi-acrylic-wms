@@ -1,4 +1,5 @@
 import { Alert, theme } from 'antd';
+import type { ReactNode } from 'react';
 import type { ReportMeta, ReportView } from '@wms/contracts';
 import { businessCopy } from '../../business-copy';
 
@@ -57,11 +58,13 @@ export function ReportContextBar({
   basis,
   pending = false,
   unavailable = false,
+  basisControl,
 }: {
   view?: ReportSnapshot;
   basis: ReportBasis;
   pending?: boolean;
   unavailable?: boolean;
+  basisControl?: ReactNode;
 }) {
   const { token } = theme.useToken();
   const currentBasis = view?.basis ?? basis,
@@ -85,9 +88,21 @@ export function ReportContextBar({
         background: token.colorBgContainer,
       }}
     >
-      <div data-testid="report-basis-label">
-        <strong>{businessCopy.reportsCurrentBasis}</strong>
-        {basisLabel}
+      <div
+        data-testid="report-basis-label"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: token.marginSM,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span>
+          <strong>{businessCopy.reportsCurrentBasis}</strong>
+          {basisLabel}
+        </span>
+        {basisControl}
       </div>
       <p data-testid="report-layer-basis" style={{ margin: 0 }}>
         {businessCopy.reportsLayerBasis}

@@ -14,7 +14,7 @@ for (const report of reports)
     await expect(page.getByTestId('report-table-reconciliation')).toBeVisible();
     await expect(page.getByTestId('report-watermarks')).not.toContainText(/[a-f0-9]{8}-[a-f0-9-]{27}/i);
     const fields =
-      report.kind === 'monthly'
+      report.kind === 'stock-summary'
         ? ['inboundGrams', 'outboundGrams']
         : report.kind === 'details'
           ? ['packages', 'weightGrams']
@@ -26,7 +26,8 @@ for (const report of reports)
         expected = value === null ? '—' : key === 'packages' ? String(value) : (value / 1_000_000).toFixed(4);
       await expect(page.locator(`[data-summary-field="${key}"]`)).toHaveText(expected);
     }
-    if (report.kind === 'monthly') await expect(page.locator('[data-summary-field="closingGrams"]')).toHaveText('—');
+    if (report.kind === 'stock-summary')
+      await expect(page.locator('[data-summary-field="closingGrams"]')).toHaveText('—');
     if (report.kind === 'turnover') await expect(page.locator('[data-summary-field="turns"]')).toHaveText('—');
     await screenshotWidths(page, `b7a3-${report.kind}`);
     const table = page.getByTestId(`report-${report.kind}-table-shell`);
@@ -81,8 +82,8 @@ test('B7a-3 aging canvas segment opens independent unaged band and current cutof
 });
 
 test('B7a-3 expired export displays the exact refresh instruction', async ({ page }) => {
-  await page.goto('/reports/monthly?fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P');
-  await expect(recordRows(page, 'monthly')).toHaveCount(18);
+  await page.goto('/reports/stock-summary?fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P');
+  await expect(recordRows(page, 'stock-summary')).toHaveCount(18);
   await page.route('**/web/exports', (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({

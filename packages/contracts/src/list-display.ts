@@ -215,6 +215,9 @@ export function listCellText(kind: ExportKind | ReportKind, field: ListField, ro
     return ['erp-product', 'inventory-eligible'].includes(String(value)) ? '库存商品' : businessLabels.unknown;
   if (kind.startsWith('report-') && field.key === 'billType')
     return value && /^[\p{Script=Han}]+$/u.test(String(value)) ? String(value) : businessLabels.unknown;
+  // P9 §0.3：明细无来源单据时显示「未关联原单」，不得留空；导出与屏幕使用同一文案。
+  if (kind === 'report-details' && field.key === 'orderNo' && (value == null || value === ''))
+    return '未关联原单';
   if (field.key === 'status' && !kind.startsWith('report-'))
     return statusText(value == null ? null : String(value), kind === 'inbound' ? 'inbound' : 'outbound');
   if (field.key === 'billType' && (kind === 'inbound' || kind === 'outbound'))

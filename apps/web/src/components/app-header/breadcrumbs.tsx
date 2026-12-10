@@ -15,6 +15,7 @@ export function RouteBreadcrumbs() {
   if (!current?.name) return null;
   const listPath = documentParents.get(current.path);
   const list = listPath && routes.find((route) => route.path === listPath);
+  const reportGroup = current.path.startsWith('/reports/');
   return (
     <nav className="app-header-breadcrumbs" aria-label="面包屑">
       {current !== home && (
@@ -25,6 +26,12 @@ export function RouteBreadcrumbs() {
             <Link to={home.path}>{home.name}</Link>
           )}
           <span aria-hidden="true">›</span>
+          {reportGroup && (
+            <>
+              <span>报表分析</span>
+              <span aria-hidden="true">›</span>
+            </>
+          )}
         </>
       )}
       <span aria-current="page">{current.name}</span>

@@ -53,6 +53,7 @@ export function Reconciliation({ report }: { report: ReportMeta }) {
   const { token } = theme.useToken();
   return (
     <section
+      id="report-reconciliation"
       aria-label="收发存对账"
       data-testid="report-reconciliation"
       style={{
