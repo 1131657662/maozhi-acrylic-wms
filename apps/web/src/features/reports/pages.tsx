@@ -28,6 +28,7 @@ import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportTableSummary } from './table-summary';
 import { detailKpiCards, ReportKpiCards } from './report-kpis';
 import { ReportRelatedLinks } from './related-analysis';
+import { reportPageCopy } from './report-page-copy';
 import type { ListParams } from '../web-lists/keys';
 
 function reportHref(path: string, params: ListParams, patch: ListParams = {}): string {
@@ -68,7 +69,7 @@ export function ReportDetails() {
         description: businessCopy.reportsDetailsBasis,
         extra: (
           <Link to={reportHref('/reports/stock-summary', state.params, { movement: 'all' })}>
-            {businessCopy.reportsPages1}
+            {reportPageCopy.detailsToSummary}
           </Link>
         ),
       }}
@@ -125,8 +126,12 @@ export function ReportStockSummary() {
         exportInHeader: true,
         columns,
         ownerBar: <ReportOwnerBar state={state} />,
-        description: businessCopy.reportsStockSummaryBasis,
-        extra: <Link to={reportHref('/reports/details', state.params, { movement: 'all' })}>{businessCopy.reportsPages2}</Link>,
+        description: reportPageCopy.stockSummaryBasis,
+        extra: (
+          <Link to={reportHref('/reports/details', state.params, { movement: 'all' })}>
+            {reportPageCopy.summaryToDetails}
+          </Link>
+        ),
         chart: (
           <ReportChartPanel
             kind="stock-summary"
