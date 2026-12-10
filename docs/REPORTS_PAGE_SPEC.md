@@ -96,7 +96,7 @@
 
 - 数据来源：现有库存盘点（`stocktakes`）与循环盘点（`cycle_counts`）只读模型；排除 `voided`，保留 `counting`（未确认）与 `completed`（已确认）；**不新增表、迁移或写链**。
 - 日期口径：库存盘点取 `snapshot_at` 的上海自然日；循环盘点取 `business_date`；筛选 `fromDay/toDay` 为闭区间。
-- 默认 `scope=diff`（只看有差异行）；可切 `scope=all`（全部盘点行，分母可见）。`direction=all|surplus|shortage` 筛选差异方向。
+- 默认 `scope=diff`（只看有差异行）；可切 `scope=all`（全部盘点行，分母可见）。**差异行统一口径：实盘与账面在包数或吨数任一不同即差异行**，`scope=diff` 与 `accuracy` 分子（SQL `differenceLineCount`）使用同一口径。`direction=all|surplus|shortage` 筛选差异方向，**方向先按吨差符号，吨差为 0 时按包差符号**。
 - KPI（4）：差异包数（净额 + 盘盈/盘亏分项）、差异吨数（净额 + 盘盈/盘亏分项）、有差异行（副标题给「N 行中 M 行 · 准确率 X%」）、未确认盘点单数。
 - 准确率 `accuracy = 1 − 有差异行 / 盘点总行`；分母为当前筛选范围内全部盘点行（库存盘点 = 快照行 + 发现行，循环盘点 = 快照行；未盘行仍是分母、不计分子），`totalLines=0` 时值为 `null` 并给原因，不显示 0% 或 100%。
 - 表：盘点日期、盘点单号、类型（全盘/循环）、仓库/货主、商品、账面（包/吨）、实盘（包/吨）、差异（包/吨）、原因（盘盈/盘亏 + 已确认/待复核，来自现有方向/状态字段，不新增自由文本原因）、状态、确认人/时间（已确认 operation 的 actor/时间；未确认显示「—」）、完整性。
@@ -107,7 +107,8 @@
 - `GET /api/v1/web/reports/:kind`，kinds 固定为 `report-details`、`report-stock-summary`、`report-aging`、`report-turnover`、`report-count-variance`；`report-monthly` 从契约移除（页面重定向不调用旧 kind；导出任务为进程内存，部署即失效，不做旧 kind 别名）。
 - 统一响应在现有 `report`/`view`/`totals`/`facets`/`page`/`pageSize`/`total`/`viewToken`/`rowTokens` 基础上**增量**提供：`meta`（kind/fromDay/toDay/basis/asOf/watermarks/scopeStatus/timeStatus/filters）、`summary`（kpis[]、reconciliation、count-variance 的 accuracy）、`chart`（kind/series/emptyReason?，明细为 `kind:'none'`）、`related`（目标报表 + 可携带条件，不含内部 ID）。`summary`/`chart`/`items`/`totals` 必须来自同一次快照与同一 `asOf`/watermark；导出复用该 `viewToken`。
 - 收发存 `groupBy=product|warehouse|owner`；盘点差异 `summary.accuracy`；库龄 `chart.emptyReason=no-data|unverifiable`，周转 `chart.emptyReason=insufficient-points|no-data`；未知 KPI 用 `null + reason`，不补 0。
-- 库存流水走 `GET /api/v1/web/stock/journal` 扩展读模型：时间/货主/仓库/商品/层/类型/来源单/分页/排序/asOf，返回 `items/total/page/pageSize/totals/summary/watermarks/asOf/facets/emptyReason/related`；同一 `stock_journal` 快照，无新表/迁移；导出 kind `stock-journal`。
+- 盘点差异返回与其它报表相同的 `basis=posted`、`watermarks`、`balanceMode=posted`、`inventoryBasis=posted`，但**不返回 `report` 收发存对账**：盘点差异没有期初/期末与发生额守恒关系，以 `summary.accuracy` 与 `totals` 表达，OpenAPI 同步说明；这是统一信封的唯一例外。
+- 库存流水走 `GET /api/v1/web/stock/journal` 扩展读模型：时间/货主/仓库/商品/层/类型/来源单/分页/排序/asOf，返回 `items/total/page/pageSize/totals/summary/watermarks/asOf/facets/emptyReason/related`；同一 `stock_journal` 快照，无新表/迁移；导出 kind `stock-journal`。**`asOf` 同时是数据上界与快照水位**：只统计上海入账日 `< asOf` 的流水，`watermarks.journalMaxId` 取 asOf 之前的最大流水 id；期末结存的日期上界取 `min(nextDay(toDay), asOf)`。
 - **不新增表/迁移；不改库存键/桶键/`stock_journal`/`StockBalance`/对账写链；不新增权限点；所有接口保持登录态 `requireChannel('web')`，admin/operator 同权只读。** `/statements` 接口与权限不动。
 
 ### 0.10 P9 验收（实现/独立验证按此展开）

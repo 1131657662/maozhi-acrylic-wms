@@ -135,6 +135,11 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
     const diff = await read({});
     assert.equal(diff.chart.kind, 'none');
     assert.equal(diff.meta.asOf, diff.meta.watermarks.asOf);
+    assert.equal(diff.basis, 'posted');
+    assert.equal(diff.balanceMode, 'posted');
+    assert.equal(diff.inventoryBasis, 'posted');
+    assert.equal(diff.watermarks.asOf, diff.meta.asOf);
+    assert.equal('report' in diff, false, '盘点差异不返回收发存对账 report');
     assert.equal(diff.items.length, 3);
     assert.equal(diff.totals.totalLines, 5);
     assert.equal(diff.totals.differenceLines, 3);
@@ -187,6 +192,81 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
         differenceLines: diff.totals.differenceLines,
         accuracy: diff.summary.accuracy?.value,
       }),
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('P9 盘点差异：包差/吨差任一不同即差异行，方向先吨后包', async () => {
+  const f = await reportFixture();
+  try {
+    const { warehouseCode, products } = await masters(f);
+    const a = products[0]!,
+      b = products[1]!;
+    const id = randomUUID();
+    await f.db.run(
+      `INSERT INTO stocktakes(id,number,warehouse_code,scope_kind,inventory_layer,status,snapshot_at,
+        journal_watermark,snapshot_hash,revision,line_count,created_by)
+      VALUES(?,?,?,'warehouse','aggregate','completed','2026-02-12 02:00:00',0,?,0,2,'owner')`,
+      [id, 'P9-ST-PKG', warehouseCode, HASH],
+    );
+    await f.db.run(
+      `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,packages,weight_tonnes)
+      VALUES(?,?,?,10,'10.0000'),(?,?,?,5,'5.0000')`,
+      [id, String(a.code), String(a.code), id, String(b.code), String(b.code)],
+    );
+    await f.db.run(
+      `INSERT INTO stocktake_readings(stocktake_id,product_code,packages,weight_tonnes,revision)
+      VALUES(?,?,8,'10.0000',0),(?,?,5,'6.0000',0)`,
+      [id, String(a.code), id, String(b.code)],
+    );
+    const base = { fromDay: '2026-01-01', toDay: '2026-03-31', pageSize: '200' };
+    const read = async (query: Record<string, string> = {}) =>
+      reportCountVarianceSchema.parse(
+        (
+          await f.api
+            .get('/api/v1/web/reports/count-variance')
+            .query({ ...base, ...query })
+            .set('Cookie', f.cookie)
+            .expect(200)
+        ).body.data,
+      );
+    const diff = await read();
+    assert.equal(diff.items.length, 2);
+    assert.equal(diff.totals.totalLines, 2);
+    assert.equal(diff.totals.differenceLines, 2);
+    assert.equal(diff.summary.accuracy?.value, 0);
+    const shortage = diff.items.find((row) => row.productCode === String(a.code))!;
+    assert.equal(shortage.differencePackages, -2);
+    assert.equal(shortage.differenceGrams, 0);
+    assert.equal(shortage.direction, 'shortage');
+    assert.equal(shortage.directionLabel, '盘亏');
+    const surplus = diff.items.find((row) => row.productCode === String(b.code))!;
+    assert.equal(surplus.differencePackages, 0);
+    assert.equal(surplus.differenceGrams, 1_000_000);
+    assert.equal(surplus.direction, 'surplus');
+    assert.equal(surplus.directionLabel, '盘盈');
+    assert.equal(diff.totals.differencePackages, -2);
+    assert.equal(diff.totals.differenceGrams, 1_000_000);
+    assert.equal(diff.totals.shortagePackages, -2);
+    assert.equal(diff.totals.shortageGrams, 0);
+    assert.equal(diff.totals.surplusPackages, 0);
+    assert.equal(diff.totals.surplusGrams, 1_000_000);
+    const shortageOnly = await read({ direction: 'shortage' });
+    assert.deepEqual(
+      shortageOnly.items.map((row) => row.productCode),
+      [String(a.code)],
+    );
+    const surplusOnly = await read({ direction: 'surplus' });
+    assert.deepEqual(
+      surplusOnly.items.map((row) => row.productCode),
+      [String(b.code)],
+    );
+    assert.equal((await read({ scope: 'all' })).items.length, 2);
+    console.log(
+      'P9_VARIANCE_DIFF_KIND',
+      JSON.stringify({ packageOnly: shortage.differencePackages, gramOnly: surplus.differenceGrams }),
     );
   } finally {
     await f.dispose();

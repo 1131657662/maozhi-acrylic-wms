@@ -10,7 +10,7 @@ import { isoDate } from '../../db/dates.ts';
 import { contains, rowToken } from './query.ts';
 import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 import { journalItem, journalOperationJoin, journalProductJoin } from '../stock/journal-row.ts';
-import { rememberReportSnapshot, reportSnapshot } from '../reports/snapshot.ts';
+import { rememberReportSnapshot, reportSnapshot, snapshotLocalTime } from '../reports/snapshot.ts';
 import { kpi, summary } from '../reports/envelope.ts';
 
 const family = `CASE
@@ -53,11 +53,16 @@ function baseWhere(query: StockJournalReportQuery) {
   return { sql, values };
 }
 
-function movementWhere(query: StockJournalReportQuery) {
+/**
+ * 流水时间窗：fromDay ≤ 本地入账日 < min(nextDay(toDay), asOfLocal)。
+ * `asOf` 同时是数据上界与快照水位（watermarks.journalMaxId 只统计 asOf 之前的流水）。
+ */
+function movementWhere(query: StockJournalReportQuery, asOfLocal: string) {
   const base = baseWhere(query),
     values = [...base.values];
-  let sql = `${base.sql} AND DATE_ADD(j.created_at,INTERVAL 8 HOUR)>=? AND DATE_ADD(j.created_at,INTERVAL 8 HOUR)<?`;
+  let sql = `${base.sql} AND DATE_ADD(j.created_at,INTERVAL 8 HOUR)>=? AND DATE_ADD(j.created_at,INTERVAL 8 HOUR)<? AND DATE_ADD(j.created_at,INTERVAL 8 HOUR)<?`;
   values.push(`${query.fromDay} 00:00:00`, `${nextDay(query.toDay)} 00:00:00`);
+  values.push(asOfLocal);
   if (query.types) {
     const types = [...new Set(query.types.split(',').filter(Boolean))];
     if (types.length) {
@@ -141,7 +146,8 @@ function rowOf(raw: Row): StockJournalReportRow {
   };
 }
 
-function closingQuery(base: { sql: string; values: (string | number)[] }, maxId: number, toDay: string) {
+/** 期末结存上界：min(nextDay(toDay), asOfLocal)，与流水行同一数据上界。 */
+function closingQuery(base: { sql: string; values: (string | number)[] }, maxId: number, upperLocal: string) {
   return {
     sql: `SELECT SUM(packages) AS closingPackages,SUM(grams) AS closingGrams,SUM(missing) AS missing FROM (
       SELECT CASE WHEN inventory_layer='bucket' THEN pieces_after ELSE packages_after END AS packages,
@@ -156,7 +162,7 @@ function closingQuery(base: { sql: string; values: (string | number)[] }, maxId:
         FROM stock_journal j ${joins}${base.sql} AND j.id<=?
           AND DATE_ADD(j.created_at,INTERVAL 8 HOUR)<?) x
       WHERE rn=1) y`,
-    values: [...base.values, maxId, `${nextDay(toDay)} 00:00:00`],
+    values: [...base.values, maxId, upperLocal],
   };
 }
 
@@ -202,8 +208,18 @@ export function journalReportReader(query: StockJournalReportQuery) {
     await resolveOwnerScope(db, query.owner);
     const snapshot = await reportSnapshot(db, query);
     const asOf = snapshot.watermarks.asOf;
-    const maxId = snapshot.watermarks.journalMaxId;
-    const movement = movementWhere(query);
+    // asOf 同时是快照水位：水位取 asOf 之前（本地时间）的最大流水 id，而不是全表最大值。
+    const asOfLocal = snapshotLocalTime(snapshot);
+    const maxId = Number(
+      (
+        await db.get(
+          'SELECT COALESCE(MAX(id),0) AS maximum FROM stock_journal WHERE DATE_ADD(created_at,INTERVAL 8 HOUR)<?',
+          [asOfLocal],
+        )
+      )?.maximum ?? 0,
+    );
+    const watermarks = { ...snapshot.watermarks, journalMaxId: maxId };
+    const movement = movementWhere(query, asOfLocal);
     const raw = await db.all(
       `SELECT j.*,(${family}) AS family,o.operation_type,o.reason,ow.name AS owner_name,p.name AS product_name,
         w.name AS warehouse_name FROM stock_journal j ${joins}${movement.sql} AND j.id<=?
@@ -213,7 +229,12 @@ export function journalReportReader(query: StockJournalReportQuery) {
     );
     const rows = raw.map(rowOf);
     const totalsRow = totalsOf(rows);
-    const closingSource = closingQuery(baseWhere(query), maxId, query.toDay);
+    const closingUpper = `${nextDay(query.toDay)} 00:00:00.000`;
+    const closingSource = closingQuery(
+      baseWhere(query),
+      maxId,
+      asOfLocal < closingUpper ? asOfLocal : closingUpper,
+    );
     const closing = await db.get(closingSource.sql, closingSource.values);
     const missingClosing = Number(closing?.missing ?? 0);
     const totals = {
@@ -227,7 +248,7 @@ export function journalReportReader(query: StockJournalReportQuery) {
     const view = {
       basis: 'posted' as const,
       inventoryBasis: 'posted' as const,
-      watermarks: snapshot.watermarks,
+      watermarks,
       balanceMode: 'posted' as const,
     };
     const summaryData = summary([
@@ -272,7 +293,7 @@ export function journalReportReader(query: StockJournalReportQuery) {
       rowTokens: Object.fromEntries(items.map((row) => [row.id, rowToken(row as unknown as Record<string, unknown>)])),
       viewToken,
       asOf,
-      watermarks: snapshot.watermarks,
+      watermarks,
       summary: summaryData,
       totals,
       facets: facetsOf(rows),

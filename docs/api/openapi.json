@@ -66467,11 +66467,23 @@
                     "data": {
                       "additionalProperties": false,
                       "properties": {
+                        "balanceMode": {
+                          "$ref": "#/components/schemas/S_823a1e69548c6845"
+                        },
+                        "basis": {
+                          "$ref": "#/components/schemas/S_95d13da1bebfd4c3"
+                        },
+                        "bridge": {
+                          "$ref": "#/components/schemas/S_a9d487ad2c1c0dba"
+                        },
                         "chart": {
                           "$ref": "#/components/schemas/S_5a2caa8cb911122d"
                         },
                         "facets": {
                           "$ref": "#/components/schemas/S_e01e1cd8499796b2"
+                        },
+                        "inventoryBasis": {
+                          "$ref": "#/components/schemas/S_be4035c3d5395183"
                         },
                         "items": {
                           "items": {
@@ -66627,6 +66639,9 @@
                         "related": {
                           "$ref": "#/components/schemas/S_8a2e9aa7a42ee7fe"
                         },
+                        "restatedBalance": {
+                          "$ref": "#/components/schemas/S_1388f2901bc9df24"
+                        },
                         "rowTokens": {
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
@@ -66690,10 +66705,17 @@
                         },
                         "viewToken": {
                           "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "watermarks": {
+                          "$ref": "#/components/schemas/S_6aa1b04a60b61072"
                         }
                       },
                       "required": [
                         "facets",
+                        "basis",
+                        "watermarks",
+                        "balanceMode",
+                        "inventoryBasis",
                         "total",
                         "page",
                         "pageSize",
@@ -66826,7 +66848,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "盘点差异：只读 stocktakes/cycle_counts，默认 scope=diff 只看差异行；summary.accuracy=1−有差异行/盘点总行，行跳对应盘点详情",
+        "summary": "盘点差异：只读 stocktakes/cycle_counts；差异行=包数或吨数任一不同，方向先吨后包；默认 scope=diff，summary.accuracy=1−有差异行/盘点总行；返回 basis/watermarks/balanceMode/inventoryBasis，无 report 收发存对账",
         "x-client-channel": "web"
       }
     },
@@ -69192,7 +69214,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "P9 库存流水报表：复用 stock_journal，按时间/货主/仓库/商品/层/类型/来源单筛选，返回同快照分页、合计、KPI、facet 与 emptyReason",
+        "summary": "P9 库存流水报表：复用 stock_journal；按上海入账日/货主/仓库/商品/层/类型/来源单筛选；asOf 同时是数据上界与快照水位（水位=asOf 前最大 id），期末结存上界 min(nextDay(toDay), asOf)；返回分页/合计/KPI/facet/emptyReason",
         "x-client-channel": "web"
       }
     },

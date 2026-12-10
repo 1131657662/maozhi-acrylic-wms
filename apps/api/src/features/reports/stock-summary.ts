@@ -118,6 +118,7 @@ function documentEvents(query: ReportStockSummaryQuery, cells: Cell[], events?: 
       ownerCode: event.ownerCode,
       warehouseCode: event.warehouseCode,
       productCode: event.productCode,
+      day: event.reportingDate!.slice(0, 10),
       month: event.reportingDate!.slice(0, 7),
       family: event.family,
       reverse: event.reverse,

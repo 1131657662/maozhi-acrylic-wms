@@ -57,7 +57,7 @@ export const reportOperations: Operation[] = [
     method: 'get',
     path: '/web/reports/count-variance',
     summary:
-      '盘点差异：只读 stocktakes/cycle_counts，默认 scope=diff 只看差异行；summary.accuracy=1−有差异行/盘点总行，行跳对应盘点详情',
+      '盘点差异：只读 stocktakes/cycle_counts；差异行=包数或吨数任一不同，方向先吨后包；默认 scope=diff，summary.accuracy=1−有差异行/盘点总行；返回 basis/watermarks/balanceMode/inventoryBasis，无 report 收发存对账',
     channel: 'web',
     query: reportCountVarianceQuerySchema,
     response: reportCountVarianceSchema,

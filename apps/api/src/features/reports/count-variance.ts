@@ -176,8 +176,19 @@ function normalize(row: SourceRow): NormalizedRow {
     differencePackages = actualPackages === null ? null : actualPackages - bookPackages,
     differenceGrams = actualGrams === null ? null : actualGrams - bookGrams;
   const status = String(row.status) as 'counting' | 'completed';
+  // 差异行统一口径：包数或吨数任一不同即差异；方向先看吨，吨为 0 再看包数。
   const direction =
-    differenceGrams === null || differenceGrams === 0 ? null : differenceGrams > 0 ? 'surplus' : 'shortage';
+    differenceGrams === null || differencePackages === null
+      ? null
+      : differenceGrams !== 0
+        ? differenceGrams > 0
+          ? 'surplus'
+          : 'shortage'
+        : differencePackages !== 0
+          ? differencePackages > 0
+            ? 'surplus'
+            : 'shortage'
+          : null;
   const reasons = actualPackages === null ? ['尚未录入实盘数，不计入差异行'] : [];
   return {
     id: JSON.stringify([
@@ -289,7 +300,13 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
     const rows = (await db.all(source.sql, source.values)).map(normalize);
     const totals = totalsOf(rows);
     const filtered = rows
-      .filter((row) => query.scope === 'all' || (row.actualPackages !== null && row.differenceGrams !== null && row.differenceGrams !== 0))
+      .filter(
+        (row) =>
+          query.scope === 'all' ||
+          (row.differencePackages !== null &&
+            row.differenceGrams !== null &&
+            (row.differencePackages !== 0 || row.differenceGrams !== 0)),
+      )
       .filter((row) => query.direction === 'all' || row.direction === query.direction);
     const sign = query.sortDirection === 'asc' ? 1 : -1;
     const key = query.sortBy;
@@ -356,6 +373,7 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
       meta,
       summary: summaryData,
       related,
+      ...view,
       viewToken,
       rowTokens: Object.fromEntries(
         items.map((row) => [row.id, rowToken(row as unknown as Record<string, unknown>)]),

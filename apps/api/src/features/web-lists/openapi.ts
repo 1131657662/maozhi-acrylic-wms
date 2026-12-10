@@ -71,7 +71,7 @@ export const webListOperations: Operation[] = [
     method: 'get',
     path: '/web/stock/journal',
     summary:
-      'P9 库存流水报表：复用 stock_journal，按时间/货主/仓库/商品/层/类型/来源单筛选，返回同快照分页、合计、KPI、facet 与 emptyReason',
+      'P9 库存流水报表：复用 stock_journal；按上海入账日/货主/仓库/商品/层/类型/来源单筛选；asOf 同时是数据上界与快照水位（水位=asOf 前最大 id），期末结存上界 min(nextDay(toDay), asOf)；返回分页/合计/KPI/facet/emptyReason',
     query: stockJournalReportQuerySchema,
     response: stockJournalReportSchema,
     channel: 'web',

@@ -213,6 +213,8 @@ export interface DocumentEvent {
   ownerCode: string;
   warehouseCode: string;
   productCode: string;
+  /** 本地自然日（上海），用于按 fromDay/toDay 截断，而不是只按月。 */
+  day: string;
   month: string;
   family: LedgerEvent['family'];
   reverse: boolean;
@@ -230,6 +232,7 @@ export function postedDocumentEvents(cells: Cell[]): DocumentEvent[] {
           ownerCode: cell.ownerCode ?? '',
           warehouseCode: cell.warehouseCode,
           productCode: cell.productCode,
+          day: event.localTime.slice(0, 10),
           month: event.localTime.slice(0, 7),
           family: event.family,
           reverse: event.reverse,
@@ -261,7 +264,8 @@ export function applyDocumentCounts(
   const fromMonth = range.fromDay.slice(0, 7),
     toMonth = range.toDay.slice(0, 7);
   for (const event of events) {
-    const { month } = event;
+    const { day, month } = event;
+    if (day < range.fromDay || day > range.toDay) continue;
     if (month < fromMonth || month > toMonth) continue;
     const key =
       groupBy === 'owner'

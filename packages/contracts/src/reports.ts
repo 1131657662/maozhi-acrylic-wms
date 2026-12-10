@@ -203,6 +203,8 @@ export const reportCountVarianceTotalsSchema = z.strictObject({
 export type ReportCountVarianceTotals = z.infer<typeof reportCountVarianceTotalsSchema>;
 export const reportCountVarianceSchema = z.strictObject({
   facets: reportFacetsSchema,
+  // 与其它报表同口径字段；盘点差异没有收发存对账，故不返回 report（见 REPORTS_PAGE_SPEC §0.9）。
+  ...reportViewFields,
   total: integer,
   page: integer,
   pageSize: integer,
