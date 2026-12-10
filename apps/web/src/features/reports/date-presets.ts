@@ -26,6 +26,14 @@ export function reportDefaults(kind?: 'monthly') {
 export function stockSummaryDefaults() {
   return { ...reportDefaults('monthly'), groupBy: 'product' };
 }
+/** 库存流水默认近 12 个月：与界面「近 12 个月」一致，并收在流水接口 367 天上限内。 */
+export function stockLedgerDefaults() {
+  const { today } = dates();
+  return {
+    fromDay: new Date(Date.parse(today + 'T00:00:00Z') - 365 * DAY_MS).toISOString().slice(0, 10),
+    toDay: today,
+  };
+}
 export function derivedReportDefaults(): { scope: string; basis: string; fromDay: string; toDay: string };
 export function derivedReportDefaults(aging: true): {
   scope: string;

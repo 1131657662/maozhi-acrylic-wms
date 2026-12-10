@@ -22,6 +22,7 @@ import { StockDetailBackArrow } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
 import { downloadCsv } from './stock-detail-export';
 import { useStockProductDetail } from './use-stock-detail';
+import { stockLedgerHref } from '../reports/stock-ledger-link';
 
 export function ProductDetailPage() {
   const { token } = theme.useToken();
@@ -229,9 +230,7 @@ export function ProductDetailPage() {
 }
 
 function journalHref(productCode: string, warehouseCode?: string): string {
-  const search = new URLSearchParams({ productCode });
-  if (warehouseCode) search.set('warehouseCode', warehouseCode);
-  return `/stock/journal?${search}`;
+  return stockLedgerHref({ product: productCode, warehouse: warehouseCode });
 }
 
 const styles = {

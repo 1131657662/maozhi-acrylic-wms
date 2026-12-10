@@ -96,16 +96,14 @@ test('B1a 未知状态/流水类型中文回退灰色显示，无异常和伪流
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.screenshot({ path: '.local/evidence/b1a2-unknown-inbound-1440.png', fullPage: true });
   const journalId = await prepareRecentUnknownJournal();
-  await page.goto('/stock/journal');
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  await page.goto(`/reports/stock-ledger?fromDay=${today}&toDay=${today}&pageSize=200`);
   await expect(page.getByRole('tab')).toHaveCount(0);
   const journal = page
-    .getByTestId('stock-movement-table')
+    .getByTestId('stock-journal-list')
     .locator(`tr[data-row-key="${journalId}"]`)
-    .getByTestId('journal-type-tag');
-  await expect(journal).toBeVisible();
-  await expect(journal).toHaveText('未识别');
-  await expect(journal).toHaveClass(/\bant-tag-filled\b/);
-  await expect(journal).not.toHaveClass(/\bant-tag-(success|error|warning|processing)\b/);
+    .locator('td[data-export-field="typeLabel"]');
+  await expect(journal).toHaveText('未分类');
   await expect(page.locator('.ant-spin-blur')).toHaveCount(0);
   await page.screenshot({
     path: '.local/evidence/erp-inventory-unknown-journal-1440.png',

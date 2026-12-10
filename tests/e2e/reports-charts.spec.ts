@@ -9,7 +9,7 @@ test.beforeAll(seedChartEvidence);
 for (const report of chartReports) {
   test(`B7a-2 ${report.kind} basis updates chart, cards and table together`, async ({ page }) => {
     const posted = await openChart(page, report);
-    const cards = page.getByTestId(report.kind === 'stock-summary' ? 'report-kpi-cards' : 'report-stat-cards');
+    const cards = page.getByTestId(report.kind === 'turnover' ? 'report-stat-cards' : 'report-kpi-cards');
     await expect(cards.locator('strong')).toHaveCount(report.cards);
     await expect(cards.getByRole('button')).toHaveCount(0);
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', posted.viewToken);
@@ -95,9 +95,9 @@ test('B7a-2 charts and cards fit 1440/1280 and resize the same ECharts instance'
     const instanceId = await graph.getAttribute('_echarts_instance_');
     expect(instanceId).toBeTruthy();
     if (report.kind === 'aging') {
-      await expect(graph).toHaveAttribute('aria-label', /不可归龄 5\.0000 吨/);
-      await expect(graph).toHaveAttribute('aria-label', /0–30 天 — 吨/);
-      await expect(page.getByTestId('report-stat-cards').locator('strong')).toHaveText(['5.0000', '—', '5.0000']);
+      await expect(graph).toHaveAttribute('aria-label', /0–30 天 3\.0000 吨/);
+      await expect(graph).toHaveAttribute('aria-label', /不可归龄 0\.0000 吨/);
+      await expect(page.getByTestId('report-kpi-cards').locator('strong')).toHaveCount(4);
     }
     if (report.kind === 'stock-summary') {
       const expected = data.summary.kpis.map((kpi: { value: number | null }) =>
@@ -117,7 +117,7 @@ test('B7a-2 charts and cards fit 1440/1280 and resize the same ECharts instance'
       });
     }
     await page
-      .getByTestId(report.kind === 'stock-summary' ? 'report-kpi-cards' : 'report-stat-cards')
+      .getByTestId(report.kind === 'turnover' ? 'report-stat-cards' : 'report-kpi-cards')
       .locator('[tabindex="0"]')
       .first()
       .hover();

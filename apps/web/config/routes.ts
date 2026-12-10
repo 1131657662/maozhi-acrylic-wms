@@ -8,6 +8,7 @@ export default [
     icon: 'barChart',
     component: './reports/stock-summary',
   },
+  { path: '/reports/stock-ledger', name: '库存流水', icon: 'swap', component: './reports/stock-ledger' },
   { path: '/reports/monthly', name: '月度汇总', hideInMenu: true, component: './reports/monthly' },
   { path: '/reports/turnover', name: '周转率', icon: 'dashboard', component: './reports/turnover' },
   { path: '/reports/aging', name: '库存库龄', icon: 'history', component: './reports/aging' },
@@ -106,7 +107,6 @@ export default [
     hideInMenu: true,
     component: '../features/stock/product-detail-route',
   },
-  { path: '/stock/journal', name: '库存流水', hideInMenu: true, component: './stock-journal' },
   {
     path: '/audit',
     name: '操作记录',

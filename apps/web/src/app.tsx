@@ -90,7 +90,7 @@ function Brand() {
 /** `/stock` 是 `/stock/query` 的前缀；库存组按 pathname 精确/最近匹配，避免双高亮。 */
 function stockMenuSelection(pathname: string): string | undefined {
   if (pathname === '/stock') return '/stock';
-  if (pathname === '/stock/query' || pathname === '/stock/journal') return '/stock/query';
+  if (pathname === '/stock/query') return '/stock/query';
   if (pathname === '/stock/as-of') return '/stock/as-of';
   return undefined;
 }

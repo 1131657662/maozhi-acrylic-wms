@@ -1,0 +1,180 @@
+import { expect, type Page } from '@playwright/test';
+import { tonnes } from '@wms/contracts';
+import { test } from './list-test';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+
+const ledgerQuery = 'fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P&pageSize=50';
+const rows = (page: Page) =>
+  page
+    .getByTestId('stock-journal-list')
+    .locator('tbody tr[data-row-key]:has(td[data-export-field])');
+
+function kpiValue(data: { summary: { kpis: { key: string; value: number | null; unit: string }[] } }, key: string) {
+  const kpi = data.summary.kpis.find((item) => item.key === key);
+  if (kpi?.value === null || kpi?.value === undefined) return '—';
+  return kpi.unit === 'ratio' ? `${(kpi.value * 100).toFixed(1)}%` : tonnes(kpi.value);
+}
+
+test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、行抽屉前后值与依据、1440/1280 无横滚', async ({
+  page,
+}) => {
+  const pending = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith('/web/stock/journal') && response.status() === 200,
+  );
+  await page.goto('/reports/stock-ledger?' + ledgerQuery);
+  const data = (await (await pending).json()).data;
+  await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
+  await expect(rows(page)).toHaveCount(data.items.length);
+  expect(data.items.length).toBeGreaterThanOrEqual(5);
+
+  const cards = page.getByTestId('report-kpi-cards').locator('[data-kpi-key]');
+  await expect(cards).toHaveCount(4);
+  for (const [key, kpiKey] of [
+    ['movementCount', 'movementCount'],
+    ['inboundGrams', 'inboundGrams'],
+    ['outboundGrams', 'outboundGrams'],
+    ['closingGrams', 'closingGrams'],
+  ] as const) {
+    const kpi = data.summary.kpis.find((item: { key: string }) => item.key === kpiKey);
+    const expected =
+      kpiKey === 'movementCount'
+        ? (kpi?.value ?? 0).toLocaleString('zh-CN')
+        : kpiValue(data, kpiKey);
+    await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expected);
+  }
+  await expect(page.getByTestId('report-context-bar')).toBeVisible();
+  await expect(page.getByTestId('report-watermarks')).toContainText('流水水位');
+  await expect(page.getByTestId('report-related')).toBeVisible();
+
+  const shell = page.getByTestId('stock-journal-table-shell');
+  for (const [key, label] of [
+    ['createdAt', '时间'],
+    ['typeLabel', '业务类型'],
+    ['directionLabel', '方向'],
+    ['sourceNo', '来源单号'],
+    ['warehouseName', '仓库'],
+    ['inventoryLayerLabel', '库存层'],
+    ['productName', '商品名称'],
+    ['packagesDelta', '变动（包）'],
+    ['gramsDelta', '变动（吨）'],
+    ['afterPackages', '变动后（包）'],
+    ['afterGrams', '变动后（吨）'],
+    ['checkState', '完整性'],
+  ])
+    await expect(shell.locator(`thead th[data-column-key="${key}"]`)).toContainText(label);
+  await expect(page.getByTestId('resize-createdAt')).toBeVisible();
+
+  const first = rows(page).first();
+  const firstId = await first.getAttribute('data-row-key');
+  const item = data.items.find((row: { id: string }) => row.id === firstId);
+  await first.locator('td[data-export-field="productName"]').click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText('库存流水依据');
+  await expect(page.getByTestId('journal-drawer-before')).toContainText(/包 \/|件 \/|—/);
+  await expect(page.getByTestId('journal-drawer-delta')).toContainText(/包 \/|件 \//);
+  await expect(page.getByTestId('journal-drawer-after')).toContainText(/包 \/|件 \/|—/);
+  await expect(drawer).toContainText('来源单');
+  await expect(drawer).toContainText(item.sourceNo || '未关联来源单');
+  await expect(drawer).toContainText('依据 / 原因');
+  await expect(drawer).toContainText(item.reason || '历史记录未提供原因');
+  expect(await page.locator('body').innerText()).not.toMatch(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i);
+  await drawer.getByRole('button', { name: '关闭' }).click();
+  await expect(drawer).toBeHidden();
+
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({
+      path: `.local/evidence/reports-redesign/reports-ledger-${width}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+});
+
+test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持的条件下拉时提示并丢弃', async ({ page }) => {
+  await page.goto('/reports/stock-ledger?' + ledgerQuery);
+  await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
+
+  const pageResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith('/web/stock/journal') &&
+      new URL(response.url()).searchParams.get('page') === '2',
+  );
+  await page.locator('.ant-pagination-next button').click();
+  expect((await pageResponse).status()).toBe(200);
+  await expect(page).toHaveURL(/page=2/);
+
+  const sortResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith('/web/stock/journal') &&
+      new URL(response.url()).searchParams.get('sortBy') === 'createdAt' &&
+      Boolean(new URL(response.url()).searchParams.get('direction')),
+  );
+  await page.locator('thead th[data-column-key="createdAt"]').click();
+  expect((await sortResponse).status()).toBe(200);
+  await expect(page).toHaveURL(/sortBy=createdAt/);
+
+  await page.goto('/reports/stock-ledger?' + ledgerQuery);
+  await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: '更多筛选' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByLabel('库存层').click();
+  const layerRequest = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith('/web/stock/journal') &&
+      new URL(response.url()).searchParams.get('layer') === 'bucket',
+  );
+  await page.locator('.ant-select-dropdown').last().getByText('件重桶层', { exact: true }).click();
+  const layerData = (await (await layerRequest).json()).data;
+  await expect(page).toHaveURL(/layer=bucket/);
+  for (const row of layerData.items) expect(row.inventoryLayer).toBe('bucket');
+  await drawer.getByRole('button', { name: '关闭' }).click();
+  await expect(drawer).toBeHidden();
+
+  const droppedRequest = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith('/web/stock/journal'),
+  );
+  await page.goto('/reports/stock-ledger?' + ledgerQuery + '&basis=restated&cutoffDay=2026-03-31');
+  const droppedUrl = new URL((await droppedRequest).url());
+  expect(droppedUrl.searchParams.get('basis')).toBeNull();
+  expect(droppedUrl.searchParams.get('cutoffDay')).toBeNull();
+  await expect(page.getByTestId('ledger-dropped-conditions')).toContainText('已忽略本页不支持的条件');
+  await expect(page.getByTestId('ledger-dropped-conditions')).toContainText('统计方式');
+});
+
+test('P9-2 库存流水导出使用 stock-journal kind 且与屏幕同筛选', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/reports/stock-ledger?' + ledgerQuery);
+  await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: '导出', exact: true }).click();
+  await page.getByRole('radio', { name: /^全部筛选结果/ }).check();
+  const created = page.waitForResponse(
+    (response) => response.url().endsWith('/web/exports') && response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: '生成 XLSX' }).click();
+  const response = await created;
+  expect(response.status()).toBe(202);
+  const body = response.request().postDataJSON() as {
+    kind: string;
+    query: Record<string, string>;
+    columns: string[];
+  };
+  expect(body.kind).toBe('stock-journal');
+  expect(body.query.product).toBe('RPT-P');
+  expect(body.query.fromDay).toBe('2026-01-01');
+  expect(body.columns[0]).toBe('createdAt');
+  const job = (await response.json()).data as { id: string; kind: string };
+  expect(job.kind).toBe('stock-journal');
+  await page.request.post(`/api/v1/web/exports/${job.id}/cancel`, { headers: { Origin: E2E_WEB_ORIGIN } });
+});
+
+test('P9-2 库存组入口改指库存流水报表，不再使用退役的 /stock/journal 页面', async ({ page }) => {
+  await page.goto('/stock/query?pageSize=20');
+  const entry = page.getByTestId('stock-all-movements');
+  await expect(entry).toBeVisible({ timeout: 20000 });
+  await expect(entry).toHaveAttribute('href', /\/reports\/stock-ledger\?/);
+  await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+});

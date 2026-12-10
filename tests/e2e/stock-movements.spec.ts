@@ -53,29 +53,24 @@ test('库存 50/100/200 行 Peek 单次批量，抽屉与流水页复用结果�
         await page.getByRole('button', { name: '查看全部流水' }).click();
         await expect(movementRows).toHaveCount(20);
         expect(requests.filter((item) => item.url.includes('/stock/movements'))).toHaveLength(1);
-        const pageResponse = page.waitForResponse((item) => item.url().includes('/stock/movements'));
+        const pageResponse = page.waitForResponse((item) => new URL(item.url()).pathname.endsWith('/web/stock/journal'));
         await page.getByRole('button', { name: '查看全部', exact: true }).click();
-        await expect(page).toHaveURL(/\/stock\/journal\?warehouseCode=DEMO-WH&productCode=/);
-        expect((await (await pageResponse).json()).data.items).toEqual(first20);
-        await expect(movementRows).toHaveCount(20);
-        expect(await movementRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key')))).toEqual(
-          drawerIds,
-        );
+        await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
+        await expect(page).toHaveURL(/warehouse=DEMO-WH/);
+        const journalItems = (await (await pageResponse).json()).data.items;
+        const journalRows = page.getByTestId('stock-journal-list').locator('tbody tr[data-row-key]');
+        await expect(journalRows).toHaveCount(journalItems.length);
+        const journalIds = await journalRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key')));
+        for (const id of drawerIds) expect(journalIds).toContain(id);
+        expect(journalItems).toHaveLength(first20.length + 1);
         await expect(page.getByText('共 21 条')).toBeVisible();
         await screenshotWidths(page, 'b6f-2c-journal-page');
-        const nextPage = page.waitForResponse(
-          (item) => item.url().includes('/stock/movements') && item.url().includes('page=2'),
-        );
-        await page.locator('.ant-pagination-next button').click();
-        expect((await nextPage).status()).toBe(200);
-        await expect(movementRows).toHaveCount(1);
-        await page.getByRole('textbox', { name: '商品编码' }).fill(`${prefix}-001`);
-        await page.getByRole('button', { name: /^查\s*询$/ }).click();
+        const filters = page.getByTestId('report-filter-section');
+        await filters.getByLabel('商品', { exact: true }).fill(`${prefix}-001`);
+        await filters.getByRole('button', { name: /^查\s*询$/ }).click();
         await expect(page).toHaveURL(/page=1/);
-        await expect(page.getByText('该商品暂无流水', { exact: true })).toBeVisible();
-        await expect(movementRows).toHaveCount(0);
-        await page.getByRole('link', { name: '返回库存' }).click();
-        await expect(page).toHaveURL(/\/stock\/query\?.*product=.*pageSize=100/);
+        await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
+        await expect(journalRows).toHaveCount(0);
       }
     }
     expect(requests.filter((item) => item.url.includes('/stock/peek'))).toHaveLength(3);

@@ -8,13 +8,14 @@ import { fontSize, spacing } from '../../theme/design-tokens';
 import { overviewCopy } from './overview-copy';
 import { overviewTime, signedPackages } from './overview-format';
 import { stockPageCopy } from './stock-copy';
+import { stockLedgerHref } from '../reports/stock-ledger-link';
 
 export function OverviewMovements({ rows }: { rows: StockOverviewMovement[] }) {
   return (
     <section data-testid="overview-recent-movements" style={styles.section}>
       <SectionTitle
         title={overviewCopy.movements}
-        extra={<Link to="/stock/journal">{overviewCopy.allMovements} →</Link>}
+        extra={<Link to={stockLedgerHref()}>{overviewCopy.allMovements} →</Link>}
       />
       <Table<StockOverviewMovement>
         rowKey="id"

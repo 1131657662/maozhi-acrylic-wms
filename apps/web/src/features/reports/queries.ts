@@ -4,6 +4,7 @@ import {
   reportStockSummarySchema,
   reportTurnoverSchema,
   reportAgingSchema,
+  stockJournalReportSchema,
 } from '@wms/contracts';
 import { request } from '../../api/client';
 import type { ListParams } from '../web-lists/keys';
@@ -16,6 +17,10 @@ export const reportKeys = createQueryKeys('reports', {
   stockSummary: (params: ListParams) => ({
     queryKey: [params],
     queryFn: () => request(`/web/reports/stock-summary?${new URLSearchParams(params)}`, reportStockSummarySchema),
+  }),
+  stockJournal: (params: ListParams) => ({
+    queryKey: [params],
+    queryFn: () => request(`/web/stock/journal?${new URLSearchParams(params)}`, stockJournalReportSchema),
   }),
   turnover: (params: ListParams) => ({
     queryKey: [params],

@@ -142,12 +142,12 @@ test('P1_2 看板与库存流水的未知货主给出专用清除动作', async 
   await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
   await expect(page.getByTestId('analysis-content')).toBeVisible();
 
-  await page.goto('/stock/journal?owner=NOPE');
+  await page.goto('/reports/stock-ledger?owner=NOPE');
   const journalAlert = page.getByRole('alert').filter({ hasText: ownerCopy.unknown });
   await expect(journalAlert).toBeVisible();
   await journalAlert.getByRole('button', { name: ownerCopy.clear }).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
-  await expect(page.getByTestId('stock-movement-table')).toBeVisible();
+  await expect(page.getByTestId('stock-journal-list')).toBeVisible();
 });
 
 test('P1_2 库存概览显示货主列，默认全部货主时每行可区分', async ({ page }) => {

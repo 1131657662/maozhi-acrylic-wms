@@ -1,5 +1,11 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { listFields, listCellText, type ReportKind } from '@wms/contracts';
+import {
+  listFields,
+  listCellText,
+  type ReportAgingRow,
+  type ReportKind,
+  type StockJournalReportRow,
+} from '@wms/contracts';
 import { Tooltip } from 'antd';
 import { OverflowText } from '../../components/OverflowText';
 import { Link } from '@umijs/max';
@@ -74,4 +80,101 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
       return <OverflowText text={text} />;
     },
   }));
+}
+
+/** 库存库龄：按 §0.6 固定首屏列顺序；截止库存/覆盖率默认可见（合同字段默认隐藏，不改契约）。 */
+export function agingColumns(params: ListParams = {}): ProColumns<ReportAgingRow>[] {
+  const base = reportColumns<ReportAgingRow>('report-aging', params),
+    byKey = new Map(base.map((column) => [String(column.dataIndex), column])),
+    widths: Record<string, number> = {
+      warehouseName: 92,
+      productName: 124,
+      closingGrams: 112,
+      age0To30Grams: 82,
+      age31To90Grams: 82,
+      age91To180Grams: 82,
+      age181To365Grams: 82,
+      ageOver365Grams: 82,
+      unagedGrams: 96,
+      coverage: 112,
+      checkState: 92,
+    },
+    order = [
+      'warehouseName',
+      'productName',
+      'closingGrams',
+      'age0To30Grams',
+      'age31To90Grams',
+      'age91To180Grams',
+      'age181To365Grams',
+      'ageOver365Grams',
+      'unagedGrams',
+      'coverage',
+      'checkState',
+    ],
+    columns = order.flatMap((key) => {
+      const column = byKey.get(key);
+      if (!column) return [];
+      // 这两个合同字段在报表默认列里是隐藏的；库龄页将它们作为核心结论列固定可见，其余列仍可自由切换。
+      const sized = { ...column, width: widths[key] ?? column.width };
+      return key === 'closingGrams' || key === 'coverage'
+        ? [{ ...sized, disable: { checkbox: true } }]
+        : [sized];
+    });
+  return [
+    ...columns,
+    ...base.filter(
+      (column) =>
+        !order.includes(String(column.dataIndex)) && String(column.dataIndex) !== 'adjustmentSummary',
+    ),
+  ];
+}
+
+/** 库存流水：列 key 与 `listFields['stock-journal']` 一致，屏幕列名、导出列和 viewToken 同源。 */
+export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
+  const fields = new Map(listFields['stock-journal'].map((field) => [field.key, field])),
+    widths: Record<string, number> = {
+      createdAt: 150,
+      typeLabel: 88,
+      directionLabel: 60,
+      sourceNo: 130,
+      warehouseName: 112,
+      inventoryLayerLabel: 78,
+      productName: 132,
+      packagesDelta: 92,
+      gramsDelta: 96,
+      afterPackages: 92,
+      afterGrams: 96,
+      checkState: 88,
+    },
+    keys = [
+      'createdAt',
+      'typeLabel',
+      'directionLabel',
+      'sourceNo',
+      'warehouseName',
+      'inventoryLayerLabel',
+      'productName',
+      'packagesDelta',
+      'gramsDelta',
+      'afterPackages',
+      'afterGrams',
+      'checkState',
+    ];
+  return keys.flatMap((key) => {
+    const field = fields.get(key);
+    if (!field) return [];
+    return [
+      {
+        title: field.label,
+        dataIndex: key,
+        key,
+        width: widths[key] ?? Math.min(176, Math.max(84, field.width * 6)),
+        align: field.type === 'integer' || field.type === 'tonnes' ? 'right' : undefined,
+        sorter: key === 'createdAt',
+        fixed: key === 'checkState' ? 'right' : undefined,
+        ellipsis: { showTitle: false },
+      } satisfies ProColumns<StockJournalReportRow>,
+    ];
+  });
 }

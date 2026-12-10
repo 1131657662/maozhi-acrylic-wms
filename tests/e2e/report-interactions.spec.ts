@@ -113,7 +113,9 @@ test('B7a-3 turnover row explains numerator and aging band stays independent wit
   await expect(historical).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText(reason);
   await expect(cell.getByRole('link')).toHaveCount(0);
-  const bandTarget = await samePage(page, () => page.getByTestId('report-stat-cards').getByRole('link').nth(2).click());
+  const bandTarget = await samePage(page, () =>
+    page.locator('[data-kpi-key="unagedGrams"]').getByRole('link').click(),
+  );
   await expect(bandTarget).toHaveURL(/band=unagedGrams/);
   await expect(recordRows(bandTarget, 'aging')).toHaveCount(1);
 });

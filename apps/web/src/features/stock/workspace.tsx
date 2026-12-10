@@ -27,6 +27,7 @@ import { useStockPeek } from './use-stock-peek';
 import { MovementDrawer } from './movement-drawer';
 import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { reportInteractionCopy } from '../reports/interaction-copy';
+import { stockLedgerHref } from '../reports/stock-ledger-link';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
 import { ProductMasterField, WarehouseMasterField } from './stock-master-fields';
@@ -280,7 +281,7 @@ function stockListConfig(
     ),
     extra: (
       <Toolbar>
-        <Link to="/stock/journal" data-testid="stock-all-movements">
+        <Link to={stockLedgerHref()} data-testid="stock-all-movements">
           查看全部流水
         </Link>
         <span data-testid="stock-source-label">

@@ -20,6 +20,7 @@ const itemHrefs = [
   '/exceptions',
   '/reports/details',
   '/reports/stock-summary',
+  '/reports/stock-ledger',
   '/reports/aging',
   '/reports/turnover',
   '/statements',
@@ -52,7 +53,7 @@ test('侧栏六组顺序、组内项顺序与组标题不可跳转', async ({ pa
 
 test('64px 折叠再展开后刷新，六组记忆保持全部展开', async ({ page }) => {
   await page.goto('/inbound');
-  await expect(menu(page).locator('a:visible')).toHaveCount(20);
+  await expect(menu(page).locator('a:visible')).toHaveCount(21);
   const toggle = side(page).locator('[class*="sider-collapsed-button"]');
   await toggle.click();
   await expect(side(page)).toHaveCSS('width', '64px');
@@ -60,7 +61,7 @@ test('64px 折叠再展开后刷新，六组记忆保持全部展开', async ({ 
   await expect(side(page)).toHaveCSS('width', '208px');
   await page.reload();
   await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(6);
-  await expect(menu(page).locator('a:visible')).toHaveCount(20);
+  await expect(menu(page).locator('a:visible')).toHaveCount(21);
 });
 
 test('收起一组后折叠 64px 再展开并刷新，该组仍收起且其余展开', async ({ page }) => {
@@ -77,7 +78,7 @@ test('收起一组后折叠 64px 再展开并刷新，该组仍收起且其余�
   await expect(menu(page).locator('a:visible')).toHaveCount(15);
   await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toBeHidden();
   await side(page).getByText('报表分析', { exact: true }).click();
-  await expect(menu(page).locator('a:visible')).toHaveCount(20);
+  await expect(menu(page).locator('a:visible')).toHaveCount(21);
 });
 
 test('消息中心不在侧栏，页头铃铛是唯一入口', async ({ page }) => {

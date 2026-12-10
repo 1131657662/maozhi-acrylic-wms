@@ -93,17 +93,20 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
   expect((await refreshedPeek).status()).toBe(200);
   await expect(page.getByTestId('stock-peek')).toContainText('库存调整');
   await expect(page.getByTestId('stock-peek').locator('tbody tr[data-row-key]')).toHaveCount(1);
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   await page.goto(
-    `/stock/journal?warehouseCode=${encodeURIComponent(cell.warehouseCode)}&productCode=${encodeURIComponent(cell.productCode)}`,
+    `/reports/stock-ledger?fromDay=${today}&toDay=${today}&warehouse=${encodeURIComponent(
+      cell.warehouseCode,
+    )}&product=${encodeURIComponent(cell.productCode)}&pageSize=50`,
   );
   const journalRow = page
-    .getByTestId('stock-movement-table')
-    .getByRole('row')
-    .filter({ hasText: '库存调整' })
+    .getByTestId('stock-journal-list')
+    .locator('tbody tr[data-row-key]')
+    .filter({ hasText: '人工调整' })
     .first();
-  await expect(journalRow).toContainText('库存调整');
-  await expect(journalRow).toContainText('2 包');
-  await expect(journalRow).toContainText('0.2500');
+  await expect(journalRow.locator('td[data-export-field="typeLabel"]')).toHaveText('人工调整');
+  await expect(journalRow.locator('td[data-export-field="packagesDelta"]')).toHaveText('2');
+  await expect(journalRow.locator('td[data-export-field="gramsDelta"]')).toHaveText('0.2500');
   return {
     result,
     body: saved.request().postDataJSON(),

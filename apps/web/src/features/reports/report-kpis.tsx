@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Tooltip, theme } from 'antd';
 import { Link } from '@umijs/max';
 import type { ReportKpi, ReportSummary } from '@wms/contracts';
-import { tonnes } from '@wms/contracts';
+import { tonnes, type ReportAgingChart } from '@wms/contracts';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { Card } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
@@ -239,6 +239,96 @@ export function stockSummaryKpiCards(
       formula: copy.differenceFormula,
       tone: differenceValue !== null && differenceValue !== 0 ? 'error' : 'default',
       href: '#report-reconciliation',
+    },
+  ];
+}
+
+/** 库存流水 4 个结论：本期变动笔数、本期入库、本期出库、期末结存（未知不补 0）。 */
+export function journalKpiCards(
+  summary: ReportSummary | undefined,
+  hrefs: { inbound: string; outbound: string; closing: string },
+): ReportKpiCard[] {
+  const kpis = kpisByKey(summary);
+  const pair = (packagesKey: string, gramsKey: string) =>
+    `${countText(kpis[packagesKey]?.value)} ${copy.packages} · ${gramsText(kpis[gramsKey]?.value)} ${copy.tonnes}`;
+  return [
+    {
+      key: 'movementCount',
+      label: copy.journalMovementCount,
+      value: countText(kpis.movementCount?.value),
+      detail: copy.journalMovementCountDetail,
+      formula: copy.journalMovementCountFormula,
+    },
+    {
+      key: 'inboundGrams',
+      label: copy.journalInbound,
+      value: gramsText(kpis.inboundGrams?.value),
+      detail: pair('inboundPackages', 'inboundGrams'),
+      formula: copy.inboundFormula,
+      href: hrefs.inbound,
+    },
+    {
+      key: 'outboundGrams',
+      label: copy.journalOutbound,
+      value: gramsText(kpis.outboundGrams?.value),
+      detail: pair('outboundPackages', 'outboundGrams'),
+      formula: copy.outboundFormula,
+      href: hrefs.outbound,
+    },
+    {
+      key: 'closingGrams',
+      label: copy.journalClosing,
+      value: gramsText(kpis.closingGrams?.value),
+      detail: pair('closingPackages', 'closingGrams'),
+      reason: kpis.closingGrams?.reason,
+      formula: copy.journalClosingFormula,
+      href: hrefs.closing,
+    },
+  ];
+}
+
+/** 库存库龄 4 个结论：截止库存、超 90 天占比、不可归龄、可归龄覆盖率（未知不补 0/不推测）。 */
+export function agingKpiCards(
+  summary: ReportSummary | undefined,
+  chart: ReportAgingChart | undefined,
+  hrefs: { over90?: string; unaged?: string },
+): ReportKpiCard[] {
+  const kpis = kpisByKey(summary);
+  return [
+    {
+      key: 'closingGrams',
+      label: copy.agingClosing,
+      value: gramsText(kpis.closingGrams?.value),
+      reason: kpis.closingGrams?.reason,
+      formula: copy.agingClosingFormula,
+    },
+    {
+      key: 'over90',
+      label: copy.agingOver90,
+      value: chart?.over90Percent == null ? copy.unknown : `${chart.over90Percent}%`,
+      detail:
+        kpis.over90Grams?.value == null
+          ? copy.agingOver90DetailUnknown
+          : `${gramsText(kpis.over90Grams.value)} ${copy.tonnes}`,
+      reason: kpis.over90Grams?.reason,
+      formula: copy.agingOver90Formula,
+      ...(hrefs.over90 ? { href: hrefs.over90 } : {}),
+    },
+    {
+      key: 'unagedGrams',
+      label: copy.agingUnaged,
+      value: gramsText(kpis.unagedGrams?.value),
+      reason: kpis.unagedGrams?.reason,
+      formula: copy.agingUnagedFormula,
+      ...(hrefs.unaged ? { href: hrefs.unaged } : {}),
+    },
+    {
+      key: 'coverage',
+      label: copy.agingCoverage,
+      value: kpiValueText(kpis.coverage),
+      detail: kpis.coverage?.value == null ? undefined : copy.agingCoverageDetail,
+      reason: kpis.coverage?.reason,
+      formula: copy.agingCoverageFormula,
     },
   ];
 }

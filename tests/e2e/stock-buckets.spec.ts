@@ -152,13 +152,17 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
 
   await screenshotWidths(page, 'p3-3b1-stock-buckets');
   // P3-3b1 t6 F3：完整时间线在流水页展示层标记与件数/克重，桶入库不再显示 0 包/0 吨。
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   await page.goto(
-    `/stock/journal?warehouseCode=${encodeURIComponent(warehouse.code)}&productCode=${encodeURIComponent(product.id)}&owner=DEMO-SUPPLIER`,
+    `/reports/stock-ledger?fromDay=${today}&toDay=${today}&warehouse=${encodeURIComponent(
+      warehouse.code,
+    )}&product=${encodeURIComponent(product.id)}&pageSize=50`,
   );
-  const recent = page.getByTestId('stock-movement-table');
-  await expect(recent).toContainText('件重桶');
-  await expect(recent).toContainText('2 件');
-  await expect(recent).toContainText(tonnes(611000));
+  const recent = page.getByTestId('stock-journal-list');
+  const bucketRow = recent.locator('tbody tr[data-row-key]').filter({ hasText: '件重桶层' }).first();
+  await expect(bucketRow.locator('td[data-export-field="inventoryLayerLabel"]')).toHaveText('件重桶层');
+  await expect(bucketRow.locator('td[data-export-field="packagesDelta"]')).toHaveText('2');
+  await expect(bucketRow.locator('td[data-export-field="gramsDelta"]')).toHaveText(tonnes(611000));
   console.log(
     'P3_3B1_WEB_BUCKETS',
     JSON.stringify({ product: product.name, batchNo: batch.batchNo, pieces: 2, grams: 611000 }),
