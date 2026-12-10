@@ -86,6 +86,7 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | FL-18 | `period-close.spec.ts:161`（断言在 `:181`「关账生成版本与记录」用例内） | P5-2 L3 R2 主套件 **455 passed + 1 failed**：用例关闭 `monthsBack(19)=2025-05` 后断言关账记录含「合成仓库 2 包 / 0.6050 吨」，实得 v1 快照 **「合成仓库 -28 包 / -8.3950 吨」**。根因：关账快照按 `effective_date <= 期末` 累积全部库存流水；FL-17 修复把 P5-2 夹具改到 `periodBack(24)=2024-12` 后，其已确认出库流水（净 -30 包）落在 2025-05 期末之前，被计入 period-close 的全局合计；period-close 用例假设仓库合计只含自身 seed 的 2 包。**关账快照口径按设计正确；失败为跨 spec 测试数据相互作用** | **测试 / 共享状态**（period-close 断言全局仓库合计、未限定本 spec 商品；P5-2 专用历史月份早于其期末；非产品关账/快照缺陷） | 失败 ×1（`aa3bdf23` L3 R2，主套件 456 例：455 passed + 1 failed，53.6m/3215755ms，`retries=0`；目录 20/20） | 未用（L3 首跑不启用重试） | **确定性复现**：`p5-2 → period-close` 顺序单跑 **10 passed / 1 failed**（同一 -28 值）；`period-close` 单跑 **5/5**。**修复 `c53d3057`**：P5-2 专用月份改 `periodBack(14)=2025-10`（晚于 16–20 月窗口）→ p5-2 **6/6**、period-close **5/5**、顺序 **11/11 × 2 = 22/22** | 不适用（同用例 `--repeat-each=5` 在未清理库上 1 pass + 4 fail，失败点为第 2 次起 period 已 v2 的自身非幂等，非本根因；见 `.local/evidence/p5-2-t8-fl18-repeat5.log`） | 冻结 `.local/evidence/p5-2-t8-l3r2-e2e/`（`failure/` trace+error-context+截图、`main.log`、`summary.json`、`catalog.log`、`catalog.json`）、`.local/evidence/p5-2-t8-l3r2-e2e-aa3bdf23.log`；隔离 `.local/evidence/p5-2-t8-fl18-*.log`、`p5-2-t8-fl18/`；T27 验证 `.local/p5-2-t27-e2e-{p52,period,order,order2}.log` | **已关闭（2026-12-07）**：修复 `c53d3057`（仅测试），p5-2 6/6、period-close 5/5、顺序 22/22；**L3 R3（`c53d3057`）主 456/456 + 目录 20/20 全绿**，按关闭标准关闭 |
 | FL-19 | `stock-as-of.spec.ts:76`（等待在 `:71` `search()` 的 `waitForResponse`） | P6-1 L3 R3（`d8984ce2`）主套件 **472 passed + 2 failed**：第二次点「查询」后 30s 内未等到 as-of 响应（`waitForResponse` 超时）；同页其余用例通过。长套件负载下的请求/响应等待时序；非产品库存/接口/截止口径缺陷（隔离 5/5 通过） | **环境/测试（长套件负载下的响应等待时序）** | 失败 ×1（L3 R3 主 472/474，56.0m/3362456ms，`retries=0`；目录 20/20） | 未用（L3 首跑不启用重试） | 失败用例 `--grep "截止库存独立 URL" --repeat-each=5` **5/5 passed（50.5s）**；整 spec repeat5 的 21 passed/4 failed 均落在「服务端分页/排序」用例（repeat 复用同库重复播种的非幂等假失败），不是本用例复现 | **5/5** | 冻结 `.local/evidence/p6-1-t18-l3-r3/`（`main.log`、`report.json`、`summary.json`、失败截图/error-context/trace、`isolate-stock-as-of-single-repeat5.log`、`isolate-stock-as-of-repeat5.log`） | **开放（新增，2026-12-08）**：仅一次全量复现，隔离 5/5 未复现，按 §1.1 不关闭；后续若按例外合并须用户明确批准 |
 | FL-20 | `b6i4-resize-performance.spec.ts:27` inbound/outbound 长任务 | P6-3 L3 R2（`59b1667e`）主套件 **474 passed + 3 failed**：B6i-4 inbound 出现 1 个 `longtask` **58 ms**，超过 `>50ms` 断言；同轮 list-ux 两条 51 ms 见 FL-09。非 P6-3 页面路径（本批未改该 spec/列表拖拽） | **环境 / 性能阈值（机器负载；1–8 ms 超出 50 ms）** | 失败 ×1（P6-3 L3 R2 主 474/477，60.3m/3615265ms，`retries=0`；目录 20/20） | 未用（L3 首跑不启用重试） | 同轮两条 spec ×5 共 20 次运行 **9 passed / 11 failed**（含本 spec），失败值 51–58 ms；未单独拆本 spec 复现率 | 本 spec inbound/outbound 各 5 次中多次复现（与 FL-09 同轮合计 11 failed） | 冻结 `.local/evidence/p6-3-t7-l3-r2/`（`main.log`、`report.json`、`summary.json`、3 条失败截图/error-context/trace、`isolate-longtask-repeat5.log`） | **开放观察（新增，2026-12-08）**：性能阈值项，与 FL-09 同族；用户 2026-12-08 按 1–8 ms 性能/环境例外接受 P6-3 验收，但**不关闭、不改 50 ms 阈值** |
+| FL-21 | `stock-three-pages.spec.ts:341`（主数据商品下拉 `productCode` poll） | P10 T2 子批定向首跑 **32/33**：poll `productCode` 5s 超时，疑似主数据下拉异步/全量共享状态；同 spec 其余用例通过 | **测试/共享状态（疑似，证据缺口未确认）** | 失败 ×1（T2 定向 32/33，`retries=0`） | 未用（子批定向不启用重试） | 失败用例 `--repeat-each=2` **2/2** 通过；整文件重跑 **10/10** 通过（T2 交接记录） | 未跑（按 §1.1 不得据此关闭） | **首跑日志未单独冻结（证据缺口，T2 交接仅文字记录）**；隔离 2/2 与整文件 10/10 为 T2 记录 | **开放（2026-12-11 登记）**：首跑 1 次、隔离未复现；evidence 缺口使根因**不可完全归因**，不得合并前忽略；P10 组级 L3 若再复现按纪律冻结并按 产品/测试/环境/共享状态 判定 |
 
 
 > W1（2026-11-30）已完成：主套件 **377/377 首跑全绿**（42.1 min，flaky=0）、目录套件 **20/20**（4.7 min），登录 5 次、MySQL 零新增告警、无 ECONNREFUSED。上表每一行均能指到 `.local/evidence/w1/` 或对应批次证据；「未复现」不等于已修，FL-04/05/07 保持开放并在 P1 批次跟踪。
@@ -360,4 +361,21 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **R3（用户批准 A）**：在含 T21 的新候选 SHA 上执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`）。按 P9R-14：若**仅剩** FL-09/11/13 与 catalog teardown 既有例外，记原始数字、**不写全绿、不关闭 FL**，候选冻结可交付；新增产品/确定性缺陷则停止报告；不再自动第 4 次。
 - **结果记录**：按 P9R-12/P9R-14，R3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p9-test-ledger.md` §L3 R3 与 `.local/evidence/p9-l3-r3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 R3 数字。
 - **既有 FL**：FL-05/09/11/13/14/19/20 等状态按本台账保持，本批不关闭任何 FL；FL-09/11/13 与 catalog teardown 的例外接受不等于关闭。
+- **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
+## P10 列表默认视图组（2026-12-11）
+
+### 子批定向/L2（非 L3）
+
+- P10 子批只做 `check:preflight` + `build` + 定向单测 + 定向 E2E + 评审，未跑完整 test/E2E。T7 定向 16/16（`list-default-view` 10/10、`inbound-list-toolbar` 3/3、`list-column-fixing` 3/3）；T9 独立复跑 `list-default-view` 15/15（`retries=0`、teardown 删库）；T4/T9 设计审计 10 页（1440/1280）通过。
+- **首跑失败 1 条**：`stock-three-pages.spec.ts:341`（T2 定向 32/33）已登记 **FL-21**（隔离 2/2、整文件 10/10；repeat5 未跑、首跑证据未单独冻结 → 未关闭，根因未确认）。
+- **既有 FL-09 同族**：`list-ux-a-resize.spec.ts:50` inbound/outbound longtask>50ms 在 P10 子批回归中出现（T2 记录），与 P9 台账同族，**非本批回归、不关闭**。
+
+### 组级 L3 轮次（候选 `codex/p10-candidate`）
+
+- **候选**：`master@6ade9c3b` 建 `codex/p10-candidate`，`--no-ff` 合并 `codex/p10-list-default-view@a7167078` + closeout docs（含 `P10_ACCEPTANCE`、`DECISION_LOG` P10-15、`PAGE_INVENTORY`/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AGENTS.md`/§20 回写、本台账 FL-21）；工作区 clean。
+- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175；先清端口与 `maozhi_test_*`）。
+- **结果记录**：按 P10-14/§20，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 L3 数字。
+- **失败处理**：失败即冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p10-l3/<轮次>/`，分类 产品/测试/环境/共享状态 并隔离（单 spec→单用例→`--repeat-each=5`），`repeat5` 不覆盖首次失败；修复落新 SHA 后重做**完整**组级 L3；同 SHA 同条件只允许一次常规 L3。
+- **既有 FL**：FL-05/09/11/13/14/19/20/21 等状态按本台账保持，本批不关闭任何 FL；FL-09/11/13 与 FL-21 的观察/例外接受不等于关闭。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**

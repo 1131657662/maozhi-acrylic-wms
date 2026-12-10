@@ -206,9 +206,9 @@
 - **任务**：T1 规格/设计+补审（pass）；T2 后端/契约/OpenAPI（`40ea6a14`，pass）；T3 P9-1 明细+收发存（`df21b237`，pass）；T4 P9-2 流水+库龄（`d3d7abdb`，pass）；T5 P9-3 周转+盘点差异（`f72282fd`，pass）；T10 删除 monthly 过渡（`b4497df8`，pass）；T11/T12 F1 依据链接修复与复核（`9fbc4af6`，pass）；T13/T14 F-01…F-08 修复与复评（`8531c3d2`，pass）；T15/T16 F1–F4 修复与复评（`530e0d2b`，pass）；T17/T18 N-01…N-04 修复与复评（`5c20918c`，**pass**）；T9/T20/T22 候选+组级 L3+收口（R1/R2 未通过；T19/T21 修复；R3 用户批准 A，不 push）。
 - **边界/不做**：报表中心/收藏页/批次页/页内 tabs；库存余额另造报表页；库存估值/ABC/效期/作业效率/计费；新 UI/图表库/字体；P10/后续；主工作区；合并/push。**T9 只改 docs 与 `.local`（候选内 docs），不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`，不应用数据库，不合并/不 push；候选冻结后不再追加提交（含 docs）。**
 
-## P10 LIST-DEFAULT-VIEW（2026-12-10 **requirements 门禁通过；实现未开始**；基线 `master 6ade9c3b`；工作区 `.local/p10-work` / 分支 `codex/p10-list-default-view`）
+## P10 LIST-DEFAULT-VIEW（2026-12-11 **实现/评审/独立验证完成，候选与组级 L3 收口；未合并/未 push**；基线 `master 6ade9c3b`；工作区 `.local/p10-work` / 分支 `codex/p10-list-default-view`；子批 HEAD `a7167078`）
 
-- **口径**：[LIST_DEFAULT_VIEW_SPEC.md](LIST_DEFAULT_VIEW_SPEC.md)（页面/交互/存储/失效/验收）、[FILTER_DEFAULT_REQUIREMENT.md](FILTER_DEFAULT_REQUIREMENT.md)（需求核查）、`WEB_UX_SPEC` §12/§14.15、`PAGE_REDESIGN_SPEC`「列表默认视图（P10）」、`DECISION_LOG` P10-1…P10-14。
+- **口径**：[LIST_DEFAULT_VIEW_SPEC.md](LIST_DEFAULT_VIEW_SPEC.md)（页面/交互/存储/失效/验收）、[FILTER_DEFAULT_REQUIREMENT.md](FILTER_DEFAULT_REQUIREMENT.md)（需求核查）、`WEB_UX_SPEC` §12/§14.15、`PAGE_REDESIGN_SPEC`「列表默认视图（P10）」、`DECISION_LOG` P10-1…P10-15。
 - **需求一句话**：用户可把**某个已保存视图**设为默认；进入页面且 URL 无显式业务筛选时自动应用，顶部常显“默认视图：xxx × / 查看全部”。**每用户/每页最多一个显式默认**；不是逐字段默认、不是静默记住上次、不是组织级默认（Q2 继续生效）。
 - **基线事实（2026-12-10 只读核对）**：`master 6ade9c3b` 已含 P9 合并（`acaf7d96`）；`routes.ts` **38 path / 14 hideInMenu**、侧栏 **2/2/6/7/3/2=22**、报表分析 **7**；`apps/api/migrations` **114** 个文件、最新 **057**；预览按队长口径 P9。P9 段中的“未合并/收口中”为当时状态，不再作为当前事实。
 - **覆盖页面（10 页/10 kind）**：`/inbound`(`inbound`)、`/outbound`(`outbound`)、`/audit`(`audit`)、`/stock/query`(`stock`)、`/reports/details`(`report-details`)、`/reports/stock-summary`(`report-stock-summary`)、`/reports/stock-ledger`(`stock-journal`)、`/reports/aging`(`report-aging`)、`/reports/turnover`(`report-turnover`)、`/reports/count-variance`(`report-count-variance`)。`/stock`、`/stock/as-of`、`/statements`、`/stocktakes`、`/cycle-counts`、`/exceptions` 等当前不渲染保存视图入口，**不新增入口、不做默认视图**。
@@ -220,7 +220,8 @@
 - **验收**：P10-A1…A26 见 `LIST_DEFAULT_VIEW_SPEC` §8（设默认/每页唯一/URL 优先/非筛选键/首次查询无闪动/顶部条清除/退出默认态/菜单/取消/重命名/删除/同名覆盖/停用仓库货主/无法识别/用户与页面隔离/清存储/存储不可写/双宽/10 页矩阵/已知限制/无迁移/计数/测试同步/组级门禁）。
 - **建议子批**（队长在合同中确认）：P10-1 公共能力（`use-list-views` 扩展 default/rename/失效解析、`use-list-state` 入口参数、顶部条、双外壳菜单、文案表）→ P10-2 逐页接入（10 页 + 报表壳插槽）→ P10-3 测试与设计审计（`list-default-view` spec、impact-map、`.local/p10-visual-audit.md`）→ P10-4 组级收口（候选分支、完整组级 L3、验收/台账/回写）。
 - **组级 L3/候选冻结**：子批只做冒烟+定向验证，**禁止完整 test/E2E**；全部子批+评审+设计审计通过后，由基线（默认 `master@6ade9c3b`）建候选分支 `--no-ff` 合并 `codex/p10-list-default-view`，候选含 **P6+P7+P8+P9+P10 累计代码 + 全部 closeout docs**；在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）；closeout docs 入候选、**L3 通过后不得追加提交（含 docs）**；失败冻结/分类/隔离、repeat5 不覆盖首次失败、修复落新 SHA 后重做完整 L3；同 SHA 一次、每批默认最多 2 次、第 3 次须队长/用户批准；数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/`；**L3 通过 ≠ FL 关闭 ≠ 可合并**，不私自 push/合并。详见 `AGENTS.md`「P10 组级 L3 与合并候选冻结」、`TEAM_TEST_GOVERNANCE` §20、`DECISION_LOG` P10-14。
-- **T1（本批）只改 docs**：不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`，不应用数据库，不合并/不 push；实现从 requirements 门禁通过后启动。
+- **执行状态（2026-12-11 T5）**：P10-1 公共能力 `cbb23e4b`、L2-01 列稳定性修复 `5c32f6db`、T4 评审修复 `a76706a6`/`fed6039f`（docs `a7167078`）完成，最终子批 HEAD **`a7167078`**；列稳定性首轮独立 L2 未通过（T3），修复后 T7 复验 **pass**；T4 设计审计 **pass**（10 页 aligned、principle gap 0），T4 评审 needs_revision（F-01/F-02 medium + F-03/F-04 low）修复后 T9 复评 **pass**（T9-01…T9-04 为 low residual，见 `P10_ACCEPTANCE` §6）。候选 `codex/p10-candidate` = `master 6ade9c3b` + `--no-ff` 合并 `a7167078` + closeout docs；实测 **38/14/22/7**、迁移 **114/057**、无 API/契约/迁移/权限/写链 diff。组级 L3 在候选 SHA 上执行一次；数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；验收记录 [P10_ACCEPTANCE.md](P10_ACCEPTANCE.md)。
+- **T1（文档门禁）口径保留**：不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`，不应用数据库，不合并/不 push；T5 收口只改 docs 与 `.local`。
 
 ## P11 资料与配置（2026-12-10 **文档归集入 master；实现未开始**）
 

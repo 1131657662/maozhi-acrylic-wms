@@ -210,6 +210,8 @@ P10 是**一个合并发布单元**（**列表默认视图 LIST-DEFAULT-VIEW**�
 7. **范围与不变量**：P10 **Web-only**——`apps/api`、`packages/contracts`、`apps/api/migrations` 零 diff（迁移 114/最新 057）；**不新增路由（含隐藏）/侧栏项/权限点/写链**，保持 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**；不改现有保存视图 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`，默认名用独立 key `b6b-list-default-view:${identity}:${kind}:v1`；不做逐字段默认、静默记忆上次、组织级/跨设备默认、P11/P12；超范围先停下报告。
 8. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P10 子批或候选；预览重建需用户明确要求。
 
+**P10 执行现状（2026-12-11 T5）**：P10-1 公共能力 `cbb23e4b`、L2-01 列稳定性修复 `5c32f6db`、T4 评审修复 `a76706a6`/`fed6039f`（docs `a7167078`）完成，最终子批 HEAD **`a7167078`**；T3 独立 L2 首轮未通过（默认视图隐藏列被 ProTable 初始化回显覆盖），T7 复验 **pass**；T4 设计审计 **pass**（10 页 aligned、principle gap 0），T4 评审 needs_revision（F-01/F-02 medium、F-03/F-04 low）经 T8 修复后 T9 复评 **pass**，T9-01…T9-04 为 **low residual**（不阻断，见 `P10_ACCEPTANCE` §6；T9-01 已按实现口径改规格，不改代码）。候选 `codex/p10-candidate` = `master 6ade9c3b` + `--no-ff` 合并 `codex/p10-list-default-view@a7167078` + closeout docs；实测 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**，迁移 **114（最新 057）**，`apps/api`/`packages/contracts`/`apps/api/migrations` 与 `routes.ts`/`sidebar-menu` 零 diff，无新依赖/权限/写链。组级 L3 在最终候选 SHA 上执行**一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`）；数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；合并与预览需用户明确批准。详见 `docs/P10_ACCEPTANCE.md`、`docs/DECISION_LOG.md` P10-15、`docs/TEAM_TEST_GOVERNANCE.md` §20.5。
+
 ### 设计理念审计（组级门禁，2026-12-09 生效）
 
 每个 P 组/发布单元在组级 L3 前，必须完成一次**设计理念审计**。参考图是参考，不是像素稿；只审工作流、信息层级、密度、操作主次与组件语言，不要求逐像素一致。详细清单见 [docs/TEAM_TEST_GOVERNANCE.md](docs/TEAM_TEST_GOVERNANCE.md) §18，台账条目见 `docs/DECISION_LOG.md` DA-1…DA-10。

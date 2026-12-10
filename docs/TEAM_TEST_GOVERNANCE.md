@@ -462,8 +462,11 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
 - [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
 
-### 20.5 P10 执行状态（2026-12-10 T1）
+### 20.5 P10 执行状态（2026-12-11 T5 收口）
 
-- **requirements 门禁通过**：`.local/p10-work` / 分支 `codex/p10-list-default-view` 从 `master 6ade9c3b` 新建；基线实测 38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7、迁移 114（最新 057）。T1 只改文档，未写产品代码/测试/迁移，未合并/未 push。
+- **requirements 门禁（T1 `4401a424`）**：`.local/p10-work` / 分支 `codex/p10-list-default-view` 从 `master 6ade9c3b` 新建；基线实测 38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7、迁移 114（最新 057）。
 - **覆盖 10 页**：`/inbound`、`/outbound`、`/audit`、`/stock/query`、`/reports/details`、`/reports/stock-summary`、`/reports/stock-ledger`、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`；其余页面当前不渲染保存视图入口，P10 不新增入口。
-- **实现未开始**：P10-1/2/3 与组级 L3 尚未执行；验收 P10-A1…A26 见 `LIST_DEFAULT_VIEW_SPEC` §8；设计审计、候选与 L3 数字在实现/收口批登记，本文不预写结论。
+- **实现与评审**：P10-1 公共能力 `cbb23e4b`；T3 独立 L2 首轮未通过（默认视图隐藏列被 ProTable 初始化回显覆盖，13→14）→ T6 修复 `5c32f6db`（onChange 初始化回显守卫）；T7 独立 L2 **pass**（preflight/build 0、定向 16/16、impact-map 18/18、探针）；T4 评审 needs_revision（F-01/F-02 medium、F-03/F-04 low）→ T8 修复 `a76706a6`/`fed6039f`（docs `a7167078`）→ T9 复评 **pass**（独立 15/15 + 探针）。最终子批 HEAD **`a7167078`**。
+- **设计审计**：T4 首审 + T9 复评，10 页 **aligned**、principle gap 0、无 blocker/high/medium；acceptable deviation/规格澄清见 `.local/p10-visual-audit.md` §4、`P10_ACCEPTANCE` §5。T9-01（规格 §5.3/§6.3 前 200 窗口措辞）已按实现口径改文档（未改代码）；T9-02/03/04 为 low residual。
+- **候选与不变量**：`codex/p10-candidate` = `master 6ade9c3b` + `--no-ff` 合并 `a7167078` + closeout docs；实测 **38/14/22/7**、迁移 **114（最新 057）**、`apps/api`/`packages/contracts`/`apps/api/migrations` 与 `routes.ts`/`sidebar-menu` 零 diff、无新依赖/权限/写链。
+- **L3**：在最终候选 SHA 上执行**一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
