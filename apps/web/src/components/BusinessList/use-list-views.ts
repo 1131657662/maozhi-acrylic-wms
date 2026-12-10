@@ -77,9 +77,10 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
   }
   function setDefault(name: string): boolean {
     if (!views.some((view) => view.name === name)) return false;
-    if (!writeDefaultViewName(kind, identity, name)) return false;
+    // 写失败也不半写：默认只落会话内存并保持内存态一致，返回值只表示「是否持久化成功」。
+    const persisted = writeDefaultViewName(kind, identity, name);
     setStoredDefault({ key, name });
-    return true;
+    return persisted;
   }
   function clearDefault(): boolean {
     clearDefaultViewName(kind, identity);
@@ -99,11 +100,9 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
     persist(next);
     // 同一动作内更新默认指向，避免「视图已改名但默认仍指向旧名」的半状态。
     if (defaultName === oldName) {
-      if (!writeDefaultViewName(kind, identity, trimmed)) {
-        persist(views);
-        return false;
-      }
+      const persisted = writeDefaultViewName(kind, identity, trimmed);
       setStoredDefault({ key, name: trimmed });
+      if (!persisted) return false;
     }
     return true;
   }

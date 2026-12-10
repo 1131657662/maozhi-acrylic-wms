@@ -10,6 +10,10 @@ import { readDefaultViewName, readViews, type ListView } from './view-store';
 /** 非筛选键：只有这四个不会触发 URL 模式；页面要新增必须在该页显式登记并传入 nonFilterKeys。 */
 export const NON_FILTER_KEYS: readonly string[] = ['page', 'pageSize', 'sortBy', 'direction'];
 
+/** 页面级已登记的额外非筛选键：库存页的 `layer` 是层视图切换（聚合/桶），不是业务条件。 */
+const KIND_NON_FILTER: Record<string, readonly string[]> = { stock: ['layer'] };
+const kindNonFilter = (kind: string): readonly string[] => KIND_NON_FILTER[kind] ?? [];
+
 /** 各页面接受的业务筛选键（保存视图里出现其它键 → 该页无法识别，本次回全部）。 */
 const KIND_KEYS: Record<string, readonly string[]> = {
   inbound: [
@@ -79,7 +83,7 @@ export function hasExplicitFilters(search: URLSearchParams, extra: readonly stri
 function viewAccepted(kind: string, view: ListView): boolean {
   const accepted = acceptedParamKeys(kind);
   return Object.keys(view.params).every(
-    (key) => isNonFilter(key, []) || key.startsWith('cf.') || accepted.includes(key),
+    (key) => isNonFilter(key, kindNonFilter(kind)) || key.startsWith('cf.') || accepted.includes(key),
   );
 }
 
@@ -98,7 +102,7 @@ const NONE = (notice: string | null, stale = false): ListEntry => ({
 export function resolveEntry(options: ListEntryOptions, search: URLSearchParams): ListEntry {
   const { kind, identity } = options;
   if (!kind || identity === 'anonymous') return NONE(null);
-  if (hasExplicitFilters(search, options.nonFilterKeys ?? []))
+  if (hasExplicitFilters(search, [...(options.nonFilterKeys ?? []), ...kindNonFilter(kind)]))
     return { mode: 'url', view: null, defaultName: null, notice: null, stale: false };
   const stored = readDefaultViewName(kind, identity);
   if (stored.corrupt) return NONE(viewCopy.defaultUnavailable, true);

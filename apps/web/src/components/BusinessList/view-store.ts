@@ -25,6 +25,9 @@ const defaultViewSchema = z.strictObject({ name: z.string().trim().min(1).max(40
 
 export type ListView = z.infer<typeof viewSchema>;
 
+/** 存储不可写时的会话内默认（key → 默认视图名）；不跨刷新、不进持久化。 */
+const sessionDefaults = new Map<string, string>();
+
 export function viewsStorageKey(kind: string, identity: string): string {
   return `b6b-list-views:${encodeURIComponent(identity)}:${kind}:v${WEB_LIST_VIEW_SCHEMA_VERSION}`;
 }
@@ -80,7 +83,10 @@ export function writeViews(kind: string, identity: string, views: ListView[]): b
 export function readDefaultViewName(kind: string, identity: string): { name: string | null; corrupt: boolean } {
   const key = defaultViewStorageKey(kind, identity);
   const raw = read(key);
-  if (raw === null) return { name: null, corrupt: false };
+  if (raw === null) {
+    // 存储不可写（配额/隐私模式）时保留「会话内默认」：同一 SPA 会话再次进入仍生效，刷新后不再有默认。
+    return { name: sessionDefaults.get(key) ?? null, corrupt: false };
+  }
   try {
     return { name: defaultViewSchema.parse(JSON.parse(raw)).name, corrupt: false };
   } catch {
@@ -89,11 +95,18 @@ export function readDefaultViewName(kind: string, identity: string): { name: str
 }
 
 export function writeDefaultViewName(kind: string, identity: string, name: string): boolean {
-  return write(defaultViewStorageKey(kind, identity), JSON.stringify({ name }));
+  const key = defaultViewStorageKey(kind, identity);
+  const persisted = write(key, JSON.stringify({ name }));
+  // 写失败不半写：视图列表不动，默认只落会话内存（A18：内存态可继续设默认/取消 + 中文失败提示）。
+  if (persisted) sessionDefaults.delete(key);
+  else sessionDefaults.set(key, name);
+  return persisted;
 }
 
 export function clearDefaultViewName(kind: string, identity: string): void {
-  remove(defaultViewStorageKey(kind, identity));
+  const key = defaultViewStorageKey(kind, identity);
+  sessionDefaults.delete(key);
+  remove(key);
 }
 
 export type { ColumnStates };

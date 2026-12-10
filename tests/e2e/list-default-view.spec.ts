@@ -500,3 +500,35 @@ test('P10 重新选中默认视图本身保持默认态：顶部条保留、URL 
   expect(requests).toEqual([]);
   console.log('P10_RESELECT bar_kept=1 url_unchanged=1 extra_requests=0');
 });
+
+test('P10 存储不可写：默认只落会话内存、中文失败提示、刷新后无默认', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith('b6b-list-default-view:')) throw new Error('quota');
+      return original.call(this, key, value);
+    };
+  });
+  await page.goto('/inbound?keyword=WL-RK-00000');
+  await expect(rows(page)).toHaveCount(10);
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('W01 常用');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '设为默认视图' }).click();
+  await expect(page.getByText('设置默认视图失败，请重试')).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), DEFAULT)).toBeNull();
+
+  // 同一 SPA 会话内再进入（客户端路由，不刷新）：会话内默认仍生效。
+  await page.getByRole('link', { name: '出库列表' }).click();
+  await expect(page.getByTestId('outbound-list')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('link', { name: '入库记录' }).click();
+  await expect(bar(page)).toBeVisible();
+  await expect(page.getByTestId('default-view-name')).toHaveText('W01 常用');
+  // 刷新（整页重载）后会话内默认不再存在。
+  await page.reload();
+  await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(50);
+  await expect(bar(page)).toHaveCount(0);
+  console.log('P10_SESSION_DEFAULT toast=1 not_persisted=1 in_session=1 after_reload=0');
+});
