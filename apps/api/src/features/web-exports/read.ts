@@ -54,7 +54,6 @@ export function exportReader(
   if (viewToken && (reportKind.success || kind === 'stock-journal'))
     return reportExportReplay(kind, input, viewToken);
   switch (kind) {
-    case 'report-monthly':
     case 'report-details':
       return reportBatchReader(reportReader(kind, reportQuerySchema.parse(input), viewToken));
     case 'report-turnover':

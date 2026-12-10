@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportMonthlySchema, reportDetailsSchema } from '@wms/contracts';
+import { reportStockSummarySchema, reportDetailsSchema } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 
 test('B4a R6 constructor/__proto__ 保留原类型并回退未分类，月报不可验证', async () => {
@@ -23,7 +23,7 @@ test('B4a R6 constructor/__proto__ 保留原类型并回退未分类，月报不
       // 出入库明细仅列入/出事件；未知类型仍进入对账及月报质量提示。
       assert.ok(details.items.every((item) => item.operationType !== type));
       assert.equal(details.report.reconciliation.checkState, '不可验证');
-      const monthly = reportMonthlySchema.parse((await read('monthly')).data);
+      const monthly = reportStockSummarySchema.parse((await read('stock-summary')).data);
       const feb = monthly.items.find((item) => item.period === '2026-02');
       assert(feb);
       assert.equal(feb.unknownPackages, 2);

@@ -37,7 +37,7 @@ export function monthlyChart(
       outboundDocuments: counts.get(month)?.missingOutbound ? null : (counts.get(month)?.outbound.size ?? 0),
     }));
   return {
-    kind: 'monthly' as const,
+    kind: 'stock-summary' as const,
     points,
     totals: movementTotal(rows),
     empty: ![...counts.values()].some((item) => item.activity > 0),

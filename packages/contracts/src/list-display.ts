@@ -75,9 +75,13 @@ const f = (key: string, label: string, type: ListField['type'] = 'text', width =
   type,
   width,
 });
-/** 报表页按 `ReportKind` 取列；导出按 `ExportKind` 取列（P9 新增报表 kind 暂不进入导出枚举）。 */
+/**
+ * 报表页按 `ReportKind` 取列；导出按 `ExportKind` 取列。
+ * `report-monthly` 已下线，仅为 apps/web 遗留类型分支保留列别名（等同收发存汇总）。
+ */
 export const listFields: Record<ExportKind | ReportKind, ListField[]> = {
   ...reportFields,
+  'report-monthly': reportFields['report-stock-summary'],
   inbound: [
     f('receiptNo', '入库单号'),
     f('effectiveBusinessDate', '业务日期'),

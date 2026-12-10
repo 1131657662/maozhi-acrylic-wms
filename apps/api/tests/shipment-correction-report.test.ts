@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reportMonthlySchema, reportDetailsSchema, shanghaiToday } from '@wms/contracts';
+import { reportStockSummarySchema, reportDetailsSchema, shanghaiToday } from '@wms/contracts';
 import { shipmentCorrectionFixture, correctionInput } from './shipment-correction-fixture.ts';
 import { correctionFixture } from './correction-fixture.ts';
 
@@ -9,8 +9,8 @@ test('B5c-2 outbound effective report equals detail and full signed outbound led
   try {
     await c.send(`${c.path}/corrections`, await correctionInput(c, 2, 50)).expect(200);
     const query = { source: 'erp-product', fromDay: shanghaiToday(), toDay: shanghaiToday(), product: 'ACR-032' };
-    const result = reportMonthlySchema.parse(
-      (await c.web.get('/api/v1/web/reports/monthly').query(query).expect(200)).body.data,
+    const result = reportStockSummarySchema.parse(
+      (await c.web.get('/api/v1/web/reports/stock-summary').query(query).expect(200)).body.data,
     );
     const month = result.items[0]!;
     assert.equal(month.outboundPackages, 90);
@@ -52,10 +52,10 @@ test('B5c-2 outbound effective report equals detail and full signed outbound led
     await c.db.run(
       "UPDATE inventory_operations SET created_at='2026-10-15 02:00:00' WHERE operation_type='stock.correct'",
     );
-    const crossMonth = reportMonthlySchema.parse(
+    const crossMonth = reportStockSummarySchema.parse(
       (
         await c.web
-          .get('/api/v1/web/reports/monthly')
+          .get('/api/v1/web/reports/stock-summary')
           .query({ ...query, fromDay: '2026-09-01', toDay: '2026-10-31' })
           .expect(200)
       ).body.data,
@@ -86,10 +86,10 @@ test('B5c-2 inbound negative correction reduces effective inbound without adjust
     await c.db.run("UPDATE inventory_operations SET created_at='2026-10-15 02:00:00' WHERE id=?", [
       response.body.data.operationId,
     ]);
-    const result = reportMonthlySchema.parse(
+    const result = reportStockSummarySchema.parse(
       (
         await c.web
-          .get('/api/v1/web/reports/monthly')
+          .get('/api/v1/web/reports/stock-summary')
           .query({ source: 'erp-product', fromDay: '2026-09-01', toDay: '2026-10-31', product: 'ACR-032' })
           .expect(200)
       ).body.data,

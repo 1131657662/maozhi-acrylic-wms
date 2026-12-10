@@ -127,7 +127,6 @@ export class WebExports {
       stock: 'ERP库存',
       audit: '操作日志',
       'report-details': '出入库明细',
-      'report-monthly': '月度汇总',
       'report-stock-summary': '收发存汇总',
       'report-turnover': '周转率',
       'report-aging': '库存库龄',

@@ -14,7 +14,7 @@ import type { Operation } from '../../openapi.ts';
 /**
  * P9 六张报表的后端读接口：kinds 固定为 report-details / report-stock-summary /
  * report-turnover / report-aging / report-count-variance（库存流水复用 /web/stock/journal）。
- * 旧 report-monthly 仅保留过渡兼容，不再出现在 OpenAPI。
+ * 月度汇总已下线：旧 `/reports/monthly` 只在 Web 侧隐藏重定向，不再有 API kind。
  */
 export const reportOperations: Operation[] = [
   {

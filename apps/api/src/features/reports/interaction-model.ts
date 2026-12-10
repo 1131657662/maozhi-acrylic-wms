@@ -1,11 +1,9 @@
-import { reportDetailRowSchema, type ReportQuery, type ReportKind } from '@wms/contracts';
+import { reportDetailRowSchema, type ActiveReportKind, type ReportQuery } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { buildProjection } from './projection.ts';
 import { readDatedEvents, type DatedEvent } from './restated-events.ts';
 import { buildRestatement, postedView } from './restated.ts';
-import { restatedMonths } from './restated-months.ts';
-import { baseFacets, matchesEvent, movementFiltered, visibleEvents } from './facets.ts';
-import { monthlyChart } from './monthly-chart.ts';
+import { baseFacets, matchesEvent, visibleEvents } from './facets.ts';
 import type { ReportSnapshot } from './snapshot.ts';
 import { displayTotals } from './display-totals.ts';
 
@@ -39,9 +37,10 @@ function detailRows(events: DatedEvent[], projection: Awaited<ReturnType<typeof 
       );
     });
 }
+/** 出入库明细读模型（P9 后 `/web/reports/:kind` 仅 details 使用）。 */
 export async function interactionModel(
   db: Database,
-  options: { kind: ReportKind; query: ReportQuery; snapshot: ReportSnapshot },
+  options: { kind: ActiveReportKind; query: ReportQuery; snapshot: ReportSnapshot },
 ) {
   const { kind, query, snapshot } = options,
     broadQuery = { ...query, warehouseCodes: undefined };
@@ -54,35 +53,12 @@ export async function interactionModel(
       ? rawEvents.map((e) => ({ ...e, reportingDate: e.localTime?.slice(0, 10) ?? null }))
       : rawEvents;
   const selected = visibleEvents(events, query).filter((e) => matchesEvent(e, query));
-  const monthly = movementFiltered(query)
-    ? restatedMonths(selected, projection, restated?.view.restatedBalance).filter((r) =>
-        selected.some(
-          (e) =>
-            e.reportingDate?.startsWith(r.period) &&
-            e.warehouseCode === r.warehouseCode &&
-            e.productCode === r.productCode,
-        ),
-      )
-    : (restated?.monthly ?? projection.monthly);
-  const sign = query.direction === 'asc' ? 1 : -1,
-    key = query.sortBy === 'postedAt' ? 'period' : query.sortBy;
-  const rows =
-    kind === 'report-details'
-      ? detailRows(selected, projection, query)
-      : [...monthly].sort((a, b) => sign * (a[key].localeCompare(b[key]) || a.id.localeCompare(b.id)));
-  const chart =
-    kind === 'report-monthly'
-      ? monthlyChart(projection, {
-          events: movementFiltered(query) ? selected : events.filter((e) => matchesEvent(e, query)),
-          monthly,
-        })
-      : undefined;
+  const rows = detailRows(selected, projection, query);
   return {
     totals: displayTotals(kind, rows),
     rows,
     report: projection.metadata,
     view: restated?.view ?? postedView(projection),
-    facets: baseFacets(events, broad.monthly, query, kind === 'report-details'),
-    ...(chart ? { chart } : {}),
+    facets: baseFacets(events, [], query, true),
   };
 }

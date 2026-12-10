@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportMonthlySchema, type ReportMonthlyRow } from '@wms/contracts';
+import { reportStockSummarySchema, type ReportMonthlyRow } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 import { restatedFixture, appendDateCorrection } from './restated-fixture.ts';
 import { reportMasters } from '../../../scripts/report-fixtures.ts';
@@ -10,10 +10,10 @@ test('B7a-2 monthly aggregates all filtered rows independently of pagination and
   const f = await reportFixture();
   try {
     const read = async (params = {}) =>
-      reportMonthlySchema.parse(
+      reportStockSummarySchema.parse(
         (
           await f.api
-            .get('/api/v1/web/reports/monthly')
+            .get('/api/v1/web/reports/stock-summary')
             .query({ ...reportParams, ...params })
             .set('Cookie', f.cookie)
             .expect(200)

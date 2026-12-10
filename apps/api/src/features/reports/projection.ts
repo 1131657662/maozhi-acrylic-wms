@@ -40,6 +40,9 @@ function consumeRow(state: ProjectionState, row: Row, event = normalizeEvent(row
   if (!state.analysis) state.digest.update(JSON.stringify(row));
   state.cursor = event.sequence;
   if (event.deleted) return;
+  // 收发存单数按业务单号去重：projection 只选平衡列，这里用 chartDocumentId
+  // （入库单/出库单/更正单/来源单号）补齐事件单据身份；历史来源同样适用。
+  if (row.chartDocumentId != null) event.documentId = String(row.chartDocumentId);
   const key = state.byOwner
     ? JSON.stringify([event.ownerCode, event.warehouseCode, event.productCode])
     : JSON.stringify([event.warehouseCode, event.productCode]);

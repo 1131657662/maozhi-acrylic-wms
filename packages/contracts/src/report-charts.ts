@@ -20,8 +20,9 @@ const chartSeriesSchema = z.strictObject({
   label: z.string(),
   type: z.enum(['bar', 'line']),
 });
+/** 期间收发趋势图：P9 收发存汇总使用；名称保留以兼容既有类型导入。 */
 export const reportMonthlyChartSchema = z.strictObject({
-  kind: z.enum(['monthly', 'stock-summary']),
+  kind: z.literal('stock-summary'),
   ...chartState,
   totals: z.strictObject(movements),
   series: z.array(chartSeriesSchema).optional(),

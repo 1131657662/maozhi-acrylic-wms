@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { analysisSchema, reportMonthlySchema, shanghaiToday } from '@wms/contracts';
+import { analysisSchema, reportStockSummarySchema, shanghaiToday } from '@wms/contracts';
 import { correctionFixture } from './correction-fixture.ts';
 import { prepared } from './lifecycle-fixture.ts';
 import { origin } from './numbering-fixture.ts';
@@ -10,10 +10,10 @@ import { dateFixture, dateInput, shiftedDate } from './date-correction-fixture.t
 async function compare(c: Awaited<ReturnType<typeof correctionFixture>>, group: string) {
   const range = { fromDay: shanghaiToday(), toDay: shanghaiToday(), basis: 'posted' },
     data = analysisSchema.parse((await c.web.get('/api/v1/web/analysis').query(range).expect(200)).body.data),
-    report = reportMonthlySchema.parse(
+    report = reportStockSummarySchema.parse(
       (
         await c.web
-          .get('/api/v1/web/reports/monthly')
+          .get('/api/v1/web/reports/stock-summary')
           .query({ ...range, scope: 'inventory', asOf: data.asOf })
           .expect(200)
       ).body.data,
@@ -72,10 +72,10 @@ test('analysis restated dates follow date correction evidence and cache basis st
     for (const basis of ['posted', 'restated']) {
       const range = { fromDay: yesterday, toDay: yesterday, basis },
         data = analysisSchema.parse((await c.web.get('/api/v1/web/analysis').query(range).expect(200)).body.data),
-        report = reportMonthlySchema.parse(
+        report = reportStockSummarySchema.parse(
           (
             await c.web
-              .get('/api/v1/web/reports/monthly')
+              .get('/api/v1/web/reports/stock-summary')
               .query({ ...range, scope: 'inventory', asOf: data.asOf })
               .expect(200)
           ).body.data,

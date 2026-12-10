@@ -1,5 +1,5 @@
 import type { ListField } from './list-display.ts';
-import type { ReportKind } from './reports.ts';
+import type { ActiveReportKind } from './report-kind.ts';
 
 const text = (key: string, label: string, width = 24): ListField => ({ key, label, width, type: 'text' });
 const date = (key: string, label: string): ListField => ({ key, label, width: 24, type: 'date' });
@@ -15,7 +15,7 @@ const dimensions = [
   text('productCode', '商品编码'),
   text('productName', '商品名称', 40),
 ];
-export const reportFields: Record<ReportKind, ListField[]> = {
+export const reportFields: Record<ActiveReportKind, ListField[]> = {
   'report-stock-summary': [
     text('period', '入账月份'),
     text('ownerName', '货主'),
@@ -89,34 +89,6 @@ export const reportFields: Record<ReportKind, ListField[]> = {
     text('checkState', '完整性'),
     text('reasons', '不可验证原因', 56),
   ],
-  'report-monthly': [
-    text('period', '入账月份'),
-    ...dimensions,
-    ...pair('opening', '期初', false),
-    ...pair('inbound', '入库'),
-    ...pair('outbound', '出库'),
-    ...pair('net', '净入库'),
-    ...pair('adjustment', '盘点/期初调整'),
-    ...pair('otherMovement', '其他库存变动'),
-    ...pair('correction', '更正明细（已计入收发）'),
-    ...pair('closing', '期末', false),
-    ...pair('difference', '对账差额', false),
-    text('checkState', '完整性'),
-    text('reasons', '差额与不可验证原因', 64),
-    ...pair('inboundConfirmed', '入库确认'),
-    ...pair('inboundReversed', '入库撤销'),
-    ...pair('outboundConfirmed', '出库确认'),
-    ...pair('outboundReversed', '出库撤销'),
-    ...pair('manual', '人工调整'),
-    ...pair('count', '盘点差异'),
-    ...pair('import', '导入调整'),
-    ...pair('unknown', '未分类变动'),
-    { key: 'inboundDocuments', label: '入库确认单数（不跨商品合计）', type: 'integer', width: 28, total: false },
-    { key: 'outboundDocuments', label: '出库确认单数（不跨商品合计）', type: 'integer', width: 28, total: false },
-    { key: 'inboundReversals', label: '入库撤销操作数', type: 'integer', width: 22, total: false },
-    { key: 'outboundReversals', label: '出库撤销操作数', type: 'integer', width: 22, total: false },
-    text('timeStatus', '时间统计方式'),
-  ],
   'report-details': [
     date('postedAt', '入账时间（上海）'),
     text('directionLabel', '方向'),
@@ -154,7 +126,7 @@ export const reportFields: Record<ReportKind, ListField[]> = {
     text('checkState', '区间完整性'),
   ],
 };
-const visible: Record<ReportKind, string[]> = {
+const visible: Record<ActiveReportKind, string[]> = {
   'report-stock-summary': [
     'period',
     'ownerName',
@@ -208,19 +180,6 @@ const visible: Record<ReportKind, string[]> = {
     'adjustmentSummary',
     'checkState',
   ],
-  'report-monthly': [
-    'period',
-    'warehouseName',
-    'productName',
-    'inboundPackages',
-    'inboundGrams',
-    'outboundPackages',
-    'outboundGrams',
-    'adjustmentGrams',
-    'closingGrams',
-    'differenceGrams',
-    'checkState',
-  ],
   'report-details': [
     'postedAt',
     'directionLabel',
@@ -234,6 +193,6 @@ const visible: Record<ReportKind, string[]> = {
     'checkState',
   ],
 };
-for (const kind of Object.keys(reportFields) as ReportKind[]) {
+for (const kind of Object.keys(reportFields) as ActiveReportKind[]) {
   for (const field of reportFields[kind]) field.defaultHidden = !visible[kind].includes(field.key);
 }

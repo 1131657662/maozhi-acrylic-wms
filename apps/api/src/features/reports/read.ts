@@ -1,9 +1,8 @@
 import type {
-  ReportKind,
+  ActiveReportKind,
   ReportQuery,
   ReportDetailRow,
   ReportMeta,
-  ReportMonthlyRow,
   ReportSummary,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
@@ -55,10 +54,22 @@ export function detailsSummary(rows: ReportDetailRow[], report: ReportMeta): Rep
     netGrams = addExact(inbound.grams, -outbound.grams);
   return summary(
     [
-      kpi('inboundDocuments', '入库单数', inbound.documents, 'documents', inbound.documents === null ? '部分入库流水缺少业务单号，单数不补 0' : undefined),
+      kpi(
+        'inboundDocuments',
+        '入库单数',
+        inbound.documents,
+        'documents',
+        inbound.documents === null ? '部分入库流水缺少业务单号，单数不补 0' : undefined,
+      ),
       kpi('inboundPackages', '入库包数', inbound.packages, 'packages'),
       kpi('inboundGrams', '入库吨数', inbound.grams, 'grams'),
-      kpi('outboundDocuments', '出库单数', outbound.documents, 'documents', outbound.documents === null ? '部分出库流水缺少业务单号，单数不补 0' : undefined),
+      kpi(
+        'outboundDocuments',
+        '出库单数',
+        outbound.documents,
+        'documents',
+        outbound.documents === null ? '部分出库流水缺少业务单号，单数不补 0' : undefined,
+      ),
       kpi('outboundPackages', '出库包数', outbound.packages, 'packages'),
       kpi('outboundGrams', '出库吨数', outbound.grams, 'grams'),
       kpi('netGrams', '净入库（吨）', netGrams, 'grams'),
@@ -68,28 +79,8 @@ export function detailsSummary(rows: ReportDetailRow[], report: ReportMeta): Rep
   );
 }
 
-/** 收发存（旧月度）统一 KPI：入库/出库/净入库/期末/对账差额。 */
-export function balanceSummary(report: ReportMeta): ReportSummary {
-  const balance = report.reconciliation;
-  return summary(
-    [
-      kpi('inboundGrams', '入库（吨）', balance.inboundGrams, 'grams'),
-      kpi('outboundGrams', '出库（吨）', balance.outboundGrams, 'grams'),
-      kpi('netGrams', '净入库（吨）', addExact(balance.inboundGrams, -balance.outboundGrams), 'grams'),
-      kpi(
-        'closingGrams',
-        '期末（吨）',
-        balance.closingGrams,
-        'grams',
-        balance.closingGrams === null ? '期初/期末边界证据不足，不补 0' : undefined,
-      ),
-      reconciliationKpi(report),
-    ],
-    { reconciliation: balance },
-  );
-}
-
-export function reportReader(kind: ReportKind, query: ReportQuery, exportViewToken?: string) {
+/** 出入库明细读模型：P9 后 `/web/reports/:kind` 只剩 details 使用该 reader。 */
+export function reportReader(kind: ActiveReportKind, query: ReportQuery, exportViewToken?: string) {
   validateQuery(query);
   let model: Awaited<ReturnType<typeof interactionModel>> | undefined;
   let snapshot: Awaited<ReturnType<typeof reportSnapshot>> | undefined;
@@ -100,16 +91,15 @@ export function reportReader(kind: ReportKind, query: ReportQuery, exportViewTok
     model ??= await interactionModel(db, { kind, query, snapshot });
     const paging = { ...query, page: batch?.page ?? query.page, pageSize: batch?.size ?? query.pageSize };
     const { rows, view, ...metadata } = model;
-    const chart = 'chart' in model ? model.chart : { kind: 'none' as const };
     const result = {
-      ...pageResult<ReportMonthlyRow | ReportDetailRow>(
+      ...pageResult<ReportDetailRow>(
         rows.slice((paging.page - 1) * paging.pageSize, paging.page * paging.pageSize),
         rows.length,
         paging,
       ),
       ...metadata,
       ...view,
-      chart,
+      chart: { kind: 'none' as const },
       meta: metaBlock({
         kind,
         query,
@@ -117,10 +107,7 @@ export function reportReader(kind: ReportKind, query: ReportQuery, exportViewTok
         timeStatus: model.report.timeStatus,
         rowCount: rows.length,
       }),
-      summary:
-        kind === 'report-details'
-          ? detailsSummary(rows as ReportDetailRow[], model.report)
-          : balanceSummary(model.report),
+      summary: detailsSummary(rows, model.report),
       related: relatedFor(kind, query),
     };
     const viewToken = hash(
@@ -130,6 +117,6 @@ export function reportReader(kind: ReportKind, query: ReportQuery, exportViewTok
     return { ...result, viewToken };
   };
 }
-export async function readReport(db: Database, kind: ReportKind, query: ReportQuery) {
+export async function readReport(db: Database, kind: ActiveReportKind, query: ReportQuery) {
   return db.readSnapshot(reportReader(kind, query));
 }

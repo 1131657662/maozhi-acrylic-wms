@@ -1,6 +1,6 @@
 import type {
   ReportGroupBy,
-  ReportKind,
+  ActiveReportKind,
   ReportKpi,
   ReportMetaBlock,
   ReportRelated,
@@ -52,7 +52,7 @@ export function scopeStatusOf(toDay: string, rowCount: number, today = shanghaiT
 }
 
 export function metaBlock(args: {
-  kind: ReportKind;
+  kind: ActiveReportKind;
   query: ReportFilterQuery;
   snapshot: ReportSnapshot;
   timeStatus: string;
@@ -74,7 +74,7 @@ export function metaBlock(args: {
 }
 
 /** 相关分析：只带目标页支持的条件；不含 viewToken、行 token、UUID 或内部 ID。 */
-export function relatedFor(kind: ReportKind, query: ReportFilterQuery): ReportRelated {
+export function relatedFor(kind: ActiveReportKind, query: ReportFilterQuery): ReportRelated {
   const params = reportFilters(query);
   delete params.groupBy;
   const target = (targetKind: ReportRelated[number]['kind'], label: string, extra: Record<string, string> = {}) => ({

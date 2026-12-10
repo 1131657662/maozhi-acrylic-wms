@@ -11,7 +11,7 @@ test('B5d-2 invalid basis, invalid or future cutoff reject with 422', async () =
   try {
     for (const extra of [{ basis: 'business' }, { asOf: '2026-01-01' }, { asOf: '2099-01-01T00:00:00Z' }])
       await f.api
-        .get('/api/v1/web/reports/monthly')
+        .get('/api/v1/web/reports/stock-summary')
         .query({ ...restatedQuery, ...extra })
         .set('Cookie', f.cookie)
         .expect(422);

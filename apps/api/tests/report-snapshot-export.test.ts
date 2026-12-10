@@ -15,10 +15,10 @@ test('B7a-3 exports original screen rows and reconciliation after later posting 
     const current = await f.read(query);
     const input: ExportRequest = {
       requestId: randomUUID(),
-      kind: 'report-monthly',
+      kind: 'report-stock-summary',
       scope: 'all',
       query,
-      columns: listFields['report-monthly'].map((field) => field.key),
+      columns: listFields['report-stock-summary'].map((field) => field.key),
       viewToken: current.viewToken,
       selected: [],
     };
@@ -33,10 +33,10 @@ test('B7a-3 exports original screen rows and reconciliation after later posting 
     const ready = await waitExport(f, job.id);
     assert.equal(ready.state, 'ready', ready.error ?? '');
     const { book, sheet } = await workbook(f, job.id);
-    assert.equal((await f.service.download(job.id)).name, `月度汇总_${query.fromDay}_${query.toDay}.xlsx`);
+    assert.equal((await f.service.download(job.id)).name, `收发存汇总_${query.fromDay}_${query.toDay}.xlsx`);
     const first = sheet.getCell(1, 1).text;
     for (const expected of [
-      '月度汇总',
+      '收发存汇总',
       '口径：重述',
       '重述视图 · 按有效业务日期',
       current.watermarks.asOf,
@@ -47,7 +47,7 @@ test('B7a-3 exports original screen rows and reconciliation after later posting 
     ])
       assert.ok(first.includes(expected), expected);
     assert.match(sheet.getCell(2, 1).text, /日期范围.*仓库.*商品.*方向.*类型/);
-    const columns = listFields['report-monthly'];
+    const columns = listFields['report-stock-summary'];
     for (const [i, row] of current.items.entries()) {
       for (const key of ['inboundGrams', 'outboundGrams', 'netGrams'] as const)
         assert.equal(
@@ -86,7 +86,7 @@ test('B7a-3 expired report snapshot rejects HTTP export creation with 409 and re
       .set('Origin', 'http://localhost:5173')
       .send({
         requestId: randomUUID(),
-        kind: 'report-monthly',
+        kind: 'report-stock-summary',
         scope: 'all',
         query: restatedQuery,
         columns: ['period', 'inboundGrams'],

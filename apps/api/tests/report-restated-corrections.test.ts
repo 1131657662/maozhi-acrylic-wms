@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportDetailsSchema, reportMonthlySchema, shanghaiToday } from '@wms/contracts';
+import { reportDetailsSchema, reportStockSummarySchema, shanghaiToday } from '@wms/contracts';
 import { correctionFixture } from './correction-fixture.ts';
 import { commandFor } from './lifecycle-fixture.ts';
 import { executeLifecycle } from '../src/features/document-lifecycle/execute.ts';
@@ -26,10 +26,10 @@ for (const kind of ['inbound', 'outbound'] as const) {
         pageSize: '200',
       };
       for (const basis of ['posted', 'restated']) {
-        const monthly = reportMonthlySchema.parse(
+        const monthly = reportStockSummarySchema.parse(
           (
             await c.web
-              .get('/api/v1/web/reports/monthly')
+              .get('/api/v1/web/reports/stock-summary')
               .query({ ...query, basis })
               .expect(200)
           ).body.data,

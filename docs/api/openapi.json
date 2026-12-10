@@ -249,6 +249,53 @@
         ],
         "type": "object"
       },
+      "S_02b6c7d139f2ab92": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/S_95d13da1bebfd4c3"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/S_78a1736e4c355538"
+          },
+          "fromDay": {
+            "$ref": "#/components/schemas/S_d66426f1d7997a59"
+          },
+          "groupBy": {
+            "$ref": "#/components/schemas/S_3f6889240e40c26a"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/S_598365bffe28df02"
+          },
+          "scopeStatus": {
+            "$ref": "#/components/schemas/S_85d86a89c7f95b0c"
+          },
+          "timeStatus": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "toDay": {
+            "$ref": "#/components/schemas/S_d66426f1d7997a59"
+          },
+          "watermarks": {
+            "$ref": "#/components/schemas/S_6aa1b04a60b61072"
+          }
+        },
+        "required": [
+          "kind",
+          "fromDay",
+          "toDay",
+          "basis",
+          "asOf",
+          "watermarks",
+          "scopeStatus",
+          "timeStatus",
+          "filters"
+        ],
+        "type": "object"
+      },
       "S_0351978e4a0a2502": {
         "enum": [
           "outbound_trip",
@@ -1307,6 +1354,31 @@
         ],
         "type": "string"
       },
+      "S_1488adeb8ae0f81b": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_e9b2c50890238674"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
       "S_15953c0bd02477b6": {
         "additionalProperties": false,
         "properties": {
@@ -1944,6 +2016,22 @@
           "kg",
           "g",
           "t"
+        ],
+        "type": "string"
+      },
+      "S_2412fee6f6f9fa10": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "enum": [
+          "inbound",
+          "outbound",
+          "stock",
+          "audit",
+          "report-details",
+          "report-stock-summary",
+          "report-turnover",
+          "report-aging",
+          "report-count-variance",
+          "stock-journal"
         ],
         "type": "string"
       },
@@ -3115,53 +3203,6 @@
         "pattern": "^\\/stock\\/journal\\?.*",
         "type": "string"
       },
-      "S_3b12584b9d02040b": {
-        "additionalProperties": false,
-        "properties": {
-          "asOf": {
-            "$ref": "#/components/schemas/S_4747412d47680923"
-          },
-          "basis": {
-            "$ref": "#/components/schemas/S_95d13da1bebfd4c3"
-          },
-          "filters": {
-            "$ref": "#/components/schemas/S_78a1736e4c355538"
-          },
-          "fromDay": {
-            "$ref": "#/components/schemas/S_d66426f1d7997a59"
-          },
-          "groupBy": {
-            "$ref": "#/components/schemas/S_3f6889240e40c26a"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/S_d819ca32b85e273c"
-          },
-          "scopeStatus": {
-            "$ref": "#/components/schemas/S_85d86a89c7f95b0c"
-          },
-          "timeStatus": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "toDay": {
-            "$ref": "#/components/schemas/S_d66426f1d7997a59"
-          },
-          "watermarks": {
-            "$ref": "#/components/schemas/S_6aa1b04a60b61072"
-          }
-        },
-        "required": [
-          "kind",
-          "fromDay",
-          "toDay",
-          "basis",
-          "asOf",
-          "watermarks",
-          "scopeStatus",
-          "timeStatus",
-          "filters"
-        ],
-        "type": "object"
-      },
       "S_3b3dae3423638f75": {
         "items": {
           "$ref": "#/components/schemas/S_1f68f1a21a4c916f"
@@ -3263,19 +3304,6 @@
           "rows"
         ],
         "type": "object"
-      },
-      "S_3c9135158f98d651": {
-        "enum": [
-          "inbound",
-          "outbound",
-          "stock",
-          "audit",
-          "report-details",
-          "report-monthly",
-          "report-turnover",
-          "report-aging"
-        ],
-        "type": "string"
       },
       "S_3cc5affcba6c389f": {
         "anyOf": [
@@ -4549,6 +4577,16 @@
         "enum": [
           "true",
           "false"
+        ],
+        "type": "string"
+      },
+      "S_598365bffe28df02": {
+        "enum": [
+          "report-details",
+          "report-stock-summary",
+          "report-turnover",
+          "report-aging",
+          "report-count-variance"
         ],
         "type": "string"
       },
@@ -6464,23 +6502,6 @@
           }
         ]
       },
-      "S_7b5e3510e2d242d1": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "enum": [
-          "inbound",
-          "outbound",
-          "stock",
-          "audit",
-          "report-details",
-          "report-monthly",
-          "report-stock-summary",
-          "report-turnover",
-          "report-aging",
-          "report-count-variance",
-          "stock-journal"
-        ],
-        "type": "string"
-      },
       "S_7b649d9555c58dfd": {
         "additionalProperties": false,
         "properties": {
@@ -6961,111 +6982,6 @@
           "unverifiable"
         ],
         "type": "string"
-      },
-      "S_82d283215a8be0c7": {
-        "additionalProperties": false,
-        "properties": {
-          "balanceMode": {
-            "$ref": "#/components/schemas/S_823a1e69548c6845"
-          },
-          "basis": {
-            "$ref": "#/components/schemas/S_95d13da1bebfd4c3"
-          },
-          "bridge": {
-            "$ref": "#/components/schemas/S_a9d487ad2c1c0dba"
-          },
-          "bytes": {
-            "$ref": "#/components/schemas/S_cddf8275afa15408"
-          },
-          "columns": {
-            "$ref": "#/components/schemas/S_f36b924a373c642e"
-          },
-          "createdAt": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "elapsedMs": {
-            "$ref": "#/components/schemas/S_cddf8275afa15408"
-          },
-          "error": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "errorCode": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "expiresAt": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "format": {
-            "$ref": "#/components/schemas/S_081c4797b6f407b0"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_118b3f027283832f"
-          },
-          "inventoryBasis": {
-            "$ref": "#/components/schemas/S_be4035c3d5395183"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/S_3c9135158f98d651"
-          },
-          "preview": {
-            "$ref": "#/components/schemas/S_373c422304eb28d8"
-          },
-          "processed": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "reportFilename": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "requestHash": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "restatedBalance": {
-            "$ref": "#/components/schemas/S_1388f2901bc9df24"
-          },
-          "schema": {
-            "$ref": "#/components/schemas/S_ae946eb878ef6041"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/S_051114523dc3c550"
-          },
-          "sha256": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "state": {
-            "$ref": "#/components/schemas/S_42ad1d719d2f17b3"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "totals": {
-            "$ref": "#/components/schemas/S_78a1736e4c355538"
-          },
-          "watermarks": {
-            "$ref": "#/components/schemas/S_6aa1b04a60b61072"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "scope",
-          "schema",
-          "format",
-          "state",
-          "createdAt",
-          "expiresAt",
-          "processed",
-          "total",
-          "columns",
-          "totals",
-          "preview",
-          "error",
-          "errorCode",
-          "sha256",
-          "bytes",
-          "elapsedMs",
-          "requestHash"
-        ],
-        "type": "object"
       },
       "S_836195ac4b977fb0": {
         "default": 50,
@@ -9966,6 +9882,21 @@
         ],
         "default": null
       },
+      "S_c21b9969c56f359f": {
+        "enum": [
+          "inbound",
+          "outbound",
+          "stock",
+          "audit",
+          "report-details",
+          "report-stock-summary",
+          "report-turnover",
+          "report-aging",
+          "report-count-variance",
+          "stock-journal"
+        ],
+        "type": "string"
+      },
       "S_c2985f9307d4d422": {
         "pattern": "^[0-9a-f]{64}$",
         "type": "string"
@@ -10875,17 +10806,6 @@
           "traceId"
         ],
         "type": "object"
-      },
-      "S_d819ca32b85e273c": {
-        "enum": [
-          "report-details",
-          "report-stock-summary",
-          "report-monthly",
-          "report-turnover",
-          "report-aging",
-          "report-count-variance"
-        ],
-        "type": "string"
       },
       "S_d8812a3e5988fc16": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12016,31 +11936,6 @@
         ],
         "type": "object"
       },
-      "S_e67cf7a026ba817b": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_82d283215a8be0c7"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_e73abb9662f17ed6": {
         "maxLength": 100,
         "minLength": 1,
@@ -12134,6 +12029,111 @@
         "maximum": 99999999999900,
         "multipleOf": 100,
         "type": "integer"
+      },
+      "S_e9b2c50890238674": {
+        "additionalProperties": false,
+        "properties": {
+          "balanceMode": {
+            "$ref": "#/components/schemas/S_823a1e69548c6845"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/S_95d13da1bebfd4c3"
+          },
+          "bridge": {
+            "$ref": "#/components/schemas/S_a9d487ad2c1c0dba"
+          },
+          "bytes": {
+            "$ref": "#/components/schemas/S_cddf8275afa15408"
+          },
+          "columns": {
+            "$ref": "#/components/schemas/S_f36b924a373c642e"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "elapsedMs": {
+            "$ref": "#/components/schemas/S_cddf8275afa15408"
+          },
+          "error": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "errorCode": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "format": {
+            "$ref": "#/components/schemas/S_081c4797b6f407b0"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_118b3f027283832f"
+          },
+          "inventoryBasis": {
+            "$ref": "#/components/schemas/S_be4035c3d5395183"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/S_c21b9969c56f359f"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/S_373c422304eb28d8"
+          },
+          "processed": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "reportFilename": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "requestHash": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "restatedBalance": {
+            "$ref": "#/components/schemas/S_1388f2901bc9df24"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/S_ae946eb878ef6041"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/S_051114523dc3c550"
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "state": {
+            "$ref": "#/components/schemas/S_42ad1d719d2f17b3"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/S_78a1736e4c355538"
+          },
+          "watermarks": {
+            "$ref": "#/components/schemas/S_6aa1b04a60b61072"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "scope",
+          "schema",
+          "format",
+          "state",
+          "createdAt",
+          "expiresAt",
+          "processed",
+          "total",
+          "columns",
+          "totals",
+          "preview",
+          "error",
+          "errorCode",
+          "sha256",
+          "bytes",
+          "elapsedMs",
+          "requestHash"
+        ],
+        "type": "object"
       },
       "S_e9e4703962f11ad3": {
         "anyOf": [
@@ -38248,7 +38248,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/S_7b5e3510e2d242d1"
+              "$ref": "#/components/schemas/S_2412fee6f6f9fa10"
             }
           }
         ],
@@ -38372,7 +38372,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/S_7b5e3510e2d242d1"
+              "$ref": "#/components/schemas/S_2412fee6f6f9fa10"
             }
           }
         ],
@@ -61780,20 +61780,7 @@
                     "$ref": "#/components/schemas/S_081c4797b6f407b0"
                   },
                   "kind": {
-                    "enum": [
-                      "inbound",
-                      "outbound",
-                      "stock",
-                      "audit",
-                      "report-details",
-                      "report-monthly",
-                      "report-stock-summary",
-                      "report-turnover",
-                      "report-aging",
-                      "report-count-variance",
-                      "stock-journal"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/S_c21b9969c56f359f"
                   },
                   "query": {
                     "additionalProperties": {
@@ -61858,7 +61845,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_e67cf7a026ba817b"
+                  "$ref": "#/components/schemas/S_1488adeb8ae0f81b"
                 }
               }
             },
@@ -61984,7 +61971,7 @@
                     "data": {
                       "anyOf": [
                         {
-                          "$ref": "#/components/schemas/S_82d283215a8be0c7"
+                          "$ref": "#/components/schemas/S_e9b2c50890238674"
                         },
                         {
                           "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
@@ -62130,7 +62117,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_e67cf7a026ba817b"
+                  "$ref": "#/components/schemas/S_1488adeb8ae0f81b"
                 }
               }
             },
@@ -62256,7 +62243,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_e67cf7a026ba817b"
+                  "$ref": "#/components/schemas/S_1488adeb8ae0f81b"
                 }
               }
             },
@@ -66140,7 +66127,7 @@
                           "type": "array"
                         },
                         "meta": {
-                          "$ref": "#/components/schemas/S_3b12584b9d02040b"
+                          "$ref": "#/components/schemas/S_02b6c7d139f2ab92"
                         },
                         "page": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -66629,7 +66616,7 @@
                           "type": "array"
                         },
                         "meta": {
-                          "$ref": "#/components/schemas/S_3b12584b9d02040b"
+                          "$ref": "#/components/schemas/S_02b6c7d139f2ab92"
                         },
                         "page": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -67227,7 +67214,7 @@
                           "type": "array"
                         },
                         "meta": {
-                          "$ref": "#/components/schemas/S_3b12584b9d02040b"
+                          "$ref": "#/components/schemas/S_02b6c7d139f2ab92"
                         },
                         "page": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -67615,10 +67602,7 @@
                               "$ref": "#/components/schemas/S_a145a3465b4e0cd2"
                             },
                             "kind": {
-                              "enum": [
-                                "monthly",
-                                "stock-summary"
-                              ],
+                              "const": "stock-summary",
                               "type": "string"
                             },
                             "points": {
@@ -67957,7 +67941,7 @@
                           "type": "array"
                         },
                         "meta": {
-                          "$ref": "#/components/schemas/S_3b12584b9d02040b"
+                          "$ref": "#/components/schemas/S_02b6c7d139f2ab92"
                         },
                         "page": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -68499,7 +68483,7 @@
                           "type": "array"
                         },
                         "meta": {
-                          "$ref": "#/components/schemas/S_3b12584b9d02040b"
+                          "$ref": "#/components/schemas/S_02b6c7d139f2ab92"
                         },
                         "page": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"

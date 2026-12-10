@@ -10,7 +10,7 @@ import { REPORT_HEADER_ROW } from '../src/features/web-exports/report-header.ts'
 test('B3b: both XLSX reports match every field in all/page/selected scopes and never sum balances', async () => {
   const f = await reportFixture();
   try {
-    for (const kind of ['report-details', 'report-monthly'] as ExportKind[]) {
+    for (const kind of ['report-details', 'report-stock-summary'] as ExportKind[]) {
       const path = '/api/v1/web/reports/' + kind.slice(7),
         query = { ...reportParams, pageSize: '20', page: kind === 'report-details' ? '2' : '1' };
       const current = (await f.api.get(path).query(query).set('Cookie', f.cookie).expect(200)).body.data;
@@ -106,11 +106,11 @@ test('B7a-3: missing balances stay text and later balance changes preserve the o
   const f = await reportFixture();
   try {
     const query = { ...reportParams, fromDay: '2025-12-01', toDay: '2025-12-31' };
-    const current = (await f.api.get('/api/v1/web/reports/monthly').query(query).set('Cookie', f.cookie).expect(200))
+    const current = (await f.api.get('/api/v1/web/reports/stock-summary').query(query).set('Cookie', f.cookie).expect(200))
       .body.data;
     const input: ExportRequest = {
       requestId: randomUUID(),
-      kind: 'report-monthly',
+      kind: 'report-stock-summary',
       scope: 'all',
       query,
       columns: ['period', 'openingPackages', 'openingGrams', 'differenceGrams'],

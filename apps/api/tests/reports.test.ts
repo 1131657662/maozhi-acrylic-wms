@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportDetailsSchema, reportMonthlySchema } from '@wms/contracts';
+import { reportDetailsSchema, reportStockSummarySchema } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 
 test('B3b: three months per warehouse/product reconcile and detail cells match monthly', async () => {
@@ -14,7 +14,7 @@ test('B3b: three months per warehouse/product reconcile and detail cells match m
           .set('Cookie', f.cookie)
           .expect(200)
       ).body.data;
-    const monthly = reportMonthlySchema.parse(await read('monthly')),
+    const monthly = reportStockSummarySchema.parse(await read('stock-summary')),
       details = reportDetailsSchema.parse(await read('details'));
     assert.equal(monthly.items.length, 18);
     assert.equal(details.items.length, 48);
@@ -68,7 +68,7 @@ test('B3b: three months per warehouse/product reconcile and detail cells match m
     assert.ok(inbound.body.data.items.every((row: { directionLabel: string }) => row.directionLabel === '入库'));
     assert.deepEqual(inbound.body.data.report, monthly.report);
     await f.api
-      .get('/api/v1/web/reports/monthly')
+      .get('/api/v1/web/reports/stock-summary')
       .query({ ...reportParams, movement: 'inbound' })
       .set('Cookie', f.cookie)
       .expect(200);
@@ -92,11 +92,11 @@ test('B3b: gaps stay unverifiable with visible difference; unknown opening is nu
   const f = await reportFixture();
   try {
     const response = await f.api
-      .get('/api/v1/web/reports/monthly')
+      .get('/api/v1/web/reports/stock-summary')
       .query({ ...reportParams, product: 'RPT-GAP' })
       .set('Cookie', f.cookie)
       .expect(200);
-    const data = reportMonthlySchema.parse(response.body.data),
+    const data = reportStockSummarySchema.parse(response.body.data),
       march = data.items.find((r) => r.period === '2026-03')!;
     assert.equal(march.checkState, '不可验证');
     assert.equal(march.differencePackages, 1);
@@ -104,7 +104,7 @@ test('B3b: gaps stay unverifiable with visible difference; unknown opening is nu
     assert.equal(march.adjustmentPackages, 0);
     assert.ok(march.reasons.some((r) => r.includes('相邻库存记录的前后数量不衔接')));
     const before = await f.api
-      .get('/api/v1/web/reports/monthly')
+      .get('/api/v1/web/reports/stock-summary')
       .query({ ...reportParams, fromDay: '2025-12-01', toDay: '2025-12-31' })
       .set('Cookie', f.cookie)
       .expect(200);
@@ -134,14 +134,14 @@ test('B3b: source guard, date validation, and mobile authorization are fail-clos
       { ...reportParams, toDay: '2099-01-01' },
       { ...reportParams, fromDay: '2026-02-30' },
     ])
-      await f.api.get('/api/v1/web/reports/monthly').query(query).set('Cookie', f.cookie).expect(422);
+      await f.api.get('/api/v1/web/reports/stock-summary').query(query).set('Cookie', f.cookie).expect(422);
     for (const channel of ['miniapp', 'pda']) {
       const login = await f.api
         .post('/api/v1/auth/login')
         .send({ username: 'owner', password: 'test-only-password', channel })
         .expect(200);
       await f.api
-        .get('/api/v1/web/reports/monthly')
+        .get('/api/v1/web/reports/stock-summary')
         .query(reportParams)
         .set('Authorization', 'Bearer ' + login.body.data.token)
         .expect(403);

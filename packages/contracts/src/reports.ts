@@ -13,6 +13,10 @@ export * from './report-charts.ts';
 export * from './report-query.ts';
 export * from './report-view.ts';
 const integer = z.number().int().safe();
+/**
+ * 平衡行形状：P9 起由收发存汇总复用（仓库+商品+期间），历史名称保留以兼容既有导入；
+ * 月度汇总 kind/接口已下线，本 schema 不再对应任何 API kind。
+ */
 export const reportMonthlyRowSchema = z.strictObject({
   id: z.string(),
   period: z.string(),
@@ -133,13 +137,7 @@ export const reportDetailsSchema = z.strictObject({
   items: z.array(reportDetailRowSchema),
   chart: reportNoneChartSchema,
 });
-export const reportMonthlySchema = z.strictObject({
-  ...envelope,
-  items: z.array(reportMonthlyRowSchema),
-  chart: reportMonthlyChartSchema,
-});
 export type ReportDetails = z.infer<typeof reportDetailsSchema>;
-export type ReportMonthly = z.infer<typeof reportMonthlySchema>;
 /**
  * 收发存汇总行：在月度行基础上带归属货主；分组口径由 `groupBy` 决定哪几列有值。
  * 期初/期末/差额为边界证据，未知为 null；不补 0、不画假图。

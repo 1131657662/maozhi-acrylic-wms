@@ -7,12 +7,11 @@ import {
   listTime,
   publicReportText,
   type ReportView,
-  type ReportKind,
+  type ActiveReportKind,
 } from '@wms/contracts';
 
-export const reportNames: Record<ReportKind, string> = {
+export const reportNames: Record<ActiveReportKind, string> = {
   'report-details': '出入库明细',
-  'report-monthly': '月度汇总',
   'report-stock-summary': '收发存汇总',
   'report-turnover': '周转率',
   'report-aging': '库存库龄',
@@ -20,7 +19,7 @@ export const reportNames: Record<ReportKind, string> = {
 };
 export const REPORT_HEADER_ROW = 3;
 export interface ReportHeaderContext {
-  kind: ReportKind;
+  kind: ActiveReportKind;
   query: Record<string, string>;
   actor: string;
   generatedAt: string;

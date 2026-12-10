@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import {
-  reportMonthlySchema,
+  reportStockSummarySchema,
   reportDetailsSchema,
   reportAgingSchema,
   webStockListSchema,
@@ -119,8 +119,8 @@ test('P3-3b2b-2 报表并入实桶：月度/明细/库龄 A+B 只算一次，影
       sortBy: 'warehouseCode',
       direction: 'asc',
     };
-    const monthly = reportMonthlySchema.parse(
-      (await web.get('/api/v1/web/reports/monthly').query(query).expect(200)).body.data,
+    const monthly = reportStockSummarySchema.parse(
+      (await web.get('/api/v1/web/reports/stock-summary').query(query).expect(200)).body.data,
     );
     const row = monthly.items.find((item) => item.period === day(0).slice(0, 7))!;
     assert.equal(row.openingPackages, 4, '期初 = 聚合 2 + 桶 2（1 件 = 1 包）');
@@ -302,10 +302,10 @@ test('P3-3b2b-2 旧库（045/044 未应用）读路径只按聚合层工作', as
     assert.ok(list.items.every((item) => item.bucket.pieces === 0 && item.layers.bucket.onHand.pieces === 0));
     const dashboard = workbenchSchema.parse((await web.get('/api/v1/web/dashboard').expect(200)).body.data);
     assert.notEqual(dashboard.verification, 'unverifiable');
-    const monthly = reportMonthlySchema.parse(
+    const monthly = reportStockSummarySchema.parse(
       (
         await web
-          .get('/api/v1/web/reports/monthly')
+          .get('/api/v1/web/reports/stock-summary')
           .query({ scope: 'inventory', fromDay: '2026-01-01', toDay: '2026-01-31', pageSize: '20' })
           .expect(200)
       ).body.data,
@@ -371,10 +371,10 @@ async function readMonthly(
   productCode: string,
   fromDay = day(60),
 ) {
-  return reportMonthlySchema.parse(
+  return reportStockSummarySchema.parse(
     (
       await web
-        .get('/api/v1/web/reports/monthly')
+        .get('/api/v1/web/reports/stock-summary')
         .query({ scope: 'inventory', fromDay, toDay: day(0), productCode, page: '1', pageSize: '200', sortBy: 'warehouseCode', direction: 'asc' })
         .expect(200)
     ).body.data,

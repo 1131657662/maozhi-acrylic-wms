@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import {
+  listFields,
   reportAgingSchema,
   reportDetailsSchema,
   reportStockSummarySchema,
@@ -177,6 +179,34 @@ test('P9 库龄/周转空态原因：不足 2 完整月与无数据不画假图'
       await read(f, 'turnover', { ...range, product: 'RPT-NOT-EXIST' }),
     );
     assert.equal(emptyTurnover.chart.emptyReason, 'no-data');
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('P9 月度汇总下线：report-monthly 读接口与导出 kind 均不再可用', async () => {
+  const f = await reportFixture();
+  try {
+    await f.api
+      .get('/api/v1/web/reports/monthly')
+      .query(range)
+      .set('Cookie', f.cookie)
+      .expect(422);
+    await f.api
+      .post('/api/v1/web/exports')
+      .set('Cookie', f.cookie)
+      .set('Origin', 'http://localhost:5173')
+      .send({
+        requestId: randomUUID(),
+        kind: 'report-monthly',
+        scope: 'all',
+        query: range,
+        columns: ['period'],
+        viewToken: 'a'.repeat(64),
+        selected: [],
+      })
+      .expect(422);
+    assert.equal(listFields['report-monthly'], listFields['report-stock-summary']);
   } finally {
     await f.dispose();
   }

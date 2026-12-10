@@ -3,7 +3,6 @@ import {
   reportKindSchema,
   reportQuerySchema,
   reportDetailsSchema,
-  reportMonthlySchema,
   reportTurnoverQuerySchema,
   reportAgingQuerySchema,
   reportTurnoverSchema,
@@ -48,7 +47,7 @@ export function reportRouter(db: Database, origins: string[]): Router {
       return;
     }
     const data = await readReport(db, kind, reportQuerySchema.parse(req.query));
-    ok(res, (kind === 'report-details' ? reportDetailsSchema : reportMonthlySchema).parse(data));
+    ok(res, reportDetailsSchema.parse(data));
   });
   return router;
 }
