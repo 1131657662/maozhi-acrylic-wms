@@ -111,7 +111,7 @@ test('库存流水按仓品精确过滤并分页', async () => {
       first.items.every((row) => row.warehouseCode === cell.warehouseCode && row.productCode === cell.productCode),
     );
     assert.equal(first.items[0]!.operationType, 'stock.adjust');
-    assert.match(first.items[0]!.evidence.href, /warehouseCode=.*productCode=/);
+    assert.match(first.items[0]!.evidence.href, /warehouse=.*product=/);
     const secondResponse = await c.web
       .get('/api/v1/stock/movements')
       .query({ warehouseCode: cell.warehouseCode, productCode: cell.productCode, page: 2, pageSize: 20 })

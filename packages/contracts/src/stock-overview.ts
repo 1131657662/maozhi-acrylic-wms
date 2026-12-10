@@ -43,7 +43,7 @@ export const stockOverviewMovementSchema = z.strictObject({
   weightGramsDelta: z.number().int().safe(),
   piecesDelta: z.number().int().safe().optional(),
   pieceWeightGrams: z.number().int().safe().optional(),
-  evidenceHref: z.string().startsWith('/stock/journal?'),
+  evidenceHref: z.string().startsWith('/reports/stock-ledger?'),
 });
 export const stockOverviewSchema = z.strictObject({
   source: z.literal('inventory'),

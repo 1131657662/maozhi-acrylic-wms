@@ -62,9 +62,9 @@ function movement(row: Row): StockOverviewMovement {
           piecesDelta: item.piecesDelta,
           ...(item.pieceWeightGrams == null ? {} : { pieceWeightGrams: item.pieceWeightGrams }),
         }),
-    evidenceHref: `/stock/journal?${new URLSearchParams({
-      warehouseCode: String(row.warehouse_code),
-      productCode: String(row.product_code),
+    evidenceHref: `/reports/stock-ledger?${new URLSearchParams({
+      warehouse: String(row.warehouse_code),
+      product: String(row.product_code),
     })}`,
   };
 }

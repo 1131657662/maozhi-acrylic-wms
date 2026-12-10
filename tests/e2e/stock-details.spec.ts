@@ -94,6 +94,12 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   await expect(page.getByTestId('warehouse-detail-aging')).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
+  if (detail.recentMovements.length > 0) {
+    const evidence = page.getByTestId('warehouse-detail-movements').locator('tbody tr[data-row-key] a').first();
+    await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+    await expect(evidence).toHaveAttribute('href', /warehouse=/);
+    await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+  }
   const icon = page.getByTestId('stock-detail-title-icon');
   await expect(icon).toBeVisible();
   expect(Math.round((await icon.boundingBox())!.width)).toBe(16);
@@ -171,6 +177,12 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   else await expect(page.getByTestId('product-pending-empty')).toContainText('该商品暂无待发');
   await expect(page.getByTestId('product-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
+  if (detail.recentMovements.length > 0) {
+    const evidence = page.getByTestId('product-detail-movements').locator('tbody tr[data-row-key] a').first();
+    await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+    await expect(evidence).toHaveAttribute('href', /product=/);
+    await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+  }
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出当前页' }).click();

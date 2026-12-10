@@ -218,6 +218,12 @@ test('P61 概览：4 KPI/每仓卡/最近 6 变动/提示与查询同快照，�
     await expect(page).toHaveURL(/\/stock\/as-of\?date=.*tab=pending-outbound/);
   }
   await widths(page, '/stock', 'overview-kpi');
+  const evidence = page.getByTestId('overview-recent-movements').locator('tbody tr[data-row-key] a').first();
+  await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+  await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+  await evidence.click();
+  await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
+  await expect(page.getByRole('heading', { name: '库存流水', exact: true })).toBeVisible();
 });
 
 test('P61 概览加载与失败：保留页头、骨架/错误重试，不用 0 冒充', async ({ page }) => {
@@ -319,9 +325,17 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await pageHasNoHorizontalScroll(page);
+  const peekRows = page.getByTestId('stock-peek').locator('tbody tr[data-row-key]');
+  await expect(peekRows).not.toHaveCount(0);
+  const peekEvidence = peekRows.first().locator('a').first();
+  await expect(peekEvidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+  await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '商品名称', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /可发（合计）/ })).toBeVisible();
   await expect(page.getByTestId('stock-list').locator('.ant-table-body')).toBeVisible();
+  await peekEvidence.click();
+  await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
+  await expect(page.getByRole('heading', { name: '库存流水', exact: true })).toBeVisible();
 });
 
 test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips 显示名称+规格，旧文本参数仍兼容', async ({ page }) => {

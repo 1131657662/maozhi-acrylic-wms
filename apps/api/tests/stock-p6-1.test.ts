@@ -140,7 +140,7 @@ test('P6-1 概览：KPI/每仓/Top/最近变动/提示来自单次快照，并�
       },
     ]);
     assert.ok(overview.recentMovements.length > 0 && overview.recentMovements.length <= 6);
-    assert.ok(overview.recentMovements.every((movement) => movement.evidenceHref.startsWith('/stock/journal?')));
+    assert.ok(overview.recentMovements.every((movement) => movement.evidenceHref.startsWith('/reports/stock-ledger?')));
     const aged = overview.aging.buckets.reduce((sum, value) => sum + value, 0) + overview.aging.unagingGrams;
     assert.equal(aged, overview.totals.onHand.weightGrams, '五档 + 无法归龄 = 在库吨数');
     assert.deepEqual(overview.alerts, {

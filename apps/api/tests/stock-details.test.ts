@@ -113,7 +113,7 @@ test('P6-5 仓库详情：全仓 KPI/商品×货主行/当前页合计/库龄/�
     assert.deepEqual(detail.layerSubtotal.aggregate, { packages: 11, weightGrams: 3_300_000 });
     assert.deepEqual(detail.layerSubtotal.bucket, { packages: 2, weightGrams: 605_000 });
     assert.ok(detail.recentMovements.length > 0 && detail.recentMovements.length <= 6);
-    assert.ok(detail.recentMovements.every((movement) => movement.evidenceHref.startsWith('/stock/journal?')));
+    assert.ok(detail.recentMovements.every((movement) => movement.evidenceHref.startsWith('/reports/stock-ledger?')));
 
     const filtered = stockWarehouseDetailSchema.parse(
       (await context.web
@@ -210,7 +210,7 @@ test('P6-5 商品详情：跨仓分布/件重桶/待发明细/最近流水/当�
     }
     assert.ok(detail.recentMovements.length > 0 && detail.recentMovements.length <= 6);
     assert.ok(
-      detail.recentMovements.every((movement) => movement.evidenceHref.includes('productCode=ACR-032')),
+      detail.recentMovements.every((movement) => movement.evidenceHref.includes('product=ACR-032')),
       '流水证据链接带商品',
     );
 
