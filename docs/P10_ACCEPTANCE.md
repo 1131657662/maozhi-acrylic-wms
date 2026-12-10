@@ -49,6 +49,7 @@
 | T4 | Web/UX 评审 + 10 页设计审计（`5c32f6db`） | 设计审计 **pass**（aligned 为主、principle gap 0）；评审 **needs_revision**：F-01/F-02 medium（默认态数量列排序静默失效、取消默认后条仍在）、F-03/F-04 low |
 | T8 | 评审修复（`a76706a6`/`fed6039f`/`a7167078`） | F-01…F-04、F-06、F-08 关闭；A18 会话内存默认；`list-default-view` 15/15；回归 20/20 + 31/31 + 21/21；preflight/build 0 |
 | T9 | 复评 + 设计复核（`a7167078`） | **pass**：F-01…F-04/F-06/F-08/F-09 关闭，F-05 由规格澄清关闭；独立复跑 15/15 + 探针；无 blocker/high/medium；新增 4 项 low（T9-01…T9-04） |
+| T10 | R1 测试漂移修复（`15b0a339`） | 仅 `tests/e2e/list-default-view.spec.ts` +9/−4：共享状态绝对断言改为唯一车辆号 marker 筛选后断言（过滤后 2 行、首行 1 包→降序首行 5 包），原覆盖保留；repeat 30/30、受影响 9/9、preflight 0；FL-22 关闭（确定性测试缺陷） |
 
 子批只做冒烟 + 定向验证；完整 `npm run test` / 完整 `npm run test:e2e` 只在含 P6+P7+P8+P9+P10 的候选 SHA 上执行一次。
 
@@ -70,23 +71,41 @@
 - **T9-03**：重命名默认视图时若**仅** default key 写失败（views 成功），磁盘出现“视图已改名、default 仍指旧名”；下次进入按“默认视图已失效”自愈回全部。真实配额/隐私模式通常两写同失败（该场景不半写）；rename + 写失败未进 E2E。
 - **T9-04**：重选默认视图的 no-op 守卫按“名称+参数”比较：会话内重命名后 `defaultView` 快照仍是旧名，重选会退出默认态；no-op 同时跳过 `applyColumns`，用户改列后不能通过重选默认恢复其列。
 - **A18 口径**：默认 key 写失败不半写、中文 toast；同一 SPA 会话内默认仍生效、整页刷新后按无默认处理（规格 §6.2，非缺陷）。
-- **flaky（未关闭）**：`tests/e2e/stock-three-pages.spec.ts:341` 首跑 poll productCode 5s 超时（主数据下拉异步/共享状态疑似），隔离 `--repeat-each=2` 2/2、整文件重跑 10/10 通过；按台账五列登记于 `E2E_FLAKE_LEDGER` P10 段，repeat5 未做，**不得关闭**。`list-ux-a-resize.spec.ts:50` inbound/outbound 为既有 FL-09 longtask>50ms（P9 台账同族，非本批回归）。
+- **flaky（未关闭）**：`tests/e2e/stock-three-pages.spec.ts:341` 首跑 poll productCode 5s 超时（主数据下拉异步/共享状态疑似），隔离 `--repeat-each=2` 2/2、整文件重跑 10/10 通过；按台账五列登记于 `E2E_FLAKE_LEDGER` P10 段（FL-21），repeat5 未做，**不得关闭**。`list-ux-a-resize.spec.ts:50` inbound/outbound 为既有 FL-09 longtask>50ms（P9 台账同族，非本批回归）。
+- **R1 测试漂移（已关闭）**：`list-default-view.spec.ts:385` 在 R1 全量中因共享库数据（其他 spec 的 `plannedPackages=100`）失败，T10 `15b0a339` 修复并登记 FL-22；属测试隔离缺陷，**非产品缺陷**。
 
 ## 7. 组级 L3 与三个结论
 
-1. **L3 执行与判定**：候选 `codex/p10-candidate` 由 `master 6ade9c3b` 建分支，`--no-ff` 合并 `codex/p10-list-default-view@a7167078`，再提交本 closeout docs；在**最终候选 SHA** 上执行**一次**完整 `npm run test` + **一次**完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。执行数字、失败冻结与证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`（不进 Git），本记录不预写当次结论。
-2. **失败/flaky 与既有例外**：本批不新增/不关闭任何 FL；FL-09/FL-11/FL-13 等同族与 `stock-three-pages` 首跑失败按台账登记。**重复运行不覆盖首次失败；repeat5 通过不等于关闭。**
+### 7.1 R1（2026-12-11，候选 `a26de3dd`）：未通过
+
+- **执行**：完整单测 **1034/1034 通过**（exit 0，62.4m）；完整 E2E 主套件 **570 passed / 3 failed / 0 flaky**（exit 1，67.6m）、目录套件 **20/20 通过**（exit 0，5.7m）；`retries=0`、`workers=1`、独立临时库。
+- **失败与分类**：
+  - `list-default-view.spec.ts:385`「包数降序首行=5 包」实得「100 包 / 30.0000 吨」→ **测试/共享状态**：用例自建 5/1 包两张单却不加筛选、绝对断言全库降序首行；同库更早 spec 已建 `plannedPackages=100/30000000g`。隔离单例 `--repeat-each=2` **2/2 passed**；**无产品缺陷**。
+  - `list-ux-a-resize.spec.ts:104` inbound **54 ms** / outbound **52 ms** longtask → **既有 FL-09 同族（环境/性能阈值）**，保持 OPEN、不改阈值。
+- **处置**：T10 `15b0a339` 修复测试隔离（唯一车辆号 marker + 过滤后断言；原覆盖保留），repeat 30/30、受影响 spec 9/9、preflight 0；登记 FL-22。
+- **证据与缺口**：`.local/p10-test-ledger.md` §L3 R1、`.local/evidence/p10-l3/`（单测/E2E 日志、summary、main-report、failures、e2e-api.log、隔离日志）。**证据缺口（如实登记）**：主套件失败截图/error-context/trace 在随后隔离运行复用 `outputDir` 时被清理，仅保留 JSON 报告/日志/断言文本；根因由失败值（100 包/30.0000 吨）与夹具代码确定性对应、隔离 2/2 通过佐证。
+
+### 7.2 R2（本候选，第 2 次）：执行口径
+
+- **候选**：`codex/p10-candidate` = `a26de3dd` + `--no-ff` 合并 `codex/p10-test-drift@15b0a339` + 本 closeout docs；含 **P6+P7+P8+P9+P10+T10 累计代码与全部 docs**。
+- **执行**：在**最终候选 SHA** 上执行**一次**完整 `npm run test` + **一次**完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。
+- **判定口径**：执行数字、失败冻结与证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`（不进 Git），本记录不预写当次结论；若**仅剩** FL-09 既有例外，按既有例外记原始数字、**不写全绿、不关闭 FL**，并提交用户决定；出现新增产品/确定性缺陷则停止报告，不再自动第 3 次。
+
+### 7.3 三个结论
+
+1. **L3 是否通过**：R1 未通过（数字见 7.1）；R2 结果与数字只落 `.local`，本记录不预写。
+2. **失败/flaky 是否可归因、是否关闭**：R1 唯一测试侧失败已由 T10 修复并以 FL-22 登记；FL-09 同族与 FL-21 按台账保持（repeat5/隔离标准未齐不得关闭）。**重复运行不覆盖首次失败。**
 3. **是否可合并**：**未授权**。候选冻结、**未合并 master、未 push**；预览仍为 P9 树（本批无迁移）；合并与预览需用户明确批准。**L3 通过 ≠ FL 关闭 ≠ 可合并；既有例外接受 ≠ FL 关闭。**
 
 ## 8. 未做 / 边界
 
-- 未改 `apps/`、`packages/`、`tests/`、`apps/api/migrations/`（本 T5 收口只改 docs）；未动库存键/桶键/写链；未新增权限点。
+- 未改 `apps/`、`packages/`、`tests/`（T10 的 `tests/e2e/list-default-view.spec.ts` 测试修复已经由 T10 独立提交）、`apps/api/migrations/`；本 T11 收口只改 docs。未动库存键/桶键/写链；未新增权限点。
 - 未迁移/合并/推送；未重建预览；未做生产或实体设备验收。
 - 未做像素级返工；未引入新 UI 库/字体；未做逐字段默认、静默记忆上次、组织级/跨设备默认。
 
 ## 9. 证据指针
 
-- 规格与决策：`LIST_DEFAULT_VIEW_SPEC` §1–§9、`WEB_UX_SPEC` §14.15、`PAGE_REDESIGN_SPEC`「列表默认视图（P10）」、`DECISION_LOG` P10-1…P10-15。
-- 子批记录：`.local/p10-verify-report.md`（T7 Round 2）、`.local/p10-visual-audit.md`（T4/T9）。
+- 规格与决策：`LIST_DEFAULT_VIEW_SPEC` §1–§9、`WEB_UX_SPEC` §14.15、`PAGE_REDESIGN_SPEC`「列表默认视图（P10）」、`DECISION_LOG` P10-1…P10-16。
+- 子批记录：`.local/p10-verify-report.md`（T7 Round 2）、`.local/p10-visual-audit.md`（T4/T9）、`.local/p10-test-ledger.md`（T10/R1/R2）。
 - 设计审计：`.local/p10-visual-audit.md`、`.local/evidence/p10-visual/`（不进 Git）。
 - 组级 L3：`.local/p10-test-ledger.md`、`.local/evidence/p10-l3/`（不进 Git）。
