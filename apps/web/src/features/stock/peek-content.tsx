@@ -7,6 +7,7 @@ import { JournalTypeTag } from '../../components/JournalTypeTag';
 import { formatTime } from '../../lib/format-time';
 import { movementCopy as copy } from './movement-copy';
 import { layerDelta, layerLabel } from './layer-display';
+import { stockLedgerEvidenceHref } from './overview-movements';
 
 export function PeekContent(props: {
   rows?: StockPeekRow[];
@@ -40,7 +41,7 @@ export function PeekContent(props: {
             {
               title: copy.evidence,
               render: (_, row) => (
-                <Link to={row.evidence.href} state={{ entryId: row.id }}>
+                <Link to={stockLedgerEvidenceHref(row.evidence.href)} state={{ entryId: row.id }}>
                   {copy.evidenceLink}
                 </Link>
               ),

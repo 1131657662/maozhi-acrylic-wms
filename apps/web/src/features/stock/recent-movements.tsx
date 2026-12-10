@@ -6,6 +6,7 @@ import { EmptyState, SectionTitle } from '../../components/ui';
 import { overviewCopy } from './overview-copy';
 import { overviewTime, signedPackages } from './overview-format';
 import { stockDetailCopy } from './stock-detail-copy';
+import { stockLedgerEvidenceHref } from './overview-movements';
 
 /**
  * P6-5 最近变动：最多 6 条，列同总览；evidenceHref 逐行回到流水并带来源。
@@ -90,7 +91,7 @@ export function RecentStockMovements({
             key: 'evidence',
             width: 100,
             render: (_, row) => (
-              <Link to={row.evidenceHref} state={{ returnTo }}>
+              <Link to={stockLedgerEvidenceHref(row.evidenceHref)} state={{ returnTo }}>
                 {stockDetailCopy.movements.evidence}
               </Link>
             ),

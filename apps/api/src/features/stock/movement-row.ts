@@ -20,9 +20,9 @@ export function movementItem(row: Row) {
     productName: row.product_name ?? null,
     warehouseName: row.warehouse_name ?? null,
     evidence: {
-      href: `/reports/stock-ledger?${new URLSearchParams({
-        warehouse: String(row.warehouse_code),
-        product: String(row.product_code),
+      href: `/stock/journal?${new URLSearchParams({
+        warehouseCode: String(row.warehouse_code),
+        productCode: String(row.product_code),
       })}`,
     },
   };

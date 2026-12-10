@@ -27,7 +27,7 @@ export const stockMovementQuerySchema = stockPairSchema.partial().extend({
     .refine((n) => WEB_LIST_PAGE_SIZES.some((size) => size === n))
     .default(STOCK_MOVEMENT_PAGE_SIZE),
 });
-export const stockEvidenceSchema = z.strictObject({ href: z.string().startsWith('/reports/stock-ledger?') });
+export const stockEvidenceSchema = z.strictObject({ href: z.string().startsWith('/stock/journal?') });
 export const stockPeekRowSchema = journalSchema.element
   .pick({
     id: true,

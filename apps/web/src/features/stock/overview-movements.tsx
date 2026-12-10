@@ -10,6 +10,20 @@ import { overviewTime, signedPackages } from './overview-format';
 import { stockPageCopy } from './stock-copy';
 import { stockLedgerHref } from '../reports/stock-ledger-link';
 
+/**
+ * P9 待办：API 逐行 evidenceHref 仍返回已退役的 `/stock/journal?...`（契约
+ * `stock-overview.ts`/`stock-movements.ts` 仍以该前缀校验）。在后端/契约子批完成
+ * 清理前，Web 在渲染时把旧链接解析为 `/reports/stock-ledger?warehouse=&product=`，
+ * 保留原仓库/商品条件，避免用户点击 404；后续 API 改为新链接后本函数可原样兼容。
+ */
+export function stockLedgerEvidenceHref(href: string): string {
+  const query = new URL(href, 'http://localhost').searchParams;
+  return stockLedgerHref({
+    warehouse: query.get('warehouseCode') ?? query.get('warehouse') ?? undefined,
+    product: query.get('productCode') ?? query.get('product') ?? undefined,
+  });
+}
+
 export function OverviewMovements({ rows }: { rows: StockOverviewMovement[] }) {
   return (
     <section data-testid="overview-recent-movements" style={styles.section}>
@@ -70,7 +84,7 @@ export function OverviewMovements({ rows }: { rows: StockOverviewMovement[] }) {
             key: 'evidence',
             width: 100,
             render: (_, row) => (
-              <Link to={row.evidenceHref} state={{ returnTo: '/stock' }}>
+              <Link to={stockLedgerEvidenceHref(row.evidenceHref)} state={{ returnTo: '/stock' }}>
                 {overviewCopy.columns.evidence}
               </Link>
             ),
