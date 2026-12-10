@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Button, Tooltip } from 'antd';
@@ -229,7 +229,10 @@ export function OrderList() {
   const query = useQuery({ ...webListKeys.outbound(state.params), placeholderData: keepPreviousData });
   const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
   const hints = useTripHints(query.data?.items ?? NO_ROWS);
-  const columns = useMemo(() => outboundColumns(offset, hints), [offset, hints]);
+  // 数量列排序必须写回页面同一状态源：用 latest ref 保持列定义引用稳定，同时读到最新 state。
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const columns = useMemo(() => outboundColumns(offset, hints, () => stateRef.current), [offset, hints]);
   const [preview, setPreview] = useState<WebOutboundRow | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const loadingSummary = query.isPending || query.isPlaceholderData;

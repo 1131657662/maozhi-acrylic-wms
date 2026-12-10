@@ -70,8 +70,11 @@ export function DocumentViewMenu({
       if (model.setDefault(current.name)) message.success(text.savedDefault(current.name));
       else message.error(text.setDefaultFailed);
     } else if (key === 'clearDefault') {
-      if (model.clearDefault()) message.success(text.clearedDefault);
-      else message.error(text.clearDefaultFailed);
+      if (model.clearDefault()) {
+        message.success(text.clearedDefault);
+        // 与删除默认视图同路：退出默认态、选择归位「全部」，避免「已取消默认但顶部条仍在」的两种状态并存。
+        applyAll();
+      } else message.error(text.clearDefaultFailed);
     } else {
       const view = model.views.find((item) => 'view:' + item.name === key);
       if (view) {

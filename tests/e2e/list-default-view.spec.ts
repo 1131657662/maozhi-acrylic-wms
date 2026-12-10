@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
-import { e2eDatabase } from './inventory-helpers';
+import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
 import { test } from './list-test';
 
 const VIEWS = `b6b-list-views:owner:inbound:v${WEB_LIST_VIEW_SCHEMA_VERSION}`;
@@ -276,6 +276,13 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
     return { afterFilter: after(section, barNode), beforeChart: chart ? after(barNode, chart) : true };
   });
   expect(order).toEqual({ afterFilter: true, beforeChart: true });
+  // F-02 工具条壳：取消默认同样退出默认态并归位选择（顶部条消失、default key 删除、下次进入无条）。
+  await toolbar.getByRole('button', { name: '取消默认' }).click();
+  await expect(page.getByText('已取消默认视图')).toBeVisible();
+  await expect(bar(page)).toHaveCount(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), 'b6b-list-default-view:owner:report-details:v1')).toBeNull();
+  await page.goto('/reports/details');
+  await expect(bar(page)).toHaveCount(0);
   // 页面隔离：inbound 的默认不影响报表页。
   expect(await page.evaluate((key) => localStorage.getItem(key), DEFAULT)).toBeNull();
   console.log('P10_REPORT first_request=' + (requests[0] ?? '') + ' bar_after_filter=1');
@@ -302,7 +309,8 @@ test('P10 1440/1280 顶部条单行不挤压、无横滚；菜单键盘可达', 
   await page.getByRole('menuitem', { name: '全部', exact: true }).press('Escape');
   await expect(trigger(page)).toBeFocused();
   await trigger(page).press('ArrowDown');
-  await page.getByRole('menuitem', { name: /W01 常用/ }).press('Enter');
+  // 键盘选中「全部」退出默认态（重新选中默认视图本身按 F-04 保持默认态）。
+  await page.getByRole('menuitem', { name: '全部', exact: true }).press('Enter');
   await expect(bar(page)).toHaveCount(0);
   console.log('P10_LAYOUT 1440=1 1280=1 keyboard=1');
 });
@@ -372,4 +380,123 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
     )
     .toBe(true);
   console.log('P10_COLUMNS first=13 stable=13 hidden_kept=1 mount_echo_writes=0 user_edit_persisted=1');
+});
+
+test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出默认，行序变化；无默认行为不变', async ({ page }) => {
+  const db = e2eDatabase();
+  let cell: { productCode: string; warehouseCode: string };
+  try {
+    cell = await inventoryCell(db);
+  } finally {
+    await db.close();
+  }
+  // 两个计划量不同的出库单（5 包 / 1 包）；默认排序按建单时间降序时首行是后建的 1 包。
+  for (const packages of [5, 1]) {
+    const created = await post(page, '/outbound', {
+      warehouseCode: cell.warehouseCode,
+      customerCode: 'DEMO-CUST-1',
+      vehicleNo: `P10-SORT-${packages}`,
+      lines: [{ productCode: cell.productCode, plannedPackages: packages, plannedWeightGrams: packages * 300_000 }],
+    });
+    expect(created.status()).toBe(200);
+  }
+  const list = page.getByTestId('outbound-list');
+  const firstPlanned = () => list.locator('tbody tr[data-row-key]').first().locator('td[data-export-field="plannedPackages"]').innerText();
+  const filterBar = page.getByTestId('list-filters');
+  const trigger = () => filterBar.getByRole('button', { name: '视图' });
+
+  await page.goto('/outbound');
+  await expect(list.locator('tbody tr[data-row-key]').first()).toBeVisible({ timeout: 20000 });
+  await trigger().click();
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('出库常用');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  await trigger().click();
+  await page.getByRole('menuitem', { name: '设为默认视图' }).click();
+  await expect(page.getByText('已将「出库常用」设为默认视图')).toBeVisible();
+
+  await page.goto('/outbound');
+  await expect(bar(page)).toBeVisible();
+  await expect.poll(firstPlanned).toContain('1 包');
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/web/lists/outbound?')) requests.push(request.url());
+  });
+  // 数量列排序：写 URL、按 A7 退出默认态（顶部条消失）、行序跟着变。
+  await list.getByRole('button', { name: '计划排序' }).click();
+  await page.getByRole('menuitem', { name: '包数降序' }).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect.poll(firstPlanned).toContain('5 包');
+  expect(requests.some((url) => url.includes('sortBy=plannedPackages') && url.includes('direction=desc'))).toBe(true);
+  expect(new URL(page.url()).searchParams.get('sortBy')).toBe('plannedPackages');
+
+  // 无默认时行为不变：仍然写 URL 并重查。
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/outbound');
+  await expect(bar(page)).toHaveCount(0);
+  requests.length = 0;
+  await list.getByRole('button', { name: '计划排序' }).click();
+  await page.getByRole('menuitem', { name: '包数升序' }).click();
+  await expect
+    .poll(() => requests.some((url) => url.includes('sortBy=plannedPackages') && url.includes('direction=asc')))
+    .toBe(true);
+  expect(new URL(page.url()).searchParams.get('direction')).toBe('asc');
+  console.log('P10_SORT request_sort=1 bar_hidden=1 rows_reordered=1 no_default_unchanged=1');
+});
+
+test('P10 取消默认同路退出默认态：顶部条消失、无选中/★、key 删除、下次进入全部', async ({ page }) => {
+  await saveAndDefault(page);
+  await page.goto('/inbound');
+  await expect(bar(page)).toBeVisible();
+  await selectView(page);
+  await expect(page.getByRole('menuitem', { name: /W01 常用/ })).toContainText('默认');
+  await page.getByRole('menuitem', { name: '取消默认视图' }).click();
+  await expect(page.getByText('已取消默认视图')).toBeVisible();
+  await expect(bar(page)).toHaveCount(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), DEFAULT)).toBeNull();
+  await expect(rows(page)).toHaveCount(50);
+  // 选择归位「全部」：菜单无 ★/「默认」，全部项为选中态。
+  await trigger(page).click();
+  await expect(page.getByTestId('default-view-mark')).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: '全部', exact: true })).toHaveClass(/selected/);
+  await expect(page.getByRole('menuitem', { name: /W01 常用/ })).not.toHaveClass(/selected/);
+  await page.keyboard.press('Escape');
+  await page.goto('/inbound');
+  await expect(bar(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(50);
+  console.log('P10_CANCEL bar_gone=1 selected_all=1 star_gone=1 key_removed=1 next_entry_all=1');
+});
+
+test('P10 重命名默认视图后顶部条名称实时更新', async ({ page }) => {
+  await saveAndDefault(page);
+  await page.goto('/inbound');
+  await expect(page.getByTestId('default-view-name')).toHaveText('W01 常用');
+  await selectView(page);
+  await page.getByRole('menuitem', { name: '重命名…' }).click();
+  await page.getByRole('textbox', { name: '新视图名称' }).fill('W02 常用');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  // 不刷新页面即更新为实时默认名。
+  await expect(page.getByTestId('default-view-name')).toHaveText('W02 常用');
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).name, DEFAULT)).toBe('W02 常用');
+  await page.goto('/inbound');
+  await expect(page.getByTestId('default-view-name')).toHaveText('W02 常用');
+  console.log('P10_RENAME_BAR live_name=1 reload_name=1');
+});
+
+test('P10 重新选中默认视图本身保持默认态：顶部条保留、URL 不变、不重复请求', async ({ page }) => {
+  await saveAndDefault(page);
+  await page.goto('/inbound');
+  await expect(bar(page)).toBeVisible();
+  const before = await page.evaluate(() => location.search);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/web/lists/inbound?')) requests.push(request.url());
+  });
+  await selectView(page);
+  await expect(bar(page)).toBeVisible();
+  expect(await page.evaluate(() => location.search)).toBe(before);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  expect(requests).toEqual([]);
+  console.log('P10_RESELECT bar_kept=1 url_unchanged=1 extra_requests=0');
 });

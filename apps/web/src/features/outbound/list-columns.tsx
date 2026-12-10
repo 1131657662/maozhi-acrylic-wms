@@ -16,21 +16,31 @@ import { COLUMN_WIDTH } from '../../components/BusinessList/column-settings';
 import { rowNumberColumn } from '../../components/BusinessList/row-number-column';
 import { p51Copy } from './p5-1/copy';
 import type { TripHint } from './p5-1/list-hints';
+import type { ListState } from '../../components/BusinessList/use-list-state';
 
 type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
 type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
-function quantityColumn(label: string, packages: PackageField, weight: WeightField): ProColumns<WebOutboundRow> {
+function quantityColumn(
+  label: string,
+  packages: PackageField,
+  weight: WeightField,
+  getState?: () => ListState,
+): ProColumns<WebOutboundRow> {
   return {
     title: label,
     dataIndex: packages,
     width: 100,
     align: 'right',
     ...(packages !== 'remainingPackages'
-      ? {
-          title: (_column, type) =>
-            type === 'table' ? <QuantitySortMenu label={label} packages={packages} weight={weight} /> : label,
-        }
-      : {}),
+        ? {
+            title: (_column, type) =>
+            type === 'table' && getState ? (
+              <QuantitySortMenu label={label} packages={packages} weight={weight} state={getState()} />
+            ) : (
+              label
+            ),
+          }
+        : {}),
     render: (_, row) => (
       <span className="outbound-quantity">
         <span>{row[packages]} 包</span>
@@ -86,6 +96,8 @@ const listMinute = (iso: string) => formatTime(iso).slice(0, 16);
 export const outboundColumns = (
   offset: number,
   tripHints: Map<string, TripHint> = new Map(),
+  /** 页面唯一状态源（延迟读取，保持列定义引用稳定）：数量列排序写 URL 并退出默认态。 */
+  getState?: () => ListState,
 ): ProColumns<WebOutboundRow>[] => [
   rowNumberColumn(offset),
   {
@@ -110,9 +122,9 @@ export const outboundColumns = (
     sorter: true,
     render: (_, row) => listMinute(row.createdAt),
   },
-  quantityColumn(text.planned, 'plannedPackages', 'plannedWeightGrams'),
-  quantityColumn(text.shipped, 'actualPackages', 'actualWeightGrams'),
-  quantityColumn(text.remaining, 'remainingPackages', 'remainingWeightGrams'),
+  quantityColumn(text.planned, 'plannedPackages', 'plannedWeightGrams', getState),
+  quantityColumn(text.shipped, 'actualPackages', 'actualWeightGrams', getState),
+  quantityColumn(text.remaining, 'remainingPackages', 'remainingWeightGrams', getState),
   { title: '仓库', dataIndex: 'warehouseName', width: 140, ellipsis: { showTitle: false }, sorter: true },
   {
     title: dateText.title,

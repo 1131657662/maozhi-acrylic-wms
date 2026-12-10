@@ -64,6 +64,14 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
     return view;
   }
   function apply(view: ListView): void {
+    // 重新选中当前默认视图本身（名称与参数都一致）：保持默认态，不写 URL、不退出、不重复写列偏好。
+    if (
+      state.defaultActive &&
+      state.defaultView &&
+      view.name === state.defaultView.name &&
+      JSON.stringify(view.params) === JSON.stringify(state.defaultView.params)
+    )
+      return;
     state.searchFor(view.params);
     applyColumns(view.columns);
   }

@@ -110,8 +110,12 @@ export function ListViewToolbar({
         <Button
           disabled={!current}
           onClick={() => {
-            if (model.clearDefault()) message.success(text.clearedDefault);
-            else message.error(text.clearDefaultFailed);
+            if (model.clearDefault()) {
+              message.success(text.clearedDefault);
+              // 与删除默认视图同路：退出默认态、选择归位「全部」。
+              setSelected(undefined);
+              state.viewAll();
+            } else message.error(text.clearDefaultFailed);
           }}
         >
           {text.clearDefaultButton}

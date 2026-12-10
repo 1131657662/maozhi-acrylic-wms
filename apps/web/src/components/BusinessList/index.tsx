@@ -54,9 +54,10 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
     columns = useListColumns(config.name, config.columns, identity, state.defaultView?.columns),
     views = useListViews({ kind: config.name, identity, state, columns: columns.read, applyColumns: columns.apply }),
     notice = useDefaultViewValidity(state) ?? state.entryNotice,
-    defaultBar = state.defaultActive ? (
+    // 顶部条名称取实时默认名（重命名后立即更新）；无默认名时不渲染，避免出现空条/旧名。
+    defaultBar = state.defaultActive && views.defaultName ? (
       <>
-        <DefaultViewBar name={state.defaultView?.name ?? ''} viewAll={state.viewAll} />
+        <DefaultViewBar name={views.defaultName} viewAll={state.viewAll} />
         {notice && <DefaultViewNotice text={notice} />}
       </>
     ) : notice ? (
