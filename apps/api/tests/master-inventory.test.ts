@@ -33,7 +33,7 @@ test('B6a 本地商品记账进入库存及报表，旧ERP子集不扩大；停�
     const day = receipt.businessDate;
     const report = (
       await c.web
-        .get('/api/v1/web/reports/monthly')
+        .get('/api/v1/web/reports/stock-summary')
         .query({ scope: 'inventory', product: 'LOCAL-POST', fromDay: day, toDay: day })
         .expect(200)
     ).body.data;

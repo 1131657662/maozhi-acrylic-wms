@@ -7,6 +7,7 @@ import { movementKeys } from './movement-keys';
 import { MovementTable } from './movement-table';
 import { movementCopy as copy } from './movement-copy';
 import { displayProductCode } from '../../lib/product-label';
+import { stockLedgerHref } from '../reports/stock-ledger-link';
 
 export function MovementDrawer(props: {
   row: WebStockRow;
@@ -32,11 +33,11 @@ export function MovementDrawer(props: {
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const url = `/stock/journal?${new URLSearchParams({
-    warehouseCode: row.warehouseCode,
-    productCode: row.productCode,
+  const url = stockLedgerHref({
+    warehouse: row.warehouseCode,
+    product: row.productCode,
     owner: row.ownerCode,
-  })}`;
+  });
   return (
     <Drawer
       title={`${copy.title} · ${row.productName ?? displayProductCode(row.productCode)}`}

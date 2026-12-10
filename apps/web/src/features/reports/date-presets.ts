@@ -22,6 +22,23 @@ export function reportDefaults(kind?: 'monthly') {
     toDay: today,
   };
 }
+/** 收发存汇总默认近 12 个月（含当前月），与旧月度汇总的默认窗口一致。 */
+export function stockSummaryDefaults() {
+  return { ...reportDefaults('monthly'), groupBy: 'product' };
+}
+/** 库存流水默认近 12 个月：与界面「近 12 个月」一致，并收在流水接口 367 天上限内。 */
+export function stockLedgerDefaults() {
+  const { today } = dates();
+  return {
+    fromDay: new Date(Date.parse(today + 'T00:00:00Z') - 365 * DAY_MS).toISOString().slice(0, 10),
+    toDay: today,
+  };
+}
+/** 盘点差异默认当月（含今天）；盘点单按快照日/业务日归期，今天可能已有盘点行。 */
+export function countVarianceDefaults() {
+  const { today, monthStart } = dates();
+  return { fromDay: monthStart, toDay: today, scope: 'diff', direction: 'all' };
+}
 export function derivedReportDefaults(): { scope: string; basis: string; fromDay: string; toDay: string };
 export function derivedReportDefaults(aging: true): {
   scope: string;

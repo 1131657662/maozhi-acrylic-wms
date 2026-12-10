@@ -120,22 +120,18 @@ export async function generateSnapshot(db: Database, g: Generation): Promise<voi
     if (current.viewToken !== g.request.viewToken)
       throw new AppError('EXPORT_VIEW_CHANGED', '列表已变化，请刷新核对后重新导出', 409);
     setExportTotal(g, current, selected.size);
-    if (current.report)
-      g.writer.startReport?.(
-        reportViewSchema.parse(
+    // P9：有口径（basis/watermarks）即写报表头；对账页仍要求 report（盘点差异/流水无对账）。
+    const view = current.basis
+      ? reportViewSchema.parse(
           Object.fromEntries(Object.keys(reportViewSchema.shape).map((key) => [key, current[key as keyof ExportPage]])),
-        ),
-      );
+        )
+      : undefined;
+    if (view) g.writer.startReport?.(view);
     if (g.request.scope === 'page') {
       await appendPage(tx, g, current, selected);
       await g.hooks.afterBatch?.(g.job.processed);
     } else await appendBatches(tx, g, { read, selected, current });
     validateCompletedExport(g, selected.size);
-    const view = current.report
-      ? reportViewSchema.parse(
-          Object.fromEntries(Object.keys(reportViewSchema.shape).map((key) => [key, current[key as keyof ExportPage]])),
-        )
-      : undefined;
     if (view) Object.assign(g.job, view);
     await g.writer.finish(g.job.processed, current.report, view);
   });

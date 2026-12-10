@@ -132,11 +132,13 @@
 
 **T19 计数更正（2026-12-06）**：T4 实测 P5-2 后 `routes.ts` 为 **32 条 path / 12 条 `hideInMenu` / 侧栏 18 项 / 报表分析 5 项**。T1 表原只写「隐藏业务路由 10」且未写 `hideInMenu` 合计；T19 补合计列：P5-2 后 **12 = 10 隐藏业务 + 2 页头（`/messages`、`/me`）**。B9 不增隐藏路由，P9 不增隐藏路由（P9 单独行见 `P5_2_SPEC` §3.2，为 11）。
 
+**P9 实测更正（2026-12-10）**：上表 `P6-1 + P9` 的 **36 / 12 / 22 / 7** 与 `P6-1 + B9 + P9` 的 **37 / 12 / 23 / 7** 是 P6-4/P6-5 之前的推算，已被基线 `master 60a55bc2` 实测取代：P8 后 **36 / 14 / 20 / 5**；P9 后 **38 / 14 / 22 / 7**（收发存/流水/盘点差异新增，月度隐藏重定向，退役隐藏 `/stock/journal` 页面路由；净 +2 path、hide 不变、+2 侧栏、报表组 +2）。P9 + B9 目标 **39 / 14 / 23 / 7**。历史行保留、不删除；后续任何实现/验收必须按 `routes.ts` 实测重核并同步 `REPORTS_PAGE_SPEC` §0.1、`WEB_UX_SPEC` §1、`PAGE_INVENTORY`。
+
 规则：①任何新文档/实现/验收写侧栏或路由总数必须带阶段，并以当时 `routes.ts` 重核；②历史行不删除，只在行内注明“计数已由 2026-12-06 口径更正取代”；③P5-2 只新增 `/statements` 一个侧栏入口与隐藏 `/statements/:id`，B9 只新增 `/print-config`，P9 只新增 6 报表方案内的路由；不得借计数更正重排/改名/合并侧栏；④2026-12-07 补 P6-1：新增 `/stock/query`、`/stock/as-of` 两个可见侧栏入口，**34 path / 12 hideInMenu / 20 侧栏 / 5 报表**；表中 B9/P9 且不含 P6-1 的旧行保留为 P5-2 基线历史，P6-1 后的 B9/P9 组合按新增行重核；⑤2026-12-08 补 P6-2：异常包台账只重做内容，**不新增路由/侧栏，保持 34/12/20/5**（P62-1）。
 
 ## 报表分析 REPORTS-v1（P9，登记，2026-12-06）
 
-报表分析分组最终 6 张报表，登记为 **P9**，排在 **P8 入库/出库之后、Web 全页面验收之前**；只登记，不改代码/迁移/测试。
+报表分析分组最终 6 张报表，登记为 **P9**，排在 **P8 入库/出库之后、Web 全页面验收之前**；2026-12-06 只登记、不改代码/迁移/测试。**2026-12-10 requirements 门禁已通过，实现口径见下；原“只登记”保留为历史。**
 
 | # | 报表 | 路由 | 说明 |
 |---|---|---|---|
@@ -156,6 +158,24 @@ API：保持 `GET /api/v1/web/reports/:kind`；kinds `report-details`/`report-st
 不做：库存余额另造报表页、库存估值/ABC/效期/作业效率。**货主对账单由 P5-2 规格确定为报表分析组独立第 7 入口（对账文档，不属 P9 六张报表；待实现）；P9 不得删除/并入/迁移 `/statements`。计费/单价/费用仍后置，3PL 结算另议。**
 
 施工：P9-1 明细+收发存 → P9-2 流水+库龄 → P9-3 周转+盘点差异；每批独立 1440/1280 验收。详见 `REPORTS_UI_OPTIMIZATION_PLAN.md`。
+
+### 2026-12-10 P9 requirements 门禁（生效）
+
+基线 `master 60a55bc2`（P8 已完成）；工作区 `.local/p9-work`、分支 `codex/p9-reports`（从 60a55bc2 新建）；实测 `routes.ts` **36 path / 14 hideInMenu**、侧栏 **2/2/6/5/3/2=20**、报表分析 **5**。本门禁只改文档，未写产品代码/测试/迁移，未合并/未 push。
+
+| # | 决定 | 依据/落点 |
+|---|---|---|
+| P9R-1 | **路由与计数固定为 38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**：新增 `/reports/stock-summary`、`/reports/stock-ledger`、`/reports/count-variance`；`/reports/monthly` 改隐藏重定向到 stock-summary（保留 search/hash）；**退役隐藏 `/stock/journal` 页面路由**，流水由 stock-ledger 承载；`/reports/details`、`/reports/aging`、`/reports/turnover` 保留；`/statements` + 隐藏详情独立保留、不改路径/入口/详情/权限。净 path +2、hide 0、侧栏 +2、报表组 +2。报表组顺序：明细、收发存、流水、库龄、周转、盘点差异、对账单。 | `REPORTS_PAGE_SPEC` §0.1；`WEB_UX_SPEC` §1/§1.1/§14.14；`PAGE_INVENTORY` P9 注；`tools` 以 `routes.ts` 实测 |
+| P9R-2 | **`/statements` 独立第 7 入口不并入 P9 六报表**：不改路径、不并入、不删除、不迁移、不隐藏详情；P9 只在其前新增/替换报表入口。 | `P5_2_SPEC` §9；P52-6/P52-12；`REPORTS_PAGE_SPEC` §0.1 |
+| P9R-3 | **API kinds 固定 5 个**：`report-details`/`report-stock-summary`/`report-aging`/`report-turnover`/`report-count-variance`；`report-monthly` 从契约移除（页面只做前端重定向，导出任务为进程内存，不做旧 kind 别名）；库存流水复用 `/web/stock/journal` 扩展读模型，导出 kind `stock-journal`。 | `REPORTS_PAGE_SPEC` §0.9/§13；`REPORTS_UI_OPTIMIZATION_PLAN` §7 |
+| P9R-4 | **统一信封为增量扩展**：保留现有 `report/view/totals/facets/page/pageSize/total/viewToken/rowTokens`，新增 `meta/summary/chart/items/related`；`summary/chart/items` 同快照、同 asOf/watermark；导出复用 `viewToken`；收发存 `groupBy=product / warehouse / owner`，盘点差异 `summary.accuracy`，库龄/周转 `chart.emptyReason`；未知 KPI 用 null+reason，不补 0。 | `REPORTS_PAGE_SPEC` §0.2/§0.9 |
+| P9R-5 | **盘点差异口径**：来源为现有库存盘点 + 循环盘点读模型，排除 `voided`、保留 `counting`/`completed`；默认只看有差异；`accuracy=1−有差异行/盘点总行`，分母为筛选范围内全部盘点行（库存盘点=快照+发现行，循环盘点=快照行），`totalLines=0` 时 null+原因；行跳对应盘点详情，本页零写操作；不新增表/迁移/自由文本原因。 | `REPORTS_PAGE_SPEC` §0.8 |
+| P9R-6 | **无迁移、无写链、无权限扩展**：不改库存键/桶键/`stock_journal`/`StockBalance`/对账写链；不新增权限点；所有接口登录态 `requireChannel('web')`，admin/operator 同权只读；`/statements` API/权限不动。 | `REPORTS_PAGE_SPEC` §0.9；`REPORTS_UI_OPTIMIZATION_PLAN` §7 |
+| P9R-7 | **P7 工作台/看板设计理念补审结论**：两页 aligned；2 条 acceptable deviation（工作台全未知趋势仍画坐标轴+原因；看板周转不可验证紧凑卡被 1:1 网格拉伸），无 principle gap；不回滚 P7，偏差转后续 UI 清理；报告 `.local/p9-visual-audit.md`。 | `AGENTS.md`「设计理念审计」；`TEAM_TEST_GOVERNANCE` §18.6；`IMPLEMENTATION_PLAN`「设计理念审计」 |
+| P9R-8 | **P9 组级 L3 与候选冻结**：子批只做冒烟+定向验证，禁止完整 test/E2E；T9 在含 P6+P7+P8+P9 累计代码 + closeout docs 的候选 SHA 上跑一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`）；closeout docs 入候选、L3 后不得追加提交（含 docs）；失败冻结/分类/隔离，repeat5 不覆盖首次失败，修复落新 SHA 后重做完整组级 L3；L3 通过 ≠ FL 关闭 ≠ 可合并。 | `AGENTS.md`「P9 组级 L3 与合并候选冻结」；`TEAM_TEST_GOVERNANCE` §19；`IMPLEMENTATION_PLAN` P9 |
+| P9R-9 | **报表收藏星移除、无报表中心/收藏页/批次页/页内 tabs**；批次只做可选列/行详情；报表六页保留列设置/拖宽/显隐/持久化与保存视图；6 页均保留导出，流水导出列名与屏幕一致；1440/1280 页面不横滚。 | `REPORTS_PAGE_SPEC` §0.2/§0.9；`WEB_UX_SPEC` §14.14 |
+
+规则：①本条登记 P9 requirements 口径与实现边界，不替代实现与验收；②与 REPORTS-v1 2026-12-06 登记、P52-6/P52-12、P7G/DA 门禁一致；③任何计数变化须以 `routes.ts` 实测重核并同步 `REPORTS_PAGE_SPEC`/`WEB_UX_SPEC`/`PAGE_INVENTORY`/侧栏 IA 回归；④P9 子批与组级 L3 按 P9R-8 执行，不私自合并/push；⑤未实现前不得写成已完成。
 
 ## 入库/出库页面 v3（P8，登记，2026-12-05）
 

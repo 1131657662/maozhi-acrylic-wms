@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportMonthlySchema, type ReportMonthlyRow } from '@wms/contracts';
+import { reportStockSummarySchema, type ReportMonthlyRow } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 import { restatedFixture, appendDateCorrection } from './restated-fixture.ts';
 import { reportMasters } from '../../../scripts/report-fixtures.ts';
@@ -10,10 +10,10 @@ test('B7a-2 monthly aggregates all filtered rows independently of pagination and
   const f = await reportFixture();
   try {
     const read = async (params = {}) =>
-      reportMonthlySchema.parse(
+      reportStockSummarySchema.parse(
         (
           await f.api
-            .get('/api/v1/web/reports/monthly')
+            .get('/api/v1/web/reports/stock-summary')
             .query({ ...reportParams, ...params })
             .set('Cookie', f.cookie)
             .expect(200)
@@ -76,7 +76,8 @@ test('B7a-2 monthly chart follows restatement and historical asOf while details 
       [1234500, 0],
     );
     assert.equal(earlier.watermarks.dateCorrectionMaxId, null);
-    assert.equal('chart' in (await f.details()), false);
+    // P9：明细统一信封要求 chart.kind='none'，不再省略 chart 字段。
+    assert.deepEqual((await f.details()).chart, { kind: 'none' });
   } finally {
     await f.dispose();
   }

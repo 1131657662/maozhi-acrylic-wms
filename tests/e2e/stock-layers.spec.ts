@@ -208,7 +208,7 @@ test('只有桶库存的仓品出现在全部层；可查看件重桶，不提�
 test('报表与工作台不再显示「仅聚合层」提示，报表口径说明改成两层合计', async ({ page }) => {
   test.setTimeout(120000);
   await openApp(page);
-  await page.goto('/reports/monthly');
+  await page.goto('/reports/stock-summary');
   await expect(page.getByTestId('report-layer-notice')).toHaveCount(0);
   const basis = page.getByTestId('report-layer-basis');
   await expect(basis).toContainText('聚合层 + 实桶');

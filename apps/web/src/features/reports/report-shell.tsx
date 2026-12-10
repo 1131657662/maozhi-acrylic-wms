@@ -4,10 +4,8 @@ import type { BusinessListLayoutProps } from '../../components/BusinessList/layo
 import { PageShell } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
-import { ReportFavoriteButton } from './report-favorite';
 
 export function ReportShell({
-  name,
   title,
   icon,
   description,
@@ -34,7 +32,6 @@ export function ReportShell({
             flexWrap: 'wrap',
           }}
         >
-          <ReportFavoriteButton report={name} />
           <Tooltip trigger={['hover', 'focus']} title={businessCopy.reportsPrintUnavailable}>
             <span tabIndex={0}>
               <Button aria-label={businessCopy.reportsPrintUnavailable} disabled icon={<PrinterOutlined />} />
@@ -44,7 +41,7 @@ export function ReportShell({
         </div>
       }
     >
-      <div style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
+      <div style={{ display: 'grid', gap: spacing[8], minWidth: 0 }}>
         {ownerBar}
         <section
           aria-label={businessCopy.reportsFiltersLabel}
@@ -56,9 +53,10 @@ export function ReportShell({
             padding: token.padding,
           }}
         >
+          {/* 范围条与筛选合并为同一声明区，压缩 1440 首屏高度（F-03）。 */}
+          {beforeResults && <div style={{ marginBottom: spacing[8] }}>{beforeResults}</div>}
           {filters}
         </section>
-        {beforeResults}
         {chart && (
           <section aria-label={businessCopy.reportsChartLabel} data-testid="report-chart-slot">
             {chart}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportMonthlySchema, reportDetailsSchema, listCellText, listFields } from '@wms/contracts';
+import { reportStockSummarySchema, reportDetailsSchema, listCellText, listFields } from '@wms/contracts';
 import { reportFixture, reportParams } from './report-fixture.ts';
 import { addExact } from '../src/features/reports/arithmetic.ts';
 import { localIso } from '../src/features/reports/normalize.ts';
@@ -20,7 +20,7 @@ test('B3b: unknown types and missing/invalid dates cannot silently become verifi
           .set('Cookie', f.cookie)
           .expect(200)
       ).body.data;
-    const monthly = reportMonthlySchema.parse(await read('monthly')),
+    const monthly = reportStockSummarySchema.parse(await read('stock-summary')),
       feb = monthly.items.find((r) => r.period === '2026-02')!;
     assert.equal(feb.unknownPackages, 2);
     assert.equal(feb.unknownGrams, 610000);
@@ -38,7 +38,7 @@ test('B3b: unknown types and missing/invalid dates cannot silently become verifi
     assert.equal(details.report.reconciliation.checkState, '不可验证');
     await f.db.run(`UPDATE stock_aggregate SET source_row_json=JSON_SET(source_row_json,'$.stock_weight','invalid')
       WHERE product_code='RPT-P1' AND warehouse_code='RPT-W1'`);
-    const invalidAnchor = reportMonthlySchema.parse(await read('monthly'));
+    const invalidAnchor = reportStockSummarySchema.parse(await read('stock-summary'));
     assert.ok(invalidAnchor.items.every((r) => r.checkState === '不可验证'));
     assert.ok(invalidAnchor.items.every((r) => r.reasons.some((reason) => reason.includes('有效的导入时库存'))));
     console.log('B3B_INTEGRITY unknownType=retained invalidDates=2 excludedFromPeriods=2 state=unverifiable');
@@ -75,11 +75,11 @@ test('B3b: document counts deduplicate journal lines and never guess missing ref
       SELECT warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,UUID(),source_business_type,source_order_no,source_row_json,effective_date,effective_date_source
       FROM stock_journal WHERE product_code='RPT-P1' AND warehouse_code='RPT-W1' AND source_business_type='inbound' AND created_at LIKE '2026-02%' LIMIT 1`);
     const response = await f.api
-      .get('/api/v1/web/reports/monthly')
+      .get('/api/v1/web/reports/stock-summary')
       .query({ ...reportParams, product: 'RPT-P1', warehouse: 'RPT-W1' })
       .set('Cookie', f.cookie)
       .expect(200);
-    const rows = reportMonthlySchema.parse(response.body.data).items;
+    const rows = reportStockSummarySchema.parse(response.body.data).items;
     assert.equal(rows.find((r) => r.period === '2026-02')!.inboundDocuments, 1);
     assert.equal(rows.find((r) => r.period === '2026-02')!.outboundDocuments, null);
     assert.equal(rows.find((r) => r.period === '2026-03')!.inboundReversals, 1);

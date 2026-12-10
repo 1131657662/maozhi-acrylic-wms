@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { expect } from '@playwright/test';
+import { tonnes } from '@wms/contracts';
 import { test } from './list-test';
 import { chartReports, seedChartEvidence, openChart, reportResponse, setReportRange } from './report-chart-helpers';
 
@@ -8,8 +9,9 @@ test.beforeAll(seedChartEvidence);
 for (const report of chartReports) {
   test(`B7a-2 ${report.kind} basis updates chart, cards and table together`, async ({ page }) => {
     const posted = await openChart(page, report);
-    await expect(page.getByTestId('report-stat-cards').locator('strong')).toHaveCount(report.cards);
-    await expect(page.getByTestId('report-stat-cards').getByRole('button')).toHaveCount(0);
+    const cards = page.getByTestId('report-kpi-cards');
+    await expect(cards.locator('strong')).toHaveCount(report.cards);
+    await expect(cards.getByRole('button')).toHaveCount(0);
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', posted.viewToken);
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
@@ -23,7 +25,7 @@ for (const report of chartReports) {
     await page.getByText('重述视图', { exact: true }).click();
     await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'loading');
     await expect(page.getByTestId(`report-${report.kind}-list`)).toHaveCount(0);
-    await expect(page.getByTestId('report-stat-cards').locator('strong')).toHaveText(Array(report.cards).fill('—'));
+    await expect(cards.locator('strong')).toHaveText(Array(report.cards).fill('—'));
     release();
     const restated = (await (await response).json()).data;
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', restated.viewToken);
@@ -52,16 +54,16 @@ for (const report of chartReports) {
   });
 }
 
-for (const kind of ['monthly', 'turnover'] as const) {
+for (const kind of ['stock-summary', 'turnover'] as const) {
   test(`B7a-2 ${kind} shortening the default date preset also shortens the chart`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-04-07T04:00:00Z'));
-    const product = kind === 'monthly' ? 'RPT-P' : 'B3C-DAY';
+    const product = kind === 'stock-summary' ? 'RPT-P' : 'B3C-DAY';
     const defaultResponse = reportResponse(page, kind);
     await page.goto(`/reports/${kind}?basis=posted&product=${product}`);
     const original = (await (await defaultResponse).json()).data;
-    expect(original.chart.points.length).toBe(kind === 'monthly' ? 12 : 6);
-    const fromDay = kind === 'monthly' ? '2026-02-01' : '2026-04-01';
-    const toDay = kind === 'monthly' ? '2026-02-28' : '2026-04-06';
+    expect(original.chart.points.length).toBe(kind === 'stock-summary' ? 12 : 6);
+    const fromDay = kind === 'stock-summary' ? '2026-02-01' : '2026-04-01';
+    const toDay = kind === 'stock-summary' ? '2026-02-28' : '2026-04-06';
     const shortenedResponse = reportResponse(page, kind);
     await setReportRange(page, fromDay, toDay);
     const response = await shortenedResponse;
@@ -72,15 +74,23 @@ for (const kind of ['monthly', 'turnover'] as const) {
     expect(shortened.chart.points).toHaveLength(1);
     expect(shortened.chart.points[0].month).toBe(fromDay.slice(0, 7));
     expect(shortened.chart.totals).not.toEqual(original.chart.totals);
-    await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
-    await expect(page.getByTestId('chart').getByRole('img')).toHaveAttribute(
-      'aria-label',
-      new RegExp(fromDay.slice(0, 7)),
-    );
+    if (kind === 'turnover') {
+      // P9 §0.7：不足 2 个完整月用紧凑状态，不画空坐标轴、不补 0。
+      expect(shortened.chart.emptyReason).toBe('insufficient-points');
+      await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
+      await expect(page.getByTestId('report-turnover-compact')).toContainText('不足 2 个完整月');
+      await expect(page.getByTestId('chart')).toHaveCount(0);
+      await expect(page.getByTestId('report-kpi-cards').locator('[data-kpi-value]')).toHaveCount(4);
+    } else {
+      await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
+      await expect(page.getByTestId('chart').getByRole('img')).toHaveAttribute(
+        'aria-label',
+        new RegExp(fromDay.slice(0, 7)),
+      );
+    }
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', shortened.viewToken);
     const rows = page.getByTestId(`report-${kind}-list`).locator('tbody tr[data-row-key]:has(td[data-export-field])');
     await expect(rows).toHaveCount(shortened.items.length);
-    if (kind === 'turnover') await expect(page.getByTestId('report-stat-cards')).toContainText('14.3');
   });
 }
 
@@ -93,14 +103,15 @@ test('B7a-2 charts and cards fit 1440/1280 and resize the same ECharts instance'
     const instanceId = await graph.getAttribute('_echarts_instance_');
     expect(instanceId).toBeTruthy();
     if (report.kind === 'aging') {
-      await expect(graph).toHaveAttribute('aria-label', /不可归龄 5\.0000 吨/);
-      await expect(graph).toHaveAttribute('aria-label', /0–30 天 — 吨/);
-      await expect(page.getByTestId('report-stat-cards').locator('strong')).toHaveText(['5.0000', '—', '5.0000']);
+      await expect(graph).toHaveAttribute('aria-label', /0–30 天 3\.0000 吨/);
+      await expect(graph).toHaveAttribute('aria-label', /不可归龄 0\.0000 吨/);
+      await expect(page.getByTestId('report-kpi-cards').locator('strong')).toHaveCount(4);
     }
-    if (report.kind === 'monthly') {
-      await expect(page.getByTestId('report-stat-cards').locator('strong')).toHaveText(
-        ['inboundGrams', 'outboundGrams', 'netGrams'].map((key) => (data.chart.totals[key] / 1000000).toFixed(4)),
+    if (report.kind === 'stock-summary') {
+      const expected = data.summary.kpis.map((kpi: { value: number | null }) =>
+        kpi.value === null ? '—' : tonnes(kpi.value),
       );
+      await expect(page.getByTestId('report-kpi-cards').locator('[data-kpi-value]')).toHaveText(expected);
     }
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 960 });
@@ -113,7 +124,28 @@ test('B7a-2 charts and cards fit 1440/1280 and resize the same ECharts instance'
         animations: 'disabled',
       });
     }
-    await page.getByTestId('report-stat-cards').locator('[tabindex="0"]').first().hover();
+    await page
+      .getByTestId('report-kpi-cards')
+      .locator('[tabindex="0"]')
+      .first()
+      .hover();
     await expect(page.getByRole('tooltip')).toContainText('来源');
   }
+});
+
+test('B7a-2 turnover with only one non-empty point uses compact state instead of a near-empty chart', async ({
+  page,
+}) => {
+  const pending = reportResponse(page, 'turnover');
+  await page.goto(
+    '/reports/turnover?scope=inventory&basis=posted&fromDay=2026-02-02&toDay=2026-03-31&product=B3C-FIFO',
+  );
+  const data = (await (await pending).json()).data;
+  expect(data.chart.points.length).toBeGreaterThanOrEqual(2);
+  expect(data.chart.points.filter((point: { turnoverDays: string | null }) => point.turnoverDays !== null)).toHaveLength(
+    1,
+  );
+  await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
+  await expect(page.getByTestId('chart')).toHaveCount(0);
+  await expect(page.getByTestId('report-kpi-cards').locator('[data-kpi-value]')).toHaveCount(4);
 });

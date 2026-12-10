@@ -21,12 +21,17 @@ export interface LedgerEvent extends ReportDetailRow {
   historical: boolean;
   family: 'inbound' | 'outbound' | 'manual' | 'count' | 'import' | 'correction' | 'unknown';
   reverse: boolean;
+  /** P9：流水货主编码（与 stock 键一致）；用于收发存 groupBy=owner 分组，不进入明细响应。 */
+  ownerCode: string;
 }
 export interface Cell {
   warehouseCode: string;
   warehouseName: string;
   productCode: string;
   productName: string;
+  /** P9 收发存：owner 维度投影时每个 (货主,仓库,商品) 单元独立；其他报表不设置。 */
+  ownerCode?: string;
+  ownerName?: string;
   periods: Map<string, ReportMonthlyRow>;
   /** P3-3b2b-2：按层链独立重放；`periods` 由各链合并得到。 */
   chains: Map<string, CellChain>;

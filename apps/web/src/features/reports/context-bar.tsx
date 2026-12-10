@@ -1,4 +1,5 @@
 import { Alert, theme } from 'antd';
+import type { ReactNode } from 'react';
 import type { ReportMeta, ReportView } from '@wms/contracts';
 import { businessCopy } from '../../business-copy';
 
@@ -57,11 +58,13 @@ export function ReportContextBar({
   basis,
   pending = false,
   unavailable = false,
+  basisControl,
 }: {
   view?: ReportSnapshot;
   basis: ReportBasis;
   pending?: boolean;
   unavailable?: boolean;
+  basisControl?: ReactNode;
 }) {
   const { token } = theme.useToken();
   const currentBasis = view?.basis ?? basis,
@@ -78,21 +81,34 @@ export function ReportContextBar({
       data-testid="report-context-bar"
       style={{
         display: 'grid',
-        gap: token.marginSM,
+        gap: token.marginXS,
         padding: token.paddingSM,
         border: `1px solid ${token.colorBorderSecondary}`,
         borderRadius: token.borderRadiusSM,
         background: token.colorBgContainer,
       }}
     >
-      <div data-testid="report-basis-label">
-        <strong>{businessCopy.reportsCurrentBasis}</strong>
-        {basisLabel}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: token.marginXS,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: token.marginXS }}>
+          <span data-testid="report-basis-label">
+            <strong>{businessCopy.reportsCurrentBasis}</strong>
+            {basisLabel}
+          </span>
+          <span data-testid="report-layer-basis" style={{ color: token.colorTextTertiary }}>
+            {businessCopy.reportsLayerBasis}
+          </span>
+          {basisControl}
+        </span>
+        <ReportWatermarks view={view} status={status} gap={token.margin} />
       </div>
-      <p data-testid="report-layer-basis" style={{ margin: 0 }}>
-        {businessCopy.reportsLayerBasis}
-      </p>
-      <ReportWatermarks view={view} status={status} gap={token.margin} />
       <BalanceWarning view={view} />
     </section>
   );

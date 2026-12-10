@@ -32,6 +32,7 @@ async function expectDashboardSections(page: Page) {
   await expect(page.getByTestId('analysis-conclusion')).toContainText('截止库存 4.00 吨，库龄已核验');
   await expect(page.getByTestId('analysis-12 个月收发趋势')).toContainText('12 个月合计');
   await expect(page.getByTestId('analysis-12 个月收发趋势')).toContainText('按入账日期');
+  await expect(page.locator('a[href*="/reports/monthly"]')).toHaveCount(0);
   await expect(page.getByTestId('analysis-期间收发对比')).toContainText('等长窗口');
   await expect(page.getByTestId('analysis-Top 排行')).toContainText('客户 Top 10');
   await expect(page.getByTestId('analysis-Top 排行').locator('.an-top-row')).toHaveCount(7);

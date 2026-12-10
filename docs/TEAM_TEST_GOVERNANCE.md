@@ -345,7 +345,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 
 ### 18.6 过渡与回溯
 
-- **P7 已合并页面**（工作台 `/`、数据看板 `/dashboard`）：在 P9 组级 L3 或 Web 全页面验收前补做设计理念审计；不回滚 P7 合并，principle gap 记入后续 UI 清理或下一组门禁。
+- **P7 已合并页面**（工作台 `/`、数据看板 `/dashboard`）：2026-12-10 由 P9 T1 完成补审（`.local/p9-visual-audit.md`）：两页 aligned、无 principle gap、2 条 acceptable deviation 转后续 UI 清理；不回滚 P7 合并。
 - **P8**：T10 首审 + T14 复审计 **PASS**；B1/B2/H1–H5 全部关闭，12 张参考图逐图 aligned/acceptable deviation，无 blocker/high/principle gap；acceptable deviation/residual 见 `P8_ACCEPTANCE` §4。
 - **P9/P10 及后续**：每个 P 组/发布单元在组末 L3 前执行；P9 覆盖 6 张报表 + 对账单入口，P10 及以后同样适用。纯 UI 清理批也按本规则审受影响页。
 
@@ -364,3 +364,54 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [ ] acceptable deviation 均写明理由与影响
 - [ ] 审计结论已回写验收文档（只登记结论与指针）
 - [ ] 修复后已重审受影响页；组级 L3 后不再追加 UI 提交（否则新 SHA 重做 L3）
+
+## 19. P9 组级发布单元：子批冒烟 + 累计候选 L3（2026-12-10 生效）
+
+> 适用范围：P9-1 出入库明细+收发存、P9-2 库存流水+库存库龄、P9-3 周转率+盘点差异，以及 `/statements` 独立保留。**P9 整体作为一个合并发布单元**，不按子批各自合并 master。本节只约束组级时机、候选冻结与失败重跑，不改变 §1–§12 的 L0/L1/L2/L3 定义、测试内容与覆盖、L2/L3 命令与判定。**P9 组级以本节为准；§19.2 第 2 条对 P9 取代「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+### 19.1 子批执行边界
+
+1. P9 各子批（T2 API、T3/T4/T5 Web、T6 子批 L2、T7/T8 评审）只跑**冒烟 + 定向验证**：`check:preflight` + `build` + 定向 API/单测 + `test:e2e:impact --base=origin/master` 受影响 spec + 独立验证/评审。
+2. **禁止**在子批内跑完整 `npm run test` 或完整 `npm run test:e2e`；子批 L2 通过不等于组级 L3 通过，不得作为合并证据。
+3. **契约路径触发 all**：`packages/contracts/` 在 `tests/e2e/impact-map.json` 映射为 `all`；若 `test:e2e:impact --base=origin/master` 因此展开全量，子批改用任务合同列出的定向 spec 集（reports/report-*/stock-journal/sidebar-ia/web-exports/workbench-routing），并在验证记录写明命令与清单；全量只留组级 L3，不得用「全量重跑」代替定向。`impact-map` 无映射仍 fail closed。
+4. 子批若新增/改名 spec、目录或夹具，先同步 `tests/e2e/impact-map.json`（含 `/reports/stock-summary`、`/reports/stock-ledger`、`/reports/count-variance`、`/reports/monthly` 重定向与 `/stock/journal` 退役的影响面）。
+5. 子批的失败仍按 §6 冻结/分类/隔离并新 SHA；不得把子批失败留到组级 L3 才处理。
+
+### 19.2 P9 合并候选与组级 L3
+
+1. **候选 SHA**：P9-1/2/3 完成、T6/T7/T8 通过后，由 `master@60a55bc2` 建候选分支并 `--no-ff` 合并 `codex/p9-reports`；候选必须包含 **P6+P7+P8+P9 累计代码**、三子批最新 head、`/statements` 独立保留与全部 closeout docs，不得用某个子批的旧 SHA。
+2. **closeout 文档入候选**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、页面计数/决策回写、P7 补审结论与六页审计指针等收口文档，必须在候选 SHA 内提交；**L3 通过后不得再追加任何提交（含 docs）**。
+3. **组级 L3 一次**：在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库、先清理 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。
+4. **候选冻结**：组级 L3 启动后不再改候选 SHA；若发现必须改产品/测试/文档，停止本轮，按新 SHA 重做完整组级 L3。
+5. **结果落点**：L3 执行数字、失败冻结与证据只落 `.local/p9-test-ledger.md` 与 `.local/evidence/p9-l3/`（不进 Git）；仓库内验收文档只登记口径与指针。
+6. **合并授权**：组级 L3 通过 ≠ FL 关闭 ≠ 可合并；合并仍需用户明确批准，队长不自行 merge/push，也不私自合并/push 任一 P9 子批或候选。
+
+### 19.3 失败与重跑
+
+1. **先冻结证据**：trace / error-context / 截图 / JSON 报告 / API 日志复制到 `.local/evidence/<轮次>/`（不进 Git），登记 `E2E_FLAKE_LEDGER` 与 `.local/` 测试台账；主/目录分别记录。
+2. **分类**：产品 / 测试 / 环境 / 共享状态；归不进去写「不可归因」，不可归因不得合并。
+3. **缩小复现**：单 spec → 单用例 → `--repeat-each=5`，保留同机/同数据集/同 worker 上下文；记录通过数（如 `6/10`）。
+4. **repeat5 不覆盖首次失败**：即使隔离/重复通过，首次全量失败仍成立；不得据此关闭 FL、不得把组级 L3 改记为通过。
+5. **精准重跑**：仅失败面用于定位；要重新宣称组级 L3 通过，必须修复落**新 SHA** 后重做**完整**组级 L3（完整 test + 完整 E2E 主/目录），不得只重跑失败 spec 或只跑影响面。
+6. **禁止同 SHA 反复全量碰绿**：同 SHA 同条件只允许一次常规组级 L3；确需再跑必须有新提交或用户明确批准并登记原因；每批默认最多 2 次，第 3 次须队长/用户批准。
+7. **测试代码修改**：按 §10 证明旧写法稳定失败、说明复现率/回归/覆盖；与产品改动同等评审/登记；禁止 retries/sleep/fixme/放宽断言掩盖。
+
+### 19.4 组级 L3 前检查清单
+
+- [ ] 候选 SHA 包含 P6+P7+P8+P9 累计代码、三子批最新 head、`/statements` 独立保留与 closeout docs，且工作区干净
+- [ ] 计数实测 38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7；侧栏报表组顺序与对账单第 7 项正确
+- [ ] `routes.ts` 无 `/stock/journal` 页面路由；`/reports/monthly` 仅隐藏重定向；旧链接/内部入口全部指向新路由
+- [ ] P9 六页设计理念审计已完成且无未关闭 principle gap（`.local/p9-visual-audit.md` 含 P7 补审 + 六页审计）
+- [ ] P7 工作台/看板补审结论已登记；acceptable deviation 已写理由/影响，不回滚 P7
+- [ ] P9 子批均已完成 L1/定向验证/评审，没有留到组级 L3 的已知产品失败
+- [ ] `impact-map` 已覆盖全部新增/改名 spec；契约路径触发 all 的子批已用合同定向 spec 集并记录
+- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理
+- [ ] `retries=0`、`workers=1`；主/目录分别记录模板就绪
+- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
+
+### 19.5 P9 执行状态（2026-12-10 T1）
+
+- T1 requirements **通过**；工作区 `.local/p9-work` / 分支 `codex/p9-reports`（从 `master@60a55bc2` 新建，干净）；实测基线 **36 path / 14 hideInMenu / 20 侧栏 / 5 报表**，目标 **38 / 14 / 22 / 7**；只改 docs，未写产品代码/测试/迁移，未合并/未 push。
+- P7 工作台/看板补审完成（非实现者 spec）：两页 **aligned**，**无 principle gap**；2 条 acceptable deviation（工作台全未知趋势仍画坐标轴+原因、看板周转不可验证紧凑卡被 1:1 网格拉伸）记后续 UI 清理；报告 `.local/p9-visual-audit.md`。
+- P9 六页设计理念审计由 T8 在组级 L3 前执行；实现/验证/评审待 T2–T8；T9 候选 + 组级 L3 + 收口（不 push）。

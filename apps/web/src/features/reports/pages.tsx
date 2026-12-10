@@ -1,23 +1,49 @@
 import { businessCopy } from '../../business-copy';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@umijs/max';
-import { businessLabels, type ReportDetailRow, type ReportMonthlyRow } from '@wms/contracts';
+import { Link, useSearchParams } from '@umijs/max';
+import {
+  type ReportDetailRow,
+  type ReportStockSummaryRow,
+  type ReportAgingRow,
+} from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { reportKeys } from './queries';
-import { ReportFilters, reportDefaults } from './filters';
-import { reportColumns } from './columns';
+import {
+  GroupByToggle,
+  ReportBasisToggle,
+  ReportFilters,
+  derivedReportDefaults,
+  reportDefaults,
+  stockSummaryDefaults,
+} from './filters';
+import { agingColumns, reportColumns } from './columns';
 import { Reconciliation } from './reconciliation';
-import { FileSearchOutlined, CalendarOutlined } from '@ant-design/icons';
+import { FileSearchOutlined, CalendarOutlined, DatabaseOutlined } from '@ant-design/icons';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
 import { ReportShell } from './report-shell';
 import { ReportChartPanel } from './chart-panel';
 import { reportDisplayQuery } from './display-query';
-import { useSearchParams } from '@umijs/max';
-import { reportInteractionCopy as copy } from './interaction-copy';
 import { rowDrilldown } from './drilldown';
+import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportTableSummary } from './table-summary';
+import { detailKpiCards, ReportKpiCards } from './report-kpis';
+import { ReportRelatedLinks } from './related-analysis';
+import { reportPageCopy } from './report-page-copy';
+import { DerivedSummary } from './derived-summary';
+import type { ListParams } from '../web-lists/keys';
+
+function reportHref(path: string, params: ListParams, patch: ListParams = {}): string {
+  const next: ListParams = { ...params, ...patch, page: '1' };
+  delete next.groupBy;
+  return path + '?' + new URLSearchParams(Object.entries(next).filter(([, value]) => value !== ''));
+}
+
+function reconciliationBasis(state: { params: ListParams }) {
+  return state.params.basis === 'restated' ? 'restated' : 'posted';
+}
 
 export function ReportDetails() {
   const [search] = useSearchParams();
@@ -27,6 +53,11 @@ export function ReportDetails() {
     'sourceMovement',
   ]);
   const query = reportDisplayQuery(useQuery(reportKeys.details(state.params)));
+  const hrefs = {
+    inbound: reportHref('/reports/details', state.params, { movement: 'inbound' }),
+    outbound: reportHref('/reports/details', state.params, { movement: 'outbound' }),
+    all: reportHref('/reports/details', state.params, { movement: 'all' }),
+  };
   return (
     <BusinessList
       state={state}
@@ -41,13 +72,8 @@ export function ReportDetails() {
         ownerBar: <ReportOwnerBar state={state} />,
         description: businessCopy.reportsDetailsBasis,
         extra: (
-          <Link
-            to={
-              '/reports/monthly?' +
-              new URLSearchParams({ ...state.params, movement: 'all', page: '1', sortBy: 'period' })
-            }
-          >
-            {businessCopy.reportsPages1}
+          <Link to={reportHref('/reports/stock-summary', state.params, { movement: 'all' })}>
+            {reportPageCopy.detailsToSummary}
           </Link>
         ),
       }}
@@ -56,70 +82,154 @@ export function ReportDetails() {
       beforeResults={
         <ReportContextBar
           view={query.isPlaceholderData ? undefined : query.data}
-          basis={state.params.basis === 'restated' ? 'restated' : 'posted'}
+          basis={reconciliationBasis(state)}
           pending={query.isPending || query.isPlaceholderData}
           unavailable={Boolean(query.error) && !query.data}
+          basisControl={<ReportBasisToggle state={state} />}
         />
       }
-      summary={
-        <>
-          {search.get('drilldown') === 'turnover' && <p>{copy.turnover}</p>}
-          {(state.params.types ||
-            state.params.movements ||
-            (state.params.movement && state.params.movement !== 'all')) && <p>{copy.filteredReconciliation}</p>}
-          <strong>{businessLabels.reportDates}</strong>
-          <p>{businessLabels.reportExplanation}</p>
-          {query.data && <Reconciliation report={query.data.report} />}
-        </>
-      }
-    />
+      summary={<ReportKpiCards cards={detailKpiCards(query.data?.summary, hrefs)} />}
+    >
+      {search.get('drilldown') === 'turnover' && <p>{copy.turnover}</p>}
+      {(state.params.types ||
+        state.params.movements ||
+        (state.params.movement && state.params.movement !== 'all')) && <p>{copy.filteredReconciliation}</p>}
+      {query.data && <Reconciliation report={query.data.report} />}
+      {query.data && <ReportRelatedLinks related={query.data.related} />}
+    </BusinessList>
   );
 }
-export function ReportMonthly() {
-  const state = useListState('period', { scope: 'inventory' }, reportDefaults('monthly'), [
+
+export function ReportStockSummary() {
+  const state = useListState('period', { scope: 'inventory' }, stockSummaryDefaults(), [
     'source',
     'drilldown',
     'sourceMovement',
   ]);
-  const query = reportDisplayQuery(useQuery(reportKeys.monthly(state.params)));
+  const query = reportDisplayQuery(useQuery(reportKeys.stockSummary(state.params)));
+  const paramsKey = JSON.stringify(state.params);
+  const columns = useMemo(
+    () => reportColumns<ReportStockSummaryRow>('report-stock-summary', state.params),
+    [paramsKey],
+  );
+  const hrefs = {
+    inbound: reportHref('/reports/details', state.params, { movement: 'inbound' }),
+    outbound: reportHref('/reports/details', state.params, { movement: 'outbound' }),
+    all: reportHref('/reports/details', state.params, { movement: 'all' }),
+    closing: reportHref('/reports/details', state.params, { movement: 'all' }),
+  };
   return (
     <BusinessList
       state={state}
       query={query}
       config={{
-        name: 'report-monthly',
-        title: '月度汇总',
+        name: 'report-stock-summary',
+        title: '收发存汇总',
         icon: <CalendarOutlined />,
         layout: ReportShell,
         exportInHeader: true,
-        columns: reportColumns<ReportMonthlyRow>('report-monthly', state.params),
+        columns,
         ownerBar: <ReportOwnerBar state={state} />,
-        rowHref: (row) => rowDrilldown('report-monthly', state.params, row),
-        chart: <ReportChartPanel kind="monthly" query={query} params={state.params} />,
-        description: businessCopy.reportsMonthlyBasis,
+        description: reportPageCopy.stockSummaryBasis,
         extra: (
-          <Link to={'/reports/details?' + new URLSearchParams({ ...state.params, page: '1', sortBy: 'postedAt' })}>
-            {businessCopy.reportsPages2}
+          <Link to={reportHref('/reports/details', state.params, { movement: 'all' })}>
+            {reportPageCopy.summaryToDetails}
           </Link>
         ),
+        chart: (
+          <ReportChartPanel
+            kind="stock-summary"
+            query={query}
+            params={state.params}
+            summary={query.data?.summary}
+            kpiHrefs={hrefs}
+            groupByControl={<GroupByToggle state={state} />}
+          />
+        ),
       }}
-      filters={<ReportFilters state={state} facets={query.data?.facets} />}
-      tableSummary={reportTableSummary('report-monthly', query.data)}
+      filters={<ReportFilters state={state} stockSummary facets={query.data?.facets} />}
+      tableSummary={reportTableSummary('report-stock-summary', query.data)}
+      beforeResults={
+        <ReportContextBar
+          view={query.isPlaceholderData ? undefined : query.data}
+          basis={reconciliationBasis(state)}
+          pending={query.isPending || query.isPlaceholderData}
+          unavailable={Boolean(query.error) && !query.data}
+          basisControl={<ReportBasisToggle state={state} />}
+        />
+      }
+    >
+      {query.data && <Reconciliation report={query.data.report} />}
+      {query.data && <ReportRelatedLinks related={query.data.related} />}
+    </BusinessList>
+  );
+}
+
+/** 库存库龄：4 个结论 + 五档横向堆叠条 + 独立不可归龄段；全部不可归龄/不可验证走紧凑态。 */
+export function ReportAging() {
+  const defaults = derivedReportDefaults(true),
+    state = useListState('warehouseCode', { scope: 'inventory' }, defaults, [
+      'source',
+      'sourceMovement',
+      'drilldown',
+    ]),
+    query = reportDisplayQuery(useQuery(reportKeys.aging(state.params))),
+    paramsKey = JSON.stringify(state.params),
+    columns = useMemo(() => agingColumns(state.params), [paramsKey]),
+    report = query.data?.report;
+  return (
+    <BusinessList
+      state={state}
+      query={query}
+      config={{
+        name: 'report-aging',
+        title: '库存库龄',
+        icon: <DatabaseOutlined />,
+        layout: ReportShell,
+        exportInHeader: true,
+        columns,
+        ownerBar: <ReportOwnerBar state={state} />,
+        rowHref: (row: ReportAgingRow) => rowDrilldown('report-aging', state.params, row),
+        chart: (
+          <ReportChartPanel
+            kind="aging"
+            query={query}
+            params={state.params}
+            summary={query.data?.summary}
+          />
+        ),
+        description: reportPageCopy.agingBasis,
+      }}
+      filters={<ReportFilters state={state} aging derived facets={query.data?.facets} />}
+      tableSummary={reportTableSummary('report-aging', query.data)}
       beforeResults={
         <ReportContextBar
           view={query.isPlaceholderData ? undefined : query.data}
           basis={state.params.basis === 'restated' ? 'restated' : 'posted'}
           pending={query.isPending || query.isPlaceholderData}
           unavailable={Boolean(query.error) && !query.data}
+          basisControl={<ReportBasisToggle state={state} />}
         />
       }
-      summary={
+    >
+      {query.data && report && (
         <>
-          <strong>{businessLabels.reportDates}</strong>
-          <p>{businessLabels.reportExplanation}</p>
-          {query.data && <Reconciliation report={query.data.report} />}
+          <DerivedSummary
+            kind="aging"
+            totals={query.data.totals}
+            cutoffDay={state.params.cutoffDay ?? defaults.cutoffDay}
+            fromDay={report.fromDay}
+            toDay={report.toDay}
+            adjustmentCount={report.adjustmentCount}
+            stocktakeCount={report.stocktakeCount}
+            incomplete={report.scopeStatus === 'incomplete'}
+          />
+          <Reconciliation report={report} />
         </>
-      }
-    />
+      )}
+      {query.data && <ReportRelatedLinks related={query.data.related} />}
+    </BusinessList>
   );
 }
+
+export { ReportStockLedger } from './stock-ledger';

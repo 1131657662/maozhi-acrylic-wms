@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { reportMonthlySchema, reportDetailsSchema } from '@wms/contracts';
+import { reportStockSummarySchema, reportDetailsSchema } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
 import { reportFixture } from './report-fixture.ts';
 import { reportMasters } from '../../../scripts/report-fixtures.ts';
@@ -24,10 +24,10 @@ export async function restatedFixture() {
     await seedDocument(f.db);
     await seedLedger(f.db);
     const read = async (query: Record<string, string> = {}) =>
-      reportMonthlySchema.parse(
+      reportStockSummarySchema.parse(
         (
           await f.api
-            .get('/api/v1/web/reports/monthly')
+            .get('/api/v1/web/reports/stock-summary')
             .query({ ...restatedQuery, ...query })
             .set('Cookie', f.cookie)
             .expect(200)
@@ -116,9 +116,19 @@ export function priorReportFields(
     ? Object.keys(baseline.items[0] as Record<string, unknown>)
     : undefined;
   const items = keys
-    ? result.items.map((row) =>
-        Object.fromEntries(keys.map((key) => [key, (row as Record<string, unknown>)[key]])),
-      )
+    ? result.items.map((row) => {
+        const record = row as Record<string, unknown>;
+        // 收发存汇总按 (货主,仓库,商品) 拆分单元，基线月报行 id 是 (月份,仓库,商品)；
+        // 与历史基线比较时只还原旧 id，其余基线字段逐项比较。
+        return Object.fromEntries(
+          keys.map((key) => [
+            key,
+            key === 'id' && 'period' in record
+              ? JSON.stringify([record.period, record.warehouseCode, record.productCode])
+              : record[key],
+          ]),
+        );
+      })
     : result.items;
   return JSON.parse(JSON.stringify({ items, total: result.total, report: result.report }));
 }

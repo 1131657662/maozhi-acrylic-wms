@@ -69,7 +69,7 @@ test('P1_2 列表/报表/看板货主过滤：未知编码 422、默认启用货
       '/api/v1/web/lists/stock?scope=inventory&owner=NOPE',
       '/api/v1/stock/movements?owner=NOPE',
       '/api/v1/web/reports/details?scope=inventory&fromDay=2026-11-01&toDay=2026-11-20&page=1&pageSize=20&sortBy=postedAt&direction=asc&owner=NOPE',
-      '/api/v1/web/reports/monthly?scope=inventory&fromDay=2026-11-01&toDay=2026-11-20&page=1&pageSize=20&sortBy=period&direction=asc&owner=NOPE',
+      '/api/v1/web/reports/stock-summary?scope=inventory&fromDay=2026-11-01&toDay=2026-11-20&page=1&pageSize=20&sortBy=period&direction=asc&owner=NOPE',
       '/api/v1/web/reports/turnover?scope=inventory&fromDay=2026-11-01&toDay=2026-11-20&page=1&pageSize=20&sortBy=warehouseCode&direction=asc&owner=NOPE',
       '/api/v1/web/reports/aging?scope=inventory&fromDay=2026-11-01&toDay=2026-11-20&cutoffDay=2026-11-20&page=1&pageSize=20&sortBy=warehouseCode&direction=asc&owner=NOPE',
       '/api/v1/web/analysis?fromDay=2026-11-01&toDay=2026-11-20&owner=NOPE',

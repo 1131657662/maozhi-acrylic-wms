@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { exportKindSchema } from './export-kind.ts';
+import { exportJobKindSchema, exportKindSchema } from './export-kind.ts';
 import { reportViewSchema } from './report-view.ts';
 
 export const exportScopeSchema = z.enum(['all', 'page', 'selected']);
@@ -27,7 +27,7 @@ export const exportRequestSchema = z.strictObject({
 export const exportJobSchema = z.strictObject({
   ...reportViewSchema.partial().shape,
   id: z.uuid(),
-  kind: exportKindSchema,
+  kind: exportJobKindSchema,
   scope: exportScopeSchema,
   schema: exportSchemaSchema.default('document_summary'),
   format: exportFormatSchema.default('xlsx'),

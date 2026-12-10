@@ -142,12 +142,12 @@ test('P1_2 看板与库存流水的未知货主给出专用清除动作', async 
   await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
   await expect(page.getByTestId('analysis-content')).toBeVisible();
 
-  await page.goto('/stock/journal?owner=NOPE');
+  await page.goto('/reports/stock-ledger?owner=NOPE');
   const journalAlert = page.getByRole('alert').filter({ hasText: ownerCopy.unknown });
   await expect(journalAlert).toBeVisible();
   await journalAlert.getByRole('button', { name: ownerCopy.clear }).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('owner')).toBe(false);
-  await expect(page.getByTestId('stock-movement-table')).toBeVisible();
+  await expect(page.getByTestId('stock-journal-list')).toBeVisible();
 });
 
 test('P1_2 库存概览显示货主列，默认全部货主时每行可区分', async ({ page }) => {
@@ -172,7 +172,7 @@ test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落
   });
   for (const [path, kind] of [
     ['/reports/details', 'details'],
-    ['/reports/monthly', 'monthly'],
+    ['/reports/stock-summary', 'stock-summary'],
     ['/reports/turnover', 'turnover'],
     ['/reports/aging', 'aging'],
   ] as const) {
@@ -196,9 +196,9 @@ test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落
   }
 
   // Drilldown keeps the owner on the target report.
-  await page.goto(`/reports/monthly?${base}`);
+  await page.goto(`/reports/stock-summary?${base}`);
   const drill = page
-    .getByTestId('report-monthly-list')
+    .getByTestId('report-stock-summary-list')
     .locator('tbody tr[data-row-key] a')
     .first();
   await expect(drill).toBeVisible();

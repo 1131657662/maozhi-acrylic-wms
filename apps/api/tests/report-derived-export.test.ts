@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { listFields, type ExportRequest, type ReportKind } from '@wms/contracts';
+import { listFields, type ExportKind, type ExportRequest } from '@wms/contracts';
 import { derivedReportFixture } from './report-fixture.ts';
 import { waitExport, workbook } from './export-fixture.ts';
 import { actor } from './fixture.ts';
@@ -42,7 +42,7 @@ async function verifySummary(
   entry: (typeof cases)[number],
 ): Promise<void> {
   const current = (await f.api.get(entry.path).query(entry.query).set('Cookie', f.cookie).expect(200)).body.data,
-    kind = entry.kind as ReportKind;
+    kind = entry.kind as ExportKind;
   assert.equal(current.items[0]?.adjustmentSummary, entry.expected);
   const request: ExportRequest = {
     requestId: randomUUID(),

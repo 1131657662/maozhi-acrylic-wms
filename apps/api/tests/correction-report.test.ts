@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { reportMonthlySchema, reportDetailsSchema, shanghaiToday } from '@wms/contracts';
+import { reportStockSummarySchema, reportDetailsSchema, shanghaiToday } from '@wms/contracts';
 import { correctionFixture } from './correction-fixture.ts';
 import { origin } from './numbering-fixture.ts';
 
@@ -16,7 +16,7 @@ for (const kind of ['inbound', 'outbound'] as const)
       assert.deepEqual(summary.delta, { packages: 1, weightGrams: 50000 });
       const query = { source: 'erp-product', fromDay: shanghaiToday(), toDay: shanghaiToday(), product: 'ACR-032' };
       const read = async () =>
-        reportMonthlySchema.parse((await c.web.get('/api/v1/web/reports/monthly').query(query).expect(200)).body.data)
+        reportStockSummarySchema.parse((await c.web.get('/api/v1/web/reports/stock-summary').query(query).expect(200)).body.data)
           .items[0]!;
       const before = await read(),
         sign = kind === 'inbound' ? 1 : -1;

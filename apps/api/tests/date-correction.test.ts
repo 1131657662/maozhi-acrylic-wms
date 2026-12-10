@@ -17,7 +17,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
       const query = { source: 'erp-product', fromDay: previousMonth, toDay: shanghaiToday(), product: 'ACR-032' };
       const reports = async () =>
         Promise.all(
-          ['details', 'monthly'].map(async (report) => {
+          ['details', 'stock-summary'].map(async (report) => {
             const data = (await c.web.get(`/api/v1/web/reports/${report}`).query(query).expect(200)).body.data;
             return { items: data.items, total: data.total, report: data.report };
           }),

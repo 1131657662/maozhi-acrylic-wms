@@ -18,6 +18,7 @@ import type { RoughLocationTarget } from './rough-location/types';
 import { stockDetailCopy } from './stock-detail-copy';
 import { StockDetailBackArrow } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
+import { stockLedgerHref } from '../reports/stock-ledger-link';
 import { downloadCsv } from './stock-detail-export';
 import { useStockWarehouseDetail, useStockWarehouseRowTotal } from './use-stock-detail';
 import { WarehouseDetailFilters } from './warehouse-detail-filters';
@@ -208,7 +209,7 @@ export function WarehouseDetailPage() {
             <RecentStockMovements
               rows={data.recentMovements}
               mode="warehouse"
-              journalHref={`/stock/journal?warehouseCode=${encodeURIComponent(data.warehouse.code)}`}
+              journalHref={stockLedgerHref({ warehouse: data.warehouse.code })}
               returnTo={location.pathname + location.search}
               emptyText={stockDetailCopy.movements.emptyWarehouse}
               testId="warehouse-detail-movements"

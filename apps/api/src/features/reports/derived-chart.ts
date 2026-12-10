@@ -72,7 +72,15 @@ export function turnoverChart(args: {
     days,
     rows.flatMap((row) => row.reasons),
   );
-  return { points, totals, empty: rows.length === 0 || days === 0, reasons: totals.reasons };
+  const empty = rows.length === 0 || days === 0;
+  return {
+    kind: 'turnover' as const,
+    points,
+    totals,
+    empty,
+    reasons: totals.reasons,
+    emptyReason: empty ? ('no-data' as const) : points.length < 2 ? ('insufficient-points' as const) : null,
+  };
 }
 
 export function agingChart(rows: ReportAgingRow[]): ReportAgingChart {
@@ -92,11 +100,20 @@ export function agingChart(rows: ReportAgingRow[]): ReportAgingChart {
       : null;
   if (over90Percent === null) reasons.push('截止库存为零或年龄证据不足，超 90 天占比无法计算');
   return {
+    kind: 'aging' as const,
     buckets,
     unagedGrams: totals.unagedGrams,
     closingGrams: totals.closingGrams,
     over90Percent,
     empty: rows.length === 0,
     reasons,
+    emptyReason:
+      rows.length === 0
+        ? ('no-data' as const)
+        : totals.closingGrams === null
+          ? ('unverifiable' as const)
+          : totals.closingGrams === 0
+            ? ('no-data' as const)
+            : null,
   };
 }

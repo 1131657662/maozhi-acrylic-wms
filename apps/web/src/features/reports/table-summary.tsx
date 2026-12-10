@@ -6,7 +6,7 @@ import { reportInteractionCopy as copy } from './interaction-copy';
 
 export function reportTableSummary<Row>(
   kind: ReportKind,
-  data?: { report: ReportMeta; totals: Record<string, number | null> },
+  data?: { report: ReportMeta; totals: Record<string, unknown> },
 ): ListTableSummary<Row> {
   const labelKey = listFields[kind].find((field) => !field.defaultHidden)?.key;
   return () =>
@@ -17,7 +17,7 @@ export function reportTableSummary<Row>(
           field.key,
           field.key === labelKey
             ? copy.filteredTotal
-            : field.total === false || value == null
+            : field.total === false || typeof value !== 'number'
               ? copy.unknown
               : field.type === 'tonnes'
                 ? tonnes(value)

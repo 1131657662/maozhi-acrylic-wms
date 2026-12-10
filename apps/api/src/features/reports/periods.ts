@@ -74,14 +74,19 @@ export function emptyMonth(
   };
 }
 export function cellFor(
-  event: Pick<LedgerEvent, 'warehouseCode' | 'warehouseName' | 'productCode' | 'productName'>,
+  event: Pick<LedgerEvent, 'warehouseCode' | 'warehouseName' | 'productCode' | 'productName'> &
+    Partial<Pick<LedgerEvent, 'ownerCode' | 'ownerName'>>,
   periods: Period[],
+  byOwner = false,
 ): Cell {
   const identity = {
     warehouseCode: event.warehouseCode,
     warehouseName: event.warehouseName,
     productCode: event.productCode,
     productName: event.productName,
+    ...(byOwner
+      ? { ownerCode: event.ownerCode ?? '', ownerName: event.ownerName ?? '历史未记录' }
+      : {}),
   };
   return {
     ...identity,
@@ -113,6 +118,9 @@ function identityOf(cell: Cell) {
     warehouseName: cell.warehouseName,
     productCode: cell.productCode,
     productName: cell.productName,
+    ...(cell.ownerCode !== undefined
+      ? { ownerCode: cell.ownerCode, ownerName: cell.ownerName ?? '历史未记录' }
+      : {}),
   };
 }
 export function mark(row: ReportMonthlyRow, reason: string): void {

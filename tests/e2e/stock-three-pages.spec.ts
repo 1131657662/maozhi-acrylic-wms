@@ -90,26 +90,35 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：38 path / 14 hideInMenu / 22 侧栏 / 报表 7 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(36);
+  expect(paths).toHaveLength(38);
   expect(new Set(paths).size).toBe(paths.length);
   expect(hidden).toBe(14);
-  expect(paths.filter((path) => path === '/reports/details' || path === '/reports/monthly' || path === '/reports/turnover' || path === '/reports/aging' || path === '/statements')).toHaveLength(
-    reportPaths.length + 1,
+  expect(reportPaths).toEqual(
+    expect.arrayContaining([
+      '/reports/details',
+      '/reports/stock-summary',
+      '/reports/stock-ledger',
+      '/reports/monthly',
+    '/reports/aging',
+    '/reports/turnover',
+    '/reports/count-variance',
+  ]),
   );
-  expect(reportPaths).toHaveLength(4);
-  expect(paths.length - hidden - 2).toBe(20);
+  expect(reportPaths).toHaveLength(7);
+  expect(paths).not.toContain('/stock/journal');
+  expect(paths).toContain('/statements');
+  expect(paths.length - hidden - 2).toBe(22);
   for (const path of [
     '/stock',
     '/stock/query',
     '/stock/as-of',
     '/stock/warehouses/:code',
     '/stock/products/:code',
-    '/stock/journal',
   ])
     expect(paths).toContain(path);
 
@@ -122,16 +131,15 @@ test('P61 路由计数：36 path / 14 hideInMenu / 20 侧栏 / 报表 5 项，�
   expect(start).toBeGreaterThanOrEqual(0);
   expect(hrefs.slice(start, start + INVENTORY_ITEMS.length)).toEqual(INVENTORY_ITEMS);
   await expect(page.locator('aside.ant-layout-sider a[href="/stock/journal"]')).toHaveCount(0);
-  expect(hrefs).toHaveLength(20);
+  expect(hrefs).toHaveLength(22);
   await expect(page.getByRole('heading', { name: '库存概览', exact: true })).toBeVisible();
 });
 
-test('P61 侧栏高亮：/stock→概览、query/journal→查询、as-of→截止，各只高亮一项', async ({ page }) => {
+test('P61 侧栏高亮：/stock→概览、query→查询、as-of→截止，各只高亮一项', async ({ page }) => {
   const cases = [
     ['/stock', '库存概览'],
     ['/stock/query', '库存查询'],
     ['/stock/as-of', '截止库存'],
-    ['/stock/journal', '库存查询'],
   ] as const;
   for (const [path, expected] of cases) {
     await page.goto(path);
@@ -201,7 +209,7 @@ test('P61 概览：4 KPI/每仓卡/最近 6 变动/提示与查询同快照，�
   const movements = page.getByTestId('overview-recent-movements').locator('tbody tr[data-row-key]');
   await expect(movements).not.toHaveCount(0);
   expect(await movements.count()).toBeLessThanOrEqual(6);
-  await expect(page.locator('a[href="/stock/journal"]').first()).toBeVisible();
+  await expect(page.locator('a[href="/reports/stock-ledger"]').first()).toBeVisible();
   await expect(page.getByTestId('stock-list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '截止日查询' })).toHaveCount(0);
 
@@ -210,6 +218,12 @@ test('P61 概览：4 KPI/每仓卡/最近 6 变动/提示与查询同快照，�
     await expect(page).toHaveURL(/\/stock\/as-of\?date=.*tab=pending-outbound/);
   }
   await widths(page, '/stock', 'overview-kpi');
+  const evidence = page.getByTestId('overview-recent-movements').locator('tbody tr[data-row-key] a').first();
+  await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+  await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+  await evidence.click();
+  await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
+  await expect(page.getByRole('heading', { name: '库存流水', exact: true })).toBeVisible();
 });
 
 test('P61 概览加载与失败：保留页头、骨架/错误重试，不用 0 冒充', async ({ page }) => {
@@ -311,9 +325,17 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await pageHasNoHorizontalScroll(page);
+  const peekRows = page.getByTestId('stock-peek').locator('tbody tr[data-row-key]');
+  await expect(peekRows).not.toHaveCount(0);
+  const peekEvidence = peekRows.first().locator('a').first();
+  await expect(peekEvidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+  await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '商品名称', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /可发（合计）/ })).toBeVisible();
   await expect(page.getByTestId('stock-list').locator('.ant-table-body')).toBeVisible();
+  await peekEvidence.click();
+  await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
+  await expect(page.getByRole('heading', { name: '库存流水', exact: true })).toBeVisible();
 });
 
 test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips 显示名称+规格，旧文本参数仍兼容', async ({ page }) => {

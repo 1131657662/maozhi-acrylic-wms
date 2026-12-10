@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analysisSchema, reportMonthlySchema } from '@wms/contracts';
+import { analysisSchema, reportStockSummarySchema } from '@wms/contracts';
 import { reportFixture } from './report-fixture.ts';
 
 test('analysis dashboard matches monthly report totals and has fixed ranges', async () => {
@@ -10,11 +10,11 @@ test('analysis dashboard matches monthly report totals and has fixed ranges', as
       analysisResponse = await f.api.get('/api/v1/web/analysis').query(range).set('Cookie', f.cookie).expect(200),
       data = analysisSchema.parse(analysisResponse.body.data),
       reportResponse = await f.api
-        .get('/api/v1/web/reports/monthly')
+        .get('/api/v1/web/reports/stock-summary')
         .query({ ...range, scope: 'inventory', basis: 'posted', pageSize: '200' })
         .set('Cookie', f.cookie)
         .expect(200),
-      report = reportMonthlySchema.parse(reportResponse.body.data);
+      report = reportStockSummarySchema.parse(reportResponse.body.data);
 
     assert.equal(data.basis, 'posted');
     assert.equal(data.monthly.data?.points.length, 12);
@@ -55,10 +55,10 @@ test('analysis monthly movement matches report totals in three monthly samples',
               .expect(200)
           ).body.data,
         ),
-        report = reportMonthlySchema.parse(
+        report = reportStockSummarySchema.parse(
           (
             await f.api
-              .get('/api/v1/web/reports/monthly')
+              .get('/api/v1/web/reports/stock-summary')
               .query({ fromDay, toDay, scope: 'inventory', basis: 'posted', pageSize: '200' })
               .set('Cookie', f.cookie)
               .expect(200)

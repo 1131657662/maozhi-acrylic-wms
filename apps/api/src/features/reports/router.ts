@@ -3,16 +3,21 @@ import {
   reportKindSchema,
   reportQuerySchema,
   reportDetailsSchema,
-  reportMonthlySchema,
   reportTurnoverQuerySchema,
   reportAgingQuerySchema,
   reportTurnoverSchema,
   reportAgingSchema,
+  reportStockSummaryQuerySchema,
+  reportStockSummarySchema,
+  reportCountVarianceQuerySchema,
+  reportCountVarianceSchema,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { ok, requireChannel } from '../../middleware/http.ts';
 import { readReport } from './read.ts';
 import { derivedReportReader } from './derived-read.ts';
+import { stockSummaryReader } from './stock-summary.ts';
+import { countVarianceReader } from './count-variance.ts';
 
 export function reportRouter(db: Database, origins: string[]): Router {
   const router = Router();
@@ -29,8 +34,20 @@ export function reportRouter(db: Database, origins: string[]): Router {
       ok(res, reportAgingSchema.parse(data));
       return;
     }
+    if (kind === 'report-stock-summary') {
+      const data = await db.readSnapshot(
+        stockSummaryReader(reportStockSummaryQuerySchema.parse(req.query)),
+      );
+      ok(res, reportStockSummarySchema.parse(data));
+      return;
+    }
+    if (kind === 'report-count-variance') {
+      const data = await db.readSnapshot(countVarianceReader(reportCountVarianceQuerySchema.parse(req.query)));
+      ok(res, reportCountVarianceSchema.parse(data));
+      return;
+    }
     const data = await readReport(db, kind, reportQuerySchema.parse(req.query));
-    ok(res, (kind === 'report-details' ? reportDetailsSchema : reportMonthlySchema).parse(data));
+    ok(res, reportDetailsSchema.parse(data));
   });
   return router;
 }

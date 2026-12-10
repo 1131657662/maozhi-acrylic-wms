@@ -7,18 +7,19 @@ import {
   listTime,
   publicReportText,
   type ReportView,
-  type ReportKind,
+  type ActiveReportKind,
 } from '@wms/contracts';
 
-export const reportNames: Record<ReportKind, string> = {
+export const reportNames: Record<ActiveReportKind, string> = {
   'report-details': '出入库明细',
-  'report-monthly': '月度汇总',
+  'report-stock-summary': '收发存汇总',
   'report-turnover': '周转率',
   'report-aging': '库存库龄',
+  'report-count-variance': '盘点差异',
 };
 export const REPORT_HEADER_ROW = 3;
 export interface ReportHeaderContext {
-  kind: ReportKind;
+  kind: ActiveReportKind;
   query: Record<string, string>;
   actor: string;
   generatedAt: string;
@@ -37,6 +38,15 @@ export function reportFiltersText(query: Record<string, string>): string {
     `商品：${query.product || '全部'}；商品编码：${query.productCode || '全部'}`,
     `方向：${labels(query.movements ?? (query.movement === 'all' ? '' : query.movement), reportMovementLabels)}`,
     `类型：${labels(query.types, reportTypeLabels)}`,
+    ...(query.groupBy
+      ? [
+          `分组：${
+            ({ product: '货主+仓库+商品', warehouse: '货主+仓库', owner: '货主' } as Record<string, string>)[
+              query.groupBy
+            ] ?? '未识别'
+          }`,
+        ]
+      : []),
     ...(query.cutoffDay
       ? [
           `库龄截止日：${query.cutoffDay}；库龄分段：${agingBandLabels[query.band as keyof typeof agingBandLabels] ?? agingBandLabels.all}`,

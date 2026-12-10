@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { actor, fixture } from './fixture.ts';
-import { reportMonthlySchema, reportDetailsSchema, shanghaiToday } from '@wms/contracts';
+import { reportStockSummarySchema, reportDetailsSchema, shanghaiToday } from '@wms/contracts';
 import { newReceipt, numberingFixture } from './numbering-fixture.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
 import { confirmInbound } from '../src/features/inbound/confirm.ts';
@@ -38,7 +38,7 @@ for (const second of [3, 5])
       assert.equal((await db.get('SELECT packages FROM stock_aggregate'))?.packages, 3 + second);
       const period = { fromDay: shanghaiToday(), toDay: shanghaiToday(), source: 'erp-product', product: 'ACR-032' };
       const monthly = async () =>
-        reportMonthlySchema.parse((await web.get('/api/v1/web/reports/monthly').query(period).expect(200)).body.data)
+        reportStockSummarySchema.parse((await web.get('/api/v1/web/reports/stock-summary').query(period).expect(200)).body.data)
           .items[0]!;
       const month = await monthly();
       assert.equal(month.inboundPackages, 3 + second);

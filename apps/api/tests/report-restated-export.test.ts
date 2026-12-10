@@ -9,10 +9,10 @@ import { actor } from './fixture.ts';
 function exportInput(current: { viewToken: string }, query: Record<string, string>): ExportRequest {
   return {
     requestId: randomUUID(),
-    kind: 'report-monthly',
+    kind: 'report-stock-summary',
     scope: 'all',
     query,
-    columns: listFields['report-monthly'].map((field) => field.key),
+    columns: listFields['report-stock-summary'].map((field) => field.key),
     viewToken: current.viewToken,
     selected: [],
   };

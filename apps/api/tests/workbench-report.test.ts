@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { reportMonthlySchema, workbenchSchema, shanghaiToday } from '@wms/contracts';
+import { reportStockSummarySchema, workbenchSchema, shanghaiToday } from '@wms/contracts';
 import { correctionFixture } from './correction-fixture.ts';
 import { origin } from './numbering-fixture.ts';
 import { prepared } from './lifecycle-fixture.ts';
@@ -9,10 +9,10 @@ import { prepared } from './lifecycle-fixture.ts';
 type Context = Awaited<ReturnType<typeof correctionFixture>>;
 async function compare(c: Context, group: string) {
   const dashboard = workbenchSchema.parse((await c.web.get('/api/v1/web/dashboard').expect(200)).body.data);
-  const report = reportMonthlySchema.parse(
+  const report = reportStockSummarySchema.parse(
     (
       await c.web
-        .get('/api/v1/web/reports/monthly')
+        .get('/api/v1/web/reports/stock-summary')
         .query({
           scope: 'inventory',
           fromDay: shanghaiToday(),

@@ -6,12 +6,7 @@ import { chartReports, seedChartEvidence } from './report-chart-helpers';
 const correctionId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 const uuid = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 const reports = [{ kind: 'details', query: chartReports[0].query }, ...chartReports];
-const movementHeaders = {
-  inboundPackages: '入库（包）',
-  inboundGrams: '入库（吨）',
-  outboundPackages: '出库（包）',
-  outboundGrams: '出库（吨）',
-};
+const movementHeaders = { inboundGrams: '入库（吨）', outboundGrams: '出库（吨）' };
 
 test.beforeAll(async () => {
   await seedChartEvidence();
@@ -19,7 +14,7 @@ test.beforeAll(async () => {
 });
 
 async function expectMonthlyHeaders(page: Page) {
-  const list = page.getByTestId('report-monthly-list');
+  const list = page.getByTestId('report-stock-summary-list');
   for (const [key, label] of Object.entries(movementHeaders)) {
     const header = list.locator(`thead th[data-column-key="${key}"]`);
     await expect(header).toHaveText(label);
@@ -41,21 +36,18 @@ async function expectMonthlyHeaders(page: Page) {
 }
 
 async function captureMonthlyMeasures(page: Page, width: number) {
-  const list = page.getByTestId('report-monthly-list');
+  const list = page.getByTestId('report-stock-summary-list');
   await list.evaluate((root) => {
     const first = root.querySelector('thead th[data-column-key="period"]')!.getBoundingClientRect();
-    const packages = root.querySelector('thead th[data-column-key="inboundPackages"]')!.getBoundingClientRect();
-    root.querySelector('.ant-table-body')!.scrollLeft += packages.left - first.right;
+    const inbound = root.querySelector('thead th[data-column-key="inboundGrams"]')!.getBoundingClientRect();
+    root.querySelector('.ant-table-body')!.scrollLeft += inbound.left - first.right;
   });
   await expect
     .poll(() =>
       list.evaluate((root) => {
         const bounds = (key: string) =>
           root.querySelector(`thead th[data-column-key="${key}"]`)!.getBoundingClientRect();
-        return (
-          bounds('inboundPackages').left >= bounds('period').right &&
-          bounds('outboundPackages').right <= bounds('inboundGrams').left
-        );
+        return bounds('inboundGrams').left >= bounds('period').right;
       }),
     )
     .toBeTruthy();
@@ -89,14 +81,14 @@ for (const report of reports) {
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(page.locator('body')).not.toContainText(uuid);
-      if (report.kind === 'monthly') await expectMonthlyHeaders(page);
+      if (report.kind === 'stock-summary') await expectMonthlyHeaders(page);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
       await page.screenshot({
         path: `.local/evidence/b7a-2-closeout/${report.kind}-${width}.png`,
         fullPage: true,
         animations: 'disabled',
       });
-      if (report.kind === 'monthly') await captureMonthlyMeasures(page, width);
+      if (report.kind === 'stock-summary') await captureMonthlyMeasures(page, width);
     }
     count = 0;
     await page.reload();

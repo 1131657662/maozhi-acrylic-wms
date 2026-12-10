@@ -29,7 +29,7 @@ test('慢网点击五个菜单：逐次出现页面骨架、不白屏且最终�
   await page.route('**/*.js*', slowChunk);
   const pages = [
     ['/dashboard', 'analysis-dashboard'],
-    ['/reports/monthly', 'report-visualization'],
+    ['/reports/stock-summary', 'report-visualization'],
     ['/inbound', 'inbound-list'],
     ['/outbound', 'outbound-list'],
     ['/stock/query', 'stock-list'],

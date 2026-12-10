@@ -10,17 +10,17 @@ import { test } from './list-test';
 
 const DEMO_WAREHOUSE = 'DEMO-WH';
 
-test('P65 两个隐藏详情路由：计数 36/14/20/5，侧栏无入口，404 结果态可返回', async ({ page }) => {
+test('P65 两个隐藏详情路由：计数 38/14/22/7，侧栏无入口，404 结果态可返回', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
-  expect(paths).toHaveLength(36);
+  expect(paths).toHaveLength(38);
   expect(hidden).toBe(14);
-  expect(paths.length - hidden - 2).toBe(20);
+  expect(paths.length - hidden - 2).toBe(22);
   for (const path of ['/stock/warehouses/:code', '/stock/products/:code']) expect(paths).toContain(path);
 
   await page.goto('/stock/query');
-  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(20);
+  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(22);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/warehouses"]')).toHaveCount(0);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/products"]')).toHaveCount(0);
 
@@ -94,6 +94,12 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   await expect(page.getByTestId('warehouse-detail-aging')).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
+  if (detail.recentMovements.length > 0) {
+    const evidence = page.getByTestId('warehouse-detail-movements').locator('tbody tr[data-row-key] a').first();
+    await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+    await expect(evidence).toHaveAttribute('href', /warehouse=/);
+    await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+  }
   const icon = page.getByTestId('stock-detail-title-icon');
   await expect(icon).toBeVisible();
   expect(Math.round((await icon.boundingBox())!.width)).toBe(16);
@@ -171,6 +177,12 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   else await expect(page.getByTestId('product-pending-empty')).toContainText('该商品暂无待发');
   await expect(page.getByTestId('product-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
+  if (detail.recentMovements.length > 0) {
+    const evidence = page.getByTestId('product-detail-movements').locator('tbody tr[data-row-key] a').first();
+    await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
+    await expect(evidence).toHaveAttribute('href', /product=/);
+    await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+  }
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出当前页' }).click();
@@ -219,7 +231,7 @@ test('P65 仓库分页由服务端行数驱动（>40 行），不用当前页长
   await page.unroute(pattern);
 });
 
-test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouseCode', async ({ page }) => {
+test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouse', async ({ page }) => {
   const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
   const row = webStockListSchema.parse((await listResponse.json()).data).items[0]!;
   const path = `/api/v1/web/stock/products/${row.productCode}`;
@@ -240,12 +252,12 @@ test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouseCod
   await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}`);
   await expect(page.getByTestId('product-warehouse-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
   const allHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
-  expect(allHref).toContain(`productCode=${row.productCode}`);
-  expect(allHref).not.toContain('warehouseCode=');
+  expect(allHref).toContain(`product=${row.productCode}`);
+  expect(allHref).not.toContain('warehouse=');
 
   await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}?warehouse=${DEMO_WAREHOUSE}`);
   const scopedHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
-  expect(scopedHref).toContain(`warehouseCode=${DEMO_WAREHOUSE}`);
+  expect(scopedHref).toContain(`warehouse=${DEMO_WAREHOUSE}`);
   await page.unroute(pattern);
 });
 

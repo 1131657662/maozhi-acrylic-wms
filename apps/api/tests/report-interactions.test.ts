@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportDetailsSchema, reportMonthlySchema, reportAgingSchema } from '@wms/contracts';
+import { reportDetailsSchema, reportStockSummarySchema, reportAgingSchema } from '@wms/contracts';
 import { derivedReportFixture, reportParams } from './report-fixture.ts';
 import { cardDrilldown, chartDrilldown, rowDrilldown, canOpenStock } from '../../web/src/features/reports/drilldown.ts';
 
@@ -30,14 +30,24 @@ test('B7a-3 facets count report rows using other dimensions and keep full-type r
       await read('details', { movements: 'inbound,outbound', types: 'inbound,outbound,reversal,correction' }),
     );
     assert.deepEqual(union.items, all.items);
-    const monthly = reportMonthlySchema.parse(await read('monthly', { movements: 'inbound', types: 'reversal' }));
-    assert.equal(monthly.total, 6);
+    // 收发存汇总与明细同快照：图表合计=明细发生额之和，对账=同一投影；旧 monthly
+    // 的 movements/types 参数仍被接受，但 P9 收发存只按期间/货主/仓库/商品/basis 筛选。
+    const summary = reportStockSummarySchema.parse(await read('stock-summary'));
+    assert.equal(summary.chart.kind, 'stock-summary');
     assert.equal(
-      monthly.chart.totals.inboundGrams,
-      filtered.items.reduce((n, row) => n + row.weightGrams, 0) * all.facets.warehouses.length,
+      summary.chart.totals.inboundGrams,
+      all.items.filter((row) => row.directionLabel === '入库').reduce((n, row) => n + row.weightGrams, 0),
     );
-    assert.equal(monthly.chart.totals.outboundGrams, 0);
-    assert.deepEqual(monthly.report.reconciliation, all.report.reconciliation);
+    assert.equal(
+      summary.chart.totals.outboundGrams,
+      all.items.filter((row) => row.directionLabel === '出库').reduce((n, row) => n + row.weightGrams, 0),
+    );
+    assert.deepEqual(summary.report.reconciliation, all.report.reconciliation);
+    const legacy = reportStockSummarySchema.parse(
+      await read('stock-summary', { movements: 'inbound', types: 'reversal' }),
+    );
+    assert.equal(legacy.total, summary.total);
+    assert.deepEqual(legacy.chart.totals, summary.chart.totals);
     await f.api
       .get('/api/v1/web/reports/details')
       .query({ ...reportParams, types: '__proto__' })
@@ -84,7 +94,7 @@ test('B7a-3 six drilldowns whitelist conditions, preserve basis, clip month and 
   };
   const row = { period: '2026-01', warehouseCode: 'A', productCode: 'P', documentId: 'doc', directionLabel: '入库' };
   const urls = [
-    rowDrilldown('report-monthly', params, row)!,
+    rowDrilldown('report-stock-summary', params, row)!,
     rowDrilldown('report-turnover', params, row)!,
     chartDrilldown('aging', params, { name: '', seriesIndex: 5 }),
     rowDrilldown('report-details', params, row)!,

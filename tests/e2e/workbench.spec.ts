@@ -18,6 +18,11 @@ test('B7b eight blocks, one shared request, responsive first screen and deferred
   );
   await expect(page.getByRole('main')).not.toContainText(/口径|快照|幂等|事务|回滚|落库|校验|枚举|接口/);
   await expect(page.getByTestId('workbench-trend')).toBeVisible();
+  await expect(page.getByTestId('workbench-trend').getByRole('link')).toHaveAttribute(
+    'href',
+    /\/reports\/stock-summary\?/,
+  );
+  await expect(page.locator('a[href*="/reports/monthly"]')).toHaveCount(0);
   for (const title of ['今天先处理', '待我处理', '目录健康', '交接证据', '今日车号关联单据', '最近操作', '快捷入口'])
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   expect(requests.filter((url) => url.endsWith('/web/dashboard'))).toHaveLength(1);

@@ -27,27 +27,29 @@ async function samePage(page: Page, action: () => Promise<void>) {
   return page;
 }
 
-test('B7a-3 chips, drawer and deep links share URL selection without clearing basis', async ({ page }) => {
+test('B7a-3 more filters and quick conditions share URL selection without clearing basis', async ({ page }) => {
   await page.goto('/reports/details?' + reportQuery + '&basis=restated');
   await expect(recordRows(page, 'details')).not.toHaveCount(0);
-  const filters = page.getByRole('region', { name: '视觉筛选' });
-  await filters
-    .getByRole('group', { name: '方向', exact: true })
-    .getByText(/^入库 /)
-    .click();
+  await page.getByRole('button', { name: '更多筛选' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('方向').click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '入库' }).first().click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/movements=inbound/);
+  await expect(page).toHaveURL(/basis=restated/);
   await expect(recordRows(page, 'details').first()).toBeVisible();
   await page.reload();
-  await expect(
-    filters.getByRole('group', { name: '方向', exact: true }).locator('.ant-tag-checkable-checked'),
-  ).toContainText('入库');
   await page.getByRole('button', { name: '更多筛选' }).click();
-  await expect(
-    page.getByRole('dialog').locator('.ant-select-selection-item').filter({ hasText: '入库' }),
-  ).toBeVisible();
+  await expect(dialog.locator('.ant-select-selection-item').filter({ hasText: '入库' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('button', { name: '清除方向' }).click();
+  await page.getByLabel('明细方向', { exact: true }).click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: '全部（含撤销）' })
+    .click();
+  await page.getByRole('button', { name: /查\s*询/ }).click();
   await expect(page).not.toHaveURL(/movements=/);
   await expect(page).toHaveURL(/basis=restated/);
 });
@@ -55,11 +57,11 @@ test('B7a-3 chips, drawer and deep links share URL selection without clearing ba
 test('B7a-3 monthly row and card open automatically queried detail pages with clipped dates and basis', async ({
   page,
 }) => {
-  await page.goto('/reports/monthly?' + reportQuery + '&basis=restated');
-  await expect(recordRows(page, 'monthly')).toHaveCount(18);
+  await page.goto('/reports/stock-summary?' + reportQuery + '&basis=restated');
+  await expect(recordRows(page, 'stock-summary')).toHaveCount(18);
   const source = page.url();
   const rowTarget = await samePage(page, () =>
-    recordRows(page, 'monthly').first().locator('td[data-export-field="period"] a').click(),
+    recordRows(page, 'stock-summary').first().locator('td[data-export-field="period"] a').click(),
   );
   await expect(rowTarget).toHaveURL(/basis=restated/);
   await expect(rowTarget).toHaveURL(/warehouseCodes=/);
@@ -67,20 +69,14 @@ test('B7a-3 monthly row and card open automatically queried detail pages with cl
   await expect(rowTarget.getByTestId('list-results')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(source);
-  await expect(recordRows(page, 'monthly')).toHaveCount(18);
-  await samePage(page, () =>
-    recordRows(page, 'monthly').first().locator('td[data-export-field="inboundGrams"]').click(),
-  );
-  await expect(page.getByTestId('report-details-list')).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(source);
-  const card = page.getByTestId('report-stat-cards').getByRole('link').first();
+  await expect(recordRows(page, 'stock-summary')).toHaveCount(18);
+  const card = page.getByTestId('report-kpi-cards').getByRole('link').first();
   const target = await samePage(page, () => card.click());
   await expect(target).toHaveURL(/movement=inbound/);
   await expect(target.getByTestId('report-details-list')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(source);
-  for (const link of [recordRows(page, 'monthly').first().locator('td[data-export-field="period"] a'), card]) {
+  for (const link of [recordRows(page, 'stock-summary').first().locator('td[data-export-field="period"] a'), card]) {
     const pending = page.context().waitForEvent('page');
     await link.click({ modifiers: ['ControlOrMeta'] });
     const tab = await pending;
@@ -117,7 +113,9 @@ test('B7a-3 turnover row explains numerator and aging band stays independent wit
   await expect(historical).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText(reason);
   await expect(cell.getByRole('link')).toHaveCount(0);
-  const bandTarget = await samePage(page, () => page.getByTestId('report-stat-cards').getByRole('link').nth(2).click());
+  const bandTarget = await samePage(page, () =>
+    page.locator('[data-kpi-key="unagedGrams"]').getByRole('link').click(),
+  );
   await expect(bandTarget).toHaveURL(/band=unagedGrams/);
   await expect(recordRows(bandTarget, 'aging')).toHaveCount(1);
 });
