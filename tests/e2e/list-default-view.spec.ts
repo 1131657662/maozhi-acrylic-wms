@@ -390,12 +390,14 @@ test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出�
   } finally {
     await db.close();
   }
-  // 两个计划量不同的出库单（5 包 / 1 包）；默认排序按建单时间降序时首行是后建的 1 包。
+  // 两个计划量不同的出库单（5 包 / 1 包），用**每次运行唯一**的车辆号隔离：既排除同库其它 spec
+  // （会建 plannedPackages=100 的单），也排除本用例 repeat 运行自己累积的数据。
+  const marker = `P10-SORT-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   for (const packages of [5, 1]) {
     const created = await post(page, '/outbound', {
       warehouseCode: cell.warehouseCode,
       customerCode: 'DEMO-CUST-1',
-      vehicleNo: `P10-SORT-${packages}`,
+      vehicleNo: `${marker}-${packages}`,
       lines: [{ productCode: cell.productCode, plannedPackages: packages, plannedWeightGrams: packages * 300_000 }],
     });
     expect(created.status()).toBe(200);
@@ -405,8 +407,8 @@ test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出�
   const filterBar = page.getByTestId('list-filters');
   const trigger = () => filterBar.getByRole('button', { name: '视图' });
 
-  await page.goto('/outbound');
-  await expect(list.locator('tbody tr[data-row-key]').first()).toBeVisible({ timeout: 20000 });
+  await page.goto(`/outbound?vehicle=${marker}`);
+  await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(2, { timeout: 20000 });
   await trigger().click();
   await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
   await page.getByRole('textbox', { name: '视图名称' }).fill('出库常用');
@@ -417,6 +419,8 @@ test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出�
 
   await page.goto('/outbound');
   await expect(bar(page)).toBeVisible();
+  // 默认视图带唯一车辆号条件：结果只剩本用例两单，绝对行序断言才不依赖同库其它数据。
+  await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(2);
   await expect.poll(firstPlanned).toContain('1 包');
   const requests: string[] = [];
   page.on('request', (request) => {
@@ -426,6 +430,7 @@ test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出�
   await list.getByRole('button', { name: '计划排序' }).click();
   await page.getByRole('menuitem', { name: '包数降序' }).click();
   await expect(bar(page)).toHaveCount(0);
+  await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(2);
   await expect.poll(firstPlanned).toContain('5 包');
   expect(requests.some((url) => url.includes('sortBy=plannedPackages') && url.includes('direction=desc'))).toBe(true);
   expect(new URL(page.url()).searchParams.get('sortBy')).toBe('plannedPackages');
