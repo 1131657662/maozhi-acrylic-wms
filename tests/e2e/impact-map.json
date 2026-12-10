@@ -131,6 +131,8 @@
       "tests/e2e/reports-aging.spec.ts",
       "tests/e2e/reports-ledger.spec.ts",
       "tests/e2e/reports-summary.spec.ts",
+      "tests/e2e/reports-turnover.spec.ts",
+      "tests/e2e/reports-variance.spec.ts",
       "tests/e2e/reports.spec.ts"
     ],
     "apps/web/src/features/stock/bucket-switch/": ["tests/e2e/bucket-switch.spec.ts"],
@@ -496,6 +498,8 @@
       "tests/e2e/reports-aging.spec.ts",
       "tests/e2e/reports-ledger.spec.ts",
       "tests/e2e/reports-summary.spec.ts",
+      "tests/e2e/reports-turnover.spec.ts",
+      "tests/e2e/reports-variance.spec.ts",
       "tests/e2e/reports.spec.ts"
     ],
     "apps/api/src/features/scan/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
