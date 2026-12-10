@@ -1,6 +1,6 @@
 import { Alert, Descriptions, Drawer, Tag } from 'antd';
 import { Link } from '@umijs/max';
-import { tonnes, type StockJournalReportRow } from '@wms/contracts';
+import { listTime, tonnes, type StockJournalReportRow } from '@wms/contracts';
 import { JournalTypeTag } from '../../components/JournalTypeTag';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
@@ -60,7 +60,7 @@ export function LedgerDrawer({
             column={1}
             size="small"
             items={[
-              { key: 'time', label: copy.ledgerTime, children: row.createdAt },
+              { key: 'time', label: copy.ledgerTime, children: listTime(row.createdAt) },
               {
                 key: 'type',
                 label: copy.ledgerType,

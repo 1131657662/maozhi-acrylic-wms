@@ -7,6 +7,7 @@ export const reportPageCopy = {
   collapseReconciliation: '收起对账明细',
   stockLedgerBasis:
     '每笔库存变动的变动前、变动后与依据来自同一时点的库存流水；本页只读，不在此调整库存或确认单据。',
+  ledgerDoubleClickHint: '双击行查看变动依据',
   agingBasis:
     '截至截止日按先进先出计算剩余库存的存放天数；五档与不可归龄合计等于截止库存，未知年龄不推测、不补 0。',
   turnoverBasis:

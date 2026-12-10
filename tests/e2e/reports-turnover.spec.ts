@@ -120,3 +120,28 @@ test('P9-3 周转率：无数据不画假趋势，KPI 保留未知而不是 0', 
     Array(4).fill('—'),
   );
 });
+
+test('P9-3 周转率：≥2 个非空点时绘制折线（ready + canvas）', async ({ page }) => {
+  await page.route('**/web/reports/turnover?**', async (route) => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    payload.data.chart.empty = false;
+    payload.data.chart.emptyReason = null;
+    payload.data.chart.points = payload.data.chart.points.map(
+      (point: Record<string, unknown>, index: number) =>
+        index < 2
+          ? {
+              ...point,
+              turnoverDays: '14.3',
+              netOutboundGrams: 4_000_000,
+              dailyClosingGramsSum: 20_000_000,
+            }
+          : point,
+    );
+    await route.fulfill({ response, json: payload });
+  });
+  await page.goto('/reports/turnover?' + multiMonth);
+  await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('chart').locator('canvas')).toBeVisible();
+  await expect(page.getByTestId('report-turnover-compact')).toHaveCount(0);
+});

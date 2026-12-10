@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { tonnes } from '@wms/contracts';
+import { listTime, tonnes } from '@wms/contracts';
 import { test } from './list-test';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
@@ -71,10 +71,13 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   const first = rows(page).first();
   const firstId = await first.getAttribute('data-row-key');
   const item = data.items.find((row: { id: string }) => row.id === firstId);
+  await expect(page.getByText('双击行查看变动依据', { exact: true })).toBeVisible();
   await first.locator('td[data-export-field="productName"]').dblclick();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
   await expect(page.locator('tr.ant-table-row-selected')).toHaveCount(0);
+  await expect(drawer).not.toContainText(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/);
+  await expect(drawer).toContainText(listTime(item.createdAt));
   await expect(drawer).toContainText('库存流水依据');
   await expect(page.getByTestId('journal-drawer-before')).toContainText(/包 \/|件 \/|—/);
   await expect(page.getByTestId('journal-drawer-delta')).toContainText(/包 \/|件 \//);

@@ -129,6 +129,7 @@ export function ReportStockLedger() {
           layout: ReportShell,
           exportInHeader: true,
           columns,
+          resultCardTitle: reportPageCopy.ledgerDoubleClickHint,
           ownerBar: <ReportOwnerBar state={state} />,
           description: reportPageCopy.stockLedgerBasis,
           preview: openRow,

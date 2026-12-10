@@ -18,11 +18,14 @@ import { reportPageCopy } from './report-page-copy';
 
 const { Text } = Typography;
 
-function stacked(primary: string, secondary: string) {
+function stacked(primary: string, secondary: string, unit?: string) {
   return (
     <span style={{ display: 'grid', gap: 0 }}>
       <span>{primary}</span>
-      <Text type="secondary">{secondary}</Text>
+      <Text type="secondary">
+        {secondary}
+        {unit ? ` ${unit}` : ''}
+      </Text>
     </span>
   );
 }
@@ -268,7 +271,8 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
       align: 'right',
       ellipsis: false,
       ...(fixed ? { fixed } : {}),
-      render: (_: unknown, row: ReportCountVarianceRow) => stacked(value(key, row), value(gramKey, row)),
+      render: (_: unknown, row: ReportCountVarianceRow) =>
+        stacked(value(key, row), value(gramKey, row), '吨'),
     });
   return [
     {
@@ -313,8 +317,20 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
     pair('bookPackages', 'bookGrams', fields.get('bookPackages')!.label, 84),
     pair('actualPackages', 'actualGrams', fields.get('actualPackages')!.label, 84),
     pair('differencePackages', 'differenceGrams', fields.get('differencePackages')!.label, 84, 'right'),
-    { title: fields.get('directionLabel')!.label, dataIndex: 'directionLabel', key: 'directionLabel', width: 62 },
-    { title: fields.get('statusLabel')!.label, dataIndex: 'statusLabel', key: 'statusLabel', width: 62 },
+    {
+      title: fields.get('directionLabel')!.label,
+      dataIndex: 'directionLabel',
+      key: 'directionLabel',
+      width: 62,
+      fixed: 'right',
+    },
+    {
+      title: fields.get('statusLabel')!.label,
+      dataIndex: 'statusLabel',
+      key: 'statusLabel',
+      width: 62,
+      fixed: 'right',
+    },
     {
       title: fields.get('checkState')!.label,
       dataIndex: 'checkState',
@@ -361,7 +377,8 @@ export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
       align: 'right',
       ellipsis: false,
       ...(fixed ? { fixed } : {}),
-      render: (_: unknown, row: StockJournalReportRow) => stacked(value(key, row), value(gramKey, row)),
+      render: (_: unknown, row: StockJournalReportRow) =>
+        stacked(value(key, row), value(gramKey, row), '吨'),
     });
   return [
     {
