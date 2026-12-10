@@ -1,5 +1,28 @@
 # 决策台账（DECISION_LOG）
 
+## 列表默认视图 LIST-DEFAULT-VIEW（P10，登记，2026-12-10 requirements 门禁通过；实现未开始）
+
+2026-12-10 按 P10 requirements 门禁把原候选需求（[LIST_DEFAULT_VIEW_SPEC.md](LIST_DEFAULT_VIEW_SPEC.md)、[FILTER_DEFAULT_REQUIREMENT.md](FILTER_DEFAULT_REQUIREMENT.md)）升级为可执行规格。基线 `master 6ade9c3b`（P9 已合并；P10/P11 规格已归集；预览按队长口径 P9）；工作区 `.local/p10-work`、分支 `codex/p10-list-default-view`，均从 `6ade9c3b` 新建。**本门禁只改文档，未写产品代码/测试/迁移，未应用数据库，未合并/未 push。**
+
+| # | 决定 | 依据/落点 |
+|---|---|---|
+| P10-1 | **显式默认视图**：每个用户、每个页面（保存视图 `kind`）**最多一个**默认视图；默认视图必须是**已保存视图之一**，应用效果与手动选中该视图完全一致（条件+排序+列+单位）。不是逐字段默认值、不是静默记住上次筛选、不是组织级/全局默认。**Q2「不记忆上次货主」继续生效**——Q2 约束临时上次选择，默认视图是用户显式保存并显式设为默认、名称常显可清除的可解释条件。 | `LIST_DEFAULT_VIEW_SPEC` §1；`FILTER_DEFAULT_REQUIREMENT` §0/§4；`WEB_UX_SPEC` §14.15；Q2 |
+| P10-2 | **覆盖 10 页/10 kind**：`/inbound`、`/outbound`、`/audit`、`/stock/query`、`/reports/details`、`/reports/stock-summary`、`/reports/stock-ledger`、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`。`/stock`、`/stock/as-of`、`/statements`、`/stocktakes`、`/cycle-counts`、`/exceptions` 等**当前不渲染保存视图入口**，P10 不新增视图入口、不做默认视图。 | `LIST_DEFAULT_VIEW_SPEC` §2；2026-12-10 `6ade9c3b` 只读核对 |
+| P10-3 | **优先级固定**：`URL 显式业务筛选 > 默认视图 > 内置全部`。进入页面只看原始 URL，除 `page/pageSize/sortBy/direction`（`traceId` 永不进 URL、`listReturn` 存 router state）外的任何非空参数都算显式业务筛选 → 按 URL、不套默认；下钻/相关分析/报表互链携带的条件不被默认覆盖；页面新增非筛选键须在该页规格登记。 | §4.1；`WEB_UX_SPEC` §14.15 |
+| P10-4 | **首次查询前应用且不改写 URL**：默认视图在首个查询 key 上生效（`effective={...页面默认,...view.params,...fixed}`），禁止先请求全部再二次请求/`useEffect` 校正；列也首屏生效；判定只在进入时做一次，之后由用户动作驱动；默认应用不写 URL（刷新仍套默认，浏览器返回不被污染）。 | §4.2/§4.3 |
+| P10-5 | **退出默认态**：提交查询/改任一业务筛选/切状态标签/应用其它视图/改排序/点清除 → 退出并写 URL；翻页、改每页条数、改列宽/显隐/固定/顺序不退出。已交互后刷新按 URL（等价保留用户操作），不再显示顶部条；未交互刷新仍套默认。 | §4.4 |
+| P10-6 | **菜单/动作（双外壳同一套）**：`DocumentViewMenu`（下拉）与 `ListViewToolbar`（筛选卡内下拉+名称+按钮组）承载可不同，但动作、文案、默认标记一致。内置项「默认视图」改名「全部」；默认项显示主色 `★`+文本「默认」；动作顺序 保存当前视图… → 另存为… → **重命名…（新增）** → 设为默认视图 \| 取消默认视图 → 删除（危险、二次确认）。每页唯一默认，设新默认直接替换不弹二次确认；重命名/删除/同名覆盖同步维护默认指向；删除默认视图回落全部。 | §5.1；`PAGE_REDESIGN_SPEC`「列表默认视图（P10）」；`WEB_UX_SPEC` §14.15 |
+| P10-7 | **顶部条**：默认态在筛选区之后、结果区之前（报表壳在筛选后、KPI 前）显示单行 `默认视图：{名称} × [查看全部]`，32px、不换行、无默认不占位；`×`/「查看全部」等价：清筛选、保留列设置/列宽/页大小、回第 1 页、退出默认态；导出按当前生效条件不变。 | §5.2 |
+| P10-8 | **失效与兜底**：默认视图引用的仓库/货主停用或不存在 → 忽略该条件、保留其余条件并给具体中文提示（「默认视图中的仓库「W02」已停用，已忽略该条件」）；视图名不存在/`default` key 非法/参数键不被该页接受 → 回落全部 + 「默认视图已失效，已回到全部」，悬空名与非法 key 自愈清理。**任何情况不自动改写用户视图或默认内容**，重新启用后恢复条件；停用的“有效集合”以该页当前筛选选项为准，无法判定按无法识别整体回落。 | §5.3 |
+| P10-9 | **本地存储**：`b6b-list-default-view:${encodeURIComponent(identity)}:${kind}:v${WEB_LIST_VIEW_SCHEMA_VERSION}`，值 `{ "name": "视图名" }`；`identity=anonymous` 不读不写；**不改现有 `b6b-list-views:...` key/结构/上限/校验，不提高 `WEB_LIST_VIEW_SCHEMA_VERSION`（仍 1）**，不把 `isDefault` 并入每个视图；清 `localStorage` 不崩；不跨设备同步，不做服务端 `defaultViewId`。 | §6；`WEB_UX_SPEC` §12/§14.15 |
+| P10-10 | **无 API/契约/迁移/权限/写链**：`apps/api`、`packages/contracts`、`apps/api/migrations` 零 diff（迁移 114、最新 057）；不改库存/单据/审计写链，无新权限点（admin/operator 同权，仅本机显示偏好）；**不新增路由（含隐藏）/侧栏项**，保持 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**；不改 URL 结构与列偏好 key/服务端 `list-preferences` 规则。 | `LIST_DEFAULT_VIEW_SPEC` §7；`PAGE_INVENTORY` P10 注 |
+| P10-11 | **隔离与健壮性**：账号 A 不影响 B、页面 A 不影响 B；不记忆“上次选择”；`localStorage` 不可写时内存态可用并给中文失败提示、不白屏不半写；默认/视图两写失败不得出现“视图已改名但默认仍指旧名”。 | §6.3/§5.1；验收 A15–A18 |
+| P10-12 | **测试边界**：子批只做 `check:preflight`+`build`+定向单测+`test:e2e:impact --base=origin/master` 受影响 spec+独立验证/评审，**禁止完整 test/E2E**；同步 `inbound-list-toolbar`/`document-list-filters`/`audit-page`/`web-list-preferences`/`b6i4-resize-lifecycle`/`b6b-preferences` 等现有视图断言（按新文案，不删断言/不放宽/不加 retries），新增 `list-default-view` spec 并发同步 `tests/e2e/impact-map.json`（无映射 fail closed）。 | §9.1；`TEAM_TEST_GOVERNANCE` §20 |
+| P10-13 | **设计理念审计**：P10 有 UI 变化（菜单/顶部条/失效态），组级 L3 前由**非实现者**审计 10 页；按 aligned / acceptable deviation / principle gap 判定，principle gap 阻断；报告 `.local/p10-visual-audit.md`、证据 `.local/evidence/p10-visual/`（不进 Git）；禁止为对齐参考引入新 UI 库/字体或像素返工。 | §9.2；`AGENTS.md`「设计理念审计」；`TEAM_TEST_GOVERNANCE` §18 |
+| P10-14 | **P10 组级 L3 与候选冻结**：P10 为合并发布单元（子批串行）。全部子批+评审+审计通过后由基线建候选分支 `--no-ff` 合并 `codex/p10-list-default-view`，候选含 **P6+P7+P8+P9+P10 累计代码 + 全部 closeout docs**；在候选 SHA 上跑**一次**完整 `npm run test`+**一次**完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；closeout docs 入候选、**L3 通过后不得追加提交（含 docs）**；失败冻结/分类/隔离、repeat5 不覆盖首次失败、修复落新 SHA 后重做完整 L3；同 SHA 同条件一次、每批默认最多 2 次、第 3 次须队长/用户批准；数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/`；**L3 通过 ≠ FL 关闭 ≠ 可合并**，不私自 push/合并。 | `AGENTS.md`「P10 组级 L3 与合并候选冻结」；`TEAM_TEST_GOVERNANCE` §20；`IMPLEMENTATION_PLAN` P10 |
+
+规则：①本条登记 P10 规格/设计口径，不替代实现与验收；②与 Q2、`WEB_UX_SPEC` §12 本地保存视图、`PAGE_REDESIGN_SPEC` 视图菜单口径一致；③任何页面/计数变化须以 `routes.ts` 实测重核并同步 `PAGE_INVENTORY`/`WEB_UX_SPEC`；④P10 实现批只按本合同与 §10 建议子批执行，不扩大范围；⑤未实现前不得写成已完成，不得声称跨设备同步/组织默认/逐字段默认。**本门禁只改文档，未写产品代码/测试/迁移，未合并/未 push。**
+
 ## P5-3 货主能力档案与独立条码目录（生效，2026-12-07 t1 规格/设计口径；实现/评审完成，L3 R3 未通过（单测 1004/1004、目录 20/20、主套件 461/463 仅 FL-09 2 条）；R2 共享状态失败已修复；未合并/push）
 
 2026-12-07 按 P5-3 已确认范围，落地为专项规格 [P5_3_SPEC.md](P5_3_SPEC.md) 与设计 [P5_3_DESIGN.md](P5_3_DESIGN.md)。基线 master `1f81cd9d`（P5-2 已合并、054 已应用预览、docs governance 已合并）；**t1 只读核对并只改文档，不写产品代码/测试/迁移、不应用数据库、不合并/push**。实现与验收以规格/设计为准；后续补充验证数字只增不删。

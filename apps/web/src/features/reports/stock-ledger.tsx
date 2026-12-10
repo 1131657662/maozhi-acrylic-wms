@@ -98,7 +98,7 @@ function ledgerReportHref(path: string, params: ListParams, patch: ListParams): 
 /** 库存流水报表：复用 `/web/stock/journal` 读模型与统一报表壳，行点击只读抽屉查看前后值与依据。 */
 export function ReportStockLedger() {
   const [selected, setSelected] = useState<StockJournalReportRow | null>(null);
-  const state = useListState('createdAt', {}, stockLedgerDefaults(), []),
+  const state = useListState('createdAt', {}, stockLedgerDefaults(), [], { kind: 'stock-journal' }),
     params = journalParams(state.params),
     query = reportDisplayQuery(useQuery(reportKeys.stockJournal(params))),
     columns = useMemo(() => ledgerColumns(), []);

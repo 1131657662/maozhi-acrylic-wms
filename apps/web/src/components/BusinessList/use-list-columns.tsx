@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { OverflowText } from '../OverflowText';
 import type { ColumnsState, ProColumns } from '@ant-design/pro-components';
 import { listFields, type ExportKind } from '@wms/contracts';
@@ -25,11 +25,14 @@ export function useListColumns<Row extends { id: React.Key }>(
   kind: ExportKind,
   columns: ProColumns<Row>[],
   identity: string,
+  entryColumns?: ColumnStates | null,
 ): ListColumnPreferences<Row> {
   const { saved, read, subscribe, resize: saveWidth, change, reset, ready } = usePreferences(identity, kind);
   const all = useMemo(() => completeColumns(kind, columns), [kind, columns]);
-  const value = useMemo(() => mergeColumns(kind, all, saved), [kind, all, saved]);
-  const current = () => mergeColumns(kind, all, read());
+  // 默认视图进入时的列是「显示覆盖」：默认态/查看全部/刷新前的当前会话都按它渲染，不改服务端列偏好。
+  const [overlay, setOverlay] = useState<ColumnStates | null>(entryColumns ?? null);
+  const value = useMemo(() => mergeColumns(kind, all, overlay ?? saved), [kind, all, saved, overlay]);
+  const current = () => mergeColumns(kind, all, overlay ?? read());
   const tableState = useMemo(() => Object.fromEntries(all.map((column) => {
     const key = columnKey(column);
     const settings = value[key]!;
@@ -65,6 +68,7 @@ export function useListColumns<Row extends { id: React.Key }>(
     .map((c) => String(c.dataIndex));
   const defaultWidth = (key: string) => Number(all.find((column) => columnKey(column) === key)!.width);
   const resize = (key: string, width: number) => {
+    setOverlay(null);
     const latest = current();
     const column = all.find((item) => columnKey(item) === key)!;
     saveWidth({ ...latest, [key]: { ...latest[key], width: clampWidth(width, column.minWidth) } });
@@ -84,7 +88,12 @@ export function useListColumns<Row extends { id: React.Key }>(
         }]),
       ),
     );
-    if (JSON.stringify(merged) !== JSON.stringify(latest)) change(merged);
+    // ProTable 初始化/受控 columnsState 同步也会触发 onChange：与当前生效列（含默认视图 overlay）完全一致时
+    // 不是用户改列，必须保留 overlay，否则默认视图的隐藏列会被回显成可见（P10-L2-01 13→14 翻转）。
+    if (JSON.stringify(merged) === JSON.stringify(latest)) return;
+    // 用户主动改列：先落地当前生效列（含 overlay），再清 overlay 交给持久化规则。
+    setOverlay(null);
+    change(merged);
   };
   return {
     configured,
@@ -94,18 +103,27 @@ export function useListColumns<Row extends { id: React.Key }>(
     read: current,
     subscribe,
     state: { value: tableState, onChange },
-    apply: (next) => change(mergeColumns(kind, all, next)),
+    apply: (next) => {
+      setOverlay(null);
+      change(mergeColumns(kind, all, next));
+    },
     resize,
     resetWidth: (key) => {
+      setOverlay(null);
       const latest = current();
       change({ ...latest, [key]: { ...latest[key], width: defaultWidth(key) } });
     },
-    resetWidths: () =>
+    resetWidths: () => {
+      setOverlay(null);
       change(
         Object.fromEntries(
           Object.entries(current()).map(([key, settings]) => [key, { ...settings, width: defaultWidth(key) }]),
         ),
-      ),
-    resetAll: reset,
+      );
+    },
+    resetAll: () => {
+      setOverlay(null);
+      reset();
+    },
   };
 }

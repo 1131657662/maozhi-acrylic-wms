@@ -69,6 +69,7 @@ export function StockWorkspace() {
     { scope: 'inventory', ...(bucketView ? { [LAYER_PARAM]: BUCKET_LAYER } : {}) },
     {},
     ['source', 'drilldown', 'fromDay', 'toDay', 'cutoffDay', 'basis', 'movement', 'movements', 'types'],
+    { kind: 'stock' },
   );
   const stockParams = stockQueryParams(state.params, layer);
   const stockListQuery = useQuery({

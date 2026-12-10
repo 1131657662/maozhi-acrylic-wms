@@ -194,7 +194,7 @@ function VarianceAccuracy({ totals }: { totals: ReportCountVarianceTotals }) {
  * 盘点差异：默认只看有差异，准确率分母可见，行跳对应盘点详情；本页零写操作。
  */
 export function ReportCountVariance() {
-  const state = useListState('countDate', {}, countVarianceDefaults(), []),
+  const state = useListState('countDate', {}, countVarianceDefaults(), [], { kind: 'report-count-variance' }),
     params = varianceParams(state.params),
     query = reportDisplayQuery(useQuery(reportKeys.countVariance(params))),
     columns = useMemo(() => varianceColumns(), []),

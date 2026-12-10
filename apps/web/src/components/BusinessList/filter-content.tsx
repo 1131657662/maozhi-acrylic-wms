@@ -1,26 +1,25 @@
 import type { ReactNode } from 'react';
-import { ListViewToolbar } from './list-view-toolbar';
-import type { ListView } from './use-list-views';
 import { theme } from 'antd';
+import { ListViewToolbar } from './list-view-toolbar';
+import type { ListState } from './use-list-state';
+import type { ListViewModel } from './use-list-views';
 
 interface Props {
   identity: string;
   scopeKey: string;
   design?: boolean;
-  views: ListView[];
-  apply: (view: ListView) => void;
-  save: (name: string) => void;
-  remove: (name: string) => void;
+  model: ListViewModel;
+  state: ListState;
   children: ReactNode;
 }
 
-export function BusinessListFilterContent({ identity, scopeKey, design, views, apply, save, remove, children }: Props) {
+export function BusinessListFilterContent({ identity, scopeKey, design, model, state, children }: Props) {
   const { token } = theme.useToken();
   return (
     <>
       {identity !== 'anonymous' && (
         <div className="business-list-view-toolbar" style={{ marginBottom: token.marginSM }}>
-          <ListViewToolbar key={scopeKey} design={design} views={views} apply={apply} save={save} remove={remove} />
+          <ListViewToolbar key={scopeKey} design={design} model={model} state={state} />
         </div>
       )}
       {children}

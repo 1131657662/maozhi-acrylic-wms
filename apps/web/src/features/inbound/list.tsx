@@ -92,7 +92,7 @@ function InboundPreview({
 }
 
 export function InboundList() {
-  const state = useListState();
+  const state = useListState('createdAt', {}, {}, [], { kind: 'inbound' });
   const guidance = useInboundGuidance();
   const query = useQuery({ ...webListKeys.inbound(state.params), placeholderData: keepPreviousData });
   const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
