@@ -306,3 +306,70 @@ test('P10 1440/1280 顶部条单行不挤压、无横滚；菜单键盘可达', 
   await expect(bar(page)).toHaveCount(0);
   console.log('P10_LAYOUT 1440=1 1280=1 keyboard=1');
 });
+
+test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保持、无 13→14 翻转', async ({ page }) => {
+  await page.addInitScript(
+    ([viewsKey, defaultKey]) => {
+      localStorage.setItem(
+        viewsKey,
+        JSON.stringify([
+          {
+            schemaVersion: 1,
+            name: 'W01 常用',
+            params: { keyword: 'WL-RK-00000' },
+            // 默认视图隐藏「登记时间」：进入默认态后首屏到稳定态都必须是 13 列。
+            columns: { createdAt: { show: false } },
+          },
+        ]),
+      );
+      localStorage.setItem(defaultKey, JSON.stringify({ name: 'W01 常用' }));
+    },
+    [VIEWS, DEFAULT] as const,
+  );
+  const puts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/me/list-preferences/inbound')) puts.push(request.url());
+  });
+  const headerKeys = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('thead th[data-column-key]')).map((th) => th.getAttribute('data-column-key')),
+    );
+
+  await page.goto('/inbound');
+  await expect(bar(page)).toBeVisible();
+  await page.waitForFunction(() => document.querySelectorAll('thead th[data-column-key]').length > 0);
+  const first = await headerKeys();
+  await page.waitForTimeout(1200);
+  const stable = await headerKeys();
+  expect(stable).toEqual(first);
+  expect(stable).not.toContain('createdAt');
+  expect(stable).toHaveLength(13);
+  // ProTable 初始化/受控同步回显不得写服务端列偏好。
+  expect(puts).toEqual([]);
+  expect(
+    await page
+      .request.get('/api/v1/me/list-preferences/inbound')
+      .then((response) => response.json())
+      .then((body) => body.data.columns),
+  ).toEqual({});
+
+  // 用户主动改列仍生效：勾选回隐藏列 → 出现并持久化（overlay 只拦非用户触发）。
+  await page.getByTestId('inbound-list').getByRole('img', { name: 'setting', exact: true }).click();
+  await page
+    .getByRole('treeitem')
+    .filter({ hasText: '登记时间' })
+    .first()
+    .locator('.ant-tree-checkbox')
+    .click();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await headerKeys()).includes('createdAt')).toBe(true);
+  await expect
+    .poll(async () =>
+      page
+        .request.get('/api/v1/me/list-preferences/inbound')
+        .then((response) => response.json())
+        .then((body) => body.data.columns?.createdAt?.show),
+    )
+    .toBe(true);
+  console.log('P10_COLUMNS first=13 stable=13 hidden_kept=1 mount_echo_writes=0 user_edit_persisted=1');
+});

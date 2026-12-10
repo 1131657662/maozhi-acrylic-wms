@@ -88,8 +88,12 @@ export function useListColumns<Row extends { id: React.Key }>(
         }]),
       ),
     );
+    // ProTable 初始化/受控 columnsState 同步也会触发 onChange：与当前生效列（含默认视图 overlay）完全一致时
+    // 不是用户改列，必须保留 overlay，否则默认视图的隐藏列会被回显成可见（P10-L2-01 13→14 翻转）。
+    if (JSON.stringify(merged) === JSON.stringify(latest)) return;
+    // 用户主动改列：先落地当前生效列（含 overlay），再清 overlay 交给持久化规则。
     setOverlay(null);
-    if (JSON.stringify(merged) !== JSON.stringify(latest)) change(merged);
+    change(merged);
   };
   return {
     configured,
