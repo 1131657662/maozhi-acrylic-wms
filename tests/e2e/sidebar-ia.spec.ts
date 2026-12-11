@@ -26,8 +26,8 @@ const itemHrefs = [
   '/reports/count-variance',
   '/statements',
   '/master-data',
+  '/configuration',
   '/catalog',
-  '/system/document-numbering',
   '/audit',
   '/maintenance',
 ];

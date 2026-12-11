@@ -34,7 +34,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
       '/statements',
     ],
   },
-  { key: 'group-master', name: '资料与配置', paths: ['/master-data', '/catalog', '/system/document-numbering'] },
+  { key: 'group-master', name: '资料与配置', paths: ['/master-data', '/configuration', '/catalog'] },
   { key: 'group-system', name: '系统管理', paths: ['/audit', '/maintenance'] },
 ];
 

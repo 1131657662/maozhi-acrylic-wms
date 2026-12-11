@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { Button, Divider, Flex, Input, Select, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import type { MasterOption, MasterOptionType } from '@wms/contracts';
+import { useIsAdmin } from '../../auth/role-gate';
+import { spacing } from '../../../theme/design-tokens';
+import { ApiError } from '../../../api/errors';
+import { OptionEditor } from './option-editor';
+import { useMasterOptionList } from './use-option-list';
+import { dictionaryCopy as t } from './copy';
+
+/**
+ * 商品表单的字典下拉（P11）：启用项 + 显式「新建字典项」；旧库未应用 058 时降级为自由文本并提示。
+ * 未改动的历史自由文本保持原值，不在保存时静默清洗。
+ */
+export function ProductOptionSelect({
+  type,
+  value,
+  onChange,
+  disabled,
+  id,
+}: {
+  type: MasterOptionType;
+  value?: string | null;
+  onChange?: (value: string | null) => void;
+  disabled?: boolean;
+  id?: string;
+}) {
+  const admin = useIsAdmin();
+  const [creating, setCreating] = useState(false);
+  const query = useMasterOptionList({ type, status: 'active' });
+  const options = query.data?.items ?? [];
+  const notReady = query.error instanceof ApiError && query.error.status === 409;
+  const nextOrder = options.reduce((max, option) => Math.max(max, option.displayOrder), 0) + 1;
+  if (notReady) {
+    return (
+      <Flex vertical gap={spacing[4]}>
+        <Input
+          id={id}
+          value={value ?? ''}
+          disabled={disabled}
+          maxLength={100}
+          onChange={(event) => onChange?.(event.target.value || null)}
+        />
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {t.notReady}
+        </Typography.Text>
+      </Flex>
+    );
+  }
+  return (
+    <>
+      <Select
+        id={id}
+        value={value ?? undefined}
+        disabled={disabled}
+        showSearch
+        allowClear
+        loading={query.isLoading}
+        placeholder={query.isLoading ? t.loadFailed : undefined}
+        optionFilterProp="label"
+        options={options.map((option) => ({ value: option.name, label: option.name }))}
+        onChange={(next) => onChange?.(next ?? null)}
+        popupRender={(menu) =>
+          admin ? (
+            <>
+              {menu}
+              <Divider style={{ margin: `${spacing[4]}px 0` }} />
+              <Button type="link" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+                {t.newOption}
+              </Button>
+            </>
+          ) : (
+            menu
+          )
+        }
+      />
+      {creating && (
+        <OptionEditor
+          type={type}
+          editing={null}
+          nextOrder={nextOrder}
+          onClose={() => setCreating(false)}
+          onSaved={(option: MasterOption) => {
+            setCreating(false);
+            onChange?.(option.name);
+          }}
+        />
+      )}
+    </>
+  );
+}

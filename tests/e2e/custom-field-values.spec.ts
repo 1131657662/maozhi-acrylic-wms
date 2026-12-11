@@ -361,9 +361,9 @@ test('P2-4 商品/批次/货主抽屉动态字段与停用后历史只读', asyn
   await expect(drawer).toHaveCount(0);
 
   // 批次抽屉：下拉字段按定义选项保存。商品用本用例新建的商品（id 是 UUID）。
-  await page.goto('/master-data?view=batches');
+  await page.goto(`/master-data?view=batches&productId=${product.id}`);
   await page.getByRole('button', { name: '新增批次', exact: true }).click();
-  drawer = page.getByRole('dialog');
+  drawer = page.getByRole('dialog', { name: '新增批次', exact: true });
   await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
   await masterOption(page, '合成货主').click();
   await drawer.getByLabel('商品', { exact: true }).fill(productName);

@@ -29,6 +29,7 @@ export default [
     path: '/system/document-numbering',
     name: '单据编号配置',
     icon: 'setting',
+    hideInMenu: true,
     component: './system/document-numbering',
   },
   {
@@ -119,6 +120,12 @@ export default [
     name: '基础资料',
     icon: 'appstore',
     component: './master-data/index',
+  },
+  {
+    path: '/configuration',
+    name: '业务配置',
+    icon: 'setting',
+    component: './configuration/index',
   },
   {
     path: '/*',

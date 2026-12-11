@@ -87,7 +87,14 @@ test('P2-6 批次导入：自动建商品、文件内复用、错误行与批次
   const suffix = randomUUID().slice(0, 8);
   const productName = `批次导入E2E-${suffix}`;
   const batchNo = `B-${suffix}`;
-  await page.goto('/master-data?view=batches');
+  // P11：批次导入入口在商品行的批次抽屉里；先建一个空商品用于打开抽屉。
+  const entry = await page.request.post('/api/v1/master/products', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { ownerCode: 'DEMO-SUPPLIER', name: `批次入口-${suffix}`, model: PRODUCT_MODEL },
+  });
+  expect(entry.status()).toBe(200);
+  const entryId = (await entry.json()).data.id as string;
+  await page.goto(`/master-data?view=batches&productId=${entryId}`);
   await page.getByRole('button', { name: '导入批次', exact: true }).click();
   const drawer = drawerFor(page, '批次导入');
 
@@ -117,6 +124,11 @@ test('P2-6 批次导入：自动建商品、文件内复用、错误行与批次
   await expect(drawer.getByText('已新增 2 行，错误 1 行', { exact: true })).toBeVisible();
   await expect(drawer.getByText('新增批次 2 个、商品 1 个。', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: '完 成', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByLabel('搜索基础资料').fill(productName);
+  await page.getByLabel('搜索基础资料').press('Enter');
+  await page.getByRole('row').filter({ hasText: productName }).getByRole('button', { name: '批次', exact: true }).click();
   await expect(page.getByRole('cell', { name: batchNo, exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: `${batchNo}-B`, exact: true })).toBeVisible();
   console.log('P2_6_E2E_BATCH_IMPORT ok');
@@ -185,6 +197,12 @@ test('P2-6 确认冲突：整笔不落库，提示重新上传并预览，重新
 
 test('P2-6 权限：仓管员看不到商品与批次导入入口', async ({ page }) => {
   const username = `e2e-import-${randomUUID().slice(0, 8)}`;
+  const product = await page.request.post('/api/v1/master/products', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { ownerCode: 'DEMO-SUPPLIER', name: `权限批次-${randomUUID().slice(0, 8)}`, model: PRODUCT_MODEL },
+  });
+  expect(product.status()).toBe(200);
+  const productId = (await product.json()).data.id as string;
   const created = await page.request.post('/api/v1/accounts', {
     headers: { Origin: E2E_WEB_ORIGIN },
     data: { username, displayName: '合成仓管员', password: operatorPassword, role: 'operator' },
@@ -192,13 +210,8 @@ test('P2-6 权限：仓管员看不到商品与批次导入入口', async ({ pag
   expect(created.status()).toBe(200);
   await page.context().clearCookies();
   await signInAs(page, username, operatorPassword);
-  await page.goto('/master-data');
+  await page.goto(`/master-data?view=batches&productId=${productId}`);
   await expect(page.getByRole('button', { name: '导入商品', exact: true })).toHaveCount(0);
-  await page
-    .getByRole('radiogroup', { name: '商品 / 批次' })
-    .locator('.ant-segmented-item')
-    .filter({ hasText: '批次' })
-    .click();
   await expect(page.getByRole('button', { name: '导入批次', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '新增批次', exact: true })).toHaveCount(0);
   console.log('P2_6_E2E_IMPORT_PERMISSION ok');

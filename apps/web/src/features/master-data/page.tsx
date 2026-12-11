@@ -1,48 +1,88 @@
 import { DatabaseOutlined } from '@ant-design/icons';
-import { Tabs, theme } from 'antd';
-import { useSearchParams } from '@umijs/max';
+import { Tabs } from 'antd';
+import { Navigate, useSearchParams } from '@umijs/max';
+import type { ReactNode } from 'react';
 import { VehicleTable } from './vehicle-table';
 import { masterCopy as t } from './copy';
 import { masterCatalogs } from './catalogs';
 import { CatalogTable } from './catalog-table';
 import { ProductsView } from './products-view';
-import { CustomFieldTable } from './custom-fields/custom-field-table';
 import { PageShell } from '../../components/ui';
-import { color, fontSize } from '../../theme/design-tokens';
+import { spacing } from '../../theme/design-tokens';
+import { useMasterSummary } from './insights';
+import { MasterGlobalSearch } from './master-global-search';
+import { MasterTabLabel } from './master-tab-label';
+import { QualityBar } from './quality-bar';
+import { masterQualityFilterSchema, type MasterListQuery } from '@wms/contracts';
 
 const defaultTab = 'products';
-const tabKeys = [...masterCatalogs.map(({ key }) => key), 'vehicles', 'custom-fields'] as const;
+const tabKeys = [...masterCatalogs.map(({ key }) => key), 'vehicles'] as const;
 type MasterTab = (typeof tabKeys)[number];
 
 function resolveTab(value: string | null): MasterTab {
   return tabKeys.includes(value as MasterTab) ? (value as MasterTab) : defaultTab;
 }
 
+function resolveQuality(value: string | null): MasterListQuery['quality'] {
+  const parsed = masterQualityFilterSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /**
- * 基础资料：商品/分类/仓库/客户/货主/车辆 + 第 7 页签「字段配置」（P2-3）。
- * 页签状态记在 `?tab=`（默认商品不写参），不新增侧栏与路由；`?tab=custom-fields` 可直达。
+ * 基础资料（P11）：固定 6 个业务页签 + 页头跨资料搜索 + 启用数 + 数据质量提示。
+ * 字段配置已迁出到 `/configuration?tab=fields`；旧 `?tab=custom-fields` 直接重定向，不 404、不保留第二入口。
  */
 export function MasterDataPage() {
-  const { token } = theme.useToken();
   const [search, setSearch] = useSearchParams();
-  const activeTab = resolveTab(search.get('tab'));
+  const tabParam = search.get('tab');
+  if (tabParam === 'custom-fields') return <Navigate to="/configuration?tab=fields" replace />;
+  const activeTab = resolveTab(tabParam);
+  const keyword = search.get('keyword') ?? undefined;
+  const quality = resolveQuality(search.get('quality'));
+  const batchOpen = search.get('view') === 'batches';
+  const productId = search.get('productId') ?? undefined;
+  const summary = useMasterSummary();
+  const counts = summary.data?.catalogs;
+  const countOf = (key: MasterTab) => (summary.error ? null : summary.data ? counts?.[key].active : undefined);
+
   function changeTab(key: string) {
     const params = new URLSearchParams(search);
     if (key === defaultTab) params.delete('tab');
     else params.set('tab', key);
-    // 离开商品页签时清掉商品内子视图参数，避免返回商品页签时落到旧批次过滤。
-    if (key !== defaultTab) {
-      params.delete('view');
-      params.delete('productId');
-    }
+    // 手动切页签不继承上一个页签的搜索/质量条件；跨资料搜索与质量条会显式带参。
+    params.delete('keyword');
+    params.delete('quality');
+    params.delete('view');
+    params.delete('productId');
     setSearch(params);
   }
+  function pickSearch(catalog: string, nextKeyword: string) {
+    const params = new URLSearchParams();
+    if (catalog !== defaultTab) params.set('tab', catalog);
+    if (nextKeyword) params.set('keyword', nextKeyword);
+    setSearch(params);
+  }
+  function setParam(name: string, value?: string) {
+    const params = new URLSearchParams(search);
+    if (value) params.set(name, value);
+    else params.delete(name);
+    setSearch(params);
+  }
+  function clearQuality() {
+    setParam('quality');
+  }
+  const body = (content: ReactNode) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: spacing[16], minWidth: 0 }}>
+      <QualityBar summary={summary.data} unavailable={Boolean(summary.error)} />
+      {content}
+    </div>
+  );
   return (
     <PageShell
       title={t.title}
       icon={<DatabaseOutlined />}
       description={t.description}
-      actions={<span style={{ color: color(token).textSecondary, fontSize: fontSize.auxiliary }}>{t.environment}</span>}
+      actions={<MasterGlobalSearch onPick={pickSearch} />}
     >
       <Tabs
         activeKey={activeTab}
@@ -50,11 +90,33 @@ export function MasterDataPage() {
         items={[
           ...masterCatalogs.map(({ key, label }) => ({
             key,
-            label,
-            children: key === 'products' ? <ProductsView /> : <CatalogTable catalog={key} />,
+            label: <MasterTabLabel name={label} count={countOf(key)} />,
+            children: body(
+              key === 'products' ? (
+                <ProductsView
+                  productId={productId}
+                  batchOpen={batchOpen}
+                  keyword={keyword}
+                  quality={quality}
+                  onOpenBatches={(id) => setParam('productId', id)}
+                  onCloseBatches={() => {
+                    const params = new URLSearchParams(search);
+                    params.delete('productId');
+                    params.delete('view');
+                    setSearch(params);
+                  }}
+                  onClearQuality={clearQuality}
+                />
+              ) : (
+                <CatalogTable catalog={key} keyword={keyword} quality={quality} onClearQuality={clearQuality} />
+              ),
+            ),
           })),
-          { key: 'vehicles', label: t.vehicles, children: <VehicleTable /> },
-          { key: 'custom-fields', label: t.customFields, children: <CustomFieldTable /> },
+          {
+            key: 'vehicles',
+            label: <MasterTabLabel name={t.vehicles} count={countOf('vehicles')} />,
+            children: body(<VehicleTable keyword={keyword} />),
+          },
         ]}
       />
     </PageShell>

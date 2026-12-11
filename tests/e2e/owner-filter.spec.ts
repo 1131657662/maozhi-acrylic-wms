@@ -257,17 +257,15 @@ test('P1_2 报表与看板独立货主栏，选择后进入 URL 与请求', asyn
   await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(defaultOwnerCode);
 });
 
-test('P1-3 货主页签显示默认客户/计量方式/拣货方式，不展示货主编码', async ({ page }) => {
+test('P1-3/P11 货主页签显示联系人/电话/地址，不展示货主编码', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/master-data');
   await page.getByRole('tab', { name: '货主', exact: true }).click();
   const table = page.getByRole('table').first();
-  for (const name of ['名称', '默认客户', '计量方式', '拣货方式'])
+  for (const name of ['货主', '联系人', '电话', '地址', '状态'])
     await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
   const row = table.getByRole('row').filter({ hasText: '合成货主' }).first();
-  await expect(row).toContainText('合成客户 2');
-  await expect(row).toContainText('按件重');
-  await expect(row).toContainText('手工');
+  await expect(row).toBeVisible();
   // 货主编码仍是内部标识：列表与单元格都不展示/可复制。
   await expect(page.getByText(defaultOwnerCode, { exact: true })).toHaveCount(0);
   for (const width of [1440, 1280]) {

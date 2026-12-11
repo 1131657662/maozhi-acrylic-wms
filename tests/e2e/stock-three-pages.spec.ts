@@ -90,14 +90,14 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：38 path / 14 hideInMenu / 22 侧栏 / 报表 7 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：39 path / 15 hideInMenu / 22 侧栏 / 报表 7 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(38);
+  expect(paths).toHaveLength(39);
   expect(new Set(paths).size).toBe(paths.length);
-  expect(hidden).toBe(14);
+  expect(hidden).toBe(15);
   expect(reportPaths).toEqual(
     expect.arrayContaining([
       '/reports/details',

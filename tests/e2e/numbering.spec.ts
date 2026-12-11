@@ -23,12 +23,16 @@ async function prepareRecentUnknownJournal() {
 }
 test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async ({ page }) => {
   await page.goto('/system/document-numbering');
+  await expect(page).toHaveURL(/\/configuration\?tab=numbering$/);
   await expect(page.getByText('刷新只预览，不占用号码；已生成单号不变')).toBeVisible();
   await expect(page.getByText(/^RK-\d{8}-\d{3}$/)).toBeVisible();
-  await expect(page.getByText(/固定 3 位，只读/)).toBeVisible();
+  await expect(page.getByRole('cell', { name: '3 位', exact: true })).toHaveCount(3);
+  await expect(page.getByRole('cell', { name: '入库 RK', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '出库 CK', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '更正 GZ', exact: true })).toBeVisible();
+  await expect(page.getByText(/^GZ-\d{8}-\d{3}$/)).toBeVisible();
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '保存编号规则' })).toHaveCount(0);
-  await page.getByText('出库 CK', { exact: true }).click();
   const preview = page.getByText(/^CK-\d{8}-\d{3}$/);
   const original = await preview.innerText();
   await page.route('**/api/v1/document-numbering', (route) =>
@@ -37,7 +41,7 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
       json: { code: 'TEST_ERROR', message: '系统出错了，已记录', data: null, traceId: 'refresh-test' },
     }),
   );
-  await page.getByRole('button', { name: '刷新预览' }).click();
+  await page.getByRole('button', { name: '刷新', exact: true }).click();
   await expect(page.getByText(/系统出错了，已记录/)).toBeVisible();
   await expect(preview).toHaveText(original);
   await page.unroute('**/api/v1/document-numbering');
@@ -46,7 +50,7 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await noPageOverflow(page);
-    await expect(page.getByTestId('numbering-preview').getByText('未占用')).toBeInViewport();
+    await expect(page.getByTestId('numbering-preview').getByText('未占用').first()).toBeInViewport();
     await page.screenshot({ path: `.local/evidence/layout-d-1/numbering-${width}.png`, fullPage: true });
   }
 });
@@ -57,7 +61,7 @@ test('编号刷新不占号，创建成功后下一号才推进', async ({ page 
   const before = await preview.innerText();
   const refresh = () => Promise.all([
     page.waitForResponse(response => response.url().endsWith('/document-numbering') && response.ok()),
-    page.getByRole('button', { name: '刷新预览' }).click(),
+    page.getByRole('button', { name: '刷新', exact: true }).click(),
   ]);
   await refresh();
   await expect(preview).toHaveText(before);
@@ -139,6 +143,6 @@ test('B1a 配置空态、可重试错误、无权限及加载态', async ({ page
   await page.getByRole('button', { name: /重\s*试/ }).click();
   await expect(page.getByText('暂无编号规则，请刷新重试')).toBeVisible();
   state = 'forbidden';
-  await page.getByRole('button', { name: '刷新预览' }).click();
+  await page.getByRole('button', { name: '刷新', exact: true }).click();
   await expect(page.getByText('无权查看编号规则')).toBeVisible();
 });

@@ -6,12 +6,11 @@ import {
   DrawerForm,
   ProForm,
   ProFormDigit,
-  ProFormSelect,
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { App, Form } from 'antd';
-import { productUnitOptions, type MasterItem } from '@wms/contracts';
+import type { MasterItem } from '@wms/contracts';
 import { useCreateMasterItem } from './use-create-master-item';
 import { useUpdateMasterItem } from './use-update-master-item';
 import { MasterSelect } from './select';
@@ -21,6 +20,7 @@ import { CustomFieldHistory } from '../custom-fields/values';
 import { customFieldPayload } from '../custom-fields/format';
 import { useCustomFieldDefinitions } from '../custom-fields/queries';
 import { useOwnerCapabilityEffective } from './owner-capability';
+import { ProductOptionSelect } from './dictionaries/product-option-select';
 
 /** 商品抽屉字段（P2-1）：货主 + 品名 + 规格是 SKU 身份；外部编码是货主内可空可改的别名。 */
 export interface ProductFormValues {
@@ -161,34 +161,40 @@ export function ProductEditor({
         </ProForm.Item>
       )}
       {visible('packageType') && (
-        <ProFormText
+        <ProForm.Item
           name="packageType"
           label={t.packageType}
           rules={required('packageType') ? [{ required: true, whitespace: true }] : undefined}
-        />
+        >
+          <ProductOptionSelect type="package_type" />
+        </ProForm.Item>
       )}
       {visible('packageColor') && (
-        <ProFormText
+        <ProForm.Item
           name="packageColor"
           label={t.packageColor}
           rules={required('packageColor') ? [{ required: true, whitespace: true }] : undefined}
-        />
+        >
+          <ProductOptionSelect type="package_color" />
+        </ProForm.Item>
       )}
       {visible('strapColor') && (
-        <ProFormText
+        <ProForm.Item
           name="strapColor"
           label={t.strapColor}
           rules={required('strapColor') ? [{ required: true, whitespace: true }] : undefined}
-        />
+        >
+          <ProductOptionSelect type="strap_color" />
+        </ProForm.Item>
       )}
       {visible('unit') && (
-        <ProFormSelect
+        <ProForm.Item
           name="unit"
           label={t.unit}
-          options={[...productUnitOptions]}
-          allowClear
           rules={required('unit') ? [{ required: true, message: `请选择${t.unit}` }] : undefined}
-        />
+        >
+          <ProductOptionSelect type="unit" />
+        </ProForm.Item>
       )}
       {visible('minAlertTonnes') && (
         <ProFormDigit

@@ -41,7 +41,8 @@ async function pickMaster(page: Page, drawer: Locator, label: string, keyword: s
 
 async function openCreateBatch(page: Page, product: Product, batchNo: string): Promise<Locator> {
   await page.getByRole('button', { name: '新增批次', exact: true }).click();
-  const drawer = page.getByRole('dialog');
+  // P11：批次列表在商品行的 720px 抽屉里，新建批次的编辑器是第二层弹窗（按标题区分）。
+  const drawer = page.getByRole('dialog', { name: '新增批次', exact: true });
   await pickMaster(page, drawer, '货主', 'DEMO-SUPPLIER', '合成货主');
   // 商品候选按所选货主过滤；P2 的批次只能显式新建，不在单据行里静默建档。
   await pickMaster(page, drawer, '商品', product.name, product.name);
@@ -51,14 +52,14 @@ async function openCreateBatch(page: Page, product: Product, batchNo: string): P
 
 const BATCH_ROW = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
 
-test('P2-2 批次子视图：view=batches 直达、建档、重复批号提示、编辑与停用', async ({ page }) => {
+test('P2-2 商品行批次抽屉：view=batches 深链、建档、重复批号提示、编辑与停用', async ({ page }) => {
   test.setTimeout(120000);
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `批次E2E-${suffix}`);
   const batchNo = `B-${suffix}`;
   await page.goto(`/master-data?view=batches&productId=${product.id}`);
-  // URL 直达：批次子视图选中，且该商品下暂无批次（等级列不读单据行，P2 只作占位）。
-  await expect(page.getByRole('radio', { name: '批次', exact: true })).toBeChecked();
+  // 旧深链：打开该商品的批次抽屉，且该商品下暂无批次（等级列不读单据行，P2 只作占位）。
+  await expect(page.getByRole('dialog').filter({ hasText: '批次' })).toBeVisible();
   await expect(page.getByText('该货主下暂无批次', { exact: true })).toBeVisible();
 
   // 建档：货主 + 商品 + 批号必填，保存后回到列表。
@@ -76,7 +77,7 @@ test('P2-2 批次子视图：view=batches 直达、建档、重复批号提示�
   // 编辑：改批号成功，列表显示新值（货主与商品在抽屉里只读）。
   const renamed = `${batchNo}-A`;
   await BATCH_ROW(page, batchNo).getByRole('button', { name: '编辑', exact: true }).click();
-  const editor = page.getByRole('dialog');
+  const editor = page.getByRole('dialog', { name: `${batchNo} · 编辑`, exact: true });
   await expect(editor.getByLabel('货主', { exact: true })).toBeDisabled();
   await expect(editor.getByLabel('商品', { exact: true })).toBeDisabled();
   await editor.getByLabel('批号', { exact: true }).fill(renamed);
@@ -122,7 +123,7 @@ test('P2-2 批次子视图：view=batches 直达、建档、重复批号提示�
   console.log('P2_2_UI_BATCHES', JSON.stringify({ batchNo: renamed, product: product.name, widths: [1440, 1280] }));
 });
 
-test('P2-2 商品行「批次」入口带 productId 过滤，刷新与清除筛选保持', async ({ page }) => {
+test('P2-2 商品行「批次」入口带 productId 过滤，刷新与关闭保持', async ({ page }) => {
   test.setTimeout(120000);
   const suffix = randomUUID().slice(0, 8);
   const productA = await createProduct(page, `批次入口甲-${suffix}`);
@@ -137,21 +138,25 @@ test('P2-2 商品行「批次」入口带 productId 过滤，刷新与清除筛�
   await page.getByLabel('搜索基础资料').press('Enter');
   const row = page.getByRole('row').filter({ hasText: productA.name });
   await row.getByRole('button', { name: '批次', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`view=batches`));
   await expect(page).toHaveURL(new RegExp(`productId=${productA.id}`));
-  // 只显示该商品的批次；筛选标记显示商品品名 + 规格。
+  // 新链接只写 productId；批次抽屉只显示该商品的批次。
+  await expect(page).not.toHaveURL(/view=batches/);
+  await expect(page.getByRole('dialog')).toContainText(productA.name);
   await expect(page.getByRole('cell', { name: batchA, exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: batchB, exact: true })).toHaveCount(0);
-  await expect(page.getByText(`按商品筛选：${productA.name} · ${productA.model}`)).toBeVisible();
 
-  // 刷新/直达保持过滤。
+  // 刷新保持该商品抽屉。
   await page.reload();
-  await expect(page.getByRole('radio', { name: '批次', exact: true })).toBeChecked();
+  await expect(page.getByRole('dialog')).toContainText(productA.name);
   await expect(page.getByRole('cell', { name: batchA, exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: batchB, exact: true })).toHaveCount(0);
 
-  // 清除商品筛选后恢复该货主全部批次。
-  await page.getByRole('button', { name: '清除商品筛选', exact: true }).click();
+  // 关闭抽屉回到商品列表；另一个商品仍只显示自己的批次。
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/productId=/);
+  await page.goto(`/master-data?view=batches&productId=${productB.id}`);
   await expect(page.getByRole('cell', { name: batchB, exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: batchA, exact: true })).toHaveCount(0);
   console.log('P2_2_UI_PRODUCT_FILTER', JSON.stringify({ batchA, batchB, productId: productA.id }));
 });

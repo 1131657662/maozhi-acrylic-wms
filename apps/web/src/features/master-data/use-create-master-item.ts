@@ -22,7 +22,11 @@ export function useCreateMasterItem() {
     },
     onSuccess: (_, { catalog }) => {
       intent.clear();
-      return client.invalidateQueries({ queryKey: masterDataKeys._def, predicate: query => query.queryKey[2] === catalog });
+      return Promise.all([
+        client.invalidateQueries({ queryKey: masterDataKeys._def, predicate: (query) => query.queryKey[2] === catalog }),
+        client.invalidateQueries({ queryKey: ['master-summary'] }),
+        client.invalidateQueries({ queryKey: ['master-options'] }),
+      ]);
     },
   });
 }

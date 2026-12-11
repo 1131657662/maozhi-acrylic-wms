@@ -1,46 +1,74 @@
-import { Segmented } from 'antd';
-import { useSearchParams } from '@umijs/max';
+import { Button, Drawer, Empty, Space, Typography } from 'antd';
+import { useMasterItem } from './use-master-item';
 import { ProductTable } from './product-table';
 import { BatchTable } from './batches/batch-table';
+import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
 import { batchCopy } from './batches/copy';
-import { spacing } from '../../theme/design-tokens';
-
-const PRODUCT_VIEW = 'products';
-const BATCH_VIEW = 'batches';
+import type { MasterListQuery } from '@wms/contracts';
 
 /**
- * 商品页签内的「商品 / 批次」子视图（P2-2）：
- * 用 Segmented（不新增 tab 语义，避免与顶层页签重名）；query 记录 view=batches&productId=…，
- * 刷新/直达保持；不新增路由与顶层页签。
+ * 商品页签（P11）：只有商品列表；批次不再是与商品并列的页面级视图，
+ * 商品行「批次」打开该商品的 720px 抽屉（新建/编辑/停用/导入批次沿用现有能力）。
  */
-export function ProductsView() {
-  const [search, setSearch] = useSearchParams();
-  const view = search.get('view') === BATCH_VIEW ? BATCH_VIEW : PRODUCT_VIEW;
-  const productId = search.get('productId') ?? undefined;
-  function update(next: { view: string; productId?: string }) {
-    const params = new URLSearchParams(search);
-    if (next.view === BATCH_VIEW) params.set('view', BATCH_VIEW);
-    else params.delete('view');
-    if (next.productId) params.set('productId', next.productId);
-    else params.delete('productId');
-    setSearch(params);
-  }
+export function ProductsView({
+  productId,
+  batchOpen,
+  keyword,
+  quality,
+  onOpenBatches,
+  onCloseBatches,
+  onClearQuality,
+}: {
+  productId?: string;
+  batchOpen: boolean;
+  keyword?: string;
+  quality?: MasterListQuery['quality'];
+  onOpenBatches: (productId: string) => void;
+  onCloseBatches: () => void;
+  onClearQuality: () => void;
+}) {
+  const open = batchOpen || Boolean(productId);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: spacing[16], minWidth: 0 }}>
-      <Segmented
-        aria-label={`${batchCopy.productView} / ${batchCopy.batchView}`}
-        value={view}
-        onChange={(key) => update({ view: String(key) })}
-        options={[
-          { value: PRODUCT_VIEW, label: batchCopy.productView },
-          { value: BATCH_VIEW, label: batchCopy.batchView },
-        ]}
+    <>
+      <ProductTable
+        onShowBatches={onOpenBatches}
+        keyword={keyword}
+        quality={quality}
+        onClearQuality={onClearQuality}
       />
-      {view === PRODUCT_VIEW ? (
-        <ProductTable onShowBatches={(id) => update({ view: BATCH_VIEW, productId: id })} />
+      {open && <BatchDrawer productId={productId} onClose={onCloseBatches} />}
+    </>
+  );
+}
+
+function BatchDrawer({ productId, onClose }: { productId?: string; onClose: () => void }) {
+  const product = useMasterItem('products', productId);
+  const label = product.data
+    ? [product.data.name, product.data.model].filter(Boolean).join(' · ')
+    : batchCopy.batchView;
+  return (
+    <Drawer
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}>
+          <span>{t.batchDrawer}</span>
+          {productId && <Typography.Text type="secondary">{label}</Typography.Text>}
+        </span>
+      }
+      open
+      width={MASTER_DRAWER_SIZE + 80}
+      destroyOnHidden
+      onClose={onClose}
+      rootClassName="master-batch-drawer"
+    >
+      {productId ? (
+        <BatchTable productId={productId} embedded />
       ) : (
-        <BatchTable productId={productId} onClearProduct={() => update({ view: BATCH_VIEW })} />
+        <Empty description={t.batchDrawerEmpty}>
+          <Space>
+            <Button onClick={onClose}>{t.batchDrawerClose}</Button>
+          </Space>
+        </Empty>
       )}
-    </div>
+    </Drawer>
   );
 }

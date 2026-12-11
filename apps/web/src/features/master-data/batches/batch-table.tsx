@@ -37,7 +37,15 @@ const STATUS_OPTIONS = [
  * 批次子视图（P2-2，商品页签内）：按货主/商品品名规格/批号/生产日期区间/状态筛选。
  * 只维护批次主数据；等级列只是建议占位（「—」），不写单据行（P3-3）。
  */
-export function BatchTable({ productId, onClearProduct }: { productId?: string; onClearProduct: () => void }) {
+export function BatchTable({
+  productId,
+  onClearProduct,
+  embedded = false,
+}: {
+  productId?: string;
+  onClearProduct?: () => void;
+  embedded?: boolean;
+}) {
   const admin = useIsAdmin();
   const [query, setQuery] = useState<BatchQuery>({
     page: 1,
@@ -169,7 +177,7 @@ export function BatchTable({ productId, onClearProduct }: { productId?: string; 
             values={customFieldFilterValues(query)}
             onChange={applyCustomFilters}
           />
-          {productId && (
+          {productId && !embedded && onClearProduct && (
             <Space size={4}>
               <Tag color="processing">
                 {batchCopy.filteredProduct}

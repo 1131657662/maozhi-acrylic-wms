@@ -334,18 +334,19 @@ test('P2-5 商品/批次/货主列表按可搜索自定义字段筛选，中文�
     await page.screenshot({ path: `${EVIDENCE}/product-filter-${width}.png`, animations: 'disabled' });
   }
 
-  // 批次子视图：下拉字段精确匹配。
+  // 批次抽屉：下拉字段精确匹配。
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto('/master-data?view=batches');
-  await page.getByTestId('custom-field-filter-trigger').click();
+  await page.goto(`/master-data?view=batches&productId=${product.id}`);
+  const batchPanel = page.getByRole('dialog').filter({ hasText: '批次' });
+  await batchPanel.getByTestId('custom-field-filter-trigger').click();
   const batchDrawer = page.getByRole('dialog', { name: '自定义字段筛选' });
   await batchDrawer.getByLabel(batchLabel).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: batchValue }).click();
   await expectFilterRequest(page, '/master/batches?', batchKey, batchValue, () =>
     batchDrawer.getByRole('button', { name: /查\s*询/ }).click(),
   );
-  await expect(page.getByRole('row').filter({ hasText: batchNo })).toBeVisible();
-  await expect(page.getByTestId('custom-field-filter-trigger')).toHaveText('自定义字段 1');
+  await expect(batchPanel.getByRole('row').filter({ hasText: batchNo })).toBeVisible();
+  await expect(batchPanel.getByTestId('custom-field-filter-trigger')).toHaveText('自定义字段 1');
 
   // 货主页签：按文本字段筛选。
   await page.goto('/master-data?tab=owners');
