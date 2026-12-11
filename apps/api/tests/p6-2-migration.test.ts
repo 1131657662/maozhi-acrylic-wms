@@ -115,6 +115,7 @@ test('P6-2 057 up/down：规格快照回填、旧库 409、零库存副作用', 
     assert.equal(listed.items[0]?.productModelSnapshot, '057回填规格');
 
     // down：只删列，不删台账行；再 up 重新回填。
+    await migrateDown(c.db); // 059 P12-1 小程序绑定（空表）
     await migrateDown(c.db); // 058 P11 业务字典/导入扩展（空字典）
     await migrateDown(c.db);
     assert.equal(await c.db.get("SHOW COLUMNS FROM exception_packages LIKE 'product_model_snapshot'"), undefined);

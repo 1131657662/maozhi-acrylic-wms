@@ -122,6 +122,10 @@ export const scanRequestSchema = z.union([
   factInputSchema.extend({ catalogVersion: z.literal(1) }),
   z.strictObject({ schemaVersion: z.literal(2), fact: factInputSchema, context: scanContextInputSchema }),
 ]);
+// P12-1：离线队列按创建账号归属；同一事实 UUID 不能由其他账号补传。
+export const SCAN_FACT_TEXT = {
+  ownerMismatch: '该扫码记录属于其他账号，不能由当前账号补传',
+} as const;
 export const orderSchema = z.object({
   id: idSchema,
   orderNo: z.string(),

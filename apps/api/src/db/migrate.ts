@@ -15,6 +15,7 @@ import { guardOwnerRolesDown, guardOwnerRolesUp } from './owner-role-migration.t
 import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './product-identity-migration.ts';
 import { guardMasterImportDown } from './master-import-migration.ts';
 import { guardMasterConfigDown } from './master-config-migration.ts';
+import { guardWechatBindingDown, preflightWechatBindingUp } from './wechat-binding-migration.ts';
 import { guardP3_0EDown } from './p3-0e-migration.ts';
 import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-migration.ts';
 import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
@@ -222,6 +223,8 @@ const migrations = [
   { id: '057_p62_exception_model_snapshot', guardedTables: [] },
   // 058 P11 业务字典 + 导入 kind/action/skipped 扩展；down 守卫由 guardMasterConfigDown 负责。
   { id: '058_master_config', guardedTables: [] },
+  // 059 P12-1 小程序 OpenID 绑定表；up/down 守卫由 wechat-binding-migration 负责。
+  { id: '059_account_wechat_binding', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -301,6 +304,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '052_p50_ledger_disposition') await preflightP5_0Up(connection);
       if (migration.id === '053_p51_trips_plan_changes') await preflightP5_1Up(connection);
       if (migration.id === '054_p52_owner_statements') await preflightP5_2Up(connection);
+      if (migration.id === '059_account_wechat_binding') await preflightWechatBindingUp(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -360,6 +364,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '055_p53_owner_capability') await guardCapabilityDown(connection);
         if (migration.id === '056_p53_catalog_owner_scope') await guardCatalogOwnerDown(connection);
         if (migration.id === '058_master_config') await guardMasterConfigDown(connection);
+        if (migration.id === '059_account_wechat_binding') await guardWechatBindingDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

@@ -1,20 +1,20 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { AUTH_POLICY as policy, AUTH_TEXT as text, type Session } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate, sqlDate } from '../../db/dates.ts';
 import { TransactionOutcomeUnknown } from '../../db/transaction-outcome.ts';
 import { AppError } from '../../shared/errors.ts';
-import { hash } from '../../shared/hash.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { auditContext, identifyAuditActor, observeAuditTransaction } from '../audit/context.ts';
+import { issueSession } from './session-issue.ts';
 
 interface LoginInput {
   username: string;
   password: string;
   channel: Session['channel'];
 }
-interface LoginResult extends Session {
+export interface LoginResult extends Session {
   token: string;
   passwordChangeRecommended: boolean;
 }
@@ -47,24 +47,16 @@ async function failed(db: Database, row: Row): Promise<AppError> {
 }
 async function issue(db: Database, checked: CheckedLogin, owner: Row): Promise<LoginResult> {
   const { input, actor } = checked;
-  const token = randomBytes(policy.tokenBytes).toString('base64url');
   const now = Date.now();
   identifyAuditActor({ ...actor, username: input.username, channel: input.channel });
   await db.run('UPDATE owner SET failed_attempts=0,locked_until=NULL WHERE username=?', [input.username]);
   await db.run('DELETE FROM sessions WHERE username=? AND expires_at<=?', [input.username, now]);
-  await db.run(
-    `INSERT INTO sessions(token_hash,username,channel,expires_at,id,created_at,epoch)
-    VALUES(?,?,?,?,?,?,?)`,
-    [
-      hash(token),
-      input.username,
-      input.channel,
-      now + policy.sessionMs,
-      randomUUID(),
-      sqlDate(new Date(now).toISOString()),
-      Number(owner.auth_epoch),
-    ],
-  );
+  const token = await issueSession(db, {
+    username: input.username,
+    channel: input.channel,
+    epoch: Number(owner.auth_epoch),
+    now,
+  });
   await audit(
     db,
     { ...actor, username: input.username, channel: input.channel },
@@ -72,7 +64,7 @@ async function issue(db: Database, checked: CheckedLogin, owner: Row): Promise<L
       action: 'auth.login',
       targetId: input.username,
       before: null,
-      after: { channel: input.channel, role: owner.role },
+      after: { channel: input.channel, method: 'password', role: owner.role },
     },
   );
   return {

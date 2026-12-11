@@ -66,6 +66,7 @@ const adminOnlyProbes: Array<[string, string, object | undefined]> = [
   ['get', '/api/v1/maintenance/health', undefined],
   ['get', '/api/v1/accounts', undefined],
   ['post', '/api/v1/accounts', { username: 'wh2', password: operatorPassword }],
+  ['post', '/api/v1/accounts/owner/unbind-wechat', {}],
 ];
 
 test('041 t2 仓管员调用纠正/主数据/关账/维护/账号等写路由一律 403 且记录失败尝试', async () => {

@@ -10,9 +10,11 @@ import {
   type ManagedAccount,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
+import { wechatBindingReady } from '../../db/schema-support.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { readAccount } from './admin-accounts.ts';
+import { revokeActiveBindings } from './wechat-bindings.ts';
 
 interface AccountCommand {
   username: string;
@@ -111,7 +113,13 @@ export async function disableAccount(db: Database, command: AccountCommand): Pro
       action: 'account.disable',
       targetId: command.username,
       before: { username: command.username, role: roleOf(row), disabled: false },
-      after: { username: command.username, role: roleOf(row), disabled: true, sessionsRevoked: true },
+      after: {
+        username: command.username,
+        role: roleOf(row),
+        disabled: true,
+        sessionsRevoked: true,
+        wechatBindingRevoked: false,
+      },
     });
     return readAccount(tx, command.username);
   });
@@ -137,6 +145,9 @@ export async function resetAccountPassword(
   db: Database,
   command: AccountCommand & { input: AccountPasswordResetInput },
 ): Promise<ManagedAccount> {
+  // 059 未应用时不能假装解绑成功；重置是「改密 + 撤销全部会话 + 解绑小程序」的完整动作。
+  if (!(await wechatBindingReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', ACCOUNT_TEXT.schemaNotMigrated, 409);
   const rule = passwordRuleError(command.input.password);
   if (rule) throw new AppError('PASSWORD_RULE', rule, 422);
   const passwordHash = await bcrypt.hash(command.input.password, AUTH_POLICY.bcryptRounds);
@@ -149,11 +160,39 @@ export async function resetAccountPassword(
       [passwordHash, command.username],
     );
     await tx.run('DELETE FROM sessions WHERE username=?', [command.username]);
+    const bindingRevoked = await revokeActiveBindings(tx, command.username);
     await audit(tx, command.actor, {
       action: 'account.password-reset',
       targetId: command.username,
       before: null,
-      after: { username: command.username, sessionsRevoked: true },
+      after: {
+        username: command.username,
+        sessionsRevoked: true,
+        wechatBindingRevoked: bindingRevoked > 0,
+      },
+    });
+    return readAccount(tx, command.username);
+  });
+}
+
+/** 管理员解绑小程序：只撤销绑定与 miniapp 会话，Web/PDA 会话保留。 */
+export async function unbindAccountWechat(db: Database, command: AccountCommand): Promise<ManagedAccount> {
+  if (!(await wechatBindingReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', ACCOUNT_TEXT.schemaNotMigrated, 409);
+  return db.transaction(async (tx) => {
+    const rows = await lockAccounts(tx);
+    target(rows, command.username);
+    const revoked = await revokeActiveBindings(tx, command.username);
+    await tx.run("DELETE FROM sessions WHERE username=? AND channel='miniapp'", [command.username]);
+    await audit(tx, command.actor, {
+      action: 'account.wechat.unbind',
+      targetId: command.username,
+      before: null,
+      after: {
+        username: command.username,
+        sessionsRevoked: 'miniapp',
+        wechatBindingRevoked: revoked > 0,
+      },
     });
     return readAccount(tx, command.username);
   });

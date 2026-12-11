@@ -72,7 +72,7 @@ export interface Operation {
   body?: z.ZodType;
   query?: z.ZodType;
   rawBody?: boolean;
-  channel?: 'web' | 'pda' | 'any' | 'web-pda';
+  channel?: 'web' | 'pda' | 'miniapp' | 'any' | 'web-pda';
   idempotent?: boolean;
   responseMedia?: string | string[];
   successStatus?: number;

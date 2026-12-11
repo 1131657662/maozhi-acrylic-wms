@@ -9,11 +9,18 @@ export const AUTH_POLICY = {
   lockMs: 15 * 60_000,
   httpWindowMs: 15 * 60_000,
   httpLimit: 20,
-  sessionMs: 8 * 3_600_000,
   tokenBytes: 32,
   bcryptRounds: 12,
   sessionPageSize: 10,
 } as const;
+
+// P12-1：渠道会话 TTL 集中定义。PDA 30 天只是服务端上限预留，端侧持久化归 P12-5。
+export const SESSION_TTL_MS = {
+  web: 8 * 3_600_000,
+  miniapp: 8 * 3_600_000,
+  pda: 30 * 24 * 3_600_000,
+} as const;
+export type SessionChannel = keyof typeof SESSION_TTL_MS;
 
 export const AUTH_TEXT = {
   invalidCredentials: '用户名或密码错误',
@@ -26,6 +33,16 @@ export const AUTH_TEXT = {
   missingSession: '该登录会话不存在或已撤销',
   rateLimited: '登录尝试过多，请稍后重试',
   disabled: '该账号已停用，请联系管理员',
+} as const;
+
+// P12-1：小程序 OpenID 绑定文案；不向前端暴露 OpenID、hash 或 appid。
+export const MINIAPP_TEXT = {
+  bindRequired: '该微信尚未绑定账号，请先输入用户名和密码完成绑定',
+  wechatAlreadyBound: '该微信已绑定其他账号，请先在原账号解绑或联系管理员',
+  accountAlreadyBound: '该账号已绑定其他微信，请先解绑',
+  codeInvalid: '微信登录凭证无效或已过期，请重新打开小程序',
+  notConfigured: '微信登录尚未配置，请联系管理员',
+  unavailable: '微信服务暂时不可用，请稍后重试',
 } as const;
 
 // 基础多用户（041）：只有管理员与仓管员两种角色，不存在自定义角色或权限点。
@@ -47,6 +64,7 @@ export const ACCOUNT_TEXT = {
   alreadyDisabled: '该账号已停用，无需重复停用',
   alreadyEnabled: '该账号已启用，无需重复启用',
   roleUnchanged: '角色未变化，无需保存',
+  schemaNotMigrated: '数据库尚未应用账号微信绑定迁移，请先完成升级',
 } as const;
 
 export function passwordRuleError(password: string): string | null {
@@ -89,6 +107,9 @@ export const managedAccountSchema = z.object({
   role: accountRoleSchema,
   disabledAt: z.iso.datetime().nullable(),
   lastLoginAt: z.iso.datetime().nullable(),
+  miniappAvailable: z.boolean(),
+  miniappBound: z.boolean(),
+  miniappLastLoginAt: z.iso.datetime().nullable(),
 });
 export const managedAccountListSchema = z.array(managedAccountSchema);
 export const accountCreateSchema = z.strictObject({
@@ -101,6 +122,14 @@ export const accountRoleInputSchema = z.strictObject({ role: accountRoleSchema }
 export const accountPasswordResetSchema = z.strictObject({
   password: z.string().min(1).max(AUTH_POLICY.legacyPasswordMaxLength),
 });
+export const miniappLoginSchema = z.strictObject({
+  code: z.string().trim().min(1).max(512),
+});
+export const miniappBindSchema = z.strictObject({
+  code: z.string().trim().min(1).max(512),
+  username: z.string().trim().min(1).max(80),
+  password: z.string().min(1).max(AUTH_POLICY.legacyPasswordMaxLength),
+});
 export type Profile = z.infer<typeof profileSchema>;
 export type AccountSession = z.infer<typeof accountSessionSchema>;
 export type PasswordInput = z.infer<typeof passwordInputSchema>;
@@ -108,3 +137,5 @@ export type ManagedAccount = z.infer<typeof managedAccountSchema>;
 export type AccountCreateInput = z.infer<typeof accountCreateSchema>;
 export type AccountRoleInput = z.infer<typeof accountRoleInputSchema>;
 export type AccountPasswordResetInput = z.infer<typeof accountPasswordResetSchema>;
+export type MiniappLoginInput = z.infer<typeof miniappLoginSchema>;
+export type MiniappBindInput = z.infer<typeof miniappBindSchema>;
