@@ -48,10 +48,11 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     const before = await fingerprint();
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
+    await migrateDown(c.db); // 058 P11 业务字典/导入扩展（空字典、旧 kind 任务）
     await migrateDown(c.db); // 057 P6-2 异常包规格快照（只删列）
     await migrateDown(c.db); // 056 P5-3 目录 owner 化（053 种无 owner 数据，结构回退）
     await migrateDown(c.db); // 055 P5-3 货主作业设置（空表）
-    await migrateDown(c.db);
+    await migrateDown(c.db); // 054 P5-2 月单/趟级更正链（空表）
     assert.equal(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"), undefined);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trips'"));
     assert.ok(await c.db.get("SHOW TABLES LIKE 'accounting_periods'"));
