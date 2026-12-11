@@ -64,16 +64,22 @@ for (const kind of ['stock-summary', 'turnover'] as const) {
     expect(original.chart.points.length).toBe(kind === 'stock-summary' ? 12 : 6);
     const fromDay = kind === 'stock-summary' ? '2026-02-01' : '2026-04-01';
     const toDay = kind === 'stock-summary' ? '2026-02-28' : '2026-04-06';
-    const shortenedResponse = reportResponse(page, kind);
+    const shortenedResponse = reportResponse(page, kind, 'posted', { fromDay, toDay });
     await setReportRange(page, fromDay, toDay);
     const response = await shortenedResponse;
     expect(response.status()).toBe(200);
+    const requested = new URL(response.url()).searchParams;
+    expect(requested.get('fromDay')).toBe(fromDay);
+    expect(requested.get('toDay')).toBe(toDay);
     const shortened = (await response.json()).data;
     expect(shortened.report.fromDay).toBe(fromDay);
     expect(shortened.report.toDay).toBe(toDay);
     expect(shortened.chart.points).toHaveLength(1);
     expect(shortened.chart.points[0].month).toBe(fromDay.slice(0, 7));
     expect(shortened.chart.totals).not.toEqual(original.chart.totals);
+    const current = new URL(page.url()).searchParams;
+    expect(current.get('fromDay')).toBe(fromDay);
+    expect(current.get('toDay')).toBe(toDay);
     if (kind === 'turnover') {
       // P9 §0.7：不足 2 个完整月用紧凑状态，不画空坐标轴、不补 0。
       expect(shortened.chart.emptyReason).toBe('insufficient-points');
