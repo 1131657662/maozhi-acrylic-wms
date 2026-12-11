@@ -154,3 +154,45 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   await expect(page.getByRole('button', { name: '核对撤销误确认', exact: true })).toHaveCount(0);
   await screenshotWidths(page, 'multi-user-operator-inbound');
 });
+
+test('账号列表三态：加载中、错误可重试、空列表中文空态', async ({ page }) => {
+  let release!: () => void;
+  const loadingGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let mode: 'loading' | 'empty' | 'error' = 'loading';
+  await page.route('**/api/v1/accounts', async (route) => {
+    if (mode === 'loading') {
+      await loadingGate;
+      await route.fulfill({ json: { code: 'OK', message: '成功', data: [], traceId: 'e2e-accounts-loading' } });
+      return;
+    }
+    if (mode === 'error') {
+      await route.fulfill({
+        status: 500,
+        json: { code: 'INTERNAL_ERROR', message: '账号列表暂时不可用', data: null, traceId: 'e2e-accounts-error' },
+      });
+      return;
+    }
+    await route.fulfill({ json: { code: 'OK', message: '成功', data: [], traceId: 'e2e-accounts-empty' } });
+  });
+  try {
+    await page.goto('/system/accounts');
+    await expect(page.getByTestId('account-count')).toContainText('正在读取账号');
+
+    mode = 'empty';
+    release();
+    await expect(page.getByTestId('account-count')).toContainText('共 0 个账号');
+    await expect(page.getByText('暂无账号', { exact: true }).first()).toBeVisible();
+
+    mode = 'error';
+    await page.getByRole('button', { name: /刷\s*新/ }).click();
+    await expect(page.getByText('系统出错了，已记录', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '重试', exact: true })).toBeVisible();
+    mode = 'empty';
+    await page.getByRole('button', { name: '重试', exact: true }).click();
+    await expect(page.getByText('暂无账号', { exact: true }).first()).toBeVisible();
+  } finally {
+    if (!page.isClosed()) await page.unroute('**/api/v1/accounts');
+  }
+});
