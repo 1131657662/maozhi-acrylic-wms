@@ -13,9 +13,12 @@ import { useMasterImportConfirm, useMasterImportPreview, useMasterImportTemplate
 
 function stageSummary(kind: MasterImportKind, preview: MasterImportPreview): string {
   if (kind === 'products') return copy.previewProducts(preview.productsToCreate);
-  if (preview.productsToReuse === 0)
-    return copy.previewBatchesNoReuse(preview.batchesToCreate, preview.productsToCreate);
-  return copy.previewBatches(preview.batchesToCreate, preview.productsToCreate, preview.productsToReuse);
+  if (kind === 'batches') {
+    if (preview.productsToReuse === 0)
+      return copy.previewBatchesNoReuse(preview.batchesToCreate, preview.productsToCreate);
+    return copy.previewBatches(preview.batchesToCreate, preview.productsToCreate, preview.productsToReuse);
+  }
+  return copy.previewCatalog(kind, preview.valid);
 }
 
 function FailureAlert({
@@ -184,7 +187,7 @@ export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClos
             <Alert
               type={preview.errors ? 'warning' : 'success'}
               showIcon
-              title={copy.summary(preview.total, preview.valid, preview.errors)}
+              title={copy.summary(preview.total, preview.valid, preview.errors, preview.skipped)}
               description={
                 <span>
                   {stageSummary(kind, preview)}
@@ -206,7 +209,7 @@ export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClos
             <Alert
               type={result.failed ? 'warning' : 'success'}
               showIcon
-              title={copy.confirmedSummary(result.created, result.failed)}
+              title={copy.confirmedSummary(result.created, result.failed, result.skipped)}
               description={
                 kind === 'batches' ? copy.confirmedBatches(result.batchesCreated, result.productsCreated) : undefined
               }

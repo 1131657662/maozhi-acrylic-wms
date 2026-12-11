@@ -168,6 +168,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - 2026-12-09：新增 §17「P8 组级发布单元：子批冒烟 + 累计候选 L3」，登记 P8-L 列表与预览 + P8-F 表单与基础资料 + P8-D 详情与确认合并发布单元的执行边界（三卡同分支串行、子批只做冒烟 + 定向验证、契约路径触发 all 时用合同定向 spec 集、组末在含 P6+P7+P8 累计代码的候选 SHA 上跑一次完整组级 L3、closeout 文档入候选、L3 后冻结、失败精准重跑/新 SHA 完整 L3、repeat5 不覆盖首次失败、主/目录分别记录）。只改文档，不改产品代码/测试/迁移，不合并/不 push。
 - 2026-12-09：§17 增 17.5「P8 执行状态」——P8-L/F/D 实现完成、最终子批 HEAD `099e945f`；T18 L2（161/161）、T20/T22 复核与 T10/T14 设计审计通过；closeout docs 入候选后由 `master@d01b3505` 重建 `codex/p8-inbound-outbound-candidate` `--no-ff` 合并，在候选 SHA 上跑一次完整组级 L3，数字/证据只落 `.local`，通过后冻结、不追加提交。只改文档，不改产品代码/测试/迁移，不合并/不 push。
 - 2026-12-09：新增 §18「设计理念审计（组级门禁）」，把用户确认的“参考图是参考不是像素标准、每个组级 L3 前做设计理念审计、三类判定、principle gap 阻断、禁止新 UI 库/像素返工”固化为所有 P 组/发布单元的执行规则，并登记 P7 补审、P8 先例、P9/P10 及后续组的适用方式。只改文档，不改产品代码/测试/迁移，不合并/不 push。
+- 2026-12-11：新增 §21「P11 组级发布单元：子批冒烟 + 累计候选 L3」，登记资料与配置 MASTER-CONFIG-v1（P11-1 基础资料 + `/configuration` 壳与 058、P11-2 业务配置/字典、P11-3 条码目录）的执行边界：三卡同分支串行、子批只做冒烟 + 定向验证、`apps/web/config|pages|components` 触发 impact-map `all` 时用合同定向 spec 集、组末在含 **P6…P11** 累计代码 + 全部 closeout docs 的候选 SHA 上跑一次完整组级 L3、closeout 入候选、L3 后冻结、失败精准重跑/新 SHA 完整 L3、repeat5 不覆盖首次失败、主/目录分别记录、**唯一迁移 058**、**打印配置（B9）不在本批**。只改文档，不改产品代码/测试/迁移，不合并/不 push。
 
 ## 15. P6 组级发布单元：子批冒烟 + 累计候选 L3（2026-12-08 生效）
 
@@ -470,3 +471,58 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **设计审计**：T4 首审 + T9 复评，10 页 **aligned**、principle gap 0、无 blocker/high/medium；acceptable deviation/规格澄清见 `.local/p10-visual-audit.md` §4、`P10_ACCEPTANCE` §5。T9-01（规格 §5.3/§6.3 前 200 窗口措辞）已按实现口径改文档（未改代码）；T9-02/03/04 为 low residual。
 - **候选与不变量**：`codex/p10-candidate` = `master 6ade9c3b` + `--no-ff` 合并 `a7167078` + closeout docs；实测 **38/14/22/7**、迁移 **114（最新 057）**、`apps/api`/`packages/contracts`/`apps/api/migrations` 与 `routes.ts`/`sidebar-menu` 零 diff、无新依赖/权限/写链。
 - **L3**：R1（`a26de3dd`）**未通过**：完整单测 1034/1034；E2E 主 570 passed / 3 failed / 0 flaky、目录 20/20；失败 = 1 条 `list-default-view.spec.ts:385` 共享状态测试漂移（T10 `15b0a339` 修复，FL-22 关闭）+ 2 条既有 FL-09（54/52 ms）。R2 候选 = `a26de3dd` + `--no-ff` 合并 `15b0a339` + closeout docs；在最终候选 SHA 上执行**第 2 次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；数字/证据只落 `.local/p10-test-ledger.md` 与 `.local/evidence/p10-l3/`；若仅剩 FL-09 既有例外，按既有例外记原始数字、不写全绿、不关 FL，并报用户决定；**不再自动第 3 次**；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+
+## 21. P11 组级发布单元：子批冒烟 + 累计候选 L3（2026-12-11 生效）
+
+> 适用范围：P11 **资料与配置 MASTER-CONFIG-v1**（P11-1 分组 + 基础资料 + `/configuration` 壳与 058；P11-2 业务配置/业务字典/字段配置/编号规则；P11-3 条码目录查询优先 + 管理目录）。**P11 整体作为一个合并发布单元**，不按子批各自合并 master。本节只约束组级时机、候选冻结与失败重跑，不改变 §1–§12 的 L0/L1/L2/L3 定义、测试内容与覆盖、L2/L3 命令与判定。**P11 组级以本节为准；§21.2 第 2 条对 P11 取代「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+### 21.1 子批执行边界
+
+1. P11 子批（P11-1/2/3 各按「实现 → 独立验证 → 评审」）只跑**冒烟 + 定向验证**：`check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审。
+2. **禁止**在子批内跑完整 `npm run test` 或完整 `npm run test:e2e`；子批 L2 通过不等于组级 L3 通过，不得作为合并证据。
+3. **impact-map 必然展开 `all`**：P11 修改 `apps/web/config/`、`apps/web/src/pages/`、`apps/web/src/components/`（均为 `all`），子批改用任务合同列出的定向 spec 集（`master-b6a`、`master-search*`、`master-first-page`、`master-option-columns`、`master-numbering`、`master-import`、`master-dropdown`、`form-dropdowns`、`product-batches`、`product-code-hidden`、`owner-filter`、`p5-3-owner-capability-catalog`、`custom-fields`/`custom-field-search`/`custom-field-values`、`numbering`/`retry-numbering`、`catalog-*`、`sidebar-ia`、`hover-tooltip`）并在验证记录写明命令与清单；全量只留组级 L3；`impact-map` 无映射仍 fail closed。
+4. **spec 同步先行**：`sidebar-ia`（22 项含 `/configuration`、不含独立「单据编号配置」；39 path / 15 hide 断言）、`master-*`、`product-batches`（页面级 Segmented → 行内抽屉）、`custom-fields`（页签迁到 `/configuration?tab=fields`）、`numbering`（旧 URL 重定向、新页签）、`catalog-*`（首屏顺序 + `?manage=1`）必须按新规格同步，**不得删断言、放宽阈值、加 retries/sleep/fixme**；新增 spec 先同步 `tests/e2e/impact-map.json`。
+5. 子批失败仍按 §6 冻结/分类/隔离并落新 SHA；不得把子批失败留到组级 L3 才处理。
+6. **迁移相关（P11-1）**：058 up/down/再 up 演练、旧库（未应用 058）字典接口 409、商品表单降级、导入 kind 扩展的预览/确认路径与零业务写入，必须在子批 L2 验证并登记。
+
+### 21.2 P11 合并候选与组级 L3
+
+1. **候选 SHA**：三卡完成、独立验证/评审与设计理念审计通过后，由基线（默认 `master 51fee3fa`，P10 已合并；队长可按用户最新口径指定）建候选分支 `--no-ff` 合并 `codex/p11-master-config`；候选必须包含 **P6+P7+P8+P9+P10+P11 累计代码 + 全部 closeout docs**，不得用某个子批的旧 SHA。
+2. **closeout 文档入候选**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`/页面计数、`DECISION_LOG` 回写、设计审计结论与指针，必须在候选 SHA 内提交；**L3 通过后不得再追加任何提交（含 docs）**。
+3. **组级 L3 一次**：在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。
+4. **候选冻结**：组级 L3 启动后不再改候选 SHA；若必须改产品/测试/文档，停止本轮，按新 SHA 重做完整组级 L3。
+5. **结果落点**：L3 执行数字、失败冻结与证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）；仓库内验收文档只登记口径与指针。
+6. **合并授权**：组级 L3 通过 ≠ FL 关闭 ≠ 可合并；合并仍需用户明确批准，队长不自行 merge/push，也不私自合并/push 任一 P11 子批或候选。
+
+### 21.3 失败与重跑
+
+1. **先冻结证据**：trace / error-context / 截图 / JSON 报告 / API 日志复制到 `.local/evidence/p11-l3/<轮次>/`（不进 Git），登记 `E2E_FLAKE_LEDGER` 与 `.local/p11-test-ledger.md`；主/目录分别记录。
+2. **分类**：产品 / 测试 / 环境 / 共享状态；归不进去写「不可归因」，不可归因不得合并。
+3. **缩小复现**：单 spec → 单用例 → `--repeat-each=5`，保留同机/同数据集/同 worker 上下文；记录通过数（如 `6/10`）。
+4. **repeat5 不覆盖首次失败**：即使隔离/重复通过，首次全量失败仍成立；不得据此关闭 FL、不得把组级 L3 改记为通过。
+5. **精准重跑**：仅失败面用于定位；要重新宣称组级 L3 通过，必须修复落**新 SHA** 后重做**完整**组级 L3（完整 test + 完整 E2E 主/目录），不得只重跑失败 spec 或只跑影响面。
+6. **禁止同 SHA 反复全量碰绿**：同 SHA 同条件只允许一次常规组级 L3；确需再跑必须有新提交或用户明确批准并登记原因；每批默认最多 2 次，第 3 次须队长/用户批准。
+7. **测试代码修改**：按 §10 证明旧写法稳定失败、说明复现率/回归/覆盖；与产品改动同等评审/登记；禁止 retries/sleep/fixme/放宽断言掩盖。
+
+### 21.4 组级 L3 前检查清单
+
+- [ ] 候选 SHA 包含 P6+P7+P8+P9+P10+P11 累计代码、三子批最新 head 与全部 closeout docs，且工作区干净
+- [ ] 计数实测 **39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**（业务页 37 = 22 侧栏 + 2 页头 + 13 隐藏）；`sidebar-ia` 断言已同步
+- [ ] 迁移实测 **115 个文件、最新 058**；058 up/down/再 up 演练通过；旧库降级（字典 409 / 商品表单自由文本 / 导入 kind 未扩展）已验证；P12 文档已改 059
+- [ ] 「资料与配置」3 项（基础资料/业务配置/条码目录），无第三级菜单；**无 `/print-config` 路由/侧栏/API/表/占位页**
+- [ ] 基础资料 6 页签、字段配置已迁出、商品/批次无页面级切换、页签计数/搜索/质量/导入导出/引用摘要齐备；旧 `?tab=custom-fields` 与 `/system/document-numbering` 重定向不 404
+- [ ] 业务配置 3 页签、字典 4 类（无删除、停用引用、使用次数）、商品校验与历史豁免、存量映射不自动合并、编号只读
+- [ ] 条码目录首屏查询优先、`?manage=1` 管理目录、权限不收紧不新增、候选期扫码仍用当前版本、不逐条改库存
+- [ ] `apps/api` 只增读接口与字典/映射/导入写接口；无库存/单据/审计/条码发布/编号发号写链变化；无新角色/权限点
+- [ ] P11 设计理念审计已完成且无未关闭 principle gap（`.local/p11-visual-audit.md`，非实现者执行，1440/1280 + 关键态）
+- [ ] 子批均已完成 L1/定向验证/评审，没有留到组级 L3 的已知产品失败
+- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
+- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
+
+### 21.5 P11 执行状态（2026-12-11 T1）
+
+- **requirements 门禁（T1）**：`.local/p11-work` / 分支 `codex/p11-master-config` 从 `master 51fee3fa` 新建；基线实测 **38 path / 14 hideInMenu / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7**、迁移 **114（最新 057）**；主工作区未改。
+- **规格落点**：`DECISION_LOG` P11-1…P11-20、`MASTER_CONFIG_TEAM_ALIGNMENT` §6、`MASTER_DATA_SPEC` §15、`CATALOG_PAGE_SPEC` §18、`NUMBERING_SPEC` §7、`WEB_UX_SPEC` §14.16、`PAGE_REDESIGN_SPEC`「资料与配置 P11 最终态」、`IMPLEMENTATION_PLAN`「P11 资料与配置」、`PAGE_INVENTORY` P11 注/行 39。
+- **实现**：未开始（T2/T5/T8 待派发）；**B9 打印配置不在本批**。
+- **本批待验**：39/15/22/7 实测复核、058 迁移演练、定向 spec 集、设计审计、含 P6…P11 的候选 SHA 上一次完整组级 L3。

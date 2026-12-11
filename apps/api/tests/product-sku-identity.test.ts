@@ -185,6 +185,8 @@ test('P2-1 商品 SKU 身份：同货主同名同规格 422、跨货主可建、
       .expect(422);
     assert.equal(changeId.body.code, 'PRODUCT_ID_IMMUTABLE');
 
+    // P11-2：单位改为受控字典值；先建 KG 字典项再改。
+    await web.post('/api/v1/master/options').set('Origin', origin).send({ type: 'unit', name: 'KG' }).expect(200);
     // 外部编码可改、留审计；按 UUID 读取仍可取到同一条。
     const changed = (
       await web
@@ -274,6 +276,8 @@ test('P2-1 商品导入（P2-6 两步式）：预览逐行报错，确认只落�
     );
 
     const workbook = new ExcelJS.Workbook();
+    // P11-2：单位「件」需先建字典项（058 后商品保存/导入的新值受控）。
+    await web.post('/api/v1/master/options').set('Origin', origin).send({ type: 'unit', name: '件' }).expect(200);
     const sheet = workbook.addWorksheet('商品');
     sheet.addRow(['货主名称', '品名', '型号', '单位']);
     sheet.addRow(['合成货主', '表格商品', '9dtex', '件']);
@@ -307,6 +311,9 @@ test('P2-1 T2-3 导入表头与界面一致（商品分类/扎带颜色），旧
       return (await web.post(`/api/v1/master/import/products/${jobId}/confirm`).set('Origin', origin).send({})).body
         .data as { created: number };
     };
+    // P11-2：商品导入的扎带颜色必须是启用字典项（058 后新值受控；存量自由文本走独立映射）。
+    for (const name of ['蓝', '红'])
+      await web.post('/api/v1/master/options').set('Origin', origin).send({ type: 'strap_color', name }).expect(200);
     // 界面文案：商品分类 / 扎带颜色。
     const current = (await upload('current.csv', '货主,品名,规格,商品分类,扎带颜色\n合成货主,表头甲,1.5dtex,腈纶,蓝').expect(200));
     assert.equal((await confirmed(current)).created, 1);

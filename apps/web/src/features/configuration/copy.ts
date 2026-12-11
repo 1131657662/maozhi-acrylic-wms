@@ -1,0 +1,36 @@
+export const configurationCopy = {
+  title: '业务配置',
+  description: '维护业务字典、字段配置与单据编号规则；改动只影响之后的新单据与新建资料。',
+  dictionaries: '业务字典',
+  fields: '字段配置',
+  numbering: '单据编号规则',
+  loadFailed: '业务配置加载失败，请重试',
+  retry: '重试',
+  forbidden: '无权查看业务配置',
+  empty: '暂无可配置内容',
+};
+
+export const numberingRulesCopy = {
+  description: '刷新只预览，不占用号码；已生成单号不变',
+  refresh: '刷新',
+  refreshing: '刷新中',
+  kind: '类别',
+  prefix: '固定前缀',
+  dateRule: '日期规则',
+  dateHint: 'YYYYMMDD · 北京时间 · 按业务日期独立计数',
+  width: '序号宽度',
+  capacity: '单日容量',
+  preview: '今日下一号',
+  unavailable: '暂不可取号',
+  unreserved: '未占用',
+  retry: '重试',
+  forbidden: '无权查看编号规则',
+  loadFailed: '编号规则加载失败，请重试',
+  empty: '暂无编号规则，请刷新重试',
+  note: '盘点 PD 编号另属 B10；资料编码由系统按类型生成，不在本页维护。',
+  kinds: {
+    inbound: '入库 RK',
+    outbound: '出库 CK',
+    correction: '更正 GZ',
+  },
+} as const;

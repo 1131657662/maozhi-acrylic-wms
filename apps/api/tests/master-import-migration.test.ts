@@ -62,6 +62,8 @@ test('P2-6 048 up/down/再 up：导入任务与逐行暂存、约束、级联与
       'total_rows',
       'valid_rows',
       'error_rows',
+      // 058 P11 起新增：valid + error + skipped = total。
+      'skipped_rows',
       'actor',
       'created_at',
       'expires_at',

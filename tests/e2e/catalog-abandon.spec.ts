@@ -32,7 +32,7 @@ test('整版放弃、刷新追溯、同内容重传及显式重建保留证据',
   await card.getByRole('button', { name: '重建候选', exact: true }).click();
   await page.getByRole('button', { name: '确认重建候选', exact: true }).click();
   await expect(card.getByText('v2 待发布')).toBeVisible();
-  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByRole('button', { name: '确认重建候选', exact: true })).toHaveCount(0);
   expect(Number((await catalogDb.get('SELECT COUNT(*) AS n FROM catalog_candidate_abandons'))?.n)).toBe(1);
   await catalogShot(page, 'b6d3b-rebuilt');
 });

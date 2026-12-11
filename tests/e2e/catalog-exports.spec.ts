@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
-import { test, expect, loginCatalog, uploadFile, publishFile, catalogShot } from './catalog-helpers';
+import {
+  test,
+  expect,
+  loginCatalog,
+  uploadFile,
+  publishFile,
+  catalogShot,
+  closeCatalogManage,
+} from './catalog-helpers';
 import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
 
 test('catalog-error-csv：三条错误随422返回且下载内容一致', async ({ page, catalogDb }) => {
@@ -47,6 +55,7 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
   await uploadFile(page, [...rows, '不命中 OTHER 300'].join('\n'));
   await publishFile(page);
   await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  await closeCatalogManage(page);
   await page.getByLabel('搜索条码或规格').fill('MATCH-');
   await page.getByLabel('搜索条码或规格').press('Enter');
   const section = page.getByTestId('catalog-directory-search');

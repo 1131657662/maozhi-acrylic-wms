@@ -1,23 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
-import { Button, Input, Popconfirm, Select, Space, Tag } from 'antd';
-import { z } from 'zod';
+import { Button, Input, Select, Space, Tag } from 'antd';
 import type { MasterItem, MasterListQuery } from '@wms/contracts';
-import { ApiError } from '../../api/client';
 import { businessCopy } from '../../business-copy';
 import { RequestError } from '../../components/RequestError';
 import { OwnerSelect } from '../../components/owner-filter/owner-select';
-import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
-import { formatTime } from '../../lib/format-time';
 import { spacing } from '../../theme/design-tokens';
+import { formatTime } from '../../lib/format-time';
 import { useIsAdmin } from '../auth/role-gate';
 import { masterCopy as t, MASTER_PAGE_SIZE, MASTER_PAGE_SIZES } from './copy';
 import { ProductEditor } from './product-editor';
+import { DisableMasterItemButton } from './disable-master-item';
 import { importCopy } from './import/copy';
 import { ImportDrawer } from './import/import-drawer';
 import { useMasterItems } from './use-master-items';
-import { useUpdateMasterItem } from './use-update-master-item';
+import { useMasterExport } from './use-master-export';
 import {
   CustomFieldFilterDrawer,
   customFieldFilterValues,
@@ -32,39 +30,61 @@ const STATUS_OPTIONS = [
   { value: 'active', label: t.active },
   { value: 'inactive', label: t.inactive },
 ];
+const QUALITY_LABELS: Record<NonNullable<MasterListQuery['quality']>, string> = {
+  'missing-category': '缺分类',
+  'missing-contact': '缺联系人',
+  'duplicate-name': '同名档案',
+};
 
-/** 商品页签（P2-1）：按货主/关键字/外部编码/分类/状态筛选，抽屉建档，导入与停用。 */
-export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: string) => void }) {
+/** 商品页签（P11）：默认列只保留品名/规格/货主/分类/状态/操作；1280 表内横滚、页面零横滚。 */
+export function ProductTable({
+  onShowBatches,
+  keyword,
+  quality,
+  onClearQuality,
+}: {
+  onShowBatches?: (productId: string) => void;
+  keyword?: string;
+  quality?: MasterListQuery['quality'];
+  onClearQuality: () => void;
+}) {
   const admin = useIsAdmin();
-  const [query, setQuery] = useState<ProductQuery>({ page: 1, pageSize: MASTER_PAGE_SIZE, keyword: '', status: 'all' });
+  const [query, setQuery] = useState<ProductQuery>({
+    page: 1,
+    pageSize: MASTER_PAGE_SIZE,
+    keyword: keyword ?? '',
+    status: 'all',
+    quality,
+  });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<MasterItem | null>(null);
   const [importing, setImporting] = useState(false);
   const { data, isLoading, error, refetch } = useMasterItems('products', query);
   const categories = useMasterItems('categories', { page: 1, pageSize: 200, status: 'all' });
   const categoryNames = new Map((categories.data?.items ?? []).map((item) => [item.code, item.name]));
-  const update = useUpdateMasterItem();
-  const lock = useSubmitLock();
-  const references =
-    update.error instanceof ApiError
-      ? z.object({ references: z.array(z.object({ documentNo: z.string() })) }).safeParse(update.error.data)
-      : null;
+  const exporter = useMasterExport('products', '商品');
   const patch = (next: ProductQuery) => setQuery((previous) => ({ ...previous, ...next, page: next.page ?? 1 }));
-  // P2-5：自定义字段筛选只改 `cf.*`，不影响既有货主/关键字/分类/状态条件。
+  useEffect(() => {
+    if (keyword) setQuery((previous) => ({ ...previous, keyword, page: 1 }));
+  }, [keyword]);
+  useEffect(() => {
+    setQuery((previous) => ({ ...previous, quality, page: 1 }));
+  }, [quality]);
   const applyCustomFilters = (next: CustomFieldFilterInput) =>
     setQuery((previous) => ({ ...withCustomFieldFilters(previous, next), page: 1 }));
   const columns: ProColumns<MasterItem>[] = [
-    { title: t.owner, width: 140, render: (_, row) => row.ownerName ?? '—' },
-    { title: t.productName, dataIndex: 'name', width: 180 },
-    { title: t.spec, dataIndex: 'model', width: 160, render: (_, row) => row.model ?? '—' },
-    { title: t.externalCode, width: 140, render: (_, row) => row.externalCode ?? '—' },
+    { title: t.productName, dataIndex: 'name', width: 180, ellipsis: true },
+    { title: t.spec, dataIndex: 'model', width: 160, render: (_, row) => row.model ?? '—', ellipsis: true },
+    { title: t.owner, width: 140, render: (_, row) => row.ownerName ?? '—', ellipsis: true },
     {
-      title: t.category,
+      title: t.productCategory,
       width: 120,
       render: (_, row) => (row.categoryCode ? (categoryNames.get(row.categoryCode) ?? '—') : '—'),
     },
+    { title: t.externalCode, dataIndex: 'externalCode', width: 140, render: (_, row) => row.externalCode ?? '—' },
     {
       title: t.package,
+      key: 'package',
       width: 160,
       render: (_, row) => [row.packageType, row.packageColor].filter(Boolean).join(' / ') || '—',
     },
@@ -75,52 +95,37 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
       width: 90,
       render: (_, row) => (row.active ? <Tag color="success">{t.active}</Tag> : <Tag>{t.inactive}</Tag>),
     },
-    { title: t.updatedAt, width: 170, render: (_, row) => (row.updatedAt ? formatTime(row.updatedAt) : '—') },
+    {
+      title: t.updatedAt,
+      key: 'updatedAt',
+      width: 170,
+      render: (_, row) => (row.updatedAt ? formatTime(row.updatedAt) : '—'),
+    },
     {
       title: '操作',
       key: 'actions',
       valueType: 'option',
       width: 150,
+      fixed: 'right',
       render: (_, row) => (
-        <Space>
-          {/* 基础资料写入仅管理员可做；批次子视图是只读查询，仓管员保留入口。 */}
+        <Space size={4}>
           {admin && (
-            <Button type="link" onClick={() => setEditing(row)}>
+            <Button type="link" size="small" onClick={() => setEditing(row)}>
               {t.edit}
             </Button>
           )}
-          {/* 批次子视图（P2-2）：带 productId 过滤，不新增路由。 */}
+          {admin && <DisableMasterItemButton catalog="products" item={row} />}
           {onShowBatches && row.id && (
-            <Button type="link" onClick={() => onShowBatches(row.id!)}>
+            <Button type="link" size="small" onClick={() => onShowBatches(row.id!)}>
               {t.batchView}
             </Button>
-          )}
-          {admin && (
-            <Popconfirm
-              title={`${row.active ? t.disableProduct : t.enableProduct} ${row.name}`}
-              okText={lock.text(t.confirm)}
-              okButtonProps={lock.button}
-              onConfirm={() =>
-                lock.run(async () => {
-                  try {
-                    await update.mutateAsync({ catalog: 'products', code: row.code, active: !row.active });
-                  } catch {
-                    /* RequestError retains the failure and referencing documents below. */
-                  }
-                })
-              }
-            >
-              <Button type="link" loading={update.isPending}>
-                {row.active ? t.inactive : t.active}
-              </Button>
-            </Popconfirm>
           )}
         </Space>
       ),
     },
   ];
   return (
-    <div style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: spacing[16], minWidth: 0 }}>
       <Card>
         <Toolbar wrap>
           <Input.Search
@@ -128,9 +133,9 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
             placeholder={t.search}
             allowClear
             style={{ width: 260 }}
-            onSearch={(keyword) => patch({ keyword })}
+            defaultValue={query.keyword}
+            onSearch={(value) => patch({ keyword: value })}
           />
-          {/* OwnerSelect 是 width:100% 的多选控件，换行布局里给它一个稳定的弹性宽度。 */}
           <div style={{ flex: '1 1 220px', minWidth: 200 }}>
             <OwnerSelect
               value={query.owner}
@@ -143,12 +148,12 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
             aria-label={t.externalCode}
             placeholder={t.externalCode}
             allowClear
-            style={{ width: 220 }}
+            style={{ width: 200 }}
             onSearch={(externalCode) => patch({ externalCode })}
           />
           <Select
-            aria-label={t.category}
-            placeholder={t.category}
+            aria-label={t.productCategory}
+            placeholder={t.productCategory}
             allowClear
             style={{ width: 160 }}
             loading={categories.isFetching}
@@ -168,26 +173,35 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
             values={customFieldFilterValues(query)}
             onChange={applyCustomFilters}
           />
+          {quality && (
+            <Tag closable onClose={onClearQuality}>
+              {QUALITY_LABELS[quality]}
+            </Tag>
+          )}
         </Toolbar>
       </Card>
       {error && (
         <RequestError type="error" error={error} action={<Button onClick={() => void refetch()}>{t.retry}</Button>} />
       )}
-      {update.error && (
-        <RequestError
-          error={update.error}
-          description={
-            references?.success ? references.data.references.map((row) => row.documentNo).join('、') : undefined
-          }
-        />
-      )}
+      {exporter.error && <RequestError error={exporter.error} />}
       <ProTable<MasterItem>
         rowKey="code"
         columns={columns}
+        scroll={{ x: 840 }}
+        columnsState={{
+          persistenceKey: 'p11-master-products',
+          persistenceType: 'localStorage',
+          defaultValue: {
+            externalCode: { show: false },
+            package: { show: false },
+            unit: { show: false },
+            updatedAt: { show: false },
+          },
+        }}
         dataSource={error ? [] : data?.items}
         loading={isLoading}
         search={false}
-        options={false}
+        options={{ setting: true, reload: false, density: false, fullScreen: false }}
         pagination={{
           current: query.page,
           pageSize: query.pageSize,
@@ -200,18 +214,27 @@ export function ProductTable({ onShowBatches }: { onShowBatches?: (productId: st
         }}
         toolbar={{
           title: <SectionTitle title={t.productName} />,
-          actions: admin
-            ? [
-                <Button key="import" onClick={() => setImporting(true)}>
-                  {importCopy.entry.products}
-                </Button>,
-                <Button key="new" type="primary" onClick={() => setCreating(true)}>
-                  {t.newProduct}
-                </Button>,
-              ]
-            : [],
+          actions: [
+            ...(admin
+              ? [
+                  <Button key="import" onClick={() => setImporting(true)}>
+                    {importCopy.entry.products}
+                  </Button>,
+                ]
+              : []),
+            <Button key="export" loading={exporter.isPending} onClick={() => exporter.mutate(query)}>
+              {t.exportCurrentView}
+            </Button>,
+            ...(admin
+              ? [
+                  <Button key="new" type="primary" onClick={() => setCreating(true)}>
+                    {t.newProduct}
+                  </Button>,
+                ]
+              : []),
+          ],
         }}
-        locale={{ emptyText: t.productEmpty }}
+        locale={{ emptyText: quality ? t.qualityEmpty : t.productEmpty }}
       />
       {(creating || editing) && (
         <ProductEditor

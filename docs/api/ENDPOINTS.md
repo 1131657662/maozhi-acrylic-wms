@@ -99,6 +99,17 @@
 | GET | /api/v1/master/owners/{code}/capability/versions/{versionId} | web | 指定作业设置版本完整配置（只读） |
 | GET | /api/v1/master/owners/{code}/capability/effective | web | 按货主有效配置解析字段/搜索/计量/现场/目录；可带 productId 解析商品覆盖 |
 | POST | /api/v1/master/owners/{code}/capability/versions | web | 保存并生效新版本（admin；baseRevision CAS + 幂等键） |
+| GET | /api/v1/master/options | web | 业务字典列表（4 类：计量单位/包装类型/包装颜色/扎带颜色），含使用次数；operator 可读 |
+| POST | /api/v1/master/options | web | 新增字典项（admin）；同类型名称唯一，排序默认按类型内追加；无删除 |
+| PUT | /api/v1/master/options/{id} | web | 全量修改字典项（admin）；被商品引用时不能改名，只能停用；停用不改写商品历史值 |
+| PATCH | /api/v1/master/options/{id} | web | 部分修改字典项（admin）；名称唯一、被引用不可改名、可停用/启用 |
+| GET | /api/v1/master/options/legacy | web | 存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读） |
+| POST | /api/v1/master/options/legacy/preview | web | 预览存量映射影响行数（admin）：逐项映射到已有项/新建并映射/保留历史值；零写入 |
+| POST | /api/v1/master/options/legacy/apply | web | 应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑 |
+| GET | /api/v1/master/summary | web | 基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表 |
+| GET | /api/v1/master/search | web | 跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码 |
+| GET | /api/v1/master/{catalog}/export | web | 导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE） |
+| GET | /api/v1/master/{catalog}/{code}/references | web | 停用前引用摘要（只读）：进行中单据清单 + 商品数 + 库存包吨/桶件数；不替代停用 422 |
 | GET | /api/v1/master/exports/products | web | 商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护 |
 | GET | /api/v1/master/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master/{catalog}/{code} | web | 按编码读取资料，含停用项 |
@@ -129,14 +140,25 @@
 | GET | /api/v1/master/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
 | POST | /api/v1/master/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
-| GET | /api/v1/master/import/{kind}/template | web | 下载商品/批次导入模板 XLSX：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
-| POST | /api/v1/master/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论；不创建商品/批次、不写库存 |
-| POST | /api/v1/master/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增商品/批次主数据），错误行不落库；重复确认返回首次结果 |
+| GET | /api/v1/master/import/{kind}/template | web | 下载基础资料导入模板 XLSX（商品/批次/分类/仓库/客户/货主/车辆）：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
+| POST | /api/v1/master/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论（ready/skip/error）；不创建档案、不写库存 |
+| POST | /api/v1/master/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增基础资料），重复键按跳过、错误行不落库；重复确认返回首次结果 |
 | GET | /api/v1/master-data/owners/{code}/capability | web | 货主作业设置当前生效版本与历史数量；读取需登录态 |
 | GET | /api/v1/master-data/owners/{code}/capability/versions | web | 货主作业设置历史版本（不可变，按版本号倒序） |
 | GET | /api/v1/master-data/owners/{code}/capability/versions/{versionId} | web | 指定作业设置版本完整配置（只读） |
 | GET | /api/v1/master-data/owners/{code}/capability/effective | web | 按货主有效配置解析字段/搜索/计量/现场/目录；可带 productId 解析商品覆盖 |
 | POST | /api/v1/master-data/owners/{code}/capability/versions | web | 保存并生效新版本（admin；baseRevision CAS + 幂等键） |
+| GET | /api/v1/master-data/options | web | 业务字典列表（4 类：计量单位/包装类型/包装颜色/扎带颜色），含使用次数；operator 可读 |
+| POST | /api/v1/master-data/options | web | 新增字典项（admin）；同类型名称唯一，排序默认按类型内追加；无删除 |
+| PUT | /api/v1/master-data/options/{id} | web | 全量修改字典项（admin）；被商品引用时不能改名，只能停用；停用不改写商品历史值 |
+| PATCH | /api/v1/master-data/options/{id} | web | 部分修改字典项（admin）；名称唯一、被引用不可改名、可停用/启用 |
+| GET | /api/v1/master-data/options/legacy | web | 存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读） |
+| POST | /api/v1/master-data/options/legacy/preview | web | 预览存量映射影响行数（admin）：逐项映射到已有项/新建并映射/保留历史值；零写入 |
+| POST | /api/v1/master-data/options/legacy/apply | web | 应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑 |
+| GET | /api/v1/master-data/summary | web | 基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表 |
+| GET | /api/v1/master-data/search | web | 跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码 |
+| GET | /api/v1/master-data/{catalog}/export | web | 导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE） |
+| GET | /api/v1/master-data/{catalog}/{code}/references | web | 停用前引用摘要（只读）：进行中单据清单 + 商品数 + 库存包吨/桶件数；不替代停用 422 |
 | GET | /api/v1/master-data/exports/products | web | 商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护 |
 | GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
@@ -167,9 +189,9 @@
 | GET | /api/v1/master-data/custom-fields/{id} | web | 按 ID 读取自定义字段定义（含停用）；只返回定义，不含字段值 |
 | POST | /api/v1/master-data/custom-fields | web | 新增字段定义：字段键同对象唯一；单位/小数位仅数字；下拉至少 1 项 |
 | PATCH | /api/v1/master-data/custom-fields/{id} | web | 修改字段定义/启停：对象类型、字段键、数据类型创建后不可改；停用不删除历史 |
-| GET | /api/v1/master-data/import/{kind}/template | web | 下载商品/批次导入模板 XLSX：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
-| POST | /api/v1/master-data/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论；不创建商品/批次、不写库存 |
-| POST | /api/v1/master-data/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增商品/批次主数据），错误行不落库；重复确认返回首次结果 |
+| GET | /api/v1/master-data/import/{kind}/template | web | 下载基础资料导入模板 XLSX（商品/批次/分类/仓库/客户/货主/车辆）：核心列 + 启用自定义字段列 + 填表说明，不含 UUID/货主编码 |
+| POST | /api/v1/master-data/import/{kind}/preview | web | 导入预览：解析 .xlsx/.csv、表头与逐行校验并暂存，返回逐行中文结论（ready/skip/error）；不创建档案、不写库存 |
+| POST | /api/v1/master-data/import/{kind}/{jobId}/confirm | web | 确认导入：单事务落库预览通过行（只新增基础资料），重复键按跳过、错误行不落库；重复确认返回首次结果 |
 | GET | /api/v1/corrections/{id} | web | 查询更正单与原单引用 |
 | POST | /api/v1/inbound/{id}/corrections | web | 只更正包数/吨数；按件重行按原桶键改件数（换桶/改具体件重须撤销重录）；原单版本互斥，历史/成环/盘点/负库存拒绝；原子写流水审计幂等 |
 | GET | /api/v1/inbound/{id}/corrections | web | 查询原单更正链及抵消标记 |
@@ -294,7 +316,7 @@
 | POST | /api/v1/stock/adjustments | web | 有资格商品库存调整；原因必填，校验当前值，原子记账 |
 | GET | /api/v1/stock/by-source | web | 单一商品来源库存与小计；source或scope=inventory二选一，无跨源合计；未归属不小计 |
 | GET | /api/v1/stock/by-source/journal | web | 单一商品来源最近流水；source或scope=inventory二选一，不提供合计 |
-| GET | /api/v1/document-numbering | web | RK/CK 编号规则与非占号预览（北京时间） |
+| GET | /api/v1/document-numbering | web | RK/CK/GZ 编号规则与非占号预览（北京时间）；3 类只读，GZ 只预览不发号 |
 | PUT | /api/v1/document-numbering/{kind} | web | 已停用的写入口：固定 3 位，只读；任何修改返回 422 NUMBERING_READ_ONLY |
 | GET | /api/v1/stock/journal | web | 最近库存流水；保留原始类型，排除软删 |
 | GET | /api/v1/health | 公开 | 本地合成环境健康检查 |

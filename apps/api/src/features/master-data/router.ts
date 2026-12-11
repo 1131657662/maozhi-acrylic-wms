@@ -4,6 +4,7 @@ import { partyOwnerSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok, requireChannel, requireRole } from '../../middleware/http.ts';
 import { masterDataController } from './controller.ts';
+import { parseCatalog } from './catalogs.ts';
 import { listContacts } from './contacts-read.ts';
 import { createContact, updateContact, setDefaultContact, deleteContact } from './contacts-write.ts';
 import { listVehicles, readVehicle, createVehicle, updateVehicle } from './vehicles.ts';
@@ -12,6 +13,9 @@ import { batchRouter } from '../batches/router.ts';
 import { customFieldRouter } from '../custom-fields/router.ts';
 import { ownerCapabilityRouter } from '../owner-capability/router.ts';
 import { exportProducts } from './export.ts';
+import { masterOptionsRouter } from './options/router.ts';
+import { masterSummary, masterReferenceSummary, searchMasterData } from './insights.ts';
+import { exportMasterCatalog, parseExportCatalog } from './export-catalog.ts';
 export function masterRouter(db: Database, origins: string[]): Router {
   const router = Router(),
     master = masterDataController(db),
@@ -34,7 +38,11 @@ export function masterRouter(db: Database, origins: string[]): Router {
     ok(res, null);
   });
   router.get('/vehicles', async (req, res) => ok(res, await listVehicles(db, req.query)));
-  router.get('/vehicles/:id', async (req, res) => ok(res, await readVehicle(db, z.uuid().parse(req.params.id))));
+  router.get('/vehicles/:id', async (req, res, next) => {
+    // P11：/vehicles/export 必须落到 /:catalog/export（与 /exports/products 区分），不能交给 UUID 解析。
+    if (req.params.id === 'export') return next();
+    ok(res, await readVehicle(db, z.uuid().parse(req.params.id)));
+  });
   router.post('/vehicles', admin, async (req, res) =>
     ok(res, await createVehicle(db, req.body, actorFrom(res), z.uuid().optional().parse(req.get('idempotency-key')))),
   );
@@ -49,6 +57,11 @@ export function masterRouter(db: Database, origins: string[]): Router {
   router.use('/custom-fields', customFieldRouter(db));
   // 商品/批次导入（P2-6）：模板 → 预览 → 确认，同样必须在 /:catalog 之前注册。
   router.use('/import', masterImportRouter(db));
+  // P11-2 业务字典与存量映射：/master/options，必须在 /:catalog 之前注册。
+  router.use('/options', masterOptionsRouter(db));
+  // P11-1 只读聚合：页签计数/数据质量与跨资料搜索，必须在 /:catalog 之前注册。
+  router.get('/summary', async (_req, res) => ok(res, await masterSummary(db)));
+  router.get('/search', async (req, res) => ok(res, await searchMasterData(db, req.query)));
   // P5-3 商品导出（按货主作业设置字段）：/master/exports/products，必须在 /:catalog 之前注册。
   router.get('/exports/products', async (req, res) => {
     const { ownerCode } = z
@@ -60,6 +73,18 @@ export function masterRouter(db: Database, origins: string[]): Router {
     res.type('text/csv; charset=utf-8');
     res.send(result.text);
   });
+  // P11-1 每页签导出（当前筛选全部命中，CSV 直出）：必须在 /:catalog/:code 之前注册。
+  router.get('/:catalog/export', async (req, res) => {
+    const result = await exportMasterCatalog(db, parseExportCatalog(req.params.catalog), req.query);
+    res.set('Cache-Control', 'private, no-store');
+    res.attachment(result.fileName);
+    res.type('text/csv; charset=utf-8');
+    res.send(result.text);
+  });
+  // P11-1 停用前引用摘要（只读；服务端停用 422 仍是唯一权威）。
+  router.get('/:catalog/:code/references', async (req, res) =>
+    ok(res, await masterReferenceSummary(db, parseCatalog(req.params.catalog), String(req.params.code))),
+  );
   router.get('/:catalog', master.list);
   router.get('/:catalog/:code', master.read);
   router.post('/:catalog', admin, master.create);

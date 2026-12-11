@@ -1,6 +1,6 @@
 # 资料与配置分组 · 审查与优化建议
 
-> **状态：方案方向已确认（2026-12-06），待开发登记；未改代码。**
+> **状态：方案方向已确认（2026-12-06）；P11 requirements 门禁通过（2026-12-11），实现未开始。** 可执行口径见 [MASTER_CONFIG_TEAM_ALIGNMENT.md](MASTER_CONFIG_TEAM_ALIGNMENT.md) §6 与 `DECISION_LOG` P11-1…P11-20；**打印配置（B9）不在 P11 实现**。
 > 开发登记卡：[MASTER_CONFIG_TEAM_ALIGNMENT.md](MASTER_CONFIG_TEAM_ALIGNMENT.md)。
 > 范围：`/master-data` 基础资料、`/catalog` 条码目录、`/system/document-numbering` 单据编号配置。
 > 证据：`.local/evidence/b6a/master-list-{1440,1280}.png`、`.local/evidence/b6a-num-numbering-{1440,1280}.png`、`.local/evidence/b6j-3-after-catalog-{1440,1280}.png`；代码 `apps/web/src/features/master-data/*`、`catalog/*`、`document-numbering/*`；规格 `MASTER_DATA_SPEC.md`、`CATALOG_PAGE_SPEC.md`、`NUMBERING_SPEC.md`。
@@ -450,7 +450,6 @@ Odoo / ERPNext 都把 UoM、包装、计量单位作为产品配置的一部分�
 ---
 
 ## 11. 效果稿
-
 - 基础资料 1440/1280：`.local/evidence/master-config-redesign/master-base-1440.png` / `master-base-1280.png`
 - 业务配置（业务字典）1440/1280：`.local/evidence/master-config-redesign/master-config-1440.png` / `master-config-1280.png`
 - 字段配置 1440/1280：`.local/evidence/master-config-redesign/master-config-fields-1440.png` / `master-config-fields-1280.png`
@@ -461,5 +460,22 @@ Odoo / ERPNext 都把 UoM、包装、计量单位作为产品配置的一部分�
 - 打印记录 1440/1280：`.local/evidence/master-config-redesign/master-print-records-1440.png` / `master-print-records-1280.png`
 
 分组效果稿已齐；下一步写回规格/决策台账，再进入实现。
+
+## 12. P11 落地对照（2026-12-11 requirements 门禁通过；实现未开始）
+
+| 本文建议 | P11 决议 | 落点 |
+|---|---|---|
+| 4 个入口（基础资料/业务配置/条码目录/打印配置） | **本批实现 3 个**；打印配置（B9）不在本批、不新增 `/print-config` | `DECISION_LOG` P11-1；`MASTER_CONFIG_TEAM_ALIGNMENT` §6.2 |
+| 基础资料 6 业务页签、字段配置迁出 | 采纳；旧 `?tab=custom-fields` 重定向 | `MASTER_DATA_SPEC` §15.1/§15.2 |
+| 去掉商品/批次页面级双层视图 | 采纳；行内「批次」720px 抽屉，旧深链兼容 | `MASTER_DATA_SPEC` §15.3 |
+| 页签计数/跨资料搜索/数据质量/导入导出/引用摘要/1280 | 采纳；新增只读 `master/summary`、`master/search`、`master/:catalog/:code/references`、导出 CSV 与 6 类导入（058 扩展） | `MASTER_DATA_SPEC` §15.4–§15.7 |
+| 业务字典 4 类 + 字段配置 + 只读编号规则 | 采纳；字典 `master_options`（058）+ 商品校验 + 存量映射；编号只读、旧 URL 重定向 | `DECISION_LOG` P11-8…P11-11；`NUMBERING_SPEC` §7 |
+| 条码目录查询优先、管理目录后置 | 采纳；`?manage=1` 面板，不新增路由，权限不收紧 | `CATALOG_PAGE_SPEC` §18 |
+| 打印配置 B9 独立 | **本批不做**；`PRINT_SPEC` §10 保持设计锁定，B9 另批（届时 40 path / 侧栏 23） | `PRINT_SPEC` §10；`DECISION_LOG` P11-1/P11-20 |
+| 计数 | 基线实测 38/14/22/7 → P11 预期 **39/15/22/7**（+1 `−0`）；B9 后 40/23 | `PAGE_INVENTORY` P11 注；`DECISION_LOG` P11-13 |
+
+## 13. 一句话结论（P11 口径）
+
+分组方向不变：**先把业务资料、业务配置、技术工具/规则分开，再把商品自由文本收进字典**；P11 只做前三类入口，打印配置仍由 B9 独立交付。
 
 > 本轮只审查，没有改代码。

@@ -16,12 +16,19 @@ export interface ImportPayload {
   packageColor?: string | null;
   strapColor?: string | null;
   unit?: string | null;
+  /** P11-1 新增 5 类基础资料：分类编码、联系人/电话/地址、车辆司机与车牌。 */
+  code?: string | null;
+  contact?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  plate?: string | null;
+  driver?: string | null;
   customFields: CustomFieldsValue;
 }
 
 export interface EvaluatedRow {
   rowNo: number;
-  action: 'create' | 'error';
+  action: 'create' | 'error' | 'skip';
   productAction?: 'create' | 'reuse';
   message?: string;
   warning?: string;

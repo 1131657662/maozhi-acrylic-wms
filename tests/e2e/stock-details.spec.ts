@@ -10,12 +10,12 @@ import { test } from './list-test';
 
 const DEMO_WAREHOUSE = 'DEMO-WH';
 
-test('P65 两个隐藏详情路由：计数 38/14/22/7，侧栏无入口，404 结果态可返回', async ({ page }) => {
+test('P65 两个隐藏详情路由：计数 39/15/22/7，侧栏无入口，404 结果态可返回', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
-  expect(paths).toHaveLength(38);
-  expect(hidden).toBe(14);
+  expect(paths).toHaveLength(39);
+  expect(hidden).toBe(15);
   expect(paths.length - hidden - 2).toBe(22);
   for (const path of ['/stock/warehouses/:code', '/stock/products/:code']) expect(paths).toContain(path);
 

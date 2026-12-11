@@ -44,7 +44,12 @@ export async function listNumbering(db: Database): Promise<NumberingRule[]> {
   return db.transaction(async (tx) => {
     await lockNumbering(tx);
     const date = businessDate();
-    return [await rulePreview(tx, 'inbound', date), await rulePreview(tx, 'outbound', date)];
+    // P11-2：业务配置·单据编号规则只读展示 3 类 RK/CK/GZ（GZ 只预览、不占号，不新增写接口）。
+    return [
+      await rulePreview(tx, 'inbound', date),
+      await rulePreview(tx, 'outbound', date),
+      await rulePreview(tx, 'correction', date),
+    ];
   });
 }
 // Called only inside the document transaction, after its global identity lock and replay check.

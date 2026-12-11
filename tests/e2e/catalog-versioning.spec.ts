@@ -78,11 +78,11 @@ test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结
   expect(freeze.status()).toBe(200);
   const frozen = (await freeze.json()).data;
   await page.getByRole('button', { name: '版本历史', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('dialog', { name: '目录版本历史', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(/当前活动版本/).first()).toBeVisible();
   await catalogShot(page, 'history');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog', { name: '目录版本历史', exact: true })).toBeHidden();
   await uploadFile(page, '');
   await publishFile(page);
   await expect(page.getByText('当前目录无有效条码；已有扫码记录仍可结束扫码并确认出库')).toBeVisible();

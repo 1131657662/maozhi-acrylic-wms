@@ -200,11 +200,12 @@ test('P2-3 7 类对象各建 1 个字段：对象类型/数据类型/单位/小�
   const typeLabels = ['文本', '文本', '日期', '布尔', '数字', '下拉', '文本'];
   await page.goto('/master-data?tab=custom-fields');
   await expect(page.getByRole('tab', { name: TAB, exact: true })).toHaveAttribute('aria-selected', 'true');
-  // 页签切换记录 query：离开字段配置回商品不留下 tab 参数，再回来仍可直达。
-  await page.getByRole('tab', { name: '商品', exact: true }).click();
-  await expect(page).not.toHaveURL(/tab=custom-fields/);
+  // P11：字段配置迁入业务配置；旧 URL 重定向后，离开默认页签不留下 tab 参数，再回来仍可直达。
+  await expect(page).toHaveURL(/\/configuration\?tab=fields$/);
+  await page.getByRole('tab', { name: '业务字典', exact: true }).click();
+  await expect(page).toHaveURL(/\/configuration$/);
   await page.getByRole('tab', { name: TAB, exact: true }).click();
-  await expect(page).toHaveURL(/tab=custom-fields/);
+  await expect(page).toHaveURL(/tab=fields/);
 
   for (const [index, item] of cases.entries()) {
     await pickOption(page, page.getByLabel('对象类型', { exact: true }), objectLabels[index]!);

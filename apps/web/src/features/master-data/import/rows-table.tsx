@@ -4,10 +4,16 @@ import { importCopy as copy, IMPORT_UI } from './copy';
 
 export type ImportRow = MasterImportPreviewRow | MasterImportConfirmRow;
 
-const STATUS_TONE = { ready: 'processing', created: 'success', error: 'error' } as const;
+const STATUS_TONE: Record<ImportRow['status'], 'processing' | 'success' | 'default' | 'error'> = {
+  ready: 'processing',
+  skip: 'default',
+  created: 'success',
+  skipped: 'default',
+  error: 'error',
+};
 
 function statusTag(status: ImportRow['status']) {
-  return <Tag color={STATUS_TONE[status]}>{copy.status[status]}</Tag>;
+  return <Tag color={STATUS_TONE[status] === 'default' ? undefined : STATUS_TONE[status]}>{copy.status[status]}</Tag>;
 }
 function reason(row: ImportRow) {
   if (row.message) return <Typography.Text type="danger">{row.message}</Typography.Text>;
@@ -43,10 +49,31 @@ export function ImportRowsTable({ kind, rows }: { kind: MasterImportKind; rows: 
               },
             ]
           : []),
-        { title: copy.columns.owner, dataIndex: 'owner', width: 128, render: (value?: string) => value || '—' },
-        { title: copy.columns.name, dataIndex: 'name', width: 150, render: (value?: string) => value || '—' },
-        { title: copy.columns.model, dataIndex: 'model', width: 132, render: (value?: string) => value || '—' },
-        { title: copy.columns.batchNo, dataIndex: 'batchNo', width: 112, render: (value?: string) => value || '—' },
+        ...(kind === 'vehicles'
+          ? [{ title: '车牌', dataIndex: 'plate', width: 150, render: (value?: string) => value || '—' }]
+          : [
+              ...(kind === 'products' || kind === 'batches'
+                ? [{ title: copy.columns.owner, dataIndex: 'owner', width: 128, render: (value?: string) => value || '—' }]
+                : []),
+              { title: copy.columns.name, dataIndex: 'name', width: 160, render: (value?: string) => value || '—' },
+              { title: copy.columns.code, dataIndex: 'code', width: 120, render: (value?: string) => value || '—' },
+              ...(kind === 'products' || kind === 'batches'
+                ? [
+                    {
+                      title: copy.columns.model,
+                      dataIndex: 'model',
+                      width: 132,
+                      render: (value?: string) => value || '—',
+                    },
+                    {
+                      title: copy.columns.batchNo,
+                      dataIndex: 'batchNo',
+                      width: 112,
+                      render: (value?: string) => value || '—',
+                    },
+                  ]
+                : []),
+            ]),
         { title: copy.columns.reason, key: 'reason', render: (_, row) => reason(row) },
       ]}
     />

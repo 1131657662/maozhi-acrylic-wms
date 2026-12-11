@@ -1,7 +1,7 @@
 # 资料与配置 · 开发登记卡（MASTER-CONFIG-v1）
 
-> **状态：方案已确认，未实现。** 仅用于开发登记与后续排期，不代表已改代码。
-> 版本：MASTER-CONFIG-v1 · 2026-12-06。
+> **状态：P11 requirements 门禁通过（2026-12-11），实现未开始。** §1–§5 为已确认方案；**§6 为 P11 可执行口径（路由/页签/重定向/计数/迁移/子批/测试/审计）**，实现按 §6 与 `IMPLEMENTATION_PLAN` P11 执行；打印配置（B9）不在本批。
+> 版本：MASTER-CONFIG-v1 · 2026-12-06；P11 执行口径 2026-12-11。
 > 依据：[MASTER_CONFIG_GROUP_REVIEW.md](MASTER_CONFIG_GROUP_REVIEW.md)、[MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md)、[CATALOG_PAGE_SPEC.md](CATALOG_PAGE_SPEC.md)、[NUMBERING_SPEC.md](NUMBERING_SPEC.md)、[PRINT_SPEC.md](PRINT_SPEC.md)。
 > 效果图：`.local/evidence/master-config-redesign/`，只存本地，不进 Git。
 
@@ -211,3 +211,64 @@ H. 不做
 - 业务字典若落库需要单独迁移评审；不得在登记阶段顺手加表。
 - 批次仍只是字段，不做页面。
 - 效果图是设计评审稿，不是实现验收证据。
+
+---
+
+## 6. P11 可执行口径（2026-12-11 requirements 门禁通过；实现未开始）
+
+> 依据 `DECISION_LOG` P11-1…P11-20、`TEAM_TEST_GOVERNANCE` §21、`AGENTS.md`「P11 组级 L3 与合并候选冻结」。§1–§5 的方向不变；本节把「做什么、路由在哪、页签几个、旧 URL 去哪、迁移几号、什么时候算过」写死，供实现/验证/评审按合同执行。**本节只改文档，未写产品代码/测试/迁移，未合并/未 push。**
+
+### 6.1 基线与工作区
+
+| 项 | 事实 |
+|---|---|
+| 基线 | **`master 51fee3fa`**（P10 已合并；P11 文档已归集；预览按队长口径 P10） |
+| 工作区 / 分支 | `.local/p11-work` / `codex/p11-master-config`，均从 `51fee3fa` 新建；**禁止改主工作区** |
+| 页面计数（实测） | **38 path（含 `/*`）/ 14 `hideInMenu` / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7** |
+| 迁移（实测） | `apps/api/migrations` 114 个文件，最新 **057**；P11 只新增 **058**，P12 顺延 **059** |
+
+### 6.2 三张子批卡（同分支串行，不跳卡）
+
+| 子批 | 范围 | 关键落点 | 依赖 |
+|---|---|---|---|
+| **P11-1 分组 + 基础资料** | `/master-data` 6 页签；字段配置迁出；去掉商品/批次页面级双层视图；页签计数；跨资料搜索；数据质量提示；每页签导入/导出；停用引用摘要；1280 列；**`/configuration` 路由壳（字段配置/编号规则页签迁入并可用，字典页签先空态）+ 旧 URL 重定向**；**058 迁移（字典表 + 导入 kind 扩展）** | `routes.ts`、`sidebar-menu`、`features/master-data/**`、`features/document-numbering`（迁入壳）、`features/configuration/**`（壳）、`apps/api/src/features/master-data/**`、`apps/api/migrations/058_*` | 无（首个） |
+| **P11-2 业务配置** | 业务字典 4 类 CRUD/停用/引用/新建项抽屉；商品保存校验；存量自由文本映射；**字段配置/编号规则页签已由 P11-1 迁入，本卡不重做**；编号只读 | `features/configuration/**`（字典与映射）、`apps/api/src/features/master-config/**` 或 `master-data/options*`、`packages/contracts` | 依赖 P11-1（058 已建 `master_options`） |
+| **P11-3 条码目录** | `/catalog` 首屏查询/扫码 + 管理目录（上传/差异/发布/版本历史/设备交接/旧目录）；管理权限按现有权限；不逐条改库存；交接只读 | `features/catalog/**`（重排，复用现有组件） | 依赖 P11-2（侧栏/路由稳定） |
+
+**打印配置（B9）不建卡、不实现**：不新增 `/print-config` 路由/侧栏项/API/表/占位页；`PRINT_SPEC` §10 保持设计锁定，B9 另批登记。
+
+### 6.3 路由、页签与重定向（P11 最终态）
+
+| 入口 | 路由 | 页签 | 旧 URL |
+|---|---|---|---|
+| 基础资料 | `/master-data` | 商品 / 分类 / 仓库 / 客户 / 货主 / 车辆（`?tab=`，默认 `products` 不写参） | `?tab=custom-fields` → `/configuration?tab=fields`（replace） |
+| 业务配置 | `/configuration` | 业务字典 / 字段配置 / 单据编号规则（`?tab=dictionaries\|fields\|numbering`，默认 `dictionaries`） | — |
+| 条码目录 | `/catalog` | 无顶层页签；查询态 + 「管理目录」面板（`?manage=1`，非新路由） | — |
+| 打印配置（B9） | **本批不实现**；将来 `/print-config`（3 页签） | — | — |
+| 旧编号页 | `/system/document-numbering` **保留为隐藏重定向路由** → `/configuration?tab=numbering`（replace，保留 search/hash 中可识别参数） | — | — |
+
+**页面计数（P11 预期）**：`+1` `/configuration`、`−0`（编号页保留为重定向）；**39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**（业务页 37 = 22 侧栏 + 2 页头 + 13 隐藏）。B9 将来再 `+1`（40 / 15 / 23）。**实施后必须实测复核并回写 `PAGE_INVENTORY`/`WEB_UX_SPEC`**；旧预估「+2/−1」含 B9 与删除编号页，本批不采用。
+
+### 6.4 页面要点（验收口径摘要）
+
+- **基础资料**：页签标签显示启用数（`GET /master/summary`，失败显示「—」不阻断）；页头「搜索全部资料…」跨名称/编码/联系人（`GET /master/search`，结果跳对应页签带 `keyword`）；列表上方一行数据质量（缺分类/缺联系人/同名档案/重复编码=0，点击跳对应页签与筛选）；每页签「导出当前视图」（CSV，上限 20,000 行）与「导入」（模板→预览→确认，admin，重复跳过）；停用前引用摘要（`GET /master/:catalog/:code/references`，422 仍权威）；商品行「批次」打开 720px 抽屉（无页面级双层视图）；1280 默认列与右固定操作见 `PAGE_REDESIGN_SPEC`。
+- **业务配置**：字典 4 类（单位/包装类型/包装颜色/扎带颜色），列 名称/排序/使用次数/状态/备注/操作；唯一主操作「新增字典项」（admin）；被引用只能停用；「存量值映射」为次级 admin 动作（预览→映射/新建并映射/保留历史值，不自动合并）；商品表单下拉 + 新建字典项抽屉；字段配置复用现有能力；编号规则只读（3 类 RK/CK/GZ + 说明「盘点 PD 编号另属 B10」，无编辑入口）。
+- **条码目录**：首屏查询优先（货主必选 → 版本摘要 → 扫码查询 → 条码/规格搜索与规格分组）；上传/差异/发布/版本历史/交接/旧目录进「管理目录」；入口对 admin/operator 可见、面板内动作按现有权限逐个渲染；不新增权限点、不新增路由；目录移出/发布不推断出库、不写扫码事实、不逐条改库存；设备实时观测仍「不支持」。
+
+### 6.5 迁移 058 与旧库降级
+
+- `058_master_config.up/down.sql`：①`master_options`（`type` CHECK 4 类、`name`、`display_order`、`active`、`memo`、时间戳、`UNIQUE(type,name)`）；②`master_import_jobs.kind` CHECK 扩到 6 类、`master_import_rows.action` 增 `skip`、`master_import_jobs` 增 `skipped_rows`（`valid_rows + error_rows + skipped_rows = total_rows`）。
+- down：字典表非空或存在新 kind 导入任务时在任何 DDL 前拒绝；up/down/再 up 必须在 L2 演练并登记。
+- 旧库（未应用 058）：字典接口 409 `SCHEMA_NOT_MIGRATED`；商品表单降级自由文本并提示；商品保存**不做**字典校验（不得静默通过伪装成功）。
+- **P11 只允许 058 一个新迁移**；P12-1 从 **059** 起。
+
+### 6.6 测试与组级门禁
+
+- 子批只跑 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E（合同列出的 spec 集，因为 `apps/web/config/`、`pages/`、`components/` 在 impact-map 为 `all`）+ 独立验证/评审；**禁止子批完整 test/E2E**。
+- `sidebar-ia`、`master-*`、`product-batches`、`custom-fields`、`numbering`、`catalog-*` 等既有断言按新规格同步；新增 spec 先入 `tests/e2e/impact-map.json`；禁止删断言/放宽/retries/sleep/fixme。
+- 组末在含 **P6…P11 累计代码 + 全部 closeout docs** 的候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库）；closeout 入候选、**L3 后不追加提交（含 docs）**；失败冻结/分类/隔离、新 SHA 完整重做；同 SHA 一次、每批默认最多 2 次、第 3 次须批准。
+- 组级 L3 前完成**非实现者**设计理念审计（`.local/p11-visual-audit.md`，1440/1280 + 关键态）；principle gap 阻断；审计通过 ≠ L3 通过 ≠ 可合并。
+
+### 6.7 本文不改的事
+
+- 不改库存/单据/审计/条码发布/编号发号写链；不改 `master_products` 身份与库存键；不迁移历史单据；不新增角色/权限点；不引入新 UI 库/字体；不做 P12/PDA/小程序；不合并/不 push。

@@ -11,6 +11,7 @@ import {
   isCoreHeader,
   normalizeHeader,
   normalizedLabel,
+  requiredHeaders,
 } from './headers.ts';
 import type { ParsedImportRow } from './types.ts';
 
@@ -73,7 +74,7 @@ function headerError(message: string): never {
 
 /** 表头 → 列位置；未知列、重复列、空表头、自定义字段标签都无法静默丢弃。 */
 function resolveColumns(kind: MasterImportKind, headerRow: SheetRow, active: CustomFieldValueDefinition[]) {
-  const headers = trimTrailing(headerRow.values).map(normalizeHeader);
+  const headers = trimTrailing(headerRow.values).map((value) => normalizeHeader(kind, value));
   if (!headers.some(Boolean)) headerError('表格缺少表头');
   if (headers.some((header) => !header)) headerError('表头不能有空列，请按导入模板填写');
   const duplicated = headers.filter((header, index) => headers.indexOf(header) !== index);
@@ -106,8 +107,7 @@ function resolveColumns(kind: MasterImportKind, headerRow: SheetRow, active: Cus
       );
     headerError(`表头含未识别的列：${unknown.join('、')}；可用列：${availableColumns(kind, active)}`);
   }
-  const required = ['货主', '品名', '规格'];
-  if (kind === 'batches') required.push('批号');
+  const required = requiredHeaders(kind);
   const missing = required.filter((header) => !columns.has(header));
   if (missing.length) headerError(`表头需包含「${missing.join('」「')}」列；可用列：${availableColumns(kind, active)}`);
   return { columns, customColumns };

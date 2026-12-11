@@ -1,8 +1,18 @@
-import { test, expect, loginCatalog, uploadFile, publishFile, catalogShot, pdaToken } from './catalog-helpers';
+import {
+  test,
+  expect,
+  loginCatalog,
+  uploadFile,
+  publishFile,
+  catalogShot,
+  pdaToken,
+  selectCatalogEncoding,
+} from './catalog-helpers';
 import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
 
 test('catalog-invalid-encoding-rejected：编码解码失败不改变目录数据', async ({ page, catalogDb: db }) => {
   await loginCatalog(page);
+  await selectCatalogEncoding(page);
   const before = await catalogSnapshot(db);
   await page.locator('input[type=file]').setInputFiles({
     name: 'sku.txt',

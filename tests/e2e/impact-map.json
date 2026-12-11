@@ -29,6 +29,7 @@
       "tests/e2e/master-first-page.spec.ts",
       "tests/e2e/master-import.spec.ts",
       "tests/e2e/master-numbering.spec.ts",
+      "tests/e2e/master-p11.spec.ts",
       "tests/e2e/master-option-columns.spec.ts",
       "tests/e2e/master-search-error.spec.ts",
       "tests/e2e/master-search-vehicle.spec.ts",
@@ -38,6 +39,12 @@
       "tests/e2e/product-code-hidden.spec.ts",
       "tests/e2e/outbound-form.spec.ts",
       "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
+    ],
+    "apps/web/src/features/configuration/": [
+      "tests/e2e/master-p11.spec.ts",
+      "tests/e2e/custom-fields.spec.ts",
+      "tests/e2e/numbering.spec.ts",
+      "tests/e2e/sidebar-ia.spec.ts"
     ],
     "apps/web/src/features/inbound/": [
       "tests/e2e/custom-field-search.spec.ts",

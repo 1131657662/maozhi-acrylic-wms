@@ -66,10 +66,8 @@ export function useMasterImportConfirm(kind: MasterImportKind) {
       request(`${ROUTE}/${kind}/${jobId}/confirm`, masterImportConfirmSchema, { method: 'POST', body: '{}' }),
     onSuccess: async () => {
       await Promise.all([
-        client.invalidateQueries({
-          queryKey: masterDataKeys._def,
-          predicate: (query) => query.queryKey[2] === 'products',
-        }),
+        client.invalidateQueries({ queryKey: masterDataKeys._def }),
+        client.invalidateQueries({ queryKey: ['master-summary'] }),
         client.invalidateQueries({ queryKey: batchKeys._def }),
       ]);
     },
