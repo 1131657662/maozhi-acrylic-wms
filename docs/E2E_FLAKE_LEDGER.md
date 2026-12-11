@@ -393,7 +393,9 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 ### 组级 L3 轮次（候选 `codex/p11-candidate`）
 
-- **候选**：`master@51fee3fa` 建 `codex/p11-candidate`，`--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs（含 `P11_ACCEPTANCE`、`DECISION_LOG` P11-21、`PAGE_INVENTORY`/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AGENTS.md`/§21 回写、本台账 P11 段）；工作区 clean。
+- **候选**：`master@51fee3fa` 建 `codex/p11-candidate`，`--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs（`ed308695`）。
+- **R1（`ed308695`）未通过**：单测 1043/1044（`migration-chain.test.ts:34` 写死 4 次 down，P11 新增 058 后未回退 054；确定性测试 drift，隔离仍 1 failed）；E2E 主 325/582、目录 21/22（候选 worktree node_modules junction → Umi MFSU `render is not a function`；同 SHA 真实 node_modules 下 `accounts` 2/2、`catalog-handoff` 1/1 通过）→ **环境**，不登记 FL。
+- **R2 候选**：`master@51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@a261d599`（T11，`0b2e41ce`）+ closeout docs；在 `.local/p11-work` 真实 node_modules（无 junction、清旧 MFSU cache）执行第 2 次也是最后一次完整 L3；先复制失败附件再隔离。
 - **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175；先清端口与 `maozhi_test_*`）。
 - **结果记录**：按 P11-21/§21，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 L3 数字。
 - **失败处理**：失败即冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p11-l3/<轮次>/`，分类 产品/测试/环境/共享状态 并隔离（单 spec→单用例→`--repeat-each=5`），`repeat5` 不覆盖首次失败；修复落新 SHA 后重做**完整**组级 L3；同 SHA 同条件只允许一次常规 L3。若 L3 失败，FL 行在**新候选 SHA** 的 closeout 回写中登记，不在已冻结候选追加。

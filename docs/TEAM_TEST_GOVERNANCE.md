@@ -506,7 +506,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 
 ### 21.4 组级 L3 前检查清单
 
-- [x] 候选 SHA 包含 P6+P7+P8+P9+P10+P11 累计代码、三子批最新 head 与全部 closeout docs，且工作区干净（`codex/p11-candidate` = `master 51fee3fa` + `--no-ff` 合并 `4647f177`/`b62ef185` + closeout docs）
+- [x] 候选 SHA 包含 P6+P7+P8+P9+P10+P11 累计代码、T11 与全部 closeout docs，且工作区干净（`codex/p11-candidate-r2` = `master 51fee3fa` + `--no-ff` 合并 `a261d599`/`0b2e41ce` + closeout docs）
 - [x] 计数实测 **39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**（业务页 37 = 22 侧栏 + 2 页头 + 13 隐藏）；`sidebar-ia` 断言已同步
 - [x] 迁移实测 **116 个文件（58 组）、最新 058**（原写 115 为计数口径笔误，按实测回写）；058 up/down/再 up 演练通过；旧库降级（字典 409 / 商品表单自由文本 / 导入 kind 未扩展）已验证；P12 文档已改 059
 - [x] 「资料与配置」3 项（基础资料/业务配置/条码目录），无第三级菜单；**无 `/print-config` 路由/侧栏/API/表/占位页**（全仓 0 命中）
@@ -523,6 +523,6 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 ### 21.5 P11 执行状态（2026-12-11 T1/T8）
 
 - **requirements 门禁（T1 `5ab553ca`）**：`.local/p11-work` / 分支 `codex/p11-master-config` 从 `master 51fee3fa` 新建；基线实测 **38 path / 14 hideInMenu / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7**、迁移 **114（最新 057）**；主工作区未改。
-- **规格落点**：`DECISION_LOG` P11-1…P11-21、`MASTER_CONFIG_TEAM_ALIGNMENT` §6、`MASTER_DATA_SPEC` §15、`CATALOG_PAGE_SPEC` §18、`NUMBERING_SPEC` §7、`WEB_UX_SPEC` §14.16、`PAGE_REDESIGN_SPEC`「资料与配置 P11 最终态」、`IMPLEMENTATION_PLAN`「P11 资料与配置」、`PAGE_INVENTORY` P11 注/行 39、`P11_ACCEPTANCE`。
-- **实现与验证（T8，2026-12-11）**：P11-1/2 后端 `863bb8da`、Web `cdee09a4`、P11-3 条码 `95ef8348`、修复 `4647f177`；T6 独立 L2 首轮未通过（F-01 high 车辆导出遮蔽、F-02/F-03 medium quality/cf 导出、F-04…F-06 low），T9 修复后 **T10 复验 pass**（主套件 14 spec **65/65**、P11 API **10/10**、preflight/build/typecheck 0，无新增 blocker/high/medium）；**T7 Web/UX 评审 pass + 设计审计 aligned**（principle gap 0，2 acceptable deviation、4 low，见 `P11_ACCEPTANCE` §5）。
-- **候选与冻结**：`codex/p11-candidate` = `master 51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs；实测 **39/15/22/7**、迁移 **116 个文件（最新 058）**、B9 零实现。组级 L3 在候选 SHA 上执行**一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；数字/证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**。**B9 打印配置不在本批。**
+- **规格落点**：`DECISION_LOG` P11-1…P11-22、`MASTER_CONFIG_TEAM_ALIGNMENT` §6、`MASTER_DATA_SPEC` §15、`CATALOG_PAGE_SPEC` §18、`NUMBERING_SPEC` §7、`WEB_UX_SPEC` §14.16、`PAGE_REDESIGN_SPEC`「资料与配置 P11 最终态」、`IMPLEMENTATION_PLAN`「P11 资料与配置」、`PAGE_INVENTORY` P11 注/行 39、`P11_ACCEPTANCE`。
+- **实现与验证（T8/T12，2026-12-11）**：P11-1/2 后端 `863bb8da`、Web `cdee09a4`、P11-3 条码 `95ef8348`、修复 `4647f177`、T11 `a261d599`；T6 独立 L2 首轮未通过（F-01 high 车辆导出遮蔽、F-02/F-03 medium quality/cf 导出、F-04…F-06 low），T9 修复后 **T10 复验 pass**（主套件 14 spec **65/65**、P11 API **10/10**、preflight/build/typecheck 0）；**T7 Web/UX 评审 pass + 设计审计 aligned**（principle gap 0，2 acceptable deviation、4 low F-01…F-04）。R1 候选 `ed308695` 完整 L3 **未通过**：单测 1043/1044（`migration-chain.test.ts` 写死 4 次 down，P11 新增 058 后未回退 054；确定性测试 drift），E2E 主 325/582、目录 21/22（R1 worktree node_modules junction 破坏 Umi MFSU → `render is not a function`；同 SHA 真实 node_modules 下 `accounts` 2/2、`catalog-handoff` 1/1 通过 → **环境归因**）。T11 `a261d599` 仅补 `migration-chain.test.ts` 的 058 down（隔离 2/2、受影响链 8/8）。
+- **候选与冻结**：`codex/p11-candidate-r2` = `master 51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@a261d599`（`0b2e41ce`）+ closeout docs；实测 **39/15/22/7**、迁移 **116 个文件（最新 058）**、B9 零实现。R2 在 `.local/p11-work` **真实 node_modules**（无 junction、清旧 MFSU cache）执行**第 2 次也是最后一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；先复制失败附件再隔离；数字/证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3-r2/`（不进 Git）；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；不再自动第 3 次。

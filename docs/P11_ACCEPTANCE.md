@@ -1,9 +1,9 @@
 # P11 资料与配置组验收记录（MASTER-CONFIG-v1）
 
 > 验收日期：2026-12-11。批次：**P11 资料与配置合并发布单元**（P11-1 分组 + 基础资料 + `/configuration` 壳与 058；P11-2 业务配置；P11-3 条码目录）。
-> 基线：`master 51fee3fa`（P10 已合并；origin/master 同步）。子批工作区 `.local/p11-work` / 分支 `codex/p11-master-config`，最终子批 HEAD **`4647f177`**（父 `95ef8348`）。
-> 候选分支 `codex/p11-candidate`：`master 51fee3fa` → `--no-ff` 合并 `codex/p11-master-config@4647f177`（合并提交 `b62ef185`）→ 本 closeout docs 提交；**最终候选 SHA 以该分支 HEAD 为准，L3 启动后冻结、不再追加提交（含 docs）**。
-> 证据边界：本记录只登记口径、结论与指针。组级 L3 执行数字、失败冻结与证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）；设计审计报告与截图只落 `.local/p11-visual-audit.md` 与 `.local/evidence/p11-visual/`（不进 Git）。
+> 基线：`master 51fee3fa`（P10 已合并；origin/master 同步）。子批工作区 `.local/p11-work` / 分支 `codex/p11-master-config`，最终子批 HEAD **`a261d599`**（T11，父 `4647f177`，仅 `migration-chain.test.ts` 补 058 down）。
+> 候选分支 `codex/p11-candidate-r2`：`master 51fee3fa` → `--no-ff` 合并 `codex/p11-master-config@a261d599`（合并提交 `0b2e41ce`）→ closeout docs 提交（本文件、`DECISION_LOG` P11-21/P11-22 等回写）；**R2 候选 SHA 以该分支 HEAD 为准，L3 启动后冻结、不再追加提交（含 docs）**。R1 候选 `codex/p11-candidate`（`ed308695`）保留为历史失败记录，不用于本轮 L3。
+> 证据边界：本记录只登记口径、结论与指针。组级 L3 执行数字、失败冻结与证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（R1）、`.local/evidence/p11-l3-r2/`（R2）（均不进 Git）；设计审计报告与截图只落 `.local/p11-visual-audit.md` 与 `.local/evidence/p11-visual/`（不进 Git）。
 
 ## 1. 范围与不变量
 
@@ -48,8 +48,9 @@
 | T9 | 修复（`4647f177`） | F-01…F-06 关闭；定向 E2E 20 passed、API 9/9、preflight/build 0 |
 | T10 | 独立 L2 复验（`4647f177`） | **pass**：F-01/F-02/F-03 独立探针 200 且内容正确；F-04/F-05/F-06 由新用例与双宽截图复核；主套件 14 spec **65/65**；API **10/10**；preflight/build/typecheck 0；无新增 blocker/high/medium |
 | T7 | Web/UX 评审 + 设计理念审计（`4647f177`） | **pass**：4 入口 IA（本批 3 项 + B9 另排）、6 页签、字段配置迁出、无批次页/720px 抽屉、业务配置 3 页签、旧 URL 重定向白名单、条码查询优先 + 管理目录权限不扩大、B9 排除、无写链、计数 39/15/22/7、唯一 058；设计审计 **aligned**、principle gap 0 |
+| T11 | R1 测试 drift 修复（`a261d599`） | 仅 `apps/api/tests/migration-chain.test.ts`：057 前插入 `migrateDown`（058），保留原 057/056/055/054 四次回退、全部断言与指纹核对，不删/不放宽；隔离 `migration-chain` **2/2**、受影响链测试 **8/8**、无产品/API/迁移改动 |
 
-子批只做冒烟 + 定向验证；完整 `npm run test` / 完整 `npm run test:e2e` 只在含 **P6+P7+P8+P9+P10+P11 累计代码 + 全部 closeout docs** 的候选 SHA 上执行一次（主/目录分别、`retries=0`、`workers=1`）。
+子批只做冒烟 + 定向验证；完整 `npm run test` / 完整 `npm run test:e2e` 只在含 **P6+P7+P8+P9+P10+P11 累计代码 + T11 + 全部 closeout docs** 的候选 SHA 上执行（主/目录分别、`retries=0`、`workers=1`）。**R2 为本批第 2 次、也是最后一次组级 L3**（不做第 3 次）。
 
 ## 5. 设计理念审计
 
@@ -58,18 +59,34 @@
 - **acceptable deviation**：
   - **D1**：1280 客户/货主「状态」被右固定操作列覆盖，需表内横滚（操作列 220/300）；页面零横滚、操作完整、无数据/流程错误。建议后续收敛行内动作或前移状态列。
   - **D2**：条码目录版本摘要沿用三指标（版本/条数/规格），未显示更新时间；时间可进版本历史查看，不影响查询/发布语义。
-- **low residual**：D1 对应 F-01（1280 列序/动作收敛）、F-02（版本摘要更新时间）、F-03（两处裸 `fontSize` 12）、F-04（商品表卡片标题「品名」）。证据 `.local/p11-visual-audit.md`、`.local/p11-t7-web-review.md`、`.local/evidence/p11-visual/`。
+- **low residual（不阻断 L3/合并，后续清理）**：
+  - **F-01（low）**：1280 客户/货主「状态」被右固定操作列覆盖（操作列 220/300，需表内横滚；页面零横滚、操作完整），建议收敛行内动作或前移状态列并补 1280 断言。
+  - **F-02（low）**：条码目录版本摘要沿用版本/条数/规格三指标，缺「更新时间」；时间可在版本历史查看。
+  - **F-03（low）**：两处裸 `fontSize` 12 未走 token。
+  - **F-04（low）**：商品表卡片标题「品名」与列名「商品」措辞不一致。
+  证据 `.local/p11-visual-audit.md`、`.local/p11-t7-web-review.md`、`.local/evidence/p11-visual/`。
 
 ## 6. 组级 L3 与候选冻结
 
-- **候选组成**：`master 51fee3fa`（含 P6+P7+P8+P9+P10 累计）→ `--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）→ closeout docs 提交（本文件、`DECISION_LOG` P11-21、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS`/`TEAM_TEST_GOVERNANCE` 回写）。候选含 **P6…P11 累计代码 + 全部 closeout docs**，工作区干净。
-- **L3 一次**：在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即未通过。
-- **冻结**：L3 启动后不改候选 SHA；**L3 通过后不追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3；失败冻结/分类/隔离、`repeat5` 不覆盖首次失败、修复落新 SHA 后重做完整 L3；同 SHA 同条件只允许一次常规 L3，每批默认最多 2 次、第 3 次须队长/用户批准。
-- **结果落点**：L3 执行数字、主/目录 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`**（不进 Git）；本记录提交时 L3 尚未执行，执行结果以台账为准。
+### 6.1 R1（`ed308695`）：未通过（测试 drift + 环境）
+
+- **候选组成**：`master 51fee3fa` → `--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）→ closeout docs `ed308695`；含 P6…P11 累计 + docs，工作区 clean；候选建成时实测 39/15/22/7、迁移 116/058、B9 零实现。
+- **完整单测**：**1043 passed / 1 failed / 0 skipped，exit 1**（约 69.0 分钟）。唯一失败 `apps/api/tests/migration-chain.test.ts:34`：用例从 `fixture('053_p51_trips_plan_changes')` 起写死 4 次 `migrateDown`（057/056/055/054）；P11 新增 058 后 4 次实际回退 058/057/056/055，054 表 `monthly_statement_documents` 仍存在，第 55 行断言失败。P11 已同步 `custom-fields`/`p5-2`/`p5-3`/`p6-2` 等迁移链测试加入 058，漏改 `migration-chain.test.ts`。干净 worktree 隔离复跑仍同点失败 → **确定性测试 drift（非产品）**；058 自身 up/down/再 up 与三重守卫在 `master-config-migration.test.ts` 通过。
+- **完整 E2E**：主套件 **325 passed / 257 failed / 0 flaky**（5841.5s，exit 1）、目录套件 **21 passed / 1 failed / 0 flaky**（410.5s，exit 1）。根因是 R1 候选 worktree 的 `node_modules` 为指向 `p11-work` 的 junction，Umi Max MFSU vendor chunk 解析错误，页面 ErrorBoundary `render is not a function`（`mf-dep____vendor.*.js`）；E2E API 9063 请求 8996×200、无 401。同 SHA 在 `.local/p11-work`（真实 node_modules）隔离：`accounts.spec` **2/2 passed**、`catalog-handoff.spec` **1/1 passed** → **环境归因（非产品/非测试/非共享状态）**，不登记 FL。
+- **证据缺口（如实登记）**：全量 `report.json` 与失败截图/error-context 在随后隔离运行 `accounts.spec` 时被 Playwright outputDir 覆盖；已保留 `main-suite.log`、`catalog-suite.log`、`suite-summary.json`、`e2e-api.log` 与隔离日志/trace 解包。R2 已按要求**先复制失败附件再隔离**。
+- **处置**：T11 `a261d599` 仅改 `apps/api/tests/migration-chain.test.ts`（补 058 down，不删/不放宽断言；隔离 2/2、受影响链 8/8），无产品/API/迁移改动。
+
+### 6.2 R2 候选与执行口径（第 2 次、最后一次 L3）
+
+- **候选组成**：`master 51fee3fa`（含 P6+P7+P8+P9+P10 累计）→ `--no-ff` 合并 `codex/p11-master-config@a261d599`（合并提交 `0b2e41ce`）→ closeout docs 提交（本文件、`DECISION_LOG` P11-21/P11-22、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS`/`TEAM_TEST_GOVERNANCE` 回写）。候选含 **P6…P11 累计代码 + T11 + 全部 closeout docs**。
+- **真实 node_modules 执行**：R2 L3 在 `.local/p11-work`（真实 `node_modules`，无 junction）上 checkout 候选 SHA 执行；启动前清理 `apps/web/node_modules/.cache/mfsu*` 旧缓存与 4313/5176/4312/5175、`maozhi_test_*`，**不使用 junction/旧 MFSU cache**。
+- **L3 一次**：在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库）。任一失败即未通过。
+- **冻结**：L3 启动后不改候选 SHA；**L3 通过后不追加任何提交（含 docs）**。失败冻结/分类/隔离（先复制失败附件再隔离）、`repeat5` 不覆盖首次失败；R2 为本批最后 1 次 L3，**不再自动第 3 次**；同 SHA 同条件只允许一次常规 L3。
+- **结果落点**：L3 执行数字、主/目录 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3-r2/`**（不进 Git）；本记录提交时 R2 L3 尚未执行，执行结果以台账为准。
 - **三个结论分离**：① 组级 L3 是否通过（SHA/命令/数字，见 `.local` 台账）；② 失败/flaky 是否可归因、是否关闭（`E2E_FLAKE_LEDGER`）；③ 是否可合并（用户明确批准 + 本验收记录 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**；本批不关闭任何既有 FL。
 
 ## 7. 下游与未做
 
 - **未做**：B9 打印配置（独立另排）、任意自定义枚举/多级字典/按货主隔离字典、批次独立页面、报表中心/收藏、逐字段默认/静默记忆、库存估值/ABC/效期、P12 系统管理与账号身份、PDA/小程序、新 UI 库/字体。
 - **未合并/未 push**；合并、预览重建均需用户明确批准。实体设备与生产验收未做。
-- 交接与回写：`DECISION_LOG` P11-21、`IMPLEMENTATION_PLAN`「P11 资料与配置」执行状态、`PRODUCT_MASTER` 当前事实、`P5_HANDOVER_REGISTER` §17、`PAGE_INVENTORY` P11 注/行 10/14/26/39、`AGENTS.md`「P11 组级 L3」执行现状、`TEAM_TEST_GOVERNANCE` §21.5。
+- 交接与回写：`DECISION_LOG` P11-21/P11-22、`IMPLEMENTATION_PLAN`「P11 资料与配置」执行状态、`PRODUCT_MASTER` 当前事实、`P5_HANDOVER_REGISTER` §17、`PAGE_INVENTORY` P11 注/行 10/14/26/39、`AGENTS.md`「P11 组级 L3」执行现状、`TEAM_TEST_GOVERNANCE` §21.5。
