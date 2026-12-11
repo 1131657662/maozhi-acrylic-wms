@@ -106,7 +106,7 @@
 
 ## 系统管理 + 账号身份 + Web 壳（P12，requirements 定稿，2026-12-11）
 
-**状态**：2026-12-11 requirements 定稿；**未实现，未改产品代码/测试/迁移，未应用数据库，未合并/未 push。** 基线 **`master 2cd9ae8c`**（P11 已合并；预览按队长口径 P11）；工作区 `.local/p12-work`、分支 `codex/p12-system-mgmt`，均从 `2cd9ae8c` 新建。
+**状态**：2026-12-11 实现、独立验证/评审与设计理念审计完成；**候选 `codex/p12-candidate` 冻结待组级 L3 结论，未合并/未 push。** 基线 **`master 2cd9ae8c`**（P11 已合并；预览按队长口径 P11）；子批工作区 `.local/p12-work`、分支 `codex/p12-system-mgmt`（最终 `856f60d6`），候选合并提交 `b099832d` + closeout docs。验收见 [P12_ACCEPTANCE.md](P12_ACCEPTANCE.md)。
 
 本批只实现 **P12-1 / P12-2 / P12-3 / P12-6**；**P12-4 小程序 OpenID 绑定端侧、P12-5 PDA 持久化登录端侧冻结**；**B9 打印配置排除**：
 
@@ -142,6 +142,8 @@
 | P12D-16 | **设计理念审计**：组级 L3 前由非实现者审 `/audit`、`/system/accounts`、`/maintenance` 4 tabs 与壳展开/折叠；参考图非像素稿；aligned/acceptable deviation/principle gap；principle gap 未关闭不得 L3；截图 `.local/evidence/p12-visual/`、报告 `.local/p12-visual-audit.md`（不进 Git）；**审计通过 ≠ L3 通过 ≠ 可合并**。 | `AGENTS.md`「P12 组级 L3」；`TEAM_TEST_GOVERNANCE` §22 |
 | P12D-17 | **组级 L3/候选冻结**：P12 为合并发布单元；子批只做冒烟 + 定向验证、禁止完整 test/E2E；组末在含 **P6…P12 累计代码 + closeout docs** 的候选 SHA 上跑一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；closeout docs 入候选、L3 后不追加（含 docs）；失败冻结/分类/隔离、repeat5 不覆盖首次失败、修复落新 SHA 重做完整 L3；同 SHA 一次、每批默认最多 2 次、第 3 次须批准；数字/证据只落 `.local`。 | `AGENTS.md`「P12 组级 L3」；`TEAM_TEST_GOVERNANCE` §22 |
 | P12D-18 | **不做/纪律**：不写 P12-4/P12-5 端侧；不实现 B9；不新增权限点/角色；不改库存/单据/审计写链、库存切换业务口径、报表组；不引入新 UI 库/字体；不写主工作区；不合并/不 push；requirements 门禁只改文档，不写产品/测试/迁移。 | `SYSTEM_MGMT_P12_PLAN` §11；`AGENTS.md` 红线 |
+| P12D-19 | **验收与缺口**：P12-1 渠道 TTL/059/绑定/重置解绑/队列归属/审计/旧库降级、P12-2 3 入口/账号页/operator 403/重定向、P12-3 4 tabs/默认 health/危险区、P12-6 208-64 六组/浮层/环境 chip/面包屑均按 P12D-1…18 实现并通过子批定向验证、独立 L2 与 Web/UX 评审；设计审计 **aligned、principle gap 0、3 acceptable deviation**。**P12-2 操作记录 4 分类/分类列/操作人筛选未落地**，登记为 **acceptable gap（low，不阻断 L3；合并前需用户确认接受或另批补实现）**，不得把该子项写成已完成；F-02 账号三态文案、F-03 高级检查静态为 **low residual**。实测 40/15/23（2/2/6/7/3/3）/7、迁移 118/059、P12-4/5 零 diff、B9 零实现。 | `P12_ACCEPTANCE` §2/§3/§5；`.local/p12-t6-web-review.md`；`.local/p12-visual-audit.md` |
+| P12D-20 | **候选冻结与组级 L3**：P12 作为合并发布单元，从 `master 2cd9ae8c` 建 `codex/p12-candidate`，`--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（`b099832d`）+ closeout docs（`P12_ACCEPTANCE`、本台账、`PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS`/`TEAM_TEST_GOVERNANCE` §22）；候选含 P6…P12 累计代码 + docs、工作区干净。在 `.local/p12-work` 真实 node_modules 上对该候选 SHA 执行**一次**完整 `npm run test` + **一次**完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）。数字/证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`；**L3 后不追加提交（含 docs）**；失败冻结/分类/隔离、repeat5 不覆盖首次失败、修复落新 SHA 重做完整 L3。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**；合并与预览需用户明确批准。 | `P12_ACCEPTANCE` §6；`TEAM_TEST_GOVERNANCE` §22；`AGENTS.md`「P12 组级 L3」 |
 
 规则：①本条登记 P12 可执行口径与子批拆分，**不替代实现与验收**；②与 `SYSTEM_MANAGEMENT_GROUP_REVIEW`、`WEB_SHELL_REVIEW`、`ACCOUNT_IDENTITY_SPEC`、`MINIAPP_ACCOUNT_BINDING_SPEC`、`PDA_PERSISTENT_LOGIN_SPEC`、`MULTI_USER_SPEC` 及 Q2/Q5 等既有决议一致；③计数以 `apps/web/config/routes.ts` 与 `SIDEBAR_GROUPS` 实测为准（基线 39/15/22/7，P12 目标 40/15/23/7，实施后必须实测复核）；迁移以 `apps/api/migrations` 实测为准（118，最新 059）；④P12-1 只改账号/会话/绑定/队列归属与审计事件，不改库存/单据/审计写链；⑤**P12-4/P12-5 冻结、B9 排除**，不得以本卡作为端侧或 `/print-config` 实现授权；⑥P12 组级 L3 只按 P12D-17 执行，数字/证据只落 `.local`，仓库内文档不预写当次 L3 结论；⑦未实现前不得写成已完成，不得声称绑定可用/PDA 持久登录可用/TTL 已生效。
 

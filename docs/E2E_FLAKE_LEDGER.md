@@ -248,6 +248,24 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **结果记录**：按 P6G-3，R2 通过后候选冻结、不再追加任何提交（含 docs），故执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p6-4-5-test-ledger.md` §3 与 `.local/evidence/p6-l3-r2/`（不进 Git）**，本台账不追记数字。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
+## P12 系统管理/账号身份/Web 壳组（2026-12-11）
+
+### 子批定向/L2（非 L3）
+
+- P12 子批只做 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审，未跑完整 test/E2E。P12-1 定向单测 10/10；T3 定向 system-p12 3/3、accounts 2/2、maintenance 6/6、restore 3/3、sidebar 6/6、相关回归 14 项；T4 定向 shell-p12 6/6、sidebar 7/7、app-header 7/7 等；T8 修复后受影响 4 spec 17/17；T9 复验定向 API 17/17、E2E 17/17。
+- **首跑失败（子批，已关闭）**：T5 独立 L2 首轮 F-01 medium（`apps/web/src/features/shell/` 未映射 `impact-map`，`test:e2e:impact --base=master` fail closed）与 F-02 low（账号三态未由 spec 断言）；均**测试侧**，T8 `4ffdabb8` 补映射 + 三态用例后 T9 复验通过，不登记 FL 行。
+- **既有 FL-09 同族**：P12 子批与 T9 定向集未新增 longtask/性能失败；FL-05/09/11/13/14/19/20/21/22 等状态不变。
+
+### 组级 L3 轮次（候选 `codex/p12-candidate`）
+
+- **候选**：`master@2cd9ae8c` 建 `codex/p12-candidate`，`--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（`b099832d`）+ closeout docs；候选含 P6…P12 累计代码 + T1/T8 docs + 全部 closeout docs。
+- **环境**：`.local/p12-work` 真实 node_modules（非 junction；清旧 MFSU cache）；先清 4313/5176/4312/5175 与 `maozhi_test_*`。
+- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库）。
+- **结果记录**：按 P12D-20/§22，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 L3 数字。
+- **失败处理**：失败即冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3/<轮次>/`；先复制失败附件再隔离（单 spec→单用例→`--repeat-each=5`）；`repeat5`/隔离通过不覆盖首次失败；修复落新 SHA 后重做**完整**组级 L3；同 SHA 同条件只允许一次常规 L3，每批默认最多 2 次、第 3 次须队长/用户批准。
+- **既有 FL**：FL-05/09/11/13/14/19/20/21/22 等状态按本台账保持，本批不关闭任何 FL；既有例外接受 ≠ 关闭。
+- **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
 ## P8 入出库组（2026-12-09）
 
 > P8-L/F/D 为合并发布单元，子批只做冒烟 + 定向验证；组级 L3 数字按 P8G 规则只落 `.local/p8-test-ledger.md` 与 `.local/evidence/p8-l3/`。本节登记 T17 修复的测试侧 flaky。

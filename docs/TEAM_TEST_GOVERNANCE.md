@@ -578,9 +578,9 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
 - [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
 
-### 22.5 P12 执行状态（2026-12-11 T1）
+### 22.5 P12 执行状态（2026-12-11 T7）
 
-- **requirements 门禁**：`.local/p12-work` / 分支 `codex/p12-system-mgmt` 从 `master 2cd9ae8c` 新建；基线实测 **39 path / 15 hideInMenu / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7**、迁移 **116（最新 058）**；主工作区未改。
-- **规格落点**：`DECISION_LOG` P12D-1…P12D-18、`SYSTEM_MGMT_P12_PLAN`、`SYSTEM_MGMT_DEV_HANDOFF`、`ACCOUNT_IDENTITY_SPEC`、`SYSTEM_MANAGEMENT_GROUP_REVIEW`、`WEB_SHELL_REVIEW`、`MULTI_USER_SPEC` §11、`WEB_UX_SPEC` §14.17、`PAGE_REDESIGN_SPEC` §十、`IMPLEMENTATION_PLAN`「P12」、`PAGE_INVENTORY` P12 注/行 40、`PRODUCT_MASTER`、`AGENTS.md`「P12 组级 L3」。
-- **冻结/排除**：P12-4 小程序端侧、P12-5 PDA 端侧冻结；B9 `/print-config` 零实现；本卡只改 docs，未写产品/测试/迁移、未应用数据库、未合并/未 push。
-- **实现与验证**：待 T2–T11；子批只做冒烟 + 定向验证，组末在最终候选 SHA 上做一次完整组级 L3；数字/证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）。
+- **实现与验证完成**：P12-1 `236ee318`、P12-2/3 `4d7a2c68`、P12-6 `34cd59d1`、测试修复 `4ffdabb8`、requirements docs `856f60d6`；T5 独立 L2 首轮 F-01 medium（impact-map 缺 shell 映射）+ F-02 low（账号三态），T8 修复后 **T9 复验 pass**（定向 API 17/17、E2E 17/17、impact-map 18/18、preflight/build 0）；**T6 Web/UX 评审 pass + 设计审计 aligned**（principle gap 0、3 acceptable deviation；**P12-2 操作记录 4 分类/分类列/操作人筛选未落地 = acceptable gap low，不宣称完成**；F-02/F-03 low residual，见 `P12_ACCEPTANCE` §5）。
+- **候选与实测**：`codex/p12-candidate` = `master 2cd9ae8c` + `--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（`b099832d`）+ closeout docs；候选实测 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7**、迁移 **118 文件（59 组，最新 059）**；**P12-4/P12-5 端侧零 diff、B9 `/print-config` 零实现**；工作区干净。
+- **组级 L3**：在 `.local/p12-work` 真实 node_modules 上对候选 SHA 执行**一次**完整 `npm run test` + **一次**完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；数字/证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）；**L3 后不追加提交（含 docs）**；失败冻结/分类/隔离、repeat5 不覆盖首次失败、修复落新 SHA 重做完整 L3；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+- **回写**：`DECISION_LOG` P12D-19/P12D-20、`P12_ACCEPTANCE`、`IMPLEMENTATION_PLAN`「P12」、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER` §18、`PAGE_INVENTORY`、`E2E_FLAKE_LEDGER` P12 段、`AGENTS.md`「P12 组级 L3」。

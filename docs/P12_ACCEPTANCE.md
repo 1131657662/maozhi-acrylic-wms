@@ -1,0 +1,83 @@
+# P12 系统管理 / 账号身份 / Web 壳组验收记录（SM-IDENTITY-v1）
+
+> 验收日期：2026-12-11。批次：**P12 系统管理/账号身份/Web 壳合并发布单元**（P12-1 账号身份后端 + P12-2 系统管理 IA + P12-3 系统维护 4 tabs + P12-6 Web 壳；P12-4 小程序端侧、P12-5 PDA 端侧冻结）。
+> 基线：`master 2cd9ae8c`（P11 已合并；预览按队长口径 P11）。子批工作区 `.local/p12-work` / 分支 `codex/p12-system-mgmt`，最终子批 HEAD **`856f60d6`**（`4ffdabb8` 产品/测试修复 + T1 requirements docs）。
+> 候选：`master 2cd9ae8c` → `--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（合并提交 **`b099832d`**）→ closeout docs 提交（本文件、`DECISION_LOG` P12D-19/P12D-20、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS.md`/`TEAM_TEST_GOVERNANCE` §22 回写）。**候选 SHA 以 `codex/p12-candidate` HEAD 为准；组级 L3 启动后冻结、不再追加提交（含 docs）。**
+> 证据边界：本记录只登记口径、结论与指针。组级 L3 执行数字、失败冻结与证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（均不进 Git）；设计审计报告与截图只落 `.local/p12-visual-audit.md` 与 `.local/evidence/p12-*`（不进 Git）。
+
+## 1. 范围与不变量
+
+- **系统管理 3 入口**：`/audit`（操作记录，admin/operator 可读）、`/system/accounts`（账号管理，**新增可见路由，仅 admin**）、`/maintenance?tab=health|backup|period|advanced`（系统维护，仅 admin）。`/maintenance?tab=accounts` → `/system/accounts`（replace）、`?tab=bucket-switch` → `?tab=advanced`（replace）、未知 tab → 健康；不 404、不留第二可见入口。operator 侧栏只保留操作记录；直达账号管理/系统维护给中文 403 且不发数据请求。
+- **账号管理页**：列表 用户名（当前登录标记）/姓名/角色/状态/最近登录/小程序（已绑定/未绑定/未接入 + 最近小程序登录）/操作；新建账号抽屉（默认仓管员）、调整角色、停用/启用、重置密码（全端失效 + 小程序重新绑定）、解绑微信（危险二次确认）；不显示 OpenID/hash/appid；保持最后启用管理员/不能停用自己/不可删除；不新增权限点/角色。
+- **系统维护 4 tabs**：`health|backup|period|advanced` 写 URL、默认 health；健康总体状态 + 分项 +「未接入」；备份恢复独立危险入口；会计期间影响说明与关账/重开原因；高级库存切换默认折叠、仅 admin、现有前置条件不放宽；不改库存切换业务口径/API/写链。
+- **P12-1 账号身份后端**：渠道会话 TTL（web/miniapp 8h、pda 30d 服务端预留；`sessions` 不加列）；登录按渠道签发 `expires_at`，`authenticate` 继续校验 expires/disabled/epoch；迁移 **059** `account_wechat_binding`（OpenID 只存 HMAC-SHA256；active/revoked 状态 CHECK；`UNIQUE(owner_id,appid)`、`UNIQUE(appid,openid_hash)`；up 表已存在拒绝、down 有任意绑定行拒绝）；`/miniapp/login|bind|unbind` 与 `/accounts/:username/unbind-wechat`；重置=改密 + epoch+1 + 删全部会话 + 绑定 revoked；停用=删会话 + 绑定保留但 403；管理员/本人解绑只删 miniapp 会话；队列归属按 `scan_facts.recorded_by`，异账号重传 409 `SCAN_FACT_OWNER_MISMATCH` 零写入、不删旧、无改归属接口；审计 `account.wechat.bind/unbind` 与 `auth.login(method)` 脱敏；旧库（未应用 059）`GET /accounts` 可用且 `miniappAvailable:false`，reset/unbind/miniapp 409 `SCHEMA_NOT_MIGRATED`。
+- **P12-6 Web 壳**：展开 208 六组文字标题 + 仅当前组展开（无记忆）；折叠 64 只显示 **6 个分组图标** + hover/focus/click/键盘/触摸浮层（图标/中文名/badge/active）；环境 chip 移 48px topbar（本地验证/生产，只用 token）；面包屑 `工作台 › 业务组 › 当前页`（与 `SIDEBAR_GROUPS` 共用映射）；消息/账号菜单保留；不做全局搜索/命令面板、topbar 新建、第二行、帮助/语言/应用切换。
+- **冻结/排除**：P12-4 小程序端侧（`wx.login`/静默登录/绑定页/我的页/隐私文案）与 P12-5 PDA 端侧（7 天无操作/操作中不踢/401 延迟/Room `account`/队列恢复）**零改动、不验收**；P12-1 的 `/miniapp/*` 只是服务端能力；PDA 30d 仅服务端预留。**B9 `/print-config` 排除**：无路由/侧栏项/API/表/占位页。
+- **不变量**：唯一迁移 **059**（P12 后 118 文件/59 组/最新 059）；**40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；业务页 38 = 23 侧栏 + 2 页头 + 13 隐藏；不改库存/单据写链，审计只加 bind/unbind 事件与 login method；不引入新 UI 库/字体；不写主工作区；未合并/未 push。
+
+## 2. 实测计数（在候选 SHA 上复核，非推算）
+
+| 项 | 基线 `master 2cd9ae8c` | P12 候选实测 |
+|---|---|---|
+| `apps/web/config/routes.ts` path | 39（含 `/*`） | **40**（`+1` 可见 `/system/accounts`） |
+| `hideInMenu` | 15 | **15**（无新增隐藏路由） |
+| 侧栏可见项 | 22（2/2/6/7/3/2） | **23（2/2/6/7/3/3）** |
+| 报表分析入口 | 7 | **7** |
+| `apps/api/migrations` | 116 文件（58 组，最新 058） | **118 文件（59 组，最新 059）** |
+| `/print-config` / B9 实现 | 无 | **无（全仓业务代码 0 命中；B9 将来 41/15/24/7）** |
+| `apps/miniapp`、`apps/pda` 与 master diff | — | **0 文件** |
+
+复核方法：`routes.ts` 的 `path:` 与 `hideInMenu` 计数；`apps/web/src/features/shell/sidebar-groups.tsx` 的 `SIDEBAR_GROUPS.paths` 分组计数；`apps/api/migrations` 文件数并核对 059 为最新；`git diff --name-only master -- apps/miniapp apps/pda` 为空；业务代码搜索 `print-config`（业务代码零命中，命中仅出现在文档说明）。
+
+## 3. 交付摘要
+
+- **P12-1 账号身份后端 / 迁移 059（T2，`236ee318`）**：38 文件；渠道 TTL/disabled/epoch、OpenID 绑定（HMAC）与冲突/解绑、重置/停用联动、队列账号归属、审计脱敏、旧库降级、059 up/down/再 up 与守卫；P12 定向单测 10/10（identity 4、migration 5、queue 1）；迁移链/账号/扫码/身份定向回归通过；typecheck/build/preflight 0；Web/miniapp/pda 与库存/单据写链零改动，未扩 RBAC。
+- **P12-2/P12-3 系统管理 IA 与维护 4 tabs（T3，`4d7a2c68`）**：3 入口、账号独立页全动作、operator 隐藏 + 中文 403、旧 tab 重定向、维护 4 tabs/URL/默认 health、高级危险区默认折叠、备份/期间复用；system-p12 3/3、accounts 2/2、maintenance 6/6、restore 3/3、sidebar 6/6、相关定向 14 项；1440/1280 无整页横滚。
+- **P12-6 Web 壳（T4，`34cd59d1`）**：展开 208 六组/当前组展开；折叠 64 六分组图标 + 官方浮层 hover/click/Enter/Space/↑↓/Escape（按身份记忆）；环境 chip 移 topbar；面包屑带组；账号菜单姓名/角色；无全局搜索/新建/新路由/新权限。定向 shell-p12 6/6、sidebar 7/7、app-header 7/7、账号 1/1、system-p12 3/3、accounts 2/2、stock/layout 21、stock 概览 3/3、p5-2 IA 1/1、stocktake 3/3。
+- **测试修复（T8，`4ffdabb8`）**：`tests/e2e/impact-map.json` 增加 `apps/web/src/features/shell/` 映射（shell-p12 + app-header + app-header-account）；`accounts.spec.ts` 新增 loading/error/empty 三态用例；产品零 diff；impact-map 单测 18/18、受影响 4 spec 17/17。
+- **T1 requirements docs（`856f60d6`）**：规格/设计/台账 16 文件入分支，候选一并纳入。
+
+## 4. 验证与评审（子批，非组级 L3）
+
+| 轮次 | 对象 | 结论 |
+|---|---|---|
+| T1 | 规格/设计/台账（`856f60d6`） | requirements 通过：3 入口/4 tabs/壳 208-64/40-15-23-7/059/P12-4/5 冻结/B9 排除；组级 L3 与设计审计规则入 `AGENTS`、`TEAM_TEST_GOVERNANCE` §22、`DECISION_LOG` P12D-1…18 |
+| T2 | P12-1 后端（`236ee318`） | 定向单测 10/10；迁移链/账号/扫码/身份定向回归全过；typecheck/build/preflight 0；端侧与写链零改动 |
+| T3 | P12-2/3 Web（`4d7a2c68`） | 定向 E2E 全过（system-p12/maintenance/restore/sidebar/accounts）；1280/1440 无整页横滚；未改 API/契约/端侧/B9 |
+| T4 | P12-6 壳（`34cd59d1`） | 定向 E2E 全过（shell/sidebar/app-header/账号/相关回归）；双宽无横滚；无新路由/权限 |
+| T5 | 独立 L2（`34cd59d1`） | 产品面通过；F-01 medium（impact-map 未映射 shell 目录 fail closed）、F-02 low（账号三态未入 spec） |
+| T8 | 修复（`4ffdabb8`） | F-01/F-02 修复：impact-map 映射 + 三态用例；产品零改动 |
+| T9 | 独立 L2 复验（`4ffdabb8`） | **pass**：F-01/F-02 关闭；定向 API 17/17、E2E 17/17、impact-map 单测 18/18；preflight/build 0；miniapp/pda 零 diff；未跑完整 L3 |
+| T6 | Web/UX 评审 + 设计审计（`4ffdabb8`） | **pass**（reviewedTaskId=t3）：入口/角色/4 tabs/壳/双宽/键盘成立；设计审计 **aligned**、principle gap 0；保留 3 条 low（见 §5） |
+
+子批只做冒烟 + 定向验证；完整 `npm run test` / 完整 `npm run test:e2e` 只在组级候选 SHA 上各执行一次（主/目录分别、`retries=0`、`workers=1`）。子批 L2/定向数字见 `.local/p12-l2-verify-r2.md` 与 `.local/p12-t6-web-review.md`。
+
+## 5. 设计理念审计与验收缺口
+
+- **执行者/时点**：非实现者（reviewer-web）在组级 L3 前执行；对象 `4ffdabb8`（产品 `34cd59d1`）；1440/1280 + 关键态；参考图为布局与意图参考，非像素稿（P12D-16）。
+- **结论**：**aligned**；**3 项 acceptable deviation**；**principle gap 0**；不阻断组级 L3。
+  - D1 展开态 active 项使用 antd 官方 selected 浅底 + 主色文字，未另加 2px 左侧条（折叠态已有主色条）；意图保留，纯视觉细节。
+  - D2 账号页未复刻参考图标题旁计数/导出，改为统计卡 + 表格上方计数；P12 §5.2 未要求导出，信息完整。
+  - D3 高级 tab 未复刻参考图「摘要 + 禁用开始切换」，而是默认折叠后复用现有库存切换表/运行表；抽屉内预检/阻断/原因/确认保留，未改库存切换 API/写链。
+- **保留 low（不阻断 L3/合并，后续清理）**：
+  - **F-01（low，功能缺口，登记为 acceptable gap）**：P12-2「操作记录 4 分类/分类列/操作人筛选」未落地，`/audit` 与 master 相同。**本条不宣称已完成**；`/audit` 的查询/导出/权限保持 P10/041 现状、无回归，不影响本轮 L3；合并前需用户确认接受该 gap 或另批补实现（建议后续 P12-2b/下一 UI 批）。`P12_ACCEPTANCE` 不把该子项记为已交付。
+  - **F-02（low）**：账号页错误态仍显示「正在读取账号」、加载态同时显示「暂无账号」；错误可通过重试恢复，三态用例已覆盖（T9）。
+  - **F-03（low）**：高级「执行前检查」清单静态、未联动禁用；抽屉内预检/原因/确认门禁仍在，危险动作不可绕过。
+- 证据：`.local/p12-visual-audit.md`、`.local/p12-t6-web-review.md`、`.local/evidence/p12-shell/`、`.local/evidence/p12-system/`、`.local/evidence/p12-l2/states/`。
+- **审计通过 ≠ 组级 L3 通过 ≠ 可合并**。本批不关闭任何既有 FL。
+
+## 6. 组级 L3 与候选冻结
+
+- **候选组成**：`master 2cd9ae8c`（含 P6+P7+P8+P9+P10+P11 累计）→ `--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（合并提交 `b099832d`）→ closeout docs 提交（本文件等）。候选含 **P6…P12 累计代码 + T1/T8 文档 + 全部 closeout docs**，工作区干净。
+- **执行条件**：在 `.local/p12-work` **真实 node_modules**（非 junction；清 `apps/web/node_modules/.cache/mfsu*` 旧缓存）检出候选 SHA 执行；先清 4313/5176/4312/5175 与 `maozhi_test_*`；`retries=0`、`workers=1`、独立临时库；`npm run test` 与 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定）各一次。
+- **一次组级 L3**：候选 SHA 上只跑一次常规 L3；失败先冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3/`，分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；`repeat5` 不覆盖首次失败；修复必须落新 SHA 后重做**完整**组级 L3；禁止同 SHA 反复全量碰绿。
+- **结果落点**：L3 执行数字、主/目录 passed/failed/flaky、失败用例与断言、分类结论只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）；本记录与 `E2E_FLAKE_LEDGER` 只登记轮次、口径与状态，不预写/不追记 L3 数字。
+- **冻结**：L3 启动后不再改候选 SHA；**L3 后不追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3。
+- **三个结论分离**：① 组级 L3 是否通过（SHA/命令/数字，见 `.local` 台账）；② 失败/flaky 是否可归因、是否关闭（`E2E_FLAKE_LEDGER`）；③ 是否可合并（用户明确批准 + 本验收记录 + 证据边界）。**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+- **既有 FL**：FL-05/09/11/13/14/19/20/21/22 等状态按 `E2E_FLAKE_LEDGER` 保持；本批不关闭任何既有 FL，既有例外接受 ≠ 关闭。
+
+## 7. 未做与下一步
+
+- **未做**：P12-4 小程序端侧、P12-5 PDA 端侧；B9 打印配置；复杂 RBAC/权限点/SSO/多租户/组织架构/账号删除/旧系统账号迁移；微信昵称/头像/手机号/unionid/扫码登录 Web/多微信绑定；报表/库存/出入库业务改造；库存切换业务口径/API/写链改动；P12-2 操作记录 4 分类/分类列/操作人筛选（F-01 acceptable gap）；F-02/F-03 low 清理。
+- **未合并/未 push**：候选冻结、等用户明确批准；合并与预览重建（含 059 应用）需用户明确批准。生产与实体设备未验收。
+- **回写**：`DECISION_LOG` P12D-19/P12D-20、`IMPLEMENTATION_PLAN`「P12」、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER` §18、`PAGE_INVENTORY` P12 行/计数、`E2E_FLAKE_LEDGER` P12 段、`AGENTS.md`「P12 组级 L3」执行现状、`TEAM_TEST_GOVERNANCE` §22.5。
