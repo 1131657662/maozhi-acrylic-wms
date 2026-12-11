@@ -256,13 +256,14 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **首跑失败（子批，已关闭）**：T5 独立 L2 首轮 F-01 medium（`apps/web/src/features/shell/` 未映射 `impact-map`，`test:e2e:impact --base=master` fail closed）与 F-02 low（账号三态未由 spec 断言）；均**测试侧**，T8 `4ffdabb8` 补映射 + 三态用例后 T9 复验通过，不登记 FL 行。
 - **既有 FL-09 同族**：P12 子批与 T9 定向集未新增 longtask/性能失败；FL-05/09/11/13/14/19/20/21/22 等状态不变。
 
-### 组级 L3 轮次（候选 `codex/p12-candidate`）
+### 组级 L3 轮次（候选 `codex/p12-candidate` / `codex/p12-candidate-r2`）
 
-- **候选**：`master@2cd9ae8c` 建 `codex/p12-candidate`，`--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（`b099832d`）+ closeout docs；候选含 P6…P12 累计代码 + T1/T8 docs + 全部 closeout docs。
-- **环境**：`.local/p12-work` 真实 node_modules（非 junction；清旧 MFSU cache）；先清 4313/5176/4312/5175 与 `maozhi_test_*`。
-- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库）。
-- **结果记录**：按 P12D-20/§22，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 L3 数字。
-- **失败处理**：失败即冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3/<轮次>/`；先复制失败附件再隔离（单 spec→单用例→`--repeat-each=5`）；`repeat5`/隔离通过不覆盖首次失败；修复落新 SHA 后重做**完整**组级 L3；同 SHA 同条件只允许一次常规 L3，每批默认最多 2 次、第 3 次须队长/用户批准。
+- **R1 候选**：`master@2cd9ae8c` 建 `codex/p12-candidate`，`--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（`b099832d`）+ closeout docs `bd0e50ff`；含 P6…P12 累计代码 + T1/T8 docs + 全部 closeout docs。
+- **R1（`bd0e50ff`）未通过**：单测 1054/1054、目录 22/22、主套件 **586 passed / 7 failed / 0 flaky**。分类：**5 条确定性测试 drift**（P12 分组壳只展开当前组 + 折叠记忆；`master-first-page:69`、`master-numbering:73`、`outbound:91`、`owner-filter:97`、`web-loading-route:38`；隔离 17/5 稳定复现）+ **2 条环境**（`accounts:22/86` 首屏 Umi dev Bundling + 启动期代理/DB 就绪竞态；同 spec 隔离 3/3 通过）。**无产品缺陷、未新增 FL**；既有 FL 不关闭。
+- **T10 修复**：`d8e2dbb6`（父 `bd0e50ff`，仅 6 个 `tests/e2e/`）按 P12 分组壳行为先展开所属组、过滤壳记忆 key、首屏等壳；修复前 5 failed 稳定复现，修复后受影响 6 spec 25 passed、impact-map dry-run exit 0、preflight/build 0；未删/未放宽断言、未加 sleep/retries。
+- **R2 候选**：`codex/p12-candidate-r2` = `d8e2dbb6` + R2 closeout docs（含 P6…P12+T10+docs）；在 R2 候选 SHA 上执行**第 2 次、本批最后一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库、真实 node_modules、先清端口与 `maozhi_test_*`）。
+- **结果记录**：按 P12D-21/§22，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3-r2/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 L3 数字。
+- **失败处理**：失败即**先复制失败附件再隔离**（trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3-r2/`）；单 spec→单用例→`--repeat-each=5`；`repeat5`/隔离通过不覆盖首次失败；修复落新 SHA 后重建候选并重做**完整**组级 L3；同 SHA 同条件只允许一次常规 L3，每批默认最多 2 次、第 3 次须队长/用户批准。若仅剩既有 FL-09，按既有例外记录原始数字、不写全绿、不关 FL 并报用户；不再自动第 3 次。
 - **既有 FL**：FL-05/09/11/13/14/19/20/21/22 等状态按本台账保持，本批不关闭任何 FL；既有例外接受 ≠ 关闭。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
 
