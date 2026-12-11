@@ -34,16 +34,44 @@ export async function loginCatalog(page: Page) {
   await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible();
   await page.goto(`/catalog?owner=${CATALOG_OWNER_CODE}`);
   await expect(page.getByTestId('catalog-section-overview')).toBeVisible();
+  await expect(page.getByTestId('catalog-manage-panel')).toHaveCount(0);
+}
+/** P11：上传/差异/发布/版本历史/交接/旧目录都在「管理目录」面板内（`?manage=1`）。 */
+export async function openCatalogManage(page: Page) {
+  const panel = page.getByTestId('catalog-manage-panel');
+  if (!(await panel.isVisible())) await page.getByRole('button', { name: '管理目录', exact: true }).click();
+  await expect(panel).toBeVisible();
+  return panel;
+}
+export async function closeCatalogManage(page: Page) {
+  const panel = page.getByTestId('catalog-manage-panel');
+  if (await panel.isVisible()) {
+    await page.getByRole('button', { name: '关闭管理目录', exact: true }).click();
+    await expect(panel).toBeHidden();
+  }
+}
+export async function selectCatalogEncoding(page: Page, title = 'UTF-8') {
+  await openCatalogManage(page);
+  await chooseCatalogEncoding(page, title);
+}
+async function chooseCatalogEncoding(page: Page, title = 'UTF-8') {
+  const display = page.getByTestId('catalog-section-upload').locator('.ant-select-content-value').first();
+  await expect(display).toBeVisible();
+  if ((await display.textContent())?.trim() === title) return;
   await page.getByLabel('文件编码', { exact: true }).click();
-  await page.getByTitle('UTF-8', { exact: true }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: title }).click();
+  await expect(display).toHaveText(title);
 }
 export async function uploadFile(page: Page, content: string) {
+  await openCatalogManage(page);
+  await chooseCatalogEncoding(page);
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'sku.txt', mimeType: 'text/plain', buffer: Buffer.from(content) });
   await page.getByRole('button', { name: '上传并检查' }).click();
 }
 export async function publishFile(page: Page) {
+  await openCatalogManage(page);
   await page.getByRole('button', { name: '发布整版', exact: true }).click();
   await page.getByRole('button', { name: '确认发布整版', exact: true }).click();
 }

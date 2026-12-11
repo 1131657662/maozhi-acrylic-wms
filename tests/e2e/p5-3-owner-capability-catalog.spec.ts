@@ -5,6 +5,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { ownerServiceLogin, signInAs } from './session';
 import { e2eDatabase } from './inventory-helpers';
+import { openCatalogManage } from './catalog-helpers';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { createApp } from '../../apps/api/src/app';
 
@@ -351,7 +352,7 @@ test('P5-3 分货主目录：同码不同货主并存、完整码精确、不截
   const section = page.getByTestId('catalog-section-overview');
   await expect(section).toContainText('v1');
   await expect(section).toContainText('3 条');
-  const lookup = page.getByLabel('扫描测试条码');
+  const lookup = page.getByLabel('扫码或输入条码');
   await lookup.fill('001A');
   await lookup.press('Enter');
   const lookupCard = page.getByTestId('catalog-barcode-lookup');
@@ -389,6 +390,7 @@ test('P5-3 分货主目录：同码不同货主并存、完整码精确、不截
   // 无选择货主：空态 + 旧全局目录只读，不预选默认货主。
   await page.goto('/catalog');
   await expect(page.getByText('请选择货主', { exact: false }).first()).toBeVisible();
+  await openCatalogManage(page);
   await page.getByText('历史全局目录（只读）', { exact: true }).click();
   await expect(page.getByText('未归属任何货主', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('不用于新作业查码', { exact: false }).first()).toBeVisible();
@@ -502,6 +504,7 @@ test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅
   await expect(page.getByText('新建货主', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '新建基础资料', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await openCatalogManage(page);
   await page.getByLabel('文件编码', { exact: true }).click();
   await page.getByTitle('UTF-8', { exact: true }).click();
   await page.locator('input[type=file]').setInputFiles({
@@ -527,6 +530,7 @@ test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅
   // 管理员发布：运营员候选已被保留，可继续核对后发布。
   await signInAs(page, 'owner');
   await page.goto(`/catalog?owner=${owner.code}`);
+  await openCatalogManage(page);
   await page.getByRole('button', { name: '版本历史', exact: true }).click();
   await page.getByRole('button', { name: '继续核对 v1' }).click();
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeVisible();

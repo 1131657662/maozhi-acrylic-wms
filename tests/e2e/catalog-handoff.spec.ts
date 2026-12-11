@@ -1,4 +1,4 @@
-import { test, expect, loginCatalog } from './catalog-helpers';
+import { test, expect, loginCatalog, openCatalogManage } from './catalog-helpers';
 import { prepareHandoff, handoffPlan } from '../../apps/api/tests/handoff-fixture';
 import { startHandoff } from '../../apps/api/src/features/handoff/start';
 import { registerRecords } from '../../apps/api/src/features/handoff/records';
@@ -34,6 +34,7 @@ test('catalog-handoff-batch：60条按原单批量交接，门禁展示未收妥
       })),
     );
   await loginCatalog(page);
+  await openCatalogManage(page);
   await expect(page.getByText('发布前检查 · 设备与待上传记录', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '确认交接', exact: true })).toBeDisabled();
   await shot(page, 'handoff-blocked');
@@ -60,7 +61,7 @@ test('catalog-handoff-batch：60条按原单批量交接，门禁展示未收妥
   await page.getByRole('button', { name: '刷新收妥结果', exact: true }).click();
   await expect(page.getByText('已收妥 60/60 · 未收妥 0', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByRole('dialog', { name: '设备交接明细 · 扫码记录保留', exact: true })).toBeHidden();
   await page.getByRole('button', { name: '刷新交接清单', exact: true }).click();
   await page.getByRole('button', { name: '确认交接', exact: true }).click();
   await page.getByRole('button', { name: '确认交接完成', exact: true }).click();

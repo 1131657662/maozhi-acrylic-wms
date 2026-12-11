@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Table, type TableColumnsType } from 'antd';
+import { Button, Collapse, Table, type TableColumnsType } from 'antd';
 import type { CatalogSpecSummaryResult } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState } from '../../components/ui';
@@ -13,18 +13,30 @@ export function CatalogSpecSummary({ ownerCode }: { ownerCode: string }) {
   const query = useQuery(catalogKeys.specSummary(ownerCode));
   return (
     <Card title={catalogQueryCopy.summaryTitle}>
-      {query.error && (
-        <RequestError
-          type="error"
-          error={query.error}
-          action={<Button onClick={() => void query.refetch()}>{catalogQueryCopy.retrySummary}</Button>}
-        />
-      )}
-      {query.data?.items.length === 0 ? (
-        <EmptyState description={catalogQueryCopy.summaryEmpty} />
-      ) : (
-        <SummaryTable items={query.data?.items ?? []} loading={query.isLoading} />
-      )}
+      <Collapse
+        items={[
+          {
+            key: 'spec-summary',
+            label: '展开规格分组（条码数 / 总重量 / 最小 / 最大 / 平均）',
+            children: (
+              <>
+                {query.error && (
+                  <RequestError
+                    type="error"
+                    error={query.error}
+                    action={<Button onClick={() => void query.refetch()}>{catalogQueryCopy.retrySummary}</Button>}
+                  />
+                )}
+                {query.data?.items.length === 0 ? (
+                  <EmptyState description={catalogQueryCopy.summaryEmpty} />
+                ) : (
+                  <SummaryTable items={query.data?.items ?? []} loading={query.isLoading} />
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
     </Card>
   );
 }
