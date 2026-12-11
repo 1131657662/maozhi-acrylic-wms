@@ -104,20 +104,46 @@
 
 缺件：appid/环境/AppSecret 部署、微信隐私与相机审核、微信可用扫码/提交/入库/文件端点、回执聚合接口、真机型号。无服务端表/迁移；依赖 P12 的 054 与小程序绑定。详见 `WECHAT_MINIAPP_P13_PLAN.md`、`WECHAT_MINIAPP_DEV_HANDOFF.md`、`WECHAT_MINIAPP_DEEP_REVIEW.md`、`MINIAPP_STACK_DECISION.md`。
 
-## 系统管理 + 账号身份 + 端侧登录（P12，登记，2026-12-06）
+## 系统管理 + 账号身份 + Web 壳（P12，requirements 定稿，2026-12-11）
 
-5 个工作流登记为 **P12**，排在 P11 资料与配置之后、全页面验收之前；只登记，不改代码：
+**状态**：2026-12-11 requirements 定稿；**未实现，未改产品代码/测试/迁移，未应用数据库，未合并/未 push。** 基线 **`master 2cd9ae8c`**（P11 已合并；预览按队长口径 P11）；工作区 `.local/p12-work`、分支 `codex/p12-system-mgmt`，均从 `2cd9ae8c` 新建。
 
-| 批次 | 工作流 | 范围 |
+本批只实现 **P12-1 / P12-2 / P12-3 / P12-6**；**P12-4 小程序 OpenID 绑定端侧、P12-5 PDA 持久化登录端侧冻结**；**B9 打印配置排除**：
+
+| 批次 | 工作流 | 本批 | 范围 |
+|---|---|---|---|
+| P12-1 | ID-1 账号身份后端 | 实现 | 渠道会话 TTL（web/miniapp 8h、pda 30d 服务端预留）、`account_wechat_binding`（059）、OpenID 绑定/解绑/冲突、重置/停用联动、队列账号、审计、旧库降级 |
+| P12-2 | SM-1 系统管理 IA | 实现 | 3 入口（`/audit`、`/system/accounts`、`/maintenance?tab=…`）、账号独立页、操作记录增强、角色可见性 |
+| P12-3 | OPS-1 系统维护页 | 实现 | 4 tabs/URL、默认健康、备份/期间口径、库存切换高级危险区 |
+| P12-6 | SHELL-1 Web 壳 | 实现 | 展开 208 六组标题/当前组展开；折叠 64 六分组图标 + hover/focus 浮层；环境标识 topbar；面包屑带组；不做全局搜索/新建；**必须在 P12-2 最终菜单后验收** |
+| P12-4 | MP-1 小程序绑定 | **冻结** | 端侧 `wx.login`/静默登录/解绑/我的页/隐私文案不做；后端能力由 P12-1 提供 |
+| P12-5 | PDA-1 PDA 持久化登录 | **冻结** | 端侧 7 天无操作/操作中不踢/401 延迟/Room `account`/队列恢复不做；服务端 30d 预留 |
+| B9 | 打印配置 | **排除** | 不实现 `/print-config`；P12 后 40/15/23/7，B9 将来 41/15/24/7 |
+
+已定稿：系统管理 3 入口；账号管理独立页且 operator 不显示；系统维护 4 tabs/URL、默认健康、库存切换进高级危险区；SHELL-1 展开/折叠六组、环境标识 topbar、面包屑带组、不做全局搜索/新建；小程序 OpenID 绑定账号且不采集昵称/头像/手机号；PDA 7/30 天、操作中不踢、队列不清；密码重置撤销全部会话并解绑小程序；打印配置仍留资料与配置另行排期；不做复杂 RBAC/SSO/多租户。**迁移：唯一 059（旧 054/055/056/057 登记均已被 P5-2/P5-3/P6-2/P11 占用或取代，历史保留）。** 详见 `SYSTEM_MGMT_P12_PLAN.md`、`SYSTEM_MGMT_DEV_HANDOFF.md`、`WEB_SHELL_REVIEW.md`、`WEB_SIDEBAR_COLLAPSE_ANALYSIS.md`、`ACCOUNT_IDENTITY_SPEC.md`、`MINIAPP_ACCOUNT_BINDING_SPEC.md`、`PDA_PERSISTENT_LOGIN_SPEC.md`。
+
+| # | 决定 | 落点 |
 |---|---|---|
-| P12-1 | ID-1 账号身份后端 | 渠道会话 TTL、OpenID 绑定表、重置解绑、队列账号、审计；迁移 **057**（原登记 054 已由 P5-2 占用，055/056 已由 P5-3 占用，见「P5-2」P52-9、「P5-3」P53-13 与本段迁移更正；历史保留） |
-| P12-2 | SM-1 系统管理 IA | 3 入口：操作记录/账号管理/系统维护 |
-| P12-3 | OPS-1 系统维护页 | 4 tabs/URL：健康/备份恢复/会计期间/高级 |
-| P12-4 | MP-1 小程序绑定 | OpenID 绑定/静默登录/解绑；小程序解冻后 |
-| P12-5 | PDA-1 PDA 持久化登录 | 7 天无操作/30 天服务端上限、操作中不踢、队列不清；PDA 解冻后 |
-| P12-6 | SHELL-1 Web 壳 | 展开 208px 六组标题/当前组展开；折叠 64px 六组图标 + hover/focus 浮层；环境标识 topbar；面包屑带组；不做全局搜索/新建；SM-1 菜单数据后验收 |
+| P12D-1 | **范围与冻结**：P12-1/2/3/6 在本批；P12-4/P12-5 端侧冻结、不建实现任务卡、不进候选/验收/L3；B9 排除。P12-1 的 `/miniapp/*` 只是服务端能力，不宣称小程序可绑定登录；PDA 30d 仅服务端预留，不宣称端到端持久登录可用。 | `SYSTEM_MGMT_P12_PLAN` §1；`MINIAPP_ACCOUNT_BINDING_SPEC`；`PDA_PERSISTENT_LOGIN_SPEC` |
+| P12D-2 | **系统管理 IA/计数**：3 入口 `/audit`、`/system/accounts`、`/maintenance?tab=health\|backup\|period\|advanced`；账号管理独立可见页（admin）；operator 只保留 `/audit`。**P12 后 40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7**；唯一新增路由 `/system/accounts`；不新增隐藏路由/第三级菜单/权限点。 | `SYSTEM_MANAGEMENT_GROUP_REVIEW` §2/§5；`PAGE_INVENTORY`；`WEB_UX_SPEC` §1/§14.17 |
+| P12D-3 | **系统维护 4 tabs**：`health\|backup\|period\|advanced` 写 URL，默认 health；`?tab=accounts` → `/system/accounts`、`?tab=bucket-switch` → `?tab=advanced`（replace）；未知 tab → 健康；健康总体状态 +「未接入」；备份恢复独立危险入口；期间影响说明；高级库存切换默认折叠、仅 admin、现有前置条件不放宽。 | `SYSTEM_MANAGEMENT_GROUP_REVIEW` §5/§6；`WEB_UX_SPEC` §14.17 |
+| P12D-4 | **账号管理页**：列表 用户名/姓名/角色/状态/最近登录/小程序（已绑定/未绑定/未接入）/操作；新建抽屉、调整角色、停用/启用、重置密码（全端失效 + 小程序重新绑定）、解绑微信（危险二次确认）；不显示 OpenID；保持最后启用管理员/不能停用自己/不可删除；operator 中文 403。 | `SYSTEM_MANAGEMENT_GROUP_REVIEW` §6.2；`MULTI_USER_SPEC` §11 |
+| P12D-5 | **操作记录增强**：顶部结论、快捷分类 业务操作/账号与安全/配置变更/全部、默认近 7 天、列表/时间线/详情/导出；只读，不提供删除/清理；原始值只在登录态详情折叠区脱敏展示。operator 的查询/导出按 041 现状保留，P12 不收紧。 | `SYSTEM_MANAGEMENT_GROUP_REVIEW` §6.1；`MULTI_USER_SPEC` §11.3 |
+| P12D-6 | **会话 TTL**：契约集中 `SESSION_TTL_MS={web:8h,miniapp:8h,pda:30d}`；登录按渠道写 `expires_at`；`authenticate` 继续校验 expires/disabled/epoch；`sessions` 不加列；PDA 30d 为服务端预留。 | `ACCOUNT_IDENTITY_SPEC` §2 |
+| P12D-7 | **迁移 059**：唯一迁移 `account_wechat_binding`（`openid_hash` active 必填/revoked 置 NULL、`status` active/revoked、`UNIQUE(owner_id,appid)`、`UNIQUE(appid,openid_hash)`、状态 CHECK）；up 表存在拒绝、down 有任意绑定行拒绝；**118 文件/59 组/最新 059**；不新增 `scan_facts.account`/`scan_submissions.account`；PDA Room 迁移归 P12-5。 | `ACCOUNT_IDENTITY_SPEC` §3/§8；`SYSTEM_MGMT_P12_PLAN` §4.3 |
+| P12D-8 | **OpenID 绑定**：只存 HMAC-SHA256；`/miniapp/login` 未绑定 409 `MINIAPP_BIND_REQUIRED`、`/miniapp/bind` 首绑、`/miniapp/unbind` 本人解绑、`/accounts/:username/unbind-wechat` 管理员解绑；冲突 409 不覆盖；appid/secret/HMAC key 只走环境；未配置 503；绑定/登录沿用登录限流；测试用 code2Session 替身。 | `ACCOUNT_IDENTITY_SPEC` §3–§5 |
+| P12D-9 | **重置/停用/启用/解绑联动**：重置同一事务改密 + epoch+1 + 删全部会话 + 绑定 revoked；停用删会话、绑定保留但 403；启用不恢复会话；管理员/本人解绑只删 miniapp 会话、保留 Web/PDA；审计分别记 `wechatBindingRevoked`/`sessionsRevoked:'miniapp'`。 | `ACCOUNT_IDENTITY_SPEC` §4/§5/§7 |
+| P12D-10 | **队列账号归属（服务端）**：`scan_facts.recorded_by` 即归属；原账号重传幂等、异账号重传 409 `SCAN_FACT_OWNER_MISMATCH` 零写入；幂等键 `scope:actor:key` 隔离；不提供管理员改归属接口；PDA 本地 Room/换账号提示归 P12-5。 | `ACCOUNT_IDENTITY_SPEC` §6 |
+| P12D-11 | **审计**：新增 `account.wechat.bind`/`account.wechat.unbind`；`auth.login` 增 `method`；重置/停用记录绑定与会话撤销；不记录 OpenID/hash/密码/token/session_key；操作记录把绑定事件归“账号与安全”。 | `ACCOUNT_IDENTITY_SPEC` §7；`MULTI_USER_SPEC` §7 |
+| P12D-12 | **旧库与契约**：059 未应用时 `GET /accounts` 可用且 `miniappAvailable:false`（显示“未接入”），`reset-password`/`unbind-wechat`/`/miniapp/*` 409 `SCHEMA_NOT_MIGRATED`，新建/停用/启用/改角色继续可用；不 500；契约加 `miniappBound/miniappAvailable/miniappLastLoginAt`；`npm run openapi` 同步。 | `ACCOUNT_IDENTITY_SPEC` §8；`SYSTEM_MGMT_P12_PLAN` §4.8 |
+| P12D-13 | **Web 壳**：展开 208 六组文字 + 无记忆只展开当前组；折叠 64 只显示 **6 个分组图标** + hover/focus/click 浮层（图标/中文名/badge/active、键盘/触摸）；环境芯片移 topbar（本地验证/生产，只用 token）；面包屑 `工作台 › 业务组 › 当前页`；消息/账号菜单保留；**不做**全局搜索/命令面板、topbar 新建、第二行、帮助/语言/应用切换。 | `WEB_SHELL_REVIEW` §4–§6；`WEB_UX_SPEC` §1.1/§14.17 |
+| P12D-14 | **计数/迁移不变量**：40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7；业务页 38 = 23 侧栏 + 2 页头 + 13 隐藏；迁移 118 文件（59 组）/最新 059；`sidebar-ia` 同步 23 项与 40/15；B9 零实现，将来 41/15/24/7。 | `PAGE_INVENTORY`；`WEB_UX_SPEC` §1；`IMPLEMENTATION_PLAN`「P12」 |
+| P12D-15 | **测试/验证**：P12-1 迁移 up/down/再 up、TTL/disabled/epoch、绑定/冲突/重置解绑、队列异账号 409、审计、旧库 409；P12-2 3 入口/账号页/角色/重定向/操作记录；P12-3 4 tabs/URL/默认/危险区；P12-6 208/64 六组/浮层/环境 chip/面包屑/双宽；**不得删断言/放宽阈值/加 retries/sleep/fixme**；新增/改名 spec 先同步 `impact-map`。 | `SYSTEM_MGMT_P12_PLAN` §9；`TEAM_TEST_GOVERNANCE` §22 |
+| P12D-16 | **设计理念审计**：组级 L3 前由非实现者审 `/audit`、`/system/accounts`、`/maintenance` 4 tabs 与壳展开/折叠；参考图非像素稿；aligned/acceptable deviation/principle gap；principle gap 未关闭不得 L3；截图 `.local/evidence/p12-visual/`、报告 `.local/p12-visual-audit.md`（不进 Git）；**审计通过 ≠ L3 通过 ≠ 可合并**。 | `AGENTS.md`「P12 组级 L3」；`TEAM_TEST_GOVERNANCE` §22 |
+| P12D-17 | **组级 L3/候选冻结**：P12 为合并发布单元；子批只做冒烟 + 定向验证、禁止完整 test/E2E；组末在含 **P6…P12 累计代码 + closeout docs** 的候选 SHA 上跑一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；closeout docs 入候选、L3 后不追加（含 docs）；失败冻结/分类/隔离、repeat5 不覆盖首次失败、修复落新 SHA 重做完整 L3；同 SHA 一次、每批默认最多 2 次、第 3 次须批准；数字/证据只落 `.local`。 | `AGENTS.md`「P12 组级 L3」；`TEAM_TEST_GOVERNANCE` §22 |
+| P12D-18 | **不做/纪律**：不写 P12-4/P12-5 端侧；不实现 B9；不新增权限点/角色；不改库存/单据/审计写链、库存切换业务口径、报表组；不引入新 UI 库/字体；不写主工作区；不合并/不 push；requirements 门禁只改文档，不写产品/测试/迁移。 | `SYSTEM_MGMT_P12_PLAN` §11；`AGENTS.md` 红线 |
 
-已定稿：系统管理 3 入口、账号管理独立页、系统维护 4 tabs/URL；SHELL-1 展开/折叠六组、环境标识 topbar、面包屑带组；小程序 OpenID 绑定账号且不采集昵称/头像/手机号；PDA 7/30 天、操作中不踢、队列不清；密码重置撤销全部会话并解绑小程序；打印配置仍留资料与配置另行排期；不做复杂 RBAC/SSO/多租户。迁移：**2026-12-07 更正**——master 已含 P5-1 的 **053**、P5-2 的 **054**；P5-3 占 **055/056**；本包 P12-1 从 **057** 起（原登记「从 054 起」由 P52-9 取代、「从 055 起」由 P53-13 取代，历史保留）。PDA Room 本地 schema 单独迁移。详见 `SYSTEM_MGMT_P12_PLAN.md`、`SYSTEM_MGMT_DEV_HANDOFF.md`、`WEB_SHELL_REVIEW.md`、`WEB_SIDEBAR_COLLAPSE_ANALYSIS.md`、`ACCOUNT_IDENTITY_SPEC.md`、`MINIAPP_ACCOUNT_BINDING_SPEC.md`、`PDA_PERSISTENT_LOGIN_SPEC.md`。
+规则：①本条登记 P12 可执行口径与子批拆分，**不替代实现与验收**；②与 `SYSTEM_MANAGEMENT_GROUP_REVIEW`、`WEB_SHELL_REVIEW`、`ACCOUNT_IDENTITY_SPEC`、`MINIAPP_ACCOUNT_BINDING_SPEC`、`PDA_PERSISTENT_LOGIN_SPEC`、`MULTI_USER_SPEC` 及 Q2/Q5 等既有决议一致；③计数以 `apps/web/config/routes.ts` 与 `SIDEBAR_GROUPS` 实测为准（基线 39/15/22/7，P12 目标 40/15/23/7，实施后必须实测复核）；迁移以 `apps/api/migrations` 实测为准（118，最新 059）；④P12-1 只改账号/会话/绑定/队列归属与审计事件，不改库存/单据/审计写链；⑤**P12-4/P12-5 冻结、B9 排除**，不得以本卡作为端侧或 `/print-config` 实现授权；⑥P12 组级 L3 只按 P12D-17 执行，数字/证据只落 `.local`，仓库内文档不预写当次 L3 结论；⑦未实现前不得写成已完成，不得声称绑定可用/PDA 持久登录可用/TTL 已生效。
 
 ## P5-1 趟次、改货与余量（生效，2026-12-06 t1 设计口径；实现待 t2/t3/t4）
 

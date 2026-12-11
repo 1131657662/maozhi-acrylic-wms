@@ -1,6 +1,7 @@
-# PDA 持久化登录 · 规格（定稿）
+# PDA 持久化登录 · 规格（P12-5 冻结）
 
-> **状态：方案定稿（2026-12-06），待开发登记；未实现。**
+> **状态：P12-5 端侧冻结（2026-12-11 P12 requirements 定稿）；不在 P12 本批实现。**
+> P12-1 只在服务端预留 **PDA 30 天**会话上限；PDA `AUTH_POLICY`、`SessionStore`、`ApiClient`、Room `account` 列、7 天无操作、401 延迟登录、队列恢复与 M71 真机验收均归 **P12-5**，解冻后另批实现与验收。
 > 目标：PDA 首次联网登录后长期保持登录；无操作才过期；运行中的扫码/提交不因登录过期被中断；本机待上传数据永不因登出丢失。
 > 关联：`AUTH_POLICY.sessionMs=8h`、`SessionStore.kt`、`ApiClient.kt`、`DEVICE_ENDPOINT_SPEC.md` §5.3、`MINIAPP_ACCOUNT_BINDING_SPEC.md`。
 > 后端账号/会话/队列归属规范：[ACCOUNT_IDENTITY_SPEC.md](ACCOUNT_IDENTITY_SPEC.md)。
@@ -182,9 +183,13 @@ localIdleExpiresAt   lastActivityAt + 7 天
 
 这些都要在实现批处理，不在本分析里改代码。
 
+> **P12 口径（2026-12-11）**：上表全部是 **P12-5** 的端侧范围，本批冻结、不改 `apps/pda` 与 Room schema；P12-1 只做服务端 30 天 TTL 预留（`ACCOUNT_IDENTITY_SPEC` §2.2），不改变 PDA 客户端行为。
+
 ---
 
 ## 8. 验收
+
+> **本清单归 P12-5，P12 本批不验收、不宣称通过。** P12-1 只验收服务端按渠道 TTL（含 PDA 30 天预留）与重置/停用立即失效。
 
 - 首次联网登录后，杀进程/重启 PDA 仍保持登录；
 - 无操作 7 天后，冷启动/回前台提示重新登录；
@@ -210,4 +215,6 @@ localIdleExpiresAt   lastActivityAt + 7 天
 - 同一账号多台 PDA：现有会话模型允许多个会话，本版不改；
 - 队列记录必须绑定账号；不同账号不得续传旧队列。
 
-> 本文为定稿规格，未改代码、未新增迁移；待开发登记。
+> P12-5 冻结：以上端侧口径不变，但本批不实现；P12-1 不提供 PDA 本地 Room 迁移，亦不改 401 处理。
+
+> 本文为 P12-5 冻结规格，未改代码、未新增迁移；P12 本批只引用其服务端 TTL 部分。
