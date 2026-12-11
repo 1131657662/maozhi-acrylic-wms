@@ -8,7 +8,12 @@ export interface MasterReference {
   kind: string;
   documentNo: string;
 }
-export async function masterReferences(db: Database, catalog: MasterCatalog, code: string): Promise<MasterReference[]> {
+/** 只收集进行中单据引用（不判定库存归属，不抛错）；停用校验与只读引用摘要共用。 */
+export async function collectMasterReferences(
+  db: Database,
+  catalog: MasterCatalog,
+  code: string,
+): Promise<MasterReference[]> {
   const references: MasterReference[] = [];
   const product = catalog === 'products';
   const owner = catalog === 'owners' || catalog === 'suppliers';
@@ -40,15 +45,6 @@ export async function masterReferences(db: Database, catalog: MasterCatalog, cod
   }
   if (product || catalog === 'warehouses') references.push(...(await inventoryReferences(db, { product, code })));
   if (owner) {
-    const table = await stockReadTable(db);
-    const stock = await db.get(
-      `SELECT 1 FROM ${table} WHERE owner_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1`,
-      [code],
-    );
-    const bucket = (await stockBucketsReady(db))
-      ? await db.get('SELECT 1 FROM stock_buckets WHERE owner_code=? AND is_shadow=0 AND pieces>0 LIMIT 1', [code])
-      : null;
-    if (stock || bucket) throw new AppError('OWNER_HAS_STOCK', '货主仍有库存，不能停用', 422);
     if (await p3_0eReady(db)) {
       const rows = await db.all(
         `SELECT DISTINCT t.number AS documentNo FROM cycle_counts t
@@ -61,6 +57,38 @@ export async function masterReferences(db: Database, catalog: MasterCatalog, cod
       references.push(...rows.map((row) => ({ kind: 'cycle_count', documentNo: String(row.documentNo) })));
     }
   }
+  return references;
+}
+
+/** 货主是否仍有库存（聚合包吨或实桶件数）；停用校验与只读摘要共用。 */
+export async function ownerHasStock(db: Database, code: string): Promise<boolean> {
+  const stock = await db.get(
+    `SELECT 1 FROM ${await stockReadTable(db)} WHERE owner_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1`,
+    [code],
+  );
+  const bucket = (await stockBucketsReady(db))
+    ? await db.get('SELECT 1 FROM stock_buckets WHERE owner_code=? AND is_shadow=0 AND pieces>0 LIMIT 1', [code])
+    : null;
+  return Boolean(stock || bucket);
+}
+
+/** 仓库是否仍有库存（聚合包吨或实桶件数）。 */
+export async function warehouseHasStock(db: Database, code: string): Promise<boolean> {
+  const stock = await db.get(
+    `SELECT 1 FROM ${await stockReadTable(db)} WHERE warehouse_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1`,
+    [code],
+  );
+  const bucket = (await stockBucketsReady(db))
+    ? await db.get('SELECT 1 FROM stock_buckets WHERE warehouse_code=? AND is_shadow=0 AND pieces>0 LIMIT 1', [code])
+    : null;
+  return Boolean(stock || bucket);
+}
+
+/** 停用校验（P1）：货主仍有库存不能停用；单据引用由调用方统一 422 返回。 */
+export async function masterReferences(db: Database, catalog: MasterCatalog, code: string): Promise<MasterReference[]> {
+  const references = await collectMasterReferences(db, catalog, code);
+  if ((catalog === 'owners' || catalog === 'suppliers') && (await ownerHasStock(db, code)))
+    throw new AppError('OWNER_HAS_STOCK', '货主仍有库存，不能停用', 422);
   return references;
 }
 async function inventoryReferences(
@@ -110,14 +138,6 @@ export async function assertMasterUnused(db: Database, catalog: MasterCatalog, c
       total: references.length,
       truncated: false,
     });
-  if (
-    catalog === 'warehouses' &&
-    ((await db.get(
-      `SELECT 1 FROM ${await stockReadTable(db)} WHERE warehouse_code=? AND source_del_flag=0 AND (packages<>0 OR weight_tonnes<>0) LIMIT 1`,
-      [code],
-    )) ||
-      ((await stockBucketsReady(db)) &&
-        (await db.get('SELECT 1 FROM stock_buckets WHERE warehouse_code=? AND is_shadow=0 AND pieces>0 LIMIT 1', [code]))))
-  )
+  if (catalog === 'warehouses' && (await warehouseHasStock(db, code)))
     throw new AppError('WAREHOUSE_HAS_STOCK', '仓库仍有库存，不能停用', 422);
 }

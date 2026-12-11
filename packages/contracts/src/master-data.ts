@@ -59,6 +59,8 @@ export const ownerPreferredPickModeOptions = [
   { value: 'manual', label: '手工' },
 ] as const;
 export const masterItemsSchema = z.array(masterItemSchema);
+/** P11-1 数据质量筛选：与 `GET /master/summary` 的 quality 计数同口径。 */
+export const masterQualityFilterSchema = z.enum(['missing-category', 'missing-contact', 'duplicate-name']);
 export const masterListQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(20),
@@ -75,6 +77,7 @@ export const masterListQuerySchema = z.strictObject({
   packageType: z.string().trim().max(100).default(''),
   packageColor: z.string().trim().max(100).default(''),
   unit: z.string().trim().max(16).default(''),
+  quality: masterQualityFilterSchema.optional(),
 });
 export const masterPageSchema = z.object({
   items: masterItemsSchema,

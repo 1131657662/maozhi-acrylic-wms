@@ -16,6 +16,7 @@ const p5_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_3Capability = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_3Catalog = new WeakMap<object, { version: number; ready: boolean }>();
 const p6_2 = new WeakMap<object, { version: number; ready: boolean }>();
+const p11Config = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -178,5 +179,19 @@ export async function p62Ready(db: Database): Promise<boolean> {
       (await db.get("SHOW COLUMNS FROM exception_packages LIKE 'product_model_snapshot'")),
   );
   p6_2.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 058 (P11)：业务字典表 + 导入 job 的 skipped_rows/kind/action 扩展。
+// 旧库（未应用 058）字典接口与 5 类新导入 fail closed 409；商品表单降级自由文本、保存不做字典校验。
+export async function masterConfigReady(db: Database): Promise<boolean> {
+  const cached = p11Config.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(
+    (await db.get("SHOW TABLES LIKE 'master_options'")) &&
+      (await db.get("SHOW COLUMNS FROM master_import_jobs LIKE 'skipped_rows'")) &&
+      (await db.get("SHOW COLUMNS FROM master_import_rows LIKE 'action'")),
+  );
+  p11Config.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

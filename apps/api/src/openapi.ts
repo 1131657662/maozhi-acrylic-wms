@@ -176,7 +176,7 @@ export const operations: Operation[] = [
   {
     method: 'get',
     path: '/document-numbering',
-    summary: 'RK/CK 编号规则与非占号预览（北京时间）',
+    summary: 'RK/CK/GZ 编号规则与非占号预览（北京时间）；3 类只读，GZ 只预览不发号',
     response: numberingRulesSchema,
     channel: 'web',
   },

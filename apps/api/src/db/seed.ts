@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import type { Database } from './mysql.ts';
 import { seedMasters } from './seed-masters.ts';
 import { seedScanCatalog } from './seed-catalog.ts';
@@ -15,10 +16,23 @@ export async function seedFromSamples(db: Database, password: string): Promise<v
     await tx.run('INSERT INTO app_meta(meta_key,value) VALUES(?,?)', ['identity', identity]);
     await tx.run('INSERT INTO owner(username,password_hash) VALUES(?,?)', ['owner', passwordHash]);
     await seedMasters(tx, now);
+    await seedBaselineOptions(tx);
     await seedScanCatalog(tx, now);
     await seedHistory(tx, now);
     await backfillSeedSearchText(tx);
   });
+}
+
+/** P11-2：058 之后演示库预置 baseline 计量单位（KG/件）；不迁移存量自由文本。 */
+async function seedBaselineOptions(db: Database): Promise<void> {
+  if (!(await db.get("SHOW TABLES LIKE 'master_options'"))) return;
+  for (const [name, displayOrder] of [['KG', 10], ['件', 20]] as const)
+    await db.run(
+      `INSERT INTO master_options(id,type,name,display_order,active,memo,created_at,updated_at)
+       VALUES(?,?,?,?,1,NULL,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+       ON DUPLICATE KEY UPDATE id=id`,
+      [randomUUID(), 'unit', name, displayOrder],
+    );
 }
 
 async function ensureEmpty(db: Database): Promise<void> {

@@ -38,6 +38,9 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
         'INSERT INTO master_suppliers(code,name,active,created_at,updated_at,source_del_flag) VALUES(?,?,?,?,?,?)',
         ['DEMO-SUPPLIER', '合成货主', 1, '2026-11-07 00:00:00.000', '2026-11-07 00:00:00.000', 0],
       );
+    // P11-2：058 之后种子库预置 baseline 计量单位（与既有 productUnitOptions 一致）。
+    // 只补测试/演示基线，不迁移商品自由文本；存量映射仍由 admin 显式逐项执行。
+    await seedBaselineOptions(tx);
     if (productIdentity)
       await tx.run(
         `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag)
@@ -81,6 +84,20 @@ export async function seedDemo(db: Database, password: string): Promise<void> {
     await seedOwnerCatalog(tx, entries);
     await backfillSeedSearchText(tx);
   });
+}
+
+async function seedBaselineOptions(db: Database): Promise<void> {
+  if (!(await db.get("SHOW TABLES LIKE 'master_options'"))) return;
+  // 只给 E2E 临时库补 baseline（P5-3 表单需要可选 KG）；API 单测库保持字典为空，
+  // 避免 058 down 守卫把种子行当成「字典业务证据」而拒绝旧迁移链演练。
+  if (!(await isRecordedE2eDatabase(db))) return;
+  for (const [name, displayOrder] of [['KG', 10], ['件', 20]] as const)
+    await db.run(
+      `INSERT INTO master_options(id,type,name,display_order,active,memo,created_at,updated_at)
+       VALUES(?,?,?,?,1,NULL,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+       ON DUPLICATE KEY UPDATE id=id`,
+      [randomUUID(), 'unit', name, displayOrder],
+    );
 }
 
 async function seedOwnerCatalog(db: Database, legacyEntries: CatalogEntry[]): Promise<void> {

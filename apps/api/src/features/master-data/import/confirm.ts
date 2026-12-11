@@ -1,5 +1,6 @@
 import {
   masterImportConfirmSchema,
+  requiresMasterConfigMigration,
   type MasterImportConfirm,
   type MasterImportKind,
 } from '@wms/contracts';
@@ -8,19 +9,24 @@ import { isoDate, sqlDate } from '../../../db/dates.ts';
 import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { createBatch } from '../../batches/service.ts';
+import { createContact } from '../contacts-write.ts';
 import { createMasterItem } from '../service.ts';
+import { createVehicle } from '../vehicles.ts';
 import { clip, parseJson } from './cells.ts';
 import { requireMasterImportReady } from './readiness.ts';
 import type { ImportPayload } from './types.ts';
 
 function payloadOf(row: Row): ImportPayload {
   const payload = parseJson<ImportPayload>(row.payload_json);
-  if (
-    !payload ||
-    typeof payload.ownerCode !== 'string' ||
-    typeof payload.name !== 'string' ||
-    typeof payload.model !== 'string'
-  )
+  if (!payload || typeof payload.name !== 'string' || typeof payload.model !== 'string')
+    throw new AppError('MASTER_IMPORT_JOB_INVALID', '导入任务数据不完整，请重新上传并预览', 409);
+  return payload;
+}
+
+/** P11-1 新增 5 类的行数据：没有 ownerCode（分类/仓库/客户/货主/车辆不按货主导入）。 */
+function catalogPayloadOf(row: Row): ImportPayload {
+  const payload = parseJson<ImportPayload>(row.payload_json);
+  if (!payload || typeof payload.name !== 'string')
     throw new AppError('MASTER_IMPORT_JOB_INVALID', '导入任务数据不完整，请重新上传并预览', 409);
   return payload;
 }
@@ -49,23 +55,76 @@ function isExpired(value: unknown): boolean {
 
 function confirmRow(row: Row) {
   const payload = payloadOf(row);
-  const status = String(row.outcome) === 'created' ? ('created' as const) : ('error' as const);
+  const action = String(row.action);
+  const status =
+    action === 'skip'
+      ? ('skipped' as const)
+      : String(row.outcome) === 'created'
+        ? ('created' as const)
+        : ('error' as const);
   return {
     row: Number(row.row_no),
     status,
-    message: status === 'error' ? String(row.outcome_message ?? row.message ?? '导入失败') : undefined,
+    message: status === 'created' ? undefined : String(row.outcome_message ?? row.message ?? '导入失败'),
     warning: row.warning ?? undefined,
-    owner: clip(payload.ownerName, 200),
-    name: clip(payload.name, 200),
-    model: clip(payload.model, 200),
+    owner: payload.ownerName ? clip(payload.ownerName, 200) : undefined,
+    name: payload.name === '' ? undefined : clip(payload.name, 200),
+    model: payload.model === '' ? undefined : clip(payload.model, 200),
+    code: payload.code ? clip(payload.code, 64) : undefined,
+    plate: payload.plate ? clip(payload.plate, 100) : undefined,
     batchNo: payload.batchNo === undefined ? undefined : clip(payload.batchNo, 64),
     productAction: row.product_action === null ? undefined : (String(row.product_action) as 'create' | 'reuse'),
   };
 }
 
+/** 新增 5 类基础资料：按 kind 只创建对应目录，不建单据、不写库存/流水。 */
+async function createCatalogRow(tx: Database, kind: MasterImportKind, payload: ImportPayload, actor: Actor) {
+  const base = { name: payload.name, memo: payload.memo ?? null };
+  if (kind === 'categories') {
+    if (!payload.code) throw new AppError('MASTER_IMPORT_ROW_INVALID', '分类编码为空，请重新预览', 422);
+    // 分类只有编码/名称（没有备注列），不能带 memo 键，否则字段白名单 422。
+    await createMasterItem(tx, 'categories', { code: payload.code, name: payload.name }, actor);
+    return;
+  }
+  if (kind === 'warehouses') {
+    await createMasterItem(
+      tx,
+      'warehouses',
+      { ...base, contact: payload.contact ?? null, phone: payload.phone ?? null, address: payload.address ?? null },
+      actor,
+    );
+    return;
+  }
+  if (kind === 'customers' || kind === 'owners') {
+    const created = await createMasterItem(tx, kind, base, actor);
+    if (payload.contact || payload.phone || payload.address) {
+      if (!payload.contact) throw new AppError('MASTER_IMPORT_ROW_INVALID', '填写电话或地址时联系人必填', 422);
+      await createContact(
+        tx,
+        {
+          partyType: kind === 'customers' ? 'customer' : 'owner',
+          partyCode: created.code,
+          name: payload.contact,
+          phone: payload.phone ?? null,
+          address: payload.address ?? null,
+        },
+        actor,
+      );
+    }
+    return;
+  }
+  if (!payload.plate) throw new AppError('MASTER_IMPORT_ROW_INVALID', '车牌为空，请重新预览', 422);
+  await createVehicle(
+    tx,
+    { plate: payload.plate, driver: payload.driver ?? null, phone: payload.phone ?? null, memo: payload.memo ?? null },
+    actor,
+  );
+}
+
 /**
- * 确认（P2-6）：单事务重放预览通过行，重复确认返回首次结果。
- * 只调用 createMasterItem/createBatch（商品/批次主数据 + 审计 + 字段索引），不写单据与库存。
+ * 确认（P2-6/P11-1）：单事务重放预览通过行，重复确认返回首次结果。
+ * 只调用 createMasterItem/createContact/createVehicle/createBatch（基础资料 + 审计），
+ * 重复键行按「跳过」报告、错误行不落库；不写单据与库存。
  */
 export async function confirmMasterImport(
   db: Database,
@@ -74,12 +133,15 @@ export async function confirmMasterImport(
   actor: Actor,
 ): Promise<MasterImportConfirm> {
   await requireMasterImportReady(db);
+  const catalogKind = requiresMasterConfigMigration(kind);
   return db.transaction(async (tx) => {
     const job = await tx.get('SELECT * FROM master_import_jobs WHERE id=? FOR UPDATE', [jobId]);
     if (!job) throw new AppError('MASTER_IMPORT_JOB_NOT_FOUND', '导入任务不存在或已清理，请重新上传并预览', 404);
     if (String(job.kind) !== kind) throw new AppError('MASTER_IMPORT_KIND_MISMATCH', '导入任务类型不匹配', 409);
     if (String(job.status) === 'confirmed') {
-      const replay = masterImportConfirmSchema.safeParse(parseJson(job.result_json));
+      const raw = parseJson<Record<string, unknown>>(job.result_json);
+      // 058 之前的确认结果为历史证据：旧结果没有 skipped 字段，按 0 兼容读取。
+      const replay = masterImportConfirmSchema.safeParse({ skipped: 0, ...(raw ?? {}) });
       if (!replay.success) throw new AppError('MASTER_IMPORT_JOB_INVALID', '导入结果不完整，请重新预览', 409);
       return replay.data;
     }
@@ -93,10 +155,15 @@ export async function confirmMasterImport(
     let created = 0;
     const createdProductKeys = new Set<string>();
     for (const row of rows) {
-      if (String(row.action) !== 'create') continue;
-      const payload = payloadOf(row);
+      const action = String(row.action);
+      // 跳过行不落 outcome（保持暂存时的原因），确认结果按 action='skip' 展示。
+      if (action === 'skip') continue;
+      if (action !== 'create') continue;
       try {
-        if (kind === 'products') {
+        if (catalogKind) {
+          await createCatalogRow(tx, kind, catalogPayloadOf(row), actor);
+        } else if (kind === 'products') {
+          const payload = payloadOf(row);
           await createMasterItem(
             tx,
             'products',
@@ -117,6 +184,7 @@ export async function confirmMasterImport(
           );
           productsCreated += 1;
         } else {
+          const payload = payloadOf(row);
           const productKey = `${payload.ownerCode}\u0000${payload.name}\u0000${payload.model}`;
           let product = await productBySku(tx, payload);
           if (!product) {
@@ -161,6 +229,7 @@ export async function confirmMasterImport(
     const finalRows = await tx.all('SELECT * FROM master_import_rows WHERE job_id=? ORDER BY row_no', [jobId]);
     const stamp = await tx.get('SELECT UTC_TIMESTAMP(3) AS at');
     const confirmedAt = isoDate(stamp?.at);
+    const skipped = finalRows.filter((row) => String(row.action) === 'skip').length;
     const result = masterImportConfirmSchema.parse({
       jobId,
       kind,
@@ -172,6 +241,7 @@ export async function confirmMasterImport(
       created,
       reused: productsReused,
       failed: Number(job.error_rows),
+      skipped,
       productsCreated,
       productsReused,
       batchesCreated,
@@ -193,6 +263,7 @@ export async function confirmMasterImport(
         created: result.created,
         reused: result.reused,
         failed: result.failed,
+        skipped: result.skipped,
         productsCreated: result.productsCreated,
         productsReused: result.productsReused,
         batchesCreated: result.batchesCreated,

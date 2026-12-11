@@ -16,15 +16,53 @@ import {
   vehicleListQuerySchema,
   createVehicleSchema,
   updateVehicleSchema,
+  masterSearchQuerySchema,
+  masterSearchResultSchema,
+  masterSummarySchema,
+  masterReferenceSummarySchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 import { batchOperations } from '../batches/openapi.ts';
 import { customFieldOperations } from '../custom-fields/openapi.ts';
 import { masterImportOperations } from './import/openapi.ts';
 import { ownerCapabilityOperations } from '../owner-capability/openapi.ts';
+import { masterOptionOperations } from './options/openapi.ts';
 
 const routes: Operation[] = [
   ...ownerCapabilityOperations,
+  ...masterOptionOperations,
+  {
+    method: 'get',
+    path: '/summary',
+    summary: '基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表',
+    response: masterSummarySchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/search',
+    summary: '跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码',
+    query: masterSearchQuerySchema,
+    response: masterSearchResultSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/{catalog}/export',
+    summary:
+      '导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）',
+    query: masterListQuerySchema,
+    response: z.string(),
+    responseMedia: 'text/csv',
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/{catalog}/{code}/references',
+    summary: '停用前引用摘要（只读）：进行中单据清单 + 商品数 + 库存包吨/桶件数；不替代停用 422',
+    response: masterReferenceSummarySchema,
+    channel: 'web',
+  },
   {
     method: 'get',
     path: '/exports/products',

@@ -17,6 +17,15 @@ test('首次启用扫描完整历史格式及软删号，保留无法解析的�
     await db.run('UPDATE inbound_receipts SET source_del_flag=1 WHERE id=?', [old.id]);
     await createInbound(db, { ...newReceipt(), receiptNo: `RK-${date}-invalid-9999` }, randomUUID(), actor);
     const before = await listNumbering(db);
+    // P11-2：业务配置·单据编号规则只读展示 3 类 RK/CK/GZ；GZ 只预览不占号。
+    assert.deepEqual(
+      before.map((rule) => [rule.kind, rule.prefix]),
+      [
+        ['inbound', 'RK'],
+        ['outbound', 'CK'],
+        ['correction', 'GZ'],
+      ],
+    );
     assert.equal(before[0]!.preview, `RK-${date}-089`);
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM document_number_rules'))?.n), 0);
     const current = await createInbound(db, newReceipt(), randomUUID(), actor);

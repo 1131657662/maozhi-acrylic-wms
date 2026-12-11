@@ -15,6 +15,7 @@ import { refreshMasterSearchText } from './search-text-write.ts';
 import { customFieldsJson, resolveCustomFieldValues } from '../custom-fields/values.ts';
 import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 import { productRequiredIssues } from '../owner-capability/service.ts';
+import { assertProductOptionValues } from './options/service.ts';
 export { listMasterItems, readMasterItem } from './read.ts';
 
 interface ProductIdentity {
@@ -152,6 +153,8 @@ export async function createMasterItem(
       const payload = { catalog, ...input };
       const replay = key ? await replayCommand(tx, 'master.create', key, payload, actor, masterItemSchema) : undefined;
       if (replay) return replay;
+      // P11-9：商品四字段的新值必须是启用字典项（旧库未应用 058 时降级为自由文本，不做校验）。
+      if (product) await assertProductOptionValues(tx, input, null);
       let code: string;
       if (product) {
         // 商品身份 = 货主 + 品名 + 规格；id 是内部 UUID，code 只是内部兼容别名（新商品等于 id）。
@@ -214,6 +217,8 @@ export async function updateMasterItem(
       if (catalog === 'owners' && input.active === false && Number(row.is_default) === 1)
         throw new AppError('DEFAULT_OWNER_REQUIRED', '默认货主不能停用', 422);
       if (catalog === 'products') {
+        // 未变动的历史自由文本豁免；只校验本次新填/变更的值（P11-9）。
+        await assertProductOptionValues(tx, input, row);
         // 货主与 UUID 身份不可改：不提供入口，尝试修改一律 422（P2_SPEC §3.2）。
         if (input.ownerCode !== undefined && input.ownerCode !== String(row.owner_code))
           throw new AppError('PRODUCT_OWNER_IMMUTABLE', '商品所属货主不可修改', 422);

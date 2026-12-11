@@ -1,5 +1,7 @@
 import { shanghaiToday, validateCustomFieldValues, type CustomFieldValueDefinition, type MasterImportKind } from '@wms/contracts';
 import type { Database } from '../../../db/mysql.ts';
+import { masterConfigReady } from '../../../db/schema-support.ts';
+import { masterOptionProductColumns, masterOptionTypeLabels, type MasterOptionType } from '@wms/contracts';
 import { clip, isCalendarDate } from './cells.ts';
 import type { Evaluation, EvaluatedRow, ImportPayload, ParsedImportRow } from './types.ts';
 
@@ -39,6 +41,8 @@ export async function evaluateRows(
   active: CustomFieldValueDefinition[],
   productRequired: CustomFieldValueDefinition[],
 ): Promise<Evaluation> {
+  // P11-9：商品导入的新包装/单位值同样要落在启用字典里（旧库未应用 058 时保持自由文本）。
+  const optionNames = kind === 'products' ? await activeOptionNames(db) : null;
   const ownersByName = new Map<string, OwnerCandidate[]>();
   for (const row of await db.all('SELECT code,name,active FROM master_owners')) {
     const name = String(row.name).trim();
@@ -167,6 +171,18 @@ export async function evaluateRows(
       payload.packageColor = cells['包装颜色'] || null;
       payload.strapColor = cells['扎带颜色'] || null;
       payload.unit = cells['单位'] || null;
+      if (optionNames) {
+        const invalid = productOptionIssue(optionNames, {
+          unit: payload.unit,
+          package_type: payload.packageType,
+          package_color: payload.packageColor,
+          strap_color: payload.strapColor,
+        });
+        if (invalid) {
+          fail(invalid);
+          continue;
+        }
+      }
       if (externalCode) plannedExternal.set(key(owner.code, externalCode), parsed.rowNo);
       plannedSku.set(skuKey, parsed.rowNo);
       productsToCreate += 1;
@@ -247,6 +263,33 @@ export async function evaluateRows(
     });
   }
   return { rows: out, productsToCreate, productsToReuse, batchesToCreate };
+}
+
+async function activeOptionNames(db: Database): Promise<Map<MasterOptionType, Set<string>> | null> {
+  if (!(await masterConfigReady(db))) return null;
+  const names = new Map<MasterOptionType, Set<string>>();
+  for (const type of Object.keys(masterOptionProductColumns) as MasterOptionType[])
+    names.set(
+      type,
+      new Set(
+        (await db.all('SELECT name FROM master_options WHERE type=? AND active=1', [type])).map((row) =>
+          String(row.name),
+        ),
+      ),
+    );
+  return names;
+}
+
+function productOptionIssue(
+  names: Map<MasterOptionType, Set<string>>,
+  values: Record<MasterOptionType, string | null>,
+): string | null {
+  for (const [type, allowed] of names) {
+    const value = values[type];
+    if (value && !allowed.has(value))
+      return `${masterOptionTypeLabels[type]}「${value}」不在启用字典中，请先在业务配置中维护`;
+  }
+  return null;
 }
 
 async function liveProductBySku(db: Database, ownerCode: string, name: string, model: string) {
