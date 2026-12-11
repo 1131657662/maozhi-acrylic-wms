@@ -382,3 +382,20 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **R2（本候选）**：`a26de3dd` + `--no-ff` 合并 `codex/p10-test-drift@15b0a339` + closeout docs；在最终候选 SHA 上执行**第 2 次**完整 test + E2E（主/目录分别、`retries=0`、`workers=1`）。若仅剩 FL-09 既有例外，按既有例外记原始数字、不写全绿、不关 FL，并报用户决定；不再自动第 3 次。
 - **既有 FL**：FL-05/09/11/13/14/19/20/21 等状态按本台账保持；FL-22 已由测试修复关闭；FL-09/11/13 与 FL-21 的观察/例外接受不等于关闭。
 - **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**
+
+## P11 资料与配置组（2026-12-11）
+
+### 子批定向/L2（非 L3）
+
+- P11 子批只做 `check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 评审，未跑完整 test/E2E。T2 定向 E2E **63 passed**；T4 catalog **22/22** + p5-3 7/7；T9 定向 E2E 20 passed、API 9/9；T10 主套件 14 spec **65/65**、P11 API **10/10**、preflight/build/typecheck 0；T7 复跑 `master-p11` 9/9、`catalog-query` 1/1。
+- **首跑失败（子批，已关闭）**：T6 独立 L2 首轮发现 F-01（车辆导出被 `:id` 遮蔽，422）/ F-02（customers/owners `export?quality=missing-contact` 500）/ F-03（products `export?cf.*` 422）/ F-04…F-06（low），均**产品缺陷**，T9 `4647f177` 修复后 T10 独立探针 + 新用例复验通过；不属 flaky、不登记 FL 行，按评审 findings 关闭。
+- **既有 FL-09 同族**：P11 子批与 T10 定向集未新增 longtask/性能失败；FL-09 等既有项状态不变。
+
+### 组级 L3 轮次（候选 `codex/p11-candidate`）
+
+- **候选**：`master@51fee3fa` 建 `codex/p11-candidate`，`--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs（含 `P11_ACCEPTANCE`、`DECISION_LOG` P11-21、`PAGE_INVENTORY`/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AGENTS.md`/§21 回写、本台账 P11 段）；工作区 clean。
+- **条件**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；主 4313/5176、目录 4312/5175；先清端口与 `maozhi_test_*`）。
+- **结果记录**：按 P11-21/§21，L3 执行数字、主/目录各自 passed/failed/flaky、失败用例与断言、分类结论**只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）**；本台账只登记轮次、分类与状态，不预写/不追记 L3 数字。
+- **失败处理**：失败即冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p11-l3/<轮次>/`，分类 产品/测试/环境/共享状态 并隔离（单 spec→单用例→`--repeat-each=5`），`repeat5` 不覆盖首次失败；修复落新 SHA 后重做**完整**组级 L3；同 SHA 同条件只允许一次常规 L3。若 L3 失败，FL 行在**新候选 SHA** 的 closeout 回写中登记，不在已冻结候选追加。
+- **既有 FL**：FL-05/09/11/13/14/19/20/21 等状态按本台账保持，本批不关闭任何 FL；既有例外接受 ≠ 关闭。
+- **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、失败/flaky 是否可归因/关闭（本台账）、是否可合并（用户批准 + 验收 + 证据边界）。**组级 L3 通过 ≠ FL 关闭 ≠ 可合并。**

@@ -222,8 +222,10 @@ P11 是**一个合并发布单元**（**资料与配置 MASTER-CONFIG-v1**：P11
 4. **失败先冻结再精准重跑**：失败立即冻结 trace/截图/JSON/API 日志到 `.local/evidence/p11-l3/<轮次>/`（不进 Git），分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；**repeat5 通过不覆盖首次失败**，不得据此关闭 FL 或宣称通过。
 5. **修复后新 SHA 完整 L3**：产品/测试/环境修复都必须落新提交；修复后在**新 SHA** 上重做**完整**组级 L3，不得只重跑失败用例后宣称通过；同 SHA 同条件只允许一次常规组级 L3，每批默认最多 2 次、第 3 次须队长/用户批准并登记原因；禁止反复全量碰绿。
 6. **三个结论分离**：组级 L3 是否通过（SHA/命令/数字）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代；**组级 L3 通过 ≠ FL 关闭 ≠ 可合并**。数字/证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/`。
-7. **范围与不变量**：**唯一迁移 058**（`master_options` + 导入 kind/action/skipped 扩展；P12 顺延 059）；保持六组名称与「组 → 项」层级，「资料与配置」3 项；**打印配置（B9 `/print-config`）不在本批**，不新增该路由/侧栏/API/表/占位页；预期计数 **39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**（实施后实测复核）；不改库存/单据/审计/条码发布/编号发号写链，不新增角色/权限点；不写主工作区；超范围先停下报告。
+7. **范围与不变量**：**唯一迁移 058**（`master_options` + 导入 kind/action/skipped 扩展；P12 顺延 059）；保持六组名称与「组 → 项」层级，「资料与配置」3 项；**打印配置（B9 `/print-config`）不在本批**，不新增该路由/侧栏/API/表/占位页；实测计数 **39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**、迁移 **116 个文件（最新 058）**；不改库存/单据/审计/条码发布/编号发号写链，不新增角色/权限点；不写主工作区；超范围先停下报告。
 8. **合并仍需用户明确批准**：队长只汇总三个结论与证据，不自行 merge/push；不私自合并/push 任一 P11 子批或候选；预览重建需用户明确要求。
+
+**P11 执行现状（2026-12-11 T8）**：P11-1/2 后端 `863bb8da`、Web `cdee09a4`、P11-3 条码 `95ef8348`、修复 `4647f177` 完成；T6 独立 L2 首轮未通过（F-01 high 车辆导出遮蔽、F-02/F-03 medium quality/cf 导出、F-04…F-06 low），T9 修复后 T10 复验 **pass**（主套件 14 spec 65/65、P11 API 10/10、preflight/build/typecheck 0）；T7 Web/UX 评审 **pass** + 设计审计 **aligned**（principle gap 0，2 acceptable deviation、4 low residual，见 `P11_ACCEPTANCE` §5）。候选 `codex/p11-candidate` = `master 51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs，含 **P6+P7+P8+P9+P10+P11 累计代码 + 全部 closeout docs**；实测 **39 path / 15 hideInMenu / 侧栏 22 / 报表 7**、迁移 **116 个文件（最新 058）**、B9 `/print-config` 零实现。组级 L3 在候选 SHA 上执行**一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；数字/证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；合并与预览需用户明确批准。详见 `docs/P11_ACCEPTANCE.md`、`DECISION_LOG` P11-21、`TEAM_TEST_GOVERNANCE` §21.5。
 
 ### 设计理念审计（组级门禁，2026-12-09 生效）
 

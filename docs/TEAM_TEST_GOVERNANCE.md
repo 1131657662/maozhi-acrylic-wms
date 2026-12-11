@@ -506,23 +506,23 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 
 ### 21.4 组级 L3 前检查清单
 
-- [ ] 候选 SHA 包含 P6+P7+P8+P9+P10+P11 累计代码、三子批最新 head 与全部 closeout docs，且工作区干净
-- [ ] 计数实测 **39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**（业务页 37 = 22 侧栏 + 2 页头 + 13 隐藏）；`sidebar-ia` 断言已同步
-- [ ] 迁移实测 **115 个文件、最新 058**；058 up/down/再 up 演练通过；旧库降级（字典 409 / 商品表单自由文本 / 导入 kind 未扩展）已验证；P12 文档已改 059
-- [ ] 「资料与配置」3 项（基础资料/业务配置/条码目录），无第三级菜单；**无 `/print-config` 路由/侧栏/API/表/占位页**
-- [ ] 基础资料 6 页签、字段配置已迁出、商品/批次无页面级切换、页签计数/搜索/质量/导入导出/引用摘要齐备；旧 `?tab=custom-fields` 与 `/system/document-numbering` 重定向不 404
-- [ ] 业务配置 3 页签、字典 4 类（无删除、停用引用、使用次数）、商品校验与历史豁免、存量映射不自动合并、编号只读
-- [ ] 条码目录首屏查询优先、`?manage=1` 管理目录、权限不收紧不新增、候选期扫码仍用当前版本、不逐条改库存
-- [ ] `apps/api` 只增读接口与字典/映射/导入写接口；无库存/单据/审计/条码发布/编号发号写链变化；无新角色/权限点
-- [ ] P11 设计理念审计已完成且无未关闭 principle gap（`.local/p11-visual-audit.md`，非实现者执行，1440/1280 + 关键态）
-- [ ] 子批均已完成 L1/定向验证/评审，没有留到组级 L3 的已知产品失败
-- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
-- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [x] 候选 SHA 包含 P6+P7+P8+P9+P10+P11 累计代码、三子批最新 head 与全部 closeout docs，且工作区干净（`codex/p11-candidate` = `master 51fee3fa` + `--no-ff` 合并 `4647f177`/`b62ef185` + closeout docs）
+- [x] 计数实测 **39 path / 15 hideInMenu / 侧栏 22 / 报表分析 7**（业务页 37 = 22 侧栏 + 2 页头 + 13 隐藏）；`sidebar-ia` 断言已同步
+- [x] 迁移实测 **116 个文件（58 组）、最新 058**（原写 115 为计数口径笔误，按实测回写）；058 up/down/再 up 演练通过；旧库降级（字典 409 / 商品表单自由文本 / 导入 kind 未扩展）已验证；P12 文档已改 059
+- [x] 「资料与配置」3 项（基础资料/业务配置/条码目录），无第三级菜单；**无 `/print-config` 路由/侧栏/API/表/占位页**（全仓 0 命中）
+- [x] 基础资料 6 页签、字段配置已迁出、商品/批次无页面级切换、页签计数/搜索/质量/导入导出/引用摘要齐备；旧 `?tab=custom-fields` 与 `/system/document-numbering` 重定向不 404
+- [x] 业务配置 3 页签、字典 4 类（无删除、停用引用、使用次数）、商品校验与历史豁免、存量映射不自动合并、编号只读
+- [x] 条码目录首屏查询优先、`?manage=1` 管理目录、权限不收紧不新增、候选期扫码仍用当前版本、不逐条改库存
+- [x] `apps/api` 只增读接口与字典/映射/导入写接口；无库存/单据/审计/条码发布/编号发号写链变化；无新角色/权限点
+- [x] P11 设计理念审计已完成且无未关闭 principle gap（`.local/p11-visual-audit.md`，非实现者执行，1440/1280 + 关键态；aligned、principle gap 0）
+- [x] 子批均已完成 L1/定向验证/评审，没有留到组级 L3 的已知产品失败（T6 L2 失败项已由 T9 修复、T10 复验 pass）
+- [x] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
+- [x] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
 - [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
 
-### 21.5 P11 执行状态（2026-12-11 T1）
+### 21.5 P11 执行状态（2026-12-11 T1/T8）
 
-- **requirements 门禁（T1）**：`.local/p11-work` / 分支 `codex/p11-master-config` 从 `master 51fee3fa` 新建；基线实测 **38 path / 14 hideInMenu / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7**、迁移 **114（最新 057）**；主工作区未改。
-- **规格落点**：`DECISION_LOG` P11-1…P11-20、`MASTER_CONFIG_TEAM_ALIGNMENT` §6、`MASTER_DATA_SPEC` §15、`CATALOG_PAGE_SPEC` §18、`NUMBERING_SPEC` §7、`WEB_UX_SPEC` §14.16、`PAGE_REDESIGN_SPEC`「资料与配置 P11 最终态」、`IMPLEMENTATION_PLAN`「P11 资料与配置」、`PAGE_INVENTORY` P11 注/行 39。
-- **实现**：未开始（T2/T5/T8 待派发）；**B9 打印配置不在本批**。
-- **本批待验**：39/15/22/7 实测复核、058 迁移演练、定向 spec 集、设计审计、含 P6…P11 的候选 SHA 上一次完整组级 L3。
+- **requirements 门禁（T1 `5ab553ca`）**：`.local/p11-work` / 分支 `codex/p11-master-config` 从 `master 51fee3fa` 新建；基线实测 **38 path / 14 hideInMenu / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7**、迁移 **114（最新 057）**；主工作区未改。
+- **规格落点**：`DECISION_LOG` P11-1…P11-21、`MASTER_CONFIG_TEAM_ALIGNMENT` §6、`MASTER_DATA_SPEC` §15、`CATALOG_PAGE_SPEC` §18、`NUMBERING_SPEC` §7、`WEB_UX_SPEC` §14.16、`PAGE_REDESIGN_SPEC`「资料与配置 P11 最终态」、`IMPLEMENTATION_PLAN`「P11 资料与配置」、`PAGE_INVENTORY` P11 注/行 39、`P11_ACCEPTANCE`。
+- **实现与验证（T8，2026-12-11）**：P11-1/2 后端 `863bb8da`、Web `cdee09a4`、P11-3 条码 `95ef8348`、修复 `4647f177`；T6 独立 L2 首轮未通过（F-01 high 车辆导出遮蔽、F-02/F-03 medium quality/cf 导出、F-04…F-06 low），T9 修复后 **T10 复验 pass**（主套件 14 spec **65/65**、P11 API **10/10**、preflight/build/typecheck 0，无新增 blocker/high/medium）；**T7 Web/UX 评审 pass + 设计审计 aligned**（principle gap 0，2 acceptable deviation、4 low，见 `P11_ACCEPTANCE` §5）。
+- **候选与冻结**：`codex/p11-candidate` = `master 51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs；实测 **39/15/22/7**、迁移 **116 个文件（最新 058）**、B9 零实现。组级 L3 在候选 SHA 上执行**一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；数字/证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**。**B9 打印配置不在本批。**

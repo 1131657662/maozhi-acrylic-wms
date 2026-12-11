@@ -1,8 +1,8 @@
 # 决策台账（DECISION_LOG）
 
-## 资料与配置 MASTER-CONFIG-v1（P11，2026-12-11 requirements 门禁通过；实现未开始）
+## 资料与配置 MASTER-CONFIG-v1（P11，2026-12-11 requirements 门禁通过；实现/子批 L2/评审/设计审计完成；候选冻结待组级 L3）
 
-2026-12-11 按 P11 requirements 门禁，把已登记方案（[MASTER_CONFIG_GROUP_REVIEW.md](MASTER_CONFIG_GROUP_REVIEW.md) §1–§9、[MASTER_CONFIG_TEAM_ALIGNMENT.md](MASTER_CONFIG_TEAM_ALIGNMENT.md) §1–§5）落成可执行口径。基线 **`master 51fee3fa`**（P10 已合并；P11 文档已归集；预览按队长口径 P10）；工作区 `.local/p11-work`、分支 `codex/p11-master-config`，均从 `51fee3fa` 新建。**本门禁只改文档，未写产品代码/测试/迁移，未应用数据库，未合并/未 push；打印配置（B9）不在本批。**
+2026-12-11 按 P11 requirements 门禁，把已登记方案（[MASTER_CONFIG_GROUP_REVIEW.md](MASTER_CONFIG_GROUP_REVIEW.md) §1–§9、[MASTER_CONFIG_TEAM_ALIGNMENT.md](MASTER_CONFIG_TEAM_ALIGNMENT.md) §1–§5）落成可执行口径。基线 **`master 51fee3fa`**（P10 已合并；P11 文档已归集；预览按队长口径 P10）；工作区 `.local/p11-work`、分支 `codex/p11-master-config`，均从 `51fee3fa` 新建。**本门禁最初只改文档，未写产品代码/测试/迁移，未应用数据库，未合并/未 push；打印配置（B9）不在本批。** 后续实现由 T3 `863bb8da`（后端/058）、T2 `cdee09a4`（Web）、T4 `95ef8348`（条码目录）交付，T9 `4647f177` 修复 T6 L2 findings；候选、冻结与 L3 口径见 P11-21 与 [P11_ACCEPTANCE.md](P11_ACCEPTANCE.md)。
 
 | # | 决定 | 依据/落点 |
 |---|---|---|
@@ -26,6 +26,7 @@
 | P11-18 | **子批与任务卡**：P11-1 分组 + 基础资料（IA/计数/搜索/质量/导入导出/引用摘要/1280 + `058` 导入扩展与字典表）→ P11-2 业务配置（字典 API/Web、商品校验、存量映射、字段配置/编号规则迁入、重定向）→ P11-3 条码目录（查询优先 + 管理目录）→ 组末候选 + 设计审计 + 完整组级 L3 + closeout。依赖：P11-2 依赖 P11-1（058 已建表）、P11-3 依赖 P11-2（侧栏/路由稳定）、组末依赖三子批全部评审通过；**不得跳卡并做**。**打印配置（B9）不建任务卡**。 | `IMPLEMENTATION_PLAN` P11 任务表 |
 | P11-19 | **思考档位**：spec/backend/web/verifier/reviewer = `high`，registrar = `low`，禁止 `max`；建队/加成员必须显式传 `reasoning_effort`，不得空白继承。 | `AGENTS.md`「Agent 思考档位」 |
 | P11-20 | **明确不做**：B9 打印配置实现、任意自定义枚举/多级字典/按货主隔离字典、批次独立页面、报表中心/收藏页、逐字段默认/静默记忆、库存估值/ABC/效期、P12 系统管理与账号身份、PDA/小程序、新 UI 库/字体、主工作区改动、合并/push。 | `MASTER_CONFIG_TEAM_ALIGNMENT` §5；`MASTER_CONFIG_GROUP_REVIEW` §5.1/§10；`AGENTS.md` 红线 |
+| P11-21 | **组级候选冻结与 L3 执行（2026-12-11 T8）**：三卡（后端 `863bb8da`、Web `cdee09a4`、条码 `95ef8348`）+ 修复 `4647f177` 完成，独立 L2（T10）与 Web/UX 评审 + 设计审计（T7）通过；候选 `codex/p11-candidate` = `master 51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@4647f177`（`b62ef185`）+ closeout docs，含 **P6+P7+P8+P9+P10+P11 累计代码 + 全部 closeout docs**；实测 **39 path / 15 hideInMenu / 侧栏 22 / 报表 7**、迁移 **116 个文件/最新 058**（P12 顺延 059）、B9 `/print-config` 零实现。组级 L3 在候选 SHA 上执行**一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；**L3 启动后候选冻结、通过后不追加任何提交（含 docs）**，失败冻结/分类/隔离、`repeat5` 不覆盖首次失败、修复落新 SHA 后重做完整 L3；L3 数字与证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3/`（不进 Git）；**L3 通过 ≠ FL 关闭 ≠ 可合并**，不合并/不 push。 | `P11_ACCEPTANCE`；`AGENTS.md`「P11 组级 L3」；`TEAM_TEST_GOVERNANCE` §21 |
 
 规则：①本条登记 P11 规格/设计口径与子批拆分，**不替代实现与验收**；②与 `MASTER_CONFIG_GROUP_REVIEW` 已确认方向、`MASTER_DATA_SPEC`/`CATALOG_PAGE_SPEC`/`NUMBERING_SPEC`/`PRINT_SPEC` 及 Q2/Q5 等既有决议一致；P11 只改变资料与配置分组的页面归属与展示，不改变库存/单据/审计/条码发布/编号发号语义；③计数以 `apps/web/config/routes.ts` 与 `SIDEBAR_GROUPS` 实测为准（基线 38/14/22/7，P11 预期 39/15/22/7，实施后必须实测复核）；迁移以 `apps/api/migrations` 实测为准（114，最新 057；P11 仅 058，P12 顺延 059）；④`field 配置/编号规则` 只换页面与路由，不改其 API 与数据口径；⑤**B9 打印配置不在本批**，不得以本卡作为 `/print-config` 实现授权；⑥P11 组级 L3 只按 P11-17 执行，数字/证据只落 `.local`，仓库内文档不预写当次 L3 结论；⑦未实现前不得写成已完成，不得声称字典已落库/商品校验已生效/条码目录已改版。
 
