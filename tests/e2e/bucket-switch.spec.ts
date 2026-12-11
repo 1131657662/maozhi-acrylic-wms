@@ -55,8 +55,8 @@ async function seedCell(page: Page, options: { batch?: boolean } = {}): Promise<
 }
 
 async function openSwitchTab(page: Page) {
-  await page.goto('/maintenance');
-  await page.getByRole('tab', { name: '库存切换', exact: true }).click();
+  await page.goto('/maintenance?tab=advanced');
+  await page.getByText('库存切换', { exact: true }).click();
   await expect(page.getByTestId('switch-cells')).toBeVisible({ timeout: 120000 });
 }
 
@@ -343,7 +343,7 @@ test('权限：仓管员看不到库存切换页签，切换接口 403', async (
   await signInAs(page, username, operatorPassword);
   await page.goto('/maintenance');
   await expect(page.getByText('只有管理员可以进入系统维护', { exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '库存切换', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: '高级', exact: true })).toHaveCount(0);
   const denied = await page.request.get('/api/v1/stock/bucket-switch/cells');
   expect(denied.status()).toBe(403);
 });

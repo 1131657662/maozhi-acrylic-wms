@@ -163,7 +163,8 @@
       "tests/e2e/p5-2-owner-statements.spec.ts",
       "tests/e2e/sidebar-ia.spec.ts",
       "tests/e2e/stock-details.spec.ts",
-      "tests/e2e/stock-three-pages.spec.ts"
+      "tests/e2e/stock-three-pages.spec.ts",
+      "tests/e2e/system-p12.spec.ts"
     ],
     "apps/web/src/features/stocktake/": [
       "tests/e2e/stocktake-blind.spec.ts",
@@ -191,7 +192,8 @@
       "tests/e2e/audit-projections.spec.ts"
     ],
     "apps/web/src/features/auth/": ["tests/e2e/identity.spec.ts", "tests/e2e/accounts.spec.ts"],
-    "apps/web/src/features/accounts/": ["tests/e2e/accounts.spec.ts"],
+    "apps/web/src/features/accounts/": ["tests/e2e/accounts.spec.ts", "tests/e2e/system-p12.spec.ts"],
+    "apps/web/src/features/system/": ["tests/e2e/system-p12.spec.ts"],
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
     "apps/web/src/features/corrections/": [
       "tests/e2e/corrections.spec.ts",
@@ -250,7 +252,8 @@
       "tests/e2e/bucket-switch.spec.ts",
       "tests/e2e/maintenance-restore.spec.ts",
       "tests/e2e/maintenance.spec.ts",
-      "tests/e2e/period-close.spec.ts"
+      "tests/e2e/period-close.spec.ts",
+      "tests/e2e/system-p12.spec.ts"
     ],
     "apps/web/src/features/messages/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
     "apps/web/src/features/scan-workbench/": [
@@ -332,7 +335,8 @@
     "apps/web/src/components/sidebar-menu/": [
       "tests/e2e/p5-2-owner-statements.spec.ts",
       "tests/e2e/sidebar-ia.spec.ts",
-      "tests/e2e/sidebar-table-layout.spec.ts"
+      "tests/e2e/sidebar-table-layout.spec.ts",
+      "tests/e2e/system-p12.spec.ts"
     ],
     "apps/web/src/features/statements/": ["tests/e2e/p5-2-owner-statements.spec.ts"],
     "apps/web/src/components/StatusTag/": [

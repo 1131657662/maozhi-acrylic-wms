@@ -35,12 +35,14 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     ],
   },
   { key: 'group-master', name: '资料与配置', paths: ['/master-data', '/configuration', '/catalog'] },
-  { key: 'group-system', name: '系统管理', paths: ['/audit', '/maintenance'] },
+  { key: 'group-system', name: '系统管理', paths: ['/audit', '/system/accounts', '/maintenance'] },
 ];
 
 const groupKeys = SIDEBAR_GROUPS.map((group) => group.key);
 const allOpenKeys = groupKeys;
 const openGroupsSchema = z.array(z.string()).max(groupKeys.length);
+/** P12-2：仓管员只保留操作记录；服务端 403 仍是最终兜底。 */
+const adminOnlyPaths = new Set(['/system/accounts', '/maintenance']);
 
 function storageKey(identity: string): string {
   return `web-sidebar-open-groups:${encodeURIComponent(identity)}:v1`;
@@ -74,10 +76,21 @@ export function sidebarMenuDataRender(menuData: MenuDataItem[]): MenuDataItem[] 
   }));
 }
 
+function visibleMenuData(menuData: MenuDataItem[], admin: boolean): MenuDataItem[] {
+  if (admin) return menuData;
+  return menuData
+    .map((group) => ({
+      ...group,
+      children: group.children?.filter((item) => !item.path || !adminOnlyPaths.has(item.path)),
+    }))
+    .filter((group) => !group.children || group.children.length > 0);
+}
+
 interface BaseMenuProps {
   menu?: Record<string, unknown>;
   menuProps?: MenuProps;
   openKeys?: string[] | false;
+  menuData?: MenuDataItem[];
 }
 
 /**
@@ -93,6 +106,7 @@ export function SidebarMenuHost({ collapsed, children }: { collapsed?: boolean; 
   const child = children as ReactElement<BaseMenuProps>;
   const menu = child.props.menu ?? {};
   const menuProps = child.props.menuProps ?? {};
+  const menuData = visibleMenuData(child.props.menuData ?? [], session?.role === 'admin');
   const persistKeys = (keys: string[]) => {
     // A 64px sider flattens the groups and rc-menu reports an empty open-key list while collapsed;
     // persisting that would erase the user's remembered groups on the next reload.
@@ -108,6 +122,7 @@ export function SidebarMenuHost({ collapsed, children }: { collapsed?: boolean; 
       defaultOpenKeys: loadOpenKeys(identity) ?? allOpenKeys,
       onOpenChange: persistKeys,
     },
+    menuData,
     // A 64px sider has no room for group titles: group mode flattens the same data to item icons.
     ...(collapsed ? { menu: { ...menu, type: 'group' } } : {}),
   });

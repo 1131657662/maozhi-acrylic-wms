@@ -5,6 +5,9 @@ import { ACCOUNT_POLICY, AUTH_POLICY, accountRoleLabels, type AccountRole } from
  * 页面不出现 admin/operator 原值，也不出现密码、摘要或令牌。
  */
 export const accountCopy = {
+  pageTitle: '账号管理',
+  pageDescription:
+    '只有管理员和仓管员两种角色；新建账号设置独立密码，重置后 Web/PDA/小程序全部退出，小程序需重新绑定。',
   tab: '账号',
   description:
     '账号只有管理员与仓管员两种角色。管理员可以新建账号、停用或启用、重置密码与调整角色；仓管员只做出入库作业、库存查询与盘点，不能撤销、更正、改基础资料、关账或管理账号。',
@@ -22,6 +25,7 @@ export const accountCopy = {
     role: '角色',
     status: '状态',
     lastLogin: '最近登录',
+    miniapp: '小程序',
     actions: '操作',
   },
   enabled: '启用',
@@ -30,6 +34,28 @@ export const accountCopy = {
   disable: '停用',
   reset: '重置密码',
   changeRole: '调整角色',
+  unbindWechat: '解绑微信',
+  unbindConfirm: (username: string) => `解绑 ${username} 的微信？解绑后该账号在小程序上的登录立即失效，需要重新绑定。`,
+  unbindConfirmOk: '确认解绑',
+  unbindDone: (username: string) => `${username} 的微信已解绑，其小程序登录已失效`,
+  miniappNotAvailable: '未接入',
+  miniappNotAvailableHint: '数据库尚未升级，暂不能绑定',
+  miniappBound: '已绑定',
+  miniappUnbound: '未绑定',
+  miniappBoundHint: '首次小程序登录时绑定',
+  miniappLastLogin: (time: string) => `最近小程序登录 ${time}`,
+  stats: {
+    enabled: '启用账号',
+    enabledHint: '管理员与仓管员',
+    miniappBound: '已绑定小程序',
+    miniappBoundHint: '不展示 OpenID 原文',
+    miniappUnbound: '未绑定小程序',
+    miniappUnboundHint: '首次小程序登录时绑定',
+    disabled: '停用账号',
+    disabledHint: '不删除账号，只停用',
+  },
+  footerHint:
+    '重置密码会撤销该账号的全部登录并解绑小程序；停用会结束全部登录但保留小程序绑定。PDA 本机未上传记录保留，重新登录同一账号后继续上传。',
   self: '当前登录',
   dash: '—',
   neverLoggedIn: '从未登录',
@@ -63,14 +89,14 @@ export const accountCopy = {
     created: (username: string) => `已创建账号 ${username}`,
   },
   resetForm: {
-    intro: '重置后，该账号在网页端、扫码枪与小程序上的登录都会失效，需要用新密码重新登录。',
+    intro: '重置后，该账号在网页端、扫码枪与小程序上的登录都会失效并解绑小程序，需要用新密码重新登录并重新绑定。',
     password: '新密码',
     passwordHint: '12–72 字节，且同时包含英文字母和数字',
     confirmPassword: '确认新密码',
     mismatch: '两次输入的密码不一致',
     required: '请填写此项',
     submit: '确认重置',
-    done: (username: string) => `${username} 的密码已重置，旧登录已失效`,
+    done: (username: string) => `${username} 的密码已重置，旧登录已失效，小程序需重新绑定`,
   },
   forbiddenTitle: '只有管理员可以管理账号',
   forbiddenHint: '账号管理仅限管理员；仓管员可以继续做出入库作业、库存查询与盘点。',

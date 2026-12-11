@@ -1,5 +1,5 @@
-import { Button, Skeleton } from 'antd';
-import { listTime, type MaintenanceHealth } from '@wms/contracts';
+import { Alert, Button, Skeleton } from 'antd';
+import { listTime, messageCopy, type MaintenanceHealth } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { spacing } from '../../theme/design-tokens';
 import { useHealth } from './hooks/use-health';
@@ -19,6 +19,7 @@ export function HealthTab() {
   } = useHealth();
   return (
     <div style={{ display: 'grid', gap: spacing[16] }}>
+      {health && !healthError && <HealthOverall health={health} />}
       <div>
         <Button loading={fetchingHealth} onClick={() => void refreshHealth()}>
           {t.refresh}
@@ -38,6 +39,47 @@ export function HealthTab() {
     </div>
   );
 }
+
+function HealthOverall({ health }: { health: MaintenanceHealth }) {
+  const failed = [health.database, health.disk, health.backup].some((check) => check.status === 'error');
+  const attention =
+    health.messages.status === 'failed' ||
+    health.messages.status === 'interrupted' ||
+    [health.database, health.disk, health.backup, health.http].some((check) => check.status !== 'ok');
+  const tone = failed ? 'error' : attention ? 'warning' : 'success';
+  const title = failed ? t.overall.error : attention ? t.overall.attention : t.overall.ok;
+  const backup = health.backup.lastSuccessAt ? listTime(health.backup.lastSuccessAt) : t.dash;
+  return (
+    <div data-testid="maintenance-health-overall">
+      <Alert
+        type={tone}
+        showIcon
+        title={title}
+        description={
+          <span>
+            {t.overall.database}：
+            {health.database.status === 'ok' && health.database.latencyMs !== null
+              ? latencyText(health.database.latencyMs)
+              : t.healthStatus[health.database.status]}
+            {' · '}
+            {t.overall.disk}：
+            {health.disk.status === 'ok' && health.disk.freeBytes !== null
+              ? diskText(health.disk.freeBytes)
+              : t.healthStatus[health.disk.status]}
+            {' · '}
+            {t.overall.backup}：{backup}
+            {' · '}
+            {t.overall.messages}：
+            {health.messages.status === 'unknown'
+              ? t.overall.mode
+              : (messageCopy.scanStatuses[health.messages.status] ?? t.overall.mode)}
+          </span>
+        }
+      />
+    </div>
+  );
+}
+
 function HealthChecks({ health }: { health: MaintenanceHealth }) {
   const { database, disk, http, backup } = health;
   const unsupported = t.healthStatus.unsupported;

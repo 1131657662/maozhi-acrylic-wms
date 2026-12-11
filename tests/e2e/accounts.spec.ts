@@ -20,8 +20,7 @@ async function browserSignIn(page: import('@playwright/test').Page, username: st
 }
 
 test('账号页签：新建仓管员、停用/启用、重置密码与调整角色，1440/1280 无整页横滚', async ({ page }) => {
-  await page.goto('/maintenance');
-  await page.getByRole('tab', { name: '账号', exact: true }).click();
+  await page.goto('/system/accounts');
   const table = page.getByTestId('account-table');
   await expect(table).toBeVisible();
   // 迁移 041 回填：既有账号 owner 仍是管理员。
@@ -107,11 +106,19 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   expect(deniedWrite.status()).toBe(403);
   expect((await deniedWrite.json()).message).toBe(ACCOUNT_TEXT.roleDenied);
 
-  // 系统维护整页仅管理员：显示中文说明，不渲染账号页签。
+  // 系统维护与账号管理整页仅管理员：显示中文说明，不渲染页签或账号表。
   await page.goto('/maintenance');
   await expect(page.getByText('只有管理员可以进入系统维护', { exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '账号', exact: true })).toHaveCount(0);
   await screenshotWidths(page, 'multi-user-operator-maintenance');
+  await page.goto('/system/accounts');
+  await expect(page.getByText('只有管理员可以管理账号', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('account-table')).toHaveCount(0);
+  await page.goto('/inbound');
+  const side = page.locator('aside.ant-layout-sider');
+  await expect(side.getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
+  await expect(side.getByRole('link', { name: '账号管理', exact: true })).toHaveCount(0);
+  await expect(side.getByRole('link', { name: '系统维护', exact: true })).toHaveCount(0);
 
   // 基础资料写入口隐藏，列表仍可查。
   await page.goto('/master-data');
