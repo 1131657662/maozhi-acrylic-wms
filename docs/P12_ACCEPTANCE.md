@@ -2,7 +2,7 @@
 
 > 验收日期：2026-12-11。批次：**P12 系统管理/账号身份/Web 壳合并发布单元**（P12-1 账号身份后端 + P12-2 系统管理 IA + P12-3 系统维护 4 tabs + P12-6 Web 壳；P12-4 小程序端侧、P12-5 PDA 端侧冻结）。
 > 基线：`master 2cd9ae8c`（P11 已合并；预览按队长口径 P11）。子批工作区 `.local/p12-work` / 分支 `codex/p12-system-mgmt`，最终子批 HEAD **`856f60d6`**（`4ffdabb8` 产品/测试修复 + T1 requirements docs）。
-> 候选：`master 2cd9ae8c` → `--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（合并提交 **`b099832d`**）→ closeout docs `bd0e50ff`（R1 候选）→ T10 测试修复 **`d8e2dbb6`**（仅 6 个 `tests/e2e/`）→ R2 closeout docs（本文件等）。**R2 候选 SHA 以 `codex/p12-candidate-r2` HEAD 为准；组级 L3 启动后冻结、不再追加提交（含 docs）。**
+> 候选：`master 2cd9ae8c` → `--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（合并提交 **`b099832d`**）→ closeout docs `bd0e50ff`（R1 候选）→ T10 测试修复 **`d8e2dbb6`**（仅 6 个 `tests/e2e/`）→ R2 closeout docs `912ec84f` → T12 FL-11 测试修复 **`3c164d08`**（仅 2 个 `tests/e2e/`）→ R3 closeout docs（本文件等）。**R3 候选 SHA 以 `codex/p12-candidate-r2` HEAD 为准；组级 L3 启动后冻结、不再追加提交（含 docs）。**
 > 证据边界：本记录只登记口径、结论与指针。组级 L3 执行数字、失败冻结与证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（均不进 Git）；设计审计报告与截图只落 `.local/p12-visual-audit.md` 与 `.local/evidence/p12-*`（不进 Git）。
 
 ## 1. 范围与不变量
@@ -76,18 +76,37 @@
 - **R1 失败分类（7 条）**：① **5 条 P12 壳同步测试 drift（确定性；隔离 17/5 稳定复现）**：`master-first-page.spec.ts:69`、`master-numbering.spec.ts:73`、`outbound.spec.ts:91`、`owner-filter.spec.ts:97`、`web-loading-route.spec.ts:38`——P12 分组壳只展开当前组、折叠状态按身份记忆，旧 spec 仍直接点未展开组的项/断言无任何 owner 相关 localStorage key；行为符合 P12D-13，**非产品缺陷**。② **2 条 accounts 冷启动环境**：`accounts.spec.ts:22/86` 首屏仍在 Umi dev Bundling、启动期 API 代理/数据库就绪竞态；同 spec 隔离 **3/3 passed**，非产品/非确定性。
 - **R1 处置**：先冻结 `.local/evidence/p12-l3/`（report.json、主/目录 suite 日志、失败 trace/截图/error-context、API 日志）再隔离；未开新 FL、未关闭任何既有 FL；同 SHA 不重跑。T10 **`d8e2dbb6`**（父 `bd0e50ff`，仅 6 个 `tests/e2e/`）同步壳 drift + accounts 冷启动等待；修复前 5 failed 稳定复现、修复后受影响 6 spec **25 passed**、impact-map dry-run exit 0、preflight/build 0。详见 `.local/p12-test-ledger.md` §L3 R1。
 
-### 6.2 R2 候选与第 2 次组级 L3（本批最后一次）
+### 6.2 R2 候选与第 2 次组级 L3
 
-- **R2 候选组成**：`bd0e50ff` → T10 `d8e2dbb6`（仅 tests）→ R2 closeout docs（本文件、`DECISION_LOG` P12D-21、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS.md`/`TEAM_TEST_GOVERNANCE` §22.5 回写）。候选含 **P6…P12 累计代码 + T10 + 全部 closeout docs**，工作区干净；**R2 候选 SHA 以 `codex/p12-candidate-r2` HEAD 为准**。
+- **R2 候选组成**：`bd0e50ff` → T10 `d8e2dbb6`（仅 tests）→ R2 closeout docs `912ec84f`（本文件、`DECISION_LOG` P12D-21、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS.md`/`TEAM_TEST_GOVERNANCE` §22.5 回写）。候选含 **P6…P12 累计代码 + T10 + 全部 closeout docs**，工作区干净。
 - **执行条件**：在 `.local/p12-work` **真实 node_modules**（非 junction；清 `apps/web/node_modules/.cache/mfsu*` 旧缓存）检出 R2 候选 SHA 执行；先清 4313/5176/4312/5175 与 `maozhi_test_*`；`retries=0`、`workers=1`、独立临时库；`npm run test` 与 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定）各一次。
-- **失败处理**：失败**先复制失败附件再隔离**（trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3-r2/`），分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；`repeat5` 不覆盖首次失败；修复必须落新 SHA 并重建候选重做**完整**组级 L3；禁止同 SHA 反复全量碰绿。若仅剩既有 FL-09，按既有例外记录原始数字、不写全绿、不关 FL，并报用户决定；本批**不再自动第 3 次**。
-- **结果落点**：L3 执行数字、主/目录 passed/failed/flaky、失败用例与断言、分类结论只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3-r2/`（不进 Git）；本记录与 `E2E_FLAKE_LEDGER` 只登记轮次、口径与状态。
-- **冻结**：L3 启动后不再改 R2 候选 SHA；**L3 后不追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3。
+- **R2 结果（`912ec84f`，未全绿）**：单测 **1054/1054 passed，exit 0**（63.6 分钟）；E2E 目录 **22/22 passed，exit 0**（6.4 分钟）；主套件 **590 passed / 3 failed / 0 flaky，exit 1**（69.4 分钟）。3 条失败均为既有 FL：**FL-20**（`b6i4-resize-performance.spec.ts:27` inbound 长任务 102ms；隔离 inbound/outbound 各 **5/5** 未复现）、**FL-09**（`list-ux-a-resize.spec.ts:50` inbound 51ms；隔离 inbound **0/5**、outbound **3/5**）、**FL-11**（`reports-charts.spec.ts:58` turnover 日期预设仍 `2025-11-01`；隔离 **4/5**）。无新增产品/确定性测试 drift；先冻结 `.local/evidence/p12-l3-r2/` 再隔离；不写全绿、不关 FL。详见 `.local/p12-test-ledger.md` §L3 R2。
+- **失败处理**：失败**先复制失败附件再隔离**（trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3-r2/`），分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；`repeat5` 不覆盖首次失败；修复必须落新 SHA 并重建候选重做**完整**组级 L3；禁止同 SHA 反复全量碰绿。
 - **三个结论分离**：① 组级 L3 是否通过（SHA/命令/数字，见 `.local` 台账）；② 失败/flaky 是否可归因、是否关闭（`E2E_FLAKE_LEDGER`）；③ 是否可合并（用户明确批准 + 本验收记录 + 证据边界）。**L3 通过 ≠ FL 关闭 ≠ 可合并**。
-- **既有 FL**：FL-05/09/11/13/14/19/20/21/22 等状态按 `E2E_FLAKE_LEDGER` 保持；本批不关闭任何既有 FL，既有例外接受 ≠ 关闭。
+
+### 6.3 T12 修复 FL-11 与用户批准第 3 次 L3
+
+- **用户指示（2026-12-12）**：只修 FL-11，FL-09/20 接受既有例外；T12 修复后重建 P12 候选做第 3 次完整 L3（预算例外，用户明确要求）。判定：FL-11 必须不再失败；若只剩 FL-09/20 既有例外，按用户指示接受原始数字、不写全绿、不关 FL、候选可交付；若 FL-11 复现或新增产品/确定性缺陷，停下报告。
+- **T12 `3c164d08`（父 `912ec84f`，仅 2 个 `tests/e2e/`）**：FL-11 根因是测试 helper `setReportRange` 对受控 Antd RangePicker 直接 `fill`、未先聚焦展开；负载/长会话下起点被 rc-picker 受控值回退，报表未收到新范围——**测试交互竞态，非产品刷新/路由问题**。修复：先 click 起点/终点输入再 fill（无 sleep/retries），`reportResponse` 按 `fromDay/toDay` 精确等待；用例新增请求 URL/页面 URL/`report.fromDay/toDay`/`chart.month/points`/compact 与无空轴一致性断言，未删/放宽断言。证明：临时 CPU 节流探针旧 helper **5/5 失败**、新 helper **5/5 通过**；定向 reports-charts **8/8**、turnover `--repeat-each=5` **5/5**、常规 repeat20 **20/20**、preflight exit 0；未碰 FL-09/20、阈值、API/迁移/写链。
+- **FL-11 关闭**：`E2E_FLAKE_LEDGER` FL-11 行登记「已关闭（2026-12-12，测试修复 `3c164d08` + 旧写法稳定失败/新写法 repeat5 5/5、repeat20 20/20）」，历史行只增不删；R3 若复现则重开并保留证据。
+
+### 6.4 R3 候选与第 3 次组级 L3（用户批准，预算例外）
+
+- **R3 候选组成**：R2 `912ec84f` → T12 `3c164d08`（仅 2 个 `tests/e2e/`）→ R3 closeout docs（本文件、`DECISION_LOG` P12D-22、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P5_HANDOVER_REGISTER`/`PAGE_INVENTORY`/`E2E_FLAKE_LEDGER`/`AGENTS.md`/`TEAM_TEST_GOVERNANCE` §22.5 回写）。候选含 **P6…P12 累计代码 + T10 + T12 + 全部 closeout docs**，工作区干净；**R3 候选 SHA 以 `codex/p12-candidate-r2` HEAD 为准**。
+- **执行条件**：在 `.local/p12-work` **真实 node_modules**（非 junction；清 `apps/web/node_modules/.cache/mfsu*` 旧缓存）检出 R3 候选 SHA 执行；先清 4313/5176/4312/5175 与 `maozhi_test_*`；`retries=0`、`workers=1`、独立临时库；`npm run test` 与 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定）各一次。
+- **失败处理**：失败**先复制失败附件再隔离**（trace/error-context/截图/JSON/API 日志到 `.local/evidence/p12-l3-r3/`），分类 产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；`repeat5` 不覆盖首次失败；禁止同 SHA 反复全量碰绿。**判定**：FL-11 必须不再失败；若只剩 FL-09/20 既有例外，按用户指示接受原始数字、不写全绿、不关 FL、候选可交付；若 FL-11 复现或新增产品/确定性缺陷，停下报告；不再自动第 4 次。
+- **结果落点**：L3 执行数字、主/目录 passed/failed/flaky、失败用例与断言、分类结论只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3-r3/`（不进 Git）；本记录与 `E2E_FLAKE_LEDGER` 只登记轮次、口径与状态。
+- **冻结**：L3 启动后不再改 R3 候选 SHA；**L3 后不追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整组级 L3。
+- **三个结论分离**：① 组级 L3 是否通过（SHA/命令/数字，见 `.local` 台账）；② 失败/flaky 是否可归因、是否关闭（`E2E_FLAKE_LEDGER`）；③ 是否可合并（用户明确批准 + 本验收记录 + 证据边界）。**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+- **既有 FL**：FL-09/20 按用户指示接受既有例外（保持 OPEN，不关闭）；FL-11 已由 T12 测试修复关闭；FL-05/13/14/19/21/22 等状态按 `E2E_FLAKE_LEDGER` 保持。**既有例外接受 ≠ 关闭。**
+
+### 6.5 R3 记录方式
+
+- 本文件随 R3 候选提交，因此只登记 R2 数字、T12 修复证据与 R3 口径/判定；R3 执行数字与失败证据按 6.4 只落 `.local`（不进 Git），不预写、不追记。
+- R3 若仅剩 FL-09/20：记原始数字、不写全绿、不关 FL，候选冻结交付；合并仍需用户明确批准。若 FL-11 复现或出现新增产品/确定性缺陷：T13 停止并报告，不合并。
 
 ## 7. 未做与下一步
 
 - **未做**：P12-4 小程序端侧、P12-5 PDA 端侧；B9 打印配置；复杂 RBAC/权限点/SSO/多租户/组织架构/账号删除/旧系统账号迁移；微信昵称/头像/手机号/unionid/扫码登录 Web/多微信绑定；报表/库存/出入库业务改造；库存切换业务口径/API/写链改动；P12-2 操作记录 4 分类/分类列/操作人筛选（F-01 acceptable gap）；F-02/F-03 low 清理。
 - **未合并/未 push**：候选冻结、等用户明确批准；合并与预览重建（含 059 应用）需用户明确批准。生产与实体设备未验收。
-- **回写**：`DECISION_LOG` P12D-19/P12D-20/P12D-21、`IMPLEMENTATION_PLAN`「P12」、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER` §18、`PAGE_INVENTORY` P12 行/计数、`E2E_FLAKE_LEDGER` P12 段、`AGENTS.md`「P12 组级 L3」执行现状、`TEAM_TEST_GOVERNANCE` §22.5。
+- **回写**：`DECISION_LOG` P12D-19…P12D-22、`IMPLEMENTATION_PLAN`「P12」、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER` §18、`PAGE_INVENTORY` P12 行/计数、`E2E_FLAKE_LEDGER` P12 段、`AGENTS.md`「P12 组级 L3」执行现状、`TEAM_TEST_GOVERNANCE` §22.5。
