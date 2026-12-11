@@ -34,8 +34,22 @@ test('慢网点击五个菜单：逐次出现页面骨架、不白屏且最终�
     ['/outbound', 'outbound-list'],
     ['/stock/query', 'stock-list'],
   ] as const;
+  const groupByHref: Record<(typeof pages)[number][0], string> = {
+    '/dashboard': '总览',
+    '/reports/stock-summary': '报表分析',
+    '/inbound': '出入库作业',
+    '/outbound': '出入库作业',
+    '/stock/query': '库存',
+  };
   for (const [href, marker] of pages) {
-    await page.locator(`.ant-pro-sider a[href="${href}"]`).click();
+    const side = page.locator('.ant-pro-sider');
+    const link = side.locator(`a[href="${href}"]`);
+    // P12 shell keeps only the current group open; expand the owning group before clicking the sider link.
+    if (!(await link.isVisible().catch(() => false))) {
+      await side.getByRole('menuitem', { name: groupByHref[href], exact: true }).click();
+    }
+    await expect(link).toBeVisible();
+    await link.click();
     const loading = page.getByTestId('page-loading');
     await expect(loading).toBeVisible();
     await expect(loading).toHaveAttribute('aria-busy', 'true');

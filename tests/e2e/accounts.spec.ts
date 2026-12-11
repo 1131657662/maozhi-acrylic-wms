@@ -14,13 +14,21 @@ const operatorPassword = 'Operator-password-123';
 const resetPassword = 'Operator-reset-456';
 const newUsername = () => `e2e-op-${randomUUID().slice(0, 8)}`;
 
+const side = (page: import('@playwright/test').Page) => page.locator('aside.ant-layout-sider');
+
+/** Cold start may still be compiling the shell; wait for the ProLayout shell like system-p12 open(). */
+async function open(page: import('@playwright/test').Page, path: string) {
+  await page.goto(path);
+  await expect(side(page)).toBeVisible({ timeout: 120000 });
+}
+
 async function browserSignIn(page: import('@playwright/test').Page, username: string, password: string) {
   await page.context().clearCookies();
   await signInAs(page, username, password);
 }
 
 test('账号页签：新建仓管员、停用/启用、重置密码与调整角色，1440/1280 无整页横滚', async ({ page }) => {
-  await page.goto('/system/accounts');
+  await open(page, '/system/accounts');
   const table = page.getByTestId('account-table');
   await expect(table).toBeVisible();
   // 迁移 041 回填：既有账号 owner 仍是管理员。
@@ -107,7 +115,7 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   expect((await deniedWrite.json()).message).toBe(ACCOUNT_TEXT.roleDenied);
 
   // 系统维护与账号管理整页仅管理员：显示中文说明，不渲染页签或账号表。
-  await page.goto('/maintenance');
+  await open(page, '/maintenance');
   await expect(page.getByText('只有管理员可以进入系统维护', { exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '账号', exact: true })).toHaveCount(0);
   await screenshotWidths(page, 'multi-user-operator-maintenance');

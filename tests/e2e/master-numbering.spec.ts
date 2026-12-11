@@ -3,6 +3,17 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 
+/** P12 shell keeps only the current group open; open 资料与配置 before using its sidebar link. */
+async function openMasterData(page: import('@playwright/test').Page) {
+  const side = page.locator('aside.ant-layout-sider');
+  const link = side.getByRole('link', { name: '基础资料', exact: true });
+  if (!(await link.isVisible().catch(() => false))) {
+    await side.getByRole('menuitem', { name: '资料与配置', exact: true }).click();
+  }
+  await expect(link).toBeVisible();
+  return link;
+}
+
 test('B6a-num 三类基础资料系统发号、只读编码、改名、复制与名称优先下拉', async ({ page, context }) => {
   test.setTimeout(120000);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -70,7 +81,7 @@ test('B6a-num 三类基础资料系统发号、只读编码、改名、复制与
       page.locator('.ant-select').filter({ has: page.getByLabel(selectLabel, { exact: true }) }),
     ).toContainText(`${name}已改名`);
     // New document forms save this selection before returning to the catalog.
-    await page.getByRole('menuitem').filter({ hasText: '基础资料' }).click();
+    await (await openMasterData(page)).click();
     await expect(page).toHaveURL(/\/master-data$/);
     results.push({ catalog, code: item.code, codeInput: false, renamed: true, copied: !hideCode, dropdown: true });
   }

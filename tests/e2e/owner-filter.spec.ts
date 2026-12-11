@@ -95,7 +95,11 @@ test('P1_2 入库货主多选、URL 显式、清除与不记忆', async ({ page 
   await expect(chip.getByText('货主：合成货主')).toBeVisible();
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(before);
   // Q2: no owner memory in browser storage.
-  const stored = await page.evaluate(() => Object.keys(localStorage).filter((key) => /owner/i.test(key)));
+  const stored = await page.evaluate(() =>
+    Object.keys(localStorage).filter(
+      (key) => /owner/i.test(key) && !/^web-sidebar-(collapsed|open-groups):/.test(key),
+    ),
+  );
   expect(stored).toEqual([]);
 
   await chip.getByLabel('移除货主').click();

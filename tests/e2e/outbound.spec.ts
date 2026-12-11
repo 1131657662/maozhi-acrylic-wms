@@ -88,7 +88,12 @@ test('Web 详情核对与一次出库确认', async ({ page, request }) => {
   await page.getByRole('button', { name: '确认发货', exact: true }).click();
   await expect(page.getByText('已出库', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '开始本次发货', exact: true })).toHaveCount(0);
-  await page.getByText('库存查询', { exact: true }).click();
+  const side = page.locator('aside.ant-layout-sider');
+  const stockQuery = side.getByRole('link', { name: '库存查询', exact: true });
+  if (!(await stockQuery.isVisible().catch(() => false))) {
+    await side.getByRole('menuitem', { name: '库存', exact: true }).click();
+  }
+  await stockQuery.click();
   await expect(page.getByTestId('source-stock')).toHaveAttribute('data-source', 'inventory');
   await page.goto('/stock/query?product=ACR-032');
   await expect(
@@ -97,7 +102,11 @@ test('Web 详情核对与一次出库确认', async ({ page, request }) => {
       .locator('tbody tr[data-row-key]')
       .getByRole('cell', { name: (before - 0.6).toFixed(4), exact: true }),
   ).toBeVisible();
-  await page.getByText('操作记录', { exact: true }).click();
+  const auditLink = side.getByRole('link', { name: '操作记录', exact: true });
+  if (!(await auditLink.isVisible().catch(() => false))) {
+    await side.getByRole('menuitem', { name: '系统管理', exact: true }).click();
+  }
+  await auditLink.click();
   await expect(page.getByTestId('audit-list').getByText('确认出库', { exact: true }).first()).toBeVisible();
   const journal = e2eDatabase();
   try {

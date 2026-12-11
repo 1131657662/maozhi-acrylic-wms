@@ -3,6 +3,17 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { masterPage, mockProduct, searchPopup, searchOptions, selectDemoOwner } from './master-search-helpers';
 
+/** P12 shell keeps only the current group open; open 资料与配置 before using its sidebar links. */
+async function openMasterData(page: import('@playwright/test').Page) {
+  const side = page.locator('aside.ant-layout-sider');
+  const link = side.getByRole('link', { name: '基础资料', exact: true });
+  if (!(await link.isVisible().catch(() => false))) {
+    await side.getByRole('menuitem', { name: '资料与配置', exact: true }).click();
+  }
+  await expect(link).toBeVisible();
+  return link;
+}
+
 test('空词首页失败只显示重试，重试成功才显示空结果', async ({ page }) => {
   let calls = 0;
   await page.route('**/api/v1/master/products?**', async route => {
@@ -66,7 +77,7 @@ test('新建或编辑商品只作废商品首页，货主首页仍命中缓存',
   await page.goto('/inbound/new');
   await checkPages(1);
   for (const operation of ['新建', '编辑']) {
-    await page.locator('a[href="/master-data"]').first().click();
+    await (await openMasterData(page)).click();
     if (operation === '新建') {
       await page.getByRole('button', { name: '新增商品', exact: true }).click();
       const drawer = page.getByRole('dialog');
