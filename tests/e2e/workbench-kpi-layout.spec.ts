@@ -34,7 +34,7 @@ for (const [width, height] of [
       page.goto('/'),
     ]);
     const side = page.locator('aside.ant-layout-sider');
-    const toggle = side.locator('[class*="sider-collapsed-button"]');
+    const toggle = side.locator('.sidebar-collapse-control');
     await expect(side).toHaveCSS('width', '208px');
     await toggle.click();
     await expect(side).toHaveCSS('width', '64px');

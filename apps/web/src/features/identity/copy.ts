@@ -46,6 +46,8 @@ export const identityCopy = {
   revokeCurrent: '这是当前会话，撤销后将返回登录页。',
   revoked: '会话已撤销',
   logout: '退出登录',
+  roleAdmin: '管理员',
+  roleOperator: '仓管员',
   logoutTitle: '退出当前账号',
   logoutConfirm: '确认退出当前账号？',
   logoutDetail: '仅退出当前网页会话，其他设备可继续使用。',

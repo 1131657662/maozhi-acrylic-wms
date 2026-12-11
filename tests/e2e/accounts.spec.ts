@@ -116,6 +116,7 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   await expect(page.getByTestId('account-table')).toHaveCount(0);
   await page.goto('/inbound');
   const side = page.locator('aside.ant-layout-sider');
+  await side.getByRole('menuitem', { name: '系统管理', exact: true }).click();
   await expect(side.getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
   await expect(side.getByRole('link', { name: '账号管理', exact: true })).toHaveCount(0);
   await expect(side.getByRole('link', { name: '系统维护', exact: true })).toHaveCount(0);

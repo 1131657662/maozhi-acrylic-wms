@@ -30,6 +30,7 @@ export function AccountMenu() {
   const profile = useQuery({ ...identityKeys.profile, enabled: Boolean(session.data), retry: false });
   const logout = useConfirmedLogout();
   const name = profile.data?.displayName || profile.data?.username || session.data?.username;
+  const role = session.data?.role === 'admin' ? t.roleAdmin : session.data?.role === 'operator' ? t.roleOperator : '';
   // 浮层打开时监听 Escape：焦点可能还停在触发器上（autoFocus 过渡帧未完成），不能只依赖菜单内事件。
   useEffect(() => {
     if (!open) return;
@@ -63,7 +64,20 @@ export function AccountMenu() {
           }, 250);
         }}
         menu={{
-          items,
+          items: [
+            {
+              type: 'group' as const,
+              key: 'account-summary',
+              label: (
+                <div className="account-menu-summary">
+                  <strong className="account-menu-summary-name">{name || t.title}</strong>
+                  {role && <span className="account-menu-summary-role">{role}</span>}
+                </div>
+              ),
+              children: [],
+            },
+            ...items,
+          ],
           onClick: ({ key }) => {
             setOpen(false);
             if (key === 'logout') logout.confirm();

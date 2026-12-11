@@ -1,51 +1,28 @@
-import { cloneElement, isValidElement } from 'react';
+import { cloneElement, isValidElement, useEffect, useMemo, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { useLocation } from '@umijs/max';
 import type { MenuDataItem } from '@ant-design/pro-components';
 import type { MenuProps } from 'antd';
 import { z } from 'zod';
 import { useSession } from '../../features/auth/use-session';
+import { SIDEBAR_GROUPS, sidebarGroupKeyForPathname } from '../../features/shell/sidebar-groups';
 import './style.css';
 
-interface SidebarGroup {
-  key: string;
-  name: string;
-  paths: readonly string[];
-}
-
-// Fixed six-group navigation (WEB_UX_SPEC §1.1). Group order, names and item order are part of the spec.
-export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
-  { key: 'group-overview', name: '总览', paths: ['/', '/dashboard'] },
-  { key: 'group-operations', name: '出入库作业', paths: ['/inbound', '/outbound'] },
-  {
-    key: 'group-inventory',
-    name: '库存',
-    paths: ['/stock', '/stock/query', '/stock/as-of', '/stocktakes', '/cycle-counts', '/exceptions'],
-  },
-  {
-    key: 'group-reports',
-    name: '报表分析',
-    paths: [
-      '/reports/details',
-      '/reports/stock-summary',
-      '/reports/stock-ledger',
-      '/reports/aging',
-      '/reports/turnover',
-      '/reports/count-variance',
-      '/statements',
-    ],
-  },
-  { key: 'group-master', name: '资料与配置', paths: ['/master-data', '/configuration', '/catalog'] },
-  { key: 'group-system', name: '系统管理', paths: ['/audit', '/system/accounts', '/maintenance'] },
-];
+export { SIDEBAR_GROUPS } from '../../features/shell/sidebar-groups';
+export type { SidebarGroup } from '../../features/shell/sidebar-groups';
 
 const groupKeys = SIDEBAR_GROUPS.map((group) => group.key);
-const allOpenKeys = groupKeys;
 const openGroupsSchema = z.array(z.string()).max(groupKeys.length);
 /** P12-2：仓管员只保留操作记录；服务端 403 仍是最终兜底。 */
 const adminOnlyPaths = new Set(['/system/accounts', '/maintenance']);
+export const POPUP_TITLE_SUFFIX = '--popup-title';
 
 function storageKey(identity: string): string {
   return `web-sidebar-open-groups:${encodeURIComponent(identity)}:v1`;
+}
+
+function collapsedStorageKey(identity: string): string {
+  return `web-sidebar-collapsed:${encodeURIComponent(identity)}:v1`;
 }
 
 function loadOpenKeys(identity: string | undefined): string[] | undefined {
@@ -67,23 +44,44 @@ function saveOpenKeys(identity: string, keys: string[]): void {
   }
 }
 
+function loadCollapsed(identity: string): boolean | undefined {
+  try {
+    const raw = localStorage.getItem(collapsedStorageKey(identity));
+    return raw === 'true' ? true : raw === 'false' ? false : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function saveCollapsed(identity: string, collapsed: boolean): void {
+  try {
+    localStorage.setItem(collapsedStorageKey(identity), String(collapsed));
+  } catch {
+    /* The in-memory sider state still works when storage is unavailable. */
+  }
+}
+
 export function sidebarMenuDataRender(menuData: MenuDataItem[]): MenuDataItem[] {
   const items = new Map(menuData.filter((item) => item.path).map((item) => [item.path!, item]));
   return SIDEBAR_GROUPS.map((group) => ({
     key: group.key,
     name: group.name,
+    icon: group.icon,
     children: group.paths.flatMap((path) => (items.has(path) ? [items.get(path)!] : [])),
   }));
 }
 
-function visibleMenuData(menuData: MenuDataItem[], admin: boolean): MenuDataItem[] {
-  if (admin) return menuData;
-  return menuData
-    .map((group) => ({
-      ...group,
-      children: group.children?.filter((item) => !item.path || !adminOnlyPaths.has(item.path)),
-    }))
-    .filter((group) => !group.children || group.children.length > 0);
+function visibleMenuData(menuData: MenuDataItem[], admin: boolean, collapsed: boolean): MenuDataItem[] {
+  return menuData.flatMap((group) => {
+    const children = (group.children ?? []).filter((item) => admin || !item.path || !adminOnlyPaths.has(item.path));
+    if (!children.length) return [];
+    // The 64px rail opens an official antd submenu popup per group. Its panel needs the group title
+    // (WEB_SHELL_REVIEW §4.2/§7.3), so a non-navigable first row carries the name only while collapsed.
+    const panelTitle: MenuDataItem[] = collapsed
+      ? [{ key: `${group.key ?? group.name}${POPUP_TITLE_SUFFIX}`, name: group.name, disabled: true }]
+      : [];
+    return [{ ...group, children: [...panelTitle, ...children] }];
+  });
 }
 
 interface BaseMenuProps {
@@ -93,37 +91,103 @@ interface BaseMenuProps {
   menuData?: MenuDataItem[];
 }
 
+interface SidebarMenuHostProps {
+  collapsed?: boolean;
+  onCollapse?: (collapsed: boolean) => void;
+  children: ReactNode;
+}
+
 /**
- * Seeds the sider group open state from storage and persists user toggles (WEB_UX_SPEC §1.1).
- * ProLayout renders its own BaseMenu through `menuContentRender`; the persisted defaults are injected by
- * cloning that element, keeping ProLayout's menu behaviour (links, collapsed mode, keyboard) intact.
- * The menu stays uncontrolled on purpose: controlling `openKeys` breaks rc-menu's inline submenu toggle.
+ * Seeds the sider open state from storage and persists user toggles (WEB_UX_SPEC §1.1 / P12-6):
+ * with no stored state only the current route group opens; route changes add the current group while
+ * keeping groups the user opened. The 64px sider remembers its collapsed state per login identity.
+ * ProLayout renders its own BaseMenu through `menuContentRender`; cloning keeps its links, collapsed
+ * popups and keyboard handling intact.
  */
-export function SidebarMenuHost({ collapsed, children }: { collapsed?: boolean; children: ReactNode }) {
+export function SidebarMenuHost({ collapsed, onCollapse, children }: SidebarMenuHostProps) {
   const { data: session } = useSession();
   const identity = session?.username;
+  const { pathname } = useLocation();
+  const restoredIdentity = useRef<string | null>(null);
+  const pendingCollapsed = useRef<boolean | null>(null);
+  const persistedCollapsed = useRef<boolean | null>(null);
+
+  const defaultOpenKeys = useMemo(() => {
+    const remembered = loadOpenKeys(identity) ?? [];
+    const currentGroup = sidebarGroupKeyForPathname(pathname);
+    return currentGroup && !remembered.includes(currentGroup) ? [currentGroup, ...remembered] : remembered;
+  }, [identity, pathname]);
+
+  useEffect(() => {
+    if (!identity || restoredIdentity.current === identity) return;
+    restoredIdentity.current = identity;
+    const stored = loadCollapsed(identity);
+    if (stored === undefined) {
+      persistedCollapsed.current = collapsed ?? false;
+      saveCollapsed(identity, collapsed ?? false);
+      return;
+    }
+    if (stored === collapsed) {
+      persistedCollapsed.current = stored;
+      return;
+    }
+    pendingCollapsed.current = stored;
+    onCollapse?.(stored);
+  }, [identity, collapsed, onCollapse]);
+
+  useEffect(() => {
+    if (!identity || restoredIdentity.current !== identity) return;
+    if (pendingCollapsed.current !== null) {
+      if (collapsed === pendingCollapsed.current) {
+        pendingCollapsed.current = null;
+        persistedCollapsed.current = collapsed;
+      }
+      return;
+    }
+    if (persistedCollapsed.current === collapsed) return;
+    persistedCollapsed.current = collapsed ?? false;
+    saveCollapsed(identity, collapsed ?? false);
+  }, [identity, collapsed]);
+
+  useEffect(() => {
+    // rc-menu opens vertical submenus with Enter/Arrow keys but not Space; translate Space on a
+    // side-menu group title into the Enter the official menu already understands (WEB_SHELL_REVIEW §7.3).
+    const spaceOpensGroup = (event: KeyboardEvent) => {
+      if (event.key !== ' ' && event.key !== 'Spacebar') return;
+      const title = (document.activeElement as HTMLElement | null)?.closest('.ant-menu-submenu-title');
+      if (!title || !title.closest('aside.ant-layout-sider')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+      Object.defineProperties(enter, { which: { value: 13 }, keyCode: { value: 13 } });
+      title.dispatchEvent(enter);
+    };
+    document.addEventListener('keydown', spaceOpensGroup, true);
+    return () => document.removeEventListener('keydown', spaceOpensGroup, true);
+  }, []);
+
   if (!isValidElement(children)) return <>{children}</>;
   const child = children as ReactElement<BaseMenuProps>;
   const menu = child.props.menu ?? {};
   const menuProps = child.props.menuProps ?? {};
-  const menuData = visibleMenuData(child.props.menuData ?? [], session?.role === 'admin');
+  const menuData = visibleMenuData(child.props.menuData ?? [], session?.role === 'admin', Boolean(collapsed));
   const persistKeys = (keys: string[]) => {
-    // A 64px sider flattens the groups and rc-menu reports an empty open-key list while collapsed;
-    // persisting that would erase the user's remembered groups on the next reload.
+    // A 64px sider reports an empty open-key list; persisting that would erase the remembered groups.
     if (identity && !collapsed) saveOpenKeys(identity, keys);
   };
   return cloneElement(child, {
-    // Remount once the login identity is known so its stored open state becomes the initial state.
-    key: identity ?? 'anonymous',
+    // Remount on identity, route and collapse changes so the computed defaults and group popups apply.
+    key: `${identity ?? 'anonymous'}:${pathname}:${collapsed ? '64' : '208'}`,
     // The menu stays uncontrolled: controlling `openKeys` breaks rc-menu's inline submenu toggle.
     openKeys: false,
     menuProps: {
       ...menuProps,
-      defaultOpenKeys: loadOpenKeys(identity) ?? allOpenKeys,
+      // A collapsed rail must start with no popup open; its popups are hover/focus/click driven.
+      defaultOpenKeys: collapsed ? [] : defaultOpenKeys,
       onOpenChange: persistKeys,
     },
     menuData,
-    // A 64px sider has no room for group titles: group mode flattens the same data to item icons.
-    ...(collapsed ? { menu: { ...menu, type: 'group' } } : {}),
+    // The 64px rail must keep the six group submenus; do not flatten them into item icons.
+    menu,
   });
 }

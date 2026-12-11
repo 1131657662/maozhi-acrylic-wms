@@ -292,7 +292,8 @@
     "apps/web/src/components/app-header/": [
       "tests/e2e/app-header-account.spec.ts",
       "tests/e2e/app-header.spec.ts",
-      "tests/e2e/header-control-states.spec.ts"
+      "tests/e2e/header-control-states.spec.ts",
+      "tests/e2e/shell-p12.spec.ts"
     ],
     "apps/web/src/components/app-shell/": [
       "tests/e2e/app-header.spec.ts",
@@ -334,6 +335,7 @@
     "apps/web/src/components/owner-filter/": ["tests/e2e/owner-filter.spec.ts"],
     "apps/web/src/components/sidebar-menu/": [
       "tests/e2e/p5-2-owner-statements.spec.ts",
+      "tests/e2e/shell-p12.spec.ts",
       "tests/e2e/sidebar-ia.spec.ts",
       "tests/e2e/sidebar-table-layout.spec.ts",
       "tests/e2e/system-p12.spec.ts"

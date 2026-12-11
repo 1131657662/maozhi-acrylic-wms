@@ -66,3 +66,126 @@
   line-height: 16px;
   text-align: center;
 }
+
+/* ---------- P12-6 shell: 64px group rail, group popup and footer collapse control ---------- */
+
+/* The wrapper is only grouping metadata: let the official title/icon participate in the sider layout. */
+.ant-pro-sider-collapsed .sidebar-group-title {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+}
+
+/* Collapsed group titles hide the visual text, so keep an accessible name on the six rail entries. */
+.sidebar-group-a11y {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Expanded titles stay text-only; the group icon is a collapsed-rail affordance only. */
+.ant-pro-sider:not(.ant-pro-sider-collapsed) .sidebar-group-title .ant-pro-base-menu-inline-item-icon {
+  display: none;
+}
+
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-title {
+  position: relative;
+  padding-inline: 0;
+  margin-block: var(--wms-space-4);
+  border-radius: var(--wms-radius-control);
+}
+
+/* antd hides the collapsed title content (which holds the ProLayout icon) behind opacity 0. */
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-title .ant-menu-title-content {
+  opacity: 1 !important;
+  width: 100% !important;
+  overflow: visible !important;
+}
+
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-title:hover,
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-title:focus-visible {
+  background: var(--wms-color-row-hover);
+}
+
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
+  background: var(--wms-color-row-selected);
+}
+
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-title::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  width: 2px;
+  height: 18px;
+  background: var(--wms-color-primary);
+  border-radius: var(--wms-radius-control);
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-submenu-selected > .ant-menu-submenu-title::before {
+  opacity: 1;
+}
+
+/* Group popup: 200–220px panel, group name as panel title, then icon + 中文名 + badge + active. */
+.ant-menu-submenu-popup .ant-menu {
+  min-inline-size: 200px !important;
+  max-inline-size: 220px;
+  padding-block: var(--wms-space-4);
+}
+
+.sidebar-popup-title {
+  display: block;
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-weight: var(--wms-font-weight-semibold);
+  line-height: var(--wms-line-height-auxiliary);
+}
+
+.ant-menu-submenu-popup .ant-menu-item:has(> .ant-menu-title-content > .sidebar-popup-title) {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--wms-space-4) var(--wms-space-16);
+  cursor: default;
+  opacity: 1;
+}
+
+.ant-menu-submenu-popup .ant-menu-item:has(> .ant-menu-title-content > .sidebar-popup-title):hover {
+  background: none;
+}
+
+/* Footer keeps only the collapse control and never scrolls with the menu. */
+.sidebar-collapse-control {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  width: 100%;
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border: 0;
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-surface);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.sidebar-collapse-control:hover {
+  color: var(--wms-color-primary);
+  background: var(--wms-color-row-hover);
+}
+
+.sidebar-collapse-control:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: -2px;
+}
+
+.ant-pro-sider-collapsed .sidebar-collapse-control {
+  justify-content: center;
+}

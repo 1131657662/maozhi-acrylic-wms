@@ -19,6 +19,7 @@ async function open(page: Page, path: string) {
 test('P12-2 系统管理三入口：操作记录 / 账号管理 / 系统维护', async ({ page }) => {
   test.setTimeout(180000);
   await open(page, '/inbound');
+  await side(page).getByRole('menuitem', { name: '系统管理', exact: true }).click();
   await expect(side(page).getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
   await expect(side(page).getByRole('link', { name: '账号管理', exact: true })).toBeVisible();
   await expect(side(page).getByRole('link', { name: '系统维护', exact: true })).toBeVisible();
@@ -89,6 +90,7 @@ test('P12-2 operator 只保留操作记录，账号管理与系统维护不渲�
   await signInAs(page, username, operatorPassword);
 
   await open(page, '/inbound');
+  await side(page).getByRole('menuitem', { name: '系统管理', exact: true }).click();
   await expect(side(page).getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
   await expect(side(page).getByRole('link', { name: '账号管理', exact: true })).toHaveCount(0);
   await expect(side(page).getByRole('link', { name: '系统维护', exact: true })).toHaveCount(0);

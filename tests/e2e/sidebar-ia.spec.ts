@@ -6,6 +6,8 @@ import { countCell, takeFor } from './stocktake-helpers';
 
 const side = (page: Page) => page.locator('aside.ant-layout-sider');
 const menu = (page: Page) => side(page).locator('.ant-menu');
+const toggle = (page: Page) => side(page).locator('.sidebar-collapse-control');
+const groupTitle = (page: Page, name: string) => side(page).getByRole('menuitem', { name, exact: true });
 const groupTitles = ['总览', '出入库作业', '库存', '报表分析', '资料与配置', '系统管理'];
 const itemHrefs = [
   '/',
@@ -33,54 +35,89 @@ const itemHrefs = [
   '/maintenance',
 ];
 
-test('侧栏六组顺序、组内项顺序与组标题不可跳转', async ({ page }) => {
+async function openGroups(page: Page): Promise<string[]> {
+  return side(page)
+    .locator('.ant-menu-submenu-open > .ant-menu-submenu-title .sidebar-group-title')
+    .evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim() ?? ''));
+}
+
+async function expandRemainingGroups(page: Page, current = '出入库作业') {
+  for (const name of groupTitles) if (name !== current) await groupTitle(page, name).click();
+}
+
+async function ensureGroupOpen(page: Page, name: string) {
+  if (!(await openGroups(page)).includes(name)) await groupTitle(page, name).click();
+}
+
+test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标题不可跳转', async ({ page }) => {
   await page.goto('/inbound');
   await expect(side(page).locator('.sidebar-group-title')).toHaveText(groupTitles);
+  await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(1);
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业']);
+  await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toHaveCount(0);
+
+  // 组标题只切换展开，不跳转；再次点击恢复展开。
+  const url = page.url();
+  await groupTitle(page, '报表分析').click();
+  await expect(page).toHaveURL(url);
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业', '报表分析']);
+  await groupTitle(page, '报表分析').click();
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业']);
+
+  await expandRemainingGroups(page);
   expect(
     await menu(page)
       .locator('a')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
   ).toEqual(itemHrefs);
-
-  const url = page.url();
-  await side(page).getByText('报表分析', { exact: true }).click();
-  await expect(page).toHaveURL(url);
-  await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toBeHidden();
-
+  // 用户手动展开的组按登录身份持久化。
   await page.reload();
-  await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toBeHidden();
-  await side(page).getByText('报表分析', { exact: true }).click();
-  await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toBeVisible();
-});
-
-test('64px 折叠再展开后刷新，六组记忆保持全部展开', async ({ page }) => {
-  await page.goto('/inbound');
-  await expect(menu(page).locator('a:visible')).toHaveCount(23);
-  const toggle = side(page).locator('[class*="sider-collapsed-button"]');
-  await toggle.click();
-  await expect(side(page)).toHaveCSS('width', '64px');
-  await toggle.click();
-  await expect(side(page)).toHaveCSS('width', '208px');
-  await page.reload();
-  await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(6);
+  await expect.poll(() => openGroups(page)).toEqual(groupTitles);
   await expect(menu(page).locator('a:visible')).toHaveCount(23);
 });
 
-test('收起一组后折叠 64px 再展开并刷新，该组仍收起且其余展开', async ({ page }) => {
+test('路由切换自动展开当前组，保留手动展开组', async ({ page }) => {
   await page.goto('/inbound');
-  await side(page).getByText('报表分析', { exact: true }).click();
-  await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toBeHidden();
-  const toggle = side(page).locator('[class*="sider-collapsed-button"]');
-  await toggle.click();
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业']);
+  await groupTitle(page, '报表分析').click();
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业', '报表分析']);
+  await page.goto('/audit');
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业', '报表分析', '系统管理']);
+  await expect(menu(page).getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
+});
+
+test('64px 折叠只显示六组图标，hover 浮层保留选项', async ({ page }) => {
+  await page.goto('/inbound');
+  await ensureGroupOpen(page, '库存');
+  await toggle(page).click();
   await expect(side(page)).toHaveCSS('width', '64px');
-  await toggle.click();
+  await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(6);
+  await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+  await expect(menu(page).locator('a:visible')).toHaveCount(0);
+  await groupTitle(page, '库存').hover();
+  const popup = page
+    .locator('.ant-menu-submenu-popup:visible')
+    .filter({ has: page.locator('.sidebar-popup-title', { hasText: '库存' }) });
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('.sidebar-popup-title')).toHaveText('库存');
+  await expect(popup.getByRole('link', { name: '库存查询', exact: true })).toBeVisible();
+
+  await toggle(page).click();
+  await expect(side(page)).toHaveCSS('width', '208px');
+  await expect(groupTitle(page, '库存')).toBeVisible();
+});
+
+test('折叠 64px 再展开并刷新，展开组记忆保持', async ({ page }) => {
+  await page.goto('/inbound');
+  await groupTitle(page, '报表分析').click();
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业', '报表分析']);
+  await toggle(page).click();
+  await expect(side(page)).toHaveCSS('width', '64px');
+  await toggle(page).click();
   await expect(side(page)).toHaveCSS('width', '208px');
   await page.reload();
-  await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(5);
-  await expect(menu(page).locator('a:visible')).toHaveCount(16);
-  await expect(menu(page).getByRole('link', { name: '出入库明细', exact: true })).toBeHidden();
-  await side(page).getByText('报表分析', { exact: true }).click();
-  await expect(menu(page).locator('a:visible')).toHaveCount(23);
+  await expect.poll(() => openGroups(page)).toEqual(['出入库作业', '报表分析']);
+  await expect(menu(page).locator('a:visible')).toHaveCount(9);
 });
 
 test('消息中心不在侧栏，页头铃铛是唯一入口', async ({ page }) => {
@@ -104,34 +141,39 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
     const baseline = dashboard.pending.data?.stocktake.count.value ?? 0;
 
     await page.goto('/inbound');
+    await ensureGroupOpen(page, '库存');
     if (baseline === 0) await expect(page.getByTestId('stocktake-menu-badge')).toHaveCount(0);
     else await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline));
 
     const cell = await countCell(db);
     take = await takeFor(page, cell.warehouseCode);
     await page.reload();
+    await ensureGroupOpen(page, '库存');
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline + 1));
 
-    // F2: 64px 折叠态的角标必须完整可读，不能被 title-content 的 overflow 裁切。
+    // 64px 折叠态：badge 在分组浮层中完整可读，不被裁切。
     await page.setViewportSize({ width: 1440, height: 960 });
-    const toggle = side(page).locator('[class*="sider-collapsed-button"]');
-    await toggle.click();
+    await toggle(page).click();
     await expect(side(page)).toHaveCSS('width', '64px');
-    const badge = page.getByTestId('stocktake-menu-badge');
+    await groupTitle(page, '库存').hover();
+    const popup = page
+      .locator('.ant-menu-submenu-popup:visible')
+      .filter({ has: page.locator('.sidebar-popup-title', { hasText: '库存' }) });
+    const badge = popup.getByTestId('stocktake-menu-badge');
     await expect(badge).toBeVisible();
-    await expect(
-      side(page).locator('.ant-menu-item').filter({ has: badge }).locator('.ant-menu-title-content'),
-    ).toHaveCSS('overflow', 'visible');
+    await expect(badge).toHaveText(String(baseline + 1));
+    await expect
+      .poll(async () => (await badge.boundingBox())!.width)
+      .toBeGreaterThanOrEqual(15);
     const badgeBox = (await badge.boundingBox())!;
-    const siderBox = (await side(page).boundingBox())!;
-    expect(badgeBox.width).toBeGreaterThanOrEqual(16);
-    expect(badgeBox.x).toBeGreaterThanOrEqual(siderBox.x);
-    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(siderBox.x + siderBox.width);
+    const popupBox = (await popup.locator('.ant-menu').boundingBox())!;
+    expect(badgeBox.x).toBeGreaterThanOrEqual(popupBox.x);
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(popupBox.x + popupBox.width);
     await page.screenshot({
       path: '.local/evidence/sidebar-ia/sidebar-ia-collapsed-badge-1440.png',
       animations: 'disabled',
     });
-    await toggle.click();
+    await toggle(page).click();
     await expect(side(page)).toHaveCSS('width', '208px');
 
     const voided = await post(page, `/stocktakes/${take.id}/void`, {
@@ -140,6 +182,7 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
     });
     expect(voided.status()).toBe(200);
     await page.reload();
+    await ensureGroupOpen(page, '库存');
     if (baseline === 0) await expect(page.getByTestId('stocktake-menu-badge')).toHaveCount(0);
     else await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline));
   } finally {
@@ -150,7 +193,9 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
 test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
   test.setTimeout(60000);
   await page.goto('/inbound');
+  await expandRemainingGroups(page);
   await expect(side(page).locator('.sidebar-group-title')).toHaveCount(6);
+  await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(6);
   for (const [width, height] of [
     [1440, 960],
     [1280, 800],
@@ -166,12 +211,15 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       expect(box.x).toBeGreaterThanOrEqual(sider.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(sider.x + sider.width + 1);
     }
-    // 侧栏 20 项在 1280×800 需要内部滚动；滚到底后最后一组必须位于环境标识之上，不互相遮挡。
+    // 23 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
     const scroller = side(page).locator('.ant-pro-sider-menu');
+    // Let the submenu expand motion settle before measuring/scrolling the final layout.
+    await page.waitForTimeout(350);
     await scroller.evaluate((element) => {
       const parent = element.parentElement!;
       parent.scrollTop = parent.scrollHeight;
     });
+    await page.waitForTimeout(50);
     const groups = await page.evaluate(() => {
       const root = document.querySelector('aside.ant-layout-sider .ant-menu-root')!;
       return [...root.children]
@@ -194,9 +242,10 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       expect(group.firstTop - group.titleBottom).toBeCloseTo(4, 0);
       if (index > 0) expect(group.titleTop - groups[index - 1].lastBottom).toBeCloseTo(8, 0);
     }
-    // The last group must stay above the environment footer on 1280×800.
-    const footerTop = (await side(page).locator('.environment-label').boundingBox())!.y;
-    expect(groups[5].lastBottom).toBeLessThanOrEqual(footerTop);
+    // 折叠控制固定在 footer，不随菜单滚动，也不与最后一项重叠。
+    const footerTop = (await side(page).locator('.ant-pro-sider-footer').boundingBox())!.y;
+    expect(groups[5].lastBottom).toBeLessThanOrEqual(footerTop + 1);
+    await expect(toggle(page)).toBeVisible();
     await scroller.evaluate((element) => {
       const parent = element.parentElement!;
       parent.scrollTop = 0;

@@ -20,7 +20,8 @@ test('P65 两个隐藏详情路由：计数 40/15/23/7，侧栏无入口，404 �
   for (const path of ['/stock/warehouses/:code', '/stock/products/:code']) expect(paths).toContain(path);
 
   await page.goto('/stock/query');
-  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(23);
+  // P12-6：默认只展开当前路由所在组，库存组 6 项可见；其余组收起不挂载选项链接。
+  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(6);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/warehouses"]')).toHaveCount(0);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/products"]')).toHaveCount(0);
 

@@ -28,9 +28,13 @@
   white-space: nowrap;
 }
 
-.app-header-breadcrumbs > :is(a, [aria-current]) {
+.app-header-breadcrumbs > :is(a, [aria-current], .app-header-group) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.app-header-group {
+  color: var(--wms-color-text-secondary);
 }
 
 .app-header-breadcrumbs > [aria-hidden] {
