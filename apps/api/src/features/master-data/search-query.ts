@@ -79,9 +79,11 @@ function qualityClause(
   }
   if (quality === 'missing-contact') {
     if (catalog !== 'customers' && catalog !== 'owners') throw masterQualityError('missing-contact');
-    const column = catalog === 'customers' ? 'c.customer_code' : 'c.owner_ref_code';
+    // 列表查询不取表别名，导出查询把外层表当作 `c`；这里用独立别名 pc 且外层列不加表名，
+    // 两种 FROM 口径都能解析（pc 表没有 code 列，不会误指向联表）。
+    const column = catalog === 'customers' ? 'pc.customer_code' : 'pc.owner_ref_code';
     clauses.push(
-      `NOT EXISTS(SELECT 1 FROM party_contacts c WHERE c.party_type=? AND c.active=1 AND ${column}=${catalogTable(catalog)}.code)`,
+      `NOT EXISTS(SELECT 1 FROM party_contacts pc WHERE pc.party_type=? AND pc.active=1 AND ${column}=code)`,
     );
     values.push(catalog);
     return;

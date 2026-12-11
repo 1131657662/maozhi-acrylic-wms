@@ -12,7 +12,7 @@ export const masterCopy = {
     missingCategory: (count: number) => `${count} 个商品缺分类`,
     missingContactCustomer: (count: number) => `${count} 个客户缺联系人`,
     missingContactOwner: (count: number) => `${count} 个货主缺联系人`,
-    duplicateName: (count: number) => `${count} 个同名档案`,
+    duplicateName: (count: number) => `${count} 个同名档案（客户/货主/仓库汇总，点击筛选客户）`,
     duplicateExternalCode: (count: number) => `${count} 个外部编码重复`,
   },
   batchDrawer: '批次',

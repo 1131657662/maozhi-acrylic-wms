@@ -6,5 +6,6 @@ import { Navigate, useLocation } from '@umijs/max';
  */
 export default function DocumentNumberingPage() {
   const { hash } = useLocation();
+  // 旧编号页没有可识别查询参数（只读编号规则）；未知 query 丢弃，hash 原样保留。
   return <Navigate to={`/configuration?tab=numbering${hash}`} replace />;
 }

@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './list-test';
 import { masterPage, mockProduct } from './master-search-helpers';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
 const iso = new Date().toISOString();
 test.describe.configure({ timeout: 120_000 });
@@ -24,7 +25,7 @@ function summary(overrides: Partial<{ products: number; customers: number }> = {
       productsMissingCategory: 2,
       customersMissingContact: overrides.customers ?? 1,
       ownersMissingContact: 0,
-      duplicateNames: 0,
+      duplicateNames: 2,
       duplicateExternalCodes: 0,
     },
   };
@@ -51,8 +52,9 @@ async function mockMasterLists(page: Page, products = [mockProduct('acr-1', { na
 }
 
 test('P11 基础资料固定 6 页签：字段配置迁出、旧 URL 重定向、无商品/批次页面级切换', async ({ page }) => {
-  await page.goto('/master-data?tab=custom-fields');
-  await expect(page).toHaveURL(/\/configuration\?tab=fields$/);
+  await page.goto('/master-data?tab=custom-fields&keyword=abc&foo=bar#fields-anchor');
+  await expect(page).toHaveURL(/\/configuration\?tab=fields&keyword=abc#fields-anchor$/);
+  await expect(page).not.toHaveURL(/foo=bar/);
   await expect(page.getByRole('heading', { name: '业务配置', exact: true })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole('tab', { name: '字段配置', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('menuitem', { name: '字段配置', exact: true })).toHaveCount(0);
@@ -91,6 +93,10 @@ test('P11 页签启用数、数据质量条与跨资料搜索', async ({ page })
   const quality = page.getByTestId('master-quality-bar');
   await expect(quality).toContainText('2 个商品缺分类');
   await expect(quality).toContainText('1 个客户缺联系人');
+  const duplicate = quality.getByRole('link', { name: /2 个同名档案/ });
+  await expect(duplicate).toContainText('客户/货主/仓库汇总');
+  await duplicate.click();
+  await expect(page).toHaveURL(/tab=customers&quality=duplicate-name/);
 
   const productRequest = page.waitForRequest(
     (request) => new URL(request.url()).pathname === '/api/v1/master/products' && request.url().includes('quality=missing-category'),
@@ -142,8 +148,9 @@ test('P11 业务配置 3 页签与旧编号页重定向', async ({ page }) => {
     }),
   );
 
-  await page.goto('/system/document-numbering');
-  await expect(page).toHaveURL(/\/configuration\?tab=numbering$/);
+  await page.goto('/system/document-numbering?foo=bar#numbering-anchor');
+  await expect(page).toHaveURL(/\/configuration\?tab=numbering#numbering-anchor$/);
+  await expect(page).not.toHaveURL(/foo=bar/);
   await expect(page.getByRole('heading', { name: '业务配置', exact: true })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole('tab', { name: '单据编号规则', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('cell', { name: '入库 RK', exact: true })).toBeVisible();
@@ -249,4 +256,99 @@ test('P11 停用前引用摘要（mock）', async ({ page }) => {
   await expect(dialog).toContainText('引用商品 1 个');
   await dialog.getByRole('button', { name: /取\s*消/ }).click();
   await expect(page.getByRole('table').first()).toContainText('启用');
+});
+
+test('P11 旧库 058 未应用：商品导入仍可用，5 类新导入禁用', async ({ page }) => {
+  await page.route('**/api/v1/master/options?**', (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        code: 'SCHEMA_NOT_MIGRATED',
+        message: '数据库未应用 P11 迁移（058），业务字典暂不可用',
+        data: null,
+        traceId: 'p11-old-db',
+      },
+    }),
+  );
+  await mockMasterLists(page);
+  await page.goto('/master-data');
+  await masterReady(page);
+  await expect(page.getByRole('button', { name: '导入商品', exact: true })).toBeEnabled();
+  await page.getByRole('tab', { name: '客户', exact: true }).click();
+  const customerImport = page.getByRole('button', { name: '导入客户', exact: true });
+  await expect(customerImport).toBeDisabled();
+  await expect(customerImport).toHaveAttribute('title', /058/);
+});
+
+test('P11 六类导出 CSV、质量筛选导出与 cf.* 导出', async ({ page }) => {
+  test.setTimeout(180_000);
+  const suffix = Date.now().toString().slice(-8);
+  for (const catalog of ['products', 'categories', 'warehouses', 'customers', 'owners', 'vehicles']) {
+    const response = await page.request.get(`/api/v1/master/${catalog}/export`);
+    expect(response.status(), catalog).toBe(200);
+    expect(response.headers()['content-type']).toContain('text/csv');
+    expect((await response.text()).startsWith('\uFEFF')).toBeTruthy();
+  }
+  for (const catalog of ['customers', 'owners']) {
+    const list = await page.request.get(`/api/v1/master/${catalog}?quality=missing-contact`);
+    expect(list.status(), `${catalog} missing-contact list`).toBe(200);
+    const quality = await page.request.get(`/api/v1/master/${catalog}/export?quality=missing-contact`);
+    expect(quality.status(), `${catalog} missing-contact export`).toBe(200);
+    expect((await quality.text()).split('\r\n')[0]).toContain('名称');
+  }
+
+  const fieldKey = `p11exp_${suffix}`;
+  const field = await page.request.post('/api/v1/master/custom-fields', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: {
+      objectType: 'product',
+      fieldKey,
+      label: `导出字段-${suffix}`,
+      dataType: 'text',
+      searchable: false,
+      exportable: true,
+    },
+  });
+  expect(field.status()).toBe(200);
+  const fieldId = (await field.json()).data.id as string;
+  const productName = `导出CF-${suffix}`;
+  const product = await page.request.post('/api/v1/master/products', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { ownerCode: 'DEMO-SUPPLIER', name: productName, model: `M-${suffix}`, customFields: { [fieldKey]: '命中值' } },
+  });
+  expect(product.status()).toBe(200);
+  const otherName = `导出CF未命中-${suffix}`;
+  const other = await page.request.post('/api/v1/master/products', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { ownerCode: 'DEMO-SUPPLIER', name: otherName, model: `M2-${suffix}`, customFields: { [fieldKey]: '未命中' } },
+  });
+  expect(other.status()).toBe(200);
+  const enabled = await page.request.patch(`/api/v1/master/custom-fields/${fieldId}`, {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { searchable: true },
+  });
+  expect(enabled.status()).toBe(200);
+  await expect
+    .poll(
+      async () => {
+        const status = await page.request.get('/api/v1/master/custom-fields/index-status?objectType=product');
+        if (!status.ok()) return `http-${status.status()}`;
+        const body = (await status.json()) as { data?: { fieldKey: string; indexState: string }[] };
+        return body.data?.find((row) => row.fieldKey === fieldKey)?.indexState ?? 'missing';
+      },
+      { timeout: 30_000, intervals: [200, 300, 500, 1000] },
+    )
+    .toBe('succeeded');
+  const filtered = await page.request.get(
+    `/api/v1/master/products/export?cf.${encodeURIComponent(fieldKey)}=${encodeURIComponent('命中值')}`,
+  );
+  expect(filtered.status()).toBe(200);
+  const filteredText = await filtered.text();
+  expect(filteredText).toContain(productName);
+  expect(filteredText).not.toContain(otherName);
+  const disabled = await page.request.patch(`/api/v1/master/custom-fields/${fieldId}`, {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { active: false },
+  });
+  expect(disabled.status()).toBe(200);
 });

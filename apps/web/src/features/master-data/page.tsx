@@ -1,6 +1,6 @@
 import { DatabaseOutlined } from '@ant-design/icons';
 import { Tabs } from 'antd';
-import { Navigate, useSearchParams } from '@umijs/max';
+import { Navigate, useLocation, useSearchParams } from '@umijs/max';
 import type { ReactNode } from 'react';
 import { VehicleTable } from './vehicle-table';
 import { masterCopy as t } from './copy';
@@ -18,6 +18,8 @@ import { masterQualityFilterSchema, type MasterListQuery } from '@wms/contracts'
 const defaultTab = 'products';
 const tabKeys = [...masterCatalogs.map(({ key }) => key), 'vehicles'] as const;
 type MasterTab = (typeof tabKeys)[number];
+/** 旧字段配置页可识别参数：透传筛选/分页，未知参数丢弃；hash 一并保留。 */
+const FIELD_REDIRECT_PARAMS = ['objectType', 'dataType', 'status', 'keyword', 'page', 'pageSize'] as const;
 
 function resolveTab(value: string | null): MasterTab {
   return tabKeys.includes(value as MasterTab) ? (value as MasterTab) : defaultTab;
@@ -34,8 +36,16 @@ function resolveQuality(value: string | null): MasterListQuery['quality'] {
  */
 export function MasterDataPage() {
   const [search, setSearch] = useSearchParams();
+  const { hash } = useLocation();
   const tabParam = search.get('tab');
-  if (tabParam === 'custom-fields') return <Navigate to="/configuration?tab=fields" replace />;
+  if (tabParam === 'custom-fields') {
+    const params = new URLSearchParams({ tab: 'fields' });
+    for (const key of FIELD_REDIRECT_PARAMS) {
+      const value = search.get(key);
+      if (value !== null) params.set(key, value);
+    }
+    return <Navigate to={`/configuration?${params.toString()}${hash}`} replace />;
+  }
   const activeTab = resolveTab(tabParam);
   const keyword = search.get('keyword') ?? undefined;
   const quality = resolveQuality(search.get('quality'));

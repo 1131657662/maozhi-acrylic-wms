@@ -9,6 +9,7 @@ import { AppError } from '../../shared/errors.ts';
 import { catalogTable } from './catalogs.ts';
 import { masterListPredicate } from './search-query.ts';
 import { dbIso } from './options/service.ts';
+import { resolveCustomFieldFilters, takeCustomFieldFilters } from '../custom-fields/filter.ts';
 
 /**
  * P11-1 每页签导出（只读）：服务端生成 CSV（UTF-8 BOM、中文表头），导出当前筛选的全部命中，
@@ -89,11 +90,15 @@ async function loadLookups(db: Database, catalog: ExportCatalog): Promise<Lookup
   return { owners, categories };
 }
 
-const contactSubquery = (partyType: 'customer' | 'owner', field: 'name' | 'phone' | 'address'): string => {
+const contactSubquery = (
+  partyType: 'customer' | 'owner',
+  field: 'name' | 'phone' | 'address',
+  table: string,
+): string => {
   const partyColumn = partyType === 'customer' ? 'pc.customer_code' : 'pc.owner_ref_code';
   return `(SELECT pc.${field} FROM party_contacts pc
-    LEFT JOIN party_contact_defaults d ON d.contact_id=pc.id AND d.party_type='${partyType}' AND d.party_code=c.code
-    WHERE pc.party_type='${partyType}' AND ${partyColumn}=c.code AND pc.active=1
+    LEFT JOIN party_contact_defaults d ON d.contact_id=pc.id AND d.party_type='${partyType}' AND d.party_code=${table}.code
+    WHERE pc.party_type='${partyType}' AND ${partyColumn}=${table}.code AND pc.active=1
     ORDER BY (d.contact_id IS NOT NULL) DESC, pc.created_at LIMIT 1)`;
 };
 
@@ -168,10 +173,10 @@ const catalogExports: Record<Exclude<ExportCatalog, 'vehicles'>, TableExport> = 
     headers: ['名称', '编码', '联系人', '电话', '地址', '状态', '更新时间'],
     query: (db, filter, limit) =>
       db.all(
-        `SELECT c.*,${contactSubquery('customer', 'name')} AS contact_name,
-          ${contactSubquery('customer', 'phone')} AS contact_phone,
-          ${contactSubquery('customer', 'address')} AS contact_address
-         FROM master_customers c WHERE ${filter.sql} ORDER BY c.code LIMIT ?`,
+        `SELECT *,${contactSubquery('customer', 'name', 'master_customers')} AS contact_name,
+          ${contactSubquery('customer', 'phone', 'master_customers')} AS contact_phone,
+          ${contactSubquery('customer', 'address', 'master_customers')} AS contact_address
+         FROM master_customers WHERE ${filter.sql} ORDER BY code LIMIT ?`,
         [...filter.values, limit],
       ),
     row: (row) => [
@@ -188,10 +193,10 @@ const catalogExports: Record<Exclude<ExportCatalog, 'vehicles'>, TableExport> = 
     headers: ['名称', '联系人', '电话', '地址', '备注', '状态', '更新时间'],
     query: (db, filter, limit) =>
       db.all(
-        `SELECT c.*,${contactSubquery('owner', 'name')} AS contact_name,
-          ${contactSubquery('owner', 'phone')} AS contact_phone,
-          ${contactSubquery('owner', 'address')} AS contact_address
-         FROM master_owners c WHERE ${filter.sql} ORDER BY c.name,c.code LIMIT ?`,
+        `SELECT *,${contactSubquery('owner', 'name', 'master_owners')} AS contact_name,
+          ${contactSubquery('owner', 'phone', 'master_owners')} AS contact_phone,
+          ${contactSubquery('owner', 'address', 'master_owners')} AS contact_address
+         FROM master_owners WHERE ${filter.sql} ORDER BY name,code LIMIT ?`,
         [...filter.values, limit],
       ),
     // 货主不导出内部编码（S+4 位），界面与导出零编码。
@@ -231,7 +236,12 @@ export async function exportMasterCatalog(
   queryInput: unknown,
 ): Promise<{ text: string; fileName: string; label: string }> {
   const catalog = input;
-  const query = masterListQuerySchema.parse(queryInput);
+  // 与列表一致：先摘出 cf.*，其余参数交给严格 schema；导出同样应用自定义字段筛选。
+  const { query: raw, filters } = takeCustomFieldFilters(queryInput);
+  const query = masterListQuerySchema.parse(raw);
+  const objectType = catalog === 'products' ? 'product' : catalog === 'owners' ? 'owner' : null;
+  if (filters.length && !objectType)
+    throw new AppError('CUSTOM_FIELD_FILTER_UNSUPPORTED', '该资料类型不支持按自定义字段筛选', 422);
   const label = CATALOG_LABELS[catalog];
   let lines: string[];
   if (catalog === 'vehicles') {
@@ -254,7 +264,15 @@ export async function exportMasterCatalog(
     ];
   } else {
     const plan = catalogExports[catalog];
-    const filter = masterListPredicate(catalog, query);
+    const customPredicates = objectType
+      ? await resolveCustomFieldFilters(
+          db,
+          objectType,
+          filters,
+          `${catalogTable(catalog)}.${objectType === 'owner' ? 'code' : 'id'}`,
+        )
+      : [];
+    const filter = masterListPredicate(catalog, query, customPredicates);
     const total = Number(
       (await db.get(`SELECT COUNT(*) AS n FROM ${catalogTable(catalog)} WHERE ${filter.sql}`, filter.values))?.n ?? 0,
     );

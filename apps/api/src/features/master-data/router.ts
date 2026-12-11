@@ -38,7 +38,11 @@ export function masterRouter(db: Database, origins: string[]): Router {
     ok(res, null);
   });
   router.get('/vehicles', async (req, res) => ok(res, await listVehicles(db, req.query)));
-  router.get('/vehicles/:id', async (req, res) => ok(res, await readVehicle(db, z.uuid().parse(req.params.id))));
+  router.get('/vehicles/:id', async (req, res, next) => {
+    // P11：/vehicles/export 必须落到 /:catalog/export（与 /exports/products 区分），不能交给 UUID 解析。
+    if (req.params.id === 'export') return next();
+    ok(res, await readVehicle(db, z.uuid().parse(req.params.id)));
+  });
   router.post('/vehicles', admin, async (req, res) =>
     ok(res, await createVehicle(db, req.body, actorFrom(res), z.uuid().optional().parse(req.get('idempotency-key')))),
   );

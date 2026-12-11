@@ -16,7 +16,6 @@ import { importCopy } from './import/copy';
 import { ImportDrawer } from './import/import-drawer';
 import { useMasterItems } from './use-master-items';
 import { useMasterExport } from './use-master-export';
-import { useMasterConfigReadiness } from './dictionaries/readiness';
 import {
   CustomFieldFilterDrawer,
   customFieldFilterValues,
@@ -50,7 +49,6 @@ export function ProductTable({
   onClearQuality: () => void;
 }) {
   const admin = useIsAdmin();
-  const config = useMasterConfigReadiness();
   const [query, setQuery] = useState<ProductQuery>({
     page: 1,
     pageSize: MASTER_PAGE_SIZE,
@@ -219,12 +217,7 @@ export function ProductTable({
           actions: [
             ...(admin
               ? [
-                  <Button
-                    key="import"
-                    disabled={!config.ready}
-                    title={config.ready ? undefined : config.reason}
-                    onClick={() => setImporting(true)}
-                  >
+                  <Button key="import" onClick={() => setImporting(true)}>
                     {importCopy.entry.products}
                   </Button>,
                 ]
