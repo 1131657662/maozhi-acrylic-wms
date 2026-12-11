@@ -28,7 +28,7 @@ async function waitForRestoreReport(request: APIRequestContext, jobId: string, o
 }
 
 test('B8a-2 确认词、防连点、真实阶段与核验报告双宽验收', async ({ page }) => {
-  await page.goto('/maintenance');
+  await page.goto('/maintenance?tab=backup');
   const backup = page.waitForResponse(
     (r) => r.request().method() === 'POST' && r.url().endsWith('/maintenance/backups'),
   );
@@ -93,7 +93,7 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
       .toBe('succeeded');
     await db.run('UPDATE backup_artifacts SET baseline=NULL WHERE id=?', [artifactId]);
     const file = await db.get('SELECT sha256 FROM backup_artifacts WHERE id=?', [artifactId]);
-    await page.goto('/maintenance');
+    await page.goto('/maintenance?tab=backup');
     await page
       .getByTestId('maintenance-artifacts')
       .getByRole('row')
@@ -133,7 +133,7 @@ test('B8a-2 失败后可重开报告查看隔离副本及阶段记录', async ({
       at: new Date().toISOString(),
       content: `UPDATE \`${name}\`.stock SET packages=0;`,
     });
-    await page.goto('/maintenance');
+    await page.goto('/maintenance?tab=backup');
     const response = await page.request.post('/api/v1/maintenance/restores', {
       headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: { artifactId: file.id, confirmation: 'RECOVER' },

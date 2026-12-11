@@ -10,17 +10,18 @@ import { test } from './list-test';
 
 const DEMO_WAREHOUSE = 'DEMO-WH';
 
-test('P65 两个隐藏详情路由：计数 39/15/22/7，侧栏无入口，404 结果态可返回', async ({ page }) => {
+test('P65 两个隐藏详情路由：计数 40/15/23/7，侧栏无入口，404 结果态可返回', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
-  expect(paths).toHaveLength(39);
+  expect(paths).toHaveLength(40);
   expect(hidden).toBe(15);
-  expect(paths.length - hidden - 2).toBe(22);
+  expect(paths.length - hidden - 2).toBe(23);
   for (const path of ['/stock/warehouses/:code', '/stock/products/:code']) expect(paths).toContain(path);
 
   await page.goto('/stock/query');
-  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(22);
+  // P12-6：默认只展开当前路由所在组，库存组 6 项可见；其余组收起不挂载选项链接。
+  await expect(page.locator('aside.ant-layout-sider .ant-menu a:visible')).toHaveCount(6);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/warehouses"]')).toHaveCount(0);
   await expect(page.locator('aside.ant-layout-sider a[href^="/stock/products"]')).toHaveCount(0);
 

@@ -106,11 +106,13 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
     await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
     await screenshotWidths(page, 'b3a-list');
     await page.goto('/');
+    const side = page.locator('aside.ant-layout-sider');
+    await side.getByRole('menuitem', { name: '库存', exact: true }).click();
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveText('1');
     const denied = await post(page, `/inbound/${pending.id}/confirm`, {});
     expect(denied.status()).toBe(409);
     expect((await denied.json()).message).toContain(take.number);
-    await page.locator('aside.ant-layout-sider').getByRole('link', { name: /库存盘点/ }).click();
+    await side.getByRole('link', { name: /库存盘点/ }).click();
     await expect(page).toHaveURL('/stocktakes');
     await page.getByRole('link', { name: take.number, exact: true }).click();
     await expect(page).toHaveURL(`/stocktakes/${take.id}`);

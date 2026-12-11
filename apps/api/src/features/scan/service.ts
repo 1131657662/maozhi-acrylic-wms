@@ -1,5 +1,5 @@
 import type { Database } from '../../db/mysql.ts';
-import type { FactInput, Detail, ScanContextInput } from '@wms/contracts';
+import { SCAN_FACT_TEXT, type FactInput, type Detail, type ScanContextInput } from '@wms/contracts';
 import { getOrder } from '../outbound/repository.ts';
 import { ensure } from '../../shared/errors.ts';
 import { hash } from '../../shared/hash.ts';
@@ -96,8 +96,14 @@ export async function recordFact(db: Database, command: ScanCommand): Promise<De
     const { planId, fact, actor } = command;
     await lockPlan(tx, planId);
     const payloadHash = hash(JSON.stringify({ planId, fact }));
-    const existing = await tx.get('SELECT payload_hash FROM scan_facts WHERE id=?', [fact.id]);
+    const existing = await tx.get('SELECT payload_hash,recorded_by FROM scan_facts WHERE id=?', [fact.id]);
     if (existing) {
+      // P12-1：离线队列按创建账号归属；同一 UUID 不能由其他账号补传，零写入。
+      ensure(
+        String(existing.recorded_by) === actor.username,
+        'SCAN_FACT_OWNER_MISMATCH',
+        SCAN_FACT_TEXT.ownerMismatch,
+      );
       ensure(existing.payload_hash === payloadHash, 'IDEMPOTENCY_CONFLICT', '事实 ID 已使用且正文不同');
       if (command.context)
         ensure(

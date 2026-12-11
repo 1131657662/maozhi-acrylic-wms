@@ -5,7 +5,8 @@ import { accountRoleLabels, type ManagedAccount } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { RequestError } from '../../components/RequestError';
 import { EmptyState } from '../../components/ui';
-import { setAccountDisabled } from './commands';
+import { fontSize } from '../../theme/design-tokens';
+import { setAccountDisabled, unbindAccountWechat } from './commands';
 import { accountCopy as t } from './copy';
 import { accountKeys } from './queries';
 import { RoleModal } from './role-modal';
@@ -31,9 +32,18 @@ export function AccountTable({ accounts, loading, currentUsername, reset }: Prop
       void message.success(account.disabledAt ? t.disabledDone(account.username) : t.enabledDone(account.username));
     },
   });
+  const unbind = useMutation({
+    meta: { skipWorkbenchRefresh: true },
+    mutationFn: (username: string) => unbindAccountWechat(username),
+    onSuccess: async (account) => {
+      await client.invalidateQueries({ queryKey: accountKeys._def });
+      void message.success(t.unbindDone(account.username));
+    },
+  });
   return (
     <>
       {status.error && <RequestError error={status.error} />}
+      {unbind.error && <RequestError error={unbind.error} />}
       <Table<ManagedAccount>
         data-testid="account-table"
         rowKey="username"
@@ -47,7 +57,7 @@ export function AccountTable({ accounts, loading, currentUsername, reset }: Prop
           {
             title: t.columns.username,
             dataIndex: 'username',
-            width: 220,
+            width: 200,
             render: (_, row) => (
               <Space size={4}>
                 <span>{row.username}</span>
@@ -55,25 +65,51 @@ export function AccountTable({ accounts, loading, currentUsername, reset }: Prop
               </Space>
             ),
           },
-          { title: t.columns.displayName, width: 160, render: (_, row) => row.displayName ?? t.dash },
+          { title: t.columns.displayName, width: 140, render: (_, row) => row.displayName ?? t.dash },
           {
             title: t.columns.role,
-            width: 110,
+            width: 100,
             render: (_, row) => <Tag color={row.role === 'admin' ? 'processing' : undefined}>{accountRoleLabels[row.role]}</Tag>,
           },
           {
             title: t.columns.status,
-            width: 110,
+            width: 100,
             render: (_, row) => (row.disabledAt ? <Tag>{t.disabled}</Tag> : <Tag color="success">{t.enabled}</Tag>),
           },
           {
             title: t.columns.lastLogin,
-            width: 180,
+            width: 160,
             render: (_, row) => (row.lastLoginAt ? formatTime(row.lastLoginAt) : t.neverLoggedIn),
           },
           {
+            title: t.columns.miniapp,
+            width: 170,
+            render: (_, row) => {
+              if (!row.miniappAvailable) {
+                return (
+                  <Space orientation="vertical" size={0}>
+                    <Tag>{t.miniappNotAvailable}</Tag>
+                    <span style={{ fontSize: fontSize.auxiliary, opacity: 0.65 }}>{t.miniappNotAvailableHint}</span>
+                  </Space>
+                );
+              }
+              return (
+                <Space orientation="vertical" size={0}>
+                  <Tag color={row.miniappBound ? 'success' : undefined}>
+                    {row.miniappBound ? t.miniappBound : t.miniappUnbound}
+                  </Tag>
+                  <span style={{ fontSize: fontSize.auxiliary, opacity: 0.65 }}>
+                    {row.miniappLastLoginAt
+                      ? t.miniappLastLogin(formatTime(row.miniappLastLoginAt))
+                      : t.miniappBoundHint}
+                  </span>
+                </Space>
+              );
+            },
+          },
+          {
             title: t.columns.actions,
-            width: 260,
+            width: 300,
             render: (_, row) => (
               <Space size={4}>
                 <Button type="link" size="small" onClick={() => setRoleTarget(row)}>
@@ -111,6 +147,24 @@ export function AccountTable({ accounts, loading, currentUsername, reset }: Prop
                 <Button type="link" size="small" onClick={() => reset(row)}>
                   {t.reset}
                 </Button>
+                <Popconfirm
+                  title={t.unbindConfirm(row.username)}
+                  okText={t.unbindConfirmOk}
+                  cancelText={t.cancel}
+                  okButtonProps={{ danger: true }}
+                  disabled={!row.miniappAvailable || !row.miniappBound}
+                  onConfirm={() => unbind.mutate(row.username)}
+                >
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    disabled={!row.miniappAvailable || !row.miniappBound}
+                    loading={unbind.isPending && unbind.variables === row.username}
+                  >
+                    {t.unbindWechat}
+                  </Button>
+                </Popconfirm>
               </Space>
             ),
           },

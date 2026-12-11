@@ -116,10 +116,12 @@ const routes: RouteRule[] = [
   },
   { pattern: /^\/auth\/(login|logout|me)$/, action: (m) => `auth.${m[1]}`, kind: 'account' },
   {
-    pattern: /^\/accounts(?:\/([^/]+))?(?:\/(disable|enable|reset-password))?$/,
+    pattern: /^\/accounts(?:\/([^/]+))?(?:\/(disable|enable|reset-password|unbind-wechat))?$/,
     action: (m, method) =>
       m[2] === 'reset-password'
         ? 'account.password-reset'
+        : m[2] === 'unbind-wechat'
+          ? 'account.wechat.unbind'
         : m[2]
           ? `account.${m[2]}`
           : method === 'POST'
@@ -130,6 +132,13 @@ const routes: RouteRule[] = [
     kind: 'account',
     id: 1,
     channel: 'web',
+  },
+  {
+    pattern: /^\/miniapp\/(login|bind|unbind)$/,
+    action: (m) =>
+      m[1] === 'bind' ? 'account.wechat.bind' : m[1] === 'unbind' ? 'account.wechat.unbind' : 'auth.login',
+    kind: 'account',
+    channel: 'miniapp',
   },
   { pattern: /^\/me\/sessions(?:\/[^/]+)?$/, action: (_, method) => method === 'DELETE' ? 'auth.session.revoke' : 'auth.sessions', kind: 'account', channel: 'web' },
   { pattern: /^\/me(?:\/(profile|password|logout))?$/, action: m => `auth.${m[1] ?? 'me'}`, kind: 'account', channel: 'web' },

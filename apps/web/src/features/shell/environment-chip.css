@@ -1,0 +1,25 @@
+/* P12-6 topbar environment chip; colour pairs come from theme tokens only. */
+.shell-environment-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--wms-space-4);
+  padding: var(--wms-space-4) var(--wms-space-8);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-control);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  white-space: nowrap;
+}
+
+.shell-environment-chip.shell-environment-local {
+  color: var(--wms-color-warning);
+  background: color-mix(in srgb, var(--wms-color-warning) 10%, var(--wms-color-surface));
+  border-color: color-mix(in srgb, var(--wms-color-warning) 32%, var(--wms-color-surface));
+}
+
+.shell-environment-chip.shell-environment-production {
+  color: var(--wms-color-error);
+  background: color-mix(in srgb, var(--wms-color-error) 8%, var(--wms-color-surface));
+  border-color: color-mix(in srgb, var(--wms-color-error) 30%, var(--wms-color-surface));
+}

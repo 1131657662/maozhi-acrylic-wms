@@ -2,19 +2,21 @@ import type { ReactElement, ReactNode } from 'react';
 import { cloneElement, isValidElement, StrictMode } from 'react';
 import { App as AntApp, ConfigProvider, Result, Button } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
+import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import { QueryClient, QueryCache, MutationCache, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { RunTimeLayoutConfig } from '@umijs/max';
 import { Link } from '@umijs/max';
 import { authKeys } from './features/auth/keys';
 import { ApiError } from './api/client';
-import { identityCopy } from './features/identity/copy';
 import { AccountMenu } from './features/identity/account-menu';
 import './styles.css';
 import { StocktakeMenuLabel } from './features/stocktake/menu-badge';
-import { SidebarMenuHost, sidebarMenuDataRender } from './components/sidebar-menu';
+import { POPUP_TITLE_SUFFIX, SidebarMenuHost, sidebarMenuDataRender } from './components/sidebar-menu';
 import { RouteBreadcrumbs } from './components/app-header/breadcrumbs';
 import { HeaderMessageLink } from './components/app-header';
+import { EnvironmentChip } from './features/shell/environment-chip';
+import { shellCopy } from './features/shell/copy';
 import { AppContent } from './components/app-shell';
 import { DesignTokenVariables } from './components/app-shell/design-token-variables';
 import { ErrorNotifications } from './components/ErrorNotifications';
@@ -121,12 +123,13 @@ export const layout: RunTimeLayoutConfig = () => ({
   // 品牌只由官方 headerTitleRender 渲染；menuHeaderRender 是移动端/侧栏入口，置 false 关闭侧栏品牌。
   menuHeaderRender: false,
   headerContentRender: () => <RouteBreadcrumbs />,
-  actionsRender: () => [<HeaderMessageLink key="messages" />],
+  actionsRender: () => [<EnvironmentChip key="environment" />, <HeaderMessageLink key="messages" />],
   avatarProps: { render: () => <AccountMenu /> },
   menu: { locale: false, autoClose: false },
   menuDataRender: sidebarMenuDataRender,
-  menuItemRender: (item, dom, props) =>
-    item.path ? (
+  menuItemRender: (item, dom, props) => {
+    if (String(item.key ?? '').endsWith(POPUP_TITLE_SUFFIX)) return <span className="sidebar-popup-title">{item.name}</span>;
+    return item.path ? (
       <Link to={item.path} aria-label={props?.collapsed ? item.name : undefined}>
         {item.path === '/stocktakes' ? (
           <StocktakeMenuLabel collapsed={props?.collapsed}>{dom}</StocktakeMenuLabel>
@@ -136,13 +139,31 @@ export const layout: RunTimeLayoutConfig = () => ({
       </Link>
     ) : (
       dom
-    ),
-  subMenuItemRender: (_, dom) => <span className="sidebar-group-title">{dom}</span>,
+    );
+  },
+  subMenuItemRender: (item, dom, menuProps) => (
+    <span className="sidebar-group-title">
+      {dom}
+      {menuProps?.collapsed && <span className="sidebar-group-a11y">{item.name}</span>}
+    </span>
+  ),
   menuContentRender: (props, dom) => (
-    <SidebarMenuHost collapsed={props.collapsed}>
+    <SidebarMenuHost collapsed={props.collapsed} onCollapse={props.onCollapse}>
       {menuDomWithSelection(dom, window.location.pathname)}
     </SidebarMenuHost>
   ),
-  menuFooterRender: () => <span className="environment-label">{identityCopy.environment}</span>,
+  collapsedButtonRender: false,
+  // The footer only keeps the collapse control; the environment moved to the topbar (WEB_SHELL_REVIEW §5.6/§6.1).
+  menuFooterRender: (props) => (
+    <button
+      type="button"
+      className="sidebar-collapse-control"
+      aria-label={props?.collapsed ? shellCopy.expand : shellCopy.collapse}
+      onClick={() => props?.onCollapse?.(!props?.collapsed)}
+    >
+      {props?.collapsed ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined aria-hidden />}
+      {!props?.collapsed && <span>{shellCopy.collapse}</span>}
+    </button>
+  ),
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

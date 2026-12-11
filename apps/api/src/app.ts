@@ -6,6 +6,8 @@ import type { Database } from './db/mysql.ts';
 import { authRouter } from './features/auth/router.ts';
 import { accountRouter } from './features/auth/account-router.ts';
 import { adminAccountRouter } from './features/auth/admin-account-router.ts';
+import { miniappRouter } from './features/auth/miniapp-router.ts';
+import { wechatRuntimeFromEnv, type WechatRuntime } from './features/auth/wechat.ts';
 import { businessRouter } from './routes.ts';
 import { trace, errors, ok } from './middleware/http.ts';
 import { AppError } from './shared/errors.ts';
@@ -33,6 +35,7 @@ export function createApp(
   origins: string[] = localOrigins,
   catalogPublishEnabled = process.env.CATALOG_PUBLISH_ENABLED === 'true',
   maintenance = new MaintenanceService(db, undefined),
+  wechat: WechatRuntime | null = wechatRuntimeFromEnv(),
 ): express.Express {
   const app = express();
   app.post(['/api/v1/inbound', '/api/v1/outbound/:id/scan-records/batch'], (_req, res, next) => {
@@ -67,6 +70,7 @@ export function createApp(
   app.use('/api/v1/auth', authRouter(db));
   app.use('/api/v1/me', accountRouter(db, origins));
   app.use('/api/v1/accounts', adminAccountRouter(db, origins));
+  app.use('/api/v1/miniapp', miniappRouter(db, wechat));
   app.use('/api/v1/messages', messageRouter(db, origins));
   app.use('/api/v1/maintenance', maintenanceRouter(db, origins, maintenance));
   app.use('/api/v1', businessRouter(db, origins, catalogPublishEnabled));

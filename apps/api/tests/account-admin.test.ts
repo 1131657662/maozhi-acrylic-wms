@@ -28,7 +28,16 @@ test('041 管理员创建账号（默认仓管员）、停用即撤销会话、�
     assert.equal(created.body.data.role, 'operator');
     assert.equal(created.body.data.displayName, '仓管一');
     assert.equal(created.body.data.disabledAt, null);
-    assert.deepEqual(Object.keys(created.body.data).sort(), ['disabledAt', 'displayName', 'lastLoginAt', 'role', 'username']);
+    assert.deepEqual(Object.keys(created.body.data).sort(), [
+      'disabledAt',
+      'displayName',
+      'lastLoginAt',
+      'miniappAvailable',
+      'miniappBound',
+      'miniappLastLoginAt',
+      'role',
+      'username',
+    ]);
 
     // 仓管员能登录并读到自己的角色，但不能访问账号管理。
     const operator = await loginWeb(c.app, 'wh1', operatorPassword);

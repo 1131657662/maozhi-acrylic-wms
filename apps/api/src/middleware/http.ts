@@ -53,7 +53,7 @@ export function requireRole(role: 'admin' | 'operator'): RequestHandler {
   };
 }
 
-export function requireChannel(channel: 'web' | 'pda', origins: string[]): RequestHandler {
+export function requireChannel(channel: 'web' | 'pda' | 'miniapp', origins: string[]): RequestHandler {
   return (req, res, next) => {
     const session = sessionSchema.parse(res.locals.session);
     if (session.channel !== channel) throw new AppError('CLIENT_NOT_ALLOWED', '此客户端不允许执行该操作', 403);

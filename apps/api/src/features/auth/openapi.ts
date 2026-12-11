@@ -10,6 +10,9 @@ import {
   accountCreateSchema,
   accountRoleInputSchema,
   accountPasswordResetSchema,
+  loginResultSchema,
+  miniappBindSchema,
+  miniappLoginSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
@@ -51,7 +54,7 @@ export const identityOperations: Operation[] = [
     path: '/accounts',
     channel: 'web',
     response: managedAccountListSchema,
-    summary: '账号列表（仅管理员）：用户名、显示名、角色、停用时间、最近登录',
+    summary: '账号列表（仅管理员）：用户名、显示名、角色、停用时间、最近登录、小程序绑定状态；不返回 OpenID',
   },
   {
     method: 'post',
@@ -89,6 +92,34 @@ export const identityOperations: Operation[] = [
     channel: 'web',
     body: accountPasswordResetSchema,
     response: managedAccountSchema,
-    summary: '重置账号密码（仅管理员）：改密并撤销该账号全部会话',
+    summary: '重置账号密码（仅管理员）：改密、撤销该账号全部会话并解绑小程序',
+  },
+  {
+    method: 'post',
+    path: '/accounts/{username}/unbind-wechat',
+    channel: 'web',
+    response: managedAccountSchema,
+    summary: '解绑账号微信（仅管理员）：撤销绑定与小程序会话，保留 Web/PDA 会话',
+  },
+  {
+    method: 'post',
+    path: '/miniapp/login',
+    body: miniappLoginSchema,
+    response: loginResultSchema,
+    summary: '小程序静默登录：code 换 OpenID 后按 active 绑定签发 8h 会话；未绑定 409 MINIAPP_BIND_REQUIRED',
+  },
+  {
+    method: 'post',
+    path: '/miniapp/bind',
+    body: miniappBindSchema,
+    response: loginResultSchema,
+    summary: '小程序首次绑定/重新绑定：用户名+密码+code，绑定成功签发 8h 会话；冲突 409 不覆盖',
+  },
+  {
+    method: 'post',
+    path: '/miniapp/unbind',
+    channel: 'miniapp',
+    response: z.null(),
+    summary: '小程序本人解绑：撤销绑定与全部小程序会话，不影响 Web/PDA',
   },
 ];

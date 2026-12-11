@@ -22,6 +22,7 @@ export default [
   { path: '/cycle-counts/:id', name: '循环盘点详情', hideInMenu: true, component: './cycle-counts/detail' },
   { path: '/exceptions', name: '异常包台账', icon: 'warning', component: './exceptions/index' },
   { path: '/catalog', name: '条码目录', icon: 'barcode', component: './catalog/index' },
+  { path: '/system/accounts', name: '账号管理', icon: 'user', component: './system/accounts' },
   { path: '/maintenance', name: '系统维护', icon: 'tool', component: './maintenance' },
   { path: '/messages', name: '消息中心', icon: 'bell', component: './messages', hideInMenu: true },
   { path: '/me', name: '个人中心', icon: 'user', component: './me', hideInMenu: true },

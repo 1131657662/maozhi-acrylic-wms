@@ -18,11 +18,11 @@ const side = (page: Page) => page.locator('aside.ant-layout-sider');
 const header = (page: Page) => page.locator('.ant-pro-layout-header');
 const evidence = '.local/evidence/web-shell-mix/app-header/';
 const routes = [
-  ['/', '工作台', ''],
-  ['/inbound', '入库记录', '工作台'],
-  ['/inbound/WL-R000001', '入库详情', '入库记录'],
-  ['/outbound', '出库列表', '工作台'],
-  ['/outbound/WL-O000001', '出库详情', '出库列表'],
+  ['/', '工作台', '', '', 0],
+  ['/inbound', '入库记录', '工作台', '出入库作业', 1],
+  ['/inbound/WL-R000001', '入库详情', '入库记录', '出入库作业', 2],
+  ['/outbound', '出库列表', '工作台', '出入库作业', 1],
+  ['/outbound/WL-O000001', '出库详情', '出库列表', '出入库作业', 2],
 ] as const;
 
 async function assertHeader(page: Page, sidebar: number) {
@@ -88,7 +88,7 @@ for (const width of [1920, 2560]) {
   test('宽屏入库详情居中，官方 header 与侧栏从顶栏下方开始 ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 1080 });
     await page.goto('/inbound');
-    const toggle = side(page).locator('[class*="sider-collapsed-button"]');
+    const toggle = side(page).locator('.sidebar-collapse-control');
     const listExpanded = await assertHeader(page, 208);
     const logoExpanded = (await header(page).locator('.pro-brand-mark').boundingBox())!;
     await toggle.click();
@@ -124,14 +124,15 @@ for (const width of [1280, 1440]) {
       body.data.displayName = longName;
       await route.fulfill({ response, json: body });
     });
-    for (const [path, current, parent] of routes) {
+    for (const [path, current, parent, group, linkCount] of routes) {
       await page.goto(path);
       const nav = trail(page);
       await expect(nav.locator('[aria-current="page"]')).toHaveText(current);
-      await expect(nav.getByRole('link')).toHaveCount(parent ? 1 : 0);
+      await expect(nav.getByRole('link')).toHaveCount(linkCount);
+      if (group) await expect(nav.locator('.app-header-group')).toHaveText(group);
       if (parent) {
         await nav.getByRole('link', { name: parent }).focus();
-        await expect(nav.getByRole('link')).toBeFocused();
+        await expect(nav.getByRole('link', { name: parent })).toBeFocused();
       }
       const account = header(page).getByRole('button', { name: longName });
       await expect(account).toBeVisible();
@@ -142,7 +143,7 @@ for (const width of [1280, 1440]) {
       expect(await page.locator('.account-menu-name').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
       await expect(nav.locator('[aria-current]')).toHaveCSS('white-space', 'nowrap');
       await expect(nav.locator('[aria-current]')).toHaveCSS('text-overflow', 'ellipsis');
-      await expect(side(page).getByText('本地验证环境')).toBeVisible();
+      await expect(header(page).getByTestId('shell-environment')).toContainText('本地验证');
       await expect(side(page).locator('[href="/me"],button[aria-haspopup="menu"]')).toHaveCount(0);
       if (path.includes('WL-')) {
         const arrow = page.getByRole('link', { name: '返回' + parent });
@@ -152,7 +153,7 @@ for (const width of [1280, 1440]) {
         await arrow.focus();
         await expect(page.getByRole('tooltip', { name: '返回' + parent })).toBeVisible();
       }
-      const toggle = side(page).locator('[class*="sider-collapsed-button"]');
+      const toggle = side(page).locator('.sidebar-collapse-control');
       await assertHeader(page, 208);
       const logoExpanded = (await header(page).locator('.pro-brand-mark').boundingBox())!;
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'expanded');
@@ -161,10 +162,10 @@ for (const width of [1280, 1440]) {
       await assertHeader(page, 64);
       expect((await header(page).locator('.pro-brand-mark').boundingBox())!).toEqual(logoExpanded);
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'collapsed');
-      const inboundLink = side(page).getByRole('link', { name: '入库记录', exact: true });
-      await expect(inboundLink.locator('..')).toHaveCSS('opacity', '1');
-      const stocktakeLink = side(page).getByRole('link', { name: '库存盘点', exact: true });
-      await expect(stocktakeLink.locator('svg')).toBeVisible();
+      // P12-6：64px 只保留六个分组图标与官方浮层，不再平铺 23 个选项图标。
+      await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(6);
+      await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+      await expect(side(page).locator('.ant-menu a:visible')).toHaveCount(0);
       if (path === '/inbound')
         await page.screenshot({ path: evidence + 'collapsed-' + width + '.png', animations: 'disabled' });
       await toggle.click();
@@ -195,7 +196,7 @@ for (const [kind, prefix, sort, title] of [
     await expect(page).toHaveURL('/' + kind);
     await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
     await page.goto(detail);
-    await expect(trail(page).getByRole('link')).toHaveAttribute('href', '/' + kind);
+    await expect(trail(page).getByRole('link', { name: title })).toHaveAttribute('href', '/' + kind);
     await arrow.click();
     await expect(page).toHaveURL('/' + kind);
   });

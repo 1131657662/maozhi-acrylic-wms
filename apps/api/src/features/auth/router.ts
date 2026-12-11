@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { Database } from '../../db/mysql.ts';
-import { AUTH_POLICY, AUTH_TEXT, loginSchema } from '@wms/contracts';
+import { AUTH_POLICY, AUTH_TEXT, SESSION_TTL_MS, loginSchema } from '@wms/contracts';
 import { login, logout } from './service.ts';
 import { actorFrom, ok, requireAuth, tokenFrom } from '../../middleware/http.ts';
 import { AppError } from '../../shared/errors.ts';
@@ -25,7 +25,7 @@ export function authRouter(db: Database): Router {
           httpOnly: true,
           sameSite: 'strict',
           secure: req.secure,
-          maxAge: AUTH_POLICY.sessionMs,
+          maxAge: SESSION_TTL_MS.web,
           path: '/api',
         });
         ok(

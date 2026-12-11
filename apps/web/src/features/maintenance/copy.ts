@@ -2,7 +2,38 @@ import { MAINTENANCE } from '@wms/contracts';
 
 export const maintenanceCopy = {
   title: '系统维护',
-  description: '查看备份文件与系统健康状态，按月关账会计期间，并管理库存切换。',
+  description: '健康、备份与恢复、会计期间与高级；按 tab 保留 URL，刷新不回到默认页。',
+  tabs: {
+    health: '健康',
+    backup: '备份与恢复',
+    period: '会计期间',
+    advanced: '高级',
+    defaultTag: '默认',
+    dangerTag: '危险',
+  },
+  overall: {
+    ok: '系统运行正常',
+    attention: '系统需要关注',
+    error: '系统存在故障',
+    hint: '先看总体状态，再看分项。未接入的采集器写「未接入」，不把未采集当成故障。',
+    database: '数据库',
+    disk: '磁盘',
+    backup: '最近备份',
+    messages: '消息扫描',
+    mode: '未接入',
+  },
+  advanced: {
+    warning: '高级操作，仅管理员。库存切换是实施/迁移工具，不是日常维护；默认折叠，未到实施窗口不要执行。',
+    title: '库存切换',
+    description: '聚合层与件重桶层的结构性切换，会影响后续库存读写规则。必须先备份、停止业务写入，并只在实施窗口执行。',
+    expand: '展开库存切换',
+    checkTitle: '执行前检查',
+    checkHint: '缺一项都不能继续',
+    notReady: '未就绪',
+    unconfirmed: '未确认',
+    checks: ['已创建最新备份并校验', '已停止所有业务写入', '已登记操作票与回退方案', '管理员双人复核'],
+    footer: '库存切换不是普通配置：默认不在侧栏出现子项，收在本页「高级」tab。日常健康、备份与会计期间不受影响。',
+  },
   backup: '备份',
   health: '健康',
   create: '立即备份',
@@ -70,7 +101,7 @@ export const maintenanceCopy = {
   unknown: '未识别',
   login: '重新登录',
   jobStatus: { queued: '等待执行', running: '进行中', succeeded: '已完成', failed: '失败', interrupted: '已中断' },
-  healthStatus: { ok: '正常', error: '异常', unsupported: '不支持', pending: '进行中' },
+  healthStatus: { ok: '正常', error: '异常', unsupported: '未接入', pending: '进行中' },
   artifactType: { daily: '日备份', monthly: '月备份' },
 } as const;
 export const MAINTENANCE_UI = {

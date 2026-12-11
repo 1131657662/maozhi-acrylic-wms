@@ -526,3 +526,61 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **规格落点**：`DECISION_LOG` P11-1…P11-22、`MASTER_CONFIG_TEAM_ALIGNMENT` §6、`MASTER_DATA_SPEC` §15、`CATALOG_PAGE_SPEC` §18、`NUMBERING_SPEC` §7、`WEB_UX_SPEC` §14.16、`PAGE_REDESIGN_SPEC`「资料与配置 P11 最终态」、`IMPLEMENTATION_PLAN`「P11 资料与配置」、`PAGE_INVENTORY` P11 注/行 39、`P11_ACCEPTANCE`。
 - **实现与验证（T8/T12，2026-12-11）**：P11-1/2 后端 `863bb8da`、Web `cdee09a4`、P11-3 条码 `95ef8348`、修复 `4647f177`、T11 `a261d599`；T6 独立 L2 首轮未通过（F-01 high 车辆导出遮蔽、F-02/F-03 medium quality/cf 导出、F-04…F-06 low），T9 修复后 **T10 复验 pass**（主套件 14 spec **65/65**、P11 API **10/10**、preflight/build/typecheck 0）；**T7 Web/UX 评审 pass + 设计审计 aligned**（principle gap 0，2 acceptable deviation、4 low F-01…F-04）。R1 候选 `ed308695` 完整 L3 **未通过**：单测 1043/1044（`migration-chain.test.ts` 写死 4 次 down，P11 新增 058 后未回退 054；确定性测试 drift），E2E 主 325/582、目录 21/22（R1 worktree node_modules junction 破坏 Umi MFSU → `render is not a function`；同 SHA 真实 node_modules 下 `accounts` 2/2、`catalog-handoff` 1/1 通过 → **环境归因**）。T11 `a261d599` 仅补 `migration-chain.test.ts` 的 058 down（隔离 2/2、受影响链 8/8）。
 - **候选与冻结**：`codex/p11-candidate-r2` = `master 51fee3fa` + `--no-ff` 合并 `codex/p11-master-config@a261d599`（`0b2e41ce`）+ closeout docs；实测 **39/15/22/7**、迁移 **116 个文件（最新 058）**、B9 零实现。R2 在 `.local/p11-work` **真实 node_modules**（无 junction、清旧 MFSU cache）执行**第 2 次也是最后一次**完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；先复制失败附件再隔离；数字/证据只落 `.local/p11-test-ledger.md` 与 `.local/evidence/p11-l3-r2/`（不进 Git）；**候选冻结、L3 后不追加提交（含 docs）、不合并/不 push**；不再自动第 3 次。
+
+## 22. P12 组级发布单元：子批冒烟 + 累计候选 L3（2026-12-11 生效）
+
+> 适用范围：P12 **系统管理 / 账号身份 / Web 壳**（P12-1 账号身份后端 + P12-2 系统管理 IA + P12-3 系统维护 4 tabs + P12-6 Web 壳累计）。**P12 整体作为一个合并发布单元**，不按子批各自合并 master。**P12-4 小程序端侧、P12-5 PDA 端侧冻结，不在本批；B9 打印配置排除。** 本节只约束组级时机、候选冻结与失败重跑，不改变 §1–§12 的 L0/L1/L2/L3 定义、测试内容与覆盖。**P12 组级以本节为准；§22.2 第 2 条对 P12 取代「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**
+
+### 22.1 子批执行边界
+
+1. P12 子批（P12-1/2/3/6 各按「实现 → 独立验证 → 评审」）只跑**冒烟 + 定向验证**：`check:preflight` + `build` + 定向 API/单测 + 定向 E2E + 独立验证/评审。
+2. **禁止**在子批内跑完整 `npm run test` 或完整 `npm run test:e2e`；子批 L2 通过不等于组级 L3 通过，不得作为合并证据。
+3. **impact-map 可能展开 `all`**：P12 修改 `apps/web/config/`、`apps/web/src/pages/`、`apps/web/src/components/`（均为 `all`），子批改用任务合同列出的定向 spec 集（`accounts`、`audit-*`、`maintenance`/`maintenance-restore`、`sidebar-ia`、`app-header*`、`header-control-states`、`hover-tooltip` 等）并在验证记录写明命令与清单；全量只留组级 L3；`impact-map` 无映射仍 fail closed。
+4. **spec 同步先行**：`sidebar-ia`（23 项含 `/system/accounts`、系统管理 3 项、40/15 断言）、`accounts`（独立页/绑定列/解绑）、`audit-*`（分类/7 天）、`maintenance`/`maintenance-restore`（4 tabs/URL/默认/高级）、`app-header*`/`header-control-states`（环境 chip/角色/面包屑）、`hover-tooltip`（折叠浮层）必须按新规格同步，**不得删断言、放宽阈值、加 retries/sleep/fixme**；新增 spec 先同步 `tests/e2e/impact-map.json`。
+5. 子批失败仍按 §6 冻结/分类/隔离并落新 SHA；不得把子批失败留到组级 L3 才处理。
+6. **迁移相关（P12-1）**：059 up/down/再 up、up 表已存在拒绝、down 有绑定行拒绝、旧库（未应用 059）账号列表 `miniappAvailable:false` 与 reset/unbind/miniapp 409 `SCHEMA_NOT_MIGRATED`、所有“最新迁移”链测试同步，必须在子批 L2 验证并登记。
+7. **冻结项不得进入候选**：P12-4/P12-5 端侧代码、Room schema、`wx.login`/静默登录/我的页/隐私文案、PDA 7 天/401 延迟/队列恢复、B9 `/print-config` 一律零改动；子批验证不得以“端侧未实现”作为失败或豁免。
+
+### 22.2 P12 合并候选与组级 L3
+
+1. **候选 SHA**：P12-1/2/3/6 完成、独立验证/评审与设计理念审计通过后，由基线（默认 `master 2cd9ae8c`，P11 已合并）建候选分支 `--no-ff` 合并 `codex/p12-system-mgmt`；候选必须包含 **P6+P7+P8+P9+P10+P11+P12 累计代码 + 全部 closeout docs**，不得用某个子批的旧 SHA。
+2. **closeout 文档入候选**：验收记录、测试台账、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`/页面计数、`DECISION_LOG` 回写、设计审计结论与指针，必须在候选 SHA 内提交；**L3 通过后不得再追加任何提交（含 docs）**。
+3. **组级 L3 一次**：在候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即组级 L3 未通过。
+4. **候选冻结**：组级 L3 启动后不再改候选 SHA；若必须改产品/测试/文档，停止本轮，按新 SHA 重做完整组级 L3。
+5. **结果落点**：L3 执行数字、失败冻结与证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）；仓库内验收文档只登记口径与指针。
+6. **合并授权**：组级 L3 通过 ≠ FL 关闭 ≠ 可合并；合并仍需用户明确批准，队长不自行 merge/push，也不私自合并/push 任一 P12 子批或候选。
+
+### 22.3 失败与重跑
+
+1. **先冻结证据**：trace / error-context / 截图 / JSON 报告 / API 日志复制到 `.local/evidence/p12-l3/<轮次>/`（不进 Git），登记 `E2E_FLAKE_LEDGER` 与 `.local/p12-test-ledger.md`；主/目录分别记录。
+2. **分类**：产品 / 测试 / 环境 / 共享状态；归不进去写「不可归因」，不可归因不得合并。
+3. **缩小复现**：单 spec → 单用例 → `--repeat-each=5`，保留同机/同数据集/同 worker 上下文；记录通过数（如 `6/10`）。
+4. **repeat5 不覆盖首次失败**：即使隔离/重复通过，首次全量失败仍成立；不得据此关闭 FL、不得把组级 L3 改记为通过。
+5. **精准重跑**：仅失败面用于定位；要重新宣称组级 L3 通过，必须修复落**新 SHA** 后重做**完整**组级 L3（完整 test + 完整 E2E 主/目录），不得只重跑失败 spec 或只跑影响面。
+6. **禁止同 SHA 反复全量碰绿**：同 SHA 同条件只允许一次常规组级 L3；确需再跑必须有新提交或用户明确批准并登记原因；每批默认最多 2 次，第 3 次须队长/用户批准。
+7. **测试代码修改**：按 §10 证明旧写法稳定失败、说明复现率/回归/覆盖；与产品改动同等评审/登记；禁止 retries/sleep/fixme/放宽断言掩盖。
+
+### 22.4 组级 L3 前检查清单
+
+- [ ] 候选 SHA 包含 P6+P7+P8+P9+P10+P11+P12 累计代码、验证/评审修复与全部 closeout docs，且工作区干净
+- [ ] 计数实测 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**（业务页 38 = 23 侧栏 + 2 页头 + 13 隐藏）；`sidebar-ia` 断言已同步
+- [ ] 迁移实测 **118 个文件（59 组）、最新 059**；059 up/down/再 up 演练通过；旧库降级（账号列表 `miniappAvailable:false`、reset/unbind/miniapp 409）已验证
+- [ ] 系统管理 3 项（操作记录/账号管理/系统维护）；`/system/accounts` 直达/收藏/刷新；`?tab=accounts`/`?tab=bucket-switch` 重定向不 404
+- [ ] 系统维护 4 tabs、默认健康、URL 深链；高级库存切换默认折叠、仅 admin、现有前置条件不放宽
+- [ ] Web 壳 208 六组当前组展开、64 六个分组图标 + hover/focus/click/键盘/触摸浮层；环境 chip 在 topbar；面包屑带组；operator 系统管理只有操作记录
+- [ ] P12-1 会话 TTL（web/miniapp 8h、pda 30d 预留）、disabled/epoch、绑定/冲突/重置解绑、队列异账号 409、审计、旧库 409 已验证
+- [ ] 「账号管理/系统维护」无 operator 死入口；操作记录分类/7 天/导出可用；不新增权限点/角色
+- [ ] **P12-4/P12-5 端侧零改动、B9 `/print-config` 零实现**（路由/侧栏/API/表/占位页全仓 0 命中）
+- [ ] 不改库存/单据/审计写链、库存切换业务口径/API/写链、报表组；不引入新 UI 库/字体
+- [ ] P12 设计理念审计已完成且无未关闭 principle gap（`.local/p12-visual-audit.md`，非实现者执行，1440/1280 + 关键态）
+- [ ] 子批均已完成 L1/定向验证/评审，没有留到组级 L3 的已知产品失败
+- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
+- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
+
+### 22.5 P12 执行状态（2026-12-11 T1）
+
+- **requirements 门禁**：`.local/p12-work` / 分支 `codex/p12-system-mgmt` 从 `master 2cd9ae8c` 新建；基线实测 **39 path / 15 hideInMenu / 侧栏 22（2/2/6/7/3/2）/ 报表分析 7**、迁移 **116（最新 058）**；主工作区未改。
+- **规格落点**：`DECISION_LOG` P12D-1…P12D-18、`SYSTEM_MGMT_P12_PLAN`、`SYSTEM_MGMT_DEV_HANDOFF`、`ACCOUNT_IDENTITY_SPEC`、`SYSTEM_MANAGEMENT_GROUP_REVIEW`、`WEB_SHELL_REVIEW`、`MULTI_USER_SPEC` §11、`WEB_UX_SPEC` §14.17、`PAGE_REDESIGN_SPEC` §十、`IMPLEMENTATION_PLAN`「P12」、`PAGE_INVENTORY` P12 注/行 40、`PRODUCT_MASTER`、`AGENTS.md`「P12 组级 L3」。
+- **冻结/排除**：P12-4 小程序端侧、P12-5 PDA 端侧冻结；B9 `/print-config` 零实现；本卡只改 docs，未写产品/测试/迁移、未应用数据库、未合并/未 push。
+- **实现与验证**：待 T2–T11；子批只做冒烟 + 定向验证，组末在最终候选 SHA 上做一次完整组级 L3；数字/证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（不进 Git）。

@@ -16,7 +16,7 @@ test('B8a-1 点击真实备份、防连点、校验下载与双宽页面', async
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith('/maintenance/backups')) creates++;
   });
-  await page.goto('/maintenance');
+  await page.goto('/maintenance?tab=backup');
   await expect(page.getByRole('heading', { name: '系统维护' })).toBeVisible();
   const button = page.getByRole('button', { name: '立即备份', exact: true });
   await expect(button).toBeEnabled();
@@ -49,7 +49,7 @@ test('B8a-1 点击真实备份、防连点、校验下载与双宽页面', async
   await screenshotWidths(page, 'b8a1/backup');
   await page.getByRole('tab', { name: '健康', exact: true }).click();
   await expect(page.getByTestId('maintenance-health-database')).toContainText('正常');
-  await expect(page.getByTestId('maintenance-health-http')).toContainText('不支持');
+  await expect(page.getByTestId('maintenance-health-http')).toContainText('未接入');
   await screenshotWidths(page, 'b8a1/health');
 });
 
@@ -64,7 +64,7 @@ test('B8a-1 篡改真实文件后下载被拒绝，页面显示原因', async ({
       content: 'before',
     });
     await writeFile(path.join(options.directory, `${file.id}.sql`), 'broken');
-    await page.goto('/maintenance');
+    await page.goto('/maintenance?tab=backup');
     const row = page.getByTestId('maintenance-artifacts').getByRole('row').filter({ hasText: file.sha256 });
     const response = page.waitForResponse((r) => r.url().endsWith(`/artifacts/${file.id}/download`));
     let downloads = 0;
@@ -80,7 +80,7 @@ test('B8a-1 篡改真实文件后下载被拒绝，页面显示原因', async ({
 });
 
 test('B8a-1 健康刷新断连撤下旧正常值，重试恢复真实状态', async ({ page }) => {
-  await page.goto('/maintenance');
+  await page.goto('/maintenance?tab=backup');
   await page.getByRole('tab', { name: '健康', exact: true }).click();
   await expect(page.getByTestId('maintenance-health-database')).toContainText('正常');
   await page.route('**/api/v1/maintenance/health', (route) =>
@@ -116,7 +116,7 @@ test('B8a-1 创建响应丢失后重试使用原请求键且不重复创建', as
         await route.abort('failed');
       } else await route.continue();
     });
-    await page.goto('/maintenance');
+    await page.goto('/maintenance?tab=backup');
     await page.getByRole('button', { name: '立即备份', exact: true }).click();
     const retry = page.getByRole('button', { name: '重试备份请求', exact: true });
     await expect(retry).toBeEnabled();
@@ -131,7 +131,7 @@ test('B8a-1 创建响应丢失后重试使用原请求键且不重复创建', as
 });
 
 test('B8a-1 清理需要二次确认且保留当前全部文件', async ({ page }) => {
-  await page.goto('/maintenance');
+  await page.goto('/maintenance?tab=backup');
   const before = (await (await page.request.get('/api/v1/maintenance/artifacts')).json()).data.total;
   await page.getByRole('button', { name: '清理过期备份', exact: true }).click();
   const modal = page.getByRole('dialog');
@@ -157,7 +157,7 @@ test('B8a-1 健康页展示备份失败时间与原因，自动调度失败标�
       randomUUID(),
       JSON.stringify({ reason, jobId }),
     ]);
-    await page.goto('/maintenance');
+  await page.goto('/maintenance?tab=backup');
     await page.getByRole('tab', { name: '健康', exact: true }).click();
     const card = page.getByTestId('maintenance-health-backup');
     await expect(card).toContainText('异常');

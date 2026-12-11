@@ -8,3 +8,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.account-menu-summary {
+  display: grid;
+  gap: var(--wms-space-4);
+}
+.account-menu-summary-name {
+  overflow: hidden;
+  color: var(--wms-color-text);
+  font-size: var(--wms-font-size-body);
+  font-weight: var(--wms-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-menu-summary-role {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}

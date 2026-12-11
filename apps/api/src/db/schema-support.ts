@@ -17,6 +17,7 @@ const p5_3Capability = new WeakMap<object, { version: number; ready: boolean }>(
 const p5_3Catalog = new WeakMap<object, { version: number; ready: boolean }>();
 const p6_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const p11Config = new WeakMap<object, { version: number; ready: boolean }>();
+const wechatBindings = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -193,5 +194,15 @@ export async function masterConfigReady(db: Database): Promise<boolean> {
       (await db.get("SHOW COLUMNS FROM master_import_rows LIKE 'action'")),
   );
   p11Config.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 059 (P12-1)：小程序 OpenID 绑定表。旧库（未应用 059）账号列表仍可用并返回 miniappAvailable:false，
+// 重置密码/解绑/小程序接口 fail closed 409；新建/停用/启用/改角色保持原行为。
+export async function wechatBindingReady(db: Database): Promise<boolean> {
+  const cached = wechatBindings.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(await db.get("SHOW TABLES LIKE 'account_wechat_binding'"));
+  wechatBindings.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

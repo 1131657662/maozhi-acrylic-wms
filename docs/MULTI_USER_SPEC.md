@@ -3,6 +3,7 @@
 > 状态：**已按用户授权以 `--no-ff` 合并 master：merge `e8061a8`（parents `88451d9` + `d7c6b3b`），代码 HEAD `d7c6b3b`，origin/master 同步 `e8061a8`；合并后收尾在 `codex/multi-user-closeout`（仅 docs/.dsh）；t4 评审 pass、L3 R14 通过。分支 `codex/multi-user-basic`（起点 `master@88451d9`，代码 HEAD `d7c6b3b`），迁移号 **041**（040 已用于 P3-0d）。
 > 本批分四段：t1 角色列/账号管理 API/登录角色（§3–§7，已完成）；t2 业务写入的角色守卫（§2/§2.1，已完成）；t3 Web 账号管理与角色可见性（§10，已完成）；t5 收口（验收/台账/L3/`.dsh`，已完成）。
 > 产品口径来自 2026-12-01 用户确认的团队目标：保留基础多用户，只区分**管理员（admin）**与**仓管员（operator）**，不做多租户、复杂 RBAC、组织权限、审批流。
+> **P12 修订（2026-12-11）**：账号管理从 `/maintenance` 页签迁出为独立可见页 `/system/accounts`（admin），系统管理 3 入口；P12-1 增加渠道 TTL、OpenID 绑定、重置解绑与队列账号归属。**角色矩阵、admin-only 写守卫与 041 既有导出口径不变**；详见 §11 与 `ACCOUNT_IDENTITY_SPEC.md`。
 
 ## 1. 本批理解
 
@@ -166,7 +167,7 @@ UPDATE owner SET role='admin';
 
 ## 10. Web 账号管理与角色可见性（t3）
 
-### 10.1 账号页签（不新增侧栏与路由）
+### 10.1 账号页签（041 历史；P12 起迁出为独立页）
 
 - 入口：系统维护页（`/maintenance`）第 4 个页签「账号」，顺序为 备份 / 健康 / 会计期间 / 账号。
 - 整页仅管理员：`/maintenance/*` 全部路由已是 admin-only（t2），页面对仓管员显示 `Result 403` + 中文说明「只有管理员可以进入系统维护」，不渲染任何页签、也不发账号列表请求。
@@ -178,6 +179,8 @@ UPDATE owner SET role='admin';
   - 重置密码：弹窗提示「重置后该账号在网页端、扫码枪与小程序上的登录都会失效」，提交后旧登录失效。
   - 调整角色：点「调整角色」打开独立弹窗，单选「管理员 / 仓管员」后二次确认提交（不使用行内 Select：列表刷新会打断 antd 下拉）；按会话角色渲染，改角色后立即按新角色取权限（API 每请求读 `owner.role`）。
 - 成功后失效账号列表（`accountKeys`）；当前登录会话的角色缓存由 `authKeys.session` 的 staleTime（30s）决定：管理员自我降级或重置自己密码后，页面最多 30s 仍显示旧角色，所有管理员写接口以 403 `ROLE_NOT_ALLOWED` 兜底、无越权（登记 AF-MU-2，本批不扩代码）。失败文案按契约中文直出：`features/accounts` 的错误经 `api/account-error.ts` 白名单显示「用户名已被使用，请换一个」「该账号没有此操作权限，请联系管理员」「系统至少保留一个启用的管理员…」等，不退化成通用「保存冲突」。
+
+> **P12 取代（2026-12-11）**：本节“账号页签在 `/maintenance`”的入口位置由 P12-2 取代——账号管理改为独立可见路由 `/system/accounts`（admin），`/maintenance?tab=accounts` replace 到该页；账号列表/表单/错误文案/最后管理员保护继续沿用本节与 `features/accounts`。侧栏「系统维护」对 operator 的隐藏也由 P12-2 落地（041 的 AF-MU-4 边界关闭）。
 
 ### 10.2 admin-only 入口隐藏
 
@@ -205,3 +208,27 @@ UPDATE owner SET role='admin';
   - 仓管员：`/accounts` GET 与 POST 均 403 `ROLE_NOT_ALLOWED`（中文）；`/maintenance` 显示中文 403 说明且无「账号」页签；基础资料不显示新增/导入、库存不显示调整库存；出入库仍可建单与确认入库，且看不到撤销/更正入口。
 - `tests/e2e/impact-map.json` 增加 `apps/web/src/features/accounts/` → `accounts.spec.ts`，并在 `apps/web/src/features/auth/` 追加该 spec（fail closed 要求）。
 - 既有 E2E 以管理员（`owner`）运行，隐藏逻辑不改变其可见入口；未删断言、未放宽阈值、未加 retries。
+
+## 11. P12 账号身份修订（2026-12-11）
+
+### 11.1 路由与角色
+
+- 系统管理 3 入口：`/audit`（operator 可读/导出）、`/system/accounts`（admin）、`/maintenance?tab=health|backup|period|advanced`（admin）。
+- operator 不显示账号管理/系统维护；直达 URL 中文 403；API 继续 `requireRole('admin')`。角色矩阵与 041 一致，不新增权限点。
+- 账号管理页保持：新建（默认仓管员）、停用/启用、重置密码、调整角色、最后启用管理员保护、不能停用自己、不可删除账号。
+
+### 11.2 新增能力（P12-1）
+
+- 渠道会话 TTL：Web/小程序 8 小时、PDA 30 天（服务端预留；P12-5 冻结）。
+- `account_wechat_binding`（迁移 059）：OpenID 只存 HMAC-SHA256；一个 OpenID 一个账号、一个账号一个有效 OpenID；冲突中文 409，不自动覆盖。
+- 密码重置：撤销全部会话 + 解绑小程序（同一事务）；停用撤销会话、绑定保留但拒绝登录；启用不恢复旧会话。
+- 管理员可解绑微信；本人可在小程序解绑（P12-4 端侧冻结，服务端接口先可用）。
+- 账号列表新增 `miniappBound`、`miniappAvailable`、`miniappLastLoginAt`；不返回 OpenID/hash/appid。
+- 队列账号：服务端 `scan_facts.recorded_by` 即为归属；异账号重传 409 零写入，不提供改归属接口；PDA 本地 Room `account` 归 P12-5。
+
+### 11.3 不变量
+
+- 密码/哈希/OpenID/token/session_key 不进审计、列表、日志。
+- 账号写接口 admin-only；operator 的审计只读与导出按 041 现状保留，P12 不收紧。
+- 不新增角色/权限点；不做 RBAC/SSO/多租户/组织架构/账号删除/旧系统账号迁移。
+- B9 打印配置不在 P12；P12-4/P12-5 端侧不在本批。

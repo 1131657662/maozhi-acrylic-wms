@@ -35,3 +35,11 @@ export function resetAccountPassword(username: string, password: string): Promis
     body: JSON.stringify({ password }),
   });
 }
+
+/** 管理员解绑微信：只终止该账号的小程序会话，Web/PDA 会话保留。 */
+export function unbindAccountWechat(username: string): Promise<ManagedAccount> {
+  return request(`${accountPath(username)}/unbind-wechat`, managedAccountSchema, {
+    method: 'POST',
+    body: '{}',
+  });
+}

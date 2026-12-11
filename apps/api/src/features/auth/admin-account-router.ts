@@ -10,6 +10,7 @@ import {
   disableAccount,
   enableAccount,
   resetAccountPassword,
+  unbindAccountWechat,
 } from './admin-account-commands.ts';
 
 const usernameParam = z.string().trim().min(1).max(80);
@@ -57,6 +58,15 @@ export function adminAccountRouter(db: Database, origins: string[]): Router {
     // 管理员重置自己的密码时同样会撤销会话，顺手清掉当前 Cookie。
     if (username === actor.username) res.clearCookie('wms_session', { path: '/api' });
     ok(res, account);
+  });
+  router.post('/:username/unbind-wechat', async (req, res) => {
+    ok(
+      res,
+      await unbindAccountWechat(db, {
+        username: usernameParam.parse(req.params.username),
+        actor: actorFrom(res),
+      }),
+    );
   });
   return router;
 }
