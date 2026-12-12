@@ -267,6 +267,20 @@
 - **T1 只改 docs（历史）**：不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`、不应用数据库、不合并/不 push；实现从 requirements 门禁通过后启动。
 - **测试同步点**：`sidebar-ia`（23 项含 `/system/accounts`；系统管理 3 项；40/15）、`accounts`（独立页/绑定列/解绑）、`audit-*`（分类/7 天）、`maintenance`/`maintenance-restore`（4 tabs/URL/默认/高级）、`app-header`/`app-header-account`/`header-control-states`（环境 chip/角色/面包屑）、`hover-tooltip`（折叠浮层）；新增 spec 先同步 `tests/e2e/impact-map.json`；不得删断言/放宽阈值/加 retries。
 
+## P13 工作台 v2（2026-12-12 **requirements/规格与决策完成（T1）；实现未开始**；工作区 `.local/p13-work` / 分支 `codex/p13-workbench-v2`，基线 **`master ab727ae7`**；迁移 **无**（仍 118 文件 / 最新 059））
+
+- **一句话**：把 `/` 从「类型分组待办 + 四层指标卡」改为「单据队列 + 三行数字带 + 可核对趋势」——同一张单只出现一次、同一计数只出现一次，1440/1280 首屏能回答“有几张单、先做哪张、为什么”；只改前端展示，不动接口/契约/聚合口径。
+- **口径**：规格 [WORKBENCH_SPEC.md](WORKBENCH_SPEC.md)「工作台 v2（P13）」；决策 `DECISION_LOG` P13-1…P13-25；设计依据 `.local/evidence/workbench/2026-12-10-r2/REPORT.md` §6 F1–F23、`IMPLEMENTATION-MAP.md`、原型 `prototype/workbench.html`；开工计划 `.local/evidence/workbench/2026-12-12-p13/PLAN.md`；验收骨架 `.local/evidence/workbench/2026-12-12-p13/P13_ACCEPTANCE.md`。
+- **基线事实（2026-12-12 只读核对，`ab727ae7`）**：`apps/web/config/routes.ts` **40 path（含 `/*`）/ 15 hideInMenu**；`SIDEBAR_GROUPS` **侧栏 23（2/2/6/7/3/3）**、报表分析 **7**；`apps/api/migrations` **118 文件、最新 059**；工作台仍单请求 `GET /api/v1/web/dashboard`。`features/workbench/**` 与报告基线 `60a55bc2` 的差异仅两处功能变化：趋势报表入口 `/reports/monthly`→`/reports/stock-summary`、`analysis/drilldown` 6 行；P12 新壳（208/64、六组、ProLayout、面包屑带组）已在 master，工作台页面本身未改版。
+- **T1 基线复核结论**：F1–F23 在当前 master 上**全部仍成立**（F15 报告未定义/编号缺号，不建任务）；其中 F5（车号单行不遮挡）已由 P7C-7 收口、P13 只复核不重做；F3/F9/F16/F19/F21/F22/F23 的差距在代码中逐一确认（见 `P13_ACCEPTANCE` §2）。报告 §4.18 的两处规格漂移（“环比仅收发有值时展示”未覆盖、趋势块重试）并入本批一并收口。
+- **子批（写入范围）**：P13-1 规格/视图模型（`features/workbench/display.ts`、新增 `rows.ts`、`kpis.tsx`、`metric.tsx`、`sparkline.tsx`、`kpis.css`、单测）→ P13-2 队列（`todos.tsx`、删除 `summary.tsx`、`rows.css`、`section.tsx`、单测）→ P13-3 趋势（`trend.tsx`、`trend-panel.tsx`、`trend-options.ts`、新增 `daily-table.tsx`、`layout.css`、单测）→ P13-4 快捷入口/最近/折叠带/失败加载（`activity.tsx`、`evidence.tsx`、`page.tsx`、`retry.tsx`、`skeleton.tsx`、`layout.css`）→ P13-5 测试/截图/验收（4 个 `tests/e2e/workbench*.spec.ts`、`tests/e2e/impact-map.json`、`.local/evidence/workbench/2026-12-12-p13/`）→ 独立评审 + 设计审计 → 组级 L3。
+- **不变量**：**Web-only**，`apps/api`/`packages/contracts`/`apps/api/migrations` 零 diff（迁移 118/059）；无新路由/侧栏/权限点/写操作，保持 **40/15/23（2/2/6/7/3/3）/7**；`workbenchCopy` 键零 diff、页面级文案进 `display.ts`；颜色只用 token/`chartTheme`；不新增依赖/字体；不碰看板、报表、PDA、小程序、打印、B9；契约提案（`atKind`/`remainingPackages`）不实现，必须新增 API 时停下报告。
+- **验收**：P13-A1…A34（`P13_ACCEPTANCE` §4，F1–F23 → 条款 → 判据映射）。L0 = `npm run check:preflight` + `npm run check:copy`（工作台路径 0 命中、新增豁免 0；`--strict` 的 11 条存量属其它模块，不在本批范围）；L1 = `npm run test:e2e:impact -- --base=ab727ae7`（4 个 workbench spec，无映射 fail closed）；L2 = `npm run build` + 定向单测 + L1；截图 1440×960 / 1280×800（+1024×768）覆盖零收发/有收发/失败/受限明细，存 `.local/evidence/workbench/2026-12-12-p13/`（不进 Git）；组级 L3 按 P13-22。
+- **测试同步点**：`workbench.spec.ts`（八区块/单请求/页头文案/行点击/重试恢复）、`workbench-density.spec.ts`（`.wb-group` 断言改为队列、全零 Canvas 用例改为一行摘要、`每日明细` 打开方式、车号密度、四档截图）、`workbench-kpi-layout.spec.ts`（32/600 断言改为 28/600、三行结构、等高 ±2、长吨数同行）、`workbench-routing.spec.ts`（chips 本页过滤 + meta 行目的地）；新增/改名 spec 先同步 `impact-map.json`；**不得删断言、放宽阈值、加 retries/sleep/fixme**。
+- **明确不做**：`/dashboard` 改动；`atKind`/`remainingPackages` 契约；新指标/接口；页内 tabs、首页写操作、可拖拽/可配置卡片；未知补 0、空轴；新 UI/图表库/字体；B9 打印配置；PDA/小程序；主工作区改动；合并/push。
+- **收口（T8）**：实现/评审/L3 后回写 `PAGE_INVENTORY` 行 01（工作台最终态）、`PRODUCT_MASTER` 状态、`WORKBENCH_SPEC` 修订记录与本计划本行；closeout 文档须先入候选 SHA，L3 通过后不再追加提交（含 docs）。
+- **T1 只改 docs**：不写 `apps/`/`packages/`/`tests/`/`apps/api/migrations/`，不应用数据库，不合并/不 push；实现从本门禁通过后启动。
+
 ## P3-0e 异常包台账 / 粗位置与包装特征 / 循环盘点（2026-12-04 **t1 规格 + 049 判断完成，实现待 t2/t3**；分支 `codex/p3-0e-exceptions-cycle-count`，起点 `master@972eb0a5`，迁移 **049**）
 
 - 口径：字段级规格 [P3_0E_SPEC.md](P3_0E_SPEC.md)，`DECISION_LOG`「P3-0e」P3E-1…13；`PRODUCT_MASTER` §6.2 的原意图落地为：**异常包只记包数/原因/日期**（不扫码、不绑包、不拦出库、不写库存/流水）；**粗位置=区域+包装特征**（选填、可后补、落在库存行，不建库位档案、不进库存键）；**循环盘点=周/月/季抽盘**（区域/指定商品/随机比例，只锁抽中的库存格/桶键、不锁全仓，**聚合层与件重桶层分别可盘、一张单只盘一层**，差异只写差异行）。

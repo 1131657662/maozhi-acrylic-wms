@@ -1,5 +1,39 @@
 # 决策台账（DECISION_LOG）
 
+## 工作台 v2（P13，requirements 门禁通过，2026-12-12）
+
+2026-12-12 按总览工作台复审方案落地 P13 可执行口径：依据 `.local/evidence/workbench/2026-12-10-r2/REPORT.md` §6 **F1–F23**、`IMPLEMENTATION-MAP.md`（组件/交互/状态/验收契约）与原型 `prototype/workbench.html`。基线 **`master ab727ae7`**（P12 closeout 后 master，工作区干净）；工作区 `.local/p13-work`、分支 `codex/p13-workbench-v2`，均从该 SHA 新建。规格落 [WORKBENCH_SPEC.md](WORKBENCH_SPEC.md)「工作台 v2（P13）」与 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P13；验收骨架 `.local/evidence/workbench/2026-12-12-p13/P13_ACCEPTANCE.md`。**T1 只改 docs 与 `.local/` 证据，不写产品代码/测试/迁移、不应用数据库、不合并/不 push。**
+
+| # | 决定 | 依据/落点 |
+|---|---|---|
+| P13-1 | **范围与不变量**：只重做 `/` 工作台展示层；`/dashboard`（P7-2）、报表、看板、PDA、小程序、打印均不动。**Web-only**：`apps/api`、`packages/contracts`、`apps/api/migrations` 零 diff（迁移 118 文件/最新 059）；不新增路由（含隐藏）/侧栏项/权限点/写操作；保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；仍只发 `GET /api/v1/web/dashboard` 一次（30s 缓存）。 | `WORKBENCH_SPEC` P13.1；基线只读核对（2026-12-12） |
+| P13-2 | **采用 A「单据队列」**：待我处理从 2×2 类型组改为**一行一张单**，按 `href` 合并跨组同单、状态叠标签；排序=已超时（含超时盘点）优先，其余 入库→出库→盘点 再按 `elapsedHours` 降序；业务若确认其它排序，先改本条再改代码。**取代 P7-1 第 5 条与 P71-4**。 | REPORT §5.2/§5.4；`IMPLEMENTATION-MAP` §1；`WORKBENCH_SPEC` P13.5 |
+| P13-3 | **计数只出现一次**：类型 chips **只过滤本页**、不跳转，「全部」不显示数字；chips 下 meta 行 `本页展示 N 张`；仅具体类型 chip 在 meta 行给唯一列表入口（`count>本页数`→「查看全部 N 张」、`count==本页数且>0`→「在列表中查看」、未知→「查看全部」、`count==0`→不放入口交空态），**「全部」不给单一列表链接**（横跨三张列表）；**同地址入口全页只保留一处**。删除「今天先处理」摘要条（全 0 语义并入队列空态）。 | REPORT §9.7 Q1/Q5、§9.8 Q6；MAP §1；P13.5 |
+| P13-4 | **空态三分法**：分类 0 写「当前没有{类型}单」+ 该类入口；「全部」工作总量=入库+出库+盘点，为 0 才写「今天没有待处理事项」；计数>0 但明细未返回写「本页未返回{类型}明细，{类型}共 N 张」／「本页未返回待办明细，共 N 张」。 | REPORT §9.7 Q1、§9.8 Q6；P13.5 |
+| P13-5 | **数字带三行**：每卡固定 标签行 / 数值行（吨主数 + 单位，迷你线在数值右侧同一行）/ 一行上下文；主数 **28/36、600**、单位 12/20、数字带高 **≤112px**（原型 103px）；四卡等宽等高（≤2px）；长吨数不换行。**取代 P7-1 第 4 条的四层结构与 2026-11-23 段「主数 32/600」**。 | REPORT §4.17/§5.4、F21；`WORKBENCH_SPEC` P13.4 |
+| P13-6 | **迷你线与系列色**：迷你线取同一响应 `trend14d`、`chartTheme(token)` inbound/outbound（#2D526D / #92541C）、单调平滑（Fritsch–Carlson 不过冲）、`round` 端点、占满整卡宽度；全零不画线；趋势两条线同为**实线**并加线端直接标签；页面上不再出现第二套系列色。 | REPORT F9/F16；P13.4/P13.6 |
+| P13-7 | **吨/包单一格式**：吨 2 位小数、`>0 且 <0.01` 吨 4 位，包数千分位；KPI、合计、tooltip、每日明细共用同一格式化函数（消除 `kpiTonnes` 与 `tonnes()` 两套口径）。 | REPORT F3；P13.4/P13.6 |
+| P13-8 | **环比展示**：收发卡有值才显示 `较昨日 ↑/↓ x%`（中性灰）；无值写 `较昨日 — · {短因}`（如「上期为零」）+ 完整原因进 `ⓘ`；待确认/盘点不显示环比行。**取代 P7-1 第 4 条副行与 2026-11-23「环比仅收发有值时展示」未覆盖的漂移（F2/§4.18）**。 | REPORT F2/§4.18；P13.4 |
+| P13-9 | **趋势日期集合校验**：按 `asOf` 的上海业务日生成 14 个应有日期，要求恰 14 行、唯一且与集合一致；重复/缺失/前移/后移 → 「近 14 天日期数据不完整（N/14 天）」，不给全零结论、不显示合计、表尾 `tfoot` 不出现；0 行仍保留「每日明细 0/14 天」入口（展开「未返回逐日明细」）。 | REPORT F23、§9.9 R4-1/R4-2/R4-3；P13.6 |
+| P13-10 | **合计逐项独立**：吨与包各自累计（入库吨/包、出库吨/包互不连坐）；净额=入库吨−出库吨，只依赖两侧重量；任一项未知该项「—」+ 原因，其余已知照常显示。**取代 P7-1 汇总行与 2026-11-23「任一方向未知时合计为 —」的整体置空口径**。 | REPORT §9.8 Q7；P13.6 |
+| P13-11 | **零/缺数/负值**：全零收成一行「14 天各日收发量均为 0 · 查看报表」（不画 Canvas、卡高 ≤140px、明细可展开）；缺数写「N 天入库/出库数量待核实」、明细缺数格「—」，缺数≠无作业；坐标范围含负值（负更正不裁切、不读成 `−0.00`）。 | REPORT F13、§9.7 Q3；P13.6 |
+| P13-12 | **每日明细 6 列表格**：日期/入库(吨)/入库(包)/出库(吨)/出库(包)/净额(吨)，右对齐、`tabular-nums`、表头底色、`th scope`；合计行只在 14 天齐备时出现；默认收起、零与缺数也保留入口；`<1280` 日期 `MM-DD` + 可聚焦完整日期（不用裸 `title`）。 | REPORT F18、§9.9 R4-3；P13.6 |
+| P13-13 | **待办行语义**：行高 44、左条 3px **只表达「已超时」（红）**，其余中性；类型 chip 中性；面板头图例「红条 = 已超时」；超时同有「已超时」文字标签；单号/整行 overlay 跳单据，行尾**只留「查看依据」**（`aria-expanded`/`aria-controls`，展开收起后焦点回按钮）；删除「详情/去处理」。 | REPORT F19、§9.7 Q4；MAP §1；P13.5 |
+| P13-14 | **时间依据按类型**：出库超时=「距扫码结束 N 小时」；盘点=「盘点快照时间」（`at` 是 snapshot_at，**不是锁仓起点**）+「已锁仓 N 小时」；入库/出库建单=「建单已 N 天」；`elapsedHours`/`at` 空写「—」。**锁仓开始时间需活动窗口 `started_at`，当前未暴露，不扩契约**。 | REPORT §9.7 Q2、§9.8 Q8；P13.5/P13.15 |
+| P13-15 | **契约提案不做**：`workbenchTodoSchema.atKind`、`remainingPackages`/`remainingWeightGrams` 仍只是 REPORT §6.3 提案；本批不改 `packages/contracts`、不改聚合接口；实现中若必须新增 API/字段，**停下报告**。 | REPORT §6.3；P13.1 |
+| P13-16 | **快捷入口卡片化**：从「与最近操作同一行」拆出为整宽卡片（标题 + 「常用开单与盘点入口」+ 4 个行动 tile，图标/名称/说明/箭头，高 56–64px（上限 72px），hover/focus 边框主色 + `colorInfoBg`），位置在队列之后、趋势之前；4 项沿用 `shortcuts`，仍为导航。 | REPORT F17/D12；P13.7 |
+| P13-17 | **最近操作**：整宽；作业/系统双签**带计数**、默认作业；空签只写「暂无作业记录」；页脚「显示 5 条，共 N 条 · 查看全部」→ `/audit`；不写跨签长句。 | REPORT F4；P13.7 |
+| P13-18 | **车号 / 目录 / 交接折叠带**：三块合并为可折叠「车号、目录与交接」，默认收起，摘要行只显示异常（目录超 30 天、交接有冲突尝试）；展开三块并排；车号仍 6 chip（响应 ≤10）+「查看全部 N」弹出层 + 上限说明（P7C-7 单行不遮挡口径保留）；交接写「已记录冲突尝试 N 条」；任一块数据缺省写「部分数据不可用」，不写“无异常”。 | REPORT F5/F14、§9.7；P13.7 |
+| P13-19 | **文案清理**：删除页头描述；数据行只留「数据截至 …」，「含实桶合计」与 basis 长句进 `ⓘ`；空态按 P13-4/17；行操作只留「查看依据」；页面零「快照/口径/校验/聚合层/设备实时队列/未归入两签/今天该干什么/较昨日同时段 —」；`npm run check:copy` 通过（工作台路径 0 命中、新增豁免 0；`--strict` 的 11 条存量属其它模块，不在本批范围，登记遗留）；`workbenchCopy` 契约键不动、页面级文案进 `features/workbench/display.ts`。 | REPORT F20/D15；`UX_STANDARDS` §11；P13.8 |
+| P13-20 | **失败/加载/焦点**：区块失败给原因 + 重试，重试后**真实恢复**（不是只弹提示）并保留筛选/展开，键盘重试后焦点落 `#queue-panel`/`#trend-panel`；整页失败文案改「数据未能加载」+ 内联重试；四卡/队列/趋势/快捷入口各有骨架且保留区块标题；未知不补 0、不显示假零。 | REPORT F6/F22、§9.4 R3；P13.8 |
+| P13-21 | **整卡与键盘**：KPI 整卡覆盖链接可点，`ⓘ` 与分项链接浮于覆盖层之上（悬停不整卡变色）；整卡 hover/`:focus-visible` 用 `color-mix` 背景 + 1px 内描边；键盘 4 次 Tab 过完 4 张卡（`ⓘ` 不单独占一次 Tab）；尊重 `prefers-reduced-motion`。 | REPORT F8、§9.5；MAP §2；P13.4 |
+| P13-22 | **测试同步与组级 L3**：同步 `workbench.spec.ts`、`workbench-density.spec.ts`、`workbench-kpi-layout.spec.ts`、`workbench-routing.spec.ts` 与 `tests/e2e/impact-map.json`（新增/改名 spec 先映射，无映射 fail closed）；**禁止删断言、放宽阈值、加 retries/sleep/fixme**；子批只做 L0 + build + 定向单测 + 受影响 E2E；**P13 为合并发布单元**，组末在含全部 closeout docs 的候选 SHA 上跑一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；closeout 文档先入候选、**L3 后不追加提交（含 docs）**；失败冻结证据、分类、缩小复现、repeat5 不覆盖首次失败、修复落新 SHA 后重做完整 L3；同 SHA 同条件一次、每批默认最多 2 次、第 3 次须队长/用户批准；**L3 通过 ≠ FL 关闭 ≠ 可合并**，不合并/不 push。 | `AGENTS.md`「测试预检 L0/L1/L2/L3」「L3 失败诊断与重跑纪律」；`TEAM_TEST_GOVERNANCE`；`IMPLEMENTATION_PLAN` P13 |
+| P13-23 | **子批与依赖**：P13-1 规格/视图模型（`display.ts`、新增 `rows.ts`、`kpis.tsx`、`metric.tsx`、`sparkline.tsx`、`kpis.css`、单测）→ P13-2 队列（`todos.tsx`、删除 `summary.tsx`、`rows.css`、`section.tsx`）→ P13-3 趋势（`trend.tsx`、`trend-panel.tsx`、`trend-options.ts`、新增 `daily-table.tsx`、`layout.css`）→ P13-4 快捷入口/最近/折叠带/失败加载（`activity.tsx`、`evidence.tsx`、`page.tsx`、`retry.tsx`、`skeleton.tsx`、`layout.css`）→ P13-5 测试同步 + 1440/1280（+1024）截图 + 验收 → 独立评审/设计审计 → 组级 L3。P13-2/3/4 依赖 P13-1 的 `rows.ts`/格式化/文案底座；**不得跳卡并做**。 | PLAN §3；`IMPLEMENTATION_PLAN` P13 任务行 |
+| P13-24 | **环境复用（T1）**：`.local/p13-work` 复用 `.local/p12-work` 的**真实 `node_modules`**（整目录复制、非 junction；P11 R1 已证 junction 破坏 Umi MFSU），且**必须同时复制 `apps/web/node_modules`**（react 19.3.1 装在 app 本地，根 `node_modules/react` 是 umi 依赖的 18.3.1；只复制根会在 `max build` 报 `useOptimistic` 不存在）；`apps/web/src/.umi` 缺失时用 `npm run setup -w @wms/web` 生成。**`check:preflight` exit 0、`npm run build` exit 0**（证据 `.local/evidence/workbench/2026-12-12-p13/env-preflight.log`、`env-build.log`）。后续子批与新 L3 工作区沿用同一口径。 | T1 环境核对；P11-22 环境归因 |
+| P13-25 | **明确不做**：看板（P7-2）改动；`atKind`/`remainingPackages` 契约提案；新指标/接口/聚合口径；页内 tabs、首页写操作、可拖拽/可配置卡片；给未知补 0、画空轴；新 UI/图表库/字体；打印配置（B9）；PDA/小程序；主工作区改动；合并/push。 | REPORT §6.3/§7；`AGENTS.md` 红线 |
+
+规则：①本条登记 P13 规格/实施口径，不替代实现与验收；②**编号说明**：2026-12-06 登记的「微信小程序 V1（P13）」改称 **P13-WX**（见该条头部更正），`WECHAT_MINIAPP_P13_PLAN.md` 文件名保留、不占用 P13 编号，其实施状态不变（未启动）；③工作台与看板不得互相暗示同一范围，`/dashboard` 仍按 P7-2 执行；④实现中的字段/文案微调回写本条与 `WORKBENCH_SPEC` P13 节；改业务口径（如队列排序、锁仓起点）须先改本条；⑤未实现前不得写成已完成，不得声称契约已扩、接口已改或截图已通过；⑥P13 组级 L3 只按 P13-22 执行，执行数字/证据只落 `.local/p13-test-ledger.md` 与 `.local/evidence/`（不进 Git）。
+
 ## 资料与配置 MASTER-CONFIG-v1（P11，2026-12-11 requirements 门禁通过；实现/子批 L2/评审/设计审计完成；R1 未通过、T11 修复、R2 候选待第 2 次 L3）
 
 2026-12-11 按 P11 requirements 门禁，把已登记方案（[MASTER_CONFIG_GROUP_REVIEW.md](MASTER_CONFIG_GROUP_REVIEW.md) §1–§9、[MASTER_CONFIG_TEAM_ALIGNMENT.md](MASTER_CONFIG_TEAM_ALIGNMENT.md) §1–§5）落成可执行口径。基线 **`master 51fee3fa`**（P10 已合并；P11 文档已归集；预览按队长口径 P10）；工作区 `.local/p11-work`、分支 `codex/p11-master-config`，均从 `51fee3fa` 新建。**本门禁最初只改文档，未写产品代码/测试/迁移，未应用数据库，未合并/未 push；打印配置（B9）不在本批。** 后续实现由 T3 `863bb8da`（后端/058）、T2 `cdee09a4`（Web）、T4 `95ef8348`（条码目录）交付，T9 `4647f177` 修复 T6 L2 findings；候选、冻结与 L3 口径见 P11-21 与 [P11_ACCEPTANCE.md](P11_ACCEPTANCE.md)。
@@ -94,9 +128,11 @@
 
 2026-12-07 t7 集成收口 **L3 R3（硬门禁未通过，未合并/未 push）**：T21 E2E 测试修复 `d6a8ee57`（父 `3ff35c60`；仅 2 个 `tests/e2e/` 路径：`owner-filter.spec.ts` 在 `beforeAll` 保存并在 `afterAll` 恢复 `default_customer_code/preferred_measure_mode/preferred_pick_mode` 原值（含 NULL）；`p5-3-owner-capability-catalog.spec.ts` 发布前删除无 `pda_handoff_clients` 引用的 `catalog_client_activity` 残留，不放宽 `CATALOG_PUBLISH_BLOCKED`、不触碰扫描事实/交接记录），T22 复审 pass；产品/迁移/契约/Web 字节仍 `55474a6a`。按 T7 派发合同在最终稳定 SHA 执行本批**第 3 次常规 L3**（工作区干净；`workers=1`、`retries=0`；主/目录分别执行、分别记录）。**完整单测 `npm run test` 通过：tests 1004 / pass 1004 / fail 0 / skipped 0（exit 0，3,377,829.65 ms）**；**完整 E2E 主套件：463 项中 461 passed + 2 failed，flaky 0，skipped 0（exit 1，3,438,282 ms）**；**目录套件：20/20 passed，flaky 0（exit 0，357,978 ms）**；汇总 `ok=false`、`exitCode=1`。失败仅 **FL-09 `list-ux-a-resize.spec.ts:50` inbound 51 ms / outbound 55 ms 长任务超 50 ms 阈值**（既有 OPEN 环境/性能项；本批未改该 spec 与拖拽路径）；隔离 `--repeat-each=5 --retries=0` **10/10 passed（2.2 分钟）**、未复现，按关闭标准**保持 OPEN**（一次隔离通过不算关闭）。R2 的共享状态级联在 R3 全量顺序中未复现（`p5-1-trips-plan`、`p5-3` spec 均通过；无 `BUCKET_REQUIRED`/`CATALOG_PUBLISH_BLOCKED`）。→ **主套件非全绿（461/463），按硬门禁本批 L3 未通过、不可合并**；FL-09 是否按用户例外处理需明确认定（2026-11-30 L-6 例外针对当时加载态批，未自动延伸至本批），055/056 预览未应用。证据 `.local/evidence/p5-3-t7-l3-r3/`（unit-test.log、e2e/report.json/main.log/catalog.log/catalog.json/summary.json/e2e-api.log/artifacts-main 失败 trace 截图（隔离前冻结）、e2e-console.log、fl-09-isolate-repeat5.log）；验收 [P5_3_ACCEPTANCE.md](P5_3_ACCEPTANCE.md) §3.3/§5；测试台账 `.local/p5-3-test-ledger.md` §14；`E2E_FLAKE_LEDGER` R32。
 
-## 微信小程序 V1（P13，登记，2026-12-06）
+## 微信小程序 V1（P13-WX，登记，2026-12-06；**批次号更正 2026-12-12**）
 
-微信小程序 V1 登记为 **P13**，排在 P12 系统管理/账号/端侧登录之后；在原 `apps/miniapp` 迭代，微信原生 + `@vant/weapp 1.11.7`，原生 navigationBar/tabBar，不新建工程、不换框架/组件库。
+> **批次号更正（2026-12-12）**：本条原登记的 **P13** 编号被「工作台 v2（P13，2026-12-12）」使用；微信小程序 V1 改称 **P13-WX**，`WECHAT_MINIAPP_P13_PLAN.md` 文件名保留（文中 P13-x 视为 P13-WX-x），不占用 P13 编号；其实施状态不变（未启动，等待 P12 收口与微信侧接口/appid）。以下原文保留，仅加本注。
+
+微信小程序 V1 登记为 **P13-WX**（原 P13），排在 P12 系统管理/账号/端侧登录之后；在原 `apps/miniapp` 迭代，微信原生 + `@vant/weapp 1.11.7`，原生 navigationBar/tabBar，不新建工程、不换框架/组件库。
 
 9 个工作流：WX-0 合同与登记、W0 原生壳与账号、W1 发货列表/详情、W2 扫码/手输/选件重、W3 本趟复核/回传、W4 库存、W5 单据与文件、W6 我的、W7 真机验收。页面→接口→字段→货主/计划/趟次/原行标识表见 `WECHAT_MINIAPP_P13_PLAN.md`。
 
