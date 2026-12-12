@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Workbench, WorkbenchMetric, WorkbenchTodo } from '@wms/contracts';
 import { formatPackages, paths, text } from '../src/features/workbench/display';
@@ -207,11 +207,8 @@ test('「查看依据」按钮在整行 overlay 之上，左条只表达已超�
   assert.ok(!css.includes('红条'));
 });
 
-test('摘要条不再渲染；Section 失败重试后把焦点落回区块容器', () => {
-  const summary = source('summary.tsx');
-  assert.ok(summary.includes('return null'));
-  assert.ok(!summary.replace(/\/\*[\s\S]*?\*\//g, '').includes('今天先处理'));
-  assert.ok(!summary.includes('workbench-summary'));
+test('摘要条文件已删除；Section 失败重试后把焦点落回区块容器', () => {
+  assert.equal(existsSync(new URL('../src/features/workbench/summary.tsx', import.meta.url)), false);
 
   const section = source('section.tsx');
   assert.ok(section.includes('retryFocusId'));
