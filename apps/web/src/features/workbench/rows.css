@@ -1,24 +1,3 @@
-.wb-todos {
-  min-width: 0;
-}
-.wb-activity,
-.wb-shortcuts {
-  display: grid;
-  gap: var(--wms-space-16);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.wb-activity {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-/* 骨架仍按旧分组排布；P13-4 更新 skeleton 后一并收口。 */
-.wb-group {
-  min-width: 0;
-}
-.wb-log time {
-  color: var(--wms-color-text-secondary);
-  font-size: var(--wms-font-size-auxiliary);
-}
-
 /* 单据队列：chips 只过滤本页，meta 行给本页数与该分类的唯一列表入口。 */
 .wb-queue {
   min-width: 0;
@@ -227,7 +206,7 @@
   text-decoration: underline;
 }
 .wb-queue-detail {
-  padding: var(--wms-space-8) var(--wms-space-16) var(--wms-space-12);
+  padding: var(--wms-space-8) var(--wms-space-16);
   border-top: 1px dashed var(--wms-color-border);
   background: color-mix(in srgb, var(--wms-color-primary) 2%, var(--wms-color-surface));
 }
@@ -261,48 +240,4 @@
 }
 .wb-queue-empty-action:hover {
   text-decoration: underline;
-}
-.wb-error {
-  color: var(--wms-color-error);
-}
-.wb-success {
-  color: var(--wms-color-success);
-}
-.wb-log {
-  display: flex;
-  align-items: center;
-  gap: var(--wms-space-8);
-  height: 36px;
-  padding-inline: var(--wms-space-8);
-  min-width: 0;
-}
-.wb-log time,
-.wb-log > span:last-child {
-  flex-shrink: 0;
-}
-.wb-log-event {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wb-shortcuts {
-  gap: var(--wms-space-8);
-}
-.wb-shortcuts a {
-  display: flex;
-  align-items: center;
-  height: 40px;
-  border-radius: var(--wms-radius-control);
-  padding-inline: var(--wms-space-8);
-  background: var(--wms-color-surface);
-}
-.wb-log:hover,
-.wb-shortcuts a:hover {
-  background: var(--wms-color-row-hover);
-}
-@media (max-width: 900px) {
-  .wb-activity {
-    grid-template-columns: 1fr;
-  }
 }
