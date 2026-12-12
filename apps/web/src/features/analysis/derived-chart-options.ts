@@ -9,6 +9,7 @@ import { heatmapSeries } from './heatmap-series';
 import type { HeatmapWindow } from './heatmap-window';
 import { dashboardCopy } from './dashboard-copy';
 import type { WeekdayLoad } from './weekday';
+import { analysisCopy as labels, chartLimits } from './analysis-copy';
 
 type TurnoverData = NonNullable<Analysis['turnover']['data']>;
 type AgingData = NonNullable<Analysis['aging']['data']>;
@@ -19,7 +20,8 @@ export function agingOption(data: AgingData, token: GlobalToken): ChartOption {
     values = [...data.buckets, data.unagedGrams];
   return {
     ...chartBase(token),
-    grid: { ...chartBase(token).grid, left: token.paddingLG, right: token.paddingLG },
+    grid: { ...chartBase(token).grid, left: token.paddingLG, right: token.paddingLG, top: spacing[16] },
+    legend: { show: false },
     xAxis: { ...chartAxis(token), type: 'value', name: copy.tonnes },
     yAxis: {
       ...chartAxis(token),
@@ -64,6 +66,9 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
         name: copy.turnoverTurns,
         type: 'line',
         yAxisIndex: 0,
+        smooth: 0.4,
+        smoothMonotone: 'x',
+        showSymbol: false,
         connectNulls: false,
         itemStyle: { color: colors.otherSeries[0] },
         lineStyle: { color: colors.otherSeries[0] },
@@ -73,6 +78,9 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
         name: copy.turnoverDays,
         type: 'line',
         yAxisIndex: 1,
+        smooth: 0.4,
+        smoothMonotone: 'x',
+        showSymbol: false,
         connectNulls: false,
         itemStyle: { color: colors.otherSeries[1] },
         lineStyle: { color: colors.otherSeries[1] },
@@ -93,22 +101,48 @@ export function turnoverOption(data: TurnoverData, token: GlobalToken): ChartOpt
 }
 
 export function weekdayOption(load: WeekdayLoad, token: GlobalToken): ChartOption {
-  const average = load.overall ?? 0;
+  const peak = load.busiest === null ? null : load.averages[load.busiest];
   return {
     ...chartBase(token),
-    grid: { ...chartBase(token).grid, top: spacing[8], bottom: spacing[8] },
-    xAxis: { ...chartAxis(token), type: 'category', data: [...dashboardCopy.weekdayLabels] },
-    yAxis: { ...chartAxis(token), type: 'value', name: copy.tonnes, splitNumber: 3 },
+    media: [
+      {
+        query: { maxWidth: chartLimits.compactWeekWidth },
+        option: { series: [{ type: 'bar', label: { show: false } }] },
+      },
+      { option: { series: [{ type: 'bar', label: { show: true } }] } },
+    ],
+    grid: { left: spacing[8], right: spacing[8], top: spacing[24] * 2, bottom: spacing[8], outerBoundsMode: 'same' },
+    xAxis: {
+      ...chartAxis(token),
+      type: 'category',
+      data: [...dashboardCopy.weekdayLabels],
+      axisTick: { show: false },
+      axisLabel: {
+        interval: 0,
+        color: token.colorTextSecondary,
+        formatter: (day: string, i: number) =>
+          load.overall === null ? day + '\n' + labels.sampleCount(load.samples[i]!) : day,
+      },
+    },
+    yAxis: {
+      ...chartAxis(token),
+      type: 'value',
+      splitNumber: 4,
+      axisLabel: { show: false },
+      splitLine: { lineStyle: { color: token.colorBorderSecondary, type: 'dashed' } },
+    },
     legend: { show: false },
     series: [
       {
         name: dashboardCopy.weekdayThroughput,
         type: 'bar',
-        barMaxWidth: spacing[24] + spacing[16],
+        barMaxWidth: spacing[16] * 2,
         data: load.averages.map((grams) => ({
           value: grams === null ? null : grams / 1_000_000,
           itemStyle: {
-            color: grams !== null && grams >= average ? chartPalette[0] : token.colorPrimaryBorder,
+            color: chartPalette[0],
+            opacity: grams !== null && grams === peak ? 1 : chartLimits.mutedBarOpacity,
+            borderRadius: spacing[4],
           },
         })),
         label: {
@@ -116,8 +150,7 @@ export function weekdayOption(load: WeekdayLoad, token: GlobalToken): ChartOptio
           position: 'top',
           color: token.colorTextSecondary,
           fontSize: token.fontSizeSM,
-          formatter: (params: { value?: unknown }) =>
-            typeof params.value === 'number' ? params.value.toFixed(1) : '',
+          formatter: (params: { value?: unknown }) => (typeof params.value === 'number' ? params.value.toFixed(4) : ''),
         },
       },
     ],
@@ -130,12 +163,13 @@ export function weekdayOption(load: WeekdayLoad, token: GlobalToken): ChartOptio
         if (index === undefined) return '';
         return grams === null
           ? `${dashboardCopy.weekdayLabels[index]}\n${dashboardCopy.weekdayUnavailable}`
-          : `${dashboardCopy.weekdayLabels[index]}\n${dashboardCopy.weekdayThroughput}：${chartTonnes(Math.round(grams))} ${copy.tonnes}`;
+          : `${dashboardCopy.weekdayLabels[index]}\n${dashboardCopy.weekdayThroughput}：${chartTonnes(grams)} ${copy.tonnes}`;
       },
     },
   };
 }
 
+export const heatBounds = { top: spacing[24] * 4, left: spacing[24] * 2, right: spacing[24], bottom: spacing[16] };
 export function heatmapOption(data: HeatmapWindow, token: GlobalToken): ChartOption | null {
   if (data.state !== 'ready') return null;
   const byDay = new Map(data.days.map((point) => [point.day, point])),
@@ -158,12 +192,9 @@ export function heatmapOption(data: HeatmapWindow, token: GlobalToken): ChartOpt
       textStyle: { color: token.colorTextSecondary },
     },
     calendar: {
-      top: spacing[24] * 4,
-      left: spacing[24] * 2,
-      right: spacing[24],
-      bottom: spacing[16],
+      ...heatBounds,
       range: [data.days[0]!.day, data.days.at(-1)!.day],
-      cellSize: ['auto', token.controlHeightSM],
+      cellSize: ['auto', 'auto'],
       orient: 'horizontal',
       yearLabel: { show: false },
       monthLabel: { nameMap: 'ZH', color: token.colorTextSecondary },
@@ -179,7 +210,12 @@ export function heatmapOption(data: HeatmapWindow, token: GlobalToken): ChartOpt
         const first = Array.isArray(params) ? params[0] : params,
           point = first && byDay.get(first.name);
         if (!point) return '';
-        if (point.throughputGrams === null || point.netGrams === null || point.inboundGrams === null || point.outboundGrams === null)
+        if (
+          point.throughputGrams === null ||
+          point.netGrams === null ||
+          point.inboundGrams === null ||
+          point.outboundGrams === null
+        )
           return `${point.day}\n${dashboardCopy.heatmapUnknown}：${data.unknownReason}`;
         const net = `${point.netGrams > 0 ? '+' : ''}${chartTonnes(point.netGrams)}`;
         return [

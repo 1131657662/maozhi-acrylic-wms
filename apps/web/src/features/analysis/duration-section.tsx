@@ -1,71 +1,93 @@
-import { Typography } from 'antd';
+import { useState } from 'react';
+import { Button, Modal, Table } from 'antd';
 import type { Analysis } from '@wms/contracts';
-import { AnalysisSection } from './analysis-section';
+import { AnalysisSection, blockMeta } from './analysis-section';
 import { dashboardCopy as copy } from './dashboard-copy';
+import { analysisCopy as labels } from './analysis-copy';
+import { asOfText } from './dashboard-format';
+import { durationText } from './duration-text';
 
-function hourText(value: number | null): string {
-  return value === null ? copy.unknown : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
-}
-
-function pendingText(pending: NonNullable<NonNullable<Analysis['duration']['data']>['longestPending']>) {
-  const kind = pending.kind === 'inbound' ? copy.pendingInbound : copy.pendingOutbound;
-  return `${kind} · ${pending.number} · ${hourText(pending.elapsedHours)} ${copy.hours}`;
-}
-
-function Metric({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
+function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="an-duration-item">
       <span>{label}</span>
-      <strong>
-        {value}
-        {unit ? ` ${unit}` : ''}
-      </strong>
+      <strong>{value}</strong>
     </div>
   );
 }
 
-function Exclusions({ rows }: { rows: NonNullable<Analysis['duration']['data']>['exclusions'] }) {
-  const visible = rows.filter((row) => row.count > 0);
+export function DurationSection({ block, asOf }: { block: Analysis['duration']; asOf: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="an-exclusions">
-      <summary>{copy.exclusions}</summary>
-      {visible.length ? (
-        <ul>
-          {visible.map((row) => (
-            <li key={`${row.kind}-${row.reason}`}>
-              {row.kind === 'inbound' ? copy.exclusionInbound : copy.exclusionOutbound} · {row.reason} ·{' '}
-              {copy.exclusionsCount(row.count)}
-              {row.undatedCount > 0 ? ` · ${copy.exclusionUndated(row.undatedCount)}` : ''}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Typography.Text type="secondary">{copy.noExclusions}</Typography.Text>
-      )}
-    </details>
-  );
-}
-
-export function DurationSection({ block }: { block: Analysis['duration'] }) {
-  return (
-    <AnalysisSection title={copy.duration} block={block}>
-      {(data) => (
-        <div className="an-duration">
-          <div className="an-duration-grid">
-            <Metric label={copy.averageInbound} value={hourText(data.inboundAverageHours)} unit={copy.hours} />
-            <Metric label={copy.inboundCompleted} value={data.inboundCompleted.toLocaleString('zh-CN')} />
-            <Metric label={copy.averageOutbound} value={hourText(data.outboundAverageHours)} unit={copy.hours} />
-            <Metric label={copy.outboundCompleted} value={data.outboundCompleted.toLocaleString('zh-CN')} />
-          </div>
-          <div className="an-duration-pending">
-            <Typography.Text strong>{copy.longestPending}：</Typography.Text>
-            <Typography.Text>
-              {data.longestPending ? pendingText(data.longestPending) : copy.noPending}
-            </Typography.Text>
-          </div>
-          <Exclusions rows={data.exclusions} />
-        </div>
-      )}
+    <AnalysisSection title={copy.duration} block={block} inline>
+      {(data) => {
+        const pending = data.longestPending,
+          rows = data.exclusions.filter((row) => row.count > 0 || row.undatedCount > 0);
+        return (
+          <>
+            <div className="an-duration-grid">
+              <Metric
+                label={copy.averageInbound}
+                value={data.inboundCompleted ? durationText(data.inboundAverageHours) : labels.noSamples}
+              />
+              <Metric label={copy.inboundCompleted} value={copy.exclusionsCount(data.inboundCompleted)} />
+              <Metric
+                label={copy.averageOutbound}
+                value={data.outboundCompleted ? durationText(data.outboundAverageHours) : labels.noSamples}
+              />
+              <Metric label={copy.outboundCompleted} value={copy.exclusionsCount(data.outboundCompleted)} />
+            </div>
+            <div className="an-panel-row an-panel-total">
+              <span>
+                {labels.current}
+                {copy.longestPending}　
+                {pending
+                  ? [
+                      pending.kind === 'inbound' ? copy.pendingInbound : copy.pendingOutbound,
+                      pending.number,
+                      durationText(pending.elapsedHours),
+                    ].join(copy.basisJoin)
+                  : copy.noPending}
+                　{labels.snapshot} {asOfText(asOf)}
+              </span>
+              <Button type="link" size="small" onClick={() => setOpen(true)}>
+                {copy.exclusions}
+              </Button>
+            </div>
+            <Modal title={labels.durationModal} open={open} onCancel={() => setOpen(false)} footer={null}>
+              <p>{blockMeta(block)}</p>
+              {rows.length ? (
+                <Table
+                  dataSource={data.exclusions}
+                  rowKey={(row) => row.kind + row.reason}
+                  size="small"
+                  pagination={false}
+                  scroll={{ x: 'max-content' }}
+                  columns={[
+                    {
+                      title: labels.durationKind,
+                      render: (_, row) => (row.kind === 'inbound' ? copy.exclusionInbound : copy.exclusionOutbound),
+                    },
+                    { title: labels.durationReason, dataIndex: 'reason' },
+                    {
+                      title: labels.durationCount,
+                      align: 'right',
+                      render: (_, row) => copy.exclusionsCount(row.count),
+                    },
+                    {
+                      title: labels.durationUndated,
+                      align: 'right',
+                      render: (_, row) => copy.exclusionsCount(row.undatedCount),
+                    },
+                  ]}
+                />
+              ) : (
+                copy.noExclusions
+              )}
+            </Modal>
+          </>
+        );
+      }}
     </AnalysisSection>
   );
 }
