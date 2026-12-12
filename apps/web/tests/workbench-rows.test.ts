@@ -22,6 +22,7 @@ import {
   queueTags,
   sparklineModel,
   timeBasis,
+  trendDateIssue,
   trendModel,
   trendTotals,
   type TrendPoints,
@@ -295,6 +296,22 @@ test('趋势日期重复/整体偏移/缺失都判为不完整', () => {
   assert.equal(missingRows.status, 'incomplete');
   assert.deepEqual(missingRows.missingDays, ['2026-12-12']);
   assert.equal(missingRows.present, 13);
+});
+
+test('多出日期：14 个应有日期都在但仍有 15 行时判为集合不一致', () => {
+  const valid = trendFixture();
+  const extra = inspectTrend(
+    [...valid, point('2026-12-13', [1_000_000, 2], [500_000, 1])],
+    '2026-12-12T15:00:00.000Z',
+  );
+  assert.equal(extra.status, 'incomplete');
+  assert.equal(extra.datesValid, false);
+  assert.equal(extra.rows, 15);
+  assert.equal(extra.present, 14);
+  assert.deepEqual(extra.extraDays, ['2026-12-13']);
+  assert.deepEqual(extra.missingDays, []);
+  assert.deepEqual(trendDateIssue(extra), { extraDays: 1, duplicateDays: 0, allExpectedPresent: true });
+  assert.equal(trendModel([...valid, point('2026-12-13', [0, 0], [0, 0])], '2026-12-12T15:00:00.000Z').totals, null);
 });
 
 test('趋势全零与缺数≠无作业', () => {

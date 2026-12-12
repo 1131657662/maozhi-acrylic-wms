@@ -170,6 +170,29 @@ test('重复日期按缺失日判定，不给全零结论', () => {
   assert.equal(view.totalsVisible, false);
 });
 
+test('多出日期：全部 14 天都在时改写「日期集合不一致（多 1 天）」，不出现 14/14', () => {
+  const extra = [...fixture(), point('2026-12-13', [1_000_000, 2], [500_000, 1])];
+  const view = trendView(extra, AS_OF);
+  assert.equal(view.state, 'incomplete');
+  assert.equal(view.inspection.present, 14);
+  assert.equal(view.note, '近 14 天日期集合不一致（多 1 天）');
+  assert.equal(view.dayCount, '15 行');
+  assert.equal(view.totals, null);
+  assert.equal(view.totalsVisible, false);
+  assert.equal(view.rows.length, 15);
+});
+
+test('重复但全部 14 天都在：改写「日期集合不一致（重复 1 天）」', () => {
+  const base = fixture();
+  const duplicated = [...base, { ...base[13]! }];
+  const view = trendView(duplicated, AS_OF);
+  assert.equal(view.state, 'incomplete');
+  assert.equal(view.inspection.present, 14);
+  assert.equal(view.note, '近 14 天日期集合不一致（重复 1 天）');
+  assert.equal(view.dayCount, '15 行');
+  assert.equal(view.totals, null);
+});
+
 test('失败（无数据）：无合计、无图、无摘要句，交给失败块给原因与重试', () => {
   const view = trendView(null, AS_OF);
   assert.equal(view.state, 'failed');

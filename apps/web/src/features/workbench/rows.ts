@@ -320,6 +320,24 @@ export interface TrendInspection {
   allZero: boolean;
 }
 
+export interface TrendDateIssue {
+  extraDays: number;
+  duplicateDays: number;
+  allExpectedPresent: boolean;
+}
+
+/**
+ * 日期集合异常时区分「缺天」与「多天/重复」：全部应有日期都在但行数或唯一性不符时，
+ * 不能再用「N/14 天」表述（否则会出现「14/14 天」的自相矛盾）。
+ */
+export function trendDateIssue(inspection: TrendInspection): TrendDateIssue | null {
+  if (inspection.datesValid) return null;
+  const extraDays = inspection.extraDays.length;
+  const duplicateDays = inspection.duplicateDays.length;
+  if (!extraDays && !duplicateDays) return null;
+  return { extraDays, duplicateDays, allExpectedPresent: inspection.present === inspection.expected.length };
+}
+
 function metricMissing(quantity: TrendPoints[number]['inbound']): boolean {
   return quantity.grams.value === null || quantity.packages.value === null;
 }

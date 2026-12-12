@@ -34,7 +34,12 @@ export function WorkbenchSkeleton() {
     <div className="wb-content" data-testid="workbench-skeleton" aria-busy="true">
       <div className="wms-workbench-kpis">
         {[copy.inbound, copy.outbound, copy.pending, copy.stocktake].map((label) => (
-          <Card className="wb-kpi" key={label} variant="borderless" style={{ minHeight: 108 }}>
+          <Card
+            className="wb-kpi"
+            key={label}
+            variant="borderless"
+            style={{ minHeight: viewLimits.kpiMinHeight }}
+          >
             <div className="wb-kpi-label">
               <span className="wb-kpi-title">{label}</span>
             </div>

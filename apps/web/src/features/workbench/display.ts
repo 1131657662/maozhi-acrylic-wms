@@ -38,6 +38,12 @@ export const text = {
   queueLimitedAllUnknown: '本页未返回待办明细',
   // 趋势（P13.6）
   trendIncomplete: (present: number, total: number) => `近 14 天日期数据不完整（${present}/${total} 天）`,
+  trendDateMismatch: (extraDays: number, duplicateDays: number) => {
+    const parts: string[] = [];
+    if (extraDays > 0) parts.push(`多 ${extraDays} 天`);
+    if (duplicateDays > 0) parts.push(`重复 ${duplicateDays} 天`);
+    return `近 14 天日期集合不一致（${parts.join('、')}）`;
+  },
   trendZero: '14 天各日收发量均为 0',
   trendMissing: (parts: string[]) => `近 14 天有 ${parts.join('、')}数量待核实`,
   trendViewReports: '查看报表',
@@ -101,6 +107,7 @@ export const viewLimits = {
   vehicleChips: 6,
   trendHeight: 220,
   sparkHeight: 22,
+  kpiMinHeight: 108,
   yTicks: 4,
   smallTonnes: 0.01,
   gramsPerTonne: 1_000_000,

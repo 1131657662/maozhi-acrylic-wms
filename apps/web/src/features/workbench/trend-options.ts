@@ -3,7 +3,7 @@ import type { ChartOption } from '../../components/ui/chart-runtime';
 import { chartBase, chartTheme } from '../reports/chart-theme';
 import { spacing } from '../../theme/design-tokens';
 import { formatPackages, formatTonnes, text, viewLimits } from './display';
-import { trendModel, type TrendInspection, type TrendPoints, type TrendTotals } from './rows';
+import { trendDateIssue, trendModel, type TrendInspection, type TrendPoints, type TrendTotals } from './rows';
 
 export type { TrendPoints };
 
@@ -92,7 +92,7 @@ export interface TrendView {
   /** 日期集合齐备且非全零才显示「14 天合计」（全零/日期不齐隐藏）。 */
   totalsVisible: boolean;
   note: string | null;
-  /** 「14 天」或「13/14 天」「0/14 天」。 */
+  /** 「14 天」、「13/14 天」；全部应有日期都在但集合异常时用「15 行」。 */
   dayCount: string;
   rows: DailyRow[];
 }
@@ -101,12 +101,15 @@ export interface TrendView {
 export function trendView(points: TrendPoints | null, asOf: string): TrendView {
   const { inspection, totals } = trendModel(points, asOf);
   const expected = inspection.expected.length;
+  const dateIssue = trendDateIssue(inspection);
   const parts: string[] = [];
   if (inspection.missingInboundDays) parts.push(`${inspection.missingInboundDays} 天入库`);
   if (inspection.missingOutboundDays) parts.push(`${inspection.missingOutboundDays} 天出库`);
   const note =
     inspection.status === 'incomplete'
-      ? text.trendIncomplete(inspection.present, expected)
+      ? dateIssue?.allExpectedPresent
+        ? text.trendDateMismatch(dateIssue.extraDays, dateIssue.duplicateDays)
+        : text.trendIncomplete(inspection.present, expected)
       : inspection.status === 'missing'
         ? text.trendMissing(parts)
         : inspection.status === 'zero'
@@ -120,7 +123,11 @@ export function trendView(points: TrendPoints | null, asOf: string): TrendView {
     chart: inspection.status === 'ready',
     totalsVisible: inspection.datesValid && !inspection.allZero,
     note,
-    dayCount: inspection.datesValid ? `${inspection.rows} 天` : `${inspection.present}/${expected} 天`,
+    dayCount: inspection.datesValid
+      ? `${inspection.rows} 天`
+      : dateIssue?.allExpectedPresent
+        ? `${inspection.rows} 行`
+        : `${inspection.present}/${expected} 天`,
     rows: points ? dailyRows(points) : [],
   };
 }
