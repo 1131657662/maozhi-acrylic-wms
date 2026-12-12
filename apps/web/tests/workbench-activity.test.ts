@@ -107,7 +107,7 @@ test('空签只写本签一句：7 条账号事件时作业签写「暂无作业
   assert.ok(!recentEmptyText(rows, 'operations').includes('系统'));
 });
 
-test('两签与未归入类型都为空才写「暂无操作记录」', () => {
+test('双签全空按 P13-28 全局例外写「暂无操作记录」，两签各自空态并存', () => {
   assert.equal(recentEmptyText([], 'operations'), text.emptyRecent);
   assert.equal(recentEmptyText([], 'system'), text.emptyRecent);
   assert.equal(text.emptyRecent, '暂无操作记录');

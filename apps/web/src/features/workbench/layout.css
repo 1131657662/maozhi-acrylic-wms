@@ -9,23 +9,12 @@
 .wb-plot {
   position: relative;
 }
-.wb-plot-message {
-  position: absolute;
-  top: var(--wms-space-24);
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--wms-color-text-secondary);
-  font-size: var(--wms-font-size-auxiliary);
-  pointer-events: none;
-}
-.wb-content,
-.wb-evidence {
+.wb-content {
   display: grid;
   gap: var(--wms-space-16);
   min-width: 0;
 }
 .wb-panel,
-.wb-evidence,
 .wb-page .wb-kpi {
   min-width: 0;
   background: var(--wms-color-surface);
@@ -34,7 +23,6 @@
   box-shadow: none;
 }
 .wb-panel,
-.wb-evidence,
 .wb-page .wb-kpi .ant-card-body {
   padding: var(--wms-space-16);
 }
@@ -54,20 +42,8 @@
   font-size: var(--wms-font-size-card-title);
   line-height: var(--wms-line-height-card-title);
 }
-.wb-heading > a,
-.wb-empty {
+.wb-heading > a {
   font-size: var(--wms-font-size-auxiliary);
-}
-.wb-empty {
-  display: block;
-  margin-block-start: var(--wms-space-24);
-  color: var(--wms-color-text-secondary);
-}
-.wb-evidence {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.wb-evidence > .wb-panel {
-  padding: 0;
 }
 
 /* 数据行：一行短句 + ⓘ 技术说明 */
@@ -93,64 +69,6 @@
   z-index: 2;
   padding: 0;
   height: auto;
-  font-size: var(--wms-font-size-auxiliary);
-}
-
-/* 「今天先处理」摘要条 */
-.wb-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--wms-space-8) var(--wms-space-24);
-  min-width: 0;
-  background: var(--wms-color-surface);
-  border-radius: var(--wms-radius-control);
-  padding: var(--wms-space-16);
-}
-.wb-summary-skeleton {
-  min-height: 56px;
-}
-.wb-summary-title {
-  color: var(--wms-color-text-secondary);
-  font-size: var(--wms-font-size-auxiliary);
-}
-.wb-summary-clear {
-  color: var(--wms-color-text);
-  font-size: var(--wms-font-size-body);
-}
-.wb-summary-items {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--wms-space-8) var(--wms-space-24);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-width: 0;
-}
-.wb-summary-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--wms-space-8);
-  color: var(--wms-color-text);
-}
-.wb-summary-label {
-  font-size: var(--wms-font-size-body);
-}
-.wb-summary-count {
-  font-size: var(--wms-font-size-card-title);
-  line-height: var(--wms-line-height-card-title);
-  font-weight: var(--wms-font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 专用空态：文案 + 下一步动作 */
-.wb-empty-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--wms-space-8);
-  color: var(--wms-color-text-secondary);
   font-size: var(--wms-font-size-auxiliary);
 }
 
@@ -221,39 +139,6 @@
   margin: var(--wms-space-4) 0 0;
   color: var(--wms-color-text-secondary);
 }
-.wb-vehicle-summary {
-  margin-bottom: var(--wms-space-8);
-  font-size: var(--wms-font-size-auxiliary);
-}
-
-/* 趋势汇总行 + 每日明细折叠 */
-.wb-trend-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--wms-space-4) var(--wms-space-16);
-  margin-top: var(--wms-space-8);
-  font-size: var(--wms-font-size-auxiliary);
-  color: var(--wms-color-text-secondary);
-}
-.wb-trend-summary-label {
-  color: var(--wms-color-text);
-  font-weight: var(--wms-font-weight-semibold);
-}
-.wb-panel details {
-  margin-top: var(--wms-space-4);
-  font-size: var(--wms-font-size-auxiliary);
-  color: var(--wms-color-text-secondary);
-}
-.wb-panel details summary {
-  cursor: pointer;
-}
-
-@media (max-width: 700px) {
-  .wb-evidence {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* P13-4：快捷入口整宽卡片（图标 / 名称 / 箭头，无副说明与 tile 小字） */
 .wb-quick-grid {
   display: grid;
@@ -272,8 +157,8 @@
   background: var(--wms-color-surface);
   color: var(--wms-color-text);
   transition:
-    border-color 0.12s ease,
-    background 0.12s ease;
+    border-color var(--wms-motion-duration-fast) var(--wms-motion-ease-in-out),
+    background var(--wms-motion-duration-fast) var(--wms-motion-ease-in-out);
 }
 .wb-quick-tile:hover,
 .wb-quick-tile:focus-visible {

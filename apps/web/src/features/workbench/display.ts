@@ -63,7 +63,7 @@ export const text = {
   conflictAttempts: (count: number) => `已记录冲突尝试 ${formatPackages(count)} 条`,
   handoffNote: '仅展示已登记证据；扫码不参与库存计算。',
   loadFailed: '数据未能加载',
-  // 保留给最近操作/快捷入口/车号的旧短句；摘要条已删除。
+  // 最近操作双签全空时写契约键「暂无操作记录」（P13-28 全局例外，与两签各自空态并存）。
   emptyRecent: workbenchCopy.noRecent,
   all: '查看全部',
   allCount: (count: number) => `查看全部 ${count.toLocaleString('zh-CN')}`,
@@ -72,17 +72,14 @@ export const text = {
   total: '合计',
   net: '净额',
   daily: '每日明细',
-  shown: (shown: number, count: number) => `已显示 ${shown} 条，共 ${count} 条`,
   basisShort: '含实桶合计',
   viewOutboundList: '查看出库列表',
   goRegisterInbound: '去登记入库',
-  goStartStocktake: '去开始盘点',
   shortcutsUnavailable: '快捷入口暂不可用',
   vehiclesAll: '查看全部',
   vehicleLimitNote: '仅列今日最近 10 条；完整清单在出入库列表按车号查。',
   sparkInbound: '近14天入库',
   sparkOutbound: '近14天出库',
-  sparkEmpty: '暂无',
   trendSummary: '14 天合计',
   trendUnknown: '14 天汇总依据不足',
   countUnknown: '数量待核实',
@@ -135,6 +132,3 @@ export function formatPercent(value: number): string {
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
-
-/** 兼容旧调用点；与 `formatTonnes` 是同一套口径，P13-3 收口时统一改名。 */
-export const kpiTonnes = formatTonnes;

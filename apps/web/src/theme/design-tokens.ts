@@ -96,6 +96,8 @@ export function createDesignCssVariables(token: GlobalToken): DesignCssVariables
     }
   }
   variables['--wms-size-compact-empty'] = `${componentSize.compactEmpty}px`;
+  variables['--wms-motion-duration-fast'] = token.motionDurationFast;
+  variables['--wms-motion-ease-in-out'] = token.motionEaseInOut;
   variables['--wms-color-row-selected'] = `color-mix(in srgb, ${token.colorPrimary} 8%, ${token.colorBgContainer})`;
   variables['--wms-color-row-hover'] = `color-mix(in srgb, ${token.colorPrimary} 4%, ${token.colorBgContainer})`;
   variables['--wms-row-selection-stroke'] = `${token.lineWidthBold}px`;

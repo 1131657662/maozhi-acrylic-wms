@@ -48,7 +48,10 @@ export function recentRows(rows: AuditRow[], tab: RecentTabKey): AuditRow[] {
   return groupRecent(rows)[tab];
 }
 
-/** 双签都为空才写「暂无操作记录」；空签只写本签一句，不写跨签长句。 */
+/**
+ * 空签只写本签一句（作业/系统），不写跨签长句；
+ * 双签与未归入事件都为空时写契约键「暂无操作记录」（P13-28 全局例外）。
+ */
 export function recentEmptyText(rows: AuditRow[], tab: RecentTabKey): string {
   const groups = groupRecent(rows);
   if (!groups.operations.length && !groups.system.length && !groups.other.length) return text.emptyRecent;
