@@ -4,7 +4,7 @@
 
 ## 工作台 v2（P13，2026-12-12 requirements 门禁通过；实现未开始）
 
-总览 `/` 按 [REPORT.md](../.local/evidence/workbench/2026-12-10-r2/REPORT.md) **§6 F1–F23**、[IMPLEMENTATION-MAP.md](../.local/evidence/workbench/2026-12-10-r2/IMPLEMENTATION-MAP.md) 与原型 `prototype/workbench.html` 做展示层改版。基线 **`master ab727ae7`**、工作区 `.local/p13-work`、分支 `codex/p13-workbench-v2`；开工计划 `.local/evidence/workbench/2026-12-12-p13/PLAN.md`、验收 `.local/evidence/workbench/2026-12-12-p13/P13_ACCEPTANCE.md`。决策见 `DECISION_LOG` P13-1…P13-25。
+总览 `/` 按 [REPORT.md](../.local/evidence/workbench/2026-12-10-r2/REPORT.md) **§6 F1–F23**、[IMPLEMENTATION-MAP.md](../.local/evidence/workbench/2026-12-10-r2/IMPLEMENTATION-MAP.md) 与原型 `prototype/workbench.html` 做展示层改版。基线 **`master ab727ae7`**、工作区 `.local/p13-work`、分支 `codex/p13-workbench-v2`；开工计划 `.local/evidence/workbench/2026-12-12-p13/PLAN.md`、验收 `.local/evidence/workbench/2026-12-12-p13/P13_ACCEPTANCE.md`。决策见 `DECISION_LOG` P13-1…P13-28。
 
 **本节取代下文「P7 总览两页最终态 · P7-1 工作台条款」第 1、2、3、4、5、6、7、8、9 条中与之冲突的部分**（旧条文保留、编号不变，逐条取代关系见 §P13.9）；**`/dashboard`（P7-2）不在本批、不变**。只改前端展示，接口、聚合口径、权限、路由与计数不动。
 
@@ -35,10 +35,11 @@
 - **字号/高度**：主数 **28/36、600**；单位 12/20、400，紧跟数字、基线对齐、间距 4px；标签与上下文 12；数字带高 **≤112px**（原型 103px）；四卡在任何数据状态下都是三行，不出现“只剩说明”的空卡；长吨数（如 2,143.31）不换行、不缩字。
 - **吨/包格式**：吨 2 位小数，`>0 且 <0.01` 吨用 4 位；包数千分位；KPI、合计、tooltip、明细共用同一格式化函数（不再出现 `kpiTonnes` 与 `tonnes()` 两套口径）。
 - **迷你线**：14 点取同一响应 `trend14d`（不新增请求）；取 `chartTheme(token).inbound/outbound`（#2D526D / #92541C）；单调平滑（Fritsch–Carlson，峰值不过冲）、`round` 端点、占满整卡宽度；缺值断线、未知不补 0；**全零不画线**，上下文只写包数；空态区分「无收发」与「不可核验」。
-- **待确认卡**：总数 + 入库/出库分项（分项链到各自列表，条件见 §P13.5）；不显示环比行。
+- **组件**：KPI 用官方 `Card` + 自定义三行 readout（`.wms-workbench-kpi-readout` + 现有 `Sparkline`），**不用 `Statistic`**（三行+右侧迷你线布局；antd 6.7 的 `valueStyle` 已废弃；颜色/间距仍 token）——`IMPLEMENTATION-MAP` §1 的 `Statistic` 建议以本条为准（R-10）。
+- **待确认卡**：总数 + 入库/出库分项（分项链到各自列表，条件见 §P13.5）；分项链鼠标可点、`tabIndex=-1` 不占 Tab（P13-27，等价路径见 §P13.5 chips/meta 与整卡链接）；不显示环比行。
 - **盘点卡**：`>0` 显示单数 + 锁仓说明；`=0` 上下文写「当前没有进行中的盘点」；计数未知写「状态待核实」（**不得**同时显示「— 单」与「无进行中盘点」）；不显示环比行。
 - **收发卡环比**：有值才显示 `较昨日 ↑/↓ x%`（中性灰，不用成功/错误色）；**无值整行不显示**（不写「较昨日 — · 上期为零」，也不写「较昨日同时段 —」）；完整原因只进 `ⓘ`/tooltip（REPORT D15）。
-- **整卡可点与键盘**：整卡覆盖链接进对应列表/待办；`ⓘ` 与分项链接浮在覆盖层之上，悬停它们不触发整卡高亮；整卡链接 hover/`:focus-visible` 背景 `color-mix(in srgb, colorPrimary 2%, colorBgContainer)` + 1px 内描边；键盘 4 次 Tab 过完 4 张卡（`ⓘ` 不单独占一次 Tab，由链接 `aria-describedby` 或同组内可达）。
+- **整卡可点与键盘**：整卡覆盖链接进对应列表/待办；`ⓘ` 与分项链接浮在覆盖层之上，悬停它们不触发整卡高亮；整卡链接 hover/`:focus-visible` 背景 `color-mix(in srgb, colorPrimary 2%, colorBgContainer)` + 1px 内描边；键盘 **4 次 Tab 过完 4 张卡**（`ⓘ` 不单独占一次 Tab，由链接 `aria-describedby` 或同组内可达）；分项链不占 Tab（P13-27），键盘用户经队列 chips/meta 或整卡链接可达同一列表。
 
 ### P13.5 单据队列（取代 2×2 分组）
 
@@ -71,7 +72,7 @@
 ### P13.7 快捷入口 / 最近操作 / 车号与证据
 
 - **快捷入口**：整宽卡片（不再与最近操作同一行），标题 + 4 个行动 tile（图标底托 / 名称 / 箭头），**不写卡片副说明，也不写 tile 小字**（REPORT D15），tile 高 56–64px（上限 72px），`colorBorderSecondary` 边框，hover/focus 边框 `colorPrimary` + 背景 `colorInfoBg`；4 项沿用 `shortcuts`（登记入库、新建出库、开始盘点、上传目录），点击即导航；空态「快捷入口暂不可用」。
-- **最近操作**：整宽卡片；作业/系统双签**带计数**，默认作业；空签只写「暂无作业记录」（不写跨签长句）；页脚「显示 5 条，共 N 条 · 查看全部」→ `/audit`；行时间/对象/结果仍按安全投影中文。
+- **最近操作**：整宽卡片；作业/系统双签**带计数**，默认作业；空签只写「暂无作业记录」（不写跨签长句）；**两签都为空时写「暂无操作记录」（`workbenchCopy.noRecent`，P13-28 全局例外），单签为空仍「暂无作业记录」**；页脚「显示 5 条，共 N 条 · 查看全部」→ `/audit`；行时间/对象/结果仍按安全投影中文。
 - **车号**：保留响应 ≤10 条、页面 6 条 chip +「查看全部 N」弹出层（层内 ≤10 条 + 「仅列今日最近 10 条；完整清单在出入库列表按车号查」）；chip 单行、容器不足时卡内横向滚动（P7C-7 口径：按钮不被遮挡、页面不横滚）；空态「今日暂无车号关联单据」+ 查看出库列表。
 - **车号 / 目录 / 交接折叠带**：三个区块合并为可折叠「车号、目录与交接」（antd `Collapse` ghost），默认收起，摘要行只显示异常（目录超 30 天、交接有冲突尝试）；展开后三块并排；目录异常保留 warning；交接摘要写「已记录冲突尝试 N 条」（不写“交接冲突”）；任一数据缺省写「部分数据不可用」，**不写“无异常”**。
 
