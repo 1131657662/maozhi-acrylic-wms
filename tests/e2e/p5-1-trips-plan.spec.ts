@@ -431,9 +431,11 @@ test('P5-1 工作台待发货 O10：剩余为 0 且无活动趟的单不再显�
   expect(rawOutbound.items.some((item) => item.href.includes(order.id))).toBe(true);
   const expected = rawOutbound.count.value ?? 0;
   await page.goto('/');
-  const group = page.locator('.wb-group[data-group="outbound"]');
-  await expect(group).not.toContainText(order.orderNo);
-  await expect(group.locator('.wb-pill')).toHaveText(String(expected));
+  const todos = page.getByTestId('workbench-todos');
+  // P13：2×2 组 + 计数 pill 改为类型 chips + 单据队列；O10 排除的单不得出现在「待发货」本页过滤结果里。
+  await todos.getByRole('button', { name: /^待发货/ }).click();
+  await expect(todos).not.toContainText(order.orderNo);
+  await expect(todos.locator('.wb-chip', { hasText: '待发货' }).locator('b')).toHaveText(String(expected));
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await page.evaluate(() => window.scrollTo(0, 0));

@@ -101,15 +101,19 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
   await page.goto('/');
   const todos = page.getByTestId('workbench-todos');
   await expect(todos).toBeVisible();
-  await expect(todos.locator('[data-group="stale"] h3 a')).toHaveAttribute(
-    'href',
-    '/outbound?quickStatus=pending&stale=true',
-  );
-  await expect(todos.locator('[data-group="outbound"] h3 a')).toHaveAttribute('href', '/outbound?quickStatus=pending');
-  await expect(todos.locator('[data-group="inbound"] h3 a')).toHaveAttribute(
-    'href',
-    '/inbound?postingState=pending&history=live',
-  );
+  // P13：2×2 分组头链接改为「类型 chips 只过滤本页 + meta 行唯一列表入口」。
+  for (const [chip, href] of [
+    [/^已扫码超时/, '/outbound?quickStatus=pending&stale=true'],
+    [/^待确认入库/, '/inbound?postingState=pending&history=live'],
+    [/^待发货/, '/outbound?quickStatus=pending'],
+    [/^进行中盘点/, '/stocktakes?status=counting'],
+  ] as const) {
+    await todos.getByRole('button', { name: chip }).click();
+    await expect(page).toHaveURL('/');
+    const entry = todos.locator('.wb-queue-meta').getByRole('link');
+    await expect(entry).toHaveCount(1);
+    await expect(entry).toHaveAttribute('href', href);
+  }
   await expect(page.getByTestId('workbench-pending').getByRole('link', { name: /出库/ })).toHaveAttribute(
     'href',
     '/outbound?quickStatus=pending',
@@ -118,11 +122,12 @@ test('P5-0 A9 工作台待确认/待发货/扫码超时计数与跳转同口径'
   await expect(pendingCard.locator('.wb-card-link')).toHaveAttribute('href', '/#workbench-todos');
   await pendingCard.locator('.wb-card-link').click();
   await expect(page).toHaveURL(/#workbench-todos$/);
-  await expect(todos.getByText('待确认入库', { exact: true })).toBeVisible();
-  await expect(todos.getByText('待发货', { exact: true })).toBeVisible();
+  await expect(todos.getByRole('button', { name: /^待确认入库/ })).toBeVisible();
+  await expect(todos.getByRole('button', { name: /^待发货/ })).toBeVisible();
   await screenshotWidths(page, 'p5-0-workbench-links');
 
-  await todos.locator('[data-group="outbound"] h3 a').click();
+  await todos.getByRole('button', { name: /^待发货/ }).click();
+  await todos.locator('.wb-queue-meta').getByRole('link').click();
   await expect(page.getByRole('heading', { name: '出库列表', exact: true })).toBeVisible();
   await expect(page.getByRole('tab').filter({ hasText: '待发货' })).toHaveAttribute('aria-selected', 'true');
   await page.goto('/outbound?quickStatus=pending&stale=true');
