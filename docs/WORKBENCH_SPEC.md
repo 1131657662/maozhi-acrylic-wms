@@ -2,7 +2,7 @@
 
 > 本文档中的状态、类型、结果等库值仅作实现标识；界面显示必须按 docs/UX_STANDARDS.md 映射为中文。
 
-## 工作台 v2（P13，2026-12-12 requirements 门禁通过；实现/验证/评审完成，候选待 L3）
+## 工作台 v2（P13，2026-12-12 requirements 门禁通过；已合并 master `f27d38c2`（L3 R2 环境例外））
 
 总览 `/` 按 [REPORT.md](../.local/evidence/workbench/2026-12-10-r2/REPORT.md) **§6 F1–F23**、[IMPLEMENTATION-MAP.md](../.local/evidence/workbench/2026-12-10-r2/IMPLEMENTATION-MAP.md) 与原型 `prototype/workbench.html` 做展示层改版。基线 **`master ab727ae7`**、工作区 `.local/p13-work`、分支 `codex/p13-workbench-v2`；开工计划 `.local/evidence/workbench/2026-12-12-p13/PLAN.md`、验收 `.local/evidence/workbench/2026-12-12-p13/P13_ACCEPTANCE.md`。决策见 `DECISION_LOG` P13-1…P13-28。
 

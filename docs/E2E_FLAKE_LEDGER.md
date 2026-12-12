@@ -436,3 +436,23 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 归类 | **环境/测试交互（长会话）**，非产品、非确定性；不新增产品缺陷。 |
 | 状态 | **OPEN**。用户 2026-12-12 选择 A：按环境项接受并合并 P12 `17b2851f`，不关闭、不改阈值；后续如复现再按缩短复现处理。 |
 | 备注 | 本行在合并后 docs-only 收口回写；不改变 R3 原始 591/593，也不写全绿。 |
+
+## P13 工作台 v2 组（2026-12-12）
+
+### 子批定向/L2（非 L3）
+
+- P13-1…P13-4 子批只做 L0/build/定向单测/受影响 E2E；t6c 复验单测 **47/47**、受影响 L1 **44/44**；t17 复验 R-01/R-04/R-09/R-11 后 44/44；未跑完整 test/E2E。
+- 既有 FL-09 同族：t22 受影响 L1 唯一失败 `list-ux-a-resize` inbound **54 ms**（维持 OPEN、不改 50 ms 阈值）。
+
+### 组级 L3 R1 @ `e53f9438`（未通过；6 条，均测试侧/共享/既有 FL）
+
+- 单测 **1054/1054**（exit 0）；E2E 主套件 **592/598**（6 failed）、目录 **22/22**（exit 0）。
+- #1 `inbound-vehicle.spec.ts:117` P13 折叠带结构漂移；#2 `stocktake-context.spec.ts:21` P13 队列入口；#3 `stocktake.spec.ts:98` 共享状态（前序用例遗留 counting 盘点）；#4 `workbench.spec.ts:67` 共享状态/首屏未固定夹具；#5/#6 FL-09 同族 56/57 ms。
+- 修复 `b42bcc14`（仅 4 个 `tests/e2e/`，+30/−3；未降断言、未加 retries/sleep）。复验：单跑 15/15、4/4、4/4、23/23；四 spec 合跑 **39/39**；受影响 L1 **54/1**（唯一 FL-09 同族 54 ms）。
+
+### 组级 L3 R2 @ `3fe7bbcd`（严格口径未通过；用户按环境例外接受原始数字）
+
+- 单测 **1054/1054**（exit 0）；E2E 主套件 **597/598**（唯一失败 FL-09 `list-ux-a-resize.spec.ts:50` inbound **55 ms**）；目录套件 **21/22**（唯一失败 `catalog-abandon.spec.ts:40` 的 `catalogDb` fixture teardown 60s 超时；用例体未报错，隔离单跑 **2/2**）。
+- v2 的 4 条测试侧修复全部消失；**0 产品失败、0 确定性测试漂移、0 不可归因**。
+- **用户决定（2026-12-12）**：按环境例外接受原始数字；**FL-09 维持 OPEN、不关闭、不改 50 ms 阈值**（沿用 2026-11-30 例外）；catalog teardown 登记为**环境观察**（未做 repeat5），后续测试清理与本台账回写另行处理；不写全绿。
+- 合并 `f27d38c2`（`master ab727ae7` + `--no-ff` `codex/p13-candidate3@3fe7bbcd`）并 push；候选后未追加提交（含 docs）。
