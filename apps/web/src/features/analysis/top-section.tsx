@@ -54,7 +54,7 @@ function TopColumn({ kind, data, directory }: { kind: TopKind; data: Analysis; d
             ? labels.share(count, direction, share)
             : labels.topCount(count)
           : block.verification === 'verified'
-            ? copy.topEmpty
+            ? labels.columnEmpty[kind]
             : labels.topMissing}
       </div>
       <ol className="an-top-list">
@@ -112,7 +112,7 @@ export function TopSection({ block, data }: { block: Analysis['tops']; data: Ana
     <AnalysisSection title={labels.tops} block={block} inline meta={[basis, labels.topMeta].join(copy.basisJoin)}>
       {(rows) =>
         !rows.customers.length && !rows.products.length && !rows.owners.length ? (
-          <p className="an-top-empty">{block.verification === 'verified' ? copy.topEmpty : labels.topMissing}</p>
+          <p className="an-top-empty">{block.verification === 'verified' ? labels.topEmpty : labels.topMissing}</p>
         ) : (
           <div className="an-top-grid">
             {(['products', 'customers', 'owners'] as const).map((kind) => (

@@ -84,7 +84,23 @@ export function rankingShare(data: Movement & Pick<Analysis, 'tops'>, kind: 'pro
   )
     return null;
   const total = current[`${direction}Grams`];
-  if (!total || total < 0 || new Set(rows.map((r) => r.code)).size !== rows.length) return null;
+  if (!total || total < 0) return null;
+  // Product and customer rankings describe the same outbound net amount. A reversal
+  // visible in either ranking invalidates both percentages, including the summary.
+  if (kind !== 'owners') {
+    const other = tops.data?.[kind === 'products' ? 'customers' : 'products'];
+    if (other?.length && rankedSubtotal(other, 'outbound', total) === null) return null;
+  }
+  const first = rankedSubtotal(rows, direction, total);
+  return first === null ? null : ratio(first, total);
+}
+
+function rankedSubtotal(
+  rows: NonNullable<Analysis['tops']['data']>['products'],
+  direction: 'inbound' | 'outbound',
+  total: number,
+) {
+  if (new Set(rows.map((r) => r.code)).size !== rows.length) return null;
   let sum = 0,
     first = 0;
   for (const [i, r] of rows.entries()) {
@@ -101,5 +117,5 @@ export function rankingShare(data: Movement & Pick<Analysis, 'tops'>, kind: 'pro
     if (i < limits.topVisible) first += r.rankedGrams;
   }
   if (sum > total || (rows.length < ANALYSIS.topLimit && sum !== total)) return null;
-  return ratio(first, total);
+  return first;
 }

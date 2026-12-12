@@ -20,12 +20,17 @@
 .an-panel .ant-segmented-group {
   gap: var(--wms-space-8);
 }
-.an-panel .ant-segmented-item {
-  border: 1px solid var(--wms-color-border);
+.an-panel .ant-segmented .ant-segmented-item {
+  border: 1px solid var(--an-divider);
   border-radius: var(--wms-radius-control);
   background: var(--wms-color-surface);
 }
-.an-panel .ant-segmented-item-selected {
+.an-panel .ant-segmented .ant-segmented-item-label {
+  line-height: calc(var(--wms-line-height-body) + var(--wms-space-4));
+  padding-inline: var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.an-panel .ant-segmented .ant-segmented-item-selected {
   color: var(--wms-color-primary);
   border-color: var(--wms-color-primary);
   background: var(--wms-color-row-selected);

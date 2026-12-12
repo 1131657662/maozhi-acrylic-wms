@@ -27,7 +27,7 @@ export const dashboardCopy = {
   agePercent: '超 90 天占比',
   checkEvidence: '查看依据',
   movementHint: '按所选期间和统计方式汇总，以上期等长天数作比较。',
-  zeroMovement: '本期没有收发',
+  zeroMovement: '本期入库、出库净量均为零',
   toOut: '本期由净入库转为净出库',
   toIn: '本期由净出库转为净入库',
   share: (count: number, ratio: string) => '出库量排名前 ' + count + ' 的商品合计占出库量的 ' + ratio,

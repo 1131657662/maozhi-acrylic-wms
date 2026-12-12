@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import { ANALYSIS, analysisQuerySchema, type Analysis } from '@wms/contracts';
 import { analysisSearchQuery, startAnalysisRequest } from '../src/features/analysis/initial-request';
-import { rangeForPreset, rangePreset } from '../src/features/analysis/date-range';
+import { rangeForPreset, rangePreset, resolveAnalysisRange } from '../src/features/analysis/date-range';
 import { changeText, signedTonnesValue, tonnesValue } from '../src/features/analysis/dashboard-format';
 import { stockEvidence, rankingShare, periodSeries, netGrams } from '../src/features/analysis/dashboard-evidence';
 import { analysisLink } from '../src/features/analysis/drilldown';
@@ -47,6 +47,17 @@ test('P14 预设、跨年、闰年、显式日期优先和自定义日期标签'
   );
   assert.equal(rangePreset('2026-11-01', '2026-11-30', today), 'previousMonth');
   assert.equal(rangePreset('2026-11-01', '2026-11-02', today), 'custom');
+});
+test('P14 无效货主仍显示真实预设或显式日期，清除货主后才能查询', () => {
+  const query = new URLSearchParams('preset=previousMonth&owner=,');
+  assert.deepEqual(resolveAnalysisRange(query, today), ['2026-11-01', '2026-11-30']);
+  assert.equal(analysisSearchQuery(query.toString(), today), null);
+  query.set('fromDay', '2026-10-05');
+  query.set('toDay', '2026-10-08');
+  assert.deepEqual(resolveAnalysisRange(query, today), ['2026-10-05', '2026-10-08']);
+  assert.equal(analysisSearchQuery(query.toString(), today), null);
+  query.delete('owner');
+  assert.equal(analysisSearchQuery(query.toString(), today), 'fromDay=2026-10-05&toDay=2026-10-08&basis=posted');
 });
 test('P14 非法日期及歧义链接禁止请求，恰好367天有效', () => {
   const end = Date.parse(today);
@@ -167,6 +178,23 @@ test('P14 热力裁剪和取反，方向独立，重复、缺日、越界、负�
   empty.heatmap.data!.days[0]!.inboundGrams = 0;
   empty.comparison.data!.current.inboundGrams = 0;
   assert.equal(periodSeries(empty, 'inbound'), null);
+});
+test('P14 同向排行任一冲回冲突，商品摘要和客户占比同步隐藏，独立入库占比仍可核对', () => {
+  const data = snapshot();
+  const tops = data.tops.data!;
+  const product = tops.products[0]!;
+  tops.customers = [{ ...product, code: 'C1', name: null, inboundGrams: 0 }];
+  tops.owners = [{ ...product, code: 'S0001', outboundGrams: 0, rankedGrams: 100 }];
+  assert.equal(rankingShare(data, 'products'), '100.0%');
+  assert.equal(rankingShare(data, 'customers'), '100.0%');
+  for (const kind of ['customers', 'products'] as const) {
+    const row = tops[kind][0]!;
+    row.rankedGrams = row.outboundGrams = 310;
+    assert.equal(rankingShare(data, 'products'), null);
+    assert.equal(rankingShare(data, 'customers'), null);
+    assert.equal(rankingShare(data, 'owners'), '100.0%');
+    row.rankedGrams = row.outboundGrams = 300;
+  }
 });
 test('P14 排行仅同范围、同方向、无冲回冲突且足以核验时显示占比', () => {
   assert.equal(rankingShare(snapshot(), 'products'), '100.0%');

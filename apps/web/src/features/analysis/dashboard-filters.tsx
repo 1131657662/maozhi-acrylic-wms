@@ -13,6 +13,7 @@ import {
   isAnalysisPreset,
   rangeForPreset,
   rangePreset,
+  resolveAnalysisRange,
   shanghaiToday,
   type AnalysisPreset,
 } from './date-range';
@@ -22,11 +23,10 @@ const { RangePicker } = DatePicker;
 
 function useRangeControls() {
   const [search, setSearch] = useSearchParams();
-  const parsed = analysisSearchQuery(search.toString(), shanghaiToday());
+  const today = shanghaiToday();
+  const parsed = analysisSearchQuery(search.toString(), today);
   const hasExplicitDates = search.has('fromDay') || search.has('toDay');
-  const canonical = parsed ? new URLSearchParams(parsed) : null;
-  const fromDay = canonical?.get('fromDay') ?? defaultAnalysisRange()[0];
-  const toDay = canonical?.get('toDay') ?? defaultAnalysisRange()[1];
+  const [fromDay, toDay] = resolveAnalysisRange(search, today) ?? defaultAnalysisRange(today);
   const presetParam = !hasExplicitDates && search.getAll('preset').length === 1 ? search.get('preset') : null;
   const basisValues = search.getAll('basis');
   const basis: AnalysisQuery['basis'] = basisValues.at(-1) === 'restated' ? 'restated' : 'posted';
@@ -35,7 +35,7 @@ function useRangeControls() {
       ? 'custom'
       : isAnalysisPreset(presetParam)
         ? presetParam
-        : rangePreset(fromDay, toDay);
+        : rangePreset(fromDay, toDay, today);
   function updateRange(range: [string, string], preset: AnalysisPreset) {
     const next = new URLSearchParams(search);
     next.set('fromDay', range[0]);

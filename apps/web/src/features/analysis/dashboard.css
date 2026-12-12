@@ -56,6 +56,9 @@
   font-size: var(--wms-font-size-auxiliary);
   line-height: var(--wms-line-height-auxiliary);
 }
+.an-filters .an-field .owner-filter-select .ant-select-placeholder {
+  color: var(--wms-color-text-secondary);
+}
 .an-field .ant-picker,
 .an-field .ant-select,
 .an-field .ant-select-content,

@@ -147,6 +147,7 @@ export function weekdayOption(load: WeekdayLoad, token: GlobalToken): ChartOptio
         })),
         label: {
           show: true,
+          opacity: 1,
           position: 'top',
           color: token.colorTextSecondary,
           fontSize: token.fontSizeSM,

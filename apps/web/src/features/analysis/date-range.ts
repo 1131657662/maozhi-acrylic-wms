@@ -16,7 +16,12 @@ export function defaultAnalysisRange(today = shanghaiToday()): [string, string] 
 }
 
 export function resolveAnalysisRange(search: URLSearchParams, today = shanghaiToday()): [string, string] | null {
-  const canonical = analysisSearchQuery(search.toString(), today);
+  // Date controls can still explain the selected period when a separate filter is invalid.
+  // Never use this date-only projection to determine whether to request a snapshot.
+  const dates = new URLSearchParams(search);
+  dates.delete('owner');
+  dates.delete('basis');
+  const canonical = analysisSearchQuery(dates.toString(), today);
   if (!canonical) return null;
   const query = new URLSearchParams(canonical);
   return [query.get('fromDay')!, query.get('toDay')!];
