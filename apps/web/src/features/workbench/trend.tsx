@@ -174,8 +174,9 @@ function TrendChart({ points, compact }: { points: TrendPoints; compact: boolean
 export default function Trend({ block }: { block: Workbench['trend14d'] }) {
   const { data } = useWorkbench();
   const retry = useRetry();
-  const compactAxis = useMedia('(max-width: 1360px)');
-  const compactDaily = useMedia('(max-width: 1280px)');
+  // 规格是严格小于（<1360 / <1280）：断点取 0.02px 差值，1360/1280 本身仍用宽版布局。
+  const compactAxis = useMedia('(max-width: 1359.98px)');
+  const compactDaily = useMedia('(max-width: 1279.98px)');
   const [dailyOpen, setDailyOpen] = useState<string[]>([]);
   const [recovering, setRecovering] = useState(false);
   // 日期集合以响应根 `asOf` 的上海业务日为准；块内不含 asOf，退回最后一天的统计区间。
