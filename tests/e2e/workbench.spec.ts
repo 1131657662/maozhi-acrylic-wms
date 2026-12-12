@@ -71,6 +71,8 @@ test('P13 eight blocks, one shared request, contract copy and first screen', asy
     if (request.url().includes('/api/v1/')) requests.push(request.url());
   });
   page.on('pageerror', (error) => errors.push(error.message));
+  // 首屏判据用固定队列夹具（3 行），不依赖全量运行时的共享临时库累积单据（曾累积 522 单/13 行把趋势推出首屏）。
+  await dashboardFixture(page, queueFixture);
   await page.goto('/');
   const content = page.getByTestId('workbench-content'),
     meta = page.getByTestId('workbench-meta');
