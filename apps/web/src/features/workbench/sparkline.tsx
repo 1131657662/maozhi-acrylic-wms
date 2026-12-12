@@ -1,12 +1,15 @@
+import { theme } from 'antd';
 import type { Workbench } from '@wms/contracts';
+import { chartTheme } from '../reports/chart-theme';
 import { text, viewLimits } from './display';
+import { sparklineModel } from './rows';
 
 type Points = NonNullable<Workbench['trend14d']['data']>;
 
 /**
  * KPI 迷你线：14 个点、单线、无坐标轴，用轻量 SVG 而不是 ECharts 实例，
  * 避免为微图把图表运行时提前加载（趋势图仍保持 lazy + 画布）。
- * 缺值断线；未知/全零不画 0 值折线，只给空态说明。
+ * 颜色取 `chartTheme(token)`，与趋势图共用同一组系列色；缺值断线、全零不画线。
  */
 export function Sparkline({
   points,
@@ -17,50 +20,43 @@ export function Sparkline({
   kind: 'inbound' | 'outbound';
   reason?: string | null;
 }) {
+  const { token } = theme.useToken();
+  const colors = chartTheme(token);
   const label = kind === 'inbound' ? text.sparkInbound : text.sparkOutbound;
   const values = points?.map((point) => point[kind].grams.value) ?? [];
-  const known = values.filter((value): value is number => value !== null);
-  const allZero = known.length > 0 && known.every((value) => value === 0);
-  if (!points || !known.length || allZero) {
-    const missing = points?.flatMap((point) => [point[kind].grams]).find((metric) => metric.value === null)?.reason;
-    const message = !points || !known.length ? (reason ?? missing ?? text.noTrend) : text.sparkEmpty;
+  const model = sparklineModel(values);
+  const missing = points
+    ?.flatMap((point) => [point[kind].grams, point[kind].packages])
+    .find((metric) => metric.value === null)?.reason;
+  if (model.status !== 'line') {
+    const detail =
+      model.status === 'zero'
+        ? text.sparkZero
+        : points
+          ? (missing ?? reason ?? text.countUnknown)
+          : (reason ?? text.noTrend);
     return (
-      <div className="wb-spark wb-spark-empty" role="img" aria-label={`${label}${message}`}>
-        <span>{message}</span>
+      <div className="wb-spark wb-spark-empty" role="img" aria-label={`${label}：${detail}`}>
+        <span className="wb-sr-only">{detail}</span>
       </div>
     );
   }
-  const max = Math.max(...known),
-    width = 100,
-    height = viewLimits.sparkHeight,
-    step = width / Math.max(1, values.length - 1);
-  let path = '';
-  let open = false;
-  values.forEach((value, index) => {
-    if (value === null) {
-      open = false;
-      return;
-    }
-    const x = (index * step).toFixed(2),
-      y = (height - 2 - (max === 0 ? 0 : (value / max) * (height - 4))).toFixed(2);
-    path += `${open ? 'L' : 'M'}${x} ${y}`;
-    open = true;
-  });
   return (
-    <div className="wb-spark" role="img" aria-label={label} style={{ height }}>
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-        <path className={`wb-spark-line wb-spark-${kind}`} d={path} />
-        {values.map((value, index) =>
-          value === null ? null : (
-            <circle
-              key={index}
-              className={`wb-spark-dot wb-spark-${kind}`}
-              cx={(index * step).toFixed(2)}
-              cy={(height - 2 - (max === 0 ? 0 : (value / max) * (height - 4))).toFixed(2)}
-              r={1}
-            />
-          ),
-        )}
+    <div className="wb-spark" role="img" aria-label={`${label}走势`} style={{ height: viewLimits.sparkHeight }}>
+      <svg viewBox={`0 0 100 ${viewLimits.sparkHeight}`} preserveAspectRatio="none" aria-hidden="true">
+        <path
+          className="wb-spark-line"
+          d={model.path}
+          fill="none"
+          stroke={colors[kind]}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {model.dots.map((dot, index) => (
+          <circle key={index} className="wb-spark-dot" cx={dot.x} cy={dot.y} r={1.5} fill={colors[kind]} />
+        ))}
       </svg>
     </div>
   );

@@ -25,7 +25,15 @@ test('F06 工作台盘点入口进详情后返回恢复筛选与页码', async (
     const cell = await countCell(db);
     take = await takeFor(page, cell.warehouseCode);
     await page.goto('/');
-    await page.getByTestId('workbench-stocktake').getByRole('link', { name: '进行中盘点', exact: true }).click();
+    // P13：盘点入口是 KPI 整卡覆盖链接 + 队列 chips 的 meta 行；先断言两处都指向盘点列表筛选。
+    const todos = page.getByTestId('workbench-todos');
+    await todos.getByRole('button', { name: /^进行中盘点/ }).click();
+    await expect(page).toHaveURL('/');
+    await expect(todos.locator('.wb-queue-meta').getByRole('link')).toHaveAttribute(
+      'href',
+      '/stocktakes?status=counting',
+    );
+    await page.getByTestId('workbench-stocktake').locator('.wb-card-link').click();
     await expect(page).toHaveURL('/stocktakes?status=counting');
     await page.getByRole('link', { name: take.number, exact: true }).click();
     await expect(page).toHaveURL(`/stocktakes/${take.id}`);

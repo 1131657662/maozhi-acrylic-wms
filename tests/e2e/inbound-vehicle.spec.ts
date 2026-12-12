@@ -144,8 +144,12 @@ test('工作台车号单据链接进入实际入库详情', async ({ page }) => 
   expect(receipt.vehicleNo).toBe(plate);
   await expect(page).toHaveURL(`/inbound/${receipt.id}`);
   await page.goto('/');
-  const link = page
-    .locator('.wb-panel')
+  // P13：车号/目录/交接收进默认收起的「车号、目录与交接」折叠带，先展开再取该车的单据链接。
+  const band = page.getByTestId('workbench-evidence-band');
+  await expect(band.locator('.wb-vehicle-chip:visible')).toHaveCount(0);
+  await page.getByText('车号、目录与交接', { exact: true }).click();
+  const link = band
+    .locator('.wb-evidence-block')
     .filter({ has: page.getByRole('heading', { name: '今日车号关联单据', exact: true }) })
     .getByRole('link', { name: receipt.receiptNo, exact: true });
   await expect(link).toHaveAttribute('href', `/inbound/${receipt.id}`);
