@@ -24,9 +24,9 @@ test('工作台吨数按指定正值边界格式化', () => {
 });
 test('当日合计保留撤销方向，未知分量断线，已知零点保留', () => {
   const points = [day('2026-11-21', 2_000_000, -1_000_000), day('2026-11-22', 0, null), day('2026-11-23', -500_000, 0)];
-  assert.match(trendLines(points[0]!)[3]!, /3.0000 吨$/);
+  assert.match(trendLines(points[0]!)[3]!, /3\.00 吨$/);
   assert.match(trendLines(points[1]!)[3]!, /—$/);
-  assert.match(trendLines(points[2]!)[3]!, /-0.5000 吨$/);
+  assert.match(trendLines(points[2]!)[3]!, /-0\.50 吨$/);
   const option = trendOptions(points, token);
   assert.ok(Array.isArray(option.series));
   assert.deepEqual(option.series[0]?.data, [2, 0, -0.5]);

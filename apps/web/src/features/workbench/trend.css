@@ -1,0 +1,122 @@
+/* 14 天趋势（P13.6）：摘要句 / 14 天合计 / 每日明细 6 列表 */
+
+#trend-panel {
+  scroll-margin-block-start: var(--wms-space-16);
+}
+#trend-panel:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: 2px;
+}
+
+.wb-trend-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-4) var(--wms-space-8);
+  min-height: 32px;
+  color: var(--wms-color-text);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+.wb-trend-note > a,
+.wb-trend-retry {
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-trend-retry {
+  padding: 0;
+  height: auto;
+}
+
+.wb-trend-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wms-space-4) var(--wms-space-16);
+  margin-top: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  font-variant-numeric: tabular-nums;
+}
+.wb-trend-total-label {
+  color: var(--wms-color-text);
+  font-weight: var(--wms-font-weight-semibold);
+}
+
+.wb-trend-unknown,
+.wb-daily-date {
+  border-bottom: 1px dotted var(--wms-color-border);
+  cursor: help;
+}
+
+.wb-daily.ant-collapse {
+  margin-top: var(--wms-space-4);
+  background: none;
+  border: 0;
+}
+.wb-daily.ant-collapse > .ant-collapse-item {
+  border: 0;
+}
+.wb-daily.ant-collapse > .ant-collapse-item > .ant-collapse-header {
+  padding: var(--wms-space-4) 0;
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+.wb-daily.ant-collapse > .ant-collapse-item > .ant-collapse-content > .ant-collapse-content-box {
+  padding: 0;
+}
+.wb-daily-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+.wb-daily-count {
+  padding: 0 var(--wms-space-8);
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-row-hover);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-daily-table {
+  margin-top: var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+}
+.wb-daily-table .ant-table {
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+}
+.wb-daily-table .ant-table-thead > tr > th {
+  background: var(--wms-color-row-hover);
+  color: var(--wms-color-text-secondary);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.wb-daily-table .ant-table-tbody > tr > th {
+  font-weight: var(--wms-font-weight-regular);
+}
+.wb-daily-table .ant-table-tbody > tr:last-child > th,
+.wb-daily-table .ant-table-tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+.wb-daily-table .ant-table-summary > tr > td {
+  background: var(--wms-color-row-hover);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.wb-daily-table .ant-table-cell {
+  white-space: nowrap;
+}
+
+.wb-trend-loading {
+  display: grid;
+  gap: var(--wms-space-4);
+  margin-top: var(--wms-space-8);
+}
+.wb-trend-loading-line {
+  block-size: var(--wms-line-height-auxiliary);
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-row-hover);
+}
