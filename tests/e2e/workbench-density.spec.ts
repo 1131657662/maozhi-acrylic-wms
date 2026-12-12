@@ -163,9 +163,8 @@ for (const [width, height] of [
     });
     expect(dims.content).toBeLessThanOrEqual(1400);
     expect(dims.overflow).toBe(0);
-    // 1440 页高沿用 P7-1 的硬上限 ≤2,000px；P13 §P13.2 收紧目标（零收发 ≤1,240、有收发 ≤1,400）
-    // 由 t6-visual-check.mjs 按可比夹具与原型同密度实测判定，本 spec 只记录 pageHeight（layout-*.json）。
-    if (width === 1440) expect(dims.pageHeight).toBeLessThanOrEqual(2000);
+    // §P13.2 / P13-26：1440 有收发验收硬上限 1,520（设计目标 1,400 保留；零收发放 t6 视觉 harness 判 ≤1,240）。
+    if (width === 1440) expect(dims.pageHeight).toBeLessThanOrEqual(1520);
     // KPI 四卡等高（±2）且数字带 ≤112px；快捷入口 tile 56–64（上限 72）；队列行 44。
     expect(Math.max(...dims.heights) - Math.min(...dims.heights)).toBeLessThanOrEqual(2);
     expect(Math.max(...dims.heights)).toBeLessThanOrEqual(112);
