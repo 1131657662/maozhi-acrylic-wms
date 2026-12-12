@@ -1,49 +1,62 @@
 import type { ReactNode } from 'react';
-import { Alert, Button } from 'antd';
+import { Button } from 'antd';
 import { Link } from '@umijs/max';
 import type { Workbench } from '@wms/contracts';
 import { ChartLoading } from '../../components/ui/chart-loading';
 import { text, viewLimits } from './display';
 import { useRetry } from './retry';
+import './trend.css';
 
-const reportsPath = '/reports/stock-summary?scope=inventory&basis=posted';
+export const trendReportsPath = '/reports/stock-summary?scope=inventory&basis=posted';
 
-function TrendFailure({ block }: { block: Workbench['trend14d'] }) {
-  const retry = useRetry();
-  return (
-    <Alert
-      type={block.verification === 'failed' ? 'error' : 'info'}
-      title={block.reason ?? text.failed}
-      showIcon
-      action={
-        block.verification === 'failed' && retry ? (
-          <Button size="small" onClick={retry}>
-            {text.retry}
-          </Button>
-        ) : undefined
-      }
-    />
-  );
+interface TrendPanelProps {
+  children: ReactNode;
+  /** 有摘要句内联「查看报表」时不再重复右上入口，保证同一地址只有一个链接。 */
+  reports?: boolean;
 }
 
-/** Workbench trend card shell. Kept eager so the Suspense fallback keeps the heading in place. */
-export function TrendPanel({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+/** 趋势卡外壳；`#trend-panel` 是失败重试后的焦点落点（tabindex=-1）。 */
+export function TrendPanel({ children, reports = true }: TrendPanelProps) {
   return (
-    <section className="wb-panel" data-testid="workbench-trend">
+    <section
+      className="wb-panel wb-trend"
+      id="trend-panel"
+      tabIndex={-1}
+      aria-labelledby="trend-title"
+      data-testid="workbench-trend"
+    >
       <header className="wb-heading">
-        <h2>{text.trend}</h2>
-        <Link to={reportsPath}>{text.viewReports}</Link>
+        <h2 id="trend-title">{text.trend}</h2>
+        {reports && <Link to={trendReportsPath}>{text.viewReports}</Link>}
       </header>
       {children}
-      {footer}
     </section>
   );
 }
 
-/**
- * Fallback while the lazy trend chart chunk downloads. It renders the real card shell,
- * the summary row and the collapsed 每日明细 so the section height matches the loaded card.
- */
+/** 趋势块失败：原因 + 重试；数据未知写「—/待核实」，不显示 0。 */
+export function TrendFailure({
+  block,
+  onRetry,
+}: {
+  block: Workbench['trend14d'];
+  onRetry?: () => void;
+}) {
+  const retry = useRetry();
+  const recover = onRetry ?? retry;
+  return (
+    <div className="wb-trend-note" role="alert">
+      <span>{block.reason ?? text.failed}</span>
+      {recover && (
+        <Button type="link" size="small" className="wb-trend-retry" onClick={recover}>
+          {text.retry}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** 懒加载图表分块时的占位：保留卡壳、图表高度与明细入口，避免区块跳动。 */
 export function TrendFallback({ block }: { block: Workbench['trend14d'] }) {
   if (block.data === null)
     return (
@@ -52,18 +65,13 @@ export function TrendFallback({ block }: { block: Workbench['trend14d'] }) {
       </TrendPanel>
     );
   return (
-    <TrendPanel
-      footer={
-        block.data.length > 0 ? (
-          <>
-            <div aria-hidden style={{ blockSize: 'var(--wms-line-height-body)' }} />
-            <div aria-hidden style={{ blockSize: 'var(--wms-line-height-body)' }} />
-          </>
-        ) : undefined
-      }
-    >
+    <TrendPanel>
       <div className="wb-plot">
         <ChartLoading height={viewLimits.trendHeight} />
+      </div>
+      <div className="wb-trend-loading" aria-hidden>
+        <div className="wb-trend-loading-line" />
+        <div className="wb-trend-loading-line" />
       </div>
     </TrendPanel>
   );

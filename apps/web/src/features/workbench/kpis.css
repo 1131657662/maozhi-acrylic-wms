@@ -3,67 +3,124 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--wms-space-16);
 }
-.wb-kpi {
+.wb-page .wms-workbench-kpis .wb-kpi {
   position: relative;
   min-width: 0;
+  background: var(--wms-color-surface);
+}
+/* 整卡高亮由覆盖链接承担（2% 主色 + 1px 内描边）；关闭 layout.css 的旧 4% 整卡悬停。 */
+.wb-page .wms-workbench-kpis .wb-kpi:hover,
+.wb-page .wms-workbench-kpis .wb-kpi:focus-within {
+  background: var(--wms-color-surface);
+}
+.wb-kpi .ant-card-body {
+  display: flex;
+  flex-direction: column;
+}
+.wb-kpi-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  pointer-events: none;
 }
 .wb-kpi-label {
   display: flex;
   align-items: center;
   gap: var(--wms-space-8);
   font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
 }
-.wb-kpi-label a,
-.wb-kpi-info,
-.wb-change,
-.wms-workbench-kpi-unit {
+.wb-kpi-title {
   color: var(--wms-color-text-secondary);
-}
-.wb-card-link::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-.wb-kpi-info,
-.wb-kpi-sub a {
-  position: relative;
-  z-index: 2;
 }
 .wb-kpi-info {
   display: inline-flex;
   border: 0;
   background: none;
   padding: 0;
+  color: var(--wms-color-text-secondary);
   cursor: help;
+  pointer-events: auto;
+}
+.wb-kpi-main {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--wms-space-8);
+  min-width: 0;
 }
 .wms-workbench-kpi-readout {
   display: flex;
+  flex: 0 0 auto;
   align-items: baseline;
   gap: var(--wms-space-4);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  font-size: 32px;
-  line-height: 40px;
+  font-size: var(--wms-font-size-kpi);
+  line-height: var(--wms-line-height-kpi);
   font-weight: var(--wms-font-weight-semibold);
+}
+.wb-kpi-value {
+  color: var(--wms-color-text);
 }
 .wms-workbench-kpi-unit {
   font-size: var(--wms-font-size-auxiliary);
   line-height: var(--wms-line-height-auxiliary);
   font-weight: var(--wms-font-weight-regular);
+  color: var(--wms-color-text-secondary);
 }
-.wb-kpi-sub {
-  min-height: var(--wms-line-height-body);
-  font-size: var(--wms-font-size-body);
+.wb-kpi-context {
+  min-height: var(--wms-line-height-auxiliary);
+  overflow: hidden;
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.wb-spark-slot {
-  margin-top: var(--wms-space-8);
+.wb-kpi-context a {
+  position: relative;
+  z-index: 2;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  pointer-events: auto;
+}
+.wb-kpi-context .wb-block-retry {
+  position: relative;
+  z-index: 2;
+  height: var(--wms-line-height-auxiliary);
+  padding: 0;
+  font-size: var(--wms-font-size-auxiliary);
+  pointer-events: auto;
+}
+.wb-change {
+  color: var(--wms-color-text-secondary);
+}
+/* 整卡覆盖链接：视觉高亮在内容层之下，ⓘ 与分项链接在覆盖层之上。 */
+.wb-card-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--wms-radius-control);
+}
+.wb-card-link:hover,
+.wb-card-link:focus-visible {
+  background: color-mix(in srgb, var(--wms-color-primary) 2%, var(--wms-color-surface));
+  box-shadow: inset 0 0 0 1px var(--wms-color-border);
+}
+.wb-card-link:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: 2px;
 }
 .wb-spark {
   display: flex;
   align-items: center;
-  min-width: 0;
-  height: 32px;
+  flex: 1 1 auto;
+  min-width: 48px;
+  height: 22px;
+  margin-bottom: 4px;
   overflow: hidden;
 }
 .wb-spark svg {
@@ -76,25 +133,16 @@
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
-.wb-spark-line.wb-spark-inbound {
-  stroke: var(--wms-color-primary);
-}
-.wb-spark-line.wb-spark-outbound {
-  stroke: var(--wms-color-warning);
-}
-.wb-spark-dot.wb-spark-inbound {
-  fill: var(--wms-color-primary);
-}
-.wb-spark-dot.wb-spark-outbound {
-  fill: var(--wms-color-warning);
-}
 .wb-spark-empty {
-  color: var(--wms-color-text-secondary);
-  font-size: var(--wms-font-size-auxiliary);
+  flex: 0 0 auto;
 }
-.wb-change {
-  margin-top: var(--wms-space-8);
-  font-size: var(--wms-font-size-auxiliary);
+.wb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 @media (max-width: 1100px) {
   .wms-workbench-kpis {

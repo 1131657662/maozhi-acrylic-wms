@@ -26,7 +26,14 @@ export const chartPalette = ['#2D526D', '#92541C', '#514277', '#337568', '#86536
 // Target values for B6j-2. Importing this module never changes the active theme.
 export const radius = { card: 12, control: 8 } as const;
 export const spacing = { 4: 4, 8: 8, 16: 16, 24: 24 } as const;
-export const fontSize = { pageTitle: 20, cardTitle: 16, body: 14, auxiliary: 12, kpi: 28 } as const;
+export const fontSize = {
+  pageTitle: 20,
+  cardTitle: 16,
+  body: 14,
+  auxiliary: 12,
+  kpi: 28,
+  quickActionIcon: 18,
+} as const;
 export const lineHeight = { pageTitle: 28, cardTitle: 24, body: 22, auxiliary: 20, kpi: 36 } as const;
 export const fontWeight = { regular: 400, semibold: 600 } as const;
 export const componentSize = { compactEmpty: 120, reportChart: 320, reportTable: 320, identityName: 160 } as const;
@@ -89,6 +96,8 @@ export function createDesignCssVariables(token: GlobalToken): DesignCssVariables
     }
   }
   variables['--wms-size-compact-empty'] = `${componentSize.compactEmpty}px`;
+  variables['--wms-motion-duration-fast'] = token.motionDurationFast;
+  variables['--wms-motion-ease-in-out'] = token.motionEaseInOut;
   variables['--wms-color-row-selected'] = `color-mix(in srgb, ${token.colorPrimary} 8%, ${token.colorBgContainer})`;
   variables['--wms-color-row-hover'] = `color-mix(in srgb, ${token.colorPrimary} 4%, ${token.colorBgContainer})`;
   variables['--wms-row-selection-stroke'] = `${token.lineWidthBold}px`;

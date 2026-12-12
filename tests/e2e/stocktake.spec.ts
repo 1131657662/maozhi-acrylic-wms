@@ -99,6 +99,19 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
   test.setTimeout(90000);
   const db = e2eDatabase();
   try {
+    // 共享状态隔离：其它 spec 可能遗留「进行中」盘点，徽标与空态断言必须只依赖本用例数据。
+    // 按正常业务链路作废既有进行中盘点（不改库、不删审计），再自建本用例的盘点。
+    const leftovers = (await db.all("SELECT id,revision FROM stocktakes WHERE status='counting'")) as Array<{
+      id: string;
+      revision: number;
+    }>;
+    for (const row of leftovers) {
+      await post(page, `/stocktakes/${row.id}/void`, {
+        expectedRevision: row.revision,
+        reason: 'E2E B3a 前置清理既有进行中盘点',
+      }).catch(() => {});
+    }
+    expect((await db.all("SELECT id FROM stocktakes WHERE status='counting'")).length).toBe(0);
     const cell = await countCell(db),
       take = await takeFor(page, cell.warehouseCode),
       pending = await receipt(page, cell);

@@ -1,11 +1,12 @@
 import { Tooltip } from 'antd';
-import { listTime, tonnes, workbenchCopy as copy, type WorkbenchMetric } from '@wms/contracts';
+import { listTime, workbenchCopy as copy, type WorkbenchMetric } from '@wms/contracts';
+import { formatPackages, formatPercent, formatTonnes } from './display';
 
 function metricParts(metric?: WorkbenchMetric) {
   if (metric?.value == null) return { value: copy.unknown, unit: '' };
-  return metric.unit === '克'
-    ? { value: tonnes(metric.value), unit: copy.tonnes }
-    : { value: metric.value.toLocaleString('zh-CN'), unit: metric.unit };
+  if (metric.unit === '克') return { value: formatTonnes(metric.value), unit: copy.tonnes };
+  if (metric.unit === '%') return { value: formatPercent(metric.value), unit: metric.unit };
+  return { value: formatPackages(metric.value), unit: metric.unit };
 }
 export function metricText(metric?: WorkbenchMetric): string {
   const { value, unit } = metricParts(metric);
