@@ -45,7 +45,8 @@ function queueFixture(body: { data: Workbench }) {
   pending.inbound.count.value = 3;
   pending.outbound.count.value = 2;
   pending.stocktake.count.value = 1;
-  pending.total.value = 14;
+  // 接口口径：pending.total = 待确认入库 + 未完成出库（apps/api/.../pending.ts），不含盘点/已扫码超时。
+  pending.total.value = 5;
   pending.missingScanTime.value = 3;
 }
 
@@ -203,6 +204,25 @@ test('P13 单据队列：同单按 href 合并、状态叠标签、chips 计数�
   await expect(rows.nth(3)).not.toHaveClass(/wb-queue-row--overdue/);
   for (const row of await rows.all())
     await expect(row.getByRole('button', { name: '查看依据', exact: true })).toBeVisible();
+  // R-01：依据区内边距走 token（上/下 8、左/右 16）；展开/收起不改行内其他结构。
+  const basis = rows.first().getByRole('button', { name: '查看依据', exact: true });
+  await basis.click();
+  await expect(basis).toHaveAttribute('aria-expanded', 'true');
+  const detail = rows.first().locator('.wb-queue-detail');
+  await expect(detail).toBeVisible();
+  expect(
+    await detail.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight];
+    }),
+  ).toEqual(['8px', '8px', '16px', '16px']);
+  await basis.click();
+  await expect(detail).toHaveCount(0);
+  // R-09 口径：待确认 KPI 用接口 total（= 待确认入库 3 + 未完成出库 2），与分项一致。
+  const pendingCard = page.getByTestId('workbench-pending');
+  await expect(pendingCard.locator('.wb-kpi-value')).toHaveText('5');
+  await expect(pendingCard.locator('.wb-kpi-context')).toContainText('入库 3');
+  await expect(pendingCard.locator('.wb-kpi-context')).toContainText('出库 2');
   // chips：「全部」不显示数字，分类显示接口 count；默认「全部」在本页过滤，meta 无单一列表链接。
   const all = queueChip(page, /^全部/);
   await expect(all).toHaveAttribute('aria-pressed', 'true');
@@ -510,4 +530,71 @@ test('P13 分类计数未知：写「数量待核实」并给返回全部待办�
   await expect(todos.getByRole('button', { name: '返回全部待办', exact: true })).toBeVisible();
   // 未知不补 0：分类 chip 显示「—」而不是 0。
   await expect(queueChip(page, /^待确认入库/).locator('b')).toHaveText('—');
+});
+
+test('P13 每日明细断点：<1280 用 MM-DD 并可访问完整日期，1280 起为完整日期', async ({ page }) => {
+  await dashboardFixture(page, (body) => {
+    for (const point of body.data.trend14d.data!) {
+      point.inbound.grams.value = 10_000_000;
+      point.outbound.grams.value = 5_000_000;
+      point.inbound.packages.value = 10;
+      point.outbound.packages.value = 5;
+    }
+  });
+  // §P13.6 是严格小于：<1280 收成 MM-DD；1280 本身仍用完整日期（t15/3a7ff8e2 断点边界）。
+  for (const [width, compact] of [
+    [1024, true],
+    [1279, true],
+    [1280, false],
+    [1440, false],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const trend = page.getByTestId('workbench-trend');
+    await expect(trend.locator('canvas')).toHaveCount(1, { timeout: 20000 });
+    await trend.getByText('每日明细').click();
+    const dateCell = trend.locator('tbody tr').first().locator('th');
+    if (compact) {
+      const short = dateCell.locator('.wb-daily-date');
+      await expect(short).toHaveText(/^\d{2}-\d{2}$/);
+      // 完整日期通过可聚焦元素的可访问名给出，不用裸 title。
+      await expect(short).toHaveAttribute('aria-label', /^\d{4}-\d{2}-\d{2}$/);
+      await expect(short).toHaveAttribute('tabindex', '0');
+      expect(await short.getAttribute('title')).toBeNull();
+      await short.focus();
+      await expect(page.getByRole('tooltip')).toContainText(/^\d{4}-\d{2}-\d{2}$/);
+    } else {
+      await expect(dateCell).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+      await expect(dateCell.locator('.wb-daily-date')).toHaveCount(0);
+    }
+  }
+});
+
+test('P13 趋势失败重试后真实恢复，焦点落回 #trend-panel', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/v1/web/dashboard', async (route) => {
+    calls += 1;
+    const response = await route.fetch(),
+      body = await response.json();
+    if (calls === 1) body.data.trend14d = { verification: 'failed', reason: '趋势加载失败，请重试', data: null };
+    else
+      // 种子响应的逐日包数可能为未知；恢复态补成「已知且非零」，确保趋势按 ready 画图（不是缺数收窄）。
+      for (const point of body.data.trend14d.data ?? []) {
+        point.inbound.grams.value = 10_000_000;
+        point.outbound.grams.value = 5_000_000;
+        point.inbound.packages.value = 10;
+        point.outbound.packages.value = 5;
+      }
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto('/');
+  const trend = page.getByTestId('workbench-trend');
+  await expect(trend.getByText('趋势加载失败，请重试', { exact: true })).toBeVisible();
+  await trend.getByRole('button', { name: /重\s*试/ }).click();
+  // 真实恢复：重新拉取同一快照后出现图与合计，不是只弹提示。
+  await expect(trend.locator('canvas')).toHaveCount(1, { timeout: 20000 });
+  await expect(page.getByTestId('workbench-trend-summary')).toBeVisible();
+  expect(calls).toBe(2);
+  // P13.8：键盘/点击重试恢复后焦点落 #trend-panel（tabindex=-1），不是 BODY。
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('trend-panel');
 });
