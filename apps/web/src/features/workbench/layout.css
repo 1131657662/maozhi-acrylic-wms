@@ -218,6 +218,7 @@
   white-space: nowrap;
 }
 .wb-vehicle-note {
+  margin: var(--wms-space-4) 0 0;
   color: var(--wms-color-text-secondary);
 }
 .wb-vehicle-summary {
@@ -250,5 +251,216 @@
 @media (max-width: 700px) {
   .wb-evidence {
     grid-template-columns: 1fr;
+  }
+}
+
+/* P13-4：快捷入口整宽卡片（图标 / 名称 / 箭头，无副说明与 tile 小字） */
+.wb-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wms-space-8);
+}
+.wb-quick-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-surface);
+  color: var(--wms-color-text);
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+.wb-quick-tile:hover,
+.wb-quick-tile:focus-visible {
+  border-color: var(--wms-color-primary);
+  background: var(--wms-color-info-bg);
+}
+.wb-quick-tile:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: 2px;
+}
+.wb-quick-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--wms-radius-control);
+  background: var(--wms-color-row-hover);
+  color: var(--wms-color-primary);
+  font-size: 18px;
+}
+.wb-quick-tile:hover .wb-quick-icon,
+.wb-quick-tile:focus-visible .wb-quick-icon {
+  background: var(--wms-color-surface);
+}
+.wb-quick-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--wms-font-size-body);
+  font-weight: var(--wms-font-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wb-quick-arrow {
+  margin-inline-start: auto;
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-quick-tile:hover .wb-quick-arrow,
+.wb-quick-tile:focus-visible .wb-quick-arrow {
+  color: var(--wms-color-primary);
+}
+.wb-quick-empty {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-quick-tile-skeleton {
+  cursor: default;
+}
+.wb-quick-tile-skeleton:hover {
+  border-color: var(--wms-color-border);
+  background: var(--wms-color-surface);
+}
+
+/* P13-4：最近操作（双签带计数 + 页脚唯一入口） */
+.wb-tab-count {
+  margin-inline-start: var(--wms-space-4);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  font-variant-numeric: tabular-nums;
+}
+.wb-recent-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-height: 36px;
+  border-bottom: 1px dashed var(--wms-color-border);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+.wb-recent-row:last-child {
+  border-bottom: 0;
+}
+.wb-recent-time {
+  color: var(--wms-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wb-recent-event {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wb-recent-result {
+  color: var(--wms-color-text-secondary);
+  text-align: end;
+  white-space: nowrap;
+}
+.wb-recent-result.is-success {
+  color: var(--wms-color-success);
+}
+.wb-recent-result.is-failed {
+  color: var(--wms-color-error);
+}
+.wb-recent-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-4);
+  margin-top: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-recent-empty {
+  display: block;
+  margin-block-start: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+
+/* P13-4：车号 / 目录 / 交接折叠带（默认收起，摘要只列异常） */
+.wb-evidence-band {
+  background: var(--wms-color-surface);
+  border-radius: var(--wms-radius-card);
+  padding: var(--wms-space-8) var(--wms-space-16);
+}
+.wb-evidence-title {
+  font-size: var(--wms-font-size-card-title);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.wb-evidence-summary {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-evidence-summary.is-warning {
+  color: var(--wms-color-warning);
+}
+.wb-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wms-space-16);
+  padding-top: var(--wms-space-8);
+  border-top: 1px solid var(--wms-color-border);
+}
+.wb-evidence-block {
+  min-width: 0;
+}
+.wb-evidence-block h3 {
+  margin: 0 0 var(--wms-space-4);
+  font-size: var(--wms-font-size-body);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.wb-block-note {
+  display: block;
+  margin-top: var(--wms-space-4);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+.wb-block-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-evidence-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.wb-skeleton-row {
+  min-height: 36px;
+}
+
+@media (max-width: 1100px) {
+  .wb-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .wb-evidence-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .wb-quick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-quick-tile {
+    transition: none;
   }
 }

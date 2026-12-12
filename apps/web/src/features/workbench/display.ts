@@ -6,7 +6,6 @@ import { workbenchCopy } from '@wms/contracts';
  */
 export const text = {
   ...workbenchCopy,
-  description: '',
   info: '统计说明',
   // 数字带（P13.4）
   compare: '较昨日',
@@ -49,8 +48,16 @@ export const text = {
   dailyOutboundTonnes: '出库（吨）',
   dailyOutboundPackages: '出库（包）',
   dailyNetTonnes: '净额（吨）',
-  // 保留旧键，供尚未并入 P13 的区块使用；P13-2/P13-3 收口时删除。
-  emptyGroup: '暂无待处理',
+  // 快捷入口 / 最近操作 / 折叠带（P13.7）
+  emptyOperations: '暂无作业记录',
+  emptySystem: '暂无系统记录',
+  recentFooter: (shown: number, total: number) => `显示 ${shown} 条，共 ${total} 条`,
+  evidenceBand: '车号、目录与交接',
+  partialUnavailable: '部分数据不可用',
+  conflictAttempts: (count: number) => `已记录冲突尝试 ${formatPackages(count)} 条`,
+  handoffNote: '仅展示已登记证据；扫码不参与库存计算。',
+  loadFailed: '数据未能加载',
+  // 保留给最近操作/快捷入口/车号的旧短句；摘要条已删除。
   emptyRecent: workbenchCopy.noRecent,
   all: '查看全部',
   allCount: (count: number) => `查看全部 ${count.toLocaleString('zh-CN')}`,
@@ -60,9 +67,6 @@ export const text = {
   net: '净额',
   daily: '每日明细',
   shown: (shown: number, count: number) => `已显示 ${shown} 条，共 ${count} 条`,
-  summary: '今天先处理',
-  summaryClear: '今天没有待处理事项',
-  summaryUnknown: '待办数量暂不可用',
   basisShort: '含实桶合计',
   viewOutboundList: '查看出库列表',
   goRegisterInbound: '去登记入库',
