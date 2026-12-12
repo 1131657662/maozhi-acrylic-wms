@@ -185,7 +185,7 @@
       "tests/e2e/catalog-versioning.spec.ts",
       "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
     ],
-    "apps/web/src/features/analysis/": ["tests/e2e/analysis-dashboard.spec.ts"],
+    "apps/web/src/features/analysis/": ["tests/e2e/analysis-dashboard.spec.ts", "tests/e2e/owner-filter.spec.ts"],
     "apps/web/src/features/audit/": [
       "tests/e2e/audit-design-shell.spec.ts",
       "tests/e2e/audit-page.spec.ts",
@@ -587,6 +587,7 @@
     "apps/api/package.json": "all",
     "apps/api/tsconfig.json": "all",
     "packages/contracts/": "all",
+    "tests/e2e/analysis-dashboard-fixtures.ts": ["tests/e2e/analysis-dashboard.spec.ts"],
     "tests/e2e/": "all",
     "scripts/": "all",
     "scripts/mysql/": "all",
