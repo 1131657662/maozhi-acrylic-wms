@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
-import { listCellText, stockListFields, webStockListSchema } from '@wms/contracts';
+import { listCellText, stockListFields, webStockQueryListSchema } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -70,14 +70,14 @@ for (const config of pages)
 test('B1b2 stock XLSX 导出列契约、服务端字段与合计', async ({ page }) => {
   test.setTimeout(120000);
   const query = 'scope=inventory&product=WL-P&sortBy=productCode&direction=asc';
-  const first = webStockListSchema.parse(
+  const first = webStockQueryListSchema.parse(
     (
       (await (await page.request.get(`/api/v1/web/lists/stock?${query}&page=1&pageSize=200`)).json()) as {
         data: unknown;
       }
     ).data,
   );
-  const second = webStockListSchema.parse(
+  const second = webStockQueryListSchema.parse(
     (
       (await (await page.request.get(`/api/v1/web/lists/stock?${query}&page=2&pageSize=200`)).json()) as {
         data: unknown;
