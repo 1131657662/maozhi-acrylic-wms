@@ -536,6 +536,7 @@ function ProductMultiSelect({ value, onChange }: { value?: string[]; onChange?: 
   }));
   return (
     <Select
+      data-testid="stock-multi-product"
       mode="multiple"
       allowClear
       showSearch

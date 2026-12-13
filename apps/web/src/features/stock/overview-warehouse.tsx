@@ -172,7 +172,11 @@ function OverviewGroupCard({
         {group.packages === 0 && group.weightGrams === 0 ? (
           <span style={{ color: token.colorTextSecondary }}>{group.emptyText}</span>
         ) : (
-          <AgingBar aging={group.aging} />
+          <Tooltip title={<AgingTooltip aging={group.aging} />} trigger={['hover', 'focus']}>
+            <span data-testid="overview-card-aging" tabIndex={0}>
+              <AgingBar aging={group.aging} />
+            </span>
+          </Tooltip>
         )}
         <TopProducts group={group} />
         <div style={styles.links}>

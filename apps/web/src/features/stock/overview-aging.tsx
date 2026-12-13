@@ -25,10 +25,14 @@ export function AgingBar({ aging }: { aging: Aging }) {
   const { token } = theme.useToken();
   const ages = chartTheme(token).ages;
   const aged = agingAgedGrams(aging);
+  const unaging = aging.unagingGrams;
+  // 分母 = 在库合计（五档已归龄 + 不可归龄），不可归龄以灰段参与分布，避免百分比虚高。
+  const total = aged + unaging;
   const verifiable = agingVerifiable(aging);
   const bar = (
     <div
       aria-hidden
+      data-testid="overview-aging-bar"
       style={{
         display: 'flex',
         height: token.sizeXS,
@@ -40,15 +44,23 @@ export function AgingBar({ aging }: { aging: Aging }) {
       {aging.buckets.map((grams, index) => (
         <span
           key={stockPageCopy.agingBands[index]}
-          style={{ width: aged ? `${(grams / aged) * 100}%` : 0, background: ages[index] }}
+          style={{ width: total ? `${(grams / total) * 100}%` : 0, background: ages[index] }}
         />
       ))}
+      {unaging > 0 && (
+        <span
+          data-testid="overview-aging-unaging"
+          style={{ width: `${(unaging / total) * 100}%`, background: token.colorTextQuaternary }}
+        />
+      )}
     </div>
   );
   if (verifiable) return bar;
   return (
-    <Tooltip title="无可确认库龄（FIFO 证据不足）">
-      <span style={{ ...styles.noAging, color: token.colorTextSecondary }}>{overviewCopy.noAging}</span>
+    <Tooltip title="无可确认库龄（FIFO 证据不足）；不可归龄仍在在库合计中，不填 0。">
+      <span data-testid="overview-aging-unknown" style={{ ...styles.noAging, color: token.colorTextSecondary }}>
+        {overviewCopy.noAging}
+      </span>
     </Tooltip>
   );
 }
@@ -64,6 +76,7 @@ export function AgingTooltip({ aging }: { aging: Aging }) {
       <div>
         {stockPageCopy.unaging}：{tonnes(aging.unagingGrams)} {overviewCopy.tonnesUnit}
       </div>
+      <div data-testid="overview-aging-denominator">分母：在库合计（含不可归龄）</div>
       <div>{stockPageCopy.agingBasis}</div>
     </div>
   );

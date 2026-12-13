@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { InboxOutlined, SaveOutlined, UnorderedListOutlined } from '@ant-design/icons';
-import { App, Button, Popover, Segmented, Space, theme } from 'antd';
+import { InboxOutlined, SaveOutlined, UnorderedListOutlined, WarningOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Popover, Segmented, Space, theme, Tooltip } from 'antd';
 import { Link, useLocation, useSearchParams } from '@umijs/max';
 import { tonnes, type StockBucketRow, type WebStockQueryRow, type WebStockQuerySummary } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
@@ -76,6 +76,60 @@ function viewFrom(search: URLSearchParams): StockView {
 function splitFrom(search: URLSearchParams): StockSplit {
   const value = search.get('split');
   return SPLIT_VALUES.includes(value as StockSplit) ? (value as StockSplit) : '';
+}
+
+/** 截止库存无法承接的条件：显式提示，不静默丢弃。 */
+const AS_OF_DROPPED_KEYS = [
+  'productCode',
+  'productCodes',
+  'productMode',
+  'productList',
+  'listMode',
+  'exact',
+  'batchNo',
+  'grade',
+  'split',
+  'externalCode',
+  'hasPending',
+  'hasStock',
+  'zeroStock',
+  'planGap',
+  'agingBucket',
+  'hasUnaging',
+  'attributes',
+  'categoryCodes',
+  'packagingTraits',
+  'packageColors',
+  'units',
+  'lastMovementFrom',
+  'lastMovementTo',
+];
+
+/**
+ * F-04：查询页 → 截止库存只带 as-of 已声明条件（严格 schema 不认 stock 专有条件），
+ * 无法映射的条件以「范围将变化」提示显式说明，避免静默退化成全量。
+ */
+export function stockAsOfHref(search: URLSearchParams, layer: StockLayer): { href: string; dropped: string[] } {
+  const params = new URLSearchParams();
+  const owner = search.get('ownerCodes') ?? search.get('owner');
+  if (owner?.trim()) params.set('ownerCodes', owner.trim());
+  const warehouses = search.get('warehouseCodes');
+  if (warehouses?.trim()) params.set('warehouseCodes', warehouses.trim());
+  for (const key of ['productModel', 'product', 'keyword'] as const) {
+    const value = search.get(key)?.trim();
+    if (value) params.set(key, value);
+  }
+  if (layer !== ALL_LAYER) params.set('layer', layer);
+  for (const key of ['packagesMin', 'packagesMax', 'weightGramsMin', 'weightGramsMax'] as const) {
+    const value = search.get(key)?.trim();
+    if (value) params.set(key, value);
+  }
+  if (['1', 'true'].includes(search.get('negativeStock') ?? '')) params.set('negativeOnly', '1');
+  const dropped = AS_OF_DROPPED_KEYS.filter((key) => {
+    const value = search.get(key)?.trim();
+    return Boolean(value) && value !== '0' && value !== 'false';
+  });
+  return { href: params.size ? `/stock/as-of?${params.toString()}` : '/stock/as-of', dropped };
 }
 
 /** 「包含」模式下把含空格的输入拆成乱序片段；单段不拆分，仍由 keyword 承担。 */
@@ -153,6 +207,7 @@ export function StockWorkspace() {
   const admin = useIsAdmin();
   const identity = useSession().data?.username ?? 'anonymous';
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const state = useListState(
     'warehouseCode',
     { scope: 'inventory', ...(bucketView ? { [LAYER_PARAM]: BUCKET_LAYER } : {}) },
@@ -162,6 +217,7 @@ export function StockWorkspace() {
   );
   const splitReady = layer !== 'aggregate' && ownerCodes(state.params).length === 1 && Boolean(state.params.productCode);
   const split: StockSplit = splitReady ? requestedSplit : '';
+  const asOfLink = stockAsOfHref(search, layer);
   const stockParams = stockQueryParams(state.params, layer, view, split);
   const stockList = useQuery({
     ...stockListQuery(stockParams),
@@ -323,9 +379,21 @@ export function StockWorkspace() {
               <Button onClick={() => setDisplayOpen(true)} data-testid="stock-display-open">
                 {copy.display.title}
               </Button>
-              <Link to="/stock/as-of">
-                <Button>查截止库存</Button>
-              </Link>
+              <Tooltip title={asOfLink.dropped.length ? copy.asOf.dropHint : undefined}>
+                <span style={{ alignItems: 'center', display: 'inline-flex', gap: spacing[4] }}>
+                  <Link to={asOfLink.href} data-testid="stock-as-of-link">
+                    <Button>查截止库存</Button>
+                  </Link>
+                  {asOfLink.dropped.length > 0 && (
+                    <WarningOutlined
+                      aria-label={copy.asOf.dropHint}
+                      data-testid="stock-as-of-scope-note"
+                      style={{ color: token.colorWarningText }}
+                      tabIndex={0}
+                    />
+                  )}
+                </span>
+              </Tooltip>
             </>
           ),
         })}
@@ -390,6 +458,9 @@ export function StockWorkspace() {
                 </>
               )}
             </Toolbar>
+            {split && (
+              <Alert data-testid="stock-split-export-note" showIcon title={copy.split.exportHint} type="info" />
+            )}
             {visibleSelection.length > 0 || selection.rows.length > 0 ? (
               <Toolbar wrap>
                 <span data-testid="stock-selection-bar">

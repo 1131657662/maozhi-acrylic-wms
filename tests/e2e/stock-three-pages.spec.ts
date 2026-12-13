@@ -284,7 +284,9 @@ test('P61 概览加载与失败：保留页头、骨架/错误重试，不用 0 
       body: JSON.stringify({ code: 'TEST', message: '概览读取失败', traceId: 'p6-1', data: null }),
     }),
   );
+  const refreshed = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/stock/overview');
   await page.reload();
+  await refreshed;
   await expect(page.getByText('系统出错了，已记录')).toBeVisible();
   await expect(page.getByRole('button', { name: /重\s*试/ })).toBeVisible();
   await expect(page.getByTestId('overview-kpi')).toHaveCount(0);
@@ -700,6 +702,121 @@ test('P17 gap 分仓抽屉：关闭与 Esc 后不可见（destroyOnHidden）', a
   await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('stock-gap-drawer')).toHaveCount(0);
+});
+
+test('P17 查询→截止：只带 as-of 声明条件，不可映射条件显式提示', async ({ page }) => {
+  await page.goto(
+    '/stock/query?pageSize=20&ownerCodes=DEMO-SUPPLIER&warehouseCodes=DEMO-WH&productModel=1.2dtex&keyword=169&layer=aggregate&packagesMin=1&negativeStock=1&productCodes=P61-FILTER-P',
+  );
+  const link = page.getByTestId('stock-as-of-link');
+  await expect(link).toBeVisible();
+  const href = new URL((await link.getAttribute('href')) ?? '', 'http://e2e.local');
+  expect(href.pathname).toBe('/stock/as-of');
+  expect(href.searchParams.get('ownerCodes')).toBe('DEMO-SUPPLIER');
+  expect(href.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  expect(href.searchParams.get('productModel')).toBe('1.2dtex');
+  expect(href.searchParams.get('keyword')).toBe('169');
+  expect(href.searchParams.get('layer')).toBe('aggregate');
+  expect(href.searchParams.get('packagesMin')).toBe('1');
+  expect(href.searchParams.get('negativeOnly')).toBe('1');
+  // stock 专有/不可映射条件不得进入 as-of 严格 schema，且必须给出提示。
+  expect(href.searchParams.get('productCodes')).toBeNull();
+  expect(href.searchParams.get('productMode')).toBeNull();
+  await expect(page.getByTestId('stock-as-of-scope-note')).toBeVisible();
+  await expect(page.getByTestId('stock-as-of-scope-note')).toHaveAttribute('aria-label', /无法带入截止库存/);
+
+  await page.goto('/stock/query?pageSize=20&ownerCodes=DEMO-SUPPLIER&warehouseCodes=DEMO-WH');
+  await expect(page.getByTestId('stock-as-of-scope-note')).toHaveCount(0);
+  const clean = new URL((await page.getByTestId('stock-as-of-link').getAttribute('href')) ?? '', 'http://e2e.local');
+  expect(clean.searchParams.get('ownerCodes')).toBe('DEMO-SUPPLIER');
+  expect(clean.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  await page.getByTestId('stock-as-of-link').click();
+  await expect(page).toHaveURL(/\/stock\/as-of\?.*ownerCodes=DEMO-SUPPLIER/);
+});
+
+test('P17 概览卡片库龄：分母含不可归龄并给出提示说明', async ({ page }) => {
+  const response = await page.request.get('/api/v1/web/stock/overview?view=owner');
+  const payload = (await response.json()) as {
+    data: { aging: { buckets: number[]; unagingGrams: number }; owners: Array<{ aging: { buckets: number[]; unagingGrams: number } }> };
+  };
+  const aging = { buckets: [1_000_000, 0, 0, 0, 0], unagingGrams: 1_000_000 };
+  payload.data.aging = aging;
+  payload.data.owners[0]!.aging = aging;
+  let current = payload;
+  await page.route('**/api/v1/web/stock/overview*', (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(current) }),
+  );
+  await page.goto('/stock');
+  const card = page.getByTestId('overview-card-aging').first();
+  await expect(card).toBeVisible();
+  const bar = card.getByTestId('overview-aging-bar');
+  const widths = await bar.evaluate((node) => [...node.children].map((child) => (child as HTMLElement).style.width));
+  expect(widths).toEqual(['50%', '0%', '0%', '0%', '0%', '50%']);
+  await card.hover();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toContainText('不可归龄：1.0000 吨');
+  await expect(tooltip).toContainText('分母：在库合计（含不可归龄）');
+});
+
+test('P17 概览卡片库龄不可验证：显示破折号与原因，不填 0', async ({ page }) => {
+  const response = await page.request.get('/api/v1/web/stock/overview?view=owner');
+  const payload = (await response.json()) as {
+    data: { aging: { buckets: number[]; unagingGrams: number }; owners: Array<{ aging: { buckets: number[]; unagingGrams: number } }> };
+  };
+  const zeroAged = { buckets: [0, 0, 0, 0, 0], unagingGrams: 1_000_000 };
+  payload.data.aging = zeroAged;
+  payload.data.owners[0]!.aging = zeroAged;
+  await page.route('**/api/v1/web/stock/overview*', (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(payload) }),
+  );
+  await page.goto('/stock');
+  await expect(page.getByTestId('overview-aging-unknown').first()).toBeVisible();
+  await expect(page.getByTestId('overview-aging-unknown').first()).toHaveText('—');
+  await page.getByTestId('overview-aging-unknown').first().hover();
+  await expect(page.getByRole('tooltip').filter({ hasText: '不填 0' })).toBeVisible();
+});
+
+test('P17 高级筛选多选商品：发送 productCodes/productMode 且不再 422', async ({ page }) => {
+  await page.goto('/stock/query?pageSize=20');
+  await page.getByTestId('stock-advanced-open').click();
+  const drawer = page.getByTestId('stock-advanced-filters');
+  await expect(drawer).toBeVisible();
+  await drawer.getByTestId('stock-multi-product').click();
+  const options = page.locator('.ant-select-item-option');
+  await expect(options.first()).toBeVisible();
+  await options.nth(0).click();
+  await options.nth(1).click();
+  const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
+  await page.getByTestId('stock-advanced-apply').click();
+  const result = await response;
+  expect(result.status()).toBe(200);
+  const url = new URL(result.request().url());
+  expect(url.searchParams.get('productMode')).toBe('any');
+  expect((url.searchParams.get('productCodes') ?? '').split(',').filter(Boolean)).toHaveLength(2);
+  await expect(page.getByTestId('stock-query-chips')).toContainText('多选商品：2 个');
+});
+
+test('P17 分行导出：导出前提示「未按批分配」且不把待发/可发写 0', async ({ page }) => {
+  const list = webStockQueryListSchema.parse(
+    (
+      (await (await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20')).json()) as {
+        data: unknown;
+      }
+    ).data,
+  );
+  const source = list.items[0]!;
+  await page.goto(
+    `/stock/query?owner=${encodeURIComponent(source.ownerCode)}&productCode=${encodeURIComponent(source.productCode)}&split=batch`,
+  );
+  const note = page.getByTestId('stock-split-export-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('未按批分配');
+  const rows = page.getByTestId('stock-list').locator('tbody tr[data-row-key]');
+  if (await rows.count()) {
+    await expect(rows.first().getByTestId('stock-pending')).toContainText('未按批分配');
+    await expect(rows.first().getByTestId('stock-available')).toHaveText('—');
+  }
+  await expect(page.getByRole('button', { name: '导出', exact: true })).toBeEnabled();
 });
 
 test('P61 三页 1440/1280 无页面横滚，截止页独立 URL 可刷新', async ({ page }) => {
