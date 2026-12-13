@@ -776,6 +776,33 @@ test('P17 概览卡片库龄不可验证：显示破折号与原因，不填 0',
   await expect(page.getByRole('tooltip').filter({ hasText: '不填 0' })).toBeVisible();
 });
 
+test('P17 概览停用有库存：KPI 合计旁标示停用数量并解释跨页差异', async ({ page }) => {
+  const response = await page.request.get('/api/v1/web/stock/overview?view=owner');
+  const payload = (await response.json()) as {
+    data: {
+      owners: Array<{ ownerName: string; active: boolean }>;
+      warehouses: Array<{ active: boolean }>;
+    };
+  };
+  payload.data.owners[0]!.active = false;
+  payload.data.warehouses[0]!.active = false;
+  await page.route('**/api/v1/web/stock/overview*', (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(payload) }),
+  );
+  await page.goto('/stock');
+  const note = page.getByTestId('overview-inactive-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('停用但有库存的货主 1 个、仓库 1 个');
+  await expect(note).toContainText('库存查询默认只查启用货主');
+  await expect(note).toContainText('跨页核对会少计这些库存');
+  const card = page.getByTestId('overview-owner-card').filter({ hasText: payload.data.owners[0]!.ownerName });
+  await expect(card).toContainText('已停用');
+  await page.screenshot({ path: '.local/evidence/p17/t35-overview-inactive-1440.png' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(note).toBeVisible();
+  await page.screenshot({ path: '.local/evidence/p17/t35-overview-inactive-1280.png' });
+});
+
 test('P17 高级筛选多选商品：发送 productCodes/productMode 且不再 422', async ({ page }) => {
   await page.goto('/stock/query?pageSize=20');
   await page.getByTestId('stock-advanced-open').click();

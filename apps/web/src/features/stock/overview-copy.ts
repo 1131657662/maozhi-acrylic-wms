@@ -15,6 +15,8 @@ export const overviewCopy = {
   agingOver90: (percent: string) => `超 90 天 ${percent}`,
   unaging: (tonnes: string) => `不可归龄 ${tonnes} 吨`,
   noAging: '—',
+  inactiveNote: (owners: number, warehouses: number) =>
+    `合计包含停用但有库存的货主 ${owners} 个、仓库 ${warehouses} 个；库存查询默认只查启用货主，跨页核对会少计这些库存。`,
   viewLabel: '库存视角',
   viewOwner: '按货主',
   viewWarehouse: '按仓库',

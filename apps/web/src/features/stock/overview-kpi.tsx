@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from '@umijs/max';
 import { theme } from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
 import { type StockOverview } from '@wms/contracts';
 import { Card } from '../../components/ui';
 import { fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
@@ -51,6 +52,34 @@ export function OverviewKpi({ data }: { data: StockOverview }) {
         sub={overviewCopy.unaging(overviewTonnes(aging.unagingGrams))}
         onClick={() => navigate(`/reports/aging?band=over90&cutoffDay=${today()}`)}
       />
+    </div>
+  );
+}
+
+/**
+ * F-07R：概览 totals 含「停用但有库存」的货主/仓库，库存查询默认只查启用货主；
+ * 在合计旁显式给出停用数量与跨页差异说明，避免对账时被当成漏数。
+ */
+export function OverviewInactiveNote({ data }: { data: StockOverview }) {
+  const inactiveOwners = data.owners.filter((owner) => !owner.active).length;
+  const inactiveWarehouses = data.warehouses.filter((warehouse) => !warehouse.active).length;
+  if (!inactiveOwners && !inactiveWarehouses) return null;
+  const { token } = theme.useToken();
+  return (
+    <div
+      data-testid="overview-inactive-note"
+      role="note"
+      style={{
+        alignItems: 'flex-start',
+        color: token.colorWarningText,
+        display: 'flex',
+        fontSize: token.fontSizeSM,
+        gap: spacing[8],
+        lineHeight: token.lineHeightSM,
+      }}
+    >
+      <WarningOutlined aria-hidden style={{ marginTop: spacing[4] }} />
+      <span>{overviewCopy.inactiveNote(inactiveOwners, inactiveWarehouses)}</span>
     </div>
   );
 }

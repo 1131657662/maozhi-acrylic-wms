@@ -10,7 +10,7 @@ import { OverviewAlerts, OverviewGapNotice, OverviewPendingRow } from './overvie
 import { OverviewComposition, OverviewComposeDrawer } from './overview-composition';
 import { overviewCopy } from './overview-copy';
 import { overviewClock, overviewTime } from './overview-format';
-import { OverviewKpi } from './overview-kpi';
+import { OverviewInactiveNote, OverviewKpi } from './overview-kpi';
 import { OverviewMovements } from './overview-movements';
 import { OverviewOwners } from './overview-owners';
 import { OverviewReconciliation } from './overview-reconciliation';
@@ -100,6 +100,7 @@ function OverviewContent({
       </div>
       <OverviewGapNotice alerts={data.alerts} gapSummary={data.gapSummary} />
       <OverviewKpi data={data} />
+      <OverviewInactiveNote data={data} />
       <div data-testid="overview-view-switch" style={{ alignItems: 'center', display: 'flex', gap: spacing[16], flexWrap: 'wrap' }}>
         <Segmented<OverviewView>
           aria-label={overviewCopy.viewLabel}

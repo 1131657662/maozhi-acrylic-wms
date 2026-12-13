@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
-import { listCellText, stockListFields, webStockQueryListSchema } from '@wms/contracts';
+import { listCellText, stockExportFields, webStockQueryListSchema } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -101,8 +101,13 @@ test('B1b2 stock XLSX 导出列契约、服务端字段与合计', async ({ page
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(await readFile((await file.path())!));
   const sheet = book.worksheets[0]!;
-  const fields = stockListFields('all');
+  const fields = stockExportFields('all');
   expect(sheet.rowCount).toBe(rows.length + 2);
+  // F-09：内部商品编码不再导出，列头改为业务编码，且真实文件表头与元数据一致。
+  expect(fields.some((field) => field.key === 'productCode')).toBe(false);
+  expect(fields.find((field) => field.key === 'externalCode')).toMatchObject({ label: '业务编码' });
+  expect(sheet.getRow(1).values).not.toContain('商品编码');
+  expect(sheet.getRow(1).values).toContain('业务编码');
   expect(fields.slice(0, 13)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ key: 'warehouseName' }),
@@ -122,7 +127,11 @@ test('B1b2 stock XLSX 导出列契约、服务端字段与合计', async ({ page
         ? cell.value.toFixed(4)
         : cell.text;
   for (let index = 0; index < rows.length; index++) {
-    const expected = fields.map((field) => listCellText('stock', field, rows[index] as Record<string, unknown>));
+    const expected = fields.map((field) =>
+      field.key === 'externalCode'
+        ? String((rows[index] as Record<string, unknown>).externalCode || '未记录')
+        : listCellText('stock', field, rows[index] as Record<string, unknown>),
+    );
     const actual = fields.map((_field, column) => text(sheet.getRow(index + 2).getCell(column + 1)));
     expect(actual).toEqual(expected);
   }
