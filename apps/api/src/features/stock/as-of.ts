@@ -390,6 +390,12 @@ function warehouseTotalsOf(rows: RawRow[]): StockAsOfWarehouseTotal[] {
     .map(({ products, ...rest }) => ({ ...rest, productCount: products.size }));
 }
 
+/**
+ * P17（T3b）：汇总分组行补服务端权威去重计数。
+ * `warehouseCount` = 组内 distinct 仓库数（owner 分组直接用于「按货主汇总」的仓库数），
+ * `ownerCount` = 组内 distinct 货主数（warehouse/product 分组用于「涉及货主数」）。
+ * 两个计数都在**全筛选集**上统计，不受当前页码/页大小影响；前端不得再按当前行集重算或兜底「—」。
+ */
 function summaryOf(rows: RawRow[], summaryBy: 'owner' | 'warehouse' | 'product' | 'none'): StockAsOfSummaryRow[] {
   if (summaryBy === 'none') return [];
   const keyOf = (row: RawRow) =>
@@ -398,7 +404,14 @@ function summaryOf(rows: RawRow[], summaryBy: 'owner' | 'warehouse' | 'product' 
       : summaryBy === 'warehouse'
         ? [row.warehouseCode, row.warehouseName]
         : [row.productCode, row.productName];
-  const map = new Map<string, StockAsOfSummaryRow & { products: Set<string> }>();
+  const map = new Map<
+    string,
+    Omit<StockAsOfSummaryRow, 'productCount' | 'warehouseCount' | 'ownerCount'> & {
+      products: Set<string>;
+      warehouses: Set<string>;
+      owners: Set<string>;
+    }
+  >();
   for (const row of rows) {
     const [key, name] = keyOf(row);
     const current = map.get(key!) ?? {
@@ -406,21 +419,29 @@ function summaryOf(rows: RawRow[], summaryBy: 'owner' | 'warehouse' | 'product' 
       name: name!,
       packages: 0,
       weightGrams: 0,
-      productCount: 0,
       rowCount: 0,
       negativeRows: 0,
       products: new Set<string>(),
+      warehouses: new Set<string>(),
+      owners: new Set<string>(),
     };
     current.packages += row.packages;
     current.weightGrams += row.weightGrams;
     current.rowCount += 1;
     current.products.add(row.productCode);
+    current.warehouses.add(row.warehouseCode);
+    current.owners.add(row.ownerCode);
     if (row.packages < 0 || row.weightGrams < 0) current.negativeRows += 1;
     map.set(key!, current);
   }
   return [...map.values()]
     .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'))
-    .map(({ products, ...rest }) => ({ ...rest, productCount: products.size }));
+    .map(({ products, warehouses, owners, ...rest }) => ({
+      ...rest,
+      productCount: products.size,
+      warehouseCount: warehouses.size,
+      ownerCount: owners.size,
+    }));
 }
 
 /** 有效范围中文摘要：不含内部编码/UUID，供页面、预览与文件头共用。 */

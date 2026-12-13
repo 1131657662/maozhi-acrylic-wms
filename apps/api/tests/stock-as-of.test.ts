@@ -93,10 +93,16 @@ function workbookText(book: ExcelJS.Workbook): string {
   return texts.join('\n');
 }
 
-async function inbound(db: Database, businessDate: string, packages: number, weightGrams: number) {
+async function inbound(
+  db: Database,
+  businessDate: string,
+  packages: number,
+  weightGrams: number,
+  warehouseCode = 'DEMO-WH',
+) {
   const receipt = await createInbound(
     db,
-    { ...newReceipt(), businessDate, lines: [{ productCode: 'ACR-032', packages, weightGrams }] },
+    { ...newReceipt(), warehouseCode, businessDate, lines: [{ productCode: 'ACR-032', packages, weightGrams }] },
     randomUUID(),
     actor,
   );
@@ -429,6 +435,8 @@ test('P17 截止组合筛选：货主/仓库/型号/关键词/数量/层/汇总�
         productCount: 1,
         rowCount: 1,
         negativeRows: 0,
+        warehouseCount: 1,
+        ownerCount: 1,
       },
     ]);
     assert.match(all.versionToken, /^[a-f0-9]{64}$/);
@@ -731,6 +739,114 @@ test('P17 三工作表导出：对账汇总/商品汇总/分仓明细，编码�
     assert.match(empty.filename, new RegExp(`^截止库存_2000-01-01_0款_0行_\\d{9}\\.xlsx$`));
     console.log(
       `P17_ASOF_SHEETS sheets=${book.worksheets.map((sheet) => sheet.name).join('/')} rows=${data.total} single=${single.filename}`,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17-T3b 截止 summary 分组：服务端给 warehouseCount/ownerCount（停用货主、单仓、跨仓同码、分页无关）', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await c.db.run("UPDATE master_products SET model='规格-M1',external_code='EXT-032' WHERE code='ACR-032'");
+    // 跨仓同码：同一货主同一商品在 DEMO-WH 与 WH2 都有入账。
+    await inbound(c.db, previousEnd, 1, 302500);
+    await seedSecondOwner(c.db, previousEnd);
+    await inbound(c.db, previousEnd, 1, 302500, 'WH2');
+    // 同仓多货主：第二货主的商品也在 DEMO-WH 入账。
+    const crossOwner = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: 'OWNER-B',
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: 'ACR-B', packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    await confirmInbound(c.db, crossOwner.id, randomUUID(), actor);
+    // 停用货主仍有历史库存：仍出现在截止结果与汇总分组里。
+    await c.db.run("UPDATE master_owners SET active=0 WHERE code='OWNER-B'");
+
+    const before = {
+      aggregate: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
+      journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
+      audit: await c.db.all('SELECT id,action,target_id FROM operation_log ORDER BY id'),
+    };
+    const ownerView = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'owner' });
+    assert.equal(ownerView.total, 4, '两货主 × 两仓共 4 行');
+    const ownerRows = new Map(ownerView.summary.map((row) => [row.name, row]));
+    assert.deepEqual(
+      [...ownerRows.keys()].sort(),
+      ['合成货主', '第二货主'].sort(),
+      '停用货主仍有库存时仍进入汇总',
+    );
+    assert.equal(ownerRows.get('合成货主')!.warehouseCount, 2, '单货主跨仓仓库数由服务端统计');
+    assert.equal(ownerRows.get('第二货主')!.warehouseCount, 2);
+    assert.equal(ownerRows.get('合成货主')!.ownerCount, 1);
+    assert.equal(ownerRows.get('第二货主')!.rowCount, 2);
+
+    const productView = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'product' });
+    for (const row of productView.summary) {
+      assert.equal(row.group, 'product');
+      assert.equal(row.warehouseCount, 2, '跨仓同码（同货主同商品）仓库数=2');
+      assert.equal(row.ownerCount, 1, '同货主同商品只涉及 1 个货主');
+      assert.equal(row.productCount, 1);
+    }
+    assert.deepEqual(productView.summary.map((row) => row.name).sort(), ['第二款腈纶', '腈纶原料 · 合成样本'].sort());
+
+    const warehouseView = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'warehouse' });
+    for (const row of warehouseView.summary) {
+      assert.equal(row.group, 'warehouse');
+      assert.equal(row.ownerCount, 2, '每仓涉及 2 个货主');
+      assert.equal(row.warehouseCount, 1);
+      assert.equal(row.productCount, 2);
+    }
+    // 单仓：只筛一个仓库时，owner 分组仓库数=1。
+    const singleWarehouse = await readStockAsOf(c.db, { date: previousEnd, warehouseCodes: ['WH2'] });
+    assert.deepEqual(
+      singleWarehouse.summary.map((row) => [row.name, row.warehouseCount, row.rowCount]),
+      [
+        ['合成货主', 1, 1],
+        ['第二货主', 1, 1],
+      ].sort((left, right) => String(left[0]).localeCompare(String(right[0]), 'zh-Hans-CN')),
+    );
+
+    // 分页无关：第 2 页没有行，但 summary 与 totals 仍是全筛选结果。
+    const secondPage = await readStockAsOf(c.db, { date: previousEnd, page: 2, pageSize: 50 });
+    assert.deepEqual(secondPage.rows, []);
+    assert.deepEqual(secondPage.summary, ownerView.summary);
+    assert.deepEqual(secondPage.totals, ownerView.totals);
+    assert.deepEqual(secondPage.warehouseTotals, ownerView.warehouseTotals);
+    assert.equal(secondPage.negativeRows, ownerView.negativeRows);
+    // 旧字段不变：totals/warehouseTotals/negativeRows/pending 结构与口径不变。
+    assert.deepEqual(Object.keys(ownerView.totals).sort(), ['packages', 'productCount', 'weightGrams']);
+    assert.deepEqual(Object.keys(ownerView.pending).sort(), ['inbound', 'outbound']);
+    assert.equal(ownerView.negativeRows, 0);
+
+    // HTTP 同样返回新计数（前端可直接消费，不再按行集统计）。
+    const http = await c.web
+      .get('/api/v1/stock/as-of')
+      .query({ date: previousEnd, summaryBy: 'owner', page: 1, pageSize: 50 })
+      .expect(200);
+    const httpSummary = http.body.data.summary as { name: string; warehouseCount: number; ownerCount: number }[];
+    assert.equal(httpSummary.length, 2);
+    assert.ok(httpSummary.every((row) => row.warehouseCount === 2 && row.ownerCount === 1));
+
+    assert.deepEqual(
+      {
+        aggregate: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
+        journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
+        audit: await c.db.all('SELECT id,action,target_id FROM operation_log ORDER BY id'),
+      },
+      before,
+      '汇总计数为只读：不改库存/流水/审计',
+    );
+    console.log(
+      `P17_T3B summary owner=${ownerView.summary.map((row) => `${row.name}:${row.warehouseCount}仓`).join(',')} warehouseOwnerCount=${warehouseView.summary[0]!.ownerCount} page2Rows=0`,
     );
   } finally {
     await c.dispose();

@@ -57280,6 +57280,9 @@
                               "negativeRows": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
+                              "ownerCount": {
+                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                              },
                               "packages": {
                                 "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
                               },
@@ -57287,6 +57290,9 @@
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
                               "rowCount": {
+                                "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                              },
+                              "warehouseCount": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
                               "weightGrams": {
@@ -57300,7 +57306,9 @@
                               "weightGrams",
                               "productCount",
                               "rowCount",
-                              "negativeRows"
+                              "negativeRows",
+                              "warehouseCount",
+                              "ownerCount"
                             ],
                             "type": "object"
                           },

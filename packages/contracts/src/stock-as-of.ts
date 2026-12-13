@@ -116,7 +116,11 @@ export const stockAsOfWarehouseTotalSchema = z.strictObject({
   productCount: count,
   negativeRows: count,
 });
-/** P17：汇总视角行（服务端聚合，前端不重算）。 */
+/**
+ * P17：汇总视角行（服务端聚合，前端不重算）。
+ * T3b：每组行补服务端权威去重计数——`warehouseCount`（owner 分组用于「每货主仓库数」）、
+ * `ownerCount`（warehouse/product 分组用于「涉及货主数」）；均在全筛选集上统计、不受分页影响。
+ */
 export const stockAsOfSummaryRowSchema = z.strictObject({
   group: z.enum(['owner', 'warehouse', 'product']),
   name: z.string(),
@@ -125,6 +129,8 @@ export const stockAsOfSummaryRowSchema = z.strictObject({
   productCount: count,
   rowCount: count,
   negativeRows: count,
+  warehouseCount: count,
+  ownerCount: count,
 });
 export const stockAsOfPendingInboundSchema = z.strictObject({
   documentNo: z.string(),
