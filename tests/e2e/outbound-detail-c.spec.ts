@@ -54,11 +54,17 @@ test('U07 双宽首屏核对、批次展开与部分发货改计划', async ({ p
     ]);
   }
   await page.getByRole('link', { name: '编辑计划' }).click();
+  // P15-C：第 2 行已发 11 包 > 计划 10 包，进入编辑即按有效已发给下限提示，唯一主操作禁用。
+  const notice = page.locator('.plan-partial-notice');
+  await expect(notice).toContainText('第 2 行计划不得低于有效已发 11 包');
+  const save = page.getByRole('button', { name: '保存修改' });
+  await expect(save).toBeDisabled();
   await page.getByLabel('计划包数', { exact: true }).first().fill('110');
-  await page.getByRole('button', { name: '保存修改' }).click();
-  await expect(page.getByText('第 2 行计划包数不能小于已发数量', { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
   await page.getByLabel('计划包数', { exact: true }).nth(1).fill('11');
-  await page.getByRole('button', { name: '保存修改' }).click();
+  await expect(notice).toContainText('按新计划试算（未提交本单）');
+  await expect(save).toBeEnabled();
+  await save.click();
   await expect(page.getByTestId('shipment-metrics')).toContainText('121 包');
 });
 

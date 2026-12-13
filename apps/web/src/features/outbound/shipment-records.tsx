@@ -3,6 +3,7 @@ import type { ShipmentList } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
+import { objectCopy as object } from './object-copy';
 
 type ShipmentLine = ShipmentList['items'][number]['lines'][number];
 
@@ -60,7 +61,7 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
                 {[
                   [text.sequence, text.batch(batch.seq)],
                   [text.vehicle, batch.vehicleNo],
-                  [text.date, formatTime(batch.shippedAt)],
+                  [object.tripShippedAt, formatTime(batch.shippedAt)],
                   [text.operator, batch.operator],
                 ].map(([label, value]) => (
                   <div key={label}>
@@ -141,7 +142,7 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
         columns={[
           { title: text.sequence, dataIndex: 'seq', render: (seq: number) => text.batch(seq) },
           { title: text.vehicle, dataIndex: 'vehicleNo' },
-          { title: text.date, dataIndex: 'shippedAt', render: (date: string) => formatTime(date) },
+          { title: object.tripShippedAt, dataIndex: 'shippedAt', render: (date: string) => formatTime(date) },
           { title: text.original, align: 'right', render: (_, row) => text.quantity(row.packages, row.weightGrams) },
           {
             title: text.effective,
@@ -162,7 +163,7 @@ export function ClosureEvidence({ data }: { data: ShipmentList }) {
       column={1}
       items={[
         ...(data.completedAt
-          ? [{ key: 'completed', label: text.completeTime, children: formatTime(data.completedAt) }]
+          ? [{ key: 'completed', label: object.completeTime, children: formatTime(data.completedAt) }]
           : []),
         ...(closed
           ? [

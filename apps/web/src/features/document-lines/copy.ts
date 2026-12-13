@@ -37,6 +37,7 @@ export const lineMeasureCopy = {
   singleWeight: '单件重量（kg）',
   pieceCount: '件数',
   addPieces: '添加',
+  pendingPieceHint: '单件重量已输入但未添加：请先点「添加」，或清空重量后再确定。',
   removeGroup: (weight: string) => `删除 ${weight} kg 这一组`,
   groupsEmpty: '尚未添加件重',
   groupTotal: (count: number, weight: string) => `${count} 件 · ${weight} 吨`,

@@ -7,6 +7,7 @@ import { masterDataKeys } from '../master-data/keys';
 import { useMasterItem } from '../master-data/use-master-item';
 import { App, Form, Popconfirm } from 'antd';
 import { gramsToTonnes, tonnesToGrams } from '../../lib/weight-input';
+import { productLabel } from '../../lib/product-label';
 import { HintIconButton } from '../../components/HintIconButton';
 import { MasterSelect } from '../master-data/select';
 import { CustomFieldLineFields } from '../custom-fields/fields';
@@ -29,6 +30,8 @@ export interface ReceiptLine {
 const maxLines = 50;
 const tonneStep = 0.0001;
 const maxTonnes = 99999999.9999;
+/** 删除行后把焦点放回表内：等确认气泡关闭后再定位，避免焦点被弹层收走。 */
+const rowFocusDelayMs = 600;
 function rejectSignedOrExponentialPaste(event: ClipboardEvent<HTMLInputElement>) {
   if (/[eE+-]/.test(event.clipboardData.getData('text/plain'))) event.preventDefault();
 }
@@ -286,11 +289,29 @@ function LineMeasureRow({ index, ownerCode }: { index: number; ownerCode?: strin
   );
 }
 
+/**
+ * P15-C ⑤：删除行确认统一显示行号 + 商品（品名/型号）+ 数量（包/吨）。
+ * 行内已有输入即时反映到确认文案，避免只看行号误删。
+ */
 function LineDeleteButton({ index, disabled, onRemove }: { index: number; disabled: boolean; onRemove: () => void }) {
+  const form = Form.useFormInstance();
   const [confirming, setConfirming] = useState(false);
+  const code = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
+  const packages = Form.useWatch<number | undefined>(['lines', index, 'packages'], form);
+  const weightTonnes = Form.useWatch<number | undefined>(['lines', index, 'weightTonnes'], form);
+  const product = useMasterItem('products', code);
+  const productText = product.data
+    ? product.data.model
+      ? `${product.data.name} · ${product.data.model}`
+      : productLabel(product.data.name, product.data.code)
+    : text.unknownProduct;
+  const quantity =
+    packages == null && weightTonnes == null
+      ? text.unknownQuantity
+      : text.quantity(packages ?? 0, (weightTonnes ?? 0).toFixed(4));
   return (
     <Popconfirm
-      title={text.confirmRemoval(index)}
+      title={text.confirmRemoval(index, productText, quantity)}
       okText={text.confirmDelete}
       cancelText={text.cancel}
       disabled={disabled}
@@ -430,7 +451,16 @@ export function ReceiptLines({ busy }: { busy: boolean }) {
                     <LineDeleteButton
                       index={index}
                       disabled={busy || count <= 1}
-                      onRemove={() => actions.remove(index)}
+                      onRemove={() => {
+                        actions.remove(index);
+                        // 删除后行号重排；焦点回到表内（原位置的下一行，末行时回到新的末行）。
+                        // 确认气泡关闭时会把焦点收走，因此等它关闭后再显式聚焦目标行的商品选择。
+                        const nextIndex = Math.max(0, Math.min(index, count - 2));
+                        window.setTimeout(() => {
+                          form.scrollToField(['lines', nextIndex, 'productCode'], { focus: true, block: 'nearest' });
+                          document.querySelector<HTMLInputElement>(`[id$="_lines_${nextIndex}_productCode"]`)?.focus();
+                        }, rowFocusDelayMs);
+                      }}
                     />
                   </div>
                 </div>

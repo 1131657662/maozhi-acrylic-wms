@@ -3,6 +3,7 @@ import { Button, Dropdown, Space, Tooltip } from 'antd';
 import type { WebInboundRow } from '@wms/contracts';
 import { businessCopy } from '../../business-copy';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
+import { useIsAdmin } from '../auth/role-gate';
 import { CorrectionDrawer } from '../corrections/drawer';
 import { useOpenCorrection } from '../corrections/use-open-correction';
 import { receiptEditorCopy } from './editor-copy';
@@ -23,10 +24,14 @@ function PrintPlaceholder() {
 
 export function InboundRowActions({ row }: { row: WebInboundRow }) {
   const target = { kind: 'inbound' as const, id: row.id };
+  // P15-B：数量更正只给管理员；仓管员不渲染入口（后端权限不变）。
+  const admin = useIsAdmin();
   const correction = useOpenCorrection(target);
   const items = [
     { key: 'copy', label: <Link to={templatePath(row.id)}>{receiptEditorCopy.copyList}</Link> },
-    ...(row.postingState === 'confirmed' ? [{ key: 'correct', label: text.correct, onClick: correction.open }] : []),
+    ...(admin && row.postingState === 'confirmed'
+      ? [{ key: 'correct', label: text.correct, onClick: correction.open }]
+      : []),
     { key: 'print', disabled: true, label: <PrintPlaceholder /> },
   ];
   return (

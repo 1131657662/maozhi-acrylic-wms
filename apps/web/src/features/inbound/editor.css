@@ -1,8 +1,30 @@
+/*
+ * P15-C 表单 B 信息顺序：① 往来方与运输主体 → ② 商品明细 → ③ 补充信息（默认折叠）。
+ * 吸底栏常驻视口底部；页面零横滚，明细表内允许横滚。颜色与间距只用 token。
+ */
 .receipt-editor {
+  /* 固定顶栏高度（components/app-header/style.css：ProLayout mix header 48px = 3rem）。 */
+  --receipt-app-header: 3rem;
   max-width: 1400px;
   margin-inline: auto;
   width: 100%;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* 内容少时也把吸底栏压在视口底部（1280×800 栏顶 y ≥ 720px）。 */
+  min-height: calc(100dvh - var(--receipt-app-header));
+}
+.receipt-editor > .ant-pro-grid-content,
+.receipt-editor > .ant-pro-grid-content > .ant-pro-grid-content-children,
+.receipt-editor > .ant-pro-grid-content > .ant-pro-grid-content-children > .ant-pro-page-container-children-container {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+/* 吸底栏自己承担底部留白，避免栏下多出一段空白。 */
+.receipt-editor .ant-pro-page-container-children-container {
+  padding-block-end: 0;
 }
 .receipt-editor h1,
 .receipt-editor h2 {
@@ -20,14 +42,17 @@
 .receipt-editor form {
   --receipt-bar: calc(var(--wms-space-16) * 4);
   background: var(--wms-color-background);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
 }
 .receipt-section {
-  padding: var(--wms-space-24);
+  padding: var(--wms-space-16) var(--wms-space-24);
   background: var(--wms-color-surface);
   border-radius: var(--wms-radius-card);
 }
 .receipt-section + .receipt-section {
-  margin-block-start: var(--wms-space-16);
+  margin-block-start: var(--wms-space-8);
 }
 .receipt-context {
   display: flex;
@@ -39,21 +64,7 @@
   font-size: var(--wms-font-size-card-title);
   line-height: var(--wms-line-height-card-title);
   font-weight: var(--wms-font-weight-semibold);
-  margin-block-end: var(--wms-space-16);
-}
-.receipt-card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin-block-end: var(--wms-space-8);
-}
-.receipt-card-title h2 { margin: 0; }
-.receipt-group + .receipt-group { margin-block-start: var(--wms-space-24); }
-.receipt-group h3 {
-  margin: 0 0 var(--wms-space-4);
-  font-size: var(--wms-font-size-body);
-  line-height: var(--wms-line-height-body);
-  font-weight: var(--wms-font-weight-semibold);
 }
 .receipt-fields {
   display: grid;
@@ -76,20 +87,17 @@
   display: flex;
   align-items: center;
   gap: var(--wms-space-16);
-}
-.receipt-editor .receipt-section:last-of-type {
-  margin-block-end: var(--receipt-bar);
-}
-.receipt-submit {
   justify-content: space-between;
   box-sizing: border-box;
   position: sticky;
   bottom: 0;
   z-index: 2;
   min-height: var(--receipt-bar);
+  margin-block-start: auto;
   padding: var(--wms-space-8) var(--wms-space-16);
   background: var(--wms-color-surface);
   border-block-start: 1px solid var(--wms-color-border);
+  box-shadow: var(--receipt-shadow);
 }
 .receipt-totals {
   display: flex;
@@ -99,23 +107,14 @@
 .receipt-submit .receipt-totals {
   align-items: baseline;
   flex-wrap: wrap;
+  margin-inline-start: auto;
   font-size: var(--wms-font-size-card-title);
 }
-.receipt-submit .receipt-totals span { font-weight: var(--wms-font-weight-semibold); }
-@media (max-width: 1280px) {
-  .receipt-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.receipt-submit .receipt-totals span {
+  font-weight: var(--wms-font-weight-semibold);
 }
-@media (max-width: 767px) {
-  .receipt-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 767px) {
-  .receipt-submit {
-    flex-wrap: wrap;
-  }
+.receipt-editor .receipt-section:last-of-type {
+  margin-block-end: var(--receipt-bar);
 }
 .receipt-table-scroll {
   overflow-x: auto;
@@ -143,8 +142,12 @@
   padding-block: var(--wms-space-8);
   scroll-margin-bottom: var(--receipt-bar);
 }
-.receipt-line [role='cell'] { min-width: 0; }
-.receipt-line .ant-form-item { margin: 0; }
+.receipt-line [role='cell'] {
+  min-width: 0;
+}
+.receipt-line .ant-form-item {
+  margin: 0;
+}
 .receipt-line .ant-form-item-label {
   position: absolute;
   width: 1px;
@@ -152,37 +155,141 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.receipt-line .ant-select { width: 100%; }
-.receipt-line .ant-input-number { width: 100%; }
+.receipt-line .ant-select,
+.receipt-line .ant-input-number {
+  width: 100%;
+}
+.receipt-actions {
+  display: flex;
+}
+.receipt-actions .ant-btn {
+  color: var(--wms-color-text-secondary);
+}
+.receipt-actions .receipt-delete:not(:disabled):hover,
+.receipt-inactive {
+  color: var(--wms-color-error);
+}
+.receipt-columns > :is(:nth-child(3), :nth-child(4)),
+.receipt-line .ant-input-number-input {
+  text-align: right;
+}
+.receipt-fields .ant-picker,
+.receipt-fields .ant-select,
+.receipt-fields .ant-input-affix-wrapper {
+  width: 100%;
+}
+.receipt-editor :is(.ant-picker, .ant-select, .ant-input:not(textarea), .ant-input-number) {
+  border-radius: var(--wms-radius-control);
+}
+.receipt-section > .ant-form-item {
+  margin: var(--wms-space-8) 0 0;
+}
+.receipt-fields .ant-form-item-control-input-content:has(> .ant-select + .ant-btn) {
+  display: block;
+}
+.receipt-fields .ant-form-item-control-input-content > .ant-select {
+  width: 100%;
+}
+
+/* ③ 补充信息：折叠标题 + 一行只读摘要；展开后不放大小标题，保持密度。 */
+.receipt-supplement {
+  padding-block: var(--wms-space-8);
+}
+.receipt-supplement .ant-collapse-header {
+  align-items: center;
+  padding: var(--wms-space-8) 0;
+}
+.receipt-supplement .ant-collapse-header-text {
+  min-width: 0;
+}
+.receipt-supplement .ant-collapse-content-box {
+  padding: 0;
+}
+.receipt-supplement-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wms-space-8);
+}
+.receipt-supplement-title strong {
+  font-size: var(--wms-font-size-card-title);
+  font-weight: var(--wms-font-weight-semibold);
+}
+.receipt-supplement-summary {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+}
+.receipt-supplement-body {
+  padding-block-start: var(--wms-space-8);
+}
+.receipt-supplement .custom-field-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block-start: var(--wms-space-16);
+}
+.receipt-supplement .custom-field-form h5 {
+  margin: 0 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-body);
+}
 
 @media (max-width: 1280px) {
-  .receipt-table { min-width: 66rem; }
+  .receipt-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .receipt-supplement .custom-field-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.receipt-submit { box-shadow: var(--receipt-shadow); }
-.receipt-submit .receipt-totals { margin-inline-start: auto; }
-.receipt-actions { display: flex; }
-.receipt-actions .ant-btn { color: var(--wms-color-text-secondary); }
-.receipt-actions .receipt-delete:not(:disabled):hover, .receipt-inactive { color: var(--wms-color-error); }
-.receipt-columns > :is(:nth-child(3), :nth-child(4)), .receipt-line .ant-input-number-input { text-align: right; }
-.receipt-fields .ant-picker, .receipt-fields .ant-select, .receipt-fields .ant-input-affix-wrapper { width: 100%; }
-.receipt-editor :is(.ant-picker,.ant-select,.ant-input:not(textarea),.ant-input-number) { border-radius: var(--wms-radius-control); }
-.receipt-section > .ant-form-item { margin: var(--wms-space-8) 0 0; }
-@media (min-width: 1281px) {
-  .receipt-basic { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .receipt-group + .receipt-group { margin-block-start: var(--wms-space-8); }
-  .receipt-fields .ant-form-item-control-input-content { display: flex; align-items: center; flex-wrap: wrap; }
-  .receipt-fields .ant-form-item-control-input-content > .ant-select:has(+ .ant-btn) { flex: 1; }
+@media (max-width: 767px) {
+  .receipt-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .receipt-submit {
+    flex-wrap: wrap;
+  }
 }
-@media (min-width: 1281px) and (max-height: 850px) {
-  .receipt-editor .ant-page-header { padding-block: var(--wms-space-4); }
-  .receipt-context { flex-direction: row; gap: var(--wms-space-16); }
-  .receipt-group .ant-form-item-row { flex-flow: row nowrap; align-items: flex-start; }
-  .receipt-group .ant-form-item-label { flex: none; padding: var(--wms-space-4) var(--wms-space-8) 0 0; }
-  .receipt-group .ant-form-item-control { flex: 1; min-width: 0; }
-  .receipt-section h2 { margin-block-end: var(--wms-space-4); }
-}
-.receipt-fields .ant-form-item-control-input-content:has(> .ant-select + .ant-btn) { display: block; }
-.receipt-fields .ant-form-item-control-input-content > .ant-select { width: 100%; }
-@media (min-width: 1281px) and (max-height: 850px) {
-  .receipt-group .ant-form-item-label { min-width: 8em; text-align: left; }
+/*
+ * 矮视口（1280×800 等）压缩纵向占用：标签改为同行左侧、卡片与标题间距收紧。
+ * 只影响 .receipt-fields 内的字段，不动明细表行内字段。
+ */
+@media (min-width: 768px) and (max-height: 850px) {
+  .receipt-editor .ant-page-header {
+    padding-block: var(--wms-space-4);
+  }
+  .receipt-context {
+    flex-direction: row;
+    gap: var(--wms-space-16);
+  }
+  .receipt-editor .receipt-section {
+    padding-block: var(--wms-space-8);
+  }
+  .receipt-editor .receipt-section h2 {
+    margin-block-end: var(--wms-space-4);
+  }
+  .receipt-editor .receipt-fields .ant-form-item-row {
+    flex-flow: row nowrap;
+    align-items: flex-start;
+  }
+  .receipt-editor .receipt-fields .ant-form-item-label {
+    flex: none;
+    width: auto;
+    padding: var(--wms-space-4) var(--wms-space-8) 0 0;
+    white-space: nowrap;
+  }
+  .receipt-editor .receipt-fields .ant-form-item-label > label {
+    white-space: nowrap;
+  }
+  .receipt-editor .receipt-fields .ant-form-item-control {
+    flex: 1;
+    min-width: 0;
+  }
+  .receipt-editor .receipt-fields .ant-form-item-control-input-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wms-space-8);
+  }
+  .receipt-editor .receipt-fields .ant-form-item-control-input-content > :is(.ant-select, .ant-picker, .ant-input-affix-wrapper) {
+    flex: 1;
+    min-width: 0;
+  }
 }

@@ -7,6 +7,16 @@ export interface PreviewFact {
   value: ReactNode;
 }
 
+/**
+ * P15-A：预览里的有效数量文案。读不到就报「暂不可核验」并给重试，
+ * 不允许把未知画成 0 或「暂无」，也不允许回退成计划量。
+ */
+export const previewQuantityCopy = {
+  verifying: '正在核验有效数量…',
+  unverifiable: '暂不可核验',
+  failed: '有效数量暂不可核验，计划/已发/待发先不显示。',
+} as const;
+
 export interface PreviewLineColumn {
   key: string;
   title: string;
@@ -28,6 +38,8 @@ interface Props {
   lineTitle: string;
   lineColumns: PreviewLineColumn[];
   lineRows: Record<string, ReactNode>[];
+  /** 有效数量读不到时的显式提示（含重试），预览不得把未知画成 0 或「暂无」。 */
+  notice?: ReactNode;
   memo?: ReactNode;
   footer: ReactNode;
 }
@@ -50,6 +62,7 @@ export function ListPreviewDrawer({
   lineTitle,
   lineColumns,
   lineRows,
+  notice,
   memo,
   footer,
 }: Props) {
@@ -88,6 +101,7 @@ export function ListPreviewDrawer({
           />
         ) : (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            {notice}
             <Descriptions
               size="small"
               column={{ xs: 1, sm: 2, md: 2 }}

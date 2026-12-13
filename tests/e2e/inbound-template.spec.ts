@@ -1,7 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
+
+/**
+ * P15-C：随货单号/单据备注收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）。
+ * 模板带入或草稿恢复的已填值会自动展开；已在展开态时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
+async function collapseSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  if ((await header.getAttribute('aria-expanded')) === 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'false');
+}
 
 for (const entry of ['list', 'detail'] as const)
   test('从' + entry + '复制入库单，保留业务字段而不复用原单身份', async ({ page }) => {
@@ -42,6 +59,13 @@ for (const entry of ['list', 'detail'] as const)
       if (entry === 'list') await page.getByRole('button', { name: '更多 ▾' }).click();
       await page.getByRole('link', { name: entry === 'list' ? '复制为新单' : '以此单为模板新建', exact: true }).click();
       await expect(page).toHaveURL('/inbound/new?from=' + source.id);
+      // P15-C：模板带入的已填值自动展开补充信息；折叠再展开不丢值。
+      await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
+      await openSupplement(page);
+      await expect(page.getByLabel('随货单号（选填）')).toHaveValue('送货-样本');
+      await expect(page.getByLabel('单据备注（选填）')).toHaveValue('整单备注');
+      await collapseSupplement(page);
+      await openSupplement(page);
       await expect(page.getByLabel('随货单号（选填）')).toHaveValue('送货-样本');
       await expect(page.getByLabel('单据备注（选填）')).toHaveValue('整单备注');
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -74,7 +98,10 @@ for (const entry of ['list', 'detail'] as const)
       expect(copyKey).not.toBe(sourceKey);
       expect(copy.receiptNo).not.toBe(source.receiptNo);
       await expect(page).toHaveURL('/inbound/' + copy.id);
-      await page.locator('summary').filter({hasText:'单据信息'}).click();
+      // P15-D：详情「单据信息」默认只显示前 6 行，随货单号在第 7 行，需先「展开全部」。
+      const info = page.locator('details.object-information');
+      await info.locator('summary').click();
+      await info.getByRole('button', { name: '展开全部', exact: true }).click();
       await expect(page.getByText('送货-样本', { exact: true })).toBeVisible();
       expect(new Set([...source.lines, ...copy.lines].map((row) => row.id)).size).toBe(3);
       expect(await fingerprint()).toEqual(before);

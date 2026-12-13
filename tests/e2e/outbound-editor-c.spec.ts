@@ -1,8 +1,18 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { detailSchema } from '@wms/contracts';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
 import { inputShipment, shipmentOrder } from './shipment-ui-helpers';
+
+/**
+ * P15-C：单据备注收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）；填该区字段前先展开。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
 
 test('新建计划保留同商品两行并以两行合计进入详情', async ({ page }) => {
   await page.goto('/outbound/new');
@@ -52,18 +62,26 @@ for (const width of [1440, 1280])
     expect(shipped.status()).toBe(200);
     await page.goto('/outbound/' + order.id + '/edit');
     const row = page.getByRole('table', { name: '计划明细' }).getByRole('row').last();
-    await expect(row).toContainText('有效已发 6 · 待发 4');
-    await expect(row).toContainText('有效已发 1.8000 · 待发 1.2000');
+    // P15-C：逐行余额与下限合并为明细表下方的同一条跨行提示（P15_SPEC §5⑤/2.1）。
+    const notice = page.locator('.plan-partial-notice');
+    await expect(notice).toContainText('第 2 行计划 10 包 / 3.0000 吨');
+    await expect(notice).toContainText('有效已发 6 包 / 1.8000 吨');
+    await expect(notice).toContainText('待发 4 包 / 1.2000 吨');
     await expect(page.getByRole('button', { name: '添加商品' })).toHaveCount(0);
+    const primary = page.getByRole('button', { name: '保存修改' });
     for (const [label, invalid, valid] of [
       ['计划包数', '5', '9'],
       ['计划吨数', '1.7', '2.5'],
     ] as const) {
       const field = row.getByLabel(label, { exact: true });
       await field.fill(invalid);
-      await page.getByRole('button', { name: '保存修改' }).click();
-      await expect(field).toBeFocused();
-      const error = row.getByText('第 2 行' + label + '不能小于已发数量');
+      // 低于有效已发：唯一主操作禁用，跨行提示转 error 并保持可见（不被吸底栏遮挡）。
+      await expect(primary).toBeDisabled();
+      await expect(notice).toContainText('计划数量低于有效已发，暂不能保存');
+      await expect(notice).toContainText('第 2 行计划不得低于有效已发 6 包 / 1.8000 吨');
+      const error = notice.getByText('第 2 行计划不得低于有效已发 6 包 / 1.8000 吨', { exact: true });
+      // 跨行提示在明细表下方（两行明细时可能在首屏之下），滚到视口中部后再断言「可见且不被吸底栏遮挡」。
+      await notice.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await expect(error).toBeInViewport({ ratio: 1 });
       const footer = await page.locator('.receipt-submit').boundingBox();
       const errorBox = await error.boundingBox();
@@ -72,6 +90,8 @@ for (const width of [1440, 1280])
       if (label === '计划包数')
         await page.screenshot({ path: `.local/evidence/outbound-editor-c/edit-${width}.png`, animations: 'disabled' });
       await field.fill(valid);
+      await expect(primary).toBeEnabled();
+      await expect(notice).toContainText('按新计划试算（未提交本单）');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     await page.getByRole('button', { name: '保存修改' }).click();
@@ -116,6 +136,7 @@ test('编辑保存丢响应后轮询已更新，仍按原键原正文重试', as
   const order = await shipmentOrder(page);
   const path = '/api/v1/outbound/' + order.id;
   await page.goto('/outbound/' + order.id + '/edit');
+  await openSupplement(page);
   await page.getByLabel('单据备注（选填）', { exact: true }).fill('本车计划已核对');
   const sent: { key: string | undefined; body: string | null }[] = [];
   let savedRevision = 0;

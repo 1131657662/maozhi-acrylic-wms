@@ -2,7 +2,7 @@ import { RequestError } from '../../components/RequestError';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { RefSelectProps } from 'antd/es/select';
 import { Button, Select, Tooltip, Typography } from 'antd';
-import { ownerDisplayNote, type MasterCatalog } from '@wms/contracts';
+import { ownerDisplayNote, type MasterCatalog, type MasterItem } from '@wms/contracts';
 import { MasterLabel } from './master-label';
 import { useMasterOptions } from './use-master-options';
 import { useMasterItem } from './use-master-item';
@@ -29,9 +29,26 @@ interface Props {
   owner?: string[];
   /** P8-F：从单据行新建商品时预填并锁定当前货主，保存后自动选用。 */
   createOwnerCode?: string;
+  /**
+   * P15-B：商品按内部 UUID（id）关联时用 id 作值（批次抽屉、作业设置的商品覆盖）；
+   * 单据行仍用 code，默认保持 code 不变。
+   */
+  valueField?: 'code' | 'id';
+  /** P15-B：在商品抽屉内新建分类时走抽屉内步骤，不叠第二层抽屉。 */
+  onRequestCreate?: () => void;
 }
-export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, owner, createOwnerCode, ...props }: Props) {
+export function MasterSelect({
+  catalog,
+  dropdownCreateLabel,
+  canCreate = true,
+  owner,
+  createOwnerCode,
+  valueField = 'code',
+  onRequestCreate,
+  ...props
+}: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
+  const valueOf = (item: MasterItem) => (valueField === 'id' ? (item.id ?? item.code) : item.code);
   // P5-3：商品选择器展示列按该货主当前能力的结果字段顺序；未配置时保持「规格」单列。
   const effective = useOwnerCapabilityEffective(catalog === 'products' ? owner?.[0] : undefined);
   const resultFields = effective.data?.search.resultFields ?? [];
@@ -91,12 +108,12 @@ export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, o
     event.stopPropagation();
     action.focus();
   }
-  const rows = new Map([...(selected ? [selected] : []), ...candidates].map((item) => [item.code, item]));
+  const rows = new Map([...(selected ? [selected] : []), ...candidates].map((item) => [valueOf(item), item]));
   const current = rows.get(props.value ?? '');
   // 商品（P2-1）的 code 是内部 UUID，只在内部关联；候选与回显都不展示。
   const showCode = (code: string, hidden: boolean) => !hidden && !isInternalProductCode(code);
   const options = candidates.map((item) => ({
-    value: item.code,
+    value: valueOf(item),
     label: <>{showCode(item.code, hideCode) ? `${item.name} · ${item.code}` : item.name}</>,
     'aria-label': showCode(item.code, hideCode) ? `${item.name} · ${item.code}` : item.name,
   }));
@@ -180,17 +197,19 @@ export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, o
               } />}
               <SelectFooter page={search.query.page} total={enabled && !loading && !list.error ? list.data?.total ?? 0 : 0}
                 changePage={next => { select.current?.scrollTo(0); search.changePage(next); }}
-                createLabel={props.disabled || !canCreate ? undefined : dropdownCreateLabel} onCreate={() => { changeOpen(false); setCreating(true); }} />
+                createLabel={props.disabled || !canCreate ? undefined : dropdownCreateLabel}
+                onCreate={() => { changeOpen(false); if (onRequestCreate) onRequestCreate(); else setCreating(true); }} />
             </div>
           )}
         />
       </Tooltip>
       {!dropdownCreateLabel && !props.disabled && canCreate && (
-        <Button type="link" onClick={() => setCreating(true)}>
+        <Button type="link" onClick={() => (onRequestCreate ? onRequestCreate() : setCreating(true))}>
           {t.newItem}
         </Button>
       )}
-      {creating &&
+      {!onRequestCreate &&
+        creating &&
         (catalog === 'products' ? (
           <ProductEditor
             editing={null}
@@ -198,7 +217,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, o
             onClose={() => setCreating(false)}
             onSaved={(item) => {
               setCreating(false);
-              props.onChange?.(item.code);
+              props.onChange?.(valueOf(item));
               window.setTimeout(() => select.current?.focus(), 0);
             }}
           />
@@ -209,7 +228,7 @@ export function MasterSelect({ catalog, dropdownCreateLabel, canCreate = true, o
             onClose={() => setCreating(false)}
             onSaved={(item) => {
               setCreating(false);
-              props.onChange?.(item.code);
+              props.onChange?.(valueOf(item));
               window.setTimeout(() => select.current?.focus(), 0);
             }}
           />

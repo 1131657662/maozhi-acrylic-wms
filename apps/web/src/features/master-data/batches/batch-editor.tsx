@@ -1,5 +1,6 @@
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
+import { useEffect } from 'react';
 import {
   DrawerForm,
   ProForm,
@@ -8,7 +9,7 @@ import {
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
-import { App, Form, Typography } from 'antd';
+import { Alert, App, Button, Form, Typography } from 'antd';
 import { shanghaiToday, type BatchItem } from '@wms/contracts';
 import { notifyError } from '../../../api/error-events';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
@@ -18,6 +19,7 @@ import { MasterSelect } from '../select';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from '../copy';
 import { batchCopy } from './copy';
 import { useCreateBatch, useUpdateBatch } from './use-batches';
+import { useMasterItem } from '../use-master-item';
 import { CustomFieldForm } from '../../custom-fields/fields';
 import { CustomFieldHistory } from '../../custom-fields/values';
 import { customFieldPayload } from '../../custom-fields/format';
@@ -73,8 +75,18 @@ export function BatchEditor({
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
   const ownerCode = Form.useWatch('ownerCode', form) as string | undefined;
+  const productId = Form.useWatch('productId', form) as string | undefined;
   const productionDate = Form.useWatch('productionDate', form) as Dayjs | null | undefined;
   const future = Boolean(productionDate?.isValid() && productionDate.format('YYYY-MM-DD') > shanghaiToday());
+  // P15-B：表单值必须能被商品档案核实（id 与 code 不是同一标识），否则不允许保存。
+  const productCheck = useMasterItem('products', productId);
+  const productUnverified = Boolean(productId) && !productCheck.isSuccess;
+  useEffect(() => {
+    // 商品详情是异步读取的：锁定的货主/商品晚到时补进表单，避免一直停在“加载中”。
+    if (!lockParties) return;
+    if (initialOwnerCode) form.setFieldValue('ownerCode', initialOwnerCode);
+    if (initialProductId) form.setFieldValue('productId', initialProductId);
+  }, [form, lockParties, initialOwnerCode, initialProductId]);
   async function save(values: BatchFormValues): Promise<boolean> {
     try {
       const body = {
@@ -122,7 +134,7 @@ export function BatchEditor({
       drawerProps={{ destroyOnHidden: true, onClose: () => void draft.leave(onClose) }}
       onFinish={(values) => lock.run(() => save(values))}
       submitter={{
-        submitButtonProps: lock.button,
+        submitButtonProps: { ...lock.button, disabled: lock.busy || productUnverified },
         searchConfig: { submitText: lock.text(t.save), resetText: t.cancel },
         onReset: () => void draft.leave(onClose),
       }}
@@ -158,9 +170,27 @@ export function BatchEditor({
           disabled={Boolean(editing) || (lockParties && Boolean(initialProductId)) || !ownerCode}
           owner={ownerCode ? [ownerCode] : undefined}
           createOwnerCode={ownerCode}
+          valueField="id"
           dropdownCreateLabel="新建商品"
         />
       </ProForm.Item>
+      {productCheck.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title={t.productUnverified}
+          action={
+            <Button size="small" onClick={() => void productCheck.refetch()}>
+              {t.retry}
+            </Button>
+          }
+        />
+      )}
+      {productCheck.isSuccess && (
+        <Typography.Text type="secondary">
+          {t.productVerified(productCheck.data.name, productCheck.data.model ?? null)}
+        </Typography.Text>
+      )}
       <ProFormText
         name="batchNo"
         label={batchCopy.batchNo}

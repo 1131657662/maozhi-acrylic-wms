@@ -124,7 +124,32 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
   return (
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
-      <ShipmentMetrics order={order} data={shipments} />
+      <ShipmentMetrics order={order} data={shipments} error={shipmentError} onRetry={() => void reload()} />
+      {/* P15-D B 顺序①：摘要之后先给「本次发货」动作入口（清点工作台/按扫码预填/更多），再进商品明细。 */}
+      <section className="outbound-dispatch" data-testid="dispatch-card" aria-label={text.dispatch}>
+        <div className="receipt-audit-heading">
+          <h2>{text.dispatch}</h2>
+          {!entering && shipments && (
+            <Typography.Text type="secondary">
+              {copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}
+            </Typography.Text>
+          )}
+        </div>
+        <DispatchFacts data={shipments} />
+        <div data-testid="document-bottom-actions" style={{ position: 'relative' }}>
+          <Flex wrap gap="small" align="center">
+            {shipments && !entry && !readOnly && <Workbench order={order} prefill={prefill} />}
+            {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
+            <ShipmentMoreActions order={order} readOnly={readOnly} data={shipments} />
+            {!remaining && shipments && editable && !entry && (
+              <Typography.Text type="secondary">{text.completeHint}</Typography.Text>
+            )}
+          </Flex>
+        </div>
+        {shipments && <ClosureEvidence data={shipments} />}
+        {/* 终态回执常显：撤销/作废后即使更多入口隐藏，也要能读到闭环原因与时间。 */}
+        <LifecyclePanel kind="outbound" id={order.id} readOnly />
+      </section>
       <section className="object-main" ref={region} id={dispatchAnchor} tabIndex={-1} aria-label={text.actual}>
         <h2>{copy.items}</h2>
         {shipmentError && <RequestError error={shipmentError} retry={() => void reload()} />}
@@ -165,28 +190,6 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
       </section>
 
       <div className="object-sections">
-        <section className="outbound-dispatch" data-testid="dispatch-card">
-          <div className="receipt-audit-heading" style={{ marginBottom: 8 }}>
-            <h2>{text.dispatch}</h2>
-            {!entering && shipments && (
-              <Typography.Text type="secondary">{copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}</Typography.Text>
-            )}
-          </div>
-          <DispatchFacts data={shipments} />
-          <div data-testid="document-bottom-actions" style={{ position: 'relative' }}>
-            <Flex wrap gap="small" align="center">
-              {shipments && !entry && !readOnly && <Workbench order={order} prefill={prefill} />}
-              {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
-              <ShipmentMoreActions order={order} readOnly={readOnly} data={shipments} />
-              {!remaining && shipments && editable && !entry && (
-                <Typography.Text type="secondary">{text.completeHint}</Typography.Text>
-              )}
-            </Flex>
-          </div>
-          {shipments && <ClosureEvidence data={shipments} />}
-          {/* 终态回执常显：撤销/作废后即使更多入口隐藏，也要能读到闭环原因与时间。 */}
-          <LifecyclePanel kind="outbound" id={order.id} readOnly />
-        </section>
         <div
           ref={records}
           tabIndex={-1}

@@ -95,3 +95,25 @@ export const businessCopy = {
   stocktakeVoidDrawer1: '开始时库存和实盘记录保留。作废后不能重开，需要时新建盘点；该仓恢复确认。',
   webExportsPanel1: '导出列顺序：',
 } as const;
+
+/**
+ * P15-B：导出抽屉的用户文案。
+ * 只描述业务结果与当前范围，不写“验收目标”等内部说明或开发阶段。
+ */
+export const webExportCopy = {
+  open: '导出',
+  drawerTitle: '导出当前列表',
+  intro: '跟随当前筛选、排序及可见列。生成后可核对本次范围合计，再下载完整文件。',
+  reportNote:
+    '附页“收发存对账”与屏幕的全部仓品日期区间一致，不受明细方向筛选影响；主表只合计所选方向及导出范围，期初、期末不跨月相加。',
+  schemaGroup: '导出数据结构',
+  schemaSummary: '单据汇总',
+  schemaMatched: (total: number) => `命中明细 · ${total} 行`,
+  formatGroup: '导出格式',
+  formatXlsx: 'XLSX',
+  formatCsv: 'CSV',
+  generate: (format: string) => `生成 ${format}`,
+  runningHint: '生成期间可关闭面板继续操作列表；重新打开可查看进度。一次只运行一个导出任务。',
+  retryProgress: '重试查询进度',
+  preservedHint: '筛选和选择已保留。列表变化时请关闭面板，刷新核对后重试。',
+} as const;

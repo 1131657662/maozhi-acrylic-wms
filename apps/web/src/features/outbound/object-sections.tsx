@@ -8,6 +8,7 @@ import { CorrectionDrawer } from '../corrections/drawer';
 import { useOpenCorrection } from '../corrections/use-open-correction';
 import { LifecycleDrawer } from '../document-lifecycle/drawer';
 import { lifecycleKeys } from '../document-lifecycle/keys';
+import { blockerSummary } from '../document-lifecycle/reason-copy';
 import { useIsAdmin } from '../auth/role-gate';
 import { formatTime } from '../../lib/format-time';
 import { spacing } from '../../theme/design-tokens';
@@ -89,7 +90,9 @@ export function ShipmentMoreActions({ order, readOnly, data }: MoreProps) {
       </div>
     ) : null,
   ].filter(Boolean);
-  const blocked = preview?.blockers.length ? preview.blockers.map((item) => item.message).join('；') : '';
+  // P15-B2：阻断原因按 code 走 document-lifecycle 的共用中文映射，不直拼服务端 message
+  // （message 可能带仓库/货主/商品内部标识与流水号）。
+  const blocked = preview?.blockers.length ? blockerSummary(preview.blockers) : '';
   return (
     <>
       <Popover
@@ -186,7 +189,11 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
         )}
       />
       <details className="object-information">
-        <summary>{t.metadata}</summary>
+        <summary>
+          {t.metadata}
+          {' · '}
+          {t.fieldCount(fields.length)}
+        </summary>
         <dl className="object-meta">
           {fields.map(([label, value]) => (
             <div key={label}>

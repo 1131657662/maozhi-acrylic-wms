@@ -19,6 +19,10 @@ function evidence(name: string, value: unknown) {
 async function prepare(page: Page) {
   await fillReceipt(page);
   const memo = `B防重复-${randomUUID()}`;
+  // P15-C：单据备注收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2），先展开再填。
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
   await page.getByLabel('单据备注（选填）', { exact: true }).fill(memo);
   return memo;
 }

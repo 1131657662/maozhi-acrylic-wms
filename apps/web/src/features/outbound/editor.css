@@ -11,10 +11,25 @@
 .plan-editor .receipt-line :is(input, textarea) {
   scroll-margin-block: var(--receipt-bar);
 }
-.plan-editor .plan-balance {
-  display: block;
-  color: var(--wms-color-text-secondary);
-  font-size: var(--wms-font-size-auxiliary);
+.plan-editor .receipt-fields .ant-picker {
+  width: 100%;
+}
+/* P15-C ⑩：库存读取失败与真实零库存分开显示，失败给重试入口。 */
+.plan-stock-error {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-4);
+  color: var(--wms-color-error);
+}
+/* P15-C：部分发货的下限与差额合并为一条跨行提示，位于明细表下方（滚动可见）。 */
+.plan-partial-notice {
+  margin-block-start: var(--wms-space-16);
+}
+.plan-partial-list {
+  display: grid;
+  gap: var(--wms-space-4);
+  margin: 0;
+  padding-inline-start: var(--wms-space-16);
   font-variant-numeric: tabular-nums;
 }
-.plan-editor .receipt-fields .ant-picker { width: 100%; }

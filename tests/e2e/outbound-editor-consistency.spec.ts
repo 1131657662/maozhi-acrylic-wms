@@ -5,7 +5,19 @@ import { test } from './list-test';
 
 const memoLabel = '单据备注（选填）';
 
+/**
+ * P15_SPEC §2.1/§2.2（DECISION_LOG P15-2/P15-3）：柜号与单据备注收进默认折叠的「补充信息」，
+ * 首屏只剩 ① 往来方/运输。断言/填值前先展开；已在展开态（如编辑态回填）时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function checkLabels(page: Page) {
+  await openSupplement(page);
   await expect(page.getByLabel(memoLabel, { exact: true })).toHaveAttribute(
     'maxlength',
     String(DOCUMENT_EXTRA_LIMITS.memo),
@@ -71,6 +83,9 @@ test('下拉建档回填当前字段与第二行商品，保存及编辑保留�
   const vehicleNo = '苏F80807',
     memo = '双行出库计划';
   await page.goto('/outbound/new');
+  // 首屏：补充信息默认折叠，柜号与单据备注不可见（旧断言依赖的「首屏可见」已被 P15 取代）。
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('label').filter({ hasText: /^柜号$/ })).toBeHidden();
   await checkLabels(page);
   await expect(page.getByRole('button', { name: '新增基础资料' })).toHaveCount(0);
   // P1-3 (Q21): the plan requires an explicit owner before customer/warehouse.
@@ -106,6 +121,8 @@ test('下拉建档回填当前字段与第二行商品，保存及编辑保留�
   });
   await expect(page).toHaveURL('/outbound/' + saved.id);
   await page.goto('/outbound/' + saved.id + '/edit');
+  // 编辑态：已回填的单据备注使补充信息自动展开，值不丢。
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
   await checkLabels(page);
   await expect(page.getByLabel(memoLabel)).toHaveValue(memo);
   await expect(page.getByRole('combobox', { name: /^(客户|仓库|商品)$/ })).toHaveCount(0);

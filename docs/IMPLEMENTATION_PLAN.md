@@ -1,5 +1,22 @@
 # 四端重建 / 第一里程碑
 
+## P15 入出库 v4（2026-12-13 requirements 定稿；**实现/独立验证/复审完成，待用户批准合并；未合并、未 push、未跑组级 L3**）
+
+- **起点与分支**：基线 `master a5b5cd78`（P14 已收口），分支 `codex/p15-inbound-outbound-v4`，工作区 `D:\maozhi-acrylic-wms`；迁移最新 **059**，**本批无迁移**（下一号 060 不启用）。**T1 只改 docs，不写产品代码/测试/迁移、不合并/不 push。**
+- **依据**：`.local/evidence/io-20261213/DEEP-REVIEW.md`（2026-12-13 深度复查，109 行，逐项诊断 + 源码行号）与同目录 `REPORT.md`、`COMPONENTS.md`、`geometry.json`/`B-stats.json` 及两档截图；该目录**不进 Git**，规格只引用相对路径与已登记结论。
+- **规格**：[P15_SPEC.md](P15_SPEC.md)（范围、B 顺序与几何、有效量唯一来源与样本口径、十项组件修复、不做项、P15-OPEN-1）；页面版式 `PAGE_REDESIGN_SPEC`「入出库 v4 P15 最终态」；交互 `WEB_UX_SPEC` §14.18；表单旧顺序 `INBOUND_OUTBOUND_LIST_REDESIGN` §7.9.5（**已废弃**）与 §7.11（**已修订**）；决策 `DECISION_LOG` P15-1…P15-10 / P15-OPEN-1。
+
+| 项 | 内容 |
+|---|---|
+| 范围 | ①三张表单 `/inbound/new`、`/outbound/new`、`/outbound/:id/edit` 改 B 信息顺序 + 补充信息折叠；②两页详情 `/inbound/:id`、`/outbound/:id` 改 B 信息顺序 + 入库详情六列改业务宽度自适应 + 1280 单栏；③出库计划/有效已发/待发**全站同源**（列表行、只读预览、清点工作台、本次作业清单、详情、复核），禁止前端相减；④十项组件修复（单抽屉 step、批次入口唯一、批次回显、件重 Enter、行删除确认、角色入口、下拉宽度、技术文案、原因中文映射、库存失败≠零）；⑤列表/预览/导出/批量撤销的文案与入口按上述逐条修正。**列表布局结论不变（入库 A / 出库 B）**。 |
+| 涉及文件（预期） | `docs/P15_SPEC.md`（新）、`docs/PAGE_REDESIGN_SPEC.md`、`docs/INBOUND_OUTBOUND_LIST_REDESIGN.md`、`docs/WEB_UX_SPEC.md`、`docs/DECISION_LOG.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/PRODUCT_MASTER.md`（T1 文档）；实现期预期 `apps/web/src/features/{inbound,outbound,scan-workbench,work-list,master-data,document-lines,outbound/p5-1,web-exports}/**`、`apps/web/src/components/BusinessList/**`、`apps/web/src/pages/{inbound,outbound}/**`，以及 `apps/api/src/features/{web-lists,outbound,document-lifecycle}/**` **仅在需要修同源读模型或公众文案时**；`packages/contracts` 不新增行为变更。实际清单以实现提交 diff 为准。 |
+| 必须守住的不变量 | **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7** 不变；**无迁移**（迁移文件与 059 零 diff）；不改库存写链、确认口径、审计口径、库存键/桶键/`stock_journal`；不改列偏好 key 与保存视图 `schemaVersion`；不新增路由（含隐藏）/侧栏/权限点/角色；不引入新 UI 库/字体；零「供应商」、零库值/内部标识；列表/预览不确认、不发货；确认入账与确认发货仍是唯一库存写入点；PDA/小程序零改动。 |
+| 验收 | 逐项见 `P15_SPEC` §8.2 A1–A8：表单 B 顺序与折叠规则；1280×800 第一行 top ≤ 520 / bottom ≤ 700 / 内容可用高度 ≥ 720，1440 三列 / 1280 两列、页面零横滚；详情 B 顺序与入库详情货主+仓库同时完整、1280 单栏；有效量六处一致（`CK-20261112-005` = 100/80/20，短关 100/80/0，失败「暂不可核验」+ 重试、真实 0 显示 0）；组件十项逐条过；`operator` 无「数量更正」/admin 有；客户必填**未改**且 P15-OPEN-1 双登记。验证分层：L0 `check:preflight` + L2 `build` + 定向 API/单测 + L1 受影响 E2E（`--base=origin/master`；`pages/`/`components/` 触发 `all` 时按合同定向 spec 集并记录清单）；**不跑完整 test/E2E**（留组级 L3）；1440/1280 真实构建后截图存 `.local/evidence/p15/`（不进 Git）。 |
+| 不做项 | 客户必填规则（P15-OPEN-1 待对齐，另批核对接口/DB/默认客户/编辑锁定/导出与报表）；迁移；新路由（含隐藏）/侧栏/权限点/角色；新 UI 库/字体/图表库；库存写链、确认口径、审计口径；列表信息架构重做；数量/单位口径变更；PDA/小程序；合并/推送/预览重建。 |
+| 预计提交数 | **4–6 笔**（T1 规格与台账 → T2 有效量同源 + 十项组件修复 → T3 三表单 B 顺序 → T4 两详情 B 顺序与自适应宽度 → T5 独立验证/L2 收口；必要时 T6 修复）。由队长协调提交，成员不自行提交；合并与推送须用户另行确认。 |
+
+**执行状态（2026-12-13 收口）**：实现完成（工作区 **81 tracked + 3 新增**，`git diff --stat origin/master` = **+2253 / −609**；`apps/api/migrations/`、`packages/contracts/`、`apps/web/src/components/ui/`、`routes.ts`、侧栏/权限点**零 diff**，`apps/api/src` 零改动）。验证：L0 `check:preflight` exit 0（32.3s，禁用词 0 / 新增 token 0）、`npm run build` exit 0（58.1s）、定向 API 单测 23/23、定向 E2E **16 spec / 72 passed / 0 failed**（552.5s，`--workers=1 --retries=0`）。复审 **verdict=pass**（RV-01…RV-04 关闭，RV-05 为已接受 residual）。验收与残余项见 [P15_ACCEPTANCE.md](P15_ACCEPTANCE.md)；**未跑完整 `npm run test` / 完整 `npm run test:e2e`（L3 留合并队列）、未合并、未 push、未做现场/设备/生产验收**。客户必填规则仍待对齐（P15-OPEN-1），详情 API 原始 `actualPackages` 待对齐（P15-OPEN-2）。
+
 ## P14 数据看板 v2（2026-12-12 用户确认；2026-12-13 实现完成、L2 通过；L3 未全绿，用户环境例外接受，已合并 master `c2e54370` 并 push；预览 head `c2e54370`）
 
 - 基线 master=origin/master=`314a5691`，工作区 `.local/p14-work`，分支 `codex/p14-dashboard`。P7-2、P13已合并，迁移最高059，下一060本批不用。主工作区既有改动保持原状。

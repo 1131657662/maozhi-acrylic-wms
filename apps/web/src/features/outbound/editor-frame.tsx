@@ -52,7 +52,7 @@ function PlanTotals({ order }: { order?: Detail }) {
     : rows.reduce((n, l) => n + Math.round((l?.plannedWeightTonnes ?? 0) * 1_000_000), 0);
   return (
     <div className="receipt-totals" aria-live="polite">
-      <strong>{text.total}</strong>
+      <strong>{order?.status === 'partially_shipped' ? text.totalTrial : text.total}</strong>
       <span>{count} 行</span>
       <span>{packages} 包</span>
       <span>{tonnes(grams)} 吨</span>

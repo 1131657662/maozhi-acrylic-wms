@@ -10,8 +10,9 @@ const more = (page: import('@playwright/test').Page) =>
   page.getByTestId('document-bottom-actions').getByRole('button', { name: '更多', exact: true });
 
 /**
- * P8-D 出库详情：唯一吸底「开始本次发货」；短关/更正/撤销收进「更多」且不与主操作并排；
- * 录入态吸底变「确认本次发货」；1280/1440 单栏零横滚。
+ * P8-D / P15 出库详情：唯一吸底「开始本次发货」；短关/更正/撤销收进「更多」且不与主操作并排；
+ * P15 B 顺序把「本次动作」卡放到商品明细之前（DOM 顺序即键盘顺序）；录入态吸底变「确认本次发货」；
+ * 1280/1440 单栏零横滚。
  */
 test('P8-D 出库详情唯一吸底开始发货、危险动作进更多、双宽单栏', async ({ page }) => {
   const order = await shipmentOrder(page, true);
@@ -35,7 +36,7 @@ test('P8-D 出库详情唯一吸底开始发货、危险动作进更多、双宽
     await expect(page.getByRole('button', { name: '数量更正', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '完成发货', exact: true })).toHaveCount(0);
     await expect(more(page)).toBeVisible();
-    // 单栏：明细与操作卡同宽同左，页面不横滚。
+    // 单栏：操作卡与明细同宽同左，页面不横滚；P15 B 顺序要求「本次动作」卡整体在明细之前。
     const geometry = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const main = rect('.object-main'),
@@ -43,12 +44,12 @@ test('P8-D 出库详情唯一吸底开始发货、危险动作进更多、双宽
       return {
         aligned: Math.abs(main.left - dispatch.left) <= 1,
         width: Math.abs(main.width - dispatch.width) <= 1,
-        stacked: dispatch.top >= main.bottom,
+        actionFirst: dispatch.bottom <= main.top + 1,
         overflow: document.documentElement.scrollWidth - innerWidth,
         bar: document.querySelectorAll('.object-confirm').length,
       };
     });
-    expect(geometry).toEqual({ aligned: true, width: true, stacked: true, overflow: 0, bar: 1 });
+    expect(geometry).toEqual({ aligned: true, width: true, actionFirst: true, overflow: 0, bar: 1 });
     await page.screenshot({
       path: `.local/evidence/inbound-outbound-redesign/outbound-detail-${width}.png`,
       animations: 'disabled',
@@ -122,10 +123,10 @@ test('P8-D 完成发货仅待发为零时出现', async ({ page }) => {
 });
 
 /**
- * T12 / P8 B1 修复：首屏顺序 = 摘要 → 明细 → 本次发货 → 发货记录，趟次/历史/行余量折叠下移；
+ * T12 / P8 B1 / P15：首屏顺序 = 摘要 → 本次发货（本次动作）→ 明细 → 发货记录，趟次/历史/行余量折叠下移；
  * 开始下一趟/变更计划/结束行待发/短关/更正/撤销不与吸底主操作并排。
  */
-test('P8 B1 出库详情首屏见待发与本次发货，趟次折叠下移', async ({ page }) => {
+test('P8 B1 / P15 出库详情首屏见待发与本次发货，趟次折叠下移', async ({ page }) => {
   const order = await shipmentOrder(page, true);
   await page.goto(`/outbound/${order.id}`);
   await inputShipment(page, 10, '3');
@@ -155,18 +156,18 @@ test('P8 B1 出库详情首屏见待发与本次发货，趟次折叠下移', as
     await expect(page.locator('.object-confirm').getByRole('button', { name: /开始下一趟|变更计划|结束本行待发/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '开始下一趟' })).not.toBeInViewport();
     await expect(page.getByRole('button', { name: '变更计划' })).not.toBeInViewport();
-    // DOM 顺序：明细 → 本次发货 → 发货记录 → 趟次；趟次可折叠。
+    // DOM 顺序（P15 B 顺序）：本次发货（本次动作）→ 明细 → 发货记录 → 趟次；趟次可折叠。
     const ordering = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       return {
-        mainToCard: rect('[data-testid="dispatch-card"]').top > rect('.object-main').top,
+        cardBeforeMain: rect('[data-testid="dispatch-card"]').bottom <= rect('.object-main').top + 1,
         cardToRecords:
           rect('[data-testid="shipment-records-anchor"]').top > rect('[data-testid="dispatch-card"]').top,
         recordsToTrips:
           rect('[data-testid="trip-section"]').top > rect('[data-testid="shipment-records-anchor"]').top,
       };
     });
-    expect(ordering).toEqual({ mainToCard: true, cardToRecords: true, recordsToTrips: true });
+    expect(ordering).toEqual({ cardBeforeMain: true, cardToRecords: true, recordsToTrips: true });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
       path: `.local/evidence/inbound-outbound-redesign/outbound-detail-${width}.png`,

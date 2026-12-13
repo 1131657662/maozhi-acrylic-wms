@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Alert, Button, Collapse, Drawer, Flex, Select, Typography } from 'antd';
 import { BarcodeOutlined } from '@ant-design/icons';
-import { tonnes, type Detail } from '@wms/contracts';
+import { tonnes, type Detail, type ShipmentQuantity } from '@wms/contracts';
+import { shipmentLines, useShipments } from '../outbound/use-shipments';
 import { useCountingCommand } from './use-counting-command';
 import { CountingProgress } from './progress';
 import { CountingRecords } from './record-table';
@@ -30,17 +31,26 @@ function WorkbenchBody({
   close: () => void;
 }) {
   const products = [...new Map(order.lines.map((l) => [l.productCode, l])).values()];
+  // P15-A：目标行待发只认 shipments 有效量（计划 - 有效已发 - 已结束），不在前端用
+  // planned - actualPackages 自行相减；未读到或读取失败一律显示「暂不可核验」。
+  const shipments = useShipments(order.id);
+  const effective = shipmentLines(shipments.data);
   const lineRows = order.lines.map((line, index) => ({
     line,
     lineNo: index + 1,
-    remainingPackages: Math.max(0, line.plannedPackages - line.actualPackages),
-    remainingWeightGrams: Math.max(0, line.plannedWeightGrams - line.actualWeightGrams),
+    quantity: effective?.get(line.id),
   }));
   const [selected, setSelected] = useState(() => defaultLineId(lineRows));
   const current = lineRows.find((row) => row.line.id === selected) ?? null;
   const [expanded, setExpanded] = useState(false);
   const command = useCountingCommand(order.id);
   const editable = order.status === 'open';
+  const remainingText = (quantity: ShipmentQuantity | undefined) =>
+    quantity
+      ? text.lineRemaining(quantity.remainingPackages, tonnes(quantity.remainingWeightGrams))
+      : shipments.isPending
+        ? text.lineRemainingLoading
+        : text.lineRemainingUnavailable;
   return (
     <Drawer
       title={
@@ -58,6 +68,14 @@ function WorkbenchBody({
         <Alert type="info" title={text.notice} />
         {!editable && <Alert type="info" title={text.readonly} />}
         {editable && order.scanClosedAt && <Alert type="warning" title={text.closed} />}
+        {shipments.isError && (
+          <Alert
+            type="warning"
+            showIcon
+            title={text.effectiveUnavailable}
+            action={<Button onClick={() => void shipments.refetch()}>{text.retry}</Button>}
+          />
+        )}
         <CountingProgress id={order.id} />
         <label>{text.targetLine}</label>
         <Select
@@ -66,7 +84,7 @@ function WorkbenchBody({
           onChange={setSelected}
           disabled={command.busy}
           placeholder={text.targetLinePlaceholder}
-          options={lineRows.map(({ line, lineNo, remainingPackages, remainingWeightGrams }) => ({
+          options={lineRows.map(({ line, lineNo, quantity }) => ({
             value: line.id,
             label: (
               <>
@@ -80,9 +98,7 @@ function WorkbenchBody({
                   </>
                 )}
                 <br />
-                <Typography.Text type="secondary">
-                  {text.lineRemaining(remainingPackages, tonnes(remainingWeightGrams))}
-                </Typography.Text>
+                <Typography.Text type="secondary">{remainingText(quantity)}</Typography.Text>
               </>
             ),
           }))}
@@ -125,12 +141,13 @@ function WorkbenchBody({
 }
 
 /** 同品多行时不自动选首行；只有唯一商品行或唯一待发商品行才默认选中。 */
-function defaultLineId(rows: { line: Detail['lines'][number]; lineNo: number }[]): string {
+function defaultLineId(rows: { line: Detail['lines'][number]; lineNo: number; quantity?: ShipmentQuantity }[]): string {
   if (rows.length === 1) return rows[0]!.line.id;
   const counts = new Map<string, number>();
   for (const { line } of rows) counts.set(line.productCode, (counts.get(line.productCode) ?? 0) + 1);
+  // 待发未核验时不猜哪一行还有余量，等同品多行按未选中处理。
   const pending = rows.find(
-    ({ line }) => line.plannedPackages > line.actualPackages || line.plannedWeightGrams > line.actualWeightGrams,
+    ({ quantity }) => quantity && (quantity.remainingPackages > 0 || quantity.remainingWeightGrams > 0),
   );
   const candidate = pending ?? rows[0];
   return candidate && counts.get(candidate.line.productCode) === 1 ? candidate.line.id : '';

@@ -330,7 +330,8 @@ test('P3-3b2c 同桶键后续入库后撤销预览阻断并零写入', async ({ 
   expect(previewBody.blockers.map((blocker: { code: string }) => blocker.code)).toContain('DOWNSTREAM_DEPENDENCY');
 
   await page.goto(`/inbound/${first}`);
-  await expect(page.getByTestId('document-bottom-actions').getByText(/存在后续库存动作/)).toBeVisible();
+  // P15-B：阻断原因改由 document-lifecycle/reason-copy 的中文映射渲染，不再直拼服务端 message。
+  await expect(page.getByTestId('document-bottom-actions').getByText(/已有后续库存动作，禁止自动撤销/)).toBeVisible();
   await expect(page.getByRole('button', { name: '核对撤销误确认' })).toHaveCount(0);
   await screenshotWidths(page, 'p3-3b2c-inbound-bucket-blocked');
   expect(await bucketPieces(page, product.id)).toEqual([[305500, 2]]);

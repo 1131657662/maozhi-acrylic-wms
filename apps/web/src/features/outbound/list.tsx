@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
-import { Button, Tooltip } from 'antd';
+import { Alert, Button, Tooltip } from 'antd';
 import { ExportOutlined, WarningOutlined } from '@ant-design/icons';
 import {
   billTypeText,
@@ -13,8 +13,9 @@ import {
 } from '@wms/contracts';
 import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
+import { listFeedback } from '../../components/BusinessList/list-feedback';
 import { ListDetailButton, ListDetailLink } from '../../components/BusinessList/navigation';
-import { ListPreviewDrawer } from '../../components/BusinessList/preview-drawer';
+import { ListPreviewDrawer, previewQuantityCopy } from '../../components/BusinessList/preview-drawer';
 import { StatusTabs } from '../../components/BusinessList/status-tabs';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { DocumentConditions } from '../../components/BusinessList/document-conditions';
@@ -35,6 +36,7 @@ import { webListKeys } from '../web-lists/keys';
 import { outboundColumns } from './list-columns';
 import { useTripHints } from './p5-1/list-hints';
 import { outboundKeys } from './keys';
+import { shipmentLines, shipmentTotals } from './use-shipments';
 import { formatTime } from '../../lib/format-time';
 
 const NO_ROWS: WebOutboundRow[] = [];
@@ -161,12 +163,16 @@ function OutboundPreview({
   onClose: () => void;
   onClosed: () => void;
 }) {
-  const { data, isLoading, error, refetch } = useQuery({
-    ...outboundKeys.detail(row?.id ?? ''),
-    enabled: open && Boolean(row?.id),
-    staleTime: 30_000,
-  });
-  const order = data ?? row;
+  const id = row?.id ?? '';
+  const enabled = open && Boolean(id);
+  const detail = useQuery({ ...outboundKeys.detail(id), enabled, staleTime: 30_000 });
+  // P15-A：计划/有效已发/待发只认 shipments（服务端已套用更正差额、结束待发与终态门禁）。
+  // 详情接口的行/单 actualPackages 是原始批次量，不能充作有效已发。
+  const shipments = useQuery({ ...outboundKeys.shipments(id), enabled, staleTime: 30_000 });
+  const totals = shipmentTotals(shipments.data);
+  const lines = shipmentLines(shipments.data);
+  const order = detail.data ?? row;
+  const pending = shipments.isPending ? previewQuantityCopy.verifying : previewQuantityCopy.unverifiable;
   const dispatch = Boolean(row && !row.historyReadOnly && ['open', 'partially_shipped'].includes(row.status));
   return (
     <ListPreviewDrawer
@@ -175,9 +181,19 @@ function OutboundPreview({
       onClosed={onClosed}
       testId="outbound-preview"
       title={order?.orderNo ?? text.previewTitle}
-      loading={open && isLoading}
-      error={error}
-      onRetry={() => void refetch()}
+      loading={open && detail.isLoading}
+      error={detail.error}
+      onRetry={() => void detail.refetch()}
+      notice={
+        shipments.isError ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={previewQuantityCopy.failed}
+            action={<Button onClick={() => void shipments.refetch()}>{listFeedback.retry}</Button>}
+          />
+        ) : undefined
+      }
       facts={
         order
           ? [
@@ -189,8 +205,10 @@ function OutboundPreview({
               { label: '业务日期', value: order.effectiveBusinessDate ?? '—' },
               { label: documentExtraCopy.billType, value: billTypeText('outbound', order.billType) },
               {
-                label: '计划/已发/待发',
-                value: `${order.plannedPackages} / ${order.actualPackages} / ${order.remainingPackages} 包`,
+                label: '计划/有效已发/待发',
+                value: totals
+                  ? `${totals.plannedPackages} / ${totals.effectivePackages} / ${totals.remainingPackages} 包`
+                  : pending,
               },
             ]
           : []
@@ -199,22 +217,27 @@ function OutboundPreview({
       lineColumns={[
         { key: 'product', title: '商品/型号', width: 200 },
         { key: 'planned', title: '计划', width: 90, align: 'right' },
-        { key: 'actual', title: '已发', width: 90, align: 'right' },
+        { key: 'actual', title: '有效已发', width: 90, align: 'right' },
         { key: 'remaining', title: '待发', width: 90, align: 'right' },
       ]}
-      lineRows={(data?.lines ?? []).map((line) => ({
-        key: line.id,
-        product: [line.productName, line.productModel].filter(Boolean).join(' / '),
-        planned: `${line.plannedPackages} 包 / ${tonnes(line.plannedWeightGrams)} 吨`,
-        actual: `${line.actualPackages} 包 / ${tonnes(line.actualWeightGrams)} 吨`,
-        remaining: `${line.remainingPackages} 包 / ${tonnes(line.remainingWeightGrams)} 吨`,
-      }))}
-      memo={data?.memo}
+      lineRows={(detail.data?.lines ?? []).map((line) => {
+        const item = lines?.get(line.id);
+        return {
+          key: line.id,
+          product: [line.productName, line.productModel].filter(Boolean).join(' / '),
+          planned: item ? `${item.plannedPackages} 包 / ${tonnes(item.plannedWeightGrams)} 吨` : pending,
+          actual: item ? `${item.effectivePackages} 包 / ${tonnes(item.effectiveWeightGrams)} 吨` : pending,
+          remaining: item ? `${item.remainingPackages} 包 / ${tonnes(item.remainingWeightGrams)} 吨` : pending,
+        };
+      })}
+      memo={detail.data?.memo}
       footer={
         <>
           <ListDetailLink to={`/outbound/${row?.id ?? ''}`}>{text.previewDetail}</ListDetailLink>
           {dispatch ? (
-            <ListDetailButton to={`/outbound/${row?.id ?? ''}#${dispatchAnchor}`}>{text.previewDispatch}</ListDetailButton>
+            <ListDetailButton to={`/outbound/${row?.id ?? ''}#${dispatchAnchor}`}>
+              {text.previewDispatch}
+            </ListDetailButton>
           ) : (
             <ListDetailLink to={`/outbound/${row?.id ?? ''}#${receiptAnchor}`}>{text.previewReceipt}</ListDetailLink>
           )}

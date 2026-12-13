@@ -17,7 +17,7 @@ export const batchCopy = {
   originPlace: '产地',
   grade: '等级',
   gradePlaceholder: '—',
-  gradeHint: `等级随入库/出库单据行维护（P3-3），批次档案只提供建议值：${batchGradeSuggestions.join(' / ')}`,
+  gradeHint: `等级随入库/出库单据行维护，批次档案只提供建议值：${batchGradeSuggestions.join(' / ')}`,
   empty: '该货主下暂无批次',
   batchSaved: '批次已保存',
   batchNoRequired: '请填写批号',
@@ -32,5 +32,5 @@ export const batchCopy = {
   filteredProduct: '按商品筛选：',
   clearProductFilter: '清除商品筛选',
   clearFilter: '清除筛选',
-  productViewHint: '批次档案只维护批号/生产日期/产地/状态；单据行批次与等级属 P3-3。',
+  productViewHint: '批次档案只维护批号、生产日期、产地与状态；单据行的批次与等级在单据里维护。',
 } as const;

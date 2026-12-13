@@ -5,7 +5,7 @@ import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useDocumentDraft } from '../../components/form-protection/use-document-draft';
 import { DocumentDraftPanel } from '../../components/form-protection/DocumentDraftPanel';
 import { PlanFrame, PlanFooter } from './editor-frame';
-import { PlanInformation } from './editor-information';
+import { PlanPartyFields, PlanSupplement } from './editor-information';
 import { useFormErrors } from '../../components/use-form-errors';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
@@ -19,9 +19,8 @@ import { tonnesToGrams } from '../../lib/weight-input';
 import { useOrder } from './use-order';
 import { useCreatePlan } from './use-create-plan';
 import { useUpdatePlan } from './use-update-plan';
-import { PlanLines } from './plan-fields';
+import { PlanLines, partialLineNotices } from './plan-fields';
 import { useBackdateConfirmation } from '../business-date/use-backdate-confirmation';
-import { CustomFieldFormSection } from '../custom-fields/fields';
 import { customFieldPayload } from '../custom-fields/format';
 
 interface PlanFormValues extends Omit<OutboundPlanFields, 'lines' | 'orderNo' | 'billType'> {
@@ -89,6 +88,9 @@ interface EditorProps {
 }
 function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true, panel, onSaveDraft }: EditorProps) {
   const [order] = useState(loaded);
+  // P15-F2：只有「提交失败 / 服务端 422」才把补充信息区的首个错误滚入视口并聚焦；
+  // 输入期校验只自动展开、不抢焦点。每次提交（发起即算）递增一次，由补充信息区消费。
+  const [submitTick, setSubmitTick] = useState(0);
   const partial = order?.status === 'partially_shipped';
   const balances = useShipments(partial ? id : '');
   const stale =
@@ -106,6 +108,11 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
       ? update.variables
       : undefined;
   const blocked = !retryCommand && Boolean(stale || (partial && (!balances.data || balances.error)));
+  const watchedLines = Form.useWatch('lines', form) as PlanFormValues['lines'] | undefined;
+  // 部分发货：计划低于有效已发时禁保存（下限与差额在明细下方的同一条跨行提示里说明）。
+  const belowMinimum = partialLineNotices(order, stale ? undefined : balances.data?.lines, watchedLines ?? []).some(
+    (notice) => notice.below,
+  );
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
   const confirmBackdate = useBackdateConfirmation();
@@ -222,19 +229,23 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
               }
             : { billType: 'sales' }
         }
-        onFinish={(values) => lock.run(() => submit(values))}
+        onFinish={(values) => {
+          setSubmitTick((tick) => tick + 1);
+          return lock.run(() => submit(values));
+        }}
+        onFinishFailed={() => setSubmitTick((tick) => tick + 1)}
       >
-        <PlanInformation order={order} />
-        <CustomFieldFormSection objectType="outbound_header" />
+        <PlanPartyFields order={order} />
         {partial && !balances.data ? (
           <Skeleton active={balances.isLoading} />
         ) : (
           <PlanLines order={order} ownerCode={order?.ownerCode ?? undefined} balances={stale ? undefined : balances.data?.lines} />
         )}
+        <PlanSupplement order={order} submitTick={submitTick} />
         <PlanFooter
           order={order}
           busy={lock.busy || create.isPending || update.isPending}
-          blocked={blocked}
+          blocked={blocked || belowMinimum}
           onSaveDraft={onSaveDraft}
           cancel={() => navigate(order ? '/outbound/' + order.id : '/outbound')}
         />

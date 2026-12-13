@@ -73,16 +73,22 @@ function Actions({ receipt: r }: { receipt: InboundReceipt }) {
   );
 }
 
+/**
+ * P15-D B 顺序③：摘要与明细之后才是折叠区——更正与业务日期 / 单据信息 / 自定义字段 / 操作记录；
+ * 危险动作（数量更正、作废、撤销）保持独立次级入口与二次确认，不与吸底主操作并排。
+ */
 export function ReceiptSections({ receipt }: { receipt: InboundReceipt }) {
   return (
     <div className="object-sections">
-      <Actions receipt={receipt} />
       <div className="receipt-lookups">
         {receipt.postingState !== 'legacy' && <Changes receipt={receipt} />}
         <ReceiptInformation receipt={receipt} />
       </div>
-      <CustomFieldReadonlySection objectType="inbound_header" values={receipt.customFields} />
-      <DocumentAudit kind="inbound" key={receipt.postingState} id={receipt.id} />
+      <div className="object-fold-pair">
+        <CustomFieldReadonlySection objectType="inbound_header" values={receipt.customFields} />
+        <DocumentAudit kind="inbound" key={receipt.postingState} id={receipt.id} />
+      </div>
+      <Actions receipt={receipt} />
     </div>
   );
 }

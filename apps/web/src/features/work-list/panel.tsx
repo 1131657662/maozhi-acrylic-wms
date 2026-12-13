@@ -4,6 +4,7 @@ import type { WorkListItem, WorkListItemInput, WorkListLine } from '@wms/contrac
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import type { OutboundDocument } from '../outbound/object-header';
+import { shipmentLines, useShipments } from '../outbound/use-shipments';
 import { workListCopy as copy } from './copy';
 import { useWorkList } from './use-work-list';
 import { useSaveWorkList } from './use-save-work-list';
@@ -32,15 +33,19 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
   const staging = useWorkListStaging();
   const [entry, setEntry] = useState<EntryState | null>(null);
   const list = query.data;
-  const remaining = new Map(
-    order.lines.map((line) => [
-      line.id,
-      {
-        packages: Math.max(0, line.plannedPackages - line.actualPackages),
-        weightGrams: Math.max(0, line.plannedWeightGrams - line.actualWeightGrams),
-      },
-    ]),
-  );
+  // P15-A：行待发只认 shipments 有效量（服务端已套用更正、结束待发与终态门禁）；
+  // 不再用 order.lines 的 planned - actualPackages 自行相减，读取失败也不回退成 0。
+  const shipments = useShipments(order.id);
+  const effective = shipmentLines(shipments.data);
+  const remaining = effective
+    ? new Map(
+        [...effective.values()].map((line) => [
+          line.lineId,
+          { packages: line.remainingPackages, weightGrams: line.remainingWeightGrams },
+        ]),
+      )
+    : undefined;
+  const remainingState = effective ? undefined : shipments.isPending ? ('loading' as const) : ('unavailable' as const);
   // P5-1：首趟确认后单据进入部分发货，第二趟仍可在本单继续作业；终态与历史单保持只读。
   const writable = !readOnly && ['open', 'partially_shipped'].includes(order.status);
   const conflict = conflictVersion(save.error) != null;
@@ -107,6 +112,15 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
       )}
       {query.isLoading && <Skeleton active />}
       {query.error && <RequestError error={query.error} retry={() => void query.refetch()} title={copy.loadError} />}
+      {shipments.isError && (
+        <Alert
+          type="warning"
+          showIcon
+          title={copy.effectiveUnavailable}
+          action={<Button onClick={() => void shipments.refetch()}>{copy.retry}</Button>}
+          className="work-list-hint"
+        />
+      )}
       {list && (
         <Flex vertical gap="middle">
           {writable && (
@@ -117,6 +131,7 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
               <WorkListLines
                 lines={list.lines}
                 remaining={remaining}
+                remainingState={remainingState}
                 add={(line) => setEntry({ line, replaceOf: null })}
               />
             </div>
