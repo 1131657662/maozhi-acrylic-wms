@@ -1,6 +1,6 @@
 # 决策台账（DECISION_LOG）
 
-## 库存组全量改版（P17，requirements 定稿，2026-12-13；实现未开始）
+## 库存组全量改版（P17，requirements 定稿 2026-12-13；实现/独立验证/评审完成 2026-12-14，T38 verdict=pass；未合并/未 push，组级 L3 未执行）
 
 基线 `master 88b75d9e`（P15 已合并），迁移 **118 文件/最新 059**、本批**不建 060**。施工合同 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P17；证据 `.local/evidence/stock-review/2026-12-13/`（不进 Git）。**T1 只改 docs，不写产品/测试/迁移代码，不合并/不 push。**
 
@@ -28,6 +28,8 @@
 | P17-20 | **未决问题默认**：legacy 保留期限、`external_code` 空/重复、截止快照命名、客户图版式、跨搜索失效规则、上月末对账口径等按 `STOCK_GROUP_V2_SPEC` §8 默认执行并标「待用户确认」；不得以默认绕过红线。 | `STOCK_GROUP_V2_SPEC` §8 |
 | P17-21 | **状态与证据分离**：代码完成、构建通过、浏览器验证、生产验收分开记录；设计还原以 1440/1280 截图为验收依据；原型只作设计参考，不复制源码/模拟角色/内存读数/演示名称；不声称生产/设备验收。 | `STOCK_GROUP_V2_SPEC` §1.6/§7；`TEAM_TEST_GOVERNANCE` §18/§23 |
 | P17-22 | **不新增依赖与不做项**：不引入新 UI 库/字体/图表库/服务端出图库；不做多租户/RBAC/审批、跨仓调拨/预占/在途、B9、PDA/小程序、历史迁移、060、生产写入、自动 merge/push。 | `STOCK_GROUP_V2_SPEC` §1.4；`AGENTS.md` 红线 |
+| P17-23 | **执行/评审状态（2026-12-14 T12）**：`codex/p17-stock-redesign` @ `6fbc2574`（27 笔，相对基线 `88b75d9e` 161 文件/+19915/−2817，工作区干净）；11/11 页完成、24/24 规则 pass、设计审计 aligned 8 / acceptable deviation 3（low）/ principle gap 0；L0/build exit 0、API 定向 42/42、E2E 定向 46/46；T11/T29/T33 三轮 needs_revision → T28/T30/T31/T32/T34/T35/T36/T37 修复 → T38 受限第 4 轮 **pass**；残余 F-03R（accepted）、F-10/F-14…F-18/F-20（low）。**40/15/23/7、迁移 118/059、无 060、`apps/web/config/routes.ts`/`apps/api/src/routes.ts`/侧栏/权限点零 diff。未合并 master、未 push、未重建预览；生产/设备验收未做。** | [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md)；`.local/p17-test-ledger.md`；`.local/p17-visual-audit.md` |
+| P17-24 | **候选与组级 L3**：closeout docs（`P17_ACCEPTANCE.md` + `IMPLEMENTATION_PLAN` P17 + `PRODUCT_MASTER` + `PAGE_INVENTORY` + 本台账 + `TEAM_TEST_GOVERNANCE` §23）由队长提交到 `codex/p17-stock-redesign`，该提交即 **`P17_CLOSEOUT_SHA`**；verifier 必须在该 SHA 上执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）。**closeout docs 必须在候选 SHA 内；L3 通过后不得追加任何提交（含 docs）。** L3 失败须冻结/分类/隔离，修复落新 SHA 后重做完整 L3；不得只跑受影响 E2E 替代。L3 通过 ≠ FL 关闭 ≠ 可合并；合并/推送需用户明确批准。 | `TEAM_TEST_GOVERNANCE` §23；`P17_ACCEPTANCE` §8；`AGENTS.md` L3 纪律 |
 
 ## 入出库 v4（P15，requirements 定稿，2026-12-13；**L3 R2 仅余既有 FL-09，按用户批准的 FL-09 例外合并 master `a6abaa89` 并 push；FL-09 保持 OPEN**）
 

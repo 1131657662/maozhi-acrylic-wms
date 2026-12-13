@@ -210,6 +210,14 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
 - [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
 
+### 23.5 P17 执行状态（2026-12-14 T12 收口）
+
+- **实现/评审**：`codex/p17-stock-redesign` @ `6fbc2574`（27 笔，工作区干净）；24/24 规则 pass；设计审计 aligned 8 / acceptable deviation 3（low）/ principle gap 0；T11/T29/T33 三轮 needs_revision 已由 T28/T30/T31/T32/T34/T35/T36/T37 修复，T38 受限第 4 轮 **verdict=pass**，无 blocker/high。
+- **分层数字**：L0 `check:preflight` exit 0（31–33s）；`npm run build` exit 0（57s）；API 定向 42/42；E2E 定向 46/46（stock-as-of 18、stock-three-pages 23、web-exports 5，5.2m）；T23 整集 89/90 + T27 r3 17/17 关闭最后 1 条测试前置失败；03:48 E2E 互撞为协调/环境事故，不计 flaky。
+- **不变量**：40/15/23/7；迁移 118/059、无 060；`routes.ts`/侧栏/权限点/迁移零 diff；无新依赖/UI 库/字体；读接口零写入。
+- **候选**：closeout docs（`P17_ACCEPTANCE.md` + `IMPLEMENTATION_PLAN` P17 + `PRODUCT_MASTER` + `PAGE_INVENTORY` + `DECISION_LOG` P17-23/P17-24 + 本节）由队长提交到 `codex/p17-stock-redesign`，该提交即 `P17_CLOSEOUT_SHA`；**T12 不自行 commit**。verifier 只在 `P17_CLOSEOUT_SHA` 上跑组级 L3；L3 通过后不追加任何提交（含 docs）；失败按 §23.3 新 SHA 重做完整 L3。
+- **未做**：未合并 master、未 push、未重建预览；生产/设备/现场验收未做。**L3 未执行 ≠ 可合并。**
+
 ## 16. P7 组级发布单元：子批冒烟 + 累计候选 L3（2026-12-09 生效）
 
 > 适用范围：P7-1 工作台 `/` + P7-2 数据看板 `/dashboard`。**P7 整体作为一个合并发布单元**，不按页各自合并 master。本节只约束组级时机、候选冻结与失败重跑，不改变 §1–§12 的 L0/L1/L2/L3 定义、测试内容与覆盖、L2/L3 命令与判定。**P7 组级以本节为准；§16.2 第 2 条对 P7 取代「L3 后只允许 docs 变化」——closeout 文档必须先入候选 SHA，组级 L3 通过后不得再追加任何提交（含 docs）。**

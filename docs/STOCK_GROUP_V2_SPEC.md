@@ -1,6 +1,6 @@
 # 库存组全量改版施工合同（STOCK_GROUP_V2_SPEC）
 
-> 状态：**2026-12-13 requirements 定稿；实现未开始。** 本文件是 P17「库存组全量改版」的唯一施工合同（6 个侧栏入口 + 5 个内部页面，共 11 页）。与旧规格冲突时以本文件为准；旧条款不删除，在被取代处标注「已被 P17-… 取代」。
+> 状态：**2026-12-13 requirements 定稿；2026-12-14 实现、独立验证与评审完成（T38 verdict=pass），未合并/未 push，组级 L3 未执行。** 本文件是 P17「库存组全量改版」的唯一施工合同（6 个侧栏入口 + 5 个内部页面，共 11 页）。与旧规格冲突时以本文件为准；旧条款不删除，在被取代处标注「已被 P17-… 取代」。验收/候选/L3 流程见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md)。
 >
 > 基线：`master 88b75d9e`（P15 已合并）；迁移 **118 个文件、最新 059**，本批**不新增 060**；页面计数保持 **40 path / 15 hideInMenu / 23 侧栏 / 7 报表**。P17 不新增路由（含隐藏）、侧栏、权限点或角色。
 >
@@ -582,3 +582,4 @@
 ## 9. 变更记录
 
 - 2026-12-13：P17 requirements 定稿。建立 11 页施工合同、24 项规则、D1–D5/C1–C10 处置、API/导出格式、24 行验收矩阵、旧断言保留策略与未决默认；同步 `DECISION_LOG` P17-1…P17-2x、`STOCK_PAGE_SPEC`、`STOCKTAKE_SPEC`、`P3_0E_SPEC` §15–17、`STOCK_MODULE_REDESIGN_PROPOSAL` §18、`P5_3_SPEC`/`P5_3_DESIGN`、`DOMAIN_RULES`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`TEAM_TEST_GOVERNANCE`。**只改 docs；未写产品/测试/迁移代码，未合并/未 push。**
+- 2026-12-14：P17 实现/独立验证/评审完成（T38 verdict=pass）。代码 `codex/p17-stock-redesign` @ `6fbc2574`（27 笔）；24/24 规则、设计审计 principle gap 0；L0/build exit 0、API 定向 42/42、E2E 定向 46/46；未合并/未 push、组级 L3 未执行。验收与候选/L3 流程见 `P17_ACCEPTANCE.md`；本文件只更新状态，不改施工口径。
