@@ -1,6 +1,6 @@
 import {
   listFields,
-  stockListFields,
+  stockExportFields,
   matchedLineFields,
   WEB_EXPORT_MAX_ROWS,
   type CustomFieldObjectType,
@@ -44,7 +44,7 @@ export function requestedFields(request: ExportRequest, extra: ListField[] = [])
     schema === 'matched_lines' && (request.kind === 'inbound' || request.kind === 'outbound')
       ? matchedLineFields(request.kind)
       : request.kind === 'stock'
-        ? stockListFields(request.query.layer === 'aggregate' ? 'aggregate' : 'all')
+        ? stockExportFields(request.query.layer === 'aggregate' ? 'aggregate' : 'all')
         : listFields[request.kind];
   // 自定义字段列只用于单据汇总导出；命中行导出的列固定，不叠加。
   const allowed = [...base, ...(schema === 'matched_lines' ? [] : extra)];
@@ -66,6 +66,18 @@ export function requestedFields(request: ExportRequest, extra: ListField[] = [])
   if (fields.some((f) => !f) || new Set(request.columns).size !== fields.length || !hasIdentity)
     throw new AppError('EXPORT_COLUMNS', '导出列不合法，请刷新列设置', 422);
   return fields.filter((f): f is ListField => !!f);
+}
+
+/**
+ * F-09 兼容：旧列设置仍可能发送内部 `productCode`，库存导出统一改写为业务编码 `externalCode`，
+ * 其余 kind 原样返回；未知列仍由 `requestedFields` 的 allowed/Set 校验拒绝。
+ */
+export function normalizeStockExportColumns(request: ExportRequest): ExportRequest {
+  if (request.kind !== 'stock') return request;
+  return {
+    ...request,
+    columns: [...new Set(request.columns.map((key) => (key === 'productCode' ? 'externalCode' : key)))],
+  };
 }
 function check(g: Generation): void {
   if (g.cancelled()) throw new AppError('EXPORT_CANCELLED', '导出已取消，未提供部分文件', 409);

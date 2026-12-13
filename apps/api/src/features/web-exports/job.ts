@@ -1,7 +1,7 @@
-import {
+﻿import {
   listFields,
   matchedLineFields,
-  stockListFields,
+  stockExportFields,
   type ExportJob,
   type ExportRequest,
   type ListField,
@@ -15,7 +15,7 @@ export function exportFields(request: ExportRequest, extra: ListField[] = []) {
     return matchedLineFields(request.kind);
   // P3-3b2b-2：库存全部层导出的数量列名标「合计」，必须与 writer 使用同一套字段。
   if (request.kind === 'stock')
-    return [...stockListFields(request.query.layer === 'aggregate' ? 'aggregate' : 'all'), ...extra];
+    return [...stockExportFields(request.query.layer === 'aggregate' ? 'aggregate' : 'all'), ...extra];
   return [...listFields[request.kind], ...extra];
 }
 

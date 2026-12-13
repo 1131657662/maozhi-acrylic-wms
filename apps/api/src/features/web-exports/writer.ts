@@ -3,6 +3,7 @@ import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import { setImmediate as yieldLoop } from 'node:timers/promises';
 import { listCellText, type ReportMeta, type DerivedReportMeta, type ReportView } from '@wms/contracts';
+import { stockCellText } from './stock-cells.ts';
 import { AppError } from '../../shared/errors.ts';
 import { writeReconciliation } from './report-sheet.ts';
 import { writeReportView } from './report-view-sheet.ts';
@@ -73,7 +74,11 @@ export class XlsxWriter implements ExportWriter {
   }
   append(row: Record<string, unknown>): string[] {
     const display = this.config.fields.map((f) =>
-      this.config.kind ? listCellText(this.config.kind, { ...f, type: f.type }, row) : String(row[f.key] ?? '-'),
+      this.config.kind === 'stock'
+        ? stockCellText(this.config.kind, { ...f, type: f.type }, row)
+        : this.config.kind
+          ? listCellText(this.config.kind, { ...f, type: f.type }, row)
+          : String(row[f.key] ?? '-'),
     );
     if (display.some((v) => v.length > 32767))
       throw new AppError('EXPORT_CELL_TOO_LONG', '文本超出 Excel 单元格容量，未生成截断文件', 422);

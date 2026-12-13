@@ -395,6 +395,8 @@ function warehouseTotalsOf(rows: RawRow[]): StockAsOfWarehouseTotal[] {
  * `warehouseCount` = 组内 distinct 仓库数（owner 分组直接用于「按货主汇总」的仓库数），
  * `ownerCount` = 组内 distinct 货主数（warehouse/product 分组用于「涉及货主数」）。
  * 两个计数都在**全筛选集**上统计，不受当前页码/页大小影响；前端不得再按当前行集重算或兜底「—」。
+ * F-02：同时返回稳定 `ownerCode`/`warehouseCode`/`productCode` 供 rowKey 与单家动作使用；
+ * 分组本身按 code 建键，因此同名货主/仓库/商品也不会被合并。
  */
 function summaryOf(rows: RawRow[], summaryBy: 'owner' | 'warehouse' | 'product' | 'none'): StockAsOfSummaryRow[] {
   if (summaryBy === 'none') return [];
@@ -417,6 +419,9 @@ function summaryOf(rows: RawRow[], summaryBy: 'owner' | 'warehouse' | 'product' 
     const current = map.get(key!) ?? {
       group: summaryBy,
       name: name!,
+      ownerCode: summaryBy === 'owner' ? key! : null,
+      warehouseCode: summaryBy === 'warehouse' ? key! : null,
+      productCode: summaryBy === 'product' ? key! : null,
       packages: 0,
       weightGrams: 0,
       rowCount: 0,

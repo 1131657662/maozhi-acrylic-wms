@@ -193,6 +193,12 @@
         ],
         "type": "object"
       },
+      "S_024790a72ab8ef20": {
+        "enum": [
+          "unallocated"
+        ],
+        "type": "string"
+      },
       "S_027fd7b8f41b4725": {
         "additionalProperties": false,
         "properties": {
@@ -1844,134 +1850,6 @@
         "required": [
           "count",
           "items"
-        ],
-        "type": "object"
-      },
-      "S_1f80764dd8a8de97": {
-        "additionalProperties": false,
-        "properties": {
-          "agingBuckets": {
-            "$ref": "#/components/schemas/S_866839ce0352f838"
-          },
-          "available": {
-            "$ref": "#/components/schemas/S_beea1a5ad5273a50"
-          },
-          "batchNo": {
-            "$ref": "#/components/schemas/S_b90666ca7a14d303"
-          },
-          "bucket": {
-            "$ref": "#/components/schemas/S_12e700caae557c7b"
-          },
-          "externalCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "gap": {
-            "$ref": "#/components/schemas/S_567ebd72bf77d5dc"
-          },
-          "gapProductCount": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "gapWarehouseCount": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "grade": {
-            "$ref": "#/components/schemas/S_40f785d393b04916"
-          },
-          "hasGap": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "id": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "lastMovementAt": {
-            "$ref": "#/components/schemas/S_48ecc3cdb57f9d4d"
-          },
-          "layers": {
-            "$ref": "#/components/schemas/S_929fc4dbc6451fb8"
-          },
-          "onHand": {
-            "$ref": "#/components/schemas/S_beea1a5ad5273a50"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "ownerName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "packages": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "packagingTrait": {
-            "$ref": "#/components/schemas/S_b90666ca7a14d303"
-          },
-          "pending": {
-            "$ref": "#/components/schemas/S_567ebd72bf77d5dc"
-          },
-          "pieceWeightGrams": {
-            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
-          },
-          "productCode": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "productCount": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "productModel": {
-            "$ref": "#/components/schemas/S_622125007b03450c"
-          },
-          "productName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "roughArea": {
-            "$ref": "#/components/schemas/S_b90666ca7a14d303"
-          },
-          "source": {
-            "$ref": "#/components/schemas/S_b9f64f3b4634bd09"
-          },
-          "sourceKind": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_beea1a5ad5273a50"
-          },
-          "unagingGrams": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "warehouseCode": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "warehouseCount": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "warehouseName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "weightGrams": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          }
-        },
-        "required": [
-          "agingBuckets",
-          "unagingGrams",
-          "id",
-          "source",
-          "sourceKind",
-          "warehouseCode",
-          "warehouseName",
-          "ownerCode",
-          "ownerName",
-          "productCode",
-          "productName",
-          "productModel",
-          "lastMovementAt",
-          "packages",
-          "weightGrams",
-          "onHand",
-          "bucket",
-          "total",
-          "pending",
-          "available",
-          "layers"
         ],
         "type": "object"
       },
@@ -7344,6 +7222,137 @@
         ],
         "type": "object"
       },
+      "S_7dc4fe639b625403": {
+        "additionalProperties": false,
+        "properties": {
+          "agingBuckets": {
+            "$ref": "#/components/schemas/S_866839ce0352f838"
+          },
+          "available": {
+            "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+          },
+          "batchNo": {
+            "$ref": "#/components/schemas/S_b90666ca7a14d303"
+          },
+          "bucket": {
+            "$ref": "#/components/schemas/S_12e700caae557c7b"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "gap": {
+            "$ref": "#/components/schemas/S_567ebd72bf77d5dc"
+          },
+          "gapProductCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "gapWarehouseCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/S_40f785d393b04916"
+          },
+          "hasGap": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "id": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "lastMovementAt": {
+            "$ref": "#/components/schemas/S_48ecc3cdb57f9d4d"
+          },
+          "layers": {
+            "$ref": "#/components/schemas/S_929fc4dbc6451fb8"
+          },
+          "onHand": {
+            "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "packagingTrait": {
+            "$ref": "#/components/schemas/S_b90666ca7a14d303"
+          },
+          "pending": {
+            "$ref": "#/components/schemas/S_567ebd72bf77d5dc"
+          },
+          "pendingAllocation": {
+            "$ref": "#/components/schemas/S_024790a72ab8ef20"
+          },
+          "pieceWeightGrams": {
+            "$ref": "#/components/schemas/S_9c3981b1e1b076db"
+          },
+          "productCode": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "productCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "productModel": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "productName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "roughArea": {
+            "$ref": "#/components/schemas/S_b90666ca7a14d303"
+          },
+          "source": {
+            "$ref": "#/components/schemas/S_b9f64f3b4634bd09"
+          },
+          "sourceKind": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_beea1a5ad5273a50"
+          },
+          "unagingGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "warehouseCode": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "warehouseCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "warehouseName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          }
+        },
+        "required": [
+          "agingBuckets",
+          "unagingGrams",
+          "id",
+          "source",
+          "sourceKind",
+          "warehouseCode",
+          "warehouseName",
+          "ownerCode",
+          "ownerName",
+          "productCode",
+          "productName",
+          "productModel",
+          "lastMovementAt",
+          "packages",
+          "weightGrams",
+          "onHand",
+          "bucket",
+          "total",
+          "pending",
+          "available",
+          "layers"
+        ],
+        "type": "object"
+      },
       "S_7e68a6aef9b30558": {
         "items": {
           "$ref": "#/components/schemas/S_3c00d1e274677643"
@@ -7461,12 +7470,6 @@
           "reasons"
         ],
         "type": "object"
-      },
-      "S_815981e0f0ee08f7": {
-        "items": {
-          "$ref": "#/components/schemas/S_1f80764dd8a8de97"
-        },
-        "type": "array"
       },
       "S_8171a63d37ab86de": {
         "additionalProperties": false,
@@ -7864,10 +7867,6 @@
           "label"
         ],
         "type": "object"
-      },
-      "S_8e9d75c9b85cdb2c": {
-        "maxLength": 128,
-        "type": "string"
       },
       "S_8f71121740997b2e": {
         "default": 20,
@@ -10956,6 +10955,12 @@
         "maximum": 1000000000,
         "multipleOf": 100,
         "type": "integer"
+      },
+      "S_cdb827b6b1f12c0f": {
+        "items": {
+          "$ref": "#/components/schemas/S_7dc4fe639b625403"
+        },
+        "type": "array"
       },
       "S_cddf8275afa15408": {
         "type": "number"
@@ -57280,17 +57285,26 @@
                               "negativeRows": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
+                              "ownerCode": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                              },
                               "ownerCount": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
                               "packages": {
                                 "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
                               },
+                              "productCode": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
+                              },
                               "productCount": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
                               },
                               "rowCount": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                              },
+                              "warehouseCode": {
+                                "$ref": "#/components/schemas/S_174e29b899b9ef91"
                               },
                               "warehouseCount": {
                                 "$ref": "#/components/schemas/S_83f6485d0d169a84"
@@ -57301,6 +57315,9 @@
                             },
                             "required": [
                               "group",
+                              "ownerCode",
+                              "warehouseCode",
+                              "productCode",
                               "name",
                               "packages",
                               "weightGrams",
@@ -57738,7 +57755,7 @@
             "name": "versionToken",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/S_8e9d75c9b85cdb2c"
+              "$ref": "#/components/schemas/S_2bc7825d922e6db8"
             }
           }
         ],
@@ -58053,7 +58070,7 @@
             "name": "versionToken",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/S_8e9d75c9b85cdb2c"
+              "$ref": "#/components/schemas/S_2bc7825d922e6db8"
             }
           }
         ],
@@ -58107,6 +58124,9 @@
                           "items": {
                             "additionalProperties": false,
                             "properties": {
+                              "ownerCode": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
                               "ownerName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -58121,6 +58141,7 @@
                               }
                             },
                             "required": [
+                              "ownerCode",
                               "ownerName",
                               "rowCount",
                               "packages",
@@ -58141,6 +58162,9 @@
                         },
                         "versionToken": {
                           "$ref": "#/components/schemas/S_00404e686415370f"
+                        },
+                        "warehouseCount": {
+                          "$ref": "#/components/schemas/S_83f6485d0d169a84"
                         }
                       },
                       "required": [
@@ -58149,6 +58173,7 @@
                         "filename",
                         "rowCount",
                         "ownerCount",
+                        "warehouseCount",
                         "productCount",
                         "owners",
                         "range",
@@ -71254,6 +71279,22 @@
           },
           {
             "in": "query",
+            "name": "productCodes",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_3c12ada113ce17cb"
+            }
+          },
+          {
+            "in": "query",
+            "name": "productMode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_53912b7f03a1cb6a"
+            }
+          },
+          {
+            "in": "query",
             "name": "exact",
             "required": false,
             "schema": {
@@ -71282,7 +71323,7 @@
                           "$ref": "#/components/schemas/S_beea1a5ad5273a50"
                         },
                         "items": {
-                          "$ref": "#/components/schemas/S_815981e0f0ee08f7"
+                          "$ref": "#/components/schemas/S_cdb827b6b1f12c0f"
                         },
                         "page": {
                           "$ref": "#/components/schemas/S_9c3981b1e1b076db"
@@ -76183,7 +76224,7 @@
                           "type": "object"
                         },
                         "items": {
-                          "$ref": "#/components/schemas/S_815981e0f0ee08f7"
+                          "$ref": "#/components/schemas/S_cdb827b6b1f12c0f"
                         },
                         "layerSubtotal": {
                           "additionalProperties": false,

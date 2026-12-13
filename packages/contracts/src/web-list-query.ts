@@ -185,6 +185,13 @@ export const webStockQuerySchema = z
     lastMovementTo: shanghaiDay.optional(),
     productList: multiValue,
     listMode: z.enum(['match', 'exclude']).default('match'),
+    /**
+     * F-01：多选商品编码（精确匹配，逗号/换行分隔，≤200 项；上限在服务层判定）。
+     * 与 `productList` 的区别：这里只比对商品编码，不扩展到名称/型号/业务编码。
+     * `productMode` 保留入库/出库语义（any=任一编码），库存行是单商品行，any/all 等价（仅兼容参数）。
+     */
+    productCodes: multiValue,
+    productMode: z.enum(['any', 'all']).default('any'),
     exact: z.preprocess(
       (value) => (value === '1' || value === 'true' ? true : value === '0' || value === 'false' ? false : value),
       z.boolean().default(false),
@@ -218,6 +225,11 @@ export const webStockQueryRowSchema = webStockRowSchema.extend({
   /** 行级计划缺口：待发超过在库的部分按包/吨分别判断，不跨仓抵销、不用于调账。 */
   hasGap: z.boolean().optional(),
   gap: gapQuantity.optional(),
+  /**
+   * F-10：该行待发/可发没有按批分配（分行/未分配待发）。
+   * 导出据此写「未按批分配」而不是 0，避免把未知当成零。
+   */
+  pendingAllocation: z.enum(['unallocated']).optional(),
 });
 export const webStockQuerySummarySchema = webStockSummarySchema.extend({
   /** 有缺口的库存格行数（不是净额）。 */

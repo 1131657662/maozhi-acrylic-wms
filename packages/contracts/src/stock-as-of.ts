@@ -123,6 +123,10 @@ export const stockAsOfWarehouseTotalSchema = z.strictObject({
  */
 export const stockAsOfSummaryRowSchema = z.strictObject({
   group: z.enum(['owner', 'warehouse', 'product']),
+  /** F-02：稳定身份码（与名称同时返回）；界面仍只显示名称，rowKey/单家动作按 code。 */
+  ownerCode: z.string().nullable(),
+  warehouseCode: z.string().nullable(),
+  productCode: z.string().nullable(),
   name: z.string(),
   packages: quantity,
   weightGrams: quantity,
@@ -183,7 +187,8 @@ export const stockAsOfSchema = z.strictObject({
   pending: stockAsOfPendingSchema,
 });
 
-export const stockAsOfQuerySchema = z.object({
+/** F-11：截止查询改为严格对象，未知参数一律 422（中文），不再静默丢弃。 */
+export const stockAsOfQuerySchema = z.strictObject({
   date: z.iso.date(),
   warehouse: z.string().trim().min(1).max(120).optional(),
   /** P17：仓库多选（编码，逗号/换行分隔或重复参数）。 */
@@ -218,8 +223,15 @@ export const stockAsOfExportQuerySchema = stockAsOfQuerySchema.extend({
   format: z.enum(['xlsx', 'csv']).default('xlsx'),
   /** P17（C1）：默认三工作表；legacy 保留旧 8 列单表入口。 */
   layout: z.enum(STOCK_AS_OF_LAYOUTS).default('reconciliation'),
-  /** P17（C10）：可选版本令牌；提供时与当前范围/快照不一致返回 409。 */
-  versionToken: z.string().trim().max(128).optional(),
+  /**
+   * P17（C10）：可选版本令牌。提供时必须是 64 位十六进制（拼错/空串 → 422），
+   * 与当前范围/快照不一致返回 409；只有「未提供」才走 legacy 兼容。
+   */
+  versionToken: z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9]{64}$/, '版本令牌格式不正确，请重新查询后再导出')
+    .optional(),
 });
 
 /** P17：导出预览（只读，不生成文件、不写审计）。 */
@@ -229,9 +241,13 @@ export const stockAsOfExportPreviewSchema = z.strictObject({
   filename: z.string(),
   rowCount: count,
   ownerCount: count,
+  /** F-12：涉及仓库数（与 ownerCount 一起供页头/预览显示「N 家/N 仓」）。 */
+  warehouseCount: count,
   productCount: count,
   owners: z.array(
     z.strictObject({
+      /** F-02：单家预览/单家下载按稳定 code 选择，名称仅展示。 */
+      ownerCode: z.string(),
       ownerName: z.string(),
       rowCount: count,
       packages: quantity,

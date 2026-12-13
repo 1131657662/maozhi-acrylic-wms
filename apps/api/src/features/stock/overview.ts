@@ -36,9 +36,9 @@ export async function readStockOverview(
 ): Promise<StockOverview> {
   return db.readSnapshot(async (tx) => {
     const asOf = await snapshotClock(tx);
-    const activeOwners = (await tx.all('SELECT code FROM master_owners WHERE active=1')).map((row) => String(row.code));
-    // 与 ownerScopeFilter 的默认范围一致：默认只看启用货主；无启用货主时返回空概览。
-    const cells = activeOwners.length ? await cellBalances(tx, { eligibleOnly: true, ownerCodes: activeOwners }) : [];
+    // F-07：概览与查询页不同——取「全部有库存的货主（含停用）」，停用但仍有库存的货主/仓库
+    // 必须出现在 owners/warehouses 中并标 active=false；总量口径与页面说明一致（= 全部有库存范围）。
+    const cells = await cellBalances(tx, { eligibleOnly: true });
     const keys = cells.map((cell) => ({
       warehouseCode: cell.warehouseCode,
       ownerCode: cell.ownerCode,
@@ -185,7 +185,7 @@ export async function readStockOverview(
       warehouses: warehouseItems,
       owners: ownerItems,
       composition: composition(cells, productMaster, total.onHand.weightGrams),
-      lastMonthReconciliation: await lastMonthReconciliation(tx, total.onHand, activeOwners),
+      lastMonthReconciliation: await lastMonthReconciliation(tx, total.onHand, [...total.owners]),
       gapSummary: {
         warehouseCount: gap.warehouses.size,
         productCount: gap.products.size,

@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
@@ -136,7 +136,7 @@ async function fingerprint(db: Database) {
 
 async function stockList(
   context: Awaited<ReturnType<typeof numberingFixture>>,
-  query: Partial<Record<keyof WebStockQuery, string | number>>,
+  query: Partial<Record<keyof WebStockQuery, string | number | string[]>>,
 ) {
   const response = await context.web
     .get('/api/v1/web/lists/stock')
@@ -916,6 +916,71 @@ test('P17-T2c 空格乱序片段：段间 AND、乱序无关、命中名称/型�
     assert.deepEqual(await fingerprint(context.db), before, '片段筛选为只读，不改库存/流水/审计');
     console.log(
       `P17_T2C_BEHAVIOR sample=${sample.total} single=${(await byFragments('169')).total} eight=${eight.total} nine=422 facets=${sample.warehouseFacets.length}`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17-T11 F-07 概览含停用但有库存的货主/仓库（active=false）且与总计一致', async () => {
+  const context = await numberingFixture();
+  try {
+    const today = shanghaiToday();
+    await context.db.run(
+      `INSERT INTO master_owners(code,name,active,created_at,updated_at)
+       VALUES('OWNER-B','第二货主',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    );
+    await context.db.run(
+      `INSERT INTO master_warehouses(code,name,active,created_at,updated_at,source_del_flag)
+       VALUES('WH2','二号仓',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+    );
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,
+        source_del_flag,inventory_eligible,origin_kind)
+       VALUES('ACR-B',UUID(),'OWNER-B','第二款腈纶',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,1,'legacy')`,
+    );
+    const receipt = await createInbound(
+      context.db,
+      {
+        ...newReceipt(),
+        supplierCode: 'OWNER-B',
+        warehouseCode: 'WH2',
+        businessDate: today,
+        lines: [{ productCode: 'ACR-B', packages: 2, weightGrams: 605000 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    await confirmInbound(context.db, receipt.id, randomUUID(), actor);
+    // 停用货主但仍有库存：概览必须继续展示（active=false），默认查询仍只含启用货主。
+    await context.db.run("UPDATE master_owners SET active=0 WHERE code='OWNER-B'");
+    const overview = stockOverviewSchema.parse(await readStockOverview(context.db));
+    const owner = overview.owners.find((row) => row.ownerCode === 'OWNER-B');
+    assert.ok(owner, '停用但有库存的货主必须在概览出现');
+    assert.equal(owner!.active, false);
+    assert.equal(owner!.weightGrams, 605000);
+    const warehouse = overview.warehouses.find((row) => row.warehouseCode === 'WH2');
+    assert.ok(warehouse);
+    assert.equal(warehouse!.active, true);
+    // 总数口径 = 全部有库存范围（含停用货主），与卡片合计一致。
+    assert.deepEqual(
+      overview.owners.reduce(
+        (sum, row) => ({
+          packages: sum.packages + row.packages,
+          weightGrams: sum.weightGrams + row.weightGrams,
+        }),
+        { packages: 0, weightGrams: 0 },
+      ),
+      overview.totals.onHand,
+    );
+    assert.equal(overview.totals.ownerCount, overview.owners.length);
+    // 默认查询（active 货主范围）不含停用货主；显式 owner 仍可查。
+    const list = await stockList(context, {});
+    assert.equal(list.items.some((row) => row.ownerCode === 'OWNER-B'), false);
+    const explicit = await stockList(context, { owner: ['OWNER-B'] });
+    assert.equal(explicit.items.length, 1);
+    console.log(
+      `P17_F07 owners=${overview.owners.length} inactiveWithStock=${overview.owners.filter((row) => !row.active).length} totals=${JSON.stringify(overview.totals.onHand)}`,
     );
   } finally {
     await context.dispose();

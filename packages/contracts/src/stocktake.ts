@@ -97,7 +97,8 @@ export const stocktakeLineSchema = z.object({
   packagesDelta: z.number().int().nullable(),
   weightDeltaGrams: z.number().int().nullable(),
 });
-export const stocktakeQuerySchema = z.object({
+/** F-11：盘点查询改为严格对象，未知参数 422（中文），不再静默忽略。 */
+export const stocktakeQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(20),
   keyword: z.string().trim().max(80).default(''),

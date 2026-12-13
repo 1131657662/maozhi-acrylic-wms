@@ -158,6 +158,8 @@ export interface StockCellFilter {
   exact?: boolean;
   productList?: string[] | undefined;
   listMode?: 'match' | 'exclude';
+  /** F-01：多选商品编码（精确 IN）。 */
+  productCodes?: string[] | undefined;
   packagesMin?: number | undefined;
   packagesMax?: number | undefined;
   weightGramsMin?: number | undefined;
@@ -275,6 +277,7 @@ function cellPredicate(
       exact: query.exact === true,
       productList: query.productList,
       listMode: query.listMode ?? 'match',
+      productCodes: query.productCodes,
       packagesMin: query.packagesMin,
       packagesMax: query.packagesMax,
       weightGramsMin: query.weightGramsMin,

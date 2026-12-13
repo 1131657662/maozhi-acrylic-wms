@@ -27,6 +27,8 @@ export interface StockFilterInput {
   exact: boolean;
   productList?: string[] | undefined;
   listMode: 'match' | 'exclude';
+  /** F-01：多选商品编码（精确，≤200）；库存行按编码 IN 过滤。 */
+  productCodes?: string[] | undefined;
   packagesMin?: number | undefined;
   packagesMax?: number | undefined;
   weightGramsMin?: number | undefined;
@@ -147,6 +149,7 @@ export function normalizeStockFilters(query: StockFilterInput): StockFilterInput
     exact: query.exact,
     ...(query.productList?.length ? { productList: query.productList } : {}),
     listMode: query.listMode,
+    ...(query.productCodes?.length ? { productCodes: query.productCodes } : {}),
     ...(query.packagesMin === undefined ? {} : { packagesMin: query.packagesMin }),
     ...(query.packagesMax === undefined ? {} : { packagesMax: query.packagesMax }),
     ...(query.weightGramsMin === undefined ? {} : { weightGramsMin: query.weightGramsMin }),
@@ -174,6 +177,7 @@ export function hasStockFilters(filter: StockFilterInput): boolean {
       filter.batchNo ||
       filter.grade ||
       filter.productList?.length ||
+      filter.productCodes?.length ||
       filter.packagesMin !== undefined ||
       filter.packagesMax !== undefined ||
       filter.weightGramsMin !== undefined ||
@@ -230,6 +234,11 @@ export function applyStockFilters(
     filter.productList,
     filter.listMode,
   );
+  // F-01：多选商品编码按**精确 code** IN 过滤（不扩到名称/型号），与 productList 的模糊清单语义区分。
+  if (filter.productCodes?.length) {
+    parts.sql += ` AND ${aliases.productCode} IN (${filter.productCodes.map(() => '?').join(',')})`;
+    parts.values.push(...filter.productCodes);
+  }
   if (filter.batchNo || filter.grade) applyBatchGrade(parts, aliases, filter);
   const quantityParts = having ?? parts;
   if (filter.packagesMin !== undefined) {

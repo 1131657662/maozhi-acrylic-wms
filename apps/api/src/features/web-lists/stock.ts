@@ -22,6 +22,7 @@ import { p3_0eReady, p53CapabilityReady, stockBucketsReady, stockReadTable } fro
 import { aggregateGrams, pageResult, readPage, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { effectiveOwnerCapability } from '../owner-capability/service.ts';
+import { capabilityConfiguredOwners, ownerFieldAccess } from '../stock/owner-field-access.ts';
 import {
   applyStockFilters,
   fragmentList,
@@ -77,6 +78,9 @@ export function assertStockQuery(query: WebStockQuery, attributes: StockAttribut
     throw new AppError('STOCK_QUERY_INVALID', '最近变动开始日期不能晚于结束日期', 422);
   if (query.productList && query.productList.length > 200)
     throw new AppError('STOCK_QUERY_LIST_TOO_LARGE', '清单一次最多 200 项，请分批查询', 422);
+  // F-01：多选商品编码 ≤200；超过明确 422，不静默截断。
+  if (query.productCodes && query.productCodes.length > 200)
+    throw new AppError('STOCK_QUERY_INVALID', '多选商品编码最多 200 项，请分批查询', 422);
   // P17（规则 06）：空格乱序片段 ≤8 段、每段 1–40 字符；超出或过长明确 422，不静默截断。
   const fragments = fragmentList(query.fragments);
   if (fragments.length > STOCK_FRAGMENTS_MAX)
@@ -148,6 +152,7 @@ function queryFilter(query: WebStockQuery, attributes: StockAttributeFilter[] = 
     exact: query.exact,
     productList: query.productList,
     listMode: query.listMode,
+    productCodes: query.productCodes,
     packagesMin: query.packagesMin,
     packagesMax: query.packagesMax,
     weightGramsMin: query.weightGramsMin,
@@ -272,6 +277,13 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     const page = extended
       ? await extendedPage(tx, query, owners, context, filter, asOf)
       : await plainPage(tx, query, owners, context, filter, asOf);
+    // F-08：货主有效字段配置约束列表列（关闭 externalCode 时列表不返回值，前端显示「未记录」）。
+    const fieldAccess = await ownerFieldAccess(
+      tx,
+      owners ?? (await capabilityConfiguredOwners(tx)),
+    );
+    if (!fieldAccess.visibleExternalCode)
+      page.items = page.items.map((item) => ({ ...item, externalCode: null }));
     // 派生筛选（待发/库龄）作用在行集之后，摘要与仓库条必须同口径重算，不能停留在未过滤的 SQL 谓词。
     const summary =
       page.summary ?? (computeSummary ? await stockSummary(tx, query, owners, context, filter) : emptySummary());
@@ -1070,6 +1082,8 @@ async function splitItems(
       unagingGrams: weightGrams,
       hasGap: false,
       gap: zero(),
+      // F-10：分行行没有按批分配的待发，导出写「未按批分配」而不是 0。
+      pendingAllocation: 'unallocated',
     } satisfies WebStockQueryRow;
   });
   return { items, total };

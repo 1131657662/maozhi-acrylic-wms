@@ -1,8 +1,8 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
-import { shanghaiToday, STOCK_AS_OF_EXPORT_HEADERS } from '@wms/contracts';
+import { shanghaiToday, STOCK_AS_OF_EXPORT_HEADERS, stockAsOfExportPreviewSchema } from '@wms/contracts';
 import { fixture, actor } from './fixture.ts';
 import { newPlan, newReceipt, numberingFixture } from './numbering-fixture.ts';
 import { counted, postCommand } from './stocktake-fixture.ts';
@@ -429,6 +429,9 @@ test('P17 截止组合筛选：货主/仓库/型号/关键词/数量/层/汇总�
     assert.deepEqual(all.summary, [
       {
         group: 'owner',
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: null,
+        productCode: null,
         name: '合成货主',
         packages: 3,
         weightGrams: 907500,
@@ -847,6 +850,87 @@ test('P17-T3b 截止 summary 分组：服务端给 warehouseCount/ownerCount（�
     );
     console.log(
       `P17_T3B summary owner=${ownerView.summary.map((row) => `${row.name}:${row.warehouseCount}仓`).join(',')} warehouseOwnerCount=${warehouseView.summary[0]!.ownerCount} page2Rows=0`,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17-T11 F-02 截止 summary 稳定身份码：同名货主/仓库不合并，行内动作可按 code 定位', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await inbound(c.db, previousEnd, 1, 302500);
+    await seedSecondOwner(c.db, previousEnd);
+    // 两个货主同名：必须按 code 分行，不能按名称合并。
+    await c.db.run("UPDATE master_owners SET name='合成货主' WHERE code='OWNER-B'");
+    const ownerView = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'owner' });
+    assert.equal(ownerView.summary.length, 2, '同名货主不合并');
+    assert.deepEqual(ownerView.summary.map((row) => row.ownerCode).sort(), ['DEMO-SUPPLIER', 'OWNER-B']);
+    assert.ok(ownerView.summary.every((row) => row.name === '合成货主' && row.warehouseCode === null));
+    const warehouseView = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'warehouse' });
+    assert.deepEqual(warehouseView.summary.map((row) => row.warehouseCode).sort(), ['DEMO-WH', 'WH2']);
+    assert.ok(warehouseView.summary.every((row) => row.ownerCode === null));
+    const productView = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'product' });
+    assert.ok(productView.summary.every((row) => row.productCode !== null));
+    // HTTP 同样带 code（前端可按 code 做 rowKey / 单家动作，名称仅展示）。
+    const http = await c.web.get('/api/v1/stock/as-of').query({ date: previousEnd, summaryBy: 'owner' }).expect(200);
+    assert.deepEqual(
+      (http.body.data.summary as { ownerCode: string }[]).map((row) => row.ownerCode).sort(),
+      ['DEMO-SUPPLIER', 'OWNER-B'],
+    );
+    console.log('P17_F02 summary_codes=owner/warehouse/product same_name_merged=false');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17-T11 F-11/F-12 截止严格查询、令牌格式与预览仓库数（6 仓 1 货主 bulkNotice）', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await inbound(c.db, previousEnd, 1, 302500);
+    // 严格 schema：未知参数 422，不再静默忽略。
+    const unknown = await c.web.get('/api/v1/stock/as-of').query({ date: previousEnd, bogus: '1' }).expect(422);
+    assert.equal(unknown.body.code, 'VALIDATION_ERROR');
+    const unknownExport = await c.web
+      .get('/api/v1/stock/as-of/export')
+      .query({ date: previousEnd, format: 'csv', bogus: '1' })
+      .expect(422);
+    assert.equal(unknownExport.body.code, 'VALIDATION_ERROR');
+    // 盘点列表同样严格（未知参数 422）。
+    await c.web.get('/api/v1/stocktakes').query({ bogus: '1' }).expect(422);
+    // 令牌：未提供走 legacy 兼容；拼错/空串 422；格式正确但过期 409。
+    await c.web.get('/api/v1/stock/as-of/export').query({ date: previousEnd, format: 'csv', layout: 'legacy' }).expect(200);
+    await c.web
+      .get('/api/v1/stock/as-of/export')
+      .query({ date: previousEnd, format: 'csv', versionToken: 'not-a-token' })
+      .expect(422);
+    await c.web.get('/api/v1/stock/as-of/export').query({ date: previousEnd, format: 'csv', versionToken: '' }).expect(422);
+    const stale = await c.web
+      .get('/api/v1/stock/as-of/export')
+      .query({ date: previousEnd, format: 'csv', versionToken: '0'.repeat(64) })
+      .expect(409);
+    assert.equal(stale.body.code, 'STOCK_AS_OF_STALE');
+    // F-12：6 个仓库 1 个货主 → warehouseCount=6 且触发 bulkNotice。
+    for (const code of ['WH3', 'WH4', 'WH5', 'WH6', 'WH7'])
+      await c.db.run(
+        `INSERT INTO master_warehouses(code,name,active,created_at,updated_at,source_del_flag)
+         VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+        [code, `${code} 仓`],
+      );
+    for (const code of ['WH3', 'WH4', 'WH5', 'WH6', 'WH7']) await inbound(c.db, previousEnd, 1, 302500, code);
+    const preview = stockAsOfExportPreviewSchema.parse(
+      await previewStockAsOf(c.db, { date: previousEnd }),
+    );
+    assert.equal(preview.ownerCount, 1);
+    assert.equal(preview.warehouseCount, 6);
+    assert.equal(preview.owners[0]!.ownerCode, 'DEMO-SUPPLIER');
+    assert.ok(preview.bulkNotice && preview.bulkNotice.includes('6 个仓库'), String(preview.bulkNotice));
+    const httpPreview = await c.web.get('/api/v1/stock/as-of/export-preview').query({ date: previousEnd }).expect(200);
+    assert.equal(httpPreview.body.data.warehouseCount, 6);
+    console.log(
+      `P17_F11_F12 strict=422 token_bad=422/409 warehouseCount=${preview.warehouseCount} bulk=${preview.bulkNotice ? 'yes' : 'no'}`,
     );
   } finally {
     await c.dispose();

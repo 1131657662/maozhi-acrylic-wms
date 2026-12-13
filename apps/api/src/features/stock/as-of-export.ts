@@ -67,12 +67,19 @@ export async function previewStockAsOf(
   const query = stockAsOfExportQuerySchema.parse(input);
   const data = await readStockAsOfAll(db, query);
   const owners = ownerBreakdown(data.rows);
+  // F-12：仓库数由同一行集去重（不额外扫全表），与 ownerCount 一起供「N 家/N 仓」显示。
+  const warehouseCount = new Set(data.rows.map((row) => row.warehouseCode)).size;
+  const bulkNotice =
+    owners.length > 5 || warehouseCount > 5
+      ? `本次范围含 ${owners.length} 个货主、${warehouseCount} 个仓库，预览仅列行数与前 5 个货主，下载文件包含全部 ${data.rows.length} 行`
+      : null;
   return stockAsOfExportPreviewSchema.parse({
     layout: query.layout ?? 'reconciliation',
     format: query.format,
     filename: exportFilename(data, query.format, query.layout ?? 'reconciliation'),
     rowCount: data.rows.length,
     ownerCount: owners.length,
+    warehouseCount,
     productCount: data.totals.productCount,
     owners,
     range: data.range,
@@ -80,10 +87,7 @@ export async function previewStockAsOf(
     closeVersion: data.closeVersion,
     versionToken: data.versionToken,
     generatedAt: shanghaiIsoNow(),
-    bulkNotice:
-      owners.length > 5
-        ? `本次范围含 ${owners.length} 个货主，预览仅列行数与前 5 个货主，下载文件包含全部 ${data.rows.length} 行`
-        : null,
+    bulkNotice,
   });
 }
 
@@ -93,9 +97,13 @@ function assertToken(versionToken: string | undefined, data: StockAsOf): void {
 }
 
 function ownerBreakdown(rows: StockAsOfRow[]) {
-  const map = new Map<string, { ownerName: string; rowCount: number; packages: number; weightGrams: number }>();
+  const map = new Map<
+    string,
+    { ownerCode: string; ownerName: string; rowCount: number; packages: number; weightGrams: number }
+  >();
   for (const row of rows) {
     const current = map.get(row.ownerCode) ?? {
+      ownerCode: row.ownerCode,
       ownerName: row.ownerName,
       rowCount: 0,
       packages: 0,
