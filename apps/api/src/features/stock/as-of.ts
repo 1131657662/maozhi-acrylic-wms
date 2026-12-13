@@ -21,6 +21,7 @@ import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
 import { stockJournalLayersReady } from '../../db/schema-support.ts';
 import { journalLayerSums } from './balance.ts';
+import { ownerFieldAccess } from './owner-field-access.ts';
 
 /**
  * P3-0b 截止库存：只读 stock_journal 的 effective_date（业务日期），不读 stock 当前值，
@@ -129,6 +130,11 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
   const page = query.page ?? 1;
   const pageSize = query.pageSize ?? STOCK_AS_OF_DEFAULT_PAGE_SIZE;
   const pageRows = paginate ? sorted.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize) : sorted;
+  // F-08R：货主有效字段配置关闭业务编码时，明细/导出/预览的 externalCode 一律不返回（前端显示「未记录」）。
+  const access = await ownerFieldAccess(db, [...new Set(sorted.map((row) => row.ownerCode))]);
+  const visibleRows = access.visibleExternalCode
+    ? pageRows
+    : pageRows.map((row) => ({ ...row, externalCode: null }));
   const basisUsed: 'close_snapshot' | 'recalc' = useClose ? 'close_snapshot' : 'recalc';
   const closeVersion = useClose ? snapshot!.version : null;
   const closeSnapshotAt = useClose ? snapshot!.snapshotAt : null;
@@ -186,7 +192,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     summary,
     versionToken: token,
     watermark: token,
-    rows: pageRows,
+    rows: visibleRows,
     total: filtered.length,
     page,
     pageSize,

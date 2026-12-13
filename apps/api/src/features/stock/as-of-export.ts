@@ -19,6 +19,19 @@ import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { csvCell } from '../web-exports/csv-writer.ts';
 import { readStockAsOfAll } from './as-of.ts';
+import { ownerFieldAccess } from './owner-field-access.ts';
+
+/** F-03R：来源说明——名称/型号取当前档案，历史数量按稳定身份汇总，不改写历史名称。 */
+export const STOCK_AS_OF_SOURCE_NOTE = '名称、型号按当前商品档案显示，未保留当日名称与规格。';
+/** F-08R：货主关闭业务编码导出时的文件内说明（多货主整列省略，不输出该值）。 */
+export const STOCK_AS_OF_CODE_OMITTED_NOTE = '部分货主已关闭业务编码导出，本文件省略「商品编码」列。';
+
+interface ExportNotes {
+  /** 是否输出「商品编码」列（任一货主关闭即整列省略）。 */
+  includeExternalCode: boolean;
+  /** 表头/说明行与预览 range 共用的中文说明。 */
+  note: string;
+}
 
 export interface StockAsOfFile {
   filename: string;
@@ -43,7 +56,15 @@ export async function exportStockAsOf(db: Database, input: StockAsOfExportQueryI
     throw new AppError('EXPORT_TOO_LARGE', stockAsOfCopy.exportTooLarge, 422, { actualRows: data.rows.length });
   const layout = query.layout ?? 'reconciliation';
   // 单家导出保护：请求只含一个货主时，最终行集不得出现其他货主（先过滤再生成）。
-  assertSingleOwnerScope(data, [...new Set([...(query.owner ?? []), ...(query.ownerCodes ?? [])])]);
+  const requestedOwners = [...new Set([...(query.owner ?? []), ...(query.ownerCodes ?? [])])];
+  assertSingleOwnerScope(data, requestedOwners);
+  const notes = await exportNotes(db, data);
+  if (layout === 'reconciliation' && requestedOwners.length === 1 && data.rows.length && !notes.includeExternalCode)
+    throw new AppError(
+      'OWNER_FIELD_NOT_EXPORTABLE',
+      '该货主已关闭业务商品编码导出，请移除业务编码列（或改用旧版格式/CSV）后重试',
+      422,
+    );
   return {
     filename: exportFilename(data, query.format, layout),
     mediaType:
@@ -55,8 +76,19 @@ export async function exportStockAsOf(db: Database, input: StockAsOfExportQueryI
         ? csvBuffer(data)
         : layout === 'legacy'
           ? await legacyXlsxBuffer(data)
-          : await reconciliationXlsxBuffer(data),
+          : await reconciliationXlsxBuffer(data, notes),
   };
+}
+
+/** F-03R / F-08R：按货主有效字段配置决定是否输出业务编码列，并生成文件内说明。 */
+async function exportNotes(db: Database, data: StockAsOf): Promise<ExportNotes> {
+  const ownerCodes = [...new Set(data.rows.map((row) => row.ownerCode))];
+  const access = await ownerFieldAccess(db, ownerCodes);
+  // legacy/CSV 从不输出业务编码列（旧 8 列结构），只有三表需要按配置省略整列。
+  const includeExternalCode = access.exportableExternalCode;
+  const parts = [STOCK_AS_OF_SOURCE_NOTE];
+  if (!includeExternalCode) parts.push(STOCK_AS_OF_CODE_OMITTED_NOTE);
+  return { includeExternalCode, note: parts.join('；') };
 }
 
 /** P17（C10）：预览接口。只读，不生成文件、不写审计；返回同一版本令牌。 */
@@ -207,6 +239,7 @@ function writeSheetHeader(
   title: string,
   data: StockAsOf,
   headers: readonly string[],
+  note: string,
 ): void {
   const rows: [string, string | number][] = [
     [title, ''],
@@ -215,7 +248,7 @@ function writeSheetHeader(
     ['口径', basisLabel(data)],
     ['合计', `包数 ${data.totals.packages}；重量（吨）${tonnes(data.totals.weightGrams)}`],
     [stockAsOfCopy.generatedAtLabel, shanghaiIsoNow()],
-    ['说明', stockAsOfCopy.cutoverNote],
+    ['说明', `${stockAsOfCopy.cutoverNote}；${note}`],
   ];
   for (const [label, value] of rows) {
     const row = sheet.addRow([label, value]);
@@ -234,12 +267,12 @@ function finishSheet(sheet: ExcelJS.Worksheet, totals: (string | number)[], form
 }
 
 /** 对账汇总：每个货主一行 + 全筛选合计。 */
-function reconciliationSheet(book: ExcelJS.Workbook, data: StockAsOf): void {
+function reconciliationSheet(book: ExcelJS.Workbook, data: StockAsOf, notes: ExportNotes): void {
   const sheet = book.addWorksheet(stockAsOfCopy.reconciliationSheet);
   sheet.columns = STOCK_AS_OF_RECONCILIATION_HEADERS.map((_header, index) => ({
     width: [24, 12, 14, 14, 18, 16][index] ?? 14,
   }));
-  writeSheetHeader(sheet, stockAsOfCopy.reconciliationTitle, data, STOCK_AS_OF_RECONCILIATION_HEADERS);
+  writeSheetHeader(sheet, stockAsOfCopy.reconciliationTitle, data, STOCK_AS_OF_RECONCILIATION_HEADERS, notes.note);
   const groups = new Map<
     string,
     { ownerName: string; products: Set<string>; rows: number; packages: number; weightGrams: number; negative: number }
@@ -293,12 +326,16 @@ function reconciliationSheet(book: ExcelJS.Workbook, data: StockAsOf): void {
 }
 
 /** 商品汇总：每个货主×商品一行 + 全筛选合计。 */
-function productSheet(book: ExcelJS.Workbook, data: StockAsOf): void {
+function productSheet(book: ExcelJS.Workbook, data: StockAsOf, notes: ExportNotes): void {
   const sheet = book.addWorksheet(stockAsOfCopy.productSheet);
-  sheet.columns = STOCK_AS_OF_PRODUCT_HEADERS.map((_header, index) => ({
+  const includeCode = notes.includeExternalCode;
+  const headers = includeCode
+    ? [...STOCK_AS_OF_PRODUCT_HEADERS]
+    : STOCK_AS_OF_PRODUCT_HEADERS.filter((header) => header !== '商品编码');
+  sheet.columns = headers.map((_header, index) => ({
     width: [22, 18, 30, 18, 12, 12, 16, 18][index] ?? 14,
   }));
-  writeSheetHeader(sheet, stockAsOfCopy.productTitle, data, STOCK_AS_OF_PRODUCT_HEADERS);
+  writeSheetHeader(sheet, stockAsOfCopy.productTitle, data, headers, notes.note);
   const rows = datasetRows(data);
   const duplicates = duplicateCodes(rows);
   const groups = new Map<string, DatasetRow & { warehouses: Set<string>; packages: number; weightGrams: number }>();
@@ -315,48 +352,57 @@ function productSheet(book: ExcelJS.Workbook, data: StockAsOf): void {
       left.ownerName.localeCompare(right.ownerName, 'zh-Hans-CN') ||
       codeOf(left).localeCompare(codeOf(right)),
   )) {
-    const row = sheet.addRow([
+    const cells = [
       group.ownerName,
-      codeOf(group),
+      ...(includeCode ? [codeOf(group)] : []),
       group.productName,
       group.productModel ?? '',
       group.warehouses.size,
       group.packages,
       group.weightGrams / 1_000_000,
       hintOf(group, duplicates),
-    ]);
+    ];
+    const row = sheet.addRow(cells);
     row.getCell(1).numFmt = textFormat;
-    row.getCell(2).numFmt = textFormat;
-    row.getCell(3).numFmt = textFormat;
-    row.getCell(4).numFmt = textFormat;
-    row.getCell(5).numFmt = integerFormat;
-    row.getCell(6).numFmt = integerFormat;
-    row.getCell(7).numFmt = tonnesFormat;
-    row.getCell(8).numFmt = textFormat;
+    if (includeCode) {
+      row.getCell(2).numFmt = textFormat;
+      row.getCell(3).numFmt = textFormat;
+      row.getCell(4).numFmt = textFormat;
+      row.getCell(5).numFmt = integerFormat;
+      row.getCell(6).numFmt = integerFormat;
+      row.getCell(7).numFmt = tonnesFormat;
+      row.getCell(8).numFmt = textFormat;
+    } else {
+      row.getCell(2).numFmt = textFormat;
+      row.getCell(3).numFmt = textFormat;
+      row.getCell(4).numFmt = integerFormat;
+      row.getCell(5).numFmt = integerFormat;
+      row.getCell(6).numFmt = tonnesFormat;
+      row.getCell(7).numFmt = textFormat;
+    }
   }
   finishSheet(
     sheet,
-    [
-      '全筛选合计',
-      '',
-      '',
-      '',
-      '',
-      data.totals.packages,
-      data.totals.weightGrams / 1_000_000,
-      '',
-    ],
-    [textFormat, textFormat, textFormat, textFormat, null, integerFormat, tonnesFormat, textFormat],
+    includeCode
+      ? ['全筛选合计', '', '', '', '', data.totals.packages, data.totals.weightGrams / 1_000_000, '']
+      : ['全筛选合计', '', '', '', data.totals.packages, data.totals.weightGrams / 1_000_000, ''],
+    includeCode
+      ? [textFormat, textFormat, textFormat, textFormat, null, integerFormat, tonnesFormat, textFormat]
+      : [textFormat, textFormat, textFormat, null, integerFormat, tonnesFormat, textFormat],
   );
 }
 
 /** 分仓明细：每个货主×商品×仓库一行 + 全筛选合计。 */
-function warehouseSheet(book: ExcelJS.Workbook, data: StockAsOf): void {
+function warehouseSheet(book: ExcelJS.Workbook, data: StockAsOf, notes: ExportNotes): void {
   const sheet = book.addWorksheet(stockAsOfCopy.warehouseSheet);
-  sheet.columns = STOCK_AS_OF_WAREHOUSE_HEADERS.map((_header, index) => ({
+  const includeCode = notes.includeExternalCode;
+  const headers = includeCode
+    ? [...STOCK_AS_OF_WAREHOUSE_HEADERS]
+    : STOCK_AS_OF_WAREHOUSE_HEADERS.filter((header) => header !== '商品编码');
+  sheet.columns = headers.map((_header, index) => ({
     width: [22, 18, 30, 18, 20, 12, 16, 18][index] ?? 14,
   }));
-  writeSheetHeader(sheet, stockAsOfCopy.warehouseTitle, data, STOCK_AS_OF_WAREHOUSE_HEADERS);
+  writeSheetHeader(sheet, stockAsOfCopy.warehouseTitle, data, headers, notes.note);
   const rows = datasetRows(data);
   const duplicates = duplicateCodes(rows);
   for (const row of [...rows].sort(
@@ -365,37 +411,51 @@ function warehouseSheet(book: ExcelJS.Workbook, data: StockAsOf): void {
       codeOf(left).localeCompare(codeOf(right)) ||
       left.warehouseName.localeCompare(right.warehouseName, 'zh-Hans-CN'),
   )) {
-    const line = sheet.addRow([
+    const cells = [
       row.ownerName,
-      codeOf(row),
+      ...(includeCode ? [codeOf(row)] : []),
       row.productName,
       row.productModel ?? '',
       row.warehouseName,
       row.packages,
       row.tonnes,
       hintOf(row, duplicates),
-    ]);
+    ];
+    const line = sheet.addRow(cells);
     line.getCell(1).numFmt = textFormat;
-    line.getCell(2).numFmt = textFormat;
-    line.getCell(3).numFmt = textFormat;
-    line.getCell(4).numFmt = textFormat;
-    line.getCell(5).numFmt = textFormat;
-    line.getCell(6).numFmt = integerFormat;
-    line.getCell(7).numFmt = tonnesFormat;
-    line.getCell(8).numFmt = textFormat;
+    if (includeCode) {
+      line.getCell(2).numFmt = textFormat;
+      line.getCell(3).numFmt = textFormat;
+      line.getCell(4).numFmt = textFormat;
+      line.getCell(5).numFmt = textFormat;
+      line.getCell(6).numFmt = integerFormat;
+      line.getCell(7).numFmt = tonnesFormat;
+      line.getCell(8).numFmt = textFormat;
+    } else {
+      line.getCell(2).numFmt = textFormat;
+      line.getCell(3).numFmt = textFormat;
+      line.getCell(4).numFmt = textFormat;
+      line.getCell(5).numFmt = integerFormat;
+      line.getCell(6).numFmt = tonnesFormat;
+      line.getCell(7).numFmt = textFormat;
+    }
   }
   finishSheet(
     sheet,
-    ['全筛选合计', '', '', '', '', data.totals.packages, data.totals.weightGrams / 1_000_000, ''],
-    [textFormat, textFormat, textFormat, textFormat, textFormat, integerFormat, tonnesFormat, textFormat],
+    includeCode
+      ? ['全筛选合计', '', '', '', '', data.totals.packages, data.totals.weightGrams / 1_000_000, '']
+      : ['全筛选合计', '', '', '', data.totals.packages, data.totals.weightGrams / 1_000_000, ''],
+    includeCode
+      ? [textFormat, textFormat, textFormat, textFormat, textFormat, integerFormat, tonnesFormat, textFormat]
+      : [textFormat, textFormat, textFormat, textFormat, integerFormat, tonnesFormat, textFormat],
   );
 }
 
-async function reconciliationXlsxBuffer(data: StockAsOf): Promise<Buffer> {
+async function reconciliationXlsxBuffer(data: StockAsOf, notes: ExportNotes): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
-  reconciliationSheet(book, data);
-  productSheet(book, data);
-  warehouseSheet(book, data);
+  reconciliationSheet(book, data, notes);
+  productSheet(book, data, notes);
+  warehouseSheet(book, data, notes);
   return Buffer.from(await book.xlsx.writeBuffer());
 }
 

@@ -18,6 +18,7 @@ import { adjustStock } from '../src/features/stock/adjust.ts';
 import { postStocktake } from '../src/features/stocktake/post.ts';
 import { readStockAsOf } from '../src/features/stock/as-of.ts';
 import { exportStockAsOf, previewStockAsOf } from '../src/features/stock/as-of-export.ts';
+import { ownerCapabilityOverview, saveOwnerCapability } from '../src/features/owner-capability/service.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 function shiftDay(day: string, days: number): string {
@@ -932,6 +933,83 @@ test('P17-T11 F-11/F-12 截止严格查询、令牌格式与预览仓库数（6 
     console.log(
       `P17_F11_F12 strict=422 token_bad=422/409 warehouseCount=${preview.warehouseCount} bulk=${preview.bulkNotice ? 'yes' : 'no'}`,
     );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17-T11R F-03R/F-08R 三表来源说明与货主字段配置收口（legacy/CSV 零改动）', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await c.db.run("UPDATE master_products SET model='规格-M1',external_code='EXT-032' WHERE code='ACR-032'");
+    await inbound(c.db, previousEnd, 2, 605000);
+    // F-03R：三工作表说明行含来源说明；商品编码列仍在（能力未关闭）。
+    const open = await exportStockAsOf(c.db, { date: previousEnd });
+    const book = await loadWorkbook(open.buffer);
+    for (const name of ['对账汇总', '商品汇总', '分仓明细']) {
+      const sheet = book.getWorksheet(name)!;
+      assert.ok(
+        sheet.getRow(7).getCell(2).text.includes('名称、型号按当前商品档案显示，未保留当日名称与规格'),
+        `${name} 说明行含来源说明`,
+      );
+      const headerRow = (sheet.getRow(8).values as unknown[]).slice(1).map(String);
+      if (name !== '对账汇总') assert.ok(headerRow.includes('商品编码'), `${name} 默认保留业务编码列`);
+    }
+    // legacy / CSV 保持旧格式：表头 + 数据 + 合计（无新增说明行）。
+    const legacy = await exportStockAsOf(c.db, { date: previousEnd, layout: 'legacy' });
+    const legacySheet = (await loadWorkbook(legacy.buffer)).getWorksheet('截止库存')!;
+    assert.equal(legacySheet.rowCount, 3, 'legacy 单表行数零改动（表头+数据+合计）');
+    const csv = await exportStockAsOf(c.db, { date: previousEnd, format: 'csv' });
+    const csvLines = csv.buffer.toString('utf8').replace(/^\ufeff/, '').trimEnd().split('\r\n');
+    assert.equal(csvLines.length, 3, 'CSV 仍为表头+数据+合计');
+    assert.equal(csvLines.at(-1)!.split(',')[0], '合计');
+
+    // F-08R：关闭业务编码（visible=false / exportable=false）。
+    const overview = await ownerCapabilityOverview(c.db, 'DEMO-SUPPLIER');
+    await saveOwnerCapability(c.db, {
+      ownerCode: 'DEMO-SUPPLIER',
+      key: randomUUID(),
+      actor,
+      input: {
+        baseRevision: overview.revision,
+        config: {
+          schemaVersion: 1,
+          product: {
+            fields: [
+              { fieldKey: 'externalCode', visible: false, required: false, searchable: false, exportable: false, sortOrder: 30 },
+            ],
+            search: { resultFields: ['name', 'model'] },
+          },
+        },
+      },
+    });
+    // 明细：关闭后不返回 externalCode（前端显示「未记录」）。
+    const detail = await readStockAsOf(c.db, { date: previousEnd });
+    assert.ok(detail.rows.length > 0);
+    assert.ok(detail.rows.every((row) => row.externalCode === null), '明细 externalCode 为空');
+    // 单家显式导出三表 → 422 OWNER_FIELD_NOT_EXPORTABLE。
+    await assert.rejects(exportStockAsOf(c.db, { date: previousEnd, owner: ['DEMO-SUPPLIER'] }), {
+      code: 'OWNER_FIELD_NOT_EXPORTABLE',
+    });
+    // 多货主（另一货主默认开放）：任一关闭 → 三表整列省略 + 文件内说明；不输出该值。
+    await seedSecondOwner(c.db, previousEnd);
+    const multi = await exportStockAsOf(c.db, { date: previousEnd });
+    const multiBook = await loadWorkbook(multi.buffer);
+    for (const name of ['商品汇总', '分仓明细']) {
+      const sheet = multiBook.getWorksheet(name)!;
+      const headerRow = (sheet.getRow(8).values as unknown[]).slice(1).map(String);
+      assert.equal(headerRow.includes('商品编码'), false, `${name} 整列省略`);
+      assert.ok(
+        sheet.getRow(7).getCell(2).text.includes('部分货主已关闭业务编码导出'),
+        `${name} 文件内说明可见`,
+      );
+      assert.equal(workbookText(multiBook).includes('EXT-032'), false, '关闭字段的值不写入文件');
+    }
+    // legacy / CSV 结构仍零改动（单家关闭也不影响旧格式）。
+    const legacyAfter = await exportStockAsOf(c.db, { date: previousEnd, layout: 'legacy', owner: ['DEMO-SUPPLIER'] });
+    assert.equal((await loadWorkbook(legacyAfter.buffer)).getWorksheet('截止库存')!.rowCount, 3);
+    console.log('P17_T11R sourceNote=three-sheets detailBlank=true single422=true multiOmit=true legacyCsvUnchanged=true');
   } finally {
     await c.dispose();
   }
