@@ -7,6 +7,11 @@ const status = z.enum(['counting', 'completed', 'voided']);
 export const stocktakeModeSchema = z.enum(['open', 'blind']);
 /** 盘点层：一张盘点单只盘一层，聚合层与桶层串行、互不覆盖。 */
 export const inventoryLayerSchema = z.enum(['aggregate', 'bucket']);
+/**
+ * 明细读数筛选（P17-8）：`all` 全部、`unrecorded` 未盘（空=未盘）、`changed` 有差异。
+ * 只在服务端分页前过滤明细返回行；整单统计与回写范围不受影响。
+ */
+export const stocktakeReadingFilterSchema = z.enum(['all', 'unrecorded', 'changed']);
 export const createStocktakeSchema = z.strictObject({
   warehouseCode: code,
   inventoryLayer: inventoryLayerSchema.default('aggregate'),
@@ -34,9 +39,13 @@ export const stocktakeSchema = z.object({
   lineCount: z.number().int(),
   recordedCount: z.number().int(),
   changedCount: z.number().int(),
+  /** 整单未盘行数 = lineCount − recordedCount；整单统计，不受明细筛选影响。 */
+  unrecordedCount: z.number().int().nonnegative().optional(),
   createdBy: z.string(),
   closedAt: z.string().nullable(),
   closeReason: z.string().nullable(),
+  /** 作废操作人（只读，来源为作废审计）；已完成/进行中为 null。 */
+  voidedBy: z.string().nullable().optional(),
   operationId: z.string().nullable(),
   snapshotPackages: z.number().int().safe(),
   snapshotWeightGrams: z.number().int().safe(),
@@ -44,6 +53,26 @@ export const stocktakeSchema = z.object({
   actualWeightGrams: z.number().int().safe(),
   packagesDelta: z.number().int().safe(),
   weightDeltaGrams: z.number().int().safe(),
+});
+/** 进行中盘点摘要项：不受列表筛选影响；盲盘未揭示不返回差异行数（changedCount 缺省）。 */
+export const stocktakeInProgressItemSchema = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  warehouseCode: code,
+  warehouseName: z.string(),
+  inventoryLayer: inventoryLayerSchema,
+  mode: stocktakeModeSchema,
+  startedAt: z.string(),
+  pausedHours: z.number().nonnegative(),
+  lineCount: z.number().int().nonnegative(),
+  recordedCount: z.number().int().nonnegative(),
+  unrecordedCount: z.number().int().nonnegative(),
+  changedCount: z.number().int().nonnegative().optional(),
+  overdue: z.boolean(),
+});
+export const stocktakeInProgressSummarySchema = z.object({
+  status: z.enum(['ok', 'unavailable']),
+  items: z.array(stocktakeInProgressItemSchema),
 });
 export const stocktakeLineSchema = z.object({
   discovery: discoveryMetadataSchema.optional(),
@@ -75,9 +104,23 @@ export const stocktakeQuerySchema = z.object({
   status: status.optional(),
   warehouseCode: code.optional(),
   inventoryLayer: inventoryLayerSchema.optional(),
+  filter: stocktakeReadingFilterSchema.optional(),
 });
-export const stocktakeListSchema = z.object({ items: z.array(stocktakeSchema), total: z.number().int() });
-export const stocktakeLinesSchema = z.object({ items: z.array(stocktakeLineSchema), total: z.number().int() });
+export const stocktakeListSchema = z.object({
+  items: z.array(stocktakeSchema),
+  /** 计数失败时省略（总数未知），不得用本页行数伪装总数。 */
+  total: z.number().int().optional(),
+  countStatus: z.enum(['ok', 'unavailable']).default('ok'),
+  /** 进行中摘要不受筛选影响；失败时 status=unavailable 且 items=[]，不阻断列表。 */
+  inProgressSummary: stocktakeInProgressSummarySchema,
+});
+export const stocktakeLinesSchema = z.object({
+  items: z.array(stocktakeLineSchema),
+  /** 兼容旧字段：当前筛选下的行数（含 keyword/filter）。 */
+  total: z.number().int(),
+  /** 当前筛选（keyword + filter）命中行数；整单统计仍用详情/预览字段。 */
+  filteredTotal: z.number().int(),
+});
 export const saveReadingSchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
   actual: stockBalanceSchema.strict(),

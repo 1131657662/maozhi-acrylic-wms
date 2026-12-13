@@ -72,6 +72,7 @@ export function cycleCountHeader(row: Row) {
     revision: Number(row.revision),
     lineCount: total,
     recordedCount: recorded,
+    unrecordedCount: Math.max(0, total - recorded),
     changedCount: changed,
     lockedCellCount: Number(row.locked_cells ?? 0),
     snapshotPackages,
@@ -204,7 +205,18 @@ export async function cycleCountLines(db: Database, id: string, query: CycleCoun
   const head = await getCycleCount(db, id);
   const bucket = head.inventoryLayer === 'bucket';
   const from = `FROM (${bucket ? bucketLineSelect : aggregateLineSelect}) s`;
-  const filter = `s.cycle_count_id=? AND (s.product_code LIKE ? OR s.product_name LIKE ? OR s.product_model LIKE ?)`;
+  // P17-8：服务端分页前过滤；整单统计（详情/预览）与回写范围不变。
+  const readingFilter =
+    query.filter === 'unrecorded'
+      ? bucket
+        ? ' AND s.actual_pieces IS NULL'
+        : ' AND s.actual_packages IS NULL'
+      : query.filter === 'changed'
+        ? bucket
+          ? ' AND s.actual_pieces IS NOT NULL AND s.actual_pieces<>s.pieces'
+          : ' AND s.actual_packages IS NOT NULL AND (s.actual_packages<>s.packages OR s.actual_tonnes<>s.weight_tonnes)'
+        : '';
+  const filter = `s.cycle_count_id=? AND (s.product_code LIKE ? OR s.product_name LIKE ? OR s.product_model LIKE ?)${readingFilter}`;
   const values = [id, `%${query.keyword}%`, `%${query.keyword}%`, `%${query.keyword}%`];
   const count = await db.get(`SELECT COUNT(*) AS n ${from} WHERE ${filter}`, values);
   const rows = await db.all(
@@ -213,9 +225,11 @@ export async function cycleCountLines(db: Database, id: string, query: CycleCoun
       LIMIT ? OFFSET ?`,
     [...values, query.pageSize, (query.page - 1) * query.pageSize],
   );
+  const total = Number(count?.n ?? 0);
   return {
     items: rows.map(bucket ? bucketLine : aggregateLine),
-    total: Number(count?.n ?? 0),
+    total,
+    filteredTotal: total,
   };
 }
 

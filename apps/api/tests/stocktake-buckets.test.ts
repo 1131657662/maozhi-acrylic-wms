@@ -138,11 +138,16 @@ test('P3-3b2b1 桶层建单：按完整桶键快照、同仓锁仓、盲盘与�
     const readings = await c.db.all('SELECT pieces FROM stocktake_bucket_readings WHERE stocktake_id=?', [take.id]);
     assert.deepEqual(readings.map((item) => item.pieces), [null, null]);
     // 同仓第二张盘点单被窗口拒绝（不分层）。
-    await c.send('post', '/stocktakes', { warehouseCode: 'DEMO-WH', inventoryLayer: 'bucket' }).expect(409);
+    const conflict = await c
+      .send('post', '/stocktakes', { warehouseCode: 'DEMO-WH', inventoryLayer: 'bucket' })
+      .expect(409);
+    assert.equal(conflict.body.code, 'WAREHOUSE_STOCKTAKE_PAUSED');
+    assert.match(String(conflict.body.message), new RegExp(take.id), '冲突须给在办单引用');
     // 盲盘桶层在建单前拒绝，零写入。
-    await c
+    const blindBucket = await c
       .send('post', '/stocktakes', { warehouseCode: 'DEMO-WH', inventoryLayer: 'bucket', mode: 'blind' })
       .expect(422);
+    assert.equal(blindBucket.body.code, 'STOCKTAKE_BUCKET_BLIND_UNSUPPORTED');
     await voidTake(c, take.id);
   } finally {
     await c.dispose();
@@ -172,6 +177,28 @@ test('P3-3b2b1 桶层计数/差异预览/回写：只改桶层并写桶流水，
         expectedRevision: first.revision,
       })
       .expect(200);
+    // P17-S3：桶层明细同样支持未盘/差异筛选；整单统计不随筛选变化。
+    const unrecordedLines = stocktakeLinesSchema.parse(
+      (await c.web.get(`/api/v1/stocktakes/${take.id}/lines?filter=unrecorded`).expect(200)).body.data,
+    );
+    assert.equal(unrecordedLines.filteredTotal, 1);
+    assert.equal(unrecordedLines.items[0]!.bucket?.pieceWeightGrams, 302500);
+    const changedLines = stocktakeLinesSchema.parse(
+      (await c.web.get(`/api/v1/stocktakes/${take.id}/lines?filter=changed`).expect(200)).body.data,
+    );
+    assert.equal(changedLines.filteredTotal, 1);
+    assert.equal(changedLines.items[0]!.bucket?.pieceWeightGrams, 300000);
+    const filteredHeader = await detail(c, take.id);
+    assert.deepEqual(
+      [
+        filteredHeader.lineCount,
+        filteredHeader.recordedCount,
+        filteredHeader.unrecordedCount,
+        filteredHeader.changedCount,
+      ],
+      [2, 1, 1, 1],
+      '桶层筛选不改变整单统计',
+    );
     await c
       .send('put', `/stocktakes/${take.id}/bucket-lines`, {
         ownerCode: second.bucket!.ownerCode,
