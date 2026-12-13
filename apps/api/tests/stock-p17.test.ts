@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
@@ -490,6 +490,275 @@ test('P17 查询分行：批次/等级/实桶分行仅单货主单商品，底�
     assert.equal(aggregateInvalid.body.code, 'STOCK_SPLIT_SCOPE_INVALID');
     console.log(
       `P17_SPLIT batch=${byBatch.items.length} grade=${byGrade.items.length} bucket=${byBucket.items.length} bucketSubtotal=${JSON.stringify(byBucket.bucketSubtotal)}`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+/** T2b 夹具：品类/包装颜色/单位/包装特征 + 货主可搜索商品自定义属性（含一条不可搜索字段）。 */
+async function seedQueryAttributes(db: Database) {
+  await db.run(
+    `INSERT INTO master_product_categories(code,name,active,created_at,updated_at)
+     VALUES('CAT-A','品类甲',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
+       ('CAT-B','品类乙',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+  );
+  await db.run(
+    "UPDATE master_products SET category_code='CAT-A',package_color='蓝色',unit='KG' WHERE code='ACR-033'",
+  );
+  await db.run(
+    "UPDATE master_products SET category_code='CAT-B',package_color='白色',unit='件' WHERE code='ACR-032'",
+  );
+  await db.run("UPDATE stock_aggregate SET packaging_trait='编织袋' WHERE product_code='ACR-033' AND source_del_flag=0");
+  await db.run("UPDATE stock_aggregate SET packaging_trait='纸箱' WHERE product_code='ACR-032' AND source_del_flag=0");
+  for (const [fieldKey, label, dataType, searchable] of [
+    ['fiber_color', '纤维颜色', 'text', 1],
+    ['origin_place', '产地', 'text', 1],
+    ['length_mm', '长度', 'number', 0],
+  ] as const)
+    await db.run(
+      `INSERT INTO custom_field_defs(id,object_type,field_key,label,data_type,unit,decimal_places,\`required\`,
+        searchable,exportable,active,created_at,updated_at)
+       VALUES(UUID(),'product',?,?,?,?,?,0,?,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      [fieldKey, label, dataType, dataType === 'number' ? 'mm' : null, dataType === 'number' ? 0 : null, searchable],
+    );
+  for (const [productCode, fieldKey, value] of [
+    ['ACR-033', 'fiber_color', '黑色'],
+    ['ACR-033', 'origin_place', '宁波'],
+    ['ACR-032', 'origin_place', '上海'],
+  ] as const)
+    await db.run(
+      `INSERT INTO custom_field_index(object_type,object_id,field_key,value_text,updated_at)
+       SELECT 'product',id,?,?,UTC_TIMESTAMP(3) FROM master_products WHERE code=?`,
+      [fieldKey, value, productCode],
+    );
+  await db.run(
+    `INSERT INTO custom_field_index(object_type,object_id,field_key,value_number,updated_at)
+     SELECT 'product',id,'length_mm',120,UTC_TIMESTAMP(3) FROM master_products WHERE code='ACR-033'`,
+  );
+}
+
+test('P17-T2b 查询补商品属性：仅看有库存/品类/包装/颜色/单位/自定义属性，摘要与仓库条同口径', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedSecondCell(context.db);
+    await seedQueryAttributes(context.db);
+    await pendingOutbound(context.db, 10, 3_025_000);
+    const before = await fingerprint(context.db);
+
+    // hasStock：只保留在库包数>0 或重量>0 的行（当前库存口径下的双零行被排除）。
+    const stockOnly = await stockList(context, { hasStock: 1 });
+    assert.deepEqual(
+      stockOnly.items.map((row) => [row.warehouseCode, row.productCode]).sort(),
+      [
+        ['DEMO-WH', 'ACR-032'],
+        ['WH2', 'ACR-033'],
+      ],
+    );
+    assert.equal(stockOnly.total, 2);
+    assert.deepEqual(
+      stockOnly.summary.onHand,
+      stockOnly.items.reduce(
+        (sum, row) => ({
+          packages: sum.packages + row.onHand.packages,
+          weightGrams: sum.weightGrams + row.onHand.weightGrams,
+        }),
+        { packages: 0, weightGrams: 0 },
+      ),
+      '摘要与行集同口径（全筛选，不是当前页）',
+    );
+    assert.equal(stockOnly.warehouseFacets.reduce((sum, row) => sum + row.productCount, 0), 2);
+    // 与零库存/负库存互斥：组合后为空而非互相覆盖。
+    assert.equal((await stockList(context, { hasStock: 1, zeroStock: 1 })).total, 0);
+    assert.equal((await stockList(context, { hasStock: 1, negativeStock: 1 })).total, 0);
+    // 与待发/计划缺口组合：同一格同时命中。
+    const stockPending = await stockList(context, { hasStock: 1, hasPending: 1 });
+    assert.deepEqual(
+      stockPending.items.map((row) => row.productCode),
+      ['ACR-032'],
+    );
+    const stockGap = await stockList(context, { hasStock: 1, planGap: 1 });
+    assert.deepEqual(
+      stockGap.items.map((row) => row.productCode),
+      ['ACR-032'],
+    );
+
+    // 品类/包装特征/包装颜色/单位：逗号多值、trim、去重、空值不误命中。
+    const category = await stockList(context, { categoryCodes: ' CAT-A ,,CAT-A ' });
+    assert.deepEqual(
+      category.items.map((row) => row.productCode),
+      ['ACR-033', 'ACR-033'],
+    );
+    assert.equal((await stockList(context, { categoryCodes: 'CAT-A,CAT-B' })).total, 3);
+    assert.equal((await stockList(context, { categoryCodes: ' , ' })).total, 3, '空值视为未筛选，不命中空字段');
+    assert.equal((await stockList(context, { packageColors: '蓝色' })).total, 2);
+    assert.equal((await stockList(context, { units: 'KG' })).total, 2);
+    assert.equal((await stockList(context, { packagingTraits: '编织袋' })).total, 2);
+    const combined = await stockList(context, {
+      categoryCodes: 'CAT-A',
+      packageColors: '蓝色',
+      units: 'KG',
+      packagingTraits: '编织袋',
+      hasStock: 1,
+    });
+    assert.deepEqual(
+      combined.items.map((row) => [row.warehouseCode, row.productCode]),
+      [['WH2', 'ACR-033']],
+    );
+    assert.equal(combined.summary.productCount, 1);
+    assert.deepEqual(combined.warehouseFacets, [
+      { warehouseCode: 'WH2', warehouseName: '二号仓', packages: 3, weightGrams: 907_500, productCount: 1 },
+    ]);
+    const tooMany = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', categoryCodes: Array.from({ length: 51 }, (_, index) => `C-${index}`).join(',') })
+      .expect(422);
+    assert.equal(tooMany.status, 422);
+
+    // 商品属性：仅当前货主能力档案 searchable=true 的自定义字段，按 value_text 精确匹配。
+    const byAttribute = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      attributes: JSON.stringify({ 'cf:fiber_color': '黑色' }),
+    });
+    assert.deepEqual(
+      byAttribute.items.map((row) => [row.warehouseCode, row.productCode]).sort(),
+      [
+        ['DEMO-WH', 'ACR-033'],
+        ['WH2', 'ACR-033'],
+      ],
+    );
+    assert.equal(
+      (await stockList(context, { owner: 'DEMO-SUPPLIER', attributes: JSON.stringify({ fiber_color: '黑色' }) })).total,
+      2,
+      '也接受不带 cf: 前缀的字段键',
+    );
+    assert.equal(
+      (await stockList(context, { owner: 'DEMO-SUPPLIER', attributes: JSON.stringify({ 'cf:fiber_color': '黑' }) }))
+        .total,
+      0,
+      '整字段精确匹配，不做片段',
+    );
+    assert.equal(
+      (
+        await stockList(context, {
+          owner: 'DEMO-SUPPLIER',
+          attributes: JSON.stringify({ 'cf:fiber_color': '黑色', 'cf:origin_place': '宁波' }),
+        })
+      ).total,
+      2,
+      '多字段按 AND 组合',
+    );
+    assert.equal(
+      (
+        await stockList(context, {
+          owner: 'DEMO-SUPPLIER',
+          attributes: JSON.stringify({ 'cf:fiber_color': '黑色', 'cf:origin_place': '上海' }),
+        })
+      ).total,
+      0,
+    );
+    const notSearchable = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({
+        scope: 'inventory',
+        owner: 'DEMO-SUPPLIER',
+        attributes: JSON.stringify({ 'cf:length_mm': '120' }),
+      })
+      .expect(422);
+    assert.equal(notSearchable.body.code, 'OWNER_FIELD_NOT_SEARCHABLE');
+    const unknownAttribute = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', owner: 'DEMO-SUPPLIER', attributes: JSON.stringify({ 'cf:not_exists': 'x' }) })
+      .expect(422);
+    assert.equal(unknownAttribute.body.code, 'OWNER_FIELD_NOT_SEARCHABLE');
+    const noOwner = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', attributes: JSON.stringify({ 'cf:fiber_color': '黑色' }) })
+      .expect(422);
+    assert.equal(noOwner.body.code, 'STOCK_QUERY_INVALID');
+    const tooManyAttributes = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({
+        scope: 'inventory',
+        owner: 'DEMO-SUPPLIER',
+        attributes: JSON.stringify({
+          a_1: 'x',
+          a_2: 'x',
+          a_3: 'x',
+          a_4: 'x',
+          a_5: 'x',
+          a_6: 'x',
+        }),
+      })
+      .expect(422);
+    assert.equal(tooManyAttributes.body.code, 'STOCK_QUERY_INVALID');
+    const invalidJson = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', owner: 'DEMO-SUPPLIER', attributes: 'not-json' })
+      .expect(422);
+    assert.equal(invalidJson.body.code, 'STOCK_QUERY_INVALID');
+    assert.deepEqual(await fingerprint(context.db), before, '属性筛选与组合条件读操作零写入');
+    console.log(
+      `P17_T2B hasStock=2 zeroCombo=0 pendingCombo=1 category=2 combined=1 attrs=2 notSearchable=422`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17-T2b 分行 batch-grade：按批号+等级合并、不含件重，口径与作用域校验不变', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedBuckets(context.db);
+    // 同一批号+等级、不同具体件重：batch-grade 必须合并为一行，bucket 分行仍逐桶。
+    await context.db.run(
+      `INSERT INTO stock_buckets(warehouse_code,owner_code,product_id,batch_id,grade,piece_weight_grams,pieces,
+        is_shadow,created_at,updated_at)
+       SELECT 'DEMO-WH','DEMO-SUPPLIER',p.id,(SELECT id FROM product_batches WHERE batch_no='B1'),'A',306000,1,0,
+         UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)
+       FROM master_products p WHERE p.code='ACR-032'`,
+    );
+    const before = await fingerprint(context.db);
+    const scope = { owner: 'DEMO-SUPPLIER', productCode: 'ACR-032' };
+    const batchGrade = await stockList(context, { ...scope, split: 'batch-grade' });
+    assert.equal(batchGrade.split, 'batch-grade');
+    assert.deepEqual(
+      batchGrade.items
+        .map((row) => [row.batchNo, row.grade ?? null, row.packages])
+        .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))),
+      [
+        ['B1', 'A', 2],
+        ['B1', null, 2],
+        ['B2', 'A', 3],
+      ],
+    );
+    assert.ok(batchGrade.items.every((row) => row.pieceWeightGrams === undefined), 'batch-grade 不含具体件重');
+    assert.equal(new Set(batchGrade.items.map((row) => row.id)).size, batchGrade.items.length, '行身份唯一');
+    assert.deepEqual(batchGrade.bucketSubtotal, { packages: 7, weightGrams: 2_128_500 });
+    assert.ok(
+      batchGrade.items.every((row) => row.pending.packages === 0 && row.pending.weightGrams === 0),
+      '分行不把商品级待发摊到批号',
+    );
+    assert.ok(batchGrade.items.every((row) => row.available.packages === row.packages));
+    const bucketSplit = await stockList(context, { ...scope, split: 'bucket' });
+    assert.equal(bucketSplit.items.length, 4, 'bucket 分行仍按完整桶键逐桶');
+    const plain = await stockList(context, { ...scope });
+    assert.deepEqual(batchGrade.summary, plain.summary, '分行不改变整单摘要');
+    // 作用域与互斥校验。
+    const scopeInvalid = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', split: 'batch-grade', productCode: 'ACR-032' })
+      .expect(422);
+    assert.equal(scopeInvalid.body.code, 'STOCK_SPLIT_SCOPE_INVALID');
+    const aggregateInvalid = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', split: 'batch-grade', ...scope, layer: 'aggregate' })
+      .expect(422);
+    assert.equal(aggregateInvalid.body.code, 'STOCK_SPLIT_SCOPE_INVALID');
+    await context.web.get('/api/v1/web/lists/stock').query({ scope: 'inventory', split: 'batch,bucket' }).expect(422);
+    assert.deepEqual(await fingerprint(context.db), before, '分行读操作零写入');
+    console.log(
+      `P17_T2B_SPLIT batchGrade=${batchGrade.items.length} bucket=${bucketSplit.items.length} subtotal=7/${JSON.stringify(batchGrade.bucketSubtotal)}`,
     );
   } finally {
     await context.dispose();

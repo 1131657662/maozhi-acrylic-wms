@@ -1,4 +1,4 @@
-﻿import {
+import {
   webStockQueryListSchema,
   reportSelections,
   SNAPSHOT_MISSING_TEXT,
@@ -17,8 +17,7 @@ import { pendingByLayer, type PendingLayers } from '../stock/balance.ts';
 import { pendingByLayerChunked } from '../stock/pending.ts';
 import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock, type AgingCell } from '../stock/aging.ts';
-import { cellBalanceSource } from '../stock/balance.ts';
-import { stockBucketSubtotal } from '../stock/buckets.ts';
+import { cellBalanceSource, type StockCellFilter } from '../stock/balance.ts';
 import { p3_0eReady, p53CapabilityReady, stockBucketsReady, stockReadTable } from '../../db/schema-support.ts';
 import { aggregateGrams, pageResult, readPage, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
@@ -29,6 +28,7 @@ import {
   needsDerivedFilter,
   normalizeStockFilters,
   splitScopeReady,
+  type StockAttributeFilter,
   type StockFilterInput,
 } from './stock-filters.ts';
 
@@ -55,7 +55,7 @@ const sortColumns = {
 };
 
 /** 语义校验：只对新增条件生效，全部中文、可读；类型错误仍由严格 schema 422。 */
-export function assertStockQuery(query: WebStockQuery): void {
+export function assertStockQuery(query: WebStockQuery, attributes: StockAttributeFilter[] = []): void {
   if (
     query.packagesMin !== undefined &&
     query.packagesMax !== undefined &&
@@ -82,10 +82,44 @@ export function assertStockQuery(query: WebStockQuery): void {
     throw new AppError('STOCK_QUERY_INVALID', '分行视图不支持待发/库龄筛选，请先在明细视图核对', 422);
   if (query.view !== 'rows' && needsDerivedFilter(query))
     throw new AppError('STOCK_QUERY_INVALID', '汇总视图不支持待发/库龄筛选，请先在明细视图筛选', 422);
+  if (attributes.length > 5)
+    throw new AppError('STOCK_QUERY_INVALID', '商品属性一次最多筛选 5 个字段', 422);
+}
+
+/**
+ * 商品属性 JSON 参数的结构校验：必须是对象、最多 5 个字段、值为非空文本（数组表示同字段多值）。
+ * 字段是否属于当前货主能力档案在 `assertOwnerFieldsSearchable` 中校验（需要数据库）。
+ */
+export function parseStockAttributes(raw: string | undefined): StockAttributeFilter[] {
+  if (!raw?.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new AppError('STOCK_QUERY_INVALID', '商品属性筛选必须是 JSON 对象', 422);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new AppError('STOCK_QUERY_INVALID', '商品属性筛选必须是 JSON 对象', 422);
+  const entries = Object.entries(parsed as Record<string, unknown>);
+  if (entries.length > 5) throw new AppError('STOCK_QUERY_INVALID', '商品属性一次最多筛选 5 个字段', 422);
+  const attributes: StockAttributeFilter[] = [];
+  for (const [rawKey, rawValue] of entries) {
+    const fieldKey = rawKey.trim().replace(/^cf:/, '');
+    if (!/^[a-z][a-z0-9_]{1,39}$/.test(fieldKey))
+      throw new AppError('OWNER_FIELD_NOT_SEARCHABLE', '该商品属性不支持按值筛选', 422);
+    const values = (Array.isArray(rawValue) ? rawValue : [rawValue])
+      .map((value) => (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''))
+      .filter(Boolean);
+    if (!values.length) throw new AppError('STOCK_QUERY_INVALID', '商品属性筛选值不能为空', 422);
+    if (values.some((value) => value.length > 200))
+      throw new AppError('STOCK_QUERY_INVALID', '商品属性筛选值过长', 422);
+    attributes.push({ fieldKey, values: [...new Set(values)] });
+  }
+  return attributes;
 }
 
 /** 查询参数 → 筛选条件：`productModel` 是查询参数名（多值），筛选条件里叫 `productModels`。 */
-function queryFilter(query: WebStockQuery): StockFilterInput {
+function queryFilter(query: WebStockQuery, attributes: StockAttributeFilter[] = []): StockFilterInput {
   return normalizeStockFilters({
     product: query.product,
     warehouse: query.warehouse,
@@ -106,9 +140,24 @@ function queryFilter(query: WebStockQuery): StockFilterInput {
     weightGramsMax: query.weightGramsMax,
     zeroStock: query.zeroStock,
     negativeStock: query.negativeStock,
+    hasStock: query.hasStock,
+    categoryCodes: query.categoryCodes,
+    packagingTraits: query.packagingTraits,
+    packageColors: query.packageColors,
+    units: query.units,
+    attributes: attributes.length ? attributes : undefined,
     lastMovementFrom: query.lastMovementFrom,
     lastMovementTo: query.lastMovementTo,
   });
+}
+
+/**
+ * 合并关系数据源入参：URL 的 `attributes` 是原始 JSON 字符串，这里换成已解析并校验的数组；
+ * 其余字段与旧参数同名，`productModel`（入参单数）沿用规范化后的 `productModels`。
+ */
+function cellFilterOf(query: ListReadQuery<WebStockQuery>, filter: StockFilterInput): StockCellFilter {
+  const { attributes: _rawAttributes, ...rest } = query;
+  return { ...rest, ...filter, productModel: filter.productModels ?? query.productModel };
 }
 
 export function stockPredicate(
@@ -136,6 +185,11 @@ export function stockPredicate(
       externalCode: 'p.external_code',
       packages: 's.packages',
       grams: 's.weight_tonnes*1000000',
+      categoryCode: 'p.category_code',
+      packageColor: 'p.package_color',
+      unit: 'p.unit',
+      packagingTrait: 's.packaging_trait',
+      productId: 'p.id',
     },
     filter,
   );
@@ -172,11 +226,12 @@ interface PageResult {
 
 export async function listWebStock(db: Database, query: ListReadQuery<WebStockQuery>) {
   if (!query.exportSnapshot) await reportUnclassifiedStock(db);
-  assertStockQuery(query);
-  const filter = queryFilter(query);
+  const attributes = parseStockAttributes(query.attributes);
+  assertStockQuery(query, attributes);
+  const filter = queryFilter(query, attributes);
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
-    await assertOwnerFieldsSearchable(tx, query, owners);
+    await assertOwnerFieldsSearchable(tx, query, owners, attributes);
     const bucketsReady = await stockBucketsReady(tx);
     const roughReady = await p3_0eReady(tx);
     const table = await stockReadTable(tx);
@@ -201,7 +256,7 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
       : await plainPage(tx, query, owners, context, filter, asOf);
     // 派生筛选（待发/库龄）作用在行集之后，摘要与仓库条必须同口径重算，不能停留在未过滤的 SQL 谓词。
     const summary =
-      page.summary ?? (computeSummary ? await stockSummary(tx, query, owners, context) : emptySummary());
+      page.summary ?? (computeSummary ? await stockSummary(tx, query, owners, context, filter) : emptySummary());
     const warehouseFacets =
       page.facets ?? (computeSummary ? await stockWarehouseFacets(tx, query, owners, context, filter) : []);
     const result = {
@@ -331,7 +386,7 @@ async function plainPage(
     : context.allLayers
       ? await readPage(
           tx,
-          await cellBalanceSource(tx, query, owners, {
+          await cellBalanceSource(tx, cellFilterOf(query, filter), owners, {
             bucketsReady: context.bucketsReady,
             roughReady: context.roughReady,
             sort: { sortBy: query.sortBy, direction: query.direction },
@@ -352,7 +407,7 @@ async function plainPage(
     query.exportSnapshot?.subtotal ??
     (context.bucketOnly ? { packages: 0, weightGrams: 0 } : await stockSubtotal(tx, aggregatePredicate));
   const bucketSubtotal = context.bucketsReady
-    ? await stockBucketSubtotal(tx, query, owners, filter)
+    ? await bucketSubtotalOf(tx, query, owners, filter)
     : { packages: 0, weightGrams: 0 };
   const items = await stockItems(
     tx,
@@ -522,7 +577,7 @@ async function orderedCells(
     return rows.map((row) => normalizeCell(row, true));
   }
   if (context.allLayers) {
-    const source = await cellBalanceSource(tx, query, owners, {
+    const source = await cellBalanceSource(tx, cellFilterOf(query, filter), owners, {
       bucketsReady: context.bucketsReady,
       roughReady: context.roughReady,
       sort: { sortBy: query.sortBy, direction: query.direction },
@@ -888,14 +943,18 @@ async function splitItems(
       ? 'pb.batch_no'
       : split === 'grade'
         ? 'b.grade'
-        : 'pb.batch_no,b.grade,b.piece_weight_grams';
+        : split === 'batch-grade'
+          ? 'pb.batch_no,b.grade'
+          : 'pb.batch_no,b.grade,b.piece_weight_grams';
   // 只选当前分行维度的列；未参与分行的维度以 NULL 返回，避免 ONLY_FULL_GROUP_BY 歧义。
   const splitColumns =
     split === 'batch'
       ? 'pb.batch_no AS batchNo,NULL AS grade,NULL AS pieceWeightGrams'
       : split === 'grade'
         ? 'NULL AS batchNo,b.grade AS grade,NULL AS pieceWeightGrams'
-        : 'pb.batch_no AS batchNo,b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams';
+        : split === 'batch-grade'
+          ? 'pb.batch_no AS batchNo,b.grade AS grade,NULL AS pieceWeightGrams'
+          : 'pb.batch_no AS batchNo,b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams';
   const parts = bucketParts(query, owners, filter);
   const splitFields = `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
     b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
@@ -908,7 +967,9 @@ async function splitItems(
       ? 'b.warehouse_code,b.owner_code,p.code,p.name,p.model,p.source_model,p.source_kind,p.external_code,w.name,o.name,pb.batch_no'
       : split === 'grade'
         ? 'b.warehouse_code,b.owner_code,p.code,p.name,p.model,p.source_model,p.source_kind,p.external_code,w.name,o.name,b.grade'
-        : 'b.warehouse_code,b.owner_code,p.code,p.name,p.model,p.source_model,p.source_kind,p.external_code,w.name,o.name,pb.batch_no,b.grade,b.piece_weight_grams';
+        : split === 'batch-grade'
+          ? 'b.warehouse_code,b.owner_code,p.code,p.name,p.model,p.source_model,p.source_kind,p.external_code,w.name,o.name,pb.batch_no,b.grade'
+          : 'b.warehouse_code,b.owner_code,p.code,p.name,p.model,p.source_model,p.source_kind,p.external_code,w.name,o.name,pb.batch_no,b.grade,b.piece_weight_grams';
   const grouped = `${bucketFrom()} WHERE ${parts.base} ${parts.parts.sql}
     GROUP BY ${groupBy}
     ${havingSql(parts.having)}
@@ -1077,6 +1138,11 @@ function bucketParts(query: ListReadQuery<WebStockQuery>, owners: OwnerScope, fi
       externalCode: 'p.external_code',
       packages: 'bucketPieces',
       grams: 'bucketGrams',
+      categoryCode: 'p.category_code',
+      packageColor: 'p.package_color',
+      unit: 'p.unit',
+      packagingTrait: 'b.packaging_trait',
+      productId: 'p.id',
       bucket: {
         table: 'stock_buckets',
         productAlias: 'p',
@@ -1123,6 +1189,25 @@ function bucketSource(query: ListReadQuery<WebStockQuery>, owners: OwnerScope, f
   return { fields: bucketFields, ...parts, order: parts.order };
 }
 
+/** 全筛选集上的实桶小计：与 `bucketParts` 同谓词，保证新筛选（品类/属性/仅看有库存等）不漏算。 */
+async function bucketSubtotalOf(
+  tx: Database,
+  query: ListReadQuery<WebStockQuery>,
+  owners: OwnerScope,
+  filter: StockFilterInput,
+) {
+  const bucket = bucketParts(query, owners, filter);
+  const row = await tx.get(
+    `SELECT COALESCE(SUM(grouped.bucketPieces),0) AS packages,
+      COALESCE(SUM(grouped.bucketGrams),0) AS weightGrams
+    FROM (SELECT SUM(b.pieces) AS bucketPieces,SUM(b.pieces*b.piece_weight_grams) AS bucketGrams
+      ${bucketFrom()} WHERE ${bucket.base} ${bucket.parts.sql}
+      GROUP BY ${bucket.groupBy} ${havingSql(bucket.having)}) grouped`,
+    [...bucket.parts.values, ...bucket.having.values],
+  );
+  return { packages: Number(row?.packages ?? 0), weightGrams: Number(row?.weightGrams ?? 0) };
+}
+
 async function bucketPage(
   tx: Database,
   query: ListReadQuery<WebStockQuery>,
@@ -1163,8 +1248,9 @@ async function stockSummary(
   query: ListReadQuery<WebStockQuery>,
   owners: OwnerScope,
   context: StockContext,
+  filter: StockFilterInput,
 ): Promise<WebStockQuerySummary> {
-  const cells = await filteredCellRows(db, query, owners, context);
+  const cells = await filteredCellRows(db, query, owners, context, filter);
   const ownersSet = new Set(cells.map((row) => String(row.ownerCode)));
   const warehousesSet = new Set(cells.map((row) => String(row.warehouseCode)));
   const productCount = new Set(cells.map((row) => String(row.productCode))).size;
@@ -1233,7 +1319,7 @@ async function stockWarehouseFacets(
       predicate.values,
     );
   } else {
-    const source = await cellBalanceSource(db, scoped, owners, {
+    const source = await cellBalanceSource(db, cellFilterOf(scoped, filter), owners, {
       bucketsReady: context.bucketsReady,
       roughReady: context.roughReady,
       sort: { sortBy: 'warehouseCode', direction: 'asc' },
@@ -1260,8 +1346,9 @@ async function filteredCellRows(
   query: ListReadQuery<WebStockQuery>,
   owners: OwnerScope,
   context: StockContext,
+  filter: StockFilterInput,
 ): Promise<Row[]> {
-  const source = await cellBalanceSource(db, query, owners, {
+  const source = await cellBalanceSource(db, cellFilterOf(query, filter), owners, {
     bucketsReady: context.bucketsReady,
     roughReady: context.roughReady,
     sort: { sortBy: 'warehouseCode', direction: 'asc' },
@@ -1329,7 +1416,38 @@ async function assertOwnerFieldsSearchable(
   db: Database,
   query: ListReadQuery<WebStockQuery>,
   owners: OwnerScope,
+  attributes: StockAttributeFilter[],
 ): Promise<void> {
+  if (attributes.length) {
+    // 商品属性来自货主能力档案；多货主/未指定货主时没有唯一档案，不猜测。
+    if (!owners || owners.length !== 1)
+      throw new AppError('STOCK_QUERY_INVALID', '按商品属性筛选时必须只指定一个货主', 422);
+    if (!(await p53CapabilityReady(db)))
+      throw new AppError(
+        'SCHEMA_NOT_MIGRATED',
+        '数据库未应用货主能力档案迁移（055），商品属性筛选暂不可用',
+        409,
+      );
+    const capability = await effectiveOwnerCapability(db, owners[0]!);
+    const searchable = new Map(
+      capability.fields
+        .filter((field) => field.fieldKey.startsWith('cf:') && field.searchable)
+        .map((field) => [field.fieldKey.slice(3), field.label]),
+    );
+    const definitions = new Map(
+      (
+        await db.all("SELECT field_key,label FROM custom_field_defs WHERE object_type='product'")
+      ).map((row) => [String(row.field_key), String(row.label)]),
+    );
+    for (const attribute of attributes) {
+      if (!searchable.has(attribute.fieldKey))
+        throw new AppError(
+          'OWNER_FIELD_NOT_SEARCHABLE',
+          `「${definitions.get(attribute.fieldKey) ?? '该商品属性'}」不支持按值筛选`,
+          422,
+        );
+    }
+  }
   if (!query.externalCode) return;
   if (!(await p53CapabilityReady(db))) return;
   const codes =

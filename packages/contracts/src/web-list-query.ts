@@ -34,16 +34,20 @@ const productCodes = z.preprocess(
 );
 const productReverse = { productCodes, productMode: z.enum(['any', 'all']).default('any') };
 /** P17：逗号/换行分隔的多项输入；去重、trim，最多 1000 项由服务端再按 200 上限判定错误码。 */
-const multiValue = z.preprocess(
-  (value) => {
-    if (value === undefined) return undefined;
-    const values = Array.isArray(value) ? value : [value];
-    const items = values.flatMap((entry) => (typeof entry === 'string' ? entry.split(/[,\n]/) : []));
-    const normalized = [...new Set(items.map((item) => item.trim()).filter(Boolean))];
-    return normalized.length ? normalized : undefined;
-  },
-  z.array(z.string().trim().min(1).max(200)).max(1000).optional(),
-);
+const multiValueWithMax = (max: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === undefined) return undefined;
+      const values = Array.isArray(value) ? value : [value];
+      const items = values.flatMap((entry) => (typeof entry === 'string' ? entry.split(/[,\n]/) : []));
+      const normalized = [...new Set(items.map((item) => item.trim()).filter(Boolean))];
+      return normalized.length ? normalized : undefined;
+    },
+    z.array(z.string().trim().min(1).max(200)).max(max).optional(),
+  );
+const multiValue = multiValueWithMax(1000);
+/** P17-T2b：品类/包装特征/包装颜色/单位多值筛选；逗号/换行分隔、trim、去重，最多 50 项。 */
+const multiValue50 = multiValueWithMax(50);
 /** P17 布尔开关：只接受 1/true 与 0/false，其余值 422，避免静默忽略筛选条件。 */
 const flag = z.preprocess(
   (value) => (value === '1' || value === 'true' ? true : value === '0' || value === 'false' ? false : value),
@@ -139,7 +143,8 @@ export const webStockQuerySchema = z
      * `view` 只改变展示分组，不改变底层计算粒度；`split` 仅单货主 + 单商品时允许。
      */
     view: z.enum(['rows', 'by-product', 'by-warehouse']).default('rows'),
-    split: z.enum(['batch', 'grade', 'bucket']).optional(),
+    /** `batch-grade`：按批号 + 等级分行（不含具体件重）；与 batch/grade/bucket 互斥。 */
+    split: z.enum(['batch', 'grade', 'bucket', 'batch-grade']).optional(),
     productModel: multiValue,
     externalCode: z.string().trim().max(80).default(''),
     keyword: z.string().trim().max(80).default(''),
@@ -149,6 +154,21 @@ export const webStockQuerySchema = z
     zeroStock: flag,
     negativeStock: flag,
     planGap: flag,
+    /** P17-T2b：仅看有库存（包数 > 0 或重量 > 0）；与零/负库存等条件按 AND 组合。 */
+    hasStock: flag,
+    /** P17-T2b 商品属性筛选：品类多值（精确匹配 master_product_categories.code）。 */
+    categoryCodes: multiValue50,
+    /** P17-T2b 商品属性筛选：包装特征多值（精确匹配库存行 packaging_trait）。 */
+    packagingTraits: multiValue50,
+    /** P17-T2b 商品属性筛选：包装颜色多值（精确匹配 master_products.package_color）。 */
+    packageColors: multiValue50,
+    /** P17-T2b 商品属性筛选：单位多值（精确匹配 master_products.unit）。 */
+    units: multiValue50,
+    /**
+     * P17-T2b 商品属性筛选：JSON 对象，键为货主能力档案中 searchable=true 的商品自定义字段，
+     * 值为精确匹配文本；最多 5 个字段。结构校验在服务端，未知/不可搜索字段 422。
+     */
+    attributes: z.string().trim().max(4000).optional(),
     packagesMin: z.coerce.number().int().min(0).optional(),
     packagesMax: z.coerce.number().int().min(0).optional(),
     weightGramsMin: grams,
@@ -204,7 +224,7 @@ export const webStockQueryListSchema = webStockListSchema.extend({
   /** 明细/按商品汇总/按仓库汇总；分组不改变账面数量与计算粒度。 */
   view: z.enum(['rows', 'by-product', 'by-warehouse']),
   /** 批次/等级/实桶分行；仅单货主 + 单商品时允许，否则 422 STOCK_SPLIT_SCOPE_INVALID。 */
-  split: z.enum(['batch', 'grade', 'bucket']).nullable(),
+  split: z.enum(['batch', 'grade', 'bucket', 'batch-grade']).nullable(),
   items: z.array(webStockQueryRowSchema),
   summary: webStockQuerySummarySchema,
 });

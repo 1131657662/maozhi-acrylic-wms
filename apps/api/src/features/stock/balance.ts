@@ -5,7 +5,11 @@ import { stockBucketsReady, stockJournalLayersReady, stockReadTable } from '../.
 import { textFilter, type Predicate } from '../web-lists/query.ts';
 import { ownerScopeFilter, type OwnerScope } from '../master-data/owner-filter.ts';
 import { pendingStock } from './pending.ts';
-import { applyStockFilters, normalizeStockFilters } from '../web-lists/stock-filters.ts';
+import {
+  applyStockFilters,
+  normalizeStockFilters,
+  type StockAttributeFilter,
+} from '../web-lists/stock-filters.ts';
 
 /** 商品规格表达式：model 为空时回退历史 source_model（与列表/详情口径一致）。 */
 const productModelExpression = "COALESCE(NULLIF(p.model,''),p.source_model)";
@@ -160,6 +164,12 @@ export interface StockCellFilter {
   weightGramsMax?: number | undefined;
   zeroStock?: boolean | undefined;
   negativeStock?: boolean | undefined;
+  hasStock?: boolean | undefined;
+  categoryCodes?: string[] | undefined;
+  packagingTraits?: string[] | undefined;
+  packageColors?: string[] | undefined;
+  units?: string[] | undefined;
+  attributes?: StockAttributeFilter[] | undefined;
   lastMovementFrom?: string | undefined;
   lastMovementTo?: string | undefined;
 }
@@ -244,6 +254,12 @@ function cellPredicate(
       externalCode: 'p.external_code',
       packages: 'm.packages',
       grams: 'm.tonnes*1000000',
+      categoryCode: 'p.category_code',
+      packageColor: 'p.package_color',
+      unit: 'p.unit',
+      packagingTrait: 'm.packaging_trait',
+      productId: 'p.id',
+      /** 批次/等级条件只作用于实桶层；聚合层由服务层拒绝。 */
       ...(bucketsReady
         ? { bucket: { table: 'stock_buckets', productAlias: 'p', warehouseCode: 'm.warehouse_code', ownerCode: 'm.owner_code', productCode: 'm.product_code' } }
         : {}),
@@ -265,6 +281,12 @@ function cellPredicate(
       weightGramsMax: query.weightGramsMax,
       zeroStock: query.zeroStock,
       negativeStock: query.negativeStock,
+      hasStock: query.hasStock,
+      categoryCodes: query.categoryCodes,
+      packagingTraits: query.packagingTraits,
+      packageColors: query.packageColors,
+      units: query.units,
+      attributes: query.attributes,
       lastMovementFrom: query.lastMovementFrom,
       lastMovementTo: query.lastMovementTo,
     }),

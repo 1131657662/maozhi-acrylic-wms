@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { webInboundListSchema, webOutboundListSchema, webStockQueryListSchema, webAuditListSchema } from '@wms/contracts';
@@ -252,6 +252,32 @@ test('Web 查询严格验证字段，匿名与 PDA/小程序无权访问，旧�
       await request(context.app).get('/api/v1/scan/plans').set('Authorization', auth).expect(200);
     }
     console.log('B1B1_AUTH invalid=4x422 anonymous=401 mobile=10x403 legacy_contracts=unchanged');
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17-T2b 库存查询新筛选参数：上限/非法 JSON/拆分互斥，未知参数仍 422', async () => {
+  const context = await numberingFixture();
+  try {
+    const stock = '/api/v1/web/lists/stock';
+    const overLimit = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', units: Array.from({ length: 51 }, (_, index) => `U-${index}`).join(',') })
+      .expect(422);
+    assert.equal(overLimit.status, 422);
+    const badAttributes = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', attributes: '[]' })
+      .expect(422);
+    assert.equal(badAttributes.body.code, 'STOCK_QUERY_INVALID');
+    const badFlag = await context.web.get(stock).query({ scope: 'inventory', hasStock: 'maybe' }).expect(422);
+    assert.equal(badFlag.status, 422);
+    await context.web.get(stock).query({ scope: 'inventory', split: 'batch,grade' }).expect(422);
+    await context.web.get(stock).query({ scope: 'inventory', attributesX: '1' }).expect(422);
+    // 旧参数语义不变：未知/空多值不额外报错。
+    await context.web.get(stock).query({ scope: 'inventory', categoryCodes: ' , ', pageSize: 20 }).expect(200);
+    console.log('P17_T2B_CONTRACT limit=422 lazy_json=422 flag=422 split_conflict=422 unknown=422 empty_ok=200');
   } finally {
     await context.dispose();
   }

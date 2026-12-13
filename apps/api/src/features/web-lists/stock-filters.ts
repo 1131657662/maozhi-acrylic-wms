@@ -1,5 +1,6 @@
 import type { WebStockQuery } from '@wms/contracts';
 import { sqlDate } from '../../db/dates.ts';
+import { AppError } from '../../shared/errors.ts';
 import type { Predicate } from './query.ts';
 import { contains } from './query.ts';
 
@@ -30,9 +31,24 @@ export interface StockFilterInput {
   weightGramsMax?: number | undefined;
   zeroStock?: boolean | undefined;
   negativeStock?: boolean | undefined;
+  /** P17-T2b：仅看有库存（包数 > 0 或重量 > 0）。 */
+  hasStock?: boolean | undefined;
+  /** P17-T2b 商品属性筛选：均按底层字段精确匹配，空值不拼条件。 */
+  categoryCodes?: string[] | undefined;
+  packagingTraits?: string[] | undefined;
+  packageColors?: string[] | undefined;
+  units?: string[] | undefined;
+  /** P17-T2b 货主能力档案可搜索的商品自定义字段（服务层已校验，值为精确匹配文本）。 */
+  attributes?: StockAttributeFilter[] | undefined;
   /** 最近变动区间（上海业务日，含首尾）；只匹配有库存流水的格。 */
   lastMovementFrom?: string | undefined;
   lastMovementTo?: string | undefined;
+}
+
+export interface StockAttributeFilter {
+  /** 自定义字段键（`custom_field_index.field_key`，不含 `cf:` 前缀）。 */
+  fieldKey: string;
+  values: string[];
 }
 
 /** 同一条筛选在不同读模型里的列名/列表达式。 */
@@ -46,6 +62,13 @@ export interface StockFilterAliases {
   externalCode: string;
   packages: string;
   grams: string;
+  /** 商品属性列：商品分类/包装颜色/单位与库存行包装特征；缺省表示该读模型不支持对应筛选。 */
+  categoryCode?: string;
+  packageColor?: string;
+  unit?: string;
+  packagingTrait?: string;
+  /** 商品身份列（`master_products.id`）；商品自定义字段索引按它关联。 */
+  productId?: string;
   /** 桶层过滤：桶表别名与商品表别名，用于批次/等级条件；聚合层不传则批次/等级不可用。 */
   bucket?: { table: string; productAlias: string; warehouseCode: string; ownerCode: string; productCode: string };
 }
@@ -72,7 +95,26 @@ function listFilter(parts: Predicate, columns: string[], values: string[] | unde
   parts.values.push(...columns.flatMap(() => values));
 }
 
+/** 去空、trim、去重并保持输入顺序；空数组视为未筛选。 */
+function uniqueValues(values: string[] | undefined): string[] | undefined {
+  if (!values?.length) return undefined;
+  const normalized = [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+  return normalized.length ? normalized : undefined;
+}
+
+function requireAlias(alias: string | undefined, label: string): string {
+  if (!alias) throw new AppError('STOCK_QUERY_INVALID', `当前读模型不支持${label}筛选`, 422);
+  return alias;
+}
+
 export function normalizeStockFilters(query: StockFilterInput): StockFilterInput {
+  const categoryCodes = uniqueValues(query.categoryCodes);
+  const packagingTraits = uniqueValues(query.packagingTraits);
+  const packageColors = uniqueValues(query.packageColors);
+  const units = uniqueValues(query.units);
+  const attributes = query.attributes
+    ?.map((attribute) => ({ fieldKey: attribute.fieldKey, values: uniqueValues(attribute.values) ?? [] }))
+    .filter((attribute) => attribute.values.length > 0);
   return {
     product: query.product.trim(),
     warehouse: query.warehouse.trim(),
@@ -93,6 +135,12 @@ export function normalizeStockFilters(query: StockFilterInput): StockFilterInput
     ...(query.weightGramsMax === undefined ? {} : { weightGramsMax: query.weightGramsMax }),
     ...(query.zeroStock ? { zeroStock: true } : {}),
     ...(query.negativeStock ? { negativeStock: true } : {}),
+    ...(query.hasStock ? { hasStock: true } : {}),
+    ...(categoryCodes ? { categoryCodes } : {}),
+    ...(packagingTraits ? { packagingTraits } : {}),
+    ...(packageColors ? { packageColors } : {}),
+    ...(units ? { units } : {}),
+    ...(attributes?.length ? { attributes } : {}),
     ...(query.lastMovementFrom ? { lastMovementFrom: query.lastMovementFrom } : {}),
     ...(query.lastMovementTo ? { lastMovementTo: query.lastMovementTo } : {}),
   };
@@ -113,6 +161,12 @@ export function hasStockFilters(filter: StockFilterInput): boolean {
       filter.weightGramsMax !== undefined ||
       filter.zeroStock ||
       filter.negativeStock ||
+      filter.hasStock ||
+      filter.categoryCodes?.length ||
+      filter.packagingTraits?.length ||
+      filter.packageColors?.length ||
+      filter.units?.length ||
+      filter.attributes?.length ||
       filter.exact ||
       filter.lastMovementFrom ||
       filter.lastMovementTo,
@@ -173,7 +227,40 @@ export function applyStockFilters(
   }
   if (filter.zeroStock) quantityParts.sql += ` AND ${aliases.packages}=0 AND ${aliases.grams}=0`;
   if (filter.negativeStock) quantityParts.sql += ` AND (${aliases.packages}<0 OR ${aliases.grams}<0)`;
+  if (filter.hasStock) quantityParts.sql += ` AND (${aliases.packages}>0 OR ${aliases.grams}>0)`;
+  if (filter.categoryCodes?.length) addSetFilter(parts, requireAlias(aliases.categoryCode, '商品品类'), filter.categoryCodes);
+  if (filter.packageColors?.length)
+    addSetFilter(parts, requireAlias(aliases.packageColor, '包装颜色'), filter.packageColors);
+  if (filter.units?.length) addSetFilter(parts, requireAlias(aliases.unit, '单位'), filter.units);
+  if (filter.packagingTraits?.length)
+    addSetFilter(parts, requireAlias(aliases.packagingTrait, '包装特征'), filter.packagingTraits);
+  applyAttributeFilters(parts, aliases, filter.attributes);
   if (filter.lastMovementFrom || filter.lastMovementTo) applyLastMovement(parts, aliases, filter);
+}
+
+function addSetFilter(parts: Predicate, column: string, values: string[]): void {
+  parts.sql += ` AND ${column} IN (${values.map(() => '?').join(',')})`;
+  parts.values.push(...values);
+}
+
+/**
+ * 商品自定义字段精确筛选（P17-T2b）：一条 EXISTS 关联 `custom_field_index`，不产生 N+1；
+ * 只匹配 `value_text`（文本/下拉的索引列），未知/不可搜索字段已由服务层 422 拦截。
+ */
+function applyAttributeFilters(
+  parts: Predicate,
+  aliases: StockFilterAliases,
+  attributes: StockAttributeFilter[] | undefined,
+): void {
+  if (!attributes?.length) return;
+  const productId = requireAlias(aliases.productId, '商品属性');
+  for (const [index, attribute] of attributes.entries()) {
+    const alias = `cfi_${index}`;
+    parts.sql += ` AND EXISTS (SELECT 1 FROM custom_field_index ${alias}
+      WHERE ${alias}.object_type='product' AND ${alias}.field_key=? AND ${alias}.object_id=${productId}
+        AND ${alias}.value_text IN (${attribute.values.map(() => '?').join(',')}))`;
+    parts.values.push(attribute.fieldKey, ...attribute.values);
+  }
 }
 
 /** 最近变动区间：按上海业务日取 [起日 00:00, 止日次日 00:00)；只匹配有流水的格。 */
