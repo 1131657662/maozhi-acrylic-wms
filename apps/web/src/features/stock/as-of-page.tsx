@@ -25,8 +25,6 @@ import { AsOfGroupSummary } from './as-of-warehouse-totals';
 import { useAsOfPreview, useStockAsOf } from './use-as-of';
 import { useWarehouseOptions } from './stock-master-fields';
 
-const OWNER_ROWS_LIMIT = 200;
-
 /** 货主名称 → 编码：汇总行与预览只给名称，导出单家需要编码；找不到档案时禁用行内动作。 */
 function useNameResolvers() {
   const owners = useOwnerDirectory();
@@ -66,11 +64,6 @@ export function StockAsOfPage() {
     { params, format: 'xlsx', layout: 'reconciliation' },
     !parsed.invalid && query.isSuccess,
   );
-  const complete = query.data !== undefined && query.data.page === 1 && query.data.total <= query.data.pageSize;
-  const ownerRows = useStockAsOf(
-    { ...params, page: 1, pageSize: OWNER_ROWS_LIMIT },
-    !parsed.invalid && params.summaryBy === 'owner' && !complete,
-  );
   const resolvers = useNameResolvers();
   const href = asOfHref(params);
 
@@ -86,21 +79,6 @@ export function StockAsOfPage() {
   useEffect(() => {
     setStale(false);
   }, [href]);
-
-  const ownerWarehouses = useMemo(() => {
-    const source = complete ? query.data : ownerRows.data;
-    const counts = new Map<string, number | null>();
-    if (!source) return counts;
-    const truncated = !complete && source.total > source.rows.length;
-    const warehouses = new Map<string, Set<string>>();
-    for (const row of source.rows) {
-      const set = warehouses.get(row.ownerName) ?? new Set<string>();
-      set.add(row.warehouseCode);
-      warehouses.set(row.ownerName, set);
-    }
-    for (const [name, set] of warehouses) counts.set(name, truncated ? null : set.size);
-    return counts;
-  }, [complete, query.data, ownerRows.data]);
 
   const navigate = (next: AsOfParams) => setSearch(new URLSearchParams(asOfHref(next)));
   const patch = (values: Partial<AsOfParams>) => {
@@ -236,7 +214,7 @@ export function StockAsOfPage() {
               data={data}
               loading={query.isFetching}
               mode={params.summaryBy}
-              ownerWarehouses={ownerWarehouses}
+              ownerCount={preview.data?.ownerCount}
               ownerCodeOf={resolvers.ownerCodeOf}
               warehouseCodeOf={resolvers.warehouseCodeOf}
               changeMode={(summaryBy) => patch({ summaryBy })}

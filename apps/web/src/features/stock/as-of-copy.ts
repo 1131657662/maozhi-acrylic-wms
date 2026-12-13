@@ -94,6 +94,7 @@ export const asOfCopy = {
     warehouse: '仓库',
     product: '商品',
     warehouses: '仓库数',
+    owners: '货主数',
     products: '商品数',
     rows: '库存行数',
     packages: '包数',
@@ -103,7 +104,6 @@ export const asOfCopy = {
   },
   summaryActions: { onlyOwner: '只看该货主', exportOwner: '导出该货主', onlyWarehouse: '只看该仓库' },
   summaryActionUnavailable: '该货主缺少可用档案，请用货主筛选指定',
-  summaryWarehousesUnknown: '结果超过 200 行，按货主的仓库数请切「按仓库」查看',
   summaryOwnerUnknown: stockAsOfCopy.missingOwner,
   totals: '全筛选合计',
   // 明细

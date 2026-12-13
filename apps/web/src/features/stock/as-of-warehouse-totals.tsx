@@ -10,14 +10,15 @@ const MODES: AsOfSummaryBy[] = ['owner', 'warehouse', 'product', 'none'];
 type Columns = NonNullable<TableProps<StockAsOfSummaryRow>['columns']>;
 
 /**
- * 汇总视角（P17 §4.3）：按货主/按仓库/按商品/不汇总，写进 URL 并由服务端同口径返回 summary。
- * 合计恒为全筛选结果（data.totals），不随分页或当前页行变化；页面不做二次汇总。
+ * 汇总视角（P17 §4.3 / T3b）：按货主/按仓库/按商品/不汇总，写进 URL 并由服务端同口径返回 summary。
+ * 「仓库数」（按货主）与「货主数」（按仓库/按商品）直接取 summary[].warehouseCount / ownerCount，
+ * 由服务端在全筛选集上统计，页面不按当前行集统计、也不做「—」兜底；合计同样取服务端值。
  */
 export function AsOfGroupSummary({
   data,
   loading,
   mode,
-  ownerWarehouses,
+  ownerCount,
   ownerCodeOf,
   warehouseCodeOf,
   changeMode,
@@ -28,8 +29,8 @@ export function AsOfGroupSummary({
   data: StockAsOf;
   loading: boolean;
   mode: AsOfSummaryBy;
-  /** 按货主汇总的「仓库数」：键为货主名称；null 表示结果超过 200 行无法在本页准确统计。 */
-  ownerWarehouses: Map<string, number | null>;
+  /** 全筛选集的货主数（同范围导出预览的服务端值），用于合计行；货主分组行取各行的 warehouseCount。 */
+  ownerCount?: number;
   ownerCodeOf: (name: string) => string | undefined;
   warehouseCodeOf: (name: string) => string | undefined;
   changeMode: (mode: AsOfSummaryBy) => void;
@@ -48,25 +49,8 @@ export function AsOfGroupSummary({
       width: 150,
     },
     ...(byOwner
-      ? [
-          {
-            title: asOfCopy.summaryColumns.warehouses,
-            key: 'warehouses',
-            width: 80,
-            align: 'right' as const,
-            render: (_: unknown, row: StockAsOfSummaryRow) => {
-              const count = ownerWarehouses.get(row.name);
-              if (count === undefined || count === null)
-                return (
-                  <Tooltip title={asOfCopy.summaryWarehousesUnknown}>
-                    <span>—</span>
-                  </Tooltip>
-                );
-              return count;
-            },
-          },
-        ]
-      : []),
+      ? [{ title: asOfCopy.summaryColumns.warehouses, dataIndex: 'warehouseCount', width: 90, align: 'right' as const }]
+      : [{ title: asOfCopy.summaryColumns.owners, dataIndex: 'ownerCount', width: 90, align: 'right' as const }]),
     ...(byProduct
       ? []
       : [{ title: asOfCopy.summaryColumns.products, dataIndex: 'productCount', width: 80, align: 'right' as const }]),
@@ -128,9 +112,9 @@ export function AsOfGroupSummary({
       },
     },
   ];
-  const totalCells = [
+  const totalCells: (string | number)[] = [
     asOfCopy.totals,
-    ...(byOwner ? [data.warehouseTotals.length] : []),
+    byOwner ? data.warehouseTotals.length : (ownerCount ?? '—'),
     ...(byProduct ? [] : [data.totals.productCount]),
     data.total,
     data.totals.packages,
@@ -164,13 +148,17 @@ export function AsOfGroupSummary({
             loading={loading}
             size="small"
             pagination={false}
-            scroll={{ x: 870 }}
+            scroll={{ x: 880 }}
             locale={{ emptyText: <EmptyState description={asOfCopy.summaryEmptyRows} /> }}
             columns={columns}
             summary={() => (
               <Table.Summary.Row data-testid="as-of-warehouse-total-row">
                 {totalCells.map((cell, index) => (
-                  <Table.Summary.Cell key={index} index={index} align={index === 0 || index === totalCells.length - 1 ? undefined : 'right'}>
+                  <Table.Summary.Cell
+                    key={index}
+                    index={index}
+                    align={index === 0 || index === totalCells.length - 1 ? undefined : 'right'}
+                  >
                     {cell}
                   </Table.Summary.Cell>
                 ))}

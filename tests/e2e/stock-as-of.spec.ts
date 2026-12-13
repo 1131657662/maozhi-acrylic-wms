@@ -33,6 +33,8 @@ interface SeedInput {
   packages: number;
   tonnes: string;
   effectiveDate: string;
+  /** 已有商品编码：同一商品跨仓/多笔流水时复用，不再新建商品档案。 */
+  code?: string;
   ownerCode?: string;
   ownerName?: string;
   warehouseCode?: string;
@@ -77,18 +79,19 @@ async function seedAsOf(db: Database, rows: SeedInput[]): Promise<SeedContext> {
       );
       context.warehouses.push(warehouseCode);
     }
-    const code = `ASOF-${randomUUID().slice(0, 8)}`;
-    await db.run(
-      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
-      VALUES(?,UUID(),?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,?,?,0)`,
-      [code, ownerCode, row.name, row.model ?? null, row.externalCode ?? null],
-    );
+    const code = row.code ?? `ASOF-${randomUUID().slice(0, 8)}`;
+    if (!row.code)
+      await db.run(
+        `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
+        VALUES(?,UUID(),?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,?,?,0)`,
+        [code, ownerCode, row.name, row.model ?? null, row.externalCode ?? null],
+      );
     await db.run(
       `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
       VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),'as_of_fixture',?,'business_date')`,
       [warehouseCode, ownerCode, code, row.packages, row.tonnes, row.effectiveDate],
     );
-    context.products.push({ code, name: row.name });
+    if (!context.products.some((item) => item.code === code)) context.products.push({ code, name: row.name });
   }
   return context;
 }
@@ -120,6 +123,38 @@ async function seedAndClose(rows: SeedInput[]): Promise<SeedContext> {
   const db = e2eDatabase();
   try {
     return await seedAsOf(db, rows);
+  } finally {
+    await db.close();
+  }
+}
+
+/** 批量夹具（>200 行场景）：一条多值 INSERT 写商品与流水，避免逐行往返拖慢用例。 */
+async function seedManyAndClose(count: number, effectiveDate: string, prefix: string): Promise<SeedContext> {
+  const db = e2eDatabase();
+  try {
+    const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+    const codes = Array.from({ length: count }, (_, index) => `${prefix}${String(index).padStart(3, '0')}`);
+    const names = codes.map((_, index) => `${prefix}商品 ${index + 1}`);
+    const productValues = codes
+      .map(
+        () =>
+          `(?,UUID(),?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,NULL,NULL,0)`,
+      )
+      .join(',');
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
+      VALUES ${productValues}`,
+      codes.flatMap((code, index) => [code, owner, names[index]]),
+    );
+    const journalValues = codes
+      .map(() => `('DEMO-WH',?,?,1,'0.1000',UTC_TIMESTAMP(3),'as_of_fixture',?,'business_date')`)
+      .join(',');
+    await db.run(
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+      VALUES ${journalValues}`,
+      codes.flatMap((code) => [owner, code, effectiveDate]),
+    );
+    return { products: codes.map((code, index) => ({ code, name: names[index]! })), owners: [], warehouses: [] };
   } finally {
     await db.close();
   }
@@ -293,7 +328,10 @@ test('KPI/汇总/明细：4 项指标、按货主与按仓库汇总列、服务�
     const warehouseRows = page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]');
     await expect(warehouseRows).toHaveCount(1);
     await expect(warehouseRows.first().locator('td').nth(0)).toHaveText('合成仓库');
-    await expect(warehouseRows.first().locator('td').nth(1)).toHaveText('55');
+    // T3b：按仓库汇总的「货主数」直接取 summary[].ownerCount（全筛选集，服务端值）。
+    await expect(warehouseRows.first().locator('td').nth(1)).toHaveText('1');
+    await expect(warehouseRows.first().locator('td').nth(2)).toHaveText('55');
+    await expect(page.getByTestId('as-of-warehouse-total-row').locator('td').nth(1)).toHaveText('1');
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
   } finally {
     await cleanupSeed(context);
@@ -567,6 +605,121 @@ test('按批/等级转截止时先提示范围变化：页头主按钮先打开�
     await expect(dialog.getByTestId('as-of-export-counts')).toContainText('1 行');
     await closeDialog(page);
     await expect(page.getByTestId('as-of-export-primary')).toHaveText('导出 1 家 · 1 行');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('汇总仓库数/货主数直接取服务端值：跨仓同码、单仓与停用货主', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -3);
+  const db = e2eDatabase();
+  const context: SeedContext = { products: [], owners: [], warehouses: [] };
+  const merge = (part: SeedContext) => {
+    context.products.push(...part.products.filter((item) => !context.products.some((old) => old.code === item.code)));
+    context.owners.push(...part.owners);
+    context.warehouses.push(...part.warehouses);
+  };
+  try {
+    // 默认货主的同一款商品跨两个仓库（跨仓同码），另一款只在一个仓库。
+    const [crossWarehouse] = await seedAsOf(db, [
+      {
+        name: '截止汇总商品 · 跨仓',
+        packages: 2,
+        tonnes: '0.6050',
+        effectiveDate: mid,
+        warehouseCode: 'ASOF-WH-A',
+        warehouseName: '汇总仓甲',
+      },
+    ]);
+    merge(await seedAsOf(db, [
+      {
+        code: crossWarehouse!.code,
+        name: crossWarehouse!.name,
+        packages: 1,
+        tonnes: '0.3025',
+        effectiveDate: mid,
+        warehouseCode: 'ASOF-WH-B',
+        warehouseName: '汇总仓乙',
+      },
+    ]));
+    merge(await seedAsOf(db, [
+      { name: '截止汇总商品 · 单仓', packages: 1, tonnes: '0.5000', effectiveDate: mid, warehouseCode: 'ASOF-WH-A', warehouseName: '汇总仓甲' },
+    ]));
+    // 停用货主的库存仍按历史范围显示（截止页不按启用状态过滤）。
+    merge(
+      await seedAsOf(db, [
+        {
+          name: '截止汇总商品 · 停用货主',
+          packages: 1,
+          tonnes: '0.2500',
+          effectiveDate: mid,
+          ownerCode: 'ASOF-IDLE',
+          ownerName: '停用货主',
+          warehouseCode: 'ASOF-WH-A',
+          warehouseName: '汇总仓甲',
+        },
+      ]),
+    );
+    await db.run("UPDATE master_owners SET active=0 WHERE code='ASOF-IDLE'");
+  } finally {
+    await db.close();
+  }
+  try {
+    const row = (name: string) =>
+      page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]').filter({ hasText: name });
+    await openPage(page, `?date=${mid}&summaryBy=owner`);
+    await expect(page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    // 仓库数 = 服务端 summary[].warehouseCount：跨仓货主 2 个仓库，停用货主 1 个仓库。
+    await expect(row('合成货主').locator('td').nth(1)).toHaveText('2');
+    await expect(row('停用货主').locator('td').nth(1)).toHaveText('1');
+    await expect(row('合成货主').locator('td').nth(2)).toHaveText('1');
+    await expect(row('停用货主').locator('td').nth(2)).toHaveText('1');
+
+    // 货主数 = 服务端 summary[].ownerCount：汇总仓甲 2 家货主，汇总仓乙 1 家。
+    await page.getByTestId('as-of-summary-mode').getByText('按仓库').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('summaryBy')).toBe('warehouse');
+    await expect(row('汇总仓甲').locator('td').nth(1)).toHaveText('2');
+    await expect(row('汇总仓乙').locator('td').nth(1)).toHaveText('1');
+    await expect(row('汇总仓甲').locator('td').nth(2)).toHaveText('3');
+    await expect(page.getByTestId('as-of-warehouse-total-row').locator('td').nth(1)).toHaveText('2');
+
+    // 按商品同样消费 ownerCount：跨仓那一款仍是 1 家货主、2 行库存。
+    await page.getByTestId('as-of-summary-mode').getByText('按商品').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('summaryBy')).toBe('product');
+    await expect(row('截止汇总商品 · 跨仓').locator('td').nth(1)).toHaveText('1');
+    await expect(row('截止汇总商品 · 跨仓').locator('td').nth(2)).toHaveText('2');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('超过 200 行仍显示服务端仓库数，且不再额外拉取明细行', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -2);
+  const prefix = `ASOFM${randomUUID().slice(0, 4)}-`;
+  const context = await seedManyAndClose(205, mid, prefix);
+  try {
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (isAsOf(request.url())) requests.push(request.url());
+    });
+    await openPage(page, `?date=${mid}&pageSize=50`);
+    await expect(page.getByTestId('as-of-kpi-scope-sub')).toHaveText('205 行库存 · 1 个仓库');
+    const ownerRows = page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]');
+    await expect(ownerRows).toHaveCount(1);
+    // 205 行 > 200 行页上限：仓库数仍是服务端在全筛选集上的值，不再出现「—」。
+    await expect(ownerRows.first().locator('td').nth(1)).toHaveText('1');
+    await expect(ownerRows.first().locator('td').nth(3)).toHaveText('205');
+    await expect(page.getByTestId('as-of-warehouse-total-row')).toContainText('205');
+    // 只发出 1 次 /stock/as-of 查询：统计不再额外拉 200 行。
+    await expect.poll(() => requests.filter((url) => isAsOf(url)).length).toBe(1);
+
+    // 翻到第 2 页仍用服务端 summary（全筛选），不随当前页变化。
+    await page.locator('.ant-pagination-item-2').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('page')).toBe('2');
+    await expect(page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]').first().locator('td').nth(1)).toHaveText('1');
+    await expect(page.getByTestId('as-of-warehouse-total-row')).toContainText('205');
   } finally {
     await cleanupSeed(context);
   }
