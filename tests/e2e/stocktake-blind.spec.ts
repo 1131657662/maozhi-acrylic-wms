@@ -23,8 +23,12 @@ test('B6e-1 Web盲盘创建、录入、打印隔离、导出、取消揭示及�
       page.locator('.ant-select-dropdown').filter({ has: page.getByTitle('盲盘', { exact: true }) }),
     ).toBeHidden();
     await screenshotWidths(page, 'b6e-1-create');
+    // T7b 起建单为两步：表单只打开「确认盘点范围」抽屉，抽屉内「开始盘点」才 POST。
+    await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
+    const startConfirm = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    await expect(startConfirm).toBeVisible();
     const creation = page.waitForResponse((r) => r.url().endsWith('/stocktakes') && r.request().method() === 'POST');
-    await page.getByRole('button', { name: '开始盘点', exact: true }).click();
+    await startConfirm.getByRole('button', { name: '开始盘点', exact: true }).click();
     const take = publicStocktakeSchema.parse((await (await creation).json()).data);
     stocktakeId = take.id;
     expect(take.mode).toBe('blind');
