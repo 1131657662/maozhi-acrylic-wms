@@ -839,3 +839,85 @@ test('P17 旧库兼容：043 库概览/查询/详情仍可用，新增字段有�
     await context.dispose();
   }
 });
+
+test('P17-T2c 空格乱序片段：段间 AND、乱序无关、命中名称/型号/业务编码，summary 与仓库条同口径', async () => {
+  const context = await numberingFixture();
+  try {
+    await context.db.run(
+      "UPDATE master_products SET name='腈纶原料 169 · 合成样本', model='3.3 RE', external_code='EXT-032' WHERE code='ACR-032'",
+    );
+    await seedSecondCell(context.db);
+    // 前导零业务编码（不写死字段，验证按字面匹配）。
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,model,
+        external_code,source_del_flag,inventory_eligible,origin_kind)
+       VALUES('ACR-035',UUID(),'DEMO-SUPPLIER','腈纶前导零款',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',
+        'ZERO','006',0,1,'legacy')`,
+    );
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('DEMO-WH','DEMO-SUPPLIER','ACR-035',(SELECT id FROM master_products WHERE code='ACR-035'),1,'0.3025',0)`,
+    );
+    const before = await fingerprint(context.db);
+
+    const byFragments = async (fragments: string) =>
+      stockList(context, { fragments, pageSize: 200 });
+    // 设计占位示例「169 3.3 RE」：乱序、跨名称/型号/业务编码三段 AND。
+    const sample = await byFragments('RE 169 3.3');
+    assert.equal(sample.total, 1);
+    assert.equal(sample.items[0]!.productCode, 'ACR-032');
+    assert.equal((await byFragments('169 3.3 RE EXT-032')).total, 1, '业务编码也参与命中');
+    // 部分缺失不命中（AND）。
+    assert.equal((await byFragments('169 9.9')).total, 0);
+    assert.equal((await byFragments('169 备用')).total, 0);
+    // 单片段等价于 keyword。
+    assert.equal((await byFragments('169')).total, (await stockList(context, { keyword: '169' })).total);
+    assert.equal((await byFragments('备用')).total, (await stockList(context, { keyword: '备用' })).total);
+    // 与 keyword 同时出现按 AND。
+    assert.equal((await byFragments('169')).total, 1);
+    assert.equal((await stockList(context, { fragments: '169', keyword: '备用' })).total, 0);
+    assert.equal((await stockList(context, { fragments: '169', keyword: '原料' })).total, 1);
+    // 字面匹配：`*?~` 不当通配符；前导零保留；内部 code/货主编码/UUID 不参与。
+    assert.equal((await byFragments('EXT-*')).total, 0, '* 按字面，不当前缀通配');
+    assert.equal((await byFragments('006')).total, 1, '前导零业务编码按字面命中');
+    assert.equal((await byFragments('00*')).total, 0);
+    assert.equal((await byFragments('ACR-032')).total, 0, '内部商品编码不参与片段匹配');
+    assert.equal((await byFragments('DEMO-SUPPLIER')).total, 0, '货主编码不参与片段匹配');
+    // 8 段边界：全部命中的 8 段返回 1；超 8 段 422。
+    const eight = await byFragments('169 3.3 RE EXT 腈纶 合成 · 原料');
+    assert.equal(eight.total, 1);
+    assert.ok(eight.items[0]!.productName.includes('169'));
+    const nine = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', fragments: '169 3.3 RE EXT 腈纶 合成 · 原料 多' })
+      .expect(422);
+    assert.equal(nine.body.code, 'STOCK_QUERY_INVALID');
+    // 分页前过滤：summary、仓库条与缺口只反映命中范围（未命中商品不进来）。
+    const unfiltered = await stockList(context, {});
+    assert.equal(unfiltered.warehouseFacets.length, 2);
+    assert.equal(sample.warehouseFacets.length, 1, '仓库条与片段筛选同口径');
+    assert.equal(sample.warehouseFacets[0]!.warehouseCode, 'DEMO-WH');
+    assert.deepEqual(
+      {
+        packages: sample.summary.onHand.packages,
+        weightGrams: sample.summary.onHand.weightGrams,
+      },
+      { packages: sample.items[0]!.onHand.packages, weightGrams: sample.items[0]!.onHand.weightGrams },
+      '摘要来自同一筛选集，不是当前页现算',
+    );
+    assert.equal(sample.summary.ownerCount, 1);
+    assert.equal(sample.summary.warehouseCount, 1);
+    // 分页与筛选同口径：pageSize=20 的第二页为空但 total/summary 仍为全筛选。
+    const secondPage = await stockList(context, { fragments: '169', pageSize: 20, page: 2 });
+    assert.deepEqual(secondPage.items, []);
+    assert.equal(secondPage.total, sample.total);
+    assert.deepEqual(secondPage.summary, sample.summary);
+    // 导出/读接口零写入。
+    assert.deepEqual(await fingerprint(context.db), before, '片段筛选为只读，不改库存/流水/审计');
+    console.log(
+      `P17_T2C_BEHAVIOR sample=${sample.total} single=${(await byFragments('169')).total} eight=${eight.total} nine=422 facets=${sample.warehouseFacets.length}`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});

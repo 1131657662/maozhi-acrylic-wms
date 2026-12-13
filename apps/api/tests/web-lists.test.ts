@@ -282,3 +282,35 @@ test('P17-T2b 库存查询新筛选参数：上限/非法 JSON/拆分互斥，�
     await context.dispose();
   }
 });
+
+test('P17-T2c 库存查询空格乱序片段：上限 8、每段 1–40、非法 422，旧参数语义不变', async () => {
+  const context = await numberingFixture();
+  try {
+    const stock = '/api/v1/web/lists/stock';
+    // 8 段合法（即使无命中也是 200）；9 段、41 字符片段明确 422 STOCK_QUERY_INVALID。
+    const eight = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', fragments: 'a b c d e f g h' })
+      .expect(200);
+    assert.equal(eight.body.data.total, 0);
+    const nine = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', fragments: 'a b c d e f g h i' })
+      .expect(422);
+    assert.equal(nine.body.code, 'STOCK_QUERY_INVALID');
+    const tooLong = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', fragments: 'x'.repeat(41) })
+      .expect(422);
+    assert.equal(tooLong.body.code, 'STOCK_QUERY_INVALID');
+    // 空片段忽略：只有空格/全角空格时等价于不传，仍 200。
+    await context.web.get(stock).query({ scope: 'inventory', fragments: '   ' }).expect(200);
+    await context.web.get(stock).query({ scope: 'inventory', fragments: '\u3000 ' }).expect(200);
+    // 旧参数语义不变：keyword 仍可用，未知参数仍 422。
+    await context.web.get(stock).query({ scope: 'inventory', keyword: '腈纶' }).expect(200);
+    await context.web.get(stock).query({ scope: 'inventory', fragmentsX: '169' }).expect(422);
+    console.log('P17_T2C_FRAGMENTS eight=200 nine=422 tooLong=422 empty=200 keyword=200 unknown=422');
+  } finally {
+    await context.dispose();
+  }
+});

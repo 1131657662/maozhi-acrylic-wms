@@ -24,10 +24,13 @@ import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-
 import { effectiveOwnerCapability } from '../owner-capability/service.ts';
 import {
   applyStockFilters,
+  fragmentList,
   hasStockFilters,
   needsDerivedFilter,
   normalizeStockFilters,
   splitScopeReady,
+  STOCK_FRAGMENT_MAX_LENGTH,
+  STOCK_FRAGMENTS_MAX,
   type StockAttributeFilter,
   type StockFilterInput,
 } from './stock-filters.ts';
@@ -74,6 +77,16 @@ export function assertStockQuery(query: WebStockQuery, attributes: StockAttribut
     throw new AppError('STOCK_QUERY_INVALID', '最近变动开始日期不能晚于结束日期', 422);
   if (query.productList && query.productList.length > 200)
     throw new AppError('STOCK_QUERY_LIST_TOO_LARGE', '清单一次最多 200 项，请分批查询', 422);
+  // P17（规则 06）：空格乱序片段 ≤8 段、每段 1–40 字符；超出或过长明确 422，不静默截断。
+  const fragments = fragmentList(query.fragments);
+  if (fragments.length > STOCK_FRAGMENTS_MAX)
+    throw new AppError('STOCK_QUERY_INVALID', `空格片段最多 ${STOCK_FRAGMENTS_MAX} 个，请减少后重试`, 422);
+  if (fragments.some((fragment) => fragment.length > STOCK_FRAGMENT_MAX_LENGTH))
+    throw new AppError(
+      'STOCK_QUERY_INVALID',
+      `每个空格片段最多 ${STOCK_FRAGMENT_MAX_LENGTH} 个字符，请拆短后重试`,
+      422,
+    );
   if (query.split && !splitScopeReady(query))
     throw new AppError('STOCK_SPLIT_SCOPE_INVALID', '批次/等级/实桶分行只支持同时指定一个货主和一个商品', 422);
   if (query.split && query.layer === 'aggregate')
@@ -129,6 +142,7 @@ function queryFilter(query: WebStockQuery, attributes: StockAttributeFilter[] = 
     productModels: query.productModel,
     externalCode: query.externalCode,
     keyword: query.keyword,
+    fragments: query.fragments,
     batchNo: query.batchNo,
     grade: query.grade,
     exact: query.exact,
@@ -250,7 +264,11 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     const asOf = isoDate(clock?.asOf);
     // 导出的后续批次不需要全筛选汇总；首屏/首导出批次计算一次，避免每批全表扫描。
     const computeSummary = !query.exportKeyset || query.exportKeyset.after === undefined;
-    const extended = needsDerivedFilter(query) || query.view !== 'rows' || Boolean(query.split);
+    const extended =
+      needsDerivedFilter(query) ||
+      query.view !== 'rows' ||
+      Boolean(query.split) ||
+      fragmentList(query.fragments).length > 0;
     const page = extended
       ? await extendedPage(tx, query, owners, context, filter, asOf)
       : await plainPage(tx, query, owners, context, filter, asOf);
@@ -429,30 +447,29 @@ async function extendedPage(
   filter: StockFilterInput,
   asOf: string,
 ) {
-  const cells = query.split
-    ? []
-    : await orderedCells(tx, query, owners, context, filter);
+  // 分行也要取全筛选行集：summary/仓库条必须与片段等筛选同口径，不能只由分行结果推算。
+  const cells = await orderedCells(tx, query, owners, context, filter);
   let rows: WebStockQueryRow[];
   let subtotal: Quantity = zero();
   let bucketSubtotal: Quantity = zero();
   let summary: WebStockQuerySummary | undefined;
   let facets: WebStockWarehouseFacet[] | undefined;
+  const pending = await pendingByLayerChunked(
+    tx,
+    cells.map((cell) => ({
+      warehouseCode: cell.warehouseCode,
+      ownerCode: cell.ownerCode,
+      productCode: cell.productCode,
+    })),
+  );
+  const ages = await agingStock(tx, cells.map(agingCellOf), asOf, context.allLayers);
+  const filtered = filterDerived(cells, pending, ages, query);
   if (query.split) {
     const split = await splitItems(tx, query, owners, filter);
     rows = split.items;
     bucketSubtotal = split.total;
     subtotal = zero();
   } else {
-    const pending = await pendingByLayerChunked(
-      tx,
-      cells.map((cell) => ({
-        warehouseCode: cell.warehouseCode,
-        ownerCode: cell.ownerCode,
-        productCode: cell.productCode,
-      })),
-    );
-    const ages = await agingStock(tx, cells.map(agingCellOf), asOf, context.allLayers);
-    const filtered = filterDerived(cells, pending, ages, query);
     for (const cell of filtered) {
       subtotal = add(subtotal, cell.aggregate);
       bucketSubtotal = add(bucketSubtotal, {
@@ -471,9 +488,9 @@ async function extendedPage(
                 bucketOnly: context.bucketOnly,
               }),
             );
-    summary = cellSummary(filtered, pending);
-    facets = facetsFromCells(filtered);
   }
+  summary = cellSummary(filtered, pending);
+  facets = facetsFromCells(filtered);
   const total = rows.length;
   const start = query.exportKeyset
     ? (query.exportKeyset.after?.position ?? 0)
@@ -604,6 +621,9 @@ function filterDerived(
   query: WebStockQuery,
 ): CellRow[] {
   return cells.filter((cell) => {
+    // P17（规则 06）：空格乱序片段在合并读模型上补一次 JS 过滤（服务端分页前），
+    // 与聚合/桶路径的 SQL 谓词同口径；只比对名称/型号/业务编码，大小写不敏感。
+    if (!matchesFragments(cell, query.fragments)) return false;
     const cellPending = pendingOf(pending.get(cellKey(cell)));
     const onHand = totalOf(cell);
     const gap = gapOf(onHand, cellPending);
@@ -616,6 +636,22 @@ function filterDerived(
       if (query.agingBucket && (aging.agingBuckets[agingIndex(query.agingBucket)] ?? 0) <= 0) return false;
     }
     return true;
+  });
+}
+
+/** 片段匹配：每段都在名称/型号/业务编码任一中出现（AND）；空片段列表视为不过滤。 */
+export function matchesFragments(
+  cell: Pick<CellRow, 'productName' | 'productModel' | 'externalCode'>,
+  fragments: string | undefined,
+): boolean {
+  const list = fragmentList(fragments);
+  if (!list.length) return true;
+  const haystack = [cell.productName, cell.productModel ?? '', cell.externalCode ?? ''].map((value) =>
+    value.toLocaleLowerCase(),
+  );
+  return list.every((fragment) => {
+    const needle = fragment.toLocaleLowerCase();
+    return haystack.some((value) => value.includes(needle));
   });
 }
 

@@ -71056,6 +71056,16 @@
           },
           {
             "in": "query",
+            "name": "fragments",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "batchNo",
             "required": false,
             "schema": {

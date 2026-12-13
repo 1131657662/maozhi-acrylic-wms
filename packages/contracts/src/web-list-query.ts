@@ -148,6 +148,12 @@ export const webStockQuerySchema = z
     productModel: multiValue,
     externalCode: z.string().trim().max(80).default(''),
     keyword: z.string().trim().max(80).default(''),
+    /**
+     * P17（规则 06）：空格分隔的「乱序片段」，最多 8 段（每段 1–40 字符）。
+     * 每段都必须在商品名称/型号/业务编码任一中出现（段间 AND、与 keyword 也 AND）。
+     * 语义校验（数量/长度）在服务层抛 422 STOCK_QUERY_INVALID。
+     */
+    fragments: z.string().trim().max(500).default(''),
     batchNo: z.string().trim().max(64).default(''),
     grade: z.string().trim().max(32).default(''),
     hasPending: flag,

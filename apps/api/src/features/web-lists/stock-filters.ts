@@ -20,6 +20,8 @@ export interface StockFilterInput {
   productModels?: string[] | undefined;
   externalCode: string;
   keyword: string;
+  /** P17（规则 06）：空格分隔的乱序片段；空格 AND，每段命中名称/型号/业务编码之一。 */
+  fragments?: string | undefined;
   batchNo: string;
   grade: string;
   exact: boolean;
@@ -49,6 +51,21 @@ export interface StockAttributeFilter {
   /** 自定义字段键（`custom_field_index.field_key`，不含 `cf:` 前缀）。 */
   fieldKey: string;
   values: string[];
+}
+
+export const STOCK_FRAGMENTS_MAX = 8;
+export const STOCK_FRAGMENT_MAX_LENGTH = 40;
+
+/**
+ * 把 `fragments` 拆成片段列表：空格（含全角空格/换行）分隔，空片段忽略；
+ * 片段顺序无关（AND 语义），不做去重以外的改写，`*?~`/前导零按字面处理。
+ */
+export function fragmentList(value: string | undefined): string[] {
+  if (!value) return [];
+  return value
+    .split(/[\s\u3000]+/)
+    .map((fragment) => fragment.trim())
+    .filter(Boolean);
 }
 
 /** 同一条筛选在不同读模型里的列名/列表达式。 */
@@ -124,6 +141,7 @@ export function normalizeStockFilters(query: StockFilterInput): StockFilterInput
     ...(query.productModels?.length ? { productModels: query.productModels } : {}),
     externalCode: query.externalCode.trim(),
     keyword: query.keyword.trim(),
+    ...(query.fragments?.trim() ? { fragments: query.fragments.trim() } : {}),
     batchNo: query.batchNo.trim(),
     grade: query.grade.trim(),
     exact: query.exact,
@@ -152,6 +170,7 @@ export function hasStockFilters(filter: StockFilterInput): boolean {
     filter.productModels?.length ||
       filter.externalCode ||
       filter.keyword ||
+      fragmentList(filter.fragments).length > 0 ||
       filter.batchNo ||
       filter.grade ||
       filter.productList?.length ||
@@ -201,6 +220,10 @@ export function applyStockFilters(
   }
   exactFilter(parts, [aliases.externalCode], filter.externalCode);
   likeFilter(parts, [aliases.productName, aliases.productModel, aliases.externalCode], filter.keyword);
+  // P17（规则 06）：空格乱序片段——每段都要在名称/型号/业务编码之一命中（段间 AND）。
+  // 只查三个业务展示列，不查内部 code/UUID/货主编码；`*?~`/前导零按字面（LIKE 已转义 % _ !）。
+  for (const fragment of fragmentList(filter.fragments))
+    likeFilter(parts, [aliases.productName, aliases.productModel, aliases.externalCode], fragment);
   listFilter(
     parts,
     [aliases.productCode, aliases.productName, aliases.productModel, aliases.externalCode],
