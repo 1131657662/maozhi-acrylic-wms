@@ -108,7 +108,8 @@
 
 .stocktake-create-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  /* P17-T22c：1440 保持「左表单 + 右整仓影响/核对」两列，1280 及以下单列。 */
+  grid-template-columns: minmax(0, 1fr) 400px;
   gap: var(--wms-space-16);
   align-items: start;
   min-width: 0;
@@ -139,7 +140,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1440px) {
+@media (max-width: 1280px) {
   .stocktake-create-grid {
     grid-template-columns: minmax(0, 1fr);
   }
