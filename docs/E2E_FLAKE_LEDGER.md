@@ -487,3 +487,5 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | `list-ux-a-resize.spec.ts` inbound | 54 ms | 环境/性能（FL-09 同族；隔离 9/10 失败） |
 
 **归因与结论**　无 P14 产品失败、无确定性测试漂移；失败均为既有列表拖拽 `longtask >50 ms` 性能阈值，与 `/dashboard` 无直接关系。**L3 未通过**；同 SHA 不重跑完整 L3，不合并/不 push，不改 50 ms 阈值、不删断言、不关闭既有 FL-09/FL-20。是否按既有环境例外接受，或另批修复/隔离后新 SHA 重做完整 L3，需用户明确决定；本项不改变 P14 的 L1/L2 通过结论。
+
+**用户决定（2026-12-13）**　按既有 **FL-09/FL-20 环境例外**接受上述原始数字；**不写全绿、不关闭 FL、不改 50 ms 阈值、不删断言**；批准 P14 合并、push 与预览重建。记录见 `DECISION_LOG` P14-13。
