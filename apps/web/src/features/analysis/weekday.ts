@@ -5,6 +5,7 @@ type HeatmapDay = NonNullable<Analysis['heatmap']['data']>['days'][number];
 
 export interface WeekdayLoad {
   averages: (number | null)[];
+  samples: number[];
   verified: number;
   total: number;
   overall: number | null;
@@ -29,9 +30,13 @@ export function weekdayLoad(days: HeatmapDay[], weeks: number = dashboardLimits.
     bucket.count += 1;
   }
   const averages = sums.map((bucket) => (bucket.count ? bucket.sum / bucket.count : null)),
+    samples = sums.map((bucket) => bucket.count),
     verified = recent.filter((day) => day.throughputGrams !== null).length,
     known = averages.filter((value): value is number => value !== null),
-    overall = known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
+    overall =
+      recent.length === weeks * 7 && verified === recent.length && known.length === 7
+        ? known.reduce((sum, value) => sum + value, 0) / known.length
+        : null;
   let busiest: number | null = null,
     quietest: number | null = null;
   averages.forEach((value, index) => {
@@ -41,11 +46,12 @@ export function weekdayLoad(days: HeatmapDay[], weeks: number = dashboardLimits.
   });
   return {
     averages,
+    samples,
     verified,
     total: recent.length,
     overall,
     busiest,
     quietest,
-    hasData: overall !== null && overall > 0,
+    hasData: averages.some((value) => value !== null && value > 0),
   };
 }

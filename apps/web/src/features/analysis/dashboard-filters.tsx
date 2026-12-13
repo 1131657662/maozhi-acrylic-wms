@@ -2,39 +2,40 @@ import { DatePicker, Segmented, Select, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSearchParams } from '@umijs/max';
 import type { AnalysisQuery } from '@wms/contracts';
-import { analysisQuerySchema, ownerFilterCopy } from '@wms/contracts';
+import { analysisQuerySchema, ownerFilterCopy, ownerCodesSchema } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { dashboardCopy as copy } from './dashboard-copy';
 import { OwnerSelect } from '../../components/owner-filter/owner-select';
-import { ownerCodes } from '../../components/owner-filter/owner-state';
+
 import {
   ANALYSIS_PRESETS,
   defaultAnalysisRange,
   isAnalysisPreset,
   rangeForPreset,
   rangePreset,
+  resolveAnalysisRange,
   shanghaiToday,
   type AnalysisPreset,
 } from './date-range';
+import { analysisSearchQuery } from './initial-request';
 
 const { RangePicker } = DatePicker;
 
-function readDates(search: URLSearchParams): [string, string] {
-  const defaults = defaultAnalysisRange();
-  return [search.get('fromDay') ?? defaults[0], search.get('toDay') ?? defaults[1]];
-}
-
-function validParams(fromDay: string, toDay: string, basis: string, owner?: string[]): AnalysisQuery | undefined {
-  const result = analysisQuerySchema.safeParse({ fromDay, toDay, basis, owner });
-  return result.success && toDay <= shanghaiToday() ? result.data : undefined;
-}
-
 function useRangeControls() {
   const [search, setSearch] = useSearchParams();
-  const presetParam = search.get('preset');
-  const basis: AnalysisQuery['basis'] = search.get('basis') === 'restated' ? 'restated' : 'posted';
-  const [fromDay, toDay] = readDates(search),
-    selectedPreset = isAnalysisPreset(presetParam) ? presetParam : rangePreset(fromDay, toDay);
+  const today = shanghaiToday();
+  const parsed = analysisSearchQuery(search.toString(), today);
+  const hasExplicitDates = search.has('fromDay') || search.has('toDay');
+  const [fromDay, toDay] = resolveAnalysisRange(search, today) ?? defaultAnalysisRange(today);
+  const presetParam = !hasExplicitDates && search.getAll('preset').length === 1 ? search.get('preset') : null;
+  const basisValues = search.getAll('basis');
+  const basis: AnalysisQuery['basis'] = basisValues.at(-1) === 'restated' ? 'restated' : 'posted';
+  const selectedPreset =
+    search.get('preset') === 'custom'
+      ? 'custom'
+      : isAnalysisPreset(presetParam)
+        ? presetParam
+        : rangePreset(fromDay, toDay, today);
   function updateRange(range: [string, string], preset: AnalysisPreset) {
     const next = new URLSearchParams(search);
     next.set('fromDay', range[0]);
@@ -47,7 +48,7 @@ function useRangeControls() {
     const range = rangeForPreset(value);
     updateRange(range ?? [fromDay, toDay], value);
   }
-  return { fromDay, toDay, basis, selectedPreset, search, setSearch, updateRange, selectPreset };
+  return { fromDay, toDay, basis, selectedPreset, search, setSearch, updateRange, selectPreset, parsed };
 }
 
 function pickerDates(fromDay: string, toDay: string): [Dayjs, Dayjs] {
@@ -58,10 +59,17 @@ function pickerDates(fromDay: string, toDay: string): [Dayjs, Dayjs] {
 }
 
 export function useDashboardFilterState() {
-  const state = useRangeControls(),
-    owner = ownerCodes({ owner: state.search.get('owner') ?? undefined }),
-    query = validParams(state.fromDay, state.toDay, state.basis, owner);
-  return { ...state, owner, query, invalidRange: !query };
+  const state = useRangeControls();
+  const result = state.parsed
+    ? analysisQuerySchema.safeParse(Object.fromEntries(new URLSearchParams(state.parsed)))
+    : null;
+  const query = result?.success ? result.data : undefined;
+  const parsedOwner = ownerCodesSchema.safeParse(state.search.getAll('owner'));
+  const owner = parsedOwner.success ? (parsedOwner.data ?? []).sort() : [];
+  const invalidOwner = state.search.has('owner') && owner.length === 0;
+  const basis = state.search.getAll('basis');
+  const invalidBasis = basis.length > 1 || basis.some((value) => value !== 'posted' && value !== 'restated');
+  return { ...state, owner, query, invalidOwner, invalidBasis, invalidRange: !query && !invalidOwner && !invalidBasis };
 }
 
 type FilterState = ReturnType<typeof useDashboardFilterState>;
@@ -105,14 +113,19 @@ function DateRangeField({ state }: { state: FilterState }) {
 function OwnerField({ state }: { state: FilterState }) {
   function changeOwner(codes: string[]) {
     const next = new URLSearchParams(state.search);
-    if (codes.length) next.set('owner', codes.join(','));
+    if (codes.length) next.set('owner', [...new Set(codes)].sort().join(','));
     else next.delete('owner');
     state.setSearch(next);
   }
   return (
     <div className="an-field">
       <Typography.Text type="secondary">{ownerFilterCopy.label}</Typography.Text>
-      <OwnerSelect value={state.owner} onChange={changeOwner} aria-label={ownerFilterCopy.label} />
+      <OwnerSelect
+        placeholder={copy.allActive}
+        value={state.owner}
+        onChange={changeOwner}
+        aria-label={ownerFilterCopy.label}
+      />
     </div>
   );
 }
@@ -148,6 +161,11 @@ export function DashboardFilters({ state }: { state: FilterState }) {
         <OwnerField state={state} />
         <BasisField state={state} />
       </div>
+      {state.invalidBasis && (
+        <Typography.Text role="alert" type="danger">
+          {copy.customBasis}
+        </Typography.Text>
+      )}
       {state.invalidRange && (
         <Typography.Text type="danger" role="alert" style={{ display: 'block', marginTop: spacing[8] }}>
           {copy.dateInvalid}

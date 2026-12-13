@@ -1,83 +1,151 @@
 import type { GlobalToken } from 'antd';
-import type { Analysis } from '@wms/contracts';
+import { ANALYSIS, type Analysis } from '@wms/contracts';
 import type { ChartOption } from '../../components/ui/chart-runtime';
 import { chartAxis, chartBase, chartTheme } from '../reports/chart-theme';
-import { chartTonnes } from '../reports/chart-options';
+import { tonnesValue } from './dashboard-format';
 import { chartCopy as copy } from '../reports/chart-copy';
+import { spacing } from '../../theme/design-tokens';
+import { analysisCopy as labels, chartLimits } from './analysis-copy';
+import { dashboardLimits } from './dashboard-copy';
 
 type MonthlyData = NonNullable<Analysis['monthly']['data']>;
-type ComparisonData = NonNullable<Analysis['comparison']['data']>;
-const tonnesValue = (grams: number | null) => (grams === null ? null : grams / 1_000_000);
+export type TrendUnit = 'grams' | 'packages';
+export const trendUnit = (unit: TrendUnit) => (unit === 'grams' ? copy.tonnes : labels.packages);
+export const trendText = (value: number | null, unit: TrendUnit) =>
+  value === null ? copy.unknown : unit === 'grams' ? tonnesValue(value) : value.toLocaleString('zh-CN');
 
-export function trendOption(data: MonthlyData, token: GlobalToken, unit: 'grams' | 'packages' = 'grams'): ChartOption {
-  const colors = chartTheme(token),
-    label = unit === 'grams' ? copy.tonnes : copy.packages,
-    amount = (point: MonthlyData['points'][number], direction: 'inbound' | 'outbound') =>
-      unit === 'grams' ? tonnesValue(point[`${direction}Grams`]) : point[`${direction}Packages`];
-  return {
-    ...chartBase(token),
-    xAxis: { ...chartAxis(token), type: 'category', data: data.points.map((point) => point.month) },
-    yAxis: { ...chartAxis(token), type: 'value', name: label },
-    series: [
-      {
-        name: copy.inbound,
-        type: 'line',
-        connectNulls: false,
-        itemStyle: { color: colors.inbound },
-        lineStyle: { color: colors.inbound },
-        areaStyle: { color: colors.inbound, opacity: 0.1 },
-        data: data.points.map((point) => amount(point, 'inbound')),
-      },
-      {
-        name: copy.outbound,
-        type: 'line',
-        connectNulls: false,
-        itemStyle: { color: colors.outbound },
-        lineStyle: { color: colors.outbound },
-        areaStyle: { color: colors.outbound, opacity: 0.1 },
-        data: data.points.map((point) => amount(point, 'outbound')),
-      },
-    ],
-    tooltip: {
-      ...chartBase(token).tooltip,
-      formatter: (params) => {
-        const first = Array.isArray(params) ? params[0] : params,
-          point = first && data.points[first.dataIndex];
-        return point
-          ? `${point.month}\n${copy.inbound}：${amount(point, 'inbound') ?? copy.unknown} ${label}\n${copy.outbound}：${amount(point, 'outbound') ?? copy.unknown} ${label}`
-          : '';
-      },
-    },
-  };
+export function monthlyRows(data: MonthlyData, unit: TrendUnit) {
+  return data.points.map((point) => {
+    const inbound = unit === 'grams' ? point.inboundGrams : point.inboundPackages,
+      outbound = unit === 'grams' ? point.outboundGrams : point.outboundPackages;
+    return {
+      month: point.month,
+      inbound,
+      outbound,
+      net: inbound === null || outbound === null ? null : inbound - outbound,
+    };
+  });
+}
+export type MonthRow = ReturnType<typeof monthlyRows>[number];
+
+export function monthlyTotal(rows: MonthRow[], key: 'inbound' | 'outbound') {
+  if (rows.length !== ANALYSIS.monthlyTrendMonths || new Set(rows.map((row) => row.month)).size !== rows.length)
+    return null;
+  let total = 0;
+  for (const row of rows) {
+    const value = row[key];
+    if (value === null || !Number.isSafeInteger(total + value)) return null;
+    total += value;
+  }
+  return total;
 }
 
-export function compareOption(data: ComparisonData, token: GlobalToken): ChartOption {
-  const colors = chartTheme(token),
-    labels = ['本期', '对比期'];
+export function trendLines(point: MonthRow, unit: TrendUnit) {
+  const line = (label: string, value: number | null) =>
+    `${label}　${value === null ? copy.unknown : trendText(value, unit) + ' ' + trendUnit(unit)}`;
+  return [
+    point.month,
+    line(copy.inbound, point.inbound),
+    line(copy.outbound, point.outbound),
+    line(labels.net, point.net),
+  ];
+}
+
+// Shared runtime does not register LabelLayout. Move the trailing label towards the open side of the plot.
+export function endOffsets(rows: MonthRow[]) {
+  const last = rows.at(-1);
+  if (!last || last.inbound === null || last.outbound === null) return [0, 0];
+  const values = rows.flatMap((r) => [r.inbound, r.outbound]).filter((v): v is number => v !== null);
+  const low = Math.min(0, ...values),
+    high = Math.max(0, ...values),
+    span = high - low;
+  if (Math.abs(last.inbound - last.outbound) > span * chartLimits.closeRatio) return [0, 0];
+  const upper = last.inbound >= last.outbound ? 0 : 1,
+    offsets = [0, 0];
+  if (Math.max(last.inbound, last.outbound) > low + chartLimits.upperRatio * span) offsets[1 - upper] = spacing[16];
+  else offsets[upper] = -spacing[16];
+  return offsets;
+}
+
+export function trendOption(data: MonthlyData, token: GlobalToken, unit: TrendUnit = 'grams'): ChartOption {
+  const rows = monthlyRows(data, unit),
+    colors = chartTheme(token),
+    offsets = endOffsets(rows);
   return {
     ...chartBase(token),
-    xAxis: { ...chartAxis(token), type: 'category', data: labels },
-    yAxis: { ...chartAxis(token), type: 'value', name: copy.tonnes },
-    series: [
-      {
-        name: copy.inbound,
-        type: 'bar',
-        itemStyle: { color: colors.inbound },
-        data: [data.current, data.previous].map((item) => tonnesValue(item.inboundGrams)),
+    grid: {
+      top: spacing[24] * 2,
+      bottom: spacing[8],
+      left: spacing[4],
+      right: spacing[24] * 2,
+      outerBoundsMode: 'same',
+    },
+    xAxis: {
+      ...chartAxis(token),
+      type: 'category',
+      boundaryGap: false,
+      data: rows.map((r) => r.month),
+      axisTick: { show: false },
+      axisLabel: {
+        color: token.colorTextSecondary,
+        fontSize: token.fontSizeSM,
+        formatter: labels.monthTick,
+        interval: 0,
+        hideOverlap: true,
       },
-      {
-        name: copy.outbound,
-        type: 'bar',
-        itemStyle: { color: colors.outbound },
-        data: [data.current, data.previous].map((item) => tonnesValue(item.outboundGrams)),
+    },
+    yAxis: {
+      ...chartAxis(token),
+      type: 'value',
+      name: trendUnit(unit),
+      nameGap: spacing[4],
+      nameTextStyle: { color: token.colorTextSecondary, align: 'left' },
+      splitNumber: 4,
+      minInterval: unit === 'packages' ? 1 : undefined,
+      splitLine: { lineStyle: { type: 'dashed', color: token.colorBorderSecondary } },
+    },
+    series: (['inbound', 'outbound'] as const).map((kind, index) => ({
+      type: 'line' as const,
+      name: copy[kind],
+      smooth: 0.4,
+      smoothMonotone: 'x' as const,
+      connectNulls: false,
+      showSymbol: false,
+      itemStyle: { color: colors[kind] },
+      lineStyle: {
+        color: colors[kind],
+        type: 'solid' as const,
+        width: 2,
+        cap: 'round' as const,
+        join: 'round' as const,
       },
-    ],
+      endLabel: {
+        show: rows.at(-1)?.[kind] != null,
+        formatter: copy[kind],
+        distance: spacing[8],
+        color: colors[kind],
+        fontSize: token.fontSizeSM,
+        offset: [0, offsets[index]!] as [number, number],
+      },
+      data: rows.map((row) =>
+        row[kind] === null ? null : row[kind] / (unit === 'grams' ? dashboardLimits.gramsPerTonne : 1),
+      ),
+    })),
     tooltip: {
-      ...chartBase(token).tooltip,
+      trigger: 'axis',
+      renderMode: 'html',
+      confine: true,
+      backgroundColor: token.colorText,
+      borderWidth: 0,
+      textStyle: { color: token.colorTextLightSolid },
+      axisPointer: { type: 'line', snap: true, lineStyle: { color: token.colorBorder } },
       formatter: (params) => {
-        const first = Array.isArray(params) ? params[0] : params,
-          item = first?.dataIndex === 1 ? data.previous : data.current;
-        return `${item.fromDay} ~ ${item.toDay}\n${copy.inbound}：${chartTonnes(item.inboundGrams)} ${copy.tonnes}\n${copy.outbound}：${chartTonnes(item.outboundGrams)} ${copy.tonnes}`;
+        const item = Array.isArray(params) ? params[0] : params,
+          row = item && rows[item.dataIndex],
+          body = document.createElement('div');
+        if (row)
+          for (const line of trendLines(row, unit)) body.appendChild(document.createElement('div')).textContent = line;
+        return body;
       },
     },
   };

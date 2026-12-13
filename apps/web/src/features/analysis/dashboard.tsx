@@ -1,5 +1,5 @@
-import { Alert, Button, Card, Skeleton, Typography } from 'antd';
-import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Skeleton, Tooltip } from 'antd';
+import { BarChartOutlined, ReloadOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { ownerFilterCopy, type AnalysisQuery } from '@wms/contracts';
 import { PageShell } from '../../components/ui/PageShell';
 import { isUnknownOwnerError } from '../../components/owner-filter/owner-state';
@@ -8,7 +8,8 @@ import { dashboardCopy as copy } from './dashboard-copy';
 import { asOfText } from './dashboard-format';
 import { DashboardFilters, useDashboardFilterState } from './dashboard-filters';
 import { useAnalysis } from './use-analysis';
-import { TrendSection, ComparisonSection } from './movement-sections';
+import { workbenchBackground } from '../../theme/design-tokens';
+import { TrendSection } from './movement-sections';
 import { TopSection } from './top-section';
 import { AgingSection, TurnoverSection } from './derived-sections';
 import { WeekdaySection } from './weekday-section';
@@ -41,21 +42,17 @@ function AnalysisContent({
   return (
     <div className="an-content" data-testid="analysis-content">
       <AnalysisRetryProvider onRetry={onRetry}>
-        <PeriodKpis data={query} />
+        <PeriodKpis data={query} onRetry={onRetry} />
         <div className="an-row an-row-2-1">
           <TrendSection block={query.monthly} />
-          <ComparisonSection block={query.comparison} />
+          <WeekdaySection block={query.heatmap} />
         </div>
-        <TopSection block={query.tops} />
+        <TopSection block={query.tops} data={query} />
         <div className="an-row an-row-1-1">
           <AgingSection block={query.aging} />
           <TurnoverSection block={query.turnover} />
         </div>
-        <WeekdaySection block={query.heatmap} />
-        <DurationSection block={query.duration} />
-        <Typography.Text type="secondary" className="an-footer" data-testid="analysis-footer">
-          {copy.footer(asOfText(query.asOf))}
-        </Typography.Text>
+        <DurationSection block={query.duration} asOf={query.asOf} />
       </AnalysisRetryProvider>
     </div>
   );
@@ -70,12 +67,14 @@ function QueryStatus({
   error,
   onRetry,
   onClearOwner,
+  invalidOwner,
 }: {
   error: unknown;
   onRetry: () => void;
   onClearOwner: () => void;
+  invalidOwner?: boolean;
 }) {
-  if (isUnknownOwnerError(error))
+  if (invalidOwner || isUnknownOwnerError(error))
     return (
       <Alert
         type="error"
@@ -108,31 +107,45 @@ export function AnalysisDashboard() {
     filters.setSearch(next);
   }
   return (
-    <PageShell
-      title={copy.title}
-      icon={<BarChartOutlined />}
-      description={copy.description}
-      actions={
-        <Button
-          icon={<ReloadOutlined />}
-          loading={query.isFetching}
-          disabled={!filters.query}
-          onClick={() => void query.refetch()}
-        >
-          {copy.refresh}
-        </Button>
-      }
-    >
-      <div className="an-page" data-testid="analysis-dashboard">
-        <DashboardFilters state={filters} />
-        {filters.query && query.isError && (
-          <QueryStatus error={query.error} onRetry={() => void query.refetch()} onClearOwner={clearOwner} />
-        )}
-        {filters.query && query.data && (
-          <AnalysisContent query={query.data} onRetry={() => void query.refetch()} />
-        )}
-        {filters.query && query.isPending && !query.data && <LoadingSections />}
-      </div>
-    </PageShell>
+    <div className="an-root" style={{ backgroundColor: workbenchBackground }}>
+      <PageShell
+        title={copy.title}
+        icon={<BarChartOutlined />}
+        actions={
+          <Button
+            icon={<ReloadOutlined />}
+            loading={query.isFetching}
+            disabled={!filters.query}
+            onClick={() => void query.refetch()}
+          >
+            {copy.refresh}
+          </Button>
+        }
+      >
+        <div className="an-page" data-testid="analysis-dashboard">
+          {filters.query && query.data && (
+            <div className="an-data-time" data-testid="analysis-footer">
+              {query.isError ? copy.retained(asOfText(query.data.asOf)) : copy.asOf(asOfText(query.data.asOf))}
+              <Tooltip title={copy.description} trigger={['hover', 'focus']}>
+                <button type="button" className="an-meta-info" aria-label={copy.dataHint}>
+                  <InfoCircleOutlined />
+                </button>
+              </Tooltip>
+            </div>
+          )}
+          <DashboardFilters state={filters} />
+          {(filters.invalidOwner || (filters.query && query.isError)) && (
+            <QueryStatus
+              invalidOwner={filters.invalidOwner}
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              onClearOwner={clearOwner}
+            />
+          )}
+          {filters.query && query.data && <AnalysisContent query={query.data} onRetry={() => void query.refetch()} />}
+          {filters.query && query.isPending && !query.data && <LoadingSections />}
+        </div>
+      </PageShell>
+    </div>
   );
 }

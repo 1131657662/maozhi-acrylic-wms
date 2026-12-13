@@ -1,36 +1,41 @@
 import { useMemo, useState } from 'react';
-import { Segmented, theme, Typography } from 'antd';
+import { Button, Modal, Segmented, Table, theme } from 'antd';
+import { Link } from '@umijs/max';
 import type { Analysis } from '@wms/contracts';
-import { spacing } from '../../theme/design-tokens';
-import { AnalysisSection } from './analysis-section';
+import { AnalysisSection, blockMeta } from './analysis-section';
 import { AnalysisPlot } from './analysis-plot';
 import { dashboardCopy as copy } from './dashboard-copy';
-import { compareOption, trendOption } from './movement-chart-options';
-import { MovementSummary, SummaryValue } from './analysis-summaries';
-import { chartTonnes } from '../reports/chart-options';
+import { analysisCopy as labels, chartLimits } from './analysis-copy';
+import {
+  monthlyRows,
+  monthlyTotal,
+  trendOption,
+  trendText,
+  trendUnit,
+  type MonthRow,
+  type TrendUnit,
+} from './movement-chart-options';
 import { chartCopy } from '../reports/chart-copy';
 import { openReport } from '../reports/navigation';
 import { analysisLink } from './drilldown';
-import { ComparisonChange } from './comparison-change';
-
-const sidedHeight = 220;
 
 export function TrendSection({ block }: { block: Analysis['monthly'] }) {
   const { token } = theme.useToken(),
-    [unit, setUnit] = useState<'grams' | 'packages'>('grams'),
-    option = useMemo(() => (block.data ? trendOption(block.data, token, unit) : null), [block.data, token, unit]),
-    hasData = Boolean(
-      block.data?.points.some((point) =>
-        unit === 'grams'
-          ? (point.inboundGrams ?? 0) !== 0 || (point.outboundGrams ?? 0) !== 0
-          : (point.inboundPackages ?? 0) !== 0 || (point.outboundPackages ?? 0) !== 0,
-      ),
-    );
+    [unit, setUnit] = useState<TrendUnit>('grams'),
+    [open, setOpen] = useState(false);
+  const option = useMemo(() => (block.data ? trendOption(block.data, token, unit) : null), [block.data, unit, token]);
+  const rows = block.data ? monthlyRows(block.data, unit) : [],
+    label = trendUnit(unit);
+  const hasValues = rows.some((row) => [row.inbound, row.outbound].some((n) => n !== null && n !== 0));
+  const incoming = monthlyTotal(rows, 'inbound'),
+    outgoing = monthlyTotal(rows, 'outbound');
+  const incomplete = incoming === null || outgoing === null;
+  const meta = blockMeta(block, label);
   return (
     <AnalysisSection
       title={copy.trend}
       block={block}
-      scope={copy.scope.trend}
+      meta={meta}
       extra={
         <Segmented
           aria-label={copy.trendUnit}
@@ -44,83 +49,57 @@ export function TrendSection({ block }: { block: Analysis['monthly'] }) {
         />
       }
     >
-      {(data) => (
+      {() => (
         <>
           <AnalysisPlot
             block={block}
             option={option}
             onPointClick={(event) => openReport(analysisLink('monthly', block, event.name))}
-            description={copy.chartDescription.trend}
-            hasVisibleData={hasData}
-            height={sidedHeight}
-          />
-          <MovementSummary points={data.points} label={copy.trendTotal} />
-        </>
-      )}
-    </AnalysisSection>
-  );
-}
-
-function SideSummary({
-  label,
-  fromDay,
-  toDay,
-  inbound,
-  outbound,
-}: {
-  label: string;
-  fromDay: string;
-  toDay: string;
-  inbound: number | null;
-  outbound: number | null;
-}) {
-  return (
-    <div className="an-side-summary">
-      <Typography.Text type="secondary">
-        {label} {fromDay === toDay ? fromDay : `${fromDay}～${toDay}`}
-      </Typography.Text>
-      <SummaryValue label={chartCopy.inbound} value={chartTonnes(inbound)} unit={copy.tonnes} />
-      <SummaryValue label={chartCopy.outbound} value={chartTonnes(outbound)} unit={copy.tonnes} />
-    </div>
-  );
-}
-
-export function ComparisonSection({ block }: { block: Analysis['comparison'] }) {
-  const { token } = theme.useToken(),
-    option = useMemo(() => (block.data ? compareOption(block.data, token) : null), [block.data, token]),
-    sides = block.data ? [block.data.current, block.data.previous] : [],
-    hasData = sides.some((side) => (side.inboundGrams ?? 0) !== 0 || (side.outboundGrams ?? 0) !== 0);
-  return (
-    <AnalysisSection title={copy.comparison} block={block} scope={copy.scope.comparison}>
-      {(data) => (
-        <>
-          <AnalysisPlot
-            block={block}
-            option={option}
-            onPointClick={(event) =>
-              openReport(analysisLink('comparison', block, event.dataIndex === 1 ? 'previous' : 'current'))
+            description={labels.trendDescription(label)}
+            height={chartLimits.height}
+            hasVisibleData={hasValues}
+            presentation={
+              hasValues
+                ? undefined
+                : incomplete
+                  ? { state: 'unverifiable', message: labels.trendUnknown }
+                  : { state: 'empty', message: labels.trendEmpty }
             }
-            description={copy.chartDescription.comparison}
-            hasVisibleData={hasData}
-            height={sidedHeight}
           />
-          <div style={{ display: 'grid', gap: spacing[4] }}>
-            <SideSummary
-              label={copy.scope.current}
-              fromDay={data.current.fromDay}
-              toDay={data.current.toDay}
-              inbound={data.current.inboundGrams}
-              outbound={data.current.outboundGrams}
-            />
-            <SideSummary
-              label={copy.scope.comparison}
-              fromDay={data.previous.fromDay}
-              toDay={data.previous.toDay}
-              inbound={data.previous.inboundGrams}
-              outbound={data.previous.outboundGrams}
-            />
-            <ComparisonChange data={data} />
+          <div className="an-panel-row an-panel-total">
+            <span>
+              {copy.trendTotal}　{chartCopy.inbound} <strong>{trendText(incoming, unit)}</strong> {label}　
+              {chartCopy.outbound} <strong>{trendText(outgoing, unit)}</strong> {label}
+            </span>
+            <Button type="link" size="small" onClick={() => setOpen(true)}>
+              {labels.monthDetail}
+            </Button>
           </div>
+          <Modal
+            open={open}
+            onCancel={() => setOpen(false)}
+            title={labels.monthModal}
+            width={chartLimits.modalWidth}
+            footer={null}
+          >
+            <p>{meta}</p>
+            <Table<MonthRow>
+              dataSource={rows}
+              size="small"
+              pagination={false}
+              rowKey="month"
+              scroll={{ x: 'max-content' }}
+              columns={[
+                { title: labels.month, dataIndex: 'month' },
+                ...(['inbound', 'outbound', 'net'] as const).map((key) => ({
+                  title: key === 'net' ? labels.net : chartCopy[key],
+                  align: 'right' as const,
+                  render: (_: unknown, row: MonthRow) => trendText(row[key], unit),
+                })),
+                { render: (_, row) => <Link to={analysisLink('monthly', block, row.month)}>{labels.link}</Link> },
+              ]}
+            />
+          </Modal>
         </>
       )}
     </AnalysisSection>

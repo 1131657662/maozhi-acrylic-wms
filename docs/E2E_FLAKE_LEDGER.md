@@ -456,3 +456,36 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - v2 的 4 条测试侧修复全部消失；**0 产品失败、0 确定性测试漂移、0 不可归因**。
 - **用户决定（2026-12-12）**：按环境例外接受原始数字；**FL-09 维持 OPEN、不关闭、不改 50 ms 阈值**（沿用 2026-11-30 例外）；catalog teardown 登记为**环境观察**（未做 repeat5），后续测试清理与本台账回写另行处理；不写全绿。
 - 合并 `f27d38c2`（`master ab727ae7` + `--no-ff` `codex/p13-candidate3@3fe7bbcd`）并 push；候选后未追加提交（含 docs）。
+
+## P14 数据看板 v2 · 热力图关闭回焦（2026-12-13，上海时间）
+
+分支 `codex/p14-dashboard`，均为 L1 主套件选测，目录套件无命中、未执行。首跑于上海时间 00:45 启动，HEAD `314a5691`，工作区含 P14 未提交实现和测试。修复后验证基于产品提交 `e4670f53` 与本批 E2E 工作区，使用同机、同配置、独立临时库、单 worker、零重试。
+
+| 首跑 | 重试 | 隔离 | repeat5 | 证据 |
+|---|---|---|---|---|
+| `npm run test:e2e:impact -- --base=origin/master` 24/25，数据看板 13/14、货主筛选 11/11。唯一失败为 `analysis-dashboard.spec.ts:126` 的热力弹窗按 Esc 后触发按钮未重新获得焦点 | 未跑，禁用 retries，直接定位产品焦点问题 | 修复前未重复运行，保留失败 DOM 与 trace。修复后按原用例标题 `-g "P14 chart units"` 单独执行 5 次 | `e4670f53` 修复后 5/5，原焦点断言不变。两份受影响 spec 回归 25/25 | `.local/evidence/p14/l1-r1-failed/` 下 `main/analysis-dashboard-P14-cha-f3f84-d-month-day-band-and-period/{trace.zip,error-context.md,test-failed-1.png}`、`report.json`、`e2e-api.log`。同级 `repeat5-artifacts/`、`l1-final-artifacts/` 保留独立报告和日志 |
+
+**归因与结论**　产品问题，已关闭。旧写法关闭时立即卸载整个弹窗，打断焦点恢复。修复后通过 `open` 控制 Modal，隐藏完成后销毁内容。原测试继续要求按钮获得焦点，无超时放宽、重试或固定等待。首跑失败保留，本项不影响已有 FL-09 的状态，未进行 L3。
+
+## P14 数据看板 v2 · 组级 L3（2026-12-13，上海时间）
+
+分支 `codex/p14-dashboard`，候选 `5e336168`（含 P14 产品/测试/closeout docs，工作区干净）；`retries=0`、`workers=1`、独立临时库。主套件与目录套件由 `npm run test:e2e` 分别执行、分别记录。
+
+| 轮次 | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| 完整单测 | `npm run test` | **1054/1054 pass，fail 0，skipped 0，exit 0**（约 65.2 分钟） | `.local/evidence/p14/l3/unit.log`、`unit-exit.txt` |
+| 完整 E2E 主套件 | `npm run test:e2e` | **605 passed / 3 failed / 0 flaky / 0 skipped，exit 1**（约 74.9 分钟） | `.local/evidence/p14/l3/e2e.log`、`e2e-artifacts/main/`、`suites/summary.json` |
+| 完整 E2E 目录套件 | `npm run test:e2e` | **22/22 passed，exit 0**（约 6.5 分钟） | `.local/evidence/p14/l3/e2e-artifacts/suites/catalog.json`、`catalog.log` |
+| 隔离 repeat5 | `npx playwright test tests/e2e/b6i4-resize-performance.spec.ts tests/e2e/list-ux-a-resize.spec.ts --repeat-each=5 --retries=0 --workers=1` | **11 passed / 9 failed**；b6i4 **10/10 通过（未复现）**，list-ux-a-resize **1/10 通过（9/10 失败，52–55 ms）** | `.local/evidence/p14/l3/isolate.log`、`isolate-artifacts/` |
+
+3 条失败：
+
+| 用例 | 实测 | 归类 |
+|---|---|---|
+| `b6i4-resize-performance.spec.ts` inbound | 52 ms | 环境/性能（FL-20 观察项；隔离 10/10 未复现） |
+| `b6i4-resize-performance.spec.ts` outbound | 89 ms | 环境/性能（同上） |
+| `list-ux-a-resize.spec.ts` inbound | 54 ms | 环境/性能（FL-09 同族；隔离 9/10 失败） |
+
+**归因与结论**　无 P14 产品失败、无确定性测试漂移；失败均为既有列表拖拽 `longtask >50 ms` 性能阈值，与 `/dashboard` 无直接关系。**L3 未通过**；同 SHA 不重跑完整 L3，不合并/不 push，不改 50 ms 阈值、不删断言、不关闭既有 FL-09/FL-20。是否按既有环境例外接受，或另批修复/隔离后新 SHA 重做完整 L3，需用户明确决定；本项不改变 P14 的 L1/L2 通过结论。
+
+**用户决定（2026-12-13）**　按既有 **FL-09/FL-20 环境例外**接受上述原始数字；**不写全绿、不关闭 FL、不改 50 ms 阈值、不删断言**；批准 P14 合并、push 与预览重建。记录见 `DECISION_LOG` P14-13。

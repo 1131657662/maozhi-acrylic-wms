@@ -1,186 +1,97 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { Alert, Button, theme, Tooltip, Typography } from 'antd';
+import { createContext, useContext, type ReactNode, type CSSProperties } from 'react';
+import { Alert, Button, Card, Tag, Tooltip, theme } from 'antd';
 import { InfoCircleOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Link } from '@umijs/max';
 import type { Analysis } from '@wms/contracts';
-import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { dashboardCopy as copy } from './dashboard-copy';
-import { periodText, unitText } from './dashboard-format';
+import { analysisCopy as labels } from './analysis-copy';
+import { periodText } from './dashboard-format';
+import './analysis.css';
 
 export type AnalysisBlock<T> = Omit<Analysis['monthly'], 'data'> & { data: T | null };
-
 const RetryContext = createContext<(() => void) | undefined>(undefined);
-
 export function AnalysisRetryProvider({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
   return <RetryContext.Provider value={onRetry}>{children}</RetryContext.Provider>;
-}
-
-function useRetry() {
-  return useContext(RetryContext);
-}
-
-function statusColor(verification: Analysis['monthly']['verification'], token: ReturnType<typeof theme.useToken>['token']) {
-  if (verification === 'verified') return token.colorSuccess;
-  if (verification === 'failed') return token.colorError;
-  return token.colorWarning;
-}
-
-export function SectionMeta({
-  block,
-  scope,
-  showStatus = true,
-}: {
-  block: AnalysisBlock<unknown>;
-  scope?: string;
-  showStatus?: boolean;
-}) {
-  const { token } = theme.useToken();
-  return (
-    <div className="an-meta" data-testid="analysis-meta">
-      <span>
-        {[scope, periodText(block.period.fromDay, block.period.toDay), unitText(block.unit)]
-          .filter(Boolean)
-          .join(copy.basisJoin)}
-      </span>
-      <span>{block.basis === 'posted' ? copy.basisPosted : copy.basisRestated}</span>
-      {showStatus && (
-        <>
-          <span style={{ color: statusColor(block.verification, token) }}>
-            {copy.verification}：{copy[block.verification]}
-          </span>
-          {block.reason && <ReasonTip reason={block.reason} />}
-        </>
-      )}
-    </div>
-  );
-}
-
-export function SectionStatus({ block, extra }: { block: AnalysisBlock<unknown>; extra?: ReactNode }) {
-  const { token } = theme.useToken();
-  return (
-    <div className="an-head-extra">
-      <span style={{ color: statusColor(block.verification, token) }}>
-        {copy.verification}：{copy[block.verification]}
-      </span>
-      {block.reason && <ReasonTip reason={block.reason} />}
-      {extra}
-    </div>
-  );
 }
 
 export function ReasonTip({ reason }: { reason: string }) {
   return (
     <Tooltip title={reason} trigger={['hover', 'focus']}>
-      <button type="button" className="an-meta-info" aria-label={`${copy.viewReason}：${reason}`}>
-        <InfoCircleOutlined /> {copy.viewReason}
-      </button>
+      <Button type="link" size="small" icon={<InfoCircleOutlined />} aria-label={copy.viewReason} />
     </Tooltip>
   );
 }
 
-export function FailureNotice({
-  reason,
-  onRetry,
-}: {
-  reason: string | null;
-  onRetry?: () => void;
-}) {
+export function FailureNotice({ reason, onRetry }: { reason: string | null; onRetry?: () => void }) {
   return (
     <Alert
       type="error"
       showIcon
       title={reason ?? copy.dataFailed}
       action={
-        onRetry ? (
+        onRetry && (
           <Button size="small" icon={<ReloadOutlined />} onClick={onRetry}>
             {copy.retry}
           </Button>
-        ) : undefined
+        )
       }
     />
   );
 }
 
-export function CompactNote({
-  values,
-  message,
-  reason,
-  href,
-  linkLabel = copy.viewReport,
-}: {
-  values?: ReactNode;
-  message: string;
-  reason?: string | null;
-  href?: string;
-  linkLabel?: string;
-}) {
-  return (
-    <div className="an-compact">
-      {values && <div className="an-compact-values">{values}</div>}
-      <Typography.Text type="secondary">{message}</Typography.Text>
-      <div className="an-compact-actions">
-        {reason && <ReasonTip reason={reason} />}
-        {href && <Link to={href}>{linkLabel}</Link>}
-      </div>
-    </div>
-  );
+export function blockMeta(block: AnalysisBlock<unknown>, ...extra: string[]) {
+  return [
+    periodText(block.period.fromDay, block.period.toDay),
+    block.basis === 'posted' ? copy.basisPosted : copy.basisRestated,
+    ...extra,
+  ].join(copy.basisJoin);
 }
 
 export function AnalysisSection<T>({
   title,
   block,
-  scope,
+  meta = blockMeta(block),
+  inline = false,
   extra,
   children,
+  compact = false,
 }: {
   title: string;
   block: AnalysisBlock<T>;
-  scope?: string;
+  meta?: string;
+  inline?: boolean;
   extra?: ReactNode;
+  compact?: boolean;
   children: (data: T) => ReactNode;
 }) {
-  const retry = useRetry();
+  const retry = useContext(RetryContext);
+  const { token } = theme.useToken();
+  const style = { '--an-divider': token.colorBorderSecondary } as CSSProperties;
+  const failed = block.verification === 'failed';
+  const metadata = (
+    <span className="an-panel-meta" data-testid="analysis-meta">
+      {meta}
+    </span>
+  );
   return (
-    <section data-testid={`analysis-${title}`} className="an-section">
-      <Card title={title} extra={<SectionStatus block={block} extra={extra} />}>
-        <SectionMeta block={block} scope={scope} showStatus={false} />
-        {block.data !== null && block.verification !== 'failed' ? (
-          children(block.data)
-        ) : block.verification === 'failed' ? (
+    <section data-testid={`analysis-${title}`} className={compact ? 'an-section an-section--compact' : 'an-section'}>
+      <Card variant="borderless" className="an-panel" style={style}>
+        <div className="an-panel-row">
+          <h2>{title}</h2>
+          <div className="an-panel-actions">
+            {inline && metadata}
+            {block.verification === 'unverifiable' && <Tag color="warning">{labels.pending}</Tag>}
+            {!failed && block.reason && <ReasonTip reason={block.reason} />}
+            {!failed && block.data !== null && extra}
+          </div>
+        </div>
+        {!inline && metadata}
+        {failed ? (
           <FailureNotice reason={block.reason} onRetry={retry} />
+        ) : block.data !== null ? (
+          children(block.data)
         ) : (
           <EmptyState description={block.reason ?? copy.noData} />
-        )}
-      </Card>
-    </section>
-  );
-}
-
-export function CompactSection({
-  title,
-  block,
-  scope,
-  values,
-  message,
-  href,
-}: {
-  title: string;
-  block: AnalysisBlock<unknown>;
-  scope?: string;
-  values?: ReactNode;
-  message: string;
-  href?: string;
-}) {
-  const retry = useRetry();
-  return (
-    <section data-testid={`analysis-${title}`} className="an-section an-section--compact">
-      <Card title={title} extra={<SectionStatus block={block} />}>
-        <SectionMeta block={block} scope={scope} showStatus={false} />
-        {block.verification === 'failed' ? (
-          <FailureNotice reason={block.reason} onRetry={retry} />
-        ) : (
-          <CompactNote values={values} message={message} reason={block.reason} href={href} />
         )}
       </Card>
     </section>
