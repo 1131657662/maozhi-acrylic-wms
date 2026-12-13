@@ -1,10 +1,10 @@
 # 四端重建 / 第一里程碑
 
-## P15 入出库 v4（2026-12-13 requirements 定稿；**实现/独立验证/复审完成，待用户批准合并；未合并、未 push、未跑组级 L3**）
+## P15 入出库 v4（2026-12-13 **已合并 master `a6abaa89` 并 push（FL-09 例外）**；L3 R2 主套件 606/608 仅剩既有 FL-09 58/61 ms；FL-09 保持 OPEN；下一批 P16 长任务降噪）
 
 - **起点与分支**：基线 `master a5b5cd78`（P14 已收口），分支 `codex/p15-inbound-outbound-v4`，工作区 `D:\maozhi-acrylic-wms`；迁移最新 **059**，**本批无迁移**（下一号 060 不启用）。**T1 只改 docs，不写产品代码/测试/迁移、不合并/不 push。**
 - **依据**：`.local/evidence/io-20261213/DEEP-REVIEW.md`（2026-12-13 深度复查，109 行，逐项诊断 + 源码行号）与同目录 `REPORT.md`、`COMPONENTS.md`、`geometry.json`/`B-stats.json` 及两档截图；该目录**不进 Git**，规格只引用相对路径与已登记结论。
-- **规格**：[P15_SPEC.md](P15_SPEC.md)（范围、B 顺序与几何、有效量唯一来源与样本口径、十项组件修复、不做项、P15-OPEN-1）；页面版式 `PAGE_REDESIGN_SPEC`「入出库 v4 P15 最终态」；交互 `WEB_UX_SPEC` §14.18；表单旧顺序 `INBOUND_OUTBOUND_LIST_REDESIGN` §7.9.5（**已废弃**）与 §7.11（**已修订**）；决策 `DECISION_LOG` P15-1…P15-10 / P15-OPEN-1。
+- **规格**：[P15_SPEC.md](P15_SPEC.md)（范围、B 顺序与几何、有效量唯一来源与样本口径、十项组件修复、不做项、P15-OPEN-1…3）；页面版式 `PAGE_REDESIGN_SPEC`「入出库 v4 P15 最终态」；交互 `WEB_UX_SPEC` §14.18；表单旧顺序 `INBOUND_OUTBOUND_LIST_REDESIGN` §7.9.5（**已废弃**）与 §7.11（**已修订**）；决策 `DECISION_LOG` P15-1…P15-13 / P15-OPEN-1…3。
 
 | 项 | 内容 |
 |---|---|
@@ -15,7 +15,18 @@
 | 不做项 | 客户必填规则（P15-OPEN-1 待对齐，另批核对接口/DB/默认客户/编辑锁定/导出与报表）；迁移；新路由（含隐藏）/侧栏/权限点/角色；新 UI 库/字体/图表库；库存写链、确认口径、审计口径；列表信息架构重做；数量/单位口径变更；PDA/小程序；合并/推送/预览重建。 |
 | 预计提交数 | **4–6 笔**（T1 规格与台账 → T2 有效量同源 + 十项组件修复 → T3 三表单 B 顺序 → T4 两详情 B 顺序与自适应宽度 → T5 独立验证/L2 收口；必要时 T6 修复）。由队长协调提交，成员不自行提交；合并与推送须用户另行确认。 |
 
-**执行状态（2026-12-13 收口）**：实现完成（工作区 **81 tracked + 3 新增**，`git diff --stat origin/master` = **+2253 / −609**；`apps/api/migrations/`、`packages/contracts/`、`apps/web/src/components/ui/`、`routes.ts`、侧栏/权限点**零 diff**，`apps/api/src` 零改动）。验证：L0 `check:preflight` exit 0（32.3s，禁用词 0 / 新增 token 0）、`npm run build` exit 0（58.1s）、定向 API 单测 23/23、定向 E2E **16 spec / 72 passed / 0 failed**（552.5s，`--workers=1 --retries=0`）。复审 **verdict=pass**（RV-01…RV-04 关闭，RV-05 为已接受 residual）。验收与残余项见 [P15_ACCEPTANCE.md](P15_ACCEPTANCE.md)；**未跑完整 `npm run test` / 完整 `npm run test:e2e`（L3 留合并队列）、未合并、未 push、未做现场/设备/生产验收**。客户必填规则仍待对齐（P15-OPEN-1），详情 API 原始 `actualPackages` 待对齐（P15-OPEN-2）。
+**执行状态（2026-12-13 合并收口）**：实现完成（提交 `77c13383`；81 tracked + 3 新增、**+2253 / −609**；`apps/api/migrations/`、`packages/contracts/`、`apps/web/src/components/ui/`、`routes.ts`、侧栏/权限点**零 diff**，`apps/api/src` 零改动）。子批验证：L0 `check:preflight` exit 0（32.3s，禁用词 0 / 新增 token 0）、`npm run build` exit 0（58.1s）、定向 API 单测 23/23、定向 E2E **16 spec / 72 passed / 0 failed**（552.5s，`--workers=1 --retries=0`）；复审 **verdict=pass**（RV-01…RV-04 关闭，RV-05 已接受 residual）。**组级 L3**：R1（`77c13383`）单测 1057/1057、主套件 **601/608**、目录 22/22（失败 7 条：3 条 P15-C 折叠测试漂移、2 条既有 FL-09、FL-24/FL-25）；测试修复 `ce249fa8`（t23/t24，仅 `tests/e2e/`）后 R2 单测 **1057/1057**、主套件 **606 passed / 2 failed**（仅 `list-ux-a-resize.spec.ts:50` inbound **58 ms** / outbound **61 ms**，既有 FL-09）、目录 **22/22**、总退出码 1 → **L3 非全绿、不算通过**；FL-24/FL-25 测试侧修复后 repeat5 5/5、R2 未复现，按关闭标准记**已关闭（测试侧）**。**用户 2026-12-13 按既有 FL-09 环境/性能例外接受原始数字并批准合并/push**；已合并 master **`a6abaa89`**（parents `a5b5cd78` + `ce249fa8`，`--no-ff`），origin/master 同步。**例外接受 ≠ FL-09 关闭**（保持 OPEN、不改 50 ms 阈值、不删断言），后续批 **P16 长任务降噪**（见下）。验收与残余项见 [P15_ACCEPTANCE.md](P15_ACCEPTANCE.md)；未做现场/设备/生产验收。待对齐：客户必填（P15-OPEN-1）、详情 API 原始 `actualPackages`（P15-OPEN-2）、删除行延迟聚焦抢焦点（P15-OPEN-3，low）。
+
+## P16 E2E 长任务归因与降噪（2026-12-13 登记，**未开工**）
+
+> 登记口径见 `DECISION_LOG` P15-13；本段只记批次范围，未排期、未派发、未写代码/测试。
+
+- **背景**：P15 组级 L3 R2 唯一失败为既有 FL-09（`list-ux-a-resize.spec.ts:50` inbound 58 ms / outbound 61 ms，`longtask >50 ms` 断言），FL-20（`b6i4-resize-performance`）同族；历史值 51–89 ms，属环境/性能阈值项，已按用户例外接受但不关闭。
+- **范围**：用 longtask attribution / Playwright trace 定位列表拖拽（列宽调整、行拖拽预览）路径中的长任务来源，区分「测试自身测量/等待」与「产品同步渲染块」；控制并消除新增长任务来源；降噪后在最终字节上**复测** FL-09/FL-20 同族用例并如实记录原始数字（首跑/repeat5/负载对比）。
+- **必须守住的不变量**：**不改 50 ms 阈值、不删断言、不加 retries/sleep、不放宽断言**；不改列表/拖拽产品行为与权限；若确需调阈值，须有数据支撑并经用户明确批准并登记台账；`retries=0`、`workers=1`；不改测试基础设施（如需改先说明成本并获批）。
+- **验收**：给出归因结论（长任务归属：产品/测试/环境）与证据（trace/attribution/火焰图或 performance 记录）；同机基线对比（master 与 P16 分支）与 repeat5 数字；不得用「一次全量未复现」关闭 FL-09，关闭须满足台账 §1.1 五列 + 修复后 repeat5 通过。
+- **不做**：不改业务功能/页面版式；不引入新测试框架/新依赖；不合并其他批次；不把 P16 结论回写为 P15 已通过。
+- **状态**：未开工（未排期、无分支、无提交）。
 
 ## P14 数据看板 v2（2026-12-12 用户确认；2026-12-13 实现完成、L2 通过；L3 未全绿，用户环境例外接受，已合并 master `c2e54370` 并 push；预览 head `c2e54370`）
 

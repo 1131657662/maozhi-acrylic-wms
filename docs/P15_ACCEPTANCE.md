@@ -1,8 +1,8 @@
 # P15 入出库 v4 · 验收记录
 
-> **结论：实现、独立验证（L2 / 最终字节定向复验）与复审均已完成；未跑组级 L3、未合并、未 push、未做现场/设备/生产验收。本记录不构成「L3 通过」或「可合并」授权。**
-> 验收日期：2026-12-13 | 基线：`master a5b5cd78`（P14 已收口） | 分支：`codex/p15-inbound-outbound-v4` | 迁移：**无**（最新 059，零 diff）| 客户必填：**不改**（P15-OPEN-1 待对齐）
-> 依据：`.local/evidence/io-20261213/DEEP-REVIEW.md` + `REPORT.md`（2026-12-13 深度复查；该目录不进 Git）| 规格：[P15_SPEC.md](P15_SPEC.md) | 台账：[DECISION_LOG.md](DECISION_LOG.md) P15-1…P15-11 / P15-OPEN-1 / P15-OPEN-2 | 计划：[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P15
+> **结论：实现、独立验证（L2 / 最终字节定向复验）与复审均已完成；组级 L3 R2 主套件 606/608（唯一失败为既有 FL-09 58/61 ms）→ L3 非全绿、不算通过；用户 2026-12-13 按既有 FL-09 环境/性能例外接受原始数字并批准合并/push，已合并 master `a6abaa89`。未做现场/设备/生产验收。本记录不构成「L3 全绿」或 FL 关闭。**
+> 验收日期：2026-12-13 | 基线：`master a5b5cd78`（P14 已收口）→ 合并 `a6abaa89` | 分支：`codex/p15-inbound-outbound-v4`（收尾 `codex/p15-closeout`）| 迁移：**无**（最新 059，零 diff）| 客户必填：**不改**（P15-OPEN-1 待对齐）
+> 依据：`.local/evidence/io-20261213/DEEP-REVIEW.md` + `REPORT.md`（2026-12-13 深度复查；该目录不进 Git）| 规格：[P15_SPEC.md](P15_SPEC.md) | 台账：[DECISION_LOG.md](DECISION_LOG.md) P15-1…P15-13 / P15-OPEN-1…3 | 计划：[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P15
 
 ---
 
@@ -186,17 +186,38 @@ npm run check:copy                                            # 禁用词命中 
 3. 库存读取失败态、批次单一入口、件重 Enter 的浏览器实测（antd 6.7 `MasterSelect` 无头点击不可达；以代码与 t3/t4 记录为准）。
 4. operator 列表无「数量更正」（无 operator 凭据，未真实登录；代码 + 后端权限未改）。
 5. 变更方式/待归行下拉的实际像素宽度（按组件常量设定，未逐像素量测）。
-6. 完整 `npm run test`、完整 `npm run test:e2e`、目录套件 7 个 catalog spec（本批未改 catalog；L3 留合并队列）。
+6. L3 已跑 R1/R2（见 §12）；目录套件 7 个 catalog spec 由 L3 目录套件覆盖（22/22），未单独跑；未做现场/设备/生产验收。
 7. 现场/设备/生产验收；打印与积木报表（本批不涉及）。
 
 ## 10. 待对齐（不阻塞 P15）
 
 - **P15-OPEN-1 客户必填规则**：现行代码/契约（`packages/contracts/src/outbound-plan.ts:29`）/DB 均必填，与 `MULTI_OWNER_SPEC` §2.6 目标（提示后可保存 + 「未填写客户」）不一致；**本批未改**，另批须先核对接口/DB/默认客户/编辑锁定/导出与报表/E2E 基线（`DECISION_LOG` P15-OPEN-1）。
 - **P15-OPEN-2 详情 API 原始 `actualPackages`**：`GET /outbound/:id` 仍返回原始 `actualPackages=100`（`rows.ts:55` + `assemble.ts:45`），与 `corrections.effective=80` 并存；`repository.ts:82-86` 只把 effective 用于 `remaining*`。**本批 web 视图已全部改读 `GET /outbound/:id/shipments`，不再读该字段**；未修 API 以免动 audit before/after、`document-lifecycle`、`trips` 读取者（`DECISION_LOG` P15-OPEN-2、P15_SPEC §7.2）。
+- **P15-OPEN-3 删除行延迟聚焦**：删除行后约 600 ms 延迟聚焦商品字段，若用户已开始在别处输入可能抢焦点并清空搜索文本（**无数据丢失**，与 t15 同族，**low**）；本批不改，另批小修（`DECISION_LOG` P15-OPEN-3、`P15_SPEC` §7.3、详见 §13）。
 
 ## 11. 结论边界
 
-- 本记录只证明：最终字节上 **L0 exit 0、build exit 0、定向 16 spec 72 passed、范围不变量成立、复审 pass**。
-- **未跑组级 L3**（完整 test + 完整 E2E）；**未合并、未 push**；合并与预览重建需用户明确批准。
-- **L3 通过 ≠ FL 关闭 ≠ 可合并**；本批未新增/关闭 FL。
+- 本记录证明：最终字节上 **L0 exit 0、build exit 0、定向 16 spec 72 passed、范围不变量成立、复审 pass**。
+- **组级 L3 非全绿**：R2 单测 1057/1057、目录 22/22、主套件 **606/608**，唯一失败为既有 **FL-09**（inbound 58 ms / outbound 61 ms，`longtask >50 ms`）；**不写「L3 通过/全绿」**。
+- **已按用户批准的 FL-09 例外合并 master `a6abaa89` 并 push**（见 §12）；**例外接受 ≠ FL-09 关闭**（FL-09 保持 OPEN、不改 50 ms 阈值、不删断言）。
 - 代码完成、构建通过、浏览器验证、现场/设备/生产验收分别判定，不互相替代。
+
+## 12. 组级 L3（R1 / R2）与合并
+
+| 轮次 | SHA | 单测 | E2E 主套件 | E2E 目录套件 | 结论 |
+|---|---|---:|---|---|---|
+| L3 R1 | `77c13383` | 1057/1057 | **601 passed / 7 failed / 0 flaky**（4453.6s） | 22/22 | 未通过：3 条 P15-C 折叠测试漂移 + 2 条既有 FL-09（52/53 ms）+ FL-24（4/5 复现）+ FL-25（0/5 未复现） |
+| L3 R2 | `ce249fa8` | **1057/1057** | **606 passed / 2 failed / 0 flaky**（4443.0s） | **22/22** | **非全绿**：仅既有 FL-09（inbound **58 ms** / outbound **61 ms**）；t23/t24 修复的 5 条测试侧失败全部转绿 |
+
+- 测试修复 `ce249fa8`（t23/t24，仅 `tests/e2e/`）：`business-date`、`document-draft-conflicts` ×2、`custom-field-search`（FL-25）、`retry-numbering`（FL-24）；未删断言、未放宽阈值、未加 retries。
+- **FL-24 / FL-25**：repeat5 **5/5**、R2 未复现，按关闭标准记「**已关闭（测试侧）**」；证据 `.local/evidence/p15/t23/`、`t24/`。
+- **FL-09**：R2 inbound 58 ms / outbound 61 ms 复现；**保持 OPEN**、不关闭、不改 50 ms 阈值、不删断言；用户 2026-12-13 按既有环境/性能例外接受原始数字。
+- **合并**：用户批准以 FL-09 例外 `--no-ff` 合并 master **`a6abaa89`**（parents `a5b5cd78` + `ce249fa8`）并 push，origin/master 同步；例外 ≠ FL 关闭（`DECISION_LOG` P15-12）。
+- **L3 证据**：`.local/evidence/p15/l3/`（R1）、`.local/evidence/p15/l3-r2/`（R2：`l3-record-r2.md`、`npm-test.log`、`npm-e2e.log`、`artifacts/`）；均不进 Git。
+- **预览（合并后状态未在本批验证）**：P15 验证期间使用常驻预览 Web `http://127.0.0.1:5174`（`/inbound`、`/outbound`）、API `http://127.0.0.1:4311/api/v1/health`，库 **`maozhi_preview_ee33f6c8441a55c0`**（预览克隆库，克隆带入演示账号 owner；登录用 `.local/demo-access.txt`，不回显密码/哈希/会话）。**合并后预览是否已重建到 `a6abaa89` 未在本批验证**，如需对外预览须由队长/用户确认重建。
+
+## 13. 合并后遗留与后续批
+
+- **P15-OPEN-3（low，另批小修）**：删除行后约 600 ms 延迟聚焦在用户已开始别处输入时可能抢焦点并清空搜索文本；无数据丢失、与 t15 同族，本批未改（避免动已验收表单交互）。
+- **P16「E2E 长任务归因/降噪」（未开工）**：用 longtask attribution/trace 定位拖拽路径长任务来源、控制新增长任务、降噪后复测；不改 50 ms 阈值（需数据 + 用户批准）；登记见 `DECISION_LOG` P15-13、`IMPLEMENTATION_PLAN` P16。
+- **待对齐**：P15-OPEN-1（客户必填）、P15-OPEN-2（详情 API 原始 `actualPackages`）见 §10。
