@@ -4,14 +4,30 @@ import { shanghaiToday, backdateThreshold } from '@wms/contracts';
 import { test } from './list-test';
 import { screenshotWidths } from './inventory-helpers';
 
+/**
+ * P15_SPEC §2.1/§2.2（DECISION_LOG P15-2/P15-3）：业务日期收进默认折叠的「补充信息」。
+ * 断言/填值前先展开；已展开时不重复点击。
+ */
+async function openSupplement(page: import('@playwright/test').Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 test('B5a 新建业务日期上海默认与超过三个月二次确认', async ({ page }) => {
   test.setTimeout(60000);
   await page.goto('/outbound/new');
   await expect(page.getByRole('heading', { name: '新建出库计划' })).toBeVisible({ timeout: 45000 });
+  // 首屏默认折叠，但业务日期已有上海今天默认值。
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByLabel('业务日期', { exact: true })).toHaveValue(shanghaiToday());
+  await openSupplement(page);
   await page.goto('/inbound/new');
   const field = page.getByLabel('业务日期', { exact: true });
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
   await expect(field).toHaveValue(shanghaiToday());
+  await openSupplement(page);
   await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
   await masterOption(page, '合成货主').click();
   await page.getByLabel('仓库', { exact: true }).fill('DEMO-WH');

@@ -66,6 +66,8 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 | ID | 用例 | 现象 | 归类 | 首跑 | 重试 | 隔离 | repeat5 | 证据 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
+| FL-24 | `retry-numbering.spec.ts:40`（第 2 行商品下拉等待 `SRC-ERP-A` 选项） | P15 L3 R1 @ `77c13383` 主套件 601/608：第 2 行 `fill('SRC-ERP-A')` 后 30s 等不到 `.ant-select-dropdown:visible .ant-select-item-option`；失败快照第 2 行商品 combobox 为空、页面无 listbox，第 1 行 combobox 仍 `[active]`（新增行后立即 fill 的 ProFormList 重渲染/下拉打开时序） | **测试/时序（1/5 通过，非确定性；未发现产品丢值证据）** | 失败 ×1（P15 L3 R1 主 **601 passed + 7 failed**，`retries=0`） | 未用（L3 不启用重试） | 单 spec 隔离 `--repeat-each=5`：**4 failed / 1 passed（复现 4/5）** | **4/5 失败** | `.local/evidence/p15/l3/isolate-retry-numbering-repeat5.log`、`artifacts/retry-numbering-B1a-…/`（trace/error-context/png） | 开放（待第 2 次 L3 观察；若复现再交测试/产品定位） |
+| FL-25 | `custom-field-search.spec.ts:120` P2-5 自定义字段筛选 | P15 L3 R1 @ `77c13383` 主套件：`route.fulfill: Route is already handled!`（spec 自身 `overrideStatus` 路由被重复处理），随后 `openAdvancedFilters` click test ended；非产品列表/自定义字段缺陷 | **测试/共享状态（route 双重处理竞态）** | 失败 ×1（P15 L3 R1 主 **601 passed + 7 failed**） | 未用（L3 不启用重试） | `-g "P2-5"` 三用例 `--repeat-each=5`：**15/15 passed（失败用例 5/5，未复现）** | 5/5 通过 | `.local/evidence/p15/l3/isolate-custom-field-search-repeat5.log`、`artifacts/custom-field-search-…/`（trace/error-context/png） | 开放（t23 修复 route 竞态中；第 2 次 L3 观察） |
 | FL-01 | `outbound-editor-consistency.spec.ts` 双宽溢出 | 1280 下 `overflow=95` | 测试时机 | 通过（修复后） | — | 通过 | 未跑（审计期） | `84b6cb8` | 已关闭 |
 | FL-02 | `numbering.spec.ts` 加载态断言 | `.ant-skeleton` strict 命中 60 个 | 测试选择器 | 通过（修复后） | — | 通过 | 未跑（审计期） | `fb61214` | 已关闭 |
 | FL-03 | `outbound.spec.ts` 登录（3 条） | 停在 `/user/login` | 共享状态（限流/账号） | 通过（W1 首跑，未复现） | 未用 | 不适用（登录收敛后不再走 UI/HTTP 登录） | 未跑 | W1 `.local/evidence/w1/main/e2e-api.log`：登录 5 次、无 429 限流；`.local/evidence/p0-3/` | **已关闭（2026-11-30，登录收敛 `b75a075`）** |
@@ -489,3 +491,29 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 **归因与结论**　无 P14 产品失败、无确定性测试漂移；失败均为既有列表拖拽 `longtask >50 ms` 性能阈值，与 `/dashboard` 无直接关系。**L3 未通过**；同 SHA 不重跑完整 L3，不合并/不 push，不改 50 ms 阈值、不删断言、不关闭既有 FL-09/FL-20。是否按既有环境例外接受，或另批修复/隔离后新 SHA 重做完整 L3，需用户明确决定；本项不改变 P14 的 L1/L2 通过结论。
 
 **用户决定（2026-12-13）**　按既有 **FL-09/FL-20 环境例外**接受上述原始数字；**不写全绿、不关闭 FL、不改 50 ms 阈值、不删断言**；批准 P14 合并、push 与预览重建；已合并 master `c2e54370` 并 push，预览 head `c2e54370`。记录见 `DECISION_LOG` P14-13。
+
+## P15 入出库 v4 · L3 R1（2026-12-13，`77c13383`；未通过）
+
+分支 `codex/p15-inbound-outbound-v4`，L3 前 `git status --short` 为空；`retries=0`、`workers=1`、独立临时库；主套件与目录套件由 `npm run test:e2e` 分别执行、分别记录。同 SHA 只跑这一次完整 L3，失败未重跑碰绿。
+
+| 轮次 | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| 完整单测 | `npm run test` | **1057 tests / 1057 passed / 0 failed / 0 skipped / 0 todo，exit 0**（3585.9s） | `.local/evidence/p15/l3/npm-test.log` |
+| 完整 E2E 主套件 | `npm run test:e2e` | **601 passed / 7 failed / 0 skipped / 0 flaky，exit 1**（4453.6s） | `.local/evidence/p15/l3/npm-e2e.log`、`l3/artifacts/report.json`、`l3/artifacts/main.log` |
+| 完整 E2E 目录套件 | 同上 | **22 passed / 0 failed / 0 skipped / 0 flaky，exit 0**（403.0s） | `l3/artifacts/catalog.log` |
+
+7 条失败：
+
+| 用例 | 实测 | 归类 | 隔离/复现 |
+|---|---|---|---|
+| `business-date.spec.ts:7` | `locator.fill` 60s 超时，等待 `getByLabel('业务日期')`；spec:24 | **测试漂移（P15-C 折叠）**：业务日期收进默认折叠「补充信息」，旧 spec 未展开 | 单 spec 1/1 失败；L3 + 隔离 **2/2 复现**（确定性） |
+| `document-draft-conflicts.spec.ts:11` | 30s 超时（草稿备注操作） | **测试漂移（P15-C 折叠）**：`单据备注（选填）` 在折叠区，旧 spec 直接 fill/blur | 单 spec 隔离 2 failed / 2 passed，同 L3 失败集；**2/2 复现** |
+| `document-draft-conflicts.spec.ts:118` | `locator.fill` 30s 超时，等待 `getByLabel('单据备注（选填）')`；spec:121 | **测试漂移（P15-C 折叠）**，同上 | 同上 |
+| `custom-field-search.spec.ts:120` | `route.fulfill: Route is already handled!`（spec 自身 `overrideStatus`），随后 `openAdvancedFilters` click test ended | **测试/共享状态（route 双重处理竞态）** | `-g "P2-5"` 三用例 repeat5 **15/15 passed（失败用例 5/5，未复现）**；登记 **FL-25** |
+| `list-ux-a-resize.spec.ts:50` inbound | `expect(longtasks).toEqual([])` 实得 1 个 `longtask` **52 ms** | **环境/性能（既有 FL-09）** | 单 spec repeat5：10 例中 4 failed / 6 passed；inbound **1/5 通过** |
+| `list-ux-a-resize.spec.ts:50` outbound | 同上 **53 ms** | **环境/性能（FL-09 同族）** | 同上：outbound **5/5 通过（未复现）** |
+| `retry-numbering.spec.ts:40` | 第 2 行 `fill('SRC-ERP-A')` 后 30s 等不到下拉选项；快照第 2 行 combobox 为空、无 listbox，第 1 行仍 active | **测试/时序（新增行后立即 fill 的重渲染/下拉打开竞争；1/5 通过，未发现产品丢值证据）** | 单 spec repeat5 **4 failed / 1 passed（复现 4/5）**；登记 **FL-24** |
+
+隔离命令与日志：`isolate-collapse-drift.log`（3 failed / 2 passed）、`isolate-retry-numbering-repeat5.log`（4/1）、`isolate-custom-field-search-repeat5.log`（15/15）、`isolate-list-ux-repeat5.log`（4/6）。失败附件冻结在 `.local/evidence/p15/l3/artifacts/`（trace / error-context / 截图 / report.json / e2e-api.log）。
+
+**归因与结论**　无 P15 产品侧确定性失败、无不可归因项。**L3 未通过**：主套件 601/608，其中 3 条为 P15-C 折叠导致的确定性测试漂移（待 t23 测试同步后落新 SHA）、2 条为既有 FL-09（52/53 ms，保持 OPEN、不改 50 ms 阈值）、2 条为隔离未复现/低复现率抖动（FL-25 0/5、FL-24 4/5，保持 OPEN）。同 SHA 不重跑完整 L3、不碰绿、不合并、不 push；修复落新 SHA 后执行第 2 次（最后一次）完整 L3。
