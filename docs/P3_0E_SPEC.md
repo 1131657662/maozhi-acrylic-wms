@@ -647,6 +647,8 @@ CREATE TABLE cycle_count_cells (
 
 ## 15. P6-2 异常包台账收口口径（生效，2026-12-08 requirements 门禁通过；实现未开始）
 
+> **2026-12-13 P17 修订（requirements 定稿，实现未开始）**：库存组 11 页全量改版以 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md) 为唯一施工合同。本节 §15.1–§15.10 继续有效；P17 追加「重置保留当前页签」「独立日期范围」「单行展开」「草稿/必填校验」「有效包数与作废条数独立」；不新增状态计数 API、不新增详情路由/导出。页面计数以 P17 当前 **40/15/23/7** 为准（本节 34/12/20/5 为 P6-2 历史基线）。
+
 > 基线 `master@f7838307`（P6-1 已合并）；工作区 `.local/p6-2-work`、分支 `codex/p6-2-exception-ledger`。设计来源 [CYCLE_COUNT_EXCEPTION_REDESIGN.md](CYCLE_COUNT_EXCEPTION_REDESIGN.md) §3/§6.1/§9、[CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md](CYCLE_COUNT_EXCEPTION_TEAM_ALIGNMENT.md)、[STOCK_GROUP_UI_OPTIMIZATION_PLAN.md](STOCK_GROUP_UI_OPTIMIZATION_PLAN.md) §3；本节是 P6-2 施工与验收的唯一页面/字段口径，与 §4/§9/§10.1 冲突时以本节为准。T1 只改文档，不写产品代码/测试/迁移、不合并/不 push。
 
 ### 15.1 范围、计数与不变量
@@ -684,7 +686,7 @@ CREATE TABLE cycle_count_cells (
 - `productKeyword`：trim 后 ≤80 字；同时匹配 `e.product_name_snapshot`、`e.product_code`、`e.product_model_snapshot`；**不匹配当前主数据**。
 - LIKE 转义：先把 `\`、`%`、`_` 转义，再拼 `%…%`，SQL 显式 `ESCAPE '\\'`；不得把用户输入直接拼进 SQL。
 - 快捷条件只有 3 个：日期范围（默认本月 1 日至上海今天）、仓库、原因；高级筛选抽屉放货主、商品关键词；状态只由 tabs 控制，不再作为筛选字段。
-- 生效 chips：日期范围、仓库、原因、货主、商品关键词各一枚，可单独移除；「清空」恢复默认本月 + 全部仓库/原因，并删除 `status`。
+- 生效 chips：日期范围、仓库、原因、货主、商品关键词各一枚，可单独移除；「清空」恢复默认本月 + 全部仓库/原因，并删除 `status`。**P17 修订（C6）**：重置/清空**保留当前状态页签**与 pageSize；只有「全部」页签才删除 `status`；日期改为独立范围选择（默认本月、禁未来、倒置给中文反馈），不因重置把页签切回「全部」。
 - URL：`status`、`dateFrom`、`dateTo`、`warehouseCode`、`ownerCode`、`reason`、`productKeyword`、`page`、`pageSize`、`sortBy`、`direction`；刷新/分享保持条件；`status=active|voided`，全部时删除。
 - 合计：`summary.packages` = 当前全部筛选（**含 status 条件**）下未作废行的包数之和；`total` = 当前筛选可见行数。因此「已作废」tab 的有效包数自然为 0，不另造语义。
 - **状态计数（tabs 括号）本批不做**：不新增 `summary.activeCount/voidedCount`，tabs 只显示文字；避免多一次聚合与伪造计数。后续需要另批登记。
@@ -775,6 +777,7 @@ CREATE TABLE cycle_count_cells (
 ### 15.9 不做与边界
 
 - 不做 P6-3/P6-4 循环盘点、详情路由、导出、编辑、附件、批量、扫码/绑包、库存/出库拦截、新权限点、状态 tabs 计数。
+- **P17 追加**：行展开一次只展开一行；登记抽屉保留草稿/提交锁/失败保留/其他原因备注必填/日期禁未来/包数>0；切换货主清空失效商品/批次/等级；有效包数与作废条数独立；operator 可登记无作废入口，admin 作废需原因+确认，重复 409；实际库存不变。
 - 不新增货主/仓库名称快照列；货主/仓库改名会反映在台账（本批只修商品名/规格）。
 - 不改 049 表结构/索引/约束，不改库存读模型/写链/报表口径；不引入新 UI 库/字体；不合并/不 push。
 
@@ -789,6 +792,8 @@ CREATE TABLE cycle_count_cells (
 | 测试 | `apps/api/tests/exception-packages.test.ts`、`apps/api/tests/p6-2-migration.test.ts`；`tests/e2e/exceptions-ledger.spec.ts`（P6-2 由 `exception-packages.spec.ts` 重命名）；`tests/e2e/impact-map.json`（覆盖本 spec，不改路径映射） |
 
 ## 16. P6-3 循环盘点列表/日程收口口径（生效，2026-12-08 requirements 门禁通过；实现未开始）
+
+> **2026-12-13 P17 修订（requirements 定稿，实现未开始）**：本节 §16.1–§16.11 继续有效；P17 追加高级日期范围/单号、层联动提示、新建前范围核对（只读）、冲突显示仓库名、日程/列表独立失败；列表 8 列与 tabs 不做计数不变。P17 不新增路由/API/迁移；页面计数以 **40/15/23/7** 为准（本节 34/12/20/5 为 P6-3 历史基线）。
 
 > 基线 `master@6ade3a90`（P6-2 已合并、057 已应用本地预览）；工作区 `.local/p6-3-work`、分支 `codex/p6-3-cycle-list`。本节把 `CYCLE_COUNT_EXCEPTION_REDESIGN` §4.1/§4.2 固化为可施工口径；P6-4 详情/读数不在本批。
 
@@ -922,6 +927,8 @@ CREATE TABLE cycle_count_cells (
 
 ## 17. P6-4 循环盘点详情/读数收口口径（生效，2026-12-08 requirements 门禁通过；实现未开始）
 
+> **2026-12-13 P17 修订（requirements 定稿，实现未开始）**：本节 §17.1–§17.11 继续有效；**§17.9「不做只看差异/未盘」被 P17-8 取代**——P17 起聚合层与件重桶层都支持服务端 `filter=all|unrecorded|changed`（分页前过滤、整单统计、回写范围不变、盲盘未揭示不可查差异）。P17 另追加连续录入（保存后定位下一未盘格/桶）与桶层 329.0 kg×3=0.9870 吨读数断言；不新增详情路由/迁移（118/059）。
+
 > 基线 `master@e1fa431c`（P6-1/P6-2/P6-3 已合并；预览 P6-3 head `3f37beee`）；工作区 `.local/p6-4-5-work`、分支 `codex/p6-4-5-stock-details`。本节把 `CYCLE_COUNT_EXCEPTION_REDESIGN` §4.2–§4.5 的详情/读数最终态固化为可施工口径；列表/日程归 P6-3，已冻结不改。字段级细节以本节为准，设计来源仍为 §4.3/§4.4。
 
 ### 17.1 范围、路由、计数与不变量
@@ -976,6 +983,7 @@ CREATE TABLE cycle_count_cells (
 - **桶层抽屉**：桶键（货主/批号/等级/具体件重）只读；显示系统件数、当前已保存、实盘件数；0 允许；空 = 未盘。
 - **刷新必须按完整行身份取行**：调用 §17.7 `lines/by-key`，聚合层用 `ownerCode + productCode`，桶层用 `ownerCode + productCode + batchId + grade + pieceWeightGrams`；**禁止**再用 `keyword + pageSize` 后前端 `find`（行多时可能找不到）。刷新后用返回行的 `revision` 与当前值更新 `current`，不重置用户尚未提交的输入值，只更新「已保存值/版本」基准。
 - 保存沿用 `Idempotency-Key`、提交锁、失败保留输入、`expectedRevision` 冲突 409 `STALE_READING` 中文提示；刷新失败时保留输入并提示重试，不静默丢弃。
+- **P17 追加**：保存成功后定位下一未盘行/桶；空值不自动保存；连续录入不新增保存接口；「未盘/差异」筛选只影响明细展示，统计与回写仍按整单；桶层 329.0 kg×3 = 0.9870 吨为只读折吨断言。
 - 抽屉尺寸沿用聚合 500px、桶层 520px；不新增字段、不做批量录入、不做只看差异/未盘。
 
 ### 17.6 空/错/加载、权限与审计
@@ -1021,7 +1029,7 @@ CREATE TABLE cycle_count_cells (
 
 ### 17.9 不做与边界
 
-- 不做列表/日程重做（P6-3 已冻结）、不做导出、盲盘、发现行、只看差异/未盘、跨层一张单、整仓锁、工作台待办、tabs 计数、保存视图。
+- 不做列表/日程重做（P6-3 已冻结）、不做导出、盲盘、发现行、跨层一张单、整仓锁、工作台待办、tabs 计数、保存视图。**「只看差异/未盘」原不做项已被 P17-8 取代**：P17 起聚合层与件重桶层均支持服务端筛选（分页前过滤、整单统计、回写范围不变、盲盘未揭示不可查差异）。
 - 不改回写口径/库存锁语义/聚合与桶层写链/关账守卫/权限点/审计动作/迁移；不新增详情路由。
 - 不新增列设置之外的视图、不新增批量读数、不把「零账面」做成状态。
 - 不引入新 UI 库/字体；不合并/push（由队长按用户批准处理）。

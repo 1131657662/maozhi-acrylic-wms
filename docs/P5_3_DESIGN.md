@@ -197,6 +197,8 @@ effective(owner, productId?) =
 | 商品导出（新增 `GET /master/exports/products`） | 只含可见+可导出的商品字段（`name` 必含），按配置顺序；CSV，公式注入防护；不含 UUID/owner code |
 | 单据汇总导出的自定义列 | 有效 `exportable` = 全局 AND 货主（按单据货主）；关闭字段 422 `OWNER_FIELD_NOT_EXPORTABLE` |
 | 入库/出库行字段 | **本批不按货主配置**（保持全局）；后续批再评估 |
+| 库存查询列/客户图（P17） | 只显示有效 `visible` 字段；客户图另要求 `exportable`，一次一个货主、前端 Canvas、字段白名单 ≤10、不自动发送；业务编码用 `external_code`，缺失「未记录」；不显示内部 `code`/UUID/货主编码 |
+| 截止库存 Excel 列（P17） | 只含有效 `visible && exportable` 字段；关闭字段返回 422 `OWNER_FIELD_NOT_EXPORTABLE`；业务编码为文本、保留前导零；不改变库存键/聚合/流水 |
 
 服务端对关闭字段的**显式结构化筛选**返回 422 `OWNER_FIELD_NOT_SEARCHABLE`；关键字 `q` 不因货主改写（`search_text` 不变）。隐藏字段的已存值保留在 API 返回（详情/审计可见），不删除。
 
@@ -229,6 +231,7 @@ effective(owner, productId?) =
 ### 4.3 边界
 
 - 不改库存键/桶键/`stock_journal` 结构/报表默认口径；不新增层；不把两层合并写一行。
+- **P17 补充（2026-12-13）**：字段可见/可搜索/可导出扩展到库存展示、客户图、截止库存 Excel；有效值 = 全局 AND 货主，只收紧不放宽；三面分别判定；不改变库存身份/聚合/流水/写链；客户图只在前端 Canvas 生成，不新增服务端出图 API/依赖/库。
 - A5 的“未指定层”按 §5.2 解释：先看两层可用量，再由经办人选择行模式；同一行仍只一种模式；API 缺省保留 `package_tonne` 兼容。
 
 ## 5. 独立条码目录设计
