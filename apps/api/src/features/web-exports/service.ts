@@ -60,10 +60,8 @@ export class WebExports {
     await this.expire();
     // F-09：库存导出不再输出内部 productCode；旧列设置发 productCode 时统一折算为业务编码。
     request = normalizeStockExportColumns(request);
-    // P2-5：先把 `custom:<fieldKey>` 列解析成中文标签列并校验可导出，再校验整份列清单。
-    const customFields = await resolveCustomExportColumns(this.db, request);
-    requestedFields(request, customFields);
-    // F-08：货主有效字段配置（全局 AND 货主）约束库存导出列；显式请求关闭字段 422。
+    // F-08R2：exportable 只控导出列。库存导出按时任一货主关闭业务编码 → 整列省略，
+    // 不写「未记录」冒充真实编码（visible 只影响交互列表，见 web-lists/stock.ts）。
     if (request.kind === 'stock') {
       const requestedOwners = String(request.query.owner ?? '')
         .split(',')
@@ -73,13 +71,15 @@ export class WebExports {
         this.db,
         requestedOwners.length ? requestedOwners : await capabilityConfiguredOwners(this.db),
       );
-      if (!access.exportableExternalCode && request.columns.includes('externalCode'))
-        throw new AppError(
-          'OWNER_FIELD_NOT_EXPORTABLE',
-          '该货主已关闭业务商品编码导出，请移除「业务编码」列或更换货主后重试',
-          422,
-        );
+      if (!access.exportableExternalCode && request.columns.includes('externalCode')) {
+        const columns = request.columns.filter((key) => key !== 'externalCode');
+        if (!columns.length) throw new AppError('EXPORT_COLUMNS', '导出列不能为空，请保留至少一列', 422);
+        request = { ...request, columns };
+      }
     }
+    // P2-5：先把 `custom:<fieldKey>` 列解析成中文标签列并校验可导出，再校验整份列清单。
+    const customFields = await resolveCustomExportColumns(this.db, request);
+    requestedFields(request, customFields);
     if (request.format === 'csv' && request.kind.startsWith('report-'))
       throw new AppError('EXPORT_FORMAT', '报表导出仅支持 XLSX', 422);
     exportReader(request.kind, request.query);

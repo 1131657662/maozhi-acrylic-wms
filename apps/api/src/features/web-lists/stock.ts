@@ -277,12 +277,13 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
     const page = extended
       ? await extendedPage(tx, query, owners, context, filter, asOf)
       : await plainPage(tx, query, owners, context, filter, asOf);
-    // F-08：货主有效字段配置约束列表列（关闭 externalCode 时列表不返回值，前端显示「未记录」）。
+    // F-08R2：visible 只控交互列表展示；导出（keyset）保留真实业务编码，由 web-exports 按 exportable
+    // 决定整列省略，不得让导出拿到 null 后用「未记录」冒充真实编码。
     const fieldAccess = await ownerFieldAccess(
       tx,
       owners ?? (await capabilityConfiguredOwners(tx)),
     );
-    if (!fieldAccess.visibleExternalCode)
+    if (!fieldAccess.visibleExternalCode && !query.exportKeyset)
       page.items = page.items.map((item) => ({ ...item, externalCode: null }));
     // 派生筛选（待发/库龄）作用在行集之后，摘要与仓库条必须同口径重算，不能停留在未过滤的 SQL 谓词。
     const summary =

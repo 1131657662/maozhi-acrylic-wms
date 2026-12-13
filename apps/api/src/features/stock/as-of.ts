@@ -130,11 +130,15 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
   const page = query.page ?? 1;
   const pageSize = query.pageSize ?? STOCK_AS_OF_DEFAULT_PAGE_SIZE;
   const pageRows = paginate ? sorted.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize) : sorted;
-  // F-08R：货主有效字段配置关闭业务编码时，明细/导出/预览的 externalCode 一律不返回（前端显示「未记录」）。
-  const access = await ownerFieldAccess(db, [...new Set(sorted.map((row) => row.ownerCode))]);
-  const visibleRows = access.visibleExternalCode
-    ? pageRows
-    : pageRows.map((row) => ({ ...row, externalCode: null }));
+  // F-08R2：visible 只控明细展示，不决定导出值——导出/预览（paginate=false）必须保留真实业务编码，
+  // 由 as-of-export 按 exportable 决定是否输出该列；明细则在 visible=false 时置空。
+  const access = paginate
+    ? await ownerFieldAccess(db, [...new Set(sorted.map((row) => row.ownerCode))])
+    : { visibleExternalCode: true, exportableExternalCode: true };
+  const visibleRows =
+    paginate && !access.visibleExternalCode
+      ? pageRows.map((row) => ({ ...row, externalCode: null }))
+      : pageRows;
   const basisUsed: 'close_snapshot' | 'recalc' = useClose ? 'close_snapshot' : 'recalc';
   const closeVersion = useClose ? snapshot!.version : null;
   const closeSnapshotAt = useClose ? snapshot!.snapshotAt : null;

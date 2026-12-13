@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { stockExportFields } from '@wms/contracts';
 import { stockCellText } from '../src/features/web-exports/stock-cells.ts';
 import { ownerCapabilityOverview, saveOwnerCapability } from '../src/features/owner-capability/service.ts';
 import { actor } from './fixture.ts';
+import type ExcelJS from 'exceljs';
 import type { WebListKind } from '@wms/contracts';
 
 test('入出库单号移动后 CSV 在单号列标合计，保留首列包数', async () => {
@@ -190,44 +191,80 @@ test('P17-T11 F-09/F-10 库存导出：业务编码替代内部 productCode，�
   }
 });
 
-test('P17-T11 F-08 字段配置：关闭业务编码后列表不返回值，显式导出关闭字段 422', async () => {
+test('P17-T36 F-08R2 字段配置矩阵（stock）：visible 控列表、exportable 控导出列，互不代偿', async () => {
   const f = await exportFixture(2);
   try {
     const ownerCode = 'DEMO-SUPPLIER';
-    const overview = await ownerCapabilityOverview(f.db, ownerCode);
-    await saveOwnerCapability(f.db, {
-      ownerCode,
-      key: randomUUID(),
-      actor,
-      input: {
-        baseRevision: overview.revision,
-        config: {
-          schemaVersion: 1,
-          product: {
-            fields: [
-              { fieldKey: 'externalCode', visible: false, required: false, searchable: false, exportable: false, sortOrder: 30 },
-            ],
-            search: { resultFields: ['name', 'model'] },
+    // 给种子商品补真实业务编码，便于断言「导出真实值」而不是「未记录」。
+    await f.db.run("UPDATE master_products SET external_code=CONCAT('EXT-',code) WHERE code LIKE 'WL-P%'");
+    const save = async (visible: boolean, exportable: boolean) => {
+      const overview = await ownerCapabilityOverview(f.db, ownerCode);
+      await saveOwnerCapability(f.db, {
+        ownerCode,
+        key: randomUUID(),
+        actor,
+        input: {
+          baseRevision: overview.revision,
+          config: {
+            schemaVersion: 1,
+            product: {
+              fields: [
+                { fieldKey: 'externalCode', visible, required: false, searchable: false, exportable, sortOrder: 30 },
+              ],
+              search: { resultFields: ['name', 'model'] },
+            },
           },
         },
-      },
-    });
-    const list = await f.api
-      .get('/api/v1/web/lists/stock')
-      .query(exportQueries.stock)
-      .set('Cookie', f.cookie)
-      .expect(200);
-    assert.ok(list.body.data.items.length > 0);
-    assert.ok(
-      list.body.data.items.every((row: { externalCode: string | null }) => row.externalCode === null),
-      '关闭字段不进列表',
-    );
-    const { input } = await exportInput(f, 'stock');
-    await assert.rejects(
-      f.service.create({ ...input, requestId: randomUUID(), columns: [...input.columns, 'externalCode'] }, actor),
-      { code: 'OWNER_FIELD_NOT_EXPORTABLE' },
-    );
-    console.log('P17_F08 list_hidden=true export_closed=422');
+      });
+    };
+    const listCodes = async (): Promise<(string | null)[]> =>
+      (
+        await f.api.get('/api/v1/web/lists/stock').query(exportQueries.stock).set('Cookie', f.cookie).expect(200)
+      ).body.data.items.map((row: { externalCode: string | null }) => row.externalCode);
+    const exportOnce = async () => {
+      const { input } = await exportInput(f, 'stock');
+      const job = await f.service.create({ ...input, requestId: randomUUID() }, actor);
+      const ready = await waitExport(f, job.id);
+      assert.equal(ready.state, 'ready', ready.error ?? '');
+      const { sheet } = await workbook(f, job.id);
+      return { ready, sheet };
+    };
+    const sheetText = (sheet: ExcelJS.Worksheet) => JSON.stringify(sheet.getSheetValues());
+    const header = (sheet: ExcelJS.Worksheet) => (sheet.getRow(1).values as unknown[]).map(String);
+
+    // T/T：列表与导出都显示真实业务编码（默认能力，未配置）。
+    assert.ok((await listCodes()).every((code) => typeof code === 'string' && code.startsWith('EXT-')));
+    const both = await exportOnce();
+    assert.ok(both.ready.columns.some((column) => column.key === 'externalCode'));
+    assert.ok(header(both.sheet).includes('业务编码'));
+    const codeColumn = both.ready.columns.findIndex((column) => column.key === 'externalCode') + 1;
+    assert.match(String(both.sheet.getCell(2, codeColumn).value), /^EXT-WL-P/);
+
+    // F/T：列表不显示（null），但导出仍写真实业务编码（不得写「未记录」）。
+    await save(false, true);
+    assert.ok((await listCodes()).every((code) => code === null), 'visible=false 列表不显示');
+    const hiddenButExportable = await exportOnce();
+    assert.ok(hiddenButExportable.ready.columns.some((column) => column.key === 'externalCode'));
+    assert.ok(header(hiddenButExportable.sheet).includes('业务编码'));
+    const codeColumn2 = hiddenButExportable.ready.columns.findIndex((column) => column.key === 'externalCode') + 1;
+    assert.match(String(hiddenButExportable.sheet.getCell(2, codeColumn2).value), /^EXT-WL-P/);
+    assert.equal(sheetText(hiddenButExportable.sheet).includes('未记录'), false);
+
+    // T/F：列表显示真实业务编码，导出整列省略（不出现业务编码列/值）。
+    await save(true, false);
+    assert.ok((await listCodes()).every((code) => typeof code === 'string' && code.startsWith('EXT-')));
+    const visibleButClosed = await exportOnce();
+    assert.equal(visibleButClosed.ready.columns.some((column) => column.key === 'externalCode'), false);
+    assert.equal(header(visibleButClosed.sheet).includes('业务编码'), false);
+    assert.equal(sheetText(visibleButClosed.sheet).includes('EXT-WL-P'), false);
+
+    // F/F：列表不显示，导出同样整列省略。
+    await save(false, false);
+    assert.ok((await listCodes()).every((code) => code === null));
+    const closed = await exportOnce();
+    assert.equal(closed.ready.columns.some((column) => column.key === 'externalCode'), false);
+    assert.equal(sheetText(closed.sheet).includes('EXT-WL-P'), false);
+    console.log('P17_F08R2 TT=both FT=exportReal TF=dropColumn FF=dropColumn');
   } finally {
     await f.dispose();
   }

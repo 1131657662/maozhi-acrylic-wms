@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
@@ -1010,6 +1010,70 @@ test('P17-T11R F-03R/F-08R 三表来源说明与货主字段配置收口（legac
     const legacyAfter = await exportStockAsOf(c.db, { date: previousEnd, layout: 'legacy', owner: ['DEMO-SUPPLIER'] });
     assert.equal((await loadWorkbook(legacyAfter.buffer)).getWorksheet('截止库存')!.rowCount, 3);
     console.log('P17_T11R sourceNote=three-sheets detailBlank=true single422=true multiOmit=true legacyCsvUnchanged=true');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17-T36 F-08R2 截止 visible/exportable 拆分：F/T 明细隐藏但仍导出真实编码；T/F 明细可见但导出整列省略', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await c.db.run("UPDATE master_products SET model='规格-M1',external_code='EXT-032' WHERE code='ACR-032'");
+    await inbound(c.db, previousEnd, 2, 605000);
+    const save = async (visible: boolean, exportable: boolean) => {
+      const overview = await ownerCapabilityOverview(c.db, 'DEMO-SUPPLIER');
+      await saveOwnerCapability(c.db, {
+        ownerCode: 'DEMO-SUPPLIER',
+        key: randomUUID(),
+        actor,
+        input: {
+          baseRevision: overview.revision,
+          config: {
+            schemaVersion: 1,
+            product: {
+              fields: [
+                { fieldKey: 'externalCode', visible, required: false, searchable: false, exportable, sortOrder: 30 },
+              ],
+              search: { resultFields: ['name', 'model'] },
+            },
+          },
+        },
+      });
+    };
+    // F/T：明细不显示（null），导出/预览仍输出真实业务编码。
+    await save(false, true);
+    const detailFT = await readStockAsOf(c.db, { date: previousEnd });
+    assert.ok(detailFT.rows.length > 0);
+    assert.ok(detailFT.rows.every((row) => row.externalCode === null), '明细按 visible 置空');
+    const exportFT = await exportStockAsOf(c.db, { date: previousEnd, owner: ['DEMO-SUPPLIER'] });
+    const productSheetFT = (await loadWorkbook(exportFT.buffer)).getWorksheet('商品汇总')!;
+    assert.equal(productSheetFT.getRow(9).getCell(2).text, 'EXT-032', '导出按 exportable 写真实业务编码');
+    assert.equal(productSheetFT.getRow(9).getCell(2).numFmt, '@');
+    assert.ok(exportFT.filename.includes('EXT-032'), '文件名沿用真实业务编码');
+    const previewFT = await previewStockAsOf(c.db, { date: previousEnd, owner: ['DEMO-SUPPLIER'] });
+    assert.ok(previewFT.filename.includes('EXT-032'), '预览按 exportable 出文件名');
+    // T/F：明细显示真实业务编码；单家显式三表导出 422；多货主整列省略且不写「未记录」。
+    await save(true, false);
+    const detailTF = await readStockAsOf(c.db, { date: previousEnd });
+    assert.equal(detailTF.rows[0]!.externalCode, 'EXT-032', '明细按 visible 显示真实编码');
+    await assert.rejects(exportStockAsOf(c.db, { date: previousEnd, owner: ['DEMO-SUPPLIER'] }), {
+      code: 'OWNER_FIELD_NOT_EXPORTABLE',
+    });
+    await seedSecondOwner(c.db, previousEnd);
+    const multi = await exportStockAsOf(c.db, { date: previousEnd });
+    const multiBook = await loadWorkbook(multi.buffer);
+    const text = workbookText(multiBook);
+    for (const name of ['商品汇总', '分仓明细']) {
+      const sheet = multiBook.getWorksheet(name)!;
+      const headerRow = (sheet.getRow(8).values as unknown[]).slice(1).map(String);
+      assert.equal(headerRow.includes('商品编码'), false, `${name} 整列省略`);
+      assert.ok(sheet.getRow(7).getCell(2).text.includes('部分货主已关闭业务编码导出'));
+    }
+    assert.equal(text.includes('EXT-032'), false, '不得写真实编码，也不写「未记录」冒充');
+    assert.equal(text.includes('EXT-B'), false, '关闭列不输出任一货主的业务编码');
+    assert.equal(text.includes('未记录'), false);
+    console.log('P17_T36 FT=detailNull+exportReal TF=detailReal+single422+multiOmit');
   } finally {
     await c.dispose();
   }
