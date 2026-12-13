@@ -12,6 +12,7 @@ import {
 } from '@wms/contracts';
 import { customFieldCopy } from '../custom-fields/copy';
 import { useCustomFieldDefinitions } from '../custom-fields/queries';
+import { webExportCopy as copy } from '../../business-copy';
 import { useExportSession } from './use-export-session';
 import { ExportJobView } from './job-view';
 
@@ -39,17 +40,17 @@ export function ExportPanel({
   return (
     <>
       <Button
-        aria-label="导出"
+        aria-label={copy.open}
         disabled={refreshing || !context.viewToken}
         onClick={() => {
           onOpen?.();
           setOpen(true);
         }}
       >
-        导出
+        {copy.open}
       </Button>
       <Drawer
-        title="导出当前列表"
+        title={copy.drawerTitle}
         open={open}
         onClose={() => setOpen(false)}
         size={640}
@@ -100,11 +101,9 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
   };
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
-      <p>跟随当前筛选、排序及可见列。生成后可核对本次范围合计，再下载完整文件。</p>
+      <p>{copy.intro}</p>
       {context.kind.startsWith('report-') && (
-        <p>
-          附页“收发存对账”与屏幕的全部仓品日期区间一致，不受明细方向筛选影响；主表只合计所选方向及导出范围，期初、期末不跨月相加。
-        </p>
+        <p>{copy.reportNote}</p>
       )}
       <ExportScope context={context} scope={scope} setScope={setScope} schema={schema} extraFields={extraFields} />
       {objectType && schema === 'document_summary' && (
@@ -129,22 +128,22 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
       )}
       {supportsMatchedLines && (
         <Radio.Group
-          aria-label="导出数据结构"
+          aria-label={copy.schemaGroup}
           value={schema}
           onChange={(event) => setSchema(event.target.value)}
           options={[
-            { value: 'document_summary', label: '单据汇总' },
-            { value: 'matched_lines', label: `命中明细 · ${context.matchedLineTotal ?? 0} 行` },
+            { value: 'document_summary', label: copy.schemaSummary },
+            { value: 'matched_lines', label: copy.schemaMatched(context.matchedLineTotal ?? 0) },
           ]}
         />
       )}
       <Radio.Group
-        aria-label="导出格式"
+        aria-label={copy.formatGroup}
         value={format}
         onChange={(event) => setFormat(event.target.value)}
         options={[
-          { value: 'xlsx', label: 'XLSX（验收目标）' },
-          ...(!context.kind.startsWith('report-') ? [{ value: 'csv', label: 'CSV' }] : []),
+          { value: 'xlsx', label: copy.formatXlsx },
+          ...(!context.kind.startsWith('report-') ? [{ value: 'csv', label: copy.formatCsv }] : []),
         ]}
       />
       <Button
@@ -158,11 +157,11 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
         }
         onClick={() => void lock.run(async () => generate())}
       >
-        {lock.text(`生成 ${format.toUpperCase()}`)}
+        {lock.text(copy.generate(format.toUpperCase()))}
       </Button>
       <ExportErrors session={session} />
       {job && <ExportJobView job={job} />}
-      <p>生成期间可关闭面板继续操作列表；重新打开可查看进度。一次只运行一个导出任务。</p>
+      <p>{copy.runningHint}</p>
     </Space>
   );
 }
@@ -173,14 +172,14 @@ function ExportErrors({ session }: { session: ReturnType<typeof useExportSession
         <RequestError
           type="error"
           error={session.startError}
-          description="筛选和选择已保留。列表变化时请关闭面板，刷新核对后重试。"
+          description={copy.preservedHint}
         />
       )}
       {session.error && (
         <RequestError
           type="error"
           error={session.error}
-          action={<Button onClick={() => void session.refetch()}>重试查询进度</Button>}
+          action={<Button onClick={() => void session.refetch()}>{copy.retryProgress}</Button>}
         />
       )}
     </>

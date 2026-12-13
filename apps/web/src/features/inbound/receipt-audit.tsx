@@ -49,17 +49,20 @@ function AuditPage({ id, kind, all }: Target & { all?: boolean }) {
     </>
   );
 }
+/** P15-D B 顺序③：操作记录收进可折叠区，默认展开最近 3 条；「查看全部」仍开本单抽屉。 */
 export function DocumentAudit({ id, kind }: Target) {
   const [all, setAll] = useState(false);
   return (
     <section data-testid="object-audit-timeline">
-      <div className="receipt-audit-heading">
-        <h2>{auditCopy.title}</h2>
-        <Button size="small" onClick={() => setAll(true)}>
-          {text.allEvents}
-        </Button>
-      </div>
-      <AuditPage kind={kind} id={id} />
+      <details open className="object-audit-fold">
+        <summary>{auditCopy.title}</summary>
+        <div className="receipt-audit-actions">
+          <Button size="small" onClick={() => setAll(true)}>
+            {text.allEvents}
+          </Button>
+        </div>
+        <AuditPage kind={kind} id={id} />
+      </details>
       <Drawer
         open={all}
         onClose={() => setAll(false)}

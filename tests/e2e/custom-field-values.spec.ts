@@ -11,7 +11,13 @@ const EVIDENCE = '.local/evidence/p2-4';
 
 /** 不重新导航（避免触发草稿恢复弹窗），只在当前登记表单里填基础字段。 */
 async function fillInboundBasics(page: Page) {
-  await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
+  // P15-C：补充信息展开后页面可能停在折叠区，先回到顶部与首屏字段同屏（不改变断言强度）。
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const owner = page.getByLabel('货主', { exact: true });
+  await owner.click();
+  // 与真实用户一致：点开下拉、确认候选已加载，再输入筛选。
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(1);
+  await owner.fill('DEMO-SUPPLIER');
   await masterOption(page, '合成货主').click();
   await page.getByLabel('仓库', { exact: true }).fill('DEMO-WH');
   await masterOption(page, '合成仓库', 'DEMO-WH').click();
@@ -57,16 +63,38 @@ async function pickDate(page: Page, label: string, value: string) {
   await expect(input).toHaveValue(value);
 }
 
-/** 表单主表的自定义字段区必须在「单据信息」之后、「明细」之前（P2_SPEC §3.5）。 */
+/**
+ * P15-C B 顺序：① 往来方与运输 → ② 明细 → ③ 补充信息；主表自定义字段区随
+ * 「自定义字段」收进默认折叠的补充信息（P15_SPEC §2.1，取代 P2_SPEC §3.5 的旧顺序）。
+ * 断言方式同步为「展开补充信息 → 三张卡纵向顺序 + 自定义字段标题在补充信息卡内」。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function expectSectionOrder(page: Page, detailTitle: string) {
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
+  await openSupplement(page);
   await expect(page.getByRole('heading', { name: '自定义字段', exact: true })).toBeVisible();
-  const headings = await page.locator('.receipt-editor h2').allTextContents();
-  const info = headings.indexOf('单据信息');
-  const fields = headings.indexOf('自定义字段');
-  const detail = headings.indexOf(detailTitle);
-  expect(info, headings.join('|')).toBeGreaterThanOrEqual(0);
-  expect(fields, headings.join('|')).toBeGreaterThan(info);
-  expect(detail, headings.join('|')).toBeGreaterThan(fields);
+  const layout = await page.evaluate(() => {
+    const sections = Array.from(document.querySelectorAll('.receipt-editor .receipt-section'));
+    const supplement = sections.find((section) => section.classList.contains('receipt-supplement')) ?? null;
+    const fieldHeading = Array.from(supplement?.querySelectorAll('h5') ?? []).find(
+      (heading) => heading.textContent?.trim() === '自定义字段',
+    );
+    return {
+      titles: sections.map((section) => section.querySelector('h2')?.textContent?.trim() ?? null),
+      tops: sections.map((section) => Math.round(section.getBoundingClientRect().top)),
+      fieldHeadingInSupplement: Boolean(fieldHeading),
+    };
+  });
+  expect(layout.titles, layout.titles.join('|')).toEqual(['往来方与运输', detailTitle, null]);
+  expect(layout.fieldHeadingInSupplement).toBe(true);
+  expect(layout.tops[0]!, layout.titles.join('|')).toBeLessThan(layout.tops[1]!);
+  expect(layout.tops[1]!, layout.titles.join('|')).toBeLessThan(layout.tops[2]!);
 }
 
 test('P2-4 入库主表/明细动态字段：必填拦截、数字单位与小数位、详情只读与停用历史', async ({ page }) => {
@@ -267,6 +295,7 @@ test('P2-4 出库主表/明细动态字段：日期/布尔必填与回填、编�
 
   // 编辑回填：日期与布尔按已存值显示，改完保存后详情更新。
   await page.getByRole('link', { name: '编辑计划', exact: true }).click();
+  await openSupplement(page);
   await expect(page.getByLabel(shipLabel, { exact: true })).toHaveValue('2026-11-30');
   await expect(formItem(page, urgentLabel).getByRole('radio', { name: '是' })).toBeChecked();
   await pickDate(page, shipLabel, '2026-12-01');

@@ -99,10 +99,8 @@ export function LineBatchSelect({ ownerCode, productCode, value, onChange, disab
               </Button>
             </span>
           ) : enabled ? (
-            <span className="line-batch-failed">
-              {copy.batchEmpty}
-              {create}
-            </span>
+            // P15-B：空态只保留页脚一个「＋新建批次」，避免同一弹层出现两个入口。
+            <span className="line-batch-failed">{copy.batchEmpty}</span>
           ) : (
             copy.batchNeedsParties
           )

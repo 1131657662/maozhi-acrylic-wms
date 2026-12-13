@@ -36,7 +36,7 @@ export const dictionaryCopy = {
   nameRequired: '请填写名称',
   nameLocked: (count: number) => `已被 ${count} 个商品使用，名称不可修改；可停用后新建同名项。`,
   createHint: '新建后可直接在商品表单中选用。',
-  notReady: '数据库未应用 P11 迁移（058），业务字典暂不可用',
+  notReady: '业务字典暂不可用，请稍后重试或联系管理员。',
   legacy: {
     entry: '存量值映射',
     title: '存量值映射',

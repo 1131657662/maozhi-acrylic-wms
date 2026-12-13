@@ -8,10 +8,24 @@ const memo = (page: Page) => page.getByLabel('单据备注（选填）', { exact
 const resume = (page: Page) => page.getByRole('button', { name: /^继续上次填写/ });
 const read = (page: Page, slot: string) => page.evaluate((k) => localStorage.getItem(k), slot);
 
+/**
+ * P15_SPEC §2.1/§2.2（DECISION_LOG P15-2/P15-3）：单据备注收进默认折叠的「补充信息」。
+ * 填值/断言前先展开；已展开（例如草稿恢复带入备注）时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 test('两标签后写覆盖；失焦和离开不重写旧表，载入最新替换整单', async ({ page, context }) => {
   const other = await context.newPage();
   await page.goto('/inbound/new');
   await other.goto('/inbound/new');
+  // 两个标签页都要先展开补充信息，才能操作单据备注。
+  await openSupplement(page);
+  await openSupplement(other);
   await expect(memo(other)).toBeEnabled();
   await memo(page).fill('甲标签');
   await memo(page).blur();
@@ -74,6 +88,7 @@ test('旧普通草稿安全升级；写失败保留原生离开确认，成功�
   );
   await page.getByRole('button', { name: '登记入库' }).click();
   await resume(page).click();
+  await openSupplement(page);
   await expect(memo(page)).toHaveValue('旧草稿');
   expect(await read(page, legacy)).toBeTruthy();
   await page.evaluate((slot) => {
@@ -111,6 +126,7 @@ test('旧普通草稿安全升级；写失败保留原生离开确认，成功�
   await memo(page).fill('刷新前的最后输入');
   await page.reload();
   await resume(page).click();
+  await openSupplement(page);
   await expect(memo(page)).toHaveValue('刷新前的最后输入');
   expect(blocked).toBe(false);
 });
@@ -118,6 +134,7 @@ test('旧普通草稿安全升级；写失败保留原生离开确认，成功�
 test('已有出库计划编辑仍需离开确认', async ({ page }) => {
   const order = await shipmentOrder(page);
   await page.goto('/outbound/' + order.id + '/edit');
+  await openSupplement(page);
   await memo(page).fill('编辑已有计划');
   await page.getByRole('link', { name: '返回计划详情' }).click();
   await expect(page.locator('.ant-modal-confirm-title')).toHaveText('有未保存的修改');

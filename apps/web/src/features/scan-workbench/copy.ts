@@ -11,6 +11,11 @@ export const text = {
   lineExtras: (contractNo: string, memo: string) =>
     [contractNo ? `合同号 ${contractNo}` : '', memo ? `备注 ${memo}` : ''].filter(Boolean).join(' · '),
   lineRemaining: (packages: number, weightTonnes: string) => `待发 ${packages} 包 / ${weightTonnes} 吨`,
+  /** P15-A：待发只认 shipments 有效量；读取中/失败都不得回退成 0。 */
+  lineRemainingLoading: '待发正在核验…',
+  lineRemainingUnavailable: '待发暂不可核验',
+  effectiveUnavailable: '有效数量暂不可核验，目标行待发先不显示。请重试后再扫码。',
+  retry: '重试',
   source: '录入方式',
   barcode: '条码',
   spec: '规格',
@@ -21,7 +26,8 @@ export const text = {
   origin: '来源',
   attribution: '归属来源',
   notice: '扫码只做计数参考，出库数量以网页填写为准。无目录商品对应关系时，按当前商品人工确认归属。',
-  readonly: '该单据已结束作业，清点记录只读。',
+  // 只读限制只描述清点本身：部分发货后仍可继续装车，旧文案「已结束作业」会误导作业判断。
+  readonly: '清点记录只读：当前状态下不能新增或撤销清点，已有记录仅供核对。',
   closed: '已结束扫码；需继续计入时，请先重新开启扫码。',
   placeholder: '输入完整条码回车计入，或输入至少 4 位片段查找',
   input: '条码或片段',

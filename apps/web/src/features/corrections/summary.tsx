@@ -3,6 +3,7 @@ import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { isInternalProductCode } from '../../lib/product-label';
 import { gramsToKilograms } from '../document-lines/measure-format';
+import { reasonText } from '../document-lifecycle/reason-copy';
 
 const bucketCopy = {
   effectiveTitle: '件重桶有效件数',
@@ -101,7 +102,7 @@ export function CorrectionSummaryPanel({
                   {packages} 包（{record.number}，{formatTime(record.createdAt)}）
                   <div>
                     吨数差额：{grams >= 0 ? '+' : ''}
-                    {tonnes(grams)} 吨；操作人：{record.actor}；原因：{record.reason}
+                    {tonnes(grams)} 吨；操作人：{record.actor}；原因：{reasonText(record.reason)}
                   </div>
                   {record.lines
                     .filter((line) => line.shipment)

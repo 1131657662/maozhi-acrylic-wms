@@ -37,6 +37,11 @@ export const workListCopy = {
   contractNo: (value: string) => `合同号 ${value}`,
   memo: (value: string) => `备注 ${value}`,
   remaining: (packages: number, weightTonnes: string) => `待发 ${packages} 包 / ${weightTonnes} 吨`,
+  /** P15-A：行待发只认 shipments 有效量；读取失败显示「暂不可核验」并给重试，不回退成 0。 */
+  remainingUnavailable: '待发暂不可核验',
+  remainingLoading: '待发正在核验…',
+  effectiveUnavailable: '有效数量暂不可核验，行待发暂不显示；请重试后再加入作业。',
+  retry: '重试',
   columnBatch: '批次 / 等级',
   columnPackage: '条码 / 单件净重',
   columnPieces: '件数',

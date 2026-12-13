@@ -3,6 +3,7 @@ import { ProDescriptions } from '@ant-design/pro-components';
 import { tonnes, type LifecyclePreview } from '@wms/contracts';
 import { isInternalProductCode } from '../../lib/product-label';
 import { gramsToKilograms } from '../document-lines/measure-format';
+import { blockerText, reasonCopy } from './reason-copy';
 
 const copy = {
   bucketLayer: '件重桶',
@@ -93,11 +94,11 @@ export function CompensationPreview({ preview }: { preview: LifecyclePreview }) 
         <Alert
           type="warning"
           showIcon
-          title="当前不能执行"
+          title={reasonCopy.blockedTitle}
           description={
             <ul>
               {preview.blockers.map((b, i) => (
-                <li key={`${b.code}:${i}`}>{b.message}</li>
+                <li key={`${b.code}:${i}`}>{blockerText(b)}</li>
               ))}
             </ul>
           }

@@ -10,12 +10,22 @@ export const objectCopy = {
   facts: '关键信息',
   customer: '客户',
   owner: '货主',
+  // P15-RV-01：出库摘要与预览对齐，补收货人（空值按 outboundListCopy.missing 口径）。
+  receiver: '收货人',
   warehouse: '仓库',
   date: '业务日期',
   plate: '车牌',
   items: '商品明细',
   actions: '单据操作',
   metadata: '单据信息',
+  fieldCount: (count: number) => `${count} 项`,
+  // P15-D：有效量读取失败不显示 0，改为「暂不可核验」+ 重试（与 P15-A 同源口径）。
+  unverified: '暂不可核验',
+  unverifiedHint: '有效数量暂不可核验：发货数据读取失败，请重试后再判断能否继续发货。',
+  retry: '重试',
+  // P15-D：消除整单歧义——completedAt 是整单完成时间（operation_log outbound.complete / confirm）。
+  completeTime: '整单完成时间',
+  tripShippedAt: '本趟发货时间',
   total: '计划合计（不扣库）',
   hint: '计划不扣库，确认本次实发后计入库存。',
   posted: '本单已发清，可按资格核对更正或撤销。',

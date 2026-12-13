@@ -148,6 +148,8 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
                     aria-label={`${text.planChangeMode} ${line.productName}`}
                     value={row.mode}
                     onChange={(mode) => updateRow(line.id, { mode })}
+                    style={{ width: '100%' }}
+                    popupMatchSelectWidth={P51_UI.planModePopupWidth}
                     options={
                       line.pendingClosed
                         ? modes.filter((item) => item.value === 'keep')

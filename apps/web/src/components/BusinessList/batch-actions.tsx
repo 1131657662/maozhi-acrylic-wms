@@ -21,6 +21,7 @@ type BatchPreviewItem = import('@wms/contracts').BatchPreviewResponse['items'][n
 import { request } from '../../api/client';
 import { useIsAdmin } from '../../features/auth/role-gate';
 import { useBatchReverse } from '../../features/document-lifecycle/use-batch-reverse';
+import { blockerSummary } from '../../features/document-lifecycle/reason-copy';
 import { bookingDateCopy as dateText } from '../../features/business-date/booking-date-copy';
 import { useSubmitLock } from '../form-protection/use-submit-lock';
 
@@ -230,8 +231,9 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
                     title: '撤销资格',
                     key: 'allowed',
                     width: 150,
-                    render: (_, row) =>
-                      row.allowed ? '可撤销' : row.blockers.map((blocker) => blocker.message).join('；') || '不可撤销',
+                    // P15-RV-02：只按原因代号显示业务中文；服务端 message 带仓库/货主/商品码与流水号，
+                    // 不得直出到表格、tooltip 或 aria。未知代号由 blockerText 走安全兜底。
+                    render: (_, row) => (row.allowed ? '可撤销' : blockerSummary(row.blockers) || '不可撤销'),
                   },
                   ]}
                 />

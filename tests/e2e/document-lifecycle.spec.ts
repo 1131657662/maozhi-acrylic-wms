@@ -178,7 +178,9 @@ test('B2a 下游依赖可见且零写入；未入账作废不占库存/不复用
     expect((await rejected.json()).code).toBe('DOWNSTREAM_DEPENDENCY');
     expect(await businessFingerprint(db)).toEqual(before);
     await page.goto(`/inbound/${doc.id}`);
-    await expect(page.getByTestId('document-bottom-actions').getByText(/存在后续库存动作/)).toBeVisible();
+    // P15-B：阻断原因改由 document-lifecycle/reason-copy 的中文映射渲染，不再直拼服务端 message
+    //（旧 message 里带仓库/货主/商品内部标识与流水号）。
+    await expect(page.getByTestId('document-bottom-actions').getByText(/已有后续库存动作，禁止自动撤销/)).toBeVisible();
     await expect(page.getByRole('button', { name: '核对撤销误确认' })).toHaveCount(0);
     await screenshotWidths(page, 'b2a-dependency-blocked');
     const cell = await inventoryCell(db),

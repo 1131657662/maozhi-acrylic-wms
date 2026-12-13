@@ -1,3 +1,63 @@
+/* P15-D：本次发货卡从折叠区上移到摘要之后、商品明细之前，作为「本次动作」入口。 */
+.outbound-object > .outbound-dispatch {
+  min-width: 0;
+  margin-bottom: var(--wms-space-16);
+  padding: var(--wms-space-16);
+  background: var(--wms-color-surface);
+}
+.outbound-object > .outbound-dispatch h2 {
+  margin: 0 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-card-title);
+}
+.outbound-object > .outbound-dispatch .receipt-audit-heading {
+  margin-bottom: var(--wms-space-8);
+}
+.object-facts-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  padding-block-start: var(--wms-space-8);
+}
+/*
+ * P15-F1：本次发货吸底复核条必须画在明细表之上。
+ * 表格单元格（antd summary tfoot / sticky th）自带 z-index 2/1，复核条原先 z-index:1 且与表格同层，
+ * P15-D 把 dispatch 卡上移后表格与复核条重叠，表格盖住唯一主操作。
+ * 与 .object-confirm 同用 3 级：吸底条 > 表格 summary/sticky 表头 > 表格内容。
+ */
+.outbound-object .shipment-review-bar {
+  position: sticky;
+  bottom: var(--wms-space-8);
+  z-index: 3;
+  background: var(--wms-color-surface);
+  padding-block: var(--wms-space-8);
+  border-top: 1px solid var(--wms-color-border);
+}
+/* 表格底部留出净空，避免最后一行/合计被浮起的复核条长期遮挡。 */
+.outbound-object .object-main .shipment-input-lines {
+  margin-block-end: var(--wms-space-16);
+}
+/* 1440 起折叠区并排两栏（自定义字段 | 操作记录），1280 保持单栏；操作记录仍是折叠区最后一个子节点。 */
+@media (min-width: 1360px) {
+  .outbound-object .object-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .outbound-object .object-sections > * {
+    grid-column: 1 / -1;
+  }
+  .outbound-object .object-sections > [data-testid='custom-field-section'] {
+    grid-column: 1;
+  }
+  .outbound-object .object-sections > [data-testid='object-audit-timeline'] {
+    grid-column: 2;
+  }
+  .outbound-object
+    .object-sections:not(:has(> [data-testid='custom-field-section']))
+    > [data-testid='object-audit-timeline'] {
+    grid-column: 1 / -1;
+  }
+}
 .outbound-object .object-facts {
   padding-block: var(--wms-space-8);
 }

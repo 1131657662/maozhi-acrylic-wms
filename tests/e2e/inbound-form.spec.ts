@@ -31,6 +31,17 @@ async function fillFirstLine(page: Page, code = 'ACR-032', value = { packages: '
   await tonnes(page).fill(value.tonnes);
 }
 
+/**
+ * P15-C：业务日期/单据类型/柜号/随货单号/单据备注与自定义字段收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）。
+ * 填该区字段前必须先展开；已在展开态时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function createProduct(page: Page, ownerCode: string, name: string) {
   const response = await page.request.post('/api/v1/master/products', {
     headers: { Origin: E2E_WEB_ORIGIN },
@@ -53,14 +64,16 @@ test('入库表单：1440 三列 / 1280 两列、分组、行号、吸底合计�
   test.setTimeout(120000);
   await page.goto('/inbound/new');
   await expect(page.locator('.receipt-editor h1')).toHaveText('登记入库', { timeout: 30000 });
-  await expect(page.getByRole('heading', { name: '单据信息', exact: true })).toBeVisible();
-  for (const group of ['单据', '货主与仓库', '运输']) await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
+  // P15-C B 顺序：① 往来方与运输 → ② 商品明细 → ③ 补充信息（折叠）。
+  await expect(page.getByRole('heading', { name: '往来方与运输', exact: true })).toBeVisible();
+  await expect(page.locator('.receipt-parties label')).toHaveText(['货主', '送货人', '仓库', '车号（选填）']);
   await expect(page.getByRole('heading', { name: '商品明细', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.receipt-line').first().getByRole('rowheader')).toHaveText('1');
 
   const columns = (target: Page) =>
     target
-      .locator('.receipt-fields:not(.receipt-basic)')
+      .locator('.receipt-parties .receipt-fields')
       .first()
       .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
   for (const [width, expected] of [[1440, 3], [1280, 2]] as const) {
@@ -257,6 +270,7 @@ test('入库表单：行内新建商品预填并锁定货主、保存后自动�
 test('入库表单：草稿保存与恢复', async ({ page }) => {
   test.setTimeout(120000);
   await page.goto('/inbound/new');
+  await openSupplement(page);
   await page.getByLabel('单据备注（选填）', { exact: true }).fill('P8 草稿备注');
   await page.getByRole('button', { name: '保存草稿', exact: true }).click();
   await expect(page.getByText('草稿已保存', { exact: true })).toBeVisible();
@@ -264,6 +278,8 @@ test('入库表单：草稿保存与恢复', async ({ page }) => {
   const modal = page.getByRole('dialog').filter({ hasText: '发现未提交的草稿' });
   await expect(modal).toBeVisible();
   await modal.getByRole('button', { name: /继续上次填写/ }).click();
+  // P15-C：草稿恢复的已填值必须自动展开补充信息，值不丢。
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByLabel('单据备注（选填）', { exact: true })).toHaveValue('P8 草稿备注');
 });
 
@@ -272,6 +288,7 @@ test('入库表单：回填超过 3 个月二次确认，取消不提交', async
   await page.goto('/inbound/new');
   await ownerAndWarehouse(page);
   await fillFirstLine(page);
+  await openSupplement(page);
   await page.getByLabel('业务日期', { exact: true }).fill('2026-06-01');
   await page.getByLabel('业务日期', { exact: true }).press('Enter');
   let posted = 0;

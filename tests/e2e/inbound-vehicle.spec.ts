@@ -5,7 +5,8 @@ import { test } from './list-test';
 
 for (const width of [1440, 1366, 1280, 2560]) {
   test(`入库两卡与明细表在 ${width} 宽度对齐，车号区分已有与将新建`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 1280 ? 800 : width === 1366 ? 768 : width === 2560 ? 1440 : 960 });
+    const height = width === 1280 ? 800 : width === 1366 ? 768 : width === 2560 ? 1440 : 960;
+    await page.setViewportSize({ width, height });
     const plate = `沪A${randomUUID().slice(0, 8).toUpperCase()}`;
     const added = await page.request.post('/api/v1/master/vehicles', {
       headers: { Origin: E2E_WEB_ORIGIN },
@@ -14,8 +15,10 @@ for (const width of [1440, 1366, 1280, 2560]) {
     expect(added.ok()).toBe(true);
     await page.goto('/inbound/new');
     const cards = page.locator('section.receipt-section');
-    await expect(cards.locator('h2')).toHaveText(['单据信息', '商品明细']);
-    await expect(cards.first().locator('h3')).toHaveText(['单据', '货主与仓库', '运输']);
+    // P15-C B 顺序：① 往来方与运输 → ② 商品明细 → ③ 补充信息（折叠区没有 h2）。
+    await expect(cards.locator('h2')).toHaveText(['往来方与运输', '商品明细']);
+    await expect(cards.first().locator('label')).toHaveText(['货主', '送货人', '仓库', '车号（选填）']);
+    await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
     const input = page.getByLabel('车号（选填）', { exact: true });
     await input.fill(plate.toLowerCase());
     await expect(cards.first().getByText('已有', { exact: true })).toBeVisible();
@@ -35,17 +38,26 @@ for (const width of [1440, 1366, 1280, 2560]) {
         };
       }),
     );
-    expect(sizes).toEqual([0, 16].map((gap) => ({ padding: '24px', radius: '12px', gap })));
+    // P15-C：三张卡（往来方/明细/补充信息）共用卡片圆角；卡片间距收到 8px，补充信息卡片纵向更薄。
+    // 矮视口（≤850，对应 1366×768 / 1280×800）走紧凑模式：卡片纵向内边距收到 8px。
+    const vertical = height <= 850 ? '8px' : '16px';
+    expect(sizes).toEqual([
+      { padding: `${vertical} 24px`, radius: '12px', gap: 0 },
+      { padding: `${vertical} 24px`, radius: '12px', gap: 8 },
+      { padding: '8px 24px', radius: '12px', gap: 8 },
+    ]);
+    // P15_SPEC §2.3：1440 三列、1280 两列。
     expect(
       await page
-        .locator('.receipt-fields')
+        .locator('.receipt-parties .receipt-fields')
         .first()
         .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
-    ).toBe(2);
+    ).toBe(width <= 1280 ? 2 : 3);
     await input.press('Escape');
     await page.evaluate(() => window.scrollTo(0, 0));
     const viewport = page.locator('.receipt-table-scroll');
-    expect(await viewport.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(width === 1280);
+    // P15_SPEC §2.3：1280 明细表不再需要 80px 表内横滚（表宽随容器收缩）。
+    expect(await viewport.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false);
     const editor = (await page.locator('.receipt-editor').boundingBox())!;
     expect(editor.width).toBeLessThanOrEqual(1400);
     const table = page.getByRole('table', {name: '商品明细'});
@@ -63,13 +75,30 @@ for (const width of [1440, 1366, 1280, 2560]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(page.locator('.receipt-totals')).toHaveCount(1);
     await expect(page.getByLabel('单据备注（选填）')).toHaveAttribute('rows','2');
-    const date = cards.first().locator('.ant-picker');
-    const type = cards.first().locator('.receipt-basic .ant-select');
+    // P15-C：业务日期与单据类型已收进补充信息，首屏不再出现日期/类型控件。
+    await expect(cards.first().locator('.ant-picker')).toHaveCount(0);
+    await page.getByRole('button', { name: /^补充信息/ }).click();
+    await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
+    const supplement = page.locator('.receipt-supplement');
+    const date = supplement.locator('.ant-picker');
+    const type = supplement.locator('.ant-select').first();
     const boxes = [(await date.boundingBox())!, (await type.boundingBox())!];
     expect(boxes[0]!.height).toBe(32);
     expect(boxes[1]!.height).toBe(32);
-    if (width !== 1280) expect(boxes[0]!.y).toBeCloseTo(boxes[1]!.y,0);
-    expect(Math.abs(boxes[0]!.width - boxes[1]!.width)).toBeLessThanOrEqual(1);
+    expect(boxes[0]!.y).toBeCloseTo(boxes[1]!.y,0);
+    // 矮视口下标签与控件同行，控件宽度 = 本列宽 - 标签宽（业务日期标签多一个说明图标）；
+    // 因此改为断言「两列等宽且两个控件都占满本列剩余宽度」（取代旧的等宽断言）。
+    const cells = await supplement
+      .locator('.ant-form-item')
+      .evaluateAll((items) =>
+        items.slice(0, 2).map((item) => {
+          const rect = item.getBoundingClientRect();
+          return { width: Math.round(rect.width), right: Math.round(rect.right) };
+        }),
+      );
+    expect(Math.abs(cells[0]!.width - cells[1]!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes[0]!.x + boxes[0]!.width - cells[0]!.right)).toBeLessThanOrEqual(4);
+    expect(Math.abs(boxes[1]!.x + boxes[1]!.width - cells[1]!.right)).toBeLessThanOrEqual(4);
     await page.evaluate(() => window.scrollTo(0,0));
     if (process.env.INBOUND_VIEWPORT_EVIDENCE) {
       const row = (await table.getByRole('row').nth(1).boundingBox())!;

@@ -114,7 +114,7 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                 },
                 {
                   title: text.lineActions,
-                  width: 300,
+                  width: P51_UI.pendingAssignColumnWidth,
                   render: (_, item) => {
                     if (item.status === 'revoked')
                       return <Typography.Text type="secondary">{item.revokeReason || text.sourceRevoked}</Typography.Text>;
@@ -139,13 +139,15 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                               size="small"
                               aria-label={`${text.pendingAssignTo} ${item.id}`}
                               placeholder={text.pendingAssignTo}
-                              style={{ minWidth: 130 }}
+                              style={{ minWidth: P51_UI.assignLineSelectWidth, flex: 1 }}
+                              popupMatchSelectWidth={P51_UI.assignLinePopupWidth}
                               value={targets[item.id]}
                               onChange={(lineId) => setTargets((current) => ({ ...current, [item.id]: lineId }))}
                               options={lines.map((line) => ({
                                 value: line.id,
                                 label: text.lineOption(
                                   lineNo(order.lines, line.id),
+                                  line.productModel ?? null,
                                   text.quantity(line.plannedPackages, line.plannedWeightGrams),
                                 ),
                               }))}

@@ -55,7 +55,9 @@ export const p51Copy = {
   weightTonnes: (grams: number) => `${tonnes(grams)} 吨`,
   pieceWeightKg: (grams: number) => `${gramsToKilograms(grams)} kg`,
   piecesCount: (pieces: number) => `${pieces} 件`,
-  lineOption: (lineNo: number, quantity: string) => `${lineNo} 行 · ${quantity}`,
+  /** P15-B：正式行选项同时给出规格、行号与包吨，选择时不截断。 */
+  lineOption: (lineNo: number, spec: string | null, quantity: string) =>
+    [`第 ${lineNo} 行`, spec, quantity].filter(Boolean).join(' · '),
   vehicleDialogTitle: '空车换车',
   vehicleDialogHint:
     '仅适用于本趟没有任何装车记录或待归行的空车。原趟按空车取消结束并保留旧车号，新车号开始下一趟；待发数量不变，不写库存。',
@@ -115,7 +117,7 @@ export const p51Copy = {
   planBelowLoaded: '改后计划不能小于本趟已记数量',
   planSaved: (changeNo: number) => `计划变更已保存（第 ${changeNo} 次变更）。`,
   planLineClosed: '已结束待发的行不能再增减计划。',
-  pendingTitle: '006 待归行',
+  pendingTitle: '待归行',
   pendingHint:
     '临时换规格实物先记入待归行：不写库存、不产生实发、不能直接确认；正式新增规格行后逐项归行。',
   pendingEmpty: '本趟暂无待归行。',
@@ -224,5 +226,9 @@ export const P51_UI = {
   memoMax: 500,
   contractMax: 80,
   tableWidth: 960,
-  pendingTableWidth: 900,
+  pendingTableWidth: 1040,
+  pendingAssignColumnWidth: 340,
+  assignLineSelectWidth: 260,
+  assignLinePopupWidth: 460,
+  planModePopupWidth: 150,
 } as const;

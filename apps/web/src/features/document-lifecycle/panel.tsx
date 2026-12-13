@@ -7,6 +7,7 @@ import { OverflowText } from '../../components/OverflowText';
 import { lifecycleKeys } from './keys';
 import { LifecycleDrawer } from './drawer';
 import { formatTime } from '../../lib/format-time';
+import { blockerSummary, blockerText, reasonCopy, reasonText } from './reason-copy';
 
 function ClosedRecord({ data }: { data: LifecyclePreview }) {
   const closure = data.closure!;
@@ -18,7 +19,7 @@ function ClosedRecord({ data }: { data: LifecyclePreview }) {
       description={
         <>
           <p>
-            原因：{closure.reason}；操作人：{closure.actor}；时间：{formatTime(closure.createdAt)}
+            原因：{reasonText(closure.reason)}；操作人：{closure.actor}；时间：{formatTime(closure.createdAt)}
           </p>
           <p>原单与原号保留，不能重新确认或开放扫码。实物退货须另走独立流程。</p>
         </>
@@ -63,13 +64,7 @@ export function LifecyclePanel({
     return (
       <p>
         {inline.emptyLabel && <strong>{inline.emptyLabel}。 </strong>}
-        {preview.blockers
-          .map((b) =>
-            kind === 'outbound' && b.code === 'DOWNSTREAM_DEPENDENCY'
-              ? b.message.split('存在后续库存动作')[0] + '存在后续库存动作，禁止自动撤销。'
-              : b.message,
-          )
-          .join('；')}
+        {blockerSummary(preview.blockers)}
       </p>
     );
   if (compactBlocked && preview.blockers.length)
@@ -77,7 +72,7 @@ export function LifecyclePanel({
       <Alert
         type="info"
         showIcon
-        title={<OverflowText text={`本单暂不能撤销或作废：${preview.blockers.map((b) => b.message).join('；')}`} />}
+        title={<OverflowText text={`${reasonCopy.blockedInline}${blockerSummary(preview.blockers)}`} />}
       />
     );
   const controls = (
@@ -86,11 +81,11 @@ export function LifecyclePanel({
         <Alert
           showIcon
           type="info"
-          title="本单暂不能撤销或作废"
+          title={reasonCopy.blockedTitle}
           description={
             <ul>
               {preview.blockers.map((b, i) => (
-                <li key={`${b.code}:${i}`}>{b.message}</li>
+                <li key={`${b.code}:${i}`}>{blockerText(b)}</li>
               ))}
             </ul>
           }

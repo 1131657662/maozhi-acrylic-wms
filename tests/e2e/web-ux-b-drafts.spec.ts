@@ -1,5 +1,16 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
+
+/**
+ * P15-C：单据备注/业务日期收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）。
+ * 填该区字段前必须先展开；已在展开态时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
 
 for (const kind of ['inbound', 'outbound'] as const) {
   test(kind + ' 两行、备注、日期、合计在列表续填；提交清槽', async ({ page }) => {
@@ -44,6 +55,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await weight.nth(1).fill('1.2345');
     await rowMemo.nth(1).fill('第二行');
     const memo = page.getByLabel('单据备注（选填）', { exact: true });
+    await openSupplement(page);
     await memo.fill('两行草稿');
     const date = await page.getByLabel('业务日期', { exact: true }).inputValue();
     await page.getByRole('link', { name: inbound ? '返回入库记录' : '返回出库列表', exact: true }).click();
@@ -55,6 +67,8 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await expect(page.getByText('草稿已保存在本机', { exact: true })).toHaveCount(0);
     await page.screenshot({ path: '.local/evidence/form-drafts/resume-' + width + '.png' });
     await resume.click();
+    // P15-C §2.2：草稿恢复的已填值自动展开补充信息，折叠不丢值。
+    await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
     await expect(memo).toHaveValue('两行草稿');
     await expect(page.getByLabel('业务日期', { exact: true })).toHaveValue(date);
     await expect(quantity).toHaveCount(2);

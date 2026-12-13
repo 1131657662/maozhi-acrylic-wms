@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Flex, Form, Typography, theme } from 'antd';
+import { Alert, App, Button, Flex, Form, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import type { ActualQuantity, LineDisposition, ShipmentList, TripDetail } from '@wms/contracts';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
@@ -60,7 +60,6 @@ export function ShipmentEntry({
   const draft = useFormDraft(form, 'outbound-shipment', `${id}:${snapshot.revision}`);
   const [review, setReview] = useState<ActualQuantity[] | null>(null);
   const bucketQuery = useQuery({ ...outboundKeys.bucketOptions(id), enabled: Boolean(id) });
-  const { token } = theme.useToken();
   const values = Form.useWatch('lines', form) as ActualForm['lines'] | undefined;
   // 状态默认「尚无记录」；经办人在该行输入数量/件重后自动转为「实发」，仍可手动改回未装/待补。
   function applyValues(changed: ActualForm, all: ActualForm) {
@@ -329,14 +328,8 @@ export function ShipmentEntry({
           align="center"
           justify="space-between"
           gap="small"
+          className="shipment-review-bar"
           data-testid="shipment-review-bar"
-          style={{
-            position: 'sticky',
-            bottom: token.marginXS,
-            background: token.colorBgContainer,
-            paddingBlock: token.paddingXS,
-            zIndex: 1,
-          }}
         >
           <Typography.Text strong aria-live="polite">
             {incomplete.length

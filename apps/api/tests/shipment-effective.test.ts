@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Correction } from '@wms/contracts';
+import type { Correction, Detail } from '@wms/contracts';
 import { effectiveLine, effectiveShipment, type EffectiveContext } from '../src/features/corrections/effective.ts';
 import type { ShipmentBasis } from '../src/features/corrections/shipment-basis.ts';
+import { shipmentDisplay } from '../src/features/shipments/display.ts';
 
 const quantity = (packages: number) => ({ packages, weightGrams: packages * 300000 });
 const original = { id: 'line', productCode: 'P1', productName: '测试商品', ...quantity(100) };
@@ -110,4 +111,54 @@ test('future shipment references and mismatched shipment before quantities are r
     () => effectiveLine(original, [correction({ target: '2', before: 100, after: 90 })], context()),
     /更正前值/,
   );
+});
+/**
+ * P15-A：短关/撤销/作废的「待发 0」是状态门禁，不是把有效已发重算成计划量。
+ * 样本 CK-20261112-005：计划 100、有效已发 80、待发 20；短关后只把待发归零。
+ */
+test('terminal order keeps effective shipped and gates pending to zero', () => {
+  const order = (status: string, actual: number, corrected: number, cancelled: number) =>
+    ({
+      id: 'order',
+      status,
+      revision: 1,
+      digest: 'a'.repeat(64),
+      vehicleNo: '测试车',
+      plannedPackages: 100,
+      plannedWeightGrams: 30000000,
+      actualPackages: actual,
+      actualWeightGrams: actual * 300000,
+      remainingPackages: 0,
+      remainingWeightGrams: 0,
+      facts: [],
+      lines: [
+        {
+          id: 'line',
+          productCode: 'P1',
+          productName: '测试商品',
+          contractNo: null,
+          memo: null,
+          measureMode: 'package_tonne',
+          plannedPackages: 100,
+          plannedWeightGrams: 30000000,
+          actualPackages: actual,
+          actualWeightGrams: actual * 300000,
+          cancelledPackages: cancelled,
+          cancelledWeightGrams: cancelled * 300000,
+          pendingClosed: cancelled > 0,
+        },
+      ],
+      corrections: {
+        lines: [{ originalLineId: 'line', productCode: 'P1', effective: quantity(corrected), delta: quantity(0) }],
+        effective: quantity(corrected),
+      },
+    }) as unknown as Detail;
+  const triplet = (status: string, actual: number, corrected: number, cancelled: number) => {
+    const line = shipmentDisplay(order(status, actual, corrected, cancelled)).lines[0]!;
+    return [line.plannedPackages, line.effectivePackages, line.remainingPackages];
+  };
+  assert.deepEqual(triplet('partially_shipped', 100, 80, 0), [100, 80, 20], '部分发货：有效已发 80、待发 20');
+  assert.deepEqual(triplet('short_closed', 100, 80, 20), [100, 80, 0], '短关：待发 0，有效已发仍 80');
+  assert.deepEqual(triplet('cancelled', 100, 100, 0), [100, 100, 0], '撤销：更正被冲销回原始 100，待发 0');
+  assert.deepEqual(triplet('voided', 0, 0, 0), [100, 0, 0], '作废：未发货，有效已发 0、待发 0');
 });

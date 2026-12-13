@@ -6,6 +6,23 @@ import { test } from './list-test';
 import { fillReceipt } from './web-ux-b-helpers';
 import { screenRows, downloadAndCompare } from './export-helpers';
 
+/**
+ * P15-C：单据类型/柜号/随货单号/单据备注收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）。
+ * 填该区字段前必须先展开；已在展开态时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
+async function collapseSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  if ((await header.getAttribute('aria-expanded')) === 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'false');
+}
+
 async function selectType(page: Page, label: string) {
   await page.getByLabel('单据类型', { exact: true }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: label }).click();
@@ -35,6 +52,7 @@ async function exportFiltered(
 test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕一致', async ({ page }) => {
   test.setTimeout(60000);
   await fillReceipt(page);
+  await openSupplement(page);
   await expect(
     page.locator('.ant-form-item').filter({ has: page.getByLabel('单据类型', { exact: true }) }),
   ).toContainText('采购入库');
@@ -43,6 +61,12 @@ test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕�
   await page.getByLabel('车号（选填）', { exact: true }).fill('沪A12345');
   await page.getByLabel('柜号（选填）', { exact: true }).fill('B4E-入柜');
   await page.getByLabel('行备注', { exact: true }).fill('B4E-入库行备注');
+  // P15-C §2.2：折叠再展开不丢值，折叠态提交仍然发送该区字段。
+  await collapseSupplement(page);
+  await openSupplement(page);
+  await expect(page.getByLabel('随货单号（选填）')).toHaveValue('随货验收-01');
+  await expect(page.getByLabel('柜号（选填）', { exact: true })).toHaveValue('B4E-入柜');
+  await collapseSupplement(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: '.local/evidence/b4e-inbound-form-1440.png', fullPage: true, animations: 'disabled' });
   const pending = page.waitForResponse((r) => r.url().endsWith('/api/v1/inbound') && r.request().method() === 'POST');
@@ -78,6 +102,7 @@ async function fillPlan(page: Page) {
   await page.getByLabel('计划包数', { exact: true }).fill('1');
   await page.getByLabel('计划吨数', { exact: true }).fill('0.3025');
   await page.getByLabel('车牌', { exact: true }).fill('B4E-出库车');
+  await openSupplement(page);
   await page.getByLabel('柜号', { exact: true }).fill('B4E-出柜');
   await page.getByLabel('合同号', { exact: true }).fill('B4E-合同');
   await page.getByLabel('行备注', { exact: true }).fill('B4E-出库行备注');
@@ -99,6 +124,7 @@ test('B4e 出库表单与编辑保存扩展信息，保留商品和数量，导�
   await expect(page).toHaveURL(`/outbound/${plan.id}`);
   await page.getByRole('link', { name: '编辑计划', exact: true }).click();
   await expect(page.getByLabel('计划包数', { exact: true })).toHaveCount(0);
+  await openSupplement(page);
   await selectType(page, '样品出库');
   await page.getByLabel('柜号', { exact: true }).fill('B4E-新柜号');
   await page.getByLabel('合同号', { exact: true }).fill('B4E-新合同');

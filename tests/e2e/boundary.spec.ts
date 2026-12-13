@@ -1,5 +1,5 @@
 import { E2E_API_ORIGIN } from '../../scripts/e2e-endpoints';
-import { expect, request } from '@playwright/test';
+import { expect, request, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -8,6 +8,17 @@ import { e2eDatabase, post } from './inventory-helpers';
 import { selectDemoOwner } from './master-search-helpers';
 import { login } from '../../apps/api/src/features/auth/service';
 import { hash } from '../../apps/api/src/shared/hash';
+
+/**
+ * P15-C：单据类型/柜号/单据备注收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）。
+ * 填该区字段前必须先展开；已在展开态时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
 
 test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page }) => {
   const db = e2eDatabase(),
@@ -52,7 +63,15 @@ test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page })
     await expect(page.getByText('客户、仓库、商品与计划数量不可修改')).toBeVisible();
     await expect(page.getByLabel('计划包数')).toHaveCount(0);
     await page.getByLabel('车牌').fill('B4A-Web改后车号');
+    await openSupplement(page);
     await page.getByLabel('单据备注（选填）', { exact: true }).fill('离线期间仅改表头');
+    // P15-C §2.2：折叠不丢值，折叠态保存仍提交该区字段。
+    await page.getByRole('button', { name: /^补充信息/ }).click();
+    await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
+    await openSupplement(page);
+    await expect(page.getByLabel('单据备注（选填）', { exact: true })).toHaveValue('离线期间仅改表头');
+    await page.getByRole('button', { name: /^补充信息/ }).click();
+    await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
     const updated = page.waitForResponse(
       (r) => r.url().endsWith(`/outbound/${plan.id}`) && r.request().method() === 'PATCH',
     );

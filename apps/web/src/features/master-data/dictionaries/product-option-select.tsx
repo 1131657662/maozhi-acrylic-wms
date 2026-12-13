@@ -19,12 +19,15 @@ export function ProductOptionSelect({
   onChange,
   disabled,
   id,
+  onRequestCreate,
 }: {
   type: MasterOptionType;
   value?: string | null;
   onChange?: (value: string | null) => void;
   disabled?: boolean;
   id?: string;
+  /** P15-B：在商品抽屉内改为抽屉内步骤，不叠第二层抽屉。 */
+  onRequestCreate?: () => void;
 }) {
   const admin = useIsAdmin();
   const [creating, setCreating] = useState(false);
@@ -66,7 +69,11 @@ export function ProductOptionSelect({
             <>
               {menu}
               <Divider style={{ margin: `${spacing[4]}px 0` }} />
-              <Button type="link" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+              <Button
+                type="link"
+                icon={<PlusOutlined />}
+                onClick={() => (onRequestCreate ? onRequestCreate() : setCreating(true))}
+              >
                 {t.newOption}
               </Button>
             </>
@@ -75,7 +82,7 @@ export function ProductOptionSelect({
           )
         }
       />
-      {creating && (
+      {!onRequestCreate && creating && (
         <OptionEditor
           type={type}
           editing={null}

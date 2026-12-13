@@ -247,6 +247,7 @@ export function MeasureSection({
                 catalog="products"
                 owner={[ownerCode]}
                 disabled={!editable}
+                valueField="id"
                 value={override.productId || undefined}
                 onChange={(value) => updateOverride(index, { productId: value ?? '' })}
               />

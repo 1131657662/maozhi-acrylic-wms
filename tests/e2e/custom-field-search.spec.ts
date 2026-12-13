@@ -204,22 +204,40 @@ test('P2-5 入/出库列表按自定义字段筛选：回填成功可筛选、�
   const isInboundStatus = (url: URL) =>
     url.pathname.endsWith('/master/custom-fields/index-status') &&
     url.searchParams.get('objectType') === 'inbound_header';
-  const overrideStatus = async (route: Route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as {
-      data: { fieldKey: string; indexState: string; total: number; processed: number; error: string | null }[];
-    };
-    body.data = body.data.map((field) => {
+  /**
+   * 先取一次真实回包做基线，handler 里只做纯映射后直接 fulfill。
+   * 旧写法在 handler 内 `route.fetch()` 再发一次同源请求：应用取消/重发 index-status 的窗口内
+   * 该 route 会被 Playwright 先收尾，随后的 fulfill 抛 `Route is already handled!`（FL-25 竞态）。
+   * 基线快照 + 直接 fulfill 消除二次请求窗口；mock 未生效时下列 UI 断言会直接失败，不掩盖。
+   */
+  const baselineResponse = await page.request.get(
+    '/api/v1/master/custom-fields/index-status?objectType=inbound_header',
+    { headers: { Origin: E2E_WEB_ORIGIN } },
+  );
+  expect(baselineResponse.ok()).toBe(true);
+  const baseline = (await baselineResponse.json()) as {
+    data: { fieldKey: string; indexState: string; total: number; processed: number; error: string | null }[];
+  };
+  const overrideBody = {
+    ...baseline,
+    data: baseline.data.map((field) => {
       if (field.fieldKey === slowKey) return { ...field, indexState: 'running', total: 10, processed: 3 };
       if (field.fieldKey === brokenKey)
         return { ...field, indexState: 'failed', total: 0, processed: 0, error: '模拟回填失败' };
       return field;
-    });
-    await route.fulfill({
-      status: response.status(),
-      headers: { ...response.headers(), 'content-type': 'application/json; charset=utf-8' },
-      body: JSON.stringify(body),
-    });
+    }),
+  };
+  const overrideStatus = async (route: Route) => {
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify(overrideBody),
+      });
+    } catch (error) {
+      // 应用已取消该次请求时 Playwright 会先把 route 收尾；只吞这一种竞态，其它错误照抛。
+      if (!String((error as Error).message).includes('already handled')) throw error;
+    }
   };
   await page.route(isInboundStatus, overrideStatus);
   await page.goto('/inbound');

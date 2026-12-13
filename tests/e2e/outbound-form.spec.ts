@@ -53,19 +53,30 @@ async function fillFirstLine(page: Page, code = 'ACR-032', planned = { packages:
   await tonnes(page).fill(planned.tonnes);
 }
 
+/**
+ * P15-C：单据类型/柜号/单据备注（编辑态还有只读业务日期）收进默认折叠的「补充信息」
+ * （P15_SPEC §2.1–2.2）；填该区字段前必须先展开，已在展开态时不重复点击。
+ */
+async function openSupplement(page: Page) {
+  const header = page.getByRole('button', { name: /^补充信息/ });
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 test('出库计划：1440 三列 / 1280 两列、分组、行号、吸底合计与唯一主操作', async ({ page }) => {
   test.setTimeout(120000);
   await page.goto('/outbound/new');
   await expect(page.locator('.receipt-editor h1')).toHaveText('新建出库计划', { timeout: 30000 });
-  await expect(page.getByRole('heading', { name: '单据信息', exact: true })).toBeVisible();
-  for (const group of ['单据', '货主、客户与仓库', '运输']) {
-    await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible();
-  }
+  // P15-C B 顺序：① 往来方与运输 → ② 计划明细 → ③ 补充信息（折叠）。
+  await expect(page.getByRole('heading', { name: '往来方与运输', exact: true })).toBeVisible();
+  await expect(page.locator('.receipt-parties label')).toHaveText(['货主', '客户', '仓库', '车牌']);
   await expect(page.getByRole('heading', { name: '计划明细', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.receipt-line').first().getByRole('rowheader')).toHaveText('1');
   const columns = (target: Page) =>
     target
-      .locator('.receipt-fields:not(.receipt-basic)')
+      .locator('.receipt-parties .receipt-fields')
       .first()
       .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
   for (const [width, expected] of [[1440, 3], [1280, 2]] as const) {
@@ -198,6 +209,7 @@ test('出库编辑态：锁客户/仓库/商品，只改运输与备注', async 
   }
   await page.goto(`/outbound/${order.id}/edit`);
   await expect(page.getByRole('combobox', { name: /^(客户|仓库|商品)$/ })).toHaveCount(0);
+  await openSupplement(page);
   await expect(page.getByLabel('单据备注（选填）', { exact: true })).toBeVisible();
   await expect(page.locator('.receipt-totals')).toContainText('1 行');
   await page.getByLabel('单据备注（选填）', { exact: true }).fill('P8 编辑态备注');
@@ -208,6 +220,8 @@ test('出库编辑态：锁客户/仓库/商品，只改运输与备注', async 
   expect((await saved).status()).toBe(200);
   await expect(page).toHaveURL(`/outbound/${order.id}`);
   await page.goto(`/outbound/${order.id}/edit`);
+  // P15-C：编辑态回填的备注会自动展开补充信息。
+  await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByLabel('单据备注（选填）', { exact: true })).toHaveValue('P8 编辑态备注');
 });
 

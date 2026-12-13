@@ -39,6 +39,8 @@ export const outboundListCopy = {
   remaining: '待发',
   dispatch: '去发货',
   receipt: '查看回执',
+  correct: '数量更正',
+  more: '更多 ▾',
   readOnlyReceipt: '只读回执',
   historyReceipt: '历史只读回执',
   viewScope: '保存当前条件、筛选、列设置和排序，不保存页码。',

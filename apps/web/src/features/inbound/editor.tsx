@@ -3,7 +3,7 @@ import { PageContainer, ProForm } from '@ant-design/pro-components';
 import { Link, useLocation, useNavigate } from '@umijs/max';
 import type { CreateInbound, InboundReceipt } from '@wms/contracts';
 import { App, Form, Result, Tag, theme } from 'antd';
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { createDesignCssVariables } from '../../theme/design-tokens';
 import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import { ApiError } from '../../api/client';
@@ -16,13 +16,12 @@ import { tonnesToGrams } from '../../lib/weight-input';
 import { piecesTotalGrams } from '../document-lines/measure-format';
 import { useBackdateConfirmation } from '../business-date/use-backdate-confirmation';
 import { receiptEditorCopy as text } from './editor-copy';
-import { ReceiptFields, ReceiptNumberPreview } from './editor-fields';
+import { ReceiptNumberPreview, ReceiptPartyFields, ReceiptSupplement } from './editor-fields';
 import { ReceiptFooter } from './editor-footer';
 import { ReceiptLines, type ReceiptLine } from './editor-lines';
 import { useCreateReceipt } from './use-create-receipt';
 import { templateValues } from './receipt-template';
 import { useReceipt } from './use-receipt';
-import { CustomFieldFormSection } from '../custom-fields/fields';
 import { customFieldPayload } from '../custom-fields/format';
 import './editor.css';
 
@@ -94,6 +93,9 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
   const { token } = theme.useToken();
   const { message } = App.useApp();
   const navigate = useNavigate();
+  // P15-F2：只有「提交失败 / 服务端 422」才把补充信息区的首个错误滚入视口并聚焦；
+  // 输入期校验只自动展开、不抢焦点。每次提交（发起即算）递增一次，由补充信息区消费。
+  const [submitTick, setSubmitTick] = useState(0);
   const busy = lock.busy || create.isPending || !draft.ready;
   const restart = () => {
     if (draft.session.restart() && template) navigate('/inbound/new', { replace: true });
@@ -134,12 +136,16 @@ function ReceiptEntry({ template }: { template?: InboundReceipt }) {
           onBlurCapture={draft.blur}
           scrollToFirstError={{ focus: true, behavior: 'instant', block: 'center' }}
           initialValues={template ? templateValues(template) : { billType: 'purchase' }}
-          onFinish={(values) => lock.run(() => submit(values))}
+          onFinish={(values) => {
+            setSubmitTick((tick) => tick + 1);
+            return lock.run(() => submit(values));
+          }}
+          onFinishFailed={() => setSubmitTick((tick) => tick + 1)}
         >
           {create.error && <RequestError error={create.error} retry={() => form.submit()} />}
-          <ReceiptFields />
-          <CustomFieldFormSection objectType="inbound_header" />
+          <ReceiptPartyFields />
           <ReceiptLines busy={busy} />
+          <ReceiptSupplement submitTick={submitTick} />
           <ReceiptFooter
             busy={busy}
             resetPrompt={template ? text.resetTemplatePrompt : text.resetPrompt}

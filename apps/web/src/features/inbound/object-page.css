@@ -74,9 +74,9 @@
   flex: none;
 }
 .object-facts dd {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .object-main,
 .object-sections {
@@ -152,6 +152,42 @@
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
+}
+/* P15-D：入库摘要一行六项（货主/仓库/业务日期/车号/行数/包吨）等宽等行；值换行不省略（见 dd）。 */
+.object-facts dl.object-facts-grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--wms-space-8) var(--wms-space-16);
+}
+.object-sections > .object-fold-pair {
+  background: none;
+  padding: 0;
+}
+.object-fold-pair {
+  display: grid;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+.object-fold-pair > * {
+  min-width: 0;
+  background: var(--wms-color-surface);
+  padding: var(--wms-space-16);
+}
+/* 1440 起折叠区并排两栏（自定义字段 | 操作记录），1280 保持单栏。 */
+@media (min-width: 1360px) {
+  .object-fold-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .object-fold-pair > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+.receipt-audit-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--wms-space-8);
 }
 .object-sections h2,
 .object-main h2 {
@@ -235,5 +271,9 @@
   }
   .object-facts dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .object-facts dl.object-facts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
 }

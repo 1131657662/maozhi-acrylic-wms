@@ -35,7 +35,8 @@ function LineProduct({ line }: { line: Line }) {
 }
 function visibleColumns(lines: Line[]): TableColumnsType<Line> {
   const columns: TableColumnsType<Line> = [
-    { title: editor.sequence, key: 'sequence', width: 92, render: (_, __, index) => index + 1 },
+    // P15-D：收起行号/数量列的固定宽度，1280 下明细表不再出现表内横向滚动。
+    { title: editor.sequence, key: 'sequence', width: 64, render: (_, __, index) => index + 1 },
     {
       title: editor.product,
       key: 'product',
@@ -47,19 +48,19 @@ function visibleColumns(lines: Line[]): TableColumnsType<Line> {
     columns.push({
       title: text.model,
       key: 'model',
-      width: '18%',
+      width: '16%',
       ellipsis: true,
       render: (_, line) => detailValue(line.productModel),
     });
   columns.push(
-    { title: editor.packages, key: 'packages', dataIndex: 'packages', align: 'right', width: 72 },
-    { title: text.weight, key: 'weight', align: 'right', width: 108, render: (_, line) => tonnes(line.weightGrams) },
+    { title: editor.packages, key: 'packages', dataIndex: 'packages', align: 'right', width: 64 },
+    { title: text.weight, key: 'weight', align: 'right', width: 100, render: (_, line) => tonnes(line.weightGrams) },
   );
   if (lines.some((l) => detailValue(l.memo) !== text.missing))
     columns.push({
       title: documentExtraCopy.lineMemo,
       key: 'memo',
-      width: '18%',
+      width: '16%',
       ellipsis: true,
       render: (_, line) => detailValue(line.memo),
     });

@@ -37,6 +37,8 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
 
   const draftPieces = draft.reduce((sum, group) => sum + group.count, 0);
   const draftGrams = draft.reduce((sum, group) => sum + group.grams * group.count, 0);
+  // P15-B：重量已输入但没点「添加」时，确定按钮受控，避免丢掉这一件。
+  const hasPendingInput = weightKg !== null;
 
   function start() {
     setDraft(groupPieceWeights(grams));
@@ -108,7 +110,7 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
         onOk={confirm}
         okText={copy.confirm}
         cancelText={copy.cancel}
-        okButtonProps={{ 'aria-label': copy.confirm }}
+        okButtonProps={{ 'aria-label': copy.confirm, disabled: hasPendingInput }}
         width={720}
       >
         <Typography.Paragraph type="secondary">{copy.dialogHint}</Typography.Paragraph>
@@ -123,6 +125,12 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
             precision={1}
             placeholder={copy.singleWeight}
             addonAfter="kg"
+            onPressEnter={(event) => {
+              // 回车 = 添加该件；阻止冒泡到外层单据表单的提交。
+              event.preventDefault();
+              event.stopPropagation();
+              add();
+            }}
           />
           <InputNumber
             aria-label={copy.pieceCount}
@@ -137,6 +145,11 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
           />
           <Button onClick={add}>{copy.addPieces}</Button>
         </div>
+        {hasPendingInput && (
+          <Typography.Text type="secondary" role="status">
+            {copy.pendingPieceHint}
+          </Typography.Text>
+        )}
         {error && <Typography.Text type="danger">{error}</Typography.Text>}
         {draft.length === 0 ? (
           <Typography.Text type="secondary">{copy.groupsEmpty}</Typography.Text>
