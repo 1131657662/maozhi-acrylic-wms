@@ -1,25 +1,50 @@
-import { Link, useNavigate } from '@umijs/max';
+import { useState } from 'react';
+import { Link, useSearchParams } from '@umijs/max';
 import { DatabaseOutlined, InfoCircleOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Button, Skeleton, Space, Tooltip, theme } from 'antd';
+import { Button, Segmented, Skeleton, Space, Tooltip, theme } from 'antd';
+import type { StockOverview } from '@wms/contracts';
 import { PageShell } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
-import { spacing } from '../../theme/design-tokens';
-import { OverviewAlerts } from './overview-alerts';
+import { fontSize, spacing } from '../../theme/design-tokens';
+import { OverviewAlerts, OverviewGapNotice, OverviewPendingRow } from './overview-alerts';
+import { OverviewComposition, OverviewComposeDrawer } from './overview-composition';
 import { overviewCopy } from './overview-copy';
-import { overviewTime } from './overview-format';
+import { overviewClock, overviewTime } from './overview-format';
 import { OverviewKpi } from './overview-kpi';
 import { OverviewMovements } from './overview-movements';
-import { OverviewWarehouses } from './overview-warehouse';
+import { OverviewOwners } from './overview-owners';
+import { OverviewReconciliation } from './overview-reconciliation';
+import { OverviewWarehouses, type OverviewGroupView } from './overview-warehouse';
 import { useStockOverview } from './use-stock-overview';
+import type { OverviewView } from './overview-keys';
+
+function viewFrom(search: URLSearchParams): OverviewView {
+  return search.get('view') === 'warehouse' ? 'warehouse' : 'owner';
+}
 
 export function StockOverviewPage() {
-  const query = useStockOverview();
-  const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
+  const view = viewFrom(search);
+  const query = useStockOverview(view);
+  const [compose, setCompose] = useState<OverviewGroupView | null>(null);
+  const switchView = (next: OverviewView) => {
+    const params = new URLSearchParams(search);
+    if (next === 'owner') params.delete('view');
+    else params.set('view', next);
+    setSearch(params, { replace: true });
+  };
   return (
     <PageShell
       title={overviewCopy.title}
       icon={<DatabaseOutlined />}
-      description={overviewCopy.description}
+      description={
+        <>
+          {query.data && (
+            <span data-testid="overview-updated">{`${overviewCopy.updated(overviewClock(query.data.asOf))} · `}</span>
+          )}
+          {overviewCopy.description}
+        </>
+      }
       actions={<OverviewActions refreshing={query.isFetching} reload={() => void query.refetch()} />}
     >
       <div
@@ -31,9 +56,10 @@ export function StockOverviewPage() {
         ) : !query.data ? (
           <OverviewSkeleton />
         ) : (
-          <OverviewContent data={query.data} open={navigate} />
+          <OverviewContent data={query.data} view={view} switchView={switchView} compose={setCompose} />
         )}
       </div>
+      <OverviewComposeDrawer target={compose} close={() => setCompose(null)} />
     </PageShell>
   );
 }
@@ -52,7 +78,17 @@ function OverviewActions({ refreshing, reload }: { refreshing: boolean; reload: 
   );
 }
 
-function OverviewContent({ data, open }: { data: NonNullable<ReturnType<typeof useStockOverview>['data']>; open: (url: string) => void }) {
+function OverviewContent({
+  data,
+  view,
+  switchView,
+  compose,
+}: {
+  data: StockOverview;
+  view: OverviewView;
+  switchView: (next: OverviewView) => void;
+  compose: (group: OverviewGroupView) => void;
+}) {
   const { token } = theme.useToken();
   return (
     <>
@@ -62,8 +98,32 @@ function OverviewContent({ data, open }: { data: NonNullable<ReturnType<typeof u
           <InfoCircleOutlined aria-label={overviewCopy.asOfHint} style={{ marginInlineStart: spacing[8] }} />
         </Tooltip>
       </div>
-      <OverviewKpi data={data} open={open} />
-      <OverviewWarehouses data={data} />
+      <OverviewGapNotice alerts={data.alerts} gapSummary={data.gapSummary} />
+      <OverviewKpi data={data} />
+      <div data-testid="overview-view-switch" style={{ alignItems: 'center', display: 'flex', gap: spacing[16], flexWrap: 'wrap' }}>
+        <Segmented<OverviewView>
+          aria-label={overviewCopy.viewLabel}
+          value={view}
+          onChange={(next) => switchView(next)}
+          options={[
+            { label: overviewCopy.viewOwner, value: 'owner' },
+            { label: overviewCopy.viewWarehouse, value: 'warehouse' },
+          ]}
+        />
+        <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
+          {overviewCopy.asOfHint}
+        </span>
+      </div>
+      {view === 'owner' ? (
+        <OverviewOwners data={data} onCompose={compose} />
+      ) : (
+        <OverviewWarehouses data={data} onCompose={compose} />
+      )}
+      <OverviewPendingRow alerts={data.alerts} asOf={data.asOf} />
+      <div style={styles.twoColumn}>
+        <OverviewComposition items={data.composition} />
+        <OverviewReconciliation data={data.lastMonthReconciliation} />
+      </div>
       <OverviewMovements rows={data.recentMovements} />
       <OverviewAlerts alerts={data.alerts} />
     </>
@@ -75,6 +135,7 @@ function OverviewSkeleton() {
     <div data-testid="overview-loading" role="status" aria-busy="true" aria-label="正在加载库存概览">
       <div style={{ display: 'grid', gap: spacing[16] }}>
         <Skeleton.Input active size="small" style={{ width: 320, height: 16 }} />
+        <Skeleton.Input active size="small" style={{ width: '100%', height: 48 }} />
         <div style={{ display: 'grid', gap: spacing[16], gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           {[0, 1, 2, 3].map((key) => (
             <Skeleton.Node key={key} active style={{ width: '100%', height: 92 }}>
@@ -94,3 +155,7 @@ function OverviewSkeleton() {
     </div>
   );
 }
+
+const styles = {
+  twoColumn: { display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0, 2fr) minmax(260px, 1fr)', minWidth: 0 },
+};

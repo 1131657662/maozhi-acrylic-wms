@@ -16,6 +16,7 @@ function quantity(total: { packages: number | null; weightGrams: number | null }
   );
 }
 
+/** 当前页合计：只加当前页返回字段；分行视图按件/吨，待发与可发不按整款推断。 */
 export function stockTableSummary(rows: readonly WebStockRow[]) {
   const total = stockPageTotals(rows);
   return {
@@ -24,5 +25,19 @@ export function stockTableSummary(rows: readonly WebStockRow[]) {
     weightGrams: display(total.weightGrams, true),
     pending: quantity(total.pending),
     available: quantity(total.available),
+  };
+}
+
+export function stockTableSummaryFor(split: boolean) {
+  return (rows: readonly WebStockRow[]) => {
+    if (!split) return stockTableSummary(rows);
+    const total = stockPageTotals(rows);
+    return {
+      productName: stockPageCopy.pageTotal,
+      packages: `${display(total.packages)} ${stockPageCopy.piecesUnit}`,
+      weightGrams: display(total.weightGrams, true),
+      pending: stockPageCopy.missing,
+      available: stockPageCopy.missing,
+    };
   };
 }

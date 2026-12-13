@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useNavigate } from '@umijs/max';
 import { theme } from 'antd';
 import { type StockOverview } from '@wms/contracts';
 import { Card } from '../../components/ui';
@@ -7,7 +8,8 @@ import { overviewCopy } from './overview-copy';
 import { overviewTonnes, isNegative } from './overview-format';
 import { over90Percent } from './overview-aging';
 
-export function OverviewKpi({ data, open }: { data: StockOverview; open: (url: string) => void }) {
+export function OverviewKpi({ data }: { data: StockOverview }) {
+  const navigate = useNavigate();
   const { totals, aging } = data;
   const pendingEmpty = totals.pending.packages === 0 && totals.pending.weightGrams === 0;
   const availableGap = isNegative(totals.available);
@@ -29,7 +31,7 @@ export function OverviewKpi({ data, open }: { data: StockOverview; open: (url: s
             ? undefined
             : `${overviewTonnes(totals.pending.weightGrams)} ${overviewCopy.tonnesUnit} · 涉及 ${totals.pendingDocumentCount} 张出库单`
         }
-        onClick={() => open(`/stock/as-of?date=${today()}&tab=pending-outbound`)}
+        onClick={() => navigate(`/stock/as-of?date=${today()}&tab=pending-outbound`)}
       />
       <Kpi
         testId="overview-kpi-available"
@@ -47,7 +49,7 @@ export function OverviewKpi({ data, open }: { data: StockOverview; open: (url: s
         label={overviewCopy.kpi.aging}
         value={agingText === '—' ? overviewCopy.noAging : overviewCopy.agingOver90(agingText)}
         sub={overviewCopy.unaging(overviewTonnes(aging.unagingGrams))}
-        onClick={() => open(`/reports/aging?band=over90&cutoffDay=${today()}`)}
+        onClick={() => navigate(`/reports/aging?band=over90&cutoffDay=${today()}`)}
       />
     </div>
   );

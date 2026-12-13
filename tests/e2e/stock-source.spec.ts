@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
-import { sourceStockSchema, tonnes, webStockListSchema } from '@wms/contracts';
+import { sourceStockSchema, tonnes, webStockQueryListSchema } from '@wms/contracts';
 
 async function openStock(page: Page) {
   await page.goto('/stock/query');
@@ -16,7 +16,7 @@ async function expectedErpStock(page: Page) {
 async function aggregateRowTotal(page: Page) {
   const response = await page.request.get('/api/v1/web/lists/stock?scope=inventory&pageSize=50');
   expect(response.ok()).toBeTruthy();
-  return webStockListSchema.parse((await response.json()).data).total;
+  return webStockQueryListSchema.parse((await response.json()).data).total;
 }
 
 test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空表及请求', async ({ page }) => {
@@ -42,7 +42,11 @@ test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空�
   await expect(visibleRows).toHaveCount(Math.min(await aggregateRowTotal(page), 50));
   for (const tableRow of await visibleRows.all()) {
     const identity = await tableRow.getAttribute('data-row-key');
-    const row = expected.items.find((item) => JSON.stringify([item.warehouseCode, item.productCode]) === identity);
+    // 行身份自 P17 起包含货主（仓库 + 货主 + 商品）；来源视图只按仓库 + 商品比对。
+    const parts = JSON.parse(identity ?? '[]') as string[];
+    const warehouseCode = parts[0];
+    const productCode = parts[parts.length - 1];
+    const row = expected.items.find((item) => item.warehouseCode === warehouseCode && item.productCode === productCode);
     expect(row, `Only ERP stock may appear: ${identity}`).toBeDefined();
     if (!row) throw new Error('Visible stock is missing from the ERP-only result');
     await expect(tableRow.getByTestId('stock-row-packages')).toHaveText(String(row.packages));
@@ -132,10 +136,16 @@ test('商品库存空态与无权限：不出现其他用途入口或占位', as
                 pending: { packages: 0, weightGrams: 0 },
                 available: { packages: 0, weightGrams: 0 },
                 productCount: 0,
+                gapRows: 0,
+                gap: { packages: 0, weightGrams: 0 },
+                ownerCount: 0,
+                warehouseCount: 0,
               },
               warehouseFacets: [],
               asOf: '2026-11-14T00:00:00.000Z',
               watermark: '0'.repeat(64),
+              view: 'rows',
+              split: null,
             },
       },
     }),

@@ -1,6 +1,6 @@
-import { expect } from '@playwright/test';
+﻿import { expect } from '@playwright/test';
 import { theme } from 'antd';
-import { webStockListSchema } from '@wms/contracts';
+import { webStockQueryListSchema } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase, inventoryCell } from './inventory-helpers';
 import { revealTableCell } from './column-helpers';
@@ -22,7 +22,7 @@ test('50 行待发/可发仅一次库存列表请求，无逐商品附加请求'
   });
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await page.goto('/stock?product=WL-P&pageSize=50');
-  const expected = webStockListSchema.parse((await (await response).json()).data);
+  const expected = webStockQueryListSchema.parse((await (await response).json()).data);
   await expect(page.getByTestId('stock-pending')).toHaveCount(50);
   await expect(page.getByTestId('stock-available')).toHaveCount(50);
   expect(expected.items.length).toBe(50);
@@ -86,3 +86,4 @@ test('前端直接展示服务端可发值，仅负数维度标红', async ({ pa
   await page.getByTestId('stock-available').focus();
   await expect(page.getByRole('tooltip')).toHaveText('待发超过在库');
 });
+

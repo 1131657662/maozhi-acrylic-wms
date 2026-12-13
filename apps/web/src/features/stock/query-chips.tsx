@@ -1,12 +1,30 @@
 import { Tag, theme } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { WebStockWarehouseFacet } from '@wms/contracts';
+import { tonnes, type WebStockWarehouseFacet } from '@wms/contracts';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { displayProductCode } from '../../lib/product-label';
 import { masterDataKeys } from '../master-data/keys';
 import { spacing } from '../../theme/design-tokens';
 import { bucketCopy } from './bucket-copy';
+import { stockPageCopy } from './stock-copy';
+
+const copy = stockPageCopy;
+
+const AGING_LABELS: Record<string, string> = {
+  '0-30': '0–30 天',
+  '31-60': '31–60 天',
+  '61-90': '61–90 天',
+  '91-180': '91–180 天',
+  over180: '>180 天',
+};
+
+const SPLIT_LABELS: Record<string, string> = {
+  batch: copy.view.splitBatch,
+  grade: copy.view.splitGrade,
+  'batch-grade': copy.view.splitBatchGrade,
+  bucket: copy.view.splitBucket,
+};
 
 /** 生效条件 chips：单个移除或全部清空；条件本身仍以 URL 为准。 */
 export function StockQueryChips({
@@ -24,6 +42,12 @@ export function StockQueryChips({
     enabled: Boolean(params.productCode),
     staleTime: 60_000,
   });
+  const categories = useQuery({
+    ...masterDataKeys.list('categories', { page: 1, pageSize: 200, status: 'active' }),
+    staleTime: 60_000,
+    enabled: Boolean(params.categoryCodes),
+  });
+  const categoryNames = new Map((categories.data?.items ?? []).map((item) => [item.code, item.name]));
   const owners = (params.owner ?? '')
     .split(',')
     .filter(Boolean)
@@ -33,7 +57,8 @@ export function StockQueryChips({
     .filter(Boolean)
     .map((code) => ({ code, name: facets.find((facet) => facet.warehouseCode === code)?.warehouseName ?? code }));
   const remove = (patch: Record<string, string>) => state.change({ ...patch, page: '1' });
-  const chips = [
+  const listCount = (params.productList ?? '').split(/[,\n]/).filter(Boolean).length;
+  const chips: { key: string; text: string; remove: () => void }[] = [
     ...owners.map((owner) => ({
       key: `owner-${owner.code}`,
       text: `货主：${owner.name}`,
@@ -68,6 +93,94 @@ export function StockQueryChips({
             remove: () => remove({ productCode: '' }),
           },
         ]
+      : []),
+    ...(params.productCodes
+      ? [
+          {
+            key: 'product-codes',
+            text: `多选商品：${params.productCodes.split(',').filter(Boolean).length} 个`,
+            remove: () => remove({ productCodes: '', productMode: '' }),
+          },
+        ]
+      : []),
+    ...(params.keyword
+      ? [
+          {
+            key: 'keyword',
+            text: `${params.exact === '1' || params.exact === 'true' ? '精确' : '包含'}：${params.keyword}`,
+            remove: () => remove({ keyword: '' }),
+          },
+        ]
+      : []),
+    ...(params.externalCode ? [{ key: 'external-code', text: `业务编码：${params.externalCode}`, remove: () => remove({ externalCode: '' }) }] : []),
+    ...(params.productModel ? [{ key: 'product-model', text: `型号：${params.productModel}`, remove: () => remove({ productModel: '' }) }] : []),
+    ...(params.categoryCodes
+      ? [
+          {
+            key: 'category',
+            text: `品类：${params.categoryCodes
+              .split(',')
+              .filter(Boolean)
+              .map((code) => categoryNames.get(code) ?? code)
+              .join('、')}`,
+            remove: () => remove({ categoryCodes: '' }),
+          },
+        ]
+      : []),
+    ...(params.packagingTraits ? [{ key: 'packaging', text: `包装特征：${params.packagingTraits}`, remove: () => remove({ packagingTraits: '' }) }] : []),
+    ...(params.packageColors ? [{ key: 'package-color', text: `包装颜色：${params.packageColors}`, remove: () => remove({ packageColors: '' }) }] : []),
+    ...(params.units ? [{ key: 'unit', text: `单位：${params.units}`, remove: () => remove({ units: '' }) }] : []),
+    ...(params.attributes
+      ? [{ key: 'attributes', text: '商品属性：已按货主配置筛选', remove: () => remove({ attributes: '' }) }]
+      : []),
+    ...(params.batchNo ? [{ key: 'batch', text: `批号：${params.batchNo}`, remove: () => remove({ batchNo: '' }) }] : []),
+    ...(params.grade ? [{ key: 'grade', text: `等级：${params.grade}`, remove: () => remove({ grade: '' }) }] : []),
+    ...(params.packagesMin ? [{ key: 'packages-min', text: `包数 ≥ ${params.packagesMin}`, remove: () => remove({ packagesMin: '' }) }] : []),
+    ...(params.packagesMax ? [{ key: 'packages-max', text: `包数 ≤ ${params.packagesMax}`, remove: () => remove({ packagesMax: '' }) }] : []),
+    ...(params.weightGramsMin
+      ? [{ key: 'weight-min', text: `吨数 ≥ ${tonnes(Number(params.weightGramsMin))}`, remove: () => remove({ weightGramsMin: '' }) }]
+      : []),
+    ...(params.weightGramsMax
+      ? [{ key: 'weight-max', text: `吨数 ≤ ${tonnes(Number(params.weightGramsMax))}`, remove: () => remove({ weightGramsMax: '' }) }]
+      : []),
+    ...(params.agingBucket
+      ? [{ key: 'aging', text: `库龄：${AGING_LABELS[params.agingBucket] ?? params.agingBucket}`, remove: () => remove({ agingBucket: '' }) }]
+      : []),
+    ...(params.hasUnaging === '1' ? [{ key: 'unaging', text: '只看不可归龄', remove: () => remove({ hasUnaging: '' }) }] : []),
+    ...(params.lastMovementFrom || params.lastMovementTo
+      ? [
+          {
+            key: 'last-movement',
+            text: `最近变动：${params.lastMovementFrom || '不限'} 至 ${params.lastMovementTo || '不限'}`,
+            remove: () => remove({ lastMovementFrom: '', lastMovementTo: '' }),
+          },
+        ]
+      : []),
+    ...(params.hasPending === '1' ? [{ key: 'has-pending', text: '只看有待发', remove: () => remove({ hasPending: '' }) }] : []),
+    ...(params.hasStock === '1' ? [{ key: 'has-stock', text: '仅看有库存', remove: () => remove({ hasStock: '' }) }] : []),
+    ...(params.zeroStock === '1' ? [{ key: 'zero-stock', text: '只看零余额', remove: () => remove({ zeroStock: '' }) }] : []),
+    ...(params.negativeStock === '1' ? [{ key: 'negative-stock', text: '只看负库存', remove: () => remove({ negativeStock: '' }) }] : []),
+    ...(params.planGap === '1' ? [{ key: 'plan-gap', text: '只看计划缺口', remove: () => remove({ planGap: '' }) }] : []),
+    ...(listCount > 0
+      ? [
+          {
+            key: 'product-list',
+            text: `清单${params.listMode === 'exclude' ? '排除' : '匹配'}：${listCount} 项`,
+            remove: () => remove({ productList: '', listMode: '' }),
+          },
+        ]
+      : []),
+    ...(params.view && params.view !== 'rows'
+      ? [
+          {
+            key: 'view',
+            text: `视图：${params.view === 'by-product' ? copy.view.product : copy.view.warehouse}`,
+            remove: () => remove({ view: '' }),
+          },
+        ]
+      : []),
+    ...(params.split
+      ? [{ key: 'split', text: `分行：${SPLIT_LABELS[params.split] ?? params.split}`, remove: () => remove({ split: '' }) }]
       : []),
     ...(params.layer && params.layer !== 'all'
       ? [
