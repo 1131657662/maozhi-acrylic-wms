@@ -473,6 +473,11 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
     await expect(page.getByTestId('stock-gap-drawer')).toHaveCount(0);
   }
 
+  // 缺口分支会带 planGap=1；进入综合搜索前回到干净条件，避免与精确搜索 AND 成 0 行。
+  await page.goto('/stock/query?pageSize=20');
+  await expect.poll(() => new URL(page.url()).searchParams.has('planGap')).toBe(false);
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+
   // 综合搜索：整值精确 + 逗号多项写入 URL，chips 可单个移除。
   const filters = page.getByTestId('list-filters');
   await filters.getByLabel('综合搜索').fill('WL-P000000');
