@@ -2,7 +2,7 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { useFormErrors } from '../../components/use-form-errors';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useState } from 'react';
-import { Form, Alert, Button, Drawer, Space } from 'antd';
+import { Form, Alert, Button, Checkbox, Drawer, Space } from 'antd';
 import { ProDescriptions, ProForm, ProFormDigit } from '@ant-design/pro-components';
 import { publicStocktakeLinesSchema, type PublicStocktakeLine, type SaveBucketReading } from '@wms/contracts';
 import { gramsToKilograms } from '../document-lines/measure-format';
@@ -27,14 +27,17 @@ function BucketReadingForm({
   line,
   bucket,
   onClose,
+  onSaved,
 }: {
   id: string;
   line: VisibleLine;
   bucket: BucketKey;
   onClose: () => void;
+  onSaved?: (advance: boolean) => void;
 }) {
   const [current, setCurrent] = useState<VisibleLine>(line);
   const [reloadError, setReloadError] = useState('');
+  const [zeroConfirmed, setZeroConfirmed] = useState(false);
   const { mutateAsync: save, isPending: isSaving, error: saveError } = useSaveBucketReading();
   const [form] = Form.useForm();
   const draft = useFormDraft(
@@ -44,6 +47,8 @@ function BucketReadingForm({
   );
   const lock = useSubmitLock();
   useFormErrors(saveError, form);
+  const pieces = Form.useWatch('pieces', form);
+  const zeroEntered = pieces !== undefined && pieces !== null && Number(pieces) === 0;
 
   async function refresh() {
     try {
@@ -65,7 +70,7 @@ function BucketReadingForm({
     }
   }
 
-  async function submit(v: { pieces: number }) {
+  async function submit(v: { pieces: number }, advance = false) {
     try {
       const input: SaveBucketReading = {
         ownerCode: bucket.ownerCode,
@@ -78,7 +83,8 @@ function BucketReadingForm({
       };
       await save({ id, input });
       draft.saved();
-      onClose();
+      if (advance && onSaved) onSaved(true);
+      else onClose();
       return true;
     } catch {
       return false;
@@ -128,9 +134,26 @@ function BucketReadingForm({
           disabled={lock.busy || isSaving}
           initialValues={line.actual ? { pieces: line.actual.packages } : {}}
           submitter={{
-            submitButtonProps: lock.button,
+            submitButtonProps: { ...lock.button, disabled: lock.busy || isSaving || (zeroEntered && !zeroConfirmed) },
             resetButtonProps: false,
             searchConfig: { submitText: lock.text('保存实盘') },
+            render: (_, dom) => (
+              <Space key="submitter" size={8}>
+                {dom}
+                <Button
+                  key="advance"
+                  disabled={lock.busy || isSaving || (zeroEntered && !zeroConfirmed)}
+                  onClick={() =>
+                    void form
+                      .validateFields()
+                      .then((values) => lock.run(() => submit(values, true)))
+                      .catch(() => undefined)
+                  }
+                >
+                  保存并录下一行
+                </Button>
+              </Space>
+            ),
           }}
         >
           <ProFormDigit
@@ -140,6 +163,14 @@ function BucketReadingForm({
             fieldProps={{ min: 0, max: 2147483647, precision: 0, autoFocus: true }}
           />
         </ProForm>
+        {zeroEntered && (
+          <div data-testid="stocktake-bucket-zero-confirm" style={{ display: 'grid', gap: 8 }}>
+            <Alert type="warning" showIcon title="请先核对该桶实盘件数为零。" />
+            <Checkbox checked={zeroConfirmed} onChange={(event) => setZeroConfirmed(event.target.checked)}>
+              已确认该桶现场为零
+            </Checkbox>
+          </div>
+        )}
       </Space>
     </Drawer>
   );
@@ -149,11 +180,13 @@ export function BucketReadingDrawer({
   id,
   line,
   onClose,
+  onSaved,
 }: {
   id: string;
   line: PublicStocktakeLine;
   onClose: () => void;
+  onSaved?: (advance: boolean) => void;
 }) {
   if (line.visibility !== 'visible' || !line.bucket) return null;
-  return <BucketReadingForm id={id} line={line} bucket={line.bucket} onClose={onClose} />;
+  return <BucketReadingForm id={id} line={line} bucket={line.bucket} onClose={onClose} onSaved={onSaved} />;
 }

@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from 'antd';
 import { stocktakeKeys } from './keys';
 import { StocktakePostDrawer } from './post-drawer';
+import { stocktakePageCopy as copy } from './copy';
 
-export function StocktakePostPanel({ id }: { id: string }) {
+export function StocktakePostPanel({ id, onViewUnrecorded }: { id: string; onViewUnrecorded?: () => void }) {
   const [open, setOpen] = useState(false);
   const {
     data: preview,
@@ -20,12 +21,21 @@ export function StocktakePostPanel({ id }: { id: string }) {
   return (
     <>
       <Button type="primary" loading={isLoading} onClick={() => void show()}>
-        核对差异并回写
+        {copy.actionBar.post}
       </Button>
       {previewError && (
         <RequestError type="error" error={previewError} description="预览未载入，未执行回写。请重试。" />
       )}
-      {open && preview && <StocktakePostDrawer initial={preview} onClose={() => setOpen(false)} />}
+      {open && preview && (
+        <StocktakePostDrawer
+          initial={preview}
+          onClose={() => setOpen(false)}
+          onViewUnrecorded={() => {
+            setOpen(false);
+            onViewUnrecorded?.();
+          }}
+        />
+      )}
     </>
   );
 }

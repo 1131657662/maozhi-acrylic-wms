@@ -28,6 +28,9 @@ export const exceptionPageCopy = {
   chipReason: (name: string) => `原因：${name}`,
   chipProduct: (keyword: string) => `商品：${keyword}`,
   summary: (packages: number, total: number) => `有效包数 ${packages} 包（不含已作废）· 共 ${total} 条`,
+  statusCounts: (active: number | undefined, voided: number | undefined) =>
+    `已登记 ${active ?? '—'} 条 · 已作废 ${voided ?? '—'} 条`,
+  badRange: '日期范围已按开始/结束自动纠正；请核对后再查询。',
   total: (count: number) => `共 ${count} 条`,
   emptyMonth: '本月暂无异常包记录',
   emptyFiltered: '没有符合条件的记录',
@@ -61,6 +64,7 @@ export const exceptionPageCopy = {
   voidReasonRequired: '请填写作废原因',
   voidSummary: '记录摘要',
   voidNoStock: '记录保留为已作废，不能恢复；库存不变',
+  voidImpact: (packages: number) => `作废后有效包数减少 ${packages} 包；实际库存与出库不受影响。`,
   confirmVoid: '确认作废',
   cancel: '取消',
   dateRequired: '请选择异常发生日期',

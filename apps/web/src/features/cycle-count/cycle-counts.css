@@ -47,6 +47,33 @@
   color: var(--wms-color-text-secondary);
 }
 
+.cycle-lines-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.cycle-impact-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--wms-space-4) var(--wms-space-16);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  margin-block: var(--wms-space-8);
+}
+
+.cycle-impact-list dt {
+  color: var(--wms-color-text-secondary);
+}
+
+.cycle-impact-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .cycle-count-detail-page {
   min-height: calc(100dvh - 120px);
 }

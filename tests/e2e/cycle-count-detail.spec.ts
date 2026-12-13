@@ -142,6 +142,16 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
   await expect(kpi.getByTestId('cycle-kpi-changed-value')).toHaveText(/^2\s*行$/);
   await expect(kpi.getByTestId('cycle-kpi-delta-value')).toHaveText(/\+1\s*包\s*\+0\.3000\s*吨/);
 
+  // P17：全部/未盘/有差异 服务端筛选只收窄明细，KPI 仍按整单统计。
+  const lineFilter = page.getByTestId('cycle-line-filter');
+  await lineFilter.getByText(/^未盘/).click();
+  await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(0);
+  await expect(kpi.getByTestId('cycle-kpi-changed-value')).toHaveText(/^2\s*行$/);
+  await lineFilter.getByText(/^有差异/).click();
+  await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(2);
+  await lineFilter.getByText(/^全部/).click();
+  await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(3);
+
   // 进行中底部操作条：左进度/锁格，右“更多”+ 唯一 primary。
   const footer = page.getByTestId('cycle-count-action-bar');
   await expect(footer).toContainText('已录 3 / 3 行；回写后释放 3 个库存格');

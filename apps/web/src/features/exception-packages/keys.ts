@@ -15,6 +15,18 @@ export function useExceptionPackages(params: Record<string, string>, enabled = t
   return useQuery({ ...exceptionPackageKeys.list(params), enabled, placeholderData: (previous) => previous });
 }
 
+/**
+ * 状态条数：不新增接口，用同一列表接口按 `status` 各取 1 行拿 total。
+ * 三个页签共用当前筛选（日期/货主/仓库/原因/关键词），不含分页与页签自身 status。
+ */
+export function useExceptionPackageStatusCounts(params: Record<string, string>) {
+  const base: Record<string, string> = { ...params, page: '1', pageSize: '1' };
+  delete base.status;
+  const active = useQuery(exceptionPackageKeys.list({ ...base, status: 'active' }));
+  const voided = useQuery(exceptionPackageKeys.list({ ...base, status: 'voided' }));
+  return { active: active.data?.total, voided: voided.data?.total };
+}
+
 function useInvalidate() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: exceptionPackageKeys._def });

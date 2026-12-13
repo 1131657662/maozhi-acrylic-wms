@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@umijs/max';
-import { Alert, App, AutoComplete, Col, Drawer, Form, Row, Typography } from 'antd';
+import { Link, useNavigate } from '@umijs/max';
+import { Alert, App, AutoComplete, Button, Col, Drawer, Form, Row, Typography } from 'antd';
 import {
   ProForm,
   ProFormDatePicker,
@@ -72,6 +72,10 @@ export function CreateCycleCountDrawer({
   const warehouseCode = Form.useWatch('warehouseCode', form);
   const layer = (Form.useWatch('inventoryLayer', form) as Layer | undefined) ?? 'aggregate';
   const scopeKind = (Form.useWatch('scopeKind', form) as ScopeKind | undefined) ?? 'area';
+  const cycleTypeValue = (Form.useWatch('cycleType', form) as keyof typeof cycleTypeLabels | undefined) ?? 'monthly';
+  const scopeAreaValue = Form.useWatch('scopeArea', form) as string | undefined;
+  const samplePercentValue = Form.useWatch('samplePercent', form) as number | undefined;
+  const productCodesValue = (Form.useWatch('productCodes', form) as string[] | undefined) ?? [];
   const areas = useRoughLocationOptions(warehouseCode);
   const warehouse = useMasterItem('warehouses', warehouseCode);
   const activeTake = useQuery({ ...stocktakeKeys.active, refetchOnMount: 'always' });
@@ -84,6 +88,14 @@ export function CreateCycleCountDrawer({
     const take = (activeTake.data?.items ?? []).some((item) => item.warehouseCode === warehouseCode);
     const cycle = (activeCycle.data?.items ?? []).some((item) => item.warehouseCode === warehouseCode);
     return take || cycle;
+  }, [warehouseCode, activeTake.data, activeCycle.data]);
+  const conflictRow = useMemo(() => {
+    if (!warehouseCode) return undefined;
+    const take = (activeTake.data?.items ?? []).find((item) => item.warehouseCode === warehouseCode);
+    if (take) return { to: `/stocktakes/${take.id}`, label: copy.createForm.conflictTake(take.number) };
+    const cycle = (activeCycle.data?.items ?? []).find((item) => item.warehouseCode === warehouseCode);
+    if (cycle) return { to: `/cycle-counts/${cycle.id}`, label: copy.createForm.conflictCycle(cycle.number) };
+    return undefined;
   }, [warehouseCode, activeTake.data, activeCycle.data]);
   const conflictName = useMemo(() => {
     if (!conflict || !warehouseCode) return '';
@@ -135,13 +147,20 @@ export function CreateCycleCountDrawer({
     >
       <Alert type="info" showIcon title={copy.lockedHint} />
       {conflict && (
-        <Alert
-          type="warning"
-          showIcon
-          data-testid="cycle-create-conflict"
-          style={{ marginBlockStart: spacing[8] }}
-          title={copy.createForm.conflict(conflictName)}
-        />
+        <div data-testid="cycle-create-conflict" style={{ marginBlockStart: spacing[8] }}>
+          <Alert
+            type="warning"
+            showIcon
+            title={copy.createForm.conflict(conflictName)}
+            action={
+              conflictRow ? (
+                <Link to={conflictRow.to}>
+                  <Button size="small">{copy.createForm.conflictLink}</Button>
+                </Link>
+              ) : undefined
+            }
+          />
+        </div>
       )}
       {create.error && (
         <RequestError type="error" error={create.error} description={copy.createForm.keepInput} />
@@ -283,6 +302,26 @@ export function CreateCycleCountDrawer({
             />
           </Col>
         </Row>
+        <div data-testid="cycle-create-check" style={{ marginBlockStart: spacing[8] }}>
+          <Typography.Text strong>{copy.createForm.checkTitle}</Typography.Text>
+          <dl className="cycle-impact-list">
+            <dt>{copy.createForm.checkWarehouse}</dt>
+            <dd>{(warehouse.data?.name ?? conflictName) || '—'}</dd>
+            <dt>{copy.createForm.checkLayer}</dt>
+            <dd>{layer === 'bucket' ? copy.layerBucket : copy.layerAggregate}</dd>
+            <dt>{copy.createForm.checkCycleType}</dt>
+            <dd>{cycleTypeLabels[cycleTypeValue]}</dd>
+            <dt>{copy.createForm.checkScope}</dt>
+            <dd>
+              {scopeKind === 'area'
+                ? copy.scopeArea(scopeAreaValue ?? '—')
+                : scopeKind === 'sample'
+                  ? copy.scopeSample(samplePercentValue ?? 0)
+                  : copy.scopeProducts(productCodesValue.length)}
+            </dd>
+          </dl>
+          <Typography.Text type="secondary">{copy.createForm.checkLoop}</Typography.Text>
+        </div>
       </ProForm>
     </Drawer>
   );

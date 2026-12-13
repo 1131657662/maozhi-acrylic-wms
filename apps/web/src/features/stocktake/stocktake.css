@@ -1,0 +1,156 @@
+/* 库存盘点：进行中摘要、吸底操作条与表格密度；宽度/间距只用 token 变量。 */
+.stocktake-summary-rows {
+  display: grid;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+
+.stocktake-summary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--wms-space-16);
+  min-width: 0;
+  padding-block: var(--wms-space-8);
+  border-top: 1px solid var(--wms-color-border);
+}
+
+.stocktake-summary-row:first-child {
+  border-top: none;
+}
+
+.stocktake-summary-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+
+.stocktake-summary-meta {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  overflow-wrap: anywhere;
+}
+
+.stocktake-summary-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-4);
+  min-width: 0;
+}
+
+.stocktake-summary-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+
+.stocktake-detail-page {
+  min-height: calc(100dvh - 120px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.stocktake-detail-page > * {
+  min-width: 0;
+}
+
+.stocktake-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.stocktake-lines-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.stocktake-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-16);
+  min-height: 64px;
+  margin-block-start: auto;
+  padding-block: var(--wms-space-8);
+  padding-inline: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border-top: 1px solid var(--wms-color-border);
+}
+
+.stocktake-action-bar > span {
+  color: var(--wms-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.stocktake-action-bar-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--wms-space-8);
+}
+
+.stocktake-create-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--wms-space-16);
+  align-items: start;
+  min-width: 0;
+}
+
+.stocktake-impact-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.stocktake-impact-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--wms-space-8) var(--wms-space-16);
+  min-width: 0;
+  font-size: var(--wms-font-size-body);
+  line-height: var(--wms-line-height-body);
+}
+
+.stocktake-impact-list dt {
+  color: var(--wms-color-text-secondary);
+}
+
+.stocktake-impact-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1440px) {
+  .stocktake-create-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1200px) {
+  .stocktake-summary-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .stocktake-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

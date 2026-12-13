@@ -52,6 +52,7 @@ export function VoidExceptionPackageDrawer({ row, onClose }: { row: ExceptionPac
           { key: 'reason', label: copy.reasonColumn, children: exceptionPackageReasonLabels[row.reason] },
         ]}
       />
+      <Alert type="info" showIcon title={copy.voidImpact(row.packages)} />
       <Alert type="warning" showIcon title={copy.voidNoStock} />
       {voidPackage.error && (
         <RequestError

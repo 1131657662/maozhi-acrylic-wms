@@ -199,3 +199,44 @@ test('B3a HTTP 异键并发、422、过期预览、默认阻断无写入', async
     await db.close();
   }
 });
+
+test('P17 盘点列表：筛选外的进行中摘要、状态页签与只看未盘', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  let take: Awaited<ReturnType<typeof takeFor>> | undefined;
+  try {
+    const cell = await countCell(db);
+    take = await takeFor(page, cell.warehouseCode);
+    // 列表被筛到「已完成」时，进行中摘要仍逐仓显示该仓与在办单。
+    await page.goto('/stocktakes?status=completed');
+    const summary = page.getByTestId('stocktake-inprogress-summary');
+    await expect(summary).toBeVisible();
+    const row = page.getByTestId('stocktake-inprogress-row').filter({ hasText: cell.name });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(take.number);
+    await expect(row).toContainText('未盘');
+
+    // 页签写 URL，并回到该单据。
+    await page.getByRole('tab', { name: '进行中' }).click();
+    await expect(page).toHaveURL(/status=counting/);
+    await row.getByRole('link', { name: '继续盘点' }).click();
+    await expect(page).toHaveURL(`/stocktakes/${take.id}`);
+
+    // 4 KPI + 只看未盘：筛选只收窄明细，统计仍为整单。
+    await expect(page.getByTestId('stocktake-kpi')).toBeVisible();
+    await expect(page.getByTestId('stocktake-kpi-progress')).toContainText(`0 / ${take.lineCount}`);
+    await expect(page.getByTestId('stocktake-kpi-changed')).toContainText(`0${take.inventoryLayer === 'bucket' ? '桶' : '行'}`);
+    await page.getByTestId('stocktake-line-filter').getByText(/只看未盘/).click();
+    await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(take.lineCount);
+    await page.getByTestId('stocktake-line-filter').getByText(/^全部/).click();
+    await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(take.lineCount);
+    console.log('P17_STOCKTAKE_LIST', JSON.stringify({ summaryRow: true, filter: true }));
+  } finally {
+    if (take)
+      await post(page, `/stocktakes/${take.id}/void`, {
+        expectedRevision: take.revision,
+        reason: 'P17 盘点列表用例收尾',
+      }).catch(() => {});
+    await db.close();
+  }
+});

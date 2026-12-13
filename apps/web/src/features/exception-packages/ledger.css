@@ -26,3 +26,17 @@
 .exceptions-ledger .ant-table-tbody > tr.exception-voided-row > td {
   color: var(--wms-color-text-secondary);
 }
+
+.exceptions-ledger .exceptions-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-16);
+  min-width: 0;
+  padding-block: var(--wms-space-8);
+  padding-inline: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+}

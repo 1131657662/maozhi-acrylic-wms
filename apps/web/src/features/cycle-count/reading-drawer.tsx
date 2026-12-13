@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Drawer, Form } from 'antd';
+import { Alert, Button, Drawer, Form, Space } from 'antd';
 import { ProForm, ProFormDigit } from '@ant-design/pro-components';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
 import { cycleCountLineSchema, tonnes, type CycleCountLine } from '@wms/contracts';
@@ -24,10 +24,12 @@ export function CycleReadingDrawer({
   id,
   line,
   onClose,
+  onSaved,
 }: {
   id: string;
   line: CycleCountLine;
   onClose: () => void;
+  onSaved?: (advance: boolean) => void;
 }) {
   const [current, setCurrent] = useState(line);
   const [refreshError, setRefreshError] = useState<unknown>(null);
@@ -54,7 +56,7 @@ export function CycleReadingDrawer({
       setRefreshError(error);
     }
   }
-  async function submit(values: Values) {
+  async function submit(values: Values, advance = false) {
     try {
       await save.mutateAsync({
         id,
@@ -66,7 +68,8 @@ export function CycleReadingDrawer({
         },
       });
       draft.saved();
-      onClose();
+      if (advance && onSaved) onSaved(true);
+      else onClose();
       return true;
     } catch {
       return false;
@@ -122,6 +125,23 @@ export function CycleReadingDrawer({
           submitButtonProps: lock.button,
           resetButtonProps: false,
           searchConfig: { submitText: lock.text('保存实盘') },
+          render: (_, dom) => (
+            <Space key="submitter" size={8}>
+              {dom}
+              <Button
+                key="advance"
+                disabled={lock.busy || save.isPending}
+                onClick={() =>
+                  void form
+                    .validateFields()
+                    .then((values) => lock.run(() => submit(values, true)))
+                    .catch(() => undefined)
+                }
+              >
+                {copy.reading.saveAndNext}
+              </Button>
+            </Space>
+          ),
         }}
       >
         <ProFormDigit
