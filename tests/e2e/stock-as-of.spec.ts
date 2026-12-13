@@ -48,6 +48,12 @@ interface Seeded {
   name: string;
 }
 
+/** 用例自带的货主：所有断言按该货主收窄，只校验本夹具数据。 */
+interface SeedOwner {
+  code: string;
+  name: string;
+}
+
 interface SeedContext {
   products: Seeded[];
   owners: string[];
@@ -69,7 +75,7 @@ async function seedAsOf(db: Database, rows: SeedInput[]): Promise<SeedContext> {
         VALUES(?,?,1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
         [ownerCode, row.ownerName],
       );
-      context.owners.push(ownerCode);
+      if (!context.owners.includes(ownerCode)) context.owners.push(ownerCode);
     }
     const warehouseCode = row.warehouseCode ?? 'DEMO-WH';
     if (row.warehouseCode) {
@@ -77,7 +83,7 @@ async function seedAsOf(db: Database, rows: SeedInput[]): Promise<SeedContext> {
         'INSERT IGNORE INTO master_warehouses(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
         [warehouseCode, row.warehouseName ?? row.warehouseCode],
       );
-      context.warehouses.push(warehouseCode);
+      if (!context.warehouses.includes(warehouseCode)) context.warehouses.push(warehouseCode);
     }
     const code = row.code ?? `ASOF-${randomUUID().slice(0, 8)}`;
     if (!row.code)
@@ -96,20 +102,51 @@ async function seedAsOf(db: Database, rows: SeedInput[]): Promise<SeedContext> {
   return context;
 }
 
-/** 收尾：删掉本用例新增的流水/商品/货主/仓库，避免污染同一测试库里的其他 spec。 */
-async function cleanupSeed(context: SeedContext): Promise<void> {
+interface CleanupDocuments {
+  /** 本用例创建的待确认入库单：先删行/单，再删商品，避免 inbound_lines 的商品外键。 */
+  receiptIds?: string[];
+  /** 本用例创建的出库计划：先删依赖单据的关联表/行/单，再删商品。 */
+  orderIds?: string[];
+}
+
+/**
+ * 收尾：按外键依赖顺序删掉本用例新增的单据/流水/商品/货主/仓库。
+ * 商品被 inbound_lines/outbound_lines 等以 ON DELETE RESTRICT 引用，必须先清单据再删商品。
+ */
+async function cleanupSeed(context: SeedContext, documents: CleanupDocuments = {}): Promise<void> {
   const db = e2eDatabase();
   const marks = (items: unknown[]) => items.map(() => '?').join(',');
+  const codes = context.products.map((item) => item.code);
+  const receiptIds = documents.receiptIds ?? [];
+  const orderIds = documents.orderIds ?? [];
   try {
-    if (context.products.length) {
+    if (codes.length) {
+      // 1) 流水同时引用入库单/出库单，先删流水。
       await db.run(
-        `DELETE FROM stock_journal WHERE product_code IN (${marks(context.products)})`,
-        context.products.map((item) => item.code),
+        `DELETE FROM stock_journal WHERE product_code IN (${marks(codes)})`,
+        codes,
       );
-      await db.run(
-        `DELETE FROM master_products WHERE code IN (${marks(context.products)})`,
-        context.products.map((item) => item.code),
-      );
+      // 2) 入库：明细行（商品外键）→ 单据头。
+      await db.run(`DELETE FROM inbound_lines WHERE product_code IN (${marks(codes)})`, codes);
+      if (receiptIds.length) {
+        await db.run(`DELETE FROM inbound_lines WHERE receipt_id IN (${marks(receiptIds)})`, receiptIds);
+        await db.run(`DELETE FROM inbound_receipts WHERE id IN (${marks(receiptIds)})`, receiptIds);
+      }
+      // 3) 出库：依赖单据的关联表 → 明细行 → 单据头（车辆使用记录等同样 ON DELETE RESTRICT）。
+      if (orderIds.length) {
+        await db.run(`DELETE FROM vehicle_document_uses WHERE document_id IN (${marks(orderIds)})`, orderIds);
+        await db.run(`DELETE FROM outbound_plan_exposures WHERE plan_id IN (${marks(orderIds)})`, orderIds);
+        await db.run(`DELETE FROM outbound_line_closures WHERE order_id IN (${marks(orderIds)})`, orderIds);
+        await db.run(`DELETE FROM outbound_pending_items WHERE order_id IN (${marks(orderIds)})`, orderIds);
+        await db.run(`DELETE FROM outbound_plan_changes WHERE order_id IN (${marks(orderIds)})`, orderIds);
+      }
+      await db.run(`DELETE FROM outbound_lines WHERE product_code IN (${marks(codes)})`, codes);
+      if (orderIds.length) {
+        await db.run(`DELETE FROM outbound_lines WHERE order_id IN (${marks(orderIds)})`, orderIds);
+        await db.run(`DELETE FROM outbound_orders WHERE id IN (${marks(orderIds)})`, orderIds);
+      }
+      // 4) 商品档案。
+      await db.run(`DELETE FROM master_products WHERE code IN (${marks(codes)})`, codes);
     }
     if (context.owners.length) await db.run(`DELETE FROM master_owners WHERE code IN (${marks(context.owners)})`, context.owners);
     if (context.warehouses.length)
@@ -129,10 +166,19 @@ async function seedAndClose(rows: SeedInput[]): Promise<SeedContext> {
 }
 
 /** 批量夹具（>200 行场景）：一条多值 INSERT 写商品与流水，避免逐行往返拖慢用例。 */
-async function seedManyAndClose(count: number, effectiveDate: string, prefix: string): Promise<SeedContext> {
+async function seedManyAndClose(
+  count: number,
+  effectiveDate: string,
+  prefix: string,
+  owner: SeedOwner,
+): Promise<SeedContext> {
   const db = e2eDatabase();
   try {
-    const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+    await db.run(
+      `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+      VALUES(?,?,1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+      [owner.code, owner.name],
+    );
     const codes = Array.from({ length: count }, (_, index) => `${prefix}${String(index).padStart(3, '0')}`);
     const names = codes.map((_, index) => `${prefix}商品 ${index + 1}`);
     const productValues = codes
@@ -144,7 +190,7 @@ async function seedManyAndClose(count: number, effectiveDate: string, prefix: st
     await db.run(
       `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
       VALUES ${productValues}`,
-      codes.flatMap((code, index) => [code, owner, names[index]]),
+      codes.flatMap((code, index) => [code, owner.code, names[index]]),
     );
     const journalValues = codes
       .map(() => `('DEMO-WH',?,?,1,'0.1000',UTC_TIMESTAMP(3),'as_of_fixture',?,'business_date')`)
@@ -152,9 +198,13 @@ async function seedManyAndClose(count: number, effectiveDate: string, prefix: st
     await db.run(
       `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
       VALUES ${journalValues}`,
-      codes.flatMap((code) => [owner, code, effectiveDate]),
+      codes.flatMap((code) => [owner.code, code, effectiveDate]),
     );
-    return { products: codes.map((code, index) => ({ code, name: names[index]! })), owners: [], warehouses: [] };
+    return {
+      products: codes.map((code, index) => ({ code, name: names[index]! })),
+      owners: [owner.code],
+      warehouses: [],
+    };
   } finally {
     await db.close();
   }
@@ -283,6 +333,8 @@ test('截止库存范围写 URL：刷新与浏览器返回恢复同一范围，�
 test('KPI/汇总/明细：4 项指标、按货主与按仓库汇总列、服务端分页合计不受当前页影响', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -6);
+  // 断言只针对本用例的货主：同测试库其他 spec 在相同日期上的库存不参与统计。
+  const owner: SeedOwner = { code: 'ASOF-OWNER-PAGE', name: '截止分页货主' };
   const context = await seedAndClose(
     Array.from({ length: 55 }, (_, index) => ({
       name: `截止分页商品 ${String(index + 1).padStart(2, '0')}`,
@@ -290,10 +342,12 @@ test('KPI/汇总/明细：4 项指标、按货主与按仓库汇总列、服务�
       tonnes: '0.1000',
       effectiveDate: mid,
       model: 'ASOF-PAGE',
+      ownerCode: owner.code,
+      ownerName: owner.name,
     })),
   );
   try {
-    await openPage(page, `?date=${mid}&pageSize=50&sortBy=packages&direction=desc`);
+    await openPage(page, `?date=${mid}&owner=${owner.code}&pageSize=50&sortBy=packages&direction=desc`);
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
     await expect(page.getByTestId('as-of-kpi-onHand-sub')).toHaveText('55 包');
     await expect(page.getByTestId('as-of-kpi-scope-value')).toHaveText('1 个货主 · 55 款');
@@ -305,7 +359,7 @@ test('KPI/汇总/明细：4 项指标、按货主与按仓库汇总列、服务�
     const summaryRows = page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]');
     await expect(summaryRows).toHaveCount(1);
     const cells = summaryRows.first().locator('td');
-    await expect(cells.nth(0)).toHaveText('合成货主');
+    await expect(cells.nth(0)).toHaveText(owner.name);
     await expect(cells.nth(1)).toHaveText('1');
     await expect(cells.nth(2)).toHaveText('55');
     await expect(cells.nth(3)).toHaveText('55');
@@ -344,6 +398,8 @@ test('待确认入库/出库独立页签：按业务日期列出未入账单据�
   const context = await seedAndClose([
     { name: '截止验收商品 · 待确认', packages: 1, tonnes: '0.3025', effectiveDate: mid },
   ]);
+  let receiptId: string | undefined;
+  let orderId: string | undefined;
   try {
     const productCode = context.products[0]!.code;
     const receipt = await post(page, '/inbound', {
@@ -353,7 +409,9 @@ test('待确认入库/出库独立页签：按业务日期列出未入账单据�
       lines: [{ productCode, packages: 3, weightGrams: 907500 }],
     });
     expect(receipt.status()).toBe(200);
-    const receiptNo = (await receipt.json()).data.receiptNo as string;
+    const receiptBody = (await receipt.json()).data as { id: string; receiptNo: string };
+    receiptId = receiptBody.id;
+    const receiptNo = receiptBody.receiptNo;
     const plan = await post(page, '/outbound', {
       customerCode: 'DEMO-CUST-1',
       warehouseCode: 'DEMO-WH',
@@ -362,7 +420,9 @@ test('待确认入库/出库独立页签：按业务日期列出未入账单据�
       lines: [{ productCode, plannedPackages: 2, plannedWeightGrams: 605000 }],
     });
     expect(plan.status()).toBe(200);
-    const orderNo = (await plan.json()).data.orderNo as string;
+    const planBody = (await plan.json()).data as { id: string; orderNo: string };
+    orderId = planBody.id;
+    const orderNo = planBody.orderNo;
 
     await openPage(page, `?date=${mid}&product=${encodeURIComponent(productCode)}`);
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
@@ -396,28 +456,42 @@ test('待确认入库/出库独立页签：按业务日期列出未入账单据�
     await page.getByRole('tab', { name: /库存明细/ }).click();
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
   } finally {
-    await cleanupSeed(context);
+    // 先清单据再删商品：inbound_lines/outbound_lines 以 ON DELETE RESTRICT 引用 master_products。
+    await cleanupSeed(context, {
+      receiptIds: receiptId ? [receiptId] : [],
+      orderIds: orderId ? [orderId] : [],
+    });
   }
 });
 
 test('导出范围与页头一致：页头显示货主数与行数，单家只在本次下载收窄，关闭后页头恢复', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -4);
+  // 两家本用例货主：页头/预览/文件都以这两家为全集，其他 spec 的数据不进入断言。
+  const ownerA: SeedOwner = { code: 'ASOF-OWNER-A', name: '截止单家货主甲' };
+  const ownerB: SeedOwner = { code: 'ASOF-OWNER-B', name: '截止单家货主乙' };
   const context = await seedAndClose([
-    { name: '截止一家商品', packages: 2, tonnes: '0.6050', effectiveDate: mid },
+    {
+      name: '截止一家商品',
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      ownerCode: ownerA.code,
+      ownerName: ownerA.name,
+    },
     {
       name: '截止二家商品',
       packages: 3,
       tonnes: '0.9075',
       effectiveDate: mid,
-      ownerCode: 'ASOF-O2',
-      ownerName: '截止二货主',
+      ownerCode: ownerB.code,
+      ownerName: ownerB.name,
       warehouseCode: 'ASOF-WH2',
       warehouseName: '截止二仓',
     },
   ]);
   try {
-    await openPage(page, `?date=${mid}`);
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}`);
     await headerLabel(page, 2, 2);
     await expect(page.getByTestId('as-of-range-line')).toContainText('2 家货主 · 全部 2 行');
     await expect(page.getByTestId('as-of-range-line')).toContainText('不受当前分页影响');
@@ -431,19 +505,19 @@ test('导出范围与页头一致：页头显示货主数与行数，单家只�
 
     // 单家：只影响本次下载；弹窗明确写「仅本次下载」与覆盖仓库数。
     await dialog.getByTestId('as-of-export-scope').click();
-    await page.locator('.ant-select-item-option').filter({ hasText: '截止二货主' }).first().click();
-    await expect(dialog.getByTestId('as-of-export-single-owner')).toContainText('截止二货主');
+    await page.locator('.ant-select-item-option').filter({ hasText: ownerB.name }).first().click();
+    await expect(dialog.getByTestId('as-of-export-single-owner')).toContainText(ownerB.name);
     await expect(dialog.getByTestId('as-of-export-single-owner')).toContainText('覆盖 1 个仓库');
     await expect(dialog.getByTestId('as-of-export-counts')).toContainText('1 行');
-    await expect(page.getByTestId('as-of-export-filename')).toContainText('截止二货主');
+    await expect(page.getByTestId('as-of-export-filename')).toContainText(ownerB.name);
     await expect(page.getByTestId('as-of-export-download')).toBeEnabled();
     const single = await download(page, () => page.getByTestId('as-of-export-download').click());
-    expect(single.name).toContain('截止二货主');
+    expect(single.name).toContain(ownerB.name);
     expect(single.name).toContain('1款_1行');
     const singleBook = await workbook(single.path);
     const singleText = allCellText(singleBook);
-    expect(singleText).toContain('截止二货主');
-    expect(singleText).not.toContain('合成货主');
+    expect(singleText).toContain(ownerB.name);
+    expect(singleText).not.toContain(ownerA.name);
     expect(singleText).not.toContain('截止一家商品');
 
     // 关闭后页头范围不变（仍是 2 家 2 行）。
@@ -455,17 +529,18 @@ test('导出范围与页头一致：页头显示货主数与行数，单家只�
     expect(all.name).toContain('多货主');
     const allBook = await workbook(all.path);
     const allText = allCellText(allBook);
-    expect(allText).toContain('合成货主');
-    expect(allText).toContain('截止二货主');
+    expect(allText).toContain(ownerA.name);
+    expect(allText).toContain(ownerB.name);
 
     // 货主多选写 URL：页头范围随筛选收窄到 1 家 1 行。
-    await chooseOwner(page, page.getByTestId('stock-as-of'), '截止二货主');
+    await openPage(page, `?date=${mid}`);
+    await chooseOwner(page, page.getByTestId('stock-as-of'), ownerB.name);
     const narrowed = page.waitForResponse(
-      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.get('owner') === 'ASOF-O2',
+      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.get('owner') === ownerB.code,
     );
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     await narrowed;
-    await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe('ASOF-O2');
+    await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(ownerB.code);
     await headerLabel(page, 1, 1);
   } finally {
     await cleanupSeed(context);
@@ -475,12 +550,29 @@ test('导出范围与页头一致：页头显示货主数与行数，单家只�
 test('导出预览：三工作表前 5 行、CSV 选项、文件内注明截止日与有效范围，同款可区分', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -3);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-RECON', name: '截止对账货主' };
   const context = await seedAndClose([
-    { name: '截止对账商品甲', packages: 2, tonnes: '0.6050', effectiveDate: mid, externalCode: '0006' },
-    { name: '截止对账商品乙', packages: 1, tonnes: '0.3025', effectiveDate: mid, externalCode: '0012' },
+    {
+      name: '截止对账商品甲',
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      externalCode: '0006',
+      ownerCode: owner.code,
+      ownerName: owner.name,
+    },
+    {
+      name: '截止对账商品乙',
+      packages: 1,
+      tonnes: '0.3025',
+      effectiveDate: mid,
+      externalCode: '0012',
+      ownerCode: owner.code,
+      ownerName: owner.name,
+    },
   ]);
   try {
-    await openPage(page, `?date=${mid}&summaryBy=owner`);
+    await openPage(page, `?date=${mid}&owner=${owner.code}&summaryBy=owner`);
     await headerLabel(page, 1, 2);
     const dialog = await openDialog(page);
     await expect(dialog.getByTestId('as-of-export-range')).toContainText(`截止 ${mid}`);
@@ -490,7 +582,7 @@ test('导出预览：三工作表前 5 行、CSV 选项、文件内注明截止�
     await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('对账汇总');
     await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('商品汇总');
     await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('分仓明细');
-    await expect(dialog.getByTestId('as-of-export-preview-table')).toContainText('合成货主');
+    await expect(dialog.getByTestId('as-of-export-preview-table')).toContainText(owner.name);
     await dialog.getByTestId('as-of-export-sheets').getByText('商品汇总').click();
     await expect(dialog.getByTestId('as-of-export-preview-table')).toContainText('0006');
     await dialog.getByTestId('as-of-export-sheets').getByText('分仓明细').click();
@@ -531,8 +623,8 @@ test('导出预览：三工作表前 5 行、CSV 选项、文件内注明截止�
     expect(lines[3]!.startsWith('合计')).toBe(true);
 
     // 同一货主同一天的两款商品：文件名带业务编码与生成时刻，可区分。
-    const first = await exportFor(page, mid, context.products[0]!.code);
-    const second = await exportFor(page, mid, context.products[1]!.code);
+    const first = await exportFor(page, mid, owner.code, context.products[0]!.code);
+    const second = await exportFor(page, mid, owner.code, context.products[1]!.code);
     expect(first).toContain('1款_1行');
     expect(second).toContain('1款_1行');
     expect(first).not.toBe(second);
@@ -542,8 +634,8 @@ test('导出预览：三工作表前 5 行、CSV 选项、文件内注明截止�
 });
 
 /** 单款导出：打开预览并下载，返回文件名。 */
-async function exportFor(page: Page, date: string, code: string): Promise<string> {
-  await openPage(page, `?date=${date}&product=${encodeURIComponent(code)}`);
+async function exportFor(page: Page, date: string, ownerCode: string, code: string): Promise<string> {
+  await openPage(page, `?date=${date}&owner=${ownerCode}&product=${encodeURIComponent(code)}`);
   await openDialog(page);
   const file = await download(page, () => page.getByTestId('as-of-export-download').click());
   return file.name;
@@ -613,6 +705,8 @@ test('按批/等级转截止时先提示范围变化：页头主按钮先打开�
 test('汇总仓库数/货主数直接取服务端值：跨仓同码、单仓与停用货主', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -3);
+  const ownerA: SeedOwner = { code: 'ASOF-OWNER-SUM-A', name: '截止汇总货主甲' };
+  const ownerB: SeedOwner = { code: 'ASOF-OWNER-SUM-B', name: '截止汇总停用货主' };
   const db = e2eDatabase();
   const context: SeedContext = { products: [], owners: [], warehouses: [] };
   const merge = (part: SeedContext) => {
@@ -621,13 +715,17 @@ test('汇总仓库数/货主数直接取服务端值：跨仓同码、单仓与�
     context.warehouses.push(...part.warehouses);
   };
   try {
-    // 默认货主的同一款商品跨两个仓库（跨仓同码），另一款只在一个仓库。
-    const [crossWarehouse] = await seedAsOf(db, [
+    // 同一款商品跨两个仓库（跨仓同码），另一款只在一个仓库。
+    const {
+      products: [crossWarehouse],
+    } = await seedAsOf(db, [
       {
         name: '截止汇总商品 · 跨仓',
         packages: 2,
         tonnes: '0.6050',
         effectiveDate: mid,
+        ownerCode: ownerA.code,
+        ownerName: ownerA.name,
         warehouseCode: 'ASOF-WH-A',
         warehouseName: '汇总仓甲',
       },
@@ -639,12 +737,23 @@ test('汇总仓库数/货主数直接取服务端值：跨仓同码、单仓与�
         packages: 1,
         tonnes: '0.3025',
         effectiveDate: mid,
+        ownerCode: ownerA.code,
+        ownerName: ownerA.name,
         warehouseCode: 'ASOF-WH-B',
         warehouseName: '汇总仓乙',
       },
     ]));
     merge(await seedAsOf(db, [
-      { name: '截止汇总商品 · 单仓', packages: 1, tonnes: '0.5000', effectiveDate: mid, warehouseCode: 'ASOF-WH-A', warehouseName: '汇总仓甲' },
+      {
+        name: '截止汇总商品 · 单仓',
+        packages: 1,
+        tonnes: '0.5000',
+        effectiveDate: mid,
+        ownerCode: ownerA.code,
+        ownerName: ownerA.name,
+        warehouseCode: 'ASOF-WH-A',
+        warehouseName: '汇总仓甲',
+      },
     ]));
     // 停用货主的库存仍按历史范围显示（截止页不按启用状态过滤）。
     merge(
@@ -654,27 +763,27 @@ test('汇总仓库数/货主数直接取服务端值：跨仓同码、单仓与�
           packages: 1,
           tonnes: '0.2500',
           effectiveDate: mid,
-          ownerCode: 'ASOF-IDLE',
-          ownerName: '停用货主',
+          ownerCode: ownerB.code,
+          ownerName: ownerB.name,
           warehouseCode: 'ASOF-WH-A',
           warehouseName: '汇总仓甲',
         },
       ]),
     );
-    await db.run("UPDATE master_owners SET active=0 WHERE code='ASOF-IDLE'");
+    await db.run('UPDATE master_owners SET active=0 WHERE code=?', [ownerB.code]);
   } finally {
     await db.close();
   }
   try {
     const row = (name: string) =>
       page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]').filter({ hasText: name });
-    await openPage(page, `?date=${mid}&summaryBy=owner`);
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}&summaryBy=owner`);
     await expect(page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
     // 仓库数 = 服务端 summary[].warehouseCount：跨仓货主 2 个仓库，停用货主 1 个仓库。
-    await expect(row('合成货主').locator('td').nth(1)).toHaveText('2');
-    await expect(row('停用货主').locator('td').nth(1)).toHaveText('1');
-    await expect(row('合成货主').locator('td').nth(2)).toHaveText('1');
-    await expect(row('停用货主').locator('td').nth(2)).toHaveText('1');
+    await expect(row(ownerA.name).locator('td').nth(1)).toHaveText('2');
+    await expect(row(ownerB.name).locator('td').nth(1)).toHaveText('1');
+    await expect(row(ownerA.name).locator('td').nth(2)).toHaveText('2');
+    await expect(row(ownerB.name).locator('td').nth(2)).toHaveText('1');
 
     // 货主数 = 服务端 summary[].ownerCount：汇总仓甲 2 家货主，汇总仓乙 1 家。
     await page.getByTestId('as-of-summary-mode').getByText('按仓库').click();
@@ -697,17 +806,19 @@ test('汇总仓库数/货主数直接取服务端值：跨仓同码、单仓与�
 test('超过 200 行仍显示服务端仓库数，且不再额外拉取明细行', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -2);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-MANY', name: '截止大批货主' };
   const prefix = `ASOFM${randomUUID().slice(0, 4)}-`;
-  const context = await seedManyAndClose(205, mid, prefix);
+  const context = await seedManyAndClose(205, mid, prefix, owner);
   try {
     const requests: string[] = [];
     page.on('request', (request) => {
       if (isAsOf(request.url())) requests.push(request.url());
     });
-    await openPage(page, `?date=${mid}&pageSize=50`);
+    await openPage(page, `?date=${mid}&owner=${owner.code}&pageSize=50`);
     await expect(page.getByTestId('as-of-kpi-scope-sub')).toHaveText('205 行库存 · 1 个仓库');
     const ownerRows = page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]');
     await expect(ownerRows).toHaveCount(1);
+    await expect(ownerRows.first().locator('td').nth(0)).toHaveText(owner.name);
     // 205 行 > 200 行页上限：仓库数仍是服务端在全筛选集上的值，不再出现「—」。
     await expect(ownerRows.first().locator('td').nth(1)).toHaveText('1');
     await expect(ownerRows.first().locator('td').nth(3)).toHaveText('205');
