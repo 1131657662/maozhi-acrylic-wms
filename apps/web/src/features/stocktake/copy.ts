@@ -114,6 +114,12 @@ export const stocktakePageCopy = {
     checkConflictLink: '打开在办单',
     checkSnapshot: '开始后由服务端固定开始时库存，行数以生成结果为准。',
     submit: '开始盘点',
+    submitReview: '核对并开始盘点',
+    startTitle: '确认盘点范围',
+    startWarning: '实际开始后会保存开始时库存并暂停整仓确认。',
+    startHint: '仓库、库存层、模式与范围确定后不可修改；需要调整只能作废后重建。',
+    startButton: '开始盘点',
+    cancel: '取消',
     conflictKeep: '已填内容保留，请先处理在办单后再试。',
   },
 } as const;

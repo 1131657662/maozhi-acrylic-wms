@@ -19,10 +19,40 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
     await page.getByLabel('盘点仓库', { exact: true }).fill(cell.warehouseCode);
     await masterOption(page, cell.name, cell.warehouseCode).click();
     await screenshotWidths(page, 'b3a-new');
+    // P17：表单只打开「确认盘点范围」抽屉，抽屉内「开始盘点」才是唯一提交入口。
+    await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
+    const startConfirm = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    await expect(startConfirm).toBeVisible();
+    await expect(startConfirm).toContainText(cell.name);
+    await expect(startConfirm).toContainText('聚合层');
+    await expect(startConfirm).toContainText('明盘');
+    await expect(startConfirm).toContainText('全部商品');
+    await expect(startConfirm).toContainText('保存开始时库存');
+    await expect(startConfirm).not.toContainText('仓库编码');
+    await expect(startConfirm).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/);
+    await screenshotWidths(page, 'p17-start-confirm');
+    // 取消：不提交，保留表单与已选仓库。
+    await startConfirm.getByRole('button', { name: /^取\s*消$/ }).click();
+    await expect(page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' })).toHaveCount(0);
+    await expect(page).toHaveURL('/stocktakes/new');
+    await expect(page.getByTestId('stocktake-create-check')).toContainText(cell.name);
+    await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
+    let createPosts = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/stocktakes')
+        createPosts += 1;
+    });
     const creation = page.waitForResponse((r) => r.url().endsWith('/stocktakes') && r.request().method() === 'POST');
-    await page.getByRole('button', { name: '开始盘点' }).click();
+    const confirmStart = page
+      .locator('.ant-drawer')
+      .filter({ hasText: '确认盘点范围' })
+      .getByRole('button', { name: '开始盘点', exact: true });
+    await confirmStart.click();
+    // 连点第二下被提交锁/loading 吸收：只允许一个建单请求。
+    await confirmStart.click({ timeout: 500 }).catch(() => undefined);
     const created = await creation;
     expect(created.status()).toBe(200);
+    expect(createPosts).toBe(1);
     const take = stocktakeSchema.parse((await created.json()).data);
     await expect(page.getByText('未录', { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name: '录入', exact: true }).click();

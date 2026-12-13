@@ -3,6 +3,7 @@ import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { e2eDatabase, post } from './inventory-helpers';
+import { masterOption } from './master-search-helpers';
 import { countCell, takeFor } from './stocktake-helpers';
 
 const contextPrefix = () => `E2E-CTX-${randomUUID().slice(0, 8)}`;
@@ -96,6 +97,38 @@ test('F06 复制带筛选和页码的 URL 直接恢复', async ({ page, context 
     await opened.close();
   } finally {
     await db.run('DELETE FROM stocktakes WHERE number LIKE ?', [`${prefix}-%`]);
+    await db.close();
+  }
+});
+
+test('P17 新建盘点确认抽屉：Esc 关闭不建单、保留表单并可返回列表', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  try {
+    const cell = await countCell(db);
+    await page.goto('/stocktakes/new');
+    await page.getByLabel('盘点仓库', { exact: true }).fill(cell.warehouseCode);
+    await masterOption(page, cell.name, cell.warehouseCode).click();
+    await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText(cell.name);
+    await expect(drawer).toContainText('聚合层');
+    await expect(drawer).toContainText('明盘');
+    await expect(drawer).toContainText('全部商品');
+    // Esc = 取消：不提交、抽屉关闭、表单与已选仓库保留。
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL('/stocktakes/new');
+    await expect(page.getByTestId('stocktake-create-check')).toContainText(cell.name);
+    expect(
+      Number((await db.get('SELECT COUNT(*) AS n FROM stocktakes WHERE warehouse_code=?', [cell.warehouseCode]))?.n),
+    ).toBe(0);
+    // 返回列表入口仍可用（来源返回不被核对抽屉拦截）。
+    await page.getByRole('button', { name: '返回盘点列表' }).click();
+    await expect(page).toHaveURL('/stocktakes');
+    console.log('P17_START_CONFIRM', JSON.stringify({ escClosed: true, created: 0, formKept: true }));
+  } finally {
     await db.close();
   }
 });

@@ -18,6 +18,8 @@ import { friendlyError } from '../../api/errors';
 import { stocktakeKeys } from './keys';
 import { cycleCountKeys } from '../cycle-count/keys';
 import { stocktakePageCopy as copy } from './copy';
+import { StocktakeStartConfirm, type StocktakeStartSummary } from './create-confirm';
+import { useState } from 'react';
 import './stocktake.css';
 
 type InventoryLayer = 'aggregate' | 'bucket';
@@ -25,6 +27,7 @@ type InventoryLayer = 'aggregate' | 'bucket';
 export function StocktakeCreate() {
   const navigate = useNavigate();
   const [form] = Form.useForm();
+  const [pending, setPending] = useState<CreateStocktake | null>(null);
   const draft = useFormDraft(form, `stocktake`, 'new');
   const lock = useSubmitLock();
   const { mutateAsync: create, isPending: isCreating, error: createError } = useCreateStocktake();
@@ -53,10 +56,11 @@ export function StocktakeCreate() {
   const conflictError = createError && friendlyError(createError).status === 409;
   async function submit(values: CreateStocktake) {
     try {
+      const valuesLayer = values.inventoryLayer ?? 'aggregate';
       const take = await create({
         ...values,
-        inventoryLayer: values.inventoryLayer ?? 'aggregate',
-        mode: bucket ? 'open' : (values.mode ?? 'open'),
+        inventoryLayer: valuesLayer,
+        mode: valuesLayer === 'bucket' ? 'open' : (values.mode ?? 'open'),
         productCodes: values.productCodes?.length ? values.productCodes : undefined,
       });
       draft.saved();
@@ -64,6 +68,27 @@ export function StocktakeCreate() {
       return true;
     } catch {
       return false;
+    }
+  }
+  const pendingBucket = pending?.inventoryLayer === 'bucket';
+  const summary: StocktakeStartSummary | null = pending
+    ? {
+        warehouseName: warehouse.data?.name ?? conflictName,
+        layerLabel: pendingBucket ? stocktakeCopy.layerBucket : stocktakeCopy.layerAggregate,
+        modeLabel: pendingBucket || (pending.mode ?? 'open') === 'open' ? stocktakeCopy.open : stocktakeCopy.blind,
+        scopeLabel: pending.productCodes?.length
+          ? `${copy.create.scopeProducts} · ${pending.productCodes.length} 个`
+          : copy.create.scopeAll,
+      }
+    : null;
+  async function confirm() {
+    if (!pending || lock.busy || isCreating) return;
+    const created = await lock.run(() => submit(pending));
+    setPending(null);
+    if (!created) {
+      // 失败/409：关闭核对抽屉，回到表单（输入保留）并重新拉取在办单以给出入口。
+      void activeTakes.refetch();
+      void activeCycles.refetch();
     }
   }
   return (
@@ -89,13 +114,16 @@ export function StocktakeCreate() {
             form={form}
             layout="vertical"
             onValuesChange={draft.change}
-            onFinish={(values) => lock.run(() => submit(values))}
+            onFinish={(values) => {
+              // 唯一提交入口在「确认盘点范围」抽屉；表单只做校验并打开核对。
+              setPending(values);
+            }}
             loading={lock.busy || isCreating}
             disabled={lock.busy || isCreating}
             submitter={{
               submitButtonProps: { ...lock.button, disabled: lock.busy || isCreating || conflict },
               resetButtonProps: false,
-              searchConfig: { submitText: lock.text(businessCopy.stocktakeCreate3) },
+              searchConfig: { submitText: copy.create.submitReview },
             }}
           >
             <ProForm.Item name="warehouseCode" label={copy.create.warehouse} rules={[{ required: true }]}>
@@ -222,6 +250,17 @@ export function StocktakeCreate() {
           </AntCard>
         </div>
       </div>
+      {summary && (
+        <StocktakeStartConfirm
+          summary={summary}
+          busy={lock.busy || isCreating}
+          onClose={() => {
+            if (lock.busy || isCreating) return;
+            setPending(null);
+          }}
+          onConfirm={() => void confirm()}
+        />
+      )}
     </PageContainer>
   );
 }
