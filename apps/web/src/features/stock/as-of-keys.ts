@@ -55,6 +55,13 @@ export interface AsOfParams {
 /** 范围类条件失效的原因码；界面按码给出中文说明，绝不静默退回默认范围。 */
 export type AsOfInvalid = 'date' | 'layer' | 'basis' | 'summaryBy' | 'tab' | 'range';
 
+/** F-06：失效重查时只移除不可用的条件，其余筛选原样保留（绝不重置为全量）。 */
+export function asOfInvalidKeys(invalid: AsOfInvalid): string[] {
+  if (invalid === 'date') return ['date'];
+  if (invalid === 'range') return ['packagesMin', 'packagesMax', 'weightGramsMin', 'weightGramsMax'];
+  return [invalid];
+}
+
 export interface AsOfParsed {
   params: AsOfParams;
   invalid: AsOfInvalid | null;

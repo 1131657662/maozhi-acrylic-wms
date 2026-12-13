@@ -129,8 +129,7 @@ export function AsOfExportDialog({
   params,
   preview,
   initialOwner,
-  ownerCodeOf,
-  ownerLabel,
+  initialOwnerName,
   rangeChanged,
   onClose,
   onStale,
@@ -138,8 +137,8 @@ export function AsOfExportDialog({
   params: AsOfParams;
   preview?: StockAsOfExportPreview;
   initialOwner?: string;
-  ownerCodeOf: (name: string) => string | undefined;
-  ownerLabel: (code: string) => string;
+  /** 单家入口（行内「导出该货主」）带上的名称，仅在预览尚未返回时兜底展示。 */
+  initialOwnerName?: string;
   rangeChanged: boolean;
   onClose: () => void;
   onStale: () => void;
@@ -160,14 +159,16 @@ export function AsOfExportDialog({
     const options: { value: string; label: string }[] = [
       { value: '', label: asOfCopy.exportAction.scopeAll(preview?.ownerCount ?? 0) },
     ];
-    for (const entry of preview?.owners ?? []) {
-      const code = ownerCodeOf(entry.ownerName);
-      if (code) options.push({ value: code, label: entry.ownerName });
-    }
+    // F-02：单家范围按服务端 ownerCode 选择，名称仅展示；同名货主不会串单。
+    for (const entry of preview?.owners ?? []) options.push({ value: entry.ownerCode, label: entry.ownerName });
     if (owner && !options.some((option) => option.value === owner))
-      options.push({ value: owner, label: ownerLabel(owner) });
+      options.push({ value: owner, label: initialOwnerName ?? asOfCopy.summaryOwnerUnknown });
     return options;
-  }, [preview, owner, ownerCodeOf, ownerLabel]);
+  }, [preview, owner, initialOwnerName]);
+  const ownerLabel = (code: string) =>
+    preview?.owners.find((entry) => entry.ownerCode === code)?.ownerName ??
+    (code === initialOwner ? initialOwnerName : undefined) ??
+    asOfCopy.summaryOwnerUnknown;
   const data = scopePreview.data;
   const totals = rows.data?.totals;
   const tooLarge = data !== undefined && data.rowCount > asOfCopy.exportLimit;
@@ -267,6 +268,11 @@ export function AsOfExportDialog({
         </div>
         <div data-testid="as-of-export-range">
           <Typography.Text strong>{data?.range ?? '—'}</Typography.Text>
+          {data && (
+            <div data-testid="as-of-export-scope-counts" style={{ fontWeight: 600 }}>
+              {asOfCopy.exportAction.previewCounts(data.ownerCount, data.warehouseCount)}
+            </div>
+          )}
           <div style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
             {asOfCopy.exportAction.basisNote}
           </div>
@@ -289,7 +295,7 @@ export function AsOfExportDialog({
           <Alert data-testid="as-of-export-scope-warning" type="warning" showIcon title={asOfCopy.scopeWarning} />
         )}
         {data?.bulkNotice && (
-          <Alert data-testid="as-of-export-bulk" type="warning" showIcon title={asOfCopy.exportAction.bulkOwners(data.ownerCount, data.rowCount)} />
+          <Alert data-testid="as-of-export-bulk" type="warning" showIcon title={data.bulkNotice} />
         )}
         {owner && (
           <Alert

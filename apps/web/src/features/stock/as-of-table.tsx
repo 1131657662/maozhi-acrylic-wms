@@ -1,4 +1,4 @@
-import { Table, Tag, theme, Tooltip } from 'antd';
+import { Table, Tag, theme, Tooltip, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
 import { STOCK_AS_OF_PAGE_SIZES, tonnes, type StockAsOf } from '@wms/contracts';
@@ -44,7 +44,16 @@ export function AsOfSummaryTable({
     else if ((pagination.current ?? 1) !== data.page) change({ page: pagination.current ?? 1 });
   };
   return (
-    <Table<Row>
+    <div data-testid="as-of-result">
+      {/* F-03：历史行只按当前商品档案显示名称/型号，明确说明不是当日名称与规格。 */}
+      <Typography.Text
+        type="secondary"
+        data-testid="as-of-source-note"
+        style={{ display: 'block', marginBlockEnd: 8 }}
+      >
+        {asOfCopy.sourceNote}
+      </Typography.Text>
+      <Table<Row>
       data-testid="as-of-table"
       rowKey={(row) => `${row.warehouseCode}:${row.ownerCode}:${row.productCode}`}
       dataSource={data.rows}
@@ -64,7 +73,11 @@ export function AsOfSummaryTable({
       columns={[
         { title: asOfCopy.columns.owner, dataIndex: 'ownerName', width: 120 },
         {
-          title: asOfCopy.columns.product,
+          title: (
+            <Tooltip title={asOfCopy.sourceNote}>
+              <span>{asOfCopy.columns.product}</span>
+            </Tooltip>
+          ),
           key: 'productCode',
           dataIndex: 'productName',
           width: 200,
@@ -139,7 +152,8 @@ export function AsOfSummaryTable({
         },
       ]}
       summary={data.rows.length ? () => <SummaryRow data={data} /> : undefined}
-    />
+      />
+    </div>
   );
 }
 

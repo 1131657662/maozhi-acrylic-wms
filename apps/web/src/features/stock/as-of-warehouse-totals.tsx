@@ -13,14 +13,13 @@ type Columns = NonNullable<TableProps<StockAsOfSummaryRow>['columns']>;
  * 汇总视角（P17 §4.3 / T3b）：按货主/按仓库/按商品/不汇总，写进 URL 并由服务端同口径返回 summary。
  * 「仓库数」（按货主）与「货主数」（按仓库/按商品）直接取 summary[].warehouseCount / ownerCount，
  * 由服务端在全筛选集上统计，页面不按当前行集统计、也不做「—」兜底；合计同样取服务端值。
+ * T28b（F-02）：rowKey 与「只看/导出该主体」使用服务端 ownerCode/warehouseCode，同名主体不误命中。
  */
 export function AsOfGroupSummary({
   data,
   loading,
   mode,
   ownerCount,
-  ownerCodeOf,
-  warehouseCodeOf,
   changeMode,
   pickOwner,
   exportOwner,
@@ -31,11 +30,9 @@ export function AsOfGroupSummary({
   mode: AsOfSummaryBy;
   /** 全筛选集的货主数（同范围导出预览的服务端值），用于合计行；货主分组行取各行的 warehouseCount。 */
   ownerCount?: number;
-  ownerCodeOf: (name: string) => string | undefined;
-  warehouseCodeOf: (name: string) => string | undefined;
   changeMode: (mode: AsOfSummaryBy) => void;
   pickOwner: (code: string) => void;
-  exportOwner: (code: string) => void;
+  exportOwner: (code: string, name: string) => void;
   pickWarehouse: (code: string) => void;
 }) {
   const { token } = theme.useToken();
@@ -81,9 +78,9 @@ export function AsOfGroupSummary({
           return (
             <RowAction
               label={asOfCopy.summaryActions.onlyWarehouse}
-              disabled={!warehouseCodeOf(row.name)}
+              disabled={!row.warehouseCode}
               onClick={() => {
-                const code = warehouseCodeOf(row.name);
+                const code = row.warehouseCode;
                 if (code) pickWarehouse(code);
               }}
             />
@@ -93,18 +90,18 @@ export function AsOfGroupSummary({
           <span style={{ display: 'inline-flex', gap: spacing[8] }}>
             <RowAction
               label={asOfCopy.summaryActions.onlyOwner}
-              disabled={!ownerCodeOf(row.name)}
+              disabled={!row.ownerCode}
               onClick={() => {
-                const code = ownerCodeOf(row.name);
+                const code = row.ownerCode;
                 if (code) pickOwner(code);
               }}
             />
             <RowAction
               label={asOfCopy.summaryActions.exportOwner}
-              disabled={!ownerCodeOf(row.name)}
+              disabled={!row.ownerCode}
               onClick={() => {
-                const code = ownerCodeOf(row.name);
-                if (code) exportOwner(code);
+                const code = row.ownerCode;
+                if (code) exportOwner(code, row.name);
               }}
             />
           </span>
@@ -143,7 +140,7 @@ export function AsOfGroupSummary({
         ) : (
           <Table<StockAsOfSummaryRow>
             data-testid="as-of-summary-table"
-            rowKey="name"
+            rowKey={(row) => row.ownerCode ?? row.warehouseCode ?? row.productCode ?? row.name}
             dataSource={data.summary}
             loading={loading}
             size="small"

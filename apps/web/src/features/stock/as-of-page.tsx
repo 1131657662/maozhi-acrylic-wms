@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from '@umijs/max';
 import { CalendarOutlined } from '@ant-design/icons';
 import { Alert, Button, Skeleton, Tabs, Tag, Tooltip } from 'antd';
-import { shanghaiToday, stockAsOfCopy } from '@wms/contracts';
+import { shanghaiToday } from '@wms/contracts';
 import { Card, PageShell } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
 import { friendlyError } from '../../api/errors';
-import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { AsOfExportActions, AsOfExportDialog } from './as-of-export';
 import { AsOfFilters, type AsOfFormValues } from './as-of-filters';
@@ -14,6 +13,7 @@ import { AsOfKpi } from './as-of-kpi';
 import { asOfCopy } from './as-of-copy';
 import {
   asOfHref,
+  asOfInvalidKeys,
   defaultAsOfParams,
   parseAsOfSearch,
   type AsOfParams,
@@ -23,33 +23,12 @@ import { AsOfPendingSection } from './as-of-pending';
 import { AsOfSummaryTable } from './as-of-table';
 import { AsOfGroupSummary } from './as-of-warehouse-totals';
 import { useAsOfPreview, useStockAsOf } from './use-as-of';
-import { useWarehouseOptions } from './stock-master-fields';
-
-/** 货主名称 → 编码：汇总行与预览只给名称，导出单家需要编码；找不到档案时禁用行内动作。 */
-function useNameResolvers() {
-  const owners = useOwnerDirectory();
-  const warehouses = useWarehouseOptions();
-  return useMemo(() => {
-    const ownerByName = new Map<string, string>();
-    owners.owners.forEach((owner) => {
-      if (!ownerByName.has(owner.name)) ownerByName.set(owner.name, owner.code);
-    });
-    const warehouseByName = new Map<string, string>();
-    warehouses.options.forEach((option) => {
-      warehouseByName.set(option.label.replace(/（已停用）$/, ''), option.value);
-    });
-    return {
-      ownerCodeOf: (name: string) => ownerByName.get(name),
-      warehouseCodeOf: (name: string) => warehouseByName.get(name),
-      ownerLabel: (code: string) => owners.byCode.get(code)?.name ?? stockAsOfCopy.missingOwner,
-    };
-  }, [owners.owners, owners.byCode, warehouses.options]);
-}
 
 /**
- * 截止库存（P17 §4.3）：组合筛选、范围恢复/失效、导出预览与三表/单家范围。
+ * 截止库存（P17 §4.3 / T28b）：组合筛选、范围恢复/失效、导出预览与三表/单家范围。
  * - 范围条件全部写 URL：刷新、返回、分享恢复同一范围，失效时提示并禁导出；
- * - 页头「导出 N 家 · M 行」与预览、下载共用服务端同一版本令牌；
+ * - 汇总行的主体动作按服务端 code（F-02），名称仅展示；
+ * - 失效/过期后「重新查询」保留原条件（F-06），只移除确实不可用的那个条件；
  * - 待确认独立成页签，不计入合计也不导出。
  */
 export function StockAsOfPage() {
@@ -57,15 +36,15 @@ export function StockAsOfPage() {
   const [search, setSearch] = useSearchParams();
   const parsed = useMemo(() => parseAsOfSearch(search, today), [search, today]);
   const params = parsed.params;
-  const [dialog, setDialog] = useState<{ owner?: string } | null>(null);
+  const [dialog, setDialog] = useState<{ owner?: string; ownerName?: string } | null>(null);
   const [stale, setStale] = useState(false);
   const query = useStockAsOf(params, !parsed.invalid);
   const preview = useAsOfPreview(
     { params, format: 'xlsx', layout: 'reconciliation' },
     !parsed.invalid && query.isSuccess,
   );
-  const resolvers = useNameResolvers();
   const href = asOfHref(params);
+  const error = query.error ? friendlyError(query.error) : null;
 
   useEffect(() => {
     if (search.has('date')) return;
@@ -94,13 +73,45 @@ export function StockAsOfPage() {
       productModel: (values.productModel ?? []).map((item) => item.trim()).filter(Boolean),
       keyword: values.keyword?.trim() || undefined,
       layer: values.layer ?? 'all',
+      basis: values.basis ?? 'auto',
+      product: values.product?.trim() || undefined,
+      packagesMin: values.packagesMin ?? undefined,
+      packagesMax: values.packagesMax ?? undefined,
+      weightGramsMin:
+        values.weightTonnesMin == null ? undefined : Math.round(values.weightTonnesMin * 1_000_000),
+      weightGramsMax:
+        values.weightTonnesMax == null ? undefined : Math.round(values.weightTonnesMax * 1_000_000),
+      negativeOnly: values.negativeOnly === true,
       tab: 'result',
     });
-  const reset = () => {
-    navigate(defaultAsOfParams(today));
+  const reset = () => navigate(defaultAsOfParams(today));
+  /** F-06：保留 URL 里的全部条件，向同一范围重新取数与核对导出范围。 */
+  const requery = () => {
+    setStale(false);
+    void query.refetch();
+    void preview.refetch();
   };
-  const recover = () => {
-    navigate(defaultAsOfParams(today));
+  /** F-06：解析层失效时只移除不可用的那个条件（如非法层/范围），其余筛选原样保留。 */
+  const repair = () => {
+    if (!parsed.invalid) return requery();
+    const next = new URLSearchParams(search);
+    for (const key of asOfInvalidKeys(parsed.invalid)) next.delete(key);
+    if (!next.has('date')) next.set('date', today);
+    setSearch(next);
+  };
+  /** F-06：服务端 422 时优先修正该条条件（关账版本不可用 → 按流水重算；未来日期 → 今天），其余条件不动。 */
+  const recoverServerError = () => {
+    if (params.basis === 'close') return patch({ basis: 'recalc' });
+    if (params.date > today) return patch({ date: today });
+    if (
+      params.packagesMin !== undefined ||
+      params.packagesMax !== undefined ||
+      params.weightGramsMin !== undefined ||
+      params.weightGramsMax !== undefined
+    ) {
+      return patch({ packagesMin: undefined, packagesMax: undefined, weightGramsMin: undefined, weightGramsMax: undefined });
+    }
+    return requery();
   };
   const openTab = (tab: AsOfTab) => patch({ tab });
   const staleNow = () => {
@@ -112,7 +123,7 @@ export function StockAsOfPage() {
     ? asOfCopy.disabledReason.invalid
     : stale
       ? asOfCopy.disabledReason.invalid
-      : query.error
+      : error
         ? asOfCopy.disabledReason.failed
         : undefined;
   const data = query.data;
@@ -154,24 +165,25 @@ export function StockAsOfPage() {
           />
         </Card>
         {parsed.invalid ? (
-          <InvalidScope message={asOfCopy.invalid[parsed.invalid]} retry={recover} />
+          <InvalidScope message={asOfCopy.invalid[parsed.invalid]} retry={repair} hint={asOfCopy.repairNote} />
         ) : stale ? (
           <Alert
             data-testid="as-of-stale"
             type="warning"
             showIcon
             title={asOfCopy.staleDownload}
+            description={asOfCopy.requeryHint}
             action={
-              <Button size="small" onClick={recover}>
+              <Button size="small" onClick={requery} data-testid="as-of-stale-retry">
                 {asOfCopy.invalidRetry}
               </Button>
             }
           />
-        ) : query.error ? (
-          friendlyError(query.error).status === 422 ? (
-            <InvalidScope message={friendlyError(query.error).message} retry={recover} />
+        ) : error ? (
+          error.status === 422 ? (
+            <InvalidScope message={error.message} retry={recoverServerError} hint={asOfCopy.requeryHint} />
           ) : (
-            <RequestError error={query.error} retry={query.refetch} />
+            <RequestError error={query.error} retry={requery} />
           )
         ) : !data ? (
           <Skeleton data-testid="as-of-loading" active paragraph={{ rows: 6 }} />
@@ -215,13 +227,20 @@ export function StockAsOfPage() {
               loading={query.isFetching}
               mode={params.summaryBy}
               ownerCount={preview.data?.ownerCount}
-              ownerCodeOf={resolvers.ownerCodeOf}
-              warehouseCodeOf={resolvers.warehouseCodeOf}
               changeMode={(summaryBy) => patch({ summaryBy })}
               pickOwner={(code) => patch({ owner: [code] })}
-              exportOwner={(code) => setDialog({ owner: code })}
+              exportOwner={(code, name) => setDialog({ owner: code, ownerName: name })}
               pickWarehouse={(code) => patch({ warehouseCodes: [code] })}
             />
+            {params.layer === 'bucket' && data.total === 0 && (
+              <Alert
+                data-testid="as-of-bucket-empty"
+                type="info"
+                showIcon
+                title={asOfCopy.bucketEmptyTitle}
+                description={data.basis === 'close_snapshot' ? asOfCopy.bucketEmpty : asOfCopy.bucketEmptyRecalc}
+              />
+            )}
             <Tabs
               data-testid="as-of-tabs"
               activeKey={params.tab}
@@ -271,8 +290,7 @@ export function StockAsOfPage() {
           params={params}
           preview={preview.data}
           initialOwner={dialog.owner}
-          ownerCodeOf={resolvers.ownerCodeOf}
-          ownerLabel={resolvers.ownerLabel}
+          initialOwnerName={dialog.ownerName}
           rangeChanged={parsed.droppedScope}
           onClose={() => setDialog(null)}
           onStale={staleNow}
@@ -282,14 +300,19 @@ export function StockAsOfPage() {
   );
 }
 
-function InvalidScope({ message, retry }: { message: string; retry: () => void }) {
+function InvalidScope({ message, retry, hint }: { message: string; retry: () => void; hint: string }) {
   return (
     <Alert
       data-testid="as-of-invalid"
       type="warning"
       showIcon
       title={asOfCopy.invalidTitle}
-      description={message}
+      description={
+        <>
+          <div>{message}</div>
+          <div>{hint}</div>
+        </>
+      }
       action={
         <Button size="small" onClick={retry} data-testid="as-of-invalid-retry">
           {asOfCopy.invalidRetry}
