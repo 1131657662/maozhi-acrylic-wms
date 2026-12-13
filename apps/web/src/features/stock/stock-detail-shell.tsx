@@ -26,7 +26,7 @@ export function StockDetailShell({
   return (
     <div className="wms-page-shell" style={{ ...createDesignCssVariables(token), ...styles.root } as CSSProperties}>
       <header style={styles.header}>
-        <div>
+        <div style={styles.heading}>
           <div className="wms-page-title-row" style={styles.titleRow}>
             {back}
             {icon && (
@@ -59,6 +59,7 @@ const styles = {
     gap: spacing[16],
     marginBottom: spacing[16],
   },
+  heading: { flex: '1 1 320px', minWidth: 0 },
   titleRow: { display: 'flex', alignItems: 'center', gap: spacing[4] },
   icon: { display: 'inline-flex', flex: 'none', fontSize: fontSize.cardTitle },
   title: {
@@ -68,5 +69,5 @@ const styles = {
     margin: 0,
   },
   description: { fontSize: fontSize.body, lineHeight: `${lineHeight.body}px`, marginTop: spacing[4] },
-  actions: { display: 'flex', alignItems: 'center', gap: spacing[8] },
+  actions: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[8], justifyContent: 'flex-end' },
 } satisfies Record<string, CSSProperties>;

@@ -2,25 +2,25 @@ import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from '@umijs/max';
 import { ArrowLeftOutlined, DatabaseOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
-import { tonnes, type WebStockRow } from '@wms/contracts';
+import { tonnes, type WebStockQueryRow } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
 import { spacing } from '../../theme/design-tokens';
 import { AdjustmentDrawer } from './adjustment-drawer';
-import { AgingDistribution, agingExportText } from './detail-aging';
+import { AgingComposition, agingExportText } from './detail-aging';
 import { parseWarehouseDetailParams, type WarehouseDetailParams } from './detail-params';
 import { overviewTime } from './overview-format';
 import { RecentStockMovements } from './recent-movements';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
 import { stockDetailCopy } from './stock-detail-copy';
-import { StockDetailBackArrow } from './stock-detail-back';
+import { StockDetailBackArrow, useStockDetailReturn } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
 import { stockLedgerHref } from '../reports/stock-ledger-link';
 import { downloadCsv } from './stock-detail-export';
-import { useStockWarehouseDetail, useStockWarehouseRowTotal } from './use-stock-detail';
+import { useStockWarehouseDetail } from './use-stock-detail';
 import { WarehouseDetailFilters } from './warehouse-detail-filters';
 import { WarehouseDetailKpi } from './warehouse-detail-kpi';
 import { WarehouseDetailTable } from './warehouse-detail-table';
@@ -30,11 +30,11 @@ export function WarehouseDetailPage() {
   const { code = '' } = useParams();
   const location = useLocation();
   const [search, setSearch] = useSearchParams();
+  const returnTo = useStockDetailReturn();
   const params = parseWarehouseDetailParams(search);
   const query = useStockWarehouseDetail(code, params);
-  const totalQuery = useStockWarehouseRowTotal(code, params);
   const admin = useIsAdmin();
-  const [adjust, setAdjust] = useState<WebStockRow | null>(null);
+  const [adjust, setAdjust] = useState<WebStockQueryRow | null>(null);
   const [rough, setRough] = useState<RoughLocationTarget | null>(null);
   const data = query.data;
   const notFound = query.error instanceof ApiError && query.error.status === 404;
@@ -75,9 +75,14 @@ export function WarehouseDetailPage() {
       back={<StockDetailBackArrow label={stockDetailCopy.back} />}
       icon={<DatabaseOutlined />}
       title={
-        <Space size={spacing[8]}>
+        <Space size={spacing[8]} wrap>
           <span>{data?.warehouse.name ?? stockDetailCopy.warehouseTitle}</span>
           {data && !data.warehouse.active && <Tag>{stockDetailCopy.inactive}</Tag>}
+          {data && (
+            <span data-testid="warehouse-detail-owner-scope" style={{ color: token.colorTextSecondary, fontSize: token.fontSizeSM }}>
+              {stockDetailCopy.ownerScope(data.totals.ownerCount)}
+            </span>
+          )}
         </Space>
       }
       description={
@@ -92,12 +97,11 @@ export function WarehouseDetailPage() {
           : '查看单仓库存、商品与货主、库龄与最近变动。'
       }
       actions={
-        <Space size={spacing[8]}>
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={exportCurrent}
-            disabled={!data || data.items.length === 0}
-          >
+        <Space size={spacing[8]} wrap>
+          <Link to={returnTo} data-testid="warehouse-detail-return">
+            {stockDetailCopy.returnSource}
+          </Link>
+          <Button icon={<DownloadOutlined />} onClick={exportCurrent} disabled={!data || data.items.length === 0}>
             {stockDetailCopy.exportWarehouse}
           </Button>
           <Button
@@ -157,7 +161,7 @@ export function WarehouseDetailPage() {
                         : stockDetailCopy.warehouseEmpty
                   }
                   action={
-                    <Space size={8}>
+                    <Space size={8} wrap>
                       {filtered && (
                         <Button onClick={() => change({ owner: [], product: '', page: 1 })}>
                           {stockDetailCopy.clearFilter}
@@ -176,10 +180,10 @@ export function WarehouseDetailPage() {
                 <WarehouseDetailTable
                   data={data}
                   params={params}
-                  totalCount={totalQuery.data}
                   admin={admin}
                   change={change}
                   onAdjust={setAdjust}
+                  onRetryCounts={() => void query.refetch()}
                   onRough={(row) =>
                     setRough({
                       layer: 'aggregate',
@@ -197,15 +201,17 @@ export function WarehouseDetailPage() {
               )}
             </Space>
           </Card>
-          <div style={styles.split}>
+          {hasStock && (
             <Card padding="large">
-              <SectionTitle title={stockDetailCopy.agingSection} extra={stockDetailCopy.warehouseAgingHint} />
-              <AgingDistribution
+              <SectionTitle title={stockDetailCopy.agingSection} extra={stockDetailCopy.agingCompositionNote} />
+              <AgingComposition
                 aging={data.totals.aging}
                 onHandGrams={data.totals.onHand.weightGrams}
                 testId="warehouse-detail-aging"
               />
             </Card>
+          )}
+          {data.items.length > 0 && (
             <RecentStockMovements
               rows={data.recentMovements}
               mode="warehouse"
@@ -214,7 +220,7 @@ export function WarehouseDetailPage() {
               emptyText={stockDetailCopy.movements.emptyWarehouse}
               testId="warehouse-detail-movements"
             />
-          </div>
+          )}
         </div>
       )}
       {adjust && <AdjustmentDrawer row={adjust} onClose={() => setAdjust(null)} />}
@@ -225,12 +231,6 @@ export function WarehouseDetailPage() {
 
 const styles = {
   content: {
-    display: 'grid',
-    gap: spacing[16],
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    minWidth: 0,
-  },
-  split: {
     display: 'grid',
     gap: spacing[16],
     gridTemplateColumns: 'minmax(0, 1fr)',

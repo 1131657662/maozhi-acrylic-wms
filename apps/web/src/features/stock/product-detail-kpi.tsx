@@ -4,11 +4,13 @@ import { over90Percent } from './overview-aging';
 import { stockDetailCopy } from './stock-detail-copy';
 import { DetailKpi, detailKpiStyles } from './detail-kpi';
 
-/** 商品详情 KPI：全部仓库合计（含当前筛选），不是当前页累加。 */
+/** 商品详情 KPI：全部仓库合计（含当前筛选），不是当前页累加；跨仓缺口单独提示。 */
 export function ProductDetailKpi({ totals }: { totals: StockProductDetail['totals'] }) {
   const pendingEmpty = totals.pending.packages === 0 && totals.pending.weightGrams === 0;
   const gap = isNegative(totals.available);
   const percent = over90Percent(totals.aging, totals.onHand.weightGrams);
+  const gapText =
+    totals.gapWarehouseCount > 0 ? ` · ${stockDetailCopy.kpi.warehouseCount} ${totals.gapWarehouseCount} 个有缺口` : '';
   return (
     <div data-testid="product-detail-kpi" style={detailKpiStyles.grid}>
       <DetailKpi
@@ -31,15 +33,15 @@ export function ProductDetailKpi({ totals }: { totals: StockProductDetail['total
             ? `${stockDetailCopy.planGap} ${totals.available.packages} ${stockDetailCopy.packagesUnit}`
             : `${totals.available.packages} ${stockDetailCopy.packagesUnit}`
         }
-        sub={`${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit} · ${stockDetailCopy.availableFormula}`}
+        sub={`${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit} · ${stockDetailCopy.availableFormula}${gapText}`}
         tone={gap ? 'error' : 'default'}
       />
       <DetailKpi
         testId="product-kpi-aging"
         label={stockDetailCopy.kpi.aging}
-        value={percent === '—' ? stockDetailCopy.missing : stockDetailCopy.over90(percent)}
+        value={percent === stockDetailCopy.missing ? stockDetailCopy.missing : stockDetailCopy.over90(percent)}
         sub={
-          percent === '—'
+          percent === stockDetailCopy.missing
             ? stockDetailCopy.agingUnavailable
             : stockDetailCopy.unaging(tonnes(totals.aging.unagingGrams))
         }

@@ -14,23 +14,29 @@ import { stockDetailCopy } from './stock-detail-copy';
 
 type Row = StockProductDetail['buckets'][number];
 
-/** 件重桶明细只含实桶；无实桶不显示空表头，仅给一句说明。 */
+/**
+ * 件重桶明细只含实桶；P17 计数失败时 `bucketTotal=null`：
+ * 显示「总数暂不可用 + 重试」，保留已读取的实桶行，不用行数冒充总数、不静默截断。
+ */
 export function ProductBuckets({
   data,
   admin,
   filtered,
+  onRetry,
 }: {
   data: StockProductDetail;
   admin: boolean;
   filtered: boolean;
+  onRetry: () => void;
 }) {
   const [target, setTarget] = useState<StockBucketRow | null>(null);
   const [loadingKey, setLoadingKey] = useState('');
   const [error, setError] = useState('');
-  if (data.bucketTotal === 0) {
+  const countUnknown = data.bucketCountStatus === 'unavailable';
+  if (!countUnknown && data.bucketTotal === 0) {
     return <p data-testid="product-buckets-empty">{stockDetailCopy.bucketEmpty}</p>;
   }
-  if (data.buckets.length === 0) {
+  if (!countUnknown && data.buckets.length === 0) {
     return (
       <p data-testid="product-buckets-empty">
         {filtered ? stockDetailCopy.bucketFilteredEmpty : stockDetailCopy.bucketEmpty}
@@ -74,6 +80,19 @@ export function ProductBuckets({
   }
   return (
     <div data-testid="product-buckets" style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+      {countUnknown && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="product-buckets-count-unavailable"
+          title={stockDetailCopy.bucketCountUnknown}
+          action={
+            <Button size="small" onClick={onRetry} data-testid="product-buckets-retry">
+              {stockDetailCopy.retryCount}
+            </Button>
+          }
+        />
+      )}
       {error && (
         <Alert
           type="warning"
@@ -84,88 +103,93 @@ export function ProductBuckets({
           data-testid="product-buckets-error"
         />
       )}
-      {data.bucketTruncated && (
+      {!countUnknown && data.bucketTruncated && data.bucketTotal !== null && (
         <span data-testid="product-buckets-truncated">
-          {/* P17：bucketTotal 现在可为 null（计数失败）；T5/T8 负责改为「总数暂不可用」。 */}
-          {stockDetailCopy.bucketTruncated(STOCK_DETAIL_BUCKET_LIMIT, data.bucketTotal ?? 0)}
+          {stockDetailCopy.bucketTruncated(STOCK_DETAIL_BUCKET_LIMIT, data.bucketTotal)}
         </span>
       )}
-      <Table<Row>
-        rowKey={rowKey}
-        dataSource={data.buckets}
-        size="small"
-        pagination={false}
-        scroll={{ x: 840 }}
-        columns={[
-          {
-            title: stockDetailCopy.bucketColumns.batchNo,
-            dataIndex: 'batchNo',
-            width: 130,
-            sorter: (left, right) => String(left.batchNo ?? '').localeCompare(String(right.batchNo ?? '')),
-            render: (_, row) => row.batchNo ?? stockDetailCopy.missing,
-          },
-          {
-            title: stockDetailCopy.bucketColumns.grade,
-            dataIndex: 'grade',
-            width: 100,
-            render: (_, row) => row.grade ?? stockDetailCopy.missing,
-          },
-          {
-            title: stockDetailCopy.bucketColumns.pieceWeight,
-            dataIndex: 'pieceWeightGrams',
-            width: 130,
-            align: 'right',
-            sorter: (left, right) => left.pieceWeightGrams - right.pieceWeightGrams,
-            render: (_, row) => `${gramsToKilograms(row.pieceWeightGrams).toFixed(1)} kg`,
-          },
-          {
-            title: stockDetailCopy.bucketColumns.pieces,
-            dataIndex: 'pieces',
-            width: 100,
-            align: 'right',
-            render: (_, row) => `${row.pieces} ${stockDetailCopy.piecesUnit}`,
-          },
-          {
-            title: stockDetailCopy.bucketColumns.weight,
-            dataIndex: 'weightGrams',
-            width: 120,
-            align: 'right',
-            render: (_, row) => `${tonnes(row.weightGrams)} ${stockDetailCopy.tonnesUnit}`,
-          },
-          {
-            title: stockDetailCopy.table.warehouse,
-            dataIndex: 'warehouseName',
-            width: 150,
-            ellipsis: true,
-          },
-          ...(admin
-            ? [
-                {
-                  title: stockDetailCopy.table.action,
-                  key: 'action',
-                  width: 110,
-                  render: (_: unknown, row: Row) => (
-                    <Dropdown
-                      menu={{
-                        items: [{ key: 'adjust', label: stockDetailCopy.adjustBucket }],
-                        onClick: () => void openAdjust(row),
-                      }}
-                    >
-                      <Button
-                        type="link"
-                        size="small"
-                        loading={loadingKey === rowKey(row)}
-                        data-testid="product-bucket-more"
+      {data.buckets.length === 0 ? (
+        countUnknown ? null : (
+        <p data-testid="product-buckets-empty">{filtered ? stockDetailCopy.bucketFilteredEmpty : stockDetailCopy.bucketEmpty}</p>
+        )
+      ) : (
+        <Table<Row>
+          rowKey={rowKey}
+          dataSource={data.buckets}
+          size="small"
+          pagination={false}
+          scroll={{ x: 840 }}
+          columns={[
+            {
+              title: stockDetailCopy.bucketColumns.batchNo,
+              dataIndex: 'batchNo',
+              width: 130,
+              sorter: (left, right) => String(left.batchNo ?? '').localeCompare(String(right.batchNo ?? '')),
+              render: (_, row) => row.batchNo ?? stockDetailCopy.missing,
+            },
+            {
+              title: stockDetailCopy.bucketColumns.grade,
+              dataIndex: 'grade',
+              width: 100,
+              render: (_, row) => row.grade ?? stockDetailCopy.missing,
+            },
+            {
+              title: stockDetailCopy.bucketColumns.pieceWeight,
+              dataIndex: 'pieceWeightGrams',
+              width: 130,
+              align: 'right',
+              sorter: (left, right) => left.pieceWeightGrams - right.pieceWeightGrams,
+              render: (_, row) => `${gramsToKilograms(row.pieceWeightGrams).toFixed(1)} kg`,
+            },
+            {
+              title: stockDetailCopy.bucketColumns.pieces,
+              dataIndex: 'pieces',
+              width: 100,
+              align: 'right',
+              render: (_, row) => `${row.pieces} ${stockDetailCopy.piecesUnit}`,
+            },
+            {
+              title: stockDetailCopy.bucketColumns.weight,
+              dataIndex: 'weightGrams',
+              width: 120,
+              align: 'right',
+              render: (_, row) => `${tonnes(row.weightGrams)} ${stockDetailCopy.tonnesUnit}`,
+            },
+            {
+              title: stockDetailCopy.table.warehouse,
+              dataIndex: 'warehouseName',
+              width: 150,
+              ellipsis: true,
+            },
+            ...(admin
+              ? [
+                  {
+                    title: stockDetailCopy.table.action,
+                    key: 'action',
+                    width: 110,
+                    render: (_: unknown, row: Row) => (
+                      <Dropdown
+                        menu={{
+                          items: [{ key: 'adjust', label: stockDetailCopy.adjustBucket }],
+                          onClick: () => void openAdjust(row),
+                        }}
                       >
-                        {stockDetailCopy.table.more}
-                      </Button>
-                    </Dropdown>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+                        <Button
+                          type="link"
+                          size="small"
+                          loading={loadingKey === rowKey(row)}
+                          data-testid="product-bucket-more"
+                        >
+                          {stockDetailCopy.table.more}
+                        </Button>
+                      </Dropdown>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
       <Space size={4} wrap>
         <Tag>{stockDetailCopy.bucketLimitHint}</Tag>
       </Space>

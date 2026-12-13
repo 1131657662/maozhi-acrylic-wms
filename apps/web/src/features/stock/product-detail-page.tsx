@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from '@umijs/max';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeftOutlined, DownloadOutlined, ProfileOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
 import { tonnes, webStockListSchema } from '@wms/contracts';
@@ -7,10 +8,12 @@ import { ApiError, request } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import { Card, SectionTitle } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
+import { masterDataKeys } from '../master-data/keys';
 import { spacing } from '../../theme/design-tokens';
 import { AdjustmentDrawer, type AdjustmentTarget } from './adjustment-drawer';
+import { AgingComposition, agingExportText } from './detail-aging';
+import { DetailGapNotice } from './detail-gap';
 import { parseProductDetailParams, type ProductDetailParams } from './detail-params';
-import { agingExportText } from './detail-aging';
 import { overviewTime } from './overview-format';
 import { ProductBuckets } from './product-buckets';
 import { ProductDetailKpi } from './product-detail-kpi';
@@ -18,7 +21,7 @@ import { ProductPending } from './product-pending';
 import { ProductWarehouseTable } from './product-warehouse-table';
 import { RecentStockMovements } from './recent-movements';
 import { stockDetailCopy } from './stock-detail-copy';
-import { StockDetailBackArrow } from './stock-detail-back';
+import { StockDetailBackArrow, useStockDetailReturn } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
 import { downloadCsv } from './stock-detail-export';
 import { useStockProductDetail } from './use-stock-detail';
@@ -29,8 +32,10 @@ export function ProductDetailPage() {
   const { code = '' } = useParams();
   const location = useLocation();
   const [search, setSearch] = useSearchParams();
+  const returnTo = useStockDetailReturn();
   const params = parseProductDetailParams(search);
   const query = useStockProductDetail(code, params);
+  const master = useQuery({ ...masterDataKeys.detail('products', code), enabled: code.length > 0, staleTime: 60_000, retry: false });
   const admin = useIsAdmin();
   const [adjust, setAdjust] = useState<AdjustmentTarget | null>(null);
   const [adjusting, setAdjusting] = useState('');
@@ -96,34 +101,55 @@ export function ProductDetailPage() {
     }
   }
   const filtered = Boolean(params.warehouse) || params.owner.length > 0;
+  const externalCode = master.data?.externalCode ?? null;
+  const bucketExtra =
+    data?.bucketCountStatus === 'unavailable'
+      ? stockDetailCopy.bucketCountUnknown
+      : data
+        ? stockDetailCopy.bucketCountText(data.bucketTotal ?? 0)
+        : undefined;
+  const pendingExtra =
+    data?.pendingCountStatus === 'unavailable'
+      ? stockDetailCopy.pendingCountUnknown
+      : data
+        ? stockDetailCopy.pendingCountText(data.pendingTotal ?? 0)
+        : undefined;
   return (
     <StockDetailShell
       back={<StockDetailBackArrow label={stockDetailCopy.back} />}
       icon={<ProfileOutlined />}
       title={
-        <Space size={spacing[8]}>
+        <Space size={spacing[8]} wrap>
           <span>{data?.product.name ?? stockDetailCopy.productTitle}</span>
           {data && !data.product.active && <Tag>{stockDetailCopy.inactive}</Tag>}
+          {data && <span style={{ color: token.colorTextSecondary, fontSize: token.fontSizeSM }}>{data.product.model ?? stockDetailCopy.missing}</span>}
+          {data && (
+            <span data-testid="product-detail-owner" style={{ color: token.colorTextSecondary, fontSize: token.fontSizeSM }}>
+              {stockDetailCopy.productOwnerOnly(data.product.ownerName)}
+            </span>
+          )}
+          {data && (
+            <span data-testid="product-detail-code" style={{ color: token.colorTextSecondary, fontSize: token.fontSizeSM }}>
+              {`${stockDetailCopy.codeLabel} ${externalCode ?? stockDetailCopy.codeMissing}`}
+            </span>
+          )}
         </Space>
       }
       description={
         data
-          ? [
-              data.product.model,
-              stockDetailCopy.productOwner(data.product.ownerName),
-              stockDetailCopy.productSummary(
-                data.totals.warehouseCount,
-                data.totals.onHand.packages,
-                tonnes(data.totals.onHand.weightGrams),
-                overviewTime(data.asOf),
-              ),
-            ]
-              .filter(Boolean)
-              .join(' · ')
+          ? stockDetailCopy.productSummary(
+              data.totals.warehouseCount,
+              data.totals.onHand.packages,
+              tonnes(data.totals.onHand.weightGrams),
+              overviewTime(data.asOf),
+            )
           : '查看单个商品的跨仓分布、件重桶、待发明细与最近流水。'
       }
       actions={
-        <Space size={spacing[8]}>
+        <Space size={spacing[8]} wrap>
+          <Link to={returnTo} data-testid="product-detail-return">
+            {stockDetailCopy.returnSource}
+          </Link>
           <Button
             icon={<DownloadOutlined />}
             onClick={exportCurrent}
@@ -179,6 +205,13 @@ export function ProductDetailPage() {
               action={<Button onClick={() => change({ warehouse: undefined, owner: [], page: 1 })}>查看全部仓库</Button>}
             />
           )}
+          <DetailGapNotice
+            warehouseCount={data.totals.gapWarehouseCount}
+            packages={data.totals.gap.packages}
+            weightGrams={data.totals.gap.weightGrams}
+            href={`/stock/query?owner=${encodeURIComponent(data.product.ownerCode)}&productCode=${encodeURIComponent(data.product.code)}&planGap=1`}
+            testId="product-detail-gap"
+          />
           <span data-testid="product-detail-kpi-scope" style={{ color: token.colorTextSecondary }}>
             {stockDetailCopy.productKpiScope}
           </span>
@@ -191,7 +224,7 @@ export function ProductDetailPage() {
             <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
               <SectionTitle
                 title={stockDetailCopy.warehouseDistribution}
-                extra={stockDetailCopy.warehouseCountText(data.totals.warehouseCount)}
+                extra={`${stockDetailCopy.warehouseCountText(data.totals.warehouseCount)} · ${stockDetailCopy.warehouseSortHint}`}
               />
               <ProductWarehouseTable
                 data={data}
@@ -204,16 +237,20 @@ export function ProductDetailPage() {
             </Space>
           </Card>
           <Card padding="large">
-            <SectionTitle title={stockDetailCopy.bucketSection} extra={stockDetailCopy.bucketLimitHint} />
-            <ProductBuckets data={data} admin={admin} filtered={filtered} />
+            <SectionTitle title={stockDetailCopy.agingSection} extra={stockDetailCopy.agingCompositionNote} />
+            <AgingComposition
+              aging={data.totals.aging}
+              onHandGrams={data.totals.onHand.weightGrams}
+              testId="product-detail-aging"
+            />
           </Card>
           <Card padding="large">
-            <SectionTitle
-              title={stockDetailCopy.pendingSection}
-              // P17：pendingTotal 现在可为 null（计数失败）；T5/T8 负责改为「总数暂不可用」。
-              extra={stockDetailCopy.pendingCountText(data.pendingTotal ?? 0)}
-            />
-            <ProductPending data={data} />
+            <SectionTitle title={stockDetailCopy.bucketSection} extra={bucketExtra} />
+            <ProductBuckets data={data} admin={admin} filtered={filtered} onRetry={() => void query.refetch()} />
+          </Card>
+          <Card padding="large">
+            <SectionTitle title={stockDetailCopy.pendingSection} extra={pendingExtra} />
+            <ProductPending data={data} onRetry={() => void query.refetch()} />
           </Card>
           <RecentStockMovements
             rows={data.recentMovements}

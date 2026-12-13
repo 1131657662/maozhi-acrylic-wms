@@ -1,10 +1,11 @@
 import { useNavigate } from '@umijs/max';
-import { Button, Dropdown, Space, Table } from 'antd';
+import { Button, Dropdown, Space, Table, Tooltip, theme } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockProductDetail } from '@wms/contracts';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { AvailableStock } from './available-stock';
-import { DetailAgingCell } from './detail-aging-cell';
+import { pageLabel } from './detail-count-state';
+import { DetailGapTag } from './detail-gap';
 import { overviewTime } from './overview-format';
 import type { ProductDetailParams } from './detail-params';
 import { warehouseDetailHref } from './detail-params';
@@ -12,7 +13,10 @@ import { stockDetailCopy } from './stock-detail-copy';
 
 type Row = StockProductDetail['warehouses'][number];
 
-/** 商品仓库分布：7 列（仓库/库存/待发/可发/库龄/最近变动/操作），表底当前页合计。 */
+/**
+ * 商品仓库分布（P17）：仓库/在库/待发/可发/不可归龄/最近变动/操作；
+ * 后端默认按在库重量降序；有缺口的仓行高亮并标「本仓有缺口」，不跨仓抵销净额。
+ */
 export function ProductWarehouseTable({
   data,
   params,
@@ -27,6 +31,7 @@ export function ProductWarehouseTable({
   onAdjust: (row: Row) => void;
 }) {
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const onChange: TableProps<Row>['onChange'] = (pagination) => {
     change({
       page: pagination.current ?? 1,
@@ -40,27 +45,34 @@ export function ProductWarehouseTable({
         dataSource={data.warehouses}
         size="small"
         tableLayout="fixed"
-        scroll={{ x: 940 }}
+        scroll={{ x: 960 }}
         onChange={onChange}
-        onRow={(row) => ({ onDoubleClick: () => navigate(warehouseDetailHref(row.warehouseCode, data.product.code)) })}
+        onRow={(row) => ({
+          onDoubleClick: () => navigate(warehouseDetailHref(row.warehouseCode, data.product.code)),
+          style: row.hasGap
+            ? { background: token.colorInfoBg, borderInlineStart: `2px solid ${token.colorError}` }
+            : undefined,
+        })}
         pagination={{
           current: params.page,
           pageSize: params.pageSize,
           total: data.totals.warehouseCount,
           showSizeChanger: true,
           pageSizeOptions: [20, 50, 100, 200],
+          showTotal: (total) => <span data-testid="product-warehouse-total">{stockDetailCopy.totalRows(total)}</span>,
         }}
         columns={[
           {
             title: stockDetailCopy.table.warehouse,
             dataIndex: 'warehouseName',
-            width: 160,
+            width: 170,
             render: (_, row) => (
-              <Space size={4} wrap={false}>
+              <Space size={4} wrap>
                 <ListDetailLink to={warehouseDetailHref(row.warehouseCode, data.product.code)}>
                   {row.warehouseName}
                 </ListDetailLink>
                 {!row.active && <span style={{ opacity: 0.65 }}>{stockDetailCopy.inactive}</span>}
+                <DetailGapTag hasGap={row.hasGap} packages={row.gap.packages} weightGrams={row.gap.weightGrams} />
               </Space>
             ),
           },
@@ -93,30 +105,40 @@ export function ProductWarehouseTable({
           {
             title: stockDetailCopy.table.available,
             key: 'available',
-            width: 120,
+            width: 130,
             align: 'right',
             render: (_, row) => <AvailableStock quantity={row.available} />,
           },
           {
-            title: stockDetailCopy.table.aging,
-            key: 'aging',
-            width: 160,
+            title: stockDetailCopy.table.unaging,
+            key: 'unaging',
+            width: 140,
+            align: 'right',
             render: (_, row) => (
-              <span data-testid="product-warehouse-aging">
-                <DetailAgingCell agingBuckets={row.aging.buckets} unagingGrams={row.aging.unagingGrams} />
-              </span>
+              <Tooltip
+                trigger={['hover', 'focus']}
+                title={
+                  <span data-testid="detail-aging-tooltip-reason">
+                    {stockDetailCopy.unagingReason(tonnes(row.aging.unagingGrams))}
+                  </span>
+                }
+              >
+                <span data-testid="product-warehouse-unaging" tabIndex={0} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {tonnes(row.aging.unagingGrams)} {stockDetailCopy.tonnesUnit}
+                </span>
+              </Tooltip>
             ),
           },
           {
             title: stockDetailCopy.table.lastMovement,
             dataIndex: 'lastMovementAt',
-            width: 120,
+            width: 130,
             render: (_, row) => (row.lastMovementAt ? overviewTime(row.lastMovementAt) : stockDetailCopy.missing),
           },
           {
             title: stockDetailCopy.table.action,
             key: 'action',
-            width: 110,
+            width: 120,
             fixed: 'right',
             render: (_, row) => (
               <Space size={4}>
@@ -146,8 +168,8 @@ export function ProductWarehouseTable({
             </Table.Summary.Cell>
             <Table.Summary.Cell index={1}>
               <span data-testid="product-warehouse-subtotal" style={{ whiteSpace: 'nowrap' }}>
-                {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} / {tonnes(data.pageSubtotal.weightGrams)}{' '}
-                {stockDetailCopy.tonnesUnit}
+                {pageLabel(data.warehouses.length)} · {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} /{' '}
+                {tonnes(data.pageSubtotal.weightGrams)} {stockDetailCopy.tonnesUnit}
               </span>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={2} colSpan={5} />
