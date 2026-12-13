@@ -1,12 +1,19 @@
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
-import { expect, type Locator, type Page } from '@playwright/test';
-import { shanghaiToday, stockAsOfCopy, STOCK_AS_OF_EXPORT_HEADERS } from '@wms/contracts';
+import { expect, type Page } from '@playwright/test';
+import {
+  shanghaiToday,
+  stockAsOfCopy,
+  STOCK_AS_OF_EXPORT_HEADERS,
+  STOCK_AS_OF_PRODUCT_HEADERS,
+  STOCK_AS_OF_RECONCILIATION_HEADERS,
+  STOCK_AS_OF_WAREHOUSE_HEADERS,
+} from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { test } from './list-test';
 import { e2eDatabase, post } from './inventory-helpers';
 import { chooseOwner } from './owner-filter-helpers';
-import { seedAsOfStock, seedAsOfStockOne } from './stock-as-of-fixtures';
 
 const DAY_MS = 86_400_000;
 
@@ -18,267 +25,549 @@ function previousMonthEnd(today: string): string {
   return shiftDay(`${today.slice(0, 7)}-01`, -1);
 }
 
-function currentMonthEnd(today: string): string {
-  return new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).toISOString().slice(0, 10);
+const asOfPath = '/api/v1/stock/as-of';
+const isAsOf = (url: string) => new URL(url).pathname === asOfPath;
+
+interface SeedInput {
+  name: string;
+  packages: number;
+  tonnes: string;
+  effectiveDate: string;
+  ownerCode?: string;
+  ownerName?: string;
+  warehouseCode?: string;
+  warehouseName?: string;
+  externalCode?: string;
+  model?: string;
 }
 
-const asOfApi = (url: string) => new URL(url).pathname === '/api/v1/stock/as-of';
+interface Seeded {
+  code: string;
+  name: string;
+}
 
-async function screenshotWidths(page: Page, name: string) {
-  for (const width of [1440, 1280]) {
-    await page.setViewportSize({ width, height: 960 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      .toBe(true);
-    await page.screenshot({ path: `.local/evidence/${name}-${width}.png`, fullPage: true, animations: 'disabled' });
+interface SeedContext {
+  products: Seeded[];
+  owners: string[];
+  warehouses: string[];
+}
+
+/**
+ * 截止库存夹具：直接写已入账流水（一次性测试库）。
+ * 与 stock-as-of-fixtures.ts 同口径，额外支持第二个货主/仓库与业务编码，用于单家范围与文件名区分。
+ */
+async function seedAsOf(db: Database, rows: SeedInput[]): Promise<SeedContext> {
+  const defaultOwner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+  const context: SeedContext = { products: [], owners: [], warehouses: [] };
+  for (const row of rows) {
+    const ownerCode = row.ownerCode ?? defaultOwner;
+    if (row.ownerCode && row.ownerName) {
+      await db.run(
+        `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+        VALUES(?,?,1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+        [ownerCode, row.ownerName],
+      );
+      context.owners.push(ownerCode);
+    }
+    const warehouseCode = row.warehouseCode ?? 'DEMO-WH';
+    if (row.warehouseCode) {
+      await db.run(
+        'INSERT IGNORE INTO master_warehouses(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+        [warehouseCode, row.warehouseName ?? row.warehouseCode],
+      );
+      context.warehouses.push(warehouseCode);
+    }
+    const code = `ASOF-${randomUUID().slice(0, 8)}`;
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
+      VALUES(?,UUID(),?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,?,?,0)`,
+      [code, ownerCode, row.name, row.model ?? null, row.externalCode ?? null],
+    );
+    await db.run(
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+      VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),'as_of_fixture',?,'business_date')`,
+      [warehouseCode, ownerCode, code, row.packages, row.tonnes, row.effectiveDate],
+    );
+    context.products.push({ code, name: row.name });
   }
+  return context;
 }
 
-async function withSeed<T>(seed: (db: Database) => Promise<T>): Promise<T> {
+/** 收尾：删掉本用例新增的流水/商品/货主/仓库，避免污染同一测试库里的其他 spec。 */
+async function cleanupSeed(context: SeedContext): Promise<void> {
   const db = e2eDatabase();
+  const marks = (items: unknown[]) => items.map(() => '?').join(',');
   try {
-    return await seed(db);
+    if (context.products.length) {
+      await db.run(
+        `DELETE FROM stock_journal WHERE product_code IN (${marks(context.products)})`,
+        context.products.map((item) => item.code),
+      );
+      await db.run(
+        `DELETE FROM master_products WHERE code IN (${marks(context.products)})`,
+        context.products.map((item) => item.code),
+      );
+    }
+    if (context.owners.length) await db.run(`DELETE FROM master_owners WHERE code IN (${marks(context.owners)})`, context.owners);
+    if (context.warehouses.length)
+      await db.run(`DELETE FROM master_warehouses WHERE code IN (${marks(context.warehouses)})`, context.warehouses);
   } finally {
     await db.close();
   }
 }
 
-async function openPage(page: Page, query: string): Promise<void> {
+async function seedAndClose(rows: SeedInput[]): Promise<SeedContext> {
+  const db = e2eDatabase();
+  try {
+    return await seedAsOf(db, rows);
+  } finally {
+    await db.close();
+  }
+}
+
+async function screenshotWidths(page: Page, name: string) {
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `.local/evidence/${name}-${width}.png`, fullPage: true, animations: 'disabled' });
+  }
+}
+
+async function openPage(page: Page, query: string): Promise<URL> {
+  const response = page.waitForResponse((res) => isAsOf(res.url()));
   await page.goto(`/stock/as-of${query}`);
+  const url = new URL((await response).url());
   await expect(page.getByTestId('stock-as-of')).toBeVisible();
   await expect(page.getByTestId('as-of-kpi-onHand-value')).toBeVisible();
+  return url;
 }
 
-async function pickDate(page: Page, date: string) {
-  const input = page.getByLabel('截止日', { exact: true });
-  await input.fill(date);
-  await page.keyboard.press('Enter');
-  await expect(input).toHaveValue(date);
+async function headerLabel(page: Page, owners: number, rows: number): Promise<void> {
+  await expect(page.getByTestId('as-of-export-primary')).toHaveText(`导出 ${owners} 家 · ${rows} 行`);
 }
 
-async function chooseMaster(page: Page, scope: Locator, label: string, text: string) {
-  const input = scope.getByLabel(label, { exact: true });
-  await input.click();
-  await input.fill(text);
-  const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
-  await expect(option).toBeVisible();
-  await option.click();
-  await page.keyboard.press('Escape');
+async function openDialog(page: Page) {
+  await page.getByTestId('as-of-export-preview-open').click();
+  const dialog = page.getByTestId('as-of-export-dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
-async function search(page: Page): Promise<URL> {
-  const response = page.waitForResponse((res) => asOfApi(res.url()));
-  await page.getByRole('button', { name: /^查\s*询$/ }).click();
-  return new URL((await response).url());
+async function closeDialog(page: Page): Promise<void> {
+  await page.getByTestId('as-of-export-close').click();
+  await expect(page.getByTestId('as-of-export-dialog')).toHaveCount(0);
 }
 
-test('截止库存独立 URL：上月末预设、商品筛选、汇总不显示内部编码，1440/1280 无整页横滚', async ({ page }) => {
-  const today = shanghaiToday();
-  const lastEnd = previousMonthEnd(today);
-  const monthEnd = currentMonthEnd(today);
-  const positive = await withSeed((db) =>
-    seedAsOfStockOne(db, { name: '截止验收商品 · 正数', packages: 2, tonnes: '0.6050', effectiveDate: lastEnd }),
-  );
+async function download(page: Page, trigger: () => Promise<void>): Promise<{ name: string; path: string }> {
+  const [event] = await Promise.all([page.waitForEvent('download'), trigger()]);
+  return { name: event.suggestedFilename(), path: (await event.path())! };
+}
 
-  await openPage(page, '');
-  expect(new URL(page.url()).searchParams.get('date')).toBe(today);
-  await expect(page.getByTestId('as-of-cutoff-line')).toContainText(`统计至 ${today} 当天结束`);
+async function workbook(path: string): Promise<ExcelJS.Workbook> {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await readFile(path));
+  return book;
+}
 
-  const monthEndButton = page.getByRole('button', { name: '本月末' });
-  if (monthEnd > today) await expect(monthEndButton).toBeDisabled();
-  else await expect(monthEndButton).toBeEnabled();
-  const presetResponse = page.waitForResponse(
-    (res) => asOfApi(res.url()) && new URL(res.url()).searchParams.get('date') === lastEnd,
-  );
-  await page.getByRole('button', { name: '上月末' }).click();
-  await presetResponse;
-  await expect.poll(() => new URL(page.url()).searchParams.get('date')).toBe(lastEnd);
-
-  const requests: string[] = [];
-  page.on('request', (request) => {
-    if (asOfApi(request.url())) requests.push(request.url());
+function allCellText(book: ExcelJS.Workbook): string {
+  const values: string[] = [];
+  book.eachSheet((sheet) => {
+    sheet.eachRow((row) => row.eachCell((cell) => values.push(cell.text)));
   });
-  await chooseMaster(page, page.locator('form'), '商品', positive.productCode);
-  const url = await search(page);
-  expect(url.searchParams.get('date')).toBe(lastEnd);
-  expect(url.searchParams.get('product')).toBe(positive.productCode);
-  expect(requests).toHaveLength(1);
+  return values.join('\n');
+}
 
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
-  await expect(page.getByTestId('as-of-table')).toContainText(positive.productName);
-  await expect(page.getByTestId('as-of-table')).toContainText('合成仓库');
-  await expect(page.getByTestId('as-of-table')).toContainText('合成货主');
-  await expect(page.getByTestId('as-of-table')).not.toContainText(positive.productCode);
-  await expect(page.getByTestId('as-of-warehouse-totals')).toContainText('合成仓库');
-  await expect(page.getByTestId('as-of-pending-inbound')).toHaveCount(0);
-  await page.getByRole('tab', { name: /待确认入库/ }).click();
-  await expect(page.getByTestId('as-of-pending-inbound-total')).toHaveText('共 0 条');
-  await page.getByRole('tab', { name: /待确认出库/ }).click();
-  await expect(page.getByTestId('as-of-pending-outbound-total')).toHaveText('共 0 条');
-  await screenshotWidths(page, 'p6-1-stock-as-of');
-});
-
-test('负数行标红并提示，仓库/货主/商品筛选生效，无匹配时回到空态', async ({ page }) => {
+test('截止库存范围写 URL：刷新与浏览器返回恢复同一范围，非法层与未来日期明确提示并禁导出', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -5);
-  const negative = await withSeed((db) =>
-    seedAsOfStockOne(db, { name: '截止验收商品 · 负数', packages: -1, tonnes: '-0.3025', effectiveDate: mid }),
-  );
+  const seed = await seedAndClose([
+    { name: '截止恢复商品 · 短纤', packages: 2, tonnes: '0.6050', effectiveDate: mid, model: 'ASOF-M1' },
+  ]);
+  try {
+    const query = `?date=${mid}&owner=DEMO-SUPPLIER&warehouseCodes=DEMO-WH&productModel=ASOF-M1&keyword=${encodeURIComponent('短纤')}&layer=aggregate&summaryBy=warehouse&pageSize=100&sortBy=packages&direction=desc`;
+    const url = await openPage(page, query);
+    expect(url.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
+    expect(url.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(url.searchParams.get('productModel')).toBe('ASOF-M1');
+    expect(url.searchParams.get('keyword')).toBe('短纤');
+    expect(url.searchParams.get('layer')).toBe('aggregate');
+    expect(url.searchParams.get('summaryBy')).toBe('warehouse');
+    expect(url.searchParams.get('pageSize')).toBe('100');
+    expect(url.searchParams.get('sortBy')).toBe('packages');
 
-  await openPage(page, `?date=${mid}`);
-  await pickDate(page, mid);
-  await chooseOwner(page, page.getByTestId('stock-as-of'), '合成货主');
-  await chooseMaster(page, page.locator('form'), '仓库', '合成仓库');
-  await chooseMaster(page, page.locator('form'), '商品', negative.productCode);
-  const url = await search(page);
-  expect(url.searchParams.get('date')).toBe(mid);
-  expect(url.searchParams.get('warehouse')).toBe('DEMO-WH');
-  expect(url.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
+    // 刷新：同一 URL 发出同一组范围条件，不会回退到全部货主/全部仓库。
+    const reloaded = page.waitForResponse((res) => isAsOf(res.url()));
+    await page.reload();
+    const again = new URL((await reloaded).url());
+    expect(again.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
+    expect(again.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(again.searchParams.get('productModel')).toBe('ASOF-M1');
 
-  await expect(page.getByTestId('as-of-kpi-negativeRows-value')).toHaveText('1 行');
-  await expect(page.getByTestId('as-of-kpi-negativeRows')).not.toHaveAttribute('role', 'button');
-  await expect(page.getByTestId('as-of-negative')).toHaveText(stockAsOfCopy.negative);
-  await expect(page.getByTestId('as-of-negative').locator('.anticon-warning')).toBeVisible();
-  await expect(page.getByTestId('as-of-packages')).toHaveText('-1');
-  await expect(page.getByTestId('as-of-tonnes')).toHaveText('-0.3025');
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('-0.3025 吨');
+    // 浏览器返回：回到上一个更窄的地址，前进恢复该范围。
+    const narrow = `?date=${mid}&product=${encodeURIComponent(seed.products[0]!.code)}`;
+    await page.goto(`/stock/as-of${narrow}`);
+    await expect.poll(() => new URL(page.url()).searchParams.get('product')).toBe(seed.products[0]!.code);
+    await page.goto(`/stock/as-of${query}`);
+    await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe('DEMO-SUPPLIER');
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).searchParams.get('product')).toBe(seed.products[0]!.code);
 
-  await openPage(page, `?date=${mid}&product=NOT-EXIST-P61`);
-  await expect(page.getByTestId('as-of-table')).toContainText('该截止日没有已入账库存');
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.0000 吨');
+    // 无效层：不发请求、不显示任何库存，提示失效并禁止导出。
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (isAsOf(request.url())) requests.push(request.url());
+    });
+    await page.goto(`/stock/as-of?date=${mid}&layer=bogus`);
+    await expect(page.getByTestId('as-of-invalid')).toBeVisible();
+    await expect(page.getByTestId('as-of-invalid')).toContainText('原筛选范围已失效，未加载其他库存');
+    await expect(page.getByTestId('as-of-invalid')).toContainText('库存层条件无法识别');
+    await expect(page.getByTestId('stock-as-of')).not.toContainText('截止恢复商品');
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    expect(requests).toHaveLength(0);
+    await page.getByTestId('as-of-invalid-retry').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('date')).toBe(today);
+
+    // 未来日期：服务端明确拒绝，页面同样禁导出，绝不换成可查范围。
+    const future = shiftDay(today, 1);
+    await page.goto(`/stock/as-of?date=${future}`);
+    await expect(page.getByTestId('as-of-invalid')).toBeVisible();
+    await expect(page.getByTestId('as-of-invalid')).toContainText(stockAsOfCopy.futureDate);
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+
+    await openPage(page, narrow);
+    await expect(page.getByTestId('stock-as-of')).not.toContainText('供应商');
+    await expect(page.getByTestId('stock-as-of')).not.toContainText('DEMO-SUPPLIER');
+    expect(page.url()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i);
+    await screenshotWidths(page, 'p17-stock-as-of');
+  } finally {
+    await cleanupSeed(seed);
+  }
 });
 
-test('待确认清单按业务日期列出未入账入库/出库，且不计入截止汇总', async ({ page }) => {
-  const today = shanghaiToday();
-  const lastEnd = previousMonthEnd(today);
-  const mid = shiftDay(lastEnd, -5);
-  const pending = await withSeed((db) =>
-    seedAsOfStockOne(db, { name: '截止验收商品 · 待确认', packages: 1, tonnes: '0.3025', effectiveDate: mid }),
-  );
-  const receipt = await post(page, '/inbound', {
-    warehouseCode: 'DEMO-WH',
-    ownerCode: 'DEMO-SUPPLIER',
-    businessDate: mid,
-    lines: [{ productCode: pending.productCode, packages: 3, weightGrams: 907500 }],
-  });
-  expect(receipt.status()).toBe(200);
-  const receiptNo = (await receipt.json()).data.receiptNo as string;
-  const plan = await post(page, '/outbound', {
-    customerCode: 'DEMO-CUST-1',
-    warehouseCode: 'DEMO-WH',
-    vehicleNo: 'P3-E2E-01',
-    businessDate: mid,
-    lines: [{ productCode: pending.productCode, plannedPackages: 2, plannedWeightGrams: 605000 }],
-  });
-  expect(plan.status()).toBe(200);
-  const orderNo = (await plan.json()).data.orderNo as string;
-
-  await openPage(page, `?date=${lastEnd}&product=${encodeURIComponent(pending.productCode)}`);
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
-  await expect(page.getByRole('tab', { name: /待确认入库（1）/ })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /待确认出库（1）/ })).toBeVisible();
-
-  await page.getByRole('tab', { name: /待确认入库/ }).click();
-  const inbound = page.getByTestId('as-of-pending-inbound');
-  await expect(inbound.getByTestId('as-of-pending-inbound-total')).toHaveText('共 1 条');
-  await expect(inbound).toContainText(receiptNo);
-  await expect(inbound).toContainText('不计入截止库存汇总');
-  const inboundCells = inbound.locator('tbody tr[data-row-key]').first().locator('td');
-  await expect(inboundCells.nth(1)).toHaveText(mid);
-  await expect(inboundCells.nth(4)).toHaveText('3');
-  await expect(inboundCells.nth(5)).toHaveText('0.9075');
-
-  await page.getByRole('tab', { name: /待确认出库/ }).click();
-  const outbound = page.getByTestId('as-of-pending-outbound');
-  await expect(outbound.getByTestId('as-of-pending-outbound-total')).toHaveText('共 1 条');
-  await expect(outbound).toContainText(orderNo);
-  await expect(outbound).toContainText('当前待发是当前未发量，不是截止日余额');
-  const outboundCells = outbound.locator('tbody tr[data-row-key]').first().locator('td');
-  await expect(outboundCells.nth(1)).toHaveText(mid);
-  await expect(outboundCells.nth(2)).toHaveText('计划中');
-  await expect(outboundCells.nth(5)).toHaveText('2');
-  await expect(outboundCells.nth(6)).toHaveText('0.6050');
-
-  await page.getByRole('tab', { name: /库存结果/ }).click();
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
-});
-
-test('服务端分页/排序：每页 50 条、当前页只含分页行，合计与仓库汇总为全筛选', async ({ page }) => {
+test('KPI/汇总/明细：4 项指标、按货主与按仓库汇总列、服务端分页合计不受当前页影响', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -6);
-  const rows = await withSeed((db) =>
-    seedAsOfStock(
-      db,
-      Array.from({ length: 55 }, (_, index) => ({
-        name: `截止分页商品 ${String(index + 1).padStart(2, '0')}`,
-        packages: 1,
-        tonnes: '0.1000',
-        effectiveDate: mid,
-      })),
-    ),
+  const context = await seedAndClose(
+    Array.from({ length: 55 }, (_, index) => ({
+      name: `截止分页商品 ${String(index + 1).padStart(2, '0')}`,
+      packages: 1,
+      tonnes: '0.1000',
+      effectiveDate: mid,
+      model: 'ASOF-PAGE',
+    })),
   );
-  expect(rows).toHaveLength(55);
+  try {
+    await openPage(page, `?date=${mid}&pageSize=50&sortBy=packages&direction=desc`);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
+    await expect(page.getByTestId('as-of-kpi-onHand-sub')).toHaveText('55 包');
+    await expect(page.getByTestId('as-of-kpi-scope-value')).toHaveText('1 个货主 · 55 款');
+    await expect(page.getByTestId('as-of-kpi-scope-sub')).toHaveText('55 行库存 · 1 个仓库');
+    await expect(page.getByTestId('as-of-kpi-negativeRows-value')).toHaveText('0 行');
+    await expect(page.getByTestId('as-of-kpi-pendingInbound')).toHaveText('入库 0 张');
+    await expect(page.getByTestId('as-of-kpi-pendingOutbound')).toHaveText('出库 0 张');
 
-  await openPage(page, `?date=${mid}&pageSize=50&sortBy=packages&direction=desc&product=${encodeURIComponent('截止分页商品')}`);
-  await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(50);
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
-  await expect(page.getByTestId('as-of-kpi-onHand-sub')).toHaveText('55 包 · 55 种商品');
-  await expect(page.getByTestId('as-of-warehouse-total-row')).toContainText('55');
-  await page.locator('.ant-pagination-item-2').click();
-  await expect.poll(() => new URL(page.url()).searchParams.get('page')).toBe('2');
-  await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(5);
+    const summaryRows = page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]');
+    await expect(summaryRows).toHaveCount(1);
+    const cells = summaryRows.first().locator('td');
+    await expect(cells.nth(0)).toHaveText('合成货主');
+    await expect(cells.nth(1)).toHaveText('1');
+    await expect(cells.nth(2)).toHaveText('55');
+    await expect(cells.nth(3)).toHaveText('55');
+    await expect(cells.nth(4)).toHaveText('55');
+    await expect(cells.nth(5)).toHaveText('5.5000');
+    await expect(cells.nth(6)).toHaveText('0');
+    await expect(page.getByTestId('as-of-warehouse-total-row')).toContainText('55');
 
-  await page.getByTestId('as-of-warehouse-totals').locator('tbody tr[data-row-key]').first().click();
-  await expect.poll(() => new URL(page.url()).searchParams.get('warehouse')).toBe('DEMO-WH');
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
+    // 分页只影响明细行；KPI 与合计仍是全筛选。
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(50);
+    await page.locator('.ant-pagination-item-2').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('page')).toBe('2');
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(5);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
+    await expect(page.getByTestId('as-of-warehouse-total-row')).toContainText('55');
+
+    // 汇总视角写 URL：按仓库后列与行都换成仓库口径。
+    await page.getByTestId('as-of-summary-mode').getByText('按仓库').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('summaryBy')).toBe('warehouse');
+    const warehouseRows = page.getByTestId('as-of-summary-table').locator('tbody tr[data-row-key]');
+    await expect(warehouseRows).toHaveCount(1);
+    await expect(warehouseRows.first().locator('td').nth(0)).toHaveText('合成仓库');
+    await expect(warehouseRows.first().locator('td').nth(1)).toHaveText('55');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('5.5000 吨');
+  } finally {
+    await cleanupSeed(context);
+  }
 });
 
-test('导出 XLSX/CSV：直链附件、中文表头含规格、只写名称、负数提示与合计', async ({ page }) => {
+test('待确认入库/出库独立页签：按业务日期列出未入账单据，不计入合计，出库列头为当前待发', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -5);
-  const negative = await withSeed((db) =>
-    seedAsOfStockOne(db, { name: '截止验收商品 · 负数', packages: -1, tonnes: '-0.3025', effectiveDate: mid }),
-  );
-
-  await openPage(page, `?date=${mid}&product=${encodeURIComponent(negative.productCode)}`);
-  await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('-0.3025 吨');
-  const exportButton = page.getByRole('button', { name: /导\s*出/ });
-  await expect(exportButton).toBeEnabled();
-
-  const downloaded = page.waitForEvent('download');
-  await exportButton.click();
-  const xlsx = await downloaded;
-  expect(xlsx.suggestedFilename()).toBe(`截止库存_${mid}.xlsx`);
-  const book = new ExcelJS.Workbook();
-  await book.xlsx.load(await readFile((await xlsx.path())!));
-  const sheet = book.getWorksheet('截止库存')!;
-  expect(STOCK_AS_OF_EXPORT_HEADERS.map((_, index) => sheet.getRow(1).getCell(index + 1).text)).toEqual([
-    ...STOCK_AS_OF_EXPORT_HEADERS,
+  const context = await seedAndClose([
+    { name: '截止验收商品 · 待确认', packages: 1, tonnes: '0.3025', effectiveDate: mid },
   ]);
-  expect(sheet.getRow(2).getCell(1).text).toBe('合成仓库');
-  expect(sheet.getRow(2).getCell(2).text).toBe('合成货主');
-  expect(sheet.getRow(2).getCell(3).text).toBe(negative.productName);
-  expect(sheet.getRow(2).getCell(4).text).toBe('');
-  expect(sheet.getRow(2).getCell(5).value).toBe(-1);
-  expect(sheet.getRow(2).getCell(6).text).toBe('-0.3025');
-  expect(sheet.getRow(2).getCell(7).text).toBe(mid);
-  expect(sheet.getRow(2).getCell(8).text).toBe(stockAsOfCopy.negative);
-  expect(sheet.getRow(3).getCell(1).text).toBe('合计');
-  expect(sheet.getRow(3).getCell(5).text).toBe('-1');
+  try {
+    const productCode = context.products[0]!.code;
+    const receipt = await post(page, '/inbound', {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: 'DEMO-SUPPLIER',
+      businessDate: mid,
+      lines: [{ productCode, packages: 3, weightGrams: 907500 }],
+    });
+    expect(receipt.status()).toBe(200);
+    const receiptNo = (await receipt.json()).data.receiptNo as string;
+    const plan = await post(page, '/outbound', {
+      customerCode: 'DEMO-CUST-1',
+      warehouseCode: 'DEMO-WH',
+      vehicleNo: 'P17-E2E-01',
+      businessDate: mid,
+      lines: [{ productCode, plannedPackages: 2, plannedWeightGrams: 605000 }],
+    });
+    expect(plan.status()).toBe(200);
+    const orderNo = (await plan.json()).data.orderNo as string;
 
-  await page.getByLabel('导出格式').click();
-  await page.locator('.ant-select-item-option').filter({ hasText: 'CSV' }).first().click();
-  const csvDownload = page.waitForEvent('download');
-  await exportButton.click();
-  const csv = await csvDownload;
-  expect(csv.suggestedFilename()).toBe(`截止库存_${mid}.csv`);
-  const text = (await readFile((await csv.path())!, 'utf8')).replace(/^\ufeff/, '').trimEnd();
-  expect(text.split('\r\n')).toEqual([
-    STOCK_AS_OF_EXPORT_HEADERS.join(','),
-    ['合成仓库', '合成货主', negative.productName, '', '-1', '-0.3025', mid, stockAsOfCopy.negative].join(','),
-    ['合计', '', '', '', '-1', '-0.3025', mid, ''].join(','),
+    await openPage(page, `?date=${mid}&product=${encodeURIComponent(productCode)}`);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
+    await expect(page.getByTestId('as-of-kpi-pendingInbound')).toHaveText('入库 1 张');
+    await expect(page.getByTestId('as-of-kpi-pendingOutbound')).toHaveText('出库 1 张');
+
+    await page.getByRole('tab', { name: /待确认入库/ }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('pending-inbound');
+    const inbound = page.getByTestId('as-of-pending-inbound');
+    await expect(inbound.getByTestId('as-of-pending-inbound-total')).toHaveText('共 1 条');
+    await expect(inbound).toContainText(receiptNo);
+    await expect(inbound).toContainText('不计入截止库存汇总');
+    const inboundCells = inbound.locator('tbody tr[data-row-key]').first().locator('td');
+    await expect(inboundCells.nth(1)).toHaveText(mid);
+    await expect(inboundCells.nth(4)).toHaveText('3');
+    await expect(inboundCells.nth(5)).toHaveText('0.9075');
+
+    await page.getByRole('tab', { name: /待确认出库/ }).click();
+    const outbound = page.getByTestId('as-of-pending-outbound');
+    await expect(outbound.getByTestId('as-of-pending-outbound-total')).toHaveText('共 1 条');
+    await expect(outbound).toContainText(orderNo);
+    await expect(outbound).toContainText('当前待发是当前未发量，不是截止日余额');
+    await expect(outbound).toContainText('当前待发包数');
+    await expect(outbound).toContainText('当前待发吨数');
+    const outboundCells = outbound.locator('tbody tr[data-row-key]').first().locator('td');
+    await expect(outboundCells.nth(1)).toHaveText(mid);
+    await expect(outboundCells.nth(2)).toHaveText('计划中');
+    await expect(outboundCells.nth(5)).toHaveText('2');
+    await expect(outboundCells.nth(6)).toHaveText('0.6050');
+
+    await page.getByRole('tab', { name: /库存明细/ }).click();
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('导出范围与页头一致：页头显示货主数与行数，单家只在本次下载收窄，关闭后页头恢复', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -4);
+  const context = await seedAndClose([
+    { name: '截止一家商品', packages: 2, tonnes: '0.6050', effectiveDate: mid },
+    {
+      name: '截止二家商品',
+      packages: 3,
+      tonnes: '0.9075',
+      effectiveDate: mid,
+      ownerCode: 'ASOF-O2',
+      ownerName: '截止二货主',
+      warehouseCode: 'ASOF-WH2',
+      warehouseName: '截止二仓',
+    },
   ]);
-  expect(text).not.toContain(negative.productCode);
-  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+  try {
+    await openPage(page, `?date=${mid}`);
+    await headerLabel(page, 2, 2);
+    await expect(page.getByTestId('as-of-range-line')).toContainText('2 家货主 · 全部 2 行');
+    await expect(page.getByTestId('as-of-range-line')).toContainText('不受当前分页影响');
+
+    const dialog = await openDialog(page);
+    await expect(dialog.getByTestId('as-of-export-scope')).toContainText('当前筛选全部（2 家）');
+    await expect(dialog.getByTestId('as-of-export-counts')).toContainText('2 行');
+    await expect(dialog.getByTestId('as-of-export-counts')).toContainText('2 款');
+    await expect(page.getByTestId('as-of-export-filename')).toContainText('多货主');
+    await expect(page.getByTestId('as-of-export-filename')).toContainText('2款_2行');
+
+    // 单家：只影响本次下载；弹窗明确写「仅本次下载」与覆盖仓库数。
+    await dialog.getByTestId('as-of-export-scope').click();
+    await page.locator('.ant-select-item-option').filter({ hasText: '截止二货主' }).first().click();
+    await expect(dialog.getByTestId('as-of-export-single-owner')).toContainText('截止二货主');
+    await expect(dialog.getByTestId('as-of-export-single-owner')).toContainText('覆盖 1 个仓库');
+    await expect(dialog.getByTestId('as-of-export-counts')).toContainText('1 行');
+    await expect(page.getByTestId('as-of-export-filename')).toContainText('截止二货主');
+    await expect(page.getByTestId('as-of-export-download')).toBeEnabled();
+    const single = await download(page, () => page.getByTestId('as-of-export-download').click());
+    expect(single.name).toContain('截止二货主');
+    expect(single.name).toContain('1款_1行');
+    const singleBook = await workbook(single.path);
+    const singleText = allCellText(singleBook);
+    expect(singleText).toContain('截止二货主');
+    expect(singleText).not.toContain('合成货主');
+    expect(singleText).not.toContain('截止一家商品');
+
+    // 关闭后页头范围不变（仍是 2 家 2 行）。
+    await headerLabel(page, 2, 2);
+    await expect(page.getByTestId('as-of-range-line')).toContainText('2 家货主 · 全部 2 行');
+
+    // 页头一键导出仍是当前有效全筛选。
+    const all = await download(page, () => page.getByTestId('as-of-export-primary').click());
+    expect(all.name).toContain('多货主');
+    const allBook = await workbook(all.path);
+    const allText = allCellText(allBook);
+    expect(allText).toContain('合成货主');
+    expect(allText).toContain('截止二货主');
+
+    // 货主多选写 URL：页头范围随筛选收窄到 1 家 1 行。
+    await chooseOwner(page, page.getByTestId('stock-as-of'), '截止二货主');
+    const narrowed = page.waitForResponse(
+      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.get('owner') === 'ASOF-O2',
+    );
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await narrowed;
+    await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe('ASOF-O2');
+    await headerLabel(page, 1, 1);
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('导出预览：三工作表前 5 行、CSV 选项、文件内注明截止日与有效范围，同款可区分', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -3);
+  const context = await seedAndClose([
+    { name: '截止对账商品甲', packages: 2, tonnes: '0.6050', effectiveDate: mid, externalCode: '0006' },
+    { name: '截止对账商品乙', packages: 1, tonnes: '0.3025', effectiveDate: mid, externalCode: '0012' },
+  ]);
+  try {
+    await openPage(page, `?date=${mid}&summaryBy=owner`);
+    await headerLabel(page, 1, 2);
+    const dialog = await openDialog(page);
+    await expect(dialog.getByTestId('as-of-export-range')).toContainText(`截止 ${mid}`);
+    await expect(dialog.getByTestId('as-of-export-range')).toContainText('全部层');
+    await expect(page.getByTestId('as-of-export-filename')).toContainText(`${mid}`);
+    await expect(page.getByTestId('as-of-export-filename')).toContainText('2款_2行');
+    await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('对账汇总');
+    await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('商品汇总');
+    await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('分仓明细');
+    await expect(dialog.getByTestId('as-of-export-preview-table')).toContainText('合成货主');
+    await dialog.getByTestId('as-of-export-sheets').getByText('商品汇总').click();
+    await expect(dialog.getByTestId('as-of-export-preview-table')).toContainText('0006');
+    await dialog.getByTestId('as-of-export-sheets').getByText('分仓明细').click();
+    await expect(dialog.getByTestId('as-of-export-preview-table')).toContainText('合成仓库');
+
+    const xlsx = await download(page, () => page.getByTestId('as-of-export-download').click());
+    const book = await workbook(xlsx.path);
+    expect(book.worksheets.map((sheet) => sheet.name)).toEqual(['对账汇总', '商品汇总', '分仓明细']);
+    const reconciliation = book.getWorksheet('对账汇总')!;
+    expect(reconciliation.getRow(1).getCell(1).text).toBe(stockAsOfCopy.reconciliationTitle);
+    expect(reconciliation.getRow(2).getCell(2).text).toContain(mid);
+    expect(reconciliation.getRow(3).getCell(1).text).toBe('有效范围');
+    expect(STOCK_AS_OF_RECONCILIATION_HEADERS.map((_, index) => reconciliation.getRow(8).getCell(index + 1).text)).toEqual([
+      ...STOCK_AS_OF_RECONCILIATION_HEADERS,
+    ]);
+    const product = book.getWorksheet('商品汇总')!;
+    expect(STOCK_AS_OF_PRODUCT_HEADERS.map((_, index) => product.getRow(8).getCell(index + 1).text)).toEqual([
+      ...STOCK_AS_OF_PRODUCT_HEADERS,
+    ]);
+    const codes = [product.getRow(9).getCell(2).text, product.getRow(10).getCell(2).text].sort();
+    expect(codes).toEqual(['0006', '0012']);
+    expect(product.getRow(9).getCell(2).value).toBe('0006');
+    const warehouseSheet = book.getWorksheet('分仓明细')!;
+    expect(STOCK_AS_OF_WAREHOUSE_HEADERS.map((_, index) => warehouseSheet.getRow(8).getCell(index + 1).text)).toEqual([
+      ...STOCK_AS_OF_WAREHOUSE_HEADERS,
+    ]);
+
+    // CSV：固定 8 列明细 + 合计，文件名同样区分同日不同范围。
+    await openDialog(page);
+    await page.getByTestId('as-of-export-format').getByText('CSV 明细').click();
+    const csv = await download(page, () => page.getByTestId('as-of-export-download').click());
+    expect(csv.name.endsWith('.csv')).toBe(true);
+    expect(csv.name).toContain('2款_2行');
+    const text = (await readFile(csv.path, 'utf8')).replace(/^\ufeff/, '').trimEnd();
+    const lines = text.split('\r\n');
+    expect(lines[0]).toBe(STOCK_AS_OF_EXPORT_HEADERS.join(','));
+    expect(lines).toHaveLength(4);
+    expect(lines[3]!.startsWith('合计')).toBe(true);
+
+    // 同一货主同一天的两款商品：文件名带业务编码与生成时刻，可区分。
+    const first = await exportFor(page, mid, context.products[0]!.code);
+    const second = await exportFor(page, mid, context.products[1]!.code);
+    expect(first).toContain('1款_1行');
+    expect(second).toContain('1款_1行');
+    expect(first).not.toBe(second);
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+/** 单款导出：打开预览并下载，返回文件名。 */
+async function exportFor(page: Page, date: string, code: string): Promise<string> {
+  await openPage(page, `?date=${date}&product=${encodeURIComponent(code)}`);
+  await openDialog(page);
+  const file = await download(page, () => page.getByTestId('as-of-export-download').click());
+  return file.name;
+}
+
+test('旧版 8 列入口保留：legacy 文件名与旧表头、负数提示与合计不变', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -5);
+  const context = await seedAndClose([
+    { name: '截止验收商品 · 负数', packages: -1, tonnes: '-0.3025', effectiveDate: mid },
+  ]);
+  try {
+    const productCode = context.products[0]!.code;
+    await openPage(page, `?date=${mid}&product=${encodeURIComponent(productCode)}`);
+    await expect(page.getByTestId('as-of-negative')).toHaveText(stockAsOfCopy.negative);
+    await expect(page.getByTestId('as-of-kpi-negativeRows-value')).toHaveText('1 行');
+    await openDialog(page);
+    const legacy = await download(page, () => page.getByTestId('as-of-export-legacy').click());
+    expect(legacy.name).toBe(`截止库存_${mid}.xlsx`);
+    const book = await workbook(legacy.path);
+    const sheet = book.getWorksheet('截止库存')!;
+    expect(STOCK_AS_OF_EXPORT_HEADERS.map((_, index) => sheet.getRow(1).getCell(index + 1).text)).toEqual([
+      ...STOCK_AS_OF_EXPORT_HEADERS,
+    ]);
+    expect(sheet.getRow(2).getCell(1).text).toBe('合成仓库');
+    expect(sheet.getRow(2).getCell(2).text).toBe('合成货主');
+    expect(sheet.getRow(2).getCell(3).text).toBe('截止验收商品 · 负数');
+    expect(sheet.getRow(2).getCell(4).text).toBe('');
+    expect(sheet.getRow(2).getCell(5).value).toBe(-1);
+    expect(sheet.getRow(2).getCell(6).text).toBe('-0.3025');
+    expect(sheet.getRow(2).getCell(7).text).toBe(mid);
+    expect(sheet.getRow(2).getCell(8).text).toBe(stockAsOfCopy.negative);
+    expect(sheet.getRow(3).getCell(1).text).toBe('合计');
+    expect(sheet.getRow(3).getCell(5).text).toBe('-1');
+    expect(allCellText(book)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('按批/等级转截止时先提示范围变化：页头主按钮先打开预览，弹窗同样提示', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -4);
+  const context = await seedAndClose([
+    { name: '截止验收商品 · 加成', packages: 45, tonnes: '14.8724', effectiveDate: mid },
+  ]);
+  try {
+    const productCode = context.products[0]!.code;
+    await openPage(page, `?date=${mid}&product=${encodeURIComponent(productCode)}&batchNo=26A-101&grade=A`);
+    await expect(page.getByTestId('as-of-scope-warning')).toBeVisible();
+    await expect(page.getByTestId('as-of-scope-warning')).toContainText('全部库存层');
+    await expect(page.getByTestId('as-of-scope-chip')).toBeVisible();
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('14.8724 吨');
+
+    await page.getByTestId('as-of-export-primary').click();
+    const dialog = page.getByTestId('as-of-export-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('as-of-export-scope-warning')).toBeVisible();
+    await expect(dialog.getByTestId('as-of-export-counts')).toContainText('1 行');
+    await closeDialog(page);
+    await expect(page.getByTestId('as-of-export-primary')).toHaveText('导出 1 家 · 1 行');
+  } finally {
+    await cleanupSeed(context);
+  }
 });

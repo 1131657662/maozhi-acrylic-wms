@@ -4,11 +4,14 @@ import { WarningOutlined } from '@ant-design/icons';
 import { STOCK_AS_OF_PAGE_SIZES, tonnes, type StockAsOf } from '@wms/contracts';
 import { EmptyState } from '../../components/ui';
 import { asOfCopy } from './as-of-copy';
+import type { AsOfSort } from './as-of-keys';
 
 type Row = StockAsOf['rows'][number];
-export type AsOfSort = 'warehouseCode' | 'productCode' | 'packages' | 'weightGrams';
 
-/** 库存结果：只显示仓库/货主/商品名称与业务数量，内部编码不进界面；分页与排序由服务端执行。 */
+/**
+ * 库存明细：服务端分页 + 排序，合计取全筛选结果（data.totals），不随后页变化。
+ * 只显示仓库/货主/商品名称与业务编码；内部商品编码不进入界面主标签。
+ */
 export function AsOfSummaryTable({
   data,
   loading,
@@ -48,7 +51,7 @@ export function AsOfSummaryTable({
       loading={loading}
       size="small"
       onChange={onChange}
-      scroll={{ x: 860 }}
+      scroll={{ x: 830 }}
       pagination={{
         current: data.page,
         pageSize: data.pageSize,
@@ -59,33 +62,43 @@ export function AsOfSummaryTable({
       }}
       locale={{ emptyText: <EmptyState description={asOfCopy.empty} /> }}
       columns={[
-        {
-          title: asOfCopy.columns.warehouse,
-          key: 'warehouseCode',
-          dataIndex: 'warehouseName',
-          width: 140,
-          sorter: true,
-          sortOrder: sortBy === 'warehouseCode' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
-        },
+        { title: asOfCopy.columns.owner, dataIndex: 'ownerName', width: 120 },
         {
           title: asOfCopy.columns.product,
           key: 'productCode',
           dataIndex: 'productName',
-          width: 240,
+          width: 200,
           sorter: true,
           sortOrder: sortBy === 'productCode' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
           render: (_, row) => (
-            <span data-testid="as-of-product">
-              {row.productName}
-              {row.productModel ? <span style={{ display: 'block', color: token.colorTextSecondary }}>{row.productModel}</span> : null}
+            <span data-testid="as-of-product" style={styles.cell}>
+              <span>{row.productName}</span>
+              {row.productModel ? (
+                <span style={{ color: token.colorTextSecondary }}>{row.productModel}</span>
+              ) : null}
             </span>
           ),
         },
-        { title: asOfCopy.columns.owner, dataIndex: 'ownerName', width: 140 },
+        {
+          title: asOfCopy.columns.externalCode,
+          dataIndex: 'externalCode',
+          width: 100,
+          render: (_, row) => (
+            <span data-testid="as-of-external-code">{row.externalCode ?? asOfCopy.unrecordedCode}</span>
+          ),
+        },
+        {
+          title: asOfCopy.columns.warehouse,
+          key: 'warehouseCode',
+          dataIndex: 'warehouseName',
+          width: 120,
+          sorter: true,
+          sortOrder: sortBy === 'warehouseCode' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
+        },
         {
           title: asOfCopy.columns.packages,
           dataIndex: 'packages',
-          width: 90,
+          width: 80,
           align: 'right',
           sorter: true,
           sortOrder: sortBy === 'packages' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
@@ -98,7 +111,7 @@ export function AsOfSummaryTable({
         {
           title: asOfCopy.columns.weight,
           dataIndex: 'weightGrams',
-          width: 110,
+          width: 100,
           align: 'right',
           sorter: true,
           sortOrder: sortBy === 'weightGrams' ? (direction === 'desc' ? 'descend' : 'ascend') : null,
@@ -111,7 +124,7 @@ export function AsOfSummaryTable({
         {
           title: asOfCopy.columns.note,
           key: 'note',
-          width: 160,
+          width: 110,
           render: (_, row) =>
             row.negative ? (
               <Tooltip title={asOfCopy.negative}>
@@ -133,18 +146,22 @@ export function AsOfSummaryTable({
 function SummaryRow({ data }: { data: StockAsOf }) {
   return (
     <Table.Summary.Row data-testid="as-of-total-row">
-      <Table.Summary.Cell index={0} colSpan={3}>
+      <Table.Summary.Cell index={0} colSpan={4}>
         <span data-testid="as-of-totals">
           {asOfCopy.totals} {data.totals.packages} 包 / {tonnes(data.totals.weightGrams)} 吨
         </span>
       </Table.Summary.Cell>
-      <Table.Summary.Cell index={3} align="right">
+      <Table.Summary.Cell index={4} align="right">
         {data.totals.packages}
       </Table.Summary.Cell>
-      <Table.Summary.Cell index={4} align="right">
+      <Table.Summary.Cell index={5} align="right">
         {tonnes(data.totals.weightGrams)}
       </Table.Summary.Cell>
-      <Table.Summary.Cell index={5} />
+      <Table.Summary.Cell index={6} />
     </Table.Summary.Row>
   );
 }
+
+const styles = {
+  cell: { display: 'flex', flexDirection: 'column', minWidth: 0 },
+} as const;
