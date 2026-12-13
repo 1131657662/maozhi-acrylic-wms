@@ -1,6 +1,6 @@
 # 决策台账（DECISION_LOG）
 
-## 数据看板 v2（P14，生效，2026-12-12；L2 通过/L3 未全绿，用户按既有环境例外接受（2026-12-13），合并/push/预览已获批准）
+## 数据看板 v2（P14，生效，2026-12-12；L2 通过/L3 未全绿，用户按既有环境例外接受（2026-12-13），已合并 master `c2e54370` 并 push；预览 head `c2e54370`）
 
 用户已确认最新版统一 C 效果实施。基线 `314a5691`，工作区 `.local/p14-work`、分支 `codex/p14-dashboard`，派发合同 `.local/P14-CONTRACT.md`。规格见 `WORKBENCH_SPEC` P14 与 `OVERVIEW_PAGES_REDESIGN` §10。以下只登记本批经确认的展示与兼容规则。
 
