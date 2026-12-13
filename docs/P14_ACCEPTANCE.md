@@ -7,7 +7,7 @@
 > 产品提交：`e4670f53`（P14 页面/KPI/筛选/明细） + `b16f1a9c`（冲回、空排行、非法货主日期修复）
 > 测试提交：`d1b2550e`（E2E/fixtures/impact-map）
 > 验收记录提交：本文件所在 closeout 提交（以分支 `codex/p14-dashboard` HEAD 为准）
-> 状态：**实现完成、L0/定向单测/build/L1 通过；浏览器模拟验证完成；未跑完整 L3、未合并、未 push**
+> 状态：**实现完成、L0/定向单测/build/L1 通过；浏览器模拟验证完成；完整 L3 未通过（主套件 605/608，3 条既有 longtask；目录 22/22）；未合并、未 push**
 > 证据：`.local/evidence/p14/`（不进 Git）；规格：`WORKBENCH_SPEC` P14、`OVERVIEW_PAGES_REDESIGN` §10、`DECISION_LOG` P14-1…P14-12；派发合同 `.local/P14-CONTRACT.md`
 
 ---
@@ -20,7 +20,7 @@
 - **角色**：admin / operator 同权只读；无新权限点、无写操作。
 - **数据语义**：零、未知、失败分离；不可验证不补 0；货主缺名不展示编码；冲回/排名冲突不生成占比；未归龄与超 90 天分别守证据；收发结论独立于库存/归龄。
 - **视觉**：沿用 antd 6.7 + ProComponents + 现有 ECharts/`Chart` + 项目 token；无新 UI 库/字体；页高上限 2,400 保留。
-- **不做**：工作台/壳、库存/单据/审计写链、API/契约/迁移、数据库、权限、依赖、合并/push、完整 L3、实体设备/生产验收。
+- **不做**：工作台/壳、库存/单据/审计写链、API/契约/迁移、数据库、权限、依赖、合并/push、实体设备/生产验收。
 
 ---
 
@@ -54,7 +54,32 @@
 - 归类：**产品问题（焦点恢复）**；根因是关闭时立即卸载弹窗打断焦点恢复；修复后以 `open` 控制 Modal、隐藏完成后销毁内容，原焦点断言不变。
 - **repeat5 5/5**；最终 L1 **25/25 passed**（14 条 analysis-dashboard + 11 条 owner-filter），`report.json` `expected=25, unexpected=0, flaky=0`，耗时约 151.8s。
 - 台账：`docs/E2E_FLAKE_LEDGER.md`「P14 数据看板 v2 · 热力图关闭回焦」；首跑失败保留，未用重试覆盖；**不关 FL-09 等既有项**。
-- 目录套件本批无命中、未执行；完整主/目录套件属于后续 L3，不在本批。
+- L1 目录套件本批无命中；完整 L3（含目录 22/22）见 §3.3。
+
+### 3.3 完整 L3（2026-12-13，候选 `5e336168`）
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 完整单测 | `npm run test` | **1054/1054 pass，fail 0，skipped 0，exit 0**，约 65.2 分钟 |
+| 完整 E2E 主套件 | `npm run test:e2e`（主） | **605 passed / 3 failed / 0 flaky / 0 skipped，exit 1**，约 74.9 分钟 |
+| 完整 E2E 目录套件 | `npm run test:e2e`（目录） | **22/22 passed，exit 0**，约 6.5 分钟 |
+| 套件汇总 | `.local/e2e-artifacts/suites/summary.json` | `ok=false`（主套件失败、目录套件通过；不短路） |
+
+3 条失败均为既有性能/环境长任务阈值，**不是 P14 页面失败**：
+
+| 用例 | 实测 | 阈值 |
+|---|---|---|
+| `b6i4-resize-performance.spec.ts` inbound | 52 ms | >50 ms |
+| `b6i4-resize-performance.spec.ts` outbound | 89 ms | >50 ms |
+| `list-ux-a-resize.spec.ts` inbound | 54 ms | >50 ms |
+
+隔离复现（同机、同配置、单 worker、零重试、`--repeat-each=5`）：**11 passed / 9 failed**；其中 `b6i4` **10/10 passed**（未复现），`list-ux-a-resize` **1/10 passed / 9 failed**（52–55 ms，稳定受环境/性能影响）。归类 **环境/性能（FL-09 同族；b6i4 为 FL-20 观察项）**；无 P14 产品回归。证据：
+
+- `.local/evidence/p14/l3/unit.log`、`e2e.log`、`e2e-exit.txt`、`unit-exit.txt`
+- `.local/evidence/p14/l3/e2e-artifacts/`（完整主/目录日志、`report.json`、`summary.json`、失败 trace/截图/error-context）
+- `.local/evidence/p14/l3/isolate.log`、`isolate-exit.txt`、`isolate-artifacts/`
+
+**L3 未通过，按纪律不合并、不 push**；同 SHA `5e336168` 不重跑完整 L3。是否按既有 FL-09/FL-20 例外接受，或先修复/隔离该性能问题，需用户明确决定；不得改 50 ms 阈值或删断言。
 
 ### 3.3 浏览器模拟验证（Playwright，Chromium，DPR=1）
 
@@ -99,7 +124,7 @@
 
 ## 5. 未做、残留与证据边界
 
-- **未跑完整 L3**：本批按合同只 L0 + 定向单测 + build + L1；完整 `npm run test` / 完整 `npm run test:e2e`（主/目录分别）留合并队列，需用户批准后在新 SHA 执行。
+- **完整 L3 未通过**：单测 1054/1054、目录 22/22 通过；主套件 605/608，3 条失败均为既有性能/环境长任务（FL-09 同族/FL-20 观察），隔离后 b6i4 10/10 未复现、list-ux 1/10 通过。按纪律不合并、不 push、不改阈值；需用户决定按既有例外接受，或另批修复后新 SHA 重做 L3。
 - **未合并/未 push**：`codex/p14-dashboard` 仅本地分支；master 未变；合并、推送、预览重建须用户明确批准。
 - **未应用主预览**：主常驻预览 `5174/4311` 仍为 master `314a5691`；P14 使用临时构建/临时端口做浏览器模拟，不改变常驻预览。P14 预览重建需用户批准。
 - **角色覆盖**：浏览器只登录 `owner`（UI 显示仓库管理员）；admin/operator 同权只读由规格/`AuthGate`/现有测试确认，未另做双账号截图。
@@ -114,13 +139,14 @@
 
 1. **L2 是否通过**：是。L0/定向单测/build/L1 25/25/repeat5 5/5 均通过；首跑失败已修复并保留证据。
 2. **失败/flaky 是否可归因/关闭**：P14 首跑唯一失败为**产品焦点恢复**，修复后 repeat5 5/5，已登记 `E2E_FLAKE_LEDGER`；既有 FL-09 等未在本批关闭或改动。
-3. **是否可合并**：**未授权**。本批未跑 L3、未合并、未 push；合并/推送/预览重建须用户明确批准，且合并前需在包含本 closeout docs 的候选 SHA 上执行完整 L3（主/目录分别、`retries=0`、`workers=1`）。
+3. **是否可合并**：**否（当前）**。L3 未通过（主套件 3 条既有性能/环境项；目录 22/22），未合并、未 push；须用户明确决定按既有 FL-09/FL-20 例外接受，或修复/隔离后新 SHA 重做完整 L3，再谈合并。
 
 ---
 
 ## 7. 下一步
 
 - 用户确认是否按 P14 候选合并；如需合并，先批准候选 SHA 与预览重建。
-- 合并队列执行完整 `npm run test` + 完整 `npm run test:e2e`（主套件与目录套件分别执行、分别记录、分别判定），按 AGENTS L3 纪律；失败先冻结、分类、隔离，再新 SHA 重做，不写全绿、不关既有 FL。
+- 先由用户决定：接受既有 FL-09/FL-20 环境例外，或另批修复/隔离 `list-ux-a-resize`/`b6i4-resize-performance` 后新 SHA 重做完整 L3。
+- 只有 L3 通过/例外被明确记录后，才合并、push 和重建预览；不得把本次原始失败写成全绿、不得关闭既有 FL。
 - 合并后更新 `IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`PAGE_INVENTORY` 状态；预览重建需用户批准。
 - 后续 UI 清理：历史 copy 白名单、控件级 12px/10px 字号复核（不阻断本批）。
