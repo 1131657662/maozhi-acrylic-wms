@@ -456,3 +456,13 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - v2 的 4 条测试侧修复全部消失；**0 产品失败、0 确定性测试漂移、0 不可归因**。
 - **用户决定（2026-12-12）**：按环境例外接受原始数字；**FL-09 维持 OPEN、不关闭、不改 50 ms 阈值**（沿用 2026-11-30 例外）；catalog teardown 登记为**环境观察**（未做 repeat5），后续测试清理与本台账回写另行处理；不写全绿。
 - 合并 `f27d38c2`（`master ab727ae7` + `--no-ff` `codex/p13-candidate3@3fe7bbcd`）并 push；候选后未追加提交（含 docs）。
+
+## P14 数据看板 v2 · 热力图关闭回焦（2026-12-13，上海时间）
+
+分支 `codex/p14-dashboard`，均为 L1 主套件选测，目录套件无命中、未执行。首跑于上海时间 00:45 启动，HEAD `314a5691`，工作区含 P14 未提交实现和测试。修复后验证基于产品提交 `e4670f53` 与本批 E2E 工作区，使用同机、同配置、独立临时库、单 worker、零重试。
+
+| 首跑 | 重试 | 隔离 | repeat5 | 证据 |
+|---|---|---|---|---|
+| `npm run test:e2e:impact -- --base=origin/master` 24/25，数据看板 13/14、货主筛选 11/11。唯一失败为 `analysis-dashboard.spec.ts:126` 的热力弹窗按 Esc 后触发按钮未重新获得焦点 | 未跑，禁用 retries，直接定位产品焦点问题 | 修复前未重复运行，保留失败 DOM 与 trace。修复后按原用例标题 `-g "P14 chart units"` 单独执行 5 次 | `e4670f53` 修复后 5/5，原焦点断言不变。两份受影响 spec 回归 25/25 | `.local/evidence/p14/l1-r1-failed/` 下 `main/analysis-dashboard-P14-cha-f3f84-d-month-day-band-and-period/{trace.zip,error-context.md,test-failed-1.png}`、`report.json`、`e2e-api.log`。同级 `repeat5-artifacts/`、`l1-final-artifacts/` 保留独立报告和日志 |
+
+**归因与结论**　产品问题，已关闭。旧写法关闭时立即卸载整个弹窗，打断焦点恢复。修复后通过 `open` 控制 Modal，隐藏完成后销毁内容。原测试继续要求按钮获得焦点，无超时放宽、重试或固定等待。首跑失败保留，本项不影响已有 FL-09 的状态，未进行 L3。
