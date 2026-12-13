@@ -1,9 +1,9 @@
-import {
+﻿import {
   stockWarehouseDetailSchema,
   type StockAging,
   type StockWarehouseDetail,
   type StockWarehouseDetailQuery,
-  type WebStockRow,
+  type WebStockQueryRow,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
@@ -91,12 +91,21 @@ function webStockRow(
   pending: PendingLayers | undefined,
   aging: StockAging | undefined,
   lastMovementAt: string | null,
-): WebStockRow {
+): WebStockQueryRow {
   const aggregate = aggregateOf(row);
   const bucket = bucketOf(row);
   const total = totalOf(row);
   const aggregatePending = pending?.aggregate ?? { packages: 0, weightGrams: 0 };
   const bucketPending = pending?.bucket ?? { pieces: 0, weightGrams: 0 };
+  const pendingTotal = {
+    packages: aggregatePending.packages + bucketPending.pieces,
+    weightGrams: aggregatePending.weightGrams + bucketPending.weightGrams,
+  };
+  // P17：本行计划缺口（待发超过在库的部分，恒非负）；只提示，不用于调账。
+  const gap = {
+    packages: Math.max(pendingTotal.packages - total.packages, 0),
+    weightGrams: Math.max(pendingTotal.weightGrams - total.weightGrams, 0),
+  };
   return {
     id: JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]),
     source: 'inventory',
@@ -114,14 +123,8 @@ function webStockRow(
     onHand: total,
     bucket: { pieces: bucket.pieces, weightGrams: bucket.weightGrams },
     total,
-    pending: {
-      packages: aggregatePending.packages + bucketPending.pieces,
-      weightGrams: aggregatePending.weightGrams + bucketPending.weightGrams,
-    },
-    available: subtractQuantity(total, {
-      packages: aggregatePending.packages + bucketPending.pieces,
-      weightGrams: aggregatePending.weightGrams + bucketPending.weightGrams,
-    }),
+    pending: pendingTotal,
+    available: subtractQuantity(total, pendingTotal),
     layers: {
       aggregate: {
         onHand: aggregate,
@@ -139,6 +142,8 @@ function webStockRow(
     },
     agingBuckets: agingBucketsOf(aging),
     unagingGrams: aging?.unagingGrams ?? 0,
+    hasGap: gap.packages > 0 || gap.weightGrams > 0,
+    gap,
     ...(row.roughArea == null ? {} : { roughArea: String(row.roughArea) }),
     ...(row.packagingTrait == null ? {} : { packagingTrait: String(row.packagingTrait) }),
   };
@@ -234,6 +239,7 @@ export async function readStockWarehouseDetail(
         name: String(warehouse.name),
         active: Number(warehouse.active) === 1,
       },
+      counts: await countRows(tx, source.predicate),
       totals: {
         onHand: totals.onHand,
         pending: totals.pending,
@@ -278,4 +284,23 @@ function pairAggregates(rows: Row[]): AgingCell[] {
     });
   }
   return [...pairs.values()];
+}
+
+/**
+ * P17（§5.8/§2-24）：行数计数单独读取；失败时返回 `total=null`（显示「总数暂不可用」+ 重试），
+ * 不用本页行数伪装总数，本页 items/pageSubtotal 仍然返回。
+ */
+async function countRows(
+  db: Database,
+  predicate: { sql: string; values: (string | number)[] },
+): Promise<{ status: 'ok' | 'unavailable'; total: number | null; retryable: boolean }> {
+  try {
+    const row = await db.get(
+      `SELECT /* stock-warehouse-count */ COUNT(*) AS total ${predicate.sql}`,
+      predicate.values,
+    );
+    return { status: 'ok', total: Number(row?.total ?? 0), retryable: false };
+  } catch {
+    return { status: 'unavailable', total: null, retryable: true };
+  }
 }

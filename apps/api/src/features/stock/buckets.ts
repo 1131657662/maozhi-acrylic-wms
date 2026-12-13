@@ -10,6 +10,7 @@ import { isoDate } from '../../db/dates.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { p3_0eReady } from '../../db/schema-support.ts';
+import { applyStockFilters, normalizeStockFilters, type StockFilterInput } from '../web-lists/stock-filters.ts';
 
 const from = `FROM stock_buckets b
   JOIN master_products p ON p.id=b.product_id
@@ -101,12 +102,55 @@ export async function stockBucketSubtotal(
     productCode?: string;
     warehouseCodes?: string;
     source?: string;
+    productModels?: string[] | undefined;
+    externalCode?: string;
+    keyword?: string;
+    batchNo?: string;
+    grade?: string;
+    exact?: boolean;
+    productList?: string[] | undefined;
+    listMode?: 'match' | 'exclude';
+    packagesMin?: number | undefined;
+    packagesMax?: number | undefined;
+    weightGramsMin?: number | undefined;
+    weightGramsMax?: number | undefined;
+    zeroStock?: boolean | undefined;
+    negativeStock?: boolean | undefined;
+    lastMovementFrom?: string | undefined;
+    lastMovementTo?: string | undefined;
   },
   owners: OwnerScope,
+  filter?: StockFilterInput,
 ): Promise<{ packages: number; weightGrams: number }> {
   const parts: Predicate = { sql: '', values: [] };
-  textFilter(parts, ['p.code', 'p.name'], query.product ?? '');
-  textFilter(parts, ['b.warehouse_code', 'w.name'], query.warehouse ?? '');
+  const having: Predicate = { sql: '', values: [] };
+  applyStockFilters(
+    parts,
+    {
+      warehouseCode: 'b.warehouse_code',
+      warehouseName: 'w.name',
+      ownerCode: 'b.owner_code',
+      productCode: 'p.code',
+      productName: 'p.name',
+      productModel: "COALESCE(NULLIF(p.model,''),p.source_model)",
+      externalCode: 'p.external_code',
+      packages: 'pieces',
+      grams: 'weightGrams',
+    },
+    filter ??
+      normalizeStockFilters({
+        ...query,
+        product: query.product ?? '',
+        warehouse: query.warehouse ?? '',
+        externalCode: query.externalCode ?? '',
+        keyword: query.keyword ?? '',
+        batchNo: query.batchNo ?? '',
+        grade: query.grade ?? '',
+        exact: query.exact === true,
+        listMode: query.listMode ?? 'match',
+      }),
+    having,
+  );
   if (query.productCode) {
     parts.sql += ' AND p.code=?';
     parts.values.push(query.productCode);
@@ -118,16 +162,16 @@ export async function stockBucketSubtotal(
   }
   if (query.source) parts.sql += " AND p.source_kind='erp-product'";
   ownerScopeFilter(parts, 'b.owner_code', owners);
-  const summary = await stockBucketSummaryRows(db, parts);
+  const summary = await stockBucketSummaryRows(db, parts, having);
   return { packages: summary.pieces, weightGrams: summary.weightGrams };
 }
 
-async function stockBucketSummaryRows(db: Database, predicate: Predicate) {
+async function stockBucketSummaryRows(db: Database, predicate: Predicate, having: Predicate = { sql: '', values: [] }) {
   const row = await db.get(
     `SELECT COALESCE(SUM(b.pieces),0) AS pieces,
     COALESCE(SUM(b.pieces*b.piece_weight_grams),0) AS weightGrams
-    ${from}${predicate.sql}`,
-    predicate.values,
+    ${from}${predicate.sql}${having.values.length ? ` HAVING 1=1${having.sql}` : ''}`,
+    [...predicate.values, ...having.values],
   );
   return { pieces: Number(row?.pieces ?? 0), weightGrams: Number(row?.weightGrams ?? 0) };
 }

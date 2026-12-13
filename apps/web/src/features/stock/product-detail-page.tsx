@@ -210,7 +210,8 @@ export function ProductDetailPage() {
           <Card padding="large">
             <SectionTitle
               title={stockDetailCopy.pendingSection}
-              extra={stockDetailCopy.pendingCountText(data.pendingTotal)}
+              // P17：pendingTotal 现在可为 null（计数失败）；T5/T8 负责改为「总数暂不可用」。
+              extra={stockDetailCopy.pendingCountText(data.pendingTotal ?? 0)}
             />
             <ProductPending data={data} />
           </Card>

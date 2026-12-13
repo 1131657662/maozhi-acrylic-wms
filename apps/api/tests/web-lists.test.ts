@@ -1,7 +1,7 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { webInboundListSchema, webOutboundListSchema, webStockListSchema, webAuditListSchema } from '@wms/contracts';
+import { webInboundListSchema, webOutboundListSchema, webStockQueryListSchema, webAuditListSchema } from '@wms/contracts';
 import { numberingFixture } from './numbering-fixture.ts';
 import { seedListEvidence } from '../../../scripts/e2e-list-fixtures.ts';
 import { seedSourceEvidence } from '../../../scripts/e2e-source-fixtures.ts';
@@ -171,10 +171,10 @@ test('ERP 分页小计与筛选范围一致，拒绝跨来源/总计参数及混
   try {
     await seedSourceEvidence(context.db);
     const response = await context.web.get('/api/v1/web/lists/stock').query({ source: 'erp-product' }).expect(200);
-    const result = webStockListSchema.parse(response.body.data);
+    const result = webStockQueryListSchema.parse(response.body.data);
     assert.equal(result.total, 3);
     assert.deepEqual(result.subtotal, { packages: 24, weightGrams: 7246000 });
-    const filtered = webStockListSchema.parse(
+    const filtered = webStockQueryListSchema.parse(
       (
         await context.web
           .get('/api/v1/web/lists/stock')
@@ -192,7 +192,7 @@ test('ERP 分页小计与筛选范围一致，拒绝跨来源/总计参数及混
       '?source=erp-product&total=true',
     ])
       await context.web.get('/api/v1/web/lists/stock' + query).expect(422);
-    assert.equal(webStockListSchema.safeParse({ ...result, source: 'sku-spec' }).success, false);
+    assert.equal(webStockQueryListSchema.safeParse({ ...result, source: 'sku-spec' }).success, false);
     console.log('B1B1_STOCK erp_rows=3 subtotal=24/7.2460 filtered_rows=1 source_guards=5x422');
   } finally {
     await context.dispose();

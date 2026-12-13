@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -6,7 +6,7 @@ import {
   reportStockSummarySchema,
   reportDetailsSchema,
   reportAgingSchema,
-  webStockListSchema,
+  webStockQueryListSchema,
   workbenchSchema,
   stockAsOfSchema,
 } from '@wms/contracts';
@@ -203,7 +203,7 @@ test('P3-3b2b-2 库存列表全部层合并行与按层待发/可发；聚合层
           planned_weight_tonnes,measure_mode,source_del_flag) VALUES(?,?,?,?,?,?,?,?,?,0)`,
         [randomUUID(), orderId, input.owner, input.productCode, input.productId, '并桶验收商品', packages, tonnes, mode],
       );
-    const list = webStockListSchema.parse(
+    const list = webStockQueryListSchema.parse(
       (
         await web
           .get('/api/v1/web/lists/stock')
@@ -231,7 +231,7 @@ test('P3-3b2b-2 库存列表全部层合并行与按层待发/可发；聚合层
     assert.deepEqual(list.bucketSubtotal, { packages: 3, weightGrams: 911_000 });
 
     // layer=aggregate 与改造前聚合层单层一致：不把桶件数混进包数/重量。
-    const aggregate = webStockListSchema.parse(
+    const aggregate = webStockQueryListSchema.parse(
       (
         await web
           .get('/api/v1/web/lists/stock')
@@ -290,7 +290,7 @@ test('P3-3b2b-2 旧库（045/044 未应用）读路径只按聚合层工作', as
   const f = await fixture('043_outbound_work_list');
   try {
     const web = await loginWeb(f.app);
-    const list = webStockListSchema.parse(
+    const list = webStockQueryListSchema.parse(
       (
         await web
           .get('/api/v1/web/lists/stock')
@@ -348,7 +348,7 @@ test('P3-3b2b-2 件重桶入库写路径仍只写桶层（读模型 A+B 不重�
     );
     await confirmInbound(f.db, receipt.id, randomUUID(), actor);
     const web = await loginWeb(f.app);
-    const list = webStockListSchema.parse(
+    const list = webStockQueryListSchema.parse(
       (
         await web
           .get('/api/v1/web/lists/stock')
@@ -533,7 +533,7 @@ test('P3-3b2b-2 T4-F2 历史导入库存页库龄恢复逐层归龄（sourceRow�
       ['HIST-' + randomUUID(), input.warehouse, input.owner, input.productCode, sourceRow, day(40), stamp(old)],
     );
     const web = await loginWeb(f.app);
-    const list = webStockListSchema.parse(
+    const list = webStockQueryListSchema.parse(
       (await web.get('/api/v1/web/lists/stock').query({ scope: 'inventory', productCode: input.productCode, pageSize: '20' }).expect(200)).body.data,
     );
     const row = list.items[0]!;

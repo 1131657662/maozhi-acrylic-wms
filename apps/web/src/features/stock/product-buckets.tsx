@@ -86,7 +86,8 @@ export function ProductBuckets({
       )}
       {data.bucketTruncated && (
         <span data-testid="product-buckets-truncated">
-          {stockDetailCopy.bucketTruncated(STOCK_DETAIL_BUCKET_LIMIT, data.bucketTotal)}
+          {/* P17：bucketTotal 现在可为 null（计数失败）；T5/T8 负责改为「总数暂不可用」。 */}
+          {stockDetailCopy.bucketTruncated(STOCK_DETAIL_BUCKET_LIMIT, data.bucketTotal ?? 0)}
         </span>
       )}
       <Table<Row>

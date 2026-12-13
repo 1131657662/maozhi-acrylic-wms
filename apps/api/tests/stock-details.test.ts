@@ -104,10 +104,14 @@ test('P6-5 仓库详情：全仓 KPI/商品×货主行/当前页合计/库龄/�
     const item = detail.items[0]!;
     assert.equal(item.productCode, 'ACR-032');
     assert.equal(item.ownerName, '合成货主');
+    // P17：行数计数来自服务端单独计数；成功后 total 与筛选行数一致，不是本页行数伪装。
+    assert.deepEqual(detail.counts, { status: 'ok', total: 1, retryable: false });
     assert.deepEqual(item.total, { packages: 13, weightGrams: 3_905_000 });
     assert.deepEqual(item.layers.aggregate.onHand, { packages: 11, weightGrams: 3_300_000 });
     assert.deepEqual(item.bucket, { pieces: 2, weightGrams: 605_000 });
     assert.deepEqual(item.pending, { packages: 8, weightGrams: 2_405_000 });
+    assert.deepEqual(item.gap, { packages: 0, weightGrams: 0 }, '待发未超过在库时无缺口');
+    assert.equal(item.hasGap, false);
     assert.equal(typeof item.lastMovementAt, 'string');
     assert.deepEqual(detail.pageSubtotal, { packages: 13, weightGrams: 3_905_000 });
     assert.deepEqual(detail.layerSubtotal.aggregate, { packages: 11, weightGrams: 3_300_000 });
@@ -130,6 +134,7 @@ test('P6-5 仓库详情：全仓 KPI/商品×货主行/当前页合计/库龄/�
         .expect(200)).body.data,
     );
     assert.deepEqual(empty.items, []);
+    assert.deepEqual(empty.counts, { status: 'ok', total: 0, retryable: false });
     assert.deepEqual(empty.totals.onHand, { packages: 0, weightGrams: 0 });
     assert.equal(empty.totals.productCount, 0);
 
@@ -282,9 +287,138 @@ test('P6-5 仓库/商品详情在 043 旧库可读：无桶表不 500，桶明�
     assert.deepEqual(product.totals.onHand, { packages: 6, weightGrams: 1_800_000 });
     assert.deepEqual(product.buckets, []);
     assert.equal(product.bucketTotal, 0);
-    assert.ok(product.pendingTotal >= 1);
+    assert.equal(product.bucketCountStatus, 'ok');
+    assert.equal(product.pendingCountStatus, 'ok');
+    assert.ok((product.pendingTotal ?? 0) >= 1);
     console.log(
       `P65_OLDDB warehouse=${JSON.stringify(warehouse.totals.onHand)} buckets=${product.bucketTotal} pending=${product.pendingTotal}`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+/**
+ * P17 计数失败注入：只让带指定标记的 SQL 抛错，其余读（含同一快照内其它查询）照常，
+ * 用来证明「单个分区异常不误导其他数量」。
+ */
+function failingTransactionDb(db: Database, marker: string): Database {
+  const wrap = (tx: object) =>
+    new Proxy(tx, {
+      get(target, property, receiver) {
+        if (property === 'get' || property === 'all') {
+          const original = (target as Record<string, (...args: unknown[]) => Promise<unknown>>)[property]!.bind(
+            target,
+          );
+          return async (sql: string, values?: unknown[]) => {
+            if (String(sql).includes(marker)) throw new Error(`simulated failure: ${marker}`);
+            return original(sql, values);
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      if (property === 'readSnapshot')
+        return async (run: (tx: object) => Promise<unknown>) => target.readSnapshot(async (tx) => run(wrap(tx)));
+      if (property === 'transaction')
+        return async (run: (tx: object) => Promise<unknown>) => target.transaction(async (tx) => run(wrap(tx)));
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as Database;
+}
+
+test('P17 仓库详情计数失败：total=null + 可重试，保留本页与当前页合计，不猜总数', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedDetailStock(context.db);
+    const detail = stockWarehouseDetailSchema.parse(
+      await readStockWarehouseDetail(failingTransactionDb(context.db, 'stock-warehouse-count'), 'DEMO-WH', {
+        product: '',
+        page: 1,
+        pageSize: 20,
+        sortBy: 'weightGrams',
+        direction: 'desc',
+      }),
+    );
+    assert.deepEqual(detail.counts, { status: 'unavailable', total: null, retryable: true });
+    assert.equal(detail.items.length, 1, '计数失败仍保留本页行');
+    assert.deepEqual(detail.pageSubtotal, detail.items[0]!.total, '当前页合计仍可用');
+    assert.deepEqual(detail.totals.onHand, { packages: 13, weightGrams: 3_905_000 }, '其它数量不受影响');
+    const ok = stockWarehouseDetailSchema.parse(
+      await readStockWarehouseDetail(context.db, 'DEMO-WH', {
+        product: '',
+        page: 1,
+        pageSize: 20,
+        sortBy: 'weightGrams',
+        direction: 'desc',
+      }),
+    );
+    assert.deepEqual(ok.counts, { status: 'ok', total: 1, retryable: false });
+    console.log('P17_WH_COUNT_FAIL total=null retryable=true items=1');
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17 商品详情：分仓缺口（净额为正也提示）与实桶/待发计数失败降级', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedDetailStock(context.db);
+    await pendingOutbound(context.db, 10, 3_025_000);
+    const detail = stockProductDetailSchema.parse(
+      await readStockProductDetail(context.db, 'ACR-032', { page: 1, pageSize: 20 }),
+    );
+    const warehouse = detail.warehouses[0]!;
+    assert.equal(warehouse.hasGap, true);
+    assert.deepEqual(warehouse.gap, {
+      packages: Math.max(warehouse.pending.packages - warehouse.onHand.packages, 0),
+      weightGrams: Math.max(warehouse.pending.weightGrams - warehouse.onHand.weightGrams, 0),
+    });
+    assert.equal(detail.totals.gapWarehouseCount, 1, '净额为正/负都按本仓格判断缺口');
+    assert.ok(detail.totals.gap.packages > 0);
+    const bucketFailure = stockProductDetailSchema.parse(
+      await readStockProductDetail(failingTransactionDb(context.db, 'stock-product-bucket-count'), 'ACR-032', {
+        page: 1,
+        pageSize: 20,
+      }),
+    );
+    assert.deepEqual(
+      {
+        status: bucketFailure.bucketCountStatus,
+        total: bucketFailure.bucketTotal,
+        truncated: bucketFailure.bucketTruncated,
+      },
+      { status: 'unavailable', total: null, truncated: false },
+    );
+    assert.equal(bucketFailure.buckets.length, 1, '计数失败仍返回前 200 条实桶');
+    assert.equal(bucketFailure.pendingCountStatus, 'ok');
+    const pendingFailure = stockProductDetailSchema.parse(
+      await readStockProductDetail(failingTransactionDb(context.db, 'stock-product-pending'), 'ACR-032', {
+        page: 1,
+        pageSize: 20,
+      }),
+    );
+    assert.deepEqual(
+      {
+        status: pendingFailure.pendingCountStatus,
+        total: pendingFailure.pendingTotal,
+        truncated: pendingFailure.pendingTruncated,
+      },
+      { status: 'unavailable', total: null, truncated: false },
+    );
+    assert.deepEqual(pendingFailure.pendingOutbound, [], '待发分区失败不伪造行');
+    assert.deepEqual(
+      pendingFailure.totals.pending,
+      detail.totals.pending,
+      '合计待发仍来自库存待发读模型，分区失败不改 KPI',
+    );
+    assert.equal(pendingFailure.bucketCountStatus, 'ok');
+    console.log(
+      `P17_PRODUCT_GAP gap=${JSON.stringify(detail.totals.gap)} bucketUnavailable=true pendingUnavailable=true`,
     );
   } finally {
     await context.dispose();

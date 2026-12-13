@@ -25,7 +25,8 @@ export function ProductPending({ data }: { data: StockProductDetail }) {
     <div data-testid="product-pending" style={{ display: 'grid', gap: 8, minWidth: 0 }}>
       {data.pendingTruncated && (
         <span data-testid="product-pending-truncated">
-          {stockDetailCopy.pendingTruncated(200, data.pendingTotal)}
+          {/* P17：pendingTotal 现在可为 null（计数失败）；T5/T8 负责改为「总数暂不可用」。 */}
+          {stockDetailCopy.pendingTruncated(200, data.pendingTotal ?? 0)}
         </span>
       )}
       <Table<Row>
