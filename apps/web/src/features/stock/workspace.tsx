@@ -46,6 +46,8 @@ const AGGREGATE_SORT_FIELDS = ['warehouseCode', 'productCode', 'productName', 'p
 const DEFAULT_SHOW = ['externalCode', 'gap', 'aging'];
 const SPLIT_VALUES: StockSplit[] = ['', 'batch', 'grade', 'batch-grade', 'bucket'];
 const DERIVED_KEYS = ['hasPending', 'planGap', 'agingBucket', 'hasUnaging'];
+/** 与后端 STOCK_FRAGMENTS_MAX 对齐：空格分隔片段最多 8 段，段间 AND、顺序无关。 */
+const FRAGMENT_LIMIT = 8;
 
 /** 库存层视图：缺省 = 全部层合并视图；`layer=bucket` 仍走件重桶面板。 */
 function stockLayerFrom(search: URLSearchParams): StockLayer {
@@ -64,6 +66,20 @@ function viewFrom(search: URLSearchParams): StockView {
 function splitFrom(search: URLSearchParams): StockSplit {
   const value = search.get('split');
   return SPLIT_VALUES.includes(value as StockSplit) ? (value as StockSplit) : '';
+}
+
+/** 「包含」模式下把含空格的输入拆成乱序片段；单段不拆分，仍由 keyword 承担。 */
+export function fragmentsFromKeyword(keyword: string): string | undefined {
+  const segments = keyword
+    .split(/[\s\u3000]+/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  if (segments.length < 2) return undefined;
+  return segments.slice(0, FRAGMENT_LIMIT).join(' ');
+}
+
+function flagOn(value: string | undefined): boolean {
+  return value === '1' || value === 'true';
 }
 
 function showFrom(search: URLSearchParams): Set<string> {
@@ -90,6 +106,15 @@ function stockQueryParams(params: ListParams, layer: StockLayer, view: StockView
   if (layer === BUCKET_LAYER) return rest;
   const next: ListParams = { ...rest };
   if (layer === AGGREGATE_LAYER) next.layer = AGGREGATE_LAYER;
+  // 包含模式：含空格的输入按乱序片段发送（段间 AND）；精确模式仍在提交时转成整值清单。
+  const keyword = next.keyword?.trim() ?? '';
+  if (keyword && !flagOn(next.exact) && !next.fragments?.trim()) {
+    const fragments = fragmentsFromKeyword(keyword);
+    if (fragments) {
+      next.fragments = fragments;
+      delete next.keyword;
+    }
+  }
   if (view !== 'rows') next.view = view;
   if (split && view === 'rows') next.split = split;
   if (view !== 'rows' || split) for (const key of DERIVED_KEYS) delete next[key];

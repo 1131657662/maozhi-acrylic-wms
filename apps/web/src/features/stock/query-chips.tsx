@@ -107,8 +107,23 @@ export function StockQueryChips({
       ? [
           {
             key: 'keyword',
-            text: `${params.exact === '1' || params.exact === 'true' ? '精确' : '包含'}：${params.keyword}`,
-            remove: () => remove({ keyword: '' }),
+            text: `${
+              params.exact === '1' || params.exact === 'true'
+                ? '精确'
+                : /[\s\u3000]/.test(params.keyword.trim())
+                  ? '片段'
+                  : '包含'
+            }：${params.keyword}`,
+            remove: () => remove({ keyword: '', fragments: '' }),
+          },
+        ]
+      : []),
+    ...(params.fragments
+      ? [
+          {
+            key: 'fragments',
+            text: `片段：${params.fragments}`,
+            remove: () => remove({ fragments: '' }),
           },
         ]
       : []),

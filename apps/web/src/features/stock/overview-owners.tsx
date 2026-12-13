@@ -10,6 +10,8 @@ export function overviewGroupFromOwner(owner: StockOverviewOwner): OverviewGroup
   return {
     code: owner.ownerCode,
     name: owner.ownerName,
+    warehouseCode: '',
+    ownerCode: owner.ownerCode,
     active: owner.active,
     packages: owner.packages,
     weightGrams: owner.weightGrams,

@@ -557,6 +557,92 @@ test('P17 查询分行口径：未按批分配/可发不推断/库龄只标不�
   await expect(page.getByTestId('stock-view-hint')).toContainText('不支持待发/库龄筛选');
 });
 
+test('P17 查询包含模式：空格乱序片段命中、部分缺失不命中、chips/刷新一致', async ({ page }) => {
+  await page.goto('/stock/query?pageSize=20');
+  const filters = page.getByTestId('list-filters');
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+  const search = async (text: string, predicate: (url: URL) => boolean) => {
+    await filters.getByLabel('综合搜索').fill(text);
+    const request = page.waitForRequest(
+      (req) =>
+        new URL(req.url()).pathname === '/api/v1/web/lists/stock' && predicate(new URL(req.url())),
+    );
+    await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+    return request;
+  };
+
+  // 空格分隔的片段按 AND 发送；顺序无关，部分缺失不命中。
+  const first = await search('1.2dtex 38mm', (url) => url.searchParams.get('fragments') === '1.2dtex 38mm');
+  expect(new URL(first.url()).searchParams.get('keyword')).toBeNull();
+  await expect(page.getByTestId('stock-list')).toContainText('筛选规格验收商品');
+  await expect(page.getByTestId('stock-query-chips')).toContainText('片段：1.2dtex 38mm');
+
+  await page.reload();
+  await expect(page.getByTestId('stock-list')).toContainText('筛选规格验收商品');
+  await expect(page.getByTestId('stock-query-chips')).toContainText('片段：1.2dtex 38mm');
+
+  const reversed = await search('38mm 1.2dtex', (url) => url.searchParams.get('fragments') === '38mm 1.2dtex');
+  expect(new URL(reversed.url()).searchParams.get('keyword')).toBeNull();
+  await expect(page.getByTestId('stock-list')).toContainText('筛选规格验收商品');
+
+  await filters.getByLabel('综合搜索').fill('1.2dtex NOPE');
+  const missRequest = page.waitForRequest(
+    (req) => new URL(req.url()).pathname === '/api/v1/web/lists/stock',
+  );
+  await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+  await missRequest;
+  await expect(page.getByTestId('stock-list').locator('tbody tr[data-row-key]')).toHaveCount(0);
+  await expect(page.getByText('没有符合条件的库存', { exact: true })).toBeVisible();
+
+  // 清除片段后 URL 与请求都不再带 keyword/fragments。
+  await page
+    .getByTestId('stock-query-chips')
+    .locator('.ant-tag')
+    .filter({ hasText: '片段' })
+    .first()
+    .locator('.ant-tag-close-icon')
+    .click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('keyword')).toBeNull();
+  await expect.poll(() => new URL(page.url()).searchParams.get('fragments')).toBeNull();
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+
+  // 单段仍走 keyword，不产生 fragments。
+  const single = await search(
+    '筛选规格',
+    (url) => url.searchParams.get('keyword') === '筛选规格' && !url.searchParams.has('fragments'),
+  );
+  expect(new URL(single.url()).searchParams.get('fragments')).toBeNull();
+  await expect(page.getByTestId('stock-list')).toContainText('筛选规格验收商品');
+});
+
+test('P17 概览详情入口：仓库/商品详情返回来源保留 /stock 原视角，查询页仍回查询页', async ({ page }) => {
+  await page.goto('/stock?view=warehouse');
+  await expect(page.getByTestId('overview-warehouses')).toBeVisible();
+  const warehouseDetail = page.getByTestId('overview-warehouses').getByRole('link', { name: /详情/ }).first();
+  await expect(warehouseDetail).toBeVisible();
+  await warehouseDetail.click();
+  await expect(page).toHaveURL(/\/stock\/warehouses\//);
+  await page.getByTestId('warehouse-detail-return').click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/stock');
+  await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('warehouse');
+
+  // 货主卡 Top 2 商品可进商品详情，返回仍回概览（不落到查询页）。
+  await page.goto('/stock');
+  const productDetail = page.getByTestId('overview-top-product').getByRole('link').first();
+  await expect(productDetail).toBeVisible();
+  await productDetail.click();
+  await expect(page).toHaveURL(/\/stock\/products\//);
+  await page.getByTestId('product-detail-return').click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/stock');
+
+  // 查询页进入的详情仍回查询页并保留筛选。
+  await page.goto('/stock/query?warehouseCodes=DEMO-WH&pageSize=20');
+  await page.getByTestId('stock-warehouse-detail-link').click();
+  await expect(page).toHaveURL(/\/stock\/warehouses\/DEMO-WH/);
+  await page.getByTestId('warehouse-detail-return').click();
+  await expect(page).toHaveURL(/\/stock\/query\?warehouseCodes=DEMO-WH&pageSize=20$/);
+});
+
 test('P61 三页 1440/1280 无页面横滚，截止页独立 URL 可刷新', async ({ page }) => {
   await widths(page, '/stock/query?pageSize=20', 'stock-list');
   await widths(page, '/stock/as-of', 'as-of-kpi');

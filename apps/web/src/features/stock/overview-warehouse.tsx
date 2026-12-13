@@ -3,17 +3,21 @@ import { Link } from '@umijs/max';
 import { Table, Tag, theme, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockOverview, type StockOverviewWarehouse } from '@wms/contracts';
+import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
 import { fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
 import { overviewCopy } from './overview-copy';
 import { isNegative, overviewPercent } from './overview-format';
 import { AgingBar, AgingTooltip } from './overview-aging';
-import { warehouseDetailHref } from './detail-params';
+import { productDetailHref, warehouseDetailHref } from './detail-params';
 
 /** 卡片/紧凑表共用的一组展示数据：货主视角与仓库视角口径一致，只换名称与对端计数。 */
 export interface OverviewGroupView {
   code: string;
   name: string;
+  /** 明细互链只带业务定位：仓库视角带仓库编码，货主视角带货主编码。 */
+  warehouseCode: string;
+  ownerCode: string;
   active: boolean;
   packages: number;
   weightGrams: number;
@@ -39,6 +43,8 @@ export function overviewGroupFromWarehouse(warehouse: StockOverviewWarehouse): O
   return {
     code: warehouse.warehouseCode,
     name: warehouse.warehouseName,
+    warehouseCode: warehouse.warehouseCode,
+    ownerCode: '',
     active: warehouse.active,
     packages: warehouse.packages,
     weightGrams: warehouse.weightGrams,
@@ -180,7 +186,9 @@ function OverviewGroupCard({
           >
             {overviewCopy.compose}
           </button>
-          {group.detailHref && <Link to={group.detailHref}>{overviewCopy.detailLink} →</Link>}
+          {group.detailHref && (
+            <ListDetailLink to={group.detailHref}>{`${overviewCopy.detailLink} →`}</ListDetailLink>
+          )}
         </div>
       </div>
     </Card>
@@ -209,8 +217,15 @@ function TopProducts({ group }: { group: OverviewGroupView }) {
       {group.topProducts.map((product) => (
         <li key={product.productCode} data-testid="overview-top-product" style={styles.topItem}>
           <span style={styles.topName}>
-            {product.productName}
-            {product.productModel ? ` · ${product.productModel}` : ''}
+            <ListDetailLink
+              to={productDetailHref(
+                product.productCode,
+                group.warehouseCode || undefined,
+                group.ownerCode || undefined,
+              )}
+            >
+              {`${product.productName}${product.productModel ? ` · ${product.productModel}` : ''}`}
+            </ListDetailLink>
           </span>
           <span style={{ color: token.colorTextSecondary }}>
             {tonnes(product.weightGrams)} {overviewCopy.tonnesUnit} · {overviewPercent(product.weightGrams, group.weightGrams)}
@@ -336,7 +351,7 @@ function GroupLinks({ group, onCompose }: { group: OverviewGroupView; onCompose:
       >
         {overviewCopy.compose}
       </button>
-      {group.detailHref && <Link to={group.detailHref}>{overviewCopy.detailLink}</Link>}
+      {group.detailHref && <ListDetailLink to={group.detailHref}>{overviewCopy.detailLink}</ListDetailLink>}
     </span>
   );
 }
