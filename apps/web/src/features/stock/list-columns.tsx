@@ -11,12 +11,12 @@ import { roughLocationCopy } from '@wms/contracts';
 import { productDetailHref } from './detail-params';
 import { gramsToKilograms } from '../document-lines/measure-format';
 
-const BALANCE_COLUMN_WIDTH = 180;
-const ACTION_COLUMN_WIDTH = 220;
-const MERGED_ACTION_COLUMN_WIDTH = 260;
+const BALANCE_COLUMN_WIDTH = 90;
+const ACTION_COLUMN_WIDTH = 125;
+const MERGED_ACTION_COLUMN_WIDTH = 125;
 // 合并视图列名带「合计」，需留足宽度避免表头省略。
-const MERGED_PACKAGES_WIDTH = 150;
-const MERGED_WEIGHT_WIDTH = 190;
+const MERGED_PACKAGES_WIDTH = 110;
+const MERGED_WEIGHT_WIDTH = 120;
 
 export type StockLayerView = 'all' | 'aggregate' | 'bucket';
 export type StockView = 'rows' | 'by-product' | 'by-warehouse';
@@ -55,21 +55,11 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     row.layers.aggregate.onHand.packages !== 0 ||
     row.layers.aggregate.onHand.weightGrams !== 0 ||
     row.bucket.pieces === 0;
-  const gapColumn: ProColumns<WebStockQueryRow>[] = show.has('gap')
-    ? [
-        {
-          title: '提示',
-          key: 'gap',
-          width: 170,
-          render: (_, row) => <GapCell row={row} split={split} />,
-        },
-      ]
-    : [];
   return [
     {
       title: '仓库',
       dataIndex: 'warehouseCode',
-      width: view === 'by-product' ? 130 : 120,
+      width: view === 'by-product' ? 90 : 55,
       sorter: true,
       render: (_, row) => {
         if (view === 'by-product') return `覆盖 ${row.warehouseCount ?? 0} 个仓库`;
@@ -83,7 +73,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: '商品名称',
       dataIndex: 'productName',
-      width: 240,
+      width: 145,
       ellipsis: { showTitle: false },
       fixed: 'left',
       sorter: true,
@@ -94,34 +84,30 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       // 规格取 master_products.model（历史 source_model 兜底）；与商品名同列区，保持左固定。
       title: '商品规格',
       dataIndex: 'productModel',
-      width: 150,
+      width: 55,
       ellipsis: { showTitle: false },
       render: (_, row) => row.productModel ?? stockPageCopy.missing,
     },
     {
       title: '货主',
       dataIndex: 'ownerName',
-      width: 140,
+      width: 55,
       ellipsis: { showTitle: false },
     },
-    ...(show.has('externalCode') && view !== 'by-warehouse'
-      ? [
-          {
-            title: '业务编码',
-            key: 'externalCode',
-            dataIndex: 'externalCode',
-            width: 120,
-            render: (_: unknown, row: WebStockQueryRow) => (
-              <span data-testid="stock-row-external-code">{row.externalCode ?? '未记录'}</span>
-            ),
-          },
-        ]
-      : []),
+    {
+      title: '业务编码',
+      key: 'externalCode',
+      dataIndex: 'externalCode',
+      width: 110,
+      // §4.2：新增列默认隐藏，列设置/显示方案可开启。
+      hideInTable: !show.has('externalCode'),
+      render: (_, row) => <span data-testid="stock-row-external-code">{row.externalCode ?? '未记录'}</span>,
+    },
     ...splitColumns(split),
     {
       title: splitRow ? '件数（实桶）' : `库存包数${totalSuffix}`,
       dataIndex: 'packages',
-      width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 120,
+      width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 110,
       align: 'right',
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-packages">{row.packages}</span>,
@@ -129,7 +115,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: splitRow ? '重量（吨，实桶）' : `库存重量（吨${merged ? '，合计' : ''}）`,
       dataIndex: 'weightGrams',
-      width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 160,
+      width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 120,
       align: 'right',
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-tonnes">{tonnes(row.weightGrams)}</span>,
@@ -167,10 +153,23 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
             </span>
           </Tooltip>
         ) : (
-          <AvailableStock quantity={row.available} />
+          <span style={{ alignItems: 'center', display: 'inline-flex', gap: 4, justifyContent: 'flex-end' }}>
+            <AvailableStock quantity={row.available} />
+            {row.hasGap && (
+              <Tag color="error" data-testid="stock-row-gap-inline" style={{ marginInlineEnd: 0 }}>
+                {stockPageCopy.gap.row}
+              </Tag>
+            )}
+          </span>
         ),
     },
-    ...gapColumn,
+    {
+      title: '提示',
+      key: 'gap',
+      width: 110,
+      hideInTable: !show.has('gap'),
+      render: (_, row) => <GapCell row={row} split={split} />,
+    },
     ...(showRough
       ? [
           {
@@ -191,33 +190,27 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
           },
         ]
       : []),
-    ...(show.has('aging')
-      ? [
-          {
-            title: stockPageCopy.aging,
-            dataIndex: 'agingBuckets',
-            width: 240,
-            render: (_: unknown, row: WebStockQueryRow) =>
-              splitRow ? (
-                <span data-testid="stock-aging-split" style={{ color: 'inherit' }}>
-                  {stockPageCopy.split.onlyUnaging} {tonnes(row.unagingGrams)} {stockPageCopy.tonnes}
-                </span>
-              ) : (
-                <StockAgingCell {...row} />
-              ),
-          },
-        ]
-      : []),
-    ...(show.has('lastMovement')
-      ? [
-          {
-            title: '最近变动',
-            dataIndex: 'lastMovementAt',
-            width: 150,
-            render: (_: unknown, row: WebStockQueryRow) => (row.lastMovementAt ? listTime(row.lastMovementAt) : '—'),
-          },
-        ]
-      : []),
+    {
+      title: stockPageCopy.aging,
+      dataIndex: 'agingBuckets',
+      width: 120,
+      hideInTable: !show.has('aging'),
+      render: (_, row) =>
+        splitRow ? (
+          <span data-testid="stock-aging-split" style={{ color: 'inherit' }}>
+            {stockPageCopy.split.onlyUnaging} {tonnes(row.unagingGrams)} {stockPageCopy.tonnes}
+          </span>
+        ) : (
+          <StockAgingCell {...row} />
+        ),
+    },
+    {
+      title: '最近变动',
+      dataIndex: 'lastMovementAt',
+      width: 140,
+      hideInTable: !show.has('lastMovement'),
+      render: (_, row) => (row.lastMovementAt ? listTime(row.lastMovementAt) : '—'),
+    },
     {
       title: '商品编码',
       dataIndex: 'productCode',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button,
@@ -13,7 +13,7 @@ import {
   Space,
   theme,
 } from 'antd';
-import { ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components';
+import { ProForm, ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components';
 import { tonnes, type MasterItem } from '@wms/contracts';
 import { masterDataKeys } from '../master-data/keys';
 import { displayProductCode } from '../../lib/product-label';
@@ -251,7 +251,16 @@ export function advancedFilterParams(values: StockFilterForm): ListParams {
 }
 
 /** 查询条件区：综合搜索 + 货主/仓库/商品 + 匹配方式；其余条件走高级筛选抽屉。 */
-export function StockQueryFilter({ state, bucket = false }: { state: ListState; bucket?: boolean }) {
+export function StockQueryFilter({
+  state,
+  bucket = false,
+  viewMenu,
+}: {
+  state: ListState;
+  bucket?: boolean;
+  /** 保存视图/常用查询入口：与查询按钮同一行，避免额外占一行。 */
+  viewMenu?: ReactNode;
+}) {
   const values = stockFilterFormValues(state.params);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   return (
@@ -260,24 +269,22 @@ export function StockQueryFilter({ state, bucket = false }: { state: ListState; 
         key={JSON.stringify({ ...values, productCodes: undefined, productModel: undefined, attributes: undefined })}
         initialValues={values}
         labelWidth="auto"
-        span={{ xs: 24, sm: 12, md: 12, lg: 8, xl: 8, xxl: 6 }}
+        span={{ xs: 24, sm: 12, md: 8, lg: 6, xl: 6, xxl: 6 }}
         defaultCollapsed={false}
         onFinish={async (form) => {
           state.searchFor(quickFilterParams(form, state.params, bucket));
           return true;
         }}
         onReset={state.reset}
-        searchText="查询"
-        resetText="重置"
-        submitter={{ submitButtonProps: { type: 'primary' } }}
+        submitter={false}
       >
         <ProFormText
           name="keyword"
           label={copy.search.label}
           placeholder={copy.search.placeholder}
-          fieldProps={{ allowClear: true, maxLength: 80, style: { width: 300 } }}
-          width={300}
-          extra={copy.search.hint}
+          fieldProps={{ allowClear: true, maxLength: 80, style: { width: 200 } }}
+          width={200}
+          tooltip={copy.search.hint}
         />
         <ProFormSelect
           name="match"
@@ -286,11 +293,16 @@ export function StockQueryFilter({ state, bucket = false }: { state: ListState; 
             { value: 'contains', label: copy.search.contains },
             { value: 'exact', label: copy.search.exact },
           ]}
-          width={160}
+          width={120}
         />
         <OwnerFormField />
-        <WarehouseMasterField name="warehouseCodes" initialValue={state.params.warehouseCodes} clearLegacy="warehouse" />
-        <ProductMasterField name="productCode" initialValue={state.params.productCode} clearLegacy="product" />
+        <WarehouseMasterField
+          name="warehouseCodes"
+          initialValue={state.params.warehouseCodes}
+          clearLegacy="warehouse"
+          width={160}
+        />
+        <ProductMasterField name="productCode" initialValue={state.params.productCode} clearLegacy="product" width={180} />
         {bucket && (
           <>
             <ProFormText name="batchNo" label={bucketCopy.filterBatchNo} placeholder={bucketCopy.filterBatchNoPlaceholder} width={160} />
@@ -311,12 +323,45 @@ export function StockQueryFilter({ state, bucket = false }: { state: ListState; 
             />
           </>
         )}
-        <Button onClick={() => setAdvancedOpen(true)} data-testid="stock-advanced-open">
-          {copy.search.advanced}
-        </Button>
+        <FilterActions state={state} onAdvanced={() => setAdvancedOpen(true)} viewMenu={viewMenu} />
       </QueryFilter>
       <StockAdvancedFilters open={advancedOpen} state={state} onClose={() => setAdvancedOpen(false)} />
     </>
+  );
+}
+
+/** 查询/重置/高级筛选与条件同一网格行，避免提交按钮独占一行。 */
+function FilterActions({
+  state,
+  onAdvanced,
+  viewMenu,
+}: {
+  state: ListState;
+  onAdvanced: () => void;
+  viewMenu?: ReactNode;
+}) {
+  const form = Form.useFormInstance<StockFilterForm>();
+  return (
+    <ProForm.Item label=" " colon={false}>
+      <Space size={spacing[8]} wrap>
+        <Button size="small" type="primary" onClick={() => form.submit()} data-testid="stock-filter-submit">
+          查询
+        </Button>
+        <Button
+          size="small"
+          onClick={() => {
+            form.resetFields();
+            state.reset();
+          }}
+        >
+          重置
+        </Button>
+        <Button size="small" onClick={onAdvanced} data-testid="stock-advanced-open">
+          {copy.search.advanced}
+        </Button>
+        {viewMenu}
+      </Space>
+    </ProForm.Item>
   );
 }
 

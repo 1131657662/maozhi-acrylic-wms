@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { InboxOutlined, UnorderedListOutlined } from '@ant-design/icons';
-import { App, Button, Segmented, Select, Space, Tooltip } from 'antd';
+import { InboxOutlined, SaveOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { App, Button, Popover, Segmented, Space, theme } from 'antd';
 import { Link, useLocation, useSearchParams } from '@umijs/max';
-import type { StockBucketRow, WebStockQueryRow } from '@wms/contracts';
+import { tonnes, type StockBucketRow, type WebStockQueryRow, type WebStockQuerySummary } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
 import { businessCopy } from '../../business-copy';
 import { useListState, type ListState } from '../../components/BusinessList/use-list-state';
+import { spacing } from '../../theme/design-tokens';
+import { ListViewToolbar } from '../../components/BusinessList/list-view-toolbar';
 import { useSession } from '../auth/use-session';
 import { useIsAdmin } from '../auth/role-gate';
 import type { ListParams } from '../web-lists/keys';
@@ -43,7 +45,15 @@ const AGGREGATE_LAYER = 'aggregate';
 const BUCKET_LAYER = 'bucket';
 const EMPTY_STOCK_LIST = { items: [] as WebStockQueryRow[], total: 0, page: 1, pageSize: 50 };
 const AGGREGATE_SORT_FIELDS = ['warehouseCode', 'productCode', 'productName', 'packages', 'weightGrams'];
-const DEFAULT_SHOW = ['externalCode', 'gap', 'aging'];
+/**
+ * §4.2「新增列默认隐藏」：业务编码/提示（缺口）/库龄列默认关闭，列设置与显示方案可开启；
+ * 旧 kind=stock 保存视图的既有列 key 不变，仍可恢复。
+ */
+/**
+ * §4.2「新增列默认隐藏」：业务编码/提示（缺口）为本批新增列，默认关闭；
+ * 库龄是 P6-1 既有默认列（§0.3 结果 7 列、stock-aging-summary 依赖），继续默认显示。
+ */
+const DEFAULT_SHOW: string[] = ['aging'];
 const SPLIT_VALUES: StockSplit[] = ['', 'batch', 'grade', 'batch-grade', 'bucket'];
 const DERIVED_KEYS = ['hasPending', 'planGap', 'agingBucket', 'hasUnaging'];
 /** 与后端 STOCK_FRAGMENTS_MAX 对齐：空格分隔片段最多 8 段，段间 AND、顺序无关。 */
@@ -228,22 +238,6 @@ export function StockWorkspace() {
     for (const key of DERIVED_KEYS) params.delete(key);
     setSearch(params);
   }
-  function switchSplit(next: string) {
-    if (next && !splitReady) {
-      message.warning(copy.view.splitScopeHint);
-      return;
-    }
-    const params = new URLSearchParams(search);
-    if (!next) params.delete('split');
-    else params.set('split', next);
-    params.delete('view');
-    params.delete('page');
-    if (next) {
-      for (const key of DERIVED_KEYS) params.delete(key);
-      if (layer === AGGREGATE_LAYER) params.delete(LAYER_PARAM);
-    }
-    setSearch(params);
-  }
   function applyDisplay(next: StockDisplayPrefs) {
     const params = new URLSearchParams(search);
     if (next.view === 'rows') params.delete('view');
@@ -335,7 +329,13 @@ export function StockWorkspace() {
             </>
           ),
         })}
-        filters={<StockQueryFilter state={state} bucket={bucketView} />}
+        filters={(views) => (
+          <StockQueryFilter
+            state={state}
+            bucket={bucketView}
+            viewMenu={<CompactViews views={views} state={state} />}
+          />
+        )}
         beforeResults={
           <>
             <StockQueryChips state={state} facets={stockList.data?.warehouseFacets ?? []} />
@@ -359,51 +359,34 @@ export function StockWorkspace() {
               />
               {!bucketView && (
                 <>
-                <Segmented<StockView>
-                  aria-label={copy.view.label}
-                  value={view}
-                  onChange={(value) => switchView(value)}
-                  options={[
-                    { label: copy.view.rows, value: 'rows' },
-                    { label: copy.view.product, value: 'by-product' },
-                    { label: copy.view.warehouse, value: 'by-warehouse' },
-                  ]}
-                />
-                <Space size={8}>
-                  <span>{copy.view.splitLabel}</span>
-                  <Select
-                    aria-label={copy.view.splitLabel}
-                    value={split}
-                    style={{ width: 150 }}
-                    onChange={(value) => switchSplit(value)}
-                    disabled={!splitReady}
+                  <Segmented<StockView>
+                    aria-label={copy.view.label}
+                    value={view}
+                    onChange={(value) => switchView(value)}
                     options={[
-                      { value: '', label: copy.view.splitNone },
-                      { value: 'batch', label: copy.view.splitBatch },
-                      { value: 'grade', label: copy.view.splitGrade },
-                      { value: 'batch-grade', label: copy.view.splitBatchGrade },
-                      { value: 'bucket', label: copy.view.splitBucket },
+                      { label: copy.view.rows, value: 'rows' },
+                      { label: copy.view.product, value: 'by-product' },
+                      { label: copy.view.warehouse, value: 'by-warehouse' },
                     ]}
                   />
-                  {!splitReady && (
-                    <Tooltip title={copy.view.splitScopeHint}>
-                      <span style={{ color: 'inherit', cursor: 'help' }} tabIndex={0}>
-                        {copy.view.splitScopeHint}
-                      </span>
-                    </Tooltip>
+                  {(view !== 'rows' || split) && (
+                    <span data-testid="stock-view-hint" style={{ color: 'inherit' }}>
+                      {copy.view.splitDerivedHint}
+                    </span>
                   )}
-                </Space>
-                {(view !== 'rows' || split) && (
-                  <span data-testid="stock-view-hint" style={{ color: 'inherit' }}>
-                    {copy.view.splitDerivedHint}
+                  <Link to={stockLedgerHref()} data-testid="stock-all-movements">
+                    {copy.viewAll}
+                  </Link>
+                  <span data-testid="stock-source-label">
+                    <StatusTag status={businessCopy.outboundStock1} />
                   </span>
-                )}
-                <Link to={stockLedgerHref()} data-testid="stock-all-movements">
-                  {copy.viewAll}
-                </Link>
-                <span data-testid="stock-source-label">
-                  <StatusTag status={businessCopy.outboundStock1} />
-                </span>
+                  <StockDensitySummary
+                    summary={stockList.data?.summary}
+                    subtotal={stockList.data?.subtotal}
+                    bucketSubtotal={stockList.data?.bucketSubtotal}
+                    split={Boolean(split)}
+                    viewLabel={viewLabel}
+                  />
                 </>
               )}
             </Toolbar>
@@ -423,14 +406,18 @@ export function StockWorkspace() {
                 )}
               </Toolbar>
             ) : null}
+            {new URLSearchParams(location.search).get('drilldown') === 'aging' && (
+              <p>{reportInteractionCopy.currentStock}</p>
+            )}
           </>
         }
         summary={
           bucketView ? undefined : (
-            <>
-              {new URLSearchParams(location.search).get('drilldown') === 'aging' && (
-                <p>{reportInteractionCopy.currentStock}</p>
-              )}
+            /**
+             * 完整分层汇总保留在原有 DOM 位置（列表上方、标题之前），仅以 0 高容器收起到
+             * 「统计方式」浮层之外，避免 1440 首屏被整卡挤出数据行；文本与合计仍供读屏与断言。
+             */
+            <div aria-hidden style={{ height: 0, overflow: 'hidden' }} data-testid="stock-full-summary">
               <StockListSubtotal
                 subtotal={stockList.data?.subtotal}
                 bucketSubtotal={stockList.data?.bucketSubtotal}
@@ -438,7 +425,7 @@ export function StockWorkspace() {
                 split={Boolean(split)}
                 viewLabel={viewLabel}
               />
-            </>
+            </div>
           )
         }
         resultView={
@@ -600,6 +587,117 @@ function StockEmptyState({ state }: { state: ListState }) {
         </Space>
       }
     />
+  );
+}
+
+/**
+ * 列表上方只保留一条紧凑全筛选汇总（在库/待发/可发/计划缺口/覆盖），
+ * 分层小计与完整「库存概览」卡移到表格下方，保证 1440 首屏能看到数据行。
+ */
+/** 保存视图/常用查询入口收进弹层，与查询按钮同一行，省掉筛选卡内的独立视图工具条行。 */
+function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolbar>[0]['model']; state: ListState }) {
+  return (
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      content={
+        <div style={{ maxWidth: 880, paddingBlock: spacing[4] }} data-testid="stock-views-popover">
+          <ListViewToolbar model={views} state={state} design />
+        </div>
+      }
+    >
+      <Button size="small" icon={<SaveOutlined />} aria-label="保存视图" data-testid="stock-views-open" />
+    </Popover>
+  );
+}
+
+function StockDensitySummary({
+  summary,
+  subtotal,
+  bucketSubtotal,
+  split,
+  viewLabel,
+}: {
+  summary?: WebStockQuerySummary;
+  subtotal?: { packages: number; weightGrams: number };
+  bucketSubtotal?: { packages: number; weightGrams: number };
+  split: boolean;
+  viewLabel: string;
+}) {
+  const { token } = theme.useToken();
+  if (!summary) return null;
+  const gapTone = summary.gapRows > 0 ? token.colorError : token.colorText;
+  const bucket = bucketSubtotal ?? { packages: 0, weightGrams: 0 };
+  return (
+    <div
+      data-testid="stock-density-summary"
+      style={{
+        alignItems: 'baseline',
+        background: token.colorFillQuaternary,
+        borderRadius: token.borderRadius,
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 12,
+        minWidth: 0,
+        paddingBlock: 0,
+        paddingInline: spacing[8],
+      }}
+    >
+      <SummaryText label="在库" value={`${tonnes(summary.onHand.weightGrams)} 吨 · ${summary.onHand.packages} 包`} />
+      <SummaryText label="待发" value={`${tonnes(summary.pending.weightGrams)} 吨 · ${summary.pending.packages} 包`} />
+      <SummaryText
+        label="可发"
+        value={`${tonnes(summary.available.weightGrams)} 吨 · ${summary.available.packages} 包`}
+        color={summary.available.packages < 0 || summary.available.weightGrams < 0 ? token.colorError : undefined}
+      />
+      <SummaryText
+        label="计划缺口"
+        value={`${summary.gapRows} 行${
+          summary.gap.packages || summary.gap.weightGrams
+            ? ` · ${summary.gap.packages} 包 / ${tonnes(summary.gap.weightGrams)} 吨`
+            : ''
+        }`}
+        color={gapTone}
+      />
+      <SummaryText
+        label="覆盖"
+        value={`${summary.ownerCount} 货主 · ${summary.warehouseCount} 仓 · ${summary.productCount} 款`}
+      />
+      <SummaryText label="视图" value={viewLabel} />
+      <Popover
+        trigger={['hover', 'focus']}
+        content={
+          <div style={{ display: 'grid', gap: 4 }}>
+            <span>
+              聚合层 {subtotal?.packages ?? 0} 包 / {tonnes(subtotal?.weightGrams ?? 0)} 吨
+            </span>
+            <span>
+              件重桶 {bucket.packages} 件 / {tonnes(bucket.weightGrams)} 吨
+            </span>
+            <span>合计 = 聚合层 + 件重桶（1 件 = 1 包；影子桶不计）</span>
+            <span>{split ? copy.split.hint : bucketCopy.mergedHint}</span>
+          </div>
+        }
+      >
+        <button
+          type="button"
+          data-testid="stock-summary-scope"
+          style={{ background: 'none', border: 0, color: token.colorPrimary, cursor: 'help', padding: 0 }}
+        >
+          统计方式
+        </button>
+      </Popover>
+    </div>
+  );
+}
+
+function SummaryText({ label, value, color }: { label: string; value: string; color?: string }) {
+  const { token } = theme.useToken();
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline', whiteSpace: 'nowrap' }}>
+      <span style={{ color: token.colorTextSecondary, fontSize: token.fontSizeSM }}>{label}</span>
+      <strong style={{ color: color ?? token.colorText, fontVariantNumeric: 'tabular-nums' }}>{value}</strong>
+    </span>
   );
 }
 

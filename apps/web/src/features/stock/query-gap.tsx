@@ -64,6 +64,8 @@ export function StockGapDrawer({
       open={open}
       onClose={onClose}
       width={560}
+      destroyOnHidden
+      closable={false}
       title={target ? copy.gap.drawerTitle(`${target.productName}${target.productModel ? ` · ${target.productModel}` : ''}`) : copy.gap.check}
       extra={
         <button

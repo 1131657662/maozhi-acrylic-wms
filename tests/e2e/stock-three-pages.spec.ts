@@ -465,7 +465,7 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   const gapData = webStockQueryListSchema.parse((await gapResponse.json()).data);
   if (gapData.items.length) {
     await page.goto('/stock/query?planGap=1');
-    await expect(page.getByTestId('stock-row-gap').first()).toBeVisible();
+    await expect(page.getByTestId('stock-row-gap-inline').first()).toBeVisible();
     await page.getByRole('button', { name: '核对', exact: true }).first().click();
     await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
     await expect(page.getByTestId('stock-gap-net')).toContainText('净可发');
@@ -641,6 +641,60 @@ test('P17 概览详情入口：仓库/商品详情返回来源保留 /stock 原�
   await expect(page).toHaveURL(/\/stock\/warehouses\/DEMO-WH/);
   await page.getByTestId('warehouse-detail-return').click();
   await expect(page).toHaveURL(/\/stock\/query\?warehouseCodes=DEMO-WH&pageSize=20$/);
+});
+
+test('P17 查询首屏密度：1440 筛选两行内/首行≤620px/默认列无横滚，1280 页不横滚', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/stock/query?pageSize=20');
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+  const filters = page.getByTestId('list-filters');
+  const rows = await filters.locator('.ant-form-item').evaluateAll((nodes) =>
+    [...new Set(nodes.filter((node) => node.offsetParent !== null).map((node) => Math.round(node.getBoundingClientRect().top)))],
+  );
+  expect(rows.length).toBeLessThanOrEqual(2);
+
+  const firstRow = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+  await expect(firstRow).toBeVisible();
+  expect(await firstRow.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThanOrEqual(620);
+
+  for (const header of ['仓库', '商品名称', '商品规格', '货主', '库存包数（合计）', '待发（合计）', '可发（合计）', '操作'])
+    await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+  // §4.2：本批新增列默认隐藏，经列设置/显示方案开启；库龄为 P6-1 既有默认列，继续显示。
+  await expect(page.getByRole('columnheader', { name: '业务编码', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '提示', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '库龄', exact: true })).toBeVisible();
+
+  const body = page.getByTestId('stock-list').locator('.ant-table-body').first();
+  expect(await body.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBeTruthy();
+  await page.screenshot({ path: '.local/evidence/p17/t24-query-1440.png' });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(firstRow).toBeVisible();
+  expect(await firstRow.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(800);
+  await page.screenshot({ path: '.local/evidence/p17/t24-query-1280.png' });
+
+  // 新增列可通过显示方案/列设置开启，旧列 key 不变。
+  await page.goto('/stock/query?pageSize=20&show=gap,externalCode,aging');
+  await expect(page.getByRole('columnheader', { name: '提示', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '业务编码', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '库龄', exact: true })).toBeVisible();
+});
+
+test('P17 gap 分仓抽屉：关闭与 Esc 后不可见（destroyOnHidden）', async ({ page }) => {
+  await page.goto('/stock/query?pageSize=20');
+  const row = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: '核对', exact: true }).first().click();
+  await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
+  await expect(page.getByTestId('stock-gap-net')).toContainText('净可发');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(page.getByTestId('stock-gap-drawer')).toHaveCount(0);
+
+  await row.getByRole('button', { name: '核对', exact: true }).first().click();
+  await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('stock-gap-drawer')).toHaveCount(0);
 });
 
 test('P61 三页 1440/1280 无页面横滚，截止页独立 URL 可刷新', async ({ page }) => {
