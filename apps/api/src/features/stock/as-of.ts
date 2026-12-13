@@ -7,11 +7,13 @@ import {
   stockAsOfSchema,
   type StockAsOf,
   type StockAsOfQueryInput,
+  type StockAsOfSummaryRow,
   type StockAsOfWarehouseTotal,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { decimalSumToGrams } from '../../db/weight.ts';
+import { hash } from '../../shared/hash.ts';
 import { AppError } from '../../shared/errors.ts';
 import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
@@ -25,112 +27,171 @@ import { journalLayerSums } from './balance.ts';
  * 因此与库存列表/报表的入账口径隔离；截止日含当天 23:59:59.999（DATE 比较已含当天）。
  * P6-1：服务端分页 + 仓库汇总；rows 只含当前页，totals/warehouseTotals 始终为全筛选结果；
  * 待确认清单仍每类最多 200 条，且不进入任何合计。
- * 未指定货主时包含全部货主（含停用），便于历史对账；显式货主码仍逐字校验。
+ *
+ * P17（STOCK_GROUP_V2_SPEC §5.4）兼容扩展：
+ * - 组合筛选：货主/仓库/型号多选、关键词、层范围、包/吨范围、仅负库存、汇总视角、页签；
+ * - 截止口径 `basis=auto|recalc|close`：命中关账期末快照时优先读快照（标 vN），否则按已入账流水重算，
+ *   重算结果明确标「非关账原件」；
+ * - 同一版本令牌（watermark = versionToken）贯穿查询、汇总、预览与下载；
+ * - 所有数量在同一次快照内读得，前端不重算；待确认仍不入合计、不导出。
  */
 export async function readStockAsOf(db: Database, query: StockAsOfQueryInput): Promise<StockAsOf> {
-  assertNotFuture(query.date);
+  assertQuery(query);
   return db.readSnapshot(async (tx) => stockAsOfSchema.parse(await readAsOfDataset(tx, query, true)));
 }
 
-/** 导出用：同一筛选、同一快照，返回全部筛选行（不受 page/pageSize 限制）。 */
+/** 导出/预览用：同一筛选、同一快照，返回全部筛选行（不受 page/pageSize 限制）。 */
 export async function readStockAsOfAll(db: Database, query: StockAsOfQueryInput): Promise<StockAsOf> {
-  assertNotFuture(query.date);
+  assertQuery(query);
   return db.readSnapshot(async (tx) => stockAsOfSchema.parse(await readAsOfDataset(tx, query, false)));
+}
+
+function assertQuery(query: StockAsOfQueryInput): void {
+  assertNotFuture(query.date);
+  if (query.packagesMin !== undefined && query.packagesMax !== undefined && query.packagesMin > query.packagesMax)
+    throw new AppError('STOCK_AS_OF_SCOPE_INVALID', '包数范围下限不能大于上限', 422);
+  if (
+    query.weightGramsMin !== undefined &&
+    query.weightGramsMax !== undefined &&
+    query.weightGramsMin > query.weightGramsMax
+  )
+    throw new AppError('STOCK_AS_OF_SCOPE_INVALID', '重量范围下限不能大于上限', 422);
+  for (const list of [query.productModel, query.warehouseCodes, query.ownerCodes]) 
+    if (list && list.length > 200)
+      throw new AppError('STOCK_AS_OF_SCOPE_INVALID', '一次最多 200 项，请分批筛选', 422);
 }
 
 function assertNotFuture(date: string): void {
   if (date > shanghaiToday()) throw new AppError('STOCK_AS_OF_FUTURE', stockAsOfCopy.futureDate, 422);
 }
 
+interface CloseSnapshot {
+  id: string;
+  version: number;
+  snapshotAt: string;
+}
+interface RawRow {
+  warehouseCode: string;
+  warehouseName: string;
+  ownerCode: string;
+  ownerName: string;
+  productCode: string;
+  productName: string;
+  productModel: string | null;
+  externalCode: string | null;
+  packages: number;
+  weightGrams: number;
+  negative: boolean;
+}
+
 async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginate: boolean): Promise<StockAsOf> {
-  const layered = await stockJournalLayersReady(db);
-  const owners = await resolveOwnerScope(db, query.owner);
-  const filter = new Conditions(query, owners);
-  const sums = journalLayerSums(layered);
-  filter.warehouse('j.warehouse_code', 'w.name').product('j.product_code', 'p.name').owner('j.owner_code');
-  const grouped = `SELECT j.warehouse_code AS warehouseCode,COALESCE(w.name,j.warehouse_code) AS warehouseName,
-    j.owner_code AS ownerCode,COALESCE(o.name,'${stockAsOfCopy.missingOwner}') AS ownerName,
-    j.product_code AS productCode,p.name AS productName,
-    COALESCE(NULLIF(p.model,''),p.source_model) AS productModel,
-    ${sums.packages} AS packages,${sums.tonnes} AS tonnes
-    FROM stock_journal j
-    JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
-    LEFT JOIN master_warehouses w ON w.code=j.warehouse_code
-    LEFT JOIN master_owners o ON o.code=j.owner_code
-    WHERE j.source_del_flag=0 AND j.effective_date<=?${filter.sql}
-    GROUP BY j.warehouse_code,j.owner_code,j.product_code,w.name,o.name,p.name,p.model,p.source_model`;
-  const values = [query.date, ...filter.values];
-  const sortColumns = {
-    warehouseCode: 't.warehouseCode',
-    productCode: 't.productCode',
-    packages: 't.packages',
-    weightGrams: 't.tonnes',
-  } as const;
-  const sortBy = query.sortBy ?? 'warehouseCode',
-    direction = query.direction ?? 'asc',
-    page = query.page ?? 1,
-    pageSize = query.pageSize ?? STOCK_AS_OF_DEFAULT_PAGE_SIZE;
-  const rows = await db.all(
-    `SELECT t.* FROM (${grouped}) t
-     WHERE t.packages<>0 OR t.tonnes<>0
-     ORDER BY ${sortColumns[sortBy]} ${direction},t.warehouseCode ${direction},t.ownerCode ${direction},t.productCode ${direction}
-     ${paginate ? 'LIMIT ? OFFSET ?' : ''}`,
-    paginate ? [...values, pageSize, (page - 1) * pageSize] : values,
+  const layer = query.layer ?? 'all';
+  const summaryBy = query.summaryBy ?? 'owner';
+  const tab = query.tab ?? 'result';
+  const basis = query.basis ?? 'auto';
+  const owners = await resolveOwners(db, query);
+  const warehouseCodes = warehouseSelection(query);
+  const productModels = query.productModel ?? [];
+  const period = query.date.slice(0, 7);
+  const snapshot = await closeSnapshotFor(db, query.date);
+  if (basis === 'close' && !snapshot)
+    throw new AppError('STOCK_AS_OF_CLOSE_UNAVAILABLE', stockAsOfCopy.closeUnavailable, 422);
+  const useClose = basis === 'close' || (basis === 'auto' && Boolean(snapshot));
+  const filters: RowFilters = {
+    owners,
+    warehouseCodes,
+    warehouse: query.warehouse?.trim() ?? '',
+    product: query.product?.trim() ?? '',
+    keyword: query.keyword?.trim() ?? '',
+    productModels,
+  };
+  // 关账快照按仓库+货主+商品粒度保存，没有件重桶层；请求桶层时明确返回空集，不伪造。
+  const raw =
+    useClose && layer === 'bucket'
+      ? []
+      : useClose
+        ? await closeSnapshotRows(db, snapshot!.id, filters)
+        : await journalRows(db, query, filters, layer);
+  // 派生条件（仅负库存/数量范围）在全筛选行集上判定，保证合计、分页、导出同口径。
+  const filtered = raw.filter(
+    (row) =>
+      (!query.negativeOnly || row.packages < 0 || row.weightGrams < 0) &&
+      (query.packagesMin === undefined || row.packages >= query.packagesMin) &&
+      (query.packagesMax === undefined || row.packages <= query.packagesMax) &&
+      (query.weightGramsMin === undefined || row.weightGrams >= query.weightGramsMin) &&
+      (query.weightGramsMax === undefined || row.weightGrams <= query.weightGramsMax),
   );
-  const parsed = rows.map((row) => {
-    const packages = Number(row.packages),
-      weightGrams = decimalSumToGrams(row.tonnes);
-    return {
-      warehouseCode: String(row.warehouseCode),
-      warehouseName: String(row.warehouseName),
-      ownerCode: String(row.ownerCode),
-      ownerName: String(row.ownerName),
-      productCode: String(row.productCode),
-      productName: String(row.productName),
-      productModel: row.productModel == null ? null : String(row.productModel),
-      packages,
-      weightGrams,
-      negative: packages < 0 || weightGrams < 0,
-    };
+  const sorted = sortRows(filtered, query);
+  const totals = totalsOf(filtered);
+  const warehouseTotals = warehouseTotalsOf(filtered);
+  const negativeRows = filtered.filter((row) => row.packages < 0 || row.weightGrams < 0).length;
+  const summary = summaryOf(filtered, summaryBy);
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? STOCK_AS_OF_DEFAULT_PAGE_SIZE;
+  const pageRows = paginate ? sorted.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize) : sorted;
+  const basisUsed: 'close_snapshot' | 'recalc' = useClose ? 'close_snapshot' : 'recalc';
+  const closeVersion = useClose ? snapshot!.version : null;
+  const closeSnapshotAt = useClose ? snapshot!.snapshotAt : null;
+  const range = await rangeText(db, query, {
+    owners,
+    warehouseCodes,
+    productModels,
+    layer,
+    basis: basisUsed,
+    closeVersion,
+    summaryBy,
   });
-  const stats = await db.get(
-    `SELECT COALESCE(SUM(t.packages),0) AS packages,COALESCE(SUM(t.tonnes),0) AS tonnes,
-      COUNT(*) AS total,COUNT(DISTINCT t.productCode) AS productCount,
-      COALESCE(SUM(t.packages<0 OR t.tonnes<0),0) AS negativeRows
-     FROM (${grouped}) t WHERE t.packages<>0 OR t.tonnes<>0`,
-    values,
-  );
-  const warehouses = await db.all(
-    `SELECT t.warehouseCode,t.warehouseName,SUM(t.packages) AS packages,SUM(t.tonnes) AS tonnes,
-      COUNT(DISTINCT t.productCode) AS productCount,
-      COALESCE(SUM(t.packages<0 OR t.tonnes<0),0) AS negativeRows
-     FROM (${grouped}) t WHERE t.packages<>0 OR t.tonnes<>0
-     GROUP BY t.warehouseCode,t.warehouseName ORDER BY t.warehouseCode`,
-    values,
-  );
-  const warehouseTotals: StockAsOfWarehouseTotal[] = warehouses.map((row) => ({
-    warehouseCode: String(row.warehouseCode),
-    warehouseName: String(row.warehouseName),
-    packages: Number(row.packages),
-    weightGrams: decimalSumToGrams(row.tonnes),
-    productCount: Number(row.productCount),
-    negativeRows: Number(row.negativeRows),
-  }));
+  const contentKey = {
+    version: 1,
+    date: query.date,
+    basis: basisUsed,
+    closeVersion,
+    filters: {
+      owners,
+      warehouseCodes,
+      warehouse: filters.warehouse,
+      product: filters.product,
+      keyword: filters.keyword,
+      productModels,
+      layer,
+      packagesMin: query.packagesMin ?? null,
+      packagesMax: query.packagesMax ?? null,
+      weightGramsMin: query.weightGramsMin ?? null,
+      weightGramsMax: query.weightGramsMax ?? null,
+      negativeOnly: query.negativeOnly === true,
+      summaryBy,
+    },
+    totals,
+    total: filtered.length,
+    negativeRows,
+    warehouseTotals,
+    summary,
+  };
+  const token = hash(JSON.stringify(contentKey));
   const clock = await db.get('SELECT UTC_TIMESTAMP(3) AS asOf');
   return {
     date: query.date,
     cutoff: `${query.date}${STOCK_AS_OF_DATE_CUTOFF}`,
     asOf: isoDate(clock?.asOf),
-    rows: parsed,
-    total: Number(stats?.total ?? 0),
+    basis: basisUsed,
+    closePeriod: period,
+    closeVersion,
+    closeSnapshotAt,
+    recomputeAvailable: Boolean(snapshot),
+    isCloseOriginal: basisUsed === 'close_snapshot',
+    range,
+    layer,
+    summaryBy,
+    tab,
+    summary,
+    versionToken: token,
+    watermark: token,
+    rows: pageRows,
+    total: filtered.length,
     page,
     pageSize,
-    totals: {
-      packages: Number(stats?.packages ?? 0),
-      weightGrams: decimalSumToGrams(stats?.tonnes ?? '0.0000'),
-      productCount: Number(stats?.productCount ?? 0),
-    },
-    negativeRows: Number(stats?.negativeRows ?? 0),
+    totals,
+    negativeRows,
     warehouseTotals,
     pending: {
       inbound: await readPendingInbound(db, query, owners),
@@ -139,44 +200,318 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
   };
 }
 
-/** 按 SQL 出现顺序累积筛选条件，保证参数顺序与占位符一致。 */
-class Conditions {
-  sql = '';
-  readonly values: string[] = [];
-  constructor(
-    private readonly query: StockAsOfQueryInput,
-    private readonly owners: string[] | null,
-  ) {}
-  warehouse(codeColumn: string, nameColumn: string): this {
-    return this.text([codeColumn, nameColumn], this.query.warehouse);
+interface RowFilters {
+  owners: string[] | null;
+  warehouseCodes: string[];
+  warehouse: string;
+  product: string;
+  keyword: string;
+  productModels: string[];
+}
+
+async function resolveOwners(db: Database, query: StockAsOfQueryInput): Promise<string[] | null> {
+  const codes = [...new Set([...(query.owner ?? []), ...(query.ownerCodes ?? [])])];
+  return codes.length ? resolveOwnerScope(db, codes) : null;
+}
+
+function warehouseSelection(query: StockAsOfQueryInput): string[] {
+  return [...new Set([...(query.warehouseCodes ?? [])])];
+}
+
+const modelExpression = "COALESCE(NULLIF(p.model,''),p.source_model)";
+
+/** 已入账流水聚合（按业务日期）。 */
+async function journalRows(
+  db: Database,
+  query: StockAsOfQueryInput,
+  filters: RowFilters,
+  layer: 'all' | 'aggregate' | 'bucket',
+): Promise<RawRow[]> {
+  const layered = await stockJournalLayersReady(db);
+  // 旧库没有层列：只可能是聚合口径；请求桶层时明确返回空集，不伪造。
+  if (layer === 'bucket' && !layered) return [];
+  const sums = journalLayerSums(layered);
+  const parts: Predicate = { sql: '', values: [] };
+  applyRowFilters(parts, filters);
+  if (layered && layer !== 'all') {
+    parts.sql += ' AND j.inventory_layer=?';
+    parts.values.push(layer);
   }
-  product(codeColumn: string, nameColumn: string): this {
-    return this.text([codeColumn, nameColumn], this.query.product);
+  const rows = await db.all(
+    `SELECT j.warehouse_code AS warehouseCode,COALESCE(w.name,j.warehouse_code) AS warehouseName,
+      j.owner_code AS ownerCode,COALESCE(o.name,'${stockAsOfCopy.missingOwner}') AS ownerName,
+      j.product_code AS productCode,p.name AS productName,
+      ${modelExpression} AS productModel,p.external_code AS externalCode,
+      ${sums.packages} AS packages,${sums.tonnes} AS tonnes
+    FROM stock_journal j
+    JOIN master_products p ON p.code=j.product_code AND p.inventory_eligible=1
+    LEFT JOIN master_warehouses w ON w.code=j.warehouse_code
+    LEFT JOIN master_owners o ON o.code=j.owner_code
+    WHERE j.source_del_flag=0 AND j.effective_date<=?${parts.sql}
+    GROUP BY j.warehouse_code,j.owner_code,j.product_code,w.name,o.name,p.name,p.model,p.source_model,p.external_code
+    HAVING packages<>0 OR tonnes<>0`,
+    [query.date, ...parts.values],
+  );
+  return rows.map((row) => ({
+    warehouseCode: String(row.warehouseCode),
+    warehouseName: String(row.warehouseName),
+    ownerCode: String(row.ownerCode),
+    ownerName: String(row.ownerName),
+    productCode: String(row.productCode),
+    productName: String(row.productName),
+    productModel: row.productModel == null ? null : String(row.productModel),
+    externalCode: row.externalCode == null ? null : String(row.externalCode),
+    packages: Number(row.packages),
+    weightGrams: decimalSumToGrams(row.tonnes),
+    negative: Number(row.packages) < 0 || decimalSumToGrams(row.tonnes) < 0,
+  }));
+}
+
+/**
+ * 关账快照行（P17 C8）：按 warehouse+owner+product 粒度读取最新版本，
+ * 只含可入账商品、负数保留、零余额行不落行；历史停用货主仍显示名称。
+ */
+async function closeSnapshotRows(db: Database, snapshotId: string, filters: RowFilters): Promise<RawRow[]> {
+  const parts: Predicate = { sql: '', values: [] };
+  applyRowFilters(parts, filters, { warehouseColumn: 'l.warehouse_code', ownerColumn: 'l.owner_code', productColumn: 'l.product_code' });
+  const rows = await db.all(
+    `SELECT l.warehouse_code AS warehouseCode,COALESCE(w.name,l.warehouse_code) AS warehouseName,
+      l.owner_code AS ownerCode,COALESCE(o.name,'${stockAsOfCopy.missingOwner}') AS ownerName,
+      l.product_code AS productCode,COALESCE(p.name,'${stockAsOfCopy.missingProduct}') AS productName,
+      ${modelExpression} AS productModel,p.external_code AS externalCode,
+      l.packages AS packages,l.weight_tonnes AS tonnes
+    FROM accounting_period_snapshot_lines l
+    LEFT JOIN master_products p ON p.code=l.product_code
+    LEFT JOIN master_warehouses w ON w.code=l.warehouse_code
+    LEFT JOIN master_owners o ON o.code=l.owner_code
+    WHERE l.snapshot_id=? AND (l.packages<>0 OR l.weight_tonnes<>0)${parts.sql}`,
+    [snapshotId, ...parts.values],
+  );
+  return rows.map((row) => ({
+    warehouseCode: String(row.warehouseCode),
+    warehouseName: String(row.warehouseName),
+    ownerCode: String(row.ownerCode),
+    ownerName: String(row.ownerName),
+    productCode: String(row.productCode),
+    productName: String(row.productName),
+    productModel: row.productModel == null ? null : String(row.productModel),
+    externalCode: row.externalCode == null ? null : String(row.externalCode),
+    packages: Number(row.packages),
+    weightGrams: decimalSumToGrams(row.tonnes),
+    negative: Number(row.packages) < 0 || decimalSumToGrams(row.tonnes) < 0,
+  }));
+}
+
+/** 行级组合筛选（流水/快照共用；列名可覆写）。 */
+function applyRowFilters(
+  parts: Predicate,
+  filters: RowFilters,
+  columns: { warehouseColumn: string; ownerColumn: string; productColumn: string } = {
+    warehouseColumn: 'j.warehouse_code',
+    ownerColumn: 'j.owner_code',
+    productColumn: 'j.product_code',
+  },
+): void {
+  if (filters.owners?.length) {
+    parts.sql += ` AND ${columns.ownerColumn} IN (${filters.owners.map(() => '?').join(',')})`;
+    parts.values.push(...filters.owners);
   }
-  owner(column: string): this {
-    if (!this.owners?.length) return this;
-    this.sql += ` AND ${column} IN (${this.owners.map(() => '?').join(',')})`;
-    this.values.push(...this.owners);
-    return this;
+  if (filters.warehouseCodes.length) {
+    parts.sql += ` AND ${columns.warehouseColumn} IN (${filters.warehouseCodes.map(() => '?').join(',')})`;
+    parts.values.push(...filters.warehouseCodes);
   }
-  /** 待确认单据按单头汇总，商品筛选用明细 EXISTS（单据其余行仍计入合计）。 */
-  productExists(table: 'inbound_lines' | 'outbound_lines', relation: string): this {
-    if (!this.query.product) return this;
-    const product = contains(this.query.product);
-    this.sql += ` AND EXISTS (SELECT 1 FROM ${table} x JOIN master_products xp ON xp.code=x.product_code
-      WHERE ${relation} AND x.source_del_flag=0
-      AND (x.product_code LIKE ? ESCAPE '!' OR xp.name LIKE ? ESCAPE '!'))`;
-    this.values.push(product, product);
-    return this;
+  if (filters.warehouse) textFilter(parts, [columns.warehouseColumn, 'w.name'], filters.warehouse);
+  if (filters.product) textFilter(parts, [columns.productColumn, 'p.name'], filters.product);
+  if (filters.productModels.length) {
+    parts.sql += ` AND ${modelExpression} IN (${filters.productModels.map(() => '?').join(',')})`;
+    parts.values.push(...filters.productModels);
   }
-  private text(columns: string[], value?: string): this {
-    if (!value) return this;
-    const parts: Predicate = { sql: '', values: [] };
-    textFilter(parts, columns, value);
-    this.sql += parts.sql;
-    this.values.push(...parts.values.map(String));
-    return this;
+  if (filters.keyword) {
+    const pattern = contains(filters.keyword);
+    parts.sql += ` AND (p.name LIKE ? ESCAPE '!' OR ${modelExpression} LIKE ? ESCAPE '!' OR p.external_code LIKE ? ESCAPE '!')`;
+    parts.values.push(pattern, pattern, pattern);
   }
+}
+
+function sortRows(rows: RawRow[], query: StockAsOfQueryInput): RawRow[] {
+  const sortBy = query.sortBy ?? 'warehouseCode';
+  const factor = (query.direction ?? 'asc') === 'asc' ? 1 : -1;
+  return [...rows].sort((left, right) => {
+    let result: number;
+    if (sortBy === 'packages') result = left.packages - right.packages;
+    else if (sortBy === 'weightGrams') result = left.weightGrams - right.weightGrams;
+    else if (sortBy === 'productCode') result = left.productCode.localeCompare(right.productCode);
+    else result = left.warehouseCode.localeCompare(right.warehouseCode);
+    return (
+      result * factor ||
+      left.warehouseCode.localeCompare(right.warehouseCode) ||
+      left.ownerCode.localeCompare(right.ownerCode) ||
+      left.productCode.localeCompare(right.productCode)
+    );
+  });
+}
+
+function sumRows(rows: RawRow[]) {
+  return rows.reduce(
+    (sum, row) => ({
+      packages: sum.packages + row.packages,
+      weightGrams: sum.weightGrams + row.weightGrams,
+      products: sum.products.add(row.productCode),
+    }),
+    { packages: 0, weightGrams: 0, products: new Set<string>() },
+  );
+}
+
+function totalsOf(rows: RawRow[]) {
+  const sum = sumRows(rows);
+  return { packages: sum.packages, weightGrams: sum.weightGrams, productCount: sum.products.size };
+}
+
+function warehouseTotalsOf(rows: RawRow[]): StockAsOfWarehouseTotal[] {
+  const map = new Map<string, StockAsOfWarehouseTotal & { products: Set<string> }>();
+  for (const row of rows) {
+    const current = map.get(row.warehouseCode) ?? {
+      warehouseCode: row.warehouseCode,
+      warehouseName: row.warehouseName,
+      packages: 0,
+      weightGrams: 0,
+      productCount: 0,
+      negativeRows: 0,
+      products: new Set<string>(),
+    };
+    current.packages += row.packages;
+    current.weightGrams += row.weightGrams;
+    current.products.add(row.productCode);
+    if (row.packages < 0 || row.weightGrams < 0) current.negativeRows += 1;
+    map.set(row.warehouseCode, current);
+  }
+  return [...map.values()]
+    .sort((left, right) => left.warehouseCode.localeCompare(right.warehouseCode))
+    .map(({ products, ...rest }) => ({ ...rest, productCount: products.size }));
+}
+
+function summaryOf(rows: RawRow[], summaryBy: 'owner' | 'warehouse' | 'product' | 'none'): StockAsOfSummaryRow[] {
+  if (summaryBy === 'none') return [];
+  const keyOf = (row: RawRow) =>
+    summaryBy === 'owner'
+      ? [row.ownerCode, row.ownerName]
+      : summaryBy === 'warehouse'
+        ? [row.warehouseCode, row.warehouseName]
+        : [row.productCode, row.productName];
+  const map = new Map<string, StockAsOfSummaryRow & { products: Set<string> }>();
+  for (const row of rows) {
+    const [key, name] = keyOf(row);
+    const current = map.get(key!) ?? {
+      group: summaryBy,
+      name: name!,
+      packages: 0,
+      weightGrams: 0,
+      productCount: 0,
+      rowCount: 0,
+      negativeRows: 0,
+      products: new Set<string>(),
+    };
+    current.packages += row.packages;
+    current.weightGrams += row.weightGrams;
+    current.rowCount += 1;
+    current.products.add(row.productCode);
+    if (row.packages < 0 || row.weightGrams < 0) current.negativeRows += 1;
+    map.set(key!, current);
+  }
+  return [...map.values()]
+    .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'))
+    .map(({ products, ...rest }) => ({ ...rest, productCount: products.size }));
+}
+
+/** 有效范围中文摘要：不含内部编码/UUID，供页面、预览与文件头共用。 */
+async function rangeText(
+  db: Database,
+  query: StockAsOfQueryInput,
+  context: {
+    owners: string[] | null;
+    warehouseCodes: string[];
+    productModels: string[];
+    layer: 'all' | 'aggregate' | 'bucket';
+    basis: 'close_snapshot' | 'recalc';
+    closeVersion: number | null;
+    summaryBy: 'owner' | 'warehouse' | 'product' | 'none';
+  },
+): Promise<string> {
+  const ownerText = await ownerNames(db, context.owners);
+  const warehouseText = await warehouseNames(db, context.warehouseCodes, query.warehouse);
+  const parts = [
+    `截止 ${query.date}`,
+    `口径：${context.basis === 'close_snapshot' ? `${stockAsOfCopy.basisClose} v${context.closeVersion}（快照）` : stockAsOfCopy.basisRecalc}`,
+    `货主：${ownerText}`,
+    `仓库：${warehouseText}`,
+    `型号：${context.productModels.length ? context.productModels.join('、') : stockAsOfCopy.allModels}`,
+  ];
+  if (query.product) parts.push(`商品：${query.product}`);
+  if (query.keyword) parts.push(`关键词：${query.keyword}`);
+  parts.push(
+    `层：${{ all: '全部层', aggregate: '聚合层', bucket: '实桶层' }[context.layer]}`,
+    `汇总：${{ owner: '按货主', warehouse: '按仓库', product: '按商品', none: '不汇总' }[context.summaryBy]}`,
+  );
+  const ranges: string[] = [];
+  if (query.packagesMin !== undefined) ranges.push(`包数≥${query.packagesMin}`);
+  if (query.packagesMax !== undefined) ranges.push(`包数≤${query.packagesMax}`);
+  if (query.weightGramsMin !== undefined) ranges.push(`重量≥${(query.weightGramsMin / 1_000_000).toFixed(4)}吨`);
+  if (query.weightGramsMax !== undefined) ranges.push(`重量≤${(query.weightGramsMax / 1_000_000).toFixed(4)}吨`);
+  if (query.negativeOnly) ranges.push('仅负库存');
+  if (ranges.length) parts.push(ranges.join('，'));
+  return parts.join('；').slice(0, 500);
+}
+
+async function ownerNames(db: Database, owners: string[] | null): Promise<string> {
+  if (!owners?.length) return stockAsOfCopy.allOwners;
+  const rows = await db.all(
+    `SELECT code,name FROM master_owners WHERE code IN (${owners.map(() => '?').join(',')})`,
+    owners,
+  );
+  const names = new Map(rows.map((row) => [String(row.code), String(row.name)]));
+  return owners.map((code) => names.get(code) ?? stockAsOfCopy.missingOwner).join('、');
+}
+
+async function warehouseNames(db: Database, codes: string[], text?: string): Promise<string> {
+  if (!codes.length) return text?.trim() ? `名称/编码含「${text.trim()}」` : stockAsOfCopy.allWarehouses;
+  const rows = await db.all(
+    `SELECT code,name FROM master_warehouses WHERE code IN (${codes.map(() => '?').join(',')})`,
+    codes,
+  );
+  const names = new Map(rows.map((row) => [String(row.code), String(row.name)]));
+  // 找不到主数据时给「历史未记录」，不在界面/文件里回显仓库编码。
+  const list = codes.map((code) => names.get(code) ?? stockAsOfCopy.missingOwner);
+  return text?.trim() ? `${list.join('、')}（名称/编码含「${text.trim()}」）` : list.join('、');
+}
+
+/** 上海关账期末快照（只读最新版本，不回退旧版）。 */
+async function closeSnapshotFor(db: Database, date: string): Promise<CloseSnapshot | null> {
+  if (monthEnd(date.slice(0, 7)) !== date) return null;
+  if (!(await db.get("SHOW TABLES LIKE 'accounting_period_snapshots'"))) return null;
+  const row = await db.get(
+    `SELECT s.id,s.snapshot_version,s.snapshot_at
+     FROM accounting_period_snapshots s JOIN accounting_periods p ON p.period=s.period
+     WHERE s.period=? AND p.status='closed'
+     ORDER BY s.snapshot_version DESC LIMIT 1`,
+    [date.slice(0, 7)],
+  );
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    version: Number(row.snapshot_version),
+    snapshotAt: isoDate(row.snapshot_at),
+  };
+}
+
+/** period（YYYY-MM）的上海自然月末。 */
+export function monthEnd(period: string): string {
+  const [yearText, monthText] = period.split('-');
+  const year = Number(yearText ?? 0);
+  const month = Number(monthText ?? 1);
+  const end = new Date(Date.UTC(year, month, 0));
+  return `${end.getUTCFullYear()}-${String(end.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    end.getUTCDate(),
+  ).padStart(2, '0')}`;
 }
 
 const pendingInboundFrom = (effectiveDate: string) => `FROM inbound_receipts r
@@ -280,6 +615,66 @@ async function readPendingOutbound(db: Database, query: StockAsOfQueryInput, own
     }),
     Number(total?.total ?? 0),
   );
+}
+
+/**
+ * 待确认清单筛选：沿用旧口径（单号头 + 商品明细 EXISTS），并接受 P17 新增的
+ * 货主/仓库多选、型号与关键词；层与数量范围是库存行口径，不作用于待确认清单。
+ */
+class Conditions {
+  sql = '';
+  readonly values: string[] = [];
+  constructor(
+    private readonly query: StockAsOfQueryInput,
+    private readonly owners: string[] | null,
+  ) {}
+  warehouse(codeColumn: string, nameColumn: string): this {
+    const codes = warehouseSelection(this.query);
+    if (codes.length) {
+      this.sql += ` AND ${codeColumn} IN (${codes.map(() => '?').join(',')})`;
+      this.values.push(...codes);
+    }
+    return this.text([codeColumn, nameColumn], this.query.warehouse);
+  }
+  owner(column: string): this {
+    if (!this.owners?.length) return this;
+    this.sql += ` AND ${column} IN (${this.owners.map(() => '?').join(',')})`;
+    this.values.push(...this.owners);
+    return this;
+  }
+  /** 待确认单据按单头汇总，商品/型号/关键词筛选用明细 EXISTS（单据其余行仍计入合计）。 */
+  productExists(table: 'inbound_lines' | 'outbound_lines', relation: string): this {
+    const product = this.query.product?.trim();
+    const keyword = this.query.keyword?.trim();
+    const models = this.query.productModel ?? [];
+    if (!product && !keyword && !models.length) return this;
+    this.sql += ` AND EXISTS (SELECT 1 FROM ${table} x JOIN master_products xp ON xp.code=x.product_code
+      WHERE ${relation} AND x.source_del_flag=0`;
+    if (product) {
+      const pattern = contains(product);
+      this.sql += ' AND (x.product_code LIKE ? ESCAPE \'!\' OR xp.name LIKE ? ESCAPE \'!\')';
+      this.values.push(pattern, pattern);
+    }
+    if (keyword) {
+      const pattern = contains(keyword);
+      this.sql += ` AND (xp.name LIKE ? ESCAPE '!' OR ${modelExpression.replaceAll('p.', 'xp.')} LIKE ? ESCAPE '!' OR xp.external_code LIKE ? ESCAPE '!')`;
+      this.values.push(pattern, pattern, pattern);
+    }
+    if (models.length) {
+      this.sql += ` AND ${modelExpression.replaceAll('p.', 'xp.')} IN (${models.map(() => '?').join(',')})`;
+      this.values.push(...models);
+    }
+    this.sql += ')';
+    return this;
+  }
+  private text(columns: string[], value?: string): this {
+    if (!value) return this;
+    const parts: Predicate = { sql: '', values: [] };
+    textFilter(parts, columns, value);
+    this.sql += parts.sql;
+    this.values.push(...parts.values.map(String));
+    return this;
+  }
 }
 
 function pendingPage<T>(items: T[], total: number) {

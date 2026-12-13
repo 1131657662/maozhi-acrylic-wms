@@ -17,7 +17,7 @@ import { executeLifecycle } from '../src/features/document-lifecycle/execute.ts'
 import { adjustStock } from '../src/features/stock/adjust.ts';
 import { postStocktake } from '../src/features/stocktake/post.ts';
 import { readStockAsOf } from '../src/features/stock/as-of.ts';
-import { exportStockAsOf } from '../src/features/stock/as-of-export.ts';
+import { exportStockAsOf, previewStockAsOf } from '../src/features/stock/as-of-export.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 function shiftDay(day: string, days: number): string {
@@ -25,6 +25,72 @@ function shiftDay(day: string, days: number): string {
 }
 function previousMonthEnd(today: string): string {
   return shiftDay(`${today.slice(0, 7)}-01`, -1);
+}
+
+/** 第二个货主 + 第二仓 + 第二款商品，并确认一笔入库（用于多货主/三表/单家隔离）。 */
+async function seedSecondOwner(db: Database, businessDate: string) {
+  await db.run(
+    `INSERT INTO master_owners(code,name,active,created_at,updated_at)
+     VALUES('OWNER-B','第二货主',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+  );
+  await db.run(
+    `INSERT INTO master_warehouses(code,name,active,created_at,updated_at,source_del_flag)
+     VALUES('WH2','二号仓',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+  );
+  await db.run(
+    `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,external_code,
+      source_del_flag,inventory_eligible,origin_kind)
+     VALUES('ACR-B',UUID(),'OWNER-B','第二款腈纶',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','EXT-B',0,1,'legacy')`,
+  );
+  const receipt = await createInbound(
+    db,
+    {
+      ...newReceipt(),
+      supplierCode: 'OWNER-B',
+      warehouseCode: 'WH2',
+      businessDate,
+      lines: [{ productCode: 'ACR-B', packages: 1, weightGrams: 302500 }],
+    },
+    randomUUID(),
+    actor,
+  );
+  await confirmInbound(db, receipt.id, randomUUID(), actor);
+}
+
+async function seedCloseSnapshot(db: Database, period: string, rows: [string, string, string, number, string][]) {
+  await db.run(
+    `INSERT INTO accounting_periods(period,status,closed_at,closed_by,version,created_at,updated_at)
+     VALUES(?,?,UTC_TIMESTAMP(3),?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    [period, 'closed', 'tester'],
+  );
+  const snapshotId = randomUUID();
+  const packages = rows.reduce((sum, row) => sum + row[3], 0);
+  const weight = rows.reduce((sum, row) => sum + Number(row[4]), 0).toFixed(4);
+  await db.run(
+    `INSERT INTO accounting_period_snapshots(id,period,snapshot_version,snapshot_at,closed_at,closed_by,
+      line_count,total_packages,total_weight_tonnes)
+     VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),?,?,?,?)`,
+    [snapshotId, period, 'tester', rows.length, packages, weight],
+  );
+  for (const [warehouseCode, ownerCode, productCode, packageCount, tonnesText] of rows)
+    await db.run(
+      `INSERT INTO accounting_period_snapshot_lines(snapshot_id,warehouse_code,owner_code,product_code,packages,weight_tonnes)
+       VALUES(?,?,?,?,?,?)`,
+      [snapshotId, warehouseCode, ownerCode, productCode, packageCount, tonnesText],
+    );
+  return snapshotId;
+}
+
+async function loadWorkbook(buffer: Buffer): Promise<ExcelJS.Workbook> {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Uint8Array.from(buffer).buffer);
+  return book;
+}
+
+function workbookText(book: ExcelJS.Workbook): string {
+  const texts: string[] = [];
+  for (const sheet of book.worksheets) sheet.eachRow((row) => row.eachCell((cell) => texts.push(cell.text)));
+  return texts.join('\n');
 }
 
 async function inbound(db: Database, businessDate: string, packages: number, weightGrams: number) {
@@ -227,7 +293,7 @@ test('P3-0b 截止日未来 422、非法日期 422，撤销/调整/盘点各按�
   }
 });
 
-test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数提示、含合计', async () => {
+test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数提示、含合计（P17 起 xlsx 默认三表，旧断言走 layout=legacy）', async () => {
   const { db, dispose } = await fixture();
   try {
     const today = shanghaiToday(),
@@ -238,7 +304,13 @@ test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数�
 
     const csv = await exportStockAsOf(db, { date: mid, format: 'csv' });
     const text = csv.buffer.toString('utf8');
-    assert.equal(csv.filename, `截止库存_${mid}.csv`);
+    // P17：新文件名区分货主/款数/行数与上海生成时刻；legacy 布局保留旧文件名。
+    assert.match(csv.filename, new RegExp(`^截止库存_${mid}_合成货主_未记录_1款_1行_\\d{9}\\.csv$`));
+    assert.equal(
+      (await exportStockAsOf(db, { date: mid, format: 'csv', layout: 'legacy' })).filename,
+      `截止库存_${mid}.csv`,
+      'legacy 入口文件名保持旧格式（旧断言不删）',
+    );
     assert.match(csv.mediaType, /text\/csv/);
     const lines = text
       .replace(/^\ufeff/, '')
@@ -251,7 +323,7 @@ test('P3-0b 截止库存导出 XLSX/CSV：中文表头、只写名称、负数�
     for (const hidden of ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', '00000000-'])
       assert.equal(text.includes(hidden), false, `导出不得出现内部标识 ${hidden}`);
 
-    const xlsx = await exportStockAsOf(db, { date: mid, format: 'xlsx' });
+    const xlsx = await exportStockAsOf(db, { date: mid, format: 'xlsx', layout: 'legacy' });
     assert.equal(xlsx.filename, `截止库存_${mid}.xlsx`);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(Uint8Array.from(xlsx.buffer).buffer);
@@ -311,6 +383,355 @@ test('P3-0b HTTP：Web 会话可查截止库存与导出，未登录 401、未�
 
     await c.api.get('/api/v1/stock/as-of').query({ date: today }).expect(401);
     console.log('P3B_HTTP read=200 csv=attachment future=422 anonymous=401');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17 截止组合筛选：货主/仓库/型号/关键词/数量/层/汇总视角/页签生效并回写，非法范围 422', async () => {
+  const c = await numberingFixture();
+  try {
+    const today = shanghaiToday();
+    const previousEnd = previousMonthEnd(today);
+    await c.db.run("UPDATE master_products SET model='规格-M1',external_code='EXT-032' WHERE code='ACR-032'");
+    await inbound(c.db, previousEnd, 2, 605000);
+    const bucketReceipt = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        businessDate: previousEnd,
+        lines: [
+          {
+            productCode: 'ACR-032',
+            packages: 1,
+            weightGrams: 302500,
+            measureMode: 'piece_weight' as const,
+            pieceWeightsGrams: [302500],
+          },
+        ],
+      },
+      randomUUID(),
+      actor,
+    );
+    await confirmInbound(c.db, bucketReceipt.id, randomUUID(), actor);
+
+    const all = await readStockAsOf(c.db, { date: previousEnd });
+    assert.equal(all.total, 1);
+    assert.equal(all.layer, 'all');
+    assert.equal(all.summaryBy, 'owner');
+    assert.equal(all.tab, 'result');
+    assert.deepEqual(all.summary, [
+      {
+        group: 'owner',
+        name: '合成货主',
+        packages: 3,
+        weightGrams: 907500,
+        productCount: 1,
+        rowCount: 1,
+        negativeRows: 0,
+      },
+    ]);
+    assert.match(all.versionToken, /^[a-f0-9]{64}$/);
+    assert.equal(all.watermark, all.versionToken);
+    for (const forbidden of ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', '00000000-'])
+      assert.equal(all.range.includes(forbidden), false, `有效范围不得含内部标识 ${forbidden}`);
+    assert.ok(all.range.includes('截止'));
+    assert.ok(all.range.includes('全部货主'));
+
+    // 层范围：全部层=聚合+桶；聚合层排除实桶行；实桶层只返回桶行。
+    const aggregate = await readStockAsOf(c.db, { date: previousEnd, layer: 'aggregate' });
+    assert.deepEqual(aggregate.rows.map((row) => [row.packages, row.weightGrams]), [[2, 605000]]);
+    assert.equal(aggregate.totals.packages, 2);
+    const bucket = await readStockAsOf(c.db, { date: previousEnd, layer: 'bucket' });
+    assert.deepEqual(bucket.rows.map((row) => [row.packages, row.weightGrams]), [[1, 302500]]);
+    assert.equal(bucket.layer, 'bucket');
+
+    // 型号多选、关键词（业务编码/型号片段）、仓库多选。
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, productModel: ['规格-M1'] })).total, 1);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, productModel: ['不存在'] })).total, 0);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, keyword: 'EXT-032' })).total, 1);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, keyword: '规格-M' })).total, 1);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, warehouseCodes: ['DEMO-WH'] })).total, 1);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, warehouseCodes: ['WH2'] })).total, 0);
+    // 数量范围 / 仅负库存（无负行 → 空集，不是报错）。
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, packagesMin: 2 })).total, 1);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, packagesMax: 2 })).total, 0);
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd, negativeOnly: true })).total, 0);
+
+    // 汇总视角：按仓库/按商品/不汇总。
+    const byWarehouse = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'warehouse' });
+    assert.equal(byWarehouse.summaryBy, 'warehouse');
+    assert.deepEqual(byWarehouse.summary.map((row) => [row.group, row.name]), [['warehouse', '合成仓库']]);
+    const byProduct = await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'product' });
+    assert.deepEqual(byProduct.summary.map((row) => [row.group, row.name, row.productCount]), [
+      ['product', '腈纶原料 · 合成样本', 1],
+    ]);
+    assert.deepEqual((await readStockAsOf(c.db, { date: previousEnd, summaryBy: 'none' })).summary, []);
+
+    // 页签与排序、页码回写（响应字段来自同一请求）。
+    const paged = await readStockAsOf(c.db, {
+      date: previousEnd,
+      tab: 'pending-outbound',
+      sortBy: 'weightGrams',
+      direction: 'desc',
+      page: 1,
+      pageSize: 100,
+    });
+    assert.equal(paged.tab, 'pending-outbound');
+    assert.equal(paged.page, 1);
+    assert.equal(paged.pageSize, 100);
+
+    // 非法范围：中文 422，且导出同样拒绝（禁导出）。
+    await assert.rejects(
+      readStockAsOf(c.db, { date: previousEnd, packagesMin: 5, packagesMax: 1 }),
+      /包数范围下限不能大于上限/,
+    );
+    await assert.rejects(
+      readStockAsOf(c.db, { date: previousEnd, weightGramsMin: 5, weightGramsMax: 1 }),
+      /重量范围下限不能大于上限/,
+    );
+    await assert.rejects(exportStockAsOf(c.db, { date: previousEnd, packagesMin: 5, packagesMax: 1 }), /下限不能大于上限/);
+
+    // HTTP：组合筛选回写响应；未来日期仍 422。
+    const http = await c.web
+      .get('/api/v1/stock/as-of')
+      .query({ date: previousEnd, summaryBy: 'product', layer: 'aggregate', tab: 'result', productModel: '规格-M1' })
+      .expect(200);
+    assert.equal(http.body.data.summaryBy, 'product');
+    assert.equal(http.body.data.layer, 'aggregate');
+    assert.equal(http.body.data.tab, 'result');
+    assert.equal(http.body.data.rows.length, 1);
+    await c.web.get('/api/v1/stock/as-of').query({ date: shiftDay(today, 1) }).expect(422);
+    console.log(
+      `P17_ASOF_FILTERS all=${all.totals.packages} aggregate=${aggregate.totals.packages} bucket=${bucket.totals.packages} summary=${all.summaryBy}`,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17 截止口径：auto 命中关账快照优先、recalc 按流水重算、close 无快照/非期末 422', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    const period = previousEnd.slice(0, 7);
+    await inbound(c.db, previousEnd, 1, 302500);
+    await seedCloseSnapshot(c.db, period, [
+      ['DEMO-WH', 'DEMO-SUPPLIER', 'ACR-032', 4, '1.2100'],
+    ]);
+
+    const auto = await readStockAsOf(c.db, { date: previousEnd });
+    assert.equal(auto.basis, 'close_snapshot');
+    assert.equal(auto.isCloseOriginal, true);
+    assert.equal(auto.closeVersion, 1);
+    assert.equal(auto.closePeriod, period);
+    assert.equal(typeof auto.closeSnapshotAt, 'string');
+    assert.equal(auto.recomputeAvailable, true);
+    assert.equal(auto.totals.packages, 4, 'auto 优先读关账快照（v1）');
+    assert.equal(auto.totals.weightGrams, 1_210_000);
+
+    const recalc = await readStockAsOf(c.db, { date: previousEnd, basis: 'recalc' });
+    assert.equal(recalc.basis, 'recalc');
+    assert.equal(recalc.isCloseOriginal, false, '重算结果不得称关账原件');
+    assert.equal(recalc.closeVersion, null);
+    assert.equal(recalc.recomputeAvailable, true);
+    assert.equal(recalc.totals.packages, 1, '按已入账流水重算');
+    assert.notEqual(recalc.versionToken, auto.versionToken, '口径不同则版本令牌不同');
+
+    const close = await readStockAsOf(c.db, { date: previousEnd, basis: 'close' });
+    assert.equal(close.basis, 'close_snapshot');
+    assert.equal(close.totals.packages, 4);
+
+    // 非期末日期或该期无快照时明确 422，不静默回落。
+    await assert.rejects(
+      readStockAsOf(c.db, { date: shiftDay(previousEnd, -1), basis: 'close' }),
+      /没有可用的关账快照/,
+    );
+    await assert.rejects(readStockAsOf(c.db, { date: '2000-01-31', basis: 'close' }), /没有可用的关账快照/);
+    // auto 在非期末/无快照时回落重算并标注。
+    const fallback = await readStockAsOf(c.db, { date: shiftDay(previousEnd, -1) });
+    assert.equal(fallback.basis, 'recalc');
+    assert.equal(fallback.closeVersion, null);
+    console.log(
+      `P17_ASOF_BASIS auto=${auto.basis}/v${auto.closeVersion} recalc=${recalc.totals.packages} fallback=${fallback.basis}`,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17 版本令牌与预览：同一 token 贯穿查询/预览/下载，范围变化 409，读接口零写入', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await inbound(c.db, previousEnd, 1, 302500);
+    const before = {
+      aggregate: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
+      journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
+      audit: await c.db.all('SELECT id,action,target_id FROM operation_log ORDER BY id'),
+    };
+    const read = await readStockAsOf(c.db, { date: previousEnd });
+    const preview = await previewStockAsOf(c.db, { date: previousEnd });
+    assert.equal(preview.versionToken, read.versionToken);
+    assert.equal(preview.rowCount, read.total);
+    assert.equal(preview.ownerCount, 1);
+    assert.deepEqual(preview.owners.map((row) => [row.ownerName, row.rowCount]), [['合成货主', 1]]);
+    assert.match(preview.filename, new RegExp(`^截止库存_${previousEnd}_合成货主_未记录_1款_1行_\\d{9}\\.xlsx$`));
+    assert.match(preview.generatedAt, /\+08:00$/);
+    assert.equal(preview.bulkNotice, null);
+
+    // 同一 token 可下载；文件名与预览同规则（生成时刻毫秒不同属正常）。
+    const file = await exportStockAsOf(c.db, { date: previousEnd, versionToken: read.versionToken });
+    assert.match(file.filename, new RegExp(`^截止库存_${previousEnd}_合成货主_未记录_1款_1行_\\d{9}\\.xlsx$`));
+
+    const http = await c.web.get('/api/v1/stock/as-of/export-preview').query({ date: previousEnd }).expect(200);
+    assert.equal(http.body.data.versionToken, read.versionToken);
+    assert.equal(http.body.data.rowCount, 1);
+    await c.web
+      .get('/api/v1/stock/as-of/export-preview')
+      .query({ date: shiftDay(shanghaiToday(), 1) })
+      .expect(422);
+    // 查询/预览/下载都是读操作：第一笔入库后指纹不变。
+    assert.deepEqual(
+      {
+        aggregate: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
+        journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
+        audit: await c.db.all('SELECT id,action,target_id FROM operation_log ORDER BY id'),
+      },
+      before,
+      '截止查询/预览/导出不得写库存、流水或审计',
+    );
+
+    // 范围变化后旧 token 必须 409，且不生成文件；新 token 可用。
+    await inbound(c.db, previousEnd, 1, 302500);
+    const afterWrite = {
+      aggregate: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
+      journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
+      audit: await c.db.all('SELECT id,action,target_id FROM operation_log ORDER BY id'),
+    };
+    await assert.rejects(
+      exportStockAsOf(c.db, { date: previousEnd, versionToken: read.versionToken }),
+      (error: unknown) => (error as { code?: string }).code === 'STOCK_AS_OF_STALE',
+    );
+    const fresh = await readStockAsOf(c.db, { date: previousEnd });
+    assert.notEqual(fresh.versionToken, read.versionToken);
+    await exportStockAsOf(c.db, { date: previousEnd, versionToken: fresh.versionToken });
+    assert.ok(afterWrite.audit.length > before.audit.length, '第二笔入库写入了审计');
+    assert.deepEqual(
+      afterWrite.audit.slice(0, before.audit.length),
+      before.audit,
+      '此前的审计记录未被查询/预览/导出改写',
+    );
+    assert.equal((await readStockAsOf(c.db, { date: previousEnd })).versionToken, fresh.versionToken);
+    assert.deepEqual(
+      {
+        aggregate: await c.db.all('SELECT * FROM stock_aggregate ORDER BY warehouse_code,owner_code,product_code'),
+        journal: await c.db.all('SELECT * FROM stock_journal ORDER BY id'),
+        audit: await c.db.all('SELECT id,action,target_id FROM operation_log ORDER BY id'),
+      },
+      afterWrite,
+      '409 校验、重算与下载同样零写入',
+    );
+    console.log(
+      `P17_ASOF_TOKEN token=${read.versionToken.slice(0, 8)} stale=409 preview_http=200`,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P17 三工作表导出：对账汇总/商品汇总/分仓明细，编码文本、包整数、吨四位，单货主隔离，legacy 保留', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await c.db.run("UPDATE master_products SET model='规格-M1',external_code='EXT-032' WHERE code='ACR-032'");
+    await inbound(c.db, previousEnd, 2, 605000);
+    await seedSecondOwner(c.db, previousEnd);
+    // 待确认入库：出现于 pending Tab，但不得进入合计，也不得进入导出。
+    const pending = await createInbound(
+      c.db,
+      { ...newReceipt(), businessDate: previousEnd, lines: [{ productCode: 'ACR-032', packages: 9, weightGrams: 2_722_500 }] },
+      randomUUID(),
+      actor,
+    );
+    const data = await readStockAsOf(c.db, { date: previousEnd });
+    assert.equal(data.total, 2, '两个货主各一行');
+    assert.equal(data.pending.inbound.total, 1);
+    assert.equal(data.pending.inbound.items[0]!.documentNo, pending.receiptNo);
+    assert.notEqual(data.totals.packages, 11, '待确认入库不计入截止合计');
+
+    const file = await exportStockAsOf(c.db, { date: previousEnd });
+    assert.match(file.filename, new RegExp(`^截止库存_${previousEnd}_多货主_2款_2行_\\d{9}\\.xlsx$`));
+    const book = await loadWorkbook(file.buffer);
+    assert.deepEqual(book.worksheets.map((sheet) => sheet.name), ['对账汇总', '商品汇总', '分仓明细']);
+
+    const reconciliation = book.getWorksheet('对账汇总')!;
+    assert.equal(reconciliation.getRow(1).getCell(1).text, '截止库存对账表');
+    assert.ok(reconciliation.getRow(2).getCell(2).text.includes(previousEnd), '每表注明截止日');
+    assert.ok(reconciliation.getRow(3).getCell(2).text.includes('截止'), '每表注明有效范围');
+    assert.ok(reconciliation.getRow(4).getCell(2).text.includes('按流水重算'));
+    assert.equal(reconciliation.getRow(8).getCell(1).text, '货主');
+    assert.equal(reconciliation.getRow(8).getCell(4).text, '包数');
+    // 两个货主两行 + 全筛选合计。
+    assert.equal(reconciliation.getRow(11).getCell(1).text, '全筛选合计');
+    assert.equal(reconciliation.getRow(11).getCell(4).value, data.totals.packages);
+    assert.equal(reconciliation.getRow(11).getCell(4).numFmt, '0');
+    assert.equal(reconciliation.getRow(11).getCell(5).numFmt, '0.0000');
+
+    const productSheet = book.getWorksheet('商品汇总')!;
+    const codeCells = [productSheet.getRow(9).getCell(2), productSheet.getRow(10).getCell(2)];
+    for (const cell of codeCells) {
+      assert.equal(typeof cell.value, 'string', '业务商品编码写文本');
+      assert.equal(cell.numFmt, '@');
+    }
+    assert.deepEqual(codeCells.map((cell) => cell.text).sort(), ['EXT-032', 'EXT-B']);
+    assert.equal(productSheet.getRow(9).getCell(6).numFmt, '0');
+    assert.equal(productSheet.getRow(9).getCell(7).numFmt, '0.0000');
+    assert.equal(typeof productSheet.getRow(9).getCell(7).value, 'number');
+    assert.equal(productSheet.getRow(11).getCell(1).text, '全筛选合计');
+
+    const warehouseSheet = book.getWorksheet('分仓明细')!;
+    assert.equal(warehouseSheet.getRow(8).getCell(5).text, '仓库');
+    assert.equal(warehouseSheet.getRow(11).getCell(1).text, '全筛选合计');
+    assert.equal(workbookText(book).includes(pending.receiptNo), false, '待确认单据不导出');
+
+    // 单货主导出：先过滤再生成，其它货主的名称/业务编码不得出现在任何工作表或隐藏内容。
+    const single = await exportStockAsOf(c.db, { date: previousEnd, owner: ['DEMO-SUPPLIER'] });
+    assert.match(single.filename, new RegExp(`^截止库存_${previousEnd}_合成货主_EXT-032_1款_1行_\\d{9}\\.xlsx$`));
+    const singleBook = await loadWorkbook(single.buffer);
+    const singleText = workbookText(singleBook);
+    for (const forbidden of ['第二货主', '第二款腈纶', 'EXT-B', 'OWNER-B', 'ACR-B', 'DEMO-WH', 'DEMO-SUPPLIER'])
+      assert.equal(singleText.includes(forbidden), false, `单家文件不得含 ${forbidden}`);
+    assert.ok(singleText.includes('合成货主'));
+    assert.ok(singleText.includes('EXT-032'));
+
+    // legacy 入口：旧 8 列单表与旧文件名保持可用（旧断言不删）。
+    const legacy = await exportStockAsOf(c.db, { date: previousEnd, layout: 'legacy' });
+    assert.equal(legacy.filename, `截止库存_${previousEnd}.xlsx`);
+    const legacyBook = await loadWorkbook(legacy.buffer);
+    assert.deepEqual(legacyBook.worksheets.map((sheet) => sheet.name), ['截止库存']);
+    assert.deepEqual(
+      STOCK_AS_OF_EXPORT_HEADERS.map((_, index) => legacyBook.getWorksheet('截止库存')!.getRow(1).getCell(index + 1).text),
+      [...STOCK_AS_OF_EXPORT_HEADERS],
+    );
+
+    // CSV 仍为 8 列明细 + 合计，不受三表布局影响。
+    const csv = await exportStockAsOf(c.db, { date: previousEnd, format: 'csv' });
+    const lines = csv.buffer.toString('utf8').replace(/^\ufeff/, '').trimEnd().split('\r\n');
+    assert.equal(lines[0], STOCK_AS_OF_EXPORT_HEADERS.join(','));
+    assert.equal(lines.length, 4, '表头 + 2 行 + 合计');
+    assert.equal(lines.at(-1)!.split(',')[0], '合计');
+
+    // 空结果：导出仍生成「表头 + 合计」的显式文件，不静默失败、不写入 0 行数据。
+    const empty = await exportStockAsOf(c.db, { date: '2000-01-01' });
+    const emptyBook = await loadWorkbook(empty.buffer);
+    const emptySheet = emptyBook.getWorksheet('对账汇总')!;
+    assert.equal(emptySheet.getRow(emptySheet.rowCount).getCell(1).text, '全筛选合计');
+    assert.equal(emptySheet.getRow(emptySheet.rowCount).getCell(4).value, 0);
+    assert.match(empty.filename, new RegExp(`^截止库存_2000-01-01_0款_0行_\\d{9}\\.xlsx$`));
+    console.log(
+      `P17_ASOF_SHEETS sheets=${book.worksheets.map((sheet) => sheet.name).join('/')} rows=${data.total} single=${single.filename}`,
+    );
   } finally {
     await c.dispose();
   }
