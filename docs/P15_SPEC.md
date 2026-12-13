@@ -1,9 +1,9 @@
 # 入出库 v4（P15）· 规格与验收口径
 
-> **状态：requirements 定稿（2026-12-13）；实现、独立验证（L2/最终字节）与复审均已完成；未合并、未 push、未跑组级 L3，待用户批准合并。** 验收与残余项见 [`P15_ACCEPTANCE.md`](P15_ACCEPTANCE.md)。基线 `a5b5cd78`、分支 `codex/p15-inbound-outbound-v4`，改动均为工作区未提交内容；**无迁移**。
+> **状态：requirements 定稿（2026-12-13）；实现、独立验证（L2/最终字节）与复审均已完成；组级 L3 R2 主套件 606/608（唯一失败为既有 FL-09 58/61 ms）→ L3 非全绿；用户按 FL-09 例外批准后已合并 master `a6abaa89` 并 push（例外 ≠ FL-09 关闭，FL-09 保持 OPEN）。** 验收与残余项见 [`P15_ACCEPTANCE.md`](P15_ACCEPTANCE.md)。基线 `a5b5cd78`、分支 `codex/p15-inbound-outbound-v4`（收尾 `codex/p15-closeout`）；**无迁移**。
 > 基线：`master a5b5cd78`（P14 已收口，迁移最新 **059**，下一号 060，**本批不用**）；分支 `codex/p15-inbound-outbound-v4`；工作区 `D:\maozhi-acrylic-wms`。
 > 依据：`.local/evidence/io-20261213/DEEP-REVIEW.md`（2026-12-13 深度复查，109 行，逐项诊断 + 源码行号）与同目录 `REPORT.md`、`COMPONENTS.md`、`geometry.json`、`B-stats.json` 及两档截图；**该目录不进 Git**，本文只引用其相对路径与已登记结论。
-> 关联：[PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)「入出库 v4 P15 最终态」、[INBOUND_OUTBOUND_LIST_REDESIGN.md](INBOUND_OUTBOUND_LIST_REDESIGN.md) §7.9.5/§7.11（已废弃/已修订）、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §14.18、[DECISION_LOG.md](DECISION_LOG.md) P15-1…P15-10 / P15-OPEN-1、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)「P15」、[PRODUCT_MASTER.md](PRODUCT_MASTER.md) 顶部事实基线。
+> 关联：[PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)「入出库 v4 P15 最终态」、[INBOUND_OUTBOUND_LIST_REDESIGN.md](INBOUND_OUTBOUND_LIST_REDESIGN.md) §7.9.5/§7.11（已废弃/已修订）、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §14.18、[DECISION_LOG.md](DECISION_LOG.md) P15-1…P15-13 / P15-OPEN-1…3、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)「P15」/「P16」、[PRODUCT_MASTER.md](PRODUCT_MASTER.md) 顶部事实基线。
 
 ---
 
@@ -166,9 +166,9 @@
 | PDA / 小程序 | 端侧零改动、不验收 |
 | 合并 / 推送 / 预览重建 | 不做；需用户明确批准 |
 
-## 7. 待对齐（P15-OPEN-1 / P15-OPEN-2）
+## 7. 待对齐（P15-OPEN-1 / P15-OPEN-2 / P15-OPEN-3）
 
-> 两条均**待对齐、不阻塞 P15**：P15-OPEN-1 = 客户必填规则；P15-OPEN-2 = 详情 API 仍返回原始 `actualPackages`。台账见 `DECISION_LOG` 同名条目。
+> 三条均**待对齐、不阻塞 P15**：P15-OPEN-1 = 客户必填规则；P15-OPEN-2 = 详情 API 仍返回原始 `actualPackages`；P15-OPEN-3 = 删除行延迟聚焦可能抢焦点（low）。台账见 `DECISION_LOG` 同名条目。
 
 ### 7.1 P15-OPEN-1 客户必填
 
@@ -183,6 +183,13 @@
 - **本批处置（web 侧已消除误读）**：出库列表、只读预览、清点工作台、本次作业清单、出库详情逐行、确认前复核**全部改读 `GET /outbound/:id/shipments`** 的 `planned/effective/remaining`（按 `lineId` 对齐），web 侧**不再读详情 `actualPackages`**；六处读数一致为 100/80/20（§4.3）。
 - **为何不修详情 API**：改装配会连带改 audit before/after、`document-lifecycle`（撤销/更正/批量预览）与 `trips` 读取者的语义与断言，超出本批「Web+API 只读修复、不动审计口径」的边界。
 - **另批对齐**：须同改上述消费者与契约/OpenAPI，明确是否保留兼容字段或并列 `effectivePackages`，并补 API 级回归（更正、短关、撤销、作废）；**在完成前，任何新读方不得把详情 `actualPackages` 当作有效已发**。
+
+### 7.3 P15-OPEN-3 删除行延迟聚焦
+
+- **现状**：表单删除行后约 **600 ms** 延迟把焦点放到商品字段（便于连续录入）；若用户在这个窗口内已开始在别处输入（如列表搜索框、筛选输入），延迟聚焦会**抢走光标**并可能**清空已输入的搜索文本**。
+- **影响**：**无业务数据丢失**（表单值不变），属交互打扰；与 t15 同族的延迟聚焦问题，定级 **low**。
+- **本批处置**：**不改**（避免在已验收的 P15 表单交互上追加改动）；另批改为「仅在焦点仍在明细区且用户未开始新输入时聚焦」或「取消延迟聚焦，改为行内即时提示」。
+- **验收（另批）**：删除行后在 600 ms 内点击/输入搜索框，焦点不被抢走、文本不清空；连续录入场景仍可用键盘到达下一行商品字段；不改表单提交逻辑。
 
 ## 8. 验收
 
