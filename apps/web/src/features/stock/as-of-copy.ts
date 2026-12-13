@@ -39,7 +39,7 @@ export const asOfCopy = {
   rangeMax: '最大',
   negativeOnly: '仅负库存',
   basisLabel: '统计方式',
-  basisOptions: { auto: '自动（期末优先）', recalc: stockAsOfCopy.basisRecalc, close: stockAsOfCopy.basisClose },
+  basisOptions: { auto: '自动', recalc: stockAsOfCopy.basisRecalc, close: stockAsOfCopy.basisClose },
   basisHint: '期末已关账时优先读关账版本，否则按已入账流水重算',
   summaryLabel: '汇总视角',
   summaryOptions: { owner: '按货主', warehouse: '按仓库', product: '按商品', none: '不汇总' },
@@ -78,7 +78,8 @@ export const asOfCopy = {
   bucketEmptyTitle: '该组合没有可用的实桶数据',
   bucketEmpty: '关账版本按仓库、货主和商品保存，没有件重桶层；本组合为空，不代表库存为 0。',
   bucketEmptyRecalc: '实桶层没有已入账数据（当前只有聚合层流水）；本组合为空，不代表库存为 0。',
-  sourceNote: '名称/型号按当前商品档案显示，未保留当日名称与规格。',
+  /** F-03R：与后端三表表头 STOCK_AS_OF_SOURCE_NOTE 完全一致。 */
+  sourceNote: '名称、型号按当前商品档案显示，未保留当日名称与规格。',
   sourceNoteShort: '名称/型号为当前档案',
   futureDate: stockAsOfCopy.futureDate,
   scopeInvalid: stockAsOfCopy.scopeInvalid,

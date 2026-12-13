@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, DatePicker, Form, Input, InputNumber, Select, Space, Switch, Tag, Tooltip } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { InfoCircleOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { masterItemSchema, masterPageSchema, stockAsOfCopy, type MasterItem } from '@wms/contracts';
 import { request } from '../../api/client';
@@ -29,13 +29,14 @@ export interface AsOfFormValues {
   negativeOnly?: boolean;
 }
 
-const FIELD_DATE = spacing[24] * 7;
-const FIELD_WIDE = spacing[24] * 8;
-const FIELD_LAYER = spacing[16] * 7;
-const FIELD_BASIS = spacing[24] * 7;
-const MODEL_WIDTH = spacing[24] * 8;
-const RANGE_WIDTH = spacing[24] * 9;
-const PRODUCT_WIDTH = spacing[24] * 9;
+/**
+ * 两行栅格（F-04R）：1440/1280 都不折行、不横滚，列宽按 fr 自适应；
+ * 包/吨范围各占一格，内部两个 InputNumber 有可用宽度（≥ 70px），不再出现「最…」截断。
+ */
+const ROW_ONE = '1.2fr auto 1.2fr 1.2fr 1.1fr 0.8fr 0.9fr auto';
+const ROW_TWO = '1.4fr 1fr 0.8fr 1.5fr 1.6fr auto';
+/** 包/吨范围里的单个数字框：均分可用宽度，关闭步进按钮把宽度留给输入区。 */
+const NUMBER_STYLE = { flex: '1 1 0', minWidth: 0 } as const;
 
 /** 商品名称解析：界面只显示名称/型号，内部商品编码只在 URL 与请求里定位。 */
 function useProductLabel(code?: string) {
@@ -91,9 +92,20 @@ function ProductField({ value, onChange }: { value?: string; onChange?: (value?:
   );
 }
 
+function HintLabel({ text, hint }: { text: string; hint: string }) {
+  return (
+    <span style={{ whiteSpace: 'nowrap' }}>
+      {text}
+      <Tooltip title={hint}>
+        <InfoCircleOutlined style={{ marginInlineStart: spacing[4], opacity: 0.65 }} aria-label={hint} />
+      </Tooltip>
+    </span>
+  );
+}
+
 /**
- * 截止库存组合筛选（P17 §4.3 / T28b）：
- * 截止日、货主/仓库/型号多选、关键词、层、统计方式，以及商品、包/吨范围、仅负库存高级条件。
+ * 截止库存组合筛选（P17 §4.3 / T28b / T32b）：
+ * 两行内放下截止日、快捷日、货主/仓库/型号、层、统计方式、关键词、商品、仅负库存、包/吨范围与查询。
  * 提交即把全部条件写入 URL；重置回到今天 + 无筛选，不会扩大到别的货主。
  */
 export function AsOfFilters(props: {
@@ -133,15 +145,21 @@ export function AsOfFilters(props: {
   const warehouseName = (code: string) =>
     warehouseOptions.find((option) => option.value === code)?.label ?? stockAsOfCopy.missingOwner;
   const activeChips = chips(props.params, { ownerName, warehouseName, productName });
+  const itemStyle = { marginBottom: 0, minWidth: 0 };
   return (
-    <Form<AsOfFormValues> form={form} layout="vertical" initialValues={initial} onFinish={props.submit}>
-      <div style={styles.row}>
+    <Form<AsOfFormValues>
+      data-testid="as-of-filters"
+      form={form}
+      layout="vertical"
+      initialValues={initial}
+      onFinish={props.submit}
+    >
+      <div data-testid="as-of-filter-row-1" style={{ ...styles.row, gridTemplateColumns: ROW_ONE }}>
         <Form.Item
           name="date"
-          label={asOfCopy.date}
-          extra={asOfCopy.dateHint}
+          label={<HintLabel text={asOfCopy.date} hint={asOfCopy.dateHint} />}
           rules={[{ required: true, message: asOfCopy.dateRequired }]}
-          style={{ marginBottom: 0, width: FIELD_DATE }}
+          style={itemStyle}
         >
           <DatePicker
             aria-label={asOfCopy.date}
@@ -151,20 +169,22 @@ export function AsOfFilters(props: {
             style={{ width: '100%' }}
           />
         </Form.Item>
-        <Space size={spacing[8]} wrap style={styles.presets}>
-          {AS_OF_PRESETS.map((preset) => (
-            <PresetButton
-              key={preset}
-              preset={preset}
-              enabled={presetEnabled(preset, props.today)}
-              onClick={() => pick(preset)}
-            />
-          ))}
-        </Space>
-        <Form.Item name="owner" label={asOfCopy.owner} style={{ marginBottom: 0, width: FIELD_WIDE }}>
+        <div data-testid="as-of-presets" style={styles.presets}>
+          <Space size={4} wrap={false}>
+            {AS_OF_PRESETS.map((preset) => (
+              <PresetButton
+                key={preset}
+                preset={preset}
+                enabled={presetEnabled(preset, props.today)}
+                onClick={() => pick(preset)}
+              />
+            ))}
+          </Space>
+        </div>
+        <Form.Item name="owner" label={asOfCopy.owner} style={itemStyle}>
           <OwnerSelect aria-label={asOfCopy.owner} placeholder={asOfCopy.ownerPlaceholder} />
         </Form.Item>
-        <Form.Item name="warehouseCodes" label={asOfCopy.warehouse} style={{ marginBottom: 0, width: FIELD_WIDE }}>
+        <Form.Item name="warehouseCodes" label={asOfCopy.warehouse} style={itemStyle}>
           <Select
             mode="multiple"
             allowClear
@@ -178,14 +198,7 @@ export function AsOfFilters(props: {
             style={{ width: '100%' }}
           />
         </Form.Item>
-        <Space size={spacing[8]} style={styles.end}>
-          <Button onClick={props.reset} disabled={props.busy}>
-            {asOfCopy.reset}
-          </Button>
-        </Space>
-      </div>
-      <div style={{ ...styles.row, marginBlockStart: spacing[16] }}>
-        <Form.Item name="productModel" label={asOfCopy.model} style={{ marginBottom: 0, width: MODEL_WIDTH }}>
+        <Form.Item name="productModel" label={asOfCopy.model} style={itemStyle}>
           <Select
             mode="tags"
             allowClear
@@ -196,11 +209,32 @@ export function AsOfFilters(props: {
             style={{ width: '100%' }}
           />
         </Form.Item>
-        <Form.Item
-          name="keyword"
-          label={asOfCopy.keyword}
-          style={{ flex: '1 1 240px', marginBottom: 0, minWidth: 200 }}
-        >
+        <Form.Item name="layer" label={asOfCopy.layer} style={itemStyle}>
+          <Select<AsOfLayer>
+            aria-label={asOfCopy.layer}
+            options={(['all', 'aggregate', 'bucket'] as AsOfLayer[]).map((layer) => ({
+              value: layer,
+              label: asOfCopy.layerOptions[layer],
+            }))}
+          />
+        </Form.Item>
+        <Form.Item name="basis" label={<HintLabel text={asOfCopy.basisLabel} hint={asOfCopy.basisHint} />} style={itemStyle}>
+          <Select<AsOfBasis>
+            aria-label={asOfCopy.basisLabel}
+            options={(['auto', 'recalc', 'close'] as AsOfBasis[]).map((basis) => ({
+              value: basis,
+              label: asOfCopy.basisOptions[basis],
+            }))}
+          />
+        </Form.Item>
+        <div style={styles.end}>
+          <Button onClick={props.reset} disabled={props.busy}>
+            {asOfCopy.reset}
+          </Button>
+        </div>
+      </div>
+      <div data-testid="as-of-filter-row-2" style={{ ...styles.row, gridTemplateColumns: ROW_TWO, marginBlockStart: spacing[8] }}>
+        <Form.Item name="keyword" label={asOfCopy.keyword} style={itemStyle}>
           <Input
             allowClear
             aria-label={asOfCopy.keyword}
@@ -212,67 +246,67 @@ export function AsOfFilters(props: {
             }}
           />
         </Form.Item>
-        <Form.Item name="layer" label={asOfCopy.layer} style={{ marginBottom: 0, width: FIELD_LAYER }}>
-          <Select<AsOfLayer>
-            aria-label={asOfCopy.layer}
-            options={(['all', 'aggregate', 'bucket'] as AsOfLayer[]).map((layer) => ({
-              value: layer,
-              label: asOfCopy.layerOptions[layer],
-            }))}
-          />
+        <Form.Item name="product" label={asOfCopy.product} style={itemStyle}>
+          <ProductField />
         </Form.Item>
-        <Form.Item
-          name="basis"
-          label={asOfCopy.basisLabel}
-          extra={asOfCopy.basisHint}
-          style={{ marginBottom: 0, width: FIELD_BASIS }}
-        >
-          <Select<AsOfBasis>
-            aria-label={asOfCopy.basisLabel}
-            options={(['auto', 'recalc', 'close'] as AsOfBasis[]).map((basis) => ({
-              value: basis,
-              label: asOfCopy.basisOptions[basis],
-            }))}
-          />
+        <Form.Item name="negativeOnly" label={asOfCopy.negativeOnly} valuePropName="checked" style={itemStyle}>
+          <Switch aria-label={asOfCopy.negativeOnly} />
         </Form.Item>
-        <Space size={spacing[8]} style={styles.end}>
+        <Form.Item label={asOfCopy.packagesRange} style={itemStyle}>
+          <div style={styles.range}>
+            <Form.Item name="packagesMin" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.packagesRange}${asOfCopy.rangeMin}`}
+                min={0}
+                precision={0}
+                placeholder="≥"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+            <span style={styles.rangeDash}>–</span>
+            <Form.Item name="packagesMax" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.packagesRange}${asOfCopy.rangeMax}`}
+                min={0}
+                precision={0}
+                placeholder="≤"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+          </div>
+        </Form.Item>
+        <Form.Item label={asOfCopy.tonnesRange} style={itemStyle}>
+          <div style={styles.range}>
+            <Form.Item name="weightTonnesMin" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.tonnesRange}${asOfCopy.rangeMin}`}
+                min={0}
+                step={0.0001}
+                placeholder="≥"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+            <span style={styles.rangeDash}>–</span>
+            <Form.Item name="weightTonnesMax" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.tonnesRange}${asOfCopy.rangeMax}`}
+                min={0}
+                step={0.0001}
+                placeholder="≤"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+          </div>
+        </Form.Item>
+        <div style={styles.end}>
           <Button type="primary" htmlType="submit" loading={props.busy}>
             {asOfCopy.query}
           </Button>
-        </Space>
-      </div>
-      <div style={{ ...styles.row, marginBlockStart: spacing[16] }}>
-        <Form.Item name="product" label={asOfCopy.product} style={{ marginBottom: 0, width: PRODUCT_WIDTH }}>
-          <ProductField />
-        </Form.Item>
-        <Form.Item label={asOfCopy.packagesRange} style={{ marginBottom: 0, width: RANGE_WIDTH }}>
-          <Space size={spacing[8]} style={{ width: '100%' }}>
-            <Form.Item name="packagesMin" noStyle>
-              <InputNumber aria-label={`${asOfCopy.packagesRange}${asOfCopy.rangeMin}`} min={0} precision={0} placeholder={asOfCopy.rangeMin} style={{ width: '48%' }} />
-            </Form.Item>
-            <Form.Item name="packagesMax" noStyle>
-              <InputNumber aria-label={`${asOfCopy.packagesRange}${asOfCopy.rangeMax}`} min={0} precision={0} placeholder={asOfCopy.rangeMax} style={{ width: '48%' }} />
-            </Form.Item>
-          </Space>
-        </Form.Item>
-        <Form.Item label={asOfCopy.tonnesRange} style={{ marginBottom: 0, width: RANGE_WIDTH }}>
-          <Space size={spacing[8]} style={{ width: '100%' }}>
-            <Form.Item name="weightTonnesMin" noStyle>
-              <InputNumber aria-label={`${asOfCopy.tonnesRange}${asOfCopy.rangeMin}`} min={0} step={0.0001} placeholder={asOfCopy.rangeMin} style={{ width: '48%' }} />
-            </Form.Item>
-            <Form.Item name="weightTonnesMax" noStyle>
-              <InputNumber aria-label={`${asOfCopy.tonnesRange}${asOfCopy.rangeMax}`} min={0} step={0.0001} placeholder={asOfCopy.rangeMax} style={{ width: '48%' }} />
-            </Form.Item>
-          </Space>
-        </Form.Item>
-        <Form.Item
-          name="negativeOnly"
-          label={<span>&nbsp;</span>}
-          valuePropName="checked"
-          style={{ marginBottom: 0, width: spacing[24] * 6 }}
-        >
-          <Switch checkedChildren={asOfCopy.negativeOnly} unCheckedChildren={asOfCopy.negativeOnly} aria-label={asOfCopy.negativeOnly} />
-        </Form.Item>
+        </div>
       </div>
       {activeChips.length > 0 && (
         <div data-testid="as-of-chips" style={styles.chips}>
@@ -346,7 +380,7 @@ function chips(
 
 function PresetButton({ preset, enabled, onClick }: { preset: AsOfPreset; enabled: boolean; onClick: () => void }) {
   const button = (
-    <Button size="small" disabled={!enabled} onClick={onClick}>
+    <Button size="small" disabled={!enabled} onClick={onClick} style={styles.presetButton}>
       {asOfCopy.preset[preset]}
     </Button>
   );
@@ -359,8 +393,11 @@ function PresetButton({ preset, enabled, onClick }: { preset: AsOfPreset; enable
 }
 
 const styles = {
-  row: { alignItems: 'flex-end', display: 'flex', flexWrap: 'wrap', gap: spacing[16], minWidth: 0, width: '100%' },
-  presets: { marginBottom: spacing[4] },
-  end: { marginInlineStart: 'auto' },
+  row: { alignItems: 'end', columnGap: spacing[8], display: 'grid', minWidth: 0, width: '100%' },
+  presets: { alignSelf: 'end', display: 'flex', minWidth: 0, paddingBlockEnd: spacing[4] },
+  presetButton: { paddingInline: spacing[8] },
+  end: { alignSelf: 'end', display: 'flex', justifyContent: 'flex-end', minWidth: 0 },
+  range: { alignItems: 'center', display: 'flex', minWidth: 0, width: '100%' },
+  rangeDash: { opacity: 0.5, paddingInline: spacing[4] },
   chips: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[8], marginBlockStart: spacing[16] },
 } as const;

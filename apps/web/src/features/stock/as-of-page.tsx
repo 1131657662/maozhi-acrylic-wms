@@ -218,6 +218,9 @@ export function StockAsOfPage() {
                   : preview.isError
                     ? asOfCopy.rangeLineFailed
                     : asOfCopy.rangeLineLoading}
+                <span data-testid="as-of-range-source" style={{ ...styles.secondary, marginInlineStart: spacing[8] }}>
+                  {asOfCopy.sourceNote}
+                </span>
               </span>
               <span style={{ ...styles.secondary, color: 'inherit' }}>{asOfCopy.rangeNote}</span>
             </div>

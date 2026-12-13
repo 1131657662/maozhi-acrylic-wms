@@ -12,6 +12,7 @@ import {
   STOCK_AS_OF_WAREHOUSE_HEADERS,
 } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
+import { STOCK_AS_OF_SOURCE_NOTE } from '../../apps/api/src/features/stock/as-of-export';
 import { test } from './list-test';
 import { e2eDatabase, post } from './inventory-helpers';
 import { chooseOwner } from './owner-filter-helpers';
@@ -211,13 +212,53 @@ async function seedManyAndClose(
   }
 }
 
-async function screenshotWidths(page: Page, name: string) {
-  for (const width of [1440, 1280]) {
-    await page.setViewportSize({ width, height: 960 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: `.local/evidence/${name}-${width}.png`, fullPage: true, animations: 'disabled' });
-  }
+/** F-04R：筛选区两行、包/吨输入框可用宽度、页面零横滚；同时重拍双尺寸截图。 */
+async function assertFilterLayout(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 960 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByTestId('as-of-filter-row-1')).toBeVisible();
+  await expect(page.getByTestId('as-of-filter-row-2')).toBeVisible();
+  // 没有第三行：所有表单项都挂在两行容器内。
+  const strays = await page.getByTestId('as-of-filters').evaluate(
+    (form) =>
+      [...form.querySelectorAll('.ant-form-item')].filter(
+        (item) => !item.closest('[data-testid^="as-of-filter-row-"]'),
+      ).length,
+  );
+  expect(strays).toBe(0);
+  const rows = await page.evaluate(() => {
+    const list = [...document.querySelectorAll<HTMLElement>('[data-testid^="as-of-filter-row-"]')];
+    return list.map((row) => {
+      const box = row.getBoundingClientRect();
+      return { top: Math.round(box.top), height: Math.round(box.height) };
+    });
+  });
+  expect(rows).toHaveLength(2);
+  // 两行各自单行高：标签 + 控件约 70–90px，超过即说明行内控件被挤到折行。
+  expect(rows[0]!.height).toBeLessThan(120);
+  expect(rows[1]!.height).toBeLessThan(120);
+  expect(rows[1]!.top).toBeGreaterThan(rows[0]!.top);
+  // 包/吨 InputNumber 可用宽度（不得出现 ~50px 的「最…」截断）：
+  // 控件宽度 ≥ 80px、输入区 ≥ 64px，占位符只用「≥/≤」单字符。
+  const widths = await page.evaluate(() => {
+    const inputs = [...document.querySelectorAll('input')];
+    const pick = (label: string) => {
+      const input = inputs.find((el) => el.getAttribute('aria-label') === label);
+      if (!input) return { input: 0, control: 0 };
+      const control = input.closest('.ant-input-number');
+      return {
+        input: input.getBoundingClientRect().width,
+        control: control ? control.getBoundingClientRect().width : 0,
+      };
+    };
+    return { packages: pick('包数范围最小'), tonnes: pick('吨数范围最小') };
+  });
+  expect(widths.packages.control).toBeGreaterThanOrEqual(80);
+  expect(widths.tonnes.control).toBeGreaterThanOrEqual(80);
+  expect(widths.packages.input).toBeGreaterThanOrEqual(64);
+  expect(widths.tonnes.input).toBeGreaterThanOrEqual(64);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: `.local/evidence/p17/as-of-${width}.png`, fullPage: true, animations: 'disabled' });
 }
 
 async function openPage(page: Page, query: string): Promise<URL> {
@@ -335,7 +376,6 @@ test('截止库存范围写 URL：刷新与浏览器返回恢复同一范围，�
     await expect(page.getByTestId('stock-as-of')).not.toContainText('供应商');
     await expect(page.getByTestId('stock-as-of')).not.toContainText('DEMO-SUPPLIER');
     expect(page.url()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i);
-    await screenshotWidths(page, 'p17-stock-as-of');
   } finally {
     await cleanupSeed(seed);
   }
@@ -1120,6 +1160,31 @@ test('预览显示货主数与仓库数，超过 5 家给批量提示', async ({
     await expect(dialog.getByTestId('as-of-export-counts')).toContainText('6 行');
     // 预览只列前 5 个货主，下载文件含全部行。
     await expect(dialog.getByTestId('as-of-export-preview-table').locator('tbody tr[data-row-key]')).toHaveCount(5);
+    await closeDialog(page);
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('F-04R 筛选两行：1440/1280 两行内、包/吨输入框可用宽度，F-03R 来源说明与文件同口径', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -14);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-LAYOUT', name: '截止布局货主' };
+  const context = await seedAndClose([
+    { name: '截止布局商品', packages: 2, tonnes: '0.6050', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+  ]);
+  try {
+    await openPage(page, `?date=${mid}&owner=${owner.code}`);
+    // 带上已生效条件（chips）后仍保持两行、零横滚。
+    await assertFilterLayout(page, 1440);
+    await assertFilterLayout(page, 1280);
+
+    // F-03R：范围说明与后端三表表头同口径。
+    await expect(page.getByTestId('as-of-range-source')).toHaveText(STOCK_AS_OF_SOURCE_NOTE);
+    const dialog = await openDialog(page);
+    await expect(page.getByTestId('as-of-export-range')).toContainText(STOCK_AS_OF_SOURCE_NOTE);
+    const dialogText = await dialog.innerText();
+    expect(dialogText.split(STOCK_AS_OF_SOURCE_NOTE).length - 1).toBe(1);
     await closeDialog(page);
   } finally {
     await cleanupSeed(context);

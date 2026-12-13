@@ -268,6 +268,12 @@ export function AsOfExportDialog({
         </div>
         <div data-testid="as-of-export-range">
           <Typography.Text strong>{data?.range ?? '—'}</Typography.Text>
+          {/* F-03R：预览与文件同口径说明历史名称/型号来源；服务端 range 已含同文时不重复展示。 */}
+          {data && !data.range.includes(asOfCopy.sourceNote) && (
+            <div data-testid="as-of-export-source-note" style={{ color: token.colorTextSecondary }}>
+              {asOfCopy.sourceNote}
+            </div>
+          )}
           {data && (
             <div data-testid="as-of-export-scope-counts" style={{ fontWeight: 600 }}>
               {asOfCopy.exportAction.previewCounts(data.ownerCount, data.warehouseCount)}
