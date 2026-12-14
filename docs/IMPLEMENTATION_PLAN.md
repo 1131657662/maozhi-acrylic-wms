@@ -1,6 +1,6 @@
 # 四端重建 / 第一里程碑
 
-## P17 库存组全量改版（2026-12-14 **实现/验证/评审完成（T38 pass）；L3 R1 未通过；T39/T39b/T39c 修复后 L3 R2 非全绿（仅既有 FL-09/FL-20），用户接受例外、FL 保持 OPEN**；**未合并/未 push/预览未重建**；基线 `master 88b75d9e`，迁移 **118/最新 059**、**本批不建 060**）
+## P17 库存组全量改版（2026-12-14 **实现/验证/评审完成（T38 pass）；L3 R1 未通过；T39/T39b/T39c 修复后 L3 R2 非全绿（仅既有 FL-09/FL-20），用户接受例外、FL 保持 OPEN**；**用户 2026-12-14 批准合并；已 `--no-ff` 合并 master `828b33d4` 并 push；预览按 master 重建**；基线 `master 88b75d9e`，迁移 **118/最新 059**、**本批不建 060**）
 
 - **范围与依据**：11 页（6 侧栏 + 5 内部）按 2026-12-13 最终原型全量改版。施工合同 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)；设计/证据 `.local/evidence/stock-review/2026-12-13/`（`final/README.md`、`final/INDEX.md`、`库存六页开发交接.md`、`高频三页规则.md`、`six/README.md`、`frequent/FINAL_REVIEW.md`、`frequent/outputs/.../截止库存_2026-12-13_全部货主_对账示例.xlsx`，不进 Git）；决策 [DECISION_LOG.md](DECISION_LOG.md) P17-1…P17-22；同步规格 [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md) §0、[STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md) §3–§19、[P3_0E_SPEC.md](P3_0E_SPEC.md) §15–§17、[STOCK_MODULE_REDESIGN_PROPOSAL.md](STOCK_MODULE_REDESIGN_PROPOSAL.md) §18、[P5_3_SPEC.md](P5_3_SPEC.md)/[P5_3_DESIGN.md](P5_3_DESIGN.md) §4、[DOMAIN_RULES.md](DOMAIN_RULES.md)、[PAGE_INVENTORY.md](PAGE_INVENTORY.md)、[PRODUCT_MASTER.md](PRODUCT_MASTER.md)、[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §23。
 

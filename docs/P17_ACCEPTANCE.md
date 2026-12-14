@@ -1,8 +1,8 @@
 # P17 库存组全量改版 · 验收记录
 
-> **结论（2026-12-14，L3 R2 后更新）：实现、独立验证、独立评审与受限第 4 轮复评完成（T38 verdict=pass）；24 项业务规则 24/24 pass；设计理念审计 11 页 aligned 8 / acceptable deviation 3 / principle gap 0。组级 L3 R1 未通过（单测 1091/1084/7、主 634/4、目录 22/0）；T39/T39b/T39c 修复后，**L3 R2 在代码候选 `90f51f7d` 上执行：单测 1091/1091 pass、E2E 主套件 635 pass/3 fail（共 638）、目录 22/22 → L3 非全绿、不算通过**。3 条失败均为既有 **FL-09**（`list-ux-a-resize` inbound/outbound）与 **FL-20**（`b6i4` outbound longtask 性能阈值）；上轮 7+4 失败全部关闭。**用户 2026-12-14 选择 A：接受既有 FL-09/FL-20 例外，FL 保持 OPEN，不删除断言/不改 50 ms 阈值；例外接受 ≠ L3 通过 ≠ 可合并，合并仍需用户另行明确批准。** 最终候选 = 本次 docs-only 提交（代码树与 `90f51f7d` 一致）。P17 未合并 master、未 push、未重建预览；生产/设备/现场验收未做。本记录不构成 L3 通过、合并授权或生产验收。**
+> **结论（2026-12-14，合并收口更新）：实现、独立验证、独立评审与受限第 4 轮复评完成（T38 verdict=pass）；24 项业务规则 24/24 pass；设计理念审计 11 页 aligned 8 / acceptable deviation 3 / principle gap 0。组级 L3 R1 未通过（单测 1091/1084/7、主 634/4、目录 22/0）；T39/T39b/T39c 修复后，**L3 R2 在代码候选 `90f51f7d` 上执行：单测 1091/1091 pass、E2E 主套件 635 pass/3 fail（共 638）、目录 22/22 → L3 非全绿、不算通过**。3 条失败均为既有 **FL-09**（`list-ux-a-resize` inbound/outbound）与 **FL-20**（`b6i4` outbound longtask 性能阈值）；上轮 7+4 失败全部关闭。**用户 2026-12-14 选择 A：接受既有 FL-09/FL-20 例外，FL 保持 OPEN，不删除断言/不改 50 ms 阈值；例外接受 ≠ L3 通过 ≠ 可合并。** 用户随后明确批准合并/推送/重建预览；已 `--no-ff` 合并为 **`master 828b33d4`** 并 push，预览按 master 重建。生产/设备/现场验收未做。本记录不构成 L3 通过或生产验收。**
 >
-> 基线：`master 88b75d9e`（P15 已合并）| 分支：`codex/p17-stock-redesign` | L3 R1 候选：`f7341140` | 修复后代码：`d81752b3` | L3 R2 代码候选：`90f51f7d` | 最终候选：本次 docs-only 提交（代码与 `90f51f7d` 一致）| 迁移：**118 文件 / 最新 059 / 060 未启用** | 计数：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**
+> 基线：`master 88b75d9e`（P15 已合并）| 分支：`codex/p17-stock-redesign` | L3 R1 候选：`f7341140` | 修复后代码：`d81752b3` | L3 R2 代码候选：`90f51f7d` | **合并：`master 828b33d4`（`--no-ff`，已 push）** | 迁移：**118 文件 / 最新 059 / 060 未启用** | 计数：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**
 >
 > 依据：施工合同 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)、决策 [DECISION_LOG.md](DECISION_LOG.md) P17-1…P17-22、批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P17；证据 `.local/evidence/p17/`、`.local/p17-test-ledger.md`、`.local/p17-visual-audit.md`（均不进 Git）。截图/导出/样本只引用 `.local` 相对路径，不复制敏感数据。
 
