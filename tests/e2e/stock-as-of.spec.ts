@@ -16,6 +16,7 @@ import { STOCK_AS_OF_SOURCE_NOTE } from '../../apps/api/src/features/stock/as-of
 import { test } from './list-test';
 import { e2eDatabase, post } from './inventory-helpers';
 import { chooseOwner } from './owner-filter-helpers';
+import { insertStockCell, stockTable } from '../../scripts/stock-fixture';
 
 const DAY_MS = 86_400_000;
 
@@ -312,24 +313,36 @@ function allCellText(book: ExcelJS.Workbook): string {
   return values.join('\n');
 }
 
-/** 分仓明细数据行（按第 8 行表头定位品名/包数/重量；跳过合计行）。 */
-function warehouseRows(book: ExcelJS.Workbook): { name: string; packages: string; weight: string }[] {
+/**
+ * 分仓明细数据行（T12 回读口径：表头在第 8 行、数据从第 9 行起，跳过合计行）。
+ * ExcelJS 的 col 是 1-based；这里把表头文本直接映射为列号，避免 indexOf + 1 的 off-by-one 错列。
+ */
+function warehouseRows(book: ExcelJS.Workbook): { name: string; model: string; packages: string; weight: string }[] {
   const sheet = book.getWorksheet('分仓明细');
   if (!sheet) return [];
-  const headers: string[] = [];
+  const columns: Record<string, number> = {};
   sheet.getRow(8).eachCell((cell, col) => {
-    headers[col] = cell.text;
+    columns[cell.text] = col;
   });
-  const nameCol = headers.indexOf('品名') + 1;
-  const packagesCol = headers.indexOf('包数') + 1;
-  const weightCol = headers.indexOf('重量（吨）') + 1;
-  if (!nameCol || !packagesCol || !weightCol) return [];
-  const list: { name: string; packages: string; weight: string }[] = [];
+  const nameCol = columns['品名'];
+  const modelCol = columns['型号'];
+  const packagesCol = columns['包数'];
+  const weightCol = columns['重量（吨）'];
+  if (!nameCol || !modelCol || !packagesCol || !weightCol) return [];
+  const list: { name: string; model: string; packages: string; weight: string }[] = [];
   for (let r = 9; r <= sheet.rowCount; r += 1) {
     const row = sheet.getRow(r);
     const name = row.getCell(nameCol).text;
     if (!name) continue;
-    list.push({ name, packages: row.getCell(packagesCol).text, weight: row.getCell(weightCol).text });
+    // 包数/重量是数值单元格：ExcelJS 的 cell.text 不套 numFmt，重量按 4 位小数回读验证。
+    const packagesValue = row.getCell(packagesCol).value;
+    const weightValue = row.getCell(weightCol).value;
+    list.push({
+      name,
+      model: row.getCell(modelCol).text,
+      packages: typeof packagesValue === 'number' ? String(packagesValue) : row.getCell(packagesCol).text,
+      weight: typeof weightValue === 'number' ? weightValue.toFixed(4) : row.getCell(weightCol).text,
+    });
   }
   return list;
 }
@@ -1599,16 +1612,22 @@ test('P19 同合计换明细：明细互换后旧令牌 409 提示重新核对�
     await expect(page.getByTestId('as-of-stale')).toBeVisible();
     await expect(page.getByTestId('as-of-stale')).toContainText('条件已失效，请重新查询');
     await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
-    // 合计没变，仍必须重新核对后才能导出。
-    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9000 吨');
+    // 合计没变，仍必须重新核对后才能导出；失效态下结果区（KPI/明细）隐藏旧数据，只给重新查询引导。
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-table')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-stale-retry')).toBeVisible();
 
-    const refetched = page.waitForResponse((res) => isAsOf(res.url()));
     await page.getByTestId('as-of-stale-retry').click();
-    await refetched;
     await expect(page.getByTestId('as-of-stale')).toHaveCount(0);
+    // 待重新查询与预览同版（导出入口重新可用）后再断言 KPI/明细。
+    await expect(page.getByTestId('as-of-export-primary')).toBeEnabled();
+    // 重新查询后再断言 KPI/明细恢复，合计仍是 0.9000 吨，但导出按新明细内容。
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9000 吨');
+    await expect(page.getByTestId('as-of-table')).toBeVisible();
     await headerLabel(page, 1, 2);
     const file = await download(page, () => page.getByTestId('as-of-export-primary').click());
     const rows = warehouseRows(await workbook(file.path));
+    expect(rows).toHaveLength(2);
     expect(rows.find((row) => row.name === '截止换明细商品甲')).toMatchObject({ packages: '2', weight: '0.6000' });
     expect(rows.find((row) => row.name === '截止换明细商品乙')).toMatchObject({ packages: '1', weight: '0.3000' });
   } finally {
@@ -1696,15 +1715,26 @@ test('P19 201 行同款：服务端全量分组预览/合计/文件名不依赖�
     const rows = warehouseRows(book);
     expect(rows).toHaveLength(201);
     expect(rows.filter((row) => row.name === productName)).toHaveLength(201);
+    // 回读校验：表头行 8、数据行 9+；品名/型号/包数/重量必须读自正确列（不是错位到型号/重量）。
+    expect(
+      rows.every(
+        (row) => row.name === productName && row.model === 'ASOF-201' && row.packages === '1' && row.weight === '0.1000',
+      ),
+    ).toBe(true);
     const warehouse = book.getWorksheet('分仓明细')!;
+    expect(STOCK_AS_OF_WAREHOUSE_HEADERS.map((_, index) => warehouse.getRow(8).getCell(index + 1).text)).toEqual([
+      ...STOCK_AS_OF_WAREHOUSE_HEADERS,
+    ]);
     expect(warehouse.getRow(warehouse.rowCount).getCell(1).text).toBe('全筛选合计');
     const product = book.getWorksheet('商品汇总')!;
-    const productHeaders: string[] = [];
+    const productColumns: Record<string, number> = {};
     product.getRow(8).eachCell((cell, col) => {
-      productHeaders[col] = cell.text;
+      productColumns[cell.text] = col;
     });
-    expect(product.getRow(9).getCell(productHeaders.indexOf('包数') + 1).text).toBe('201');
-    expect(product.getRow(9).getCell(productHeaders.indexOf('仓库数') + 1).text).toBe('201');
+    expect(product.getRow(9).getCell(productColumns['品名']!).text).toBe(productName);
+    expect(product.getRow(9).getCell(productColumns['型号']!).text).toBe('ASOF-201');
+    expect(product.getRow(9).getCell(productColumns['包数']!).text).toBe('201');
+    expect(product.getRow(9).getCell(productColumns['仓库数']!).text).toBe('201');
   } finally {
     await cleanupSeed(context);
   }
@@ -1773,9 +1803,41 @@ test('P19 查询→截止真实来源链路：保留货主/仓库/关键词并�
   const context = await seedAndClose([
     { name: '截止链路商品', packages: 2, tonnes: '0.6050', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
   ]);
+  const productCode = context.products[0]!.code;
+  // 查询页读当前库存表（stock_aggregate/stock）；截止页读已入账流水，两者都造数才是真实来源链路。
+  const seedDb = e2eDatabase();
   try {
+    await insertStockCell(seedDb, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: owner.code,
+      productCode,
+      packages: 2,
+      tonnes: '0.6050',
+    });
+  } finally {
+    await seedDb.close();
+  }
+  try {
+    // 查询页规范货主参数是 owner；旧 ownerCodes 不再静默忽略，列表接口显式 422（产品行为，不改）。
+    const legacyParam = await page.request.get(
+      `/api/v1/web/lists/stock?scope=inventory&ownerCodes=${encodeURIComponent(owner.code)}`,
+    );
+    expect(legacyParam.status()).toBe(422);
+    const legacyError = (await legacyParam.json()) as {
+      code?: string;
+      message?: string;
+      data?: { fields?: unknown[] };
+    };
+    expect(legacyError.code).toBe('VALIDATION_ERROR');
+    expect(legacyError.message).toContain('请求字段或格式不正确');
+    // 未知参数以校验错误字段明细显式拒绝（非静默忽略）；同范围规范 owner 参数为 200。
+    expect(legacyError.data?.fields?.length).toBeGreaterThan(0);
+    const canonicalParam = await page.request.get(
+      `/api/v1/web/lists/stock?scope=inventory&owner=${encodeURIComponent(owner.code)}`,
+    );
+    expect(canonicalParam.status()).toBe(200);
     await page.goto(
-      `/stock/query?pageSize=20&ownerCodes=${owner.code}&warehouseCodes=DEMO-WH&keyword=${encodeURIComponent('链路')}`,
+      `/stock/query?pageSize=20&owner=${encodeURIComponent(owner.code)}&warehouseCodes=DEMO-WH&keyword=${encodeURIComponent('链路')}`,
     );
     await expect(page.getByTestId('stock-list')).toContainText('截止链路商品');
     const link = page.getByTestId('stock-as-of-link');
@@ -1805,6 +1867,12 @@ test('P19 查询→截止真实来源链路：保留货主/仓库/关键词并�
     expect(again.searchParams.get('keyword')).toBe('链路');
     await expect(page.getByTestId('as-of-table')).toContainText('截止链路商品');
   } finally {
+    const cleanupDb = e2eDatabase();
+    try {
+      await cleanupDb.run(`DELETE FROM ${await stockTable(cleanupDb)} WHERE product_code=?`, [productCode]);
+    } finally {
+      await cleanupDb.close();
+    }
     await cleanupSeed(context);
   }
 });
