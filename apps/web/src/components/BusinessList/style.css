@@ -14,7 +14,13 @@
 /* Numeric column widths must remain exact even when the viewport is wider. */
 .business-list .ant-table-header > table,
 .business-list .ant-table-body > table,
-.business-list .ant-table-content > table {
+.business-list .ant-table-content > table,
+/*
+ * P19 F-11：当前页合计表由 rc-table 渲染在独立的 FixedHolder（.ant-table-summary）里；
+ * 若只对 header/body 去掉 min-width:100%，窄列合计小于容器时合计表会被拉伸，与表头列错位。
+ * 让合计表与表头/表体共享同一列宽约束（列宽仍由 colgroup/scroll.x 决定）。
+ */
+.business-list .ant-table-summary > table {
   min-width: 0 !important;
 }
 .business-list-resize-handle {
@@ -144,7 +150,7 @@
   padding-block: var(--wms-space-4) !important;
   padding-inline: var(--wms-space-8) !important;
 }
-.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr > td {
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
   padding-block: var(--wms-space-4) !important;
   padding-inline: var(--wms-space-8) !important;
 }
