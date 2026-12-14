@@ -249,6 +249,9 @@ test('P19 桶层连续录入跨页：21 桶第 1 页末桶保存→第 2 页未�
   test.setTimeout(240000);
   const db = e2eDatabase();
   let takeId: string | undefined;
+  const startedAt = Date.now();
+  let bodyMs = 0;
+  let cleanupMs = 0;
   try {
     await openApp(page);
     const suffix = randomUUID().slice(0, 8);
@@ -290,7 +293,8 @@ test('P19 桶层连续录入跨页：21 桶第 1 页末桶保存→第 2 页未�
       };
     }>;
     expect(lines).toHaveLength(21);
-    for (const line of lines.slice(0, 20)) {
+    // 前置：只录前 19 桶；第 1 页末桶（319.0 kg）与第 2 页的 320.0 kg 留作未盘。
+    for (const line of lines.slice(0, 19)) {
       const response = await page.request.put(`/api/v1/stocktakes/${take.id}/bucket-lines`, {
         headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
         data: {
@@ -309,6 +313,7 @@ test('P19 桶层连续录入跨页：21 桶第 1 页末桶保存→第 2 页未�
     await expect(page.getByTestId('stocktake-lines')).toBeVisible();
     const rows = page.locator('tbody tr[data-row-key]');
     await expect(rows).toHaveCount(20);
+    await expect(page.getByTestId('stocktake-kpi-progress')).toContainText('19 / 21');
     const lastPage1 = rows.filter({ hasText: '319.0 kg' });
     await expect(lastPage1).toHaveCount(1);
     await lastPage1.getByRole('button', { name: '录入', exact: true }).click();
@@ -323,19 +328,28 @@ test('P19 桶层连续录入跨页：21 桶第 1 页末桶保存→第 2 页未�
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('320.0 kg');
     await expect(page.getByText('已没有未盘行', { exact: false })).toHaveCount(0);
+    bodyMs = Date.now() - startedAt;
   } finally {
+    const cleanupStartedAt = Date.now();
     if (takeId) {
-      const detail = (await (await page.request.get(`/api/v1/stocktakes/${takeId}`)).json()).data as {
-        status: string;
-        revision: number;
-      };
-      if (detail.status === 'counting')
-        await post(page, `/stocktakes/${takeId}/void`, {
-          expectedRevision: detail.revision,
-          reason: 'P19 桶层连续录入用例收尾',
-        }).catch(() => {});
+      try {
+        const detailResponse = await page.request.get(`/api/v1/stocktakes/${takeId}`, { timeout: 20_000 });
+        if (detailResponse.ok()) {
+          const detail = (await detailResponse.json()).data as { status: string; revision: number };
+          if (detail.status === 'counting')
+            await post(page, `/stocktakes/${takeId}/void`, {
+              expectedRevision: detail.revision,
+              reason: 'P19 桶层连续录入用例收尾',
+            }).catch(() => {});
+        }
+      } catch (error) {
+        // 清理失败不覆盖主断言结论；用例使用唯一仓库，临时库随本轮回收。
+        console.warn('P19 桶层连续录入用例清理失败', error instanceof Error ? error.message : error);
+      }
     }
     await db.close();
+    cleanupMs = Date.now() - cleanupStartedAt;
+    console.log('P19_BUCKET_CROSS_PAGE', JSON.stringify({ bodyMs, cleanupMs }));
   }
 });
 
