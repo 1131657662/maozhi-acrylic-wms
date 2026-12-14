@@ -1,8 +1,8 @@
 # P17 库存组全量改版 · 验收记录
 
-> **结论（2026-12-14，L3 R1 后更新）：实现、独立验证、独立评审与受限第 4 轮复评完成（T38 verdict=pass）；24 项业务规则 24/24 pass；设计理念审计 11 页 aligned 8 / acceptable deviation 3 / principle gap 0；T38 定向 L0/build exit 0、API 42/42、E2E 46/46。组级 L3 R1 在候选 `f7341140` 上执行：单测 **1091 tests / 1084 pass / 7 fail**、E2E 主套件 **634 passed / 4 failed（共 638）**、目录套件 **22 passed / 0 failed** → **L3 R1 未通过**。T39/T39b/T39c 修复已提交（HEAD `d81752b3`；T39 5 文件 18/18、T39b 27/27、T39c 12/12，preflight/typecheck 0），**L3 R2 待执行**。P17 未合并 master、未 push、未重建预览；生产/设备/现场验收未做；FL-09/FL-20 未关闭。本记录不构成 L3 通过、合并授权或生产验收。**
+> **结论（2026-12-14，L3 R2 后更新）：实现、独立验证、独立评审与受限第 4 轮复评完成（T38 verdict=pass）；24 项业务规则 24/24 pass；设计理念审计 11 页 aligned 8 / acceptable deviation 3 / principle gap 0。组级 L3 R1 未通过（单测 1091/1084/7、主 634/4、目录 22/0）；T39/T39b/T39c 修复后，**L3 R2 在代码候选 `90f51f7d` 上执行：单测 1091/1091 pass、E2E 主套件 635 pass/3 fail（共 638）、目录 22/22 → L3 非全绿、不算通过**。3 条失败均为既有 **FL-09**（`list-ux-a-resize` inbound/outbound）与 **FL-20**（`b6i4` outbound longtask 性能阈值）；上轮 7+4 失败全部关闭。**用户 2026-12-14 选择 A：接受既有 FL-09/FL-20 例外，FL 保持 OPEN，不删除断言/不改 50 ms 阈值；例外接受 ≠ L3 通过 ≠ 可合并，合并仍需用户另行明确批准。** 最终候选 = 本次 docs-only 提交（代码树与 `90f51f7d` 一致）。P17 未合并 master、未 push、未重建预览；生产/设备/现场验收未做。本记录不构成 L3 通过、合并授权或生产验收。**
 >
-> 基线：`master 88b75d9e`（P15 已合并）| 分支：`codex/p17-stock-redesign` | T38 实现 HEAD：`6fbc2574` | L3 R1 候选：`f7341140` | 修复后 HEAD：`d81752b3`（L3 R2 候选待 docs 提交）| 迁移：**118 文件 / 最新 059 / 060 未启用** | 计数：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**
+> 基线：`master 88b75d9e`（P15 已合并）| 分支：`codex/p17-stock-redesign` | L3 R1 候选：`f7341140` | 修复后代码：`d81752b3` | L3 R2 代码候选：`90f51f7d` | 最终候选：本次 docs-only 提交（代码与 `90f51f7d` 一致）| 迁移：**118 文件 / 最新 059 / 060 未启用** | 计数：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**
 >
 > 依据：施工合同 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)、决策 [DECISION_LOG.md](DECISION_LOG.md) P17-1…P17-22、批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P17；证据 `.local/evidence/p17/`、`.local/p17-test-ledger.md`、`.local/p17-visual-audit.md`（均不进 Git）。截图/导出/样本只引用 `.local` 相对路径，不复制敏感数据。
 
@@ -15,9 +15,9 @@
 | 功能完成度 | 11/11 页完成；24/24 业务规则通过（T9 台账逐条，T38 复评关闭 F-08R2/F-21） |
 | 设计还原 | aligned 8 / acceptable deviation 3（均为 low：查询、截止、商品详情）/ principle gap **0** |
 | 独立评审 | T11 首轮 needs_revision → T28 修复；T29 二轮 needs_revision → T30/T31/T32/T34/T35 修复；T33 三轮 needs_revision → T36/T37 修复；T38 受限第 4 轮 **pass**，无 blocker/high |
-| 测试 | T38 定向：L0/build exit 0、API 42/42、E2E 46/46；**L3 R1：单测 1091/1084/7、E2E 主 634/4、目录 22/0 → 未通过**；T39/T39b/T39c 修复回归 18/18、27/27、12/12；L3 R2 待执行 |
+| 测试 | T38 定向：L0/build exit 0、API 42/42、E2E 46/46；**L3 R1：1091/1084/7、主 634/4、目录 22/0 → 未通过**；T39/T39b/T39c 修复回归 18/18、27/27、12/12；**L3 R2：单测 1091/1091、主 635/3（仅 FL-09/FL-20）、目录 22/22 → 非全绿、不算通过** |
 | 不变量 | 40/15/23/7；迁移 118/059、无 060；`routes.ts`/侧栏/权限点/迁移零 diff；无新依赖/新 UI 库/字体；读接口零写入 |
-| 合并/发布 | **未合并 master、未 push、预览未重建**；L3 R1 未通过；L3 R2 待执行；生产/设备/现场验收未做；FL-09/FL-20 未关闭 |
+| 合并/发布 | **未合并 master、未 push、预览未重建**；L3 R2 非全绿；用户接受既有 FL-09/FL-20 例外但 FL 保持 OPEN；合并仍需用户另行明确批准；生产/设备/现场验收未做 |
 
 ## 2. 范围与功能完成度
 
@@ -40,7 +40,7 @@
 ### 2.2 明确未做/未验收
 
 - 未合并 master、未 push、未删除分支、未重建预览、未改 master。
-- **L3 R1 已执行并失败**（完整 `npm run test` + 完整 `npm run test:e2e` 主/目录各一次，见 §5.4）；**L3 R2 待修复后新候选 SHA 执行**。§5.1 的 API/E2E 为 T38 定向集，不替代组级 L3。
+- **L3 R1 已执行并失败**（见 §5.4）；**L3 R2 已在代码候选 `90f51f7d` 上执行，单测 1091/1091、目录 22/22 通过，主套件 635/3 仅剩既有 FL-09/FL-20 → 非全绿、不算通过**（见 §5.6）。§5.1 的 API/E2E 为 T38 定向集，不替代组级 L3。
 - 未做生产数据、真实权限并发、实体设备、打印/剪贴板、读屏、现场验收；所有“完成”仅指代码、构建与本地浏览器验证。
 - 未新增路由（含隐藏）、侧栏、权限点、角色；未新增迁移（无 060）；未引入新 UI 库/字体/图表库/服务端出图依赖。
 
@@ -178,7 +178,29 @@
 | T39b | `d81752b3` | `web-list-states` stock 空态 mock 补 P17 字段；`stock-three-pages` 密度改视口相对测量 | 2 spec **27/27**（3.7m）；失败用例 repeat5 各 **5/5**；`check:preflight` exit 0；无 sleep/retries |
 | T39c | `b94777aa` | `shell-p12` 按 rc-menu 实际焦点路径改断言；`document-lifecycle` 日期键入+Enter、去浮层坐标依赖 | 2 spec **12/12**（1.7m）；失败用例 repeat5 各 **5/5**；`check:preflight` exit 0 |
 
-**修复后 HEAD `d81752b3`，工作区干净。** 上述为定向回归，不替代 L3 R2；**L3 R2 待执行，未通过前不得写“L3 通过”。**
+**修复后 HEAD `d81752b3`，工作区干净。** 上述为定向回归，不替代 L3 R2。
+
+### 5.6 L3 R2（代码候选 `90f51f7d`，2026-12-14）原始数字、FL 例外与用户决定
+
+> L3 R2 代码候选 `90f51f7d`（`docs(p17): L3 R1 results and R2 candidate closeout`，父 `d81752b3`；已含 T39/T39c/T39b 修复与 closeout docs；工作区干净；迁移 118/059；routes/侧栏/权限零 diff）。执行一次完整 `npm run test` + 一次完整 `npm run test:e2e`（主/目录分别、失败不短路、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`）；证据 `.local/evidence/p17-l3-r2/`（不进 Git）。
+
+| 套件 | 原始数字 | 结果 |
+|---|---|---|
+| 完整 `npm run test` | **1091 tests / 1091 pass / 0 fail**，3687s≈61.5 min，exit 0 | 通过 |
+| 完整 `npm run test:e2e` 主套件 | **635 passed / 3 failed / 0 skipped / 0 flaky**（共 638），4544.3s≈75.7 min，exit 1 | 非全绿 |
+| 完整 `npm run test:e2e` 目录套件 | **22 passed / 0 failed / 0 skipped / 0 flaky**，396.7s，exit 0 | 通过 |
+
+**3 条主套件失败（全部为既有 FL，非 P17 新增）**
+
+| # | 用例 | 失败 | 归类/隔离 |
+|---:|---|---|---|
+| 1–2 | `list-ux-a-resize.spec.ts` inbound / outbound | 既有 **FL-09** 环境/性能阈值（50 ms longtask） | 隔离 `list-ux-a-resize` **1/2 pass**（负载相关）；保持 OPEN |
+| 3 | `b6i4-resize-lifecycle.spec.ts` outbound | 既有 **FL-20** 环境/性能阈值（longtask >50 ms） | 隔离 b6i4 **2/2 pass**（负载相关）；保持 OPEN |
+
+- **上轮 7+4 失败全部关闭**：7 条单测全部通过（B6i-1、库存 all/page/selected 导出、50 行常数 SQL、B1b2 snapshot/whitelist）；4 条 E2E 全部通过（`document-lifecycle:211` 10.2s、`shell-p12:69` 6.2s、`stock-three-pages:653` 6.4s、`web-list-states:23` 12.1s）。
+- **L3 结论：非全绿、不算通过**——不得写成“L3 通过/全绿”；只能表述为“上轮 7+4 已全部关闭，仅剩既有 FL-09/FL-20”。
+- **用户 2026-12-14 决定（A）**：接受既有 **FL-09/FL-20** 环境/性能阈值例外；**FL 保持 OPEN**，不删除断言、不改 50 ms 阈值、不登记为已关闭；例外接受 **≠** L3 通过，**≠** 可合并。
+- **合并**：仍需用户另行明确批准；不自动 merge/push/重建预览。
 
 ## 6. 遗留问题与残余风险
 
@@ -193,7 +215,7 @@
 | R-07 | low | F-18：impact-map API 前缀未覆盖 stock E2E | 后续补映射 |
 | R-08 | low | F-20：部分文件 UTF-8 BOM | 后续去 BOM |
 
-**无 blocker/high 未关闭；L3 R1 失败项已按 §5.4 分类并由 T39/T39b/T39c 修复。** L3 R2 若仍失败，按 `TEAM_TEST_GOVERNANCE` §23 冻结/分类/隔离后**新 SHA 重做完整 L3**；不得只跑受影响 E2E 替代，不得同 SHA 反复全量碰绿。
+**无 blocker/high 未关闭；L3 R1 的 7+4 失败已按 §5.4 分类并由 T39/T39b/T39c 修复，L3 R2 已全部关闭。L3 R2 仅剩既有 FL-09/FL-20（环境/性能阈值），用户选择 A 接受例外但 FL 保持 OPEN；L3 仍非全绿、不算通过。** 若后续要追求全绿，按 `TEAM_TEST_GOVERNANCE` §23 冻结/分类/隔离后**新 SHA 重做完整 L3**；不得只跑受影响 E2E 替代，不得同 SHA 反复全量碰绿。
 
 ## 7. 不变量与合规核对
 
@@ -209,12 +231,11 @@
 ## 8. 候选与组级 L3 流程
 
 - **T38 实现 HEAD**：`codex/p17-stock-redesign` @ `6fbc2574`（27 笔）。
-- **L3 R1 候选**：`f7341140`（`docs(p17): acceptance record, plan and ledger closeout`，父 `6fbc2574`），已含 `docs/P17_ACCEPTANCE.md`；工作区干净；原始数字见 §5.4 → **未通过**。
-- **修复后 HEAD**：`d81752b3`（T39 `e16fc47d` + T39c `b94777aa` + T39b `d81752b3`），工作区干净；定向回归见 §5.5。
-- **L3 R2 候选**：本文件及 `IMPLEMENTATION_PLAN` P17、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §23 的本次更新由队长提交到 `codex/p17-stock-redesign`，该提交为**修复后的新 SHA**（记 `P17_L3_R2_SHA`，待提交后回填）。**在队长提交前，`d81752b3` 是修复后代码 HEAD，不是 L3 R2 候选 SHA。**
-- **L3 R2 门禁**：verifier 在 `P17_L3_R2_SHA` 上执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、失败不短路、`retries=0`、`workers=1`、独立临时库、先清 4313/5176/4312/5175 与 `maozhi_test_*`）。**closeout 文档必须在候选 SHA 内；L3 R2 通过后不得追加任何提交（含 docs）。**
-- **失败处置**：L3 R2 失败先冻结/分类/隔离；产品/测试/环境修复落新 SHA，在新 SHA 重做完整 L3；不得只跑受影响 E2E 替代，不得同 SHA 反复全量碰绿。
-- **合并**：L3 R2 通过后仍需用户明确批准；不自动 merge/push/重建预览。**L3 R1 未通过 ≠ L3 R2 通过 ≠ 可合并。**
+- **L3 R1 候选**：`f7341140`（父 `6fbc2574`，已含 closeout docs）→ 原始数字见 §5.4，**未通过**。
+- **修复后代码**：`d81752b3`（T39 `e16fc47d` + T39c `b94777aa` + T39b `d81752b3`），定向回归见 §5.5。
+- **L3 R2 代码候选**：`90f51f7d`（`docs(p17): L3 R1 results and R2 candidate closeout`，父 `d81752b3`；含修复提交与 closeout docs；工作区干净）。L3 R2 原始数字见 §5.6：单测 1091/1091、主 635/638、目录 22/22；**仅 3 条既有 FL-09/FL-20，L3 非全绿、不算通过**。
+- **最终候选**：本次 T45 **docs-only 提交**形成最终候选 SHA（`P17_FINAL_CANDIDATE_SHA`，待队长提交后回填）；**代码树与 `90f51f7d` 完全一致**，本次 docs 只记录 L3 R2 结果与用户决定，不改代码/测试。**提交后不再追加任何提交（含 docs）；若必须改产品/测试/迁移，须新 SHA 重做完整 L3，不得只跑受影响 E2E。**
+- **合并**：用户在 2026-12-14 选择 A 接受既有 FL-09/FL-20 例外，但**例外接受 ≠ L3 通过 ≠ 可合并**；合并仍需用户另行明确批准，不自动 merge/push/重建预览。
 
 ## 9. 证据索引（只引用 `.local` 相对路径）
 
@@ -234,13 +255,14 @@
 
 | 层级 | 状态 |
 |---|---|
-| 代码完成 | 完成（修复后 HEAD `d81752b3`，未合并/未 push） |
+| 代码完成 | 完成（L3 R2 代码候选 `90f51f7d`，代码树同 `d81752b3`；未合并/未 push；最终候选为本次 docs-only 提交） |
 | 构建通过 | T38 build exit 0；T39 后 `typecheck` 0、T39b/T39c `check:preflight` 0；L3 R2 前按门禁复跑 build |
 | 浏览器验证 | 完成（11 页 1440/1280 + 客户图/导出回读；仅本地构建 + 一次性临时库） |
-| 组级 L3 | **R1 未通过**（`f7341140`：单测 1084/1091、主 634/638、目录 22/22）；**R2 待执行**（修复后新候选 SHA） |
+| 组级 L3 | **R1 未通过**（`f7341140`：单测 1084/1091、主 634/638、目录 22/22）；**R2 非全绿**（`90f51f7d`：单测 1091/1091、主 635/638、目录 22/22；3 条仅既有 FL-09/FL-20）；用户接受 FL 例外但 **L3 不算通过**，FL 保持 OPEN |
 | 生产/设备/现场验收 | **未做** |
 
 ## 11. 变更记录
 
 - 2026-12-14 T12：写入 11 页完成度与设计还原结论、24 项验收、T38 定向数字、评审轮次、残余问题、不变量核对、候选/L3 流程与证据索引；同步 `IMPLEMENTATION_PLAN` P17、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`DECISION_LOG` P17-23、`TEAM_TEST_GOVERNANCE` §23.5、`STOCK_GROUP_V2_SPEC` 状态。
 - 2026-12-14 T42（L3 R1 后）：补 L3 R1 原始数字（1091/1084/7、主 634/4、目录 22/0）、7+4 失败分类与 T39/T39b/T39c 修复卡、修复后回归（18/18、27/27、12/12）与 L3 R2 待执行；候选说明改为“修复后新 SHA，待 L3 R2”；保留 11 页/24 项/设计还原/残余；未合并/未 push/预览未重建、生产未验收；FL-09/FL-20 未关闭。**只改 docs 与 `.local` 台账，未写产品/测试/迁移，未 commit。**
+- 2026-12-14 T45（L3 R2 后）：补 L3 R2 原始数字（单测 1091/1091、主 635/3 仅 FL-09/FL-20、目录 22/22），明确 **L3 非全绿、不算通过**；记录上轮 7+4 全部关闭；记录用户 A（接受既有 FL-09/FL-20 例外、FL 保持 OPEN、不删断言/不改阈值）与“合并仍需用户另行明确批准”；最终候选改为本次 docs-only 提交（代码与 `90f51f7d` 一致）；保留 11 页/24 项/设计还原/残余；未合并/未 push/预览未重建、生产未验收。**只改 docs，未写产品/测试/迁移，未 commit。**
