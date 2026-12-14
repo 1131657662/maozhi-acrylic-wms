@@ -585,3 +585,47 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **T12 修复 FL-11**：用户指示只修 FL-11、FL-09/20 接受既有例外；`3c164d08`（父 `912ec84f`，仅 2 个 `tests/e2e/`）修受控 RangePicker 先 click 再 fill + 精确等待新范围 + 加强断言；旧 helper CPU 节流 5/5 失败、新 5/5 通过、reports-charts 8/8、turnover repeat5 5/5、repeat20 20/20、preflight 0；**FL-11 按测试修复关闭**。
 - **R3 候选与第 3 次 L3（用户批准，预算例外）**：`codex/p12-candidate-r2` = `3c164d08` + R3 closeout docs（含 P6…P12+T10+T12+docs）；实测 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7**、迁移 **118 文件（59 组，最新 059）**、P12-4/P12-5 端侧零 diff、B9 零实现；工作区干净。在 `.local/p12-work` 真实 node_modules 上执行**第 3 次完整 L3**（主/目录分别、`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`、**先复制失败附件再隔离**）：FL-11 必须不再失败；仅 FL-09/20 则按用户指示接受原始数字、不写全绿、不关 FL、候选可交付；FL-11 复现或新增产品/确定性缺陷则停下报告；不再自动第 4 次。数字/证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3-r3/`（不进 Git）；**L3 后不追加提交（含 docs）**；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
 - **回写**：`DECISION_LOG` P12D-19…P12D-22、`P12_ACCEPTANCE` §6、`IMPLEMENTATION_PLAN`「P12」、`PRODUCT_MASTER`、`P5_HANDOVER_REGISTER` §18、`PAGE_INVENTORY`、`E2E_FLAKE_LEDGER` P12 段/FL-11、`AGENTS.md`「P12 组级 L3」。
+
+## 23. P17 库存组发布单元：子批冒烟 + 累计候选 L3（2026-12-13 生效）
+
+> P17 是库存组 11 页全量改版的**一个合并发布单元**（P17-A…P17-F 累计 + closeout docs）。详细批次见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P17，施工合同见 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)。**不改变 L0/L1/L2/L3 定义与覆盖**，只约束组级时机、候选冻结与失败重跑。
+
+### 23.1 子批执行边界
+
+- P17-A（概览/查询/两详情）、P17-B（截止库存）、P17-C（全仓盘点）、P17-D（循环盘点）、P17-E（异常包）、P17-F（测试同步/独立验证）只跑 `check:preflight` + `npm run build` + 定向 API/单测 + 定向 E2E + 独立验证/评审；**禁止子批跑完整 `npm run test`/完整 `npm run test:e2e`**，不得把子批 L2 当组级 L3。
+- `apps/web/config/`、`apps/web/src/pages/`、`apps/web/src/components/`、`packages/contracts/` 在 `impact-map` 可能映射为 `all`；子批改用本任务合同列出的定向 spec 集（`stock-three-pages`、`stock-as-of`、`stock-details`、`stocktake*`、`cycle-count*`、`exceptions-ledger`、`sidebar-ia` 等）并在验证记录写明命令与清单；全量只留组级 L3，`impact-map` 无映射仍 fail closed。
+- 每个子批结束必须有独立验证/评审结论；`needs_revision` 未关闭不得进入下一子批。P17-G 的设计理念审计由非实现者执行，11 页逐页 `aligned/acceptable deviation/principle gap`；principle gap 未修复不得进组级 L3。
+
+### 23.2 P17 合并候选与组级 L3
+
+- 全部子批完成、独立验证/评审与设计审计通过后，在一个**包含 P17 全部子批累计代码 + 全部 closeout docs** 的 P17 合并候选 SHA 上跑**一次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。
+- 基线默认 `master 88b75d9e`；P17 不建 060，迁移保持 **118 文件/最新 059**；候选实测必须仍为 **40 path / 15 hideInMenu / 23 侧栏 / 7 报表**，`routes.ts`/侧栏/权限点零 diff。
+- closeout 文档（`STOCK_GROUP_V2_SPEC` 状态、验收记录、测试台账、`IMPLEMENTATION_PLAN` P17、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`DECISION_LOG` P17-* 回写、设计审计结论）必须随候选 SHA 提交；**L3 通过后不得再追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整 L3。
+
+### 23.3 失败与重跑
+
+- 失败立即冻结 trace/截图/JSON/API 日志到 `.local/evidence/p17-l3/<轮次>/`（不进 Git），分类 **产品/测试/环境/共享状态**；缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数。
+- `repeat5` 通过不覆盖首次失败，不得据此关闭 FL 或宣称通过；产品/测试/环境修复都必须落新提交，在新 SHA 上重做**完整**组级 L3，不得只重跑失败 spec。
+- 同 SHA 同条件只允许一次常规组级 L3；每批默认最多 2 次，第 3 次须队长/用户批准并登记原因；禁止反复全量碰绿。主套件与目录套件分别判定，任一失败即组级 L3 未通过。
+- 测试代码修改先证明旧写法稳定失败或规格已变更；禁止删断言、加固定 sleep、加 retries、fixme、放宽阈值。旧断言（legacy 8 列导出、旧 URL/参数、保存视图、详情返回、键盘）必须先保留并通过 legacy 路径，再新增新格式断言。
+
+### 23.4 组级 L3 前检查清单
+
+- [ ] P17-A…P17-F 全部完成，独立验证/评审通过，无未关闭 `needs_revision`
+- [ ] 11 页设计理念审计完成且无未关闭 principle gap（`.local/p17-visual-audit.md`，非实现者执行，1440/1280 + 关键态）
+- [ ] 24 行验收矩阵逐行有 API/单测/E2E 落点与证据；预计失效断言清单已逐条登记并处理
+- [ ] legacy 8 列导出、旧 URL/参数、`kind=stock` 保存视图/列 key、详情返回、键盘、旧测试仍通过
+- [ ] 实测 40/15/23/7；迁移 118/059；`routes.ts`/侧栏/权限点零 diff；无 060
+- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
+- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
+
+### 23.5 P17 执行状态（2026-12-14 T45，L3 R2 后更新）
+
+- **实现/评审**：T38 pass；24/24 规则、设计审计 aligned 8 / acceptable deviation 3（low）/ principle gap 0。
+- **L3 R1（`f7341140`）**：单测 **1091/1084/7**、E2E 主 **634/4（共 638）**、目录 **22/0** → 未通过；7 单测 = 6 测试陈旧 + U7 重复导出列 422 回归；4 E2E = 2 测试断言/契约 + 2 共享状态/数据阈值。
+- **修复卡**：T39 `e16fc47d`（重复导出列恢复 422；5 文件 18/18、typecheck 0）；T39c `b94777aa`（shell 焦点/日期交互；12/12、repeat5 5/5）；T39b `d81752b3`（空态 mock/密度视口相对；27/27、repeat5 5/5）。
+- **L3 R2（代码候选 `90f51f7d`）**：单测 **1091/1091 pass**、E2E 主 **635 pass / 3 fail（共 638）**、目录 **22/22 pass**；**3 条失败均为既有 FL-09（`list-ux-a-resize` inbound/outbound，隔离 1/2）与 FL-20（`b6i4` outbound longtask，隔离 2/2）；上轮 7+4 全部关闭；L3 非全绿、不算通过。**
+- **用户决定（2026-12-14 A）**：接受既有 FL-09/FL-20 环境/性能阈值例外；**FL 保持 OPEN，不删除断言、不改 50 ms 阈值、不登记为已关闭；例外接受 ≠ L3 通过 ≠ 可合并。**
+- **候选**：最终候选 = 本次 docs-only 提交（`P17_FINAL_CANDIDATE_SHA`，代码树与 `90f51f7d` 一致）；提交后不再追加任何提交（含 docs）。合并仍需用户另行明确批准；不自动 merge/push/重建预览。
+- **未做/边界**：未合并 master、未 push、未重建预览；生产/设备/现场验收未做。**L3 R1 未通过、L3 R2 非全绿，均不得写成 L3 通过。**

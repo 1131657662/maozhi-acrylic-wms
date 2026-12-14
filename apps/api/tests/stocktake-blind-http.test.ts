@@ -12,6 +12,13 @@ test('B6e-1 未揭示盲盘逐 HTTP 出口没有账面 key，预览与直接回�
     assert.equal(c.take.mode, 'blind');
     for (const path of ['/api/v1/stocktakes', c.base, `${c.base}/lines`, '/api/v1/stocktakes?status=counting'])
       assertNoBook((await c.web.get(path).expect(200)).body);
+    // P17-S3：未揭示盲盘拒绝差异筛选，未盘筛选可用且不泄露账面。
+    const blindChanged = await c.web.get(`${c.base}/lines?filter=changed`).expect(409);
+    assert.equal(blindChanged.body.code, 'STOCKTAKE_BLIND_FILTER_UNSUPPORTED');
+    assertNoBook(blindChanged.body);
+    const blindUnrecorded = await c.web.get(`${c.base}/lines?filter=unrecorded`).expect(200);
+    assertNoBook(blindUnrecorded.body);
+    assert.equal(blindUnrecorded.body.data.filteredTotal, 1);
     assertNoBook((await saveBlind(c)).body);
     const preview = await c.web.get(`${c.base}/preview`).expect(409);
     assert.equal(preview.body.code, 'STOCKTAKE_NOT_REVEALED');
@@ -47,6 +54,9 @@ test('B6e-1 揭示后同一查询和保存返回账面，修改读数不撤销�
     const revealed = await revealBlind(c);
     assert.equal(revealed.status, 200);
     assertVisibleLine((await c.web.get(`${c.base}/lines`).expect(200)).body.data.items[0]);
+    const revealedChanged = await c.web.get(`${c.base}/lines?filter=changed`).expect(200);
+    assert.equal(revealedChanged.body.data.filteredTotal, 1);
+    assertVisibleLine(revealedChanged.body.data.items[0]);
     for (const path of ['/api/v1/stocktakes', c.base]) {
       const result = (await c.web.get(path).expect(200)).body.data;
       const take = publicStocktakeSchema.parse(result.items?.[0] ?? result);

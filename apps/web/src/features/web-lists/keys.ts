@@ -2,7 +2,7 @@ import { createQueryKeys } from '@lukemorales/query-key-factory';
 import {
   webInboundListSchema,
   webOutboundListSchema,
-  webStockListSchema,
+  webStockQueryListSchema,
   webAuditListSchema,
   webAuditDetailSchema,
   webStatusOptionsSchema,
@@ -25,7 +25,7 @@ export const webListKeys = createQueryKeys('web-lists', {
     queryFn: () =>
       request(
         url('stock', params),
-        webStockListSchema.refine((data) => data.source === (params.scope ?? params.source)),
+        webStockQueryListSchema.refine((data) => data.source === (params.scope ?? params.source)),
       ),
   }),
   audit: (params: ListParams) => ({

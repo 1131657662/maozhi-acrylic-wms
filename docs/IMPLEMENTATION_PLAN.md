@@ -1,5 +1,92 @@
 # 四端重建 / 第一里程碑
 
+## P17 库存组全量改版（2026-12-14 **实现/验证/评审完成（T38 pass）；L3 R1 未通过；T39/T39b/T39c 修复后 L3 R2 非全绿（仅既有 FL-09/FL-20），用户接受例外、FL 保持 OPEN**；**未合并/未 push/预览未重建**；基线 `master 88b75d9e`，迁移 **118/最新 059**、**本批不建 060**）
+
+- **范围与依据**：11 页（6 侧栏 + 5 内部）按 2026-12-13 最终原型全量改版。施工合同 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)；设计/证据 `.local/evidence/stock-review/2026-12-13/`（`final/README.md`、`final/INDEX.md`、`库存六页开发交接.md`、`高频三页规则.md`、`six/README.md`、`frequent/FINAL_REVIEW.md`、`frequent/outputs/.../截止库存_2026-12-13_全部货主_对账示例.xlsx`，不进 Git）；决策 [DECISION_LOG.md](DECISION_LOG.md) P17-1…P17-22；同步规格 [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md) §0、[STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md) §3–§19、[P3_0E_SPEC.md](P3_0E_SPEC.md) §15–§17、[STOCK_MODULE_REDESIGN_PROPOSAL.md](STOCK_MODULE_REDESIGN_PROPOSAL.md) §18、[P5_3_SPEC.md](P5_3_SPEC.md)/[P5_3_DESIGN.md](P5_3_DESIGN.md) §4、[DOMAIN_RULES.md](DOMAIN_RULES.md)、[PAGE_INVENTORY.md](PAGE_INVENTORY.md)、[PRODUCT_MASTER.md](PRODUCT_MASTER.md)、[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §23。
+
+| 项 | 内容 |
+|---|---|
+| 页面 | `/stock`、`/stock/query`、`/stock/as-of`、`/stocktakes`、`/cycle-counts`、`/exceptions` 六个侧栏入口 + `/stock/warehouses/:code`、`/stock/products/:code`、`/stocktakes/new`、`/stocktakes/:id`、`/cycle-counts/:id` 五个内部页面。**不新增/不删除路由（含隐藏）、侧栏、权限点或角色。** |
+| 核心能力 | 多货主通用化；按货主字段/分行配置扩到库存展示/客户图/Excel（有效值 = 全局 AND 货主）；组合与清单搜索、跨搜索已选；跨仓缺口；客户图（前端 Canvas PNG，单货主、字段白名单、不自动发送）；截止库存组合筛选/关账快照/重算切换/三工作表对账导出/legacy 8 列/版本令牌；盘点与循环盘点连续录入、未盘/差异服务端筛选；异常包重置保留页签/行展开/草稿/校验；两详情计数失败与截断。 |
+| 涉及文件（预期） | docs：本批 T1 已列；实现期 `apps/web/src/features/{stock,stocktake,cycle-count,exception-packages}/**`、`apps/web/config/routes.ts`（零 diff）、`apps/web/src/features/shell/**`（零 diff）；`apps/api/src/features/{stock,stocktake,cycle-count,exception-packages}/**`；`packages/contracts/src/{stock-as-of,stock-details,stocktake*,cycle-count,exception-packages}.ts`；`apps/api/src/openapi.ts`；`tests/e2e/**`、`tests/e2e/impact-map.json`；`apps/api/tests/**`。实际清单以实现 diff 为准。 |
+| 必须守住的不变量 | **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**；迁移 **118 文件/最新 059**，**不建 060**；不改库存键/桶键/`stock_aggregate`/`stock_buckets`/`stock_journal`/`StockBalance`/库存写链/确认口径/审计口径；不新增权限点/角色/路由/侧栏；不引入新 UI 库/字体/图表库/服务端出图依赖；零「供应商」、零货主编码/UUID/内部 ID；不写死货主/仓库/商品；读接口零写入；旧 URL/参数、`kind=stock` 保存视图与列 key、详情返回、键盘、legacy 8 列导出、旧测试与旧断言不删除。**同仓仍只允许一张进行中盘点（含循环），不放开聚合层与桶层并行。** |
+| 验收 | 24 项业务规则与 24 行验收矩阵见 `STOCK_GROUP_V2_SPEC` §2/§6；重点：C1 三工作表默认 + legacy 8 列、C2 `external_code`/「未记录」、C3 字段配置三面、C4 高级筛选、C5 未盘/差异、C6 重置页签、C7 新建库存层、C8 关账快照/重算、C9 组合筛选、C10 版本令牌；11 页逐页组件级差异与 1440/1280 验收点见 §4；预计失效断言清单见 §6.2。 |
+| 不做项 | 多租户/RBAC/审批、跨仓调拨/预占/在途、批次成本/标签打印、B9 打印、PDA/小程序、历史单据迁移、060、生产写入、新保存视图体系、报表中心、自动 merge/push。 |
+| 预计提交数 | **12–16 笔**（T1 规格与台账 1 笔；P17-A…P17-E 各 1–2 笔；P17-F 测试同步/独立验证 2–3 笔；P17-G 组级 L3/验收/收口 1–2 笔）。由队长协调提交，成员不自行提交；合并与推送须用户另行确认。 |
+
+**执行状态（2026-12-14 T42 收口，L3 R1 后更新）**：
+
+| 项 | 结果 |
+|---|---|
+| 代码 HEAD | `codex/p17-stock-redesign`；T38 实现 `6fbc2574` → L3 R1 候选 `f7341140`（未通过）→ 修复后 `d81752b3` → L3 R2 代码候选 **`90f51f7d`**（docs-only closeout，代码树同 `d81752b3`）；相对基线 `88b75d9e` **32 笔提交**、170 文件、+20290/−2825；工作区干净 |
+| 功能完成 | 11/11 页完成；24/24 业务规则 pass（T9 逐条 + T38 复评关闭 F-08R2/F-21） |
+| 设计还原 | aligned 8 / acceptable deviation 3（查询、截止、商品详情，均 low）/ principle gap 0；11 页 1440/1280 页面零横滚 |
+| 验证 | T38 定向：L0/build exit 0、API **42/42**、E2E **46/46**。**L3 R1（`f7341140`）：1091/1084/7、主 634/4、目录 22/0 → 未通过**；T39/T39b/T39c 修复回归 18/18、27/27、12/12。**L3 R2（`90f51f7d`）：单测 1091/1091 pass、E2E 主 635/3（仅 FL-09/FL-20）、目录 22/22 → 非全绿、不算通过**；上轮 7+4 全部关闭 |
+| 过程 | T9 首轮 E2E 80/88 → T23 89/90 → T27 r3 17/17；T11/T29/T33 三轮 needs_revision → T28…T37 修复 → T38 pass。L3 R1 7+4 失败（6 测试陈旧 + U7 产品重复导出列回归；2 测试断言/契约 + 2 共享状态/数据阈值）→ T39/T39b/T39c 修复；**L3 R2 仅剩 FL-09（`list-ux-a-resize` inbound/outbound，隔离 1/2）与 FL-20（`b6i4` outbound longtask，隔离 2/2），用户接受例外、FL 保持 OPEN**。03:48 E2E 互撞为协调/环境事故，不计 flaky |
+| 不变量 | 40/15/23/7；迁移 **118/059**、无 060；`routes.ts`/侧栏/权限点/迁移零 diff；无新依赖/UI 库/字体；读接口零写入 |
+| 候选/发布 | L3 R2 代码候选 `90f51f7d` 非全绿（仅 FL-09/FL-20）；最终候选 = 本次 docs-only 提交（`P17_FINAL_CANDIDATE_SHA`，代码树同 `90f51f7d`）；提交后不再追加提交（含 docs）；**未合并 master、未 push、未重建预览、未做生产/设备验收；FL-09/FL-20 保持 OPEN，例外接受 ≠ L3 通过 ≠ 可合并** |
+
+**提交清单（32 笔，按时间顺序）**：
+
+```
+05a3a3f2 docs(p17): stock group v2 spec, decision ledger and batch plan
+4353f77c feat(api): P17 stocktake/cycle/exception read filters, summaries and count status
+071a6719 feat(api): P17 stock read models, owner views, gaps and count status
+0ef84be3 feat(web): P17 stocktake, cycle count and exception ledger pages
+c6845660 feat(api): P17 as-of filters, version token and three-sheet export
+8abe369d feat(api): P17 stock query attribute filters, hasStock and batch-grade split
+d2d38f58 feat(web): P17 stocktake scope confirmation drawer
+292fec5e test(e2e): P17 blind stocktake uses scope confirmation
+abe7dbcd feat(web): P17 as-of filters, export preview and range restore
+500021df feat(api): P17 as-of summary warehouse and owner counts
+87f6a1bf fix(web): P17 as-of summary uses server warehouse and owner counts
+3257e191 feat(web): P17 stock overview and query redesign with customer image
+2a1714ae fix(web): P17 stock query contract parsing in web-lists and outbound plan
+4a588fb7 feat(api): P17 stock query space-separated fragments
+48efcb70 feat(web): P17 warehouse and product stock detail redesign
+079b4f5f feat(web): P17 query fragments and overview detail return context
+038cbd57 test(e2e): P17 stock-as-of fixtures, cleanup order and seed shape
+ddee7679 fix(web): P17 query first-screen density, default columns and gap drawer
+de686828 fix(web): P17 stocktake create two-column at 1440 and context spec
+a049d2f2 test(e2e): P17 query search clears planGap precondition
+a7833657 fix(api): P17 review findings - product codes, codes in as-of, field access, export fields and strict schemas
+6ec51b73 fix(web): P17 as-of codes, source note, filters, basis switch and stale recovery
+489e0bb0 fix(web): P17 query-to-asof conditions, overview aging denominator, product codes and split export notice
+1b516ea3 fix(api): P17 as-of export source note and field access for external code
+c2d5d007 fix(web): P17 as-of two-row filters, input widths and source note
+85c50e84 fix(web): P17 export column metadata and overview inactive-owner note
+6fbc2574 fix(api): P17 split visible and exportable field access
+f7341140 docs(p17): acceptance record, plan and ledger closeout
+e16fc47d fix(api): P17 export duplicate columns fail-closed and L3 test sync
+b94777aa test(e2e): P17 stabilize shell focus and lifecycle date interactions
+d81752b3 test(e2e): P17 stock empty mock and viewport-relative density
+90f51f7d docs(p17): L3 R1 results and R2 candidate closeout
+```
+
+**测试分层**：
+
+| 层级 | 结果 |
+|---|---|
+| L0 静态预检 | `npm run check:preflight` exit 0；禁用词 0、token 新增 0、裸 DOM title 0 |
+| L2 构建 | `npm run build` exit 0，57s |
+| L2 定向 API | 合同 32/32；补充 54/54；T38 回归 42/42 |
+| L2 定向 E2E | T38 46/46（5.2m）；T23 整集 89/90 + T27 r3 17/17；`--workers=1 --retries=0` |
+| 组级 L3 | **R1（`f7341140`）未通过**：1091/1084/7、主 634/4、目录 22/0；**R2（`90f51f7d`）非全绿**：单测 1091/1091、主 635/3（仅 FL-09/FL-20）、目录 22/22；上轮 7+4 全部关闭；用户接受 FL 例外但 L3 不算通过，FL 保持 OPEN |
+
+**子批与顺序**：
+
+1. **P17-A 库存概览/查询/两详情**（含字段配置、跨搜索已选、跨仓缺口、客户图、高级筛选/分组）。
+2. **P17-B 截止库存**（组合筛选、汇总视角、关账快照/重算、三工作表/legacy、预览/版本令牌）。
+3. **P17-C 全仓盘点**（列表进行中摘要、新建库存层、详情连续录入、未盘/差异筛选）。
+4. **P17-D 循环盘点**（列表/日程高级筛选、新建层联动与范围核对、详情连续录入、未盘/差异筛选）。
+5. **P17-E 异常包台账**（重置保留页签、独立日期范围、行展开、草稿/校验、权限/幂等）。
+6. **P17-F 测试同步 + 独立验证**（旧断言按证据同步；L0/定向单测/定向 E2E/1440-1280；不跑完整 test/E2E）。
+7. **P17-G 独立设计审计 + 组级 L3 + 验收/收口**（含 closeout docs 入候选；L3 通过后不追加提交；合并需用户批准）。
+
+**执行边界**：子批只做 `check:preflight` + `npm run build` + 定向 API/单测 + 定向 E2E + 独立验证/评审，**禁止子批跑完整 `npm run test`/完整 `npm run test:e2e`**；组末在包含 P17 全部子批累计代码 + closeout docs 的候选 SHA 上跑一次完整 L3（主/目录分别、`retries=0`、`workers=1`、独立临时库）；失败先冻结/分类/隔离，repeat5 不覆盖首次失败，修复落新 SHA 再完整 L3。详见 `TEAM_TEST_GOVERNANCE` §23。
+
+**状态（2026-12-14 T45）**：实现/独立验证/评审完成（T38 pass）；L3 R1 未通过（1091/1084/7、主 634/4、目录 22/0）；T39/T39b/T39c 修复后，**L3 R2 在代码候选 `90f51f7d` 上非全绿**——单测 **1091/1091 pass**、E2E 主 **635/3**（仅既有 FL-09 `list-ux-a-resize` inbound/outbound、FL-20 `b6i4` outbound longtask）、目录 **22/22**；上轮 7+4 全部关闭。**用户 2026-12-14 选择 A：接受既有 FL-09/FL-20 例外，FL 保持 OPEN，不删断言/不改 50 ms 阈值；例外接受 ≠ L3 通过 ≠ 可合并。** 最终候选 = 本次 docs-only 提交（`P17_FINAL_CANDIDATE_SHA`，代码树同 `90f51f7d`）；提交后不再追加提交（含 docs）。**未合并 master、未 push、未重建预览；生产/设备/现场验收未做。** 合并/推送需用户另行明确批准。详见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md) §5.6/§8。
+
 ## P15 入出库 v4（2026-12-13 **已合并 master `a6abaa89` 并 push（FL-09 例外）**；L3 R2 主套件 606/608 仅剩既有 FL-09 58/61 ms；FL-09 保持 OPEN；下一批 P16 长任务降噪）
 
 - **起点与分支**：基线 `master a5b5cd78`（P14 已收口），分支 `codex/p15-inbound-outbound-v4`，工作区 `D:\maozhi-acrylic-wms`；迁移最新 **059**，**本批无迁移**（下一号 060 不启用）。**T1 只改 docs，不写产品代码/测试/迁移、不合并/不 push。**

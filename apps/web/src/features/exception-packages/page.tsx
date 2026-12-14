@@ -14,7 +14,7 @@ import { exceptionPageCopy as copy } from './copy';
 import { CreateExceptionPackageDrawer } from './create-drawer';
 import { LedgerEmpty } from './empty-state';
 import { LedgerFilters, type LedgerFilterValues } from './filters';
-import { useExceptionPackages } from './keys';
+import { useExceptionPackageStatusCounts, useExceptionPackages } from './keys';
 import {
   defaultLedgerSearch,
   ledgerQuery,
@@ -40,6 +40,7 @@ export function ExceptionPackageList() {
   const [voiding, setVoiding] = useState<ExceptionPackageRow | null>(null);
   const state = readLedger(search);
   const query = useExceptionPackages(ledgerQuery(state));
+  const counts = useExceptionPackageStatusCounts(ledgerQuery(state));
   const admin = useIsAdmin();
   const range = monthRange();
 
@@ -53,7 +54,7 @@ export function ExceptionPackageList() {
   }, [search, setSearch, range.from, range.to]);
 
   const change = (values: Record<string, string | undefined>) => setSearch(patchLedger(search, values));
-  const clear = () => setSearch(defaultLedgerSearch());
+  const clear = () => setSearch(defaultLedgerSearch(undefined, { tab: state.tab, pageSize: state.pageSize }));
   const resetFilters = () => clear();
   const viewAllTime = () => change({ dateFrom: '', dateTo: '', page: '1' });
   const changeTab = (key: string) => change({ status: key === 'all' ? undefined : key, page: '1' });
@@ -61,8 +62,10 @@ export function ExceptionPackageList() {
     change({
       dateFrom: values.range?.[0]?.format('YYYY-MM-DD') ?? '',
       dateTo: values.range?.[1]?.format('YYYY-MM-DD') ?? '',
+      ownerCode: values.ownerCode,
       warehouseCode: values.warehouseCode,
       reason: values.reason,
+      productKeyword: values.productKeyword?.trim() || undefined,
       page: '1',
     });
   const applyAdvanced = (values: LedgerAdvancedValues) =>
@@ -86,9 +89,21 @@ export function ExceptionPackageList() {
         style={{ display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0,1fr)', minWidth: 0 }}
       >
         <Alert type="info" showIcon title={copy.hint} />
-        <Tabs activeKey={state.tab} onChange={changeTab} items={TAB_ITEMS} />
+        {state.invalidRange && (
+          <div data-testid="exception-bad-range">
+            <Alert type="warning" showIcon title={copy.badRange} />
+          </div>
+        )}
         <LedgerFilters
-          key={JSON.stringify([state.dateFrom, state.dateTo, state.allTime, state.warehouseCode, state.reason])}
+          key={JSON.stringify([
+            state.dateFrom,
+            state.dateTo,
+            state.allTime,
+            state.warehouseCode,
+            state.ownerCode,
+            state.reason,
+            state.productKeyword,
+          ])}
           state={state}
           busy={query.isFetching}
           submit={submitFilters}
@@ -106,9 +121,15 @@ export function ExceptionPackageList() {
           <PageDataSkeleton />
         ) : (
           <>
-            <Typography.Text data-testid="exception-summary" type="secondary">
-              {copy.summary(query.data?.summary.packages ?? 0, query.data?.total ?? 0)}
-            </Typography.Text>
+            <div className="exceptions-summary" data-testid="exception-summary-bar">
+              <Typography.Text data-testid="exception-summary">
+                {copy.summary(query.data?.summary.packages ?? 0, query.data?.total ?? 0)}
+              </Typography.Text>
+              <Typography.Text type="secondary" data-testid="exception-status-counts">
+                {copy.statusCounts(counts.active, counts.voided)}
+              </Typography.Text>
+            </div>
+            <Tabs activeKey={state.tab} onChange={changeTab} items={TAB_ITEMS} />
             <LedgerTable
               rows={query.data?.items ?? []}
               total={query.data?.total ?? 0}

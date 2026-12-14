@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { webInboundListSchema, webOutboundListSchema, webStockListSchema, webAuditListSchema } from '@wms/contracts';
+import { webInboundListSchema, webOutboundListSchema, webStockQueryListSchema, webAuditListSchema } from '@wms/contracts';
 import { numberingFixture } from './numbering-fixture.ts';
 import { seedListEvidence } from '../../../scripts/e2e-list-fixtures.ts';
 import { seedSourceEvidence } from '../../../scripts/e2e-source-fixtures.ts';
@@ -171,10 +171,10 @@ test('ERP 分页小计与筛选范围一致，拒绝跨来源/总计参数及混
   try {
     await seedSourceEvidence(context.db);
     const response = await context.web.get('/api/v1/web/lists/stock').query({ source: 'erp-product' }).expect(200);
-    const result = webStockListSchema.parse(response.body.data);
+    const result = webStockQueryListSchema.parse(response.body.data);
     assert.equal(result.total, 3);
     assert.deepEqual(result.subtotal, { packages: 24, weightGrams: 7246000 });
-    const filtered = webStockListSchema.parse(
+    const filtered = webStockQueryListSchema.parse(
       (
         await context.web
           .get('/api/v1/web/lists/stock')
@@ -192,7 +192,7 @@ test('ERP 分页小计与筛选范围一致，拒绝跨来源/总计参数及混
       '?source=erp-product&total=true',
     ])
       await context.web.get('/api/v1/web/lists/stock' + query).expect(422);
-    assert.equal(webStockListSchema.safeParse({ ...result, source: 'sku-spec' }).success, false);
+    assert.equal(webStockQueryListSchema.safeParse({ ...result, source: 'sku-spec' }).success, false);
     console.log('B1B1_STOCK erp_rows=3 subtotal=24/7.2460 filtered_rows=1 source_guards=5x422');
   } finally {
     await context.dispose();
@@ -252,6 +252,106 @@ test('Web 查询严格验证字段，匿名与 PDA/小程序无权访问，旧�
       await request(context.app).get('/api/v1/scan/plans').set('Authorization', auth).expect(200);
     }
     console.log('B1B1_AUTH invalid=4x422 anonymous=401 mobile=10x403 legacy_contracts=unchanged');
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17-T2b 库存查询新筛选参数：上限/非法 JSON/拆分互斥，未知参数仍 422', async () => {
+  const context = await numberingFixture();
+  try {
+    const stock = '/api/v1/web/lists/stock';
+    const overLimit = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', units: Array.from({ length: 51 }, (_, index) => `U-${index}`).join(',') })
+      .expect(422);
+    assert.equal(overLimit.status, 422);
+    const badAttributes = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', attributes: '[]' })
+      .expect(422);
+    assert.equal(badAttributes.body.code, 'STOCK_QUERY_INVALID');
+    const badFlag = await context.web.get(stock).query({ scope: 'inventory', hasStock: 'maybe' }).expect(422);
+    assert.equal(badFlag.status, 422);
+    await context.web.get(stock).query({ scope: 'inventory', split: 'batch,grade' }).expect(422);
+    await context.web.get(stock).query({ scope: 'inventory', attributesX: '1' }).expect(422);
+    // 旧参数语义不变：未知/空多值不额外报错。
+    await context.web.get(stock).query({ scope: 'inventory', categoryCodes: ' , ', pageSize: 20 }).expect(200);
+    console.log('P17_T2B_CONTRACT limit=422 lazy_json=422 flag=422 split_conflict=422 unknown=422 empty_ok=200');
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17-T2c 库存查询空格乱序片段：上限 8、每段 1–40、非法 422，旧参数语义不变', async () => {
+  const context = await numberingFixture();
+  try {
+    const stock = '/api/v1/web/lists/stock';
+    // 8 段合法（即使无命中也是 200）；9 段、41 字符片段明确 422 STOCK_QUERY_INVALID。
+    const eight = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', fragments: 'a b c d e f g h' })
+      .expect(200);
+    assert.equal(eight.body.data.total, 0);
+    const nine = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', fragments: 'a b c d e f g h i' })
+      .expect(422);
+    assert.equal(nine.body.code, 'STOCK_QUERY_INVALID');
+    const tooLong = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', fragments: 'x'.repeat(41) })
+      .expect(422);
+    assert.equal(tooLong.body.code, 'STOCK_QUERY_INVALID');
+    // 空片段忽略：只有空格/全角空格时等价于不传，仍 200。
+    await context.web.get(stock).query({ scope: 'inventory', fragments: '   ' }).expect(200);
+    await context.web.get(stock).query({ scope: 'inventory', fragments: '\u3000 ' }).expect(200);
+    // 旧参数语义不变：keyword 仍可用，未知参数仍 422。
+    await context.web.get(stock).query({ scope: 'inventory', keyword: '腈纶' }).expect(200);
+    await context.web.get(stock).query({ scope: 'inventory', fragmentsX: '169' }).expect(422);
+    console.log('P17_T2C_FRAGMENTS eight=200 nine=422 tooLong=422 empty=200 keyword=200 unknown=422');
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P17-T11 F-01 多选商品编码 productCodes（≤200，精确）：1/2/不存在/201 项与 productMode', async () => {
+  const context = await numberingFixture();
+  try {
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,
+        source_del_flag,inventory_eligible,origin_kind)
+       VALUES('ACR-033',UUID(),'DEMO-SUPPLIER','腈纶备用款',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,1,'legacy')`,
+    );
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('DEMO-WH','DEMO-SUPPLIER','ACR-033',(SELECT id FROM master_products WHERE code='ACR-033'),2,'0.6050',0)`,
+    );
+    const stock = '/api/v1/web/lists/stock';
+    const one = await context.web.get(stock).query({ scope: 'inventory', productCodes: 'ACR-032' }).expect(200);
+    assert.equal(one.body.data.total, 1);
+    assert.equal(one.body.data.items[0].productCode, 'ACR-032');
+    const two = await context.web.get(stock).query({ scope: 'inventory', productCodes: 'ACR-032,ACR-033' }).expect(200);
+    assert.equal(two.body.data.total, 2);
+    const missing = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', productCodes: 'ACR-032,NO-SUCH' })
+      .expect(200);
+    assert.equal(missing.body.data.total, 1, '不存在的编码不放大范围');
+    // 服务端摘要/仓库条/缺口与筛选同口径。
+    assert.equal(missing.body.data.summary.productCount, 1);
+    assert.ok(missing.body.data.warehouseFacets.every((row: { productCount: number }) => row.productCount === 1));
+    // productMode 兼容任何值；未知参数仍 422。
+    await context.web.get(stock).query({ scope: 'inventory', productCodes: 'ACR-032', productMode: 'all' }).expect(200);
+    await context.web.get(stock).query({ scope: 'inventory', productCodes: 'ACR-032', productMode: 'x' }).expect(422);
+    await context.web.get(stock).query({ scope: 'inventory', productCodesX: 'ACR-032' }).expect(422);
+    // 201 项超过上限 → 中文 422 STOCK_QUERY_INVALID（不静默截断）。
+    const over = await context.web
+      .get(stock)
+      .query({ scope: 'inventory', productCodes: Array.from({ length: 201 }, (_, i) => `P-${i}`).join(',') })
+      .expect(422);
+    assert.equal(over.body.code, 'STOCK_QUERY_INVALID');
+    console.log('P17_F01 productCodes 1/2/missing/201=422 mode_all=200 unknown=422');
   } finally {
     await context.dispose();
   }

@@ -1,101 +1,386 @@
-import { Button, DatePicker, Form, Space, Tooltip } from 'antd';
-import type { FormInstance } from 'antd';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Button, DatePicker, Form, Input, InputNumber, Select, Space, Switch, Tag, Tooltip } from 'antd';
+import { InfoCircleOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
-import { OwnerSelect } from '../../components/owner-filter/owner-select';
+import { masterItemSchema, masterPageSchema, stockAsOfCopy, type MasterItem } from '@wms/contracts';
+import { request } from '../../api/client';
+import { OwnerSelect, useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
 import { AS_OF_PRESETS, presetDate, presetEnabled, type AsOfPreset } from './as-of-dates';
-import { ProductMasterField, WarehouseMasterField } from './stock-master-fields';
+import type { AsOfBasis, AsOfLayer, AsOfParams } from './as-of-keys';
+import { useWarehouseOptions } from './stock-master-fields';
 
 export interface AsOfFormValues {
   date: Dayjs;
-  warehouse?: string;
   owner?: string[];
+  warehouseCodes?: string[];
+  productModel?: string[];
+  keyword?: string;
+  layer?: AsOfLayer;
+  basis?: AsOfBasis;
   product?: string;
+  packagesMin?: number;
+  packagesMax?: number;
+  /** 界面按吨录入；提交时换算成整数克（服务端参数 weightGramsMin/Max）。 */
+  weightTonnesMin?: number;
+  weightTonnesMax?: number;
+  negativeOnly?: boolean;
 }
 
-const FIELD_WIDTH = spacing[24] * 8;
+/**
+ * 两行栅格（F-04R）：1440/1280 都不折行、不横滚，列宽按 fr 自适应；
+ * 包/吨范围各占一格，内部两个 InputNumber 有可用宽度（≥ 70px），不再出现「最…」截断。
+ */
+const ROW_ONE = '1.2fr auto 1.2fr 1.2fr 1.1fr 0.8fr 0.9fr auto';
+const ROW_TWO = '1.4fr 1fr 0.8fr 1.5fr 1.6fr auto';
+/** 包/吨范围里的单个数字框：均分可用宽度，关闭步进按钮把宽度留给输入区。 */
+const NUMBER_STYLE = { flex: '1 1 0', minWidth: 0 } as const;
 
+/** 商品名称解析：界面只显示名称/型号，内部商品编码只在 URL 与请求里定位。 */
+function useProductLabel(code?: string) {
+  const query = useQuery({
+    queryKey: ['stock-as-of-product-label', code],
+    queryFn: () => request(`/master/products/${encodeURIComponent(code!)}`, masterItemSchema),
+    enabled: Boolean(code),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return query.data?.name;
+}
+
+function productLabel(product: MasterItem): string {
+  return [product.name, product.model].filter(Boolean).join(' · ');
+}
+
+/** 商品单选：选中写商品编码；返回时按编码解析名称，界面不出现内部编码。 */
+function ProductField({ value, onChange }: { value?: string; onChange?: (value?: string) => void }) {
+  const [keyword, setKeyword] = useState('');
+  const label = useProductLabel(value);
+  const query = useQuery({
+    queryKey: ['stock-as-of-products', keyword],
+    queryFn: async () => {
+      const search = new URLSearchParams({ page: '1', pageSize: '20', status: 'active', q: keyword });
+      const page = await request(`/master/products?${search}`, masterPageSchema);
+      return page.items.map((product) => ({ value: product.code, label: productLabel(product) }));
+    },
+    enabled: keyword.trim().length > 0,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const options = useMemo(() => {
+    const list = [...(query.data ?? [])];
+    if (value && !list.some((option) => option.value === value))
+      list.unshift({ value, label: label ?? asOfCopy.summaryOwnerUnknown });
+    return list;
+  }, [query.data, value, label]);
+  return (
+    <Select<string>
+      showSearch
+      allowClear
+      aria-label={asOfCopy.product}
+      placeholder={asOfCopy.productPlaceholder}
+      value={value}
+      options={options}
+      filterOption={false}
+      loading={query.isFetching}
+      onSearch={setKeyword}
+      onChange={(next) => onChange?.(next)}
+      style={{ width: '100%' }}
+    />
+  );
+}
+
+function HintLabel({ text, hint }: { text: string; hint: string }) {
+  return (
+    <span style={{ whiteSpace: 'nowrap' }}>
+      {text}
+      <Tooltip title={hint}>
+        <InfoCircleOutlined style={{ marginInlineStart: spacing[4], opacity: 0.65 }} aria-label={hint} />
+      </Tooltip>
+    </span>
+  );
+}
+
+/**
+ * 截止库存组合筛选（P17 §4.3 / T28b / T32b）：
+ * 两行内放下截止日、快捷日、货主/仓库/型号、层、统计方式、关键词、商品、仅负库存、包/吨范围与查询。
+ * 提交即把全部条件写入 URL；重置回到今天 + 无筛选，不会扩大到别的货主。
+ */
 export function AsOfFilters(props: {
-  form: FormInstance<AsOfFormValues>;
   today: string;
-  initial: AsOfFormValues;
+  params: AsOfParams;
   busy: boolean;
   submit: (values: AsOfFormValues) => void;
+  patch: (values: Partial<AsOfParams>) => void;
   reset: () => void;
 }) {
-  const pick = (preset: AsOfPreset) => {
-    props.form.setFieldsValue({ date: dayjs(presetDate(preset, props.today)) });
-    props.form.submit();
+  // 表单按 URL 重建：条件变化（含清除单个条件）后控件永远与已生效条件一致。
+  const [form] = Form.useForm<AsOfFormValues>();
+  const warehouses = useWarehouseOptions();
+  const owners = useOwnerDirectory();
+  const productName = useProductLabel(props.params.product);
+  const initial: AsOfFormValues = {
+    date: dayjs(props.params.date),
+    owner: props.params.owner,
+    warehouseCodes: props.params.warehouseCodes,
+    productModel: props.params.productModel,
+    keyword: props.params.keyword,
+    layer: props.params.layer,
+    basis: props.params.basis,
+    product: props.params.product,
+    packagesMin: props.params.packagesMin,
+    packagesMax: props.params.packagesMax,
+    weightTonnesMin: props.params.weightGramsMin === undefined ? undefined : props.params.weightGramsMin / 1_000_000,
+    weightTonnesMax: props.params.weightGramsMax === undefined ? undefined : props.params.weightGramsMax / 1_000_000,
+    negativeOnly: props.params.negativeOnly,
   };
+  const pick = (preset: AsOfPreset) => {
+    form.setFieldsValue({ date: dayjs(presetDate(preset, props.today)) });
+    form.submit();
+  };
+  const warehouseOptions = warehouses.options;
+  const ownerName = (code: string) => owners.byCode.get(code)?.name ?? stockAsOfCopy.missingOwner;
+  const warehouseName = (code: string) =>
+    warehouseOptions.find((option) => option.value === code)?.label ?? stockAsOfCopy.missingOwner;
+  const activeChips = chips(props.params, { ownerName, warehouseName, productName });
+  const itemStyle = { marginBottom: 0, minWidth: 0 };
   return (
     <Form<AsOfFormValues>
-      form={props.form}
+      data-testid="as-of-filters"
+      form={form}
       layout="vertical"
-      initialValues={props.initial}
+      initialValues={initial}
       onFinish={props.submit}
     >
-      <Form.Item label={asOfCopy.presets} colon={false}>
-        <Space size={spacing[8]} wrap>
-          {AS_OF_PRESETS.map((preset) => (
-            <PresetButton
-              key={preset}
-              preset={preset}
-              enabled={presetEnabled(preset, props.today)}
-              onClick={() => pick(preset)}
-            />
-          ))}
-        </Space>
-      </Form.Item>
-      <div
-        style={{
-          alignItems: 'flex-end',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: spacing[16],
-          minWidth: 0,
-          width: '100%',
-        }}
-      >
+      <div data-testid="as-of-filter-row-1" style={{ ...styles.row, gridTemplateColumns: ROW_ONE }}>
         <Form.Item
           name="date"
-          label={asOfCopy.date}
-          extra={asOfCopy.dateHint}
+          label={<HintLabel text={asOfCopy.date} hint={asOfCopy.dateHint} />}
           rules={[{ required: true, message: asOfCopy.dateRequired }]}
+          style={itemStyle}
         >
           <DatePicker
             aria-label={asOfCopy.date}
             allowClear={false}
             format="YYYY-MM-DD"
             disabledDate={(day) => day.isAfter(dayjs(props.today), 'day')}
-            style={{ width: FIELD_WIDTH }}
+            style={{ width: '100%' }}
           />
         </Form.Item>
-        <div style={{ width: FIELD_WIDTH }}>
-          <WarehouseMasterField name="warehouse" initialValue={props.initial.warehouse} />
+        <div data-testid="as-of-presets" style={styles.presets}>
+          <Space size={4} wrap={false}>
+            {AS_OF_PRESETS.map((preset) => (
+              <PresetButton
+                key={preset}
+                preset={preset}
+                enabled={presetEnabled(preset, props.today)}
+                onClick={() => pick(preset)}
+              />
+            ))}
+          </Space>
         </div>
-        <Form.Item name="owner" label={asOfCopy.owner} style={{ width: spacing[24] * 10 }}>
-          <OwnerSelect aria-label={asOfCopy.owner} />
+        <Form.Item name="owner" label={asOfCopy.owner} style={itemStyle}>
+          <OwnerSelect aria-label={asOfCopy.owner} placeholder={asOfCopy.ownerPlaceholder} />
         </Form.Item>
-        <div style={{ width: FIELD_WIDTH }}>
-          <ProductMasterField name="product" initialValue={props.initial.product} />
-        </div>
-        <Space size={spacing[8]}>
-          <Button type="primary" htmlType="submit" loading={props.busy}>
-            {asOfCopy.query}
-          </Button>
+        <Form.Item name="warehouseCodes" label={asOfCopy.warehouse} style={itemStyle}>
+          <Select
+            mode="multiple"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            aria-label={asOfCopy.warehouse}
+            placeholder={asOfCopy.warehousePlaceholder}
+            loading={warehouses.query.isFetching}
+            options={warehouseOptions}
+            maxTagCount="responsive"
+            style={{ width: '100%' }}
+          />
+        </Form.Item>
+        <Form.Item name="productModel" label={asOfCopy.model} style={itemStyle}>
+          <Select
+            mode="tags"
+            allowClear
+            aria-label={asOfCopy.model}
+            placeholder={asOfCopy.modelPlaceholder}
+            tokenSeparators={[',', '，']}
+            maxTagCount="responsive"
+            style={{ width: '100%' }}
+          />
+        </Form.Item>
+        <Form.Item name="layer" label={asOfCopy.layer} style={itemStyle}>
+          <Select<AsOfLayer>
+            aria-label={asOfCopy.layer}
+            options={(['all', 'aggregate', 'bucket'] as AsOfLayer[]).map((layer) => ({
+              value: layer,
+              label: asOfCopy.layerOptions[layer],
+            }))}
+          />
+        </Form.Item>
+        <Form.Item name="basis" label={<HintLabel text={asOfCopy.basisLabel} hint={asOfCopy.basisHint} />} style={itemStyle}>
+          <Select<AsOfBasis>
+            aria-label={asOfCopy.basisLabel}
+            options={(['auto', 'recalc', 'close'] as AsOfBasis[]).map((basis) => ({
+              value: basis,
+              label: asOfCopy.basisOptions[basis],
+            }))}
+          />
+        </Form.Item>
+        <div style={styles.end}>
           <Button onClick={props.reset} disabled={props.busy}>
             {asOfCopy.reset}
           </Button>
-        </Space>
+        </div>
       </div>
+      <div data-testid="as-of-filter-row-2" style={{ ...styles.row, gridTemplateColumns: ROW_TWO, marginBlockStart: spacing[8] }}>
+        <Form.Item name="keyword" label={asOfCopy.keyword} style={itemStyle}>
+          <Input
+            allowClear
+            aria-label={asOfCopy.keyword}
+            placeholder={asOfCopy.keywordPlaceholder}
+            prefix={<SearchOutlined />}
+            onPressEnter={(event) => {
+              event.preventDefault();
+              form.submit();
+            }}
+          />
+        </Form.Item>
+        <Form.Item name="product" label={asOfCopy.product} style={itemStyle}>
+          <ProductField />
+        </Form.Item>
+        <Form.Item name="negativeOnly" label={asOfCopy.negativeOnly} valuePropName="checked" style={itemStyle}>
+          <Switch aria-label={asOfCopy.negativeOnly} />
+        </Form.Item>
+        <Form.Item label={asOfCopy.packagesRange} style={itemStyle}>
+          <div style={styles.range}>
+            <Form.Item name="packagesMin" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.packagesRange}${asOfCopy.rangeMin}`}
+                min={0}
+                precision={0}
+                placeholder="≥"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+            <span style={styles.rangeDash}>–</span>
+            <Form.Item name="packagesMax" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.packagesRange}${asOfCopy.rangeMax}`}
+                min={0}
+                precision={0}
+                placeholder="≤"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+          </div>
+        </Form.Item>
+        <Form.Item label={asOfCopy.tonnesRange} style={itemStyle}>
+          <div style={styles.range}>
+            <Form.Item name="weightTonnesMin" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.tonnesRange}${asOfCopy.rangeMin}`}
+                min={0}
+                step={0.0001}
+                placeholder="≥"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+            <span style={styles.rangeDash}>–</span>
+            <Form.Item name="weightTonnesMax" noStyle>
+              <InputNumber
+                aria-label={`${asOfCopy.tonnesRange}${asOfCopy.rangeMax}`}
+                min={0}
+                step={0.0001}
+                placeholder="≤"
+                controls={false}
+                style={NUMBER_STYLE}
+              />
+            </Form.Item>
+          </div>
+        </Form.Item>
+        <div style={styles.end}>
+          <Button type="primary" htmlType="submit" loading={props.busy}>
+            {asOfCopy.query}
+          </Button>
+        </div>
+      </div>
+      {activeChips.length > 0 && (
+        <div data-testid="as-of-chips" style={styles.chips}>
+          {activeChips.map((chip) => (
+            <Tag key={chip.key} closable onClose={() => props.patch(chip.clear)}>
+              {chip.label}
+            </Tag>
+          ))}
+          <Button type="link" size="small" onClick={props.reset} data-testid="as-of-chips-clear">
+            {asOfCopy.clearFilters}
+          </Button>
+        </div>
+      )}
     </Form>
   );
 }
 
+interface Chip {
+  key: string;
+  label: string;
+  clear: Partial<AsOfParams>;
+}
+
+function chips(
+  params: AsOfParams,
+  names: { ownerName: (code: string) => string; warehouseName: (code: string) => string; productName?: string },
+): Chip[] {
+  const list: Chip[] = [];
+  for (const code of params.owner)
+    list.push({ key: `owner-${code}`, label: names.ownerName(code), clear: { owner: params.owner.filter((item) => item !== code) } });
+  for (const code of params.warehouseCodes)
+    list.push({
+      key: `warehouse-${code}`,
+      label: names.warehouseName(code),
+      clear: { warehouseCodes: params.warehouseCodes.filter((item) => item !== code) },
+    });
+  for (const model of params.productModel)
+    list.push({
+      key: `model-${model}`,
+      label: `型号 ${model}`,
+      clear: { productModel: params.productModel.filter((item) => item !== model) },
+    });
+  if (params.product)
+    list.push({
+      key: 'product',
+      label: `商品 ${names.productName ?? stockAsOfCopy.missingProduct}`,
+      clear: { product: undefined },
+    });
+  if (params.keyword) list.push({ key: 'keyword', label: `关键词 ${params.keyword}`, clear: { keyword: undefined } });
+  if (params.warehouse) list.push({ key: 'warehouse-text', label: asOfCopy.warehouseText(params.warehouse), clear: { warehouse: undefined } });
+  if (params.layer !== 'all') list.push({ key: 'layer', label: asOfCopy.layerOptions[params.layer], clear: { layer: 'all' } });
+  if (params.basis !== 'auto')
+    list.push({ key: 'basis', label: asOfCopy.basisOptions[params.basis], clear: { basis: 'auto' } });
+  if (params.packagesMin !== undefined || params.packagesMax !== undefined)
+    list.push({
+      key: 'packages-range',
+      label: `${asOfCopy.packagesRange} ${params.packagesMin ?? '不限'}–${params.packagesMax ?? '不限'}`,
+      clear: { packagesMin: undefined, packagesMax: undefined },
+    });
+  if (params.weightGramsMin !== undefined || params.weightGramsMax !== undefined)
+    list.push({
+      key: 'weight-range',
+      label: `${asOfCopy.tonnesRange} ${params.weightGramsMin === undefined ? '不限' : params.weightGramsMin / 1_000_000}–${
+        params.weightGramsMax === undefined ? '不限' : params.weightGramsMax / 1_000_000
+      } 吨`,
+      clear: { weightGramsMin: undefined, weightGramsMax: undefined },
+    });
+  if (params.negativeOnly) list.push({ key: 'negative', label: asOfCopy.negativeOnly, clear: { negativeOnly: false } });
+  return list;
+}
+
 function PresetButton({ preset, enabled, onClick }: { preset: AsOfPreset; enabled: boolean; onClick: () => void }) {
   const button = (
-    <Button size="small" disabled={!enabled} onClick={onClick}>
+    <Button size="small" disabled={!enabled} onClick={onClick} style={styles.presetButton}>
       {asOfCopy.preset[preset]}
     </Button>
   );
@@ -106,3 +391,13 @@ function PresetButton({ preset, enabled, onClick }: { preset: AsOfPreset; enable
     </Tooltip>
   );
 }
+
+const styles = {
+  row: { alignItems: 'end', columnGap: spacing[8], display: 'grid', minWidth: 0, width: '100%' },
+  presets: { alignSelf: 'end', display: 'flex', minWidth: 0, paddingBlockEnd: spacing[4] },
+  presetButton: { paddingInline: spacing[8] },
+  end: { alignSelf: 'end', display: 'flex', justifyContent: 'flex-end', minWidth: 0 },
+  range: { alignItems: 'center', display: 'flex', minWidth: 0, width: '100%' },
+  rangeDash: { opacity: 0.5, paddingInline: spacing[4] },
+  chips: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[8], marginBlockStart: spacing[16] },
+} as const;

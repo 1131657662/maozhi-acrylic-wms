@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import type { ExceptionPackageQuery } from '@wms/contracts';
 import {
   createExceptionPackage,
   listExceptionPackages,
@@ -276,6 +277,80 @@ test('P3-0e 异常包：纯台账零库存副作用、校验、作废留痕与�
     await accounts.dispose();
     assert.equal((await fingerprint(db))?.stockRows, before?.stockRows);
     console.log('P3_0E_EXCEPTION zero_stock_side_effect=true validations=5 void=audit role_guard=pass');
+  } finally {
+    await dispose();
+  }
+});
+
+test('P17-E1 异常包台账日期/货主/仓库/原因/关键词/状态筛选：有效包数与筛选条数独立', async () => {
+  const { db, dispose } = await fixture();
+  try {
+    const product = await productIdentity(db);
+    const before = await fingerprint(db);
+    const base = {
+      ownerCode: product.owner_code,
+      warehouseCode: 'DEMO-WH',
+      productCode: 'ACR-032',
+      remark: null,
+    };
+    const first = await createExceptionPackage(
+      db,
+      { ...base, packages: 2, reason: 'damaged', businessDate: '2026-01-01' },
+      randomUUID(),
+      actor,
+    );
+    await createExceptionPackage(
+      db,
+      { ...base, packages: 3, reason: 'wet', businessDate: today },
+      randomUUID(),
+      actor,
+    );
+    const voided = await createExceptionPackage(
+      db,
+      { ...base, packages: 5, reason: 'contaminated', businessDate: today },
+      randomUUID(),
+      actor,
+    );
+    await voidExceptionPackage(db, voided.id, { reason: 'P17 作废核对' }, randomUUID(), actor);
+    type PackageFilters = Omit<
+      Partial<ExceptionPackageQuery>,
+      'page' | 'pageSize' | 'sortBy' | 'direction'
+    >;
+    const list = ({ productKeyword = '', ...extra }: PackageFilters = {}) =>
+      listExceptionPackages(db, {
+        page: 1,
+        pageSize: 20,
+        productKeyword,
+        sortBy: 'date',
+        direction: 'desc',
+        ...extra,
+      });
+    const all = await list();
+    assert.equal(all.total, 3, '当前筛选条数含已作废');
+    assert.equal(all.summary.packages, 5, '有效包数只计未作废行 2+3');
+    assert.deepEqual(Object.keys(all.summary), ['packages'], '不提供状态分布，也不得由当前页推算');
+    assert.equal('activeCount' in all.summary || 'voidedCount' in all.summary, false);
+    const active = await list({ status: 'active' });
+    assert.equal(active.total, 2);
+    assert.equal(active.summary.packages, 5);
+    const voidedTab = await list({ status: 'voided' });
+    assert.equal(voidedTab.total, 1);
+    assert.equal(voidedTab.summary.packages, 0, '已作废页签有效包数为 0');
+    assert.equal(voidedTab.items[0]?.voidReason, 'P17 作废核对');
+    assert.equal((await list({ reason: 'damaged' })).total, 1);
+    assert.equal((await list({ reason: 'damaged' })).summary.packages, 2);
+    const range = await list({ dateFrom: '2026-01-02' });
+    assert.equal(range.total, 2);
+    assert.equal(range.summary.packages, 3, '范围内有效包数仍排除已作废行');
+    const early = await list({ dateTo: '2026-01-01' });
+    assert.equal(early.total, 1);
+    assert.equal(early.items[0]?.id, first.id);
+    assert.equal((await list({ ownerCode: product.owner_code })).total, 3);
+    assert.equal((await list({ warehouseCode: 'DEMO-WH' })).total, 3);
+    assert.equal((await list({ productKeyword: 'ACR-032' })).total, 3);
+    assert.equal((await list({ productKeyword: '不存在的商品' })).total, 0);
+    assert.deepEqual(await fingerprint(db), before, '异常包筛选/作废不改库存与流水');
+    console.log('P17_E1 filters=6 total=3 active=2 voided=1 valid_packages=5 voided_packages=0 no_status_distribution');
   } finally {
     await dispose();
   }

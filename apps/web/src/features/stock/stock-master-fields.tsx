@@ -29,10 +29,12 @@ export function WarehouseMasterField({
   name,
   initialValue,
   clearLegacy,
+  width = 200,
 }: {
   name: string;
   initialValue?: string;
   clearLegacy?: string;
+  width?: number;
 }) {
   const form = Form.useFormInstance();
   const { query, options } = useWarehouseOptions();
@@ -44,6 +46,7 @@ export function WarehouseMasterField({
       showSearch
       allowClear
       options={options}
+      width={width}
       fieldProps={{
         loading: query.isFetching,
         optionFilterProp: 'label',
@@ -60,16 +63,19 @@ export function ProductMasterField({
   name,
   initialValue,
   clearLegacy,
+  width = 220,
 }: {
   name: string;
   initialValue?: string;
   clearLegacy?: string;
+  width?: number;
 }) {
   const form = Form.useFormInstance();
   return (
     <ProFormSelect
       name={name}
       label="商品"
+      width={width}
       initialValue={initialValue}
       showSearch
       allowClear

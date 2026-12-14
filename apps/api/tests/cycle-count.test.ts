@@ -15,6 +15,7 @@ import { cycleCountLines, getCycleCount, listCycleCounts } from '../src/features
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
 import { seedDemo } from '../src/db/seed-test.ts';
 import { stockReadTable } from '../src/db/schema-support.ts';
+import { insertStockRows } from '../../../scripts/stock-fixture.ts';
 
 const today = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
@@ -312,6 +313,147 @@ test('P3-0e F4：预览阻断商品失效与当前月关账；post 均 409 零�
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), journalBefore);
     await db.run('DELETE FROM accounting_periods WHERE period=?', [period]);
     console.log('P3_0E_F4 blockers=product_invalid+period_closed post=409 zero_write');
+  } finally {
+    await dispose();
+  }
+});
+
+test('P17-D1 循环盘点 8 行/已录 4/差异 2：未盘筛 4、差异筛 2；统计与回写恒为整单', async () => {
+  const { db, dispose } = await fixture();
+  try {
+    const codes = ['P17-CYC-A', 'P17-CYC-B', 'P17-CYC-C', 'P17-CYC-D', 'P17-CYC-E', 'P17-CYC-F', 'P17-CYC-G', 'P17-CYC-H'];
+    for (const code of codes) await addProduct(db, code);
+    await insertStockRows(
+      db,
+      codes.map((code) => ({ warehouseCode: 'DEMO-WH', productCode: code, packages: 2, tonnes: '0.6050' })),
+    );
+    const created = await createCycleCount(
+      db,
+      { warehouseCode: 'DEMO-WH', cycleType: 'monthly', scopeKind: 'products', productCodes: codes, businessDate: today },
+      id(),
+      actor,
+    );
+    assert.equal(created.lineCount, 8);
+    assert.equal(created.recordedCount, 0);
+    assert.equal(created.unrecordedCount, 8);
+    const all = await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '' });
+    assert.equal(all.filteredTotal, 8);
+    assert.equal(
+      (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '', filter: 'unrecorded' }))
+        .filteredTotal,
+      8,
+    );
+    assert.equal(
+      (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '', filter: 'changed' }))
+        .filteredTotal,
+      0,
+    );
+    const byProduct = new Map(all.items.map((line) => [line.productCode, line]));
+    const readings: [string, { packages: number; weightGrams: number }][] = [
+      ['P17-CYC-A', { packages: 3, weightGrams: 907_500 }],
+      ['P17-CYC-B', { packages: 1, weightGrams: 302_500 }],
+      ['P17-CYC-C', { packages: 2, weightGrams: 605_000 }],
+      ['P17-CYC-D', { packages: 2, weightGrams: 605_000 }],
+    ];
+    for (const [code, actual] of readings)
+      await saveCycleReading(db, {
+        id: created.id,
+        input: {
+          ownerCode: byProduct.get(code)!.ownerCode,
+          productCode: code,
+          actual,
+          expectedRevision: 0,
+        },
+        key: id(),
+        actor,
+      });
+    const header = await getCycleCount(db, created.id);
+    assert.deepEqual(
+      [header.lineCount, header.recordedCount, header.unrecordedCount, header.changedCount],
+      [8, 4, 4, 2],
+      '筛选不改变整单统计',
+    );
+    const unrecorded = await cycleCountLines(db, created.id, {
+      page: 1,
+      pageSize: 20,
+      keyword: '',
+      filter: 'unrecorded',
+    });
+    assert.deepEqual(
+      unrecorded.items.map((line) => line.productCode),
+      ['P17-CYC-E', 'P17-CYC-F', 'P17-CYC-G', 'P17-CYC-H'],
+    );
+    assert.equal(unrecorded.filteredTotal, 4);
+    const changed = await cycleCountLines(db, created.id, {
+      page: 1,
+      pageSize: 20,
+      keyword: '',
+      filter: 'changed',
+    });
+    assert.deepEqual(
+      changed.items.map((line) => [line.productCode, line.packagesDelta]),
+      [
+        ['P17-CYC-A', 1],
+        ['P17-CYC-B', -1],
+      ],
+      '净差异不能替代差异行数',
+    );
+    assert.equal(changed.filteredTotal, 2);
+    assert.equal(
+      (
+        await cycleCountLines(db, created.id, {
+          page: 1,
+          pageSize: 20,
+          keyword: 'P17-CYC-E',
+          filter: 'unrecorded',
+        })
+      ).filteredTotal,
+      1,
+      'keyword 与 filter 同时生效',
+    );
+    for (const code of ['P17-CYC-E', 'P17-CYC-F', 'P17-CYC-G', 'P17-CYC-H'])
+      await saveCycleReading(db, {
+        id: created.id,
+        input: {
+          ownerCode: byProduct.get(code)!.ownerCode,
+          productCode: code,
+          actual: { packages: 2, weightGrams: 605_000 },
+          expectedRevision: 0,
+        },
+        key: id(),
+        actor,
+      });
+    const preview = await cycleCountPreview(db, created.id);
+    assert.deepEqual(preview.blockers, []);
+    assert.equal(preview.cycleCount.lineCount, 8);
+    assert.equal(preview.cycleCount.recordedCount, 8);
+    assert.equal(preview.cycleCount.changedCount, 2);
+    const posted = await postCycleCount(db, {
+      id: created.id,
+      input: { expectedToken: preview.token, expectedRevision: preview.cycleCount.revision, reason: 'P17 整单回写' },
+      key: id(),
+      actor,
+    });
+    assert.equal(posted.status, 'completed');
+    const journals = await db.all(
+      `SELECT j.product_code,j.packages_delta FROM stock_journal j
+       JOIN inventory_operations o ON o.id=j.operation_id
+       WHERE o.operation_type='stocktake.post' AND o.target_id=? ORDER BY j.product_code`,
+      [created.id],
+    );
+    assert.deepEqual(
+      journals.map((row) => [row.product_code, Number(row.packages_delta)]),
+      [
+        ['P17-CYC-A', 1],
+        ['P17-CYC-B', -1],
+      ],
+      '筛选不改变回写范围：只写两条差异行',
+    );
+    assert.equal(
+      (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '', filter: 'all' })).filteredTotal,
+      8,
+    );
+    console.log('P17_D1 lines=8 recorded=4 unrecorded_filter=4 changed_filter=2 whole=8/4/4/2 post_rows=2');
   } finally {
     await dispose();
   }

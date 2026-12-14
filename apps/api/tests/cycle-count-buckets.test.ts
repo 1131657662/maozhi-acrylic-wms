@@ -156,6 +156,25 @@ test('P3-0e 循环盘点（件重桶层）：完整桶键抽盘、只暂停抽�
       key: randomUUID(),
       actor,
     });
+    // P17-8：桶层明细支持未盘/差异筛选；整单统计与回写范围不变。
+    const unrecordedBuckets = await cycleCountLines(db, created.id, {
+      page: 1,
+      pageSize: 20,
+      keyword: '',
+      filter: 'unrecorded',
+    });
+    assert.equal(unrecordedBuckets.filteredTotal, 1);
+    assert.equal(unrecordedBuckets.items[0]!.bucket?.pieceWeightGrams, 306000);
+    const changedBuckets = await cycleCountLines(db, created.id, {
+      page: 1,
+      pageSize: 20,
+      keyword: '',
+      filter: 'changed',
+    });
+    assert.equal(changedBuckets.filteredTotal, 1);
+    assert.equal(changedBuckets.items[0]!.bucket?.pieceWeightGrams, 305500);
+    const filteredCycle = (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '' })).items;
+    assert.equal(filteredCycle.length, 2, '整单行数不因筛选减少');
     const otherLine = (await cycleCountLines(db, created.id, { page: 1, pageSize: 20, keyword: '' })).items.find(
       (item) => item.bucket?.pieceWeightGrams === 306000,
     )!;

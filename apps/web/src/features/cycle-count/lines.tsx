@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Tag } from 'antd';
+import { App, Button, Segmented, Tag, Typography } from 'antd';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
 import { tonnes, type CycleCountLine, type CycleCountRow } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
@@ -223,32 +223,90 @@ function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean
   ];
 }
 
+export type CycleLineFilter = 'all' | 'unrecorded' | 'changed';
+
+function sameLine(a: CycleCountLine, b: CycleCountLine) {
+  return lineKey(a) === lineKey(b);
+}
+
 export function CycleCountLines({
   id,
-  layer,
+  row,
   editable,
 }: {
   id: string;
-  layer: CycleCountRow['inventoryLayer'];
+  row: CycleCountRow;
   editable: boolean;
 }) {
+  const { message } = App.useApp();
   const [params, setParams] = useState({ page: '1', pageSize: '50' });
-  const query = useQuery(cycleCountKeys.lines(id, params));
+  const [filter, setFilter] = useState<CycleLineFilter>('all');
+  const query = useQuery(
+    cycleCountKeys.lines(id, { ...params, ...(filter === 'all' ? {} : { filter }) }),
+  );
   const [editing, setEditing] = useState<CycleCountLine | null>(null);
   if (query.error) return <RequestError error={query.error} retry={query.refetch} />;
-  const bucket = layer === 'bucket';
+  const bucket = row.inventoryLayer === 'bucket';
+  const unit = bucket ? copy.detail.unitBucket : copy.detail.unitLine;
+  const rows = query.data?.items ?? [];
+  const unrecorded = Math.max(row.lineCount - row.recordedCount, 0);
+  const shown = query.data?.filteredTotal ?? rows.length;
+  const header = (
+    <div className="cycle-lines-header">
+      <span>
+        <Typography.Text strong>{copy.detail.lines}</Typography.Text>
+        <Typography.Text type="secondary" style={{ marginInlineStart: 8 }}>
+          {copy.detail.linesShown(shown, row.lineCount, unit)}
+        </Typography.Text>
+      </span>
+      <span data-testid="cycle-line-filter">
+        <Segmented
+          size="small"
+          value={filter}
+          options={[
+            { label: `${copy.detail.filterAll} ${row.lineCount}`, value: 'all' },
+            { label: `${copy.detail.filterUnrecorded} ${unrecorded}`, value: 'unrecorded' },
+            { label: `${copy.detail.filterChanged} ${row.changedCount}`, value: 'changed' },
+          ]}
+          onChange={(value) => {
+            setFilter(value as CycleLineFilter);
+            setParams((previous) => ({ ...previous, page: '1' }));
+          }}
+        />
+      </span>
+    </div>
+  );
+  function advance(from: CycleCountLine) {
+    const index = rows.findIndex((line) => sameLine(line, from));
+    const ordered = [...rows.slice(index + 1), ...rows.slice(0, Math.max(index, 0))];
+    const next = ordered.find((line) => !line.actual && !sameLine(line, from));
+    if (next) {
+      setEditing(next);
+      return;
+    }
+    setEditing(null);
+    setFilter('unrecorded');
+    void message.info(copy.detail.nextMissing);
+  }
+  function afterSave(advanceRequested: boolean) {
+    if (!advanceRequested || !editing) {
+      setEditing(null);
+      return;
+    }
+    advance(editing);
+  }
   return (
     <>
       <div style={{ minWidth: 0, overflow: 'hidden' }}>
         <ProTable<CycleCountLine>
           rowKey={lineKey}
           className="cycle-count-detail"
-          headerTitle={copy.detail.lines}
+          headerTitle={header}
           search={false}
           options={false}
           tableLayout="fixed"
           scroll={{ x: bucket ? 1120 : 960 }}
-          dataSource={query.data?.items ?? []}
+          dataSource={rows}
           loading={query.isFetching}
           columns={bucket ? bucketColumns(setEditing, editable) : aggregateColumns(setEditing, editable)}
           pagination={{
@@ -264,9 +322,21 @@ export function CycleCountLines({
       </div>
       {editing &&
         (bucket ? (
-          <CycleBucketReadingDrawer id={id} line={editing} onClose={() => setEditing(null)} />
+          <CycleBucketReadingDrawer
+            key={lineKey(editing)}
+            id={id}
+            line={editing}
+            onClose={() => setEditing(null)}
+            onSaved={afterSave}
+          />
         ) : (
-          <CycleReadingDrawer id={id} line={editing} onClose={() => setEditing(null)} />
+          <CycleReadingDrawer
+            key={lineKey(editing)}
+            id={id}
+            line={editing}
+            onClose={() => setEditing(null)}
+            onSaved={afterSave}
+          />
         ))}
     </>
   );

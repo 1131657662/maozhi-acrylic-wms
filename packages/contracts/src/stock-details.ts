@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { ownerCodesSchema } from './owner-filter.ts';
 import { WEB_LIST_PAGE_SIZES } from './list-display.ts';
 import { stockAgingBucketsSchema, stockOverviewMovementSchema } from './stock-overview.ts';
-import { webStockQuantitySchema, webStockRowSchema } from './web-list.ts';
+import { webStockQuantitySchema } from './web-list.ts';
+import { webStockQueryRowSchema } from './web-list-query.ts';
 
 /**
  * P6-5 仓库/商品库存详情（只读）：两个接口均返回同一只读快照的 asOf/watermark，
@@ -11,6 +12,9 @@ import { webStockQuantitySchema, webStockRowSchema } from './web-list.ts';
  */
 const integer = z.number().int().safe();
 const count = integer.nonnegative();
+/** P17（§5.8/§2-24）：计数可失败，失败时 `total=null` 且不得用本页行数伪装总数。 */
+const countStatus = z.enum(['ok', 'unavailable']);
+const gapQuantity = z.strictObject({ packages: count, weightGrams: count });
 const paging = {
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce
@@ -32,6 +36,15 @@ export type StockWarehouseDetailQuery = z.infer<typeof stockWarehouseDetailQuery
 /** 仓库详情：KPI/store totals 为全仓 + 当前筛选；pageSubtotal/layerSubtotal 只含当前页。 */
 export const stockWarehouseDetailSchema = z.strictObject({
   warehouse: z.strictObject({ code: z.string(), name: z.string(), active: z.boolean() }),
+  /**
+   * P17：行数计数状态。`total=null` 表示计数失败（`status='unavailable'`），
+   * 页面显示「总数暂不可用」+ 重试，仍保留本页 items/pageSubtotal。
+   */
+  counts: z.strictObject({
+    status: countStatus,
+    total: count.nullable(),
+    retryable: z.boolean(),
+  }),
   totals: z.strictObject({
     onHand: webStockQuantitySchema,
     pending: webStockQuantitySchema,
@@ -40,7 +53,8 @@ export const stockWarehouseDetailSchema = z.strictObject({
     ownerCount: count,
     aging: stockAgingBucketsSchema,
   }),
-  items: z.array(webStockRowSchema),
+  /** P17：仓库详情行与查询行同口径（含业务编码与行级缺口字段）。 */
+  items: z.array(webStockQueryRowSchema),
   pageSubtotal: webStockQuantitySchema,
   layerSubtotal: z.strictObject({
     aggregate: webStockQuantitySchema,
@@ -68,6 +82,9 @@ export const stockProductWarehouseRowSchema = z.strictObject({
   available: webStockQuantitySchema,
   aging: stockAgingBucketsSchema,
   lastMovementAt: z.iso.datetime().nullable(),
+  /** P17：单仓缺口（本仓待发超过本仓在库的包/吨），净可发为正也要提示。 */
+  hasGap: z.boolean(),
+  gap: gapQuantity,
 });
 /** 件重桶明细只含实桶（is_shadow=0）；不返回 batchId/UUID。 */
 export const stockProductBucketRowSchema = z.strictObject({
@@ -109,13 +126,19 @@ export const stockProductDetailSchema = z.strictObject({
     available: webStockQuantitySchema,
     warehouseCount: count,
     aging: stockAgingBucketsSchema,
+    /** P17：有缺口的仓库数（跨仓净额为正也照实提示）。 */
+    gapWarehouseCount: count,
+    gap: gapQuantity,
   }),
   warehouses: z.array(stockProductWarehouseRowSchema),
   buckets: z.array(stockProductBucketRowSchema),
-  bucketTotal: count,
+  /** P17：`bucketCountStatus='unavailable'` 时 `bucketTotal=null`、`bucketTruncated=false`。 */
+  bucketTotal: count.nullable(),
+  bucketCountStatus: countStatus,
   bucketTruncated: z.boolean(),
   pendingOutbound: z.array(stockProductPendingRowSchema),
-  pendingTotal: count,
+  pendingTotal: count.nullable(),
+  pendingCountStatus: countStatus,
   pendingTruncated: z.boolean(),
   /** 仓库分布当前页合计（全商品合计见 totals）。 */
   pageSubtotal: webStockQuantitySchema,

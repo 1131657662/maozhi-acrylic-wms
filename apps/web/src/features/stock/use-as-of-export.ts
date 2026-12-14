@@ -3,12 +3,15 @@ import { z } from 'zod';
 import { stockAsOfCopy } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { WEB_REQUEST_TIMEOUT_MS } from '../../text';
-import { asOfExportSearch, type AsOfParams } from './as-of-keys';
+import { asOfCopy } from './as-of-copy';
+import { asOfExportSearch, type AsOfFormat, type AsOfLayout, type AsOfParams } from './as-of-keys';
 
-export type AsOfFormat = 'xlsx' | 'csv';
 export interface AsOfExportInput {
   params: AsOfParams;
   format: AsOfFormat;
+  layout?: AsOfLayout;
+  /** 与预览同一版本令牌；提供时服务端校验，范围变化返回 409。 */
+  versionToken?: string;
 }
 
 const failureSchema = z.object({ message: z.string(), traceId: z.string().optional() });
@@ -17,10 +20,12 @@ export function useAsOfExport() {
   return useMutation({ mutationFn: (input: AsOfExportInput) => downloadAsOf(input) });
 }
 
-/** 导出是 GET 直链下载：以当前截止条件请求文件，失败时按普通请求错误展示中文原因。 */
-export async function downloadAsOf({ params, format }: AsOfExportInput): Promise<void> {
-  const search = asOfExportSearch(params);
-  search.set('format', format);
+/**
+ * 导出是 GET 直链下载：范围条件与预览一致，并带上预览返回的版本令牌。
+ * 令牌失效（409）必须提示重新查询，不能静默下载旧结果。
+ */
+export async function downloadAsOf({ params, format, layout, versionToken }: AsOfExportInput): Promise<void> {
+  const search = asOfExportSearch(params, { format, layout, versionToken });
   const response = await send(search);
   if (!response.ok) throw await failure(response);
   saveBlob(await response.blob(), exportName(response.headers.get('content-disposition'), params.date, format));
@@ -38,7 +43,9 @@ async function send(search: URLSearchParams): Promise<Response> {
   }
 }
 
-async function failure(response: Response): Promise<ApiError> {
+async function failure(response: Response): Promise<Error> {
+  // 版本令牌失效：服务端 409 的中文说明会被统一错误映射替换，这里按业务口径单独提示。
+  if (response.status === 409) return new Error(asOfCopy.exportAction.staleDownload);
   const body = failureSchema.safeParse(await response.json().catch(() => null));
   return new ApiError(
     body.success ? body.data.message : '',
@@ -50,7 +57,7 @@ async function failure(response: Response): Promise<ApiError> {
   );
 }
 
-/** 文件名优先取服务端附件名（中文已编码），缺失时按「截止库存_截止日.格式」回退。 */
+/** 文件名优先取服务端附件名（中文已编码，含范围/款数/行数/生成时刻），缺失时按「截止库存_截止日.格式」回退。 */
 export function exportName(header: string | null, date: string, format: AsOfFormat): string {
   const encoded = header ? /filename\*=UTF-8''([^;]+)/i.exec(header) : null;
   if (encoded?.[1]) return decodeURIComponent(encoded[1]);

@@ -3,6 +3,7 @@ import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { e2eDatabase, post } from './inventory-helpers';
+import { masterOption } from './master-search-helpers';
 import { countCell, takeFor } from './stocktake-helpers';
 
 const contextPrefix = () => `E2E-CTX-${randomUUID().slice(0, 8)}`;
@@ -96,6 +97,85 @@ test('F06 复制带筛选和页码的 URL 直接恢复', async ({ page, context 
     await opened.close();
   } finally {
     await db.run('DELETE FROM stocktakes WHERE number LIKE ?', [`${prefix}-%`]);
+    await db.close();
+  }
+});
+
+test('P17 新建盘点：1440 两列/1280 单列、确认抽屉 Esc 与未保存确认层', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  try {
+    const cell = await countCell(db);
+    await page.goto('/stocktakes/new');
+    await page.getByLabel('盘点仓库', { exact: true }).fill(cell.warehouseCode);
+    await masterOption(page, cell.name, cell.warehouseCode).click();
+
+    // 1440×960：左表单 + 右整仓影响/核对两列；右栏不遮挡主操作；页面零横滚。
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const formCard = page.locator('.stocktake-create-grid > .ant-card').first();
+    const impactPanel = page.locator('.stocktake-create-grid > .stocktake-impact-panel');
+    const wide = await Promise.all([formCard.boundingBox(), impactPanel.boundingBox()]);
+    expect(wide[0] && wide[1]).toBeTruthy();
+    expect(Math.abs(wide[1]!.y - wide[0]!.y)).toBeLessThan(2);
+    expect(wide[1]!.x).toBeGreaterThanOrEqual(wide[0]!.x + wide[0]!.width - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    const submitButton = page.getByRole('button', { name: '核对并开始盘点', exact: true });
+    await expect(submitButton).toBeVisible();
+    const submitBox = await submitButton.boundingBox();
+    expect(submitBox!.x + submitBox!.width).toBeLessThanOrEqual(wide[1]!.x);
+    await page.screenshot({
+      path: '.local/evidence/p17/p22c-stocktake-new-1440.png',
+      fullPage: true,
+      animations: 'disabled',
+    });
+
+    // 1280×800：单列（右栏落到表单下方）且不溢出、页面零横滚。
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect
+      .poll(
+        async () => {
+          const [card, panel] = await Promise.all([formCard.boundingBox(), impactPanel.boundingBox()]);
+          return card && panel ? panel.y - (card.y + card.height) : -1;
+        },
+        { timeout: 5000 },
+      )
+      .toBeGreaterThanOrEqual(-2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({
+      path: '.local/evidence/p17/p22c-stocktake-new-1280.png',
+      fullPage: true,
+      animations: 'disabled',
+    });
+
+    // 确认抽屉行为不变：Esc 取消不建单，表单与已选仓库保留。
+    await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText(cell.name);
+    await expect(drawer).toContainText('聚合层');
+    await expect(drawer).toContainText('明盘');
+    await expect(drawer).toContainText('全部商品');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL('/stocktakes/new');
+    await expect(page.getByTestId('stocktake-create-check')).toContainText(cell.name);
+
+    // 未保存确认层：脏表单离开时显式点「放弃修改」，再断言导航与 DB 计数。
+    await page.getByRole('button', { name: '返回盘点列表' }).click();
+    const abandon = page.getByRole('button', { name: '放弃修改', exact: true });
+    await expect(abandon).toBeVisible();
+    await abandon.click();
+    await expect(page).toHaveURL('/stocktakes');
+    expect(
+      Number((await db.get('SELECT COUNT(*) AS n FROM stocktakes WHERE warehouse_code=?', [cell.warehouseCode]))?.n),
+    ).toBe(0);
+    console.log(
+      'P17_START_CONFIRM',
+      JSON.stringify({ twoColumns: true, narrowSingle: true, escClosed: true, abandonLeave: true, created: 0 }),
+    );
+  } finally {
     await db.close();
   }
 });

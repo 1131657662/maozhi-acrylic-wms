@@ -8,6 +8,8 @@ export const cycleTypeSchema = z.enum(['weekly', 'monthly', 'quarterly']);
 export const cycleCountScopeKindSchema = z.enum(['area', 'products', 'sample']);
 export const cycleCountStatusSchema = z.enum(['counting', 'completed', 'voided']);
 export const cycleCountLayerSchema = z.enum(['aggregate', 'bucket']);
+/** 明细读数筛选（P17-8）：服务端分页前过滤，整单统计与回写范围不变。 */
+export const cycleCountReadingFilterSchema = z.enum(['all', 'unrecorded', 'changed']);
 export const CYCLE_COUNT_MAX_PRODUCTS = 200;
 export const CYCLE_COUNT_MAX_LINES = 2_000;
 export const cycleTypeLabels = { weekly: '周盘', monthly: '月盘', quarterly: '季盘' } as const;
@@ -62,6 +64,8 @@ export const cycleCountRowSchema = z.strictObject({
   revision: integer.nonnegative(),
   lineCount: integer.nonnegative(),
   recordedCount: integer.nonnegative(),
+  /** 整单未盘行数 = lineCount − recordedCount；不受明细筛选影响。 */
+  unrecordedCount: integer.nonnegative().optional(),
   changedCount: integer.nonnegative(),
   lockedCellCount: integer.nonnegative(),
   snapshotPackages: integer.nonnegative(),
@@ -113,6 +117,7 @@ export const cycleCountQuerySchema = z.strictObject({
   dateFrom: businessDateSchema.optional(),
   dateTo: businessDateSchema.optional(),
   keyword: z.string().trim().max(80).default(''),
+  filter: cycleCountReadingFilterSchema.optional(),
 });
 /**
  * P6-4 只读精确行查询：聚合层按 ownerCode+productCode，桶层再加完整桶键。
@@ -128,7 +133,10 @@ export const cycleCountLineKeyQuerySchema = z.strictObject({
 export const cycleCountListSchema = z.strictObject({ items: z.array(cycleCountRowSchema), total: integer.nonnegative() });
 export const cycleCountLinesSchema = z.strictObject({
   items: z.array(cycleCountLineSchema),
+  /** 兼容旧字段：当前筛选下的行数（含 keyword/filter）。 */
   total: integer.nonnegative(),
+  /** 当前筛选（keyword + filter）命中行数；整单统计仍用详情字段。 */
+  filteredTotal: integer.nonnegative(),
 });
 export const createCycleCountSchema = z.strictObject({
   warehouseCode: code,

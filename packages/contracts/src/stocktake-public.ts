@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { stocktakeSchema, stocktakeLineSchema, stocktakePreviewSchema } from './stocktake.ts';
+import {
+  stocktakeSchema,
+  stocktakeLineSchema,
+  stocktakePreviewSchema,
+  stocktakeInProgressSummarySchema,
+} from './stocktake.ts';
 import { discoveryListSchema } from './stocktake-discovery.ts';
 
 export const hiddenStocktakeSchema = stocktakeSchema
@@ -44,10 +49,17 @@ export const publicStocktakeLineSchema = z.discriminatedUnion('visibility', [
   hiddenStocktakeLineSchema,
   visibleStocktakeLineSchema,
 ]);
-export const publicStocktakeListSchema = z.object({ items: z.array(publicStocktakeSchema), total: z.number().int() });
+export const publicStocktakeListSchema = z.object({
+  items: z.array(publicStocktakeSchema),
+  /** 计数失败时省略（总数未知），保留本页并允许重试。 */
+  total: z.number().int().optional(),
+  countStatus: z.enum(['ok', 'unavailable']).default('ok'),
+  inProgressSummary: stocktakeInProgressSummarySchema,
+});
 export const publicStocktakeLinesSchema = z.object({
   items: z.array(publicStocktakeLineSchema),
   total: z.number().int(),
+  filteredTotal: z.number().int(),
 });
 export const publicStocktakePreviewSchema = stocktakePreviewSchema.extend({ stocktake: visibleStocktakeSchema });
 export const publicStocktakeDetailSchema = z.discriminatedUnion('visibility', [

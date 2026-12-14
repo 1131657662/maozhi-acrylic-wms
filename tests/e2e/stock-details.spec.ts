@@ -4,7 +4,7 @@ import {
   stockProductDetailSchema,
   stockWarehouseDetailSchema,
   tonnes,
-  webStockListSchema,
+  webStockQueryListSchema,
 } from '@wms/contracts';
 import { test } from './list-test';
 
@@ -34,13 +34,7 @@ test('P65 两个隐藏详情路由：计数 40/15/23/7，侧栏无入口，404 �
   await expect(page.getByRole('button', { name: '返回库存查询' })).toBeVisible();
 });
 
-test('P65 详情返回来源：概览/详情互链/查询+hash 保留，无 state 才回库存查询', async ({ page }) => {
-  await page.goto('/stock');
-  await page.getByRole('link', { name: /查看仓库详情/ }).first().click();
-  await expect(page).toHaveURL(/\/stock\/warehouses\//);
-  await page.getByTestId('stock-detail-back').click();
-  await expect(page).toHaveURL(/\/stock$/);
-
+test('P65 详情返回来源：详情互链与查询+hash 保留，无 state 才回库存查询', async ({ page }) => {
   await page.goto(`/stock/warehouses/${DEMO_WAREHOUSE}`);
   const productLink = page.getByTestId('warehouse-detail-table').locator('tbody tr[data-row-key] a').first();
   await expect(productLink).toBeVisible();
@@ -70,29 +64,32 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   await expect(page.getByRole('heading', { name: detail.warehouse.name })).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-breadcrumb')).toContainText('库存查询');
   await expect(page.getByTestId('warehouse-detail-kpi-scope')).toContainText('全仓汇总');
+  await expect(page.getByTestId('warehouse-detail-owner-scope')).toContainText(`当前范围 ${detail.totals.ownerCount} 个货主`);
+  await expect(page.getByTestId('warehouse-detail-return')).toBeVisible();
   await expect(page.getByTestId('warehouse-kpi-onhand-value')).toHaveText(
     `${tonnes(detail.totals.onHand.weightGrams)} 吨`,
   );
   const pendingText =
     detail.totals.pending.packages === 0 && detail.totals.pending.weightGrams === 0
       ? '无待发'
-      : `${detail.totals.pending.packages} 包`;
+      : `${tonnes(detail.totals.pending.weightGrams)} 吨`;
   await expect(page.getByTestId('warehouse-kpi-pending-value')).toHaveText(pendingText);
   await expect(page.getByTestId('warehouse-kpi-available-value')).toBeVisible();
-  await expect(page.getByTestId('warehouse-kpi-product-owner-value')).toHaveText(
-    `${detail.totals.productCount} 种`,
+  await expect(page.getByTestId('warehouse-kpi-unaging-value')).toHaveText(
+    `${tonnes(detail.totals.aging.unagingGrams)} 吨`,
   );
 
   const rows = page.getByTestId('warehouse-detail-table').locator('tbody tr[data-row-key]');
   await expect(rows).toHaveCount(detail.items.length);
   const table = page.getByTestId('warehouse-detail-table');
-  for (const header of ['商品', '货主', '库存', '待发', '可发', '库龄', '操作'])
+  for (const header of ['商品', '货主', '在库', '待发', '可发', '不可归龄', '操作'])
     await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-subtotal-label')).toHaveText('当前页合计');
   await expect(page.getByTestId('warehouse-detail-subtotal')).toContainText(
     `${detail.pageSubtotal.packages} 包 / ${tonnes(detail.pageSubtotal.weightGrams)} 吨`,
   );
   await expect(page.getByTestId('warehouse-detail-aging')).toBeVisible();
+  await expect(page.getByTestId('warehouse-detail-total')).toContainText('共');
   await expect(page.getByTestId('warehouse-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
   if (detail.recentMovements.length > 0) {
@@ -147,7 +144,7 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
 
 test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、最近 6 流水与互链', async ({ page }) => {
   const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
-  const list = webStockListSchema.parse((await listResponse.json()).data);
+  const list = webStockQueryListSchema.parse((await listResponse.json()).data);
   const row = list.items[0]!;
   const response = page.waitForResponse(
     (res) => new URL(res.url()).pathname === `/api/v1/web/stock/products/${row.productCode}`,
@@ -158,6 +155,8 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   await expect(page.getByRole('heading', { name: detail.product.name })).toBeVisible();
   await expect(page.getByTestId('product-detail-breadcrumb')).toContainText('库存查询');
   await expect(page.getByTestId('product-detail-kpi-scope')).toContainText('全部仓库汇总');
+  await expect(page.getByTestId('product-detail-code')).toContainText('编码');
+  await expect(page.getByTestId('product-detail-return')).toBeVisible();
   await expect(page.getByTestId('product-kpi-onhand-value')).toHaveText(
     `${tonnes(detail.totals.onHand.weightGrams)} 吨`,
   );
@@ -168,14 +167,18 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   await expect(warehouseRows).toHaveCount(detail.warehouses.length);
   await expect(page.getByTestId('product-warehouse-subtotal-label')).toHaveText('当前页合计');
 
-  if (detail.bucketTotal > 0) {
+  if (detail.bucketCountStatus === 'ok' && (detail.bucketTotal ?? 0) > 0) {
     await expect(page.getByTestId('product-buckets')).toBeVisible();
     await expect(page.getByTestId('product-bucket-more').first()).toBeVisible();
   } else {
     await expect(page.getByTestId('product-buckets-empty')).toContainText('无件重桶明细');
   }
-  if (detail.pendingTotal > 0) await expect(page.getByTestId('product-pending')).toBeVisible();
+  if (detail.pendingCountStatus === 'ok' && (detail.pendingTotal ?? 0) > 0)
+    await expect(page.getByTestId('product-pending')).toBeVisible();
   else await expect(page.getByTestId('product-pending-empty')).toContainText('该商品暂无待发');
+  await expect(page.getByTestId('product-detail-aging')).toBeVisible();
+  if (detail.totals.gapWarehouseCount > 0)
+    await expect(page.getByTestId('product-detail-gap')).toContainText('待发超过在库');
   await expect(page.getByTestId('product-detail-movements')).toBeVisible();
   expect(detail.recentMovements.length).toBeLessThanOrEqual(6);
   if (detail.recentMovements.length > 0) {
@@ -211,15 +214,19 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   }
 });
 
-test('P65 仓库分页由服务端行数驱动（>40 行），不用当前页长度推算', async ({ page }) => {
-  const pattern = '**/api/v1/web/lists/stock**';
-  await page.route(pattern, async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.data.total = 45;
-    await route.fulfill({ response, json: body });
-  });
+test('P17 仓库分页由详情 counts 驱动（>40 行），不用当前页长度推算', async ({ page, request }) => {
   const detailPath = `/api/v1/web/stock/warehouses/${DEMO_WAREHOUSE}`;
+  const pattern = `**${detailPath}**`;
+  const real = (await (await request.get(`${detailPath}?page=1&pageSize=20`)).json()) as {
+    data: unknown;
+  };
+  await page.route(pattern, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...real, data: { ...(real.data as object), counts: { status: 'ok', total: 45, retryable: false } } }),
+    }),
+  );
   const first = page.waitForResponse(
     (res) => new URL(res.url()).pathname === detailPath && new URL(res.url()).searchParams.get('page') === '1',
   );
@@ -232,9 +239,45 @@ test('P65 仓库分页由服务端行数驱动（>40 行），不用当前页长
   await page.unroute(pattern);
 });
 
+test('P17 仓库行数计数失败：显示总数暂不可用+重试，保留本页且不猜总数', async ({ page, request }) => {
+  const detailPath = `/api/v1/web/stock/warehouses/${DEMO_WAREHOUSE}`;
+  const pattern = `**${detailPath}**`;
+  let unavailable = true;
+  const real = (await (await request.get(`${detailPath}?page=1&pageSize=20`)).json()) as { data: { counts: unknown } };
+  await page.route(pattern, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...real,
+        data: {
+          ...real.data,
+          counts: unavailable
+            ? { status: 'unavailable', total: null, retryable: true }
+            : real.data.counts,
+        },
+      }),
+    }),
+  );
+  const first = page.waitForResponse((res) => new URL(res.url()).pathname === detailPath);
+  await page.goto(`/stock/warehouses/${DEMO_WAREHOUSE}?page=1&pageSize=20`);
+  const detail = stockWarehouseDetailSchema.parse((await (await first).json()).data);
+  const rows = page.getByTestId('warehouse-detail-table').locator('tbody tr[data-row-key]');
+  await expect(rows).toHaveCount(detail.items.length);
+  await expect(page.getByTestId('warehouse-detail-total')).toHaveText('总数暂不可用');
+  await expect(page.getByTestId('warehouse-detail-count-retry')).toBeVisible();
+  await expect(page.locator('.ant-pagination-item-3')).toHaveCount(0);
+  // 重试后恢复服务端行数，仍保留本页数据。
+  unavailable = false;
+  await page.getByTestId('warehouse-detail-count-retry').click();
+  await expect(page.getByTestId('warehouse-detail-total')).toContainText('共');
+  await expect(rows).toHaveCount(detail.items.length);
+  await page.unroute(pattern);
+});
+
 test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouse', async ({ page }) => {
   const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
-  const row = webStockListSchema.parse((await listResponse.json()).data).items[0]!;
+  const row = webStockQueryListSchema.parse((await listResponse.json()).data).items[0]!;
   const path = `/api/v1/web/stock/products/${row.productCode}`;
   const pattern = `**${path}**`;
   await page.route(pattern, async (route) => {
@@ -259,6 +302,87 @@ test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouse', 
   await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}?warehouse=${DEMO_WAREHOUSE}`);
   const scopedHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
   expect(scopedHref).toContain(`warehouse=${DEMO_WAREHOUSE}`);
+  await page.unroute(pattern);
+});
+
+test('P17 商品详情：分仓缺口/实桶截断/待发与库龄不可用分开显示', async ({ page, request }) => {
+  const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
+  const row = webStockQueryListSchema.parse((await listResponse.json()).data).items[0]!;
+  const path = `/api/v1/web/stock/products/${row.productCode}`;
+  const pattern = `**${path}**`;
+  let phase: 'counts' | 'evidence' = 'counts';
+  const real = (await (await request.get(path)).json()) as { data: Record<string, unknown> };
+  await page.route(pattern, async (route) => {
+    const body = { ...real, data: structuredClone(real.data) };
+    const data = body.data;
+    const warehouses = data.warehouses as Array<{
+      warehouseCode: string;
+      warehouseName: string;
+      hasGap: boolean;
+      gap: { packages: number; weightGrams: number };
+    }>;
+    const warehouse = warehouses[0];
+    const product = data.product as { ownerCode: string; ownerName: string };
+    const totals = data.totals as Record<string, unknown>;
+    totals.onHand = { packages: 4, weightGrams: 1063200 };
+    totals.pending = { packages: 1, weightGrams: 300000 };
+    totals.available = { packages: 3, weightGrams: 763200 };
+    totals.aging = { buckets: [1000, 249900, 0, 0, 0], unagingGrams: 812300 };
+    totals.gapWarehouseCount = 1;
+    totals.gap = { packages: 1, weightGrams: 49100 };
+    if (warehouse) {
+      warehouse.hasGap = true;
+      warehouse.gap = { packages: 1, weightGrams: 49100 };
+    }
+    data.buckets = warehouse
+      ? [
+          {
+            warehouseCode: warehouse.warehouseCode,
+            warehouseName: warehouse.warehouseName,
+            ownerCode: product.ownerCode,
+            ownerName: product.ownerName,
+            batchNo: 'B-250',
+            grade: '优等品',
+            pieceWeightGrams: 305000,
+            pieces: 2,
+            weightGrams: 610000,
+          },
+        ]
+      : [];
+    if (phase === 'counts') {
+      data.bucketTotal = 250;
+      data.bucketCountStatus = 'ok';
+      data.bucketTruncated = true;
+      data.pendingTotal = null;
+      data.pendingCountStatus = 'unavailable';
+      data.pendingOutbound = [];
+      totals.aging = { buckets: [0, 0, 0, 0, 0], unagingGrams: 1063200 };
+    } else {
+      data.bucketTotal = null;
+      data.bucketCountStatus = 'unavailable';
+      data.bucketTruncated = false;
+      data.pendingTotal = 3;
+      data.pendingCountStatus = 'ok';
+      data.pendingOutbound = [];
+      totals.aging = { buckets: [1000, 249900, 0, 0, 0], unagingGrams: 812300 };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}`);
+  await expect(page.getByTestId('product-detail-gap')).toContainText('待发超过在库');
+  await expect(page.getByTestId('product-warehouse-gap').first()).toBeVisible();
+  await expect(page.getByTestId('product-buckets-truncated')).toContainText('共 250 条');
+  await expect(page.getByTestId('product-buckets')).toContainText('305.0 kg');
+  await expect(page.getByTestId('product-pending-count-unavailable')).toBeVisible();
+  await expect(page.getByTestId('product-pending-retry')).toBeVisible();
+  await expect(page.getByTestId('product-detail-aging-unavailable')).toBeVisible();
+  await expect(page.getByTestId('product-detail-aging-unavailable')).toHaveText('—');
+
+  phase = 'evidence';
+  await page.reload();
+  await expect(page.getByTestId('product-buckets-count-unavailable')).toBeVisible();
+  await expect(page.getByTestId('product-pending-evidence-missing')).toContainText('未提供逐单依据');
+  await expect(page.getByTestId('product-pending-empty')).toHaveCount(0);
   await page.unroute(pattern);
 });
 
@@ -318,7 +442,7 @@ test('P65 仓库详情加载/失败/空态：页头保留、重试可用、不�
 
 test('P65 商品详情加载/失败/空态：无库存仍有说明与流水空态', async ({ page }) => {
   const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
-  const row = webStockListSchema.parse((await listResponse.json()).data).items[0]!;
+  const row = webStockQueryListSchema.parse((await listResponse.json()).data).items[0]!;
   const path = `/api/v1/web/stock/products/${row.productCode}`;
   const pattern = `**${path}**`;
   await page.route(pattern, async (route) => {

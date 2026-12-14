@@ -123,6 +123,8 @@ test('异常包台账：tabs/筛选/7 列/展开/快照/作废权限', async ({ 
   await expect(row.getByTestId('exception-source')).toContainText('合成仓库');
   await expect(row.getByTestId('exception-source')).toContainText('合成货主');
   await expect(page.getByTestId('exception-summary')).toHaveText('有效包数 3 包（不含已作废）· 共 1 条');
+  await expect(page.getByTestId('exception-status-counts')).toContainText('已登记');
+  await expect(page.getByTestId('exception-status-counts')).toContainText('已作废');
 
   await screenshots(page);
 
@@ -147,6 +149,13 @@ test('异常包台账：tabs/筛选/7 列/展开/快照/作废权限', async ({ 
   await expect(page).toHaveURL(/status=voided/);
   await page.getByRole('tab', { name: '全部' }).click();
   await expect(page).not.toHaveURL(/status=/);
+
+  // P17：重置恢复默认日期与快捷条件，但保留当前状态页签与 pageSize。
+  await page.getByRole('tab', { name: '已登记' }).click();
+  await expect(page).toHaveURL(/status=active/);
+  await page.getByRole('button', { name: /重\s*置/ }).click();
+  await expect(page).toHaveURL(/status=active/);
+  await expect(page.locator('tbody tr[data-row-key]').filter({ hasText: product.name })).toHaveCount(1);
 
   // 行展开：备注/登记人/时间在一次展开中；一次一行。
   await row.locator('.ant-table-row-expand-icon').click();

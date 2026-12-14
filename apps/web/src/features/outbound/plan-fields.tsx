@@ -205,6 +205,8 @@ function LineStockLayers({
     page: '1',
     pageSize: '20',
   };
+  // P17：库存查询响应已扩展（view/split/业务编码/缺口），统一由 webListKeys.stock 的
+  // webStockQueryListSchema 解析；本组件只消费行内 layers/available，不另建基础 schema。
   const query = useQuery({
     ...webListKeys.stock(params),
     enabled: Boolean(ownerCode && warehouseCode && productCode),

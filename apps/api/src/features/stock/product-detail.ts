@@ -14,6 +14,7 @@ import { cellBalances, type CellBalance } from './balance.ts';
 import { agingStock, type AgingCell } from './aging.ts';
 import { lastMovementAtByPair } from './last-movement.ts';
 import { recentStockMovements } from './recent-movements.ts';
+import { pendingByLayerChunked, type PendingLayers } from './pending.ts';
 import {
   addAging,
   addQuantity,
@@ -29,6 +30,27 @@ import { AppError } from '../../shared/errors.ts';
 
 function pairKey(warehouseCode: unknown, productCode: unknown) {
   return JSON.stringify([warehouseCode, productCode]);
+}
+function cellKey(cell: { warehouseCode: unknown; ownerCode: unknown; productCode: unknown }): string {
+  return JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]);
+}
+interface PendingQuantities {
+  total: Quantity;
+  aggregate: Quantity;
+  bucket: Quantity;
+}
+/** 待发按层拆开，合计 = 聚合层（包/吨）+ 实桶层（件/折吨）；不预占、允许为 0。 */
+function pendingOf(value: PendingLayers | undefined): PendingQuantities {
+  const aggregate = {
+    packages: value?.aggregate.packages ?? 0,
+    weightGrams: value?.aggregate.weightGrams ?? 0,
+  };
+  const bucket = { packages: value?.bucket.pieces ?? 0, weightGrams: value?.bucket.weightGrams ?? 0 };
+  return {
+    aggregate,
+    bucket,
+    total: { packages: aggregate.packages + bucket.packages, weightGrams: aggregate.weightGrams + bucket.weightGrams },
+  };
 }
 interface ProductPendingRow {
   id: string;
@@ -48,8 +70,20 @@ interface WarehouseAccumulator {
   active: boolean;
   onHand: Quantity;
   pending: Quantity;
+  gap: Quantity;
   aging: { buckets: [number, number, number, number, number]; unagingGrams: number };
   lastMovementAt: string | null;
+}
+
+/** P17：计划缺口 = 本仓/本商品待发超过在库的部分，恒非负；不跨仓抵销。 */
+function gapOf(onHand: Quantity, pending: Quantity): Quantity {
+  return {
+    packages: Math.max(pending.packages - onHand.packages, 0),
+    weightGrams: Math.max(pending.weightGrams - onHand.weightGrams, 0),
+  };
+}
+function hasGap(gap: Quantity): boolean {
+  return gap.packages > 0 || gap.weightGrams > 0;
 }
 
 /**
@@ -86,10 +120,24 @@ export async function readStockProductDetail(
       tx,
       pairs.map((pair) => ({ warehouseCode: pair.warehouseCode, productCode: pair.productCode })),
     );
-    const pendingRows = await readPendingRows(tx, code, query, owners);
-    const warehouses = await warehouseAccumulators(tx, cells, ages, movements, pendingRows);
+    const pendingByKey = await pendingByLayerChunked(
+      tx,
+      cells.map((cell) => ({
+        warehouseCode: cell.warehouseCode,
+        ownerCode: cell.ownerCode,
+        productCode: cell.productCode,
+      })),
+    );
+    // 待发明细分区失败不影响跨仓分布/实桶/库龄；合计待发仍由库存待发读模型给出。
+    const pendingRows = await readPendingRowsOrNull(tx, code, query, owners);
+    const warehouses = await warehouseAccumulators(tx, cells, ages, movements, pendingByKey);
     const totalOnHand = cells.reduce((sum, cell) => addQuantity(sum, totalOf(cell)), zeroQuantity());
-    const totalPending = pendingRows.reduce((sum, row) => addQuantity(sum, row.pending), zeroQuantity());
+    // 合计待发 = 聚合层待发（包/吨） + 实桶层待发（件/折吨），与库存查询同口径。
+    const pendingTotalAll = cells.reduce(
+      (sum, cell) => addQuantity(sum, pendingOf(pendingByKey.get(cellKey(cell))).total),
+      zeroQuantity(),
+    );
+    const totalGap = warehouses.reduce((sum, row) => addQuantity(sum, row.gap), zeroQuantity());
     let aging: AgingTotal = zeroAging();
     for (const pair of pairs) {
       const value = ages.get(pairKey(pair.warehouseCode, pair.productCode));
@@ -115,10 +163,12 @@ export async function readStockProductDetail(
       },
       totals: {
         onHand: totalOnHand,
-        pending: totalPending,
-        available: subtractQuantity(totalOnHand, totalPending),
+        pending: pendingTotalAll,
+        available: subtractQuantity(totalOnHand, pendingTotalAll),
         warehouseCount: warehouses.length,
         aging,
+        gapWarehouseCount: warehouses.filter((row) => hasGap(row.gap)).length,
+        gap: totalGap,
       },
       warehouses: pageRows.map((row) => ({
         warehouseCode: row.warehouseCode,
@@ -129,11 +179,14 @@ export async function readStockProductDetail(
         available: subtractQuantity(row.onHand, row.pending),
         aging: row.aging,
         lastMovementAt: row.lastMovementAt,
+        hasGap: hasGap(row.gap),
+        gap: row.gap,
       })),
       buckets: buckets.items,
       bucketTotal: buckets.total,
-      bucketTruncated: buckets.total > STOCK_DETAIL_BUCKET_LIMIT,
-      pendingOutbound: pendingRows.slice(0, STOCK_DETAIL_PENDING_LIMIT).map((row) => ({
+      bucketCountStatus: buckets.status,
+      bucketTruncated: buckets.status === 'ok' && (buckets.total ?? 0) > STOCK_DETAIL_BUCKET_LIMIT,
+      pendingOutbound: (pendingRows ?? []).slice(0, STOCK_DETAIL_PENDING_LIMIT).map((row) => ({
         id: row.id,
         number: row.number,
         customerName: row.customerName,
@@ -144,8 +197,9 @@ export async function readStockProductDetail(
         pending: row.pending,
         href: `/outbound/${row.id}`,
       })),
-      pendingTotal: pendingRows.length,
-      pendingTruncated: pendingRows.length > STOCK_DETAIL_PENDING_LIMIT,
+      pendingTotal: pendingRows ? pendingRows.length : null,
+      pendingCountStatus: pendingRows ? ('ok' as const) : ('unavailable' as const),
+      pendingTruncated: pendingRows ? pendingRows.length > STOCK_DETAIL_PENDING_LIMIT : false,
       pageSubtotal,
       recentMovements: await recentStockMovements(tx, {
         productCode: code,
@@ -192,13 +246,8 @@ async function warehouseAccumulators(
   cells: CellBalance[],
   ages: Map<string, StockAging>,
   movements: Map<string, string>,
-  pendingRows: ProductPendingRow[],
+  pendingByKey: Map<string, PendingLayers>,
 ): Promise<WarehouseAccumulator[]> {
-  const pendingByWarehouse = new Map<string, Quantity>();
-  for (const row of pendingRows) {
-    const current = pendingByWarehouse.get(row.warehouseCode) ?? zeroQuantity();
-    pendingByWarehouse.set(row.warehouseCode, addQuantity(current, row.pending));
-  }
   const map = new Map<string, WarehouseAccumulator>();
   for (const cell of cells) {
     const current = map.get(cell.warehouseCode) ?? {
@@ -207,10 +256,12 @@ async function warehouseAccumulators(
       active: false,
       onHand: zeroQuantity(),
       pending: zeroQuantity(),
+      gap: zeroQuantity(),
       aging: zeroAging(),
       lastMovementAt: null,
     };
     current.onHand = addQuantity(current.onHand, totalOf(cell));
+    current.pending = addQuantity(current.pending, pendingOf(pendingByKey.get(cellKey(cell))).total);
     const age = ages.get(pairKey(cell.warehouseCode, cell.productCode));
     if (age) current.aging = addAging(current.aging, age);
     const moved = movements.get(pairKey(cell.warehouseCode, cell.productCode));
@@ -222,7 +273,7 @@ async function warehouseAccumulators(
     const master = masters.get(warehouseCode);
     value.warehouseName = master?.name ?? warehouseCode;
     value.active = master?.active ?? false;
-    value.pending = pendingByWarehouse.get(warehouseCode) ?? zeroQuantity();
+    value.gap = gapOf(value.onHand, value.pending);
   }
   return [...map.values()];
 }
@@ -241,8 +292,8 @@ async function readProductBuckets(
   code: string,
   query: StockProductDetailQuery,
   owners: OwnerScope,
-): Promise<{ items: StockProductDetail['buckets']; total: number }> {
-  if (!(await stockBucketsReady(db))) return { items: [], total: 0 };
+): Promise<{ status: 'ok' | 'unavailable'; items: StockProductDetail['buckets']; total: number | null }> {
+  if (!(await stockBucketsReady(db))) return { status: 'ok', items: [], total: 0 };
   const parts: { sql: string; values: (string | number)[] } = {
     sql: 'b.is_shadow=0 AND b.pieces>0 AND p.inventory_eligible=1 AND p.code=?',
     values: [code],
@@ -257,7 +308,6 @@ async function readProductBuckets(
     LEFT JOIN master_owners o ON o.code=b.owner_code
     LEFT JOIN product_batches pb ON pb.id=b.batch_id
     WHERE ${parts.sql}`;
-  const count = await db.get(`SELECT COUNT(*) AS total ${from}`, parts.values);
   const rows = await db.all(
     `SELECT b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
       b.owner_code AS ownerCode,COALESCE(o.name,b.owner_code) AS ownerName,pb.batch_no AS batchNo,
@@ -268,9 +318,7 @@ async function readProductBuckets(
      LIMIT ?`,
     [...parts.values, STOCK_DETAIL_BUCKET_LIMIT],
   );
-  return {
-    total: Number(count?.total ?? 0),
-    items: rows.map((row) => ({
+  const items = rows.map((row) => ({
       warehouseCode: String(row.warehouseCode),
       warehouseName: String(row.warehouseName),
       ownerCode: String(row.ownerCode),
@@ -280,8 +328,28 @@ async function readProductBuckets(
       pieceWeightGrams: Number(row.pieceWeightGrams),
       pieces: Number(row.pieces),
       weightGrams: Number(row.weightGrams),
-    })),
-  };
+    }));
+  // 计数失败只降级「总数」：仍返回前 200 条实桶，页面显示「总数暂不可用」+ 重试，不猜总数。
+  try {
+    const count = await db.get(`SELECT /* stock-product-bucket-count */ COUNT(*) AS total ${from}`, parts.values);
+    return { status: 'ok', total: Number(count?.total ?? 0), items };
+  } catch {
+    return { status: 'unavailable', total: null, items };
+  }
+}
+
+/** 待发明细分区失败隔离：失败返回 null（页面显示不可用原因），不影响跨仓分布/实桶/库龄。 */
+async function readPendingRowsOrNull(
+  db: Database,
+  code: string,
+  query: StockProductDetailQuery,
+  owners: OwnerScope,
+): Promise<ProductPendingRow[] | null> {
+  try {
+    return await readPendingRows(db, code, query, owners);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -301,7 +369,7 @@ async function readPendingRows(
   }
   ownerScopeFilter(parts, 'o.owner_code', owners);
   const rows = await db.all(
-    `WITH selected AS (
+    `/* stock-product-pending */ WITH selected AS (
       SELECT l.id AS line_id,l.order_id AS order_id,o.owner_code AS owner_code,o.warehouse_code AS warehouse_code,
         l.product_code AS product_code,l.planned_packages AS planned_packages,
         l.planned_weight_tonnes AS planned_tonnes,o.id AS id,o.order_no AS order_no,

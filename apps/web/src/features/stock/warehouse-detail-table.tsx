@@ -1,40 +1,41 @@
 import { useNavigate } from '@umijs/max';
-import { Button, Dropdown, Space, Table } from 'antd';
+import { Button, Dropdown, Pagination, Space, Table, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
-import { tonnes, type StockWarehouseDetail, type WebStockRow } from '@wms/contracts';
+import { tonnes, type StockWarehouseDetail } from '@wms/contracts';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { AvailableStock } from './available-stock';
-import { DetailAgingCell } from './detail-aging-cell';
 import type { WarehouseDetailParams } from './detail-params';
 import { productDetailHref } from './detail-params';
+import { countKnown, hasNextPage, pageLabel } from './detail-count-state';
 import { stockDetailCopy } from './stock-detail-copy';
+import { spacing } from '../../theme/design-tokens';
 
-type Row = WebStockRow;
+type Row = StockWarehouseDetail['items'][number];
 
-/** 仓库商品表：7 列（商品/货主/库存/待发/可发/库龄/操作），表底为当前页合计。 */
+/**
+ * 仓库商品表（P17）：商品/货主/在库/待发/可发/不可归龄/操作 7 列；
+ * 行数来自详情响应 counts：失败时只显示「总数暂不可用」+ 重试，不用本页行数推算总数，
+ * 仍保留当前页行、上一页/下一页与当前页合计。
+ */
 export function WarehouseDetailTable({
   data,
   params,
-  totalCount,
   admin,
   change,
   onAdjust,
   onRough,
+  onRetryCounts,
 }: {
   data: StockWarehouseDetail;
   params: WarehouseDetailParams;
-  totalCount?: number;
   admin: boolean;
   change: (patch: Partial<WarehouseDetailParams>) => void;
   onAdjust: (row: Row) => void;
   onRough: (row: Row) => void;
+  onRetryCounts: () => void;
 }) {
   const navigate = useNavigate();
-  const total =
-    totalCount ??
-    (data.items.length < params.pageSize
-      ? (params.page - 1) * params.pageSize + data.items.length
-      : (params.page - 1) * params.pageSize + data.items.length + 1);
+  const known = countKnown(data.counts);
   const sorter = (field: WarehouseDetailParams['sortBy']) =>
     params.sortBy === field
       ? { sortOrder: (params.direction === 'asc' ? 'ascend' : 'descend') as 'ascend' | 'descend' }
@@ -53,28 +54,21 @@ export function WarehouseDetailTable({
     change(patch);
   };
   return (
-    <div data-testid="warehouse-detail-table" style={{ minWidth: 0 }}>
+    <div data-testid="warehouse-detail-table" style={{ minWidth: 0, display: 'grid', gap: spacing[8] }}>
       <Table<Row>
         rowKey="id"
         dataSource={data.items}
         size="small"
         tableLayout="fixed"
-        scroll={{ x: 960 }}
+        scroll={{ x: 1020 }}
         onChange={onChange}
         onRow={(row) => ({ onDoubleClick: () => navigate(productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)) })}
-        pagination={{
-          current: params.page,
-          pageSize: params.pageSize,
-          total,
-          showSizeChanger: true,
-          pageSizeOptions: [20, 50, 100, 200],
-          showTotal: (count) => `共 ${count} 行`,
-        }}
+        pagination={false}
         columns={[
           {
             title: stockDetailCopy.table.product,
             dataIndex: 'productName',
-            width: 190,
+            width: 220,
             sorter: true,
             ...sorter('productName'),
             ellipsis: true,
@@ -83,7 +77,10 @@ export function WarehouseDetailTable({
                 <ListDetailLink to={productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)}>
                   {row.productName}
                 </ListDetailLink>
-                <div style={{ opacity: 0.65, fontSize: 12 }}>{row.productModel ?? stockDetailCopy.missing}</div>
+                <div style={{ opacity: 0.7, fontSize: 12 }}>{row.productModel ?? stockDetailCopy.missing}</div>
+                <div data-testid="warehouse-row-code" style={{ opacity: 0.7, fontSize: 12 }}>
+                  {`${stockDetailCopy.codeLabel} ${row.externalCode ?? stockDetailCopy.codeMissing}`}
+                </div>
               </div>
             ),
           },
@@ -106,7 +103,7 @@ export function WarehouseDetailTable({
           {
             title: stockDetailCopy.table.pending,
             key: 'pending',
-            width: 130,
+            width: 120,
             align: 'right',
             render: (_, row) => (
               <span data-testid="warehouse-row-pending">
@@ -124,10 +121,22 @@ export function WarehouseDetailTable({
             render: (_, row) => <AvailableStock quantity={row.available} />,
           },
           {
-            title: stockDetailCopy.table.aging,
-            key: 'aging',
-            width: 150,
-            render: (_, row) => <DetailAgingCell agingBuckets={row.agingBuckets} unagingGrams={row.unagingGrams} />,
+            title: stockDetailCopy.table.unaging,
+            key: 'unaging',
+            width: 140,
+            align: 'right',
+            render: (_, row) => (
+              <Tooltip
+                trigger={['hover', 'focus']}
+                title={
+                  <span data-testid="detail-aging-tooltip-reason">{stockDetailCopy.unagingReason(tonnes(row.unagingGrams))}</span>
+                }
+              >
+                <span data-testid="detail-aging-unaging" tabIndex={0} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {tonnes(row.unagingGrams)} {stockDetailCopy.tonnesUnit}
+                </span>
+              </Tooltip>
+            ),
           },
           {
             title: stockDetailCopy.table.action,
@@ -158,26 +167,65 @@ export function WarehouseDetailTable({
             ),
           },
         ]}
-        summary={() => (
-          <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={2}>
-              <span data-testid="warehouse-detail-subtotal-label">{stockDetailCopy.pageSubtotal}</span>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={2}>
-              <span data-testid="warehouse-detail-subtotal">
-                {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} / {tonnes(data.pageSubtotal.weightGrams)}{' '}
-                {stockDetailCopy.tonnesUnit}
-              </span>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={3} colSpan={4}>
-              <span data-testid="warehouse-detail-layer-subtotal">
-                聚合层 {data.layerSubtotal.aggregate.packages} 包 / {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 ·
-                件重桶 {data.layerSubtotal.bucket.packages} 件 / {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨
-              </span>
-            </Table.Summary.Cell>
-          </Table.Summary.Row>
-        )}
       />
+      <div
+        style={{
+          alignItems: 'center',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: spacing[8],
+          justifyContent: 'space-between',
+        }}
+      >
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'baseline' }}>
+          <span data-testid="warehouse-detail-subtotal-label">{stockDetailCopy.pageSubtotal}</span>
+          <span data-testid="warehouse-detail-subtotal">
+            {pageLabel(data.items.length)} · {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} /{' '}
+            {tonnes(data.pageSubtotal.weightGrams)} {stockDetailCopy.tonnesUnit}
+          </span>
+          <span data-testid="warehouse-detail-layer-subtotal">
+            聚合层 {data.layerSubtotal.aggregate.packages} 包 / {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 ·
+            件重桶 {data.layerSubtotal.bucket.packages} 件 / {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨
+          </span>
+        </span>
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'center' }}>
+          {known ? (
+            <Pagination
+              current={params.page}
+              pageSize={params.pageSize}
+              total={data.counts.total ?? 0}
+              onChange={(page, pageSize) => change({ page, pageSize: pageSize as WarehouseDetailParams['pageSize'] })}
+              showSizeChanger
+              pageSizeOptions={[20, 50, 100, 200]}
+              showTotal={(total) => <span data-testid="warehouse-detail-total">{stockDetailCopy.totalRows(total)}</span>}
+            />
+          ) : (
+            <span data-testid="warehouse-detail-count-state" style={{ display: 'inline-flex', gap: spacing[8], alignItems: 'center' }}>
+              <span data-testid="warehouse-detail-total">{stockDetailCopy.totalUnknown}</span>
+              <span data-testid="warehouse-detail-count-hint">{stockDetailCopy.totalUnknownHint}</span>
+              <Button size="small" onClick={onRetryCounts} data-testid="warehouse-detail-count-retry">
+                {stockDetailCopy.retryCount}
+              </Button>
+              <Button
+                size="small"
+                disabled={params.page <= 1}
+                onClick={() => change({ page: Math.max(params.page - 1, 1) })}
+                data-testid="warehouse-detail-prev"
+              >
+                {stockDetailCopy.prevPage}
+              </Button>
+              <Button
+                size="small"
+                disabled={!hasNextPage(data.items.length, params.pageSize)}
+                onClick={() => change({ page: params.page + 1 })}
+                data-testid="warehouse-detail-next"
+              >
+                {stockDetailCopy.nextPage}
+              </Button>
+            </span>
+          )}
+        </span>
+      </div>
     </div>
   );
 }

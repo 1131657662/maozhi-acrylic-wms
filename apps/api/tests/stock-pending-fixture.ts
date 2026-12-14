@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { webStockListSchema } from '@wms/contracts';
+﻿import { randomUUID } from 'node:crypto';
+import { webStockQueryListSchema } from '@wms/contracts';
 import type { Database } from '../src/db/mysql.ts';
 import type { numberingFixture } from './numbering-fixture.ts';
 
@@ -42,5 +42,5 @@ export async function readStock(web: Awaited<ReturnType<typeof numberingFixture>
     .get('/api/v1/web/lists/stock')
     .query({ scope: 'inventory', product: 'ACR-032', ...query })
     .expect(200);
-  return webStockListSchema.parse(response.body.data);
+  return webStockQueryListSchema.parse(response.body.data);
 }

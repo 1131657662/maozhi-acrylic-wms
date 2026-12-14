@@ -12,6 +12,8 @@ export interface LedgerState {
   tab: LedgerTab;
   dateFrom: string;
   dateTo: string;
+  /** URL 里开始日期晚于结束日期：查询按交换后的范围执行，并在页面给出中文反馈。 */
+  invalidRange: boolean;
   allTime: boolean;
   filtered: boolean;
   warehouseCode?: string;
@@ -58,8 +60,11 @@ export function readLedger(search: URLSearchParams, today = shanghaiToday()): Le
   const dateTo = search.get('dateTo');
   const explicitRange = search.has('dateFrom') || search.has('dateTo');
   const allTime = explicitRange && (!dateFrom || !dateTo);
-  const from = allTime ? '' : dateFrom || fallback.from;
-  const to = allTime ? '' : dateTo || fallback.to;
+  const rawFrom = allTime ? '' : dateFrom || fallback.from;
+  const rawTo = allTime ? '' : dateTo || fallback.to;
+  const invalidRange = Boolean(rawFrom && rawTo && rawFrom > rawTo);
+  const from = invalidRange ? rawTo : rawFrom;
+  const to = invalidRange ? rawFrom : rawTo;
   const warehouseCode = search.get('warehouseCode') || undefined;
   const ownerCode = search.get('ownerCode') || undefined;
   const productKeyword = search.get('productKeyword')?.trim() || undefined;
@@ -68,6 +73,7 @@ export function readLedger(search: URLSearchParams, today = shanghaiToday()): Le
     tab: tabValue(search.get('status')),
     dateFrom: from,
     dateTo: to,
+    invalidRange,
     allTime,
     filtered:
       allTime ||
@@ -112,11 +118,16 @@ export function patchLedger(search: URLSearchParams, values: Record<string, stri
   return next;
 }
 
-export function defaultLedgerSearch(today = shanghaiToday()): URLSearchParams {
+export function defaultLedgerSearch(
+  today = shanghaiToday(),
+  keep: { tab?: LedgerTab; pageSize?: number } = {},
+): URLSearchParams {
   const range = monthRange(today);
   const next = new URLSearchParams();
   next.set('dateFrom', range.from);
   next.set('dateTo', range.to);
   next.set('page', '1');
+  if (keep.pageSize) next.set('pageSize', String(keep.pageSize));
+  if (keep.tab && keep.tab !== 'all') next.set('status', keep.tab);
   return next;
 }

@@ -3,15 +3,132 @@ import { useFormErrors } from '../../components/use-form-errors';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { businessCopy } from '../../business-copy';
 import { useState } from 'react';
-import { Form, Alert, Button, Checkbox, Drawer, Space } from 'antd';
-import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
-import { publicStocktakePreviewSchema, tonnes, type PublicStocktakePreview } from '@wms/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { Form, Alert, Button, Checkbox, Drawer, Space, Typography } from 'antd';
+import { ProForm, ProFormTextArea, ProTable, type ProColumns } from '@ant-design/pro-components';
+import {
+  publicStocktakePreviewSchema,
+  tonnes,
+  type PublicStocktakeLine,
+  type PublicStocktakePreview,
+} from '@wms/contracts';
 import { request } from '../../api/client';
 import { usePostStocktake } from './use-post-stocktake';
 import { UnpostedTable } from './unposted-table';
-import { stocktakeBucketCopy } from './bucket-copy';
+import { stocktakeBucketCopy, signed } from './bucket-copy';
+import { stocktakeKeys } from './keys';
+import { stocktakePageCopy as copy } from './copy';
+import { isInternalProductCode } from '../../lib/product-label';
 
-export function StocktakePostDrawer({ initial, onClose }: { initial: PublicStocktakePreview; onClose: () => void }) {
+type VisibleLine = Extract<PublicStocktakeLine, { visibility: 'visible' }>;
+
+const changedRows = (rows: PublicStocktakeLine[]): VisibleLine[] =>
+  rows.filter((row): row is VisibleLine => row.visibility === 'visible');
+
+function ChangedLines({ id, bucket }: { id: string; bucket: boolean }) {
+  const query = useQuery(stocktakeKeys.lines(id, { page: '1', pageSize: '200', filter: 'changed' }));
+  const rows = changedRows(query.data?.items ?? []);
+  const columns: ProColumns<VisibleLine>[] = bucket
+    ? [
+        {
+          key: 'product',
+          title: '商品',
+          width: 240,
+          render: (_, row) => (
+            <span>
+              {row.productName}
+              <br />
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {row.productModel ?? (isInternalProductCode(row.productCode) ? '—' : row.productCode)}
+              </Typography.Text>
+            </span>
+          ),
+        },
+        { key: 'actual', title: '实盘件数', width: 90, align: 'right', render: (_, row) => row.actual?.packages ?? '—' },
+        {
+          key: 'delta',
+          title: '差异件数',
+          width: 90,
+          align: 'right',
+          render: (_, row) => (row.packagesDelta === null ? '—' : signed(row.packagesDelta)),
+        },
+        {
+          key: 'tonnes',
+          title: '折吨',
+          width: 110,
+          align: 'right',
+          render: (_, row) => (row.actual ? tonnes(row.actual.weightGrams) : '—'),
+        },
+      ]
+    : [
+        {
+          key: 'product',
+          title: '商品',
+          width: 240,
+          render: (_, row) => (
+            <span>
+              {row.productName}
+              <br />
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {isInternalProductCode(row.productCode) ? '—' : row.productCode}
+              </Typography.Text>
+            </span>
+          ),
+        },
+        {
+          key: 'actual',
+          title: '实盘',
+          width: 150,
+          align: 'right',
+          render: (_, row) => (row.actual ? `${row.actual.packages} 包 / ${tonnes(row.actual.weightGrams)} 吨` : '—'),
+        },
+        {
+          key: 'delta',
+          title: '差异',
+          width: 170,
+          align: 'right',
+          render: (_, row) =>
+            row.weightDeltaGrams === null
+              ? '—'
+              : `${signed(row.packagesDelta ?? 0)} 包 / ${tonnes(row.weightDeltaGrams)} 吨`,
+        },
+      ];
+  return (
+    <div data-testid="stocktake-post-changed">
+      <ProTable<VisibleLine>
+        rowKey={(row) =>
+          JSON.stringify([row.productCode, row.bucket?.ownerCode, row.bucket?.batchId, row.bucket?.grade])
+        }
+        headerTitle={bucket ? copy.postPreview.bucketChangedTitle : copy.postPreview.changedTitle}
+        dataSource={rows}
+        loading={query.isFetching}
+        search={false}
+        options={false}
+        size="small"
+        tableLayout="fixed"
+        scroll={{ x: 520 }}
+        pagination={{ pageSize: 5, showSizeChanger: false }}
+        locale={{ emptyText: copy.postPreview.noChanged }}
+        columns={columns}
+      />
+      {(query.data?.total ?? 0) > 200 && (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {copy.postPreview.truncated(query.data?.total ?? 0)}
+        </Typography.Text>
+      )}
+    </div>
+  );
+}
+
+export function StocktakePostDrawer({
+  initial,
+  onClose,
+  onViewUnrecorded,
+}: {
+  initial: PublicStocktakePreview;
+  onClose: () => void;
+  onViewUnrecorded?: () => void;
+}) {
   const [preview, setPreview] = useState(initial),
     [ackToken, setAckToken] = useState(''),
     [refreshError, setRefreshError] = useState('');
@@ -23,6 +140,7 @@ export function StocktakePostDrawer({ initial, onClose }: { initial: PublicStock
   const acknowledged = ackToken === preview.token,
     take = preview.stocktake,
     bucket = take.inventoryLayer === 'bucket';
+  const incomplete = preview.blockers.find((blocker) => blocker.code === 'STOCKTAKE_INCOMPLETE');
   async function refresh() {
     try {
       setPreview(await request(`/stocktakes/${take.id}/preview`, publicStocktakePreviewSchema));
@@ -69,9 +187,30 @@ export function StocktakePostDrawer({ initial, onClose }: { initial: PublicStock
               : `已录 ${take.recordedCount}/${take.lineCount} 行。差异始终按盘点开始时库存计算；包数与吨数分别核对。零差异也需人工完成，不写零变化流水。`
           }
         />
+        <ChangedLines id={take.id} bucket={bucket} />
         {preview.blockers.map((b) => (
-          <Alert key={b.code} type="error" title={b.message} />
+          <Alert
+            key={b.code}
+            type="error"
+            showIcon
+            title={b.message}
+            action={
+              b.code === 'STOCKTAKE_INCOMPLETE' && onViewUnrecorded ? (
+                <Button size="small" onClick={onViewUnrecorded}>
+                  {copy.postPreview.viewUnrecorded}
+                </Button>
+              ) : undefined
+            }
+          />
         ))}
+        {incomplete && (
+          <Alert
+            type="warning"
+            showIcon
+            title={copy.postPreview.unrecordedBlocker}
+            description="未录不等于零；补齐全部行后才能回写，筛选不会缩小回写范围。"
+          />
+        )}
         <UnpostedTable rows={preview.unposted} />
         {preview.unposted.length > 0 && (
           <Alert

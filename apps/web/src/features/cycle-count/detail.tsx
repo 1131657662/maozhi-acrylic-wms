@@ -155,7 +155,7 @@ export function CycleCountDetail() {
             dataSource={row}
             columns={summaryColumns(row)}
           />
-          <CycleCountLines id={id} layer={row.inventoryLayer} editable={counting} />
+          <CycleCountLines id={id} row={row} editable={counting} />
           <ObjectAuditTimeline kind="cycle-count" id={id} />
           {counting && <CycleCountActionBar row={row} onVoid={() => setVoiding(true)} />}
           {voiding && <VoidCycleCountDrawer row={row} onClose={() => setVoiding(false)} />}

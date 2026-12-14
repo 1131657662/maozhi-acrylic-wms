@@ -3,6 +3,7 @@ import { setImmediate as yieldLoop } from 'node:timers/promises';
 import { listCellText, type ExportKind, type ListField } from '@wms/contracts';
 import { AppError } from '../../shared/errors.ts';
 import type { ExportWriter } from './writer.ts';
+import { stockCellText } from './stock-cells.ts';
 
 const maxExcelInteger = 999_999_999_999_999;
 
@@ -24,7 +25,11 @@ export class CsvWriter implements ExportWriter {
     this.output.write('\ufeff' + config.fields.map((field) => csvCell(field.label)).join(',') + '\r\n');
   }
   append(row: Record<string, unknown>): string[] {
-    const display = this.config.fields.map((field) => listCellText(this.config.kind, field, row));
+    const display = this.config.fields.map((field) =>
+      this.config.kind === 'stock'
+        ? stockCellText(this.config.kind, field, row)
+        : listCellText(this.config.kind, field, row),
+    );
     for (const field of this.config.fields) this.addTotal(field, row);
     this.output.write(
       display.map((value, index) => csvCell(value, this.config.fields[index]!.type === 'text')).join(',') + '\r\n',

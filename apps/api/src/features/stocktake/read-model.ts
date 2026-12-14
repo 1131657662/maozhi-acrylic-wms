@@ -1,4 +1,9 @@
-import { stocktakeSchema, stocktakeLineSchema, type StocktakeQuery } from '@wms/contracts';
+import {
+  stocktakeInProgressSummarySchema,
+  stocktakeSchema,
+  stocktakeLineSchema,
+  type StocktakeQuery,
+} from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
@@ -7,6 +12,7 @@ import { AppError } from '../../shared/errors.ts';
 import { bucketLines, bucketTotals } from './bucket-read-model.ts';
 import { discoveryMetadata, discoveryTotals } from './discovery-read.ts';
 import { combinedLines } from './combined-lines.ts';
+import { isBlindHidden } from './visibility.ts';
 
 const aggregateTotals = `SELECT s.stocktake_id,COUNT(*) AS total_lines,COUNT(r.packages) AS recorded,
  SUM(s.packages) AS sp,SUM(s.weight_tonnes) AS sw,COALESCE(SUM(r.packages),0) AS ap,
@@ -36,11 +42,14 @@ async function headerSelect(db: Database): Promise<string> {
     ? `LEFT JOIN (${bucketTotals} GROUP BY stocktake_id) b ON b.stocktake_id=t.id`
     : '';
   return `SELECT t.*,w.name AS warehouse_name,a.*,${bucketFields},
-  d.discovery_count,d.discovery_packages,d.discovery_grams,d.discovery_changed FROM stocktakes t
+  d.discovery_count,d.discovery_packages,d.discovery_grams,d.discovery_changed,
+  v.actor AS voided_by FROM stocktakes t
   JOIN master_warehouses w ON w.code=t.warehouse_code
   LEFT JOIN (${aggregateTotals} GROUP BY stocktake_id) a ON a.stocktake_id=t.id
   ${bucketJoin}
-  LEFT JOIN (${discoveryTotals}) d ON d.stocktake_id=t.id`;
+  LEFT JOIN (${discoveryTotals}) d ON d.stocktake_id=t.id
+  LEFT JOIN operation_log v ON v.id=(
+    SELECT MAX(v2.id) FROM operation_log v2 WHERE v2.action='stocktake.void' AND v2.target_id=t.id)`;
 }
 
 function header(row: Row) {
@@ -52,6 +61,8 @@ function header(row: Row) {
   const totalLines = bucket ? Number(row.b_total_lines ?? 0) : Number(row.total_lines ?? 0);
   const recorded = bucket ? Number(row.b_recorded ?? 0) : Number(row.recorded ?? 0);
   const changed = bucket ? Number(row.b_changed ?? 0) : Number(row.changed ?? 0);
+  const lineCount = totalLines + discoveryCount;
+  const recordedCount = recorded + discoveryCount;
   return stocktakeSchema.parse({
     id: row.id,
     number: row.number,
@@ -65,12 +76,14 @@ function header(row: Row) {
     snapshotAt: isoDate(row.snapshot_at),
     snapshotHash: row.snapshot_hash,
     revision: Number(row.revision),
-    lineCount: totalLines + discoveryCount,
-    recordedCount: recorded + discoveryCount,
+    lineCount,
+    recordedCount,
     changedCount: changed + Number(row.discovery_changed ?? 0),
+    unrecordedCount: Math.max(0, lineCount - recordedCount),
     createdBy: row.created_by,
     closedAt: row.closed_at ? isoDate(row.closed_at) : null,
     closeReason: row.close_reason,
+    voidedBy: row.voided_by == null ? null : String(row.voided_by),
     operationId: row.operation_id,
     snapshotPackages: bucket ? Number(row.b_sp_pieces ?? 0) : Number(row.sp ?? 0),
     snapshotWeightGrams: bucket ? Number(row.b_sw_grams ?? 0) : decimalSumToGrams(row.sw ?? '0.0000'),
@@ -114,12 +127,60 @@ export async function listStocktakes(db: Database, query: StocktakeQuery) {
     }
   }
   const filter = where.join(' AND ');
-  const count = await db.get(`SELECT COUNT(*) AS n FROM stocktakes t WHERE ${filter}`, values);
+  // 计数失败不冒充总数：省略 total 并给 countStatus=unavailable，本页仍返回、可重试。
+  let total: number | undefined;
+  let countStatus: 'ok' | 'unavailable' = 'ok';
+  try {
+    total = Number((await db.get(`SELECT COUNT(*) AS n FROM stocktakes t WHERE ${filter}`, values))?.n ?? 0);
+  } catch {
+    countStatus = 'unavailable';
+  }
   const rows = await db.all(
     `${await headerSelect(db)} WHERE ${filter} ORDER BY t.snapshot_at DESC,t.id DESC LIMIT ? OFFSET ?`,
     [...values, query.pageSize, (query.page - 1) * query.pageSize],
   );
-  return { items: rows.map(header), total: Number(count?.n ?? 0) };
+  return {
+    items: rows.map(header),
+    ...(total === undefined ? {} : { total }),
+    countStatus,
+    inProgressSummary: await stocktakeInProgressSummary(db),
+  };
+}
+
+/**
+ * 进行中盘点摘要：不受列表筛选影响；每个受影响仓库一行。
+ * 摘要失败只标记 unavailable，不阻断列表；盲盘未揭示不返回差异行数。
+ */
+export async function stocktakeInProgressSummary(db: Database) {
+  try {
+    const rows = await db.all(`${await headerSelect(db)} WHERE t.status='counting' ORDER BY t.snapshot_at,t.id`);
+    const now = Date.now();
+    return stocktakeInProgressSummarySchema.parse({
+      status: 'ok',
+      items: rows.map((row) => {
+        const take = header(row);
+        const started = Date.parse(take.snapshotAt);
+        const minutes = Number.isFinite(started) ? Math.max(0, Math.floor((now - started) / 60_000)) : 0;
+        return {
+          id: take.id,
+          number: take.number,
+          warehouseCode: take.warehouseCode,
+          warehouseName: take.warehouseName,
+          inventoryLayer: take.inventoryLayer,
+          mode: take.mode,
+          startedAt: take.snapshotAt,
+          pausedHours: Math.round(minutes / 6) / 10,
+          lineCount: take.lineCount,
+          recordedCount: take.recordedCount,
+          unrecordedCount: Math.max(0, take.lineCount - take.recordedCount),
+          ...(isBlindHidden(take) ? {} : { changedCount: take.changedCount }),
+          overdue: minutes > 24 * 60,
+        };
+      }),
+    });
+  } catch {
+    return { status: 'unavailable' as const, items: [] };
+  }
 }
 
 export function reading(row: Row) {
@@ -146,7 +207,14 @@ export const lineSelect = `SELECT s.*,r.packages AS actual_packages,r.weight_ton
 export async function stocktakeLines(db: Database, id: string, query: StocktakeQuery) {
   const take = await getStocktake(db, id);
   if (take.inventoryLayer === 'bucket') return bucketLines(db, id, query);
-  const filter = '(s.product_code LIKE ? OR s.product_name LIKE ?)';
+  // P17-8：只在分页前收窄返回行；整单统计（详情/预览）与回写范围不变。
+  const readingFilter =
+    query.filter === 'unrecorded'
+      ? ' AND s.actual_packages IS NULL'
+      : query.filter === 'changed'
+        ? ' AND s.actual_packages IS NOT NULL AND (s.actual_packages<>s.packages OR s.actual_tonnes<>s.weight_tonnes)'
+        : '';
+  const filter = `(s.product_code LIKE ? OR s.product_name LIKE ?)${readingFilter}`;
   const values = [id, id, `%${query.keyword}%`, `%${query.keyword}%`];
   const from = `FROM (${combinedLines}) s WHERE ${filter}`;
   const count = await db.get(`SELECT COUNT(*) AS n ${from}`, values);
@@ -155,5 +223,6 @@ export async function stocktakeLines(db: Database, id: string, query: StocktakeQ
     query.pageSize,
     (query.page - 1) * query.pageSize,
   ]);
-  return { items: rows.map(reading), total: Number(count?.n ?? 0) };
+  const total = Number(count?.n ?? 0);
+  return { items: rows.map(reading), total, filteredTotal: total };
 }

@@ -1,6 +1,6 @@
-import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+﻿import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type Page } from '@playwright/test';
-import { tonnes, webStockListSchema, WEB_LIST_VIEW_SCHEMA_VERSION, type WebStockRow } from '@wms/contracts';
+import { tonnes, webStockQueryListSchema, WEB_LIST_VIEW_SCHEMA_VERSION, type WebStockRow } from '@wms/contracts';
 import { test } from './list-test';
 import { e2eDatabase, screenshotWidths } from './inventory-helpers';
 import { revealTableCell, resizeColumn } from './column-helpers';
@@ -48,7 +48,7 @@ test('50 行一次列表请求，当前页合计精确并固定在横纵滚动�
   });
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await page.goto('/stock?product=WL-P&pageSize=50');
-  const data = webStockListSchema.parse((await (await response).json()).data);
+  const data = webStockQueryListSchema.parse((await (await response).json()).data);
   await expect(page.getByTestId('stock-aging')).toHaveCount(50);
   await assertTotals(page, data.items);
   expect(requests.filter((url) => new URL(url).pathname === '/api/v1/web/lists/stock')).toHaveLength(1);
@@ -101,7 +101,7 @@ test('库龄明细五档与未知单列，调整后库龄和本页合计同步�
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await page.getByRole('button', { name: '确认调整库存' }).click();
   await page.getByRole('button', { name: '确认提交', exact: true }).click();
-  const data = webStockListSchema.parse((await (await response).json()).data);
+  const data = webStockQueryListSchema.parse((await (await response).json()).data);
   await expect(page.getByRole('dialog', { name: '库存调整 · 库存商品' })).toBeHidden();
   expect(data.items[0]!.agingBuckets).toEqual([0, 0, 0, 0, 0]);
   expect(data.items[0]!.unagingGrams).toBe(5_000_100);
@@ -155,6 +155,7 @@ test('空页合计缺值显示破折号，分页切换仅合计当前页', async
   await expect(summary(page, 'pending')).toHaveText('—');
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await page.goto('/stock?product=WL-P&page=2&pageSize=50');
-  const data = webStockListSchema.parse((await (await response).json()).data);
+  const data = webStockQueryListSchema.parse((await (await response).json()).data);
   await assertTotals(page, data.items);
 });
+

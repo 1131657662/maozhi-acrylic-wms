@@ -21,8 +21,8 @@ export function stockMovementRouter(db: Database, origins: string[]): Router {
   const router = Router();
   // P6-1 概览：单个只读请求、同一快照；严格拒绝未知查询参数。
   router.get('/web/stock/overview', requireChannel('web', origins), async (req, res) => {
-    stockOverviewQuerySchema.parse(req.query);
-    ok(res, await readStockOverview(db));
+    const query = stockOverviewQuerySchema.parse(req.query);
+    ok(res, await readStockOverview(db, query));
   });
   router.post('/stock/peek', requireChannel('web', origins), async (req, res) => {
     ok(res, await readStockPeek(db, stockPeekInputSchema.parse(req.body)));

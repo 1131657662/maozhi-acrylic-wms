@@ -7,27 +7,91 @@ export const STOCK_AS_OF_DATE_CUTOFF = 'T23:59:59.999+08:00';
 export const STOCK_AS_OF_PAGE_SIZES = [50, 100, 200] as const;
 export const STOCK_AS_OF_DEFAULT_PAGE_SIZE = 50;
 export const STOCK_AS_OF_SORT_FIELDS = ['warehouseCode', 'productCode', 'packages', 'weightGrams'] as const;
-export const STOCK_AS_OF_EXPORT_HEADERS = [
-  '仓库',
+/** P17（C8）：截止口径。auto 命中期末快照时优先快照，否则按已入账流水重算。 */
+export const STOCK_AS_OF_BASIS = ['auto', 'recalc', 'close'] as const;
+/** P17（C9）：汇总视角；none 表示不汇总（summary 为空数组）。 */
+export const STOCK_AS_OF_SUMMARY_BY = ['owner', 'warehouse', 'product', 'none'] as const;
+/** P17：查询层范围。 */
+export const STOCK_AS_OF_LAYERS = ['all', 'aggregate', 'bucket'] as const;
+export const STOCK_AS_OF_TABS = ['result', 'pending-inbound', 'pending-outbound'] as const;
+/** P17（C1）：XLSX 布局。reconciliation=三工作表（新默认）；legacy=旧 8 列单表。 */
+export const STOCK_AS_OF_LAYOUTS = ['reconciliation', 'legacy'] as const;
+/** 旧 8 列单表（legacy 布局与 CSV 明细）列头，顺序固定。 */
+export const STOCK_AS_OF_EXPORT_HEADERS = ['仓库', '货主', '商品', '规格', '包数', '吨数', '截止日', '数据提示'] as const;
+/** 三工作表列头（服务端快照值；业务编码写文本）。 */
+export const STOCK_AS_OF_RECONCILIATION_HEADERS = ['货主', '商品数', '库存行数', '包数', '重量（吨）', '负库存行数'] as const;
+export const STOCK_AS_OF_PRODUCT_HEADERS = [
   '货主',
-  '商品',
-  '规格',
+  '商品编码',
+  '品名',
+  '型号',
+  '仓库数',
   '包数',
-  '吨数',
-  '截止日',
+  '重量（吨）',
+  '数据提示',
+] as const;
+export const STOCK_AS_OF_WAREHOUSE_HEADERS = [
+  '货主',
+  '商品编码',
+  '品名',
+  '型号',
+  '仓库',
+  '包数',
+  '重量（吨）',
   '数据提示',
 ] as const;
 
 export const stockAsOfCopy = {
   title: '截止库存',
+  /** legacY 单表工作表名保持旧契约，避免破坏旧断言。 */
   exportSheet: '截止库存',
+  reconciliationSheet: '对账汇总',
+  productSheet: '商品汇总',
+  warehouseSheet: '分仓明细',
+  reconciliationTitle: '截止库存对账表',
+  productTitle: '按货主汇总同款商品',
+  warehouseTitle: '仓库与商品期末余额',
   futureDate: '截止日期不得晚于上海今天',
   negative: '负库存，需核对',
+  negativeHint: '负库存',
+  duplicateCodeHint: '编码重复',
   exportTooLarge: '截止库存行数超过单文件导出上限，请缩小筛选条件',
   missingOwner: '历史未记录',
+  missingProduct: '历史未记录',
+  unrecordedCode: '未记录',
+  allOwners: '全部货主',
+  multiOwners: '多货主',
+  allWarehouses: '全部仓库',
+  allModels: '全部型号',
+  basisClose: '关账快照',
+  basisRecalc: '按流水重算',
+  recalcNote: '重算结果，非关账原件',
+  closeUnavailable: '该截止日没有可用的关账快照，请改用按流水重算',
+  stale: '筛选范围或快照已变化，请重新核对后再导出',
+  layoutUnsupported: '不支持的导出布局',
+  scopeInvalid: '筛选组合不合法，请调整后再查询或导出',
+  cutoverNote: '统计至截止日当天结束（含当天已入账流水）；待确认单据未计入合计，也不导出',
+  generatedAtLabel: '生成时刻',
+  rangeLabel: '有效范围',
 } as const;
 
 const quantity = z.number().int().safe();
+const count = z.number().int().safe().nonnegative();
+const flag = z.preprocess(
+  (value) => (value === '1' || value === 'true' ? true : value === '0' || value === 'false' ? false : value),
+  z.boolean().optional(),
+);
+/** 逗号/换行分隔的多项（型号/仓库编码/货主编码），去重、trim。 */
+const multiValue = z.preprocess(
+  (value) => {
+    if (value === undefined) return undefined;
+    const values = Array.isArray(value) ? value : [value];
+    const items = values.flatMap((entry) => (typeof entry === 'string' ? entry.split(/[,\n]/) : []));
+    const normalized = [...new Set(items.map((item) => item.trim()).filter(Boolean))];
+    return normalized.length ? normalized : undefined;
+  },
+  z.array(z.string().trim().min(1).max(120)).max(1000).optional(),
+);
 
 export const stockAsOfRowSchema = z.strictObject({
   warehouseCode: z.string(),
@@ -38,6 +102,8 @@ export const stockAsOfRowSchema = z.strictObject({
   productName: z.string(),
   /** P6-1：规格取 master_products.model，历史 source_model 兜底。 */
   productModel: z.string().max(200).nullable(),
+  /** P17（C2）：业务商品编码 = external_code；缺失为 null，界面与导出显示「未记录」。 */
+  externalCode: z.string().max(80).nullable(),
   packages: quantity,
   weightGrams: quantity,
   negative: z.boolean(),
@@ -47,8 +113,28 @@ export const stockAsOfWarehouseTotalSchema = z.strictObject({
   warehouseName: z.string(),
   packages: quantity,
   weightGrams: quantity,
-  productCount: z.number().int().safe().nonnegative(),
-  negativeRows: z.number().int().safe().nonnegative(),
+  productCount: count,
+  negativeRows: count,
+});
+/**
+ * P17：汇总视角行（服务端聚合，前端不重算）。
+ * T3b：每组行补服务端权威去重计数——`warehouseCount`（owner 分组用于「每货主仓库数」）、
+ * `ownerCount`（warehouse/product 分组用于「涉及货主数」）；均在全筛选集上统计、不受分页影响。
+ */
+export const stockAsOfSummaryRowSchema = z.strictObject({
+  group: z.enum(['owner', 'warehouse', 'product']),
+  /** F-02：稳定身份码（与名称同时返回）；界面仍只显示名称，rowKey/单家动作按 code。 */
+  ownerCode: z.string().nullable(),
+  warehouseCode: z.string().nullable(),
+  productCode: z.string().nullable(),
+  name: z.string(),
+  packages: quantity,
+  weightGrams: quantity,
+  productCount: count,
+  rowCount: count,
+  negativeRows: count,
+  warehouseCount: count,
+  ownerCount: count,
 });
 export const stockAsOfPendingInboundSchema = z.strictObject({
   documentNo: z.string(),
@@ -61,7 +147,7 @@ export const stockAsOfPendingInboundSchema = z.strictObject({
 });
 export const stockAsOfPendingOutboundSchema = stockAsOfPendingInboundSchema.extend({ status: z.string() });
 const pending = <T extends z.ZodType>(item: T) =>
-  z.strictObject({ items: z.array(item), total: quantity.nonnegative(), truncated: z.boolean() });
+  z.strictObject({ items: z.array(item), total: count, truncated: z.boolean() });
 export const stockAsOfPendingSchema = z.strictObject({
   inbound: pending(stockAsOfPendingInboundSchema),
   outbound: pending(stockAsOfPendingOutboundSchema),
@@ -70,25 +156,60 @@ export const stockAsOfSchema = z.strictObject({
   date: z.iso.date(),
   cutoff: z.string(),
   asOf: z.string(),
+  /** P17：截止口径与关账快照来源标注；重算结果不得称「关账原件」。 */
+  basis: z.enum(['close_snapshot', 'recalc']),
+  closePeriod: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  closeVersion: z.number().int().positive().nullable(),
+  closeSnapshotAt: z.iso.datetime().nullable(),
+  recomputeAvailable: z.boolean(),
+  isCloseOriginal: z.boolean(),
+  /** 有效范围中文摘要（不含内部编码）。 */
+  range: z.string().max(500),
+  layer: z.enum(STOCK_AS_OF_LAYERS),
+  summaryBy: z.enum(STOCK_AS_OF_SUMMARY_BY),
+  tab: z.enum(STOCK_AS_OF_TABS),
+  summary: z.array(stockAsOfSummaryRowSchema),
+  /** 同一版本令牌贯穿查询、汇总、预览与下载；内容或范围变化即失效。 */
+  versionToken: z.string(),
+  watermark: z.string(),
   /** P6-1：rows 只含当前页；totals/warehouseTotals 始终为全部筛选结果。 */
   rows: z.array(stockAsOfRowSchema),
-  total: z.number().int().safe().nonnegative(),
+  total: count,
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
   totals: z.strictObject({
     packages: quantity,
     weightGrams: quantity,
-    productCount: z.number().int().safe().nonnegative(),
+    productCount: count,
   }),
-  negativeRows: quantity.nonnegative(),
+  negativeRows: count,
   warehouseTotals: z.array(stockAsOfWarehouseTotalSchema),
   pending: stockAsOfPendingSchema,
 });
-export const stockAsOfQuerySchema = z.object({
+
+/** F-11：截止查询改为严格对象，未知参数一律 422（中文），不再静默丢弃。 */
+export const stockAsOfQuerySchema = z.strictObject({
   date: z.iso.date(),
   warehouse: z.string().trim().min(1).max(120).optional(),
+  /** P17：仓库多选（编码，逗号/换行分隔或重复参数）。 */
+  warehouseCodes: multiValue,
   product: z.string().trim().min(1).max(120).optional(),
+  /** P17：关键词匹配名称/型号/业务编码片段。 */
+  keyword: z.string().trim().min(1).max(120).optional(),
+  /** P17：型号多选。 */
+  productModel: multiValue,
   ...ownerFilterFields,
+  /** P17：货主多选的等价参数（与 owner 合并去重）。 */
+  ownerCodes: multiValue,
+  layer: z.enum(STOCK_AS_OF_LAYERS).default('all'),
+  basis: z.enum(STOCK_AS_OF_BASIS).default('auto'),
+  summaryBy: z.enum(STOCK_AS_OF_SUMMARY_BY).default('owner'),
+  tab: z.enum(STOCK_AS_OF_TABS).default('result'),
+  packagesMin: z.coerce.number().int().min(0).optional(),
+  packagesMax: z.coerce.number().int().min(0).optional(),
+  weightGramsMin: z.coerce.number().int().min(0).optional(),
+  weightGramsMax: z.coerce.number().int().min(0).optional(),
+  negativeOnly: flag,
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce
     .number()
@@ -100,21 +221,77 @@ export const stockAsOfQuerySchema = z.object({
 });
 export const stockAsOfExportQuerySchema = stockAsOfQuerySchema.extend({
   format: z.enum(['xlsx', 'csv']).default('xlsx'),
+  /** P17（C1）：默认三工作表；legacy 保留旧 8 列单表入口。 */
+  layout: z.enum(STOCK_AS_OF_LAYOUTS).default('reconciliation'),
+  /**
+   * P17（C10）：可选版本令牌。提供时必须是 64 位十六进制（拼错/空串 → 422），
+   * 与当前范围/快照不一致返回 409；只有「未提供」才走 legacy 兼容。
+   */
+  versionToken: z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9]{64}$/, '版本令牌格式不正确，请重新查询后再导出')
+    .optional(),
+});
+
+/** P17：导出预览（只读，不生成文件、不写审计）。 */
+export const stockAsOfExportPreviewSchema = z.strictObject({
+  layout: z.enum(STOCK_AS_OF_LAYOUTS),
+  format: z.enum(['xlsx', 'csv']),
+  filename: z.string(),
+  rowCount: count,
+  ownerCount: count,
+  /** F-12：涉及仓库数（与 ownerCount 一起供页头/预览显示「N 家/N 仓」）。 */
+  warehouseCount: count,
+  productCount: count,
+  owners: z.array(
+    z.strictObject({
+      /** F-02：单家预览/单家下载按稳定 code 选择，名称仅展示。 */
+      ownerCode: z.string(),
+      ownerName: z.string(),
+      rowCount: count,
+      packages: quantity,
+      weightGrams: quantity,
+    }),
+  ),
+  range: z.string().max(500),
+  basis: z.enum(['close_snapshot', 'recalc']),
+  closeVersion: z.number().int().positive().nullable(),
+  versionToken: z.string(),
+  generatedAt: z.iso.datetime({ offset: true }),
+  /** P17 规则 15：超过 5 个货主/仓库时预览需提示行数与总数。 */
+  bulkNotice: z.string().nullable(),
 });
 
 export type StockAsOf = z.infer<typeof stockAsOfSchema>;
+export type StockAsOfRow = z.infer<typeof stockAsOfRowSchema>;
 export type StockAsOfWarehouseTotal = z.infer<typeof stockAsOfWarehouseTotalSchema>;
-type StockAsOfPaging = {
+export type StockAsOfSummaryRow = z.infer<typeof stockAsOfSummaryRowSchema>;
+export type StockAsOfExportPreview = z.infer<typeof stockAsOfExportPreviewSchema>;
+type StockAsOfOptions = {
   page?: number;
   pageSize?: number;
   sortBy?: (typeof STOCK_AS_OF_SORT_FIELDS)[number];
   direction?: 'asc' | 'desc';
+  layer?: (typeof STOCK_AS_OF_LAYERS)[number];
+  basis?: (typeof STOCK_AS_OF_BASIS)[number];
+  summaryBy?: (typeof STOCK_AS_OF_SUMMARY_BY)[number];
+  tab?: (typeof STOCK_AS_OF_TABS)[number];
+  negativeOnly?: boolean;
 };
-export type StockAsOfQuery = Omit<z.infer<typeof stockAsOfQuerySchema>, 'page' | 'pageSize' | 'sortBy' | 'direction'> &
-  StockAsOfPaging;
+export type StockAsOfQuery = Omit<
+  z.infer<typeof stockAsOfQuerySchema>,
+  'page' | 'pageSize' | 'sortBy' | 'direction' | 'layer' | 'basis' | 'summaryBy' | 'tab' | 'negativeOnly'
+> &
+  StockAsOfOptions;
 export type StockAsOfExportQuery = z.infer<typeof stockAsOfExportQuerySchema>;
-/** 服务层入口允许省略分页/排序（测试与内部调用），与 HTTP 解析后的默认值一致。 */
+/** 服务层入口允许省略分页/排序/视角（测试与内部调用），与 HTTP 解析后的默认值一致。 */
 export type StockAsOfQueryInput = StockAsOfQuery;
-export type StockAsOfExportQueryInput = StockAsOfQueryInput & { format?: 'xlsx' | 'csv' };
+export type StockAsOfExportQueryInput = StockAsOfQueryInput & {
+  format?: 'xlsx' | 'csv';
+  layout?: (typeof STOCK_AS_OF_LAYOUTS)[number];
+  versionToken?: string;
+};
 export type StockAsOfPendingInbound = z.infer<typeof stockAsOfPendingInboundSchema>;
 export type StockAsOfPendingOutbound = z.infer<typeof stockAsOfPendingOutboundSchema>;
+export type StockAsOfLayout = (typeof STOCK_AS_OF_LAYOUTS)[number];

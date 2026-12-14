@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Drawer, Form } from 'antd';
+import { Alert, Button, Drawer, Form, Space, Typography } from 'antd';
 import { ProDescriptions, ProForm, ProFormDigit } from '@ant-design/pro-components';
 import { cycleCountLineSchema, type CycleCountLine } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
@@ -15,10 +15,12 @@ export function CycleBucketReadingDrawer({
   id,
   line,
   onClose,
+  onSaved,
 }: {
   id: string;
   line: CycleCountLine;
   onClose: () => void;
+  onSaved?: (advance: boolean) => void;
 }) {
   const bucket = line.bucket;
   const [current, setCurrent] = useState(line);
@@ -33,6 +35,7 @@ export function CycleBucketReadingDrawer({
   const save = useSaveCycleBucketReading();
   useFormErrors(save.error, form);
   if (!bucket) return null;
+  const piecesValue = Form.useWatch('pieces', form);
   async function refresh() {
     try {
       setCurrent(await request(cycleLineKeyPath(id, line), cycleCountLineSchema));
@@ -43,7 +46,7 @@ export function CycleBucketReadingDrawer({
       setRefreshError(error);
     }
   }
-  async function submit(values: { pieces: number }) {
+  async function submit(values: { pieces: number }, advance = false) {
     try {
       await save.mutateAsync({
         id,
@@ -58,7 +61,8 @@ export function CycleBucketReadingDrawer({
         },
       });
       draft.saved();
-      onClose();
+      if (advance && onSaved) onSaved(true);
+      else onClose();
       return true;
     } catch {
       return false;
@@ -92,6 +96,24 @@ export function CycleBucketReadingDrawer({
       <p>
         {copy.reading.saved}：{current.actual ? `${current.actual.packages} 件` : '未录入'}
       </p>
+      <Typography.Text type="secondary">
+        {copy.detail.bucketTonnesReadonly}：
+        <Typography.Text data-testid="cycle-bucket-tonnes" strong>
+          {piecesValue === undefined || piecesValue === null
+            ? '—'
+            : `${((Number(piecesValue) * bucket.pieceWeightGrams) / 1_000_000).toFixed(4)} 吨`}
+        </Typography.Text>{' '}
+        {copy.detail.bucketTonnesHint}
+      </Typography.Text>
+      {piecesValue !== undefined && piecesValue !== null && (
+        <div data-testid="cycle-bucket-delta-hint">
+          <Alert
+            type="info"
+            showIcon
+            title={`与账面相差 ${Number(piecesValue) - current.snapshot.packages} 件 / ${(((Number(piecesValue) - current.snapshot.packages) * bucket.pieceWeightGrams) / 1_000_000).toFixed(4)} 吨`}
+          />
+        </div>
+      )}
       <Alert type="info" showIcon title={copy.detail.bucketLineHint} />
       {save.error && (
         <RequestError
@@ -118,6 +140,23 @@ export function CycleBucketReadingDrawer({
           submitButtonProps: lock.button,
           resetButtonProps: false,
           searchConfig: { submitText: lock.text('保存实盘') },
+          render: (_, dom) => (
+            <Space key="submitter" size={8}>
+              {dom}
+              <Button
+                key="advance"
+                disabled={lock.busy || save.isPending}
+                onClick={() =>
+                  void form
+                    .validateFields()
+                    .then((values) => lock.run(() => submit(values, true)))
+                    .catch(() => undefined)
+                }
+              >
+                {copy.reading.saveAndNext}
+              </Button>
+            </Space>
+          ),
         }}
       >
         <ProFormDigit

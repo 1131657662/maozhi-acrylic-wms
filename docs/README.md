@@ -73,6 +73,7 @@
 | [WORKBENCH_SPEC.md](WORKBENCH_SPEC.md) | 工作台 + 数据看板 |
 | [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md) | 库存概览/查询/截止库存与流水 |
 | [STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md) | 库存盘点 |
+| [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md) · [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md) | 库存组全量改版（P17）唯一施工合同与验收：11 页、24 规则、冲突处置、契约/导出、验收矩阵、候选/L3 流程 |
 | [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) | 报表页面规范 |
 | [CATALOG_PAGE_SPEC.md](CATALOG_PAGE_SPEC.md) | 条码目录 |
 | [MASTER_DATA_SPEC.md](MASTER_DATA_SPEC.md) | 基础资料（商品/分类/仓库/客户/货主/车辆/字段配置） |

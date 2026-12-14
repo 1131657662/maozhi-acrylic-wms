@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useNavigate } from '@umijs/max';
 import { theme } from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
 import { type StockOverview } from '@wms/contracts';
 import { Card } from '../../components/ui';
 import { fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
@@ -7,7 +9,8 @@ import { overviewCopy } from './overview-copy';
 import { overviewTonnes, isNegative } from './overview-format';
 import { over90Percent } from './overview-aging';
 
-export function OverviewKpi({ data, open }: { data: StockOverview; open: (url: string) => void }) {
+export function OverviewKpi({ data }: { data: StockOverview }) {
+  const navigate = useNavigate();
   const { totals, aging } = data;
   const pendingEmpty = totals.pending.packages === 0 && totals.pending.weightGrams === 0;
   const availableGap = isNegative(totals.available);
@@ -29,7 +32,7 @@ export function OverviewKpi({ data, open }: { data: StockOverview; open: (url: s
             ? undefined
             : `${overviewTonnes(totals.pending.weightGrams)} ${overviewCopy.tonnesUnit} · 涉及 ${totals.pendingDocumentCount} 张出库单`
         }
-        onClick={() => open(`/stock/as-of?date=${today()}&tab=pending-outbound`)}
+        onClick={() => navigate(`/stock/as-of?date=${today()}&tab=pending-outbound`)}
       />
       <Kpi
         testId="overview-kpi-available"
@@ -47,8 +50,36 @@ export function OverviewKpi({ data, open }: { data: StockOverview; open: (url: s
         label={overviewCopy.kpi.aging}
         value={agingText === '—' ? overviewCopy.noAging : overviewCopy.agingOver90(agingText)}
         sub={overviewCopy.unaging(overviewTonnes(aging.unagingGrams))}
-        onClick={() => open(`/reports/aging?band=over90&cutoffDay=${today()}`)}
+        onClick={() => navigate(`/reports/aging?band=over90&cutoffDay=${today()}`)}
       />
+    </div>
+  );
+}
+
+/**
+ * F-07R：概览 totals 含「停用但有库存」的货主/仓库，库存查询默认只查启用货主；
+ * 在合计旁显式给出停用数量与跨页差异说明，避免对账时被当成漏数。
+ */
+export function OverviewInactiveNote({ data }: { data: StockOverview }) {
+  const inactiveOwners = data.owners.filter((owner) => !owner.active).length;
+  const inactiveWarehouses = data.warehouses.filter((warehouse) => !warehouse.active).length;
+  if (!inactiveOwners && !inactiveWarehouses) return null;
+  const { token } = theme.useToken();
+  return (
+    <div
+      data-testid="overview-inactive-note"
+      role="note"
+      style={{
+        alignItems: 'flex-start',
+        color: token.colorWarningText,
+        display: 'flex',
+        fontSize: token.fontSizeSM,
+        gap: spacing[8],
+        lineHeight: token.lineHeightSM,
+      }}
+    >
+      <WarningOutlined aria-hidden style={{ marginTop: spacing[4] }} />
+      <span>{overviewCopy.inactiveNote(inactiveOwners, inactiveWarehouses)}</span>
     </div>
   );
 }

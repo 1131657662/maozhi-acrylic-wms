@@ -5,6 +5,14 @@ import { stockBucketsReady, stockJournalLayersReady, stockReadTable } from '../.
 import { textFilter, type Predicate } from '../web-lists/query.ts';
 import { ownerScopeFilter, type OwnerScope } from '../master-data/owner-filter.ts';
 import { pendingStock } from './pending.ts';
+import {
+  applyStockFilters,
+  normalizeStockFilters,
+  type StockAttributeFilter,
+} from '../web-lists/stock-filters.ts';
+
+/** 商品规格表达式：model 为空时回退历史 source_model（与列表/详情口径一致）。 */
+const productModelExpression = "COALESCE(NULLIF(p.model,''),p.source_model)";
 
 /**
  * P3-2 只读双层读模型（StockBalance 读侧）。
@@ -140,6 +148,32 @@ export interface StockCellFilter {
   warehouse?: string;
   productCode?: string;
   warehouseCodes?: string;
+  /** P17 组合筛选（§5.2）；缺省时与 P6-1 行为完全一致。 */
+  /** 型号多选；对应查询参数 `productModel`（逗号/换行分隔，由调用方拆分）。 */
+  productModel?: string[] | undefined;
+  externalCode?: string;
+  keyword?: string;
+  batchNo?: string;
+  grade?: string;
+  exact?: boolean;
+  productList?: string[] | undefined;
+  listMode?: 'match' | 'exclude';
+  /** F-01：多选商品编码（精确 IN）。 */
+  productCodes?: string[] | undefined;
+  packagesMin?: number | undefined;
+  packagesMax?: number | undefined;
+  weightGramsMin?: number | undefined;
+  weightGramsMax?: number | undefined;
+  zeroStock?: boolean | undefined;
+  negativeStock?: boolean | undefined;
+  hasStock?: boolean | undefined;
+  categoryCodes?: string[] | undefined;
+  packagingTraits?: string[] | undefined;
+  packageColors?: string[] | undefined;
+  units?: string[] | undefined;
+  attributes?: StockAttributeFilter[] | undefined;
+  lastMovementFrom?: string | undefined;
+  lastMovementTo?: string | undefined;
 }
 
 export interface StockSort {
@@ -151,7 +185,8 @@ export interface StockSort {
 export function cellFields(roughReady: boolean) {
   return `m.warehouse_code AS warehouseCode,m.owner_code AS ownerCode,m.product_code AS productCode,
   COALESCE(w.name,m.warehouse_code) AS warehouseName,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-  p.name AS productName,COALESCE(NULLIF(p.model,''),p.source_model) AS productModel,p.source_kind AS sourceKind,
+  p.name AS productName,${productModelExpression} AS productModel,p.source_kind AS sourceKind,
+  p.external_code AS externalCode,
   m.agg_packages AS aggPackages,m.agg_tonnes AS aggTonnes,
   m.bucket_pieces AS bucketPieces,m.bucket_grams AS bucketGrams,
   m.packages AS totalPackages,m.tonnes AS totalTonnes,
@@ -209,8 +244,56 @@ function cellPredicate(
 ): Predicate {
   const parts: Predicate = { sql: `${mergedFrom(table, bucketsReady, roughReady)} WHERE 1=1`, values: [] };
   if (query.source) parts.sql += " AND p.source_kind='erp-product'";
-  textFilter(parts, ['m.product_code', 'p.name'], query.product ?? '');
-  textFilter(parts, ['m.warehouse_code', 'w.name'], query.warehouse ?? '');
+  applyStockFilters(
+    parts,
+    {
+      warehouseCode: 'm.warehouse_code',
+      warehouseName: 'w.name',
+      ownerCode: 'm.owner_code',
+      productCode: 'm.product_code',
+      productName: 'p.name',
+      productModel: productModelExpression,
+      externalCode: 'p.external_code',
+      packages: 'm.packages',
+      grams: 'm.tonnes*1000000',
+      categoryCode: 'p.category_code',
+      packageColor: 'p.package_color',
+      unit: 'p.unit',
+      packagingTrait: 'm.packaging_trait',
+      productId: 'p.id',
+      /** 批次/等级条件只作用于实桶层；聚合层由服务层拒绝。 */
+      ...(bucketsReady
+        ? { bucket: { table: 'stock_buckets', productAlias: 'p', warehouseCode: 'm.warehouse_code', ownerCode: 'm.owner_code', productCode: 'm.product_code' } }
+        : {}),
+    },
+    normalizeStockFilters({
+      product: query.product ?? '',
+      warehouse: query.warehouse ?? '',
+      productModels: query.productModel,
+      externalCode: query.externalCode ?? '',
+      keyword: query.keyword ?? '',
+      batchNo: query.batchNo ?? '',
+      grade: query.grade ?? '',
+      exact: query.exact === true,
+      productList: query.productList,
+      listMode: query.listMode ?? 'match',
+      productCodes: query.productCodes,
+      packagesMin: query.packagesMin,
+      packagesMax: query.packagesMax,
+      weightGramsMin: query.weightGramsMin,
+      weightGramsMax: query.weightGramsMax,
+      zeroStock: query.zeroStock,
+      negativeStock: query.negativeStock,
+      hasStock: query.hasStock,
+      categoryCodes: query.categoryCodes,
+      packagingTraits: query.packagingTraits,
+      packageColors: query.packageColors,
+      units: query.units,
+      attributes: query.attributes,
+      lastMovementFrom: query.lastMovementFrom,
+      lastMovementTo: query.lastMovementTo,
+    }),
+  );
   if (query.productCode) {
     parts.sql += ' AND m.product_code=?';
     parts.values.push(query.productCode);

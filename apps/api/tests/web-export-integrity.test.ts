@@ -59,6 +59,8 @@ test('B1b2 whitelist/source/idempotency guards and empty range reject explicitly
     await post({ ...input, requestId: randomUUID(), columns: ['warehouseName', 'secret'] }).expect(422);
     await post({ ...input, requestId: randomUUID(), columns: ['warehouseName', 'custom:contract_no'] }).expect(422);
     await post({ ...input, requestId: randomUUID(), columns: ['warehouseName', 'warehouseName'] }).expect(422);
+    // P17 F-09/F-39：旧列 productCode 会折算为 externalCode，二者同时出现即重复列 → 422（不得静默去重）。
+    await post({ ...input, requestId: randomUUID(), columns: ['productName', 'productCode', 'externalCode'] }).expect(422);
     await post({ ...input, query: { ...input.query, source: 'all' } }).expect(422);
     // 旧保存视图列序（productName-first）继续可用。
     await f.service.create(input, actor);

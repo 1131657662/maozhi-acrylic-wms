@@ -1,6 +1,6 @@
 import { Link } from '@umijs/max';
-import { Table } from 'antd';
-import { statusText, tonnes, type StockProductDetail } from '@wms/contracts';
+import { Alert, Button, Table } from 'antd';
+import { STOCK_DETAIL_PENDING_LIMIT, statusText, tonnes, type StockProductDetail } from '@wms/contracts';
 import { stockDetailCopy } from './stock-detail-copy';
 
 type Row = StockProductDetail['pendingOutbound'][number];
@@ -16,16 +16,51 @@ function quantity(value: Quantity) {
   );
 }
 
-/** 待发明细：只计 open/partially_shipped；有效已发不是扫码或通道数量。 */
-export function ProductPending({ data }: { data: StockProductDetail }) {
+/**
+ * 待发明细（P17 §4.8）：只计 open/partially_shipped；有效已发不是扫码或通道数量。
+ * 计数失败显示「待发总数暂不可用 + 重试」，不显示 0；有总量但无逐单依据时只说明缺失，不编造单据。
+ */
+export function ProductPending({ data, onRetry }: { data: StockProductDetail; onRetry: () => void }) {
+  const countUnknown = data.pendingCountStatus === 'unavailable';
+  if (countUnknown) {
+    return (
+      <div data-testid="product-pending" style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="product-pending-count-unavailable"
+          title={stockDetailCopy.pendingUnavailable}
+          action={
+            <Button size="small" onClick={onRetry} data-testid="product-pending-retry">
+              {stockDetailCopy.retryCount}
+            </Button>
+          }
+        />
+        <span style={{ opacity: 0.65 }}>{stockDetailCopy.pendingCountUnknown}</span>
+      </div>
+    );
+  }
   if (data.pendingTotal === 0 && data.pendingOutbound.length === 0) {
     return <p data-testid="product-pending-empty">{stockDetailCopy.pendingEmpty}</p>;
   }
+  if (data.pendingOutbound.length === 0) {
+    return (
+      <div data-testid="product-pending" style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+        <p data-testid="product-pending-evidence-missing" style={{ margin: 0 }}>
+          {stockDetailCopy.pendingEvidenceMissing(
+            data.totals.pending.packages,
+            tonnes(data.totals.pending.weightGrams),
+          )}
+        </p>
+        <span style={{ opacity: 0.65 }}>{stockDetailCopy.pendingHint}</span>
+      </div>
+    );
+  }
   return (
     <div data-testid="product-pending" style={{ display: 'grid', gap: 8, minWidth: 0 }}>
-      {data.pendingTruncated && (
+      {data.pendingTruncated && data.pendingTotal !== null && (
         <span data-testid="product-pending-truncated">
-          {stockDetailCopy.pendingTruncated(200, data.pendingTotal)}
+          {stockDetailCopy.pendingTruncated(STOCK_DETAIL_PENDING_LIMIT, data.pendingTotal)}
         </span>
       )}
       <Table<Row>

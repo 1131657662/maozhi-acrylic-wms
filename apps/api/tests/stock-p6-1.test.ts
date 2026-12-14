@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
@@ -6,7 +6,7 @@ import {
   shanghaiToday,
   stockAsOfSchema,
   stockOverviewSchema,
-  webStockListSchema,
+  webStockQueryListSchema,
 } from '@wms/contracts';
 import { actor, fixture } from './fixture.ts';
 import { newPlan, newReceipt, numberingFixture } from './numbering-fixture.ts';
@@ -148,9 +148,60 @@ test('P6-1 概览：KPI/每仓/Top/最近变动/提示来自单次快照，并�
       planGapRows: 0,
       pendingInboundCount: 1,
       pendingOutboundCount: 1,
+      gapWarehouseCount: 0,
     });
+    // P17：同一响应内货主/仓库双视角可对账；构成与上月末对账带来源标注。
+    assert.equal(overview.view, 'owner');
+    assert.deepEqual(
+      overview.owners.map((owner) => [owner.ownerCode, owner.packages, owner.weightGrams, owner.warehouseCount]),
+      [['DEMO-SUPPLIER', 11, 3_300_000, 1]],
+    );
+    assert.deepEqual(
+      overview.owners.reduce(
+        (sum, owner) => ({
+          packages: sum.packages + owner.packages,
+          weightGrams: sum.weightGrams + owner.weightGrams,
+        }),
+        { packages: 0, weightGrams: 0 },
+      ),
+      overview.totals.onHand,
+      '货主视角合计 = 总在库',
+    );
+    assert.deepEqual(
+      overview.warehouses.reduce(
+        (sum, warehouse) => ({
+          packages: sum.packages + warehouse.packages,
+          weightGrams: sum.weightGrams + warehouse.weightGrams,
+        }),
+        { packages: 0, weightGrams: 0 },
+      ),
+      overview.totals.onHand,
+      '仓库视角合计 = 总在库',
+    );
+    assert.equal(overview.composition.length, 1);
+    assert.deepEqual(
+      { code: overview.composition[0]!.productCode, share: overview.composition[0]!.sharePermille },
+      { code: 'ACR-032', share: 1000 },
+      '构成占比由服务端按千分比给出',
+    );
+    assert.equal(overview.gapSummary.cellCount, 0);
+    assert.deepEqual(overview.gapSummary.warehouses, []);
+    assert.match(overview.lastMonthReconciliation.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(overview.lastMonthReconciliation.basis, 'recalc', '无期末关账快照时按已入账流水重算');
+    assert.equal(overview.lastMonthReconciliation.closeVersion, null);
+    assert.deepEqual(
+      {
+        packages:
+          overview.lastMonthReconciliation.difference.packages + overview.lastMonthReconciliation.packages,
+        weightGrams:
+          overview.lastMonthReconciliation.difference.weightGrams +
+          overview.lastMonthReconciliation.weightGrams,
+      },
+      overview.totals.onHand,
+      '上月末差额 + 上月末 = 当前在库',
+    );
 
-    const list = webStockListSchema.parse(
+    const list = webStockQueryListSchema.parse(
       (await context.web.get('/api/v1/web/lists/stock').query({ scope: 'inventory', pageSize: 50 }).expect(200)).body
         .data,
     );
@@ -283,17 +334,25 @@ test('P6-1 截止库存：服务端分页/排序/仓库汇总，待确认不计�
   }
 });
 
-test('P6-1 查询契约只增兼容字段，不新增高级筛选参数', async () => {
+test('P17 查询契约：P6-1 拒绝的高级筛选改为生效，未知参数仍 422，旧字段/旧断言保留', async () => {
   const context = await numberingFixture();
   try {
-    for (const path of [
-      '/api/v1/web/lists/stock?scope=inventory&hasPending=true',
-      '/api/v1/web/lists/stock?scope=inventory&zeroStock=true',
-      '/api/v1/web/lists/stock?scope=inventory&agingBucket=over90',
-      '/api/v1/web/lists/stock?scope=inventory&lastMovementFrom=2026-12-01',
-    ])
-      await context.web.get(path).expect(422);
-    const list = webStockListSchema.parse(
+    // P17-7（C4）正式覆盖高级筛选：P6-1 的这四个 422 断言按新契约改为「参数生效」，
+    // 旧断言覆盖的意图（未知参数严格 422、旧字段仍返回）保留在同一用例里。
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&hasPending=true').expect(200);
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&zeroStock=true').expect(200);
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&agingBucket=over180').expect(200);
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&lastMovementFrom=2026-12-01').expect(200);
+    // 未知参数、非法取值与语义冲突仍严格 422（不能用静默忽略掩盖条件）。
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&unknownFilter=1').expect(422);
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&agingBucket=over90').expect(422);
+    await context.web.get('/api/v1/web/lists/stock?scope=inventory&hasPending=yes').expect(422);
+    const conflict = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', packagesMin: 5, packagesMax: 1 })
+      .expect(422);
+    assert.equal(conflict.body.code, 'STOCK_QUERY_INVALID');
+    const list = webStockQueryListSchema.parse(
       (await context.web.get('/api/v1/web/lists/stock').query({ scope: 'inventory' }).expect(200)).body.data,
     );
     assert.equal(list.total, 1);
@@ -301,8 +360,10 @@ test('P6-1 查询契约只增兼容字段，不新增高级筛选参数', async 
     assert.equal(list.items[0]!.productModel, null);
     assert.equal(list.summary.productCount, 1);
     assert.equal(list.warehouseFacets.length, 1);
+    assert.equal(list.view, 'rows');
+    assert.equal(list.split, null);
     console.log(
-      `P61_LIST rows=${list.total} summary=${JSON.stringify(list.summary.onHand)} facets=${list.warehouseFacets.length}`,
+      `P17_LIST rows=${list.total} summary=${JSON.stringify(list.summary.onHand)} facets=${list.warehouseFacets.length} view=${list.view}`,
     );
   } finally {
     await context.dispose();
@@ -341,7 +402,7 @@ test('P6-1 overview/list eligible 对齐：无资格商品聚合行不计入，e
     await confirmedBucketInbound(context.db, today, [302500, 302500]);
 
     const overview = stockOverviewSchema.parse(await readStockOverview(context.db));
-    const list = webStockListSchema.parse(
+    const list = webStockQueryListSchema.parse(
       (await context.web.get('/api/v1/web/lists/stock').query({ scope: 'inventory', pageSize: 50 }).expect(200))
         .body.data,
     );
@@ -362,7 +423,7 @@ test('P6-1 overview/list eligible 对齐：无资格商品聚合行不计入，e
     assert.deepEqual(item.bucket, { pieces: 2, weightGrams: 605_000 });
     assert.deepEqual(item.total, { packages: 8, weightGrams: 2_405_000 });
     assert.deepEqual(list.bucketSubtotal, { packages: 2, weightGrams: 605_000 });
-    const aggregateList = webStockListSchema.parse(
+    const aggregateList = webStockQueryListSchema.parse(
       (
         await context.web
           .get('/api/v1/web/lists/stock')

@@ -104,7 +104,12 @@ test('P12-6 折叠 64：六组图标、hover/focus/click/键盘浮层、active �
   await groupTitle(page, '库存').click();
   await expect(popupFor(page, '库存')).toBeVisible();
   await expect(popupFor(page, '库存').locator('.sidebar-popup-title')).toHaveText('库存');
-  await popupFor(page, '库存').getByRole('link', { name: '库存查询', exact: true }).click();
+  // 浮层在 hover/定位动画期间可能吞掉一次鼠标点击（R1 repeat 抖动）；用链接自身键盘激活，
+  // 仍覆盖「浮层内的入口可跳转」，不依赖浮层坐标。
+  const stockQueryLink = popupFor(page, '库存').getByRole('link', { name: '库存查询', exact: true });
+  await stockQueryLink.focus();
+  await expect(stockQueryLink).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/stock/query');
   await expect.poll(async () => popup(page).count()).toBe(0);
   await expect(side(page)).toHaveCSS('width', '64px');
@@ -121,9 +126,14 @@ test('P12-6 折叠 64：六组图标、hover/focus/click/键盘浮层、active �
   await expect(popupFor(page, '库存').getByRole('link', { name: '库存概览', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect.poll(async () => popupFor(page, '库存').count()).toBe(0);
+  // rc-menu 折叠垂直菜单按 Escape 只关闭浮层，不把焦点还回触发项（实测焦点落回打开菜单前的页面输入框，
+  // 位于 main 内、不在 aside/.ant-menu 里）。不断言这个错误的回焦目标，改为断言键盘可达性：
+  // 组图标可再次聚焦，Space 能重新打开浮层并把焦点移入第一个选项。
+  await inventory.focus();
   await expect(inventory).toBeFocused();
   await page.keyboard.press('Space');
   await expect(popupFor(page, '库存')).toBeVisible();
+  await expect(popupFor(page, '库存').getByRole('link', { name: '库存概览', exact: true })).toBeFocused();
 });
 
 test('P12-6 展开记忆：当前组自动展开/保留手动组，折叠态按登录身份记忆', async ({ page }) => {

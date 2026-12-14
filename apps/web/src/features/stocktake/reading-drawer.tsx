@@ -3,21 +3,35 @@ import { useFormErrors } from '../../components/use-form-errors';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { businessCopy } from '../../business-copy';
 import { useState } from 'react';
-import { Form, Alert, Button, Drawer } from 'antd';
+import { Form, Alert, Button, Checkbox, Drawer, Space } from 'antd';
 import { ProForm, ProFormDigit } from '@ant-design/pro-components';
 import { tonnes, publicStocktakeLinesSchema, type PublicStocktakeLine } from '@wms/contracts';
 import { tonnesDeltaToGrams } from '../../lib/weight-input';
 import { useSaveReading } from './use-save-reading';
 import { request } from '../../api/client';
+import { stocktakePageCopy as copy } from './copy';
 
-export function ReadingDrawer({ id, line, onClose }: { id: string; line: PublicStocktakeLine; onClose: () => void }) {
+export function ReadingDrawer({
+  id,
+  line,
+  onClose,
+  onSaved,
+}: {
+  id: string;
+  line: PublicStocktakeLine;
+  onClose: () => void;
+  onSaved?: (advance: boolean) => void;
+}) {
   const [current, setCurrent] = useState(line),
     [reloadError, setReloadError] = useState('');
+  const [zeroConfirmed, setZeroConfirmed] = useState(false);
   const { mutateAsync: save, isPending: isSaving, error: saveError } = useSaveReading();
   const [form] = Form.useForm();
   const draft = useFormDraft(form, `stocktake-reading`, `${id}:${line.productCode}`);
   const lock = useSubmitLock();
   useFormErrors(saveError, form);
+  const packages = Form.useWatch('packages', form);
+  const zeroEntered = packages !== undefined && packages !== null && Number(packages) === 0;
   async function refresh() {
     try {
       const data = await request(
@@ -31,7 +45,7 @@ export function ReadingDrawer({ id, line, onClose }: { id: string; line: PublicS
       setReloadError(e instanceof Error ? e.message : '刷新失败，请重试');
     }
   }
-  async function submit(v: { packages: number; tonnes: number }) {
+  async function submit(v: { packages: number; tonnes: number }, advance = false) {
     try {
       await save({
         id,
@@ -42,7 +56,8 @@ export function ReadingDrawer({ id, line, onClose }: { id: string; line: PublicS
         },
       });
       draft.saved();
-      onClose();
+      if (advance && onSaved) onSaved(true);
+      else onClose();
       return true;
     } catch {
       return false;
@@ -83,9 +98,26 @@ export function ReadingDrawer({ id, line, onClose }: { id: string; line: PublicS
         disabled={lock.busy || isSaving}
         initialValues={line.actual ? { packages: line.actual.packages, tonnes: line.actual.weightGrams / 1000000 } : {}}
         submitter={{
-          submitButtonProps: lock.button,
+          submitButtonProps: { ...lock.button, disabled: lock.busy || isSaving || (zeroEntered && !zeroConfirmed) },
           resetButtonProps: false,
           searchConfig: { submitText: lock.text('保存实盘') },
+          render: (_, dom) => (
+            <Space key="submitter" size={8}>
+              {dom}
+              <Button
+                key="advance"
+                disabled={lock.busy || isSaving || (zeroEntered && !zeroConfirmed)}
+                onClick={() =>
+                  void form
+                    .validateFields()
+                    .then((values) => lock.run(() => submit(values, true)))
+                    .catch(() => undefined)
+                }
+              >
+                {copy.reading.saveAndNext}
+              </Button>
+            </Space>
+          ),
         }}
       >
         <ProFormDigit
@@ -102,6 +134,14 @@ export function ReadingDrawer({ id, line, onClose }: { id: string; line: PublicS
           extra="独立录入实重，不按统一包重换算；零库存必须明确填 0。"
         />
       </ProForm>
+      {zeroEntered && (
+        <div data-testid="stocktake-zero-confirm" style={{ display: 'grid', gap: 8 }}>
+          <Alert type="warning" showIcon title="请先核对该行实盘为零。" />
+          <Checkbox checked={zeroConfirmed} onChange={(event) => setZeroConfirmed(event.target.checked)}>
+            已确认该行现场为零
+          </Checkbox>
+        </div>
+      )}
     </Drawer>
   );
 }

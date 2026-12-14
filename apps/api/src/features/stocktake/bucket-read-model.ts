@@ -44,7 +44,14 @@ export function bucketLine(row: Row): StocktakeLine {
 }
 
 export async function bucketLines(db: Database, id: string, query: StocktakeQuery) {
-  const filter = '(s.product_code LIKE ? OR s.product_name LIKE ? OR pb.batch_no LIKE ? OR o.name LIKE ?)';
+  // P17-8：桶层同样支持未盘/差异筛选；只收窄返回行，整单统计与回写范围不变。
+  const readingFilter =
+    query.filter === 'unrecorded'
+      ? ' AND r.pieces IS NULL'
+      : query.filter === 'changed'
+        ? ' AND r.pieces IS NOT NULL AND r.pieces<>s.pieces'
+        : '';
+  const filter = `(s.product_code LIKE ? OR s.product_name LIKE ? OR pb.batch_no LIKE ? OR o.name LIKE ?)${readingFilter}`;
   const values = [id, `%${query.keyword}%`, `%${query.keyword}%`, `%${query.keyword}%`, `%${query.keyword}%`];
   const from = `FROM stocktake_bucket_snapshots s
     JOIN stocktake_bucket_readings r USING(stocktake_id,owner_code,product_id,batch_key,grade_key,piece_weight_grams)
@@ -60,7 +67,8 @@ export async function bucketLines(db: Database, id: string, query: StocktakeQuer
      ORDER BY s.owner_code,s.product_code,s.batch_key,s.grade_key,s.piece_weight_grams LIMIT ? OFFSET ?`,
     [...values, query.pageSize, (query.page - 1) * query.pageSize],
   );
-  return { items: rows.map(bucketLine), total: Number(count?.n ?? 0) };
+  const total = Number(count?.n ?? 0);
+  return { items: rows.map(bucketLine), total, filteredTotal: total };
 }
 
 /** 桶层盘点头合计：件数与折克（整数克），口径见 P3_3B2B1_SPEC §4.2。 */

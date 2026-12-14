@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -10,7 +10,7 @@ import {
   stockMovementPageSchema,
   stockPeekSchema,
   sourceStockSchema,
-  webStockListSchema,
+  webStockQueryListSchema,
   type CreateInbound,
 } from '@wms/contracts';
 import { actor, fixture } from './fixture.ts';
@@ -150,7 +150,7 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
     assert.equal(plainBucket.grade, null);
 
     // 库存列表按层展示：聚合小计不变，件重桶单独汇总。
-    const stockPage = webStockListSchema.parse(
+    const stockPage = webStockQueryListSchema.parse(
       (await web.get('/api/v1/web/lists/stock?scope=inventory&pageSize=50').expect(200)).body.data,
     );
     assert.deepEqual(stockPage.bucketSubtotal, { packages: 5, weightGrams: 1_502_500 });
@@ -192,7 +192,7 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
         .body.data,
     );
     assert.equal(filteredBuckets.total, 3);
-    const filteredStock = webStockListSchema.parse(
+    const filteredStock = webStockQueryListSchema.parse(
       (
         await web
           .get('/api/v1/web/lists/stock?scope=inventory&warehouseCodes=DEMO-WH&productCode=ACR-032&pageSize=20')
@@ -285,7 +285,7 @@ test('P3-3b1 按件重确认写桶层：同克重合并、无批号无等级可�
       (await web.get('/api/v1/stock/buckets?pageSize=50').expect(200)).body.data,
     );
     assert.equal(hiddenBuckets.total, 0);
-    const hiddenStock = webStockListSchema.parse(
+    const hiddenStock = webStockQueryListSchema.parse(
       (await web.get('/api/v1/web/lists/stock?scope=inventory&pageSize=20').expect(200)).body.data,
     );
     assert.deepEqual(hiddenStock.bucketSubtotal, { packages: 0, weightGrams: 0 });
