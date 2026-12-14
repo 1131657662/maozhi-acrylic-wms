@@ -71,12 +71,13 @@ export function requestedFields(request: ExportRequest, extra: ListField[] = [])
 /**
  * F-09 兼容：旧列设置仍可能发送内部 `productCode`，库存导出统一改写为业务编码 `externalCode`，
  * 其余 kind 原样返回；未知列仍由 `requestedFields` 的 allowed/Set 校验拒绝。
+ * F-39：保留重复列——不做 Set 去重，交给 `requestedFields` 以 422 拒绝（fail-closed）。
  */
 export function normalizeStockExportColumns(request: ExportRequest): ExportRequest {
   if (request.kind !== 'stock') return request;
   return {
     ...request,
-    columns: [...new Set(request.columns.map((key) => (key === 'productCode' ? 'externalCode' : key)))],
+    columns: request.columns.map((key) => (key === 'productCode' ? 'externalCode' : key)),
   };
 }
 function check(g: Generation): void {

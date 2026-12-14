@@ -40,7 +40,9 @@ test('B1b2 snapshot survives concurrent updates; second task reports busy; retry
     const end = await waitExport(f, job.id);
     assert.equal(end.state, 'ready', end.error ?? '');
     const { sheet } = await workbook(f, job.id);
-    assert.equal(sheet.getCell(1201, 2).value, 'WL-P001199');
+    // P17 F-09：库存导出的第 2 列由内部商品编码改为业务编码（种子商品未配 external_code → 「未记录」）。
+    // 稳定身份仍由同批次快照保证（下游断言包数/吨数与 sha256 复用不变）。
+    assert.equal(sheet.getCell(1201, 2).value, '未记录');
     assert.equal(sheet.getCell(1201, 3).value, 2);
     assert.equal(sheet.getCell(1201, 4).value, 0.6);
     assert.equal(end.totals.packages, '2400');

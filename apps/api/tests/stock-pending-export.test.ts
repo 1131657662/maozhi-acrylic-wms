@@ -9,6 +9,8 @@ for (const scope of ['all', 'page', 'selected'] as const) {
     const c = await exportFixture(60);
     try {
       await pendingPlan(c.db, { product: 'WL-P000020', packages: 3, tonnes: '1.1000' });
+      // P17 F-09：库存导出第 2 列为业务编码；补齐 external_code 以保留稳定身份断言。
+      await c.db.run("UPDATE master_products SET external_code=CONCAT('EXT-',code) WHERE code LIKE 'WL-P%'");
       const { input, page } = await exportInput(c, 'stock', scope);
       input.columns.push('pending', 'available');
       if (scope === 'selected')
@@ -29,7 +31,7 @@ for (const scope of ['all', 'page', 'selected'] as const) {
       assert.equal(sheet.rowCount, count + 2);
       assert.deepEqual((sheet.getRow(1).values as unknown[]).slice(1), [
         '商品名称',
-        '商品编码',
+  '业务编码',
         // P3-3b2b-2：layer=all 默认导出数量列为两层合计，表头必须标「合计」。
         '库存包数（合计）',
         '库存重量（吨，合计）',
@@ -46,7 +48,7 @@ for (const scope of ['all', 'page', 'selected'] as const) {
             ? Array.from({ length: 20 }, (_, i) => i + 20)
             : [20, 23];
       for (const [index, code] of expectedCodes.entries()) {
-        assert.equal(sheet.getCell(index + 2, 2).value, `WL-P${String(code).padStart(6, '0')}`);
+        assert.equal(sheet.getCell(index + 2, 2).value, `EXT-WL-P${String(code).padStart(6, '0')}`);
         assert.equal(sheet.getCell(index + 2, 3).value, 2);
         assert.equal(sheet.getCell(index + 2, 4).value, 0.6);
       }
