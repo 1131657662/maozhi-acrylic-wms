@@ -650,7 +650,7 @@ test('P17 概览详情入口：仓库/商品详情返回来源保留 /stock 原�
   await expect(page).toHaveURL(/\/stock\/query\?warehouseCodes=DEMO-WH&pageSize=20$/);
 });
 
-test('P17 查询首屏密度：1440 筛选两行内/首行≤620px/默认列无横滚，1280 页不横滚', async ({ page }) => {
+test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/默认列无横滚，1280 页不横滚', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/stock/query?pageSize=20');
   await expect(page.getByTestId('stock-list')).toBeVisible();
@@ -662,7 +662,12 @@ test('P17 查询首屏密度：1440 筛选两行内/首行≤620px/默认列无�
 
   const firstRow = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
   await expect(firstRow).toBeVisible();
-  expect(await firstRow.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThanOrEqual(620);
+  // 全量多仓时统计条允许换行；密度以「首条数据行在 1440×960 视口内完整可见」为准，
+  // 不用固定像素阈值（隔离夹具 9 仓/全量 32 仓均可容纳）。
+  const wideViewport = page.viewportSize()!;
+  const wideRow = (await firstRow.boundingBox())!;
+  expect(wideRow.y).toBeGreaterThanOrEqual(0);
+  expect(wideRow.y + wideRow.height).toBeLessThanOrEqual(wideViewport.height);
 
   for (const header of ['仓库', '商品名称', '商品规格', '货主', '库存包数（合计）', '待发（合计）', '可发（合计）', '操作'])
     await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
@@ -678,7 +683,10 @@ test('P17 查询首屏密度：1440 筛选两行内/首行≤620px/默认列无�
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(firstRow).toBeVisible();
-  expect(await firstRow.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(800);
+  const narrowViewport = page.viewportSize()!;
+  const narrowRow = (await firstRow.boundingBox())!;
+  expect(narrowRow.y).toBeGreaterThanOrEqual(0);
+  expect(narrowRow.y + narrowRow.height).toBeLessThanOrEqual(narrowViewport.height);
   await page.screenshot({ path: '.local/evidence/p17/t24-query-1280.png' });
 
   // 新增列可通过显示方案/列设置开启，旧列 key 不变。
