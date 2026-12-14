@@ -228,6 +228,84 @@ test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无
       httpCells.body.data.rows.map((row: { productCode: string }) => row.productCode),
       ['003'],
     );
+    // F-01：重复 query 参数恰 3 项（每项 JSON 三元组）必须解析为 3 个组合，不能误判成一个三元组。
+    const threeCells = [
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', '003']),
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', '1003']),
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'PZERO']),
+    ];
+    const repeated3 = await readStockAsOf(c.db, { date: previousEnd, cells: threeCells });
+    assert.deepEqual(
+      repeated3.rows.map((row) => row.productCode).sort(),
+      ['003', '1003'],
+      '重复 3 参数命中两行而非误判为一个组合',
+    );
+    assert.deepEqual(repeated3.cellsMeta, {
+      requested: 3,
+      matched: 2,
+      absentCells: [],
+      noBalanceCells: [{ ownerCode: 'DEMO-SUPPLIER', warehouseCode: 'DEMO-WH', productCode: 'PZERO' }],
+    });
+    const repeatedHttp = await c.web
+      .get(
+        `/api/v1/stock/as-of?date=${previousEnd}&${threeCells
+          .map((cell) => `cells=${encodeURIComponent(cell)}`)
+          .join('&')}`,
+      )
+      .expect(200);
+    assert.deepEqual(
+      repeatedHttp.body.data.rows.map((row: { productCode: string }) => row.productCode).sort(),
+      ['003', '1003'],
+    );
+    assert.equal(repeatedHttp.body.data.cellsMeta.requested, 3);
+    assert.equal(repeatedHttp.body.data.cellsMeta.matched, 2);
+    // 重复参数只 1 个三元组仍按 1 个组合；JSON 二维数组 3 项等价。
+    const repeatedOne = await c.web
+      .get(`/api/v1/stock/as-of?date=${previousEnd}&cells=${encodeURIComponent(threeCells[0]!)}`)
+      .expect(200);
+    assert.deepEqual(
+      repeatedOne.body.data.rows.map((row: { productCode: string }) => row.productCode),
+      ['003'],
+    );
+    assert.equal(repeatedOne.body.data.cellsMeta.requested, 1);
+    assert.equal(repeatedOne.body.data.cellsMeta.matched, 1);
+    const jsonArray3 = await readStockAsOf(c.db, {
+      date: previousEnd,
+      cells: JSON.stringify([
+        ['DEMO-SUPPLIER', 'DEMO-WH', '003'],
+        ['DEMO-SUPPLIER', 'DEMO-WH', '1003'],
+        ['DEMO-SUPPLIER', 'DEMO-WH', 'PZERO'],
+      ]),
+    });
+    assert.deepEqual(jsonArray3.cellsMeta, repeated3.cellsMeta);
+    // 与 productCodes/from=selection 组合：cells 仍是 3 个，productCodes 再收窄。
+    const mixed = await readStockAsOf(c.db, {
+      date: previousEnd,
+      cells: threeCells,
+      productCodes: ['003'],
+      from: 'selection',
+    });
+    assert.deepEqual(mixed.rows.map((row) => row.productCode), ['003']);
+    assert.equal(mixed.from, 'selection');
+    assert.equal(mixed.cellsMeta?.requested, 3);
+    assert.equal(mixed.cellsMeta?.matched, 1);
+    assert.deepEqual(
+      mixed.cellsMeta?.noBalanceCells.map((cell) => cell.productCode).sort(),
+      ['1003', 'PZERO'],
+    );
+    // 重复参数 3 项但非 JSON（旧实现会误当三元组）→ 422 格式错误；201 项仍 422。
+    await assert.rejects(readStockAsOf(c.db, { date: previousEnd, cells: ['a', 'b', 'c'] }), {
+      code: 'STOCK_AS_OF_CELLS_INVALID',
+    });
+    await assert.rejects(
+      readStockAsOf(c.db, {
+        date: previousEnd,
+        cells: Array.from({ length: 201 }, (_, index) =>
+          JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', `R-${index}`]),
+        ),
+      }),
+      { code: 'STOCK_AS_OF_CELLS_INVALID' },
+    );
 
     // range 用业务名称/型号/允许的业务编码，不回显内部 code/货主编码/仓库编码。
     assert.ok(only003.range.includes('丙款'));
@@ -653,6 +731,26 @@ test('P19 Excel 格式：三表冻结表头第 8 行、长型号换行/行高、
     // 无 Excel 表对象。
     for (const sheet of book.worksheets)
       assert.equal(Object.keys((sheet as unknown as { tables?: Record<string, unknown> }).tables ?? {}).length, 0);
+    // L-01：有效范围/说明等说明区为长文本时，三表均合并值区并换行、按内容增行高；
+    // 不改变第 8 行表头、冻结、静态值、四位小数与合计结构。
+    const longRangeFile = await exportStockAsOf(c.db, { date: previousEnd, productCodes: ['ACR-032'] });
+    const longRangeBook = await loadWorkbook(longRangeFile.buffer);
+    for (const name of ['对账汇总', '商品汇总', '分仓明细']) {
+      const sheet = longRangeBook.getWorksheet(name)!;
+      const rangeRow = sheet.getRow(3);
+      assert.ok(rangeRow.getCell(2).text.includes(longModel), `${name} 有效范围含长型号`);
+      assert.equal(rangeRow.getCell(2).alignment?.wrapText, true, `${name} 有效范围行换行`);
+      assert.ok((rangeRow.height ?? 0) > 15, `${name} 有效范围长文本行高增加`);
+      const noteRow = sheet.getRow(7);
+      assert.equal(noteRow.getCell(2).alignment?.wrapText, true, `${name} 说明行换行`);
+      assert.ok((noteRow.height ?? 0) >= 15, `${name} 说明行高可读`);
+      assert.equal((sheet.views[0] as { ySplit?: number } | undefined)?.ySplit, 8, `${name} 冻结第 8 行保持`);
+      assert.equal(sheet.getRow(8).getCell(1).font?.bold, true, `${name} 表头第 8 行保持`);
+      assert.equal(sheet.getRow(sheet.rowCount).getCell(1).text, '全筛选合计');
+      noFormula(sheet);
+    }
+    const longRangeProduct = longRangeBook.getWorksheet('商品汇总')!;
+    assert.equal(longRangeProduct.getRow(9).getCell(7).numFmt, '0.0000', '说明区换行不改吨数四位小数');
 
     // legacy：表头第 1 行冻结、8 列结构/行数不变、长型号换行、合计加粗底纹。
     const legacy = await exportStockAsOf(c.db, { date: previousEnd, layout: 'legacy' });

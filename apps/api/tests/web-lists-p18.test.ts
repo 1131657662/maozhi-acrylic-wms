@@ -174,6 +174,75 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
     });
     assert.equal(single.total, 1);
     assert.deepEqual(single.selection, { requested: 1, matched: 1, missing: [], zeroStockCount: 0 });
+    // F-01：重复 query 参数恰 3 项（cells=a&cells=b&cells=c）按 3 个组合解析，不能误判为一个三元组。
+    const repeatedCells = [
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032']),
+      JSON.stringify(['DEMO-SUPPLIER', 'WH2', 'ACR-033']),
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-033']),
+    ];
+    const repeatedUrl =
+      `/api/v1/web/lists/stock?scope=inventory&pageSize=200&` +
+      repeatedCells.map((cell) => `cells=${encodeURIComponent(cell)}`).join('&');
+    const repeated = webStockQueryListSchema.parse(
+      (await context.web.get(repeatedUrl).expect(200)).body.data,
+    );
+    assert.deepEqual(
+      repeated.items.map((row) => row.productCode).sort(),
+      ['ACR-032', 'ACR-033', 'ACR-033'],
+      '重复 3 参数应返回 3 行（含有效零库存）',
+    );
+    assert.equal(repeated.total, 3);
+    assert.deepEqual(repeated.selection, { requested: 3, matched: 3, missing: [], zeroStockCount: 1 });
+    // 重复参数只 1 个三元组仍为 1 个组合；JSON 二维数组 3 项等价。
+    const oneRepeated = webStockQueryListSchema.parse(
+      (
+        await context.web
+          .get(
+            `/api/v1/web/lists/stock?scope=inventory&pageSize=200&cells=${encodeURIComponent(repeatedCells[0]!)}`,
+          )
+          .expect(200)
+      ).body.data,
+    );
+    assert.equal(oneRepeated.total, 1);
+    assert.deepEqual(oneRepeated.selection, { requested: 1, matched: 1, missing: [], zeroStockCount: 0 });
+    const jsonThree = webStockQueryListSchema.parse(
+      (
+        await context.web
+          .get('/api/v1/web/lists/stock')
+          .query({
+            scope: 'inventory',
+            pageSize: 200,
+            cells: JSON.stringify([
+              ['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032'],
+              ['DEMO-SUPPLIER', 'WH2', 'ACR-033'],
+              ['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-033'],
+            ]),
+          })
+          .expect(200)
+      ).body.data,
+    );
+    assert.deepEqual(jsonThree.selection, repeated.selection);
+    // 与 productCodes 组合：cells 仍为 3 个，productCodes 再收窄 → 其余 2 个进入 missing。
+    const mixedList = await stockList(context, {
+      cells: JSON.stringify([
+        ['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032'],
+        ['DEMO-SUPPLIER', 'WH2', 'ACR-033'],
+        ['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-033'],
+      ]),
+      productCodes: 'ACR-032',
+    });
+    assert.deepEqual(mixedList.items.map((row) => row.productCode), ['ACR-032']);
+    assert.deepEqual(mixedList.selection, {
+      requested: 3,
+      matched: 1,
+      missing: [repeatedCells[1]!, repeatedCells[2]!],
+      zeroStockCount: 0,
+    });
+    // 重复参数 3 项但非 JSON（旧实现会误当三元组）→ 422 格式错误；201 项仍 422。
+    const malformedRepeated = await context.web
+      .get('/api/v1/web/lists/stock?scope=inventory&cells=a&cells=b&cells=c')
+      .expect(422);
+    assert.equal(malformedRepeated.body.code, 'STOCK_CELLS_INVALID');
     // cells 格式错误/超 200 项 → 422 STOCK_CELLS_INVALID。
     const malformed = await context.web
       .get('/api/v1/web/lists/stock')

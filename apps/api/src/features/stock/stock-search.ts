@@ -44,7 +44,7 @@ function addCell(raw: unknown, cells: StockCellKey[], errorCode: string): void {
 export function parseStockCells(input: unknown, errorCode: string): StockCellKey[] {
   if (input === undefined || input === null) return [];
   const cells: StockCellKey[] = [];
-  const visit = (value: unknown): void => {
+  const visit = (value: unknown, nested: boolean): void => {
     if (typeof value === 'string') {
       const text = value.trim();
       if (!text) return;
@@ -58,23 +58,25 @@ export function parseStockCells(input: unknown, errorCode: string): StockCellKey
         } catch {
           throw cellInvalid(errorCode);
         }
-        visit(parsed);
+        visit(parsed, true);
       }
       return;
     }
     if (Array.isArray(value)) {
-      if (value.length === 3 && value.every((entry) => typeof entry === 'string')) {
+      // 仅嵌套的 JSON 三元组按单个组合处理；顶层数组来自重复 query 参数/字符串数组，
+      // 每项独立解析，避免 3 个重复参数被误当成一个三元组。
+      if (nested && value.length === 3 && value.every((entry) => typeof entry === 'string')) {
         addCell(value, cells, errorCode);
         return;
       }
-      for (const entry of value) visit(entry);
+      for (const entry of value) visit(entry, true);
       return;
     }
     addCell(value, cells, errorCode);
   };
-  if (Array.isArray(input) && input.length === 3 && input.every((entry) => typeof entry === 'string'))
-    addCell(input, cells, errorCode);
-  else visit(input);
+  if (Array.isArray(input)) {
+    for (const entry of input) visit(entry, true);
+  } else visit(input, false);
   const seen = new Set<string>();
   const unique = cells.filter((cell) => {
     const key = stockCellKey(cell);

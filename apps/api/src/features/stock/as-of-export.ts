@@ -574,9 +574,25 @@ function writeSheetHeader(
     [stockAsOfCopy.generatedAtLabel, shanghaiIsoNow()],
     ['说明', `${stockAsOfCopy.cutoverNote}；${note}`],
   ];
-  for (const [label, value] of rows) {
+  for (const [index, [label, value]] of rows.entries()) {
     const row = sheet.addRow([label, value]);
     row.getCell(1).font = { bold: true };
+    row.getCell(1).alignment = { vertical: 'top', wrapText: true };
+    row.getCell(2).alignment = { vertical: 'top', wrapText: true };
+    // L-01：有效范围/说明等说明区值为长文本；值区合并 B…末列并换行、按估算行数增行高，
+    // 不改变 A 列标签、第 8 行表头、冻结、数据区列宽与数值格式。
+    if (index > 0 && headers.length > 2) {
+      sheet.mergeCells(row.number, 2, row.number, headers.length);
+      const capacity = Math.max(
+        8,
+        headers
+          .slice(1)
+          .reduce((sum, _header, columnIndex) => sum + Number(sheet.getColumn(columnIndex + 2).width ?? 12), 0) - 2,
+      );
+      const lines = Math.max(1, Math.ceil(displayWidth(String(value ?? '')) / capacity));
+      // 说明区统一给出可读下限；长文本按估算行数增高（封顶避免异常超长）。
+      row.height = Math.min(160, Math.max(18, 15 * lines + 2));
+    }
   }
   const header = sheet.addRow([...headers]);
   header.font = { bold: true };
