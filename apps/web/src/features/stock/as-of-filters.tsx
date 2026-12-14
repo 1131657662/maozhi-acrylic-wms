@@ -290,7 +290,8 @@ function ModelCandidateSelect({ value, onChange, fallback, ownerNameFor, onLabel
         searchValue={keyword}
         onSearch={setKeyword}
         autoClearSearchValue={false}
-        maxTagCount="responsive"
+        // 固定最多显示 1 个真实标签（货主 · 品名/型号 · 业务编码）+ 溢出占位，避免响应式把所有真实标签折叠隐藏。
+        maxTagCount={1}
         maxTagPlaceholder={(omitted) => asOfCopy.modelTagMore(omitted.length)}
         popupMatchSelectWidth={false}
         styles={{
@@ -299,7 +300,14 @@ function ModelCandidateSelect({ value, onChange, fallback, ownerNameFor, onLabel
             listItem: { height: 'auto', whiteSpace: 'normal', paddingBlock: spacing[8] },
           },
         }}
-        tagRender={({ value: itemValue, closable, onClose }) => {
+        tagRender={({ value: itemValue, label, closable, onClose, isMaxTag }) => {
+          if (isMaxTag) {
+            return (
+              <Tag data-testid="as-of-model-tag-rest" style={styles.modelTag}>
+                <span style={styles.modelTagText}>{label}</span>
+              </Tag>
+            );
+          }
           const key = String(itemValue);
           return (
             <Tag data-testid="as-of-model-tag" closable={closable} onClose={onClose} style={styles.modelTag}>

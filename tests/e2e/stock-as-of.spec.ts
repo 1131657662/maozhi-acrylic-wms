@@ -1344,7 +1344,10 @@ test('P19 型号候选：来自服务端 model-options，按日期/货主/仓库
     await expect(option003).toContainText('编码 003');
     await option003.click();
     // T28：tag 以「货主+商品」身份展示货主/型号/业务编码，避免同款跨货主丢失身份。
-    const visibleTags = page.locator('[data-testid="as-of-model-tag"]:visible');
+    // 仅真正可见的真实标签：排除 AntD 响应式测量用的 aria-hidden/opacity:0 隐藏项。
+    const visibleTags = page
+      .locator('xpath=//*[@data-testid="as-of-model-tag" and not(ancestor::*[@aria-hidden="true"])]')
+      .filter({ visible: true });
     const tag003 = visibleTags.filter({ hasText: 'ASOF-M-003' });
     await expect(tag003).toHaveText('截止候选货主 · ASOF-M-003 · 003');
     // 清空：候选选择器的清空不影响已生效条件。
@@ -1560,6 +1563,10 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await optionB.click();
     await expect(page.locator('.ant-select-dropdown:visible')).toContainText('已选 2 款');
     await page.keyboard.press('Escape');
+    // 关闭下拉后：至少 1 个真实标签可见（货主·型号·业务编码），溢出占位为真实文本而非误导 fallback。
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toContainText('候选货主');
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveText('+1 项已选');
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     await expect
       .poll(() =>
@@ -1572,6 +1579,9 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await expect(page.getByTestId('as-of-table')).toContainText('候选货主甲');
     await expect(page.getByTestId('as-of-table')).toContainText('候选货主乙');
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('1.5125 吨');
+    // 查询应用后：真实标签仍可见（不被隐藏测量元素干扰）。
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveText('+1 项已选');
 
     // 刷新后 URL/筛选保留 ownerProducts，tag 仍可解析货主/型号。
     const reloaded = page.waitForResponse(
@@ -1584,7 +1594,9 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
         .map((pair: string[]) => pair.join(' / '))
         .sort(),
     ).toEqual([`${ownerA.code} / ${productCode}`, `${ownerB.code} / ${productCode}`].sort());
-    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' }).first()).toContainText('候选货主');
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toContainText('候选货主');
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveText('+1 项已选');
     await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
 
     // 清空已选货主商品后只选货主乙：tag 显示货主乙/型号，结果只含货主乙一行（成对不笛卡尔）。
@@ -1598,9 +1610,8 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await picker.click();
     await picker.fill('777');
     await optionB.click();
-    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText(
-      '候选货主乙 · ASOF-OC-M · 777',
-    );
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText('候选货主乙 · ASOF-OC-M · 777');
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     await expect
@@ -1610,6 +1621,7 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await expect(page.getByTestId('as-of-table')).toContainText('候选货主乙');
     await expect(page.getByTestId('as-of-table')).not.toContainText('候选货主甲');
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9075 吨');
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText('候选货主乙 · ASOF-OC-M · 777');
 
     // 旧 productCodes URL 兼容：仍按商品精确过滤（同一商品两货主两行），不被 ownerProducts 取代。
     await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}&productCodes=${encodeURIComponent(productCode)}`);
