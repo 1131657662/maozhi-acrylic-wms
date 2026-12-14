@@ -12,6 +12,41 @@ export function stockBusinessDate(value: string | number | Date | null | undefin
   return shanghaiToday(date);
 }
 
+/**
+ * P19 T24 F-DR-06 客户图版式（微信可读性验收）：
+ * - 逻辑宽 480，2x PNG 为 960px；
+ * - 最小正文 15px：按 390px 宽显示时有效字号 = px × 390 ÷ 480 ≈ 10.2px（≥10px），
+ *   即使弹窗在 390px 视口按容器缩到约 326px，最小正文仍约 10.2px；
+ * - 版式/字号集中于此，纯函数可用于 390px 可读性断言，不新增依赖/服务端接口。
+ */
+export const CUSTOMER_IMAGE_WECHAT_WIDTH = 390;
+export const customerImageLayout = {
+  width: 480,
+  ratio: 2,
+  inset: 20,
+  valueWidth: 130,
+  rowStartY: 136,
+  footerSpace: 96,
+  fonts: {
+    title: 30,
+    subtitle: 16,
+    header: 16,
+    name: 22,
+    secondary: 16,
+    quantity: 24,
+    weight: 18,
+    footer: 16,
+  },
+  lineSteps: { name: 28, secondary: 22 },
+} as const;
+
+export function customerImageEffectiveFont(
+  px: number,
+  displayWidth: number = CUSTOMER_IMAGE_WECHAT_WIDTH,
+): number {
+  return (px * displayWidth) / customerImageLayout.width;
+}
+
 export const stockPageCopy = {
   title: '库存概览',
   queryTitle: '库存查询',
@@ -67,6 +102,8 @@ export const stockPageCopy = {
     multiProductEmpty: '没有匹配的商品',
     multiProductApplied: (count: number) => `已选 ${count} 个商品`,
     multiProductClear: '清空商品',
+    multiProductSelected: (count: number) => `共选 ${count} 款`,
+    viewSelected: '查看已选库存',
     advanced: '高级筛选',
   },
   view: {

@@ -390,7 +390,7 @@ export function StockQueryFilter({
   };
   useEffect(() => () => clearInstant(), []);
   const values = stockFilterFormValues(state.params);
-  const signature = JSON.stringify({ ...values, productCodes: undefined, productModel: undefined, attributes: undefined });
+  const signature = JSON.stringify({ ...values, productModel: undefined, attributes: undefined });
   useEffect(() => {
     form.setFieldsValue(values);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅 URL 条件变化时回填，输入中不覆盖
@@ -431,6 +431,10 @@ export function StockQueryFilter({
           state.searchFor(quickFilterParams(formValues, state.params, bucket));
         }}
       >
+        {/* F-DR-02：首屏多选商品注册为主表单字段，提交/即时刷新都真正携带 productCodes。 */}
+        <Form.Item name="productCodes" hidden>
+          <Input />
+        </Form.Item>
         <Form.Item name="keyword" style={{ margin: 0 }}>
           <Input
             id="stock-search-input"
@@ -537,7 +541,12 @@ export function StockQueryFilter({
             options={productState.options}
           />
         </Form.Item>
-        <MultiProductEntry form={form} />
+        <MultiProductEntry
+          form={form}
+          onProductsChange={(next) =>
+            state.searchFor(quickFilterParams({ ...form.getFieldsValue(true), productCodes: next }, state.params, bucket))
+          }
+        />
         <Form.Item style={{ margin: 0 }}>
           <Space size={spacing[8]} wrap>
             <Button size="small" type="primary" onClick={() => form.submit()} data-testid="stock-filter-submit">
@@ -625,12 +634,26 @@ function useProductSelectState() {
 }
 
 /** 首屏「多选商品」入口：勾选多款按任一命中，选中后由快捷查询提交 productCodes/productMode。 */
-function MultiProductEntry({ form }: { form: FormInstance<StockFilterForm> }) {
+function MultiProductEntry({
+  form,
+  onProductsChange,
+}: {
+  form: FormInstance<StockFilterForm>;
+  /** F-DR-02：首屏多选商品直接进入主查询提交（即时刷新 productCodes/productMode）。 */
+  onProductsChange?: (next: string[]) => void;
+}) {
   const value = (Form.useWatch('productCodes', form) as string[] | undefined) ?? [];
   const { options, isFetching, onSearch } = useProductSelectState();
+  const [open, setOpen] = useState(false);
+  const apply = (next: string[]) => {
+    form.setFieldValue('productCodes', next);
+    onProductsChange?.(next);
+  };
   return (
     <Form.Item style={{ margin: 0 }}>
       <Popover
+        open={open}
+        onOpenChange={setOpen}
         trigger="click"
         placement="bottomLeft"
         content={
@@ -645,14 +668,33 @@ function MultiProductEntry({ form }: { form: FormInstance<StockFilterForm> }) {
               loading={isFetching}
               onSearch={onSearch}
               value={value}
-              onChange={(next) => form.setFieldValue('productCodes', next)}
+              onChange={(next) => apply(next)}
               options={options}
               placeholder={copy.search.multiProductHint}
               style={{ width: '100%' }}
+              // F-DR-02：下拉渲染在 Popover 内，避免点选项时 Popover 判定外部点击关闭导致选择无效。
+              getPopupContainer={(node) => node.parentElement ?? document.body}
             />
-            <span style={{ color: 'var(--wms-color-text-secondary)', fontSize: fontSize.auxiliary }}>
-              {copy.search.multiProductHint}
-            </span>
+            <div style={{ alignItems: 'center', display: 'flex', gap: spacing[8], justifyContent: 'space-between', order: -1 }}>
+              <span
+                data-testid="stock-multi-product-count"
+                style={{ color: 'var(--wms-color-text-secondary)', fontSize: fontSize.auxiliary }}
+              >
+                {value.length ? copy.search.multiProductSelected(value.length) : copy.search.multiProductHint}
+              </span>
+              <Button
+                size="small"
+                type="link"
+                data-testid="stock-multi-product-view"
+                disabled={!value.length}
+                onClick={() => {
+                  apply(value);
+                  setOpen(false);
+                }}
+              >
+                {copy.search.viewSelected}
+              </Button>
+            </div>
           </div>
         }
       >

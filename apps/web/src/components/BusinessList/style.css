@@ -147,8 +147,12 @@
   min-height: 34px !important;
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-table-thead > tr > th {
-  padding-block: var(--wms-space-4) !important;
+  padding-block: 0 !important;
   padding-inline: var(--wms-space-8) !important;
+  /* P19 T24 F-DR-01：库存包数/重量/待发/可发表头完整换行显示，不再截成「库存…」。 */
+  line-height: 15px !important;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
   padding-block: var(--wms-space-4) !important;

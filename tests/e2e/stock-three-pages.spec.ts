@@ -1,4 +1,4 @@
-﻿import { readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { shanghaiToday, stockOverviewSchema, tonnes, webStockQueryListSchema } from '@wms/contracts';
@@ -6,7 +6,11 @@ import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { insertStockCell, stockTable } from '../../scripts/stock-fixture';
-import { stockBusinessDate } from '../../apps/web/src/features/stock/stock-copy';
+import {
+  customerImageEffectiveFont,
+  customerImageLayout,
+  stockBusinessDate,
+} from '../../apps/web/src/features/stock/stock-copy';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { signInAs } from './session';
 
@@ -647,7 +651,28 @@ test('P19 客户图：上海业务日与 26A-101 批号+等级分行款数/合�
     await expect(page.getByTestId('stock-customer-image-total')).toContainText('21 包 / 6.9604 吨');
     await expect(page.getByTestId('stock-customer-image-group-note')).toContainText('21 包 / 6.9604 吨');
     const canvas = page.getByTestId('stock-customer-image').locator('canvas');
-    await expect.poll(() => canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBe(1920);
+    // T24 F-DR-06：逻辑宽 480 × 2x = 960px PNG；390px 宽显示时最小正文有效字号 ≥10px。
+    await expect.poll(() => canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBe(customerImageLayout.width * customerImageLayout.ratio);
+    for (const px of Object.values(customerImageLayout.fonts))
+      expect(customerImageEffectiveFont(px)).toBeGreaterThanOrEqual(10);
+    // 实际 PNG 回读：2x 物理宽 960，高度与画布一致（不是仅看 canvas 声明）。
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('stock-customer-image-save').click();
+    const download = await downloadPromise;
+    const file = await download.path();
+    expect(file).toBeTruthy();
+    const pngBytes = await readFile(file!);
+    expect(pngBytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(pngBytes.readUInt32BE(16)).toBe(customerImageLayout.width * customerImageLayout.ratio);
+    const canvasHeight = await canvas.evaluate((node) => (node as HTMLCanvasElement).height);
+    expect(pngBytes.readUInt32BE(20)).toBe(canvasHeight);
+    // 390px 模拟显示：实际渲染宽度下所有字体有效字号仍 ≥10px，并留截图证据。
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(0);
+    const displayedWidth = (await canvas.boundingBox())!.width;
+    for (const px of Object.values(customerImageLayout.fonts))
+      expect((px * displayedWidth) / customerImageLayout.width).toBeGreaterThanOrEqual(10);
+    await page.screenshot({ path: '.local/evidence/p19/t24-image-390.png' });
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('stock-customer-image')).toHaveCount(0);
   } finally {
@@ -855,8 +880,29 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
   if (sample.productModel) await expect(firstRow.getByTestId('stock-product-model')).toContainText(sample.productModel);
   if (sample.externalCode) await expect(firstRow.getByTestId('stock-product-model')).toContainText(sample.externalCode);
 
-  for (const header of ['仓库', '商品名称', '货主', '库存包数（合计）', '库存重量（吨，合计）', '待发（合计）', '可发（合计）', '操作'])
+  for (const header of ['仓库', '商品名称', '货主', '库存包数（合计）', '重量（吨，合计）', '待发（合计）', '可发（合计）', '操作'])
     await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+  // T24 F-DR-01：表头完整换行显示（不省略成「库存…」「待发（…」「可发（…」），包/吨列身份可辨。
+  const expectHeadersReadable = async () => {
+    for (const header of ['库存包数（合计）', '重量（吨，合计）', '待发（合计）', '可发（合计）']) {
+      const th = page.getByRole('columnheader', { name: header, exact: true });
+      await expect(th).toBeVisible();
+      const metrics = await th.evaluate((node) => ({
+        text: (node.textContent ?? '').replace(/\s+/g, ''),
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+        scrollHeight: node.scrollHeight,
+        clientHeight: node.clientHeight,
+        whiteSpace: getComputedStyle(node).whiteSpace,
+      }));
+      expect(metrics.text).toContain(header);
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+      // 字体度量可能比 line-height 多 1–2px（非截断）；只需确保没有明显纵向裁切。
+      expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 2);
+      expect(metrics.whiteSpace).toBe('normal');
+    }
+  };
+  await expectHeadersReadable();
   await expect(page.getByRole('columnheader', { name: '商品规格', exact: true })).toHaveCount(0);
   // §4.2：本批新增列默认隐藏，经列设置/显示方案开启；库龄为 P6-1 既有默认列，继续显示。
   await expect(page.getByRole('columnheader', { name: '业务编码', exact: true })).toHaveCount(0);
@@ -885,6 +931,7 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
   // F-04 遮挡：1280 下「可发（合计）」列完整落在滚动区可视范围内且未被固定操作列覆盖（页面零横滚已在上方断言）。
   const availableCell = firstRow.locator('td[data-export-field="available"]');
   await expect(availableCell).toBeVisible();
+  await expectHeadersReadable();
   const availableBox = (await availableCell.boundingBox())!;
   const topmostField = await page.evaluate(
     ({ x, y }) => {
@@ -1195,7 +1242,7 @@ test('P19 F-02：当前筛选货主集合取全范围，多货主首页仅一家
     await page.locator('.ant-select-item-option').filter({ hasText: 'P19 第二货主' }).first().click();
     await expect(page.getByTestId('stock-customer-image-total')).toContainText('2 包 / 0.2000 吨');
     await expect(dialog).toContainText('本次仅含 1 款商品');
-    await expect.poll(() => page.getByTestId('stock-customer-image').locator('canvas').evaluate((node) => (node as HTMLCanvasElement).width)).toBe(1920);
+  await expect.poll(() => page.getByTestId('stock-customer-image').locator('canvas').evaluate((node) => (node as HTMLCanvasElement).width)).toBe(960);
     await page.keyboard.press('Escape');
   } finally {
     const cleanup = e2eDatabase();
@@ -1514,4 +1561,58 @@ test('P19 F-05：包装特征在列表、截止与客户图使用同一匹配规
       await cleanup.close();
     }
   }
+});
+
+test('P19 T24 F-DR-02：首屏多选商品点选/换词连续勾选/键盘共选进入主查询与客户图同范围', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/stock/query?pageSize=20');
+  const openButton = page.getByTestId('stock-multi-product-open');
+  await openButton.click();
+  await expect(page.getByTestId('stock-multi-product-popover')).toBeVisible();
+  const input = page.getByTestId('stock-multi-product-quick').locator('input').first();
+  // 点选第一款，Popover 不被 Select 下拉点击误关闭（F-DR-02 根因）。
+  await input.fill('筛选规格验收商品');
+  const firstOption = page.locator('.ant-select-item-option').filter({ hasText: '筛选规格验收商品' }).first();
+  await expect(firstOption).toBeVisible();
+  await firstOption.click();
+  await expect(openButton).toContainText('多选商品 1');
+  await expect(page.getByTestId('stock-multi-product-count')).toContainText('共选 1 款');
+  // 换词继续勾选：已选保留并累计。
+  await input.fill('列表验收腈纶长规格名称 000001');
+  const secondOption = page.locator('.ant-select-item-option').filter({ hasText: '列表验收腈纶长规格名称 000001' }).first();
+  await expect(secondOption).toBeVisible();
+  await secondOption.click();
+  await expect(openButton).toContainText('多选商品 2');
+  await expect(page.getByTestId('stock-multi-product-count')).toContainText('共选 2 款');
+  // 选中的 productCodes/productMode 真正进入主查询（不只在高级筛选内有效）。
+  await expect.poll(() => new URL(page.url()).searchParams.get('productMode')).toBe('any');
+  await expect.poll(() => (new URL(page.url()).searchParams.get('productCodes') ?? '').split(',').filter(Boolean).length).toBe(2);
+  await expect(page.getByTestId('stock-query-chips')).toContainText('多选商品：2 个');
+  // 键盘继续勾选第三款。
+  await input.fill('列表验收腈纶长规格名称 000002');
+  const thirdOption = page.locator('.ant-select-item-option').filter({ hasText: '列表验收腈纶长规格名称 000002' }).first();
+  await expect(thirdOption).toBeVisible();
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(openButton).toContainText('多选商品 3');
+  await expect(page.getByTestId('stock-multi-product-count')).toContainText('共选 3 款');
+  await expect.poll(() => (new URL(page.url()).searchParams.get('productCodes') ?? '').split(',').filter(Boolean).length).toBe(3);
+  // 查看已选库存：关闭浮层并保持同一范围；列表只剩共选 3 款。
+  await page.getByTestId('stock-multi-product-view').click();
+  await expect(page.getByTestId('stock-multi-product-popover')).toBeHidden();
+  await expect(openButton).toContainText('多选商品 3');
+  const list = page.getByTestId('stock-list');
+  await expect(list).toContainText('筛选规格验收商品');
+  await expect(list).toContainText('列表验收腈纶长规格名称 000001');
+  await expect(list).toContainText('列表验收腈纶长规格名称 000002');
+  await expect(list).not.toContainText('列表验收腈纶长规格名称 000000');
+  // 客户图（当前筛选）沿用同一 productCodes 范围。
+  const imageRequest = page.waitForRequest(
+    (req) => new URL(req.url()).pathname === '/api/v1/web/stock/customer-image',
+  );
+  await page.getByTestId('stock-customer-image-open').click();
+  const request = await imageRequest;
+  expect((new URL(request.url()).searchParams.get('productCodes') ?? '').split(',').filter(Boolean)).toHaveLength(3);
+  await expect(page.getByTestId('stock-customer-image')).toBeVisible();
+  await page.keyboard.press('Escape');
 });

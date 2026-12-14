@@ -196,14 +196,18 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       dataIndex: 'packages',
       width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 88,
       align: 'right',
+      // F-DR-01：表头完整可辨（允许换行，不省略成「库存…」）。
+      ellipsis: false,
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-packages">{row.packages}</span>,
     },
     {
-      title: splitRow ? '重量（吨，实桶）' : `库存重量（吨${merged ? '，合计' : ''}）`,
+      // F-DR-01：合并合计列用「重量（吨，合计）」两行可完整显示（宽度 86），不省略成「库存…」。
+      title: splitRow ? '重量（吨，实桶）' : `重量（吨${merged ? '，合计' : ''}）`,
       dataIndex: 'weightGrams',
       width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 96,
       align: 'right',
+      ellipsis: false,
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-tonnes">{tonnes(row.weightGrams)}</span>,
     },
@@ -212,6 +216,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       dataIndex: 'pending',
       width: 80,
       align: 'right',
+      ellipsis: false,
       render: (_, row) =>
         splitRow ? (
           <Tooltip title={stockPageCopy.split.hint}>
@@ -232,6 +237,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       dataIndex: 'available',
       width: 82,
       align: 'right',
+      ellipsis: false,
       render: (_, row) =>
         splitRow ? (
           <Tooltip title={stockPageCopy.split.hint}>

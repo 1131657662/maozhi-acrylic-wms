@@ -13,7 +13,7 @@ import {
 import type { ListParams } from '../web-lists/keys';
 import { stockDisplayPlanQuery, stockImageQuery } from './keys';
 import { fontSize, spacing } from '../../theme/design-tokens';
-import { stockBusinessDate, stockPageCopy } from './stock-copy';
+import { customerImageLayout, stockBusinessDate, stockPageCopy } from './stock-copy';
 import { selectionCells, type SelectedStockRow } from './query-selection';
 
 const copy = stockPageCopy.customerImage;
@@ -25,8 +25,11 @@ export interface CustomerImageListScope {
   excludedCount: number;
 }
 
-const IMAGE_WIDTH = 960;
-const IMAGE_RATIO = 2;
+const IMAGE_WIDTH = customerImageLayout.width;
+const IMAGE_RATIO = customerImageLayout.ratio;
+const IMAGE_PADDING = customerImageLayout.inset;
+const IMAGE_FONTS = customerImageLayout.fonts;
+const IMAGE_LINE_STEPS = customerImageLayout.lineSteps;
 const MAX_CANVAS_HEIGHT = 30_000;
 /** `/web/stock/customer-image` 严格 schema 接受的筛选键（其余仅影响列表展示，不发送）。 */
 const IMAGE_QUERY_KEYS = new Set([
@@ -495,7 +498,7 @@ export function StockCustomerImage({
     <Modal
       open={open}
       onCancel={onClose}
-      width={1080}
+      width="min(1080px, calc(100vw - 16px))"
       title={`${copy.title}${drawRows.length ? ` · ${productCount} 款 · ${drawRows.length} 行` : ''}`}
       footer={
         <Space wrap>
@@ -669,25 +672,28 @@ function measureRows(
   token: GlobalToken,
   rows: DrawRow[],
 ): { layouts: RowLayout[]; heights: number[]; total: number } {
-  const widths = IMAGE_WIDTH - 36 * 2 - 190;
+  const widths = IMAGE_WIDTH - IMAGE_PADDING * 2 - customerImageLayout.valueWidth;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const layouts: RowLayout[] = [];
   const heights: number[] = [];
-  let total = 120 + 98;
+  let total = customerImageLayout.rowStartY + customerImageLayout.footerSpace;
   for (const row of rows) {
     if (!ctx) {
       layouts.push({ nameLines: [row.name], secondaryLines: secondaryEntries(row) });
-      const fallback = 58 + secondaryEntries(row).length * 20;
+      const fallback = 64 + secondaryEntries(row).length * 24;
       heights.push(fallback);
       total += fallback;
       continue;
     }
-    ctx.font = `600 18px ${token.fontFamily}`;
+    ctx.font = `600 ${IMAGE_FONTS.name}px ${token.fontFamily}`;
     const nameLines = wrapLines(ctx, row.name, widths);
-    ctx.font = `13px ${token.fontFamily}`;
+    ctx.font = `${IMAGE_FONTS.secondary}px ${token.fontFamily}`;
     const secondaryLines = secondaryEntries(row).flatMap((entry) => wrapLines(ctx, entry, widths));
-    const height = Math.max(58, 22 * nameLines.length + 18 * secondaryLines.length + 18);
+    const height = Math.max(
+      64,
+      IMAGE_LINE_STEPS.name * nameLines.length + IMAGE_LINE_STEPS.secondary * secondaryLines.length + 24,
+    );
     layouts.push({ nameLines, secondaryLines });
     heights.push(height);
     total += height;
@@ -729,7 +735,7 @@ function drawImage(
   if (!ctx) return;
   const { token, rows, productCount, ownerName, basis, splitLabel, date } = options;
   const width = IMAGE_WIDTH;
-  const padding = 36;
+  const padding = IMAGE_PADDING;
   const measured = measureRows(token, rows);
   const rowHeights = measured.heights;
   const height = measured.total;
@@ -742,64 +748,69 @@ function drawImage(
   ctx.fillStyle = token.colorBgContainer;
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = token.colorText;
-  ctx.font = `600 26px ${token.fontFamily}`;
-  ctx.fillText(`${copy.canvasTitle} · ${basis === 'available' ? copy.quantityAvailable : copy.quantityOnHand}`, padding, 52);
-  ctx.font = `14px ${token.fontFamily}`;
+  ctx.font = `600 ${IMAGE_FONTS.title}px ${token.fontFamily}`;
+  ctx.fillText(
+    `${copy.canvasTitle} · ${basis === 'available' ? copy.quantityAvailable : copy.quantityOnHand}`,
+    padding,
+    38,
+    width - padding * 2,
+  );
+  ctx.font = `${IMAGE_FONTS.subtitle}px ${token.fontFamily}`;
   ctx.fillStyle = token.colorTextSecondary;
   const subtitle = [ownerName, copy.subtitle(date), splitLabel, copy.planFields].filter(Boolean).join(' · ');
-  ctx.fillText(subtitle, padding, 82);
+  ctx.fillText(subtitle, padding, 64, width - padding * 2);
   ctx.fillStyle = token.colorBorderSecondary;
-  ctx.fillRect(padding, 98, width - padding * 2, 1);
-  ctx.font = `12px ${token.fontFamily}`;
+  ctx.fillRect(padding, 78, width - padding * 2, 1);
+  ctx.font = `${IMAGE_FONTS.header}px ${token.fontFamily}`;
   ctx.fillStyle = token.colorTextSecondary;
   ctx.textAlign = 'left';
-  ctx.fillText('商品 / 型号 / 属性', padding + 6, 118);
+  ctx.fillText('商品 / 型号 / 属性', padding + 6, 102);
   ctx.textAlign = 'right';
-  ctx.fillText(basis === 'available' ? '可发数量' : '在库数量', width - padding - 6, 118);
+  ctx.fillText(basis === 'available' ? '可发数量' : '在库数量', width - padding - 6, 102);
   ctx.textAlign = 'left';
   ctx.fillStyle = token.colorBorderSecondary;
-  ctx.fillRect(padding, 128, width - padding * 2, 1);
-  let y = 154;
+  ctx.fillRect(padding, 112, width - padding * 2, 1);
+  let y = customerImageLayout.rowStartY;
   for (const [index, row] of rows.entries()) {
-    const rowHeight = rowHeights[index] ?? 58;
+    const rowHeight = rowHeights[index] ?? 64;
     if (index % 2 === 1) {
       ctx.fillStyle = token.colorFillQuaternary;
-      ctx.fillRect(padding, y - 22, width - padding * 2, rowHeight);
+      ctx.fillRect(padding, y - 24, width - padding * 2, rowHeight);
     }
     ctx.textAlign = 'left';
     ctx.fillStyle = token.colorText;
-    ctx.font = `600 18px ${token.fontFamily}`;
+    ctx.font = `600 ${IMAGE_FONTS.name}px ${token.fontFamily}`;
     let cursor = y;
     const rowLayout = measured.layouts[index];
     for (const line of rowLayout?.nameLines ?? [row.name]) {
       ctx.fillText(line, padding + 8, cursor);
-      cursor += 22;
+      cursor += IMAGE_LINE_STEPS.name;
     }
-    ctx.font = `13px ${token.fontFamily}`;
+    ctx.font = `${IMAGE_FONTS.secondary}px ${token.fontFamily}`;
     ctx.fillStyle = token.colorTextSecondary;
     for (const line of rowLayout?.secondaryLines ?? secondaryEntries(row)) {
       ctx.fillText(line, padding + 8, cursor);
-      cursor += 18;
+      cursor += IMAGE_LINE_STEPS.secondary;
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = token.colorText;
-    ctx.font = `600 18px ${token.fontFamily}`;
+    ctx.font = `600 ${IMAGE_FONTS.quantity}px ${token.fontFamily}`;
     ctx.fillText(`${row.packages} 包`, width - padding - 8, y);
-    ctx.font = `14px ${token.fontFamily}`;
+    ctx.font = `${IMAGE_FONTS.weight}px ${token.fontFamily}`;
     ctx.fillStyle = token.colorTextSecondary;
-    ctx.fillText(`${tonnes(row.weightGrams)} 吨`, width - padding - 8, y + 22);
+    ctx.fillText(`${tonnes(row.weightGrams)} 吨`, width - padding - 8, y + 28);
     ctx.textAlign = 'left';
     y += rowHeight;
   }
   ctx.fillStyle = token.colorBorderSecondary;
-  ctx.fillRect(padding, y - 14, width - padding * 2, 1);
-  ctx.font = `13px ${token.fontFamily}`;
+  ctx.fillRect(padding, y - 16, width - padding * 2, 1);
+  ctx.font = `${IMAGE_FONTS.footer}px ${token.fontFamily}`;
   ctx.fillStyle = token.colorTextSecondary;
-  ctx.fillText(copy.footerNote, padding, y + 12);
+  ctx.fillText(copy.footerNote, padding, y + 18, width - padding * 2);
   const totalPackages = rows.reduce((sum, row) => sum + row.packages, 0);
   const totalWeight = rows.reduce((sum, row) => sum + row.weightGrams, 0);
-  ctx.fillText(copy.totalLine(totalPackages, tonnes(totalWeight)), padding, y + 34);
-  ctx.fillText(copy.imageNote(productCount), padding, y + 56);
+  ctx.fillText(copy.totalLine(totalPackages, tonnes(totalWeight)), padding, y + 46);
+  ctx.fillText(copy.imageNote(productCount), padding, y + 74);
 }
 
 function saveImage(
