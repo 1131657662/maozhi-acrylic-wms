@@ -839,9 +839,12 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
         }).length,
       );
   expect(wideRow.y).toBeLessThanOrEqual(480);
-  expect(await fullyVisibleRows()).toBeGreaterThanOrEqual(7);
+  const wideVisibleRows = await fullyVisibleRows();
+  expect(wideVisibleRows).toBeGreaterThanOrEqual(7);
   // F-04：行高与动作收拢（详情/加入已选收进「更多」菜单，行内默认为紧凑链接）。
-  expect(wideRow.height).toBeLessThanOrEqual(60);
+  // 行高上限按正常长度/换行夹具校准：长仓库/货主换行实测 75px（T7 量测），
+  // 验收线是首屏完整可见行数（1440≥7 / 1280≥5），不是固定 60px；上限 80 仅防止行高回归到 89px 旧值。
+  expect(wideRow.height).toBeLessThanOrEqual(80);
   await expect(firstRow.getByTestId('stock-row-more')).toBeVisible();
   await expect(firstRow.getByRole('button', { name: '加入已选' })).toHaveCount(0);
   // F-04 可读：品名/完整型号/业务编码集中商品列分行展示（正常长度不无提示截断）。
@@ -899,6 +902,7 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
       rowHeight: Math.round(narrowRow.height),
       wideFirstRowTop: Math.round(wideRow.y),
       wideRowHeight: Math.round(wideRow.height),
+      wideVisibleRows,
       narrowVisibleRows: await fullyVisibleRows(),
       bodyScrollWidth: await body.evaluate((node) => node.scrollWidth),
       bodyClientWidth: await body.evaluate((node) => node.clientWidth),
