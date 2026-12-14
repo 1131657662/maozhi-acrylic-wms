@@ -335,6 +335,20 @@ export const auditActions: Record<string, AuditActionDefinition> = {
     'changedSections',
     'note',
   ]),
+  // P19：通用库存显示方案保存（仅管理员；版本不可变，历史保留）。
+  'stock.display_plan.save': entry('保存库存显示方案', 'stock', false, [
+    'versionId',
+    'versionNo',
+    'sha256',
+    'changedSections',
+    'note',
+    'revision',
+    'viewFields',
+    'shareFields',
+    'groupMode',
+    'stockBasis',
+    'imageSplit',
+  ]),
   'product-batch.create': entry('新增批次', 'product-batch', false, ['batchNo', 'productionDate', 'originPlace']),
   'product-batch.update': entry('修改批次', 'product-batch', false, [
     'batchNo',

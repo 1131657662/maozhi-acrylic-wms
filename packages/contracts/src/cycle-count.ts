@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { businessDateSchema } from './business-date.ts';
 import { stockBalanceSchema } from './inventory-posting.ts';
+import { stockNextUnrecordedSchema, weightSourceSchema } from './stocktake.ts';
 
 const code = z.string().min(1).max(80);
 const integer = z.number().int().safe();
@@ -104,6 +105,8 @@ export const cycleCountLineSchema = z.strictObject({
   packagesDelta: integer.nullable(),
   weightDeltaGrams: integer.nullable(),
   zeroBook: z.boolean(),
+  /** P19：聚合层重量来源 estimated|manual；历史 NULL / 桶层不适用为 null/缺省。 */
+  weightSource: weightSourceSchema.nullable().optional(),
 });
 export type CycleCountLine = z.infer<typeof cycleCountLineSchema>;
 
@@ -137,6 +140,8 @@ export const cycleCountLinesSchema = z.strictObject({
   total: integer.nonnegative(),
   /** 当前筛选（keyword + filter）命中行数；整单统计仍用详情字段。 */
   filteredTotal: integer.nonnegative(),
+  /** P19：整单下一未盘定位；没有未盘行为 null。 */
+  nextUnrecorded: stockNextUnrecordedSchema.nullable(),
 });
 export const createCycleCountSchema = z.strictObject({
   warehouseCode: code,
@@ -158,6 +163,8 @@ export const saveCycleReadingSchema = z.strictObject({
   productCode: code,
   actual: stockBalanceSchema.strict(),
   expectedRevision: z.number().int().nonnegative(),
+  /** P19：可选；缺省 manual；estimated 必须与服务端按快照公式重算一致。 */
+  weightSource: weightSourceSchema.optional(),
 });
 /** 件重桶层逐桶录入：完整桶键由快照决定，客户端只报送件数与行版本。 */
 export const saveCycleBucketReadingSchema = z.strictObject({

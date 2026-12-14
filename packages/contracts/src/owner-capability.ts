@@ -9,7 +9,8 @@ import { lineMeasureModeSchema } from './line-measure.ts';
  * （只收紧不放宽；违规 422 `CAPABILITY_CONFIG_INVALID`）。
  */
 
-export const OWNER_CAPABILITY_SCHEMA_VERSION = 1;
+/** P19：schemaVersion 2 新增 display 显示方案分面；读取兼容 v1（视同继承通用方案）。 */
+export const OWNER_CAPABILITY_SCHEMA_VERSION = 2;
 /** 配置总大小上限 64 KiB（常量，超限 422），防止把目录/大表塞进配置。 */
 export const OWNER_CAPABILITY_CONFIG_MAX_BYTES = 64 * 1024;
 export const OWNER_CAPABILITY_NOTE_MAX = 500;
@@ -142,6 +143,96 @@ export const defaultOwnerCatalogConfig: OwnerCatalogConfig = {
   barcodeMode: 'full_exact',
 };
 
+/**
+ * P19 显示方案（§4.3/§5.4/§5.5）：
+ * - 库存与内部并排核对共用 `viewFields`；客户图独立 `shareFields`；
+ * - 通用方案（060）与货主覆盖（owner capability v2 display）使用同一配置结构；
+ * - 字段键白名单只允许业务展示字段与动态属性 cf:<key>，禁止内部 code/id/货主编码；
+ * - 品名/型号固定展示，不进入可配字段集合。
+ */
+export const STOCK_DISPLAY_GROUP_MODES = ['none', 'batch', 'grade', 'batch_grade', 'bucket'] as const;
+export type StockDisplayGroupMode = (typeof STOCK_DISPLAY_GROUP_MODES)[number];
+export const STOCK_DISPLAY_IMAGE_SPLITS = ['product', 'warehouse', 'batch', 'grade', 'batch-grade', 'pieceWeight'] as const;
+export type StockDisplayImageSplit = (typeof STOCK_DISPLAY_IMAGE_SPLITS)[number];
+export const STOCK_DISPLAY_BASES = ['onHand', 'available'] as const;
+export type StockDisplayBasis = (typeof STOCK_DISPLAY_BASES)[number];
+export const STOCK_DISPLAY_FIELD_KEYS = [
+  'externalCode',
+  'categoryCode',
+  'packageType',
+  'packageColor',
+  'strapColor',
+  'unit',
+] as const;
+export const STOCK_DISPLAY_PLAN_SCHEMA_VERSION = 1;
+export const stockDisplayFieldKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .regex(
+    /^(?:externalCode|categoryCode|packageType|packageColor|strapColor|unit|cf:[a-z][a-z0-9_]{1,39})$/,
+    '显示字段不合法',
+  );
+const stockDisplayFieldListSchema = z
+  .array(stockDisplayFieldKeySchema)
+  .max(OWNER_CAPABILITY_FIELDS_MAX)
+  .refine((values) => new Set(values).size === values.length, '显示字段不能重复');
+const stockDisplayPlanShape = {
+  viewFields: stockDisplayFieldListSchema.default([]),
+  shareFields: stockDisplayFieldListSchema.default([]),
+  groupMode: z.enum(STOCK_DISPLAY_GROUP_MODES).default('none'),
+  stockBasis: z.enum(STOCK_DISPLAY_BASES).default('onHand'),
+  imageSplit: z.enum(STOCK_DISPLAY_IMAGE_SPLITS).default('product'),
+};
+export const stockDisplayPlanConfigSchema = z.strictObject(stockDisplayPlanShape);
+export type StockDisplayPlanConfig = z.infer<typeof stockDisplayPlanConfigSchema>;
+export const stockDisplayPlanChangeSections = [
+  'viewFields',
+  'shareFields',
+  'groupMode',
+  'stockBasis',
+  'imageSplit',
+] as const;
+export type StockDisplayPlanChangeSection = (typeof stockDisplayPlanChangeSections)[number];
+/** 系统默认通用方案：保持现有业务默认（业务编码可见；品类/颜色/单位/动态属性默认不展示）。 */
+export function defaultStockDisplayPlan(): StockDisplayPlanConfig {
+  return {
+    viewFields: ['externalCode'],
+    shareFields: ['externalCode'],
+    groupMode: 'none',
+    stockBasis: 'onHand',
+    imageSplit: 'product',
+  };
+}
+/** owner capability v2 的 display 段：inherit=true 继承通用方案；inherit=false 使用货主覆盖。 */
+export const ownerCapabilityDisplaySchema = z.discriminatedUnion('inherit', [
+  z.strictObject({ inherit: z.literal(true) }),
+  z.strictObject({
+    inherit: z.literal(false),
+    viewFields: stockDisplayFieldListSchema.default([]),
+    shareFields: stockDisplayFieldListSchema.default([]),
+    groupMode: z.enum(STOCK_DISPLAY_GROUP_MODES).default('none'),
+    stockBasis: z.enum(STOCK_DISPLAY_BASES).default('onHand'),
+    imageSplit: z.enum(STOCK_DISPLAY_IMAGE_SPLITS).default('product'),
+  }),
+]);
+export type OwnerCapabilityDisplay = z.infer<typeof ownerCapabilityDisplaySchema>;
+export const ownerCapabilityEffectiveDisplaySchema = z.strictObject({
+  /** inherit=沿用通用方案；override=货主显式覆盖。 */
+  source: z.enum(['inherit', 'override']),
+  inherit: z.boolean(),
+  /** 有效字段 = 方案字段 ∩ 全局默认 ∩ 货主能力可见（客户图再要求可导出）。 */
+  viewFields: z.array(z.string()),
+  shareFields: z.array(z.string()),
+  groupMode: z.enum(STOCK_DISPLAY_GROUP_MODES),
+  stockBasis: z.enum(STOCK_DISPLAY_BASES),
+  imageSplit: z.enum(STOCK_DISPLAY_IMAGE_SPLITS),
+  /** 方案里配置过、但当前被权限关闭而运行时收紧掉的字段（用于提示，不泄露数据）。 */
+  droppedFields: z.array(z.string()),
+});
+export type OwnerCapabilityEffectiveDisplay = z.infer<typeof ownerCapabilityEffectiveDisplaySchema>;
+
 const searchTermsSchema = z
   .array(z.string().trim().min(1).max(60))
   .min(1)
@@ -149,7 +240,8 @@ const searchTermsSchema = z
 
 export const ownerCapabilityConfigSchema = z
   .strictObject({
-    schemaVersion: z.literal(OWNER_CAPABILITY_SCHEMA_VERSION).default(OWNER_CAPABILITY_SCHEMA_VERSION),
+    /** 读取兼容 v1（历史版本保真）；新保存由服务层规范化写 2。 */
+    schemaVersion: z.union([z.literal(1), z.literal(2)]).default(OWNER_CAPABILITY_SCHEMA_VERSION),
     product: z
       .strictObject({
         fields: z.array(ownerCapabilityFieldConfigSchema).max(OWNER_CAPABILITY_FIELDS_MAX).default([]),
@@ -180,6 +272,8 @@ export const ownerCapabilityConfigSchema = z
       .strictObject({ defaultPickMode: z.enum(['scan', 'manual']).nullable().default(null) })
       .default({ defaultPickMode: null }),
     catalog: ownerCatalogConfigSchema.default(defaultOwnerCatalogConfig),
+    /** P19：显示方案分面；缺省或 inherit=true 视同继承通用方案（v1 旧配置按继承解释）。 */
+    display: ownerCapabilityDisplaySchema.optional(),
   })
   .superRefine((config, ctx) => {
     const seen = new Set<string>();
@@ -331,6 +425,7 @@ export const ownerCapabilityEffectiveSchema = z.object({
   }),
   siteWork: z.strictObject({ defaultPickMode: z.enum(['scan', 'manual']).nullable() }),
   catalog: ownerCatalogConfigSchema,
+  display: ownerCapabilityEffectiveDisplaySchema,
 });
 export type OwnerCapabilityEffective = z.infer<typeof ownerCapabilityEffectiveSchema>;
 
@@ -343,7 +438,7 @@ export type OwnerCapabilitySaveInput = z.infer<typeof ownerCapabilitySaveInputSc
 
 export const ownerCapabilitySaveResultSchema = z.object({
   version: ownerCapabilityVersionSchema,
-  changedSections: z.array(z.enum(['product', 'measure', 'siteWork', 'catalog'])),
+  changedSections: z.array(z.enum(['product', 'measure', 'siteWork', 'catalog', 'display'])),
 });
 export type OwnerCapabilitySaveResult = z.infer<typeof ownerCapabilitySaveResultSchema>;
 
@@ -372,4 +467,87 @@ export const ownerCapabilityCopy = {
   searchFieldHidden: (key: string) => `搜索结果字段「${key}」不可见`,
   productOverrideUnknown: '商品覆盖引用的商品不存在或不属于该货主',
   ownerCatalogDisabled: '该货主已关闭条码目录',
+  displayFieldUnknown: (key: string) => `显示字段「${key}」不存在或已停用`,
+  displayFieldHidden: (label: string) => `「${label}」已隐藏，不能进入显示方案`,
+  displayFieldNotExportable: (label: string) => `「${label}」不可导出，不能进入客户图显示方案`,
+} as const;
+
+/**
+ * P19 通用显示方案 API（`/stock/display-plan`）：
+ * - GET：登录可读；返回通用方案（当前生效或系统默认）+ 版本/revision + 可选货主有效方案 + 仅允许字段目录；
+ * - PUT：仅管理员；baseRevision CAS + Idempotency-Key；与当前相同 422、过期 409。
+ */
+export const stockDisplayPlanQuerySchema = z.strictObject({
+  ownerCode: z.string().trim().min(1).max(80).optional(),
+});
+export type StockDisplayPlanQuery = z.infer<typeof stockDisplayPlanQuerySchema>;
+export const stockDisplayPlanCatalogItemSchema = z.strictObject({
+  fieldKey: z.string(),
+  label: z.string(),
+  builtin: z.boolean(),
+  dataType: z.enum(['text', 'number', 'date', 'select', 'boolean']).nullable(),
+  unit: z.string().nullable(),
+  visible: z.boolean(),
+  searchable: z.boolean(),
+  exportable: z.boolean(),
+  /** 可进入库存与并排核对（viewFields）。 */
+  availableForView: z.boolean(),
+  /** 可进入客户图（shareFields）：需同时 visible && exportable。 */
+  availableForShare: z.boolean(),
+});
+export type StockDisplayPlanCatalogItem = z.infer<typeof stockDisplayPlanCatalogItemSchema>;
+export const stockDisplayPlanOwnerEffectiveSchema = z.strictObject({
+  ownerCode: z.string().min(1).max(80),
+  capabilityConfigured: z.boolean(),
+  inherit: z.boolean(),
+  source: z.enum(['inherit', 'override']),
+  viewFields: z.array(z.string()),
+  shareFields: z.array(z.string()),
+  groupMode: z.enum(STOCK_DISPLAY_GROUP_MODES),
+  stockBasis: z.enum(STOCK_DISPLAY_BASES),
+  imageSplit: z.enum(STOCK_DISPLAY_IMAGE_SPLITS),
+  droppedFields: z.array(z.string()),
+});
+export type StockDisplayPlanOwnerEffective = z.infer<typeof stockDisplayPlanOwnerEffectiveSchema>;
+export const stockDisplayPlanResponseSchema = z.strictObject({
+  schemaVersion: z.literal(STOCK_DISPLAY_PLAN_SCHEMA_VERSION),
+  ownerCode: z.string().max(80).nullable(),
+  configured: z.boolean(),
+  ...stockDisplayPlanShape,
+  versionNo: z.number().int().positive().nullable(),
+  revision: z.number().int().nonnegative(),
+  updatedAt: z.string().nullable(),
+  updatedBy: z.string().nullable(),
+  fieldCatalog: z.array(stockDisplayPlanCatalogItemSchema),
+  ownerEffective: stockDisplayPlanOwnerEffectiveSchema.nullable(),
+});
+export type StockDisplayPlanResponse = z.infer<typeof stockDisplayPlanResponseSchema>;
+export const stockDisplayPlanSaveInputSchema = z.strictObject({
+  config: stockDisplayPlanConfigSchema,
+  baseRevision: z.number().int().nonnegative(),
+  note: z.string().trim().max(500).nullable().optional(),
+});
+export type StockDisplayPlanSaveInput = z.infer<typeof stockDisplayPlanSaveInputSchema>;
+export const stockDisplayPlanSaveResultSchema = z.strictObject({
+  schemaVersion: z.literal(STOCK_DISPLAY_PLAN_SCHEMA_VERSION),
+  ...stockDisplayPlanShape,
+  versionId: z.uuid(),
+  versionNo: z.number().int().positive(),
+  revision: z.number().int().positive(),
+  updatedAt: z.string(),
+  updatedBy: z.string(),
+  configSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  changedSections: z.array(z.enum(stockDisplayPlanChangeSections)),
+});
+export type StockDisplayPlanSaveResult = z.infer<typeof stockDisplayPlanSaveResultSchema>;
+export const stockDisplayPlanCopy = {
+  forbidden: '仅管理员可以保存公共显示方案',
+  invalid: '显示方案不合法，请检查字段与模式后重试',
+  unchanged: '显示方案与当前版本一致，未生成新版本',
+  baseChanged: '显示方案已被其他人更新，请刷新后重试',
+  schemaNotMigrated: '通用显示方案迁移尚未完成，请先完成迁移（060）',
+  sizeExceeded: '显示方案超过 16 KiB 上限',
+  fieldUnknown: '显示方案引用了不存在或已停用的字段',
+  fieldHidden: '显示方案引用了当前不可见的字段',
+  fieldNotExportable: '客户图显示方案引用了当前不可导出的字段',
 } as const;
