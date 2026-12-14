@@ -38,7 +38,14 @@ export interface SelectedStockRow {
   strapColor?: string | null;
   unit?: string | null;
   customFields?: Record<string, string | number | boolean | null>;
+  /**
+   * T36：选择时的查询级范围来源（筛选级批号/等级/桶/单层）。分仓明细行本身不带 batch/grade，
+   * 记录来源后按已选查截止仍能写 from=batch/grade/bucket/layer 并显示整款提示。
+   */
+  originFrom?: SelectionOrigin;
 }
+
+export type SelectionOrigin = 'batch' | 'grade' | 'bucket' | 'layer';
 
 interface Store {
   rows: SelectedStockRow[];
@@ -71,7 +78,7 @@ export function selectionKey(row: WebStockQueryRow, layer: string): string {
   ]);
 }
 
-export function toSelectedRow(row: WebStockQueryRow, layer: string): SelectedStockRow {
+export function toSelectedRow(row: WebStockQueryRow, layer: string, originFrom?: SelectionOrigin): SelectedStockRow {
   const pendingUnallocated = row.pendingAllocation === 'unallocated';
   return {
     key: selectionKey(row, layer),
@@ -101,11 +108,16 @@ export function toSelectedRow(row: WebStockQueryRow, layer: string): SelectedSto
     ...(row.strapColor == null ? {} : { strapColor: row.strapColor }),
     ...(row.unit == null ? {} : { unit: row.unit }),
     ...(row.customFields == null ? {} : { customFields: row.customFields }),
+    ...(originFrom ? { originFrom } : {}),
   };
 }
 
-export function rowsToSelection(rows: WebStockQueryRow[], layer: string): SelectedStockRow[] {
-  return rows.map((row) => toSelectedRow(row, layer));
+export function rowsToSelection(
+  rows: WebStockQueryRow[],
+  layer: string,
+  originFrom?: SelectionOrigin,
+): SelectedStockRow[] {
+  return rows.map((row) => toSelectedRow(row, layer, originFrom));
 }
 
 /** 已选精确组合：owner + warehouse + product（去重，顺序保留）。 */
@@ -163,6 +175,7 @@ export interface StockSelectionRecheck {
  */
 export async function recheckStockSelection(rows: SelectedStockRow[]): Promise<StockSelectionRecheck> {
   if (!rows.length) return { rows: [], missingKeys: [] };
+  const originByKey = new Map(rows.filter((row) => row.originFrom).map((row) => [row.key, row.originFrom!]));
   const groups = new Map<string, SelectedStockRow[]>();
   for (const row of rows) {
     const signature = JSON.stringify([row.layer, splitOfSelected(row) ?? '']);
@@ -188,7 +201,8 @@ export async function recheckStockSelection(rows: SelectedStockRow[]): Promise<S
       const result = await request(`/web/lists/stock?${new URLSearchParams(params)}`, webStockQueryListSchema);
       for (const item of result.items) {
         const selected = toSelectedRow(item, layer);
-        freshByKey.set(selected.key, selected);
+        const origin = originByKey.get(selected.key);
+        freshByKey.set(selected.key, origin ? { ...selected, originFrom: origin } : selected);
       }
     }
   }
@@ -222,17 +236,28 @@ export function useStockSelection(identity: string) {
     keys,
     has: (row: WebStockQueryRow, layer: string) => keys.has(selectionKey(row, layer)),
     hasKey: (key: string) => keys.has(key),
-    toggle: (row: WebStockQueryRow, layer: string) => {
+    toggle: (row: WebStockQueryRow, layer: string, originFrom?: SelectionOrigin) => {
       const key = selectionKey(row, layer);
       const exists = store.rows.some((item) => item.key === key);
-      commit(exists ? store.rows.filter((item) => item.key !== key) : [...store.rows, toSelectedRow(row, layer)]);
+      commit(
+        exists
+          ? store.rows.filter((item) => item.key !== key)
+          : [...store.rows, toSelectedRow(row, layer, originFrom)],
+      );
     },
     /** 表格勾选：批量设置当前页行的选中状态（其他已选行保留）。 */
-    setRowsSelected: (visible: WebStockQueryRow[], layer: string, selected: boolean) => {
+    setRowsSelected: (
+      visible: WebStockQueryRow[],
+      layer: string,
+      selected: boolean,
+      originFrom?: SelectionOrigin,
+    ) => {
       const visibleKeys = new Set(visible.map((row) => selectionKey(row, layer)));
       if (selected) {
         const existing = new Set(store.rows.map((row) => row.key));
-        const additions = visible.filter((row) => !existing.has(selectionKey(row, layer))).map((row) => toSelectedRow(row, layer));
+        const additions = visible
+          .filter((row) => !existing.has(selectionKey(row, layer)))
+          .map((row) => toSelectedRow(row, layer, originFrom));
         if (additions.length) commit([...store.rows, ...additions]);
         return;
       }
@@ -273,7 +298,7 @@ export function useStockSelection(identity: string) {
         )
           return item;
         changed = true;
-        return fresh;
+        return item.originFrom ? { ...fresh, originFrom: item.originFrom } : fresh;
       });
       if (!changed) return;
       commit(next);

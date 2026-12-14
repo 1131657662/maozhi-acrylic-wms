@@ -1668,3 +1668,151 @@ test('P19 T32 L-03/F-DR-08：首次勾选/加入已选/清空/取消勾选前后
   await assertStableAcross(1440, 960);
   await assertStableAcross(1280, 800);
 });
+
+test('P19 T36：筛选级批号/等级选 2 行→按已选查截止 from=batch、整款提示、2 行 21 包/6.9604 吨', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  const today = shanghaiToday();
+  const productId = randomUUID();
+  const batchId = randomUUID();
+  let priorOwner: { name: string; active: number; is_default: number; source_del_flag: number } | undefined;
+  const priorWarehouses: string[] = [];
+  try {
+    priorOwner = (await db.get(
+      "SELECT name,active,is_default,source_del_flag FROM master_owners WHERE code='S9002'",
+    )) as typeof priorOwner;
+    for (const code of ['WH002', 'WH003']) {
+      if (await db.get('SELECT code FROM master_warehouses WHERE code=?', [code])) priorWarehouses.push(code);
+    }
+    await db.run(
+      `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+       VALUES('S9002','加成纺织（示例）',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+    );
+    if (priorOwner)
+      await db.run("UPDATE master_owners SET name='加成纺织（示例）',active=1,is_default=0 WHERE code='S9002'");
+    for (const [code, name] of [
+      ['WH002', '龙山库'],
+      ['WH003', '海安库'],
+    ] as const)
+      await db.run(
+        `INSERT IGNORE INTO master_warehouses(code,name,active,created_at,updated_at)
+         VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+        [code, name],
+      );
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag,search_text)
+       VALUES('JC-611',?,'S9002','半光 S611',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,'6.67 × 102','S611',0,'jc-611半光 s6116.67 × 102')`,
+      [productId],
+    );
+    await db.run(
+      'INSERT INTO product_batches(id,owner_code,product_id,batch_no,active,created_at,updated_at) VALUES(?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+      [batchId, 'S9002', productId, '26A-101'],
+    );
+    for (const [wh, grams, pieces] of [
+      ['WH002', 331400, 10],
+      ['WH002', 331600, 5],
+      ['WH003', 331400, 6],
+    ] as const)
+      await db.run(
+        `INSERT INTO stock_buckets(warehouse_code,owner_code,product_id,batch_id,grade,piece_weight_grams,pieces,is_shadow,last_inbound_at,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+        [wh, 'S9002', productId, batchId, '优等', grams, pieces],
+      );
+    // 与 clone 样本同口径：buckets 对应 journal 桶行（045 约束），供截止（只读流水）读取 2 仓 21 包。
+    for (const [wh, grams, pieces] of [
+      ['WH002', 331400, 10],
+      ['WH002', 331600, 5],
+      ['WH003', 331400, 6],
+    ] as const)
+      await db.run(
+        `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,product_id,batch_id,grade,inventory_layer,
+           packages_delta,tonnes_delta,pieces_delta,piece_weight_grams,pieces_before,pieces_after,
+           packages_before,packages_after,tonnes_before,tonnes_after,created_at,source_business_type,source_del_flag,effective_date,effective_date_source)
+         VALUES(?,?,?,?,?,?,'bucket',0,0,?,?,0,?,0,0,0,0,UTC_TIMESTAMP(3),'p19_t36_fixture',0,?,'business_date')`,
+        [wh, 'S9002', 'JC-611', productId, batchId, '优等', pieces, grams, pieces, today],
+      );
+  } finally {
+    await db.close();
+  }
+  try {
+    await page.goto(
+      `/stock/query?owner=S9002&layer=all&batchNo=26A-101&grade=${encodeURIComponent('优等')}&pageSize=20`,
+    );
+    const rows = page.getByTestId('stock-list').locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('半光 S611');
+    for (const checkbox of await rows.locator('input[type="checkbox"]').all()) await checkbox.click();
+    await expect(page.getByTestId('stock-selection-bar')).toContainText('已选择 2 条');
+    await expect(page.getByTestId('stock-selection-totals')).toContainText('21 包');
+    await expect(page.getByTestId('stock-selection-totals')).toContainText('6.9604 吨');
+    // 筛选级批号来源必须写 from=batch 并弹整款全部层确认（不能是 from=selection/无提示）。
+    await page.getByTestId('stock-selection-asof').click();
+    const confirm = page.getByRole('dialog').getByRole('button', { name: '按整款查截止' });
+    await expect(confirm).toBeVisible();
+    await confirm.click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/stock/as-of');
+    const asOfUrl = new URL(page.url());
+    expect(asOfUrl.searchParams.get('from')).toBe('batch');
+    expect(JSON.parse(asOfUrl.searchParams.get('cells') ?? '[]')).toEqual([
+      ['S9002', 'WH002', 'JC-611'],
+      ['S9002', 'WH003', 'JC-611'],
+    ]);
+    await expect(page.getByTestId('as-of-batch-warning')).toBeVisible();
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.getByTestId('as-of-table')).toContainText('龙山库');
+    await expect(page.getByTestId('as-of-table')).toContainText('海安库');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('6.9604 吨');
+    await expect(page.getByTestId('as-of-kpi-onHand-sub')).toHaveText('21 包');
+    // 单家（本页仅 S9002）：预览同样显示整款提示与 2 行；关闭后刷新保持。
+    await expect(page.getByTestId('as-of-export-primary')).toContainText('1 家');
+    await page.getByTestId('as-of-export-primary').click();
+    await expect(page.getByTestId('as-of-export-dialog')).toBeVisible();
+    await expect(page.getByTestId('as-of-export-batch-warning')).toBeVisible();
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('2 行');
+    await page.getByTestId('as-of-export-close').click();
+    const apiParams = new URLSearchParams(asOfUrl.searchParams);
+    if (!apiParams.get('date')) apiParams.set('date', today);
+    const api = await page.request.get(`/api/v1/stock/as-of?${apiParams.toString()}`);
+    expect(api.ok()).toBeTruthy();
+    const payload = (await api.json()) as {
+      data: {
+        rows: Array<{ packages: number; weightGrams: number }>;
+        batchWarning: string | null;
+        total: number;
+      };
+    };
+    expect(payload.data.total).toBe(2);
+    expect(payload.data.rows.reduce((sum, row) => sum + row.packages, 0)).toBe(21);
+    expect(payload.data.rows.reduce((sum, row) => sum + row.weightGrams, 0)).toBe(6_960_400);
+    expect(payload.data.batchWarning).toBeTruthy();
+    await page.reload();
+    await expect(page.getByTestId('as-of-batch-warning')).toBeVisible();
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('6.9604 吨');
+    expect(new URL(page.url()).searchParams.get('from')).toBe('batch');
+    expect(JSON.parse(new URL(page.url()).searchParams.get('cells') ?? '[]')).toHaveLength(2);
+  } finally {
+    const cleanup = e2eDatabase();
+    try {
+      await cleanup.run(
+        "DELETE FROM stock_journal WHERE owner_code='S9002' AND product_code='JC-611' AND source_business_type='p19_t36_fixture'",
+      );
+      await cleanup.run("DELETE FROM stock_buckets WHERE owner_code='S9002' AND product_id=?", [productId]);
+      await cleanup.run("DELETE FROM product_batches WHERE owner_code='S9002' AND product_id=?", [productId]);
+      await cleanup.run("DELETE FROM master_products WHERE code='JC-611' AND owner_code='S9002'");
+      for (const code of ['WH002', 'WH003']) if (!priorWarehouses.includes(code))
+        await cleanup.run('DELETE FROM master_warehouses WHERE code=?', [code]);
+      if (priorOwner)
+        await cleanup.run('UPDATE master_owners SET name=?,active=?,is_default=?,source_del_flag=? WHERE code=?', [
+          priorOwner.name,
+          priorOwner.active,
+          priorOwner.is_default,
+          priorOwner.source_del_flag,
+          'S9002',
+        ]);
+      else await cleanup.run("DELETE FROM master_owners WHERE code='S9002'");
+    } finally {
+      await cleanup.close();
+    }
+  }
+});

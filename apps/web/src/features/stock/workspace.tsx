@@ -52,6 +52,7 @@ import {
   selectionKey,
   selectionSummary,
   useStockSelection,
+  type SelectionOrigin,
   type SelectedStockRow,
 } from './query-selection';
 import { stockDisplayPlanQuery, stockListQuery } from './keys';
@@ -185,28 +186,51 @@ export function stockAsOfHref(
  * 按已选查截止入口：只读跳转 `/stock/as-of?cells=...&from=selection`（≤200 个精确组合；
  * 超限明确提示分批，不截断；批号/等级/逐桶/单层选择标记整款全部层范围变化）。
  */
-export function stockAsOfSelectionHref(rows: SelectedStockRow[]): {
+/**
+ * T36：把当前查询的筛选级范围来源（批号/等级/逐桶/单层）转为可写入 from 的标记。
+ * 分仓明细行不带 batch/grade/layer 属性，必须由查询条件补足，避免按已选查截止静默扩范围且无提示。
+ */
+export function selectionOriginFrom(params: ListParams, layer: string): SelectionOrigin | undefined {
+  const split = params.split?.trim() ?? '';
+  if (params.pieceWeight?.trim() || split === 'bucket') return 'bucket';
+  if (params.batchNo?.trim() || split === 'batch' || split === 'batch-grade') return 'batch';
+  if (params.grade?.trim() || split === 'grade') return 'grade';
+  if (layer !== ALL_LAYER) return 'layer';
+  return undefined;
+}
+
+export function stockAsOfSelectionHref(
+  rows: SelectedStockRow[],
+  scope?: { params?: ListParams; layer?: string },
+): {
   href: string | null;
   cells: number;
   ranges: boolean;
   from: string;
 } {
   const cells = selectionCells(rows);
-  const ranges = rows.some(
-    (row) => row.layer !== ALL_LAYER || row.batchNo != null || row.grade != null || row.pieceWeightGrams !== undefined,
-  );
+  const origin = scope ? selectionOriginFrom(scope.params ?? {}, scope.layer ?? ALL_LAYER) : undefined;
+  const rowOrigins = new Set(rows.map((row) => row.originFrom).filter(Boolean));
+  const bucket =
+    rows.some((row) => row.pieceWeightGrams !== undefined) ||
+    rowOrigins.has('bucket') ||
+    origin === 'bucket';
+  const batch =
+    rows.some((row) => row.batchNo != null) ||
+    rowOrigins.has('batch') ||
+    origin === 'batch';
+  const grade =
+    rows.some((row) => row.grade != null) ||
+    rowOrigins.has('grade') ||
+    origin === 'grade';
+  const layerChange =
+    rows.some((row) => row.layer !== ALL_LAYER) ||
+    rowOrigins.has('layer') ||
+    origin === 'layer';
+  const ranges = bucket || batch || grade || layerChange;
   // F-07：按已选且含批号/等级/逐桶/单层时，把范围变化标记写入可恢复的 from（服务端据此产出
   // batchWarning，页头/预览/单家/刷新一致）；否则保持 from=selection。
-  const from =
-    rows.some((row) => row.pieceWeightGrams !== undefined)
-      ? 'bucket'
-      : rows.some((row) => row.batchNo != null)
-        ? 'batch'
-        : rows.some((row) => row.grade != null)
-          ? 'grade'
-          : rows.some((row) => row.layer !== ALL_LAYER)
-            ? 'layer'
-            : 'selection';
+  const from = bucket ? 'bucket' : batch ? 'batch' : grade ? 'grade' : layerChange ? 'layer' : 'selection';
   if (!cells.length) return { href: null, cells: 0, ranges, from };
   if (cells.length > SELECTION_CELLS_MAX) return { href: null, cells: cells.length, ranges, from };
   const params = new URLSearchParams({ cells: JSON.stringify(cells), from });
@@ -338,8 +362,12 @@ export function StockWorkspace() {
     onlySelected && selectionCellsNow.length > 0 && selectionCellsNow.length <= SELECTION_CELLS_MAX
       ? JSON.stringify(selectionCellsNow)
       : undefined;
+  // T36：筛选级批号/等级/桶/单层来源（行本身不带这些字段）随选择保留，供按已选查截止写 from。
+  const selectionOrigin = selectionOriginFrom(state.params, layer);
   // F-01：「只看已选」只读视图下，页头查截止必须携带当前已选 cells（范围变化仍先确认），不得回退原筛选。
-  const onlySelectedAsOf = onlyCells ? stockAsOfSelectionHref(selection.rows) : null;
+  const onlySelectedAsOf = onlyCells
+    ? stockAsOfSelectionHref(selection.rows, { params: state.params, layer })
+    : null;
   const headerAsOf = onlySelectedAsOf?.href
     ? { href: onlySelectedAsOf.href, dropped: asOfLink.dropped, rangeChange: onlySelectedAsOf.ranges }
     : asOfLink;
@@ -602,7 +630,7 @@ export function StockWorkspace() {
   const openAsOfSelection = async () => {
     const rows = await recheckSelection();
     if (!rows) return;
-    const target = stockAsOfSelectionHref(rows);
+    const target = stockAsOfSelectionHref(rows, { params: state.params, layer });
     if (!target.href) {
       if (target.cells > SELECTION_CELLS_MAX) message.warning(copy.selection.asOfTooMany(target.cells));
       return;
@@ -654,7 +682,7 @@ export function StockWorkspace() {
       const remove = items.filter((row) => !wanted.has(String(row.id)) && selection.keys.has(selectionKey(row, layer)));
       const add = items.filter((row) => wanted.has(String(row.id)) && !selection.keys.has(selectionKey(row, layer)));
       if (remove.length) selection.setRowsSelected(remove, layer, false);
-      if (add.length) selection.setRowsSelected(add, layer, true);
+      if (add.length) selection.setRowsSelected(add, layer, true, selectionOrigin);
     },
   };
 
@@ -744,7 +772,7 @@ export function StockWorkspace() {
             bucket={bucketView}
             viewMenu={<CompactViews views={views} state={state} />}
             uniqueResult={uniqueResult}
-            onAddUnique={(row) => selection.addRows(rowsToSelection([row], layer))}
+            onAddUnique={(row) => selection.addRows(rowsToSelection([row], layer, selectionOrigin))}
             onOpenList={(text) => {
               setListInitial(text);
               setListOpen(true);
@@ -985,7 +1013,11 @@ export function StockWorkspace() {
         state={state}
         initialText={listInitial}
         onClose={() => setListOpen(false)}
-        onAddSelected={(rows) => selection.addRows(rows)}
+          onAddSelected={(rows) =>
+            selection.addRows(
+              rows.map((row) => (!row.originFrom && selectionOrigin ? { ...row, originFrom: selectionOrigin } : row)),
+            )
+          }
         onPreviewImage={(scopeRows) => {
           setListOpen(false);
           setImageListScope(scopeRows);
@@ -1123,7 +1155,7 @@ function stockListConfig(options: {
       onViewBucket: view === 'rows' && layer === 'all' ? () => onViewBucket() : undefined,
       onRoughLocation,
       onGap: gapAction,
-      onToggleSelected: (row) => selection.toggle(row, layer),
+          onToggleSelected: (row) => selection.toggle(row, layer, selectionOriginFrom(state.params, layer)),
       isSelected: (row) => selection.keys.has(selectionKey(row, layer)),
       show,
       displayFields,
