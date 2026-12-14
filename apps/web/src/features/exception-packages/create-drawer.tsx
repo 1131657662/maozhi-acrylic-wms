@@ -245,6 +245,7 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
       <Modal
         open={review !== null}
         title={copy.reviewTitle}
+        destroyOnHidden
         onCancel={() => setReview(null)}
         footer={[
           <Button key="cancel" onClick={() => setReview(null)} disabled={lock.busy || create.isPending}>
