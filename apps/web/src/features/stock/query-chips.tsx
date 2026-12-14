@@ -132,7 +132,10 @@ export function StockQueryChips({
       ? [
           {
             key: 'search-text',
-            text: `${copy.search.searchChip(params.searchText, searchFieldLabel(params.searchField))}${params.searchExact === '1' || params.searchExact === 'true' ? '（精确）' : ''}`,
+            text: `${copy.search.searchChip(
+              params.searchText,
+              params.searchField && params.searchField !== 'all' ? searchFieldLabel(params.searchField) : '',
+            )}${params.searchExact === '1' || params.searchExact === 'true' ? '（精确）' : ''}`,
             remove: () => remove({ searchText: '', searchField: '', searchExact: '' }),
           },
         ]

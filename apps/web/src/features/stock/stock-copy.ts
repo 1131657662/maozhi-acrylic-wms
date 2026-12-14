@@ -59,7 +59,7 @@ export const stockPageCopy = {
     submit: '查询',
     reset: '重置',
     shortcutHint: '按 / 聚焦搜索，Enter 查询，Esc 清空搜索',
-    searchChip: (text: string, field: string) => `综合搜索${field === 'all' ? '' : `（${field}）`}：${text}`,
+    searchChip: (text: string, field?: string) => `综合搜索${field ? `（${field}）` : ''}：${text}`,
     fieldSwitchHint: '切换搜索项/匹配方式后请点击查询；未查询前条件不生效。',
     multiProduct: '多选商品',
     multiProductTitle: '多选商品',

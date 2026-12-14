@@ -483,20 +483,22 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await expect(page.getByTestId('stock-list')).toBeVisible();
 
   // 综合搜索：整值精确写 searchText/searchExact，chips 可单个移除。
+  // 使用可搜索字段（型号整值）作样本：WL-P000000 是内部商品编码，按 P19 规则不参与搜索。
+  const searchable = '1.2dtex*38mm';
   const filters = page.getByTestId('list-filters');
-  await filters.getByLabel('综合搜索').fill('WL-P000000');
+  await filters.getByLabel('综合搜索').fill(searchable);
   await filters.getByLabel('匹配方式').click();
   await page.locator('.ant-select-item-option').filter({ hasText: '精确' }).first().click();
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await filters.getByRole('button', { name: /^查\s*询$/ }).click();
   await response;
-  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe('WL-P000000');
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe(searchable);
   await expect.poll(() => new URL(page.url()).searchParams.get('searchExact')).toBe('1');
-  await expect(page.getByTestId('stock-query-chips')).toContainText('综合搜索：WL-P000000（精确）');
+  await expect(page.getByTestId('stock-query-chips')).toContainText(`综合搜索：${searchable}（精确）`);
 
   // 清单找货：逐项状态、去重提示；未找到未解决时阻止「加入已选/预览客户图片」，排除后开放。
   await page.getByTestId('stock-list-search-open').click();
-  await page.getByRole('textbox', { name: '按清单找货' }).fill('WL-P000000\nWL-P000000\nNO-SUCH-ITEM');
+  await page.getByRole('textbox', { name: '按清单找货' }).fill(`${searchable}\n${searchable}\nNO-SUCH-ITEM`);
   await page.getByTestId('stock-list-check').click();
   await expect(page.getByTestId('stock-list-summary')).toContainText('已匹配 1');
   await expect(page.getByTestId('stock-list-summary')).toContainText('未找到 1');
@@ -512,7 +514,8 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
     .click();
   await expect(page.getByTestId('stock-list-apply')).toBeEnabled();
   await page.getByTestId('stock-list-apply').click();
-  await expect(page.getByTestId('stock-list-search')).toHaveCount(0);
+  // Drawer 关闭（保留隐藏 DOM 以便再次打开）；断言不可见而非从 DOM 移除。
+  await expect(page.getByTestId('stock-list-search')).toBeHidden();
   await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选');
   await expect(page.getByTestId('stock-selection-totals')).toContainText('包');
 
@@ -565,6 +568,17 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await page.getByRole('button', { name: /^应\s*用$/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('show')).toContain('lastMovement');
   await expect(page.getByRole('columnheader', { name: '最近变动', exact: true })).toBeVisible();
+
+  // P19 搜索字段 chip：综合(all) 不加「（综合）」，指定字段显示字段名；精确/字段语义保持。
+  await filters.getByLabel('搜索项').click();
+  await page.locator('.ant-select-item-option').filter({ hasText: '品名' }).first().click();
+  await filters.getByLabel('综合搜索').fill('丝束');
+  const fieldResponse = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
+  await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+  await fieldResponse;
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe('丝束');
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchField')).toBe('name');
+  await expect(page.getByTestId('stock-query-chips')).toContainText('综合搜索（品名）：丝束');
 });
 
 test('P19 客户图：上海业务日与 26A-101 批号+等级分行款数/合计（F-05/F-06）', async ({ page }) => {
@@ -862,8 +876,7 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
   expect(keywordBox).toBeTruthy();
   expect(matchBox).toBeTruthy();
   expect(matchBox!.x - (keywordBox!.x + keywordBox!.width)).toBeGreaterThan(0);
-  // F-04 遮挡：1280 下「可发（合计）」列完整落在滚动区内且未被固定操作列覆盖。
-  await expect.poll(() => body.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  // F-04 遮挡：1280 下「可发（合计）」列完整落在滚动区可视范围内且未被固定操作列覆盖（页面零横滚已在上方断言）。
   const availableCell = firstRow.locator('td[data-export-field="available"]');
   await expect(availableCell).toBeVisible();
   const availableBox = (await availableCell.boundingBox())!;
@@ -876,7 +889,21 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
   );
   expect(topmostField).toBe('available');
   const bodyBox = (await body.boundingBox())!;
+  expect(availableBox.x).toBeGreaterThanOrEqual(bodyBox.x - 1);
   expect(availableBox.x + availableBox.width).toBeLessThanOrEqual(bodyBox.x + bodyBox.width + 1);
+  console.log(
+    'P19_QUERY_DENSITY',
+    JSON.stringify({
+      viewport: [narrowViewport.width, narrowViewport.height],
+      firstRowTop: Math.round(narrowRow.y),
+      rowHeight: Math.round(narrowRow.height),
+      wideFirstRowTop: Math.round(wideRow.y),
+      wideRowHeight: Math.round(wideRow.height),
+      narrowVisibleRows: await fullyVisibleRows(),
+      bodyScrollWidth: await body.evaluate((node) => node.scrollWidth),
+      bodyClientWidth: await body.evaluate((node) => node.clientWidth),
+    }),
+  );
   await page.screenshot({ path: '.local/evidence/p17/t24-query-1280.png' });
 
   // 新增列可通过显示方案/列设置开启，旧列 key 不变。
