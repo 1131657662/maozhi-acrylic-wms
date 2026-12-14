@@ -122,6 +122,7 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
 });
 
 test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持的条件下拉时提示并丢弃', async ({ page }) => {
+  test.setTimeout(60000);
   await page.goto('/reports/stock-ledger?' + ledgerQuery);
   await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
 
@@ -149,12 +150,18 @@ test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持�
   await page.getByRole('button', { name: '更多筛选' }).click();
   const drawer = page.getByRole('dialog');
   await drawer.getByLabel('库存层').click();
+  // 等待可见的下拉与选项就绪后再点击，避免命中隐藏/动画中的 antd Select 节点导致未提交。
+  const layerDropdown = page.locator('.ant-select-dropdown:visible');
+  await expect(layerDropdown).toHaveCount(1);
+  const layerOption = layerDropdown.locator('.ant-select-item-option').filter({ hasText: '件重桶层' });
+  await expect(layerOption).toBeVisible();
   const layerRequest = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith('/web/stock/journal') &&
       new URL(response.url()).searchParams.get('layer') === 'bucket',
   );
-  await page.locator('.ant-select-dropdown').last().getByText('件重桶层', { exact: true }).click();
+  await layerOption.click();
+  await expect(drawer).toContainText('件重桶层');
   const layerData = (await (await layerRequest).json()).data;
   await expect(page).toHaveURL(/layer=bucket/);
   for (const row of layerData.items) expect(row.inventoryLayer).toBe('bucket');

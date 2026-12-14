@@ -15,7 +15,12 @@ export const test = base.extend<{ catalogDb: Database }>({
       try {
         await use(db);
       } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        // 目录套件 teardown 超时：先停止接收新连接，再强制关闭 keep-alive/空闲连接，
+        // 避免 server.close 等待浏览器/API 连接自然超时（产品与 API 行为不改）。
+        const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+        server.closeIdleConnections?.();
+        server.closeAllConnections?.();
+        await closed;
         await dispose();
       }
     },
@@ -23,6 +28,10 @@ export const test = base.extend<{ catalogDb: Database }>({
   ],
 });
 export { expect };
+// 目录套件 teardown（关服务 + 删临时库）计入用例超时；统一给足预算避免负载下 60s 边界抖动。
+test.beforeEach(async ({}, testInfo) => {
+  testInfo.setTimeout(120000);
+});
 export const CATALOG_OWNER_CODE = 'DEMO-SUPPLIER';
 export const CATALOG_OWNER_NAME = '合成货主';
 export async function loginCatalog(page: Page) {
