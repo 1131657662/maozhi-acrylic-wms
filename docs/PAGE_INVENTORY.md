@@ -1,4 +1,4 @@
-# 页面清单矩阵（PAGE_INVENTORY）
+﻿# 页面清单矩阵（PAGE_INVENTORY）
 
 > 本文回答四件事：**有哪些页面、各属哪一类、哪一批落地、要不要新建路由**。布局与阅读顺序看 [PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)，交互看 [WEB_UX_SPEC.md](WEB_UX_SPEC.md)，尺寸/间距/颜色/token 看 [VISUAL_SPEC.md](VISUAL_SPEC.md)，打印配置/别名/面板看 [PRINT_SPEC.md](PRINT_SPEC.md)，业务规则看 [DOMAIN_RULES.md](DOMAIN_RULES.md) 与各专项规格。本文只做清点与归属，不重复定义上述规格；冲突时以专项规格为准，并回来修正本文。
 >
@@ -9,6 +9,8 @@
 > **P17 库存组全量改版（2026-12-13 requirements 历史记录；执行状态见下条）**：库存组 11 页（6 侧栏 + 5 内部）全量改版，**不新增/不删除路由（含隐藏）、侧栏、权限点或角色**，页面计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7**；迁移 **118/最新 059**、不建 060。涉及行 07/08/09/23/28/29/30/33/34/35/36 的内容口径以 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md) §4 为准；`/stock/warehouses/:code`、`/stock/products/:code` 继续隐藏，不新增侧栏入口。决策 P17-1…P17-22、批次 `IMPLEMENTATION_PLAN` P17。
 >
 > **P17 库存组全量改版执行状态（2026-12-14，L3 R2 后更新）**：11 页内容改版完成，T38 受限第 4 轮 **verdict=pass**；24/24 规则、principle gap 0。**L3 R1（`f7341140`）未通过；T39/T39b/T39c 修复后 L3 R2（代码候选 `90f51f7d`）非全绿：单测 1091/1091 pass、E2E 主 635/3（仅既有 FL-09/FL-20）、目录 22/22；上轮 7+4 全部关闭。** **用户 2026-12-14 选择 A：接受既有 FL-09/FL-20 例外，FL 保持 OPEN，不删断言/不改 50 ms 阈值；例外接受 ≠ L3 通过 ≠ 可合并。** 最终候选 = 本次 docs-only 提交（`P17_FINAL_CANDIDATE_SHA`，代码同 `90f51f7d`）。**未合并/未 push/预览未重建；生产/设备验收未做。** **路由/侧栏/权限点/角色零增删，计数仍 40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7；迁移 118/059、无 060。** 详见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md) §5.6/§8、`IMPLEMENTATION_PLAN` P17、`DECISION_LOG` P17-26。
+>
+> **P19 库存组定稿还原与整改（2026-12-14 requirements 定稿；用户已批准开工（批次 P19；T1 完成）；未实现/未构建/未浏览器验收/未生产验收）**：涉及库存组 11 页的内容/交互整改，**不新增/不删除 Web 路由（含隐藏）、侧栏项、权限点或角色**，页面计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7**；**唯一迁移 060**（通用显示方案版本/头表 + 两读数表 `weight_source`；迁移 118/059→120/060）；`/stock/warehouses/:code`、`/stock/products/:code` 继续隐藏。整改范围、P0/P1/P2 逐项对照、五类设计还原标记与验收矩阵见 [P19_SPEC.md](P19_SPEC.md)；决策 `DECISION_LOG` P19-1…P19-17、批次 `IMPLEMENTATION_PLAN` P19。**T1 只改 docs，未写产品/测试/迁移；`.local/p18-work`（`codex/p18-reports`）另有未提交的报表组 P19 合同/同名文件，开工前须先解决编号并存。**
 >
 > **P9 报表分析 REPORTS-v1（2026-12-10 实现完成、T6/T7/T8 与 T13–T18 评审通过；R2 后 T21 测试修复，用户批准第 3 次组级 L3）**：最终 6 张报表替代旧四页——`/reports/details`、`/reports/stock-summary`（旧 `/reports/monthly` 隐藏重定向，保留 search/hash）、`/reports/stock-ledger`（新增可见入口，承载原 `/stock/journal` 页面能力；原隐藏页面路由退役）、`/reports/aging`、`/reports/turnover`、`/reports/count-variance`；`/statements` + `/statements/:id` 独立保留（报表组第 7 项，不改路径/入口/详情）。**基线 `master 60a55bc2` 实测 36 path / 14 hideInMenu / 20 侧栏 / 5 报表；P9 候选实测 38 / 14 / 22 / 7**（+收发存/+流水/+盘点差异，−隐藏 journal，月度改隐藏重定向）。无页面内报表 tabs、无报表中心/收藏页/批次页；报表收藏星移除；批次只做字段；无迁移（114/最新 057）。**P9 已合并 master**（候选合并 `acaf7d96`，R3 记录 `f7a64156`；origin/master 同步 `6ade9c3b`；`P9_ACCEPTANCE` 中“未合并”为当时状态）。详见 `P9_ACCEPTANCE`、`REPORTS_PAGE_SPEC` §0、`REPORTS_UI_OPTIMIZATION_PLAN` §11、`DECISION_LOG` P9R-1…P9R-13。
 >
