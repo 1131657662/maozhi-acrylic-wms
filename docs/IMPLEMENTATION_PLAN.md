@@ -1,6 +1,6 @@
 # 四端重建 / 第一里程碑
 
-## P19 库存组定稿还原与整改（2026-12-14 **requirements 定稿；用户已批准开工（批次 P19；T1 完成）**；未实现/未构建/未浏览器验收/未生产验收）
+## P19 库存组定稿还原与整改（2026-12-15 **实现/验证/评审/设计复评完成（T30 r2/T35/T37 pass）；P0/P1/P2 32/32 关闭；T8/T11 findings 全部关闭；组级 L3 待 T10；未合并/未 push/预览未重建**）
 
 - **范围与依据**：按 2026-12-14 独立审查（`.local/evidence/stock-implementation-review/2026-12-14/HANDOFF.md`、`REPORT.md`、`html-comparison/REPORT.md`、22 组对照 `html-comparison/index.html`）与 2026-12-13 最终 HTML（`.local/evidence/stock-review/2026-12-13/final/index.html`，SHA-256 `356CF268973AD38FAAC46029880FEE63B338F0CD20DB1B5C984710EC708E7275`）对库存组 11 页（6 侧栏 + 5 内部）作定稿还原与整改：P0 数据/范围正确性（统一选择、跨搜索保留、出图前重核、客户图范围、批号/等级、清单消歧与未解决阻断、统一生效条件、查询→截止/按已选查截止、精确商品 003 vs 1003、草稿禁导出、版本令牌全明细、服务端全量预览、D1/D2/D3、零库存/状态语义）；P1 定稿核心（综合搜索、三款并排核对、按货主显示方案与客户图配置、客户图分行/字段/复制、分行取消单货主单商品限制、截止型号候选、Excel 格式）；P2 页面/密度/连续录入跨页与重量恢复（查询 1280≥5/1440≥7 行、循环盘点列表未盘/差异筛选、全仓/循环/桶层跨页、重量建议/手改/恢复/来源持久化、新建盘点指定商品上限 200、异常包核对摘要、概览留白/缺口下钻、详情返回/KPI 单位）。合同 [P19_SPEC.md](P19_SPEC.md)；决策 [DECISION_LOG.md](DECISION_LOG.md) P19-1…P19-17；同步规格见 `P19_SPEC` §1.6。
 - **必须守住的不变量**：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**；**不新增 Web 路由（含隐藏）/侧栏/权限点/角色**；**唯一迁移 060**（通用显示方案版本/头表 + `stocktake_readings`/`cycle_count_readings` `weight_source`；迁移 118/059→120/060；不得另建 061）；不改库存键/桶键/`stock_aggregate`/`stock_buckets`/`stock_journal`/`StockBalance`/库存写链/确认口径/审计口径（新增 admin 配置审计 `stock.display_plan.save` 与 owner capability `display` 段除外）；不引入新 UI 库/字体/图表库/服务端出图依赖；零「供应商」、零货主编码/UUID/内部 ID 展示；不写死货主/仓库/商品；读接口零写入；旧 URL/参数、`kind=stock` 保存视图与列 key、列设置、Peek、调整二次确认、详情返回、键盘、legacy 8 列、旧测试与旧断言不删除；P17 FL-09/FL-20 例外不自动作为 P19 合并授权；原型演示/角色切换/模拟写入不进入产品。
@@ -9,6 +9,16 @@
 - **不做项**：多租户/RBAC/审批、跨仓调拨/预占/在途、批次成本/标签打印、B9 打印、PDA/小程序、历史单据迁移、060 之外的迁移、生产写入、新保存视图体系、报表中心、服务端出图/新依赖、自动 merge/push；不新增「导出已选」。
 - **执行门禁与停止报告**：T1 只改 docs，**用户已批准开工（批次 P19；T1 完成）**；实现中若需 060 之外迁移/列/表、新增 Web 路由/侧栏/权限/角色、引入新依赖、废弃既有业务要求、规则冲突无法裁定，或与并行批次（报表组 P18 编号已协调；本批为 P19）发生合同/迁移冲突，立即停下报告队长；不自行 commit/push；合并/推送需用户明确批准，FL 例外不构成合并授权。
 - **预计子批**：**P19-A** P0 数据/范围正确性 → **P19-B** P1 定稿核心（含 060/owner capability v2/显示方案）→ **P19-C** P2 页面/密度/连续录入/重量与回归 → **P19-D** 测试同步、独立验证、独立评审、设计审计、组级 L3 与 `P19_ACCEPTANCE.md` 收口；closeout docs 入候选 SHA；L3 后不追加提交；子批不跑完整 test/E2E。由队长协调提交，成员不自行提交。
+
+### P19 执行状态（2026-12-15 T9 收口）
+
+- **批次/基线/分支**：P19；基线 `master d0626ed2`；分支 `codex/p19-stock-remediation`；产品/最终代码 SHA **`6ca3ad7d`**（工作区干净；提交链 29 笔 `0bea5164`…`6ca3ad7d`）；**未合并 master、未 push、预览未重建**。
+- **范围与不变量**：库存组 11 页定稿还原与整改；**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**；**唯一迁移 060**（`060_display_scheme`，通用显示方案版本/头表 + 两读数表 `weight_source`；迁移 **120 文件/最新 060**；059 后仅 060）；`routes.ts`/侧栏/权限点/写链/审计口径相对基线零 diff（新增 admin 配置审计 `stock.display_plan.save` 与 owner capability `display` 段除外）；无新依赖/UI 库/字体/服务端出图；读接口零写入（13 端点指纹不变）；P17 旧能力/24 项规则保留。
+- **交付**：T2/T3 后端（截止精确/令牌 v2/服务端预览/型号候选/客户图数据/060 显示方案/owner capability v2/盘点循环 nextUnrecorded/weightSource/上限 200/循环列表筛选）；T4/T5/T6 Web（查询统一选择/并排/客户图/清单/综合搜索/显示方案/密度；截止候选/精确组合/草稿守卫/版本/单家/服务端预览；盘点循环跨页/重量恢复/核对/版式）；T12/T14/T15/T16/T17/T18/T19/T20/T21 修复；T22/T24/T26/T28/T29/T31/T32/T33/T34/T36 评审修复；T27/T13 规格校正。
+- **验证/评审**：T7 首轮验证（`f77467b3`，历史）；T8 needs_revision → T23 **pass**（`93ae86fe`）；T11 needs_revision → T25 R2 needs_revision（R2-01 low）→ T35 R3 **pass**（`6ca3ad7d`）；T37 增量 **pass**（无 findings）；T30 r2（`6350f7cf`）L0/build 0、API 42/42+23/23、060 up/down/再 up ok、完整基线主 88/87（1 fail 为 T29 测试自测，T31 修）、扩展 45/44（T31/T33 修）、最终定向 stocktake 7/7、cycle-detail 5/5、stock-three-pages 32/32、stock-aging 4/4、T33 组合 36/36、T34 2 passed、T36 4+3；**L3 未执行（T10 待跑完整 test + 完整 E2E，主/目录分别）**。
+- **关闭/残差**：P0/P1/P2 **32/32 关闭**；T8 13 项（F-01…F-10/L-01…L-03）与 T11 8 项（F-DR-01…F-DR-08）全部关闭；设计复评 **9 aligned / 2 low acceptable deviation / 0 principle gap**，五类标记无 `部分实现`/`未实现` open 项；残差 low：密度 8/5（硬门槛 7/5 达、优化 9/6 未达，样本差异）、1280 查询 18px 内滚、截止 1280 KPI 2×2、详情包主吨副、概览最近变动 y=1071、候选长标签 CSS 省略、T23 R-01 测试覆盖、T20 cleanup、T37 观察（共享 clone seed 缺 S9002 journal）；**未独立/未验**：真实微信客户端、原生 Excel（用 LibreOffice）、长图安全高度、写入态/异常有数据/显示方案服务端保存；生产/设备/现场验收未做。
+- **候选与 L3**：closeout docs（本文件、`P19_ACCEPTANCE`、`DECISION_LOG` P19-20、`PRODUCT_MASTER`、`AUDIT_FINDINGS`、`PAGE_INVENTORY`、`TEAM_TEST_GOVERNANCE` §24、`P19_SPEC`）提交后形成 **`P19_FINAL_CANDIDATE_SHA`**（代码树同 `6ca3ad7d`）；T10 在此 SHA 上执行一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；**L3 待执行、不写通过；L3 通过后不追加任何提交（含 docs）；合并/推送需用户明确批准，P17 FL-09/FL-20 例外不构成 P19 合并授权**。
+- **与 P18 报表组协调**：2026-12-14 用户选择 A——报表组保留 P18（`.local/p18-work`，`codex/p18-reports`），库存组为 P19；两批不再同名；**P18 尚未回复**；建议 P18 先合并、P19 再 rebase 后做组级 L3；若 P18 先合并影响本分支，按新 SHA 重做 L3，不得只跑受影响 E2E 替代；迁移 060 仅本批使用。详见 [P19_ACCEPTANCE.md](P19_ACCEPTANCE.md)。
 
 ## P17 库存组全量改版（2026-12-14 **实现/验证/评审完成（T38 pass）；L3 R1 未通过；T39/T39b/T39c 修复后 L3 R2 非全绿（仅既有 FL-09/FL-20），用户接受例外、FL 保持 OPEN**；**用户 2026-12-14 批准合并；已 `--no-ff` 合并 master `828b33d4` 并 push；预览按 master 重建**；基线 `master 88b75d9e`，迁移 **118/最新 059**、**本批不建 060**）
 
