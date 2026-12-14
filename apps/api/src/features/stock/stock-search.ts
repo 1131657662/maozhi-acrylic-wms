@@ -93,15 +93,18 @@ export function normalizeStockSearchText(value: string): string {
   return value.normalize('NFKC').toLocaleLowerCase().trim();
 }
 
-/** 分组：[组][片段]；组间 OR，组内片段 AND。 */
-export function stockSearchGroups(text: string | undefined): string[][] {
+/**
+ * 分组：[组][片段]；组间 OR，组内片段 AND。
+ * 精确模式（exact=true）下每个分隔组不再按空格拆分：整组与归一化字段值整体相等（含空格字段可精确匹配）。
+ */
+export function stockSearchGroups(text: string | undefined, exact = false): string[][] {
   if (!text) return [];
   const normalized = normalizeStockSearchText(text);
   if (!normalized) return [];
   return normalized
     .split(/[,;、\n\r|]+/)
-    .map((group) => group.split(/[\s\u3000]+/).filter(Boolean))
-    .filter((group) => group.length > 0);
+    .map((group) => (exact ? [group.trim()].filter(Boolean) : group.split(/[\s\u3000]+/).filter(Boolean)))
+    .filter((group) => group.length > 0 && group.some(Boolean));
 }
 
 export interface StockProductAttributes {
@@ -238,7 +241,7 @@ export function matchesStockSearch(
   fields: string[],
   exact = false,
 ): boolean {
-  const groups = stockSearchGroups(text);
+  const groups = stockSearchGroups(text, exact);
   if (!groups.length) return true;
   const normalizedFields = fields.map((field) =>
     searchFieldValues(record, field)

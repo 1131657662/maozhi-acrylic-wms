@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -19,6 +19,7 @@ import {
 import type { FormInstance } from 'antd';
 import {
   defaultStockDisplayPlan,
+  ownerCapabilityConfigSchema,
   tonnes,
   type MasterItem,
   type StockDisplayPlanConfig,
@@ -343,6 +344,8 @@ export function StockQueryFilter({
   bucket = false,
   viewMenu,
   onOpenList,
+  uniqueResult,
+  onAddUnique,
 }: {
   state: ListState;
   bucket?: boolean;
@@ -350,9 +353,42 @@ export function StockQueryFilter({
   viewMenu?: ReactNode;
   /** 粘贴多行自动打开按清单找货。 */
   onOpenList?: (text: string) => void;
+  /** F-04：当前页唯一结果；Enter 在未改变查询时加入统一已选（多结果不误加）。 */
+  uniqueResult?: WebStockQueryRow;
+  onAddUnique?: (row: WebStockQueryRow) => void;
 }) {
   const [form] = Form.useForm<StockFilterForm>();
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const composingRef = useRef(false);
+  const instantTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appliedQuery = () => ({
+    keyword: (state.params.searchText ?? '').trim(),
+    field: state.params.searchField ?? 'all',
+    match: flagOn(state.params.searchExact) || flagOn(state.params.exact) ? 'exact' : 'contains',
+  });
+  const clearInstant = () => {
+    if (instantTimer.current) {
+      clearTimeout(instantTimer.current);
+      instantTimer.current = null;
+    }
+  };
+  // F-04：受控输入即时刷新（350ms 防抖 + 组合输入保护；显式「查询」按钮与 Enter 语义保留）。
+  const scheduleInstant = () => {
+    clearInstant();
+    instantTimer.current = setTimeout(() => {
+      instantTimer.current = null;
+      if (composingRef.current) return;
+      const current = form.getFieldsValue();
+      const keyword = (current.keyword ?? '').trim();
+      const field = current.searchField ?? 'all';
+      const match = current.match ?? 'contains';
+      const applied = appliedQuery();
+      if (keyword === applied.keyword && field === applied.field && match === applied.match) return;
+      if (!keyword && !applied.keyword) return;
+      state.searchFor(quickFilterParams(current, state.params, bucket));
+    }, 350);
+  };
+  useEffect(() => () => clearInstant(), []);
   const values = stockFilterFormValues(state.params);
   const signature = JSON.stringify({ ...values, productCodes: undefined, productModel: undefined, attributes: undefined });
   useEffect(() => {
@@ -403,9 +439,33 @@ export function StockQueryFilter({
             allowClear
             maxLength={200}
             style={{ width: 200 }}
+            onChange={() => {
+              if (!composingRef.current) scheduleInstant();
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true;
+              clearInstant();
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+              scheduleInstant();
+            }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || composingRef.current) return;
               if (event.key === 'Enter') {
                 event.preventDefault();
+                const current = form.getFieldsValue();
+                const keyword = (current.keyword ?? '').trim();
+                const applied = appliedQuery();
+                const unchanged =
+                  keyword !== '' &&
+                  keyword === applied.keyword &&
+                  (current.searchField ?? 'all') === applied.field &&
+                  (current.match ?? 'contains') === applied.match;
+                if (unchanged && uniqueResult && onAddUnique) {
+                  onAddUnique(uniqueResult);
+                  return;
+                }
                 form.submit();
               }
               if (event.key === 'Escape') {
@@ -423,12 +483,13 @@ export function StockQueryFilter({
           />
         </Form.Item>
         <Form.Item name="searchField" style={{ margin: 0 }}>
-          <Select aria-label={copy.search.fieldLabel} style={{ width: 88 }} options={fields} />
+          <Select aria-label={copy.search.fieldLabel} style={{ width: 88 }} options={fields} onChange={() => scheduleInstant()} />
         </Form.Item>
         <Form.Item name="match" style={{ margin: 0 }}>
           <Select
             aria-label="匹配方式"
             style={{ width: 72 }}
+            onChange={() => scheduleInstant()}
             options={[
               { value: 'contains', label: copy.search.contains },
               { value: 'exact', label: copy.search.exact },
@@ -948,12 +1009,14 @@ export function StockDisplaySettings({
   const saveOwnerOverride = () => {
     if (!admin || !scopeOwner) return;
     const overview = ownerOverview.data;
-    if (!overview?.current) {
+    if (!overview) {
       message.error(copy.display.saveFailed);
       return;
     }
+    // F-06：未配置货主（current=null）也要能保存 display 覆盖：按后端默认构造 v2 基础配置，
+    // baseRevision=0（未配置即无版本）；不强制先保存整份货主能力。
     const config = {
-      ...overview.current.config,
+      ...(overview.current?.config ?? ownerCapabilityConfigSchema.parse({ schemaVersion: 2 })),
       schemaVersion: 2 as const,
       display: {
         inherit: false as const,
@@ -979,9 +1042,9 @@ export function StockDisplaySettings({
   const restoreInherit = () => {
     if (!admin || !scopeOwner) return;
     const overview = ownerOverview.data;
-    if (!overview?.current) return;
+    if (!overview) return;
     const config = {
-      ...overview.current.config,
+      ...(overview.current?.config ?? ownerCapabilityConfigSchema.parse({ schemaVersion: 2 })),
       schemaVersion: 2 as const,
       display: { inherit: true as const },
     };

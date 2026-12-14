@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+﻿import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { shanghaiToday, stockOverviewSchema, tonnes, webStockQueryListSchema } from '@wms/contracts';
 import { test } from './list-test';
@@ -6,6 +7,8 @@ import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { insertStockCell, stockTable } from '../../scripts/stock-fixture';
 import { stockBusinessDate } from '../../apps/web/src/features/stock/stock-copy';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { signInAs } from './session';
 
 const INVENTORY_ITEMS = ['/stock', '/stock/query', '/stock/as-of', '/stocktakes', '/cycle-counts', '/exceptions'];
 
@@ -1086,4 +1089,429 @@ test('P61 三页 1440/1280 无页面横滚，截止页独立 URL 可刷新', asy
   await page.reload();
   await expect(page.getByTestId('as-of-kpi')).toBeVisible();
   await expect(page.getByRole('link', { name: '返回库存查询' })).toBeVisible();
+});
+
+test('P19 F-01/F-07：只看已选页头查截止保留同一 cells、单层范围写入来源并在刷新后保持', async ({ page }) => {
+  const openAsOfFromOnlySelected = async (query: string, expectedFrom: string) => {
+    await page.goto(`/stock/query?pageSize=20&productCode=WL-P000000&warehouseCodes=DEMO-WH${query}`);
+    await expect(page.getByTestId('stock-list')).toBeVisible();
+    const row = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+    await expect(row).toBeVisible();
+    await row.getByTestId('stock-row-more').click();
+    await page.getByRole('menuitem', { name: '加入已选' }).click();
+    await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
+    await page.getByTestId('stock-selection-only').click();
+    await expect(page.getByTestId('stock-only-selected-hint')).toBeVisible();
+    const asOfLink = page.getByTestId('stock-as-of-link');
+    await expect
+      .poll(async () => new URL((await asOfLink.getAttribute('href')) ?? '', 'http://x').searchParams.get('from'))
+      .toBe(expectedFrom);
+    const href = new URL((await asOfLink.getAttribute('href')) ?? '', 'http://x');
+    const cells = JSON.parse(href.searchParams.get('cells') ?? '[]') as string[][];
+    expect(cells).toHaveLength(1);
+    await asOfLink.click();
+    if (expectedFrom !== 'selection') {
+      const confirm = page.getByRole('dialog').getByRole('button', { name: '按整款查截止' });
+      await expect(confirm).toBeVisible();
+      await confirm.click();
+    }
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/stock/as-of');
+    const asOfUrl = new URL(page.url());
+    expect(asOfUrl.searchParams.get('from')).toBe(expectedFrom);
+    expect(JSON.parse(asOfUrl.searchParams.get('cells') ?? '[]')).toEqual(cells);
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
+    if (expectedFrom === 'layer') await expect(page.getByTestId('as-of-batch-warning')).toBeVisible();
+    const apiParams = new URLSearchParams(asOfUrl.searchParams);
+    if (!apiParams.get('date')) apiParams.set('date', shanghaiToday());
+    const api = await page.request.get(`/api/v1/stock/as-of?${apiParams.toString()}`);
+    expect(api.ok()).toBeTruthy();
+    const payload = (await api.json()) as {
+      data: { rows: unknown[]; batchWarning: string | null };
+    };
+    expect(payload.data.rows).toHaveLength(1);
+    expect(Boolean(payload.data.batchWarning)).toBe(expectedFrom === 'layer');
+    await page.reload();
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
+    if (expectedFrom === 'layer') await expect(page.getByTestId('as-of-batch-warning')).toBeVisible();
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/stock/query');
+  };
+
+  // F-01：普通筛选下「只看已选」页头查截止仍为同一 cells/1 行（from=selection，不弹范围确认）。
+  await openAsOfFromOnlySelected('', 'selection');
+  // F-07：单层选择的整款全部层范围变化标记进入可恢复 from=layer，服务端 batchWarning 在刷新后保持。
+  await openAsOfFromOnlySelected('&layer=aggregate', 'layer');
+});
+
+test('P19 F-02：当前筛选货主集合取全范围，多货主首页仅一家时仍要求显式选择', async ({ page }) => {
+  const db = e2eDatabase();
+  const defaultOwner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+  try {
+    await db.run(
+      `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+       VALUES('S0199','P19 第二货主',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+    );
+    await db.run(
+      `INSERT IGNORE INTO master_warehouses(code,name,active,created_at,updated_at)
+       VALUES('P19-W2','P19 第二仓',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    );
+    await db.run(
+      `INSERT IGNORE INTO master_products(code,name,model,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,owner_code)
+       VALUES('P19-OWN2-P','第二货主筛选商品','1.2dtex*38mm',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,'S0199')`,
+    );
+    for (let index = 0; index < 20; index += 1) {
+      await insertStockCell(db, {
+        warehouseCode: `AAA-WH-${String(index).padStart(2, '0')}`,
+        ownerCode: defaultOwner,
+        productCode: 'P61-FILTER-P',
+        packages: 1,
+        tonnes: '0.1000',
+      });
+    }
+    await insertStockCell(db, {
+      warehouseCode: 'P19-W2',
+      ownerCode: 'S0199',
+      productCode: 'P19-OWN2-P',
+      packages: 2,
+      tonnes: '0.2000',
+    });
+  } finally {
+    await db.close();
+  }
+  try {
+    await page.goto('/stock/query?pageSize=20&searchText=1.2dtex*38mm&searchExact=1');
+    const rows = page.getByTestId('stock-list').locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(20);
+    await expect(rows.first()).toContainText('合成货主');
+    // 首页只有默认货主，但全筛选范围跨两个货主：打开客户图（当前筛选）不得自动选中第一家出图。
+    await page.getByTestId('stock-customer-image-open').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('stock-customer-image-owner-required')).toBeVisible();
+    const ownerSelect = page.getByLabel('出图货主');
+    await expect(ownerSelect).toBeVisible();
+    // 显式选择第二货主后才出图，且只含该货主 1 款 2 包/0.2000 吨。
+    await ownerSelect.click();
+    await page.locator('.ant-select-item-option').filter({ hasText: 'P19 第二货主' }).first().click();
+    await expect(page.getByTestId('stock-customer-image-total')).toContainText('2 包 / 0.2000 吨');
+    await expect(dialog).toContainText('本次仅含 1 款商品');
+    await expect.poll(() => page.getByTestId('stock-customer-image').locator('canvas').evaluate((node) => (node as HTMLCanvasElement).width)).toBe(1920);
+    await page.keyboard.press('Escape');
+  } finally {
+    const cleanup = e2eDatabase();
+    try {
+      const table = await stockTable(cleanup);
+      await cleanup.run(`DELETE FROM ${table} WHERE warehouse_code LIKE 'AAA-WH-%' OR warehouse_code='P19-W2'`);
+      await cleanup.run("DELETE FROM master_warehouses WHERE code LIKE 'AAA-WH-%' OR code='P19-W2'");
+      await cleanup.run("DELETE FROM master_products WHERE code='P19-OWN2-P'");
+      await cleanup.run("DELETE FROM master_owners WHERE code='S0199'");
+    } finally {
+      await cleanup.close();
+    }
+  }
+});
+
+test('P19 F-03/F-04：精确含空格与逗号多组；即时刷新、组合输入保护与唯一结果 Enter 加入已选', async ({ page }) => {
+  await page.goto('/stock/query?pageSize=20');
+  const filters = page.getByTestId('list-filters');
+  const input = filters.getByLabel('综合搜索');
+  // F-03：精确模式整组与含空格品名整体相等（不按空格拆片段）。
+  await filters.getByLabel('搜索项').click();
+  await page.locator('.ant-select-item-option').filter({ hasText: '品名' }).first().click();
+  await filters.getByLabel('匹配方式').click();
+  await page.locator('.ant-select-item-option').filter({ hasText: '精确' }).first().click();
+  const spacedName = '列表验收腈纶长规格名称 000001';
+  await input.fill(spacedName);
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe(spacedName);
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchExact')).toBe('1');
+  const rows = page.getByTestId('stock-list').locator('tbody tr[data-row-key]');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('列表验收腈纶长规格名称 000001');
+  // F-03：逗号多组精确（组间 OR），整组含空格仍不拆。
+  const secondName = '列表验收腈纶长规格名称 000002';
+  await input.fill(`${spacedName}, ${secondName}`);
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe(`${spacedName}, ${secondName}`);
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId('stock-list')).toContainText('列表验收腈纶长规格名称 000001');
+  await expect(page.getByTestId('stock-list')).toContainText('列表验收腈纶长规格名称 000002');
+  // F-04：即时刷新 + 唯一结果 Enter 加入统一已选。
+  await input.fill('筛选规格验收商品');
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe('筛选规格验收商品');
+  await expect(rows).toHaveCount(1);
+  await input.press('Enter');
+  await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
+  await page.getByTestId('stock-selection-clear').click();
+  await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+  await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
+  // 多结果 Enter 不误加；只刷新查询。
+  await filters.getByLabel('匹配方式').click();
+  await page.locator('.ant-select-item-option').filter({ hasText: '包含' }).first().click();
+  await input.fill('列表验收腈纶');
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe('列表验收腈纶');
+  await expect.poll(async () => rows.count()).toBeGreaterThan(1);
+  await input.press('Enter');
+  await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe('列表验收腈纶');
+  // 组合输入保护：composition 期间不触发查询，结束后恢复即时刷新。
+  await input.click();
+  await input.evaluate((element, value) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(element, value);
+    element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    element.dispatchEvent(
+      new InputEvent('input', { bubbles: true, data: value, inputType: 'insertCompositionText', isComposing: true }),
+    );
+  }, '组合输入');
+  await expect(input).toHaveValue('组合输入');
+  expect(new URL(page.url()).searchParams.get('searchText')).not.toBe('组合输入');
+  await input.evaluate((element) => {
+    element.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '组合输入' }));
+  });
+  await expect.poll(() => new URL(page.url()).searchParams.get('searchText')).toBe('组合输入');
+});
+
+test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显示方案通用/覆盖/恢复/操作员临时不落库', async ({ page }) => {
+  test.setTimeout(120000);
+  const seedDb = e2eDatabase();
+  try {
+    await seedDb.run(
+      `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+       VALUES('S0198','P19 未配置货主',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+    );
+  } finally {
+    await seedDb.close();
+  }
+  // F-08：分号/顿号/竖线/换行分隔 + 重复去重；未找到项阻断。
+  await page.goto('/stock/query?pageSize=20');
+  await page.getByTestId('stock-list-search-open').click();
+  await page
+    .getByRole('textbox', { name: '按清单找货' })
+    .fill('1.2dtex*38mm；列表验收腈纶长规格名称 000000、1.2dtex*38mm|NO-SUCH-SEP');
+  await page.getByTestId('stock-list-check').click();
+  await expect(page.getByTestId('stock-list-summary')).toContainText('已匹配 2');
+  await expect(page.getByTestId('stock-list-summary')).toContainText('未找到 1');
+  await expect(page.getByText('重复已去重', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('stock-list-blocked')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // F-08：>5000 行（5200 = 26 页×200）循环到 total，不静默截断；候选仍可加入已选。
+  const template = (
+    (await (await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20')).json()) as {
+      data: Record<string, unknown>;
+    }
+  ).data;
+  const baseRow = (template.items as Array<Record<string, unknown>>)[0]!;
+  await page.route('**/api/v1/web/lists/stock?**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('searchText') !== 'PAGED-5000') return route.continue();
+    const pageNo = Number(url.searchParams.get('page') ?? '1');
+    const total = 5200;
+    const items = Array.from({ length: Math.min(200, Math.max(0, total - (pageNo - 1) * 200)) }, (_, index) => ({
+      ...baseRow,
+      id: `paged-5000-${(pageNo - 1) * 200 + index}`,
+    }));
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'OK',
+        message: 'OK',
+        data: { ...template, total, page: pageNo, pageSize: 200, items },
+      }),
+    });
+  });
+  try {
+    await page.getByTestId('stock-list-search-open').click();
+    await page.getByRole('textbox', { name: '按清单找货' }).fill('PAGED-5000');
+    await page.getByTestId('stock-list-check').click();
+    await expect(page.getByTestId('stock-list-summary')).toContainText('已匹配 1', { timeout: 30000 });
+    await expect(page.getByTestId('stock-list-apply')).toBeEnabled();
+    await page.keyboard.press('Escape');
+  } finally {
+    await page.unroute('**/api/v1/web/lists/stock?**');
+  }
+
+  // 捕获并恢复通用显示方案，避免影响其它 spec。
+  const initialPlanRaw = (
+    (await (await page.request.get('/api/v1/stock/display-plan')).json()) as {
+      data: Record<string, unknown> & { revision: number };
+    }
+  ).data;
+  const planConfigOf = (data: Record<string, unknown>) => ({
+    viewFields: data.viewFields,
+    shareFields: data.shareFields,
+    groupMode: data.groupMode,
+    stockBasis: data.stockBasis,
+    imageSplit: data.imageSplit,
+  });
+  const initialPlan = { config: planConfigOf(initialPlanRaw), revision: initialPlanRaw.revision };
+  try {
+    // F-09：方案开启品类/包装后，并排核对渲染附加字段（按权限/方案，非硬编码）。
+    const currentPlanRaw = (
+      (await (await page.request.get('/api/v1/stock/display-plan')).json()) as {
+        data: Record<string, unknown> & { revision: number };
+      }
+    ).data;
+    const currentPlan = { config: planConfigOf(currentPlanRaw), revision: currentPlanRaw.revision };
+    const saved = await page.request.put('/api/v1/stock/display-plan', {
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+      data: {
+        config: { ...currentPlan.config, viewFields: ['externalCode', 'categoryCode', 'packageType'] },
+        baseRevision: currentPlan.revision,
+      },
+    });
+    if (!saved.ok()) throw new Error(`display plan save failed: ${saved.status()} ${await saved.text()}`);
+    await page.route('**/api/v1/web/lists/stock?**', async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as { data: { items: Array<Record<string, unknown>> } };
+      // 首查与重核（cells）均返回同一显示字段，验证并排核对按方案/权限渲染（非只读当前页快照）。
+      json.data.items = json.data.items.map((item) => ({
+        ...item,
+        categoryName: '腈纶短纤',
+        packageType: '打包',
+      }));
+      await route.fulfill({ response, json });
+    });
+    try {
+    await page.goto('/stock/query?pageSize=20&searchText=1.2dtex*38mm&searchExact=1');
+      const row = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+      await expect(row).toBeVisible();
+      await row.getByTestId('stock-row-more').click();
+      await page.getByRole('menuitem', { name: '加入已选' }).click();
+      await page.getByTestId('stock-selection-compare').click();
+      await expect(page.getByTestId('stock-compare')).toBeVisible();
+      await expect(page.getByTestId('stock-compare-field-categoryCode')).toContainText('腈纶短纤');
+      await expect(page.getByTestId('stock-compare-field-packageType')).toContainText('打包');
+      await page.keyboard.press('Escape');
+    } finally {
+      await page.unroute('**/api/v1/web/lists/stock?**');
+    }
+
+    // F-06：未配置货主（current=null）可覆盖保存并恢复继承。
+    await page.goto('/stock/query?pageSize=20&ownerCodes=S0198');
+    await page.getByTestId('stock-display-open').click();
+    const settings = page.getByTestId('stock-display-settings');
+    await expect(settings).toBeVisible();
+    await settings.getByRole('radio', { name: '货主覆盖' }).check();
+    const overviewReady = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/v1/master/owners/S0198/capability' &&
+        res.request().method() === 'GET',
+    );
+    await page.locator('input[aria-label="货主覆盖"]').click();
+    await page.locator('.ant-select-item-option').filter({ hasText: 'P19 未配置货主' }).first().click();
+    await overviewReady;
+    await expect(page.getByTestId('stock-display-force-override')).toBeVisible();
+    await page.getByTestId('stock-display-force-override').click();
+    await settings.getByRole('checkbox', { name: /品类/ }).first().click();
+    const putOverride = page.waitForResponse(
+      (res) =>
+        res.url().includes('/master/owners/S0198/capability/versions') && res.request().method() === 'POST',
+    );
+    await page.getByTestId('stock-display-save-owner').click();
+    expect((await putOverride).status()).toBe(200);
+    await expect.poll(async () => {
+      const data = (await (await page.request.get('/api/v1/stock/display-plan?ownerCode=S0198')).json()) as {
+        data: { ownerEffective: { source: string } | null };
+      };
+      return data.data.ownerEffective?.source;
+    }).toBe('override');
+
+    await expect(page.getByTestId('stock-display-restore-inherit')).toBeVisible();
+    const putRestore = page.waitForResponse(
+      (res) =>
+        res.url().includes('/master/owners/S0198/capability/versions') && res.request().method() === 'POST',
+    );
+    await page.getByTestId('stock-display-restore-inherit').click();
+    expect((await putRestore).status()).toBe(200);
+    await expect.poll(async () => {
+      const data = (await (await page.request.get('/api/v1/stock/display-plan?ownerCode=S0198')).json()) as {
+        data: { ownerEffective: { source: string } | null };
+      };
+      return data.data.ownerEffective?.source;
+    }).toBe('inherit');
+
+    // 先恢复通用方案，再切换操作员会话（操作员不能写服务端方案）。
+    const latestPlanRaw = (
+      (await (await page.request.get('/api/v1/stock/display-plan')).json()) as {
+        data: Record<string, unknown> & { revision: number };
+      }
+    ).data;
+    const restoredPlan = await page.request.put('/api/v1/stock/display-plan', {
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+      data: { config: initialPlan.config, baseRevision: latestPlanRaw.revision },
+    });
+    expect(restoredPlan.ok()).toBeTruthy();
+
+    // A8：操作员只能在页面临时调整（不写服务端），刷新后恢复服务端方案。
+    const username = `e2e-t22-op-${Date.now().toString(36)}`;
+    const created = await page.request.post('/api/v1/accounts', {
+      headers: { Origin: E2E_WEB_ORIGIN },
+      data: { username, displayName: 'P19 临时方案操作员', password: 'Operator-password-123', role: 'operator' },
+    });
+    expect(created.ok()).toBeTruthy();
+    await signInAs(page, username, 'Operator-password-123');
+    await page.goto('/stock/query?pageSize=20');
+    await page.getByTestId('stock-display-open').click();
+    await expect(page.getByTestId('stock-display-settings')).toBeVisible();
+    await expect(page.getByTestId('stock-display-save-common')).toHaveCount(0);
+    await page.getByTestId('stock-display-settings').getByRole('checkbox', { name: /包装/ }).first().click();
+    await page.getByTestId('stock-display-apply-temp').click();
+    await expect(page.getByTestId('stock-list')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: '包装', exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('stock-list')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: '包装', exact: true })).toHaveCount(0);
+  } finally {
+    // 清理临时货主/能力版本（通用方案已在上方恢复；此处会话可能是操作员，不能再写方案）。
+    const cleanup = e2eDatabase();
+    try {
+      await cleanup.run("DELETE FROM owner_capability_heads WHERE owner_code='S0198'");
+      await cleanup.run("DELETE FROM owner_capability_versions WHERE owner_code='S0198'");
+      await cleanup.run("DELETE FROM master_owners WHERE code='S0198'");
+    } finally {
+      await cleanup.close();
+    }
+  }
+});
+
+test('P19 F-05：包装特征在列表、截止与客户图使用同一匹配规则（指定字段/全部字段）', async ({ page }) => {
+  const db = e2eDatabase();
+  const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+  try {
+    const table = await stockTable(db);
+    await db.run(`UPDATE ${table} SET packaging_trait='防潮' WHERE warehouse_code='DEMO-WH' AND owner_code=? AND product_code='WL-P000000'`, [owner]);
+  } finally {
+    await db.close();
+  }
+  try {
+    for (const field of ['packagingTrait', 'all']) {
+      const list = (await (
+        await page.request.get(
+          `/api/v1/web/lists/stock?scope=inventory&pageSize=20&searchField=${field}&searchText=${encodeURIComponent('防潮')}&searchExact=1`,
+        )
+      ).json()) as { data: { items: Array<{ productCode: string; packagingTrait?: string }> } };
+      expect(list.data.items.map((item) => item.productCode)).toEqual(['WL-P000000']);
+      expect(list.data.items[0]!.packagingTrait).toBe('防潮');
+      const asOf = (await (
+        await page.request.get(
+          `/api/v1/stock/as-of?date=${shanghaiToday()}&pageSize=50&searchField=${field}&searchText=${encodeURIComponent('防潮')}&searchExact=1`,
+        )
+      ).json()) as { data: { rows: Array<{ productCode: string }> } };
+      expect(asOf.data.rows.map((row) => row.productCode)).toEqual(['WL-P000000']);
+      const image = (await (
+        await page.request.get(
+          `/api/v1/web/stock/customer-image?owner=${encodeURIComponent(owner)}&split=product&searchField=${field}&searchText=${encodeURIComponent('防潮')}&searchExact=1`,
+        )
+      ).json()) as { data: { rows: Array<{ productCode: string }> } };
+      expect(image.data.rows.map((row) => row.productCode)).toEqual(['WL-P000000']);
+    }
+  } finally {
+    const cleanup = e2eDatabase();
+    try {
+      const table = await stockTable(cleanup);
+      await cleanup.run(`UPDATE ${table} SET packaging_trait=NULL WHERE warehouse_code='DEMO-WH' AND owner_code=? AND product_code='WL-P000000'`, [owner]);
+    } finally {
+      await cleanup.close();
+    }
+  }
 });

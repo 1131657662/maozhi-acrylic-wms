@@ -21,7 +21,7 @@ import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
-import { stockJournalLayersReady } from '../../db/schema-support.ts';
+import { stockJournalLayersReady, stockReadTable } from '../../db/schema-support.ts';
 import { journalLayerSums } from './balance.ts';
 import {
   capabilityConfiguredOwners,
@@ -115,6 +115,51 @@ interface RawRow {
   negative: boolean;
 }
 
+/**
+ * P19 F-05：读取当前库存单元格（stock_aggregate/stock）的包装特征，供截止搜索与列表/客户图同口径。
+ * 截止快照/流水行本身不含包装特征；按 warehouse+owner+product 聚合取 MAX，查不到为空。
+ */
+async function packagingTraitsFor(
+  db: Database,
+  rows: RawRow[],
+): Promise<Map<string, string | null>> {
+  const result = new Map<string, string | null>();
+  if (!rows.length) return result;
+  let table: string;
+  try {
+    table = await stockReadTable(db);
+  } catch {
+    return result;
+  }
+  const unique = [...new Map(rows.map((row) => [stockCellKey(row), row])).values()];
+  for (let index = 0; index < unique.length; index += 200) {
+    const chunk = unique.slice(index, index + 200);
+    try {
+      const found = await db.all(
+        `SELECT warehouse_code AS warehouseCode,owner_code AS ownerCode,product_code AS productCode,
+          MAX(packaging_trait) AS packagingTrait
+        FROM ${table}
+        WHERE (warehouse_code,owner_code,product_code) IN (${chunk.map(() => '(?,?,?)').join(',')})
+        GROUP BY warehouse_code,owner_code,product_code`,
+        chunk.flatMap((row) => [row.warehouseCode, row.ownerCode, row.productCode]),
+      );
+      for (const entry of found) {
+        const key = stockCellKey({
+          ownerCode: String(entry.ownerCode),
+          warehouseCode: String(entry.warehouseCode),
+          productCode: String(entry.productCode),
+        });
+        const trait = entry.packagingTrait == null ? null : String(entry.packagingTrait);
+        if (trait) result.set(key, trait);
+      }
+    } catch {
+      // 旧库/缺列时不影响其它字段搜索（只缺失包装特征）。
+      return result;
+    }
+  }
+  return result;
+}
+
 async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginate: boolean): Promise<StockAsOf> {
   const layer = query.layer ?? 'all';
   const summaryBy = query.summaryBy ?? 'owner';
@@ -165,6 +210,8 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
         : await journalRows(db, query, filters, layer);
   // P19：综合搜索在 SQL 筛选后的行集上用统一归一化/匹配与字段权限（NFKC/大小写/分组/精确）。
   let searchFiltered = raw;
+  // P19 F-05：包装特征在当前库存单元格上，按行补齐后与列表/客户图使用同一搜索匹配规则。
+  const packagingTraits = searchText ? await packagingTraitsFor(db, raw) : new Map<string, string | null>();
   if (searchText) {
     const attributes = await loadStockProductAttributes(db, raw.map((row) => row.productCode));
     searchFiltered = raw.filter((row) => {
@@ -179,6 +226,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
           productName: row.productName,
           productModel: row.productModel,
           externalCode: row.externalCode,
+          packagingTrait: packagingTraits.get(stockCellKey(row)) ?? null,
           attributes: attributes.get(row.productCode),
         },
         searchText,
@@ -1035,7 +1083,8 @@ class Conditions {
     const keyword = this.query.keyword?.trim();
     const models = this.query.productModel ?? [];
     const productCodes = this.query.productCodes ?? [];
-    const groups = stockSearchGroups(this.search.searchText);
+    // 精确模式每个分隔组按整体比较（含空格的型号/品名不按空格拆分）。
+    const groups = stockSearchGroups(this.search.searchText, this.search.searchExact);
     if (!product && !keyword && !models.length && !productCodes.length && !groups.length) return this;
     this.sql += ` AND EXISTS (SELECT 1 FROM ${table} x JOIN master_products xp ON xp.code=x.product_code
       LEFT JOIN master_product_categories xc ON xc.code=xp.category_code

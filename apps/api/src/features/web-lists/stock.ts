@@ -732,6 +732,7 @@ function aggregateSplitItems(cells: CellRow[], query: WebStockQuery): WebStockQu
           },
         },
         ...(cell.externalCode == null ? {} : { externalCode: cell.externalCode }),
+        ...(cell.packagingTrait == null ? {} : { packagingTrait: cell.packagingTrait }),
         batchNo: null,
         grade: null,
         agingBuckets: [0, 0, 0, 0, 0] as [number, number, number, number, number],
@@ -1282,7 +1283,7 @@ async function splitItems(
   const splitFields = `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
     b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
     p.code AS productCode,p.name AS productName,${MODEL_EXPRESSION} AS productModel,p.source_kind AS sourceKind,
-    p.external_code AS externalCode,${splitColumns},
+    p.external_code AS externalCode,MAX(b.packaging_trait) AS packagingTrait,${splitColumns},
     0 AS aggPackages,'0.0000' AS aggTonnes,
     SUM(b.pieces) AS bucketPieces,SUM(b.pieces*b.piece_weight_grams) AS bucketGrams`;
   const groupBy =
@@ -1351,6 +1352,7 @@ async function splitItems(
         },
       },
       ...(row.externalCode == null ? {} : { externalCode: String(row.externalCode) }),
+      ...(row.packagingTrait == null ? {} : { packagingTrait: String(row.packagingTrait) }),
       ...(row.batchNo == null ? {} : { batchNo: String(row.batchNo) }),
       ...(row.grade == null ? {} : { grade: String(row.grade) }),
       ...(row.pieceWeightGrams == null ? {} : { pieceWeightGrams: Number(row.pieceWeightGrams) }),

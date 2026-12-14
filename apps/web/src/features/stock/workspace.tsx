@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from '@umijs/max';
 import {
   defaultStockDisplayPlan,
   tonnes,
+  webStockQueryListSchema,
   type StockBucketRow,
   type StockDisplayPlanConfig,
   type WebStockQueryRow,
@@ -46,6 +47,7 @@ import { StockGapDrawer } from './query-gap';
 import { StockListSearchDrawer } from './query-list-search';
 import {
   recheckStockSelection,
+  rowsToSelection,
   selectionCells,
   selectionKey,
   selectionSummary,
@@ -53,6 +55,7 @@ import {
   type SelectedStockRow,
 } from './query-selection';
 import { stockDisplayPlanQuery, stockListQuery } from './keys';
+import { request } from '../../api/client';
 
 const copy = stockPageCopy;
 type StockLayer = 'all' | 'aggregate' | 'bucket';
@@ -186,15 +189,28 @@ export function stockAsOfSelectionHref(rows: SelectedStockRow[]): {
   href: string | null;
   cells: number;
   ranges: boolean;
+  from: string;
 } {
   const cells = selectionCells(rows);
   const ranges = rows.some(
     (row) => row.layer !== ALL_LAYER || row.batchNo != null || row.grade != null || row.pieceWeightGrams !== undefined,
   );
-  if (!cells.length) return { href: null, cells: 0, ranges };
-  if (cells.length > SELECTION_CELLS_MAX) return { href: null, cells: cells.length, ranges };
-  const params = new URLSearchParams({ cells: JSON.stringify(cells), from: 'selection' });
-  return { href: `/stock/as-of?${params.toString()}`, cells: cells.length, ranges };
+  // F-07：按已选且含批号/等级/逐桶/单层时，把范围变化标记写入可恢复的 from（服务端据此产出
+  // batchWarning，页头/预览/单家/刷新一致）；否则保持 from=selection。
+  const from =
+    rows.some((row) => row.pieceWeightGrams !== undefined)
+      ? 'bucket'
+      : rows.some((row) => row.batchNo != null)
+        ? 'batch'
+        : rows.some((row) => row.grade != null)
+          ? 'grade'
+          : rows.some((row) => row.layer !== ALL_LAYER)
+            ? 'layer'
+            : 'selection';
+  if (!cells.length) return { href: null, cells: 0, ranges, from };
+  if (cells.length > SELECTION_CELLS_MAX) return { href: null, cells: cells.length, ranges, from };
+  const params = new URLSearchParams({ cells: JSON.stringify(cells), from });
+  return { href: `/stock/as-of?${params.toString()}`, cells: cells.length, ranges, from };
 }
 
 /** 「包含」模式下把含空格的输入拆成乱序片段；单段不拆分，仍由 keyword 承担。 */
@@ -271,6 +287,25 @@ function ownerCodes(params: ListParams): string[] {
     .filter(Boolean);
 }
 
+/**
+ * F-02：客户图「当前筛选」货主集合必须取自全筛选范围（服务端分页全量），不能用当前页推断；
+ * 逐页循环到 total（每页 200），超出安全上限时显式报错而非静默截断。
+ */
+async function fetchStockOwners(params: ListParams): Promise<{ code: string; name: string }[]> {
+  const owners = new Map<string, string>();
+  const pageSize = 200;
+  for (let page = 1; ; page += 1) {
+    const data = await request(
+      `/web/lists/stock?${new URLSearchParams({ ...params, page: String(page), pageSize: String(pageSize) })}`,
+      webStockQueryListSchema,
+    );
+    for (const item of data.items) if (!owners.has(item.ownerCode)) owners.set(item.ownerCode, item.ownerName);
+    if (data.items.length < pageSize || page * pageSize >= data.total) break;
+    if (page >= 500) throw new Error(stockPageCopy.customerImage.ownersTooMany);
+  }
+  return [...owners.entries()].map(([code, name]) => ({ code, name }));
+}
+
 export function StockWorkspace() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -303,6 +338,11 @@ export function StockWorkspace() {
     onlySelected && selectionCellsNow.length > 0 && selectionCellsNow.length <= SELECTION_CELLS_MAX
       ? JSON.stringify(selectionCellsNow)
       : undefined;
+  // F-01：「只看已选」只读视图下，页头查截止必须携带当前已选 cells（范围变化仍先确认），不得回退原筛选。
+  const onlySelectedAsOf = onlyCells ? stockAsOfSelectionHref(selection.rows) : null;
+  const headerAsOf = onlySelectedAsOf?.href
+    ? { href: onlySelectedAsOf.href, dropped: asOfLink.dropped, rangeChange: onlySelectedAsOf.ranges }
+    : asOfLink;
   // 「只看已选」是只读视图：按精确 cells 展示全部已选行（不受当前搜索/筛选影响），返回原查询即恢复。
   const stockParams = onlyCells
     ? ({
@@ -380,6 +420,23 @@ export function StockWorkspace() {
   const [imageListScope, setImageListScope] = useState<CustomerImageListScope | undefined>();
   const [compareOpen, setCompareOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
+  // F-02：当前筛选全范围货主集合（供客户图显式选择；仅当前页 1 家不得自动选定）。
+  const imageOwnerParams = useMemo<ListParams>(() => {
+    const next: ListParams = { scope: 'inventory' };
+    for (const [key, value] of Object.entries(state.params)) {
+      if (['page', 'pageSize', 'sortBy', 'direction', 'view', 'split', 'show', 'cells'].includes(key)) continue;
+      if (value) next[key] = value;
+    }
+    return next;
+  }, [state.params]);
+  const imageOwnersKey = JSON.stringify(imageOwnerParams);
+  const imageOwnersQuery = useQuery({
+    queryKey: ['stock-image-owners', imageOwnersKey],
+    queryFn: () => fetchStockOwners(JSON.parse(imageOwnersKey) as ListParams),
+    enabled: imageOpen && !bucketView,
+    staleTime: 0,
+    retry: false,
+  });
   const restoreRef = useRef(false);
   const planRestoreRef = useRef(false);
   // 已保存的本机列设置偏好：仅在 URL 没有显示类条件时应用一次，避免覆盖明确链接。
@@ -584,6 +641,9 @@ export function StockWorkspace() {
     selection.removeKeys(keys);
     if (keys.length) message.success(copy.compare.removed(warehouseName));
   };
+  // F-04：当页唯一结果时 Enter 加入统一已选（分组/分行视图不推断身份，不参与）。
+  const uniqueResult =
+    !bucketView && tableView === 'rows' && !tableSplit && items.length === 1 ? items[0] : undefined;
 
   const externalSelection = {
     keys: visibleSelection.map((row) => row.id),
@@ -651,12 +711,21 @@ export function StockWorkspace() {
               <Button onClick={() => setDisplayOpen(true)} data-testid="stock-display-open">
                 {copy.display.title}
               </Button>
-              <Tooltip title={asOfLink.dropped.length || asOfLink.rangeChange ? copy.asOf.dropHint : undefined}>
+              <Tooltip title={headerAsOf.dropped.length || headerAsOf.rangeChange ? copy.asOf.dropHint : undefined}>
                 <span style={{ alignItems: 'center', display: 'inline-flex', gap: spacing[4] }}>
-                  <Link to={asOfLink.href} data-testid="stock-as-of-link">
+                  <Link
+                    to={headerAsOf.href}
+                    data-testid="stock-as-of-link"
+                    onClick={(event) => {
+                      // F-01：只看已选时复用按已选查截止（重核 + 范围变化确认），不对原筛选静默扩范围。
+                      if (!onlyCells) return;
+                      event.preventDefault();
+                      void openAsOfSelection();
+                    }}
+                  >
                     <Button>查截止库存</Button>
                   </Link>
-                  {(asOfLink.dropped.length > 0 || asOfLink.rangeChange) && (
+                  {(headerAsOf.dropped.length > 0 || headerAsOf.rangeChange) && (
                     <WarningOutlined
                       aria-label={copy.asOf.dropHint}
                       data-testid="stock-as-of-scope-note"
@@ -674,6 +743,8 @@ export function StockWorkspace() {
             state={state}
             bucket={bucketView}
             viewMenu={<CompactViews views={views} state={state} />}
+            uniqueResult={uniqueResult}
+            onAddUnique={(row) => selection.addRows(rowsToSelection([row], layer))}
             onOpenList={(text) => {
               setListInitial(text);
               setListOpen(true);
@@ -745,9 +816,22 @@ export function StockWorkspace() {
             {layer === AGGREGATE_LAYER && Boolean(state.params.batchNo || state.params.grade) && (
               <Alert data-testid="stock-aggregate-batch-blocked" showIcon title={copy.view.aggregateBatchBlocked} type="warning" />
             )}
-            {selection.rows.length > 0 ? (
-              <div data-testid="stock-selection-bar-wrap" style={{ display: 'grid', gap: 4 }}>
-                <Toolbar wrap>
+            {/* L-03：已选栏固定高度占位（空态同高），勾选/清空/批量切换不移动结果表。 */}
+            <div
+              data-testid="stock-selection-bar-wrap"
+              data-selection-count={selection.rows.length}
+              style={{
+                alignItems: 'center',
+                display: 'flex',
+                gap: spacing[8],
+                height: 34,
+                minWidth: 0,
+                overflowX: 'auto',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {selection.rows.length > 0 ? (
+                <>
                   <span data-testid="stock-selection-bar">
                     {copy.selection.bar(selection.rows.length, visibleSelection.length)}
                   </span>
@@ -802,14 +886,21 @@ export function StockWorkspace() {
                   {selectionCellsNow.length > SELECTION_CELLS_MAX && (
                     <span style={{ color: 'inherit' }}>{copy.selection.onlySelectedTooMany}</span>
                   )}
-                </Toolbar>
-                {view !== 'rows' && (
-                  <span data-testid="stock-selection-view-hint" style={{ color: 'inherit' }}>
-                    {copy.selection.viewNoSelect}
-                  </span>
-                )}
-              </div>
-            ) : null}
+                  {view !== 'rows' && (
+                    <span data-testid="stock-selection-view-hint" style={{ color: 'inherit' }}>
+                      {copy.selection.viewNoSelect}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span
+                  data-testid="stock-selection-empty"
+                  style={{ color: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                >
+                  {copy.selection.empty}
+                </span>
+              )}
+            </div>
             {new URLSearchParams(location.search).get('drilldown') === 'aging' && (
               <p>{reportInteractionCopy.currentStock}</p>
             )}
@@ -900,6 +991,8 @@ export function StockWorkspace() {
       <StockCompareModal
         open={compareOpen}
         rows={selection.rows}
+        displayFields={displayFields}
+        displayLabels={displayLabels}
         onClose={() => setCompareOpen(false)}
         onRemoveCell={removeCell}
         onSwitchImage={() => {
@@ -914,6 +1007,9 @@ export function StockWorkspace() {
         params={state.params}
         rows={items}
         selected={selection.rows}
+        currentOwners={imageOwnersQuery.data}
+        currentOwnersLoading={imageOwnersQuery.isFetching}
+        currentOwnersError={Boolean(imageOwnersQuery.error)}
         listScope={imageListScope}
         preferredRange={imagePreferred}
         tempPlan={tempPlan}
@@ -1206,12 +1302,17 @@ function SummaryText({ label, value, color }: { label: string; value: string; co
 function StockCompareModal({
   open,
   rows,
+  displayFields,
+  displayLabels,
   onClose,
   onRemoveCell,
   onSwitchImage,
 }: {
   open: boolean;
   rows: SelectedStockRow[];
+  /** P19 F-09：显示方案 viewFields（库存与并排核对共用一列）与字段标签；按方案/权限渲染附加字段。 */
+  displayFields?: ReadonlySet<string>;
+  displayLabels?: ReadonlyMap<string, string>;
   onClose: () => void;
   onRemoveCell: (ownerCode: string, warehouseCode: string, productCode: string, warehouseName: string) => void;
   onSwitchImage: () => void;
@@ -1325,6 +1426,22 @@ function StockCompareModal({
               {group.packages === 0 && group.weightGrams === 0 && <Tag>{copy.compare.zero}</Tag>}
               {group.hasGap && <Tag color="error">{copy.compare.gap}</Tag>}
             </div>
+            {(displayFields?.size ?? 0) > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} data-testid="stock-compare-fields">
+                {[...(displayFields ?? [])]
+                  .filter((field) => field !== 'externalCode')
+                  .map((field) => {
+                    const sample = group.warehouses.values().next().value?.rows[0];
+                    const value = sample ? selectedFieldValue(sample, field) : null;
+                    if (!value) return null;
+                    return (
+                      <Tag key={field} style={{ marginInlineEnd: 0 }} data-testid={`stock-compare-field-${field}`}>
+                        {displayLabels?.get(field) ?? (field.startsWith('cf:') ? copy.customerImage.dynamicField : field)}：{value}
+                      </Tag>
+                    );
+                  })}
+              </div>
+            )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }} data-testid="stock-compare-totals">
               <span>
                 {copy.compare.inStock}：{copy.compare.quantities(group.packages, tonnes(group.weightGrams))}
@@ -1371,6 +1488,21 @@ function StockCompareModal({
       </div>
     </Modal>
   );
+}
+
+/** 已选行上的显示方案字段取值（仅服务端已按权限裁剪返回的值；不改库存键/数量）。 */
+function selectedFieldValue(row: SelectedStockRow, field: string): string | null {
+  if (field === 'externalCode') return row.externalCode ?? null;
+  if (field === 'categoryCode') return row.categoryName ?? null;
+  if (field === 'packageType') return row.packageType ?? null;
+  if (field === 'packageColor') return row.packageColor ?? null;
+  if (field === 'strapColor') return row.strapColor ?? null;
+  if (field === 'unit') return row.unit ?? null;
+  if (field.startsWith('cf:')) {
+    const value = row.customFields?.[field.slice(3)];
+    return value === null || value === undefined ? null : String(value);
+  }
+  return null;
 }
 
 function writeDisplayPrefs(identity: string, prefs: StockDisplayPrefs): void {

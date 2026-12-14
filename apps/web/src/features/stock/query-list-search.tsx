@@ -42,14 +42,15 @@ interface ListItem {
 }
 
 const MAX_ITEMS = 200;
-const MAX_PAGES_PER_ITEM = 25;
+// F-08：单片段最大取 250 页×200=50000 行；到上限仍未取完 total 时显式标截断并阻止应用/出图。
+const MAX_PAGES_PER_ITEM = 250;
 const PAGE_SIZE = 200;
 
 function parseItems(text: string): { items: string[]; duplicates: string[] } {
   const seen = new Set<string>();
   const items: string[] = [];
   const duplicates: string[] = [];
-  for (const part of text.split(/[,\n，]/)) {
+  for (const part of text.split(/[,\n，;；、|]/)) {
     const value = part.trim();
     if (!value) continue;
     if (seen.has(value)) {
@@ -106,15 +107,21 @@ function scopeParams(params: ListParams): ListParams {
   return next;
 }
 
-async function fetchAllRows(base: ListParams, extra: ListParams, maxPages = MAX_PAGES_PER_ITEM): Promise<WebStockQueryRow[]> {
+async function fetchAllRows(
+  base: ListParams,
+  extra: ListParams,
+  maxPages = MAX_PAGES_PER_ITEM,
+): Promise<{ rows: WebStockQueryRow[]; complete: boolean }> {
   const rows: WebStockQueryRow[] = [];
+  let complete = true;
   for (let page = 1; page <= maxPages; page += 1) {
     const params: ListParams = { ...base, ...extra, page: String(page), pageSize: String(PAGE_SIZE) };
     const result = await request(`/web/lists/stock?${new URLSearchParams(params)}`, webStockQueryListSchema);
     rows.push(...result.items);
-    if (result.items.length < PAGE_SIZE || rows.length >= result.total) break;
+    if (result.items.length < PAGE_SIZE || rows.length >= result.total) return { rows, complete: true };
   }
-  return rows;
+  complete = false;
+  return { rows, complete };
 }
 
 function rowHaystack(row: WebStockQueryRow): string {
@@ -179,32 +186,45 @@ function candidatesOf(rows: WebStockQueryRow[]): Candidate[] {
  * 3) 货主+批号等片段兜底：先用首个命中片段检索，再在本地按批号/等级/动态属性等片段过滤。
  * 候选按货主+商品分组，多候选必须逐项选择；未找到/待选未解决阻止应用与出图。
  */
-async function resolveList(items: string[], base: ListParams): Promise<ResolvedItem[]> {
+async function resolveList(
+  items: string[],
+  base: ListParams,
+): Promise<{ items: ResolvedItem[]; truncated: string[] }> {
   const resolved: ResolvedItem[] = [];
+  const truncated: string[] = [];
   for (const item of items) {
-    let rows = await fetchAllRows(base, { searchText: item, searchExact: '1' });
-    if (!rows.length) rows = await fetchAllRows(base, { searchText: item });
+    let complete = true;
+    const exact = await fetchAllRows(base, { searchText: item, searchExact: '1' });
+    let rows = exact.rows;
+    complete = exact.complete;
+    if (!rows.length) {
+      const contains = await fetchAllRows(base, { searchText: item });
+      rows = contains.rows;
+      complete = complete && contains.complete;
+    }
     if (!rows.length) {
       const fragments = item.split(/[\s\u3000]+/).filter(Boolean);
       if (fragments.length > 1) {
         for (const fragment of fragments) {
-          const attempt = await fetchAllRows(base, { searchText: fragment }, 5);
-          if (!attempt.length) continue;
+          const attempt = await fetchAllRows(base, { searchText: fragment });
+          if (!attempt.rows.length) continue;
           const rest = fragments.filter((entry) => entry !== fragment).map(normalize);
-          const filtered = attempt.filter((row) => {
+          const filtered = attempt.rows.filter((row) => {
             const haystack = rowHaystack(row);
             return rest.every((entry) => haystack.includes(entry));
           });
           if (filtered.length) {
             rows = filtered;
+            complete = complete && attempt.complete;
             break;
           }
         }
       }
     }
+    if (!complete) truncated.push(item);
     resolved.push({ text: item, candidates: candidatesOf(rows) });
   }
-  return resolved;
+  return { items: resolved, truncated };
 }
 
 /**
@@ -251,7 +271,7 @@ export function StockListSearchDrawer({
     staleTime: 0,
   });
   const items = useMemo<ListItem[]>(() => {
-    const resolved = query.data ?? [];
+    const resolved = query.data?.items ?? [];
     const list: ListItem[] = resolved.map((entry) => {
       const status: ItemStatus = excluded.includes(entry.text)
         ? 'excluded'
@@ -276,6 +296,7 @@ export function StockListSearchDrawer({
       ...duplicates.map((value) => ({ text: value, status: 'duplicate' as const, candidates: [] })),
     ];
   }, [query.data, excluded, chosen, duplicates]);
+  const truncated = query.data?.truncated ?? [];
   const counts = {
     matched: items.filter((item) => item.status === 'matched' || item.status === 'zero').length,
     pending: items.filter((item) => item.status === 'pending' && !item.chosen).length,
@@ -305,7 +326,13 @@ export function StockListSearchDrawer({
   }, [items]);
   const layer = state.params.layer === 'aggregate' || state.params.layer === 'bucket' ? state.params.layer : 'all';
   const excludedCount = items.filter((item) => item.status === 'excluded').length;
-  const canAct = submitted.length > 0 && !query.isFetching && !query.error && unresolved.length === 0 && resolvedRows.length > 0;
+  const canAct =
+    submitted.length > 0 &&
+    !query.isFetching &&
+    !query.error &&
+    unresolved.length === 0 &&
+    truncated.length === 0 &&
+    resolvedRows.length > 0;
   const check = () => {
     setExcluded([]);
     setChosen({});
@@ -388,6 +415,14 @@ export function StockListSearchDrawer({
                 description={copy.list.needChoice(unresolved.length)}
               />
             )}
+            {truncated.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                data-testid="stock-list-truncated"
+                title={copy.list.truncated(truncated.join('、'))}
+              />
+            )}
             {excludedCount > 0 && (
               <span data-testid="stock-list-excluded-note" style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
                 {copy.list.excludedNote(excludedCount)}
@@ -436,7 +471,7 @@ export function StockListSearchDrawer({
                 {copy.list.previewImage}
               </Button>
               <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
-                {unresolved.length > 0 ? copy.list.previewBlocked : copy.list.applyHint}
+                {unresolved.length > 0 || truncated.length > 0 ? copy.list.previewBlocked : copy.list.applyHint}
               </span>
             </Space>
           </>

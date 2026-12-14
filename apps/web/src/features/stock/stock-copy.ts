@@ -58,9 +58,9 @@ export const stockPageCopy = {
     fieldUnknown: '其他项',
     submit: '查询',
     reset: '重置',
-    shortcutHint: '按 / 聚焦搜索，Enter 查询，Esc 清空搜索',
+    shortcutHint: '按 / 聚焦搜索，Enter 查询（当页唯一结果时加入已选），Esc 清空搜索',
     searchChip: (text: string, field?: string) => `综合搜索${field ? `（${field}）` : ''}：${text}`,
-    fieldSwitchHint: '切换搜索项/匹配方式后请点击查询；未查询前条件不生效。',
+    fieldSwitchHint: '输入或切换搜索项/匹配方式后会自动刷新（输入停顿后生效）；也可点击查询或按 Enter 立即查询。',
     multiProduct: '多选商品',
     multiProductTitle: '多选商品',
     multiProductHint: '可勾选多个商品，多个商品按「任一命中」组合；输入即联想，不写内部编码。',
@@ -118,7 +118,7 @@ export const stockPageCopy = {
   },
   list: {
     title: '按清单找货',
-    hint: '每行一项，或用逗号分隔；最多 200 项。逐项在服务端全量匹配（不受当前页/200 行限制），候选需逐项选择；支持编码精确优先、型号片段、货主+编码、货主+批号（如 货主 26A-101）。',
+    hint: '每行一项，或用逗号/分号/顿号/竖线/换行分隔；最多 200 项。逐项在服务端全量匹配（循环到 total，不按首页/前 200 行截断），候选需逐项选择；支持编码精确优先、型号片段、货主+编码、货主+批号（如 货主 26A-101）。',
     placeholder: '例如：H815B1.7RE64\n003\nZ169D3.3RE38',
     mode: '匹配方式',
     match: '匹配清单',
@@ -164,6 +164,8 @@ export const stockPageCopy = {
     noResult: '清单中的项在当前筛选下都没有命中，可放宽条件或切换包含/精确。',
     applied: (count: number) => `已按 ${count} 项清单筛选`,
     queryFailed: '清单核对失败，可重试；当前筛选条件未改变。',
+    truncated: (items: string) =>
+      `以下清单项结果超过单次上限，未静默截断：${items}；请缩小范围或分批核对后再加入已选/出图。`,
   },
   selection: {
     bar: (total: number, visible: number) => `跨搜索已选 ${total} 行，当前结果内 ${visible} 行`,
@@ -267,7 +269,20 @@ export const stockPageCopy = {
     listScopeChanged: '清单范围已变化，图片已按最新清单重新生成。',
     derivedIgnored: '当前筛选中的待发/库龄/计划缺口条件不适用于客户图；图片按其余生效条件生成。',
     planFailed: '读取货主显示方案失败，客户图暂不可用；请重试或刷新页面。',
-    groupTotal: (packages: number, weight: string) => `同款同批合计：${packages} 包 / ${weight} 吨`,
+    ownersTooMany: '当前筛选货主过多（超过 500 页），请先缩小筛选后再出图。',
+    ownersFailed: '读取当前筛选的全范围货主集合失败，请重试；不会用当前页推断货主。',
+    ownerLoading: '正在读取全范围货主…',
+    // L-02：分组小计文案按当前分行模式（批号/等级/件重/通用），不再一律称「同款同批」。
+    groupTotal: (mode: string, packages: number, weight: string) =>
+      `${
+        mode === 'batch' || mode === 'batch-grade'
+          ? '同款同批合计'
+          : mode === 'grade'
+            ? '同款同等级合计'
+            : mode === 'pieceWeight'
+              ? '同款同件重合计'
+              : '同款分组小计'
+      }：${packages} 包 / ${weight} 吨`,
     totalLine: (packages: number, weight: string) => `合计 ${packages} 包 / ${weight} 吨`,
     owner: '出图货主',
     ownerPlaceholder: '请选择一个货主',

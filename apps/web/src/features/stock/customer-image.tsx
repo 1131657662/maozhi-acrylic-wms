@@ -137,6 +137,9 @@ export function StockCustomerImage({
   listScope,
   preferredRange,
   tempPlan,
+  currentOwners,
+  currentOwnersLoading,
+  currentOwnersError,
   onClose,
   onSwitchCompare,
 }: {
@@ -148,6 +151,10 @@ export function StockCustomerImage({
   preferredRange?: CustomerImageRange;
   /** 仓管员/管理员本页临时调整的显示方案（不落服务端）；仅用于本页客户图默认字段与分行。 */
   tempPlan?: StockDisplayPlanConfig | null;
+  /** F-02：当前筛选全范围货主集合（服务端全量）；仅全范围单一货主才自动选中。 */
+  currentOwners?: { code: string; name: string }[];
+  currentOwnersLoading?: boolean;
+  currentOwnersError?: boolean;
   onClose: () => void;
   onSwitchCompare?: () => void;
 }) {
@@ -191,10 +198,13 @@ export function StockCustomerImage({
     }));
   }, [range, selectedRows, listScope, rows]);
   const owners = useMemo(() => {
+    if (range === 'current') {
+      return (currentOwners ?? []).map((owner) => ({ value: owner.code, label: owner.name }));
+    }
     const seen = new Map<string, string>();
     for (const row of scopeRows) if (!seen.has(row.ownerCode)) seen.set(row.ownerCode, row.ownerName);
     return [...seen.entries()].map(([code, name]) => ({ value: code, label: name }));
-  }, [scopeRows]);
+  }, [range, currentOwners, scopeRows]);
   const ownerSignature = owners.map((owner) => owner.value).join(',');
   const effectiveOwner = ownerCode && owners.some((owner) => owner.value === ownerCode) ? ownerCode : undefined;
   const ownerName = owners.find((owner) => owner.value === effectiveOwner)?.label ?? '';
@@ -333,7 +343,7 @@ export function StockCustomerImage({
         name: row.productName,
         model: row.productModel,
         splitLabel: baseSplit ? `${warehousePrefix}${baseSplit}` : baseSplit,
-        groupNote: duplicate && group ? copy.groupTotal(group.packages, tonnes(group.weightGrams)) : null,
+        groupNote: duplicate && group ? copy.groupTotal(mode, group.packages, tonnes(group.weightGrams)) : null,
         fields: fields.map((key) => ({ key, label: catalogLabel(catalog, key), value: row.fields[key] ?? null })),
         packages: row.packages,
         weightGrams: row.weightGrams,
@@ -476,7 +486,9 @@ export function StockCustomerImage({
       message.warning(copy.recheckChanged);
       return;
     }
-    if (action === 'save') saveImage(canvasRef.current, ownerName, basis, split, drawRows.length, message);
+    // L-01：文件名日期与图头/数据同源，取同一 result.data.asOf 的上海业务日（不用本地 Date.now()）。
+    if (action === 'save')
+      saveImage(canvasRef.current, ownerName, basis, split, businessDate, drawRows.length, message);
     else await copyImage(canvasRef.current, message);
   };
   return (
@@ -590,7 +602,13 @@ export function StockCustomerImage({
           </Checkbox>
         </Space>
         <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.ownerHiddenNote}</span>
-        {!effectiveOwner && (
+        {range === 'current' && currentOwnersError && (
+          <Alert type="error" showIcon data-testid="stock-customer-image-owners-error" title={copy.ownersFailed} />
+        )}
+        {range === 'current' && currentOwnersLoading && !effectiveOwner && (
+          <Alert type="info" showIcon data-testid="stock-customer-image-owners-loading" title={copy.ownerLoading} />
+        )}
+        {!effectiveOwner && !(range === 'current' && currentOwnersLoading) && (
           <Alert type="info" showIcon data-testid="stock-customer-image-owner-required" title={owners.length > 1 ? copy.ownerMulti : copy.ownerRequired} />
         )}
         {result.error && <Alert type="error" showIcon title={stockPageCopy.queryFailed} />}
@@ -789,6 +807,7 @@ function saveImage(
   ownerName: string,
   basis: 'onHand' | 'available',
   split: string,
+  day: string,
   count: number,
   message: { success: (text: string) => void; error: (text: string) => void },
 ): void {
@@ -800,8 +819,6 @@ function saveImage(
     }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    // F-05：文件名日期与图头「截至」一致，均取上海业务日。
-    const day = stockBusinessDate(Date.now());
     const splitLabel = SPLIT_LABELS[split] ?? '';
     const name = [ownerName || '库存', basis === 'available' ? copy.basisAvailable : copy.basisOnHand, splitLabel, day, `${count}行`]
       .filter(Boolean)
