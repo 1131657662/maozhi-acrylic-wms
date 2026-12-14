@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
@@ -430,7 +430,7 @@ test('P17 查询分组视图：按商品/按仓库行身份不同，分组不改
   }
 });
 
-test('P17 查询分行：批次/等级/实桶分行仅单货主单商品，底层行去重且不计入聚合层小计', async () => {
+test('P17 查询分行（P19 修订）：批次/等级/实桶分行不再限单货主单商品，聚合层无批次行单独成组', async () => {
   const context = await numberingFixture();
   try {
     await seedBuckets(context.db);
@@ -444,12 +444,27 @@ test('P17 查询分行：批次/等级/实桶分行仅单货主单商品，底�
       [
         ['B1', 3],
         ['B2', 3],
+        [null, 6],
       ],
-      '按批次分行：同批不同等级/件重合并为一行',
+      '按批次分行：同批不同等级/件重合并为一行；聚合层无批次行单独成组（P19）',
     );
-    assert.ok(byBatch.items.every((row) => row.grade === undefined), '按批次分行不返回等级列');
-    assert.ok(byBatch.items.every((row) => row.layers.aggregate.onHand.packages === 0), '分行只作用于实桶层');
-    assert.deepEqual(byBatch.subtotal, { packages: 0, weightGrams: 0 }, '聚合层未参与分行');
+    assert.ok(
+      byBatch.items.filter((row) => row.inventoryLayer === 'bucket').every((row) => row.grade === undefined),
+      '按批次分行不返回等级列（桶行）',
+    );
+    const unbatched = byBatch.items.filter((row) => row.inventoryLayer === 'aggregate');
+    assert.equal(unbatched.length, 1, '聚合层无批次行单独成组（未记录/未分批）');
+    assert.equal(unbatched[0]!.batchNo, null);
+    assert.equal(unbatched[0]!.grade, null);
+    assert.equal(unbatched[0]!.layers.aggregate.onHand.packages, 6);
+    assert.equal(unbatched[0]!.layers.bucket.onHand.pieces, 0);
+    assert.ok(
+      byBatch.items
+        .filter((row) => row.inventoryLayer === 'bucket')
+        .every((row) => row.layers.aggregate.onHand.packages === 0),
+      '桶行不含聚合层数量',
+    );
+    assert.deepEqual(byBatch.subtotal, { packages: 6, weightGrams: 1_800_000 }, '聚合层小计保留');
     assert.deepEqual(byBatch.bucketSubtotal, { packages: 6, weightGrams: 1_822_500 });
     assert.equal(new Set(byBatch.items.map((row) => row.id)).size, byBatch.items.length, '分行行身份唯一');
 
@@ -459,6 +474,7 @@ test('P17 查询分行：批次/等级/实桶分行仅单货主单商品，底�
         .map((row) => [row.grade ?? null, row.packages])
         .sort((left, right) => String(left[0] ?? '').localeCompare(String(right[0] ?? ''))),
       [
+        [null, 6],
         [null, 2],
         ['A', 4],
       ],
@@ -472,17 +488,19 @@ test('P17 查询分行：批次/等级/实桶分行仅单货主单商品，底�
         ['B1', 'A', 302_500, 1],
         ['B1', null, 302_500, 2],
         ['B2', 'A', 305_000, 3],
+        [null, null, undefined, 6],
       ],
     );
     // 分行不改变摘要（账面数量仍为聚合层 + 实桶）。
     const plain = await stockList(context, { ...scope });
     assert.deepEqual(byBucket.summary, plain.summary);
-    // 作用域校验：多货主/多商品或聚合层显式拒绝。
-    const scopeInvalid = await context.web
+    // 作用域校验（P19 修订）：多货主/多商品分行允许；聚合层显式拒绝。
+    const multiOwner = await context.web
       .get('/api/v1/web/lists/stock')
       .query({ scope: 'inventory', split: 'batch', productCode: 'ACR-032' })
-      .expect(422);
-    assert.equal(scopeInvalid.body.code, 'STOCK_SPLIT_SCOPE_INVALID');
+      .expect(200);
+    assert.equal(multiOwner.body.data.split, 'batch');
+    assert.ok(multiOwner.body.data.items.length > 0, '不指定货主也可分行');
     const aggregateInvalid = await context.web
       .get('/api/v1/web/lists/stock')
       .query({ scope: 'inventory', split: 'bucket', ...scope, layer: 'aggregate' })
@@ -730,6 +748,7 @@ test('P17-T2b 分行 batch-grade：按批号+等级合并、不含件重，口�
         ['B1', 'A', 2],
         ['B1', null, 2],
         ['B2', 'A', 3],
+        [null, null, 6],
       ],
     );
     assert.ok(batchGrade.items.every((row) => row.pieceWeightGrams === undefined), 'batch-grade 不含具体件重');
@@ -741,15 +760,24 @@ test('P17-T2b 分行 batch-grade：按批号+等级合并、不含件重，口�
     );
     assert.ok(batchGrade.items.every((row) => row.available.packages === row.packages));
     const bucketSplit = await stockList(context, { ...scope, split: 'bucket' });
-    assert.equal(bucketSplit.items.length, 4, 'bucket 分行仍按完整桶键逐桶');
+    assert.equal(
+      bucketSplit.items.filter((row) => row.inventoryLayer === 'bucket').length,
+      4,
+      'bucket 分行仍按完整桶键逐桶',
+    );
+    assert.equal(
+      bucketSplit.items.filter((row) => row.inventoryLayer === 'aggregate').length,
+      1,
+      'P19：全部层分行保留聚合层未分批组',
+    );
     const plain = await stockList(context, { ...scope });
     assert.deepEqual(batchGrade.summary, plain.summary, '分行不改变整单摘要');
-    // 作用域与互斥校验。
-    const scopeInvalid = await context.web
+    // 作用域与互斥校验（P19 修订）：多货主/多商品分行允许；聚合层显式拒绝。
+    const multiOwner = await context.web
       .get('/api/v1/web/lists/stock')
       .query({ scope: 'inventory', split: 'batch-grade', productCode: 'ACR-032' })
-      .expect(422);
-    assert.equal(scopeInvalid.body.code, 'STOCK_SPLIT_SCOPE_INVALID');
+      .expect(200);
+    assert.equal(multiOwner.body.data.split, 'batch-grade');
     const aggregateInvalid = await context.web
       .get('/api/v1/web/lists/stock')
       .query({ scope: 'inventory', split: 'batch-grade', ...scope, layer: 'aggregate' })

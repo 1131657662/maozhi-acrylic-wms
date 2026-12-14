@@ -1,4 +1,4 @@
-import type { WebStockQuery } from '@wms/contracts';
+import type { StockCellKey, WebStockQuery } from '@wms/contracts';
 import { sqlDate } from '../../db/dates.ts';
 import { AppError } from '../../shared/errors.ts';
 import type { Predicate } from './query.ts';
@@ -29,6 +29,10 @@ export interface StockFilterInput {
   listMode: 'match' | 'exclude';
   /** F-01：多选商品编码（精确，≤200）；库存行按编码 IN 过滤。 */
   productCodes?: string[] | undefined;
+  /** P19：精确组合（仓库+货主+商品，≤200）；按组合精确过滤，不扩到模糊匹配。 */
+  cells?: StockCellKey[] | undefined;
+  /** P19：业务编码可搜索（有效货主字段权限）；关闭时 keyword/fragments 不再命中外部编码。 */
+  externalCodeSearchable?: boolean | undefined;
   packagesMin?: number | undefined;
   packagesMax?: number | undefined;
   weightGramsMin?: number | undefined;
@@ -150,6 +154,8 @@ export function normalizeStockFilters(query: StockFilterInput): StockFilterInput
     ...(query.productList?.length ? { productList: query.productList } : {}),
     listMode: query.listMode,
     ...(query.productCodes?.length ? { productCodes: query.productCodes } : {}),
+    ...(query.cells?.length ? { cells: query.cells } : {}),
+    ...(query.externalCodeSearchable === false ? { externalCodeSearchable: false } : {}),
     ...(query.packagesMin === undefined ? {} : { packagesMin: query.packagesMin }),
     ...(query.packagesMax === undefined ? {} : { packagesMax: query.packagesMax }),
     ...(query.weightGramsMin === undefined ? {} : { weightGramsMin: query.weightGramsMin }),
@@ -223,11 +229,16 @@ export function applyStockFilters(
     parts.values.push(...filter.productModels);
   }
   exactFilter(parts, [aliases.externalCode], filter.externalCode);
-  likeFilter(parts, [aliases.productName, aliases.productModel, aliases.externalCode], filter.keyword);
+  // P19：业务编码 searchable 关闭时，旧 keyword/fragments 也不再命中外部编码（name/model 始终可搜）。
+  const searchColumns =
+    filter.externalCodeSearchable === false
+      ? [aliases.productName, aliases.productModel]
+      : [aliases.productName, aliases.productModel, aliases.externalCode];
+  likeFilter(parts, searchColumns, filter.keyword);
   // P17（规则 06）：空格乱序片段——每段都要在名称/型号/业务编码之一命中（段间 AND）。
   // 只查三个业务展示列，不查内部 code/UUID/货主编码；`*?~`/前导零按字面（LIKE 已转义 % _ !）。
   for (const fragment of fragmentList(filter.fragments))
-    likeFilter(parts, [aliases.productName, aliases.productModel, aliases.externalCode], fragment);
+    likeFilter(parts, searchColumns, fragment);
   listFilter(
     parts,
     [aliases.productCode, aliases.productName, aliases.productModel, aliases.externalCode],
@@ -238,6 +249,13 @@ export function applyStockFilters(
   if (filter.productCodes?.length) {
     parts.sql += ` AND ${aliases.productCode} IN (${filter.productCodes.map(() => '?').join(',')})`;
     parts.values.push(...filter.productCodes);
+  }
+  // P19：精确组合（货主+仓库+商品）；只匹配精确身份，不扩到名称/型号/内部模糊。
+  if (filter.cells?.length) {
+    parts.sql += ` AND (${filter.cells
+      .map(() => `(${aliases.ownerCode}=? AND ${aliases.warehouseCode}=? AND ${aliases.productCode}=?)`)
+      .join(' OR ')})`;
+    for (const cell of filter.cells) parts.values.push(cell.ownerCode, cell.warehouseCode, cell.productCode);
   }
   if (filter.batchNo || filter.grade) applyBatchGrade(parts, aliases, filter);
   const quantityParts = having ?? parts;
@@ -338,12 +356,6 @@ function applyBatchGrade(parts: Predicate, aliases: StockFilterAliases, filter: 
     parts.values.push(filter.grade);
   }
   parts.sql += ')';
-}
-
-/** 单货主 + 单商品才允许分行；否则 422 STOCK_SPLIT_SCOPE_INVALID（由服务层抛出）。 */
-export function splitScopeReady(query: Pick<WebStockQuery, 'owner' | 'productCode' | 'product'>): boolean {
-  const owners = query.owner ?? [];
-  return owners.length === 1 && Boolean(query.productCode);
 }
 
 /** 清空旧词里的转义字符：导出筛选摘要/日志用。 */

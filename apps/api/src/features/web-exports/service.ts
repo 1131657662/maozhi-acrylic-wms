@@ -14,7 +14,11 @@ import {
   type CustomExport,
   type ExportHooks,
 } from './generate.ts';
-import { capabilityConfiguredOwners, ownerFieldAccess } from '../stock/owner-field-access.ts';
+import {
+  capabilityConfiguredOwners,
+  fieldAllowed,
+  loadFieldPermissions,
+} from '../stock/owner-field-access.ts';
 import {
   customExportObjectType,
   resolveCustomExportColumns,
@@ -61,20 +65,26 @@ export class WebExports {
     // F-09：库存导出不再输出内部 productCode；旧列设置发 productCode 时统一折算为业务编码。
     request = normalizeStockExportColumns(request);
     // F-08R2：exportable 只控导出列。库存导出按时任一货主关闭业务编码 → 整列省略，
-    // 不写「未记录」冒充真实编码（visible 只影响交互列表，见 web-lists/stock.ts）。
+    // P19：显式请求已关闭的可配置字段改为 422（不静默删列）；visible 只影响交互列表。
     if (request.kind === 'stock') {
       const requestedOwners = String(request.query.owner ?? '')
         .split(',')
         .map((code) => code.trim())
         .filter(Boolean);
-      const access = await ownerFieldAccess(
+      const permissions = await loadFieldPermissions(
         this.db,
         requestedOwners.length ? requestedOwners : await capabilityConfiguredOwners(this.db),
       );
-      if (!access.exportableExternalCode && request.columns.includes('externalCode')) {
-        const columns = request.columns.filter((key) => key !== 'externalCode');
-        if (!columns.length) throw new AppError('EXPORT_COLUMNS', '导出列不能为空，请保留至少一列', 422);
-        request = { ...request, columns };
+      for (const fieldKey of ['externalCode'] as const) {
+        if (
+          request.columns.includes(fieldKey) &&
+          !fieldAllowed(permissions.combined, 'exportable', fieldKey)
+        )
+          throw new AppError(
+            'OWNER_FIELD_NOT_EXPORTABLE',
+            '所选货主已关闭「业务编码」导出，请移除该列后重试',
+            422,
+          );
       }
     }
     // P2-5：先把 `custom:<fieldKey>` 列解析成中文标签列并校验可导出，再校验整份列清单。

@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -229,6 +229,21 @@ test('P17-T36 F-08R2 字段配置矩阵（stock）：visible 控列表、exporta
       const { sheet } = await workbook(f, job.id);
       return { ready, sheet };
     };
+    const exportWithoutCode = async () => {
+      const { input } = await exportInput(f, 'stock');
+      const job = await f.service.create(
+        {
+          ...input,
+          columns: input.columns.filter((key) => key !== 'externalCode' && key !== 'productCode'),
+          requestId: randomUUID(),
+        },
+        actor,
+      );
+      const ready = await waitExport(f, job.id);
+      assert.equal(ready.state, 'ready', ready.error ?? '');
+      const { sheet } = await workbook(f, job.id);
+      return { ready, sheet };
+    };
     const sheetText = (sheet: ExcelJS.Worksheet) => JSON.stringify(sheet.getSheetValues());
     const header = (sheet: ExcelJS.Worksheet) => (sheet.getRow(1).values as unknown[]).map(String);
 
@@ -250,21 +265,30 @@ test('P17-T36 F-08R2 字段配置矩阵（stock）：visible 控列表、exporta
     assert.match(String(hiddenButExportable.sheet.getCell(2, codeColumn2).value), /^EXT-WL-P/);
     assert.equal(sheetText(hiddenButExportable.sheet).includes('未记录'), false);
 
-    // T/F：列表显示真实业务编码，导出整列省略（不出现业务编码列/值）。
+    // T/F（P19）：列表显示真实业务编码；显式请求已关闭的导出列 → 422（不再静默删列）；
+    // 移除该列后导出成功且不出现业务编码列/值。
     await save(true, false);
     assert.ok((await listCodes()).every((code) => typeof code === 'string' && code.startsWith('EXT-')));
-    const visibleButClosed = await exportOnce();
+    const closedInput = (await exportInput(f, 'stock')).input;
+    await assert.rejects(f.service.create({ ...closedInput, requestId: randomUUID() }, actor), {
+      code: 'OWNER_FIELD_NOT_EXPORTABLE',
+    });
+    const visibleButClosed = await exportWithoutCode();
     assert.equal(visibleButClosed.ready.columns.some((column) => column.key === 'externalCode'), false);
     assert.equal(header(visibleButClosed.sheet).includes('业务编码'), false);
     assert.equal(sheetText(visibleButClosed.sheet).includes('EXT-WL-P'), false);
 
-    // F/F：列表不显示，导出同样整列省略。
+    // F/F：列表不显示；显式导出仍 422，移除该列后导出不含业务编码列/值。
     await save(false, false);
     assert.ok((await listCodes()).every((code) => code === null));
-    const closed = await exportOnce();
+    const closedInput2 = (await exportInput(f, 'stock')).input;
+    await assert.rejects(f.service.create({ ...closedInput2, requestId: randomUUID() }, actor), {
+      code: 'OWNER_FIELD_NOT_EXPORTABLE',
+    });
+    const closed = await exportWithoutCode();
     assert.equal(closed.ready.columns.some((column) => column.key === 'externalCode'), false);
     assert.equal(sheetText(closed.sheet).includes('EXT-WL-P'), false);
-    console.log('P17_F08R2 TT=both FT=exportReal TF=dropColumn FF=dropColumn');
+    console.log('P17_F08R2/P19 TT=both FT=exportReal TF=explicit422+withoutColumn FF=explicit422+withoutColumn');
   } finally {
     await f.dispose();
   }

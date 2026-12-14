@@ -13,6 +13,8 @@ import {
   batchPreviewResponseSchema,
   stockJournalReportQuerySchema,
   stockJournalReportSchema,
+  webStockImageQuerySchema,
+  webStockImageResultSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
@@ -45,9 +47,19 @@ export const webListOperations: Operation[] = [
   {
     method: 'get',
     path: '/web/lists/stock',
-    summary: 'Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照',
+    summary:
+      'Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照；P19 新增精确 cells（≤200，响应 selection 命中/缺失/零库存）、综合搜索 searchText+searchField+searchExact（NFKC/分组/字段权限）、分行取消单货主单商品限制（全部层聚合行归「未记录/未分批」）、列表按有效可见字段补品类/包装/颜色/单位/动态属性',
     query: webStockQuerySchema,
     response: webStockQueryListSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/web/stock/customer-image',
+    summary:
+      'P19 客户图只读数据：单货主；入参 warehouseCodes/productCodes/精确 cells、layer、split=product|warehouse|batch|grade|batch-grade|pieceWeight、stockBasis=onHand|available、fields（externalCode/categoryCode/packageType/packageColor/strapColor/unit/cf:<key>，按有效货主 visible && exportable 裁剪，显式请求关闭字段 422）；返回全量分组行（rowCount/total，不 200 截断）、asOf/watermark；按批号/等级/逐桶无可发分配依据时 available=null + unallocated + batchWarning；不生成图片、不写库',
+    query: webStockImageQuerySchema,
+    response: webStockImageResultSchema,
     channel: 'web',
   },
   {
