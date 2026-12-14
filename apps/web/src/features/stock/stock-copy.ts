@@ -1,3 +1,17 @@
+import { shanghaiToday } from '@wms/contracts';
+
+/**
+ * 业务日口径（F-05）：客户图「截至」与文件名使用上海业务日（Asia/Shanghai），
+ * 不按 UTC 截断；上海 00:00–08:00 时 asOf 的 UTC 日期仍为前一天时返回上海当天。
+ * 可注入时间，便于纯函数断言。
+ */
+export function stockBusinessDate(value: string | number | Date | null | undefined, fallback: Date = new Date()): string {
+  if (value === null || value === undefined || value === '') return shanghaiToday(fallback);
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return shanghaiToday(fallback);
+  return shanghaiToday(date);
+}
+
 export const stockPageCopy = {
   title: '库存概览',
   queryTitle: '库存查询',
@@ -20,7 +34,7 @@ export const stockPageCopy = {
   agingBasis: '按入账日起算的账面先进先出估算',
   search: {
     label: '综合搜索',
-    placeholder: '货主/品名/型号/编码/品类/包装/颜色/单位，如 003 或 货主 003',
+    placeholder: '货主/品名/型号/编码，如 003 或 货主 003',
     hint: '空格分隔的片段需同时命中（可分别命中不同内容，如 货主 003）；逗号/分号/顿号/换行分隔任选一组；粘贴多行会自动打开按清单找货。',
     contains: '包含',
     exact: '精确',
@@ -253,6 +267,8 @@ export const stockPageCopy = {
     listScopeChanged: '清单范围已变化，图片已按最新清单重新生成。',
     derivedIgnored: '当前筛选中的待发/库龄/计划缺口条件不适用于客户图；图片按其余生效条件生成。',
     planFailed: '读取货主显示方案失败，客户图暂不可用；请重试或刷新页面。',
+    groupTotal: (packages: number, weight: string) => `同款同批合计：${packages} 包 / ${weight} 吨`,
+    totalLine: (packages: number, weight: string) => `合计 ${packages} 包 / ${weight} 吨`,
     owner: '出图货主',
     ownerPlaceholder: '请选择一个货主',
     ownerHint: '一次只输出一个货主；不会自动发送，也不含货主编码、内部编号或 UUID。',
@@ -358,4 +374,5 @@ export const stockPageCopy = {
   viewAll: '查看全部流水',
   queryFailed: '库存查询失败，请重试；筛选条件已保留。',
   clearedFilters: '已清空条件',
+  actionMore: '更多操作',
 } as const;

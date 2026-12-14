@@ -5,6 +5,7 @@ import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { insertStockCell, stockTable } from '../../scripts/stock-fixture';
+import { stockBusinessDate } from '../../apps/web/src/features/stock/stock-copy';
 
 const INVENTORY_ITEMS = ['/stock', '/stock/query', '/stock/as-of', '/stocktakes', '/cycle-counts', '/exceptions'];
 
@@ -339,7 +340,8 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByTestId('stock-list')).toBeVisible();
   await expect(page.getByTestId('stock-filter-summary')).toContainText('全筛选合计');
   await expect(page.getByTestId('stock-warehouse-bar')).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: '商品规格', exact: true })).toBeVisible();
+  // P2-01：型号/业务编码并入商品列分行（默认不再单独占「商品规格」列；列 key 保留在列设置）。
+  await expect(page.getByRole('columnheader', { name: '商品规格', exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '商品编码', exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '仓库', exact: true })).toBeVisible();
   await expect(page.locator('th[data-column-key="warehouseCode"]')).not.toHaveClass(/ant-table-cell-fix-left/);
@@ -527,7 +529,8 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   // 统一选择：行尾「加入已选」后左侧勾选同步为已选（表格勾选与已选集合是同一状态）。
   const row = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: '加入已选' }).click();
+  await row.getByTestId('stock-row-more').click();
+  await page.getByRole('menuitem', { name: '加入已选' }).click();
   await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
   await expect(row.locator('input[type="checkbox"]')).toBeChecked();
 
@@ -546,8 +549,12 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await expect.poll(() => canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBeGreaterThan(0);
   await expect(page.getByTestId('stock-customer-image-save')).toBeEnabled();
   const download = page.waitForEvent('download');
+  const dayBeforeSave = stockBusinessDate();
   await page.getByTestId('stock-customer-image-save').click();
-  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  const filename = (await download).suggestedFilename();
+  expect(filename).toMatch(/\.png$/);
+  // F-05：保存文件名日期与客户图截至口径一致，均取上海业务日。
+  expect([dayBeforeSave, stockBusinessDate()].some((day) => filename.includes(day))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('stock-customer-image')).toHaveCount(0);
 
@@ -558,6 +565,77 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await page.getByRole('button', { name: /^应\s*用$/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('show')).toContain('lastMovement');
   await expect(page.getByRole('columnheader', { name: '最近变动', exact: true })).toBeVisible();
+});
+
+test('P19 客户图：上海业务日与 26A-101 批号+等级分行款数/合计（F-05/F-06）', async ({ page }) => {
+  // F-05 纯函数：UTC 2026-12-14 16:44 属于上海 2026-12-15 00:44（不是 UTC 12-14）。
+  expect(stockBusinessDate('2026-12-14T16:44:00.000Z')).toBe('2026-12-15');
+  expect(stockBusinessDate('2026-12-15T00:00:00+08:00')).toBe('2026-12-15');
+  expect(stockBusinessDate('2026-12-14T15:59:59.999Z')).toBe('2026-12-14');
+
+  await page.goto('/stock/query?pageSize=20');
+  await expect(page.getByTestId('stock-list')).toBeVisible();
+  const row = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+  await expect(row).toBeVisible();
+  await row.getByTestId('stock-row-more').click();
+  await page.getByRole('menuitem', { name: '加入已选' }).click();
+  await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
+  // 稳定夹具：加成 26A-101 批号+等级跨两仓 15 包/4.9720 吨 + 6 包/1.9884 吨 = 21 包/6.9604 吨。
+  const base = {
+    ownerCode: 'S-FX26',
+    ownerName: '加成',
+    productCode: 'P-26A-101',
+    productName: '腈纶短纤',
+    productModel: '26A-101',
+    batchNo: '26A-101',
+    grade: '优等',
+    pieceWeightGrams: null,
+    inventoryLayer: 'aggregate',
+    pending: null,
+    available: null,
+    zeroStock: false,
+    hasGap: false,
+    fields: { externalCode: '003' },
+  };
+  const rows = [
+    { ...base, warehouseCode: 'W-LS', warehouseName: '龙山库', packages: 15, weightGrams: 4_972_000, onHand: { packages: 15, weightGrams: 4_972_000 } },
+    { ...base, warehouseCode: 'W-HA', warehouseName: '海安库', packages: 6, weightGrams: 1_988_400, onHand: { packages: 6, weightGrams: 1_988_400 } },
+  ];
+  await page.route('**/api/v1/web/stock/customer-image?**', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { data: Record<string, unknown> };
+    json.data = {
+      ...json.data,
+      asOf: '2026-12-14T16:44:00.000Z',
+      split: 'batch-grade',
+      stockBasis: 'onHand',
+      fields: ['externalCode'],
+      rowCount: 2,
+      total: 2,
+      truncated: false,
+      batchWarning: null,
+      rows,
+    };
+    await route.fulfill({ response, json });
+  });
+  try {
+    await page.getByTestId('stock-customer-image-open').click();
+    await expect(page.getByTestId('stock-customer-image')).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    // F-06①：2 行同款（同一货主+商品）→ 1 款，不按行数计。
+    await expect(dialog).toContainText('本次仅含 1 款商品');
+    // F-05：截至日期取上海业务日 2026/12/15（不是 UTC 的 2026/12/14）。
+    await expect(page.getByTestId('stock-customer-image-date')).toContainText('2026/12/15');
+    // F-06②：跨仓同批号+等级行给出合计 21 包 / 6.9604 吨（并自动用仓库区分）。
+    await expect(page.getByTestId('stock-customer-image-total')).toContainText('21 包 / 6.9604 吨');
+    await expect(page.getByTestId('stock-customer-image-group-note')).toContainText('21 包 / 6.9604 吨');
+    const canvas = page.getByTestId('stock-customer-image').locator('canvas');
+    await expect.poll(() => canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBe(1920);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('stock-customer-image')).toHaveCount(0);
+  } finally {
+    await page.unroute('**/api/v1/web/stock/customer-image?**');
+  }
 });
 
 test('P17 查询分行口径：未按批分配/可发不推断/库龄只标不可归龄', async ({ page }) => {
@@ -709,6 +787,15 @@ test('P19 查询：批号/等级高级筛选透传列表请求与标签，聚合
 });
 
 test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/默认列无横滚，1280 页不横滚', async ({ page }) => {
+  // 稳定夹具样本：默认排序（warehouseCode asc）的第一条，用于校验商品列型号/编码分行可读。
+  const fixture = webStockQueryListSchema.parse(
+    (
+      (await (
+        await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20&sortBy=warehouseCode&direction=asc')
+      ).json()) as { data: unknown }
+    ).data,
+  );
+  const sample = fixture.items[0]!;
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/stock/query?pageSize=20');
   await expect(page.getByTestId('stock-list')).toBeVisible();
@@ -739,9 +826,18 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
       );
   expect(wideRow.y).toBeLessThanOrEqual(480);
   expect(await fullyVisibleRows()).toBeGreaterThanOrEqual(7);
+  // F-04：行高与动作收拢（详情/加入已选收进「更多」菜单，行内默认为紧凑链接）。
+  expect(wideRow.height).toBeLessThanOrEqual(60);
+  await expect(firstRow.getByTestId('stock-row-more')).toBeVisible();
+  await expect(firstRow.getByRole('button', { name: '加入已选' })).toHaveCount(0);
+  // F-04 可读：品名/完整型号/业务编码集中商品列分行展示（正常长度不无提示截断）。
+  await expect(firstRow.getByTestId('stock-product-cell')).toContainText(sample.productName);
+  if (sample.productModel) await expect(firstRow.getByTestId('stock-product-model')).toContainText(sample.productModel);
+  if (sample.externalCode) await expect(firstRow.getByTestId('stock-product-model')).toContainText(sample.externalCode);
 
-  for (const header of ['仓库', '商品名称', '商品规格', '货主', '库存包数（合计）', '待发（合计）', '可发（合计）', '操作'])
+  for (const header of ['仓库', '商品名称', '货主', '库存包数（合计）', '库存重量（吨，合计）', '待发（合计）', '可发（合计）', '操作'])
     await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '商品规格', exact: true })).toHaveCount(0);
   // §4.2：本批新增列默认隐藏，经列设置/显示方案开启；库龄为 P6-1 既有默认列，继续显示。
   await expect(page.getByRole('columnheader', { name: '业务编码', exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '提示', exact: true })).toHaveCount(0);
@@ -766,6 +862,21 @@ test('P17 查询首屏密度：1440 筛选两行内/首条数据行完整可见/
   expect(keywordBox).toBeTruthy();
   expect(matchBox).toBeTruthy();
   expect(matchBox!.x - (keywordBox!.x + keywordBox!.width)).toBeGreaterThan(0);
+  // F-04 遮挡：1280 下「可发（合计）」列完整落在滚动区内且未被固定操作列覆盖。
+  await expect.poll(() => body.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  const availableCell = firstRow.locator('td[data-export-field="available"]');
+  await expect(availableCell).toBeVisible();
+  const availableBox = (await availableCell.boundingBox())!;
+  const topmostField = await page.evaluate(
+    ({ x, y }) => {
+      const element = document.elementFromPoint(x, y);
+      return element?.closest('td')?.getAttribute('data-export-field') ?? null;
+    },
+    { x: availableBox.x + availableBox.width / 2, y: availableBox.y + availableBox.height / 2 },
+  );
+  expect(topmostField).toBe('available');
+  const bodyBox = (await body.boundingBox())!;
+  expect(availableBox.x + availableBox.width).toBeLessThanOrEqual(bodyBox.x + bodyBox.width + 1);
   await page.screenshot({ path: '.local/evidence/p17/t24-query-1280.png' });
 
   // 新增列可通过显示方案/列设置开启，旧列 key 不变。

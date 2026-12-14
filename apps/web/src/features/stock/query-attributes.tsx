@@ -402,7 +402,7 @@ export function StockQueryFilter({
             placeholder={copy.search.placeholder}
             allowClear
             maxLength={200}
-            style={{ width: 210 }}
+            style={{ width: 200 }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -423,12 +423,12 @@ export function StockQueryFilter({
           />
         </Form.Item>
         <Form.Item name="searchField" style={{ margin: 0 }}>
-          <Select aria-label={copy.search.fieldLabel} style={{ width: 104 }} options={fields} />
+          <Select aria-label={copy.search.fieldLabel} style={{ width: 88 }} options={fields} />
         </Form.Item>
         <Form.Item name="match" style={{ margin: 0 }}>
           <Select
             aria-label="匹配方式"
-            style={{ width: 82 }}
+            style={{ width: 72 }}
             options={[
               { value: 'contains', label: copy.search.contains },
               { value: 'exact', label: copy.search.exact },
@@ -445,7 +445,7 @@ export function StockQueryFilter({
             loading={ownerQuery.isFetching}
             optionFilterProp="label"
             placeholder="货主"
-            style={{ width: 128 }}
+            style={{ width: 100 }}
             options={ownerPick.map((owner) => ({ value: owner.code, label: owner.name }))}
           />
         </Form.Item>
@@ -459,7 +459,7 @@ export function StockQueryFilter({
             loading={warehouseQuery.isFetching}
             optionFilterProp="label"
             placeholder="仓库"
-            style={{ width: 128 }}
+            style={{ width: 100 }}
             options={warehouseOptions}
           />
         </Form.Item>
@@ -472,7 +472,7 @@ export function StockQueryFilter({
             loading={productState.isFetching}
             onSearch={productState.onSearch}
             placeholder="商品"
-            style={{ width: 142 }}
+            style={{ width: 110 }}
             options={productState.options}
           />
         </Form.Item>

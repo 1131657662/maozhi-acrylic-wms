@@ -142,16 +142,31 @@
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-table-thead > tr > th {
   padding-block: var(--wms-space-4) !important;
+  padding-inline: var(--wms-space-8) !important;
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr > td {
   padding-block: var(--wms-space-4) !important;
+  padding-inline: var(--wms-space-8) !important;
 }
 .stock-query-page .stock-query-filter-row {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--wms-space-8);
+  gap: var(--wms-space-4);
   min-width: 0;
+}
+.stock-query-page .stock-row-action {
+  padding-inline: var(--wms-space-4) !important;
+  font-size: var(--wms-font-size-auxiliary);
+}
+.stock-query-page .stock-row-more {
+  padding-inline: var(--wms-space-4) !important;
+}
+/* 待发/可发双行紧凑行高，避免把首屏行数压到目标以下（仍保留包/吨两行完整数值）。 */
+.stock-query-page [data-testid='stock-table-shell'] [data-testid='stock-pending'],
+.stock-query-page [data-testid='stock-table-shell'] [data-testid='stock-available'] {
+  line-height: 16px;
+  font-size: var(--wms-font-size-auxiliary);
 }
 .stock-query-page .stock-query-filter-row .ant-select,
 .stock-query-page .stock-query-filter-row .ant-input-affix-wrapper {

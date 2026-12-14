@@ -1,7 +1,10 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { listTime, stockBalanceCopy, tonnes, type WebStockQueryRow, type WebStockRow } from '@wms/contracts';
-import { Button, Space, Tag, Tooltip, theme } from 'antd';
+import { Button, Dropdown, Space, Tag, Tooltip, theme } from 'antd';
+import type { MenuProps } from 'antd';
+import { EllipsisOutlined } from '@ant-design/icons';
+import { OverflowText } from '../../components/OverflowText';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
@@ -13,11 +16,11 @@ import { productDetailHref } from './detail-params';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { displayFieldValue } from './query-attributes';
 
-const ACTION_COLUMN_WIDTH = 112;
-const MERGED_ACTION_COLUMN_WIDTH = 112;
+const ACTION_COLUMN_WIDTH = 128;
+const MERGED_ACTION_COLUMN_WIDTH = 128;
 // 合并视图列名带「合计」，需留足宽度避免表头省略。
-const MERGED_PACKAGES_WIDTH = 98;
-const MERGED_WEIGHT_WIDTH = 106;
+const MERGED_PACKAGES_WIDTH = 80;
+const MERGED_WEIGHT_WIDTH = 86;
 const SECONDARY_FIELD_KEYS = ['categoryCode', 'packageType', 'packageColor', 'strapColor', 'unit'] as const;
 
 export type StockLayerView = 'all' | 'aggregate' | 'bucket';
@@ -76,62 +79,73 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: '仓库',
       dataIndex: 'warehouseCode',
-      width: view === 'by-product' ? 86 : 62,
+      width: 92,
       sorter: true,
+      ellipsis: false,
       render: (_, row) => {
         if (view === 'by-product') return `覆盖 ${row.warehouseCount ?? 0} 个仓库`;
         if (view === 'by-warehouse')
           return (
-            <span data-testid="stock-warehouse-product-count">{`${row.warehouseName || stockPageCopy.missing} · ${row.productCount ?? 0} 款商品`}</span>
+            <span data-testid="stock-warehouse-product-count" style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
+              {`${row.warehouseName || stockPageCopy.missing} · ${row.productCount ?? 0} 款商品`}
+            </span>
           );
         const text = row.warehouseName || stockPageCopy.missing;
-        return <Highlighted text={text} search={highlightFor('warehouseName')} />;
+        return (
+          <span data-testid="stock-warehouse-name" style={{ display: 'block', overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
+            <Highlighted text={text} search={highlightFor('warehouseName')} />
+          </span>
+        );
       },
     },
     {
+      // P2-01：品名 / 完整型号 / 业务编码集中同列分行；用 dataIndex 数组避开默认的整格单行溢出，
+      // 由 OverflowText 按行提供「实际截断才展示全文」的 Tooltip 兜底（hover-tooltip 断言同口径）。
       title: '商品名称',
-      dataIndex: 'productName',
-      width: 188,
+      key: 'productName',
+      dataIndex: ['productName'] as unknown as string,
+      width: 190,
       fixed: 'left',
       sorter: true,
       hideInSetting: true,
+      ellipsis: false,
+      onCell: () => ({ 'data-export-field': 'productName' }) as HTMLAttributes<HTMLElement>,
       render: (_, row) => {
         if (view === 'by-warehouse') return stockPageCopy.missing;
         const code = row.externalCode ?? null;
         const meta = [row.productModel, code].filter(Boolean).join(' · ');
         return (
-          <div data-testid="stock-product-cell" style={{ display: 'grid', gap: 2, minWidth: 0 }}>
-            <span style={{ overflowWrap: 'anywhere' }}>
-              <Highlighted text={row.productName} search={highlightFor('name')} />
-            </span>
+          <div data-testid="stock-product-cell" style={{ display: 'grid', minWidth: 0 }}>
+            <div style={{ fontSize: 14, lineHeight: '18px', minWidth: 0 }}>
+              <OverflowText text={row.productName}>
+                <Highlighted text={row.productName} search={highlightFor('name')} />
+              </OverflowText>
+            </div>
             {meta && (
-              <span style={{ fontSize: 12, lineHeight: '16px', opacity: 0.72, overflowWrap: 'anywhere' }}>
-                <Highlighted text={meta} search={highlightByText(search)} />
-              </span>
+              <div data-testid="stock-product-model" style={{ fontSize: 12, lineHeight: '16px', minWidth: 0, opacity: 0.72 }}>
+                <OverflowText text={meta} tabIndex={-1}>
+                  <Highlighted text={meta} search={highlightByText(search)} />
+                </OverflowText>
+              </div>
             )}
           </div>
         );
       },
     },
     {
-      // 规格取 master_products.model（历史 source_model 兜底）；完整型号换行可读，同列区保持左固定。
+      // 保留既有列 key（保存视图/列设置兼容）：默认隐藏，型号已并入商品列分行；旧视图显式开启仍可恢复。
       title: '商品规格',
       dataIndex: 'productModel',
-      width: 86,
-      render: (_, row) =>
-        row.productModel ? (
-          <span style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
-            <Highlighted text={row.productModel} search={highlightFor('model')} />
-          </span>
-        ) : (
-          stockPageCopy.missing
-        ),
+      width: 96,
+      hideInTable: true,
+      render: (_, row) => row.productModel ?? stockPageCopy.missing,
     },
     {
       title: '货主',
       dataIndex: 'ownerName',
-      width: 64,
-      render: (_, row) => <Highlighted text={row.ownerName} search={highlightFor('ownerName')} />,
+      width: 80,
+      // 允许换行完整展示（不再默认单行省略）；旧测试要求 1440/1280 可见「货主」列。
+      ellipsis: false,
     },
     {
       title: '业务编码',
@@ -180,7 +194,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: splitRow ? '件数（实桶）' : `库存包数${totalSuffix}`,
       dataIndex: 'packages',
-      width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 100,
+      width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 88,
       align: 'right',
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-packages">{row.packages}</span>,
@@ -188,7 +202,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: splitRow ? '重量（吨，实桶）' : `库存重量（吨${merged ? '，合计' : ''}）`,
       dataIndex: 'weightGrams',
-      width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 114,
+      width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 96,
       align: 'right',
       sorter: true,
       render: (_, row) => <span data-testid="stock-row-tonnes">{tonnes(row.weightGrams)}</span>,
@@ -196,7 +210,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: `${stockBalanceCopy.pending}${splitRow ? '' : totalSuffix}`,
       dataIndex: 'pending',
-      width: 82,
+      width: 80,
       align: 'right',
       render: (_, row) =>
         splitRow ? (
@@ -216,7 +230,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: `${stockBalanceCopy.available}${splitRow ? '' : totalSuffix}`,
       dataIndex: 'available',
-      width: 88,
+      width: 82,
       align: 'right',
       render: (_, row) =>
         splitRow ? (
@@ -226,7 +240,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
             </span>
           </Tooltip>
         ) : (
-          <span style={{ alignItems: 'center', display: 'inline-flex', gap: 4, justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
+          <span style={{ alignItems: 'center', display: 'inline-flex', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
             <AvailableStock quantity={row.available} />
             {row.hasGap && (
               <Tag color="error" data-testid="stock-row-gap-inline" style={{ marginInlineEnd: 0 }}>
@@ -239,7 +253,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: '提示',
       key: 'gap',
-      width: 92,
+      width: 88,
       hideInTable: !show.has('gap'),
       render: (_, row) => <GapCell row={row} split={split} />,
     },
@@ -266,7 +280,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: stockPageCopy.aging,
       dataIndex: 'agingBuckets',
-      width: 96,
+      width: 80,
       hideInTable: !show.has('aging'),
       render: (_, row) =>
         splitRow ? (
@@ -309,37 +323,59 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
         const showDetail = view !== 'by-warehouse' && Boolean(row.productCode);
         const selected = isSelected?.(row) ?? false;
         if (!showAdjust && !showBucket && !showRoughLocation && !showGap && !showSelect && !showDetail) return null;
-        return (
-          <Space size={4} wrap>
-            {showDetail && (
+        const moreItems: MenuProps['items'] = [];
+        if (showDetail)
+          moreItems.push({
+            key: 'detail',
+            label: (
               <ListDetailLink to={productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)}>
                 详情
               </ListDetailLink>
-            )}
+            ),
+          });
+        if (showSelect)
+          moreItems.push({
+            key: 'select',
+            label: (
+              <span data-testid="stock-row-select-action">
+                {selected ? stockPageCopy.selection.remove : stockPageCopy.selection.add}
+              </span>
+            ),
+            onClick: () => onToggleSelected!(row),
+          });
+        return (
+          <Space size={0} wrap className="stock-row-actions">
             {showGap && (
-              <Button type="link" size="small" onClick={() => onGap!(row)}>
+              <Button type="link" size="small" className="stock-row-action" onClick={() => onGap!(row)}>
                 {stockPageCopy.gap.check}
               </Button>
             )}
-            {showSelect && (
-              <Button type="link" size="small" onClick={() => onToggleSelected!(row)}>
-                {selected ? stockPageCopy.selection.remove : stockPageCopy.selection.add}
-              </Button>
-            )}
             {showAdjust && (
-              <Button type="link" size="small" onClick={() => onAdjust(row)}>
+              <Button type="link" size="small" className="stock-row-action" onClick={() => onAdjust(row)}>
                 调整库存
               </Button>
             )}
             {showBucket && (
-              <Button type="link" size="small" onClick={() => onViewBucket!(row)}>
+              <Button type="link" size="small" className="stock-row-action" onClick={() => onViewBucket!(row)}>
                 {bucketCopy.viewBucket}
               </Button>
             )}
             {showRoughLocation && (
-              <Button type="link" size="small" onClick={() => onRoughLocation!(row)}>
+              <Button type="link" size="small" className="stock-row-action" onClick={() => onRoughLocation!(row)}>
                 {roughLocationCopy.update}
               </Button>
+            )}
+            {moreItems.length > 0 && (
+              <Dropdown menu={{ items: moreItems }} trigger={['click']} placement="bottomRight">
+                <Button
+                  type="text"
+                  size="small"
+                  className="stock-row-more"
+                  icon={<EllipsisOutlined />}
+                  aria-label={stockPageCopy.actionMore}
+                  data-testid="stock-row-more"
+                />
+              </Dropdown>
             )}
           </Space>
         );

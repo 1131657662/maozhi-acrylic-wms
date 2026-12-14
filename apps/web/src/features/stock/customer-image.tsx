@@ -13,7 +13,7 @@ import {
 import type { ListParams } from '../web-lists/keys';
 import { stockDisplayPlanQuery, stockImageQuery } from './keys';
 import { fontSize, spacing } from '../../theme/design-tokens';
-import { stockPageCopy } from './stock-copy';
+import { stockBusinessDate, stockPageCopy } from './stock-copy';
 import { selectionCells, type SelectedStockRow } from './query-selection';
 
 const copy = stockPageCopy.customerImage;
@@ -70,6 +70,8 @@ interface DrawRow {
   name: string;
   model: string | null;
   splitLabel: string | null;
+  /** F-06：跨仓同批号+等级等重复分组时展示同款同批合计，避免看似重复无合计。 */
+  groupNote: string | null;
   fields: DrawField[];
   packages: number;
   weightGrams: number;
@@ -295,24 +297,76 @@ export function StockCustomerImage({
   const resultRows = result.data?.rows ?? [];
   const drawRows = useMemo<DrawRow[]>(() => {
     if (!result.data) return [];
-    return result.data.rows.map((row) => ({
-      key: `${row.productCode}|${row.warehouseCode ?? ''}|${row.batchNo ?? ''}|${row.grade ?? ''}|${row.pieceWeightGrams ?? ''}|${row.inventoryLayer ?? ''}`,
-      name: row.productName,
-      model: row.productModel,
-      splitLabel: splitTextOf(row, result.data.split),
-      fields: fields.map((key) => ({ key, label: catalogLabel(catalog, key), value: row.fields[key] ?? null })),
-      packages: row.packages,
-      weightGrams: row.weightGrams,
-      pendingText:
-        showPending && row.pending
-          ? `${row.pending.packages} 包 / ${tonnes(row.pending.weightGrams)} 吨`
-          : showPending && !row.pending
-            ? copy.pendingUnallocated
-            : null,
-      zeroStock: row.zeroStock,
-      gap: row.hasGap,
-    }));
+    const mode = result.data.split;
+    const batchish = mode === 'batch' || mode === 'grade' || mode === 'batch-grade' || mode === 'pieceWeight';
+    const groupKeyOf = (row: WebStockImageRow) => {
+      const base = `${row.ownerCode}\u0000${row.productCode}`;
+      if (mode === 'batch') return `${base}\u0000b:${row.batchNo ?? ''}`;
+      if (mode === 'grade') return `${base}\u0000g:${row.grade ?? ''}`;
+      if (mode === 'batch-grade') return `${base}\u0000bg:${row.batchNo ?? ''}\u0000${row.grade ?? ''}`;
+      if (mode === 'pieceWeight')
+        return `${base}\u0000p:${row.batchNo ?? ''}\u0000${row.grade ?? ''}\u0000${row.pieceWeightGrams ?? ''}`;
+      return `${base}\u0000w:${row.warehouseCode ?? ''}`;
+    };
+    const groups = new Map<
+      string,
+      { rows: WebStockImageRow[]; warehouses: Set<string>; packages: number; weightGrams: number }
+    >();
+    for (const row of result.data.rows) {
+      const key = groupKeyOf(row);
+      const group = groups.get(key) ?? { rows: [], warehouses: new Set<string>(), packages: 0, weightGrams: 0 };
+      group.rows.push(row);
+      if (row.warehouseCode) group.warehouses.add(row.warehouseCode);
+      group.packages += row.packages;
+      group.weightGrams += row.weightGrams;
+      groups.set(key, group);
+    }
+    return result.data.rows.map((row) => {
+      const group = groups.get(groupKeyOf(row));
+      const duplicate = batchish && (group?.rows.length ?? 0) > 1;
+      const baseSplit = splitTextOf(row, mode);
+      // 批号/等级等分行出现跨仓同批号+等级行时，自动用仓库名称区分（通常仍默认隐藏仓库）；
+      // 并附「同款同批合计」，不必手动相加就能看出跨仓合计。
+      const warehousePrefix = duplicate && group && group.warehouses.size > 1 && row.warehouseName ? `${row.warehouseName} · ` : '';
+      return {
+        key: `${row.productCode}|${row.warehouseCode ?? ''}|${row.batchNo ?? ''}|${row.grade ?? ''}|${row.pieceWeightGrams ?? ''}|${row.inventoryLayer ?? ''}`,
+        name: row.productName,
+        model: row.productModel,
+        splitLabel: baseSplit ? `${warehousePrefix}${baseSplit}` : baseSplit,
+        groupNote: duplicate && group ? copy.groupTotal(group.packages, tonnes(group.weightGrams)) : null,
+        fields: fields.map((key) => ({ key, label: catalogLabel(catalog, key), value: row.fields[key] ?? null })),
+        packages: row.packages,
+        weightGrams: row.weightGrams,
+        pendingText:
+          showPending && row.pending
+            ? `${row.pending.packages} 包 / ${tonnes(row.pending.weightGrams)} 吨`
+            : showPending && !row.pending
+              ? copy.pendingUnallocated
+              : null,
+        zeroStock: row.zeroStock,
+        gap: row.hasGap,
+      };
+    });
   }, [result.data, fields, catalog, showPending]);
+  // F-06：款数按去重商品身份（货主+商品）计，不按行数；合计用于页脚与可访问摘要。
+  const productCount = useMemo(
+    () => new Set(resultRows.map((row) => JSON.stringify([row.ownerCode, row.productCode]))).size,
+    [resultRows],
+  );
+  const imageTotal = useMemo(
+    () =>
+      resultRows.reduce(
+        (sum, row) => ({ packages: sum.packages + row.packages, weightGrams: sum.weightGrams + row.weightGrams }),
+        { packages: 0, weightGrams: 0 },
+      ),
+    [resultRows],
+  );
+  const groupNotes = useMemo(
+    () => [...new Set(drawRows.map((row) => row.groupNote).filter((note): note is string => Boolean(note)))],
+    [drawRows],
+  );
+  // F-05：截至日期取上海业务日（不是 UTC 截断），与保存文件名/页面日期一致。
+  const businessDate = result.data ? stockBusinessDate(result.data.asOf) : '';
   const layout = useMemo(
     () =>
       typeof document === 'undefined' || drawRows.length === 0
@@ -378,16 +432,17 @@ export function StockCustomerImage({
     drawImage(canvasRef.current, {
       token,
       rows: drawRows,
+      productCount,
       ownerName: showOwner ? ownerName : '',
       basis,
       splitLabel: SPLIT_LABELS[result.data.split] ?? '',
-      date: result.data.asOf ? result.data.asOf.slice(0, 10).replaceAll('-', '/') : '—',
+      date: businessDate ? businessDate.replaceAll('-', '/') : '—',
       showPending,
     });
     if (lastDrawSignature.current && lastDrawSignature.current !== drawSignature) setChangedNotice(true);
     lastDrawSignature.current = drawSignature;
     drawnSignature.current = drawSignature;
-  }, [open, blockedReason, result.data, drawRows, drawSignature, token, showOwner, ownerName, basis, showPending]);
+  }, [open, blockedReason, result.data, drawRows, drawSignature, token, showOwner, ownerName, basis, showPending, productCount, businessDate]);
   const ready = Boolean(result.data) && !blockedReason && drawRows.length > 0 && !result.isFetching;
   const rangeLabel =
     effectiveRange === 'selected'
@@ -429,11 +484,11 @@ export function StockCustomerImage({
       open={open}
       onCancel={onClose}
       width={1080}
-      title={`${copy.title}${drawRows.length ? ` · ${drawRows.length} 行` : ''}`}
+      title={`${copy.title}${drawRows.length ? ` · ${productCount} 款 · ${drawRows.length} 行` : ''}`}
       footer={
         <Space wrap>
           <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
-            {copy.imageNote(drawRows.length)}
+            {copy.imageNote(productCount)}
           </span>
           {onSwitchCompare && (
             <Button
@@ -558,6 +613,13 @@ export function StockCustomerImage({
         <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }} data-testid="stock-customer-image-scope">
           {`${ownerName || copy.ownerRequired} · ${rangeLabel} · ${SPLIT_LABELS[split] ?? ''} · ${basis === 'available' ? copy.basisAvailable : copy.basisOnHand} · ${drawRows.length} 行 · ${copy.previewNote(drawRows.length, rangeLabel, ownerName)}`}
         </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[16], color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
+          <span data-testid="stock-customer-image-date">{copy.subtitle(businessDate ? businessDate.replaceAll('-', '/') : '—')}</span>
+          <span data-testid="stock-customer-image-total">{copy.totalLine(imageTotal.packages, tonnes(imageTotal.weightGrams))}</span>
+          {groupNotes.length > 0 && (
+            <span data-testid="stock-customer-image-group-note">{groupNotes.join('；')}</span>
+          )}
+        </div>
         <div style={{ background: token.colorFillQuaternary, padding: spacing[8], overflowX: 'auto' }}>
           <canvas ref={canvasRef} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} />
         </div>
@@ -577,6 +639,7 @@ function secondaryEntries(row: DrawRow): string[] {
   const entries: string[] = [];
   if (row.model) entries.push(row.model);
   if (row.splitLabel) entries.push(row.splitLabel);
+  if (row.groupNote) entries.push(row.groupNote);
   for (const field of row.fields) if (field.value) entries.push(`${field.label}：${field.value}`);
   if (row.pendingText) entries.push(`待发：${row.pendingText}`);
   if (row.zeroStock) entries.push('零库存');
@@ -593,7 +656,7 @@ function measureRows(
   const ctx = canvas.getContext('2d');
   const layouts: RowLayout[] = [];
   const heights: number[] = [];
-  let total = 120 + 76;
+  let total = 120 + 98;
   for (const row of rows) {
     if (!ctx) {
       layouts.push({ nameLines: [row.name], secondaryLines: secondaryEntries(row) });
@@ -636,6 +699,7 @@ function drawImage(
   options: {
     token: GlobalToken;
     rows: DrawRow[];
+    productCount: number;
     ownerName: string;
     basis: 'onHand' | 'available';
     splitLabel: string;
@@ -645,7 +709,7 @@ function drawImage(
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const { token, rows, ownerName, basis, splitLabel, date } = options;
+  const { token, rows, productCount, ownerName, basis, splitLabel, date } = options;
   const width = IMAGE_WIDTH;
   const padding = 36;
   const measured = measureRows(token, rows);
@@ -714,7 +778,10 @@ function drawImage(
   ctx.font = `13px ${token.fontFamily}`;
   ctx.fillStyle = token.colorTextSecondary;
   ctx.fillText(copy.footerNote, padding, y + 12);
-  ctx.fillText(copy.imageNote(rows.length), padding, y + 34);
+  const totalPackages = rows.reduce((sum, row) => sum + row.packages, 0);
+  const totalWeight = rows.reduce((sum, row) => sum + row.weightGrams, 0);
+  ctx.fillText(copy.totalLine(totalPackages, tonnes(totalWeight)), padding, y + 34);
+  ctx.fillText(copy.imageNote(productCount), padding, y + 56);
 }
 
 function saveImage(
@@ -733,7 +800,8 @@ function saveImage(
     }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const day = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+    // F-05：文件名日期与图头「截至」一致，均取上海业务日。
+    const day = stockBusinessDate(Date.now());
     const splitLabel = SPLIT_LABELS[split] ?? '';
     const name = [ownerName || '库存', basis === 'available' ? copy.basisAvailable : copy.basisOnHand, splitLabel, day, `${count}行`]
       .filter(Boolean)
