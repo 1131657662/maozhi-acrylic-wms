@@ -16,7 +16,10 @@ import {
   asOfHref,
   asOfInvalidKeys,
   defaultAsOfParams,
+  ownerProductKey,
+  parseOwnerProductKey,
   parseAsOfSearch,
+  type AsOfOwnerProduct,
   type AsOfParams,
   type AsOfTab,
 } from './as-of-keys';
@@ -89,7 +92,10 @@ export function StockAsOfPage() {
       owner: values.owner ?? [],
       warehouseCodes: values.warehouseCodes ?? [],
       productModel: values.productModel ?? params.productModel,
-      productCodes: (values.productCodes ?? []).map((item) => item.trim()).filter(Boolean),
+      productCodes: (values.productCodes ?? params.productCodes).map((item) => item.trim()).filter(Boolean),
+      ownerProducts: (values.ownerProducts ?? params.ownerProducts.map(ownerProductKey))
+        .map(parseOwnerProductKey)
+        .filter((pair): pair is AsOfOwnerProduct => Boolean(pair)),
       keyword: values.keyword?.trim() || undefined,
       layer: values.layer ?? 'all',
       basis: values.basis ?? 'auto',

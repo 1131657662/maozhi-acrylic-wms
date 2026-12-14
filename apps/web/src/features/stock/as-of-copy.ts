@@ -87,19 +87,29 @@ export const asOfCopy = {
   reconfirmNote: '已关闭单家预览，再次导出全部货主前需先在预览中确认范围',
   // P19：型号候选（真实商品，不手填不可核验标签）。
   modelCandidates: '型号候选',
-  modelCandidatesHint: '按截止日、货主、仓库当前条件列出实际有库存记录的商品；勾选后点查询应用精确商品筛选',
+  modelCandidatesHint: '按截止日、货主、仓库当前条件列出实际有库存记录的商品；勾选后点查询按「货主+商品」精确应用',
   modelCandidatesSearch: '输入品名、型号或业务编码片段搜索',
   modelCandidatesPlaceholder: '搜索并勾选商品',
   modelCandidatesEmpty: '当前日期与筛选范围内没有匹配商品',
+  modelCandidatesNoMatch: '没有匹配的候选商品',
+  modelCandidatesNoMatchWithSelected: '当前搜索没有匹配的候选商品；已选商品保留在输入框，不列为候选',
   modelCandidatesFailed: '型号候选加载失败，请重试',
   modelCandidatesPendingOnly: '仅待确认',
   modelCandidatesSelectedUnknown: '已选商品（当前范围未匹配）',
+  ownerProductFallback: (ownerName?: string) => (ownerName ? `${ownerName} · 已选商品` : '已选货主+商品'),
+  modelCandidateTag: (owner: string, productName: string, model: string | null, externalCode: string | null) =>
+    [owner, model || productName, externalCode].filter(Boolean).join(' · '),
   modelCandidateMeta: (owner: string, code: string, warehouses: number, packages: number, weight: string) =>
     `${owner} · 编码 ${code} · ${warehouses} 个仓库 · ${packages} 包 / ${weight} 吨`,
-  modelCandidateFooter: (total: number, selected: number) => `共 ${total} 款 · 已选 ${selected} 款`,
-  modelCandidateMore: (shown: number, total: number) => `已显示前 ${shown} 款，共 ${total} 款；可输入片段缩小范围`,
+  modelCandidateFooter: (total: number, selected: number) => `候选 ${total} 款 · 已选 ${selected} 款`,
+  modelCandidateMore: (shown: number, total: number) => `候选已显示前 ${shown} 款，共 ${total} 款；可输入片段缩小范围`,
   modelCandidateClear: '清空',
   modelCandidateApply: '应用所选',
+  modelTagMore: (count: number) => `+${count} 项已选`,
+  ownerProductsChip: (names: string[], count: number) =>
+    names.length
+      ? `已选货主商品 ${names.slice(0, 2).join('、')}${count > names.slice(0, 2).length ? ` 等 ${count} 项` : ''}`
+      : `已选货主商品 ${count} 项`,
   productCodesChip: (names: string[], count: number) =>
     names.length
       ? `精确商品 ${names.slice(0, 2).join('、')}${count > names.slice(0, 2).length ? ` 等 ${count} 款` : ''}`
@@ -118,6 +128,7 @@ export const asOfCopy = {
     from: '来源条件无法识别，请返回重新选择范围。',
     cells: '已选组合格式不正确或超过上限，请返回重新选择。',
     productCodes: '精确商品超过单次上限，请分批筛选。',
+    ownerProducts: '货主+商品组合格式不正确或超过上限，请返回重新选择。',
     search: '综合搜索条件无法识别，请重新输入。',
     range: '包数或重量范围不合法，请调整后再查询。',
   },

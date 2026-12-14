@@ -1343,33 +1343,39 @@ test('P19 型号候选：来自服务端 model-options，按日期/货主/仓库
     const option003 = visibleOptions.filter({ hasText: 'ASOF-M-003' });
     await expect(option003).toContainText('编码 003');
     await option003.click();
-    await expect(page.getByTestId('as-of-model-candidates')).toContainText('截止候选商品甲');
+    // T28：tag 以「货主+商品」身份展示货主/型号/业务编码，避免同款跨货主丢失身份。
+    const visibleTags = page.locator('[data-testid="as-of-model-tag"]:visible');
+    const tag003 = visibleTags.filter({ hasText: 'ASOF-M-003' });
+    await expect(tag003).toHaveText('截止候选货主 · ASOF-M-003 · 003');
     // 清空：候选选择器的清空不影响已生效条件。
+    await expect(tag003).toBeVisible();
     await page.getByTestId('as-of-model-clear').click();
-    await expect(page.getByTestId('as-of-model-candidates').locator('.ant-select-selection-item')).toHaveCount(0);
+    await expect(visibleTags).toHaveCount(0);
     await picker.click();
     await picker.fill('003');
     await option003.click();
     await page.keyboard.press('Escape');
     const firstQuery = page.waitForResponse(
-      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.has('productCodes'),
+      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.has('ownerProducts'),
     );
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     const productUrl = new URL((await firstQuery).url());
-    expect(productUrl.searchParams.get('productCodes')).toBe(productA);
+    expect(productUrl.searchParams.get('ownerProducts')).toBe(JSON.stringify([[owner.code, productA]]));
+    // T28：型号候选按「货主+商品」成对应用，不再用裸 productCodes 造成同款跨货主混入。
+    expect(productUrl.searchParams.has('productCodes')).toBe(false);
     expect(productUrl.searchParams.get('keyword')).toBeNull();
     await expect(page.getByTestId('as-of-table')).toContainText('截止候选商品甲');
     await expect(page.getByTestId('as-of-table')).not.toContainText('截止候选商品乙');
-    await expect(page.getByTestId('as-of-chips')).toContainText('精确商品 截止候选商品甲 · ASOF-M-003');
+    await expect(page.getByTestId('as-of-chips')).toContainText('已选货主商品 截止候选货主 · ASOF-M-003 · 003');
 
     // 清掉精确商品 chip 后改选 1003：只返回 1003，不带回 003。
     await page
       .getByTestId('as-of-chips')
       .locator('.ant-tag')
-      .filter({ hasText: '精确商品' })
+      .filter({ hasText: '已选货主商品' })
       .locator('.anticon-close')
       .click();
-    await expect.poll(() => new URL(page.url()).searchParams.has('productCodes')).toBe(false);
+    await expect.poll(() => new URL(page.url()).searchParams.has('ownerProducts')).toBe(false);
     await picker.click();
     await picker.fill('1003');
     const option1003 = page
@@ -1379,7 +1385,8 @@ test('P19 型号候选：来自服务端 model-options，按日期/货主/仓库
     await option1003.click();
     await page.keyboard.press('Escape');
     const secondQuery = page.waitForResponse(
-      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.get('productCodes') === productB,
+      (res) =>
+        isAsOf(res.url()) && new URL(res.url()).searchParams.get('ownerProducts') === JSON.stringify([[owner.code, productB]]),
     );
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     await secondQuery;
@@ -1387,6 +1394,230 @@ test('P19 型号候选：来自服务端 model-options，按日期/货主/仓库
     await expect(page.getByTestId('as-of-table')).not.toContainText('截止候选商品甲');
   } finally {
     await cleanupSeed(context, { receiptIds: receiptId ? [receiptId] : [] });
+  }
+});
+
+test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已选、货主+商品 ownerProducts 精确应用', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -24);
+  const ownerA: SeedOwner = { code: 'ASOF-OWNER-OC-A', name: '候选货主甲' };
+  const ownerB: SeedOwner = { code: 'ASOF-OWNER-OC-B', name: '候选货主乙' };
+  const context = await seedAndClose([
+    {
+      name: '跨货主同款',
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      model: 'ASOF-OC-M',
+      externalCode: '777',
+      ownerCode: ownerA.code,
+      ownerName: ownerA.name,
+    },
+  ]);
+  const productCode = context.products[0]!.code;
+  // 历史同码跨货主流水（同一 productCode 属于货主甲，但货主乙也有该商品流水）：候选不得按 productCode 折叠。
+  const seedDb = e2eDatabase();
+  try {
+    const second = await seedAsOf(seedDb, [
+      {
+        code: productCode,
+        name: '跨货主同款',
+        packages: 3,
+        tonnes: '0.9075',
+        effectiveDate: mid,
+        ownerCode: ownerB.code,
+        ownerName: ownerB.name,
+      },
+    ]);
+    for (const code of second.owners) if (!context.owners.includes(code)) context.owners.push(code);
+    for (const code of second.warehouses) if (!context.warehouses.includes(code)) context.warehouses.push(code);
+    for (const product of second.products)
+      if (!context.products.some((item) => item.code === product.code)) context.products.push(product);
+  } finally {
+    await seedDb.close();
+  }
+  try {
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}&warehouseCodes=DEMO-WH`);
+    const picker = page.getByRole('combobox', { name: '型号候选' });
+    const visibleOptions = page.locator('.ant-select-dropdown:visible .ant-select-item-option');
+    const optionA = visibleOptions.filter({ hasText: '候选货主甲' });
+    const optionB = visibleOptions.filter({ hasText: '候选货主乙' });
+
+    // 同款跨货主返回两个候选（不按 productCode 折叠），均显示品名/型号/业务编码/货主/仓库数/包吨。
+    await picker.click();
+    await expect(visibleOptions).toHaveCount(2);
+    await expect(optionA).toContainText('跨货主同款');
+    await expect(optionA).toContainText('ASOF-OC-M');
+    await expect(optionA).toContainText('编码 777');
+    await expect(optionA).toContainText('1 个仓库');
+    await expect(optionA).toContainText('2 包 / 0.6050 吨');
+    await expect(optionB).toContainText('跨货主同款');
+    await expect(optionB).toContainText('ASOF-OC-M');
+    await expect(optionB).toContainText('编码 777');
+    await expect(optionB).toContainText('1 个仓库');
+    await expect(optionB).toContainText('3 包 / 0.9075 吨');
+
+    // F-DR-03：1440/1280 弹层宽于字段且候选内容不被 nowrap/窄容器裁切（完整落在弹层与视口内）。
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+      await picker.click();
+      await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
+      await expect(page.locator('[data-testid="as-of-model-option"]:visible')).toHaveCount(2);
+      const layout = await page.evaluate(() => {
+        const options = [
+          ...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-testid="as-of-model-option"]'),
+        ].filter((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        }) as HTMLElement[];
+        let popup: HTMLElement | null = null;
+        for (const option of options) {
+          let node = option.parentElement;
+          while (node) {
+            if (node.classList.contains('ant-select-dropdown')) {
+              const box = node.getBoundingClientRect();
+              if (box.width > 0) {
+                popup = node as HTMLElement;
+                break;
+              }
+            }
+            node = node.parentElement;
+          }
+          if (popup) break;
+        }
+        const rect = popup?.getBoundingClientRect();
+        return {
+          viewport: window.innerWidth,
+          popup: rect ? { left: rect.left, right: rect.right, width: rect.width } : null,
+          options: options.map((option) => {
+            const content = (option.closest('.ant-select-item-option-content') as HTMLElement | null) ?? option;
+            const optionBox =
+              (option.closest('.ant-select-item-option') as HTMLElement | null)?.getBoundingClientRect() ??
+              option.getBoundingClientRect();
+            const box = option.getBoundingClientRect();
+            const textBoxes = [...option.querySelectorAll('span')].map((node) => node.getBoundingClientRect());
+            return {
+              optionLeft: optionBox.left,
+              optionRight: optionBox.right,
+              contentClient: content.clientWidth,
+              contentScroll: content.scrollWidth,
+              left: box.left,
+              right: box.right,
+              minTextLeft: Math.min(...textBoxes.map((item) => item.left)),
+              maxTextRight: Math.max(...textBoxes.map((item) => item.right)),
+            };
+          }),
+        };
+      });
+      expect(layout.popup).not.toBeNull();
+      expect(layout.popup!.width).toBeGreaterThanOrEqual(400);
+      expect(layout.popup!.left).toBeGreaterThanOrEqual(0);
+      expect(layout.popup!.right).toBeLessThanOrEqual(layout.viewport);
+      expect(layout.options).toHaveLength(2);
+      for (const item of layout.options) {
+        expect(item.contentScroll).toBeLessThanOrEqual(item.contentClient + 1);
+        expect(item.left).toBeGreaterThanOrEqual(item.optionLeft - 1);
+        expect(item.right).toBeLessThanOrEqual(item.optionRight + 1);
+        expect(item.minTextLeft).toBeGreaterThanOrEqual(item.optionLeft - 1);
+        expect(item.maxTextRight).toBeLessThanOrEqual(item.optionRight + 1);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1440, height: 960 });
+
+    // 选择货主甲的「跨货主同款」：tag 显示货主/型号/业务编码。
+    await picker.click();
+    await optionA.click();
+    const visibleTags = page.locator('[data-testid="as-of-model-tag"]:visible');
+    const tag = visibleTags.filter({ hasText: 'ASOF-OC-M' });
+    await expect(tag).toHaveText('候选货主甲 · ASOF-OC-M · 777');
+
+    // F-DR-03：搜 1003 无候选时，不把已选商品误列为候选；已选只在输入框保留并与候选区分。
+    await picker.fill('1003');
+    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveCount(0);
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('没有匹配的候选商品');
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('已选商品保留在输入框，不列为候选');
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('候选 0 款 · 已选 1 款');
+    await expect(tag).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 草稿守卫：仅选候选未查询仍禁下载；查询应用后按 ownerProducts 精确成对（不带货主乙的同一商品）。
+    await expect(page.getByTestId('as-of-draft-warning')).toBeVisible();
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('ownerProducts'))
+      .toBe(JSON.stringify([[ownerA.code, productCode]]));
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主甲');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('候选货主乙');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
+    await expect(page.getByTestId('as-of-chips')).toContainText('已选货主商品 候选货主甲 · ASOF-OC-M · 777');
+
+    // 再选货主乙（同一 productCode，不按商品码折叠）：已选 2 项，按成对 ownerProducts 同时保留两行。
+    await picker.click();
+    await picker.fill('777');
+    await optionB.click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('已选 2 款');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await expect
+      .poll(() =>
+        JSON.parse(new URL(page.url()).searchParams.get('ownerProducts') ?? '[]')
+          .map((pair: string[]) => pair.join(' / '))
+          .sort(),
+      )
+      .toEqual([`${ownerA.code} / ${productCode}`, `${ownerB.code} / ${productCode}`].sort());
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主甲');
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主乙');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('1.5125 吨');
+
+    // 刷新后 URL/筛选保留 ownerProducts，tag 仍可解析货主/型号。
+    const reloaded = page.waitForResponse(
+      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.has('ownerProducts'),
+    );
+    await page.reload();
+    const again = new URL((await reloaded).url());
+    expect(
+      JSON.parse(again.searchParams.get('ownerProducts') ?? '[]')
+        .map((pair: string[]) => pair.join(' / '))
+        .sort(),
+    ).toEqual([`${ownerA.code} / ${productCode}`, `${ownerB.code} / ${productCode}`].sort());
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' }).first()).toContainText('候选货主');
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+
+    // 清空已选货主商品后只选货主乙：tag 显示货主乙/型号，结果只含货主乙一行（成对不笛卡尔）。
+    await page
+      .getByTestId('as-of-chips')
+      .locator('.ant-tag')
+      .filter({ hasText: '已选货主商品' })
+      .locator('.anticon-close')
+      .click();
+    await expect.poll(() => new URL(page.url()).searchParams.has('ownerProducts')).toBe(false);
+    await picker.click();
+    await picker.fill('777');
+    await optionB.click();
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText(
+      '候选货主乙 · ASOF-OC-M · 777',
+    );
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('ownerProducts'))
+      .toBe(JSON.stringify([[ownerB.code, productCode]]));
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主乙');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('候选货主甲');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9075 吨');
+
+    // 旧 productCodes URL 兼容：仍按商品精确过滤（同一商品两货主两行），不被 ownerProducts 取代。
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}&productCodes=${encodeURIComponent(productCode)}`);
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.getByTestId('as-of-chips')).toContainText('精确商品');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('1.5125 吨');
+  } finally {
+    await cleanupSeed(context);
   }
 });
 

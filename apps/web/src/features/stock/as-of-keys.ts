@@ -23,10 +23,13 @@ export type AsOfLayout = 'reconciliation' | 'legacy';
 export type AsOfSource = (typeof STOCK_AS_OF_SOURCES)[number];
 /** P19：精确组合 `[货主, 仓库, 商品]`（稳定身份，不在界面展示）。 */
 export type AsOfCell = [owner: string, warehouse: string, product: string];
+/** P19（T26/T28）：精确「货主+商品」成对身份（型号候选多选后应用；不得由货主×商品笛卡尔生成）。 */
+export type AsOfOwnerProduct = [owner: string, product: string];
 
 /** 与后端一致：精确组合/精确商品单次上限；超过按条件失效处理，不静默截断。 */
 export const AS_OF_CELLS_MAX = 200;
 export const AS_OF_PRODUCT_CODES_MAX = 200;
+export const AS_OF_OWNER_PRODUCTS_MAX = 200;
 /** 型号候选单页数量（服务端上限 200；默认 50 足够首屏与连续勾选）。 */
 export const AS_OF_MODEL_PAGE_SIZE = 50;
 
@@ -53,6 +56,8 @@ export interface AsOfParams {
   productModel: string[];
   /** P19：精确商品身份多选（稳定商品 code，≤200）；`003` 不命中 `1003`。 */
   productCodes: string[];
+  /** P19：精确「货主+商品」成对条件（≤200）；型号候选按货主+商品身份应用，SQL 成对匹配。 */
+  ownerProducts: AsOfOwnerProduct[];
   /** P19：精确组合（仓库+货主+商品，≤200），全部层；不与其他条件做交叉组合。 */
   cells: AsOfCell[];
   /** P19：来源（查询/已选/批次/等级/实桶/单层/型号候选），用于范围提示。 */
@@ -91,6 +96,7 @@ export type AsOfInvalid =
   | 'from'
   | 'cells'
   | 'productCodes'
+  | 'ownerProducts'
   | 'search'
   | 'range';
 
@@ -99,6 +105,7 @@ export function asOfInvalidKeys(invalid: AsOfInvalid): string[] {
   if (invalid === 'date' || invalid === 'future') return ['date'];
   if (invalid === 'cells') return ['cells', 'from'];
   if (invalid === 'productCodes') return ['productCodes'];
+  if (invalid === 'ownerProducts') return ['ownerProducts'];
   if (invalid === 'from') return ['from'];
   if (invalid === 'search') return ['searchText', 'searchField', 'searchExact'];
   if (invalid === 'range') return ['packagesMin', 'packagesMax', 'weightGramsMin', 'weightGramsMax'];
@@ -119,6 +126,7 @@ export function defaultAsOfParams(date: string): AsOfParams {
     warehouseCodes: [],
     productModel: [],
     productCodes: [],
+    ownerProducts: [],
     cells: [],
     layer: 'all',
     basis: 'auto',
@@ -149,6 +157,62 @@ function isDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = Date.parse(`${value}T00:00:00Z`);
   return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value;
+}
+
+/** 「货主+商品」成对身份的表单/标签稳定键（不含界面展示值）。 */
+export function ownerProductKey(pair: AsOfOwnerProduct): string {
+  return JSON.stringify([pair[0], pair[1]]);
+}
+
+export function parseOwnerProductKey(key: string): AsOfOwnerProduct | null {
+  try {
+    const value: unknown = JSON.parse(key);
+    if (Array.isArray(value) && value.length === 2 && value.every((entry) => typeof entry === 'string' && entry.trim()))
+      return [value[0].trim(), value[1].trim()];
+  } catch {
+    // 非法键按无效处理，不显示内部值。
+  }
+  return null;
+}
+
+/**
+ * 解析精确「货主+商品」成对条件：接受单个 JSON 二维数组、单个二元数组或重复参数（每项为 JSON 二元数组）。
+ * 去重保序（按货主+商品，不按 productCode）；格式错误或超过 200 项判为条件失效。
+ */
+function parseOwnerProducts(search: URLSearchParams): { ownerProducts: AsOfOwnerProduct[]; invalid: boolean } {
+  const raw = search.getAll('ownerProducts').map((value) => value.trim()).filter(Boolean);
+  const pairs: AsOfOwnerProduct[] = [];
+  const push = (value: unknown): void => {
+    if (Array.isArray(value) && value.length === 2 && value.every((entry) => typeof entry === 'string' && entry.trim())) {
+      pairs.push([value[0].trim(), value[1].trim()]);
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const entry of value) push(entry);
+      return;
+    }
+    throw new Error('invalid owner product');
+  };
+  try {
+    for (const text of raw) {
+      const parsed: unknown = JSON.parse(text);
+      if (!Array.isArray(parsed)) throw new Error('invalid owner products');
+      if (parsed.length === 2 && parsed.every((entry) => typeof entry === 'string')) push(parsed);
+      else for (const entry of parsed) push(entry);
+    }
+  } catch {
+    return { ownerProducts: [], invalid: true };
+  }
+  const seen = new Set<string>();
+  const unique: AsOfOwnerProduct[] = [];
+  for (const pair of pairs) {
+    const key = ownerProductKey(pair);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(pair);
+  }
+  if (unique.length > AS_OF_OWNER_PRODUCTS_MAX) return { ownerProducts: [], invalid: true };
+  return { ownerProducts: unique, invalid: false };
 }
 
 /**
@@ -244,6 +308,7 @@ export function parseAsOfSearch(search: URLSearchParams, today: string): AsOfPar
   const rawFrom = search.get('from')?.trim();
   const fromInvalid = Boolean(rawFrom) && !SOURCES.includes(rawFrom as AsOfSource);
   const parsedCells = parseCells(search);
+  const parsedOwnerProducts = parseOwnerProducts(search);
   if (!isDate(date)) invalid = 'date';
   else if (date > today) invalid = 'future';
   else if (layerInvalid) invalid = 'layer';
@@ -253,6 +318,7 @@ export function parseAsOfSearch(search: URLSearchParams, today: string): AsOfPar
   else if (fromInvalid) invalid = 'from';
   else if (parsedCells.invalid) invalid = 'cells';
   else if (params.productCodes.length > AS_OF_PRODUCT_CODES_MAX) invalid = 'productCodes';
+  else if (parsedOwnerProducts.invalid) invalid = 'ownerProducts';
   else if (searchText && searchText.length > 200) invalid = 'search';
   else if (searchField && !stockSearchFieldValid(searchField)) invalid = 'search';
   else {
@@ -273,6 +339,7 @@ export function parseAsOfSearch(search: URLSearchParams, today: string): AsOfPar
   }
   params.layer = LAYERS.includes(rawLayer as AsOfLayer) ? (rawLayer as AsOfLayer) : 'all';
   params.cells = parsedCells.cells;
+  params.ownerProducts = parsedOwnerProducts.ownerProducts;
   params.from = !fromInvalid && rawFrom ? (rawFrom as AsOfSource) : rawFrom ? undefined : legacySource(search);
   // 「按已选查截止」必须携带精确组合；空的 selection 会退化成全量，按条件失效处理。
   if (!invalid && params.from === 'selection' && params.cells.length === 0) invalid = 'cells';
@@ -291,6 +358,11 @@ function scopeEntries(params: AsOfParams): [string, string][] {
   if (params.warehouseCodes.length) entries.push(['warehouseCodes', params.warehouseCodes.join(',')]);
   if (params.productModel.length) entries.push(['productModel', params.productModel.join(',')]);
   if (params.productCodes.length) entries.push(['productCodes', params.productCodes.join(',')]);
+  if (params.ownerProducts.length)
+    entries.push([
+      'ownerProducts',
+      JSON.stringify(params.ownerProducts.map(([ownerCode, productCode]) => [ownerCode, productCode])),
+    ]);
   if (params.cells.length)
     entries.push(['cells', JSON.stringify(params.cells.map(([owner, warehouse, product]) => [owner, warehouse, product]))]);
   if (params.from) entries.push(['from', params.from]);
@@ -341,6 +413,11 @@ export function asOfHref(params: AsOfParams): string {
   if (params.warehouseCodes.length) search.set('warehouseCodes', params.warehouseCodes.join(','));
   if (params.productModel.length) search.set('productModel', params.productModel.join(','));
   if (params.productCodes.length) search.set('productCodes', params.productCodes.join(','));
+  if (params.ownerProducts.length)
+    search.set(
+      'ownerProducts',
+      JSON.stringify(params.ownerProducts.map(([ownerCode, productCode]) => [ownerCode, productCode])),
+    );
   if (params.cells.length)
     search.set('cells', JSON.stringify(params.cells.map(([owner, warehouse, product]) => [owner, warehouse, product])));
   if (params.from) search.set('from', params.from);

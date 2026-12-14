@@ -32,9 +32,12 @@ import { asOfCopy } from './as-of-copy';
 import { AS_OF_PRESETS, presetDate, presetEnabled, type AsOfPreset } from './as-of-dates';
 import {
   AS_OF_MODEL_PAGE_SIZE,
+  ownerProductKey,
+  parseOwnerProductKey,
   type AsOfBasis,
   type AsOfLayer,
   type AsOfModelOptionsInput,
+  type AsOfOwnerProduct,
   type AsOfParams,
 } from './as-of-keys';
 import { useWarehouseOptions } from './stock-master-fields';
@@ -46,6 +49,8 @@ export interface AsOfFormValues {
   warehouseCodes?: string[];
   productModel?: string[];
   productCodes?: string[];
+  /** P19：型号候选按「货主+商品」成对身份选择（值为 ownerProductKey 编码键）。 */
+  ownerProducts?: string[];
   keyword?: string;
   layer?: AsOfLayer;
   basis?: AsOfBasis;
@@ -62,7 +67,7 @@ export interface AsOfFormValues {
  * 两行栅格（F-04R）：1440/1280 都不折行、不横滚，列宽按 fr 自适应；
  * 包/吨范围各占一格，内部两个 InputNumber 有可用宽度（≥ 70px），不再出现「最…」截断。
  */
-const ROW_ONE = '1.2fr auto 1.2fr 1.2fr 1.1fr 0.8fr 0.9fr auto';
+const ROW_ONE = '1.15fr auto 1.1fr 1.1fr 1.55fr 0.75fr 0.85fr auto';
 const ROW_TWO = '1.4fr 1fr 0.8fr 1.5fr 1.6fr auto';
 /** 包/吨范围里的单个数字框：均分可用宽度，关闭步进按钮把宽度留给输入区。 */
 const NUMBER_STYLE = { flex: '1 1 0', minWidth: 0 } as const;
@@ -121,6 +126,11 @@ function ProductField({ value, onChange }: { value?: string; onChange?: (value?:
   );
 }
 
+interface ModelCandidateLabels {
+  ownerProducts: Record<string, string>;
+  products: Record<string, string>;
+}
+
 interface ModelCandidateProps {
   value?: string[];
   onChange?: (value: string[]) => void;
@@ -132,24 +142,36 @@ interface ModelCandidateProps {
     layer: AsOfLayer;
     basis: AsOfBasis;
   };
-  onLabels?: (labels: Record<string, string>) => void;
+  ownerNameFor?: (code: string) => string;
+  onLabels?: (labels: ModelCandidateLabels) => void;
 }
 
-function candidateLabel(option: StockAsOfModelOption): string {
+function candidateKey(option: StockAsOfModelOption): string {
+  return ownerProductKey([option.ownerCode, option.productCode]);
+}
+
+function candidateProductLabel(option: StockAsOfModelOption): string {
   return [option.productName, option.productModel].filter(Boolean).join(' · ');
 }
 
+function candidateTagLabel(option: StockAsOfModelOption): string {
+  return asOfCopy.modelCandidateTag(option.ownerName, option.productName, option.productModel, option.externalCode);
+}
+
 /**
- * P19 截止型号候选（服务端 model-options）：按截止日/货主/仓库/层/口径联动，
- * 展示业务编码/品名/型号/包吨/仓库数/仅待确认；片段搜索、多选、连续勾选、清空、应用。
- * 选中值是精确商品身份（稳定商品 code），应用后按 productCodes 精确过滤（`003` 不带入 `1003`）。
+ * P19（T28）截止型号候选（服务端 model-options）：按截止日/货主/仓库/层/口径联动，
+ * 展示品名/型号/业务编码/货主/仓库数/包吨/仅待确认；片段搜索、多选、连续勾选、清空、应用。
+ * - 身份是「货主+商品」成对键（不按 productCode 去重/取值），同款跨货主可区分，应用按 ownerProducts 精确过滤；
+ * - 弹层宽于字段并允许换行，业务编码/仓库数/包吨在 1440/1280 可见，不再被 112px 容器裁切；
+ * - 候选只来自服务端当前搜索结果；搜索无候选时已选只保留在已选标签，不混列为候选。
  */
-function ModelCandidateSelect({ value, onChange, fallback, onLabels }: ModelCandidateProps) {
+function ModelCandidateSelect({ value, onChange, fallback, ownerNameFor, onLabels }: ModelCandidateProps) {
   const { token } = theme.useToken();
   const form = Form.useFormInstance();
   const [keyword, setKeyword] = useState('');
   const deferredKeyword = useDeferredValue(keyword);
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [productLabels, setProductLabels] = useState<Record<string, string>>({});
   const selected = value ?? [];
   const watchedDate = Form.useWatch('date', form);
   const watchedOwner = Form.useWatch('owner', form);
@@ -178,13 +200,29 @@ function ModelCandidateSelect({ value, onChange, fallback, onLabels }: ModelCand
   useEffect(() => {
     const list = query.data?.options;
     if (!list?.length) return;
+    const nextOwner: Record<string, string> = {};
+    const nextProduct: Record<string, string> = {};
+    for (const option of list) {
+      nextOwner[candidateKey(option)] = candidateTagLabel(option);
+      nextProduct[option.productCode] = candidateProductLabel(option);
+    }
     setLabels((previous) => {
       const next = { ...previous };
       let changed = false;
-      for (const option of list) {
-        const label = candidateLabel(option);
-        if (next[option.productCode] !== label) {
-          next[option.productCode] = label;
+      for (const [key, label] of Object.entries(nextOwner)) {
+        if (next[key] !== label) {
+          next[key] = label;
+          changed = true;
+        }
+      }
+      return changed ? next : previous;
+    });
+    setProductLabels((previous) => {
+      const next = { ...previous };
+      let changed = false;
+      for (const [key, label] of Object.entries(nextProduct)) {
+        if (next[key] !== label) {
+          next[key] = label;
           changed = true;
         }
       }
@@ -192,24 +230,29 @@ function ModelCandidateSelect({ value, onChange, fallback, onLabels }: ModelCand
     });
   }, [query.data]);
   useEffect(() => {
-    if (Object.keys(labels).length) onLabels?.(labels);
-  }, [labels, onLabels]);
+    if (Object.keys(labels).length || Object.keys(productLabels).length)
+      onLabels?.({ ownerProducts: labels, products: productLabels });
+  }, [labels, productLabels, onLabels]);
+  const candidates = useMemo(
+    () => (query.data?.options ?? []).map((option) => ({ key: candidateKey(option), option })),
+    [query.data],
+  );
   const options = useMemo(() => {
     const list: { value: string; label: string }[] = [];
     const seen = new Set<string>();
-    for (const option of query.data?.options ?? []) {
-      if (seen.has(option.productCode)) continue;
-      seen.add(option.productCode);
-      list.push({ value: option.productCode, label: candidateLabel(option) });
-    }
-    for (const code of selected) {
-      if (seen.has(code)) continue;
-      seen.add(code);
-      list.push({ value: code, label: labels[code] ?? asOfCopy.modelCandidatesSelectedUnknown });
+    for (const { key, option } of candidates) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({ value: key, label: candidateTagLabel(option) });
     }
     return list;
-  }, [query.data, selected, labels]);
-  const byCode = useMemo(() => new Map((query.data?.options ?? []).map((option) => [option.productCode, option])), [query.data]);
+  }, [candidates]);
+  const byKey = useMemo(() => new Map(candidates.map(({ key, option }) => [key, option])), [candidates]);
+  const fallbackTag = (key: string) => {
+    const pair = parseOwnerProductKey(key);
+    if (!pair) return asOfCopy.modelCandidatesSelectedUnknown;
+    return asOfCopy.ownerProductFallback(ownerNameFor?.(pair[0]));
+  };
   const total = query.data?.total ?? 0;
   const shown = query.data?.options.length ?? 0;
   const footer = query.data
@@ -226,8 +269,12 @@ function ModelCandidateSelect({ value, onChange, fallback, onLabels }: ModelCand
     </Space>
   ) : query.isFetching ? (
     <Typography.Text type="secondary">{asOfCopy.disabledReason.loadingData}</Typography.Text>
+  ) : query.data?.total === 0 ? (
+    <Typography.Text type="secondary">
+      {selected.length ? asOfCopy.modelCandidatesNoMatchWithSelected : asOfCopy.modelCandidatesEmpty}
+    </Typography.Text>
   ) : (
-    <Typography.Text type="secondary">{asOfCopy.modelCandidatesEmpty}</Typography.Text>
+    <Typography.Text type="secondary">{asOfCopy.modelCandidatesNoMatch}</Typography.Text>
   );
   return (
     <div data-testid="as-of-model-candidates" style={{ minWidth: 0, width: '100%' }}>
@@ -244,19 +291,38 @@ function ModelCandidateSelect({ value, onChange, fallback, onLabels }: ModelCand
         onSearch={setKeyword}
         autoClearSearchValue={false}
         maxTagCount="responsive"
+        maxTagPlaceholder={(omitted) => asOfCopy.modelTagMore(omitted.length)}
+        popupMatchSelectWidth={false}
+        styles={{
+          popup: {
+            root: { minWidth: 460, maxWidth: 680 },
+            listItem: { height: 'auto', whiteSpace: 'normal', paddingBlock: spacing[8] },
+          },
+        }}
+        tagRender={({ value: itemValue, closable, onClose }) => {
+          const key = String(itemValue);
+          return (
+            <Tag data-testid="as-of-model-tag" closable={closable} onClose={onClose} style={styles.modelTag}>
+              <span style={styles.modelTagText}>{labels[key] ?? fallbackTag(key)}</span>
+            </Tag>
+          );
+        }}
         loading={query.isFetching}
         onChange={(next) => onChange?.(next ?? [])}
         optionRender={(option) => {
-          const code = String(option.value);
-          const item = byCode.get(code);
-          if (!item) return <span>{labels[code] ?? asOfCopy.modelCandidatesSelectedUnknown}</span>;
+          const key = String(option.value);
+          const item = byKey.get(key);
+          if (!item) return <span>{labels[key] ?? fallbackTag(key)}</span>;
           return (
-            <div data-testid={`as-of-model-option-${code}`} style={styles.modelOption}>
+            <div
+              data-testid="as-of-model-option"
+              style={{ ...styles.modelOption, whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.4 }}
+            >
               <div style={styles.modelOptionTitle}>
                 <span>{item.productName}</span>
                 {item.productModel ? <span style={styles.modelOptionModel}>{item.productModel}</span> : null}
                 {item.pendingOnly ? (
-                  <Tag color="warning" data-testid={`as-of-model-option-pending-${code}`} style={styles.modelOptionTag}>
+                  <Tag color="warning" style={styles.modelOptionTag}>
                     {asOfCopy.modelCandidatesPendingOnly}
                   </Tag>
                 ) : null}
@@ -325,6 +391,19 @@ function sameList(left: string[] | undefined, right: string[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
+function sameOwnerProducts(left: string[] | undefined, right: AsOfOwnerProduct[]): boolean {
+  const leftKeys = [
+    ...new Set(
+      (left ?? [])
+        .map(parseOwnerProductKey)
+        .filter((pair): pair is AsOfOwnerProduct => Boolean(pair))
+        .map(ownerProductKey),
+    ),
+  ].sort();
+  const rightKeys = [...new Set(right.map(ownerProductKey))].sort();
+  return leftKeys.length === rightKeys.length && leftKeys.every((key, index) => key === rightKeys[index]);
+}
+
 /**
  * 截止页草稿守卫：任意筛选控件被修改但未点「查询」时必须识别为脏，页面据此禁用全部下载入口；
  * 恢复原值或新查询+新预览同版后才开放（比较值，不依赖是否 touched）。
@@ -336,6 +415,7 @@ export function asOfDraftDirty(values: Partial<AsOfFormValues>, params: AsOfPara
   if (!sameList(values.warehouseCodes, params.warehouseCodes)) return true;
   if (!sameList(values.productModel, params.productModel)) return true;
   if (!sameList(values.productCodes, params.productCodes)) return true;
+  if (!sameOwnerProducts(values.ownerProducts, params.ownerProducts)) return true;
   if ((values.keyword?.trim() || '') !== (params.keyword ?? '')) return true;
   if ((values.layer ?? 'all') !== params.layer) return true;
   if ((values.basis ?? 'auto') !== params.basis) return true;
@@ -369,14 +449,23 @@ export function AsOfFilters(props: {
   const warehouses = useWarehouseOptions();
   const owners = useOwnerDirectory();
   const productName = useProductLabel(props.params.product);
-  const [labels, setLabels] = useState<Record<string, string>>({});
-  const mergeLabels = useCallback((next: Record<string, string>) => {
+  const [labels, setLabels] = useState<ModelCandidateLabels>({ ownerProducts: {}, products: {} });
+  const mergeLabels = useCallback((next: ModelCandidateLabels) => {
     setLabels((previous) => {
-      const merged = { ...previous };
+      const merged: ModelCandidateLabels = {
+        ownerProducts: { ...previous.ownerProducts },
+        products: { ...previous.products },
+      };
       let changed = false;
-      for (const [code, label] of Object.entries(next)) {
-        if (merged[code] !== label) {
-          merged[code] = label;
+      for (const [key, label] of Object.entries(next.ownerProducts)) {
+        if (merged.ownerProducts[key] !== label) {
+          merged.ownerProducts[key] = label;
+          changed = true;
+        }
+      }
+      for (const [key, label] of Object.entries(next.products)) {
+        if (merged.products[key] !== label) {
+          merged.products[key] = label;
           changed = true;
         }
       }
@@ -394,6 +483,7 @@ export function AsOfFilters(props: {
     warehouseCodes: props.params.warehouseCodes,
     productModel: props.params.productModel,
     productCodes: props.params.productCodes,
+    ownerProducts: props.params.ownerProducts.map(ownerProductKey),
     keyword: props.params.keyword,
     layer: props.params.layer,
     basis: props.params.basis,
@@ -410,8 +500,10 @@ export function AsOfFilters(props: {
   };
   const onValuesChange = () => {
     const values = form.getFieldsValue();
-    // 旧链接的 productModel 可能没有可编辑控件（已由型号候选承接）：未改动时按已生效值比较。
+    // 旧链接的 productModel/productCodes 没有可编辑控件（已由型号候选承接）：未改动时按已生效值比较。
     if (values.productModel === undefined) values.productModel = props.params.productModel;
+    if (values.productCodes === undefined) values.productCodes = props.params.productCodes;
+    if (values.ownerProducts === undefined) values.ownerProducts = props.params.ownerProducts.map(ownerProductKey);
     const dirty = asOfDraftDirty(values, props.params);
     props.onDraftChange?.(dirty);
   };
@@ -419,7 +511,13 @@ export function AsOfFilters(props: {
   const ownerName = (code: string) => owners.byCode.get(code)?.name ?? stockAsOfCopy.missingOwner;
   const warehouseName = (code: string) =>
     warehouseOptions.find((option) => option.value === code)?.label ?? stockAsOfCopy.missingOwner;
-  const activeChips = chips(props.params, { ownerName, warehouseName, productName, productLabels: labels });
+  const activeChips = chips(props.params, {
+    ownerName,
+    warehouseName,
+    productName,
+    productLabels: labels.products,
+    ownerProductLabels: labels.ownerProducts,
+  });
   const itemStyle = { marginBottom: 0, minWidth: 0 };
   return (
     <Form<AsOfFormValues>
@@ -478,7 +576,7 @@ export function AsOfFilters(props: {
           />
         </Form.Item>
         <Form.Item
-          name="productCodes"
+          name="ownerProducts"
           label={<HintLabel text={asOfCopy.modelCandidates} hint={asOfCopy.modelCandidatesHint} />}
           style={itemStyle}
         >
@@ -490,6 +588,7 @@ export function AsOfFilters(props: {
               layer: props.params.layer,
               basis: props.params.basis,
             }}
+            ownerNameFor={ownerName}
             onLabels={mergeLabels}
           />
         </Form.Item>
@@ -621,6 +720,7 @@ function chips(
     warehouseName: (code: string) => string;
     productName?: string;
     productLabels: Record<string, string>;
+    ownerProductLabels: Record<string, string>;
   },
 ): Chip[] {
   const list: Chip[] = [];
@@ -638,6 +738,16 @@ function chips(
       label: `型号 ${model}`,
       clear: { productModel: params.productModel.filter((item) => item !== model) },
     });
+  if (params.ownerProducts.length) {
+    const resolved = params.ownerProducts
+      .map((pair) => names.ownerProductLabels[ownerProductKey(pair)])
+      .filter((label): label is string => Boolean(label));
+    list.push({
+      key: 'owner-products',
+      label: asOfCopy.ownerProductsChip(resolved, params.ownerProducts.length),
+      clear: { ownerProducts: [], from: params.from === 'model' ? undefined : params.from },
+    });
+  }
   if (params.productCodes.length) {
     const resolved = params.productCodes.map((code) => names.productLabels[code]).filter((label): label is string => Boolean(label));
     list.push({
@@ -708,6 +818,15 @@ const styles = {
   modelOptionTitle: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[4], minWidth: 0 },
   modelOptionModel: { opacity: 0.75 },
   modelOptionTag: { marginInlineEnd: 0 },
+  modelTag: {
+    alignItems: 'center',
+    display: 'inline-flex',
+    marginInlineEnd: spacing[4],
+    maxWidth: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  modelTagText: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   modelFooter: {
     alignItems: 'center',
     display: 'flex',
