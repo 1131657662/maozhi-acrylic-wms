@@ -116,6 +116,9 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
           summary={props.summary}
           tableSummary={props.tableSummary}
           expandable={props.expandable}
+          selectionHint={props.selectionHint}
+          hideEmptySelectionAlert={props.hideEmptySelectionAlert}
+          disableSelection={props.disableSelection}
           emptyText={props.emptyText}
           rowHref={props.rowHref}
           preview={props.preview}

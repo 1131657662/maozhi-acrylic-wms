@@ -1144,7 +1144,7 @@ test('P19 F-01/F-07：只看已选页头查截止保留同一 cells、单层范�
     await expect(page.getByTestId('stock-list')).toBeVisible();
     const row = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
     await expect(row).toBeVisible();
-    await row.getByTestId('stock-row-more').click();
+    await row.getByTestId('stock-row-more').dispatchEvent('click');
     await page.getByRole('menuitem', { name: '加入已选' }).click();
     await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
     await page.getByTestId('stock-selection-only').click();
@@ -1615,4 +1615,56 @@ test('P19 T24 F-DR-02：首屏多选商品点选/换词连续勾选/键盘共选
   expect((new URL(request.url()).searchParams.get('productCodes') ?? '').split(',').filter(Boolean)).toHaveLength(3);
   await expect(page.getByTestId('stock-customer-image')).toBeVisible();
   await page.keyboard.press('Escape');
+});
+
+test('P19 T32 L-03/F-DR-08：首次勾选/加入已选/清空/取消勾选前后结果表首行 y 不变，内部提示不再撑高', async ({ page }) => {
+  test.setTimeout(90000);
+  const assertStableAcross = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/stock/query?pageSize=20');
+    const rows = page.getByTestId('stock-list').locator('tbody tr[data-row-key]');
+    const row = rows.first();
+    await expect(row).toBeVisible();
+    // 以文档坐标（viewport y + scrollY）+ 表壳高度判断布局位移；菜单焦点可能滚动视口，不算布局位移。
+    const yOf = async () =>
+      Math.round((await row.boundingBox())!.y + (await page.evaluate(() => window.scrollY)));
+    const shell = page.getByTestId('stock-table-shell');
+    const shellHeight = async () => Math.round((await shell.boundingBox())!.height);
+    const baseline = await yOf();
+    const baselineShell = await shellHeight();
+    // 内部选择提示（「已选择 N 条…」）不得出现在表壳内/不得撑高表体。
+    await expect(page.getByTestId('stock-table-shell')).not.toContainText('变更筛选将清空选择');
+    // 1) 行首勾选（统一选择）。
+    await row.locator('input[type="checkbox"]').click();
+    await expect(page.getByTestId('stock-selection-bar')).toBeVisible();
+    await expect(page.getByTestId('stock-selection-bar')).toContainText(`已选择 1 条`);
+    await expect(page.getByTestId('stock-selection-bar')).toContainText('换搜索、翻页仍保留已选');
+    await expect(page.getByTestId('stock-selection-clear')).toHaveAttribute('aria-label', '清空选择');
+    await expect(page.getByTestId('stock-table-shell')).not.toContainText('变更筛选将清空选择');
+    expect(Math.abs((await yOf()) - baseline)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
+    // 2) 清空已选（固定栏消失但占位仍在）。
+    await page.getByTestId('stock-selection-clear').click();
+    await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+    await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
+    expect(Math.abs((await yOf()) - baseline)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
+    // 3) 行尾菜单「加入已选」。
+    // dispatchEvent 避免 Playwright 对固定操作列按钮的自动 scrollIntoView 干扰布局测量；
+    // 用户点击菜单/选择后仍以文档坐标与表壳高度断言无布局位移。
+    await row.getByTestId('stock-row-more').dispatchEvent('click');
+    await expect(page.getByRole('menuitem', { name: '加入已选' })).toBeVisible();
+    await page.getByRole('menuitem', { name: '加入已选' }).click();
+    await expect(page.getByTestId('stock-selection-bar')).toContainText('已选择 1 条');
+    expect(Math.abs((await yOf()) - baseline)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
+    // 4) 取消勾选。
+    await row.locator('input[type="checkbox"]').click();
+    await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
+    expect(Math.abs((await yOf()) - baseline)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
+    expect(baseline).toBeGreaterThanOrEqual(0);
+  };
+  await assertStableAcross(1440, 960);
+  await assertStableAcross(1280, 800);
 });

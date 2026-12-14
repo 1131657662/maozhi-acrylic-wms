@@ -832,8 +832,8 @@ export function StockWorkspace() {
             >
               {selection.rows.length > 0 ? (
                 <>
-                  <span data-testid="stock-selection-bar">
-                    {copy.selection.bar(selection.rows.length, visibleSelection.length)}
+                  <span data-testid="stock-selection-bar" role="status">
+                    {copy.selection.status(selection.rows.length, visibleSelection.length)}
                   </span>
                   <span data-testid="stock-selection-totals">
                     {copy.selection.totals(
@@ -867,7 +867,12 @@ export function StockWorkspace() {
                   >
                     {onlySelected ? copy.selection.backToQuery : copy.selection.onlySelected}
                   </Button>
-                  <Button size="small" onClick={confirmClearSelection} data-testid="stock-selection-clear">
+                  <Button
+                    size="small"
+                    aria-label="清空选择"
+                    onClick={confirmClearSelection}
+                    data-testid="stock-selection-clear"
+                  >
                     {copy.selection.clear}
                   </Button>
                   {visibleSelection.length !== selection.rows.length && (

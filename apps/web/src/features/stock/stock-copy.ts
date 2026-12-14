@@ -206,6 +206,9 @@ export const stockPageCopy = {
   },
   selection: {
     bar: (total: number, visible: number) => `跨搜索已选 ${total} 行，当前结果内 ${visible} 行`,
+    /** 固定 34px 已选栏内的状态提示：替代 BusinessList 表体上方内部选择提示（不占布局）。 */
+    status: (total: number, visible: number) =>
+      `已选择 ${total} 条；跨搜索已选 ${total} 行，当前结果内 ${visible} 行；换搜索、翻页仍保留已选`,
     tableHint: '换搜索、翻页仍保留已选',
     totals: (products: number, lines: number, owners: number, packages: number, weight: string) =>
       `已选 ${products} 款 · ${lines} 行 · ${owners} 货主 · ${packages} 包 · ${weight} 吨`,
