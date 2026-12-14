@@ -249,8 +249,14 @@ test('P3-0c 撤销业务日期默认原业务日、可改选、未来禁用且 a
     await expect(await revealDate(page, future)).toHaveClass(/ant-picker-cell-disabled/);
     await page.keyboard.press('Escape');
     await expect(page.locator('.ant-picker-dropdown:visible')).toHaveCount(0);
+    // 改选：键入日期 + 回车。日期格点击依赖浮层坐标，而页面滚动/抽屉重排会让浮层二次定位，
+    // 全量慢跑时点击会在位移瞬间落空（R1 失败）；键入路径不依赖坐标，仍覆盖「可改选」。
     await date.click();
-    await (await revealDate(page, chosen)).click();
+    await expect(page.locator('.ant-picker-dropdown:visible')).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(chosen);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.ant-picker-dropdown:visible')).toHaveCount(0);
     await expect(date).toHaveValue(chosen);
     await expect(impact).toContainText(`原业务日：${businessDate}`);
     await expect(impact).toContainText(`新业务日：${chosen}`);
