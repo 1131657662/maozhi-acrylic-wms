@@ -64,11 +64,21 @@ function lineKey(line: CycleCountLine): string {
 
 function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: boolean): ProColumns<CycleCountLine>[] {
   return [
-    { title: '货主', dataIndex: 'ownerName', width: 96, fixed: 'left', ellipsis: true },
+    {
+      title: '货主',
+      dataIndex: 'ownerName',
+      width: 120,
+      fixed: 'left',
+      render: (_, row) => (
+        <span data-testid="cycle-line-owner" style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
+          {row.ownerName}
+        </span>
+      ),
+    },
     {
       title: '商品',
       dataIndex: 'productName',
-      width: 148,
+      width: 124,
       fixed: 'left',
       render: (_, row) => (
         <span style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
@@ -92,7 +102,7 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
     {
       title: '系统吨数',
       dataIndex: 'snapshot',
-      width: 92,
+      width: 88,
       align: 'right',
       render: (_, row) => tonnes(row.snapshot.weightGrams),
     },
@@ -106,7 +116,7 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
     {
       title: '实盘吨数',
       dataIndex: 'actual',
-      width: 92,
+      width: 88,
       align: 'right',
       render: (_, row) =>
         row.actual ? (
@@ -128,7 +138,7 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
     {
       title: '差异（包 / 吨）',
       key: 'delta',
-      width: 128,
+      width: 124,
       align: 'right',
       render: (_, row) =>
         row.actual ? (
@@ -148,7 +158,7 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
     {
       title: '操作',
       key: 'action',
-      width: 76,
+      width: 68,
       hideInSetting: true,
       render: (_, row) =>
         editable ? (
@@ -164,7 +174,17 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
 
 function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean): ProColumns<CycleCountLine>[] {
   return [
-    { title: '货主', dataIndex: 'ownerName', width: 100, fixed: 'left', ellipsis: true },
+    {
+      title: '货主',
+      dataIndex: 'ownerName',
+      width: 120,
+      fixed: 'left',
+      render: (_, row) => (
+        <span data-testid="cycle-line-owner" style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
+          {row.ownerName}
+        </span>
+      ),
+    },
     {
       title: '商品',
       dataIndex: 'productName',
@@ -382,7 +402,7 @@ export function CycleCountLines({
           search={false}
           options={false}
           tableLayout="fixed"
-          scroll={{ x: bucket ? 1120 : 960 }}
+          scroll={{ x: bucket ? 1132 : 940 }}
           dataSource={rows}
           loading={query.isFetching}
           columns={bucket ? bucketColumns(setEditing, editable) : aggregateColumns(setEditing, editable)}

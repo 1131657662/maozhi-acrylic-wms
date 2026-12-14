@@ -322,6 +322,15 @@ test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留�
   await expect(row).toContainText('305.5 kg');
   // P19：商品型号完整可读（换行显示，不截断身份）。
   await expect(row).toContainText('1.5dtex * 38mm');
+  // F-DR-07：货主列取消 ellipsis，长名称换行完整显示。
+  const bucketOwner = row.getByTestId('cycle-line-owner');
+  await expect(bucketOwner).toHaveText('合成货主');
+  expect(
+    await bucketOwner.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return `${style.whiteSpace}|${style.textOverflow}`;
+    }),
+  ).toBe('normal|clip');
 
   const drawer = await openReading(page, row, '逐桶件数');
   await expect(drawer).toContainText('桶键（只读）');
@@ -480,6 +489,95 @@ test('P19 循环连续录入跨页：51 行第 1 页末项保存→第 2 页未�
         await post(page, `/cycle-counts/${countId}/void`, {
           expectedRevision: head.revision,
           reason: 'P19 循环连续录入用例收尾',
+        }).catch(() => {});
+    }
+    await db.close();
+  }
+});
+
+test('F-DR-07 循环详情货主列：长货主名在 1440/1280 完整可读不截断', async ({ page }) => {
+  test.setTimeout(180000);
+  await openApp(page);
+  const db = e2eDatabase();
+  let countId: string | undefined;
+  try {
+    const suffix = randomUUID().slice(0, 8);
+    const ownerName = '中新纤维（示例）';
+    const ownerResponse = await post(page, '/master/owners', { name: ownerName });
+    expect(ownerResponse.status()).toBe(200);
+    const ownerCode = ((await ownerResponse.json()).data as { code: string }).code;
+    const warehouseResponse = await post(page, '/master/warehouses', { name: `货主列仓-${suffix}` });
+    expect(warehouseResponse.status()).toBe(200);
+    const warehouseCode = ((await warehouseResponse.json()).data as { code: string }).code;
+    const productCode = `CC-OWN-${suffix}`;
+    const productName = `货主列商品-${suffix}`;
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible)
+       VALUES(?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,1)`,
+      [productCode, randomUUID(), ownerCode, productName],
+    );
+    await insertStockCell(db, {
+      warehouseCode,
+      ownerCode,
+      productCode,
+      packages: 2,
+      tonnes: 0.6,
+      roughArea: 'A区',
+    });
+    const created = await post(page, '/cycle-counts', {
+      warehouseCode,
+      inventoryLayer: 'aggregate',
+      cycleType: 'monthly',
+      scopeKind: 'products',
+      productCodes: [productCode],
+    });
+    expect(created.status()).toBe(200);
+    const count = (await created.json()).data as { id: string; number: string };
+    countId = count.id;
+    await page.goto(`/cycle-counts/${count.id}`);
+    await expect(page.getByTestId('cycle-kpi')).toBeVisible();
+    const row = page.locator('tbody tr[data-row-key]').filter({ hasText: productName });
+    await expect(row).toHaveCount(1);
+    const owner = row.getByTestId('cycle-line-owner');
+    await expect(owner).toHaveText(ownerName);
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 960 });
+      await expect
+        .poll(async () =>
+          owner.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+              text: element.textContent ?? '',
+              whiteSpace: style.whiteSpace,
+              textOverflow: style.textOverflow,
+            };
+          }),
+        )
+        .toEqual({
+          text: ownerName,
+          whiteSpace: 'normal',
+          textOverflow: 'clip',
+        });
+      await expect
+        .poll(async () =>
+          owner.evaluate((element) => {
+            const cell = element.closest('td');
+            return cell ? cell.scrollWidth - cell.clientWidth : 0;
+          }),
+        )
+        .toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    }
+  } finally {
+    if (countId) {
+      const detail = (await (await page.request.get(`/api/v1/cycle-counts/${countId}`)).json()).data as {
+        status: string;
+        revision: number;
+      };
+      if (detail.status === 'counting')
+        await post(page, `/cycle-counts/${countId}/void`, {
+          expectedRevision: detail.revision,
+          reason: 'F-DR-07 货主列用例收尾',
         }).catch(() => {});
     }
     await db.close();

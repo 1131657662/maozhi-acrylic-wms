@@ -466,26 +466,41 @@ test('P19 盘点列表 1280：作废摘要换行可读、不挤压溢出，页�
       reason: '现场暂停，保留本次实盘记录；跨日未完成盘点按作废处理并已核对库存',
     });
     expect(voided.status()).toBe(200);
-    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/stocktakes?keyword=${take.number}`);
-    const row = page.getByRole('row').filter({ hasText: take.number }).first();
-    const summary = row.getByTestId('stocktake-void-summary');
-    await expect(summary).toBeVisible();
-    await expect(summary).toContainText('作废：');
-    await expect(summary).toContainText('现场暂停，保留本次实盘记录');
-    const metrics = await summary.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        width: element.getBoundingClientRect().width,
-        scrollWidth: element.scrollWidth,
-        clientWidth: element.clientWidth,
-        whiteSpace: style.whiteSpace,
-      };
-    });
-    expect(metrics.whiteSpace).toBe('normal');
-    expect(metrics.width).toBeGreaterThan(180);
-    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const row = page.getByRole('row').filter({ hasText: take.number }).first();
+      const summary = row.getByTestId('stocktake-void-summary');
+      await expect(summary).toBeVisible();
+      await expect(summary).toContainText('作废：');
+      await expect(summary).toContainText('现场暂停，保留本次实盘记录');
+      const metrics = await summary.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          width: element.getBoundingClientRect().width,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          whiteSpace: style.whiteSpace,
+        };
+      });
+      expect(metrics.whiteSpace).toBe('normal');
+      expect(metrics.width).toBeGreaterThan(180);
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+      // F-DR-05：1280/1440 表格不再横向内滚，固定操作列不遮挡状态/作废摘要。
+      const body = page.locator('.ant-table-body').first();
+      await expect
+        .poll(async () =>
+          body.evaluate((element) => element.scrollWidth - element.clientWidth),
+        )
+        .toBeLessThanOrEqual(1);
+      const [summaryBox, actionBox] = await Promise.all([
+        summary.boundingBox(),
+        row.locator('td').last().boundingBox(),
+      ]);
+      expect(summaryBox && actionBox).toBeTruthy();
+      expect(summaryBox!.x + summaryBox!.width).toBeLessThanOrEqual(actionBox!.x + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    }
   } finally {
     await db.close();
   }
