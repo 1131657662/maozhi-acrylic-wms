@@ -119,6 +119,45 @@
   background: var(--wms-color-primary);
   color: var(--wms-color-text-on-solid);
 }
+/*
+ * P19 P2-01 库存查询首屏密度：只收紧库存查询页的外层留白与工具栏高度，
+ * 不改变其他列表页的阅读节奏；不删除筛选/列设置/汇总/已选/表格功能。
+ */
+.stock-query-page .wms-page-shell {
+  padding-block: var(--wms-space-8) !important;
+}
+.stock-query-page .wms-page-shell > header {
+  margin-bottom: var(--wms-space-8) !important;
+}
+.stock-query-page .business-list {
+  gap: var(--wms-space-8) !important;
+}
+.stock-query-page [data-testid='list-filters'] .ant-card-body {
+  padding-block: var(--wms-space-8) !important;
+  padding-inline: var(--wms-space-16) !important;
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-pro-table-list-toolbar-container {
+  height: 34px !important;
+  min-height: 34px !important;
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-thead > tr > th {
+  padding-block: var(--wms-space-4) !important;
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr > td {
+  padding-block: var(--wms-space-4) !important;
+}
+.stock-query-page .stock-query-filter-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+.stock-query-page .stock-query-filter-row .ant-select,
+.stock-query-page .stock-query-filter-row .ant-input-affix-wrapper {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .business-preview-title {
   display: inline-flex;
   align-items: center;

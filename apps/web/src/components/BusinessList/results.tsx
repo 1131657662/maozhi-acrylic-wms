@@ -31,6 +31,9 @@ interface ResultsProps<Row extends { id: Key }> {
   emptyText?: ReactNode;
   rowHref?: (row: Row) => string | undefined;
   preview?: (row: Row) => void;
+  selectionHint?: string;
+  hideEmptySelectionAlert?: boolean;
+  disableSelection?: boolean;
 }
 export function ListResults<Row extends { id: Key }>({
   config,
@@ -48,6 +51,9 @@ export function ListResults<Row extends { id: Key }>({
   emptyText,
   rowHref,
   preview,
+  selectionHint,
+  hideEmptySelectionAlert,
+  disableSelection,
 }: ResultsProps<Row>) {
   const table = (
     <ListTable
@@ -65,6 +71,9 @@ export function ListResults<Row extends { id: Key }>({
       exportInHeader={config.exportInHeader}
       tableSummary={tableSummary}
       tableLabels={tableLabels}
+      selectionHint={selectionHint}
+      hideEmptySelectionAlert={hideEmptySelectionAlert}
+      disableSelection={disableSelection}
       expandable={expandable}
     />
   );

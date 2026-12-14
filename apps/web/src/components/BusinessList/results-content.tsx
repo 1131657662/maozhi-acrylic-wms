@@ -38,6 +38,9 @@ interface Props<Row extends { id: Key }> {
   expandable?: TableProps<Row>['expandable'];
   children?: ReactNode;
   resultView?: ReactNode;
+  selectionHint?: string;
+  hideEmptySelectionAlert?: boolean;
+  disableSelection?: boolean;
 }
 
 export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) {
@@ -88,6 +91,9 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
           emptyText={props.emptyText}
           rowHref={props.rowHref}
           tableLabels={props.tableLabels}
+          selectionHint={props.selectionHint}
+          hideEmptySelectionAlert={props.hideEmptySelectionAlert}
+          disableSelection={props.disableSelection}
           expandable={props.expandable}
         />
       </div>

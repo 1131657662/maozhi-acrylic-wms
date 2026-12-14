@@ -1,5 +1,13 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
-import { sourceStockSchema, sourceJournalSchema, webStockQueryListSchema } from '@wms/contracts';
+import {
+  sourceStockSchema,
+  sourceJournalSchema,
+  stockDisplayPlanResponseSchema,
+  stockDisplayPlanSaveResultSchema,
+  webStockImageResultSchema,
+  webStockQueryListSchema,
+  type StockDisplayPlanConfig,
+} from '@wms/contracts';
 import { request } from '../../api/client';
 import type { ListParams } from '../web-lists/keys';
 
@@ -35,4 +43,35 @@ export function stockListQuery(params: ListParams) {
         webStockQueryListSchema.refine((data) => data.source === (params.scope ?? params.source)),
       ),
   };
+}
+
+/** P19：客户图只读数据（单货主、全量分组、字段权限裁剪）；前端只做 Canvas 渲染。 */
+export function stockImageQuery(params: ListParams) {
+  return {
+    queryKey: ['stock-customer-image', params],
+    queryFn: () => request(`/web/stock/customer-image?${new URLSearchParams(params)}`, webStockImageResultSchema),
+  };
+}
+
+/** P19：通用显示方案 + 可选货主有效方案（公共方案读接口，登录可读）。 */
+export function stockDisplayPlanQuery(ownerCode?: string) {
+  const search = ownerCode ? `?ownerCode=${encodeURIComponent(ownerCode)}` : '';
+  return {
+    queryKey: ['stock-display-plan', ownerCode ?? ''],
+    queryFn: () => request(`/stock/display-plan${search}`, stockDisplayPlanResponseSchema),
+  };
+}
+
+/** P19：管理员保存通用显示方案（operator 被服务端 403 拒绝；仓管员只做本页临时调整）。 */
+export function saveStockDisplayPlan(input: {
+  config: StockDisplayPlanConfig;
+  baseRevision: number;
+  note?: string | null;
+  idempotencyKey: string;
+}) {
+  return request('/stock/display-plan', stockDisplayPlanSaveResultSchema, {
+    method: 'PUT',
+    headers: { 'Idempotency-Key': input.idempotencyKey },
+    body: JSON.stringify({ config: input.config, baseRevision: input.baseRevision, note: input.note ?? null }),
+  });
 }

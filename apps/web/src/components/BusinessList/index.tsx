@@ -16,6 +16,7 @@ import { useListViews } from './use-list-views';
 import type { ListTableSummary } from './table-summary';
 import type { TableProps } from 'antd';
 import { useSession } from '../../features/auth/use-session';
+import type { ExternalListSelection } from './table-types';
 import './style.css';
 
 interface Props<Row> {
@@ -36,6 +37,14 @@ interface Props<Row> {
   expandable?: TableProps<Row>['expandable'];
   beforeResults?: ReactNode;
   resultView?: ReactNode;
+  /** P19：传入后表格勾选读写该外部已选集合（库存查询跨搜索已选），不再使用按筛选清空的本地选择。 */
+  selection?: ExternalListSelection;
+  /** 勾选提示文案；未传时沿用既有「变更筛选将清空选择」。 */
+  selectionHint?: string;
+  /** P19：无已选时隐藏表格批量提示行，由页面自身的已选底栏承担提示。 */
+  hideEmptySelectionAlert?: boolean;
+  /** P19：汇总/分行等视图不提供逐行勾选时关闭表格勾选列。 */
+  disableSelection?: boolean;
 }
 
 function listScopeKey(state: ListState): string {
@@ -49,7 +58,19 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
     { token } = theme.useToken(),
     identity = session?.username ?? 'anonymous',
     scopeKey = listScopeKey(state),
-    selection = useListSelection(scopeKey, query.data?.rowTokens),
+    internalSelection = useListSelection(scopeKey, query.data?.rowTokens),
+    externalSelection = props.selection,
+    selection = externalSelection
+      ? {
+          tokens: externalSelection.tokens ?? {},
+          keys: externalSelection.keys,
+          rows: externalSelection.rows ?? {},
+          change: (next: Parameters<typeof internalSelection.change>[0]) => {
+            const keys = typeof next === 'function' ? next(externalSelection.keys) : next;
+            externalSelection.onChange(keys);
+          },
+        }
+      : internalSelection,
     // P10：默认视图的列作为显示覆盖在首屏即生效（不写列偏好），无「先本地列再闪成视图列」。
     columns = useListColumns(config.name, config.columns, identity, state.defaultView?.columns),
     views = useListViews({ kind: config.name, identity, state, columns: columns.read, applyColumns: columns.apply }),
@@ -104,6 +125,9 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
           exportInHeader={config.exportInHeader}
           resultCardTitle={config.resultCardTitle}
           tableLabels={config.tableLabels}
+          selectionHint={props.selectionHint}
+          hideEmptySelectionAlert={props.hideEmptySelectionAlert}
+          disableSelection={props.disableSelection}
           preview={config.preview}
           emptyText={config.emptyText}
           query={query}
