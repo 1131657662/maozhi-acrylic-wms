@@ -546,10 +546,23 @@ test('F-DR-07 循环详情货主列：长货主名在 1440/1280 完整可读不�
         .poll(async () =>
           owner.evaluate((element) => {
             const style = getComputedStyle(element);
+            const cell = element.closest('td');
+            const productCell = cell?.parentElement?.children[1] as HTMLElement | undefined;
+            if (!cell || !productCell)
+              return { text: '', whiteSpace: '', textOverflow: '', inside: false, noOverlap: false };
+            // sticky 左列的 td.scrollWidth 在 Chromium 会固定多约 30px，改用文本 Range 行盒度量。
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const rects = [...range.getClientRects()];
+            const cellRect = cell.getBoundingClientRect();
+            const contentRight = cellRect.right - (parseFloat(getComputedStyle(cell).paddingRight) || 0);
+            const productRect = productCell.getBoundingClientRect();
             return {
               text: element.textContent ?? '',
               whiteSpace: style.whiteSpace,
               textOverflow: style.textOverflow,
+              inside: rects.length > 0 && rects.every((rect) => rect.right <= contentRight + 1.5),
+              noOverlap: cellRect.right <= productRect.left + 1,
             };
           }),
         )
@@ -557,15 +570,9 @@ test('F-DR-07 循环详情货主列：长货主名在 1440/1280 完整可读不�
           text: ownerName,
           whiteSpace: 'normal',
           textOverflow: 'clip',
+          inside: true,
+          noOverlap: true,
         });
-      await expect
-        .poll(async () =>
-          owner.evaluate((element) => {
-            const cell = element.closest('td');
-            return cell ? cell.scrollWidth - cell.clientWidth : 0;
-          }),
-        )
-        .toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     }
   } finally {

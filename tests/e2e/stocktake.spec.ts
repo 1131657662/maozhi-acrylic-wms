@@ -487,10 +487,11 @@ test('P19 盘点列表 1280：作废摘要换行可读、不挤压溢出，页�
       expect(metrics.width).toBeGreaterThan(180);
       expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
       // F-DR-05：1280/1440 表格不再横向内滚，固定操作列不遮挡状态/作废摘要。
-      const body = page.locator('.ant-table-body').first();
+      // 该列表无 scroll.y：antd 只渲染 .ant-table-content（.ant-table-body 不存在）。
+      const tableContent = page.locator('.ant-table-content').first();
       await expect
         .poll(async () =>
-          body.evaluate((element) => element.scrollWidth - element.clientWidth),
+          tableContent.evaluate((element) => element.scrollWidth - element.clientWidth),
         )
         .toBeLessThanOrEqual(1);
       const [summaryBox, actionBox] = await Promise.all([
