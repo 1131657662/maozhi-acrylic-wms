@@ -1,5 +1,5 @@
 import { AuditOutlined } from '@ant-design/icons';
-import { fontSize, spacing } from '../../theme/design-tokens';
+import { fontSize, lineHeight, spacing } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from '@umijs/max';
@@ -155,7 +155,7 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
   },
   {
     title: '状态',
-    width: 150,
+    width: 240,
     render: (_, r) => (
       <span>
         <Tag color={r.status === 'counting' ? 'warning' : 'default'}>{stocktakeStatus[r.status]}</Tag>
@@ -163,7 +163,13 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
           <Typography.Text
             type="secondary"
             data-testid="stocktake-void-summary"
-            style={{ display: 'block', fontSize: fontSize.auxiliary }}
+            style={{
+              display: 'block',
+              fontSize: fontSize.auxiliary,
+              lineHeight: `${lineHeight.auxiliary}px`,
+              overflowWrap: 'anywhere',
+              whiteSpace: 'normal',
+            }}
           >
             {copy.voidSummary(
               r.closeReason ?? '—',

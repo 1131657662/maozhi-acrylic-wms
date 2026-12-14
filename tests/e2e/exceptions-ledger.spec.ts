@@ -98,12 +98,44 @@ test('异常包台账：tabs/筛选/7 列/展开/快照/作废权限', async ({ 
   await drawer.getByRole('button', { name: '登记异常包', exact: true }).click();
   await expect(drawer.getByText('原因为「其他」时必须填写备注')).toBeVisible();
   await drawer.getByLabel('备注', { exact: true }).fill(`现场记录 ${suffix}`);
+  // P19：表单通过后先显示只读核对摘要；核对不提交，取消返回保留草稿，确认后才真实登记。
+  let createPosts = 0;
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === '/api/v1/exception-packages'
+    )
+      createPosts += 1;
+  });
+  await drawer.getByRole('button', { name: '登记异常包', exact: true }).click();
+  const reviewModal = page.locator('.ant-modal').filter({ hasText: '核对异常包登记' });
+  await expect(reviewModal).toBeVisible();
+  await expect(reviewModal.getByTestId('exception-review-owner')).toHaveText('合成货主');
+  await expect(reviewModal.getByTestId('exception-review-warehouse')).toHaveText('合成仓库');
+  await expect(reviewModal.getByTestId('exception-review-product')).toContainText(product.name);
+  await expect(reviewModal.getByTestId('exception-review-product')).toContainText('1.5dtex * 38mm');
+  await expect(reviewModal.getByTestId('exception-review-batch')).toHaveText('未分批');
+  await expect(reviewModal.getByTestId('exception-review-grade')).toHaveText('未分级');
+  await expect(reviewModal.getByTestId('exception-review-packages')).toHaveText('3');
+  await expect(reviewModal.getByTestId('exception-review-reason')).toHaveText('其他');
+  await expect(reviewModal.getByTestId('exception-review-date')).toHaveText(today);
+  await expect(reviewModal.getByTestId('exception-review-remark')).toHaveText(`现场记录 ${suffix}`);
+  await expect(reviewModal).toContainText('确认后才会真实登记');
+  expect(createPosts).toBe(0);
+  await reviewModal.getByRole('button', { name: '返回修改', exact: true }).click();
+  await expect(reviewModal).toHaveCount(0);
+  await expect(drawer.getByLabel('备注', { exact: true })).toHaveValue(`现场记录 ${suffix}`);
+  expect(createPosts).toBe(0);
+  await drawer.getByRole('button', { name: '登记异常包', exact: true }).click();
+  const reviewAgain = page.locator('.ant-modal').filter({ hasText: '核对异常包登记' });
+  await expect(reviewAgain).toBeVisible();
   const created = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/exception-packages',
   );
-  await drawer.getByRole('button', { name: '登记异常包', exact: true }).click();
+  await reviewAgain.getByRole('button', { name: '确认登记异常包', exact: true }).click();
   expect((await created).ok()).toBe(true);
+  await expect(reviewAgain).toHaveCount(0);
   await expect(drawer).toHaveCount(0);
   await expect(page.getByText(new RegExp(`异常包已登记：YC-`)).first()).toBeVisible();
 

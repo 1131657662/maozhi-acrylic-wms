@@ -1,4 +1,4 @@
-import { Button, DatePicker, Drawer, Form, Input, Space, Typography } from 'antd';
+import { Button, DatePicker, Drawer, Form, Input, Select, Space, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { spacing } from '../../theme/design-tokens';
 import { cyclePageCopy as copy } from './copy';
@@ -8,7 +8,14 @@ export interface CycleAdvancedValues {
   dateFrom?: Dayjs;
   dateTo?: Dayjs;
   keyword?: string;
+  filter?: CycleListState['filter'];
 }
+
+const READING_FILTER_OPTIONS: { value: CycleListState['filter']; label: string }[] = [
+  { value: 'all', label: copy.filterReadingAll },
+  { value: 'unrecorded', label: copy.filterReadingUnrecorded },
+  { value: 'changed', label: copy.filterReadingChanged },
+];
 
 function formatDate(value?: Dayjs): string | undefined {
   return value ? value.format('YYYY-MM-DD') : undefined;
@@ -18,7 +25,12 @@ export function CycleAdvancedFilters(props: {
   open: boolean;
   state: CycleListState;
   close: () => void;
-  apply: (values: { dateFrom?: string; dateTo?: string; keyword?: string }) => void;
+  apply: (values: {
+    dateFrom?: string;
+    dateTo?: string;
+    keyword?: string;
+    filter?: CycleListState['filter'];
+  }) => void;
 }) {
   const [form] = Form.useForm<CycleAdvancedValues>();
   const submit = (values: CycleAdvancedValues) => {
@@ -26,6 +38,7 @@ export function CycleAdvancedFilters(props: {
       dateFrom: formatDate(values.dateFrom),
       dateTo: formatDate(values.dateTo),
       keyword: values.keyword?.trim() || undefined,
+      filter: values.filter && values.filter !== 'all' ? values.filter : undefined,
     });
     props.close();
   };
@@ -55,6 +68,7 @@ export function CycleAdvancedFilters(props: {
           dateFrom: props.state.dateFrom ? dayjs(props.state.dateFrom) : undefined,
           dateTo: props.state.dateTo ? dayjs(props.state.dateTo) : undefined,
           keyword: props.state.keyword,
+          filter: props.state.filter,
         }}
         onFinish={submit}
       >
@@ -77,6 +91,13 @@ export function CycleAdvancedFilters(props: {
             placeholder={copy.keywordPlaceholder}
             showCount
           />
+        </Form.Item>
+        <Form.Item
+          name="filter"
+          label={copy.filterReading}
+          extra="按单据是否存在未盘行/差异行筛选；整单统计与回写范围不变。"
+        >
+          <Select aria-label={copy.filterReading} options={READING_FILTER_OPTIONS} />
         </Form.Item>
       </Form>
     </Drawer>

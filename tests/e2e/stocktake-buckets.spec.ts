@@ -5,6 +5,7 @@ import { e2eDatabase, post, screenshotWidths } from './inventory-helpers';
 import { masterOption } from './master-search-helpers';
 import { publicStocktakeSchema, stocktakeCopy } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
 interface SeededBucket {
   product: { id: string; name: string };
@@ -242,6 +243,100 @@ test('P3-3b2b1 桶层空范围：无实桶显示中文提示且不建单', async
   await expect(page.locator('.ant-alert-title').filter({ hasText: stocktakeCopy.bucketEmpty })).toBeVisible();
   await expect(page).toHaveURL('/stocktakes/new');
   await screenshotWidths(page, 'p3-3b2b1-stocktake-empty');
+});
+
+test('P19 桶层连续录入跨页：21 桶第 1 页末桶保存→第 2 页未盘桶自动定位', async ({ page }) => {
+  test.setTimeout(240000);
+  const db = e2eDatabase();
+  let takeId: string | undefined;
+  try {
+    await openApp(page);
+    const suffix = randomUUID().slice(0, 8);
+    const warehouse = await createWarehouse(page, `桶连续仓-${suffix}`);
+    const product = await createProduct(page, `桶连续商品-${suffix}`);
+    const pieces = Array.from({ length: 21 }, (_, index) => 300_000 + index * 1_000);
+    const weightGrams = pieces.reduce((sum, value) => sum + value, 0);
+    const created = await post(page, '/inbound', {
+      warehouseCode: warehouse.code,
+      supplierCode: 'DEMO-SUPPLIER',
+      lines: [
+        {
+          productCode: product.id,
+          packages: 21,
+          weightGrams,
+          measureMode: 'piece_weight',
+          pieceWeightsGrams: pieces,
+        },
+      ],
+    });
+    expect(created.status()).toBe(200);
+    const receiptId = (await created.json()).data.id as string;
+    expect((await post(page, `/inbound/${receiptId}/confirm`, {})).status()).toBe(200);
+    const takeResponse = await post(page, '/stocktakes', {
+      warehouseCode: warehouse.code,
+      inventoryLayer: 'bucket',
+    });
+    expect(takeResponse.status()).toBe(200);
+    const take = publicStocktakeSchema.parse((await takeResponse.json()).data);
+    takeId = take.id;
+    const lineResponse = await page.request.get(`/api/v1/stocktakes/${take.id}/lines?page=1&pageSize=200`);
+    const lines = (await lineResponse.json()).data.items as Array<{
+      productCode: string;
+      bucket: {
+        ownerCode: string;
+        batchId: string | null;
+        grade: string | null;
+        pieceWeightGrams: number;
+      };
+    }>;
+    expect(lines).toHaveLength(21);
+    for (const line of lines.slice(0, 20)) {
+      const response = await page.request.put(`/api/v1/stocktakes/${take.id}/bucket-lines`, {
+        headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+        data: {
+          ownerCode: line.bucket.ownerCode,
+          productCode: line.productCode,
+          batchId: line.bucket.batchId,
+          grade: line.bucket.grade,
+          pieceWeightGrams: line.bucket.pieceWeightGrams,
+          pieces: 1,
+          expectedRevision: 0,
+        },
+      });
+      expect(response.status()).toBe(200);
+    }
+    await page.goto(`/stocktakes/${take.id}`);
+    await expect(page.getByTestId('stocktake-lines')).toBeVisible();
+    const rows = page.locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(20);
+    const lastPage1 = rows.filter({ hasText: '319.0 kg' });
+    await expect(lastPage1).toHaveCount(1);
+    await lastPage1.getByRole('button', { name: '录入', exact: true }).click();
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '桶键（只读）' });
+    await expect(drawer).toContainText('319.0 kg');
+    await drawer.getByLabel('实盘件数', { exact: true }).fill('1');
+    await drawer.getByRole('button', { name: '保存并录下一行', exact: true }).click();
+    // 第 2 页的未盘桶（320.0 kg）应自动定位并打开录入抽屉。
+    await expect(drawer).toContainText('320.0 kg');
+    await expect(page.getByTestId('stocktake-line-filter')).toContainText('未盘');
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('320.0 kg');
+    await expect(page.getByText('已没有未盘行', { exact: false })).toHaveCount(0);
+  } finally {
+    if (takeId) {
+      const detail = (await (await page.request.get(`/api/v1/stocktakes/${takeId}`)).json()).data as {
+        status: string;
+        revision: number;
+      };
+      if (detail.status === 'counting')
+        await post(page, `/stocktakes/${takeId}/void`, {
+          expectedRevision: detail.revision,
+          reason: 'P19 桶层连续录入用例收尾',
+        }).catch(() => {});
+    }
+    await db.close();
+  }
 });
 
 test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留输入并刷新', async ({ page }) => {

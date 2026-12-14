@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { confirmReceipt, e2eDatabase, post } from './inventory-helpers';
 import { insertStockCell } from '../../scripts/stock-fixture';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
 async function openApp(page: Page) {
   await page.goto('/');
@@ -125,7 +126,14 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
 
   // 零账面实盘 > 0 = 有差异（盘盈）；零账面只是附加标签。
   const gainDrawer = await openReading(page, rowGain, '实盘录入');
-  await saveReading(page, gainDrawer, { 实盘包数: '2', 实盘总吨数: '0.6' });
+  // P19：零账面行不提供比例建议/恢复默认，必须手工填写实际重量。
+  await gainDrawer.getByLabel('实盘包数', { exact: true }).fill('2');
+  await expect(gainDrawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('');
+  await expect(gainDrawer.getByTestId('cycle-weight-restore')).toHaveCount(0);
+  await expect(gainDrawer.getByTestId('cycle-weight-source')).toContainText('手工填写');
+  await gainDrawer.getByLabel('实盘总吨数', { exact: true }).fill('0.6');
+  await gainDrawer.getByRole('button', { name: '保存实盘', exact: true }).click();
+  await expect(gainDrawer).toHaveCount(0);
   await expect(rowGain.getByTestId('cycle-line-status')).toHaveText('有差异（盘盈）');
   await expect(rowGain.getByTestId('cycle-line-zero-book')).toHaveText('零账面');
   await expect(rowGain.getByRole('button', { name: '修改', exact: true })).toBeVisible();
@@ -135,7 +143,31 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
   await saveReading(page, evenDrawer, { 实盘包数: '3', 实盘总吨数: '0.9' });
   await expect(rowEven.getByTestId('cycle-line-status')).toHaveText('已盘');
   const stockDrawer = await openReading(page, rowStock, '实盘录入');
-  await saveReading(page, stockDrawer, { 实盘包数: '5', 实盘总吨数: '1.5' });
+  // P19：明盘按账面比例建议（1.8t/6包×5包=1.5t）；手改吨后改包数不覆盖；恢复默认重算。
+  await stockDrawer.getByLabel('实盘包数', { exact: true }).fill('5');
+  await expect(stockDrawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5000');
+  await expect(stockDrawer.getByTestId('cycle-weight-restore')).toBeVisible();
+  await expect(stockDrawer.getByTestId('cycle-weight-source')).toContainText('按比例建议');
+  await stockDrawer.getByLabel('实盘总吨数', { exact: true }).fill('1.6');
+  await expect(stockDrawer.getByTestId('cycle-weight-source')).toContainText('手工填写');
+  await stockDrawer.getByLabel('实盘包数', { exact: true }).fill('4');
+  await expect(stockDrawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.6000');
+  await stockDrawer.getByRole('button', { name: '保存实盘', exact: true }).click();
+  await expect(stockDrawer).toHaveCount(0);
+  await expect(rowStock.getByTestId('cycle-line-weight-source')).toHaveText('手工填写');
+  // 重开已存值视为手填：初始化不覆盖、改包数不重算；显式恢复默认后按包数重算。
+  await rowStock.getByRole('button', { name: '修改', exact: true }).click();
+  const reopenStock = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+  await expect(reopenStock.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.6000');
+  await reopenStock.getByLabel('实盘包数', { exact: true }).fill('4');
+  await expect(reopenStock.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.6000');
+  await reopenStock.getByTestId('cycle-weight-restore').click();
+  await expect(reopenStock.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.2000');
+  await reopenStock.getByLabel('实盘包数', { exact: true }).fill('5');
+  await expect(reopenStock.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5000');
+  await reopenStock.getByRole('button', { name: '保存实盘', exact: true }).click();
+  await expect(reopenStock).toHaveCount(0);
+  await expect(rowStock.getByTestId('cycle-line-weight-source')).toHaveText('按比例建议');
   await expect(rowStock.getByTestId('cycle-line-status')).toHaveText('有差异');
 
   await expect(kpi.getByTestId('cycle-kpi-progress-value')).toHaveText(/3 \/ 3\s*行/);
@@ -288,6 +320,8 @@ test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留�
   await expect(row).toContainText(`D-${suffix}`);
   await expect(row).toContainText('优等品');
   await expect(row).toContainText('305.5 kg');
+  // P19：商品型号完整可读（换行显示，不截断身份）。
+  await expect(row).toContainText('1.5dtex * 38mm');
 
   const drawer = await openReading(page, row, '逐桶件数');
   await expect(drawer).toContainText('桶键（只读）');
@@ -354,6 +388,102 @@ test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留�
   await expect(page.getByRole('columnheader', { name: '状态' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '操作' })).toBeVisible();
   console.log('P6_4_WEB_CYCLE_DETAIL_BUCKET', JSON.stringify({ count: count.number }));
+});
+
+test('P19 循环连续录入跨页：51 行第 1 页末项保存→第 2 页未盘定位，整单 0 才提示', async ({ page }) => {
+  test.setTimeout(300000);
+  await openApp(page);
+  const db = e2eDatabase();
+  let countId: string | undefined;
+  try {
+    const suffix = randomUUID().slice(0, 8);
+    const warehouseCode = `CC51-${suffix}`;
+    const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+    await db.run(
+      'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+      [warehouseCode, `循环51仓-${suffix}`],
+    );
+    const productCodes: string[] = [];
+    for (let index = 1; index <= 51; index += 1) {
+      const code = `CC51-${suffix}-${String(index).padStart(2, '0')}`;
+      productCodes.push(code);
+      await db.run(
+        `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible)
+         VALUES(?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,1)`,
+        [code, randomUUID(), owner, `循环51商品-${index}`],
+      );
+      await insertStockCell(db, { warehouseCode, ownerCode: owner, productCode: code, packages: 2, tonnes: 0.6 });
+    }
+    const created = await post(page, '/cycle-counts', {
+      warehouseCode,
+      inventoryLayer: 'aggregate',
+      cycleType: 'monthly',
+      scopeKind: 'products',
+      productCodes,
+    });
+    expect(created.status()).toBe(200);
+    const count = (await created.json()).data as { id: string; number: string };
+    countId = count.id;
+    const initial = await page.request.get(`/api/v1/cycle-counts/${count.id}/lines?page=1&pageSize=200`);
+    const items = (await initial.json()).data.items as Array<{
+      ownerCode: string;
+      productCode: string;
+      productName: string;
+    }>;
+    expect(items).toHaveLength(51);
+    // 前置：录完前 49 行；第 1 页（50 行）只剩第 50 行未盘，第 51 行在第 2 页。
+    for (const line of items.slice(0, 49)) {
+      const response = await page.request.put(`/api/v1/cycle-counts/${count.id}/readings`, {
+        headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+        data: {
+          ownerCode: line.ownerCode,
+          productCode: line.productCode,
+          actual: { packages: 1, weightGrams: 300000 },
+          expectedRevision: 0,
+          weightSource: 'manual',
+        },
+      });
+      expect(response.status()).toBe(200);
+    }
+    const row50 = items[49]!;
+    const row51 = items[50]!;
+    await page.goto(`/cycle-counts/${count.id}`);
+    await expect(page.getByTestId('cycle-kpi')).toBeVisible();
+    const rows = page.locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByTestId('cycle-kpi-progress-value')).toHaveText(/49 \/ 51\s*行/);
+    await rows.filter({ hasText: row50.productName }).getByRole('button', { name: '录入', exact: true }).click();
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+    await expect(drawer).toContainText(row50.productName);
+    await drawer.getByLabel('实盘包数', { exact: true }).fill('1');
+    await expect(drawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('0.3000');
+    await drawer.getByRole('button', { name: '保存并录下一行', exact: true }).click();
+    // 第 2 页的未盘行应自动定位并打开录入抽屉；此时整单仍有未盘，不提示已完成。
+    await expect(drawer).toContainText(row51.productName);
+    await expect(page.getByText('已没有未盘行', { exact: false })).toHaveCount(0);
+    await expect(page.getByTestId('cycle-kpi-progress-value')).toHaveText(/50 \/ 51\s*行/);
+    await expect(page.locator('.ant-segmented-item-selected')).toContainText('未盘');
+    await expect(rows).toHaveCount(1);
+    await drawer.getByLabel('实盘包数', { exact: true }).fill('1');
+    await drawer.getByRole('button', { name: '保存并录下一行', exact: true }).click();
+    await expect(page.getByText('已没有未盘行', { exact: false })).toBeVisible();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId('cycle-kpi-progress-value')).toHaveText(/51 \/ 51\s*行/);
+    await expect(page.getByTestId('cycle-line-filter')).toContainText('未盘');
+  } finally {
+    if (countId) {
+      const head = (await (await page.request.get(`/api/v1/cycle-counts/${countId}`)).json()).data as {
+        status: string;
+        revision: number;
+      };
+      if (head.status === 'counting')
+        await post(page, `/cycle-counts/${countId}/void`, {
+          expectedRevision: head.revision,
+          reason: 'P19 循环连续录入用例收尾',
+        }).catch(() => {});
+    }
+    await db.close();
+  }
 });
 
 test('循环盘点详情：404 结果态提供返回列表入口', async ({ page }) => {

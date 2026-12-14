@@ -20,6 +20,7 @@ import {
   cycleQuery,
   patchCycleSearch,
   readCycleList,
+  type CycleListState,
 } from './list-params';
 import { CycleChips } from './query-chips';
 import { CycleCountSchedule } from './schedule';
@@ -62,7 +63,12 @@ export function CycleCountList() {
       cycleType: values.cycleType,
       page: '1',
     });
-  const applyAdvanced = (values: { dateFrom?: string; dateTo?: string; keyword?: string }) =>
+  const applyAdvanced = (values: {
+    dateFrom?: string;
+    dateTo?: string;
+    keyword?: string;
+    filter?: CycleListState['filter'];
+  }) =>
     change({ ...values, page: '1' });
 
   const errorInfo = query.error ? friendlyError(query.error) : undefined;

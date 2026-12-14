@@ -1,4 +1,4 @@
-import { stocktakeCopy } from '@wms/contracts';
+import { STOCKTAKE_MAX_PRODUCTS, stocktakeCopy } from '@wms/contracts';
 
 /**
  * P17 库存盘点页文案（列表/新建/详情）。
@@ -65,10 +65,21 @@ export const stocktakePageCopy = {
     statusGain: '有差异 · 盘盈',
     zeroBook: '零账面',
     zeroBookHint: '盘点开始时账面为 0；实盘大于 0 记为盘盈。',
+    weightEstimated: '按比例建议',
+    weightManual: '手工填写',
+    locateUnrecorded: '定位未盘',
     truncated: (shown: number, total: number) => `仅显示前 ${shown} 行，共 ${total} 行`,
   },
   reading: {
     saveAndNext: '保存并录下一行',
+    restoreDefault: '恢复默认',
+    weightSourceLabel: '重量来源',
+    weightEstimated: '按比例建议（可手工覆盖）',
+    weightManual: '手工填写',
+    weightSaved: '保留上次保存值，不自动覆盖；改包数不会重算，可用「恢复默认」重新折算。',
+    tonnesHint: '明盘聚合层按账面比例建议吨数（四舍五入到 0.0001 吨），手工修改后更改包数不会覆盖；零账面、盲盘、半包/拆包与发现行须手工填写实际重量。',
+    tonnesManualHint: '零账面、盲盘、半包/拆包与发现行不按比例折算；请手工填写实际重量。',
+    noSuggestion: '当前行不提供比例建议，请手工填写实际重量。',
     zeroTitle: '确认整批清空？',
     zeroPackages: (book: number) => `实盘包数为 0，而盘点开始时为 ${book} 包；确认实物已全部清空。`,
     zeroWeight: '实盘吨数为 0，而盘点开始时大于 0；确认实物已全部清空。',
@@ -99,7 +110,7 @@ export const stocktakePageCopy = {
     scopeLabel: '盘点范围',
     scopeAll: '全部商品',
     scopeProducts: '指定商品',
-    scopeAllHint: '不选商品时盘点该仓全部库存行；指定商品最多 100 个，零库存也生成零库存盘点行。',
+    scopeAllHint: `不选商品时盘点该仓全部库存行；指定商品最多 ${STOCKTAKE_MAX_PRODUCTS} 个，零库存也生成零库存盘点行。`,
     impactTitle: '开始后暂停整仓库存变动',
     impactDescription: '该仓暂停入库确认、出库确认、调整与撤销；其他仓库、现场扫码和补传不受影响。',
     checkTitle: '开始前核对',

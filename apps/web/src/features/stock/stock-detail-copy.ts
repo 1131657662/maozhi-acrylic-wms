@@ -69,6 +69,13 @@ export const stockDetailCopy = {
     `分布在 ${warehouses} 个仓库 · ${packages} 包 / ${tonnes} 吨 · 数据截至 ${asOf}`,
   productOwner: (owner: string) => `货主：${owner}`,
   productOwnerOnly: (owner: string) => `货主 ${owner}`,
+  productScopeWarehouseUnknown: '所选仓库',
+  productScope: (warehouseName: string | undefined, ownerCount: number) => {
+    const parts: string[] = [];
+    if (warehouseName) parts.push(`仓库：${warehouseName}`);
+    if (ownerCount > 0) parts.push(`货主 ${ownerCount} 个`);
+    return `当前只看：${parts.join(' · ')}（KPI 与列表均按此范围统计）`;
+  },
   warehouseFilter: '筛选仓库',
   allWarehouses: '全部仓库',
   ownerFilter: '货主',

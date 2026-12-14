@@ -179,3 +179,10 @@ test('P17 新建盘点：1440 两列/1280 单列、确认抽屉 Esc 与未保存
     await db.close();
   }
 });
+
+test('P19 新建盘点：指定商品上限文案统一为 200', async ({ page }) => {
+  await page.goto('/stocktakes/new');
+  await expect(page.getByText(/指定商品最多 200 个/)).toBeVisible();
+  await expect(page.getByText(/指定商品最多 100 个/)).toHaveCount(0);
+  await expect(page.getByText(/最多 100 个/)).toHaveCount(0);
+});

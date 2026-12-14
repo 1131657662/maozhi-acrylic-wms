@@ -1,8 +1,13 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Segmented, Tag, Typography } from 'antd';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
-import { tonnes, type CycleCountLine, type CycleCountRow } from '@wms/contracts';
+import {
+  tonnes,
+  type CycleCountLine,
+  type CycleCountRow,
+  type StockNextUnrecorded,
+} from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { EmptyState } from '../../components/ui';
 import { gramsToKilograms } from '../document-lines/measure-format';
@@ -12,6 +17,12 @@ import { cycleCountKeys } from './keys';
 import { signedPackages, signedTonnes, cyclePageCopy as copy } from './copy';
 
 const PAGE_SIZES = [20, 50, 100, 200];
+type LinesData = {
+  items: CycleCountLine[];
+  total: number;
+  filteredTotal: number;
+  nextUnrecorded: StockNextUnrecorded | null;
+};
 
 function statusText(line: CycleCountLine): string {
   if (!line.actual) return copy.detail.statusUnrecorded;
@@ -59,11 +70,15 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
       dataIndex: 'productName',
       width: 148,
       fixed: 'left',
-      ellipsis: { showTitle: false },
       render: (_, row) => (
-        <span>
+        <span style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
           {row.productName}
-          {row.productModel ? ` · ${row.productModel}` : ''}
+          {row.productModel && (
+            <>
+              <br />
+              {row.productModel}
+            </>
+          )}
         </span>
       ),
     },
@@ -93,7 +108,22 @@ function aggregateColumns(onEdit: (line: CycleCountLine) => void, editable: bool
       dataIndex: 'actual',
       width: 92,
       align: 'right',
-      render: (_, row) => (row.actual ? tonnes(row.actual.weightGrams) : '—'),
+      render: (_, row) =>
+        row.actual ? (
+          <span>
+            <span>{tonnes(row.actual.weightGrams)}</span>
+            {(row.weightSource === 'estimated' || row.weightSource === 'manual') && (
+              <>
+                <br />
+                <Typography.Text type="secondary" data-testid="cycle-line-weight-source">
+                  {row.weightSource === 'estimated' ? copy.detail.weightEstimated : copy.detail.weightManual}
+                </Typography.Text>
+              </>
+            )}
+          </span>
+        ) : (
+          '—'
+        ),
     },
     {
       title: '差异（包 / 吨）',
@@ -140,11 +170,15 @@ function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean
       dataIndex: 'productName',
       width: 180,
       fixed: 'left',
-      ellipsis: { showTitle: false },
       render: (_, row) => (
-        <span>
+        <span style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
           {row.productName}
-          {row.productModel ? ` · ${row.productModel}` : ''}
+          {row.productModel && (
+            <>
+              <br />
+              {row.productModel}
+            </>
+          )}
         </span>
       ),
     },
@@ -225,8 +259,16 @@ function bucketColumns(onEdit: (line: CycleCountLine) => void, editable: boolean
 
 export type CycleLineFilter = 'all' | 'unrecorded' | 'changed';
 
-function sameLine(a: CycleCountLine, b: CycleCountLine) {
-  return lineKey(a) === lineKey(b);
+/** P19：服务端整单下一未盘定位与当前行身份匹配（聚合层按货主+商品，桶层按完整桶键）。 */
+function matchesNextUnrecorded(row: CycleCountLine, next: StockNextUnrecorded): boolean {
+  if (row.ownerCode !== next.ownerCode || row.productCode !== next.productCode) return false;
+  if (next.layer !== 'bucket') return true;
+  if (!row.bucket) return false;
+  return (
+    (row.bucket.batchId ?? null) === (next.batchId ?? null) &&
+    (row.bucket.grade ?? null) === (next.grade ?? null) &&
+    row.bucket.pieceWeightGrams === next.pieceWeightGrams
+  );
 }
 
 export function CycleCountLines({
@@ -239,11 +281,11 @@ export function CycleCountLines({
   editable: boolean;
 }) {
   const { message } = App.useApp();
+  const client = useQueryClient();
   const [params, setParams] = useState({ page: '1', pageSize: '50' });
   const [filter, setFilter] = useState<CycleLineFilter>('all');
-  const query = useQuery(
-    cycleCountKeys.lines(id, { ...params, ...(filter === 'all' ? {} : { filter }) }),
-  );
+  const queryParams = { ...params, ...(filter === 'all' ? {} : { filter }) };
+  const query = useQuery(cycleCountKeys.lines(id, queryParams));
   const [editing, setEditing] = useState<CycleCountLine | null>(null);
   if (query.error) return <RequestError error={query.error} retry={query.refetch} />;
   const bucket = row.inventoryLayer === 'bucket';
@@ -259,6 +301,11 @@ export function CycleCountLines({
           {copy.detail.linesShown(shown, row.lineCount, unit)}
         </Typography.Text>
       </span>
+      {editable && (
+        <Button size="small" type="link" data-testid="cycle-locate-unrecorded" onClick={locateUnrecorded}>
+          {copy.detail.locateUnrecorded}
+        </Button>
+      )}
       <span data-testid="cycle-line-filter">
         <Segmented
           size="small"
@@ -276,24 +323,54 @@ export function CycleCountLines({
       </span>
     </div>
   );
-  function advance(from: CycleCountLine) {
-    const index = rows.findIndex((line) => sameLine(line, from));
-    const ordered = [...rows.slice(index + 1), ...rows.slice(0, Math.max(index, 0))];
-    const next = ordered.find((line) => !line.actual && !sameLine(line, from));
-    if (next) {
-      setEditing(next);
-      return;
-    }
-    setEditing(null);
+  function locateUnrecorded() {
     setFilter('unrecorded');
-    void message.info(copy.detail.nextMissing);
+    setParams((prev) => ({ ...prev, page: '1' }));
   }
-  function afterSave(advanceRequested: boolean) {
+  /**
+   * P19（P19_SPEC §4.7.8）：保存后按服务端返回的整单 `nextUnrecorded` 判断下一行；
+   * 本页找不到时切到「未盘」筛选第 1 页并重新获取；仅整单 remaining=0 才提示无未盘行。
+   */
+  async function afterSave(advanceRequested: boolean) {
     if (!advanceRequested || !editing) {
       setEditing(null);
       return;
     }
-    advance(editing);
+    setEditing(null);
+    const pageSize = params.pageSize;
+    let currentData = client.getQueryData<LinesData>(cycleCountKeys.lines(id, queryParams).queryKey);
+    // 缓存若仍是保存前数据（下一未盘仍是刚保存的行），显式重新获取后再判断。
+    if (
+      !currentData ||
+      (currentData.nextUnrecorded &&
+        matchesNextUnrecorded(editing, currentData.nextUnrecorded) &&
+        !editing.actual)
+    ) {
+      currentData = (await query.refetch()).data ?? currentData;
+    }
+    if (!currentData) {
+      void message.error('读取下一未盘行失败，请重试');
+      return;
+    }
+    const next = currentData.nextUnrecorded;
+    if (!next) {
+      setFilter('unrecorded');
+      setParams((prev) => ({ ...prev, page: '1' }));
+      void message.info(copy.detail.nextMissing);
+      return;
+    }
+    const inPage = currentData.items.find((line) => matchesNextUnrecorded(line, next));
+    if (inPage) {
+      setEditing(inPage);
+      return;
+    }
+    setFilter('unrecorded');
+    setParams({ page: '1', pageSize });
+    const nextKey = cycleCountKeys.lines(id, { page: '1', pageSize, filter: 'unrecorded' });
+    const nextData = client.getQueryData<LinesData>(nextKey.queryKey) ?? (await client.fetchQuery(nextKey));
+    if (!nextData) return;
+    const target = nextData.items.find((line) => matchesNextUnrecorded(line, next)) ?? nextData.items[0];
+    if (target) setEditing(target);
   }
   return (
     <>

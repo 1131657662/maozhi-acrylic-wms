@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Button, Drawer, Form, Space } from 'antd';
 import { ProForm, ProFormDigit } from '@ant-design/pro-components';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
@@ -10,14 +10,15 @@ import { RequestError } from '../../components/RequestError';
 import { request } from '../../api/client';
 import { cycleLineKeyPath, useSaveCycleReading } from './keys';
 import { cyclePageCopy as copy } from './copy';
+import {
+  estimatedWeightGrams,
+  submitWeightSource,
+  type WeightMode,
+} from '../stocktake/weight-estimate';
 
 interface Values {
   packages: number;
   tonnes: number;
-}
-
-function roundTo100Grams(grams: number): number {
-  return Math.round(grams / 100) * 100;
 }
 
 export function CycleReadingDrawer({
@@ -38,14 +39,46 @@ export function CycleReadingDrawer({
   const lock = useSubmitLock();
   const save = useSaveCycleReading();
   useFormErrors(save.error, form);
-  const [tonnesEdited, setTonnesEdited] = useState(false);
   const packages = Form.useWatch('packages', form);
-  useEffect(() => {
-    if (tonnesEdited || packages === undefined || packages === null) return;
-    if (current.snapshot.packages === 0) return;
-    const grams = roundTo100Grams((current.snapshot.weightGrams / current.snapshot.packages) * Number(packages));
-    form.setFieldValue('tonnes', Number(gramsToTonnes(grams).toFixed(4)));
-  }, [packages, tonnesEdited, current.snapshot, form]);
+  // P19：聚合层明盘按账面比例建议（100 克舍入）；零账面不折算，必须手工填写实际重量。
+  const canSuggest = current.snapshot.packages > 0;
+  const [mode, setMode] = useState<WeightMode>(() =>
+    line.actual ? 'manual' : line.snapshot.packages > 0 ? 'auto' : 'manual',
+  );
+  // 重开已存值视为手填：初始化不覆盖保存吨数；只有显式「恢复默认」才重新折算。
+  const [touched, setTouched] = useState(false);
+  function suggestedTonnes(value: unknown): number | undefined {
+    const count = Number(value);
+    if (value === undefined || value === null || !Number.isInteger(count) || count < 0) return undefined;
+    const grams = estimatedWeightGrams(
+      current.snapshot.weightGrams,
+      current.snapshot.packages,
+      count,
+    );
+    return grams === null ? undefined : gramsToTonnes(grams);
+  }
+  function restoreDefault() {
+    const next = suggestedTonnes(form.getFieldValue('packages'));
+    if (next === undefined) return;
+    setMode('estimated');
+    setTouched(true);
+    form.setFieldValue('tonnes', next);
+    draft.change();
+  }
+  function onValuesChange(changed: Record<string, unknown>) {
+    if ('packages' in changed) {
+      setTouched(true);
+      if (mode !== 'manual') {
+        const next = suggestedTonnes(changed.packages);
+        if (next !== undefined) form.setFieldValue('tonnes', next);
+      }
+    }
+    if ('tonnes' in changed) {
+      setMode('manual');
+      setTouched(true);
+    }
+    draft.change();
+  }
   async function refresh() {
     try {
       setCurrent(await request(cycleLineKeyPath(id, line), cycleCountLineSchema));
@@ -65,6 +98,7 @@ export function CycleReadingDrawer({
           productCode: line.productCode,
           actual: { packages: Number(values.packages), weightGrams: tonnesDeltaToGrams(Number(values.tonnes)) },
           expectedRevision: current.revision,
+          weightSource: submitWeightSource(mode, touched, current.weightSource),
         },
       });
       draft.saved();
@@ -75,6 +109,19 @@ export function CycleReadingDrawer({
       return false;
     }
   }
+  const sourceText =
+    mode !== 'manual'
+      ? copy.reading.weightSourceEstimated
+      : !touched && current.weightSource === 'estimated'
+        ? copy.reading.weightSaved
+        : copy.reading.weightSourceManual;
+  const packagesCount = Number(packages);
+  const canRestore =
+    canSuggest &&
+    packages !== undefined &&
+    packages !== null &&
+    Number.isInteger(packagesCount) &&
+    packagesCount >= 0;
   return (
     <Drawer
       open
@@ -109,10 +156,7 @@ export function CycleReadingDrawer({
       )}
       <ProForm<Values>
         form={form}
-        onValuesChange={(changed) => {
-          draft.change();
-          if ('tonnes' in changed) setTonnesEdited(true);
-        }}
+        onValuesChange={(changed) => onValuesChange(changed as Record<string, unknown>)}
         onFinish={(values) => lock.run(() => submit(values))}
         loading={lock.busy || save.isPending}
         disabled={lock.busy || save.isPending}
@@ -155,8 +199,27 @@ export function CycleReadingDrawer({
           label={copy.reading.tonnes}
           rules={[{ required: true, message: copy.reading.tonnesRequired }]}
           fieldProps={{ min: 0, max: 99_999_999.9999, precision: 4, step: 0.0001 }}
-          extra="吨数默认按系统比例折算并可手工覆盖；零库存必须明确填 0。"
+          extra={canSuggest ? copy.reading.tonnesHint : copy.reading.tonnesManualHint}
         />
+        <div
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBlockEnd: 12 }}
+          data-testid="cycle-weight-source"
+        >
+          <span>
+            {copy.reading.weightSourceLabel}：{sourceText}
+          </span>
+          {canSuggest && (
+            <Button
+              size="small"
+              type="link"
+              data-testid="cycle-weight-restore"
+              disabled={lock.busy || save.isPending || !canRestore}
+              onClick={restoreDefault}
+            >
+              {copy.reading.restoreDefault}
+            </Button>
+          )}
+        </div>
       </ProForm>
     </Drawer>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
-import { Alert, App, Col, Drawer, Form, Row, Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, App, Button, Col, Drawer, Form, Modal, Row, Typography } from 'antd';
 import {
   ProForm,
   ProFormDatePicker,
@@ -16,6 +17,8 @@ import {
   type ExceptionPackageRow,
 } from '@wms/contracts';
 import { MasterSelect } from '../master-data/select';
+import { useMasterItem } from '../master-data/use-master-item';
+import { batchKeys } from '../master-data/batches/use-batches';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
@@ -56,10 +59,26 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
   const create = useCreateExceptionPackage();
   const { message } = App.useApp();
   const [open, setOpen] = useState(true);
+  const [review, setReview] = useState<Values | null>(null);
   const ownerCode = Form.useWatch('ownerCode', form);
   const productCode = Form.useWatch('productCode', form);
   const batchId = Form.useWatch('batchId', form);
   const reason = Form.useWatch('reason', form);
+  const owner = useMasterItem('owners', review?.ownerCode);
+  const warehouse = useMasterItem('warehouses', review?.warehouseCode);
+  const product = useMasterItem('products', review?.productCode);
+  const productId = product.data?.id;
+  const batchQuery = useQuery({
+    ...batchKeys.list({
+      owner: review?.ownerCode ? [review.ownerCode] : [],
+      ...(productId ? { productId } : {}),
+      status: 'all',
+      pageSize: 200,
+    }),
+    enabled: Boolean(review?.ownerCode && productId && review?.batchId),
+    staleTime: 60_000,
+  });
+  const batchNo = batchQuery.data?.items.find((batch) => batch.id === review?.batchId)?.batchNo;
   async function submit(values: Values) {
     try {
       const created: ExceptionPackageRow = await create.mutateAsync({
@@ -86,6 +105,18 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
     setOpen(false);
     void draft.leave(onClose);
   }
+  function confirmReview() {
+    if (!review) return;
+    const values = review;
+    setReview(null);
+    void lock.run(() => submit(values));
+  }
+  const reviewDate = review ? businessDateText(review.businessDate) : undefined;
+  const reviewProduct = product.data
+    ? `${product.data.name}${product.data.model ? ` · ${product.data.model}` : ''}`
+    : '—';
+  const reviewBatch = review?.batchId ? (batchNo ?? '所选批次') : copy.reviewUnbatched;
+  const reviewGrade = review?.batchId ? review.grade?.trim() || copy.reviewUngraded : copy.reviewUngraded;
   return (
     <Drawer
       open={open}
@@ -102,7 +133,7 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
         form={form}
         layout="vertical"
         onValuesChange={draft.change}
-        onFinish={(values) => lock.run(() => submit(values))}
+        onFinish={(values) => setReview(values)}
         loading={lock.busy || create.isPending}
         disabled={lock.busy || create.isPending}
         initialValues={{ businessDate: dayjs(shanghaiToday()) }}
@@ -211,6 +242,79 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
           fieldProps={{ maxLength: 500, rows: 3, showCount: true }}
         />
       </ProForm>
+      <Modal
+        open={review !== null}
+        title={copy.reviewTitle}
+        onCancel={() => setReview(null)}
+        footer={[
+          <Button key="cancel" onClick={() => setReview(null)} disabled={lock.busy || create.isPending}>
+            {copy.reviewCancel}
+          </Button>,
+          <Button
+            key="confirm"
+            type="primary"
+            loading={lock.busy || create.isPending}
+            onClick={confirmReview}
+          >
+            {copy.reviewConfirm}
+          </Button>,
+        ]}
+      >
+        <div data-testid="exception-review">
+          {review && (
+            <>
+              <dl
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'max-content minmax(0, 1fr)',
+                  gap: `${spacing[8]} ${spacing[16]}`,
+                  marginBlock: 0,
+                }}
+              >
+                <dt>{copy.reviewOwner}</dt>
+                <dd data-testid="exception-review-owner" style={{ margin: 0 }}>
+                  {owner.data?.name ?? '—'}
+                </dd>
+                <dt>{copy.reviewWarehouse}</dt>
+                <dd data-testid="exception-review-warehouse" style={{ margin: 0 }}>
+                  {warehouse.data?.name ?? '—'}
+                </dd>
+                <dt>{copy.reviewProduct}</dt>
+                <dd data-testid="exception-review-product" style={{ margin: 0 }}>
+                  {reviewProduct}
+                </dd>
+                <dt>{copy.reviewBatch}</dt>
+                <dd data-testid="exception-review-batch" style={{ margin: 0 }}>
+                  {reviewBatch}
+                </dd>
+                <dt>{copy.reviewGrade}</dt>
+                <dd data-testid="exception-review-grade" style={{ margin: 0 }}>
+                  {reviewGrade}
+                </dd>
+                <dt>{copy.reviewPackages}</dt>
+                <dd data-testid="exception-review-packages" style={{ margin: 0 }}>
+                  {Number(review.packages)}
+                </dd>
+                <dt>{copy.reviewReason}</dt>
+                <dd data-testid="exception-review-reason" style={{ margin: 0 }}>
+                  {review.reason ? exceptionPackageReasonLabels[review.reason] : '—'}
+                </dd>
+                <dt>{copy.reviewDate}</dt>
+                <dd data-testid="exception-review-date" style={{ margin: 0 }}>
+                  {reviewDate ?? '—'}
+                </dd>
+                <dt>{copy.reviewRemark}</dt>
+                <dd data-testid="exception-review-remark" style={{ margin: 0, overflowWrap: 'anywhere' }}>
+                  {review.remark?.trim() || copy.reviewNoRemark}
+                </dd>
+              </dl>
+              <Typography.Paragraph type="secondary" style={{ marginBlockStart: spacing[16], marginBlockEnd: 0 }}>
+                {copy.reviewHint}
+              </Typography.Paragraph>
+            </>
+          )}
+        </div>
+      </Modal>
     </Drawer>
   );
 }

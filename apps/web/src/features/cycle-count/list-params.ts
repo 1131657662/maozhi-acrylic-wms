@@ -1,6 +1,7 @@
 import {
   businessDateSchema,
   cycleCountLayerSchema,
+  cycleCountReadingFilterSchema,
   cycleCountStatusSchema,
   cycleTypeSchema,
 } from '@wms/contracts';
@@ -14,11 +15,13 @@ export const CYCLE_FILTER_KEYS = [
   'dateFrom',
   'dateTo',
   'keyword',
+  'filter',
 ] as const;
 
 export type CycleTab = 'all' | 'counting' | 'completed' | 'voided';
 export type CycleLayer = 'aggregate' | 'bucket';
 export type CycleType = 'weekly' | 'monthly' | 'quarterly';
+export type CycleReadingFilter = 'all' | 'unrecorded' | 'changed';
 
 export interface CycleListState {
   tab: CycleTab;
@@ -28,6 +31,7 @@ export interface CycleListState {
   dateFrom?: string;
   dateTo?: string;
   keyword?: string;
+  filter: CycleReadingFilter;
   filtered: boolean;
   page: number;
   pageSize: number;
@@ -54,6 +58,10 @@ function keywordValue(value: string | null): string | undefined {
   return keyword && keyword.length <= 80 ? keyword : undefined;
 }
 
+function readingFilterValue(value: string | null): CycleReadingFilter {
+  return cycleCountReadingFilterSchema.safeParse(value).success ? (value as CycleReadingFilter) : 'all';
+}
+
 function warehouseValue(value: string | null): string | undefined {
   const code = value?.trim();
   return code && code.length <= 80 ? code : undefined;
@@ -77,6 +85,7 @@ export function readCycleList(search: URLSearchParams): CycleListState {
   const dateFrom = dateValue(search.get('dateFrom'));
   const dateTo = dateValue(search.get('dateTo'));
   const keyword = keywordValue(search.get('keyword'));
+  const filter = readingFilterValue(search.get('filter'));
   return {
     tab: statusValue(search.get('status')),
     warehouseCode,
@@ -85,7 +94,10 @@ export function readCycleList(search: URLSearchParams): CycleListState {
     dateFrom,
     dateTo,
     keyword,
-    filtered: Boolean(warehouseCode || inventoryLayer || cycleType || dateFrom || dateTo || keyword),
+    filter,
+    filtered: Boolean(
+      warehouseCode || inventoryLayer || cycleType || dateFrom || dateTo || keyword || filter !== 'all',
+    ),
     page: pageValue(search.get('page')),
     pageSize: pageSizeValue(search.get('pageSize')),
   };
@@ -104,6 +116,7 @@ export function cycleQuery(state: CycleListState): Record<string, string> {
   if (state.dateFrom) params.dateFrom = state.dateFrom;
   if (state.dateTo) params.dateTo = state.dateTo;
   if (state.keyword) params.keyword = state.keyword;
+  if (state.filter !== 'all') params.filter = state.filter;
   return params;
 }
 

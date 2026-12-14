@@ -69,6 +69,17 @@ export function CycleChips(props: {
     ...(state.keyword
       ? [{ key: 'keyword', text: copy.chipKeyword(state.keyword), remove: { keyword: undefined } }]
       : []),
+    ...(state.filter !== 'all'
+      ? [
+          {
+            key: 'reading',
+            text: copy.chipReading(
+              state.filter === 'unrecorded' ? copy.filterReadingUnrecorded : copy.filterReadingChanged,
+            ),
+            remove: { filter: undefined },
+          },
+        ]
+      : []),
   ];
   if (chips.length === 0) return null;
   return (

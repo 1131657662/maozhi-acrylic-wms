@@ -119,7 +119,10 @@ export function OverviewGroups({
           <OverviewGroupTable groups={groups} totalGrams={totalGrams} onCompose={onCompose} />
         </div>
       ) : (
-        <div data-testid={gridTestId} style={styles.grid}>
+        <div
+          data-testid={gridTestId}
+          style={groups.length <= 2 ? styles.gridAdaptive : styles.grid}
+        >
           {groups.map((group) => (
             <OverviewGroupCard key={group.code} group={group} totalGrams={totalGrams} onCompose={onCompose} />
           ))}
@@ -201,15 +204,18 @@ function OverviewGroupCard({
 
 function GapTag({ group }: { group: OverviewGroupView }) {
   if (group.gapCount <= 0) return null;
+  const href = `${group.queryHref}${group.queryHref.includes('?') ? '&' : '?'}planGap=1`;
   return (
-    <Tooltip
-      title={`${overviewCopy.gapDetail(group.gap.packages, tonnes(group.gap.weightGrams))}；${overviewCopy.gapGuide}`}
-      trigger={['hover', 'focus']}
-    >
-      <Tag color="error" tabIndex={0} data-testid="overview-group-gap">
-        {overviewCopy.gapTag(group.gapCount)}
-      </Tag>
-    </Tooltip>
+    <Link to={href} data-testid="overview-group-gap-link">
+      <Tooltip
+        title={`${overviewCopy.gapDetail(group.gap.packages, tonnes(group.gap.weightGrams))}；${overviewCopy.gapGuide}`}
+        trigger={['hover', 'focus']}
+      >
+        <Tag color="error" tabIndex={0} data-testid="overview-group-gap" style={{ cursor: 'pointer' }}>
+          {overviewCopy.gapTag(group.gapCount)}
+        </Tag>
+      </Tooltip>
+    </Link>
   );
 }
 
@@ -367,6 +373,13 @@ const styles = {
     display: 'grid',
     gap: spacing[16],
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    minWidth: 0,
+  },
+  /** P19：单货主/两货主时自适应铺满，避免卡片区留下大片空白。 */
+  gridAdaptive: {
+    display: 'grid',
+    gap: spacing[16],
+    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
     minWidth: 0,
   },
   card: { display: 'grid', gap: spacing[8], minWidth: 0 },

@@ -414,11 +414,24 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
   await page.keyboard.press('Escape');
   await create.getByLabel('区域', { exact: true }).fill('A区');
   await create.getByLabel('区域', { exact: true }).press('Tab');
+  let createPosts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/cycle-counts')
+      createPosts += 1;
+  });
   const created = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/cycle-counts',
   );
   await create.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  const review = page.locator('.ant-modal').filter({ hasText: '核对循环盘点范围' });
+  await expect(review).toBeVisible();
+  await expect(review).toContainText(freeName);
+  await expect(review).toContainText('按区域：A区');
+  await expect(review).toContainText('聚合层');
+  await expect(review).toContainText('月盘');
+  expect(createPosts).toBe(0);
+  await review.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();
   const response = await created;
   expect(response.ok()).toBe(true);
   const count = (await response.json()).data as { id: string; number: string };
@@ -444,8 +457,12 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
       request.request().method() === 'POST' && new URL(request.url()).pathname === '/api/v1/cycle-counts',
   );
   await fallback.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  const fallbackReview = page.locator('.ant-modal').filter({ hasText: '核对循环盘点范围' });
+  await expect(fallbackReview).toBeVisible();
+  await fallbackReview.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();
   expect((await rejected).status()).toBe(409);
   await expect(fallback.locator('.ant-alert-error')).toBeVisible();
+  await expect(fallback.getByTestId('cycle-create-server-conflict')).toContainText(freeName);
   await expect(fallback.getByLabel('区域', { exact: true })).toHaveValue('A区');
   await page.unroute('**/api/v1/cycle-counts?page=1&pageSize=200&status=counting');
 

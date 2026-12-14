@@ -3,11 +3,13 @@ import { expect } from '@playwright/test';
 import { test } from './list-test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { stocktakeSchema } from '@wms/contracts';
+import { publicStocktakeLinesSchema, stocktakeSchema } from '@wms/contracts';
 import { e2eDatabase, post, receipt, screenshotWidths } from './inventory-helpers';
 import { countCell, takeFor, readCount, countPreview } from './stocktake-helpers';
 import { businessFingerprint } from '../../apps/api/tests/lifecycle-fixture';
 import { injectStocktakeFailure } from '../../apps/api/tests/stocktake-fixture';
+import { insertStockCell } from '../../scripts/stock-fixture';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
 test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', async ({ page }) => {
   test.setTimeout(120000);
@@ -267,6 +269,224 @@ test('P17 盘点列表：筛选外的进行中摘要、状态页签与只看未�
         expectedRevision: take.revision,
         reason: 'P17 盘点列表用例收尾',
       }).catch(() => {});
+    await db.close();
+  }
+});
+
+test('P19 盘点连续录入跨页：21 行全仓第 1 页末项保存→定位第 2 页未盘，筛选重置页码，仅整单 0 才提示', async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  const db = e2eDatabase();
+  let take: Awaited<ReturnType<typeof takeFor>> | undefined;
+  try {
+    const suffix = randomUUID().slice(0, 8);
+    const warehouseCode = `P19-W-${suffix}`;
+    const warehouseName = `P19 连续录入仓-${suffix}`;
+    const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+    await db.run(
+      'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+      [warehouseCode, warehouseName],
+    );
+    const productCodes: string[] = [];
+    for (let index = 1; index <= 21; index += 1) {
+      const code = `P19-${suffix}-${String(index).padStart(2, '0')}`;
+      productCodes.push(code);
+      await db.run(
+        `INSERT INTO master_products(code,name,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+         VALUES(?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,?)`,
+        [code, `P19 盘点商品 ${index}`, owner],
+      );
+      await insertStockCell(db, { warehouseCode, ownerCode: owner, productCode: code, packages: 2, tonnes: 0.6 });
+    }
+    const creation = await post(page, '/stocktakes', { warehouseCode, productCodes });
+    expect(creation.status()).toBe(200);
+    take = stocktakeSchema.parse((await creation.json()).data);
+    const initial = await page.request.get(`/api/v1/stocktakes/${take.id}/lines?page=1&pageSize=200`);
+    const ordered = publicStocktakeLinesSchema.parse((await initial.json()).data).items;
+    expect(ordered).toHaveLength(21);
+    // 前置：录完前 19 行（通过读数接口），使第 1 页（20 行）只剩第 20 行未盘，第 21 行在第 2 页。
+    for (const line of ordered.slice(0, 19)) {
+      const response = await page.request.put(`/api/v1/stocktakes/${take.id}/lines/${encodeURIComponent(line.productCode)}`, {
+        headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+        data: { expectedRevision: 0, actual: { packages: 1, weightGrams: 300000 }, weightSource: 'manual' },
+      });
+      expect(response.status()).toBe(200);
+    }
+    const row20 = ordered[19]!;
+    const row21 = ordered[20]!;
+    await page.goto(`/stocktakes/${take.id}`);
+    await expect(page.getByTestId('stocktake-lines')).toBeVisible();
+    await expect(page.getByTestId('stocktake-kpi-progress')).toContainText('19 / 21');
+    const rows = page.locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(20);
+    // 筛选/「定位未盘」重置页码到第 1 页：先切到第 2 页再点未盘。
+    await page.locator('.ant-pagination-item-2').click();
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('2');
+    await page.getByTestId('stocktake-locate-unrecorded').click();
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+    await expect(page.getByTestId('stocktake-line-filter')).toContainText('未盘');
+    await page.getByTestId('stocktake-line-filter').getByText(/^全部/).click();
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+    // 第 1 页最后一项（第 20 行）保存并录下一行：整单仍有第 21 行未盘，自动切未盘筛选并定位第 2 页那一行。
+    const row20Locator = rows.filter({ hasText: row20.productCode });
+    await row20Locator.getByRole('button', { name: '录入', exact: true }).click();
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+    await expect(drawer).toContainText(row20.productName);
+    await drawer.getByLabel('实盘包数', { exact: true }).fill('1');
+    await expect(drawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('0.3000');
+    await drawer.getByRole('button', { name: '保存并录下一行', exact: true }).click();
+    await expect(drawer).toContainText(row21.productName);
+    await expect(page.getByText('已没有未盘行', { exact: false })).toHaveCount(0);
+    await expect(page.locator('.ant-segmented-item-selected')).toContainText('未盘');
+    await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(row21.productCode);
+    // 保存最后一条未盘后才提示「已没有未盘行」。
+    await drawer.getByLabel('实盘包数', { exact: true }).fill('1');
+    await drawer.getByRole('button', { name: '保存并录下一行', exact: true }).click();
+    await expect(page.getByText('已没有未盘行', { exact: false })).toBeVisible();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId('stocktake-kpi-progress')).toContainText('21 / 21');
+    await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(0);
+  } finally {
+    if (take) {
+      const detail = (await (await page.request.get(`/api/v1/stocktakes/${take.id}`)).json()).data as {
+        status: string;
+        revision: number;
+      };
+      if (detail.status === 'counting')
+        await post(page, `/stocktakes/${take.id}/void`, {
+          expectedRevision: detail.revision,
+          reason: 'P19 连续录入用例收尾',
+        }).catch(() => {});
+    }
+    await db.close();
+  }
+});
+
+test('P19 全仓盘点重量：比例建议/手改不覆盖/恢复默认/零账面手工/重开不覆盖与来源保留', async ({ page }) => {
+  test.setTimeout(240000);
+  const db = e2eDatabase();
+  let take: Awaited<ReturnType<typeof takeFor>> | undefined;
+  try {
+    const cell = await countCell(db);
+    const suffix = randomUUID().slice(0, 8);
+    const zeroCode = `P19-ZERO-${suffix}`;
+    const zeroName = `P19 零账面商品-${suffix}`;
+    await db.run(
+      `INSERT INTO master_products(code,name,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+       VALUES(?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
+      [zeroCode, zeroName],
+    );
+    const creation = await post(page, '/stocktakes', {
+      warehouseCode: cell.warehouseCode,
+      productCodes: [cell.productCode, zeroCode],
+    });
+    expect(creation.status()).toBe(200);
+    take = stocktakeSchema.parse((await creation.json()).data);
+    await page.goto(`/stocktakes/${take.id}`);
+    await expect(page.getByTestId('stocktake-lines')).toBeVisible();
+    const rows = page.locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(2);
+    const mainRow = rows.filter({ hasText: cell.productCode });
+    await mainRow.getByRole('button', { name: '录入', exact: true }).click();
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+    await drawer.getByLabel('实盘包数', { exact: true }).fill('5');
+    await expect(drawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5000');
+    await expect(drawer.getByTestId('stocktake-weight-source')).toContainText('按比例建议');
+    await drawer.getByLabel('实盘总吨数', { exact: true }).fill('1.5231');
+    await expect(drawer.getByTestId('stocktake-weight-source')).toContainText('手工填写');
+    await drawer.getByLabel('实盘包数', { exact: true }).fill('4');
+    await expect(drawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5231');
+    await drawer.getByTestId('stocktake-weight-restore').click();
+    await expect(drawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.2000');
+    await expect(drawer.getByTestId('stocktake-weight-source')).toContainText('按比例建议');
+    await drawer.getByRole('button', { name: '保存实盘', exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(mainRow.getByTestId('stocktake-line-weight-source')).toHaveText('按比例建议');
+    const saved = await page.request.get(`/api/v1/stocktakes/${take.id}/lines?page=1&pageSize=20`);
+    const savedLines = publicStocktakeLinesSchema.parse((await saved.json()).data).items;
+    const savedMain = savedLines.find((line) => line.productCode === cell.productCode)!;
+    expect(savedMain.weightSource).toBe('estimated');
+    expect(savedMain.actual).toEqual({ packages: 4, weightGrams: 1200000 });
+    // 重开已存值视为手填：初始化不覆盖，改包数不覆盖；显式恢复默认才重算。
+    await mainRow.getByRole('button', { name: '修改', exact: true }).click();
+    const reopened = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+    await expect(reopened.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.2000');
+    await expect(reopened.getByTestId('stocktake-weight-source')).toContainText('保留上次保存值');
+    await reopened.getByLabel('实盘包数', { exact: true }).fill('5');
+    await expect(reopened.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.2000');
+    await reopened.getByTestId('stocktake-weight-restore').click();
+    await expect(reopened.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5000');
+    await reopened.getByRole('button', { name: '保存实盘', exact: true }).click();
+    await expect(reopened).toHaveCount(0);
+    await expect(mainRow.getByTestId('stocktake-line-weight-source')).toHaveText('按比例建议');
+    // 零账面行不显示建议/恢复默认，必须手工填写实际重量。
+    const zeroRow = rows.filter({ hasText: zeroCode });
+    await zeroRow.getByRole('button', { name: '录入', exact: true }).click();
+    const zeroDrawer = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+    await zeroDrawer.getByLabel('实盘包数', { exact: true }).fill('1');
+    await expect(zeroDrawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('');
+    await expect(zeroDrawer.getByTestId('stocktake-weight-restore')).toHaveCount(0);
+    await expect(zeroDrawer.getByTestId('stocktake-weight-source')).toContainText('手工填写');
+    await zeroDrawer.getByLabel('实盘总吨数', { exact: true }).fill('0.5000');
+    await zeroDrawer.getByRole('button', { name: '保存实盘', exact: true }).click();
+    await expect(zeroDrawer).toHaveCount(0);
+    const after = await page.request.get(`/api/v1/stocktakes/${take.id}/lines?page=1&pageSize=20`);
+    const zeroLine = publicStocktakeLinesSchema
+      .parse((await after.json()).data)
+      .items.find((line) => line.productCode === zeroCode)!;
+    expect(zeroLine.weightSource).toBe('manual');
+    expect(zeroLine.actual).toEqual({ packages: 1, weightGrams: 500000 });
+  } finally {
+    if (take) {
+      const detail = (await (await page.request.get(`/api/v1/stocktakes/${take.id}`)).json()).data as {
+        status: string;
+        revision: number;
+      };
+      if (detail.status === 'counting')
+        await post(page, `/stocktakes/${take.id}/void`, {
+          expectedRevision: detail.revision,
+          reason: 'P19 盘点重量用例收尾',
+        }).catch(() => {});
+    }
+    await db.close();
+  }
+});
+
+test('P19 盘点列表 1280：作废摘要换行可读、不挤压溢出，页面零横滚', async ({ page }) => {
+  test.setTimeout(120000);
+  const db = e2eDatabase();
+  try {
+    const cell = await countCell(db);
+    const take = await takeFor(page, cell.warehouseCode);
+    const voided = await post(page, `/stocktakes/${take.id}/void`, {
+      expectedRevision: take.revision,
+      reason: '现场暂停，保留本次实盘记录；跨日未完成盘点按作废处理并已核对库存',
+    });
+    expect(voided.status()).toBe(200);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/stocktakes?keyword=${take.number}`);
+    const row = page.getByRole('row').filter({ hasText: take.number }).first();
+    const summary = row.getByTestId('stocktake-void-summary');
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText('作废：');
+    await expect(summary).toContainText('现场暂停，保留本次实盘记录');
+    const metrics = await summary.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        width: element.getBoundingClientRect().width,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        whiteSpace: style.whiteSpace,
+      };
+    });
+    expect(metrics.whiteSpace).toBe('normal');
+    expect(metrics.width).toBeGreaterThan(180);
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  } finally {
     await db.close();
   }
 });

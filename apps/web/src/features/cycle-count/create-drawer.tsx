@@ -1,8 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@umijs/max';
-import { Alert, App, AutoComplete, Button, Col, Drawer, Form, Row, Typography } from 'antd';
+import { Alert, App, AutoComplete, Button, Col, Drawer, Form, Modal, Row, Typography } from 'antd';
 import {
   ProForm,
   ProFormDatePicker,
@@ -22,7 +22,7 @@ import { useMasterItem } from '../master-data/use-master-item';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
-import { request } from '../../api/client';
+import { ApiError, request } from '../../api/client';
 import { spacing } from '../../theme/design-tokens';
 import { stocktakeKeys } from '../stocktake/keys';
 import { useRoughLocationOptions } from '../stock/rough-location/use-rough-location';
@@ -69,6 +69,8 @@ export function CreateCycleCountDrawer({
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [open, setOpen] = useState(true);
+  // P19（P2-03/P2-05 相邻要求）：提交前只读核对范围，核对不建单，确认后提交。
+  const [review, setReview] = useState<Values | null>(null);
   const warehouseCode = Form.useWatch('warehouseCode', form);
   const layer = (Form.useWatch('inventoryLayer', form) as Layer | undefined) ?? 'aggregate';
   const scopeKind = (Form.useWatch('scopeKind', form) as ScopeKind | undefined) ?? 'area';
@@ -106,6 +108,14 @@ export function CreateCycleCountDrawer({
       '该仓库'
     );
   }, [conflict, warehouseCode, warehouse.data, activeTake.data, activeCycle.data]);
+  const serverConflict = create.error instanceof ApiError && create.error.status === 409;
+  useEffect(() => {
+    if (!serverConflict) return;
+    void activeTake.refetch();
+    void activeCycle.refetch();
+    // 只由服务端 409 触发一次刷新，避免依赖查询对象导致重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverConflict]);
   async function submit(values: Values) {
     try {
       const payload: CreateCycleCount = {
@@ -135,6 +145,20 @@ export function CreateCycleCountDrawer({
     setOpen(false);
     void draft.leave(onClose);
   }
+  function confirmReview() {
+    if (!review) return;
+    const values = review;
+    setReview(null);
+    void lock.run(() => submit(values));
+  }
+  const reviewDate = review ? businessDateText(review.businessDate) : undefined;
+  const reviewScope = review
+    ? review.scopeKind === 'area'
+      ? copy.scopeArea(review.scopeArea?.trim() || '—')
+      : review.scopeKind === 'sample'
+        ? copy.scopeSample(Number(review.samplePercent ?? 0))
+        : copy.scopeProducts((review.productCodes ?? []).length)
+    : '';
   return (
     <Drawer
       open={open}
@@ -165,11 +189,27 @@ export function CreateCycleCountDrawer({
       {create.error && (
         <RequestError type="error" error={create.error} description={copy.createForm.keepInput} />
       )}
+      {serverConflict && (
+        <div data-testid="cycle-create-server-conflict" style={{ marginBlockStart: spacing[8] }}>
+          <Alert
+            type="warning"
+            showIcon
+            title={copy.createForm.serverConflict(warehouse.data?.name ?? conflictName)}
+            action={
+              conflictRow ? (
+                <Link to={conflictRow.to}>
+                  <Button size="small">{copy.createForm.conflictLink}</Button>
+                </Link>
+              ) : undefined
+            }
+          />
+        </div>
+      )}
       <ProForm<Values>
         form={form}
         layout="vertical"
         onValuesChange={draft.change}
-        onFinish={(values) => lock.run(() => submit(values))}
+        onFinish={(values) => setReview(values)}
         loading={lock.busy || create.isPending}
         disabled={lock.busy || create.isPending}
         initialValues={{
@@ -323,6 +363,44 @@ export function CreateCycleCountDrawer({
           <Typography.Text type="secondary">{copy.createForm.checkLoop}</Typography.Text>
         </div>
       </ProForm>
+      <Modal
+        open={review !== null}
+        title={copy.createForm.reviewTitle}
+        onCancel={() => setReview(null)}
+        footer={[
+          <Button key="cancel" onClick={() => setReview(null)} disabled={lock.busy || create.isPending}>
+            {copy.createForm.reviewCancel}
+          </Button>,
+          <Button
+            key="confirm"
+            type="primary"
+            loading={lock.busy || create.isPending}
+            onClick={confirmReview}
+          >
+            {copy.createForm.reviewConfirm}
+          </Button>,
+        ]}
+      >
+        <div data-testid="cycle-create-review">
+          {review && (
+            <>
+              <dl className="cycle-impact-list">
+                <dt>{copy.createForm.checkWarehouse}</dt>
+                <dd>{(warehouse.data?.name ?? conflictName) || '—'}</dd>
+                <dt>{copy.createForm.checkLayer}</dt>
+                <dd>{review.inventoryLayer === 'bucket' ? copy.layerBucket : copy.layerAggregate}</dd>
+                <dt>{copy.createForm.checkCycleType}</dt>
+                <dd>{cycleTypeLabels[review.cycleType ?? 'monthly']}</dd>
+                <dt>{copy.createForm.checkScope}</dt>
+                <dd>{reviewScope}</dd>
+                <dt>{copy.createForm.businessDate}</dt>
+                <dd>{reviewDate ?? '—'}</dd>
+              </dl>
+              <Typography.Text type="secondary">{copy.createForm.reviewHint}</Typography.Text>
+            </>
+          )}
+        </div>
+      </Modal>
     </Drawer>
   );
 }
