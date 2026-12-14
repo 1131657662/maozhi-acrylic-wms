@@ -1,5 +1,20 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### P17 库存组全量改版（2026-12-14；**已按用户 2026-12-14 批准以 `--no-ff` 合并 master `828b33d4`（parents `88b75d9e` + `4b763662`）并 push；L3 R2 非全绿（仅既有 FL-09/FL-20），FL 保持 OPEN；预览按 master 重建**）
+
+P17（库存概览/查询/截止/盘点/循环/异常包 + 两详情 + 新建/盘点/循环详情，共 11 页）在分支 `codex/p17-stock-redesign`（起点 `master 88b75d9e`）完成：T1 规格与台账 → 后端读模型/截止三表/盘点循环异常包 → Web 四卡 → T9 独立验证 → T11/T29/T33 三轮 needs_revision → T28/T30/T31/T32/T34/T35/T36/T37 修复 → T38 受限第 4 轮 **pass** → T39/T39b/T39c 修 L3 R1 → L3 R2（`90f51f7d`）非全绿（仅既有 FL-09/FL-20）→ 用户接受例外并批准合并。原始数字、失败分类、隔离与三结论见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md) §5.4–§5.6、`.local/p17-test-ledger.md` §18–§20、`.local/evidence/p17-l3*/`（不进 Git）。**例外接受 ≠ L3 通过 ≠ FL 关闭；生产/设备/现场验收未做。**
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P17-1 | high（已关闭） | F-01：高级筛选「商品多选」发 `productCodes/productMode`，stock strict schema 不认，真实路由 422；聚合层/汇总/导出未支持 | **T28 `a7833657` 已修**：schema+谓词+摘要/仓库条/导出；真实路由 200；T36 补 visible/exportable 组合 |
+| AF-P17-2 | high（已关闭） | F-02：截止汇总只回 name，前端按名称首次命中解析 code、`rowKey=name`，同名或 >200 目录会点错主体 | **T28 + T30 已修**：summary 回 `ownerCode/warehouseCode/productCode`，前端按 code 做 rowKey 与单家动作；同名/目录 E2E 通过 |
+| AF-P17-3 | high（已关闭） | F-04R：截止新筛选 3 行、包/吨 InputNumber 被压成约 50px 不可用 | **T34 `c2d5d007` 已修**：两行栅格、输入区 ≥64px；stock-as-of 18/18、双尺寸截图 |
+| AF-P17-4 | high（已关闭） | F-09R：web-exports 仍断言旧「商品编码」，实际「业务编码」，4/5 failed | **T35 `85c50e84` 已修**：列元数据切 `stockExportFields` 并真实回读；web-exports 5/5 |
+| AF-P17-5 | medium（已关闭） | F-08R2：visible=false/exportable=true 时列表置 null 且导出写「未记录」，未按 exportable 导出真实值 | **T36 `6fbc2574` 已修**：visible 控列表/明细、exportable 控导出/预览；四组合 31/31；T38 pass |
+| AF-P17-6 | low（已关闭） | F-21：设计审计矩阵仍为 T23 旧版，T34/T35 截图未回写 | **T37 已修**：矩阵更新到当前 SHA，principle gap 0，low 残余 L-01…L-05 列明 |
+| AF-P17-7 | low（accepted residual） | F-03R：CSV/legacy 无历史名称来源说明（reconciliation 三表/预览已说明）；F-10 分行导出真实文件断言缺；F-14…F-20、L-01…L-05 低频/视觉 low | 记入 `P17_ACCEPTANCE` §7 残余；不阻断合并，后续 UI/测试清理 |
+| AF-P17-8 | info（FL 例外，保持 OPEN） | L3 R2 唯一失败为既有 FL-09（`list-ux-a-resize` inbound/outbound）与 FL-20（`b6i4` outbound longtask>50ms）；隔离 b6i4 2/2、list-ux 1/2 | 用户 2026-12-14 接受环境/性能阈值例外（同 P15 口径）；**FL 保持 OPEN、不改 50ms、不删断言**；证据 `.local/evidence/p17-l3-r2/` |
+
 ### P4-1 出库作业清单 + 三端共用 API 043 收口（2026-12-02；**已按用户批准合并 master：merge `ee6480f`（parents `c08029a` + `d8336b1`）；代码 HEAD `d8336b1`；origin/master 同步；合并后收尾 `codex/p4-1-closeout`（仅 docs/.dsh）**；t3 pass → t4 修 F1–F3）
 
 2026-12-02，P4-1（043 作业会话/作业项/作业事件、三端共用 7 条 API、Web 出库详情「本次作业清单」区块；作业项按条码或具体件重+件数登记、任意撤回、换包、整单保存/重开、撤回/替换痕迹；清单写入零库存/流水，发货后只读）在分支 `codex/p4-1-work-list`（起点 `master@c08029a`）收口：t1 `63dc7ad`（043/契约/API/测试）→ `9d414db`（impact-map）→ `21207d8`（docs）→ t2 `28e925c`（Web 区块/E2E/P4A-8）→ t3 独立验证与评审 **verdict=pass**（F1–F4 low）→ t4 `a5fa76f`（修 F1–F3）→ 收口 docs → **merge `ee6480f`**。验收 [P4_1_ACCEPTANCE.md](./archive/acceptance/P4_1_ACCEPTANCE.md)，实现口径 `DECISION_LOG` P4A-1…10，功能事实 `.dsh/features/work-list.md`。下表为 t3 发现与处理；**已合并 master、未写样本库、预览库 043 已应用且库存指纹未变；P2-6 顺延 044；FL-13/FL-09 保持 OPEN**。
