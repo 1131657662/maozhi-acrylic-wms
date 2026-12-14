@@ -4,9 +4,10 @@ import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import { shanghaiToday } from '@wms/contracts';
 import { actor, fixture } from './fixture.ts';
-import { numberingFixture } from './numbering-fixture.ts';
+import { newPlan, newReceipt, numberingFixture } from './numbering-fixture.ts';
 import { createInbound } from '../src/features/inbound/create.ts';
 import { confirmInbound } from '../src/features/inbound/confirm.ts';
+import { createOutboundPlan } from '../src/features/outbound/plans.ts';
 import { readStockAsOf } from '../src/features/stock/as-of.ts';
 import { exportStockAsOf, previewStockAsOf } from '../src/features/stock/as-of-export.ts';
 import { readStockAsOfModelOptions } from '../src/features/stock/as-of-models.ts';
@@ -773,6 +774,354 @@ test('P19 Excel 格式：三表冻结表头第 8 行、长型号换行/行高、
     noFormula(legacySheet);
     console.log(
       `P19_EXCEL sheets=3 frozenY=8 legacyFrozenY=1 longModelWrap=true rowHeight=${productRow.height} totalFill=pattern formula=0`,
+    );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P19 T26 截止 ownerProducts：货主+商品成对过滤、同款跨货主/不同款、与旧条件 AND、token/范围/预览/导出', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    const ownerA = 'DEMO-SUPPLIER';
+    const ownerB = 'OWNER-B';
+    const productA = { code: '003', name: '丙款T26', model: '型号丙T26', externalCode: 'EXT-甲T26' };
+    const productB = { code: '006', name: '丁款T26', model: '型号丁T26', externalCode: 'EXT-乙T26' };
+    await c.db.run(
+      `INSERT INTO master_owners(code,name,active,created_at,updated_at)
+       VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      [ownerB, '第二货主'],
+    );
+    await seedProduct(c.db, productA.code, productA.name, productA.model, productA.externalCode);
+    await seedProduct(c.db, productB.code, productB.name, productB.model, productB.externalCode, { owner: ownerB });
+    await inboundProduct(c.db, previousEnd, productA.code, 1, 302500);
+    const receipt = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: ownerB,
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: productB.code, packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    await confirmInbound(c.db, receipt.id, randomUUID(), actor);
+    // 历史同码跨货主：044 前遗留聚合流水（product_id 为空）仍可只读；本测试不改写链。
+    await c.db.run(
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
+        created_at,effective_date,effective_date_source)
+       VALUES('DEMO-WH',?,?,1,'0.3025',UTC_TIMESTAMP(3),?,'business_date')`,
+      [ownerB, productA.code, previousEnd],
+    );
+    // 反向同码遗留：A/006（006 商品主数据属 B），用于验证同合计换货主组合也会换 token。
+    await c.db.run(
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,
+        created_at,effective_date,effective_date_source)
+       VALUES('DEMO-WH',?,?,1,'0.3025',UTC_TIMESTAMP(3),?,'business_date')`,
+      [ownerA, productB.code, previousEnd],
+    );
+    const pair = (ownerCode: string, productCode: string) => JSON.stringify([ownerCode, productCode]);
+    const keys = (data: Awaited<ReturnType<typeof readStockAsOf>>) =>
+      data.rows.map((row) => `${row.ownerCode}/${row.productCode}`).sort();
+    const ownerAName = String((await c.db.get('SELECT name FROM master_owners WHERE code=?', [ownerA]))!.name);
+    const ownerBName = String((await c.db.get('SELECT name FROM master_owners WHERE code=?', [ownerB]))!.name);
+    const a003 = pair(ownerA, productA.code);
+    const b003 = pair(ownerB, productA.code);
+    const b006 = pair(ownerB, productB.code);
+    const a006 = pair(ownerA, productB.code);
+
+    // 基线：旧 owners×productCodes 会产生笛卡尔（把 B/003 带入）；仅作对照。
+    const baseline = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerCodes: [ownerA, ownerB],
+      productCodes: [productA.code, productB.code],
+    });
+    assert.deepEqual(
+      keys(baseline),
+      [
+        `${ownerA}/${productA.code}`,
+        `${ownerA}/${productB.code}`,
+        `${ownerB}/${productA.code}`,
+        `${ownerB}/${productB.code}`,
+      ].sort(),
+    );
+    // ownerProducts 成对：A/003 + B/006 只含这两行，不带 B/003、不产生笛卡尔。
+    const selected = await readStockAsOf(c.db, { date: previousEnd, ownerProducts: [a003, b006] });
+    assert.deepEqual(keys(selected), [`${ownerA}/${productA.code}`, `${ownerB}/${productB.code}`].sort());
+    assert.equal(selected.total, 2);
+    assert.equal(selected.cellsMeta, null);
+    // 同款跨货主：A/003 + B/003 都命中（同一 productCode 跨货主不折叠），不混入 B/006。
+    const sameCode = await readStockAsOf(c.db, { date: previousEnd, ownerProducts: [a003, b003] });
+    assert.deepEqual(keys(sameCode), [`${ownerA}/${productA.code}`, `${ownerB}/${productA.code}`].sort());
+    assert.equal(sameCode.rows.find((row) => row.ownerCode === ownerB)?.ownerName, '第二货主');
+    // 与 ownerCodes 组合为 AND（不扩大）；无交集为空。
+    const onlyB = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      ownerCodes: [ownerB],
+    });
+    assert.deepEqual(keys(onlyB), [`${ownerB}/${productB.code}`]);
+    const noIntersection = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003],
+      ownerCodes: [ownerB],
+    });
+    assert.equal(noIntersection.total, 0);
+    // 与 productCodes/cells/productModel/warehouseCodes/layer/basis 组合均 AND。
+    const withProducts = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      productCodes: [productA.code],
+    });
+    assert.deepEqual(keys(withProducts), [`${ownerA}/${productA.code}`]);
+    const cellB006 = JSON.stringify([ownerB, 'DEMO-WH', productB.code]);
+    const withCells = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      cells: JSON.stringify([cellB006]),
+    });
+    assert.deepEqual(keys(withCells), [`${ownerB}/${productB.code}`]);
+    assert.deepEqual(withCells.cellsMeta, {
+      requested: 1,
+      matched: 1,
+      absentCells: [],
+      noBalanceCells: [],
+    });
+    const withModel = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      productModel: [productB.model],
+    });
+    assert.deepEqual(keys(withModel), [`${ownerB}/${productB.code}`]);
+    const withFilters = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      ownerCodes: [ownerB],
+      warehouseCodes: ['DEMO-WH'],
+      layer: 'aggregate',
+      basis: 'recalc',
+    });
+    assert.deepEqual(keys(withFilters), [`${ownerB}/${productB.code}`]);
+    assert.equal(withFilters.basis, 'recalc');
+    // 旧 product 模糊语义保留。
+    const legacyProduct = await readStockAsOf(c.db, { date: previousEnd, product: productB.name });
+    assert.deepEqual(
+      keys(legacyProduct),
+      [`${ownerA}/${productB.code}`, `${ownerB}/${productB.code}`].sort(),
+      '旧 product 模糊仍按商品身份命中同码两货主，不受 ownerProducts 影响',
+    );
+    // 待确认 Tabs 同口径：ownerProducts 成对过滤入库/出库待确认单（单头货主+明细商品）。
+    const pendingA = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: ownerA,
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: productA.code, packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const pendingB = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: ownerB,
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: productB.code, packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const planA = await createOutboundPlan(
+      c.db,
+      {
+        ...newPlan(),
+        ownerCode: ownerA,
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: productA.code, plannedPackages: 1, plannedWeightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const planB = await createOutboundPlan(
+      c.db,
+      {
+        ...newPlan(),
+        ownerCode: ownerB,
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: productB.code, plannedPackages: 1, plannedWeightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const orderNoA = String(
+      (await c.db.get('SELECT order_no FROM outbound_orders WHERE id=?', [planA.id]))!.order_no,
+    );
+    const orderNoB = String(
+      (await c.db.get('SELECT order_no FROM outbound_orders WHERE id=?', [planB.id]))!.order_no,
+    );
+    const pendingSelected = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+    });
+    const pendingInbound = pendingSelected.pending.inbound.items.map((item) => item.documentNo);
+    assert.ok(pendingInbound.includes(pendingA.receiptNo));
+    assert.ok(pendingInbound.includes(pendingB.receiptNo));
+    const pendingOutbound = pendingSelected.pending.outbound.items.map((item) => item.documentNo);
+    assert.ok(pendingOutbound.includes(orderNoA));
+    assert.ok(pendingOutbound.includes(orderNoB));
+    const pendingOnlyA = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003],
+    });
+    const inboundOnlyA = pendingOnlyA.pending.inbound.items.map((item) => item.documentNo);
+    assert.ok(inboundOnlyA.includes(pendingA.receiptNo));
+    assert.equal(inboundOnlyA.includes(pendingB.receiptNo), false, '待确认入库同样按成对过滤');
+    const outboundOnlyA = pendingOnlyA.pending.outbound.items.map((item) => item.documentNo);
+    assert.ok(outboundOnlyA.includes(orderNoA));
+    assert.equal(outboundOnlyA.includes(orderNoB), false, '待确认出库同样按成对过滤');
+    // 范围文本：业务名称/型号/业务编码，不回显内部 code/ownerCode。
+    assert.ok(selected.range.includes('货主+商品'));
+    for (const expected of [
+      ownerAName,
+      ownerBName,
+      productA.name,
+      productA.model,
+      productA.externalCode,
+      productB.name,
+      productB.model,
+      productB.externalCode,
+    ])
+      assert.ok(selected.range.includes(expected), `范围缺少 ${expected}`);
+    for (const forbidden of [productA.code, productB.code, ownerA, ownerB])
+      assert.equal(selected.range.includes(forbidden), false, `范围不得回显内部定位值 ${forbidden}`);
+    // 令牌：相同查询稳定；同合计但换货主组合 token 必变；ownerProducts 参与 contentKey。
+    const repeat = await readStockAsOf(c.db, { date: previousEnd, ownerProducts: [a003, b006] });
+    assert.equal(repeat.versionToken, selected.versionToken);
+    const sameTotalsChangedPair = await readStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [b003, a006],
+    });
+    assert.deepEqual(sameTotalsChangedPair.totals, selected.totals);
+    assert.notEqual(sameTotalsChangedPair.versionToken, selected.versionToken);
+    assert.notEqual(baseline.versionToken, selected.versionToken);
+    // 预览/导出：同 token、同 range、同全量行；导出只含所选两行/两商品。
+    const preview = await previewStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      versionToken: selected.versionToken,
+    });
+    assert.equal(preview.versionToken, selected.versionToken);
+    assert.equal(preview.rowCount, selected.total);
+    assert.equal(preview.range, selected.range);
+    assert.deepEqual(preview.owners.map((entry) => entry.ownerCode).sort(), [ownerA, ownerB].sort());
+    assert.equal(preview.productCount, 2);
+    await assert.rejects(
+      previewStockAsOf(c.db, {
+        date: previousEnd,
+        ownerProducts: [b003, a006],
+        versionToken: selected.versionToken,
+      }),
+      { code: 'STOCK_AS_OF_STALE' },
+    );
+    await assert.rejects(
+      exportStockAsOf(c.db, {
+        date: previousEnd,
+        ownerProducts: [b003, a006],
+        versionToken: selected.versionToken,
+      }),
+      { code: 'STOCK_AS_OF_STALE' },
+    );
+    const file = await exportStockAsOf(c.db, {
+      date: previousEnd,
+      ownerProducts: [a003, b006],
+      versionToken: selected.versionToken,
+    });
+    const book = await loadWorkbook(file.buffer);
+    const productSheet = book.getWorksheet('商品汇总')!;
+    const exportedCodes: string[] = [];
+    for (let rowIndex = 9; rowIndex < productSheet.rowCount; rowIndex += 1)
+      exportedCodes.push(productSheet.getRow(rowIndex).getCell(2).text);
+    assert.deepEqual(exportedCodes.sort(), [productA.externalCode, productB.externalCode].sort());
+    assert.equal(productSheet.getRow(3).getCell(2).text, selected.range);
+    // HTTP：JSON 二维数组与重复参数（3 个成对）均解析为多个成对；格式非法 422；201 项 422。
+    const httpJson = await c.web
+      .get('/api/v1/stock/as-of')
+      .query({
+        date: previousEnd,
+        ownerProducts: JSON.stringify([
+          [ownerA, productA.code],
+          [ownerB, productB.code],
+        ]),
+      })
+      .expect(200);
+    assert.deepEqual(
+      httpJson.body.data.rows
+        .map((row: { ownerCode: string; productCode: string }) => `${row.ownerCode}/${row.productCode}`)
+        .sort(),
+      [`${ownerA}/${productA.code}`, `${ownerB}/${productB.code}`].sort(),
+    );
+    const repeatedUrl =
+      `/api/v1/stock/as-of?date=${previousEnd}&` +
+      [a003, b003, b006].map((value) => `ownerProducts=${encodeURIComponent(value)}`).join('&');
+    const httpRepeated = await c.web.get(repeatedUrl).expect(200);
+    assert.deepEqual(
+      httpRepeated.body.data.rows
+        .map((row: { ownerCode: string; productCode: string }) => `${row.ownerCode}/${row.productCode}`)
+        .sort(),
+      [`${ownerA}/${productA.code}`, `${ownerB}/${productA.code}`, `${ownerB}/${productB.code}`].sort(),
+    );
+    const httpMalformed = await c.web
+      .get(`/api/v1/stock/as-of?date=${previousEnd}&ownerProducts=a&ownerProducts=b&ownerProducts=c`)
+      .expect(422);
+    assert.equal(httpMalformed.body.code, 'STOCK_AS_OF_SCOPE_INVALID');
+    await assert.rejects(
+      readStockAsOf(c.db, {
+        date: previousEnd,
+        ownerProducts: Array.from({ length: 201 }, (_, index) =>
+          JSON.stringify([ownerA, `P-${index}`]),
+        ),
+      }),
+      { code: 'STOCK_AS_OF_SCOPE_INVALID' },
+    );
+    await assert.rejects(
+      readStockAsOf(c.db, { date: previousEnd, ownerProducts: 'not-json' }),
+      { code: 'STOCK_AS_OF_SCOPE_INVALID' },
+    );
+    await assert.rejects(
+      readStockAsOf(c.db, {
+        date: previousEnd,
+        ownerProducts: JSON.stringify([['A', '003', 'extra']]),
+      }),
+      { code: 'STOCK_AS_OF_SCOPE_INVALID' },
+    );
+    await assert.rejects(
+      readStockAsOf(c.db, { date: previousEnd, ownerProducts: ['a', 'b', 'c'] }),
+      { code: 'STOCK_AS_OF_SCOPE_INVALID' },
+    );
+    // basis=close 快照同样按成对过滤（AND）：三行快照只取 A/003+B/006。
+    await seedCloseSnapshot(c.db, previousEnd.slice(0, 7), [
+      ['DEMO-WH', ownerA, productA.code, 1, '0.3025'],
+      ['DEMO-WH', ownerB, productA.code, 1, '0.3025'],
+      ['DEMO-WH', ownerB, productB.code, 1, '0.3025'],
+    ]);
+    const close = await readStockAsOf(c.db, {
+      date: previousEnd,
+      basis: 'close',
+      ownerProducts: [a003, b006],
+    });
+    assert.equal(close.basis, 'close_snapshot');
+    assert.deepEqual(keys(close), [`${ownerA}/${productA.code}`, `${ownerB}/${productB.code}`].sort());
+    console.log(
+      'P19_OWNER_PRODUCTS pairs=2 sameCode=2 noCartesian=true tokenChanged=true preview=equal export=2 close=2',
     );
   } finally {
     await c.dispose();

@@ -57402,6 +57402,14 @@
           },
           {
             "in": "query",
+            "name": "ownerProducts",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_06f39c3bfa4cbd50"
+            }
+          },
+          {
+            "in": "query",
             "name": "cells",
             "required": false,
             "schema": {
@@ -58149,6 +58157,14 @@
           },
           {
             "in": "query",
+            "name": "ownerProducts",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_06f39c3bfa4cbd50"
+            }
+          },
+          {
+            "in": "query",
             "name": "cells",
             "required": false,
             "schema": {
@@ -58508,6 +58524,14 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/S_8ca76870101b69fb"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownerProducts",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_06f39c3bfa4cbd50"
             }
           },
           {

@@ -57,6 +57,22 @@ export const stockCellsInputSchema = z
   .union([z.string(), z.array(z.string()), z.array(z.array(z.string()))])
   .optional();
 export type StockCellsInput = z.infer<typeof stockCellsInputSchema>;
+/**
+ * P19（T26）：截止精确「货主+商品」成对选择（型号候选按货主+商品身份多选后应用）。
+ * 每个组合是 `[ownerCode, productCode]`；接受：
+ * - 重复 query 参数且每项为 JSON 数组字符串：`ownerProducts=["S0001","003"]`；
+ * - 单个 JSON 字符串（二维数组或单个成对数组）：`ownerProducts=[["S0001","003"]]`。
+ * 上限 200；格式/超限由服务层统一 422（STOCK_AS_OF_SCOPE_INVALID）。
+ */
+export const stockOwnerProductsInputSchema = z
+  .union([z.string(), z.array(z.string()), z.array(z.array(z.string()))])
+  .optional();
+export type StockOwnerProductsInput = z.infer<typeof stockOwnerProductsInputSchema>;
+export const stockOwnerProductKeySchema = z.strictObject({
+  ownerCode: z.string().min(1).max(80),
+  productCode: z.string().min(1).max(80),
+});
+export type StockOwnerProductKey = z.infer<typeof stockOwnerProductKeySchema>;
 export const stockCellSchema = z.strictObject({
   ownerCode: z.string().min(1).max(80),
   warehouseCode: z.string().min(1).max(80),
@@ -270,6 +286,11 @@ export const stockAsOfQuerySchema = z.strictObject({
   product: z.string().trim().min(1).max(120).optional(),
   /** P19：精确商品身份多选（`master_products.code`），与模糊 `product` 并存；≤200。 */
   productCodes: multiValue,
+  /**
+   * P19（T26）：精确「货主+商品」成对条件（型号候选多选应用）；≤200。
+   * 与 productCodes/cells/owners/warehouses/layer/basis 等其余条件 AND；SQL 按 (owner_code, product_code) 成对匹配。
+   */
+  ownerProducts: stockOwnerProductsInputSchema,
   /** P19：精确组合（仓库+货主+商品），≤200，全部层；与其它筛选 AND。 */
   cells: stockCellsInputSchema,
   ...stockSearchQueryFields,

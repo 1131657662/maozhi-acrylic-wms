@@ -7,6 +7,7 @@ import {
   stockAsOfCopy,
   stockAsOfSchema,
   type StockCellKey,
+  type StockOwnerProductKey,
   type StockAsOf,
   type StockAsOfQueryInput,
   type StockAsOfSummaryRow,
@@ -96,6 +97,67 @@ function assertNotFuture(date: string): void {
   if (date > shanghaiToday()) throw new AppError('STOCK_AS_OF_FUTURE', stockAsOfCopy.futureDate, 422);
 }
 
+const OWNER_PRODUCTS_INVALID = '货主+商品组合格式不正确，请重新选择货主与商品';
+const OWNER_PRODUCTS_TOO_MANY = '货主+商品组合一次最多 200 项，请分批筛选';
+
+/**
+ * P19（T26）：解析截止精确「货主+商品」成对条件。
+ * 接受重复 query 参数（每项 JSON 成对数组）、单个 JSON 字符串（单对/二维数组）、字符串数组与二维数组；
+ * 顶层数组逐项解析，只有 JSON 解析后/嵌套的二元数组才按一个成对组合处理（与 cells 相同防误判）。
+ */
+function parseOwnerProducts(input: unknown): StockOwnerProductKey[] {
+  if (input === undefined || input === null) return [];
+  const pairs: StockOwnerProductKey[] = [];
+  const invalid = () => new AppError('STOCK_AS_OF_SCOPE_INVALID', OWNER_PRODUCTS_INVALID, 422);
+  const addPair = (value: unknown): void => {
+    if (
+      !Array.isArray(value) ||
+      value.length !== 2 ||
+      typeof value[0] !== 'string' ||
+      typeof value[1] !== 'string' ||
+      !value[0].trim() ||
+      !value[1].trim()
+    )
+      throw invalid();
+    pairs.push({ ownerCode: value[0].trim(), productCode: value[1].trim() });
+  };
+  const visit = (value: unknown, nested: boolean): void => {
+    if (typeof value === 'string') {
+      const text = value.trim();
+      if (!text) return;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw invalid();
+      }
+      visit(parsed, true);
+      return;
+    }
+    if (Array.isArray(value)) {
+      if (nested && value.length === 2 && value.every((entry) => typeof entry === 'string')) {
+        addPair(value);
+        return;
+      }
+      for (const entry of value) visit(entry, true);
+      return;
+    }
+    throw invalid();
+  };
+  if (Array.isArray(input)) {
+    for (const entry of input) visit(entry, true);
+  } else visit(input, false);
+  const seen = new Set<string>();
+  const unique = pairs.filter((pair) => {
+    const key = JSON.stringify([pair.ownerCode, pair.productCode]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (unique.length > 200) throw new AppError('STOCK_AS_OF_SCOPE_INVALID', OWNER_PRODUCTS_TOO_MANY, 422);
+  return unique;
+}
+
 interface CloseSnapshot {
   id: string;
   version: number;
@@ -166,6 +228,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
   const tab = query.tab ?? 'result';
   const basis = query.basis ?? 'auto';
   const cells = parseStockCells(query.cells, 'STOCK_AS_OF_CELLS_INVALID');
+  const ownerProducts = parseOwnerProducts(query.ownerProducts);
   const productCodes = [...new Set(query.productCodes ?? [])];
   const searchText = query.searchText?.trim() ?? '';
   const searchField = query.searchField ?? 'all';
@@ -196,6 +259,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     warehouse: query.warehouse?.trim() ?? '',
     product: query.product?.trim() ?? '',
     productCodes,
+    ownerProducts,
     cells,
     keyword: query.keyword?.trim() ?? '',
     externalCodeSearchable,
@@ -272,6 +336,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     warehouseCodes,
     productModels,
     productCodes,
+    ownerProducts,
     cells,
     layer,
     basis: basisUsed,
@@ -310,6 +375,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
       warehouse: filters.warehouse,
       product: filters.product,
       productCodes,
+      ownerProducts: ownerProducts.map((pair) => [pair.ownerCode, pair.productCode]),
       cells: cells.map((cell) => [cell.ownerCode, cell.warehouseCode, cell.productCode]),
       keyword: filters.keyword,
       searchText,
@@ -384,6 +450,7 @@ interface RowFilters {
   warehouse: string;
   product: string;
   productCodes: string[];
+  ownerProducts: StockOwnerProductKey[];
   cells: StockCellKey[];
   keyword: string;
   externalCodeSearchable: boolean;
@@ -506,6 +573,13 @@ function applyRowFilters(
   if (filters.productCodes.length) {
     parts.sql += ` AND ${columns.productColumn} IN (${filters.productCodes.map(() => '?').join(',')})`;
     parts.values.push(...filters.productCodes);
+  }
+  if (filters.ownerProducts.length) {
+    // P19（T26）：货主+商品成对匹配；不得拆成 owners × productCodes 的笛卡尔条件。
+    parts.sql += ` AND (${columns.ownerColumn},${columns.productColumn}) IN (${filters.ownerProducts
+      .map(() => '(?,?)')
+      .join(',')})`;
+    for (const pair of filters.ownerProducts) parts.values.push(pair.ownerCode, pair.productCode);
   }
   if (filters.cells.length) {
     parts.sql += ` AND (${filters.cells
@@ -736,6 +810,7 @@ async function rangeText(
     warehouseCodes: string[];
     productModels: string[];
     productCodes: string[];
+    ownerProducts: StockOwnerProductKey[];
     cells: StockCellKey[];
     layer: 'all' | 'aggregate' | 'bucket';
     basis: 'close_snapshot' | 'recalc';
@@ -760,6 +835,8 @@ async function rangeText(
     parts.push(`商品：${(await productText(db, query.product, context.allowExternalCode)) ?? query.product}`);
   if (context.cells.length)
     parts.push(`已选组合：${await cellsText(db, context.cells, context.allowExternalCode)}`);
+  if (context.ownerProducts.length)
+    parts.push(`货主+商品：${await ownerProductsText(db, context.ownerProducts, context.allowExternalCode)}`);
   if (query.keyword) parts.push(`关键词：${query.keyword}`);
   if (query.searchText?.trim()) parts.push(`综合搜索：${query.searchText.trim()}`);
   parts.push(
@@ -877,6 +954,41 @@ async function cellsText(
     .join('；');
 }
 
+/** 精确「货主+商品」范围文本：货主名称 + 商品业务身份（品名/型号/允许的业务编码），不回显内部 code。 */
+async function ownerProductsText(
+  db: Database,
+  pairs: StockOwnerProductKey[],
+  allowExternalCode: boolean,
+): Promise<string> {
+  const ownerCodes = [...new Set(pairs.map((pair) => pair.ownerCode))];
+  const productCodes = [...new Set(pairs.map((pair) => pair.productCode))];
+  const ownerRows = await db.all(
+    `SELECT code,name FROM master_owners WHERE code IN (${ownerCodes.map(() => '?').join(',')})`,
+    ownerCodes,
+  );
+  const productRows = await db.all(
+    `SELECT code,name,COALESCE(NULLIF(model,''),source_model) AS model,external_code AS externalCode
+     FROM master_products WHERE code IN (${productCodes.map(() => '?').join(',')})`,
+    productCodes,
+  );
+  const ownerNameMap = new Map(ownerRows.map((row) => [String(row.code), String(row.name)]));
+  const products = new Map(productRows.map((row) => [String(row.code), row]));
+  return pairs
+    .map((pair) => {
+      const product = products.get(pair.productCode);
+      const productLabel = product
+        ? productIdentityText(
+            String(product.name),
+            product.model == null ? null : String(product.model),
+            product.externalCode == null ? null : String(product.externalCode),
+            allowExternalCode,
+          )
+        : stockAsOfCopy.missingProduct;
+      return `${ownerNameMap.get(pair.ownerCode) ?? stockAsOfCopy.missingOwner}：${productLabel}`;
+    })
+    .join('；');
+}
+
 async function ownerNames(db: Database, owners: string[] | null): Promise<string> {
   if (!owners?.length) return stockAsOfCopy.allOwners;
   const rows = await db.all(
@@ -976,6 +1088,7 @@ async function readPendingInbound(
     .warehouse('r.warehouse_code', 'w.name')
     .owner('r.owner_code')
     .productExists('inbound_lines', 'x.receipt_id=r.id')
+    .ownerProducts('r.owner_code', 'inbound_lines', 'x.receipt_id=r.id')
     .cells('r.owner_code', 'r.warehouse_code', 'inbound_lines', 'x.receipt_id=r.id');
   const effectiveDate = effectiveBusinessDateSql('inbound', 'r');
   const from = pendingInboundFrom(effectiveDate);
@@ -1014,6 +1127,7 @@ async function readPendingOutbound(
     .warehouse('o.warehouse_code', 'w.name')
     .owner('o.owner_code')
     .productExists('outbound_lines', 'x.order_id=o.id')
+    .ownerProducts('o.owner_code', 'outbound_lines', 'x.order_id=o.id')
     .cells('o.owner_code', 'o.warehouse_code', 'outbound_lines', 'x.order_id=o.id');
   const effectiveDate = effectiveBusinessDateSql('outbound', 'o');
   const from = pendingOutboundFrom(effectiveDate);
@@ -1153,6 +1267,26 @@ class Conditions {
       if (fragments.length) groupSqls.push(fragments.join(' AND '));
     }
     if (groupSqls.length) this.sql += ` AND (${groupSqls.map((group) => `(${group})`).join(' OR ')})`;
+  }
+  /**
+   * P19（T26）：待确认单按「货主+商品」成对 EXISTS 过滤；成对匹配，不产生 owner×product 笛卡尔。
+   * 单据其余行仍计入该单合计（与 productExists 口径一致）。
+   */
+  ownerProducts(
+    ownerColumn: string,
+    table: 'inbound_lines' | 'outbound_lines',
+    relation: string,
+  ): this {
+    const pairs = parseOwnerProducts(this.query.ownerProducts);
+    if (!pairs.length) return this;
+    const pairRelation = relation.replaceAll('x.', 'xo.');
+    const clauses = pairs.map(
+      () =>
+        `(${ownerColumn}=? AND EXISTS (SELECT 1 FROM ${table} xo WHERE ${pairRelation} AND xo.source_del_flag=0 AND xo.product_code=?))`,
+    );
+    this.sql += ` AND (${clauses.join(' OR ')})`;
+    for (const pair of pairs) this.values.push(pair.ownerCode, pair.productCode);
+    return this;
   }
   /** P19：精确组合（仓库+货主+商品）对单头/明细的存在性过滤。 */
   cells(ownerColumn: string, warehouseColumn: string, table: 'inbound_lines' | 'outbound_lines', relation: string): this {
