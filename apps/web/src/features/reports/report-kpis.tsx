@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react';
 import { Tooltip, theme } from 'antd';
 import { Link } from '@umijs/max';
-import type { ReportCountVarianceTotals, ReportKpi, ReportSummary } from '@wms/contracts';
+import type {
+  ReportBalance,
+  ReportCountVarianceTotals,
+  ReportKpi,
+  ReportSummary,
+} from '@wms/contracts';
 import { tonnes, type ReportAgingChart } from '@wms/contracts';
 import { QuestionCircleOutlined } from '@ant-design/icons';
-import { Card } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { reportKpiCopy as copy } from './report-kpi-copy';
 
@@ -15,7 +19,7 @@ export interface ReportKpiCard {
   detail?: string;
   reason?: string;
   formula?: string;
-  tone?: 'default' | 'error' | 'warning';
+  tone?: 'default' | 'error' | 'warning' | 'muted';
   href?: string;
 }
 
@@ -53,101 +57,200 @@ function kpiText(kpi: ReportKpi): string {
   }
 }
 
-function CardItem({ card }: { card: ReportKpiCard }) {
+function MetricItem({ card, divider }: { card: ReportKpiCard; divider: boolean }) {
   const { token } = theme.useToken();
+  const valueColor =
+    card.tone === 'error'
+      ? token.colorError
+      : card.tone === 'warning'
+        ? token.colorWarning
+        : card.tone === 'muted'
+          ? token.colorTextTertiary
+          : token.colorText;
   const value = (
     <strong
       data-kpi-value
       style={{
         fontSize: token.fontSizeHeading4,
+        lineHeight: token.lineHeightHeading4,
+        fontWeight: token.fontWeightStrong,
         fontVariantNumeric: 'tabular-nums',
-        color: card.tone === 'error' ? token.colorError : card.tone === 'warning' ? token.colorWarning : token.colorText,
+        color: valueColor,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        display: 'block',
       }}
     >
       {card.value}
     </strong>
   );
   return (
-    <div data-kpi-key={card.key}>
-      <Card padding="compact">
-        <div style={{ display: 'grid', gap: spacing[4], minWidth: 0 }}>
+    <div
+      data-kpi-key={card.key}
+      style={{
+        flex: '1 1 0',
+        minWidth: 0,
+        padding: `${spacing[4]}px ${spacing[16]}px`,
+        borderInlineEnd: divider ? `1px solid ${token.colorBorderSecondary}` : undefined,
+        display: 'grid',
+        gap: 0,
+        alignContent: 'start',
+      }}
+    >
+      <span
+        style={{
+          color: token.colorTextSecondary,
+          fontSize: token.fontSizeSM,
+          lineHeight: '18px',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: spacing[4],
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {card.label}
+        {card.formula && (
+          <Tooltip title={card.formula} trigger={['hover', 'focus']}>
+            <span tabIndex={0} aria-label={`${card.label} · ${copy.formula}`}>
+              <QuestionCircleOutlined />
+            </span>
+          </Tooltip>
+        )}
+      </span>
+      {card.href ? <Link to={card.href}>{value}</Link> : value}
+      {card.detail && (
+        <span
+          style={{
+            color: token.colorTextTertiary,
+            fontSize: token.fontSizeSM,
+            lineHeight: '18px',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {card.detail}
+        </span>
+      )}
+      {card.reason && (
+        <Tooltip title={card.reason} trigger={['hover', 'focus']}>
           <span
-            style={{
-              color: token.colorTextSecondary,
-              fontSize: token.fontSizeSM,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: spacing[4],
-            }}
+            tabIndex={0}
+            style={{ color: token.colorWarning, fontSize: token.fontSizeSM }}
+            aria-label={copy.reason}
           >
-            {card.label}
-            {card.formula && (
-              <Tooltip title={card.formula} trigger={['hover', 'focus']}>
-                <span tabIndex={0} aria-label={`${card.label} · ${copy.formula}`}>
-                  <QuestionCircleOutlined />
-                </span>
-              </Tooltip>
-            )}
+            {copy.reason}
           </span>
-          {card.href ? <Link to={card.href}>{value}</Link> : value}
-          {card.detail && (
-            <span style={{ color: token.colorTextTertiary, fontSize: token.fontSizeSM }}>{card.detail}</span>
-          )}
-          {card.reason && (
-            <Tooltip title={card.reason} trigger={['hover', 'focus']}>
-              <span
-                tabIndex={0}
-                style={{ color: token.colorWarning, fontSize: token.fontSizeSM }}
-                aria-label={copy.reason}
-              >
-                {copy.reason}
-              </span>
-            </Tooltip>
-          )}
-        </div>
-      </Card>
+        </Tooltip>
+      )}
     </div>
   );
 }
 
-export function ReportKpiCards({
-  cards,
+/**
+ * P18 紧凑指标/合计条：替代 P9 的等权大卡；一行指标 + 可选结论/说明/警示。
+ * 保留 `report-kpi-cards`、`data-kpi-key`、`data-kpi-value` 测试挂钩；不在条内放可聚焦按钮（图表页断言无按钮）。
+ */
+export function ReportMetricBand({
+  metrics,
+  verdict,
+  chips,
+  note,
+  footer,
+  extra,
   label = copy.label,
   testId = 'report-kpi-cards',
-  extra,
 }: {
-  cards: ReportKpiCard[];
-  label?: ReactNode;
-  testId?: string;
+  metrics: ReportKpiCard[];
+  verdict?: ReactNode;
+  chips?: ReactNode;
+  note?: ReactNode;
+  footer?: ReactNode;
   extra?: ReactNode;
+  label?: string;
+  testId?: string;
 }) {
+  const { token } = theme.useToken();
   return (
     <section
-      aria-label={typeof label === 'string' ? label : copy.label}
+      aria-label={label}
       data-testid={testId}
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))`,
-        gap: spacing[16],
+        gap: 0,
         minWidth: 0,
+        background: token.colorBgContainer,
+        border: `1px solid ${token.colorBorderSecondary}`,
+        borderRadius: token.borderRadiusLG,
+        marginBottom: spacing[8],
+        overflow: 'hidden',
       }}
     >
-      {cards.map((card) => (
-        <CardItem key={card.key} card={card} />
-      ))}
+      {(verdict || chips || note) && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: spacing[8],
+            padding: `${spacing[4]}px ${spacing[16]}px`,
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            minWidth: 0,
+          }}
+        >
+          {verdict && (
+            <span style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>{verdict}</span>
+          )}
+          {chips}
+          {note && (
+            <span
+              style={{
+                marginInlineStart: 'auto',
+                color: token.colorTextTertiary,
+                fontSize: token.fontSizeSM,
+                lineHeight: token.lineHeightSM,
+              }}
+            >
+              {note}
+            </span>
+          )}
+        </div>
+      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0 }}>
+        {metrics.map((card, index) => (
+          <MetricItem key={card.key} card={card} divider={index < metrics.length - 1} />
+        ))}
+      </div>
+      {footer && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: spacing[8],
+            padding: `${spacing[4]}px ${spacing[16]}px`,
+            borderTop: `1px solid ${token.colorBorderSecondary}`,
+            color: token.colorTextSecondary,
+            fontSize: token.fontSizeSM,
+            lineHeight: token.lineHeightSM,
+          }}
+        >
+          {footer}
+        </div>
+      )}
       {extra}
     </section>
   );
 }
 
-/** 出入库明细 4 个结论：入库（单/包/吨）、出库（单/包/吨）、净入库、对账差额。 */
-export function detailKpiCards(
+/** 出入库明细 4 项：入库（单/包/吨）、出库（单/包/吨）、净入库、对账差额。 */
+export function detailMetricCards(
   summary: ReportSummary | undefined,
   hrefs: { inbound: string; outbound: string; all: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary);
-  const detail = (documentKey: string, packageKey: string, gramKey: string) =>
-    `${countText(kpis[documentKey]?.value)} ${copy.documents} · ${countText(kpis[packageKey]?.value)} ${copy.packages} · ${gramsText(kpis[gramKey]?.value)} ${copy.tonnes}`;
+  const detail = (packageKey: string) => copy.packagesDetail(countText(kpis[packageKey]?.value));
   const difference = kpis.differenceGrams;
   const differenceValue = difference?.value ?? null;
   return [
@@ -155,7 +258,7 @@ export function detailKpiCards(
       key: 'inbound',
       label: copy.inbound,
       value: gramsText(kpis.inboundGrams?.value),
-      detail: detail('inboundDocuments', 'inboundPackages', 'inboundGrams'),
+      detail: detail('inboundPackages'),
       formula: copy.inboundFormula,
       href: hrefs.inbound,
     },
@@ -163,7 +266,7 @@ export function detailKpiCards(
       key: 'outbound',
       label: copy.outbound,
       value: gramsText(kpis.outboundGrams?.value),
-      detail: detail('outboundDocuments', 'outboundPackages', 'outboundGrams'),
+      detail: detail('outboundPackages'),
       formula: copy.outboundFormula,
       href: hrefs.outbound,
     },
@@ -181,10 +284,10 @@ export function detailKpiCards(
       value: gramsText(differenceValue),
       detail:
         differenceValue === null
-          ? (difference?.reason ?? copy.differenceReason)
+          ? (difference?.reason ?? '期初/期末证据不足')
           : differenceValue === 0
-            ? copy.differenceBalanced
-            : copy.differenceFound,
+            ? '期末与计算值一致'
+            : '查看对账与原因',
       reason: difference?.reason,
       formula: copy.differenceFormula,
       tone: differenceValue !== null && differenceValue !== 0 ? 'error' : 'default',
@@ -193,58 +296,74 @@ export function detailKpiCards(
   ];
 }
 
-/** 收发存汇总 5 个结论：入库/出库/净入库/期末/对账差额（未知不补 0）。 */
-export function stockSummaryKpiCards(
+/** 收发存汇总 5 项：期初/入库/出库/调整/期末（差额在期末副标题；期初/调整/期末取同响应全范围对账）。 */
+export function stockSummaryMetricCards(
   summary: ReportSummary | undefined,
+  reconciliation: ReportBalance | undefined,
   hrefs: { inbound: string; outbound: string; all: string; closing: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary);
-  const card = (
-    key: string,
-    label: string,
-    href: string,
-    tone?: ReportKpiCard['tone'],
-  ): ReportKpiCard => ({
-    key,
-    label,
-    value: kpiValueText(kpis[key]),
-    detail: kpis[key]?.reason,
-    reason: kpis[key]?.reason,
-    formula:
-      key === 'inboundGrams'
-        ? copy.inboundFormula
-        : key === 'outboundGrams'
-          ? copy.outboundFormula
-          : key === 'netGrams'
-            ? copy.netFormula
-            : key === 'closingGrams'
-              ? copy.closingFormula
-              : copy.differenceFormula,
-    href,
-    ...(tone ? { tone } : {}),
+  const balance = summary?.reconciliation ?? reconciliation;
+  const quantity = (grams: number | null | undefined, packages: number | null | undefined) => ({
+    value: gramsText(grams),
+    detail:
+      grams === null || grams === undefined ? '边界证据不足' : copy.packagesDetail(countText(packages)),
   });
-  const difference = kpis.differenceGrams;
-  const differenceValue = difference?.value ?? null;
+  const difference = balance?.differenceGrams ?? null;
   return [
-    card('inboundGrams', copy.inbound, hrefs.inbound),
-    card('outboundGrams', copy.outbound, hrefs.outbound),
-    card('netGrams', copy.net, hrefs.all),
-    card('closingGrams', copy.closing, hrefs.closing),
     {
-      key: 'differenceGrams',
-      label: copy.difference,
-      value: kpiValueText(difference),
-      detail: differenceValue === null ? difference?.reason : differenceValue === 0 ? copy.differenceBalanced : copy.differenceFound,
-      reason: difference?.reason,
-      formula: copy.differenceFormula,
-      tone: differenceValue !== null && differenceValue !== 0 ? 'error' : 'default',
-      href: '#report-reconciliation',
+      key: 'openingGrams',
+      label: copy.opening,
+      ...quantity(balance?.openingGrams, balance?.openingPackages),
+      reason: balance?.openingGrams == null ? '期初/期末边界证据不足，不补 0' : undefined,
+      formula: copy.openingFormula,
+    },
+    {
+      key: 'inboundGrams',
+      label: copy.inbound,
+      ...quantity(
+        balance?.inboundGrams ?? kpis.inboundGrams?.value,
+        balance?.inboundPackages,
+      ),
+      formula: copy.inboundFormula,
+      href: hrefs.inbound,
+    },
+    {
+      key: 'outboundGrams',
+      label: copy.outbound,
+      ...quantity(
+        balance?.outboundGrams ?? kpis.outboundGrams?.value,
+        balance?.outboundPackages,
+      ),
+      formula: copy.outboundFormula,
+      href: hrefs.outbound,
+    },
+    {
+      key: 'adjustmentGrams',
+      label: copy.adjustment,
+      ...quantity(balance?.adjustmentGrams, balance?.adjustmentPackages),
+      reason: balance?.adjustmentGrams == null ? '调整证据不足，不补 0' : undefined,
+      formula: copy.adjustmentFormula,
+      href: hrefs.all,
+    },
+    {
+      key: 'closingGrams',
+      label: copy.closing,
+      value: gramsText(balance?.closingGrams),
+      detail:
+        difference === null
+          ? '差额 —'
+          : `差额 ${gramsText(difference)}`,
+      reason: balance?.closingGrams == null ? '期初/期末边界证据不足，不补 0' : undefined,
+      formula: copy.closingFormula,
+      href: hrefs.closing,
+      tone: difference !== null && difference !== 0 ? 'error' : 'default',
     },
   ];
 }
 
-/** 库存流水 4 个结论：本期变动笔数、本期入库、本期出库、期末结存（未知不补 0）。 */
-export function journalKpiCards(
+/** 库存流水 4 项：本期变动笔数、本期入库、本期出库、期末结存。 */
+export function journalMetricCards(
   summary: ReportSummary | undefined,
   hrefs: { inbound: string; outbound: string; closing: string },
 ): ReportKpiCard[] {
@@ -287,8 +406,8 @@ export function journalKpiCards(
   ];
 }
 
-/** 库存库龄 4 个结论：截止库存、超 90 天占比、不可归龄、可归龄覆盖率（未知不补 0/不推测）。 */
-export function agingKpiCards(
+/** 库存库龄 4 项：截止库存、超 90 天占比、不可归龄、可归龄覆盖率（未知不补 0/不推测）。 */
+export function agingMetricCards(
   summary: ReportSummary | undefined,
   chart: ReportAgingChart | undefined,
   hrefs: { over90?: string; unaged?: string },
@@ -313,6 +432,7 @@ export function agingKpiCards(
       reason: kpis.over90Grams?.reason,
       formula: copy.agingOver90Formula,
       ...(hrefs.over90 ? { href: hrefs.over90 } : {}),
+      tone: chart?.over90Percent == null ? 'muted' : 'default',
     },
     {
       key: 'unagedGrams',
@@ -333,8 +453,8 @@ export function agingKpiCards(
   ];
 }
 
-/** 周转率 4 个结论：周转次数、周转天数、净出库吨、平均库存吨（未知不补 0，保留原因）。 */
-export function turnoverKpiCards(
+/** 周转率 4 项整体 KPI：周转次数、周转天数、净出库吨、平均库存吨（未知不补 0，保留原因）。 */
+export function turnoverMetricCards(
   summary: ReportSummary | undefined,
   hrefs: { details: string },
 ): ReportKpiCard[] {
@@ -374,11 +494,10 @@ export function turnoverKpiCards(
   ];
 }
 
-/** 盘点差异 4 个结论：差异包数/吨数（含盘盈盘亏分项）、有差异行（带准确率）、未确认盘点单。 */
-export function varianceKpiCards(
+/** 盘点差异 4 项：差异包数/吨数（含盘盈盘亏分项）、有差异行（带准确率）、未确认盘点单。 */
+export function varianceMetricCards(
   summary: ReportSummary | undefined,
   totals: ReportCountVarianceTotals | undefined,
-  hrefs: { all: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary),
     splitPackages = `盘盈 ${countText(totals?.surplusPackages)} · 盘亏 ${countText(
@@ -411,7 +530,6 @@ export function varianceKpiCards(
       detail: kpis.differenceLines?.detail,
       reason: kpis.differenceLines?.reason,
       formula: copy.varianceLinesFormula,
-      href: hrefs.all,
     },
     {
       key: 'unconfirmedDocuments',
@@ -421,4 +539,26 @@ export function varianceKpiCards(
       formula: copy.varianceUnconfirmedFormula,
     },
   ];
+}
+
+/** 兼容保留：旧调用方仍可渲染紧凑指标条。 */
+export function ReportKpiCards({
+  cards,
+  label = copy.label,
+  testId = 'report-kpi-cards',
+  extra,
+}: {
+  cards: ReportKpiCard[];
+  label?: ReactNode;
+  testId?: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <ReportMetricBand
+      metrics={cards}
+      label={typeof label === 'string' ? label : copy.label}
+      testId={testId}
+      extra={extra}
+    />
+  );
 }

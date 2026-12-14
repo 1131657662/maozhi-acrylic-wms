@@ -36,7 +36,12 @@ export async function openChart(page: Page, report: (typeof chartReports)[number
   await page.goto(`/reports/${report.kind}?scope=inventory&basis=posted&${report.query}`);
   const response = await pending;
   expect(response.status()).toBe(200);
-  await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
+  // P18：收发存趋势默认折叠，展开后才绘制；库龄完整五档直接绘制。
+  if (report.kind === 'stock-summary')
+    await page.getByRole('button', { name: '展开趋势' }).click();
+  if (report.kind === 'stock-summary')
+    await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
+  else await expect(page.getByTestId('report-aging-five')).toBeVisible();
   return (await response.json()).data;
 }
 export async function setReportRange(page: Page, fromDay: string, toDay: string) {

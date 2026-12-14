@@ -1,0 +1,200 @@
+/* P18 报表分析组壳与表格密度：仅作用于报表壳内，不改变其他列表页。 */
+.report-shell {
+  min-width: 0;
+}
+
+.report-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+
+/* 货主栏压缩为行内字段（保留 aria-label「货主」与多选标签）。 */
+.report-meta-row .owner-filter-bar {
+  align-items: center;
+  flex-wrap: nowrap;
+  flex: 0 1 240px;
+  min-width: 180px;
+  max-width: 360px;
+}
+
+.report-meta-row .owner-filter-bar-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--wms-space-8);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.report-meta-row .owner-filter-bar-field > span {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  white-space: nowrap;
+}
+
+.report-meta-row .owner-filter-bar-field > .ant-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.report-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  color: var(--wms-color-text-tertiary);
+}
+
+.report-context-bar .report-watermarks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+
+.report-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.report-result-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  margin-inline-start: var(--wms-space-8);
+  min-width: 0;
+}
+
+.report-filter-card .business-list-view-toolbar {
+  margin-bottom: var(--wms-space-4) !important;
+}
+
+.report-filter-card .ant-pro-query-filter {
+  padding: 0;
+}
+
+.report-filter-card .ant-form-item {
+  margin-bottom: var(--wms-space-8);
+}
+
+.report-shell .business-list-title-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wms-space-8);
+  min-width: 0;
+}
+
+/* 表格密度：表头 36px 左右、双行单元格约 44px，保持列宽预算。 */
+.report-shell .ant-pro-table-list-toolbar-container {
+  height: 44px;
+  min-height: 44px;
+  padding-block: 0;
+}
+
+.report-shell .ant-table-wrapper .ant-table-thead > tr > th {
+  padding: var(--wms-space-8) var(--wms-space-4) !important;
+}
+
+.report-shell .ant-table-wrapper .ant-table-tbody > tr > td {
+  padding: var(--wms-space-4) !important;
+}
+
+.report-shell .ant-table-wrapper .ant-table-summary > tr > td {
+  padding: var(--wms-space-4) !important;
+}
+
+.report-cell-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 16px;
+}
+
+.report-cell-secondary {
+  color: var(--wms-color-text-tertiary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: 16px;
+}
+
+.report-cell-wrap {
+  font-size: var(--wms-font-size-auxiliary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 16px !important;
+}
+
+.report-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  border-radius: var(--wms-radius-control);
+  padding: 0 var(--wms-space-8);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  border: 1px solid var(--wms-color-border);
+  white-space: nowrap;
+}
+
+.report-metric-chip-warning {
+  background: var(--wms-color-warning-bg);
+  color: var(--wms-color-warning);
+}
+
+.report-metric-chip-info {
+  background: var(--wms-color-info-bg);
+  color: var(--wms-color-info);
+}
+
+.report-metric-chip-muted {
+  background: var(--wms-color-background);
+  color: var(--wms-color-text-secondary);
+}
+
+.report-composition-bar {
+  display: flex;
+  height: 20px;
+  border-radius: var(--wms-radius-control);
+  overflow: hidden;
+  background: var(--wms-color-background);
+}
+
+.report-composition-aged {
+  background: var(--wms-color-primary);
+}
+
+.report-composition-unaged {
+  background: var(--wms-color-border);
+}
+
+.report-aging-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: 18px;
+  text-decoration: none;
+}
+
+.report-aging-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--wms-radius-control);
+}

@@ -20,6 +20,8 @@ function commonFields(kind: string, query: { fromDay: string; toDay: string }, c
     warehouseName: cell.warehouseName,
     productCode: cell.productCode,
     productName: cell.productName,
+    // P18：读模型层按商品编码从 master_products.model 回填，此处先占位。
+    productModel: '',
     source: projection.metadata.source,
     timeStatus: projection.metadata.timeStatus,
     watermark: projection.metadata.watermark,

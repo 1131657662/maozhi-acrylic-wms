@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { tonnes } from '@wms/contracts';
 import { test } from './list-test';
@@ -6,6 +7,7 @@ import { e2eDatabase, post } from './inventory-helpers';
 import { insertStockCell } from '../../scripts/stock-fixture';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import type { Database } from '../../apps/api/src/db/mysql';
+import { fullyVisibleRows } from './report-helpers';
 
 const rows = (page: Page) =>
   page
@@ -25,13 +27,13 @@ async function varianceCell(db: Database) {
   );
   for (const code of [productA, productB]) {
     await db.run(
-      `INSERT INTO master_products(code,name,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
-      VALUES(?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
-      [code, `盘点差异商品-${code}`],
+      `INSERT INTO master_products(code,name,model,source_kind,created_at,updated_at,origin_kind,inventory_eligible,owner_code)
+      VALUES(?,?,?,'erp-product',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
+      [code, `盘点差异商品-${code}`, `VAR-MODEL-${suffix}`],
     );
     await insertStockCell(db, { warehouseCode, productCode: code, packages: 6, tonnes: 1.8 });
   }
-  return { warehouseCode, productA, productB };
+  return { warehouseCode, productA, productB, model: `VAR-MODEL-${suffix}` };
 }
 
 async function readLine(
@@ -85,6 +87,7 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
   page,
 }) => {
   test.setTimeout(120000);
+  await mkdir('.local/evidence/p18-visual', { recursive: true });
   const seeded = await seedVariance(page);
   const day = today(),
     // 用本用例唯一仓库隔离全量累计盘点单，分母只含本夹具 2 行。
@@ -117,9 +120,11 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
       await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(
         expectedKpi(data, key),
       );
-    await expect(page.getByTestId('report-kpi-cards')).toContainText('2 行中 1 行 · 准确率 50.00%');
-    await expect(page.getByTestId('report-accuracy-value')).toHaveText('50.00%');
-    await expect(page.getByTestId('report-accuracy')).toContainText('分母 2 行 · 有差异 1 行');
+  await expect(page.getByTestId('report-kpi-cards')).toContainText('2 行中 1 行 · 准确率 50.00%');
+  // P18-7：删除页面中部重复的“盘点准确率”整块；准确率/分母只在指标条与顶部注记与 KPI 副标题可见。
+  await expect(page.getByTestId('report-accuracy')).toHaveCount(0);
+  await expect(page.getByTestId('report-chart-slot')).toContainText('准确率 50.00%');
+  await expect(page.getByTestId('report-chart-slot')).toContainText('分母为当前筛选范围全部盘点行');
     await expect(page.getByTestId('report-context-bar')).toBeVisible();
     await expect(page.getByTestId('report-related')).toBeVisible();
 
@@ -142,6 +147,14 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
     for (const hidden of ['ownerName', 'confirmedBy', 'confirmedAt'])
       await expect(shell.locator(`thead th[data-column-key="${hidden}"]`)).toHaveCount(0);
     await expect(rows(page).first()).toContainText('待复核');
+    // P18：商品列显示名称 + 规格；盘点单号/日期完整不截断。
+    await expect(
+      rows(page).first().locator('td[data-export-field="productName"] .report-cell-secondary'),
+    ).toHaveText(seeded.model);
+    await expect(rows(page).first().locator('td[data-export-field="documentNo"]')).toHaveText(
+      seeded.take.number,
+    );
+    await expect(rows(page).first().locator('td[data-export-field="countDate"]')).toHaveText(day);
     const container = await shell.locator('.ant-table-container').boundingBox();
     for (const key of ['differencePackages', 'checkState']) {
       const box = await shell.locator(`thead th[data-column-key="${key}"]`).boundingBox();
@@ -179,12 +192,44 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
     await expect(rows(page)).toHaveCount(1);
 
     for (const width of [1440, 1280]) {
-      await page.setViewportSize({ width, height: 960 });
+      await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
       await page.evaluate(() => window.scrollTo(0, 0));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      if (width === 1280) {
+        // 1280 目标：页面不横滚、差异/完整性可见、日期与单号完整不截断。
+        for (const key of ['countDate', 'documentNo', 'differencePackages', 'checkState']) {
+          const cell = rows(page).first().locator(`td[data-export-field="${key}"]`);
+          const overflow = await cell.evaluate((element) => element.scrollWidth - element.clientWidth);
+          expect(overflow).toBeLessThanOrEqual(1);
+        }
+        const tableInfo = await shell.evaluate((root) => {
+          const body = root.querySelector<HTMLElement>('.ant-table-body');
+          const content = root.querySelector<HTMLElement>('.ant-table-content');
+          const table = body?.querySelector('table') ?? null;
+          return {
+            body: body ? { client: body.clientWidth, scroll: body.scrollWidth } : null,
+            content: content ? { client: content.clientWidth, scroll: content.scrollWidth } : null,
+            tableWidth: table ? Math.round(table.getBoundingClientRect().width) : null,
+            headers: Array.from(root.querySelectorAll('thead th[data-column-key]')).map((th) => ({
+              key: th.getAttribute('data-column-key'),
+              width: Math.round(th.getBoundingClientRect().width),
+            })),
+          };
+        });
+        console.log('P18_VARIANCE_TABLE', JSON.stringify(tableInfo));
+        const shellOverflow = (tableInfo.body?.scroll ?? 0) - (tableInfo.body?.client ?? 0);
+        expect(shellOverflow).toBeLessThanOrEqual(1);
+        const firstBox = await rows(page).first().boundingBox();
+        const visible = await fullyVisibleRows(page, 'count-variance', 800);
+        console.log(
+          'P18_VARIANCE_LAYOUT',
+          JSON.stringify({ firstTop: Math.round(firstBox!.y), visible, rowHeight: Math.round(firstBox!.height) }),
+        );
+        expect(visible).toBeGreaterThanOrEqual(1);
+      }
       await page.screenshot({
-        path: `.local/evidence/p9-visual/reports-variance-${width}.png`,
-        fullPage: true,
+        path: `.local/evidence/p18-visual/reports-variance-${width}.png`,
+        fullPage: false,
         animations: 'disabled',
       });
     }
@@ -207,9 +252,10 @@ test('P9-3 盘点差异：没有盘点行时准确率不可计算，不显示 0%
   await expect(rows(page)).toHaveCount(0);
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
   await expect(page.getByTestId('report-kpi-cards').locator('[data-kpi-key]')).toHaveCount(4);
-  await expect(page.getByTestId('report-accuracy-value')).toHaveText('不可计算');
-  await expect(page.getByTestId('report-accuracy')).toContainText('准确率不显示为 0% 或 100%');
-  const accuracy = await page.getByTestId('report-accuracy').innerText();
+  await expect(page.getByTestId('report-accuracy')).toHaveCount(0);
+  await expect(page.getByTestId('report-kpi-cards')).toContainText('0 行中 0 行 · 准确率不可计算');
+  await expect(page.getByTestId('report-chart-slot')).toContainText('准确率不显示为 0% 或 100%');
+  const accuracy = await page.getByTestId('report-chart-slot').innerText();
   expect(accuracy).not.toContain('0.00%');
   expect(accuracy).not.toContain('100.00%');
 });

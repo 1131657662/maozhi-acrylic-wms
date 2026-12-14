@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { App, Button, Checkbox, DatePicker, Form, Modal, Select, Space, Table, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Form, Modal, Select, Space, Table, Tag, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   statementResultLabels,
   type StatementGenerateOutcome,
 } from '@wms/contracts';
-import { spacing } from '../../theme/design-tokens';
+import { fontSize, spacing } from '../../theme/design-tokens';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
-import { statementCopy as t } from './copy';
+import { statementCopy as t, STATEMENT_UI } from './copy';
 import { StatementError } from './error';
-import { useGenerateStatement } from './keys';
+import { useGenerateStatement, useStatementCoverage } from './keys';
 
 interface FormValues {
   period: Dayjs;
@@ -32,6 +32,9 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
   const { owners, query } = useOwnerDirectory();
   const [outcomes, setOutcomes] = useState<StatementGenerateOutcome[] | null>(null);
   const batch = Form.useWatch('batch', form);
+  const periodValue = Form.useWatch('period', form);
+  const previewPeriod = (periodValue ?? dayjs(`${initialPeriod}-01`)).format('YYYY-MM');
+  const coverage = useStatementCoverage(previewPeriod);
   const activeOwners = owners.filter((owner) => owner.active);
   const busy = generate.isPending;
 
@@ -105,6 +108,7 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
         <Form.Item name="batch" valuePropName="checked" style={{ marginBottom: spacing[8] }}>
           <Checkbox disabled={busy}>{t.generateForm.batch}</Checkbox>
         </Form.Item>
+        <GeneratePreview coverage={coverage} />
         <Typography.Paragraph type="secondary" style={{ marginBottom: spacing[8] }}>
           {t.generateForm.hint}
         </Typography.Paragraph>
@@ -124,6 +128,75 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
       </Form>
       {outcomes && outcomes.length > 1 ? <GenerateOutcomes outcomes={outcomes} onView={onView} /> : null}
     </Modal>
+  );
+}
+
+function GeneratePreview({ coverage }: { coverage: ReturnType<typeof useStatementCoverage> }) {
+  if (coverage.isError) {
+    return (
+      <Alert
+        data-testid="statement-generate-preview-error"
+        type="warning"
+        showIcon
+        title={t.generateForm.previewFailed}
+        style={{ marginBottom: spacing[8] }}
+      />
+    );
+  }
+  if (!coverage.data) {
+    return (
+      <Typography.Paragraph type="secondary" data-testid="statement-generate-preview-loading" style={{ marginBottom: spacing[8] }}>
+        {t.generateForm.previewLoading}
+      </Typography.Paragraph>
+    );
+  }
+  const data = coverage.data;
+  if (data.ownersWithData.count === 0) {
+    return (
+      <Alert
+        data-testid="statement-generate-preview-nodata"
+        type="info"
+        showIcon
+        title={t.generateForm.previewNoData}
+        style={{ marginBottom: spacing[8] }}
+      />
+    );
+  }
+  const shown = data.ownersWithData.owners.slice(0, STATEMENT_UI.generatePreviewOwners);
+  const noDataOwners = Math.max(data.totalOwners - data.ownersWithData.count, 0);
+  return (
+    <section className="statement-generate-preview" data-testid="statement-generate-preview">
+      <Typography.Text strong style={{ display: 'block', marginBottom: spacing[4] }}>
+        {t.generateForm.previewTitle}
+      </Typography.Text>
+      <Space wrap size={spacing[4]} style={{ marginBottom: spacing[4] }}>
+        <Tag color="processing">{t.generateForm.previewHasData(data.ownersWithData.count)}</Tag>
+        <Tag>{t.generateForm.previewNoDataOwners(noDataOwners)}</Tag>
+        <Tag color={data.pending.count > 0 ? 'warning' : 'default'}>
+          {t.generateForm.previewPending(data.pending.count)}
+        </Tag>
+        <Tag>{t.generateForm.previewGenerated(data.generated.count)}</Tag>
+        <Tag color={data.zeroLine.count > 0 ? 'warning' : 'default'}>
+          {t.generateForm.previewZeroLine(data.zeroLine.count)}
+        </Tag>
+      </Space>
+      <div className="statement-generate-preview-owners" data-testid="statement-generate-preview-owners">
+        <Typography.Text type="secondary" style={{ marginInlineEnd: spacing[4] }}>
+          {t.generateForm.previewOwnersLabel}：
+        </Typography.Text>
+        {shown.map((owner) => (
+          <Tag key={owner.code}>{owner.name}</Tag>
+        ))}
+        {data.ownersWithData.owners.length > shown.length ? (
+          <Typography.Text type="secondary" style={{ fontSize: fontSize.auxiliary }}>
+            {t.generateForm.previewNoMoreOwners(data.ownersWithData.owners.length - shown.length)}
+          </Typography.Text>
+        ) : null}
+      </div>
+      <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 0 }}>
+        {t.generateForm.previewSkipNote}
+      </Typography.Text>
+    </section>
   );
 }
 

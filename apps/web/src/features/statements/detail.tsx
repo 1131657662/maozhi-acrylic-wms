@@ -8,11 +8,13 @@ import {
   Collapse,
   Descriptions,
   type DescriptionsProps,
+  Dropdown,
   Select,
   Segmented,
   Skeleton,
   Space,
   Table,
+  Tag,
   Tooltip,
   Typography,
 } from 'antd';
@@ -24,7 +26,7 @@ import {
   type StatementLine,
   type StatementPrintResult,
 } from '@wms/contracts';
-import { EmptyState, StatCard, StatusTag } from '../../components/ui';
+import { EmptyState, StatusTag } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { spacing, fontSize } from '../../theme/design-tokens';
@@ -90,11 +92,6 @@ export function StatementDetailPage() {
   }
   const owner = owners.find((item) => item.code === detail.ownerCode);
   const ownerInactive = owner?.active === false;
-  const correctionButton = (
-    <Button disabled={ownerInactive} onClick={() => setCorrecting(true)}>
-      {t.correctionForm.trigger}
-    </Button>
-  );
   return (
     <PageContainer
       title={
@@ -108,28 +105,42 @@ export function StatementDetailPage() {
       }
       content={t.detail.description(detail.ownerName, detail.period, detail.version)}
       extra={
-        <Space wrap size={spacing[4]}>
-          <Select
-            value={detail.statementId}
-            style={{ width: STATEMENT_UI.versionWidth }}
-            aria-label={t.detail.versionChain}
-            options={detail.versionChain.map((version) => ({
-              value: version.id,
-              label: `${t.versionText(version.version)} · ${statementStatusLabels[version.status]}`,
-            }))}
-            onChange={(statementId) => navigate(`/statements/${statementId}`)}
-          />
-          <Button loading={print.isPending} onClick={() => void reprint()}>
+        <Space wrap size={spacing[8]} align="center">
+          {detail.versionChain.length > 1 ? (
+            <Select
+              value={detail.statementId}
+              style={{ width: STATEMENT_UI.versionWidth }}
+              aria-label={t.detail.versionChain}
+              options={detail.versionChain.map((version) => ({
+                value: version.id,
+                label: `${t.versionText(version.version)} · ${statementStatusLabels[version.status]}`,
+              }))}
+              onChange={(statementId) => navigate(`/statements/${statementId}`)}
+            />
+          ) : null}
+          <Button type="primary" loading={print.isPending} onClick={() => void reprint()}>
             {t.reprint}
           </Button>
           {admin ? (
-            ownerInactive ? (
-              <Tooltip title={t.correctionForm.ownerInactive}>
-                <span>{correctionButton}</span>
-              </Tooltip>
-            ) : (
-              correctionButton
-            )
+            <Tooltip title={ownerInactive ? t.correctionForm.ownerInactive : undefined}>
+              <span>
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      {
+                        key: 'correction',
+                        disabled: ownerInactive,
+                        label: <span data-testid="statement-correction-action">{t.correctionForm.trigger}</span>,
+                        onClick: () => setCorrecting(true),
+                      },
+                    ],
+                  }}
+                >
+                  <Button data-testid="statement-more-actions">{t.detail.moreActions}</Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
           ) : null}
         </Space>
       }
@@ -158,25 +169,32 @@ export function StatementDetailPage() {
           data-testid="statement-header"
         />
         <div className="statement-summary" data-testid="statement-summary">
-          <StatCard
-            label={t.detail.inboundTotal}
-            value={t.quantity(detail.totals.inbound.packages, detail.totals.inbound.weightGrams)}
-          />
-          <StatCard
-            label={t.detail.outboundTotal}
-            value={t.quantity(detail.totals.outbound.packages, detail.totals.outbound.weightGrams)}
-            type="success"
-          />
-          <StatCard
-            label={t.detail.referenceOpening}
-            value={referenceValue(detail.reference.opening.packages, detail.reference.opening.weightGrams)}
-          />
-          <StatCard
-            label={t.detail.referenceClosing}
-            value={referenceValue(detail.reference.closing.packages, detail.reference.closing.weightGrams)}
-          />
+          <div className="statement-summary-main">
+            <SummaryItem
+              label={t.detail.inboundTotal}
+              value={t.quantity(detail.totals.inbound.packages, detail.totals.inbound.weightGrams)}
+            />
+            <SummaryItem
+              label={t.detail.outboundTotal}
+              value={t.quantity(detail.totals.outbound.packages, detail.totals.outbound.weightGrams)}
+            />
+          </div>
+          <div className="statement-summary-reference" data-testid="statement-reference">
+            <SummaryItem
+              label={t.detail.referenceOpening}
+              value={referenceValue(detail.reference.opening.packages, detail.reference.opening.weightGrams)}
+              reference
+            />
+            <SummaryItem
+              label={t.detail.referenceClosing}
+              value={referenceValue(detail.reference.closing.packages, detail.reference.closing.weightGrams)}
+              reference
+            />
+            <Typography.Text type="secondary" className="statement-summary-hint">
+              {t.detail.referenceHint}
+            </Typography.Text>
+          </div>
         </div>
-        <Typography.Text type="secondary">{t.detail.referenceHint}</Typography.Text>
         {detail.reference.opening.unavailableReason || detail.reference.closing.unavailableReason ? (
           <Alert
             type="info"
@@ -294,6 +312,33 @@ function referenceValue(packages: number | null, grams: number | null): string {
   return t.quantity(packages, grams);
 }
 
+function SummaryItem({
+  label,
+  value,
+  reference = false,
+}: {
+  label: string;
+  value: string;
+  reference?: boolean;
+}) {
+  return (
+    <span
+      className={reference ? 'statement-summary-item statement-summary-item--reference' : 'statement-summary-item'}
+      data-testid={reference ? 'statement-reference-item' : undefined}
+    >
+      <span className="statement-summary-label">
+        {label}
+        {reference ? (
+          <Tag className="statement-reference-tag" data-testid="statement-reference-tag">
+            {t.detail.referenceTag}
+          </Tag>
+        ) : null}
+      </span>
+      <strong className="statement-summary-value">{value}</strong>
+    </span>
+  );
+}
+
 function VersionChain({
   detail,
   navigate,
@@ -301,23 +346,45 @@ function VersionChain({
   detail: StatementDetail;
   navigate: ReturnType<typeof useNavigate>;
 }) {
+  if (detail.versionChain.length === 1) {
+    return (
+      <div className="statement-version-single" data-testid="statement-version-chain">
+        <Typography.Text type="secondary">
+          {t.detail.versionSingle(
+            `${t.versionText(detail.version)} · ${statementStatusLabels[detail.status]} · ${listTime(detail.generatedAt)}`,
+          )}
+        </Typography.Text>
+      </div>
+    );
+  }
   return (
-    <section data-testid="statement-version-chain">
+    <section className="statement-version-chain" data-testid="statement-version-chain">
       <Typography.Title level={5} style={{ marginTop: 0 }}>
         {t.detail.versionChain}
       </Typography.Title>
       <Typography.Paragraph type="secondary">{t.detail.versionChainHint}</Typography.Paragraph>
       <Space wrap size={spacing[4]}>
-        {detail.versionChain.map((version) => (
-          <Button
-            key={version.id}
-            type={version.id === detail.statementId ? 'primary' : 'link'}
-            size="small"
-            onClick={() => navigate(`/statements/${version.id}`)}
-          >
-            {t.versionText(version.version)} · {statementStatusLabels[version.status]}
-          </Button>
-        ))}
+        {detail.versionChain.map((version) => {
+          const current = version.id === detail.statementId;
+          return (
+            <Button
+              key={version.id}
+              type={current ? 'default' : 'link'}
+              size="small"
+              aria-current={current ? 'page' : undefined}
+              data-testid={current ? 'statement-version-current' : 'statement-version-link'}
+              className={current ? 'statement-version-current' : undefined}
+              onClick={() => navigate(`/statements/${version.id}`)}
+            >
+              {t.versionText(version.version)} · {statementStatusLabels[version.status]}
+              {current ? (
+                <Tag color="processing" className="statement-version-current-tag" data-testid="statement-version-current-tag">
+                  {t.detail.versionCurrent}
+                </Tag>
+              ) : null}
+            </Button>
+          );
+        })}
       </Space>
     </section>
   );

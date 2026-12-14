@@ -90,6 +90,8 @@ export const stockJournalReportRowSchema = z.strictObject({
   warehouseName: z.string(),
   productCode: z.string(),
   productName: z.string(),
+  /** P18：来自 master_products.model（按商品编码关联）。 */
+  productModel: z.string(),
   inventoryLayer: z.enum(['aggregate', 'bucket']),
   inventoryLayerLabel: z.string(),
   sourceNo: z.string(),

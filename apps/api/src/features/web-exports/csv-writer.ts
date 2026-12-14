@@ -1,9 +1,10 @@
 import { createWriteStream } from 'node:fs';
 import { setImmediate as yieldLoop } from 'node:timers/promises';
-import { listCellText, type ExportKind, type ListField } from '@wms/contracts';
+import type { ExportKind, ListField } from '@wms/contracts';
 import { AppError } from '../../shared/errors.ts';
 import type { ExportWriter } from './writer.ts';
 import { stockCellText } from './stock-cells.ts';
+import { exportCellText } from './export-cells.ts';
 
 const maxExcelInteger = 999_999_999_999_999;
 
@@ -28,7 +29,7 @@ export class CsvWriter implements ExportWriter {
     const display = this.config.fields.map((field) =>
       this.config.kind === 'stock'
         ? stockCellText(this.config.kind, field, row)
-        : listCellText(this.config.kind, field, row),
+        : exportCellText(this.config.kind, field, row),
     );
     for (const field of this.config.fields) this.addTotal(field, row);
     this.output.write(

@@ -4,6 +4,7 @@ import type { BusinessListLayoutProps } from '../../components/BusinessList/layo
 import { PageShell } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
+import './reports.css';
 
 export function ReportShell({
   title,
@@ -15,11 +16,13 @@ export function ReportShell({
   ownerBar,
   beforeResults,
   chart,
+  afterResults,
   results,
 }: BusinessListLayoutProps) {
   const { token } = theme.useToken();
   return (
     <PageShell
+      compact
       title={title}
       icon={icon}
       description={description}
@@ -31,6 +34,7 @@ export function ReportShell({
             justifyContent: 'flex-end',
             gap: spacing[8],
             flexWrap: 'wrap',
+            flexShrink: 0,
           }}
         >
           <Tooltip trigger={['hover', 'focus']} title={businessCopy.reportsPrintUnavailable}>
@@ -42,29 +46,37 @@ export function ReportShell({
         </div>
       }
     >
-      <div style={{ display: 'grid', gap: spacing[8], minWidth: 0 }}>
-        {ownerBar}
+      <div className="report-shell" style={{ display: 'grid', gap: spacing[8], minWidth: 0 }}>
+        <div className="report-meta-row" data-testid="report-meta-row">
+          {beforeResults}
+          {ownerBar}
+        </div>
         <section
           aria-label={businessCopy.reportsFiltersLabel}
           data-testid="report-filter-section"
+          className="report-filter-card"
           style={{
             background: token.colorBgContainer,
             border: `1px solid ${token.colorBorderSecondary}`,
             borderRadius: token.borderRadiusLG,
-            padding: token.padding,
+            padding: spacing[8],
+            minWidth: 0,
           }}
         >
-          {/* 范围条与筛选合并为同一声明区，压缩 1440 首屏高度（F-03）。 */}
-          {beforeResults && <div style={{ marginBottom: spacing[8] }}>{beforeResults}</div>}
           {filters}
         </section>
         {defaultBar}
         {chart && (
-          <section aria-label={businessCopy.reportsChartLabel} data-testid="report-chart-slot">
+          <section
+            aria-label={businessCopy.reportsChartLabel}
+            data-testid="report-chart-slot"
+            style={{ minWidth: 0 }}
+          >
             {chart}
           </section>
         )}
         {results}
+        {afterResults}
       </div>
     </PageShell>
   );

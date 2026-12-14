@@ -1,7 +1,9 @@
 import { expect, type Page } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
 import { listTime, tonnes } from '@wms/contracts';
 import { test } from './list-test';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { fullyVisibleRows, padReportRows } from './report-helpers';
 
 const ledgerQuery = 'fromDay=2026-01-01&toDay=2026-03-31&product=RPT-P&pageSize=50';
 const rows = (page: Page) =>
@@ -18,6 +20,7 @@ function kpiValue(data: { summary: { kpis: { key: string; value: number | null; 
 test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、行抽屉前后值与依据、1440/1280 无横滚', async ({
   page,
 }) => {
+  await mkdir('.local/evidence/p18-visual', { recursive: true });
   const pending = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith('/web/stock/journal') && response.status() === 200,
   );
@@ -45,6 +48,7 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   await expect(page.getByTestId('report-context-bar')).toBeVisible();
   await expect(page.getByTestId('report-watermarks')).toContainText('流水水位');
   await expect(page.getByTestId('report-related')).toBeVisible();
+  await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(1);
 
   const shell = page.getByTestId('stock-journal-table-shell');
   for (const [key, label] of [
@@ -59,6 +63,9 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   ])
     await expect(shell.locator(`thead th[data-column-key="${key}"]`)).toContainText(label);
   await expect(page.getByTestId('resize-createdAt')).toBeVisible();
+  await expect(
+    rows(page).first().locator('td[data-export-field="productName"] .report-cell-secondary'),
+  ).not.toHaveText('');
 
   const container = await shell.locator('.ant-table-container').boundingBox();
   for (const key of ['packagesDelta', 'afterPackages']) {
@@ -91,22 +98,22 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   await expect(drawer).toBeHidden();
 
   for (const width of [1440, 1280]) {
-    await page.setViewportSize({ width, height: 960 });
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({
-      path: `.local/evidence/p9-visual/reports-ledger-${width}.png`,
-      fullPage: true,
+      path: `.local/evidence/p18-visual/reports-ledger-${width}.png`,
+      fullPage: false,
       animations: 'disabled',
     });
   }
   for (const width of [1440, 1280]) {
-    await page.setViewportSize({ width, height: 960 });
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
     await rows(page).first().locator('td[data-export-field="productName"]').dblclick();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.screenshot({
-      path: `.local/evidence/p9-visual/reports-ledger-drawer-${width}.png`,
-      fullPage: true,
+      path: `.local/evidence/p18-visual/reports-ledger-drawer-${width}.png`,
+      fullPage: false,
       animations: 'disabled',
     });
     await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click();
@@ -197,4 +204,31 @@ test('P9-2 库存组入口改指库存流水报表，不再使用退役的 /stoc
   await expect(entry).toBeVisible({ timeout: 20000 });
   await expect(entry).toHaveAttribute('href', /\/reports\/stock-ledger\?/);
   await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
+});
+
+test('P18-3 库存流水首屏容量：1440 ≥9 行、1280 ≥6 行且无横滚', async ({ page }) => {
+  test.setTimeout(90000);
+  await mkdir('.local/evidence/p18-visual', { recursive: true });
+  await padReportRows(page, '**/web/stock/journal?**', 20);
+  await page.goto('/reports/stock-ledger?' + ledgerQuery);
+  await expect(rows(page)).toHaveCount(20, { timeout: 20000 });
+  const measured: Record<string, number>[] = [];
+  for (const [width, height, minimum] of [
+    [1440, 960, 9],
+    [1280, 800, 6],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    const first = await rows(page).first().boundingBox();
+    const visible = await fullyVisibleRows(page, 'stock-journal', height);
+    measured.push({ width, firstTop: Math.round(first!.y), visible });
+    expect(visible).toBeGreaterThanOrEqual(minimum);
+    await page.screenshot({
+      path: `.local/evidence/p18-visual/reports-ledger-layout-${width}.png`,
+      fullPage: false,
+      animations: 'disabled',
+    });
+  }
+  console.log('P18_LEDGER_LAYOUT', JSON.stringify(measured));
 });

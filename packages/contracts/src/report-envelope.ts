@@ -46,6 +46,32 @@ export const reportSummarySchema = z.strictObject({
   kpis: z.array(reportKpiSchema),
   reconciliation: reportBalanceSchema.optional(),
   accuracy: reportAccuracySchema.optional(),
+  /** P18 收发存：同一基础过滤、未应用 activity 的全量行计数（跨分页）。 */
+  movementCounts: z
+    .strictObject({
+      total: z.number().int().nonnegative(),
+      moved: z.number().int().nonnegative(),
+      unmoved: z.number().int().nonnegative(),
+    })
+    .optional(),
+  /** P18 周转：同一基础过滤、未应用 category 的全量行计数（跨分页）。 */
+  categories: z
+    .strictObject({
+      noOutbound: z.number().int().nonnegative(),
+      calculable: z.number().int().nonnegative(),
+      empty: z.number().int().nonnegative(),
+      emptyNotApplicable: z.number().int().nonnegative(),
+      emptyUnverifiable: z.number().int().nonnegative(),
+    })
+    .optional(),
+  /** P18 库龄：同一基础过滤、未应用 quick 的全量行计数（跨分页）。 */
+  quickCounts: z
+    .strictObject({
+      all: z.number().int().nonnegative(),
+      over90: z.number().int().nonnegative(),
+      unaged: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type ReportSummary = z.infer<typeof reportSummarySchema>;
 /** 相关分析目标：仅 path+query 条件，不含 viewToken、行 token、UUID 或内部 ID。 */

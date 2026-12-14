@@ -14,6 +14,7 @@ const dimensions = [
   text('warehouseName', '仓库'),
   text('productCode', '商品编码'),
   text('productName', '商品名称', 40),
+  text('productModel', '型号'),
 ];
 export const reportFields: Record<ActiveReportKind, ListField[]> = {
   'report-stock-summary': [
@@ -41,6 +42,7 @@ export const reportFields: Record<ActiveReportKind, ListField[]> = {
     text('ownerName', '货主'),
     text('productCode', '商品编码'),
     text('productName', '商品名称', 40),
+    text('productModel', '型号'),
     text('inventoryLayerLabel', '库存层'),
     ...pair('book', '账面', false),
     ...pair('actual', '实盘', false),

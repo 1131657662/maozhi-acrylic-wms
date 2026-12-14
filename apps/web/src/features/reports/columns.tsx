@@ -8,7 +8,7 @@ import {
   type ReportTurnoverRow,
   type StockJournalReportRow,
 } from '@wms/contracts';
-import { Tooltip, Typography } from 'antd';
+import { Tooltip } from 'antd';
 import { OverflowText } from '../../components/OverflowText';
 import { Link } from '@umijs/max';
 import type { ListParams } from '../web-lists/keys';
@@ -16,19 +16,54 @@ import { rowDrilldown, varianceDetailHref } from './drilldown';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
 
-const { Text } = Typography;
-
-function stacked(primary: string, secondary: string, unit?: string) {
+/** P18 双行单元格：主值一行、规格/货主等第二行（保留 `td > span > span` 结构供导出一致性断言）。 */
+function stacked(primary: string, secondary?: string) {
   return (
-    <span style={{ display: 'grid', gap: 0 }}>
-      <span>{primary}</span>
-      <Text type="secondary">
-        {secondary}
-        {unit ? ` ${unit}` : ''}
-      </Text>
+    <span className="report-cell-stack">
+      <OverflowText text={primary} />
+      {secondary ? (
+        <span className="report-cell-secondary">
+          <OverflowText text={secondary} />
+        </span>
+      ) : null}
     </span>
   );
 }
+
+function productModelOf(row: unknown): string {
+  const value = (row as { productModel?: unknown }).productModel;
+  return value == null ? '' : String(value);
+}
+
+function productCell(name: string, row: unknown) {
+  return stacked(name, productModelOf(row) || reportPageCopy.specMissing);
+}
+
+const detailWidths: Record<string, number> = {
+  postedAt: 156,
+  directionLabel: 52,
+  orderNo: 132,
+  operationLabel: 72,
+  warehouseName: 104,
+  productName: 104,
+  packages: 74,
+  weightGrams: 112,
+  checkState: 80,
+};
+
+const summaryWidths: Record<string, number> = {
+  period: 84,
+  warehouseName: 84,
+  productName: 92,
+  openingGrams: 80,
+  inboundGrams: 80,
+  outboundGrams: 80,
+  adjustmentGrams: 80,
+  otherMovementGrams: 134,
+  closingGrams: 80,
+  differenceGrams: 80,
+  checkState: 52,
+};
 
 function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'right' | undefined {
   if (index === 0) return 'left';
@@ -38,108 +73,161 @@ function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'righ
   const measures = kind === 'report-details' ? ['packages', 'weightGrams'] : ['inboundGrams', 'outboundGrams'];
   return key === 'checkState' || measures.includes(key) ? 'right' : undefined;
 }
+
+function isSingleMonth(params: ListParams): boolean {
+  return Boolean(
+    params.fromDay && params.toDay && params.fromDay.slice(0, 7) === params.toDay.slice(0, 7),
+  );
+}
+
 export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): ProColumns<Row>[] {
-  const fields = new Map(listFields[kind].map((field) => [field.key, field]));
-  const columns: ProColumns<Row>[] = listFields[kind].map((f, i) => ({
-    title: f.label,
-    dataIndex: f.key,
-    key: f.key,
-    width:
-      (
-        {
-          warehouseName: 92,
-          productName: 124,
-          postedAt: 168,
-          directionLabel: 72,
-          orderNo: 150,
-          operationLabel: 88,
-          ownerName: 84,
-          id: 80,
-          packages: 80,
-          weightGrams: 104,
-          period: 88,
-          openingGrams: 92,
-          inboundGrams: 92,
-          outboundGrams: 92,
-          adjustmentGrams: 92,
-          otherMovementGrams: 108,
-          closingGrams: 92,
-          differenceGrams: 92,
-          checkState: 92,
-        } as Record<string, number>
-      )[f.key] ?? Math.min(288, Math.max(112, f.width * 6)),
-    fixed: fixedSide(kind, f.key, i),
-    hideInSetting: i === 0,
-    sorter: ['postedAt', 'period', 'productCode', 'warehouseCode'].includes(f.key),
-    align: f.type === 'integer' || f.type === 'tonnes' ? ('right' as const) : undefined,
-    render: (_, row) => {
-      const record = row as Record<string, unknown>,
-        text = listCellText(kind, f, record);
-      const drillColumn =
-        kind === 'report-details'
-          ? 'orderNo'
-          : kind === 'report-monthly' || kind === 'report-stock-summary'
+  const fields = new Map(listFields[kind].map((field) => [field.key, field])),
+    groupBy = kind === 'report-stock-summary' ? (params.groupBy ?? 'product') : undefined,
+    singleMonth = kind === 'report-stock-summary' && isSingleMonth(params),
+    drillColumn =
+      kind === 'report-details'
+        ? 'orderNo'
+        : kind === 'report-stock-summary'
+          ? !singleMonth
             ? 'period'
-            : 'productName';
-      if (f.key === drillColumn) {
-        const href = rowDrilldown(kind, params, record);
-        if (href) return <OverflowText text={text} link={<Link to={href} />} />;
-        if (kind === 'report-details' && f.key === 'orderNo')
-          return <OverflowText text={text === '-' ? copy.unlinkedOrder : text} />;
-        if (kind === 'report-aging')
-          return (
-            <Tooltip title={copy.historicalStock} trigger={['hover', 'focus']}>
-              <span aria-disabled="true" tabIndex={0}>
-                {text}
-              </span>
-            </Tooltip>
-          );
-      }
-      return <OverflowText text={text} />;
-    },
-  }));
-  if (kind !== 'report-details' && kind !== 'report-stock-summary') return columns;
-  // 仓库/货主合并为双行，货主列进列设置（F-02），避免 1440 默认列过宽。
-  const owner = columns.find((column) => column.dataIndex === 'ownerName');
-  return columns
-    .filter((column) => column.dataIndex !== 'ownerName')
-    .map((column) =>
+            : groupBy === 'owner'
+              ? 'ownerName'
+              : 'warehouseName'
+          : 'productName',
+    widths = kind === 'report-stock-summary' ? summaryWidths : detailWidths;
+  const text = (fieldKey: string, record: Record<string, unknown>) => {
+    const field = fields.get(fieldKey);
+    return field ? listCellText(kind, field, record) : '';
+  };
+  const ownerLinkFor = (record: Record<string, unknown>) =>
+    kind === 'report-stock-summary' && drillColumn === 'ownerName' && record.ownerCode
+      ? rowDrilldown(kind, params, record)
+      : undefined;
+  const base = listFields[kind].map((f, i) => {
+    const column: ProColumns<Row> = {
+      title: f.label,
+      dataIndex: f.key,
+      key: f.key,
+      width: widths[f.key] ?? Math.min(288, Math.max(112, f.width * 6)),
+      fixed: fixedSide(kind, f.key, i),
+      hideInSetting: i === 0,
+      sorter: ['postedAt', 'period', 'productCode', 'warehouseCode'].includes(f.key),
+      align: f.type === 'integer' || f.type === 'tonnes' ? ('right' as const) : undefined,
+      render: (_, row) => {
+        const record = row as Record<string, unknown>,
+          cell = text(f.key, record);
+        if (f.key === drillColumn) {
+          const href = rowDrilldown(kind, params, record);
+          if (href) return <OverflowText text={cell} link={<Link to={href} />} />;
+          return <OverflowText text={cell} />;
+        }
+        if (kind === 'report-stock-summary' && f.key === 'productName')
+          return productCell(cell, record);
+        return <OverflowText text={cell} />;
+      },
+    };
+    return column;
+  }).filter((column) => {
+    const key = String(column.dataIndex);
+    if (kind !== 'report-stock-summary') return key !== 'ownerName';
+    // 汇总：仓库/货主分组时不显示商品列；单月隐藏期间列（P18 §0.11.3）。
+    if (groupBy !== 'product' && (key === 'productName' || key === 'productCode')) return false;
+    if (singleMonth && key === 'period') return false;
+    if (groupBy === 'owner' && key === 'warehouseName') return false;
+    // ownerName 统一在下方只追加一次（owner 分组可见；其他分组作为隐藏列保留列设置）。
+    if (key === 'ownerName') return false;
+    return true;
+  });
+
+  if (kind === 'report-details')
+    return base.map((column) =>
       column.dataIndex === 'warehouseName'
         ? {
             ...column,
-            width: kind === 'report-details' ? 120 : 128,
             ellipsis: false,
             render: (_: unknown, row: Row) => {
-              const record = row as Record<string, unknown>,
-                warehouse = fields.get('warehouseName'),
-                ownerField = fields.get('ownerName');
-              return stacked(
-                warehouse ? listCellText(kind, warehouse, record) : '',
-                ownerField ? listCellText(kind, ownerField, record) : '',
-              );
+              const record = row as Record<string, unknown>;
+              return stacked(text('warehouseName', record), text('ownerName', record));
+            },
+          }
+        : column.dataIndex === 'productName'
+          ? {
+              ...column,
+              ellipsis: false,
+              render: (_: unknown, row: Row) => {
+                const record = row as Record<string, unknown>;
+                return productCell(text('productName', record), record);
+              },
+            }
+          : column,
+    );
+
+  if (kind === 'report-stock-summary') {
+    const ownerField = fields.get('ownerName');
+    const ownerColumn: ProColumns<Row> = {
+      title: ownerField?.label ?? '货主',
+      dataIndex: 'ownerName',
+      key: 'ownerName',
+      width: 140,
+      hideInSetting: false,
+      render: (_: unknown, row: Row) => {
+        const record = row as Record<string, unknown>;
+        const cell = text('ownerName', record);
+        const href = ownerLinkFor(record);
+        return href ? <OverflowText text={cell} link={<Link to={href} />} /> : <OverflowText text={cell} />;
+      },
+    };
+    if (groupBy === 'owner')
+      return [{ ...ownerColumn, disable: { checkbox: true }, fixed: 'left' as const }, ...base];
+    const merged = base.map((column) =>
+      column.dataIndex === 'warehouseName'
+        ? {
+            ...column,
+            ellipsis: false,
+            render: (_: unknown, row: Row) => {
+              const record = row as Record<string, unknown>;
+              const warehouse = text('warehouseName', record),
+                owner = text('ownerName', record);
+              if (drillColumn === 'warehouseName') {
+                const href = rowDrilldown(kind, params, record);
+                if (href)
+                  return (
+                    <span className="report-cell-stack">
+                      <OverflowText text={warehouse} link={<Link to={href} />} />
+                      <span className="report-cell-secondary">
+                        <OverflowText text={owner} />
+                      </span>
+                    </span>
+                  );
+              }
+              return stacked(warehouse, owner);
             },
           }
         : column,
-    )
-    .concat(owner ? [{ ...owner, hideInTable: true } as ProColumns<Row>] : []);
+    );
+    return [...merged, { ...ownerColumn, hideInTable: true }];
+  }
+
+  // 其他 kind（report-monthly 已无页面）保持基础列。
+  return base;
 }
 
-/** 库存库龄：按 §0.6 固定首屏列顺序；截止库存/覆盖率默认可见（合同字段默认隐藏，不改契约）。 */
+/** 库存库龄：P18 短表头 + 商品规格；截止库存/覆盖率默认可见（合同字段默认隐藏，不改契约）。 */
 export function agingColumns(params: ListParams = {}): ProColumns<ReportAgingRow>[] {
   const base = reportColumns<ReportAgingRow>('report-aging', params),
     byKey = new Map(base.map((column) => [String(column.dataIndex), column])),
     widths: Record<string, number> = {
-      warehouseName: 92,
-      productName: 124,
-      closingGrams: 112,
-      age0To30Grams: 82,
-      age31To90Grams: 82,
-      age91To180Grams: 82,
-      age181To365Grams: 82,
-      ageOver365Grams: 82,
-      unagedGrams: 96,
-      coverage: 112,
-      checkState: 92,
+      warehouseName: 84,
+      productName: 96,
+      closingGrams: 108,
+      age0To30Grams: 64,
+      age31To90Grams: 64,
+      age91To180Grams: 64,
+      age181To365Grams: 64,
+      ageOver365Grams: 64,
+      unagedGrams: 66,
+      coverage: 54,
+      checkState: 52,
     },
     order = [
       'warehouseName',
@@ -154,11 +242,50 @@ export function agingColumns(params: ListParams = {}): ProColumns<ReportAgingRow
       'coverage',
       'checkState',
     ],
+    titles: Record<string, string> = {
+      ...reportPageCopy.agingShortHeaders,
+      closingGrams: '截止库存（吨）',
+      warehouseName: '仓库',
+      productName: '商品名称',
+      checkState: '完整性',
+    },
     columns = order.flatMap((key) => {
       const column = byKey.get(key);
       if (!column) return [];
-      // 这两个合同字段在报表默认列里是隐藏的；库龄页将它们作为核心结论列固定可见，其余列仍可自由切换。
-      const sized = { ...column, width: widths[key] ?? column.width };
+      const sized = {
+        ...column,
+        title: titles[key] ?? column.title,
+        width: widths[key] ?? column.width,
+      };
+      if (key === 'productName')
+        return [
+          {
+            ...sized,
+            ellipsis: false,
+            render: (_: unknown, row: ReportAgingRow) => {
+              const record = row as unknown as Record<string, unknown>,
+                name = String(record.productName ?? ''),
+                text = productCell(name, record),
+                href = rowDrilldown('report-aging', params, record);
+              if (href)
+                return (
+                  <span className="report-cell-stack">
+                    <OverflowText text={name} link={<Link to={href} />} />
+                    <span className="report-cell-secondary">
+                      <OverflowText text={productModelOf(record) || reportPageCopy.specMissing} />
+                    </span>
+                  </span>
+                );
+              return (
+                <Tooltip title={copy.historicalStock} trigger={['hover', 'focus']}>
+                  <span aria-disabled="true" tabIndex={0}>
+                    {text}
+                  </span>
+                </Tooltip>
+              );
+            },
+          },
+        ];
       return key === 'closingGrams' || key === 'coverage'
         ? [{ ...sized, disable: { checkbox: true } }]
         : [sized];
@@ -172,29 +299,48 @@ export function agingColumns(params: ListParams = {}): ProColumns<ReportAgingRow
   ];
 }
 
-function turnoverStatus(row: ReportTurnoverRow): string {
-  if (row.checkState === '不可验证') return reportPageCopy.turnoverStatusUnverifiable;
-  if (row.netOutboundGrams === null && row.turns === null) return reportPageCopy.turnoverStatusUnverifiable;
-  if (row.netOutboundGrams === 0) return reportPageCopy.turnoverStatusNoOutbound;
-  if (row.turns === null) return reportPageCopy.turnoverStatusNotApplicable;
-  return reportPageCopy.turnoverStatusNormal;
+function turnoverCategoryOf(row: ReportTurnoverRow): 'noOutbound' | 'calculable' | 'empty' {
+  const average = row.averageInventory === null ? null : Number(row.averageInventory);
+  if (row.netOutboundGrams === 0 && average !== null && average > 0) return 'noOutbound';
+  if (row.turns !== null && row.turnoverDays !== null) return 'calculable';
+  return 'empty';
 }
 
-/** 周转率：§0.7 表列固定为仓库、商品、净出库、平均库存、次数、天数、状态、完整性。 */
+function turnoverStatus(row: ReportTurnoverRow): string {
+  const category = turnoverCategoryOf(row);
+  if (category === 'calculable') return reportPageCopy.turnoverStatusNormal;
+  if (category === 'noOutbound') return reportPageCopy.turnoverStatusNoOutbound;
+  if (row.checkState === '不可验证') return reportPageCopy.turnoverStatusUnverifiable;
+  if (row.netOutboundGrams === null && row.turns === null) return reportPageCopy.turnoverStatusUnverifiable;
+  return reportPageCopy.turnoverStatusNotApplicable;
+}
+
+function turnoverNote(row: ReportTurnoverRow): string {
+  const category = turnoverCategoryOf(row);
+  if (category === 'calculable') return reportPageCopy.turnoverNoteCalculable;
+  if (category === 'noOutbound') return reportPageCopy.turnoverNoteNoOutbound;
+  if (row.checkState === '不可验证') return row.reasons[0] ?? reportPageCopy.turnoverStatusUnverifiable;
+  return reportPageCopy.turnoverNoteNotApplicable;
+}
+
+/** 周转率：§0.7 表列 + P18 说明列；商品列带规格，状态按三类互斥口径。 */
 export function turnoverColumns(params: ListParams = {}): ProColumns<ReportTurnoverRow>[] {
   const base = reportColumns<ReportTurnoverRow>('report-turnover', params),
     byKey = new Map(base.map((column) => [String(column.dataIndex), column])),
     widths: Record<string, number> = {
-      warehouseName: 96,
-      productName: 132,
-      netOutboundGrams: 104,
-      averageInventory: 112,
-      turns: 92,
-      turnoverDays: 92,
-      status: 92,
-      checkState: 92,
+      warehouseName: 80,
+      productName: 104,
+      netOutboundGrams: 94,
+      averageInventory: 108,
+      turns: 68,
+      turnoverDays: 68,
+      status: 66,
+      statusNote: 150,
+      checkState: 52,
     },
     titles: Record<string, string> = {
+      warehouseName: '仓库',
+      productName: '商品名称',
       averageInventory: '平均库存（吨）',
       turns: '周转次数',
       turnoverDays: '周转天数',
@@ -207,22 +353,49 @@ export function turnoverColumns(params: ListParams = {}): ProColumns<ReportTurno
       'turns',
       'turnoverDays',
       'status',
+      'statusNote',
       'checkState',
     ],
     columns: ProColumns<ReportTurnoverRow>[] = [];
   for (const key of order) {
-    if (key === 'status') {
+    if (key === 'status' || key === 'statusNote') {
       columns.push({
-        title: '状态',
-        dataIndex: 'status',
-        key: 'status',
+        title: key === 'status' ? '状态' : reportPageCopy.turnoverNoteHeader,
+        dataIndex: key,
+        key,
         width: widths[key],
-        render: (_: unknown, row: ReportTurnoverRow) => <OverflowText text={turnoverStatus(row)} />,
+        render: (_: unknown, row: ReportTurnoverRow) => (
+          <OverflowText text={key === 'status' ? turnoverStatus(row) : turnoverNote(row)} />
+        ),
       });
       continue;
     }
     const column = byKey.get(key);
-    if (column)
+    if (!column) continue;
+    if (key === 'productName')
+      columns.push({
+        ...column,
+        title: titles[key] ?? column.title,
+        width: widths[key] ?? column.width,
+        ellipsis: false,
+        render: (_: unknown, row: ReportTurnoverRow) => {
+          const record = row as unknown as Record<string, unknown>,
+            name = String(record.productName ?? ''),
+            model = productModelOf(record),
+            href = rowDrilldown('report-turnover', params, record);
+          if (href)
+            return (
+              <span className="report-cell-stack">
+                <OverflowText text={name} link={<Link to={href} />} />
+                <span className="report-cell-secondary">
+                  <OverflowText text={model || reportPageCopy.specMissing} />
+                </span>
+              </span>
+            );
+          return productCell(name, record);
+        },
+      });
+    else
       columns.push({
         ...column,
         title: titles[key] ?? column.title,
@@ -234,18 +407,21 @@ export function turnoverColumns(params: ListParams = {}): ProColumns<ReportTurno
     ...base.filter(
       (column) =>
         !order.includes(String(column.dataIndex)) &&
-        !['formula', 'adjustmentSummary', 'reasons'].includes(String(column.dataIndex)),
+        !['formula', 'adjustmentSummary', 'reasons', 'timeStatus', 'source'].includes(
+          String(column.dataIndex),
+        ),
     ),
   ];
 }
 
-/** 盘点差异：§0.8 表列；行跳对应盘点详情，确认人/时间默认可见（未确认显示「—」）。 */
+/** 盘点差异：P18 1280 列宽预算、单号完整换行不截断、商品规格；固定列只保留完整性。 */
 export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
   const fields = new Map(listFields['report-count-variance'].map((field) => [field.key, field])),
     value = (key: string, row: ReportCountVarianceRow) => {
       const field = fields.get(key);
       return field ? listCellText('report-count-variance', field, row as Record<string, unknown>) : '';
     },
+    recordOf = (row: ReportCountVarianceRow) => row as unknown as Record<string, unknown>,
     hidden = (key: string): ProColumns<ReportCountVarianceRow> => {
       const field = fields.get(key)!;
       return {
@@ -271,38 +447,47 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
       align: 'right',
       ellipsis: false,
       ...(fixed ? { fixed } : {}),
-      render: (_: unknown, row: ReportCountVarianceRow) =>
-        stacked(value(key, row), value(gramKey, row), '吨'),
+      render: (_: unknown, row: ReportCountVarianceRow) => stacked(value(key, row), `${value(gramKey, row)} 吨`),
     });
   return [
     {
       title: fields.get('countDate')!.label,
       dataIndex: 'countDate',
       key: 'countDate',
-      width: 92,
+      width: 88,
       sorter: true,
-      render: (_: unknown, row: ReportCountVarianceRow) => value('countDate', row),
+      // 盘点日期是业务日（YYYY-MM-DD），不按时间戳补 00:00:00，避免 1280 截断。
+      render: (_: unknown, row: ReportCountVarianceRow) => row.countDate,
     },
     {
       title: fields.get('documentNo')!.label,
       dataIndex: 'documentNo',
       key: 'documentNo',
-      width: 120,
+      width: 104,
+      ellipsis: false,
       render: (_: unknown, row: ReportCountVarianceRow) => {
         const href = varianceDetailHref(row);
         return href ? (
-          <OverflowText text={row.documentNo} link={<Link to={href} />} />
+          <Link className="report-cell-wrap" to={href}>
+            {row.documentNo}
+          </Link>
         ) : (
-          <OverflowText text={row.documentNo} />
+          <span className="report-cell-wrap">{row.documentNo}</span>
         );
       },
     },
-    { title: fields.get('countKindLabel')!.label, dataIndex: 'countKindLabel', key: 'countKindLabel', width: 58 },
+    {
+      title: fields.get('countKindLabel')!.label,
+      dataIndex: 'countKindLabel',
+      key: 'countKindLabel',
+      width: 80,
+      render: (_: unknown, row: ReportCountVarianceRow) => value('countKindLabel', row),
+    },
     {
       title: fields.get('warehouseName')!.label,
       dataIndex: 'warehouseName',
       key: 'warehouseName',
-      width: 116,
+      width: 80,
       ellipsis: false,
       render: (_: unknown, row: ReportCountVarianceRow) =>
         stacked(value('warehouseName', row), value('ownerName', row)),
@@ -311,31 +496,31 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
       title: fields.get('productName')!.label,
       dataIndex: 'productName',
       key: 'productName',
-      width: 112,
-      render: (_: unknown, row: ReportCountVarianceRow) => <OverflowText text={value('productName', row)} />,
+      width: 96,
+      ellipsis: false,
+      render: (_: unknown, row: ReportCountVarianceRow) =>
+        productCell(value('productName', row), recordOf(row)),
     },
-    pair('bookPackages', 'bookGrams', fields.get('bookPackages')!.label, 84),
-    pair('actualPackages', 'actualGrams', fields.get('actualPackages')!.label, 84),
-    pair('differencePackages', 'differenceGrams', fields.get('differencePackages')!.label, 84, 'right'),
+    pair('bookPackages', 'bookGrams', fields.get('bookPackages')!.label, 80),
+    pair('actualPackages', 'actualGrams', fields.get('actualPackages')!.label, 80),
+    pair('differencePackages', 'differenceGrams', fields.get('differencePackages')!.label, 80),
     {
       title: fields.get('directionLabel')!.label,
       dataIndex: 'directionLabel',
       key: 'directionLabel',
-      width: 62,
-      fixed: 'right',
+      width: 80,
     },
     {
       title: fields.get('statusLabel')!.label,
       dataIndex: 'statusLabel',
       key: 'statusLabel',
-      width: 62,
-      fixed: 'right',
+      width: 80,
     },
     {
       title: fields.get('checkState')!.label,
       dataIndex: 'checkState',
       key: 'checkState',
-      width: 72,
+      width: 80,
       fixed: 'right',
     },
     hidden('ownerName'),
@@ -378,14 +563,14 @@ export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
       ellipsis: false,
       ...(fixed ? { fixed } : {}),
       render: (_: unknown, row: StockJournalReportRow) =>
-        stacked(value(key, row), value(gramKey, row), '吨'),
+        stacked(value(key, row), `${value(gramKey, row)} 吨`),
     });
   return [
     {
       title: fields.get('createdAt')!.label,
       dataIndex: 'createdAt',
       key: 'createdAt',
-      width: 132,
+      width: 156,
       sorter: true,
       render: (_: unknown, row: StockJournalReportRow) => value('createdAt', row),
     },
@@ -393,7 +578,7 @@ export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
       title: fields.get('typeLabel')!.label,
       dataIndex: 'typeLabel',
       key: 'typeLabel',
-      width: 96,
+      width: 84,
       ellipsis: false,
       render: (_: unknown, row: StockJournalReportRow) =>
         stacked(value('typeLabel', row), value('directionLabel', row)),
@@ -402,14 +587,14 @@ export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
       title: fields.get('sourceNo')!.label,
       dataIndex: 'sourceNo',
       key: 'sourceNo',
-      width: 118,
+      width: 132,
       render: (_: unknown, row: StockJournalReportRow) => <OverflowText text={value('sourceNo', row)} />,
     },
     {
       title: fields.get('warehouseName')!.label,
       dataIndex: 'warehouseName',
       key: 'warehouseName',
-      width: 108,
+      width: 104,
       ellipsis: false,
       render: (_: unknown, row: StockJournalReportRow) =>
         stacked(value('warehouseName', row), value('inventoryLayerLabel', row)),
@@ -418,16 +603,18 @@ export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
       title: fields.get('productName')!.label,
       dataIndex: 'productName',
       key: 'productName',
-      width: 120,
-      render: (_: unknown, row: StockJournalReportRow) => <OverflowText text={value('productName', row)} />,
+      width: 108,
+      ellipsis: false,
+      render: (_: unknown, row: StockJournalReportRow) =>
+        productCell(value('productName', row), row),
     },
-    pair('packagesDelta', 'gramsDelta', fields.get('packagesDelta')!.label, 94),
-    pair('afterPackages', 'afterGrams', fields.get('afterPackages')!.label, 94, 'right'),
+    pair('packagesDelta', 'gramsDelta', fields.get('packagesDelta')!.label, 84),
+    pair('afterPackages', 'afterGrams', fields.get('afterPackages')!.label, 96, 'right'),
     {
       title: fields.get('checkState')!.label,
       dataIndex: 'checkState',
       key: 'checkState',
-      width: 76,
+      width: 52,
       fixed: 'right',
     },
     hidden('directionLabel'),

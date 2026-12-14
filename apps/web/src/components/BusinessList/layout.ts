@@ -13,6 +13,8 @@ export interface BusinessListLayoutProps {
   ownerBar?: ReactNode;
   beforeResults?: ReactNode;
   chart?: ReactNode;
+  /** 结果区之后的可展开内容（如报表趋势面板）；加载/错误时仍可渲染。 */
+  afterResults?: ReactNode;
   results: ReactNode;
 }
 

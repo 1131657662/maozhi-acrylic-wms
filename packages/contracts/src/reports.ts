@@ -146,6 +146,8 @@ export const reportStockSummaryRowSchema = reportMonthlyRowSchema.extend({
   ownerCode: z.string(),
   ownerName: z.string(),
   groupBy: z.enum(['product', 'warehouse', 'owner']),
+  /** P18：来自 master_products.model；按商品分组时有值，仓库/货主分组为空串。 */
+  productModel: z.string(),
 });
 export type ReportStockSummaryRow = z.infer<typeof reportStockSummaryRowSchema>;
 export const reportStockSummarySchema = z.strictObject({
@@ -169,6 +171,8 @@ export const reportCountVarianceRowSchema = z.strictObject({
   ownerName: z.string().nullable(),
   productCode: z.string(),
   productName: z.string(),
+  /** P18：来自 master_products.model（按商品编码关联）。 */
+  productModel: z.string(),
   inventoryLayer: z.enum(['aggregate', 'bucket']),
   inventoryLayerLabel: z.string(),
   bookPackages: integer,

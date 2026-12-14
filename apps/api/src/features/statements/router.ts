@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  statementCoverageQuerySchema,
   statementGenerateInputSchema,
   statementListQuerySchema,
   statementPrintInputSchema,
@@ -10,6 +11,7 @@ import { actorFrom, ok, requireChannel, requireRole } from '../../middleware/htt
 import { generateStatements } from './generate.ts';
 import { printStatement } from './print.ts';
 import { readStatementDetail, readStatementList } from './read.ts';
+import { readStatementCoverage } from './coverage.ts';
 
 export function statementRouter(db: Database, origins: string[]): Router {
   const router = Router();
@@ -22,6 +24,15 @@ export function statementRouter(db: Database, origins: string[]): Router {
       res,
       await db.readSnapshot((tx) =>
         readStatementList(tx, statementListQuerySchema.parse(req.query)),
+      ),
+    ),
+  );
+  // P18：覆盖概览只读；admin/operator 同权，必须在 /statements/:id 之前注册。
+  router.get('/statements/coverage', web, async (req, res) =>
+    ok(
+      res,
+      await db.readSnapshot((tx) =>
+        readStatementCoverage(tx, statementCoverageQuerySchema.parse(req.query)),
       ),
     ),
   );

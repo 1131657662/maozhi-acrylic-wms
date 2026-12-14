@@ -30,7 +30,7 @@ export const reportOperations: Operation[] = [
     method: 'get',
     path: '/web/reports/stock-summary',
     summary:
-      '收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf',
+      '收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf；trendMonths 只扩展图表趋势区间（chart.range），activity 行过滤并返回 summary.movementCounts 全量计数，支持 activity/数值列服务端排序',
     channel: 'web',
     query: reportStockSummaryQuerySchema,
     response: reportStockSummarySchema,
@@ -39,7 +39,7 @@ export const reportOperations: Operation[] = [
     method: 'get',
     path: '/web/reports/turnover',
     summary:
-      '吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势',
+      '吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势；category=noOutbound/calculable/empty 行过滤并返回 summary.categories 全量计数，支持 risk/turnoverDays/averageInventory/netOutboundGrams 服务端排序',
     channel: 'web',
     query: reportTurnoverQuerySchema,
     response: reportTurnoverSchema,
@@ -48,7 +48,7 @@ export const reportOperations: Operation[] = [
     method: 'get',
     path: '/web/reports/aging',
     summary:
-      '截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴',
+      '截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴；quick=over90/unaged 行过滤并返回 summary.quickCounts 全量计数',
     channel: 'web',
     query: reportAgingQuerySchema,
     response: reportAgingSchema,
