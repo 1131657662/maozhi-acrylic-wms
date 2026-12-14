@@ -1,6 +1,6 @@
 # 四端重建 / 第一里程碑
 
-## P17 库存组全量改版（2026-12-14 **实现、独立验证、独立评审与受限第 4 轮复评完成（T38 verdict=pass）**；**未合并/未 push；待 closeout docs 入候选 SHA 后执行组级 L3**；基线 `master 88b75d9e`，迁移 **118/最新 059**、**本批不建 060**）
+## P17 库存组全量改版（2026-12-14 **实现/验证/评审完成（T38 pass）；组级 L3 R1 未通过；T39/T39b/T39c 已修复；L3 R2 待执行**；**未合并/未 push/预览未重建**；基线 `master 88b75d9e`，迁移 **118/最新 059**、**本批不建 060**）
 
 - **范围与依据**：11 页（6 侧栏 + 5 内部）按 2026-12-13 最终原型全量改版。施工合同 [STOCK_GROUP_V2_SPEC.md](STOCK_GROUP_V2_SPEC.md)；设计/证据 `.local/evidence/stock-review/2026-12-13/`（`final/README.md`、`final/INDEX.md`、`库存六页开发交接.md`、`高频三页规则.md`、`six/README.md`、`frequent/FINAL_REVIEW.md`、`frequent/outputs/.../截止库存_2026-12-13_全部货主_对账示例.xlsx`，不进 Git）；决策 [DECISION_LOG.md](DECISION_LOG.md) P17-1…P17-22；同步规格 [STOCK_PAGE_SPEC.md](STOCK_PAGE_SPEC.md) §0、[STOCKTAKE_SPEC.md](STOCKTAKE_SPEC.md) §3–§19、[P3_0E_SPEC.md](P3_0E_SPEC.md) §15–§17、[STOCK_MODULE_REDESIGN_PROPOSAL.md](STOCK_MODULE_REDESIGN_PROPOSAL.md) §18、[P5_3_SPEC.md](P5_3_SPEC.md)/[P5_3_DESIGN.md](P5_3_DESIGN.md) §4、[DOMAIN_RULES.md](DOMAIN_RULES.md)、[PAGE_INVENTORY.md](PAGE_INVENTORY.md)、[PRODUCT_MASTER.md](PRODUCT_MASTER.md)、[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §23。
 
@@ -14,19 +14,19 @@
 | 不做项 | 多租户/RBAC/审批、跨仓调拨/预占/在途、批次成本/标签打印、B9 打印、PDA/小程序、历史单据迁移、060、生产写入、新保存视图体系、报表中心、自动 merge/push。 |
 | 预计提交数 | **12–16 笔**（T1 规格与台账 1 笔；P17-A…P17-E 各 1–2 笔；P17-F 测试同步/独立验证 2–3 笔；P17-G 组级 L3/验收/收口 1–2 笔）。由队长协调提交，成员不自行提交；合并与推送须用户另行确认。 |
 
-**执行状态（2026-12-14 T12 收口）**：
+**执行状态（2026-12-14 T42 收口，L3 R1 后更新）**：
 
 | 项 | 结果 |
 |---|---|
-| 代码 HEAD | `codex/p17-stock-redesign` @ **`6fbc2574`**；相对基线 `88b75d9e` **27 笔提交**、161 文件、+19915/−2817；工作区干净 |
+| 代码 HEAD | `codex/p17-stock-redesign`；T38 实现 `6fbc2574` → L3 R1 候选 `f7341140`（未通过）→ 修复后 **`d81752b3`**；相对基线 `88b75d9e` **31 笔提交**、170 文件、+20237/−2825；工作区干净 |
 | 功能完成 | 11/11 页完成；24/24 业务规则 pass（T9 逐条 + T38 复评关闭 F-08R2/F-21） |
 | 设计还原 | aligned 8 / acceptable deviation 3（查询、截止、商品详情，均 low）/ principle gap 0；11 页 1440/1280 页面零横滚 |
-| 验证 | L0 `check:preflight` exit 0（31–33s；禁用词 0/token 新增 0/裸 DOM title 0）；`npm run build` exit 0（57s）；API 定向 **42/42**；E2E 定向 **46/46**（stock-as-of 18、stock-three-pages 23、web-exports 5，5.2m） |
-| 过程 | T9 首轮 E2E 80/88（8 条测试侧/种子问题）→ T23 89/90（1 条测试前置）→ T27 r3 单 spec **17/17** 关闭；T11/T29/T33 三轮 needs_revision → T28/T30/T31/T32/T34/T35/T36/T37 修复 → T38 **pass**；03:48 E2E 互撞为协调/环境事故，不计 flaky |
+| 验证 | T38 定向：L0/build exit 0、API **42/42**、E2E **46/46**。**L3 R1（`f7341140`）：单测 1091/1084/7、E2E 主 634/4（共 638）、目录 22/0 → 未通过**。T39/T39b/T39c 修复回归：**18/18、27/27、12/12**，preflight/typecheck 0 |
+| 过程 | T9 首轮 E2E 80/88 → T23 89/90 → T27 r3 17/17；T11/T29/T33 三轮 needs_revision → T28…T37 修复 → T38 pass。**L3 R1 7+4 失败**：6 条测试陈旧 + 1 条产品重复导出列 fail-closed 回归；E2E 2 条测试断言/契约陈旧 + 2 条共享状态/数据阈值 → **T39/T39b/T39c 修复**。03:48 E2E 互撞为协调/环境事故，不计 flaky |
 | 不变量 | 40/15/23/7；迁移 **118/059**、无 060；`routes.ts`/侧栏/权限点/迁移零 diff；无新依赖/UI 库/字体；读接口零写入 |
-| 候选/发布 | closeout docs 由队长提交到本分支形成 **P17_CLOSEOUT_SHA**；verifier 在该 SHA 上跑组级 L3；**L3 通过后不再追加提交（含 docs）**；未合并 master、未 push、未重建预览、未做生产/设备验收 |
+| 候选/发布 | L3 R1 候选 `f7341140` 未通过；修复后新候选 SHA 由队长提交本次 docs 后形成（`P17_L3_R2_SHA`），verifier 再做 L3 R2；**L3 R2 通过后不再追加提交（含 docs）**；**未合并 master、未 push、未重建预览、未做生产/设备验收；FL-09/FL-20 未关闭** |
 
-**提交清单（27 笔，按时间顺序）**：
+**提交清单（31 笔，按时间顺序）**：
 
 ```
 05a3a3f2 docs(p17): stock group v2 spec, decision ledger and batch plan
@@ -56,6 +56,10 @@ a7833657 fix(api): P17 review findings - product codes, codes in as-of, field ac
 c2d5d007 fix(web): P17 as-of two-row filters, input widths and source note
 85c50e84 fix(web): P17 export column metadata and overview inactive-owner note
 6fbc2574 fix(api): P17 split visible and exportable field access
+f7341140 docs(p17): acceptance record, plan and ledger closeout
+e16fc47d fix(api): P17 export duplicate columns fail-closed and L3 test sync
+b94777aa test(e2e): P17 stabilize shell focus and lifecycle date interactions
+d81752b3 test(e2e): P17 stock empty mock and viewport-relative density
 ```
 
 **测试分层**：
@@ -66,7 +70,7 @@ c2d5d007 fix(web): P17 as-of two-row filters, input widths and source note
 | L2 构建 | `npm run build` exit 0，57s |
 | L2 定向 API | 合同 32/32；补充 54/54；T38 回归 42/42 |
 | L2 定向 E2E | T38 46/46（5.2m）；T23 整集 89/90 + T27 r3 17/17；`--workers=1 --retries=0` |
-| 组级 L3 | **未执行**；完整 `npm run test` + 完整 `npm run test:e2e`（主/目录各一次）留候选 SHA |
+| 组级 L3 | **R1（`f7341140`）未通过**：单测 1091/1084/7、E2E 主 634/4（共 638）、目录 22/0；T39/T39b/T39c 修复后 **R2 待新候选 SHA** |
 
 **子批与顺序**：
 
@@ -80,7 +84,7 @@ c2d5d007 fix(web): P17 as-of two-row filters, input widths and source note
 
 **执行边界**：子批只做 `check:preflight` + `npm run build` + 定向 API/单测 + 定向 E2E + 独立验证/评审，**禁止子批跑完整 `npm run test`/完整 `npm run test:e2e`**；组末在包含 P17 全部子批累计代码 + closeout docs 的候选 SHA 上跑一次完整 L3（主/目录分别、`retries=0`、`workers=1`、独立临时库）；失败先冻结/分类/隔离，repeat5 不覆盖首次失败，修复落新 SHA 再完整 L3。详见 `TEAM_TEST_GOVERNANCE` §23。
 
-**状态（2026-12-14）**：实现/独立验证/评审完成，T38 受限第 4 轮 **verdict=pass**；验收见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md)。**未合并 master、未 push、未重建预览；组级 L3 未执行。** 下一步：队长把本段及 `P17_ACCEPTANCE.md`/台账回写提交为 closeout 候选 SHA（`P17_CLOSEOUT_SHA`）→ verifier 在该 SHA 上执行完整 L3（主/目录各一次、`retries=0`、`workers=1`、先清端口与 `maozhi_test_*`）→ L3 通过后不再追加提交（含 docs）；合并/推送需用户明确批准。
+**状态（2026-12-14 T42）**：实现/独立验证/评审完成（T38 pass）；**组级 L3 R1 在候选 `f7341140` 上未通过**（单测 1091/1084/7、E2E 主 634/4、目录 22/0）。**T39（`e16fc47d`）/T39c（`b94777aa`）/T39b（`d81752b3`）已修复**：重复导出列恢复 422 fail-closed、5 个 API 旧断言同步、shell 焦点/日期交互与空态 mock/密度测量稳定；定向回归 18/18、12/12、27/27，preflight/typecheck 0。验收与失败分类见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md) §5.4/§5.5。**未合并 master、未 push、未重建预览；生产/设备验收未做；FL-09/FL-20 未关闭。** 下一步：队长提交本次 closeout docs 形成修复后新候选 SHA（`P17_L3_R2_SHA`）→ verifier 执行完整 L3 R2（主/目录各一次、失败不短路、`retries=0`、`workers=1`、先清端口与 `maozhi_test_*`）→ 通过后不再追加提交（含 docs）；合并/推送需用户明确批准。
 
 ## P15 入出库 v4（2026-12-13 **已合并 master `a6abaa89` 并 push（FL-09 例外）**；L3 R2 主套件 606/608 仅剩既有 FL-09 58/61 ms；FL-09 保持 OPEN；下一批 P16 长任务降噪）
 
