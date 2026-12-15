@@ -1,10 +1,10 @@
 # P18 报表分析组改版（REPORTS-v2）· 验收记录
 
-> **结论（2026-12-14）：实现、独立验证与独立评审完成；L2 PASS（产品面），独立评审 PASS，设计理念审计 aligned、principle gap 0；L3 未跑、未合并/未 push；生产/设备验收未做。** residual 与 acceptable deviation 见 §9，**不写成达标或可合并**。
+> **结论（2026-12-15 最终）：实现、L2 独立验证、L3 组级门禁与独立评审完成；L2 PASS（产品面），独立评审 PASS，设计理念审计 aligned、principle gap 0；L3 R2 通过（`03f910fe`：完整单测 1101/1101、完整 E2E 主 656/656、目录 22/22，无失败/flaky/重试，未使用 FL-09/FL-20 例外）。用户批准后已 `--no-ff` 合并 master `2a73e1b2` 并 push `origin/master`（merge tree 与 `03f910fe` 相同）；生产/设备验收未做。residual 与 acceptable deviation 见 §9，不写成达标；FL-09/FL-20 仍 OPEN（R2 未复现不关闭）；L3 通过 ≠ FL 关闭 ≠ 合并授权。**
 >
-> 基线：`master d0626ed2`（P17 已合并）｜分支：`codex/p18-reports`｜工作树：`.local/p18-work`｜验证时改动在工作区未提交（HEAD `d0626ed2`）｜迁移：**118 文件 / 最新 059 / 不建 060**｜计数：**40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**。
+> 基线：`master d0626ed2`（P17 已合并）｜分支：`codex/p18-reports`（R1 `fb7ed649` → 测试修复 `03f910fe`）｜合并：**`master 2a73e1b2`**（`--no-ff`，已 push `origin/master`；merge tree = `03f910fe`）｜工作树：`.local/p18-work`｜迁移：**118 文件 / 最新 059 / 不建 060**｜计数：**40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**。
 >
-> 依据：页面唯一口径 [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) §0.11；施工合同 [P18_SPEC.md](P18_SPEC.md)；对账单覆盖 [P5_2_SPEC.md](P5_2_SPEC.md) §11.4；决策 [DECISION_LOG.md](DECISION_LOG.md) P18-1…P18-16；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P18。验证记录 `.local/p18-l2-ledger.md`、独立评审与设计审计 `.local/p18-review.md`、证据 `.local/evidence/p18-l2/`、`.local/evidence/p18-visual/`（均不进 Git）。
+> 依据：页面唯一口径 [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) §0.11；施工合同 [P18_SPEC.md](P18_SPEC.md)；对账单覆盖 [P5_2_SPEC.md](P5_2_SPEC.md) §11.4；决策 [DECISION_LOG.md](DECISION_LOG.md) P18-1…P18-17；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P18。验证记录 `.local/p18-l2-ledger.md`、L3 台账 `.local/p18-l3-ledger.md`（R1）/`.local/p18-l3b-ledger.md`（R2）、独立评审与设计审计 `.local/p18-review.md`、证据 `.local/evidence/p18-l2/`、`.local/evidence/p18-l3/`、`.local/evidence/p18-l3b/`、`.local/evidence/p18-visual/`（均不进 Git）。
 
 ---
 
@@ -13,17 +13,18 @@
 | 面 | 结论 |
 |---|---|
 | 功能完成度 | 报表分析组 7 入口（6 张报表 + `/statements` 列表/详情）按 REPORTS-v2 完成：分型壳与首屏标准、明细默认本月与快捷期间、汇总上一完整月/有变动筛选/服务端排序/趋势对齐/规格/单导出、周转三类分类与默认排序、库龄两段构成与三快捷入口、盘点差异默认只看差异与 1280 列宽修复、对账单只读覆盖统计/9 列/四态/详情动作层级 |
-| 验证（L2） | `check:preflight` exit 0；`build` exit 0；定向 API/单测 **87/87 pass（29 文件）**；定向 E2E **15 spec / 100 tests** 首跑 99 passed + 1 failed（测试侧 drift），task-12 仅改测试后复跑 `report-interactions.spec.ts` **3/3 pass**；真实浏览器 1440×960/1280×800 capture **78/78 pass** |
+| 验证（L2） | `check:preflight` exit 0；`build` exit 0；定向 API/单测 **87/87 pass（29 文件）**；定向 E2E **15 spec / 100 tests** 首跑 99 passed + 1 failed（测试侧 drift），task-12 仅改测试后复跑 `report-interactions.spec.ts` **3/3 pass**；真实浏览器 1440×960/1280×800 capture **78/78 pass**（L2 详细见 §4–§7） |
+| 验证（L3） | **R1 `fb7ed649` 未通过**：单测 1101/1101；主 649/656（7 失败）、目录 20/22（2 失败）；无已证实 P18 产品缺陷。**测试修复 `03f910fe`**（仅 4 个 `tests/e2e/` 文件）。**R2 `03f910fe` 通过**：单测 **1101/1101**（exit 0，60m50s）、E2E 主 **656/656** + 目录 **22/22**（exit 0，80m30s），`retries=0`、`workers=1`、独立临时库，**无失败/无 flaky/无重试，未使用 FL-09/FL-20 例外** |
 | 独立评审 | **PASS**；高/中优先级 F-01～F-09 均修复并经定向 E2E/独立浏览器复验；无残余 blocker/high；无产品回归 |
 | 设计理念审计 | 7 入口逐页 **aligned**（另有已登记 acceptable deviation / 残留风险，见 §9）；**principle gap 0** |
 | 不变量 | **40/15/23/7**；迁移 **118/059**、无 060；`routes.ts`/侧栏/权限/迁移零 diff；无新路由/侧栏/权限点/角色/写接口/写链改动；无新 UI 库/字体/图表库；读接口零写入 |
-| 合并/发布 | **L3 未跑**（未执行完整 `npm run test` / 完整 `npm run test:e2e`）；**未合并、未 push**、预览未重建；合并与预览需用户明确批准；生产/设备验收未做 |
+| 合并/发布 | 用户明确批准后已 `--no-ff` 合并 `codex/p18-reports@03f910fe` 到 `master`，merge **`2a73e1b2`**（`2a73e1b24c38b141099aa498908a336710ea870f`），已 push `origin/master`（`d0626ed2`→`2a73e1b2`）；merge tree 与 `03f910fe` 相同。主预览由 lead 在 docs 收口后按 master 重建（代码树 `2a73e1b2` = `03f910fe`；API 4311 / Web 5174，以 lead 最终确认为准，不记 PID/head）。**生产/设备验收未做；FL-09/FL-20 保持 OPEN** |
 
 ## 2. 基线、工作树与状态分层
 
-- 基线 `master d0626ed2`（P17 库存组全量改版已合并；`master 828b33d4` + closeout docs）；分支 `codex/p18-reports`；工作树 `.local/p18-work`。验证时的 P18 实现改动在工作区未提交（HEAD 仍为 `d0626ed2`），验证基于该工作区 + 新构建 + 独立临时库/样本克隆库；正式候选 SHA 与 L3 由后续流程形成，本记录不预写候选 SHA。
-- 状态分层：**代码完成**（工作区实现）／**构建通过**（`build` exit 0）／**L2 独立验证 PASS**（preflight + build + 定向 API + 定向 E2E + 真实浏览器量测）／**独立评审 PASS + 设计审计 aligned**／**L3 未跑**／**未合并、未 push、未重建预览**／**生产与设备验收未做**。各项不得互相替代。
-- 预览：主预览 5174/4311 未动；阶段 B 使用独立分支预览 4315/5177（从当前预览库只读克隆临时库，验证后停止并删除克隆库），不写源库。
+- 基线 `master d0626ed2`（P17 库存组全量改版已合并；`master 828b33d4` + closeout docs）；分支 `codex/p18-reports`（R1 `fb7ed649` → 测试修复 `03f910fe`）。L2 验证时实现改动在工作区未提交（HEAD `d0626ed2`），阶段 B 用独立分支预览 4315/5177 + 样本克隆库；L3 R1/R2 分别在干净工作区的 `fb7ed649`/`03f910fe` 上执行（工作区运行前后 CLEAN）。最终合并 `master 2a73e1b2`（`--no-ff`，已 push），merge tree = `03f910fe`。
+- 状态分层：**代码完成**／**构建通过**（`build` exit 0）／**L2 独立验证 PASS**（preflight + build + 定向 API + 定向 E2E + 真实浏览器量测）／**L3 组级门禁 R2 通过**（`03f910fe`：单测 1101/1101、主 656/656、目录 22/22）／**独立评审 PASS + 设计审计 aligned / principle gap 0**／**已合并 master `2a73e1b2` 并 push**／**主预览按 master 由 lead 重建（以 lead 最终确认为准）**／**生产与设备验收未做**。各项不得互相替代。
+- 预览：L2 期间主预览 5174/4311 未动；阶段 B 使用独立分支预览 4315/5177（只读克隆临时库，验证后停止并删除克隆库）。L3 期间 4311/5174 主预览为旧 PID 24176，未被触碰。合并后主预览由 lead 在 docs 收口后按 master `2a73e1b2`（代码树 `03f910fe`）重建（API 4311 / Web 5174）；是否已完成及实际 PID/head 以 lead 最终确认为准，本记录不写不存在的 PID/head。
 
 ## 3. 范围、改动与不变量
 
@@ -57,7 +58,7 @@
 - 范围：因 `tests/e2e/`、`packages/contracts/`（impact-map 映射 `all`）与 `apps/web/src/components/`（组件映射 `all`）触发 `all`，按合同改用 **15 个定向 spec / 100 tests**（含 lead 指定 `reports.spec.ts` 导出对比）：`reports.spec.ts`、`reports-details.spec.ts`、`reports-summary.spec.ts`、`reports-ledger.spec.ts`、`reports-aging.spec.ts`、`reports-turnover.spec.ts`、`reports-variance.spec.ts`、`reports-charts.spec.ts`、`reports-basis.spec.ts`、`reports-closeout.spec.ts`、`report-derived.spec.ts`、`report-interactions.spec.ts`、`reports-interactions-acceptance.spec.ts`、`p5-2-owner-statements.spec.ts`、`list-default-view.spec.ts`。
 - **首跑：99 passed / 1 failed / 0 flaky**（`retries=0`、`workers=1`、独立临时库；10.5m）。唯一失败 `report-interactions.spec.ts:89`（旧断言期待 `band=unagedGrams`，实际 `quick=unaged`）——归类 **测试侧 drift（旧断言未随 P18 quick 口径更新），产品行为符合 P18 §0.11.5**；失败证据冻结保留：`e2e-phaseB-fail/`（`report.json`、trace、error-context、截图、API 日志）。
 - task-12 仅改 `tests/e2e/report-interactions.spec.ts`（断言改 `quick=unaged`，保留旧 `band=unagedGrams` 深链接兼容覆盖；未删断言、未放宽阈值、未加 retries）；修复后独立复跑该 spec **3/3 passed（51.0s）**，证据 `e2e-report-interactions-rerun.log`/`.json`。产品代码在修复前后未变。
-- 未跑 `npm run test:e2e:impact`（映射 `all`，按合同改用定向 spec 集）；完整 E2E 属 L3（未跑）。
+- 未跑 `npm run test:e2e:impact`（映射 `all`，按合同改用定向 spec 集）；完整 E2E 属 L3（R1/R2 结果见 §10）。
 
 ### 4.4 真实浏览器量测（1440×960 / 1280×800）
 
@@ -136,21 +137,53 @@
 | R-05 | low residual | 少量文案未集中：`report-kpis.tsx`、`pages.tsx`、`derived-pages.tsx` 仍有内联中文（如「本期含调整…」「查看对账与原因」），未全部集中到 `report-page-copy.ts`/`report-kpi-copy.ts` | 不影响功能，建议后续小清理 |
 | R-06 | 证据边界 | 对账单详情 1280 截图为长页（1280×968），详情页不参与首屏行数验收；列表 1280×800 与 operator 截图已覆盖 | 不作为容量缺口 |
 
-> **以上 residual / acceptable deviation / 待补验收均不构成达标或完成声明**；其中 A-01 为已裁决 acceptable deviation（P18-15），R-01 为待补验收，其余为 low residual/设计取舍。合并前需按治理规则处理或由用户明确接受。
+> **以上 residual / acceptable deviation / 待补验收均不构成达标或完成声明**；其中 A-01 为已裁决 acceptable deviation（P18-15），R-01 为待补验收，其余为 low residual/设计取舍。**合并后仍保留、不因 L3 通过或已合并而关闭或改记为达标**；A-01 已由裁决接受，R-01 待样本 ≥7 行后复验。
 
 ## 10. L3、合并与发布状态
 
-- **L3 未跑**：未执行完整 `npm run test`、完整 `npm run test:e2e`（主/目录分别）；本次仅 L2（preflight + build + 定向 API/单测 + 定向 E2E + 真实浏览器量测）。按治理规则 **L3 通过 ≠ FL 关闭 ≠ 可合并**；当前 L3 门槛未执行，不构成合并证据。
-- **未合并、未 push、预览未重建**；合并与预览需用户明确批准。验证时实现改动在工作区未提交（HEAD `d0626ed2`）；正式候选/closeout 提交、L3 执行与结果由后续流程按既定纪律落 `.local` 记录，不在本文件预写 L3 结论。
-- 生产/设备/现场验收未做；PDA/小程序未涉及（本批未改）；无迁移验证（本批无迁移，118/059 不变）。
+### 10.1 L3 R1 @ `fb7ed649`（未通过；7 主 + 2 目录失败，无已证实 P18 产品缺陷）
+
+- 完整单测 **1101/1101 pass**（exit 0，71m02s）；完整 E2E 主套件 **649 passed / 7 failed / 0 flaky（共 656，exit 1，86m53s）**、目录套件 **20 passed / 2 failed（共 22，exit 1，8m37s）**，总 exit 1（95m31s）；`retries=0`、`workers=1`、独立临时库，主/目录分别执行、分别判定。
+- 失败 = FL-20 ×2（`b6i4-resize-performance.spec.ts:27` inbound/outbound longtask）、FL-09 ×2（`list-ux-a-resize.spec.ts:50` inbound 61ms / outbound 88ms）、B7d ×1（`list-ux-a-selection.spec.ts:146` 双击选中竞态）、`inbound-list-chips.spec.ts:51` ×1（5s 结果条断言等待过紧）、`reports-ledger.spec.ts:124` ×1（antd Select 选项点击竞态）、目录 `catalogDb` teardown ×2（`catalog-abandon.spec.ts:40`、`catalog-handoff.spec.ts:22`，用例体通过）。**无已证实 P18 产品缺陷。**
+- 隔离（同 SHA、同机、同数据集口径；仅诊断）：`b6i4-resize-performance` inbound **0/5**、outbound **2/5** 通过；`list-ux-a-resize` inbound **1/5**、outbound **2/5** 通过；B7d **2/5** 通过；`inbound-list-chips` **3/3** 通过；`reports-ledger` P9-2 **2/3** 通过；`catalog-abandon` teardown 超时复现 **1/2**（1 通过 1 失败）、`catalog-handoff` **2/2** 通过（隔离合计 5 passed / 1 failed / 6 例）。失败附件已冻结在 `.local/evidence/p18-l3/`（`e2e-artifacts/report.json`、trace/error-context/截图、API 日志等）。
+- 失败分类：测试/环境为主，无产品回归定论；R1 未通过、当时不可合并；同 SHA 未重跑完整 L3、未用 retries 碰绿；台账见 `.local/p18-l3-ledger.md`。
+
+### 10.2 测试修复 `03f910fe`（仅测试，产品零改动）
+
+- 用新 SHA 重做完整 L3；`03f910fe`（`test(p18): stabilize e2e selector/wait races and catalog teardown`，父 `fb7ed649`）**仅改 4 个 `tests/e2e/` 文件（+74/−27）**：`reports-ledger.spec.ts`（P9-2 选择器/上下文）、`inbound-list-chips.spec.ts`（结果条等待）、`list-ux-a-selection.spec.ts`（B7d 双击交互）、`catalog-helpers.ts`（`catalogDb` teardown 关闭连接/预算）；产品/API/docs 零改动；未删断言、未放宽阈值、未加 retries。R1 的 4 类修复项在 R2 全部通过。
+
+### 10.3 L3 R2 @ `03f910fe`（通过）
+
+| 项 | 命令 | 结果 | exit | 用时 | 证据（`.local/evidence/p18-l3b/`） |
+|---|---|---|---:|---:|---|
+| 完整单测 | `npm run test` | **tests 1101 / pass 1101 / fail 0 / skipped 0 / todo 0** | 0 | 60m50s | `unit-test.log`、`.start/.end/.exit/.sha` |
+| 完整 E2E 主套件 | `npm run test:e2e` | **passed 656 / failed 0 / skipped 0 / flaky 0（共 656）** | 0 | 74m10s | `e2e-artifacts/report.json`、`suites/main.log` |
+| 完整 E2E 目录套件 | 同上（主/目录分别记录） | **passed 22 / failed 0 / skipped 0 / flaky 0（共 22）** | 0 | 6m19s | `e2e-artifacts/suites/catalog.json`、`catalog.log` |
+| 总入口 | `npm run test:e2e` | 通过（主 656/656 + 目录 22/22） | 0 | 80m30s | `e2e-full.log`、`suites/summary.json` |
+
+- `retries=0`、`workers=1`、独立临时库；运行前后工作区 CLEAN；无其他测试并发；同 SHA 同条件仅一次常规 L3、未重跑。**无失败、无 flaky、无重试；未使用 FL-09/FL-20 例外（本轮无失败）**；R1 的 b6i4/list-ux-a 用例本轮也通过（`ok 50/51`、`ok 212/213`），且未改这些 spec/产品路径。台账见 `.local/p18-l3b-ledger.md`。
+
+### 10.4 合并、推送与预览
+
+- 用户明确批准后，已以 `--no-ff` 合并 `codex/p18-reports@03f910fe` 到 `master`：基线 `d0626ed2` → merge **`2a73e1b2`**（完整 SHA `2a73e1b24c38b141099aa498908a336710ea870f`），merge tree 与 `03f910fe` 相同；已 push `origin/master`（`d0626ed2`→`2a73e1b2`）。
+- 预览：主预览由 lead 在 docs 收口后按 master 重建（代码树 `2a73e1b2` = `03f910fe`；API 4311 / Web 5174）；是否已完成及实际 PID/head 以 lead 最终确认为准，本记录不写不存在的 PID/head。
+- **不变量**：40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表 7；迁移 118 文件/最新 059（P19 的 060 不在 P18）；无新路由/侧栏/权限/写入口/写链/UI 库/字体。
+
+### 10.5 三个结论分离
+
+- **L3 是否通过**：R2 `03f910fe` **通过**（完整单测 1101/1101、完整 E2E 主 656/656 + 目录 22/22，exit 0，无失败/flaky）。R1 `fb7ed649` **未通过**（历史记录保留）。
+- **失败/flaky 是否可归因/关闭**：R1 失败分类为测试/环境（FL-20×2、FL-09×2、B7d、inbound-list-chips、reports-ledger、catalog teardown×2），无已证实 P18 产品缺陷；测试修复 `03f910fe`。R2 无失败；**FL-09/FL-20 保持 OPEN，不因 R2 通过关闭**；B7d/新候选/catalog 族不因一次通过关闭（按 `E2E_FLAKE_LEDGER` P18 条目登记/观察）。R1 的隔离数字与证据保留。
+- **是否可合并**：用户已明确批准，已合并 master `2a73e1b2` 并 push；**L3 通过 ≠ FL 关闭 ≠ 合并授权**，合并授权来自用户明确批准，不来自 R2 全绿。生产/设备/现场验收未做；PDA/小程序未涉及；无迁移（118/059 不变）。
 
 ## 11. 证据索引（`.local`，不进 Git）
 
-- 验证记录：`.local/p18-l2-ledger.md`（阶段 A/B 数字、命令、失败分类）；评审与设计审计：`.local/p18-review.md`。
+- 验证记录：`.local/p18-l2-ledger.md`（阶段 A/B 数字、命令、失败分类）；L3 台账 `.local/p18-l3-ledger.md`（R1 失败与隔离复现）、`.local/p18-l3b-ledger.md`（R2 通过原始数字）；评审与设计审计：`.local/p18-review.md`。
 - 证据根：`.local/evidence/p18-l2/`：`preflight-final.log`、`build-final.log`、`api-tests-final.log`、`e2e-targeted-final.log`、`e2e-phaseB-fail/`（首跑失败冻结：`report.json`、trace、error-context、截图、API 日志）、`e2e-report-interactions-rerun.log`/`.json`、`capture-final.log`、`capture-final-run1.log`、`metrics.json`、`screens/`（最终 24 张 1440/1280 截图）、`screens-phase1/`（A 阶段）、`preview-final.log`。
 - 设计审计与截图：`.local/p18-review.md` §4/§6、`.local/evidence/p18-l2/screens/*`、`.local/evidence/p18-visual/*`、`.local/evidence/p5-2-statements-*.png`；参考图 `.local/evidence/reports-review/2026-12-14/*/B-*.png`。
 - 只读样本复核：`turnover-full.json`（126 行：16/61/49，不适用 6/不可验证 43）、`aging-full.json`（126 行：over90 32/unaged 31）；仅作口径核对，不是生产数据承诺。
+- L3 证据：`.local/evidence/p18-l3/`（R1 完整单测/E2E 日志、失败冻结 `e2e-artifacts/` 与 `catalog-test-results/`、隔离 `isolate-*.log/json`）；`.local/evidence/p18-l3b/`（R2 `unit-test.log`、`e2e-full.log`、`e2e-artifacts/report.json`/`suites/summary.json`、`catalog.json`、`precheck.txt`）。
 
 ## 12. 变更记录
 
 - 2026-12-14：P18 验收记录建立（实现/验证/评审完成；L2 PASS、评审 PASS、设计审计 aligned/principle gap 0；L3 未跑、未合并/未 push）；登记 residual/acceptable deviation 与正式覆盖样本纠正（2026-10 = 0/1/0/1、2026-09 = 0/0/0/0；旧原型推算 2026-10 1/1/1/1、2026-09 1/0/1/0 已作废）。**仅 docs 收口，不改产品/测试/契约/OpenAPI。**
+- 2026-12-15：补记 L3 R1（`fb7ed649` 未通过：主 649/656、目录 20/22；无已证实 P18 产品缺陷）、测试修复 `03f910fe`（仅 4 个 `tests/e2e/`）、L3 R2（`03f910fe` 通过：单测 1101/1101、主 656/656、目录 22/22；无失败/flaky；未用 FL-09/FL-20 例外）、用户批准后合并 `master 2a73e1b2` 并 push `origin/master`（merge tree=`03f910fe`）；预览按 master 由 lead 重建（以 lead 最终确认为准）；FL-09/FL-20 保持 OPEN，residual/acceptable 不写成达标。**仅 docs 收口，不改产品/测试/契约/OpenAPI。**
