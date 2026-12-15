@@ -543,3 +543,63 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 **归因与结论**　**L3 非全绿，仅既有 FL-09，不算通过**；单测 1057/1057、目录 22/22 通过，主套件 606/608。同 SHA 不重跑、不碰绿、不改代码与测试；**FL-09 保持 OPEN、不关闭、不改 50 ms 阈值**。
 
 **用户决定（2026-12-13）**　用户明确选择：按既有 **FL-09 环境/性能例外**接受上述原始数字，**批准以 FL-09 例外合并并 push**，并**另开 FL-09 降噪批（P16）**。已合并 master **`a6abaa89`**（parents `a5b5cd78` + `ce249fa8`），origin/master 同步；**例外接受 ≠ FL-09 关闭**；FL-24 / FL-25 按关闭标准记「**已关闭（测试侧）**」。记录见 `DECISION_LOG` P15-12 / P15-13。
+
+## P18 报表分析组改版（REPORTS-v2）· 组级 L3 R1/R2（2026-12-14～15）
+
+分支 `codex/p18-reports`；基线 `master d0626ed2`；R1 SHA `fb7ed649`；测试修复 SHA `03f910fe`；R2 通过后经用户批准 `--no-ff` 合并 master `2a73e1b2`（merge tree 与 `03f910fe` 相同）并 push `origin/master`（`d0626ed2`→`2a73e1b2`）。`retries=0`、`workers=1`、独立临时库；主套件与目录套件由 `npm run test:e2e` 分别执行、分别记录、分别判定；L3 运行前后工作区 CLEAN。
+
+### R1 @ `fb7ed649`（未通过；7 主 + 2 目录失败，无已证实 P18 产品缺陷）
+
+| 项 | 命令/范围 | 结果 | exit | 用时 | 证据（`.local/evidence/p18-l3/`） |
+|---|---|---|---:|---:|---|
+| 完整单测 | `npm run test` | tests 1101 / pass 1101 / fail 0 / skipped 0 | 0 | 71m02s | `unit-test.log` |
+| 完整 E2E 主套件 | `npm run test:e2e` | passed 649 / failed 7 / 0 flaky（共 656） | 1 | 86m53s | `e2e-artifacts/report.json`、`suites/main.log` |
+| 完整 E2E 目录套件 | 同上 | passed 20 / failed 2（共 22） | 1 | 8m37s | `e2e-artifacts/suites/catalog.json`、`catalog.log` |
+| E2E 总入口 | `npm run test:e2e` | 失败（主+目录） | 1 | 95m31s | `e2e-full.log` |
+
+失败与隔离（冻结证据；隔离为同 SHA、同机、同数据集口径，仅诊断）：
+
+| # | 用例 | 实测/断言 | 归类 | 隔离（通过数） |
+|---|---|---|---|---|
+| M1 | `b6i4-resize-performance.spec.ts:27` inbound | longtask >50ms（26 个 51–121ms） | 环境/性能阈值（FL-20，OPEN） | **0/5** 通过 |
+| M2 | `b6i4-resize-performance.spec.ts:27` outbound | longtask >50ms（26 个 51–98ms） | 环境/性能阈值（FL-20，OPEN） | **2/5** 通过 |
+| M3 | `inbound-list-chips.spec.ts:51` | 5s 内未找到「查询结果 · 119 条」；trace DOM/截图已为 119 条（加载晚于 5s） | 环境/测试等待过紧（新候选） | **3/3** 通过 |
+| M4 | `list-ux-a-resize.spec.ts:50` inbound | longtask 61ms | 环境/性能阈值（FL-09，OPEN） | **1/5** 通过 |
+| M5 | `list-ux-a-resize.spec.ts:50` outbound | longtask 88ms | 环境/性能阈值（FL-09，OPEN） | **2/5** 通过 |
+| M6 | `list-ux-a-selection.spec.ts:146` B7d outbound | 双击被识别为两次单击，`changes.filter(v=>'false')` 得 `["false"]` | 测试/环境时序（B7d 复现，按规则重开/不关闭） | **2/5** 通过 |
+| M7 | `reports-ledger.spec.ts:124` P9-2 | 30s timeout：等 `layer=bucket` 请求未发出；antd Select 选项点击竞态 | 测试交互竞态（新候选） | **2/3** 通过 |
+| C1 | `catalog-abandon.spec.ts:40` | 用例体通过；`catalogDb` teardown 超 60s | 测试（既有 catalog teardown 族） | teardown 超时复现 **1/2**（1 通过 1 失败） |
+| C2 | `catalog-handoff.spec.ts:22` | 用例体通过；`catalogDb` teardown 超 60s | 测试（同族） | **2/2** 通过 |
+
+- 失败附件冻结在 `.local/evidence/p18-l3/`（`e2e-artifacts/report.json`、`suites/main.log`/`catalog.log`/`catalog.json`/`summary.json`、`e2e-artifacts/main/` 7 个失败目录、`catalog-test-results/` 2 个失败目录、`e2e-api.log`、失败原文 `main-failure-errors.txt`）；隔离日志 `isolate-*.log/json`。
+- R1 结论：**L3 未通过**（主/目录分别判定、不相互抵销）；失败均为测试/环境（FL-09/FL-20 既有 OPEN、B7d 复现、M3/M7 测试时序、catalog teardown 既有族），**无已证实 P18 产品缺陷**。同 SHA 未重跑完整 L3、未用 retries 碰绿。
+
+### 测试修复 `03f910fe`（仅 4 个 `tests/e2e/` 文件）
+
+- `03f910fe test(p18): stabilize e2e selector/wait races and catalog teardown`（父 `fb7ed649`）仅改：`tests/e2e/reports-ledger.spec.ts`（P9-2 选择器/上下文）、`tests/e2e/inbound-list-chips.spec.ts`（结果条等待）、`tests/e2e/list-ux-a-selection.spec.ts`（B7d 双击交互）、`tests/e2e/catalog-helpers.ts`（`catalogDb` teardown 关闭连接/预算）；`git diff --stat fb7ed649..HEAD` 为 4 文件 +74/−27；产品/API/docs 零改动；未删断言、未放宽阈值、未加 retries。R1 的 4 类修复项在 R2 全部通过。
+
+### R2 @ `03f910fe`（通过；未使用 FL-09/FL-20 例外）
+
+| 项 | 命令 | 结果 | exit | 用时 | 证据（`.local/evidence/p18-l3b/`） |
+|---|---|---|---:|---:|---|
+| 完整单测 | `npm run test` | **tests 1101 / pass 1101 / fail 0 / skipped 0 / todo 0** | 0 | 60m50s | `unit-test.log`、`.start/.end/.exit/.sha` |
+| 完整 E2E 主套件 | `npm run test:e2e` | **passed 656 / failed 0 / skipped 0 / flaky 0（共 656）** | 0 | 74m10s | `e2e-artifacts/report.json`、`suites/main.log` |
+| 完整 E2E 目录套件 | 同上（主/目录分别） | **passed 22 / failed 0 / skipped 0 / flaky 0（共 22）** | 0 | 6m19s | `e2e-artifacts/suites/catalog.json`、`catalog.log` |
+| 总入口 | `npm run test:e2e` | 通过（主 656/656 + 目录 22/22） | 0 | 80m30s | `e2e-full.log`、`suites/summary.json` |
+
+- **R2 结论：L3 通过（PASS）**——完整单测 1101/1101、完整 E2E 主 656/656 + 目录 22/22，全部 exit 0；`retries=0`、`workers=1`、独立临时库，无失败/无 flaky/无重试；**本轮无失败，未使用“FL-09/FL-20 已接受例外”条款**。
+- 与 R1 对比：主 649/656 → 656/656，目录 20/22 → 22/22；R1 四类测试修复全部通过；R1 中表现为 FL-09/FL-20 的 b6i4/list-ux-a 本轮也通过（`ok 50/51`、`ok 212/213`），且未改这些 spec 及其产品路径。证据 `.local/evidence/p18-l3b/`，台账 `.local/p18-l3b-ledger.md`。
+
+### FL 状态与处置（与 L3 结论分离）
+
+- **FL-09（`list-ux-a-resize.spec.ts:50`）/ FL-20（`b6i4-resize-performance.spec.ts:27`）：保持 OPEN**。R1 失败且隔离复现（b6i4 0/5、2/5；list-ux-a 1/5、2/5 通过）；R2 本轮未复现（相关 4 条均通过），但按规则**不因一次全量通过关闭**，不改 50 ms 阈值、不删断言、不写“已解决”。是否做同机 master 基线/降噪批由 lead/用户决定。
+- **B7d（`list-ux-a-selection.spec.ts` 双击选中竞态）**：R1 复现 2/5 通过（按既有规则重开/不关闭）；`03f910fe` 已改其 spec，R2 通过（`ok 217`）；**不因一次通过关闭**，按规则留 OPEN/观察，后续按关闭标准（首跑/重试/隔离/repeat5/证据）处理。
+- **新候选 M3（`inbound-list-chips.spec.ts:51` 结果条 5s 等待）与 M7（`reports-ledger.spec.ts:124` P9-2 antd Select 选择器竞态）**：R1 失败、隔离 M3 3/3、M7 2/3；`03f910fe` 已修其等待/选择器，R2 通过；**不因一次通过关闭**；按规则登记为候选观察项，是否分配 FL 编号/关闭由 lead 按台账决定。
+- **catalog teardown 族（`catalogDb` 60s 超时）**：R1 `catalog-abandon:40` 复现 1/2、`catalog-handoff:22` 2/2 通过；`03f910fe` 已修 `catalog-helpers.ts`，R2 22/22 通过；**不因一次通过关闭**，保留既有环境/测试观察。
+- **R1 失败证据保留**（不覆盖）：`.local/evidence/p18-l3/e2e-artifacts/`、`catalog-test-results/`、`isolate-*.log/json`；R2 无失败证据；台账 `.local/p18-l3-ledger.md`、`.local/p18-l3b-ledger.md`。
+
+### 合并、推送与预览
+
+- 用户明确批准后，已 `--no-ff` 合并 `codex/p18-reports@03f910fe` 到 master：`d0626ed2` → **`2a73e1b2`**（完整 SHA `2a73e1b24c38b141099aa498908a336710ea870f`；merge tree=`03f910fe`）；已 push `origin/master`（`d0626ed2`→`2a73e1b2`）。
+- 主预览：由 lead 在 docs 收口后按 master 重建（代码树 `2a73e1b2`=`03f910fe`；API 4311 / Web 5174）；是否已完成及实际 PID/head 以 lead 最终确认为准（本台账不写不存在的 PID/head）。
+- 三个结论分离：**L3 通过（R2）**、**FL-09/FL-20 等保持 OPEN（未关闭）**、**合并授权来自用户明确批准（不来自 L3 绿）**。

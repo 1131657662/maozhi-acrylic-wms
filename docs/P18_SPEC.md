@@ -1,12 +1,12 @@
 # 报表分析组改版施工合同（P18_SPEC）
 
-> 状态：**2026-12-14 requirements 定稿（用户审查修订版 B）；实现、独立验证与独立评审完成（L2 PASS、评审 PASS、设计审计 aligned/principle gap 0）；L3 未跑、未合并/未 push；生产/设备验收未做。** 本文件是 P18「报表分析组改版（REPORTS-v2）」的批次施工合同，只定义批次边界、API 增量、子批、验收矩阵与证据边界；**页面唯一口径在 [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) §0.11，对账单覆盖接口与列表呈现补充在 [P5_2_SPEC.md](P5_2_SPEC.md) §11.4，本文件不重复定义页面默认值/文案**，避免双源。决策见 [DECISION_LOG.md](DECISION_LOG.md) P18-1…P18-16；批次见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P18；验收记录见 [P18_ACCEPTANCE.md](P18_ACCEPTANCE.md)。
+> 状态：**2026-12-14 requirements 定稿（用户审查修订版 B）；实现、L2 独立验证、L3 组级门禁与独立评审完成（L2 PASS、评审 PASS、设计审计 aligned/principle gap 0；L3 R2 通过、merge `2a73e1b2` 已 push）；生产/设备验收未做。** 本文件是 P18「报表分析组改版（REPORTS-v2）」的批次施工合同，只定义批次边界、API 增量、子批、验收矩阵与证据边界；**页面唯一口径在 [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) §0.11，对账单覆盖接口与列表呈现补充在 [P5_2_SPEC.md](P5_2_SPEC.md) §11.4，本文件不重复定义页面默认值/文案**，避免双源。决策见 [DECISION_LOG.md](DECISION_LOG.md) P18-1…P18-17；批次见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P18；验收记录见 [P18_ACCEPTANCE.md](P18_ACCEPTANCE.md)。
 >
-> 验收状态（2026-12-14）：实现、独立验证（L2）与独立评审完成；preflight/build exit 0、定向 API 87/87、定向 E2E 15 spec/100 tests（首跑 99+1 测试侧 drift 修复后 3/3）、真实 1440/1280 capture 78/78；评审 **PASS**、设计审计 **aligned / principle gap 0**；**L3 未跑、未合并/未 push**；residual/acceptable deviation 与待补验收见 §10 与 `P18_ACCEPTANCE` §9，不写成达标。
+> 验收状态（2026-12-15 最终）：实现、L2 验证与独立评审完成；preflight/build exit 0、定向 API 87/87、定向 E2E 15 spec/100 tests（首跑 99+1 测试侧 drift 修复后 3/3）、真实 1440/1280 capture 78/78；评审 **PASS**、设计审计 **aligned / principle gap 0**；**L3 R1 `fb7ed649` 未通过 → 测试修复 `03f910fe` → R2 `03f910fe` 通过（单测 1101/1101、主 656/656、目录 22/22；无失败/flaky；未使用 FL-09/FL-20 例外）；用户批准后已 `--no-ff` 合并 master `2a73e1b2` 并 push `origin/master`（merge tree=`03f910fe`）；主预览由 lead 在 docs 收口后按 master 重建（代码树 `2a73e1b2`=`03f910fe`，以 lead 最终确认为准）；FL-09/FL-20 保持 OPEN**；residual/acceptable deviation 与待补验收见 §10 与 `P18_ACCEPTANCE` §9，不写成达标。
 >
 > 基线：**`master d0626ed2`**（P17 已合并）；工作区 `.local/p18-work`、分支 `codex/p18-reports`；迁移 **118 文件/最新 059**，本批**不建 060**；页面计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**。
 >
-> 审查依据与证据：`.local/evidence/reports-review/2026-12-14/REPORT.md`（「第二版修订」「0.1 审查意见核对」「§6 规格、契约与实现影响」「§7 开发者修复 Checklist」）、同目录对照图与指标 JSON、`prototype/` 与 `A.css`（均不进 Git）。**B 原型是静态参考稿，不是像素验收；报告中的数字来自 2026-12-14 本机只读样本，不是生产数据。** 状态口径：代码完成、构建通过、浏览器验证、生产验收分开记录；「定稿」只表示施工口径，不表示代码已实现、构建已通过或验收完成。**验证/评审/验收证据见 `P18_ACCEPTANCE.md` 与 `.local/p18-l2-ledger.md`、`.local/p18-review.md`；本文件不预写 L3/合并结论。**
+> 审查依据与证据：`.local/evidence/reports-review/2026-12-14/REPORT.md`（「第二版修订」「0.1 审查意见核对」「§6 规格、契约与实现影响」「§7 开发者修复 Checklist」）、同目录对照图与指标 JSON、`prototype/` 与 `A.css`（均不进 Git）。**B 原型是静态参考稿，不是像素验收；报告中的数字来自 2026-12-14 本机只读样本，不是生产数据。** 状态口径：代码完成、构建通过、浏览器验证、生产验收分开记录；「定稿」只表示施工口径。**实现/L2/评审/L3/合并证据见 `P18_ACCEPTANCE.md`、`.local/p18-l2-ledger.md`、`.local/p18-l3-ledger.md`、`.local/p18-l3b-ledger.md`、`.local/p18-review.md` 与下方 §10。**
 >
 > T1 边界：本批规格任务**只改 docs/**（`REPORTS_PAGE_SPEC.md`、`P5_2_SPEC.md`、`DECISION_LOG.md`、`IMPLEMENTATION_PLAN.md`、`P18_SPEC.md`（新）、`PAGE_INVENTORY.md`、`P9_ACCEPTANCE.md` 注），未写产品代码/测试/迁移，未应用数据库，未合并/未 push。
 
@@ -213,13 +213,13 @@
 3. **数据**：本地合成样本；样本数字仅作口径核对（周转 61/16/49、库龄 32/31、盘点差异 1/2 行）；不向样本库/生产库造数；盘点差异容量验收须 ≥7 行样本后复验并注明「验收后补」，当前 1/2 行样本记为**待补验收**，不得以当前样本宣称达标。
 4. **角色/写动作**：覆盖 admin 与 operator 视角（operator 无生成/更正）；生成/更正/打印写动作的验证沿既有测试/隔离夹具，不在验收时对样本库做生产写入；打印/生成结果不由本规格宣称已实测。
 5. **状态分离**：代码完成、构建通过、浏览器/模拟器验证、设计审计、组级 L3、生产/设备验收分开记录；无移动端/设备端验收（报表只在 Web 侧栏）。
-6. **不预写完结/合并结论**：本文件不写「已完成/已验收/可合并」；`P18_ACCEPTANCE.md` 已由 2026-12-14 收口任务建立并记录实现/验证/评审事实与残留（L3 未跑、未合并/未 push）；合并与预览需用户明确批准。
+6. **记录边界**：`P18_ACCEPTANCE.md` 已记录实现/L2/评审/residual；L3 R1/R2、测试修复、合并/推送与预览见下方第 8 条及 `P18_ACCEPTANCE` §10（L3 R2 通过、merge `2a73e1b2` 已 push；FL-09/FL-20 保持 OPEN；residual 不写成达标）。
 
 ## 8. 证据与文档指针
 
 - 页面唯一口径：`REPORTS_PAGE_SPEC.md` §0.11；旧例外取代：`P9R-13`、`P9_ACCEPTANCE` §5 P18 注。
 - 对账单覆盖接口/列表：`P5_2_SPEC.md` §11.4；`P5_2_SPEC.md` §11.1/§11.2 已标 P18 更新。
-- 台账：`DECISION_LOG.md` P18-1…P18-16（P18-15 为 2026-12-14 评审勘误与裁决；P18-16 为验收记录）；验收记录：[P18_ACCEPTANCE.md](P18_ACCEPTANCE.md)。
+- 台账：`DECISION_LOG.md` P18-1…P18-17（P18-15 为 2026-12-14 评审勘误与裁决；P18-16 为验收记录；P18-17 为 L3 R1/R2、合并/推送与预览）；验收记录：[P18_ACCEPTANCE.md](P18_ACCEPTANCE.md)。
 - 批次：`IMPLEMENTATION_PLAN.md` P18。
 - 页面清单：`PAGE_INVENTORY.md` P18 注（计数不变）。
 - 审查报告与对照图：`.local/evidence/reports-review/2026-12-14/`（`REPORT.md`、`comparison-*.png`、`B-metrics-revised.json` 等，不进 Git）；证据边界见 §7。
@@ -238,7 +238,7 @@
 2. **库龄 `quickCounts` 顺序（勘误，已统一）**：服务端先应用 `band`/维度/owner 等基础过滤，再应用 `quick`，最后返回行；`summary.quickCounts` 是同一基础过滤（含 `band`，未应用 `quick`）跨分页的全量计数——**受 `band` 影响、不受 `quick` 影响**。Web 三快捷（`quick`）与更多筛选 `band` 互斥/不叠加，设置其一时清空另一项（或禁用并提示）；如实现已避免叠加，需在实现/验证记录注明。同步 `REPORTS_PAGE_SPEC` §0.11.5/§0.11.9/§0.11.10、`P18_SPEC` §4.4、§5 A8。
 3. **可接受偏差（acceptable deviation）**：P10 保存视图整行工具条**保留**（未收进「视图 ▾」）；首屏行数已达标，按 **acceptable deviation** 记录，不阻断；理由：保留 P10 保存视图/默认视图/列设置既有交互与测试覆盖、避免同批改动列表工具栏结构；影响：首屏多占一行视图工具条，但首屏行数已达标、无阻断。视图/默认视图行为与 key/schema 不变。见 `REPORTS_PAGE_SPEC` §0.11.1。
 4. **待补验收（不宣称完成）**：盘点差异本地样本仅 1/2 行（默认只看差异 1 行），**≥7 行样本的 1440/1280 首屏容量复验为待补验收**；当前仅验证不截断、不横滚、默认只看差异与 1280 列宽/固定列溢出修复，不把该页写成容量达标。验收记录须注明样本条件与「验收后补」。见 `REPORTS_PAGE_SPEC` §0.11.7/§0.11.10、§7.3。
-5. **验收收口（2026-12-14，仅文档）**：实现、独立验证（L2）与独立评审完成——`check:preflight`/`build` exit 0；定向 API/单测 **87/87**（29 文件）；定向 E2E **15 spec/100 tests** 首跑 99 passed + 1 failed（`report-interactions.spec.ts` 旧 `band=unagedGrams` 断言，测试侧 drift；task-12 仅改测试后该 spec 3/3）；真实 1440×960/1280×800 capture **78/78**；首屏 明细 10/6、流水 10/6、汇总 9/5、库龄 8/4（firstTop 619）、周转 9/4；盘点差异样本 1/2 行（firstTop 1440 591/1280 613、可见 1、不宣称 ≥7/≥4）。独立评审 **PASS**、设计审计 **aligned / principle gap 0**。**L3 未跑、未合并/未 push、预览未重建；生产/设备验收未做。** 详见 [P18_ACCEPTANCE.md](P18_ACCEPTANCE.md)、`DECISION_LOG` P18-16、`.local/p18-l2-ledger.md`、`.local/p18-review.md`。
+5. **验收收口（2026-12-14，仅文档；L3/合并见第 8 条）**：实现、独立验证（L2）与独立评审完成——`check:preflight`/`build` exit 0；定向 API/单测 **87/87**（29 文件）；定向 E2E **15 spec/100 tests** 首跑 99 passed + 1 failed（`report-interactions.spec.ts` 旧 `band=unagedGrams` 断言，测试侧 drift；task-12 仅改测试后该 spec 3/3）；真实 1440×960/1280×800 capture **78/78**；首屏 明细 10/6、流水 10/6、汇总 9/5、库龄 8/4（firstTop 619）、周转 9/4；盘点差异样本 1/2 行（firstTop 1440 591/1280 613、可见 1、不宣称 ≥7/≥4）。独立评审 **PASS**、设计审计 **aligned / principle gap 0**。详见 [P18_ACCEPTANCE.md](P18_ACCEPTANCE.md)、`DECISION_LOG` P18-16/P18-17、`.local/p18-l2-ledger.md`、`.local/p18-review.md`。
 6. **对账单覆盖正式实测与旧样例纠正（2026-12-14）**：正式 `GET /api/v1/statements/coverage`（`ownersWithData` 规则）实测 **2026-12 0/0/0/0、2026-11 1/3/0/2、2026-10 0/1/0/1（1 份零行）、2026-09 0/0/0/0**（四项依次为 本月有收发货主/已生成/待生成/零行月单）。**此前评审原型 B 按明细/流水样本推算的 2026-10「1/1/1/1」、2026-09「1/0/1/0」不是正式口径，已作废并纠正，不得再引用。**「有收发未生成」由 `p5-2-owner-statements.spec.ts` 夹具与 `p18-statements-coverage.test.ts` 覆盖。见 `P18_ACCEPTANCE` §6、`P5_2_SPEC` §11.4 实测注。
 7. **残留风险与 low 项（不写成达标）**：库龄 `chart.reasons` 明细行移除（KPI「查看原因」/底部对账原因仍在）；`productModel` 字段标签「型号」与页面「规格」不一致（low）；`analysis/derived` 复用 `derivedRows` 时 `productModel` 为空（low，非报表页）；少量文案未集中到 copy 文件（low）；对账单列表未加 B 的视图/列设置/导出工具图标（acceptable deviation）；汇总趋势面板在结果之后、周转沿用 P9 四 KPI 卡（acceptable deviation）。完整清单与影响见 `P18_ACCEPTANCE` §9。
-8. **不预写 L3/合并结论**：L3 未跑，未合并/未 push；P18_ACCEPTANCE 不构成合并授权；合并与预览需用户明确批准。
+8. **L3、测试修复与合并（2026-12-15 最终）**：R1 `fb7ed649` 未通过——单测 1101/1101；主 649/656（7 失败：FL-20×2、FL-09×2、B7d 时序、`inbound-list-chips` 5s 断言、`reports-ledger` 选择器竞态）、目录 20/22（`catalogDb` teardown×2）；无已证实 P18 产品缺陷；隔离数字（b6i4 inbound 0/5、outbound 2/5；list-ux-a inbound 1/5、outbound 2/5；B7d 2/5；M3 3/3；M7 2/3；catalog abandon teardown 超时 1/2、handoff 2/2 通过）见 `.local/p18-l3-ledger.md` 与 `E2E_FLAKE_LEDGER` P18 段。测试修复 `03f910fe` 仅改 4 个 `tests/e2e/` 文件（+74/−27）。R2 `03f910fe` 通过：单测 1101/1101（exit 0，60m50s）、E2E 主 656/656 + 目录 22/22（exit 0，80m30s），`retries=0`/`workers=1`/独立临时库，无失败/无 flaky/无重试，**未使用 FL-09/FL-20 例外**；R1 的 4 类修复项全部通过。**FL-09/FL-20 保持 OPEN（不因 R2 通过关闭）；B7d/新候选/catalog 族按规则登记、不因一次通过关闭。** 用户明确批准后已 `--no-ff` 合并 `codex/p18-reports@03f910fe` 到 master **`2a73e1b2`**（完整 SHA `2a73e1b24c38b141099aa498908a336710ea870f`；tree=`03f910fe`）并 push `origin/master`（`d0626ed2`→`2a73e1b2`）；主预览由 lead 在 docs 收口后按 master 重建（代码树 `2a73e1b2`=`03f910fe`；API 4311 / Web 5174；以 lead 最终确认为准，不写不存在的 PID/head）。**L3 通过 ≠ FL 关闭 ≠ 合并授权**；生产/设备验收未做。详见 `P18_ACCEPTANCE` §10、`DECISION_LOG` P18-17、`.local/p18-l3-ledger.md`、`.local/p18-l3b-ledger.md`、`.local/evidence/p18-l3/`、`.local/evidence/p18-l3b/`。
