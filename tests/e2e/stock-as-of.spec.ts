@@ -1461,14 +1461,11 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await expect(optionB).toContainText('3 包 / 0.9075 吨');
 
     // F-DR-03：1440/1280 弹层宽于字段且候选内容不被 nowrap/窄容器裁切（完整落在弹层与视口内）。
-    for (const width of [1440, 1280]) {
-      await page.setViewportSize({ width, height: 960 });
-      await page.keyboard.press('Escape');
-      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-      await picker.click();
-      await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
-      await expect(page.locator('[data-testid="as-of-model-option"]:visible')).toHaveCount(2);
-      const layout = await page.evaluate(() => {
+    // 全量负载下弹层/布局会在点击后异步完成（rc-trigger 定位与入场动画）；单次 evaluate 可能读到
+    // 弹层/选项尚未就位的瞬间（T10 L3：layout.popup=null）。用 expect.poll 等布局达到稳定有效状态，
+    // 再对捕获的布局做原业务断言（不放宽阈值）。
+    const readLayout = () =>
+      page.evaluate(() => {
         const options = [
           ...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-testid="as-of-model-option"]'),
         ].filter((node) => {
@@ -1514,12 +1511,44 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
           }),
         };
       });
-      expect(layout.popup).not.toBeNull();
-      expect(layout.popup!.width).toBeGreaterThanOrEqual(400);
-      expect(layout.popup!.left).toBeGreaterThanOrEqual(0);
-      expect(layout.popup!.right).toBeLessThanOrEqual(layout.viewport);
-      expect(layout.options).toHaveLength(2);
-      for (const item of layout.options) {
+    type CandidateLayout = Awaited<ReturnType<typeof readLayout>>;
+    const layoutValid = (layout: CandidateLayout | null): boolean => {
+      if (!layout?.popup || layout.options.length !== 2) return false;
+      if (layout.popup.width < 400 || layout.popup.left < 0 || layout.popup.right > layout.viewport) return false;
+      return layout.options.every(
+        (item) =>
+          item.contentScroll <= item.contentClient + 1 &&
+          item.left >= item.optionLeft - 1 &&
+          item.right <= item.optionRight + 1 &&
+          item.minTextLeft >= item.optionLeft - 1 &&
+          item.maxTextRight <= item.optionRight + 1,
+      );
+    };
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+      await picker.click();
+      await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
+      await expect(page.locator('[data-testid="as-of-model-option"]:visible')).toHaveCount(2);
+      let layout: CandidateLayout | null = null;
+      await expect
+        .poll(
+          async () => {
+            layout = await readLayout();
+            return layoutValid(layout);
+          },
+          { timeout: 15_000, message: '截止型号候选弹层应稳定可读（宽≥400、不出视口、选项内容不裁切）' },
+        )
+        .toBe(true);
+      // 保留原业务断言：对已达到稳定有效状态的布局快照再断言。
+      expect(layout).not.toBeNull();
+      expect(layout!.popup).not.toBeNull();
+      expect(layout!.popup!.width).toBeGreaterThanOrEqual(400);
+      expect(layout!.popup!.left).toBeGreaterThanOrEqual(0);
+      expect(layout!.popup!.right).toBeLessThanOrEqual(layout!.viewport);
+      expect(layout!.options).toHaveLength(2);
+      for (const item of layout!.options) {
         expect(item.contentScroll).toBeLessThanOrEqual(item.contentClient + 1);
         expect(item.left).toBeGreaterThanOrEqual(item.optionLeft - 1);
         expect(item.right).toBeLessThanOrEqual(item.optionRight + 1);
@@ -1528,10 +1557,12 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
       }
     }
     await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 960 });
 
     // 选择货主甲的「跨货主同款」：tag 显示货主/型号/业务编码。
     await picker.click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
     await optionA.click();
     const visibleTags = page.locator('[data-testid="as-of-model-tag"]:visible');
     const tag = visibleTags.filter({ hasText: 'ASOF-OC-M' });
@@ -1545,6 +1576,7 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await expect(page.locator('.ant-select-dropdown:visible')).toContainText('候选 0 款 · 已选 1 款');
     await expect(tag).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 
     // 草稿守卫：仅选候选未查询仍禁下载；查询应用后按 ownerProducts 精确成对（不带货主乙的同一商品）。
     await expect(page.getByTestId('as-of-draft-warning')).toBeVisible();
@@ -1563,6 +1595,7 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await optionB.click();
     await expect(page.locator('.ant-select-dropdown:visible')).toContainText('已选 2 款');
     await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     // 关闭下拉后：至少 1 个真实标签可见（货主·型号·业务编码），溢出占位为真实文本而非误导 fallback。
     await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
     await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toContainText('候选货主');
@@ -1613,6 +1646,7 @@ test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已
     await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText('候选货主乙 · ASOF-OC-M · 777');
     await expect(page.getByTestId('as-of-model-tag-rest')).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     await page.getByRole('button', { name: /^查\s*询$/ }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get('ownerProducts'))
