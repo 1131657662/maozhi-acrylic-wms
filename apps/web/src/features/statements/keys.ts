@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 import {
+  statementCoverageSchema,
   statementDetailSchema,
   statementGenerateResponseSchema,
   statementListSchema,
@@ -19,6 +20,11 @@ export const statementKeys = createQueryKeys('statements', {
     queryKey: [id],
     queryFn: ({ signal }) => request(`/statements/${id}`, statementDetailSchema, { signal }),
   }),
+  coverage: (period: string) => ({
+    queryKey: [period],
+    queryFn: ({ signal }) =>
+      request(`/statements/coverage?period=${encodeURIComponent(period)}`, statementCoverageSchema, { signal }),
+  }),
 });
 
 export function useStatements(params: Record<string, string>) {
@@ -27,6 +33,11 @@ export function useStatements(params: Record<string, string>) {
 
 export function useStatement(id: string | undefined) {
   return useQuery({ ...statementKeys.detail(id ?? ''), enabled: Boolean(id), retry: false });
+}
+
+/** 覆盖统计只读：不沿用上一业务月的数据，避免把旧月数字当成当月；失败不补 0。 */
+export function useStatementCoverage(period: string) {
+  return useQuery({ ...statementKeys.coverage(period), retry: false });
 }
 
 /** 生成原版/更正版；成功后统一刷新列表与详情版本链。 */

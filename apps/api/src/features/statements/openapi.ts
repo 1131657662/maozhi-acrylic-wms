@@ -1,4 +1,6 @@
 import {
+  statementCoverageQuerySchema,
+  statementCoverageSchema,
   statementDetailSchema,
   statementGenerateInputSchema,
   statementGenerateResponseSchema,
@@ -17,6 +19,15 @@ export const statementOperations: Operation[] = [
     query: statementListQuerySchema,
     response: statementListSchema,
     summary: '货主月单列表：按业务月/货主/版本状态筛选；停用货主历史月单显式查询仍可返回',
+  },
+  {
+    method: 'get',
+    path: '/statements/coverage',
+    channel: 'web',
+    query: statementCoverageQuerySchema,
+    response: statementCoverageSchema,
+    summary:
+      '对账单覆盖只读概览：启用货主数、本月有收发货主、已生成/待生成/最新零行月单；无月单不等于无收发，不生成、不写库',
   },
   {
     method: 'get',

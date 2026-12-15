@@ -92,7 +92,10 @@ export function ReportMoreFilters({
               aria-label={copy.band}
               value={state.params.band ?? 'all'}
               options={Object.entries(agingBandLabels).map(([value, label]) => ({ value, label }))}
-              onChange={(band) => state.change({ band, page: '1' })}
+              // P18-7：band 与 quick 互斥；改分段时清空 quick，避免 AND 叠加与计数被叠加影响。
+              onChange={(band) =>
+                state.change({ band: band === 'all' ? '' : band, quick: '', page: '1' })
+              }
             />
           </label>
         )}

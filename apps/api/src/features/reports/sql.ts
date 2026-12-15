@@ -11,7 +11,7 @@ export function validReportTime(time: string): string {
 }
 export const validPosted = validReportTime(postedLocal);
 const baseBalanceFields = `s.id,s.warehouse_code AS warehouseCode,w.name AS warehouseName,
-  s.product_code AS productCode,p.name AS productName,p.source_model AS productModel,
+  s.product_code AS productCode,p.name AS productName,p.model AS productModel,
   s.owner_code AS ownerCode,COALESCE(ow.name,'历史未记录') AS ownerName,
   s.source_id,s.source_del_flag,s.source_business_type,s.source_row_json,
   s.packages_delta,s.tonnes_delta,s.packages_before,s.packages_after,s.tonnes_before,s.tonnes_after,

@@ -117,9 +117,10 @@ async function twoTripOrder(page: Page, period: string, vehicleNo: string) {
   return { order, products: [first, second] };
 }
 
-async function oneTripOrder(page: Page, period: string, vehicleNo: string, packages = 10) {
-  const code = await product(`P5-2 单趟 ${vehicleNo}`);
+async function oneTripOrder(page: Page, period: string, vehicleNo: string, packages = 10, ownerCode = OWNER) {
+  const code = await product(`P5-2 单趟 ${vehicleNo}`, ownerCode);
   const order = await createOrder(page, {
+    ownerCode,
     businessDate: dayOf(period),
     vehicleNo,
     lines: [{ productCode: code, plannedPackages: packages, plannedWeightGrams: packages * 300_000 }],
@@ -145,6 +146,15 @@ async function generateByApi(page: Page, period: string, ownerCode = OWNER, mode
   });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()).data.items[0] as { statementId: string; statementNo: string; version: number };
+}
+
+async function createOwner(page: Page, name: string): Promise<{ code: string; name: string }> {
+  const response = await page.request.post('/api/v1/master/owners', {
+    headers: { Origin: E2E_WEB_ORIGIN },
+    data: { name },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return (await response.json()).data as { code: string; name: string };
 }
 
 test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐藏，计数与规格一致', async ({ page }) => {
@@ -182,8 +192,15 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
   const { order } = await twoTripOrder(page, period, 'P52-01');
 
   await page.goto(`/statements?period=${period}`);
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  expect(Number(await page.getByTestId('coverage-pending-count').textContent())).toBeGreaterThanOrEqual(1);
+  await expect(page.getByTestId('statement-empty-pending')).toContainText('有收发但尚未生成月单');
+  // 空态未生成时只保留一个「生成月单」入口（空态动作），避免页面出现两个同名主操作。
+  await expect(page.getByRole('button', { name: '生成月单', exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: '生成月单', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('statement-generate-preview')).toContainText(OWNER_NAME);
+  await expect(dialog.getByTestId('statement-generate-preview')).toContainText('无数据货主会被跳过');
   await dialog.getByLabel('货主', { exact: true }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: OWNER_NAME }).first().click();
   const generated = page.waitForResponse(
@@ -196,19 +213,67 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
   await page.waitForURL(`/statements/${outcome.statementId}`);
 
   await page.goto(`/statements?period=${period}`);
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('coverage-ownersWithData-count')).toHaveText(/^[1-9]\d*$/);
+  await expect(page.getByTestId('coverage-generated-count')).toHaveText(/^[1-9]\d*$/);
   const row = page.getByRole('row').filter({ hasText: outcome.statementNo });
   await expect(row).toContainText(OWNER_NAME);
   await expect(row).toContainText('原版');
   await expect(row.getByTestId('statement-version')).toHaveText('第 1 版');
-  await expect(row.getByTestId('statement-outbound-total')).toHaveText('30 包 / 9.0000 吨');
+  await expect(row.getByTestId('statement-status')).toHaveText('原版');
+  await expect(row.getByTestId('statement-outbound-total')).toContainText('30 包');
+  await expect(row.getByTestId('statement-outbound-total')).toContainText('9.0000 吨');
+  await expect(row.getByTestId('statement-inbound-total')).toContainText('0 包');
+  await expect(row.getByTestId('statement-inbound-total')).toContainText('0.0000 吨');
+  await expect(row.getByTestId('statement-line-count')).toHaveText('3 行');
+  await expect(row.getByTestId('statement-generated-by')).toHaveText(/./);
   await screenshotWidths(page, 'p5-2-statements-list');
+  // 9 列在 1440/1280 均可见、表内与页面无横向溢出、无固定列遮挡操作/合计。
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    const table = page.getByTestId('statement-list');
+    await expect(table.locator('thead th')).toHaveCount(9);
+    for (const label of [
+      '月单号',
+      '货主',
+      '业务月',
+      '版本/状态',
+      '入库合计',
+      '出库合计',
+      '生成时间/人',
+      '明细行',
+      '操作',
+    ])
+      await expect(table.getByRole('columnheader', { name: label, exact: true })).toBeInViewport();
+    expect(await page.locator('.statement-table-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await expect(row.getByRole('link', { name: outcome.statementNo, exact: true })).toBeInViewport();
+    await expect(row.getByRole('button', { name: /^重\s*印$/ })).toBeInViewport();
+    expect(await page.locator('.ant-table-cell-fix-left, .ant-table-cell-fix-right').count()).toBe(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
 
   await row.getByRole('link', { name: outcome.statementNo, exact: true }).click();
   await page.waitForURL(`/statements/${outcome.statementId}`);
   await expect(page.getByTestId('statement-header')).toContainText(OWNER_NAME);
   await expect(page.getByTestId('statement-header')).toContainText(period);
   await expect(page.getByTestId('statement-summary')).toContainText('30 包 / 9.0000 吨');
+  await expect(page.getByTestId('statement-summary')).toContainText('入库合计');
+  await expect(page.getByTestId('statement-summary')).toContainText('出库合计');
+  await expect(page.getByTestId('statement-summary')).toContainText('期初参考库存');
+  await expect(page.getByTestId('statement-summary')).toContainText('期末参考库存');
+  await expect(page.getByTestId('statement-reference-tag')).toHaveCount(2);
+  for (const tag of await page.getByTestId('statement-reference-tag').all())
+    await expect(tag).toHaveText('仅供参考');
+  // 单版本时版本链折叠为小行，不显示版本切换下拉。
+  await expect(page.getByTestId('statement-version-chain')).toContainText('仅 1 个版本');
   await expect(page.getByTestId('statement-version-chain')).toContainText('第 1 版');
+  await expect(page.getByLabel('版本链', { exact: true })).toHaveCount(0);
+  // 详情唯一 primary 是重印；更正版收进「更多」。
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveClass(/ant-btn-primary/);
+  await expect(page.getByTestId('statement-more-actions')).toBeVisible();
+  await expect(page.getByTestId('statement-more-actions')).not.toHaveClass(/ant-btn-primary/);
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveCount(1);
   await expect(page.getByTestId('statement-lines').locator('tbody tr.ant-table-row')).toHaveCount(3);
   await expect(page.getByTestId('statement-lines')).toContainText('P52-01');
   await expect(page.getByTestId('statement-lines')).toContainText('第 1 趟');
@@ -257,6 +322,141 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
   }
 });
 
+test('P18 对账单：覆盖条四态与名单、9 列 1440/1280、0 行标识、生成预览与覆盖失败提示', async ({ page }) => {
+  test.setTimeout(180_000);
+  // FL-17/FL-18：periodBack(5)/(7) 未被其他 spec 占用，避免覆盖计数受其他夹具/月单影响。
+  const periodNoData = periodBack(5);
+  const periodPending = periodBack(7);
+  const suffix = randomUUID().slice(0, 6);
+  const ownerA = await createOwner(page, `P18无收发货主-${suffix}`);
+  const zeroStatement = await generateByApi(page, periodNoData, ownerA.code);
+
+  // 态 1+4：本月暂无已确认收发 + 已生成零行月单。
+  await page.goto(`/statements?period=${periodNoData}`);
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('coverage-ownersWithData-count')).toHaveText('0');
+  await expect(page.getByTestId('coverage-generated-count')).toHaveText('1');
+  await expect(page.getByTestId('coverage-pending-count')).toHaveText('0');
+  await expect(page.getByTestId('coverage-zeroLine-count')).toHaveText('1');
+  await expect(page.getByTestId('statement-coverage-state')).toHaveAttribute('data-state', 'no-data');
+  await expect(page.getByTestId('statement-coverage-state-text')).toContainText('本月暂无已确认收发');
+  await expect(page.getByTestId('statement-coverage-state-text')).toContainText('零行月单');
+  const zeroRow = page.getByRole('row').filter({ hasText: zeroStatement.statementNo });
+  await expect(zeroRow).toContainText(ownerA.name);
+  await expect(zeroRow.getByTestId('statement-zero-line')).toContainText('0 行');
+  await expect(zeroRow.getByTestId('statement-zero-line')).toContainText('无收发');
+  await expect(zeroRow.getByTestId('statement-outbound-total')).toContainText('0 包');
+  await expect(zeroRow.getByTestId('statement-outbound-total')).toContainText('0.0000 吨');
+  // 9 列在 1440/1280 均可见：表内与页面无横向溢出、无固定列遮挡操作。
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    const table = page.getByTestId('statement-list');
+    await expect(table.locator('thead th')).toHaveCount(9);
+    for (const label of [
+      '月单号',
+      '货主',
+      '业务月',
+      '版本/状态',
+      '入库合计',
+      '出库合计',
+      '生成时间/人',
+      '明细行',
+      '操作',
+    ])
+      await expect(table.getByRole('columnheader', { name: label, exact: true })).toBeInViewport();
+    expect(await page.locator('.statement-table-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await expect(zeroRow.getByRole('button', { name: /^重\s*印$/ })).toBeInViewport();
+    expect(await page.locator('.ant-table-cell-fix-left, .ant-table-cell-fix-right').count()).toBe(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+
+  // 指标可点开只读名单：显示名称，不露出货主编码。
+  await page.getByTestId('coverage-zeroLine').click();
+  const ownersModal = page.getByRole('dialog');
+  await expect(ownersModal.getByTestId('statement-coverage-owners-title')).toContainText('零行月单');
+  await expect(ownersModal.getByTestId('statement-coverage-owners')).toContainText(ownerA.name);
+  await expect(ownersModal.getByTestId('statement-coverage-owners')).not.toContainText(ownerA.code);
+  await ownersModal.getByRole('button', { name: /^关\s*闭$/ }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // 无数据月份的生成预览：提示批量生成会跳过全部货主，不引导生成空月单。
+  await page.getByTestId('statement-generate-entry').click();
+  const noDataDialog = page.getByRole('dialog');
+  await expect(noDataDialog.getByTestId('statement-generate-preview-nodata')).toContainText('没有已确认收发的货主');
+  await expect(noDataDialog.getByTestId('statement-generate-preview-nodata')).toContainText('0 行月单');
+  await noDataDialog.getByRole('button', { name: /^取\s*消$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // 态 2：有收发但尚未生成。
+  const ownerB = await createOwner(page, `P18待生成货主-${suffix}`);
+  await oneTripOrder(page, periodPending, 'P52-P18-01', 5, ownerB.code);
+  await page.goto(`/statements?period=${periodPending}`);
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('coverage-ownersWithData-count')).toHaveText('1');
+  await expect(page.getByTestId('coverage-generated-count')).toHaveText('0');
+  await expect(page.getByTestId('coverage-pending-count')).toHaveText('1');
+  await expect(page.getByTestId('coverage-zeroLine-count')).toHaveText('0');
+  await expect(page.getByTestId('statement-coverage-state')).toHaveAttribute('data-state', 'pending');
+  await expect(page.getByTestId('statement-coverage-state-text')).toContainText('有 1 个货主本月有收发但尚未生成月单');
+  await expect(page.getByTestId('statement-empty-pending')).toContainText('有 1 个货主本月有收发但尚未生成月单');
+  // 空态只给一个生成入口：页头主操作让位给空态动作，避免重复同名按钮。
+  await expect(page.getByTestId('statement-generate-entry')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '生成月单', exact: true })).toHaveCount(1);
+  await page.getByTestId('statement-empty-generate').click();
+  const pendingDialog = page.getByRole('dialog');
+  await expect(pendingDialog.getByTestId('statement-generate-preview')).toContainText(ownerB.name);
+  await expect(pendingDialog.getByTestId('statement-generate-preview')).toContainText('有收发数据的启用货主 1 个');
+  await expect(pendingDialog.getByTestId('statement-generate-preview')).toContainText('其中待生成 1 个');
+  await expect(pendingDialog.getByTestId('statement-generate-preview')).toContainText('无数据货主会被跳过');
+  await pendingDialog.getByRole('button', { name: /^取\s*消$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('coverage-pending').click();
+  await expect(page.getByRole('dialog').getByTestId('statement-coverage-owners')).toContainText(ownerB.name);
+  await page.getByRole('dialog').getByRole('button', { name: /^关\s*闭$/ }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // 态 3：生成后 pending 清零、已生成与明细行可读。
+  const generated = await generateByApi(page, periodPending, ownerB.code);
+  await page.reload();
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('coverage-ownersWithData-count')).toHaveText('1');
+  await expect(page.getByTestId('coverage-generated-count')).toHaveText('1');
+  await expect(page.getByTestId('coverage-pending-count')).toHaveText('0');
+  await expect(page.getByTestId('statement-coverage-state')).toHaveAttribute('data-state', 'all-generated');
+  await expect(page.getByTestId('statement-coverage-state-text')).toContainText('已全部生成月单');
+  const generatedRow = page.getByRole('row').filter({ hasText: generated.statementNo });
+  await expect(generatedRow).toContainText(ownerB.name);
+  await expect(generatedRow.getByTestId('statement-line-count')).toHaveText('1 行');
+  await expect(page.getByTestId('statement-generate-entry')).toBeVisible();
+
+  // 覆盖失败：明确报错并可重试，不把 0 当真实值，月单列表仍保留。
+  let failCoverage = true;
+  await page.route('**/api/v1/statements/coverage*', async (route) => {
+    if (!failCoverage) return route.continue();
+    await route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'INTERNAL_ERROR', message: '覆盖统计暂不可用', data: null, traceId: '' }),
+    });
+  });
+  try {
+    await page.reload();
+    await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'error');
+    await expect(page.getByTestId('statement-coverage-error')).toContainText('本月覆盖统计暂不可用');
+    await expect(page.locator('.statement-coverage-count')).toHaveCount(0);
+    await expect(page.getByTestId('statement-coverage-state')).toHaveCount(0);
+    await expect(page.getByRole('row').filter({ hasText: generated.statementNo })).toContainText(ownerB.name);
+    failCoverage = false;
+    await page.getByTestId('statement-coverage-error').getByRole('button', { name: /^重\s*试$/ }).click();
+    await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+    await expect(page.getByTestId('coverage-generated-count')).toHaveText('1');
+    await expect(page.getByTestId('coverage-pending-count')).toHaveText('0');
+  } finally {
+    await page.unroute('**/api/v1/statements/coverage*');
+  }
+});
+
 test('P5-2 趟级更正 + 更正版：只动该趟，v1 保持原样，v2 附差异并可从版本链回看', async ({ page }) => {
   test.setTimeout(120_000);
   const period = periodBack(2);
@@ -299,8 +499,11 @@ test('P5-2 趟级更正 + 更正版：只动该趟，v1 保持原样，v2 附差
   expect(secondHistory.records).toHaveLength(1);
 
   await page.goto(`/statements/${original.statementId}`);
-  await page.getByRole('button', { name: '生成更正版', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveClass(/ant-btn-primary/);
+  await page.getByTestId('statement-more-actions').click();
+  await page.getByRole('menuitem', { name: '生成更正版', exact: true }).click();
   const correction = page.getByRole('dialog');
+  await expect(correction).toContainText('生成更正版');
   await correction.getByLabel('更正原因', { exact: true }).fill('第 2 趟改到本月，重出 11 月月单');
   const generated = page.waitForResponse(
     (response) => response.url().endsWith('/statements/generate') && response.request().method() === 'POST',
@@ -316,8 +519,40 @@ test('P5-2 趟级更正 + 更正版：只动该趟，v1 保持原样，v2 附差
   await expect(page.getByTestId('statement-lines').locator('tbody tr.ant-table-row')).toHaveCount(1);
   await expect(page.getByTestId('statement-changes')).toContainText('删除');
   await expect(page.getByTestId('statement-changes')).toContainText('-10 包 / -3.0000 吨');
+  // 多版本态：页头重印是唯一 primary；当前版本用非 primary 选中态 +「当前」标识，历史版本仍可切换。
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveClass(/ant-btn-primary/);
+  expect(await page.locator('button.ant-btn-primary').count()).toBe(1);
+  const currentVersion = page.getByTestId('statement-version-current');
+  await expect(currentVersion).toContainText('第 2 版');
+  await expect(currentVersion).toContainText('更正版');
+  await expect(currentVersion).toHaveAttribute('aria-current', 'page');
+  await expect(currentVersion).not.toHaveClass(/ant-btn-primary/);
+  await expect(currentVersion.getByTestId('statement-version-current-tag')).toHaveText('当前');
+  const earlierVersion = page.getByTestId('statement-version-link');
+  await expect(earlierVersion).toContainText('第 1 版');
+  await expect(earlierVersion).toContainText('原版');
+  await expect(earlierVersion).not.toHaveClass(/ant-btn-primary/);
+  await expect(page.getByTestId('statement-version-current-tag')).toHaveCount(1);
+  await screenshotWidths(page, 'p5-2-statements-detail-multiversion');
+  // 多版本态下更正入口仍可用（仅 admin），打开后仍需填写原因并二次确认。
+  await page.getByTestId('statement-more-actions').click();
+  const multiCorrection = page.getByRole('menuitem', { name: '生成更正版', exact: true });
+  await expect(multiCorrection).not.toHaveClass(/ant-dropdown-menu-item-disabled/);
+  await multiCorrection.click();
+  const multiDialog = page.getByRole('dialog');
+  await expect(multiDialog).toContainText('生成更正版');
+  await expect(multiDialog).toContainText('更正版会重新列出整月已确认事实');
+  await multiDialog.getByRole('button', { name: /^取\s*消$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /第 1 版/ }).click();
   await page.waitForURL(`/statements/${original.statementId}`);
+  // 切回第 1 版后当前选中态随之移动，页头仍只有一个 primary（重印）。
+  await expect(page.getByTestId('statement-version-current')).toContainText('第 1 版');
+  await expect(page.getByTestId('statement-version-current')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('statement-version-link')).toContainText('第 2 版');
+  await expect(page.getByTestId('statement-version-current')).not.toHaveClass(/ant-btn-primary/);
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveClass(/ant-btn-primary/);
+  expect(await page.locator('button.ant-btn-primary').count()).toBe(1);
   await expect(page.getByTestId('statement-lines').locator('tbody tr.ant-table-row')).toHaveCount(3);
   await expect(page.getByTestId('statement-lines')).toContainText(day);
   await page.getByRole('button', { name: /^重\s*印$/ }).click();
@@ -340,13 +575,27 @@ test('P5-2 权限：operator 只读，页面无生成/更正入口，写请求�
   await signInAs(page, username, password);
 
   await page.goto(`/statements?period=${period}`);
+  // 覆盖统计只读：operator 与 admin 同权可见，但不出现任何生成入口。
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('coverage-ownersWithData-count')).toBeVisible();
+  await expect(page.getByTestId('coverage-generated-count')).toBeVisible();
+  await expect(page.getByTestId('statement-generate-entry')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '生成月单', exact: true })).toHaveCount(0);
   await page.goto('/statements?period=2020-01');
-  await expect(page.getByText('暂无货主对账单。月单由管理员生成后在此查看。', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('statement-coverage')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('coverage-ownersWithData-count')).toHaveText('0');
+  await expect(page.getByTestId('statement-coverage-state')).toHaveAttribute('data-state', 'no-data');
+  await expect(page.getByTestId('statement-empty-nodata')).toContainText('本月暂无已确认收发');
+  await expect(page.getByTestId('statement-empty-nodata')).toContainText('可先查看上月');
+  await expect(page.getByTestId('statement-view-prev-period')).toBeVisible();
+  // 无收发月不引导生成空月单，operator 也没有生成资格。
+  await expect(page.getByRole('button', { name: '生成月单', exact: true })).toHaveCount(0);
   await page.goto(`/statements/${statement.statementId}`);
   await expect(page.getByTestId('statement-header')).toContainText(OWNER_NAME);
   await expect(page.getByRole('button', { name: '生成更正版', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('statement-more-actions')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^重\s*印$/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveClass(/ant-btn-primary/);
 
   const generate = await page.request.post('/api/v1/statements/generate', {
     headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
@@ -477,7 +726,13 @@ test('P5-2 停用货主：显式筛选仍可查历史并重印，新生成/更�
     await expect(row).toContainText(name);
     await row.getByRole('link', { name: statement.statementNo, exact: true }).click();
     await expect(page.getByTestId('statement-header')).toContainText(name);
-    await expect(page.getByRole('button', { name: '生成更正版', exact: true })).toBeDisabled();
+    // 更正版收进「更多」；停用货主时该入口禁用，重印仍可用。
+    await expect(page.getByRole('button', { name: /^重\s*印$/ })).toHaveClass(/ant-btn-primary/);
+    await page.getByTestId('statement-more-actions').click();
+    const correctionItem = page.locator('.ant-dropdown-menu-item').filter({ hasText: '生成更正版' });
+    await expect(correctionItem).toHaveClass(/ant-dropdown-menu-item-disabled/);
+    await page.getByTestId('statement-page-title').click();
+    await expect(page.locator('.ant-dropdown-menu')).toBeHidden();
     const printed = page.waitForResponse((response) => response.url().endsWith('/print') && response.request().method() === 'POST');
     await page.getByRole('button', { name: /^重\s*印$/ }).click();
     expect((await printed).status()).toBe(200);

@@ -53,30 +53,41 @@ async function selectText(page: Page, cell: Locator) {
 }
 
 /**
- * 负载下 Playwright 两次 click 的协议往返可能超过产品 500ms 双击窗口，导致被正确识别为两次单击。
- * 用 CDP 显式 clickCount=1→2 派发真实鼠标事件，让浏览器按双击语义派发 click/dblclick，
- * 不改变被测的产品交互，只消除测试输入时序对机器负载的依赖。
+ * 负载下 Playwright/CDP 两次 click 的协议往返可能超过产品 500ms 双击窗口，导致被正确识别为两次单击。
+ * 在页面内分两个任务派发 detail=1/2 的 click + dblclick（让第一次点击的选中态真实提交、可被观察），
+ * 同时临时固定/递减页面 Date.now，使两次点击落在产品 500ms 双击窗口内，不受机器负载影响；
+ * 不改变被测的产品交互，只消除测试输入时序对机器负载的依赖（旧 CDP 写法隔离 2/5 通过）。
  */
 async function doubleClick(page: Page, target: Locator) {
-  const box = (await target.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    for (const clickCount of [1, 2]) {
-      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount });
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        x,
-        y,
-        button: 'left',
-        buttons: 0,
-        clickCount,
-      });
+  await target.evaluate(async (element) => {
+    const realNow = Date.now;
+    let fakeNow = realNow();
+    Date.now = () => ++fakeNow;
+    const rect = element.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      button: 0,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    };
+    const fire = (type: string, detail: number, buttons: number) =>
+      element.dispatchEvent(new MouseEvent(type, { ...init, detail, buttons }));
+    try {
+      fire('mousedown', 1, 1);
+      fire('mouseup', 1, 0);
+      fire('click', 1, 0);
+      // 让第一次点击的选中态提交（真实双击是两个事件任务），同时 Date.now 仍处于窗口内。
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      fire('mousedown', 2, 1);
+      fire('mouseup', 2, 0);
+      fire('click', 2, 0);
+      fire('dblclick', 2, 0);
+    } finally {
+      Date.now = realNow;
     }
-  } finally {
-    await cdp.detach();
-  }
+  });
 }
 
 for (const kind of ['inbound', 'outbound'] as const) {
@@ -150,6 +161,8 @@ for (const kind of ['inbound', 'outbound'] as const) {
     const source = page.url();
     for (const initiallySelected of [false, true]) {
       await row.getByRole('checkbox').setChecked(initiallySelected);
+      await expect(row).toHaveAttribute('aria-selected', String(initiallySelected));
+      await expect(row).toBeVisible();
       await row.evaluate((element) => {
         Reflect.get(window, 'b7dSelectionObserver')?.disconnect();
         const selector = `tr[data-row-key="${CSS.escape(element.getAttribute('data-row-key')!)}"]`;

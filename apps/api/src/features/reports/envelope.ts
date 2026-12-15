@@ -24,6 +24,10 @@ export interface ReportFilterQuery {
   types?: string;
   cutoffDay?: string;
   groupBy?: ReportGroupBy;
+  activity?: string;
+  trendMonths?: number;
+  category?: string;
+  quick?: string;
 }
 
 export function reportFilters(query: ReportFilterQuery): Record<string, string> {
@@ -42,6 +46,10 @@ export function reportFilters(query: ReportFilterQuery): Record<string, string> 
   if (query.types) filters.types = query.types;
   if (query.cutoffDay) filters.cutoffDay = query.cutoffDay;
   if (query.groupBy) filters.groupBy = query.groupBy;
+  if (query.activity && query.activity !== 'all') filters.activity = query.activity;
+  if (query.trendMonths !== undefined) filters.trendMonths = String(query.trendMonths);
+  if (query.category && query.category !== 'all') filters.category = query.category;
+  if (query.quick && query.quick !== 'all') filters.quick = query.quick;
   return filters;
 }
 
@@ -77,6 +85,13 @@ export function metaBlock(args: {
 export function relatedFor(kind: ActiveReportKind, query: ReportFilterQuery): ReportRelated {
   const params = reportFilters(query);
   delete params.groupBy;
+  // P18 新增筛选/趋势参数只属于对应报表，不带给不支持这些参数的相关分析目标页。
+  if (kind === 'report-stock-summary' || kind === 'report-turnover' || kind === 'report-aging') {
+    delete params.activity;
+    delete params.trendMonths;
+  }
+  if (kind === 'report-turnover' || kind === 'report-aging') delete params.category;
+  if (kind === 'report-aging') delete params.quick;
   const target = (targetKind: ReportRelated[number]['kind'], label: string, extra: Record<string, string> = {}) => ({
     kind: targetKind,
     label,

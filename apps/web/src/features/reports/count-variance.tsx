@@ -6,9 +6,9 @@ import {
   ProFormText,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { Segmented, theme } from 'antd';
+import { Segmented } from 'antd';
 import { AuditOutlined } from '@ant-design/icons';
-import type { ReportCountVarianceRow, ReportCountVarianceTotals } from '@wms/contracts';
+import type { ReportCountVarianceRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { businessCopy } from '../../business-copy';
@@ -16,7 +16,7 @@ import { spacing } from '../../theme/design-tokens';
 import { ReportShell } from './report-shell';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
-import { ReportKpiCards, varianceKpiCards } from './report-kpis';
+import { countText, ReportMetricBand, varianceMetricCards } from './report-kpis';
 import { ReportRelatedLinks } from './related-analysis';
 import { varianceColumns } from './columns';
 import { reportKeys } from './queries';
@@ -56,11 +56,6 @@ function varianceParams(params: ListParams): ListParams {
   if (!/^\d+$/.test(String(next.page ?? '1'))) next.page = '1';
   next.sortDirection = 'desc';
   return next;
-}
-
-function varianceHref(path: string, params: ListParams, patch: ListParams): string {
-  const next: ListParams = { ...params, ...patch, page: '1' };
-  return path + '?' + new URLSearchParams(Object.entries(next).filter(([, value]) => value !== ''));
 }
 
 function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) {
@@ -110,6 +105,7 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
         searchGutter={16}
         defaultColsNumber={3}
         defaultCollapsed={false}
+        collapseRender={false}
         dateFormatter="string"
         searchText={businessCopy.reportsFilterSubmit}
         resetText={chartCopy.reset}
@@ -157,39 +153,6 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
   );
 }
 
-/** 盘点准确率：默认展示分母与原因；零盘点行不显示 0% 或 100%。 */
-function VarianceAccuracy({ totals }: { totals: ReportCountVarianceTotals }) {
-  const { token } = theme.useToken(),
-    value = totals.accuracy === null ? null : `${(totals.accuracy * 100).toFixed(2)}%`;
-  return (
-    <section
-      aria-label={reportPageCopy.varianceAccuracy}
-      data-testid="report-accuracy"
-      style={{
-        display: 'grid',
-        gap: spacing[4],
-        padding: spacing[16],
-        border: `1px solid ${token.colorBorderSecondary}`,
-        borderRadius: token.borderRadiusLG,
-        background: token.colorBgContainer,
-      }}
-    >
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'baseline' }}>
-        <strong>{reportPageCopy.varianceAccuracy}</strong>
-        <span data-testid="report-accuracy-value" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {value ?? '不可计算'}
-        </span>
-        <span>
-          分母 {totals.totalLines} 行 · 有差异 {totals.differenceLines} 行
-        </span>
-      </div>
-      <span style={{ color: token.colorTextSecondary }}>
-        {value === null ? reportPageCopy.varianceAccuracyReason : reportPageCopy.varianceAccuracyDenominator}
-      </span>
-    </section>
-  );
-}
-
 /**
  * 盘点差异：默认只看有差异，准确率分母可见，行跳对应盘点详情；本页零写操作。
  */
@@ -200,8 +163,7 @@ export function ReportCountVariance() {
     columns = useMemo(() => varianceColumns(), []),
     snapshot = query.data
       ? { basis: 'posted' as const, balanceMode: 'posted' as const, watermarks: query.data.meta.watermarks }
-      : undefined,
-    allHref = varianceHref('/reports/count-variance', state.params, { scope: 'all' });
+      : undefined;
   return (
     <BusinessList
       state={state}
@@ -216,6 +178,35 @@ export function ReportCountVariance() {
         ownerBar: <ReportOwnerBar state={state} />,
         rowHref: (row: ReportCountVarianceRow) => varianceDetailHref(row),
         description: reportPageCopy.countVarianceBasis,
+        tableLabels: {
+          titleSuffix: null,
+          selection: (count) => `已选 ${count} 条`,
+        },
+        chart: (
+          <div style={{ display: 'grid', gap: 0, minWidth: 0 }}>
+            <ReportMetricBand
+              metrics={varianceMetricCards(query.data?.summary, query.data?.totals)}
+              verdict={
+                query.data
+                  ? reportPageCopy.varianceVerdict(
+                      countText(query.data.totals.totalLines),
+                      countText(query.data.totals.differenceLines),
+                      query.data.totals.accuracy == null
+                        ? reportPageCopy.varianceVerdictUnknown
+                        : `${(query.data.totals.accuracy * 100).toFixed(2)}%`,
+                    )
+                  : undefined
+              }
+              note={
+                query.data
+                  ? query.data.totals.accuracy == null
+                    ? reportPageCopy.varianceAccuracyReason
+                    : reportPageCopy.varianceAccuracyDenominator
+                  : undefined
+              }
+            />
+          </div>
+        ),
       }}
       filters={<VarianceFilters state={state} />}
       beforeResults={
@@ -226,15 +217,7 @@ export function ReportCountVariance() {
           unavailable={Boolean(query.error) && !query.data}
         />
       }
-      summary={
-        query.data && (
-          <ReportKpiCards
-            cards={varianceKpiCards(query.data.summary, query.data.totals, { all: allHref })}
-          />
-        )
-      }
     >
-      {query.data && <VarianceAccuracy totals={query.data.totals} />}
       {query.data && <ReportRelatedLinks related={query.data.related} />}
     </BusinessList>
   );

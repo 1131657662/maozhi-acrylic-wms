@@ -18,7 +18,20 @@ const tabs = (page: Page) => page.getByRole('tablist');
 const tab = (page: Page, label: string) => tabs(page).getByRole('tab').filter({ hasText: label });
 const rows = (page: Page) => page.locator('tbody tr[data-row-key]');
 const total = (page: Page, count: number) =>
-  expect(page.getByText(`查询结果 · ${count} 条`, { exact: true })).toBeVisible();
+  expect(page.getByText(`查询结果 · ${count} 条`, { exact: true })).toBeVisible({ timeout: 20000 });
+// 先等首屏列表请求返回，再等结果条文本，避免全量负载下 5s 固定断言早于接口/渲染完成。
+async function openList(page: Page, url: string) {
+  const loaded = page.waitForResponse((response) => {
+    const target = new URL(response.url());
+    return (
+      target.pathname.endsWith('/web/lists/inbound') &&
+      target.searchParams.get('keyword') === prefix &&
+      response.status() === 200
+    );
+  });
+  await page.goto(url);
+  await loaded;
+}
 
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -49,8 +62,10 @@ test.afterAll(async () => {
 });
 
 test('入库状态 tabs 计数、历史行与刷新返回', async ({ page }) => {
-  await page.goto(`${listUrl}&pageSize=200`);
+  test.setTimeout(120000);
+  await openList(page, `${listUrl}&pageSize=200`);
   await total(page, 119);
+  await expect(rows(page)).toHaveCount(119, { timeout: 20000 });
   await expect(tabs(page).getByRole('tab')).toHaveCount(5);
   await expect(tab(page, '全部')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('status-count-all')).toHaveText('119');
@@ -72,6 +87,7 @@ test('入库状态 tabs 计数、历史行与刷新返回', async ({ page }) => 
     await expect(page.getByTestId(`status-count-${status}`)).toHaveText(String(count));
     await target.click();
     await total(page, count);
+    await expect(rows(page)).toHaveCount(count, { timeout: 20000 });
     await expect(target).toHaveAttribute('aria-selected', 'true');
     expect(new URL(page.url()).searchParams.get('quickStatus')).toBe(status);
     await expect(rows(page).getByText('历史', { exact: true })).toHaveCount(0);
@@ -89,7 +105,8 @@ test('入库状态 tabs 计数、历史行与刷新返回', async ({ page }) => 
 });
 
 test('高级筛选叠加快捷状态，空结果重置全部条件', async ({ page }) => {
-  await page.goto(`${listUrl}&quickStatus=pending`);
+  test.setTimeout(120000);
+  await openList(page, `${listUrl}&quickStatus=pending`);
   await expect(tab(page, '待确认入账')).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: /^筛选 / }).click();
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
@@ -109,7 +126,8 @@ test('高级筛选叠加快捷状态，空结果重置全部条件', async ({ pa
 });
 
 test('跨页选择与禁用原因、切换范围及已入账全量 XLSX', async ({ page }) => {
-  await page.goto(`${listUrl}&pageSize=20`);
+  test.setTimeout(120000);
+  await openList(page, `${listUrl}&pageSize=20`);
   await total(page, 119);
   await rows(page).first().getByRole('checkbox').check();
   await page.locator('li[title="2"]').click();

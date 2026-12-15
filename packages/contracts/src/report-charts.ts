@@ -26,6 +26,8 @@ export const reportMonthlyChartSchema = z.strictObject({
   ...chartState,
   totals: z.strictObject(movements),
   series: z.array(chartSeriesSchema).optional(),
+  /** P18：传入 trendMonths 时，points 覆盖最近 trendMonths 个自然月（以 toDay 所在月为结束月）。 */
+  range: z.strictObject({ fromDay: z.iso.date(), toDay: z.iso.date() }).optional(),
   points: z.array(
     z.strictObject({
       month: z.string(),

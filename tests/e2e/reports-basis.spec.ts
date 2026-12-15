@@ -78,7 +78,9 @@ for (const report of reports)
     await page.goto(`/reports/${report.kind}?${sharedQuery}${report.suffix}`);
     const postedResponse = await responsePromise,
       postedPayload = await postedResponse.json(),
-      defaultQuery = new URLSearchParams(`${sharedQuery}${report.suffix}`);
+      // P18：页面会显式传默认排序/趋势窗口（如 sortBy=activity、trendMonths=12、sortBy=risk）。
+      // 以页面实际发出的查询（去掉 basis）调用 API 默认口径，验证「不传 basis 的默认口径 == posted」。
+      defaultQuery = new URLSearchParams(new URL(postedResponse.url()).searchParams);
     expect(postedResponse.status()).toBe(200);
     defaultQuery.delete('basis');
 

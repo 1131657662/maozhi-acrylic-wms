@@ -438,6 +438,33 @@
         ],
         "type": "object"
       },
+      "S_03a1d28aa784ea52": {
+        "additionalProperties": false,
+        "properties": {
+          "accuracy": {
+            "$ref": "#/components/schemas/S_6e2ff632faba9a5a"
+          },
+          "categories": {
+            "$ref": "#/components/schemas/S_05da4d3002fea3e0"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/S_6cb076711b038e86"
+          },
+          "movementCounts": {
+            "$ref": "#/components/schemas/S_30e431129250a4ee"
+          },
+          "quickCounts": {
+            "$ref": "#/components/schemas/S_0f06ca3bd551a2ef"
+          },
+          "reconciliation": {
+            "$ref": "#/components/schemas/S_9e23fafdf9b8cf8e"
+          }
+        },
+        "required": [
+          "kpis"
+        ],
+        "type": "object"
+      },
       "S_03c48c6e26e838ac": {
         "enum": [
           "inbound",
@@ -530,6 +557,34 @@
           "message",
           "data",
           "traceId"
+        ],
+        "type": "object"
+      },
+      "S_05da4d3002fea3e0": {
+        "additionalProperties": false,
+        "properties": {
+          "calculable": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "empty": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "emptyNotApplicable": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "emptyUnverifiable": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "noOutbound": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "noOutbound",
+          "calculable",
+          "empty",
+          "emptyNotApplicable",
+          "emptyUnverifiable"
         ],
         "type": "object"
       },
@@ -851,6 +906,22 @@
         "maximum": 1000000,
         "type": "integer"
       },
+      "S_0cd8f13c4c10a66d": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "owners": {
+            "$ref": "#/components/schemas/S_a58853308f6e96cb"
+          }
+        },
+        "required": [
+          "count",
+          "owners"
+        ],
+        "type": "object"
+      },
       "S_0d16cff736de1ba4": {
         "items": {
           "$ref": "#/components/schemas/S_30e3afadc21a74c0"
@@ -893,6 +964,26 @@
         "maximum": 1024,
         "minimum": 0,
         "type": "integer"
+      },
+      "S_0f06ca3bd551a2ef": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "over90": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "unaged": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "all",
+          "over90",
+          "unaged"
+        ],
+        "type": "object"
       },
       "S_0f33b43058425564": {
         "maxLength": 60,
@@ -2662,6 +2753,26 @@
           "measureMode",
           "plannedPackages",
           "plannedWeightGrams"
+        ],
+        "type": "object"
+      },
+      "S_30e431129250a4ee": {
+        "additionalProperties": false,
+        "properties": {
+          "moved": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "unmoved": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "total",
+          "moved",
+          "unmoved"
         ],
         "type": "object"
       },
@@ -5011,14 +5122,6 @@
         ],
         "type": "object"
       },
-      "S_552e63170407d5d6": {
-        "default": "warehouseCode",
-        "enum": [
-          "warehouseCode",
-          "productCode"
-        ],
-        "type": "string"
-      },
       "S_55493357609d3c89": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -5613,24 +5716,6 @@
           "failed"
         ],
         "type": "string"
-      },
-      "S_5f2be68b23b686cc": {
-        "additionalProperties": false,
-        "properties": {
-          "accuracy": {
-            "$ref": "#/components/schemas/S_6e2ff632faba9a5a"
-          },
-          "kpis": {
-            "$ref": "#/components/schemas/S_6cb076711b038e86"
-          },
-          "reconciliation": {
-            "$ref": "#/components/schemas/S_9e23fafdf9b8cf8e"
-          }
-        },
-        "required": [
-          "kpis"
-        ],
-        "type": "object"
       },
       "S_5f5ba63295d0a2f6": {
         "additionalProperties": false,
@@ -9099,6 +9184,22 @@
         ],
         "type": "object"
       },
+      "S_a1f1fccb3c203541": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
       "S_a2fef0ca16ae81b8": {
         "type": [
           "number",
@@ -9161,6 +9262,12 @@
         "maxLength": 64,
         "minLength": 64,
         "type": "string"
+      },
+      "S_a58853308f6e96cb": {
+        "items": {
+          "$ref": "#/components/schemas/S_a1f1fccb3c203541"
+        },
+        "type": "array"
       },
       "S_a5c7fab43160cc21": {
         "additionalProperties": false,
@@ -56393,6 +56500,183 @@
         "x-client-channel": "web"
       }
     },
+    "/statements/coverage": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/S_fc04b0fa294f83cb"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "$ref": "#/components/schemas/S_b4685c29266fd612"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "generated": {
+                          "$ref": "#/components/schemas/S_0cd8f13c4c10a66d"
+                        },
+                        "ownersWithData": {
+                          "$ref": "#/components/schemas/S_0cd8f13c4c10a66d"
+                        },
+                        "pending": {
+                          "$ref": "#/components/schemas/S_0cd8f13c4c10a66d"
+                        },
+                        "period": {
+                          "$ref": "#/components/schemas/S_fc04b0fa294f83cb"
+                        },
+                        "totalOwners": {
+                          "$ref": "#/components/schemas/S_83f6485d0d169a84"
+                        },
+                        "zeroLine": {
+                          "$ref": "#/components/schemas/S_0cd8f13c4c10a66d"
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "totalOwners",
+                        "ownersWithData",
+                        "generated",
+                        "pending",
+                        "zeroLine"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    },
+                    "traceId": {
+                      "$ref": "#/components/schemas/S_00404e686415370f"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S_cf39e49dc2c9a9de"
+                }
+              }
+            },
+            "description": "统一错误信封"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "对账单覆盖只读概览：启用货主数、本月有收发货主、已生成/待生成/最新零行月单；无月单不等于无收发，不生成、不写库",
+        "x-client-channel": "web"
+      }
+    },
     "/statements/generate": {
       "post": {
         "parameters": [
@@ -73443,7 +73727,12 @@
             "name": "sortBy",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/S_552e63170407d5d6"
+              "default": "warehouseCode",
+              "enum": [
+                "warehouseCode",
+                "productCode"
+              ],
+              "type": "string"
             }
           },
           {
@@ -73492,6 +73781,20 @@
                 "ageOver365Grams",
                 "over90",
                 "unagedGrams"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quick",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "over90",
+                "unaged"
               ],
               "type": "string"
             }
@@ -73619,6 +73922,9 @@
                               "productCode": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "productModel": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
                               "productName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -73656,6 +73962,7 @@
                               "warehouseName",
                               "productCode",
                               "productName",
+                              "productModel",
                               "source",
                               "timeStatus",
                               "watermark",
@@ -73704,7 +74011,7 @@
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
                         "summary": {
-                          "$ref": "#/components/schemas/S_5f2be68b23b686cc"
+                          "$ref": "#/components/schemas/S_03a1d28aa784ea52"
                         },
                         "total": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -73895,7 +74202,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴",
+        "summary": "截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴；quick=over90/unaged 行过滤并返回 summary.quickCounts 全量计数",
         "x-client-channel": "web"
       }
     },
@@ -74126,6 +74433,9 @@
                               "productCode": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "productModel": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
                               "productName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -74162,6 +74472,7 @@
                               "ownerName",
                               "productCode",
                               "productName",
+                              "productModel",
                               "inventoryLayer",
                               "inventoryLayerLabel",
                               "bookPackages",
@@ -74202,7 +74513,7 @@
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
                         "summary": {
-                          "$ref": "#/components/schemas/S_5f2be68b23b686cc"
+                          "$ref": "#/components/schemas/S_03a1d28aa784ea52"
                         },
                         "total": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -74813,7 +75124,7 @@
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
                         "summary": {
-                          "$ref": "#/components/schemas/S_5f2be68b23b686cc"
+                          "$ref": "#/components/schemas/S_03a1d28aa784ea52"
                         },
                         "total": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -75119,7 +75430,12 @@
                 "period",
                 "productCode",
                 "warehouseCode",
-                "ownerName"
+                "ownerName",
+                "activity",
+                "closingGrams",
+                "inboundGrams",
+                "outboundGrams",
+                "adjustmentGrams"
               ],
               "type": "string"
             }
@@ -75142,6 +75458,30 @@
                 "product",
                 "warehouse",
                 "owner"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trendMonths",
+            "required": false,
+            "schema": {
+              "maximum": 24,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "activity",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "moved",
+                "unmoved"
               ],
               "type": "string"
             }
@@ -75225,6 +75565,9 @@
                                 "type": "object"
                               },
                               "type": "array"
+                            },
+                            "range": {
+                              "$ref": "#/components/schemas/S_550cfa6f01d02664"
                             },
                             "reasons": {
                               "$ref": "#/components/schemas/S_6f1049c85b09115d"
@@ -75437,6 +75780,9 @@
                               "productCode": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "productModel": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
                               "productName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -75512,7 +75858,8 @@
                               "outboundReversals",
                               "ownerCode",
                               "ownerName",
-                              "groupBy"
+                              "groupBy",
+                              "productModel"
                             ],
                             "type": "object"
                           },
@@ -75540,7 +75887,7 @@
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
                         "summary": {
-                          "$ref": "#/components/schemas/S_5f2be68b23b686cc"
+                          "$ref": "#/components/schemas/S_03a1d28aa784ea52"
                         },
                         "total": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -75694,7 +76041,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf",
+        "summary": "收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf；trendMonths 只扩展图表趋势区间（chart.range），activity 行过滤并返回 summary.movementCounts 全量计数，支持 activity/数值列服务端排序",
         "x-client-channel": "web"
       }
     },
@@ -75794,7 +76141,16 @@
             "name": "sortBy",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/S_552e63170407d5d6"
+              "default": "warehouseCode",
+              "enum": [
+                "warehouseCode",
+                "productCode",
+                "risk",
+                "turnoverDays",
+                "averageInventory",
+                "netOutboundGrams"
+              ],
+              "type": "string"
             }
           },
           {
@@ -75803,6 +76159,21 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/S_6aef2449e2661cf8"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "noOutbound",
+                "calculable",
+                "empty"
+              ],
+              "type": "string"
             }
           },
           {
@@ -75997,6 +76368,9 @@
                               "productCode": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "productModel": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
                               "productName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -76037,6 +76411,7 @@
                               "warehouseName",
                               "productCode",
                               "productName",
+                              "productModel",
                               "source",
                               "timeStatus",
                               "watermark",
@@ -76082,7 +76457,7 @@
                           "$ref": "#/components/schemas/S_78a1736e4c355538"
                         },
                         "summary": {
-                          "$ref": "#/components/schemas/S_5f2be68b23b686cc"
+                          "$ref": "#/components/schemas/S_03a1d28aa784ea52"
                         },
                         "total": {
                           "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
@@ -76249,7 +76624,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势",
+        "summary": "吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势；category=noOutbound/calculable/empty 行过滤并返回 summary.categories 全量计数，支持 risk/turnoverDays/averageInventory/netOutboundGrams 服务端排序",
         "x-client-channel": "web"
       }
     },
@@ -77039,6 +77414,9 @@
                               "productCode": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
+                              "productModel": {
+                                "$ref": "#/components/schemas/S_00404e686415370f"
+                              },
                               "productName": {
                                 "$ref": "#/components/schemas/S_00404e686415370f"
                               },
@@ -77076,6 +77454,7 @@
                               "warehouseName",
                               "productCode",
                               "productName",
+                              "productModel",
                               "inventoryLayer",
                               "inventoryLayerLabel",
                               "sourceNo",

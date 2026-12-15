@@ -60,6 +60,7 @@
 | POST | /api/v1/accounting-periods/{period}/close | web | 关账：仅 unposted.total>0 返回 422 分类明细；carryover 只提示不阻断；成功生成按仓/货主/商品包吨快照与审计 |
 | POST | /api/v1/accounting-periods/{period}/reopen | web | 重开：原因必填且二次确认；保留历史快照与版本（重述证据），写 open 与审计 |
 | GET | /api/v1/statements | web | 货主月单列表：按业务月/货主/版本状态筛选；停用货主历史月单显式查询仍可返回 |
+| GET | /api/v1/statements/coverage | web | 对账单覆盖只读概览：启用货主数、本月有收发货主、已生成/待生成/最新零行月单；无月单不等于无收发，不生成、不写库 |
 | GET | /api/v1/statements/{id} | web | 月单版本详情：头、合计、参考期初/期末、事实/更正行、差额区与版本链 |
 | POST | /api/v1/statements/generate | web | 生成原版/更正版月单：单货主、货主列表或本月有数据货主；更正版必须有原因且与上一版有差异 |
 | POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
@@ -210,9 +211,9 @@
 | POST | /api/v1/outbound/{id}/date-corrections | web | 追加已入账出库业务日期更正；多趟 422 要求按趟，单趟兼容；独立版本互斥与幂等，不改原日期或库存 |
 | GET | /api/v1/outbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
 | GET | /api/v1/web/reports/details | web | 出入库明细，默认入账口径；支持重述、截止时间与双水位、未归期及分类桥接，实际余额独立保留；统一 meta/summary/chart/related 信封 |
-| GET | /api/v1/web/reports/stock-summary | web | 收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf |
-| GET | /api/v1/web/reports/turnover | web | 吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势 |
-| GET | /api/v1/web/reports/aging | web | 截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴 |
+| GET | /api/v1/web/reports/stock-summary | web | 收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf；trendMonths 只扩展图表趋势区间（chart.range），activity 行过滤并返回 summary.movementCounts 全量计数，支持 activity/数值列服务端排序 |
+| GET | /api/v1/web/reports/turnover | web | 吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势；category=noOutbound/calculable/empty 行过滤并返回 summary.categories 全量计数，支持 risk/turnoverDays/averageInventory/netOutboundGrams 服务端排序 |
+| GET | /api/v1/web/reports/aging | web | 截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴；quick=over90/unaged 行过滤并返回 summary.quickCounts 全量计数 |
 | GET | /api/v1/web/reports/count-variance | web | 盘点差异：只读 stocktakes/cycle_counts；差异行=包数或吨数任一不同，方向先吨后包；默认 scope=diff，summary.accuracy=1−有差异行/盘点总行；返回 basis/watermarks/balanceMode/inventoryBasis，无 report 收发存对账 |
 | POST | /api/v1/stocktake/{id}/discoveries | web | 登记快照外零账面商品，独立包克及原因必填，不写库存 |
 | PATCH | /api/v1/stocktake/{id}/discoveries/{lineId} | web | 版本校验后修改进行中发现行，旧回写令牌失效 |

@@ -101,6 +101,9 @@ test('B7a-3 turnover row explains numerator and aging band stays independent wit
   await page.goto(
     '/reports/aging?fromDay=2026-02-02&toDay=2026-03-03&cutoffDay=2026-03-03&product=B3C-COMP&band=unagedGrams&basis=restated',
   );
+  // 旧 band 深链接保持兼容：band=unagedGrams 仍可独立过滤（不与 quick 混用）。
+  await expect(page).toHaveURL(/band=unagedGrams/);
+  await expect(page).not.toHaveURL(/quick=/);
   await expect(recordRows(page, 'aging')).toHaveCount(1);
   const cell = recordRows(page, 'aging').first().locator('td[data-export-field="productName"]');
   const historical = cell.locator('[aria-disabled="true"]');
@@ -116,6 +119,8 @@ test('B7a-3 turnover row explains numerator and aging band stays independent wit
   const bandTarget = await samePage(page, () =>
     page.locator('[data-kpi-key="unagedGrams"]').getByRole('link').click(),
   );
-  await expect(bandTarget).toHaveURL(/band=unagedGrams/);
+  // P18：库龄 KPI 不可归龄链接走 quick=unaged（并清空旧 band，避免 AND 叠加）。
+  await expect(bandTarget).toHaveURL(/quick=unaged/);
+  await expect(bandTarget).not.toHaveURL(/band=unagedGrams/);
   await expect(recordRows(bandTarget, 'aging')).toHaveCount(1);
 });

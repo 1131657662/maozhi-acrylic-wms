@@ -1,26 +1,27 @@
-import { useState } from 'react';
-import { App, Button, DatePicker, Form, Select, Space, Table } from 'antd';
-import type { TableProps } from 'antd';
+import { useState, type ReactNode } from 'react';
+import { App, Button, DatePicker, Form, Select, Space, Table, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
-import { Link, useNavigate, useSearchParams } from '@umijs/max';
+import { useNavigate, useSearchParams } from '@umijs/max';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  listTime,
   periodOf,
   shanghaiToday,
+  shiftPeriod,
   statementStatusLabels,
   type StatementPrintResult,
   type StatementSummary,
 } from '@wms/contracts';
 import { PageContainer } from '@ant-design/pro-components';
-import { EmptyState, StatusTag } from '../../components/ui';
+import { EmptyState } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
 import { useIsAdmin } from '../auth/role-gate';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { statementCopy as t, STATEMENT_UI } from './copy';
+import { coverageStateOf, StatementCoverageStrip } from './coverage';
 import { StatementError, statementErrorMessage } from './error';
 import { StatementGenerateModal } from './generate-modal';
-import { usePrintStatement, useStatements } from './keys';
+import { usePrintStatement, useStatementCoverage, useStatements } from './keys';
+import { statementColumns } from './list-columns';
 import { StatementOwnerFilter } from './owner-filter';
 import { StatementPrintModal } from './print';
 import './statements.css';
@@ -56,9 +57,17 @@ export function StatementList() {
     ...(status ? { status } : {}),
   };
   const query = useStatements(params);
+  const coverage = useStatementCoverage(period);
   const print = usePrintStatement();
   const [printed, setPrinted] = useState<StatementPrintResult | null>(null);
   const [generating, setGenerating] = useState(false);
+
+  const filtered = Boolean(ownerCode || status);
+  const coverageData = coverage.data;
+  const listEmpty = query.isSuccess && !query.isFetching && (query.data?.total ?? 0) === 0;
+  const emptyPending =
+    admin && !filtered && listEmpty && coverageData !== undefined && coverageStateOf(coverageData) === 'pending';
+  const showHeaderGenerate = admin && !emptyPending;
 
   function applyFilters(values: FilterValues) {
     setSearch({
@@ -75,12 +84,91 @@ export function StatementList() {
     setSearch({ period: currentPeriod, page: '1', pageSize: String(pageSize) });
   }
 
+  function clearFilters() {
+    form.setFieldsValue({ ownerCode: undefined, status: undefined });
+    setSearch({ period, page: '1', pageSize: String(pageSize) });
+  }
+
+  function goPeriod(next: string) {
+    form.setFieldsValue({ period: dayjs(`${next}-01`) });
+    setSearch({ period: next, page: '1', pageSize: String(pageSize) });
+  }
+
   async function reprint(row: StatementSummary) {
     try {
       setPrinted(await print.mutateAsync(row.statementId));
     } catch (error) {
       void message.error(statementErrorMessage(error));
     }
+  }
+
+  function emptyNode(): ReactNode {
+    if (filtered) {
+      return (
+        <EmptyState
+          description={
+            <EmptyMessage
+              testId="statement-empty-filtered"
+              title={t.emptyState.allFiltered}
+              hint={t.emptyState.allFilteredHint}
+            />
+          }
+          action={
+            <Button size="small" onClick={clearFilters} data-testid="statement-clear-filters">
+              {t.emptyState.clearFilters}
+            </Button>
+          }
+        />
+      );
+    }
+    if (coverage.isError) {
+      return (
+        <EmptyState
+          description={<span data-testid="statement-empty-coverage-error">{t.emptyState.coverageUnavailable}</span>}
+        />
+      );
+    }
+    if (!coverageData) {
+      return <EmptyState description={<span data-testid="statement-empty-loading">{t.emptyState.loading}</span>} />;
+    }
+    const state = coverageStateOf(coverageData);
+    if (state === 'no-data') {
+      return (
+        <EmptyState
+          description={<EmptyMessage testId="statement-empty-nodata" title={t.emptyState.noData} hint={t.emptyState.noDataHint} />}
+          action={
+            <Button
+              size="small"
+              onClick={() => goPeriod(shiftPeriod(period, -1))}
+              data-testid="statement-view-prev-period"
+            >
+              {t.emptyState.viewPrev}
+            </Button>
+          }
+        />
+      );
+    }
+    if (state === 'pending') {
+      return (
+        <EmptyState
+          description={
+            <EmptyMessage
+              testId="statement-empty-pending"
+              title={t.emptyState.pending(coverageData.pending.count)}
+              hint={admin ? t.emptyState.pendingHint : t.emptyState.pendingReadOnly}
+            />
+          }
+          action={
+            admin ? (
+              <Button size="small" onClick={() => setGenerating(true)} data-testid="statement-empty-generate">
+                {t.emptyState.generate}
+              </Button>
+            ) : null
+          }
+        />
+      );
+    }
+    return <EmptyState description={admin ? t.empty : t.emptyReadOnly} />;
   }
 
   return (
@@ -97,8 +185,8 @@ export function StatementList() {
       className="business-list"
       content={t.description}
       extra={
-        admin ? (
-          <Button type="primary" onClick={() => setGenerating(true)}>
+        showHeaderGenerate ? (
+          <Button type="primary" onClick={() => setGenerating(true)} data-testid="statement-generate-entry">
             {t.generate}
           </Button>
         ) : null
@@ -126,6 +214,7 @@ export function StatementList() {
             <Button onClick={resetFilters}>{t.filters.reset}</Button>
           </Space>
         </Form>
+        <StatementCoverageStrip coverage={coverage} />
         {query.error ? (
           <RequestError
             error={query.error}
@@ -134,14 +223,14 @@ export function StatementList() {
             description={statementErrorMessage(query.error)}
           />
         ) : (
-          <div className="statement-table-scroll">
+          <div className="statement-table-scroll" data-testid="statement-list">
             <Table<StatementSummary>
               rowKey="statementId"
+              className="statement-list-table"
               dataSource={query.data?.items ?? []}
               loading={query.isFetching}
               size="middle"
               tableLayout="fixed"
-              scroll={{ x: 1680 }}
               pagination={{
                 current: page,
                 pageSize,
@@ -151,14 +240,8 @@ export function StatementList() {
                 onChange: (nextPage) =>
                   setSearch({ ...Object.fromEntries(search.entries()), page: String(nextPage), pageSize: String(pageSize) }),
               }}
-              locale={{
-                emptyText: (
-                  <EmptyState
-                    description={ownerCode || status ? t.emptyFiltered : admin ? t.empty : t.emptyReadOnly}
-                  />
-                ),
-              }}
-              columns={columns({ reprint })}
+              locale={{ emptyText: emptyNode() }}
+              columns={statementColumns({ reprint })}
             />
           </div>
         )}
@@ -177,81 +260,13 @@ export function StatementList() {
   );
 }
 
-function columns({ reprint }: { reprint: (row: StatementSummary) => void }): TableProps<StatementSummary>['columns'] {
-  return [
-    {
-      title: t.columns.number,
-      dataIndex: 'statementNo',
-      width: 170,
-      fixed: 'left',
-      render: (_, row) => (
-        <Link to={`/statements/${row.statementId}`} data-testid="statement-number">
-          {row.statementNo}
-        </Link>
-      ),
-    },
-    { title: t.columns.owner, dataIndex: 'ownerName', width: 160 },
-    { title: t.columns.period, dataIndex: 'period', width: 100 },
-    {
-      title: t.columns.version,
-      dataIndex: 'version',
-      width: 90,
-      render: (_, row) => <span data-testid="statement-version">{t.versionText(row.version)}</span>,
-    },
-    {
-      title: t.columns.status,
-      dataIndex: 'status',
-      width: 100,
-      render: (_, row) => (
-        <StatusTag
-          status={statementStatusLabels[row.status]}
-          type={row.status === 'original' ? 'processing' : 'warning'}
-        />
-      ),
-    },
-    {
-      title: t.columns.generatedAt,
-      dataIndex: 'generatedAt',
-      width: 170,
-      render: (value) => listTime(value),
-    },
-    { title: t.columns.generatedBy, dataIndex: 'generatedByName', width: 120 },
-    {
-      title: t.columns.inbound,
-      width: 160,
-      align: 'right',
-      render: (_, row) => t.quantity(row.totals.inbound.packages, row.totals.inbound.weightGrams),
-    },
-    {
-      title: t.columns.outbound,
-      width: 160,
-      align: 'right',
-      render: (_, row) => (
-        <span data-testid="statement-outbound-total">
-          {t.quantity(row.totals.outbound.packages, row.totals.outbound.weightGrams)}
-        </span>
-      ),
-    },
-    {
-      title: t.columns.versionCount,
-      dataIndex: 'versionCount',
-      width: 90,
-      align: 'right',
-      render: (value) => t.versionCount(value),
-    },
-    {
-      title: t.columns.actions,
-      key: 'actions',
-      width: 130,
-      fixed: 'right',
-      render: (_, row) => (
-        <Space size={spacing[4]}>
-          <Link to={`/statements/${row.statementId}`}>{t.view}</Link>
-          <Button type="link" size="small" onClick={() => reprint(row)}>
-            {t.reprint}
-          </Button>
-        </Space>
-      ),
-    },
-  ];
+function EmptyMessage({ testId, title, hint }: { testId: string; title: string; hint: string }) {
+  return (
+    <span data-testid={testId} style={{ display: 'grid', gap: spacing[4] }}>
+      <span>{title}</span>
+      <Typography.Text type="secondary" style={{ fontSize: fontSize.auxiliary }}>
+        {hint}
+      </Typography.Text>
+    </span>
+  );
 }

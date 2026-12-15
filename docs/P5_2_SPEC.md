@@ -225,6 +225,7 @@
 |---|---|---|---|
 | GET | `/api/v1/statements?period=&ownerCode=&status=&page=&pageSize=` | admin/operator | 月单列表：货主、业务月、版本、状态、生成时间/人、入库/出库合计、可重印 |
 | GET | `/api/v1/statements/:id` | admin/operator | 版本详情：头、合计、参考期初/期末、事实行、差额区、版本链 |
+| GET | `/api/v1/statements/coverage?period=` | admin/operator | **P18 新增只读覆盖统计**：本月有收发货主/已生成/待生成/零行月单；复用 `ownersWithData` 业务规则、无批量上限、不写库（§11.4） |
 | POST | `/api/v1/statements/generate` | **admin** | body `{period, ownerCode, mode:'original'/'correction', reason?, expectedLatestVersion?}`；需 `Idempotency-Key`；支持单货主；批量见 §11.2 |
 | POST | `/api/v1/statements/:id/print` | admin/operator | 按快照返回打印数据并记打印审计；不改月单 |
 | POST | `/api/v1/outbound/:id/trips/:tripId/date-corrections` | **admin** | 趟级日期更正；需 `Idempotency-Key`；同日 → 422 `TRIP_DATE_UNCHANGED`；仓库盘点暂停 → 409 `WAREHOUSE_STOCKTAKE_PAUSED` |
@@ -235,10 +236,10 @@
 
 ### 11.2 页面
 
-- **列表 `/statements`**（侧栏第 18 项，报表分析组第 5 项）：筛业务月、货主（默认启用，显式可查停用）、版本状态；表列货主、业务月、版本、状态（原版/更正版）、生成时间、生成人、入库合计、出库合计、操作（查看/重印）。唯一主操作「生成月单」（admin）；operator 不显示生成入口。生成弹窗支持单货主与「为本月有收发数据的启用货主批量生成」，逐货主返回结果（已生成/无变化/跳过原因），不静默失败。
+- **列表 `/statements`**（侧栏第 18 项，报表分析组第 5 项）：筛业务月、货主（默认启用，显式可查停用）、版本状态。**P18 更新（见 §11.4 与 `REPORTS_PAGE_SPEC` §0.11.8）**：表列改为 9 列紧凑表（月单号、货主、业务月、版本状态、入库合计、出库合计、生成时间/人、明细行、操作），列表顶部新增覆盖统计条；旧表列与旧空态表述由 §11.4 取代，生成/更正/权限/打印/写链不变。唯一主操作「生成月单」（admin）；operator 不显示生成入口。生成弹窗支持单货主与「为本月有收发数据的启用货主批量生成」，逐货主返回结果（已生成/无变化/跳过原因），不静默失败；**P18 起生成弹窗打开前/内先给有数据/无数据货主预览（只读，复用 §11.4）**。
 - **详情 `/statements/:id`**（隐藏）：页头（单号、货主、业务月、版本、状态、生成信息）、参考期初/期末、入库/出库合计、事实行表（方向用筛选器，不加页内 tabs）、更正版差额区、版本链（可跳到同月其他版本）、重印按钮。operator 只读。
 - **重印**：同一详情 URL 的打印态/打印弹层，按快照渲染；不新增路由、不加 tabs。
-- **空/错/禁用**：无月单空态给「生成月单」；无数据月单显示 0 与说明；停用货主生成按钮禁用并说明；版本冲突提示刷新；关账月不影响月单查看/重印。
+- **空/错/禁用**：**P18 起空态与提示按 §11.4 覆盖统计判定，不再仅凭「无月单」推断无收发，也不引导生成空月单**（原「无月单空态给『生成月单』」表述已被 P18 取代，历史保留）；无数据月单显示 0 与说明；停用货主生成按钮禁用并说明；版本冲突提示刷新；关账月不影响月单查看/重印。
 - **批量生成 skipped**：`ownerCode` 数组或 `allOwnersWithData:true` 时，停用货主（原版/更正）与无数据货主（原版）逐项返回 `result:'skipped'` + 中文原因（「货主已停用，批量生成已跳过」/「本业务月无已确认收发，批量生成已跳过」），**零月单/零版本落库**，其他货主继续；单货主行为不变：停用 422 `OWNER_INACTIVE`，无数据仍允许生成 0 行原版。
 - 1440/1280 无整页横滚；表格内部横滚；不使用裸色值/新 token；状态一律显示中文（原版/更正版、已确认等），不显示 `original`/`correction` 库值。
 
@@ -253,6 +254,46 @@
 | 关账/重开 | 允许 | 禁止（沿用 P3-0d） |
 
 被拒绝的写请求零写入并按既有规则记录失败尝试。
+
+### 11.4 P18 只读覆盖统计与列表呈现（2026-12-14 用户审查修订版 B）
+
+> 本节只补**只读覆盖统计接口**与**列表呈现口径**，不改生成、更正、权限、打印、版本、快照或写链。页面口径以 [REPORTS_PAGE_SPEC.md](REPORTS_PAGE_SPEC.md) §0.11.8 为准；本节不重复定义页面布局。决策见 `DECISION_LOG` P18-8/P18-10/P18-14。
+
+**接口**：`GET /api/v1/statements/coverage?period=YYYY-MM`（登录态 `requireChannel('web')`；admin/operator **同权只读**；不写库、不拿生成锁、不触发幂等；无批量上限限制）。
+
+**口径（复用业务数据规则，不由月单反推）**：
+
+- 复用 `apps/api/src/features/statements/coverage.ts` 的 `ownersWithData` 只读逻辑（生成入口 `batchOwnersWithData` 复用同一口径并保留 100 批量上限）与本文 §5.1/§5.2 的业务月边界：出库按趟最新 `after_date`（`outbound_trip_date_corrections` 按 `seq` 最大）否则 `business_date`，且 `outbound_trips.status='confirmed'`、订单状态非 `cancelled/voided`、`source_del_flag=0`；入库按 `effectiveBusinessDate`，且 `posting_state='confirmed'`、`status='confirmed'`、`source_del_flag=0`；货主限启用（`master_owners.active=1`、`source_del_flag=0`）；
+- **统计对象与生成批量上限解耦**：`STATEMENT_BATCH_LIMIT`（100）与超限 422 仅约束生成批量；覆盖统计是只读统计，调用 `ownersWithData` 不传 limit，**不受该上限约束**，不得因货主数超过上限而截断或 422；
+- **不得从没有月单推断没有收发**：`ownersWithData.count = 0` 只能说明按上述业务日期/更正/有效状态规则无已确认收发，不能由「无月单」或「0 行月单」反推；停用货主/无数据货主的 0 行月单不改变「本月有收发货主」口径；
+- 月单侧字段（已生成、零行）取本月月单文档/版本的现有只读数据（每文档取最新版本；`lineCount=0` 即零行）；不新增表、不写库、不拿生成锁、不写审计/幂等。
+
+**响应（只读；以 `packages/contracts/src/owner-statements.ts` 的 `statementCoverageSchema` 为准）**：
+
+```
+GET /api/v1/statements/coverage?period=2026-11
+{
+  period: 'YYYY-MM',
+  totalOwners: number,                         // 启用且未删除的货主数
+  ownersWithData: { count, owners: [{ code, name }] }, // 本月有已确认收发的启用货主
+  generated:      { count, owners: [{ code, name }] }, // 本月已有任意版本月单的货主（含停用货主历史月单）
+  pending:        { count, owners: [{ code, name }] }, // 有收发但本业务月没有任何月单的货主（无月单 ≠ 无收发）
+  zeroLine:       { count, owners: [{ code, name }] }  // 最新版本 lineCount=0 的货主（不等于有收发）
+}
+```
+
+- `owners[].code` 仅供接口/链接参数与内部名单使用，界面只显示 `owners[].name`，不展示货主编码；`period` 沿用会计月格式与校验（非法期间 422，沿用现有错误码/中文提示）。
+- 四项指标均按**货主数**统计（单位一致）：`ownersWithData`（本月有收发货主）、`generated`（已生成）、`pending`（待生成）、`zeroLine`（零行月单）；`pending` = `ownersWithData` 中未出现在 `generated` 的货主，`zeroLine` 为最新版本 0 行的货主（可能同时出现在 `generated`）。不得把 `pending` 与 `generated` 相加当货主数或把「已生成」写成月单份数。
+
+**列表呈现（P18）**：
+
+1. 列表顶部固定显示覆盖条四指标（可点开只读名单）：本月有收发货主 / 已生成 / 待生成 / 零行月单；空态与提示由覆盖统计判定，不引导生成空月单。四态（本月暂无已确认收发、有收发未生成、已生成、已生成 0 行）可并存，分别表达。
+2. 表列 9 列：月单号、货主、业务月、版本状态、入库合计、出库合计、生成时间/人、明细行、操作；入库/出库合计两行「包/吨」；0 行月单标「0 行」；1440/1280 可读、无溢出、固定列不遮挡合计；不显示内部 ID/UUID/库值。
+3. 生成弹窗（admin）在提交前显示有数据货主/无数据货主预览（复用同一覆盖读模型/业务规则）；批量生成仍按 §11.2：停用/无数据逐项 skipped + 中文原因、零落库，单货主行为不变（停用 422 `OWNER_INACTIVE`，无数据仍允许生成 0 行原版）。
+4. 详情：重印为唯一 primary；更正版收进「更多」并二次确认；单版本时版本链折叠；参考库存标「参考」并放次要说明区；权限、版本、快照、打印、更正语义不变。
+5. **不改**：生成/更正/打印/快照接口与权限；`/statements` 独立入口与隐藏详情；不新增保存视图/默认视图入口（P10-2）；不新增路由/侧栏/权限点/迁移。
+
+**实测覆盖样本（2026-12-14 正式 `GET /api/v1/statements/coverage`，按 `ownersWithData` 规则）**：四项依次为「本月有收发货主 / 已生成 / 待生成 / 零行月单」——**2026-12 = 0/0/0/0**（`no-data`）；**2026-11 = 1/3/0/2**（`all-generated` + 2 份零行）；**2026-10 = 0/1/0/1**（1 份零行，`no-data`）；**2026-09 = 0/0/0/0**（`no-data`）。**此前评审原型按明细/流水样本推算的 2026-10「1/1/1/1」、2026-09「1/0/1/0」不是正式口径，已作废并纠正，不得再引用。**「有收发未生成」态在样本库不可见，由 `p5-2-owner-statements.spec.ts` 夹具与 `p18-statements-coverage.test.ts`（2026-08..11 四态并存）覆盖通过；2026-11 的 `generated=3`（1 份有行 + 2 份零行）与 `zeroLine=2` 以正式实测为准。详见 [P18_ACCEPTANCE.md](P18_ACCEPTANCE.md) §6、`DECISION_LOG` P18-16。
 
 ## 12. 验收（A1–A9 + A10 入库辅助）
 
@@ -296,3 +337,5 @@ P5-2 通过必须同时满足：
 | 文档一致性：P5_1_ACCEPTANCE 预览矛盾修正；P3_0D/DOMAIN/PRINT/IMPLEMENTATION/PRODUCT_MASTER 已同步；无产品代码/测试/迁移改动 | `P5_1_ACCEPTANCE` §5；各文档修订；`git status` 仅 docs | 通过 |
 
 **未纳入本批、需后续处理的外部件**（不阻断 T1，但不得当作已完成）：`MULTI_OWNER_SPEC` §15.7、`P1_1_OWNER_BASE_SPEC`、`P1_2_OWNER_FILTER_SPEC`、`AUDIT_FINDINGS` 仍写「盘点按货主 = P5-2」；按 5 项口径本批不做，已在本规格 §2.3 与 `PAGE_INVENTORY` 标注顺延 P5-3/后续，建议后续批统一修订。`SYSTEM_MGMT_P12_PLAN`/`WECHAT_MINIAPP_P13_PLAN` 仍写迁移 054，已由 `DECISION_LOG` P52-9/P12 段更正为 P5-2 占 054、P12-1 起 055+。
+
+**修订记录**：2026-12-14 P18（用户审查修订版 B）补 §11.4 只读覆盖统计与列表呈现（覆盖条/9 列/四态/0 行/生成弹窗预览/详情动作层级）；仅改阅读与列表呈现口径，不改生成/更正/权限/写链/迁移；决策见 `DECISION_LOG` P18-8/P18-10/P18-14。
