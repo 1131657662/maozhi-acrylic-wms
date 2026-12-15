@@ -1,51 +1,38 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Modal, Segmented, Select, Space, Table, Tag, theme, Tooltip, Typography } from 'antd';
+import { Alert, Button, Modal, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { DownloadOutlined, ExportOutlined } from '@ant-design/icons';
-import {
-  tonnes,
-  type StockAsOf,
-  type StockAsOfExportPreview,
-  type StockAsOfRow,
-} from '@wms/contracts';
+import type { StockAsOfExportPreview, StockAsOfPreviewSheet } from '@wms/contracts';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
-import type { AsOfFormat, AsOfLayout, AsOfParams } from './as-of-keys';
+import type { AsOfFormat, AsOfLayout, AsOfParams, AsOfSource } from './as-of-keys';
 import { useAsOfExport } from './use-as-of-export';
-import { useAsOfPreview, useStockAsOf } from './use-as-of';
+import { useAsOfPreview } from './use-as-of';
 
-type SheetKey = 'owner' | 'product' | 'warehouse';
-interface ProductPreviewRow {
-  owner: string;
-  code: string;
-  name: string;
-  model: string;
-  warehouses: Set<string>;
-  packages: number;
-  weightGrams: number;
-}
-const SHEETS: SheetKey[] = ['owner', 'product', 'warehouse'];
-const PREVIEW_ROWS = 5;
-const PREVIEW_SOURCE_LIMIT = 200;
+type SheetKey = 'reconciliation' | 'product' | 'warehouse';
+const SHEETS: SheetKey[] = ['reconciliation', 'product', 'warehouse'];
 
-/** 只有版本令牌过期（409）才需要重新核对范围；其他错误就地显示原因。 */
+/** 只有版本令牌过期（409/422 范围失效）才需要重新核对范围；其他错误就地显示原因。 */
 function isStale(error: unknown): boolean {
   return error instanceof Error && error.message === asOfCopy.exportAction.staleDownload;
 }
 
-/** 单家范围 = 页头筛选与该货主的交集；其余条件（日期/仓库/型号/关键词）保持不变。 */
+/** 单家范围 = 页头筛选与该货主的交集；其余条件（日期/仓库/型号/关键词/组合）保持不变。 */
 export function ownerScope(params: AsOfParams, owner?: string): AsOfParams {
   return { ...params, owner: owner ? [owner] : params.owner, page: 1 };
 }
 
 /**
- * 页头主出口（P17 §4.3）：显示当前结果的货主数与行数，按钮文案直接来自导出预览。
- * 普通同范围导出一键完成；带入了按批/等级/桶条件（范围会变成整款全部层）时先打开预览确认。
+ * 页头主出口（P17 §4.3；P19 版本同源/D3 严格）：显示当前结果的货主数与行数，按钮文案直接来自导出预览。
+ * - 普通同范围导出一键完成（带同一 versionToken）；
+ * - 批次/等级/实桶/单层转整款、按已选查截止、或刚关闭过单家预览时先打开范围预览确认；
+ * - 任何加载/错误/失效/草稿/版本不一致由 blockedReason 统一禁用。
  */
 export function AsOfExportActions({
   preview,
   previewError,
   params,
   rangeChanged,
+  requireReconfirm,
   blockedReason,
   openDialog,
   onStale,
@@ -54,6 +41,8 @@ export function AsOfExportActions({
   previewError: boolean;
   params: AsOfParams;
   rangeChanged: boolean;
+  /** D3 严格：关闭单家预览后，再次主导出先重开范围预览确认。 */
+  requireReconfirm: boolean;
   blockedReason?: string;
   openDialog: () => void;
   onStale: () => void;
@@ -72,7 +61,13 @@ export function AsOfExportActions({
   const tooLarge = preview !== undefined && preview.rowCount > asOfCopy.exportLimit;
   const empty = preview !== undefined && preview.rowCount === 0;
   const disabled = Boolean(reason) || preview === undefined || tooLarge || empty || mutation.isPending;
-  const disabledReason = reason ?? (tooLarge ? asOfCopy.disabledReason.tooLarge : empty ? asOfCopy.disabledReason.noRows : undefined);
+  const disabledReason =
+    reason ?? (tooLarge ? asOfCopy.disabledReason.tooLarge : empty ? asOfCopy.disabledReason.noRows : undefined);
+  const previewButton = (
+    <Button onClick={openDialog} data-testid="as-of-export-preview-open" disabled={Boolean(blockedReason)}>
+      {asOfCopy.exportAction.preview}
+    </Button>
+  );
   const primary = (
     <Button
       type="primary"
@@ -81,7 +76,7 @@ export function AsOfExportActions({
       loading={mutation.isPending}
       disabled={disabled}
       onClick={() => {
-        if (rangeChanged || !preview) return openDialog();
+        if (rangeChanged || requireReconfirm || !preview) return openDialog();
         mutation.mutate(
           { params, format: 'xlsx', layout: 'reconciliation', versionToken: preview.versionToken },
           { onError },
@@ -89,11 +84,6 @@ export function AsOfExportActions({
       }}
     >
       {label}
-    </Button>
-  );
-  const previewButton = (
-    <Button onClick={openDialog} data-testid="as-of-export-preview-open" disabled={Boolean(blockedReason)}>
-      {asOfCopy.exportAction.preview}
     </Button>
   );
   return (
@@ -112,7 +102,7 @@ export function AsOfExportActions({
       ) : (
         primary
       )}
-      {mutation.error && (
+      {mutation.error && !isStale(mutation.error) && (
         <Typography.Text type="danger" data-testid="as-of-export-error">
           {mutation.error.message}
         </Typography.Text>
@@ -122,8 +112,11 @@ export function AsOfExportActions({
 }
 
 /**
- * 导出预览弹窗：Excel 三工作表 / CSV 选项、仅本次下载单家、范围变化提示、前 5 行预览。
- * 弹窗里的单家选择只影响本次下载，不改变页头筛选；关闭后页头仍显示原范围。
+ * 导出预览弹窗（P19）：
+ * - 预览全部取服务端 `export-preview`（三工作表全量分组前 5 行/分组总数/静态合计行），不再拉 200 行本地重组；
+ * - 单家范围在服务端先过滤再汇总；只影响本次下载，关闭后页头仍是原范围；
+ * - 关闭后页面记录本次是否用过单家，决定下一次主导出是否先重新确认（D3 严格）；
+ * - 预览与下载必须同版本令牌：409 提示重新核对，重新核对后按新令牌下载。
  */
 export function AsOfExportDialog({
   params,
@@ -131,6 +124,9 @@ export function AsOfExportDialog({
   initialOwner,
   initialOwnerName,
   rangeChanged,
+  batchWarning,
+  from,
+  cellsNoBalance,
   onClose,
   onStale,
 }: {
@@ -140,20 +136,27 @@ export function AsOfExportDialog({
   /** 单家入口（行内「导出该货主」）带上的名称，仅在预览尚未返回时兜底展示。 */
   initialOwnerName?: string;
   rangeChanged: boolean;
-  onClose: () => void;
+  /** 批次/等级/实桶/单层转整款提示（服务端 batchWarning）；页头/预览/单家一致展示。 */
+  batchWarning?: string | null;
+  from?: AsOfSource | null;
+  /** 有已选组合在截止日无余额行时的说明（与页头一致）。 */
+  cellsNoBalance?: string;
+  onClose: (scope: { singleOwner: boolean }) => void;
   onStale: () => void;
 }) {
-  const { token } = theme.useToken();
   const [owner, setOwner] = useState<string | undefined>(initialOwner);
   const [format, setFormat] = useState<AsOfFormat>('xlsx');
   const [layout, setLayout] = useState<AsOfLayout>('reconciliation');
-  const [sheet, setSheet] = useState<SheetKey>('owner');
+  const [sheet, setSheet] = useState<SheetKey>('reconciliation');
   const scope = useMemo(() => ownerScope(params, owner), [params, owner]);
   const scopePreview = useAsOfPreview({ params: scope, format, layout });
-  const rows = useStockAsOf({ ...scope, page: 1, pageSize: PREVIEW_SOURCE_LIMIT });
   const mutation = useAsOfExport();
+  const singleOwner = Boolean(owner);
+  const close = () => onClose({ singleOwner });
   const onError = (error: unknown) => {
-    if (isStale(error)) onStale();
+    if (!isStale(error)) return;
+    onStale();
+    void scopePreview.refetch();
   };
   const scopeOptions = useMemo(() => {
     const options: { value: string; label: string }[] = [
@@ -170,32 +173,37 @@ export function AsOfExportDialog({
     (code === initialOwner ? initialOwnerName : undefined) ??
     asOfCopy.summaryOwnerUnknown;
   const data = scopePreview.data;
-  const totals = rows.data?.totals;
   const tooLarge = data !== undefined && data.rowCount > asOfCopy.exportLimit;
   const empty = data !== undefined && data.rowCount === 0;
+  const staleError = isStale(mutation.error);
   const disabledReason =
     data === undefined
       ? scopePreview.isError
         ? asOfCopy.exportAction.previewFailed
         : asOfCopy.exportAction.loadingPreview
-      : tooLarge
-        ? asOfCopy.exportAction.tooLarge
-        : empty
-          ? asOfCopy.exportAction.noRows
-          : undefined;
+      : scopePreview.isFetching
+        ? asOfCopy.exportAction.loadingPreview
+        : tooLarge
+          ? asOfCopy.exportAction.tooLarge
+          : empty
+            ? asOfCopy.exportAction.noRows
+            : undefined;
   const download = () => {
     if (!data) return;
     mutation.mutate(
       { params: scope, format, layout, versionToken: data.versionToken },
-      { onSuccess: onClose, onError },
+      { onSuccess: close, onError },
     );
   };
+  const totals = serverTotals(data);
+  const sheetData = data?.previews[sheet];
+  const selectionNote = from === 'selection' && params.cells.length > 0;
   return (
     <Modal
       open
       width={880}
       title={asOfCopy.exportAction.dialogTitle}
-      onCancel={onClose}
+      onCancel={close}
       destroyOnHidden
       footer={
         <div style={styles.footer}>
@@ -205,7 +213,7 @@ export function AsOfExportDialog({
             </Typography.Text>
           </Tooltip>
           <Space size={spacing[8]}>
-            <Button data-testid="as-of-export-close" onClick={onClose}>
+            <Button data-testid="as-of-export-close" onClick={close}>
               {asOfCopy.exportAction.close}
             </Button>
             <Button
@@ -215,7 +223,7 @@ export function AsOfExportDialog({
                 setLayout('legacy');
                 mutation.mutate(
                   { params: scope, format: 'xlsx', layout: 'legacy', versionToken: data?.versionToken },
-                  { onSuccess: onClose, onError },
+                  { onSuccess: close, onError },
                 );
               }}
               disabled={Boolean(disabledReason) || mutation.isPending}
@@ -266,11 +274,24 @@ export function AsOfExportDialog({
             }}
           />
         </div>
+        {from && (
+          <div data-testid="as-of-export-source" style={{ fontWeight: 600 }}>
+            {asOfCopy.exportAction.previewSource(asOfCopy.sourceLabels[from])}
+          </div>
+        )}
+        {selectionNote && (
+          <Alert
+            data-testid="as-of-export-selection-note"
+            type="info"
+            showIcon
+            title={asOfCopy.selectionSource(params.cells.length)}
+          />
+        )}
         <div data-testid="as-of-export-range">
           <Typography.Text strong>{data?.range ?? '—'}</Typography.Text>
           {/* F-03R：预览与文件同口径说明历史名称/型号来源；服务端 range 已含同文时不重复展示。 */}
           {data && !data.range.includes(asOfCopy.sourceNote) && (
-            <div data-testid="as-of-export-source-note" style={{ color: token.colorTextSecondary }}>
+            <div data-testid="as-of-export-source-note" style={styles.secondary}>
               {asOfCopy.sourceNote}
             </div>
           )}
@@ -279,9 +300,7 @@ export function AsOfExportDialog({
               {asOfCopy.exportAction.previewCounts(data.ownerCount, data.warehouseCount)}
             </div>
           )}
-          <div style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
-            {asOfCopy.exportAction.basisNote}
-          </div>
+          <div style={{ ...styles.secondary, fontSize: fontSize.auxiliary }}>{asOfCopy.exportAction.basisNote}</div>
         </div>
         {data && (
           <Space size={spacing[24]} wrap data-testid="as-of-export-counts">
@@ -289,16 +308,22 @@ export function AsOfExportDialog({
             <Count label={asOfCopy.exportAction.sheets.product} value={asOfCopy.exportAction.countProducts(data.productCount)} />
             <Count
               label={asOfCopy.exportAction.packagesLabel}
-              value={totals ? asOfCopy.exportAction.countPackages(totals.packages) : '—'}
+              value={totals.packages !== undefined ? asOfCopy.exportAction.countPackagesText(totals.packages) : '—'}
             />
             <Count
               label={asOfCopy.exportAction.weightLabel}
-              value={totals ? `${tonnes(totals.weightGrams)} 吨` : '—'}
+              value={totals.weight !== undefined ? asOfCopy.exportAction.countWeightText(totals.weight) : '—'}
             />
           </Space>
         )}
+        {batchWarning && (
+          <Alert data-testid="as-of-export-batch-warning" type="warning" showIcon title={batchWarning} />
+        )}
         {rangeChanged && (
           <Alert data-testid="as-of-export-scope-warning" type="warning" showIcon title={asOfCopy.scopeWarning} />
+        )}
+        {!owner && cellsNoBalance && (
+          <Alert data-testid="as-of-export-cells-no-balance" type="info" showIcon title={cellsNoBalance} />
         )}
         {data?.bulkNotice && (
           <Alert data-testid="as-of-export-bulk" type="warning" showIcon title={data.bulkNotice} />
@@ -309,8 +334,8 @@ export function AsOfExportDialog({
             type="info"
             showIcon
             title={
-              rows.data
-                ? asOfCopy.exportAction.singleOwnerNote(ownerLabel(owner), rows.data.warehouseTotals.length)
+              data
+                ? asOfCopy.exportAction.singleOwnerNote(ownerLabel(owner), data.warehouseCount)
                 : asOfCopy.exportAction.singleOwnerNotePlain(ownerLabel(owner))
             }
           />
@@ -328,6 +353,26 @@ export function AsOfExportDialog({
             }
           />
         )}
+        {staleError && (
+          <Alert
+            data-testid="as-of-export-stale"
+            type="warning"
+            showIcon
+            title={asOfCopy.exportAction.staleRecheck}
+            action={
+              <Button
+                size="small"
+                onClick={() => {
+                  mutation.reset();
+                  void scopePreview.refetch();
+                }}
+                data-testid="as-of-export-stale-retry"
+              >
+                {asOfCopy.exportAction.staleRetry}
+              </Button>
+            }
+          />
+        )}
         <div>
           <div style={styles.sheetRow}>
             <Segmented<SheetKey>
@@ -341,21 +386,21 @@ export function AsOfExportDialog({
               {asOfCopy.exportAction.sheetsHint}
             </Typography.Text>
           </div>
-          <SheetPreview
-            sheet={sheet}
-            data={data}
-            rows={rows.data}
-          />
-          <Typography.Text type="secondary" style={{ fontSize: fontSize.auxiliary }}>
-            {rows.data && rows.data.total > rows.data.rows.length
-              ? asOfCopy.exportAction.previewTruncated
-              : asOfCopy.exportAction.firstRows}
+          <SheetPreview sheet={sheet} data={data} />
+          <Typography.Text
+            type="secondary"
+            data-testid="as-of-export-preview-note"
+            style={{ display: 'block', fontSize: fontSize.auxiliary }}
+          >
+            {sheetData
+              ? asOfCopy.exportAction.sheetRows(sheetData.rows.length, sheetData.rowCount)
+              : asOfCopy.exportAction.serverTotalsHint}
           </Typography.Text>
         </div>
         <Typography.Text type="secondary" style={{ fontSize: fontSize.auxiliary }}>
           {asOfCopy.exportAction.tip} {asOfCopy.exportAction.legacyHint}
         </Typography.Text>
-        {mutation.error && (
+        {mutation.error && !staleError && (
           <Alert data-testid="as-of-export-download-error" type="error" showIcon title={mutation.error.message} />
         )}
         {data?.basis === 'recalc' && (
@@ -377,119 +422,62 @@ function Count({ label, value }: { label: string; value: string }) {
   );
 }
 
-function SheetPreview({
-  sheet,
-  data,
-  rows,
-}: {
-  sheet: SheetKey;
-  data?: StockAsOfExportPreview;
-  rows?: StockAsOf;
-}) {
-  const { token } = theme.useToken();
-  if (sheet === 'owner') {
-    const owners = (data?.owners ?? []).slice(0, PREVIEW_ROWS);
+/** 服务端预览合计行的包数/重量（按表头定位，不本地重算）。 */
+function serverTotals(data?: StockAsOfExportPreview): { packages?: string; weight?: string } {
+  const sheet = data?.previews.reconciliation;
+  if (!sheet?.totalRow) return {};
+  const packagesIndex = sheet.headers.indexOf(asOfCopy.summaryColumns.packages);
+  const weightIndex = sheet.headers.indexOf(asOfCopy.summaryColumns.weight);
+  return {
+    packages: packagesIndex >= 0 ? sheet.totalRow[packagesIndex] : undefined,
+    weight: weightIndex >= 0 ? sheet.totalRow[weightIndex] : undefined,
+  };
+}
+
+interface PreviewRow {
+  key: string;
+  cells: string[];
+}
+
+/** 只渲染服务端返回的全量分组预览（前 5 行 + 分组总数 + 静态合计行），不在前端重算/重组。 */
+function SheetPreview({ sheet, data }: { sheet: SheetKey; data?: StockAsOfExportPreview }) {
+  const sheetData: StockAsOfPreviewSheet | undefined = data?.previews[sheet];
+  if (!sheetData)
     return (
-      <Table<StockAsOfExportPreview['owners'][number]>
-        data-testid="as-of-export-preview-table"
-        size="small"
-        pagination={false}
-        rowKey="ownerName"
-        dataSource={owners}
-        scroll={{ x: 640 }}
-        columns={[
-          { title: asOfCopy.summaryColumns.owner, dataIndex: 'ownerName', width: 200 },
-          { title: asOfCopy.summaryColumns.rows, dataIndex: 'rowCount', width: 110, align: 'right' },
-          { title: asOfCopy.summaryColumns.packages, dataIndex: 'packages', width: 120, align: 'right' },
-          {
-            title: asOfCopy.summaryColumns.weight,
-            dataIndex: 'weightGrams',
-            width: 140,
-            align: 'right',
-            render: (_, row) => tonnes(row.weightGrams),
-          },
-        ]}
-        summary={
-          rows?.totals && owners.length
-            ? () => (
-                <Table.Summary.Row>
-                  <Table.Summary.Cell index={0}>{asOfCopy.totals}</Table.Summary.Cell>
-                  <Table.Summary.Cell index={1} align="right">
-                    {rows.total}
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={2} align="right">
-                    {rows.totals.packages}
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={3} align="right">
-                    {tonnes(rows.totals.weightGrams)}
-                  </Table.Summary.Cell>
-                </Table.Summary.Row>
-              )
-            : undefined
-        }
-      />
+      <Typography.Text type="secondary" data-testid="as-of-export-preview-loading">
+        {asOfCopy.exportAction.loadingPreview}
+      </Typography.Text>
     );
-  }
-  const source = rows?.rows ?? [];
-  if (sheet === 'product') {
-    // 仅用于弹窗预览前 5 行；合计与导出数值一律取服务端快照，页面不做二次汇总。
-    const groups = new Map<string, ProductPreviewRow>();
-    for (const row of source) {
-      const key = `${row.ownerCode}:${row.productCode}`;
-      const current =
-        groups.get(key) ??
-        { owner: row.ownerName, code: row.externalCode ?? asOfCopy.unrecordedCode, name: row.productName, model: row.productModel ?? '', warehouses: new Set<string>(), packages: 0, weightGrams: 0 };
-      current.warehouses.add(row.warehouseCode);
-      current.packages += row.packages;
-      current.weightGrams += row.weightGrams;
-      groups.set(key, current);
-    }
-    const preview = [...groups.values()].slice(0, PREVIEW_ROWS);
-    return (
-      <Table<ProductPreviewRow>
-        data-testid="as-of-export-preview-table"
-        size="small"
-        pagination={false}
-        rowKey={(row) => `${row.owner}:${row.code}`}
-        dataSource={preview}
-        scroll={{ x: 760 }}
-        columns={[
-          { title: asOfCopy.summaryColumns.owner, dataIndex: 'owner', width: 160 },
-          { title: asOfCopy.columns.externalCode, dataIndex: 'code', width: 120 },
-          { title: asOfCopy.exportAction.productNameLabel, dataIndex: 'name', width: 160 },
-          { title: asOfCopy.model, dataIndex: 'model', width: 140 },
-          { title: asOfCopy.summaryColumns.warehouses, dataIndex: 'warehouses', width: 90, align: 'right', render: (_, row) => row.warehouses.size },
-          { title: asOfCopy.summaryColumns.packages, dataIndex: 'packages', width: 100, align: 'right' },
-          { title: asOfCopy.summaryColumns.weight, dataIndex: 'weightGrams', width: 120, align: 'right', render: (_, row) => tonnes(row.weightGrams) },
-        ]}
-        locale={{ emptyText: '—' }}
-      />
-    );
-  }
+  const rows: PreviewRow[] = sheetData.rows.map((cells, index) => ({ key: String(index), cells }));
+  const totalRow = sheetData.totalRow;
+  const width = Math.max(640, sheetData.headers.length * 140);
   return (
-    <Table<StockAsOfRow>
+    <Table<PreviewRow>
       data-testid="as-of-export-preview-table"
       size="small"
       pagination={false}
-      rowKey={(row) => `${row.warehouseCode}:${row.ownerCode}:${row.productCode}`}
-      dataSource={source.slice(0, PREVIEW_ROWS)}
-      scroll={{ x: 760 }}
-      columns={[
-        { title: asOfCopy.summaryColumns.owner, dataIndex: 'ownerName', width: 150 },
-        { title: asOfCopy.columns.externalCode, dataIndex: 'externalCode', width: 110, render: (_, row) => row.externalCode ?? asOfCopy.unrecordedCode },
-        { title: asOfCopy.exportAction.productNameLabel, dataIndex: 'productName', width: 150 },
-        { title: asOfCopy.model, dataIndex: 'productModel', width: 130, render: (_, row) => row.productModel ?? '—' },
-        { title: asOfCopy.columns.warehouse, dataIndex: 'warehouseName', width: 130 },
-        { title: asOfCopy.summaryColumns.packages, dataIndex: 'packages', width: 90, align: 'right' },
-        {
-          title: asOfCopy.summaryColumns.weight,
-          dataIndex: 'weightGrams',
-          width: 110,
-          align: 'right',
-          render: (_, row) => <span style={{ color: row.negative ? token.colorError : undefined }}>{tonnes(row.weightGrams)}</span>,
-        },
-      ]}
+      rowKey="key"
+      dataSource={rows}
+      scroll={{ x: width }}
       locale={{ emptyText: '—' }}
+      columns={sheetData.headers.map((header, index) => ({
+        title: header,
+        key: `col-${index}`,
+        render: (_: unknown, row: PreviewRow) => row.cells[index] ?? '',
+      }))}
+      summary={
+        totalRow
+          ? () => (
+              <Table.Summary.Row data-testid="as-of-export-preview-total">
+                {sheetData.headers.map((_, index) => (
+                  <Table.Summary.Cell key={index} index={index}>
+                    <strong>{totalRow[index] ?? ''}</strong>
+                  </Table.Summary.Cell>
+                ))}
+              </Table.Summary.Row>
+            )
+          : undefined
+      }
     />
   );
 }
@@ -503,4 +491,5 @@ const styles = {
   countValue: { fontSize: fontSize.cardTitle },
   footer: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[8], justifyContent: 'space-between', minWidth: 0 },
   filename: { flex: '1 1 320px', minWidth: 0 },
+  secondary: { opacity: 0.75 },
 } as const;

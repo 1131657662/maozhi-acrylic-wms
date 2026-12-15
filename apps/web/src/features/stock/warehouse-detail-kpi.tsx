@@ -29,14 +29,10 @@ export function WarehouseDetailKpi({ totals }: { totals: StockWarehouseDetail['t
         label={stockDetailCopy.kpi.available}
         value={
           gap
-            ? `${stockDetailCopy.planGap} ${totals.available.packages} ${stockDetailCopy.packagesUnit}`
+            ? `${stockDetailCopy.planGap} ${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit}`
             : `${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit}`
         }
-        sub={
-          gap
-            ? `${totals.available.packages} ${stockDetailCopy.packagesUnit} · ${stockDetailCopy.availableFormula}`
-            : `${totals.available.packages} ${stockDetailCopy.packagesUnit} · ${stockDetailCopy.availableFormula}`
-        }
+        sub={`${totals.available.packages} ${stockDetailCopy.packagesUnit} · ${stockDetailCopy.availableFormula}`}
         tone={gap ? 'error' : 'default'}
       />
       <DetailKpi

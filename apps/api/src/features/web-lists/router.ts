@@ -14,6 +14,8 @@ export function webListRouter(db: Database, origins: string[]): Router {
   router.get('/web/lists/inbound', controller.inbound);
   router.get('/web/lists/outbound', controller.outbound);
   router.get('/web/lists/stock', controller.stock);
+  // P19：客户图只读数据（单货主、全量分组、字段权限裁剪）；不生成图片、不写库存/审计。
+  router.get('/web/stock/customer-image', requireChannel('web', origins), controller.stockImage);
   router.get('/web/lists/:kind/statuses', controller.statuses);
   // P9：库存流水报表读模型（复用 stock_journal；只读、无新表/迁移/写链）。
   router.get('/web/stock/journal', requireChannel('web', origins), async (req, res) => {

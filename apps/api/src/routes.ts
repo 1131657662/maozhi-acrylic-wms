@@ -4,6 +4,7 @@ import { outboundController } from './features/outbound/controller.ts';
 import { scanController } from './features/scan/controller.ts';
 import { inboundController } from './features/inbound/controller.ts';
 import { masterRouter } from './features/master-data/router.ts';
+import { stockDisplayPlanRouter } from './features/master-data/display-plan-router.ts';
 import { outboundPlanController } from './features/outbound/plan-controller.ts';
 import { stockRows, auditRows } from './features/outbound/read-models.ts';
 import { ok, requireAuth, requireChannel, requireRole } from './middleware/http.ts';
@@ -57,6 +58,8 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(analysisRouter(db, origins));
   router.use(stockMovementRouter(db, origins));
   router.use(stockAsOfRouter(db, origins));
+  // P19：通用库存显示方案（GET 登录可读 / PUT 仅管理员）；不新增页面/权限点。
+  router.use(stockDisplayPlanRouter(db, origins));
   router.use(stockBucketRouter(db, origins));
   router.use(roughLocationRouter(db, origins));
   router.use(cycleCountRouter(db, origins));

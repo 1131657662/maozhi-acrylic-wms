@@ -629,3 +629,48 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **用户决定（2026-12-14 A）**：接受既有 FL-09/FL-20 环境/性能阈值例外；**FL 保持 OPEN，不删除断言、不改 50 ms 阈值、不登记为已关闭；例外接受 ≠ L3 通过 ≠ 可合并。**
 - **候选**：最终候选 = 本次 docs-only 提交（`P17_FINAL_CANDIDATE_SHA`，代码树与 `90f51f7d` 一致）；提交后不再追加任何提交（含 docs）。合并仍需用户另行明确批准；不自动 merge/push/重建预览。
 - **未做/边界**：未合并 master、未 push、未重建预览；生产/设备/现场验收未做。**L3 R1 未通过、L3 R2 非全绿，均不得写成 L3 通过。**
+
+## 24. P19 库存组定稿还原与整改发布单元：子批冒烟 + 累计候选 L3（2026-12-15 生效）
+
+> P19 是库存组 11 页定稿还原与整改的**一个合并发布单元**（P19-A…P19-D 累计 + closeout docs）。详细批次见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P19，施工合同见 [P19_SPEC.md](P19_SPEC.md)，验收见 [P19_ACCEPTANCE.md](P19_ACCEPTANCE.md)。**不改变 L0/L1/L2/L3 定义与覆盖**，只约束组级时机、候选冻结与失败重跑。
+
+### 24.1 子批执行边界
+
+- P19 子批（后端 T2/T3、Web T4/T5/T6、测试/修复与验证卡）只跑 `check:preflight` + `npm run build` + 定向 API/单测 + 定向 E2E + 独立验证/评审；**禁止子批跑完整 `npm run test`/完整 `npm run test:e2e`**，不得把子批 L2 当组级 L3。
+- `apps/web/config/`、`apps/web/src/pages/`、`apps/web/src/components/`、`packages/contracts/` 在 `impact-map` 可能映射为 `all`；子批改用任务合同列出的定向 spec 集（`stock-three-pages`、`stock-as-of`、`stock-details`、`stocktake*`、`cycle-count*`、`exceptions-ledger`、`stock-aging-summary`、`stock-source`、`stocktake-buckets`、`web-exports` 等）并写明命令与清单；全量只留组级 L3，`impact-map` 无映射仍 fail closed。
+- 每个子批结束必须有独立验证/评审结论；`needs_revision` 未关闭不得进入下一子批。设计还原审计由非实现者执行（T11 → T25 → T35），11 页逐页 `aligned/acceptable deviation/principle gap`；principle gap 未修复不得进组级 L3；实现者不得给自己签视觉通过。
+
+### 24.2 P19 合并候选与组级 L3
+
+- 全部子批完成、独立验证/评审（T8/T11 关闭）与设计复评（T35）通过后，在包含 P19 全部累计代码 + P18 合并代码 + T39/T40/T41 测试修复 + 全部 closeout docs 的合并候选 SHA 上执行完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。**第 3 次 L3（R3）已在候选 `ae1f5e2b`（代码树 `50d8de53`）完成**；**master 现为 P18 收尾 docs `efcfbf20`（docs-only），已合入 P19 分支为 merge `f7e5a794`（仅 2 处文档冲突保留两段；代码树仍 `50d8de53` 未变）**；**最终候选 `P19_FINAL_CANDIDATE_SHA` = 本次 T45 closeout docs 提交后的 SHA（代码树与 `50d8de53` 一致，代码未变）**。旧候选 `da0f5ccb` 单测 1111/1111 与 L3 R2 候选 `fe2fa290` 结果均不作最终。**L3 R3 结果仍绑定代码树 `50d8de53`**；**第 3 次 L3 为预算例外（用户 2026-12-15 批准，P19-22）；仅剩既有 FL-09，按既有例外记录原始数字、不写全绿、FL 保持 OPEN、候选可交付、不自动合并；出现新产品/确定性缺陷则停下报告；不自动第 4 次。**
+- 基线默认 `master d0626ed2`；P19 唯一迁移 **060**（迁移 **120 文件/最新 060**）；候选实测必须仍为 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**，`routes.ts`/侧栏/权限点/写链/审计口径零 diff（新增 admin 配置审计 `stock.display_plan.save` 与 owner capability `display` 段除外）；读接口零写入。
+- closeout 文档（`P19_SPEC` 状态、`P19_ACCEPTANCE`、测试台账、`IMPLEMENTATION_PLAN` P19、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`AUDIT_FINDINGS` P19、`DECISION_LOG` P19-19/P19-20 回写、设计还原结论）必须随候选 SHA 提交；**L3 通过后不得再追加任何提交（含 docs）**。若必须改，落新 SHA 并重做完整 L3。
+- **与 P18 报表组协调（T42 更新）**：P18 保留为报表分析组（`codex/p18-reports`），本批为 P19；**P18 已合并 master `2a73e1b2`（L3b：单测 1101/1101、主 656/656、目录 22/22；证据 `.local/evidence/p18-l3b/`）；P19 已把 P18 master 合入本分支为 merge `674f5d39`**（冲突仅 3 处文档：`IMPLEMENTATION_PLAN`/`PAGE_INVENTORY` 保留两段、`openapi.json` 合并后重生成；`.umi` 经 `npm run setup -w @wms/web` 重新生成后 preflight/build 通过）；**L3 R2（`fe2fa290`）未通过（5 项测试侧 + 既有 FL-09）；T39/T40/T41 已修测试侧；P19 第 3 次 L3 待在新候选（代码树 `50d8de53`）执行**，不得只跑受影响 E2E 替代。
+
+### 24.3 失败与重跑
+
+- 失败立即冻结 trace/截图/JSON/API 日志到 `.local/evidence/p19-l3/<轮次>/`（不进 Git），分类 **产品/测试/环境/共享状态**；缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数。
+- `repeat5` 通过不覆盖首次失败，不得据此关闭 FL 或宣称通过；产品/测试/环境修复都必须落新提交，在新 SHA 上重做**完整**组级 L3，不得只重跑失败 spec。
+- 同 SHA 同条件只允许一次常规组级 L3；每批默认最多 2 次，第 3 次须队长/用户批准并登记原因；禁止反复全量碰绿。主套件与目录套件分别判定，任一失败即组级 L3 未通过。
+- 测试代码修改先证明旧写法稳定失败或规格已变更；禁止删断言、加固定 sleep、加 retries、fixme、放宽阈值。旧断言（legacy 8 列导出、旧 URL/参数、保存视图、详情返回、键盘）必须先保留并通过 legacy 路径，再新增新格式断言。
+- **测试环境备注**：`npx tsx --test` 偶发 tsx 缓存/子进程失败（exit 1 无输出），加 `--no-cache` 稳定通过；L3 前在稳定 shell 用字面命令复跑留档。`stock-aging-summary` 保存的 stock 列偏好须在 `finally` 恢复（T33 已加），避免组合命令污染后续 density；主/扩展分套件执行不受影响。
+
+### 24.4 组级 L3 前检查清单
+
+- [ ] P19-A…P19-D 全部完成，独立验证/评审与设计复评通过（T23/T35/T37 pass），无未关闭 `needs_revision`
+- [ ] 11 页设计还原复评完成且无未关闭 principle gap（`.local/p19-design-audit.md`，非实现者执行，1440/1280 + 关键流）
+- [ ] 验收矩阵 P0/P1/P2 逐项有 API/单测/E2E 落点与证据；22 组覆盖
+- [ ] legacy 8 列导出、旧 URL/参数、`kind=stock` 保存视图/列 key、详情返回、键盘、旧测试仍通过
+- [ ] 实测 40/15/23/7；迁移 120/060；`routes.ts`/侧栏/权限点零 diff；060 之外迁移零 diff
+- [ ] 4313/5176/4312/5175 无残留进程，`maozhi_test_*` 临时库已清理；`retries=0`、`workers=1`
+- [ ] 失败冻结路径与台账模板就绪；repeat5 记录模板就绪
+- [ ] 组级 L3 通过后不再追加提交（含 docs）；合并等待用户明确批准
+
+### 24.5 P19 执行状态（2026-12-15 T9；T38 合并态；T42 L3 R2；T44 L3 R3；T45 P18 收尾 docs 并入与最终候选）
+
+- **实现/评审**：T30 r2（`6350f7cf`）L0/build exit 0、API 42/42 + 23/23、060 up/down/再 up ok、完整基线主 88/87（1 fail 为 T29 测试自测，T31 修）、扩展 45/44（T31/T33 修）、最终定向 stocktake 7/7、cycle-count-detail 5/5、stock-three-pages 32/32、stock-aging 4/4；T33 组合 36/36；T34 2 passed；T36 4+3 passed；T23 **pass**（R-01 low 残余）；T35 **pass**（`6ca3ad7d`；11 页 9 aligned/2 low/0 gap；R2-01/T36 关闭）；T37 **pass**（无 findings）；P0/P1/P2 32/32 关闭；T8 13 项与 T11 8 项 findings 全部关闭。
+- **代码/候选**：分支 `codex/p19-stock-remediation`、P19 代码 `6ca3ad7d`、当前代码树 `50d8de53`（含 T39/T40/T41 测试修复）；**P18 已合并 master `2a73e1b2`；master 现为 P18 收尾 docs `efcfbf20`（docs-only）；P19 已合入 master 为 merge `f7e5a794`（parents `7f4681cd` + `efcfbf20`；仅 `IMPLEMENTATION_PLAN`/`PAGE_INVENTORY` 两处文档冲突保留 P18+P19 两段；代码树 `50d8de53` 未变；工作区干净）**；**最终候选 `P19_FINAL_CANDIDATE_SHA` = 本次 T45 closeout docs 提交后（代码树同 `50d8de53`，代码未变）**；L3 R3 候选 `ae1f5e2b`（T42 docs）；**P19 未合并 master、未 push、预览未重建**（当前 4311/5174 由 P18/master 预览进程 PID 5332 占用，branch=master、head=`efcfbf20`，非 P19；本批未重建）。
+- **组级 L3 R2（未通过）**：合并候选 `fe2fa290` 完整单测 **1121/1121 exit 0**；E2E 主 **686 tests：680 pass / 6 fail（4994.7s）**、目录 **22/22（381.7s）** → **L3 未通过**。6 失败：cycle-counts-schedule:102/360（共享状态/时序）、list-ux-a-resize:50（既有 FL-09，52ms，OPEN）、stock-as-of:1403（时序）、stock-three-pages:1320（共享状态）、web-lists:40（测试漂移）；**无新增产品缺陷被证明**。T39 `b02b1639`（cycle schedule 3/3、组合 22/22）、T40 `0412b6cb`（web-lists+three-pages 41/41）、T41 `50d8de53`（stock-as-of 27/27、repeat5 5/5）测试侧修复；失败冻结 `.local/evidence/p19-l3/merged/`。
+- **组级 L3 R3（第 3 次，候选 `ae1f5e2b`，代码树 `50d8de53`；按用户 P19-22 例外）**：完整单测 **1121/1121 exit 0**；E2E 主 **686 tests：684 pass / 2 fail（仅既有 FL-09：`list-ux-a-resize` inbound 56ms、outbound 60ms；4899.6s，exit 1）**、目录 **22/22（403.3s，exit 0）**；T39/T40/T41 修复在完整默认顺序生效（cycle-counts-schedule 80/81/82、web-lists:40 四 kind、stock-three-pages:1320、stock-as-of:1403 均过）；无新增产品/确定性/共享状态失败；FL-09 保持 OPEN、FL-20 本轮通过不关闭；**按用户 P19-22 例外：不写全绿（`test:e2e` exit 1）、候选可交付、不自动合并**；合并/推送需用户明确批准；证据 `.local/evidence/p19-l3-r3/`、台账 §10；未自动第 4 次；L3 通过后不追加提交（含 docs）。
+- **合并后环境备注**：`.umi` 陈旧经 `npm run setup -w @wms/web` 重新生成后 preflight/build 通过；`npx tsx --test` 偶发 tsx 缓存/子进程失败，加 `--no-cache` 稳定通过；组合命令须恢复 `stock-aging-summary` 列偏好（T33 已加清理）。
+- **残差/边界**：密度 8/5（硬门槛 7/5 达、优化 9/6 未达，样本差异）、1280 查询 18px 内滚、截止 1280 KPI 2×2、详情包主吨副、概览最近变动 y=1071、候选长标签 CSS 省略、T23 R-01 测试覆盖、T20 cleanup、T37 共享 clone seed 缺 S9002 journal（夹具缺口）；未独立/未验：真实微信客户端、原生 Excel（用 LibreOffice）、长图安全高度、写入态/异常有数据/显示方案服务端保存；生产/设备/现场验收未做。P17 FL-09/FL-20 等既有例外保持 OPEN，不构成 P19 合并授权。

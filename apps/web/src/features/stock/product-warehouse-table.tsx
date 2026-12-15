@@ -1,4 +1,4 @@
-import { useNavigate } from '@umijs/max';
+import { useLocation, useNavigate } from '@umijs/max';
 import { Button, Dropdown, Space, Table, Tooltip, theme } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockProductDetail } from '@wms/contracts';
@@ -10,6 +10,7 @@ import { overviewTime } from './overview-format';
 import type { ProductDetailParams } from './detail-params';
 import { warehouseDetailHref } from './detail-params';
 import { stockDetailCopy } from './stock-detail-copy';
+import { internalDestination } from '../outbound/list-route';
 
 type Row = StockProductDetail['warehouses'][number];
 
@@ -31,6 +32,8 @@ export function ProductWarehouseTable({
   onAdjust: (row: Row) => void;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const listReturn = internalDestination(location.pathname + location.search + location.hash);
   const { token } = theme.useToken();
   const onChange: TableProps<Row>['onChange'] = (pagination) => {
     change({
@@ -45,10 +48,11 @@ export function ProductWarehouseTable({
         dataSource={data.warehouses}
         size="small"
         tableLayout="fixed"
-        scroll={{ x: 960 }}
+        scroll={{ x: 950 }}
         onChange={onChange}
         onRow={(row) => ({
-          onDoubleClick: () => navigate(warehouseDetailHref(row.warehouseCode, data.product.code)),
+          onDoubleClick: () =>
+            navigate(warehouseDetailHref(row.warehouseCode, data.product.code), { state: { listReturn } }),
           style: row.hasGap
             ? { background: token.colorInfoBg, borderInlineStart: `2px solid ${token.colorError}` }
             : undefined,

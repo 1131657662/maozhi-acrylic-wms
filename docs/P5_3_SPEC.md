@@ -1,10 +1,12 @@
-# P5-3 货主能力档案与独立条码目录专项规格
+﻿# P5-3 货主能力档案与独立条码目录专项规格
 
 > 状态：**2026-12-07 t1 规格/设计完成，requirements 门禁通过；实现待 T2（后端/迁移）、T3（Web）**。
 > 基线：master `1f81cd9d`（P5-2 已合并、054 已应用预览、docs governance 已合并）；下一迁移从 **055** 起。
 > 范围：Web + 后端 API；PDA、微信小程序、B9 打印冻结；不新增侧栏/路由。
 > 上游：[P5 交接登记](P5_HANDOVER_REGISTER.md) §6、[多货主审定稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md)、[多货主规格](MULTI_OWNER_SPEC.md) §5/§7/§12、[多货主能力审计](MULTI_OWNER_CAPABILITY_AUDIT.md)。
 > 设计：[P5_3_DESIGN.md](P5_3_DESIGN.md)；决策：`DECISION_LOG`「P5-3 货主能力档案与独立条码目录」（P53-1…17）。实现与验收以本规格 + 设计 + 台账为准；冲突时先改规格再写代码。
+>
+> **2026-12-14 P19 修订提示（requirements 定稿，用户已批准开工（批次 P19；T1 完成））**：库存组定稿还原与整改以 [P19_SPEC.md](P19_SPEC.md) 为合同。P19 在 owner capability 配置中新增 `display` 段并将 `schemaVersion` 由 1 升级为 **2**：**v1 版本继续可读并按「继承通用显示方案」解释**；v2 可配置 `inherit` 或 `viewFields/shareFields/groupMode`（库存与对比一列、客户图独立；字段含业务编码/品类/包装/包装颜色/打包带颜色/单位/动态属性）；逐货主覆盖由管理员通过既有 owner capability 保存入口维护（沿用版本/head/幂等/乐观锁/审计，`changedSections` 增加 `display`），未配置继承 060 通用显示方案（`stock_display_plan_versions`/`stock_display_plan_heads`，P19-5）；有效字段仍为**全局 AND 货主**，只收紧不放宽，`name/model` 固定，方案不授予字段权限；仓管员只可临时调整自己的查询展示与客户图内容，不影响他人、不写公共方案。此次升级不改字段有效值、计量/目录/历史单绑定/审计口径，不重算库存或历史单据；旧 P53 决策与测试保留，新增 `P19_SPEC` §4.3/§5.4/§5.5/§5.10 与 `DECISION_LOG` P19-5。
 
 ## 1. 一句话
 

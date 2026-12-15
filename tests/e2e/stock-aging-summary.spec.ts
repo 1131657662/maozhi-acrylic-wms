@@ -1,4 +1,4 @@
-﻿import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { expect, type Page } from '@playwright/test';
 import { tonnes, webStockQueryListSchema, WEB_LIST_VIEW_SCHEMA_VERSION, type WebStockRow } from '@wms/contracts';
 import { test } from './list-test';
@@ -111,36 +111,62 @@ test('库龄明细五档与未知单列，调整后库龄和本页合计同步�
 });
 
 test('合计行跟随列显隐、重排、宽度和固定列；其他列表没有合计行', async ({ page }) => {
-  const saved = await page.request.put('/api/v1/me/list-preferences/stock', {
-    headers: { Origin: E2E_WEB_ORIGIN },
-    data: {
-      schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
-      columns: {
-        pending: { show: false },
-        available: { order: 1 },
-        weightGrams: { order: 2, width: 220 },
-        packages: { order: 3 },
+  // T33/T30-F6 隔离：先读取原偏好；用例结束或失败时恢复原偏好/删除保存行，避免污染后续 spec。
+  const originalResponse = await page.request.get('/api/v1/me/list-preferences/stock');
+  expect(originalResponse.status()).toBe(200);
+  const original = (
+    (await originalResponse.json()) as {
+      data: { schemaVersion: number; columns: Record<string, unknown>; updatedAt: string | null };
+    }
+  ).data;
+  try {
+    const saved = await page.request.put('/api/v1/me/list-preferences/stock', {
+      headers: { Origin: E2E_WEB_ORIGIN },
+      data: {
+        schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
+        columns: {
+          pending: { show: false },
+          available: { order: 1 },
+          weightGrams: { order: 2, width: 220 },
+          packages: { order: 3 },
+        },
       },
-    },
-  });
-  expect(saved.status()).toBe(200);
-  await page.goto('/stock/query');
-  await expect(summary(page, 'productName')).toHaveText('当前页合计');
-  await expect(summary(page, 'pending')).toHaveCount(0);
-  await assertAlignment(page);
-  await resizeColumn(page, 'weightGrams', 40);
-  await assertAlignment(page);
-  await page
-    .getByTestId('stock-list')
-    .locator('.ant-table-body')
-    .evaluate((body) => {
-      body.scrollLeft = body.scrollWidth;
     });
-  await assertAlignment(page);
-  // P8-L 起入库/出库列表有“本页合计”行；这里改用没有合计行的操作记录列表验证不全局渲染。
-  await page.goto('/audit');
-  await expect(page.getByRole('table').first()).toBeVisible();
-  await expect(page.locator('.ant-table-summary')).toHaveCount(0);
+    expect(saved.status()).toBe(200);
+    await page.goto('/stock/query');
+    await expect(summary(page, 'productName')).toHaveText('当前页合计');
+    await expect(summary(page, 'pending')).toHaveCount(0);
+    await assertAlignment(page);
+    await resizeColumn(page, 'weightGrams', 40);
+    await assertAlignment(page);
+    await page
+      .getByTestId('stock-list')
+      .locator('.ant-table-body')
+      .evaluate((body) => {
+        body.scrollLeft = body.scrollWidth;
+      });
+    await assertAlignment(page);
+    // P8-L 起入库/出库列表有“本页合计”行；这里改用没有合计行的操作记录列表验证不全局渲染。
+    await page.goto('/audit');
+    await expect(page.getByRole('table').first()).toBeVisible();
+    await expect(page.locator('.ant-table-summary')).toHaveCount(0);
+  } finally {
+    if (original.updatedAt === null) {
+      // 原本没有保存偏好：删除本次写入，恢复为「无保存行」。
+      const db = e2eDatabase();
+      try {
+        await db.run("DELETE FROM user_list_preferences WHERE user_id='owner' AND list_kind='stock'");
+      } finally {
+        await db.close();
+      }
+    } else {
+      const restored = await page.request.put('/api/v1/me/list-preferences/stock', {
+        headers: { Origin: E2E_WEB_ORIGIN },
+        data: { schemaVersion: original.schemaVersion, columns: original.columns },
+      });
+      expect(restored.status()).toBe(200);
+    }
+  }
 });
 
 test('空页合计缺值显示破折号，分页切换仅合计当前页', async ({ page }) => {
@@ -158,4 +184,3 @@ test('空页合计缺值显示破折号，分页切换仅合计当前页', async
   const data = webStockQueryListSchema.parse((await (await response).json()).data);
   await assertTotals(page, data.items);
 });
-

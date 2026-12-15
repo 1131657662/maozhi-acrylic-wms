@@ -16,6 +16,7 @@ import { STOCK_AS_OF_SOURCE_NOTE } from '../../apps/api/src/features/stock/as-of
 import { test } from './list-test';
 import { e2eDatabase, post } from './inventory-helpers';
 import { chooseOwner } from './owner-filter-helpers';
+import { insertStockCell, stockTable } from '../../scripts/stock-fixture';
 
 const DAY_MS = 86_400_000;
 
@@ -312,6 +313,61 @@ function allCellText(book: ExcelJS.Workbook): string {
   return values.join('\n');
 }
 
+/**
+ * 分仓明细数据行（T12 回读口径：表头在第 8 行、数据从第 9 行起，跳过合计行）。
+ * ExcelJS 的 col 是 1-based；这里把表头文本直接映射为列号，避免 indexOf + 1 的 off-by-one 错列。
+ */
+function warehouseRows(book: ExcelJS.Workbook): { name: string; model: string; packages: string; weight: string }[] {
+  const sheet = book.getWorksheet('分仓明细');
+  if (!sheet) return [];
+  const columns: Record<string, number> = {};
+  sheet.getRow(8).eachCell((cell, col) => {
+    columns[cell.text] = col;
+  });
+  const nameCol = columns['品名'];
+  const modelCol = columns['型号'];
+  const packagesCol = columns['包数'];
+  const weightCol = columns['重量（吨）'];
+  if (!nameCol || !modelCol || !packagesCol || !weightCol) return [];
+  const list: { name: string; model: string; packages: string; weight: string }[] = [];
+  for (let r = 9; r <= sheet.rowCount; r += 1) {
+    const row = sheet.getRow(r);
+    const name = row.getCell(nameCol).text;
+    if (!name) continue;
+    // 包数/重量是数值单元格：ExcelJS 的 cell.text 不套 numFmt，重量按 4 位小数回读验证。
+    const packagesValue = row.getCell(packagesCol).value;
+    const weightValue = row.getCell(weightCol).value;
+    list.push({
+      name,
+      model: row.getCell(modelCol).text,
+      packages: typeof packagesValue === 'number' ? String(packagesValue) : row.getCell(packagesCol).text,
+      weight: typeof weightValue === 'number' ? weightValue.toFixed(4) : row.getCell(weightCol).text,
+    });
+  }
+  return list;
+}
+
+/** 只建档、不写流水：用于「有效但无余额」与「仅待确认」的商品夹具。 */
+async function seedProductOnly(
+  ownerCode: string,
+  name: string,
+  model: string | null,
+  externalCode: string | null,
+): Promise<string> {
+  const db = e2eDatabase();
+  try {
+    const code = `ASOF-P-${randomUUID().slice(0, 8)}`;
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
+      VALUES(?,UUID(),?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,?,?,0)`,
+      [code, ownerCode, name, model, externalCode],
+    );
+    return code;
+  } finally {
+    await db.close();
+  }
+}
+
 test('截止库存范围写 URL：刷新与浏览器返回恢复同一范围，非法层与未来日期明确提示并禁导出', async ({ page }) => {
   const today = shanghaiToday();
   const mid = shiftDay(previousMonthEnd(today), -5);
@@ -577,8 +633,14 @@ test('导出范围与页头一致：页头显示货主数与行数，单家只�
     await headerLabel(page, 2, 2);
     await expect(page.getByTestId('as-of-range-line')).toContainText('2 家货主 · 全部 2 行');
 
-    // 页头一键导出仍是当前有效全筛选。
-    const all = await download(page, () => page.getByTestId('as-of-export-primary').click());
+    // D3 严格：关闭单家预览后，再点页头主导出先重开范围预览确认（不直接下载全部货主）。
+    await expect(page.getByTestId('as-of-reconfirm-note')).toBeVisible();
+    await page.getByTestId('as-of-export-primary').click();
+    const confirm = page.getByTestId('as-of-export-dialog');
+    await expect(confirm).toBeVisible();
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('2 行');
+    // 确认范围后仍是当前有效全筛选。
+    const all = await download(page, () => page.getByTestId('as-of-export-download').click());
     expect(all.name).toContain('多货主');
     const allBook = await workbook(all.path);
     const allText = allCellText(allBook);
@@ -1185,6 +1247,946 @@ test('F-04R 筛选两行：1440/1280 两行内、包/吨输入框可用宽度，
     await expect(page.getByTestId('as-of-export-range')).toContainText(STOCK_AS_OF_SOURCE_NOTE);
     const dialogText = await dialog.innerText();
     expect(dialogText.split(STOCK_AS_OF_SOURCE_NOTE).length - 1).toBe(1);
+    await closeDialog(page);
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 型号候选：来自服务端 model-options，按日期/货主/仓库联动，片段搜索与精确商品（003 不命中 1003）', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -16);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-MODEL', name: '截止候选货主' };
+  const other: SeedOwner = { code: 'ASOF-OWNER-MODEL-B', name: '截止候选他家货主' };
+  const context = await seedAndClose([
+    {
+      name: '截止候选商品甲',
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      model: 'ASOF-M-003',
+      externalCode: '003',
+      ownerCode: owner.code,
+      ownerName: owner.name,
+    },
+    {
+      name: '截止候选商品乙',
+      packages: 3,
+      tonnes: '0.9075',
+      effectiveDate: mid,
+      model: 'ASOF-M-1003',
+      externalCode: '1003',
+      ownerCode: owner.code,
+      ownerName: owner.name,
+    },
+    {
+      name: '截止候选他家商品',
+      packages: 4,
+      tonnes: '1.2100',
+      effectiveDate: mid,
+      model: 'ASOF-M-OTHER',
+      externalCode: '003X',
+      ownerCode: other.code,
+      ownerName: other.name,
+      warehouseCode: 'ASOF-WH-MODEL',
+      warehouseName: '候选他家仓',
+    },
+  ]);
+  const productA = context.products.find((item) => item.name === '截止候选商品甲')!.code;
+  const productB = context.products.find((item) => item.name === '截止候选商品乙')!.code;
+  let receiptId: string | undefined;
+  try {
+    // 仅出现在待确认入库（截止日尚未入账）的商品：候选列出并标注「仅待确认」，不伪造库存。
+    const pendingCode = await seedProductOnly(owner.code, '截止候选待确认商品', 'ASOF-M-PEND', '0099');
+    context.products.push({ code: pendingCode, name: '截止候选待确认商品' });
+    const receipt = await post(page, '/inbound', {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: owner.code,
+      businessDate: mid,
+      lines: [{ productCode: pendingCode, packages: 1, weightGrams: 302500 }],
+    });
+    expect(receipt.status()).toBe(200);
+    receiptId = ((await receipt.json()).data as { id: string }).id;
+
+    const candidateRequests: URL[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === '/api/v1/stock/as-of/model-options') candidateRequests.push(url);
+    });
+    await openPage(page, `?date=${mid}&owner=${owner.code}&warehouseCodes=DEMO-WH`);
+    await expect.poll(() => candidateRequests.length).toBeGreaterThan(0);
+    const first = candidateRequests[candidateRequests.length - 1]!;
+    expect(first.searchParams.get('date')).toBe(mid);
+    expect(first.searchParams.get('owner')).toBe(owner.code);
+    expect(first.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(first.searchParams.get('basis')).toBe('auto');
+
+    const picker = page.getByRole('combobox', { name: '型号候选' });
+    await picker.click();
+    const visibleOptions = page.locator('.ant-select-dropdown:visible .ant-select-item-option');
+    const optionA = visibleOptions.filter({ hasText: '截止候选商品甲' });
+    await expect(optionA).toContainText('ASOF-M-003');
+    await expect(optionA).toContainText('编码 003');
+    await expect(optionA).toContainText('截止候选货主');
+    await expect(optionA).toContainText('1 个仓库');
+    await expect(optionA).toContainText('2 包 / 0.6050 吨');
+    const pendingOption = visibleOptions.filter({ hasText: '截止候选待确认商品' });
+    await expect(pendingOption).toContainText('ASOF-M-PEND');
+    await expect(pendingOption).toContainText('仅待确认');
+    await expect(pendingOption).toContainText('0 包 / 0.0000 吨');
+    // 联动：当前货主/仓库之外的商品不进入候选。
+    await expect(visibleOptions.filter({ hasText: '截止候选他家商品' })).toHaveCount(0);
+
+    // 片段搜索：003 同时命中 003 与 1003，由用户选真实那款；应用后按精确商品过滤。
+    await picker.fill('003');
+    await expect(visibleOptions.filter({ hasText: '截止候选商品乙' })).toContainText('ASOF-M-1003');
+    const option003 = visibleOptions.filter({ hasText: 'ASOF-M-003' });
+    await expect(option003).toContainText('编码 003');
+    await option003.click();
+    // T28：tag 以「货主+商品」身份展示货主/型号/业务编码，避免同款跨货主丢失身份。
+    // 仅真正可见的真实标签：排除 AntD 响应式测量用的 aria-hidden/opacity:0 隐藏项。
+    const visibleTags = page
+      .locator('xpath=//*[@data-testid="as-of-model-tag" and not(ancestor::*[@aria-hidden="true"])]')
+      .filter({ visible: true });
+    const tag003 = visibleTags.filter({ hasText: 'ASOF-M-003' });
+    await expect(tag003).toHaveText('截止候选货主 · ASOF-M-003 · 003');
+    // 清空：候选选择器的清空不影响已生效条件。
+    await expect(tag003).toBeVisible();
+    await page.getByTestId('as-of-model-clear').click();
+    await expect(visibleTags).toHaveCount(0);
+    await picker.click();
+    await picker.fill('003');
+    await option003.click();
+    await page.keyboard.press('Escape');
+    const firstQuery = page.waitForResponse(
+      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.has('ownerProducts'),
+    );
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    const productUrl = new URL((await firstQuery).url());
+    expect(productUrl.searchParams.get('ownerProducts')).toBe(JSON.stringify([[owner.code, productA]]));
+    // T28：型号候选按「货主+商品」成对应用，不再用裸 productCodes 造成同款跨货主混入。
+    expect(productUrl.searchParams.has('productCodes')).toBe(false);
+    expect(productUrl.searchParams.get('keyword')).toBeNull();
+    await expect(page.getByTestId('as-of-table')).toContainText('截止候选商品甲');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('截止候选商品乙');
+    await expect(page.getByTestId('as-of-chips')).toContainText('已选货主商品 截止候选货主 · ASOF-M-003 · 003');
+
+    // 清掉精确商品 chip 后改选 1003：只返回 1003，不带回 003。
+    await page
+      .getByTestId('as-of-chips')
+      .locator('.ant-tag')
+      .filter({ hasText: '已选货主商品' })
+      .locator('.anticon-close')
+      .click();
+    await expect.poll(() => new URL(page.url()).searchParams.has('ownerProducts')).toBe(false);
+    await picker.click();
+    await picker.fill('1003');
+    const option1003 = page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: 'ASOF-M-1003' });
+    await expect(option1003).toContainText('编码 1003');
+    await option1003.click();
+    await page.keyboard.press('Escape');
+    const secondQuery = page.waitForResponse(
+      (res) =>
+        isAsOf(res.url()) && new URL(res.url()).searchParams.get('ownerProducts') === JSON.stringify([[owner.code, productB]]),
+    );
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await secondQuery;
+    await expect(page.getByTestId('as-of-table')).toContainText('截止候选商品乙');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('截止候选商品甲');
+  } finally {
+    await cleanupSeed(context, { receiptIds: receiptId ? [receiptId] : [] });
+  }
+});
+
+test('P19 T28 F-DR-03/04：型号候选弹层可读、1003 无候选不误列已选、货主+商品 ownerProducts 精确应用', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -24);
+  const ownerA: SeedOwner = { code: 'ASOF-OWNER-OC-A', name: '候选货主甲' };
+  const ownerB: SeedOwner = { code: 'ASOF-OWNER-OC-B', name: '候选货主乙' };
+  const context = await seedAndClose([
+    {
+      name: '跨货主同款',
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      model: 'ASOF-OC-M',
+      externalCode: '777',
+      ownerCode: ownerA.code,
+      ownerName: ownerA.name,
+    },
+  ]);
+  const productCode = context.products[0]!.code;
+  // 历史同码跨货主流水（同一 productCode 属于货主甲，但货主乙也有该商品流水）：候选不得按 productCode 折叠。
+  const seedDb = e2eDatabase();
+  try {
+    const second = await seedAsOf(seedDb, [
+      {
+        code: productCode,
+        name: '跨货主同款',
+        packages: 3,
+        tonnes: '0.9075',
+        effectiveDate: mid,
+        ownerCode: ownerB.code,
+        ownerName: ownerB.name,
+      },
+    ]);
+    for (const code of second.owners) if (!context.owners.includes(code)) context.owners.push(code);
+    for (const code of second.warehouses) if (!context.warehouses.includes(code)) context.warehouses.push(code);
+    for (const product of second.products)
+      if (!context.products.some((item) => item.code === product.code)) context.products.push(product);
+  } finally {
+    await seedDb.close();
+  }
+  try {
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}&warehouseCodes=DEMO-WH`);
+    const picker = page.getByRole('combobox', { name: '型号候选' });
+    const visibleOptions = page.locator('.ant-select-dropdown:visible .ant-select-item-option');
+    const optionA = visibleOptions.filter({ hasText: '候选货主甲' });
+    const optionB = visibleOptions.filter({ hasText: '候选货主乙' });
+
+    // 同款跨货主返回两个候选（不按 productCode 折叠），均显示品名/型号/业务编码/货主/仓库数/包吨。
+    await picker.click();
+    await expect(visibleOptions).toHaveCount(2);
+    await expect(optionA).toContainText('跨货主同款');
+    await expect(optionA).toContainText('ASOF-OC-M');
+    await expect(optionA).toContainText('编码 777');
+    await expect(optionA).toContainText('1 个仓库');
+    await expect(optionA).toContainText('2 包 / 0.6050 吨');
+    await expect(optionB).toContainText('跨货主同款');
+    await expect(optionB).toContainText('ASOF-OC-M');
+    await expect(optionB).toContainText('编码 777');
+    await expect(optionB).toContainText('1 个仓库');
+    await expect(optionB).toContainText('3 包 / 0.9075 吨');
+
+    // F-DR-03：1440/1280 弹层宽于字段且候选内容不被 nowrap/窄容器裁切（完整落在弹层与视口内）。
+    // 全量负载下弹层/布局会在点击后异步完成（rc-trigger 定位与入场动画）；单次 evaluate 可能读到
+    // 弹层/选项尚未就位的瞬间（T10 L3：layout.popup=null）。用 expect.poll 等布局达到稳定有效状态，
+    // 再对捕获的布局做原业务断言（不放宽阈值）。
+    const readLayout = () =>
+      page.evaluate(() => {
+        const options = [
+          ...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-testid="as-of-model-option"]'),
+        ].filter((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        }) as HTMLElement[];
+        let popup: HTMLElement | null = null;
+        for (const option of options) {
+          let node = option.parentElement;
+          while (node) {
+            if (node.classList.contains('ant-select-dropdown')) {
+              const box = node.getBoundingClientRect();
+              if (box.width > 0) {
+                popup = node as HTMLElement;
+                break;
+              }
+            }
+            node = node.parentElement;
+          }
+          if (popup) break;
+        }
+        const rect = popup?.getBoundingClientRect();
+        return {
+          viewport: window.innerWidth,
+          popup: rect ? { left: rect.left, right: rect.right, width: rect.width } : null,
+          options: options.map((option) => {
+            const content = (option.closest('.ant-select-item-option-content') as HTMLElement | null) ?? option;
+            const optionBox =
+              (option.closest('.ant-select-item-option') as HTMLElement | null)?.getBoundingClientRect() ??
+              option.getBoundingClientRect();
+            const box = option.getBoundingClientRect();
+            const textBoxes = [...option.querySelectorAll('span')].map((node) => node.getBoundingClientRect());
+            return {
+              optionLeft: optionBox.left,
+              optionRight: optionBox.right,
+              contentClient: content.clientWidth,
+              contentScroll: content.scrollWidth,
+              left: box.left,
+              right: box.right,
+              minTextLeft: Math.min(...textBoxes.map((item) => item.left)),
+              maxTextRight: Math.max(...textBoxes.map((item) => item.right)),
+            };
+          }),
+        };
+      });
+    type CandidateLayout = Awaited<ReturnType<typeof readLayout>>;
+    const layoutValid = (layout: CandidateLayout | null): boolean => {
+      if (!layout?.popup || layout.options.length !== 2) return false;
+      if (layout.popup.width < 400 || layout.popup.left < 0 || layout.popup.right > layout.viewport) return false;
+      return layout.options.every(
+        (item) =>
+          item.contentScroll <= item.contentClient + 1 &&
+          item.left >= item.optionLeft - 1 &&
+          item.right <= item.optionRight + 1 &&
+          item.minTextLeft >= item.optionLeft - 1 &&
+          item.maxTextRight <= item.optionRight + 1,
+      );
+    };
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+      await picker.click();
+      await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
+      await expect(page.locator('[data-testid="as-of-model-option"]:visible')).toHaveCount(2);
+      let layout: CandidateLayout | null = null;
+      await expect
+        .poll(
+          async () => {
+            layout = await readLayout();
+            return layoutValid(layout);
+          },
+          { timeout: 15_000, message: '截止型号候选弹层应稳定可读（宽≥400、不出视口、选项内容不裁切）' },
+        )
+        .toBe(true);
+      // 保留原业务断言：对已达到稳定有效状态的布局快照再断言。
+      expect(layout).not.toBeNull();
+      expect(layout!.popup).not.toBeNull();
+      expect(layout!.popup!.width).toBeGreaterThanOrEqual(400);
+      expect(layout!.popup!.left).toBeGreaterThanOrEqual(0);
+      expect(layout!.popup!.right).toBeLessThanOrEqual(layout!.viewport);
+      expect(layout!.options).toHaveLength(2);
+      for (const item of layout!.options) {
+        expect(item.contentScroll).toBeLessThanOrEqual(item.contentClient + 1);
+        expect(item.left).toBeGreaterThanOrEqual(item.optionLeft - 1);
+        expect(item.right).toBeLessThanOrEqual(item.optionRight + 1);
+        expect(item.minTextLeft).toBeGreaterThanOrEqual(item.optionLeft - 1);
+        expect(item.maxTextRight).toBeLessThanOrEqual(item.optionRight + 1);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 960 });
+
+    // 选择货主甲的「跨货主同款」：tag 显示货主/型号/业务编码。
+    await picker.click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toBeVisible();
+    await optionA.click();
+    const visibleTags = page.locator('[data-testid="as-of-model-tag"]:visible');
+    const tag = visibleTags.filter({ hasText: 'ASOF-OC-M' });
+    await expect(tag).toHaveText('候选货主甲 · ASOF-OC-M · 777');
+
+    // F-DR-03：搜 1003 无候选时，不把已选商品误列为候选；已选只在输入框保留并与候选区分。
+    await picker.fill('1003');
+    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveCount(0);
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('没有匹配的候选商品');
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('已选商品保留在输入框，不列为候选');
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('候选 0 款 · 已选 1 款');
+    await expect(tag).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+
+    // 草稿守卫：仅选候选未查询仍禁下载；查询应用后按 ownerProducts 精确成对（不带货主乙的同一商品）。
+    await expect(page.getByTestId('as-of-draft-warning')).toBeVisible();
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('ownerProducts'))
+      .toBe(JSON.stringify([[ownerA.code, productCode]]));
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主甲');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('候选货主乙');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
+    await expect(page.getByTestId('as-of-chips')).toContainText('已选货主商品 候选货主甲 · ASOF-OC-M · 777');
+
+    // 再选货主乙（同一 productCode，不按商品码折叠）：已选 2 项，按成对 ownerProducts 同时保留两行。
+    await picker.click();
+    await picker.fill('777');
+    await optionB.click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('已选 2 款');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    // 关闭下拉后：至少 1 个真实标签可见（货主·型号·业务编码），溢出占位为真实文本而非误导 fallback。
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toContainText('候选货主');
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveText('+1 项已选');
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await expect
+      .poll(() =>
+        JSON.parse(new URL(page.url()).searchParams.get('ownerProducts') ?? '[]')
+          .map((pair: string[]) => pair.join(' / '))
+          .sort(),
+      )
+      .toEqual([`${ownerA.code} / ${productCode}`, `${ownerB.code} / ${productCode}`].sort());
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主甲');
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主乙');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('1.5125 吨');
+    // 查询应用后：真实标签仍可见（不被隐藏测量元素干扰）。
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveText('+1 项已选');
+
+    // 刷新后 URL/筛选保留 ownerProducts，tag 仍可解析货主/型号。
+    const reloaded = page.waitForResponse(
+      (res) => isAsOf(res.url()) && new URL(res.url()).searchParams.has('ownerProducts'),
+    );
+    await page.reload();
+    const again = new URL((await reloaded).url());
+    expect(
+      JSON.parse(again.searchParams.get('ownerProducts') ?? '[]')
+        .map((pair: string[]) => pair.join(' / '))
+        .sort(),
+    ).toEqual([`${ownerA.code} / ${productCode}`, `${ownerB.code} / ${productCode}`].sort());
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveCount(1);
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toContainText('候选货主');
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveText('+1 项已选');
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+
+    // 清空已选货主商品后只选货主乙：tag 显示货主乙/型号，结果只含货主乙一行（成对不笛卡尔）。
+    await page
+      .getByTestId('as-of-chips')
+      .locator('.ant-tag')
+      .filter({ hasText: '已选货主商品' })
+      .locator('.anticon-close')
+      .click();
+    await expect.poll(() => new URL(page.url()).searchParams.has('ownerProducts')).toBe(false);
+    await picker.click();
+    await picker.fill('777');
+    await optionB.click();
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText('候选货主乙 · ASOF-OC-M · 777');
+    await expect(page.getByTestId('as-of-model-tag-rest')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    await page.getByRole('button', { name: /^查\s*询$/ }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('ownerProducts'))
+      .toBe(JSON.stringify([[ownerB.code, productCode]]));
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(1);
+    await expect(page.getByTestId('as-of-table')).toContainText('候选货主乙');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('候选货主甲');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9075 吨');
+    await expect(visibleTags.filter({ hasText: 'ASOF-OC-M' })).toHaveText('候选货主乙 · ASOF-OC-M · 777');
+
+    // 旧 productCodes URL 兼容：仍按商品精确过滤（同一商品两货主两行），不被 ownerProducts 取代。
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}&productCodes=${encodeURIComponent(productCode)}`);
+    await expect(page.getByTestId('as-of-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
+    await expect(page.getByTestId('as-of-chips')).toContainText('精确商品');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('1.5125 吨');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 按已选查截止：cells 精确保留并先只读核对，无余额/失效分列，刷新不扩大', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -17);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-CELLS', name: '截止组合货主' };
+  const context = await seedAndClose([
+    {
+      name: '截止组合商品甲',
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      ownerCode: owner.code,
+      ownerName: owner.name,
+      warehouseCode: 'ASOF-CELLS-A',
+      warehouseName: '组合仓甲',
+    },
+    {
+      name: '截止组合商品乙',
+      packages: 3,
+      tonnes: '0.9075',
+      effectiveDate: mid,
+      ownerCode: owner.code,
+      ownerName: owner.name,
+      warehouseCode: 'ASOF-CELLS-B',
+      warehouseName: '组合仓乙',
+    },
+    {
+      name: '截止组合商品丙',
+      packages: 1,
+      tonnes: '0.3025',
+      effectiveDate: mid,
+      ownerCode: owner.code,
+      ownerName: owner.name,
+      warehouseCode: 'ASOF-CELLS-A',
+      warehouseName: '组合仓甲',
+    },
+  ]);
+  const codeA = context.products.find((item) => item.name === '截止组合商品甲')!.code;
+  const codeB = context.products.find((item) => item.name === '截止组合商品乙')!.code;
+  try {
+    const noBalanceCode = await seedProductOnly(owner.code, '截止组合无余额商品', 'ASOF-CELLS-NOBAL', '0091');
+    context.products.push({ code: noBalanceCode, name: '截止组合无余额商品' });
+
+    const cells = JSON.stringify([
+      [owner.code, 'ASOF-CELLS-A', codeA],
+      [owner.code, 'ASOF-CELLS-B', codeB],
+    ]);
+    const url = await openPage(page, `?date=${mid}&owner=${owner.code}&from=selection&cells=${encodeURIComponent(cells)}`);
+    expect(url.searchParams.get('from')).toBe('selection');
+    expect(url.searchParams.get('cells')).toBe(cells);
+    await expect(page.getByTestId('as-of-source-line')).toContainText('已选商品组合');
+    await expect(page.getByTestId('as-of-selection-note')).toContainText('来自已选 2 个仓库商品组合');
+    await expect(page.getByTestId('as-of-cells-summary')).toContainText('已选组合 2 个 · 命中 2 个');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('1.5125 吨');
+    const rows = page.getByTestId('as-of-table').locator('tbody tr[data-row-key]');
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('as-of-table')).toContainText('截止组合商品甲');
+    await expect(page.getByTestId('as-of-table')).toContainText('截止组合商品乙');
+    await expect(page.getByTestId('as-of-table')).not.toContainText('截止组合商品丙');
+
+    // 只读核对：页头点击先开范围预览（不直接下载），弹窗同来源说明；下载只含所选组合。
+    await page.getByTestId('as-of-export-primary').click();
+    const dialog = page.getByTestId('as-of-export-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('as-of-export-selection-note')).toContainText('来自已选 2 个仓库商品组合');
+    await expect(page.getByTestId('as-of-export-source')).toContainText('已选商品组合');
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('2 行');
+    const file = await download(page, () => page.getByTestId('as-of-export-download').click());
+    const names = warehouseRows(await workbook(file.path))
+      .map((row) => row.name)
+      .sort();
+    expect(names).toEqual(['截止组合商品甲', '截止组合商品乙'].sort());
+    expect(names).not.toContain('截止组合商品丙');
+
+    // 刷新仍保留 cells/from，不扩大为全部商品。
+    const reloaded = page.waitForResponse((res) => isAsOf(res.url()) && new URL(res.url()).searchParams.has('cells'));
+    await page.reload();
+    const again = new URL((await reloaded).url());
+    expect(again.searchParams.get('cells')).toBe(cells);
+    expect(again.searchParams.get('from')).toBe('selection');
+    await expect(page.getByTestId('as-of-selection-note')).toContainText('来自已选 2 个仓库商品组合');
+
+    // 有效但无余额的组合：列「无余额行」，只读确认后按实际返回行导出，不伪造 0 行。
+    const noBalanceCells = JSON.stringify([
+      [owner.code, 'ASOF-CELLS-A', codeA],
+      [owner.code, 'ASOF-CELLS-A', noBalanceCode],
+    ]);
+    await openPage(page, `?date=${mid}&owner=${owner.code}&from=selection&cells=${encodeURIComponent(noBalanceCells)}`);
+    await expect(page.getByTestId('as-of-cells-summary')).toContainText('已选组合 2 个 · 命中 1 个 · 无余额行 1 个');
+    await expect(page.getByTestId('as-of-cells-no-balance')).toContainText('没有余额行');
+    await expect(page.getByTestId('as-of-cells-no-balance')).toContainText('仅包含实际返回行');
+    await expect(rows).toHaveCount(1);
+    await page.getByTestId('as-of-export-primary').click();
+    await expect(page.getByTestId('as-of-export-dialog')).toBeVisible();
+    await expect(page.getByTestId('as-of-export-cells-no-balance')).toContainText('没有余额行');
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('1 行');
+    const noBalanceFile = await download(page, () => page.getByTestId('as-of-export-download').click());
+    const noBalanceNames = warehouseRows(await workbook(noBalanceFile.path)).map((row) => row.name);
+    expect(noBalanceNames).toEqual(['截止组合商品甲']);
+    expect(noBalanceNames).not.toContain('截止组合无余额商品');
+
+    // 失效组合（不存在/无权）：条件失效并禁用全部下载，不扩范围；显式移除后才恢复。
+    const absentCells = JSON.stringify([[owner.code, 'ASOF-CELLS-A', 'ASOF-MISSING-P19']]);
+    await openPage(page, `?date=${mid}&owner=${owner.code}&from=selection&cells=${encodeURIComponent(absentCells)}`);
+    await expect(page.getByTestId('as-of-cells-absent')).toContainText('已失效');
+    await expect(page.getByTestId('as-of-cells-summary')).toContainText('已选组合 1 个 · 命中 0 个');
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    await expect(page.getByTestId('as-of-export-preview-open')).toBeDisabled();
+    await page.getByTestId('as-of-cells-absent-retry').click();
+    await expect.poll(() => new URL(page.url()).searchParams.has('cells')).toBe(false);
+    await expect.poll(() => new URL(page.url()).searchParams.has('from')).toBe(false);
+    await expect(page.getByTestId('as-of-cells-absent')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-table')).toContainText('截止组合商品丙');
+
+    // 来源是已选却没有 cells：条件失效，不静默退回全量。
+    await page.goto(`/stock/as-of?date=${mid}&owner=${owner.code}&from=selection`);
+    await expect(page.getByTestId('as-of-invalid')).toContainText('已选组合');
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 筛选草稿守卫：未查询禁预览/导出/单家，恢复原值或查询+预览同版后开放；加载与失败同样禁下载', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -19);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-DRAFT', name: '截止草稿货主' };
+  const context = await seedAndClose([
+    { name: '截止草稿商品甲', packages: 2, tonnes: '0.6050', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+    { name: '截止草稿商品乙', packages: 1, tonnes: '0.3025', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+  ]);
+  try {
+    await openPage(page, `?date=${mid}&owner=${owner.code}`);
+    await headerLabel(page, 1, 2);
+    const keyword = page.getByLabel('关键词');
+    const exportAction = page.getByTestId('as-of-summary-table').getByText('导出该货主');
+
+    // 修改筛选但未点查询：提示先查询，全部下载入口禁用（页头、预览、行内单家）。
+    await keyword.fill('甲');
+    await expect(page.getByTestId('as-of-draft-warning')).toContainText('条件已变更，请先查询');
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    await expect(page.getByTestId('as-of-export-preview-open')).toBeDisabled();
+    await expect(exportAction).toHaveAttribute('aria-disabled', 'true');
+
+    // 恢复原值：草稿消失，入口恢复。
+    await keyword.fill('');
+    await expect(page.getByTestId('as-of-draft-warning')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-export-primary')).toBeEnabled();
+    await expect(page.getByTestId('as-of-export-preview-open')).toBeEnabled();
+    await expect(exportAction).toHaveAttribute('aria-disabled', 'false');
+
+    // 加载中：查询未返回前禁下载。
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const isAsOfQuery = (url: URL) => url.pathname === '/api/v1/stock/as-of';
+    await page.route(isAsOfQuery, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await keyword.fill('乙');
+    const pending = submitQuery(page);
+    await expect(page.getByTestId('as-of-draft-warning')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    await expect(page.getByTestId('as-of-export-preview-open')).toBeDisabled();
+    release?.();
+    await pending;
+    await page.unroute(isAsOfQuery);
+    await headerLabel(page, 1, 1);
+    await expect(page.getByTestId('as-of-export-primary')).toBeEnabled();
+    await expect.poll(() => new URL(page.url()).searchParams.get('keyword')).toBe('乙');
+
+    // 查询失败：同样禁下载，重试后按新查询+新预览同版恢复。
+    await page.route(isAsOfQuery, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'TEST', message: '服务暂时不可用', data: null, traceId: 'draft-test' }),
+      }),
+    );
+    await keyword.fill('甲');
+    await submitQuery(page);
+    await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    await page.unroute(isAsOfQuery);
+    const retried = page.waitForResponse((res) => isAsOf(res.url()));
+    await page.getByRole('button', { name: '重试' }).click();
+    await retried;
+    await headerLabel(page, 1, 1);
+    await expect(page.getByTestId('as-of-export-primary')).toBeEnabled();
+    await expect.poll(() => new URL(page.url()).searchParams.get('keyword')).toBe('甲');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 同合计换明细：明细互换后旧令牌 409 提示重新核对，重新查询后按新版本下载', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -20);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-SWAP', name: '截止换明细货主' };
+  const context = await seedAndClose([
+    { name: '截止换明细商品甲', packages: 1, tonnes: '0.3000', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+    { name: '截止换明细商品乙', packages: 2, tonnes: '0.6000', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+  ]);
+  const codeA = context.products.find((item) => item.name === '截止换明细商品甲')!.code;
+  const codeB = context.products.find((item) => item.name === '截止换明细商品乙')!.code;
+  try {
+    await openPage(page, `?date=${mid}&owner=${owner.code}`);
+    await headerLabel(page, 1, 2);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9000 吨');
+    // 两款包数/吨数互换：合计仍 3 包 0.9000 吨，但明细内容已变 → 版本令牌必须失效。
+    const db = e2eDatabase();
+    try {
+      await db.run('UPDATE stock_journal SET packages_delta=2, tonnes_delta=? WHERE product_code=?', ['0.6000', codeA]);
+      await db.run('UPDATE stock_journal SET packages_delta=1, tonnes_delta=? WHERE product_code=?', ['0.3000', codeB]);
+    } finally {
+      await db.close();
+    }
+    await page.getByTestId('as-of-export-primary').click();
+    await expect(page.getByTestId('as-of-stale')).toBeVisible();
+    await expect(page.getByTestId('as-of-stale')).toContainText('条件已失效，请重新查询');
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    // 合计没变，仍必须重新核对后才能导出；失效态下结果区（KPI/明细）隐藏旧数据，只给重新查询引导。
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-table')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-stale-retry')).toBeVisible();
+
+    await page.getByTestId('as-of-stale-retry').click();
+    await expect(page.getByTestId('as-of-stale')).toHaveCount(0);
+    // 待重新查询与预览同版（导出入口重新可用）后再断言 KPI/明细。
+    await expect(page.getByTestId('as-of-export-primary')).toBeEnabled();
+    // 重新查询后再断言 KPI/明细恢复，合计仍是 0.9000 吨，但导出按新明细内容。
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.9000 吨');
+    await expect(page.getByTestId('as-of-table')).toBeVisible();
+    await headerLabel(page, 1, 2);
+    const file = await download(page, () => page.getByTestId('as-of-export-primary').click());
+    const rows = warehouseRows(await workbook(file.path));
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.name === '截止换明细商品甲')).toMatchObject({ packages: '2', weight: '0.6000' });
+    expect(rows.find((row) => row.name === '截止换明细商品乙')).toMatchObject({ packages: '1', weight: '0.3000' });
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 201 行同款：服务端全量分组预览/合计/文件名不依赖前端 200 行，分页不影响', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -18);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-201', name: '截止201货主' };
+  const productCode = `ASOF-201-${randomUUID().slice(0, 6)}`;
+  const productName = '截止201同款商品';
+  const warehouseCodes = Array.from({ length: 201 }, (_, index) => `ASOF201-WH-${String(index).padStart(3, '0')}`);
+  const warehouseNames = warehouseCodes.map((_, index) => `截止201仓 ${String(index + 1).padStart(3, '0')}`);
+  const db = e2eDatabase();
+  try {
+    await db.run(
+      `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
+      VALUES(?,?,1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+      [owner.code, owner.name],
+    );
+    await db.run(
+      `INSERT INTO master_warehouses(code,name,active,created_at,updated_at) VALUES ${warehouseCodes
+        .map(() => '(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))')
+        .join(',')}`,
+      warehouseCodes.flatMap((code, index) => [code, warehouseNames[index]]),
+    );
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,origin_kind,inventory_eligible,model,external_code,source_del_flag)
+      VALUES(?,UUID(),?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product','legacy',1,'ASOF-201','201X',0)`,
+      [productCode, owner.code, productName],
+    );
+    await db.run(
+      `INSERT INTO stock_journal(warehouse_code,owner_code,product_code,packages_delta,tonnes_delta,created_at,source_business_type,effective_date,effective_date_source)
+      VALUES ${warehouseCodes.map(() => "(?,'" + owner.code + "',?,1,'0.1000',UTC_TIMESTAMP(3),'as_of_fixture',?,'business_date')").join(',')}`,
+      warehouseCodes.flatMap((code) => [code, productCode, mid]),
+    );
+  } finally {
+    await db.close();
+  }
+  const context: SeedContext = {
+    products: [{ code: productCode, name: productName }],
+    owners: [owner.code],
+    warehouses: warehouseCodes,
+  };
+  try {
+    await openPage(page, `?date=${mid}&owner=${owner.code}`);
+    await headerLabel(page, 1, 201);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('20.1000 吨');
+    await expect(page.getByTestId('as-of-kpi-onHand-sub')).toHaveText('201 包');
+    await expect(page.getByTestId('as-of-kpi-scope-sub')).toHaveText('201 行库存 · 201 个仓库');
+
+    await page.getByTestId('as-of-export-preview-open').click();
+    const dialog = page.getByTestId('as-of-export-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('as-of-export-scope-counts')).toHaveText('1 家货主 · 201 个仓库');
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('201 行');
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('1 款');
+    await expect(page.getByTestId('as-of-export-filename')).toContainText('1款_201行');
+    // 对账汇总：1 个货主分组，商品数 1、库存行数 201（第 201 行同款也计入服务端全量分组）。
+    const reconRow = page
+      .getByTestId('as-of-export-preview-table')
+      .locator('tbody tr[data-row-key]')
+      .filter({ hasText: owner.name });
+    await expect(reconRow).toHaveCount(1);
+    await expect(reconRow.locator('td').nth(1)).toHaveText('1');
+    await expect(reconRow.locator('td').nth(2)).toHaveText('201');
+    await expect(reconRow.locator('td').nth(3)).toHaveText('201');
+
+    await dialog.getByTestId('as-of-export-sheets').getByText('商品汇总').click();
+    const productRow = page.getByTestId('as-of-export-preview-table').locator('tbody tr[data-row-key]');
+    await expect(productRow).toHaveCount(1);
+    await expect(productRow.locator('td').nth(1)).toHaveText('201X');
+    await expect(productRow.locator('td').nth(4)).toHaveText('201');
+    await expect(productRow.locator('td').nth(5)).toHaveText('201');
+    await expect(productRow.locator('td').nth(6)).toHaveText('20.1000');
+
+    await dialog.getByTestId('as-of-export-sheets').getByText('分仓明细').click();
+    await expect(page.getByTestId('as-of-export-preview-note')).toContainText('共 201 行');
+    await expect(page.getByTestId('as-of-export-preview-table').locator('tbody tr[data-row-key]')).toHaveCount(5);
+
+    const file = await download(page, () => page.getByTestId('as-of-export-download').click());
+    const book = await workbook(file.path);
+    const rows = warehouseRows(book);
+    expect(rows).toHaveLength(201);
+    expect(rows.filter((row) => row.name === productName)).toHaveLength(201);
+    // 回读校验：表头行 8、数据行 9+；品名/型号/包数/重量必须读自正确列（不是错位到型号/重量）。
+    expect(
+      rows.every(
+        (row) => row.name === productName && row.model === 'ASOF-201' && row.packages === '1' && row.weight === '0.1000',
+      ),
+    ).toBe(true);
+    const warehouse = book.getWorksheet('分仓明细')!;
+    expect(STOCK_AS_OF_WAREHOUSE_HEADERS.map((_, index) => warehouse.getRow(8).getCell(index + 1).text)).toEqual([
+      ...STOCK_AS_OF_WAREHOUSE_HEADERS,
+    ]);
+    expect(warehouse.getRow(warehouse.rowCount).getCell(1).text).toBe('全筛选合计');
+    const product = book.getWorksheet('商品汇总')!;
+    const productColumns: Record<string, number> = {};
+    product.getRow(8).eachCell((cell, col) => {
+      productColumns[cell.text] = col;
+    });
+    expect(product.getRow(9).getCell(productColumns['品名']!).text).toBe(productName);
+    expect(product.getRow(9).getCell(productColumns['型号']!).text).toBe('ASOF-201');
+    expect(product.getRow(9).getCell(productColumns['包数']!).text).toBe('201');
+    expect(product.getRow(9).getCell(productColumns['仓库数']!).text).toBe('201');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 单家再确认（D3 严格）：普通同范围一键导出保留；关闭单家预览后主导出先重开预览确认', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -21);
+  const ownerA: SeedOwner = { code: 'ASOF-OWNER-D3-A', name: '截止D3货主甲' };
+  const ownerB: SeedOwner = { code: 'ASOF-OWNER-D3-B', name: '截止D3货主乙' };
+  const context = await seedAndClose([
+    { name: '截止D3商品甲', packages: 2, tonnes: '0.6050', effectiveDate: mid, ownerCode: ownerA.code, ownerName: ownerA.name },
+    {
+      name: '截止D3商品乙',
+      packages: 3,
+      tonnes: '0.9075',
+      effectiveDate: mid,
+      ownerCode: ownerB.code,
+      ownerName: ownerB.name,
+      warehouseCode: 'ASOF-D3-WH2',
+      warehouseName: '截止D3二仓',
+    },
+  ]);
+  try {
+    await openPage(page, `?date=${mid}&owner=${ownerA.code},${ownerB.code}`);
+    await headerLabel(page, 2, 2);
+
+    // 普通未变更的同范围导出仍可一键完成（不弹预览）。
+    const direct = await download(page, () => page.getByTestId('as-of-export-primary').click());
+    expect(direct.name).toContain('多货主');
+    await expect(page.getByTestId('as-of-export-dialog')).toHaveCount(0);
+
+    // 单家预览只影响本次下载；关闭后再次点页头主导出必须先重开范围预览。
+    const dialog = await openDialog(page);
+    await dialog.getByTestId('as-of-export-scope').click();
+    await page.locator('.ant-select-item-option').filter({ hasText: ownerB.name }).first().click();
+    await expect(dialog.getByTestId('as-of-export-single-owner')).toContainText(ownerB.name);
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('1 行');
+    await closeDialog(page);
+    await expect(page.getByTestId('as-of-reconfirm-note')).toBeVisible();
+    await headerLabel(page, 2, 2);
+
+    await page.getByTestId('as-of-export-primary').click();
+    await expect(page.getByTestId('as-of-export-dialog')).toBeVisible();
+    await expect(page.getByTestId('as-of-export-scope')).toContainText('当前筛选全部（2 家）');
+    await expect(page.getByTestId('as-of-export-counts')).toContainText('2 行');
+    const all = await download(page, () => page.getByTestId('as-of-export-download').click());
+    expect(all.name).toContain('多货主');
+    const text = allCellText(await workbook(all.path));
+    expect(text).toContain(ownerA.name);
+    expect(text).toContain(ownerB.name);
+
+    // 确认同一范围后恢复普通一键导出。
+    await headerLabel(page, 2, 2);
+    const again = await download(page, () => page.getByTestId('as-of-export-primary').click());
+    expect(again.name).toContain('多货主');
+  } finally {
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 查询→截止真实来源链路：保留货主/仓库/关键词并加载同一范围，刷新仍恢复', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -22);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-LINK', name: '截止链路货主' };
+  const context = await seedAndClose([
+    { name: '截止链路商品', packages: 2, tonnes: '0.6050', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+  ]);
+  const productCode = context.products[0]!.code;
+  // 查询页读当前库存表（stock_aggregate/stock）；截止页读已入账流水，两者都造数才是真实来源链路。
+  const seedDb = e2eDatabase();
+  try {
+    await insertStockCell(seedDb, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: owner.code,
+      productCode,
+      packages: 2,
+      tonnes: '0.6050',
+    });
+  } finally {
+    await seedDb.close();
+  }
+  try {
+    // 查询页规范货主参数是 owner；旧 ownerCodes 不再静默忽略，列表接口显式 422（产品行为，不改）。
+    const legacyParam = await page.request.get(
+      `/api/v1/web/lists/stock?scope=inventory&ownerCodes=${encodeURIComponent(owner.code)}`,
+    );
+    expect(legacyParam.status()).toBe(422);
+    const legacyError = (await legacyParam.json()) as {
+      code?: string;
+      message?: string;
+      data?: { fields?: unknown[] };
+    };
+    expect(legacyError.code).toBe('VALIDATION_ERROR');
+    expect(legacyError.message).toContain('请求字段或格式不正确');
+    // 未知参数以校验错误字段明细显式拒绝（非静默忽略）；同范围规范 owner 参数为 200。
+    expect(legacyError.data?.fields?.length).toBeGreaterThan(0);
+    const canonicalParam = await page.request.get(
+      `/api/v1/web/lists/stock?scope=inventory&owner=${encodeURIComponent(owner.code)}`,
+    );
+    expect(canonicalParam.status()).toBe(200);
+    await page.goto(
+      `/stock/query?pageSize=20&owner=${encodeURIComponent(owner.code)}&warehouseCodes=DEMO-WH&keyword=${encodeURIComponent('链路')}`,
+    );
+    await expect(page.getByTestId('stock-list')).toContainText('截止链路商品');
+    const link = page.getByTestId('stock-as-of-link');
+    await expect(link).toBeVisible();
+    const href = new URL((await link.getAttribute('href')) ?? '', 'http://e2e.local');
+    expect(href.pathname).toBe('/stock/as-of');
+    expect(href.searchParams.get('ownerCodes') ?? href.searchParams.get('owner')).toBe(owner.code);
+    expect(href.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(href.searchParams.get('keyword')).toBe('链路');
+
+    const response = page.waitForResponse((res) => isAsOf(res.url()));
+    await link.click();
+    const requested = new URL((await response).url());
+    expect(new URL(page.url()).pathname).toBe('/stock/as-of');
+    expect(requested.searchParams.get('owner') ?? requested.searchParams.get('ownerCodes')).toBe(owner.code);
+    expect(requested.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(requested.searchParams.get('keyword')).toBe('链路');
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
+    await expect(page.getByTestId('as-of-table')).toContainText('截止链路商品');
+
+    // 刷新恢复同一范围，不会回到全量。
+    const reloaded = page.waitForResponse((res) => isAsOf(res.url()));
+    await page.reload();
+    const again = new URL((await reloaded).url());
+    expect(again.searchParams.get('owner') ?? again.searchParams.get('ownerCodes')).toBe(owner.code);
+    expect(again.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(again.searchParams.get('keyword')).toBe('链路');
+    await expect(page.getByTestId('as-of-table')).toContainText('截止链路商品');
+  } finally {
+    const cleanupDb = e2eDatabase();
+    try {
+      await cleanupDb.run(`DELETE FROM ${await stockTable(cleanupDb)} WHERE product_code=?`, [productCode]);
+    } finally {
+      await cleanupDb.close();
+    }
+    await cleanupSeed(context);
+  }
+});
+
+test('P19 批次转整款来源一致：页头/预览/单家入口显示同一 batchWarning 与范围说明', async ({ page }) => {
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -23);
+  const owner: SeedOwner = { code: 'ASOF-OWNER-BATCH', name: '截止整款货主' };
+  const context = await seedAndClose([
+    { name: '截止整款商品', packages: 2, tonnes: '0.6050', effectiveDate: mid, ownerCode: owner.code, ownerName: owner.name },
+  ]);
+  const productCode = context.products[0]!.code;
+  try {
+    await openPage(page, `?date=${mid}&owner=${owner.code}&product=${encodeURIComponent(productCode)}&from=batch`);
+    await headerLabel(page, 1, 1);
+    await expect(page.getByTestId('as-of-source-line')).toContainText('批次筛选');
+    await expect(page.getByTestId('as-of-batch-warning')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-scope-warning')).toBeVisible();
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
+
+    // 页头主导出先开范围预览，弹窗展示同一批次来源与整款提示。
+    await page.getByTestId('as-of-export-primary').click();
+    const dialog = page.getByTestId('as-of-export-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('as-of-export-batch-warning')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-export-source')).toContainText('批次筛选');
+    await expect(page.getByTestId('as-of-export-range')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-export-scope-warning')).toBeVisible();
+    await closeDialog(page);
+
+    // 行内单家入口预选该货主，并展示同一范围/批次提示。
+    await page.getByTestId('as-of-summary-table').getByText('导出该货主').click();
+    await expect(page.getByTestId('as-of-export-dialog')).toBeVisible();
+    await expect(page.getByTestId('as-of-export-batch-warning')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-export-source')).toContainText('批次筛选');
+    await expect(page.getByTestId('as-of-export-scope')).toContainText(owner.name);
+    await expect(page.getByTestId('as-of-export-single-owner')).toContainText(owner.name);
     await closeDialog(page);
   } finally {
     await cleanupSeed(context);

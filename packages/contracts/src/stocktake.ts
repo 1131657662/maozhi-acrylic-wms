@@ -12,6 +12,11 @@ export const inventoryLayerSchema = z.enum(['aggregate', 'bucket']);
  * 只在服务端分页前过滤明细返回行；整单统计与回写范围不受影响。
  */
 export const stocktakeReadingFilterSchema = z.enum(['all', 'unrecorded', 'changed']);
+/** P19（§4.7）：读数重量来源；缺省按 manual（旧客户端兼容），历史 NULL 视为未知/手工。 */
+export const weightSourceSchema = z.enum(['estimated', 'manual']);
+export type WeightSource = z.infer<typeof weightSourceSchema>;
+/** P19：新建盘点指定商品上限统一 200（与循环盘点一致）。 */
+export const STOCKTAKE_MAX_PRODUCTS = 200;
 export const createStocktakeSchema = z.strictObject({
   warehouseCode: code,
   inventoryLayer: inventoryLayerSchema.default('aggregate'),
@@ -19,7 +24,7 @@ export const createStocktakeSchema = z.strictObject({
   productCodes: z
     .array(code)
     .min(1)
-    .max(100)
+    .max(STOCKTAKE_MAX_PRODUCTS)
     .refine((v) => new Set(v).size === v.length, '商品不能重复')
     .optional(),
 });
@@ -96,7 +101,27 @@ export const stocktakeLineSchema = z.object({
   revision: z.number().int(),
   packagesDelta: z.number().int().nullable(),
   weightDeltaGrams: z.number().int().nullable(),
+  /** P19：聚合层重量来源 estimated|manual；历史 NULL / 桶层不适用为 null/缺省。 */
+  weightSource: weightSourceSchema.nullable().optional(),
 });
+/**
+ * P19：整单下一未盘定位（连续录入跨页用）。只给身份/顺序/数量，不含账面与差异；
+ * 盲盘未揭示同样只返回这些定位信息，不泄露账面/差异。
+ */
+export const stockNextUnrecordedSchema = z.strictObject({
+  layer: inventoryLayerSchema,
+  productCode: code,
+  /** 聚合层盘点不区分货主为 null；循环盘点/桶层返回货主。 */
+  ownerCode: code.nullable(),
+  batchId: z.uuid().nullable().optional(),
+  grade: z.string().max(32).nullable().optional(),
+  pieceWeightGrams: z.number().int().positive().nullable().optional(),
+  /** 0 基位置：按 lines 查询的整单排序（不受 keyword/filter/page 影响）。 */
+  position: z.number().int().nonnegative(),
+  /** 整单未盘数量（与详情/预览 unrecordedCount 同口径）。 */
+  remaining: z.number().int().nonnegative(),
+});
+export type StockNextUnrecorded = z.infer<typeof stockNextUnrecordedSchema>;
 /** F-11：盘点查询改为严格对象，未知参数 422（中文），不再静默忽略。 */
 export const stocktakeQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -121,10 +146,14 @@ export const stocktakeLinesSchema = z.object({
   total: z.number().int(),
   /** 当前筛选（keyword + filter）命中行数；整单统计仍用详情/预览字段。 */
   filteredTotal: z.number().int(),
+  /** P19：整单下一未盘定位；没有未盘行为 null。 */
+  nextUnrecorded: stockNextUnrecordedSchema.nullable(),
 });
 export const saveReadingSchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
   actual: stockBalanceSchema.strict(),
+  /** P19：可选；缺省 manual。estimated 必须与服务端按快照公式重算一致。 */
+  weightSource: weightSourceSchema.optional(),
 });
 /** 桶层逐桶录入：完整桶键由快照决定，客户端只报送件数与行版本。 */
 export const saveBucketReadingSchema = z.strictObject({

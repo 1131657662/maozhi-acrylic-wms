@@ -1,5 +1,29 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+### P19 库存组定稿还原与整改（2026-12-15 T9 收口、T38 合并态、T42 L3 R2 更新、T44 L3 R3 更新；**实现/验证/评审/设计复评完成（T30 r2/T35/T37 pass）；P0/P1/P2 32/32 关闭；T8/T11 findings 全部关闭；P18 已合并 master `2a73e1b2`；P19 已合入 P18 master（merge `674f5d39`）；L3 R2（`fe2fa290`）未通过；第 3 次 L3（R3，`ae1f5e2b`）单测 1121/1121、E2E 主 684/686（仅既有 FL-09：inbound 56ms、outbound 60ms）、目录 22/22，按用户 P19-22 例外不写全绿、候选可交付、不自动合并；最终候选 = 本次 docs 提交；P19 未合并 master/未 push/预览未重建**）
+
+P19（库存组 11 页定稿还原与整改）在分支 `codex/p19-stock-remediation`（基线 `master d0626ed2`，代码 SHA `6ca3ad7d`）完成：T1 规格/台账 → T2/T3 后端 → T4/T5/T6 Web → T7 首轮验证 → T8 独立评审 needs_revision → T11 设计还原评审 needs_revision → T12/T14/T15/T16/T17/T18/T19/T20/T21/T22/T24/T26/T28/T29/T31/T32/T33/T34/T36 修复 → T23 二轮评审 **pass** → T25 R2 设计复评 needs_revision（R2-01 low）→ T34 修复 → T35 R3 设计复评 **pass** → T37 增量评审 **pass**。P0/P1/P2 **32/32 关闭**；22/22 组 HTML 对照覆盖；设计复评 **9 aligned / 2 acceptable deviation（low）/ principle gap 0**；迁移 **120 文件/最新 060**；计数 **40/15/23/7**；读接口零写入。原始数字、失败分类与证据见 [P19_ACCEPTANCE.md](P19_ACCEPTANCE.md)、`.local/p19-test-ledger.md`、`.local/p19-visual-audit.md`、`.local/p19-design-audit.md`、`.local/review-t8/`、`.local/review-t23/`、`.local/review-t37/`（`.local` 不进 Git）。**L3 未执行；不写通过/合并授权；生产/设备/现场验收未做。**
+
+| 编号 | 级别 | 问题 | 处理 / 归属 |
+|---|---|---|---|
+| AF-P19-1 | high（已关闭） | T8 F-01：只看已选时页头「查截止」丢 cells、回退原筛选 | **T22 已修**：onlyCells 走 `stockAsOfSelectionHref`/`openAsOfSelection`（重核+范围确认）；T23 复评关闭 |
+| AF-P19-2 | high（已关闭） | T8 F-02：客户图「当前筛选」在多货主时只取当前页货主 | **T22 已修**：服务端全筛选范围分页 `fetchStockOwners`，仅全范围单货主自动选中；T23 关闭 |
+| AF-P19-3 | medium（已关闭） | T8 F-03…F-09（精确模式拆空格、受控即时刷新/Enter、packagingTrait 一致、未配置货主 v2 覆盖、from 整款来源、清单分隔符/上限截断、并排 viewFields） | **T22 已修**；T23 复评全部关闭（F-10 新增 9 组 E2E） |
+| AF-P19-4 | low（已关闭） | T8 L-01…L-03（PNG 日期/分组文案/已选栏位移） | **T22/T32 已修**；T30 最终首勾选 0px、T23 关闭 |
+| AF-P19-5 | medium（已关闭） | T11 F-DR-01/02：查询表头省略、首屏多选商品点选无效 | **T24 已修**（表头完整换行；隐藏 `productCodes` 注册 + 主查询提交 + Popover 内 Select）；T30/T35 关闭 |
+| AF-P19-6 | medium（已关闭） | T11 F-DR-03/04：型号候选弹层裁切、多选仅按 `productCode` 丢货主身份 | **T26 新增 `ownerProducts`（货主+商品成对、≤200、422、不笛卡尔）+ T28 候选按货主+商品身份/弹层可读 + T34 可见标签/`+N 项已选`**；T35 关闭 |
+| AF-P19-7 | medium（已关闭） | T11 F-DR-05：盘点列表 1280 内滚 136px、固定操作列遮挡状态/作废摘要 | **T29 已修**（列宽/scroll 收拢）；T31 修正测试选择器/测量；T30/T35 关闭 |
+| AF-P19-8 | medium（已关闭） | T11 F-DR-06：客户图微信可读性不成立（390px 下正文约 5–6px） | **设计变更（P19-19）**：390px 有效字号 ≥10px 可执行验收；T24 版式（逻辑宽 480/2x 960/最小正文 16 → 13.0px@390、实显 10.33px）；T30/T35 复验关闭；撤回 T7「仍易读」无证据结论 |
+| AF-P19-9 | low（已关闭） | T11 F-DR-07/08：循环详情货主列截断；首次勾选表体位移（同 T8 L-03） | **T29/T32 已修**（货主列完整；已选栏/内部提示不撑高，首勾选 0px）；T30/T35 关闭 |
+| AF-P19-10 | low（accepted residual） | T23 R-01：A1 完整同样本流、真多货主 split、客户图复制降级/可发拦截分支无提交测试；密度 8/5 低于优化 9/6（门槛 7/5 达）、1280 查询 18px 内滚、截止 1280 KPI 2×2、详情包主吨副、概览最近变动 y=1071、候选长标签省略 | 记入 `P19_ACCEPTANCE` §6；不阻断 L3/评审；后续补测试/UI 清理 |
+| AF-P19-11 | info（残余/边界） | T20 cleanup `try/catch+warn` 评审点；T37 观察共享 clone seed 缺 S9002 journal（夹具缺口，非产品）；真实微信客户端/原生 Excel（用 LibreOffice）/长图安全高度/写入态/异常有数据/显示方案服务端保存未独立验证 | 已登记 `P19_ACCEPTANCE` §6；不夸大为现场验收；待用户/后续补验 |
+| AF-P19-12 | info（L3 R2 未通过；L3 R3 仅剩既有 FL-09，按用户例外候选可交付） | **L3 R2（`fe2fa290`）未通过**：单测 1121/1121；E2E 主 680/686（6 fail）、目录 22/22；5 项测试侧（共享状态/时序/测试漂移）+ 1 项既有 FL-09；无新增产品缺陷被证明。**L3 R3（第 3 次，候选 `ae1f5e2b`，代码树 `50d8de53`）**：完整单测 **1121/1121 exit 0**；E2E 主 **686 tests 684 pass / 2 fail（仅既有 FL-09：`list-ux-a-resize` inbound 56ms、outbound 60ms；4899.6s，exit 1）**、目录 **22/22（403.3s，exit 0）**；T39/T40/T41 修复在完整默认顺序生效；无新增产品/确定性/共享状态失败；FL-09 保持 OPEN、FL-20 本轮通过不关闭 | 5 项测试侧已由 T39 `b02b1639`（cycle schedule 3/3、组合 22/22）/T40 `0412b6cb`（web-lists+three-pages 41/41）/T41 `50d8de53`（stock-as-of 27/27、repeat5 5/5）修复（仅 tests/e2e，无产品改动）；**按用户 P19-22 例外：不写全绿（`test:e2e` exit 1）、候选可交付、不自动合并**；合并/推送需用户明确批准；P17 FL-09/FL-20 例外不构成 P19 合并授权；证据 `.local/evidence/p19-l3-r3/`、台账 §10 |
+| AF-P19-13 | info（合并/环境） | P18 报表组已合并 master `2a73e1b2`（P18 L3b：单测 1101/1101、主 656/656、目录 22/22；证据 `.local/evidence/p18-l3b/`）；P19 分支合入 P18 master 为 merge `674f5d39`，冲突仅 `docs/IMPLEMENTATION_PLAN.md`、`docs/PAGE_INVENTORY.md`（保留 P18+P19 两段）与 `docs/api/openapi.json`（合并后重生成）；合并后 `.umi` 陈旧 | 已解决：`.umi` 经 `npm run setup -w @wms/web` 重新生成后 preflight/build 通过；P19 未合并 master/未 push/预览未重建（主预览进程已退出，4311/5174 无监听）；测试环境备注：tsx 缓存需 `--no-cache`（见 `P19_ACCEPTANCE` §5.3、`DECISION_LOG` P19-21）；P18 原段落保留 |
+
+**合并态（T38）与 L3 R2/R3（T42/T44）**：P18 已合并 master `2a73e1b2`；P19 已合入 P18 master（merge `674f5d39`）；`docs/api/openapi.json` 合并后重新生成；迁移仍 **120 文件/最新 060**、计数 **40/15/23/7**；P19 L3 R2（`fe2fa290`）未通过；**第 3 次 L3（R3，`ae1f5e2b`）：单测 1121/1121；E2E 主 684/686（仅既有 FL-09 56/60ms；exit 1）、目录 22/22；按用户 P19-22 例外不写全绿、候选可交付、不自动合并；最终候选 = 本次 T44 docs 提交后（代码树 `50d8de53`，代码未变）**；**不写 L3 全绿/合并授权**。
+
+**无 blocker/high 未关闭；T8 13 项与 T11 8 项 findings 全部关闭；L3 待执行。**
+
 ### P17 库存组全量改版（2026-12-14；**已按用户 2026-12-14 批准以 `--no-ff` 合并 master `828b33d4`（parents `88b75d9e` + `4b763662`）并 push；L3 R2 非全绿（仅既有 FL-09/FL-20），FL 保持 OPEN；预览按 master 重建**）
 
 P17（库存概览/查询/截止/盘点/循环/异常包 + 两详情 + 新建/盘点/循环详情，共 11 页）在分支 `codex/p17-stock-redesign`（起点 `master 88b75d9e`）完成：T1 规格与台账 → 后端读模型/截止三表/盘点循环异常包 → Web 四卡 → T9 独立验证 → T11/T29/T33 三轮 needs_revision → T28/T30/T31/T32/T34/T35/T36/T37 修复 → T38 受限第 4 轮 **pass** → T39/T39b/T39c 修 L3 R1 → L3 R2（`90f51f7d`）非全绿（仅既有 FL-09/FL-20）→ 用户接受例外并批准合并。原始数字、失败分类、隔离与三结论见 [P17_ACCEPTANCE.md](P17_ACCEPTANCE.md) §5.4–§5.6、`.local/p17-test-ledger.md` §18–§20、`.local/evidence/p17-l3*/`（不进 Git）。**例外接受 ≠ L3 通过 ≠ FL 关闭；生产/设备/现场验收未做。**

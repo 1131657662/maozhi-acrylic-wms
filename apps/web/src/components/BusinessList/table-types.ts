@@ -16,6 +16,14 @@ export interface ListData<Row> {
   rowTokens?: Record<string, string>;
   matchedTotals?: WebMatchedTotals;
 }
+
+/** P19：外部统一选择（库存查询把表格勾选与跨搜索已选合并）时，由页面接管已选集合。 */
+export interface ExternalListSelection {
+  keys: Key[];
+  rows?: Record<string, ListSelectionRow>;
+  tokens?: Record<string, string>;
+  onChange: (keys: Key[]) => void;
+}
 export interface ListTableProps<Row> {
   tableLabels?: ListTableLabels;
   data: ListData<Row>;
@@ -40,4 +48,10 @@ export interface ListTableProps<Row> {
   preview?: (row: Row) => void;
   /** Renders the real column pipeline (same visible columns/order/widths) with six placeholder rows. */
   skeleton?: boolean;
+  /** 行选择提示文案（P19：库存查询跨搜索已选）。 */
+  selectionHint?: string;
+  /** 无已选时隐藏表格批量提示行。 */
+  hideEmptySelectionAlert?: boolean;
+  /** 不提供逐行勾选（汇总/分行等视图）。 */
+  disableSelection?: boolean;
 }

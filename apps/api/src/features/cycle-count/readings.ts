@@ -12,6 +12,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensureStatus } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { aggregateLine, aggregateReadingLine, bucketLine, bucketReadingLine, getCycleCount } from './read-model.ts';
+import { validateEstimatedWeight } from '../stocktake/weight-source.ts';
 
 const notMigrated = () =>
   new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
@@ -32,10 +33,19 @@ async function countingHeader(db: Database, id: string) {
 export async function saveCycleReading(db: Database, command: ReadingCommand<unknown>) {
   const input = saveCycleReadingSchema.parse(command.input) as SaveCycleReading;
   const { id, key, actor } = command;
+  const weightSource = input.weightSource ?? 'manual';
   return db.transaction(async (tx) => {
     if (!(await p3_0eReady(tx))) throw notMigrated();
     await tx.get('SELECT id FROM cycle_counts WHERE id=? FOR UPDATE', [id]);
-    const replay = await replayCommand(tx, 'cycle_count.reading', key, { id, ...input }, actor, cycleCountLineSchema);
+    const replay = await replayCommand(
+      tx,
+      'cycle_count.reading',
+      key,
+      // 幂等指纹保持旧客户端请求形状（未传 weightSource 时不补键），旧重试仍可重放。
+      { id, ...input },
+      actor,
+      cycleCountLineSchema,
+    );
     if (replay) return replay;
     const head = await countingHeader(tx, id);
     ensureStatus(
@@ -48,12 +58,21 @@ export async function saveCycleReading(db: Database, command: ReadingCommand<unk
     ensureStatus(row, 'CYCLE_COUNT_LINE_MISSING', '该商品不在本次抽盘范围中', 422);
     ensureStatus(Number(row.revision) === input.expectedRevision, 'STALE_READING', '该行已被修改，输入已保留；请刷新并核对后重试');
     const before = aggregateLine(row);
+    // P19：循环盘点聚合层重量来源（与全仓盘点同一公式/舍入/手工规则；桶层不适用）。
+    if (weightSource === 'estimated')
+      validateEstimatedWeight({
+        snapshotWeightGrams: before.snapshot.weightGrams,
+        snapshotPackages: before.snapshot.packages,
+        actualPackages: input.actual.packages,
+        actualWeightGrams: input.actual.weightGrams,
+      });
     await tx.run(
-      `UPDATE cycle_count_readings SET packages=?,weight_tonnes=?,revision=revision+1,updated_by=?,updated_at=UTC_TIMESTAMP(3)
+      `UPDATE cycle_count_readings SET packages=?,weight_tonnes=?,weight_source=?,revision=revision+1,updated_by=?,updated_at=UTC_TIMESTAMP(3)
        WHERE cycle_count_id=? AND owner_code=? AND product_code=?`,
       [
         input.actual.packages,
         gramsToDecimal(input.actual.weightGrams),
+        weightSource,
         actor.username,
         id,
         input.ownerCode,

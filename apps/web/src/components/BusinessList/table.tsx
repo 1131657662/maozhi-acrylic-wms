@@ -323,6 +323,8 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     getCheckboxProps: () => ({ disabled: true }),
                     columnWidth: COLUMN_WIDTH.selection,
                   }
+                : props.disableSelection
+                  ? undefined
                 : {
                     selectedRowKeys: selected,
                     onChange: (keys) => {
@@ -338,12 +340,12 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     ),
                   }
             }
-            {...(resultBar
-              ? { tableAlertRender: false, tableAlertOptionRender: false }
+            {...(resultBar || props.hideEmptySelectionAlert
+              ? { alwaysShowAlert: false, tableAlertRender: false, tableAlertOptionRender: false }
               : {
-                  alwaysShowAlert: true,
+                  alwaysShowAlert: !props.hideEmptySelectionAlert && !props.disableSelection,
                   tableAlertRender: () => (
-                    <span role="status">{`已选择 ${selected.length} 条；变更筛选将清空选择`}</span>
+                    <span role="status">{`已选择 ${selected.length} 条；${props.selectionHint ?? '变更筛选将清空选择'}`}</span>
                   ),
                   tableAlertOptionRender: () => (
                     <Button type="link" onClick={() => setSelected([])}>

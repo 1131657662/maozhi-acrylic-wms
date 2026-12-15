@@ -14,7 +14,13 @@
 /* Numeric column widths must remain exact even when the viewport is wider. */
 .business-list .ant-table-header > table,
 .business-list .ant-table-body > table,
-.business-list .ant-table-content > table {
+.business-list .ant-table-content > table,
+/*
+ * P19 F-11：当前页合计表由 rc-table 渲染在独立的 FixedHolder（.ant-table-summary）里；
+ * 若只对 header/body 去掉 min-width:100%，窄列合计小于容器时合计表会被拉伸，与表头列错位。
+ * 让合计表与表头/表体共享同一列宽约束（列宽仍由 colgroup/scroll.x 决定）。
+ */
+.business-list .ant-table-summary > table {
   min-width: 0 !important;
 }
 .business-list-resize-handle {
@@ -118,6 +124,64 @@
 .business-status-tabs .ant-tabs-tab-active .business-status-count {
   background: var(--wms-color-primary);
   color: var(--wms-color-text-on-solid);
+}
+/*
+ * P19 P2-01 库存查询首屏密度：只收紧库存查询页的外层留白与工具栏高度，
+ * 不改变其他列表页的阅读节奏；不删除筛选/列设置/汇总/已选/表格功能。
+ */
+.stock-query-page .wms-page-shell {
+  padding-block: var(--wms-space-8) !important;
+}
+.stock-query-page .wms-page-shell > header {
+  margin-bottom: var(--wms-space-8) !important;
+}
+.stock-query-page .business-list {
+  gap: var(--wms-space-8) !important;
+}
+.stock-query-page [data-testid='list-filters'] .ant-card-body {
+  padding-block: var(--wms-space-8) !important;
+  padding-inline: var(--wms-space-16) !important;
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-pro-table-list-toolbar-container {
+  height: 34px !important;
+  min-height: 34px !important;
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-thead > tr > th {
+  padding-block: 0 !important;
+  padding-inline: var(--wms-space-8) !important;
+  /* P19 T24 F-DR-01：库存包数/重量/待发/可发表头完整换行显示，不再截成「库存…」。 */
+  line-height: 15px !important;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
+  padding-block: var(--wms-space-4) !important;
+  padding-inline: var(--wms-space-8) !important;
+}
+.stock-query-page .stock-query-filter-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wms-space-4);
+  min-width: 0;
+}
+.stock-query-page .stock-row-action {
+  padding-inline: var(--wms-space-4) !important;
+  font-size: var(--wms-font-size-auxiliary);
+}
+.stock-query-page .stock-row-more {
+  padding-inline: var(--wms-space-4) !important;
+}
+/* 待发/可发双行紧凑行高，避免把首屏行数压到目标以下（仍保留包/吨两行完整数值）。 */
+.stock-query-page [data-testid='stock-table-shell'] [data-testid='stock-pending'],
+.stock-query-page [data-testid='stock-table-shell'] [data-testid='stock-available'] {
+  line-height: 16px;
+  font-size: var(--wms-font-size-auxiliary);
+}
+.stock-query-page .stock-query-filter-row .ant-select,
+.stock-query-page .stock-query-filter-row .ant-input-affix-wrapper {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .business-preview-title {
   display: inline-flex;

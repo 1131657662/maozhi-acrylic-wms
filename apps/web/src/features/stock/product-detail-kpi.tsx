@@ -22,18 +22,22 @@ export function ProductDetailKpi({ totals }: { totals: StockProductDetail['total
       <DetailKpi
         testId="product-kpi-pending"
         label={stockDetailCopy.kpi.pending}
-        value={pendingEmpty ? stockDetailCopy.pendingNone : `${totals.pending.packages} ${stockDetailCopy.packagesUnit}`}
-        sub={pendingEmpty ? undefined : `${tonnes(totals.pending.weightGrams)} ${stockDetailCopy.tonnesUnit}`}
+        value={
+          pendingEmpty
+            ? stockDetailCopy.pendingNone
+            : `${tonnes(totals.pending.weightGrams)} ${stockDetailCopy.tonnesUnit}`
+        }
+        sub={pendingEmpty ? undefined : `${totals.pending.packages} ${stockDetailCopy.packagesUnit}`}
       />
       <DetailKpi
         testId="product-kpi-available"
         label={stockDetailCopy.kpi.available}
         value={
           gap
-            ? `${stockDetailCopy.planGap} ${totals.available.packages} ${stockDetailCopy.packagesUnit}`
-            : `${totals.available.packages} ${stockDetailCopy.packagesUnit}`
+            ? `${stockDetailCopy.planGap} ${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit}`
+            : `${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit}`
         }
-        sub={`${tonnes(totals.available.weightGrams)} ${stockDetailCopy.tonnesUnit} · ${stockDetailCopy.availableFormula}${gapText}`}
+        sub={`${totals.available.packages} ${stockDetailCopy.packagesUnit} · ${stockDetailCopy.availableFormula}${gapText}`}
         tone={gap ? 'error' : 'default'}
       />
       <DetailKpi

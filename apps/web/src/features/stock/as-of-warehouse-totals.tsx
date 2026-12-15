@@ -20,6 +20,7 @@ export function AsOfGroupSummary({
   loading,
   mode,
   ownerCount,
+  exportDisabledReason,
   changeMode,
   pickOwner,
   exportOwner,
@@ -30,6 +31,8 @@ export function AsOfGroupSummary({
   mode: AsOfSummaryBy;
   /** 全筛选集的货主数（同范围导出预览的服务端值），用于合计行；货主分组行取各行的 warehouseCount。 */
   ownerCount?: number;
+  /** P19：草稿未查询/加载/失效/版本不一致时禁用行内单家导出，并说明原因。 */
+  exportDisabledReason?: string;
   changeMode: (mode: AsOfSummaryBy) => void;
   pickOwner: (code: string) => void;
   exportOwner: (code: string, name: string) => void;
@@ -98,7 +101,8 @@ export function AsOfGroupSummary({
             />
             <RowAction
               label={asOfCopy.summaryActions.exportOwner}
-              disabled={!row.ownerCode}
+              disabled={!row.ownerCode || Boolean(exportDisabledReason)}
+              hint={exportDisabledReason}
               onClick={() => {
                 const code = row.ownerCode;
                 if (code) exportOwner(code, row.name);
@@ -168,9 +172,19 @@ export function AsOfGroupSummary({
   );
 }
 
-function RowAction({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+function RowAction({
+  label,
+  disabled,
+  hint,
+  onClick,
+}: {
+  label: string;
+  disabled: boolean;
+  hint?: string;
+  onClick: () => void;
+}) {
   return (
-    <Tooltip title={disabled ? asOfCopy.summaryActionUnavailable : undefined}>
+    <Tooltip title={disabled ? (hint ?? asOfCopy.summaryActionUnavailable) : undefined}>
       <Typography.Link
         aria-disabled={disabled}
         onClick={() => {

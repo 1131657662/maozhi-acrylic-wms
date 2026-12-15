@@ -1,5 +1,5 @@
 import { AuditOutlined } from '@ant-design/icons';
-import { fontSize, spacing } from '../../theme/design-tokens';
+import { fontSize, lineHeight, spacing } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from '@umijs/max';
@@ -116,10 +116,17 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
       </span>
     ),
   },
-  { title: '仓库', dataIndex: 'warehouseName', width: 120 },
+  {
+    title: '仓库',
+    dataIndex: 'warehouseName',
+    width: 104,
+    render: (_, r) => (
+      <span style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{r.warehouseName}</span>
+    ),
+  },
   {
     title: `${stocktakeCopy.layer} / ${stocktakeCopy.mode}`,
-    width: 120,
+    width: 104,
     render: (_, r) => (
       <span>
         <Tag color={r.inventoryLayer === 'bucket' ? 'processing' : 'default'}>{layerLabel(r.inventoryLayer)}</Tag>
@@ -132,7 +139,7 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
   },
   {
     title: '实盘进度',
-    width: 140,
+    width: 116,
     render: (_, r) => {
       const unit = unitOf(r.inventoryLayer);
       const remaining = Math.max(r.lineCount - r.recordedCount, 0);
@@ -149,13 +156,13 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
   },
   {
     title: '差异',
-    width: 90,
+    width: 64,
     render: (_, r) =>
       r.visibility === 'visible' ? copy.changedRows(r.changedCount, unitOf(r.inventoryLayer)) : '—',
   },
   {
     title: '状态',
-    width: 150,
+    width: 216,
     render: (_, r) => (
       <span>
         <Tag color={r.status === 'counting' ? 'warning' : 'default'}>{stocktakeStatus[r.status]}</Tag>
@@ -163,7 +170,13 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
           <Typography.Text
             type="secondary"
             data-testid="stocktake-void-summary"
-            style={{ display: 'block', fontSize: fontSize.auxiliary }}
+            style={{
+              display: 'block',
+              fontSize: fontSize.auxiliary,
+              lineHeight: `${lineHeight.auxiliary}px`,
+              overflowWrap: 'anywhere',
+              whiteSpace: 'normal',
+            }}
           >
             {copy.voidSummary(
               r.closeReason ?? '—',
@@ -177,7 +190,7 @@ const stocktakeColumns = (listReturn: string): ProColumns<PublicStocktake>[] => 
   },
   {
     title: '操作',
-    width: 110,
+    width: 92,
     fixed: 'right',
     render: (_, r) => (
       <Link to={`/stocktakes/${r.id}`} state={{ listReturn }}>
@@ -278,7 +291,8 @@ export function StocktakeList() {
           headerTitle="盘点记录"
           search={false}
           options={false}
-          scroll={{ x: 1080 }}
+          // P19 F-DR-05：列宽合计 906，1280 可视 944 时不再产生表格内横滚，固定操作列不遮挡状态/作废摘要。
+          scroll={{ x: 906 }}
           loading={query.isFetching}
           locale={{ emptyText: '暂无盘点单，点击“新建盘点”开始。' }}
           pagination={{

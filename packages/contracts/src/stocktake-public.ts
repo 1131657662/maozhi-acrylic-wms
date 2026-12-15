@@ -4,6 +4,7 @@ import {
   stocktakeLineSchema,
   stocktakePreviewSchema,
   stocktakeInProgressSummarySchema,
+  stockNextUnrecordedSchema,
 } from './stocktake.ts';
 import { discoveryListSchema } from './stocktake-discovery.ts';
 
@@ -42,6 +43,8 @@ export const hiddenStocktakeLineSchema = stocktakeLineSchema
     productName: true,
     actual: true,
     revision: true,
+    // P19：重量来源不是账面/差异，盲盘未揭示也返回用户自己的来源标记供重开抽屉判断。
+    weightSource: true,
   })
   .extend({ visibility: z.literal('hidden') });
 export const visibleStocktakeLineSchema = stocktakeLineSchema.extend({ visibility: z.literal('visible') });
@@ -60,6 +63,8 @@ export const publicStocktakeLinesSchema = z.object({
   items: z.array(publicStocktakeLineSchema),
   total: z.number().int(),
   filteredTotal: z.number().int(),
+  /** P19：整单下一未盘定位；盲盘未揭示也只含身份/顺序/数量，不含账面与差异。 */
+  nextUnrecorded: stockNextUnrecordedSchema.nullable(),
 });
 export const publicStocktakePreviewSchema = stocktakePreviewSchema.extend({ stocktake: visibleStocktakeSchema });
 export const publicStocktakeDetailSchema = z.discriminatedUnion('visibility', [

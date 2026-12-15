@@ -22,9 +22,16 @@ async function aggregateRowTotal(page: Page) {
 test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空表及请求', async ({ page }) => {
   const errors: string[] = [];
   const stockRequests: string[] = [];
+  // P19：查询页加载会发起只读显示方案读取（GET /api/v1/stock/display-plan，无 scope）；
+  // 单独收集并断言其只读/无库存 scope，其它未授权 stock 端点仍会进入 stockRequests 并被白名单拒绝。
+  const displayPlanRequests: { method: string; url: string }[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/stock/display-plan') {
+      displayPlanRequests.push({ method: request.method(), url: request.url() });
+      return;
+    }
     if (path === '/api/v1/stock' || path.startsWith('/api/v1/stock/') || path === '/api/v1/web/lists/stock')
       stockRequests.push(request.url());
   });
@@ -74,9 +81,20 @@ test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空�
       );
     }),
   ).toBeTruthy();
+  expect(displayPlanRequests.length).toBeGreaterThan(0);
+  expect(
+    displayPlanRequests.every(({ method, url }) => {
+      const request = new URL(url);
+      return (
+        method === 'GET' &&
+        request.pathname === '/api/v1/stock/display-plan' &&
+        !request.searchParams.has('scope')
+      );
+    }),
+  ).toBeTruthy();
   expect(errors).toEqual([]);
   console.log(
-    `ERP_INVENTORY_ONLY ${JSON.stringify({ tabs: 0, source: expected.source, totalRows: expected.items.length, visibleRows: await visibleRows.count(), subtotal: expected.subtotal, nonErpRequests: 0 })}`,
+    `ERP_INVENTORY_ONLY ${JSON.stringify({ tabs: 0, source: expected.source, totalRows: expected.items.length, visibleRows: await visibleRows.count(), subtotal: expected.subtotal, nonErpRequests: 0, displayPlanReads: displayPlanRequests.length })}`,
   );
 });
 

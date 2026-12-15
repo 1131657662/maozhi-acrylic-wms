@@ -1,32 +1,56 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Drawer, Input, Radio, Space, Table, Tag, theme } from 'antd';
+import { Alert, Button, Drawer, Input, Select, Space, Table, Tag, theme } from 'antd';
 import type { TableProps } from 'antd';
-import { tonnes, type WebStockQueryRow } from '@wms/contracts';
+import { tonnes, webStockQueryListSchema, type WebStockQueryRow } from '@wms/contracts';
 import type { ListParams } from '../web-lists/keys';
-import { stockListQuery } from './keys';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import { request } from '../../api/client';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { stockPageCopy } from './stock-copy';
+import { rowsToSelection, type SelectedStockRow } from './query-selection';
 
 const copy = stockPageCopy;
 
 type ItemStatus = 'matched' | 'pending' | 'missing' | 'zero' | 'excluded' | 'duplicate';
 
+interface Candidate {
+  key: string;
+  ownerCode: string;
+  ownerName: string;
+  productCode: string;
+  productName: string;
+  productModel: string | null;
+  externalCode: string | null;
+  warehouseCount: number;
+  packages: number;
+  weightGrams: number;
+  zeroStock: boolean;
+  rows: WebStockQueryRow[];
+}
+
+interface ResolvedItem {
+  text: string;
+  candidates: Candidate[];
+}
+
 interface ListItem {
   text: string;
   status: ItemStatus;
-  matched: WebStockQueryRow[];
-  candidates: string[];
+  candidates: Candidate[];
+  chosen?: Candidate;
 }
 
 const MAX_ITEMS = 200;
+// F-08：单片段最大取 250 页×200=50000 行；到上限仍未取完 total 时显式标截断并阻止应用/出图。
+const MAX_PAGES_PER_ITEM = 250;
+const PAGE_SIZE = 200;
 
 function parseItems(text: string): { items: string[]; duplicates: string[] } {
   const seen = new Set<string>();
   const items: string[] = [];
   const duplicates: string[] = [];
-  for (const part of text.split(/[,\n，]/)) {
+  for (const part of text.split(/[,\n，;；、|]/)) {
     const value = part.trim();
     if (!value) continue;
     if (seen.has(value)) {
@@ -39,100 +63,287 @@ function parseItems(text: string): { items: string[]; duplicates: string[] } {
   return { items, duplicates };
 }
 
-function matchesItem(row: WebStockQueryRow, item: string): boolean {
-  const target = item.toLowerCase();
-  return [row.productCode, row.productName, row.productModel, row.externalCode].some(
-    (value) => typeof value === 'string' && value.trim().toLowerCase() === target,
+function normalize(value: string): string {
+  return value.normalize('NFKC').toLocaleLowerCase();
+}
+
+/** 与当前查询共用生效条件（不含当前清单/分页/排序/视图/分行/搜索框本身）。 */
+function scopeParams(params: ListParams): ListParams {
+  const next: ListParams = {
+    scope: 'inventory',
+    view: 'rows',
+    layer: params.layer === 'aggregate' || params.layer === 'bucket' ? params.layer : 'all',
+  };
+  for (const [key, value] of Object.entries(params)) {
+    if (
+      [
+        'page',
+        'pageSize',
+        'sortBy',
+        'direction',
+        'view',
+        'split',
+        'productList',
+        'listMode',
+        'productCode',
+        'cells',
+        'searchText',
+        'searchField',
+        'searchExact',
+        'keyword',
+        'fragments',
+        'exact',
+        'show',
+      ].includes(key)
+    )
+      continue;
+    if (!value) continue;
+    next[key] = value;
+  }
+  if (next.layer === 'aggregate') {
+    delete next.batchNo;
+    delete next.grade;
+  }
+  return next;
+}
+
+async function fetchAllRows(
+  base: ListParams,
+  extra: ListParams,
+  maxPages = MAX_PAGES_PER_ITEM,
+): Promise<{ rows: WebStockQueryRow[]; complete: boolean }> {
+  const rows: WebStockQueryRow[] = [];
+  let complete = true;
+  for (let page = 1; page <= maxPages; page += 1) {
+    const params: ListParams = { ...base, ...extra, page: String(page), pageSize: String(PAGE_SIZE) };
+    const result = await request(`/web/lists/stock?${new URLSearchParams(params)}`, webStockQueryListSchema);
+    rows.push(...result.items);
+    if (result.items.length < PAGE_SIZE || rows.length >= result.total) return { rows, complete: true };
+  }
+  complete = false;
+  return { rows, complete };
+}
+
+function rowHaystack(row: WebStockQueryRow): string {
+  return normalize(
+    [
+      row.productName,
+      row.productModel ?? '',
+      row.externalCode ?? '',
+      row.ownerName,
+      row.warehouseName,
+      row.categoryName ?? '',
+      row.packageType ?? '',
+      row.packageColor ?? '',
+      row.strapColor ?? '',
+      row.unit ?? '',
+      row.batchNo ?? '',
+      row.grade ?? '',
+      row.pieceWeightGrams ? `${(row.pieceWeightGrams / 1000).toFixed(1)}kg` : '',
+      ...Object.values(row.customFields ?? {}).map((value) => (value === null || value === undefined ? '' : String(value))),
+    ].join('\u0000'),
   );
 }
 
+function candidatesOf(rows: WebStockQueryRow[]): Candidate[] {
+  const grouped = new Map<string, WebStockQueryRow[]>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.ownerCode, row.productCode]);
+    const list = grouped.get(key) ?? [];
+    list.push(row);
+    grouped.set(key, list);
+  }
+  return [...grouped.entries()].map(([key, list]) => {
+    const first = list[0]!;
+    const seenWarehouse = new Set<string>();
+    const warehouses = list.filter((row) => {
+      const warehouse = row.warehouseCode;
+      if (seenWarehouse.has(warehouse)) return false;
+      seenWarehouse.add(warehouse);
+      return true;
+    });
+    return {
+      key,
+      ownerCode: first.ownerCode,
+      ownerName: first.ownerName,
+      productCode: first.productCode,
+      productName: first.productName,
+      productModel: first.productModel,
+      externalCode: list.find((row) => row.externalCode)?.externalCode ?? null,
+      warehouseCount: warehouses.length,
+      packages: list.reduce((sum, row) => sum + row.packages, 0),
+      weightGrams: list.reduce((sum, row) => sum + row.weightGrams, 0),
+      zeroStock: list.every((row) => row.packages === 0 && row.weightGrams === 0),
+      rows: list,
+    };
+  });
+}
+
 /**
- * 按清单找货（§4.2）：逐项给出已匹配/多候选待选/未找到/零库存/已排除/重复去重；
- * 清单条件仍由服务端匹配（productList 整字段、底层行去重），前端只做状态说明与显式排除。
+ * 逐项解析清单（服务端全量匹配，不受当前页/200 行限制）：
+ * 1) 精确优先：searchText + searchExact（业务编码/型号/品名等整字段）；
+ * 2) 包含：searchText 多字段（空格 AND、分隔组 OR）；
+ * 3) 货主+批号等片段兜底：先用首个命中片段检索，再在本地按批号/等级/动态属性等片段过滤。
+ * 候选按货主+商品分组，多候选必须逐项选择；未找到/待选未解决阻止应用与出图。
+ */
+async function resolveList(
+  items: string[],
+  base: ListParams,
+): Promise<{ items: ResolvedItem[]; truncated: string[] }> {
+  const resolved: ResolvedItem[] = [];
+  const truncated: string[] = [];
+  for (const item of items) {
+    let complete = true;
+    const exact = await fetchAllRows(base, { searchText: item, searchExact: '1' });
+    let rows = exact.rows;
+    complete = exact.complete;
+    if (!rows.length) {
+      const contains = await fetchAllRows(base, { searchText: item });
+      rows = contains.rows;
+      complete = complete && contains.complete;
+    }
+    if (!rows.length) {
+      const fragments = item.split(/[\s\u3000]+/).filter(Boolean);
+      if (fragments.length > 1) {
+        for (const fragment of fragments) {
+          const attempt = await fetchAllRows(base, { searchText: fragment });
+          if (!attempt.rows.length) continue;
+          const rest = fragments.filter((entry) => entry !== fragment).map(normalize);
+          const filtered = attempt.rows.filter((row) => {
+            const haystack = rowHaystack(row);
+            return rest.every((entry) => haystack.includes(entry));
+          });
+          if (filtered.length) {
+            rows = filtered;
+            complete = complete && attempt.complete;
+            break;
+          }
+        }
+      }
+    }
+    if (!complete) truncated.push(item);
+    resolved.push({ text: item, candidates: candidatesOf(rows) });
+  }
+  return { items: resolved, truncated };
+}
+
+/**
+ * 按清单找货（P19 §4.4/§4.8/P0-06/P1-08）：
+ * - 逐项候选用服务端全量匹配结果，多候选逐项选择或排除；
+ * - 未找到/待选未解决阻止「加入已选」与「预览客户图片」；
+ * - 零库存是有效结果（单列状态，不阻断）；重复项去重；
+ * - 应用 = 加入统一已选（合并去重）；清单出图只含本清单。
  */
 export function StockListSearchDrawer({
   open,
   state,
+  initialText,
   onClose,
+  onAddSelected,
+  onPreviewImage,
 }: {
   open: boolean;
   state: ListState;
+  initialText?: string;
   onClose: () => void;
+  onAddSelected: (rows: SelectedStockRow[]) => void;
+  onPreviewImage: (scope: { rows: SelectedStockRow[]; excludedCount: number }) => void;
 }) {
   const { token } = theme.useToken();
-  const [text, setText] = useState(state.params.productList?.replaceAll(',', '\n') ?? '');
-  const [mode, setMode] = useState<'match' | 'exclude'>(state.params.listMode === 'exclude' ? 'exclude' : 'match');
+  const [text, setText] = useState(initialText ?? state.params.productList?.replaceAll(',', '\n') ?? '');
   const [submitted, setSubmitted] = useState<string[]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!open) return;
+    if (initialText) setText(initialText);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 打开时带入粘贴/传入的清单文本
+  }, [open, initialText]);
   const parsed = useMemo(() => parseItems(text), [text]);
   const tooMany = parsed.items.length > MAX_ITEMS;
-  const listParams = useMemo<ListParams>(() => {
-    const next: ListParams = {};
-    for (const [key, value] of Object.entries(state.params)) {
-      if (['page', 'pageSize', 'sortBy', 'direction', 'view', 'split', 'productList', 'listMode', 'productCode'].includes(key)) continue;
-      if (!value) continue;
-      next[key] = value;
-    }
-    if (submitted.length) next.productList = submitted.join(',');
-    next.listMode = mode;
-    next.view = 'rows';
-    next.page = '1';
-    next.pageSize = '200';
-    return next;
-  }, [state.params, submitted, mode]);
+  const base = useMemo(() => scopeParams(state.params), [state.params]);
   const query = useQuery({
-    ...stockListQuery(listParams),
+    queryKey: ['stock-list-resolve', submitted, base],
+    queryFn: () => resolveList(submitted, base),
     enabled: open && submitted.length > 0 && !tooMany,
     retry: false,
     staleTime: 0,
   });
   const items = useMemo<ListItem[]>(() => {
-    const rows = query.data?.items ?? [];
-    const statusFor = (value: string): ListItem => {
-      if (excluded.includes(value)) return { text: value, status: 'excluded', matched: [], candidates: [] };
-      const matched = rows.filter((row) => matchesItem(row, value));
-      if (!matched.length) return { text: value, status: 'missing', matched, candidates: [] };
-      if (mode === 'exclude') return { text: value, status: 'excluded', matched, candidates: [] };
-      const products = [...new Set(matched.map((row) => row.productCode))];
-      if (products.length > 1)
-        return {
-          text: value,
-          status: 'pending',
-          matched,
-          candidates: [...new Set(matched.map((row) => `${row.productName}${row.productModel ? ` · ${row.productModel}` : ''}`))],
-        };
-      const zero = matched.every((row) => row.packages === 0 && row.weightGrams === 0);
-      return { text: value, status: zero ? 'zero' : 'matched', matched, candidates: [] };
-    };
+    const resolved = query.data?.items ?? [];
+    const list: ListItem[] = resolved.map((entry) => {
+      const status: ItemStatus = excluded.includes(entry.text)
+        ? 'excluded'
+        : entry.candidates.length === 0
+          ? 'missing'
+          : entry.candidates.length > 1
+            ? 'pending'
+            : entry.candidates[0]!.zeroStock
+              ? 'zero'
+              : 'matched';
+      const selectedKey = chosen[entry.text];
+      const selected = selectedKey ? entry.candidates.find((candidate) => candidate.key === selectedKey) : undefined;
+      return {
+        text: entry.text,
+        status,
+        candidates: entry.candidates,
+        ...(selected ? { chosen: selected } : {}),
+      };
+    });
     return [
-      ...submitted.map(statusFor),
-      ...duplicates.map((value) => ({ text: value, status: 'duplicate' as const, matched: [], candidates: [] })),
+      ...list,
+      ...duplicates.map((value) => ({ text: value, status: 'duplicate' as const, candidates: [] })),
     ];
-  }, [submitted, excluded, mode, query.data, duplicates]);
+  }, [query.data, excluded, chosen, duplicates]);
+  const truncated = query.data?.truncated ?? [];
   const counts = {
-    matched: items.filter((item) => item.status === 'matched').length,
-    pending: items.filter((item) => item.status === 'pending').length,
+    matched: items.filter((item) => item.status === 'matched' || item.status === 'zero').length,
+    pending: items.filter((item) => item.status === 'pending' && !item.chosen).length,
     missing: items.filter((item) => item.status === 'missing').length,
   };
-  const remaining = submitted.filter((value) => !excluded.includes(value));
-  const apply = () => {
-    if (!remaining.length) return;
-    state.change({
-      productList: remaining.join('\n'),
-      listMode: mode,
-      productCode: '',
-      page: '1',
-      view: '',
-      split: '',
+  const unresolved = items.filter((item) => {
+    if (item.status === 'duplicate' || item.status === 'excluded' || item.status === 'matched' || item.status === 'zero') return false;
+    if (item.status === 'pending' && item.chosen) return false;
+    return true;
+  });
+  const resolvedRows = useMemo(() => {
+    const rows: WebStockQueryRow[] = [];
+    for (const item of items) {
+      if (item.status === 'excluded' || item.status === 'duplicate' || item.status === 'missing') continue;
+      if (item.status === 'pending') {
+        if (item.chosen) rows.push(...item.chosen.rows);
+        continue;
+      }
+      if (item.candidates[0]) rows.push(...item.candidates[0].rows);
+    }
+    const seen = new Set<string>();
+    return rows.filter((row) => {
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
     });
-    onClose();
+  }, [items]);
+  const layer = state.params.layer === 'aggregate' || state.params.layer === 'bucket' ? state.params.layer : 'all';
+  const excludedCount = items.filter((item) => item.status === 'excluded').length;
+  const canAct =
+    submitted.length > 0 &&
+    !query.isFetching &&
+    !query.error &&
+    unresolved.length === 0 &&
+    truncated.length === 0 &&
+    resolvedRows.length > 0;
+  const check = () => {
+    setExcluded([]);
+    setChosen({});
+    setSubmitted(parsed.items);
+    setDuplicates(parsed.duplicates);
   };
   return (
     <Drawer
       open={open}
       onClose={onClose}
-      width={720}
+      width={860}
       title={copy.list.title}
       extra={
         <button
@@ -144,7 +355,7 @@ export function StockListSearchDrawer({
         </button>
       }
     >
-      <div data-testid="stock-list-search" style={{ display: 'grid', gap: spacing[16] }}>
+      <div data-testid="stock-list-search" style={{ display: 'grid', gap: spacing[8] }}>
         <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
           <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.list.hint}</span>
           <Input.TextArea
@@ -152,27 +363,14 @@ export function StockListSearchDrawer({
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder={copy.list.placeholder}
-            autoSize={{ minRows: 5, maxRows: 10 }}
+            autoSize={{ minRows: 4, maxRows: 9 }}
           />
           <Space size={spacing[16]} wrap>
-            <Radio.Group
-              aria-label={copy.list.mode}
-              value={mode}
-              onChange={(event) => setMode(event.target.value as 'match' | 'exclude')}
-              options={[
-                { value: 'match', label: copy.list.match },
-                { value: 'exclude', label: copy.list.exclude },
-              ]}
-            />
             <Button
               type="primary"
               data-testid="stock-list-check"
               disabled={!parsed.items.length || tooMany}
-              onClick={() => {
-                setExcluded([]);
-                setSubmitted(parsed.items);
-                setDuplicates(parsed.duplicates);
-              }}
+              onClick={check}
             >
               {copy.list.check}
             </Button>
@@ -182,10 +380,12 @@ export function StockListSearchDrawer({
                 setSubmitted([]);
                 setDuplicates([]);
                 setExcluded([]);
+                setChosen({});
               }}
             >
               {copy.list.clear}
             </Button>
+            <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.list.batchHint}</span>
           </Space>
           {tooMany && <Alert type="warning" showIcon title={copy.list.tooMany} />}
           {!parsed.items.length && <span style={{ color: token.colorTextSecondary }}>{copy.list.empty}</span>}
@@ -206,6 +406,28 @@ export function StockListSearchDrawer({
             <span data-testid="stock-list-summary" style={{ fontWeight: 600 }}>
               {copy.list.summary(items.length, counts.matched, counts.pending, counts.missing)}
             </span>
+            {unresolved.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                data-testid="stock-list-blocked"
+                title={counts.pending > 0 ? copy.list.blockedPending : copy.list.blockedMissing}
+                description={copy.list.needChoice(unresolved.length)}
+              />
+            )}
+            {truncated.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                data-testid="stock-list-truncated"
+                title={copy.list.truncated(truncated.join('、'))}
+              />
+            )}
+            {excludedCount > 0 && (
+              <span data-testid="stock-list-excluded-note" style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
+                {copy.list.excludedNote(excludedCount)}
+              </span>
+            )}
             <Table<ListItem>
               rowKey={(item) => `${item.status}-${item.text}`}
               dataSource={items}
@@ -215,18 +437,41 @@ export function StockListSearchDrawer({
               tableLayout="fixed"
               locale={{ emptyText: copy.list.noResult }}
               scroll={{ x: 'max-content' }}
-              columns={listColumns(token.colorError, excluded, (value, action) =>
-                setExcluded((current) =>
-                  action === 'exclude' ? [...new Set([...current, value])] : current.filter((entry) => entry !== value),
-                ),
-              )}
+              columns={listColumns({
+                chosen,
+                excluded,
+                onChoose: (value, key) => setChosen((current) => ({ ...current, [value]: key })),
+                onToggleExcluded: (value) =>
+                  setExcluded((current) =>
+                    current.includes(value) ? current.filter((entry) => entry !== value) : [...new Set([...current, value])],
+                  ),
+              })}
             />
-            <Space>
-              <Button type="primary" data-testid="stock-list-apply" disabled={!remaining.length} onClick={apply}>
-                {`${copy.list.apply}（${remaining.length}）`}
+            <Space wrap>
+              <Button
+                type="primary"
+                data-testid="stock-list-apply"
+                disabled={!canAct}
+                onClick={() => {
+                  if (!canAct) return;
+                  onAddSelected(rowsToSelection(resolvedRows, layer));
+                  onClose();
+                }}
+              >
+                {`${copy.list.apply}（${resolvedRows.length} 行）`}
+              </Button>
+              <Button
+                data-testid="stock-list-preview-image"
+                disabled={!canAct}
+                onClick={() => {
+                  if (!canAct) return;
+                  onPreviewImage({ rows: rowsToSelection(resolvedRows, layer), excludedCount });
+                }}
+              >
+                {copy.list.previewImage}
               </Button>
               <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
-                {copy.list.hint}
+                {unresolved.length > 0 || truncated.length > 0 ? copy.list.previewBlocked : copy.list.applyHint}
               </span>
             </Space>
           </>
@@ -236,68 +481,71 @@ export function StockListSearchDrawer({
   );
 }
 
-function listColumns(
-  errorColor: string,
-  excludedItems: string[],
-  toggleExcluded: (value: string, action: 'exclude' | 'restore') => void,
-): TableProps<ListItem>['columns'] {
-  const statusTag = (status: ItemStatus) => {
-    if (status === 'matched') return <Tag color="success">{copy.list.statusMatched}</Tag>;
-    if (status === 'pending') return <Tag color="warning">{copy.list.statusPending}</Tag>;
-    if (status === 'missing') return <Tag color="error">{copy.list.statusMissing}</Tag>;
-    if (status === 'zero') return <Tag>{copy.list.statusZero}</Tag>;
-    if (status === 'excluded') return <Tag>{copy.list.statusExcluded}</Tag>;
+function listColumns(options: {
+  chosen: Record<string, string>;
+  excluded: string[];
+  onChoose: (value: string, key: string) => void;
+  onToggleExcluded: (value: string) => void;
+}): TableProps<ListItem>['columns'] {
+  const { chosen, excluded, onChoose, onToggleExcluded } = options;
+  const statusTag = (item: ListItem) => {
+    if (item.status === 'matched') return <Tag color="success">{copy.list.statusMatched}</Tag>;
+    if (item.status === 'pending') return item.chosen ? <Tag color="success">{copy.list.candidate}</Tag> : <Tag color="warning">{copy.list.statusPending}</Tag>;
+    if (item.status === 'missing') return <Tag color="error">{copy.list.statusMissing}</Tag>;
+    if (item.status === 'zero') return <Tag>{copy.list.statusZero}</Tag>;
+    if (item.status === 'excluded') return <Tag>{copy.list.statusExcluded}</Tag>;
     return <Tag>{copy.list.statusDuplicate}</Tag>;
   };
+  const candidateText = (candidate: Candidate) =>
+    `${candidate.ownerName} · ${candidate.productName}${candidate.productModel ? ` · ${candidate.productModel}` : ''}${
+      candidate.externalCode ? ` · ${candidate.externalCode}` : ''
+    } · ${candidate.packages} 包 / ${tonnes(candidate.weightGrams)} 吨 · ${candidate.warehouseCount} 仓${candidate.zeroStock ? ` · ${copy.list.candidateZero}` : ''}`;
   return [
-    { title: '清单项', dataIndex: 'text', width: 200, render: (_, item) => <span data-testid="stock-list-item">{item.text}</span> },
-    { title: '状态', key: 'status', width: 130, render: (_, item) => statusTag(item.status) },
     {
-      title: '命中',
-      key: 'matched',
-      ellipsis: true,
-      render: (_, item) =>
-        item.matched.length === 0 ? (
-          copy.missing
-        ) : (
-          <span>
-            {item.matched
-              .slice(0, 2)
-              .map(
-                (row) =>
-                  `${row.productName}${row.productModel ? ` · ${row.productModel}` : ''} · ${row.packages} 包 / ${tonnes(row.weightGrams)} 吨`,
-              )
-              .join('；')}
-            {item.matched.length > 2 ? ` 等 ${item.matched.length} 行` : ''}
-          </span>
-        ),
+      title: '清单项',
+      dataIndex: 'text',
+      width: 150,
+      render: (_, item) => <span data-testid="stock-list-item" style={{ overflowWrap: 'anywhere' }}>{item.text}</span>,
     },
+    { title: '状态', key: 'status', width: 108, render: (_, item) => statusTag(item) },
     {
-      title: '候选',
+      title: '候选（货主 + 商品）',
       key: 'candidates',
-      width: 220,
-      render: (_, item) =>
-        item.status === 'pending' ? (
-          <span style={{ color: errorColor }}>{item.candidates.join('；')}</span>
-        ) : item.status === 'zero' ? (
-          <span>{copy.list.zeroHint}</span>
-        ) : (
-          copy.missing
-        ),
+      width: 430,
+      render: (_, item) => {
+        if (item.status === 'duplicate') return copy.missing;
+        if (item.status === 'excluded') return copy.list.statusExcluded;
+        if (item.status === 'missing') return <span style={{ color: 'var(--wms-color-error)' }}>{copy.list.statusMissing}</span>;
+        if (item.candidates.length === 1) return <span data-testid="stock-list-candidate">{candidateText(item.candidates[0]!)}</span>;
+        return (
+          <Select
+            aria-label={copy.list.candidate}
+            data-testid="stock-list-candidate-choice"
+            style={{ width: '100%' }}
+            placeholder={copy.list.candidatePlaceholder}
+            value={chosen[item.text]}
+            onChange={(value) => onChoose(item.text, value)}
+            options={item.candidates.map((candidate) => ({
+              value: candidate.key,
+              label: candidateText(candidate),
+            }))}
+          />
+        );
+      },
     },
     {
       title: '操作',
       key: 'action',
-      width: 150,
+      width: 100,
       render: (_, item) =>
         item.status === 'duplicate' ? (
           copy.missing
-        ) : excludedItems.includes(item.text) ? (
-          <Button type="link" size="small" onClick={() => toggleExcluded(item.text, 'restore')}>
+        ) : excluded.includes(item.text) ? (
+          <Button type="link" size="small" onClick={() => onToggleExcluded(item.text)}>
             {copy.list.restoreItem}
           </Button>
         ) : (
-          <Button type="link" size="small" onClick={() => toggleExcluded(item.text, 'exclude')}>
+          <Button type="link" size="small" data-testid="stock-list-exclude" onClick={() => onToggleExcluded(item.text)}>
             {copy.list.excludeItem}
           </Button>
         ),

@@ -1,6 +1,6 @@
 import { businessCopy } from '../../business-copy';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Segmented, Tag, Tooltip, Typography } from 'antd';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
 import {
@@ -9,6 +9,7 @@ import {
   type Discovery,
   type PublicStocktake,
   type PublicStocktakeLine,
+  type StockNextUnrecorded,
 } from '@wms/contracts';
 import { stocktakeKeys } from './keys';
 import { StocktakeQueryState } from './query-state';
@@ -24,6 +25,12 @@ import { stocktakePageCopy as copy } from './copy';
 
 export type StocktakeLineFilter = 'all' | 'unrecorded' | 'changed';
 type VisibleLine = Extract<PublicStocktakeLine, { visibility: 'visible' }>;
+type LinesData = {
+  items: PublicStocktakeLine[];
+  total: number;
+  filteredTotal: number;
+  nextUnrecorded: StockNextUnrecorded | null;
+};
 
 /** 行状态：空 = 未盘、读数 = 已盘/有差异；零账面是附加标签，不是状态。 */
 function lineStatusText(line: PublicStocktakeLine) {
@@ -104,7 +111,22 @@ function aggregateColumns(
       key: 'actual',
       title: '实盘（包 / 吨）',
       width: 160,
-      render: (_, r) => (r.actual ? `${r.actual.packages} / ${tonnes(r.actual.weightGrams)}` : '未录'),
+      render: (_, r) =>
+        r.actual ? (
+          <span>
+            <span>{`${r.actual.packages} / ${tonnes(r.actual.weightGrams)}`}</span>
+            {(r.weightSource === 'estimated' || r.weightSource === 'manual') && (
+              <>
+                <br />
+                <Typography.Text type="secondary" data-testid="stocktake-line-weight-source">
+                  {r.weightSource === 'estimated' ? copy.lines.weightEstimated : copy.lines.weightManual}
+                </Typography.Text>
+              </>
+            )}
+          </span>
+        ) : (
+          '未录'
+        ),
     },
     ...(!hidden
       ? [
@@ -163,7 +185,11 @@ function bucketColumns(): ProColumns<VisibleLine>[] {
       key: 'model',
       title: bucketCopy.columns.model,
       width: 120,
-      render: (_, r) => r.productModel ?? bucketCopy.missing,
+      render: (_, r) => (
+        <span style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
+          {r.productModel ?? bucketCopy.missing}
+        </span>
+      ),
     },
     {
       key: 'batch',
@@ -241,20 +267,17 @@ function bucketLineKey(r: VisibleLine): string {
   ]);
 }
 
-function sameLine(a: PublicStocktakeLine, b: PublicStocktakeLine): boolean {
-  if (a.productCode !== b.productCode) return false;
-  if (a.visibility !== b.visibility) return false;
-  if (a.discovery?.id !== b.discovery?.id) return false;
-  if (a.visibility === 'visible' && b.visibility === 'visible' && (a.bucket || b.bucket)) {
-    if (!a.bucket || !b.bucket) return false;
-    return (
-      a.bucket.ownerCode === b.bucket.ownerCode &&
-      a.bucket.batchId === b.bucket.batchId &&
-      a.bucket.grade === b.bucket.grade &&
-      a.bucket.pieceWeightGrams === b.bucket.pieceWeightGrams
-    );
-  }
-  return true;
+/** P19：服务端整单下一未盘定位与当前行身份匹配（聚合层按商品，桶层按完整桶键）。 */
+function matchesNextUnrecorded(row: PublicStocktakeLine, next: StockNextUnrecorded): boolean {
+  if (row.productCode !== next.productCode) return false;
+  if (next.layer !== 'bucket') return true;
+  if (row.visibility !== 'visible' || !row.bucket) return false;
+  return (
+    row.bucket.ownerCode === next.ownerCode &&
+    (row.bucket.batchId ?? null) === (next.batchId ?? null) &&
+    (row.bucket.grade ?? null) === (next.grade ?? null) &&
+    row.bucket.pieceWeightGrams === next.pieceWeightGrams
+  );
 }
 
 function LineActions({
@@ -295,9 +318,15 @@ export function StocktakeLines({
   onFilterChange: (filter: StocktakeLineFilter) => void;
 }) {
   const { message } = App.useApp();
+  const client = useQueryClient();
   const [params, setParams] = useState({ page: '1', pageSize: '20' }),
     [editing, setEditing] = useState<PublicStocktakeLine | null>(null);
-  const query = useQuery(stocktakeKeys.lines(id, { ...params, ...(filter === 'all' ? {} : { filter }) }));
+  const queryParams = { ...params, ...(filter === 'all' ? {} : { filter }) };
+  const query = useQuery(stocktakeKeys.lines(id, queryParams));
+  // P19：筛选变化（含操作条「继续录入」/「定位未盘」）后回到第 1 页，避免落在空页。
+  useEffect(() => {
+    setParams((prev) => (prev.page === '1' ? prev : { ...prev, page: '1' }));
+  }, [filter]);
   const layer = take.inventoryLayer;
   const bucket = layer === 'bucket';
   const unit = bucket ? '桶' : '行';
@@ -334,6 +363,11 @@ export function StocktakeLines({
             {copy.lines.blindFilterUnsupported}
           </Typography.Text>
         )}
+        {editable && (
+          <Button size="small" type="link" data-testid="stocktake-locate-unrecorded" onClick={locateUnrecorded}>
+            {copy.lines.locateUnrecorded}
+          </Button>
+        )}
         <span data-testid="stocktake-line-filter">
           <Segmented
             size="small"
@@ -348,24 +382,54 @@ export function StocktakeLines({
       </span>
     </div>
   );
-  function advance(from: PublicStocktakeLine) {
-    const index = rows.findIndex((row) => sameLine(row, from));
-    const ordered = [...rows.slice(index + 1), ...rows.slice(0, Math.max(index, 0))];
-    const next = ordered.find((row) => !row.actual && !sameLine(row, from));
-    if (next) {
-      setEditing(next);
-      return;
-    }
-    setEditing(null);
+  function locateUnrecorded() {
     onFilterChange('unrecorded');
-    void message.info(copy.reading.nextMissing);
+    setParams((prev) => ({ ...prev, page: '1' }));
   }
-  function afterSave(advanceRequested: boolean) {
+  /**
+   * P19（P19_SPEC §4.7.8）：保存后按服务端返回的整单 `nextUnrecorded` 判断下一行；
+   * 本页找不到时切到「未盘」筛选第 1 页并重新获取；仅整单 remaining=0 才提示无未盘行。
+   */
+  async function afterSave(advanceRequested: boolean) {
     if (!advanceRequested || !editing) {
       setEditing(null);
       return;
     }
-    advance(editing);
+    setEditing(null);
+    const pageSize = params.pageSize;
+    let currentData = client.getQueryData<LinesData>(stocktakeKeys.lines(id, queryParams).queryKey);
+    // 缓存若仍是保存前数据（下一未盘仍是刚保存的行），显式重新获取后再判断。
+    if (
+      !currentData ||
+      (currentData.nextUnrecorded &&
+        matchesNextUnrecorded(editing, currentData.nextUnrecorded) &&
+        !editing.actual)
+    ) {
+      currentData = (await query.refetch()).data ?? currentData;
+    }
+    if (!currentData) {
+      void message.error('读取下一未盘行失败，请重试');
+      return;
+    }
+    const next = currentData.nextUnrecorded;
+    if (!next) {
+      onFilterChange('unrecorded');
+      setParams((prev) => ({ ...prev, page: '1' }));
+      void message.info(copy.reading.nextMissing);
+      return;
+    }
+    const inPage = currentData.items.find((row) => matchesNextUnrecorded(row, next));
+    if (inPage) {
+      setEditing(inPage);
+      return;
+    }
+    onFilterChange('unrecorded');
+    setParams({ page: '1', pageSize });
+    const nextKey = stocktakeKeys.lines(id, { page: '1', pageSize, filter: 'unrecorded' });
+    const nextData = client.getQueryData<LinesData>(nextKey.queryKey) ?? (await client.fetchQuery(nextKey));
+    if (!nextData) return;
+    const target = nextData.items.find((row) => matchesNextUnrecorded(row, next)) ?? nextData.items[0];
+    if (target) setEditing(target);
   }
   return (
     <StocktakeQueryState query={query}>

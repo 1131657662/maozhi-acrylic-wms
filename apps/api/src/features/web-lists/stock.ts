@@ -1,11 +1,17 @@
 import {
+  webStockQuerySchema,
   webStockQueryListSchema,
+  webStockImageResultSchema,
+  stockSearchFieldValid,
   reportSelections,
   SNAPSHOT_MISSING_TEXT,
+  type StockCellKey,
   type WebStockQuery,
   type WebStockQueryRow,
   type WebStockQuerySummary,
   type WebStockWarehouseFacet,
+  type WebStockImageQuery,
+  type WebStockImageRow,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { hash } from '../../shared/hash.ts';
@@ -22,14 +28,29 @@ import { p3_0eReady, p53CapabilityReady, stockBucketsReady, stockReadTable } fro
 import { aggregateGrams, pageResult, readPage, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { effectiveOwnerCapability } from '../owner-capability/service.ts';
-import { capabilityConfiguredOwners, ownerFieldAccess } from '../stock/owner-field-access.ts';
+import {
+  capabilityConfiguredOwners,
+  fieldAllowed,
+  loadFieldPermissions,
+  permissionsForOwner,
+  type OwnerFieldPermissionSet,
+} from '../stock/owner-field-access.ts';
+import {
+  loadStockProductAttributes,
+  matchesStockSearch,
+  parseStockCells,
+  searchableFieldKeys,
+  searchFieldAllowed,
+  searchFieldLabel,
+  stockCellKey,
+  type StockProductAttributes,
+} from '../stock/stock-search.ts';
 import {
   applyStockFilters,
   fragmentList,
   hasStockFilters,
   needsDerivedFilter,
   normalizeStockFilters,
-  splitScopeReady,
   STOCK_FRAGMENT_MAX_LENGTH,
   STOCK_FRAGMENTS_MAX,
   type StockAttributeFilter,
@@ -81,6 +102,8 @@ export function assertStockQuery(query: WebStockQuery, attributes: StockAttribut
   // F-01：多选商品编码 ≤200；超过明确 422，不静默截断。
   if (query.productCodes && query.productCodes.length > 200)
     throw new AppError('STOCK_QUERY_INVALID', '多选商品编码最多 200 项，请分批查询', 422);
+  if (!stockSearchFieldValid(query.searchField ?? 'all'))
+    throw new AppError('STOCK_QUERY_INVALID', '搜索字段不合法，请重新选择搜索范围', 422);
   // P17（规则 06）：空格乱序片段 ≤8 段、每段 1–40 字符；超出或过长明确 422，不静默截断。
   const fragments = fragmentList(query.fragments);
   if (fragments.length > STOCK_FRAGMENTS_MAX)
@@ -91,8 +114,7 @@ export function assertStockQuery(query: WebStockQuery, attributes: StockAttribut
       `每个空格片段最多 ${STOCK_FRAGMENT_MAX_LENGTH} 个字符，请拆短后重试`,
       422,
     );
-  if (query.split && !splitScopeReady(query))
-    throw new AppError('STOCK_SPLIT_SCOPE_INVALID', '批次/等级/实桶分行只支持同时指定一个货主和一个商品', 422);
+  // P19：取消「仅单货主单商品」分行限制；STOCK_SPLIT_SCOPE_INVALID 只用于非法层组合。
   if (query.split && query.layer === 'aggregate')
     throw new AppError('STOCK_SPLIT_SCOPE_INVALID', '聚合层没有批次/等级，请先切换到全部层或实桶层再分行', 422);
   if (query.split && needsDerivedFilter(query))
@@ -136,7 +158,11 @@ export function parseStockAttributes(raw: string | undefined): StockAttributeFil
 }
 
 /** 查询参数 → 筛选条件：`productModel` 是查询参数名（多值），筛选条件里叫 `productModels`。 */
-function queryFilter(query: WebStockQuery, attributes: StockAttributeFilter[] = []): StockFilterInput {
+function queryFilter(
+  query: WebStockQuery,
+  attributes: StockAttributeFilter[] = [],
+  cells: StockCellKey[] = [],
+): StockFilterInput {
   return normalizeStockFilters({
     product: query.product,
     warehouse: query.warehouse,
@@ -153,6 +179,7 @@ function queryFilter(query: WebStockQuery, attributes: StockAttributeFilter[] = 
     productList: query.productList,
     listMode: query.listMode,
     productCodes: query.productCodes,
+    cells,
     packagesMin: query.packagesMin,
     packagesMax: query.packagesMax,
     weightGramsMin: query.weightGramsMin,
@@ -175,7 +202,7 @@ function queryFilter(query: WebStockQuery, attributes: StockAttributeFilter[] = 
  * 其余字段与旧参数同名，`productModel`（入参单数）沿用规范化后的 `productModels`。
  */
 function cellFilterOf(query: ListReadQuery<WebStockQuery>, filter: StockFilterInput): StockCellFilter {
-  const { attributes: _rawAttributes, ...rest } = query;
+  const { attributes: _rawAttributes, cells: _rawCells, ...rest } = query;
   return { ...rest, ...filter, productModel: filter.productModels ?? query.productModel };
 }
 
@@ -241,16 +268,40 @@ interface PageResult {
   bucketSubtotal: Quantity;
   summary?: WebStockQuerySummary;
   facets?: WebStockWarehouseFacet[];
+  selection?: {
+    requested: number;
+    matched: number;
+    missing: string[];
+    zeroStockCount: number;
+  };
+}
+
+interface StockSearchPlan {
+  permissions: OwnerFieldPermissionSet;
+  cells: StockCellKey[];
+  searchText: string;
+  searchField: string;
+  searchExact: boolean;
 }
 
 export async function listWebStock(db: Database, query: ListReadQuery<WebStockQuery>) {
   if (!query.exportSnapshot) await reportUnclassifiedStock(db);
   const attributes = parseStockAttributes(query.attributes);
   assertStockQuery(query, attributes);
-  const filter = queryFilter(query, attributes);
+  const cells = parseStockCells(query.cells, 'STOCK_CELLS_INVALID');
+  const searchText = query.searchText?.trim() ?? '';
+  const searchField = query.searchField ?? 'all';
+  const searchExact = query.searchExact === true;
+  const baseFilter = queryFilter(query, attributes, cells);
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
-    await assertOwnerFieldsSearchable(tx, query, owners, attributes);
+    const permissionOwners = owners ?? (await capabilityConfiguredOwners(tx));
+    const permissions = await loadFieldPermissions(tx, permissionOwners);
+    const externalCodeSearchable =
+      fieldAllowed(permissions.combined, 'visible', 'externalCode') &&
+      fieldAllowed(permissions.combined, 'searchable', 'externalCode');
+    const filter: StockFilterInput = { ...baseFilter, externalCodeSearchable };
+    await assertOwnerFieldsSearchable(tx, query, owners, attributes, permissions);
     const bucketsReady = await stockBucketsReady(tx);
     const roughReady = await p3_0eReady(tx);
     const table = await stockReadTable(tx);
@@ -273,18 +324,25 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
       needsDerivedFilter(query) ||
       query.view !== 'rows' ||
       Boolean(query.split) ||
-      fragmentList(query.fragments).length > 0;
+      fragmentList(query.fragments).length > 0 ||
+      cells.length > 0 ||
+      Boolean(searchText);
     const page = extended
-      ? await extendedPage(tx, query, owners, context, filter, asOf)
+      ? await extendedPage(tx, query, owners, context, filter, asOf, {
+          permissions,
+          cells,
+          searchText,
+          searchField,
+          searchExact,
+        })
       : await plainPage(tx, query, owners, context, filter, asOf);
-    // F-08R2：visible 只控交互列表展示；导出（keyset）保留真实业务编码，由 web-exports 按 exportable
-    // 决定整列省略，不得让导出拿到 null 后用「未记录」冒充真实编码。
-    const fieldAccess = await ownerFieldAccess(
-      tx,
-      owners ?? (await capabilityConfiguredOwners(tx)),
-    );
-    if (!fieldAccess.visibleExternalCode && !query.exportKeyset)
+    // P19 字段权限统一：visible 只控交互列表展示；导出（keyset）保留真实业务编码，由 web-exports
+    // 按 exportable 校验/整列处理，不得让导出拿到 null 后用「未记录」冒充真实编码。
+    if (!fieldAllowed(permissions.combined, 'visible', 'externalCode') && !query.exportKeyset)
       page.items = page.items.map((item) => ({ ...item, externalCode: null }));
+    // P19：列表补充品类/包装/包装颜色/打包带颜色/单位/动态属性（仅有效可见字段；不作为导出列）。
+    // 导出复用同一读模型的 viewToken，因此两种路径同样补充，避免视图令牌因附加字段不一致而漂移。
+    page.items = await enrichStockRows(tx, page.items, permissions);
     // 派生筛选（待发/库龄）作用在行集之后，摘要与仓库条必须同口径重算，不能停留在未过滤的 SQL 谓词。
     const summary =
       page.summary ?? (computeSummary ? await stockSummary(tx, query, owners, context, filter) : emptySummary());
@@ -299,6 +357,7 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
       bucketSubtotal: page.bucketSubtotal,
       summary,
       warehouseFacets,
+      ...(page.selection ? { selection: page.selection } : {}),
     };
     const watermark = hash(JSON.stringify(result));
     return webStockQueryListSchema.parse({ ...result, viewToken: watermark, watermark, asOf });
@@ -459,6 +518,7 @@ async function extendedPage(
   context: StockContext,
   filter: StockFilterInput,
   asOf: string,
+  plan: StockSearchPlan,
 ) {
   // 分行也要取全筛选行集：summary/仓库条必须与片段等筛选同口径，不能只由分行结果推算。
   const cells = await orderedCells(tx, query, owners, context, filter);
@@ -476,12 +536,54 @@ async function extendedPage(
     })),
   );
   const ages = await agingStock(tx, cells.map(agingCellOf), asOf, context.allLayers);
-  const filtered = filterDerived(cells, pending, ages, query);
+  const derived = filterDerived(cells, pending, ages, query);
+  // P19：综合搜索（统一归一化/字段权限）在服务端全筛选集上过滤；与摘要/仓库条/分行同口径。
+  const attributes = plan.searchText
+    ? await loadStockProductAttributes(tx, cells.map((cell) => cell.productCode))
+    : new Map<string, StockProductAttributes>();
+  const filtered = plan.searchText
+    ? derived.filter((cell) =>
+        matchesCellSearch(
+          cell,
+          attributes,
+          plan.permissions,
+          plan.searchText,
+          plan.searchField,
+          plan.searchExact,
+        ),
+      )
+    : derived;
+  const selection = plan.cells.length ? selectionOf(plan.cells, filtered) : undefined;
   if (query.split) {
     const split = await splitItems(tx, query, owners, filter);
-    rows = split.items;
-    bucketSubtotal = split.total;
-    subtotal = zero();
+    let bucketItems = split.items;
+    if (plan.searchText) {
+      bucketItems = bucketItems.filter((item) => {
+        const fields =
+          plan.searchField === 'all'
+            ? searchableFieldKeys(permissionsForOwner(plan.permissions, item.ownerCode))
+            : [plan.searchField];
+        return matchesStockSearch(
+          rowSearchRecord(item, attributes.get(item.productCode)),
+          plan.searchText,
+          fields,
+          plan.searchExact,
+        );
+      });
+    }
+    // P19：聚合层无批次行归入「未记录/未分批」单独成组（仅全部层；实桶层不含聚合层），不与桶行混合。
+    const aggregateItems = query.layer === 'bucket' ? [] : aggregateSplitItems(filtered, query);
+    bucketSubtotal = bucketItems.reduce(
+      (sum, item) => add(sum, { packages: item.packages, weightGrams: item.weightGrams }),
+      zero(),
+    );
+    subtotal = aggregateItems.reduce(
+      (sum, item) => add(sum, { packages: item.packages, weightGrams: item.weightGrams }),
+      zero(),
+    );
+    rows = [...aggregateItems, ...bucketItems].sort((left, right) =>
+      compareSplitRows(left, right, query),
+    );
   } else {
     for (const cell of filtered) {
       subtotal = add(subtotal, cell.aggregate);
@@ -502,7 +604,7 @@ async function extendedPage(
               }),
             );
   }
-  summary = cellSummary(filtered, pending);
+  summary = cellSummary(filtered, pending, query.layer ?? 'all');
   facets = facetsFromCells(filtered);
   const total = rows.length;
   const start = query.exportKeyset
@@ -521,13 +623,186 @@ async function extendedPage(
     bucketSubtotal,
     ...(summary ? { summary } : {}),
     ...(facets ? { facets } : {}),
+    ...(selection ? { selection } : {}),
   };
+}
+
+/** P19：综合搜索在库存单元上的匹配（按有效货主字段权限与字段选择器；NFKC/大小写/分组/精确）。 */
+function matchesCellSearch(
+  cell: CellRow,
+  attributes: Map<string, StockProductAttributes>,
+  permissions: OwnerFieldPermissionSet,
+  searchText: string,
+  searchField: string,
+  searchExact: boolean,
+): boolean {
+  const fields =
+    searchField === 'all'
+      ? searchableFieldKeys(permissionsForOwner(permissions, cell.ownerCode))
+      : [searchField];
+  return matchesStockSearch(
+    {
+      ownerName: cell.ownerName,
+      warehouseName: cell.warehouseName,
+      productName: cell.productName,
+      productModel: cell.productModel,
+      externalCode: cell.externalCode,
+      packagingTrait: cell.packagingTrait,
+      attributes: attributes.get(cell.productCode),
+    },
+    searchText,
+    fields,
+    searchExact,
+  );
+}
+
+function rowSearchRecord(
+  item: Pick<
+    WebStockQueryRow,
+    'ownerName' | 'warehouseName' | 'productName' | 'productModel' | 'externalCode' | 'packagingTrait'
+  >,
+  attributes?: StockProductAttributes,
+) {
+  return {
+    ownerName: item.ownerName,
+    warehouseName: item.warehouseName,
+    productName: item.productName,
+    productModel: item.productModel,
+    externalCode: item.externalCode ?? null,
+    packagingTrait: item.packagingTrait ?? null,
+    attributes,
+  };
+}
+
+/** P19：传 cells 时的精确选择命中/缺失/有效零库存分类（missing 为内部定位键，仅用于标出失效）。 */
+function selectionOf(requested: StockCellKey[], cells: CellRow[]) {
+  const byKey = new Map(cells.map((cell) => [stockCellKey(cell), cell]));
+  const missing: string[] = [];
+  let matched = 0;
+  let zeroStockCount = 0;
+  for (const cell of requested) {
+    const key = stockCellKey(cell);
+    const hit = byKey.get(key);
+    if (!hit) {
+      missing.push(key);
+      continue;
+    }
+    matched += 1;
+    const quantity = totalOf(hit);
+    if (quantity.packages === 0 && quantity.weightGrams === 0) zeroStockCount += 1;
+  }
+  return { requested: requested.length, matched, missing, zeroStockCount };
+}
+
+/**
+ * P19：全部层分行时聚合层无批次行单独成组（未记录/未分批），不与桶行混合、不推算；
+ * 仅在全部层（layer=all）追加，实桶层（layer=bucket）不含聚合层。
+ */
+function aggregateSplitItems(cells: CellRow[], query: WebStockQuery): WebStockQueryRow[] {
+  return cells
+    .filter((cell) => cell.aggregate.packages !== 0 || cell.aggregate.weightGrams !== 0)
+    .map((cell) => {
+      const onHand = { packages: cell.aggregate.packages, weightGrams: cell.aggregate.weightGrams };
+      return {
+        id: JSON.stringify(['split', 'aggregate', cell.warehouseCode, cell.ownerCode, cell.productCode]),
+        inventoryLayer: 'aggregate' as const,
+        source: (query.scope ?? query.source)!,
+        sourceKind: cell.sourceKind,
+        warehouseCode: cell.warehouseCode,
+        warehouseName: cell.warehouseName,
+        ownerCode: cell.ownerCode,
+        ownerName: cell.ownerName,
+        productCode: cell.productCode,
+        productName: cell.productName,
+        productModel: cell.productModel,
+        lastMovementAt: null,
+        packages: onHand.packages,
+        weightGrams: onHand.weightGrams,
+        onHand,
+        bucket: { pieces: 0, weightGrams: 0 },
+        total: onHand,
+        pending: zero(),
+        available: onHand,
+        layers: {
+          aggregate: { onHand, pending: zero(), available: onHand },
+          bucket: {
+            onHand: { pieces: 0, weightGrams: 0 },
+            pending: { pieces: 0, weightGrams: 0 },
+            available: { pieces: 0, weightGrams: 0 },
+          },
+        },
+        ...(cell.externalCode == null ? {} : { externalCode: cell.externalCode }),
+        ...(cell.packagingTrait == null ? {} : { packagingTrait: cell.packagingTrait }),
+        batchNo: null,
+        grade: null,
+        agingBuckets: [0, 0, 0, 0, 0] as [number, number, number, number, number],
+        unagingGrams: onHand.weightGrams,
+        hasGap: false,
+        gap: zero(),
+        pendingAllocation: 'unallocated' as const,
+      } satisfies WebStockQueryRow;
+    });
+}
+
+/** 分行行排序：仓库 + 分行维度（批次/等级/件重），聚合成组在桶行之前，稳定身份兜底。 */
+function compareSplitRows(left: WebStockQueryRow, right: WebStockQueryRow, query: WebStockQuery): number {
+  const factor = query.direction === 'asc' ? 1 : -1;
+  const primary = left.warehouseCode.localeCompare(right.warehouseCode);
+  if (primary) return primary * factor;
+  const byBatch = (left.batchNo ?? '').localeCompare(right.batchNo ?? '');
+  if (byBatch) return byBatch * factor;
+  const byGrade = (left.grade ?? '').localeCompare(right.grade ?? '');
+  if (byGrade) return byGrade * factor;
+  const byPiece = (left.pieceWeightGrams ?? 0) - (right.pieceWeightGrams ?? 0);
+  if (byPiece) return byPiece * factor;
+  const rank = (left.inventoryLayer === 'aggregate' ? 0 : 1) - (right.inventoryLayer === 'aggregate' ? 0 : 1);
+  if (rank) return rank;
+  return left.productCode.localeCompare(right.productCode) || left.ownerCode.localeCompare(right.ownerCode);
+}
+
+/** P19：列表行补充有效可见的品类/包装/包装颜色/打包带颜色/单位/动态属性（不改库存键与数量）。 */
+async function enrichStockRows(
+  db: Database,
+  items: WebStockQueryRow[],
+  permissions: OwnerFieldPermissionSet,
+): Promise<WebStockQueryRow[]> {
+  if (!items.length) return items;
+  const codes = [...new Set(items.map((item) => item.productCode).filter(Boolean))];
+  const attributes = await loadStockProductAttributes(db, codes);
+  const combined = permissions.combined;
+  const visible = (key: string) => fieldAllowed(combined, 'visible', key);
+  const customFieldKeys = Object.keys(combined.visible).filter(
+    (key) => key.startsWith('cf:') && fieldAllowed(combined, 'visible', key),
+  );
+  return items.map((item) => {
+    const product = attributes.get(item.productCode);
+    if (!product) return item;
+    const next: WebStockQueryRow = { ...item };
+    if (visible('categoryCode')) {
+      next.categoryCode = product.categoryCode;
+      next.categoryName = product.categoryName;
+    }
+    if (visible('packageType')) next.packageType = product.packageType;
+    if (visible('packageColor')) next.packageColor = product.packageColor;
+    if (visible('strapColor')) next.strapColor = product.strapColor;
+    if (visible('unit')) next.unit = product.unit;
+    if (customFieldKeys.length) {
+      const customFields: Record<string, string> = {};
+      for (const key of customFieldKeys) {
+        const value = product.customFields[key.slice(3)];
+        if (value !== undefined) customFields[key.slice(3)] = value;
+      }
+      if (Object.keys(customFields).length) next.customFields = customFields;
+    }
+    return next;
+  });
 }
 
 /** 派生筛选后的摘要：与行同一集合（全筛选，不是当前页），前端不重算。 */
 function cellSummary(
   cells: CellRow[],
   pending: Map<string, PendingLayers>,
+  layer: 'all' | 'aggregate' | 'bucket' = 'all',
 ): WebStockQuerySummary {
   let onHand = zero();
   let pendingTotal = zero();
@@ -538,7 +813,7 @@ function cellSummary(
   const products = new Set<string>();
   for (const cell of cells) {
     const total = totalOf(cell);
-    const cellPending = pendingOf(pending.get(cellKey(cell)));
+    const cellPending = pendingForLayer(pending.get(cellKey(cell)), layer);
     onHand = add(onHand, total);
     pendingTotal = add(pendingTotal, cellPending);
     const cellGap = gapOf(total, cellPending);
@@ -1008,7 +1283,7 @@ async function splitItems(
   const splitFields = `b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
     b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
     p.code AS productCode,p.name AS productName,${MODEL_EXPRESSION} AS productModel,p.source_kind AS sourceKind,
-    p.external_code AS externalCode,${splitColumns},
+    p.external_code AS externalCode,MAX(b.packaging_trait) AS packagingTrait,${splitColumns},
     0 AS aggPackages,'0.0000' AS aggTonnes,
     SUM(b.pieces) AS bucketPieces,SUM(b.pieces*b.piece_weight_grams) AS bucketGrams`;
   const groupBy =
@@ -1042,6 +1317,7 @@ async function splitItems(
     return {
       id: JSON.stringify([
         'split',
+        'bucket',
         String(row.warehouseCode),
         String(row.ownerCode),
         String(row.productCode),
@@ -1049,6 +1325,7 @@ async function splitItems(
         row.grade == null ? null : String(row.grade),
         split === 'bucket' ? Number(row.pieceWeightGrams) : null,
       ]),
+      inventoryLayer: 'bucket' as const,
       source: (query.scope ?? query.source)!,
       sourceKind: String(row.sourceKind),
       warehouseCode: String(row.warehouseCode),
@@ -1075,6 +1352,7 @@ async function splitItems(
         },
       },
       ...(row.externalCode == null ? {} : { externalCode: String(row.externalCode) }),
+      ...(row.packagingTrait == null ? {} : { packagingTrait: String(row.packagingTrait) }),
       ...(row.batchNo == null ? {} : { batchNo: String(row.batchNo) }),
       ...(row.grade == null ? {} : { grade: String(row.grade) }),
       ...(row.pieceWeightGrams == null ? {} : { pieceWeightGrams: Number(row.pieceWeightGrams) }),
@@ -1205,6 +1483,16 @@ function bucketParts(query: ListReadQuery<WebStockQuery>, owners: OwnerScope, fi
     filter,
     having,
   );
+  // P19：实桶层按批次/等级过滤时直接约束桶维度（只汇总匹配桶的件数/折吨），
+  // 与列表行、摘要、仓库条、导出、客户图同口径；聚合层已在服务层拒绝。
+  if (filter.batchNo) {
+    parts.sql += ' AND pb.batch_no=?';
+    parts.values.push(filter.batchNo);
+  }
+  if (filter.grade) {
+    parts.sql += ' AND b.grade=?';
+    parts.values.push(filter.grade);
+  }
   if (query.source) parts.sql += " AND p.source_kind='erp-product'";
   ownerScopeFilter(parts, 'b.owner_code', owners);
   const warehouses = reportSelections(query.warehouseCodes);
@@ -1301,24 +1589,38 @@ async function stockSummary(
   context: StockContext,
   filter: StockFilterInput,
 ): Promise<WebStockQuerySummary> {
-  const cells = await filteredCellRows(db, query, owners, context, filter);
+  const layer = query.layer ?? 'all';
+  // P19：摘要与当前 layer 同口径（实桶层只计桶、聚合层只计聚合），与列表行/仓库条/导出一致。
+  const cells =
+    layer === 'bucket'
+      ? await bucketCellRows(db, query, owners, filter)
+      : layer === 'aggregate'
+        ? await aggregateCellRows(db, query, owners, context, filter)
+        : await filteredCellRows(db, query, owners, context, filter);
+  const onHandOf = (row: Row): Quantity => ({
+    packages:
+      layer === 'aggregate'
+        ? Number(row.aggPackages ?? 0)
+        : layer === 'bucket'
+          ? Number(row.bucketPieces ?? 0)
+          : Number(row.aggPackages ?? 0) + Number(row.bucketPieces ?? 0),
+    weightGrams:
+      layer === 'aggregate'
+        ? decimalSumToGrams(row.aggTonnes ?? '0.0000')
+        : layer === 'bucket'
+          ? Number(row.bucketGrams ?? 0)
+          : decimalSumToGrams(row.aggTonnes ?? '0.0000') + Number(row.bucketGrams ?? 0),
+  });
   const ownersSet = new Set(cells.map((row) => String(row.ownerCode)));
   const warehousesSet = new Set(cells.map((row) => String(row.warehouseCode)));
   const productCount = new Set(cells.map((row) => String(row.productCode))).size;
   let onHand = zero();
-  for (const row of cells)
-    onHand = add(onHand, {
-      packages: Number(row.aggPackages ?? 0) + Number(row.bucketPieces ?? 0),
-      weightGrams: decimalSumToGrams(row.aggTonnes ?? '0.0000') + Number(row.bucketGrams ?? 0),
-    });
-  const pending = await pendingTotals(db, cells);
+  for (const row of cells) onHand = add(onHand, onHandOf(row));
+  const pending = await pendingTotals(db, cells, layer);
   let gapRows = 0;
   let gap = zero();
   for (const row of cells) {
-    const cellOnHand = {
-      packages: Number(row.aggPackages ?? 0) + Number(row.bucketPieces ?? 0),
-      weightGrams: decimalSumToGrams(row.aggTonnes ?? '0.0000') + Number(row.bucketGrams ?? 0),
-    };
+    const cellOnHand = onHandOf(row);
     const cellPending = pending.byKey.get(
       JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]),
     ) ?? zero();
@@ -1413,9 +1715,45 @@ async function filteredCellRows(
   );
 }
 
+/** P19：实桶层摘要行（每仓×货主×商品一行，只含匹配的实桶）。 */
+async function bucketCellRows(
+  db: Database,
+  query: ListReadQuery<WebStockQuery>,
+  owners: OwnerScope,
+  filter: StockFilterInput,
+): Promise<Row[]> {
+  const bucket = bucketParts(query, owners, filter);
+  return db.all(
+    `SELECT b.warehouse_code AS warehouseCode,b.owner_code AS ownerCode,p.code AS productCode,
+      0 AS aggPackages,'0.0000' AS aggTonnes,SUM(b.pieces) AS bucketPieces,
+      SUM(b.pieces*b.piece_weight_grams) AS bucketGrams
+    ${bucketFrom()} WHERE ${bucket.base} ${bucket.parts.sql}
+    GROUP BY ${bucket.groupBy} ${havingSql(bucket.having)}`,
+    [...bucket.parts.values, ...bucket.having.values],
+  );
+}
+
+/** P19：聚合层摘要行（每仓×货主×商品一行，只含聚合层）。 */
+async function aggregateCellRows(
+  db: Database,
+  query: ListReadQuery<WebStockQuery>,
+  owners: OwnerScope,
+  context: StockContext,
+  filter: StockFilterInput,
+): Promise<Row[]> {
+  const predicate = stockPredicate(context.table, query, owners, filter);
+  return db.all(
+    `SELECT s.warehouse_code AS warehouseCode,s.owner_code AS ownerCode,s.product_code AS productCode,
+      s.packages AS aggPackages,s.weight_tonnes AS aggTonnes,0 AS bucketPieces,0 AS bucketGrams
+    ${predicate.sql}`,
+    predicate.values,
+  );
+}
+
 async function pendingTotals(
   db: Database,
   cells: Row[],
+  layer: 'all' | 'aggregate' | 'bucket' = 'all',
 ): Promise<{ packages: number; weightGrams: number; byKey: Map<string, Quantity> }> {
   const keys = cells.map((row) => ({
     warehouseCode: String(row.warehouseCode),
@@ -1428,7 +1766,7 @@ async function pendingTotals(
   for (let index = 0; index < keys.length; index += 300) {
     const pending = await pendingByLayer(db, keys.slice(index, index + 300));
     for (const [key, value] of pending) {
-      const quantity = pendingOf(value);
+      const quantity = pendingForLayer(value, layer);
       byKey.set(key, quantity);
       packages += quantity.packages;
       weightGrams += quantity.weightGrams;
@@ -1468,7 +1806,11 @@ async function assertOwnerFieldsSearchable(
   query: ListReadQuery<WebStockQuery>,
   owners: OwnerScope,
   attributes: StockAttributeFilter[],
+  permissions: OwnerFieldPermissionSet,
 ): Promise<void> {
+  const combined = permissions.combined;
+  const searchable = (fieldKey: string) =>
+    fieldAllowed(combined, 'visible', fieldKey) && fieldAllowed(combined, 'searchable', fieldKey);
   if (attributes.length) {
     // 商品属性来自货主能力档案；多货主/未指定货主时没有唯一档案，不猜测。
     if (!owners || owners.length !== 1)
@@ -1480,9 +1822,9 @@ async function assertOwnerFieldsSearchable(
         409,
       );
     const capability = await effectiveOwnerCapability(db, owners[0]!);
-    const searchable = new Map(
+    const searchableAttributes = new Map(
       capability.fields
-        .filter((field) => field.fieldKey.startsWith('cf:') && field.searchable)
+        .filter((field) => field.fieldKey.startsWith('cf:') && field.visible && field.searchable)
         .map((field) => [field.fieldKey.slice(3), field.label]),
     );
     const definitions = new Map(
@@ -1491,28 +1833,388 @@ async function assertOwnerFieldsSearchable(
       ).map((row) => [String(row.field_key), String(row.label)]),
     );
     for (const attribute of attributes) {
-      if (!searchable.has(attribute.fieldKey))
+      if (!searchableAttributes.has(attribute.fieldKey))
         throw new AppError(
           'OWNER_FIELD_NOT_SEARCHABLE',
           `「${definitions.get(attribute.fieldKey) ?? '该商品属性'}」不支持按值筛选`,
           422,
-        );
+      );
     }
   }
-  if (!query.externalCode) return;
-  if (!(await p53CapabilityReady(db))) return;
-  const codes =
-    owners ?? (await db.all('SELECT code FROM master_owners WHERE active=1')).map((row) => String(row.code));
-  for (const code of codes) {
-    const capability = await effectiveOwnerCapability(db, code);
-    const field = capability.fields.find((entry) => entry.fieldKey === 'externalCode');
-    if (field && !field.searchable)
+  // P19 字段权限统一：品类/包装/包装颜色/单位/业务编码的显式筛选要求对应字段可搜索（visible && searchable）。
+  const structured: [boolean, string][] = [
+    [Boolean(query.externalCode), 'externalCode'],
+    [Boolean(query.categoryCodes?.length), 'categoryCode'],
+    [Boolean(query.packageColors?.length), 'packageColor'],
+    [Boolean(query.units?.length), 'unit'],
+    [Boolean(query.packagingTraits?.length), 'packageType'],
+  ];
+  for (const [used, fieldKey] of structured) {
+    if (!used) continue;
+    if (!searchable(fieldKey))
       throw new AppError(
         'OWNER_FIELD_NOT_SEARCHABLE',
-        `货主「${field.label || '业务商品编码'}」已关闭搜索，请改用其他条件`,
+        `「${searchFieldLabel(fieldKey)}」未开放搜索，请改用其他条件`,
         422,
       );
   }
+  const searchField = query.searchField ?? 'all';
+  if (query.searchText?.trim() && searchField !== 'all' && !searchFieldAllowed(combined, searchField))
+    throw new AppError(
+      'OWNER_FIELD_NOT_SEARCHABLE',
+      `「${searchFieldLabel(searchField)}」未开放搜索，请改用其他条件`,
+      422,
+    );
+}
+
+/* ------------------------------------------------------------------ *
+ * P19 客户图只读数据接口（GET /api/v1/web/stock/customer-image）
+ * - 单货主；复用列表谓词/余额/分行逻辑；全量分组行（不分页/不 200 截断）；
+ * - 字段按有效货主能力 visible && exportable 裁剪，显式请求关闭字段 422；
+ * - 按批号/等级/逐桶无可发分配依据时不伪造可发（available=null + unallocated + batchWarning）。
+ * ------------------------------------------------------------------ */
+function pendingForLayer(
+  value: PendingLayers | undefined,
+  layer: 'all' | 'aggregate' | 'bucket',
+): Quantity {
+  if (!value) return zero();
+  if (layer === 'aggregate')
+    return { packages: value.aggregate.packages, weightGrams: value.aggregate.weightGrams };
+  if (layer === 'bucket')
+    return { packages: value.bucket.pieces, weightGrams: value.bucket.weightGrams };
+  return {
+    packages: value.aggregate.packages + value.bucket.pieces,
+    weightGrams: value.aggregate.weightGrams + value.bucket.weightGrams,
+  };
+}
+
+function imageFieldsOf(
+  attributes: StockProductAttributes | undefined,
+  externalCode: string | null,
+  requestedFields: string[],
+): Record<string, string | null> {
+  const fields: Record<string, string | null> = {};
+  for (const key of requestedFields) {
+    if (key === 'externalCode') fields[key] = externalCode;
+    else if (key === 'categoryCode') fields[key] = attributes?.categoryName ?? null;
+    else if (key === 'packageType') fields[key] = attributes?.packageType ?? null;
+    else if (key === 'packageColor') fields[key] = attributes?.packageColor ?? null;
+    else if (key === 'strapColor') fields[key] = attributes?.strapColor ?? null;
+    else if (key === 'unit') fields[key] = attributes?.unit ?? null;
+    else if (key.startsWith('cf:')) fields[key] = attributes?.customFields[key.slice(3)] ?? null;
+  }
+  return fields;
+}
+
+export async function readWebStockImage(db: Database, input: WebStockImageQuery) {
+  return db.transaction(async (tx) => {
+    const owners = await resolveOwnerScope(tx, [input.owner]);
+    const ownerCode = input.owner;
+    const permissionSet = await loadFieldPermissions(tx, [ownerCode]);
+    const permission = permissionsForOwner(permissionSet, ownerCode);
+    const requestedFields = [...new Set((input.fields ?? []).map((field) => field.trim()).filter(Boolean))];
+    for (const key of requestedFields) {
+      const known =
+        key === 'externalCode' ||
+        ['categoryCode', 'packageType', 'packageColor', 'strapColor', 'unit'].includes(key) ||
+        /^cf:[a-z][a-z0-9_]{1,39}$/.test(key);
+      if (!known) throw new AppError('STOCK_QUERY_INVALID', '客户图字段不合法，请刷新后重试', 422);
+      if (!fieldAllowed(permission, 'visible', key) || !fieldAllowed(permission, 'exportable', key))
+        throw new AppError(
+          'OWNER_FIELD_NOT_EXPORTABLE',
+          `「${searchFieldLabel(key)}」不可用于客户图，请移除后重试`,
+          422,
+        );
+    }
+    const layer = input.layer;
+    const split = input.split;
+    const stockBasis = input.stockBasis;
+    const batchish = split !== 'product' && split !== 'warehouse';
+    if (batchish && layer === 'aggregate')
+      throw new AppError(
+        'STOCK_SPLIT_SCOPE_INVALID',
+        '聚合层没有批次/等级，请先切换到全部层或实桶层再分行',
+        422,
+      );
+    const cells = parseStockCells(input.cells, 'STOCK_CELLS_INVALID');
+    const listQuery: ListReadQuery<WebStockQuery> = webStockQuerySchema.parse({
+      scope: 'inventory',
+      owner: ownerCode,
+      ...(input.warehouseCodes?.length ? { warehouseCodes: input.warehouseCodes } : {}),
+      ...(input.productCodes?.length ? { productCodes: input.productCodes } : {}),
+      ...(input.cells !== undefined ? { cells: input.cells } : {}),
+      layer,
+      ...(input.productModel?.length ? { productModel: input.productModel } : {}),
+      ...(input.keyword ? { keyword: input.keyword } : {}),
+      ...(input.fragments ? { fragments: input.fragments } : {}),
+      ...(input.batchNo ? { batchNo: input.batchNo } : {}),
+      ...(input.grade ? { grade: input.grade } : {}),
+      ...(input.searchText?.trim() ? { searchText: input.searchText } : {}),
+      ...(input.searchField ? { searchField: input.searchField } : {}),
+      ...(input.searchExact !== undefined ? { searchExact: input.searchExact } : {}),
+      ...(input.productList?.length ? { productList: input.productList } : {}),
+      ...(input.listMode ? { listMode: input.listMode } : {}),
+      ...(input.categoryCodes?.length ? { categoryCodes: input.categoryCodes } : {}),
+      ...(input.packagingTraits?.length ? { packagingTraits: input.packagingTraits } : {}),
+      ...(input.packageColors?.length ? { packageColors: input.packageColors } : {}),
+      ...(input.units?.length ? { units: input.units } : {}),
+      ...(input.attributes ? { attributes: input.attributes } : {}),
+      ...(input.packagesMin !== undefined ? { packagesMin: input.packagesMin } : {}),
+      ...(input.packagesMax !== undefined ? { packagesMax: input.packagesMax } : {}),
+      ...(input.weightGramsMin !== undefined ? { weightGramsMin: input.weightGramsMin } : {}),
+      ...(input.weightGramsMax !== undefined ? { weightGramsMax: input.weightGramsMax } : {}),
+      ...(input.zeroStock ? { zeroStock: input.zeroStock } : {}),
+      ...(input.negativeStock ? { negativeStock: input.negativeStock } : {}),
+      ...(input.hasStock ? { hasStock: input.hasStock } : {}),
+      ...(input.exact ? { exact: input.exact } : {}),
+      ...(batchish
+        ? {
+            split:
+              split === 'pieceWeight' ? ('bucket' as const) : (split as 'batch' | 'grade' | 'batch-grade'),
+          }
+        : {}),
+      page: 1,
+      pageSize: 200,
+    });
+    const parsedAttributes = parseStockAttributes(listQuery.attributes);
+    assertStockQuery(listQuery, parsedAttributes);
+    const externalCodeSearchable =
+      fieldAllowed(permissionSet.combined, 'visible', 'externalCode') &&
+      fieldAllowed(permissionSet.combined, 'searchable', 'externalCode');
+    const filter: StockFilterInput = {
+      ...queryFilter(listQuery, parsedAttributes, cells),
+      externalCodeSearchable,
+    };
+    const bucketsReady = await stockBucketsReady(tx);
+    const roughReady = await p3_0eReady(tx);
+    const table = await stockReadTable(tx);
+    const context: StockContext = {
+      table,
+      bucketsReady,
+      roughReady,
+      allLayers: layer !== 'aggregate',
+      bucketOnly: layer === 'bucket',
+    };
+    const clock = await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf');
+    const asOf = isoDate(clock?.asOf);
+    if (batchish && !bucketsReady)
+      throw new AppError('STOCK_QUERY_INVALID', '当前库没有件重桶表，无法按批次/等级/实桶分行', 422);
+    if ((filter.batchNo || filter.grade) && !bucketsReady)
+      throw new AppError('STOCK_QUERY_INVALID', '当前库没有件重桶表，无法按批次/等级筛选', 422);
+    if ((filter.batchNo || filter.grade) && !context.allLayers)
+      throw new AppError('STOCK_QUERY_INVALID', '聚合层没有批次/等级，请先切换到全部层或实桶层', 422);
+    await assertOwnerFieldsSearchable(tx, listQuery, owners, parsedAttributes, permissionSet);
+    const rawCells = await orderedCells(tx, listQuery, owners, context, filter);
+    const attributes = await loadStockProductAttributes(
+      tx,
+      [...new Set(rawCells.map((cell) => cell.productCode))],
+    );
+    const searchText = listQuery.searchText?.trim() ?? '';
+    const searchField = listQuery.searchField ?? 'all';
+    const searchExact = listQuery.searchExact === true;
+    const allCells = searchText
+      ? rawCells.filter((cell) =>
+          matchesCellSearch(cell, attributes, permissionSet, searchText, searchField, searchExact),
+        )
+      : rawCells;
+    let rows: WebStockImageRow[];
+    if (!batchish) {
+      const pending = await pendingByLayerChunked(
+        tx,
+        allCells.map((cell) => ({
+          warehouseCode: cell.warehouseCode,
+          ownerCode: cell.ownerCode,
+          productCode: cell.productCode,
+        })),
+      );
+      interface Group {
+        ownerCode: string;
+        ownerName: string;
+        productCode: string;
+        productName: string;
+        productModel: string | null;
+        externalCode: string | null;
+        warehouseCode: string | null;
+        warehouseName: string | null;
+        onHand: Quantity;
+        pending: Quantity;
+      }
+      const groups = new Map<string, Group>();
+      for (const cell of allCells) {
+        const key =
+          split === 'warehouse'
+            ? JSON.stringify(['warehouse', cell.warehouseCode, cell.ownerCode, cell.productCode])
+            : JSON.stringify(['product', cell.ownerCode, cell.productCode]);
+        const current = groups.get(key) ?? {
+          ownerCode: cell.ownerCode,
+          ownerName: cell.ownerName,
+          productCode: cell.productCode,
+          productName: cell.productName,
+          productModel: cell.productModel,
+          externalCode: cell.externalCode,
+          warehouseCode: split === 'warehouse' ? cell.warehouseCode : null,
+          warehouseName: split === 'warehouse' ? cell.warehouseName : null,
+          onHand: zero(),
+          pending: zero(),
+        };
+        current.onHand = add(current.onHand, totalOf(cell));
+        current.pending = add(current.pending, pendingForLayer(pending.get(cellKey(cell)), layer));
+        groups.set(key, current);
+      }
+      rows = [...groups.values()].map((group) => {
+        const available = sub(group.onHand, group.pending);
+        const display = stockBasis === 'available' ? available : group.onHand;
+        const gap = gapOf(group.onHand, group.pending);
+        return {
+          ownerCode: group.ownerCode,
+          ownerName: group.ownerName,
+          productCode: group.productCode,
+          productName: group.productName,
+          productModel: group.productModel,
+          warehouseCode: group.warehouseCode,
+          warehouseName: group.warehouseName,
+          batchNo: null,
+          grade: null,
+          pieceWeightGrams: null,
+          inventoryLayer: null,
+          packages: display.packages,
+          weightGrams: display.weightGrams,
+          onHand: group.onHand,
+          pending: group.pending,
+          available,
+          zeroStock: group.onHand.packages === 0 && group.onHand.weightGrams === 0,
+          hasGap: hasGap(gap),
+          fields: imageFieldsOf(attributes.get(group.productCode), group.externalCode, requestedFields),
+        } satisfies WebStockImageRow;
+      });
+      rows.sort(
+        (left, right) =>
+          (left.warehouseCode ?? '').localeCompare(right.warehouseCode ?? '') ||
+          left.productName.localeCompare(right.productName, 'zh-Hans-CN') ||
+          left.productCode.localeCompare(right.productCode),
+      );
+    } else {
+      const splitResult = await splitItems(tx, listQuery, owners, filter);
+      const searchedSplitItems = searchText
+        ? splitResult.items.filter((item) => {
+            const fields =
+              searchField === 'all'
+                ? searchableFieldKeys(permissionsForOwner(permissionSet, item.ownerCode))
+                : [searchField];
+            return matchesStockSearch(
+              rowSearchRecord(item, attributes.get(item.productCode)),
+              searchText,
+              fields,
+              searchExact,
+            );
+          })
+        : splitResult.items;
+      const bucketRows: WebStockImageRow[] = searchedSplitItems.map((item) => ({
+        ownerCode: item.ownerCode,
+        ownerName: item.ownerName,
+        productCode: item.productCode,
+        productName: item.productName,
+        productModel: item.productModel,
+        warehouseCode: item.warehouseCode,
+        warehouseName: item.warehouseName,
+        batchNo: item.batchNo ?? null,
+        grade: item.grade ?? null,
+        pieceWeightGrams: item.pieceWeightGrams ?? null,
+        inventoryLayer: 'bucket',
+        packages: item.packages,
+        weightGrams: item.weightGrams,
+        onHand: { packages: item.packages, weightGrams: item.weightGrams },
+        pending: null,
+        available: null,
+        pendingAllocation: 'unallocated',
+        zeroStock: item.packages === 0 && item.weightGrams === 0,
+        hasGap: false,
+        fields: imageFieldsOf(
+          attributes.get(item.productCode),
+          item.externalCode ?? null,
+          requestedFields,
+        ),
+      }));
+      // 全部层的聚合层无批次行单独成组「未记录/未分批」（不与桶行混合、不推算）。
+      const aggregateRows: WebStockImageRow[] =
+        layer === 'bucket'
+          ? []
+          : allCells
+              .filter((cell) => cell.aggregate.packages !== 0 || cell.aggregate.weightGrams !== 0)
+              .map((cell) => ({
+                ownerCode: cell.ownerCode,
+                ownerName: cell.ownerName,
+                productCode: cell.productCode,
+                productName: cell.productName,
+                productModel: cell.productModel,
+                warehouseCode: cell.warehouseCode,
+                warehouseName: cell.warehouseName,
+                batchNo: null,
+                grade: null,
+                pieceWeightGrams: null,
+                inventoryLayer: 'aggregate',
+                packages: cell.aggregate.packages,
+                weightGrams: cell.aggregate.weightGrams,
+                onHand: { packages: cell.aggregate.packages, weightGrams: cell.aggregate.weightGrams },
+                pending: null,
+                available: null,
+                pendingAllocation: 'unallocated',
+                zeroStock: false,
+                hasGap: false,
+                fields: imageFieldsOf(
+                  attributes.get(cell.productCode),
+                  cell.externalCode,
+                  requestedFields,
+                ),
+              }));
+      rows = [...aggregateRows, ...bucketRows].sort((left, right) => {
+        const primary = (left.warehouseCode ?? '').localeCompare(right.warehouseCode ?? '');
+        if (primary) return primary;
+        const byBatch = (left.batchNo ?? '').localeCompare(right.batchNo ?? '');
+        if (byBatch) return byBatch;
+        const byGrade = (left.grade ?? '').localeCompare(right.grade ?? '');
+        if (byGrade) return byGrade;
+        const byPiece = (left.pieceWeightGrams ?? 0) - (right.pieceWeightGrams ?? 0);
+        if (byPiece) return byPiece;
+        const rank =
+          (left.inventoryLayer === 'aggregate' ? 0 : 1) - (right.inventoryLayer === 'aggregate' ? 0 : 1);
+        if (rank) return rank;
+        return (
+          left.productCode.localeCompare(right.productCode) || left.ownerCode.localeCompare(right.ownerCode)
+        );
+      });
+    }
+    const ownerRow = await tx.get('SELECT name FROM master_owners WHERE code=?', [ownerCode]);
+    const ownerName = ownerRow ? String(ownerRow.name) : SNAPSHOT_MISSING_TEXT;
+    const batchWarning =
+      batchish && stockBasis === 'available'
+        ? '按批号/等级/逐桶暂无可发分配依据，请改看在库或按商品汇总'
+        : null;
+    const payload = {
+      asOf,
+      watermark: hash(
+        JSON.stringify({
+          ownerCode,
+          layer,
+          split,
+          stockBasis,
+          fields: requestedFields,
+          rows,
+        }),
+      ),
+      owner: { ownerCode, ownerName },
+      layer,
+      split,
+      stockBasis,
+      fields: requestedFields,
+      rowCount: rows.length,
+      total: rows.length,
+      truncated: false as const,
+      batchWarning,
+      rows,
+    };
+    return webStockImageResultSchema.parse(payload);
+  });
 }
 
 export { hasStockFilters };

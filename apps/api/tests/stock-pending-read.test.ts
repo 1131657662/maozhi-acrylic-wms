@@ -40,11 +40,12 @@ test('50 行库存的待发/库龄/汇总均为常数批 SQL，查询条数不�
       // P6-1 全筛选汇总/仓库条复用同一合并源，桶子查询各出现一次，均为常数批 SQL。
       assert.equal(reads.filter((sql) => sql.includes('FROM stock_buckets b')).length, 7);
       // +P6-1 全筛选汇总（cell 汇总/仓库条聚合/最近变动）仍是常数批 SQL。
-      // P17（F-08R/F-08R2）：列表按货主有效字段配置读一次能力档案（visible 控列表展示），
-      // 因此常数批多 1 条只读查询 → 14；仍与页大小/行数无关。导出列改业务编码不影响本计数。
-      assert.equal(reads.length, 14);
+      // P17（F-08R/F-08R2）：列表按货主有效字段配置读一次能力档案（visible 控列表展示）。
+      // P19：字段权限统一 + 列表补充品类/包装/颜色/单位/动态属性 → 常数批再 +2 条只读查询
+      // （字段默认/自定义字段定义 1 条、本页商品属性 1 条）；仍与页大小/行数无关，不随页增大。
+      assert.equal(reads.length, 16);
       assert.equal(controls.length, 3);
-      console.log(`B6F2B_SQL rows=${pageSize} select=14 pending_batch=2 aging_batch=1 bucket_batch=7 transaction=3 total=17`);
+      console.log(`B6F2B_SQL rows=${pageSize} select=16 pending_batch=2 aging_batch=1 bucket_batch=7 transaction=3 total=19`);
     }
   } finally {
     t.mock.restoreAll();

@@ -39,7 +39,12 @@ test('B6e-1 Web盲盘创建、录入、打印隔离、导出、取消揭示及�
     await page.getByRole('button', { name: '录入', exact: true }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).not.toContainText('1.8000');
+    // P19：盲盘未揭示不显示比例建议/恢复默认，吨数须手工填写（且不泄露账面）。
+    await expect(drawer.getByLabel('实盘包数', { exact: true })).toBeVisible();
+    await expect(drawer.getByTestId('stocktake-weight-restore')).toHaveCount(0);
+    await expect(drawer.getByTestId('stocktake-weight-source')).toContainText('手工填写');
     await page.getByLabel('实盘包数', { exact: true }).fill('5');
+    await expect(page.getByLabel('实盘总吨数', { exact: true })).toHaveValue('');
     await page.getByLabel('实盘总吨数', { exact: true }).fill('1.5231');
     await screenshotWidths(page, 'b6e-1-reading');
     await page.getByRole('button', { name: '保存实盘', exact: true }).click();
@@ -82,6 +87,14 @@ test('B6e-1 Web盲盘创建、录入、打印隔离、导出、取消揭示及�
     await expect(page.getByText('6 / 1.8000', { exact: true })).toBeVisible();
     await expect(page.getByText('-0.2769', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '核对差异并回写', exact: true })).toBeVisible();
+    // P19：揭示后已存值不自动覆盖（重开视为手填），并出现显式「恢复默认」。
+    await page.getByRole('button', { name: '修改', exact: true }).click();
+    const revealedDrawer = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
+    await expect(revealedDrawer.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5231');
+    await expect(revealedDrawer.getByTestId('stocktake-weight-restore')).toBeVisible();
+    await expect(revealedDrawer.getByTestId('stocktake-weight-source')).toContainText('手工填写');
+    await page.keyboard.press('Escape');
+    await expect(revealedDrawer).toHaveCount(0);
     await expect(page.getByTestId('object-audit-timeline')).toContainText('揭示盘点账面');
     await expect(page.getByRole('columnheader')).toHaveText([
       '库存商品',

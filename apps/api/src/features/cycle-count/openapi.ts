@@ -19,7 +19,8 @@ export const cycleCountOperations: Operation[] = [
   {
     method: 'get',
     path: '/cycle-counts',
-    summary: '循环盘点分页：进行中/已完成/已作废，按周期与日期筛选',
+    summary:
+      '循环盘点分页：进行中/已完成/已作废，按周期与日期筛选；P19 filter=all|unrecorded|changed 按单据存在未盘行/差异行服务端分页前过滤（整单头部统计不变）',
     query: cycleCountQuerySchema,
     response: cycleCountListSchema,
     channel: 'web',
@@ -51,7 +52,8 @@ export const cycleCountOperations: Operation[] = [
   {
     method: 'get',
     path: '/cycle-counts/{id}/lines',
-    summary: '循环盘点行（按层）：聚合层包/吨；件重桶层完整桶键与件数',
+    summary:
+      '循环盘点行（按层）：聚合层包/吨；件重桶层完整桶键与件数；P19 返回整单下一未盘定位 nextUnrecorded；weightSource 标识聚合层重量来源（历史 NULL=null）；filter 保持',
     query: cycleCountQuerySchema,
     response: cycleCountLinesSchema,
     channel: 'web',
@@ -67,7 +69,8 @@ export const cycleCountOperations: Operation[] = [
   {
     method: 'put',
     path: '/cycle-counts/{id}/readings',
-    summary: '聚合层单行实盘包/吨（版本校验及幂等；不改库存）',
+    summary:
+      '聚合层单行实盘包/吨（版本校验及幂等；不改库存）；P19 可选 weightSource=estimated|manual（缺省 manual）；estimated 必须与服务端按快照公式（吨÷包×实盘包，四舍五入到100克）一致，否则 422 STOCKTAKE_WEIGHT_SOURCE_INVALID',
     body: saveCycleReadingSchema,
     response: cycleCountLineSchema,
     channel: 'web',

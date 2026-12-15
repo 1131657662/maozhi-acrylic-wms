@@ -32,6 +32,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { isoDate } from '../../db/dates.ts';
 import { p53CapabilityReady } from '../../db/schema-support.ts';
+import { readGeneralDisplayPlan } from '../master-data/display-plan-store.ts';
 
 /**
  * P5-3 货主能力档案：保存即生效、版本不可变、新单绑定建单版本（`P5_3_DESIGN` §3）。
@@ -223,6 +224,8 @@ function normalizeConfig(config: OwnerCapabilityConfig): OwnerCapabilityConfig {
   const searchFields = ['name', ...results];
   return {
     ...config,
+    // P19：新保存统一写 schemaVersion 2（读取兼容 v1；历史版本不迁移改写）。
+    schemaVersion: 2,
     product: { ...config.product, fields, search: { resultFields: searchFields.slice(0, 6) } },
   };
 }
@@ -250,11 +253,9 @@ export async function capabilityIssues(
   const issues: OwnerCapabilityIssue[] = [];
   const definitions = await productCustomDefinitions(db);
   const byKey = new Map(definitions.map((definition) => [definition.fieldKey, definition]));
-  const visibleFields = new Set(
-    effectiveFields(config, definitions)
-      .filter((field) => field.visible)
-      .map((field) => field.fieldKey),
-  );
+  const effective = effectiveFields(config, definitions);
+  const effectiveByKey = new Map(effective.map((field) => [field.fieldKey, field]));
+  const visibleFields = new Set(effective.filter((field) => field.visible).map((field) => field.fieldKey));
   for (const [index, field] of config.product.fields.entries()) {
     const path = `product.fields.${index}`;
     if ((productFieldDefaults.map((item) => item.fieldKey) as string[]).includes(field.fieldKey)) {
@@ -302,11 +303,32 @@ export async function capabilityIssues(
   }
   if (config.catalog.columns.productCode !== null && config.catalog.columns.productCode > 8)
     issues.push({ path: 'catalog.columns.productCode', reason: '目录列位置必须在 1–8 之间' });
+  // P19：显示方案只允许引用当前有效（全局 AND 货主）可见字段；客户图字段还须可导出。
+  if (config.display && !config.display.inherit) {
+    const check = (key: string, path: string, share: boolean) => {
+      const field = effectiveByKey.get(key);
+      if (!field) issues.push({ path, reason: ownerCapabilityCopy.displayFieldUnknown(key) });
+      else if (!field.visible)
+        issues.push({ path, reason: ownerCapabilityCopy.displayFieldHidden(field.label) });
+      else if (share && !field.exportable)
+        issues.push({ path, reason: ownerCapabilityCopy.displayFieldNotExportable(field.label) });
+    };
+    for (const [index, key] of config.display.viewFields.entries())
+      check(key, `display.viewFields.${index}`, false);
+    for (const [index, key] of config.display.shareFields.entries())
+      check(key, `display.shareFields.${index}`, true);
+  }
   return issues;
 }
 
 function changedSections(before: OwnerCapabilityConfig | null, after: OwnerCapabilityConfig) {
-  const sections: ('product' | 'measure' | 'siteWork' | 'catalog')[] = ['product', 'measure', 'siteWork', 'catalog'];
+  const sections: ('product' | 'measure' | 'siteWork' | 'catalog' | 'display')[] = [
+    'product',
+    'measure',
+    'siteWork',
+    'catalog',
+    'display',
+  ];
   if (!before) return sections;
   return sections.filter(
     (section) => canonicalCapabilityJson(before[section]) !== canonicalCapabilityJson(after[section]),
@@ -491,6 +513,31 @@ export async function effectiveOwnerCapability(
   const results = ['name', ...configuredResults.filter((key) => key !== 'name')].filter((key) => visible.has(key));
   const legacyMeasure = owner.preferredMeasureMode ?? 'package_tonne';
   const legacyPick = owner.preferredPickMode ?? 'manual';
+  // P19：显示方案有效值 = 方案字段 ∩ 有效字段权限（库存/对比需 visible；客户图还需 exportable）。
+  const generalDisplay = await readGeneralDisplayPlan(db);
+  const override = config?.display && !config.display.inherit ? config.display : null;
+  const plan = override ?? generalDisplay.config;
+  const fieldByKey = new Map(fields.map((field) => [field.fieldKey, field]));
+  const allowedView = (key: string) => fieldByKey.get(key)?.visible === true;
+  const allowedShare = (key: string) => {
+    const field = fieldByKey.get(key);
+    return field?.visible === true && field.exportable === true;
+  };
+  const display = {
+    source: (override ? 'override' : 'inherit') as 'override' | 'inherit',
+    inherit: !override,
+    viewFields: plan.viewFields.filter(allowedView),
+    shareFields: plan.shareFields.filter(allowedShare),
+    groupMode: plan.groupMode,
+    stockBasis: plan.stockBasis,
+    imageSplit: plan.imageSplit,
+    droppedFields: [
+      ...new Set([
+        ...plan.viewFields.filter((key) => !allowedView(key)),
+        ...plan.shareFields.filter((key) => !allowedShare(key)),
+      ]),
+    ],
+  };
   return ownerCapabilityEffectiveSchema.parse({
     ownerCode,
     configured,
@@ -505,6 +552,7 @@ export async function effectiveOwnerCapability(
     },
     siteWork: { defaultPickMode: config ? config.siteWork.defaultPickMode : legacyPick },
     catalog: config ? config.catalog : defaultOwnerCatalogConfig,
+    display,
   });
 }
 

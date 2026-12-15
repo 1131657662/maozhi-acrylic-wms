@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import dayjs from 'dayjs';
 import { shanghaiToday } from '@wms/contracts';
 import { e2eDatabase, post } from './inventory-helpers';
@@ -80,23 +80,49 @@ function listTable(page: Page) {
   return page.locator('.ant-pro-table');
 }
 
+/** 等待上一个下拉的关闭过渡结束，避免紧接着操作下一个 Select 时点击被旧浮层吞掉。 */
+async function expectSelectClosed(page: Page) {
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+}
+
+/** 通过可搜索输入选择选项；不依赖首屏 20 条候选（完整顺序下主数据会累积超过一页）。 */
+async function chooseSelectOption(page: Page, trigger: Locator, optionText: string) {
+  await expectSelectClosed(page);
+  await trigger.click();
+  const option = page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: optionText })
+    .first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await expectSelectClosed(page);
+}
+
 async function pickWarehouse(page: Page, label: string, name: string) {
-  await page.getByLabel(label, { exact: true }).click();
-  await page
+  const input = page.getByLabel(label, { exact: true });
+  await expectSelectClosed(page);
+  await input.click();
+  await input.fill(name);
+  const option = page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
     .filter({ hasText: name })
-    .first()
-    .click();
+    .first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await expectSelectClosed(page);
 }
 
 async function pickMaster(drawer: ReturnType<Page['locator']>, label: string, name: string) {
+  const page = drawer.page();
+  await expectSelectClosed(page);
   await drawer.getByLabel(label, { exact: true }).fill(name);
-  await drawer
-    .page()
+  const option = page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
     .filter({ hasText: name })
-    .first()
-    .click();
+    .first();
+  await expect(option).toBeVisible();
+  await option.click();
+  await expectSelectClosed(page);
 }
 
 test('循环盘点列表/日程：全部启用仓三态、8 列、tabs/快捷/chips/URL、更多作废', async ({ page }) => {
@@ -223,8 +249,7 @@ test('循环盘点列表/日程：全部启用仓三态、8 列、tabs/快捷/ch
   await expect(page).not.toHaveURL(/warehouseCode=/);
 
   // 快捷盘点层。
-  await page.getByLabel('盘点层', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '聚合层' }).first().click();
+  await chooseSelectOption(page, page.getByLabel('盘点层', { exact: true }), '聚合层');
   await page.getByRole('button', { name: /查\s*询/ }).click();
   await expect(page).toHaveURL(/inventoryLayer=aggregate/);
   await expect(page.getByTestId('cycle-chips')).toContainText('盘点层：聚合层');
@@ -393,16 +418,15 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
   await page.getByTestId('cycle-create').click();
   const create = page.locator('.ant-drawer').filter({ hasText: '新建循环盘点' });
   await pickMaster(create, '盘点仓库', freeName);
-  await create.getByLabel('盘点层', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '件重桶层' }).first().click();
+  const layerSelect = create.getByLabel('盘点层', { exact: true });
+  await chooseSelectOption(page, layerSelect, '件重桶层');
   await expect(create.getByText(/件重桶层按完整桶键逐桶盘件数/)).toBeVisible();
-  await create.getByLabel('盘点层', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '聚合层' }).first().click();
-  await create.getByLabel('抽盘范围', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '指定商品' }).first().click();
+  await chooseSelectOption(page, layerSelect, '聚合层');
+  await expect(create.getByText(/聚合层按包\/吨抽盘/)).toBeVisible();
+  const scopeSelect = create.getByLabel('抽盘范围', { exact: true });
+  await chooseSelectOption(page, scopeSelect, '指定商品');
   await expect(create.getByLabel('指定商品', { exact: true })).toBeVisible();
-  await create.getByLabel('抽盘范围', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '按区域' }).first().click();
+  await chooseSelectOption(page, scopeSelect, '按区域');
   await create.getByLabel('盘点日期', { exact: true }).click();
   const tomorrow = dayjs(shanghaiToday()).add(1, 'day');
   await expect(page.locator('.ant-picker-dropdown:visible')).toBeVisible();
@@ -414,11 +438,24 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
   await page.keyboard.press('Escape');
   await create.getByLabel('区域', { exact: true }).fill('A区');
   await create.getByLabel('区域', { exact: true }).press('Tab');
+  let createPosts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/cycle-counts')
+      createPosts += 1;
+  });
   const created = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/cycle-counts',
   );
   await create.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  const review = page.locator('.ant-modal').filter({ hasText: '核对循环盘点范围' });
+  await expect(review).toBeVisible();
+  await expect(review).toContainText(freeName);
+  await expect(review).toContainText('按区域：A区');
+  await expect(review).toContainText('聚合层');
+  await expect(review).toContainText('月盘');
+  expect(createPosts).toBe(0);
+  await review.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();
   const response = await created;
   expect(response.ok()).toBe(true);
   const count = (await response.json()).data as { id: string; number: string };
@@ -444,8 +481,12 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
       request.request().method() === 'POST' && new URL(request.url()).pathname === '/api/v1/cycle-counts',
   );
   await fallback.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  const fallbackReview = page.locator('.ant-modal').filter({ hasText: '核对循环盘点范围' });
+  await expect(fallbackReview).toBeVisible();
+  await fallbackReview.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();
   expect((await rejected).status()).toBe(409);
   await expect(fallback.locator('.ant-alert-error')).toBeVisible();
+  await expect(fallback.getByTestId('cycle-create-server-conflict')).toContainText(freeName);
   await expect(fallback.getByLabel('区域', { exact: true })).toHaveValue('A区');
   await page.unroute('**/api/v1/cycle-counts?page=1&pageSize=200&status=counting');
 

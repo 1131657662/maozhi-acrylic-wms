@@ -18,9 +18,11 @@ import {
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 import { discoveryOperations } from './discovery-openapi.ts';
+import { stockDisplayPlanOperations } from '../master-data/display-plan-openapi.ts';
 
 export const stocktakeOperations: Operation[] = [
   ...discoveryOperations,
+  ...stockDisplayPlanOperations,
   ...['/stocktake/{id}/reveal', '/stocktakes/{id}/reveal'].map((path): Operation => ({
     method: 'post',
     path,
@@ -50,7 +52,7 @@ export const stocktakeOperations: Operation[] = [
   {
     method: 'post',
     path: '/stocktakes',
-    summary: '生成固定ERP库存快照并持久暂停同仓确认、调整、撤销',
+    summary: '生成固定ERP库存快照并持久暂停同仓确认、调整、撤销；P19 指定商品上限统一 200（productCodes >200 422）',
     body: createStocktakeSchema,
     response: stocktakeSchema,
     channel: 'web',
@@ -75,7 +77,8 @@ export const stocktakeOperations: Operation[] = [
   {
     method: 'get',
     path: '/stocktakes/{id}/lines',
-    summary: '盘点行服务端分页，最大200行',
+    summary:
+      '盘点行服务端分页，最大200行；P19 返回整单下一未盘定位 nextUnrecorded（身份/排序位置/剩余未盘数；盲盘未揭示不含账面与差异）；聚合/桶层都支持；weightSource 标识聚合层重量来源（历史 NULL=null）；filter 只收窄返回行，整单统计不变',
     query: stocktakeQuerySchema,
     response: stocktakeLinesSchema,
     channel: 'web',
@@ -83,7 +86,8 @@ export const stocktakeOperations: Operation[] = [
   {
     method: 'put',
     path: '/stocktakes/{id}/lines/{product}',
-    summary: '按行实盘，版本校验及幂等，不改库存',
+    summary:
+      '按行实盘，版本校验及幂等，不改库存；P19 可选 weightSource=estimated|manual（缺省 manual）；estimated 必须与服务端按快照公式（吨÷包×实盘包，四舍五入到100克）一致且未揭示盲盘拒绝，否则 422 STOCKTAKE_WEIGHT_SOURCE_INVALID',
     body: saveReadingSchema,
     response: stocktakeLineSchema,
     channel: 'web',

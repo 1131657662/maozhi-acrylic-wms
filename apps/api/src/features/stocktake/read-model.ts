@@ -2,6 +2,7 @@ import {
   stocktakeInProgressSummarySchema,
   stocktakeSchema,
   stocktakeLineSchema,
+  stockNextUnrecordedSchema,
   type StocktakeQuery,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
@@ -198,15 +199,69 @@ export function reading(row: Row) {
     revision: Number(row.revision),
     packagesDelta: actual ? actual.packages - snapshot.packages : null,
     weightDeltaGrams: actual ? actual.weightGrams - snapshot.weightGrams : null,
+    weightSource: row.weight_source == null ? null : String(row.weight_source),
   });
 }
 
-export const lineSelect = `SELECT s.*,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,r.revision
+export const lineSelect = `SELECT s.*,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,r.revision,
+ r.weight_source AS weight_source
  FROM stocktake_snapshots s JOIN stocktake_readings r USING(stocktake_id,product_code)`;
+
+/**
+ * P19：整单下一未盘定位（连续录入跨页）。
+ * 按 lines 查询的整单排序取第一条未盘行；只含身份/顺序/剩余数量，不含账面与差异
+ * （盲盘未揭示也不泄露账面/差异/均重）。
+ */
+async function nextUnrecordedLocator(db: Database, id: string, take: Awaited<ReturnType<typeof getStocktake>>) {
+  if (take.inventoryLayer === 'bucket') {
+    const rows = await db.all(
+      `SELECT t.* FROM (
+        SELECT s.owner_code AS ownerCode,s.product_code AS productCode,s.batch_id AS batchId,s.grade AS grade,
+          s.piece_weight_grams AS pieceWeightGrams,r.pieces AS actual,
+          ROW_NUMBER() OVER (ORDER BY s.owner_code,s.product_code,s.batch_key,s.grade_key,s.piece_weight_grams) AS position
+        FROM stocktake_bucket_snapshots s
+        JOIN stocktake_bucket_readings r
+          USING(stocktake_id,owner_code,product_id,batch_key,grade_key,piece_weight_grams)
+        WHERE s.stocktake_id=?) t
+      WHERE t.actual IS NULL ORDER BY t.position`,
+      [id],
+    );
+    if (!rows.length) return null;
+    const first = rows[0]!;
+    return stockNextUnrecordedSchema.parse({
+      layer: 'bucket',
+      productCode: String(first.productCode),
+      ownerCode: String(first.ownerCode),
+      batchId: first.batchId == null ? null : String(first.batchId),
+      grade: first.grade == null ? null : String(first.grade),
+      pieceWeightGrams: Number(first.pieceWeightGrams),
+      position: Number(first.position) - 1,
+      remaining: rows.length,
+    });
+  }
+  const rows = await db.all(
+    `SELECT t.productCode,t.position FROM (
+      SELECT x.product_code AS productCode,x.actual_packages AS actual,
+        ROW_NUMBER() OVER (ORDER BY x.product_code) AS position
+      FROM (${combinedLines}) x
+    ) t WHERE t.actual IS NULL ORDER BY t.position`,
+    [id, id],
+  );
+  if (!rows.length) return null;
+  const first = rows[0]!;
+  return stockNextUnrecordedSchema.parse({
+    layer: 'aggregate',
+    productCode: String(first.productCode),
+    ownerCode: null,
+    position: Number(first.position) - 1,
+    remaining: rows.length,
+  });
+}
 
 export async function stocktakeLines(db: Database, id: string, query: StocktakeQuery) {
   const take = await getStocktake(db, id);
-  if (take.inventoryLayer === 'bucket') return bucketLines(db, id, query);
+  const nextUnrecorded = await nextUnrecordedLocator(db, id, take);
+  if (take.inventoryLayer === 'bucket') return { ...(await bucketLines(db, id, query)), nextUnrecorded };
   // P17-8：只在分页前收窄返回行；整单统计（详情/预览）与回写范围不变。
   const readingFilter =
     query.filter === 'unrecorded'
@@ -224,5 +279,5 @@ export async function stocktakeLines(db: Database, id: string, query: StocktakeQ
     (query.page - 1) * query.pageSize,
   ]);
   const total = Number(count?.n ?? 0);
-  return { items: rows.map(reading), total, filteredTotal: total };
+  return { items: rows.map(reading), total, filteredTotal: total, nextUnrecorded };
 }

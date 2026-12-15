@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from '@umijs/max';
 import { CalendarOutlined } from '@ant-design/icons';
 import { Alert, Button, Skeleton, Tabs, Tag, Tooltip } from 'antd';
@@ -12,10 +12,14 @@ import { AsOfFilters, type AsOfFormValues } from './as-of-filters';
 import { AsOfKpi } from './as-of-kpi';
 import { asOfCopy } from './as-of-copy';
 import {
+  AS_OF_LEGACY_SCOPE_KEYS,
   asOfHref,
   asOfInvalidKeys,
   defaultAsOfParams,
+  ownerProductKey,
+  parseOwnerProductKey,
   parseAsOfSearch,
+  type AsOfOwnerProduct,
   type AsOfParams,
   type AsOfTab,
 } from './as-of-keys';
@@ -25,10 +29,12 @@ import { AsOfGroupSummary } from './as-of-warehouse-totals';
 import { useAsOfPreview, useStockAsOf } from './use-as-of';
 
 /**
- * 截止库存（P17 §4.3 / T28b）：组合筛选、范围恢复/失效、导出预览与三表/单家范围。
- * - 范围条件全部写 URL：刷新、返回、分享恢复同一范围，失效时提示并禁导出；
- * - 汇总行的主体动作按服务端 code（F-02），名称仅展示；
- * - 失效/过期后「重新查询」保留原条件（F-06），只移除确实不可用的那个条件；
+ * 截止库存（P17 §4.3 / T28b；P19 截止整改）：
+ * - 范围条件全部写 URL（含精确商品/精确组合/来源/搜索）：刷新、返回、分享恢复同一范围；
+ * - 型号候选来自服务端 model-options，选择后按精确商品过滤（003 不命中 1003）；
+ * - 草稿未查询/加载/失败/失效/未来日期/版本不一致/失效组合一律禁用预览与导出；
+ * - 查询、预览、导出同版本令牌；同合计换明细 409 提示重新核对；
+ * - 预览只消费服务端全量分组；单家仅本次下载，关闭后主导出先重开范围预览（D3 严格）；
  * - 待确认独立成页签，不计入合计也不导出。
  */
 export function StockAsOfPage() {
@@ -38,6 +44,8 @@ export function StockAsOfPage() {
   const params = parsed.params;
   const [dialog, setDialog] = useState<{ owner?: string; ownerName?: string } | null>(null);
   const [stale, setStale] = useState(false);
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [reconfirm, setReconfirm] = useState(false);
   const query = useStockAsOf(params, !parsed.invalid);
   const preview = useAsOfPreview(
     { params, format: 'xlsx', layout: 'reconciliation' },
@@ -45,6 +53,7 @@ export function StockAsOfPage() {
   );
   const href = asOfHref(params);
   const error = query.error ? friendlyError(query.error) : null;
+  const onDraftChange = useCallback((dirty: boolean) => setDraftDirty(dirty), []);
 
   useEffect(() => {
     if (search.has('date')) return;
@@ -54,12 +63,24 @@ export function StockAsOfPage() {
     setSearch(next, { replace: true });
   }, [search, setSearch, today, params.tab]);
 
-  // 条件或页签变化后，上一次的「已失效」提示不再成立。
+  // 条件或页签变化后，上一次的「已失效」提示、草稿与单家再确认状态不再成立。
   useEffect(() => {
     setStale(false);
+    setDraftDirty(false);
+    setReconfirm(false);
   }, [href]);
 
-  const navigate = (next: AsOfParams) => setSearch(new URLSearchParams(asOfHref(next)));
+  /** 保留查询页不可映射的来源条件（批号/等级/清单等），让范围变化提示在查询/翻页/刷新后仍然成立。 */
+  const navigate = (next: AsOfParams, keepMarkers = true) => {
+    const nextSearch = new URLSearchParams(asOfHref(next));
+    if (keepMarkers) {
+      for (const key of AS_OF_LEGACY_SCOPE_KEYS) {
+        const value = search.get(key)?.trim();
+        if (value && value !== '0' && value !== 'false' && !nextSearch.has(key)) nextSearch.set(key, value);
+      }
+    }
+    setSearch(nextSearch);
+  };
   const patch = (values: Partial<AsOfParams>) => {
     const next: AsOfParams = { ...params, ...values };
     if (!('page' in values)) next.page = 1;
@@ -70,7 +91,11 @@ export function StockAsOfPage() {
       date: values.date.format('YYYY-MM-DD'),
       owner: values.owner ?? [],
       warehouseCodes: values.warehouseCodes ?? [],
-      productModel: (values.productModel ?? []).map((item) => item.trim()).filter(Boolean),
+      productModel: values.productModel ?? params.productModel,
+      productCodes: (values.productCodes ?? params.productCodes).map((item) => item.trim()).filter(Boolean),
+      ownerProducts: (values.ownerProducts ?? params.ownerProducts.map(ownerProductKey))
+        .map(parseOwnerProductKey)
+        .filter((pair): pair is AsOfOwnerProduct => Boolean(pair)),
       keyword: values.keyword?.trim() || undefined,
       layer: values.layer ?? 'all',
       basis: values.basis ?? 'auto',
@@ -84,14 +109,14 @@ export function StockAsOfPage() {
       negativeOnly: values.negativeOnly === true,
       tab: 'result',
     });
-  const reset = () => navigate(defaultAsOfParams(today));
+  const reset = () => navigate(defaultAsOfParams(today), false);
   /** F-06：保留 URL 里的全部条件，向同一范围重新取数与核对导出范围。 */
   const requery = () => {
     setStale(false);
     void query.refetch();
     void preview.refetch();
   };
-  /** F-06：解析层失效时只移除不可用的那个条件（如非法层/范围），其余筛选原样保留。 */
+  /** F-06：解析层失效时只移除不可用的那个条件（如非法层/范围/组合），其余筛选原样保留。 */
   const repair = () => {
     if (!parsed.invalid) return requery();
     const next = new URLSearchParams(search);
@@ -119,14 +144,30 @@ export function StockAsOfPage() {
     void query.refetch();
     void preview.refetch();
   };
+
+  const data = query.data;
+  const fromSource = data?.from ?? params.from ?? null;
+  const cellsAbsent = Boolean(data?.cellsMeta?.absentCells.length);
+  const versionMismatch = Boolean(data && preview.data && data.versionToken !== preview.data.versionToken);
   const blockedReason = parsed.invalid
     ? asOfCopy.disabledReason.invalid
-    : stale
-      ? asOfCopy.disabledReason.invalid
-      : error
-        ? asOfCopy.disabledReason.failed
-        : undefined;
-  const data = query.data;
+    : draftDirty
+      ? asOfCopy.disabledReason.draft
+      : stale
+        ? asOfCopy.disabledReason.invalid
+        : error
+          ? asOfCopy.disabledReason.failed
+          : query.isFetching
+            ? asOfCopy.disabledReason.loadingData
+            : cellsAbsent
+              ? asOfCopy.disabledReason.cellsAbsent
+              : versionMismatch
+                ? asOfCopy.disabledReason.versionMismatch
+                : undefined;
+  /** 批次/等级/实桶/单层或按已选查截止：页头主导出必须先打开范围预览确认，不直接下载。 */
+  const requiresConfirm = parsed.droppedScope || fromSource === 'selection';
+  const cellsNoBalance =
+    data?.cellsMeta && data.cellsMeta.noBalanceCells.length > 0 ? asOfCopy.cellsNoBalanceTitle : undefined;
 
   return (
     <PageShell
@@ -142,7 +183,8 @@ export function StockAsOfPage() {
             preview={preview.data}
             previewError={preview.isError}
             params={params}
-            rangeChanged={parsed.droppedScope}
+            rangeChanged={requiresConfirm}
+            requireReconfirm={reconfirm}
             blockedReason={blockedReason}
             openDialog={() => {
               if (!blockedReason) setDialog({});
@@ -162,8 +204,18 @@ export function StockAsOfPage() {
             submit={submit}
             patch={patch}
             reset={reset}
+            onDraftChange={onDraftChange}
           />
         </Card>
+        {draftDirty && (
+          <Alert
+            data-testid="as-of-draft-warning"
+            type="warning"
+            showIcon
+            title={asOfCopy.draftChanged}
+            description={asOfCopy.draftHint}
+          />
+        )}
         {parsed.invalid ? (
           <InvalidScope message={asOfCopy.invalid[parsed.invalid]} retry={repair} hint={asOfCopy.repairNote} />
         ) : stale ? (
@@ -208,8 +260,89 @@ export function StockAsOfPage() {
                 </Tag>
               )}
             </div>
+            {fromSource && (
+              <div data-testid="as-of-source-line" style={styles.sourceLine}>
+                <Tag color="processing" data-testid="as-of-source-tag">
+                  {asOfCopy.sourceLine(asOfCopy.sourceLabels[fromSource])}
+                </Tag>
+                {fromSource === 'selection' && (
+                  <span data-testid="as-of-selection-note" style={styles.secondary}>
+                    {asOfCopy.selectionSource(data.cellsMeta?.requested ?? params.cells.length)}
+                  </span>
+                )}
+              </div>
+            )}
+            {data.cellsMeta && (
+              <div data-testid="as-of-cells-summary" style={styles.secondary}>
+                {asOfCopy.cellsSummary(
+                  data.cellsMeta.requested,
+                  data.cellsMeta.matched,
+                  data.cellsMeta.noBalanceCells.length,
+                )}
+              </div>
+            )}
+            {data.batchWarning && (
+              <Alert
+                data-testid="as-of-batch-warning"
+                type="warning"
+                showIcon
+                title={asOfCopy.batchWarningTitle}
+                description={data.batchWarning}
+              />
+            )}
             {parsed.droppedScope && (
               <Alert data-testid="as-of-scope-warning" type="warning" showIcon title={asOfCopy.scopeWarning} />
+            )}
+            {cellsAbsent && (
+              <Alert
+                data-testid="as-of-cells-absent"
+                type="warning"
+                showIcon
+                title={asOfCopy.cellsAbsentTitle}
+                description={asOfCopy.cellsSummary(
+                  data.cellsMeta!.requested,
+                  data.cellsMeta!.matched,
+                  data.cellsMeta!.noBalanceCells.length,
+                )}
+                action={
+                  <Button
+                    size="small"
+                    data-testid="as-of-cells-absent-retry"
+                    onClick={() => patch({ cells: [], from: fromSource === 'selection' ? undefined : params.from })}
+                  >
+                    {asOfCopy.cellsAbsentAction}
+                  </Button>
+                }
+              />
+            )}
+            {data.cellsMeta && data.cellsMeta.noBalanceCells.length > 0 && (
+              <Alert
+                data-testid="as-of-cells-no-balance"
+                type="info"
+                showIcon
+                title={asOfCopy.cellsNoBalanceTitle}
+                description={asOfCopy.cellsSummary(
+                  data.cellsMeta.requested,
+                  data.cellsMeta.matched,
+                  data.cellsMeta.noBalanceCells.length,
+                )}
+              />
+            )}
+            {versionMismatch && (
+              <Alert
+                data-testid="as-of-version-mismatch"
+                type="warning"
+                showIcon
+                title={asOfCopy.versionMismatch}
+                action={
+                  <Button size="small" onClick={requery} data-testid="as-of-version-retry">
+                    {asOfCopy.invalidRetry}
+                  </Button>
+                }
+              />
+            )}
+            {reconfirm && (
+              <Alert data-testid="as-of-reconfirm-note" type="info" showIcon title={asOfCopy.reconfirmNote} />
             )}
             <div data-testid="as-of-range-line" style={styles.rangeLine}>
               <span>
@@ -230,9 +363,13 @@ export function StockAsOfPage() {
               loading={query.isFetching}
               mode={params.summaryBy}
               ownerCount={preview.data?.ownerCount}
+              exportDisabledReason={blockedReason}
               changeMode={(summaryBy) => patch({ summaryBy })}
               pickOwner={(code) => patch({ owner: [code] })}
-              exportOwner={(code, name) => setDialog({ owner: code, ownerName: name })}
+              exportOwner={(code, name) => {
+                if (blockedReason) return;
+                setDialog({ owner: code, ownerName: name });
+              }}
               pickWarehouse={(code) => patch({ warehouseCodes: [code] })}
             />
             {params.layer === 'bucket' && data.total === 0 && (
@@ -295,7 +432,13 @@ export function StockAsOfPage() {
           initialOwner={dialog.owner}
           initialOwnerName={dialog.ownerName}
           rangeChanged={parsed.droppedScope}
-          onClose={() => setDialog(null)}
+          batchWarning={data?.batchWarning}
+          from={fromSource}
+          cellsNoBalance={cellsNoBalance}
+          onClose={(scope) => {
+            setDialog(null);
+            setReconfirm(scope.singleOwner);
+          }}
           onStale={staleNow}
         />
       )}
@@ -327,6 +470,7 @@ function InvalidScope({ message, retry, hint }: { message: string; retry: () => 
 
 const styles = {
   cutoff: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[8], minWidth: 0 },
+  sourceLine: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: spacing[8], minWidth: 0 },
   rangeLine: {
     alignItems: 'center',
     display: 'flex',

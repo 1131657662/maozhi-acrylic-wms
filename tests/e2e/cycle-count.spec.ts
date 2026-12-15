@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { confirmReceipt, e2eDatabase, post } from './inventory-helpers';
 import { insertStockCell } from '../../scripts/stock-fixture';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 
 async function openApp(page: Page) {
   await page.goto('/');
@@ -65,6 +66,11 @@ async function createByArea(page: Page, cell: Awaited<ReturnType<typeof aggregat
       response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/cycle-counts',
   );
   await drawer.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  const review = page.locator('.ant-modal').filter({ hasText: '核对循环盘点范围' });
+  await expect(review).toBeVisible();
+  await expect(review).toContainText(cell.warehouseName);
+  await expect(review).toContainText(area);
+  await review.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();
   const response = await created;
   expect(response.ok()).toBe(true);
   const body = (await response.json()).data as { id: string; number: string };
@@ -88,6 +94,8 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   const reading = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });
   await reading.getByLabel('实盘包数', { exact: true }).fill('5');
   await expect(reading.getByLabel('实盘总吨数', { exact: true })).toHaveValue('1.5000');
+  await expect(reading.getByTestId('cycle-weight-restore')).toBeVisible();
+  await expect(reading.getByTestId('cycle-weight-source')).toContainText('按比例建议');
   await reading.getByLabel('实盘总吨数', { exact: true }).fill('1.5');
   await reading.getByRole('button', { name: '保存实盘', exact: true }).click();
   await expect(reading).toHaveCount(0);
@@ -220,6 +228,9 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
       response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/cycle-counts',
   );
   await drawer.getByRole('button', { name: '新建循环盘点', exact: true }).click();
+  const review = page.locator('.ant-modal').filter({ hasText: '核对循环盘点范围' });
+  await expect(review).toBeVisible();
+  await review.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();
   const response = await responsePromise;
   expect(response.ok()).toBe(true);
   const count = (await response.json()).data as { id: string; number: string };
@@ -277,4 +288,137 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
   }
   await screenshotWidths(page, 'p3-0e-cycle-count-bucket');
   console.log('P3_0E_WEB_CYCLE_BUCKET', JSON.stringify({ count: count.number, pieces: 1 }));
+});
+
+test('P19 循环列表未盘/差异筛选：高级筛选/URL/chips，整单统计与详情筛选不变', async ({ page }) => {
+  test.setTimeout(300000);
+  await openApp(page);
+  const db = e2eDatabase();
+  let unrecorded: { id: string; number: string } | undefined;
+  try {
+    const suffix = randomUUID().slice(0, 8);
+    const warehouseCode = `CCF-${suffix}`;
+    const warehouseName = `循环筛选仓-${suffix}`;
+    const owner = String((await db.get('SELECT code FROM master_owners WHERE is_default=1'))?.code);
+    const productCode = `CCF-${suffix}-P`;
+    const productName = `循环筛选商品-${suffix}`;
+    await db.run(
+      'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+      [warehouseCode, warehouseName],
+    );
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible)
+       VALUES(?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,1)`,
+      [productCode, randomUUID(), owner, productName],
+    );
+    await insertStockCell(db, { warehouseCode, ownerCode: owner, productCode, packages: 6, tonnes: 1.8 });
+    const payload = {
+      warehouseCode,
+      inventoryLayer: 'aggregate',
+      cycleType: 'monthly',
+      scopeKind: 'products',
+      productCodes: [productCode],
+    };
+    // B：录差异后完成；A：其后同仓新建、保留未盘（同仓同层互斥只存在于进行中）。
+    const createdChanged = await post(page, '/cycle-counts', payload);
+    expect(createdChanged.status()).toBe(200);
+    const changed = (await createdChanged.json()).data as { id: string; number: string };
+    const reading = await page.request.put(`/api/v1/cycle-counts/${changed.id}/readings`, {
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+      data: {
+        ownerCode: owner,
+        productCode,
+        actual: { packages: 5, weightGrams: 1_500_000 },
+        expectedRevision: 0,
+        weightSource: 'manual',
+      },
+    });
+    expect(reading.status()).toBe(200);
+    const previewResponse = await page.request.get(`/api/v1/cycle-counts/${changed.id}/preview`);
+    const preview = (await previewResponse.json()).data as {
+      token: string;
+      cycleCount: { revision: number };
+    };
+    const posted = await post(page, `/cycle-counts/${changed.id}/post`, {
+      expectedToken: preview.token,
+      expectedRevision: preview.cycleCount.revision,
+      reason: 'P19 循环列表筛选夹具回写',
+    });
+    expect(posted.status()).toBe(200);
+    const createdUnrecorded = await post(page, '/cycle-counts', payload);
+    expect(createdUnrecorded.status()).toBe(200);
+    unrecorded = (await createdUnrecorded.json()).data as { id: string; number: string };
+
+    await page.goto(`/cycle-counts?warehouseCode=${warehouseCode}&pageSize=100`);
+    const listRows = page.locator('tbody tr[data-row-key]');
+    await expect(listRows.filter({ hasText: unrecorded.number })).toHaveCount(1);
+    await expect(listRows.filter({ hasText: changed.number })).toHaveCount(1);
+    // 高级筛选：含未盘行。
+    await page.getByRole('button', { name: '高级筛选', exact: true }).click();
+    let advanced = page.locator('.ant-drawer').filter({ hasText: '高级筛选' });
+    await advanced.getByLabel('单据筛选', { exact: true }).click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: '含未盘行' })
+      .first()
+      .click();
+    await advanced.getByRole('button', { name: /应\s*用/ }).click();
+    await expect(page).toHaveURL(/filter=unrecorded/);
+    await expect(page.getByTestId('cycle-chips')).toContainText('单据：含未盘行');
+    await expect(listRows.filter({ hasText: unrecorded.number })).toHaveCount(1);
+    await expect(listRows.filter({ hasText: changed.number })).toHaveCount(0);
+    // 高级筛选：含差异行。
+    await page.getByRole('button', { name: '高级筛选', exact: true }).click();
+    advanced = page.locator('.ant-drawer').filter({ hasText: '高级筛选' });
+    await advanced.getByLabel('单据筛选', { exact: true }).click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: '含差异行' })
+      .first()
+      .click();
+    await advanced.getByRole('button', { name: /应\s*用/ }).click();
+    await expect(page).toHaveURL(/filter=changed/);
+    await expect(page.getByTestId('cycle-chips')).toContainText('单据：含差异行');
+    await expect(listRows.filter({ hasText: changed.number })).toHaveCount(1);
+    await expect(listRows.filter({ hasText: unrecorded.number })).toHaveCount(0);
+    // 移除筛选 chip 后恢复全部单据。
+    await page
+      .getByTestId('cycle-chips')
+      .locator('.ant-tag')
+      .filter({ hasText: '单据：含差异行' })
+      .locator('.ant-tag-close-icon')
+      .click();
+    await expect(page).not.toHaveURL(/filter=/);
+    await expect(listRows.filter({ hasText: unrecorded.number })).toHaveCount(1);
+    await expect(listRows.filter({ hasText: changed.number })).toHaveCount(1);
+    // 详情筛选保持独立，整单统计（差异行数）不因列表筛选改变。
+    await page.getByRole('link', { name: changed.number, exact: true }).click();
+    await expect(page).toHaveURL(`/cycle-counts/${changed.id}`);
+    await expect(page.getByTestId('cycle-kpi-progress-value')).toHaveText(/1 \/ 1\s*行/);
+    await expect(page.getByTestId('cycle-kpi-changed-value')).toHaveText(/^1\s*行$/);
+    const lineFilter = page.getByTestId('cycle-line-filter');
+    await lineFilter.getByText(/^有差异/).click();
+    await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(1);
+    await lineFilter.getByText(/^未盘/).click();
+    await expect(page.locator('tbody tr[data-row-key]')).toHaveCount(0);
+    await expect(page.getByTestId('cycle-kpi-changed-value')).toHaveText(/^1\s*行$/);
+    // URL 直接恢复列表筛选。
+    await page.goto(`/cycle-counts?filter=unrecorded&warehouseCode=${warehouseCode}&pageSize=100`);
+    await expect(page.getByTestId('cycle-chips')).toContainText('单据：含未盘行');
+    await expect(page.locator('tbody tr[data-row-key]').filter({ hasText: unrecorded.number })).toHaveCount(1);
+    await expect(page.locator('tbody tr[data-row-key]').filter({ hasText: changed.number })).toHaveCount(0);
+  } finally {
+    if (unrecorded) {
+      const head = (await (await page.request.get(`/api/v1/cycle-counts/${unrecorded.id}`)).json()).data as {
+        status: string;
+        revision: number;
+      };
+      if (head.status === 'counting')
+        await post(page, `/cycle-counts/${unrecorded.id}/void`, {
+          expectedRevision: head.revision,
+          reason: 'P19 循环列表筛选用例收尾',
+        }).catch(() => {});
+    }
+    await db.close();
+  }
 });

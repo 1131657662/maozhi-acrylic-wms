@@ -2,6 +2,7 @@ import {
   cycleCountLineSchema,
   cycleCountListSchema,
   cycleCountRowSchema,
+  stockNextUnrecordedSchema,
   type CycleCountQuery,
   type CycleCountLine,
   type CycleCountLineKeyQuery,
@@ -131,6 +132,29 @@ export async function listCycleCounts(db: Database, query: CycleCountQuery) {
     where.push('t.number LIKE ?');
     values.push(`%${query.keyword}%`);
   }
+  // P19（P2-02）：列表按单据是否存在未盘行/差异行在服务端分页前过滤；整单头部统计不变。
+  if (query.filter === 'unrecorded') {
+    where.push(`(EXISTS (
+        SELECT 1 FROM cycle_count_snapshots s
+        JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)
+        WHERE s.cycle_count_id=t.id AND r.packages IS NULL)
+      OR EXISTS (
+        SELECT 1 FROM cycle_count_bucket_snapshots s
+        JOIN cycle_count_bucket_readings r
+          USING(cycle_count_id,owner_code,product_code,batch_key,grade_key,piece_weight_grams)
+        WHERE s.cycle_count_id=t.id AND r.pieces IS NULL))`);
+  } else if (query.filter === 'changed') {
+    where.push(`(EXISTS (
+        SELECT 1 FROM cycle_count_snapshots s
+        JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)
+        WHERE s.cycle_count_id=t.id AND r.packages IS NOT NULL
+          AND (r.packages<>s.packages OR r.weight_tonnes<>s.weight_tonnes))
+      OR EXISTS (
+        SELECT 1 FROM cycle_count_bucket_snapshots s
+        JOIN cycle_count_bucket_readings r
+          USING(cycle_count_id,owner_code,product_code,batch_key,grade_key,piece_weight_grams)
+        WHERE s.cycle_count_id=t.id AND r.pieces IS NOT NULL AND r.pieces<>s.pieces))`);
+  }
   const filter = where.join(' AND ');
   const count = await db.get(`SELECT COUNT(*) AS n FROM cycle_counts t WHERE ${filter}`, values);
   const rows = await db.all(
@@ -158,6 +182,7 @@ function aggregateLine(row: Row): CycleCountLine {
     packagesDelta: actual ? actual.packages - snapshot.packages : null,
     weightDeltaGrams: actual ? actual.weightGrams - snapshot.weightGrams : null,
     zeroBook: snapshot.packages === 0 && snapshot.weightGrams === 0,
+    weightSource: row.weight_source == null ? null : String(row.weight_source),
   });
 }
 
@@ -190,7 +215,7 @@ function bucketLine(row: Row): CycleCountLine {
 }
 
 const aggregateLineSelect = `SELECT s.cycle_count_id,s.owner_code,o.name AS owner_name,s.product_code,s.product_name,p.model AS product_model,
-  s.packages,s.weight_tonnes,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,r.revision
+  s.packages,s.weight_tonnes,r.packages AS actual_packages,r.weight_tonnes AS actual_tonnes,r.revision,r.weight_source
   FROM cycle_count_snapshots s JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)
   JOIN master_products p ON p.code=s.product_code JOIN master_owners o ON o.code=s.owner_code`;
 const bucketLineSelect = `SELECT s.cycle_count_id,s.owner_code,o.name AS owner_name,s.product_code,s.product_name,p.model AS product_model,
@@ -204,6 +229,7 @@ const bucketLineSelect = `SELECT s.cycle_count_id,s.owner_code,o.name AS owner_n
 export async function cycleCountLines(db: Database, id: string, query: CycleCountQuery) {
   const head = await getCycleCount(db, id);
   const bucket = head.inventoryLayer === 'bucket';
+  const nextUnrecorded = await nextCycleUnrecorded(db, id, bucket);
   const from = `FROM (${bucket ? bucketLineSelect : aggregateLineSelect}) s`;
   // P17-8：服务端分页前过滤；整单统计（详情/预览）与回写范围不变。
   const readingFilter =
@@ -230,7 +256,51 @@ export async function cycleCountLines(db: Database, id: string, query: CycleCoun
     items: rows.map(bucket ? bucketLine : aggregateLine),
     total,
     filteredTotal: total,
+    nextUnrecorded,
   };
+}
+
+/** P19：整单下一未盘定位（连续录入跨页）；只含身份/顺序/剩余数量，不含账面与差异。 */
+async function nextCycleUnrecorded(db: Database, id: string, bucket: boolean) {
+  const rows = bucket
+    ? await db.all(
+        `SELECT t.* FROM (
+          SELECT s.owner_code AS ownerCode,s.product_code AS productCode,s.batch_id AS batchId,s.grade AS grade,
+            s.piece_weight_grams AS pieceWeightGrams,r.pieces AS actual,
+            ROW_NUMBER() OVER (ORDER BY s.owner_code,s.product_code,s.batch_id,s.grade,s.piece_weight_grams) AS position
+          FROM cycle_count_bucket_snapshots s
+          JOIN cycle_count_bucket_readings r
+            USING(cycle_count_id,owner_code,product_code,batch_key,grade_key,piece_weight_grams)
+          WHERE s.cycle_count_id=?) t
+        WHERE t.actual IS NULL ORDER BY t.position`,
+        [id],
+      )
+    : await db.all(
+        `SELECT t.* FROM (
+          SELECT s.owner_code AS ownerCode,s.product_code AS productCode,r.packages AS actual,
+            ROW_NUMBER() OVER (ORDER BY s.owner_code,s.product_code) AS position
+          FROM cycle_count_snapshots s
+          JOIN cycle_count_readings r USING(cycle_count_id,owner_code,product_code)
+          WHERE s.cycle_count_id=?) t
+        WHERE t.actual IS NULL ORDER BY t.position`,
+        [id],
+      );
+  if (!rows.length) return null;
+  const first = rows[0]!;
+  return stockNextUnrecordedSchema.parse({
+    layer: bucket ? 'bucket' : 'aggregate',
+    productCode: String(first.productCode),
+    ownerCode: String(first.ownerCode),
+    ...(bucket
+      ? {
+          batchId: first.batchId == null ? null : String(first.batchId),
+          grade: first.grade == null ? null : String(first.grade),
+          pieceWeightGrams: Number(first.pieceWeightGrams),
+        }
+      : {}),
+    position: Number(first.position) - 1,
+    remaining: rows.length,
+  });
 }
 
 /** 聚合层单行读取（保存读数用）：返回行身份与当前版本。 */

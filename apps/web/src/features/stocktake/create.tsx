@@ -9,7 +9,12 @@ import { Form, Alert, Button, Card as AntCard, Typography } from 'antd';
 import { PageContainer, ProForm, ProFormSelect } from '@ant-design/pro-components';
 import { Link, useNavigate } from '@umijs/max';
 import { useQuery } from '@tanstack/react-query';
-import { masterItemsSchema, stocktakeCopy, type CreateStocktake } from '@wms/contracts';
+import {
+  STOCKTAKE_MAX_PRODUCTS,
+  masterItemsSchema,
+  stocktakeCopy,
+  type CreateStocktake,
+} from '@wms/contracts';
 import { MasterSelect } from '../master-data/select';
 import { useMasterItem } from '../master-data/use-master-item';
 import { useCreateStocktake } from './use-create-stocktake';
@@ -176,7 +181,7 @@ export function StocktakeCreate() {
                   )
                 ).map((p) => ({ value: p.code, label: `${p.name}${p.model ? ` · ${p.model}` : ''}` }))
               }
-              fieldProps={{ maxCount: 100 }}
+              fieldProps={{ maxCount: STOCKTAKE_MAX_PRODUCTS }}
               extra={bucket ? stocktakeCopy.bucketEmpty : copy.create.scopeAllHint}
             />
           </ProForm>

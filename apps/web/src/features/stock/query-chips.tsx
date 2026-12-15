@@ -8,6 +8,7 @@ import { masterDataKeys } from '../master-data/keys';
 import { spacing } from '../../theme/design-tokens';
 import { bucketCopy } from './bucket-copy';
 import { stockPageCopy } from './stock-copy';
+import { searchFieldLabel } from './query-attributes';
 
 const copy = stockPageCopy;
 
@@ -124,6 +125,18 @@ export function StockQueryChips({
             key: 'fragments',
             text: `片段：${params.fragments}`,
             remove: () => remove({ fragments: '' }),
+          },
+        ]
+      : []),
+    ...(params.searchText
+      ? [
+          {
+            key: 'search-text',
+            text: `${copy.search.searchChip(
+              params.searchText,
+              params.searchField && params.searchField !== 'all' ? searchFieldLabel(params.searchField) : '',
+            )}${params.searchExact === '1' || params.searchExact === 'true' ? '（精确）' : ''}`,
+            remove: () => remove({ searchText: '', searchField: '', searchExact: '' }),
           },
         ]
       : []),

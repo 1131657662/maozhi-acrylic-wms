@@ -160,6 +160,10 @@ export interface StockCellFilter {
   listMode?: 'match' | 'exclude';
   /** F-01：多选商品编码（精确 IN）。 */
   productCodes?: string[] | undefined;
+  /** P19：精确组合（仓库+货主+商品）。 */
+  cells?: import('@wms/contracts').StockCellKey[] | undefined;
+  /** P19：业务编码可搜索（有效货主字段权限）。 */
+  externalCodeSearchable?: boolean | undefined;
   packagesMin?: number | undefined;
   packagesMax?: number | undefined;
   weightGramsMin?: number | undefined;
@@ -278,6 +282,8 @@ function cellPredicate(
       productList: query.productList,
       listMode: query.listMode ?? 'match',
       productCodes: query.productCodes,
+      cells: query.cells,
+      externalCodeSearchable: query.externalCodeSearchable,
       packagesMin: query.packagesMin,
       packagesMax: query.packagesMax,
       weightGramsMin: query.weightGramsMin,

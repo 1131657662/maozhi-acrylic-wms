@@ -101,6 +101,10 @@ export function ProductDetailPage() {
     }
   }
   const filtered = Boolean(params.warehouse) || params.owner.length > 0;
+  const scopedWarehouseName = params.warehouse
+    ? (data?.warehouses.find((row) => row.warehouseCode === params.warehouse)?.warehouseName ??
+      stockDetailCopy.productScopeWarehouseUnknown)
+    : undefined;
   const externalCode = master.data?.externalCode ?? null;
   const bucketExtra =
     data?.bucketCountStatus === 'unavailable'
@@ -197,11 +201,8 @@ export function ProductDetailPage() {
             <Alert
               type="info"
               showIcon
-              title={
-                params.warehouse
-                  ? `当前只看仓库：${data.warehouses.find((row) => row.warehouseCode === params.warehouse)?.warehouseName ?? params.warehouse}`
-                  : '当前已按货主筛选'
-              }
+              data-testid="product-detail-scope"
+              title={stockDetailCopy.productScope(scopedWarehouseName, params.owner.length)}
               action={<Button onClick={() => change({ warehouse: undefined, owner: [], page: 1 })}>查看全部仓库</Button>}
             />
           )}

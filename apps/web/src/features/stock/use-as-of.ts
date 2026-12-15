@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { asOfKeys, type AsOfParams, type AsOfPreviewInput } from './as-of-keys';
+import { asOfKeys, type AsOfModelOptionsInput, type AsOfParams, type AsOfPreviewInput } from './as-of-keys';
 
 /** 截止库存只读查询；切换条件时保留上一份结果，避免表格闪空。 */
 export function useStockAsOf(params: AsOfParams, enabled = true) {
@@ -18,4 +18,9 @@ export function useStockAsOf(params: AsOfParams, enabled = true) {
  */
 export function useAsOfPreview(input: AsOfPreviewInput, enabled = true) {
   return useQuery({ ...asOfKeys.preview(input), enabled, staleTime: 0, retry: false });
+}
+
+/** P19：截止型号候选（按当前日期/货主/仓库/层/口径联动）；不占位旧候选，避免把上一范围商品误选进来。 */
+export function useAsOfModelOptions(input: AsOfModelOptionsInput, enabled = true) {
+  return useQuery({ ...asOfKeys.modelOptions(input), enabled, staleTime: 0, retry: false });
 }

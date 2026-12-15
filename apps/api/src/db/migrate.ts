@@ -225,6 +225,8 @@ const migrations = [
   { id: '058_master_config', guardedTables: [] },
   // 059 P12-1 小程序 OpenID 绑定表；up/down 守卫由 wechat-binding-migration 负责。
   { id: '059_account_wechat_binding', guardedTables: [] },
+  // P19 通用显示方案（版本/头）+ 盘点/循环读数重量来源；060 不修改已有表结构。
+  { id: '060_display_scheme', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -365,6 +367,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '056_p53_catalog_owner_scope') await guardCatalogOwnerDown(connection);
         if (migration.id === '058_master_config') await guardMasterConfigDown(connection);
         if (migration.id === '059_account_wechat_binding') await guardWechatBindingDown(connection);
+        if (migration.id === '060_display_scheme') await guardDisplaySchemeDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0
@@ -457,4 +460,10 @@ export async function migrateDown(db: Database): Promise<void> {
     },
     false,
   );
+}
+
+/** P19 060 down 守卫：通用显示方案已有版本记录时拒绝回退（历史版本不静默删除）。 */
+async function guardDisplaySchemeDown(connection: Database): Promise<void> {
+  if (await connection.get('SELECT id FROM stock_display_plan_versions LIMIT 1'))
+    throw new Error('拒绝回退：通用显示方案已有版本记录，禁止删除历史方案');
 }

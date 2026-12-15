@@ -1,4 +1,4 @@
-import { useNavigate } from '@umijs/max';
+import { useLocation, useNavigate } from '@umijs/max';
 import { Button, Dropdown, Pagination, Space, Table, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockWarehouseDetail } from '@wms/contracts';
@@ -9,6 +9,7 @@ import { productDetailHref } from './detail-params';
 import { countKnown, hasNextPage, pageLabel } from './detail-count-state';
 import { stockDetailCopy } from './stock-detail-copy';
 import { spacing } from '../../theme/design-tokens';
+import { internalDestination } from '../outbound/list-route';
 
 type Row = StockWarehouseDetail['items'][number];
 
@@ -35,6 +36,8 @@ export function WarehouseDetailTable({
   onRetryCounts: () => void;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const listReturn = internalDestination(location.pathname + location.search + location.hash);
   const known = countKnown(data.counts);
   const sorter = (field: WarehouseDetailParams['sortBy']) =>
     params.sortBy === field
@@ -60,9 +63,14 @@ export function WarehouseDetailTable({
         dataSource={data.items}
         size="small"
         tableLayout="fixed"
-        scroll={{ x: 1020 }}
+        scroll={{ x: 970 }}
         onChange={onChange}
-        onRow={(row) => ({ onDoubleClick: () => navigate(productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)) })}
+        onRow={(row) => ({
+          onDoubleClick: () =>
+            navigate(productDetailHref(row.productCode, row.warehouseCode, row.ownerCode), {
+              state: { listReturn },
+            }),
+        })}
         pagination={false}
         columns={[
           {
@@ -71,9 +79,8 @@ export function WarehouseDetailTable({
             width: 220,
             sorter: true,
             ...sorter('productName'),
-            ellipsis: true,
             render: (_, row) => (
-              <div style={{ minWidth: 0 }}>
+              <div style={{ minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
                 <ListDetailLink to={productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)}>
                   {row.productName}
                 </ListDetailLink>
