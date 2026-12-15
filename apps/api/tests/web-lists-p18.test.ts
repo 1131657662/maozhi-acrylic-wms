@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { shanghaiToday, webStockImageResultSchema, webStockQueryListSchema } from '@wms/contracts';
 import { actor } from './fixture.ts';
 import { newPlan, numberingFixture } from './numbering-fixture.ts';
+import { pendingPlan } from './stock-pending-fixture.ts';
 import { createOutboundPlan } from '../src/features/outbound/plans.ts';
 import { ownerCapabilityOverview, saveOwnerCapability } from '../src/features/owner-capability/service.ts';
 import type { Database } from '../src/db/mysql.ts';
@@ -152,10 +153,17 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
   try {
     await seedProductAttributes(context.db);
     await seedSecondCell(context.db);
+    // P20-18：已有主数据但当前库存数据集不存在的商品（用于 missing 分支；未知码改为 422）。
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_model,model,
+        external_code,source_del_flag,inventory_eligible,origin_kind)
+       VALUES('ACR-NOSTOCK',UUID(),'DEMO-SUPPLIER','无库存款',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',
+        NULL,'型号-N','EXT-N',0,1,'legacy')`,
+    );
     const before = await fingerprint(context.db);
-    // cells：精确命中（含零库存行）与缺失列表（内部定位键）。
+    // cells：精确命中（含零库存行）、当前库存数据集缺失（内部定位键）与未知码 422。
     const zeroCell = JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-033']);
-    const missingCell = JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'NO-SUCH']);
+    const missingCell = JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-NOSTOCK']);
     const selection = await stockList(context, { cells: JSON.stringify([zeroCell, missingCell]) });
     assert.deepEqual(
       selection.items.map((row) => [row.productCode, row.warehouseCode, row.packages, row.weightGrams]),
@@ -166,6 +174,7 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
       requested: 2,
       matched: 1,
       missing: [missingCell],
+      outOfScope: [],
       zeroStockCount: 1,
     });
     assert.equal(selection.total, 1, '缺失不影响其它命中');
@@ -173,7 +182,22 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
       cells: JSON.stringify([['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032']]),
     });
     assert.equal(single.total, 1);
-    assert.deepEqual(single.selection, { requested: 1, matched: 1, missing: [], zeroStockCount: 0 });
+    assert.deepEqual(single.selection, {
+      requested: 1,
+      matched: 1,
+      missing: [],
+      outOfScope: [],
+      zeroStockCount: 0,
+    });
+    // P20-18：未知货主/仓库/商品码 → 422 STOCK_CELLS_INVALID（无部分行）。
+    const unknownCode = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({
+        scope: 'inventory',
+        cells: JSON.stringify([['DEMO-SUPPLIER', 'DEMO-WH', 'NO-SUCH'], zeroCell]),
+      })
+      .expect(422);
+    assert.equal(unknownCode.body.code, 'STOCK_CELLS_INVALID');
     // F-01：重复 query 参数恰 3 项（cells=a&cells=b&cells=c）按 3 个组合解析，不能误判为一个三元组。
     const repeatedCells = [
       JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032']),
@@ -192,7 +216,13 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
       '重复 3 参数应返回 3 行（含有效零库存）',
     );
     assert.equal(repeated.total, 3);
-    assert.deepEqual(repeated.selection, { requested: 3, matched: 3, missing: [], zeroStockCount: 1 });
+    assert.deepEqual(repeated.selection, {
+      requested: 3,
+      matched: 3,
+      missing: [],
+      outOfScope: [],
+      zeroStockCount: 1,
+    });
     // 重复参数只 1 个三元组仍为 1 个组合；JSON 二维数组 3 项等价。
     const oneRepeated = webStockQueryListSchema.parse(
       (
@@ -204,7 +234,13 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
       ).body.data,
     );
     assert.equal(oneRepeated.total, 1);
-    assert.deepEqual(oneRepeated.selection, { requested: 1, matched: 1, missing: [], zeroStockCount: 0 });
+    assert.deepEqual(oneRepeated.selection, {
+      requested: 1,
+      matched: 1,
+      missing: [],
+      outOfScope: [],
+      zeroStockCount: 0,
+    });
     const jsonThree = webStockQueryListSchema.parse(
       (
         await context.web
@@ -222,7 +258,7 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
       ).body.data,
     );
     assert.deepEqual(jsonThree.selection, repeated.selection);
-    // 与 productCodes 组合：cells 仍为 3 个，productCodes 再收窄 → 其余 2 个进入 missing。
+    // 与 productCodes 组合：cells 仍为 3 个，被当前筛选排除的 2 个进入 outOfScope（不得计 missing/失效）。
     const mixedList = await stockList(context, {
       cells: JSON.stringify([
         ['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032'],
@@ -235,7 +271,8 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
     assert.deepEqual(mixedList.selection, {
       requested: 3,
       matched: 1,
-      missing: [repeatedCells[1]!, repeatedCells[2]!],
+      missing: [],
+      outOfScope: [repeatedCells[1]!, repeatedCells[2]!],
       zeroStockCount: 0,
     });
     // 重复参数 3 项但非 JSON（旧实现会误当三元组）→ 422 格式错误；201 项仍 422。
@@ -601,6 +638,388 @@ test('P19 客户图只读数据：单货主全量分组、在库/可发、分行
     assert.deepEqual(after.journal, before.journal, '客户图取数不改流水');
     console.log(
       `P19_IMAGE rows=${onHand.rowCount} fields=5 available=${available.rows[0]!.packages} batchSplit=${byBatch.rowCount} closedExport=422 warning=true`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P20 S01/S09/N03 精确 cells 身份：层/批号/等级/件重精确裁剪，split=batch 只选 B1，重叠去重且旧 cells 兼容', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedBuckets(context.db);
+    const before = await fingerprint(context.db);
+    const cell = (extra: Record<string, unknown> = {}) =>
+      JSON.stringify({
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        productCode: 'ACR-032',
+        ...extra,
+      });
+    // 精确选择 B1 桶层：只含 B1（3 件/907.5kg），不含聚合层 6 包、不含 B2。
+    const b1 = await stockList(context, { cells: JSON.stringify([cell({ inventoryLayer: 'bucket', batchNo: 'B1' })]) });
+    assert.equal(b1.total, 1);
+    assert.deepEqual(
+      [b1.items[0]!.inventoryLayer, b1.items[0]!.batchNo, b1.items[0]!.packages, b1.items[0]!.weightGrams],
+      ['bucket', 'B1', 3, 907_500],
+    );
+    assert.equal(b1.items[0]!.pendingUnknown, true, '精确桶选择无法归因待发 → 显式 unknown');
+    assert.equal(b1.items[0]!.availableUnknown, true);
+    assert.equal(b1.items[0]!.pendingAllocation, 'unallocated');
+    assert.equal(b1.items[0]!.identityKey?.includes('B1'), true, '行契约含底层桶身份键');
+    assert.deepEqual(b1.selection, {
+      requested: 1,
+      matched: 1,
+      missing: [],
+      outOfScope: [],
+      zeroStockCount: 0,
+    });
+    // 等级/具体件重精确到桶行。
+    const b1a = await stockList(context, { cells: JSON.stringify([cell({ batchNo: 'B1', grade: 'A' })]) });
+    assert.deepEqual(
+      [b1a.items[0]!.batchNo, b1a.items[0]!.grade, b1a.items[0]!.packages, b1a.items[0]!.weightGrams],
+      ['B1', 'A', 1, 302_500],
+    );
+    const b2pw = await stockList(context, {
+      cells: JSON.stringify([cell({ grade: 'A', pieceWeightGrams: 305_000 })]),
+    });
+    assert.deepEqual(
+      [b2pw.items[0]!.batchNo, b2pw.items[0]!.grade, b2pw.items[0]!.pieceWeightGrams, b2pw.items[0]!.packages],
+      [undefined, 'A', 305_000, 3],
+      '未选的批号不臆造，只返回精确件重/等级裁剪后的数量',
+    );
+    // split=batch + 只选 B1：只返回 B1 行，不静默带出 B2/聚合整款。
+    const splitB1 = await stockList(context, {
+      split: 'batch',
+      cells: JSON.stringify([cell({ inventoryLayer: 'bucket', batchNo: 'B1' })]),
+    });
+    assert.equal(splitB1.total, 1);
+    assert.deepEqual(
+      splitB1.items.map((row) => [row.inventoryLayer, row.batchNo, row.packages]),
+      [['bucket', 'B1', 3]],
+    );
+    // 实桶层 + 等级 A：B1A 1 + B2A 3 = 4 件/1,217,500g。
+    const bucketGrade = await stockList(context, { layer: 'bucket', cells: JSON.stringify([cell({ grade: 'A' })]) });
+    assert.deepEqual(
+      [bucketGrade.items[0]!.packages, bucketGrade.items[0]!.weightGrams, bucketGrade.items[0]!.grade],
+      [4, 1_217_500, 'A'],
+    );
+    // 旧三元组 cells 兼容：整格（聚合 6 包/1.8t + 实桶 6 件/1.8225t = 12 包/3.6225t）。
+    const legacy = await stockList(context, {
+      cells: JSON.stringify([['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032']]),
+    });
+    assert.deepEqual(
+      [legacy.total, legacy.items[0]!.packages, legacy.items[0]!.weightGrams],
+      [1, 12, 3_622_500],
+    );
+    assert.equal(legacy.items[0]!.pendingUnknown, undefined, '整格待发仍为已知');
+    // 跨模式/层重叠去重：整格 + B1 → 只返回整格一次（不重复累加 B1）。
+    const dedupWhole = await stockList(context, {
+      cells: JSON.stringify([JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032']), cell({ batchNo: 'B1' })]),
+    });
+    assert.equal(dedupWhole.total, 1);
+    assert.equal(dedupWhole.items[0]!.packages, 12, '重叠选择去重后不重复累计');
+    assert.equal(dedupWhole.selection?.matched, 2);
+    // B1 覆盖 B1+等级A：只返回 B1 一次（3 件，不是 4 件）。
+    const dedupBucket = await stockList(context, {
+      cells: JSON.stringify([cell({ batchNo: 'B1' }), cell({ batchNo: 'B1', grade: 'A' })]),
+    });
+    assert.equal(dedupBucket.total, 1);
+    assert.equal(dedupBucket.items[0]!.packages, 3);
+    assert.equal(dedupBucket.selection?.matched, 2);
+    // 层与精确身份矛盾：显式 422 阻止，不静默改层。
+    const aggConflict = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({ scope: 'inventory', layer: 'aggregate', cells: JSON.stringify([cell({ batchNo: 'B1' })]) })
+      .expect(422);
+    assert.equal(aggConflict.body.code, 'STOCK_QUERY_INVALID');
+    const bucketConflict = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({
+        scope: 'inventory',
+        layer: 'bucket',
+        cells: JSON.stringify([cell({ inventoryLayer: 'aggregate' })]),
+      })
+      .expect(422);
+    assert.equal(bucketConflict.body.code, 'STOCK_QUERY_INVALID');
+    // 客户图：split=batch 只选 B1 只出 B1；split=product 也不按整款聚合（保留所选桶身份）。
+    const imgBatch = await stockImage(context, {
+      owner: 'DEMO-SUPPLIER',
+      split: 'batch',
+      stockBasis: 'onHand',
+      cells: JSON.stringify([cell({ batchNo: 'B1' })]),
+    });
+    assert.deepEqual(
+      imgBatch.rows.map((row) => [row.inventoryLayer, row.batchNo, row.packages, row.available]),
+      [['bucket', 'B1', 3, null]],
+    );
+    assert.equal(imgBatch.selection?.matched, 1);
+    const imgProduct = await stockImage(context, {
+      owner: 'DEMO-SUPPLIER',
+      split: 'product',
+      stockBasis: 'available',
+      cells: JSON.stringify([cell({ batchNo: 'B1' })]),
+    });
+    assert.equal(imgProduct.rowCount, 1);
+    assert.deepEqual(
+      [
+        imgProduct.rows[0]!.batchNo,
+        imgProduct.rows[0]!.identityKey?.includes('B1'),
+        imgProduct.rows[0]!.packages,
+        imgProduct.rows[0]!.pending,
+        imgProduct.rows[0]!.available,
+        imgProduct.rows[0]!.pendingAllocation,
+      ],
+      ['B1', true, 3, null, null, 'unallocated'],
+      '客户图精确选择保留底层桶身份且未知可发不伪造',
+    );
+    assert.equal(imgProduct.blocked, true, '待发未知的可发客户图必须拦截');
+    assert.match(imgProduct.blockReason ?? '', /未知/);
+    // N09：客户图 selected/list 保留 layer（layer=aggregate 不回退为 all），旧 cells 兼容。
+    const imgAggregate = await stockImage(context, {
+      owner: 'DEMO-SUPPLIER',
+      split: 'product',
+      layer: 'aggregate',
+      cells: JSON.stringify([['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-032']]),
+    });
+    assert.equal(imgAggregate.layer, 'aggregate');
+    assert.equal(imgAggregate.rows[0]!.packages, 6, '聚合层只返回聚合 6 包，不混入实桶层');
+    assert.equal(imgAggregate.selection?.matched, 1);
+    assert.deepEqual(await fingerprint(context.db), before, '精确选择/客户图读操作零写入');
+    console.log(
+      'P20_PRECISE_SELECT b1=3/907500 b1a=1/302500 b2pw=3/915000 splitB1=1 bucketGrade=4 legacy=12 dedup=12/3 imageBatch=1 blockedUnknown=true',
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P20 S02 客户图跨仓一缺一余：按仓×品格保留缺口、不抵销，可发客户图被拦截', async () => {
+  const context = await numberingFixture();
+  try {
+    await pendingOutbound(context.db, 2, 600_000);
+    await context.db.run(
+      "INSERT INTO master_warehouses(code,name,active,created_at,updated_at,source_del_flag) VALUES('WH2','二号仓',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)",
+    );
+    const product = await context.db.get("SELECT id FROM master_products WHERE code='ACR-032'");
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('WH2','DEMO-SUPPLIER','ACR-032',?,10,'3.0250',0)`,
+      [String(product!.id)],
+    );
+    // 聚合层：DEMO-WH 6 包/1.8t 待发 8 包/2.4t（缺口 2 包/0.6t），WH2 10 包/3.025t 无待发 → 净可发 +8 包。
+    const onHand = await stockImage(context, {
+      owner: 'DEMO-SUPPLIER',
+      split: 'product',
+      stockBasis: 'onHand',
+      layer: 'aggregate',
+      productCodes: 'ACR-032',
+    });
+    assert.equal(onHand.rowCount, 1);
+    const row = onHand.rows[0]!;
+    assert.deepEqual([row.packages, row.pending?.packages, row.available?.packages], [16, 8, 8]);
+    assert.equal(row.hasGap, true, '跨仓净额为正仍保留单仓缺口');
+    assert.deepEqual(row.gap, { packages: 2, weightGrams: 600_000 });
+    assert.equal(row.gapWarehouseCount, 1);
+    assert.equal(onHand.hasGap, true);
+    assert.deepEqual(onHand.gap, {
+      hasGap: true,
+      warehouseCount: 1,
+      cellCount: 1,
+      packages: 2,
+      weightGrams: 600_000,
+    });
+    assert.equal(onHand.blocked, false, '在库口径内部核对可展示但必须明确缺口');
+    // 可发口径：任一仓×品格缺口必须拦截“可发”客户图，不以仅标 N 仓有缺口替代。
+    const available = await stockImage(context, {
+      owner: 'DEMO-SUPPLIER',
+      split: 'product',
+      stockBasis: 'available',
+      layer: 'aggregate',
+      productCodes: 'ACR-032',
+    });
+    assert.equal(available.blocked, true);
+    assert.match(available.blockReason ?? '', /缺口/);
+    assert.equal(available.hasGap, true);
+    assert.equal(available.gap.warehouseCount, 1);
+    // 分仓行各自保留缺口。
+    const byWarehouse = await stockImage(context, {
+      owner: 'DEMO-SUPPLIER',
+      split: 'warehouse',
+      stockBasis: 'onHand',
+      layer: 'aggregate',
+      productCodes: 'ACR-032',
+    });
+    const dem = byWarehouse.rows.find((item) => item.warehouseCode === 'DEMO-WH')!;
+    const wh2 = byWarehouse.rows.find((item) => item.warehouseCode === 'WH2')!;
+    assert.deepEqual([dem.hasGap, dem.gap?.packages, dem.gapWarehouseCount], [true, 2, 1]);
+    assert.deepEqual([wh2.hasGap, wh2.gap?.packages, wh2.available?.packages], [false, 0, 10]);
+    assert.equal(byWarehouse.blocked, false);
+    console.log(
+      `P20_CROSS_WAREHOUSE_GAP onHand=16 pending=8 available=8 gap=2/600000 warehouses=1 blockedAvailable=${available.blocked}`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P20 S03/N02 待发未知不伪造；layer × view × 衍生筛选按当前层计算', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedBuckets(context.db);
+    // S03：分行行没有按批/逐桶待发分配 → 显式 unknown 标记，旧数值仅兼容占位。
+    const split = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      split: 'batch',
+    });
+    assert.ok(split.items.length >= 2);
+    for (const row of split.items) {
+      assert.equal(row.pendingUnknown, true, `分行行待发未知：${String(row.batchNo)}`);
+      assert.equal(row.availableUnknown, true);
+      assert.equal(row.pendingAllocation, 'unallocated');
+    }
+    // 夹具待发均为聚合层（package_tonne）；实桶层不存在待发/缺口。
+    const bucketHasPending = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'bucket',
+      hasPending: 'true',
+    });
+    assert.equal(bucketHasPending.total, 0, '实桶层待发只看桶层，不混入聚合层待发');
+    const aggregateHasPending = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'aggregate',
+      hasPending: 'true',
+    });
+    assert.equal(aggregateHasPending.total, 1);
+    const bucketPlain = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'bucket',
+    });
+    assert.deepEqual(bucketPlain.items[0]!.pending, { packages: 0, weightGrams: 0 });
+    assert.deepEqual(bucketPlain.summary.pending, { packages: 0, weightGrams: 0 });
+    // 增加一张按件重计量的待发单：只进入实桶层待发。
+    const pieceOrder = await pendingPlan(context.db, { product: 'ACR-032', packages: 1, tonnes: '0.3025' });
+    await context.db.run("UPDATE outbound_lines SET measure_mode='piece_weight' WHERE id=?", [pieceOrder]);
+    const bucketPending = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'bucket',
+    });
+    assert.deepEqual(bucketPending.items[0]!.pending, { packages: 1, weightGrams: 302_500 });
+    assert.deepEqual(bucketPending.summary.pending, { packages: 1, weightGrams: 302_500 });
+    const aggregatePending = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'aggregate',
+    });
+    assert.deepEqual(aggregatePending.items[0]!.pending, { packages: 6, weightGrams: 1_800_000 });
+    // 分组视图按当前层累加待发（旧实现无条件累加两层）。
+    const byProductAgg = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'aggregate',
+      view: 'by-product',
+    });
+    assert.deepEqual(byProductAgg.items[0]!.pending, { packages: 6, weightGrams: 1_800_000 });
+    const byProductBucket = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'bucket',
+      view: 'by-product',
+    });
+    assert.deepEqual(byProductBucket.items[0]!.pending, { packages: 1, weightGrams: 302_500 });
+    assert.deepEqual(byProductBucket.items[0]!.layers.aggregate.pending, { packages: 0, weightGrams: 0 });
+    // 再生效一张聚合层待发（2 包/0.6t）→ 聚合层缺口（8>6），实桶层仍无缺口（1<=6）。
+    await pendingPlan(context.db, { product: 'ACR-032', packages: 2, tonnes: '0.6000' });
+    const aggregateGap = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'aggregate',
+      planGap: 'true',
+    });
+    assert.equal(aggregateGap.total, 1);
+    assert.equal(aggregateGap.items[0]!.hasGap, true);
+    assert.deepEqual(aggregateGap.items[0]!.gap, { packages: 2, weightGrams: 600_000 });
+    const bucketGap = await stockList(context, {
+      owner: 'DEMO-SUPPLIER',
+      productCode: 'ACR-032',
+      layer: 'bucket',
+      planGap: 'true',
+    });
+    assert.equal(bucketGap.total, 0, '实桶层缺口只看桶层，不被聚合层缺口污染');
+    console.log(
+      'P20_LAYER_DERIVED splitUnknown=true bucketHasPending=0 aggregateHasPending=1 bucketPending=1/302500 aggPending=6/1800000 groupLayer=true gapLayer=true',
+    );
+  } finally {
+    await context.dispose();
+  }
+});
+
+test('P20-24 N07 cells 对象严格校验：跨字段层/桶矛盾、件重上限、码长度、未知额外键、类型错误 → 422 STOCK_CELLS_INVALID', async () => {
+  const context = await numberingFixture();
+  try {
+    const base = {
+      ownerCode: 'DEMO-SUPPLIER',
+      warehouseCode: 'DEMO-WH',
+      productCode: 'ACR-032',
+    };
+    const invalidPayloads: Record<string, unknown>[] = [
+      { ...base, inventoryLayer: 'aggregate', batchNo: 'B1' },
+      { ...base, inventoryLayer: 'aggregate', grade: 'A' },
+      { ...base, inventoryLayer: 'aggregate', pieceWeightGrams: 302_500 },
+      { ...base, inventoryLayer: 'all', batchNo: 'B1' },
+      { ...base, pieceWeightGrams: 10_000_000_000 },
+      { ...base, pieceWeightGrams: '302500' },
+      { ...base, ownerCode: 'O'.repeat(81) },
+      { ...base, warehouseCode: 'W'.repeat(81) },
+      { ...base, productCode: 'P'.repeat(81) },
+      { ...base, unexpectedField: 'x' },
+      { ...base, batchNo: 'B'.repeat(65) },
+      { ...base, grade: 'G'.repeat(33) },
+    ];
+    for (const payload of invalidPayloads) {
+      const listResponse = await context.web
+        .get('/api/v1/web/lists/stock')
+        .query({ scope: 'inventory', cells: JSON.stringify([payload]) })
+        .expect(422);
+      assert.equal(
+        listResponse.body.code,
+        'STOCK_CELLS_INVALID',
+        `list 应拒绝非法对象 cells：${JSON.stringify(payload)}`,
+      );
+      const imageResponse = await context.web
+        .get('/api/v1/web/stock/customer-image')
+        .query({ owner: 'DEMO-SUPPLIER', cells: JSON.stringify([payload]) })
+        .expect(422);
+      assert.equal(
+        imageResponse.body.code,
+        'STOCK_CELLS_INVALID',
+        `客户图应拒绝非法对象 cells：${JSON.stringify(payload)}`,
+      );
+    }
+    // 不落 missing/被接受为 200：即使商品/仓库存在且为合法组合，也只是 422。
+    const contradictory = await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({
+        scope: 'inventory',
+        cells: JSON.stringify([{ ...base, inventoryLayer: 'aggregate', batchNo: 'B1' }]),
+      })
+      .expect(422);
+    assert.equal(contradictory.body.code, 'STOCK_CELLS_INVALID');
+    // 对照：合法桶维度（与层兼容）仍 200。
+    await context.web
+      .get('/api/v1/web/lists/stock')
+      .query({
+        scope: 'inventory',
+        cells: JSON.stringify([{ ...base, inventoryLayer: 'bucket', batchNo: 'B1' }]),
+      })
+      .expect(200);
+    console.log(
+      `P20_N07_CELLS_VALIDATION invalid=${invalidPayloads.length} codes=422 list+image contradictoryNoMissing=true validBucket=200`,
     );
   } finally {
     await context.dispose();

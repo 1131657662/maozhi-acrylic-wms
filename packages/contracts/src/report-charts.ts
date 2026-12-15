@@ -5,7 +5,11 @@ const integer = z.number().int().safe();
 const chartState = {
   empty: z.boolean(),
   reasons: z.array(z.string()),
-  /** 空态原因：不补 0、不画假图、不画空坐标轴。 */
+  /**
+   * 空态/不可绘制原因：不补 0、不画假图、不画空坐标轴。
+   * R07（P20）周转趋势：no-data=无行/无完整日；insufficient-points=完整月不足 2 个；
+   * unverifiable=月份≥2 但可计算 turnoverDays 的点不足 2 个（含全部为空），具体原因在 reasons。
+   */
   emptyReason: reportEmptyReasonSchema,
 };
 const movements = {

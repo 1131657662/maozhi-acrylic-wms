@@ -1,4 +1,9 @@
-import { STOCK_CELLS_MAX, stockSearchFieldValid, type StockCellKey } from '@wms/contracts';
+import {
+  STOCK_CELLS_MAX,
+  stockCellSelectionKey,
+  stockSearchFieldValid,
+  type StockCellKey,
+} from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { fieldAllowed, type FieldPermissions } from './owner-field-access.ts';
@@ -26,15 +31,74 @@ function cellInvalid(errorCode: string): AppError {
 
 function addCell(raw: unknown, cells: StockCellKey[], errorCode: string): void {
   let values: unknown[];
+  let extra: Record<string, unknown> | undefined;
   if (Array.isArray(raw)) values = raw;
   else if (raw && typeof raw === 'object') {
     const object = raw as Record<string, unknown>;
+    // P20-24（N07）：对象 cells 严格校验额外未知键，不静默忽略（invalid → 422）。
+    const allowed = new Set([
+      'ownerCode',
+      'warehouseCode',
+      'productCode',
+      'inventoryLayer',
+      'batchNo',
+      'grade',
+      'pieceWeightGrams',
+    ]);
+    if (Object.keys(object).some((key) => !allowed.has(key))) throw cellInvalid(errorCode);
     values = [object.ownerCode, object.warehouseCode, object.productCode];
+    extra = object;
   } else throw cellInvalid(errorCode);
   if (values.length !== 3 || values.some((value) => typeof value !== 'string' || !value.trim()))
     throw cellInvalid(errorCode);
   const [ownerCode, warehouseCode, productCode] = values as [string, string, string];
-  cells.push({ ownerCode: ownerCode.trim(), warehouseCode: warehouseCode.trim(), productCode: productCode.trim() });
+  if (
+    ownerCode.trim().length > 80 ||
+    warehouseCode.trim().length > 80 ||
+    productCode.trim().length > 80
+  )
+    throw cellInvalid(errorCode);
+  const cell: StockCellKey = {
+    ownerCode: ownerCode.trim(),
+    warehouseCode: warehouseCode.trim(),
+    productCode: productCode.trim(),
+  };
+  if (extra) {
+    // P20（S01/S09/N03）：可选精确层/桶维度；类型或取值非法按未知码 422，不静默忽略。
+    if (extra.inventoryLayer !== undefined) {
+      if (extra.inventoryLayer !== 'all' && extra.inventoryLayer !== 'aggregate' && extra.inventoryLayer !== 'bucket')
+        throw cellInvalid(errorCode);
+      cell.inventoryLayer = extra.inventoryLayer;
+    }
+    if (extra.batchNo !== undefined) {
+      if (extra.batchNo !== null && typeof extra.batchNo !== 'string') throw cellInvalid(errorCode);
+      const value = typeof extra.batchNo === 'string' ? extra.batchNo.trim() : null;
+      if (value !== null && value.length > 64) throw cellInvalid(errorCode);
+      cell.batchNo = value === '' ? null : value;
+    }
+    if (extra.grade !== undefined) {
+      if (extra.grade !== null && typeof extra.grade !== 'string') throw cellInvalid(errorCode);
+      const value = typeof extra.grade === 'string' ? extra.grade.trim() : null;
+      if (value !== null && value.length > 32) throw cellInvalid(errorCode);
+      cell.grade = value === '' ? null : value;
+    }
+    if (extra.pieceWeightGrams !== undefined) {
+      if (
+        typeof extra.pieceWeightGrams !== 'number' ||
+        !Number.isInteger(extra.pieceWeightGrams) ||
+        extra.pieceWeightGrams < 100 ||
+        extra.pieceWeightGrams > 9_999_999_999
+      )
+        throw cellInvalid(errorCode);
+      cell.pieceWeightGrams = extra.pieceWeightGrams;
+    }
+    // P20-24（N07）：跨字段矛盾——聚合层/全部层与实桶维度（批号/等级/件重）互斥。
+    const hasBucketDims =
+      (cell.batchNo != null) || (cell.grade != null) || cell.pieceWeightGrams !== undefined;
+    if ((cell.inventoryLayer === 'aggregate' || cell.inventoryLayer === 'all') && hasBucketDims)
+      throw cellInvalid(errorCode);
+  }
+  cells.push(cell);
 }
 
 /**
@@ -79,7 +143,7 @@ export function parseStockCells(input: unknown, errorCode: string): StockCellKey
   } else visit(input, false);
   const seen = new Set<string>();
   const unique = cells.filter((cell) => {
-    const key = stockCellKey(cell);
+    const key = stockCellSelectionKey(cell);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

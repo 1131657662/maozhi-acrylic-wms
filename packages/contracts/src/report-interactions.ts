@@ -6,6 +6,10 @@ export function publicReportText(value: string): string {
     .replace(/\b[0-9a-f]{64}\b/gi, '（快照信息已隐藏）');
 }
 
+/**
+ * 出入库明细类型域（P20-3：保留 reversal/correction 自身筛选与旧 URL）。
+ * 库存流水类型域见 `stockJournalTypeSchema`，不新增 reversal（历史流水无法准确区分撤销）。
+ */
 export const reportTypeLabels = { inbound: '入库', outbound: '出库', reversal: '撤销', correction: '更正' } as const;
 export const reportMovementLabels = { inbound: '入库', outbound: '出库' } as const;
 export const agingBandLabels = {
@@ -38,6 +42,7 @@ export const reportMovementFields = {
     .optional(),
   types: selection.refine((s) => reportSelections(s).every((v) => Object.hasOwn(reportTypeLabels, v))).optional(),
 };
+/** N15（P20）：count 统一为「当前筛选下该维度的报表行数」（各报表同一口径，跨页全量）。 */
 const facetSchema = z.strictObject({ value: z.string(), label: z.string(), count: z.number().int().nonnegative() });
 export const reportFacetsSchema = z.strictObject({
   warehouses: z.array(facetSchema),

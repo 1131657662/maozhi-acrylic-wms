@@ -56,6 +56,7 @@ const flag = z.preprocess(
 );
 const shanghaiDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期需为北京时间 YYYY-MM-DD');
 const grams = z.coerce.number().int().min(0).optional();
+const count = z.number().int().safe().nonnegative();
 function validRange(value: { from?: string; to?: string; status?: string; statusMissing?: string }): boolean {
   return (
     !(value.from && value.to && Date.parse(value.from) > Date.parse(value.to)) &&
@@ -238,6 +239,14 @@ export const webStockQueryRowSchema = webStockRowSchema.extend({
   batchNo: z.string().max(64).nullable().optional(),
   grade: z.string().max(32).nullable().optional(),
   pieceWeightGrams: z.number().int().safe().positive().optional(),
+  /**
+   * P20（S03）：待发/可发未知（未按批分配、只选部分桶/层等）。旧数值字段保留兼容，
+   * 但 T3 必须优先判 `pendingUnknown`/`availableUnknown`，不得把旧占位值当作已知。
+   */
+  pendingUnknown: z.literal(true).optional(),
+  availableUnknown: z.literal(true).optional(),
+  /** P20（S01/S09/N03）：底层库存身份稳定键（层 + 仓/货主/商品 + 批号/等级/件重 + 来源维度）。 */
+  identityKey: z.string().optional(),
   /** 按商品汇总视图：覆盖仓库数与其中有缺口的仓库数。 */
   warehouseCount: z.number().int().safe().nonnegative().optional(),
   gapWarehouseCount: z.number().int().safe().nonnegative().optional(),
@@ -259,21 +268,30 @@ export const webStockQuerySummarySchema = webStockSummarySchema.extend({
   gap: gapQuantity,
   ownerCount: z.number().int().safe().nonnegative(),
   warehouseCount: z.number().int().safe().nonnegative(),
+  /** P20（S03）：摘要含未知待发/可发（精确桶选择等未分配待发）时标记；旧数值仍保留兼容。 */
+  pendingUnknown: z.literal(true).optional(),
+  availableUnknown: z.literal(true).optional(),
 });
+/** P20-18（N07）：精确选择 `cells` 的命中/缺失/筛选外/零库存分类（缺失与筛选外为内部定位键）。 */
+export const stockSelectionSchema = z.strictObject({
+  requested: z.number().int().safe().nonnegative(),
+  matched: z.number().int().safe().nonnegative(),
+  /** P20-18：合法有权但当前库存数据集不存在（无当前库存/已失效）。 */
+  missing: z.array(z.string()),
+  /** P20-18：合法有效但被当前筛选或读权限排除；不得计为 missing/零库存/失效。 */
+  outOfScope: z.array(z.string()).default([]),
+  zeroStockCount: z.number().int().safe().nonnegative(),
+});
+export type StockSelection = z.infer<typeof stockSelectionSchema>;
 export const webStockQueryListSchema = webStockListSchema.extend({
   /** 明细/按商品汇总/按仓库汇总；分组不改变账面数量与计算粒度。 */
   view: z.enum(['rows', 'by-product', 'by-warehouse']),
   /** 批次/等级/实桶分行；P19 起支持任意货主/商品范围（多货主不可在聚合层分行）。 */
   split: z.enum(['batch', 'grade', 'bucket', 'batch-grade']).nullable(),
-  /** P19：传 `cells` 时的精确选择命中/缺失/零库存分类（missing 为内部定位键，仅用于标出失效）。 */
-  selection: z
-    .strictObject({
-      requested: z.number().int().safe().nonnegative(),
-      matched: z.number().int().safe().nonnegative(),
-      missing: z.array(z.string()),
-      zeroStockCount: z.number().int().safe().nonnegative(),
-    })
-    .optional(),
+  /** P20（N09）：回显当前层，客户图/selected/list 保留层条件。 */
+  layer: z.enum(['all', 'aggregate', 'bucket']).default('all'),
+  /** P20-18：传 `cells` 时的精确选择命中/缺失/筛选外/零库存分类（缺失/筛选外均为内部定位键）。 */
+  selection: stockSelectionSchema.optional(),
   items: z.array(webStockQueryRowSchema),
   summary: webStockQuerySummarySchema,
 });
@@ -372,8 +390,14 @@ export const webStockImageRowSchema = z.strictObject({
   pending: webStockQuantitySchema.nullable(),
   available: webStockQuantitySchema.nullable(),
   pendingAllocation: z.enum(['unallocated']).optional(),
+  pendingUnknown: z.literal(true).optional(),
   zeroStock: z.boolean(),
   hasGap: z.boolean(),
+  /** P20（S02）：本行按仓×品格保留的计划缺口（不跨仓抵销）；聚合行取各格缺口之和。 */
+  gap: gapQuantity.optional(),
+  gapWarehouseCount: z.number().int().safe().nonnegative().optional(),
+  /** P20（S01/S09/N03）：底层身份稳定键。 */
+  identityKey: z.string().optional(),
   /** 业务字段值（键为字段键；categoryCode 值为品类名称，按展示口径）。 */
   fields: z.record(z.string(), z.string().nullable()),
 });
@@ -393,6 +417,20 @@ export const webStockImageResultSchema = z.strictObject({
   truncated: z.literal(false),
   /** 批次/等级/逐桶按可发出图无可发分配依据时的中文提示；否则 null。 */
   batchWarning: z.string().nullable(),
+  /** P20（S02）：任一仓×品格存在计划缺口即为 true；不因跨仓净额抵销而变 false。 */
+  hasGap: z.boolean(),
+  gap: z.strictObject({
+    hasGap: z.boolean(),
+    warehouseCount: count,
+    cellCount: count,
+    packages: count,
+    weightGrams: count,
+  }),
+  /** P20（S02）：`stockBasis=available` 且存在任一仓×品格缺口时必须拦截“可发”客户图。 */
+  blocked: z.boolean(),
+  blockReason: z.string().nullable(),
+  /** P20（N09）：传 `cells` 时的精确选择命中/缺失/筛选外/零库存分类。 */
+  selection: stockSelectionSchema.optional(),
   rows: z.array(webStockImageRowSchema),
 });
 export type WebStockImageResult = z.infer<typeof webStockImageResultSchema>;

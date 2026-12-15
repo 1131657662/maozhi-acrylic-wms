@@ -424,3 +424,66 @@ test('P17 商品详情：分仓缺口（净额为正也提示）与实桶/待发
     await context.dispose();
   }
 });
+
+test('P20 N05 详情最近流水/依据：仓库详情应用 product 过滤、evidence 带 owner，精确 productCode 可用', async () => {
+  const context = await numberingFixture();
+  try {
+    await seedDetailStock(context.db);
+    const detail = stockWarehouseDetailSchema.parse(
+      (await context.web.get('/api/v1/web/stock/warehouses/DEMO-WH').expect(200)).body.data,
+    );
+    assert.ok(detail.recentMovements.length > 0);
+    for (const movement of detail.recentMovements) {
+      assert.match(movement.evidenceHref, /warehouseCode=DEMO-WH/);
+      assert.match(movement.evidenceHref, /ownerCode=DEMO-SUPPLIER/, '依据链接必须保留 owner');
+      assert.match(movement.evidenceHref, /productCode=ACR-032/);
+    }
+    const fuzzy = stockWarehouseDetailSchema.parse(
+      (await context.web
+        .get('/api/v1/web/stock/warehouses/DEMO-WH')
+        .query({ product: 'ACR-032' })
+        .expect(200)).body.data,
+    );
+    assert.equal(fuzzy.recentMovements.length, detail.recentMovements.length);
+    // 精确商品身份过滤 + 最近流水同样被商品筛选约束（无匹配商品时最近流水不能退回全仓/全商品）。
+    const exact = stockWarehouseDetailSchema.parse(
+      (await context.web
+        .get('/api/v1/web/stock/warehouses/DEMO-WH')
+        .query({ productCode: 'ACR-032' })
+        .expect(200)).body.data,
+    );
+    assert.equal(exact.items.length, 1);
+    assert.ok(exact.recentMovements.length > 0);
+    assert.ok(exact.recentMovements.every((movement) => movement.evidenceHref.includes('productCode=ACR-032')));
+    const noneExact = stockWarehouseDetailSchema.parse(
+      (await context.web
+        .get('/api/v1/web/stock/warehouses/DEMO-WH')
+        .query({ productCode: 'NO-SUCH-PRODUCT' })
+        .expect(200)).body.data,
+    );
+    assert.deepEqual(noneExact.items, []);
+    assert.deepEqual(noneExact.recentMovements, [], '仓库详情最近流水应用精确 productCode 过滤');
+    const noneFuzzy = stockWarehouseDetailSchema.parse(
+      (await context.web
+        .get('/api/v1/web/stock/warehouses/DEMO-WH')
+        .query({ product: 'NO-SUCH-PRODUCT' })
+        .expect(200)).body.data,
+    );
+    assert.deepEqual(noneFuzzy.recentMovements, [], '仓库详情最近流水应用 product 筛选');
+    // 商品详情最近流水 evidence 带 owner/warehouse/product 精确条件。
+    const product = stockProductDetailSchema.parse(
+      (await context.web.get('/api/v1/web/stock/products/ACR-032').expect(200)).body.data,
+    );
+    assert.ok(product.recentMovements.length > 0);
+    for (const movement of product.recentMovements) {
+      assert.match(movement.evidenceHref, /ownerCode=DEMO-SUPPLIER/);
+      assert.match(movement.evidenceHref, /warehouseCode=DEMO-WH/);
+      assert.match(movement.evidenceHref, /productCode=ACR-032/);
+    }
+    console.log(
+      `P20_N05 recentWarehouse=${detail.recentMovements.length} exact=1 noneExact=0 noneFuzzy=0 productEvidenceOwner=true`,
+    );
+  } finally {
+    await context.dispose();
+  }
+});

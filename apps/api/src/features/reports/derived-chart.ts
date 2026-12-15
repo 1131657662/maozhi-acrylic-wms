@@ -73,13 +73,34 @@ export function turnoverChart(args: {
     rows.flatMap((row) => row.reasons),
   );
   const empty = rows.length === 0 || days === 0;
+  // R07（P20）：区分「无数据」「月份不足 2 个」「数据不足不可验证」。此前 points>=2、empty=false、
+  // emptyReason=null 但所有 turnoverDays 均空时页面误报「期间不足 2 个完整月」。
+  // 可绘制点不足 2 个（含全部为空）归为 unverifiable，并在 reasons 给出具体原因。
+  const nonNullPoints = points.filter((point) => point.turnoverDays !== null).length;
+  const pointReasons = [...new Set(points.flatMap((point) => point.reasons))];
+  const emptyReason = empty
+    ? ('no-data' as const)
+    : points.length < 2
+      ? ('insufficient-points' as const)
+      : nonNullPoints < 2
+        ? ('unverifiable' as const)
+        : null;
+  const reasons = [
+    ...new Set([
+      ...totals.reasons,
+      ...(emptyReason === 'insufficient-points' ? ['当前范围不足 2 个完整月，不绘制趋势'] : []),
+      ...(emptyReason === 'unverifiable'
+        ? [...pointReasons, '可计算周转天数的月份不足 2 个（数据不足），不绘制趋势']
+        : []),
+    ]),
+  ];
   return {
     kind: 'turnover' as const,
     points,
     totals,
     empty,
-    reasons: totals.reasons,
-    emptyReason: empty ? ('no-data' as const) : points.length < 2 ? ('insufficient-points' as const) : null,
+    reasons,
+    emptyReason,
   };
 }
 

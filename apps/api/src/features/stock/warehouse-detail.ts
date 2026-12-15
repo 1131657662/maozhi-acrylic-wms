@@ -1,4 +1,4 @@
-﻿import {
+import {
   stockWarehouseDetailSchema,
   type StockAging,
   type StockWarehouseDetail,
@@ -31,8 +31,8 @@ import { AppError } from '../../shared/errors.ts';
 function cellKey(warehouseCode: unknown, ownerCode: unknown, productCode: unknown) {
   return JSON.stringify([warehouseCode, ownerCode, productCode]);
 }
-function pairKey(warehouseCode: unknown, productCode: unknown) {
-  return JSON.stringify([warehouseCode, productCode]);
+function pairKey(warehouseCode: unknown, ownerCode: unknown, productCode: unknown) {
+  return JSON.stringify([warehouseCode, ownerCode, productCode]);
 }
 function pendingOf(value: PendingLayers | undefined): Quantity {
   if (!value) return zeroQuantity();
@@ -171,7 +171,7 @@ export async function readStockWarehouseDetail(
     const asOf = isoDate((await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf'))?.asOf);
     const source = await cellBalanceSource(
       tx,
-      { warehouseCodes: code, product: query.product },
+      { warehouseCodes: code, product: query.product || undefined, productCode: query.productCode },
       owners,
       {
         bucketsReady,
@@ -209,7 +209,7 @@ export async function readStockWarehouseDetail(
     }
     totals.available = subtractQuantity(totals.onHand, totals.pending);
     for (const pair of pairs) {
-      const value = ages.get(pairKey(pair.warehouseCode, pair.productCode));
+      const value = ages.get(pairKey(pair.warehouseCode, pair.ownerCode, pair.productCode));
       if (value) aging = addAging(aging, value);
     }
     const sorted = [...rows].sort((left, right) =>
@@ -229,7 +229,7 @@ export async function readStockWarehouseDetail(
       webStockRow(
         row,
         pending.get(cellKey(row.warehouseCode, row.ownerCode, row.productCode)),
-        ages.get(pairKey(row.warehouseCode, row.productCode)),
+        ages.get(pairKey(row.warehouseCode, row.ownerCode, row.productCode)),
         movements.get(cellKey(row.warehouseCode, row.ownerCode, row.productCode)) ?? null,
       ),
     );
@@ -251,7 +251,12 @@ export async function readStockWarehouseDetail(
       items,
       pageSubtotal,
       layerSubtotal,
-      recentMovements: await recentStockMovements(tx, { warehouseCode: code, ownerCodes: owners }),
+      recentMovements: await recentStockMovements(tx, {
+        warehouseCode: code,
+        product: query.product || undefined,
+        productCode: query.productCode,
+        ownerCodes: owners,
+      }),
     };
     return stockWarehouseDetailSchema.parse({
       ...data,
@@ -268,7 +273,7 @@ function addTo(target: Quantity, value: Quantity): void {
 function pairAggregates(rows: Row[]): AgingCell[] {
   const pairs = new Map<string, AgingCell>();
   for (const row of rows) {
-    const key = pairKey(row.warehouseCode, row.productCode);
+    const key = pairKey(row.warehouseCode, row.ownerCode, row.productCode);
     const aggregate = aggregateOf(row);
     const current = pairs.get(key);
     if (current) {
@@ -278,6 +283,7 @@ function pairAggregates(rows: Row[]): AgingCell[] {
     }
     pairs.set(key, {
       warehouseCode: String(row.warehouseCode),
+      ownerCode: String(row.ownerCode),
       productCode: String(row.productCode),
       aggregate: { packages: aggregate.packages, grams: aggregate.weightGrams },
       ...(row.sourceRow === undefined ? {} : { sourceRow: row.sourceRow }),

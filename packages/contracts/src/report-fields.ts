@@ -14,7 +14,8 @@ const dimensions = [
   text('warehouseName', '仓库'),
   text('productCode', '商品编码'),
   text('productName', '商品名称', 40),
-  text('productModel', '型号'),
+  // R10（P20）：统一业务术语为「规格」；周转/库龄/汇总/明细/盘点差异均保留该字段（默认隐藏策略不变）。
+  text('productModel', '规格'),
 ];
 export const reportFields: Record<ActiveReportKind, ListField[]> = {
   'report-stock-summary': [
@@ -42,7 +43,7 @@ export const reportFields: Record<ActiveReportKind, ListField[]> = {
     text('ownerName', '货主'),
     text('productCode', '商品编码'),
     text('productName', '商品名称', 40),
-    text('productModel', '型号'),
+    text('productModel', '规格'),
     text('inventoryLayerLabel', '库存层'),
     ...pair('book', '账面', false),
     ...pair('actual', '实盘', false),
@@ -114,7 +115,7 @@ export const reportFields: Record<ActiveReportKind, ListField[]> = {
     text('businessDate', '原业务日期'),
     date('createdAt', '制单时间'),
     date('confirmedAt', '审核/确认时间'),
-    text('productModel', '型号'),
+    text('productModel', '规格'),
     text('nameBasis', '名称依据', 40),
     text('partner', '往来单位'),
     text('vehicleNo', '车牌'),

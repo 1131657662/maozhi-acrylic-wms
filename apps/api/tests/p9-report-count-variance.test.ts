@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { reportCountVarianceSchema } from '@wms/contracts';
+import { reportCountVarianceQuerySchema, reportCountVarianceSchema } from '@wms/contracts';
 import { reportFixture } from './report-fixture.ts';
 
 const HASH = 'a'.repeat(64);
@@ -173,6 +173,61 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
     const surplus = await read({ direction: 'surplus' });
     assert.equal(surplus.items.length, 1);
     assert.equal(surplus.items[0]!.productCode, String(d.code));
+
+    // N11（P20）：表头排序（sortBy+sortDirection）与差异方向（direction）互不覆盖；
+    // 排序方向不得写入/解释为差异方向，旧排序 URL 的 direction=asc|desc 交由 Web 归一化（API 422）。
+    const parsed = reportCountVarianceQuerySchema.parse({
+      fromDay: base.fromDay,
+      toDay: base.toDay,
+    });
+    assert.equal(parsed.direction, 'all');
+    assert.equal(parsed.sortBy, 'countDate');
+    assert.equal(parsed.sortDirection, 'desc');
+    assert.equal(
+      'sortDirection' in reportCountVarianceQuerySchema.parse({ ...base, direction: 'surplus' }),
+      true,
+    );
+
+    const allByDateAsc = await read({ scope: 'all', sortBy: 'countDate', sortDirection: 'asc' });
+    const datesAsc = allByDateAsc.items.map((row) => row.countDate);
+    assert.deepEqual(datesAsc, [...datesAsc].sort(), 'countDate asc 行顺序');
+    const allByDateDesc = await read({ scope: 'all', sortBy: 'countDate', sortDirection: 'desc' });
+    assert.deepEqual(
+      allByDateDesc.items.map((row) => row.countDate),
+      [...allByDateDesc.items.map((row) => row.countDate)].sort().reverse(),
+      'countDate desc 行顺序',
+    );
+
+    // 差异方向筛选 + 排序方向组合：shortage 仅剩盘亏行，按盘点日期倒序；direction 未被 sortDirection 覆盖。
+    const shortageDesc = await read({ direction: 'shortage', sortBy: 'countDate', sortDirection: 'desc' });
+    assert.equal(shortageDesc.items.length, 2);
+    assert.ok(shortageDesc.items.every((row) => row.direction === 'shortage'));
+    assert.deepEqual(
+      shortageDesc.items.map((row) => row.countDate),
+      [...shortageDesc.items.map((row) => row.countDate)].sort().reverse(),
+    );
+    const shortageAsc = await read({ direction: 'shortage', sortBy: 'countDate', sortDirection: 'asc' });
+    assert.deepEqual(
+      shortageAsc.items.map((row) => row.countDate),
+      [...shortageDesc.items.map((row) => row.countDate)].sort(),
+    );
+    const surplusAsc = await read({ direction: 'surplus', sortBy: 'documentNo', sortDirection: 'asc' });
+    assert.deepEqual(
+      surplusAsc.items.map((row) => row.productCode),
+      [String(d.code)],
+    );
+
+    // 旧排序方向值不是差异方向值域；API 明确拒绝，由 Web 规范化旧 URL。
+    await f.api
+      .get('/api/v1/web/reports/count-variance')
+      .query({ ...base, direction: 'asc' })
+      .set('Cookie', f.cookie)
+      .expect(422);
+    await f.api
+      .get('/api/v1/web/reports/count-variance')
+      .query({ ...base, sortDirection: 'up' })
+      .set('Cookie', f.cookie)
+      .expect(422);
 
     await f.api
       .get('/api/v1/web/reports/count-variance')

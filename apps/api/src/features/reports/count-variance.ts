@@ -338,6 +338,8 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
     );
     const page = batch?.page ?? query.page,
       pageSize = batch?.size ?? query.pageSize;
+    // N11（P20）：差异方向（direction=all|surplus|shortage）与表头排序（sortBy+sortDirection）
+    // 始终分离；pageResult 只消费 page/pageSize，这里的 direction 仅满足 PageQuery 类型，不参与筛选/排序。
     const pageData = pageResult(
       reportRows.slice((page - 1) * pageSize, page * pageSize) as unknown as Record<string, unknown>[],
       reportRows.length,

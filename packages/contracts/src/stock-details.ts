@@ -27,6 +27,8 @@ const paging = {
 export const stockWarehouseDetailQuerySchema = z.strictObject({
   owner: ownerCodesSchema,
   product: z.string().trim().max(200).default(''),
+  /** P20（S10/N05）：精确商品身份过滤（与模糊 `product` 并存，供详情→最近流水精确保留）。 */
+  productCode: z.string().trim().min(1).max(80).optional(),
   ...paging,
   sortBy: z.enum(['productName', 'packages', 'weightGrams', 'lastMovementAt']).default('weightGrams'),
   direction: z.enum(['asc', 'desc']).default('desc'),

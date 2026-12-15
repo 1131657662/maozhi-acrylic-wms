@@ -44,8 +44,7 @@ function projectionQuery(query: ReportStockSummaryQuery): ReportQuery {
     warehouseCodes: query.warehouseCodes,
     productCode: query.productCode,
     owner: query.owner,
-    movements: query.movements,
-    types: query.types,
+    // R06（P20）：汇总不使用方向/类型（旧参数仅入口兼容接收），内部投影也不传递。
     movement: 'all',
     page: query.page,
     pageSize: query.pageSize,
@@ -64,22 +63,20 @@ function validateDates(query: ReportStockSummaryQuery): void {
 }
 
 function facetsOf(rows: ReportStockSummaryRow[]) {
-  const warehouses = new Map<string, { value: string; label: string; products: Set<string> }>();
+  // N15（P20）：facet count 统一为「当前筛选下该维度的报表行数」，与明细/流水/周转/库龄/盘点差异一致；
+  // 此前汇总仓库 count 为不同商品数，相关分析「仓库 (N)」口径与其他报表不同。
+  const warehouses = new Map<string, { value: string; label: string; count: number }>();
   for (const row of rows) {
     const item = warehouses.get(row.warehouseCode) ?? {
       value: row.warehouseCode,
       label: row.warehouseName,
-      products: new Set<string>(),
+      count: 0,
     };
-    item.products.add(row.productCode);
+    item.count++;
     warehouses.set(row.warehouseCode, item);
   }
   return {
-    warehouses: [...warehouses.values()].map(({ value, label, products }) => ({
-      value,
-      label,
-      count: products.size,
-    })),
+    warehouses: [...warehouses.values()],
     movements: [],
     types: [],
   };
