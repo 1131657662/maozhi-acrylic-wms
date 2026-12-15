@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  STATEMENT_BATCH_LIMIT,
-  periodFirstDay,
-  periodLastDay,
   statementGenerateInputSchema,
   statementGenerateResponseSchema,
   statementGenerateStoredSchema,
@@ -20,7 +17,7 @@ import { gramsToDecimal } from '../../db/weight.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
-import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
+import { batchOwnersWithData } from './coverage.ts';
 import { diffLines } from './diff.ts';
 import { extractStatement } from './extract.ts';
 import { assertOwnerGeneratable, loadStatementOwner, requireP52 } from './policy.ts';
@@ -111,38 +108,12 @@ export async function generateStatements(db: Database, command: GenerateCommand)
 async function resolveTargets(db: Database, input: StatementGenerateInput): Promise<string[]> {
   if (input.ownerCode) return [input.ownerCode];
   if (input.ownerCodes) return [...new Set(input.ownerCodes)];
-  return (await ownersWithData(db, input.period)).slice(0, STATEMENT_BATCH_LIMIT);
+  return batchOwnersWithData(db, input.period);
 }
 
 async function ownerNameOrCode(db: Database, ownerCode: string): Promise<string> {
   const row = await db.get('SELECT name FROM master_owners WHERE code=?', [ownerCode]);
   return row?.name == null ? ownerCode : String(row.name);
-}
-
-async function ownersWithData(db: Database, period: string): Promise<string[]> {
-  const from = periodFirstDay(period);
-  const to = periodLastDay(period);
-  const outboundDate = `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c
-    WHERE c.trip_id=t.id ORDER BY c.seq DESC LIMIT 1),t.business_date)`;
-  const inboundDate = effectiveBusinessDateSql('inbound', 'r');
-  const rows = await db.all(
-    `SELECT DISTINCT x.ownerCode FROM (
-      SELECT o.owner_code AS ownerCode
-      FROM outbound_trips t JOIN outbound_orders o ON o.id=t.order_id
-      WHERE t.status='confirmed' AND o.status NOT IN ('cancelled','voided')
-        AND o.source_del_flag=0 AND ${outboundDate} BETWEEN ? AND ?
-      UNION
-      SELECT r.owner_code AS ownerCode
-      FROM inbound_receipts r
-      WHERE r.posting_state='confirmed' AND r.status='confirmed' AND r.source_del_flag=0
-        AND ${inboundDate} BETWEEN ? AND ?
-    ) x JOIN master_owners m ON m.code=x.ownerCode AND m.active=1 AND m.source_del_flag=0
-    ORDER BY x.ownerCode LIMIT ?`,
-    [from, to, from, to, STATEMENT_BATCH_LIMIT + 1],
-  );
-  if (rows.length > STATEMENT_BATCH_LIMIT)
-    throw new AppError('STATEMENT_BATCH_TOO_LARGE', statementText.batchLimit, 422, { limit: STATEMENT_BATCH_LIMIT });
-  return rows.map((row) => String(row.ownerCode));
 }
 
 async function generateForOwner(

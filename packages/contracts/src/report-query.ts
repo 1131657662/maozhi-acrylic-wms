@@ -38,12 +38,29 @@ export const reportQuerySchema = z
   .strictObject(reportQueryFields)
   .refine((q) => validInventoryScope(q) && validReportRange(q), '请选择不超过 367 天的有效日期范围');
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
-/** 收发存汇总：在旧月度参数上增加 groupBy=product|warehouse|owner（默认货主+仓库+商品）。 */
+/**
+ * 收发存汇总：在旧月度参数上增加 groupBy=product|warehouse|owner（默认货主+仓库+商品）。
+ * P18：trendMonths 只影响图表趋势区间（以 toDay 所在月为结束月的最近 N 个自然月），
+ * items/summary/totals 仍按 fromDay/toDay；activity 按行区间内是否有绝对量变动过滤
+ * （summary.movementCounts 给出同一基础过滤、未应用 activity 的全量计数）。
+ */
 export const reportStockSummaryQuerySchema = z
   .strictObject({
     ...reportQueryFields,
-    sortBy: z.enum([...sortFields, 'ownerName']).default('period'),
+    sortBy: z
+      .enum([
+        ...sortFields,
+        'ownerName',
+        'activity',
+        'closingGrams',
+        'inboundGrams',
+        'outboundGrams',
+        'adjustmentGrams',
+      ])
+      .default('period'),
     groupBy: reportGroupBySchema.default('product'),
+    trendMonths: z.coerce.number().int().min(1).max(24).optional(),
+    activity: z.enum(['all', 'moved', 'unmoved']).default('all'),
   })
   .refine((q) => validInventoryScope(q) && validReportRange(q), '请选择不超过 367 天的有效日期范围');
 export type ReportStockSummaryQuery = z.infer<typeof reportStockSummaryQuerySchema>;
@@ -61,6 +78,10 @@ const derivedEnvelope = {
 export const reportTurnoverQuerySchema = z
   .strictObject({
     ...derivedEnvelope,
+    sortBy: z
+      .enum(['warehouseCode', 'productCode', 'risk', 'turnoverDays', 'averageInventory', 'netOutboundGrams'])
+      .default('warehouseCode'),
+    category: z.enum(['all', 'noOutbound', 'calculable', 'empty']).default('all'),
     fromDay: day,
     toDay: day,
   })
@@ -74,6 +95,7 @@ export const reportAgingQuerySchema = z
     toDay: day,
     cutoffDay: day,
     band: agingBandSchema.optional(),
+    quick: z.enum(['all', 'over90', 'unaged']).default('all'),
   })
   .refine(validInventoryScope, 'source与scope必须且只能提供一个')
   .refine(validReportRange, '请选择不超过 367 天的有效日期范围');

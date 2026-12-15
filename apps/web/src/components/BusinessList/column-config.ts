@@ -71,6 +71,19 @@ export function displayColumn<Row>(
   const stockQuantity = kind === 'stock' && ['packages', 'weightGrams', 'pending', 'available'].includes(field.key);
   // 库存表仓库列只显示名称；导出仍用 warehouseCode 字段保留编码，避免把编码带进表格。
   const stockWarehouse = kind === 'stock' && field.key === 'warehouseCode';
+  // P18：报表页允许按规格使用短表头（如库龄五档 / 不可归龄 / 覆盖率），导出字段仍来自 listFields。
+  const reportScreenTitle =
+    (kind === 'report-turnover' && ['averageInventory', 'turns', 'turnoverDays'].includes(field.key)) ||
+    (kind === 'report-aging' &&
+      [
+        'age0To30Grams',
+        'age31To90Grams',
+        'age91To180Grams',
+        'age181To365Grams',
+        'ageOver365Grams',
+        'unagedGrams',
+        'coverage',
+      ].includes(field.key));
   const preserve =
     outboundQuantity ||
     stockQuantity ||
@@ -92,10 +105,7 @@ export function displayColumn<Row>(
     hideInTable: false,
     // 库存列随视图改写列名（如「库存包数（合计）」），周转率按 §0.7 改写列名，均保留页面传入标题。
     title:
-      outboundQuantity ||
-      stockQuantity ||
-      stockWarehouse ||
-      (kind === 'report-turnover' && ['averageInventory', 'turns', 'turnoverDays'].includes(field.key))
+      outboundQuantity || stockQuantity || stockWarehouse || reportScreenTitle
         ? column.title
         : field.label,
     ellipsis: column.ellipsis === false ? false : { showTitle: false },

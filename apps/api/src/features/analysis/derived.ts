@@ -47,6 +47,24 @@ function derivedQuery(query: AnalysisQuery, fromDay: string): ReportTurnoverQuer
     pageSize: 20,
     sortBy: 'warehouseCode',
     direction: 'asc',
+    category: 'all',
+  };
+}
+
+function agingDerivedQuery(query: AnalysisQuery, fromDay: string): Omit<ReportAgingQuery, 'cutoffDay'> {
+  return {
+    scope: 'inventory',
+    basis: query.basis,
+    fromDay,
+    toDay: query.toDay,
+    warehouse: '',
+    product: '',
+    owner: query.owner,
+    page: 1,
+    pageSize: 20,
+    sortBy: 'warehouseCode',
+    direction: 'asc',
+    quick: 'all',
   };
 }
 
@@ -55,7 +73,7 @@ export function buildDerived(
   query: AnalysisQuery,
   restated?: DatedEvent[],
 ) {
-  const agingQuery = { ...derivedQuery(query, query.fromDay), cutoffDay: query.toDay } as ReportAgingQuery,
+  const agingQuery = { ...agingDerivedQuery(query, query.fromDay), cutoffDay: query.toDay },
     agingRows = derivedRows('report-aging', agingQuery, [...projection.cells.values()], projection) as ReportAgingRow[],
     aging = agingChart(agingRows),
     turnoverStart = shiftMonth(query.toDay, -(ANALYSIS.turnoverMonths - 1)),

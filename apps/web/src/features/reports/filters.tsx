@@ -11,10 +11,17 @@ import { Button, Segmented } from 'antd';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { businessCopy } from '../../business-copy';
 import type { ReportFacets, ReportGroupBy } from '@wms/contracts';
-import { reportDefaults, stockSummaryDefaults, derivedReportDefaults, dateRangeFor } from './date-presets';
+import {
+  reportDefaults,
+  stockSummaryDefaults,
+  derivedReportDefaults,
+  dateRangeFor,
+  presetOfRange,
+} from './date-presets';
 export { reportDefaults, stockSummaryDefaults, derivedReportDefaults } from './date-presets';
 import { chartCopy } from './chart-copy';
 import { reportInteractionCopy as interactionCopy } from './interaction-copy';
+import { reportPageCopy } from './report-page-copy';
 import { ReportMoreFilters } from './visual-filters';
 
 interface FilterOptions {
@@ -32,13 +39,45 @@ function reportFilterDefaults({ derived, aging, detail, stockSummary }: FilterOp
   return reportDefaults(detail ? undefined : 'monthly');
 }
 
+function presetOptions(options: FilterOptions): { value: string; label: string }[] {
+  const { detail, aging, derived } = options;
+  if (detail)
+    return [
+      { value: 'today', label: reportPageCopy.periodToday },
+      { value: 'yesterday', label: reportPageCopy.periodYesterday },
+      { value: 'thisMonth', label: reportPageCopy.periodThisMonth },
+      { value: 'previous', label: reportPageCopy.periodPrevious },
+      { value: 'recent30', label: reportPageCopy.periodRecent30Days },
+      { value: 'custom', label: reportPageCopy.periodCustom },
+    ];
+  return [
+    ...(!aging
+      ? [
+          {
+            value: derived ? 'recent6' : 'recent12',
+            label: derived ? chartCopy.recent6 : chartCopy.recent12,
+          },
+        ]
+      : []),
+    { value: 'current', label: businessCopy.reportsPeriodCurrent },
+    { value: 'previous', label: businessCopy.reportsPeriodPrevious },
+    { value: '30days', label: businessCopy.reportsPeriodRecent30 },
+    { value: 'custom', label: businessCopy.reportsPeriodCustom },
+  ];
+}
+
 function reportFilterInitial(options: FilterOptions) {
-  const { state, aging, detail, derived } = options;
+  const { state, aging } = options;
   const defaults = reportFilterDefaults(options);
-  const isDefault = state.params.fromDay === defaults.fromDay && state.params.toDay === defaults.toDay;
+  const fromDay = state.params.fromDay ?? defaults.fromDay;
+  const toDay = state.params.toDay ?? defaults.toDay;
   return {
-    dateRange: [state.params.fromDay, state.params.toDay],
-    periodPreset: !detail && !aging && isDefault ? (derived ? 'recent6' : 'recent12') : 'custom',
+    dateRange: [fromDay, toDay],
+    periodPreset: presetOfRange(
+      presetOptions(options).map((option) => option.value),
+      fromDay,
+      toDay,
+    ),
     ...(aging ? { cutoffDay: state.params.cutoffDay } : {}),
     warehouse: state.params.warehouse,
     product: state.params.product,
@@ -51,6 +90,7 @@ export function ReportBasisToggle({ state }: { state: ListState }) {
   return (
     <div role="group" aria-label={businessCopy.reportsBasisGroup}>
       <Segmented<string>
+        size="small"
         value={basis}
         options={[
           { label: businessCopy.reportsBasisOptionPosted, value: 'posted' },
@@ -70,8 +110,9 @@ const groupByLabels: Record<ReportGroupBy, string> = {
 
 export function GroupByToggle({ state }: { state: ListState }) {
   return (
-    <div role="group" aria-label="分组方式">
+    <div role="group" aria-label="分组方式" style={{ display: 'inline-flex' }}>
       <Segmented<ReportGroupBy>
+        size="small"
         value={(state.params.groupBy as ReportGroupBy) ?? 'product'}
         options={(['product', 'warehouse', 'owner'] as const).map((value) => ({
           value,
@@ -89,9 +130,9 @@ async function submitReportFilters(
   options: FilterOptions,
 ): Promise<boolean> {
   const { state, detail, aging, derived, stockSummary } = options,
-    range = dateRangeFor(!detail ? String(values.periodPreset ?? 'custom') : 'custom', values.dateRange);
+    range = dateRangeFor(String(values.periodPreset ?? 'custom'), values.dateRange);
   if (!range) return false;
-  state.searchFor({
+  const submitted: Record<string, string> = {
     // The owner bar is outside the quick conditions and must survive every submit (P1_2 §2 Q5).
     ...(state.params.owner ? { owner: state.params.owner } : {}),
     ...Object.fromEntries(
@@ -102,6 +143,10 @@ async function submitReportFilters(
         'types',
         'band',
         'groupBy',
+        'activity',
+        'trendMonths',
+        'quick',
+        'category',
       ]
         .filter((key) => state.params[key] !== undefined)
         .map((key) => [key, state.params[key]!]),
@@ -119,7 +164,14 @@ async function submitReportFilters(
           ? {}
           : { movement: 'all' }),
     basis: state.params.basis === 'restated' ? 'restated' : 'posted',
-  });
+  };
+  // P18-7：库龄 quick 与 band 互斥；提交时不得同时携带二者（quick 优先，避免 AND 叠加）。
+  if (aging) {
+    if (submitted.quick === 'all') delete submitted.quick;
+    if (submitted.band === 'all') delete submitted.band;
+    if (submitted.quick && submitted.band) delete submitted.band;
+  }
+  state.searchFor(submitted);
   return true;
 }
 
@@ -133,6 +185,7 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
     <>
       <QueryFilter<Record<string, unknown>>
         formRef={form}
+        className="report-filter-form"
         onValuesChange={(changed) => {
           if ('dateRange' in changed) form.current?.setFieldsValue({ periodPreset: 'custom' });
         }}
@@ -141,10 +194,11 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
         labelWidth="auto"
         // 固定两列，快捷条件最多两行（P9 §0.2）；ProComponents 的响应式 span 在侧栏布局下测量不稳定。
         span={6}
-        searchGutter={16}
+        searchGutter={12}
         defaultColsNumber={4}
         submitterColSpanProps={{ span: 8 }}
         defaultCollapsed={false}
+        collapseRender={false}
         dateFormatter="string"
         searchText={businessCopy.reportsFilterSubmit}
         resetText={chartCopy.reset}
@@ -158,7 +212,7 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
         }
         submitter={{
           submitButtonProps: { type: 'default' },
-          // 更多筛选与查询按钮同一行；口径在范围条、分组在图表区，快捷筛选保持最多两行。
+          // 更多筛选与查询按钮同一行；口径在范围条、分组在结果条，快捷筛选保持最多两行。
           render: (_, dom) => [
             <Button key="more-filters" onClick={() => setMoreOpen(true)}>
               {interactionCopy.drawer}
@@ -168,22 +222,12 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
         }}
         onFinish={(values) => submitReportFilters(values, { state, detail, aging, derived, stockSummary })}
       >
-        {!detail && (
-          <ProFormSelect
-            name="periodPreset"
-            label={businessCopy.reportsPeriodPreset}
-            options={[
-              ...(!aging
-                ? [{ value: derived ? 'recent6' : 'recent12', label: derived ? chartCopy.recent6 : chartCopy.recent12 }]
-                : []),
-              { value: 'current', label: businessCopy.reportsPeriodCurrent },
-              { value: 'previous', label: businessCopy.reportsPeriodPrevious },
-              { value: '30days', label: businessCopy.reportsPeriodRecent30 },
-              { value: 'custom', label: businessCopy.reportsPeriodCustom },
-            ]}
-            allowClear={false}
-          />
-        )}
+        <ProFormSelect
+          name="periodPreset"
+          label={businessCopy.reportsPeriodPreset}
+          options={presetOptions({ state, detail, aging, derived, stockSummary })}
+          allowClear={false}
+        />
         <ProFormDateRangePicker
           name="dateRange"
           label={chartCopy.dateRange}

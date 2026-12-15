@@ -116,6 +116,7 @@ export function LedgerFilters({ state }: { state: ListState }) {
         defaultColsNumber={4}
         submitterColSpanProps={{ span: 8 }}
         defaultCollapsed={false}
+        collapseRender={false}
         dateFormatter="string"
         searchText={businessCopy.reportsFilterSubmit}
         resetText={chartCopy.reset}

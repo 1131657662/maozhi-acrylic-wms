@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { theme } from 'antd';
-import type { DerivedReportMeta } from '@wms/contracts';
+import { Button, Segmented, Tooltip } from 'antd';
+import { reportEmptyReasonText } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { derivedReportDefaults, ReportBasisToggle, ReportFilters } from './filters';
@@ -12,41 +12,16 @@ import { LineChartOutlined } from '@ant-design/icons';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
 import { ReportShell } from './report-shell';
-import { ReportChartPanel } from './chart-panel';
+import { ReportTurnoverTrend } from './chart-panel';
 import { reportDisplayQuery } from './display-query';
+import { reportLink as reportHref } from './drilldown';
 import { reportTableSummary } from './table-summary';
 import { ReportRelatedLinks } from './related-analysis';
 import { reportPageCopy } from './report-page-copy';
-import { spacing } from '../../theme/design-tokens';
-
-/** 周转计算校验条：调整/盘点只进日终余额，不占两行横幅（REPORTS_PAGE_SPEC §0.7）。 */
-function TurnoverCheck({ report }: { report: DerivedReportMeta }) {
-  const { token } = theme.useToken();
-  return (
-    <section
-      data-testid="report-turnover-check"
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: spacing[8],
-        padding: spacing[16],
-        border: `1px solid ${token.colorBorderSecondary}`,
-        borderRadius: token.borderRadiusLG,
-        background: token.colorBgContainer,
-        color: token.colorTextSecondary,
-      }}
-    >
-      <span data-testid="report-adjustment-summary">
-        本期含调整 {report.adjustmentCount} 笔、含盘点回写 {report.stocktakeCount} 次
-      </span>
-      <span>调整与盘点回写进入日终余额 Q(d)，不进入净出库 O；调减或盘亏可能使周转率偏高。</span>
-    </section>
-  );
-}
+import { countText, gramsText, ReportMetricBand, turnoverMetricCards } from './report-kpis';
 
 export function ReportTurnover() {
-  const state = useListState('warehouseCode', { scope: 'inventory' }, derivedReportDefaults(), [
+  const state = useListState('risk', { scope: 'inventory' }, derivedReportDefaults(), [
       'source',
       'sourceMovement',
       'drilldown',
@@ -54,7 +29,84 @@ export function ReportTurnover() {
     query = reportDisplayQuery(useQuery(reportKeys.turnover(state.params))),
     paramsKey = JSON.stringify(state.params),
     columns = useMemo(() => turnoverColumns(state.params), [paramsKey]),
-    report = query.data?.report;
+    report = query.data?.report,
+    chart = query.data?.chart;
+  const [trendOpen, setTrendOpen] = useState(false);
+  const category = state.params.category ?? 'all';
+  const counts = query.data?.summary.categories;
+  const categoryOptions = [
+    { value: 'all', label: `${reportPageCopy.turnoverCategoryAll} ${countText(counts ? counts.noOutbound + counts.calculable + counts.empty : undefined)}` },
+    { value: 'noOutbound', label: `${reportPageCopy.turnoverCategoryNoOutbound} ${countText(counts?.noOutbound)}` },
+    { value: 'calculable', label: `${reportPageCopy.turnoverCategoryCalculable} ${countText(counts?.calculable)}` },
+    { value: 'empty', label: `${reportPageCopy.turnoverCategoryEmpty} ${countText(counts?.empty)}` },
+  ];
+  const hrefs = { details: reportHref('/reports/details', state.params, { movement: 'outbound' }) };
+  const nonNullPoints = chart?.points.filter((point) => point.turnoverDays !== null).length ?? 0;
+  const drawable = Boolean(
+    chart && !chart.empty && chart.emptyReason === null && nonNullPoints >= 2,
+  );
+  const kpis = query.data?.summary.kpis ?? [];
+  const turnsKpi = kpis.find((item) => item.key === 'turns');
+  const daysKpi = kpis.find((item) => item.key === 'turnoverDays');
+  const overallUnknown = turnsKpi?.value == null || daysKpi?.value == null;
+  const overallReason = turnsKpi?.reason ?? daysKpi?.reason ?? '';
+  const verdict =
+    counts && query.data
+      ? reportPageCopy.turnoverVerdict(
+          gramsText(kpis.find((item) => item.key === 'netOutboundGrams')?.value),
+          countText(counts.calculable),
+          countText(counts.noOutbound),
+          countText(counts.empty),
+        )
+      : undefined;
+  const chips = counts ? (
+    <>
+      <Tooltip title={overallReason} trigger={['hover', 'focus']}>
+        <span
+          tabIndex={0}
+          className={`report-metric-chip ${
+            overallUnknown ? 'report-metric-chip-warning' : 'report-metric-chip-info'
+          }`}
+        >
+          {overallUnknown ? reportPageCopy.turnoverOverallUnverifiable : reportPageCopy.turnoverOverallCalculable}
+        </span>
+      </Tooltip>
+      <span className="report-metric-chip report-metric-chip-info">{reportPageCopy.turnoverNoOutboundFirst}</span>
+    </>
+  ) : undefined;
+  const note = counts
+    ? reportPageCopy.turnoverEmptySplit(
+        countText(counts.emptyNotApplicable),
+        countText(counts.emptyUnverifiable),
+      )
+    : undefined;
+  const compactTrend =
+    query.data && chart && !drawable
+      ? (
+          <span data-testid="report-turnover-compact">
+            {chart.empty
+              ? reportEmptyReasonText['no-data']
+              : reportPageCopy.turnoverTrendCompact}
+          </span>
+        )
+      : undefined;
+  const footer =
+    query.data && report ? (
+      <>
+        <span data-testid="report-turnover-check">
+          <span data-testid="report-adjustment-summary">
+            本期含调整 {report.adjustmentCount} 笔、含盘点回写 {report.stocktakeCount} 次
+          </span>
+          ；{reportPageCopy.turnoverCheckNote}
+        </span>
+        {compactTrend}
+      </>
+    ) : undefined;
+  const trendToggle = drawable ? (
+    <Button size="small" type="link" onClick={() => setTrendOpen((open) => !open)}>
+      {trendOpen ? reportPageCopy.trendToggleClose : reportPageCopy.trendToggleOpen}
+    </Button>
+  ) : null;
   return (
     <BusinessList
       state={state}
@@ -67,15 +119,42 @@ export function ReportTurnover() {
         exportInHeader: true,
         columns,
         ownerBar: <ReportOwnerBar state={state} />,
-        chart: (
-          <ReportChartPanel
-            kind="turnover"
-            query={query}
-            params={state.params}
-            summary={query.data?.summary}
-          />
-        ),
         description: reportPageCopy.turnoverBasis,
+        tableLabels: {
+          titleSuffix: (
+            <span className="report-result-controls">
+              <Segmented<string>
+                size="small"
+                aria-label="周转分类"
+                value={category}
+                options={categoryOptions}
+                onChange={(value) =>
+                  state.change({ category: value === 'all' ? '' : value, page: '1' })
+                }
+              />
+              {trendToggle}
+            </span>
+          ),
+          selection: (count) => `已选 ${count} 条`,
+        },
+        chart: (
+          <div
+            data-testid="report-visualization"
+            data-view-token={query.data?.viewToken}
+            style={{ display: 'grid', gap: 0, minWidth: 0 }}
+          >
+            <ReportMetricBand
+              metrics={turnoverMetricCards(query.data?.summary, hrefs)}
+              verdict={verdict}
+              chips={chips}
+              note={note}
+              footer={footer}
+            />
+          </div>
+        ),
+        afterResults: trendOpen && drawable ? (
+          <ReportTurnoverTrend query={query} params={state.params} />
+        ) : null,
       }}
       filters={<ReportFilters state={state} derived facets={query.data?.facets} />}
       tableSummary={reportTableSummary('report-turnover', query.data)}
@@ -89,7 +168,6 @@ export function ReportTurnover() {
         />
       }
     >
-      {query.data && report && <TurnoverCheck report={report} />}
       {query.data && report && <Reconciliation report={report} />}
       {query.data && <ReportRelatedLinks related={query.data.related} />}
     </BusinessList>

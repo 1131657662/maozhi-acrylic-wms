@@ -12,6 +12,7 @@ import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 import { journalItem, journalOperationJoin, journalProductJoin } from '../stock/journal-row.ts';
 import { rememberReportSnapshot, reportSnapshot, snapshotLocalTime } from '../reports/snapshot.ts';
 import { kpi, summary } from '../reports/envelope.ts';
+import { loadProductModels } from '../reports/product-models.ts';
 
 const family = `CASE
   WHEN o.operation_type='stock.correct' THEN 'correction'
@@ -119,6 +120,8 @@ function rowOf(raw: Row): StockJournalReportRow {
     warehouseName: raw.warehouse_name == null ? String(raw.warehouse_code) : String(raw.warehouse_name),
     productCode: String(raw.product_code),
     productName: raw.product_name == null ? '-' : String(raw.product_name),
+    // P18：读模型层按商品编码从 master_products.model 回填，此处先占位。
+    productModel: '',
     inventoryLayer: bucket ? 'bucket' : 'aggregate',
     inventoryLayerLabel: bucket ? '件重桶层' : '聚合层',
     sourceNo: raw.source_order_no == null ? '' : String(raw.source_order_no),
@@ -227,7 +230,12 @@ export function journalReportReader(query: StockJournalReportQuery) {
         j.id ${query.direction === 'asc' ? 'ASC' : 'DESC'}`,
       [...movement.values, maxId],
     );
-    const rows = raw.map(rowOf);
+    const baseRows = raw.map(rowOf);
+    const models = await loadProductModels(
+      db,
+      baseRows.map((row) => row.productCode),
+    );
+    const rows = baseRows.map((row) => ({ ...row, productModel: models.get(row.productCode) ?? '' }));
     const totalsRow = totalsOf(rows);
     const closingUpper = `${nextDay(query.toDay)} 00:00:00.000`;
     const closingSource = closingQuery(

@@ -12,7 +12,7 @@ import { useListState } from '../../components/BusinessList/use-list-state';
 import { ReportShell } from './report-shell';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
-import { ReportKpiCards, journalKpiCards } from './report-kpis';
+import { ReportMetricBand, journalMetricCards } from './report-kpis';
 import { ReportRelatedLinks } from './related-analysis';
 import { LedgerFilters } from './ledger-filters';
 import { LedgerDrawer } from './ledger-drawer';
@@ -129,12 +129,16 @@ export function ReportStockLedger() {
           layout: ReportShell,
           exportInHeader: true,
           columns,
-          resultCardTitle: reportPageCopy.ledgerDoubleClickHint,
           ownerBar: <ReportOwnerBar state={state} />,
           description: reportPageCopy.stockLedgerBasis,
           preview: openRow,
           // 行级只开抽屉：双击/Space 走 preview，不切换勾选（F-05）。
           rowHref: () => undefined,
+          tableLabels: {
+            titleSuffix: <span className="business-list-summary">{reportPageCopy.ledgerDoubleClickHint}</span>,
+            selection: (count) => `已选 ${count} 条`,
+          },
+          chart: <ReportMetricBand metrics={journalMetricCards(query.data?.summary, hrefs)} />,
         }}
         filters={<LedgerFilters state={state} />}
         beforeResults={
@@ -154,7 +158,6 @@ export function ReportStockLedger() {
             )}
           </>
         }
-        summary={<ReportKpiCards cards={journalKpiCards(query.data?.summary, hrefs)} />}
       >
         {query.data && <ReportRelatedLinks related={query.data.related} />}
       </BusinessList>

@@ -23,6 +23,8 @@ export interface BusinessListConfig<Row> {
   layout?: BusinessListLayout;
   filters?: ReactNode;
   chart?: ReactNode;
+  /** 结果区之后的可展开内容（如报表趋势面板）。 */
+  afterResults?: ReactNode;
   ownerBar?: ReactNode;
 }
 

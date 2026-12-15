@@ -1,7 +1,8 @@
-import { Alert, theme } from 'antd';
+import { Alert, Button, Popover, theme } from 'antd';
 import type { ReactNode } from 'react';
 import type { ReportMeta, ReportView } from '@wms/contracts';
 import { businessCopy } from '../../business-copy';
+import { reportPageCopy } from './report-page-copy';
 
 type ReportSnapshot = Pick<ReportView, 'basis' | 'balanceMode' | 'watermarks' | 'restatedBalance'> & {
   report?: Pick<ReportMeta, 'reconciliation'>;
@@ -32,7 +33,7 @@ function BalanceWarning({ view }: { view?: ReportSnapshot }) {
   );
 }
 
-function ReportWatermarks({ view, status, gap }: { view?: ReportSnapshot; status: string; gap: number }) {
+function ReportWatermarks({ view, status }: { view?: ReportSnapshot; status: string }) {
   const asOf = view ? localTimestamp(view.watermarks.asOf) : status,
     journalMaxId = view?.watermarks.journalMaxId ?? status,
     dateCorrections = view
@@ -41,7 +42,7 @@ function ReportWatermarks({ view, status, gap }: { view?: ReportSnapshot; status
         : businessCopy.reportsDateCorrectionCount(view.watermarks.dateCorrectionCount)
       : `${businessCopy.reportsDateCorrectionLabel}${status}`;
   return (
-    <div data-testid="report-watermarks" style={{ display: 'flex', flexWrap: 'wrap', gap }}>
+    <span data-testid="report-watermarks" className="report-watermarks">
       <span>
         {businessCopy.reportsAsOf} {asOf}（{businessCopy.reportsShanghaiTime}）
       </span>
@@ -49,10 +50,14 @@ function ReportWatermarks({ view, status, gap }: { view?: ReportSnapshot; status
         {businessCopy.reportsJournalWatermark} {journalMaxId}
       </span>
       <span>{dateCorrections}</span>
-    </div>
+    </span>
   );
 }
 
+/**
+ * P18 口径条：当前口径、数据截至、流水水位、日期更正压成一行（1280 可折行）；
+ * 公式/层口径说明收进「口径说明」popover，异常余额告警仍显式展示。
+ */
 export function ReportContextBar({
   view,
   basis,
@@ -76,40 +81,36 @@ export function ReportContextBar({
         : businessCopy.reportsSnapshotUnknown;
 
   return (
-    <section
-      aria-label={businessCopy.reportsContextLabel}
-      data-testid="report-context-bar"
-      style={{
-        display: 'grid',
-        gap: token.marginXS,
-        padding: token.paddingSM,
-        border: `1px solid ${token.colorBorderSecondary}`,
-        borderRadius: token.borderRadiusSM,
-        background: token.colorBgContainer,
-      }}
-    >
+    <>
       <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: token.marginXS,
-          flexWrap: 'wrap',
-        }}
+        aria-label={businessCopy.reportsContextLabel}
+        data-testid="report-context-bar"
+        className="report-context-bar"
       >
-        <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: token.marginXS }}>
-          <span data-testid="report-basis-label">
-            <strong>{businessCopy.reportsCurrentBasis}</strong>
-            {basisLabel}
-          </span>
-          <span data-testid="report-layer-basis" style={{ color: token.colorTextTertiary }}>
-            {businessCopy.reportsLayerBasis}
-          </span>
-          {basisControl}
+        <span data-testid="report-basis-label">
+          <strong style={{ color: token.colorTextSecondary }}>{businessCopy.reportsCurrentBasis}</strong>
+          {basisLabel}
         </span>
-        <ReportWatermarks view={view} status={status} gap={token.margin} />
+        <ReportWatermarks view={view} status={status} />
+        {basisControl}
+        <Popover
+          trigger="click"
+          title={reportPageCopy.basisHelp}
+          content={
+            <div style={{ maxWidth: 420, fontSize: token.fontSizeSM, lineHeight: token.lineHeightSM }}>
+              {businessCopy.reportsLayerBasis}
+            </div>
+          }
+        >
+          <Button type="link" size="small" style={{ paddingInline: 0, height: 'auto' }}>
+            {reportPageCopy.basisHelp}
+          </Button>
+        </Popover>
+        <span data-testid="report-layer-basis" className="report-visually-hidden">
+          {businessCopy.reportsLayerBasis}
+        </span>
       </div>
       <BalanceWarning view={view} />
-    </section>
+    </>
   );
 }

@@ -301,21 +301,69 @@ const sortKeys = {
   productCode: (row: SummaryRowDraft) => row.productCode,
 } as const;
 
-export function sortSummaryRows(
-  rows: SummaryRowDraft[],
-  query: Pick<ReportStockSummaryQuery, 'sortBy' | 'direction'>,
-): SummaryRowDraft[] {
-  const pick = sortKeys[query.sortBy as keyof typeof sortKeys] ?? sortKeys.period,
-    sign = query.direction === 'asc' ? 1 : -1;
-  return [...rows].sort(
-    (left, right) =>
-      sign *
-      (pick(left).localeCompare(pick(right)) ||
-        left.ownerCode.localeCompare(right.ownerCode) ||
-        left.warehouseCode.localeCompare(right.warehouseCode) ||
-        left.productCode.localeCompare(right.productCode) ||
-        left.period.localeCompare(right.period)),
+/** P18 收发存 activity：行区间内 inbound/outbound/adjustment/otherMovement 任一绝对量 > 0。 */
+const movementKeys = [
+  'inboundPackages',
+  'inboundGrams',
+  'outboundPackages',
+  'outboundGrams',
+  'adjustmentPackages',
+  'adjustmentGrams',
+  'otherMovementPackages',
+  'otherMovementGrams',
+] as const;
+export function hasStockMovement(row: SummaryRowDraft): boolean {
+  return movementKeys.some((key) => Math.abs(Number(row[key] ?? 0)) > 0);
+}
+/** activity 排序内的次级稳定量：四类变动的绝对吨数之和。 */
+export function stockActivityGrams(row: SummaryRowDraft): number {
+  return (
+    Math.abs(row.inboundGrams) +
+    Math.abs(row.outboundGrams) +
+    Math.abs(row.adjustmentGrams) +
+    Math.abs(row.otherMovementGrams)
   );
+}
+const numericSortKeys = new Set(['closingGrams', 'inboundGrams', 'outboundGrams', 'adjustmentGrams']);
+
+export function sortSummaryRows<T extends SummaryRowDraft>(
+  rows: T[],
+  query: Pick<ReportStockSummaryQuery, 'sortBy' | 'direction'>,
+): T[] {
+  const sign = query.direction === 'asc' ? 1 : -1;
+  const tie = (left: T, right: T) =>
+    sign *
+    (left.ownerCode.localeCompare(right.ownerCode) ||
+      left.warehouseCode.localeCompare(right.warehouseCode) ||
+      left.productCode.localeCompare(right.productCode) ||
+      left.period.localeCompare(right.period));
+  if (query.sortBy === 'activity') {
+    return [...rows].sort((left, right) => {
+      const leftMoved = hasStockMovement(left) ? 1 : 0,
+        rightMoved = hasStockMovement(right) ? 1 : 0;
+      if (leftMoved !== rightMoved) return sign * (leftMoved - rightMoved);
+      const leftVolume = stockActivityGrams(left),
+        rightVolume = stockActivityGrams(right);
+      if (leftVolume !== rightVolume) return sign * (leftVolume - rightVolume);
+      return tie(left, right);
+    });
+  }
+  if (numericSortKeys.has(query.sortBy)) {
+    const key = query.sortBy as 'closingGrams' | 'inboundGrams' | 'outboundGrams' | 'adjustmentGrams';
+    return [...rows].sort((left, right) => {
+      const leftValue = left[key],
+        rightValue = right[key];
+      if (leftValue === null || rightValue === null) {
+        if (leftValue === rightValue) return tie(left, right);
+        // 未知值不参与排序，恒定排在已知值之后。
+        return leftValue === null ? 1 : -1;
+      }
+      if (leftValue !== rightValue) return sign * (leftValue - rightValue);
+      return tie(left, right);
+    });
+  }
+  const pick = sortKeys[query.sortBy as keyof typeof sortKeys] ?? sortKeys.period;
+  return [...rows].sort((left, right) => sign * pick(left).localeCompare(pick(right)) || tie(left, right));
 }
 
 export function summaryTotals(cells: Cell[]): ReportBalance {

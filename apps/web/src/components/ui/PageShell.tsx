@@ -7,16 +7,21 @@ interface PageShellProps {
   icon?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** P18：报表壳压缩首屏 preamble 时使用更紧的页面内边距与页头间距（其他页面默认不变）。 */
+  compact?: boolean;
   children: ReactNode;
 }
 
-export function PageShell({ title, icon, description, actions, children }: PageShellProps) {
+export function PageShell({ title, icon, description, actions, compact = false, children }: PageShellProps) {
   const { token } = theme.useToken();
   const colors = color(token);
   return (
-    <div className="wms-page-shell" style={{ ...createDesignCssVariables(token), ...styles.root } as CSSProperties}>
-      <header style={styles.header}>
-        <div>
+    <div
+      className="wms-page-shell"
+      style={{ ...createDesignCssVariables(token), ...styles.root, ...(compact ? styles.compactRoot : null) } as CSSProperties}
+    >
+      <header style={{ ...styles.header, ...(compact ? styles.compactHeader : null) }}>
+        <div style={{ minWidth: 0 }}>
           <div className="wms-page-title-row" style={styles.titleRow}>
             {icon && (
               <span className="wms-page-title-icon" style={styles.icon}>
@@ -25,7 +30,17 @@ export function PageShell({ title, icon, description, actions, children }: PageS
             )}
             <h1 style={{ ...styles.title, color: colors.text }}>{title}</h1>
           </div>
-          {description && <div style={{ ...styles.description, color: colors.textSecondary }}>{description}</div>}
+          {description && (
+            <div
+              style={{
+                ...styles.description,
+                ...(compact ? styles.compactDescription : null),
+                color: colors.textSecondary,
+              }}
+            >
+              {description}
+            </div>
+          )}
         </div>
         {actions && <div style={styles.actions}>{actions}</div>}
       </header>
@@ -41,6 +56,7 @@ const styles = {
     minWidth: 0,
     maxWidth: '100%',
   },
+  compactRoot: { paddingBlock: spacing[16] },
   header: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -48,6 +64,7 @@ const styles = {
     gap: spacing[16],
     marginBottom: spacing[16],
   },
+  compactHeader: { marginBottom: spacing[8] },
   titleRow: { display: 'flex', alignItems: 'center', gap: spacing[4] },
   icon: { display: 'inline-flex', fontSize: fontSize.cardTitle },
   title: {
@@ -57,5 +74,6 @@ const styles = {
     margin: 0,
   },
   description: { fontSize: fontSize.body, lineHeight: `${lineHeight.body}px`, marginTop: spacing[4] },
-  actions: { display: 'flex', alignItems: 'center', gap: spacing[8] },
+  compactDescription: { marginTop: 0 },
+  actions: { display: 'flex', alignItems: 'center', gap: spacing[8], flexShrink: 0 },
 } satisfies Record<string, CSSProperties>;

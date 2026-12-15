@@ -257,3 +257,32 @@ export const statementPrintResultSchema = z.strictObject({
   printedBy: z.string(),
 });
 export type StatementPrintResult = z.infer<typeof statementPrintResultSchema>;
+
+/** P18 对账单覆盖（只读）：周期内启用货主 / 有收发 / 已生成 / 待生成 / 零行月单。 */
+export const statementCoverageQuerySchema = z.strictObject({
+  period: accountingPeriodSchema,
+});
+export type StatementCoverageQuery = z.infer<typeof statementCoverageQuerySchema>;
+export const statementCoverageOwnerSchema = z.strictObject({
+  code: z.string(),
+  name: z.string(),
+});
+export type StatementCoverageOwner = z.infer<typeof statementCoverageOwnerSchema>;
+export const statementCoverageGroupSchema = z.strictObject({
+  count: count,
+  owners: z.array(statementCoverageOwnerSchema),
+});
+export type StatementCoverageGroup = z.infer<typeof statementCoverageGroupSchema>;
+export const statementCoverageSchema = z.strictObject({
+  period: accountingPeriodSchema,
+  /** 启用且未删除的货主数（同一口径与 ownersWithData 的货主过滤一致）。 */
+  totalOwners: count,
+  ownersWithData: statementCoverageGroupSchema,
+  /** 本月已有任意版本月单的货主（含停用货主历史月单）。 */
+  generated: statementCoverageGroupSchema,
+  /** 有收发但本业务月没有任何月单的货主（无月单不等于无收发）。 */
+  pending: statementCoverageGroupSchema,
+  /** 最新版本 lineCount=0 的货主（不等于有收发）。 */
+  zeroLine: statementCoverageGroupSchema,
+});
+export type StatementCoverage = z.infer<typeof statementCoverageSchema>;

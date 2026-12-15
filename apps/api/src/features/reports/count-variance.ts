@@ -15,6 +15,7 @@ import { p3_0eReady, stocktakeLayersReady } from '../../db/schema-support.ts';
 import { rememberReportSnapshot, reportSnapshot } from './snapshot.ts';
 import { shanghaiToday } from './derived-common.ts';
 import { kpi, metaBlock, relatedFor, summary } from './envelope.ts';
+import { loadProductModels } from './product-models.ts';
 
 interface SourceRow extends Row {}
 interface NormalizedRow extends ReportCountVarianceRow {
@@ -209,6 +210,8 @@ function normalize(row: SourceRow): NormalizedRow {
     ownerName: row.ownerName == null ? null : String(row.ownerName),
     productCode: String(row.productCode),
     productName: String(row.productName),
+    // P18：读模型层按商品编码从 master_products.model 回填，此处先占位。
+    productModel: '',
     inventoryLayer: row.inventoryLayer === 'bucket' ? 'bucket' : 'aggregate',
     inventoryLayerLabel: row.inventoryLayer === 'bucket' ? '件重桶层' : '聚合层',
     bookPackages,
@@ -297,7 +300,15 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
     const layered = await stocktakeLayersReady(db);
     const snapshot = await reportSnapshot(db, {});
     const source = querySql(query, layered);
-    const rows = (await db.all(source.sql, source.values)).map(normalize);
+    const normalizedRows = (await db.all(source.sql, source.values)).map(normalize);
+    const models = await loadProductModels(
+      db,
+      normalizedRows.map((row) => row.productCode),
+    );
+    const rows = normalizedRows.map((row) => ({
+      ...row,
+      productModel: models.get(row.productCode) ?? '',
+    }));
     const totals = totalsOf(rows);
     const filtered = rows
       .filter(

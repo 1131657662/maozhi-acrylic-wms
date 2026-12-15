@@ -25,6 +25,8 @@ const dimensionFields = {
   warehouseName: z.string(),
   productCode: z.string(),
   productName: z.string(),
+  /** P18：来自 master_products.model（按商品编码关联）；缺失为空串，不展示内部编码。 */
+  productModel: z.string(),
   source: inventoryScopeResult,
   timeStatus: z.string(),
   watermark: integer,
