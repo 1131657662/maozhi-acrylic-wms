@@ -1,6 +1,6 @@
 # P19 库存组定稿还原与整改 · 验收记录
 
-> **结论（2026-12-15 T9 收口；T38 合并态；T42 L3 R2 更新）：实现、独立验证、独立评审、设计复原复评与增量评审已完成；P0/P1/P2 32/32 项关闭；22/22 组 HTML 对照覆盖；设计复原审计 11 页 9 aligned / 2 acceptable deviation（low）/ principle gap 0；T8 13 项与 T11 8 项 findings 全部关闭；T23/T35/T37 verdict=pass。P18 报表组已合并 master `2a73e1b2`（P18 L3b：单测 1101/1101、主 656/656、目录 22/22 通过）；P19 分支已合入 P18 master（merge `674f5d39`）。**P19 L3 R2（候选 `fe2fa290`，第 2 次）未通过**：完整单测 **1121/1121** exit 0；E2E 主 **686 tests：680 pass / 6 fail（4994.7s）**、目录 **22/22（381.7s）**；6 失败中 5 项测试侧（共享状态/时序/测试漂移）已由 T39 `b02b1639` / T40 `0412b6cb` / T41 `50d8de53` 修复，1 项为既有 FL-09（OPEN）；无新增产品缺陷被证明。**用户 2026-12-15 批准第 3 次完整 L3（预算例外，P19-22）并接受既有 FL-09 例外；L3 R3 待新候选（`P19_FINAL_CANDIDATE_SHA`，代码树 `50d8de53`）执行**；P19 未合并 master、未 push、预览未重建（主预览进程已退出，4311/5174 无监听）；本记录不构成 L3 通过、FL 关闭或合并授权；生产/设备/现场验收未做。**
+> **结论（2026-12-15 T9 收口；T38 合并态；T42 L3 R2 更新；T44 L3 R3 更新）：实现、独立验证、独立评审、设计复原复评与增量评审已完成；P0/P1/P2 32/32 项关闭；22/22 组 HTML 对照覆盖；设计复原审计 11 页 9 aligned / 2 acceptable deviation（low）/ principle gap 0；T8 13 项与 T11 8 项 findings 全部关闭；T23/T35/T37 verdict=pass。P18 报表组已合并 master `2a73e1b2`（P18 L3b：单测 1101/1101、主 656/656、目录 22/22 通过）；P19 分支已合入 P18 master（merge `674f5d39`）。**P19 L3 R2（候选 `fe2fa290`，第 2 次）未通过**：完整单测 **1121/1121** exit 0；E2E 主 **686 tests：680 pass / 6 fail（4994.7s）**、目录 **22/22（381.7s）**；6 失败中 5 项测试侧（共享状态/时序/测试漂移）已由 T39 `b02b1639` / T40 `0412b6cb` / T41 `50d8de53` 修复，1 项为既有 FL-09（OPEN）；无新增产品缺陷被证明。**用户 2026-12-15 批准第 3 次完整 L3（预算例外，P19-22）并接受既有 FL-09 例外。第 3 次 L3（候选 `ae1f5e2b`，代码树 `50d8de53`）结果：完整单测 1121/1121 exit 0；E2E 主 686 tests 684 pass / 2 fail（仅既有 FL-09：list-ux-a-resize inbound 56ms、outbound 60ms；4899.6s，exit 1）、目录 22/22（403.3s，exit 0）；T39/T40/T41 修复在完整默认顺序生效；无新增产品/确定性/共享状态失败；FL-09 保持 OPEN、FL-20 本轮通过不关闭。按用户 P19-22 例外口径：不写全绿、候选可交付、不自动合并（合并需用户明确批准）。** 最终候选 = 本次 T44 docs 提交后的 `P19_FINAL_CANDIDATE_SHA`（代码树与 `50d8de53` 一致，代码未变）；P19 未合并 master、未 push、预览未重建（主预览进程已退出，4311/5174 无监听）；本记录不构成 L3 通过、FL 关闭或合并授权；生产/设备/现场验收未做。**
 >
 > 批次：**P19** | 基线：**`master d0626ed2`**（P17 已合并；P18 经 `2a73e1b2` 合并）| 分支：**`codex/p19-stock-remediation`** | 代码树：**`50d8de53`**（含 T39/T40/T41 测试修复；合并 `674f5d39`；P19 代码 `6ca3ad7d`；工作区干净）| 迁移：**120 文件（60 up + 60 down）/ 最新 `060_display_scheme`** | 计数：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表** | **P19 未合并 master、未 push、预览未重建**（P18 已合并 master `2a73e1b2`）
 >
@@ -15,9 +15,9 @@
 | 功能完成度 | 11/11 页；P0-01…P0-15、P1-01…P1-08、P2-01…P2-09 共 **32/32 项关闭**；T8 的 F-01…F-10/L-01…L-03（13 项）与 T11 的 F-DR-01…F-DR-08（8 项）全部关闭 |
 | 设计还原 | 11 页 **9 aligned / 2 acceptable deviation（low：查询 1280 表体 18px 内滚 + 密度 8/5 样本；截止 1280 KPI 2×2）/ principle gap 0**；五类标记无 `部分实现`/`未实现` open 项；T11 复审 needs_revision → T24/T26/T28/T29/T32/T34/T36 修复 → T35/T37 复评 pass |
 | 独立评审 | T8 needs_revision → T22/T24/T26/T28/T29/T31/T32/T33/T34/T36 修复 → T23 **pass**（残余 R-01 low）；T25 R2 设计复评 needs_revision（唯一 R2-01 low）→ T34 修复 → T35 **pass**；T37 增量评审 **pass**（无 findings） |
-| 测试 | 子批/定向：T30 r2（`6350f7cf`）L0/build exit 0、API 42/42 + 23/23、060 up/down/再 up ok、零写入指纹不变；完整基线主 88/87（T31 修）、扩展 45/44（T31/T33 修）；定向 stocktake 7/7、cycle-count-detail 5/5、stock-three-pages 32/32、stock-aging 4/4；T33 组合 36/36；T34 2；T36 4+3；T35 build exit 0；T37 11 例 + preflight 0。P18 L3b 通过（1101/1101、主 656/656、目录 22/22）。**P19 L3 R2（`fe2fa290`）未通过：单测 1121/1121 exit 0；E2E 主 686 tests 680 pass/6 fail（4994.7s）、目录 22/22（381.7s）**；6 失败中 5 项测试侧已由 T39/T40/T41 修复（cycle counts 3/3、组合 22/22；web-lists+three-pages 41/41；stock-as-of 27/27、repeat5 5/5），1 项既有 FL-09（OPEN）；无新增产品缺陷被证明；**L3 R3 待新候选重跑** |
+| 测试 | 子批/定向：T30 r2（`6350f7cf`）L0/build exit 0、API 42/42 + 23/23、060 up/down/再 up ok、零写入指纹不变；完整基线主 88/87（T31 修）、扩展 45/44（T31/T33 修）；定向 stocktake 7/7、cycle-count-detail 5/5、stock-three-pages 32/32、stock-aging 4/4；T33 组合 36/36；T34 2；T36 4+3；T35 build exit 0；T37 11 例 + preflight 0。P18 L3b 通过（1101/1101、主 656/656、目录 22/22）。**P19 L3 R2（`fe2fa290`）未通过：单测 1121/1121 exit 0；E2E 主 686 tests 680 pass/6 fail（4994.7s）、目录 22/22（381.7s）**；6 失败中 5 项测试侧已由 T39/T40/T41 修复（cycle counts 3/3、组合 22/22；web-lists+three-pages 41/41；stock-as-of 27/27、repeat5 5/5），1 项既有 FL-09（OPEN）；无新增产品缺陷被证明。**P19 L3 R3（`ae1f5e2b`，代码树 `50d8de53`，第 3 次）：完整单测 1121/1121 exit 0；E2E 主 686 tests 684 pass/2 fail（仅既有 FL-09：list-ux-a-resize inbound 56ms、outbound 60ms；4899.6s，exit 1）、目录 22/22（403.3s，exit 0）；T39/T40/T41 修复在完整默认顺序生效；无新增产品/确定性/共享状态失败；FL-09 保持 OPEN、FL-20 本轮通过不关闭；按用户 P19-22 例外：不写全绿、候选可交付、不自动合并** |
 | 不变量 | 40/15/23/7；迁移 120/最新 060（059 后仅 060）；`routes.ts`/侧栏/权限点/写链/审计口径零 diff（新增 admin 配置审计 `stock.display_plan.save` 与 owner capability `display` 段除外）；无新依赖/UI 库/字体/服务端出图 |
-| 合并/发布 | P18 已合并 master `2a73e1b2`；P19 已合入 P18 master（merge `674f5d39`）；**P19 未合并 master、未 push、预览未重建**（主预览进程已退出，4311/5174 无监听）；用户批准第 3 次完整 L3（预算例外）并接受既有 FL-09 例外（P19-22）；**L3 R3 待新候选重跑**；P17 FL-09/FL-20 例外不构成 P19 合并授权；合并/推送/预览需用户另行明确批准；生产/设备/现场验收未做 |
+| 合并/发布 | P18 已合并 master `2a73e1b2`；P19 已合入 P18 master（merge `674f5d39`）；**P19 未合并 master、未 push、预览未重建**（主预览进程已退出，4311/5174 无监听）；用户批准第 3 次完整 L3（预算例外）并接受既有 FL-09 例外（P19-22）；**L3 R3 仅剩既有 FL-09（2 项，56/60ms），按用户例外候选可交付、不写全绿、不自动合并**；P17 FL-09/FL-20 例外不构成 P19 合并授权；合并/推送/预览需用户另行明确批准；生产/设备/现场验收未做 |
 
 ## 2. 范围与功能完成度
 
@@ -200,7 +200,7 @@
 | 零写入指纹 | 0 | 13 个读端点前后 `stock_aggregate`(124)/`stock_buckets`(3)/`stock_journal`(764)/`operation_log`(583) 不变（changed=[]） | `r2/zero-side-effect.json` |
 | 同样本行动 | 0 | 89/26.8540→76/22.9140；26A 21 包/6.9604 吨/1 款；3 行 PNG 960×1040、26A 960×1024；零库存 0；显示方案/盘点/异常包回归 | `.local/p19-test-ledger.md` §8.2、`r2/actions/` |
 
-### 5.2 组级 L3（L3 R2 未通过；第 3 次 L3 待执行）
+### 5.2 组级 L3（L3 R2 未通过；L3 R3 仅剩既有 FL-09，按用户例外候选可交付、不写全绿）
 
 - **P18 已合并 master `2a73e1b2`**：P18 L3b 通过——单测 **1101/1101**、主套件 **656/656**、目录套件 **22/22**；证据 `.local/evidence/p18-l3b/`（P18 验收见其原始记录，本记录不覆盖 P18 段落）。
 - **L3 R2（合并候选 `fe2fa290`，本批第 2 次 L3，2026-12-15；未通过）**：
@@ -214,7 +214,13 @@
   - **T41 `50d8de53`**（`stock-as-of.spec.ts`）：等待型号候选布局弹层稳定；验证 stock-as-of **27/27**、单用例 `--repeat-each=5` **5/5**。
   - 修复均为测试侧（无产品/迁移改动）；旧断言未被删除/放宽，未加 sleep/retries/fixme；T39/T40/T41 后 preflight/build 通过（实现方记录）。
 - **用户决定（2026-12-15，P19-22）**：批准**第 3 次完整 L3（预算例外）**；若仅剩既有 **FL-09**，按既有例外记录原始数字、**不写全绿**、FL 保持 OPEN、候选可交付；若出现新产品/确定性缺陷则停下报告。**例外接受 ≠ L3 通过 ≠ FL 关闭 ≠ 可合并。**
-- **L3 R3 待执行（新候选）**：`t10` 在 **`P19_FINAL_CANDIDATE_SHA`**（本次 T42 docs 提交后的 SHA；**代码树与 `50d8de53` 一致**，含 T39/T40/T41 测试修复）上执行**第 3 次**完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。**L3 尚未执行，不得写 L3 通过。**
+- **L3 R3（第 3 次完整 L3，候选 `ae1f5e2b`，代码树 `50d8de53`，合并态；2026-12-15）**：
+  - 完整 `npm run test`：**1121 tests / 1121 pass / 0 fail / exit 0**（约 66.9 分钟）。
+  - 完整 `npm run test:e2e`：主套件 **686 tests：684 passed / 2 failed / 0 skipped / 0 flaky（4899.6s，exit 1）**；目录套件 **22 tests：22 passed / 0 failed（403.3s，exit 0）**；主/目录分别执行、分别判定；合计 706/708 passed、2 failed，**`npm run test:e2e` 退出码为 1 — 原始数字非全绿，不宣称全绿/「L3 通过」**。
+  - 仅有的 2 项失败均为**既有 FL-09**：`list-ux-a-resize.spec.ts:50` inbound 长任务 **56ms**、outbound 长任务 **60ms**（期望空数组）；**FL-09 保持 OPEN、不关闭**；**FL-20 本轮通过（不关闭）**；**无新增产品/确定性/共享状态失败**。
+  - T39/T40/T41 修复在完整默认顺序生效：`cycle-counts-schedule.spec.ts` 80/81/82（T39；通过 28.0s/15.7s/24.1s）、`web-lists.spec.ts:40` 四个 kind（T40；615–618 通过）、`stock-three-pages.spec.ts:1320`（T40；通过 21.1s）、`stock-as-of.spec.ts:1403`（T41；通过 12.9s）；R2 的 `reports-ledger.spec.ts:124` 人工顺序失败未在完整默认顺序出现。
+  - 本候选完整 test/E2E 各执行一次；未同 SHA 重跑、未自动第 4 次；证据 `.local/evidence/p19-l3-r3/`（`test.log`、`test.exit`、`test-summary.txt`、`e2e.log`、`e2e.exit`、`e2e-summary.json`、`failure-classification.md`、`e2e-artifacts/`），台账 `.local/p19-test-ledger.md` §10。
+  - **按用户 P19-22 例外口径**：仅剩既有 FL-09 时，**不写全绿**（`test:e2e` exit 1）、**候选可交付**、**不自动合并**（合并需用户另行明确批准）；未写 L3 全绿/合并授权。`ae1f5e2b` 为 L3 R3 候选（含 T42 docs），最终候选 = 本次 T44 docs 提交后的 SHA（`P19_FINAL_CANDIDATE_SHA`，**代码树与 `50d8de53` 一致，代码未变**）。
 - **L3 通过后不得追加任何提交（含 docs）**；若必须改产品/测试/迁移，须新 SHA 重做完整 L3，不得只跑受影响 E2E 替代。当前不得写「L3 通过/全绿」。
 - **FL 例外**：P17 的 FL-09/FL-20 等既有例外保持 OPEN，**不构成 P19 合并授权**；P19 L3 若出现失败，按 `TEAM_TEST_GOVERNANCE` §24 冻结/分类/隔离/新 SHA 重做。
 
@@ -239,9 +245,9 @@
 | R-05 | 证据边界 | 真实微信客户端未验（仅 390 等比模拟 + 实际 PNG 回读）；长图安全高度（当前筛选 103 行 960×17116）未单独边界验证 | 不得写微信实测通过；后续现场补验 |
 | R-06 | 证据边界 | 未独立复现：写入态盘点/循环、异常包有数据态、显示方案服务端保存（T7/T30 E2E/API 覆盖）、原生 Excel 视觉 | 列明边界，不夸大为全量现场验收 |
 | R-07 | 评审点 | T20 `cleanup` `try/catch+warn`；T37 观察共享 clone seed 缺 S9002 journal（夹具缺口，非产品） | 后续评审/夹具修正 |
-| R-08 | 流程 | 组级 L3 R2 未通过（单测 1121/1121；E2E 主 680/686、目录 22/22；5 项测试侧已由 T39/T40/T41 修复、1 项既有 FL-09 OPEN），**L3 R3 待执行**；P17 FL-09/FL-20 例外不构成 P19 合并授权；未合并/未 push/预览未重建 | 用户批准第 3 次 L3（P19-22）与 FL-09 例外；待 T10 L3 R3 与用户明确批准 |
+| R-08 | 流程 | L3 R2 未通过；**第 3 次 L3（R3，`ae1f5e2b`）仅剩既有 FL-09（inbound 56ms、outbound 60ms；`test:e2e` exit 1）**，按用户 P19-22 例外**不写全绿、候选可交付、不自动合并**；FL-09 保持 OPEN；P17 FL-09/FL-20 例外不构成 P19 合并授权；未合并/未 push/预览未重建 | 用户批准第 3 次 L3（P19-22）与 FL-09 例外；待用户明确批准合并/推送/预览 |
 
-**无 blocker/high 未关闭。** P0/P1/P2 32/32 关闭；T8 13 项与 T11 8 项 findings 全部关闭；T11/T25/T35/T37 无未关闭 finding（R2-01 已关闭）。**P19 L3 R2 未通过（无新增产品缺陷被证明，5 项测试侧已修、1 项既有 FL-09）；L3 R3 待执行，不得写 L3 通过；合并/推送需用户另行明确批准。**
+**无 blocker/high 未关闭。** P0/P1/P2 32/32 关闭；T8 13 项与 T11 8 项 findings 全部关闭；T11/T25/T35/T37 无未关闭 finding（R2-01 已关闭）。**P19 L3 R2 未通过；第 3 次 L3（R3）仅剩既有 FL-09（2 项，56/60ms），按用户 P19-22 例外候选可交付、不写全绿；FL-09 保持 OPEN；合并/推送需用户另行明确批准。**
 
 ## 7. 不变量与合规核对
 
@@ -263,12 +269,13 @@
 - **P19 合入 P18 master**：`codex/p19-stock-remediation` 已合并 `master 2a73e1b2` 为 **merge `674f5d39`**；冲突仅 3 处文档——`docs/IMPLEMENTATION_PLAN.md`、`docs/PAGE_INVENTORY.md`（保留 P18 + P19 两段）与 `docs/api/openapi.json`（合并后重新生成）；合并后 `.umi` 陈旧经 `npm run setup -w @wms/web` 重新生成，preflight/build 通过。
 - **提交链（`d0626ed2..6ca3ad7d`，29 笔）**：
   `0bea5164` docs 合同 → `23302fdb`/`83fa3578` API → `7cc9b58a`/`aff918bb`/`4fec31ac` Web → `0f93eb77` docs 校正 → `58ee7150` API → `9a703d48`/`04c28ddf`/`4d506e79`/`cfa23fb0`/`e4de38d3`/`796d0d40` 修复/测试 → `a25fc0d9`/`f77467b3` 测试 → `2abacab0` docs → `a4b9b1b3` Web → `8cd540a9`/`f3d42801`/`87f62220`/`d372e827`/`3be544c9`/`6350f7cf`/`93ae86fe` T22/T26/T24/T28/T31/T32/T33 → `6cd462d3`/`6ca3ad7d` T34/T36 → `da0f5ccb` T9 docs → `674f5d39` merge P18 master → `fe2fa290` T38 docs → `b02b1639` T39 → `0412b6cb` T40 → `50d8de53` T41。
-- **组级 L3 候选（R3，新）**：`P19_FINAL_CANDIDATE_SHA` = 含 P18 合并代码 + T39/T40/T41 测试修复 + 本次 T42 closeout docs 的提交（**代码树与 `50d8de53` 一致**；队长提交后形成）。T42 只改 docs，不 commit。
-- **旧候选与 L3 结果**：`da0f5ccb`（T9 docs，代码树 `6ca3ad7d`）单测 1111/1111 仅历史；`fe2fa290`（T38 docs，代码树 `674f5d39`）为 L3 R2 候选——完整单测 1121/1121、E2E 主 680/686（6 failed）、目录 22/22，**L3 未通过**；5 项测试侧失败由 T39/T40/T41 修复，1 项既有 FL-09；**均不作最终结果**，须在新候选重跑。
-- **L3 纪律**：T10 在候选 SHA 上执行一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；失败冻结/分类/隔离，修复落新 SHA 后重做完整 L3；L3 通过后不追加任何提交（含 docs）。**用户已批准第 3 次 L3（预算例外，P19-22）；L3 R3 待执行；本记录不写 L3 通过。**
+- **最终候选（T44）**：`P19_FINAL_CANDIDATE_SHA` = **本次 T44 closeout docs 提交后的 SHA**（**代码树与 `50d8de53` 一致，代码未变**；含 P18 合并代码 + T39/T40/T41 测试修复 + T42/T44 docs）。T44 只改 docs，不 commit。**L3 R3 候选 `ae1f5e2b`（T42 docs）已完成第 3 次 L3；最终候选代码树同 `50d8de53`，仅 docs 追加，不改代码/测试/迁移。**
+- **L3 R3 结果（候选 `ae1f5e2b`，第 3 次）**：完整单测 **1121/1121 exit 0**；E2E 主 **686 tests 684 pass / 2 fail（仅既有 FL-09：`list-ux-a-resize` inbound 56ms、outbound 60ms；4899.6s，exit 1）**、目录 **22/22（403.3s，exit 0）**；T39/T40/T41 修复在完整默认顺序生效；无新增产品/确定性/共享状态失败；FL-09 保持 OPEN、FL-20 本轮通过不关闭。**按用户 P19-22 例外：不写全绿、候选可交付、不自动合并；合并/推送需用户明确批准。**
+- **旧候选与历史 L3 结果**：`da0f5ccb`（T9 docs，代码树 `6ca3ad7d`）单测 1111/1111 仅历史；`fe2fa290`（T38 docs，代码树 `674f5d39`）为 L3 R2 候选——完整单测 1121/1121、E2E 主 680/686（6 failed）、目录 22/22，**L3 未通过**；5 项测试侧失败由 T39/T40/T41 修复，1 项既有 FL-09；**均不作最终结果**。
+- **L3 纪律**：T10 在候选 SHA 上执行一次完整 test + 完整 E2E（主/目录分别、`retries=0`、`workers=1`、独立临时库）；失败冻结/分类/隔离，修复落新 SHA 后重做完整 L3；L3 通过后不追加任何提交（含 docs）。**第 3 次 L3 已完成（预算例外，P19-22）；不自动第 4 次；本记录不写 L3 全绿/L3 通过。**
 - **合并/推送/预览**：P19 **未合并 master、未 push、未重建预览**（当前主预览进程已退出，4311/5174 无监听）；P17 FL-09/FL-20 例外不构成 P19 合并授权；合并/推送/预览需用户明确批准。
 - **与 P18 报表组协调（编号裁决与合并顺序）**：2026-12-14 用户选择 A——报表分析组保留 **P18**（`.local/p18-work`，`codex/p18-reports`，`DECISION_LOG` P18-1…P18-15，不建 060）；库存组整改使用 **P19**（本记录/`P19_SPEC`/`P19_ACCEPTANCE`）；两批不再同名。**协调状态（T42 更新）：P18 已合并 master `2a73e1b2`；P19 已把 P18 master 合入本分支（merge `674f5d39`）；L3 R2 在 `fe2fa290` 未通过（5 项测试侧 + 既有 FL-09）；T39/T40/T41 已修测试侧；用户批准第 3 次 L3（FL-09 既有例外）；P19 合并 master 仍需用户明确批准，不自动合并/推送。** 迁移 060 仅本批使用；P18 不建 060。
-- **工作区验证**：`git status` 干净（`50d8de53`，含 T39/T40/T41 测试修复）；预览未重建（主预览进程已退出，4311/5174 无监听，不作为 P19 验收证据）；L3 R3 前按门禁清端口与 `maozhi_test_*`。
+- **工作区验证**：L3 R3 候选 `ae1f5e2b` 工作区干净（代码树 `50d8de53`，含 T39/T40/T41 测试修复）；最终候选 = 本次 T44 docs 提交（代码未变）；预览未重建（主预览进程已退出，4311/5174 无监听，不作为 P19 验收证据）；L3 结束后端口 4312/4313/4314/5175/5176 空闲、`maozhi_test_*` 无残留。
 
 ## 9. 证据索引（只引用 `.local` 相对路径，不进 Git）
 
@@ -285,6 +292,7 @@
 | 样本/导出/PNG | `.local/evidence/p19/r2/actions/`（3 行/26A PNG、xlsx）、`.local/evidence/p19/` |
 | L3 R2（候选 `fe2fa290`）完整 test/E2E、失败附件、隔离、分类 | `.local/evidence/p19-l3/merged/`（`test.log`、`e2e.log`、`e2e-artifacts/`、`isolation/`、`failure-classification.md`、`ledger-t10-section.md`）；`.local/p19-test-ledger.md` §9 |
 | T39/T40/T41 修复与验证 | `b02b1639`、`0412b6cb`、`50d8de53`（仅 `tests/e2e/`）；`.local/t40-preflight.log`、`.local/t40-build.log`、`.local/tmp-t41-full.log`、`.local/tmp-t41-repeat5.log`、`.local/tmp-t41-combo.log`；计数见 §5.2 |
+| L3 R3（候选 `ae1f5e2b`，代码树 `50d8de53`）完整 test/E2E、2 个 FL-09 失败附件、分类 | `.local/evidence/p19-l3-r3/`（`test.log`、`test.exit`、`test-summary.txt`、`e2e.log`、`e2e.exit`、`e2e-summary.json`、`failure-classification.md`、`e2e-artifacts/`）；`.local/p19-test-ledger.md` §10 |
 | 合并后环境（`.umi`/tsx/组合状态） | `.local/evidence/p19-l3/merged/sha-check.txt`、`failure-classification.md`；`.local/evidence/p18-l3b/` |
 
 ## 10. 状态分层
@@ -295,8 +303,8 @@
 | 构建通过 | T30 r2 `6350f7cf` build exit 0；T35 在 `6ca3ad7d` 独立 build exit 0；合并 `674f5d39` 后 `npm run setup -w @wms/web` 重新生成 `.umi`，preflight/build 通过 |
 | 浏览器/设计验证 | 完成（T30 r2 11 页 1440/1280 + 关键流 + 390px 模拟；T35 R3 重开最终 HTML + 11 页复拍；T37 回归 11 例） |
 | 独立评审 | T8 needs_revision → T23 pass；T25 needs_revision（R2-01 low）→ T35 pass；T37 pass；T11 findings 全部关闭；R-01 low 残余 |
-| 组级 L3 | **L3 R2（`fe2fa290`）未通过**：单测 1121/1121 exit 0；E2E 主 680/686（6 failed）、目录 22/22；5 项测试侧由 T39/T40/T41 修复、1 项既有 FL-09（OPEN）；**第 3 次 L3（R3）待新候选（代码树 `50d8de53`）执行**；未写 P19 L3 通过；FL-09/FL-20 等既有例外保持 OPEN |
-| 合并/预览 | P18 已合并 master `2a73e1b2`；**P19 未合并 master、未 push、未重建预览**（主预览进程已退出，4311/5174 无监听）；合并需用户明确批准（P17 FL 例外不构成授权） |
+| 组级 L3 | L3 R1/R2 等历史结果见 §5.2；**第 3 次 L3（R3，候选 `ae1f5e2b`，代码树 `50d8de53`）：单测 1121/1121 exit 0；E2E 主 684/686（仅既有 FL-09：inbound 56ms、outbound 60ms；4899.6s，exit 1）、目录 22/22（403.3s，exit 0）**；按用户 P19-22 例外：**不写全绿、候选可交付、不自动合并**；FL-09 保持 OPEN、FL-20 本轮通过不关闭；未写 L3 全绿/L3 通过 |
+| 合并/预览 | P18 已合并 master `2a73e1b2`；**P19 未合并 master、未 push、未重建预览**（主预览进程已退出，4311/5174 无监听）；最终候选 `P19_FINAL_CANDIDATE_SHA` = 本次 T44 docs 提交后（代码树 `50d8de53`）；合并需用户明确批准（P17 FL 例外不构成授权） |
 | 生产/设备/现场验收 | **未做**（真实微信/原生 Excel/长图边界/写入态异常包等未独立验证，见 §6） |
 
 ## 11. 变更记录
@@ -304,3 +312,4 @@
 - 2026-12-15 T9：新建本验收记录，记录 P0/P1/P2 32/32 关闭、22 组对照、11 页设计复原（9 aligned/2 low/0 gap + 五类标记）、P17 24 项保留、P19 A1…A15 数字、T30 r2/T33/T34/T36/T35/T37 测试与评审数字、T8/T11 findings 全部关闭与残余/证据边界、迁移 120/060、计数 40/15/23/7、候选 `P19_FINAL_CANDIDATE_SHA`（代码树同 `6ca3ad7d`）、未合并/未 push/预览未重建、L3 待 T10、P18/P19 编号裁决与协调状态；同步 `IMPLEMENTATION_PLAN` P19、`PRODUCT_MASTER`、`AUDIT_FINDINGS` P19、`DECISION_LOG` P19-20、`PAGE_INVENTORY`、`TEAM_TEST_GOVERNANCE` §24、`P19_SPEC` 状态。**只改 docs，未写产品/测试/迁移，未 commit/push；不写 L3 通过/合并授权。**
 - 2026-12-15 T38：合并态更新——P18 已合并 master `2a73e1b2`（L3b：单测 1101/1101、主 656/656、目录 22/22；证据 `.local/evidence/p18-l3b/`）；P19 分支已合入 P18 master（merge `674f5d39`；3 处文档冲突已解、openapi 重生成、`.umi` 经 `npm run setup -w @wms/web` 重新生成、preflight/build 通过）；T10 旧候选 `da0f5ccb` 单测 1111/1111 不作最终、L3 待新候选重跑；更新候选为 `P19_FINAL_CANDIDATE_SHA`（代码树 `674f5d39`）、未合并/未 push/预览未重建（主预览进程已退出，4311/5174 无监听）；记录 P18 段落保留；同步 `IMPLEMENTATION_PLAN` P19、`PRODUCT_MASTER`、`AUDIT_FINDINGS` P19、`DECISION_LOG` P19-21、`PAGE_INVENTORY`、`TEAM_TEST_GOVERNANCE` §24.5、`P19_SPEC` 状态。**只改 docs，未写产品/测试/迁移，未 commit/push；不写 L3 通过/合并授权。**
 - 2026-12-15 T42：L3 R2 结果与修复更新——合并候选 `fe2fa290` 完整单测 1121/1121 exit 0；E2E 主 686 tests 680 pass/6 fail（4994.7s）、目录 22/22（381.7s）→ **L3 未通过**；6 失败分类与隔离（cycle-counts-schedule:102/360 共享状态、list-ux-a-resize:50 既有 FL-09、stock-as-of:1403 时序、stock-three-pages:1320 共享状态、web-lists:40 测试漂移），无新增产品缺陷被证明；T39 `b02b1639`（cycle schedule 3/3、组合 22/22）、T40 `0412b6cb`（web-lists+three-pages 41/41）、T41 `50d8de53`（stock-as-of 27/27、repeat5 5/5）测试侧修复；用户 2026-12-15 批准第 3 次完整 L3（预算例外）并接受既有 FL-09 例外（P19-22）；候选 = 本次 docs 提交后的 `P19_FINAL_CANDIDATE_SHA`（代码树 `50d8de53`）、L3 R3 待 T10、未合并/未 push/预览未重建；同步 `IMPLEMENTATION_PLAN` P19、`PRODUCT_MASTER`、`AUDIT_FINDINGS` P19、`DECISION_LOG` P19-22、`PAGE_INVENTORY`、`TEAM_TEST_GOVERNANCE` §24.5、`P19_SPEC` 状态。**只改 docs，未写产品/测试/迁移，未 commit/push；不写 L3 通过/合并授权。**
+- 2026-12-15 T44：第 3 次 L3（R3）结果与最终候选——候选 `ae1f5e2b`（代码树 `50d8de53`）：完整单测 **1121/1121 exit 0**；E2E 主 **686 tests：684 pass / 2 fail（仅既有 FL-09：`list-ux-a-resize` inbound 56ms、outbound 60ms；4899.6s，exit 1）**、目录 **22/22（403.3s，exit 0）**；T39/T40/T41 修复在完整默认顺序生效；无新增产品/确定性/共享状态失败；FL-09 保持 OPEN、FL-20 本轮通过不关闭；**按用户 P19-22 例外：不写全绿、候选可交付、不自动合并**。最终候选 `P19_FINAL_CANDIDATE_SHA` = 本次 docs 提交后（代码树 `50d8de53`，代码未变）；未合并/未 push/预览未重建（4311/5174 无监听）；L3 R3 证据 `.local/evidence/p19-l3-r3/`、台账 §10；同步 `IMPLEMENTATION_PLAN` P19、`PRODUCT_MASTER`、`AUDIT_FINDINGS` P19、`DECISION_LOG` P19-23、`PAGE_INVENTORY`、`TEAM_TEST_GOVERNANCE` §24.5、`P19_SPEC` 状态。**只改 docs，未写产品/测试/迁移，未 commit/push；不写 L3 全绿/合并授权。**
