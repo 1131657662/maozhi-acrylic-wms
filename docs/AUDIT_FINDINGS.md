@@ -1,6 +1,6 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
-### P19 库存组定稿还原与整改（2026-12-15 T9 收口；**实现/验证/评审/设计复评完成（T30 r2/T35/T37 pass）；P0/P1/P2 32/32 关闭；T8/T11 findings 全部关闭；组级 L3 待 T10；未合并/未 push/预览未重建**）
+### P19 库存组定稿还原与整改（2026-12-15 T9 收口、T38 合并态更新；**实现/验证/评审/设计复评完成（T30 r2/T35/T37 pass）；P0/P1/P2 32/32 关闭；T8/T11 findings 全部关闭；P18 已合并 master `2a73e1b2`；P19 已合入 P18 master（merge `674f5d39`）；组级 L3 待新候选重跑；P19 未合并 master/未 push/预览未重建**）
 
 P19（库存组 11 页定稿还原与整改）在分支 `codex/p19-stock-remediation`（基线 `master d0626ed2`，代码 SHA `6ca3ad7d`）完成：T1 规格/台账 → T2/T3 后端 → T4/T5/T6 Web → T7 首轮验证 → T8 独立评审 needs_revision → T11 设计还原评审 needs_revision → T12/T14/T15/T16/T17/T18/T19/T20/T21/T22/T24/T26/T28/T29/T31/T32/T33/T34/T36 修复 → T23 二轮评审 **pass** → T25 R2 设计复评 needs_revision（R2-01 low）→ T34 修复 → T35 R3 设计复评 **pass** → T37 增量评审 **pass**。P0/P1/P2 **32/32 关闭**；22/22 组 HTML 对照覆盖；设计复评 **9 aligned / 2 acceptable deviation（low）/ principle gap 0**；迁移 **120 文件/最新 060**；计数 **40/15/23/7**；读接口零写入。原始数字、失败分类与证据见 [P19_ACCEPTANCE.md](P19_ACCEPTANCE.md)、`.local/p19-test-ledger.md`、`.local/p19-visual-audit.md`、`.local/p19-design-audit.md`、`.local/review-t8/`、`.local/review-t23/`、`.local/review-t37/`（`.local` 不进 Git）。**L3 未执行；不写通过/合并授权；生产/设备/现场验收未做。**
 
@@ -17,7 +17,10 @@ P19（库存组 11 页定稿还原与整改）在分支 `codex/p19-stock-remedia
 | AF-P19-9 | low（已关闭） | T11 F-DR-07/08：循环详情货主列截断；首次勾选表体位移（同 T8 L-03） | **T29/T32 已修**（货主列完整；已选栏/内部提示不撑高，首勾选 0px）；T30/T35 关闭 |
 | AF-P19-10 | low（accepted residual） | T23 R-01：A1 完整同样本流、真多货主 split、客户图复制降级/可发拦截分支无提交测试；密度 8/5 低于优化 9/6（门槛 7/5 达）、1280 查询 18px 内滚、截止 1280 KPI 2×2、详情包主吨副、概览最近变动 y=1071、候选长标签省略 | 记入 `P19_ACCEPTANCE` §6；不阻断 L3/评审；后续补测试/UI 清理 |
 | AF-P19-11 | info（残余/边界） | T20 cleanup `try/catch+warn` 评审点；T37 观察共享 clone seed 缺 S9002 journal（夹具缺口，非产品）；真实微信客户端/原生 Excel（用 LibreOffice）/长图安全高度/写入态/异常有数据/显示方案服务端保存未独立验证 | 已登记 `P19_ACCEPTANCE` §6；不夸大为现场验收；待用户/后续补验 |
-| AF-P19-12 | info（L3 待执行） | 组级 L3 尚未执行；P17 FL-09/FL-20 等既有例外保持 OPEN | T10 在含 closeout docs 的候选 SHA 上执行一次完整 test + 完整 E2E（主/目录分别）；**不写通过、不写合并授权；例外不构成 P19 合并授权** |
+| AF-P19-12 | info（L3 待重跑） | P19 组级 L3 未最终完成：T10 旧候选 `da0f5ccb` 完整单测 1111/1111 不作最终；P18 合并/P19 合入改变代码树 | 待新候选 `P19_FINAL_CANDIDATE_SHA`（代码树 `674f5d39`）重跑一次完整 test + 完整 E2E（主/目录分别）；**不写通过、不写合并授权；P17 FL-09/FL-20 例外不构成 P19 合并授权** |
+| AF-P19-13 | info（合并/环境） | P18 报表组已合并 master `2a73e1b2`（P18 L3b：单测 1101/1101、主 656/656、目录 22/22；证据 `.local/evidence/p18-l3b/`）；P19 分支合入 P18 master 为 merge `674f5d39`，冲突仅 `docs/IMPLEMENTATION_PLAN.md`、`docs/PAGE_INVENTORY.md`（保留 P18+P19 两段）与 `docs/api/openapi.json`（合并后重生成）；合并后 `.umi` 陈旧 | 已解决：`.umi` 经 `npm run setup -w @wms/web` 重新生成后 preflight/build 通过；P19 未合并 master/未 push/预览未重建（主预览进程已退出，4311/5174 无监听）；测试环境备注：tsx 缓存需 `--no-cache`（见 `P19_ACCEPTANCE` §5.3、`DECISION_LOG` P19-21）；P18 原段落保留 |
+
+**合并态（T38）**：P18 已合并 master `2a73e1b2`；P19 已合入 P18 master（merge `674f5d39`）；`docs/api/openapi.json` 合并后重新生成；迁移仍 **120 文件/最新 060**、计数 **40/15/23/7**；P19 组级 L3 待新候选重跑；**不写 L3 通过/合并授权**。
 
 **无 blocker/high 未关闭；T8 13 项与 T11 8 项 findings 全部关闭；L3 待执行。**
 
