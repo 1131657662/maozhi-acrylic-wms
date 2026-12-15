@@ -47,9 +47,26 @@ for (const item of pages) {
     const table = page.getByTestId(item.kind + '-list');
     await table.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
     const p8List = item.kind === 'inbound' || item.kind === 'outbound';
-    const selectedLabel = '已选择 1 条；变更筛选将清空选择';
-    if (p8List) await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
-    else await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
+    const stockSelectionBar = page.getByTestId('stock-selection-bar');
+    const stockSelectedText =
+      '已选择 1 条；跨搜索已选 1 行，当前结果内 1 行；换搜索、翻页仍保留已选';
+    const expectSelected = async () => {
+      if (p8List) {
+        await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+        return;
+      }
+      if (item.kind === 'stock') {
+        // P19 T32：库存查询选择状态在固定 34px 已选栏（role=status），不在表体内渲染旧提示。
+        await expect(stockSelectionBar).toHaveAttribute('role', 'status');
+        await expect(stockSelectionBar).toHaveText(stockSelectedText);
+        await expect(page.getByTestId('stock-selection-clear')).toHaveAttribute('aria-label', '清空选择');
+        await expect(table.getByRole('status').filter({ hasText: '已选择' })).toHaveCount(0);
+        return;
+      }
+      const selectedLabel = '已选择 1 条；变更筛选将清空选择';
+      await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
+    };
+    await expectSelected();
     if (item.kind === 'inbound' || item.kind === 'outbound') {
       await table.evaluate((root, kind) => {
         const left = root
@@ -69,8 +86,15 @@ for (const item of pages) {
       'data-row-key',
       String(expected.data.items[0].id),
     );
-    if (p8List) await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
-    else await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveText(selectedLabel);
+    await expectSelected();
+    if (item.kind === 'stock') {
+      // 保留清空入口覆盖：确认清空后固定栏状态消失（列表/已选同一状态）。
+      await page.getByTestId('stock-selection-clear').click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('button', { name: '清空已选' })).toBeVisible();
+      await dialog.getByRole('button', { name: '清空已选' }).click();
+      await expect(stockSelectionBar).toHaveCount(0);
+    }
     if (item.kind === 'stock') {
       // 查询页商品条件已改为主数据联想；无匹配走 URL 兼容旧文本参数。
       await page.goto('/stock/query?product=NO-MATCH');
@@ -96,7 +120,13 @@ for (const item of pages) {
       ),
     ).toBeVisible();
     if (p8List) await expect(page.getByText(/^已选 \d+ 条$/)).toHaveCount(0);
-    else await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);
+    else if (item.kind === 'stock') {
+      await expect(stockSelectionBar).toHaveCount(0);
+      await expect(table.getByRole('status').filter({ hasText: '已选择' })).toHaveCount(0);
+    } else {
+      const selectedLabel = '已选择 1 条；变更筛选将清空选择';
+      await expect(table.getByRole('status').filter({ hasText: selectedLabel })).toHaveCount(0);
+    }
     await page.getByRole('button', { name: item.kind === 'inbound' ? '重置筛选' : /^重\s*置$/ }).click();
     await expect(
       page

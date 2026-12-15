@@ -1321,9 +1321,14 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
   test.setTimeout(120000);
   const seedDb = e2eDatabase();
   try {
+    // 清理上次可能中断留下的同一测试货主（含能力版本），保证本用例始终从未配置状态开始。
+    await seedDb.run("DELETE FROM owner_capability_heads WHERE owner_code='A0000'");
+    await seedDb.run("DELETE FROM owner_capability_versions WHERE owner_code='A0000'");
+    await seedDb.run("DELETE FROM master_owners WHERE code='A0000'");
     await seedDb.run(
+      // T40：第三方货主用排序最前的编码，避免完整套件中主数据累积超过货主目录首 200 条导致选项不可见。
       `INSERT IGNORE INTO master_owners(code,name,active,is_default,created_at,updated_at,source_del_flag)
-       VALUES('S0198','P19 未配置货主',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+       VALUES('A0000','P19 未配置货主',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
     );
   } finally {
     await seedDb.close();
@@ -1434,16 +1439,23 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
     }
 
     // F-06：未配置货主（current=null）可覆盖保存并恢复继承。
-    await page.goto('/stock/query?pageSize=20&ownerCodes=S0198');
+    // 先等货主目录（首 200 条按 code 排序，A0000 稳定在首屏）返回，再打开货主覆盖下拉。
+    const ownersDirectoryLoaded = page.waitForResponse(
+      (res) => new URL(res.url()).pathname === '/api/v1/master/owners' && res.request().method() === 'GET',
+    );
+    await page.goto('/stock/query?pageSize=20&ownerCodes=A0000');
+    await ownersDirectoryLoaded;
     await page.getByTestId('stock-display-open').click();
     const settings = page.getByTestId('stock-display-settings');
     await expect(settings).toBeVisible();
-    await settings.getByRole('radio', { name: '货主覆盖' }).check();
+    // A0000 为排序最前的启用货主：勾选「货主覆盖」时 Radio 可能已自动选中它并发出能力概览请求，
+    // 因此必须在任何选择动作前注册响应等待，避免漏接造成假超时。
     const overviewReady = page.waitForResponse(
       (res) =>
-        new URL(res.url()).pathname === '/api/v1/master/owners/S0198/capability' &&
+        new URL(res.url()).pathname === '/api/v1/master/owners/A0000/capability' &&
         res.request().method() === 'GET',
     );
+    await settings.getByRole('radio', { name: '货主覆盖' }).check();
     await page.locator('input[aria-label="货主覆盖"]').click();
     await page.locator('.ant-select-item-option').filter({ hasText: 'P19 未配置货主' }).first().click();
     await overviewReady;
@@ -1452,12 +1464,12 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
     await settings.getByRole('checkbox', { name: /品类/ }).first().click();
     const putOverride = page.waitForResponse(
       (res) =>
-        res.url().includes('/master/owners/S0198/capability/versions') && res.request().method() === 'POST',
+        res.url().includes('/master/owners/A0000/capability/versions') && res.request().method() === 'POST',
     );
     await page.getByTestId('stock-display-save-owner').click();
     expect((await putOverride).status()).toBe(200);
     await expect.poll(async () => {
-      const data = (await (await page.request.get('/api/v1/stock/display-plan?ownerCode=S0198')).json()) as {
+      const data = (await (await page.request.get('/api/v1/stock/display-plan?ownerCode=A0000')).json()) as {
         data: { ownerEffective: { source: string } | null };
       };
       return data.data.ownerEffective?.source;
@@ -1466,12 +1478,12 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
     await expect(page.getByTestId('stock-display-restore-inherit')).toBeVisible();
     const putRestore = page.waitForResponse(
       (res) =>
-        res.url().includes('/master/owners/S0198/capability/versions') && res.request().method() === 'POST',
+        res.url().includes('/master/owners/A0000/capability/versions') && res.request().method() === 'POST',
     );
     await page.getByTestId('stock-display-restore-inherit').click();
     expect((await putRestore).status()).toBe(200);
     await expect.poll(async () => {
-      const data = (await (await page.request.get('/api/v1/stock/display-plan?ownerCode=S0198')).json()) as {
+      const data = (await (await page.request.get('/api/v1/stock/display-plan?ownerCode=A0000')).json()) as {
         data: { ownerEffective: { source: string } | null };
       };
       return data.data.ownerEffective?.source;
@@ -1512,9 +1524,9 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
     // 清理临时货主/能力版本（通用方案已在上方恢复；此处会话可能是操作员，不能再写方案）。
     const cleanup = e2eDatabase();
     try {
-      await cleanup.run("DELETE FROM owner_capability_heads WHERE owner_code='S0198'");
-      await cleanup.run("DELETE FROM owner_capability_versions WHERE owner_code='S0198'");
-      await cleanup.run("DELETE FROM master_owners WHERE code='S0198'");
+      await cleanup.run("DELETE FROM owner_capability_heads WHERE owner_code='A0000'");
+      await cleanup.run("DELETE FROM owner_capability_versions WHERE owner_code='A0000'");
+      await cleanup.run("DELETE FROM master_owners WHERE code='A0000'");
     } finally {
       await cleanup.close();
     }
