@@ -40,6 +40,7 @@ export function CurrentTripCard({ trip, editable, onChangeVehicle, onCancel }: P
         column={{ xs: 1, sm: 2, md: 4 }}
         items={[
           { key: 'vehicle', label: text.vehicle, children: trip.vehicleNo || text.noPending },
+          { key: 'container', label: text.container, children: trip.containerNo?.trim() || text.noPending },
           { key: 'openedAt', label: text.openedAt, children: formatTime(trip.openedAt) },
           { key: 'openedBy', label: text.openedBy, children: trip.openedBy },
           {

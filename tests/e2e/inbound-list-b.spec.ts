@@ -200,7 +200,7 @@ for (const width of [1440, 1280])
     const quick = page.locator('form').first();
     await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
       '登记时间',
-      '入库单号',
+      '单号 / 柜号',
       '货主',
       '车号',
     ]);
@@ -249,6 +249,7 @@ for (const width of [1440, 1280])
       '仓库',
       '商品编码',
       '匹配方式',
+      '柜号',
       '随货单号',
       '登记人',
     ]);

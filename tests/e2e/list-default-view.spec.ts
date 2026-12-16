@@ -351,7 +351,7 @@ test('P10 1440/1280 顶部条单行不挤压、无横滚；菜单键盘可达', 
   console.log('P10_LAYOUT 1440=1 1280=1 keyboard=1');
 });
 
-test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保持、无 13→14 翻转', async ({ page }) => {
+test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保持、无 14→15 翻转', async ({ page }) => {
   await page.addInitScript(
     ([viewsKey, defaultKey]) => {
       localStorage.setItem(
@@ -361,7 +361,7 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
             schemaVersion: 1,
             name: 'W01 常用',
             params: { keyword: 'WL-RK-00000' },
-            // 默认视图隐藏「登记时间」：进入默认态后首屏到稳定态都必须是 13 列。
+            // 默认视图隐藏「登记时间」：进入默认态后首屏到稳定态都必须是 14 列（P21 加柜号）。
             columns: { createdAt: { show: false } },
           },
         ]),
@@ -387,7 +387,7 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
   const stable = await headerKeys();
   expect(stable).toEqual(first);
   expect(stable).not.toContain('createdAt');
-  expect(stable).toHaveLength(13);
+  expect(stable).toHaveLength(14);
   // ProTable 初始化/受控同步回显不得写服务端列偏好。
   expect(puts).toEqual([]);
   expect(
@@ -415,7 +415,7 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
         .then((body) => body.data.columns?.createdAt?.show),
     )
     .toBe(true);
-  console.log('P10_COLUMNS first=13 stable=13 hidden_kept=1 mount_echo_writes=0 user_edit_persisted=1');
+  console.log('P10_COLUMNS first=14 stable=14 hidden_kept=1 mount_echo_writes=0 user_edit_persisted=1');
 });
 
 test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出默认，行序变化；无默认行为不变', async ({ page }) => {

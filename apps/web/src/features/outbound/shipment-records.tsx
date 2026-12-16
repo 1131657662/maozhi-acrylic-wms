@@ -61,6 +61,7 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
                 {[
                   [text.sequence, text.batch(batch.seq)],
                   [text.vehicle, batch.vehicleNo],
+                  [text.container, batch.containerNo?.trim() || '—'],
                   [object.tripShippedAt, formatTime(batch.shippedAt)],
                   [text.operator, batch.operator],
                 ].map(([label, value]) => (
@@ -142,6 +143,11 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
         columns={[
           { title: text.sequence, dataIndex: 'seq', render: (seq: number) => text.batch(seq) },
           { title: text.vehicle, dataIndex: 'vehicleNo' },
+          {
+            title: text.container,
+            dataIndex: 'containerNo',
+            render: (value: string | null) => value?.trim() || '—',
+          },
           { title: object.tripShippedAt, dataIndex: 'shippedAt', render: (date: string) => formatTime(date) },
           { title: text.original, align: 'right', render: (_, row) => text.quantity(row.packages, row.weightGrams) },
           {

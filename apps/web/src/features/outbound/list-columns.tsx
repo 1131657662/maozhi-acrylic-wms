@@ -17,6 +17,7 @@ import { rowNumberColumn } from '../../components/BusinessList/row-number-column
 import { p51Copy } from './p5-1/copy';
 import type { TripHint } from './p5-1/list-hints';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import { OutboundTripSummary } from './trip-summary';
 
 type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
 type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
@@ -138,7 +139,21 @@ export const outboundColumns = (
     width: 130,
     render: (_, row) => billTypeText('outbound', row.billType),
   },
-  { title: '车号', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
+  {
+    title: '车号',
+    dataIndex: 'vehicleNo',
+    width: 140,
+    ellipsis: { showTitle: false },
+    sorter: true,
+    render: (_, row) => <OutboundTripSummary row={row} field="vehicleNo" />,
+  },
+  {
+    title: documentExtraCopy.containerNo,
+    dataIndex: 'containerNo',
+    width: 160,
+    ellipsis: { showTitle: false },
+    render: (_, row) => <OutboundTripSummary row={row} field="containerNo" />,
+  },
   { title: '货主', dataIndex: 'ownerName', width: 140, ellipsis: { showTitle: false } },
   {
     title: '商品反查',

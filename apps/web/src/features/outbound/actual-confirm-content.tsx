@@ -3,6 +3,7 @@ import type { TableColumnsType } from 'antd';
 import { tonnes, type ActualQuantity, type LineDisposition, type ShipmentList } from '@wms/contracts';
 import { ProForm } from '@ant-design/pro-components';
 import { gramsToKilograms } from '../document-lines/measure-format';
+import { ContainerNoField } from '../inbound/container-field';
 import { VehicleInput } from '../master-data/vehicle-field';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
@@ -183,13 +184,22 @@ export function ActualConfirmContent({
           </div>
         ))}
       </dl>
-      <ProForm.Item
-        name="vehicleNo"
-        label={text.confirmVehicle}
-        rules={[{ required: true, whitespace: true }]}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 'var(--wms-space-16, 16px)',
+        }}
       >
-        <VehicleInput placeholder={text.vehiclePlaceholder} />
-      </ProForm.Item>
+        <ProForm.Item
+          name="vehicleNo"
+          label={text.confirmVehicle}
+          rules={[{ required: true, whitespace: true }]}
+        >
+          <VehicleInput placeholder={text.vehiclePlaceholder} />
+        </ProForm.Item>
+        <ContainerNoField label={text.confirmContainer} placeholder={text.containerHint} />
+      </div>
       <Typography.Text strong data-testid="confirm-total-line">
         {incomplete.length
           ? text.totalPending(shipped.length, notShipped.length)

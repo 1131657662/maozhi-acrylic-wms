@@ -27,6 +27,7 @@ export async function p51Product(name: string): Promise<string> {
 export async function p51Order(
   page: Page,
   names: string[],
+  options: { vehicleNo?: string; containerNo?: string } = {},
 ): Promise<{ order: Detail; products: string[] }> {
   const products: string[] = [];
   for (const name of names) products.push(await p51Product(name));
@@ -38,8 +39,9 @@ export async function p51Order(
   const response = await p51Send(page, 'POST', '/outbound', {
     warehouseCode: P51_WAREHOUSE,
     customerCode: 'DEMO-CUST-1',
-    vehicleNo: '苏F51001',
+    vehicleNo: options.vehicleNo ?? '苏F51001',
     ownerCode: 'DEMO-SUPPLIER',
+    ...(options.containerNo ? { containerNo: options.containerNo } : {}),
     lines,
   });
   if (response.status() !== 200) throw new Error(`创建 P5-1 出库单失败：${response.status()} ${await response.text()}`);

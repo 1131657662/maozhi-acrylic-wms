@@ -26,6 +26,8 @@ interface Props {
   tripId: string | null;
   tripDetail: TripDetail | null;
   tripLabel: string;
+  /** P21 §5.4：首趟确认默认带入计划柜号（后续/已有活动趟为空；undefined=默认未知，未编辑不携带）。 */
+  defaultContainerNo?: string | null | undefined;
   confirmBlock: string | null;
   closedLineIds: string[];
   /** P8-D：确认弹窗标题用单号与客户/仓库副标题。 */
@@ -45,6 +47,7 @@ export function ShipmentEntry({
   tripId,
   tripDetail,
   tripLabel,
+  defaultContainerNo,
   confirmBlock,
   closedLineIds,
   documentLabel,
@@ -381,6 +384,7 @@ export function ShipmentEntry({
         refreshBuckets={() => void bucketQuery.refetch()}
         tripId={tripId}
         tripLabel={tripLabel}
+        defaultContainerNo={defaultContainerNo}
         confirmBlock={confirmBlock}
         documentLabel={documentLabel}
         subtitle={subtitle}

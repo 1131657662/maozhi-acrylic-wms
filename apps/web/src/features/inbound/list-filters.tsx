@@ -36,6 +36,12 @@ function DrawerFields() {
         <ProductReverseFilters />
       </FilterGroup>
       <FilterGroup group="other">
+        <ProFormText
+          name="containerNo"
+          label={copy.fields.containerNo}
+          placeholder={text.containerHint}
+          fieldProps={{ maxLength: 64 }}
+        />
         <ProFormText name="deliveryNo" label={copy.fields.deliveryNo} placeholder={copy.deliveryPrefix} />
         <ProFormText name="createdBy" label={copy.inboundCreator} placeholder={copy.accountHint} />
       </FilterGroup>
@@ -52,7 +58,7 @@ export function InboundListFilters({ state, viewMenu }: { state: ListState; view
     <DocumentToolbar kind="inbound" state={state} viewMenu={viewMenu} advanced={<DrawerFields />}>
       <ProFormText
         name="keyword"
-        label={copy.inboundKeyword}
+        label={text.keyword}
         placeholder={text.keywordHint}
         fieldProps={{ type: 'search', 'aria-label': text.keywordSearch, prefix: <SearchOutlined aria-hidden /> }}
       />

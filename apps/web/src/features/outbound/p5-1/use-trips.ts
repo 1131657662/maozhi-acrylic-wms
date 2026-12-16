@@ -11,7 +11,13 @@ import { p51Keys, refreshP51 } from './keys';
 import { P51_UI } from './copy';
 
 type TripCancelInput = { revision: number; digest: string; reason: string };
-type TripVehicleInput = { revision: number; digest: string; vehicleNo: string; reason?: string | null };
+type TripVehicleInput = {
+  revision: number;
+  digest: string;
+  vehicleNo: string;
+  containerNo?: string | null;
+  reason?: string | null;
+};
 
 export function useTrips(orderId: string, enabled = true) {
   return useQuery({

@@ -1,5 +1,6 @@
 import { ApiError } from '../../api/client';
 import { Alert, Button, Form, Modal } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import type { ActualQuantity, ShipmentList } from '@wms/contracts';
 import { z } from 'zod';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
@@ -27,10 +28,13 @@ interface Props {
   /** P8-D：弹窗标题单号与客户/仓库副标题。 */
   documentLabel: string;
   subtitle?: string;
+  /** P21 §5.4：本次确认期间的柜号初值（首趟=计划柜号；已有活动趟=该趟值；后续/已有趟=空）。 */
+  defaultContainerNo?: string | null | undefined;
   close: () => void;
 }
 interface Reasons {
   vehicleNo: string;
+  containerNo?: string;
 }
 
 const errorLineSchema = z.object({
@@ -62,8 +66,23 @@ export function ShipmentDialog({
   confirmBlock,
   documentLabel,
   subtitle,
+  defaultContainerNo,
 }: Props) {
   const [form] = Form.useForm<Reasons>();
+  const [containerTouched, setContainerTouched] = useState(false);
+  const [containerDefaultKnown, setContainerDefaultKnown] = useState(defaultContainerNo !== undefined);
+  const defaults = useRef({ vehicleNo: data.vehicleNo, containerNo: defaultContainerNo });
+  defaults.current = { vehicleNo: data.vehicleNo, containerNo: defaultContainerNo };
+  // P21 §5.4：打开/切换趟次时重置，防止后续趟残留首趟柜号；填写/失败保留本次输入。
+  useEffect(() => {
+    if (!open) return;
+    setContainerTouched(false);
+    setContainerDefaultKnown(defaults.current.containerNo !== undefined);
+    form.setFieldsValue({
+      vehicleNo: defaults.current.vehicleNo,
+      containerNo: defaults.current.containerNo ?? undefined,
+    });
+  }, [open, tripId, form]);
   const lock = useSubmitLock();
   const { mutateAsync: confirm, error: confirmError, reset } = useConfirm(saved);
   useFormErrors(confirmError, form);
@@ -76,12 +95,15 @@ export function ShipmentDialog({
       await lock.run(async () => {
         const values = await form.validateFields();
         trackResult(true);
+        // 默认未知且用户未编辑：省略 containerNo（保持服务端首趟计划默认/当前趟值，绝不以显式 null 清空）。
+        const sendContainer = containerTouched || containerDefaultKnown;
         await confirm({
           id,
           input: {
             revision: data.revision,
             digest: data.digest,
             vehicleNo: values.vehicleNo,
+            ...(sendContainer ? { containerNo: values.containerNo?.trim() || null } : {}),
             tripId: tripId ?? undefined,
             lines,
           },
@@ -115,8 +137,11 @@ export function ShipmentDialog({
         form={form}
         layout="vertical"
         disabled={lock.busy || awaitingResult}
-        initialValues={{ vehicleNo: data.vehicleNo }}
-        onValuesChange={reset}
+        initialValues={{ vehicleNo: data.vehicleNo, containerNo: defaultContainerNo ?? undefined }}
+        onValuesChange={(changed) => {
+          reset();
+          if (Object.prototype.hasOwnProperty.call(changed, 'containerNo')) setContainerTouched(true);
+        }}
       >
         <ActualConfirmContent
           data={data}
