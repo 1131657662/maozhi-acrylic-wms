@@ -19,6 +19,18 @@ export type AsOfBasis = 'auto' | 'recalc' | 'close';
 export type AsOfSort = (typeof STOCK_AS_OF_SORT_FIELDS)[number];
 export type AsOfFormat = 'xlsx' | 'csv';
 export type AsOfLayout = 'reconciliation' | 'legacy';
+
+/**
+ * F03-03：antd 排序回调的 field 取列 dataIndex（商品/仓库列为名称），真实排序键在 columnKey；
+ * 以允许列表归一为 URL 的 sortBy，避免商品/仓库表头点击或 Enter/Space 被忽略。
+ */
+export function asOfSortField(columnKey: unknown, field: unknown): AsOfSort | undefined {
+  for (const candidate of [columnKey, field]) {
+    if (typeof candidate === 'string' && (STOCK_AS_OF_SORT_FIELDS as readonly string[]).includes(candidate))
+      return candidate as AsOfSort;
+  }
+  return undefined;
+}
 /** P19：截止来源（只影响范围提示/来源条，不参与版本令牌）。 */
 export type AsOfSource = (typeof STOCK_AS_OF_SOURCES)[number];
 /** P19：精确组合 `[货主, 仓库, 商品]`（稳定身份，不在界面展示）。 */

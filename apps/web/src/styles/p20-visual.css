@@ -191,3 +191,13 @@
   outline: 2px solid var(--wms-color-primary);
   outline-offset: 2px;
 }
+
+/* P20 Wave 7 T6R（F03-04）：可排序表头 focus-visible 焦点环。
+ * antd 对 sorter 表头设置 outline:none 且仅变文字色；这里用组件稳定类名给出 2px 主色环（offset -2 避免被表格滚动容器裁剪）。
+ * 仅作用于 antd 可排序表头，自定义表头（count-variance onHeaderCell）继续使用上面的规则。 */
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-column-has-sorters:focus-visible {
+  outline: 2px solid var(--wms-color-primary) !important;
+  outline-offset: -2px !important;
+  /* antd 对 sorter 表头设置 transition: all，会让焦点环按旧 outline 过渡 0.3s；聚焦态直接落最终环。 */
+  transition: none !important;
+}

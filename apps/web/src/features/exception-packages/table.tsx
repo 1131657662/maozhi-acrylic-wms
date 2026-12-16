@@ -2,6 +2,7 @@ import { useState, type Key, type ReactNode } from 'react';
 import { ProTable } from '@ant-design/pro-components';
 import type { TableProps } from 'antd';
 import type { ExceptionPackageRow } from '@wms/contracts';
+import { ColumnSettingButton } from '../../components/BusinessList/accessible-toolbar';
 import { exceptionColumns } from './columns';
 import { exceptionPageCopy as copy } from './copy';
 import { ExceptionExpandedRow } from './expanded-row';
@@ -39,7 +40,13 @@ export function LedgerTable(props: {
       dataSource={props.rows}
       loading={props.loading}
       search={false}
-      options={{ density: false, fullScreen: false, reload: false, setting: true }}
+      options={{
+        density: false,
+        fullScreen: false,
+        reload: false,
+        // F03-01：列设置触发改为真实 button（中文可访问名、键盘可达）。
+        setting: { children: <ColumnSettingButton /> },
+      }}
       columnsState={{ persistenceKey: 'p6-2-exception-ledger', persistenceType: 'localStorage' }}
       size="middle"
       tableLayout="fixed"

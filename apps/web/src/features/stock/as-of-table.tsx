@@ -4,7 +4,7 @@ import { WarningOutlined } from '@ant-design/icons';
 import { STOCK_AS_OF_PAGE_SIZES, tonnes, type StockAsOf } from '@wms/contracts';
 import { EmptyState } from '../../components/ui';
 import { asOfCopy } from './as-of-copy';
-import type { AsOfSort } from './as-of-keys';
+import { asOfSortField, type AsOfSort } from './as-of-keys';
 
 type Row = StockAsOf['rows'][number];
 
@@ -29,10 +29,10 @@ export function AsOfSummaryTable({
   const onChange: NonNullable<TableProps<Row>['onChange']> = (pagination, _filters, sorter, extra) => {
     if (extra.action === 'sort') {
       const current = Array.isArray(sorter) ? sorter[0] : sorter;
-      const field = current?.field;
-      if (current?.order && typeof field === 'string' && ['warehouseCode', 'productCode', 'packages', 'weightGrams'].includes(field))
+      const field = asOfSortField(current?.columnKey, current?.field);
+      if (current?.order && field)
         change({
-          sortBy: field as AsOfSort,
+          sortBy: field,
           direction: current.order === 'descend' ? 'desc' : 'asc',
           page: 1,
         });
@@ -110,6 +110,7 @@ export function AsOfSummaryTable({
         },
         {
           title: asOfCopy.columns.packages,
+          key: 'packages',
           dataIndex: 'packages',
           width: 80,
           align: 'right',
@@ -123,6 +124,7 @@ export function AsOfSummaryTable({
         },
         {
           title: asOfCopy.columns.weight,
+          key: 'weightGrams',
           dataIndex: 'weightGrams',
           width: 100,
           align: 'right',

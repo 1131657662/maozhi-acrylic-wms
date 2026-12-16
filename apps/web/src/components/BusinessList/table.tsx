@@ -20,6 +20,7 @@ import { tableChange } from './table-change';
 import { internalDestination, outboundDetailPath } from '../../features/outbound/list-route';
 import { listFeedback } from './list-feedback';
 import { renderTableSummary } from './table-summary';
+import { ColumnSettingButton, ReloadButton } from './accessible-toolbar';
 import '../loading/style.css';
 
 const SKELETON_ROWS = 6;
@@ -259,16 +260,20 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                 : {
                     density: false,
                     fullScreen: false,
-                    reload: () => {
-                      props.reload();
-                    },
+                    // F03-01：刷新/列设置改由真实 button 触发（中文可访问名、键盘可达），不再使用 ProTable 内置 span 图标。
+                    reload: false,
                     setting: {
                       draggable: true,
                       checkedReset: false,
                       extra: <ColumnReset resetWidths={columnPrefs.resetWidths} resetAll={columnPrefs.resetAll} />,
+                      children: <ColumnSettingButton testId={`${name}-column-setting`} />,
                     },
                   }
             }
+            optionsRender={(_, defaultDom) => [
+              <ReloadButton key="accessible-reload" testId={`${name}-refresh`} onClick={() => props.reload()} />,
+              ...defaultDom,
+            ]}
             columnsState={skeleton ? { value: columnPrefs.state.value, onChange: () => undefined } : columnPrefs.state}
             toolBarRender={
               skeleton

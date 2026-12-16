@@ -175,6 +175,13 @@ export function ReportViewMenu({ model, state }: { model: ListViewModel; state: 
               setOpen(false);
               focusTrigger();
             }
+            // O-1：菜单打开时按 Tab 先关闭菜单并把焦点留在触发按钮，下一次 Tab 再进入页面背景。
+            if (event.key === 'Tab') {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+              trigger.current?.focus({ preventScroll: true });
+            }
           },
         }}
       >
@@ -189,6 +196,8 @@ export function ReportViewMenu({ model, state }: { model: ListViewModel; state: 
               event.preventDefault();
               setOpen(true);
             }
+            // O-1：焦点在触发按钮且菜单仍打开时按 Tab，先关闭菜单再让焦点自然离开，避免「菜单开时焦点落到触发按钮」。
+            if (event.key === 'Tab' && open) setOpen(false);
           }}
         >
           <span>{text.trigger}</span>

@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type Key, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Key,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { InboxOutlined, SaveOutlined, UnorderedListOutlined, WarningOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Modal, Popover, Segmented, Space, Tag, theme, Tooltip } from 'antd';
@@ -1534,6 +1542,16 @@ function StockEmptyState({ state }: { state: ListState }) {
  * 分层小计与完整「库存概览」卡移到表格下方，保证 1440 首屏能看到数据行。
  */
 /** 保存视图/常用查询入口收进弹层，与查询按钮同一行，省掉筛选卡内的独立视图工具条行。 */
+const VIEW_POPOVER_FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role="combobox"], [tabindex]:not([tabindex="-1"])';
+
+function viewPopoverFocusables(panel: HTMLElement | null): HTMLElement[] {
+  if (!panel) return [];
+  return Array.from(panel.querySelectorAll<HTMLElement>(VIEW_POPOVER_FOCUSABLE)).filter(
+    (node) => node.getClientRects().length > 0 && !node.closest('[aria-hidden="true"]'),
+  );
+}
+
 function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolbar>[0]['model']; state: ListState }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -1541,12 +1559,65 @@ function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolb
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
-      const first = panelRef.current?.querySelector<HTMLElement>('button:not([disabled]), [role="combobox"], input');
-      first?.focus({ preventScroll: true });
+      viewPopoverFocusables(panelRef.current)[0]?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [open]);
+  // F03-02：保存视图弹层焦点陷阱——焦点不在弹层内（背景/触发按钮）时按 Tab 也拉回弹层，避免背景可 Tab。
+  useEffect(() => {
+    if (!open) return;
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const active = document.activeElement as HTMLElement | null;
+      // 弹层内的 Tab 循环由面板自身处理；嵌套弹窗（重命名/删除确认）打开时交由其焦点管理。
+      if (active && panel.contains(active)) return;
+      // T12-F-02：antd 关闭后的 Modal 可能保留隐藏的 .ant-modal-wrap（display:none，仍在 DOM 前部）；
+      // 必须检查全部 wrap 是否存在可见者，而不能只看第一个。
+      if (
+        Array.from(document.querySelectorAll('.ant-modal-wrap')).some(
+          (node) => node.getClientRects().length > 0,
+        )
+      )
+        return;
+      const items = viewPopoverFocusables(panel);
+      if (!items.length) return;
+      event.preventDefault();
+      (event.shiftKey ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', onDocumentKeyDown, true);
+    return () => document.removeEventListener('keydown', onDocumentKeyDown, true);
+  }, [open]);
   const returnFocus = () => requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+  const onPanelKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      // 嵌套的重命名/删除确认弹窗打开时，Esc 交由弹窗处理，不连带关闭视图弹层。
+      if (event.target instanceof Element && event.target.closest('.ant-modal')) return;
+      event.stopPropagation();
+      setOpen(false);
+      returnFocus();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    if (event.target instanceof Element && event.target.closest('.ant-modal')) return;
+    const items = viewPopoverFocusables(panelRef.current);
+    if (!items.length) {
+      event.preventDefault();
+      return;
+    }
+    const active = document.activeElement as HTMLElement | null;
+    const index = active ? items.indexOf(active) : -1;
+    if (event.shiftKey) {
+      if (index <= 0) {
+        event.preventDefault();
+        items[items.length - 1]?.focus({ preventScroll: true });
+      }
+    } else if (index === -1 || index === items.length - 1) {
+      event.preventDefault();
+      items[0]?.focus({ preventScroll: true });
+    }
+  };
   return (
     <Popover
       trigger="click"
@@ -1560,13 +1631,10 @@ function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolb
         <div
           ref={panelRef}
           role="dialog"
+          aria-modal="true"
           aria-label="保存视图"
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.stopPropagation();
-            setOpen(false);
-            returnFocus();
-          }}
+          tabIndex={-1}
+          onKeyDown={onPanelKeyDown}
           style={{ maxWidth: 880, paddingBlock: spacing[4] }}
           data-testid="stock-views-popover"
         >
@@ -1582,6 +1650,13 @@ function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolb
         aria-haspopup="dialog"
         aria-expanded={open}
         data-testid="stock-views-open"
+        onKeyDown={(event) => {
+          if (!open || event.key !== 'Tab') return;
+          const items = viewPopoverFocusables(panelRef.current);
+          if (!items.length) return;
+          event.preventDefault();
+          (event.shiftKey ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
+        }}
       />
     </Popover>
   );

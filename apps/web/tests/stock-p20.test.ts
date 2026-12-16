@@ -37,6 +37,7 @@ import { stockDetailLedgerHref, stockLedgerEvidenceHref } from '../src/features/
 import { stockPageCopy } from '../src/features/stock/stock-copy';
 import { stockDetailCopy } from '../src/features/stock/stock-detail-copy';
 import { overviewCopy } from '../src/features/stock/overview-copy';
+import { asOfSortField } from '../src/features/stock/as-of-keys';
 import { stocktakeBucketCopy, signedTonnes as stocktakeSignedTonnes } from '../src/features/stocktake/bucket-copy';
 import { signedPackages as cycleSignedPackages, signedTonnes as cycleSignedTonnes } from '../src/features/cycle-count/copy';
 
@@ -664,4 +665,69 @@ test('P20 V03/Wave7：筛选控件默认=最小宽度、防压缩、按钮默认
   assert.equal(multiSource.includes('size="small"'), false);
   assert.equal(multiSource.includes('data-testid="stock-multi-product-open"'), true);
   assert.equal((multiSource.match(/<Button\b/g) ?? []).length, 2);
+});
+
+test('P20 Wave7 F03-03：截止排序表头键由 columnKey/field 归一为合法 sortBy', () => {
+  // 商品/仓库：antd sorter.field = dataIndex（名称），真实排序键在 columnKey。
+  assert.equal(asOfSortField('productCode', 'productName'), 'productCode');
+  assert.equal(asOfSortField('warehouseCode', 'warehouseName'), 'warehouseCode');
+  // 包数/重量：columnKey 与 field 一致。
+  assert.equal(asOfSortField('packages', 'packages'), 'packages');
+  assert.equal(asOfSortField('weightGrams', 'weightGrams'), 'weightGrams');
+  assert.equal(asOfSortField(undefined, 'packages'), 'packages');
+  // 非法/不可排序列被忽略。
+  assert.equal(asOfSortField('note', 'note'), undefined);
+  assert.equal(asOfSortField(undefined, undefined), undefined);
+});
+
+test('P20 Wave7 F03：工具栏按钮/保存视图焦点陷阱/as-of 字段映射/表头焦点环静态约束', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const table = read('../src/components/BusinessList/table.tsx');
+  const accessibleToolbar = read('../src/components/BusinessList/accessible-toolbar.tsx');
+  const columnA11y = read('../src/components/BusinessList/use-column-setting-a11y.ts');
+  const exceptionTable = read('../src/features/exception-packages/table.tsx');
+  const cycleTable = read('../src/features/cycle-count/table.tsx');
+  const workspace = read('../src/features/stock/workspace.tsx');
+  const asOfTable = read('../src/features/stock/as-of-table.tsx');
+  const visual = read('../src/styles/p20-visual.css');
+
+  // F03-01：列设置/刷新为真实 button + 中文可访问名，保留 ProTable ColumnSetting（拖拽/显隐/重置）。
+  assert.equal(accessibleToolbar.includes('aria-label="列设置"'), true);
+  assert.equal(accessibleToolbar.includes('aria-label="刷新"'), true);
+  assert.equal(accessibleToolbar.includes('icon={<SettingOutlined />}'), true);
+  assert.equal(accessibleToolbar.includes('icon={<ReloadOutlined />}'), true);
+  assert.equal(accessibleToolbar.includes('useColumnSettingA11y(ref)'), true);
+  assert.equal(table.includes('reload: false'), true);
+  assert.equal(table.includes('setting: {'), true);
+  assert.equal(table.includes('draggable: true'), true);
+  assert.equal(table.includes('children: <ColumnSettingButton'), true);
+  assert.equal(table.includes('<ReloadButton'), true);
+  // 例外包台账与循环盘点列表使用各自 ProTable，同样接入可访问列设置触发。
+  assert.equal(exceptionTable.includes('setting: { children: <ColumnSettingButton /> }'), true);
+  assert.equal(cycleTable.includes('setting: { children: <ColumnSettingButton /> }'), true);
+  assert.equal(columnA11y.includes('ant-pro-table-column-setting-overlay'), true);
+  assert.equal(columnA11y.includes("trigger.addEventListener('click'"), true);
+  assert.equal(columnA11y.includes("event.key !== 'Tab'"), true);
+  assert.equal(columnA11y.includes("event.key === 'Escape'"), true);
+
+  // F03-02：保存视图弹层 aria-modal + Tab 循环 + 背景不可 Tab + Esc 关闭回焦；P10 视图工具条未改。
+  assert.equal(workspace.includes('aria-modal="true"'), true);
+  assert.equal(workspace.includes('onPanelKeyDown'), true);
+  assert.equal(workspace.includes('viewPopoverFocusables(panelRef.current)'), true);
+  assert.equal(workspace.includes("document.addEventListener('keydown', onDocumentKeyDown, true)"), true);
+  assert.equal(workspace.includes('ListViewToolbar model={views} state={state} design'), true);
+
+  // F03-03：as-of 表头 sorter 用 columnKey/field 归一（不再只读 sorter.field）。
+  assert.equal(asOfTable.includes('asOfSortField(current?.columnKey, current?.field)'), true);
+  assert.equal(asOfTable.includes("key: 'productCode'"), true);
+  assert.equal(asOfTable.includes("key: 'warehouseCode'"), true);
+
+  // F03-04：antd 可排序表头 focus-visible 2px 主色焦点环（仅作用于 sorter 表头）。
+  assert.equal(
+    visual.includes(
+      '.ant-table-wrapper .ant-table-thead > tr > th.ant-table-column-has-sorters:focus-visible',
+    ),
+    true,
+  );
+  assert.match(visual, /\.ant-table-column-has-sorters:focus-visible\s*\{\s*outline:\s*2px solid var\(--wms-color-primary\) !important;/);
 });

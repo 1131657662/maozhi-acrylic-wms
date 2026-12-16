@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   listCellText,
@@ -809,4 +810,22 @@ test('P20 IR-01 盘点差异四态：Web 表格与导出同源显示未盘/相�
   assert.ok(direction);
   for (const label of ['未盘', '相符', '盘盈', '盘亏'])
     assert.equal(listCellText('report-count-variance', direction, { directionLabel: label }), label);
+});
+
+test('P20 Wave7 F03 O-1：报告视图菜单 Tab 先关闭菜单并回触发按钮，P10 视图动作不变', () => {
+  const source = readFileSync(new URL('../src/features/reports/report-view-menu.tsx', import.meta.url), 'utf8');
+  // 菜单项上按 Tab：先关闭菜单并聚焦触发按钮（不再出现「菜单开时焦点落到触发按钮」）。
+  assert.match(source, /if \(event\.key === 'Tab'\) \{\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);\s*setOpen\(false\);\s*trigger\.current\?\.focus/);
+  // 焦点在触发按钮且菜单打开时按 Tab：先关闭菜单再自然离开。
+  assert.match(source, /event\.key === 'Tab' && open/);
+  // P10 保存/重命名/设为默认/取消默认/删除仍走原 model 方法（行为/key/schema 未改）。
+  for (const marker of [
+    'model.save(trimmed)',
+    'model.rename(current.name, trimmed)',
+    'model.setDefault(current.name)',
+    'model.clearDefault()',
+    'model.remove(current.name)',
+  ]) {
+    assert.equal(source.includes(marker), true, marker);
+  }
 });

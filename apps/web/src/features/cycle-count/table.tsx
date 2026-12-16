@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ProTable } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
 import type { CycleCountRow } from '@wms/contracts';
+import { ColumnSettingButton } from '../../components/BusinessList/accessible-toolbar';
 import { cycleColumns } from './columns';
 import { cyclePageCopy as copy } from './copy';
 import { CYCLE_PAGE_SIZES, type CycleListState } from './list-params';
@@ -25,7 +26,13 @@ export function CycleTable(props: {
       dataSource={props.rows}
       loading={props.loading}
       search={false}
-      options={{ density: false, fullScreen: false, reload: false, setting: true }}
+      options={{
+        density: false,
+        fullScreen: false,
+        reload: false,
+        // F03-01：列设置触发改为真实 button（中文可访问名、键盘可达）。
+        setting: { children: <ColumnSettingButton /> },
+      }}
       columnsState={{ persistenceKey: 'p6-3-cycle-list', persistenceType: 'localStorage' }}
       size="middle"
       tableLayout="fixed"
