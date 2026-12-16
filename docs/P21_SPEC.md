@@ -230,7 +230,7 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 | 路由/命令 | 新增/变更输入 | 写入与归一 | 错误/边界 |
 |---|---|---|---|
 | `POST /api/v1/outbound/{id}/trips`（`startTrip`） | 可选 `containerNo: string \| null`（trim ≤64；`undefined` 缺省语义见 §3.2） | 既有 INSERT 增加 `container_no`（`p61Ready` 时）；`p61Ready=true` 时首趟缺省取计划、旧库不套计划默认（缺省→NULL）；后续缺省 null；审计 `outbound.trip.open` after 加 `containerNo` | 已有活动趟/修订/幂等语义不变；**旧库仅请求显式非空 409，未传/null/空成功**；显式空值按空处理 |
-| `PATCH /api/v1/outbound/{id}/trips/{tripId}`（`saveTrip`） | 可选 `containerNo: string \| null`；**`lines` 放宽为可选**（出现时仍 `min(1)`；`status` 仅在提供 lines 时允许） | 若 lines 存在→原四态校验/upsert/状态更新；若只给 containerNo→仅更新该趟柜号+审计；审计 `outbound.trip.draft` before/after 加 `containerNo` | `lines`、`containerNo` 全缺→422（保持空保存无意义）；仅 `containerNo` 合法；已确认/取消→409 `TRIP_NOT_OPEN`；旧库非空 409 |
+| `PATCH /api/v1/outbound/{id}/trips/{tripId}`（`saveTrip`） | 可选 `containerNo: string \| null`；**`lines` 放宽为可选**（出现时仍 `min(1)`；`status` 仅在提供 lines 时允许） | 若 lines 存在→原四态校验/upsert/状态更新；**若 lines 存在但未传 containerNo→保持该趟当前柜号（不更改、不清空）**；若只给 containerNo→仅更新该趟柜号+审计；审计 `outbound.trip.draft` before/after 加 `containerNo` | `lines`、`containerNo` 全缺→422（保持空保存无意义）；仅 `containerNo` 合法；已确认/取消→409 `TRIP_NOT_OPEN`；旧库非空 409 |
 | `POST /api/v1/outbound/{id}/trips/{tripId}/vehicle`（`changeTripVehicle`） | 可选 `containerNo: string \| null` | 不同车号：旧趟 cancelled 保留原值；新趟 INSERT 带新柜号（未传/空→null）；既有车号回写/变更记录不变；审计 `outbound.trip.vehicle-change` 增 `oldContainerNo`/`containerNo`。**同车号：不建新趟；未携带 containerNo → 保持既有 200 `unchanged`（兼容旧客户端）；携带 containerNo（含空/null）→ 422 `TRIP_VEHICLE_UNCHANGED`、零写入、不静默丢弃** | 仅空趟可换；新趟不继承旧/计划柜号；旧库非空 409；同车号 + `containerNo` 的 422 提示「车号未变化，请直接修改当前趟柜号」 |
 | `POST /api/v1/outbound/{id}/shipments`（`confirmShipment`，及 `/confirm` 别名） | 可选 `containerNo: string \| null` | `payloadFor` 幂等白名单**必须加入 `containerNo`**；`finishTrip` 在同一事务把柜号写入本次确认趟；审计 `outbound.confirm` after 增 **`tripContainerNo`**（不与 after 继承的 `containerNo`=计划柜号冲突） | 仅本次趟；`vehicleNo` 与趟次不一致仍 409；未传保持当前趟值，null/空清空；已确认趟不可再确认；旧库非空 409 |
 | `POST /api/v1/outbound/{id}/trips/{tripId}/cancel` | 无 | 不动柜号（原值保留） | 既有空趟校验 |
@@ -383,7 +383,7 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 
 - 防残留：确认弹窗/表单可能被复用（Modal 未 `destroyOnHidden`、`initialValues` 只在首次挂载生效）；必须在打开、切换 `tripId`/趟次/关闭重开时重置/重挂载表单，确保第 2 趟以后不残留第 1 趟柜号，取消/409 保留本次输入。具体实现（key reset 或显式 setFieldsValue）由实现/评审决定，行为必须满足。
 - **旧库弹窗**：`p61Ready=false` 时首趟也不预填计划柜号；默认空，允许空提交；不得因为计划柜号非空而显示会被 409 拒绝的预填值。**Web 以 `useShipments`/`useTrips` 的 `data.containerReady=false` 判定旧库（§4.5）；`containerReady=true` 才按首趟默认预填。若用户显式输入非空则确认返回 409 并保留输入、提示迁移原因。**
-- 提交：`ShipmentInput` 增加 `containerNo`（trim/空→null）；确认/草稿保存请求按当前上下文带 `containerNo`；`tripId` 仍按既有显式/活动/自动规则传递；提交锁、同键重试、409 刷新保留、失败保留输入、不可遮罩关闭等既有规则不变。`confirm` 失败（含 `TRIP_VEHICLE_MISMATCH`、旧库 409、422）不得静默丢柜号输入；提示中文错误。
+- 提交：`ShipmentInput` 增加 `containerNo`（trim/空→null）；**Web 确认提交始终携带 `containerNo`（trim/空→null，按首趟默认/当前值/空规则）；API 确认未传仍保持当前趟值（§4.4/B-04）**；**Web 趟次草稿保存（`ShipmentEntry` 的 `outbound.trip.draft` PATCH）在未编辑柜号时可不携带 `containerNo`（缺省即保持服务端当前值；草稿表单无柜号输入，P21 不新增 Web 仅改柜号入口；见 §4.4/T-17）**；若产品以后要求草稿保存也写柜号，须另立需求/交互并评审（当前无输入入口，不得擅自要求携带或置空）；`tripId` 仍按既有显式/活动/自动规则传递；提交锁、同键重试、409 刷新保留、失败保留输入、不可遮罩关闭等既有规则不变。`confirm` 失败（含 `TRIP_VEHICLE_MISMATCH`、旧库 409、422）不得静默丢柜号输入；提示中文错误。
 - 确认前上下文：可在既有标题/摘要区显示本次车号/柜号只读上下文（如已有空间；不新增主操作、不改变 840px 确认弹窗结构；若加宽需实测 1280 不溢出）；不得遮挡逐行实发表/差异。
 - 权限：operator/admin 按既有确认权限；无新增权限门槛。
 
