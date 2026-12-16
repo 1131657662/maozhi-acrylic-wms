@@ -15,6 +15,7 @@ import {
   Space,
   Tag,
   theme,
+  Tooltip,
 } from 'antd';
 import type { FormInstance } from 'antd';
 import {
@@ -343,6 +344,16 @@ function isTextEntry(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
+/** Wave 7 V03：多选货主/仓库的折叠标记只显示数量；完整已选名称由 Tooltip 与下方已选 chips 提供。 */
+function omittedTagNames(omitted: readonly { label?: unknown; value?: unknown }[]): string[] {
+  return omitted
+    .map((item) => {
+      if (typeof item.label === 'string' || typeof item.label === 'number') return String(item.label);
+      return item.value === undefined || item.value === null ? '' : String(item.value);
+    })
+    .filter(Boolean);
+}
+
 /** 查询条件区：一行综合搜索 + 字段/匹配 + 货主/仓库/商品 + 多选商品 + 操作；其余条件走高级筛选抽屉。 */
 export function StockQueryFilter({
   state,
@@ -494,13 +505,13 @@ export function StockQueryFilter({
             }}
           />
         </Form.Item>
-        <Form.Item name="searchField" style={{ margin: 0 }}>
-          <Select aria-label={copy.search.fieldLabel} style={{ width: 88 }} options={fields} onChange={() => scheduleInstant()} />
+        {/* Wave 7 V03：非搜索筛选控件统一用稳定类名声明默认宽度/最小宽度，不依赖 css-* 生成类名。 */}
+        <Form.Item name="searchField" className="p20-filter-field p20-filter-field--mode" style={{ margin: 0 }}>
+          <Select aria-label={copy.search.fieldLabel} options={fields} onChange={() => scheduleInstant()} />
         </Form.Item>
-        <Form.Item name="match" style={{ margin: 0 }}>
+        <Form.Item name="match" className="p20-filter-field p20-filter-field--match" style={{ margin: 0 }}>
           <Select
             aria-label="匹配方式"
-            style={{ width: 72 }}
             onChange={() => scheduleInstant()}
             options={[
               { value: 'contains', label: copy.search.contains },
@@ -508,31 +519,49 @@ export function StockQueryFilter({
             ]}
           />
         </Form.Item>
-        <Form.Item name="owner" style={{ margin: 0 }}>
+        <Form.Item name="owner" className="p20-filter-field p20-filter-field--owner" style={{ margin: 0 }}>
           <Select
             aria-label="货主"
             mode="multiple"
             allowClear
             showSearch
-            maxTagCount={1}
+            maxTagCount="responsive"
+            maxTagPlaceholder={(omitted) => {
+              const names = omittedTagNames(omitted);
+              return (
+                <Tooltip title={names.join('、') || undefined} trigger={['hover', 'focus']}>
+                  <span aria-label={names.length ? `另有 ${omitted.length} 项：${names.join('、')}` : undefined}>
+                    {`+${omitted.length}`}
+                  </span>
+                </Tooltip>
+              );
+            }}
             loading={ownerQuery.isFetching}
             optionFilterProp="label"
             placeholder="货主"
-            style={{ width: 112 }}
             options={ownerPick.map((owner) => ({ value: owner.code, label: owner.name }))}
           />
         </Form.Item>
-        <Form.Item name="warehouseCodes" style={{ margin: 0 }}>
+        <Form.Item name="warehouseCodes" className="p20-filter-field p20-filter-field--warehouse" style={{ margin: 0 }}>
           <Select
             aria-label="仓库"
             mode="multiple"
             allowClear
             showSearch
-            maxTagCount={1}
+            maxTagCount="responsive"
+            maxTagPlaceholder={(omitted) => {
+              const names = omittedTagNames(omitted);
+              return (
+                <Tooltip title={names.join('、') || undefined} trigger={['hover', 'focus']}>
+                  <span aria-label={names.length ? `另有 ${omitted.length} 项：${names.join('、')}` : undefined}>
+                    {`+${omitted.length}`}
+                  </span>
+                </Tooltip>
+              );
+            }}
             loading={warehouseQuery.isFetching}
             optionFilterProp="label"
             placeholder="仓库"
-            style={{ width: 120 }}
             options={warehouseOptions}
           />
         </Form.Item>
@@ -542,13 +571,12 @@ export function StockQueryFilter({
             state.searchFor(quickFilterParams({ ...form.getFieldsValue(true), productCodes: next }, state.params, bucket))
           }
         />
-        <Form.Item style={{ margin: 0 }}>
-          <Space size={spacing[8]} wrap>
-            <Button size="small" type="primary" onClick={() => form.submit()} data-testid="stock-filter-submit">
+        <Form.Item className="p20-filter-item p20-filter-item--actions" style={{ margin: 0 }}>
+          <Space size={spacing[4]} wrap>
+            <Button type="primary" onClick={() => form.submit()} data-testid="stock-filter-submit">
               查询
             </Button>
             <Button
-              size="small"
               onClick={() => {
                 form.resetFields();
                 state.reset();
@@ -556,7 +584,7 @@ export function StockQueryFilter({
             >
               重置
             </Button>
-            <Button size="small" onClick={() => setAdvancedOpen(true)} data-testid="stock-advanced-open">
+            <Button onClick={() => setAdvancedOpen(true)} data-testid="stock-advanced-open">
               {copy.search.advanced}
             </Button>
             {viewMenu}
@@ -564,14 +592,15 @@ export function StockQueryFilter({
         </Form.Item>
         {bucket && (
           <>
-            <Form.Item name="batchNo" style={{ margin: 0 }}>
-              <Input aria-label={bucketCopy.filterBatchNo} placeholder={bucketCopy.filterBatchNoPlaceholder} style={{ width: 120 }} />
+            <Form.Item name="batchNo" className="p20-filter-field p20-filter-field--batch" style={{ margin: 0 }}>
+              <Input aria-label={bucketCopy.filterBatchNo} placeholder={bucketCopy.filterBatchNoPlaceholder} />
             </Form.Item>
-            <Form.Item name="grade" style={{ margin: 0 }}>
-              <Input aria-label={bucketCopy.filterGrade} placeholder={bucketCopy.filterGradePlaceholder} style={{ width: 110 }} />
+            <Form.Item name="grade" className="p20-filter-field p20-filter-field--grade" style={{ margin: 0 }}>
+              <Input aria-label={bucketCopy.filterGrade} placeholder={bucketCopy.filterGradePlaceholder} />
             </Form.Item>
             <Form.Item
               name="pieceWeight"
+              className="p20-filter-field p20-filter-field--piece-weight"
               style={{ margin: 0 }}
               rules={[
                 {
@@ -582,7 +611,7 @@ export function StockQueryFilter({
                 },
               ]}
             >
-              <Input aria-label={bucketCopy.filterPieceWeight} placeholder={bucketCopy.filterPieceWeightPlaceholder} style={{ width: 130 }} />
+              <Input aria-label={bucketCopy.filterPieceWeight} placeholder={bucketCopy.filterPieceWeightPlaceholder} />
             </Form.Item>
           </>
         )}
@@ -645,7 +674,7 @@ function MultiProductEntry({
     onProductsChange?.(next);
   };
   return (
-    <Form.Item style={{ margin: 0 }}>
+    <Form.Item className="p20-filter-item p20-filter-item--multi" style={{ margin: 0 }}>
       <Popover
         open={open}
         onOpenChange={setOpen}
@@ -678,7 +707,6 @@ function MultiProductEntry({
                 {value.length ? copy.search.multiProductSelected(value.length) : copy.search.multiProductHint}
               </span>
               <Button
-                size="small"
                 type="link"
                 data-testid="stock-multi-product-view"
                 disabled={!value.length}
@@ -693,7 +721,7 @@ function MultiProductEntry({
           </div>
         }
       >
-        <Button size="small" data-testid="stock-multi-product-open">
+        <Button data-testid="stock-multi-product-open">
           {value.length ? `${copy.search.multiProduct} ${value.length}` : copy.search.multiProduct}
         </Button>
       </Popover>

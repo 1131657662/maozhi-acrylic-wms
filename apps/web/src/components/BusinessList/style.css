@@ -153,7 +153,9 @@
 }
 .stock-query-page [data-testid='list-filters'] .ant-card-body {
   padding-block: var(--wms-space-4) !important;
-  padding-inline: var(--wms-space-16) !important;
+  /* P20 Wave 7 V03：筛选行按钮回到默认尺寸后，筛选卡横向留白与纵向一致收至 4px token，
+   * 为 1280 单行保留搜索主宽（不改纵向留白与首屏行数）。 */
+  padding-inline: var(--wms-space-4) !important;
 }
 .stock-query-page .business-list-results {
   gap: var(--wms-space-4) !important;
@@ -194,11 +196,8 @@
   line-height: 16px;
   font-size: var(--wms-font-size-auxiliary);
 }
-.stock-query-page .stock-query-filter-row .ant-select,
-.stock-query-page .stock-query-filter-row .ant-input-affix-wrapper {
-  flex: 0 1 auto;
-  min-width: 0;
-}
+/* V03（Wave 7 T6R）：筛选控件宽度/防压窄规则统一在 styles/p20-visual.css 的 .p20-filter-field 中声明，
+ * 此处不再保留允许筛选控件被 flex 压窄的旧规则。 */
 .business-preview-title {
   display: inline-flex;
   align-items: center;

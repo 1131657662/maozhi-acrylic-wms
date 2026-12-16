@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   stockCellSelectionKey,
@@ -592,4 +593,75 @@ test('P20 IR03：只看已选提示为业务中文，不外显 cells/服务端�
   const hint = stockPageCopy.selection.onlySelectedHint(3);
   assert.equal(hint, '只显示已选 3 个库存组合');
   assert.equal(/cells|服务端/i.test(hint), false);
+});
+
+test('P20 V03/Wave7：筛选控件默认=最小宽度、防压缩、按钮默认尺寸与长名称可读', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const source = read('../src/features/stock/query-attributes.tsx');
+  const visual = read('../src/styles/p20-visual.css');
+  const listStyle = read('../src/components/BusinessList/style.css');
+
+  // 搜索保持主宽与最小宽度；非搜索控件默认宽度=最小宽度且 flex-shrink:0，不被压窄。
+  assert.match(visual, /\.p20-search-field\s*\{\s*flex:\s*1 1 260px;\s*min-width:\s*220px;/);
+  for (const [field, width] of [
+    ['mode', '88px'],
+    ['match', '72px'],
+    ['batch', '120px'],
+    ['grade', '110px'],
+    ['piece-weight', '130px'],
+  ] as const) {
+    assert.match(
+      visual,
+      new RegExp(`\\.p20-filter-field--${field}\\s*\\{\\s*flex:\\s*0 0 ${width};\\s*min-width:\\s*${width};`),
+      field,
+    );
+  }
+  // 货主/仓库只在剩余空间内加宽（grow），最小宽度保证不被压缩，上限避免挤占搜索主宽。
+  assert.match(visual, /\.p20-filter-field--owner\s*\{\s*flex:\s*1 0 112px;\s*min-width:\s*112px;\s*max-width:\s*200px;/);
+  assert.match(
+    visual,
+    /\.p20-filter-field--warehouse\s*\{\s*flex:\s*2 0 120px;\s*min-width:\s*120px;\s*max-width:\s*240px;/,
+  );
+  // 旧的允许筛选控件被压窄的规则已移除。
+  assert.equal(listStyle.includes('flex: 0 1 auto'), false);
+  // 仅使用稳定页面/组件类名，不依赖 css-* 生成类名。
+  assert.equal(/\.css-/.test(visual), false);
+  assert.equal(/\.css-/.test(source), false);
+
+  const filterSource = source.slice(source.indexOf('export function StockQueryFilter'), source.indexOf('function useSearchFieldOptions'));
+  // 查询/重置/高级筛选改为默认（middle）尺寸；筛选行不再有 size="small"。
+  assert.equal(filterSource.includes('size="small"'), false);
+  assert.equal((filterSource.match(/<Button\b/g) ?? []).length, 3);
+  // 不删筛选字段/功能/高级筛选入口：搜索、搜索模式、匹配方式、货主、仓库、多选商品、查询/重置/高级筛选仍在。
+  for (const marker of [
+    'name="keyword"',
+    'name="searchField"',
+    'name="match"',
+    'name="owner"',
+    'name="warehouseCodes"',
+    'data-testid="stock-filter-submit"',
+    'data-testid="stock-advanced-open"',
+  ]) {
+    assert.equal(filterSource.includes(marker), true, marker);
+  }
+  assert.equal(filterSource.includes('<MultiProductEntry'), true);
+  // 长名称：多选响应式标签 + 折叠项完整名称提示；不再固定 maxTagCount={1}。
+  assert.equal(filterSource.includes('maxTagCount={1}'), false);
+  assert.equal((filterSource.match(/maxTagCount="responsive"/g) ?? []).length, 2);
+  assert.equal((filterSource.match(/omittedTagNames\(omitted\)/g) ?? []).length, 2);
+  // 稳定类名挂在筛选控件与操作区上。
+  for (const cls of [
+    'p20-filter-field--mode',
+    'p20-filter-field--match',
+    'p20-filter-field--owner',
+    'p20-filter-field--warehouse',
+    'p20-filter-item--actions',
+  ]) {
+    assert.equal(filterSource.includes(cls), true, cls);
+  }
+  // 多选商品触发与浮层按钮同为默认尺寸（不再 small）。
+  const multiSource = source.slice(source.indexOf('function MultiProductEntry'), source.indexOf('function StockAdvancedFilters'));
+  assert.equal(multiSource.includes('size="small"'), false);
+  assert.equal(multiSource.includes('data-testid="stock-multi-product-open"'), true);
+  assert.equal((multiSource.match(/<Button\b/g) ?? []).length, 2);
 });
