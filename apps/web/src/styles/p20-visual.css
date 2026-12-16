@@ -56,10 +56,11 @@
   min-width: 0;
 }
 
-/* V03（Wave 7 T6R）：综合搜索占主宽度，其余筛选按需换行而不是挤压截断。
+/* V03（Wave 7 T6R；窄屏单行修正 W7-V03-01）：综合搜索占主宽度，其余筛选按需换行而不是挤压截断。
  * 控件宽度/最小宽度统一由稳定页面类名（.p20-search-field / .p20-filter-field）声明，
- * 不依赖 css-* 生成类名；1440 下货主/仓库按剩余空间加宽，1280 下保持最小宽度以保证筛选区单行
- * （单行才能维持首屏行数 ≥7/≥5，见 .local/evidence/p20-wave7/t6r/filter-width-fix.md）。 */
+ * 不依赖 css-* 生成类名；1440 下货主/仓库按剩余空间加宽，≤1400 下保持最小宽度并关闭增长，
+ * 搜索 basis 收回 220px，以保证筛选区单行（单行才能维持首屏行数 ≥7/≥5）。
+ * 见 .local/evidence/p20-wave7/t6r/filter-width-fix.md、v03-1280-fix.md。 */
 .stock-query-page .stock-query-filter-row .p20-search-field {
   flex: 1 1 260px;
   min-width: 220px;
@@ -109,6 +110,29 @@
   flex: 2 0 120px;
   min-width: 120px;
   max-width: 240px;
+}
+
+/* W7-V03-01：≤1400 窄屏单行预算（1280×800 实测）。
+ * CSS flex-wrap 按 flex-basis 折行：搜索 basis 260 会让「总 basis > 1014」把操作区折到第二行；
+ * 窄屏将搜索 basis 收到 min（220）、货主/仓库不再 grow（保持最小宽 112/120，不被压窄），
+ * 行宽 = 776.3（非搜索+间距）+ 237.7（搜索）= 1014，操作区与第一行同排。
+ * 搜索 input 宽 = 控件宽 237.7 − 边框 2 − 清空图标位 12（suffix 左侧 4px 外边距收 0）= 223.7 > 220（P17 断言）。 */
+@media (max-width: 1400px) {
+  .stock-query-page .stock-query-filter-row .p20-search-field {
+    flex-basis: 220px;
+  }
+
+  .stock-query-page .stock-query-filter-row .p20-filter-field--owner {
+    flex: 0 0 112px;
+  }
+
+  .stock-query-page .stock-query-filter-row .p20-filter-field--warehouse {
+    flex: 0 0 120px;
+  }
+
+  .stock-query-page .stock-query-filter-row .p20-search-field .ant-input-suffix {
+    margin-inline-start: 0;
+  }
 }
 
 .stock-query-page .stock-query-filter-row .p20-filter-field--batch {

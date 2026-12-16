@@ -623,6 +623,14 @@ test('P20 V03/Wave7：筛选控件默认=最小宽度、防压缩、按钮默认
     visual,
     /\.p20-filter-field--warehouse\s*\{\s*flex:\s*2 0 120px;\s*min-width:\s*120px;\s*max-width:\s*240px;/,
   );
+  // W7-V03-01：≤1400 窄屏单行——搜索 basis 收回 220，货主/仓库不再 grow（保持最小宽 112/120），
+  // 搜索清空图标位左侧外边距收 0，保证 1280 筛选单行且 input > 220。
+  const narrow = visual.slice(visual.indexOf('@media (max-width: 1400px)'));
+  assert.equal(narrow.startsWith('@media (max-width: 1400px)'), true);
+  assert.match(narrow, /\.p20-search-field\s*\{\s*flex-basis:\s*220px;/);
+  assert.match(narrow, /\.p20-filter-field--owner\s*\{\s*flex:\s*0 0 112px;/);
+  assert.match(narrow, /\.p20-filter-field--warehouse\s*\{\s*flex:\s*0 0 120px;/);
+  assert.match(narrow, /\.ant-input-suffix\s*\{\s*margin-inline-start:\s*0;/);
   // 旧的允许筛选控件被压窄的规则已移除。
   assert.equal(listStyle.includes('flex: 0 1 auto'), false);
   // 仅使用稳定页面/组件类名，不依赖 css-* 生成类名。
