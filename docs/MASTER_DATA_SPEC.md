@@ -92,6 +92,8 @@ code、name、address、status、memo。编码由系统生成（`W` + 2 位流�
 
 ## 7. 车辆
 
+> **P21 边界注（2026-12-16，requirements/方案阶段，待用户确认；未开发）**：按用户 2026-12-16 确认书，**入库/出库单据业务范围**的车辆字段统一显示「车号」（表单、列表、预览、详情、确认、发货记录、趟次、筛选、导出、报表明细扩展列标签）；**车辆主数据档案页面（`/master-data?tab=vehicles`）、`masterCopy.plate`、`vehicles` schema、`VehicleInput` 默认等车辆档案仍称「车牌」**，本批不改车辆档案页面/字段/接口/导入模板；内部 `vehicleNo`/`vehicle_no` 不改名。P21 详见 [`P21_SPEC.md`](P21_SPEC.md) §2.2；P21 未实现/未验收/未 L3。
+
 字段：`master_vehicles` 的 id、plate_original、plate_normalized（去空白、转大写、去特殊符号，保留中文与字母数字；唯一；1–100字符）、driver、phone、status、source（manual/auto）、use_count、last_used_at、memo。归一化后为空拒绝。
 
 规则：
