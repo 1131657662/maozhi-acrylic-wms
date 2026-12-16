@@ -117,7 +117,7 @@
 | D-07 | 列表空/错/加载/权限/双宽：无结果/空柜号/无趟显示规则正确；`trips[]` 请求失败/加载有明确非伪造状态（不能静默画成无趟/错误摘要）；列表/预览不写库；admin/operator 可见/导出；1440/1280 页面零横滚、表内横滚、左右固定/操作列可达、表头不截断、不缩字号；不隐藏必要字段；不破坏既有结果条/批量栏/状态 tabs/分页/选择。 | E2E 两宽/失败注入/角色 + 截图 + 回归 spec；规范检查。 | 已执行·通过（T7 L2 p21-container-w2 用例 7/8 /trips 失败/未就绪 gate；T9 t37 双宽 0 横滚、表内横滚；F-04 low） |
 | D-08 | （D4 已确认 2026-12-17：保留车号排序）行字段兼容：`webOutboundRowSchema.strict` 解析新行成功（`trips`/摘要字段）；旧字段 `containerNo`/`vehicleNo` 仍为表头值用于旧消费者/筛选/排序；`sortBy=vehicleNo` 仍按表头车号排序（D4），`containerNo` 不进入排序枚举；新增字段进入 rowToken/viewToken（导出快照变化正确 409，不静默）。 | API/契约单测 + E2E 排序/选择/导出快照；旧消费者字段断言。 | 已执行·通过（p21-list-search/契约 strict/行字段；T7 L2 排序/导出快照回归；containerNo 不进排序枚举） |
 | D-09 | `/outbound/trip-summaries` 回归（T7-F09）：响应结构与既有语义不变（不新增硬依赖/不扩字段用于多趟展示）；列表车号/柜号列、Popover、预览详情多趟不得用 `currentTrip`/`lastTrip` 生成摘要；既有 `p5-1-trip-summary.test.ts` 保持通过；负面：若实现顺手扩展字段/依赖 lastTrip，须按规格评审（本批不做）。 | API 契约/回归单测 + 前端源码只读核对；`p5-1-trip-summary.test.ts`。 | 已执行·通过（p5-1-trip-summary 3/3；T7 L2 API 57/57 + E2E p5-1-trips-plan；trip-summaries 结构未扩） |
-| D-10 | 跨页列偏好回归（T8-F01）：`mergeColumns` 新归一化仅 `kind=inbound\|outbound`；`audit`/`stock`/6 张报表等旧偏好（完整 order、部分 order、仅宽度）升级后列序/宽度/固定/显隐与改动前一致（默认不触发新算法）；单测覆盖 `kind` 边界；其他页面旧偏好/默认视图不失效、不要求重置。 | 单测（kind 边界、旧偏好）+ 受影响页 E2E/回归或快速验证；对比升级前后列状态。 | 已执行·通过（T6R list-column-autoadd 9/9 覆盖 8 个其他 kind × 5 组旧偏好与 legacyMerge deepEqual；T7 L2 list-default-view/web-list-preferences 回归） |
+| D-10 | 跨页列偏好回归（T8-F01）：`mergeColumns` **仅 `containerNo` 自动插入规则**仅 `kind=inbound\|outbound`；`audit`/`stock`/6 张报表等旧偏好（完整 order、部分 order、仅宽度）升级后列序/宽度/固定/显隐与改动前一致（默认不触发新算法）；单测覆盖 `kind` 边界；其他页面旧偏好/默认视图不失效、不要求重置。 | 单测（kind 边界、旧偏好）+ 受影响页 E2E/回归或快速验证；对比升级前后列状态。 | 已执行·通过（T6R list-column-autoadd 9/9 覆盖 8 个其他 kind × 5 组旧偏好与 legacyMerge deepEqual；T7 L2 list-default-view/web-list-preferences 回归） |
 
 ### 3.5 快速预览、详情、发货记录与趟次记录（A）
 
@@ -278,7 +278,7 @@
 | 样本 | 旧存储（升级前） | 预期 |
 |---|---|---|
 | UP-01 | 旧服务端列偏好：完整 order 0..n-1、含车号但无柜号 | 打开列表自动出现柜号列、位于车号后、可见、宽 160；其他列相对顺序/宽/固定/显隐保留；用户不重置；再次打开幂等 |
-| UP-02 | 旧偏好：部分 order、仅保存宽度 | 缺省项按默认顺序/前驱插入；已保存宽度保留；新列插入正确；无重复/错位 |
+| UP-02 | 旧偏好：部分 order、仅保存宽度 | **仅对缺失 order 的 `containerNo` 按默认前驱（车号）插入并重编号 active 列**；其余缺省列（action/option、status/postingState 等）保持 legacy 相对顺序/位置；已有 `containerNo.order` 时整体原样 legacy（不再调整 action 等）；`hideInSetting` 不参与重编号；已保存宽度保留；新列插入正确；无重复/错位 |
 | UP-03 | 旧偏好：用户重排/隐藏/固定车号 | 保留用户车号设置；柜号列仍按默认显示/不强制固定插入；不自动跟随车号固定/隐藏 |
 | UP-04 | 旧 `b6b-list-views` 保存视图（旧列配置/旧筛选/车号条件） | 应用视图自动补柜号列、保留旧列设置与筛选；旧视图不被判失效；无需重建；可选重新保存新视图 |
 | UP-05 | 旧 `b6b-list-default-view` 默认视图 | 进入页面默认仍生效；列自动补柜号；默认视图优先级/查找/清除/重命名/删除/失效自愈不回归；不自动改写默认存储；不写服务端偏好 |
@@ -286,7 +286,7 @@
 | UP-07 | 旧偏好/视图 + 无 `containerNo` 的旧 URL | 正常加载；不因新列/新参数失效；列自动补入 |
 | UP-08 | 重置列设置/重置宽度 | 柜号列恢复默认（车号后、160、显示、不冻结）；其他列恢复既有默认；既有重置语义不回归 |
 
-- 单测同时覆盖 `mergeColumns` 的显式/部分/无 order、前驱隐藏/固定、`hideInSetting`、幂等、空 saved、旧 key 缺失，以及 **`kind` 边界（仅 inbound/outbound 启用新归一化；audit/stock/6 报表保持原行为，D-10 回归）**；E2E 用 `addInitScript`/服务端 seed 预置旧偏好；记录浏览器 localStorage 与服务端偏好未自动改写。
+- 单测同时覆盖 `mergeColumns` 的显式/部分/无 order、**仅 `containerNo` 缺失 order 时按默认前驱（车号）插入并重编号 active 列、其余缺省列保持 legacy 相对顺序/位置、已有 `containerNo.order` 整体原样 legacy（不再调整 action 等）**、前驱隐藏/固定、`hideInSetting` 不参与重编号、幂等、空 saved、旧 key 缺失，以及 **`kind` 边界（仅 inbound/outbound 启用 containerNo 规则；audit/stock/6 报表保持原行为，D-10 回归）**；E2E 用 `addInitScript`/服务端 seed 预置旧偏好；记录浏览器 localStorage 与服务端偏好未自动改写。
 
 ---
 
@@ -356,6 +356,7 @@
 - 证据必须可复现：命令、SHA/分支、隔离库名/快照、浏览器版本、视口/DPR/zoom/字体、数据场景、结果/耗时/退出码；无法同数据的原型只作设计参考，不作为 P21 绑定验收证据。
 - **命令日志须显式记录 `exit_code`（T8 t20 F-02）**：L0/L1/L2/L3、定向测试、迁移演练与评审/验证日志尾部或测试台账必须记录 `exit_code=0`/非 0；仅有 pass/fail 计数或报告声明不足以作为收口证据；失败日志与证据必须冻结保留。
 - **残余/收口观察（T8 review-t35 F-03/F-04，low；T1 2026-12-17 登记，不改代码）**：**F-03** 061 迁移 409 的 Web 映射依赖 `serverMessage` 匹配 `/未应用\s*061/`，文案变化时可能退回通用提示（后续可同步映射或考虑同时识别 `SCHEMA_NOT_MIGRATED` 码）；真实 060 与换车迁移 409 已由 T9 t37 复验通过（F-02 关闭），此为维护性观察。**F-04** T3 报告“与既有 049/057 页面按 serverMessage 识别迁移口径一致”的措辞不精确；后续收口统一表述为“参照其展示中文迁移原因的目标；061 按 409 + serverMessage 识别”，本轮不改 T3 报告/代码。T9 t37 low residual R-01（全局通知仍显示通用冲突）/R-02（出库操作记录仍显示「车牌」）未在本轮处理、未关闭；R-03（1280 紧凑阈值 16）已补记到 §6.6/J-02。
+- **列序残余/验证说明（T8 review-t42 T46-F-03 low；T1 2026-12-17 登记，不改代码）**：active 列重编号 `0..n-1` 与 `hideInSetting` 列保留默认 order 极端情况下可能同号（自 P21 t16 起存在；t42 未新增/未恶化）；ProTable 同号时按配置顺序稳定排序，当前可见相对顺序未变；若未来要求严格隔离编号另立规则/测试，不阻断。**验证口径**：T46-F-01 文档已按 t42 实现同步（§6.4/T-10/UP-02/L289）；T8 review-t42 已核对 t42 单测 11/11、b6b repro（`candidateTail=legacyTail`、action order 21）与 legacy 对照；最终 b6b/相关 E2E 实际列序与 L3 R2 由 T7/T10 按各自记录执行/判定，本文不预写通过。
 - 历史验收记录（P18/P19/P20 等）不改写；P21 结论单独登记；任何对外报告区分「requirements 方案」「实现完成」「构建/定向测试」「L3」「视觉/可访问性」「用户验收」「合并/推送/预览」。
 
 ---
@@ -382,4 +383,5 @@
 - 2026-12-17（T1，P21 实现期收口 / T25-F-03，docs-only）：澄清 §5.4 草稿保存 PATCH——Web 趟次草稿保存未编辑柜号时可不携带 `containerNo`（缺省=保持服务端当前值）；Web 确认提交始终携带 `containerNo`（trim/空→null），API 确认未传仍保持当前趟值；不新增 Web 仅改柜号入口；B-03/B-04/C-06 补对应验收（全部仍「待执行」）；未改产品/测试/迁移、未跑测试/构建、未 commit/push；报告 `.local/evidence/p21/t1/spec-shipment-entry.md`。
 - 2026-12-17（T1，P21 实现期收口 / T8 review-t35 F-01 + F-03/F-04，docs-only）：`P21_SPEC` §6.6 补记详情顶部摘要紧凑策略（仅 ≤1280 媒体查询对 `FactValue` >16 字符用既有 `OverflowText`：单行省略+完整 Tooltip+Esc/aria；1440 仍 >40 用 `OverflowText`、≤40 完整换行；`object-facts` ≤90 不变、不缩字号/不隐藏字段/不改标签项数；按字符长度阈值、非可视宽度；1281–1439 未单独实测）；J-02/E-03/E-04 补双宽实测与边界（1280 入库 76/出库 90、1440 入库 76/出库 90；64 字符 76/76、空 `—` 76、长 CJK 90/90；1280 focus Tooltip 全文/Esc、1440 20/19 字符无 `.ellipsis`）；§11 记录 T8 review-t35 F-03（serverMessage 文案耦合为维护性观察）/F-04（T3 报告措辞观察）及 T9 t37 R-01/R-02 未关闭、R-03 已补记。**验收条目仍全部「待执行」，未写通过；未改产品/测试/迁移、未跑测试/构建、未 commit/push；报告 `.local/evidence/p21/t1/compact-facts.md`。**
 - 2026-12-17（T10，最终 closeout，docs-only）：按 T7 L2（t34）、T9 视觉（t27/t37）、T8 终审（t39）与 T2/T3/T6R/T1 证据更新 §3 验收矩阵 **78 行**为实际执行结果（已执行·通过/已执行·部分）并逐项给证据指针/数字；顶部状态、§0、§1.2（计数/迁移/结构/路由/页面实测）、§9（L0/L1/L2 已执行·通过；**L3 未执行，待 P20+P21 组合候选 P21-20，用户 2026-12-17 已提前授权直接跑**）、§10.1/§10.2、§11（执行结果/残余/边界）、§12 与 §13 同步；记录 T7 L2 pass、T9 视觉 pass（F-01/F-02 关闭；R-01/R-02/R-03/F-03/F-04 low）、T8 终审 pass；**不写最终验收通过、不写 L3 通过、不写合并/推送/预览已批准**；未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；报告 `.local/evidence/p21/t10/closeout.md`、台账 `.local/p21-test-ledger.md`。
+- 2026-12-17（T1，L3 前文档同步 / T8 review-t42 T46-F-01/F-03，docs-only）：`P21_SPEC` §0.8/§6.4/T-10 同步为「`mergeColumns` 仅对入出库缺失 order 的 `containerNo` 按默认前驱（车号）插入并重编号 active 列；其余缺省列（action/option、status/postingState 等）保持 legacy 相对顺序/位置；已有 `containerNo.order` 时整体原样 legacy；`hideInSetting` 不参与重编号」；`P21_ACCEPTANCE` UP-02/L289 同步，§11 记录 T46-F-03（active 与 hideInSetting 默认 order 可能同号的既有边界、不阻断）与 verification 说明（T8 review-t42 单测/repro；最终 E2E 列序与 L3 R2 由 T7/T10 按记录判定，不预写通过）；D-03/D-10/旧视图/默认视图 key/schema/优先级不变。**未改既有验收执行状态，未写 L3/验收通过；L3 仍按 P21-20；未改产品/测试/迁移、未跑测试/构建、未 commit/push；报告 `.local/evidence/p21/t1/l3-column-order-doc.md`。**
 - 本文件与 `P21_SPEC` 同步修订；任何后续用户确认/评审修订在此追加，不删除历史。

@@ -28,6 +28,7 @@ import {
   detailDirectionParams,
   detailMovementValue,
   effectiveDetailDirections,
+  normalizedReportWriteTarget,
   normalizeReportState,
 } from '../src/features/reports/report-params';
 import { relatedNotices } from '../src/features/reports/related-rules';
@@ -184,6 +185,71 @@ test('P20 R02 方向互斥：movements 生效值回显、KPI/链接清除另一�
   assert.equal(detail.params.movement, undefined);
   assert.equal(detail.params.movements, 'inbound');
   assert.equal(detail.params.types, 'reversal,correction');
+});
+
+test('P20 回归修复：挂载归一化写回仅替换当前历史项（replace）且不改变正常筛选参数口径', () => {
+  // 与 report-interactions B7a-3 同构：收发存汇总行下钻明细带 movement=all，归一化 patch 为 {movement:''}。
+  const raw: ListParams = {
+    basis: 'restated',
+    movement: 'all',
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    product: 'RPT-P',
+    warehouseCodes: 'RPT-W1',
+    productCode: 'RPT-P1',
+    owner: 'DEMO-SUPPLIER',
+  };
+  const normalized = normalizeReportState('report-details', raw);
+  assert.deepEqual(normalized.patch, { movement: '' });
+  const search = new URLSearchParams(Object.entries(raw));
+  const params: ListParams = {
+    page: '1',
+    pageSize: '50',
+    sortBy: 'postedAt',
+    direction: 'desc',
+    basis: 'posted',
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    ...raw,
+    scope: 'inventory',
+  };
+  const target = normalizedReportWriteTarget(params, search, normalized.patch, false);
+  assert.ok(target);
+  assert.equal(target.get('movement'), null);
+  assert.equal(target.get('basis'), 'restated');
+  assert.equal(target.get('scope'), 'inventory');
+  assert.equal(target.get('page'), '1');
+  // URL 未显式带排序：与 useListState.change 一致，不写默认排序。
+  assert.equal(target.get('sortBy'), null);
+  assert.equal(target.get('direction'), null);
+  // 归一化后的 URL 幂等：不再产生 patch（不会循环 replace）。
+  assert.deepEqual(normalizeReportState('report-details', Object.fromEntries(target.entries())).patch, {});
+  // 正常筛选（URL 显式带排序）时保留 sortBy/direction。
+  const sortedSearch = new URLSearchParams({ ...raw, sortBy: 'postedAt', direction: 'desc' } as Record<string, string>);
+  const sortedTarget = normalizedReportWriteTarget(
+    { ...params, sortBy: 'postedAt', direction: 'desc' },
+    sortedSearch,
+    normalized.patch,
+    false,
+  );
+  assert.equal(sortedTarget?.get('sortBy'), 'postedAt');
+  assert.equal(sortedTarget?.get('direction'), 'desc');
+  // 默认视图态归一化不改写 URL（由 hook 的 ignoreConditions 写 correction）；空 patch 不产生目标。
+  assert.equal(normalizedReportWriteTarget(params, search, normalized.patch, true), null);
+  assert.equal(normalizedReportWriteTarget(params, search, {}, false), null);
+});
+
+test('P20 回归修复：useReportState 归一化写回用 replace，正常筛选/翻页/重置仍走 useListState', () => {
+  const source = readFileSync(new URL('../src/features/reports/use-report-state.ts', import.meta.url), 'utf8');
+  // 非默认态归一化写回：setSearch(target, { replace: true })，不再 raw.change(patch)（push 新历史项）。
+  assert.match(source, /setSearch\(target, \{ replace: true \}\)/);
+  assert.doesNotMatch(source, /raw\.change\(/);
+  // 默认视图态仍只写 correction，不改 URL、不退出默认态。
+  assert.match(source, /if \(defaultActive\) \{\s*raw\.ignoreConditions\(normalized\.patch\);/);
+  // 对外 state 仍透传 useListState（正常筛选/翻页/重置保持既有 push 历史语义），asOf 视图包装不变。
+  assert.match(source, /const base: ListState = \{ \.\.\.raw, params: normalized\.params as ListState\['params'\] \}/);
+  assert.match(source, /base\.viewAll = \(\) => raw\.searchFor/);
+  assert.match(source, /base\.reset = \(\) => raw\.searchFor/);
 });
 
 test('P20 R03/R04/N04 相关分析只使用后端链接；缺失链接按 range-exact 规则提示', () => {

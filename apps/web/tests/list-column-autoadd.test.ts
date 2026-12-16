@@ -49,6 +49,55 @@ const outboundAll = (): ProColumns<Row>[] => [
   col('action', 150, { key: 'action', valueType: 'option', fixed: 'right' }),
 ];
 
+/** 与入库页面 all 列同构（含 defaultHidden、hideInSetting 商品反查、hideInTable、option 操作列），用于 L3 b6b 场景回归。 */
+const inboundWithExtras = (): ProColumns<Row>[] => [
+  { key: 'rowNumber', title: '序号', width: 48, minWidth: 48, fixed: 'left' },
+  col('receiptNo', 220, { fixed: 'left', disable: { checkbox: true } }),
+  col('createdAt', 180),
+  col('packages', 100),
+  col('weightGrams', 120),
+  col('ownerName', 160),
+  col('warehouseName', 140),
+  col('vehicleNo', 140),
+  col('containerNo', 160),
+  col('billType', 130),
+  col('products', 220),
+  col('matchedSummary', 300, { key: 'matchedSummary', hideInSetting: true }),
+  col('deliveryNo', 160, { hideInTable: true }),
+  col('createdBy', 120, { hideInTable: true }),
+  col('effectiveBusinessDate', 110),
+  col('status', 120, { fixed: 'right' }),
+  col('postingState', 120, { fixed: 'right' }),
+  col('productModels', 120),
+  col('deliveryName', 160),
+  col('deliveryPhone', 120),
+  col('deliveryAddress', 160),
+  col('action', 150, { key: 'action', valueType: 'option', fixed: 'right', disable: { checkbox: true } }),
+];
+
+/** L3 R1 b6b-preferences 轨迹：服务端保存 19 个 listFields 键（含 containerNo，不含 `action`/`rowNumber`/`matchedSummary`）。 */
+const b6bSaved = (): ColumnStates => ({
+  receiptNo: { show: true, order: 1, fixed: 'left', width: 320 },
+  createdAt: { show: true, order: 2, width: 180 },
+  packages: { show: true, order: 3, width: 100 },
+  weightGrams: { show: true, order: 4, width: 120 },
+  ownerName: { show: true, order: 5, width: 160 },
+  vehicleNo: { show: true, order: 6, width: 140 },
+  containerNo: { show: true, order: 7, width: 160 },
+  billType: { show: true, order: 8, width: 130 },
+  warehouseName: { show: true, order: 9, width: 140 },
+  products: { show: true, order: 10, width: 220 },
+  deliveryNo: { show: true, order: 11, width: 160 },
+  createdBy: { show: true, order: 12, width: 120 },
+  effectiveBusinessDate: { show: true, order: 13, width: 110 },
+  productModels: { show: true, order: 14, width: 120 },
+  deliveryName: { show: true, order: 15, width: 160 },
+  deliveryPhone: { show: true, order: 16, width: 120 },
+  deliveryAddress: { show: true, order: 17, width: 160 },
+  status: { show: true, order: 18, fixed: 'right', width: 120 },
+  postingState: { show: true, order: 19, fixed: 'right', width: 120 },
+});
+
 const keysOf = (columns: ProColumns<Row>[]): string[] => columns.map(columnKey);
 const sortedKeys = (states: ColumnStates, keys: readonly string[]): string[] =>
   [...keys].sort((left, right) => (states[left]?.order ?? 0) - (states[right]?.order ?? 0));
@@ -144,7 +193,7 @@ test('出库旧完整列序缺 containerNo：插入车号后并保留原列宽/�
   assert.deepEqual(mergeColumns('outbound', columns, merged), merged);
 });
 
-test('部分 order / 旧列 key 缺失：缺省列按默认前驱插入，已删除 key 丢弃', () => {
+test('部分 order / 旧列 key 缺失：只插入柜号，其余缺省列保持旧合并顺序，已删除 key 丢弃', () => {
   const columns = inboundAll();
   const keys = keysOf(columns);
   const saved: ColumnStates = {
@@ -156,11 +205,15 @@ test('部分 order / 旧列 key 缺失：缺省列按默认前驱插入，已删
   };
   const merged = mergeColumns('inbound', columns, saved);
   const expected = [
-    'rowNumber', 'receiptNo', 'createdAt', 'ownerName', 'warehouseName', 'vehicleNo', 'containerNo',
+    'rowNumber', 'receiptNo', 'createdAt', 'warehouseName', 'ownerName', 'vehicleNo', 'containerNo',
     'billType', 'products', 'effectiveBusinessDate', 'status', 'postingState', 'action',
   ];
   assert.deepEqual(sortedKeys(merged, keys), expected);
   expected.forEach((key, order) => assert.equal(merged[key]?.order, order));
+  // 除柜号外，其余列相对顺序与旧合并（legacy）一致（缺省 order 的列保持旧默认 index 位置）。
+  const legacy = legacyMerge('inbound', columns, saved);
+  const withoutContainer = (list: string[]) => list.filter((key) => key !== 'containerNo');
+  assert.deepEqual(withoutContainer(sortedKeys(merged, keys)), withoutContainer(sortedKeys(legacy, keys)));
   assert.equal(merged.removed, undefined);
   assert.equal(merged.ownerName?.show, true);
   assert.equal(merged.ownerName?.width, 170);
@@ -329,9 +382,17 @@ function legacyMerge<Row>(kind: ExportKind, columns: ProColumns<Row>[], saved: C
   );
 }
 
-test('kind 边界：仅 inbound/outbound 启用新归一化；其他 kind 旧行为逐项不变（D-10）', () => {
+test('kind 边界：仅 inbound/outbound 对 containerNo 自动插入；其余列与 kind 旧行为逐项不变（D-10）', () => {
   const generic = (): ProColumns<Row>[] => [col('a', 100), col('b', 120), col('c', 140)];
   const withNew = (): ProColumns<Row>[] => [col('a', 100), col('n', 130), col('b', 120), col('c', 140)];
+  const withContainer = (): ProColumns<Row>[] => [
+    col('a', 100),
+    col('vehicleNo', 140),
+    col('containerNo', 160),
+    col('b', 120),
+    col('c', 140),
+  ];
+  const containerSaved: ColumnStates = { a: { order: 1 }, vehicleNo: { order: 0 }, b: { order: 2 }, c: { order: 3 } };
   const cases: { columns: ProColumns<Row>[]; saved: ColumnStates }[] = [
     { columns: generic(), saved: {} },
     {
@@ -356,6 +417,10 @@ test('kind 边界：仅 inbound/outbound 启用新归一化；其他 kind 旧行
     for (const item of cases) {
       assert.deepEqual(mergeColumns(kind, item.columns, item.saved), legacyMerge(kind, item.columns, item.saved));
     }
+    assert.deepEqual(
+      mergeColumns(kind, withContainer(), containerSaved),
+      legacyMerge(kind, withContainer(), containerSaved),
+    );
     // 新增列（缺省 order）仍按旧的默认 index 合并，不按前驱插入/重编号。
     const added = mergeColumns(kind, withNew(), { a: { order: 1 }, b: { order: 0 }, c: { order: 2 } });
     assert.equal(added.b?.order, 0);
@@ -363,11 +428,76 @@ test('kind 边界：仅 inbound/outbound 启用新归一化；其他 kind 旧行
     assert.equal(added.n?.order, 1);
     assert.equal(added.c?.order, 2);
   }
+  // 无 containerNo 列（或柜号已有显式 order）时，入/出库与所有 kind 一样保持 legacy 列序/order。
+  for (const kind of ['inbound', 'outbound'] as const) {
+    for (const item of cases) {
+      assert.deepEqual(mergeColumns(kind, item.columns, item.saved), legacyMerge(kind, item.columns, item.saved));
+    }
+  }
   for (const kind of ['inbound', 'outbound'] as const) {
     const columns = withNew();
     const saved: ColumnStates = { a: { order: 1 }, b: { order: 0 }, c: { order: 2 } };
     const added = mergeColumns(kind, columns, saved);
-    assert.deepEqual(ordersOf(added), { b: 0, a: 1, n: 2, c: 3 });
-    assert.notDeepEqual(added, legacyMerge(kind, columns, saved));
+    assert.deepEqual(ordersOf(added), { a: 1, n: 1, b: 0, c: 2 });
+    assert.deepEqual(added, legacyMerge(kind, columns, saved));
+    // 只有 containerNo 会按默认前驱（vehicleNo）自动插入并重编号；普通缺省列 n 不被插入。
+    const withContainerResult = mergeColumns(kind, withContainer(), containerSaved);
+    assert.deepEqual(ordersOf(withContainerResult), { vehicleNo: 0, containerNo: 1, a: 2, b: 3, c: 4 });
+    const legacyContainer = legacyMerge(kind, withContainer(), containerSaved);
+    for (const key of ['a', 'vehicleNo', 'containerNo', 'b', 'c']) {
+      assert.equal(withContainerResult[key]?.show, legacyContainer[key]?.show);
+      assert.equal(withContainerResult[key]?.fixed, legacyContainer[key]?.fixed);
+      assert.equal(withContainerResult[key]?.width, legacyContainer[key]?.width);
+    }
   }
+});
+
+test('L3 E3 b6b：服务端偏好含 containerNo、缺 action 时整表与 legacy deepEqual（action 仍在右固定组末尾）', () => {
+  const columns = inboundWithExtras();
+  const keys = keysOf(columns);
+  const saved = b6bSaved();
+  const merged = mergeColumns('inbound', columns, saved);
+  const legacy = legacyMerge('inbound', columns, saved);
+  assert.deepEqual(merged, legacy);
+  assert.equal(merged.action?.order, 21);
+  assert.equal(merged.action?.show, true);
+  assert.equal(merged.action?.fixed, 'right');
+  // 右固定组列序：status → postingState → action（旧行为；修复前 action 会被插到 deliveryAddress 后）。
+  const rightFixed = keys.filter((key) => merged[key]?.fixed === 'right');
+  assert.deepEqual(sortedKeys(merged, rightFixed), ['status', 'postingState', 'action']);
+  // 未持久化的 rowNumber 与 hideInSetting 的 matchedSummary 保持 legacy 默认 order。
+  assert.equal(merged.rowNumber?.order, 0);
+  assert.equal(merged.matchedSummary?.order, 11);
+});
+
+test('L3 E3 b6b 旧偏好（不含 containerNo 且 action 未持久化）：只补柜号到车号后，其余相对顺序与 legacy 一致', () => {
+  const columns = inboundWithExtras();
+  const saved: ColumnStates = { ...b6bSaved() };
+  delete saved.containerNo;
+  const merged = mergeColumns('inbound', columns, saved);
+  const legacy = legacyMerge('inbound', columns, saved);
+  const activeKeys = keysOf(columns).filter(
+    (key) => !columns.find((column) => columnKey(column) === key)?.hideInSetting,
+  );
+  const sequenceOf = (states: ColumnStates) =>
+    [...activeKeys].sort((left, right) => (states[left]?.order ?? 0) - (states[right]?.order ?? 0));
+  const mergedSequence = sequenceOf(merged);
+  const legacySequence = sequenceOf(legacy);
+  const withoutContainer = (list: string[]) => list.filter((key) => key !== 'containerNo');
+  assert.deepEqual(withoutContainer(mergedSequence), withoutContainer(legacySequence));
+  assert.equal(mergedSequence.indexOf('containerNo'), mergedSequence.indexOf('vehicleNo') + 1);
+  assert.equal(mergedSequence[mergedSequence.length - 1], 'action');
+  assert.equal(merged.action?.show, true);
+  assert.equal(merged.action?.fixed, 'right');
+  assert.equal(merged.receiptNo?.width, 320);
+  assert.equal(merged.status?.fixed, 'right');
+  // 除柜号外的列宽/显隐/固定/相对顺序均不变，且不修改传入偏好；输出幂等。
+  for (const key of activeKeys) {
+    if (key === 'containerNo') continue;
+    assert.equal(merged[key]?.show, legacy[key]?.show);
+    assert.equal(merged[key]?.fixed, legacy[key]?.fixed);
+    assert.equal(merged[key]?.width, legacy[key]?.width);
+  }
+  assert.equal(saved.containerNo, undefined);
+  assert.deepEqual(mergeColumns('inbound', columns, merged), merged);
 });

@@ -92,7 +92,7 @@ test('B7a-3 facets count report rows using other dimensions and keep full-type r
   }
 });
 
-test('B7a-3 six drilldowns whitelist conditions, preserve basis, clip month and gate current stock', () => {
+test('B7a-3 six drilldowns whitelist conditions, preserve basis, whole-month range and gate current stock', () => {
   const params = {
     fromDay: '2026-01-10',
     toDay: '2026-03-20',
@@ -119,8 +119,10 @@ test('B7a-3 six drilldowns whitelist conditions, preserve basis, clip month and 
     assert.ok(url.searchParams.has('fromDay'));
     assert.ok(!href.includes('must-not-copy'));
   }
+  // P20 R01（f09560fa，Wave 2）：点击月份直接进入该月整月范围（fromDay=当月 1 日、toDay=月末），不与表格本期求交；
+  // 本行 period=2026-01，故覆盖入参 fromDay=2026-01-10 / toDay=2026-03-20。
   const monthly = new URL(urls[0]!, 'http://local');
-  assert.equal(monthly.searchParams.get('fromDay'), '2026-01-10');
+  assert.equal(monthly.searchParams.get('fromDay'), '2026-01-01');
   assert.equal(monthly.searchParams.get('toDay'), '2026-01-31');
   assert.match(urls[1]!, /movement=outbound/);
   assert.match(urls[1]!, /drilldown=turnover/);

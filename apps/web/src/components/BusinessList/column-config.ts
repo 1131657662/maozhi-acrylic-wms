@@ -27,37 +27,38 @@ export function completeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[
   }));
 }
 
-/** P21 §6.4：仅入/出库列表启用缺省列自动补入；其他 kind 保持既有合并行为（D-10 跨页回归）。 */
-const autoAddsMissingColumns = (kind: ExportKind): boolean => kind === 'inbound' || kind === 'outbound';
+/** P21 §6.4（L3 E3 收敛）：仅入/出库列表对新增的 containerNo 启用自动补入；其他列与其他 kind 保持既有合并行为（D-10）。 */
+const autoAddsContainerColumn = (kind: ExportKind): boolean => kind === 'inbound' || kind === 'outbound';
 
 /**
- * P21 §6.4 列顺序归一化（仅入/出库）：
- * - saved 有显式 order 的列作为固定项，按 (saved.order, 默认 index) 稳定排序；
- * - 缺省 order 的列（旧用户缺列、新列、只存宽度的旧记录）按默认顺序插入到其默认前驱之后；
- *   没有默认前驱时置于序列首部；
- * - 统一重编号 0..n-1，输出幂等；
- * - hideInSetting 列忽略 saved 且不参与重编号，其占位不干扰其他列的编号。
+ * P21 §6.4（L3 E3 收敛）：仅对新增的「柜号」列做自动插入（按默认前驱车号后）。
+ * 其余列（含 action/option 列、status/postingState 等未持久化/缺失列）不按前驱插入，
+ * 保持旧合并得到的相对顺序（旧 order = saved.order ?? 默认 index）；仅在插入柜号后统一重编号 0..n-1。
+ * saved 已显式给出柜号 order（新偏好/保存视图/默认视图）时不调整，原样返回旧合并结果。
+ * hideInSetting 列忽略 saved 且不参与重编号，其占位不干扰其他列的编号。
  */
-function autoAddOrders<Row>(columns: ProColumns<Row>[], saved: ColumnStates): Map<string, number> {
+function autoAddContainerNoOrders<Row>(
+  columns: ProColumns<Row>[],
+  merged: ColumnStates,
+  saved: ColumnStates,
+): Map<string, number> | null {
+  if (typeof saved.containerNo?.order === 'number') return null;
   const entries = columns
     .map((column, index) => ({ key: columnKey(column), index, hideInSetting: Boolean(column.hideInSetting) }))
     .filter((entry) => !entry.hideInSetting);
-  const anchored = entries
-    .filter((entry) => typeof saved[entry.key]?.order === 'number')
-    .sort((left, right) => saved[left.key]!.order! - saved[right.key]!.order! || left.index - right.index);
-  const sequence = anchored.map((entry) => entry.key);
-  const placed = new Set(sequence);
-  for (let position = 0; position < entries.length; position += 1) {
-    const entry = entries[position]!;
-    if (placed.has(entry.key)) continue;
-    const previous = position > 0 ? entries[position - 1]!.key : null;
-    const after = previous === null ? -1 : sequence.indexOf(previous);
-    if (after >= 0) sequence.splice(after + 1, 0, entry.key);
-    else if (previous === null) sequence.unshift(entry.key);
-    else sequence.push(entry.key);
-    placed.add(entry.key);
-  }
-  return new Map(sequence.map((key, order) => [key, order]));
+  const target = entries.findIndex((entry) => entry.key === 'containerNo');
+  if (target < 0) return null;
+  const legacyOrder = (entry: (typeof entries)[number]) => merged[entry.key]?.order ?? entry.index;
+  const sequence = entries
+    .slice()
+    .sort((left, right) => legacyOrder(left) - legacyOrder(right) || left.index - right.index)
+    .map((entry) => entry.key);
+  const predecessor = target > 0 ? entries[target - 1]!.key : null;
+  const rest = sequence.filter((key) => key !== 'containerNo');
+  const after = predecessor === null ? -1 : rest.indexOf(predecessor);
+  if (after >= 0) rest.splice(after + 1, 0, 'containerNo');
+  else rest.unshift('containerNo');
+  return new Map(rest.map((key, order) => [key, order]));
 }
 
 export function mergeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[], saved: ColumnStates): ColumnStates {
@@ -90,8 +91,9 @@ export function mergeColumns<Row>(kind: ExportKind, columns: ProColumns<Row>[], 
       ];
     }),
   );
-  if (!autoAddsMissingColumns(kind)) return merged;
-  const orders = autoAddOrders(columns, saved);
+  if (!autoAddsContainerColumn(kind)) return merged;
+  const orders = autoAddContainerNoOrders(columns, merged, saved);
+  if (!orders) return merged;
   return Object.fromEntries(
     Object.entries(merged).map(([key, state]) => {
       const order = orders.get(key);

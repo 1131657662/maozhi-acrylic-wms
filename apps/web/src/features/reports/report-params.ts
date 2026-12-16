@@ -379,3 +379,25 @@ export function normalizeReportState(kind: ReportPageKind, input: ListParams): N
 
   return { params, patch, notices: uniqueNotices(notices) };
 }
+
+/**
+ * 挂载/入参归一化写回的目标 URL（仅非默认视图态；默认视图态由 ignoreConditions 处理）。
+ * 计算口径与 BusinessList `useListState.change(patch)` 非默认态一致（合并当前生效参数、
+ * `status` 以外空值整键去掉、URL 未显式带排序且 patch 未指定时不写默认排序），但调用方必须
+ * 用 `setSearch(target, { replace: true })` 替换当前历史项，不新增历史项；正常用户筛选/
+ * 翻页/重置仍走 `state.change`/`searchFor`（保持原有 push 与返回语义）。
+ */
+export function normalizedReportWriteTarget(
+  params: ListParams,
+  search: URLSearchParams,
+  patch: ListParams,
+  defaultActive: boolean,
+): URLSearchParams | null {
+  if (defaultActive || !Object.keys(patch).length) return null;
+  const next: ListParams = { ...params, ...patch };
+  if (!search.has('sortBy') && !('sortBy' in patch)) {
+    delete next.sortBy;
+    if (!search.has('direction') && !('direction' in patch)) delete next.direction;
+  }
+  return new URLSearchParams(Object.entries(next).filter(([key, value]) => key === 'status' || value !== ''));
+}

@@ -39,8 +39,9 @@ export async function assertDetailGeometry(page: Page, parent: string, width: nu
   const count = await box(badge.locator('sup'));
   expect(count.x + count.width / 2).toBeGreaterThanOrEqual(bell.x + bell.width - 3);
   expect(count.y + count.height / 2).toBeLessThanOrEqual(bell.y + 3);
-  // P8-D：入库摘要改为 6 项（缺失项不渲染），该夹具可见 4 项；出库仍为 3 项发货指标。
-  await equalColumns(page.locator('.object-facts dl').last(), parent === '入库记录' ? 4 : 3);
+  // P8-D：入库摘要为 6 项（缺失项不渲染）；P21 在车号后新增柜号（空值为 —、不过滤），该夹具可见 5 项。
+  // 出库 `.object-facts` 末尾 dl 仍为 3 项发货指标（车号/柜号摘要位于前一个 facts dl，不在此计数内）。
+  await equalColumns(page.locator('.object-facts dl').last(), parent === '入库记录' ? 5 : 3);
   if (parent === '入库记录') {
     await expect(page.getByTestId('object-audit-timeline')).toContainText('暂无操作记录');
     const crumb = await box(page.locator('.app-header-breadcrumbs > :first-child'));

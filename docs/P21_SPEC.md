@@ -23,7 +23,7 @@
 5. **表单**：入库/出库的柜号从「补充信息」移到车号旁常驻；补充信息删除重复柜号输入、摘要提示与自动展开触发；草稿/回填保留，新建空白与复制历史入库清空；出库确认弹窗与趟次/换车弹窗车号与柜号相邻，首趟/新趟默认值按 §5 规则；出库新建/编辑按确认书只保留「收货人」，移除 owner 侧重复的「送货人」输入（D2）。
 6. **车号文案统一**：入库/出库单据的表单、列表、预览、详情、发货记录、趟次、筛选、导出与报表明细扩展列统一显示「车号」；内部字段 `vehicleNo` 不改名；车辆主数据档案页面仍称「车牌」（档案对象本身），不被本批改名。
 7. **列表**：入库/出库各新增独立「柜号」列（键 `containerNo`，屏幕默认宽 160，紧随车号列（车号 140）之后；默认显示、不强制冻结；可调宽/调序/固定/显隐/偏好/导出）。出库车号与柜号单元格支持多趟摘要 + 完整查看：`tripVehicleSummary`/`tripContainerSummary` 由共享纯函数生成，悬停/聚焦/点击用 `trips[]` 展示逐趟对应（含状态），不配错、不只展示最后趟、不隐藏；摘要口径与空值规则见 §6（D1）。
-8. **已有列设置/默认视图**：不改列 key、`WEB_LIST_VIEW_SCHEMA_VERSION`、`b6b-list-views`/`b6b-list-default-view`/`list-preferences` 结构；在 `mergeColumns` 以「显式 order 稳定排序 + 缺省新列按默认前驱插入 + 重编号」自动补入柜号列并保留用户原有列宽/顺序/固定/显隐；旧保存视图与默认视图走同一合并，不要求用户重置（D1/D6 关联；实现细节 §6.4）。不新增/改变筛选控件拖动手柄或个人筛选宽度偏好保存。
+8. **已有列设置/默认视图**：不改列 key、`WEB_LIST_VIEW_SCHEMA_VERSION`、`b6b-list-views`/`b6b-list-default-view`/`list-preferences` 结构；在 `mergeColumns` **仅对缺失 order 的 `containerNo` 按默认前驱（车号）插入并重编号 active 列**（已有 `containerNo.order` 时整体原样 legacy；其他缺省列保持 legacy 相对顺序/位置；`hideInSetting` 不参与重编号）自动补入柜号列并保留用户原有列宽/顺序/固定/显隐；旧保存视图与默认视图走同一合并，不要求用户重置（D1/D6 关联；实现细节 §6.4）。不新增/改变筛选控件拖动手柄或个人筛选宽度偏好保存。
 9. **搜索与筛选（B）**：顶部 `keyword` 匹配单号 + 柜号；高级筛选新增独立 `containerNo`（包含匹配，完整/部分均可）；出库匹配计划柜号 OR **任意趟次**柜号（含已取消趟）。用 `EXISTS` 子查询，不 JOIN、不倍增；多趟命中同一单只出现一次，`total`/`summary`/`statusCounts`/导出不重复；`matchedTotals` 仅在商品反查组合（`productCodes` + `productMode`）响应中返回，普通 `keyword`/`containerNo` 查询不返回该字段。UI 补齐回填、chips、URL、保存视图/默认视图 `KIND_KEYS`。
 10. **导出**：导出列沿用当前**可见列**（**基线实现已是可见列导出**，柜号列可见才导出，列设置隐藏即不导出；P8「导出仍含完整字段」为陈旧文本，本批仅做文档对齐，不改现有行为/测试；**D6 已确认（2026-12-17）：维持既有可见列导出 + 多趟完整文本/屏显差异**）。出库多趟仍**一张订单一行**，数量/重量只累计一次；车号/柜号单元格按**有效趟次**的趟次编号展开完整对应文本（例：`第1趟 浙B23456；第2趟 浙A11111`、`第1趟 TGHU7654321；第2趟 —`）；空值 `—`；历史多趟全空柜号也按各有效趟 `第N趟 —` 列出（单有效趟才为 `—`，无有效趟才回退计划值/`—`）；`matched_lines` 固定字段不变。
 11. **本批范围 A+B 同批统一验收；C 后续**：打印模板、计费/费用快照/按柜收费、完整更正/留痕机制不做（计费预留用户未定，明确不设计、不实施）；**A+B 已实现（W1/W2，最终 HEAD `48397fd8`，产品/测试字节 `a557b326`）；C/计费/两组未做；未最终验收。**
@@ -471,14 +471,13 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 1. **不改**：列 key 格式、既有列 key（`vehicleNo` 等）、`listPreferenceColumnsSchema`、`WEB_LIST_VIEW_SCHEMA_VERSION`、`b6b-list-views:${identity}:${kind}:v1`、`b6b-list-default-view:${identity}:${kind}:v1`、服务端 `list-preferences` 表/结构/存储规则、`serverColumns` 只发 `listFields` 内 key 的规则。新列 key 为 `containerNo`；`serverColumns`/`knownColumns` 随 `listFields` 自动接受。
 2. **显式列定义**：入库/出库页面列定义必须显式包含新 `containerNo` 列（`completeColumns` 只自动补 `defaultHidden` 缺列，不能依赖它）。新列默认：`show: true`、`fixed: undefined`（不强制冻结）、`width: 160`、默认顺序在 `vehicleNo` 之后。
 3. **合并算法**（**仅 `kind === 'inbound' || kind === 'outbound'` 启用**；`audit`/`stock`/6 张报表等其他 kind 保持现有 `mergeColumns` 行为不变；纯函数实现并可单测）：
-   - 范围：仅入/出库 kind 应用下述归一化；`kind` 边界必须有单测；其他 kind 的旧偏好（完整 order/部分 order/仅宽度）列序/宽度/固定/显隐必须与改动前一致（跨页回归见 `P21_ACCEPTANCE` D-10）。不得为入/出库方便改动其他页面默认列序。
-   - 取当前页面 `all` 列（含隐藏列/操作列等）的默认顺序；
-   - 对每个 key：若 saved 有显式 `order`，作为已固定项按 `(saved.order, 默认 index)` 稳定排序；若没有显式 order（旧用户缺列、新列、只存宽度的旧记录），按默认顺序插入到其**默认前驱**之后（前驱若也缺省先按默认顺序处理）；前驱不存在按默认首/末处理；
-   - 得到新序列后统一重编号 `order = 0..n-1`；只改变内部整数，不改变用户可见的既有列相对顺序、列宽、固定、显隐；输出幂等；
-   - `hideInSetting` 列仍按现有规则忽略 saved（但占位/编号不干扰其他列）；旧 saved 含已删除 key 不进入序列；
-   - 新列默认 visible；如果用户此前把前驱列隐藏/固定/改宽，新列仍按默认插入（不自动跟随前驱显隐/固定）；用户之后可自行调整并保存。
-   - 旧 saved 有完整 order 0..n-1 时，插入后其他列数值可能整体后移，用户不可见；单测以相对顺序断言，不要求旧绝对数字不变。
-4. **应用路径**：入/出库 kind 的服务端偏好读取、保存视图 `applyColumns`、默认视图 overlay、`resetWidth/resetWidths/resetAll` 均走同一 `mergeColumns`（新归一化仅在该 kind 内生效）；其他 kind 继续原逻辑。旧保存视图/默认视图无需重置即可看到柜号列且保留列宽/顺序/固定/显隐；不修改本地旧视图存储内容（除非用户主动保存）。不自动写服务端偏好；下一次用户改列/保存才持久化。
+   - 范围：仅入/出库 kind 应用下述规则（仅 `containerNo` 自动插入，其他缺省列保持 legacy）；`kind` 边界必须有单测；其他 kind 的旧偏好（完整 order/部分 order/仅宽度）列序/宽度/固定/显隐必须与改动前一致（跨页回归见 `P21_ACCEPTANCE` D-10）。不得为入/出库方便改动其他页面默认列序。
+   - **仅 `containerNo` 自动插入（T46-F-01；t42 冻结）**：若 saved 中**已有显式 `containerNo.order`（数字）**→ 直接返回 legacy 合并原样（**不再调整 action/status/postingState 等任何其他列**，也不重编号）；否则仅对缺失 order 的 `containerNo` 执行下述插入/重编号。
+   - 取默认顺序（**不含 `hideInSetting` 列**）确定 `containerNo` 的**默认前驱**（当前入/出库为 `vehicleNo`；无前驱按默认首/末处理）；用 `saved.order ?? 默认 index` 以 `(order, index)` 稳定排序还原旧/legacy 相对序列，去掉 `containerNo` 后将其插入到该序列中默认前驱之后（找不到前驱按默认首/末处理）；**其余缺省列（action/option、status/postingState 等）不做前驱插入，保持 legacy 相对顺序与位置**。
+   - 仅对 active 列（非 `hideInSetting`）统一重编号 `order = 0..n-1`；`hideInSetting` 列不参与重编号、仍按现有规则忽略 saved 并保持默认状态/默认 order；只改变内部整数，不改变用户可见的既有列相对顺序、列宽、固定、显隐；不修改传入的 `saved` 对象；输出幂等（首次输出已含 `containerNo.order`，再次合并走 legacy）。
+   - 旧 saved 含已删除 key 不进入序列；新列默认 visible、不强制冻结、宽 160；如果用户此前把前驱列隐藏/固定/改宽，`containerNo` 仍按默认插入（不自动跟随前驱显隐/固定）；用户之后可自行调整并保存。
+   - 旧 saved 有完整 order 0..n-1 时，仅插入 `containerNo` 并重编号 active 列；其他列相对顺序不变、数值可能整体后移（用户不可见）；单测以相对顺序断言，不要求旧绝对数字不变。既有边界（T46-F-03）：active 列重编号 `0..n-1` 与 `hideInSetting` 列保留默认 order 极端情况下可能同号（自 P21 t16 起存在，t42 未新增/未恶化）；ProTable 同号时按配置顺序稳定排序，当前可见相对顺序未变；若未来要求严格隔离编号另立规则/测试，不阻断本批。
+4. **应用路径**：入/出库 kind 的服务端偏好读取、保存视图 `applyColumns`、默认视图 overlay、`resetWidth/resetWidths/resetAll` 均走同一 `mergeColumns`（仅 `containerNo` 自动插入规则在该 kind 内生效）；其他 kind 继续原逻辑。旧保存视图/默认视图无需重置即可看到柜号列且保留列宽/顺序/固定/显隐；不修改本地旧视图存储内容（除非用户主动保存）。不自动写服务端偏好；下一次用户改列/保存才持久化。
 5. **默认视图/保存视图接受条件**：`view-entry.ts` 的 `KIND_KEYS.inbound/outbound` 加入 `containerNo`（否则保存/默认视图含柜号筛选会被判失效）；列设置合并按上面规则；不改 `viewToken`/schema。
 6. **默认视图失效规则不变**：旧视图缺新列不视为失效；应用后自动补入；`containerNo` 新筛选键被接受；未知参数仍按既有规则处理。旧 URL 无 `containerNo` 正常。
 
@@ -724,7 +723,7 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 - T-07 确认弹窗可编辑本趟柜号（undefined 保持、null/空清空、非空覆盖）；车号仍必须与趟次一致，换车走既有换车；这是「每趟确认发货时保存实际车号/柜号」的落点（T2 R-07）。**当前趟柜号的主要 UI 编辑入口统一为确认弹窗；P21 不为 `PATCH` 仅柜号新增独立按钮/主操作；`PATCH` 仅柜号保留为 API 契约能力（不要求 Web 调用）；见 T-17。**
 - T-08 空值口径：柜号界面/导出 `—`（`listCellText` 特判），其他字段既有 `-`/「历史未记录」不改；T2 R-11。
 - T-09 **保持基线已有的可见列导出**（`list-export.tsx:27-34`、`web-exports.spec.ts:148-171`；P8 文本陈旧仅文档对齐，非本批行为变更）+ 复用同一读模型/`trips[]`/共享 helper；`matched_lines` 不变；`rowToken`/`viewToken` 柜号变化触发 409 属正确行为（T2 R-17）。
-- T-10 列自动补入算法按 §6.4 **且仅 `kind === 'inbound' || kind === 'outbound'` 启用**；其他 kind 不改行为，须做跨页旧偏好回归；不改 key/schemaVersion/`list-preferences` 结构；`completeColumns` 不依赖；旧偏好/旧查看视图必须测试；不自动写服务端偏好。
+- T-10 列自动补入算法按 §6.4：**仅 `containerNo` 缺失 order 时按默认前驱（车号）插入并重编号 active 列**；其他缺省列（action/option、status/postingState 等）保持 legacy 相对顺序/位置；已有 `containerNo.order` 时整体原样 legacy（不再调整 action 等）；`hideInSetting` 不参与重编号；**仅 `kind === 'inbound' || kind === 'outbound'` 启用**；其他 kind 不改行为，须做跨页旧偏好回归；不改 key/schemaVersion/`list-preferences` 结构；`completeColumns` 不依赖；旧偏好/旧查看视图必须测试；不自动写服务端偏好。
 - T-11 本轮不改报表/对账/月单的柜号取值（出库报表仍计划柜号）；不改库存写链/权限/角色/路由/端侧；不新增 UI 库/字体。
 - T-12 `trip-summaries` 保持旧语义，不用于多趟柜号；完整查看只依赖 `trips[]`。
 - T-13 搜索含取消趟、使用 `EXISTS`（不 JOIN）只匹配、`p61Ready` 为门；`total`/`summary`/`statusCounts`/导出不重复；`matchedTotals` 仅 `productCodes`（+`productMode`）组合时返回并断言，普通查询不返回该字段属正常。
