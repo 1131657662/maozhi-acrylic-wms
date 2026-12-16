@@ -190,6 +190,21 @@ test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持�
   await expect(layerDropdown).toHaveCount(1);
   const layerOption = layerDropdown.locator('.ant-select-item-option').filter({ hasText: '件重桶层' });
   await expect(layerOption).toBeVisible();
+  // 等待 antd 下拉入场动画真正结束（ant-slide-up-appear/enter 类已移除且无运行中的动画），
+  // 避免点击落在动画中的选项上只获得 active 而不触发选中（T113-F-01）。
+  await expect
+    .poll(
+      () =>
+        layerDropdown.evaluate((el) => {
+          const classes = typeof el.className === 'string' ? el.className : '';
+          const moving = el
+            .getAnimations({ subtree: true })
+            .some((animation) => animation.pending || animation.playState === 'running');
+          return !/ant-slide-up-(appear|enter)/.test(classes) && !moving;
+        }),
+      { message: '库存层下拉入场动画尚未结束', timeout: 10000 },
+    )
+    .toBe(true);
   const layerRequest = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith('/web/stock/journal') &&
