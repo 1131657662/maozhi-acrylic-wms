@@ -495,11 +495,12 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 
 ### 6.6 详情（入库/出库）
 
-- **入库详情顶部摘要**：在「车号」后常驻新增「柜号」；即使为空也显示 `—`（`—` 不属于缺失过滤掉的 `missing`）；长柜号 >40 字符沿用 `OverflowText` 悬停/键盘完整查看，≤40 可换行；原「单据信息」中既有柜号保留（与车号同样摘要+完整字段双处，允许；如后续去重另定，本批不删）。摘要项数增加会影响 `object-facts` 几何/首屏，实施后按既有阈值复测（§10/`P21_ACCEPTANCE`）。
+- **入库详情顶部摘要**：在「车号」后常驻新增「柜号」；即使为空也显示 `—`（`—` 不属于缺失过滤掉的 `missing`）；**1440 档**长柜号 >40 字符沿用 `OverflowText` 悬停/键盘完整查看，≤40 可换行；原「单据信息」中既有柜号保留（与车号同样摘要+完整字段双处，允许；如后续去重另定，本批不删）。摘要项数增加会影响 `object-facts` 几何/首屏，实施后按既有阈值复测（§10/`P21_ACCEPTANCE`）；**≤1280 档紧凑策略见下**。
 - **出库详情顶部摘要**：在「车号」后常驻新增「柜号」；车号标签统一「车号」（`objectCopy`）；值按 §6.2 摘要 helper（优先当前趟/全部趟次数据；无有效趟回退表头计划柜号，有效趟但无柜号显示 `—`，不把计划值当实际）；多趟时展示摘要，完整对应在「趟次记录」（页面已有）或同一 helper 的完整查看（不新增页面/不新增写操作）；空 `—`。`object-sections` 的「单据信息」保留完整字段，并把计划柜号标签明确为「计划柜号」；各趟柜号在「趟次记录」按趟显示。
 - **详情「单据信息」空柜号定向渲染 `—`（不改共享 helper）**：入库 `detail-information.tsx` 对 `containerNo` 字段绕过 `detailValue`，渲染 `value || '—'`；出库 `object-sections.tsx` 对 `containerNo`（标签「计划柜号」）的 `dd` 渲染 `value || '—'`；其他字段继续走 `detailValue`/`text.missing`。**不修改共享 `snapshotText`/`detailValue`/`text.missing`**；`apps/api/tests/document-extra-fields-display.test.ts:63` 的 `snapshotText(containerNo)='历史未记录'` 保留（默认不改为共享行为；若实现确需改共享 helper，须单独评审并同步该测试与所有调用方，不能静默变更）。
 - 详情不新增写操作；唯一吸底主操作、危险动作「更多」分层、只读/终态规则不变；加载/错误状态不得显示假值。
 - 顶部摘要项数增加（入库约 6→7 项、出库 7 项含柜号）须复核 1440/1280 长名称换行、摘要高度/首屏阈值（`object-facts` ≤90、`OUTBOUND_OBJECT` foot/actions 等）；不缩字号、不隐藏字段；如超阈值优先 token 间距/换行/布局微调，不改验收阈值（D3）。
+- **顶部摘要紧凑策略（≤1280；T8 review-t35 F-01 / T9 t37 接受）**：`FactValue`（入库 `inbound/detail-facts.tsx`、出库 `outbound/shipment-metrics.tsx`；`useCompactFacts` 仅按 `(max-width: 1280px)` 媒体查询切换）在 **≤1280 档对值长度 >16 字符**使用既有 `OverflowText`（单行省略 + hover/键盘焦点完整 Tooltip + Esc 关闭 + aria-describedby）；**1440 档仍为 >40 字符使用 `OverflowText`、≤40 完整换行**。阈值按**字符长度**（非可视宽度）；**仅 ≤1280 媒体查询生效，1281–1439 档未单独实测**（T9 t37 R-03 边界观察，不写成已覆盖）。**`object-facts` ≤90 阈值不变；不缩字号、不隐藏字段、不改变字段标签/项数**；T9 t37 实测 1280/1440 入库 76/76px、出库 90/90px（64 字符 76/76、空 `—` 76、长 CJK 90/90）；1280 省略项 focus Tooltip 全文/Esc/aria、1440 20/19 字符无 `.ellipsis`。
 
 ### 6.7 发货记录与趟次记录
 
