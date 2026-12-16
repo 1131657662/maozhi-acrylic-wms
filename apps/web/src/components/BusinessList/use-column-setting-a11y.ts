@@ -6,9 +6,15 @@ const COLUMN_RESET_LINK_SELECTOR = '.ant-pro-table-column-setting-action-rest-bu
 const FOCUSABLE_SELECTOR =
   `input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"]), ${COLUMN_RESET_LINK_SELECTOR}`;
 
-/** 可见的 ProTable 列设置弹层（关闭动画/隐藏态不计）。 */
+/** 关闭动画中的弹层已不再算「打开」：antd/rc-motion 在 leave 阶段加 `*-leave*` 类，动画结束才加 hidden 类。 */
+function isLeavingOverlay(node: HTMLElement): boolean {
+  return Array.from(node.classList).some((name) => /(?:^|-)leave(?:-|$)/.test(name));
+}
+
+/** 可见且真正打开的 ProTable 列设置弹层（隐藏态与关闭动画/leave 阶段不计）。 */
 function activeColumnSettingOverlay(): HTMLElement | undefined {
   return Array.from(document.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)).find((node) => {
+    if (isLeavingOverlay(node)) return false;
     const rect = node.getBoundingClientRect();
     const style = window.getComputedStyle(node);
     return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
@@ -76,15 +82,13 @@ export function useColumnSettingA11y(triggerRef: RefObject<HTMLButtonElement | n
         return;
       }
       if (overlay !== ownedOverlay) return;
-      prepareOverlayControls(overlay);
       const active = document.activeElement as HTMLElement | null;
+      // 只有焦点确实在弹层内时才接管键盘：关闭动画中/已隐藏/焦点在视图菜单等其他控件时
+      // 不拦截事件、不 preventDefault/stopPropagation、不合成 click、不移动焦点（FL-05）。
+      if (!active || !overlay.contains(active)) return;
+      prepareOverlayControls(overlay);
       // T12-F-01：Enter/Space 激活弹层内被补语义的「重置」入口（无 href 的 a 原生不响应键盘）。
-      if (
-        (event.key === 'Enter' || event.key === ' ') &&
-        active &&
-        overlay.contains(active) &&
-        active.matches(COLUMN_RESET_LINK_SELECTOR)
-      ) {
+      if ((event.key === 'Enter' || event.key === ' ') && active.matches(COLUMN_RESET_LINK_SELECTOR)) {
         event.preventDefault();
         event.stopPropagation();
         active.click();
