@@ -145,14 +145,21 @@ function stockRow(page: import('@playwright/test').Page, prefix: string, index: 
 }
 
 async function chooseProduct(page: import('@playwright/test').Page, text: string) {
-  const scope = page.getByTestId('list-filters');
-  const input = scope.getByLabel('商品', { exact: true });
+  // P20 V03：商品单选已移入「高级筛选」抽屉（主行仅保留隐藏 productCode）；按当前实现路径选择并应用。
+  await page.getByTestId('stock-advanced-open').click();
+  const advanced = page.getByTestId('stock-advanced-filters');
+  await expect(advanced).toBeVisible();
+  const input = advanced.getByLabel('商品', { exact: true });
   await input.click();
   await input.fill(text);
   const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
   await expect(option).toBeVisible();
   await option.click();
-  await page.keyboard.press('Escape');
+  await expect(advanced.locator('.ant-select-content').filter({ hasText: text })).toBeVisible();
+  const applied = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/web/lists/stock');
+  await page.getByTestId('stock-advanced-apply').click();
+  await applied;
+  await expect(advanced).toBeHidden();
 }
 
 async function seedStockRows(db: Database, count: number) {
