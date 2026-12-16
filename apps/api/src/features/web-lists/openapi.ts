@@ -31,7 +31,7 @@ export const webListOperations: Operation[] = [
     method: 'get',
     path: '/web/lists/inbound',
     summary:
-      'Web 入库分页；登记时间、原始状态与入账状态独立筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts',
+      'Web 入库分页；登记时间、原始状态与入账状态独立筛选；P21 keyword 匹配单号或表头柜号、新增 containerNo 包含筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts',
     query: webInboundQuerySchema,
     response: webInboundListSchema,
     channel: 'web',
@@ -39,7 +39,8 @@ export const webListOperations: Operation[] = [
   {
     method: 'get',
     path: '/web/lists/outbound',
-    summary: 'Web 出库分页；计划与扫码实绩分别汇总；返回全量 summary/statusCounts 与未知状态计数',
+    summary:
+      'Web 出库分页；计划与扫码实绩分别汇总；P21 行带全部 trips[]（含取消，逐趟车号/柜号）与 tripVehicleSummary/tripContainerSummary（有效趟次=非取消、去重计数）；keyword 匹配单号/计划柜号/任意趟柜号，containerNo 包含筛选（EXISTS 去重）；返回全量 summary/statusCounts 与未知状态计数',
     query: webOutboundQuerySchema,
     response: webOutboundListSchema,
     channel: 'web',

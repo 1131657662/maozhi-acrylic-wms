@@ -3,6 +3,7 @@ import { inventoryScopeResult } from './inventory-scope.ts';
 import { inboundReceiptSchema } from './inbound.ts';
 import { auditRowSchema, auditDetailSchema, auditStatisticsSchema } from './audit.ts';
 import { stockAgingSchema } from './stock-aging.ts';
+import { outboundTripBriefSchema } from './outbound-trips.ts';
 
 const integer = z.number().int().safe();
 export const webMatchedLineSchema = z.strictObject({
@@ -38,7 +39,14 @@ export const webOutboundRowSchema = z.strictObject({
   id: z.string(),
   orderNo: z.string(),
   billType: z.enum(['sales', 'sample', 'return', 'other']).nullable(),
+  /** 计划柜号（表头 outbound_orders.container_no；兼容旧消费者，非趟次汇总）。 */
   containerNo: z.string().nullable(),
+  /** P21：该单全部趟次（含取消/当前），按 tripNo 升序逐趟对象配对；旧库未 053 为空数组。 */
+  trips: z.array(outboundTripBriefSchema).default([]),
+  /** P21：有效趟次（非取消）车号摘要：`首值 等N辆`；无有效趟 null（调用方回退表头车号）；有效趟均无值 `—`。 */
+  tripVehicleSummary: z.string().nullable().default(null),
+  /** P21：有效趟次（非取消）柜号摘要：`首值 等N个`；无有效趟 null（回退计划柜号）；有效趟均无柜号 `—`。 */
+  tripContainerSummary: z.string().nullable().default(null),
   products: z.array(z.string()),
   productModels: z.array(z.string()),
   customerName: z.string(),

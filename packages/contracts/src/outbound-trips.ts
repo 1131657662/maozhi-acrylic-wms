@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { plateSchema } from './vehicles.ts';
 import { businessDateSchema } from './business-date.ts';
+import { DOCUMENT_EXTRA_LIMITS } from './document-types.ts';
 import {
   OUTBOUND_ACTUAL_MAX_GRAMS,
   OUTBOUND_ACTUAL_MAX_PACKAGES,
@@ -17,6 +18,20 @@ export const tripStatusLabels: Record<TripStatus, string> = {
   confirmed: '已确认',
   cancelled: '已取消',
 };
+
+/** P21 柜号输入（选填、trim、≤64；空串由服务端归一为 null）。 */
+export const containerNoInputSchema = z
+  .string()
+  .trim()
+  .max(DOCUMENT_EXTRA_LIMITS.containerNo)
+  .nullable()
+  .optional();
+/** 柜号归一：去首尾空格；空/纯空白/null → null（不存储空字符串）。 */
+export function normalizeContainerNo(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
 
 const tripQuantity = {
   actualPackages: z.number().int().nonnegative().max(OUTBOUND_ACTUAL_MAX_PACKAGES).nullable().default(null),
@@ -43,16 +58,30 @@ export const tripStartInputSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
   vehicleNo: plateSchema.optional(),
+  /** P21：显式 null/空表示不带入计划柜号；未传时首趟仅在 061 可用时取计划柜号。 */
+  containerNo: containerNoInputSchema,
 });
 export type TripStartInput = z.infer<typeof tripStartInputSchema>;
 
-export const tripSaveInputSchema = z.strictObject({
-  revision: z.number().int().nonnegative(),
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
-  /** weight_pending = 整趟保存待补重量；loading = 继续编辑。 */
-  status: z.enum(['loading', 'weight_pending']).optional(),
-  lines: z.array(tripLineInputSchema).min(1).max(OUTBOUND_MAX_LINES),
-});
+export const tripSaveInputSchema = z
+  .strictObject({
+    revision: z.number().int().nonnegative(),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    /** weight_pending = 整趟保存待补重量；loading = 继续编辑；提交 status 时必须同时提交 lines。 */
+    status: z.enum(['loading', 'weight_pending']).optional(),
+    /** P21：可缺省（仅改柜号）；出现时仍至少 1 行。 */
+    lines: z.array(tripLineInputSchema).min(1).max(OUTBOUND_MAX_LINES).optional(),
+    /** P21：未传保持；null/空清空；非空 trim 后保存。 */
+    containerNo: containerNoInputSchema,
+  })
+  .refine((value) => value.lines !== undefined || value.containerNo !== undefined, {
+    message: '至少提交 lines 或 containerNo 之一',
+    path: ['lines'],
+  })
+  .refine((value) => value.status === undefined || value.lines !== undefined, {
+    message: '提交 status 时必须同时提交 lines',
+    path: ['status'],
+  });
 export type TripSaveInput = z.infer<typeof tripSaveInputSchema>;
 
 export const tripCancelInputSchema = z.strictObject({
@@ -65,6 +94,8 @@ export const tripVehicleInputSchema = z.strictObject({
   digest: z.string().regex(/^[a-f0-9]{64}$/),
   vehicleNo: plateSchema,
   reason: z.string().trim().max(500).nullable().optional(),
+  /** P21：换车后的新趟柜号；未传/空 → null，不继承旧趟/计划。 */
+  containerNo: containerNoInputSchema,
 });
 export const tripParamsSchema = z.object({
   id: z.string().min(1).max(80),
@@ -77,6 +108,7 @@ export const tripSchema = z.object({
   tripNo: z.number().int().positive(),
   status: tripStatusSchema,
   vehicleNo: z.string(),
+  containerNo: z.string().nullable().default(null),
   vehicleId: z.uuid().nullable(),
   businessDate: z.string().nullable(),
   openedBy: z.string(),
@@ -97,6 +129,8 @@ export const tripListSchema = z.object({
   nextTripNo: z.number().int().positive(),
   revision: z.number().int(),
   digest: z.string(),
+  /** P21：当前库是否已应用 061（trip container_no 可写）；旧库/旧响应为 false，Web 据此避免旧库预填计划柜号。 */
+  containerReady: z.boolean().default(false),
 });
 export type TripList = z.infer<typeof tripListSchema>;
 
@@ -187,3 +221,67 @@ export const tripSummarySchema = z.object({
 export type TripSummary = z.infer<typeof tripSummarySchema>;
 export const tripSummaryListSchema = z.object({ items: z.array(tripSummarySchema) });
 export const tripSummaryQuerySchema = z.strictObject({ ids: z.string().trim().min(1).max(8000) });
+
+/** P21：出库列表行 `trips[]` 的逐趟对象（含取消/当前趟；按 tripNo 升序返回）。 */
+export const outboundTripBriefSchema = z.strictObject({
+  tripNo: z.number().int().positive(),
+  status: tripStatusSchema,
+  vehicleNo: z.string(),
+  containerNo: z.string().nullable(),
+});
+export type OutboundTripBrief = z.infer<typeof outboundTripBriefSchema>;
+
+export interface OutboundTripSummary {
+  hasEffectiveTrips: boolean;
+  vehicleSummary: string | null;
+  containerSummary: string | null;
+}
+
+/**
+ * P21 D1 摘要（API 行、Web 列/Popover/预览/详情共用的唯一算法）：
+ * 有效趟次 = 非取消（loading/weight_pending/confirmed）；按 tripNo 升序、仅统计去重后的非空不同值；
+ * 无有效趟 → 两个摘要均 null（调用方回退表头值）；有有效趟但无某字段值 → `—`。
+ */
+export function summarizeOutboundTrips(trips: readonly OutboundTripBrief[]): OutboundTripSummary {
+  const effective = [...trips].filter((trip) => trip.status !== 'cancelled').sort((a, b) => a.tripNo - b.tripNo);
+  if (!effective.length) return { hasEffectiveTrips: false, vehicleSummary: null, containerSummary: null };
+  const distinct = (values: Array<string | null | undefined>): string[] => {
+    const result: string[] = [];
+    for (const value of values) {
+      const text = value == null ? '' : String(value);
+      if (!text.trim() || result.includes(text)) continue;
+      result.push(text);
+    }
+    return result;
+  };
+  const summary = (values: string[], unit: '辆' | '个'): string =>
+    values.length === 0 ? '—' : values.length === 1 ? values[0]! : `${values[0]} 等${values.length}${unit}`;
+  return {
+    hasEffectiveTrips: true,
+    vehicleSummary: summary(distinct(effective.map((trip) => trip.vehicleNo)), '辆'),
+    containerSummary: summary(distinct(effective.map((trip) => trip.containerNo)), '个'),
+  };
+}
+
+/**
+ * P21 出库车号/柜号完整对应文本（导出/单元格共用）：
+ * 无有效趟 → 表头回退值（空 `—`）；1 个有效趟 → 该趟值（无前缀）；>1 → 按 tripNo 逐趟 `第N趟 值` 以 `；` 连接，
+ * 即使同值/全空也逐趟列出；取消趟不进入该文本；空值统一 `—`。
+ */
+export function outboundTripFieldText(
+  trips: readonly OutboundTripBrief[] | null | undefined,
+  fallback: string | null | undefined,
+  field: 'vehicleNo' | 'containerNo',
+): string {
+  const value = (raw: string | null | undefined): string => {
+    if (raw == null) return '—';
+    const text = String(raw);
+    return text.trim() ? text : '—';
+  };
+  const effective = [...(trips ?? [])]
+    .filter((trip) => trip.status !== 'cancelled')
+    .sort((a, b) => a.tripNo - b.tripNo);
+  if (!effective.length) return value(fallback);
+  if (effective.length === 1) return value(effective[0]![field]);
+  return effective.map((trip) => `第${trip.tripNo}趟 ${value(trip[field])}`).join('；');
+}

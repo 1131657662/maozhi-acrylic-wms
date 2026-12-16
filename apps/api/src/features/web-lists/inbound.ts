@@ -49,7 +49,9 @@ export function inboundPredicate(
     LEFT JOIN master_warehouses w ON w.code=r.warehouse_code WHERE r.source_del_flag=0`,
     values: [] as (string | number)[],
   };
-  textFilter(parts, ['r.receipt_no'], query.keyword);
+  // P21：keyword 匹配单号或表头柜号；新增柜号高级筛选为包含匹配（独立于 keyword，AND 组合）。
+  textFilter(parts, ['r.receipt_no', 'r.container_no'], query.keyword);
+  textFilter(parts, ['r.container_no'], query.containerNo);
   textFilter(parts, ['r.owner_code', 'r.owner_name_snapshot'], query.supplier);
   ownerScopeFilter(parts, 'r.owner_code', owners);
   textFilter(parts, ['r.warehouse_code', 'r.warehouse_name_snapshot'], query.warehouse);

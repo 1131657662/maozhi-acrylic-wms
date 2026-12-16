@@ -6,7 +6,7 @@ import { remainingTotal } from './policy.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { shipmentDisplay } from './display.ts';
-import { correctionBucketLinesReady, p51Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
+import { correctionBucketLinesReady, p51Ready, p61Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
 
 export async function shipmentList(db: Database, id: string) {
   return db.readSnapshot(async (tx) => {
@@ -16,11 +16,13 @@ export async function shipmentList(db: Database, id: string) {
       basis.map((sh) => [sh.shipmentLineId, effectiveShipment(sh, order.corrections?.records ?? [])]),
     );
     const tripReady = await p51Ready(tx);
+    const containerReady = tripReady && (await p61Ready(tx));
     const headers = await tx.all(
       tripReady
-        ? `SELECT s.*,t.trip_no AS trip_no,t.status AS trip_status FROM outbound_shipments s
+        ? `SELECT s.*,t.trip_no AS trip_no,t.status AS trip_status,
+            ${containerReady ? 't.container_no' : 'NULL'} AS trip_container_no FROM outbound_shipments s
            LEFT JOIN outbound_trips t ON t.id=s.trip_id WHERE s.order_id=? ORDER BY s.seq`
-        : 'SELECT * FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+        : 'SELECT *,NULL AS trip_container_no FROM outbound_shipments WHERE order_id=? ORDER BY seq',
       [id],
     );
     const lines = await tx.all(
@@ -132,6 +134,7 @@ export async function shipmentList(db: Database, id: string) {
       : remainingTotal(order);
     return shipmentListSchema.parse({
       ...shipmentDisplay(order),
+      containerReady,
       nextSeq: tripReady
         ? Number(
             (await tx.get('SELECT COALESCE(MAX(trip_no),0)+1 AS n FROM outbound_trips WHERE order_id=?', [id]))?.n,
@@ -144,6 +147,7 @@ export async function shipmentList(db: Database, id: string) {
         tripNo: row.trip_no == null ? null : Number(row.trip_no),
         tripStatus: row.trip_status == null ? null : String(row.trip_status),
         vehicleNo: row.vehicle_no,
+        containerNo: row.trip_container_no == null ? null : String(row.trip_container_no),
         shippedAt: isoDate(row.shipped_at),
         businessDate: row.business_date,
         operator: row.operator,

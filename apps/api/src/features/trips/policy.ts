@@ -1,8 +1,8 @@
-import type { Detail } from '@wms/contracts';
+import { normalizeContainerNo, type Detail } from '@wms/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
-import { p51Ready } from '../../db/schema-support.ts';
+import { p51Ready, p61Ready } from '../../db/schema-support.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import type { Actor } from '../../shared/audit.ts';
 
@@ -12,6 +12,7 @@ export interface TripRow {
   tripNo: number;
   status: 'loading' | 'weight_pending' | 'confirmed' | 'cancelled';
   vehicleNo: string;
+  containerNo: string | null;
   vehicleId: string | null;
   businessDate: string | null;
   openedBy: string;
@@ -22,33 +23,22 @@ export interface TripRow {
   shipmentId: string | null;
 }
 
-const tripSelect = `SELECT t.id,t.order_id AS orderId,t.trip_no AS tripNo,t.status,t.vehicle_no AS vehicleNo,
+/** P21：未 061 的旧库不选 container_no 列，读路径统一降级为 NULL。 */
+export function tripSelect(containerReady: boolean): string {
+  return `SELECT t.id,t.order_id AS orderId,t.trip_no AS tripNo,t.status,t.vehicle_no AS vehicleNo,
+  ${containerReady ? 't.container_no' : 'NULL'} AS containerNo,
   t.vehicle_id AS vehicleId,t.business_date AS businessDate,t.opened_by AS openedBy,t.opened_at AS openedAt,
   t.closed_by AS closedBy,t.closed_at AS closedAt,t.cancel_reason AS cancelReason,s.id AS shipmentId
   FROM outbound_trips t LEFT JOIN outbound_shipments s ON s.trip_id=t.id`;
-
-export async function requireP51(db: Database): Promise<void> {
-  if (!(await p51Ready(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 053，趟次与改货功能暂不可用', 409);
 }
-
-export async function loadTrip(
-  db: Database,
-  orderId: string,
-  tripId: string,
-  lock = false,
-): Promise<TripRow> {
-  const row = await db.get(
-    `${tripSelect} WHERE t.id=? AND t.order_id=?${lock ? ' FOR UPDATE' : ''}`,
-    [tripId, orderId],
-  );
-  if (!row) throw new AppError('TRIP_NOT_FOUND', '趟次不存在或不属于本出库单', 404);
+export function tripRowFromDb(row: Record<string, unknown>): TripRow {
   return {
     id: String(row.id),
     orderId: String(row.orderId),
     tripNo: Number(row.tripNo),
     status: String(row.status) as TripRow['status'],
     vehicleNo: String(row.vehicleNo),
+    containerNo: row.containerNo == null ? null : String(row.containerNo),
     vehicleId: row.vehicleId == null ? null : String(row.vehicleId),
     businessDate: row.businessDate == null ? null : String(row.businessDate),
     openedBy: String(row.openedBy),
@@ -60,9 +50,68 @@ export async function loadTrip(
   };
 }
 
-export async function activeTrip(db: Database, orderId: string, lock = false): Promise<TripRow | null> {
+export async function requireP51(db: Database): Promise<void> {
+  if (!(await p51Ready(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 053，趟次与改货功能暂不可用', 409);
+}
+
+/** P21：非空趟次柜号在未 061 的旧库 fail closed 409（事务内任何写入前检查）。 */
+export function assertTripContainerWritable(containerNo: string | null, ready: boolean): void {
+  if (containerNo != null && !ready)
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 061，趟次柜号暂不可用；请先完成迁移', 409);
+}
+
+/**
+ * P21 首趟默认：仅 p61Ready=true 且 trip_no=1 且请求未传（undefined）时取当时计划柜号（trim，空→null）；
+ * 显式 null/空 → 不带入；旧库未传/空/null → NULL（不套计划默认）；显式非空且旧库 → 409。
+ */
+export async function resolveTripContainer(
+  db: Database,
+  orderId: string,
+  tripNo: number,
+  explicit: string | null | undefined,
+  ready: boolean,
+): Promise<string | null> {
+  let value: string | null;
+  if (explicit !== undefined) value = normalizeContainerNo(explicit);
+  else if (ready && tripNo === 1) {
+    const order = await db.get('SELECT container_no AS containerNo FROM outbound_orders WHERE id=?', [orderId]);
+    value = normalizeContainerNo(order?.containerNo == null ? null : String(order.containerNo));
+  } else value = null;
+  assertTripContainerWritable(value, ready);
+  return value;
+}
+
+/** P21 保存/确认：undefined 表示保持；null/空清空；非空 trim 保存（旧库非空 409）。 */
+export function resolveWritableContainer(
+  explicit: string | null | undefined,
+  ready: boolean,
+): string | null | undefined {
+  if (explicit === undefined) return undefined;
+  const value = normalizeContainerNo(explicit);
+  assertTripContainerWritable(value, ready);
+  return value;
+}
+
+export async function loadTrip(
+  db: Database,
+  orderId: string,
+  tripId: string,
+  lock = false,
+): Promise<TripRow> {
+  const containerReady = await p61Ready(db);
   const row = await db.get(
-    `${tripSelect} WHERE t.order_id=? AND t.status IN ('loading','weight_pending')${lock ? ' FOR UPDATE' : ''}`,
+    `${tripSelect(containerReady)} WHERE t.id=? AND t.order_id=?${lock ? ' FOR UPDATE' : ''}`,
+    [tripId, orderId],
+  );
+  if (!row) throw new AppError('TRIP_NOT_FOUND', '趟次不存在或不属于本出库单', 404);
+  return tripRowFromDb(row);
+}
+
+export async function activeTrip(db: Database, orderId: string, lock = false): Promise<TripRow | null> {
+  const containerReady = await p61Ready(db);
+  const row = await db.get(
+    `${tripSelect(containerReady)} WHERE t.order_id=? AND t.status IN ('loading','weight_pending')${lock ? ' FOR UPDATE' : ''}`,
     [orderId],
   );
   if (!row) return null;
@@ -171,19 +220,21 @@ export async function ensureActiveTripForOrder(
   }
   const id = randomUUID();
   const tripNo = await nextTripNo(db, orderId);
-  await db.run(
-    `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
-     VALUES(?,?,?,'loading',?,?,?,?)`,
-    [
-      id,
-      orderId,
-      tripNo,
-      currentVehicleNo,
-      currentVehicleId,
-      actor.username,
-      sqlDate(new Date().toISOString()),
-    ],
-  );
+  const containerReady = await p61Ready(db);
+  const containerNo = await resolveTripContainer(db, orderId, tripNo, undefined, containerReady);
+  const base = [id, orderId, tripNo, currentVehicleNo, currentVehicleId, actor.username, sqlDate(new Date().toISOString())];
+  if (containerReady)
+    await db.run(
+      `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at,container_no)
+       VALUES(?,?,?,'loading',?,?,?,?,?)`,
+      [...base, containerNo],
+    );
+  else
+    await db.run(
+      `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
+       VALUES(?,?,?,'loading',?,?,?,?)`,
+      base,
+    );
   return loadTrip(db, orderId, id, true);
 }
 
@@ -269,12 +320,24 @@ export async function finishTrip(
   vehicleNo: string,
   businessDate: string,
   actor: Actor,
+  containerNo?: string | null,
+  containerReady = false,
 ): Promise<void> {
   const now = sqlDate(new Date().toISOString());
+  const writeContainer = containerReady && containerNo !== undefined;
   await db.run(
-    `UPDATE outbound_trips SET status='confirmed',vehicle_no=?,business_date=?,closed_by=?,closed_at=?
+    `UPDATE outbound_trips SET status='confirmed',vehicle_no=?,business_date=?,closed_by=?,closed_at=?${
+      writeContainer ? ',container_no=?' : ''
+    }
      WHERE id=? AND status IN ('loading','weight_pending')`,
-    [vehicleNo, businessDate, actor.username, now, trip.id],
+    [
+      vehicleNo,
+      businessDate,
+      actor.username,
+      now,
+      ...(writeContainer ? [containerNo ?? null] : []),
+      trip.id,
+    ],
   );
   await db.run(
     `UPDATE outbound_work_sessions SET status='closed',closed_by=?,closed_at=?,updated_at=?

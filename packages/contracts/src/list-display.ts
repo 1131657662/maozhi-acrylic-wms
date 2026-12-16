@@ -7,6 +7,7 @@ import { billTypeText, documentExtraCopy } from './document-types.ts';
 import { webStockQuantitySchema } from './web-list.ts';
 import { publicReportText } from './report-interactions.ts';
 import { displayProductCode } from './product-code.ts';
+import { outboundTripBriefSchema, outboundTripFieldText } from './outbound-trips.ts';
 
 export const stockBalanceCopy = {
   pending: '待发',
@@ -100,6 +101,7 @@ export const listFields: Record<ExportKind | ReportKind, ListField[]> = {
     f('warehouseName', '仓库'),
     f('deliveryNo', '随货单号'),
     f('vehicleNo', '车号'),
+    f('containerNo', '柜号'),
     f('createdAt', '登记时间', 'date', 24),
     f('createdBy', '登记人'),
   ],
@@ -123,7 +125,8 @@ export const listFields: Record<ExportKind | ReportKind, ListField[]> = {
       defaultHidden: true,
     })),
     f('warehouseName', '仓库'),
-    f('vehicleNo', '车牌'),
+    f('vehicleNo', '车号'),
+    f('containerNo', '柜号'),
     f('createdAt', '建单时间', 'date', 24),
   ],
   stock: [
@@ -197,6 +200,22 @@ export function listCellText(kind: ExportKind | ReportKind, field: ListField, ro
   const value = row[field.key];
   // P2-1：商品编码可能是内部 UUID；列表与导出（含 XLSX）按占位符处理，历史人工编码保留。
   if (field.key === 'productCode') return displayProductCode(value == null ? null : String(value), '-');
+  // P21：出库车号/柜号单元格按有效趟次生成完整对应文本（单趟无前缀、多趟逐趟第N趟、空值 —；
+  // 无有效趟回退表头值）。行字段仍为表头计划/当前值，展示/导出统一由此派生。
+  if (kind === 'outbound' && (field.key === 'vehicleNo' || field.key === 'containerNo')) {
+    const parsed = outboundTripBriefSchema.array().safeParse(row.trips);
+    return outboundTripFieldText(
+      parsed.success ? parsed.data : [],
+      value == null ? null : String(value),
+      field.key,
+    );
+  }
+  // P21：入库柜号空值统一 —（其他字段继续按既有 - 规则）。
+  if (kind === 'inbound' && field.key === 'containerNo') {
+    if (value == null) return '—';
+    const text = String(value);
+    return text.trim() ? text : '—';
+  }
   if (kind === 'outbound' && field.key === 'createdBy') return value ? String(value) : '未记录';
   if (
     kind === 'outbound' &&

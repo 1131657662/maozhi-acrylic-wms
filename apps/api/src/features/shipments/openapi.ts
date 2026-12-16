@@ -27,7 +27,8 @@ export const shipmentOperations: Operation[] = [
   {
     method: 'post',
     path: '/outbound/{id}/shipments',
-    summary: '确认本次实发；发满自动结单，否则部分发货；库存、发货记录和审计同事务',
+    summary:
+      '确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务',
     body: shipmentInputSchema,
     response: detailSchema,
     channel: 'web',

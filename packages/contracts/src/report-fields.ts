@@ -118,7 +118,7 @@ export const reportFields: Record<ActiveReportKind, ListField[]> = {
     text('productModel', '规格'),
     text('nameBasis', '名称依据', 40),
     text('partner', '往来单位'),
-    text('vehicleNo', '车牌'),
+    text('vehicleNo', '车号'),
     text('containerNo', '柜号'),
     text('billType', '单据类型'),
     text('referenceNo', '参考号'),

@@ -1,4 +1,10 @@
-import { detailSchema, shipmentInputSchema, type ShipmentInput, type Detail } from '@wms/contracts';
+import {
+  detailSchema,
+  normalizeContainerNo,
+  shipmentInputSchema,
+  type ShipmentInput,
+  type Detail,
+} from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import type { Actor } from '../../shared/audit.ts';
 import { audit } from '../../shared/audit.ts';
@@ -17,9 +23,10 @@ import { bucketChangesFor, outboundBucketLineMeta, validateBucketActuals } from 
 import { postOutboundBuckets } from '../inventory/outbound-bucket-posting.ts';
 import { assertShipmentOrder, validateOverages, remainingTotal } from './policy.ts';
 import { resolveActualLines, type ResolvedActualLine } from '../outbound/actuals.ts';
-import { finishTrip, resolveConfirmTrip } from '../trips/policy.ts';
+import { assertTripContainerWritable, finishTrip, resolveConfirmTrip } from '../trips/policy.ts';
 import { recordConfirmedTripLines } from '../trips/service.ts';
 import { assertTripPendingResolved } from '../outbound/pending-items.ts';
+import { p61Ready } from '../../db/schema-support.ts';
 
 export interface ShipmentCommand {
   id: string;
@@ -30,14 +37,15 @@ export interface ShipmentCommand {
 function payloadFor(id: string, input: ShipmentInput) {
   const base: unknown[] = [id, { revision: input.revision, digest: input.digest }, input.lines];
   // Preserve old /confirm keys and make both HTTP aliases replay the same command.
-  const { vehicleNo, businessDate, backdateConfirmed, tripId } = input;
+  const { vehicleNo, businessDate, backdateConfirmed, tripId, containerNo } = input;
   if (
     vehicleNo !== undefined ||
     businessDate !== undefined ||
     backdateConfirmed !== undefined ||
-    tripId !== undefined
+    tripId !== undefined ||
+    containerNo !== undefined
   )
-    base.push({ vehicleNo, businessDate, backdateConfirmed, tripId });
+    base.push({ vehicleNo, businessDate, backdateConfirmed, tripId, containerNo });
   return base;
 }
 export async function confirmShipment(db: Database, command: ShipmentCommand) {
@@ -73,6 +81,9 @@ async function postShipment(
 ) {
   const { before, input, lines, actor, bucketMeta } = context;
   const date = validateBusinessDate(input);
+  const containerReady = await p61Ready(tx);
+  const requestedContainer = input.containerNo === undefined ? undefined : normalizeContainerNo(input.containerNo);
+  assertTripContainerWritable(requestedContainer ?? null, containerReady);
   const trip = await resolveConfirmTrip(tx, before, input.tripId, input.vehicleNo, actor);
   const vehicleNo = input.vehicleNo ?? trip?.vehicleNo ?? before.vehicleNo;
   if (trip) await assertTripPendingResolved(tx, trip.id, lines);
@@ -95,7 +106,7 @@ async function postShipment(
   });
   if (trip) {
     await recordConfirmedTripLines(tx, trip.id, before.id, lines, actor);
-    await finishTrip(tx, trip, vehicleNo, date.businessDate, actor);
+    await finishTrip(tx, trip, vehicleNo, date.businessDate, actor, requestedContainer, containerReady);
   }
   await settleStatus(tx, before.id);
   const after = await getOrder(tx, before.id);
@@ -108,6 +119,12 @@ async function postShipment(
       shipmentId,
       tripId: trip?.id ?? null,
       tripNo: trip?.tripNo ?? null,
+      tripContainerNo:
+        trip && containerReady
+          ? requestedContainer === undefined
+            ? trip.containerNo
+            : requestedContainer
+          : null,
       operationId: operation.id,
       businessDateConfirmation: date,
       lineDispositions: lines.map((line) => ({

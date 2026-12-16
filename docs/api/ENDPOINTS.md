@@ -66,7 +66,7 @@
 | POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
 | GET | /api/v1/outbound/{id}/bucket-options | web | 按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
-| POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
+| POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
 | POST | /api/v1/outbound/{id}/complete | web | 所有明细待发为零时完成发货 |
 | POST | /api/v1/outbound/{id}/short-close | web | 记录剩余数量与原因并短关；不变库存 |
 | PATCH | /api/v1/outbound/{id}/plan | web | 计划中或部分发货时修改现有计划行；已发记录不变 |
@@ -260,8 +260,8 @@
 | POST | /api/v1/outbound/{id}/reverse | web | 原流水反向补偿；保留原单与事实，不涉及实物退货 |
 | POST | /api/v1/outbound/{id}/void | web | 仅可证未入账且无现场下发风险单据作废；原号不复用 |
 | POST | /api/v1/web/lifecycle/batch-preview | web | 一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计 |
-| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
-| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；返回全量 summary/statusCounts 与未知状态计数 |
+| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；P21 keyword 匹配单号或表头柜号、新增 containerNo 包含筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
+| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；P21 行带全部 trips[]（含取消，逐趟车号/柜号）与 tripVehicleSummary/tripContainerSummary（有效趟次=非取消、去重计数）；keyword 匹配单号/计划柜号/任意趟柜号，containerNo 包含筛选（EXISTS 去重）；返回全量 summary/statusCounts 与未知状态计数 |
 | GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照；P19 新增精确 cells（≤200，响应 selection 命中/缺失/零库存）、综合搜索 searchText+searchField+searchExact（NFKC/分组/字段权限）、分行取消单货主单商品限制（全部层聚合行归「未记录/未分批」）、列表按有效可见字段补品类/包装/颜色/单位/动态属性；P20：cells 支持对象数组与精确层/批号/等级/件重身份（旧三元组整格兼容），对象 cells 严格校验未知额外键、类型/件重上限、跨字段矛盾（P20-24）；selection 增 outOfScope（筛选外/不可见）并与 missing（无当前库存）区分；非法/未知码/未知额外键/超限/跨字段或层矛盾 422 STOCK_CELLS_INVALID/STOCK_QUERY_INVALID；行/汇总增 pendingUnknown/availableUnknown 未知标记与 identityKey，结果回显 layer（N07/S01/S03/S09/N03） |
 | GET | /api/v1/web/stock/customer-image | web | P19 客户图只读数据：单货主；入参 warehouseCodes/productCodes/精确 cells、layer、split=product|warehouse|batch|grade|batch-grade|pieceWeight、stockBasis=onHand|available、fields（externalCode/categoryCode/packageType/packageColor/strapColor/unit/cf:<key>，按有效货主 visible && exportable 裁剪，显式请求关闭字段 422）；返回全量分组行（rowCount/total，不 200 截断）、asOf/watermark；按批号/等级/逐桶无可发分配依据时 available=null + unallocated + batchWarning；不生成图片、不写库；P20：cells 支持精确层/批号/等级/件重身份，结果级增 hasGap/gap/blocked/blockReason（stockBasis=available 且任一仓×品格存在计划缺口或待发未知时 blocked，禁止可发图），行级增 gap/gapWarehouseCount/identityKey/pendingUnknown；selected/list 保留 layer 与精确桶身份（S01/S02/S03/S09/N09） |
 | GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON |
@@ -307,12 +307,12 @@
 | POST | /api/v1/catalog/handoffs/{id}/clients | web | 实物清点后审计关联旧会话/设备；不清零计数 |
 | POST | /api/v1/catalog/handoffs/{id}/confirm | web | 原正文全部收妥、清单完整且旧协议水位未变才确认交接 |
 | GET | /api/v1/outbound/trip-summaries | web | 按单据 ids 批量读取趟次 chip 摘要（只读，未知 id 返回 found:false） |
-| GET | /api/v1/outbound/{id}/trips | web | 本单全部趟次与当前趟；确认前只读作业结果，不写库存 |
+| GET | /api/v1/outbound/{id}/trips | web | 本单全部趟次与当前趟（含每趟 containerNo）；确认前只读作业结果，不写库存 |
 | POST | /api/v1/outbound/{id}/trips | web | 开始下一趟；同一单同一时刻只允许一个活动趟 |
-| GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿与已记合计；不写库存 |
-| PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿或整趟待补重量；不写库存 |
+| GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿、柜号与已记合计；不写库存 |
+| PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿/整趟待补重量，或仅保存/清空本趟柜号（lines 可缺省，status 需随 lines）；不写库存 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/cancel | web | 空车取消本趟并保留原因；有装车记录/待归行时拒绝 |
-| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车：原趟取消，新建下一趟使用新车号；历史保留 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车：原趟取消并保留原车号/原柜号，新趟使用新车号与传入柜号（默认空）；同车号未携带 containerNo 返回旧 unchanged，携带任一 containerNo 返回 422 TRIP_VEHICLE_UNCHANGED（旧库显式非空先 409） |
 | GET | /api/v1/outbound/{id}/trips/vehicle-changes | web | 本单空车换车历史（旧趟/旧车号/新车号/原因/人/时间） |
 | GET | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 该趟业务日期更正链：原值/后值/原因/操作人/时间与当前有效业务日期 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 按趟更正已确认趟次业务日期；只移动该趟确认流水 effective_date，已关账月 409 |

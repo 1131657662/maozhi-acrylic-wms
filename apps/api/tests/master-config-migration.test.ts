@@ -123,6 +123,7 @@ test('P11 058 up/down/再 up：字典表与导入枚举扩展、约束、down �
     );
 
     // down 守卫：字典行/新 kind 任务/skip 行任一存在都拒绝；先逐步清理验证每条原因。
+    await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(c.db); // 059 P12-1 小程序绑定（空表）
     await assert.rejects(migrateDown(c.db), /业务字典已有字典项/);

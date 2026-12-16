@@ -74,6 +74,8 @@ export const webInboundQuerySchema = z
     supplier: text,
     deliveryNo: text,
     vehicleNo: text,
+    /** P21：入库柜号（表头，包含匹配）。 */
+    containerNo: text,
     createdBy: text,
     quickStatus: z.enum(['pending', 'confirmed', 'voided', 'cancelled']).optional(),
     warehouse: text,
@@ -113,6 +115,8 @@ export const webOutboundQuerySchema = z
     createdBy: text,
     warehouse: text,
     vehicle: text,
+    /** P21：出库柜号筛选（计划柜号 OR 任意趟次，包含匹配；旧库仅计划柜号）。 */
+    containerNo: text,
     sortBy: z
       .enum([
         'createdAt',
