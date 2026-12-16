@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { theme } from 'antd';
 import { color, createDesignCssVariables, fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
+import '../../styles/p20-visual.css';
 
 /**
  * 库存详情页壳：与 PageShell 同一版式，额外提供标题左侧返回箭头。

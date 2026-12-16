@@ -1,4 +1,4 @@
-import { stocktakeCopy, tonnes } from '@wms/contracts';
+import { stocktakeCopy } from '@wms/contracts';
 
 /** 盘点页件重桶层（P3-3b2b-1）专用文案；聚合层沿用现有 businessCopy / stocktakeCopy。 */
 export const stocktakeBucketCopy = {
@@ -23,9 +23,9 @@ export const stocktakeBucketCopy = {
   unrecorded: '未录',
   ownerLine: (name: string) => `货主：${name}`,
   summary: (buckets: number, pieces: number, weightGrams: number) =>
-    `${stocktakeCopy.bucketSummaryGain}/${stocktakeCopy.bucketSummaryLoss} ${buckets} 桶 / ${signed(pieces)} 件 / ${tonnes(weightGrams)} 吨`,
+    `${stocktakeCopy.bucketSummaryGain}/${stocktakeCopy.bucketSummaryLoss} ${buckets} 桶 / ${signedTonnes(weightGrams)} 吨 / ${signed(pieces)} 件`,
   postSummary: (buckets: number, pieces: number, weightGrams: number) =>
-    `差异 ${buckets} 桶：${signed(pieces)} 件 / ${tonnes(weightGrams)} 吨`,
+    `差异 ${buckets} 桶：${signedTonnes(weightGrams)} 吨 / ${signed(pieces)} 件`,
   postDescription: (recorded: number, total: number) =>
     `已录 ${recorded}/${total} 桶。差异始终按盘点开始时桶件数计算；件数与折吨分别核对。零差异也需人工完成，不写零变化流水。`,
   bucketKeyTitle: '桶键（只读）',
@@ -39,4 +39,10 @@ export const stocktakeBucketCopy = {
 
 export function signed(value: number): string {
   return `${value > 0 ? '+' : ''}${value}`;
+}
+
+/** 与循环盘点/净差异口径一致：正数显示 +，负数/零保持数值，吨始终四位小数。 */
+export function signedTonnes(grams: number): string {
+  const text = (grams / 1_000_000).toFixed(4);
+  return grams > 0 ? `+${text}` : text;
 }

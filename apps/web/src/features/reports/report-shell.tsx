@@ -7,6 +7,7 @@ import { businessCopy } from '../../business-copy';
 import './reports.css';
 
 export function ReportShell({
+  name,
   title,
   icon,
   description,
@@ -20,6 +21,8 @@ export function ReportShell({
   results,
 }: BusinessListLayoutProps) {
   const { token } = theme.useToken();
+  // P20 F-01：仅库龄页收拢既有 4/8 token 间距以保住 1280 首屏 ≥4 行；不缩字号、不隐藏字段。
+  const dense = name === 'report-aging';
   return (
     <PageShell
       compact
@@ -46,7 +49,10 @@ export function ReportShell({
         </div>
       }
     >
-      <div className="report-shell" style={{ display: 'grid', gap: spacing[8], minWidth: 0 }}>
+      <div
+        className={`report-shell${dense ? ' report-shell-aging' : ''}`}
+        style={{ display: 'grid', gap: dense ? spacing[4] : spacing[8], minWidth: 0 }}
+      >
         <div className="report-meta-row" data-testid="report-meta-row">
           {beforeResults}
           {ownerBar}
@@ -59,7 +65,7 @@ export function ReportShell({
             background: token.colorBgContainer,
             border: `1px solid ${token.colorBorderSecondary}`,
             borderRadius: token.borderRadiusLG,
-            padding: spacing[8],
+            padding: dense ? spacing[4] : spacing[8],
             minWidth: 0,
           }}
         >

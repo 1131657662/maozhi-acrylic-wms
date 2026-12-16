@@ -27,6 +27,7 @@ import {
   type WebStockQueryRow,
 } from '@wms/contracts';
 import { masterDataKeys } from '../master-data/keys';
+import { useMasterItem } from '../master-data/use-master-item';
 import { displayProductCode } from '../../lib/product-label';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import type { ListParams } from '../web-lists/keys';
@@ -83,6 +84,7 @@ export interface StockFilterForm {
 
 /** 高级筛选管理的 URL 条件：快捷表单提交时必须原样保留。 */
 export const ADVANCED_KEYS = [
+  'productCode',
   'productCodes',
   'productMode',
   'productModel',
@@ -264,7 +266,9 @@ export function quickFilterParams(values: StockFilterForm, params: ListParams, b
   const warehouseCodes = listOf(values.warehouseCodes)?.join(',');
   put('warehouseCodes', warehouseCodes);
   if (warehouseCodes) delete next.warehouse;
-  const productCode = textOf(values.productCode);
+  // V03：商品单选已移入高级筛选；主表单保留隐藏 productCode 以回填/提交；若表单未携带/为空则保留 URL 现值，
+  // 避免隐藏字段初始化或高级筛选清空后的异步回填期间把商品条件误清。
+  const productCode = textOf(values.productCode) ?? params.productCode;
   put('productCode', productCode);
   if (productCode) delete next.product;
   const productCodes = listOf(values.productCodes);
@@ -306,6 +310,7 @@ export function advancedFilterParams(values: StockFilterForm): ListParams {
     const text = String(value).trim();
     if (text !== '') next[key] = text;
   };
+  put('productCode', values.productCode);
   put('productCodes', values.productCodes?.join(','));
   if (values.productCodes?.length) next.productMode = 'any';
   put('productModel', values.productModel);
@@ -411,7 +416,6 @@ export function StockQueryFilter({
   const fieldOptions = useSearchFieldOptions(ownerCode);
   const { owners: ownerOptions, query: ownerQuery } = useOwnerDirectory();
   const { options: warehouseOptions, query: warehouseQuery } = useWarehouseOptions();
-  const productState = useProductSelectState();
   const currentSearchField = Form.useWatch('searchField', form) ?? 'all';
   const fields = currentSearchField && !fieldOptions.some((option) => option.value === currentSearchField)
     ? [...fieldOptions, { value: currentSearchField, label: searchFieldLabel(currentSearchField) }]
@@ -435,14 +439,18 @@ export function StockQueryFilter({
         <Form.Item name="productCodes" hidden>
           <Input />
         </Form.Item>
-        <Form.Item name="keyword" style={{ margin: 0 }}>
+        {/* V03：商品单选移入高级筛选；主表单隐藏字段仅负责 URL 回填与快捷查询/提交保留。 */}
+        <Form.Item name="productCode" hidden>
+          <Input />
+        </Form.Item>
+        <Form.Item name="keyword" className="p20-search-field" style={{ margin: 0 }}>
           <Input
             id="stock-search-input"
             aria-label={copy.search.label}
             placeholder={copy.search.placeholder}
             allowClear
             maxLength={200}
-            style={{ width: 200 }}
+            style={{ width: '100%' }}
             onChange={() => {
               if (!composingRef.current) scheduleInstant();
             }}
@@ -510,7 +518,7 @@ export function StockQueryFilter({
             loading={ownerQuery.isFetching}
             optionFilterProp="label"
             placeholder="货主"
-            style={{ width: 100 }}
+            style={{ width: 112 }}
             options={ownerPick.map((owner) => ({ value: owner.code, label: owner.name }))}
           />
         </Form.Item>
@@ -524,21 +532,8 @@ export function StockQueryFilter({
             loading={warehouseQuery.isFetching}
             optionFilterProp="label"
             placeholder="仓库"
-            style={{ width: 100 }}
+            style={{ width: 120 }}
             options={warehouseOptions}
-          />
-        </Form.Item>
-        <Form.Item name="productCode" style={{ margin: 0 }}>
-          <Select
-            aria-label="商品"
-            allowClear
-            showSearch
-            filterOption={false}
-            loading={productState.isFetching}
-            onSearch={productState.onSearch}
-            placeholder="商品"
-            style={{ width: 110 }}
-            options={productState.options}
           />
         </Form.Item>
         <MultiProductEntry
@@ -709,12 +704,32 @@ function MultiProductEntry({
 /** 高级筛选抽屉：条件单独应用，关闭后由 chips 显示并逐个移除。 */
 export function StockAdvancedFilters({ open, state, onClose }: { open: boolean; state: ListState; onClose: () => void }) {
   const [form] = Form.useForm<StockFilterForm>();
+  const productState = useProductSelectState();
   const initial = stockFilterFormValues(state.params);
+  // V03/T7-W3R2-01：已选商品可能不在默认前 20 项内；按 code 解析当前选中项，保证回填名称可见。
+  // 注意 URL productCode 可能是 master_products.id 或 code（历史/站内链接均出现）；master 详情接口两者都接受，
+  // options 合并保留原始 value（id 或 code），label 用详情名称/型号，不改提交参数语义。
+  const watchedProductCode = Form.useWatch('productCode', form);
+  const selectedProductCode = String(watchedProductCode ?? initial.productCode ?? '') || undefined;
+  const selectedProduct = useMasterItem('products', selectedProductCode).data;
+  const productOptions = useMemo(() => {
+    const options = [...productState.options];
+    if (selectedProductCode && selectedProduct && !options.some((option) => option.value === selectedProductCode)) {
+      options.unshift({
+        value: selectedProductCode,
+        label: [selectedProduct.name, selectedProduct.model, selectedProduct.externalCode ?? displayProductCode(selectedProduct.code, '')]
+          .filter(Boolean)
+          .join(' · '),
+      });
+    }
+    return options;
+  }, [productState.options, selectedProductCode, selectedProduct]);
   const apply = () => {
     const values = form.getFieldsValue();
     const patch = advancedFilterParams(values);
     const full: ListParams = { ...patch };
     for (const key of ADVANCED_KEYS) if (!(key in patch)) full[key] = '';
+    if (patch.productCode) full.product = '';
     state.change({ ...full, page: '1' });
     onClose();
   };
@@ -741,6 +756,18 @@ export function StockAdvancedFilters({ open, state, onClose }: { open: boolean; 
       }
     >
       <Form<StockFilterForm> form={form} layout="vertical" initialValues={initial} data-testid="stock-advanced-filters">
+        <Form.Item label="商品" name="productCode">
+          <Select
+            aria-label="商品"
+            allowClear
+            showSearch
+            filterOption={false}
+            loading={productState.isFetching}
+            onSearch={productState.onSearch}
+            placeholder="商品"
+            options={productOptions}
+          />
+        </Form.Item>
         <Form.Item label={copy.search.multiProduct} name="productCodes">
           <ProductMultiSelect />
         </Form.Item>

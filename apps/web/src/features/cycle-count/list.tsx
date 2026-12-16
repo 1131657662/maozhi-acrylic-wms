@@ -28,6 +28,7 @@ import { CycleTable } from './table';
 import { CreateCycleCountDrawer } from './create-drawer';
 import { VoidCycleCountDrawer } from './void-drawer';
 import './cycle-counts.css';
+import '../../styles/p20-visual.css';
 
 const TAB_ITEMS = [
   { key: 'all', label: copy.tabs.all },

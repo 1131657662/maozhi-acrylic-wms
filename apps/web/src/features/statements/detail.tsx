@@ -38,6 +38,7 @@ import { StatementError, statementErrorMessage } from './error';
 import { usePrintStatement, useStatement } from './keys';
 import { StatementPrintModal } from './print';
 import './statements.css';
+import '../../styles/p20-visual.css';
 
 type DirectionFilter = 'all' | 'inbound' | 'outbound';
 

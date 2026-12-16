@@ -120,10 +120,10 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
       await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(
         expectedKpi(data, key),
       );
-  await expect(page.getByTestId('report-kpi-cards')).toContainText('2 行中 1 行 · 准确率 50.00%');
+  await expect(page.getByTestId('report-kpi-cards')).toContainText('2 行中 1 行 · 准确率 50.0%');
   // P18-7：删除页面中部重复的“盘点准确率”整块；准确率/分母只在指标条与顶部注记与 KPI 副标题可见。
   await expect(page.getByTestId('report-accuracy')).toHaveCount(0);
-  await expect(page.getByTestId('report-chart-slot')).toContainText('准确率 50.00%');
+  await expect(page.getByTestId('report-chart-slot')).toContainText('准确率 50.0%');
   await expect(page.getByTestId('report-chart-slot')).toContainText('分母为当前筛选范围全部盘点行');
     await expect(page.getByTestId('report-context-bar')).toBeVisible();
     await expect(page.getByTestId('report-related')).toBeVisible();
@@ -256,6 +256,6 @@ test('P9-3 盘点差异：没有盘点行时准确率不可计算，不显示 0%
   await expect(page.getByTestId('report-kpi-cards')).toContainText('0 行中 0 行 · 准确率不可计算');
   await expect(page.getByTestId('report-chart-slot')).toContainText('准确率不显示为 0% 或 100%');
   const accuracy = await page.getByTestId('report-chart-slot').innerText();
-  expect(accuracy).not.toContain('0.00%');
-  expect(accuracy).not.toContain('100.00%');
+  expect(accuracy).not.toContain('0.0%');
+  expect(accuracy).not.toContain('100.0%');
 });

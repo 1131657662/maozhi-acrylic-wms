@@ -70,6 +70,7 @@ import {
 } from './query-selection';
 import { stockDisplayPlanQuery, stockListQuery } from './keys';
 import { request } from '../../api/client';
+import '../../styles/p20-visual.css';
 
 const copy = stockPageCopy;
 type StockLayer = 'all' | 'aggregate' | 'bucket';
@@ -1125,7 +1126,7 @@ export function StockWorkspace() {
                 alignItems: 'center',
                 display: 'flex',
                 gap: spacing[8],
-                height: 34,
+                height: 28,
                 minWidth: 0,
                 overflowX: 'auto',
                 whiteSpace: 'nowrap',
@@ -1523,17 +1524,54 @@ function StockEmptyState({ state }: { state: ListState }) {
  */
 /** 保存视图/常用查询入口收进弹层，与查询按钮同一行，省掉筛选卡内的独立视图工具条行。 */
 function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolbar>[0]['model']; state: ListState }) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const first = panelRef.current?.querySelector<HTMLElement>('button:not([disabled]), [role="combobox"], input');
+      first?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+  const returnFocus = () => requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
   return (
     <Popover
       trigger="click"
       placement="bottomRight"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) returnFocus();
+      }}
       content={
-        <div style={{ maxWidth: 880, paddingBlock: spacing[4] }} data-testid="stock-views-popover">
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-label="保存视图"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.stopPropagation();
+            setOpen(false);
+            returnFocus();
+          }}
+          style={{ maxWidth: 880, paddingBlock: spacing[4] }}
+          data-testid="stock-views-popover"
+        >
           <ListViewToolbar model={views} state={state} design />
         </div>
       }
     >
-      <Button size="small" icon={<SaveOutlined />} aria-label="保存视图" data-testid="stock-views-open" />
+      <Button
+        ref={triggerRef}
+        size="small"
+        icon={<SaveOutlined />}
+        aria-label="保存视图"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-testid="stock-views-open"
+      />
     </Popover>
   );
 }
@@ -1592,7 +1630,7 @@ function StockDensitySummary({
         label="计划缺口"
         value={`${summary.gapRows} 行${
           summary.gap.packages || summary.gap.weightGrams
-            ? ` · ${summary.gap.packages} 包 / ${tonnes(summary.gap.weightGrams)} 吨`
+            ? ` · ${tonnes(summary.gap.weightGrams)} 吨 / ${summary.gap.packages} 包`
             : ''
         }`}
         color={gapTone}
@@ -1607,10 +1645,10 @@ function StockDensitySummary({
         content={
           <div style={{ display: 'grid', gap: 4 }}>
             <span>
-              聚合层 {subtotal?.packages ?? 0} 包 / {tonnes(subtotal?.weightGrams ?? 0)} 吨
+              聚合层 {tonnes(subtotal?.weightGrams ?? 0)} 吨 / {subtotal?.packages ?? 0} 包
             </span>
             <span>
-              件重桶 {bucket.packages} 件 / {tonnes(bucket.weightGrams)} 吨
+              件重桶 {tonnes(bucket.weightGrams)} 吨 / {bucket.packages} 件
             </span>
             <span>合计 = 聚合层 + 件重桶（1 件 = 1 包；影子桶不计）</span>
             <span>{split ? copy.split.hint : bucketCopy.mergedHint}</span>
@@ -1678,23 +1716,28 @@ function StockCompareModal({
       }
       destroyOnHidden
     >
-      <div data-testid="stock-compare" style={{ display: 'grid', gap: 12 }}>
+      <div data-testid="stock-compare" style={{ display: 'grid', gap: spacing[8] }}>
         {!rows.length && <Alert type="info" showIcon title={copy.compare.empty} />}
         <span style={{ color: token.colorTextSecondary }} data-testid="stock-compare-scope">
           {copy.compare.scopeNote}
         </span>
-        {groups.map((group) => (
-          <div
-            key={group.key}
-            data-testid="stock-compare-card"
-            style={{
-              border: `1px solid ${token.colorBorderSecondary}`,
-              borderRadius: token.borderRadiusLG,
-              display: 'grid',
-              gap: 8,
-              padding: spacing[8],
-            }}
-          >
+        <div
+          data-testid="stock-compare-grid"
+          className={`p20-compare-grid${groups.length === 1 ? ' p20-compare-grid-solo' : ''}`}
+        >
+          {groups.map((group) => (
+            <div
+              key={group.key}
+              data-testid="stock-compare-card"
+              className="p20-compare-card"
+              style={{
+                border: `1px solid ${token.colorBorderSecondary}`,
+                borderRadius: token.borderRadiusLG,
+                display: 'grid',
+                gap: spacing[8],
+                padding: spacing[8],
+              }}
+            >
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
               <strong>{group.productName}</strong>
               {group.productModel && <span style={{ color: token.colorTextSecondary }}>{group.productModel}</span>}
@@ -1792,8 +1835,9 @@ function StockCompareModal({
                 );
               })}
             </div>
-          </div>
-        ))}
+            </div>
+          ))}
+        </div>
       </div>
     </Modal>
   );

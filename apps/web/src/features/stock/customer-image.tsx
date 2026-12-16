@@ -365,7 +365,7 @@ export function StockCustomerImage({
         gap: row.hasGap,
         gapDetail: row.hasGap
           ? `${row.gapWarehouseCount ?? 0} 仓有缺口${
-              row.gap ? ` · ${row.gap.packages} 包 / ${tonnes(row.gap.weightGrams)} 吨` : ''
+              row.gap ? ` · ${tonnes(row.gap.weightGrams)} 吨 / ${row.gap.packages} 包` : ''
             }`
           : null,
       };

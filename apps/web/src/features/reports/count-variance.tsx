@@ -11,6 +11,7 @@ import { AuditOutlined } from '@ant-design/icons';
 import type { ReportCountVarianceRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
+import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { businessCopy } from '../../business-copy';
 import { spacing } from '../../theme/design-tokens';
 import { ReportShell } from './report-shell';
@@ -28,6 +29,8 @@ import { reportPageCopy } from './report-page-copy';
 import { chartCopy } from './chart-copy';
 import { useReportState } from './use-report-state';
 import { reportInteractionCopy as interactionCopy } from './interaction-copy';
+import { formatPercentRatio } from './report-kpi-format';
+import { ReportViewMenu } from './report-view-menu';
 
 const DIRECTIONS = ['all', 'surplus', 'shortage'] as const;
 const SORT_LABELS: Record<string, string> = {
@@ -37,7 +40,13 @@ const SORT_LABELS: Record<string, string> = {
   productCode: '商品名称',
 };
 
-function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) {
+function VarianceFilters({
+  state,
+  views,
+}: {
+  state: ReturnType<typeof useListState>;
+  views?: ListViewModel;
+}) {
   const form = useRef<ProFormInstance | undefined>(undefined),
     defaults = countVarianceDefaults(),
     scope = state.params.scope === 'all' ? 'all' : 'diff',
@@ -47,29 +56,43 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
   return (
     <>
       <div
-        role="group"
-        aria-label="盘点差异范围"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], marginBottom: spacing[16] }}
+        className="report-variance-top"
+        style={{
+          alignItems: 'center',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: spacing[8],
+          justifyContent: 'space-between',
+          marginBottom: spacing[8],
+          minWidth: 0,
+        }}
       >
-        <Segmented<string>
-          aria-label="只看有差异"
-          value={scope}
-          options={[
-            { label: reportPageCopy.varianceScopeDiff, value: 'diff' },
-            { label: reportPageCopy.varianceScopeAll, value: 'all' },
-          ]}
-          onChange={(value) => state.change({ scope: value, page: '1' })}
-        />
-        <Segmented<string>
-          aria-label="差异方向"
-          value={direction}
-          options={[
-            { label: reportPageCopy.varianceDirectionAll, value: 'all' },
-            { label: reportPageCopy.varianceDirectionSurplus, value: 'surplus' },
-            { label: reportPageCopy.varianceDirectionShortage, value: 'shortage' },
-          ]}
-          onChange={(value) => state.change({ direction: value, page: '1' })}
-        />
+        <div
+          role="group"
+          aria-label="盘点差异范围"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], minWidth: 0 }}
+        >
+          <Segmented<string>
+            aria-label="只看有差异"
+            value={scope}
+            options={[
+              { label: reportPageCopy.varianceScopeDiff, value: 'diff' },
+              { label: reportPageCopy.varianceScopeAll, value: 'all' },
+            ]}
+            onChange={(value) => state.change({ scope: value, page: '1' })}
+          />
+          <Segmented<string>
+            aria-label="差异方向"
+            value={direction}
+            options={[
+              { label: reportPageCopy.varianceDirectionAll, value: 'all' },
+              { label: reportPageCopy.varianceDirectionSurplus, value: 'surplus' },
+              { label: reportPageCopy.varianceDirectionShortage, value: 'shortage' },
+            ]}
+            onChange={(value) => state.change({ direction: value, page: '1' })}
+          />
+        </div>
+        {views && <ReportViewMenu model={views} state={state} />}
       </div>
       <QueryFilter<Record<string, unknown>>
         formRef={form}
@@ -203,7 +226,7 @@ export function ReportCountVariance() {
                       countText(query.data.totals.differenceLines),
                       query.data.totals.accuracy == null
                         ? reportPageCopy.varianceVerdictUnknown
-                        : `${(query.data.totals.accuracy * 100).toFixed(2)}%`,
+                        : formatPercentRatio(query.data.totals.accuracy),
                     )
                   : undefined
               }
@@ -218,7 +241,7 @@ export function ReportCountVariance() {
           </div>
         ),
       }}
-      filters={<VarianceFilters state={state} />}
+      filters={(views) => <VarianceFilters state={state} views={views} />}
       beforeResults={
         <ReportContextBar
           view={snapshot}

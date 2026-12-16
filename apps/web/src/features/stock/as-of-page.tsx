@@ -28,6 +28,7 @@ import { AsOfSummaryTable } from './as-of-table';
 import { AsOfGroupSummary } from './as-of-warehouse-totals';
 import { asOfCellsState } from './as-of-cells-state';
 import { useAsOfPreview, useStockAsOf } from './use-as-of';
+import '../../styles/p20-visual.css';
 
 /**
  * 截止库存（P17 §4.3 / T28b；P19 截止整改）：
@@ -199,8 +200,8 @@ export function StockAsOfPage() {
         </>
       }
     >
-      <div data-testid="stock-as-of" style={{ display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-        <Card padding="large">
+      <div data-testid="stock-as-of" style={{ display: 'grid', gap: spacing[8], gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+        <Card padding="compact">
           <AsOfFilters
             key={href}
             today={today}

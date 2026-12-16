@@ -54,7 +54,7 @@
   min-height: calc(100dvh - 120px);
   display: flex;
   flex-direction: column;
-  gap: var(--wms-space-16);
+  gap: var(--wms-space-8);
   min-width: 0;
 }
 

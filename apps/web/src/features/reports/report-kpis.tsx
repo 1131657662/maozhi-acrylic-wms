@@ -7,11 +7,22 @@ import type {
   ReportKpi,
   ReportSummary,
 } from '@wms/contracts';
-import { tonnes, type ReportAgingChart } from '@wms/contracts';
+import type { ReportAgingChart } from '@wms/contracts';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { spacing } from '../../theme/design-tokens';
 import { reportKpiCopy as copy } from './report-kpi-copy';
-import { detailQuantityDetail, kpiCountText, kpiGramsWithUnit, kpiLinkLabel } from './report-kpi-format';
+import {
+  detailQuantityDetail,
+  formatInteger,
+  formatOver90Grams,
+  formatPercentRatio,
+  formatTonnesGrams,
+  formatTurnoverCount,
+  formatTurnoverDays,
+  kpiCountText,
+  kpiGramsWithUnit,
+  kpiLinkLabel,
+} from './report-kpi-format';
 
 export interface ReportKpiCard {
   key: string;
@@ -31,7 +42,7 @@ export function kpisByKey(summary: ReportSummary | undefined): Record<string, Re
 }
 
 export function gramsText(value: number | null | undefined): string {
-  return value === null || value === undefined ? copy.unknown : tonnes(value);
+  return value === null || value === undefined ? copy.unknown : formatTonnesGrams(value);
 }
 
 export function countText(value: number | null | undefined): string {
@@ -46,17 +57,17 @@ export function kpiValueText(kpi: ReportKpi | undefined): string {
 function kpiText(kpi: ReportKpi): string {
   switch (kpi.unit) {
     case 'grams':
-      return tonnes(kpi.value!);
+      return formatTonnesGrams(kpi.value!);
     case 'ratio':
-      return `${(kpi.value! * 100).toFixed(1)}%`;
+      return formatPercentRatio(kpi.value!);
     case 'times':
-      return kpi.value!.toFixed(2);
+      return formatTurnoverCount(kpi.value!);
     case 'days':
-      return kpi.value!.toFixed(1);
+      return formatTurnoverDays(kpi.value!);
     case 'packages':
     case 'documents':
     case 'count':
-      return kpi.value!.toLocaleString('zh-CN');
+      return formatInteger(kpi.value!);
   }
 }
 
@@ -171,6 +182,7 @@ export function ReportMetricBand({
   note,
   footer,
   extra,
+  compact = false,
   label = copy.label,
   testId = 'report-kpi-cards',
 }: {
@@ -180,6 +192,8 @@ export function ReportMetricBand({
   note?: ReactNode;
   footer?: ReactNode;
   extra?: ReactNode;
+  /** P20 F-01：仅库龄等需保住首屏行数的页面收拢与外层间距（不改内部字号/信息）。 */
+  compact?: boolean;
   label?: string;
   testId?: string;
 }) {
@@ -195,7 +209,7 @@ export function ReportMetricBand({
         background: token.colorBgContainer,
         border: `1px solid ${token.colorBorderSecondary}`,
         borderRadius: token.borderRadiusLG,
-        marginBottom: spacing[8],
+        marginBottom: compact ? spacing[4] : spacing[8],
         overflow: 'hidden',
       }}
     >
@@ -450,7 +464,14 @@ export function agingMetricCards(
   hrefs: { over90?: string; unaged?: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary);
-  const over90Value = chart?.over90Percent == null ? copy.unknown : `${chart.over90Percent}%`;
+  // 全精度：由超 90 天克数与截止库存直接计算占比，最后展示 1 位小数。
+  const over90Known =
+    kpis.over90Grams?.value != null &&
+    chart?.closingGrams != null &&
+    chart.closingGrams > 0;
+  const over90Value = over90Known
+    ? formatOver90Grams(kpis.over90Grams?.value, chart?.closingGrams)
+    : copy.unknown;
   const unagedValue = gramsText(kpis.unagedGrams?.value);
   const withTon = (value: string) => (value === copy.unknown ? copy.unknown : `${value} ${copy.tonnes}`);
   return [
@@ -475,7 +496,7 @@ export function agingMetricCards(
       ...(hrefs.over90
         ? { ariaLabel: kpiLinkLabel(copy.agingOver90, over90Value, '查看存在超 90 天库存的库龄') }
         : {}),
-      tone: chart?.over90Percent == null ? 'muted' : 'default',
+      tone: !over90Known ? 'muted' : 'default',
     },
     {
       key: 'unagedGrams',
@@ -560,6 +581,11 @@ export function varianceMetricCards(
     splitGrams = `盘盈 ${gramsText(totals?.surplusGrams)} ${copy.tonnes} · 盘亏 ${gramsText(
       totals ? Math.abs(totals.shortageGrams) : undefined,
     )} ${copy.tonnes}`;
+  const accuracyDetail = totals
+    ? totals.accuracy == null
+      ? `${countText(totals.totalLines)} 行中 ${countText(totals.differenceLines)} 行 · 准确率不可计算`
+      : `${countText(totals.totalLines)} 行中 ${countText(totals.differenceLines)} 行 · 准确率 ${formatPercentRatio(totals.accuracy)}`
+    : kpis.differenceLines?.detail;
   return [
     {
       key: 'differencePackages',
@@ -581,7 +607,8 @@ export function varianceMetricCards(
       key: 'differenceLines',
       label: copy.varianceDifferenceLines,
       value: countText(kpis.differenceLines?.value),
-      detail: kpis.differenceLines?.detail,
+      // N12/P20-27：准确率统一 1 位小数（不沿用服务端 2 位详情文本）。
+      detail: accuracyDetail,
       reason: kpis.differenceLines?.reason,
       formula: copy.varianceLinesFormula,
     },

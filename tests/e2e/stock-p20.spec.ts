@@ -238,9 +238,9 @@ test('P20 S01/S02：客户图 selected 精确批次 cells；任一仓×品格缺
       expect(JSON.stringify(cells)).not.toContain('B2');
       expect(cells[0]!.grade).toBeUndefined();
 
-      // 在库内部核对图：缺口明示（1 仓 / 1 包 / 0.3314 吨），不替代拦截可发图。
+      // 在库内部核对图：缺口明示（1 仓 / 0.3314 吨 / 1 包，V09 吨主包副），不替代拦截可发图。
       await expect(page.getByTestId('stock-customer-image-gap')).toContainText('1 仓');
-      await expect(page.getByTestId('stock-customer-image-gap')).toContainText('1 包 / 0.3314 吨');
+      await expect(page.getByTestId('stock-customer-image-gap')).toContainText('0.3314 吨 / 1 包');
       await expect(page.getByTestId('stock-customer-image-save')).toBeEnabled();
 
       // 可发口径：后端 blocked + 单仓缺口（一缺一余不抵销）→ 明确提示并禁用保存/复制。

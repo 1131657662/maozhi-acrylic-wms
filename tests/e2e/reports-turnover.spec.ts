@@ -20,7 +20,8 @@ function expectedKpi(
   const kpi = data.summary.kpis.find((item) => item.key === key);
   if (kpi?.value === null || kpi?.value === undefined) return '—';
   if (kpi.unit === 'grams') return tonnes(kpi.value);
-  if (kpi.unit === 'times') return kpi.value.toFixed(2);
+  // P20-27/N12：周转次数 KPI 4 位小数，与表格/导出一致。
+  if (kpi.unit === 'times') return kpi.value.toFixed(4);
   if (kpi.unit === 'days') return kpi.value.toFixed(1);
   return kpi.value.toLocaleString('zh-CN');
 }

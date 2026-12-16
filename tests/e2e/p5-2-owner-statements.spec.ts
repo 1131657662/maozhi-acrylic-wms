@@ -381,12 +381,27 @@ test('P18 对账单：覆盖条四态与名单、9 列 1440/1280、0 行标识�
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // 无数据月份的生成预览：提示批量生成会跳过全部货主，不引导生成空月单。
-  await page.getByTestId('statement-generate-entry').click();
+  const generateEntry = page.getByTestId('statement-generate-entry');
+  await generateEntry.focus();
+  await page.keyboard.press('Enter');
   const noDataDialog = page.getByRole('dialog');
   await expect(noDataDialog.getByTestId('statement-generate-preview-nodata')).toContainText('没有已确认收发的货主');
   await expect(noDataDialog.getByTestId('statement-generate-preview-nodata')).toContainText('0 行月单');
   await noDataDialog.getByRole('button', { name: /^取\s*消$/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // P20 F-03：取消 / Esc / 关闭按钮后焦点回到 statement-generate-entry。
+  await expect(generateEntry).toBeFocused();
+  await generateEntry.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(generateEntry).toBeFocused();
+  await generateEntry.click();
+  const closeDialog = page.getByRole('dialog');
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.locator('.ant-modal-close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(generateEntry).toBeFocused();
 
   // 态 2：有收发但尚未生成。
   const ownerB = await createOwner(page, `P18待生成货主-${suffix}`);

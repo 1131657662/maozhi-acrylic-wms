@@ -17,6 +17,7 @@ import { OverviewReconciliation } from './overview-reconciliation';
 import { OverviewWarehouses, type OverviewGroupView } from './overview-warehouse';
 import { useStockOverview } from './use-stock-overview';
 import type { OverviewView } from './overview-keys';
+import '../../styles/p20-visual.css';
 
 function viewFrom(search: URLSearchParams): OverviewView {
   return search.get('view') === 'warehouse' ? 'warehouse' : 'owner';
@@ -121,11 +122,11 @@ function OverviewContent({
         <OverviewWarehouses data={data} onCompose={compose} />
       )}
       <OverviewPendingRow alerts={data.alerts} asOf={data.asOf} />
+      <OverviewMovements rows={data.recentMovements} />
       <div style={styles.twoColumn}>
         <OverviewComposition items={data.composition} />
         <OverviewReconciliation data={data.lastMonthReconciliation} />
       </div>
-      <OverviewMovements rows={data.recentMovements} />
       <OverviewAlerts alerts={data.alerts} />
     </>
   );

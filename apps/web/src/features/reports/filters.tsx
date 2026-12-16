@@ -9,6 +9,7 @@ import {
 import { useRef, useState } from 'react';
 import { Button, Segmented } from 'antd';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { businessCopy } from '../../business-copy';
 import type { ReportFacets, ReportGroupBy } from '@wms/contracts';
 import {
@@ -23,6 +24,7 @@ import { chartCopy } from './chart-copy';
 import { reportInteractionCopy as interactionCopy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
 import { ReportMoreFilters } from './visual-filters';
+import { ReportViewMenu } from './report-view-menu';
 import { detailMovementValue } from './report-params';
 
 interface FilterOptions {
@@ -32,6 +34,7 @@ interface FilterOptions {
   derived: boolean;
   stockSummary: boolean;
   facets?: ReportFacets;
+  views?: ListViewModel;
 }
 
 function reportFilterDefaults({ derived, aging, detail, stockSummary }: FilterOptions) {
@@ -169,7 +172,7 @@ async function submitReportFilters(
   return true;
 }
 
-function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets }: FilterOptions) {
+function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets, views }: FilterOptions) {
   const form = useRef<ProFormInstance | undefined>(undefined);
   const [moreOpen, setMoreOpen] = useState(false);
   const initial = reportFilterInitial({ state, detail, aging, derived, stockSummary }),
@@ -177,6 +180,7 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
     basis = state.params.basis === 'restated' ? 'restated' : 'posted';
   return (
     <>
+      {views && <ReportViewMenu model={views} state={state} />}
       <QueryFilter<Record<string, unknown>>
         formRef={form}
         className="report-filter-form"
@@ -281,6 +285,7 @@ export function ReportFilters({
   derived = false,
   stockSummary = false,
   facets,
+  views,
 }: {
   state: ListState;
   detail?: boolean;
@@ -288,6 +293,7 @@ export function ReportFilters({
   derived?: boolean;
   stockSummary?: boolean;
   facets?: ReportFacets;
+  views?: ListViewModel;
 }) {
   return (
     <ReportFilterForm
@@ -297,6 +303,7 @@ export function ReportFilters({
       derived={derived}
       stockSummary={stockSummary}
       facets={facets}
+      views={views}
     />
   );
 }

@@ -16,6 +16,7 @@ import type { ListParams } from '../web-lists/keys';
 import { rowDrilldown, varianceDetailHref } from './drilldown';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
+import { reportSpecialRecordText } from './report-kpi-format';
 
 /** P18 双行单元格：主值一行、规格/货主等第二行（保留 `td > span > span` 结构供导出一致性断言）。 */
 function stacked(primary: string, secondary?: string) {
@@ -53,17 +54,17 @@ const detailWidths: Record<string, number> = {
 };
 
 const summaryWidths: Record<string, number> = {
-  period: 84,
-  warehouseName: 84,
-  productName: 92,
-  openingGrams: 80,
-  inboundGrams: 80,
-  outboundGrams: 80,
-  adjustmentGrams: 80,
-  otherMovementGrams: 134,
-  closingGrams: 80,
-  differenceGrams: 80,
-  checkState: 52,
+  period: 76,
+  warehouseName: 80,
+  productName: 88,
+  openingGrams: 78,
+  inboundGrams: 78,
+  outboundGrams: 78,
+  adjustmentGrams: 78,
+  otherMovementGrams: 126,
+  closingGrams: 78,
+  differenceGrams: 78,
+  checkState: 50,
 };
 
 function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'right' | undefined {
@@ -98,7 +99,9 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
     widths = kind === 'report-stock-summary' ? summaryWidths : detailWidths;
   const text = (fieldKey: string, record: Record<string, unknown>) => {
     const field = fields.get(fieldKey);
-    return field ? listCellText(kind, field, record) : '';
+    if (!field) return '';
+    // P20-27/N12：统一精度字段在最终展示层格式化（全精度值不预先舍入）。
+    return reportSpecialRecordText(fieldKey, record) ?? listCellText(kind, field, record);
   };
   const ownerLinkFor = (record: Record<string, unknown>) =>
     kind === 'report-stock-summary' && drillColumn === 'ownerName' && record.ownerCode
@@ -116,7 +119,13 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
       hideInSetting: i === 0 || f.key === 'productModel',
       ...(f.key === 'productModel' ? { hideInTable: true } : {}),
       sorter: ['postedAt', 'period', 'productCode', 'warehouseCode'].includes(f.key),
-      align: f.type === 'integer' || f.type === 'tonnes' ? ('right' as const) : undefined,
+      align:
+        f.type === 'integer' ||
+        f.type === 'tonnes' ||
+        f.type === 'kilograms' ||
+        ['turns', 'turnoverDays', 'averageInventory', 'coverage'].includes(f.key)
+          ? ('right' as const)
+          : undefined,
       render: (_, row) => {
         const record = row as Record<string, unknown>,
           cell = text(f.key, record);

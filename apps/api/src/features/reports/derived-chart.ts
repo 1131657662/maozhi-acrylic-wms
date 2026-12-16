@@ -117,7 +117,8 @@ export function agingChart(rows: ReportAgingRow[]): ReportAgingChart {
   const reasons = [...new Set(rows.flatMap((row) => row.reasons))];
   const over90Percent =
     totals.closingGrams !== null && totals.closingGrams > 0 && older.every((value) => value !== null)
-      ? ((older.reduce<number>((sum, value) => sum + value!, 0) / totals.closingGrams) * 100).toFixed(2)
+    // P20-27/N12：超 90 天占比最终展示 1 位小数（由全精度克数计算，不先舍入）。
+    ? ((older.reduce<number>((sum, value) => sum + value!, 0) / totals.closingGrams) * 100).toFixed(1)
       : null;
   if (over90Percent === null) reasons.push('截止库存为零或年龄证据不足，超 90 天占比无法计算');
   return {

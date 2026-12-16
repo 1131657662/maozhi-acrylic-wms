@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from '@umijs/max';
 import { ArrowLeftOutlined, ScheduleOutlined } from '@ant-design/icons';
-import { Alert, Button, Result, Tag } from 'antd';
+import { Alert, Button, Collapse, Result, Tag } from 'antd';
 import { PageContainer, ProDescriptions } from '@ant-design/pro-components';
 import {
   cycleCountStatusLabels,
@@ -12,7 +12,7 @@ import {
 } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { friendlyError } from '../../api/errors';
-import { fontSize, spacing } from '../../theme/design-tokens';
+import { fontSize, fontWeight, spacing } from '../../theme/design-tokens';
 import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import { RequestError } from '../../components/RequestError';
 import { ListBackLink } from '../../components/BusinessList/navigation';
@@ -25,6 +25,7 @@ import { CycleCountActionBar } from './action-bar';
 import { VoidCycleCountDrawer } from './void-drawer';
 import { cyclePageCopy as copy } from './copy';
 import './cycle-counts.css';
+import '../../styles/p20-visual.css';
 
 function statusColor(status: CycleCountRow['status']) {
   return status === 'counting' ? 'warning' : status === 'completed' ? 'success' : 'default';
@@ -148,14 +149,29 @@ export function CycleCountDetail() {
         <div className="cycle-count-detail-page" style={styles.page}>
           <CycleCountKpi row={row} />
           {bar && <Alert type={bar.type} showIcon title={bar.title} />}
-          <ProDescriptions
-            column={3}
-            size="small"
-            title={copy.detail.summary}
-            dataSource={row}
-            columns={summaryColumns(row)}
-          />
           <CycleCountLines id={id} row={row} editable={counting} />
+          <Collapse
+            key={counting ? 'counting' : 'terminal'}
+            defaultActiveKey={counting ? undefined : ['summary']}
+            items={[
+              {
+                key: 'summary',
+                label: (
+                  <span style={{ fontSize: fontSize.cardTitle, fontWeight: fontWeight.semibold }}>
+                    {copy.detail.summary}
+                  </span>
+                ),
+                children: (
+                  <ProDescriptions
+                    column={3}
+                    size="small"
+                    dataSource={row}
+                    columns={summaryColumns(row)}
+                  />
+                ),
+              },
+            ]}
+          />
           <ObjectAuditTimeline kind="cycle-count" id={id} />
           {counting && <CycleCountActionBar row={row} onVoid={() => setVoiding(true)} />}
           {voiding && <VoidCycleCountDrawer row={row} onClose={() => setVoiding(false)} />}
@@ -166,5 +182,5 @@ export function CycleCountDetail() {
 }
 
 const styles = {
-  page: { display: 'flex', flexDirection: 'column', gap: spacing[16], minWidth: 0 },
+  page: { display: 'flex', flexDirection: 'column', gap: spacing[8], minWidth: 0 },
 } satisfies Record<string, CSSProperties>;

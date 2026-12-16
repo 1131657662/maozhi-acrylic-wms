@@ -243,6 +243,11 @@ test('P18 库龄：quick 过滤/quickCounts 全量计数，整体超 90 天占�
     // P18-NO / P18-CAL / P18-EMPTY 截止日已超 90 天；P18-ZERO 余额为 0；无不可归龄行。
     assert.deepEqual(all.summary.quickCounts, { all: 4, over90: 3, unaged: 0 });
     for (const row of all.items) assert.equal(row.productModel, '规格P18');
+    // P20-27/N12：覆盖率 1 位小数；余额为 0 的 P18-ZERO 覆盖率仍为未知（null），不补 0%。
+    assert.equal(all.items.find((row) => row.productCode === 'P18-ZERO')!.coverage, null);
+    for (const row of all.items)
+      if (row.coverage !== null)
+        assert.match(row.coverage, /^-?\d+\.\d%$/, `coverage 1 位：${row.coverage}`);
 
     const over90 = await readAging(f, { ...agingRange, quick: 'over90' });
     assert.deepEqual(
@@ -252,6 +257,7 @@ test('P18 库龄：quick 过滤/quickCounts 全量计数，整体超 90 天占�
     assert.deepEqual(over90.summary.quickCounts, all.summary.quickCounts, 'quick 不改基础计数');
     assert.equal(over90.total, 3);
     assert.notEqual(over90.chart.over90Percent, null, '筛选后全部可验证才给整体占比');
+    assert.match(over90.chart.over90Percent!, /^\d+\.\d$/, 'P20-27/N12：超 90 天占比 1 位小数（字符串不带 %）');
 
     const unaged = await readAging(f, { ...agingRange, quick: 'unaged' });
     assert.equal(unaged.items.length, 0);

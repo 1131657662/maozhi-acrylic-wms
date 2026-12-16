@@ -249,6 +249,10 @@ export function listCellText(kind: ExportKind | ReportKind, field: ListField, ro
   if (kind === 'stock' && field.key === 'warehouseCode') return String(value);
   if (field.type === 'date') return listTime(String(value));
   if (field.type === 'tonnes') return (Number(value) / 1_000_000).toFixed(4);
-  if (field.type === 'kilograms') return (Number(value) / 1000).toFixed(3);
+  // P20-27/N12：具体单件重量（pieceWeightGrams）展示 1 位小数 kg；其它 kilograms 字段仍 3 位，不泛化。
+  if (field.type === 'kilograms')
+    return field.key === 'pieceWeightGrams'
+      ? (Number(value) / 1000).toFixed(1)
+      : (Number(value) / 1000).toFixed(3);
   return kind.startsWith('report-') ? publicReportText(String(value)) : String(value);
 }

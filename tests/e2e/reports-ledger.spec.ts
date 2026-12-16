@@ -86,9 +86,27 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   await expect(drawer).not.toContainText(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/);
   await expect(drawer).toContainText(listTime(item.createdAt));
   await expect(drawer).toContainText('库存流水依据');
-  await expect(page.getByTestId('journal-drawer-before')).toContainText(/包 \/|件 \/|—/);
-  await expect(page.getByTestId('journal-drawer-delta')).toContainText(/包 \/|件 \//);
-  await expect(page.getByTestId('journal-drawer-after')).toContainText(/包 \/|件 \/|—/);
+  // P20 V09/F-04：流水抽屉前后值/本次变动吨主包副（吨4位、包/件整数、正负号保留）。
+  const unit = item.inventoryLayer === 'bucket' ? '件' : '包';
+  const signed = (value: number, text: string) => (value > 0 ? `+${text}` : text);
+  const quantityText = (packages: number | null, grams: number | null) =>
+    packages === null && grams === null
+      ? '—'
+      : `${grams === null ? '—' : `${tonnes(grams)} 吨`} / ${
+          packages === null ? '—' : `${packages} ${unit}`
+        }`;
+  await expect(page.getByTestId('journal-drawer-before')).toHaveText(
+    quantityText(item.beforePackages, item.beforeGrams),
+  );
+  await expect(page.getByTestId('journal-drawer-delta')).toHaveText(
+    `${signed(item.gramsDelta, tonnes(item.gramsDelta))} 吨 / ${signed(
+      item.packagesDelta,
+      String(item.packagesDelta),
+    )} ${unit}`,
+  );
+  await expect(page.getByTestId('journal-drawer-after')).toHaveText(
+    quantityText(item.afterPackages, item.afterGrams),
+  );
   await expect(drawer).toContainText('来源单');
   await expect(drawer).toContainText(item.sourceNo || '未关联来源单');
   await expect(drawer).toContainText('依据 / 原因');

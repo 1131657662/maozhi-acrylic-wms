@@ -15,10 +15,13 @@ import {
   shanghaiToday,
   stockJournalReportQuerySchema,
   stockJournalReportSchema,
+  listCellText,
+  listFields,
 } from '@wms/contracts';
 import { reportFixture } from './report-fixture.ts';
 import { shipmentCorrectionFixture, correctionInput } from './shipment-correction-fixture.ts';
 import { reportMasters } from '../../../scripts/report-fixtures.ts';
+import { exportCellText } from '../src/features/web-exports/export-cells.ts';
 
 const targetSchemas: Record<string, { parse(value: unknown): unknown }> = {
   'report-details': reportQuerySchema,
@@ -303,6 +306,11 @@ test('P20 报表后端：related 目标 schema、R05/R06 边界、R07 原因、N
     };
     const aging = reportAgingSchema.parse(await report('aging', agingQuery));
     assertRelatedParses(aging.related);
+    // P20-27/N12：覆盖率/超 90 天占比展示 1 位小数；未知保持 null。
+    for (const row of aging.items)
+      if (row.coverage !== null) assert.match(row.coverage, /^-?\d+\.\d%$/, `coverage 1 位：${row.coverage}`);
+    if (aging.chart.over90Percent !== null)
+      assert.match(aging.chart.over90Percent, /^-?\d+\.\d$/, 'over90Percent 1 位（字符串不带 %）');
     const agingDetails = aging.related.find((item) => item.kind === 'report-details')!;
     for (const key of ['cutoffDay', 'band', 'quick'])
       assert.equal(key in agingDetails.params, false, `库龄→明细不带 ${key}`);
@@ -724,4 +732,31 @@ test('P20 R05 correction 正向回归：明细/流水筛选、相关链接与返
   } finally {
     await c.dispose();
   }
+});
+
+test('P20 t61 N12：单件重量 1 位 kg（其他 kilograms 3 位）、百分比 1 位与零/未知', () => {
+  const pieceField = listFields['report-details'].find((field) => field.key === 'pieceWeightGrams')!;
+  assert.equal(pieceField.type, 'kilograms');
+  assert.equal(listCellText('report-details', pieceField, { pieceWeightGrams: 305_500 }), '305.5');
+  assert.equal(listCellText('report-details', pieceField, { pieceWeightGrams: 305_000 }), '305.0');
+  assert.equal(listCellText('report-details', pieceField, { pieceWeightGrams: 0 }), '0.0');
+  assert.equal(listCellText('report-details', pieceField, { pieceWeightGrams: null }), '-');
+  assert.equal(
+    exportCellText('report-details', pieceField, { pieceWeightGrams: 305_500 }),
+    '305.5',
+    '导出与表格/API 同一 1 位 kg 字符串',
+  );
+
+  // 非 pieceWeightGrams 的 kilograms 字段仍为 3 位，不泛化。
+  const genericKg = { ...pieceField, key: 'otherWeightGrams' };
+  assert.equal(listCellText('report-details', genericKg, { otherWeightGrams: 305_500 }), '305.500');
+  assert.equal(listCellText('report-details', genericKg, { otherWeightGrams: 0 }), '0.000');
+  assert.equal(listCellText('report-details', genericKg, { otherWeightGrams: null }), '-');
+
+  // coverage 文本列沿用 API 1 位字符串（导出不二次舍入），未知为 '-'。
+  const coverageField = listFields['report-aging'].find((field) => field.key === 'coverage')!;
+  assert.equal(listCellText('report-aging', coverageField, { coverage: '80.0%' }), '80.0%');
+  assert.equal(listCellText('report-aging', coverageField, { coverage: '0.0%' }), '0.0%');
+  assert.equal(listCellText('report-aging', coverageField, { coverage: null }), '-');
+  assert.equal(exportCellText('report-aging', coverageField, { coverage: '80.0%' }), '80.0%');
 });

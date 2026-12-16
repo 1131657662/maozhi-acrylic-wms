@@ -2,6 +2,7 @@ import type { GlobalToken } from 'antd';
 import type { ReportMonthlyChart, ReportTurnoverChart, ReportAgingChart } from '@wms/contracts';
 import { monthlyOption, turnoverOption, agingOption, chartTonnes } from './chart-options';
 import { chartCopy as copy } from './chart-copy';
+import { formatPercentRatio, formatTurnoverCount, formatTurnoverDays } from './report-kpi-format';
 
 export function monthlyPresentation(chart: ReportMonthlyChart | undefined, token: GlobalToken) {
   const totals = chart?.totals;
@@ -40,22 +41,32 @@ export function turnoverPresentation(chart: ReportTurnoverChart | undefined, tok
     title: copy.turnover,
     option: chart ? turnoverOption(chart, token) : null,
     unavailable: chart?.points.every((point) => point.turnoverDays === null) ?? false,
-    description: chart?.points.map((p) => `${p.month} ${p.turnoverDays ?? copy.unknown} ${copy.days}`).join('；') ?? '',
+    description:
+      chart?.points
+        .map((p) => `${p.month} ${p.turnoverDays === null ? copy.unknown : formatTurnoverDays(p.turnoverDays)} ${copy.days}`)
+        .join('；') ?? '',
     stats: [
       {
         label: `${copy.turnoverTurns}（${copy.turns}）`,
-        value: chart?.totals.turns ?? copy.unknown,
+        value: chart?.totals.turns == null ? copy.unknown : formatTurnoverCount(chart.totals.turns),
         formula: copy.turnsFormula,
       },
       {
         label: `${copy.turnoverDays}（${copy.days}）`,
-        value: chart?.totals.turnoverDays ?? copy.unknown,
+        value:
+          chart?.totals.turnoverDays == null
+            ? copy.unknown
+            : formatTurnoverDays(chart.totals.turnoverDays),
         formula: copy.daysFormula,
       },
     ],
   };
 }
 export function agingPresentation(chart: ReportAgingChart | undefined, token: GlobalToken) {
+  const older = chart?.buckets.slice(2);
+  const closing = chart?.closingGrams;
+  const over90Known =
+    closing != null && closing > 0 && Boolean(older?.every((value) => value !== null));
   return {
     title: copy.aging,
     option: chart ? agingOption(chart, token) : null,
@@ -73,7 +84,13 @@ export function agingPresentation(chart: ReportAgingChart | undefined, token: Gl
       },
       {
         label: copy.over90,
-        value: chart?.over90Percent == null ? copy.unknown : `${chart.over90Percent}%`,
+        // 全精度：由三档超龄克数合计 ÷ 截止库存计算，最后展示 1 位小数百分比。
+        value:
+          over90Known && older && closing != null
+            ? formatPercentRatio(
+                older.reduce<number>((sum, value) => sum + (value ?? 0), 0) / closing,
+              )
+            : copy.unknown,
         formula: copy.over90Formula,
       },
       {

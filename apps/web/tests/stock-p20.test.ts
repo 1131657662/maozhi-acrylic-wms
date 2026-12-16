@@ -33,6 +33,11 @@ import {
 import { customerImageGuard } from '../src/features/stock/customer-image-state';
 import { asOfCellsState } from '../src/features/stock/as-of-cells-state';
 import { stockDetailLedgerHref, stockLedgerEvidenceHref } from '../src/features/stock/ledger-links';
+import { stockPageCopy } from '../src/features/stock/stock-copy';
+import { stockDetailCopy } from '../src/features/stock/stock-detail-copy';
+import { overviewCopy } from '../src/features/stock/overview-copy';
+import { stocktakeBucketCopy, signedTonnes as stocktakeSignedTonnes } from '../src/features/stocktake/bucket-copy';
+import { signedPackages as cycleSignedPackages, signedTonnes as cycleSignedTonnes } from '../src/features/cycle-count/copy';
 
 const qty = (packages: number, weightGrams: number) => ({ packages, weightGrams });
 
@@ -551,4 +556,34 @@ test('P20 S10/N05：详情→流水保留 owner/warehouse/product，evidence 链
   assert.equal(evidenceWarehouse, 'W1');
   assert.equal(evidenceProduct, 'P1');
   assert.equal(evidenceUrl.searchParams.get('ownerCode'), null);
+});
+
+test('P20 V09/N12：详情警告/缺口/待发依据缺失/并排与概览缺口均吨主包副，件重桶吨主件数辅，正负号正确', () => {
+  // V09（P20-27）：详情警告、缺口提示、待发依据缺失提示吨主包副。
+  assert.equal(stockDetailCopy.gapQuantity(2, '0.5354'), '缺口 0.5354 吨 / 2 包');
+  assert.equal(
+    stockDetailCopy.pendingEvidenceMissing(2, '0.5354'),
+    '待发 0.5354 吨 / 2 包，未提供逐单依据。',
+  );
+  assert.equal(stockPageCopy.gap.detail(2, '0.5354'), '缺口 0.5354 吨 / 2 包');
+  assert.equal(stockPageCopy.gap.net(2, '0.5354'), '筛选内合计净可发 0.5354 吨 / 2 包');
+  assert.equal(stockPageCopy.compare.gapDetail(1, 2, '0.5354'), '1 仓有缺口 · 0.5354 吨 / 2 包');
+  assert.equal(stockPageCopy.compare.gapWarehouse(2, '0.5354'), '本仓缺口 0.5354 吨 / 2 包');
+  assert.equal(stockPageCopy.compare.quantities(2, '0.5354'), '0.5354 吨 / 2 包');
+  assert.match(stockPageCopy.customerImage.gapNotice(1, 1, 2, '0.5354'), /合计 0\.5354 吨 \/ 2 包/);
+  assert.match(stockPageCopy.customerImage.gapBlockedDetail(1, 2, '0.5354'), /1 仓有缺口 \/ 0\.5354 吨 \/ 2 包/);
+  assert.equal(overviewCopy.gapDetail(2, '0.5354'), '缺口合计 0.5354 吨 / 2 包');
+
+  // 件重桶层吨主、件数辅，区分包与件。
+  assert.equal(stocktakeBucketCopy.postSummary(2, 1, 305_000), '差异 2 桶：+0.3050 吨 / +1 件');
+  assert.match(stocktakeBucketCopy.summary(2, 1, 305_000), /2 桶 \/ \+0\.3050 吨 \/ \+1 件$/);
+
+  // 净差异符号：正数带 +，零/负保持数值；吨四位小数。
+  assert.equal(stocktakeSignedTonnes(305_000), '+0.3050');
+  assert.equal(stocktakeSignedTonnes(0), '0.0000');
+  assert.equal(stocktakeSignedTonnes(-305_000), '-0.3050');
+  assert.equal(cycleSignedTonnes(305_000), '+0.3050');
+  assert.equal(cycleSignedTonnes(0), '0.0000');
+  assert.equal(cycleSignedPackages(1), '+1');
+  assert.equal(cycleSignedPackages(-1), '-1');
 });

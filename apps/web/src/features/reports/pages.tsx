@@ -116,7 +116,7 @@ export function ReportDetails() {
           </Link>
         ),
       }}
-      filters={<ReportFilters state={state} detail facets={query.data?.facets} />}
+      filters={(views) => <ReportFilters state={state} detail facets={query.data?.facets} views={views} />}
       tableSummary={reportTableSummary('report-details', query.data)}
       beforeResults={
         <>
@@ -273,7 +273,7 @@ export function ReportStockSummary() {
           </Link>
         ),
       }}
-      filters={<ReportFilters state={state} stockSummary facets={query.data?.facets} />}
+      filters={(views) => <ReportFilters state={state} stockSummary facets={query.data?.facets} views={views} />}
       tableSummary={reportTableSummary('report-stock-summary', query.data)}
       beforeResults={
         <>
@@ -380,6 +380,7 @@ export function ReportAging() {
           >
             <ReportMetricBand
               metrics={agingMetricCards(query.data?.summary, query.data?.chart, hrefs)}
+              compact
             />
             <ReportAgingVisual
               query={query}
@@ -389,7 +390,7 @@ export function ReportAging() {
           </div>
         ),
       }}
-      filters={<ReportFilters state={state} aging derived facets={query.data?.facets} />}
+      filters={(views) => <ReportFilters state={state} aging derived facets={query.data?.facets} views={views} />}
       tableSummary={reportTableSummary('report-aging', query.data)}
       beforeResults={
         <>

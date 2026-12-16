@@ -20,6 +20,7 @@ import { chartDrilldown, reportDrilldown } from './drilldown';
 import { openReport } from './navigation';
 import { turnoverTrendSummary } from './report-trend-state';
 import { agingCompactDescription, agingReasonSummary } from './report-aging-reasons';
+import { formatTurnoverDays } from './report-kpi-format';
 
 interface ChartQuery<C> {
   data?: { chart: C; viewToken: string };
@@ -234,7 +235,7 @@ export function ReportTurnoverTrend({
             <Link
               key={point.month}
               to={chartDrilldown('turnover', params, { name: point.month })}
-              aria-label={`${point.month} 查看该月${point.turnoverDays === null ? '（周转天数不可计算）' : `周转天数 ${point.turnoverDays} 天`}（可下钻）`}
+              aria-label={`${point.month} 查看该月${point.turnoverDays === null ? '（周转天数不可计算）' : `周转天数 ${formatTurnoverDays(point.turnoverDays)} 天`}（可下钻）`}
               style={{ fontSize: token.fontSizeSM }}
             >
               {point.month}
@@ -304,7 +305,7 @@ export function ReportAgingVisual({
   const compactStyle = {
     // P20 首屏容量：仅收拢既有 token 间距，不缩字号、不隐藏原因/说明。
     padding: spacing[4],
-    marginBottom: spacing[4],
+    marginBottom: 0,
     background: token.colorBgContainer,
     border: `1px solid ${token.colorBorderSecondary}`,
     borderRadius: token.borderRadiusLG,

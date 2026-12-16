@@ -1,0 +1,104 @@
+/* P20 Wave 3 T6R-A：库存/盘点/循环视觉密度、V09 吨主包副与键盘焦点；
+ * 只使用既有 --wms-* 设计 token，不缩小字号，仅收拢控件间距/容器与提供焦点环。 */
+
+/* V09：紧凑指标条（截止/盘点/循环 KPI）：单条四列，1280 仍为一行，≤1100 回退两列。 */
+.wms-kpi-band {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+}
+
+.wms-kpi-cell {
+  min-width: 0;
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border-inline-start: 1px solid var(--wms-color-border);
+}
+
+.wms-kpi-cell:first-child {
+  border-inline-start: 0;
+}
+
+@media (max-width: 1100px) {
+  .wms-kpi-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wms-kpi-cell {
+    border-inline-start: 0;
+  }
+
+  .wms-kpi-cell:nth-child(even) {
+    border-inline-start: 1px solid var(--wms-color-border);
+  }
+
+  .wms-kpi-cell:nth-child(n + 3) {
+    border-block-start: 1px solid var(--wms-color-border);
+  }
+}
+
+/* V01：并排核对桌面三栏对比卡片；单款铺满，≤1100 回退两栏。 */
+.p20-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  align-items: start;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.p20-compare-grid-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.p20-compare-card {
+  min-width: 0;
+}
+
+/* V03：综合搜索占主宽度，其余筛选按需换行而不是挤压截断。 */
+.stock-query-page .stock-query-filter-row .p20-search-field {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-search-field .ant-input-affix-wrapper,
+.stock-query-page .stock-query-filter-row .p20-search-field .ant-input {
+  width: 100%;
+}
+
+/* V06：详情状态/说明合并为紧凑行，保持既有正文字号。 */
+.p20-compact-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wms-space-4) var(--wms-space-16);
+  min-width: 0;
+  font-size: var(--wms-font-size-body);
+  line-height: var(--wms-line-height-body);
+  color: var(--wms-color-text-secondary);
+}
+
+/* V12/N17：库存/盘点/循环页面键盘焦点环（不使用 outline: none 隐藏）。 */
+  :where(
+    .wms-page-shell,
+    .business-list,
+    .ant-modal,
+    .ant-drawer,
+    .ant-popover,
+    .ant-dropdown,
+    .stock-query-page,
+    .stocktake-detail-page,
+    .stocktake-page,
+    .cycle-count-detail,
+    .cycle-count-detail-page,
+    .cycle-counts,
+    [data-testid='stock-overview'],
+    [data-testid='stock-as-of'],
+    [data-testid='warehouse-detail'],
+    [data-testid='product-detail']
+  )
+  :where(a, button, [role='button'], summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: 2px;
+}

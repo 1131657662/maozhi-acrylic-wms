@@ -177,7 +177,8 @@ export function agingRow(query: ReportAgingQuery, cell: Cell, projection: Projec
     unagedGrams: closingGrams === null ? null : knownAges ? closingGrams - agedGrams : closingGrams,
     coverage:
       closingGrams && closingGrams > 0 && unagedGrams !== null
-        ? (((closingGrams - unagedGrams) / closingGrams) * 100).toFixed(2) + '%'
+        // P20-27/N12：覆盖率最终展示 1 位小数（计算仍全精度，不先舍入）。
+        ? (((closingGrams - unagedGrams) / closingGrams) * 100).toFixed(1) + '%'
         : null,
     fifoBasis: agingBasis,
     checkState: reasons.length ? '不可验证' : common.checkState,

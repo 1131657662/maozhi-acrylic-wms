@@ -21,6 +21,17 @@ function expectedKpi(data: {
   if (kpi?.value === null || kpi?.value === undefined) return '—';
   return kpi.unit === 'ratio' ? `${(kpi.value * 100).toFixed(1)}%` : tonnes(kpi.value);
 }
+// P20-27/N12：超 90 天占比由超龄克数 ÷ 截止库存全精度计算，最终显示 1 位小数。
+function expectedOver90(data: {
+  summary: { kpis: { key: string; value: number | null }[] };
+  chart: { closingGrams: number | null };
+}): string {
+  const over90 = data.summary.kpis.find((kpi) => kpi.key === 'over90Grams')?.value;
+  const closing = data.chart.closingGrams;
+  return over90 == null || closing == null || closing <= 0
+    ? '—'
+    : `${((over90 / closing) * 100).toFixed(1)}%`;
+}
 
 test('P18-3 库存库龄：4 个指标、五档完整时恢复紧凑五档构成条、短表头/规格、三快捷计数、1440/1280 无横滚', async ({
   page,
@@ -40,7 +51,7 @@ test('P18-3 库存库龄：4 个指标、五档完整时恢复紧凑五档构成
   for (const key of ['closingGrams', 'unagedGrams', 'coverage'])
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expectedKpi(data, key));
   await expect(page.locator('[data-kpi-key="over90"] [data-kpi-value]')).toHaveText(
-    data.chart.over90Percent === null ? '—' : `${data.chart.over90Percent}%`,
+    expectedOver90(data),
   );
 
   // 五档完整 → 紧凑五档 + 不可归龄构成条（不再用 320px 图表把表格挤出首屏）。
@@ -178,7 +189,7 @@ test('P9-2 库存库龄：全部不可归龄用紧凑态，不画空图、不补
     expectedKpi(data, 'unagedGrams'),
   );
   await expect(page.locator('[data-kpi-key="over90"] [data-kpi-value]')).toHaveText(
-    data.chart.over90Percent === null ? '—' : `${data.chart.over90Percent}%`,
+    expectedOver90(data),
   );
   // 未知五档保留空值（—），不得补 0；不可归龄独立列示。
   for (const key of [
@@ -301,6 +312,55 @@ test('P18-7 库存库龄：行存在但截止库存合计 0 时走紧凑态，�
   await expect(page.getByTestId('chart')).toHaveCount(0);
   await expect(page.getByTestId('report-aging-five')).toHaveCount(0);
   await expect(page.getByTestId('report-aging-composition')).toHaveCount(0);
+});
+
+test('P20 F-01 库存库龄：全部不可归龄紧凑态 1440 ≥7 行、1280 ≥4 行且保留 R09 原因', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await mkdir('.local/evidence/p20-wave4/t5', { recursive: true });
+  await padReportRows(page, '**/web/reports/aging?**', 20, (payload) => {
+    const data = payload.data as {
+      chart: Record<string, unknown>;
+      summary: { kpis: { key: string; value: number | null; reason?: string }[] };
+    };
+    data.chart.buckets = [null, null, null, null, null];
+    data.chart.unagedGrams = 5_000_000;
+    data.chart.closingGrams = 5_000_000;
+    data.chart.over90Percent = null;
+    data.chart.empty = false;
+    data.chart.emptyReason = null;
+    data.chart.reasons = ['入账顺序与本地时间不单调，FIFO 年龄不可验证'];
+    const kpi = (key: string) => data.summary.kpis.find((item) => item.key === key);
+    Object.assign(kpi('closingGrams') ?? {}, { value: 5_000_000 });
+    Object.assign(kpi('unagedGrams') ?? {}, { value: 5_000_000 });
+    Object.assign(kpi('coverage') ?? {}, { value: 0 });
+    Object.assign(kpi('over90Grams') ?? {}, { value: null, reason: '库龄分段证据不足，超 90 天吨数不补 0' });
+  });
+  await page.goto('/reports/aging?' + fifoQuery);
+  await expect(rows(page)).toHaveCount(20, { timeout: 20000 });
+  await expect(page.getByTestId('report-aging-compact')).toBeVisible();
+  await expect(page.getByTestId('report-aging-reason-line')).toContainText('FIFO 年龄不可验证');
+  await expect(page.getByTestId('report-aging-reason-list')).toBeVisible();
+  const measured: Record<string, number>[] = [];
+  for (const [width, height, minimum] of [
+    [1440, 960, 7],
+    [1280, 800, 4],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    const first = await rows(page).first().boundingBox();
+    const visible = await fullyVisibleRows(page, 'aging', height);
+    measured.push({ width, firstTop: Math.round(first!.y), visible });
+    expect(visible).toBeGreaterThanOrEqual(minimum);
+    await page.screenshot({
+      path: `.local/evidence/p20-wave4/t5/reports-aging-compact-${width}.png`,
+      fullPage: false,
+      animations: 'disabled',
+    });
+  }
+  console.log('P20_AGING_COMPACT_LAYOUT', JSON.stringify(measured));
 });
 
 test('P18-7 库存库龄：quick 与 band 互斥（切换清空对方，quickCounts 回到全量）', async ({ page }) => {

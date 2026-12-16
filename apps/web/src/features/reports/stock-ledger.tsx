@@ -96,7 +96,7 @@ export function ReportStockLedger() {
           },
           chart: <ReportMetricBand metrics={journalMetricCards(query.data?.summary, hrefs)} />,
         }}
-        filters={<LedgerFilters state={state} />}
+        filters={(views) => <LedgerFilters state={state} views={views} />}
         beforeResults={
           <>
             <ReportContextBar

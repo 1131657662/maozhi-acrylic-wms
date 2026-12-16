@@ -8,6 +8,8 @@ import {
   reportStockSummaryQuerySchema,
   reportTurnoverQuerySchema,
   stockJournalReportQuerySchema,
+  type ReportAgingChart,
+  type ReportCountVarianceTotals,
   type ReportSummary,
   type ReportTurnoverChart,
 } from '@wms/contracts';
@@ -32,11 +34,32 @@ import { turnoverTrendSummary, turnoverTrendUnverifiableText } from '../src/feat
 import { agingCompactDescription, agingReasonSummary } from '../src/features/reports/report-aging-reasons';
 import {
   detailQuantityDetail,
+  formatCoverageGrams,
+  formatInteger,
+  formatKgGrams,
+  formatOver90Grams,
+  formatPercentRatio,
+  formatPercentText,
+  formatReportDelta,
+  formatReportQuantity,
+  formatTonnesGrams,
+  formatTonnesText,
+  formatTurnoverCount,
+  formatTurnoverDays,
   kpiGramsWithUnit,
   kpiLinkLabel,
+  reportSpecialCellText,
+  reportSpecialRecordText,
 } from '../src/features/reports/report-kpi-format';
 import { agingColumns, ledgerColumns, reportColumns, turnoverColumns, varianceColumns } from '../src/features/reports/columns';
-import { detailMetricCards } from '../src/features/reports/report-kpis';
+import {
+  agingMetricCards,
+  detailMetricCards,
+  turnoverMetricCards,
+  varianceMetricCards,
+} from '../src/features/reports/report-kpis';
+import { turnoverTooltipText } from '../src/features/reports/chart-options';
+import { agingPresentation, turnoverPresentation } from '../src/features/reports/chart-presentations';
 import { reportInteractionCopy } from '../src/features/reports/interaction-copy';
 import type { ListParams } from '../src/features/web-lists/keys';
 
@@ -567,4 +590,153 @@ test('P20 N13/N14/N16 asOf 白名单与非报表禁用；category 保留；流�
   assert.equal(ledgerFromVariance.types, 'correction');
   assert.doesNotThrow(() => stockJournalReportQuerySchema.parse(ledgerFromVariance));
   assert.match(reportInteractionCopy.facetCountHint, /报表行数/);
+});
+
+test('P20 N12 报表精度统一：周转次数4位/天数1位/百分比1位/吨4位/单件重量1位，KPI/表格/图表/Tooltip一致', () => {
+  assert.equal(formatTurnoverCount(0.0038), '0.0038');
+  assert.equal(formatTurnoverCount(1.2), '1.2000');
+  assert.equal(formatTurnoverCount(0), '0.0000');
+  assert.equal(formatTurnoverCount(null), '—');
+  assert.equal(formatTurnoverDays(32.468), '32.5');
+  assert.equal(formatTurnoverDays(0), '0.0');
+  assert.equal(formatTurnoverDays(null), '—');
+  assert.equal(formatPercentRatio(0.8), '80.0%');
+  assert.equal(formatPercentRatio(0), '0.0%');
+  assert.equal(formatPercentRatio(null), '—');
+  assert.equal(formatPercentText('36.36%'), '36.4%');
+  assert.equal(formatPercentText('80.00%'), '80.0%');
+  assert.equal(formatPercentText('0.00%'), '0.0%');
+  assert.equal(formatPercentText('—'), '—');
+  assert.equal(formatTonnesGrams(72_000_000), '72.0000');
+  assert.equal(formatTonnesText('12.3'), '12.3000');
+  assert.equal(formatKgGrams(302_000), '302.0');
+  assert.equal(formatKgGrams(null), '—');
+  // P20 V09/F-04：流水抽屉前后值/本次变动吨主包副（吨 4 位、包整数、正负号保留）。
+  assert.equal(formatReportQuantity(318, 95_713_500, '包'), '95.7135 吨 / 318 包');
+  assert.equal(formatReportQuantity(0, 0, '包'), '0.0000 吨 / 0 包');
+  assert.equal(formatReportQuantity(null, null, '包'), '—');
+  assert.equal(formatReportQuantity(2, 1_000_000, '件'), '1.0000 吨 / 2 件');
+  assert.equal(formatReportDelta(-1, -300_000, '包'), '-0.3000 吨 / -1 包');
+  assert.equal(formatReportDelta(1, 300_000, '包'), '+0.3000 吨 / +1 包');
+  assert.equal(formatReportDelta(0, 0, '件'), '0.0000 吨 / 0 件');
+  assert.equal(formatCoverageGrams(5_000_000, 1_000_000), '80.0%');
+  assert.equal(formatCoverageGrams(5_000_000, null), '—');
+  assert.equal(formatCoverageGrams(0, 0), '—');
+  assert.equal(formatOver90Grams(2_000_000, 5_000_000), '40.0%');
+  assert.equal(formatOver90Grams(null, 5_000_000), '—');
+  assert.equal(formatOver90Grams(1, 0), '—');
+  assert.equal(formatInteger(12), '12');
+
+  // 表格展示精度（未知沿用表格「-」，真实零为数值 0）。
+  assert.equal(reportSpecialCellText('turns', '1.2345'), '1.2345');
+  assert.equal(reportSpecialCellText('turns', null), '-');
+  assert.equal(reportSpecialCellText('turnoverDays', '32.46'), '32.5');
+  assert.equal(reportSpecialCellText('turnoverDays', 0), '0.0');
+  assert.equal(reportSpecialCellText('averageInventory', '2.3'), '2.3000');
+  assert.equal(reportSpecialCellText('coverage', '80.00%'), '80.0%');
+  assert.equal(reportSpecialCellText('coverage', null), '-');
+  assert.equal(
+    reportSpecialRecordText('coverage', { closingGrams: 5_000_000, unagedGrams: 1_000_000 }),
+    '80.0%',
+  );
+  assert.equal(
+    reportSpecialRecordText('coverage', { closingGrams: null, unagedGrams: null, coverage: null }),
+    '-',
+  );
+  assert.equal(reportSpecialCellText('pieceWeightGrams', 302_000), '302.0');
+  assert.equal(reportSpecialCellText('pieceWeightGrams', null), '-');
+  assert.equal(reportSpecialCellText('weightGrams', 1), undefined);
+
+  const summary = {
+    kpis: [
+      { key: 'turns', value: 0.0038, unit: 'times' },
+      { key: 'turnoverDays', value: 32.468, unit: 'days' },
+      { key: 'netOutboundGrams', value: 1_234_567, unit: 'grams' },
+      { key: 'averageInventoryGrams', value: 2_000_000, unit: 'grams' },
+      { key: 'closingGrams', value: 5_000_000, unit: 'grams' },
+      { key: 'over90Grams', value: 2_000_000, unit: 'grams' },
+      { key: 'unagedGrams', value: 1_000_000, unit: 'grams' },
+      { key: 'coverage', value: 0.8, unit: 'ratio' },
+    ],
+  } as unknown as ReportSummary;
+  const turnoverCards = turnoverMetricCards(summary, { details: '/reports/details' });
+  assert.equal(turnoverCards.find((card) => card.key === 'turns')?.value, '0.0038');
+  assert.equal(turnoverCards.find((card) => card.key === 'turnoverDays')?.value, '32.5');
+  assert.equal(turnoverCards.find((card) => card.key === 'netOutboundGrams')?.value, '1.2346');
+  assert.equal(turnoverCards.find((card) => card.key === 'averageInventoryGrams')?.value, '2.0000');
+
+  const agingChart: ReportAgingChart = {
+    kind: 'aging',
+    empty: false,
+    emptyReason: null,
+    buckets: [1_000_000, 1_000_000, 1_000_000, 1_000_000, 0] as never,
+    unagedGrams: 1_000_000,
+    closingGrams: 5_000_000,
+    over90Percent: '40.00%',
+    reasons: [],
+  } as never;
+  const agingCards = agingMetricCards(summary, agingChart, {});
+  assert.equal(agingCards.find((card) => card.key === 'over90')?.value, '40.0%');
+  assert.equal(agingCards.find((card) => card.key === 'coverage')?.value, '80.0%');
+  assert.equal(agingCards.find((card) => card.key === 'closingGrams')?.value, '5.0000');
+  const agingPresentationValue = agingPresentation(agingChart, {} as never);
+  assert.equal(agingPresentationValue.stats[1]?.value, '40.0%');
+
+  const varianceCards = varianceMetricCards(
+    {
+      kpis: [
+        {
+          key: 'differenceLines',
+          value: 1,
+          unit: 'count',
+          // 服务端详情仍可能给 2 位；Web 最终展示统一 1 位百分比。
+          detail: '2 行中 1 行 · 准确率 50.00%',
+        },
+      ],
+    } as unknown as ReportSummary,
+    {
+      totalLines: 2,
+      differenceLines: 1,
+      accuracy: 0.5,
+    } as unknown as ReportCountVarianceTotals,
+  );
+  assert.equal(
+    varianceCards.find((card) => card.key === 'differenceLines')?.detail,
+    '2 行中 1 行 · 准确率 50.0%',
+  );
+
+  const turnoverPoint = {
+    month: '2026-01',
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    days: 31,
+    netOutboundGrams: 1_234_567,
+    dailyClosingGramsSum: 2_000_000,
+    turns: '0.0038',
+    turnoverDays: '32.468',
+    reasons: [],
+  };
+  const turnoverChart = {
+    kind: 'turnover',
+    empty: false,
+    emptyReason: null,
+    totals: {
+      days: 31,
+      netOutboundGrams: 1_234_567,
+      dailyClosingGramsSum: 2_000_000,
+      turns: '0.0038',
+      turnoverDays: '32.468',
+      reasons: [],
+    },
+    points: [turnoverPoint],
+    reasons: [],
+  } as never as ReportTurnoverChart;
+  assert.equal(
+    turnoverTooltipText(turnoverPoint as never),
+    '2026-01-01 ~ 2026-01-31\n周转天数：32.5\n出库：1.2346 吨\n',
+  );
+  const turnoverPresentationValue = turnoverPresentation(turnoverChart, {} as never);
+  assert.match(turnoverPresentationValue.description, /2026-01 32\.5 天/);
+  assert.equal(turnoverPresentationValue.stats[0]?.value, '0.0038');
+  assert.equal(turnoverPresentationValue.stats[1]?.value, '32.5');
 });

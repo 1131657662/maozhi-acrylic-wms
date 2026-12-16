@@ -172,7 +172,7 @@ export function ReportTurnover() {
           <ReportTurnoverTrend query={query} params={state.params} />
         ) : null,
       }}
-      filters={<ReportFilters state={state} derived facets={query.data?.facets} />}
+      filters={(views) => <ReportFilters state={state} derived facets={query.data?.facets} views={views} />}
       tableSummary={reportTableSummary('report-turnover', query.data)}
       beforeResults={
         <>

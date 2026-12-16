@@ -63,6 +63,10 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
 
   await expect(page.getByRole('heading', { name: detail.warehouse.name })).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-breadcrumb')).toContainText('库存查询');
+  // P20 F-05：搜索图标按钮提供业务中文可访问名（不再只暴露英文 search）。
+  const filters = page.getByTestId('warehouse-detail-filters');
+  await expect(filters.getByRole('button', { name: '搜索', exact: true })).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'search', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('warehouse-detail-kpi-scope')).toContainText('全仓汇总');
   await expect(page.getByTestId('warehouse-detail-owner-scope')).toContainText(`当前范围 ${detail.totals.ownerCount} 个货主`);
   await expect(page.getByTestId('warehouse-detail-return')).toBeVisible();

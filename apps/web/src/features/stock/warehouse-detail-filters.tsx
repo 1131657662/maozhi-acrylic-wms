@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Input, Select, Space, Tag } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { spacing } from '../../theme/design-tokens';
 import type { WarehouseDetailParams } from './detail-params';
@@ -37,6 +38,7 @@ export function WarehouseDetailFilters({
       />
       <Input.Search
         aria-label={stockDetailCopy.productSearch}
+        enterButton={<Button aria-label={stockDetailCopy.productSearchAction} icon={<SearchOutlined />} />}
         placeholder={stockDetailCopy.productSearchPlaceholder}
         value={product}
         allowClear

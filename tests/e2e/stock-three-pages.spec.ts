@@ -274,6 +274,60 @@ test('P17 概览双视角：默认按货主，切到按仓库写 URL，卡片与
   }
 });
 
+test('P20 F-02 概览 1280：长货主/型号/数量完整可读且无页面横向溢出', async ({ page }) => {
+  test.setTimeout(60000);
+  const overview = stockOverviewSchema.parse(
+    ((await (await page.request.get('/api/v1/web/stock/overview?view=owner')).json()) as { data: unknown }).data,
+  );
+  const base = overview.owners[0];
+  if (!base) throw new Error('缺少货主概览夹具');
+  const longOwner = {
+    ...base,
+    ownerName: '宁波加成腈纶纺织有限公司（长名称视觉验收合成样本·第二生产基地）',
+    topProducts: [
+      {
+        productCode: base.topProducts[0]?.productCode ?? 'LONG-MODE-P20',
+        productName: '腈纶短纤（长名称视觉验收合成样本·高收缩异形截面）',
+        productModel: 'H815B1.7RE38-LONG-MODE',
+        packages: 27,
+        weightGrams: 8_986_000,
+      },
+    ],
+  };
+  await page.route('**/api/v1/web/stock/overview*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'OK',
+        message: '',
+        traceId: 'p20-f02',
+        data: { ...overview, owners: [longOwner, ...overview.owners.slice(1)] },
+      }),
+    }),
+  );
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.goto('/stock');
+    const card = page.getByTestId('overview-owner-card').filter({ hasText: longOwner.ownerName });
+    await expect(card).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+    await expect(card).toContainText(longOwner.ownerName);
+    await expect(card).toContainText('8.9860 吨');
+    // V09：概览 Top 商品紧凑行只显示吨/占比（P20_SPEC V09 未要求该摘要显示包数）；保留长名/型号/吨/占比与溢出断言。
+    await expect(card).toContainText(
+      `${tonnes(8_986_000)} 吨 · ${((8_986_000 / base.weightGrams) * 100).toFixed(1)}%`,
+    );
+    await expect(card).toContainText('H815B1.7RE38-LONG-MODE');
+    await expect(card).toContainText('高收缩异形截面');
+    expect(await card.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.unroute('**/api/v1/web/stock/overview*');
+});
+
 test('P61 概览加载与失败：保留页头、骨架/错误重试，不用 0 冒充', async ({ page }) => {
   await page.route('**/api/v1/web/stock/overview*', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 800));
@@ -356,7 +410,9 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByTestId('stock-recent-movements')).toHaveCount(0);
   await expect(page.getByTestId('stock-all-movements')).toBeVisible();
   await expect(page.getByTestId('list-filters').getByLabel('仓库', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('list-filters').getByLabel('商品', { exact: true })).toBeVisible();
+  // V03：商品单选移入高级筛选；主行保留多选商品入口。
+  await expect(page.getByTestId('list-filters').getByLabel('商品', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('stock-multi-product-open')).toBeVisible();
   await expect(page.locator('[data-summary-field="productName"]')).toHaveText('当前页合计');
   const layers = page.getByRole('radiogroup', { name: '库存层视图' });
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
@@ -395,9 +451,24 @@ test('P61 查询主数据筛选：选中写 warehouseCodes/productCode，chips �
   await expect(page.getByTestId('stock-list')).toBeVisible();
   await expect(filters.getByRole('button', { name: /^查\s*询$/ })).toHaveClass(/ant-btn-primary/);
   await chooseMaster(page, filters, '仓库', '合成仓库');
-  await chooseMaster(page, filters, '商品', '筛选规格验收商品');
-  const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
+  const warehouseResponse = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await filters.getByRole('button', { name: /^查\s*询$/ }).click();
+  await warehouseResponse;
+  await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  // V03：商品单选在高级筛选内；URL 回填后选择商品并应用，保留旧 productCode 语义。
+  await page.getByTestId('stock-advanced-open').click();
+  const advanced = page.getByTestId('stock-advanced-filters');
+  await expect(advanced).toBeVisible();
+  const productInput = advanced.getByLabel('商品', { exact: true });
+  await productInput.click();
+  await productInput.fill('筛选规格验收商品');
+  await page.locator('.ant-select-item-option').filter({ hasText: '筛选规格验收商品' }).first().click();
+  // antd 6 单选已选值在 .ant-select-content（真实 DOM）；保留名称+型号断言。
+  const selectedProduct = advanced.locator('.ant-select-content').filter({ hasText: '筛选规格验收商品' });
+  await expect(selectedProduct).toBeVisible();
+  await expect(selectedProduct).toContainText('1.2dtex*38mm');
+  const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
+  await page.getByTestId('stock-advanced-apply').click();
   await response;
   await expect.poll(() => new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
   await expect.poll(() => new URL(page.url()).searchParams.get('productCode')).toBe('P61-FILTER-P');
@@ -477,6 +548,21 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   if (gapData.items.length) {
     await page.goto('/stock/query?planGap=1');
     await expect(page.getByTestId('stock-row-gap-inline').first()).toBeVisible();
+    // V09：摘要计划缺口吨主包副；统计方式弹层聚合层吨/包、件重桶吨/件（区分包与件）。
+    const density = page.getByTestId('stock-density-summary');
+    await expect(density).toContainText('计划缺口');
+    const densityText = await density.innerText();
+    expect(densityText).not.toMatch(/计划缺口[^·]*·[^·]*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
+    if (/计划缺口[^·]*·/.test(densityText)) {
+      expect(densityText).toMatch(/计划缺口\s*\d+\s*行\s*·\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    }
+    await page.getByTestId('stock-summary-scope').focus();
+    const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
+    await expect(scopePopover).toContainText(/聚合层\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopePopover).toContainText(/件重桶\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    await expect(scopePopover).not.toContainText(/聚合层\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
+    await expect(scopePopover).not.toContainText(/件重桶\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
+    await page.getByTestId('stock-summary-scope').blur();
     await page.getByRole('button', { name: '核对', exact: true }).first().click();
     await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
     await expect(page.getByTestId('stock-gap-net')).toContainText('净可发');
@@ -1826,5 +1912,40 @@ test('P19 T36：筛选级批号/等级选 2 行→按已选查截止 from=batch�
     } finally {
       await cleanup.close();
     }
+  }
+});
+
+test('P20 V03：商品单选移入高级筛选，综合搜索占主宽，1440/1280 无横向溢出', async ({ page }) => {
+  test.setTimeout(90000);
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/stock/query?pageSize=20');
+    await expect(page.getByTestId('stock-list')).toBeVisible();
+    const main = page.getByTestId('stock-query-filter');
+    const filters = page.getByTestId('list-filters');
+    await expect(main.getByLabel('综合搜索')).toBeVisible();
+    await expect(main.getByLabel('商品', { exact: true })).toHaveCount(0);
+    await expect(filters.getByTestId('stock-multi-product-open')).toBeVisible();
+    const searchBox = await main.getByLabel('综合搜索').boundingBox();
+    expect(searchBox?.width ?? 0).toBeGreaterThan(220);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    // V09：摘要缺口与统计方式弹层（聚合层吨/包、件重桶吨/件）不出现旧包→吨顺序。
+    const density = page.getByTestId('stock-density-summary');
+    await expect(density).not.toContainText(/\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
+    const scopeButton = page.getByTestId('stock-summary-scope');
+    await scopeButton.focus();
+    const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
+    await expect(scopePopover).toContainText(/聚合层\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopePopover).toContainText(/件重桶\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    await scopeButton.blur();
+    await page.getByTestId('stock-advanced-open').click();
+    const advanced = page.getByTestId('stock-advanced-filters');
+    await expect(advanced).toBeVisible();
+    await expect(advanced.getByLabel('商品', { exact: true })).toBeVisible();
+    await expect(advanced.getByTestId('stock-multi-product')).toBeVisible();
+    await page.keyboard.press('Escape');
   }
 });

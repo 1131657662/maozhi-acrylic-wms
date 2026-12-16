@@ -145,6 +145,11 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
     assert.equal(diff.totals.differenceLines, 3);
     assert.equal(diff.totals.unreadLines, 1);
     assert.equal(diff.summary.accuracy?.value, 0.4);
+    assert.equal(
+      diff.summary.kpis.find((item) => item.key === 'differenceLines')?.detail,
+      '5 行中 3 行 · 准确率 40.0%',
+      'P20-27/N12：准确率文案 1 位小数（全精度计算后格式化）',
+    );
     assert.equal(diff.totals.unconfirmedDocuments, 2);
     assert.equal(diff.totals.differencePackages, null, '存在未盘行时差异合计不补 0');
     assert.equal(diff.totals.surplusPackages, 3);
@@ -292,6 +297,11 @@ test('P9 盘点差异：包差/吨差任一不同即差异行，方向先吨后�
     assert.equal(diff.totals.totalLines, 2);
     assert.equal(diff.totals.differenceLines, 2);
     assert.equal(diff.summary.accuracy?.value, 0);
+    assert.equal(
+      diff.summary.kpis.find((item) => item.key === 'differenceLines')?.detail,
+      '2 行中 2 行 · 准确率 0.0%',
+      '真实零准确率输出 0.0%（不显示为未知）',
+    );
     const shortage = diff.items.find((row) => row.productCode === String(a.code))!;
     assert.equal(shortage.differencePackages, -2);
     assert.equal(shortage.differenceGrams, 0);
@@ -319,6 +329,14 @@ test('P9 盘点差异：包差/吨差任一不同即差异行，方向先吨后�
       [String(b.code)],
     );
     assert.equal((await read({ scope: 'all' })).items.length, 2);
+    const empty = await read({ fromDay: '2025-01-01', toDay: '2025-01-31' });
+    assert.equal(empty.totals.totalLines, 0);
+    assert.equal(empty.summary.accuracy?.value, null);
+    assert.equal(
+      empty.summary.kpis.find((item) => item.key === 'differenceLines')?.detail,
+      '0 行中 0 行 · 准确率不可计算',
+      '无盘点行时准确率不补 0/100%，未知文案保留',
+    );
     console.log(
       'P9_VARIANCE_DIFF_KIND',
       JSON.stringify({ packageOnly: shortage.differencePackages, gramOnly: surplus.differenceGrams }),

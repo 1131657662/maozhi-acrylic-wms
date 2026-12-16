@@ -275,7 +275,7 @@ function summaryOf(totals: ReportCountVarianceTotals) {
         undefined,
         totals.accuracy === null
           ? `${totals.totalLines} 行中 ${totals.differenceLines} 行 · 准确率不可计算`
-          : `${totals.totalLines} 行中 ${totals.differenceLines} 行 · 准确率 ${(totals.accuracy * 100).toFixed(2)}%`,
+          : `${totals.totalLines} 行中 ${totals.differenceLines} 行 · 准确率 ${(totals.accuracy * 100).toFixed(1)}%`,
       ),
       kpi('unconfirmedDocuments', '未确认盘点单', totals.unconfirmedDocuments, 'documents'),
     ],

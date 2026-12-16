@@ -1,31 +1,14 @@
-import { useSyncExternalStore, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { Button, theme } from 'antd';
 import { tonnes, type StockAsOf } from '@wms/contracts';
-import { Card } from '../../components/ui';
 import { fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
 import type { AsOfTab } from './as-of-keys';
 
-const WIDE_QUERY = '(min-width: 1360px)';
-
-function subscribe(onChange: () => void): () => void {
-  const media = window.matchMedia(WIDE_QUERY);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-
-/** 1440 四列、1280 两列（2×2）：只用视口宽度决定列数，不影响任何数值。 */
-function useFourColumn(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
-}
-
 /**
- * 截止库存 4 项指标（P17 §4.3）：期末库存、库存范围、负库存行数与待确认未计入。
+ * 截止库存 4 项指标（P17 §4.3，P20 V04）：期末库存、库存范围、负库存行数与待确认未计入。
  * 数量全部取服务端同一响应；待确认入口只切页签，不改变范围。
+ * 1280/1440 均为紧凑四列指标条（≤1100 由样式回退两列），不缩小字号与口径。
  */
 export function AsOfKpi({
   data,
@@ -37,13 +20,9 @@ export function AsOfKpi({
   openTab: (tab: AsOfTab) => void;
 }) {
   const { token } = theme.useToken();
-  const four = useFourColumn();
   return (
-    <div
-      data-testid="as-of-kpi"
-      style={{ ...styles.grid, gridTemplateColumns: four ? 'repeat(4, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))' }}
-    >
-      <Card padding="compact">
+    <div data-testid="as-of-kpi" className="wms-kpi-band">
+      <div className="wms-kpi-cell">
         <div style={styles.stack}>
           <span style={{ ...styles.label, color: token.colorTextSecondary }}>{asOfCopy.kpi.onHand(data.date)}</span>
           <strong data-testid="as-of-kpi-onHand-value" style={{ ...styles.value, color: token.colorText }}>
@@ -53,8 +32,8 @@ export function AsOfKpi({
             {asOfCopy.kpi.onHandSub(data.totals.packages)}
           </span>
         </div>
-      </Card>
-      <Card padding="compact">
+      </div>
+      <div className="wms-kpi-cell">
         <div style={styles.stack}>
           <span style={{ ...styles.label, color: token.colorTextSecondary }}>{asOfCopy.kpi.scope}</span>
           <strong data-testid="as-of-kpi-scope-value" style={{ ...styles.value, color: token.colorText }}>
@@ -66,8 +45,8 @@ export function AsOfKpi({
             {asOfCopy.kpi.scopeSub(data.total, data.warehouseTotals.length)}
           </span>
         </div>
-      </Card>
-      <Card padding="compact">
+      </div>
+      <div className="wms-kpi-cell">
         <div style={styles.stack}>
           <span style={{ ...styles.label, color: token.colorTextSecondary }}>{asOfCopy.kpi.negative}</span>
           <strong
@@ -78,8 +57,8 @@ export function AsOfKpi({
           </strong>
           <span style={{ ...styles.sub, color: token.colorTextSecondary }}>{asOfCopy.kpi.negativeSub}</span>
         </div>
-      </Card>
-      <Card padding="compact">
+      </div>
+      <div className="wms-kpi-cell">
         <div style={styles.stack}>
           <span style={{ ...styles.label, color: token.colorTextSecondary }}>{asOfCopy.kpi.pending}</span>
           <div style={styles.pendingRow}>
@@ -104,13 +83,12 @@ export function AsOfKpi({
           </div>
           <span style={{ ...styles.sub, color: token.colorTextSecondary }}>{asOfCopy.kpi.pendingSub}</span>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
 
 const styles = {
-  grid: { display: 'grid', gap: spacing[16], minWidth: 0 },
   stack: { display: 'flex', flexDirection: 'column', gap: spacing[4], minWidth: 0 },
   label: { fontSize: fontSize.auxiliary, lineHeight: `${lineHeight.auxiliary}px` },
   value: {

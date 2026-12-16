@@ -118,9 +118,12 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
     await expect(page.getByText(stocktakeCopy.bucketOnlyHint)).toBeVisible();
     await expect(page.getByText('暂停确认中')).toBeVisible();
     await expect(page.getByRole('button', { name: '登记发现商品', exact: true })).toHaveCount(0);
-    await expect(page.getByTestId('stocktake-bucket-export')).toContainText(stocktakeCopy.bucketExportUnsupported);
-    await expect(page.getByRole('button', { name: stocktakeCopy.exportBlank })).toBeDisabled();
-    await expect(page.getByRole('button', { name: stocktakeCopy.exportResult })).toBeDisabled();
+    await page.getByTestId('stocktake-export-more').click();
+    const exportMenu = page.locator('.ant-dropdown-menu').filter({ hasText: stocktakeCopy.exportResult });
+    await expect(exportMenu.getByTestId('stocktake-bucket-export')).toContainText(stocktakeCopy.bucketExportUnsupported);
+    await expect(exportMenu.getByRole('menuitem', { name: stocktakeCopy.exportBlank })).toHaveAttribute('aria-disabled', 'true');
+    await expect(exportMenu.getByRole('menuitem', { name: stocktakeCopy.exportResult })).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader')).toHaveText([
       '商品',
       '型号',
@@ -153,7 +156,7 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
     await expect(rows.filter({ hasText: '302.5 kg' }).getByTestId('stocktake-bucket-system')).toHaveText('2');
     await screenshotWidths(page, 'p3-3b2b1-stocktake-detail');
 
-    // 第一个桶盘亏 1 件，第二个桶盘盈 2 件：差异合计 +1 件 / 0.3050 吨。
+    // 第一个桶盘亏 1 件，第二个桶盘盈 2 件：差异合计 +0.3050 吨 / +1 件（V09 件重桶吨主件数辅）。
     await rows.filter({ hasText: '300.0 kg' }).getByRole('button', { name: '录入', exact: true }).click();
     let drawer = page.getByRole('dialog');
     await expect(drawer).toContainText('300.0 kg');
@@ -172,13 +175,14 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
     await drawer.getByRole('button', { name: '保存实盘', exact: true }).click();
     await expect(drawer).toHaveCount(0);
     await expect(rows.filter({ hasText: '302.5 kg' }).getByTestId('stocktake-bucket-delta')).toHaveText('+2');
-    await expect(page.getByText('盘盈/盘亏：2 桶 / +1 件 / 0.3050 吨')).toBeVisible();
+    await expect(page.getByTestId('stocktake-bucket-summary')).toHaveText('盘盈/盘亏：2 桶 / +0.3050 吨 / +1 件');
+    await expect(page.getByTestId('stocktake-kpi-delta')).toHaveText(/净差异\s*\+0\.3050\s*吨\s*\+1\s*件/);
     await screenshotWidths(page, 'p3-3b2b1-stocktake-counted');
 
     const before = await aggregateSnapshot(db);
     await page.getByRole('button', { name: '核对差异并回写' }).click();
     drawer = page.getByRole('dialog');
-    await expect(drawer.getByText('差异 2 桶：+1 件 / 0.3050 吨')).toBeVisible();
+    await expect(drawer.getByText('差异 2 桶：+0.3050 吨 / +1 件')).toBeVisible();
     await drawer.getByLabel('回写原因', { exact: true }).fill('桶层盘点按完整桶键核对后回写');
     await screenshotWidths(page, 'p3-3b2b1-stocktake-preview');
     const posted = page.waitForResponse((r) => r.url().endsWith(`/stocktakes/${take.id}/post`));

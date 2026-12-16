@@ -100,7 +100,7 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
   const kpi = page.getByTestId('cycle-kpi');
   await expect(kpi.getByTestId('cycle-kpi-progress-value')).toHaveText(/0 \/ 3\s*行/);
   await expect(kpi.getByTestId('cycle-kpi-changed-value')).toHaveText(/^0\s*行$/);
-  await expect(kpi.getByTestId('cycle-kpi-delta-value')).toHaveText(/0\s*包\s*0\.0000\s*吨/);
+  await expect(kpi.getByTestId('cycle-kpi-delta-value')).toHaveText(/0\.0000\s*吨\s*0\s*包/);
   await expect(kpi.getByTestId('cycle-kpi-locked-value')).toHaveText(/3\s*格/);
 
   // 进行中信息条；概览紧凑，终态字段未出现。
@@ -172,7 +172,7 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
 
   await expect(kpi.getByTestId('cycle-kpi-progress-value')).toHaveText(/3 \/ 3\s*行/);
   await expect(kpi.getByTestId('cycle-kpi-changed-value')).toHaveText(/^2\s*行$/);
-  await expect(kpi.getByTestId('cycle-kpi-delta-value')).toHaveText(/\+1\s*包\s*\+0\.3000\s*吨/);
+  await expect(kpi.getByTestId('cycle-kpi-delta-value')).toHaveText(/\+0\.3000\s*吨\s*\+1\s*包/);
 
   // P17：全部/未盘/有差异 服务端筛选只收窄明细，KPI 仍按整单统计。
   const lineFilter = page.getByTestId('cycle-line-filter');

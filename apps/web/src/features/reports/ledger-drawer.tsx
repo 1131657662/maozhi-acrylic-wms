@@ -1,25 +1,21 @@
 import { Alert, Descriptions, Drawer, Tag } from 'antd';
 import { Link } from '@umijs/max';
-import { listTime, tonnes, type StockJournalReportRow } from '@wms/contracts';
+import { listTime, type StockJournalReportRow } from '@wms/contracts';
 import { JournalTypeTag } from '../../components/JournalTypeTag';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
+import { formatReportDelta, formatReportQuantity } from './report-kpi-format';
 
 function unitOf(row: StockJournalReportRow): '件' | '包' {
   return row.inventoryLayer === 'bucket' ? '件' : '包';
 }
 
 function quantity(row: StockJournalReportRow, packages: number | null, grams: number | null): string {
-  if (packages === null && grams === null) return copy.unknown;
-  return `${packages === null ? copy.unknown : packages} ${unitOf(row)} / ${
-    grams === null ? copy.unknown : tonnes(grams)
-  } 吨`;
+  return formatReportQuantity(packages, grams, unitOf(row));
 }
 
 function deltaText(row: StockJournalReportRow): string {
-  const packages = row.packagesDelta > 0 ? `+${row.packagesDelta}` : String(row.packagesDelta);
-  const grams = row.gramsDelta > 0 ? `+${tonnes(row.gramsDelta)}` : tonnes(row.gramsDelta);
-  return `${packages} ${unitOf(row)} / ${grams} 吨`;
+  return formatReportDelta(row.packagesDelta, row.gramsDelta, unitOf(row));
 }
 
 function sourceTarget(row: StockJournalReportRow): string | undefined {
