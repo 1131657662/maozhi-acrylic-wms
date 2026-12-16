@@ -47,7 +47,7 @@ function useReceiptEditor(sourceNo?: string) {
         ownerCode: values.ownerCode,
         contactId: values.contactId,
         warehouseCode: values.warehouseCode,
-        containerNo: values.containerNo,
+        containerNo: values.containerNo?.trim() || undefined,
         deliveryNo: values.deliveryNo?.trim() || undefined,
         vehicleNo: values.vehicleNo?.trim() || undefined,
         backdateConfirmed: true,

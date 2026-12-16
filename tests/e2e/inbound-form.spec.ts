@@ -66,7 +66,13 @@ test('入库表单：1440 三列 / 1280 两列、分组、行号、吸底合计�
   await expect(page.locator('.receipt-editor h1')).toHaveText('登记入库', { timeout: 30000 });
   // P15-C B 顺序：① 往来方与运输 → ② 商品明细 → ③ 补充信息（折叠）。
   await expect(page.getByRole('heading', { name: '往来方与运输', exact: true })).toBeVisible();
-  await expect(page.locator('.receipt-parties label')).toHaveText(['货主', '送货人', '仓库', '车号（选填）']);
+  await expect(page.locator('.receipt-parties label')).toHaveText([
+    '货主',
+    '仓库',
+    '送货人',
+    '车号（选填）',
+    '柜号（选填）',
+  ]);
   await expect(page.getByRole('heading', { name: '商品明细', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.receipt-line').first().getByRole('rowheader')).toHaveText('1');

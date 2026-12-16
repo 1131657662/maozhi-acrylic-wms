@@ -43,7 +43,7 @@ for (const kind of ['inbound', 'outbound'] as const) {
         .first()
         .click();
     }
-    if (!inbound) await page.getByLabel('车牌', { exact: true }).fill('苏F80807');
+    if (!inbound) await page.getByLabel('车号', { exact: true }).fill('苏F80807');
     const quantity = page.getByLabel(inbound ? '包数' : '计划包数', { exact: true });
     const weight = page.getByLabel(inbound ? '本次总重量（吨）' : '计划吨数', { exact: true });
     const rowMemo = page.getByLabel('行备注', { exact: true });

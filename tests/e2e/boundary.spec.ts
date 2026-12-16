@@ -62,7 +62,7 @@ test('B4a R1 下载/离线事实/Web改车号/原正文补传', async ({ page })
     await page.goto(`/outbound/${plan.id}/edit`);
     await expect(page.getByText('客户、仓库、商品与计划数量不可修改')).toBeVisible();
     await expect(page.getByLabel('计划包数')).toHaveCount(0);
-    await page.getByLabel('车牌').fill('B4A-Web改后车号');
+    await page.getByLabel('车号').fill('B4A-Web改后车号');
     await openSupplement(page);
     await page.getByLabel('单据备注（选填）', { exact: true }).fill('离线期间仅改表头');
     // P15-C §2.2：折叠不丢值，折叠态保存仍提交该区字段。

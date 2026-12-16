@@ -23,7 +23,7 @@ test('B6g-2 车辆 q 联想只含启用项，键盘选择回填车牌并允许�
     }
   }
   await page.goto('/outbound/new');
-  const input = page.getByLabel('车牌', { exact: true });
+  const input = page.getByLabel('车号', { exact: true });
   const response = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === marker.toLowerCase());
   await input.fill(marker.toLowerCase());
   expect(new URL((await response).url()).searchParams.get('status')).toBe('active');
@@ -56,7 +56,7 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
     await masterPage(route, []);
   });
   await page.goto('/outbound/new');
-  const input = page.getByLabel('车牌', { exact: true });
+  const input = page.getByLabel('车号', { exact: true });
   await page.clock.install();
   await input.fill('8');
   await page.clock.runFor(100);

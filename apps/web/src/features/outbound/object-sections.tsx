@@ -142,7 +142,7 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
     [t.plate, order.vehicleNo],
     [t.date, order.effectiveBusinessDate],
     [documentExtraCopy.billType, billTypeText('outbound', order.billType)],
-    [documentExtraCopy.containerNo, order.containerNo],
+    [t.planContainer, order.containerNo],
     ['收货人', order.shipToName],
     ['电话', order.shipToPhone],
     ['地址', order.shipToAddress],
@@ -198,7 +198,7 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
           {fields.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value || text.missing}</dd>
+              <dd>{label === t.planContainer ? value?.trim() || '—' : value || text.missing}</dd>
             </div>
           ))}
         </dl>

@@ -10,7 +10,7 @@ const samples = [
   ['owners', '货主', '华东纤维厂', '/inbound/new'],
   ['warehouses', '仓库', '成品一库', '/inbound/new'],
   ['customers', '客户', '江南纺织厂', '/outbound/new'],
-  ['vehicles', '车牌', '浙B12345', '/outbound/new'],
+  ['vehicles', '车号', '浙B12345', '/outbound/new'],
   ['categories', '商品分类', '腈纶短纤', '/inbound/new'],
 ] as const;
 

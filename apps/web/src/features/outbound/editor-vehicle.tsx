@@ -6,7 +6,7 @@ import { VehicleInput } from '../master-data/vehicle-field';
 import { vehicleKeys } from '../master-data/vehicle-keys';
 import { planEditorCopy as text } from './editor-copy';
 
-/** P8-F：出库计划车牌必填；已有/将新建/已停用给出中文提示，新车牌可直接输入。 */
+/** P8-F：出库计划车号必填；已有/将新建/已停用给出中文提示，新车号可直接输入。 */
 export function OutboundVehicleField() {
   const value: string = Form.useWatch('vehicleNo') ?? '';
   const plate = normalizePlate(value);

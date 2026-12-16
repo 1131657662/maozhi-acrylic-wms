@@ -9,7 +9,8 @@ import { shipmentCopy as text } from './shipment-copy';
 type Props = { data?: ShipmentList; order: OutboundDocument; error?: unknown; onRetry?: () => void };
 
 /**
- * P15-D B 顺序①：摘要先行——货主/收货人/客户/仓库/业务日期/车牌 + 计划/有效已发/待发。
+ * P15-D B 顺序①：摘要先行——货主/收货人/客户/仓库/业务日期/车号/柜号 + 计划/有效已发/待发。
+ * P21 W1：柜号先展示表头计划柜号（空 `—`）；多趟有效趟次摘要待 W2 接 trips[] 契约后替换。
  * 数量只取 useShipments 的 planned/effective/remaining；读取失败显示「暂不可核验」+ 重试，不回退成 0。
  * P15-RV-01：补货主与收货人（与预览一致），摘要沿用 object-facts-grid 一行等宽、值换行不省略；
  * 只有极长值（>WRAP_MAX_CHARS）才退回单行省略 + 悬停/键盘查看，避免单个值把首屏摘要撑高。
@@ -28,6 +29,7 @@ export function ShipmentMetrics({ data, order, error, onRetry }: Props) {
     [t.warehouse, order.warehouseName],
     [t.date, order.effectiveBusinessDate],
     [t.plate, order.vehicleNo],
+    [t.container, order.containerNo?.trim() || '—'],
   ];
   type MetricRow = readonly [label: string, packs: number | null, grams: number | null];
   const quantities: readonly MetricRow[] = data

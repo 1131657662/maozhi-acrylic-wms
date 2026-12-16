@@ -6,7 +6,7 @@ export function templateValues(receipt: InboundReceipt) {
   return {
     billType: receipt.billType ?? 'purchase', ownerCode: receipt.ownerCode,
     contactId: receipt.contactId ?? null, warehouseCode: receipt.warehouseCode,
-    vehicleNo: receipt.vehicleNo ?? undefined, containerNo: receipt.containerNo ?? undefined,
+    vehicleNo: receipt.vehicleNo ?? undefined,
     deliveryNo: receipt.deliveryNo ?? undefined, memo: receipt.memo ?? undefined,
     // 模板复制只带启用字段能提交的部分：停用字段的历史值由服务端保留，不再提交。
     customFields: receipt.customFields,

@@ -1,8 +1,9 @@
 import { Alert, Flex, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { tonnes, type ActualQuantity, type LineDisposition, type ShipmentList } from '@wms/contracts';
+import { ProForm } from '@ant-design/pro-components';
 import { gramsToKilograms } from '../document-lines/measure-format';
-import { VehicleField } from '../master-data/vehicle-field';
+import { VehicleInput } from '../master-data/vehicle-field';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
 
@@ -182,7 +183,13 @@ export function ActualConfirmContent({
           </div>
         ))}
       </dl>
-      <VehicleField />
+      <ProForm.Item
+        name="vehicleNo"
+        label={text.confirmVehicle}
+        rules={[{ required: true, whitespace: true }]}
+      >
+        <VehicleInput placeholder={text.vehiclePlaceholder} />
+      </ProForm.Item>
       <Typography.Text strong data-testid="confirm-total-line">
         {incomplete.length
           ? text.totalPending(shipped.length, notShipped.length)

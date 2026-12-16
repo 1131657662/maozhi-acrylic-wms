@@ -1,4 +1,4 @@
-import { tonnes, type InboundReceipt } from '@wms/contracts';
+import { documentExtraCopy, tonnes, type InboundReceipt } from '@wms/contracts';
 import { OverflowText } from '../../components/OverflowText';
 import { detailCopy as text, detailValue } from './detail-copy';
 
@@ -22,13 +22,14 @@ function FactValue({ value }: { value: string }) {
 export function ReceiptFacts({ receipt }: { receipt: InboundReceipt }) {
   const sum = receiptAmounts(receipt.lines);
   const corrected = receipt.corrections?.records.length ? receipt.corrections.effective : null;
-  // P15-D B 顺序①：摘要先行，保持一行六项（货主/仓库/业务日期/车号/行数/包吨）；
+  // P15-D B 顺序①：摘要先行；P21 在车号后新增柜号（空显示 `—`，不按 missing 过滤），其余仍按原口径；
   // 列宽由 object-page.css 的 .object-facts-grid 统一分配，货主与仓库同时完整可读、长值换行不省略。
   const row = [
     [text.owner, receipt.ownerName],
     [text.warehouse, receipt.warehouseName],
     [text.date, receipt.effectiveBusinessDate],
     [text.vehicleNo, receipt.vehicleNo],
+    [documentExtraCopy.containerNo, receipt.containerNo?.trim() || '—'],
     [text.rows, String(receipt.lines.length)],
     ...(corrected
       ? [

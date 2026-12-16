@@ -204,7 +204,7 @@ test('新建出库计划：行批次/等级/按件重随建单提交', async ({ 
   await pickMaster(page, '货主', 'DEMO-SUPPLIER', '合成货主');
   await pickMaster(page, '客户', 'DEMO-CUST-1', 'DEMO-CUST-1');
   await pickMaster(page, '仓库', 'DEMO-WH', 'DEMO-WH');
-  await page.getByLabel('车牌', { exact: true }).fill('苏F80807');
+  await page.getByLabel('车号', { exact: true }).fill('苏F80807');
   await pickMaster(page, '商品', product.name, product.name);
   await page.getByLabel('计划包数', { exact: true }).fill('2');
   await page.getByLabel('计划吨数', { exact: true }).fill('0.5');

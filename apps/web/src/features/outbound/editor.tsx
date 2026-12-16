@@ -121,7 +121,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
     try {
       if (!order && !(await confirmBackdate(values.businessDate))) return false;
       // 明细附加字段只用于行编辑；建单请求是严格对象，不能把 lineExtras 带进单据头。
-      const header = { ...values };
+      const header = { ...values, containerNo: values.containerNo?.trim() || undefined };
       delete header.lineExtras;
       const saved = order
         ? await update.mutateAsync(
@@ -134,7 +134,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
                 vehicleNo: values.vehicleNo,
                 memo: values.memo ?? null,
                 billType: values.billType,
-                containerNo: values.containerNo,
+                containerNo: values.containerNo?.trim() || null,
                 customFields: customFieldPayload(values.customFields),
                 lines: order.lines.map((line, index) => {
                   const extra = values.lineExtras?.[index];

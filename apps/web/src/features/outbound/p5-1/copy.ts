@@ -62,7 +62,7 @@ export const p51Copy = {
   vehicleDialogHint:
     '仅适用于本趟没有任何装车记录或待归行的空车。原趟按空车取消结束并保留旧车号，新车号开始下一趟；待发数量不变，不写库存。',
   vehicleLabel: '新车号',
-  vehiclePlaceholder: '请输入或选择车牌',
+  vehiclePlaceholder: '请输入或选择车号',
   vehicleRequired: '请填写新车号',
   vehicleSame: '新车号与原车号相同，无需换车',
   vehicleReason: '换车原因',
