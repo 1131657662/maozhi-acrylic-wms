@@ -132,6 +132,8 @@ export function displayColumn<Row>(
     // P8-L：入库/出库列表时间列用页面提供的完整年份到分钟格式（导出仍按完整字段）。
     ((kind === 'inbound' || kind === 'outbound') && field.key === 'createdAt') ||
     (kind === 'inbound' && field.key === 'postingState') ||
+    // P21：出库车号/柜号单元格由页面渲染多趟摘要 + 完整查看（Popover），保留页面自定义 render。
+    (kind === 'outbound' && ['vehicleNo', 'containerNo'].includes(field.key)) ||
     (kind.startsWith('report-') && ['period', 'productName'].includes(field.key)) ||
     // 周转率：页面按 §0.7 改写「平均库存/周转次数/周转天数」列名，保留页面标题。
     (kind === 'report-turnover' && ['averageInventory', 'turns', 'turnoverDays'].includes(field.key)) ||

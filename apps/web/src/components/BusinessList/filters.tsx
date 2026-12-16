@@ -12,6 +12,7 @@ export function filterValues(params: ListParams): Record<string, unknown> {
     'warehouse',
     'vehicle',
     'vehicleNo',
+    'containerNo',
     'deliveryNo',
     'createdBy',
     'postingState',

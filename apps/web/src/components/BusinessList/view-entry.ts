@@ -17,11 +17,11 @@ const kindNonFilter = (kind: string): readonly string[] => KIND_NON_FILTER[kind]
 /** 各页面接受的业务筛选键（保存视图里出现其它键 → 该页无法识别，本次回全部）。 */
 const KIND_KEYS: Record<string, readonly string[]> = {
   inbound: [
-    'from', 'to', 'keyword', 'owner', 'vehicleNo', 'billType', 'status', 'quickStatus', 'statusMissing',
+    'from', 'to', 'keyword', 'owner', 'vehicleNo', 'containerNo', 'billType', 'status', 'quickStatus', 'statusMissing',
     'postingState', 'warehouse', 'productCodes', 'productMode', 'deliveryNo', 'createdBy',
   ],
   outbound: [
-    'from', 'to', 'keyword', 'owner', 'customer', 'vehicle', 'vehicleNo', 'billType', 'status', 'quickStatus',
+    'from', 'to', 'keyword', 'owner', 'customer', 'vehicle', 'vehicleNo', 'containerNo', 'billType', 'status', 'quickStatus',
     'statusMissing', 'warehouse', 'productCodes', 'productMode', 'deliveryNo', 'createdBy',
   ],
   audit: ['from', 'to', 'action', 'keyword', 'channel', 'result', 'dangerous'],
