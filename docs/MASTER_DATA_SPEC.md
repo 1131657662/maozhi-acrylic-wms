@@ -92,7 +92,7 @@ code、name、address、status、memo。编码由系统生成（`W` + 2 位流�
 
 ## 7. 车辆
 
-> **P21 边界注（2026-12-16 修订；2026-12-17 已确认；实现待开始；未开发）**：按用户 2026-12-16 确认书，**入库/出库单据业务范围**的车辆字段统一显示「车号」（表单、列表、预览、详情、确认、发货记录、趟次、筛选、导出、报表明细扩展列标签）；**车辆主数据档案页面（`/master-data?tab=vehicles`）、`masterCopy.plate`、`vehicles` schema、`VehicleInput` 默认等车辆档案仍称「车牌」**，本批不改车辆档案页面/字段/接口/导入模板；内部 `vehicleNo`/`vehicle_no` 不改名。P21 详见 [`P21_SPEC.md`](P21_SPEC.md) §2.2；P21 未实现/未验收/未 L3。
+> **P21 边界注（2026-12-16 修订；2026-12-17 已确认；实现/独立验证/评审/视觉完成（T7 L2 pass t34、T9 视觉 pass t37、T8 终审 pass t39）；L3 未执行；未合并/未推送）**：按用户 2026-12-16 确认书，**入库/出库单据业务范围**的车辆字段统一显示「车号」（表单、列表、预览、详情、确认、发货记录、趟次、筛选、导出、报表明细扩展列标签）；**车辆主数据档案页面（`/master-data?tab=vehicles`）、`masterCopy.plate`、`vehicles` schema、`VehicleInput` 默认等车辆档案仍称「车牌」**，本批不改车辆档案页面/字段/接口/导入模板；内部 `vehicleNo`/`vehicle_no` 不改名。P21 详见 [`P21_SPEC.md`](P21_SPEC.md) §2.2；P21 实现/独立验证/评审/视觉完成；L3 未执行；未最终验收。
 
 字段：`master_vehicles` 的 id、plate_original、plate_normalized（去空白、转大写、去特殊符号，保留中文与字母数字；唯一；1–100字符）、driver、phone、status、source（manual/auto）、use_count、last_used_at、memo。归一化后为空拒绝。
 

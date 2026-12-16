@@ -768,11 +768,13 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - P20 仍须完成 Wave 7 非 L3 门禁：T9 独立审查第 08 项/F03/F04 等关闭、T6R 筛选区修补（P20-32）、T7 L2、T8 评审、T10 closeout docs；上述门禁未完成前不得进入组合候选。
 - 本次组合候选按 P21-20 组建：P20 非 L3 门禁与 P21 实现/独立评审完成后，在 P21 最终候选 SHA 上执行组合 L3；资料与配置组/系统管理组未启动、不纳入（原「待两组 requirements/改造完成」条文保留为历史）。交由 T8 或治理指定执行者在组合候选 SHA 上执行 L3；组合 L3 结果只落 `.local` 与用户报告；不合并/不 push/不重建预览，除非用户明确批准。
 
+**组合候选状态（2026-12-17 T10 closeout）**：P20 非 L3 门禁已完成（Wave 7 收口：T9 第 08 项 pass、T7 L2 pass、T8 终审 pass、P20 closeout docs）；P21 实现/独立验证/评审/视觉完成（T7 L2 pass t34、T9 视觉 pass t37、T8 终审 pass t39；`P21_ACCEPTANCE` 78 行已按证据更新）；P20 a11y 修复 `e61a92e7`（t31）关闭 FL-05（T7 t33/L2）；**P20+P21 组合候选尚未构造/尚未执行 L3**：T10 closeout docs（`P21_SPEC`/`P21_ACCEPTANCE`/`DECISION_LOG` P21-21/P21-22/`E2E_FLAKE_LEDGER`/`AUDIT_FINDINGS`/`TEAM_TEST_GOVERNANCE`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/P20 docs/各规格）入候选后，由 T10 按 P21-20 在最终候选 SHA 上执行一次完整 test + 完整 E2E（主/目录分别）；用户 2026-12-17 已提前授权直接跑；**L3 未执行、未验收、未合并/未 push/未重建预览**。P20 单独 L3 仍未执行、P20 未验收；资料与配置组/系统管理组未启动。
+
 ## 27. P21 入出库柜号功能优化发布单元（2026-12-17 用户确认生效；与 P20 组合 L3）
 
 > **本节经用户 2026-12-17 确认生效**：D1–D7 全部按建议；P20 未执行的组级 L3 与 P21 L3 在 P21 最终候选合并执行，用户提前授权 P21 完成后直接执行、无需再次询问（`DECISION_LOG` P21-19/P21-20）。不改变 L0/L1/L2/L3 的定义与覆盖，不追溯既有 P20/P19/P18 规则。依据 `DECISION_LOG` P21、[`P21_SPEC.md`](P21_SPEC.md)、[`P21_ACCEPTANCE.md`](P21_ACCEPTANCE.md) 与批次表 P21。
 >
-> **当前状态（2026-12-17）**：P21 requirements 已确认；实现待开始（尚未实现、未验收、未 L3）；本轮确认登记未改产品代码/测试/迁移、未跑测试/构建/迁移、未 commit/push。本节生效后，实现期按本要求与派发合同执行；合并/推送/预览重建仍需用户另行明确批准。
+> **当前状态（2026-12-17 T10 closeout）**：P21 requirements 已确认；**实现/独立验证/评审/视觉完成**（A+B 已实现；T7 L2 pass t34、T9 视觉 pass t37、T8 终审 pass t39；FL-05 关闭）；**L3 未执行**（待 P20+P21 组合候选，P21-20；用户 2026-12-17 已提前授权直接跑）；**未合并/未推送/未重建预览/未最终验收**。T10 closeout 只改 docs 与 `.local` 台账/报告，未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push。合并/推送/预览重建仍需用户另行明确批准。
 >
 > **与 P20-33 的关系（2026-12-17 更新）**：按用户 2026-12-17 与 P21-20，P20 未执行的组级 L3 与 P21 L3 合并，在 P21 最终候选（`master@73dd6d86` + P20 累计代码 + P21 柜号实现/测试 + 全部 P20/P21 closeout docs）统一执行一次；资料与配置组/系统管理组未启动、不纳入本次组合候选；P20-33 原「P20+两组」范围保留并注明被 P21-20 调整；P21 不自动沿用 P19/P20 既有 FL 例外。
 >
@@ -799,14 +801,14 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - 产品/测试/环境修复都必须落新提交（新 SHA），在**新 SHA** 上重做完整组合 L3，不只重跑失败 spec；测试改动先证明旧写法稳定失败或规格已变更；禁止删断言/加固定 sleep/retries/fixme/放宽阈值；测试改动同等评审/登记；首跑失败/重试通过登记 `E2E_FLAKE_LEDGER` P21 段。
 - 三个结论分离：L3 是否通过（SHA/命令/原始数字/主目录分别）、失败/FL 是否可归因/关闭、是否可合并（用户批准+验收+证据）；数字/证据只落 `.local`；不自动 merge/push/重建预览；合并/推送/预览需用户明确批准。
 
-### 27.4 L3 前检查清单（生效；当前实现/L3 均未执行）
+### 27.4 L3 前检查清单（生效；实现/独立验证/评审/视觉已完成，L3 未执行）
 
 - [x] 用户确认 P21 方案、D1–D7 全部按建议、A+B 同批统一验收、C/计费不做边界及 P20+P21 组合 L3/提前授权（2026-12-17，P21-19/P21-20）
-- [ ] W1/W2/W3 实现、迁移 061 up/down/旧库/指纹/结构、契约/OpenAPI、测试同步与 `impact-map` 完成；独立验证/评审无未关闭 blocker/high/medium 阻断项；设计审计无未修复 principle gap（或获用户明确批准并登记）
-- [ ] 计数 40/15/23/7、迁移 122/61/最新 061、无新路由/侧栏/权限/角色/写接口、无新 UI 库/字体/依赖；不改库存/流水/有效量/状态机/报表/端侧；无 C/计费实现
-- [ ] 旧 URL/旧参数/旧列 key/保存视图/默认视图/`viewToken`/导出三范围/旧能力/R05 报表回归；P20 与历史验收不改写；旧库/历史柜号零回填/不猜测
-- [ ] 同车号换车无 `containerNo` 旧 200 unchanged / 携带 `containerNo` 422 `TRIP_VEHICLE_UNCHANGED`、不静默丢弃；`PATCH` 仅柜号仅 API 契约、确认弹窗为主要编辑入口；`mergeColumns` 仅 inbound/outbound 归一化，audit/stock/6 报表旧偏好列序回归；导出保持既有可见列行为（P8 陈旧文本仅文档对齐）；详情单据信息空柜号局部 `—` 不改共享 helper
-- [ ] 旧库首趟未传/空/null 成功且不套计划默认、仅显式非空 409（显式/扫码/工作清单/确认自动四路径）；`matchedTotals` 仅 productCodes 组合返回；历史全空多趟导出 `第N趟 —`；`p61Ready` 未 053 不 500；审计/`trip-summaries` 回归按 `P21_ACCEPTANCE`
-- [ ] 证据：`.local/evidence/p21-*/`、测试台账、迁移演练、双宽截图/几何、A1–A10 适用项、导出回读、失败冻结/隔离记录；**命令日志显式记录 `exit_code`（T8 t20 F-02）**；未执行项如实记录，不写成通过
-- [ ] P20/P21 closeout docs 入组合候选 SHA 并标 L3 未执行/待执行；`retries=0`、`workers=1`；合并/推送/预览等待用户明确批准；不自动沿用 P20-33 原组合范围/FL 例外
-- [ ] **当前状态（2026-12-17 用户确认）**：上述实现/L3/测试仍未执行；P21 requirements 已确认（D1–D7 按建议；P20+P21 组合 L3 提前授权，P21-19/P21-20），实现待开始；§27 已生效；未改产品/测试/迁移、未跑测试/构建/迁移、未 commit/push；合并/推送/预览重建仍须用户明确批准。
+- [x] W1/W2/W3 实现、迁移 061 up/down/旧库/指纹/结构、契约/OpenAPI、测试同步完成（T2/T3/T6R；T8 t39 核对 47ca3862..HEAD 129 files、迁移 122/61/最新 061）；独立验证/评审无未关闭 blocker/high/medium（T7 L2 t34 pass、T8 各评审与终审 t39 pass）；设计审计 0 principle gap（T9 t27→t35→t37；F-01/F-02 关闭；low 残余 R-01/R-02/R-03/F-03/F-04 保留）；impact-map 无需改（`tests/e2e/` 前缀已映射 all）
+- [x] 计数 40/15/23/7（routes/侧栏/权限/页面零 diff，以 diff 核对；未单跑计数脚本）、迁移 122/61/最新 061、无新路由/侧栏/权限/角色/写接口、无新 UI 库/字体/依赖；不改库存/流水/有效量/状态机/报表/端侧；无 C/计费实现（T8 t39 §1）
+- [x] 旧 URL/旧参数/旧列 key/保存视图/默认视图/`viewToken`/导出三范围/旧能力回归：T7 L2 43 spec/209 首跑通过（含 `list-default-view` 16、`web-list-preferences` 3、`web-lists` 8、`list-preview` 3、`web-exports` 5、`p5-1-trips-plan` 7、`p5-2-owner-statements` 7 等）；**边界：R05/报表既有 spec（`reports-*`）未在 T7 L2 受影响清单运行，留组合 L3**；P20 与历史验收未改写；旧库/历史零回填（p21-migration 2/2）
+- [x] 同车号换车无 `containerNo` 旧 200 unchanged / 携带 `containerNo` 422 `TRIP_VEHICLE_UNCHANGED`（p21-trip-container；T9 t37 换车/同车号提示）；`PATCH` 仅柜号仅 API 契约、确认弹窗为主要编辑入口；`mergeColumns` 仅 inbound/outbound 归一化（T6R 单测 8 kind × 5 组旧偏好 deepEqual）、T7 L2 `list-default-view`/`web-list-preferences` 回归；导出保持既有可见列（`web-exports` 5/5）；详情单据信息空柜号局部 `—` 不改共享 helper（T8 review-t15）
+- [x] 旧库首趟未传/空/null 成功且不套计划默认、仅显式非空 409（p21-trip-container 真实 060 fixture 四路径；T9 t37 真实 060 Web F-02 关闭）；`matchedTotals` 仅 productCodes 组合返回（p21-list-search）；历史全空多趟导出 `第N趟 —`（p21-export）；`p61Ready` 未 053 不 500（p21-migration 052 fixture）；审计/`trip-summaries` 回归（p5-3-audit-registry、p5-1-trip-summary 3/3）
+- [x] 证据：`.local/evidence/p21/`（T1/T2/T3/T6R/T7/T8/T9 报告/日志/截图/JSON）、`.local/p21-test-ledger.md`（已建立）、迁移演练（`p21-migration`）、双宽截图/几何（T9 t27 105 张 + t37 32 张；76/90；76/90）、A1–A10 适用项（T9 a11y.json + T7 t33 probe）、导出回读（p21-export + T9 XLSX）、失败冻结/隔离记录（`t7/fl05/`）；T7 L2/T9 证据日志含 `exit_code`（T8 t20 F-02）；未执行项（L3 等）如实记录，不写成通过
+- [ ] **P20/P21 closeout docs 入组合候选 SHA 并标 L3 未执行/待执行（T10 closeout docs 已写，待在最终候选 SHA 提交/冻结）；`retries=0`、`workers=1`、独立临时库、先清端口与 `maozhi_test_*`；合并/推送/预览等待用户明确批准；不自动沿用 P20-33 原组合范围/FL 例外（若组合候选仅剩既有 FL 等需豁免项，须用户针对组合候选另行明确批准、按原始数字、FL 保持 OPEN）**
+- [ ] **当前状态（2026-12-17 T10 closeout）**：实现/独立验证/评审/视觉已完成（T7 L2 pass t34、T9 视觉 pass t37、T8 终审 pass t39）；`P21_ACCEPTANCE` 78 行按证据更新（已执行·通过/部分；L3 未执行）；FL-05 关闭（`e61a92e7` + T7 t33/L2）；残余 R-01/R-02/R-03/F-03/F-04 等 low/边界保留、不写成已关闭；**待做：closeout docs 入最终候选 SHA（含 P20+P21 累计代码 + 全部 P20/P21 closeout docs）→ 由 T10 按 P21-20 执行一次完整 P20+P21 组合 L3（完整 `npm run test` + 完整 `npm run test:e2e` 主/目录分别、`retries=0`、`workers=1`、独立临时库）→ 结果只落 `.local/p21-test-ledger.md` 与用户报告**；L3 通过后不追加提交（含 docs）；合并/推送/预览重建仍须用户明确批准；不写验收/L3/合并通过。
