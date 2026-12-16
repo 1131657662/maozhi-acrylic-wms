@@ -1,6 +1,6 @@
-# P18 / P19 二次专项整改（P20）· 验收方案（Wave 1 后端已实现 / 未验收）
+# P18 / P19 二次专项整改（P20）· 验收方案（Wave 1 后端 + Wave 2 Web 已实现 / 未验收）
 
-> **状态（2026-12-16 Wave 0 r4 + Wave 1 后端）：本文件是 P20 的验收方案，不是验收记录；**Wave 1 后端（T2/T4）已实现并通过 T7 独立功能验证/T8 独立代码评审（P20-25）；P20 未验收、未视觉复检、未组级 L3；Wave 2–5 未实施**；Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`），L1/L2/L3 未运行；build 成功不等于功能/视觉/L3 验收。T7/T8/T9 已对 Wave 0 r3 完成复评 pass（报告路径 `.local/evidence/p20-wave0/review-T7.md`、`review-T8.md`、`review-T9.md`，由审阅人写入）；本 r4 为用户 2026-12-16 回写（V08 A、S02/S07/N10、旧参、密度、复评状态）；Wave 1 后端实现/验证/评审状态见 P20-25，未验收。** 本文件按 [P20_SPEC.md](P20_SPEC.md) 与 [DECISION_LOG.md](DECISION_LOG.md) P20-1…P20-25 预先定义验收矩阵、证据与门禁；Wave 1 后端已实现，其余条目为「未实施/未验收」，**不写任何验收通过结论**。
+> **状态（2026-12-16 Wave 0 r4 + Wave 1 后端 + Wave 2 Web）：本文件是 P20 的验收方案，不是验收记录；**Wave 1 后端（T2/T4）与 Wave 2 Web（T3/T5）已实现并通过 T7 独立验证/T8 代码评审（P20-25/P20-26）；P20 未验收、未视觉复检、未组级 L3；Wave 3–5 未实施**；Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`），L1/L2/L3 未运行；build 成功不等于功能/视觉/L3 验收。T7/T8/T9 已对 Wave 0 r3 完成复评 pass（报告路径 `.local/evidence/p20-wave0/review-T7.md`、`review-T8.md`、`review-T9.md`，由审阅人写入）；本 r4 为用户 2026-12-16 回写（V08 A、S02/S07/N10、旧参、密度、复评状态）；Wave 1 后端实现/验证/评审状态见 P20-25，Wave 2 Web 见 P20-26，未验收。** 本文件按 [P20_SPEC.md](P20_SPEC.md) 与 [DECISION_LOG.md](DECISION_LOG.md) P20-1…P20-26 预先定义验收矩阵、证据与门禁；Wave 1/2 已实现，其余条目为「未实施/未验收」，**不写任何验收通过结论**。
 >
 > 基线：`master@73dd6d86`；分支 `codex/p20-p18p19-rectification`；迁移 120 文件（最新 `060_display_scheme`）；页面计数 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**。依据：`.local/evidence/p18-p19-audit-73dd6d86/PHASE1_REPORT.md`、`P20_SPEC`、`REPORTS_PAGE_SPEC` §0.12、`P18_SPEC` §11、`P19_SPEC` §10、`STOCK_PAGE_SPEC`/`STOCK_GROUP_V2_SPEC` P20 段、`TEAM_TEST_GOVERNANCE` §25。
 >
@@ -10,11 +10,11 @@
 
 | 面 | 当前状态 | 说明 |
 |---|---|---|
-| 规格/台账 | **Wave 0 定稿 r4 + Wave 1 后端实现/评审记录（P20-24/P20-25）** | T7/T8/T9 已对 Wave 0 r3 复评 pass；P20-24 为 Wave 1 review 的 as-of/N07/N08 澄清；P20-25 记录 Wave 1 后端实现/验证/评审；T7/T8 Wave 1 报告：`.local/evidence/p20-wave1/review-T7.md`、`review-T8-stock-r2.md`、`review-T8-report-r3.md`、`review-T8-openapi-r4.md`；r4 为用户 2026-12-16 回写；Wave 1 仅后端/契约/OpenAPI，Web/视觉/收口未完成 |
-| 功能（S/R/N/V） | **Wave 1 后端已实现；Web/视觉未实施；未验收** | Wave 1 T2/T4 后端已实现 S01–S04/S09/S10、N01/N02/N03/N05/N07/N08/N09 及 R03–R06/N04/N11/N13–N16/N06 的后端/契约，T7/T8 pass（P20-25）；S05–S08、R01/R02、V 项与 Web 交互未实施；**V08 用户 2026-12-16 已确认方案 A（P20-21），待 Wave 3 实施**；N06 保留规则补验收覆盖，不作待修缺陷；**R05 新口径：明细保留撤销筛选/旧 URL，流水不新增撤销筛选，明细→流水链接按规则禁用/去 reversal+提示，旧流水 URL 规范化**；保留 correction 正向回归；**S02 客户图拦截；S07/N10 服从 S01 完整精确身份；N07/N08/N13 已冻结** |
+| 规格/台账 | **Wave 0 定稿 r4 + Wave 1/2 实现/评审记录（P20-24…P20-26）** | T7/T8/T9 已对 Wave 0 r3 复评 pass；P20-24 为 Wave 1 review 的 as-of/N07/N08 澄清；P20-25 记录 Wave 1 后端；P20-26 记录 Wave 2 Web；Wave 1 报告 `.local/evidence/p20-wave1/`，Wave 2 报告 `.local/evidence/p20-wave2/`（T7 t54、T8 t46/t48/t52、T6R 预研）；r4 为用户 2026-12-16 回写；视觉/收口未完成 |
+| 功能（S/R/N/V） | **Wave 1 后端 + Wave 2 Web 已实现；视觉/验收未完成** | Wave 1 T2/T4 后端（P20-25）与 Wave 2 T3/T5 Web（S01–S10/N07–N10、R01–R10、R05/N11/N13–N17；P20-26）已实现，T7/T8 pass；V01–V13 视觉、V08 A、V09 完整视觉、T9 19 页与最终验收未完成；**V08 用户 2026-12-16 已确认方案 A（P20-21），待 Wave 3 实施**；N06 保留规则补验收覆盖，不作待修缺陷；**R05 新口径：明细保留撤销筛选/旧 URL，流水不新增撤销筛选，明细→流水链接按规则禁用/去 reversal+提示，旧流水 URL 规范化**；保留 correction 正向回归；**S02 客户图拦截；S07/N10 服从 S01 完整精确身份；N07/N08/N13 已冻结** |
 | 视觉/设计复评 | **未实施 / 未视觉复评** | 19 页三方同数据证据/必测状态待采集；无五类标记最终结论；**T9 已对 Wave 0 r3 规格/验收方案复评 pass（见规格/台账行与报告路径），但不代表 19 页实现视觉验收通过**；不得写 aligned/pass |
-| 测试（L0–L3） | **L0/build/定向 API 通过；L1/L2/L3 未运行** | Wave 1 后端已跑 `check:preflight`/`build`、T7 定向 API（35/35 + 库存 14/14）、OpenAPI 6/6，T8 复跑；未跑 L1/L2/L3，L3 未执行；Wave 0 只改 docs；**Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（证据：`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`）**；T1 未运行；L1/L2/L3 未运行、L3 未执行；**build/L0 成功仅说明静态预检与 Web 构建通过，不写成功能/视觉/L3/验收通过** |
-| 证据 | **Wave 1 后端证据已采；19 页未采** | Wave 1 定向测试/评审/OpenAPI 证据见 `.local/evidence/p20-wave1/`；隔离合成数据、19 页三方图、必测状态、量测/字号对比、失败冻结待 Wave 2/3；不写「证据齐全」 |
+| 测试（L0–L3） | **L0/build/定向 API+Web 单测+受影响 E2E 通过；L2/L3 未执行** | Wave 1 定向 API 35/35+库存 14/14；Wave 2 T7 t54：preflight/build exit 0、Web 单测 16/16、14 spec 受影响 E2E 141/141；未跑完整 test/完整 E2E，L2/L3 未执行；Wave 0 只改 docs；**Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（证据：`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`）**；T1 未运行；L1/L2/L3 未运行、L3 未执行；**build/L0 成功仅说明静态预检与 Web 构建通过，不写成功能/视觉/L3/验收通过** |
+| 证据 | **Wave 1/2 后端/Web 证据已采；19 页未采** | Wave 1 证据 `.local/evidence/p20-wave1/`；Wave 2 证据 `.local/evidence/p20-wave2/`（T7 t54、T8、T6R 计划、失败/首跑原始证据）；隔离合成数据、19 页三方图、必测状态、量测/字号对比、失败冻结待 Wave 3；不写「证据齐全」 |
 | 组级 L3 | **未执行** | 仅在最终候选 SHA（含累计代码 + closeout docs）上由 T10/治理指定执行者执行；**P19 FL-09 例外不自动延续**；候选内 closeout 文档先标 L3 未执行，L3 数字/结论只落 `.local/p20-test-ledger.md` 与用户报告（默认不回写仓库、不追加提交） |
 | 合并/推送/预览 | **未授权** | 合并、推送、预览重建均需用户明确批准；本文件不构成授权 |
 
@@ -31,7 +31,7 @@
 
 ## 3. 功能验收矩阵（S / R / N / V）
 
-> 以下「验收判据」为 P20 合同要求；「证据/落点」为计划方向，实施时可按实际调整但不得降低覆盖；**Wave 1 后端（S01–S04/S09/S10、N01/N02/N03/N05/N07/N08/N09 后端及 R03–R06/N04/N11/N13–N16/N06）已实现并通过 T7/T8（P20-25），但 Web/视觉/E2E/验收未完成**；其余条目当前为**未实施/未验收**（V08 为方案已确认 A、待 Wave 3 实施；N06 为保留规则待补覆盖；R05 新口径 Web 部分待实现；N07/N08/N13 后端已冻结实现）。表中「未实施/未验收」按该行完整判据（含 Web/视觉/E2E）计，不把后端单侧实现写成验收通过。
+> 以下「验收判据」为 P20 合同要求；「证据/落点」为计划方向，实施时可按实际调整但不得降低覆盖；**Wave 1 后端与 Wave 2 Web（T3/T5；S01–S10、R01–R10、N07–N10、N11/N13–N17、V09 查询/详情合计）已实现并通过 T7/T8（P20-25/P20-26），但 V 项完整视觉、V08 A、19 页证据、L2/L3 与验收未完成**；其余条目当前为**未实施/未验收**（V08 为方案已确认 A、待 Wave 3 T6R 实施；N06 为保留规则待补覆盖；R05 Web 按 range-exact/抑制规则实现；N07/N08/N13 后端与 Web 已按 P20-24 实现）。表中「未实施/未验收」按该行完整判据（含视觉/E2E/验收）计，不把后端/Web 单侧实现写成验收通过。
 
 ### 3.1 库存 S01–S10
 

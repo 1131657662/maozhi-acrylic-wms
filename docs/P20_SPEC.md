@@ -1,10 +1,10 @@
 # P18 / P19 二次专项整改施工合同（P20_SPEC）
 
-> 状态：**2026-12-16 Wave 0 只读规格定稿（docs-only）· 修订 r4（用户 2026-12-16 回写：V08 确认方案 A、S02 客户图拦截、S07/N10 精确身份、旧参兼容范围、密度行高口径；记录 T7/T8/T9 对 Wave 0 r3 的复评 pass）；**Wave 1 后端（T2/T4）已实现并通过 T7 独立功能验证/T8 独立代码评审（P20-25）；P20 未验收；Wave 2–5 未实施；L3 未执行**；Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`），L1/L2/L3 未运行；T7/T8/T9 已对 Wave 0 r3 完成复评 pass（报告路径 `.local/evidence/p20-wave0/review-T7.md`、`review-T8.md`、`review-T9.md`，由审阅人写入）；Wave 0 只改 docs，未改产品代码/测试/迁移/数据库；Wave 1 已改后端/测试/OpenAPI（见 P20-25）；Wave 0 docs 已提交 `2a0a2b3b`，Wave 1 后端变更提交见分支记录，未 push；build 成功不等于功能/视觉/L3 验收。** 本文件定义 P20「P18/P19 二次专项整改」的批次理解、整改范围、文件边界、不变量、明确不做项、实施波次、团队分工与思考档位、L0/L1/L2/L3 测试计划、隔离合成数据与 19 页同数据三方证据方法、预计提交数与风险/待决事项；不替代 `DOMAIN_RULES.md`、页面权威规格或 P18/P19 历史验收记录。
+> 状态：**2026-12-16 Wave 0 只读规格定稿（docs-only）· 修订 r4（用户 2026-12-16 回写：V08 确认方案 A、S02 客户图拦截、S07/N10 精确身份、旧参兼容范围、密度行高口径；记录 T7/T8/T9 对 Wave 0 r3 的复评 pass）；**Wave 1 后端（T2/T4）与 Wave 2 Web（T3/T5）已实现并通过 T7/T8 独立验证/评审（P20-25/P20-26）；P20 未验收；Wave 3–5 未实施；L3 未执行**；Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`），L1/L2/L3 未运行；T7/T8/T9 已对 Wave 0 r3 完成复评 pass（报告路径 `.local/evidence/p20-wave0/review-T7.md`、`review-T8.md`、`review-T9.md`，由审阅人写入）；Wave 0 只改 docs，未改产品代码/测试/迁移/数据库；Wave 1 已改后端/测试/OpenAPI（见 P20-25）；Wave 2 已改 stock/report Web 与 E2E（见 P20-26）；Wave 0 docs 已提交 `2a0a2b3b`，Wave 1 后端变更提交见分支记录，未 push；build 成功不等于功能/视觉/L3 验收。** 本文件定义 P20「P18/P19 二次专项整改」的批次理解、整改范围、文件边界、不变量、明确不做项、实施波次、团队分工与思考档位、L0/L1/L2/L3 测试计划、隔离合成数据与 19 页同数据三方证据方法、预计提交数与风险/待决事项；不替代 `DOMAIN_RULES.md`、页面权威规格或 P18/P19 历史验收记录。
 >
 > 基线：**`master@73dd6d86`**（`merge: P19 merge closeout docs`）；工作分支 **`codex/p20-p18p19-rectification`**；迁移 **120 文件（60 up + 60 down）/最新 `060_display_scheme`**；页面计数保持 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**。
 >
-> 依据：`.local/evidence/p18-p19-audit-73dd6d86/PHASE1_REPORT.md`（2026-12-15 第一阶段只读审查；下称「审查报告」）、`P18_SPEC`、`P19_SPEC`、`P18_ACCEPTANCE`、`P19_ACCEPTANCE`、`REPORTS_PAGE_SPEC` §0.11、`STOCK_PAGE_SPEC`、`STOCK_GROUP_V2_SPEC`、`TEAM_TEST_GOVERNANCE`、`DECISION_LOG` **P20-1…P20-25**（含 r4 追加的 P20-21 V08 A、P20-22 复评 pass、P20-23 用户回写）。审查报告中的探针/截图/历史拼图只作问题发现与对照，**不是 P20 验收证据**；P18/P19 已合并结论与残留不因本批自动关闭、追认或改写。
+> 依据：`.local/evidence/p18-p19-audit-73dd6d86/PHASE1_REPORT.md`（2026-12-15 第一阶段只读审查；下称「审查报告」）、`P18_SPEC`、`P19_SPEC`、`P18_ACCEPTANCE`、`P19_ACCEPTANCE`、`REPORTS_PAGE_SPEC` §0.11、`STOCK_PAGE_SPEC`、`STOCK_GROUP_V2_SPEC`、`TEAM_TEST_GOVERNANCE`、`DECISION_LOG` **P20-1…P20-26**（含 r4 追加的 P20-21 V08 A、P20-22 复评 pass、P20-23 用户回写）。审查报告中的探针/截图/历史拼图只作问题发现与对照，**不是 P20 验收证据**；P18/P19 已合并结论与残留不因本批自动关闭、追认或改写。
 >
 > 页面/口径落点：报表 R 项与导航/单位/原因/规格术语见 `REPORTS_PAGE_SPEC` §0.12、`P18_SPEC` §11；库存 S/N/V 项与 V09/N06/V08 边界见 `P19_SPEC` §10、`STOCK_PAGE_SPEC` P20 段、`STOCK_GROUP_V2_SPEC` §11；P20 验收方案见 [P20_ACCEPTANCE.md](P20_ACCEPTANCE.md)；批次见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P20；治理见 `TEAM_TEST_GOVERNANCE` §25。
 
@@ -180,7 +180,7 @@
 ### 3.1 文档范围
 
 - 新建：`docs/P20_SPEC.md`、`docs/P20_ACCEPTANCE.md`。
-- 修订：`docs/DECISION_LOG.md`（新增 P20-1…P20-25，旧行保留）、`docs/IMPLEMENTATION_PLAN.md`（P20 段）、`docs/PRODUCT_MASTER.md`（P20 当前状态/下一步入口）、`docs/REPORTS_PAGE_SPEC.md`（§0.12）、`docs/P18_SPEC.md`（§11）、`docs/P19_SPEC.md`（§10）、`docs/STOCK_PAGE_SPEC.md`（P20 修订段 + 顶部指针）、`docs/STOCK_GROUP_V2_SPEC.md`（§11）、`docs/TEAM_TEST_GOVERNANCE.md`（§25，必要）。
+- 修订：`docs/DECISION_LOG.md`（新增 P20-1…P20-26，旧行保留）、`docs/IMPLEMENTATION_PLAN.md`（P20 段）、`docs/PRODUCT_MASTER.md`（P20 当前状态/下一步入口）、`docs/REPORTS_PAGE_SPEC.md`（§0.12）、`docs/P18_SPEC.md`（§11）、`docs/P19_SPEC.md`（§10）、`docs/STOCK_PAGE_SPEC.md`（P20 修订段 + 顶部指针）、`docs/STOCK_GROUP_V2_SPEC.md`（§11）、`docs/TEAM_TEST_GOVERNANCE.md`（§25，必要）。
 - **不修改**：`docs/P18_ACCEPTANCE.md`、`docs/P19_ACCEPTANCE.md`（历史验收记录）、`docs/P9_ACCEPTANCE.md` 等历史验收；不删除/改写旧条款与「已废弃/被取代」记录。
 - **closeout 阶段（非 Wave 0）**：`AUDIT_FINDINGS.md` P20 findings/residual 段、`E2E_FLAKE_LEDGER.md` P20 段（首跑失败/重试通过必须登记；无 flaky 也记明）、`PAGE_INVENTORY`（如计数/说明需要）随 closeout docs 进入最终候选 SHA（见 §5/§9 与 `TEAM_TEST_GOVERNANCE` §25）。
 
@@ -222,7 +222,7 @@
 | **Wave 4** | T7（独立功能验证）、T8（独立代码评审）、T9（独立视觉/设计复评）并行 | T7 按 S/R/N/V 与跳转矩阵、隔离夹具验证（含 R05/N04 correction 正向回归、N07/N08/N13 分支）；T8 审数据口径/权限/写链/契约/测试/diff/不变量；T9 按 §8 与 P20_ACCEPTANCE §4 审 19 页必测状态、首屏行数/字号、三方证据、五类标记/严重度/可访问性清单，出具 `.local/p20-visual-audit.md` | 三方均不参与实现；发现 findings 交对应实现成员修复后重验；T9 须完成 19 页逐页必测状态与五类标记/设计判定；`principle gap` 与 open 部分实现/未实现/规则冲突未关闭不得进 L3；不得用 URL/测试通过代替验证；T7/T8/T9 复评确认关闭 T7/T8/T9 原 findings 后再进 Wave 5 |
 | **Wave 5** | T10（文档/验收/台账/最终 L3 执行与收口） | 整理 `P20_ACCEPTANCE`、测试台账、`AUDIT_FINDINGS` P20、`E2E_FLAKE_LEDGER` P20、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`DECISION_LOG` 回写等 closeout docs；**候选 SHA 内 closeout 文档先写实现/独立评审/视觉结果并标 L3 未执行**；在最终候选 SHA 执行一次完整 L3（完整 test + 完整 E2E 主/目录分别记录）；失败按治理冻结/分类/隔离/新 SHA；L3 数字/结论只落 `.local` 台账+用户报告；不自动合并/push | closeout docs 必须在候选 SHA 内；**L3 后默认不追加任何提交（含 docs）**；如确需 L3 后 docs-only 回写，须先获用户明确批准并登记例外，不能默认；合并/推送/预览需用户明确批准；**V08 方案 A 已确认（仅六张报表、待 Wave 3 实施）；未实施前不写成完成/验收通过** |
 
-> 子批之间不并行重叠目录；成员不自行提交，提交由队长按任务协调。Wave 0 的规格确认结果应写入派发合同；P20 的 `P20-1…P20-25` 编号与范围在此固定（r4 追加 P20-21 V08 A、P20-22 复评 pass、P20-23 用户回写）。
+> 子批之间不并行重叠目录；成员不自行提交，提交由队长按任务协调。Wave 0 的规格确认结果应写入派发合同；P20 的 `P20-1…P20-26` 编号与范围在此固定（r4 追加 P20-21 V08 A、P20-22 复评 pass、P20-23 用户回写）。
 
 ## 6. 团队分工与 reasoning effort
 
