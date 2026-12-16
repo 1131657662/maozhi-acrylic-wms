@@ -45,6 +45,23 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
         : kpiValue(data, kpiKey);
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expected);
   }
+  // 独立审查 06：流水重量主值标题明确吨单位，副行只列包数、不重复同一吨数。
+  for (const [key, label] of [
+    ['inboundGrams', '本期入库（吨）'],
+    ['outboundGrams', '本期出库（吨）'],
+    ['closingGrams', '期末结存（吨）'],
+  ]) {
+    const card = page.locator(`[data-kpi-key="${key}"]`);
+    await expect(card).toContainText(label);
+    const value = await card.locator('[data-kpi-value]').innerText();
+    const text = await card.innerText();
+    if (value !== '—') expect(text.split(value).length - 1).toBe(1);
+    await expect(card).toContainText('包');
+  }
+  await expect(page.locator('[data-kpi-key="inboundGrams"] a')).toHaveAttribute(
+    'aria-label',
+    /本期入库（吨） .* 吨，查看入库明细/,
+  );
   await expect(page.getByTestId('report-context-bar')).toBeVisible();
   await expect(page.getByTestId('report-watermarks')).toContainText('流水水位');
   await expect(page.getByTestId('report-related')).toBeVisible();

@@ -39,6 +39,7 @@ import { stockTableSummaryFor } from './table-summary';
 import { StockQueryChips } from './query-chips';
 import { StockWarehouseBar } from './query-warehouse-bar';
 import { useStockPeek } from './use-stock-peek';
+import { useFocusReturn } from './use-focus-return';
 import { MovementDrawer } from './movement-drawer';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
@@ -584,6 +585,7 @@ export function StockWorkspace() {
   const [imageOpen, setImageOpen] = useState(false);
   const [imagePreferred, setImagePreferred] = useState<CustomerImageRange | undefined>();
   const [imageListScope, setImageListScope] = useState<CustomerImageListScope | undefined>();
+  const imageFocus = useFocusReturn<HTMLElement>();
   const [compareOpen, setCompareOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   // F-02：当前筛选全范围货主集合（供客户图显式选择；仅当前页 1 家不得自动选定）。
@@ -827,6 +829,7 @@ export function StockWorkspace() {
       message.warning(copy.selection.onlySelectedBlocked);
       return;
     }
+    imageFocus.rememberActive();
     const outcome = await recheckSelection();
     if (!outcome?.ok) return;
     setImageListScope(undefined);
@@ -1146,26 +1149,7 @@ export function StockWorkspace() {
                       tonnes(summary.weightGrams),
                     )}
                   </span>
-                  {(unknownState.pendingUnknown || unknownState.availableUnknown) && (
-                    <span data-testid="stock-selection-unknown" style={{ color: 'inherit' }}>
-                      {copy.selection.unknownNote}
-                    </span>
-                  )}
-                  <Button
-                    size="small"
-                    type="primary"
-                    loading={rechecking}
-                    onClick={() => void openImage()}
-                    data-testid="stock-selection-image"
-                  >
-                    {copy.customerImage.open}
-                  </Button>
-                  <Button size="small" loading={rechecking} onClick={() => void openCompare()} data-testid="stock-selection-compare">
-                    {copy.selection.compare}
-                  </Button>
-                  <Button size="small" loading={rechecking} onClick={() => void openAsOfSelection()} data-testid="stock-selection-asof">
-                    {copy.selection.asOf}
-                  </Button>
+                  {/* 04：只看已选/返回原查询与清空选择优先露出在 1280/1440，固定高度栏不隐藏必要操作。 */}
                   <Button
                     size="small"
                     disabled={
@@ -1186,6 +1170,26 @@ export function StockWorkspace() {
                     data-testid="stock-selection-clear"
                   >
                     {copy.selection.clear}
+                  </Button>
+                  {(unknownState.pendingUnknown || unknownState.availableUnknown) && (
+                    <span data-testid="stock-selection-unknown" style={{ color: 'inherit' }}>
+                      {copy.selection.unknownNote}
+                    </span>
+                  )}
+                  <Button
+                    size="small"
+                    type="primary"
+                    loading={rechecking}
+                    onClick={() => void openImage()}
+                    data-testid="stock-selection-image"
+                  >
+                    {copy.customerImage.open}
+                  </Button>
+                  <Button size="small" loading={rechecking} onClick={() => void openCompare()} data-testid="stock-selection-compare">
+                    {copy.selection.compare}
+                  </Button>
+                  <Button size="small" loading={rechecking} onClick={() => void openAsOfSelection()} data-testid="stock-selection-asof">
+                    {copy.selection.asOf}
                   </Button>
                   {visibleSelection.length !== selection.rows.length && (
                     <span style={{ color: 'inherit' }}>{copy.selection.partial}</span>
@@ -1310,6 +1314,7 @@ export function StockWorkspace() {
             setListOpen(false);
             setImageListScope({ rows: outcome.rows, excludedCount: scopeRows.excludedCount });
             setImagePreferred('list');
+            imageFocus.rememberActive();
             setImageOpen(true);
           })();
         }}
@@ -1337,8 +1342,14 @@ export function StockWorkspace() {
         listScope={imageListScope}
         preferredRange={imagePreferred}
         tempPlan={tempPlan}
-        onClose={() => setImageOpen(false)}
-        onSwitchCompare={() => void openCompare()}
+        onClose={() => {
+          setImageOpen(false);
+          imageFocus.returnFocus();
+        }}
+        onSwitchCompare={() => {
+          setImageOpen(false);
+          void openCompare();
+        }}
       />
       <StockDisplaySettings
         open={displayOpen}

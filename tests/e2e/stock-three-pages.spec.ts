@@ -208,8 +208,23 @@ test('P61 概览：4 KPI/每仓卡/最近 6 变动/提示与查询同快照，�
   await expect(page.getByTestId('overview-kpi-onhand-value')).toHaveText(
     `${tonnes(overview.totals.onHand.weightGrams)} 吨`,
   );
-  await expect(page.getByTestId('overview-kpi-pending-value')).toBeVisible();
-  await expect(page.getByTestId('overview-kpi-available-value')).toBeVisible();
+  // P20 独立审查 02/V09：概览待发/可发 KPI 吨主包副。
+  const pendingEmpty = overview.totals.pending.packages === 0 && overview.totals.pending.weightGrams === 0;
+  await expect(page.getByTestId('overview-kpi-pending-value')).toHaveText(
+    pendingEmpty ? '无待发' : `${tonnes(overview.totals.pending.weightGrams)} 吨`,
+  );
+  if (!pendingEmpty)
+    await expect(page.getByTestId('overview-kpi-pending-sub')).toContainText(
+      `${overview.totals.pending.packages} 包 · 涉及 ${overview.totals.pendingDocumentCount} 张出库单`,
+    );
+  const availableNegative =
+    overview.totals.available.packages < 0 || overview.totals.available.weightGrams < 0;
+  await expect(page.getByTestId('overview-kpi-available-value')).toHaveText(
+    `${availableNegative ? '计划缺口 ' : ''}${tonnes(overview.totals.available.weightGrams)} 吨`,
+  );
+  await expect(page.getByTestId('overview-kpi-available-sub')).toContainText(
+    `${overview.totals.available.packages} 包 · 可发 = 在库 − 待发`,
+  );
   await expect(page.getByTestId('overview-kpi-aging-value')).toBeVisible();
   await expect(page.getByTestId('overview-as-of')).toContainText('数据截至');
   await expect(page.getByTestId('overview-updated')).toContainText('当前库存');
@@ -643,6 +658,11 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   }
   const canvas = page.getByTestId('stock-customer-image').locator('canvas');
   await expect.poll(() => canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBeGreaterThan(0);
+  // P20 独立审查 05：1280 下底部复制/保存按钮完整可见（模态主体可滚动，不挤掉 footer）。
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByTestId('stock-customer-image-save')).toBeInViewport();
+  await expect(page.getByTestId('stock-customer-image-copy')).toBeInViewport();
+  await page.setViewportSize({ width: 1440, height: 960 });
   await expect(page.getByTestId('stock-customer-image-save')).toBeEnabled();
   const download = page.waitForEvent('download');
   const dayBeforeSave = stockBusinessDate();
@@ -653,6 +673,7 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   expect([dayBeforeSave, stockBusinessDate()].some((day) => filename.includes(day))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('stock-customer-image')).toHaveCount(0);
+  await expect(page.getByTestId('stock-customer-image-open')).toBeFocused();
 
   // 显示与分行：切显示项写 URL 并即时生效。
   await page.getByTestId('stock-display-open').click();
@@ -1232,9 +1253,31 @@ test('P19 F-01/F-07：只看已选页头查截止保留同一 cells、单层范�
     await expect(row).toBeVisible();
     await row.getByTestId('stock-row-more').dispatchEvent('click');
     await page.getByRole('menuitem', { name: '加入已选' }).click();
-    await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
-    await page.getByTestId('stock-selection-only').click();
-    await expect(page.getByTestId('stock-only-selected-hint')).toBeVisible();
+  await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
+  // P20 独立审查 04：只看已选栏在 1440/1280 返回原查询/清空选择可见且可操作。
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByTestId('stock-selection-only')).toBeInViewport();
+    await expect(page.getByTestId('stock-selection-clear')).toBeInViewport();
+    await expect(page.getByTestId('stock-selection-only')).toBeEnabled();
+    await expect(page.getByTestId('stock-selection-clear')).toBeEnabled();
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.getByTestId('stock-selection-only').click();
+  await expect(page.getByTestId('stock-only-selected-hint')).toBeVisible();
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByTestId('stock-selection-only')).toContainText('返回原查询');
+    await expect(page.getByTestId('stock-selection-only')).toBeInViewport();
+    await expect(page.getByTestId('stock-selection-clear')).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
     const asOfLink = page.getByTestId('stock-as-of-link');
     await expect
       .poll(async () => new URL((await asOfLink.getAttribute('href')) ?? '', 'http://x').searchParams.get('from'))
@@ -1948,4 +1991,14 @@ test('P20 V03：商品单选移入高级筛选，综合搜索占主宽，1440/12
     await expect(advanced.getByTestId('stock-multi-product')).toBeVisible();
     await page.keyboard.press('Escape');
   }
+});
+
+test('P20 IR03：异常 split 不回显内部原值，正常分行显示业务名；只看已选提示无 cells 技术词', async ({ page }) => {
+  await page.goto('/stock/query?split=product&pageSize=20');
+  const chips = page.getByTestId('stock-query-chips');
+  await expect(chips).toBeVisible();
+  await expect(chips).toContainText('分行：未识别的分行方式');
+  await expect(chips).not.toContainText('分行：product');
+  await page.goto('/stock/query?split=batch&pageSize=20');
+  await expect(page.getByTestId('stock-query-chips')).toContainText('分行：按批号');
 });

@@ -48,8 +48,8 @@ export const reportKpiCopy = {
   agingCoverageFormula: '可归龄覆盖率 =（截止库存 − 不可归龄吨数）÷ 截止库存；零库存或证据不足显示「—」。',
   turnoverTurns: '周转次数',
   turnoverDays: '周转天数',
-  turnoverNetOutbound: '净出库吨',
-  turnoverAverageInventory: '平均库存吨',
+  turnoverNetOutbound: '净出库',
+  turnoverAverageInventory: '平均库存',
   turnoverTurnsFormula:
     '周转次数 = 总净出库 ÷ 总日均库存；日均库存 = 总日终库存累计值 ÷ 完整日数。来源：同响应全范围合计，不平均各仓品比率。',
   turnoverDaysFormula:

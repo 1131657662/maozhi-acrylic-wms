@@ -560,6 +560,7 @@ export function StockCustomerImage({
       open={open}
       onCancel={onClose}
       width="min(1080px, calc(100vw - 16px))"
+      styles={{ body: { maxHeight: 'calc(100vh - 300px)', overflowY: 'auto' } }}
       title={`${copy.title}${drawRows.length ? ` · ${productCount} 款 · ${drawRows.length} 行` : ''}`}
       footer={
         <Space wrap>
@@ -569,10 +570,7 @@ export function StockCustomerImage({
           {onSwitchCompare && (
             <Button
               data-testid="stock-customer-image-to-compare"
-              onClick={() => {
-                onClose();
-                onSwitchCompare();
-              }}
+              onClick={() => onSwitchCompare()}
             >
               {stockPageCopy.compare.title}
             </Button>
@@ -718,9 +716,14 @@ export function StockCustomerImage({
             <span data-testid="stock-customer-image-group-note">{groupNotes.join('；')}</span>
           )}
         </div>
-        <div style={{ background: token.colorFillQuaternary, padding: spacing[8], overflowX: 'auto' }}>
-          <canvas ref={canvasRef} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} />
-        </div>
+        {!blockedReason && (
+          <div
+            data-testid="stock-customer-image-canvas"
+            style={{ background: token.colorFillQuaternary, padding: spacing[8], overflowX: 'auto' }}
+          >
+            <canvas ref={canvasRef} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} />
+          </div>
+        )}
         <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.ownerHint}</span>
         <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.planFields}</span>
       </div>

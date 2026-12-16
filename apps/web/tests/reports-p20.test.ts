@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import {
+  listCellText,
   listFields,
   reportAgingQuerySchema,
   reportCountVarianceQuerySchema,
@@ -55,6 +56,8 @@ import { agingColumns, ledgerColumns, reportColumns, turnoverColumns, varianceCo
 import {
   agingMetricCards,
   detailMetricCards,
+  journalMetricCards,
+  stockSummaryMetricCards,
   turnoverMetricCards,
   varianceMetricCards,
 } from '../src/features/reports/report-kpis';
@@ -664,6 +667,8 @@ test('P20 N12 报表精度统一：周转次数4位/天数1位/百分比1位/吨
   assert.equal(turnoverCards.find((card) => card.key === 'turnoverDays')?.value, '32.5');
   assert.equal(turnoverCards.find((card) => card.key === 'netOutboundGrams')?.value, '1.2346');
   assert.equal(turnoverCards.find((card) => card.key === 'averageInventoryGrams')?.value, '2.0000');
+  assert.equal(turnoverCards.find((card) => card.key === 'netOutboundGrams')?.label, '净出库（吨）');
+  assert.equal(turnoverCards.find((card) => card.key === 'averageInventoryGrams')?.label, '平均库存（吨）');
 
   const agingChart: ReportAgingChart = {
     kind: 'aging',
@@ -679,8 +684,66 @@ test('P20 N12 报表精度统一：周转次数4位/天数1位/百分比1位/吨
   assert.equal(agingCards.find((card) => card.key === 'over90')?.value, '40.0%');
   assert.equal(agingCards.find((card) => card.key === 'coverage')?.value, '80.0%');
   assert.equal(agingCards.find((card) => card.key === 'closingGrams')?.value, '5.0000');
+  assert.equal(agingCards.find((card) => card.key === 'closingGrams')?.label, '截止库存（吨）');
+  assert.equal(agingCards.find((card) => card.key === 'unagedGrams')?.label, '不可归龄（吨）');
   const agingPresentationValue = agingPresentation(agingChart, {} as never);
   assert.equal(agingPresentationValue.stats[1]?.value, '40.0%');
+
+  // 独立审查 06：汇总/流水重量主值标题明确吨单位；流水副行不重复吨数。
+  const stockCards = stockSummaryMetricCards(
+    {
+      kpis: [
+        { key: 'inboundGrams', value: 1_000_000, unit: 'grams' },
+        { key: 'outboundGrams', value: 2_000_000, unit: 'grams' },
+      ],
+    } as unknown as ReportSummary,
+    {
+      openingGrams: 5_000_000,
+      openingPackages: 5,
+      inboundGrams: 1_000_000,
+      inboundPackages: 1,
+      outboundGrams: 2_000_000,
+      outboundPackages: 2,
+      adjustmentGrams: 0,
+      adjustmentPackages: 0,
+      closingGrams: 400_000,
+      closingPackages: 4,
+      differenceGrams: 0,
+    } as never,
+    { inbound: '/i', outbound: '/o', all: '/a', closing: '/c' },
+  );
+  assert.equal(stockCards.find((card) => card.key === 'openingGrams')?.label, '期初（吨）');
+  assert.equal(stockCards.find((card) => card.key === 'inboundGrams')?.label, '入库（吨）');
+  assert.equal(stockCards.find((card) => card.key === 'outboundGrams')?.label, '出库（吨）');
+  assert.equal(stockCards.find((card) => card.key === 'adjustmentGrams')?.label, '调整（吨）');
+  assert.equal(stockCards.find((card) => card.key === 'closingGrams')?.label, '期末（吨）');
+  assert.equal(stockCards.find((card) => card.key === 'inboundGrams')?.detail, '1 包');
+  assert.equal(stockCards.find((card) => card.key === 'closingGrams')?.detail, '差额 0.0000 吨');
+  assert.equal(
+    stockCards.find((card) => card.key === 'inboundGrams')?.ariaLabel,
+    '入库（吨） 1.0000 吨，查看入库明细',
+  );
+  const journalCards = journalMetricCards(
+    {
+      kpis: [
+        { key: 'movementCount', value: 3, unit: 'count' },
+        { key: 'inboundGrams', value: 1_200_000, unit: 'grams' },
+        { key: 'inboundPackages', value: 7, unit: 'packages' },
+        { key: 'outboundGrams', value: 300_000, unit: 'grams' },
+        { key: 'outboundPackages', value: 1, unit: 'packages' },
+        { key: 'closingGrams', value: 900_000, unit: 'grams' },
+        { key: 'closingPackages', value: 3, unit: 'packages' },
+      ],
+    } as unknown as ReportSummary,
+    { inbound: '/i', outbound: '/o', closing: '/c' },
+  );
+  assert.equal(journalCards.find((card) => card.key === 'inboundGrams')?.label, '本期入库（吨）');
+  assert.equal(journalCards.find((card) => card.key === 'outboundGrams')?.label, '本期出库（吨）');
+  assert.equal(journalCards.find((card) => card.key === 'closingGrams')?.label, '期末结存（吨）');
+  assert.equal(journalCards.find((card) => card.key === 'inboundGrams')?.detail, '7 包');
+  assert.equal(journalCards.find((card) => card.key === 'outboundGrams')?.detail, '1 包');
+  assert.equal(journalCards.find((card) => card.key === 'closingGrams')?.detail, '3 包');
+  assert.equal(journalCards.find((card) => card.key === 'movementCount')?.label, '本期变动笔数');
 
   const varianceCards = varianceMetricCards(
     {
@@ -739,4 +802,11 @@ test('P20 N12 报表精度统一：周转次数4位/天数1位/百分比1位/吨
   assert.match(turnoverPresentationValue.description, /2026-01 32\.5 天/);
   assert.equal(turnoverPresentationValue.stats[0]?.value, '0.0038');
   assert.equal(turnoverPresentationValue.stats[1]?.value, '32.5');
+});
+
+test('P20 IR-01 盘点差异四态：Web 表格与导出同源显示未盘/相符/盘盈/盘亏', () => {
+  const direction = listFields['report-count-variance'].find((field) => field.key === 'directionLabel');
+  assert.ok(direction);
+  for (const label of ['未盘', '相符', '盘盈', '盘亏'])
+    assert.equal(listCellText('report-count-variance', direction, { directionLabel: label }), label);
 });

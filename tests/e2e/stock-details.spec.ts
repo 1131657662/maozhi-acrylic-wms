@@ -85,6 +85,10 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
 
   const rows = page.getByTestId('warehouse-detail-table').locator('tbody tr[data-row-key]');
   await expect(rows).toHaveCount(detail.items.length);
+  // P20 独立审查 02/V09：仓库详情可发列吨主包副（吨在上、包在下）；查询页仍保持包上吨下分列。
+  const availableText = await rows.first().getByTestId('stock-available').innerText();
+  expect(availableText.indexOf('吨')).toBeGreaterThanOrEqual(0);
+  expect(availableText.indexOf('包')).toBeGreaterThan(availableText.indexOf('吨'));
   const table = page.getByTestId('warehouse-detail-table');
   for (const header of ['商品', '货主', '在库', '待发', '可发', '不可归龄', '操作'])
     await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
@@ -188,6 +192,10 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
 
   const warehouseRows = page.getByTestId('product-warehouse-table').locator('tbody tr[data-row-key]');
   await expect(warehouseRows).toHaveCount(detail.warehouses.length);
+  // P20 独立审查 02/V09：商品详情可发列吨主包副。
+  const availableText = await warehouseRows.first().getByTestId('stock-available').innerText();
+  expect(availableText.indexOf('吨')).toBeGreaterThanOrEqual(0);
+  expect(availableText.indexOf('包')).toBeGreaterThan(availableText.indexOf('吨'));
   await expect(page.getByTestId('product-warehouse-subtotal-label')).toHaveText('当前页合计');
   // P20 V09：商品详情当前页合计吨主包副（先吨后包、单位明确），不再保留包/吨旧顺序。
   await expect(page.getByTestId('product-warehouse-subtotal')).toContainText(

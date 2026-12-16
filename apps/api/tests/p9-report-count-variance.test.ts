@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { reportCountVarianceQuerySchema, reportCountVarianceSchema } from '@wms/contracts';
+import {
+  listCellText,
+  listFields,
+  reportCountVarianceQuerySchema,
+  reportCountVarianceSchema,
+} from '@wms/contracts';
 import { reportFixture } from './report-fixture.ts';
 
 const HASH = 'a'.repeat(64);
@@ -172,12 +177,35 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
     const all = await read({ scope: 'all' });
     assert.equal(all.items.length, 5);
     const unread = all.items.find((row) => row.actualPackages === null)!;
+    // 独立审查 01：未盘行不得显示为「无差异」；direction 仍为空、checkState 仍为不可验证、原因保持。
+    assert.equal(unread.directionLabel, '未盘');
+    assert.equal(unread.direction, null);
     assert.equal(unread.checkState, '不可验证');
     assert.ok(unread.reasons.some((reason) => reason.includes('尚未录入实盘数')));
+    // 已录且包吨均相等 → 相符（direction 仍为空、可验证、差值为 0）。
+    const equal = all.items.find((row) => row.productCode === String(b.code))!;
+    assert.equal(equal.actualPackages, 5);
+    assert.equal(equal.directionLabel, '相符');
+    assert.equal(equal.direction, null);
+    assert.equal(equal.checkState, '可验证');
+    assert.equal(equal.differencePackages, 0);
+    assert.equal(equal.differenceGrams, 0);
+    assert.equal(equal.reasons.length, 0);
+
+    // API 表格/导出同源：listCellText 读取同一 directionLabel（四态原样输出）。
+    const directionField = listFields['report-count-variance'].find((field) => field.key === 'directionLabel')!;
+    for (const row of all.items)
+      assert.equal(
+        listCellText('report-count-variance', directionField, row),
+        row.directionLabel,
+        `${row.productCode}/${row.actualPackages === null ? '未盘' : row.direction ?? '相符'} 导出同源`,
+      );
 
     const surplus = await read({ direction: 'surplus' });
     assert.equal(surplus.items.length, 1);
     assert.equal(surplus.items[0]!.productCode, String(d.code));
+    assert.equal(surplus.items[0]!.directionLabel, '盘盈');
+    assert.equal(surplus.items[0]!.direction, 'surplus');
 
     // N11（P20）：表头排序（sortBy+sortDirection）与差异方向（direction）互不覆盖；
     // 排序方向不得写入/解释为差异方向，旧排序 URL 的 direction=asc|desc 交由 Web 归一化（API 422）。

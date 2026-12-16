@@ -587,3 +587,9 @@ test('P20 V09/N12：详情警告/缺口/待发依据缺失/并排与概览缺口
   assert.equal(cycleSignedPackages(1), '+1');
   assert.equal(cycleSignedPackages(-1), '-1');
 });
+
+test('P20 IR03：只看已选提示为业务中文，不外显 cells/服务端技术词', () => {
+  const hint = stockPageCopy.selection.onlySelectedHint(3);
+  assert.equal(hint, '只显示已选 3 个库存组合');
+  assert.equal(/cells|服务端/i.test(hint), false);
+});

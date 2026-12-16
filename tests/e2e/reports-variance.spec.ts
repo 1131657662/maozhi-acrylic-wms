@@ -180,6 +180,15 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
     expect(all.items).toHaveLength(2);
     expect(all.total).toBe(2);
     await expect(rows(page)).toHaveCount(2);
+    // IR-01：已录相等行显示「相符」，盘亏保留「盘亏」，不再出现「无差异」合并态。
+    const byProduct = new Map(
+      all.items.map((row: { productCode: string; directionLabel: string }) => [row.productCode, row]),
+    );
+    expect(byProduct.get(seeded.productA)?.directionLabel).toBe('盘亏');
+    expect(byProduct.get(seeded.productB)?.directionLabel).toBe('相符');
+    expect(all.items.map((row: { directionLabel: string }) => row.directionLabel)).not.toContain('无差异');
+    await expect(rows(page).filter({ hasText: seeded.productA })).toContainText('盘亏');
+    await expect(rows(page).filter({ hasText: seeded.productB })).toContainText('相符');
 
     const shortagePending = page.waitForResponse(
       (response) =>

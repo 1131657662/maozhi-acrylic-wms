@@ -53,6 +53,13 @@ test('P18-3 库存库龄：4 个指标、五档完整时恢复紧凑五档构成
   await expect(page.locator('[data-kpi-key="over90"] [data-kpi-value]')).toHaveText(
     expectedOver90(data),
   );
+  // 独立审查 06：库龄重量主值标题明确吨单位；可访问名与视觉单位一致。
+  await expect(page.locator('[data-kpi-key="closingGrams"]')).toContainText('截止库存（吨）');
+  await expect(page.locator('[data-kpi-key="unagedGrams"]')).toContainText('不可归龄（吨）');
+  await expect(page.locator('[data-kpi-key="unagedGrams"] a')).toHaveAttribute(
+    'aria-label',
+    new RegExp('不可归龄（吨） .* 吨，查看存在不可归龄库存的库龄'),
+  );
 
   // 五档完整 → 紧凑五档 + 不可归龄构成条（不再用 320px 图表把表格挤出首屏）。
   await expect(page.getByTestId('report-aging-five')).toBeVisible();

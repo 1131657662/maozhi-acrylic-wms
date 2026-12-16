@@ -221,7 +221,16 @@ function normalize(row: SourceRow): NormalizedRow {
     differencePackages,
     differenceGrams,
     direction,
-    directionLabel: direction === 'surplus' ? '盘盈' : direction === 'shortage' ? '盘亏' : '无差异',
+    // 独立审查 01 / P20 Wave 6：四态表达——未盘（未录实盘）、相符（已录且包吨均相等）、盘盈、盘亏。
+    // direction/checkState/原因/差异行/准确率口径保持不变。
+    directionLabel:
+      actualPackages === null
+        ? '未盘'
+        : direction === 'surplus'
+          ? '盘盈'
+          : direction === 'shortage'
+            ? '盘亏'
+            : '相符',
     status,
     statusLabel: status === 'completed' ? '已确认' : '待复核',
     confirmedBy: row.confirmedBy == null ? null : String(row.confirmedBy),

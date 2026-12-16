@@ -113,7 +113,7 @@ export function ProductWarehouseTable({
             key: 'available',
             width: 130,
             align: 'right',
-            render: (_, row) => <AvailableStock quantity={row.available} />,
+            render: (_, row) => <AvailableStock quantity={row.available} tonnesFirst />,
           },
           {
             title: stockDetailCopy.table.unaging,

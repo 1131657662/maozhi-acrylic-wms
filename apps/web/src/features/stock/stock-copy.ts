@@ -256,7 +256,7 @@ export const stockPageCopy = {
     asOfRangeCancel: '返回查询',
     onlySelected: '只看已选',
     backToQuery: '返回原查询',
-    onlySelectedHint: (count: number) => `只显示已选 ${count} 个组合（服务端精确 cells）`,
+    onlySelectedHint: (count: number) => `只显示已选 ${count} 个库存组合`,
     onlySelectedTooMany: '已选组合超过单次 200 个，无法一次只看已选；请分批核对。',
     viewNoSelect: '按商品/按仓库汇总不提供逐行勾选，请切换到分仓明细后选择。',
     otherLayer: (count: number) => `含 ${count} 行当前层不适用（已保留，可在对应层查看或移除）。`,
