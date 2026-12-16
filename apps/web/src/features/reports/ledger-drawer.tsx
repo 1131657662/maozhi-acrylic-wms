@@ -34,12 +34,18 @@ export function LedgerDrawer({
   row,
   open,
   onClose,
+  fixedSnapshot = false,
+  returnFocus,
 }: {
   row: StockJournalReportRow | null;
   open: boolean;
   onClose: () => void;
+  /** N13：固定快照下原单详情不接受 asOf，隐藏跳转并说明原因。 */
+  fixedSnapshot?: boolean;
+  /** N17/A6：关闭后焦点归还到打开抽屉前的触发行。 */
+  returnFocus?: HTMLElement | null;
 }) {
-  const target = row ? sourceTarget(row) : undefined;
+  const target = row && !fixedSnapshot ? sourceTarget(row) : undefined;
   return (
     <Drawer
       title={copy.ledgerDrawerTitle}
@@ -47,6 +53,9 @@ export function LedgerDrawer({
       onClose={onClose}
       size={560}
       data-testid="journal-drawer"
+      afterOpenChange={(nextOpen) => {
+        if (!nextOpen) returnFocus?.focus();
+      }}
     >
       {row && (
         <div style={{ display: 'grid', gap: 16 }}>
@@ -80,7 +89,14 @@ export function LedgerDrawer({
                 children: target ? (
                   <Link to={target}>{row.sourceNo || copy.ledgerSourceLinked}</Link>
                 ) : (
-                  row.sourceNo || copy.ledgerSourceMissing
+                  <span>
+                    {row.sourceNo || copy.ledgerSourceMissing}
+                    {fixedSnapshot && (row.sourceNo || row.documentId) ? (
+                      <span style={{ display: 'block', color: 'inherit', opacity: 0.75 }}>
+                        {copy.ledgerSourceBlocked}
+                      </span>
+                    ) : null}
+                  </span>
                 ),
               },
               {

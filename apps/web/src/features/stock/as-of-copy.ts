@@ -78,9 +78,13 @@ export const asOfCopy = {
   batchWarningTitle: '已转为整款全部层',
   cellsNoBalanceTitle: stockAsOfCopy.cellsNoBalance,
   cellsAbsentTitle: stockAsOfCopy.cellsAbsent,
+  cellsOutOfScopeTitle: stockAsOfCopy.cellsOutOfScope,
   cellsAbsentAction: '移除失效组合并重新查询',
-  cellsSummary: (requested: number, matched: number, noBalance: number) =>
-    `已选组合 ${requested} 个 · 命中 ${matched} 个${noBalance ? ` · 无余额行 ${noBalance} 个` : ''}`,
+  cellsOutOfScopeAction: '移除筛选外组合并重新查询',
+  cellsSummary: (requested: number, matched: number, noBalance: number, outOfScope = 0) =>
+    `已选组合 ${requested} 个 · 命中 ${matched} 个${noBalance ? ` · 无余额行 ${noBalance} 个` : ''}${
+      outOfScope ? ` · 筛选外/不可见 ${outOfScope} 个` : ''
+    }`,
   draftChanged: '条件已变更，请先查询',
   draftHint: '修改条件后需点「查询」生成新结果并重新核对导出范围；恢复原值或查询并预览同版后才可下载。',
   versionMismatch: '查询结果与导出预览版本不一致，请重新核对后再导出',
@@ -127,6 +131,7 @@ export const asOfCopy = {
     tab: '页签无法识别，请重新选择范围。',
     from: '来源条件无法识别，请返回重新选择范围。',
     cells: '已选组合格式不正确或超过上限，请返回重新选择。',
+    selectionEmpty: '没有有效的已选组合可查截止（已选为空或全部失效），请返回库存查询重新选择后再按已选查截止。',
     productCodes: '精确商品超过单次上限，请分批筛选。',
     ownerProducts: '货主+商品组合格式不正确或超过上限，请返回重新选择。',
     search: '综合搜索条件无法识别，请重新输入。',
@@ -280,6 +285,7 @@ export const asOfCopy = {
     future: stockAsOfCopy.futureDate,
     versionMismatch: '查询结果与导出预览版本不一致，请重新核对',
     cellsAbsent: stockAsOfCopy.cellsAbsent,
+    cellsOutOfScope: stockAsOfCopy.cellsOutOfScope,
     batchRange: '批次/等级/实桶/单层已转整款全部层，请先在预览中确认范围',
     singleReconfirm: '已关闭单家预览，请先重新打开范围预览确认',
   },

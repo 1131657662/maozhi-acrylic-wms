@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   QueryFilter,
@@ -16,47 +16,26 @@ import { spacing } from '../../theme/design-tokens';
 import { ReportShell } from './report-shell';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
+import { ReportNotices } from './report-notices';
 import { countText, ReportMetricBand, varianceMetricCards } from './report-kpis';
 import { ReportRelatedLinks } from './related-analysis';
-import { varianceColumns } from './columns';
+import { varianceColumns, type VarianceSortField } from './columns';
 import { reportKeys } from './queries';
 import { countVarianceDefaults } from './date-presets';
 import { reportDisplayQuery } from './display-query';
 import { varianceDetailHref } from './drilldown';
 import { reportPageCopy } from './report-page-copy';
 import { chartCopy } from './chart-copy';
-import type { ListParams } from '../web-lists/keys';
+import { useReportState } from './use-report-state';
+import { reportInteractionCopy as interactionCopy } from './interaction-copy';
 
-const VARIANCE_KEYS = [
-  'fromDay',
-  'toDay',
-  'owner',
-  'warehouse',
-  'product',
-  'scope',
-  'direction',
-  'page',
-  'pageSize',
-  'sortBy',
-] as const;
-const SORT_FIELDS = ['countDate', 'documentNo', 'warehouseCode', 'productCode'] as const;
-const SCOPES = ['diff', 'all'] as const;
 const DIRECTIONS = ['all', 'surplus', 'shortage'] as const;
-
-/** 盘点差异只接受自身查询参数；不带 basis/movement 等目标页不支持的条件，也不把 token 传给接口。 */
-function varianceParams(params: ListParams): ListParams {
-  const next: ListParams = {};
-  for (const key of VARIANCE_KEYS) {
-    const value = params[key];
-    if (value !== undefined && value !== '') next[key] = value;
-  }
-  if (!(SCOPES as readonly string[]).includes(String(next.scope))) next.scope = 'diff';
-  if (!(DIRECTIONS as readonly string[]).includes(String(next.direction))) next.direction = 'all';
-  if (!(SORT_FIELDS as readonly string[]).includes(String(next.sortBy))) next.sortBy = 'countDate';
-  if (!/^\d+$/.test(String(next.page ?? '1'))) next.page = '1';
-  next.sortDirection = 'desc';
-  return next;
-}
+const SORT_LABELS: Record<string, string> = {
+  countDate: '盘点日期',
+  documentNo: '盘点单号',
+  warehouseCode: '仓库',
+  productCode: '商品名称',
+};
 
 function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) {
   const form = useRef<ProFormInstance | undefined>(undefined),
@@ -114,6 +93,8 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
           state.searchFor({
             ...defaults,
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            sortBy: String(state.params.sortBy ?? 'countDate'),
+            sortDirection: String(state.params.sortDirection ?? 'desc'),
           })
         }
         onFinish={async (values) => {
@@ -127,6 +108,8 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
             product: String(values.product ?? ''),
             scope,
             direction,
+            sortBy: String(state.params.sortBy ?? 'countDate'),
+            sortDirection: String(state.params.sortDirection ?? 'desc'),
           });
           return true;
         }}
@@ -157,10 +140,30 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
  * 盘点差异：默认只看有差异，准确率分母可见，行跳对应盘点详情；本页零写操作。
  */
 export function ReportCountVariance() {
-  const state = useListState('countDate', {}, countVarianceDefaults(), [], { kind: 'report-count-variance' }),
-    params = varianceParams(state.params),
+  const { state, params, notices } = useReportState(
+      'report-count-variance',
+      'countDate',
+      {},
+      countVarianceDefaults(),
+      [],
+      { kind: 'report-count-variance' },
+    ),
     query = reportDisplayQuery(useQuery(reportKeys.countVariance(params))),
-    columns = useMemo(() => varianceColumns(), []),
+    onSort = useCallback(
+      (field: VarianceSortField) => {
+        // N11：只写排序键与排序方向，差异方向 direction 保持不变。
+        const nextDirection =
+          params.sortBy === field && params.sortDirection === 'asc'
+            ? 'desc'
+            : params.sortBy === field && params.sortDirection === 'desc'
+              ? 'asc'
+              : 'asc';
+        state.change({ sortBy: field, sortDirection: nextDirection, page: '1' });
+      },
+      [params.sortBy, params.sortDirection, state],
+    ),
+    paramsKey = JSON.stringify(params),
+    columns = useMemo(() => varianceColumns({ params, onSort }), [paramsKey, onSort]),
     snapshot = query.data
       ? { basis: 'posted' as const, balanceMode: 'posted' as const, watermarks: query.data.meta.watermarks }
       : undefined;
@@ -179,7 +182,14 @@ export function ReportCountVariance() {
         rowHref: (row: ReportCountVarianceRow) => varianceDetailHref(row),
         description: reportPageCopy.countVarianceBasis,
         tableLabels: {
-          titleSuffix: null,
+          titleSuffix: (
+            <span className="business-list-summary" data-testid="report-variance-sort">
+              {interactionCopy.varianceSortSummary(
+                SORT_LABELS[String(params.sortBy)] ?? '盘点日期',
+                String(params.sortDirection ?? 'desc'),
+              )}
+            </span>
+          ),
           selection: (count) => `已选 ${count} 条`,
         },
         chart: (
@@ -218,7 +228,14 @@ export function ReportCountVariance() {
         />
       }
     >
-      {query.data && <ReportRelatedLinks related={query.data.related} />}
+      <ReportNotices notices={notices} kind="report-count-variance" />
+      {query.data && (
+        <ReportRelatedLinks
+          related={query.data.related}
+          sourceKind="report-count-variance"
+          sourceParams={params}
+        />
+      )}
     </BusinessList>
   );
 }

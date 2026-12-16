@@ -185,8 +185,8 @@ export const stockAsOfCopy = {
   // P19：批次/等级/实桶/单层转整款范围提示与 cells 分类说明。
   batchWholeProduct: '由批次/等级/实桶/单层选择转入截止时按整款全部层统计；导出不含批次/等级明细',
   cellsNoBalance: '部分已选组合在截止日没有余额行，导出仅包含实际返回行',
-  cellsAbsent: '部分已选组合已失效（不存在或无权），请重新核对后再查询',
-  cellsOutOfScope: '部分已选组合被当前筛选条件排除，未计入本次结果',
+  cellsAbsent: '部分已选组合在当前库存数据集中无此身份（已失效），请重新核对后再查询',
+  cellsOutOfScope: '部分已选组合被当前筛选、权限、层、日期或关账口径排除，未计入本次结果',
   cellsUnrecorded: '未记录',
 } as const;
 

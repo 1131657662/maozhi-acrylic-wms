@@ -262,6 +262,11 @@ export function StockListSearchDrawer({
   }, [open, initialText]);
   const parsed = useMemo(() => parseItems(text), [text]);
   const tooMany = parsed.items.length > MAX_ITEMS;
+  /** S06：结果绑定已核对文本快照；文本改动后必须重新核对，不能继续应用旧结果。 */
+  const dirty =
+    submitted.length > 0 &&
+    (parsed.items.length !== submitted.length ||
+      parsed.items.some((item, index) => item !== submitted[index]));
   const base = useMemo(() => scopeParams(state.params), [state.params]);
   const query = useQuery({
     queryKey: ['stock-list-resolve', submitted, base],
@@ -328,6 +333,8 @@ export function StockListSearchDrawer({
   const excludedCount = items.filter((item) => item.status === 'excluded').length;
   const canAct =
     submitted.length > 0 &&
+    !dirty &&
+    !tooMany &&
     !query.isFetching &&
     !query.error &&
     unresolved.length === 0 &&
@@ -388,6 +395,15 @@ export function StockListSearchDrawer({
             <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.list.batchHint}</span>
           </Space>
           {tooMany && <Alert type="warning" showIcon title={copy.list.tooMany} />}
+          {dirty && (
+            <Alert
+              type="warning"
+              showIcon
+              data-testid="stock-list-dirty"
+              title={copy.list.dirty}
+              description={copy.list.snapshotNote}
+            />
+          )}
           {!parsed.items.length && <span style={{ color: token.colorTextSecondary }}>{copy.list.empty}</span>}
           {parsed.duplicates.length > 0 && (
             <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.list.duplicateHint}</span>
@@ -471,7 +487,9 @@ export function StockListSearchDrawer({
                 {copy.list.previewImage}
               </Button>
               <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>
-                {unresolved.length > 0 || truncated.length > 0 ? copy.list.previewBlocked : copy.list.applyHint}
+                {unresolved.length > 0 || truncated.length > 0 || dirty || tooMany
+                  ? copy.list.previewBlocked
+                  : copy.list.applyHint}
               </span>
             </Space>
           </>

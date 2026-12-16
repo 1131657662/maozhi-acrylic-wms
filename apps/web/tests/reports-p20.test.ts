@@ -1,0 +1,570 @@
+import { strict as assert } from 'node:assert';
+import test from 'node:test';
+import {
+  listFields,
+  reportAgingQuerySchema,
+  reportCountVarianceQuerySchema,
+  reportQuerySchema,
+  reportStockSummaryQuerySchema,
+  reportTurnoverQuerySchema,
+  stockJournalReportQuerySchema,
+  type ReportSummary,
+  type ReportTurnoverChart,
+} from '@wms/contracts';
+import {
+  canOpenStock,
+  chartDrilldown,
+  monthRange,
+  reportDrilldown,
+  reportLink,
+  reportToday,
+  rowDrilldown,
+} from '../src/features/reports/drilldown';
+import {
+  detailDirectionParams,
+  detailMovementValue,
+  effectiveDetailDirections,
+  normalizeReportState,
+} from '../src/features/reports/report-params';
+import { relatedNotices } from '../src/features/reports/related-rules';
+import { stockLedgerHref } from '../src/features/reports/stock-ledger-link';
+import { turnoverTrendSummary, turnoverTrendUnverifiableText } from '../src/features/reports/report-trend-state';
+import { agingCompactDescription, agingReasonSummary } from '../src/features/reports/report-aging-reasons';
+import {
+  detailQuantityDetail,
+  kpiGramsWithUnit,
+  kpiLinkLabel,
+} from '../src/features/reports/report-kpi-format';
+import { agingColumns, ledgerColumns, reportColumns, turnoverColumns, varianceColumns } from '../src/features/reports/columns';
+import { detailMetricCards } from '../src/features/reports/report-kpis';
+import { reportInteractionCopy } from '../src/features/reports/interaction-copy';
+import type { ListParams } from '../src/features/web-lists/keys';
+
+function queryOf(url: string): ListParams {
+  const search = new URL(url, 'http://localhost').searchParams;
+  return Object.fromEntries(search.entries());
+}
+
+function monthList(today: string, count: number): string[] {
+  const [year, month] = today.slice(0, 7).split('-').map(Number);
+  const base = new Date(Date.UTC(year!, month! - 1, 1));
+  const result: string[] = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const item = new Date(base);
+    item.setUTCMonth(item.getUTCMonth() - i);
+    result.push(item.toISOString().slice(0, 7));
+  }
+  return result;
+}
+
+test('P20 R01 点击月份直接进入该月：12 个月、跨年、非月初/月末均不产生倒置或 422', () => {
+  const today = '2026-04-07';
+  const months = monthList(today, 12);
+  assert.equal(months.length, 12);
+  assert.equal(months[0], '2025-05');
+  assert.equal(months[11], '2026-04');
+  for (const month of months) {
+    const range = monthRange(
+      { fromDay: '2026-01-01', toDay: '2026-03-31', scope: 'inventory', basis: 'posted' },
+      month,
+      today,
+    );
+    assert.ok(range.fromDay && range.toDay, `${month} 应产生有效范围`);
+    assert.ok(range.fromDay! <= range.toDay!, `${month} 不应倒置`);
+    assert.equal(range.fromDay, `${month}-01`);
+    assert.doesNotThrow(() =>
+      reportQuerySchema.parse({ ...range, scope: 'inventory', basis: 'posted' }),
+    );
+  }
+  assert.deepEqual(monthRange({}, '2025-12', today), { fromDay: '2025-12-01', toDay: '2025-12-31' });
+  assert.deepEqual(monthRange({}, '2026-01', today), { fromDay: '2026-01-01', toDay: '2026-01-31' });
+  assert.deepEqual(monthRange({}, '2024-02', today), { fromDay: '2024-02-01', toDay: '2024-02-29' });
+  // 当前月截至今天，不生成未来日期；仍不与表格本期求交。
+  assert.deepEqual(monthRange({}, '2026-04', today), { fromDay: '2026-04-01', toDay: today });
+  assert.deepEqual(monthRange({}, '2026-05', today), {});
+  const drill = chartDrilldown(
+    'monthly',
+    { fromDay: '2026-01-01', toDay: '2026-03-31', scope: 'inventory', basis: 'posted' },
+    { name: '2025-12', seriesIndex: 2 },
+  );
+  const query = queryOf(drill);
+  assert.equal(query.fromDay, '2025-12-01');
+  assert.equal(query.toDay, '2025-12-31');
+  assert.equal(query.movement, 'all');
+  assert.equal(query.movement, 'all');
+  assert.doesNotThrow(() =>
+    reportQuerySchema.parse({ ...query, scope: 'inventory', basis: query.basis ?? 'posted' }),
+  );
+  const row = rowDrilldown(
+    'report-stock-summary',
+    { fromDay: '2026-01-01', toDay: '2026-03-31', scope: 'inventory', basis: 'posted' },
+    { period: '2025-12', warehouseCode: 'W01', productCode: 'P001' },
+  );
+  assert.ok(row);
+  const rowQuery = queryOf(row!);
+  assert.equal(rowQuery.fromDay, '2025-12-01');
+  assert.equal(rowQuery.toDay, '2025-12-31');
+  assert.equal(rowQuery.warehouseCodes, 'W01');
+  assert.equal(rowQuery.productCode, 'P001');
+});
+
+test('P20 R02 方向互斥：movements 生效值回显、KPI/链接清除另一方向参数', () => {
+  assert.deepEqual(effectiveDetailDirections({ movements: 'inbound', movement: 'outbound' }), ['inbound']);
+  assert.deepEqual(effectiveDetailDirections({ movements: '', movement: 'outbound' }), []);
+  assert.deepEqual(effectiveDetailDirections({ movement: 'outbound' }), ['outbound']);
+  assert.equal(detailMovementValue({ movements: 'inbound', movement: 'outbound' }), 'inbound');
+  assert.equal(detailMovementValue({ movements: 'inbound,outbound' }), 'all');
+  assert.equal(detailMovementValue({ movements: '' }), 'all');
+  assert.equal(detailMovementValue({ movement: 'outbound' }), 'outbound');
+
+  const normalized = normalizeReportState('report-details', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    movements: 'inbound',
+    movement: 'outbound',
+  });
+  assert.equal(normalized.params.movement, undefined);
+  assert.equal(normalized.params.movements, 'inbound');
+  assert.equal(normalized.patch.movement, '');
+  assert.equal(normalized.notices[0]?.code, 'direction-normalized');
+
+  const base: ListParams = {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    movement: 'outbound',
+    movements: 'outbound',
+  };
+  const inbound = queryOf(reportLink('/reports/details', base, detailDirectionParams('inbound')));
+  assert.equal(inbound.movement, 'inbound');
+  assert.equal(inbound.movements, undefined);
+  const all = queryOf(reportLink('/reports/details', base, detailDirectionParams('all')));
+  assert.equal(all.movement, undefined);
+  assert.equal(all.movements, undefined);
+  // 明细原有 movement/movements/types 继续有效（仅汇总兼容忽略）。
+  const detail = normalizeReportState('report-details', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    movement: 'inbound',
+    movements: 'inbound',
+    types: 'reversal,correction',
+  });
+  assert.equal(detail.params.movement, undefined);
+  assert.equal(detail.params.movements, 'inbound');
+  assert.equal(detail.params.types, 'reversal,correction');
+});
+
+test('P20 R03/R04/N04 相关分析只使用后端链接；缺失链接按 range-exact 规则提示', () => {
+  const relatedWithoutJournal = [{ kind: 'report-stock-summary', label: '查看收发存汇总', params: {} }] as const;
+  const relatedWithoutDetails = [{ kind: 'report-stock-summary', label: '查看收发存汇总', params: {} }] as const;
+  const withJournal = [
+    ...relatedWithoutJournal,
+    { kind: 'stock-journal', label: '查看库存流水', params: { types: 'inbound' } },
+  ] as const;
+  assert.equal(
+    relatedNotices('report-details', { movement: 'inbound' }, [...relatedWithoutJournal])[0]?.code,
+    'journal-scope-unsupported',
+  );
+  assert.equal(
+    relatedNotices('report-details', { types: 'reversal' }, [...relatedWithoutJournal])[0]?.code,
+    'journal-reversal-unsupported',
+  );
+  assert.equal(
+    relatedNotices('report-details', { movement: 'inbound', types: 'inbound,reversal' }, [...relatedWithoutJournal])[0]
+      ?.code,
+    'journal-scope-unsupported',
+  );
+  assert.deepEqual(
+    relatedNotices('report-details', { movement: 'inbound', types: 'inbound,reversal' }, [...withJournal]),
+    [],
+  );
+  assert.equal(
+    relatedNotices('stock-journal', {}, [...relatedWithoutDetails])[0]?.code,
+    'details-scope-unsupported',
+  );
+  assert.deepEqual(
+    relatedNotices('stock-journal', { types: 'correction' }, [
+      ...relatedWithoutDetails,
+      { kind: 'report-details', label: '查看出入库明细', params: { types: 'correction' } },
+    ]),
+    [],
+  );
+  assert.deepEqual(relatedNotices('report-aging', {}, [...relatedWithoutDetails]), []);
+
+  const base: ListParams = {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    owner: 'S0001',
+    warehouse: 'W01',
+    product: 'P1',
+    warehouseCodes: 'W01',
+    productCode: 'P001',
+    movement: 'inbound',
+    movements: 'outbound',
+    types: 'correction',
+    asOf: '2026-02-01T00:00:00+08:00',
+    cutoffDay: '2026-01-31',
+    band: 'age0To30Grams',
+    quick: 'over90',
+    groupBy: 'owner',
+    activity: 'moved',
+    trendMonths: '12',
+    category: 'calculable',
+    layer: 'bucket',
+    sourceNo: 'SRC',
+    direction: 'asc',
+  };
+  const summary = queryOf(reportLink('/reports/stock-summary', base));
+  for (const key of ['movement', 'movements', 'types']) assert.equal(summary[key], undefined, key);
+  assert.equal(summary.groupBy, 'owner');
+  assert.equal(summary.asOf, base.asOf);
+  assert.doesNotThrow(() => reportStockSummaryQuerySchema.parse(summary));
+
+  const turnover = queryOf(reportLink('/reports/turnover', base));
+  for (const key of [
+    'movement',
+    'movements',
+    'types',
+    'cutoffDay',
+    'band',
+    'quick',
+    'groupBy',
+    'activity',
+    'trendMonths',
+    'layer',
+    'sourceNo',
+  ])
+    assert.equal(turnover[key], undefined, key);
+  assert.equal(turnover.category, 'calculable');
+  assert.equal(turnover.asOf, base.asOf);
+  assert.doesNotThrow(() => reportTurnoverQuerySchema.parse(turnover));
+
+  const details = queryOf(reportLink('/reports/details', base));
+  for (const key of ['cutoffDay', 'band', 'quick', 'layer', 'sourceNo', 'groupBy', 'activity', 'trendMonths', 'category'])
+    assert.equal(details[key], undefined, key);
+  assert.equal(details.types, 'correction');
+  assert.equal(details.asOf, base.asOf);
+  assert.doesNotThrow(() => reportQuerySchema.parse(details));
+});
+
+test('P20 R05 明细保留撤销/更正；旧流水 types=reversal 提示并规范化；旧精确条件归一化', () => {
+  const detailReversal = normalizeReportState('report-details', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    types: 'reversal',
+  });
+  assert.equal(detailReversal.params.types, 'reversal');
+  assert.equal(detailReversal.notices.length, 0);
+
+  const ledgerReversal = normalizeReportState('stock-journal', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    types: 'reversal',
+  });
+  assert.equal(ledgerReversal.params.types, undefined);
+  assert.equal(ledgerReversal.patch.types, '');
+  assert.equal(ledgerReversal.notices[0]?.code, 'ledger-reversal-unsupported');
+  assert.equal(
+    ledgerReversal.notices[0]?.message,
+    '库存流水暂不支持按撤销筛选（历史流水无法准确区分撤销），已忽略该条件',
+  );
+  assert.doesNotThrow(() => stockJournalReportQuerySchema.parse(ledgerReversal.params));
+  const ledgerMixed = normalizeReportState('stock-journal', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    types: 'reversal,correction,inbound',
+  });
+  assert.equal(ledgerMixed.params.types, 'correction,inbound');
+  assert.equal(ledgerMixed.notices[0]?.code, 'ledger-reversal-unsupported');
+  const ledgerCorrection = normalizeReportState('stock-journal', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    types: 'correction',
+  });
+  assert.equal(ledgerCorrection.params.types, 'correction');
+  assert.equal(ledgerCorrection.notices.length, 0);
+
+  const legacy = normalizeReportState('stock-journal', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    warehouseCode: 'W01',
+    ownerCode: 'S0001',
+    productCode: 'P003',
+  });
+  assert.equal(legacy.params.warehouseCodes, 'W01');
+  assert.equal(legacy.params.owner, 'S0001');
+  assert.equal(legacy.params.productCode, 'P003');
+  assert.equal(legacy.params.warehouseCode, undefined);
+  assert.equal(legacy.params.ownerCode, undefined);
+  assert.equal(legacy.notices[0]?.code, 'ledger-legacy-normalized');
+  assert.doesNotThrow(() => stockJournalReportQuerySchema.parse(legacy.params));
+
+  const href = stockLedgerHref({ warehouse: 'W01', product: 'P003', owner: 'S0001' });
+  const hrefQuery = queryOf(href);
+  assert.equal(hrefQuery.warehouseCodes, 'W01');
+  assert.equal(hrefQuery.productCode, 'P003');
+  assert.equal(hrefQuery.owner, 'S0001');
+  assert.equal(hrefQuery.warehouse, undefined);
+  assert.equal(hrefQuery.product, undefined);
+});
+
+test('P20 R06 汇总移除方向/类型筛选并提示；R07 周转三类原因；R08 明细 KPI 单/包/吨', () => {
+  const summary = normalizeReportState('report-stock-summary', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    groupBy: 'product',
+    activity: 'all',
+    trendMonths: '12',
+    movement: 'inbound',
+    movements: 'outbound',
+    types: 'correction',
+  });
+  assert.equal(summary.notices[0]?.code, 'summary-legacy');
+  assert.equal(summary.notices[0]?.message, '收发存汇总不支持按方向/类型筛选，已忽略该条件');
+  for (const key of ['movement', 'movements', 'types']) {
+    assert.equal(summary.params[key], undefined, key);
+    assert.equal(summary.patch[key], '', key);
+  }
+  assert.equal(summary.params.groupBy, 'product');
+  assert.equal(summary.params.activity, 'all');
+  assert.equal(summary.params.trendMonths, '12');
+  assert.doesNotThrow(() => reportStockSummaryQuerySchema.parse(summary.params));
+  const summaryLink = queryOf(
+    reportLink('/reports/details', summary.params, detailDirectionParams('all')),
+  );
+  for (const key of ['movement', 'movements', 'types'])
+    assert.equal(summaryLink[key], undefined, key);
+
+  const chart = (value: Partial<ReportTurnoverChart>): ReportTurnoverChart =>
+    ({
+      kind: 'turnover',
+      empty: false,
+      emptyReason: null,
+      points: [],
+      totals: { days: 0, netOutboundGrams: 0, dailyClosingGramsSum: 0, turns: null, turnoverDays: null, reasons: [] },
+      reasons: [],
+      ...value,
+    }) as ReportTurnoverChart;
+  const point = (turnoverDays: string | null) => ({
+    month: '2026-01',
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    days: 31,
+    netOutboundGrams: 1,
+    dailyClosingGramsSum: 1,
+    turns: null,
+    turnoverDays,
+    reasons: [],
+  });
+  const noData = turnoverTrendSummary(chart({ empty: true, emptyReason: 'no-data', reasons: ['无行'] }));
+  assert.equal(noData.state, 'no-data');
+  assert.equal(noData.drawable, false);
+  assert.match(noData.text, /没有可绘制数据/);
+  assert.match(noData.detail, /无行/);
+  const insufficient = turnoverTrendSummary(
+    chart({ emptyReason: 'insufficient-points', points: [point(null)], reasons: ['当前范围不足 2 个完整月，不绘制趋势'] }),
+  );
+  assert.equal(insufficient.state, 'insufficient-points');
+  assert.match(insufficient.text, /不足 2 个完整月/);
+  assert.doesNotMatch(insufficient.detail, /不绘制趋势；/);
+  // 紧凑态只直接显示状态结论；重复的状态结论不进入可展开的具体原因。
+  assert.deepEqual(insufficient.specificReasons, []);
+  const unverifiable = turnoverTrendSummary(
+    chart({
+      emptyReason: 'unverifiable',
+      points: [point(null), point(null)],
+      reasons: ['缺少日终库存证据', turnoverTrendUnverifiableText],
+    }),
+  );
+  assert.equal(unverifiable.state, 'unverifiable');
+  assert.equal(unverifiable.text, turnoverTrendUnverifiableText);
+  assert.match(unverifiable.detail, /缺少日终库存证据/);
+  assert.deepEqual(unverifiable.specificReasons, ['缺少日终库存证据']);
+  assert.equal(unverifiable.drawable, false);
+  const ready = turnoverTrendSummary(
+    chart({ points: [point('12.3'), point('15.6')], reasons: [] }),
+  );
+  assert.equal(ready.drawable, true);
+  assert.equal(ready.state, 'ready');
+
+  const summaryData = {
+    kpis: [
+      { key: 'inboundGrams', value: 1_200_000, unit: 'grams' },
+      { key: 'inboundDocuments', value: 2, unit: 'documents' },
+      { key: 'inboundPackages', value: 7, unit: 'packages' },
+      { key: 'outboundGrams', value: null, unit: 'grams' },
+      { key: 'outboundDocuments', value: null, unit: 'documents' },
+      { key: 'outboundPackages', value: null, unit: 'packages' },
+      { key: 'netGrams', value: null, unit: 'grams' },
+      { key: 'differenceGrams', value: null, unit: 'grams', reason: '证据不足' },
+    ],
+  } as unknown as ReportSummary;
+  const cards = detailMetricCards(summaryData, { inbound: '/i', outbound: '/o', all: '/a' });
+  assert.equal(cards[0]?.value, '1.2000 吨');
+  assert.equal(cards[0]?.detail, '2 单 · 7 包');
+  assert.equal(cards[1]?.value, '—');
+  assert.equal(cards[1]?.detail, '— 单 · — 包');
+  assert.match(cards[0]?.ariaLabel ?? '', /入库吨数/);
+  assert.match(cards[0]?.ariaLabel ?? '', /1\.2000 吨/);
+  assert.match(cards[0]?.ariaLabel ?? '', /查看入库明细/);
+  assert.equal(kpiGramsWithUnit(null), '—');
+  assert.equal(detailQuantityDetail(null, null), '— 单 · — 包');
+  assert.equal(kpiLinkLabel('入库吨数', '1.2000 吨', '查看入库明细'), '入库吨数 1.2000 吨，查看入库明细');
+});
+
+test('P20 R09 库龄原因首屏一行 + 完整列表；R10 规格唯一展示列；N11 排序与差异方向分离', () => {
+  const reasons = agingReasonSummary({
+    reasons: ['缺少批次证据', '部分商品不可验证', '缺少批次证据'],
+    closingGrams: 1,
+    unagedGrams: 0,
+  });
+  assert.equal(reasons.hasReasons, true);
+  assert.equal(reasons.keyReason, '缺少批次证据');
+  assert.deepEqual(reasons.reasons, ['缺少批次证据', '部分商品不可验证']);
+  assert.equal(agingCompactDescription('不可验证', reasons), '不可验证；缺少批次证据');
+
+  for (const kind of ['report-details', 'report-stock-summary', 'report-aging', 'report-turnover'] as const)
+    assert.equal(listFields[kind].find((field) => field.key === 'productModel')?.label, '规格');
+  const productModelColumn = (columns: ReturnType<typeof reportColumns>) =>
+    columns.find((column) => column.dataIndex === 'productModel');
+  assert.equal(productModelColumn(reportColumns('report-details', {}))?.hideInSetting, true);
+  assert.equal(productModelColumn(reportColumns('report-details', {}))?.hideInTable, true);
+  assert.equal(productModelColumn(reportColumns('report-stock-summary', {}))?.hideInSetting, true);
+  assert.equal(productModelColumn(agingColumns({}))?.hideInTable, true);
+  assert.equal(productModelColumn(turnoverColumns({}))?.hideInSetting, true);
+  assert.equal(productModelColumn(varianceColumns())?.hideInSetting, true);
+  // 流水字段常量不含独立规格列；商品列/导出仍合并显示规格，不会出现第二个规格列。
+  assert.equal(productModelColumn(ledgerColumns()), undefined);
+
+  const oldSort = normalizeReportState('report-count-variance', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    direction: 'asc',
+    sortBy: 'documentNo',
+    scope: 'diff',
+  });
+  assert.equal(oldSort.params.direction, 'all');
+  assert.equal(oldSort.params.sortBy, 'documentNo');
+  assert.equal(oldSort.params.sortDirection, 'asc');
+  assert.equal(oldSort.patch.sortDirection, 'asc');
+  assert.equal(oldSort.notices[0]?.code, 'variance-sort-normalized');
+  assert.doesNotThrow(() => reportCountVarianceQuerySchema.parse(oldSort.params));
+  const independent = normalizeReportState('report-count-variance', {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    direction: 'shortage',
+    sortBy: 'countDate',
+    sortDirection: 'asc',
+    scope: 'all',
+  });
+  assert.equal(independent.params.direction, 'shortage');
+  assert.equal(independent.params.sortDirection, 'asc');
+  assert.doesNotThrow(() => reportCountVarianceQuerySchema.parse(independent.params));
+
+  let sorted: string | undefined;
+  const columns = varianceColumns({
+    params: { sortBy: 'countDate', sortDirection: 'asc' },
+    onSort: (field) => {
+      sorted = field;
+    },
+  });
+  const countDate = columns.find((column) => column.dataIndex === 'countDate')!;
+  assert.equal(countDate.title, '盘点日期');
+  const header = countDate.onHeaderCell?.({} as never) as Record<string, unknown>;
+  assert.equal(header['aria-sort'], 'ascending');
+  (header.onClick as () => void)();
+  assert.equal(sorted, 'countDate');
+});
+
+test('P20 N13/N14/N16 asOf 白名单与非报表禁用；category 保留；流水链接不带 basis', () => {
+  const asOf = '2026-02-01T00:00:00+08:00';
+  const base: ListParams = {
+    fromDay: '2026-01-01',
+    toDay: '2026-01-31',
+    scope: 'inventory',
+    basis: 'posted',
+    asOf,
+    category: 'calculable',
+  };
+  const details = queryOf(reportLink('/reports/details', base, detailDirectionParams('outbound')));
+  assert.equal(details.asOf, asOf);
+  assert.equal(details.movement, 'outbound');
+  assert.equal(details.category, undefined);
+  assert.doesNotThrow(() => reportQuerySchema.parse(details));
+  const aging = queryOf(reportLink('/reports/aging', base, { cutoffDay: '2026-01-31' }));
+  assert.equal(aging.asOf, asOf);
+  assert.doesNotThrow(() =>
+    reportAgingQuerySchema.parse({ ...aging, cutoffDay: aging.cutoffDay ?? '2026-01-31' }),
+  );
+  const variance = queryOf(
+    reportLink('/reports/count-variance', { fromDay: base.fromDay, toDay: base.toDay, basis: 'posted', asOf }),
+  );
+  assert.equal(variance.asOf, undefined);
+  assert.equal(variance.basis, undefined);
+  assert.equal(variance.direction, undefined);
+  assert.doesNotThrow(() => reportCountVarianceQuerySchema.parse(variance));
+
+  const drill = reportDrilldown('/reports/turnover', base, monthRange(base, '2026-01', '2026-04-07'));
+  const drillQuery = queryOf(drill);
+  assert.equal(drillQuery.asOf, asOf);
+  assert.equal(drillQuery.category, 'calculable');
+  assert.equal(drillQuery.sourceMovement, undefined);
+  assert.equal(drillQuery.fromDay, '2026-01-01');
+  assert.equal(drillQuery.toDay, '2026-01-31');
+  assert.doesNotThrow(() => reportTurnoverQuerySchema.parse({ ...drillQuery, scope: 'inventory' }));
+  const monthly = queryOf(
+    chartDrilldown('monthly', base, { name: '2026-01', seriesIndex: 2 }),
+  );
+  assert.equal(monthly.category, undefined);
+  assert.equal(monthly.asOf, asOf);
+
+  const today = reportToday();
+  assert.equal(canOpenStock({ cutoffDay: today, asOf }), false);
+  assert.equal(canOpenStock({ cutoffDay: today }), true);
+  const agingParams: ListParams = { cutoffDay: today, asOf };
+  assert.equal(
+    rowDrilldown('report-aging', agingParams, { warehouseCode: 'W01', productCode: 'P001' }),
+    undefined,
+  );
+  assert.ok(
+    rowDrilldown('report-aging', { cutoffDay: today }, { warehouseCode: 'W01', productCode: 'P001' })?.startsWith(
+      '/stock/query?',
+    ),
+  );
+  assert.equal(
+    rowDrilldown('report-details', { ...base, asOf }, { documentId: 'doc-1', directionLabel: '入库' }),
+    undefined,
+  );
+  const doc = rowDrilldown('report-details', { ...base, asOf: undefined }, { documentId: 'doc-1', directionLabel: '入库' });
+  assert.ok(doc?.startsWith('/inbound/doc-1?'));
+  assert.ok(doc?.includes('basis=posted'));
+
+  const ledgerFromVariance = queryOf(
+    reportLink('/reports/stock-ledger', {
+      fromDay: '2026-01-01',
+      toDay: '2026-01-31',
+      basis: 'posted',
+      scope: 'inventory',
+      movement: 'inbound',
+      type: 'correction',
+      types: 'correction',
+    }),
+  );
+  assert.equal(ledgerFromVariance.basis, undefined);
+  assert.equal(ledgerFromVariance.movement, undefined);
+  assert.equal(ledgerFromVariance.scope, undefined);
+  assert.equal(ledgerFromVariance.types, 'correction');
+  assert.doesNotThrow(() => stockJournalReportQuerySchema.parse(ledgerFromVariance));
+  assert.match(reportInteractionCopy.facetCountHint, /报表行数/);
+});

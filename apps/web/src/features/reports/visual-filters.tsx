@@ -1,5 +1,11 @@
-import { Button, Drawer, Select } from 'antd';
-import { agingBandLabels, reportSelections, type ReportFacets } from '@wms/contracts';
+import { Button, Drawer, Select, theme } from 'antd';
+import {
+  agingBandLabels,
+  reportMovementLabels,
+  reportSelections,
+  reportTypeLabels,
+  type ReportFacets,
+} from '@wms/contracts';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { spacing } from '../../theme/design-tokens';
 import { reportInteractionCopy as copy } from './interaction-copy';
@@ -26,7 +32,16 @@ function optionsFor(facets: ReportFacets | undefined, dimension: Dimension, sele
     ...options,
     ...selected
       .filter((value) => !options.some((option) => option.value === value))
-      .map((value) => ({ value, label: value, count: 0 })),
+      .map((value) => ({
+        value,
+        label:
+          dimension === 'movements'
+            ? (reportMovementLabels as Record<string, string>)[value] ?? copy.unrecognizedOption
+            : dimension === 'types'
+              ? (reportTypeLabels as Record<string, string>)[value] ?? copy.unrecognizedOption
+              : copy.unrecognizedOption,
+        count: 0,
+      })),
   ];
 }
 
@@ -41,6 +56,7 @@ export function ReportMoreFilters({
   facets,
   aging,
   derived,
+  stockSummary,
 }: {
   open: boolean;
   onClose: () => void;
@@ -48,10 +64,15 @@ export function ReportMoreFilters({
   facets?: ReportFacets;
   aging?: boolean;
   derived?: boolean;
+  stockSummary?: boolean;
 }) {
-  const groups = dimensions.filter(([dimension]) => !derived || dimension === 'warehouses');
+  const { token } = theme.useToken();
+  // R06：汇总不消费方向/类型，更多筛选只保仓库（facets 的 movements/types 为空且不展示空候选/库值）。
+  const groups = dimensions.filter(
+    ([dimension]) => !(derived || stockSummary) || dimension === 'warehouses',
+  );
   const change = (field: string, values: string[]) =>
-    state.change({ [field]: values.join(','), ...(field === 'movements' ? { movement: 'all' } : {}), page: '1' });
+    state.change({ [field]: values.join(','), ...(field === 'movements' ? { movement: '' } : {}), page: '1' });
   return (
     <Drawer
       title={copy.drawer}
@@ -99,6 +120,9 @@ export function ReportMoreFilters({
             />
           </label>
         )}
+        <span style={{ color: token.colorTextTertiary, fontSize: token.fontSizeSM }}>
+          {copy.facetCountHint}
+        </span>
       </div>
     </Drawer>
   );

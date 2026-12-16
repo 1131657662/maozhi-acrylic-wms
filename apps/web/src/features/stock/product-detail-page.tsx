@@ -25,7 +25,7 @@ import { StockDetailBackArrow, useStockDetailReturn } from './stock-detail-back'
 import { StockDetailShell } from './stock-detail-shell';
 import { downloadCsv } from './stock-detail-export';
 import { useStockProductDetail } from './use-stock-detail';
-import { stockLedgerHref } from '../reports/stock-ledger-link';
+import { stockDetailLedgerHref } from './ledger-links';
 
 export function ProductDetailPage() {
   const { token } = theme.useToken();
@@ -57,15 +57,15 @@ export function ProductDetailPage() {
   const exportCurrent = () => {
     if (!data) return;
     downloadCsv(`${data.product.name}_库存详情`, [
-      ['仓库', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', stockDetailCopy.agingColumn, '最近变动'],
+      ['仓库', '库存吨数', '库存包数', '待发吨数', '待发包数', '可发吨数', '可发包数', stockDetailCopy.agingColumn, '最近变动'],
       ...data.warehouses.map((row) => [
         row.warehouseName,
-        row.onHand.packages,
         tonnes(row.onHand.weightGrams),
-        row.pending.packages,
+        row.onHand.packages,
         tonnes(row.pending.weightGrams),
-        row.available.packages,
+        row.pending.packages,
         tonnes(row.available.weightGrams),
+        row.available.packages,
         agingExportText(row.aging),
         row.lastMovementAt ? overviewTime(row.lastMovementAt) : '',
       ]),
@@ -256,7 +256,7 @@ export function ProductDetailPage() {
           <RecentStockMovements
             rows={data.recentMovements}
             mode="product"
-            journalHref={journalHref(data.product.code, params.warehouse)}
+            journalHref={journalHref(data.product.code, params.warehouse, data.product.ownerCode)}
             returnTo={location.pathname + location.search}
             emptyText={stockDetailCopy.movements.emptyProduct}
             testId="product-detail-movements"
@@ -268,8 +268,9 @@ export function ProductDetailPage() {
   );
 }
 
-function journalHref(productCode: string, warehouseCode?: string): string {
-  return stockLedgerHref({ product: productCode, warehouse: warehouseCode });
+function journalHref(productCode: string, warehouseCode: string | undefined, ownerCode: string): string {
+  // S10/N05：详情→流水保留 owner/warehouse/product 精确条件。
+  return stockDetailLedgerHref({ owner: ownerCode, product: productCode, warehouse: warehouseCode });
 }
 
 const styles = {

@@ -85,8 +85,25 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   for (const header of ['商品', '货主', '在库', '待发', '可发', '不可归龄', '操作'])
     await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-subtotal-label')).toHaveText('当前页合计');
+  // P20 V09：详情当前页合计与分层合计统一吨主包副（先吨后包、单位明确、不改数值）。
   await expect(page.getByTestId('warehouse-detail-subtotal')).toContainText(
+    `${tonnes(detail.pageSubtotal.weightGrams)} 吨 / ${detail.pageSubtotal.packages} 包`,
+  );
+  await expect(page.getByTestId('warehouse-detail-subtotal')).not.toContainText(
     `${detail.pageSubtotal.packages} 包 / ${tonnes(detail.pageSubtotal.weightGrams)} 吨`,
+  );
+  const layerSubtotal = page.getByTestId('warehouse-detail-layer-subtotal');
+  await expect(layerSubtotal).toContainText(
+    `聚合层 ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨 / ${detail.layerSubtotal.aggregate.packages} 包`,
+  );
+  await expect(layerSubtotal).toContainText(
+    `件重桶 ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨 / ${detail.layerSubtotal.bucket.packages} 件`,
+  );
+  await expect(layerSubtotal).not.toContainText(
+    `聚合层 ${detail.layerSubtotal.aggregate.packages} 包 / ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨`,
+  );
+  await expect(layerSubtotal).not.toContainText(
+    `件重桶 ${detail.layerSubtotal.bucket.packages} 件 / ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨`,
   );
   await expect(page.getByTestId('warehouse-detail-aging')).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-total')).toContainText('共');
@@ -95,7 +112,9 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   if (detail.recentMovements.length > 0) {
     const evidence = page.getByTestId('warehouse-detail-movements').locator('tbody tr[data-row-key] a').first();
     await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
-    await expect(evidence).toHaveAttribute('href', /warehouse=/);
+    // P20 S10/N05：流水链接统一精确参数 warehouseCodes/productCode/owner。
+    await expect(evidence).toHaveAttribute('href', new RegExp(`warehouseCodes=${DEMO_WAREHOUSE}`));
+    await expect(evidence).toHaveAttribute('href', /owner=/);
     await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
   }
   const icon = page.getByTestId('stock-detail-title-icon');
@@ -166,6 +185,13 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   const warehouseRows = page.getByTestId('product-warehouse-table').locator('tbody tr[data-row-key]');
   await expect(warehouseRows).toHaveCount(detail.warehouses.length);
   await expect(page.getByTestId('product-warehouse-subtotal-label')).toHaveText('当前页合计');
+  // P20 V09：商品详情当前页合计吨主包副（先吨后包、单位明确），不再保留包/吨旧顺序。
+  await expect(page.getByTestId('product-warehouse-subtotal')).toContainText(
+    `${tonnes(detail.pageSubtotal.weightGrams)} 吨 / ${detail.pageSubtotal.packages} 包`,
+  );
+  await expect(page.getByTestId('product-warehouse-subtotal')).not.toContainText(
+    `${detail.pageSubtotal.packages} 包 / ${tonnes(detail.pageSubtotal.weightGrams)} 吨`,
+  );
 
   if (detail.bucketCountStatus === 'ok' && (detail.bucketTotal ?? 0) > 0) {
     await expect(page.getByTestId('product-buckets')).toBeVisible();
@@ -184,7 +210,8 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
   if (detail.recentMovements.length > 0) {
     const evidence = page.getByTestId('product-detail-movements').locator('tbody tr[data-row-key] a').first();
     await expect(evidence).toHaveAttribute('href', /^\/reports\/stock-ledger\?/);
-    await expect(evidence).toHaveAttribute('href', /product=/);
+    await expect(evidence).toHaveAttribute('href', /productCode=/);
+    await expect(evidence).toHaveAttribute('href', /owner=/);
     await expect(page.locator('a[href^="/stock/journal"]')).toHaveCount(0);
   }
 
@@ -275,7 +302,7 @@ test('P17 仓库行数计数失败：显示总数暂不可用+重试，保留本
   await page.unroute(pattern);
 });
 
-test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouse', async ({ page }) => {
+test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouseCodes（精确参数）', async ({ page }) => {
   const listResponse = await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=20');
   const row = webStockQueryListSchema.parse((await listResponse.json()).data).items[0]!;
   const path = `/api/v1/web/stock/products/${row.productCode}`;
@@ -296,12 +323,15 @@ test('P65 商品多仓：流水链接仅在显式仓库条件时带 warehouse', 
   await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}`);
   await expect(page.getByTestId('product-warehouse-table').locator('tbody tr[data-row-key]')).toHaveCount(2);
   const allHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
-  expect(allHref).toContain(`product=${row.productCode}`);
-  expect(allHref).not.toContain('warehouse=');
+  expect(allHref).toContain(`productCode=${row.productCode}`);
+  expect(allHref).toMatch(/[?&]owner=[^&]+/);
+  expect(allHref).not.toContain('warehouseCodes=');
 
   await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}?warehouse=${DEMO_WAREHOUSE}`);
   const scopedHref = await page.getByRole('link', { name: /查看全部流水/ }).getAttribute('href');
-  expect(scopedHref).toContain(`warehouse=${DEMO_WAREHOUSE}`);
+  expect(scopedHref).toContain(`warehouseCodes=${DEMO_WAREHOUSE}`);
+  expect(scopedHref).toContain(`productCode=${row.productCode}`);
+  expect(scopedHref).toMatch(/[?&]owner=[^&]+/);
   await page.unroute(pattern);
 });
 

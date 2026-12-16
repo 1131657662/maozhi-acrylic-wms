@@ -11,6 +11,7 @@ import { tonnes, type ReportAgingChart } from '@wms/contracts';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { spacing } from '../../theme/design-tokens';
 import { reportKpiCopy as copy } from './report-kpi-copy';
+import { detailQuantityDetail, kpiCountText, kpiGramsWithUnit, kpiLinkLabel } from './report-kpi-format';
 
 export interface ReportKpiCard {
   key: string;
@@ -21,6 +22,8 @@ export interface ReportKpiCard {
   formula?: string;
   tone?: 'default' | 'error' | 'warning' | 'muted';
   href?: string;
+  /** N17/A7：链接可访问名须包含指标名 + 单位 + 方向/范围。 */
+  ariaLabel?: string;
 }
 
 export function kpisByKey(summary: ReportSummary | undefined): Record<string, ReportKpi> {
@@ -32,7 +35,7 @@ export function gramsText(value: number | null | undefined): string {
 }
 
 export function countText(value: number | null | undefined): string {
-  return value === null || value === undefined ? copy.unknown : value.toLocaleString('zh-CN');
+  return value === null || value === undefined ? copy.unknown : kpiCountText(value);
 }
 
 export function kpiValueText(kpi: ReportKpi | undefined): string {
@@ -118,7 +121,16 @@ function MetricItem({ card, divider }: { card: ReportKpiCard; divider: boolean }
           </Tooltip>
         )}
       </span>
-      {card.href ? <Link to={card.href}>{value}</Link> : value}
+      {card.href ? (
+        <Link
+          to={card.href}
+          aria-label={card.ariaLabel ?? kpiLinkLabel(card.label, card.value, copy.viewLabel)}
+        >
+          {value}
+        </Link>
+      ) : (
+        value
+      )}
       {card.detail && (
         <span
           style={{
@@ -250,38 +262,46 @@ export function detailMetricCards(
   hrefs: { inbound: string; outbound: string; all: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary);
-  const detail = (packageKey: string) => copy.packagesDetail(countText(kpis[packageKey]?.value));
+  const detail = (documentsKey: string, packageKey: string) =>
+    detailQuantityDetail(kpis[documentsKey]?.value, kpis[packageKey]?.value);
   const difference = kpis.differenceGrams;
   const differenceValue = difference?.value ?? null;
+  const inboundValue = kpiGramsWithUnit(kpis.inboundGrams?.value);
+  const outboundValue = kpiGramsWithUnit(kpis.outboundGrams?.value);
+  const netValue = kpiGramsWithUnit(kpis.netGrams?.value);
+  const differenceText = kpiGramsWithUnit(differenceValue);
   return [
     {
       key: 'inbound',
       label: copy.inbound,
-      value: gramsText(kpis.inboundGrams?.value),
-      detail: detail('inboundPackages'),
+      value: inboundValue,
+      detail: detail('inboundDocuments', 'inboundPackages'),
       formula: copy.inboundFormula,
       href: hrefs.inbound,
+      ariaLabel: kpiLinkLabel(copy.inboundTonnes, inboundValue, `查看入库明细（含撤销）`),
     },
     {
       key: 'outbound',
       label: copy.outbound,
-      value: gramsText(kpis.outboundGrams?.value),
-      detail: detail('outboundPackages'),
+      value: outboundValue,
+      detail: detail('outboundDocuments', 'outboundPackages'),
       formula: copy.outboundFormula,
       href: hrefs.outbound,
+      ariaLabel: kpiLinkLabel(copy.outboundTonnes, outboundValue, '查看出库明细（含撤销）'),
     },
     {
       key: 'netGrams',
       label: copy.net,
-      value: gramsText(kpis.netGrams?.value),
+      value: netValue,
       detail: copy.netFormula,
       formula: copy.netFormula,
       href: hrefs.all,
+      ariaLabel: kpiLinkLabel(copy.net, netValue, '查看全部方向明细'),
     },
     {
       key: 'differenceGrams',
       label: copy.difference,
-      value: gramsText(differenceValue),
+      value: differenceText,
       detail:
         differenceValue === null
           ? (difference?.reason ?? '期初/期末证据不足')
@@ -292,6 +312,7 @@ export function detailMetricCards(
       formula: copy.differenceFormula,
       tone: differenceValue !== null && differenceValue !== 0 ? 'error' : 'default',
       href: '#report-reconciliation',
+      ariaLabel: kpiLinkLabel(copy.difference, differenceText, '查看对账与原因'),
     },
   ];
 }
@@ -310,6 +331,17 @@ export function stockSummaryMetricCards(
       grams === null || grams === undefined ? '边界证据不足' : copy.packagesDetail(countText(packages)),
   });
   const difference = balance?.differenceGrams ?? null;
+  const withTon = (value: string) => (value === copy.unknown ? copy.unknown : `${value} ${copy.tonnes}`);
+  const inbound = quantity(
+    balance?.inboundGrams ?? kpis.inboundGrams?.value,
+    balance?.inboundPackages,
+  );
+  const outbound = quantity(
+    balance?.outboundGrams ?? kpis.outboundGrams?.value,
+    balance?.outboundPackages,
+  );
+  const adjustment = quantity(balance?.adjustmentGrams, balance?.adjustmentPackages);
+  const closingValue = gramsText(balance?.closingGrams);
   return [
     {
       key: 'openingGrams',
@@ -321,35 +353,32 @@ export function stockSummaryMetricCards(
     {
       key: 'inboundGrams',
       label: copy.inbound,
-      ...quantity(
-        balance?.inboundGrams ?? kpis.inboundGrams?.value,
-        balance?.inboundPackages,
-      ),
+      ...inbound,
       formula: copy.inboundFormula,
       href: hrefs.inbound,
+      ariaLabel: kpiLinkLabel(copy.inboundTonnes, withTon(inbound.value), '查看入库明细'),
     },
     {
       key: 'outboundGrams',
       label: copy.outbound,
-      ...quantity(
-        balance?.outboundGrams ?? kpis.outboundGrams?.value,
-        balance?.outboundPackages,
-      ),
+      ...outbound,
       formula: copy.outboundFormula,
       href: hrefs.outbound,
+      ariaLabel: kpiLinkLabel(copy.outboundTonnes, withTon(outbound.value), '查看出库明细'),
     },
     {
       key: 'adjustmentGrams',
       label: copy.adjustment,
-      ...quantity(balance?.adjustmentGrams, balance?.adjustmentPackages),
+      ...adjustment,
       reason: balance?.adjustmentGrams == null ? '调整证据不足，不补 0' : undefined,
       formula: copy.adjustmentFormula,
       href: hrefs.all,
+      ariaLabel: kpiLinkLabel(copy.adjustment, withTon(adjustment.value), '查看全部方向明细'),
     },
     {
       key: 'closingGrams',
       label: copy.closing,
-      value: gramsText(balance?.closingGrams),
+      value: closingValue,
       detail:
         difference === null
           ? '差额 —'
@@ -358,6 +387,7 @@ export function stockSummaryMetricCards(
       formula: copy.closingFormula,
       href: hrefs.closing,
       tone: difference !== null && difference !== 0 ? 'error' : 'default',
+      ariaLabel: kpiLinkLabel(copy.closing, withTon(closingValue), '查看库存库龄'),
     },
   ];
 }
@@ -370,6 +400,10 @@ export function journalMetricCards(
   const kpis = kpisByKey(summary);
   const pair = (packagesKey: string, gramsKey: string) =>
     `${countText(kpis[packagesKey]?.value)} ${copy.packages} · ${gramsText(kpis[gramsKey]?.value)} ${copy.tonnes}`;
+  const withTon = (value: string) => (value === copy.unknown ? copy.unknown : `${value} ${copy.tonnes}`);
+  const inboundValue = gramsText(kpis.inboundGrams?.value);
+  const outboundValue = gramsText(kpis.outboundGrams?.value);
+  const closingValue = gramsText(kpis.closingGrams?.value);
   return [
     {
       key: 'movementCount',
@@ -381,27 +415,30 @@ export function journalMetricCards(
     {
       key: 'inboundGrams',
       label: copy.journalInbound,
-      value: gramsText(kpis.inboundGrams?.value),
+      value: inboundValue,
       detail: pair('inboundPackages', 'inboundGrams'),
       formula: copy.inboundFormula,
       href: hrefs.inbound,
+      ariaLabel: kpiLinkLabel(copy.journalInbound, withTon(inboundValue), '查看入库明细'),
     },
     {
       key: 'outboundGrams',
       label: copy.journalOutbound,
-      value: gramsText(kpis.outboundGrams?.value),
+      value: outboundValue,
       detail: pair('outboundPackages', 'outboundGrams'),
       formula: copy.outboundFormula,
       href: hrefs.outbound,
+      ariaLabel: kpiLinkLabel(copy.journalOutbound, withTon(outboundValue), '查看出库明细'),
     },
     {
       key: 'closingGrams',
       label: copy.journalClosing,
-      value: gramsText(kpis.closingGrams?.value),
+      value: closingValue,
       detail: pair('closingPackages', 'closingGrams'),
       reason: kpis.closingGrams?.reason,
       formula: copy.journalClosingFormula,
       href: hrefs.closing,
+      ariaLabel: kpiLinkLabel(copy.journalClosing, withTon(closingValue), '查看库存库龄'),
     },
   ];
 }
@@ -413,6 +450,9 @@ export function agingMetricCards(
   hrefs: { over90?: string; unaged?: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary);
+  const over90Value = chart?.over90Percent == null ? copy.unknown : `${chart.over90Percent}%`;
+  const unagedValue = gramsText(kpis.unagedGrams?.value);
+  const withTon = (value: string) => (value === copy.unknown ? copy.unknown : `${value} ${copy.tonnes}`);
   return [
     {
       key: 'closingGrams',
@@ -424,7 +464,7 @@ export function agingMetricCards(
     {
       key: 'over90',
       label: copy.agingOver90,
-      value: chart?.over90Percent == null ? copy.unknown : `${chart.over90Percent}%`,
+      value: over90Value,
       detail:
         kpis.over90Grams?.value == null
           ? copy.agingOver90DetailUnknown
@@ -432,15 +472,21 @@ export function agingMetricCards(
       reason: kpis.over90Grams?.reason,
       formula: copy.agingOver90Formula,
       ...(hrefs.over90 ? { href: hrefs.over90 } : {}),
+      ...(hrefs.over90
+        ? { ariaLabel: kpiLinkLabel(copy.agingOver90, over90Value, '查看存在超 90 天库存的库龄') }
+        : {}),
       tone: chart?.over90Percent == null ? 'muted' : 'default',
     },
     {
       key: 'unagedGrams',
       label: copy.agingUnaged,
-      value: gramsText(kpis.unagedGrams?.value),
+      value: unagedValue,
       reason: kpis.unagedGrams?.reason,
       formula: copy.agingUnagedFormula,
       ...(hrefs.unaged ? { href: hrefs.unaged } : {}),
+      ...(hrefs.unaged
+        ? { ariaLabel: kpiLinkLabel(copy.agingUnaged, withTon(unagedValue), '查看存在不可归龄库存的库龄') }
+        : {}),
     },
     {
       key: 'coverage',
@@ -459,30 +505,38 @@ export function turnoverMetricCards(
   hrefs: { details: string },
 ): ReportKpiCard[] {
   const kpis = kpisByKey(summary);
+  const turnsValue = kpiValueText(kpis.turns);
+  const daysValue = kpiValueText(kpis.turnoverDays);
+  const netValue = gramsText(kpis.netOutboundGrams?.value);
+  const withTon = (value: string) => (value === copy.unknown ? copy.unknown : `${value} ${copy.tonnes}`);
+  const withUnit = (value: string, unit: string) => (value === copy.unknown ? copy.unknown : `${value} ${unit}`);
   return [
     {
       key: 'turns',
       label: copy.turnoverTurns,
-      value: kpiValueText(kpis.turns),
+      value: turnsValue,
       reason: kpis.turns?.reason,
       formula: copy.turnoverTurnsFormula,
       href: hrefs.details,
+      ariaLabel: kpiLinkLabel(copy.turnoverTurns, withUnit(turnsValue, '次'), '查看出库明细'),
     },
     {
       key: 'turnoverDays',
       label: copy.turnoverDays,
-      value: kpiValueText(kpis.turnoverDays),
+      value: daysValue,
       reason: kpis.turnoverDays?.reason,
       formula: copy.turnoverDaysFormula,
       href: hrefs.details,
+      ariaLabel: kpiLinkLabel(copy.turnoverDays, withUnit(daysValue, '天'), '查看出库明细'),
     },
     {
       key: 'netOutboundGrams',
       label: copy.turnoverNetOutbound,
-      value: gramsText(kpis.netOutboundGrams?.value),
+      value: netValue,
       reason: kpis.netOutboundGrams?.reason,
       formula: copy.outboundFormula,
       href: hrefs.details,
+      ariaLabel: kpiLinkLabel(copy.turnoverNetOutbound, withTon(netValue), '查看出库明细'),
     },
     {
       key: 'averageInventoryGrams',

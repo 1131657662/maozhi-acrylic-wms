@@ -49,10 +49,21 @@ export function StockListSubtotal({
         <Card padding="compact">
           <div data-testid="stock-summary-strip" style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[16], alignItems: 'baseline' }}>
             <SummaryItem label="在库" value={`${tonnes(summary.onHand.weightGrams)} 吨 · ${summary.onHand.packages} 包`} />
-            <SummaryItem label="待发" value={`${tonnes(summary.pending.weightGrams)} 吨 · ${summary.pending.packages} 包`} />
+            <SummaryItem
+              label="待发"
+              value={
+                summary.pendingUnknown
+                  ? stockPageCopy.unknown
+                  : `${tonnes(summary.pending.weightGrams)} 吨 · ${summary.pending.packages} 包`
+              }
+            />
             <SummaryItem
               label="可发"
-              value={`${tonnes(summary.available.weightGrams)} 吨 · ${summary.available.packages} 包`}
+              value={
+                summary.availableUnknown
+                  ? stockPageCopy.unknown
+                  : `${tonnes(summary.available.weightGrams)} 吨 · ${summary.available.packages} 包`
+              }
               tone={summary.available.packages < 0 || summary.available.weightGrams < 0 ? 'error' : undefined}
             />
             <SummaryItem
@@ -68,7 +79,11 @@ export function StockListSubtotal({
       <Card title={<SectionTitle title={stockPageCopy.overviewSection} />}>
         {summary && (
           <p data-testid="stock-filter-summary" style={{ marginBlockStart: 0 }}>
-            {`全筛选合计 ${tonnes(summary.onHand.weightGrams)} ${stockPageCopy.tonnes} · ${summary.onHand.packages} ${stockPageCopy.packagesUnit} · ${summary.productCount} 种商品 · 待发 ${summary.pending.packages} ${stockPageCopy.packagesUnit} / ${tonnes(summary.pending.weightGrams)} ${stockPageCopy.tonnes}`}
+            {`全筛选合计 ${tonnes(summary.onHand.weightGrams)} ${stockPageCopy.tonnes} · ${summary.onHand.packages} ${stockPageCopy.packagesUnit} · ${summary.productCount} 种商品 · 待发 ${
+              summary.pendingUnknown
+                ? stockPageCopy.unknown
+                : `${summary.pending.packages} ${stockPageCopy.packagesUnit} / ${tonnes(summary.pending.weightGrams)} ${stockPageCopy.tonnes}`
+            }`}
           </p>
         )}
         <ProDescriptions

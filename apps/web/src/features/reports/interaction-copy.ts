@@ -42,4 +42,21 @@ export const reportInteractionCopy = {
   ledgerReasonMissing: '历史记录未提供原因',
   ledgerDroppedPrefix: '已忽略本页不支持的条件：',
   ledgerDroppedSuffix: '；其余筛选保持不变。',
+  facetCountHint: '括号内为当前筛选下的报表行数，与明细/流水/周转/库龄/盘点差异一致。',
+  unrecognizedOption: '未识别选项',
+  sortBy: '点击切换排序',
+  sortAscending: '升序',
+  sortDescending: '降序',
+  sortColumnLabel: (label: string, direction?: 'asc' | 'desc') =>
+    direction
+      ? `${label}，当前${direction === 'asc' ? '升序' : '降序'}，点击切换排序`
+      : `按${label}排序`,
+  varianceSortSummary: (label: string, direction: string) =>
+    `当前排序：${label} · ${direction === 'asc' ? '升序' : '降序'}（点击表头切换）`,
+  asOfNoticeTitle: '当前为固定数据时点（asOf）视图',
+  asOfNoticeBody:
+    '库存查询、原单详情等非报表目标不支持固定数据时点，相关跳转已隐藏；报表间链接和相关分析保留 asOf。清除后可恢复普通跳转。',
+  asOfClear: '清除 asOf，回到当前数据时点',
+  asOfBlockedLink: '固定数据时点不支持跳转到此页面，请先清除 asOf',
+  ledgerSourceBlocked: '固定数据时点下不打开原单详情；清除 asOf 后可查看',
 } as const;

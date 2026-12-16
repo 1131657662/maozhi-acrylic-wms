@@ -19,12 +19,24 @@ function quantity(total: { packages: number | null; weightGrams: number | null }
 /** 当前页合计：只加当前页返回字段；分行视图按件/吨，待发与可发不按整款推断。 */
 export function stockTableSummary(rows: readonly WebStockRow[]) {
   const total = stockPageTotals(rows);
+  // P20（S03）：当前页含待发/可发未知时不把占位数值合计成已知数。
+  const pendingUnknown = rows.some(
+    (row) =>
+      (row as WebStockRow & { pendingUnknown?: boolean; pendingAllocation?: string }).pendingUnknown === true ||
+      (row as WebStockRow & { pendingAllocation?: string }).pendingAllocation === 'unallocated',
+  );
+  const availableUnknown =
+    pendingUnknown ||
+    rows.some(
+      (row) =>
+        (row as WebStockRow & { availableUnknown?: boolean }).availableUnknown === true,
+    );
   return {
     productName: stockPageCopy.pageTotal,
     packages: display(total.packages),
     weightGrams: display(total.weightGrams, true),
-    pending: quantity(total.pending),
-    available: quantity(total.available),
+    pending: pendingUnknown ? stockPageCopy.unknown : quantity(total.pending),
+    available: availableUnknown ? stockPageCopy.unknown : quantity(total.available),
   };
 }
 

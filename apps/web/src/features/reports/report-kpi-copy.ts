@@ -6,6 +6,8 @@ export const reportKpiCopy = {
   tonnes: '吨',
   inbound: '入库',
   outbound: '出库',
+  inboundTonnes: '入库吨数',
+  outboundTonnes: '出库吨数',
   net: '净入库',
   opening: '期初',
   adjustment: '调整',
@@ -19,6 +21,7 @@ export const reportKpiCopy = {
   differenceFound: '差额非 0，已在对账区标出原因。',
   reason: '查看原因',
   formula: '公式与数据来源',
+  viewLabel: '查看相关报表',
   inboundFormula: '有效入库 = 原实收 + 更正净额 + 撤销冲回。来源：同统计方式、同数据截至时点的库存流水。',
   outboundFormula:
     '有效出库 = 原实发 + 更正净额 + 撤销冲回。来源：同统计方式、同数据截至时点的库存流水；扫码不计库存。',

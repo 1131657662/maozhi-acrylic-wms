@@ -138,6 +138,7 @@
       "tests/e2e/reports-interactions-acceptance.spec.ts",
       "tests/e2e/reports-aging.spec.ts",
       "tests/e2e/reports-ledger.spec.ts",
+      "tests/e2e/reports-p20.spec.ts",
       "tests/e2e/reports-summary.spec.ts",
       "tests/e2e/reports-turnover.spec.ts",
       "tests/e2e/reports-variance.spec.ts",
@@ -155,6 +156,7 @@
       "tests/e2e/stocktake-buckets.spec.ts",
       "tests/e2e/stock-rough-location.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
+      "tests/e2e/stock-p20.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts",
       "tests/e2e/stock-three-pages.spec.ts"
@@ -517,6 +519,7 @@
       "tests/e2e/reports-interactions-acceptance.spec.ts",
       "tests/e2e/reports-aging.spec.ts",
       "tests/e2e/reports-ledger.spec.ts",
+      "tests/e2e/reports-p20.spec.ts",
       "tests/e2e/reports-summary.spec.ts",
       "tests/e2e/reports-turnover.spec.ts",
       "tests/e2e/reports-variance.spec.ts",
@@ -550,6 +553,7 @@
       "tests/e2e/stocktake-buckets.spec.ts",
       "tests/e2e/stock-rough-location.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
+      "tests/e2e/stock-p20.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts"
     ],

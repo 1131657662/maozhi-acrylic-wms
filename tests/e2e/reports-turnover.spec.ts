@@ -61,9 +61,13 @@ test('P18-3 周转率：4 个整体指标（null+原因保留）、分类计数 
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expectedKpi(data, key));
 
   await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', data.viewToken);
-  // 2 个多月但仅 1 个非空周转点：紧凑状态，不画近空坐标轴。
+  // P20 R07：≥2 个月点但仅 1 个可计算点归 unverifiable（数据不足），不画近空坐标轴、不套用「完整月不足」。
   await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
-  await expect(page.getByTestId('report-turnover-compact')).toContainText('不足 2 个完整月');
+  await expect(page.getByTestId('report-turnover-compact')).toContainText(
+    '可计算周转天数的月份不足 2 个（数据不足），不绘制趋势',
+  );
+  await expect(page.getByTestId('report-turnover-compact')).not.toContainText('不足 2 个完整月');
+  await expect(page.getByTestId('report-turnover-compact-reasons')).toBeVisible();
   await expect(page.getByTestId('chart')).toHaveCount(0);
   await expect(page.getByTestId('report-turnover-check')).toContainText('本期含调整');
   await expect(page.getByTestId('report-related')).toBeVisible();

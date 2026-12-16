@@ -101,9 +101,9 @@ export function WarehouseDetailTable({
             ...sorter('weightGrams'),
             render: (_, row) => (
               <span data-testid="warehouse-row-stock">
-                {row.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -114,9 +114,9 @@ export function WarehouseDetailTable({
             align: 'right',
             render: (_, row) => (
               <span data-testid="warehouse-row-pending">
-                {row.pending.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.pending.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.pending.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -187,12 +187,12 @@ export function WarehouseDetailTable({
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'baseline' }}>
           <span data-testid="warehouse-detail-subtotal-label">{stockDetailCopy.pageSubtotal}</span>
           <span data-testid="warehouse-detail-subtotal">
-            {pageLabel(data.items.length)} · {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} /{' '}
-            {tonnes(data.pageSubtotal.weightGrams)} {stockDetailCopy.tonnesUnit}
+            {pageLabel(data.items.length)} · {tonnes(data.pageSubtotal.weightGrams)}{' '}
+            {stockDetailCopy.tonnesUnit} / {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit}
           </span>
           <span data-testid="warehouse-detail-layer-subtotal">
-            聚合层 {data.layerSubtotal.aggregate.packages} 包 / {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 ·
-            件重桶 {data.layerSubtotal.bucket.packages} 件 / {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨
+            聚合层 {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 / {data.layerSubtotal.aggregate.packages} 包 ·{' '}
+            件重桶 {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨 / {data.layerSubtotal.bucket.packages} 件
           </span>
         </span>
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'center' }}>

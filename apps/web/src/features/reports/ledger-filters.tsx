@@ -124,6 +124,7 @@ export function LedgerFilters({ state }: { state: ListState }) {
           state.searchFor({
             ...stockLedgerDefaults(),
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            ...(state.params.asOf ? { asOf: state.params.asOf } : {}),
           })
         }
         submitter={{
@@ -143,15 +144,16 @@ export function LedgerFilters({ state }: { state: ListState }) {
             toDay: range[1],
             warehouse: String(values.warehouse ?? ''),
             product: String(values.product ?? ''),
+            ...(state.params.warehouseCodes ? { warehouseCodes: state.params.warehouseCodes } : {}),
+            ...(state.params.productCode ? { productCode: state.params.productCode } : {}),
             ...(state.params.layer && state.params.layer !== 'all' ? { layer: state.params.layer } : {}),
             ...(state.params.types ? { types: state.params.types } : {}),
             ...(state.params.sourceNo ? { sourceNo: state.params.sourceNo } : {}),
-          };
-          state.searchFor({
-            ...query,
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            ...(state.params.asOf ? { asOf: state.params.asOf } : {}),
             page: '1',
-          });
+          };
+          state.searchFor(query);
         }}
       >
         <ProFormSelect

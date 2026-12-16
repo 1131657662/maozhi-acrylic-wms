@@ -87,9 +87,9 @@ export function ProductWarehouseTable({
             align: 'right',
             render: (_, row) => (
               <span data-testid="product-warehouse-onhand">
-                {row.onHand.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.onHand.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.onHand.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -100,9 +100,9 @@ export function ProductWarehouseTable({
             align: 'right',
             render: (_, row) => (
               <span data-testid="product-warehouse-pending">
-                {row.pending.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.pending.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.pending.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -172,8 +172,8 @@ export function ProductWarehouseTable({
             </Table.Summary.Cell>
             <Table.Summary.Cell index={1}>
               <span data-testid="product-warehouse-subtotal" style={{ whiteSpace: 'nowrap' }}>
-                {pageLabel(data.warehouses.length)} · {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} /{' '}
-                {tonnes(data.pageSubtotal.weightGrams)} {stockDetailCopy.tonnesUnit}
+                {pageLabel(data.warehouses.length)} · {tonnes(data.pageSubtotal.weightGrams)}{' '}
+                {stockDetailCopy.tonnesUnit} / {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit}
               </span>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={2} colSpan={5} />

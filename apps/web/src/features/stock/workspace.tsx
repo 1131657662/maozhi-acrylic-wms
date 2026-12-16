@@ -46,14 +46,27 @@ import { StockDisplaySettings, StockQueryFilter, type StockDisplayPrefs } from '
 import { StockGapDrawer } from './query-gap';
 import { StockListSearchDrawer } from './query-list-search';
 import {
+  buildOnlySelectedParams,
+  enterOnlySelectedLocation,
+  groupSelectionForCompare,
+  isOnlySelectedHistoryExit,
+  isOnlySelectedReturn,
+  normalizeOnlySelectedScroll,
+  onlySelectedRouteKey,
   recheckStockSelection,
+  restoreOnlySelectedLocation,
   rowsToSelection,
+  selectionAsOfCells,
   selectionCells,
   selectionKey,
   selectionSummary,
+  selectionUnknownState,
+  STOCK_SELECTION_CELLS_MAX,
   useStockSelection,
   type SelectionOrigin,
   type SelectedStockRow,
+  type OnlySelectedScrollPosition,
+  type OnlySelectedSession,
 } from './query-selection';
 import { stockDisplayPlanQuery, stockListQuery } from './keys';
 import { request } from '../../api/client';
@@ -67,7 +80,7 @@ const AGGREGATE_LAYER = 'aggregate';
 const BUCKET_LAYER = 'bucket';
 const EMPTY_STOCK_LIST = { items: [] as WebStockQueryRow[], total: 0, page: 1, pageSize: 50 };
 const AGGREGATE_SORT_FIELDS = ['warehouseCode', 'productCode', 'productName', 'packages', 'weightGrams'];
-const SELECTION_CELLS_MAX = 200;
+const SELECTION_CELLS_MAX = STOCK_SELECTION_CELLS_MAX;
 /**
  * §4.2「新增列默认隐藏」：业务编码/提示（缺口）为本批新增列，默认关闭；
  * 库龄是 P6-1 既有默认列（§0.3 结果 7 列、stock-aging-summary 依赖），继续默认显示。
@@ -83,6 +96,70 @@ const SPLIT_FROM_GROUP: Record<string, StockSplit> = {
   batch_grade: 'batch-grade',
   bucket: 'bucket',
 };
+
+const ONLY_SELECTED_STORAGE_PREFIX = 'b6b-stock-only-selected:v1:';
+
+function onlySelectedStorageKey(identity: string): string {
+  return `${ONLY_SELECTED_STORAGE_PREFIX}${identity}`;
+}
+
+function historyEntryIndex(): number | null {
+  const idx = (window.history.state as { idx?: unknown } | null)?.idx;
+  return typeof idx === 'number' && Number.isFinite(idx) ? idx : null;
+}
+
+function readOnlySelectedSession(identity: string): OnlySelectedSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(onlySelectedStorageKey(identity));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<OnlySelectedSession>;
+    if (
+      typeof parsed.snapshot !== 'string' ||
+      typeof parsed.routeKey !== 'string' ||
+      typeof parsed.pathname !== 'string' ||
+      !parsed.scroll ||
+      typeof parsed.scroll !== 'object'
+    )
+      return null;
+    return {
+      snapshot: parsed.snapshot,
+      routeKey: parsed.routeKey,
+      pathname: parsed.pathname,
+      ...(typeof parsed.baseIdx === 'number' && Number.isFinite(parsed.baseIdx)
+        ? { baseIdx: parsed.baseIdx }
+        : {}),
+      scroll: normalizeOnlySelectedScroll(parsed.scroll),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeOnlySelectedSession(identity: string, session: OnlySelectedSession): void {
+  try {
+    window.sessionStorage.setItem(onlySelectedStorageKey(identity), JSON.stringify(session));
+  } catch {
+    // 会话存储不可用时仍保留内存快照，不阻断只读视图。
+  }
+}
+
+function clearOnlySelectedSession(identity: string): void {
+  try {
+    window.sessionStorage.removeItem(onlySelectedStorageKey(identity));
+  } catch {
+    // 同 writeOnlySelectedSession。
+  }
+}
+
+/** S07/F-04：页面（窗口）与结果表体内部滚动位置。 */
+function captureOnlySelectedScroll(): OnlySelectedScrollPosition {
+  const node =
+    typeof document === 'undefined'
+      ? null
+      : document.querySelector<HTMLElement>('[data-testid="stock-table-shell"] .ant-table-body');
+  const windowY = typeof window === 'undefined' ? 0 : window.scrollY || window.pageYOffset || 0;
+  return normalizeOnlySelectedScroll({ windowY, tableTop: node?.scrollTop ?? 0 });
+}
 
 /** 库存层视图：缺省 = 全部层合并视图；`layer=bucket` 仍走件重桶面板。 */
 function stockLayerFrom(search: URLSearchParams): StockLayer {
@@ -208,7 +285,8 @@ export function stockAsOfSelectionHref(
   ranges: boolean;
   from: string;
 } {
-  const cells = selectionCells(rows);
+  // as-of 只接受 [owner, warehouse, product] 三元组；精确层/桶身份按整款全部层处理并写 from 标记。
+  const cells = selectionAsOfCells(rows);
   const origin = scope ? selectionOriginFrom(scope.params ?? {}, scope.layer ?? ALL_LAYER) : undefined;
   const rowOrigins = new Set(rows.map((row) => row.originFrom).filter(Boolean));
   const bucket =
@@ -357,47 +435,106 @@ export function StockWorkspace() {
   const selection = useStockSelection(identity);
   const [onlySelected, setOnlySelected] = useState(false);
   const [rechecking, setRechecking] = useState(false);
+  /** S07：进入「只看已选」前的原查询快照；退出时原子恢复（条件/页/排序）。 */
+  const onlySnapshotRef = useRef<string | null>(null);
+  /** S07/F-04：进入只看已选前的滚动位置与历史条目标记（浏览器返回时退出并恢复）。 */
+  const onlyScrollRef = useRef<OnlySelectedScrollPosition>({ windowY: 0, tableTop: 0 });
+  /** R2-F-01：进入只看已选前的 history.state.idx；浏览器返回到 <= 该索引的条目即退出只读。 */
+  const onlyHistoryBaseIdxRef = useRef<number | null>(null);
+  const scrollRestoreTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const selectionCellsNow = useMemo(() => selectionCells(selection.rows), [selection.rows]);
   const onlyCells =
     onlySelected && selectionCellsNow.length > 0 && selectionCellsNow.length <= SELECTION_CELLS_MAX
       ? JSON.stringify(selectionCellsNow)
       : undefined;
+  /** S05：只看已选全部失效/为空/超限时阻断，不回退到当前筛选。 */
+  const onlyBlocked = onlySelected && !onlyCells;
   // T36：筛选级批号/等级/桶/单层来源（行本身不带这些字段）随选择保留，供按已选查截止写 from。
   const selectionOrigin = selectionOriginFrom(state.params, layer);
   // F-01：「只看已选」只读视图下，页头查截止必须携带当前已选 cells（范围变化仍先确认），不得回退原筛选。
-  const onlySelectedAsOf = onlyCells
+  const onlySelectedAsOf = onlySelected
     ? stockAsOfSelectionHref(selection.rows, { params: state.params, layer })
     : null;
-  const headerAsOf = onlySelectedAsOf?.href
-    ? { href: onlySelectedAsOf.href, dropped: asOfLink.dropped, rangeChange: onlySelectedAsOf.ranges }
+  const headerAsOf = onlySelected
+    ? {
+        href: onlySelectedAsOf?.href ?? '#',
+        dropped: onlySelectedAsOf?.href ? asOfLink.dropped : [],
+        rangeChange: onlySelectedAsOf?.href ? onlySelectedAsOf.ranges : false,
+      }
     : asOfLink;
+  // S07/N10：只看已选保留原 split 与精确身份；分页/排序真实使用当前 URL 条件，不再固定 page=1/warehouseCode。
+  const onlyParams = onlySelected
+    ? (buildOnlySelectedParams(selection.rows, {
+        page: state.params.page,
+        pageSize: state.params.pageSize,
+        sortBy: state.params.sortBy,
+        direction: state.params.direction,
+        split,
+      }) as ListParams | null)
+    : null;
   // 「只看已选」是只读视图：按精确 cells 展示全部已选行（不受当前搜索/筛选影响），返回原查询即恢复。
-  const stockParams = onlyCells
-    ? ({
-        scope: 'inventory',
-        cells: onlyCells,
-        page: '1',
-        pageSize: state.params.pageSize ?? '50',
-        sortBy: 'warehouseCode',
-        direction: 'asc',
-        ...(layer === AGGREGATE_LAYER ? { layer: AGGREGATE_LAYER } : {}),
-      } satisfies ListParams)
-    : stockQueryParams(state.params, layer, view, split);
-  const tableView = onlyCells ? 'rows' : view;
-  const tableSplit = onlyCells ? '' : split;
+  const stockParams = onlyParams ?? stockQueryParams(state.params, layer, view, split);
+  const tableView = onlySelected ? 'rows' : view;
+  const tableSplit = split;
   const stockList = useQuery({
     ...stockListQuery(stockParams),
     placeholderData: keepPreviousData,
-    enabled: !bucketView,
+    enabled: !bucketView && !onlyBlocked,
   });
-  const items = useMemo(() => stockList.data?.items ?? [], [stockList.data]);
+  // S05：只看已选阻断时不沿用上一次查询缓存（尤其不得显示当前筛选的缓存数据）。
+  const stockData = onlyBlocked ? undefined : stockList.data;
+  const items = useMemo(() => stockData?.items ?? [], [stockData]);
   useEffect(() => {
     if (!bucketView) selection.refresh(items, layer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在当前页数据变化时同步已选行快照
   }, [items, layer, bucketView]);
+  // S07/R2-F-01：浏览器返回到进入前历史条目（idx <= 进入前基准）时退出只看已选并恢复滚动；
+  // 视图内分页/排序产生的条目 idx 更大，返回时留在视图内不误退出。不改写 history.state。
   useEffect(() => {
-    if (onlySelected && (selection.rows.length === 0 || selectionCellsNow.length > SELECTION_CELLS_MAX)) setOnlySelected(false);
-  }, [onlySelected, selection.rows.length, selectionCellsNow.length]);
+    if (!onlySelected) return;
+    const onPopState = () => {
+      if (!isOnlySelectedHistoryExit(onlyHistoryBaseIdxRef.current, historyEntryIndex())) return;
+      const scroll = onlyScrollRef.current;
+      onlySnapshotRef.current = null;
+      onlyHistoryBaseIdxRef.current = null;
+      clearOnlySelectedSession(identity);
+      setOnlySelected(false);
+      scheduleScrollRestore(scroll);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 事件处理器只依赖当前监听周期内的身份
+  }, [onlySelected, identity]);
+  // S07/F-04：从详情/截止/流水返回同一查询范围时恢复只看已选只读视图与原滚动位置。
+  useEffect(() => {
+    if (onlySelected) return;
+    const session = readOnlySelectedSession(identity);
+    if (!session) return;
+    if (!selection.rows.length) {
+      clearOnlySelectedSession(identity);
+      return;
+    }
+    if (!isOnlySelectedReturn(session, location.pathname, location.search)) return;
+    onlySnapshotRef.current = session.snapshot;
+    onlyScrollRef.current = normalizeOnlySelectedScroll(session.scroll);
+    const currentIdx = historyEntryIndex();
+    onlyHistoryBaseIdxRef.current =
+      typeof session.baseIdx === 'number'
+        ? session.baseIdx
+        : currentIdx === null
+          ? null
+          : Math.max(0, currentIdx - 1);
+    setOnlySelected(true);
+    scheduleScrollRestore(onlyScrollRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在路由回到同一范围且存在已选时恢复
+  }, [identity, location.pathname, location.search, onlySelected, selection.rows.length]);
+  useEffect(
+    () => () => {
+      clearScrollRestoreTimers();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 卸载时清理滚动恢复定时器
+    [],
+  );
 
   // 显示方案：通用方案 + 单货主有效方案；仓管员本页临时调整只存 state（不写服务端）。
   const filterOwners = ownerCodes(state.params);
@@ -495,19 +632,20 @@ export function StockWorkspace() {
   }, [planQuery.data, bucketView, layer, serverPlan.groupMode]);
   const scope = JSON.stringify({
     params: stockParams,
-    watermark: stockList.data?.watermark,
+    watermark: stockData?.watermark,
     refreshedAt: stockList.dataUpdatedAt,
-    rows: stockList.data?.items.map((row) => row.id),
+    rows: stockData?.items.map((row) => row.id),
   });
   const expandable = useStockPeek({
     rows: items,
     scope,
-    disabled: bucketView || view !== 'rows' || Boolean(split) || (stockList.isPlaceholderData ?? false),
+    disabled:
+      bucketView || onlySelected || onlyBlocked || view !== 'rows' || Boolean(split) || (stockList.isPlaceholderData ?? false),
     open: setJournalRow,
     showLayers: layer === ALL_LAYER,
     onRoughLocation: setRoughTarget,
   });
-  const listQuery = bucketView
+  const listQuery = bucketView || onlyBlocked
     ? {
         data: EMPTY_STOCK_LIST,
         error: null,
@@ -519,7 +657,64 @@ export function StockWorkspace() {
     : stockList;
   const visibleSelection = items.filter((row) => selection.keys.has(selectionKey(row, layer)));
   const summary = selectionSummary(selection.rows);
+  const unknownState = selectionUnknownState(selection.rows);
   const otherLayerCount = selection.rows.filter((row) => row.layer !== layer).length;
+  function clearScrollRestoreTimers() {
+    for (const timer of scrollRestoreTimersRef.current) clearTimeout(timer);
+    scrollRestoreTimersRef.current = [];
+  }
+  /** 恢复窗口与结果表体滚动位置；数据异步重渲染期间分次重试，直到表体/页面高度就绪。 */
+  function scheduleScrollRestore(position: OnlySelectedScrollPosition) {
+    clearScrollRestoreTimers();
+    if (typeof window === 'undefined') return;
+    const target = normalizeOnlySelectedScroll(position);
+    const apply = () => {
+      try {
+        window.scrollTo({ top: target.windowY, left: window.scrollX, behavior: 'auto' });
+        const node = document.querySelector<HTMLElement>(
+          '[data-testid="stock-table-shell"] .ant-table-body',
+        );
+        if (node) node.scrollTop = target.tableTop;
+      } catch {
+        // 浏览器不支持或容器尚未挂载时由后续重试补齐。
+      }
+    };
+    apply();
+    for (const delay of [60, 180, 360, 700]) {
+      scrollRestoreTimersRef.current.push(setTimeout(apply, delay));
+    }
+  }
+  function enterOnlySelected() {
+    if (bucketView || selectionCellsNow.length === 0 || selectionCellsNow.length > SELECTION_CELLS_MAX) return;
+    clearScrollRestoreTimers();
+    const scroll = captureOnlySelectedScroll();
+    const { snapshot, next } = enterOnlySelectedLocation(location.search);
+    const baseIdx = historyEntryIndex() ?? 0;
+    onlySnapshotRef.current = snapshot;
+    onlyScrollRef.current = scroll;
+    onlyHistoryBaseIdxRef.current = baseIdx;
+    writeOnlySelectedSession(identity, {
+      snapshot,
+      routeKey: onlySelectedRouteKey(snapshot),
+      pathname: location.pathname,
+      baseIdx,
+      scroll,
+    });
+    setOnlySelected(true);
+    // F-04：push 一条历史条目，浏览器返回到进入前条目时退出只读视图并恢复滚动。
+    setSearch(new URLSearchParams(next));
+  }
+  function exitOnlySelected() {
+    if (!onlySelected) return;
+    const snapshot = restoreOnlySelectedLocation(onlySnapshotRef.current);
+    const scroll = onlyScrollRef.current;
+    onlySnapshotRef.current = null;
+    onlyHistoryBaseIdxRef.current = null;
+    clearOnlySelectedSession(identity);
+    setOnlySelected(false);
+    setSearch(new URLSearchParams(snapshot), { replace: true });
+    scheduleScrollRestore(scroll);
+  }
 
   function switchLayer(next: StockLayer) {
     const params = new URLSearchParams(location.search);
@@ -596,14 +791,29 @@ export function StockWorkspace() {
     split,
     show: [...(search.has('show') ? show : new Set(DEFAULT_SHOW))],
   };
-  const recheckSelection = async (): Promise<SelectedStockRow[] | null> => {
-    if (!selection.rows.length) return [];
+  const recheckSelection = async (
+    sourceRows: SelectedStockRow[] = selection.rows,
+  ): Promise<{ rows: SelectedStockRow[]; ok: boolean } | null> => {
+    if (!sourceRows.length) return { rows: [], ok: true };
     setRechecking(true);
     try {
-      const result = await recheckStockSelection(selection.rows);
-      selection.applyRecheck(result);
-      if (result.missingKeys.length) message.warning(copy.selection.dropped(result.missingKeys.length));
-      return result.rows;
+      const result = await recheckStockSelection(sourceRows);
+      if (sourceRows === selection.rows) selection.applyRecheck(result);
+      // S04：取不全阻断，不剔除任何已选行（不误判失效）。
+      if (result.incomplete) {
+        message.error(copy.selection.incomplete);
+        return { rows: sourceRows, ok: false };
+      }
+      // N07/S05：筛选外/不可见与失效分示，均阻断本次操作并提示重新选择/核对。
+      if (result.outOfScopeKeys.length) {
+        message.warning(copy.selection.outOfScope(result.outOfScopeKeys.length));
+        return { rows: result.rows, ok: false };
+      }
+      if (result.missingKeys.length) {
+        message.warning(copy.selection.missing(result.missingKeys.length));
+        return { rows: result.rows, ok: false };
+      }
+      return { rows: result.rows, ok: true };
     } catch {
       message.error(copy.selection.recheckFailed);
       return null;
@@ -612,27 +822,32 @@ export function StockWorkspace() {
     }
   };
   const openImage = async (preferred?: CustomerImageRange) => {
-    const rows = await recheckSelection();
-    if (!rows) return;
+    if (onlySelected && !selection.rows.length) {
+      message.warning(copy.selection.onlySelectedBlocked);
+      return;
+    }
+    const outcome = await recheckSelection();
+    if (!outcome?.ok) return;
     setImageListScope(undefined);
-    setImagePreferred(preferred ?? (rows.length ? 'selected' : 'current'));
+    setImagePreferred(preferred ?? (outcome.rows.length ? 'selected' : 'current'));
     setImageOpen(true);
   };
   const openCompare = async () => {
-    const rows = await recheckSelection();
-    if (!rows) return;
-    if (!rows.length) {
+    const outcome = await recheckSelection();
+    if (!outcome?.ok) return;
+    if (!outcome.rows.length) {
       message.info(copy.compare.empty);
       return;
     }
     setCompareOpen(true);
   };
   const openAsOfSelection = async () => {
-    const rows = await recheckSelection();
-    if (!rows) return;
-    const target = stockAsOfSelectionHref(rows, { params: state.params, layer });
+    const outcome = await recheckSelection();
+    if (!outcome?.ok) return;
+    const target = stockAsOfSelectionHref(outcome.rows, { params: state.params, layer });
     if (!target.href) {
       if (target.cells > SELECTION_CELLS_MAX) message.warning(copy.selection.asOfTooMany(target.cells));
+      else message.warning(copy.selection.asOfEmpty);
       return;
     }
     if (target.ranges) {
@@ -656,6 +871,7 @@ export function StockWorkspace() {
       okButtonProps: { danger: true },
       onOk: () => {
         selection.clear();
+        if (onlySelected) exitOnlySelected();
         message.success(copy.selection.cleared);
       },
     });
@@ -671,13 +887,16 @@ export function StockWorkspace() {
   };
   // F-04：当页唯一结果时 Enter 加入统一已选（分组/分行视图不推断身份，不参与）。
   const uniqueResult =
-    !bucketView && tableView === 'rows' && !tableSplit && items.length === 1 ? items[0] : undefined;
+    !bucketView && !onlySelected && tableView === 'rows' && !tableSplit && items.length === 1
+      ? items[0]
+      : undefined;
 
   const externalSelection = {
     keys: visibleSelection.map((row) => row.id),
     rows: {},
     tokens: {},
     onChange: (nextKeys: Key[]) => {
+      if (onlySelected) return;
       const wanted = new Set(nextKeys.map(String));
       const remove = items.filter((row) => !wanted.has(String(row.id)) && selection.keys.has(selectionKey(row, layer)));
       const add = items.filter((row) => wanted.has(String(row.id)) && !selection.keys.has(selectionKey(row, layer)));
@@ -694,7 +913,7 @@ export function StockWorkspace() {
         selection={externalSelection}
         selectionHint={copy.selection.tableHint}
         hideEmptySelectionAlert
-        disableSelection={tableView !== 'rows'}
+        disableSelection={tableView !== 'rows' || onlySelected}
         config={stockListConfig({
           state,
           setSelected,
@@ -704,6 +923,7 @@ export function StockWorkspace() {
           split: tableSplit,
           show,
           selection,
+          readOnly: onlySelected,
           search: searchHighlight,
           displayFields,
           displayLabels,
@@ -723,22 +943,26 @@ export function StockWorkspace() {
             }),
           headerExtra: (
             <>
-              <Button
-                icon={<UnorderedListOutlined />}
-                onClick={() => {
-                  setListInitial(undefined);
-                  setListOpen(true);
-                }}
-                data-testid="stock-list-search-open"
-              >
-                {copy.list.title}
-              </Button>
+              {!onlySelected && (
+                <Button
+                  icon={<UnorderedListOutlined />}
+                  onClick={() => {
+                    setListInitial(undefined);
+                    setListOpen(true);
+                  }}
+                  data-testid="stock-list-search-open"
+                >
+                  {copy.list.title}
+                </Button>
+              )}
               <Button onClick={() => void openImage()} loading={rechecking} data-testid="stock-customer-image-open">
                 {copy.customerImage.open}
               </Button>
-              <Button onClick={() => setDisplayOpen(true)} data-testid="stock-display-open">
-                {copy.display.title}
-              </Button>
+              {!onlySelected && (
+                <Button onClick={() => setDisplayOpen(true)} data-testid="stock-display-open">
+                  {copy.display.title}
+                </Button>
+              )}
               <Tooltip title={headerAsOf.dropped.length || headerAsOf.rangeChange ? copy.asOf.dropHint : undefined}>
                 <span style={{ alignItems: 'center', display: 'inline-flex', gap: spacing[4] }}>
                   <Link
@@ -746,8 +970,12 @@ export function StockWorkspace() {
                     data-testid="stock-as-of-link"
                     onClick={(event) => {
                       // F-01：只看已选时复用按已选查截止（重核 + 范围变化确认），不对原筛选静默扩范围。
-                      if (!onlyCells) return;
+                      if (!onlySelected) return;
                       event.preventDefault();
+                      if (!onlySelectedAsOf?.href) {
+                        message.warning(copy.selection.asOfEmpty);
+                        return;
+                      }
                       void openAsOfSelection();
                     }}
                   >
@@ -766,25 +994,36 @@ export function StockWorkspace() {
             </>
           ),
         })}
-        filters={(views) => (
-          <StockQueryFilter
-            state={state}
-            bucket={bucketView}
-            viewMenu={<CompactViews views={views} state={state} />}
-            uniqueResult={uniqueResult}
-            onAddUnique={(row) => selection.addRows(rowsToSelection([row], layer, selectionOrigin))}
-            onOpenList={(text) => {
-              setListInitial(text);
-              setListOpen(true);
-            }}
-          />
-        )}
+        filters={(views) =>
+          onlySelected ? (
+            <Alert
+              data-testid="stock-only-selected-readonly"
+              showIcon
+              type="info"
+              title={copy.selection.readonlyNote}
+            />
+          ) : (
+            <StockQueryFilter
+              state={state}
+              bucket={bucketView}
+              viewMenu={<CompactViews views={views} state={state} />}
+              uniqueResult={uniqueResult}
+              onAddUnique={(row) => selection.addRows(rowsToSelection([row], layer, selectionOrigin))}
+              onOpenList={(text) => {
+                setListInitial(text);
+                setListOpen(true);
+              }}
+            />
+          )
+        }
         beforeResults={
           <>
-            <StockQueryChips state={state} facets={stockList.data?.warehouseFacets ?? []} />
-            {!bucketView && (
+            {!onlySelected && (
+              <StockQueryChips state={state} facets={stockData?.warehouseFacets ?? []} />
+            )}
+            {!bucketView && !onlySelected && (
               <StockWarehouseBar
-                facets={stockList.data?.warehouseFacets ?? []}
+                facets={stockData?.warehouseFacets ?? []}
                 params={state.params}
                 change={state.change}
               />
@@ -793,6 +1032,7 @@ export function StockWorkspace() {
               <Segmented
                 aria-label={bucketCopy.layerLabel}
                 value={layer}
+                disabled={onlySelected}
                 onChange={(value) => switchLayer(value as StockLayer)}
                 options={[
                   { label: bucketCopy.layerAll, value: ALL_LAYER },
@@ -804,7 +1044,8 @@ export function StockWorkspace() {
                 <>
                   <Segmented<StockView>
                     aria-label={copy.view.label}
-                    value={view}
+                    value={tableView}
+                    disabled={onlySelected}
                     onChange={(value) => switchView(value)}
                     options={[
                       { label: copy.view.rows, value: 'rows' },
@@ -829,9 +1070,9 @@ export function StockWorkspace() {
                     <StatusTag status={businessCopy.outboundStock1} />
                   </span>
                   <StockDensitySummary
-                    summary={stockList.data?.summary}
-                    subtotal={stockList.data?.subtotal}
-                    bucketSubtotal={stockList.data?.bucketSubtotal}
+                    summary={stockData?.summary}
+                    subtotal={stockData?.subtotal}
+                    bucketSubtotal={stockData?.bucketSubtotal}
                     split={Boolean(split)}
                     viewLabel={viewLabel}
                   />
@@ -844,6 +1085,38 @@ export function StockWorkspace() {
             {layer === AGGREGATE_LAYER && Boolean(state.params.batchNo || state.params.grade) && (
               <Alert data-testid="stock-aggregate-batch-blocked" showIcon title={copy.view.aggregateBatchBlocked} type="warning" />
             )}
+            {onlySelected && onlyBlocked && (
+              <Alert
+                data-testid="stock-only-selected-blocked"
+                type="warning"
+                showIcon
+                title={copy.selection.onlySelectedBlocked}
+                action={
+                  <Button size="small" onClick={exitOnlySelected} data-testid="stock-only-selected-blocked-exit">
+                    {copy.selection.reselect}
+                  </Button>
+                }
+              />
+            )}
+            {onlySelected &&
+              stockData?.selection &&
+              (stockData.selection.missing.length > 0 || stockData.selection.outOfScope.length > 0) && (
+                <Alert
+                  data-testid="stock-only-selection-classification"
+                  type="warning"
+                  showIcon
+                  title={
+                    stockData.selection.missing.length > 0
+                      ? copy.selection.resultMissing(stockData.selection.missing.length)
+                      : copy.selection.resultOutOfScope(stockData.selection.outOfScope.length)
+                  }
+                  description={
+                    stockData.selection.missing.length > 0 && stockData.selection.outOfScope.length > 0
+                      ? copy.selection.resultOutOfScope(stockData.selection.outOfScope.length)
+                      : undefined
+                  }
+                />
+              )}
             {/* L-03：已选栏固定高度占位（空态同高），勾选/清空/批量切换不移动结果表。 */}
             <div
               data-testid="stock-selection-bar-wrap"
@@ -872,6 +1145,11 @@ export function StockWorkspace() {
                       tonnes(summary.weightGrams),
                     )}
                   </span>
+                  {(unknownState.pendingUnknown || unknownState.availableUnknown) && (
+                    <span data-testid="stock-selection-unknown" style={{ color: 'inherit' }}>
+                      {copy.selection.unknownNote}
+                    </span>
+                  )}
                   <Button
                     size="small"
                     type="primary"
@@ -889,8 +1167,13 @@ export function StockWorkspace() {
                   </Button>
                   <Button
                     size="small"
-                    disabled={selectionCellsNow.length > SELECTION_CELLS_MAX}
-                    onClick={() => setOnlySelected((current) => !current)}
+                    disabled={
+                      !onlySelected &&
+                      (bucketView ||
+                        selectionCellsNow.length === 0 ||
+                        selectionCellsNow.length > SELECTION_CELLS_MAX)
+                    }
+                    onClick={() => (onlySelected ? exitOnlySelected() : enterOnlySelected())}
                     data-testid="stock-selection-only"
                   >
                     {onlySelected ? copy.selection.backToQuery : copy.selection.onlySelected}
@@ -919,7 +1202,7 @@ export function StockWorkspace() {
                   {selectionCellsNow.length > SELECTION_CELLS_MAX && (
                     <span style={{ color: 'inherit' }}>{copy.selection.onlySelectedTooMany}</span>
                   )}
-                  {view !== 'rows' && (
+                  {tableView !== 'rows' && (
                     <span data-testid="stock-selection-view-hint" style={{ color: 'inherit' }}>
                       {copy.selection.viewNoSelect}
                     </span>
@@ -947,9 +1230,9 @@ export function StockWorkspace() {
              */
             <div aria-hidden style={{ height: 0, overflow: 'hidden' }} data-testid="stock-full-summary">
               <StockListSubtotal
-                subtotal={stockList.data?.subtotal}
-                bucketSubtotal={stockList.data?.bucketSubtotal}
-                summary={stockList.data?.summary}
+                subtotal={stockData?.subtotal}
+                bucketSubtotal={stockData?.bucketSubtotal}
+                summary={stockData?.summary}
                 split={Boolean(split)}
                 viewLabel={viewLabel}
               />
@@ -1019,10 +1302,15 @@ export function StockWorkspace() {
             )
           }
         onPreviewImage={(scopeRows) => {
-          setListOpen(false);
-          setImageListScope(scopeRows);
-          setImagePreferred('list');
-          setImageOpen(true);
+          void (async () => {
+            // N09：清单出图前同样走精确重核；失效/取不全失效阻断，不静默带出。
+            const outcome = await recheckSelection(scopeRows.rows);
+            if (!outcome?.ok) return;
+            setListOpen(false);
+            setImageListScope({ rows: outcome.rows, excludedCount: scopeRows.excludedCount });
+            setImagePreferred('list');
+            setImageOpen(true);
+          })();
         }}
       />
       <StockCompareModal
@@ -1034,9 +1322,7 @@ export function StockWorkspace() {
         onRemoveCell={removeCell}
         onSwitchImage={() => {
           setCompareOpen(false);
-          setImagePreferred('selected');
-          setImageListScope(undefined);
-          setImageOpen(true);
+          void openImage();
         }}
       />
       <StockCustomerImage
@@ -1090,6 +1376,8 @@ function selectedPreviewRows(rows: SelectedStockRow[]): WebStockQueryRow[] {
         total: { packages: row.packages, weightGrams: row.weightGrams },
         pending: { packages: row.pendingPackages, weightGrams: row.pendingWeightGrams },
         available: { packages: row.availablePackages, weightGrams: row.availableWeightGrams },
+        pendingUnknown: row.pendingUnknown || undefined,
+        availableUnknown: row.availableUnknown || undefined,
         layers: {
           aggregate: { onHand: { packages: row.packages, weightGrams: row.weightGrams }, pending: { packages: 0, weightGrams: 0 }, available: { packages: row.packages, weightGrams: row.weightGrams } },
           bucket: { pieces: 0, weightGrams: 0, pending: { packages: 0, weightGrams: 0 }, available: { pieces: 0, weightGrams: 0 }, onHand: { pieces: 0, weightGrams: 0 } },
@@ -1116,6 +1404,8 @@ function stockListConfig(options: {
   split: StockSplit;
   show: ReadonlySet<string>;
   selection: ReturnType<typeof useStockSelection>;
+  /** S08：只看已选等只读视图——隐藏/禁用调整、粗位置与勾选等写入口（服务端权限不变）。 */
+  readOnly?: boolean;
   search?: { text: string; field: string; exact: boolean };
   displayFields: ReadonlySet<string>;
   displayLabels: ReadonlyMap<string, string>;
@@ -1133,6 +1423,7 @@ function stockListConfig(options: {
     split,
     show,
     selection,
+    readOnly = false,
     search,
     displayFields,
     displayLabels,
@@ -1150,12 +1441,14 @@ function stockListConfig(options: {
       layer,
       view,
       split,
-      canAdjust: admin,
+      canAdjust: admin && !readOnly,
       onAdjust: setSelected,
-      onViewBucket: view === 'rows' && layer === 'all' ? () => onViewBucket() : undefined,
-      onRoughLocation,
-      onGap: gapAction,
-          onToggleSelected: (row) => selection.toggle(row, layer, selectionOriginFrom(state.params, layer)),
+      onViewBucket: !readOnly && view === 'rows' && layer === 'all' ? () => onViewBucket() : undefined,
+      onRoughLocation: readOnly ? undefined : onRoughLocation,
+      onGap: readOnly ? undefined : gapAction,
+      onToggleSelected: readOnly
+        ? undefined
+        : (row) => selection.toggle(row, layer, selectionOriginFrom(state.params, layer)),
       isSelected: (row) => selection.keys.has(selectionKey(row, layer)),
       show,
       displayFields,
@@ -1278,10 +1571,21 @@ function StockDensitySummary({
       }}
     >
       <SummaryText label="在库" value={`${tonnes(summary.onHand.weightGrams)} 吨 · ${summary.onHand.packages} 包`} />
-      <SummaryText label="待发" value={`${tonnes(summary.pending.weightGrams)} 吨 · ${summary.pending.packages} 包`} />
+      <SummaryText
+        label="待发"
+        value={
+          summary.pendingUnknown
+            ? copy.unknown
+            : `${tonnes(summary.pending.weightGrams)} 吨 · ${summary.pending.packages} 包`
+        }
+      />
       <SummaryText
         label="可发"
-        value={`${tonnes(summary.available.weightGrams)} 吨 · ${summary.available.packages} 包`}
+        value={
+          summary.availableUnknown
+            ? copy.unknown
+            : `${tonnes(summary.available.weightGrams)} 吨 · ${summary.available.packages} 包`
+        }
         color={summary.available.packages < 0 || summary.available.weightGrams < 0 ? token.colorError : undefined}
       />
       <SummaryText
@@ -1355,71 +1659,7 @@ function StockCompareModal({
   onSwitchImage: () => void;
 }) {
   const { token } = theme.useToken();
-  const groups = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        key: string;
-        ownerCode: string;
-        ownerName: string;
-        productCode: string;
-        productName: string;
-        productModel: string | null;
-        externalCode: string | null;
-        packages: number;
-        weightGrams: number;
-        pendingPackages: number;
-        pendingWeightGrams: number;
-        availablePackages: number;
-        availableWeightGrams: number;
-        pendingUnallocated: boolean;
-        hasGap: boolean;
-        warehouses: Map<string, { warehouseCode: string; warehouseName: string; rows: SelectedStockRow[] }>;
-      }
-    >();
-    for (const row of rows) {
-      const key = JSON.stringify([row.ownerCode, row.productCode]);
-      const group =
-        map.get(key) ??
-        {
-          key,
-          ownerCode: row.ownerCode,
-          ownerName: row.ownerName,
-          productCode: row.productCode,
-          productName: row.productName,
-          productModel: row.productModel,
-          externalCode: row.externalCode,
-          packages: 0,
-          weightGrams: 0,
-          pendingPackages: 0,
-          pendingWeightGrams: 0,
-          availablePackages: 0,
-          availableWeightGrams: 0,
-          pendingUnallocated: true,
-          hasGap: false,
-          warehouses: new Map(),
-        };
-      group.packages += row.packages;
-      group.weightGrams += row.weightGrams;
-      group.pendingPackages += row.pendingPackages;
-      group.pendingWeightGrams += row.pendingWeightGrams;
-      group.availablePackages += row.availablePackages;
-      group.availableWeightGrams += row.availableWeightGrams;
-      group.pendingUnallocated = group.pendingUnallocated && row.pendingUnallocated;
-      group.hasGap = group.hasGap || row.hasGap;
-      const warehouseKey = JSON.stringify([row.ownerCode, row.warehouseCode, row.productCode]);
-      const warehouse =
-        group.warehouses.get(warehouseKey) ?? {
-          warehouseCode: row.warehouseCode,
-          warehouseName: row.warehouseName,
-          rows: [],
-        };
-      warehouse.rows.push(row);
-      group.warehouses.set(warehouseKey, warehouse);
-      map.set(key, group);
-    }
-    return [...map.values()];
-  }, [rows]);
+  const groups = useMemo(() => groupSelectionForCompare(rows), [rows]);
   const totals = useMemo(() => selectionSummary(rows), [rows]);
   return (
     <Modal
@@ -1461,7 +1701,28 @@ function StockCompareModal({
               {group.externalCode && <span style={{ color: token.colorTextSecondary }}>业务编码 {group.externalCode}</span>}
               <Tag>{group.ownerName}</Tag>
               {group.packages === 0 && group.weightGrams === 0 && <Tag>{copy.compare.zero}</Tag>}
-              {group.hasGap && <Tag color="error">{copy.compare.gap}</Tag>}
+              {group.hasGap && (
+                <Tooltip
+                  title={copy.compare.gapDetail(
+                    group.gapWarehouses.size,
+                    group.gapPackages,
+                    tonnes(group.gapWeightGrams),
+                  )}
+                >
+                  <Tag color="error" tabIndex={0} data-testid="stock-compare-gap">
+                    {copy.compare.gap}
+                  </Tag>
+                </Tooltip>
+              )}
+              {group.hasGap && (
+                <span data-testid="stock-compare-gap-detail" style={{ color: token.colorError }}>
+                  {copy.compare.gapDetail(
+                    group.gapWarehouses.size,
+                    group.gapPackages,
+                    tonnes(group.gapWeightGrams),
+                  )}
+                </span>
+              )}
             </div>
             {(displayFields?.size ?? 0) > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} data-testid="stock-compare-fields">
@@ -1485,14 +1746,18 @@ function StockCompareModal({
               </span>
               <span>
                 {copy.compare.pending}：
-                {group.pendingUnallocated
-                  ? copy.compare.unallocated
+                {group.pendingUnknown
+                  ? copy.compare.unknown
+                  : group.pendingUnallocated
+                    ? copy.compare.unallocated
                   : copy.compare.quantities(group.pendingPackages, tonnes(group.pendingWeightGrams))}
               </span>
               <span>
                 {copy.compare.available}：
-                {group.pendingUnallocated
-                  ? copy.compare.unallocated
+                {group.availableUnknown
+                  ? copy.compare.unknown
+                  : group.pendingUnallocated
+                    ? copy.compare.unallocated
                   : copy.compare.quantities(group.availablePackages, tonnes(group.availableWeightGrams))}
               </span>
             </div>
@@ -1500,12 +1765,19 @@ function StockCompareModal({
               {[...group.warehouses.values()].map((warehouse) => {
                 const warehousePackages = warehouse.rows.reduce((sum, row) => sum + row.packages, 0);
                 const warehouseWeight = warehouse.rows.reduce((sum, row) => sum + row.weightGrams, 0);
+                const warehouseGapPackages = warehouse.rows.reduce((sum, row) => sum + (row.gapPackages ?? 0), 0);
+                const warehouseGapWeight = warehouse.rows.reduce((sum, row) => sum + (row.gapWeightGrams ?? 0), 0);
                 return (
                   <div key={`${warehouse.warehouseCode}-${warehouse.warehouseName}`} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                     <span>{warehouse.warehouseName || '未记录仓库'}</span>
                     <span style={{ color: token.colorTextSecondary }}>
                       {copy.compare.quantities(warehousePackages, tonnes(warehouseWeight))}
                     </span>
+                    {(warehouseGapPackages > 0 || warehouseGapWeight > 0) && (
+                      <span data-testid="stock-compare-warehouse-gap" style={{ color: token.colorError }}>
+                        {copy.compare.gapWarehouse(warehouseGapPackages, tonnes(warehouseGapWeight))}
+                      </span>
+                    )}
                     <Button
                       type="link"
                       size="small"

@@ -56,7 +56,10 @@ test('库存 50/100/200 行 Peek 单次批量，抽屉与流水页复用结果�
         const pageResponse = page.waitForResponse((item) => new URL(item.url()).pathname.endsWith('/web/stock/journal'));
         await page.getByRole('button', { name: '查看全部', exact: true }).click();
         await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
-        await expect(page).toHaveURL(/warehouse=DEMO-WH/);
+        // P20 S10/N05：抽屉「查看全部」统一精确参数 warehouseCodes/productCode/owner。
+        await expect(page).toHaveURL(/warehouseCodes=DEMO-WH/);
+        await expect(page).toHaveURL(/productCode=/);
+        await expect(page).toHaveURL(/owner=/);
         const journalItems = (await (await pageResponse).json()).data.items;
         const journalRows = page.getByTestId('stock-journal-list').locator('tbody tr[data-row-key]');
         await expect(journalRows).toHaveCount(journalItems.length);

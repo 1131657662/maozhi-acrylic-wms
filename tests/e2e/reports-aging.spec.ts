@@ -191,7 +191,7 @@ test('P9-2 库存库龄：全部不可归龄用紧凑态，不画空图、不补
     await expect(rows(page).first().locator(`td[data-export-field="${key}"]`)).toHaveText('-');
 });
 
-test('P9-2 库存库龄：相关分析带条件且不含 token；流水目标页丢弃不支持条件并提示', async ({ page }) => {
+test('P9-2 库存库龄：相关分析带条件且不含 token；P20 流水链接已收敛条件、不产生无效提示', async ({ page }) => {
   await page.goto('/reports/aging?' + fifoQuery);
   await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
   const related = page.locator('[data-related-kind="stock-journal"]');
@@ -200,6 +200,8 @@ test('P9-2 库存库龄：相关分析带条件且不含 token；流水目标页
   expect(href).toContain('/reports/stock-ledger?');
   expect(href).toContain('fromDay=2026-02-02');
   expect(href).not.toMatch(/viewToken|rowTokens|asOf=/);
+  // P20/t29：库龄→流水相关链接按目标 schema 白名单产出，不再携带 basis/cutoffDay 等专属条件。
+  expect(href).not.toMatch(/basis=|cutoffDay=/);
   const ledgerResponse = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith('/web/stock/journal'),
   );
@@ -208,7 +210,7 @@ test('P9-2 库存库龄：相关分析带条件且不含 token；流水目标页
   const ledgerUrl = new URL((await ledgerResponse).url());
   expect(ledgerUrl.searchParams.get('basis')).toBeNull();
   expect(ledgerUrl.searchParams.get('cutoffDay')).toBeNull();
-  await expect(page.getByTestId('ledger-dropped-conditions')).toContainText('统计方式');
+  await expect(page.getByTestId('ledger-dropped-conditions')).toHaveCount(0);
 });
 
 test('P18-3 库存库龄首屏容量：两段构成下 1440 ≥7 行、1280 ≥4 行且无横滚', async ({ page }) => {
@@ -380,15 +382,11 @@ test('P18-7 库存库龄：quick 与 band 互斥（切换清空对方，quickCou
   const bothResponse = await bothPending;
   expect(new URL(bothResponse.url()).searchParams.get('band')).toBeNull();
   await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
-  const submitPending = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return (
-      url.pathname.endsWith('/web/reports/aging') && url.searchParams.get('quick') === 'unaged'
-    );
-  });
+  // 参数未变化的查询保持幂等：不强制刷新、不等待无意义请求；断言规范化 URL 与生效状态。
   await page.getByRole('button', { name: /查\s*询/ }).click();
-  const submitted = await submitPending;
-  expect(new URL(submitted.url()).searchParams.get('band')).toBeNull();
-  await expect(page).toHaveURL(/quick=unaged/);
-  await expect(page).not.toHaveURL(/band=/);
+  await expect.poll(() => new URL(page.url()).searchParams.get('quick')).toBe('unaged');
+  await expect.poll(() => new URL(page.url()).searchParams.get('band')).toBeNull();
+  await expect(page.getByRole('button', { name: /查\s*询/ })).toBeVisible();
+  await expect(page.locator('.ant-segmented-item-selected').filter({ hasText: '存在不可归龄库存' })).toBeVisible();
+  await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
 });

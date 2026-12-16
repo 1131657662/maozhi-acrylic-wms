@@ -64,9 +64,9 @@ export const stockDetailCopy = {
   unaging: (tonnes: string) => `不可归龄 ${tonnes} 吨`,
   warehouseMeta: (products: number, owners: number) => `${products} 种商品 · ${owners} 个货主`,
   warehouseSummary: (products: number, owners: number, packages: number, tonnes: string, asOf: string) =>
-    `${products} 种商品 · ${owners} 个货主 · ${packages} 包 / ${tonnes} 吨 · 数据截至 ${asOf}`,
+    `${products} 种商品 · ${owners} 个货主 · ${tonnes} 吨 / ${packages} 包 · 数据截至 ${asOf}`,
   productSummary: (warehouses: number, packages: number, tonnes: string, asOf: string) =>
-    `分布在 ${warehouses} 个仓库 · ${packages} 包 / ${tonnes} 吨 · 数据截至 ${asOf}`,
+    `分布在 ${warehouses} 个仓库 · ${tonnes} 吨 / ${packages} 包 · 数据截至 ${asOf}`,
   productOwner: (owner: string) => `货主：${owner}`,
   productOwnerOnly: (owner: string) => `货主 ${owner}`,
   productScopeWarehouseUnknown: '所选仓库',

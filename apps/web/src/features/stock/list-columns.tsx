@@ -224,6 +224,12 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
               {stockPageCopy.split.pendingUnallocated}
             </span>
           </Tooltip>
+        ) : row.pendingUnknown === true || row.pendingAllocation === 'unallocated' ? (
+          <Tooltip title={stockPageCopy.unknownPendingHint}>
+            <span data-testid="stock-pending" style={{ whiteSpace: 'nowrap' }} tabIndex={0}>
+              {stockPageCopy.unknown}
+            </span>
+          </Tooltip>
         ) : (
           <span data-testid="stock-pending" style={{ whiteSpace: 'nowrap' }}>
             {row.pending.packages} {stockBalanceCopy.packages}
@@ -243,6 +249,14 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
           <Tooltip title={stockPageCopy.split.hint}>
             <span data-testid="stock-available" tabIndex={0}>
               {stockPageCopy.missing}
+            </span>
+          </Tooltip>
+        ) : row.availableUnknown === true ||
+          row.pendingUnknown === true ||
+          row.pendingAllocation === 'unallocated' ? (
+          <Tooltip title={stockPageCopy.unknownAvailableHint}>
+            <span data-testid="stock-available" tabIndex={0}>
+              {stockPageCopy.unknown}
             </span>
           </Tooltip>
         ) : (

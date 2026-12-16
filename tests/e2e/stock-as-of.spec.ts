@@ -1705,9 +1705,39 @@ test('P19 按已选查截止：cells 精确保留并先只读核对，无余额/
   ]);
   const codeA = context.products.find((item) => item.name === '截止组合商品甲')!.code;
   const codeB = context.products.find((item) => item.name === '截止组合商品乙')!.code;
+  let noBalanceCode = '';
   try {
-    const noBalanceCode = await seedProductOnly(owner.code, '截止组合无余额商品', 'ASOF-CELLS-NOBAL', '0091');
+    noBalanceCode = await seedProductOnly(owner.code, '截止组合无余额商品', 'ASOF-CELLS-NOBAL', '0091');
     context.products.push({ code: noBalanceCode, name: '截止组合无余额商品' });
+    // P20-24（N08）：无余额 = 合法库存身份存在、截止日无余额；写入当前库存聚合行（不写截止日前流水）。
+    const identityDb = e2eDatabase();
+    try {
+      await insertStockCell(identityDb, {
+        warehouseCode: 'ASOF-CELLS-A',
+        ownerCode: owner.code,
+        productCode: noBalanceCode,
+        packages: 1,
+        tonnes: '0.1000',
+      });
+    } finally {
+      await identityDb.close();
+    }
+    // P20-24（N08）：outOfScope = 库存身份存在、截止日有余额但被当前筛选排除；
+    // 为 codeB 建立当前库存身份（余额由本用例 seed 的截止日前流水提供），使其不落 absent。
+    const outOfScopeIdentityDb = e2eDatabase();
+    try {
+      await insertStockCell(outOfScopeIdentityDb, {
+        warehouseCode: 'ASOF-CELLS-B',
+        ownerCode: owner.code,
+        productCode: codeB,
+        packages: 3,
+        tonnes: '0.9075',
+      });
+    } finally {
+      await outOfScopeIdentityDb.close();
+    }
+    const absentCode = await seedProductOnly(owner.code, '截止组合失效商品', 'ASOF-CELLS-ABSENT', '0092');
+    context.products.push({ code: absentCode, name: '截止组合失效商品' });
 
     const cells = JSON.stringify([
       [owner.code, 'ASOF-CELLS-A', codeA],
@@ -1767,8 +1797,33 @@ test('P19 按已选查截止：cells 精确保留并先只读核对，无余额/
     expect(noBalanceNames).toEqual(['截止组合商品甲']);
     expect(noBalanceNames).not.toContain('截止组合无余额商品');
 
-    // 失效组合（不存在/无权）：条件失效并禁用全部下载，不扩范围；显式移除后才恢复。
-    const absentCells = JSON.stringify([[owner.code, 'ASOF-CELLS-A', 'ASOF-MISSING-P19']]);
+    // P20-24（N08）：有余额但被当前筛选排除 → outOfScopeCells（筛选外/不可见），不得计为无余额或失效；
+    // 与 noBalance/absent 分示，并禁用导出直到显式处理。
+    const outOfScopeCells = JSON.stringify([
+      [owner.code, 'ASOF-CELLS-A', codeA],
+      [owner.code, 'ASOF-CELLS-B', codeB],
+    ]);
+    await openPage(
+      page,
+      `?date=${mid}&owner=${owner.code}&from=selection&productCodes=${encodeURIComponent(codeA)}&cells=${encodeURIComponent(outOfScopeCells)}`,
+    );
+    await expect(page.getByTestId('as-of-cells-summary')).toContainText(
+      '已选组合 2 个 · 命中 1 个 · 筛选外/不可见 1 个',
+    );
+    await expect(page.getByTestId('as-of-cells-out-of-scope')).toContainText('被当前筛选');
+    await expect(page.getByTestId('as-of-cells-out-of-scope')).toContainText('筛选外/不可见 1 个');
+    await expect(page.getByTestId('as-of-cells-no-balance')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-cells-absent')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
+    await page.getByTestId('as-of-cells-out-of-scope-action').click();
+    await expect.poll(() => new URL(page.url()).searchParams.has('cells')).toBe(false);
+    await expect.poll(() => new URL(page.url()).searchParams.has('from')).toBe(false);
+    await expect(page.getByTestId('as-of-cells-out-of-scope')).toHaveCount(0);
+    await expect(page.getByTestId('as-of-table')).toContainText('截止组合商品甲');
+
+    // 失效组合（合法库存主数据，但当前库存数据集无此身份）：absentCells 与无余额分示，禁用全部下载；
+    // 显式移除后才恢复。未知主数据按 P20-24 走 422，不落 absent。
+    const absentCells = JSON.stringify([[owner.code, 'ASOF-CELLS-A', absentCode]]);
     await openPage(page, `?date=${mid}&owner=${owner.code}&from=selection&cells=${encodeURIComponent(absentCells)}`);
     await expect(page.getByTestId('as-of-cells-absent')).toContainText('已失效');
     await expect(page.getByTestId('as-of-cells-summary')).toContainText('已选组合 1 个 · 命中 0 个');
@@ -1785,6 +1840,14 @@ test('P19 按已选查截止：cells 精确保留并先只读核对，无余额/
     await expect(page.getByTestId('as-of-invalid')).toContainText('已选组合');
     await expect(page.getByTestId('as-of-export-primary')).toBeDisabled();
   } finally {
+    const cleanupDb = e2eDatabase();
+    try {
+      for (const code of [noBalanceCode, codeB].filter(Boolean)) {
+        await cleanupDb.run(`DELETE FROM ${await stockTable(cleanupDb)} WHERE product_code=?`, [code]);
+      }
+    } finally {
+      await cleanupDb.close();
+    }
     await cleanupSeed(context);
   }
 });

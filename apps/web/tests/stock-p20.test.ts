@@ -1,0 +1,554 @@
+import { strict as assert } from 'node:assert';
+import test from 'node:test';
+import {
+  stockCellSelectionKey,
+  type StockCellKey,
+  type WebStockImageResult,
+  type WebStockImageRow,
+  type WebStockQueryRow,
+} from '@wms/contracts';
+import {
+  buildOnlySelectedParams,
+  enterOnlySelectedLocation,
+  fetchAllRecheckRows,
+  groupSelectionForCompare,
+  isOnlySelectedHistoryExit,
+  isOnlySelectedReturn,
+  normalizeSelectedRows,
+  normalizeOnlySelectedScroll,
+  onlySelectedRouteKey,
+  recheckStockSelectionWith,
+  restoreOnlySelectedLocation,
+  rowsToSelection,
+  selectionAsOfCells,
+  selectionCells,
+  selectionCovers,
+  selectionKey,
+  selectionSummary,
+  selectedCellForRow,
+  toSelectedRow,
+  type RecheckFetcher,
+  type SelectedStockRow,
+} from '../src/features/stock/selection-model';
+import { customerImageGuard } from '../src/features/stock/customer-image-state';
+import { asOfCellsState } from '../src/features/stock/as-of-cells-state';
+import { stockDetailLedgerHref, stockLedgerEvidenceHref } from '../src/features/stock/ledger-links';
+
+const qty = (packages: number, weightGrams: number) => ({ packages, weightGrams });
+
+function queryRow(overrides: Record<string, unknown> = {}): WebStockQueryRow {
+  const packages = Number(overrides.packages ?? 10);
+  const weightGrams = Number(overrides.weightGrams ?? 3_000_000);
+  const onHand = qty(packages, weightGrams);
+  const zero = qty(0, 0);
+  return {
+    id: String(overrides.id ?? 'row-1'),
+    source: 'inventory',
+    sourceKind: 'aggregate',
+    warehouseCode: 'W1',
+    warehouseName: '龙山库',
+    ownerCode: 'S1',
+    ownerName: '加成',
+    productCode: 'P1',
+    productName: '腈纶短纤',
+    productModel: '1.2dtex*38mm',
+    lastMovementAt: null,
+    packages,
+    weightGrams,
+    onHand,
+    bucket: { pieces: 0, weightGrams: 0, onHand: zero },
+    total: onHand,
+    pending: qty(0, 0),
+    available: onHand,
+    layers: {
+      aggregate: { onHand, pending: zero, available: onHand },
+      bucket: { pieces: 0, weightGrams: 0, pending: zero, available: zero, onHand: zero },
+    },
+    agingBuckets: [0, 0, 0, 0, 0],
+    unagingGrams: 0,
+    firstInboundAt: null,
+    ...overrides,
+  } as unknown as WebStockQueryRow;
+}
+
+function bucketRow(overrides: Record<string, unknown> = {}): WebStockQueryRow {
+  const pieces = Number(overrides.packages ?? 5);
+  const weightGrams = Number(overrides.weightGrams ?? 1_000_000);
+  return queryRow({
+    id: 'bucket-row',
+    packages: pieces,
+    weightGrams,
+    inventoryLayer: 'bucket',
+    pendingUnknown: true,
+    availableUnknown: true,
+    pendingAllocation: 'unallocated',
+    pending: qty(0, 0),
+    available: qty(pieces, weightGrams),
+    hasGap: false,
+    ...overrides,
+  });
+}
+
+function imageRow(overrides: Partial<WebStockImageRow> = {}): WebStockImageRow {
+  return {
+    ownerCode: 'S1',
+    ownerName: '加成',
+    productCode: 'P1',
+    productName: '腈纶短纤',
+    productModel: null,
+    warehouseCode: 'W1',
+    warehouseName: '龙山库',
+    batchNo: null,
+    grade: null,
+    pieceWeightGrams: null,
+    inventoryLayer: null,
+    packages: 10,
+    weightGrams: 3_000_000,
+    onHand: qty(10, 3_000_000),
+    pending: qty(0, 0),
+    available: qty(10, 3_000_000),
+    zeroStock: false,
+    hasGap: false,
+    fields: {},
+    ...overrides,
+  };
+}
+
+function imageResult(overrides: Partial<WebStockImageResult> = {}): WebStockImageResult {
+  return {
+    asOf: '2026-12-15T00:00:00.000Z',
+    watermark: 'a'.repeat(64),
+    owner: { ownerCode: 'S1', ownerName: '加成' },
+    layer: 'all',
+    split: 'product',
+    stockBasis: 'available',
+    fields: [],
+    rowCount: 1,
+    total: 1,
+    truncated: false,
+    batchWarning: null,
+    hasGap: false,
+    gap: { hasGap: false, warehouseCount: 0, cellCount: 0, packages: 0, weightGrams: 0 },
+    blocked: false,
+    blockReason: null,
+    rows: [imageRow()],
+    ...overrides,
+  };
+}
+
+const guardOptions = {
+  basis: 'available' as const,
+  layer: 'all' as const,
+  split: 'product',
+  selectedMode: false,
+  rangeEmpty: false,
+  cellsTooMany: false,
+  cellsCount: 0,
+  ambiguousCount: 0,
+  actualHeight: 100,
+  maxHeight: 30_000,
+};
+
+test('P20 S01/S09/N03：选择保存完整精确身份，split=batch 只带所选批次', () => {
+  const normal = queryRow({ id: 'whole' });
+  const wholeRow = toSelectedRow(normal, 'all');
+  assert.equal(wholeRow.key, stockCellSelectionKey({ ownerCode: 'S1', warehouseCode: 'W1', productCode: 'P1' }));
+  assert.equal(selectionKey(normal, 'all'), JSON.stringify(['S1', 'W1', 'P1']));
+  assert.deepEqual(selectionCells([wholeRow]), [{ ownerCode: 'S1', warehouseCode: 'W1', productCode: 'P1' }]);
+
+  const b1 = bucketRow({ id: 'b1', batchNo: 'B1', grade: 'A', packages: 5, weightGrams: 1_000_000 });
+  const b2 = bucketRow({ id: 'b2', batchNo: 'B2', grade: 'A', packages: 7, weightGrams: 1_400_000 });
+  const splitBatch = toSelectedRow(
+    bucketRow({ id: 'split-b1', batchNo: 'B1', grade: undefined, pendingUnknown: true }),
+    'all',
+  );
+  assert.deepEqual(splitBatch.cell, {
+    ownerCode: 'S1',
+    warehouseCode: 'W1',
+    productCode: 'P1',
+    inventoryLayer: 'bucket',
+    batchNo: 'B1',
+  });
+  assert.equal(splitBatch.pendingUnknown, true);
+  assert.equal(splitBatch.availableUnknown, true);
+  assert.notEqual(splitBatch.key, stockCellSelectionKey({ ownerCode: 'S1', warehouseCode: 'W1', productCode: 'P1' }));
+
+  const b1Grade = toSelectedRow(bucketRow({ id: 'b1a', batchNo: 'B1', grade: 'B1A', pieceWeightGrams: 331_400 }), 'all');
+  assert.equal(b1Grade.cell.inventoryLayer, 'bucket');
+  assert.equal(b1Grade.cell.batchNo, 'B1');
+  assert.equal(b1Grade.cell.grade, 'B1A');
+  assert.equal(b1Grade.cell.pieceWeightGrams, 331_400);
+
+  // 只选 B1 时 cells 不含未选 B2 / 整 cell 三元组。
+  const selected = rowsToSelection([bucketRow({ id: 'only-b1', batchNo: 'B1', grade: undefined })], 'all');
+  const cells = selectionCells(selected);
+  assert.equal(cells.length, 1);
+  assert.equal(cells[0]!.batchNo, 'B1');
+  assert.equal(cells[0]!.inventoryLayer, 'bucket');
+  assert.equal(JSON.stringify(cells).includes('"B2"'), false);
+
+  // 桶行/层选择与整款三元组键互不碰撞。
+  assert.notEqual(selectionKey(b1, 'all'), selectionKey(b2, 'all'));
+  assert.notEqual(selectionKey(b1, 'all'), selectionKey(normal, 'all'));
+  // 非 split 行的层选择保留层身份，不当作整格。
+  const bucketLayerRow = queryRow({ id: 'layer-bucket', inventoryLayer: undefined });
+  assert.equal(selectedCellForRow(bucketLayerRow, 'bucket').inventoryLayer, 'bucket');
+  assert.equal(selectedCellForRow(bucketLayerRow, 'aggregate').inventoryLayer, 'aggregate');
+  assert.equal(selectedCellForRow(queryRow({ id: 'all-layer' }), 'all').inventoryLayer, undefined);
+});
+
+test('P20 S01/S09/N03：跨 split/层重叠按包含关系收敛，不重复累计', () => {
+  const wholeCell: StockCellKey = { ownerCode: 'S1', warehouseCode: 'W1', productCode: 'P1' };
+  const bucketOnly: StockCellKey = {
+    ownerCode: 'S1',
+    warehouseCode: 'W1',
+    productCode: 'P1',
+    inventoryLayer: 'bucket',
+  };
+  const batchB1: StockCellKey = {
+    ownerCode: 'S1',
+    warehouseCode: 'W1',
+    productCode: 'P1',
+    inventoryLayer: 'bucket',
+    batchNo: 'B1',
+  };
+  assert.equal(selectionCovers(wholeCell, bucketOnly), true);
+  assert.equal(selectionCovers(wholeCell, batchB1), true);
+  assert.equal(selectionCovers(bucketOnly, batchB1), true);
+  assert.equal(selectionCovers(batchB1, wholeCell), false);
+
+  const whole = toSelectedRow(queryRow({ id: 'whole', packages: 12, weightGrams: 2_400_000 }), 'all');
+  const split = rowsToSelection([bucketRow({ id: 'b1', batchNo: 'B1', packages: 5, weightGrams: 1_000_000 })], 'all');
+  const merged = normalizeSelectedRows([whole, ...split]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0]!.key, whole.key);
+  const summary = selectionSummary(merged);
+  assert.equal(summary.lines, 1);
+  assert.equal(summary.packages, 12);
+
+  // 同身份来自不同 split/刷新来源只保留一份（最新覆盖）。
+  const same = normalizeSelectedRows([
+    toSelectedRow(bucketRow({ id: 'a', batchNo: 'B1', grade: 'A' }), 'all'),
+    toSelectedRow(bucketRow({ id: 'b', batchNo: 'B1', grade: 'A', packages: 9 }), 'all'),
+  ]);
+  assert.equal(same.length, 1);
+  assert.equal(same[0]!.packages, 9);
+});
+
+test('P20 S03：未知待发/可发不按 0 计，并排任一未知即未知', () => {
+  const unknown = toSelectedRow(bucketRow({ id: 'u', batchNo: 'B1', grade: undefined }), 'all');
+  const known = toSelectedRow(queryRow({ id: 'k', packages: 3, weightGrams: 900_000 }), 'all');
+  assert.equal(unknown.pendingUnknown, true);
+  assert.equal(unknown.availableUnknown, true);
+  assert.equal(known.pendingUnknown, false);
+  assert.equal(known.availableUnknown, false);
+
+  const summary = selectionSummary([unknown, known]);
+  assert.equal(summary.pendingUnknown, true);
+  assert.equal(summary.availableUnknown, true);
+
+  const mixed = groupSelectionForCompare([unknown, known]);
+  assert.equal(mixed.length, 1);
+  assert.equal(mixed[0]!.pendingUnknown, true);
+  assert.equal(mixed[0]!.availableUnknown, true);
+  assert.equal(mixed[0]!.packages, 8);
+
+  const allKnown = groupSelectionForCompare([known]);
+  assert.equal(allKnown[0]!.pendingUnknown, false);
+  assert.equal(allKnown[0]!.availableUnknown, false);
+});
+
+test('P20 S02：客户图任一仓×品格缺口或待发未知禁止可发图；一缺一余不抵销', () => {
+  const gap = { hasGap: true, warehouseCount: 1, cellCount: 1, packages: 2, weightGrams: 600_000 };
+  const oneGapOneSurplus = imageResult({
+    hasGap: true,
+    gap,
+    blocked: true,
+    blockReason: '存在计划缺口（1 仓有缺口），不能生成可发客户图',
+    rowCount: 2,
+    total: 2,
+    rows: [
+      imageRow({ warehouseCode: 'W1', warehouseName: '龙山库', hasGap: true, gap: qty(2, 600_000), gapWarehouseCount: 1 }),
+      imageRow({ warehouseCode: 'W2', warehouseName: '海安库', packages: 10, weightGrams: 3_000_000, hasGap: false }),
+    ],
+  });
+  const available = customerImageGuard(oneGapOneSurplus, guardOptions);
+  assert.equal(available.blocked, true);
+  assert.equal(available.blockCode, 'backend-blocked');
+  assert.equal(available.backendBlocked, true);
+  assert.equal(available.gap.hasGap, true);
+  assert.equal(available.gap.warehouseCount, 1);
+  assert.equal(available.gap.packages, 2);
+  assert.equal(available.gapNotice, true);
+
+  // 内部核对（在库）可展示净额，但必须明确缺口提示且不阻断在库图。
+  const onHand = customerImageGuard(oneGapOneSurplus, { ...guardOptions, basis: 'onHand' });
+  assert.equal(onHand.blocked, false);
+  assert.equal(onHand.gapNotice, true);
+  assert.equal(onHand.gap.packages, 2);
+
+  // 待发未知（未按批分配/仅选部分桶）同样拦截可发图。
+  const unknownPending = imageResult({
+    blocked: true,
+    blockReason: '待发/可发存在未分配未知，不能生成可发客户图',
+    rows: [imageRow({ pending: null, available: null, pendingUnknown: true })],
+  });
+  const unknownGuard = customerImageGuard(unknownPending, guardOptions);
+  assert.equal(unknownGuard.blocked, true);
+  assert.equal(unknownGuard.pendingUnknown, true);
+  assert.equal(unknownGuard.unknownNotice, true);
+  assert.equal(customerImageGuard(unknownPending, { ...guardOptions, basis: 'onHand' }).blocked, false);
+
+  // 批号/等级等分行按可发出图无可发依据 → 拦截。
+  const batch = imageResult({ batchWarning: '按批号/等级/逐桶暂无可发分配依据' });
+  assert.equal(customerImageGuard(batch, guardOptions).blockCode, 'batch');
+  assert.equal(customerImageGuard(batch, { ...guardOptions, basis: 'onHand' }).blocked, false);
+
+  // 无缺口可发图不拦截。
+  const clean = imageResult({});
+  assert.equal(customerImageGuard(clean, guardOptions).blocked, false);
+  // 聚合层 + 批号/等级/逐桶分行不支持：显式阻止而非发 422。
+  assert.equal(
+    customerImageGuard(clean, { ...guardOptions, layer: 'aggregate', split: 'batch' }).blockCode,
+    'layer-split',
+  );
+
+  // 精确选择有 missing/outOfScope → 阻断并提示，不静默忽略。
+  const selectionIssue = imageResult({
+    selection: { requested: 2, matched: 1, missing: ['m1'], outOfScope: ['o1'], zeroStockCount: 0 },
+  });
+  const selectionGuard = customerImageGuard(selectionIssue, { ...guardOptions, selectedMode: true });
+  assert.equal(selectionGuard.blocked, true);
+  assert.equal(selectionGuard.blockCode, 'selection');
+  assert.deepEqual(selectionGuard.selectionIssue, { missing: 1, outOfScope: 1 });
+});
+
+test('P20 S04：重核分块并按 total 循环取全量；201 行不误判失效；取不全阻断', async () => {
+  // 单 cell 在 split 下可产生 >200 行：翻页取全量。
+  const pageSize = 200;
+  const allRows = Array.from({ length: 201 }, (_, index) =>
+    queryRow({ id: `r-${index}`, warehouseCode: `W-${index}` }),
+  );
+  const pageCalls: number[] = [];
+  const paged: RecheckFetcher = async (params) => {
+    const page = Number(params.page);
+    pageCalls.push(page);
+    const start = (page - 1) * pageSize;
+    return {
+      items: allRows.slice(start, start + pageSize),
+      total: allRows.length,
+    };
+  };
+  const collected = await fetchAllRecheckRows(
+    [{ ownerCode: 'S1', warehouseCode: 'W-0', productCode: 'P1' }],
+    paged,
+  );
+  assert.equal(collected.complete, true);
+  assert.equal(collected.items.length, 201);
+  assert.deepEqual(pageCalls, [1, 2]);
+
+  // 服务端仍称有剩余但不足一页 → 取不全，调用方必须阻断而不是当作失效。
+  const truncated: RecheckFetcher = async (params) => ({
+    items: params.page === '1' ? allRows.slice(0, 50) : [],
+    total: 500,
+  });
+  const partial = await fetchAllRecheckRows(
+    [{ ownerCode: 'S1', warehouseCode: 'W-0', productCode: 'P1' }],
+    truncated,
+  );
+  assert.equal(partial.complete, false);
+  assert.equal(partial.items.length, 50);
+
+  // 201 个已选精确组合分块（200 + 1）重核，不误判失效。
+  const selectedRows: SelectedStockRow[] = Array.from({ length: 201 }, (_, index) =>
+    toSelectedRow(queryRow({ id: `s-${index}`, warehouseCode: `W-${index}`, productCode: `P-${index}` }), 'all'),
+  );
+  const chunks: number[] = [];
+  const fetcher: RecheckFetcher = async (params) => {
+    const cells = JSON.parse(params.cells ?? '[]') as StockCellKey[];
+    chunks.push(cells.length);
+    const items = cells.map((cell) =>
+      queryRow({
+        id: `${cell.warehouseCode}-${cell.productCode}`,
+        warehouseCode: cell.warehouseCode,
+        productCode: cell.productCode,
+      }),
+    );
+    return { items, total: items.length, selection: { requested: cells.length, matched: cells.length, missing: [], outOfScope: [], zeroStockCount: 0 } };
+  };
+  const rechecked = await recheckStockSelectionWith(selectedRows, fetcher);
+  assert.equal(rechecked.incomplete, false);
+  assert.equal(rechecked.rows.length, 201);
+  assert.equal(rechecked.missingKeys.length, 0);
+  assert.deepEqual(chunks, [200, 1]);
+
+  // 取不全：保留原选择、不剔除任何行、不产生 missing。
+  const incompleteFetcher: RecheckFetcher = async () => ({
+    items: [queryRow({ id: 'one' })],
+    total: 999,
+  });
+  const incomplete = await recheckStockSelectionWith([selectedRows[0]!], incompleteFetcher);
+  assert.equal(incomplete.incomplete, true);
+  assert.equal(incomplete.missingKeys.length, 0);
+  assert.equal(incomplete.rows.length, 1);
+
+  // N07：missing 与 outOfScope 分示；零库存身份保留为 matched（不当作缺失）。
+  const a = toSelectedRow(queryRow({ id: 'a', productCode: 'PA' }), 'all');
+  const b = toSelectedRow(queryRow({ id: 'b', productCode: 'PB' }), 'all');
+  const c = toSelectedRow(queryRow({ id: 'c', productCode: 'PC' }), 'all');
+  const d = toSelectedRow(queryRow({ id: 'd', productCode: 'PD', packages: 0, weightGrams: 0 }), 'all');
+  const classifyFetcher: RecheckFetcher = async () => ({
+    items: [
+      queryRow({ id: 'a', productCode: 'PA' }),
+      queryRow({ id: 'd', productCode: 'PD', packages: 0, weightGrams: 0 }),
+    ],
+    total: 2,
+    selection: {
+      requested: 4,
+      matched: 2,
+      missing: [b.key],
+      outOfScope: [c.key],
+      zeroStockCount: 1,
+    },
+  });
+  const classified = await recheckStockSelectionWith([a, b, c, d], classifyFetcher);
+  assert.deepEqual(classified.missingKeys, [b.key]);
+  assert.deepEqual(classified.outOfScopeKeys, [c.key]);
+  assert.deepEqual(
+    classified.rows.map((row) => row.productCode),
+    ['PA', 'PC', 'PD'],
+  );
+  assert.equal(classified.zeroStockCount, 1);
+});
+
+test('P20 S05/S07/N10：只看已选快照原子恢复，保留 split 与精确身份、分页排序真实生效', () => {
+  const original = '?split=batch&page=3&pageSize=20&sortBy=packages&direction=desc&productCode=P1';
+  const entered = enterOnlySelectedLocation(original);
+  assert.equal(entered.snapshot, original);
+  const next = new URLSearchParams(entered.next);
+  assert.equal(next.get('page'), null);
+  assert.equal(next.get('split'), 'batch');
+  assert.equal(next.get('sortBy'), 'packages');
+  assert.equal(next.get('direction'), 'desc');
+  assert.equal(next.get('productCode'), 'P1');
+  assert.equal(restoreOnlySelectedLocation(entered.snapshot), original);
+
+  const splitRows = rowsToSelection(
+    [
+      bucketRow({ id: 'b1', batchNo: 'B1', grade: 'A', packages: 5, weightGrams: 1_000_000 }),
+      bucketRow({ id: 'b2', batchNo: 'B2', grade: 'B', packages: 7, weightGrams: 1_400_000 }),
+    ],
+    'all',
+  );
+  const only = buildOnlySelectedParams(splitRows, {
+    page: '2',
+    pageSize: '20',
+    sortBy: 'packages',
+    direction: 'desc',
+    split: 'batch',
+  });
+  assert.ok(only);
+  assert.equal(only!.split, 'batch');
+  assert.equal(only!.page, '2');
+  assert.equal(only!.sortBy, 'packages');
+  assert.equal(only!.direction, 'desc');
+  const cells = JSON.parse(only!.cells) as StockCellKey[];
+  assert.equal(cells.length, 2);
+  assert.deepEqual(cells.map((cell) => cell.batchNo), ['B1', 'B2']);
+  assert.equal(cells.every((cell) => cell.inventoryLayer === 'bucket'), true);
+  assert.equal(JSON.stringify(cells).includes('"aggregate"'), false);
+
+  // as-of 只接受三元组：精确桶选择按整款三元组去重（两个批次同一仓同款 → 1 个三元组）。
+  assert.deepEqual(selectionAsOfCells(splitRows), [['S1', 'W1', 'P1']]);
+  // 全部已选失效/为空时只读查询参数为 null（调用方阻断，不回退当前筛选）。
+  assert.equal(buildOnlySelectedParams([], { page: '1', pageSize: '20', split: 'batch' }), null);
+});
+
+test('P20 S07/F-04：只看已选滚动快照归一与返回范围识别', () => {
+  assert.deepEqual(normalizeOnlySelectedScroll({ windowY: 240, tableTop: 120 }), {
+    windowY: 240,
+    tableTop: 120,
+  });
+  // 非法/负值回退 0，不把 NaN 当作恢复目标。
+  assert.deepEqual(normalizeOnlySelectedScroll({ windowY: -30, tableTop: Number.NaN }), {
+    windowY: 0,
+    tableTop: 0,
+  });
+  assert.deepEqual(normalizeOnlySelectedScroll({}), { windowY: 0, tableTop: 0 });
+
+  const routeKey = onlySelectedRouteKey('?split=batch&page=3&pageSize=20&sortBy=packages&direction=desc&productCode=P1');
+  assert.equal(routeKey, 'productCode=P1&split=batch');
+  assert.equal(onlySelectedRouteKey('?split=batch&productCode=P1&page=1'), routeKey);
+  const session = {
+    snapshot: '?split=batch&page=3&pageSize=20&sortBy=packages&direction=desc&productCode=P1',
+    routeKey,
+    pathname: '/stock/query',
+    scroll: { windowY: 240, tableTop: 120 },
+  };
+  // 返回同一范围但页码/排序不同（视图内分页或返回）仍识别为同一查询范围。
+  assert.equal(isOnlySelectedReturn(session, '/stock/query', '?split=batch&productCode=P1&page=2&sortBy=weightGrams'), true);
+  assert.equal(isOnlySelectedReturn(session, '/stock/query', '?split=batch&productCode=P2'), false);
+  assert.equal(isOnlySelectedReturn(session, '/stock/as-of', '?split=batch&productCode=P1'), false);
+
+  // R2-F-01：返回进入前历史条目（idx <= 基准）才退出；视图内分页/排序（idx 更大）不误退出。
+  assert.equal(isOnlySelectedHistoryExit(1, 0), true);
+  assert.equal(isOnlySelectedHistoryExit(1, 1), true);
+  assert.equal(isOnlySelectedHistoryExit(1, 2), false);
+  assert.equal(isOnlySelectedHistoryExit(1, 3), false);
+  assert.equal(isOnlySelectedHistoryExit(undefined, 2), true);
+  assert.equal(isOnlySelectedHistoryExit(1, undefined), true);
+});
+
+test('P20 N08：截止 cellsMeta 三态分示（失效/筛选外/无余额），不静默删除', () => {
+  const cell: StockCellKey = { ownerCode: 'S1', warehouseCode: 'W1', productCode: 'P1' };
+  const base = {
+    requested: 4,
+    matched: 2,
+    absentCells: [cell],
+    noBalanceCells: [cell],
+    outOfScopeCells: [cell],
+  };
+  const state = asOfCellsState(base);
+  assert.equal(state.absent, 1);
+  assert.equal(state.noBalance, 1);
+  assert.equal(state.outOfScope, 1);
+  assert.equal(state.blocked, true);
+  const noBalanceOnly = asOfCellsState({ ...base, absentCells: [], outOfScopeCells: [] });
+  assert.equal(noBalanceOnly.blocked, false);
+  assert.equal(noBalanceOnly.noBalance, 1);
+  const outOfScopeOnly = asOfCellsState({ ...base, absentCells: [], noBalanceCells: [] });
+  assert.equal(outOfScopeOnly.blocked, true);
+  assert.equal(outOfScopeOnly.outOfScope, 1);
+  assert.equal(asOfCellsState(undefined).hasMeta, false);
+});
+
+test('P20 S10/N05：详情→流水保留 owner/warehouse/product，evidence 链接补 owner', () => {
+  const href = stockDetailLedgerHref({ owner: 'S1', warehouse: 'W1', product: 'P1' });
+  const url = new URL(href, 'http://localhost');
+  assert.equal(url.pathname, '/reports/stock-ledger');
+  assert.equal(url.searchParams.get('owner'), 'S1');
+  const warehouse =
+    url.searchParams.get('warehouseCodes') ??
+    url.searchParams.get('warehouseCode') ??
+    url.searchParams.get('warehouse');
+  const product =
+    url.searchParams.get('productCode') ?? url.searchParams.get('product');
+  assert.equal(warehouse, 'W1');
+  assert.equal(product, 'P1');
+
+  const evidence = stockLedgerEvidenceHref(
+    '/stock/journal?warehouseCode=W1&warehouseCodes=W1&ownerCode=S1&owner=S1&productCode=P1',
+  );
+  const evidenceUrl = new URL(evidence, 'http://localhost');
+  assert.equal(evidenceUrl.pathname, '/reports/stock-ledger');
+  assert.equal(evidenceUrl.searchParams.get('owner'), 'S1');
+  const evidenceWarehouse =
+    evidenceUrl.searchParams.get('warehouseCodes') ??
+    evidenceUrl.searchParams.get('warehouseCode') ??
+    evidenceUrl.searchParams.get('warehouse');
+  const evidenceProduct =
+    evidenceUrl.searchParams.get('productCode') ?? evidenceUrl.searchParams.get('product');
+  assert.equal(evidenceWarehouse, 'W1');
+  assert.equal(evidenceProduct, 'P1');
+  assert.equal(evidenceUrl.searchParams.get('ownerCode'), null);
+});
