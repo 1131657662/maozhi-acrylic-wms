@@ -1,6 +1,6 @@
-# P18 / P19 二次专项整改（P20）· 验收方案（Wave 1 后端 + Wave 2 Web 已实现 / 未验收）
+# P18 / P19 二次专项整改（P20）· 验收方案（Wave 1/2 已实现 + Wave 3 进行中 / 未验收）
 
-> **状态（2026-12-16 Wave 0 r4 + Wave 1 后端 + Wave 2 Web）：本文件是 P20 的验收方案，不是验收记录；**Wave 1 后端（T2/T4）与 Wave 2 Web（T3/T5）已实现并通过 T7 独立验证/T8 代码评审（P20-25/P20-26）；P20 未验收、未视觉复检、未组级 L3；Wave 3–5 未实施**；Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`），L1/L2/L3 未运行；build 成功不等于功能/视觉/L3 验收。T7/T8/T9 已对 Wave 0 r3 完成复评 pass（报告路径 `.local/evidence/p20-wave0/review-T7.md`、`review-T8.md`、`review-T9.md`，由审阅人写入）；本 r4 为用户 2026-12-16 回写（V08 A、S02/S07/N10、旧参、密度、复评状态）；Wave 1 后端实现/验证/评审状态见 P20-25，Wave 2 Web 见 P20-26，未验收。** 本文件按 [P20_SPEC.md](P20_SPEC.md) 与 [DECISION_LOG.md](DECISION_LOG.md) P20-1…P20-26 预先定义验收矩阵、证据与门禁；Wave 1/2 已实现，其余条目为「未实施/未验收」，**不写任何验收通过结论**。
+> **状态（2026-12-16 Wave 0 r4 + Wave 1 后端 + Wave 2 Web）：本文件是 P20 的验收方案，不是验收记录；**Wave 1 后端（T2/T4）与 Wave 2 Web（T3/T5）已实现并通过 T7 独立验证/T8 代码评审（P20-25/P20-26）；P20 未验收、未视觉复检、未组级 L3；Wave 3 已按 P20-28 启动（T6R/T5/T7/T8/T9，未完成）；Wave 4–5 未实施**；Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`），L1/L2/L3 未运行；build 成功不等于功能/视觉/L3 验收。T7/T8/T9 已对 Wave 0 r3 完成复评 pass（报告路径 `.local/evidence/p20-wave0/review-T7.md`、`review-T8.md`、`review-T9.md`，由审阅人写入）；本 r4 为用户 2026-12-16 回写（V08 A、S02/S07/N10、旧参、密度、复评状态）；Wave 1 后端实现/验证/评审状态见 P20-25，Wave 2 Web 见 P20-26，未验收。** 本文件按 [P20_SPEC.md](P20_SPEC.md) 与 [DECISION_LOG.md](DECISION_LOG.md) P20-1…P20-28 预先定义验收矩阵、证据与门禁；Wave 1/2 已实现、Wave 3 进行中，其余条目为「未实施/未验收」，**不写任何验收通过结论**。
 >
 > 基线：`master@73dd6d86`；分支 `codex/p20-p18p19-rectification`；迁移 120 文件（最新 `060_display_scheme`）；页面计数 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表**。依据：`.local/evidence/p18-p19-audit-73dd6d86/PHASE1_REPORT.md`、`P20_SPEC`、`REPORTS_PAGE_SPEC` §0.12、`P18_SPEC` §11、`P19_SPEC` §10、`STOCK_PAGE_SPEC`/`STOCK_GROUP_V2_SPEC` P20 段、`TEAM_TEST_GOVERNANCE` §25。
 >
@@ -12,7 +12,7 @@
 |---|---|---|
 | 规格/台账 | **Wave 0 定稿 r4 + Wave 1/2 实现/评审记录（P20-24…P20-26）** | T7/T8/T9 已对 Wave 0 r3 复评 pass；P20-24 为 Wave 1 review 的 as-of/N07/N08 澄清；P20-25 记录 Wave 1 后端；P20-26 记录 Wave 2 Web；Wave 1 报告 `.local/evidence/p20-wave1/`，Wave 2 报告 `.local/evidence/p20-wave2/`（T7 t54、T8 t46/t48/t52、T6R 预研）；r4 为用户 2026-12-16 回写；视觉/收口未完成 |
 | 功能（S/R/N/V） | **Wave 1 后端 + Wave 2 Web 已实现；视觉/验收未完成** | Wave 1 T2/T4 后端（P20-25）与 Wave 2 T3/T5 Web（S01–S10/N07–N10、R01–R10、R05/N11/N13–N17；P20-26）已实现，T7/T8 pass；V01–V13 视觉、V08 A、V09 完整视觉、T9 19 页与最终验收未完成；**V08 用户 2026-12-16 已确认方案 A（P20-21），待 Wave 3 实施**；N06 保留规则补验收覆盖，不作待修缺陷；**R05 新口径：明细保留撤销筛选/旧 URL，流水不新增撤销筛选，明细→流水链接按规则禁用/去 reversal+提示，旧流水 URL 规范化**；保留 correction 正向回归；**S02 客户图拦截；S07/N10 服从 S01 完整精确身份；N07/N08/N13 已冻结** |
-| 视觉/设计复评 | **未实施 / 未视觉复评** | 19 页三方同数据证据/必测状态待采集；无五类标记最终结论；**T9 已对 Wave 0 r3 规格/验收方案复评 pass（见规格/台账行与报告路径），但不代表 19 页实现视觉验收通过**；不得写 aligned/pass |
+| 视觉/设计复评 | **Wave 3 进行中 / 未视觉复评** | Wave 3 T6R 实施/T5 N12 精度/T9 独立复评按 P20-28 执行；19 页三方同数据证据/必测状态待采集；T9 报告 `.local/p20-visual-audit.md` 与 HTML 对照报告 `.local/evidence/p20-wave3-visual/index.html`；未完成前不得写 aligned/pass/验收通过 |
 | 测试（L0–L3） | **L0/build/定向 API+Web 单测+受影响 E2E 通过；L2/L3 未执行** | Wave 1 定向 API 35/35+库存 14/14；Wave 2 T7 t54：preflight/build exit 0、Web 单测 16/16、14 spec 受影响 E2E 141/141；未跑完整 test/完整 E2E，L2/L3 未执行；Wave 0 只改 docs；**Wave 0 纯文档批 L0/build 已由队长在 r2 后补跑成功（证据：`.local/p20-wave0-ledger.md`、`.local/evidence/p18-p19-audit-73dd6d86/p20-wave0-preflight3.log`、`p20-wave0-build3.log`、`p20-wave0-check-result.txt`：`PREFLIGHT_OK=True BUILD_OK=True`）**；T1 未运行；L1/L2/L3 未运行、L3 未执行；**build/L0 成功仅说明静态预检与 Web 构建通过，不写成功能/视觉/L3/验收通过** |
 | 证据 | **Wave 1/2 后端/Web 证据已采；19 页未采** | Wave 1 证据 `.local/evidence/p20-wave1/`；Wave 2 证据 `.local/evidence/p20-wave2/`（T7 t54、T8、T6R 计划、失败/首跑原始证据）；隔离合成数据、19 页三方图、必测状态、量测/字号对比、失败冻结待 Wave 3；不写「证据齐全」 |
 | 组级 L3 | **未执行** | 仅在最终候选 SHA（含累计代码 + closeout docs）上由 T10/治理指定执行者执行；**P19 FL-09 例外不自动延续**；候选内 closeout 文档先标 L3 未执行，L3 数字/结论只落 `.local/p20-test-ledger.md` 与用户报告（默认不回写仓库、不追加提交） |
@@ -78,7 +78,7 @@
 | N09 | 客户图 selected/list 保留 layer/derived 来源条件；清单出图重核；`layer=aggregate` 不丢层；图像接口 cellsMeta/missing 语义完整；不支持组合显式阻止/提示 | 库存 API/单测 + 客户图/清单 E2E | 未实施/未验收 |
 | N10 | 只看已选保留原 split/选择身份与完整精确底层身份，**不得聚合、不得混入未选批次/等级/桶/层**；已选栏/表格/勾选一致 | 库存 Web 单测 + E2E | 未实施/未验收 |
 | N11 | 盘点差异表头排序 `sortBy+sortDirection` 与差异方向 `direction=all\|surplus\|shortage` 分离；点击表头排序后顺序/URL/回显/后续筛选一致；补组合测试 | 报表 API/契约/单测 + 差异 E2E | 未实施/未验收 |
-| N12 | 页面/导出统一单位、精度、对齐与主副次序；克数/吨单位、周转次数、库龄覆盖率等格式断言；与 V09 一致 | 报表单测 + 导出/页面格式断言 | 未实施/未验收 |
+| N12 | **P20-27 用户确认**：库存重量 4 位小数吨；包数/件数整数；单件重量 1 位小数 kg；**周转次数 4 位小数**（KPI 与表格/导出/REPORT_SPEC §6 一致）；周转天数 1 位小数；百分比/覆盖率/准确率 1 位小数；KPI/表格/合计/图表/Tooltip/详情/导出统一；全精度计算、最终展示格式化；未知/不可验证/不适用/真实零分别表达；右对齐/单位明确；不改 API/库存计算规则 | 报表单测 + 导出/页面/图表/Tooltip 格式断言 + T9 | 未实施/未验收（用户已确认口径） |
 | N13 | **已冻结（P20-20）**：目标 schema 支持 `asOf` 的报表间链接/下钻保留并加入白名单（`reportLink/reportDrilldown/reportFilters`），目标 schema 契约测试；目标不接受 `asOf` 的固定快照下钻/跳转入口（如库存查询、入库/出库详情等）隐藏或禁用并明确说明，不得静默回当前快照；用户须显式清除 `asOf`/切换当前快照后再操作；清除 `asOf` 恢复普通链接；旧 URL 不回归；分支判据：支持目标保留且返回同快照、不支持目标不生成静默跳转且有说明、清除 asOf 后普通链接恢复、生成参数均可被目标 schema 解析 | 报表契约/单测 + 下钻 E2E | 未实施/未验收（冻结） |
 | N14 | 周转趋势点下钻保留目标支持的 `category`；不向 URL 写目标不支持的内部参数 | 报表单测 + 下钻 E2E | 未实施/未验收 |
 | N15 | 统一 facet count 语义或文案说明（仓库 count 商品数 vs 行数）；相关分析显示与说明一致 | 报表 API/单测 + 页面验收 | 未实施/未验收 |
@@ -97,7 +97,7 @@
 | V06 | 盘点/循环详情合并状态条/重复说明、压缩 KPI/Alert、导出进更多；1280 连续录入不受阻；不删能力/不缩字号 | 1440/1280 截图 + 连续录入 E2E + T9 | 未实施/未验收 |
 | V07 | 隔离合成 **≥7 行**盘点差异数据复测 1440/1280 首屏容量 ≥7/≥4、列宽/固定列/不截断；记录样本条件；当前 1/2 行不得宣称达标；**不得靠缩字号/删列达成** | 隔离 ≥7 行数据 + 1440/1280 截图 + T9 | 未实施/未验收（待补） |
 | V08 | **用户 2026-12-16 已确认方案 A（P20-21；仅六张报表，严格不扩展到其他列表；`/statements` 不新增保存视图入口）**；按 `P20_SPEC` §2.6 仅六张报表视图工具条实施紧凑「视图 ▾」入口，保留全部 P10 功能、当前视图及默认视图可见状态、键盘、默认视图优先级、key/schema；保留保存/重命名/设为默认/删除/失效回落/清除默认；验收覆盖全部 P10 功能与旧测试、键盘/焦点/可访问性、1440/1280 首行高度与首屏行数、受影响六张报表页三方证据；P18-15/A-01 历史验收不改写，仅六张报表现有偏差实现后由 P20 取代 | 方案 A 已确认（P20-21）；Wave 3 实施后验收 | 方案已确认 A（待 Wave 3 实施；未实施/未验收） |
-| V09 | 已登记后实施：查询页保留包数/重量分列并统一单位/精度/对齐/列顺序（包→吨、包整数、吨四位、右对齐、单位明确）；详情/KPI 吨主包副；页面/列设置/导出/合计一致；**汇总 KPI/表格单位与对齐同受 V09 约束**；不改数值/不缩字号 | 1440/1280 截图 + 格式/列设置/导出断言 + T9 | 未实施/未验收（已登记） |
+| V09 | **P20-27 用户确认**：查询页保留包数→重量（吨）独立列、单位/精度/右对齐/列设置/导出/合计一致；详情/KPI 吨主包副；**库存盘点/循环盘点净差异 KPI、详情警告/缺口/待发依据缺失（含 gapQuantity/pendingEvidenceMissing）全部吨主包副**；件重桶层吨主、件数辅，区分包/件；盈亏/正负/数值正确；盲盘未揭示前隐藏差异；不改盘点录入顺序/业务逻辑；不改数值/API/库存规则；不缩字号 | 1440/1280 截图 + 格式/列设置/导出断言 + 盘点/循环详情证据 + T9 | Wave 3 进行中/未验收 |
 | V10 | 按 P20_SPEC §2.7 V10 组件矩阵与 §4.2 必测状态逐项验收：主/次/危险按钮、空/加载/失败/禁用/未知、勾选位移、抽屉/弹窗、键盘/焦点/返回、保存视图/危险确认；不以有按钮/测试通过替代 | 组件矩阵逐项证据 + 1440/1280 截图 + E2E + T9/T7 | 未实施/未验收 |
 | V11 | 只看已选列集/范围/合计与普通视图一致（干净 profile 复核列设置影响）；与 S07/S09 联动，已选按底层身份去重 | E2E + 单测 + 1440/1280 截图 | 未实施/未验收 |
 | V12 | 按 P20_SPEC §2.8 A1–A10 逐项验证：焦点环、Tab 顺序、焦点陷阱/Esc、图标可访问名、对比度 token、焦点归还、KPI aria-label、图表键盘替代；与 N17 联动 | 无障碍/键盘 E2E + 明细分项记录 + T9/T7 | 未实施/未验收 |
@@ -179,7 +179,7 @@
 
 **findings 严重度映射**：`blocker`/`high` 未关闭一律阻断 L3/验收；`medium` 未关闭默认阻断；`low` 可在不影响功能/视觉/可访问性/数据正确性且不属 open 部分实现/未实现/与业务规则冲突时登记为 residual（理由/后续安排）；**任何 open 部分实现/未实现/与业务规则冲突均默认阻断，不因 low 放宽，除非用户明确批准并登记可接受例外**；`principle gap` 始终阻断（除用户批准并登记 residual）；`acceptable deviation` 须理由+影响，不阻断；`needs_revision`/`reject` 必须修复复验。例外批准须写入 `DECISION_LOG` 新编号与 `P20_ACCEPTANCE`，不得口头/默认代替。
 
-**T9 报告模板（`.local/p20-visual-audit.md`，不进 Git）**：① 元数据：候选/基线 SHA、分支、日期、隔离库/数据快照 ID/hash、浏览器+版本、zoom/DPR/主题/语言/侧栏/字体/滚动/视口、条件偏差；② 19 页逐页矩阵：页面、原型来源/能否同数据（是/否+原因）、整改前/后证据路径、默认/空/加载/失败/禁用/未知/权限、页面专属状态/抽屉/弹窗/危险确认、键盘/焦点/返回、首屏行数（两种视口实测/门槛）、字号前后对比、五类标记、设计判定（aligned/acceptable deviation/principle gap）、findings（id/severity/status/requiredFix）、结论；③ 可访问性 A1–A10 逐页结果/证据；④ 汇总：五类标记计数、findings 汇总/未关闭、例外/待补验收、T9 verdict（pass/needs_revision/reject）；⑤ 证据索引。仓库内 `P20_ACCEPTANCE` 只登记结论与指针，不复制 `.local` 全量内容。T9 报告缺项/未逐页逐状态记录不得作为复用/通过依据。
+**T9 报告模板（`.local/p20-visual-audit.md` 与本地 HTML 对照报告 `.local/evidence/p20-wave3-visual/index.html`，均不进 Git）**：HTML 报告按页面组织，支持 1440×960/1280×800 切换、查看原图、原型/整改前/整改后与整改说明；① 元数据：候选/基线 SHA、分支、日期、隔离库/数据快照 ID/hash、浏览器+版本、zoom/DPR/主题/语言/侧栏/字体/滚动/视口、条件偏差；② 19 页逐页矩阵：页面、原型来源/能否同数据（是/否+原因）、整改前/后证据路径、默认/空/加载/失败/禁用/未知/权限、页面专属状态/抽屉/弹窗/危险确认、键盘/焦点/返回、首屏行数（两种视口实测/门槛）、字号前后对比、五类标记、设计判定（aligned/acceptable deviation/principle gap）、findings（id/severity/status/requiredFix）、结论；③ 可访问性 A1–A10 逐页结果/证据；④ 汇总：五类标记计数、findings 汇总/未关闭、例外/待补验收、T9 verdict（pass/needs_revision/reject）；⑤ 证据索引。仓库内 `P20_ACCEPTANCE` 只登记结论与指针，不复制 `.local` 全量内容。T9 报告缺项/未逐页逐状态记录不得作为复用/通过依据。
 
 ### 4.4 V10 组件矩阵的执行
 
