@@ -251,12 +251,15 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 |---|---|---|
 | `GET /api/v1/web/lists/inbound` | 行 `containerNo` 已有（017），无结构变化 | 新增查询参数 `containerNo`（§7）；keyword 扩展 |
 | `GET /api/v1/web/lists/outbound` | 行新增 `trips[]`、`tripVehicleSummary`、`tripContainerSummary`；行 `containerNo`、`vehicleNo` 仍为表头计划/当前值（兼容旧消费者） | `trips[]` 为**该单全部趟次**（按 `tripNo` 升序，含 `loading/weight_pending/confirmed/cancelled`），每项结构化对象 `{tripNo, status, vehicleNo, containerNo}`；不用平行数组、不只取最后一趟；按页批量查询，禁止 N+1；`p51Ready` 为门，`p61Ready` 决定选不选柜号 |
-| `GET /api/v1/outbound/{id}/trips`、`/{tripId}` | `tripSchema` 增 `containerNo: string \| null`（旧/旧库缺省 null） | 趟次当前/历史直接可显示；`current` 同 schema |
-| `GET /api/v1/outbound/{id}/shipments` | `items[]` 增 `containerNo`（该趟实际柜号，来自 trips join） | 顶层字段不变；历史/旧库 null；`items[].vehicleNo` 仍为发货记录实际车号 |
+| `GET /api/v1/outbound/{id}/trips`（列表） | **顶层新增只读 `containerReady: boolean`（default false）**；`items[]` 的 `tripSchema` 增 `containerNo: string \| null`（旧/旧库缺省 null） | `containerReady` = `p61Ready(db)`：新库 061 true、旧库 060 false；未 053 仍既有 409；旧响应缺字段 default false；只读能力标志，不代表写权限 |
+| `GET /api/v1/outbound/{id}/trips/{tripId}` | `tripSchema` 增 `containerNo: string \| null`（旧/旧库缺省 null） | 趟次当前/历史直接可显示；`current` 同 schema；`containerReady` 仅在列表顶层返回，不在此单趟响应 |
+| `GET /api/v1/outbound/{id}/shipments` | `items[]` 增 `containerNo`（该趟实际柜号，来自 trips join）；**顶层新增只读 `containerReady: boolean`（default false）** | `containerReady` = `tripReady && p61Ready`：新库 061 true；旧库 060/未 053 false；旧响应缺字段 default false；历史/旧库 `containerNo` null；`items[].vehicleNo` 仍为发货记录实际车号；只读能力标志，其他顶层字段语义不变 |
 | `GET /api/v1/outbound/trip-summaries` | **不扩展、不依赖** | 仍只提供 `currentTrip/lastTrip/tripCount/nextTripNo` 给状态 chip；不得用作多趟柜号/完整查看来源（R-15） |
 | `GET /api/v1/outbound/{id}/trips/vehicle-changes` | 不变（只车号） | 旧趟完整信息由 `/trips` 读取 |
 | `GET /api/v1/outbound/:id` | 无结构变化（`containerNo` 仍计划柜号） | 多趟由 Web 调 `/outbound/{id}/trips`（已有） |
 | 报表明细/月单/工作清单/库存/看板 | **不改** | 报表明细仍映射表头 `container_no`（出库=计划柜号）；R-13 仅登记，不扩范围 |
+
+**`containerReady` 只读能力标志（T8 t20 F-01；T2 t14 增补）**：`TripList.containerReady`（`GET /outbound/{id}/trips` 顶层）与 `ShipmentList.containerReady`（`GET /outbound/{id}/shipments` 顶层）为只读布尔；新库 061 true；060 旧库两者均 false；未 053 `/trips` 仍既有 409、`/shipments` false；旧响应缺字段由 Zod `default(false)` 解析。**不是可写能力或权限标志，不参与筛选/排序/导出/审计/库存，不新增路由/写链。** Web 消费点：确认弹窗/`ShipmentEntry` 使用 `useShipments` 的 `data.containerReady`（当前趟/历史相关使用 `useTrips` 的 `data.containerReady`）；为 false 时首趟不预填计划柜号、默认空、空提交成功，显式非空仍由服务端 409 `SCHEMA_NOT_MIGRATED`；为 true 时按 §3.2/§5.4 首趟默认。**不改变 §5.4/C-05 旧库首趟不预填口径。**
 
 **`trips[]` 的组装**：`listWebOutbound` 在 `readPage` 后按页内单据 id 批量取一趟（`ORDER BY order_id,trip_no`），按 `order_id` 分桶附加到行；不通过 JOIN 趟次表扩展主查询（避免行倍增/错配）；快照分页/`rowToken`/`viewToken` 机制不变，`trips[]` 参与行内容/令牌。`trips[]` 返回该单全部趟次，不因 `containerNo` 搜索命中某趟而被裁剪（摘要/完整查看仍展示全单）。
 
@@ -264,12 +267,12 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 
 | 文件 | 增量 | 说明 |
 |---|---|---|
-| `src/outbound-trips.ts` | 新增/复用 `containerNo` 字段（`z.string().trim().max(64).nullable().optional()`）；`tripStartInputSchema`、`tripSaveInputSchema`、`tripVehicleInputSchema` 各加可选 `containerNo`；`tripSaveInputSchema` 的 `lines` 改可缺省（出现时仍 `min(1)`）并 refine 至少 lines/containerNo 之一，`status` 需同时有 lines；`tripSchema` 加 `containerNo: z.string().nullable().default(null)`；新增 `outboundTripBriefSchema = z.strictObject({ tripNo, status, vehicleNo, containerNo })` 及类型；共享摘要/导出格式化 helper（见下） | `tripStartInputSchema` 首趟缺省语义由服务端按 §3.2；`tripSchema.default(null)` 让旧响应/旧库解析安全。命名最终以实现/评审为准，字段语义以本表为准 |
-| `src/outbound-shipments.ts` | `shipmentInputSchema` 加可选 `containerNo`；`shipmentSchema` 加 `containerNo: z.string().nullable().default(null)`（来自 trips join） | `shipmentPlanSchema.plan.containerNo` 已有，保持；`shipmentListSchema` 顶层不变 |
+| `src/outbound-trips.ts` | 新增/复用 `containerNo` 字段（`z.string().trim().max(64).nullable().optional()`）；`tripStartInputSchema`、`tripSaveInputSchema`、`tripVehicleInputSchema` 各加可选 `containerNo`；`tripSaveInputSchema` 的 `lines` 改可缺省（出现时仍 `min(1)`）并 refine 至少 lines/containerNo 之一，`status` 需同时有 lines；`tripSchema` 加 `containerNo: z.string().nullable().default(null)`；**`tripListSchema` 顶层加 `containerReady: z.boolean().default(false)`（只读能力标志；旧响应缺字段兼容 false）**；新增 `outboundTripBriefSchema = z.strictObject({ tripNo, status, vehicleNo, containerNo })` 及类型；共享摘要/导出格式化 helper（见下） | `tripStartInputSchema` 首趟缺省语义由服务端按 §3.2；`tripSchema.default(null)` 让旧响应/旧库解析安全；`containerReady` 只读、不进入写输入/权限/筛选/排序/导出/审计。命名最终以实现/评审为准，字段语义以本表为准 |
+| `src/outbound-shipments.ts` | `shipmentInputSchema` 加可选 `containerNo`；`shipmentSchema` 加 `containerNo: z.string().nullable().default(null)`（来自 trips join）；**`shipmentListSchema` 顶层加 `containerReady: z.boolean().default(false)`** | `shipmentPlanSchema.plan.containerNo` 已有，保持；**更正（T8 t20 F-01）：原「`shipmentListSchema` 顶层不变」不再成立——新增只读 `containerReady`（旧响应缺字段兼容 false）；需求原文保留，以本表为准** |
 | `src/web-list-query.ts` | `webInboundQuerySchema`、`webOutboundQuerySchema` 各加可选 `containerNo: text`（`z.string().trim().max(200).default('')`，沿用现有 `text`） | 旧参数/旧默认不变；strict 仍拒绝未知参数 |
 | `src/web-list.ts` | `webOutboundRowSchema`（strict）加 `trips: z.array(outboundTripBriefSchema).default([])`、`tripVehicleSummary: z.string().nullable().default(null)`、`tripContainerSummary: z.string().nullable().default(null)`；`containerNo` 仍为计划值 | 新字段必须同时加 strict schema；旧 mock/旧响应缺字段时可按默认兼容解析（真实新服务端必须返回）；API/Web/契约同版本发布 |
 | `src/list-display.ts` | `listFields.inbound` 在 `vehicleNo` 后加 `containerNo`（标签`柜号`，Excel 列宽用现有默认约 24，**不写 160**）；`listFields.outbound` 的 `vehicleNo` 标签改`车号`，其后加 `containerNo`；`listCellText` 对 `containerNo` 空值返回 `—`（其他字段仍按既有 `-`）；出库多趟/柜号/车号显示文本由共享 helper 提供 | `ListField.width` 是 Excel 列宽，不是屏幕 px；屏幕列宽 140/160 在页面列定义，不混用。标签/顺序/字段 key 冻结 |
-| `src/report-fields.ts` | `report-details` 的 `vehicleNo` 标签 `车牌`→`车号`（仅 D7 拟纳入） | 不改报表查询/数据/统计口径；如用户不纳入，仅此项回退 |
+| `src/report-fields.ts` | `report-details` 的 `vehicleNo` 标签 `车牌`→`车号`（D7 已确认纳入） | 不改报表查询/数据/统计口径 |
 | `src/audit-registry.ts` | `outbound.plan.create/update`、`outbound.trip.open/draft/vehicle-change` 的 fields 增 `containerNo`/`oldContainerNo`；`outbound.confirm` 增 `tripContainerNo` | 只影响审计摘要展示；不新增动作；`confirm` 的 `after.containerNo` 仍为计划柜号 |
 | `src/document-types.ts` | 无变化（`DOCUMENT_EXTRA_LIMITS.containerNo=64`、文案已有） | — |
 
@@ -379,7 +382,7 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 | 旧库（`p61Ready=false`），无论是否已有趟次/计划柜号是否非空 | **不应用计划默认；默认空**；可空保存/确认成功（趟次柜号 NULL）；仅显式输入非空柜号时返回 409 迁移提示（不静默丢、不预填计划值） |
 
 - 防残留：确认弹窗/表单可能被复用（Modal 未 `destroyOnHidden`、`initialValues` 只在首次挂载生效）；必须在打开、切换 `tripId`/趟次/关闭重开时重置/重挂载表单，确保第 2 趟以后不残留第 1 趟柜号，取消/409 保留本次输入。具体实现（key reset 或显式 setFieldsValue）由实现/评审决定，行为必须满足。
-- **旧库弹窗**：`p61Ready=false` 时首趟也不预填计划柜号；默认空，允许空提交；不得因为计划柜号非空而显示会被 409 拒绝的预填值。若用户显式输入非空则确认返回 409 并保留输入、提示迁移原因。
+- **旧库弹窗**：`p61Ready=false` 时首趟也不预填计划柜号；默认空，允许空提交；不得因为计划柜号非空而显示会被 409 拒绝的预填值。**Web 以 `useShipments`/`useTrips` 的 `data.containerReady=false` 判定旧库（§4.5）；`containerReady=true` 才按首趟默认预填。若用户显式输入非空则确认返回 409 并保留输入、提示迁移原因。**
 - 提交：`ShipmentInput` 增加 `containerNo`（trim/空→null）；确认/草稿保存请求按当前上下文带 `containerNo`；`tripId` 仍按既有显式/活动/自动规则传递；提交锁、同键重试、409 刷新保留、失败保留输入、不可遮罩关闭等既有规则不变。`confirm` 失败（含 `TRIP_VEHICLE_MISMATCH`、旧库 409、422）不得静默丢柜号输入；提示中文错误。
 - 确认前上下文：可在既有标题/摘要区显示本次车号/柜号只读上下文（如已有空间；不新增主操作、不改变 840px 确认弹窗结构；若加宽需实测 1280 不溢出）；不得遮挡逐行实发表/差异。
 - 权限：operator/admin 按既有确认权限；无新增权限门槛。
@@ -657,6 +660,7 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
     - 列表/列相关 spec（`inbound-list*`、`outbound-list`、`b6b-resizable-columns`、`list-column-fixing`、`list-default-view`、`list-row-number`、`list-ux-a-*`、`list-preview`、`web-lists`、`web-list-states`）同步新列/多趟展示/旧偏好 seed（D-03/D-04/UP）；`web-list-preferences` 改「车号」并补旧偏好自动补列；`list-column-settings.test.ts:18` 改相对顺序。
 - **视觉**：1440×960/1280×800 真实构建截图；表单（三张）、列表（两页 + Popover）、预览、详情、确认弹窗、发货记录、趟次历史、筛选/导出关键态；存 `.local/evidence/p21-*/`，不进 Git。
 - **键盘验证边界**：沿用 P20 T12-F-04 裁决②（`DECISION_LOG` P20-35 / `P20_ACCEPTANCE` T12-F-04）——**P21 不新增专门键盘 E2E**；由非实现者（T7/T9 或合同指定）用一次性只读 probe + 手动键盘步骤逐项记录 A1–A10 适用项；既有键盘/焦点 E2E 保留回归；若实施/评审要求新增键盘 E2E，须用户/队长批准并登记原因。
+- **证据日志退出码（T8 t20 F-02）**：L0/L1/L2/L3、定向测试、迁移演练与评审/验证日志必须显式记录 `exit_code`（0/非 0）；仅有 pass/fail 计数、报告声明或工具输出不足以作为收口证据；失败日志必须冻结并保留。
 - **不跑**：本 requirements 阶段不运行任何测试/构建/迁移；不得写「已通过」。
 
 ### 9.3 建议实施波次（P21 已确认；按派发合同执行）
@@ -748,6 +752,8 @@ inbound_receipts.container_no VARCHAR(64) NULL  -- 既有（017），一单一�
 - `docs/INBOUND_OUTBOUND_LIST_REDESIGN.md`：顶部加 P21 指针（历史文档不重写旧正文）；标志旧柜号/车牌段按 P21 仅作历史参考。
 - `docs/TEAM_TEST_GOVERNANCE.md`：§26 加 2026-12-17 用户调整注记（P20 组合范围调整为 P20+P21，资料与配置组/系统管理组不纳入）；§27「P21 发布单元」自 2026-12-17 生效（P21-20 组合 L3 与提前授权、主/目录分别、失败重跑、FL 例外、候选冻结、合并审批）；不改变既有 L0–L3 定义；不自动沿用 P20-33 原组合范围/既有 FL 例外。
 - `.local/evidence/p21-requirements/`：T1 报告 `spec-report.md`、`spec-revision.md`（round 1）、`spec-revision-r2.md`（round 2 低风险收口）、`confirmation-2026-12-17.md`（本轮确认登记）；评审证据 `review-t7.md`、`review-t8.md`（round 1）、`review-t7-r2.md`、`review-t8-r2.md`、`review-t8-r3.md`（round 2/窄复核）。**`.local` 不进 Git；评审 pass 仅为 requirements 文档评审，不代表实现完成或验收/L3 通过；D1–D7 已于 2026-12-17 按建议确认；P20+P21 组合 L3 用户已提前授权；验收仍待实现后执行。**
+
+- 实施期评审依据：`.local/evidence/p21/t8/review-t14.md`（T8 t20；F-01 `containerReady` 契约、F-02 日志 `exit_code`）；本文件 §4.5/§4.6/§9.2 已同步；不改变 §5.4/C-05 旧库首趟不预填口径。
 
 **不改（历史结论）**：`P18_ACCEPTANCE`/`P19_ACCEPTANCE`/`P20_ACCEPTANCE` 历史验收结论、P20 已执行 L3/评审/视觉记录不改写；`P20_SPEC`/`P20_ACCEPTANCE` 仅按 P21-20 更新当前 L3/组合候选状态并保留 P20-33 原文与调整注记；`docs/api` 生成物（实施阶段再生成）；`DOMAIN_RULES`（如无冲突无需改；本批规则不改变总纲）；页面计数；P20 库存筛选/报表规格的现状；车辆档案/导入模板的「车牌」术语。
 
