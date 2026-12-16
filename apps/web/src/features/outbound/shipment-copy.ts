@@ -129,6 +129,7 @@ export const shipmentCopy = {
   loadingError: '发货信息加载失败',
   confirmTripsLoading: '趟次信息加载中，暂不能确认发货。',
   confirmTripsFailed: '趟次信息读取失败，暂不能确认发货，请重试。',
+  schemaNotMigratedHint: '请先完成数据库迁移后重试；当前输入已保留。',
   batch: (seq: number) => `第 ${seq} 次发货`,
   notice: (seq: number) => `确认后将扣减库存并生成第 ${seq} 次发货记录。`,
   quantity: (packages: number, grams: number) => `${packages} 包 / ${tonnes(grams)} 吨`,

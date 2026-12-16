@@ -6,6 +6,7 @@ import { RequestError } from '../../../components/RequestError';
 import { P51_UI, p51Copy as text } from './copy';
 import { useCancelTrip, useChangeTripVehicle } from './use-trips';
 import { ContainerNoField } from '../../inbound/container-field';
+import { SchemaNotMigratedAlert, schemaNotMigratedMessage } from '../schema-migration-error';
 
 interface Version {
   revision: number;
@@ -25,6 +26,7 @@ export function ChangeVehicleDialog({ open, orderId, trip, version, close }: Bas
   const [form] = Form.useForm<{ vehicleNo: string; containerNo?: string; reason?: string }>();
   const lock = useSubmitLock();
   const change = useChangeTripVehicle(orderId, trip.id);
+  const migrationError = schemaNotMigratedMessage(change.error);
   async function submit() {
     try {
       const values = await form.validateFields();
@@ -76,7 +78,11 @@ export function ChangeVehicleDialog({ open, orderId, trip, version, close }: Bas
           <Input placeholder={text.vehicleReasonPlaceholder} maxLength={P51_UI.reasonMax} />
         </Form.Item>
       </Form>
-      {change.error && <RequestError error={change.error} />}
+      {migrationError ? (
+        <SchemaNotMigratedAlert error={change.error} />
+      ) : (
+        change.error && <RequestError error={change.error} />
+      )}
     </Modal>
   );
 }

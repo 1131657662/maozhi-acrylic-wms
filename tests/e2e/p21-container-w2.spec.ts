@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import ExcelJS from 'exceljs';
 import { detailSchema, listFields, tripListSchema } from '@wms/contracts';
 import { test } from './list-test';
@@ -8,6 +9,8 @@ import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { inputShipment } from './shipment-ui-helpers';
 import { p51Db, p51Get, p51Order, p51Send } from './p5-1-helpers';
 import { columnMetrics } from './column-helpers';
+
+mkdirSync('.local/evidence/p21/t3/visual-fix', { recursive: true });
 
 test.beforeAll(async () => {
   const db = e2eDatabase();
@@ -508,4 +511,180 @@ test('P21 旧库 containerReady=false：确认弹窗不预填计划，空提交�
     db.get('SELECT container_no FROM outbound_trips WHERE order_id=? AND trip_no=1', [order.id]),
   );
   expect(stored?.container_no ?? null).toBeNull();
+});
+
+test('P21 视觉 F-01：1280 详情摘要 ≤90（20 字符柜号 / 多趟摘要），1440 不回退', async ({ page }) => {
+  test.setTimeout(180000);
+  const marker = `P21F01-${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+  const containerNo = `${marker}-0001`; // 20 字符
+  expect(containerNo).toHaveLength(20);
+  const inboundId = randomUUID();
+  const db = e2eDatabase();
+  try {
+    await db.run(
+      `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,owner_code,legacy_supplier_code,warehouse_code,owner_name_snapshot,warehouse_name_snapshot,vehicle_no,container_no,business_date,created_by,created_at)
+       VALUES(?,?,'pending','pending','DEMO-SUPPLIER','DEMO-SUPPLIER','DEMO-WH','宁波中交进出口有限公司','编号迁移014冒烟仓库','苏F52601',?, '2026-12-17','owner',UTC_TIMESTAMP(3))`,
+      [inboundId, `P21F01-IN-${marker}`, containerNo],
+    );
+  } finally {
+    await db.close();
+  }
+  await page.goto(`/inbound/${inboundId}`);
+  const inboundFacts = page.getByRole('region', { name: '关键信息' });
+  await expect(inboundFacts.getByText(containerNo, { exact: true })).toBeVisible();
+  const measured: Record<string, number> = {};
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await expect(inboundFacts).toBeVisible();
+    console.log(
+      'P21_F01_INBOUND',
+      width,
+      JSON.stringify(
+        await inboundFacts.evaluate((element) => {
+          const dl = element.querySelector('dl')!;
+          return {
+            height: element.getBoundingClientRect().height,
+            width: element.getBoundingClientRect().width,
+            gap: getComputedStyle(dl).columnGap,
+            items: Array.from(dl.children).map((item) => {
+              const dd = item.querySelector('dd')!;
+              return {
+                label: item.querySelector('dt')?.textContent,
+                itemW: Math.round(item.getBoundingClientRect().width * 10) / 10,
+                ddW: Math.round(dd.getBoundingClientRect().width * 10) / 10,
+                ddH: Math.round(dd.getBoundingClientRect().height * 10) / 10,
+                gap: getComputedStyle(item).gap,
+              };
+            }),
+          };
+        }),
+      ),
+    );
+    const height = await inboundFacts.evaluate((element) => element.getBoundingClientRect().height);
+    expect(height, `inbound ${width}`).toBeLessThanOrEqual(90);
+    measured[`inbound-${width}`] = height;
+    if (width === 1280) {
+      const ellipsis = inboundFacts.locator('.ellipsis').filter({ hasText: containerNo });
+      await expect(ellipsis).toHaveCount(1);
+      await ellipsis.focus();
+      await expect(page.getByRole('tooltip')).toHaveText(containerNo);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    } else {
+      await expect(inboundFacts.locator('.ellipsis').filter({ hasText: containerNo })).toHaveCount(0);
+    }
+    await page.screenshot({
+      path: `.local/evidence/p21/t3/visual-fix/inbound-${width}.png`,
+      animations: 'disabled',
+    });
+  }
+
+  const vehicleBase = `P21F9-${randomUUID().replace(/-/g, '').slice(0, 6)}`; // 摘要约 19 字符
+  const order = await createOrder(page, 'P21 F01 多趟', '苏F52601', `${marker}-PLAN`);
+  await addTrip(order.id, 1, 'confirmed', `${vehicleBase}-V1`, `${marker}-C1`);
+  await addTrip(order.id, 2, 'confirmed', `${vehicleBase}-V2`, `${marker}-C1`);
+  const vehicleSummary = `${vehicleBase}-V1 等2辆`;
+  expect(vehicleSummary.length).toBeGreaterThanOrEqual(19);
+  await page.goto(`/outbound/${order.id}`);
+  const outboundFacts = page.getByRole('region', { name: '关键信息' });
+  await expect(outboundFacts.getByText(vehicleSummary, { exact: true })).toBeVisible();
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+    await expect(outboundFacts).toBeVisible();
+    console.log(
+      'P21_F01_OUTBOUND',
+      width,
+      JSON.stringify(
+        await outboundFacts.evaluate((element) => {
+          const dl = element.querySelector('dl')!;
+          return {
+            height: element.getBoundingClientRect().height,
+            width: element.getBoundingClientRect().width,
+            gap: getComputedStyle(dl).columnGap,
+            items: Array.from(dl.children).map((item) => {
+              const dd = item.querySelector('dd')!;
+              return {
+                label: item.querySelector('dt')?.textContent,
+                itemW: Math.round(item.getBoundingClientRect().width * 10) / 10,
+                ddW: Math.round(dd.getBoundingClientRect().width * 10) / 10,
+                ddH: Math.round(dd.getBoundingClientRect().height * 10) / 10,
+                gap: getComputedStyle(item).gap,
+              };
+            }),
+          };
+        }),
+      ),
+    );
+    const height = await outboundFacts.evaluate((element) => element.getBoundingClientRect().height);
+    expect(height, `outbound ${width}`).toBeLessThanOrEqual(90);
+    measured[`outbound-${width}`] = height;
+    if (width === 1280) {
+      const ellipsis = outboundFacts.locator('.ellipsis').filter({ hasText: vehicleSummary });
+      await expect(ellipsis).toHaveCount(1);
+      await ellipsis.focus();
+      await expect(page.getByRole('tooltip')).toHaveText(vehicleSummary);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    } else {
+      await expect(outboundFacts.locator('.ellipsis').filter({ hasText: vehicleSummary })).toHaveCount(0);
+    }
+    await page.screenshot({
+      path: `.local/evidence/p21/t3/visual-fix/outbound-${width}.png`,
+      animations: 'disabled',
+    });
+  }
+  console.log('P21_F01_GEOMETRY', JSON.stringify(measured));
+});
+
+test('P21 视觉 F-02：旧库显式非空 409 显示迁移原因、保留输入与弹窗，可重试', async ({ page }) => {
+  test.setTimeout(120000);
+  const marker = `P21MIG-${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+  const order = await createOrder(page, 'P21 旧库迁移提示', '苏F52701', `${marker}-PLAN`);
+  const migrationMessage = '当前数据库未应用 061，趟次柜号暂不可用；请先完成迁移';
+  await page.route(`**/api/v1/outbound/${order.id}/trips`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, containerReady: false } } });
+  });
+  const posts: Array<Record<string, unknown>> = [];
+  await page.route(`**/api/v1/outbound/${order.id}/shipments`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
+    posts.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'SCHEMA_NOT_MIGRATED',
+        message: migrationMessage,
+        data: null,
+        traceId: 'p21-old-db',
+      }),
+    });
+  });
+  await page.goto(`/outbound/${order.id}`);
+  await inputShipment(page, 8, '2.4');
+  await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const container = dialog.getByLabel('柜号（选填）', { exact: true });
+  await expect(container).toHaveValue('');
+  await container.fill('KEEP-ME-061');
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  const migrationError = dialog.getByTestId('schema-not-migrated-error');
+  await expect(migrationError).toBeVisible();
+  await expect(migrationError).toContainText(migrationMessage);
+  await expect(migrationError).toContainText('当前输入已保留');
+  await expect(dialog.getByText('该单据已被修改，请刷新后重试')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(container).toHaveValue('KEEP-ME-061');
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.containerNo).toBe('KEEP-ME-061');
+  // 错误可重试：再次点击确认仍携带保留输入。
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  await expect.poll(() => posts.length).toBe(2);
+  await expect(container).toHaveValue('KEEP-ME-061');
+  expect(posts[1]?.containerNo).toBe('KEEP-ME-061');
+  await expect(migrationError).toBeVisible();
 });

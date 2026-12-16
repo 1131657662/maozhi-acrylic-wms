@@ -94,7 +94,16 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
   const info = page.locator('.object-information');
   await expect(info).not.toHaveAttribute('open', '');
   await info.locator('summary').click();
+  // P21：空柜号在单据信息定向显示 —；其他缺失字段仍按既有规则显示「未记录」（展开全部可见）。
+  await expect(
+    info
+      .locator('dl > div')
+      .filter({ has: page.locator('dt', { hasText: /^柜号$/ }) })
+      .locator('dd'),
+  ).toHaveText('—');
+  await info.getByRole('button', { name: '展开全部', exact: true }).click();
   await expect(info.getByText('未记录', { exact: true }).first()).toBeVisible();
+  await info.getByRole('button', { name: '收起', exact: true }).click();
   const heights = await info.locator('dl > div').evaluateAll((items) => {
     const cols = new Map<number, number[]>();
     for (const item of items) {

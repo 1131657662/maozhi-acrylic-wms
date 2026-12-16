@@ -7,6 +7,7 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { useFormErrors } from '../../components/use-form-errors';
 import { RequestError } from '../../components/RequestError';
 import { ActualConfirmContent } from './actual-confirm-content';
+import { SchemaNotMigratedAlert, schemaNotMigratedMessage } from './schema-migration-error';
 import { useConfirm } from './use-confirm';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 
@@ -86,7 +87,9 @@ export function ShipmentDialog({
   const lock = useSubmitLock();
   const { mutateAsync: confirm, error: confirmError, reset } = useConfirm(saved);
   useFormErrors(confirmError, form);
-  const bucketConflict = hasBuckets && confirmError instanceof ApiError && confirmError.status === 409;
+  const migrationError = schemaNotMigratedMessage(confirmError);
+  const bucketConflict =
+    !migrationError && hasBuckets && confirmError instanceof ApiError && confirmError.status === 409;
   const rows = errorLines(confirmError);
   const apiError = confirmError instanceof ApiError ? confirmError : undefined;
   async function submit() {
@@ -150,7 +153,9 @@ export function ShipmentDialog({
           confirmBlock={confirmBlock}
           subtitle={subtitle}
         />
-        {bucketConflict ? (
+        {migrationError ? (
+          <SchemaNotMigratedAlert error={confirmError} />
+        ) : bucketConflict ? (
           <Alert
             type="warning"
             showIcon

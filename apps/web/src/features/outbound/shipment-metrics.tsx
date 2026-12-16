@@ -1,6 +1,6 @@
 import { summarizeOutboundTrips, type OutboundTripBrief, type ShipmentList } from '@wms/contracts';
 import { Button, Typography } from 'antd';
-import { OverflowText } from '../../components/OverflowText';
+import { FactValue, useCompactFacts } from '../inbound/fact-value';
 import { outboundListCopy } from './list-copy';
 import { objectCopy as t } from './object-copy';
 import type { OutboundDocument } from './object-header';
@@ -24,13 +24,8 @@ type Props = {
  * P15-RV-01：补货主与收货人（与预览一致），摘要沿用 object-facts-grid 一行等宽、值换行不省略；
  * 只有极长值（>WRAP_MAX_CHARS）才退回单行省略 + 悬停/键盘查看，避免单个值把首屏摘要撑高。
  */
-const WRAP_MAX_CHARS = 40;
-
-function FactValue({ value }: { value: string }) {
-  return value.length > WRAP_MAX_CHARS ? <OverflowText text={value} /> : value;
-}
-
 export function ShipmentMetrics({ data, order, trips, tripsError, onRetryTrips, error, onRetry }: Props) {
+  const compact = useCompactFacts();
   const summary = trips === undefined ? null : summarizeOutboundTrips(trips);
   const vehicleText = summary
     ? summary.hasEffectiveTrips
@@ -74,7 +69,7 @@ export function ShipmentMetrics({ data, order, trips, tripsError, onRetryTrips, 
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>
-                  <FactValue value={value} />
+                  <FactValue value={value} compact={compact} />
                 </dd>
               </div>
             ),
