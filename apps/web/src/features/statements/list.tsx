@@ -24,6 +24,7 @@ import { usePrintStatement, useStatementCoverage, useStatements } from './keys';
 import { statementColumns } from './list-columns';
 import { StatementOwnerFilter } from './owner-filter';
 import { StatementPrintModal } from './print';
+import { useFocusReturn } from '../stock/use-focus-return';
 import './statements.css';
 import '../../styles/p20-visual.css';
 
@@ -63,6 +64,7 @@ export function StatementList() {
   const [printed, setPrinted] = useState<StatementPrintResult | null>(null);
   const [generating, setGenerating] = useState(false);
   const generateTrigger = useRef<HTMLElement | null>(null);
+  const printFocus = useFocusReturn<HTMLElement>();
   const openGenerate = (trigger: HTMLElement) => {
     generateTrigger.current = trigger;
     setGenerating(true);
@@ -114,6 +116,7 @@ export function StatementList() {
   }
 
   async function reprint(row: StatementSummary) {
+    printFocus.rememberActive();
     try {
       setPrinted(await print.mutateAsync(row.statementId));
     } catch (error) {
@@ -281,7 +284,15 @@ export function StatementList() {
           onView={(id) => navigate(`/statements/${id}`)}
         />
       ) : null}
-      {printed ? <StatementPrintModal result={printed} onClose={() => setPrinted(null)} /> : null}
+      {printed ? (
+        <StatementPrintModal
+          result={printed}
+          onClose={() => {
+            setPrinted(null);
+            printFocus.returnFocus();
+          }}
+        />
+      ) : null}
       {print.error ? <StatementError error={print.error} title={t.print.failed} /> : null}
     </PageContainer>
   );

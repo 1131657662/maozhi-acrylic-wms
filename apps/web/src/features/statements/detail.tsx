@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useNavigate, useParams } from '@umijs/max';
 import {
@@ -28,6 +28,7 @@ import {
 } from '@wms/contracts';
 import { EmptyState, StatusTag } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
+import { useFocusReturn } from '../stock/use-focus-return';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { spacing, fontSize } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
@@ -52,6 +53,11 @@ export function StatementDetailPage() {
   const { owners } = useOwnerDirectory();
   const [printed, setPrinted] = useState<StatementPrintResult | null>(null);
   const [correcting, setCorrecting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const openingOverlay = useRef(false);
+  const printFocus = useFocusReturn<HTMLButtonElement>();
+  const moreFocus = useFocusReturn<HTMLButtonElement>();
   const [direction, setDirection] = useState<DirectionFilter>('all');
   const detail = query.data;
 
@@ -119,7 +125,14 @@ export function StatementDetailPage() {
               onChange={(statementId) => navigate(`/statements/${statementId}`)}
             />
           ) : null}
-          <Button type="primary" loading={print.isPending} onClick={() => void reprint()}>
+          <Button
+            type="primary"
+            loading={print.isPending}
+            onClick={(event) => {
+              printFocus.remember(event.currentTarget);
+              void reprint();
+            }}
+          >
             {t.reprint}
           </Button>
           {admin ? (
@@ -127,18 +140,46 @@ export function StatementDetailPage() {
               <span>
                 <Dropdown
                   trigger={['click']}
+                  open={moreOpen}
+                  onOpenChange={(next) => {
+                    if (next) moreFocus.remember(moreRef.current);
+                    setMoreOpen(next);
+                    if (!next) {
+                      if (!openingOverlay.current) moreFocus.returnFocus();
+                      openingOverlay.current = false;
+                    }
+                  }}
                   menu={{
                     items: [
                       {
                         key: 'correction',
                         disabled: ownerInactive,
                         label: <span data-testid="statement-correction-action">{t.correctionForm.trigger}</span>,
-                        onClick: () => setCorrecting(true),
+                        onClick: () => {
+                          openingOverlay.current = true;
+                          setMoreOpen(false);
+                          moreFocus.remember(moreRef.current);
+                          setCorrecting(true);
+                        },
                       },
                     ],
+                    onKeyDown: (event) => {
+                      if (event.key !== 'Escape') return;
+                      event.stopPropagation();
+                      setMoreOpen(false);
+                      moreFocus.returnFocus();
+                    },
                   }}
                 >
-                  <Button data-testid="statement-more-actions">{t.detail.moreActions}</Button>
+                  <Button
+                    ref={moreRef}
+                    data-testid="statement-more-actions"
+                    aria-haspopup="menu"
+                    aria-expanded={moreOpen}
+                    onClick={() => moreFocus.remember(moreRef.current)}
+                  >
+                    {t.detail.moreActions}
+                  </Button>
                 </Dropdown>
               </span>
             </Tooltip>
@@ -262,12 +303,23 @@ export function StatementDetailPage() {
           />
         ) : null}
       </div>
-      {printed ? <StatementPrintModal result={printed} onClose={() => setPrinted(null)} /> : null}
+      {printed ? (
+        <StatementPrintModal
+          result={printed}
+          onClose={() => {
+            setPrinted(null);
+            printFocus.returnFocus();
+          }}
+        />
+      ) : null}
       {correcting ? (
         <StatementCorrectionModal
           open
           detail={detail}
-          onClose={() => setCorrecting(false)}
+          onClose={() => {
+            setCorrecting(false);
+            moreFocus.returnFocus();
+          }}
           onGenerated={(statementId) => navigate(`/statements/${statementId}`)}
         />
       ) : null}

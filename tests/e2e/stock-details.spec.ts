@@ -239,6 +239,19 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
 
   if (detail.warehouses.length > 0) {
     await expect(page.getByTestId('product-warehouse-more').first()).toBeVisible();
+    // P20 U-01-07：商品详情行「更多 → 调整库存」需打开 AdjustmentDrawer（不得出现数据异常），Esc 回焦 rowMore。
+    const productMore = page.getByTestId('product-warehouse-more').first();
+    await productMore.focus();
+    await page.keyboard.press('Enter');
+    const adjustItem = page.getByRole('menuitem', { name: '调整库存', exact: true });
+    await expect(adjustItem).toBeVisible();
+    await adjustItem.click();
+    const adjustDrawer = page.locator('.ant-drawer-open').filter({ hasText: '库存调整' });
+    await expect(adjustDrawer).toBeVisible();
+    await expect(page.getByText('数据异常，已记录', { exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(adjustDrawer).toHaveCount(0);
+    await expect(productMore).toBeFocused();
     const warehouseLink = page.getByTestId('product-warehouse-table').locator('tbody tr[data-row-key] a').first();
     await warehouseLink.click();
     await expect(page).toHaveURL(/\/stock\/warehouses\/.+\?product=/);

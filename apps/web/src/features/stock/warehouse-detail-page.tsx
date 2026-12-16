@@ -24,6 +24,7 @@ import { useStockWarehouseDetail } from './use-stock-detail';
 import { WarehouseDetailFilters } from './warehouse-detail-filters';
 import { WarehouseDetailKpi } from './warehouse-detail-kpi';
 import { WarehouseDetailTable } from './warehouse-detail-table';
+import { useFocusReturn } from './use-focus-return';
 
 export function WarehouseDetailPage() {
   const { token } = theme.useToken();
@@ -35,6 +36,7 @@ export function WarehouseDetailPage() {
   const query = useStockWarehouseDetail(code, params);
   const admin = useIsAdmin();
   const [adjust, setAdjust] = useState<WebStockQueryRow | null>(null);
+  const adjustFocus = useFocusReturn<HTMLElement>();
   const [rough, setRough] = useState<RoughLocationTarget | null>(null);
   const data = query.data;
   const notFound = query.error instanceof ApiError && query.error.status === 404;
@@ -182,7 +184,10 @@ export function WarehouseDetailPage() {
                   params={params}
                   admin={admin}
                   change={change}
-                  onAdjust={setAdjust}
+                  onAdjust={(row, trigger) => {
+                    adjustFocus.remember(trigger);
+                    setAdjust(row);
+                  }}
                   onRetryCounts={() => void query.refetch()}
                   onRough={(row) =>
                     setRough({
@@ -229,7 +234,15 @@ export function WarehouseDetailPage() {
           )}
         </div>
       )}
-      {adjust && <AdjustmentDrawer row={adjust} onClose={() => setAdjust(null)} />}
+      {adjust && (
+        <AdjustmentDrawer
+          row={adjust}
+          onClose={() => {
+            setAdjust(null);
+            adjustFocus.returnFocus();
+          }}
+        />
+      )}
       {rough && <RoughLocationDrawer target={rough} onClose={() => setRough(null)} />}
     </StockDetailShell>
   );

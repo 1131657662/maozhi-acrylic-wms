@@ -57,6 +57,7 @@ export function ReportMoreFilters({
   aging,
   derived,
   stockSummary,
+  warehousesOnly = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -65,11 +66,13 @@ export function ReportMoreFilters({
   aging?: boolean;
   derived?: boolean;
   stockSummary?: boolean;
+  /** P20 Wave 5：仅仓库多选（盘点差异页无 movement/type/band 维度）。 */
+  warehousesOnly?: boolean;
 }) {
   const { token } = theme.useToken();
   // R06：汇总不消费方向/类型，更多筛选只保仓库（facets 的 movements/types 为空且不展示空候选/库值）。
   const groups = dimensions.filter(
-    ([dimension]) => !(derived || stockSummary) || dimension === 'warehouses',
+    ([dimension]) => !(derived || stockSummary || warehousesOnly) || dimension === 'warehouses',
   );
   const change = (field: string, values: string[]) =>
     state.change({ [field]: values.join(','), ...(field === 'movements' ? { movement: '' } : {}), page: '1' });

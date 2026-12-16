@@ -44,7 +44,7 @@ export function AsOfExportActions({
   /** D3 严格：关闭单家预览后，再次主导出先重开范围预览确认。 */
   requireReconfirm: boolean;
   blockedReason?: string;
-  openDialog: () => void;
+  openDialog: (trigger?: HTMLElement) => void;
   onStale: () => void;
 }) {
   const mutation = useAsOfExport();
@@ -64,7 +64,11 @@ export function AsOfExportActions({
   const disabledReason =
     reason ?? (tooLarge ? asOfCopy.disabledReason.tooLarge : empty ? asOfCopy.disabledReason.noRows : undefined);
   const previewButton = (
-    <Button onClick={openDialog} data-testid="as-of-export-preview-open" disabled={Boolean(blockedReason)}>
+    <Button
+      onClick={(event) => openDialog(event.currentTarget)}
+      data-testid="as-of-export-preview-open"
+      disabled={Boolean(blockedReason)}
+    >
       {asOfCopy.exportAction.preview}
     </Button>
   );
@@ -75,8 +79,8 @@ export function AsOfExportActions({
       data-testid="as-of-export-primary"
       loading={mutation.isPending}
       disabled={disabled}
-      onClick={() => {
-        if (rangeChanged || requireReconfirm || !preview) return openDialog();
+      onClick={(event) => {
+        if (rangeChanged || requireReconfirm || !preview) return openDialog(event.currentTarget);
         mutation.mutate(
           { params, format: 'xlsx', layout: 'reconciliation', versionToken: preview.versionToken },
           { onError },

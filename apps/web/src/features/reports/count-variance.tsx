@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   QueryFilter,
@@ -6,9 +6,9 @@ import {
   ProFormText,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { Segmented } from 'antd';
+import { Button, Segmented } from 'antd';
 import { AuditOutlined } from '@ant-design/icons';
-import type { ReportCountVarianceRow } from '@wms/contracts';
+import type { ReportCountVarianceRow, ReportFacets } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import type { ListViewModel } from '../../components/BusinessList/use-list-views';
@@ -31,6 +31,9 @@ import { useReportState } from './use-report-state';
 import { reportInteractionCopy as interactionCopy } from './interaction-copy';
 import { formatPercentRatio } from './report-kpi-format';
 import { ReportViewMenu } from './report-view-menu';
+import { ReportMoreFilters } from './visual-filters';
+import { reportInteractionCopy } from './interaction-copy';
+import { useFocusReturn } from '../stock/use-focus-return';
 
 const DIRECTIONS = ['all', 'surplus', 'shortage'] as const;
 const SORT_LABELS: Record<string, string> = {
@@ -43,9 +46,11 @@ const SORT_LABELS: Record<string, string> = {
 function VarianceFilters({
   state,
   views,
+  facets,
 }: {
   state: ReturnType<typeof useListState>;
   views?: ListViewModel;
+  facets?: ReportFacets;
 }) {
   const form = useRef<ProFormInstance | undefined>(undefined),
     defaults = countVarianceDefaults(),
@@ -53,6 +58,12 @@ function VarianceFilters({
     direction = (DIRECTIONS as readonly string[]).includes(String(state.params.direction))
       ? state.params.direction!
       : 'all';
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreFocus = useFocusReturn<HTMLButtonElement>();
+  const closeMore = () => {
+    setMoreOpen(false);
+    moreFocus.returnFocus();
+  };
   return (
     <>
       <div
@@ -111,7 +122,21 @@ function VarianceFilters({
         dateFormatter="string"
         searchText={businessCopy.reportsFilterSubmit}
         resetText={chartCopy.reset}
-        submitter={{ submitButtonProps: { type: 'default' } }}
+        submitter={{
+          submitButtonProps: { type: 'default' },
+          render: (_, dom) => [
+            <Button
+              key="variance-more-filters"
+              onClick={(event) => {
+                moreFocus.remember(event.currentTarget);
+                setMoreOpen(true);
+              }}
+            >
+              {reportInteractionCopy.drawer}
+            </Button>,
+            ...dom,
+          ],
+        }}
         onReset={() =>
           state.searchFor({
             ...defaults,
@@ -155,6 +180,13 @@ function VarianceFilters({
           placeholder={businessCopy.reportsNameOrCode}
         />
       </QueryFilter>
+      <ReportMoreFilters
+        open={moreOpen}
+        onClose={closeMore}
+        state={state}
+        facets={facets}
+        warehousesOnly
+      />
     </>
   );
 }
@@ -241,7 +273,7 @@ export function ReportCountVariance() {
           </div>
         ),
       }}
-      filters={(views) => <VarianceFilters state={state} views={views} />}
+      filters={(views) => <VarianceFilters state={state} views={views} facets={query.data?.facets} />}
       beforeResults={
         <ReportContextBar
           view={snapshot}

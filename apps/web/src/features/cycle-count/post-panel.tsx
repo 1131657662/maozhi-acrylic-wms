@@ -5,9 +5,15 @@ import { RequestError } from '../../components/RequestError';
 import { cycleCountKeys } from './keys';
 import { PostCycleCountDrawer } from './post-drawer';
 import { cyclePageCopy as copy } from './copy';
+import { useFocusReturn } from '../stock/use-focus-return';
 
 export function CycleCountPostPanel({ id, label = copy.post }: { id: string; label?: string }) {
   const [open, setOpen] = useState(false);
+  const focus = useFocusReturn<HTMLButtonElement>();
+  const close = () => {
+    setOpen(false);
+    focus.returnFocus();
+  };
   const { data: preview, isFetching, error, refetch } = useQuery({
     ...cycleCountKeys.preview(id),
     enabled: false,
@@ -18,13 +24,20 @@ export function CycleCountPostPanel({ id, label = copy.post }: { id: string; lab
   }
   return (
     <>
-      <Button type="primary" loading={isFetching} onClick={() => void show()}>
+      <Button
+        type="primary"
+        loading={isFetching}
+        onClick={(event) => {
+          focus.remember(event.currentTarget);
+          void show();
+        }}
+      >
         {label}
       </Button>
       {error && (
         <RequestError type="error" error={error} description="预览未载入，未执行回写。请重试。" />
       )}
-      {open && preview && <PostCycleCountDrawer initial={preview} onClose={() => setOpen(false)} />}
+      {open && preview && <PostCycleCountDrawer initial={preview} onClose={close} />}
     </>
   );
 }

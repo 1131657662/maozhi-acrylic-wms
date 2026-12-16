@@ -25,6 +25,7 @@ import {
 import { LedgerChips } from './query-chips';
 import { LedgerTable } from './table';
 import { VoidExceptionPackageDrawer } from './void-drawer';
+import { useFocusReturn } from '../stock/use-focus-return';
 import './ledger.css';
 
 const TAB_ITEMS = [
@@ -36,6 +37,8 @@ const TAB_ITEMS = [
 export function ExceptionPackageList() {
   const [search, setSearch] = useSearchParams();
   const [creating, setCreating] = useState(false);
+  const createFocus = useFocusReturn<HTMLElement>();
+  const voidFocus = useFocusReturn<HTMLElement>();
   const [advanced, setAdvanced] = useState(false);
   const [voiding, setVoiding] = useState<ExceptionPackageRow | null>(null);
   const state = readLedger(search);
@@ -55,6 +58,18 @@ export function ExceptionPackageList() {
 
   const change = (values: Record<string, string | undefined>) => setSearch(patchLedger(search, values));
   const clear = () => setSearch(defaultLedgerSearch(undefined, { tab: state.tab, pageSize: state.pageSize }));
+  const openCreate = (trigger?: HTMLElement) => {
+    createFocus.remember(trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+    setCreating(true);
+  };
+  const closeCreate = () => {
+    setCreating(false);
+    createFocus.returnFocus();
+  };
+  const closeVoid = () => {
+    setVoiding(null);
+    voidFocus.returnFocus();
+  };
   const resetFilters = () => clear();
   const viewAllTime = () => change({ dateFrom: '', dateTo: '', page: '1' });
   const changeTab = (key: string) => change({ status: key === 'all' ? undefined : key, page: '1' });
@@ -79,7 +94,7 @@ export function ExceptionPackageList() {
       icon={<WarningOutlined />}
       description={copy.description}
       actions={
-        <Button type="primary" data-testid="exception-create" onClick={() => setCreating(true)}>
+        <Button type="primary" data-testid="exception-create" onClick={(event) => openCreate(event.currentTarget)}>
           {copy.create}
         </Button>
       }
@@ -137,16 +152,21 @@ export function ExceptionPackageList() {
               state={state}
               canVoid={admin}
               emptyText={
-                <LedgerEmpty state={state} create={() => setCreating(true)} viewAllTime={viewAllTime} clear={clear} />
+                <LedgerEmpty state={state} create={() => openCreate()} viewAllTime={viewAllTime} clear={clear} />
               }
-              onVoid={setVoiding}
+              onVoid={(row, trigger) => {
+                voidFocus.remember(
+                  trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+                );
+                setVoiding(row);
+              }}
               change={change}
             />
           </>
         )}
         <LedgerAdvancedFilters open={advanced} state={state} close={() => setAdvanced(false)} apply={applyAdvanced} />
-        {creating && <CreateExceptionPackageDrawer onClose={() => setCreating(false)} />}
-        {voiding && <VoidExceptionPackageDrawer row={voiding} onClose={() => setVoiding(null)} />}
+        {creating && <CreateExceptionPackageDrawer onClose={closeCreate} />}
+        {voiding && <VoidExceptionPackageDrawer row={voiding} onClose={closeVoid} />}
       </div>
     </PageShell>
   );

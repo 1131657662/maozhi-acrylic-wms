@@ -22,6 +22,7 @@ import { cycleCountKeys } from './keys';
 import { CycleCountKpi } from './kpi';
 import { CycleCountLines } from './lines';
 import { CycleCountActionBar } from './action-bar';
+import { useFocusReturn } from '../stock/use-focus-return';
 import { VoidCycleCountDrawer } from './void-drawer';
 import { cyclePageCopy as copy } from './copy';
 import './cycle-counts.css';
@@ -82,6 +83,7 @@ export function CycleCountDetail() {
   const query = useQuery(cycleCountKeys.detail(id));
   const row = query.data;
   const [voiding, setVoiding] = useState(false);
+  const voidFocus = useFocusReturn<HTMLElement>();
   const errorInfo = query.error ? friendlyError(query.error) : undefined;
   const notFound = query.error instanceof ApiError && query.error.status === 404;
   const migrated = errorInfo?.serverMessage.includes('049') ?? false;
@@ -173,8 +175,24 @@ export function CycleCountDetail() {
             ]}
           />
           <ObjectAuditTimeline kind="cycle-count" id={id} />
-          {counting && <CycleCountActionBar row={row} onVoid={() => setVoiding(true)} />}
-          {voiding && <VoidCycleCountDrawer row={row} onClose={() => setVoiding(false)} />}
+          {counting && (
+            <CycleCountActionBar
+              row={row}
+              onVoid={(trigger) => {
+                voidFocus.remember(trigger);
+                setVoiding(true);
+              }}
+            />
+          )}
+          {voiding && (
+            <VoidCycleCountDrawer
+              row={row}
+              onClose={() => {
+                setVoiding(false);
+                voidFocus.returnFocus();
+              }}
+            />
+          )}
         </div>
       )}
     </PageContainer>

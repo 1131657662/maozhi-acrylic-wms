@@ -14,7 +14,7 @@ export function LedgerTable(props: {
   state: LedgerState;
   canVoid: boolean;
   emptyText: ReactNode;
-  onVoid: (row: ExceptionPackageRow) => void;
+  onVoid: (row: ExceptionPackageRow, trigger?: HTMLElement | null) => void;
   change: (values: Record<string, string | undefined>) => void;
 }) {
   const [expanded, setExpanded] = useState<Key[]>([]);

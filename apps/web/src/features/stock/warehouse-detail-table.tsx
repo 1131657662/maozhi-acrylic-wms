@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from '@umijs/max';
+import { useRef, useState } from 'react';
 import { Button, Dropdown, Pagination, Space, Table, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockWarehouseDetail } from '@wms/contracts';
@@ -10,6 +11,7 @@ import { countKnown, hasNextPage, pageLabel } from './detail-count-state';
 import { stockDetailCopy } from './stock-detail-copy';
 import { spacing } from '../../theme/design-tokens';
 import { internalDestination } from '../outbound/list-route';
+import { useFocusReturn } from './use-focus-return';
 
 type Row = StockWarehouseDetail['items'][number];
 
@@ -31,7 +33,7 @@ export function WarehouseDetailTable({
   params: WarehouseDetailParams;
   admin: boolean;
   change: (patch: Partial<WarehouseDetailParams>) => void;
-  onAdjust: (row: Row) => void;
+  onAdjust: (row: Row, trigger?: HTMLElement | null) => void;
   onRough: (row: Row) => void;
   onRetryCounts: () => void;
 }) {
@@ -155,21 +157,7 @@ export function WarehouseDetailTable({
                 <ListDetailLink to={productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)}>
                   {stockDetailCopy.table.detail}
                 </ListDetailLink>
-                {admin && (
-                  <Dropdown
-                    menu={{
-                      items: [
-                        { key: 'adjust', label: stockDetailCopy.adjust },
-                        { key: 'rough', label: stockDetailCopy.updateRough },
-                      ],
-                      onClick: ({ key }) => (key === 'adjust' ? onAdjust(row) : onRough(row)),
-                    }}
-                  >
-                    <Button type="link" size="small" data-testid="warehouse-row-more">
-                      {stockDetailCopy.table.more}
-                    </Button>
-                  </Dropdown>
-                )}
+                {admin && <WarehouseRowMore row={row} onAdjust={onAdjust} onRough={onRough} />}
               </Space>
             ),
           },
@@ -234,5 +222,64 @@ export function WarehouseDetailTable({
         </span>
       </div>
     </div>
+  );
+}
+
+function WarehouseRowMore({
+  row,
+  onAdjust,
+  onRough,
+}: {
+  row: Row;
+  onAdjust: (row: Row, trigger?: HTMLElement | null) => void;
+  onRough: (row: Row) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingOverlay = useRef(false);
+  const focus = useFocusReturn<HTMLButtonElement>();
+  return (
+    <Dropdown
+      trigger={['click']}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) focus.remember(trigger.current);
+        setOpen(next);
+        if (!next) {
+          if (!openingOverlay.current) focus.returnFocus();
+          openingOverlay.current = false;
+        }
+      }}
+      menu={{
+        items: [
+          { key: 'adjust', label: stockDetailCopy.adjust },
+          { key: 'rough', label: stockDetailCopy.updateRough },
+        ],
+        onClick: ({ key }) => {
+          openingOverlay.current = true;
+          setOpen(false);
+          if (key === 'adjust') onAdjust(row, trigger.current);
+          else onRough(row);
+        },
+        onKeyDown: (event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          setOpen(false);
+          focus.returnFocus();
+        },
+      }}
+    >
+      <Button
+        ref={trigger}
+        type="link"
+        size="small"
+        data-testid="warehouse-row-more"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => focus.remember(trigger.current)}
+      >
+        {stockDetailCopy.table.more}
+      </Button>
+    </Dropdown>
   );
 }

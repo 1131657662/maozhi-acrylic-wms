@@ -25,6 +25,7 @@ import { cycleCountKeys } from '../cycle-count/keys';
 import { stocktakePageCopy as copy } from './copy';
 import { StocktakeStartConfirm, type StocktakeStartSummary } from './create-confirm';
 import { useState } from 'react';
+import { useFocusReturn } from '../stock/use-focus-return';
 import './stocktake.css';
 
 type InventoryLayer = 'aggregate' | 'bucket';
@@ -33,6 +34,7 @@ export function StocktakeCreate() {
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [pending, setPending] = useState<CreateStocktake | null>(null);
+  const startReturn = useFocusReturn<HTMLElement>();
   const draft = useFormDraft(form, `stocktake`, 'new');
   const lock = useSubmitLock();
   const { mutateAsync: create, isPending: isCreating, error: createError } = useCreateStocktake();
@@ -121,12 +123,16 @@ export function StocktakeCreate() {
             onValuesChange={draft.change}
             onFinish={(values) => {
               // 唯一提交入口在「确认盘点范围」抽屉；表单只做校验并打开核对。
+              startReturn.remember(
+                document.getElementById('stocktake-start-review') ??
+                  (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+              );
               setPending(values);
             }}
             loading={lock.busy || isCreating}
             disabled={lock.busy || isCreating}
             submitter={{
-              submitButtonProps: { ...lock.button, disabled: lock.busy || isCreating || conflict },
+              submitButtonProps: { ...lock.button, id: 'stocktake-start-review', disabled: lock.busy || isCreating || conflict },
               resetButtonProps: false,
               searchConfig: { submitText: copy.create.submitReview },
             }}
@@ -262,6 +268,7 @@ export function StocktakeCreate() {
           onClose={() => {
             if (lock.busy || isCreating) return;
             setPending(null);
+            startReturn.returnFocus();
           }}
           onConfirm={() => void confirm()}
         />

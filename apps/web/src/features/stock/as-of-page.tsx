@@ -28,6 +28,7 @@ import { AsOfSummaryTable } from './as-of-table';
 import { AsOfGroupSummary } from './as-of-warehouse-totals';
 import { asOfCellsState } from './as-of-cells-state';
 import { useAsOfPreview, useStockAsOf } from './use-as-of';
+import { useFocusReturn } from './use-focus-return';
 import '../../styles/p20-visual.css';
 
 /**
@@ -48,6 +49,7 @@ export function StockAsOfPage() {
   const [stale, setStale] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
   const [reconfirm, setReconfirm] = useState(false);
+  const exportFocus = useFocusReturn<HTMLElement>();
   const query = useStockAsOf(params, !parsed.invalid);
   const preview = useAsOfPreview(
     { params, format: 'xlsx', layout: 'reconciliation' },
@@ -192,8 +194,10 @@ export function StockAsOfPage() {
             rangeChanged={requiresConfirm}
             requireReconfirm={reconfirm}
             blockedReason={blockedReason}
-            openDialog={() => {
-              if (!blockedReason) setDialog({});
+            openDialog={(trigger) => {
+              if (blockedReason) return;
+              exportFocus.remember(trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+              setDialog({});
             }}
             onStale={staleNow}
           />
@@ -408,6 +412,7 @@ export function StockAsOfPage() {
               pickOwner={(code) => patch({ owner: [code] })}
               exportOwner={(code, name) => {
                 if (blockedReason) return;
+                exportFocus.rememberActive();
                 setDialog({ owner: code, ownerName: name });
               }}
               pickWarehouse={(code) => patch({ warehouseCodes: [code] })}
@@ -478,6 +483,7 @@ export function StockAsOfPage() {
           onClose={(scope) => {
             setDialog(null);
             setReconfirm(scope.singleOwner);
+            exportFocus.returnFocus();
           }}
           onStale={staleNow}
         />
