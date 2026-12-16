@@ -7,7 +7,7 @@
 >
 > 关联：[FILTER_DEFAULT_REQUIREMENT.md](FILTER_DEFAULT_REQUIREMENT.md)（需求核查）、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §12/§14.15、[PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)「列表默认视图（P10）」、[DECISION_LOG.md](DECISION_LOG.md) P10-1…P10-14、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)「P10」、[PAGE_INVENTORY.md](PAGE_INVENTORY.md) P10 注、[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §20。
 
-> **2026-12-16 P21 修订指针（requirements/方案阶段，待用户确认；未开发）**：P21 在入/出库列表新增独立列 `containerNo`（并新增查询参数 `containerNo`），要求**已有保存列设置/默认视图自动补入新列并保留原设置**；补充规则见本文 §12 与 [`P21_SPEC.md`](P21_SPEC.md) §6.4。**不改 P10 的 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`/默认视图优先级/菜单动作/本地存储规则**；P10 历史结论保留。P21 未实现/未验收/未 L3。
+> **2026-12-16 P21 修订指针（2026-12-17 requirements 已确认；实现待开始；未开发）**：P21 在入/出库列表新增独立列 `containerNo`（并新增查询参数 `containerNo`），要求**已有保存列设置/默认视图自动补入新列并保留原设置**；补充规则见本文 §12 与 [`P21_SPEC.md`](P21_SPEC.md) §6.4。**不改 P10 的 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`/默认视图优先级/菜单动作/本地存储规则**；P10 历史结论保留。P21 未实现/未验收/未 L3；用户 2026-12-17 已确认 D1–D7 全部按建议；实现待开始。
 
 ---
 
@@ -374,7 +374,7 @@ onEnter:
 - 2026-12-10 P10 requirements 门禁通过（分支 `codex/p10-list-default-view`，基线 `master 6ade9c3b`）：把原“候选需求”升级为可执行规格——明确 10 页覆盖与不覆盖清单、每页一个显式默认、URL 优先与非筛选键、首次查询前应用且不改写 URL、退出默认态矩阵、菜单动作（含新增重命名）、顶部条与清除、停用仓库/货主忽略条件与无法识别回落、本地 key 与读写契约、无 API/迁移/权限/写链、38/14/22/7、P10 组级 L3/设计审计/closeout 冻结。只改文档，未写产品代码/测试/迁移，未合并/未 push。
 - 原候选需求（2026-12-10 之前，随 P10/P11 文档归集入 master）：一句需求、推荐范围、交互草案、存储草案、验收草案与“建议先观察两周”的发布节奏；其业务结论继续有效，已被上文细化取代的部分以本文件为准。
 
-## 12. P21 新列自动补入与旧视图兼容（2026-12-16，requirements/方案阶段，待用户确认；未开发）
+## 12. P21 新列自动补入与旧视图兼容（2026-12-17 requirements 已确认；实现待开始）
 
 > 依据 `P21_SPEC` §6.4 / `P21_ACCEPTANCE` §8；P21 在入库/出库列表新增 `containerNo` 列与查询条件，涉及“旧保存列设置/旧默认视图升级后自动补列并保留原设置”。**本节只增补列合并兼容规则；不改 P10 的 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`/默认视图优先级/菜单动作/存储/失效规则；P21 未实现/未验收/未 L3。**
 
@@ -389,4 +389,4 @@ onEnter:
 4. **默认值**：新列 default `show:true`、`fixed:undefined`（不强制冻结）、`width:160`、默认顺序车号后；若旧 saved 中已有该 key（升级后再保存/新用户）则按 saved 应用；旧 user 的宽度只读合并不会覆盖新列默认。
 5. **视图/URL 兼容**：旧保存视图/默认视图（`columns` 无 `containerNo`）应用后自动补新列并保留原列设置；旧筛选键不含 `containerNo` 仍有效；`KIND_KEYS.inbound/outbound` 增 `containerNo` 以接受含柜号筛选的新保存/默认视图；`viewToken`/schema 结构不变；旧 URL 无 `containerNo` 正常。
 6. **验证**：按 `P21_ACCEPTANCE` D-03/D-04/D-10/UP-01…UP-08 与 `P21_ACCEPTANCE` §8 验证入/出库旧偏好（完整 order、部分 order、仅宽度、重排/隐藏/固定车号）、旧保存视图、旧默认视图、旧 URL、重置列设置/宽度、保存新视图、服务端偏好读写与幂等；并回归 audit/stock/6 报表等其他 kind 的旧偏好列序/显示不变。单测覆盖 `mergeColumns` 的 `kind` 边界与旧偏好。旧 P10 验收（A1–A26）作为回归，不因 P21 改写其历史结论。
-7. **边界**：不改 `LIST_DEFAULT_VIEW` 的默认视图定义/10 页覆盖/URL 优先/首次查询前应用/失效规则；不新增筛选控件拖动手柄/筛选宽度偏好保存；不把列自动补入做成自动持久化；不要求用户重置；不新增 UI 库/字体。**P21 未实现/未验收/未 L3；用户确认后再开发。**
+7. **边界**：不改 `LIST_DEFAULT_VIEW` 的默认视图定义/10 页覆盖/URL 优先/首次查询前应用/失效规则；不新增筛选控件拖动手柄/筛选宽度偏好保存；不把列自动补入做成自动持久化；不要求用户重置；不新增 UI 库/字体。**P21 未实现/未验收/未 L3；用户 2026-12-17 已确认 D1–D7 与 P20+P21 组合 L3（P21-19/P21-20）；实现待开始。**

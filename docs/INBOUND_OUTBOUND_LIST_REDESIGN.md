@@ -5,7 +5,7 @@
 > 证据：`.local/evidence/inbound-list-b/`、`.local/evidence/outbound-list-b/`、当前代码 `apps/web/src/features/{inbound,outbound}/*`、`apps/web/src/components/BusinessList/*`、`docs/WEB_UX_SPEC.md`、`docs/PAGE_REDESIGN_SPEC.md`。旧截图里可能还有“供应商”旧词；当前代码已零供应商，缺陷以当前代码+新截图为准。
 > 团队记录卡与图片 manifest：[`INBOUND_OUTBOUND_TEAM_ALIGNMENT.md`](INBOUND_OUTBOUND_TEAM_ALIGNMENT.md)。
 
-> **2026-12-16 P21 指针（requirements/方案阶段，待用户确认；未开发）**：本文为 P8 阶段历史设计/审查记录；其中柜号在补充信息、车辆字段称「车牌」、列表无独立柜号列、导出完整字段等旧口径已被 P15/P20/P21 的生效规格部分取代。**当前入出库柜号/车号/列表列/多趟摘要+Popover/旧列设置自动补列/搜索/导出/预览/详情口径以 [`P21_SPEC.md`](P21_SPEC.md)、[`P21_ACCEPTANCE.md`](P21_ACCEPTANCE.md)、`WEB_UX_SPEC` §14.19、`PAGE_REDESIGN_SPEC` P21、`P15_SPEC` §10 为准**；本文历史正文保留不重写，不作为 P21 验收依据。P21 未实现/未验收/未 L3；计费/打印/完整更正留痕不做。
+> **2026-12-16 P21 指针（2026-12-17 已确认；实现待开始；未开发）**：本文为 P8 阶段历史设计/审查记录；其中柜号在补充信息、车辆字段称「车牌」、列表无独立柜号列、导出完整字段等旧口径已被 P15/P20/P21 的生效规格部分取代。**当前入出库柜号/车号/列表列/多趟摘要+Popover/旧列设置自动补列/搜索/导出/预览/详情口径以 [`P21_SPEC.md`](P21_SPEC.md)、[`P21_ACCEPTANCE.md`](P21_ACCEPTANCE.md)、`WEB_UX_SPEC` §14.19、`PAGE_REDESIGN_SPEC` P21、`P15_SPEC` §10 为准**；本文历史正文保留不重写，不作为 P21 验收依据。P21 未实现/未验收/未 L3；用户 2026-12-17 已确认 D1–D7 与 P20+P21 组合 L3；实现待开始；计费/打印/完整更正留痕不做。
 
 ---
 

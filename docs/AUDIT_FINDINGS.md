@@ -2,6 +2,8 @@
 
 ### P20 P18/P19 二次专项整改（Wave 7 收口，2026-12-16；T9 第 08 项 pass、W7-V03-01 closed、T113-F-01/T7-L2-F01 closed；T7 L2 pass、T8 终审 pass；**P20 未验收、P20 单独组级 L3 未执行（P20-33 延后组合候选）、未合并/未 push/未重建预览**）
 
+> **2026-12-17 用户调整（P21-20）**：P20 未执行 L3 与 P21 L3 在 **P20+P21 组合候选**（P21 最终候选 = `master@73dd6d86` + P20 累计代码 + P21 柜号实现/测试 + 全部 P20/P21 closeout docs）合并执行；资料与配置组/系统管理组未启动、不纳入；P20 单独 L3 仍未执行；P20/P21 均未验收。本段历史记录保留；P20-33 原组合范围注明被 P21-20 调整。
+
 P20（P18/P19 合并后二次专项整改，19 页）在分支 `codex/p20-p18p19-rectification`（基线 `master@73dd6d86`，Wave 7 最终 HEAD `182ae22b`，产品字节/dist `2a94d89b` 163 files/8,117,897 bytes）完成 Wave 0–7。本段登记 Wave 7 收口的 findings 与残余；更早 Wave 1–6 状态见 `P20_ACCEPTANCE` 与 `DECISION_LOG` P20-24…P20-31，历史 F-01…F-07/U-01…U-06 关闭/保留记录不改写。**无 open medium+ finding**；低残差保留不写成已修复；证据在 `.local/evidence/p20-wave7/`（不进 Git），汇总见 `P20_ACCEPTANCE` §11 与 `.local/p20-test-ledger.md`。
 
 | 编号 | 级别 | 问题 | 处理 / 归属 |
