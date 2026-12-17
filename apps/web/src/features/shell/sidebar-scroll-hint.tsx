@@ -3,7 +3,20 @@ import { ColumnHeightOutlined } from '@ant-design/icons';
 import { shellCopy } from './copy';
 
 /**
- * P22: the 208px sider menu scrolls inside ProLayout's `.ant-pro-sider-scroll` while the collapse
+ * The real ProLayout menu viewport is the nearest vertically scrollable ancestor of
+ * `.ant-pro-sider-menu` (an unclassed wrapper div inside `.ant-layout-sider-children`);
+ * relying on a generated wrapper class is not portable, so resolve it from the menu itself.
+ */
+function menuScrollerFor(menu: HTMLElement | null, sider: Element): HTMLElement | null {
+  for (let node = menu?.parentElement ?? null; node && sider.contains(node); node = node.parentElement) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return null;
+}
+
+/**
+ * P22: the 208px sider menu scrolls inside ProLayout's menu viewport while the collapse
  * control stays fixed in the footer. The thin scrollbar is easy to miss (and hidden under overlay
  * or headless scrollbar setups), so the fixed footer overlays a non-interactive hint on its free
  * right side only while more menu content is below. It never covers the menu, never shifts layout
@@ -15,7 +28,8 @@ export function SidebarScrollHint({ collapsed }: { collapsed?: boolean }) {
 
   useEffect(() => {
     const sider = anchor.current?.closest('aside.ant-layout-sider');
-    const scroller = sider?.querySelector<HTMLElement>('.ant-pro-sider-scroll');
+    const menu = sider?.querySelector<HTMLElement>('.ant-pro-sider-menu') ?? null;
+    const scroller = sider && menu ? menuScrollerFor(menu, sider) : null;
     if (!scroller) return;
     const measure = () => {
       const overflowing = scroller.scrollHeight > scroller.clientHeight + 1;

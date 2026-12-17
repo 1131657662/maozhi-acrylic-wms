@@ -255,7 +255,8 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async (
     await expect(hint).toHaveText('滚动查看');
     const footer = (await side(page).locator('.ant-pro-sider-footer').boundingBox())!;
     const scroller = side(page).locator('.ant-pro-sider-menu');
-    const scrollRegion = side(page).locator('.ant-pro-sider-scroll');
+    // 真实滚动容器是 .ant-pro-sider-menu 的父级 div（ProLayout 未给该包装类名）。
+    const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
     await expect
       .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
       .toBe(true);

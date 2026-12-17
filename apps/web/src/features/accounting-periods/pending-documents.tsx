@@ -118,7 +118,7 @@ export function PendingDocuments({
   testId: string;
 }) {
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+    <Space className="period-pending" orientation="vertical" size={16} style={{ width: '100%' }}>
       <PendingSection
         title={t.columns.unposted}
         total={pending.unposted.total}

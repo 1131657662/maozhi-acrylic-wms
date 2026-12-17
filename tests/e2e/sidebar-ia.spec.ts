@@ -199,8 +199,11 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
   try {
     const dashboard = workbenchSchema.parse((await (await page.request.get('/api/v1/web/dashboard')).json()).data);
     const baseline = dashboard.pending.data?.stocktake.count.value ?? 0;
+    const accountTrigger = page.locator('.ant-pro-layout-header').locator('button[aria-haspopup="menu"]');
 
     await page.goto('/inbound');
+    // 登录态（SidebarMenuHost 的打开组记忆按登录身份生效）就绪后再操作分组，避免身份切换重挂载。
+    await expect(accountTrigger).toContainText('owner');
     await ensureGroupOpen(page, '库存');
     if (baseline === 0) await expect(page.getByTestId('stocktake-menu-badge')).toHaveCount(0);
     else await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline));
@@ -208,12 +211,13 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
     const cell = await countCell(db);
     take = await takeFor(page, cell.warehouseCode);
     await page.reload();
+    await expect(accountTrigger).toContainText('owner');
     await ensureGroupOpen(page, '库存');
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline + 1));
     const stocktakesLink = menu(page).locator('a[href="/stocktakes"]');
     await expect(stocktakesLink.locator('.sidebar-item-icon')).toBeVisible();
     const expandedBadgeBox = (await page.getByTestId('stocktake-menu-badge').boundingBox())!;
-    const stocktakesItemBox = (await menu(page).locator('li.ant-menu-item').filter({ has: stocktakesLink }).boundingBox())!;
+    const stocktakesItemBox = (await stocktakesLink.locator('xpath=ancestor::li[1]').boundingBox())!;
     expect(expandedBadgeBox.x + expandedBadgeBox.width).toBeLessThanOrEqual(
       stocktakesItemBox.x + stocktakesItemBox.width + 1,
     );
@@ -285,7 +289,8 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
     }
     // 23 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
     const scroller = side(page).locator('.ant-pro-sider-menu');
-    const scrollRegion = side(page).locator('.ant-pro-sider-scroll');
+    // 真实滚动容器是 .ant-pro-sider-menu 的父级 div（ProLayout 未给该包装类名）。
+    const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
     await expect
       .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
       .toBe(true);
@@ -350,7 +355,7 @@ test('P22 滚动提示只在菜单实际溢出时出现', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/inbound');
   const hint = page.getByTestId('sidebar-scroll-hint');
-  const scrollRegion = side(page).locator('.ant-pro-sider-scroll');
+  const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
   await expect(hint).toHaveCount(0);
   await expandRemainingGroups(page);
   await expect(hint).toBeVisible();

@@ -21,7 +21,7 @@ interface Props {
 /** 选中月份的详情：状态与重开信息、待确认单据（关账拦截原因）、全部关账记录；关账/重开在详情头部。 */
 export function PeriodDetail({ period, detail, loading, error, retry, actions }: Props) {
   return (
-    <section data-testid="period-detail" style={{ display: 'grid', gap: spacing[16], minWidth: 0 }}>
+    <section className="period-detail" data-testid="period-detail" style={{ display: 'grid', gap: spacing[16] }}>
       <div className="period-detail-header">
         <SectionTitle title={t.detail.title(period)} />
         {actions}

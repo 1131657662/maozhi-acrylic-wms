@@ -71,7 +71,8 @@ for (const kind of ['inbound', 'stock'] as const) {
     await expect(page.locator('aside.ant-layout-sider a .sidebar-item-icon')).toHaveCount(stock ? 6 : 2);
     expect(
       await page
-        .locator('aside.ant-layout-sider .ant-pro-sider-scroll')
+        .locator('aside.ant-layout-sider .ant-pro-sider-menu')
+        .locator('..')
         .evaluate((element) => element.scrollWidth <= element.clientWidth),
     ).toBe(true);
     expect(

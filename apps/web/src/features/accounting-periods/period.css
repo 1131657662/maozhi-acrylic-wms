@@ -121,6 +121,50 @@
   flex-wrap: wrap;
 }
 
+/* F-PROD-02：详情内部 grid/flex 子项不得被表格 min-content 撑宽；表格在容器内横向滚动，页面不横滚。 */
+.period-workspace > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.period-detail-pane {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.period-detail {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wms-space-16);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.period-detail > *,
+.period-detail .ant-space-item,
+.period-detail .period-pending section,
+.period-detail section {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.period-detail .ant-descriptions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.period-detail .ant-table-wrapper,
+.period-detail .ant-table,
+.period-detail .ant-table-container {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.period-detail .ant-table-content,
+.period-detail .ant-table-body {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
 @media (max-width: 1360px) {
   .period-workspace {
     grid-template-columns: 248px minmax(0, 1fr);

@@ -37,8 +37,9 @@
   margin-block: 2px;
 }
 
-/* P22: keep the menu's own scroll from chaining to the page; its thin token scrollbar stays. */
-.ant-pro-sider .ant-pro-sider-scroll {
+/* P22: keep the menu's own scroll from chaining to the page; its thin token scrollbar stays.
+   ProLayout's real menu viewport is the unclassed parent of .ant-pro-sider-menu. */
+.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu) {
   overscroll-behavior: contain;
 }
 
