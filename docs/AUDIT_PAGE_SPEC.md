@@ -155,6 +155,8 @@ RK-20261109-031 · 入库单
 
 普通响应changes为结构化业务投影：`{field, label, before, after, unit}`；before/after按字段映射中文，原始值只在raw响应。timeline/export等静态路由必须注册在/:id之前，避免被当ID。分页/保存视图/导出上限与公共交互仅引用WEB_UX_SPEC。
 
+> **P22 增补（2026-12-17 requirements 已确认；待实现）**：审计查询新增 `category`（`business|identity|configuration`）与 `actor` 参数（见 §17）；列表、统计、时间线、导出与保存/默认视图同源同水位；无新迁移、不改写链。旧参数/旧 URL/旧保存视图保持有效。
+
 ## 12. 边界
 
 | 情况 | 处理 |
@@ -228,3 +230,60 @@ B6c-1 实施边界：015_audit_attempts、成功审计可空扩展、失败留�
 - 截图与状态清单仅存 `.local/evidence/b6j-2-*`，完整对照索引为 `.local/evidence/b6j-2-comparison.md`，不进入 Git。两个宽度无页面横向溢出；表格行高改前/改后均为 57px，字号 14px、字重 400，未把新壳排版 token 传播到表格。
 - 原有审计回归通过：URL/保存视图筛选保留，今日统计按精确日期判断；列表/时间线切换、失败筛选正常；raw 展开前请求 0、展开后 1，敏感值继续隐藏；普通 XLSX 与列表 30 个业务字段单元格比较，差异 0。新增用例验证两档宽度下的标题、卡片、KPI、状态图标、空态上限和时间线转列表导出入口。
 - 首次新增用例存在空态定位歧义，已按文案限定；“调整筛选”用例保留点击及筛选区可见性断言，不声称输入框焦点行为已验证，也未更改既有 `adjustAuditFilters` 实现。最终新增用例 2/2 通过。
+
+## 17. P22 操作记录 B 方案（2026-12-17 用户确认；requirements 口径，待实现/待验收）
+
+> 依据：用户 2026-12-17 确认“按建议”；`.local/evidence/system-management/2026-12-17/REPORT.md`、`DEV_HANDOFF.md`；`DECISION_LOG` P22-2/P22-3；`P22_SPEC` §3.1。**本节为增量，§1–§16 既有条款（只读、原始数据保护、保存视图、导出、时间线、脱敏）继续有效；不写实现/验收通过。**
+
+### 17.1 布局与交互
+
+自上而下：页头（标题/说明/唯一导出入口）→ 统计条（记录数、失败数、涉及对象数、危险操作数；失败/危险可点筛选）→ 分类条（`全部`、`业务操作`、`账号与安全`、`配置变更`，`role=tablist/tab`、`aria-selected`、键盘可达）→ 紧凑筛选行（时间[默认近 7 个上海自然日]、操作类型、关键字、查询/重置、高级筛选按钮+已生效数量）→ 高级筛选抽屉（渠道、结果、危险操作、**操作人**）→ 结果工具栏（结果计数、列表/时间线切换、保存视图/默认视图沿用 P10 现有入口/key/schema）→ 列表或时间线。
+
+- 分类条与统计先于筛选/结果；分类条写入 URL `category`（`全部` = 省略参数），界面显示业务中文，不显示英文枚举。
+- 时间/类型/关键字保持第一行可操作，不折叠不隐藏；已生效高级条件以可清除 chips 展示；空态、加载/失败态、失败/危险着色、详情抽屉、原始数据折叠区保留。
+- 保存视图/默认视图不新增第二套入口；`view-entry` 参数白名单加入 `category`、`actor`；旧保存/默认视图无两项仍有效；不改 key/schema/`WEB_LIST_VIEW_SCHEMA_VERSION`。
+- 不新增列表「分类」列；不新增导出字段；不改变现有列/行高/类型图标语义（仅布局重排与必要紧凑）。响应行可携带服务端 `category`（`auditRowSchema.category`，与查询同一映射；`auditCategoryText` 中文映射）；列表/详情/导出不得显示英文枚举。
+
+### 17.2 `category` 枚举与映射（服务端派生，无新迁移）
+
+- 枚举：`business`（业务操作）| `identity`（账号与安全）| `configuration`（配置变更）；查询参数可选，不传=全部；API 不新增 `all` 值；非法值按契约校验拒绝；Web 从 URL/旧视图回填时按契约校验并丢弃非法值，不发送非法参数。
+- 映射唯一来源：`packages/contracts/src/audit-registry.ts` 的动作注册表 + 契约分类（规则 + 显式动作）；**不读 raw JSON、不改写库、不加列/索引/回填**；覆盖全部现有动作，未注册/历史动作稳定归 `business` 且不丢行。
+
+| 分类 | 动作（按 `auditActions[action].kind` 或显式动作） |
+|---|---|
+| `identity` | `kind = account`：`auth.login` / `auth.logout` / `auth.profile` / `auth.password` / `auth.session.revoke` / `auth.sessions` / `auth.me`、`account.read` / `account.create` / `account.disable` / `account.enable` / `account.password-reset` / `account.role` / `account.wechat.bind` / `account.wechat.unbind` |
+| `configuration` | `kind ∈ {master, master.owners, catalog, custom-field, product-batch, contact, vehicle}`；显式 `stock.display_plan.save`、`stock.bucket_switch.create` / `stock.bucket_switch.promote` / `stock.bucket_switch.abort` / `stock.bucket_switch.supersede`、`stock.rough_location.update` |
+| `business`（默认） | 其余全部，含 `kind ∈ {inbound, outbound, inventory_operation, correction, stocktake, cycle-count, exception, statement, accounting-period, export, message, maintenance, handoff, batch, stock, request, unknown}` 与未注册/历史动作；查询实现用 `action NOT IN (identity ∪ configuration 动作)` 计算默认类，保证不丢行 |
+
+- 同时作用于 `operation_log`（成功事件）与 `operation_attempts`（失败尝试）投影；不因分类漏掉失败尝试或历史未记录结果行。
+- 契约测试须枚举 `auditActions` 全量并断言每项恰属一类；新增动作须归类（默认 business）。
+
+### 17.3 操作人筛选 `actor`
+
+- 参数名 **`actor`**；可选；trim 后精确匹配服务端认证后的操作人值，空忽略；上限 200 字符（沿用现有文本参数）；不匹配关键字/自报账号；不新增操作人选项接口，不从前页/当前页数据推导选项；界面为高级筛选抽屉内的可输入文本（占位提示“操作人用户名”）。
+- 与关键字模糊匹配（`keyword` 仍匹配单号/商品/操作人）、`category`、时间、类型、渠道、结果、危险操作、排序、分页全部 AND 组合；`actor` 条件不匹配 `actor IS NULL` 的行。
+- 键值/无效值不报错：无匹配即空结果（正常空态）。
+
+### 17.4 同源范围（列表/统计/时间线/导出）
+
+- 列表（`GET /api/v1/web/lists/audit`）、统计（记录数/失败数/涉及对象数/危险操作数）、时间线（`GET /api/v1/web/lists/audit/timeline`）、导出（`POST /api/v1/web/exports`，全部/本页/选中；核对界面与时间线导出先切列表规则不变）、URL/chips、保存/默认视图回填全部使用**同一查询谓词与同一读取水位**；条件在服务端完整查询范围生效，**禁止只过滤当前页**；跨页（>1 页）集合与计数一致。
+- 既有统计口径（成功事件/失败尝试粒度、对象按 `target_kind+target_id` 去重、危险动作集合、今日/当前筛选标签）不变。
+- 导出列/顺序仍跟随当前可见列、不含操作按钮；普通导出不含原始 JSON、原值与追踪号；诊断 JSON 仍仅详情原始数据折叠区受保护导出。
+
+### 17.5 角色与原始数据不变
+
+- 查询/导出权限沿用 041/P12 现状：admin 与 operator 均可只读查询/导出；不新增写操作、不新增权限点、不收紧或放宽既有角色边界。
+- 原始数据/追踪号仅在已登录详情的「原始数据」折叠区按需读取、脱敏、受保护导出/查询；列表、时间线、普通导出不展示；raw 始终登录鉴权 + 渠道校验 + 大小/条数限制 + 脱敏；不可编辑/删除/清理。
+
+### 17.6 契约/API/OpenAPI 与兼容
+
+- `webAuditQuerySchema` 增加 `category` 与 `actor`；`auditPredicate` 生成对应条件；`auditRowSchema` 增加 `category`（服务端按同一映射返回；`auditCategoryText` 中文）；列表/统计/时间线/导出消费同一谓词；`docs/api/openapi.json`、`docs/api/ENDPOINTS.md` 由 `npm run openapi` 重生成并纳入实现提交；**无新迁移**。
+- 旧 URL（无 `category`/`actor`）、旧保存视图、旧默认视图、旧导出语义保持有效；不改变默认近 7 天/上海时区/排序默认/分页。
+
+### 17.7 验收要点（详见 `P22_ACCEPTANCE` AUD-01…AUD-10）
+
+1. 分类枚举/URL/分类条/键盘与业务中文；2. 全量动作映射（含 `master.owners`、`stock.bucket_switch.*`、`stock.rough_location.update`、`handoff`、未注册/历史动作）；3. `actor` 精确匹配与组合条件；4. 列表/统计/时间线/导出跨页同源；5. 保存/默认视图新旧兼容；6. 旧 URL/无分类行为不变；7. operator 权限与原始数据保护回归；8. 1440/1280 布局与空/错/加载/详情；9. 契约/OpenAPI/无迁移。
+
+### 17.8 状态
+
+- 2026-12-17：requirements 已确认（用户“按建议”）；本节为规格增量；**待实现、待验收**；未改产品/契约/迁移；不写验收通过。
