@@ -38,6 +38,7 @@ test('B8a-2 确认词、防连点、真实阶段与核验报告双宽验收', as
   await expect(backupButton).toBeEnabled();
   const artifacts = (await (await page.request.get('/api/v1/maintenance/artifacts')).json()).data.items;
   const artifact = artifacts.find((row: { id: string }) => row.id === backupId);
+  await page.getByTestId('backup-subview-files').click();
   const row = page.getByTestId('maintenance-artifacts').getByRole('row').filter({ hasText: artifact.sha256 });
   await row.getByRole('button', { name: '恢复', exact: true }).click();
   const modal = page.getByRole('dialog'),
@@ -94,6 +95,7 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
     await db.run('UPDATE backup_artifacts SET baseline=NULL WHERE id=?', [artifactId]);
     const file = await db.get('SELECT sha256 FROM backup_artifacts WHERE id=?', [artifactId]);
     await page.goto('/maintenance?tab=backup');
+    await page.getByTestId('backup-subview-files').click();
     await page
       .getByTestId('maintenance-artifacts')
       .getByRole('row')

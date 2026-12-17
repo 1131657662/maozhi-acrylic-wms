@@ -1,9 +1,14 @@
+/** P22：操作记录分类（服务端筛选与投影共用，不读取原始 JSON）。 */
+export const AUDIT_CATEGORIES = ['business', 'identity', 'configuration'] as const;
+export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 export interface AuditActionDefinition {
   label: string;
   kind: string;
+  category: AuditCategory;
   dangerous: boolean;
   fields: readonly string[];
 }
+type AuditActionDefinitionSeed = Omit<AuditActionDefinition, 'category'>;
 const quantity = [
   'status',
   'postingState',
@@ -19,8 +24,38 @@ const entry = (
   kind: string,
   dangerous = false,
   fields: readonly string[] = quantity,
-): AuditActionDefinition => ({ label, kind, dangerous, fields });
-export const auditActions: Record<string, AuditActionDefinition> = {
+): AuditActionDefinitionSeed => ({ label, kind, dangerous, fields });
+/**
+ * P22 分类映射（以 kind 为准 + 显式动作例外）：
+ * - identity：`account`（登录/会话/账号管理）；
+ * - configuration：`master`/`master.owners`/`catalog`/`custom-field`/`product-batch`/`contact`/`vehicle`，
+ *   以及 `stock.display_plan.save`、`stock.bucket_switch.*`、`stock.rough_location.update`；
+ * - business：其余已登记动作；未登记/历史动作也稳定归 business（不丢行）。
+ */
+const identityKinds = new Set(['account']);
+const configurationKinds = new Set([
+  'master',
+  'master.owners',
+  'catalog',
+  'custom-field',
+  'product-batch',
+  'contact',
+  'vehicle',
+]);
+const configurationActions = new Set([
+  'stock.display_plan.save',
+  'stock.bucket_switch.create',
+  'stock.bucket_switch.promote',
+  'stock.bucket_switch.abort',
+  'stock.bucket_switch.supersede',
+  'stock.rough_location.update',
+]);
+function actionCategory(action: string, kind: string): AuditCategory {
+  if (identityKinds.has(kind)) return 'identity';
+  if (configurationKinds.has(kind) || configurationActions.has(action)) return 'configuration';
+  return 'business';
+}
+const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
   'inbound.create': entry('登记入库', 'inbound'),
   'inbound.confirm': entry('确认入库', 'inbound'),
   'inbound.reverse': entry('撤销入库', 'inbound', true),
@@ -467,6 +502,16 @@ export const auditActions: Record<string, AuditActionDefinition> = {
     'reason',
   ]),
 };
+export const auditActions: Record<string, AuditActionDefinition> = Object.fromEntries(
+  Object.entries(auditActionDefinitions).map(([action, definition]) => [
+    action,
+    { ...definition, category: actionCategory(action, definition.kind) },
+  ]),
+);
+/** 未登记/历史动作稳定归 business（与查询过滤 `NOT IN (identity+configuration)` 一致）。 */
+export function auditActionCategory(action: string): AuditCategory {
+  return Object.hasOwn(auditActions, action) ? auditActions[action]!.category : 'business';
+}
 export const auditObjectNames: Record<string, string> = {
   inbound: '入库单',
   outbound: '出库单',
@@ -498,6 +543,13 @@ export const auditObjectNames: Record<string, string> = {
   'accounting-period': '会计期间',
   statement: '货主对账单',
 };
+const unknownAction: AuditActionDefinition = {
+  label: '未识别',
+  kind: 'unknown',
+  category: 'business',
+  dangerous: false,
+  fields: [],
+};
 export function auditAction(value: string): AuditActionDefinition {
-  return Object.hasOwn(auditActions, value) ? auditActions[value]! : entry('未识别', 'unknown', false, []);
+  return Object.hasOwn(auditActions, value) ? auditActions[value]! : unknownAction;
 }

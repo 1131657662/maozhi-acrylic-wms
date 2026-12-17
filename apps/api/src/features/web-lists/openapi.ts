@@ -66,7 +66,8 @@ export const webListOperations: Operation[] = [
   {
     method: 'get',
     path: '/web/lists/audit',
-    summary: '近 7 天统一安全记录分页；不读取原始 JSON',
+    summary:
+      '近 7 天统一安全记录分页；不读取原始 JSON；P22 服务端 category=business|identity|configuration（按 audit-registry 动作映射，未登记/历史归 business）与 actor（操作人，trim 精确匹配）在完整查询范围过滤；统计/时间线/导出同谓词同水位',
     query: webAuditQuerySchema,
     response: webAuditListSchema,
     safeEnvelope: true,

@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useMemo, useRef } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { useLocation } from '@umijs/max';
 import type { MenuDataItem } from '@ant-design/pro-components';
@@ -6,6 +6,7 @@ import type { MenuProps } from 'antd';
 import { z } from 'zod';
 import { useSession } from '../../features/auth/use-session';
 import { SIDEBAR_GROUPS, sidebarGroupKeyForPathname } from '../../features/shell/sidebar-groups';
+import { sidebarItemIcon } from '../../features/shell/sidebar-item-icons';
 import './style.css';
 
 export { SIDEBAR_GROUPS } from '../../features/shell/sidebar-groups';
@@ -67,8 +68,29 @@ export function sidebarMenuDataRender(menuData: MenuDataItem[]): MenuDataItem[] 
     key: group.key,
     name: group.name,
     icon: group.icon,
-    children: group.paths.flatMap((path) => (items.has(path) ? [items.get(path)!] : [])),
+    // P22: every expanded entry carries its semantic icon; a path without a mapping drops the
+    // route's raw icon string instead of rendering it as text.
+    children: group.paths.flatMap((path) => {
+      const item = items.get(path);
+      return item ? [{ ...item, icon: sidebarItemIcon(path) }] : [];
+    }),
   }));
+}
+
+/**
+ * P22: ProLayout's BaseMenu only renders an icon for level-0 group rows, so a level-1 item icon is
+ * otherwise hidden. Insert the decorative icon into the item's official title container so it uses
+ * the same icon + text flex row in the 208px inline menu and the 64px group popup.
+ */
+export function withSidebarItemIcon(dom: ReactNode, icon: ReactNode): ReactNode {
+  if (!icon || !isValidElement(dom)) return dom;
+  const element = dom as ReactElement<{ children?: ReactNode }>;
+  return cloneElement(element, undefined, [
+    <span key="sidebar-item-icon" className="sidebar-item-icon" aria-hidden="true">
+      {icon}
+    </span>,
+    ...Children.toArray(element.props.children),
+  ]);
 }
 
 function visibleMenuData(menuData: MenuDataItem[], admin: boolean, collapsed: boolean): MenuDataItem[] {

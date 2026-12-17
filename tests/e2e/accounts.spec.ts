@@ -61,16 +61,24 @@ test('账号页签：新建仓管员、停用/启用、重置密码与调整角�
   await page.getByRole('button', { name: /取\s*消/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await row.getByRole('button', { name: '停用', exact: true }).click();
+  // P22：低频账号安全动作收进行内「更多」，打开后仍能看到原有动作，且没有账号操作记录跳转。
+  await expect(row.getByRole('link', { name: /操作记录/ })).toHaveCount(0);
+  await row.getByRole('button', { name: '更多', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: '重置密码', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '解绑微信', exact: true })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.ant-dropdown').getByRole('menuitem', { name: /操作记录/ })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: '停用', exact: true }).click();
   await page.getByRole('button', { name: '确认停用', exact: true }).click();
   await expect(page.getByText(`${username} 已停用，该账号的登录已失效`)).toBeVisible();
   await expect(row).toContainText('停用');
 
-  await row.getByRole('button', { name: '启用', exact: true }).click();
+  await row.getByRole('button', { name: '更多', exact: true }).click();
+  await page.getByRole('menuitem', { name: '启用', exact: true }).click();
   await expect(page.getByText(`${username} 已启用，请让对方重新登录`)).toBeVisible();
   await expect(row).toContainText('启用');
 
-  await row.getByRole('button', { name: '重置密码', exact: true }).click();
+  await row.getByRole('button', { name: '更多', exact: true }).click();
+  await page.getByRole('menuitem', { name: '重置密码', exact: true }).click();
   const modal = page.getByRole('dialog');
   await expect(modal).toContainText('重置后，该账号在网页端、扫码枪与小程序上的登录都会失效');
   await modal.getByLabel('新密码', { exact: true }).fill(resetPassword);
@@ -186,19 +194,32 @@ test('账号列表三态：加载中、错误可重试、空列表中文空态',
   });
   try {
     await page.goto('/system/accounts');
+    // P22 F-02：加载中只显示读取提示，不显示空列表文案，也不出现错误提示。
     await expect(page.getByTestId('account-count')).toContainText('正在读取账号');
+    await expect(page.getByTestId('account-count')).toHaveAttribute('data-state', 'loading');
+    await expect(page.getByTestId('account-table')).toBeVisible();
+    await expect(page.getByText('暂无账号', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('系统出错了，已记录', { exact: true })).toHaveCount(0);
 
     mode = 'empty';
     release();
     await expect(page.getByTestId('account-count')).toContainText('共 0 个账号');
+    await expect(page.getByTestId('account-count')).toHaveAttribute('data-state', 'empty');
     await expect(page.getByText('暂无账号', { exact: true }).first()).toBeVisible();
 
     mode = 'error';
     await page.getByRole('button', { name: /刷\s*新/ }).click();
     await expect(page.getByText('系统出错了，已记录', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '重试', exact: true })).toBeVisible();
+    // 请求失败与加载中、空列表互斥：不再显示「正在读取账号」，表格与空态撤下，仅保留可重试错误。
+    await expect(page.getByTestId('account-count')).toContainText('账号列表读取失败');
+    await expect(page.getByTestId('account-count')).toHaveAttribute('data-state', 'error');
+    await expect(page.getByTestId('account-count')).not.toContainText('正在读取账号');
+    await expect(page.getByTestId('account-table')).toHaveCount(0);
+    await expect(page.getByText('暂无账号', { exact: true })).toHaveCount(0);
     mode = 'empty';
     await page.getByRole('button', { name: '重试', exact: true }).click();
+    await expect(page.getByTestId('account-count')).toContainText('共 0 个账号');
     await expect(page.getByText('暂无账号', { exact: true }).first()).toBeVisible();
   } finally {
     if (!page.isClosed()) await page.unroute('**/api/v1/accounts');

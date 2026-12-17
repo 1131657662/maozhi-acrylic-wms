@@ -24,6 +24,7 @@ export function SnapshotRecords({ records, loading }: { records: Row[]; loading:
         size="small"
         pagination={false}
         tableLayout="fixed"
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: <EmptyState description={t.detail.recordsEmpty} /> }}
         columns={recordColumns(token.colorError)}
       />

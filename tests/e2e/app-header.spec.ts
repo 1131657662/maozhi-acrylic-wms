@@ -36,6 +36,17 @@ async function assertHeader(page: Page, sidebar: number) {
   expect(box.width).toBe(page.viewportSize()!.width);
   await expect(bar).toHaveCSS('position', 'fixed');
   await expect(side(page)).toHaveCSS('width', `${sidebar}px`);
+  const visibleLinks = side(page).locator('.ant-menu a:visible');
+  if (sidebar === 208) {
+    // P22：展开态每个可见条目一个装饰图标，分组标题仍是纯文字；顶栏与内容区起点不受影响。
+    await expect.poll(() => visibleLinks.count()).toBeGreaterThan(0);
+    const visibleLinkCount = await visibleLinks.count();
+    expect(visibleLinkCount).toBeGreaterThan(0);
+    await expect(visibleLinks.locator('.sidebar-item-icon')).toHaveCount(visibleLinkCount);
+    await expect(side(page).locator('.sidebar-group-title .sidebar-item-icon')).toHaveCount(0);
+  } else {
+    await expect(visibleLinks).toHaveCount(0);
+  }
   await expect.poll(async () => Math.round((await page.locator('.content-page').boundingBox())!.x)).toBe(sidebar);
   const sider = (await side(page).boundingBox())!;
   expect(Math.round(sider.width)).toBe(sidebar);
@@ -157,6 +168,10 @@ for (const width of [1280, 1440]) {
       await assertHeader(page, 208);
       const logoExpanded = (await header(page).locator('.pro-brand-mark').boundingBox())!;
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'expanded');
+      await expect(side(page).locator('.sidebar-group-title .ant-pro-base-menu-inline-item-icon').first()).toHaveCSS(
+        'display',
+        'none',
+      );
       await page.screenshot({ path: evidence + current + '-' + width + '.png', animations: 'disabled' });
       await toggle.click();
       await assertHeader(page, 64);

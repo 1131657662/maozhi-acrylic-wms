@@ -1,0 +1,138 @@
+/* P22 会计期间主从布局：月份列表与所选期间详情并排，列表内部滚动，不写 URL。 */
+.period-workspace {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--wms-space-16);
+  align-items: start;
+  min-width: 0;
+}
+
+.period-list-pane {
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+  padding: var(--wms-space-8);
+  min-width: 0;
+}
+
+.period-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-8);
+  padding: var(--wms-space-4) var(--wms-space-8) var(--wms-space-8);
+}
+
+.period-list-header strong {
+  font-size: var(--wms-font-size-body);
+}
+
+.period-list-hint {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  white-space: nowrap;
+}
+
+.period-list-body {
+  display: grid;
+  gap: var(--wms-space-4);
+  max-height: clamp(320px, calc(100vh - 320px), 620px);
+  overflow: auto;
+  padding: var(--wms-space-4);
+}
+
+.period-list-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--wms-space-8);
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: var(--wms-radius-control);
+  background: none;
+  color: var(--wms-color-text);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--wms-space-8);
+  text-align: left;
+}
+
+.period-list-item:hover {
+  background: var(--wms-color-row-hover);
+}
+
+.period-list-item[aria-pressed='true'] {
+  background: var(--wms-color-row-selected);
+  box-shadow: inset 0 0 0 1px var(--wms-color-border);
+}
+
+.period-list-item:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: -2px;
+}
+
+.period-list-main {
+  display: grid;
+  gap: var(--wms-space-4);
+  min-width: 0;
+}
+
+.period-list-month {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-8);
+}
+
+.period-list-month strong {
+  font-size: var(--wms-font-size-body);
+}
+
+.period-list-month .ant-tag {
+  margin-inline-end: 0;
+}
+
+.period-list-counts,
+.period-list-version {
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+}
+
+.period-list-version {
+  white-space: nowrap;
+}
+
+.period-list-blocking {
+  color: var(--wms-color-error);
+  font-weight: var(--wms-font-weight-semibold);
+}
+
+.period-list-meta {
+  display: grid;
+  gap: var(--wms-space-4);
+  justify-items: end;
+}
+
+.period-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-16);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1360px) {
+  .period-workspace {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1180px) {
+  .period-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .period-list-body {
+    max-height: 280px;
+  }
+}

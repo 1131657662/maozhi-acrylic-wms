@@ -67,6 +67,19 @@ for (const kind of ['inbound', 'stock'] as const) {
     const list = page.getByTestId(`${kind}-list`);
     await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
     await expect(page.locator('aside.ant-layout-sider')).toHaveCSS('width', '208px');
+    // P22：条目图标不挤压文字或侧栏宽度，1280 下菜单区无横向溢出、整页仍为 1280。
+    await expect(page.locator('aside.ant-layout-sider a .sidebar-item-icon')).toHaveCount(stock ? 6 : 2);
+    expect(
+      await page
+        .locator('aside.ant-layout-sider .ant-pro-sider-scroll')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
+    expect(
+      await page
+        .locator('aside.ant-layout-sider .ant-pro-base-menu-inline-item-text')
+        .evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).length),
+    ).toBe(0);
+    await expect(page.getByTestId('sidebar-scroll-hint')).toHaveCount(0);
     const body = list.locator('.ant-table-body');
     for (const fraction of [0, 0.5, 1]) {
       await body.evaluate((el, part) => {

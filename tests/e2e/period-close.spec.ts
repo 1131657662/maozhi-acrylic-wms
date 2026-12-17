@@ -19,7 +19,7 @@ async function openTab(page: Page) {
 }
 
 const rowOf = (page: Page, period: string) =>
-  page.getByTestId('period-table').getByRole('row').filter({ hasText: period });
+  page.locator(`[data-testid="period-row"][data-period="${period}"]`);
 
 interface StockSeed {
   name: string;
@@ -55,16 +55,18 @@ test('会计期间页签：待入账/余量待提两列、空详情，1440/1280 
   const currentRow = rowOf(page, current);
   await expect(currentRow.getByTestId('period-current')).toHaveText('本月');
   await expect(currentRow.getByTestId('period-status')).toContainText('开启');
-  await expect(currentRow.getByRole('button', { name: '关账', exact: true })).toBeVisible();
-  await expect(currentRow.getByRole('button', { name: '重开', exact: true })).toHaveCount(0);
+  // P22：月份列表与详情并排，关账/重开在所选期间详情头部；当前月默认选中。
+  const detail = page.getByTestId('period-detail');
+  await expect(detail).toContainText(`${current} 期间详情`);
+  await expect(detail.getByRole('button', { name: '关账', exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: '重开', exact: true })).toHaveCount(0);
 
   // 目标月份避开其它 spec 的夹具月份，待入账/余量数量才是确定的 0。
   const period = monthsBack(16);
   const row = rowOf(page, period);
   await expect(row.getByTestId('period-unposted')).toHaveText('0');
   await expect(row.getByTestId('period-carryover')).toHaveText('0');
-  await row.getByRole('button', { name: '查看', exact: true }).click();
-  const detail = page.getByTestId('period-detail');
+  await row.click();
   await expect(detail).toContainText(`${period} 期间详情`);
   await expect(detail).toContainText('开启');
   await expect(detail).toContainText('未关账');
@@ -96,8 +98,8 @@ test('只有余量待提时提示不阻断：列出单号与包吨，关账按�
   const row = rowOf(page, period);
   await expect(row.getByTestId('period-unposted')).toHaveText('0');
   await expect(row.getByTestId('period-carryover')).toHaveText('1');
-  await row.getByRole('button', { name: '查看', exact: true }).click();
   const detail = page.getByTestId('period-detail');
+  await row.click();
   await expect(detail.getByTestId('period-pending-unposted-total')).toHaveText('共 0 条');
   const carryover = detail.getByTestId('period-pending-carryover');
   await expect(carryover).toContainText(orderNo);
@@ -108,7 +110,7 @@ test('只有余量待提时提示不阻断：列出单号与包吨，关账按�
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith(`/accounting-periods/${period}/close`)) closes++;
   });
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await detail.getByRole('button', { name: '关账', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('该月还有 1 单余量待提（2 包 / 0.6050 吨）；只提示，不阻断关账。');
   const confirm = dialog.getByRole('button', { name: '确认关账', exact: true });
@@ -137,8 +139,8 @@ test('本月已发生待入账时关账被拦截：分项列出待确认入库�
   const row = rowOf(page, period);
   await expect(row.getByTestId('period-unposted')).toHaveText('1');
   await expect(row.getByTestId('period-carryover')).toHaveText('0');
-  await row.getByRole('button', { name: '查看', exact: true }).click();
   const detail = page.getByTestId('period-detail');
+  await row.click();
   await expect(detail.getByTestId('period-pending-unposted-total')).toHaveText('共 1 条');
   await expect(detail.getByTestId('period-pending-inbound')).toContainText(receiptNo);
   await expect(detail.getByTestId('period-pending-carryover-total')).toHaveText('0 单 · 0 包 / 0.0000 吨');
@@ -147,7 +149,7 @@ test('本月已发生待入账时关账被拦截：分项列出待确认入库�
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith(`/accounting-periods/${period}/close`)) closes++;
   });
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await detail.getByRole('button', { name: '关账', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('该月还有本月已发生待入账作业，不能关账');
   await expect(dialog.getByTestId('period-close-pending-unposted')).toContainText(receiptNo);
@@ -167,7 +169,9 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   await expect(row.getByTestId('period-unposted')).toHaveText('0');
   await expect(row.getByTestId('period-carryover')).toHaveText('0');
   await expect(row.getByTestId('period-version')).toHaveText('—');
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  const detail = page.getByTestId('period-detail');
+  await row.click();
+  await detail.getByRole('button', { name: '关账', exact: true }).click();
 
   let dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本次关账将生成关账版本 v1。');
@@ -177,11 +181,10 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   await expect(page.getByText(`${period} 已关账，关账版本 v1`, { exact: true })).toBeVisible();
   await expect(row.getByTestId('period-status')).toContainText('已关账');
   await expect(row.getByTestId('period-version')).toHaveText('v1');
-  const detail = page.getByTestId('period-detail');
   await expect(detail.getByTestId('period-records')).toContainText('合成仓库 2 包 / 0.6050 吨');
   await expect(detail.getByTestId('period-records')).toContainText('v1');
 
-  await row.getByRole('button', { name: '重开', exact: true }).click();
+  await detail.getByRole('button', { name: '重开', exact: true }).click();
   dialog = page.getByRole('dialog');
   const confirmReopen = dialog.getByRole('button', { name: '确认重开', exact: true });
   await expect(confirmReopen).toBeDisabled();
@@ -196,8 +199,8 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   await expect(row.getByTestId('period-status')).toContainText('开启');
   await expect(detail).toContainText('补录上月入库单');
 
-  await expect(row.getByRole('button', { name: '关账', exact: true })).toBeVisible();
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await expect(detail.getByRole('button', { name: '关账', exact: true })).toBeVisible();
+  await detail.getByRole('button', { name: '关账', exact: true }).click();
   dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本次关账将生成关账版本 v2。');
   const reclosing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
@@ -225,7 +228,8 @@ test('关账冲突返回中文原因，弹窗保留以便重试', async ({ page 
     }),
   );
   const row = rowOf(page, period);
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await row.click();
+  await page.getByTestId('period-detail').getByRole('button', { name: '关账', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
   await expect(dialog.getByText('该期间已关账，无需重复关账', { exact: true })).toBeVisible();

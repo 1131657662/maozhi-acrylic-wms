@@ -13,6 +13,11 @@ export const periodCopy = {
   tab: '会计期间',
   description: '按月关账。关账后该月不能再新增、撤销或更正库存流水；重开需填写原因并二次确认。',
   listHint: (months: number) => `显示最近 ${months} 个月的关账状态、待入账数量与余量待提单数。`,
+  listTitle: '会计期间',
+  listMonthsHint: (months: number) => `最近 ${months} 个月`,
+  listBlocking: '阻断关账',
+  listCarryover: '余量待提',
+  listLabel: (months: number) => `最近 ${months} 个月会计期间列表`,
   refresh: '刷新',
   empty: '暂无会计期间',
   columns: {

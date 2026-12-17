@@ -12,11 +12,17 @@ import { ApiError } from './api/client';
 import { AccountMenu } from './features/identity/account-menu';
 import './styles.css';
 import { StocktakeMenuLabel } from './features/stocktake/menu-badge';
-import { POPUP_TITLE_SUFFIX, SidebarMenuHost, sidebarMenuDataRender } from './components/sidebar-menu';
+import {
+  POPUP_TITLE_SUFFIX,
+  SidebarMenuHost,
+  sidebarMenuDataRender,
+  withSidebarItemIcon,
+} from './components/sidebar-menu';
 import { RouteBreadcrumbs } from './components/app-header/breadcrumbs';
 import { HeaderMessageLink } from './components/app-header';
 import { EnvironmentChip } from './features/shell/environment-chip';
 import { shellCopy } from './features/shell/copy';
+import { SidebarScrollHint } from './features/shell/sidebar-scroll-hint';
 import { AppContent } from './components/app-shell';
 import { DesignTokenVariables } from './components/app-shell/design-token-variables';
 import { ErrorNotifications } from './components/ErrorNotifications';
@@ -129,12 +135,13 @@ export const layout: RunTimeLayoutConfig = () => ({
   menuDataRender: sidebarMenuDataRender,
   menuItemRender: (item, dom, props) => {
     if (String(item.key ?? '').endsWith(POPUP_TITLE_SUFFIX)) return <span className="sidebar-popup-title">{item.name}</span>;
+    const itemDom = withSidebarItemIcon(dom, item.icon);
     return item.path ? (
       <Link to={item.path} aria-label={props?.collapsed ? item.name : undefined}>
         {item.path === '/stocktakes' ? (
-          <StocktakeMenuLabel collapsed={props?.collapsed}>{dom}</StocktakeMenuLabel>
+          <StocktakeMenuLabel collapsed={props?.collapsed}>{itemDom}</StocktakeMenuLabel>
         ) : (
-          dom
+          itemDom
         )}
       </Link>
     ) : (
@@ -153,17 +160,21 @@ export const layout: RunTimeLayoutConfig = () => ({
     </SidebarMenuHost>
   ),
   collapsedButtonRender: false,
-  // The footer only keeps the collapse control; the environment moved to the topbar (WEB_SHELL_REVIEW §5.6/§6.1).
+  // The footer keeps the collapse control plus a lightweight scroll hint (P22). The environment
+  // moved to the topbar (WEB_SHELL_REVIEW §5.6/§6.1).
   menuFooterRender: (props) => (
-    <button
-      type="button"
-      className="sidebar-collapse-control"
-      aria-label={props?.collapsed ? shellCopy.expand : shellCopy.collapse}
-      onClick={() => props?.onCollapse?.(!props?.collapsed)}
-    >
-      {props?.collapsed ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined aria-hidden />}
-      {!props?.collapsed && <span>{shellCopy.collapse}</span>}
-    </button>
+    <div className="sidebar-footer-row">
+      <button
+        type="button"
+        className="sidebar-collapse-control"
+        aria-label={props?.collapsed ? shellCopy.expand : shellCopy.collapse}
+        onClick={() => props?.onCollapse?.(!props?.collapsed)}
+      >
+        {props?.collapsed ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined aria-hidden />}
+        {!props?.collapsed && <span>{shellCopy.collapse}</span>}
+      </button>
+      <SidebarScrollHint collapsed={props?.collapsed} />
+    </div>
   ),
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

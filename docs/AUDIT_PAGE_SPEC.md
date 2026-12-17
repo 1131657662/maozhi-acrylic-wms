@@ -279,6 +279,7 @@ B6c-1 实施边界：015_audit_attempts、成功审计可空扩展、失败留�
 
 - `webAuditQuerySchema` 增加 `category` 与 `actor`；`auditPredicate` 生成对应条件；`auditRowSchema` 增加 `category`（服务端按同一映射返回；`auditCategoryText` 中文）；列表/统计/时间线/导出消费同一谓词；`docs/api/openapi.json`、`docs/api/ENDPOINTS.md` 由 `npm run openapi` 重生成并纳入实现提交；**无新迁移**。
 - 旧 URL（无 `category`/`actor`）、旧保存视图、旧默认视图、旧导出语义保持有效；不改变默认近 7 天/上海时区/排序默认/分页。
+- 实现对齐（2026-12-17 T2，待独立验证/验收）：契约导出 `AUDIT_CATEGORIES`/`AuditCategory`、`auditCategorySchema`（`business|identity|configuration`，无 `all`）、`auditCategoryText`（业务操作/账号与安全/配置变更）、`auditActionCategory(action)`（未注册/历史→`business`）；`auditActions[action].category` 为唯一分类来源。`webAuditQuerySchema.category` 可选（不传=全部）、`actor` 为 trim 文本（max 200、默认空串、空忽略）。`auditPredicate` 对 `identity`/`configuration` 用 `action IN (注册表动作)`，对 `business` 用 `action NOT IN (identity ∪ configuration 动作)`（未注册/历史不丢行），与 `action`/`target`/`keyword`/`channel`/`result`/`dangerous`/日期/排序全部 AND，同时覆盖 `operation_log` 与 `operation_attempts`。`auditRowSchema.category` 为查询侧派生枚举（非列表列、非导出字段；Web 显示须经 `auditCategoryText`，不直接显示英文枚举）。列表、统计、导出（全部/本页/选中）与时间线（对象选择与统计）同谓词/同水位；时间线组内事件仍为对象最近事件（§5 既有语义，未改，续页接口不接收筛选）。
 
 ### 17.7 验收要点（详见 `P22_ACCEPTANCE` AUD-01…AUD-10）
 
@@ -287,3 +288,4 @@ B6c-1 实施边界：015_audit_attempts、成功审计可空扩展、失败留�
 ### 17.8 状态
 
 - 2026-12-17：requirements 已确认（用户“按建议”）；本节为规格增量；**待实现、待验收**；未改产品/契约/迁移；不写验收通过。
+- 2026-12-17（T2，契约/API/OpenAPI 实现）：`audit-registry.ts`/`audit.ts`/`web-list-query.ts`、`apps/api/src/features/audit/{query,projection,openapi}.ts`、`web-lists/openapi.ts` 已完成 §17.2/§17.6 契约与谓词；`npm run openapi` 已重生成 `docs/api/openapi.json`/`ENDPOINTS.md`；定向契约/API/跨页/组合/未知历史/operator/原始数据保护测试通过（证据 `.local/evidence/p22/t2/`）。**无新迁移/路由/权限/写链**；Web 消费（T3）与独立验证/评审（T7）待完成，本节不写验收通过。

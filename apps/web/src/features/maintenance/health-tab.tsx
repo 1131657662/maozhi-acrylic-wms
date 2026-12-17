@@ -1,13 +1,28 @@
 import { Alert, Button, Skeleton } from 'antd';
+import type { AlertProps } from 'antd';
 import { listTime, messageCopy, type MaintenanceHealth } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { spacing } from '../../theme/design-tokens';
 import { useHealth } from './hooks/use-health';
 import { MaintenanceError } from './error-notice';
 import { HealthCard } from './health-card';
+import { summarizeHealth, type HealthAvailability, type HealthCoverage } from './health-summary';
 import { maintenanceCopy as t } from './copy';
 import { diskText, durationText, latencyText } from './presentation';
 import { MessageScanHealth } from '../messages/scan-health';
+
+const availabilityTone: Record<HealthAvailability, AlertProps['type']> = {
+  ok: 'success',
+  checking: 'info',
+  error: 'error',
+};
+const coverageTone: Record<HealthCoverage, AlertProps['type']> = {
+  complete: 'success',
+  partial: 'info',
+  checking: 'info',
+  attention: 'warning',
+  error: 'error',
+};
 
 export function HealthTab() {
   const {
@@ -19,7 +34,7 @@ export function HealthTab() {
   } = useHealth();
   return (
     <div style={{ display: 'grid', gap: spacing[16] }}>
-      {health && !healthError && <HealthOverall health={health} />}
+      {health && !healthError && <HealthSummary health={health} />}
       <div>
         <Button loading={fetchingHealth} onClick={() => void refreshHealth()}>
           {t.refresh}
@@ -40,42 +55,51 @@ export function HealthTab() {
   );
 }
 
-function HealthOverall({ health }: { health: MaintenanceHealth }) {
-  const failed = [health.database, health.disk, health.backup].some((check) => check.status === 'error');
-  const attention =
-    health.messages.status === 'failed' ||
-    health.messages.status === 'interrupted' ||
-    [health.database, health.disk, health.backup, health.http].some((check) => check.status !== 'ok');
-  const tone = failed ? 'error' : attention ? 'warning' : 'success';
-  const title = failed ? t.overall.error : attention ? t.overall.attention : t.overall.ok;
-  const backup = health.backup.lastSuccessAt ? listTime(health.backup.lastSuccessAt) : t.dash;
+function HealthSummary({ health }: { health: MaintenanceHealth }) {
+  const summary = summarizeHealth(health);
+  const database = health.database;
+  const disk = health.disk;
+  const messages = health.messages;
+  const backup = health.backup;
+  const availabilityTitle =
+    summary.availability === 'error' ? t.overall.error : summary.availability === 'checking' ? t.overall.checking : t.overall.ok;
   return (
-    <div data-testid="maintenance-health-overall">
+    <div data-testid="maintenance-health-overall" style={{ display: 'grid', gap: spacing[8] }}>
       <Alert
-        type={tone}
+        type={availabilityTone[summary.availability]}
         showIcon
-        title={title}
+        title={`${t.overall.availabilityLabel}：${availabilityTitle}`}
         description={
           <span>
             {t.overall.database}：
-            {health.database.status === 'ok' && health.database.latencyMs !== null
-              ? latencyText(health.database.latencyMs)
-              : t.healthStatus[health.database.status]}
+            {database.status === 'ok' && database.latencyMs !== null
+              ? latencyText(database.latencyMs)
+              : t.healthStatus[database.status]}
             {' · '}
             {t.overall.disk}：
-            {health.disk.status === 'ok' && health.disk.freeBytes !== null
-              ? diskText(health.disk.freeBytes)
-              : t.healthStatus[health.disk.status]}
-            {' · '}
-            {t.overall.backup}：{backup}
-            {' · '}
-            {t.overall.messages}：
-            {health.messages.status === 'unknown'
-              ? t.overall.mode
-              : (messageCopy.scanStatuses[health.messages.status] ?? t.overall.mode)}
+            {disk.status === 'ok' && disk.freeBytes !== null ? diskText(disk.freeBytes) : t.healthStatus[disk.status]}
           </span>
         }
       />
+      <div data-testid="maintenance-health-coverage">
+        <Alert
+          type={coverageTone[summary.coverage]}
+          showIcon
+          title={`${t.overall.coverageLabel}：${t.overall.coverage[summary.coverage]}`}
+          description={
+            <span>
+              {t.http}：{t.healthStatus[health.http.status]}
+              {' · '}
+              {t.overall.messages}：
+              {messages.status === 'unknown'
+                ? t.overall.mode
+                : (messageCopy.scanStatuses[messages.status] ?? t.overall.mode)}
+              {' · '}
+              {t.overall.backup}：{backup.lastSuccessAt ? listTime(backup.lastSuccessAt) : t.dash}
+            </span>
+          }
+        />
+      </div>
     </div>
   );
 }

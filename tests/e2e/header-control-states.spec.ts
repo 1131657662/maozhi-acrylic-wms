@@ -14,6 +14,10 @@ test.beforeAll(async () => {
 
 test('返回提示满 300ms 显示且短暂经过不触发；对象摘要和抽屉使用对象空态', async ({ page }) => {
   await page.goto('/inbound/WL-R000001');
+  // P22：展开态当前组条目带装饰图标；菜单不溢出时不显示滚动提示，顶栏控件布局不受影响。
+  const side = page.locator('aside.ant-layout-sider');
+  await expect(side.locator('.ant-menu a:visible .sidebar-item-icon')).toHaveCount(2);
+  await expect(page.getByTestId('sidebar-scroll-hint')).toHaveCount(0);
   const arrow = page.getByRole('link', { name: '返回入库记录' });
   const tooltip = page.getByRole('tooltip', { name: '返回入库记录' });
   await expect(page.getByTestId('object-audit-timeline')).toContainText('暂无操作记录');

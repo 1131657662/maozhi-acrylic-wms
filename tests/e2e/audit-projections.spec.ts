@@ -22,9 +22,12 @@ test('B6c-2 safe details load raw only after expansion and object timelines incl
   await page.goto(`/audit?target=${receipt.receiptNo}`);
   const list = page.getByTestId('audit-list');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(3);
+  await expect(page.getByRole('tablist', { name: '操作分类' })).toBeVisible();
   await screenshotWidths(page, 'b6c-2-list');
   await list.getByRole('button', { name: '查看详情' }).first().click();
   await expect(page.getByRole('dialog').getByText(receipt.receiptNo, { exact: true })).toBeVisible();
+  // P22：详情用业务中文显示分类，不显示英文枚举。
+  await expect(page.getByRole('dialog').getByText('业务操作', { exact: true })).toBeVisible();
   expect(rawRequests).toHaveLength(0);
   await page.getByRole('dialog').getByText('原始数据', { exact: true }).click();
   await expect(page.getByTestId('audit-raw')).toBeVisible();
