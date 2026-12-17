@@ -229,6 +229,8 @@ test('P23-08/12 字典编辑：切为停用保存前二次确认；Esc/关闭有
   const leaveDialog = page.locator('.ant-modal-confirm');
   await expect(leaveDialog).toContainText('有未保存的修改');
   await leaveDialog.getByRole('button', { name: '继续编辑', exact: true }).click();
+  // 等待离开确认框完成退场，避免下一个停用确认框与旧框同时命中 .ant-modal-confirm。
+  await expect(page.locator('.ant-modal-confirm')).toHaveCount(0);
   await expect(edit).toBeVisible();
   await expect(edit.getByLabel('备注', { exact: true })).toHaveValue('未保存的草稿');
   await edit.getByLabel('备注', { exact: true }).fill('停用前的备注');
@@ -236,7 +238,7 @@ test('P23-08/12 字典编辑：切为停用保存前二次确认；Esc/关闭有
   // 切为停用保存：先二次确认；取消不产生 PATCH、输入保留。
   await edit.getByRole('switch', { name: '状态' }).click();
   await edit.getByRole('button', { name: /保\s*存/ }).click();
-  const stopDialog = page.locator('.ant-modal-confirm');
+  const stopDialog = page.locator('.ant-modal-confirm:visible');
   await expect(stopDialog).toContainText('确认停用「KG」？');
   await stopDialog.getByRole('button', { name: /取\s*消/ }).click();
   await expect(page.locator('.ant-modal-confirm')).toHaveCount(0);
@@ -339,6 +341,8 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
     .filter({ hasText: '件（停用，不可选）' });
   await expect(disabledTarget).toHaveCount(1);
   await page.keyboard.press('Escape');
+  // 等禁用项所属的“映射到”下拉完全退场，再开下一行的处理方式下拉，避免多个 Select 退场动画竞态。
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 
   // 新建并映射；预览：只提交非保留动作，不带 expectedFingerprint。
   await drawer.getByLabel('白 处理方式').click();
@@ -434,7 +438,12 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
   ).toBeVisible();
   await expect(drawer.getByText('请重新预览并核对后再应用；不会自动沿用上次确认。', { exact: true })).toBeVisible();
   // 旧预览丢弃、应用禁用；用户选择保留，可重新预览。
-  await expect(drawer.getByRole('button', { name: '核对后应用', exact: true })).toBeDisabled();
+  const applyButton = drawer.getByRole('button', { name: '核对后应用', exact: true });
+  await expect(applyButton).toBeDisabled();
+  await expect(applyButton).not.toHaveAttribute('aria-busy', 'true');
+  const previewButton = drawer.getByRole('button', { name: '预览影响', exact: true });
+  await expect(previewButton).toBeEnabled();
+  await expect(previewButton).not.toHaveAttribute('aria-busy', 'true');
   await expect(drawer.getByText('涉及 1 处商品资料值', { exact: true })).toHaveCount(0);
   await expect(drawer.getByText('映射到已有项', { exact: true })).toHaveCount(1);
   // dirty 关闭确认：取消留在编辑，确认放弃才关闭（不写入）。

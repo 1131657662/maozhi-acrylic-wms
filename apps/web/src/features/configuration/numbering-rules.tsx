@@ -35,7 +35,13 @@ export function NumberingRulesPanel({ active = true }: { active?: boolean }) {
   useConfigurationPageActions(
     active && !forbidden,
     () => (
-      <Button icon={<ReloadOutlined />} loading={query.isFetching} onClick={refresh}>
+      <Button
+        aria-label={t.refresh}
+        aria-busy={query.isFetching || undefined}
+        icon={<ReloadOutlined aria-hidden />}
+        loading={query.isFetching}
+        onClick={refresh}
+      >
         {t.refresh}
       </Button>
     ),

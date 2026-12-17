@@ -87,7 +87,8 @@ export function ProductOptionSelect({
               <Divider style={{ margin: `${spacing[4]}px 0` }} />
               <Button
                 type="link"
-                icon={<PlusOutlined />}
+                aria-label={t.newOption}
+                icon={<PlusOutlined aria-hidden />}
                 onClick={() => (onRequestCreate ? onRequestCreate() : setCreating(true))}
               >
                 {t.newOption}

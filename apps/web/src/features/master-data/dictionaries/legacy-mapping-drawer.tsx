@@ -375,7 +375,14 @@ export function LegacyMappingDrawer({ onClose }: { onClose: () => void }) {
           </Typography.Text>
           <Space>
             <Button onClick={() => void requestClose()}>{t.legacy.cancel}</Button>
-            <Button type="primary" loading={apply.isPending} disabled={!canApply} onClick={() => void submitApply()}>
+            <Button
+              type="primary"
+              aria-label={t.legacy.apply}
+              aria-busy={apply.isPending || undefined}
+              loading={apply.isPending}
+              disabled={!canApply}
+              onClick={() => void submitApply()}
+            >
               {t.legacy.apply}
             </Button>
           </Space>
@@ -458,7 +465,14 @@ export function LegacyMappingDrawer({ onClose }: { onClose: () => void }) {
             <Typography.Title level={5} style={{ margin: 0 }}>
               {t.legacy.preview}
             </Typography.Title>
-            <Button size="small" onClick={() => void runPreview()} loading={preview.isPending} disabled={!canPreview}>
+            <Button
+              size="small"
+              aria-label={previewCurrent ? t.legacy.rePreview : t.legacy.preview}
+              aria-busy={preview.isPending || undefined}
+              onClick={() => void runPreview()}
+              loading={preview.isPending}
+              disabled={!canPreview}
+            >
               {previewCurrent ? t.legacy.rePreview : t.legacy.preview}
             </Button>
           </Flex>

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Alert, App, Form } from 'antd';
 import { DrawerForm, ProFormDigit, ProFormSwitch, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
 import {
@@ -46,6 +47,9 @@ export function OptionEditor({
   const [form] = Form.useForm<OptionFormValues>();
   const draft = useFormDraft(form, 'master-option', editing?.id ?? `new:${type}`);
   const lock = useSubmitLock();
+  // 保存/停用确认期间不允许关闭抽屉；避免 ProForm 在提交中回调 onOpenChange(false)
+  // 又被草稿离开守卫当作“用户关闭”，弹出多余的“有未保存的修改”而遮挡停用确认。
+  const saving = useRef(false);
   useRestoreFocus();
   useFormErrors(create.error ?? update.error, form);
   const error = create.error ?? update.error;
@@ -107,14 +111,28 @@ export function OptionEditor({
       }
       onValuesChange={draft.change}
       onOpenChange={(next) => {
-        if (!next) void draft.leave(onClose);
+        if (!next && !saving.current) void draft.leave(onClose);
       }}
-      drawerProps={{ destroyOnHidden: true, onClose: () => void draft.leave(onClose) }}
-      onFinish={(values) => lock.run(() => save(values))}
+      drawerProps={{
+        destroyOnHidden: true,
+        onClose: () => {
+          if (!saving.current) void draft.leave(onClose);
+        },
+      }}
+      onFinish={async (values) => {
+        saving.current = true;
+        try {
+          return await lock.run(() => save(values));
+        } finally {
+          saving.current = false;
+        }
+      }}
       submitter={{
         submitButtonProps: lock.button,
         searchConfig: { submitText: lock.text(t.save), resetText: t.cancel },
-        onReset: () => void draft.leave(onClose),
+        onReset: () => {
+          if (!saving.current) void draft.leave(onClose);
+        },
       }}
     >
       {error && <Alert type="error" showIcon title={errorMessage(error)} />}
