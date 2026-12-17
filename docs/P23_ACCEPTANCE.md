@@ -1,10 +1,10 @@
 # P23 资料与配置组专项整改与视觉重构 · 验收方案与记录
 
-> **状态（2026-12-17 Wave 0 收口补充，T1，docs-only；T9 基线/复评另记）**：用户 2026-12-17 委托；**18 项独立复核已全部提交（T2/T3/T5/T6R/T7/T8：18 项核心事实成立；T2 视角 MC-07/09/12/16/17 部分成立、MC-18 后端不成立；T5 视角 MC-18 目录子项部分成立；无“不成立/不适用”漏项）；新增 A-01（T5）/S1–S3（T3）成立并纳入本批；G-01 10% 同规格偏离/G-02 全局交接登记时间/G-03 目录关闭查询现状登记为既有规格缺口/注记（不纳入 P23）**；**P22 L3 暂缓，P22+P23 合并候选一次完整 L3（T7 唯一执行者；P22 单独 L3 未执行，见 `P22_ACCEPTANCE` §7/§11 与 `DECISION_LOG` P22-21）**；**T9 当前真实基线截图（t8）进行中、设计复评未做；Wave 1 由 T2 进行中；实现/整改后验证/评审/视觉审计/L3/用户验收未完成**；T1 只改 docs 与 `.local`，未改产品/测试/迁移/契约，未跑测试/构建/E2E，未 commit/push。本文件不预写任何通过结论（各 MC 最终结果仍为“待验收”）。
+> **状态（2026-12-17 Wave 0 收口，T1 t9，docs-only；设计复评另记）**：用户 2026-12-17 委托；**18 项独立复核已全部提交（T2/T3/T5/T6R/T7/T8：18 项核心事实成立；T2 视角 MC-07/09/12/16/17 部分成立、MC-18 后端不成立；T5 视角 MC-18 目录子项部分成立；无“不成立/不适用”漏项）；新增 A-01（T5）/S1–S3（T3）成立并纳入本批；G-01 10% 同规格偏离/G-02 全局交接登记时间/G-03 目录关闭查询现状登记为既有规格缺口/注记（不纳入 P23）**；**T9 Wave 0 改版前真实基线已完成（170 张/26 场景，A/B/C/E 全通过 exit 0；G9 裁决：接受为 `5ba47cda` 基线证据、不重拍；9 项缺口/10 项模拟态见 §5；Wave 5 改版后须用干净候选同场景/同夹具重拍）；设计复评未做**；**P22 L3 暂缓，P22+P23 合并候选一次完整 L3（T7 唯一执行者；P22 单独 L3 未执行，见 `P22_ACCEPTANCE` §7/§11 与 `DECISION_LOG` P22-21）**；**Wave 1 由 T2 进行中；实现/整改后验证/评审/设计复评/L3/用户验收未完成**；T1 只改 docs 与 `.local`，未改产品/测试/迁移/契约，未跑测试/构建/E2E/L3，未 commit/push。本文件不预写任何通过结论（各 MC 最终结果仍为“待整改/待验收”）。
 > 批次：**P23 发布单元**（资料与配置组专项整改 + 视觉重构；与 P22 组成 P22+P23 合并候选，P23 不单独合并）。
 > 基线：P22 候选 `5ba47cda`（master `f3d41f3f` + P22 + P22 closeout docs）；分支 `codex/p23-master-config`；主工作区；迁移 **122 文件 / 61 组 / 最新 061**（本批无新迁移）；计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；角色仅 `admin` / `operator`。
-> 规格：[P23_SPEC.md](P23_SPEC.md)；决策 `DECISION_LOG` P23-1…P23-22；批次 `IMPLEMENTATION_PLAN` P23；治理 `TEAM_TEST_GOVERNANCE` §29。
-> 复核输入（只读，不进 Git）：`.local/evidence/p23/t2/audit.md`、`t3/audit.md`、`t5/audit.md`、`t6r/audit.md`、`t7/plan.md`、`t8/wave0-review.md`；T5 探针/截图 `.local/evidence/p23/t5/`；T9 基线见 `.local/evidence/p23/t9/`（待完成）。
+> 规格：[P23_SPEC.md](P23_SPEC.md)；决策 `DECISION_LOG` P23-1…P23-25；批次 `IMPLEMENTATION_PLAN` P23；治理 `TEAM_TEST_GOVERNANCE` §29。
+> 复核输入（只读，不进 Git）：`.local/evidence/p23/t2/audit.md`、`t3/audit.md`、`t5/audit.md`、`t6r/audit.md`、`t7/plan.md`、`t8/wave0-review.md`；T5 探针/截图 `.local/evidence/p23/t5/`；**T9 基线报告 `.local/evidence/p23/t9/baseline.md`，索引/截图 `.local/evidence/p23-baseline/`（170 张/26 场景；`screens/`、`scenes.json`、`screenshots.txt`、`index-*.json`、`fixtures.json`、`README.md`）**。
 > 依据：用户 2026-12-17 委托；`.local/evidence/master-config-review/2026-12-16/`（`REPORT.md` §4 的 18 项、`INDEX.md`、`FILES.md`、`VERIFY.md`、`gallery.html`、`prototype.html`、`source/`、图册与 A/B 设计稿）；`.local/evidence/p23-readonly-{gallery,prototype,prototype-owner}-1440.png`。
 > 证据边界：本文件只登记验收口径、矩阵、结论与指针。截图、量测、命令/退出码/数字、失败冻结与测试台账只落 `.local/evidence/p23/**` 与 `.local/p23-test-ledger.md`（不进 Git）；设计审计报告 `.local/p23-visual-audit.md` 与 `.local/evidence/p23-visual/**` 不进 Git。**requirements 阶段不预写任何通过结论。**
 
@@ -189,9 +189,9 @@
 | 审查发现 | 货主作业设置抽屉直接 `onClose`，载入历史可重置当前草稿；字典、存量映射也有直接关闭路径；标题缺货主或类型/当前生效版本，吸底缺本次差异与“保存并生效”；关闭/Esc/遮罩/载入历史未统一修改检测，保存冲突未保留输入；映射 20 行分页而契约最多 1,000 个动作，`plan()` 遍历全部项，超过上限时翻页后整批无提示失败；不得静默分批写。 |
 | 独立复核 | **T3/T6R（2026-12-17）：成立**（T2 部分成立：1,000 硬上限已有、字典/映射无 baseRevision/预览令牌、owner capability 有 409）；T3 复核作业设置 `onClose` 直出/载入历史重置；T6R 复核字典/映射/字段抽屉无修改检测、映射 `plan()` 遍历全部项导致 1001 整批失败；T8 同结论。报告 `t3/audit.md` §1(12)、`t6r/audit.md` §2.3、`t2/audit.md` §12、`t8/wave0-review.md` §3。 |
 | 根因 | 抽屉关闭路径未接入统一草稿保护；无标题版本/吸底差异；保存冲突未保留输入；映射动作上限与分页脱节且缺提前校验。 |
-| 整改方案 | 作业设置抽屉标题带货主与当前生效版本；吸底显示本次差异与“保存并生效”（唯一主操作）；关闭/Esc/遮罩/载入历史统一 dirty 检测与确认，载入历史前先确认；保存带 `baseRevision`（owner capability 已有 409），冲突保留输入并提示；字典/映射/字段同类保护（字典/映射无 baseRevision，用 K2 `planFingerprint`/`expectedFingerprint`，不强行给字典加 CAS）；映射 1,000 动作上限提前检查（早于提交；超限显式 422 `MASTER_OPTION_PLAN_TOO_LARGE`）、`plan()` 不发送无效 `keep` 造成假超限、问题行定位、失败保留草稿；不静默分批；同方案重放幂等与指纹冲突 409 区分。 |
+| 整改方案 | 作业设置抽屉标题带货主与当前生效版本；吸底显示本次差异与“保存并生效”（唯一主操作）；关闭/Esc/遮罩/载入历史统一 dirty 检测与确认，载入历史前先确认；保存带 `baseRevision`（owner capability 已有 409），冲突保留输入并提示；字典/映射/字段同类保护（字典/映射无 baseRevision，用 K2 `planFingerprint`/`expectedFingerprint`，不强行给字典加 CAS）；映射 1,000 动作上限提前检查（早于提交；超限显式 422 `MASTER_OPTION_PLAN_TOO_LARGE`）、`plan()` 不发送无效 `keep` 造成假超限、问题行定位、失败保留草稿；不静默分批；同方案重放幂等与指纹冲突 409 区分；**B 决策（P23-24）：`/api/v1/master/options/legacy/{preview,apply}` 纳入既有 bulk 256KB 请求上限（`JSON_BODY_BYTES.bulk`；T2 `apps/api/src/app.ts` + `bulk-request-limits.test.ts`），合法 1,000 动作可提交、1,001 由服务层 422 `MASTER_OPTION_PLAN_TOO_LARGE`；`totalItems` 仍供 T6R 提前阻断；不改其他接口/限流策略/权限/迁移**。 |
 | 涉及文件 | `apps/web/src/features/master-data/owner-capability/{drawer.tsx,model.ts,keys.ts,use-owner-capability.ts,sections.tsx,copy.ts}`；`dictionaries/{dictionary-panel.tsx,option-editor.tsx,legacy-mapping-drawer.tsx}`；`custom-fields/custom-field-editor.tsx`；`components/form-protection/*`；E2E `p5-3-owner-capability-catalog`/`master-p11`。 |
-| 验收标准 | 21 项跨页出错可跳至问题行；1,001 项显示处理范围并阻断（显式错误）；关闭/Esc/遮罩/载入历史均确认或保留草稿；冲突保留输入；取消不写入；保存后版本/差异更新；同方案重跑幂等且不被 409 误伤。 |
+| 验收标准 | 21 项跨页出错可跳至问题行；1,001 项显示处理范围并阻断（显式错误）；**HTTP 合法 1,000 动作可提交（bulk 256KB 路径，非 413）；1,001 返回 422 `MASTER_OPTION_PLAN_TOO_LARGE`（非 ZodError/500）；`bulk-request-limits.test.ts` 覆盖两个路径/两前缀；不改其他接口/限流策略**；关闭/Esc/遮罩/载入历史均确认或保留草稿；冲突保留输入；取消不写入；保存后版本/差异更新；同方案重跑幂等且不被 409 误伤。 |
 | 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
 
 #### MC-13 交接可见范围与发布确认
@@ -288,9 +288,23 @@
 
 | 编号 | 缺口 | 处置 |
 |---|---|---|
-| **G-01** | 同规格重量偏离均值 >10% 标黄（`CATALOG_PAGE_SPEC` §4/§13/§18.1；当前 API/契约/搜索表/规格分组均无实现） | **不纳入 P23**：比较基数（均值/中位数）、精度、适用范围未定义，不属 18 项，且需超出 K1–K4 的契约增量；登记为既有规格缺口与后续项（`DECISION_LOG` P23-17）；不得作为上传拒绝条件；不写“已解决” |
+| **G-01** | 同规格重量偏离均值 >10% 标黄（`CATALOG_PAGE_SPEC` §4/§13/§18.1；当前 API/契约/搜索表/规格分组均无实现） | **不纳入 P23**：比较基数（均值/中位数）、精度、适用范围未定义，不属 18 项，且需超出 K1–K4 的契约增量；登记为既有规格缺口与后续项（`DECISION_LOG` P23-17）；不得作为上传拒绝条件；不写“已解决”；**最终用户报告须单列这一已登记缺口（不作为 18 项/本批验收通过；不静默忽略；队长 2026-12-17 确认）** |
 | **G-02** | 全局交接“交接登记时间”（`CATALOG_PAGE_SPEC` §9 表列；`handoffSummary` 无 `createdAt`） | **不纳入 P23**：不新增字段、不伪造、不用确认时间冒充；本批只格式化现有 `lastSeen`/`confirmedAt`/候选证据 `createdAt`；登记为既有缺口与后续项（P23-18） |
 | **G-03** | 目录关闭/停用后查询 422（`P5_3_SPEC` §4.6）与 A-01 页面仍可操作的现状差异 | **不改语义**：保留既有查询 422 与只读回放边界；P23 只修发布门禁/入口显示，不改查询权限/错误码；作为现状注记（P23-18） |
+
+### 2.6 多货主条码→商品映射口径（用户 2026-12-17 关切；非缺陷/口径确认；T5 Wave 4 文案/标注/回归；T2 不改映射机制；无迁移/契约）
+
+> 用户 2026-12-17：“多货主模式不能按 `003A0001598→商品编码 003`，太死了，货主是多样性的”。队长核对当前代码：新导入上传**不解析条码前缀**；`productId` 只来自货主作业设置配置的“商品编码列”值（`owner_capability.catalog.columns.productCode` 列位置），按同货主商品 `external_code` 匹配；无商品编码列/未匹配=未映射（允许，仅参考重量；不自动建商品/批次）；`legacy_product_code` 仅旧全局历史（legacy 行 `product_id`/`source_product_code` 为空），不用于新映射。**当前映射机制已符合，本批不改机制（T2 无需改）；只补口径/文案/旧全局标注与回归（T5 Wave 4）。** 详见 `P23_SPEC` §5.5、`DECISION_LOG` P23-23、`CATALOG_PAGE_SPEC` §19.6。
+
+| 字段 | 内容 |
+|---|---|
+| 编号 | **M-01**（多货主条码→商品映射口径；新增观察/口径确认，非缺陷） |
+| 复核结论 | 用户关切 + 队长核对当前代码确认：不按条码前缀/位置推断商品；归属仅按货主配置“商品编码列”值→同货主 `external_code`；同码可跨货主映射不同商品；无编码列/未匹配=未映射（仅参考重量，不猜 `003`）；legacy 只读、不用于新上传/当前归属；当前映射机制已符合（`parse-line.ts` 只取 `columns.productCode` 位置值；`upload.ts` 按同货主 `external_code` 映射并拒绝跨货主商品；`legacy.ts` 复制候选 `productId`/`sourceProductCode` 为空）。T5 复核补充：无前缀解析、无旧全局继承。 |
+| 根因/风险 | 用户担心系统“按条码前缀拆商品编码”；实际机制按货主可配置列映射，但文案/旧全局标注/回归未明示，易被误解为固定前缀规则；未来若需货主级别名/映射表或按货主解析规则属新增需求。 |
+| 整改方案 | 不改映射机制/权限/迁移/契约（T2 无需改）；**T5 Wave 4**：目录上传/上传预览/候选差异/查码/搜索/管理目录/旧全局目录文案与标注明示“不按条码前缀推断商品；未映射仅参考重量/预填；旧全局只读、不用于新上传/当前归属”；补回归（同码两货主映射不同、前缀 `003` 不自动命中、缺商品编码列不映射、legacy 只读/复制不继承）；未来货主级别名/映射表或按货主解析规则先登记决策另批。 |
+| 涉及文件 | `apps/web/src/features/catalog/{upload.tsx,upload-errors.tsx,candidate.tsx,diff-preview.tsx,lookup.tsx,directory-search.tsx,directory-search-table.tsx,manage-panel.tsx,legacy-panel.tsx,page-copy.ts,query-copy.ts,candidate-copy.ts,export-copy.ts}`；`docs/P23_SPEC.md` §5.5；`docs/CATALOG_PAGE_SPEC.md` §19.6；T5 回归测试（`tests/e2e/catalog-*`/`p5-3-owner-capability-catalog` 及 T5 计划中新增 spec；impact-map 由 T7 唯一登记） |
+| 验收标准 | ①同一完整码在两个货主各自映射到不同商品（互不覆盖，查码/搜索/发布互不影响）；②`003A0001598` 不因前缀 `003` 自动命中/归属（无商品编码列时未映射；有编码列时只有该列值匹配才映射）；③缺商品编码列→全部未映射，只显示参考重量/预填，不猜 `003`；④legacy 只读、不用于新上传/当前归属，复制为货主候选不继承旧全局归属（`product_id`/`source_product_code` 为空）；⑤文案/旧全局标注可见；⑥不改映射机制/权限/迁移/契约；不自动建商品/批次；跨货主商品整版拒绝保持 |
+| 最终结果 | 复核/口径确认已完成（机制符合）；**待 T5 Wave 4 文案/标注/回归；待 T7/T8/T9 验证/评审/审计；不预写通过** |
 
 ## 3. 页面/组件验收矩阵
 
@@ -321,7 +335,7 @@
 |---|---|---|---|
 | CFG-01 | 业务字典 B | 左侧四类分类（窄屏分段）；“所有货主共用”与停用说明；列表列/排序/使用次数/状态/备注/操作；启停二次确认；无删除；被引用只能停用；旧库 409/权限 403/失败重试 | 待实现 |
 | CFG-02 | 字典抽屉/选择器 | 新增/编辑抽屉 480；排序默认后端整类末位（MC-08）；被引用名称锁定；加载/失败分开；文案与 API 重名规则一致；切停用二次确认；商品表单下拉与新建返回 | 待实现 |
-| CFG-03 | 存量值映射 B | 840 抽屉；默认保留；停用目标不可选；计数文案与 `affectedProductCount`/`newOptionCount`；预览指纹/409 冲突；二确认；1,000 上限提前报告（MC-02/MC-12） | 待实现 |
+| CFG-03 | 存量值映射 B | 840 抽屉；**默认全部保留**；停用目标不可选；计数文案与 `affectedProductCount`/`newOptionCount`；预览指纹/409 冲突；二确认；1,000 上限提前报告（MC-02/MC-12）；**1,000 动作可提交（bulk 256KB）、1,001 显式 422（非 413/ZodError/500）** | 待实现 |
 | CFG-04 | 字段配置 B | 列合并分组（使用对象/标签与键/数据格式/业务规则/排序/状态/操作）；更新时间进详情；0 位与未设置；新增/编辑/停用；导出字段清单；**URL 白名单六参数（含 `pageSize`）校验消费、清空清 URL、非法页码回退**（MC-17） | 待实现 |
 | CFG-05 | 单据编号规则 B | 下一号前置；三类共用规则（仅相同规则时合并）；只读+刷新预览；发布时间/“未占用”（`preview` 非空）与“不可预览”（`previewError`）区分；刷新失败保留上次成功规则与业务日期 `dateKey`；无 B10；无编辑/PUT（MC-17） | 待实现 |
 | CFG-06 | 空/错/权限/键盘 | 四态互斥；operator 只读不引导新增；失败重试；**S3 加载/失败不闪“共 0 条”**；质量/长文/键盘/回焦（MC-18）；旧库 409 提示 | 待实现 |
@@ -340,6 +354,7 @@
 | CAT-08 | 交接范围（不改权限） | 明示「本货主候选交接证据（基准版本，只读展示）」「全局设备交接（不按货主隔离，含现有动作）」；现有交接动作/权限零变化；未登记设备不编造；不显示实时覆盖率/离线队列；不伪造登记时间（G-02）（T8 diff 核对） | 待实现 |
 | CAT-09 | 旧全局目录 | 只读查看/回放/下载原文件；复制为所选货主候选（不猜、不删、不改码）；不改旧全局当前版 | 待实现 |
 | CAT-10 | 首屏与双宽 | 1280 完整码框与结果在首屏（**T5 基线：input top 788/bottom 810、卡 bottom 932、搜索 top 948 未达标**；记录 y/底边）；1440 并排/1280 容器不足纵排；长码换行；页面零横滚；阻断/查码结果可区分；停用/关闭时 A-01 标签/入口一致（MC-16/A-01） | 待实现 |
+| CAT-11 | 多货主条码→商品映射（M-01） | 不按条码前缀/位置推断商品；归属仅按该货主配置“商品编码列”值→同货主 `external_code` 匹配；同一完整码可跨货主映射不同商品；缺商品编码列/未匹配=未映射（仅参考重量/预填，不猜 `003`）；legacy 只读、不用于新上传/当前归属、复制候选不继承旧归属；文案/旧全局标注可见；回归见 §2.6/BC-14；不改映射机制/权限/迁移/契约 | 待实现/待验证 |
 
 ### 3.4 共享组件与跨页
 
@@ -356,7 +371,7 @@
 
 | ID | 验收项 | 判据/方法 | 状态 |
 |---|---|---|---|
-| DOC-01 | 规格/台账同步 | `P23_SPEC`/`P23_ACCEPTANCE`/`DECISION_LOG` P23-1…P23-22/`IMPLEMENTATION_PLAN` P23/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29/`MASTER_DATA_SPEC` §16/`PAGE_REDESIGN_SPEC` P23 段/`MASTER_CONFIG_TEAM_ALIGNMENT` §7/`CATALOG_PAGE_SPEC` §19/`NUMBERING_SPEC` §8/`WEB_UX_SPEC` §14.16 注记/`P11_ACCEPTANCE` P23 注记一致；历史行只增不删 | Wave 0 收口补充已同步（2026-12-17）；后续收口继续维护 |
+| DOC-01 | 规格/台账同步 | `P23_SPEC`/`P23_ACCEPTANCE`/`DECISION_LOG` P23-1…P23-25/`IMPLEMENTATION_PLAN` P23/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29/`MASTER_DATA_SPEC` §16/`PAGE_REDESIGN_SPEC` P23 段/`MASTER_CONFIG_TEAM_ALIGNMENT` §7/`CATALOG_PAGE_SPEC` §19/`NUMBERING_SPEC` §8/`WEB_UX_SPEC` §14.16 注记/`P11_ACCEPTANCE` P23 注记一致；历史行只增不删 | Wave 0 收口补充已同步（2026-12-17）；后续收口继续维护 |
 | DOC-02 | 验收/L3 边界 | 不预写验收/L3 通过；子批只 L0/定向/L1/L2；P22+P23 合并候选一次完整 L3（**T7 唯一执行者**）；`apps/web/tests` 补充定向由 T7 记录（不改 `npm run test`）；impact-map 由 T7 唯一拥有；失败/重跑/FL 例外/候选冻结按 §7；合并/推送/预览/迁移另行批准 | Wave 0 已遵守（未跑测试/构建/E2E/L3；未 commit/push）；Wave 1 进行中 |
 | REL-01 | 不变量实测 | 40/15/23/7；迁移 122/61/最新 061（无新迁移）；无新路由/菜单/权限/角色/写接口/依赖；权限矩阵（含交接动作）零变化；`apps/api/migrations` 零 diff；P22/P21/P20/P12/P11 历史结论未改 | 待 Wave 5（T7/T8 diff 核对） |
 | REL-02 | 契约/OpenAPI 一致 | K1（含 K1b 时间 ISO）/K2/K3/K4 增量字段按 §6（K2–K4 可选字段、K2 指纹/`newOptionCount`/`MASTER_OPTION_PLAN_TOO_LARGE`、`ref` 不展示）；`npm run openapi` 生成物与契约一致、随实现提交；无新端点/权限/迁移 | 待 Wave 1（T2 进行中） |
@@ -368,7 +383,7 @@
 | ID | 业务正确性项 | 判据/方法 | 状态 |
 |---|---|---|---|
 | BC-01 | 缺联系人/质量口径 | 三行样本两组只返回缺行；汇总/列表/总数/CSV 同源；有启用联系人后移出（MC-01/MC-09） | 待验证 |
-| BC-02 | 存量映射语义 | 只改商品四列、不自动合并/不丢弃；停用目标不可选；计数/指纹/409 冲突；1,000 上限；成功/失败回执与前后统计 | 待验证 |
+| BC-02 | 存量映射语义 | 只改商品四列、不自动合并/不丢弃；停用目标不可选；计数/指纹/409 冲突；1,000 上限；成功/失败回执与前后统计；**请求上限（P23-24）：合法 1,000 动作可提交（bulk 256KB 路径），1,001 服务层 422 `MASTER_OPTION_PLAN_TOO_LARGE`，非 413/ZodError/500；不改其他接口/限流策略** | 待验证 |
 | BC-03 | 查码正确性 | 只查该货主当前版；完整码精确、1–80 位、不截断/不归一/不前缀；其他货主 422；未命中不猜测；不写库存/扫码事实/审计 | 待验证 |
 | BC-04 | 版本/发布语义 | 版本号=货主内 vN；候选期间查当前版；发布 CAS/门禁/整版原子/幂等/失败不覆盖；放弃/重建/复制旧版不改历史；legacy 只读 | 待验证 |
 | BC-05 | 批次/等级 | 批次身份=货主+商品+批号；批次抽屉锁定当前商品；等级随批次在单据行/桶层记录、不在批次档案另造；模板无等级列 | 待验证 |
@@ -380,6 +395,7 @@
 | BC-11 | 门禁/入口一致（A-01） | owner 停用/目录关闭/门禁阻断时 `overview.gate.allowed=false`；前端入口按原因禁用并说明；后端 422 仍最终权威；权限/动作/写链不变；API + E2E 证据 | 待验证 |
 | BC-12 | 联系人投影与权限（S1/S2） | operator 无联系人写入口（API 仍 admin-only，权限不变）；列表联系人列=默认启用优先否则最早启用，与质量/导出/搜索一致；缺联系人=无启用联系人；1 个启用非默认联系人不误报缺 | 待验证 |
 | BC-13 | 测试构成与证据边界 | `npm run test` 保持不含 `apps/web/tests`（不改脚本）；T7 在 L2/最终候选补跑 `npx tsx --test apps/web/tests/*.test.ts` 并记录；impact-map 由 T7 唯一维护（补 4 处既有缺口、新 spec 显式登记、`catalog-*` 仅目录套件）；T7 为最终合并候选 L3 唯一执行者；证据只落 `.local` | 待验证 |
+| BC-14 | 多货主映射正确性（M-01） | 前缀 `003` 不自动命中；同码两货主映射不同商品且互不覆盖；缺商品编码列→全部未映射、只显示参考重量，不猜 `003`；不自动建商品/批次；legacy 只读、不用于新上传/当前归属，复制候选 `product_id`/`source_product_code` 为空；跨货主商品整版拒绝保持；T5 回归证据落 `.local` | 待验证 |
 
 ## 5. 三方视觉对照（历史 / A / B）
 
@@ -392,7 +408,7 @@
 - 各页无页面级横向滚动；其余页签按首屏关键信息/操作可达判定，不硬造行数。
 - 条码查码：已选货主时完整码输入框与结果（命中/未找到/待查/冲突）全部在 1280×800 首屏内；**T5 当前基线：input top 788/bottom 810、查码卡 bottom 932、搜索卡 top 948（未达标）**；实施后记录 y/底边。
 - 质量条 `min-height` 可换行；导入原因列最小宽 240；200% 文本缩放为 P23 范围验收（T7/T9 probe + 手动步骤，不新增专门 E2E）。
-- **基线/三方对照必须用 T9 Wave 0 真实 1440/1280 截图（`.local/evidence/p23/t9/`，t8 进行中）与实施后真实截图**；历史图与 A/B 静态稿仅作意图参考，不作验收证据；具体测量由 T9 独立复评。
+- **基线/三方对照必须用 T9 Wave 0 真实 1440/1280 截图（已完成 170 张/26 场景；`.local/evidence/p23-baseline/`、`.local/evidence/p23/t9/baseline.md`）与实施后真实截图**；历史图与 A/B 静态稿仅作意图参考，不作验收证据；具体测量由 T9 独立复评。
 
 | 场景 | 历史对照（P11/12-15 图） | A | B | 采用方向与实现要点 |
 |---|---|---|---|---|
@@ -402,13 +418,31 @@
 | 业务字典 | `configuration/detail/configuration-dict-{1280,1440}-top.png` | `configuration/design/dictionaries-A-1280.png`（横向分段+宽表） | `configuration/design/dictionaries-B-1440.png`（左侧四类分类+右表+共用/停用说明） | **B**；窄屏分类收回为横向分段；文案按 CFG-01/02 |
 | 字段配置 | `configuration/detail/configuration-fields-*-top.png`（空表 13 列） | `configuration/design/fields-A-1440.png` | `configuration/design/fields-B-1440.png`（按业务含义合列） | **B**；列分组与更新时间进详情；空态规则按 MC-18 |
 | 单据编号规则 | `configuration/detail/configuration-numbering-1440-top.png` | `configuration/design/numbering-A-1440.png` | `configuration/design/numbering-B-1440.png`（下一号前置+共用规则） | **B**；仅三类规则相同时合并说明；不把预览当承诺号 |
-| 存量值映射 | `configuration/detail/configuration-legacy-mapping-1440-detail.png`（空抽屉） | `configuration/design/mapping-A-1440.png` | `configuration/design/mapping-B-1280.png`（“涉及 2 处商品资料值/预计新增 1 个字典项”） | **B**；默认保留/停用不可选/计数/指纹/二确认按 CFG-03 |
+| 存量值映射 | `configuration/detail/configuration-legacy-mapping-1440-detail.png`（空抽屉） | `configuration/design/mapping-A-1440.png` | `configuration/design/mapping-B-1280.png`（“涉及 2 处商品资料值/预计新增 1 个字典项”） | **B**；默认全部保留/停用不可选/计数/指纹/二确认按 CFG-03 |
 | 条码查询（未选/未命中/命中/改码） | `catalog/detail/catalog-query-*-top.png`、`catalog/prior/p5-3-catalog-owner-*`、`catalog/prior/b1c1-p11-catalog-query-*` | `catalog/design/{unselected,query,hit}-A-*.png` | `catalog/design/{unselected,query,hit}-B-*.png`、`catalog/design/pending-B-*.png` | **B**（未选/查询/命中/改码）；未选也 B；长码换行、容器不足纵排 |
 | 管理目录 | `catalog/detail/catalog-manage-*-top.png` / `archive/catalog-manage-*.png`（长滚动流） | `catalog/design/manage-A-1440.png` | `catalog/design/manage-B-1440.png`（固定章节） | **B**；差异宽表收起章节栏；960 抽屉 + `?manage=1`；范围与发布确认按 MC-13 |
 
 - **对照记录方式**：T9 逐场景给出参考图路径、实现截图路径（1440/1280）、组件/布局证据、判定（`aligned` / `acceptable deviation` / `principle gap`）；`acceptable deviation` 写理由/影响；`principle gap` 必须修复并复评。历史图/静态稿不作为实现验收证据。
 - **已知有意偏差（待 T9 确认）**：antd/ProComponents 组件语言与原型静态 CSS 的差异；真实数据行数/长文本换行；批次抽屉标题加货主/商品；管理目录章节宽度与内容密度；委托稿不含的共享组件（选择器/弹层）沿用项目既有风格。
 - **禁止**：为“像参考图”引入新 UI 库/字体、随意改设计系统、像素级返工、隐藏必要功能/缩字号/造假数据凑密度。
+
+### 5.3 T9 Wave 0 真实基线（改版前；2026-12-17 完成；`DECISION_LOG` P23-25）
+
+- **证据**：报告 `.local/evidence/p23/t9/baseline.md`；索引/截图 `.local/evidence/p23-baseline/`（`screens/` 170 张、`screenshots.txt`、`scenes.json`、`index-a-master.json`/`index-b-config.json`/`index-c-catalog.json`/`index-e-zoom.json`、`fixtures.json`、`README.md`、`run-*.log`、`serve-api.ts`/`seed-fixtures.ts`/`baseline-*.spec.ts`）。**170 张 / 26 场景组**（1440×960 + 1280×800；客户/货主右滚 2 张为 1280 专属）；A 基础资料 5/5、B 业务配置 6/6、C 条码目录 5/5、E 质量条缩放 1/1 全部通过（exit 0）；隔离 API 4313 + 临时库 `maozhi_test_5dad4ee79ce42068fbfdc30f`（已 DROP）、Web 5176；未触碰 4311/5174 与共享/样本/生产库；未改产品/测试/docs；未 commit/push。
+- **取证边界/G9 裁决（队长 2026-12-17）**：取证期间 HEAD 已到 `5fad7f31`、工作区含 T2 Wave 1 未提交 API/contracts 改动；**`apps/web` 相对 `5ba47cda` 零 diff，运行 API 进程 17:46 启动早于 17:54 起的改动且无热重载**；**裁决：接受本轮基线为 `5ba47cda` 基线证据、不重拍**。记录为环境注记（G9）；后续 Wave 5 改版后须在**干净合并候选**上用同场景/同夹具/同视口重拍（`.local/evidence/p23-visual/t9/after/` 或 T9 约定目录；先确认种子与脚本兼容）。
+- **关键基线复现（供 18 项/A-01/S1–S3/三方对照）**：
+  - **MC-10**：客户 1280 表 `1110/976`，状态列 `x=1056–1146` 被固定操作列 `x=1012–1232` 完全遮挡（`visibleWidth=0`）；货主表 `1090/976`，状态列 `x=956–1046` 被 `x=932–1232` 遮挡（`visibleWidth=0`）；右滚到底后状态恢复（客户 134、货主 114）；1440 两表不溢出，状态可见 92.1/93.8px。
+  - **MC-16/MC-03**：概览卡 310–580、扫码卡 596–832、目录搜索 848–1496；**查码框 y=788.4–810.4：1440×960 刚入首屏底缘，1280×800 完全在首屏外**；初始焦点在目录搜索（autoFocus）；两块蓝色说明约 96px+96px；**改码未回车仍显示旧结果（DEMO-032-11/302.500 千克）**；命中/未命中/他货主 422（ONLY-B-001）已正确显示。
+  - **MC-14**：发布前轨迹 1 行、发布后 2 行（302.500/330.000）版本列两行均“该货主目录版本”，无 v1/v2 区分，无上传/发布时间。
+  - **MC-06**：商品行批次抽屉内点“新增批次”，货主/商品为空（未继承当前商品上下文）；空批次抽屉“该货主下暂无批次”；批次抽屉 10 列在 800px 内严重挤压、列文字竖排。
+  - **MC-02**：存量映射 6 行初始处理方式**全部为“映射到已有项”**（文案却“默认保留全部历史值”）；“旧单位”目标为“旧单位（停用）”；初始预览报“1 行需要修正后才能应用 / 目标字典项已停用”；改保留后确认框“将影响 8 个商品”（使用商品数合计 9、保留 1 行后 8，未说明处/商品口径）。
+  - **MC-08/MC-17/MC-15/MC-18**：字典表 1280 `scrollWidth=5323 / clientWidth=990`（500 字备注把表撑出 4333px 横滚、备注被固定操作列遮住）；新增字典默认排序按当前筛选最大+1（51）；字段表 13 列 `976/976` 不横滚但对象/标签/小数位/必填等竖排挤压、首屏约 2.5 行；编号默认含“盘点 PD 编号另属 B10”，刷新失败保留上次 RK/CK/GZ 预览（现状方向正确）；批次导入固定列 928px、原因列竖排、选文件区未折叠；**质量条 150%/200% 文本缩放换行溢出固定高 32（200% 第 2 行底 623.4 vs 条底 604，溢出 19.4px）**。
+  - **MC-01/MC-09（S2）**：客户列表联系人/电话/地址列显示“—”，即使已建启用联系人（华东纺织/长名称客户/DEMO-CUST-1）；质量条 `customersMissingContact=12` 按 `party_contacts` 启用联系人计算；收送货档案抽屉可见联系人——列表/质量口径不一致。
+  - **MC-07/MC-13/权限（S1/A-01）**：跨资料搜索下拉分组显示仓库/客户/货主（货主不显示编码）；管理目录章节顺序上传→版本历史→交接→旧全局、版本历史为第二层 720 抽屉、旧全局只读；候选 v2 待发布（新增 1/消失 1/重量变更 1/规格变更 1；已映射 0/未映射 6 因默认货主未配商品编码列——M-01 佐证）；发布确认框为“发布 v2 完整目录？…6 条…”，缺货主/原版/目标版/增减汇总；operator 无商品导入/新增、无客户收送货档案/编辑、无新增字典/字段/操作列、作业设置只读提示可见且无“保存并生效”；目录 operator 概览有只读提示、管理目录有上传、无发布/放弃/重建、货主选择器无“新建货主”。
+- **缺口/模拟态（T9 报告 §4；均不阻断，Wave 5 重拍/审计时补）**：
+  - **10 项模拟态（路由级替换/延迟，已标注，不冒充真实数据）**：商品列表/汇总 500 与延迟、字典 500 与 409、字段 500、映射空态、编号刷新失败、目录概览门禁阻断/500/延迟。
+  - **9 项缺口**：G1 目录放弃/重建/重复上传/上传错误/版本对比抽屉；G2 交接有数据态/确认详情；G3 编号不可预览/容量用尽；G4 导入确认冲突/中断保留预览/全错禁确认；G5 真实旧库 058 未应用 409；G6 外部发布版本不一致/慢请求乱序/81 字符/连续同码；G7 停用筛选/引用摘要/编辑等次级交互；G8 键盘遍历/焦点返回/其余页面 200% 缩放；G9 干净 worktree 严格基线（**已裁决：接受本轮基线、不重拍**；Wave 5 改版后用干净候选重拍）。
+- **三方对照安排**：改版前真实基线（本节）↔ 改版后真实页面（Wave 5 干净候选同夹具/同场景重拍）↔ A/B 方向参考（`master-config-review/2026-12-16` + `prototype.html`）；T9 产出 `.local/evidence/p23/t9/visual-audit.md`（或约定路径），矩阵含判定（aligned/acceptable deviation/principle gap）与证据；审计通过 ≠ L3 通过 ≠ 可合并。**本节只登记基线事实与指针，不写整改后视觉/验收/L3 通过。**
 
 ## 6. 设计复评
 
@@ -429,28 +463,38 @@
 - **三个结论分离**：合并候选 L3 是否通过（SHA/命令/原始数字/主目录分别）、失败/FL 是否可归因关闭（`E2E_FLAKE_LEDGER`）、是否可合并（用户批准+验收+证据边界）不得互相替代。
 - **证据落点**：`.local/evidence/p23/t1|t2|t3|t5|t6r|t7|t8|t9/**`、`.local/p23-test-ledger.md`、`.local/p23-visual-audit.md`、`.local/evidence/p23-visual/**`；本文件只登记结论与指针。
 - **另行批准**：合并、推送、重建预览、应用迁移（本批无新迁移）均需用户另行明确批准；不自动执行；不启动 B9。
-- **当前状态**：Wave 0 docs 已交付；18 项复核已提交（T2/T3/T5/T6R/T7/T8；A-01/S1/S2/S3 纳入；G-01/G-02/G-03 登记）；T1 收口补充已入；**T9 当前真实基线进行中（t8）、设计复评未做；Wave 1（T2）进行中；实现/验证/评审/L3/用户验收未完成**；合并候选未形成；未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push。
+- **当前状态（2026-12-17 T1 t9 收口）**：Wave 0 docs 已交付；18 项复核已提交（T2/T3/T5/T6R/T7/T8；A-01/S1/S2/S3 纳入；G-01/G-02/G-03 登记）；T1 收口/补充已入（P23-15…P23-25）；**T9 Wave 0 改版前真实基线已完成（170 张/26 场景；G9 裁决：接受为 `5ba47cda` 基线证据、不重拍；9 项缺口/10 项模拟态见 §5.3）；设计复评未做（Wave 4 后）；Wave 1（T2）进行中；实现/整改后验证/评审/L3/用户验收未完成**；合并候选未形成；T1 未改产品/测试/迁移/契约、未跑测试/构建/E2E/L3、未 commit/push。
 
 ## 8. Wave 0–5 验收矩阵
 
 | Wave | 交付/门禁 | 验收要点 | 状态 |
 |---|---|---|---|
-| Wave 0 | T1 规格/验收/决策/批次/治理 §29/需求/报告 + 规格注记；T2/T3/T5/T6R/T7/T8 提交 18 项复核；T1 t9 收口补充；T9 基线（t8） | 材料读全；边界/不变量/不做项明确；18 项复核已提交（无漏项；A-01/S1/S2/S3 纳入；G-01/G-02/G-03 登记）；台账/决策/规格精度修订；只改 docs/`.local`、不跑测试/构建/E2E、不 commit/push；T9 基线/设计复评另记 | **T1 已交付并收口补充（2026-12-17）**；18 项复核已提交；**T9 基线进行中**；不写验收通过 |
-| Wave 1 | 契约 K1（含 K1b 时间 ISO）/K2/K3/K4 + OpenAPI + 后端根因（MC-01/02/05/07/09/14 服务端）+ **A-01 gate.allowed + S2 联系人投影** + 导出 owner 可筛选校验 + 权限不变核对 | L0 + 定向 API/契约测试 + `npm run openapi`；无新迁移；测试覆盖三行样本/计数/指纹/分类精确/搜索字段/轨迹版本/时间 ISO/gate 语义/联系人投影 | 进行中（T2 t10） |
+| Wave 0 | T1 规格/验收/决策/批次/治理 §29/需求/报告 + 规格注记；T2/T3/T5/T6R/T7/T8 提交 18 项复核；T1 t9 收口（含 T9 基线引用、对齐项关闭）；T9 基线（t8） | 材料读全；边界/不变量/不做项明确；18 项复核已提交（无漏项；A-01/S1/S2/S3 纳入；G-01/G-02/G-03 登记）；台账/决策/规格精度修订；T9 基线 170 图/26 场景（G9 接受为 `5ba47cda` 基线证据、不重拍；9 缺口/10 模拟态登记）；只改 docs/`.local`、不跑测试/构建/E2E、不 commit/push；设计复评另记 | **T1 已交付并收口（2026-12-17）**；18 项复核已提交；**T9 基线已完成**；不写验收通过 |
+| Wave 1 | 契约 K1（含 K1b 时间 ISO）/K2/K3/K4 + OpenAPI + 后端根因（MC-01/02/05/07/09/14 服务端）+ **A-01 gate.allowed + S2 联系人投影** + 导出 owner 可筛选校验 + **B 决策：存量映射两路径纳入 bulk 256KB 上限（合法 1,000 可提交、1,001 显式 422）** + 权限不变核对 | L0 + 定向 API/契约测试 + `npm run openapi`；无新迁移；测试覆盖三行样本/计数/指纹/分类精确/搜索字段/轨迹版本/时间 ISO/gate 语义/联系人投影/bulk 256KB 与 1000–1001 边界（非 413/ZodError/500） | 进行中（T2 t10） |
 | Wave 2 | 基础资料 Web（六页签 A + 密度、批次抽屉 B、收送货/作业设置、导入导出、搜索/质量条）+ **S1/S2/S3** + 相关 E2E | L0 + 定向 Web 单测 + L1 定向 spec + build（按合同）；1440/1280 截图/量测（商品 ≥8/≥6、客户/货主同屏）；MC-05/06/07/09/10/11/12/15/17(字段入口)/18 | 待开始 |
 | Wave 3 | 业务配置 Web（四块 B + 字典选择器/表单异常）+ 相关 E2E | 同上；MC-02/08/12/17(编号)/18；**六参数含 pageSize、dateKey、字典/字段 total 不闪 0**；文件边界按定稿 | 待开始 |
-| Wave 4 | 条码目录 Web（查询 B/管理目录 B/轨迹/交接范围/旧目录）+ **A-01 入口守卫、换货主 key 重置、回焦、1280 首屏** + 相关 E2E | 同上；MC-03/04/13/14/16/18；不改权限/写链；K1b 时间消费 | 待开始 |
-| Wave 5 | T7 验证/L2/量测 + T8 评审 + T9 设计审计 + T1 收口 docs + P22+P23 合并候选一次完整 L3（**T7 唯一执行者**） | 子批不跑完整 test/E2E；`apps/web/tests` 补充跑并记录；impact-map T7 维护（4 处缺口+新 spec）；T8 18 项+A-01/S1–S3 关闭；T9 principle gap 0；closeout docs 入候选；L3 主/目录分别、exit 0、无重试/无新 FL；失败冻结/分类/新 SHA；不写未通过项 | 待开始 |
+| Wave 4 | 条码目录 Web（查询 B/管理目录 B/轨迹/交接范围/旧目录）+ **A-01 入口守卫、换货主 key 重置、回焦、1280 首屏** + **多货主映射口径文案/旧全局标注/回归（M-01/CAT-11/BC-14）** + 相关 E2E | 同上；MC-03/04/13/14/16/18；不改权限/写链；K1b 时间消费；**T2 不改映射机制** | 待开始 |
+| Wave 5 | T7 验证/L2/量测 + T8 评审 + T9 设计审计（**改版后在干净候选上用同场景/同夹具/同视口重拍 `after` 并与 Wave 0 基线对照**）+ T1 收口 docs + P22+P23 合并候选一次完整 L3（**T7 唯一执行者**） | 子批不跑完整 test/E2E；`apps/web/tests` 补充跑并记录；impact-map T7 维护（4 处缺口+新 spec）；T8 18 项+A-01/S1–S3 关闭；T9 principle gap 0（含 G1–G8 补拍）；closeout docs 入候选；L3 主/目录分别、exit 0、无重试/无新 FL；失败冻结/分类/新 SHA；不写未通过项 | 待开始 |
 
 ## 9. 当前状态与下一步
 
 - **已完成（Wave 0，T1，docs-only）**：读审查材料（`REPORT.md`、`INDEX.md`、`FILES.md`、`VERIFY.md`、`gallery.html`/`prototype.html`、`source/*-results.txt`）、实际打开关键图（对照图 3 张、推荐稿 A/B 多张、`p23-readonly-*` 3 张）与当前代码/规格；新建 `P23_SPEC`/`P23_ACCEPTANCE`；`DECISION_LOG` P23-1…P23-14；`IMPLEMENTATION_PLAN` P23；`PRODUCT_MASTER` P23 入口；`TEAM_TEST_GOVERNANCE` §29；同步 `MASTER_DATA_SPEC` §16、`PAGE_REDESIGN_SPEC` P23 段、`MASTER_CONFIG_TEAM_ALIGNMENT` §7、`CATALOG_PAGE_SPEC` §19、`NUMBERING_SPEC` §8；建立 `.local/requirements/p23-master-config.md` 与 `.local/evidence/p23/t1/wave0.md`。
 - **已完成（Wave 0 收口补充，T1，2026-12-17，docs-only）**：汇总 T2/T3/T5/T6R/T7/T8 复核（18 项全部成立/部分成立，无漏项；A-01/S1/S2/S3 单列并纳入；G-01/G-02/G-03 登记既有缺口/注记）；修订本文件 §2 台账与 §2.5、§3–§9；同步 `P23_SPEC`、`DECISION_LOG` P23-15…P23-22、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29、五个规格与 `WEB_UX_SPEC` §14.16/`P11_ACCEPTANCE` 注记；记录 T7 为 impact-map 唯一 owner 与合并候选 L3 唯一执行者、密度门槛、六参数、版本比较字段、时间 ISO、操作列宽、契约细节与文件 owner。**未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push；不写实现/验收/L3 通过。**
-- **未执行/待办**：T9 当前真实基线（t8）与设计复评；Wave 1–4 实现与验证（T2 进行中）；整改后 T7 L2/量测、T8 评审、T9 设计审计；T1 收口；P22+P23 合并候选与完整 L3；用户验收；合并/推送/重建预览/迁移应用（待批）。
+- **未执行/待办**：T9 设计复评（Wave 5 改版后在干净候选同场景/同夹具重拍后对照）；Wave 1–4 实现与验证（T2 进行中）；整改后 T7 L2/量测、T8 评审、T9 设计审计；T1 收口；P22+P23 合并候选与完整 L3；用户验收；合并/推送/重建预览/迁移应用（待批）。
 - **待用户/队长处置（非实现缺陷）**：T8 W0-06 凭据处置（审查报告 §2 自曝本地演示密码/预览库凭据风险）——更换本地演示密码与预览库凭据、不复用泄露凭据、未经用户批准不查询/删除登录审计、P23 文档/证据/提交不得出现任何密码或库凭据。
-- **下一步**：T9 基线完成后 T9 设计对照/复评；T2 Wave 1 继续（K1–K4 + A-01 + S2 + 后端根因）；T3/T6R/T5 按 Wave 2–4 派发；T7 维护 impact-map 与验证计划；实现后按 Wave 5 收口。
+- **用户 2026-12-17 新关切（已登记，非缺陷）**：多货主条码→商品映射不得按条形码前缀/位置推断（如 `003A0001598→003`）；当前机制按货主作业设置“商品编码列”值→同货主 `external_code` 匹配（无编码列/未匹配=未映射、仅参考重量；同码可跨货主映射不同商品；legacy 只读、不用于新上传/当前归属）；**T5 Wave 4** 文案/旧全局标注/回归（M-01/CAT-11/BC-14）；**T2 不改映射机制**；未来“货主级显式商品别名/映射表”或“按货主配置条码解析规则”属新增需求，先登记另批；无迁移/契约。
+- **T2 t10 裁决 B（2026-12-17，已登记）**：存量映射 1,000 动作在全局 10KB 限制下会被前置 413；裁决将 `/api/v1/master/options/legacy/{preview,apply}` 纳入既有 **bulk 256KB** 请求上限（`JSON_BODY_BYTES.bulk`；T2 改 `apps/api/src/app.ts` + `bulk-request-limits.test.ts`），合法 1,000 动作可提交、1,001 由服务层 422 `MASTER_OPTION_PLAN_TOO_LARGE`（非 413/ZodError/500）；`totalItems` 仍供 T6R 提前阻断；不改其他接口/限流策略/权限/迁移（`DECISION_LOG` P23-24；MC-12/CFG-03/BC-02/§8 Wave 1）。
+- **T9 Wave 0 基线（已完成，t8；`DECISION_LOG` P23-25）**：170 张/26 场景（A 5/5、B 6/6、C 5/5、E 1/1，exit 0）；报告 `.local/evidence/p23/t9/baseline.md`、索引 `.local/evidence/p23-baseline/`；G9 裁决接受为 `5ba47cda` 基线证据、不重拍；关键基线复现、9 项缺口、10 项模拟态、三方对照安排见 §5.3。**设计复评未做（Wave 4 后由 T9 独立执行）**。
+- **T1 t9 收口（2026-12-17，docs-only）**：`P23_SPEC` 附录 A 关闭 T2 §20 / T8 W0-19 等对齐项；本文件补 T9 基线引用/证据/边界、§9、§10；`DECISION_LOG` P23-25；`.local/p23-test-ledger.md` 建立；18 项最终结果保持“复核已提交；待整改/待验收（不预写）”。未改产品/测试/迁移/契约；未跑测试/构建/E2E/L3；未 commit/push。
+- **下一步**：T2 Wave 1 完成后由队长派发 Wave 2（T3）；T3/T6R/T5 按 Wave 2–4；T7 维护 impact-map 与 L2；Wave 4 完成后 T9 在干净候选同场景/同夹具重拍并设计复评/三方对照；T8 评审；T1 收口 docs；合并候选一次完整 L3（T7）。
 
 ## 10. 修订记录
 
 - 2026-12-17（T1，Wave 0，requirements，docs-only）：新建 P23 验收方案；登记范围/不变量/不做项；建立 18 项复核与整改台账（MC-01…MC-18，含审查发现/独立复核槽/根因/整改方案/涉及文件/验收标准/最终结果，全部待复核/待整改/待验收）；页面/组件矩阵（MD/CFG/CAT/SHR/DOC/REL）；业务正确性矩阵（BC）；三方视觉对照与设计复评安排；发布单元与 P22+P23 合并候选 L3 边界；Wave 0–5 验收矩阵。**未执行任何实现/验证/验收/L3；不预写通过；未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push。**
 - 2026-12-17（T1，Wave 0 收口补充，docs-only；依 T2/T3/T5/T6R/T7/T8 复核与队长决定；`DECISION_LOG` P23-15…P23-22）：18 项台账回填独立复核结论（成立/部分成立；无漏项）；新增 §2.5 A-01/S1/S2/S3 与 G-01/G-02/G-03；按 T5/T2/T3/T6R 细节修订 MC-03/04/05/06/07/09/10/11/12/13/14/16/17/18（81 字符不截断、同码重查、换货主 key、版本比较字段、时间 ISO、1280 首屏基线、回焦、六参数、dateKey、A-01、S1–S3）；§3 矩阵补密度门槛/A-01/S1–S3/十% 缺口；§4 增 BC-11–BC-13；§5 增首屏/密度门槛与 T9 基线/三方对照要求；§7/§8 明确 T7 L3 唯一执行者、`apps/web/tests` 补充跑、impact-map T7 唯一 owner；§9 当前状态/凭据处置/下一步；同步相关文档。**T1 只改 docs 与 `.local`；未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push；不写实现/验收/L3 通过；T9 基线与设计复评另记。**
+
+- 2026-12-17（T1，Wave 0 收口补充 2 / 用户关切，docs-only；`DECISION_LOG` P23-23）：新增 §2.6 **M-01 多货主条码→商品映射口径**（非缺陷/口径确认；不按前缀/位置推断；按货主配置“商品编码列”→同货主 `external_code`；同码跨货主可映射不同商品；无编码列/未匹配=未映射仅参考重量、不猜 003；legacy 只读/不用于新上传/当前归属/复制候选不继承；T5 Wave 4 文案/旧全局标注/回归；未来货主级别名/映射表或解析规则另批）；§3.3 增 CAT-11；§4 增 BC-14；§8 Wave 4 增 T5 回归；§9 增用户关切条目。**只改 docs；无迁移/契约；T2 不改映射机制；未跑测试/构建/E2E；未 commit/push；不写验收/L3 通过。**
+
+- 2026-12-17（T1，Wave 0 收口补充 3 / T2 t10 裁决 B，docs-only；`DECISION_LOG` P23-24）：MC-12 整改/验收增存量映射请求上限（`/master/options/legacy/{preview,apply}` 纳入既有 bulk 256KB；合法 1,000 可提交、1,001 显式 422 `MASTER_OPTION_PLAN_TOO_LARGE`；非 413/ZodError/500；不改其他接口/限流策略/权限/迁移）；CFG-03、BC-02 同步；§8 Wave 1 增 bulk 256KB/1000–1001；§9 增裁决 B 条目。**只改 docs；无迁移/契约变更；未跑测试/构建/E2E；未 commit/push；不写验收/L3 通过。**
+
+- 2026-12-17（T1，Wave 0 收口 / t9，docs-only；`DECISION_LOG` P23-25；T9 基线 t8 已完成）：头注/复核输入/T9 基线完成；新增 **§5.3 T9 Wave 0 真实基线**（170 张/26 场景；A 5/5、B 6/6、C 5/5、E 1/1 exit 0；证据/索引路径；G9 裁决接受 `5ba47cda` 基线证据、不重拍；关键基线复现映射 MC-01/02/03/06/07/08/09/10/13/14/15/16/17/18 与 S1/S2/A-01/M-01；9 项缺口 G1–G9 与 10 项模拟态；三方对照安排）；§7/§8/§9/§10 更新（Wave 0 完成、Wave 5 干净候选重拍）；统一“默认全部保留”措辞。**只改 docs 与 `.local`；未改产品/测试/迁移/契约；未跑测试/构建/E2E/L3；未 commit/push；不写实现/验收/视觉/L3 通过。**

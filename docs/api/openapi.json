@@ -22,34 +22,6 @@
         "minItems": 1,
         "type": "array"
       },
-      "S_00767b99704b1853": {
-        "additionalProperties": false,
-        "properties": {
-          "customersMissingContact": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "duplicateExternalCodes": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "duplicateNames": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "ownersMissingContact": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "productsMissingCategory": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "productsMissingCategory",
-          "customersMissingContact",
-          "ownersMissingContact",
-          "duplicateNames",
-          "duplicateExternalCodes"
-        ],
-        "type": "object"
-      },
       "S_009af7ee194203f9": {
         "items": {
           "$ref": "#/components/schemas/S_843ce60715dae23c"
@@ -593,6 +565,12 @@
         "maximum": 9007199254740991,
         "minimum": -9007199254740991,
         "type": "integer"
+      },
+      "S_0640fcc248a2c4d4": {
+        "items": {
+          "$ref": "#/components/schemas/S_ca1fe5a296f44263"
+        },
+        "type": "array"
       },
       "S_064886354adeb1d4": {
         "maxLength": 200,
@@ -1207,31 +1185,6 @@
         ],
         "type": "string"
       },
-      "S_121e17c3033fd14e": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_d2a56614091ad424"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_12706eaf96eab923": {
         "exclusiveMinimum": 0,
         "maximum": 9999999999,
@@ -1746,6 +1699,31 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_1d2851c52e140fa7": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_2f3be4504aff385b"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
       },
       "S_1d40fdc5f9dc6243": {
         "items": {
@@ -2393,42 +2371,6 @@
         "minimum": -9007199254740991,
         "type": "integer"
       },
-      "S_2826f2f147e07ddd": {
-        "additionalProperties": false,
-        "properties": {
-          "after": {
-            "$ref": "#/components/schemas/S_2f661974c2181d7e"
-          },
-          "appliedAt": {
-            "$ref": "#/components/schemas/S_4747412d47680923"
-          },
-          "appliedRows": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "before": {
-            "$ref": "#/components/schemas/S_2f661974c2181d7e"
-          },
-          "createdOptions": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "keptRows": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "mappedRows": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "appliedRows",
-          "createdOptions",
-          "mappedRows",
-          "keptRows",
-          "before",
-          "after",
-          "appliedAt"
-        ],
-        "type": "object"
-      },
       "S_28b5e739e258abe6": {
         "anyOf": [
           {
@@ -2564,12 +2506,6 @@
         ],
         "type": "string"
       },
-      "S_2c9593097e8c6fd4": {
-        "items": {
-          "$ref": "#/components/schemas/S_686a5c4765459931"
-        },
-        "type": "array"
-      },
       "S_2cfd93b904df0bb2": {
         "maxLength": 80,
         "type": "string"
@@ -2628,6 +2564,30 @@
           "unrecorded"
         ],
         "type": "string"
+      },
+      "S_2f3be4504aff385b": {
+        "additionalProperties": false,
+        "properties": {
+          "barcode": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "firstVersionId": {
+            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
+          },
+          "lastVersionId": {
+            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/S_59b4d86c26ce6064"
+          }
+        },
+        "required": [
+          "barcode",
+          "versions",
+          "firstVersionId",
+          "lastVersionId"
+        ],
+        "type": "object"
       },
       "S_2f59dcfa5ef38d0e": {
         "maximum": 9999999999,
@@ -2991,37 +2951,6 @@
           }
         ]
       },
-      "S_31ae14a4556544ab": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_2826f2f147e07ddd"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
-      "S_31d3f5d62b38ad20": {
-        "items": {
-          "$ref": "#/components/schemas/S_9131616adee23f45"
-        },
-        "type": "array"
-      },
       "S_323ff74a6d87c6c5": {
         "items": {
           "$ref": "#/components/schemas/S_ec34c1478f8626b4"
@@ -3268,38 +3197,6 @@
           "recordedAt",
           "endedBy",
           "endedAt"
-        ],
-        "type": "object"
-      },
-      "S_35c9f27f24cc1f46": {
-        "additionalProperties": false,
-        "properties": {
-          "createdAt": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "publishedAt": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "sourceSpec": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "status": {
-            "$ref": "#/components/schemas/S_6036cca7715b9484"
-          },
-          "versionId": {
-            "$ref": "#/components/schemas/S_7b00f2f695331f2e"
-          },
-          "weightGrams": {
-            "$ref": "#/components/schemas/S_cd7b6eb577995794"
-          }
-        },
-        "required": [
-          "versionId",
-          "status",
-          "sourceSpec",
-          "weightGrams",
-          "createdAt",
-          "publishedAt"
         ],
         "type": "object"
       },
@@ -3705,6 +3602,26 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_3cf21ca78340f7f0": {
+        "additionalProperties": false,
+        "properties": {
+          "customers": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "owners": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "warehouses": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "customers",
+          "owners",
+          "warehouses"
+        ],
+        "type": "object"
       },
       "S_3d5e7acebaa4c028": {
         "items": {
@@ -4264,31 +4181,6 @@
         ],
         "type": "string"
       },
-      "S_463a94394a372182": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_5f5ba63295d0a2f6"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_46546d988cb58151": {
         "enum": [
           "packages",
@@ -4746,6 +4638,49 @@
         "const": "published",
         "type": "string"
       },
+      "S_4ff59d706c48b1cc": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilityVersionId": {
+            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
+          },
+          "duplicate": {
+            "$ref": "#/components/schemas/S_7cb541e84f226754"
+          },
+          "mappedCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "matchedVersionId": {
+            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "ownerVersionNo": {
+            "$ref": "#/components/schemas/S_88d508d017ed77ae"
+          },
+          "unmappedCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "uploadId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "version": {
+            "$ref": "#/components/schemas/S_f58749a69be11b76"
+          }
+        },
+        "required": [
+          "uploadId",
+          "duplicate",
+          "matchedVersionId",
+          "message",
+          "version"
+        ],
+        "type": "object"
+      },
       "S_501a2f1c9bbad61a": {
         "additionalProperties": false,
         "properties": {
@@ -4779,22 +4714,6 @@
           "channel",
           "detail",
           "createdAt"
-        ],
-        "type": "object"
-      },
-      "S_5072786127c480a2": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "$ref": "#/components/schemas/S_31d3f5d62b38ad20"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_cddf8275afa15408"
-          }
-        },
-        "required": [
-          "items",
-          "total"
         ],
         "type": "object"
       },
@@ -5350,6 +5269,12 @@
         ],
         "type": "string"
       },
+      "S_59b4d86c26ce6064": {
+        "items": {
+          "$ref": "#/components/schemas/S_8f3906ac6aeb313e"
+        },
+        "type": "array"
+      },
       "S_59e7e64e78b4e548": {
         "anyOf": [
           {
@@ -5745,12 +5670,6 @@
         ],
         "type": "object"
       },
-      "S_5e5fc5f15e084b87": {
-        "items": {
-          "$ref": "#/components/schemas/S_8171a63d37ab86de"
-        },
-        "type": "array"
-      },
       "S_5e7575367cdd69bc": {
         "items": {
           "$ref": "#/components/schemas/S_68485ee7f49d760c"
@@ -5782,26 +5701,6 @@
           "failed"
         ],
         "type": "string"
-      },
-      "S_5f5ba63295d0a2f6": {
-        "additionalProperties": false,
-        "properties": {
-          "catalogs": {
-            "$ref": "#/components/schemas/S_c840243a37daf7bc"
-          },
-          "generatedAt": {
-            "$ref": "#/components/schemas/S_4747412d47680923"
-          },
-          "quality": {
-            "$ref": "#/components/schemas/S_00767b99704b1853"
-          }
-        },
-        "required": [
-          "generatedAt",
-          "catalogs",
-          "quality"
-        ],
-        "type": "object"
       },
       "S_602c46689977d7dd": {
         "enum": [
@@ -5874,11 +5773,7 @@
         ],
         "type": "object"
       },
-      "S_614bcf3353ba29cc": {
-        "const": 1,
-        "type": "number"
-      },
-      "S_61c0bc50f3da15e5": {
+      "S_60aa82f911d53df4": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -5886,7 +5781,7 @@
             "$ref": "#/components/schemas/S_b4685c29266fd612"
           },
           "data": {
-            "$ref": "#/components/schemas/S_5072786127c480a2"
+            "$ref": "#/components/schemas/S_7e54afa2408f6a09"
           },
           "message": {
             "$ref": "#/components/schemas/S_00404e686415370f"
@@ -5902,6 +5797,10 @@
           "traceId"
         ],
         "type": "object"
+      },
+      "S_614bcf3353ba29cc": {
+        "const": 1,
+        "type": "number"
       },
       "S_622125007b03450c": {
         "anyOf": [
@@ -6266,26 +6165,6 @@
         "required": [
           "kind",
           "documentNo"
-        ],
-        "type": "object"
-      },
-      "S_686a5c4765459931": {
-        "additionalProperties": false,
-        "properties": {
-          "catalog": {
-            "$ref": "#/components/schemas/S_9662d6077ef82a9e"
-          },
-          "items": {
-            "$ref": "#/components/schemas/S_5e5fc5f15e084b87"
-          },
-          "total": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "catalog",
-          "total",
-          "items"
         ],
         "type": "object"
       },
@@ -7187,6 +7066,45 @@
         "minItems": 1,
         "type": "array"
       },
+      "S_780301e51a16435c": {
+        "additionalProperties": false,
+        "properties": {
+          "affectedProductCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "after": {
+            "$ref": "#/components/schemas/S_2f661974c2181d7e"
+          },
+          "appliedAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          },
+          "appliedRows": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "before": {
+            "$ref": "#/components/schemas/S_2f661974c2181d7e"
+          },
+          "createdOptions": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "keptRows": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "mappedRows": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "appliedRows",
+          "createdOptions",
+          "mappedRows",
+          "keptRows",
+          "before",
+          "after",
+          "appliedAt"
+        ],
+        "type": "object"
+      },
       "S_781eeb9d32bfad13": {
         "default": "",
         "maxLength": 50,
@@ -7588,29 +7506,13 @@
         "minimum": 1,
         "type": "integer"
       },
-      "S_7bfa081d1aba0b25": {
-        "additionalProperties": false,
-        "properties": {
-          "groups": {
-            "$ref": "#/components/schemas/S_2c9593097e8c6fd4"
-          },
-          "q": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "q",
-          "groups"
-        ],
-        "type": "object"
-      },
       "S_7c08226f03157557": {
         "items": {
           "$ref": "#/components/schemas/S_b0b188ddf7d9ffde"
         },
         "type": "array"
       },
-      "S_7c31a1d98babbb6b": {
+      "S_7c47939e1aeb6800": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -7618,7 +7520,7 @@
             "$ref": "#/components/schemas/S_b4685c29266fd612"
           },
           "data": {
-            "$ref": "#/components/schemas/S_eb8163871d366236"
+            "$ref": "#/components/schemas/S_9ce7cf7c56b0bc76"
           },
           "message": {
             "$ref": "#/components/schemas/S_00404e686415370f"
@@ -7768,6 +7670,29 @@
         ],
         "type": "object"
       },
+      "S_7e54afa2408f6a09": {
+        "additionalProperties": false,
+        "properties": {
+          "generatedAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          },
+          "items": {
+            "$ref": "#/components/schemas/S_801bd586afa67a88"
+          },
+          "totalItems": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "totalRows": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "generatedAt",
+          "items",
+          "totalRows"
+        ],
+        "type": "object"
+      },
       "S_7e68a6aef9b30558": {
         "items": {
           "$ref": "#/components/schemas/S_3c00d1e274677643"
@@ -7778,6 +7703,31 @@
         "maxLength": 20,
         "minLength": 1,
         "type": "string"
+      },
+      "S_8005227ac1325d7e": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_bd07ed9ee4131caf"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
       },
       "S_800b25d581aa5c6b": {
         "additionalProperties": false,
@@ -7970,30 +7920,6 @@
             "$ref": "#/components/schemas/S_6e373b7e024e4fdc"
           }
         ]
-      },
-      "S_8171a63d37ab86de": {
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "code": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "contact": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "name": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "ownerName": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
       },
       "S_81d9ae98d803ffa2": {
         "const": true,
@@ -8217,6 +8143,35 @@
           }
         ]
       },
+      "S_88cba0a19e143078": {
+        "additionalProperties": false,
+        "properties": {
+          "affectedProductCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "invalid": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "items": {
+            "$ref": "#/components/schemas/S_753e0b03955bdfba"
+          },
+          "newOptionCount": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "planFingerprint": {
+            "$ref": "#/components/schemas/S_c51e0a9b62f9658a"
+          },
+          "totalAffected": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "items",
+          "totalAffected",
+          "invalid"
+        ],
+        "type": "object"
+      },
       "S_88d508d017ed77ae": {
         "anyOf": [
           {
@@ -8404,6 +8359,41 @@
           }
         ]
       },
+      "S_8f3906ac6aeb313e": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          },
+          "ownerVersionNo": {
+            "$ref": "#/components/schemas/S_88d508d017ed77ae"
+          },
+          "publishedAt": {
+            "$ref": "#/components/schemas/S_48ecc3cdb57f9d4d"
+          },
+          "sourceSpec": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_6036cca7715b9484"
+          },
+          "versionId": {
+            "$ref": "#/components/schemas/S_7b00f2f695331f2e"
+          },
+          "weightGrams": {
+            "$ref": "#/components/schemas/S_cd7b6eb577995794"
+          }
+        },
+        "required": [
+          "versionId",
+          "status",
+          "sourceSpec",
+          "weightGrams",
+          "createdAt",
+          "publishedAt"
+        ],
+        "type": "object"
+      },
       "S_8f71121740997b2e": {
         "default": 20,
         "maximum": 200,
@@ -8515,90 +8505,6 @@
         ],
         "type": "object"
       },
-      "S_9131616adee23f45": {
-        "additionalProperties": false,
-        "properties": {
-          "abandonment": {
-            "$ref": "#/components/schemas/S_bd81aafbbb240805"
-          },
-          "baseRevision": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "baseVersionId": {
-            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
-          },
-          "capabilityVersionId": {
-            "$ref": "#/components/schemas/S_f9c271fd8743901f"
-          },
-          "contentSha256": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "createdAt": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "diffCounts": {
-            "$ref": "#/components/schemas/S_b4fe6306ad3adf2a"
-          },
-          "entryCount": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "isLegacy": {
-            "$ref": "#/components/schemas/S_f56777819c8be28f"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_01622b78968c1efe"
-          },
-          "ownerVersionNo": {
-            "$ref": "#/components/schemas/S_4a57a373deeb05ff"
-          },
-          "publishedAt": {
-            "$ref": "#/components/schemas/S_174e29b899b9ef91"
-          },
-          "sourceKind": {
-            "$ref": "#/components/schemas/S_1a37f9c11483809a"
-          },
-          "sourceName": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "sourceSha256": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "specCount": {
-            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
-          },
-          "status": {
-            "$ref": "#/components/schemas/S_6036cca7715b9484"
-          },
-          "uploadId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "versionId": {
-            "$ref": "#/components/schemas/S_7b00f2f695331f2e"
-          }
-        },
-        "required": [
-          "versionId",
-          "uploadId",
-          "status",
-          "abandonment",
-          "ownerCode",
-          "ownerVersionNo",
-          "isLegacy",
-          "capabilityVersionId",
-          "baseVersionId",
-          "baseRevision",
-          "contentSha256",
-          "sourceSha256",
-          "entryCount",
-          "specCount",
-          "sourceName",
-          "sourceKind",
-          "createdAt",
-          "publishedAt",
-          "diffCounts"
-        ],
-        "type": "object"
-      },
       "S_923abab7d0507c1b": {
         "additionalProperties": false,
         "properties": {
@@ -8695,6 +8601,26 @@
           "restated"
         ],
         "type": "string"
+      },
+      "S_95e9719a0d64c630": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog": {
+            "$ref": "#/components/schemas/S_9662d6077ef82a9e"
+          },
+          "items": {
+            "$ref": "#/components/schemas/S_b72077fdcd4d87b2"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "catalog",
+          "total",
+          "items"
+        ],
+        "type": "object"
       },
       "S_96435ffb66b363b5": {
         "default": "",
@@ -8975,6 +8901,22 @@
           "warehouse",
           "elapsedHours",
           "overdue"
+        ],
+        "type": "object"
+      },
+      "S_9ce7cf7c56b0bc76": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/S_0640fcc248a2c4d4"
+          },
+          "total": {
+            "$ref": "#/components/schemas/S_cddf8275afa15408"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -9261,19 +9203,6 @@
         ],
         "type": "object"
       },
-      "S_9fea2f561eb5fde3": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "actions": {
-            "$ref": "#/components/schemas/S_d38941eaab3e1b79"
-          }
-        },
-        "required": [
-          "actions"
-        ],
-        "type": "object"
-      },
       "S_a0d4b097834878c0": {
         "items": {
           "$ref": "#/components/schemas/S_35e0782547e59ca8"
@@ -9430,6 +9359,31 @@
         ],
         "type": "object"
       },
+      "S_a3e2334427f87433": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_4ff59d706c48b1cc"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
       "S_a3fbb2fce58e82ed": {
         "maxLength": 64,
         "minLength": 64,
@@ -9491,12 +9445,6 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
-      },
-      "S_a6eea1385b88ddc4": {
-        "items": {
-          "$ref": "#/components/schemas/S_35c9f27f24cc1f46"
-        },
-        "type": "array"
       },
       "S_a71ba7faab188a8e": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9599,6 +9547,12 @@
           "traceId"
         ],
         "type": "object"
+      },
+      "S_a95cdfa8d309de12": {
+        "items": {
+          "$ref": "#/components/schemas/S_95e9719a0d64c630"
+        },
+        "type": "array"
       },
       "S_a9c82a6c6b10a6a2": {
         "items": {
@@ -10376,6 +10330,31 @@
         ],
         "type": "object"
       },
+      "S_b4c6c8e9003813b3": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_cf27fd3441f6c665"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
       "S_b4cd390c43b20b52": {
         "additionalProperties": false,
         "properties": {
@@ -10558,11 +10537,50 @@
         "default": true,
         "type": "boolean"
       },
+      "S_b6a5a1034375535e": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "code": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "externalCode": {
+            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
+          },
+          "model": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          },
+          "name": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "ownerName": {
+            "$ref": "#/components/schemas/S_174e29b899b9ef91"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/S_622125007b03450c"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "S_b6d33d14ff4ebf89": {
         "default": 100,
         "maximum": 999999,
         "minimum": -9999,
         "type": "integer"
+      },
+      "S_b72077fdcd4d87b2": {
+        "items": {
+          "$ref": "#/components/schemas/S_b6a5a1034375535e"
+        },
+        "type": "array"
       },
       "S_b723b1978a3df3eb": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10772,31 +10790,6 @@
         ],
         "type": "object"
       },
-      "S_ba501e6077a20ef7": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_e62081f16353637f"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_ba74e20a3f04f641": {
         "enum": [
           "web",
@@ -10881,6 +10874,22 @@
       },
       "S_bcde375ebd4cbacf": {
         "type": "null"
+      },
+      "S_bd07ed9ee4131caf": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "$ref": "#/components/schemas/S_a95cdfa8d309de12"
+          },
+          "q": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "q",
+          "groups"
+        ],
+        "type": "object"
       },
       "S_bd58bd3bfbc4807e": {
         "items": {
@@ -11078,31 +11087,6 @@
         ],
         "type": "string"
       },
-      "S_c1fd6b65b6dfc196": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_c4f386b05082d09f"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
       "S_c2181492282bb5ac": {
         "anyOf": [
           {
@@ -11137,6 +11121,22 @@
         "maximum": 99999,
         "minimum": 0,
         "type": "integer"
+      },
+      "S_c2bbfa81fe99ff51": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/S_d38941eaab3e1b79"
+          },
+          "expectedFingerprint": {
+            "$ref": "#/components/schemas/S_c51e0a9b62f9658a"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "type": "object"
       },
       "S_c2e182d69bd3229d": {
         "additionalProperties": false,
@@ -11217,26 +11217,6 @@
           "correction"
         ],
         "type": "string"
-      },
-      "S_c4f386b05082d09f": {
-        "additionalProperties": false,
-        "properties": {
-          "invalid": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "items": {
-            "$ref": "#/components/schemas/S_753e0b03955bdfba"
-          },
-          "totalAffected": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "items",
-          "totalAffected",
-          "invalid"
-        ],
-        "type": "object"
       },
       "S_c51e0a9b62f9658a": {
         "maxLength": 128,
@@ -11632,6 +11612,90 @@
         ],
         "type": "string"
       },
+      "S_ca1fe5a296f44263": {
+        "additionalProperties": false,
+        "properties": {
+          "abandonment": {
+            "$ref": "#/components/schemas/S_bd81aafbbb240805"
+          },
+          "baseRevision": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "baseVersionId": {
+            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
+          },
+          "capabilityVersionId": {
+            "$ref": "#/components/schemas/S_f9c271fd8743901f"
+          },
+          "contentSha256": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          },
+          "diffCounts": {
+            "$ref": "#/components/schemas/S_b4fe6306ad3adf2a"
+          },
+          "entryCount": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "isLegacy": {
+            "$ref": "#/components/schemas/S_f56777819c8be28f"
+          },
+          "ownerCode": {
+            "$ref": "#/components/schemas/S_01622b78968c1efe"
+          },
+          "ownerVersionNo": {
+            "$ref": "#/components/schemas/S_4a57a373deeb05ff"
+          },
+          "publishedAt": {
+            "$ref": "#/components/schemas/S_48ecc3cdb57f9d4d"
+          },
+          "sourceKind": {
+            "$ref": "#/components/schemas/S_1a37f9c11483809a"
+          },
+          "sourceName": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "specCount": {
+            "$ref": "#/components/schemas/S_e5ae5c0f5f1acc42"
+          },
+          "status": {
+            "$ref": "#/components/schemas/S_6036cca7715b9484"
+          },
+          "uploadId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "versionId": {
+            "$ref": "#/components/schemas/S_7b00f2f695331f2e"
+          }
+        },
+        "required": [
+          "versionId",
+          "uploadId",
+          "status",
+          "abandonment",
+          "ownerCode",
+          "ownerVersionNo",
+          "isLegacy",
+          "capabilityVersionId",
+          "baseVersionId",
+          "baseRevision",
+          "contentSha256",
+          "sourceSha256",
+          "entryCount",
+          "specCount",
+          "sourceName",
+          "sourceKind",
+          "createdAt",
+          "publishedAt",
+          "diffCounts"
+        ],
+        "type": "object"
+      },
       "S_ca83891bd121aab7": {
         "items": {
           "$ref": "#/components/schemas/S_12b2b9a9a0c4c0ac"
@@ -11649,6 +11713,31 @@
           "$ref": "#/components/schemas/S_800b25d581aa5c6b"
         },
         "type": "array"
+      },
+      "S_cb0e220da7467c6f": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_88cba0a19e143078"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
       },
       "S_cb87794f1cfcca9e": {
         "items": {
@@ -11684,6 +11773,26 @@
       "S_ce622ef9640026a7": {
         "const": "Asia/Shanghai",
         "type": "string"
+      },
+      "S_cf27fd3441f6c665": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogs": {
+            "$ref": "#/components/schemas/S_c840243a37daf7bc"
+          },
+          "generatedAt": {
+            "$ref": "#/components/schemas/S_4747412d47680923"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/S_ee82ee2fb5d2e853"
+          }
+        },
+        "required": [
+          "generatedAt",
+          "catalogs",
+          "quality"
+        ],
+        "type": "object"
       },
       "S_cf39e49dc2c9a9de": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11899,49 +12008,6 @@
           "%"
         ],
         "type": "string"
-      },
-      "S_d2a56614091ad424": {
-        "additionalProperties": false,
-        "properties": {
-          "capabilityVersionId": {
-            "$ref": "#/components/schemas/S_7b5bbd1112a78d1c"
-          },
-          "duplicate": {
-            "$ref": "#/components/schemas/S_7cb541e84f226754"
-          },
-          "mappedCount": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "matchedVersionId": {
-            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "ownerCode": {
-            "$ref": "#/components/schemas/S_c43fd84959f0fed1"
-          },
-          "ownerVersionNo": {
-            "$ref": "#/components/schemas/S_88d508d017ed77ae"
-          },
-          "unmappedCount": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          },
-          "uploadId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "version": {
-            "$ref": "#/components/schemas/S_e7b2e1fa41237f2b"
-          }
-        },
-        "required": [
-          "uploadId",
-          "duplicate",
-          "matchedVersionId",
-          "message",
-          "version"
-        ],
-        "type": "object"
       },
       "S_d2eee4315f4b6edb": {
         "additionalProperties": false,
@@ -12184,31 +12250,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/S_9fa3fa25aae7a7c5"
-          },
-          "message": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "traceId": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "type": "object"
-      },
-      "S_d6ae63a74f4ecd8c": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/S_b4685c29266fd612"
-          },
-          "data": {
-            "$ref": "#/components/schemas/S_7bfa081d1aba0b25"
           },
           "message": {
             "$ref": "#/components/schemas/S_00404e686415370f"
@@ -12919,6 +12960,31 @@
         ],
         "type": "object"
       },
+      "S_dd378a7fd4969cca": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/S_b4685c29266fd612"
+          },
+          "data": {
+            "$ref": "#/components/schemas/S_780301e51a16435c"
+          },
+          "message": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          },
+          "traceId": {
+            "$ref": "#/components/schemas/S_00404e686415370f"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "traceId"
+        ],
+        "type": "object"
+      },
       "S_dd856b26fe70a8a0": {
         "items": {
           "$ref": "#/components/schemas/S_710bf2d0bd619025"
@@ -13353,26 +13419,6 @@
         "minimum": -9007199254740991,
         "type": "integer"
       },
-      "S_e62081f16353637f": {
-        "additionalProperties": false,
-        "properties": {
-          "generatedAt": {
-            "$ref": "#/components/schemas/S_4747412d47680923"
-          },
-          "items": {
-            "$ref": "#/components/schemas/S_801bd586afa67a88"
-          },
-          "totalRows": {
-            "$ref": "#/components/schemas/S_83f6485d0d169a84"
-          }
-        },
-        "required": [
-          "generatedAt",
-          "items",
-          "totalRows"
-        ],
-        "type": "object"
-      },
       "S_e631b3311aaaf5a0": {
         "additionalProperties": false,
         "properties": {
@@ -13656,16 +13702,6 @@
         ],
         "type": "object"
       },
-      "S_e7b2e1fa41237f2b": {
-        "anyOf": [
-          {
-            "$ref": "#/components/schemas/S_9131616adee23f45"
-          },
-          {
-            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
-          }
-        ]
-      },
       "S_e824a82b9475a691": {
         "pattern": "^(event:[1-9]\\d*|attempt:[0-9a-f-]{36})$",
         "type": "string"
@@ -13858,30 +13894,6 @@
           "closed"
         ],
         "type": "string"
-      },
-      "S_eb8163871d366236": {
-        "additionalProperties": false,
-        "properties": {
-          "barcode": {
-            "$ref": "#/components/schemas/S_00404e686415370f"
-          },
-          "firstVersionId": {
-            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
-          },
-          "lastVersionId": {
-            "$ref": "#/components/schemas/S_1a48d6e5bbd433a7"
-          },
-          "versions": {
-            "$ref": "#/components/schemas/S_a6eea1385b88ddc4"
-          }
-        },
-        "required": [
-          "barcode",
-          "versions",
-          "firstVersionId",
-          "lastVersionId"
-        ],
-        "type": "object"
       },
       "S_ec263776b1517059": {
         "enum": [
@@ -14089,6 +14101,37 @@
             "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
           }
         ]
+      },
+      "S_ee82ee2fb5d2e853": {
+        "additionalProperties": false,
+        "properties": {
+          "customersMissingContact": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "duplicateExternalCodes": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "duplicateNames": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "duplicateNamesBy": {
+            "$ref": "#/components/schemas/S_3cf21ca78340f7f0"
+          },
+          "ownersMissingContact": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          },
+          "productsMissingCategory": {
+            "$ref": "#/components/schemas/S_83f6485d0d169a84"
+          }
+        },
+        "required": [
+          "productsMissingCategory",
+          "customersMissingContact",
+          "ownersMissingContact",
+          "duplicateNames",
+          "duplicateExternalCodes"
+        ],
+        "type": "object"
       },
       "S_ee84cf3d289aaba6": {
         "enum": [
@@ -14499,6 +14542,16 @@
       "S_f56777819c8be28f": {
         "default": false,
         "type": "boolean"
+      },
+      "S_f58749a69be11b76": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/S_ca1fe5a296f44263"
+          },
+          {
+            "$ref": "#/components/schemas/S_bcde375ebd4cbacf"
+          }
+        ]
       },
       "S_f7526e5ab38ded94": {
         "default": "",
@@ -18267,7 +18320,7 @@
                           "additionalProperties": false,
                           "properties": {
                             "current": {
-                              "$ref": "#/components/schemas/S_e7b2e1fa41237f2b"
+                              "$ref": "#/components/schemas/S_f58749a69be11b76"
                             },
                             "gate": {
                               "$ref": "#/components/schemas/S_9da2cb9b3784db08"
@@ -18295,7 +18348,7 @@
                           "additionalProperties": false,
                           "properties": {
                             "current": {
-                              "$ref": "#/components/schemas/S_e7b2e1fa41237f2b"
+                              "$ref": "#/components/schemas/S_f58749a69be11b76"
                             },
                             "gate": {
                               "$ref": "#/components/schemas/S_9da2cb9b3784db08"
@@ -18447,7 +18500,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）",
+        "summary": "当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）；owner 模式下 gate.allowed 同时反映货主停用/目录关闭（原因为追加进 gate.reasons，A-01）；current.createdAt/publishedAt 为 ISO（UTC）；当前目录查码不受 gate 阻断",
         "x-client-channel": "web"
       }
     },
@@ -18476,7 +18529,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_7c31a1d98babbb6b"
+                  "$ref": "#/components/schemas/S_1d2851c52e140fa7"
                 }
               }
             },
@@ -18581,7 +18634,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主",
+        "summary": "条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主；versions[].ownerVersionNo 为货主内版本号（legacy/无法归属=null，K1，不用全局 version_id 替代）；status 含 published/validated/abandoned；createdAt/publishedAt 为 ISO（UTC，P23-14）",
         "x-client-channel": "web"
       }
     },
@@ -19580,7 +19633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_7c31a1d98babbb6b"
+                  "$ref": "#/components/schemas/S_1d2851c52e140fa7"
                 }
               }
             },
@@ -19685,7 +19738,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "旧全局目录条码轨迹（只读，不跨货主）",
+        "summary": "旧全局目录条码轨迹（只读，不跨货主）；versions[].ownerVersionNo 恒为 null（legacy），时间 ISO（UTC）",
         "x-client-channel": "web"
       }
     },
@@ -19707,7 +19760,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "current": {
-                          "$ref": "#/components/schemas/S_e7b2e1fa41237f2b"
+                          "$ref": "#/components/schemas/S_f58749a69be11b76"
                         },
                         "entryCount": {
                           "$ref": "#/components/schemas/S_83f6485d0d169a84"
@@ -19866,7 +19919,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_61c0bc50f3da15e5"
+                  "$ref": "#/components/schemas/S_7c47939e1aeb6800"
                 }
               }
             },
@@ -20042,7 +20095,7 @@
                           "$ref": "#/components/schemas/S_7b00f2f695331f2e"
                         },
                         "version": {
-                          "$ref": "#/components/schemas/S_9131616adee23f45"
+                          "$ref": "#/components/schemas/S_ca1fe5a296f44263"
                         }
                       },
                       "required": [
@@ -21187,7 +21240,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_121e17c3033fd14e"
+                  "$ref": "#/components/schemas/S_a3e2334427f87433"
                 }
               }
             },
@@ -21313,7 +21366,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_121e17c3033fd14e"
+                  "$ref": "#/components/schemas/S_a3e2334427f87433"
                 }
               }
             },
@@ -21447,7 +21500,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_61c0bc50f3da15e5"
+                  "$ref": "#/components/schemas/S_7c47939e1aeb6800"
                 }
               }
             },
@@ -21552,7 +21605,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容",
+        "summary": "不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容；createdAt/publishedAt 为 ISO（UTC，P23-14）",
         "x-client-channel": "web"
       }
     },
@@ -21580,7 +21633,7 @@
                       "$ref": "#/components/schemas/S_b4685c29266fd612"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/S_9131616adee23f45"
+                      "$ref": "#/components/schemas/S_ca1fe5a296f44263"
                     },
                     "message": {
                       "$ref": "#/components/schemas/S_00404e686415370f"
@@ -22138,7 +22191,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_121e17c3033fd14e"
+                  "$ref": "#/components/schemas/S_a3e2334427f87433"
                 }
               }
             },
@@ -32646,7 +32699,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_ba501e6077a20ef7"
+                  "$ref": "#/components/schemas/S_60aa82f911d53df4"
                 }
               }
             },
@@ -32751,7 +32804,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读）",
+        "summary": "存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读）；totalRows=使用行数合计、totalItems=distinct 项数（P23-12，可选增量）；单次映射上限 1,000 个动作",
         "x-client-channel": "web"
       }
     },
@@ -32762,7 +32815,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_9fea2f561eb5fde3"
+                "$ref": "#/components/schemas/S_c2bbfa81fe99ff51"
               }
             }
           },
@@ -32773,7 +32826,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_31ae14a4556544ab"
+                  "$ref": "#/components/schemas/S_dd378a7fd4969cca"
                 }
               }
             },
@@ -32878,7 +32931,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑",
+        "summary": "应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑；请求可选 expectedFingerprint，事务内按当前状态重算（含目标项存在/启用状态与影响集合），不一致 409 MASTER_OPTION_PLAN_CHANGED（零写入，要求重新预览；即使方案已因目标停用而失效也先 409），缺失按原行为（无效 422）；响应含 affectedProductCount；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
         "x-client-channel": "web"
       }
     },
@@ -32889,7 +32942,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_9fea2f561eb5fde3"
+                "$ref": "#/components/schemas/S_c2bbfa81fe99ff51"
               }
             }
           },
@@ -32900,7 +32953,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_c1fd6b65b6dfc196"
+                  "$ref": "#/components/schemas/S_cb0e220da7467c6f"
                 }
               }
             },
@@ -33005,7 +33058,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "预览存量映射影响行数（admin）：逐项映射到已有项/新建并映射/保留历史值；零写入",
+        "summary": "预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
         "x-client-channel": "web"
       }
     },
@@ -34236,7 +34289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_d6ae63a74f4ecd8c"
+                  "$ref": "#/components/schemas/S_8005227ac1325d7e"
                 }
               }
             },
@@ -34341,7 +34394,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码",
+        "summary": "跨资料搜索（名称/编码/联系人）：6 类分组返回，total 为总命中、items 每组 ≤limit（默认 5、最大 20）；货主/商品不返回内部编码；K3 可选增量 model（商品规格）、externalCode（可显示的外部编码）、ref（仅程序定位的稳定引用：商品为 product_id、其他为编码；车辆无业务编码不返回 ref；不展示、不导出、不进 DOM/日志/错误提示）",
         "x-client-channel": "web"
       }
     },
@@ -34353,7 +34406,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_463a94394a372182"
+                  "$ref": "#/components/schemas/S_b4c6c8e9003813b3"
                 }
               }
             },
@@ -34458,7 +34511,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表",
+        "summary": "基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表；计数为全档案范围（含停用商品/停用货主商品，商品默认列表只含启用货主）；duplicateNamesBy 按客户/货主/仓库分项且三项之和等于 duplicateNames（P23-09 K4，可选增量）",
         "x-client-channel": "web"
       }
     },
@@ -35589,7 +35642,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品",
+        "summary": "分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品；商品 categoryCode 为精确编码匹配（P23-05），商品列表按档案时间倒序；customers/owners 的 contact 为“默认启用优先、否则最早启用”",
         "x-client-channel": "web"
       }
     },
@@ -35835,7 +35888,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）",
+        "summary": "导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）；筛选条件与列表同一谓词/同一 422（含货主作业设置的可筛选校验），page/pageSize 不生效，不改为所见列；vehicle 导出兼容 match=exact",
         "x-client-channel": "web"
       }
     },
@@ -39510,7 +39563,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_ba501e6077a20ef7"
+                  "$ref": "#/components/schemas/S_60aa82f911d53df4"
                 }
               }
             },
@@ -39615,7 +39668,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读）",
+        "summary": "存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读）；totalRows=使用行数合计、totalItems=distinct 项数（P23-12，可选增量）；单次映射上限 1,000 个动作",
         "x-client-channel": "web"
       }
     },
@@ -39626,7 +39679,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_9fea2f561eb5fde3"
+                "$ref": "#/components/schemas/S_c2bbfa81fe99ff51"
               }
             }
           },
@@ -39637,7 +39690,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_31ae14a4556544ab"
+                  "$ref": "#/components/schemas/S_dd378a7fd4969cca"
                 }
               }
             },
@@ -39742,7 +39795,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑",
+        "summary": "应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑；请求可选 expectedFingerprint，事务内按当前状态重算（含目标项存在/启用状态与影响集合），不一致 409 MASTER_OPTION_PLAN_CHANGED（零写入，要求重新预览；即使方案已因目标停用而失效也先 409），缺失按原行为（无效 422）；响应含 affectedProductCount；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
         "x-client-channel": "web"
       }
     },
@@ -39753,7 +39806,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_9fea2f561eb5fde3"
+                "$ref": "#/components/schemas/S_c2bbfa81fe99ff51"
               }
             }
           },
@@ -39764,7 +39817,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_c1fd6b65b6dfc196"
+                  "$ref": "#/components/schemas/S_cb0e220da7467c6f"
                 }
               }
             },
@@ -39869,7 +39922,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "预览存量映射影响行数（admin）：逐项映射到已有项/新建并映射/保留历史值；零写入",
+        "summary": "预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
         "x-client-channel": "web"
       }
     },
@@ -41100,7 +41153,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_d6ae63a74f4ecd8c"
+                  "$ref": "#/components/schemas/S_8005227ac1325d7e"
                 }
               }
             },
@@ -41205,7 +41258,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码",
+        "summary": "跨资料搜索（名称/编码/联系人）：6 类分组返回，total 为总命中、items 每组 ≤limit（默认 5、最大 20）；货主/商品不返回内部编码；K3 可选增量 model（商品规格）、externalCode（可显示的外部编码）、ref（仅程序定位的稳定引用：商品为 product_id、其他为编码；车辆无业务编码不返回 ref；不展示、不导出、不进 DOM/日志/错误提示）",
         "x-client-channel": "web"
       }
     },
@@ -41217,7 +41270,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/S_463a94394a372182"
+                  "$ref": "#/components/schemas/S_b4c6c8e9003813b3"
                 }
               }
             },
@@ -41322,7 +41375,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表",
+        "summary": "基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表；计数为全档案范围（含停用商品/停用货主商品，商品默认列表只含启用货主）；duplicateNamesBy 按客户/货主/仓库分项且三项之和等于 duplicateNames（P23-09 K4，可选增量）",
         "x-client-channel": "web"
       }
     },
@@ -42453,7 +42506,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品",
+        "summary": "分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品；商品 categoryCode 为精确编码匹配（P23-05），商品列表按档案时间倒序；customers/owners 的 contact 为“默认启用优先、否则最早启用”",
         "x-client-channel": "web"
       }
     },
@@ -42699,7 +42752,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）",
+        "summary": "导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）；筛选条件与列表同一谓词/同一 422（含货主作业设置的可筛选校验），page/pageSize 不生效，不改为所见列；vehicle 导出兼容 match=exact",
         "x-client-channel": "web"
       }
     },
