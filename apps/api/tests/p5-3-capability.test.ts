@@ -264,6 +264,12 @@ test('P5-3 货主作业设置：版本化、新单绑定、旧单不回改、权
       .query({ owner, externalCode: 'P53-EXT' })
       .expect(422);
     assert.equal(deniedFilter.body.code, 'OWNER_FIELD_NOT_SEARCHABLE');
+    // P23-07/11：导出与列表同一筛选校验（不得列表 422、导出 200）。
+    const deniedExport = await web
+      .get('/api/v1/master/products/export')
+      .query({ owner, externalCode: 'P53-EXT' })
+      .expect(422);
+    assert.equal(deniedExport.body.code, 'OWNER_FIELD_NOT_SEARCHABLE');
     const csv = await web.get('/api/v1/master/exports/products').query({ ownerCode: owner }).expect(200);
     const header = String(csv.text).split('\r\n')[0]!;
     assert.ok(header.includes('品名'));

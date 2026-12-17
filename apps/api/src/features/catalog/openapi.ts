@@ -40,7 +40,8 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog',
-    summary: '当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）',
+    summary:
+      '当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）；owner 模式下 gate.allowed 同时反映货主停用/目录关闭（原因为追加进 gate.reasons，A-01）；current.createdAt/publishedAt 为 ISO（UTC）；当前目录查码不受 gate 阻断',
     query: z.object({ ownerCode: z.string().max(80).optional() }),
     response: z.union([catalogOverviewSchema, catalogOwnerOverviewSchema]),
     channel: 'web',
@@ -64,7 +65,8 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/barcode-trace',
-    summary: '条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主',
+    summary:
+      '条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主；versions[].ownerVersionNo 为货主内版本号（legacy/无法归属=null，K1，不用全局 version_id 替代）；status 含 published/validated/abandoned；createdAt/publishedAt 为 ISO（UTC，P23-14）',
     query: catalogBarcodeQuerySchema,
     response: catalogBarcodeTraceResultSchema,
     channel: 'web',
@@ -108,7 +110,7 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/versions',
-    summary: '不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容',
+    summary: '不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容；createdAt/publishedAt 为 ISO（UTC，P23-14）',
     query: z.object({ page: z.number().int().positive().optional(), ownerCode: z.string().max(80).optional() }),
     response: catalogHistorySchema,
     channel: 'web',
@@ -200,7 +202,8 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/legacy/barcode-trace',
-    summary: '旧全局目录条码轨迹（只读，不跨货主）',
+    summary:
+      '旧全局目录条码轨迹（只读，不跨货主）；versions[].ownerVersionNo 恒为 null（legacy），时间 ISO（UTC）',
     query: catalogBarcodeQuerySchema,
     response: catalogBarcodeTraceResultSchema,
     channel: 'web',

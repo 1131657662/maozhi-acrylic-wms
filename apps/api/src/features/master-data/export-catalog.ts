@@ -1,7 +1,9 @@
 import {
   MASTER_EXPORT_MAX_ROWS,
   masterListQuerySchema,
+  normalizePlate,
   shanghaiToday,
+  vehicleListQuerySchema,
   type MasterListQuery,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
@@ -10,6 +12,8 @@ import { catalogTable } from './catalogs.ts';
 import { masterListPredicate } from './search-query.ts';
 import { dbIso } from './options/service.ts';
 import { resolveCustomFieldFilters, takeCustomFieldFilters } from '../custom-fields/filter.ts';
+import { assertOwnerFiltersSearchable } from './owner-fields.ts';
+import { activeContactFieldSql } from './party-contacts.ts';
 
 /**
  * P11-1 每页签导出（只读）：服务端生成 CSV（UTF-8 BOM、中文表头），导出当前筛选的全部命中，
@@ -84,7 +88,8 @@ async function loadLookups(db: Database, catalog: ExportCatalog): Promise<Lookup
   if (catalog === 'products') {
     for (const row of await db.all('SELECT code,name FROM master_owners'))
       owners.set(String(row.code), String(row.name));
-    for (const row of await db.all('SELECT code,name FROM master_product_categories'))
+    // P23-05：与列表/分类选择器同一口径（未删除分类，含停用）；已删分类视为未取到名称。
+    for (const row of await db.all('SELECT code,name FROM master_product_categories WHERE source_del_flag=0'))
       categories.set(String(row.code), String(row.name));
   }
   return { owners, categories };
@@ -94,13 +99,7 @@ const contactSubquery = (
   partyType: 'customer' | 'owner',
   field: 'name' | 'phone' | 'address',
   table: string,
-): string => {
-  const partyColumn = partyType === 'customer' ? 'pc.customer_code' : 'pc.owner_ref_code';
-  return `(SELECT pc.${field} FROM party_contacts pc
-    LEFT JOIN party_contact_defaults d ON d.contact_id=pc.id AND d.party_type='${partyType}' AND d.party_code=${table}.code
-    WHERE pc.party_type='${partyType}' AND ${partyColumn}=${table}.code AND pc.active=1
-    ORDER BY (d.contact_id IS NOT NULL) DESC, pc.created_at LIMIT 1)`;
-};
+): string => activeContactFieldSql(partyType, field, `${table}.code`);
 
 const catalogExports: Record<Exclude<ExportCatalog, 'vehicles'>, TableExport> = {
   products: {
@@ -214,16 +213,15 @@ const catalogExports: Record<Exclude<ExportCatalog, 'vehicles'>, TableExport> = 
 
 const VEHICLE_HEADERS = ['车牌', '司机', '电话', '备注', '来源', '状态', '使用次数', '最近使用时间'];
 
-async function vehicleRows(db: Database, query: MasterListQuery): Promise<Row[]> {
-  const keyword = (query.q ?? query.keyword).trim();
+async function vehicleRows(db: Database, query: MasterListQuery & { match?: 'exact' }): Promise<Row[]> {
+  // 与 GET /master/vehicles（vehicles.listVehicles）同口径：归一化车牌；match=exact 精确，否则包含。
+  const normalized = normalizePlate(query.q ?? query.keyword);
   const clauses: string[] = [];
   const values: string[] = [];
-  if (keyword) {
-    clauses.push("plate_normalized LIKE ? ESCAPE '!'");
-    values.push(`%${keyword.toUpperCase().replace(/[!%_]/g, '!$&')}%`);
-  }
+  clauses.push(query.match === 'exact' ? 'plate_normalized = ?' : "plate_normalized LIKE ? ESCAPE '!'");
+  values.push(query.match === 'exact' ? normalized : `%${normalized.replace(/[!%_]/g, '!$&')}%`);
   if (query.status !== 'all') clauses.push(`active=${query.status === 'active' ? 1 : 0}`);
-  const filter = clauses.length ? clauses.join(' AND ') : '1=1';
+  const filter = clauses.join(' AND ');
   return db.all(`SELECT * FROM master_vehicles WHERE ${filter} ORDER BY plate_normalized LIMIT ?`, [
     ...values,
     MASTER_EXPORT_MAX_ROWS + 1,
@@ -238,14 +236,30 @@ export async function exportMasterCatalog(
   const catalog = input;
   // 与列表一致：先摘出 cf.*，其余参数交给严格 schema；导出同样应用自定义字段筛选。
   const { query: raw, filters } = takeCustomFieldFilters(queryInput);
-  const query = masterListQuerySchema.parse(raw);
+  // 车辆导出兼容 list 的 match=exact；其余目录沿用 masterListQuerySchema。
+  const vehicleQuery = catalog === 'vehicles' ? vehicleListQuerySchema.parse(raw) : null;
+  const query = vehicleQuery ?? masterListQuerySchema.parse(raw);
   const objectType = catalog === 'products' ? 'product' : catalog === 'owners' ? 'owner' : null;
   if (filters.length && !objectType)
     throw new AppError('CUSTOM_FIELD_FILTER_UNSUPPORTED', '该资料类型不支持按自定义字段筛选', 422);
+  // P23-07/11：列表会因货主作业设置拒绝不可搜索的字段筛选；导出必须同样 422，避免“列表 422、导出 200”。
+  if (catalog === 'products')
+    await assertOwnerFiltersSearchable(
+      db,
+      query.owner,
+      {
+        externalCode: query.externalCode || undefined,
+        categoryCode: query.categoryCode || undefined,
+        packageType: query.packageType || undefined,
+        packageColor: query.packageColor || undefined,
+        unit: query.unit || undefined,
+      },
+      filters,
+    );
   const label = CATALOG_LABELS[catalog];
   let lines: string[];
   if (catalog === 'vehicles') {
-    const rows = await vehicleRows(db, query);
+    const rows = await vehicleRows(db, vehicleQuery!);
     if (rows.length > MASTER_EXPORT_MAX_ROWS) throw tooLarge();
     lines = [
       csvLine(VEHICLE_HEADERS),

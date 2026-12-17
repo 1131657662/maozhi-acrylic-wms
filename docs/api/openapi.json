@@ -9203,6 +9203,19 @@
         ],
         "type": "object"
       },
+      "S_9fea2f561eb5fde3": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/S_d38941eaab3e1b79"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "type": "object"
+      },
       "S_a0d4b097834878c0": {
         "items": {
           "$ref": "#/components/schemas/S_35e0782547e59ca8"
@@ -32942,7 +32955,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_c2bbfa81fe99ff51"
+                "$ref": "#/components/schemas/S_9fea2f561eb5fde3"
               }
             }
           },
@@ -33058,7 +33071,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
+        "summary": "预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；请求仅 actions（不含仅 apply 有意义的 expectedFingerprint，T8 F-04）；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
         "x-client-channel": "web"
       }
     },
@@ -39806,7 +39819,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/S_c2bbfa81fe99ff51"
+                "$ref": "#/components/schemas/S_9fea2f561eb5fde3"
               }
             }
           },
@@ -39922,7 +39935,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
+        "summary": "预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；请求仅 actions（不含仅 apply 有意义的 expectedFingerprint，T8 F-04）；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems）",
         "x-client-channel": "web"
       }
     },

@@ -1,4 +1,4 @@
-import { catalogUploadResultSchema, type CatalogUploadResult, type OwnerCapabilityEffective } from '@wms/contracts';
+import { type CatalogUploadResult, type OwnerCapabilityEffective } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
@@ -9,6 +9,7 @@ import { contentHash, bytesHash, type CatalogEntry } from './hash.ts';
 import { getVersion, insertEntries, nextOwnerVersionNo, ownerHead, readEntries } from './repository.ts';
 import { catalogDiff, diffCounts } from './diff.ts';
 import { projectUploadResult } from './upload-projection.ts';
+import { persistedCatalogUploadResultSchema } from './read.ts';
 import { effectiveOwnerCapability, loadOwnerPreferences } from '../owner-capability/service.ts';
 
 export interface UploadCommand {
@@ -42,7 +43,8 @@ export async function uploadCatalog(db: Database, command: UploadCommand): Promi
   };
   return db.transaction(async (tx) => {
     await tx.get("SELECT value FROM app_meta WHERE meta_key='identity' FOR UPDATE");
-    const old = await replayCommand(tx, 'catalog.upload', command.key, input, command.actor, catalogUploadResultSchema);
+    // 旧幂等结果兼容（T8 F-01）：归一旧格式版本时间后再校验；新结果照常由现行契约写入。
+    const old = await replayCommand(tx, 'catalog.upload', command.key, input, command.actor, persistedCatalogUploadResultSchema);
     if (old) return projectUploadResult(tx, old);
     const digest = contentHash(entries);
     const match = await tx.get(

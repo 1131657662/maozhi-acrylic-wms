@@ -2,6 +2,7 @@ import type { MasterCatalog, MasterListQuery } from '@wms/contracts';
 import { hasSearchText, normalizeSearchText } from './search-text.ts';
 import type { CustomFieldPredicate } from '../custom-fields/filter.ts';
 import { catalogTable } from './catalogs.ts';
+import { missingActiveContactSql, partyContactCatalogOf } from './party-contacts.ts';
 import { AppError } from '../../shared/errors.ts';
 
 export function likePattern(value: string): string {
@@ -31,9 +32,13 @@ export function masterListPredicate(
       clauses.push('id=?');
       values.push(query.id);
     }
+    // P23-05：分类是单选编码（来自分类列表），必须精确匹配；外部编码等自由文本筛选保持包含匹配。
+    if (query.categoryCode) {
+      clauses.push('category_code=?');
+      values.push(query.categoryCode);
+    }
     for (const [field, column] of [
       ['externalCode', 'external_code'],
-      ['categoryCode', 'category_code'],
       ['packageType', 'package_type'],
       ['packageColor', 'package_color'],
       ['unit', 'unit'],
@@ -57,7 +62,7 @@ export function masterListPredicate(
   }
   if (query.status !== 'all') clauses.push(`active=${query.status === 'active' ? 1 : 0}`);
   // P11-1 数据质量筛选：只支持该资料类型有意义的项，其余组合明确 422，避免静默忽略筛选。
-  if (query.quality) qualityClause(clauses, values, searchCatalog, query.quality);
+  if (query.quality) qualityClause(clauses, searchCatalog, query.quality);
   // P2-5：自定义字段筛选与既有条件同一 WHERE（EXISTS + 参数绑定）。
   for (const predicate of customPredicates) {
     clauses.push(predicate.sql);
@@ -68,7 +73,6 @@ export function masterListPredicate(
 
 function qualityClause(
   clauses: string[],
-  values: string[],
   catalog: MasterCatalog,
   quality: NonNullable<MasterListQuery['quality']>,
 ): void {
@@ -79,13 +83,9 @@ function qualityClause(
   }
   if (quality === 'missing-contact') {
     if (catalog !== 'customers' && catalog !== 'owners') throw masterQualityError('missing-contact');
-    // 列表查询不取表别名，导出查询把外层表当作 `c`；这里用独立别名 pc 且外层列不加表名，
-    // 两种 FROM 口径都能解析（pc 表没有 code 列，不会误指向联表）。
-    const column = catalog === 'customers' ? 'pc.customer_code' : 'pc.owner_ref_code';
-    clauses.push(
-      `NOT EXISTS(SELECT 1 FROM party_contacts pc WHERE pc.party_type=? AND pc.active=1 AND ${column}=code)`,
-    );
-    values.push(catalog);
+    // P23-01：目录→联系人类型显式映射（customers→customer、owners→owner），关联列与汇总同源。
+    // 列表/总数/CSV 的外层表不取别名（或导出取 `c`），故外层列传裸 `code`（pc 表无 code 列）。
+    clauses.push(missingActiveContactSql(partyContactCatalogOf(catalog)));
     return;
   }
   if (catalog !== 'customers' && catalog !== 'owners' && catalog !== 'warehouses')

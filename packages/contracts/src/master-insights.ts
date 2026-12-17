@@ -14,6 +14,17 @@ export const masterQualitySchema = z.object({
   customersMissingContact: z.number().int().nonnegative(),
   ownersMissingContact: z.number().int().nonnegative(),
   duplicateNames: z.number().int().nonnegative(),
+  /**
+   * P23-09（K4，可选增量）：重名档案行数按客户/货主/仓库分项；三项之和等于 duplicateNames。
+   * 汇总仍覆盖全部未删除档案（含停用商品/停用货主商品）；无法核实时可省略本字段并保留合计。
+   */
+  duplicateNamesBy: z
+    .object({
+      customers: z.number().int().nonnegative(),
+      owners: z.number().int().nonnegative(),
+      warehouses: z.number().int().nonnegative(),
+    })
+    .optional(),
   duplicateExternalCodes: z.number().int().nonnegative(),
 });
 export const masterSummarySchema = z.object({
@@ -55,6 +66,16 @@ export const masterSearchHitSchema = z.object({
   contact: z.string().nullable().optional(),
   address: z.string().nullable().optional(),
   ownerName: z.string().nullable().optional(),
+  /** P23-07（K3，可选增量）：商品规格；非商品省略。 */
+  model: z.string().max(200).nullable().optional(),
+  /** P23-07（K3，可选增量）：可显示的外部编码；空省略，非商品省略。 */
+  externalCode: z.string().max(80).nullable().optional(),
+  /**
+   * P23-07（K3，可选增量）：仅供程序定位的稳定引用（商品为 product_id，客户/货主/仓库/分类为 code，
+   * 车辆无业务编码，不返回 ref，车辆用现有 keyword/name（车牌）定位；不得用内部 id 冒充编码）。
+   * 不得展示、导出或进入 DOM/日志/错误提示。
+   */
+  ref: z.string().max(200).nullable().optional(),
 });
 export type MasterSearchHit = z.infer<typeof masterSearchHitSchema>;
 export const masterSearchGroupSchema = z.object({

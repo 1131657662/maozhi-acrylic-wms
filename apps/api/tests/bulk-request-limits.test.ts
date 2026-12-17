@@ -37,6 +37,11 @@ test('F04 合法入库十行各四百字，默认路由及批量上界仍返回�
       ['/api/v1/inbound', JSON_BODY_BYTES.bulk],
       ['/api/v1/outbound/DEMO-001/scan-records/batch', JSON_BODY_BYTES.bulk],
       ['/api/v1/outbound', JSON_BODY_BYTES.normal],
+      // P23-12（B 决策）：存量映射 1,000 动作上限需要 bulk 体积；两个前缀（/master 与 /master-data）同路由。
+      ['/api/v1/master/options/legacy/preview', JSON_BODY_BYTES.bulk],
+      ['/api/v1/master/options/legacy/apply', JSON_BODY_BYTES.bulk],
+      ['/api/v1/master-data/options/legacy/preview', JSON_BODY_BYTES.bulk],
+      ['/api/v1/master-data/options/legacy/apply', JSON_BODY_BYTES.bulk],
     ] as const) {
       const rejected = await web
         .post(path)

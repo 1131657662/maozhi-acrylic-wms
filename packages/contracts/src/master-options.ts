@@ -23,6 +23,8 @@ export const masterOptionProductColumns: Record<MasterOptionType, string> = {
 export const MASTER_OPTION_NAME_MAX = 100;
 export const MASTER_OPTION_MEMO_MAX = 500;
 export const MASTER_OPTION_DISPLAY_ORDER_MAX = 99_999;
+/** P23-12：一次存量映射预览/应用最多 1,000 个动作；超过由服务端 422 MASTER_OPTION_PLAN_TOO_LARGE 提前拒绝。 */
+export const MASTER_OPTION_LEGACY_ACTION_MAX = 1_000;
 
 const optionName = z.string().trim().min(1).max(MASTER_OPTION_NAME_MAX);
 const optionMemo = z.string().trim().max(MASTER_OPTION_MEMO_MAX).nullable().optional();
@@ -92,6 +94,8 @@ export const masterOptionLegacyListSchema = z.object({
   generatedAt: z.iso.datetime(),
   items: z.array(masterOptionLegacyValueSchema),
   totalRows: z.number().int().nonnegative(),
+  /** P23-12（可选增量）：distinct 存量值项数（非使用行数），前端据此在 1,000 动作上限前提示。 */
+  totalItems: z.number().int().nonnegative().optional(),
 });
 
 export const masterOptionLegacyActionSchema = z.strictObject({
@@ -104,8 +108,21 @@ export const masterOptionLegacyActionSchema = z.strictObject({
   memo: optionMemo,
 });
 export type MasterOptionLegacyAction = z.infer<typeof masterOptionLegacyActionSchema>;
+const legacyActionList = {
+  actions: z.array(masterOptionLegacyActionSchema).min(1).max(MASTER_OPTION_LEGACY_ACTION_MAX),
+};
+/**
+ * P23-12 预览请求（T8 F-04）：只接受 actions；expectedFingerprint 只对 apply 有意义，
+ * 不属于预览请求，避免 preview OpenAPI 请求体出现误导字段。
+ */
+export const masterOptionLegacyPreviewRequestSchema = z.strictObject(legacyActionList);
 export const masterOptionLegacyPlanSchema = z.strictObject({
-  actions: z.array(masterOptionLegacyActionSchema).min(1).max(1000),
+  ...legacyActionList,
+  /**
+   * P23-02/12（K2，仅 apply，可选）：最近一次预览返回的 planFingerprint；提供且与服务端重算不一致 → 409
+   * MASTER_OPTION_PLAN_CHANGED（要求重新预览）。缺失时按原行为（仅按当前状态重校验）。
+   */
+  expectedFingerprint: z.string().min(1).max(128).optional(),
 });
 
 export const masterOptionLegacyPreviewItemSchema = z.object({
@@ -122,6 +139,12 @@ export const masterOptionLegacyPreviewSchema = z.object({
   items: z.array(masterOptionLegacyPreviewItemSchema),
   totalAffected: z.number().int().nonnegative(),
   invalid: z.number().int().nonnegative(),
+  /** P23-02（K2）：有效非保留动作命中的商品去重数（≠ 覆盖处数，也不等于实际值改变商品数）。 */
+  affectedProductCount: z.number().int().nonnegative().optional(),
+  /** P23-02（K2）：同类型同名去重、且排除已有字典项后的预计新建项数（仅 create 动作）。 */
+  newOptionCount: z.number().int().nonnegative().optional(),
+  /** P23-02（K2）：计划 + 影响集合 + 预计新增项的不透明摘要；可见预览响应必返回。 */
+  planFingerprint: z.string().min(1).max(128).optional(),
 });
 
 export const masterOptionLegacyCountsSchema = z.object({
@@ -138,6 +161,8 @@ export const masterOptionLegacyApplySchema = z.object({
   before: masterOptionLegacyCountsSchema,
   after: masterOptionLegacyCountsSchema,
   appliedAt: z.iso.datetime(),
+  /** P23-02（K2）：本次有效非保留动作命中的商品去重数（与预览同口径）。 */
+  affectedProductCount: z.number().int().nonnegative().optional(),
 });
 export type MasterOptionLegacyApply = z.infer<typeof masterOptionLegacyApplySchema>;
 

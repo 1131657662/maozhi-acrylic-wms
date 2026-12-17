@@ -35,8 +35,9 @@ export const catalogVersionSchema = z.object({
   specCount: z.number().int(),
   sourceName: z.string(),
   sourceKind: z.string().default('upload'),
-  createdAt: z.string(),
-  publishedAt: z.string().nullable(),
+  /** P23-14（K1b）：版本上传/发布时间统一 ISO-8601（UTC），与 trace 同口径。 */
+  createdAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullable(),
   diffCounts: catalogDiffCountsSchema,
 });
 export const catalogUploadResultSchema = z.object({

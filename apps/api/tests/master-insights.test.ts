@@ -365,3 +365,463 @@ test('P11-1 旧库（未应用 058）5 类导入 fail closed 409', async () => {
     await dispose();
   }
 });
+
+function csvRows(text: string): string[][] {
+  return text
+    .replace(/^\uFEFF/, '')
+    .trimEnd()
+    .split('\r\n')
+    .slice(1)
+    .map((line) => line.split(','));
+}
+
+test('P23-01 缺联系人筛选与汇总/列表/总数/CSV 同口径；联系人显示/搜索/导出统一默认优先否则最早启用', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await login(app);
+    const create = async (catalog: 'customers' | 'owners', name: string) =>
+      (
+        await web
+          .post(`/api/v1/master/${catalog}`)
+          .set('Origin', origin)
+          .send({ name })
+          .expect(200)
+      ).body.data as { code: string; name: string };
+    const addContact = async (partyType: 'customer' | 'owner', partyCode: string, name: string) =>
+      (
+        await web
+          .post('/api/v1/master/contacts')
+          .set('Origin', origin)
+          .send({ partyType, partyCode, name })
+          .expect(200)
+      ).body.data as { id: string };
+    const list = async (catalog: string, query: Record<string, unknown>) =>
+      (
+        await web
+          .get(`/api/v1/master/${catalog}`)
+          .query(query)
+          .set('Origin', origin)
+          .expect(200)
+      ).body.data as { items: Array<Record<string, unknown>>; total: number };
+    const summary = async () =>
+      (await web.get('/api/v1/master/summary').set('Origin', origin).expect(200)).body.data as {
+        quality: { customersMissingContact: number; ownersMissingContact: number };
+      };
+
+    // 客户三行样本：有启用联系人（两个联系人，后建的设为默认）/ 仅停用 / 从未建立；另加仅启用非默认 + 最早启用。
+    const cEnabled = await create('customers', 'P23 客户启用联系人');
+    const cInactive = await create('customers', 'P23 客户仅停用联系人');
+    const cNone = await create('customers', 'P23 客户从未建联系人');
+    const cFallback = await create('customers', 'P23 客户最早启用联系人');
+    await addContact('customer', cEnabled.code, 'P23 客户甲最早');
+    const cDefault = await addContact('customer', cEnabled.code, 'P23 客户乙默认');
+    await web.put(`/api/v1/master/contacts/${cDefault.id}/default`).set('Origin', origin).send({}).expect(200);
+    const cInactiveContact = await addContact('customer', cInactive.code, 'P23 客户停用联系人');
+    await web
+      .patch(`/api/v1/master/contacts/${cInactiveContact.id}`)
+      .set('Origin', origin)
+      .send({ active: false })
+      .expect(200);
+    const cFirst = await addContact('customer', cFallback.code, 'P23 客户最早启用');
+    const cLater = await addContact('customer', cFallback.code, 'P23 客户较晚启用');
+    await db.run('UPDATE party_contacts SET created_at=? WHERE id=?', ['2026-01-01 00:00:00.000', cFirst.id]);
+    await db.run('UPDATE party_contacts SET created_at=? WHERE id=?', ['2026-01-02 00:00:00.000', cLater.id]);
+
+    const oEnabled = await create('owners', 'P23 货主启用联系人');
+    const oInactive = await create('owners', 'P23 货主仅停用联系人');
+    const oNone = await create('owners', 'P23 货主从未建联系人');
+    const oFallback = await create('owners', 'P23 货主最早启用联系人');
+    await addContact('owner', oEnabled.code, 'P23 货主甲最早');
+    const oDefault = await addContact('owner', oEnabled.code, 'P23 货主乙默认');
+    await web.put(`/api/v1/master/contacts/${oDefault.id}/default`).set('Origin', origin).send({}).expect(200);
+    const oInactiveContact = await addContact('owner', oInactive.code, 'P23 货主停用联系人');
+    await web
+      .patch(`/api/v1/master/contacts/${oInactiveContact.id}`)
+      .set('Origin', origin)
+      .send({ active: false })
+      .expect(200);
+    const oFirst = await addContact('owner', oFallback.code, 'P23 货主最早启用');
+    const oLater = await addContact('owner', oFallback.code, 'P23 货主较晚启用');
+    await db.run('UPDATE party_contacts SET created_at=? WHERE id=?', ['2026-01-01 00:00:00.000', oFirst.id]);
+    await db.run('UPDATE party_contacts SET created_at=? WHERE id=?', ['2026-01-02 00:00:00.000', oLater.id]);
+
+    // 种子无联系人的客户 3 行 + 新增“仅停用/从未建立”2 行 = 5；种子货主 1 行 + 新增 2 行 = 3。
+    assert.equal((await summary()).quality.customersMissingContact, 5);
+    assert.equal((await summary()).quality.ownersMissingContact, 3);
+
+    const customersMissing = await list('customers', { quality: 'missing-contact', status: 'all', pageSize: 100 });
+    assert.equal(customersMissing.total, 5, '只返回缺启用联系人的客户');
+    assert.equal(customersMissing.items.length, customersMissing.total);
+    assert.ok(!customersMissing.items.some((item) => item.code === cEnabled.code || item.code === cFallback.code));
+    assert.ok(customersMissing.items.some((item) => item.code === cInactive.code));
+    assert.ok(customersMissing.items.some((item) => item.code === cNone.code));
+    const customersCsv = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/customers/export')
+            .query({ quality: 'missing-contact', status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    assert.deepEqual(
+      customersCsv.map((row) => row[1]).sort(),
+      customersMissing.items.map((item) => String(item.code)).sort(),
+      'CSV 名单与列表/总数一致',
+    );
+
+    const ownersMissing = await list('owners', { quality: 'missing-contact', status: 'all', pageSize: 100 });
+    assert.equal(ownersMissing.total, 3, '只返回缺启用联系人的货主');
+    assert.ok(!ownersMissing.items.some((item) => item.code === oEnabled.code || item.code === oFallback.code));
+    assert.ok(ownersMissing.items.some((item) => item.code === oInactive.code));
+    assert.ok(ownersMissing.items.some((item) => item.code === oNone.code));
+    const ownersCsv = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/owners/export')
+            .query({ quality: 'missing-contact', status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    assert.deepEqual(
+      ownersCsv.map((row) => row[0]).sort(),
+      ownersMissing.items.map((item) => String(item.name)).sort(),
+      '货主 CSV 名单与列表/总数一致',
+    );
+
+    // 联系人显示：默认启用优先 → 否则最早启用；仅停用/从未为 null（列表与 CSV 同值）。
+    const customersAll = await list('customers', { status: 'all', pageSize: 100 });
+    const customerByCode = new Map(customersAll.items.map((item) => [String(item.code), item]));
+    assert.equal(customerByCode.get(cEnabled.code)?.contact, 'P23 客户乙默认');
+    assert.equal(customerByCode.get(cFallback.code)?.contact, 'P23 客户最早启用');
+    assert.equal(customerByCode.get(cInactive.code)?.contact, null);
+    assert.equal(customerByCode.get(cNone.code)?.contact, null);
+    const customersAllCsv = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/customers/export')
+            .query({ status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    const exportContact = new Map(customersAllCsv.map((row) => [row[1]!, row[2]!]));
+    assert.equal(exportContact.get(cEnabled.code), 'P23 客户乙默认');
+    assert.equal(exportContact.get(cFallback.code), 'P23 客户最早启用');
+    assert.equal(exportContact.get(cInactive.code), '');
+
+    const ownersAll = await list('owners', { status: 'all', pageSize: 100 });
+    const ownerByCode = new Map(ownersAll.items.map((item) => [String(item.code), item]));
+    assert.equal(ownerByCode.get(oEnabled.code)?.contact, 'P23 货主乙默认');
+    assert.equal(ownerByCode.get(oFallback.code)?.contact, 'P23 货主最早启用');
+    assert.equal(ownerByCode.get(oInactive.code)?.contact, null);
+    const ownersAllCsv = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/owners/export')
+            .query({ status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    const ownerExportContact = new Map(ownersAllCsv.map((row) => [row[0]!, row[1]!]));
+    assert.equal(ownerExportContact.get('P23 货主启用联系人'), 'P23 货主乙默认');
+    assert.equal(ownerExportContact.get('P23 货主最早启用联系人'), 'P23 货主最早启用');
+
+    // 跨资料搜索命中联系人与列表同一取值。
+    const searched = (await web.get('/api/v1/master/search').query({ q: 'P23 客户乙默认' }).set('Origin', origin).expect(200))
+      .body.data as {
+      groups: Array<{ catalog: string; items: Array<Record<string, unknown>> }>;
+    };
+    const customerHit = searched.groups.find((group) => group.catalog === 'customers')!.items[0]!;
+    assert.equal(customerHit.name, 'P23 客户启用联系人');
+    assert.equal(customerHit.contact, 'P23 客户乙默认');
+    const ownerSearched = (
+      await web.get('/api/v1/master/search').query({ q: 'P23 货主乙默认' }).set('Origin', origin).expect(200)
+    ).body.data as { groups: Array<{ catalog: string; items: Array<Record<string, unknown>> }> };
+    const ownerHit = ownerSearched.groups.find((group) => group.catalog === 'owners')!.items[0]!;
+    assert.equal(ownerHit.name, 'P23 货主启用联系人');
+    assert.equal(ownerHit.contact, 'P23 货主乙默认');
+
+    // 加入启用联系人后及时移出名单与汇总。
+    await addContact('customer', cNone.code, 'P23 客户后来启用');
+    assert.equal((await summary()).quality.customersMissingContact, 4);
+    const after = await list('customers', { quality: 'missing-contact', status: 'all', pageSize: 100 });
+    assert.equal(after.total, 4);
+    assert.ok(!after.items.some((item) => item.code === cNone.code));
+    console.log('P23_01_CONTACT_FILTER_OK', JSON.stringify({ customers: after.total }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P23-05 分类精确匹配、>200 分类服务端检索/补查与导出分类口径一致', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await login(app);
+    await db.run(
+      `INSERT INTO master_product_categories(code,name,active,source_del_flag,created_at,updated_at) VALUES
+       ('CAT-A1','分类 A1',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
+       ('CAT-A10','分类 A10',1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
+       ('CAT-DIS','停用分类',0,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
+       ('CAT-DEL','软删分类',1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    );
+    for (let start = 1; start <= 201; start += 50) {
+      const end = Math.min(start + 49, 201);
+      const rows: string[] = [];
+      const values: string[] = [];
+      for (let i = start; i <= end; i++) {
+        rows.push('(?,?,1,0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))');
+        values.push(`BULK-${String(i).padStart(3, '0')}`, `批量分类${i}`);
+      }
+      await db.run(`INSERT INTO master_product_categories(code,name,active,source_del_flag,created_at,updated_at) VALUES ${rows.join(',')}`, values);
+    }
+    const addProduct = async (body: Record<string, unknown>) =>
+      (
+        await web
+          .post('/api/v1/master/products')
+          .set('Origin', origin)
+          .send(body)
+          .expect(200)
+      ).body.data as { code: string; name: string };
+    const pA1 = await addProduct({ ownerCode: 'DEMO-SUPPLIER', name: 'P23 分类商品 A1', model: '1dtex', categoryCode: 'CAT-A1' });
+    const pA10 = await addProduct({ ownerCode: 'DEMO-SUPPLIER', name: 'P23 分类商品 A10', model: '1dtex', categoryCode: 'CAT-A10' });
+    await addProduct({ ownerCode: 'DEMO-SUPPLIER', name: 'P23 分类商品 201', model: '1dtex', categoryCode: 'BULK-201' });
+    // 停用/软删分类下的历史商品：只能来自历史数据，直接落表模拟（创建校验不接受停用分类）。
+    await db.run(
+      "INSERT INTO master_products(code,id,owner_code,name,model,active,category_code,created_at,updated_at,source_kind,source_del_flag,inventory_eligible) VALUES('P23-OLD-CAT',UUID(),'DEMO-SUPPLIER','P23 停用分类商品','1dtex',1,'CAT-DIS',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,0)",
+    );
+    await db.run(
+      "INSERT INTO master_products(code,id,owner_code,name,model,active,category_code,created_at,updated_at,source_kind,source_del_flag,inventory_eligible) VALUES('P23-DEL-CAT',UUID(),'DEMO-SUPPLIER','P23 软删分类商品','1dtex',1,'CAT-DEL',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,0)",
+    );
+
+    // A1 不再命中 A10；列表与导出同一精确条件。
+    const listA1 = (
+      await web
+        .get('/api/v1/master/products')
+        .query({ categoryCode: 'CAT-A1', status: 'all', pageSize: 200 })
+        .set('Origin', origin)
+        .expect(200)
+    ).body.data as { items: Array<Record<string, unknown>>; total: number };
+    assert.equal(listA1.total, 1, 'categoryCode 精确匹配：A1 不再命中 A10');
+    assert.equal(listA1.items[0]!.name, pA1.name);
+    assert.ok(!listA1.items.some((item) => item.code === pA10.code));
+    const exportA1 = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/products/export')
+            .query({ categoryCode: 'CAT-A1', status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    assert.equal(exportA1.length, 1);
+    assert.equal(exportA1[0]![1], pA1.name);
+    assert.equal(exportA1[0]![3], '分类 A1');
+
+    // >200 分类：第 2 页可取到第 201 项；keyword 服务端检索；按编码详情可补查（停用分类 200、软删/不存在 404）。
+    const page2 = (
+      await web
+        .get('/api/v1/master/categories')
+        .query({ page: 2, pageSize: 200, status: 'all' })
+        .set('Origin', origin)
+        .expect(200)
+    ).body.data as { items: Array<Record<string, unknown>>; total: number };
+    assert.equal(page2.total, 204, '分类列表不含软删分类（4 个手工分类中 CAT-DEL 软删 + 201 批量 = 204）');
+    assert.ok(page2.items.some((item) => item.code === 'BULK-201'), '第 201 个分类在第 2 页');
+    const keyword = (
+      await web
+        .get('/api/v1/master/categories')
+        .query({ keyword: 'BULK-201', status: 'all' })
+        .set('Origin', origin)
+        .expect(200)
+    ).body.data as { items: Array<Record<string, unknown>> };
+    assert.ok(keyword.items.some((item) => item.code === 'BULK-201'));
+    assert.equal((await web.get('/api/v1/master/categories/BULK-201').set('Origin', origin).expect(200)).body.data.name, '批量分类201');
+    assert.equal((await web.get('/api/v1/master/categories/CAT-DIS').set('Origin', origin).expect(200)).body.data.name, '停用分类');
+    await web.get('/api/v1/master/categories/CAT-DEL').set('Origin', origin).expect(404);
+    await web.get('/api/v1/master/categories/NOPE-CAT').set('Origin', origin).expect(404);
+
+    // 导出分类名与列表同口径：停用分类仍出名称，软删分类视为未取到（空），不输出“已删分类”名字。
+    const exportDisabled = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/products/export')
+            .query({ q: 'P23 停用分类商品', status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    assert.equal(exportDisabled.length, 1);
+    assert.equal(exportDisabled[0]![3], '停用分类');
+    const exportDeleted = csvRows(
+      String(
+        (
+          await web
+            .get('/api/v1/master/products/export')
+            .query({ q: 'P23 软删分类商品', status: 'all' })
+            .set('Origin', origin)
+            .expect(200)
+        ).text,
+      ),
+    );
+    assert.equal(exportDeleted.length, 1);
+    assert.equal(exportDeleted[0]![3], '', '软删分类名称不导出（列表侧显示“分类待核实”）');
+    console.log('P23_05_CATEGORY_OK', JSON.stringify({ page2: page2.items.length, a1: listA1.total }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P23-07 跨资料搜索补 model/externalCode/ref（K3 可选字段）且保持 total/items 分离', async () => {
+  const { app, dispose } = await fixture();
+  try {
+    const web = await login(app);
+    const product = (
+      await web
+        .post('/api/v1/master/products')
+        .set('Origin', origin)
+        .send({ ownerCode: 'DEMO-SUPPLIER', name: 'P23 搜索商品', model: 'P23-MODEL', externalCode: 'P23-EXT-1' })
+        .expect(200)
+    ).body.data as { id: string; name: string };
+    await web
+      .post('/api/v1/master/vehicles')
+      .set('Origin', origin)
+      .send({ plate: '浙A12345', driver: 'P23 司机' })
+      .expect(200);
+    const search = async (query: Record<string, unknown>) =>
+      (await web.get('/api/v1/master/search').query(query).set('Origin', origin).expect(200)).body.data as {
+        groups: Array<{ catalog: string; total: number; items: Array<Record<string, unknown>> }>;
+      };
+    const group = (result: Awaited<ReturnType<typeof search>>, catalog: string) =>
+      result.groups.find((item) => item.catalog === catalog)!;
+
+    const byExternal = await search({ q: 'P23-EXT-1' });
+    const productGroup = group(byExternal, 'products');
+    assert.equal(productGroup.total, 1);
+    assert.equal(productGroup.items.length, 1);
+    const hit = productGroup.items[0]!;
+    assert.equal(hit.name, 'P23 搜索商品');
+    assert.equal(hit.model, 'P23-MODEL');
+    assert.equal(hit.externalCode, 'P23-EXT-1');
+    assert.equal(hit.ref, product.id, '商品 ref = product_id');
+    assert.equal(hit.ownerName, '合成货主');
+    assert.equal(hit.code, undefined);
+
+    // 空字段省略；ref 仍可用于定位。
+    const byName = await search({ q: 'P23 搜索商品' });
+    assert.equal(group(byName, 'products').items[0]!.ref, product.id);
+    const seedProduct = await search({ q: '腈纶原料 · 合成样本' });
+    const seedHit = group(seedProduct, 'products').items[0]!;
+    assert.equal(seedHit.model, undefined);
+    assert.equal(seedHit.externalCode, undefined);
+    assert.ok(typeof seedHit.ref === 'string' && seedHit.ref.length > 0);
+
+    // 其他资料：ref = 编码（货主编码不放进 code 展示字段）；车辆无业务编码，不返回 ref。
+    const owners = await search({ q: '合成货主' });
+    const ownerHit = group(owners, 'owners').items[0]!;
+    assert.equal(ownerHit.ref, 'DEMO-SUPPLIER');
+    assert.equal(ownerHit.code, undefined);
+    assert.equal(ownerHit.model, undefined);
+    const warehouses = await search({ q: '合成仓库' });
+    assert.equal(group(warehouses, 'warehouses').items[0]!.ref, 'DEMO-WH');
+    const vehicles = await search({ q: '浙A12345' });
+    const vehicleHit = group(vehicles, 'vehicles').items[0]!;
+    assert.equal(vehicleHit.name, '浙A12345');
+    assert.equal(vehicleHit.ref, undefined);
+    assert.equal(vehicleHit.code, undefined);
+
+    // 车辆导出与列表同口径：归一化车牌包含匹配；match=exact 精确匹配（导出不忽略列表支持的条件）。
+    const vehicleExportRows = async (query: Record<string, unknown>) =>
+      csvRows(
+        String(
+          (
+            await web
+              .get('/api/v1/master/vehicles/export')
+              .query(query)
+              .set('Origin', origin)
+              .expect(200)
+          ).text,
+        ),
+      );
+    const vehicleIncluded = await vehicleExportRows({ q: '浙a-12345' });
+    assert.equal(vehicleIncluded.length, 1);
+    assert.equal(vehicleIncluded[0]![0], '浙A12345');
+    assert.equal((await vehicleExportRows({ q: '浙A12', match: 'exact' })).length, 0);
+    assert.equal((await vehicleExportRows({ q: ' 浙a-12345 ', match: 'exact' })).length, 1);
+
+    // total（总命中）与 items（前 limit 条）分离保持。
+    const limited = await search({ q: '合成', limit: 2 });
+    assert.equal(group(limited, 'customers').total, 3);
+    assert.equal(group(limited, 'customers').items.length, 2);
+    console.log('P23_07_SEARCH_HIT_OK', JSON.stringify({ ref: typeof hit.ref, model: hit.model }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P23-09 重名三类拆分 duplicateNamesBy 与合计一致（仅仓库/再加客户+货主）', async () => {
+  const { app, dispose } = await fixture();
+  try {
+    const web = await login(app);
+    const create = async (catalog: 'customers' | 'owners' | 'warehouses', name: string) =>
+      web.post(`/api/v1/master/${catalog}`).set('Origin', origin).send({ name }).expect(200);
+    const summary = async () =>
+      (await web.get('/api/v1/master/summary').set('Origin', origin).expect(200)).body.data as {
+        quality: {
+          duplicateNames: number;
+          duplicateNamesBy?: { customers: number; owners: number; warehouses: number };
+        };
+      };
+    const list = async (catalog: string) =>
+      (
+        await web
+          .get(`/api/v1/master/${catalog}`)
+          .query({ quality: 'duplicate-name', status: 'all', pageSize: 100 })
+          .set('Origin', origin)
+          .expect(200)
+      ).body.data as { total: number };
+
+    // 仅仓库重名：合计=分项=2，其他分项为 0。
+    await create('warehouses', 'P23 重名仓库');
+    await create('warehouses', 'P23 重名仓库');
+    const warehouseOnly = await summary();
+    assert.deepEqual(warehouseOnly.quality.duplicateNamesBy, { customers: 0, owners: 0, warehouses: 2 });
+    assert.equal(warehouseOnly.quality.duplicateNames, 2);
+    assert.equal((await list('warehouses')).total, 2);
+
+    // 再加客户/货主同名：各 2，合计 6；三类筛选各自命中所属档案。
+    await create('customers', 'P23 重名客户');
+    await create('customers', 'P23 重名客户');
+    await create('owners', 'P23 重名货主');
+    await create('owners', 'P23 重名货主');
+    const all = await summary();
+    assert.deepEqual(all.quality.duplicateNamesBy, { customers: 2, owners: 2, warehouses: 2 });
+    assert.equal(all.quality.duplicateNames, 6);
+    assert.equal(
+      (all.quality.duplicateNamesBy?.customers ?? 0) +
+        (all.quality.duplicateNamesBy?.owners ?? 0) +
+        (all.quality.duplicateNamesBy?.warehouses ?? 0),
+      all.quality.duplicateNames,
+    );
+    assert.equal((await list('customers')).total, 2);
+    assert.equal((await list('owners')).total, 2);
+    assert.equal((await list('warehouses')).total, 2);
+    console.log('P23_09_DUPLICATE_BY_OK', JSON.stringify(all.quality));
+  } finally {
+    await dispose();
+  }
+});

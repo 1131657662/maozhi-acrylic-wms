@@ -200,3 +200,72 @@ test('P20 Wave 1：OpenAPI 覆盖 T2/T4 契约增量且保留旧参数与旧字�
   assert.match(journalSummary, /明细→流水仅按 \/web\/reports\/details 所述 range-exact 条件/);
   assert.doesNotMatch(journalSummary, /混合值只保留/);
 });
+
+test('P23 Wave 1：OpenAPI 覆盖 K1–K4 可选字段与 trace ISO 时间，不把新增字段标为 required', () => {
+  const document = openApiDocument() as {
+    paths: Record<
+      string,
+      { post?: { requestBody?: { content?: Record<string, { schema?: { $ref?: string } }> } } }
+    >;
+    components: {
+      schemas: Record<
+        string,
+        {
+          properties?: Record<string, { $ref?: string; format?: string }>;
+          required?: string[];
+          format?: string;
+        }
+      >;
+    };
+  };
+  const schemas = document.components.schemas;
+  const withProps = (predicate: (properties: Record<string, unknown>) => boolean) =>
+    Object.values(schemas).filter((schema) => schema.properties && predicate(schema.properties));
+
+  // K3：搜索命中 model/externalCode/ref 为可选字段。
+  const hits = withProps((properties) => 'ref' in properties && 'ownerName' in properties);
+  assert.equal(hits.length, 1, '搜索命中 schema 唯一');
+  for (const key of ['model', 'externalCode', 'ref'])
+    assert.ok(!(hits[0]!.required ?? []).includes(key), `K3 ${key} 必须可选`);
+
+  // K1/K1b：轨迹 ownerVersionNo 可选；createdAt 为 ISO date-time。
+  const traces = withProps((properties) => 'weightGrams' in properties && 'ownerVersionNo' in properties);
+  assert.equal(traces.length, 1, '轨迹版本 schema 唯一');
+  assert.ok(!(traces[0]!.required ?? []).includes('ownerVersionNo'), 'K1 ownerVersionNo 可选');
+  const createdRef = traces[0]!.properties!.createdAt?.$ref?.split('/').at(-1);
+  assert.equal(schemas[createdRef ?? '']?.format, 'date-time', 'K1b trace createdAt 为 date-time');
+
+  // K2/K4：映射计数/指纹与重名分项均为可选字段，且进入生成物。
+  for (const key of [
+    'affectedProductCount',
+    'newOptionCount',
+    'planFingerprint',
+    'expectedFingerprint',
+    'totalItems',
+    'duplicateNamesBy',
+  ]) {
+    const owners = withProps((properties) => key in properties);
+    assert.ok(owners.length > 0, `OpenAPI 覆盖 ${key}`);
+    for (const owner of owners) assert.ok(!(owner.required ?? []).includes(key), `${key} 必须可选`);
+  }
+  // T8 F-04：preview 请求只含 actions；expectedFingerprint 仅出现在 apply 请求且可选。
+  const requestSchema = (path: string) => {
+    const schema = document.paths[path]?.post?.requestBody?.content?.['application/json']?.schema;
+    return (schema?.$ref ? schemas[schema.$ref.split('/').at(-1)!] : schema) as
+      | { properties?: Record<string, unknown>; required?: string[] }
+      | undefined;
+  };
+  const previewRequest = requestSchema('/master/options/legacy/preview');
+  assert.ok(previewRequest?.properties && 'actions' in previewRequest.properties, 'preview 请求含 actions');
+  assert.ok(
+    !('expectedFingerprint' in (previewRequest?.properties ?? {})),
+    'preview 请求不含 expectedFingerprint（T8 F-04）',
+  );
+  const applyRequest = requestSchema('/master/options/legacy/apply');
+  assert.ok(
+    applyRequest?.properties && 'expectedFingerprint' in applyRequest.properties,
+    'apply 请求含可选 expectedFingerprint',
+  );
+  assert.ok(!(applyRequest?.required ?? []).includes('expectedFingerprint'), 'expectedFingerprint 可选');
+  assert.ok(Object.keys(document.paths).length > 0);
+});

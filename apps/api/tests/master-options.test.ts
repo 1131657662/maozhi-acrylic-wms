@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { JSON_BODY_BYTES } from '@wms/contracts';
 import { fixture } from './fixture.ts';
+import {
+  applyLegacyOptionMapping,
+  previewLegacyOptionMapping,
+} from '../src/features/master-data/options/legacy.ts';
 
 const origin = 'http://127.0.0.1:5173';
 
@@ -177,6 +182,9 @@ test('P11-2 存量自由文本映射：预览零写入、不自动合并、可�
     assert.equal(byKey['unit:吨']!.optionId, null);
     assert.equal(byKey['package_type:编织袋']!.usageCount, 1);
     assert.equal(legacy.totalRows, 5);
+    // P23-12：totalItems = distinct 项数（totalRows 是使用行数合计）。
+    assert.equal(legacy.totalItems, 4);
+    assert.equal(legacy.totalItems, legacy.items.length);
 
     const actions = [
       { type: 'unit', value: '吨', action: 'create', newName: '吨' },
@@ -193,6 +201,10 @@ test('P11-2 存量自由文本映射：预览零写入、不自动合并、可�
     ).body.data;
     assert.equal(preview.totalAffected, 5);
     assert.equal(preview.invalid, 0);
+    // P23-02（K2）：去重商品数与预计新增项数；planFingerprint 为不透明摘要。
+    assert.equal(preview.affectedProductCount, 2, 'ACR-032 与 FREE-2 两个商品去重');
+    assert.equal(preview.newOptionCount, 4, '吨/编织袋/白色/白色按类型+名称去重为 4 项');
+    assert.match(String(preview.planFingerprint), /^[a-f0-9]{64}$/);
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 0, '预览不得建字典项');
     assert.equal(
       (await db.get("SELECT unit FROM master_products WHERE code='ACR-032'"))?.unit,
@@ -211,10 +223,28 @@ test('P11-2 存量自由文本映射：预览零写入、不自动合并、可�
     assert.equal(applied.appliedRows, 5);
     assert.equal(applied.mappedRows, 5);
     assert.equal(applied.createdOptions, 4);
+    assert.equal(applied.affectedProductCount, 2);
     assert.equal(applied.before.legacyRows, 5);
     assert.equal(applied.after.legacyRows, 0);
     assert.equal(applied.after.mappedRows, 5);
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 4);
+
+    // 预览指纹冲突：应用成功后状态已变（预计新增 0 项），旧指纹再应用必须 409 且零写入。
+    const oldFingerprint = await web
+      .post('/api/v1/master/options/legacy/apply')
+      .set('Origin', origin)
+      .send({ actions, expectedFingerprint: preview.planFingerprint })
+      .expect(409);
+    assert.equal(oldFingerprint.body.code, 'MASTER_OPTION_PLAN_CHANGED');
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 4);
+
+    // 重跑前重新预览：预计新增项为 0，指纹与首次预览不同（状态变化）。
+    const replayPreview = (
+      await web.post('/api/v1/master/options/legacy/preview').set('Origin', origin).send({ actions }).expect(200)
+    ).body.data;
+    assert.equal(replayPreview.newOptionCount, 0);
+    assert.equal(replayPreview.affectedProductCount, 2);
+    assert.notEqual(replayPreview.planFingerprint, preview.planFingerprint);
     assert.equal(
       Number((await db.get("SELECT COUNT(*) AS n FROM operation_log WHERE action='master.options.legacy-map'"))?.n),
       1,
@@ -246,13 +276,26 @@ test('P11-2 存量自由文本映射：预览零写入、不自动合并、可�
     assert.equal(kept.keptRows, 1);
     assert.equal((await db.get("SELECT strap_color FROM master_products WHERE code='ACR-032'"))?.strap_color, '灰色');
 
-    // 映射到停用项：预览标无效，应用整批 422 零写入。
+    // 映射到停用项：先预览有效，再停用目标；带旧指纹应用 → 409 要求重新预览；无指纹按原行为 422 零写入。
     const inactive = (
       await web.post('/api/v1/master/options').set('Origin', origin).send({ type: 'unit', name: '千克' }).expect(200)
     ).body.data;
-    await web.patch(`/api/v1/master/options/${inactive.id}`).set('Origin', origin).send({ active: false }).expect(200);
     await db.run("UPDATE master_products SET unit='千克' WHERE code='FREE-2'");
-    const badPlan = { actions: [{ type: 'unit', value: '千克', action: 'map', optionId: inactive.id }] };
+    const mapPlan = { actions: [{ type: 'unit', value: '千克', action: 'map', optionId: inactive.id }] };
+    const activePreview = (
+      await web.post('/api/v1/master/options/legacy/preview').set('Origin', origin).send(mapPlan).expect(200)
+    ).body.data;
+    assert.equal(activePreview.items[0].valid, true);
+    assert.match(String(activePreview.planFingerprint), /^[a-f0-9]{64}$/);
+    await web.patch(`/api/v1/master/options/${inactive.id}`).set('Origin', origin).send({ active: false }).expect(200);
+    const staleFingerprint = await web
+      .post('/api/v1/master/options/legacy/apply')
+      .set('Origin', origin)
+      .send({ ...mapPlan, expectedFingerprint: activePreview.planFingerprint })
+      .expect(409);
+    assert.equal(staleFingerprint.body.code, 'MASTER_OPTION_PLAN_CHANGED');
+    assert.equal((await db.get("SELECT unit FROM master_products WHERE code='FREE-2'"))?.unit, '千克');
+    const badPlan = mapPlan;
     const badPreview = (
       await web.post('/api/v1/master/options/legacy/preview').set('Origin', origin).send(badPlan).expect(200)
     ).body.data;
@@ -263,6 +306,190 @@ test('P11-2 存量自由文本映射：预览零写入、不自动合并、可�
     assert.equal((await db.get("SELECT unit FROM master_products WHERE code='FREE-2'"))?.unit, '千克');
     assert.deepEqual(await fingerprint(db), before);
     console.log('P11_LEGACY_MAP_OK', JSON.stringify({ appliedRows: applied.appliedRows, rerun: replay.appliedRows }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P23-02/12 映射 K2 计数/指纹冲突 409/1,000 上限提前 422 与边界', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const web = await login(app, 'owner', 'test-only-password');
+    await db.run(
+      "UPDATE master_products SET unit='P23吨',package_type='P23袋',package_color='P23白',strap_color='P23红' WHERE code='ACR-032'",
+    );
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,model,unit,package_color,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible)
+       VALUES('P23-FREE-2',UUID(),'DEMO-SUPPLIER','P23 自由值商品','9dtex','P23吨','P23米白',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,0)`,
+    );
+    const before = await fingerprint(db);
+    const preview = (actions: unknown[]) =>
+      web.post('/api/v1/master/options/legacy/preview').set('Origin', origin).send({ actions });
+    const apply = (body: Record<string, unknown>) =>
+      web.post('/api/v1/master/options/legacy/apply').set('Origin', origin).send(body);
+
+    const legacy = (await web.get('/api/v1/master/options/legacy').set('Origin', origin).expect(200)).body.data as {
+      items: Array<{ type: string; value: string }>;
+      totalItems: number;
+      totalRows: number;
+    };
+    assert.equal(legacy.totalItems, 5);
+    assert.equal(legacy.items.length, 5);
+    assert.equal(legacy.totalRows, 6);
+
+    const actions = [
+      { type: 'unit', value: 'P23吨', action: 'create', newName: 'P23 吨' },
+      { type: 'package_color', value: 'P23白', action: 'create', newName: 'P23 本白' },
+      { type: 'package_color', value: 'P23米白', action: 'create', newName: 'P23 本白' },
+      { type: 'package_type', value: 'P23袋', action: 'keep' },
+      { type: 'strap_color', value: 'P23红', action: 'create', newName: 'P23 红' },
+    ];
+    const first = (await preview(actions).expect(200)).body.data as Record<string, unknown>;
+    assert.equal(first.invalid, 0);
+    // 覆盖处数：2(unit) + 1(color P23白) + 1(color P23米白) + 1(strap) = 5；keep 不计。
+    assert.equal(first.totalAffected, 5);
+    assert.equal(first.affectedProductCount, 2, '同一商品多列只计 1 个去重商品');
+    // 新建项按 (type,targetName) 去重：unit 1 + package_color 1（两个历史值同名只计 1）+ strap 1 = 3。
+    assert.equal(first.newOptionCount, 3);
+    const planFp = String(first.planFingerprint);
+    assert.match(planFp, /^[a-f0-9]{64}$/);
+
+    // 1) 预览后改选（plan 变化）：旧指纹 409，零写入。
+    const changedActions = actions.map((action) =>
+      action.type === 'strap_color' ? { type: 'strap_color', value: 'P23红', action: 'keep' } : action,
+    );
+    const planChanged = await apply({ actions: changedActions, expectedFingerprint: planFp }).expect(409);
+    assert.equal(planChanged.body.code, 'MASTER_OPTION_PLAN_CHANGED');
+    assert.equal(
+      (await db.get("SELECT strap_color FROM master_products WHERE code='ACR-032'"))?.strap_color,
+      'P23红',
+    );
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 0);
+
+    // 2) 预览后影响集合变化（新增一个使用 P23吨 的商品）：旧指纹 409，零写入。
+    await db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,model,unit,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible)
+       VALUES('P23-FREE-3',UUID(),'DEMO-SUPPLIER','P23 新增影响商品','9dtex','P23吨',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,0)`,
+    );
+    const impactChanged = await apply({ actions, expectedFingerprint: planFp }).expect(409);
+    assert.equal(impactChanged.body.code, 'MASTER_OPTION_PLAN_CHANGED');
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 0);
+    assert.equal((await db.get("SELECT unit FROM master_products WHERE code='P23-FREE-3'"))?.unit, 'P23吨');
+    await db.run("DELETE FROM master_products WHERE code='P23-FREE-3'");
+
+    // 3) 停用同名 create 判无效、不计入 newOptionCount；无效方案仍 422 MASTER_OPTION_INVALID（不是 409）。
+    const inactive = (
+      await web.post('/api/v1/master/options').set('Origin', origin).send({ type: 'unit', name: 'P23停用同名' }).expect(200)
+    ).body.data as { id: string };
+    await web
+      .patch(`/api/v1/master/options/${inactive.id}`)
+      .set('Origin', origin)
+      .send({ active: false })
+      .expect(200);
+    const inactivePlan = [
+      { type: 'unit', value: 'P23吨', action: 'create', newName: 'P23停用同名' },
+      { type: 'package_type', value: 'P23袋', action: 'keep' },
+    ];
+    const inactivePreview = (await preview(inactivePlan).expect(200)).body.data as {
+      items: Array<{ valid: boolean; message?: string }>;
+      invalid: number;
+      newOptionCount: number;
+      affectedProductCount: number;
+    };
+    assert.equal(inactivePreview.items[0]!.valid, false);
+    assert.match(String(inactivePreview.items[0]!.message), /已存在停用字典项/);
+    assert.equal(inactivePreview.invalid, 1);
+    assert.equal(inactivePreview.newOptionCount, 0, '无效 create 不计入预计新增项');
+    assert.equal(inactivePreview.affectedProductCount, 0, '无效动作不计入去重商品');
+    const inactiveApply = await apply({ actions: inactivePlan }).expect(422);
+    assert.equal(inactiveApply.body.code, 'MASTER_OPTION_INVALID');
+
+    // 4) 1,000 动作可预览/可 HTTP 提交；1,001 动作在 schema 前显式 422 MASTER_OPTION_PLAN_TOO_LARGE（不再 ZodError/通用 VALIDATION_ERROR）。
+    //    B 决策：/master/options/legacy/{preview,apply}（及 /master-data 别名）纳入既有 bulk 256KB JSON 体积上限。
+    const keep = (i: number) => ({ type: 'unit', value: `KEEP-${i}`, action: 'keep' });
+    const thousand = Array.from({ length: 1000 }, (_, i) => keep(i));
+    const huge = Array.from({ length: 1001 }, (_, i) => keep(i));
+    const hugeBytes = Buffer.byteLength(JSON.stringify({ actions: huge }));
+    assert.ok(hugeBytes > JSON_BODY_BYTES.normal, '1,001 动作超过 normal 10KB');
+    assert.ok(hugeBytes < JSON_BODY_BYTES.bulk, '1,001 动作仍在 bulk 256KB 内');
+    // 服务层直调：1,000 可预览；1,001 在 schema 前显式 422（不是 ZodError）。
+    const thousandPreview = await previewLegacyOptionMapping(db, { actions: thousand });
+    assert.equal(thousandPreview.items.length, 1000);
+    assert.equal(thousandPreview.invalid, 0);
+    await assert.rejects(
+      () => previewLegacyOptionMapping(db, { actions: huge }),
+      (error: unknown) =>
+        typeof error === 'object' &&
+        error !== null &&
+        (error as { code?: string }).code === 'MASTER_OPTION_PLAN_TOO_LARGE' &&
+        (error as { status?: number }).status === 422 &&
+        (error as { data?: { limit?: number; totalItems?: number } }).data?.limit === 1000 &&
+        (error as { data?: { totalItems?: number } }).data?.totalItems === 1001,
+    );
+    await assert.rejects(
+      () => applyLegacyOptionMapping(db, { actions: huge }, { username: 'owner', traceId: 'test-trace' }),
+      (error: unknown) => (error as { code?: string }).code === 'MASTER_OPTION_PLAN_TOO_LARGE',
+    );
+    // HTTP 层（bulk 生效）：1,000 动作可提交；1,001 返回 422 MASTER_OPTION_PLAN_TOO_LARGE（非 413/ZodError/500）。
+    const thousandHttp = await preview(thousand).expect(200);
+    assert.equal(thousandHttp.body.data.items.length, 1000);
+    assert.equal(thousandHttp.body.data.invalid, 0);
+    const hugeHttp = await preview(huge).expect(422);
+    assert.equal(hugeHttp.body.code, 'MASTER_OPTION_PLAN_TOO_LARGE');
+    assert.equal(hugeHttp.body.data.limit, 1000);
+    assert.equal(hugeHttp.body.data.totalItems, 1001);
+    const hugeApplyHttp = await apply({ actions: huge }).expect(422);
+    assert.equal(hugeApplyHttp.body.code, 'MASTER_OPTION_PLAN_TOO_LARGE');
+    const hugeAliasHttp = await web
+      .post('/api/v1/master-data/options/legacy/preview')
+      .set('Origin', origin)
+      .send({ actions: huge })
+      .expect(422);
+    assert.equal(hugeAliasHttp.body.code, 'MASTER_OPTION_PLAN_TOO_LARGE');
+    // T8 F-03：1,000 动作 apply 在两前缀均可提交（200，非 413）；alias apply 1,001 → 422（非 413/500）。
+    const thousandApplyHttp = await apply({ actions: thousand }).expect(200);
+    assert.equal(thousandApplyHttp.body.data.appliedRows, 0);
+    // keep 动作的 affectedRows=0（KEEP-* 不在商品中），keptRows 为 0；关键是 1,000 动作 HTTP 200（非 413）。
+    assert.equal(thousandApplyHttp.body.data.keptRows, 0);
+    const thousandApplyAliasHttp = await web
+      .post('/api/v1/master-data/options/legacy/apply')
+      .set('Origin', origin)
+      .send({ actions: thousand })
+      .expect(200);
+    assert.equal(thousandApplyAliasHttp.body.data.appliedRows, 0);
+    assert.equal(thousandApplyAliasHttp.body.data.keptRows, 0);
+    const hugeAliasApplyHttp = await web
+      .post('/api/v1/master-data/options/legacy/apply')
+      .set('Origin', origin)
+      .send({ actions: huge })
+      .expect(422);
+    assert.equal(hugeAliasApplyHttp.body.code, 'MASTER_OPTION_PLAN_TOO_LARGE');
+    assert.equal(hugeAliasApplyHttp.body.data.limit, 1000);
+    assert.equal(hugeAliasApplyHttp.body.data.totalItems, 1001);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 1, '超限不写字典项');
+
+    // 5) 重新预览后按指纹应用成功；结果含 affectedProductCount，且只改商品四列不写库存/流水/单据。
+    const fresh = (await preview(actions).expect(200)).body.data as { planFingerprint: string };
+    const applied = (await apply({ actions, expectedFingerprint: fresh.planFingerprint }).expect(200)).body.data as {
+      appliedRows: number;
+      createdOptions: number;
+      affectedProductCount: number;
+    };
+    assert.equal(applied.appliedRows, 5);
+    assert.equal(applied.createdOptions, 3);
+    assert.equal(applied.affectedProductCount, 2);
+    assert.equal((await db.get("SELECT unit FROM master_products WHERE code='ACR-032'"))?.unit, 'P23 吨');
+    assert.equal(
+      (await db.get("SELECT package_color FROM master_products WHERE code='P23-FREE-2'"))?.package_color,
+      'P23 本白',
+    );
+    assert.deepEqual(await fingerprint(db), before, '映射只改商品资料四列');
+
+    // 6) 旧调用方（不传 expectedFingerprint）仍可重跑：同名启用项按已有项映射，不重复建项。
+    const replay = (await apply({ actions }).expect(200)).body.data as { createdOptions: number; appliedRows: number };
+    assert.equal(replay.createdOptions, 0);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM master_options'))?.n), 4);
+    console.log('P23_OPTIONS_K2_OK', JSON.stringify({ applied: applied.appliedRows, products: applied.affectedProductCount }));
   } finally {
     await dispose();
   }

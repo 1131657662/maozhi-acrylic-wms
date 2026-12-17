@@ -66,10 +66,16 @@ export const catalogBarcodeTraceResultSchema = z.object({
     z.object({
       versionId: catalogVersionId,
       status: z.enum(['validated', 'published', 'abandoned']),
+      /**
+       * P23-14（K1，加性可选/可空；服务端总返回）：货主内版本号（catalog_versions.owner_version_no）；
+       * 旧全局版本/无法归属时为 null，不得用全局自增 version_id 替代。
+       */
+      ownerVersionNo: z.number().int().positive().nullable().optional(),
       sourceSpec: z.string().nullable(),
       weightGrams: catalogQueryEntrySchema.shape.weightGrams,
-      createdAt: z.string(),
-      publishedAt: z.string().nullable(),
+      /** ISO-8601（UTC）；P23-14（K1b）起由服务端 isoDate 归一（K1b 契约 z.iso.datetime），前端用 listTime 展示。 */
+      createdAt: z.iso.datetime(),
+      publishedAt: z.iso.datetime().nullable(),
     }),
   ),
   firstVersionId: catalogVersionId.nullable(),
