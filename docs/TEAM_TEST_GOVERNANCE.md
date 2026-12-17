@@ -861,17 +861,18 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 
 ## 29. P23 资料与配置组专项整改与视觉重构发布单元（2026-12-17 用户委托生效；与 P22 组成合并候选）
 
-> **本节依据用户 2026-12-17 委托与确认生效**：P23 = 资料与配置组专项整改与视觉重构（基础资料/业务配置/条码目录，18 项全部处理，视觉方向按 A/B 确认）；**P22 L3 暂缓，P22+P23 组成一个合并候选，在合并候选 SHA 上执行一次完整 L3**；P22 单独 L3 未执行（见 §28 与 `DECISION_LOG` P22-21）。依据 `DECISION_LOG` P23-1…P23-14、[`P23_SPEC.md`](P23_SPEC.md)、[`P23_ACCEPTANCE.md`](P23_ACCEPTANCE.md) 与批次表 P23。不改变 L0/L1/L2/L3 的定义与覆盖，不追溯既有 P20/P21/P22 规则。
+> **本节依据用户 2026-12-17 委托与确认生效；Wave 0 收口补充（T1）已入**：P23 = 资料与配置组专项整改与视觉重构（基础资料/业务配置/条码目录，18 项全部处理，视觉方向按 A/B 确认）；**P22 L3 暂缓，P22+P23 组成一个合并候选，在合并候选 SHA 上执行一次完整 L3（T7 唯一执行者）**；P22 单独 L3 未执行（见 §28 与 `DECISION_LOG` P22-21）。依据 `DECISION_LOG` P23-1…P23-22、[`P23_SPEC.md`](P23_SPEC.md)、[`P23_ACCEPTANCE.md`](P23_ACCEPTANCE.md) 与批次表 P23。不改变 L0/L1/L2/L3 的定义与覆盖，不追溯既有 P20/P21/P22 规则。
 >
-> **当前状态（2026-12-17 Wave 0，T1）**：Wave 0 规格/决策/验收/台账框架/材料复核已交付（只改 docs 与 `.local`）；**18 项独立复核待 T2/T3/T5/T6R/T8 提交后由 T1 汇总；实现/独立验证/评审/视觉审计/L3/用户验收均未开始；合并候选未形成；P22 单独 L3 未执行**；未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push。B9 不做；不扩其他模块；合并/推送/预览/迁移应用（本批无新迁移）均需用户另行明确批准。
+> **当前状态（2026-12-17 Wave 0 收口补充，T1）**：Wave 0 规格/决策/验收/台账/材料复核已交付；**18 项复核已提交（T2/T3/T5/T6R/T7/T8：全部成立/部分成立、无漏项）；新增 A-01/S1/S2/S3 纳入本批；G-01/G-02/G-03 登记既有缺口/注记；T1 收口补充已入（只改 docs 与 `.local`）**；**T9 当前真实基线（t8）进行中、设计复评未做；Wave 1（T2）进行中；实现/整改后验证/评审/视觉/L3/用户验收未完成；合并候选未形成；P22 单独 L3 未执行**；T1 未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push。B9 不做；不扩其他模块；合并/推送/预览/迁移应用（本批无新迁移）均需用户另行明确批准；T8 W0-06 凭据处置交用户/队长（`P23_ACCEPTANCE` §9）。
 
 ### 29.1 子批执行边界（生效）
 
 - **同一发布单元**：P23 的基础资料/业务配置/条码目录/视觉重构/18 项整改可在实现期按 Wave 子批开发验证，但**不按子项各自合并或验收**；且**P23 与 P22 合并为一个候选**、不单独合并 master；两者累计代码/测试与全部 closeout docs 齐备后才进入合并候选与 L3。
-- **Wave 与子批建议**：**Wave 0**（T1：规格/决策/验收/台账框架/材料复核；T2/T3/T5/T6R/T8 提交 18 项独立复核）；**Wave 1**（T2：契约 K1–K4 + OpenAPI + 后端根因 MC-01/02/05/07/09/14 服务端 + API/契约测试）；**Wave 2**（T3：基础资料 Web 六页签 A/批次抽屉 B/收送货/作业设置/导入导出/搜索/质量条 + 相关 E2E）；**Wave 3**（T6R：业务配置 Web 四块 B + 字典选择器/表单异常 + 相关 E2E）；**Wave 4**（T5：条码目录 Web 查询 B/管理目录 B/轨迹/交接两范围/旧目录 + 相关 E2E）；**Wave 5**（T7 验证/L2/量测；T8 评审；T9 视觉/设计审计；T1 收口 docs；P22+P23 合并候选一次完整 L3）。契约由 T2 单改；Web 三子批按合同文件边界分工（`master-data/{dictionaries,custom-fields}/**`、`configuration/**`、`document-numbering/**` 归 T6R；`master-data` 其余归 T3；`catalog/**` 归 T5；共用 `select.tsx`/`copy.ts`/`components/ui/**` 由合同指定单一 owner）；同一时间只允许一个构建/E2E 运行者（T7 统一构建或按合同）。
+- **Wave 与子批定稿（`DECISION_LOG` P23-16/P23-20/P23-21）**：**Wave 0**（T1：规格/决策/验收/台账/材料复核 + 收口补充；T2/T3/T5/T6R/T7/T8 提交 18 项复核——已提交；T9 基线另记）；**Wave 1**（T2：契约 K1（含 K1b 时间 ISO）/K2/K3/K4 + OpenAPI + 后端根因 MC-01/02/05/07/09/14 服务端 + **A-01 `gate.allowed` + S2 联系人投影** + 导出 owner 可筛选校验 + API/契约测试）；**Wave 2**（T3：基础资料 Web 六页签 A + 密度/批次抽屉 B/收送货/作业设置/导入导出/搜索/质量条 + **S1/S2/S3** + 相关 E2E）；**Wave 3**（T6R：业务配置 Web 四块 B + 字典选择器/表单异常 + **六参数/dateKey/S3** + 相关 E2E）；**Wave 4**（T5：条码目录 Web 查询 B/管理目录 B/轨迹/交接两范围/旧目录 + **A-01 入口守卫、换货主 `key` 重置、回焦、1280 首屏** + 相关 E2E）；**Wave 5**（T7 验证/L2/量测；T8 评审；T9 视觉/设计审计；T1 收口 docs；P22+P23 合并候选一次完整 L3——**T7 唯一执行者**）。契约由 T2 单改；文件 owner：**T3** `features/master-data/**`（含 `select.tsx`/`copy.ts`/批次/联系人/作业设置/跨资料搜索）+ master-data 测试（**例外：`master-data/{dictionaries,custom-fields}/**` 归 T6R**）；**T6R** `features/configuration/**`、`document-numbering/**`、`components/form-protection/**`、`components/ui/**`、`components/RequestError*`（共享组件统一由 T6R 改）；**T5** 只拥有 `features/catalog/**` + catalog 测试/样式；**T7** 唯一拥有 `tests/e2e/impact-map.json`；同一时间只允许一个构建/E2E 运行者（T7 统一构建或按合同）。
 - **子批只做 L0/L1/L2**：`npm run check:preflight`（L0）+ 定向 API/契约测试 + 定向 Web 单测 + `npm run test:e2e:impact`（L1；impact-map 先行、无映射 fail closed；`packages/contracts`/`apps/web/src/pages`/`components` 映射 `all` 时按派发合同列出的定向 spec 集并记录清单）+ `npm run build`（L2）；**禁止子批跑完整 `npm run test` / 完整 `npm run test:e2e`**；子批 L2 不等于组级 L3。
-- **契约/OpenAPI**：T2 运行 `npm run openapi` 重生成 `docs/api/openapi.json`/`ENDPOINTS.md` 并纳入实现提交；K1 轨迹 `ownerVersionNo`、K2 映射 `affectedProductCount`/`newOptionCount`/`planFingerprint` + `expectedFingerprint` 409、K3 搜索 `model`/`externalCode`/`ref`、K4 `duplicateNamesBy`；新增测试覆盖计数/指纹/冲突/三行联系人/分类精确/legacy/同号不同货主；**无新迁移**；超出 K1–K4 的契约增减须先登记 `DECISION_LOG` 并同步规格/验收。
-- **18 项复核与关闭**：每项由合同指定独立复核人（T2/T3/T5/T6R/T8，独立于实现者）给出「成立/部分成立/不成立/不适用 + 具体证据（文件:行、复现、测试/截图路径、对照组）」；T1 汇总入 `P23_ACCEPTANCE` §2 台账（append-only）；不成立/不适用必须有证据与理由；实现后 T8 逐项核对关闭；**复核结论 ≠ 验收通过**。
+- **契约/OpenAPI（P23-19 定稿）**：T2 运行 `npm run openapi` 重生成 `docs/api/openapi.json`/`ENDPOINTS.md` 并纳入实现提交；K1 轨迹 `ownerVersionNo` + **K1b 时间 ISO 化（trace 至少；版本历史/详情同口径）**、K2 映射 `affectedProductCount`/`newOptionCount`/`planFingerprint` + `expectedFingerprint` 409 `MASTER_OPTION_PLAN_CHANGED` + 超限显式 422 `MASTER_OPTION_PLAN_TOO_LARGE`（新字段全部 optional）、K3 搜索 `model`/`externalCode`/`ref`（optional；`ref` 不进 DOM/导出/日志）、K4 `duplicateNamesBy`（optional）；新增测试覆盖计数/指纹/冲突/三行联系人/分类精确/legacy/同号不同货主/时间格式；**无新迁移**；超出 K1–K4 的契约增减须先登记 `DECISION_LOG` 并同步规格/验收；`categoryName` 如需新增须先登记。
+- **18 项复核与关闭**：每项由合同指定独立复核人（T2/T3/T5/T6R/T8，独立于实现者）给出「成立/部分成立/不成立/不适用 + 具体证据（文件:行、复现、测试/截图路径、对照组）」；**Wave 0 复核已全部提交（2026-12-17；18 项核心事实成立、无漏项；A-01/S1/S2/S3 单列）**；T1 汇总入 `P23_ACCEPTANCE` §2/§2.5 台账（append-only）；不成立/不适用必须有证据与理由；实现后 T8 逐项核对关闭（含 A-01/S1/S2/S3）；**复核结论 ≠ 验收通过**。
+- **新增观察与既有缺口**：**A-01**（T2 `catalog/read.ts` gate 语义 + T5 入口守卫）、**S1**（T3 联系人写入口按角色隐藏）、**S2**（T2/T3 联系人投影统一“默认启用优先，否则最早启用”）、**S3**（T3/T6R/T5 加载/失败不闪 0）纳入本批；**G-01**（10% 同规格偏离）、**G-02**（全局交接登记时间）、**G-03**（目录关闭查询 422 现状注记）不纳入本批、不写已解决。
 - **第 13 项特别约束**：**不改现有交接权限/动作**（确认交接、客户端归属、补充原单商品行等按现状与 `MULTI_USER_SPEC` 矩阵保留）；只明示「本货主候选证据 / 全局设备交接」与发布确认信息；T8 核对权限/动作零 diff；`CATALOG_PAGE_SPEC` §18.2 与现状冲突只登记决定（§19）；实际写操作只在后续独立验证环境验证。
 - **键盘/视觉边界**：沿用 P20 T12-F-04 裁决②——不新增专门键盘 E2E；键盘/焦点/200% 缩放/长中文由 T7/T9 只读 probe + 手动步骤逐项记录并独立复验；既有键盘/焦点 E2E 保留回归；如确需新增键盘 E2E，须用户/队长批准并登记原因。
 - **独立验证/评审/设计审计**：T7 功能验证/L2/量测；T8 代码/契约/权限/不变量/18 项关闭评审；非实现者 T9 设计理念审计（1440/1280 三方可视对照，principle gap 必须修复，acceptable deviation 记录理由与影响）；`needs_revision`/`reject` 未关闭不得进入下一阶段；实现者不得给自己签评审/视觉通过；测试/产品修复同等评审/登记。
@@ -880,7 +881,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 ### 29.2 候选、P22+P23 合并 L3 与冻结（生效）
 
 - **合并候选**：P22 L3 暂缓（用户 2026-12-17）；P22+P23 合并为一个候选（P23 不单独合并）；候选须包含 **P22+P23 累计代码/测试 + 全部 P22/P23 closeout docs**（两批验收记录、测试台账引用、`AUDIT_FINDINGS`/`E2E_FLAKE_LEDGER` 相关段（如适用）、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`DECISION_LOG` P22/P23 回写、设计审计结论与指针、相关规格 P23 注记）；**P22 单独 L3 未执行**，本候选不因 P22 已收口而省略 P22 累计代码的回归。
-- **一次完整 L3**：Wave 1–5 完成、18 项复核与整改关闭、T7 独立验证/T8 评审/T9 设计审计通过后，在**合并候选 SHA** 上执行**一次完整 L3**：完整 `npm run test` + 完整 `npm run test:e2e`（主套件/目录套件**分别执行、分别记录、分别判定**；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即 L3 未通过；不得只报合计或只报主套件。
+- **一次完整 L3**：Wave 1–5 完成、18 项复核与整改关闭（含 A-01/S1/S2/S3）、T7 独立验证/T8 评审/T9 设计审计通过后，在**合并候选 SHA** 上执行**一次完整 L3（T7 唯一执行者；本团队无 T10；T7 做 L2 与最终合并候选完整 L3，T1 负责 closeout docs；不双跑/双执行人）**：完整 `npm run test` + 完整 `npm run test:e2e`（主套件/目录套件**分别执行、分别记录、分别判定**；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。任一失败即 L3 未通过；不得只报合计或只报主套件。**`npm run test` 不并入 `apps/web/tests`（不改脚本）；T7 在 L2/最终候选补充跑 `npx tsx --test apps/web/tests/*.test.ts` 并记录**；**impact-map 由 T7 唯一拥有**（补 4 处既有缺口、新 spec 显式登记；实现者只报告新 spec 名；新增 spec 必须被非 `all` 项覆盖；`catalog-*` 仅目录套件；`scripts/e2e-impact/*.test.ts` 校验）。
 - **通过/例外**：**合并候选 L3 通过 ≠ FL 关闭 ≠ 可合并**；合并/推送/预览/迁移应用（本批无新迁移）需用户明确批准，不自动执行；**既有 FL（FL-09/FL-20 等）不默认继承**，若合并候选仅剩需豁免项，须用户针对**该合并候选**另行明确批准、按原始数字记录、不写全绿、FL 保持 OPEN；默认每批最多 2 次常规 L3、第 3 次须队长/用户批准并登记原因；**不自动第 3 次**；同 SHA 同条件只允许一次常规 L3；禁止反复全量碰绿；L3 后不追加提交（含 docs），确需 docs-only 回写须事先批准并登记（不改代码/测试/迁移）。
 - **三个结论分离**：①合并候选 L3 是否通过（SHA/命令/原始数字/主目录分别）；②失败/FL 是否可归因、是否关闭（`E2E_FLAKE_LEDGER`）；③是否可合并（用户明确批准 + 验收 + 证据边界）不得互相替代。
 - **证据落点**：`.local/evidence/p23/**`（T1/T2/T3/T5/T6R/T7/T8/T9）、`.local/evidence/p23/l3/<轮次>/`（失败冻结）、`.local/p23-test-ledger.md`、`.local/p23-visual-audit.md`、`.local/evidence/p23-visual/**`；L3 数字/证据只落 `.local` 与用户报告。
@@ -893,13 +894,14 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 
 ### 29.4 L3 前检查清单（Wave 0 建立；不预写通过）
 
-- [x] Wave 0：用户 2026-12-17 委托与确认登记（`DECISION_LOG` P23-1…P23-14）；`P23_SPEC`/`P23_ACCEPTANCE`/批次/`PRODUCT_MASTER`/相关规格注记/需求/Wave 0 报告；T1 只改 docs 与 `.local`、未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push
-- [ ] 18 项独立复核（T2/T3/T5/T6R/T8）：逐项「成立/部分成立/不成立/不适用 + 证据」；T1 汇总入 `P23_ACCEPTANCE` §2
-- [ ] Wave 1（T2）：K1–K4 契约增量 + `npm run openapi` 生成物；后端根因 MC-01/02/05/07/09/14 服务端；API/契约测试（三行联系人、分类精确、搜索字段、映射计数/指纹/409、轨迹 `ownerVersionNo`、legacy/同号不同货主）；无新迁移
-- [ ] Wave 2（T3）：基础资料六页签 A、批次抽屉 B、收送货/作业设置、导入导出、搜索/质量条；MC-05/06/07/09/10/11/12/15/17(字段入口)/18；1440/1280 截图/量测
-- [ ] Wave 3（T6R）：业务配置四块 B、字典选择器/表单异常；MC-02/08/12/17(编号)/18；`master-data/{dictionaries,custom-fields}/**`、`configuration/**`、`document-numbering/**` 文件边界
-- [ ] Wave 4（T5）：条码目录查询 B/管理目录 B/轨迹/交接两范围/旧目录；MC-03/04/13/14/16/18；**交接权限/动作零变化**（T8 diff）
-- [ ] Wave 5：T7 独立验证/L2/量测/截图；T8 代码/契约/权限/不变量/18 项关闭评审；T9 三方视觉对照与设计理念审计（principle gap 0）；T1 收口 docs 入候选
-- [ ] 合并候选：含 P22+P23 累计代码/测试 + 全部 P22/P23 closeout docs；在合并候选 SHA 上执行**一次完整 L3**（主/目录分别、`retries=0`、`workers=1`、独立临时库、清端口与 `maozhi_test_*`）；
+- [x] Wave 0：用户 2026-12-17 委托与确认登记（`DECISION_LOG` P23-1…P23-22）；`P23_SPEC`/`P23_ACCEPTANCE`/批次/`PRODUCT_MASTER`/相关规格注记/需求/报告；T1 只改 docs 与 `.local`、未改产品/测试/迁移/契约、未跑测试/构建/E2E、未 commit/push
+- [x] 18 项独立复核（T2/T3/T5/T6R/T7/T8）：已提交（2026-12-17）——18 项核心事实成立/部分成立、无漏项；A-01/S1/S2/S3 单列；G-01/G-02/G-03 登记；T1 汇总入 `P23_ACCEPTANCE` §2/§2.5
+- [ ] T9 当前真实基线（t8）与设计复评：1440/1280 基线截图、三方对照、principle gap 0；未完成前不写视觉结论
+- [ ] Wave 1（T2，进行中）：K1（含 K1b 时间 ISO）/K2/K3/K4 契约增量 + `npm run openapi` 生成物；后端根因 MC-01/02/05/07/09/14 服务端；**A-01 gate 语义、S2 联系人投影、导出 owner 校验**；API/契约测试（三行联系人、分类精确、搜索字段、映射计数/指纹/409/显式超限、轨迹 `ownerVersionNo`/时间、legacy/同号不同货主）；无新迁移
+- [ ] Wave 2（T3）：基础资料六页签 A + 密度、批次抽屉 B、收送货/作业设置、导入导出、搜索/质量条；**S1/S2/S3**；MC-05/06/07/09/10/11/12/15/17(字段入口)/18；1440/1280 截图/量测（商品 ≥8/≥6、客户/货主同屏状态+电话+关键操作）
+- [ ] Wave 3（T6R）：业务配置四块 B、字典选择器/表单异常；**六参数含 pageSize、dateKey、S3**；MC-02/08/12/17(编号)/18；`master-data/{dictionaries,custom-fields}/**`、`configuration/**`、`document-numbering/**`、共享组件边界
+- [ ] Wave 4（T5）：条码目录查询 B/管理目录 B/轨迹/交接两范围/旧目录；**A-01 入口守卫、换货主 key 重置、回焦、1280 首屏**；MC-03/04/13/14/16/18；**交接权限/动作零变化**（T8 diff）
+- [ ] Wave 5：T7 独立验证/L2/量测/截图 + **impact-map 唯一 owner**（补 4 处既有缺口、新 spec 显式登记）；T8 代码/契约/权限/不变量/18 项+A-01/S1–S3 关闭评审；T9 三方视觉对照与设计理念审计（principle gap 0）；T1 收口 docs 入候选
+- [ ] 合并候选：含 P22+P23 累计代码/测试 + 全部 P22/P23 closeout docs；在合并候选 SHA 上执行**一次完整 L3（T7 唯一执行者）**（主/目录分别、`retries=0`、`workers=1`、独立临时库、清端口与 `maozhi_test_*`；`apps/web/tests` 补充跑另记）
 - [ ] 合并/推送/预览/迁移应用待用户另行批准；**P22 单独 L3 未执行（暂缓）**；B9 不做；不扩其他模块；FL 例外须用户针对合并候选明确批准（不自动沿用；FL-05 维持关闭、FL-09/FL-20 维持 OPEN）；L3 后不追加提交（含 docs）
-- **当前状态（2026-12-17 Wave 0，T1）**：Wave 0 已交付；18 项复核待提交；实现/验证/评审/视觉/L3/用户验收未开始；合并候选未形成；**不写 L3/验收/合并通过**。
+- **当前状态（2026-12-17 Wave 0 收口补充，T1）**：Wave 0 已交付并收口补充；18 项复核已提交；A-01/S1–S3 纳入、G-01–G-03 登记；**T9 基线进行中、Wave 1 进行中**；实现/验证/评审/视觉/L3/用户验收未完成；合并候选未形成；**不写 L3/验收/合并通过**。
