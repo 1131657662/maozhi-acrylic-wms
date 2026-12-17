@@ -1,5 +1,7 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+> **2026-12-17 合并与预览状态**：P20+P21 组合候选 `8a6fbf65` 经用户批准以 `--no-ff` 合并 master（merge **`1c05015c`**）并 push；组合 L3 R2 通过（完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky；详见 `.local/p21-test-ledger.md`）；常驻预览已重建于 master `1c05015c`，预览库 `maozhi_preview_ee33f6c8441a55c0` 已应用迁移 061；FL-05 关闭、FL-09/FL-20 保持 OPEN（未使用例外、不关闭）；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动；合并后未改产品/测试/迁移。
+>
 ### P21 入出库柜号功能优化（2026-12-17 实现/独立验证/评审/视觉完成；T7 L2 pass、T9 视觉 pass、T8 终审 pass；**L3 R1 已执行未通过（`d2c3340b`；8 失败=产品 2/测试 3 项/FL 族 2）；修复 `36f7483b`、T8 t42–t45 pass、T7 t51 定向 pass；L3 R2 待新候选**；无 open medium+；残余 low/FL 保留；**P21 未验收；未合并/未 push/未预览**）
 
 P21（入出库柜号功能优化，A+B）在分支 `codex/p21-container-number`（起点 P20 冻结 `47ca3862`，最终 HEAD `48397fd8`，产品/测试字节 `a557b326`，47ca3862..HEAD 129 files，迁移 122/61/最新 061，计数 40/15/23/7 不变，dist 163 files/8,135,149 bytes/index `1a39dfbd…`/聚合 `15dc8c88…`）完成。实现/独立验证/评审/视觉：T7 L2 **pass**（t34；preflight/build exit 0；Web 112/112；API 152/152；E2E 43 spec/209 首跑、`retries=0`、`workers=1`；`p21-container-w2` 11/11；`inbound-list-toolbar` 3/3）；T9 视觉 **pass**（t27 fail → T3 t35 修复 → t37 pass；F-01/F-02 关闭；0 principle gap、无新增 medium+）；T8 各评审与**终审 pass**（t39；无 open blocker/high/medium）。**无 open medium+ finding**；以下 low/边界保留，不写成已修复；证据在 `.local/evidence/p21/`（不进 Git），汇总见 `P21_ACCEPTANCE` §11、`DECISION_LOG` P21-21～P21-23 与 `.local/p21-test-ledger.md`。**P21 未验收；L3 R1 已执行未通过（`d2c3340b`）；修复 `36f7483b`（T8 t42–t45 pass、T7 t51 定向 pass）；完整 L3 R2 待新候选（用户 2026-12-17 提前授权直接跑）；未合并/未推送/未重建预览。**
