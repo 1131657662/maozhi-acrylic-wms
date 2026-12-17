@@ -174,7 +174,10 @@ async function clearCatalogPublicationGate(): Promise<void> {
 }
 
 async function ownerOption(page: Page, name: string) {
-  await page.getByLabel('货主', { exact: true }).click();
+  const field = page.getByLabel('货主', { exact: true });
+  await field.click();
+  // L3 全量套件累计大量货主时，货主下拉首屏只取当前选项窗口；先按目标名检索再断言/选择，保留“刚建货主可选”。
+  await field.fill(name);
   const option = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).first();
   await expect(option).toBeVisible();
   await option.click();
@@ -472,7 +475,10 @@ test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅
   await page.goto('/master-data?tab=products');
   await page.getByRole('button', { name: '新增商品' }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByLabel('货主', { exact: true }).click();
+  const ownerField = drawer.getByLabel('货主', { exact: true });
+  await ownerField.click();
+  // L3 全量套件累计大量货主时先按目标名检索；仍断言刚建货主可见且可选（不改能力/必填/权限断言）。
+  await ownerField.fill(owner.name);
   const ownerChoice = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: owner.name }).first();
   await expect(ownerChoice).toBeVisible();
   await ownerChoice.click();
