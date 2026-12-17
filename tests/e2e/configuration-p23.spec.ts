@@ -256,6 +256,84 @@ test('P23-08/12 字典编辑：切为停用保存前二次确认；Esc/关闭有
   await expect(page.getByRole('row').filter({ hasText: 'KG' })).toContainText('停用');
 });
 
+test('P23-08/18 PG-1 字典表：长名称+500字备注下表头水平、操作列固定可达、省略可看全文', async ({ page }) => {
+  const longName = '超长计量单位名称用于验证业务字典表格固定布局与操作列可达性验证项';
+  const longMemo = '备注'.repeat(250);
+  const unitId = '11111111-1111-4111-8111-111111111111';
+  const kg = option('22222222-2222-4222-8222-222222222222', 'unit', '千克', 10, true, 12);
+  const options = [
+    { ...option(unitId, 'unit', longName, 1, true, 3), memo: longMemo },
+    kg,
+    { ...option('33333333-3333-4333-8333-333333333333', 'unit', '吨', 20, true, 2), memo: '常用吨单位' },
+  ];
+  await page.route('**/api/v1/master/options?**', (route) => json(route, { items: options, total: options.length }));
+
+  await page.goto('/configuration');
+  await readyConfig(page);
+  const row = page.locator('tr.ant-table-row').filter({ hasText: longName });
+  await expect(row).toBeVisible();
+  const opHeader = page.locator('.ant-table-thead th').filter({ hasText: '操作' });
+  await expect(opHeader).toHaveClass(/ant-table-cell-fix-end/);
+
+  for (const size of [
+    { width: 1440, height: 960 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    const geo = await page.evaluate(() => {
+      const content = document.querySelector('.ant-table-content') as HTMLElement | null;
+      const table = content?.querySelector('table') as HTMLTableElement | null;
+      const ths = Array.from(document.querySelectorAll('.ant-table-thead th')).map((th) => {
+        const rect = th.getBoundingClientRect();
+        return { text: (th.textContent || '').replace(/\s+/g, ' ').trim(), width: rect.width, height: rect.height };
+      });
+      return {
+        pageOverflow: document.documentElement.scrollWidth - innerWidth,
+        contentOverflow: content ? content.scrollWidth - content.clientWidth : -1,
+        contentWidth: content?.clientWidth ?? 0,
+        tableWidth: table?.getBoundingClientRect().width ?? 0,
+        layout: table ? getComputedStyle(table).tableLayout : '',
+        headerHeight: Math.max(...ths.map((th) => th.height)),
+        orderWidth: ths.find((th) => th.text === '排序')?.width ?? 0,
+        usageWidth: ths.find((th) => th.text === '使用次数')?.width ?? 0,
+      };
+    });
+    expect(geo.pageOverflow).toBeLessThanOrEqual(1);
+    expect(geo.contentOverflow).toBeLessThanOrEqual(1);
+    expect(geo.tableWidth).toBeLessThanOrEqual(geo.contentWidth + 1);
+    expect(geo.layout).toBe('fixed');
+    // 表头单行（原 113px 竖排 → 现 47px），排序/使用次数有足够宽度。
+    expect(geo.headerHeight).toBeLessThanOrEqual(60);
+    expect(geo.orderWidth).toBeGreaterThanOrEqual(70);
+    expect(geo.usageWidth).toBeGreaterThanOrEqual(88);
+    await expect(opHeader).toHaveClass(/ant-table-cell-fix-end/);
+    await expect(opHeader).toHaveCSS('position', 'sticky');
+    const edit = page.getByRole('button', { name: `编辑 ${longName}`, exact: true });
+    const more = page.getByRole('button', { name: `更多 ${longName}`, exact: true });
+    for (const button of [edit, more]) {
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+    }
+  }
+
+  // 长名称/长备注在单元格内省略，聚焦可看完整 500 字（信息不丢）。
+  const ellipsis = row.locator('.ellipsis');
+  expect(await ellipsis.first().evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await ellipsis.nth(1).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await ellipsis.nth(1).focus();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toBeVisible();
+  expect(await tooltip.innerText()).toBe(longMemo);
+  await page.keyboard.press('Escape');
+  // 长名称行的“更多 → 停用”仍可达（仅打开菜单，不写入）。
+  const more = page.getByRole('button', { name: `更多 ${longName}`, exact: true });
+  await more.click();
+  await expect(page.getByRole('menuitem', { name: `停用 ${longName}`, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
 // ---------------------------------------------------------------------------
 // 02：默认全保留、停用目标、预览失效、指纹应用与计数文案
 // ---------------------------------------------------------------------------

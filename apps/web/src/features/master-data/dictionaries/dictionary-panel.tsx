@@ -85,25 +85,31 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
       },
     });
   }
+  // PG-1：固定表布局 + 明确列宽，长名称/长备注仅在单元格内省略（OverflowText 悬停/聚焦查看全文），
+  // 不再撑宽表格；排序/使用次数按表头文字留足宽度并 nowrap，操作列固定在右侧保证 1440/1280 可达。
+  const nowrapHeader = () => ({ style: { whiteSpace: 'nowrap' as const } });
   const columns: ColumnsType<MasterOption> = [
     {
       title: t.name,
       dataIndex: 'name',
-      width: 170,
+      width: 176,
+      onHeaderCell: nowrapHeader,
       render: (name: string) => <OverflowText text={name}>{name}</OverflowText>,
     },
-    { title: t.displayOrder, dataIndex: 'displayOrder', width: 64 },
-    { title: t.usageCount, dataIndex: 'usageCount', width: 76 },
+    { title: t.displayOrder, dataIndex: 'displayOrder', width: 76, onHeaderCell: nowrapHeader },
+    { title: t.usageCount, dataIndex: 'usageCount', width: 92, onHeaderCell: nowrapHeader },
     {
       title: t.status,
       dataIndex: 'active',
-      width: 72,
+      width: 76,
+      onHeaderCell: nowrapHeader,
       render: (value: boolean) => (value ? <Tag color="success">{t.active}</Tag> : <Tag>{t.inactive}</Tag>),
     },
     {
       title: t.memo,
       dataIndex: 'memo',
-      width: 170,
+      width: 210,
+      onHeaderCell: nowrapHeader,
       render: (memo: string | null) => (memo ? <OverflowText text={memo}>{memo}</OverflowText> : '—'),
     },
     ...(admin
@@ -111,7 +117,9 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
           {
             title: t.actions,
             key: 'actions',
-            width: 100,
+            width: 128,
+            fixed: 'right' as const,
+            onHeaderCell: nowrapHeader,
             render: (_: unknown, row: MasterOption) => (
               <Space size={4}>
                 <Button
@@ -305,7 +313,8 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
           dataSource={query.error ? [] : options}
           loading={query.isFetching}
           pagination={false}
-          scroll={{ x: 652 }}
+          tableLayout="fixed"
+          scroll={{ x: 758 }}
           locale={{ emptyText: emptyNode }}
           style={{ marginTop: spacing[16] }}
         />
