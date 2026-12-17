@@ -2,6 +2,26 @@
 
 > **2026-12-17 合并与预览状态**：P20+P21 组合候选 `8a6fbf65` 经用户批准以 `--no-ff` 合并 master（merge **`1c05015c`**）并 push；组合 L3 R2 通过（完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky；详见 `.local/p21-test-ledger.md`）；常驻预览已重建于 master `1c05015c`，预览库 `maozhi_preview_ee33f6c8441a55c0` 已应用迁移 061；FL-05 关闭、FL-09/FL-20 保持 OPEN（未使用例外、不关闭）；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动；合并后未改产品/测试/迁移。
 >
+### P23 资料与配置组专项整改与视觉重构（2026-12-18 收尾；18 项全部整改并关闭；T7 最终 L2 通过（t38/t42）；T9 审计 t43 pass/PG=0；最终候选 `6514d95f`/`47835497` + closeout docs；P22+P23 合并 L3 待执行；用户验收未做）
+
+P23 在分支 `codex/p23-master-config`（基线 `5ba47cda`）完成；用户 2026-12-17 委托。提交链：`d4efd733`…`95bd19b1`…`5fad7f31`…`1edf30a6`（Wave 0）→ `f1319a7a`/`54f3edaa`/`7c8703de`（Wave 1）→ `8ac8e395`/`da5f37db`/`04b66783`/`7279e03c`/`eaeda05e`/`8a21d449`（Wave 1–4 修复与实现）→ `cbe95baa`/`be3ecf9f`（L2 修复）→ `86dbb1bf`/`f9fc102e`（两 spec 修复）→ `6514d95f`/`47835497`（PG-1 修复与审计登记）。T7 最终 L2：t29 未通过 → t35 严格未通过（2 条旧 spec 漂移）→ T3 t36 修复 → t38 通过（等效主 136/136、目录 31/31）→ PG-1 修复 → t42 通过（主 6 spec/39 tests 39/39）；Web 148/148、API 45/45；dist 164/8,248,634；迁移 122/61/061；40/15/23/7；openapi 零 diff。T9 审计：t30 needs_revision（PG-1 业务字典 B 表格布局）→ T6R t40 修复 → T8 t41 pass → t43 复评 pass、principle gap=0（PG-1 closed；aligned 16、AD-1…AD-7、L-1 closed、L-2…L-8 残余；after 173 张）。**无未关闭 blocker/high/medium；Low 残余与用户项见下；不写 L3/验收/合并通过。**
+
+| 编号 | 级别/状态 | 问题 | 处理/归属 |
+|---|---|---|---|
+| AF-P23-1 | 18 项（已关闭） | REPORT §4 01–18（MC-01…MC-18）：联系人投影/映射/查码/版本守卫/分类/批次/搜索/字典/缓存/遮挡/导出/冲突/管理目录/轨迹/导入/首屏/字段编号/空错权限 | 全部整改并由独立复核/测试/视觉关闭（`P23_ACCEPTANCE` §2/§2.12）；T8 t18/t22/t26/t28 pass |
+| AF-P23-2 | A-01（已关闭） | 目录概览门禁 `gate.allowed` 在停用/关闭时未置 false | T2 Wave 1 后端 + T5 三入口守卫；T8 t26 pass；A-01 未放宽 |
+| AF-P23-3 | S1/S2/S3（已关闭） | 联系人抽屉写入口角色/列表联系人投影/加载失败闪 0 | T3/T2/T6R/T5 实现；T8 t18/t22/t28 pass |
+| AF-P23-4 | G-01（不纳入） | 同规格重量偏离 >10% 标黄（既有规格缺口） | 不纳入 P23；最终用户报告单列；不写已解决 |
+| AF-P23-5 | G-02/G-03（注记） | 全局交接登记时间缺失/目录关闭查询 422 现状 | 不纳入/现状注记；不改语义 |
+| AF-P23-6 | M-01（已关闭） | 多货主条码→商品映射口径 | 禁止按前缀/位置推断；按货主配置编码列→同货主 external_code；同码跨货主可映射不同；无编码列/未匹配=未映射仅参考重量；legacy 只读；T5 Wave 4；T8 t26 pass；映射机制不变；新映射/迁移/全量增量/Excel 未实现待用户/设计确认 |
+| AF-P23-7 | F 项/评审（已关闭） | T8 各轮 F-01…F-06（t11/t20/t23/t26）、T3 t21/t36、T6R t27/t40、T5 t25/t32、T2 t17/t24、T7 t15/t16/t29/t35/t38/t42 | 全部修复/复核通过；F-06 证据已补齐；PG-1 closed；残余 Low 见下 |
+| AF-P23-8 | Low 残余（不阻断） | `CustomFieldEditor` 内部 `useIsAdmin` 防御未加（唯一调用受门禁）；导出禁用 Tooltip 焦点；owner-capability 标题取 baseline；`refreshLatest` 极端竞态；批次抽屉无默认 X；Tooltip 仅 hover；轨迹时间折行；200% 页头竖排（基线既有）；字段数字小数位口径；长键省略；分类计数 | 记录；后续 UI/口径批；不阻断本次 L3 |
+| AF-P23-9 | AD-1/AD-6/AD-7（acceptable deviation/残余，待用户知悉） | F-08 1280=7 行 vs 目标 9（硬门槛 ≥8/≥6 达标）；200% 字段/编号 1280 横滚 1088/404；dateKey 不一致 22px | 不阻断本次 L3；如用户坚持目标 9 行/200% 零横滚另议（不缩字号/隐藏列） |
+| AF-P23-10 | 用户项 | 凭据事件；用户验收；合并/推送/预览/迁移；新映射/迁移/全量增量/Excel 方案 | 待用户/设计确认；未实现；不写批准 |
+
+- 证据：`.local/p23-test-ledger.md`、`.local/evidence/p23/**`、`.local/p23-visual-audit.md`、`.local/evidence/p23/t9/audit.md`、`.local/evidence/p23/t1/final-closeout.md`；T7 `final-l2-r2.md`/`final-l2-r3.md`/`final-l2-r4.md`。P22 历史不改。
+
+
 ### P22 系统管理 B + 侧边导航 + 库存查询内边距（2026-12-17 实现/独立验证/评审/视觉完成（T2/T3/T6R/T7/T8/T9；候选 `92ef9132`）；T7 t14 L2 首轮未通过 → 修复 `78922e50` 后 t20 **134/134**；G-1 经 T3 t21 修复 `92ef9132`、T8 t22 pass、T7 t23 **20/20**、T9 t24 **G-1 closed / principle gap 0**；**无 open blocker/high/medium**；**P22 组级 L3 暂缓（用户 2026-12-17 17:35：与 P23「资料与配置组专项整改」合并候选一起执行；P22 单独 L3 未执行）、用户验收未做、未合并/未 push/未预览**）
 
 P22（系统管理 B 六视图 + 侧边导航 + 库存查询内边距；三项同一发布单元）在分支 `codex/p22-system-nav-shell` 完成：起点 `master f3d41f3f`；`71fc6ca8`（T1 docs）→ `81a61011`（实现）→ `78922e50`（L2 修复）→ `92ef9132`（G-1 弹窗修复）；T10 closeout docs 为工作区改动（未提交）。相对基线 83 文件（+4049/−737）；计数 **40/15/23/7**、迁移 **122/61/最新 061**（无新迁移）、无新路由/菜单/权限/角色/依赖/写链。实现/验证/评审/视觉：T2 审计后端/契约/OpenAPI（140 动作→business 91/identity 15/configuration 34；列表/统计/时间线对象/导出同谓词）；T3 六视图；T6R 导航 23 项图标 + 真实滚动容器提示、库存查询 24px+16px 补偿（净 +4px）；T8 评审 t7/t8/t9/t10/t11 全 pass（t11 的 1 medium F-01 经 t12 修复、t13 复评 pass）、t18/t19/t22 pass；T7 t20 定向 134/134（22 spec、`retries=0`/`workers=1`、exit 0）、t23 G-1 定向 20/20 + build/preflight exit 0；T9 t15 审计 → G-1 修复 → t24 复评 closed。**无 open blocker/high/medium；P22 组级 L3 按用户 2026-12-17 17:35 新指示暂缓，与 P23「资料与配置组专项整改」一起在合并候选上执行；P22 单独 L3 未执行**；证据在 `.local/evidence/p22/`（不进 Git），汇总见 `P22_ACCEPTANCE` §5/§8/§11、`DECISION_LOG` P22-17…P22-22 与 `.local/p22-test-ledger.md`。不写 L3/验收/合并通过。

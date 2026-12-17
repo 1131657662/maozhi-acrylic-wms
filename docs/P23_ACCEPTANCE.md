@@ -1,9 +1,9 @@
 # P23 资料与配置组专项整改与视觉重构 · 验收方案与记录
 
-> **状态（2026-12-17 Wave 0 收口，T1 t9，docs-only；设计复评另记）**：用户 2026-12-17 委托；**18 项独立复核已全部提交（T2/T3/T5/T6R/T7/T8：18 项核心事实成立；T2 视角 MC-07/09/12/16/17 部分成立、MC-18 后端不成立；T5 视角 MC-18 目录子项部分成立；无“不成立/不适用”漏项）；新增 A-01（T5）/S1–S3（T3）成立并纳入本批；G-01 10% 同规格偏离/G-02 全局交接登记时间/G-03 目录关闭查询现状登记为既有规格缺口/注记（不纳入 P23）**；**T9 Wave 0 改版前真实基线已完成（170 张/26 场景，A/B/C/E 全通过 exit 0；G9 裁决：接受为 `5ba47cda` 基线证据、不重拍；9 项缺口/10 项模拟态见 §5；Wave 5 改版后须用干净候选同场景/同夹具重拍）；设计复评未做**；**P22 L3 暂缓，P22+P23 合并候选一次完整 L3（T7 唯一执行者；P22 单独 L3 未执行，见 `P22_ACCEPTANCE` §7/§11 与 `DECISION_LOG` P22-21）**；**Wave 1 初版完成（T2 t10）；T8 评审 needs_revision（t11）；T2 t17 修复已交（F-01/F-02/F-03/F-04/F-05/F-06；实际改动以 git diff 为准；**F-01/F-02/F-03/F-04 待 T8 t18 复核，未关闭**；F-05 闭合（非功能）；F-06 T7 最终态 L2 重跑记台账待办；F-07 残余保留/Wave 2·4 跟踪）；Wave 2 T3 t21 修复已交、T8 t22 复核 **pass**（F-01–F-07/F-09–F-13 关闭；F-08 密度/双宽/200%/键盘留 T7/T9 实测；Low 残余：导出禁用 Tooltip 焦点、owner-capability 标题取 baseline、refreshLatest 极端竞态、批次抽屉去默认 X；E2E `master-p23` 15/15、5 spec 跨轮 40/40、retries=0/workers=1/独立临时库；T7 仍需独立最终 L2；新增 untracked 随实现提交/未提交，队长统一提交）；Wave 3 T6R 实现完成、T8 t28 复核 **pass**（F-01/F-02/F-03/F-04/F-06 关闭；`CustomFieldEditor` 内部 `useIsAdmin` 防御未加 → Low residual，不阻断/无需另派；F-05 残余→T7 收口 L1/L2（新 12 例）、T9 200%/B 视觉、T3/T9 `displayOrderHint`）；T6R 代码已随候选 `8a21d449` 由队长提交（与 T3/T5/T2 handoff 一并）；Wave 4 T5 评审通过（T8 t26 **pass**；F-01 含 T2 t24 复核通过、F-02/F-03/F-04/F-05 关闭；F-06 Low 证据残余→T5/T7 重存带 `EXIT_CODE` 日志，T7 最终 L2 t29 记录 SHA/exit；E2E 22/22 跨两次独占；A-01 未放宽；3 新文件已随候选提交；候选 `8a21d449` 由队长提交）；T7 最终 L2（t29，候选 `8a21d449`）**未通过**（主 60/67=7 failed、目录 30/31=1 failed；隔离 6 failed/2 passed 确定性，不新增 FL；8 失败分类：①图标可访问名→T6R t31；②严格定位/时序→T6R t31；③映射 409 loading 持续待定位→T6R/T8；④`catalog-abandon:40` A-01 旧口径→T5 t32；无业务写链/库存/发布/权限回归、A-01 未放宽；F-08：1440=10/1280=7 行，硬门槛达标、1280 目标 9 未达记残余，客户/货主 1280 状态+电话+3 键可见/列宽 976/无横滚；T6R t31 T8 t33 **pass**（可访问名/关闭守卫/409 非卡死/测试时序；无 finding；5 文件；16/16 exit 0；preflight/tsc/单测 18/18）；T5 t32 T8 t34 **pass**；**候选 `cbe95baa` + docs `be3ecf9f`（HEAD）已由队长提交**；**T7 最终 L2 复验 t35（候选 `cbe95baa`/`be3ecf9f`）严格未通过**（t29 8 失败已全部修复验证通过：configuration-p23 12/12、numbering 4/4、catalog-abandon 2/2、目录 31/31；主 27 spec/136 tests 134 passed/2 failed；仅剩 2 条旧 spec 测试漂移：`boundary.spec.ts:141`「共 605 条」strict 2、`product-code-hidden.spec.ts:53` 外部编码已移入“更多筛选”；非产品、repeat5 0/5 确定性、不新增 FL；F-08 10/7 行，硬门槛达标、1280 目标 9 未达残余；F-06 证据已补齐：全部日志 exit_code+关键 *-exit.txt；Web 148/148、API 45/45；16 截图）；**T3 t36 两 spec 修复 → T8 t37 复核 pass；候选 `86dbb1bf`（代码）+ `f9fc102e`（docs，HEAD）已由队长提交、工作区干净；T7 t38 最终 L2 定向复验 **通过**（主 5 spec/35 tests 35/35、目录 2 spec/11 tests 11/11 exit 0；等效主 136/136、目录 31/31；Web 148/148、API 45/45；F-08 1440=10/1280=7 硬门槛通过、1280 目标 9 残余；16 截图；F-06 日志 exit 齐；无失败、无新增 FL；**L2 通过 ≠ L3/验收/合并**）；**T9 t30 已解锁进行中**；**T1 收尾 t39（依赖 t30）**；L3 前 closeout docs 必须入候选；**L3 未执行、不写 L3/验收/合并**；若 T9 principle gap 非 0 停下报告**；F-06 证据待 T7 最终 L2；L3 未执行）；T7 impact-map 收口完成（t16：169 spec 全显式、14/14 pass）；T7 最终 L2（t29，候选 `8a21d449`）**未通过**（主 60/67=7 failed、目录 30/31=1 failed；隔离 6 failed/2 passed 确定性，不新增 FL；8 失败分类：①图标可访问名→T6R t31；②严格定位/时序→T6R t31；③映射 409 loading 持续待定位→T6R/T8；④`catalog-abandon:40` A-01 旧口径→T5 t32；无业务写链/库存/发布/权限回归、A-01 未放宽；F-08：1440=10/1280=7 行，硬门槛达标、1280 目标 9 未达记残余，客户/货主 1280 状态+电话+3 键可见/列宽 976/无横滚；T6R t31 T8 t33 **pass**（可访问名/关闭守卫/409 非卡死/测试时序；无 finding；5 文件；16/16 exit 0；preflight/tsc/单测 18/18）；T5 t32 T8 t34 **pass**；**候选 `cbe95baa` + docs `be3ecf9f`（HEAD）已由队长提交**；**T7 最终 L2 复验 t35（候选 `cbe95baa`/`be3ecf9f`）严格未通过**（t29 8 失败已全部修复验证通过：configuration-p23 12/12、numbering 4/4、catalog-abandon 2/2、目录 31/31；主 27 spec/136 tests 134 passed/2 failed；仅剩 2 条旧 spec 测试漂移：`boundary.spec.ts:141`「共 605 条」strict 2、`product-code-hidden.spec.ts:53` 外部编码已移入“更多筛选”；非产品、repeat5 0/5 确定性、不新增 FL；F-08 10/7 行，硬门槛达标、1280 目标 9 未达残余；F-06 证据已补齐：全部日志 exit_code+关键 *-exit.txt；Web 148/148、API 45/45；16 截图）；**T3 t36 两 spec 修复 → T8 t37 复核 pass；候选 `86dbb1bf`（代码）+ `f9fc102e`（docs，HEAD）已由队长提交、工作区干净；T7 t38 最终 L2 定向复验 **通过**（主 5 spec/35 tests 35/35、目录 2 spec/11 tests 11/11 exit 0；等效主 136/136、目录 31/31；Web 148/148、API 45/45；F-08 1440=10/1280=7 硬门槛通过、1280 目标 9 残余；16 截图；F-06 日志 exit 齐；无失败、无新增 FL；**L2 通过 ≠ L3/验收/合并**）；**T9 t30 已解锁进行中**；**T1 收尾 t39（依赖 t30）**；L3 前 closeout docs 必须入候选；**L3 未执行、不写 L3/验收/合并**；若 T9 principle gap 非 0 停下报告**；F-06 证据待 T7 最终 L2；L3 未执行）；实现/整改后验证/评审/设计复评/L3/用户验收未完成**；T1 只改 docs 与 `.local`，未改产品/测试/迁移/契约，未跑测试/构建/E2E/L3，未 commit/push。本文件不预写任何通过结论（各 MC 最终结果仍为“待整改/待验收”）。
+> **状态（2026-12-18 最终收口，T1 t39，docs-only；L3 未执行）**：用户 2026-12-17 委托；**18 项 MC-01…MC-18 全部整改并由独立评审/验证关闭（T8 t18/t22/t26/t28/t33/t34/t37/t41 pass；T2/T3/T5/T6R/T7 复核；残余 Low 见 §2.12/F 项；待用户验收，不写验收通过）**；A-01/S1–S3 纳入并关闭；G-01 10% 同规格偏离（不纳入，既有规格缺口，最终用户报告单列）/G-02/G-03 登记；M-01 多货主映射口径关闭（映射机制不变；新映射/迁移/全量增量/Excel 方案未实现、待用户/设计确认）；**T7 最终 L2：t29 未通过→t35 严格未通过（2 条旧 spec 测试漂移）→T3 t36 修复→t38 定向复验通过→PG-1 修复后 t42 定向 L2 通过（主 6 spec/39 tests 39/39；等效主 136/136、目录 31/31；Web 148/148、API 45/45；dist 164/8,248,634；迁移 122/61/061；40/15/23/7）**；**T9 审计：t30 needs_revision（PG-1）→t43 复评 pass、principle gap=0（PG-1 closed）；AD-1…AD-7/L-1…L-8 登记（L-1 closed；AD-1 F-08 1280=7 vs 目标 9、AD-6 200% 字段/编号 1280 横滚 1088/404、AD-7 dateKey 22px 为残余/可接受偏差，待用户知悉；如坚持另议，不阻断本次 L3）**；**最终代码候选 `6514d95f` + docs `47835497`（HEAD；最终候选 = 当前候选 + 本次 P23 closeout docs，由队长提交后 T7 执行一次完整 P22+P23 L3）**；**L3 未执行、不写 L3 通过；用户验收未做；合并/推送/预览/迁移需用户明确批准；P22 单独 L3 未执行**；T1 只改 docs 与 `.local`，未改产品/测试/迁移/契约、未跑测试/构建/E2E/L3、未 commit/push。本文件不预写任何通过结论。
 > 批次：**P23 发布单元**（资料与配置组专项整改 + 视觉重构；与 P22 组成 P22+P23 合并候选，P23 不单独合并）。
 > 基线：P22 候选 `5ba47cda`（master `f3d41f3f` + P22 + P22 closeout docs）；分支 `codex/p23-master-config`；主工作区；迁移 **122 文件 / 61 组 / 最新 061**（本批无新迁移）；计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；角色仅 `admin` / `operator`。
-> 规格：[P23_SPEC.md](P23_SPEC.md)；决策 `DECISION_LOG` P23-1…P23-46；批次 `IMPLEMENTATION_PLAN` P23；治理 `TEAM_TEST_GOVERNANCE` §29。
+> 规格：[P23_SPEC.md](P23_SPEC.md)；决策 `DECISION_LOG` P23-1…P23-50；批次 `IMPLEMENTATION_PLAN` P23；治理 `TEAM_TEST_GOVERNANCE` §29。
 > 复核输入（只读，不进 Git）：`.local/evidence/p23/t2/audit.md`、`t3/audit.md`、`t5/audit.md`、`t6r/audit.md`、`t7/plan.md`、`t8/wave0-review.md`；T5 探针/截图 `.local/evidence/p23/t5/`；**T9 基线报告 `.local/evidence/p23/t9/baseline.md`，索引/截图 `.local/evidence/p23-baseline/`（170 张/26 场景；`screens/`、`scenes.json`、`screenshots.txt`、`index-*.json`、`fixtures.json`、`README.md`）**。
 > 依据：用户 2026-12-17 委托；`.local/evidence/master-config-review/2026-12-16/`（`REPORT.md` §4 的 18 项、`INDEX.md`、`FILES.md`、`VERIFY.md`、`gallery.html`、`prototype.html`、`source/`、图册与 A/B 设计稿）；`.local/evidence/p23-readonly-{gallery,prototype,prototype-owner}-1440.png`。
 > 证据边界：本文件只登记验收口径、矩阵、结论与指针。截图、量测、命令/退出码/数字、失败冻结与测试台账只落 `.local/evidence/p23/**` 与 `.local/p23-test-ledger.md`（不进 Git）；设计审计报告 `.local/p23-visual-audit.md` 与 `.local/evidence/p23-visual/**` 不进 Git。**requirements 阶段不预写任何通过结论。**
@@ -58,7 +58,7 @@
 | 整改方案 | 在服务端显式映射 customers→`customer`、owners→`owner` 并沿用各自关联列；把“存在启用联系人”抽象为共享谓词/常量，保证 summary、列表筛选、总数、CSV 导出同源；补结果集测试（三行样本、加入启用联系人后移出、列表/总数/CSV 一致）；联系人写操作后失效汇总/列表（与 MC-09 联动）。 |
 | 涉及文件 | `apps/api/src/features/master-data/{search-query.ts,insights.ts,read.ts,export-catalog.ts}`；`apps/api/tests/master-insights.test.ts`（及列表/导出相关测试）；Web 失效键见 MC-09。 |
 | 验收标准 | 客户/货主各三行样本：两组列表只返回“仅停用/从未建立”两行，`total` 与列表、CSV 名单一致；加入启用联系人后及时移出名单与质量条；不改变“缺联系人”语义（只有停用也算缺）；无回归。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-02 存量映射初值和计量单位（计数口径）
 
@@ -70,7 +70,7 @@
 | 整改方案 | 默认全部保留；仅同名项存在且启用时可初始映射，停用项不可作为目标；无改动禁用应用；预览/结果文案改“涉及 N 处商品资料值”“已处理 N 处资料值”，注明同一商品多列各计 1 处；契约增 `affectedProductCount`、`newOptionCount`、`planFingerprint`，应用请求可选 `expectedFingerprint`（不一致 409 `MASTER_OPTION_PLAN_CHANGED` 要求重看）；改动后清预览、逐行原因、二次确认；1,000 动作提前报告，不静默分批。 |
 | 涉及文件 | `packages/contracts/src/master-options.ts`；`apps/api/src/features/master-data/options/legacy.ts`；`apps/web/src/features/master-data/dictionaries/{legacy-mapping-drawer.tsx,copy.ts,queries.ts}`；API/Web 测试；规格 `MASTER_CONFIG_TEAM_ALIGNMENT` §7。 |
 | 验收标准 | 初始全保留且应用禁用；一件商品两列 → `totalAffected=2`、`affectedProductCount=1`、`newOptionCount` 正确；停用目标无效/不可选；仅保留禁用；预览后改选/改目标必须重新预览，旧指纹 409；1,001 项显示处理范围并阻断；成功/失败文案与计数一致；不自动合并/不丢弃历史值。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-03 查码草稿和已提交结果分离
 
@@ -82,7 +82,7 @@
 | 整改方案 | 去掉目录搜索 autoFocus；选定货主且已发布目录可查询后聚焦完整码框（刷新/输入中不反复抢焦点）；改码或清空立即切“输入已变更，请重新查询”并隐藏旧重量/导出，清空回待查；拆分四态（待查/输入已变更/查询中/命中·未命中·失败）；同码提交显式重新查询（`refetch`/请求序号；同码新增请求必须 >0）；失败保留输入并给可重试中文原因，错误态隐藏旧命中；**输入不设静默截断**（允许 >80 后校验，提示“完整码最长 80 位，当前 N 位，未查询”，0 请求、不截断/不归一、保留大小写只去首尾空白，`aria-invalid`/`aria-describedby`）；慢请求乱序不得覆盖新结论（请求身份/版本守卫或取消）；其他货主同码 422 保留（`found:false,otherOwner:true` 与 HTTP 422 都按错误态，不降级为未找到）；回车重试。 |
 | 涉及文件 | `apps/web/src/features/catalog/{lookup.tsx,directory-search-table.tsx,directory-search.tsx,query-copy.ts,keys.ts}`；`tests/e2e/catalog-query.spec.ts`；Web 单测。 |
 | 验收标准 | 连续同码（新请求>0）、换码、清空、81 字符（保留 81 位+上限提示+0 请求）、慢请求乱序、其他货主同码、回车重试逐项覆盖；旧响应不覆盖新结论；命中→改码→未命中三态正确；300.000 千克格式；不写库存/扫码事实/审计；目录搜索与精确查码各自独立；422 不回归。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-04 版本标签与查码结果可能错配
 
@@ -94,7 +94,7 @@
 | 整改方案 | 未选货主禁用刷新且点击 0 请求；**换货主用 `key={ownerCode}` 重建查码/搜索/规格分组（或等价显式重置全部受控 state）**，清空草稿/已提交码/搜索词/页码/轨迹/候选/上传文件，搜索框改受控；**版本一致性公式**：仅当 `result.version.versionId === overview.current.versionId` **且** `result.version.revision === overview.revision`（`revision` 在 `overview` 顶层，`overview.current` 无 `revision`）且货主一致时关联货主内 vN；不一致显示“目录版本已变化，请重新查询”，停止展示旧重量/旧行重量并禁用/隐藏导出（不得带隐藏旧 `versionId`）；刷新重取概览并失效当前货主活跃查询（lookup/search/spec-summary/trace）；刷新失败不把旧“已放行”当最新；本地发布/放弃/重建/复制后失效相关键；外部发布与手动刷新同样校验；规格分组/轨迹随版本变化失效。 |
 | 涉及文件 | `apps/web/src/features/catalog/{page.tsx,overview.tsx,lookup.tsx,directory-search.tsx,directory-search-table.tsx,spec-summary.tsx,barcode-trace-drawer.tsx,manage-panel.tsx,keys.ts,query-copy.ts}`；`tests/e2e/{catalog-query,catalog-versioning}.spec.ts`。 |
 | 验收标准 | v1 已发布 300kg、候选 302kg，候选期间仍查到 300kg；候选发布/外部发布后旧结果不得标为新版，先刷新再查；缓存货主/未缓存货主切换均清空全部状态且不以旧条码自动查新货主；未选货主刷新禁用；冲突态有中文提示与可重试路径且导出不可用；刷新失败不显示旧“已放行”。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-05 分类下拉可能扩大命中，已分类可能看起来未分类
 
@@ -106,7 +106,7 @@
 | 整改方案 | 服务端 `categoryCode` 单选改精确匹配（T2 实查仅列表条件使用该字段、无测试依赖模糊，可低风险实施；他处如需模糊单独登记）；列表按行补充分类名称（可选 `categoryName` 契约增量须先登记）或按已见编码补查（择一最小改动）；选择器改服务端检索与分页；有编码但名称未取到显示“分类待核实”，仅空编码显示“未分类”；停用分类正确显示；导出 `loadLookups` 软删分类口径与列表统一；筛选/列表/导出一致。 |
 | 涉及文件 | `apps/api/src/features/master-data/{search-query.ts,read.ts,export-catalog.ts}`；`apps/web/src/features/master-data/{product-table.tsx,use-master-items.ts,select.tsx}`（T3 owner）；API/Web 测试、`master-p11`/`product-batches` E2E。 |
 | 验收标准 | 第 201 个分类可见名称；A1 不命中 A10；停用分类显示正确；分类服务失败/读取失败/重试有区分；空编码与未知名称文案不同；导出与筛选一致；不因缓存缺失误判未分类。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-06 批次新增丢失商品上下文
 
@@ -118,7 +118,7 @@
 | 整改方案 | 新建时复用当前商品上下文（`initialOwnerCode`/`initialProductId`/`lockParties`；复用现有 props，不改 `document-lines/batch-select.tsx` 调用方语义）；商品及所属货主服务端校验，失败可重试、无默认货主；标题/页头显示货主、品名、规格；空态写“该商品暂无批次”并说明范围；等级说明“等级随批次在单据行与桶层记录”；等级列 Tooltip/说明可聚焦（键盘可读）；旧深链无商品提示先选；批量导入保逐行识别；模板仍无等级列。 |
 | 涉及文件 | `apps/web/src/features/master-data/{products-view.tsx,batches/batch-table.tsx,batches/batch-editor.tsx,batches/copy.ts}`；`tests/e2e/product-batches.spec.ts`。 |
 | 验收标准 | 两个货主同名商品不串；无商品深链提示；关闭回原列表/页码；新建后当前列表可见（不默认货主）；批次模板无等级列；等级说明可见且键盘可读；导入行为与 `document-lines` 调用方不回归。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 ### 2.2 第二优先级（MC-07…MC-15）
 
@@ -132,7 +132,7 @@
 | 整改方案 | 契约 K3：命中增 `model`/`externalCode`/`ref`（全部可选；`ref` 不展示/不进 DOM/导出/日志/错误提示）；**F-02（P23-26）：车辆无业务编码 → 不返回 `ref`，车辆用现有 `keyword`/`name`（车牌）定位、不得用 vehicle id 冒充；其他为 product_id/编码**；下拉每组“共 N 条，展示前 M 条”，同名补货主/规格/可见外部编码；列表输入改受控 + 显式生效条件；手动切签按规则清理；质量跳转重置无关筛选；外部更新重置第一页；导出仅在草稿生效后按当前条件执行且与列表一致（**后端补导出 owner 可筛选校验**）；不展示内部键/UUID。 |
 | 涉及文件 | `packages/contracts/src/master-insights.ts`；`apps/api/src/features/master-data/insights.ts`；`apps/web/src/features/master-data/{master-global-search.tsx,use-master-search.ts,product-table.tsx,catalog-table.tsx,vehicle-table.tsx,query-params.ts,use-master-export.ts}`；E2E `master-b6a`/`master-p11`。 |
 | 验收标准 | 同页连续搜索、返回、清空、跨签、同名跨货主、外部编码命中、导出条件一致；每组总数与返回数分开显示；`ref` 仅程序使用且不出现于 DOM/导出/日志；**车辆命中用 keyword/name（车牌）定位、不返回 `ref`/不出现 vehicle id**；同名可区分但零内部键展示；切签不残留旧筛选；列表 422 的筛选导出同样 422。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-08 字典下拉、搜索和状态切换
 
@@ -144,7 +144,7 @@
 | 整改方案 | 加载显示“正在加载”，失败单独给重试；切类型清空可见关键词与状态；默认排序不传 `displayOrder`，由后端按整类末位（现有逻辑）；文案改“已被引用，可停用后新建其他名称。恢复原名称请重新启用。”并与同类型停用重名拒绝一致；编辑抽屉切停用再保存走二次确认；取消恢复；停用不重写商品原值；旧库 409/重名/使用数>0 保留。 |
 | 涉及文件 | `apps/web/src/features/master-data/dictionaries/{product-option-select.tsx,dictionary-panel.tsx,option-editor.tsx,copy.ts,queries.ts,readiness.ts}`；`apps/api/src/features/master-data/options/{service.ts,router.ts}`（如需确认）；E2E `master-p11`/相关选择器。 |
 | 验收标准 | 筛选 KG 后新增排整类末位；慢网/失败重试；旧库 409；同类型启用/停用重名拒绝与文案一致；使用数>0 停用保留原值；切类型清空可见筛选；停用二次确认；取消恢复原状态。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-09 摘要、列表与质量条的时间和范围
 
@@ -156,7 +156,7 @@
 | 整改方案 | 契约 K4：`duplicateNamesBy`（可选；三项之和=合计；无法核实省略并保留合计）；统一 Web 失效键（联系人/车辆/档案/批次/导入→对应列表+汇总+跨资料搜索，含车辆）；标签明确“启用数”（失败“—”）；质量条标“全档案”与 `generatedAt`；**商品摘要=全档案、列表默认=启用货主只在 UI 标注、不改计数**；重复名称链接可在三类中选目标；保留未获取与真实 0 区别；汇总失败不阻断列表。 |
 | 涉及文件 | `packages/contracts/src/master-insights.ts`；`apps/api/src/features/master-data/insights.ts`；`apps/web/src/features/master-data/{use-create-contact.ts,use-update-contact.ts,use-create-vehicle.ts,use-update-vehicle.ts,use-master-import.ts,use-create-master-item.ts,use-update-master-item.ts,queries.ts,keys.ts,quality-bar.tsx,master-tab-label.tsx,page.tsx}`；单测/E2E。 |
 | 验收标准 | 新建车辆/补联系人/导入后摘要与搜索更新；仅仓库重名可定位；质量条显示全档案与生成时间；三类拆分之和=合计；汇总失败仍可查列表；未获取与 0 区分；页签数字为启用数；停用货主商品只在全档案计数、默认列表不含。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-10 客户与货主操作列遮挡
 
@@ -168,7 +168,7 @@
 | 整改方案 | 状态前移到名称/编码之后；客户列宽 152/132/80/100/124/178/210（操作 210）、货主 184/80/108/128/236/240（操作 240），均合计 976；地址可收缩并支持聚焦/悬停看全文；`SCROLL_X` 与列宽同步；无内容不渲染该列；其他页签列宽同步核对；勾选/展开不造成整表位移；**首屏密度门槛：商品 1440×960 ≥8 行 / 1280×800 ≥6 行（目标 10/9）；客户/货主 1440/1280 同屏状态+电话+关键操作；无页面横滚；T9 独立复评**。 |
 | 涉及文件 | `apps/web/src/features/master-data/catalog-table.tsx`（列定义/`SCROLL_X`/操作列）与列偏好键；`tests/e2e/master-p11.spec.ts`/相关 1280 断言。 |
 | 验收标准 | 1440/1280 初始横向位置可见名称、状态、电话与关键操作；操作列不遮挡状态；页面零横滚；勾选/展开无整表位移；长地址可看全文；商品首屏行数 ≥8/≥6（目标 10/9）；客户/货主同屏可见状态+电话+关键操作（T9 复评）。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-11 档案导出名称承诺过多
 
@@ -180,7 +180,7 @@
 | 整改方案 | 按钮/说明/成功提示改「导出筛选结果」+“全部命中，使用标准列，上限 20,000 行”；不改为所见列；标准列以服务端固定表头为准（商品 14 列：货主/品名/规格/商品分类/外部编码/包装类型/包装颜色/扎带颜色/单位/最低库存预警(吨)/最高库存预警(吨)/备注/状态/更新时间；其余按现有）；货主无编码；列偏好不影响标准列；上限/422 保留。 |
 | 涉及文件 | `apps/web/src/features/master-data/{use-master-export.ts,copy.ts,product-table.tsx,catalog-table.tsx,vehicle-table.tsx}`；`apps/api/src/features/master-data/export-catalog.ts`（列保持）；`docs/MASTER_DATA_SPEC.md` §16；E2E `master-p11`/导出相关。 |
 | 验收标准 | 跨页/改列偏好/自定义筛选下导出筛选结果全部命中；20,000/20,001 边界与 422 提示；文案不再承诺所见列；货主无编码；标准列与上限不变。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-12 配置影响和草稿保护
 
@@ -192,7 +192,7 @@
 | 整改方案 | 作业设置抽屉标题带货主与当前生效版本；吸底显示本次差异与“保存并生效”（唯一主操作）；关闭/Esc/遮罩/载入历史统一 dirty 检测与确认，载入历史前先确认；保存带 `baseRevision`（owner capability 已有 409），冲突保留输入并提示；字典/映射/字段同类保护（字典/映射无 baseRevision，用 K2 `planFingerprint`/`expectedFingerprint`，不强行给字典加 CAS）；映射 1,000 动作上限提前检查（早于提交；超限显式 422 `MASTER_OPTION_PLAN_TOO_LARGE`）、`plan()` 不发送无效 `keep` 造成假超限、问题行定位、失败保留草稿；不静默分批；同方案重放幂等与指纹冲突 409 区分；**B 决策（P23-24）：`/api/v1/master/options/legacy/{preview,apply}` 纳入既有 bulk 256KB 请求上限（`JSON_BODY_BYTES.bulk`；T2 `apps/api/src/app.ts` + `bulk-request-limits.test.ts`），合法 1,000 动作可提交、1,001 由服务层 422 `MASTER_OPTION_PLAN_TOO_LARGE`；`totalItems` 仍供 T6R 提前阻断；不改其他接口/限流策略/权限/迁移**。 |
 | 涉及文件 | `apps/web/src/features/master-data/owner-capability/{drawer.tsx,model.ts,keys.ts,use-owner-capability.ts,sections.tsx,copy.ts}`；`dictionaries/{dictionary-panel.tsx,option-editor.tsx,legacy-mapping-drawer.tsx}`；`custom-fields/custom-field-editor.tsx`；`components/form-protection/*`；E2E `p5-3-owner-capability-catalog`/`master-p11`。 |
 | 验收标准 | 21 项跨页出错可跳至问题行；1,001 项显示处理范围并阻断（显式错误）；**HTTP 合法 1,000 动作可提交（bulk 256KB 路径，非 413）；1,001 返回 422 `MASTER_OPTION_PLAN_TOO_LARGE`（非 ZodError/500）；`bulk-request-limits.test.ts` 覆盖两个路径/两前缀；不改其他接口/限流策略**；关闭/Esc/遮罩/载入历史均确认或保留草稿；冲突保留输入；取消不写入；保存后版本/差异更新；同方案重跑幂等且不被 409 误伤。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-13 交接可见范围与发布确认
 
@@ -204,7 +204,7 @@
 | 整改方案 | 保留现有交接权限/动作（不改 API/门禁/权限）；管理目录 B 固定章节 + 明示两范围（「本货主候选交接证据（基准版本，只读展示）」/「全局设备交接（不按货主隔离，含现有动作）」）；发布确认显示货主/原版/目标版/增减与变更（**原版 vN 用现有只读 `GET /catalog/versions/:id`，不新增契约字段；无 `againstLabel` 不显示 `baseVersionId` 等内部 ID；基准变化时提示“基准版本已变化，需重建候选”并禁用发布，服务端 CAS 最终权威；空候选保留空目录确认**）；候选期间仍查当前版；**A-01**：T2 Wave 1 修 `gate.allowed`，T5 Wave 4 入口守卫（`ownerActive && ownerCatalogEnabled && gate.allowed`；`abandon` 保留现有路由语义；不改权限/动作）；`CATALOG_PAGE_SPEC` §19 登记：§18.2“交接只读”指候选证据只读展示，不覆盖既有 Web 交接动作；实际写操作在后续独立验证环境验证。 |
 | 涉及文件 | `apps/web/src/features/catalog/{manage-panel.tsx,handoff-panel.tsx,handoff-detail.tsx,handoff-bind.tsx,handoff-clients.tsx,candidate-evidence.tsx,candidate-publish.tsx,candidate.tsx,page-copy.ts,candidate-copy.ts}`；`apps/api/src/features/catalog/read.ts`（A-01）；`docs/CATALOG_PAGE_SPEC.md` §19；E2E `catalog-versioning`/`catalog-handoff`/`catalog-ui-states`/`p5-3-owner-capability-catalog`。 |
 | 验收标准 | 两角色、两个货主都有/无 v1、未收齐、无记录、禁止发布（含 A-01）、重复上传、放弃、显式重建场景；范围标签可见；发布确认信息齐全且无内部 ID；权限/动作行为零变化（diff 核对）；候选期间查当前版；基准变化提示且不能误发。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-14 轨迹版本难辨
 
@@ -216,7 +216,7 @@
 | 整改方案 | 契约 K1：`versions[]` 增 `ownerVersionNo: number \| null`（`catalog_versions.owner_version_no`；legacy/未知 null）；**K1b：trace 的 `createdAt`/`publishedAt` 后端转 ISO 8601（UTC），Web 走 `listTime`（版本历史/详情同口径）**；同一货主内首次/最近按 `ownerVersionNo` 升序（缺失按 `versionId` 兜底；legacy 原语义），首末标签用行内 `ownerVersionNo`；轨迹每行显示上传/发布时间、中文状态（已发布/待发布/已放弃）与版本号，缺失显示“版本号待核实”，待发布/已放弃不显示伪造发布时间；差异/交接重量用既有千克格式化，时间走 `listTime`（`handoffSummary` 无登记时间字段：不伪造，只格式化 `lastSeen`/`confirmedAt`/候选证据 `createdAt`）；默认首末与每行可区分。 |
 | 涉及文件 | `packages/contracts/src/catalog-query.ts`；`apps/api/src/features/catalog/{query.ts,repository.ts}`；`apps/web/src/features/catalog/{barcode-trace-drawer.tsx,query-display.ts,diff-preview.tsx,handoff-detail.tsx,handoff-clients.tsx,version-history.tsx}`；API/Web 测试。 |
 | 验收标准 | 同一条码三版（v1/v2/v3 或待核实）、更重/更轻、未发布、同号不同货主；300000 克显示 300.000 千克；时间走 `listTime` 且不再差 8 小时；legacy 语义保持；不使用全局自增号；不误写“已发布”；首末与每行可区分。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-15 导入错误行被窄列压成竖排
 
@@ -228,7 +228,7 @@
 | 整改方案 | 预览完成后折叠选文件区；行号/结论/原因优先；原因列最小宽 240 或允许表内滚动/合并商品名称与规格；保留原文件行号与错误行 CSV；明示“只导入 1 行，另有 2 行错误未导入”，跳过单列；确认继续二次核对，全部错误禁确认；确认中断保留预览；货主导入预览/错误 CSV 不套编码列。 |
 | 涉及文件 | `apps/web/src/features/master-data/import/{import-drawer.tsx,rows-table.tsx,copy.ts,error-row-csv.ts}`；`apps/api/src/features/master-data/import/*`（货主列/错误清单必要处）；`tests/e2e/master-import.spec.ts`。 |
 | 验收标准 | 1 可导入+2 错误、2 可导入+1 错误、全部错误禁确认、确认中断保留预览、货主导入无编码列；原因列在 1440/1280 不竖排；错误 CSV 可读；`valid+error+skipped=total` 保持。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 ### 2.3 第三优先级（MC-16…MC-18）
 
@@ -242,7 +242,7 @@
 | 整改方案 | 合并说明为一条；发布检查与查码有效性分开（标签“允许发布新版本 / 暂不能发布 / 尚未核实”）；**概览展示 `current.publishedAt`（后端/契约已提供，前端补展示；缺失“发布时间待核实”，不替代为创建时间）**；gate 未取到/刷新失败显示“尚未核实”+重试，不显示旧“已放行”；区分无版本/已发布零条/关闭/停用/失败/阻断；保留其他货主 422 提示（已正确，不回归）；已选货主完整码框与结果在 1280×800 首屏内（T5 基线 input top 788/bottom 810、卡 bottom 932、搜索 top 948 未达标；记录 y/底边）；未选货主不查询；A-01 停用/关闭时标签与入口一致。 |
 | 涉及文件 | `apps/web/src/features/catalog/{page.tsx,lookup.tsx,overview.tsx,query-copy.ts,page-copy.ts,spec-summary.tsx}`；`apps/api/src/features/catalog/read.ts`（A-01）；`tests/e2e/catalog-query.spec.ts`/`catalog-ui-states.spec.ts`。 |
 | 验收标准 | 首次未选不查；已选后完整码框与结果首屏可见（1280×800 记录 y/底边，实测达标）；阻断发布仍可区分当前版查码结果；未核实/零条/关闭/停用/失败各有中文；422 保留；刷新失败不显示旧“已放行”；不缩字号/不隐藏功能。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-17 字段和编号
 
@@ -254,7 +254,7 @@
 | 整改方案 | 字段配置：URL 白名单**六参数（`objectType`/`dataType`/`status`/`keyword`/`page`/`pageSize`）**校验并消费，清空筛选清 URL，非法页码明确回退（后端已接受旧六参数、未知参数 422）；标签与键、格式与精度、业务规则分组；更新时间进详情；0 位与未设置分开（数据层 0 vs null）。编号：去掉 B10 文案，改“盘点单独立编号”；刷新失败保留上次成功响应的规则与业务日期 `dateKey` 并就地提示（不新增 `updatedAt`/迁移）；区分“未占用”（`preview` 非空）与“不可预览”（`previewError`）；规则/预览由服务端提供，不猜号、不发 PUT。 |
 | 涉及文件 | `apps/web/src/features/master-data/custom-fields/{custom-field-table.tsx,custom-field-editor.tsx,copy.ts}`；`apps/web/src/features/configuration/numbering-rules.tsx`、`copy.ts`；`apps/web/src/features/document-numbering/{copy.ts,queries.ts}`；E2E `custom-fields`/`master-p11`/`numbering`。 |
 | 验收标准 | 带过滤旧链接（六参数）正确回填并消费；清空清 URL；非法页码回退；40 字符键/长枚举可读；0 位与未设置区分；跨日与刷新失败保留上次成功规则+`dateKey`；文案无 B10；无保存/编辑入口、无 PUT。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 #### MC-18 空、错、权限和键盘
 
@@ -266,7 +266,7 @@
 | 整改方案 | 四态互斥（加载/失败/空/有数据）；仅成功且无筛选显示首次使用引导；有筛选提供清除；失败显示重试；operator 只读说明不引导新增；**S1 联系人抽屉/编辑器按角色隐藏写入口（API 已 admin-only；不改权限）**；**S2 列表联系人列统一“默认启用优先，否则最早启用”，缺联系人=无启用联系人**；**S3 `total` 加载/失败不显示“共 0 条”假 0**；质量条 `min-height`；长名称/长值可聚焦/键盘查看；保留选择器方向键/F2/分页/底部动作；**关闭轨迹/管理目录/弹层回触发点**；行操作可访问名称含业务名（如“编辑 合成货主”）；200% 缩放（P23 范围）、键盘连续切换、长中文、取消不丢草稿。 |
 | 涉及文件 | `apps/web/src/features/master-data/{catalog-table.tsx,product-table.tsx,vehicle-table.tsx,quality-bar.tsx,copy.ts,contact-drawer.tsx,contact-editor.tsx,party-fields.tsx}`、`custom-fields/custom-field-table.tsx`、`dictionaries/dictionary-panel.tsx`、`components/ui/*`、`select.tsx`、相关表单；`apps/api/src/features/master-data/party-projection.ts`（S2）；E2E/单测。 |
 | 验收标准 | 加载/失败/空/有筛选四态互斥；operator 无新增引导且无联系人写入口（S1）；列表联系人列与质量/导出/搜索一致（S2）；加载/失败不显示“共 0 条”（S3）；质量条换行不破版；可访问名称含业务名；键盘可达与回焦；200% 缩放可用；弹层取消不丢草稿。 |
-| 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
+| 最终结果 | **已整改并关闭**（独立评审/验证通过；T8 复核 pass；T7 L2 通过；T9 审计对齐；详见 §2.12）；残余 Low/待用户项见 §2.12/F 项；**待用户验收（不写验收通过）** |
 
 ### 2.4 复核规则
 
@@ -279,10 +279,10 @@
 
 | 编号 | 来源/关联 | 复核结论 | 根因 | 整改方案 | 涉及文件 | 验收标准 | 最终结果 |
 |---|---|---|---|---|---|---|---|
-| **A-01** | T5 新增；关联 MC-13/MC-16 | **成立**：`catalog/read.ts` 的 `overview()` 在 owner 停用/目录关闭时只向 `gate.reasons` 追加原因，未把 `gate.allowed` 置 false；页面按 `gate.allowed` 显示“已放行”，上传/复制入口未按 `ownerActive`/`catalogEnabled` 禁用，后端随后 422（T5 `probe-gate.json`） | 门禁结论与 owner 可写前置被拆成“原因”与“allowed”两处；页面直接使用 `gate.allowed` | **T2 Wave 1**：`overview()` 计算 `gate.allowed = gate.allowed && owner.active && effective.catalog.enabled`（或等价；不改拒绝码/行为/权限/契约；补 API 测试 owner 停用/目录关闭）；**T5 Wave 4**：概览标签与上传/复制/发布入口按 `ownerActive && ownerCatalogEnabled && gate.allowed` 守卫并说明；`abandon` 保留现有路由语义；不改权限/动作/迁移 | `apps/api/src/features/catalog/read.ts`；`apps/web/src/features/catalog/{overview.tsx,manage-panel.tsx,upload.tsx,legacy-panel.tsx,candidate-publish.tsx,page.tsx}`；API/E2E `catalog-versioning`/`catalog-ui-states`/`p5-3-owner-capability-catalog` | owner 停用/目录关闭/门禁阻断时概览不再出现“已放行”；上传/复制/发布入口按原因禁用/提示；后端 422 仍最终权威；权限/接口零 diff（除 T2 gate 语义） | 待整改 / 待验收（不预写） |
-| **S1** | T3 新增；并入 MC-18（权限/可访问性） | **成立**：API 写联系人/车辆/资料均 admin-only，但 `ContactDrawer`/`ContactEditor` 及由单据表单 `PartyFields` 打开的收送货档案抽屉对 operator 也显示新增/编辑/停用/默认按钮，点击才 403 | 前端写入口未按角色隐藏；“点击才 403”不可接受 | **T3 Wave 2**：按角色隐藏/只读（operator 不显示写按钮、显示只读说明）；**不改 API 权限/角色/权限点** | `apps/web/src/features/master-data/{contact-drawer.tsx,contact-editor.tsx,party-fields.tsx,copy.ts}`；E2E | operator 无联系人写入口、无点击 403；admin 行为不变；API 权限不变 | 待整改 / 待验收（不预写） |
-| **S2** | T3 新增；关联 MC-01/MC-09 | **成立**：列表只投影“默认且启用联系人”（`party-projection.ts`），质量计数与列表/导出/搜索用“默认或最早启用”；无默认联系人时列表“—”、质量条/导出有联系人 | 两处“有联系人”投影口径不同 | **统一为默认启用优先，否则最早启用；缺联系人=无启用联系人**；T2 Wave 1 修后端投影（如需），T3 Wave 2 消费（列表联系人列与质量/导出/搜索一致）；A 方案“待补充”不得仅凭 `contact == null` 判定；不改权限 | `apps/api/src/features/master-data/party-projection.ts`；`apps/web/src/features/master-data/{catalog-table.tsx,product-table.tsx,quality-bar.tsx}`；API/Web 测试 | 列表联系人列与质量条/导出/搜索一致；1 个启用非默认联系人时列表有名字且质量条不计缺；仅有停用/从未建立仍算缺 | 待整改 / 待验收（不预写） |
-| **S3** | T3 新增；并入 MC-18（不闪 0） | **成立**：商品/分类/仓库/客户/货主/批次等列表 `total: data?.total ?? 0` + `showTotal`，首屏加载/失败显示“共 0 条”；错误时表格空态与 `RequestError` 并存；T6R 确认字典/字段同类 | 加载/失败/空/有数据未互斥，`?? 0` 兜底 | **T3（基础资料列表）、T6R（字典/字段）、T5（目录适用处）**：加载/失败态不显示假 0/空态；四态互斥；错误时不同时出现空表文案 | `apps/web/src/features/master-data/{product-table.tsx,catalog-table.tsx,vehicle-table.tsx,batches/batch-table.tsx}`、`custom-fields/custom-field-table.tsx`、`dictionaries/dictionary-panel.tsx`、catalog 对应组件；E2E/单测 | 加载/失败/空/有数据互斥；加载/失败不闪“共 0 条”；错误时不同时出现空表文案 | 待整改 / 待验收（不预写） |
+| **A-01** | T5 新增；关联 MC-13/MC-16 | **成立**：`catalog/read.ts` 的 `overview()` 在 owner 停用/目录关闭时只向 `gate.reasons` 追加原因，未把 `gate.allowed` 置 false；页面按 `gate.allowed` 显示“已放行”，上传/复制入口未按 `ownerActive`/`catalogEnabled` 禁用，后端随后 422（T5 `probe-gate.json`） | 门禁结论与 owner 可写前置被拆成“原因”与“allowed”两处；页面直接使用 `gate.allowed` | **T2 Wave 1**：`overview()` 计算 `gate.allowed = gate.allowed && owner.active && effective.catalog.enabled`（或等价；不改拒绝码/行为/权限/契约；补 API 测试 owner 停用/目录关闭）；**T5 Wave 4**：概览标签与上传/复制/发布入口按 `ownerActive && ownerCatalogEnabled && gate.allowed` 守卫并说明；`abandon` 保留现有路由语义；不改权限/动作/迁移 | `apps/api/src/features/catalog/read.ts`；`apps/web/src/features/catalog/{overview.tsx,manage-panel.tsx,upload.tsx,legacy-panel.tsx,candidate-publish.tsx,page.tsx}`；API/E2E `catalog-versioning`/`catalog-ui-states`/`p5-3-owner-capability-catalog` | owner 停用/目录关闭/门禁阻断时概览不再出现“已放行”；上传/复制/发布入口按原因禁用/提示；后端 422 仍最终权威；权限/接口零 diff（除 T2 gate 语义） | **已关闭**（overview `gate.allowed`；T5 三入口守卫；T8 t26 pass；A-01 未放宽；待用户验收） |
+| **S1** | T3 新增；并入 MC-18（权限/可访问性） | **成立**：API 写联系人/车辆/资料均 admin-only，但 `ContactDrawer`/`ContactEditor` 及由单据表单 `PartyFields` 打开的收送货档案抽屉对 operator 也显示新增/编辑/停用/默认按钮，点击才 403 | 前端写入口未按角色隐藏；“点击才 403”不可接受 | **T3 Wave 2**：按角色隐藏/只读（operator 不显示写按钮、显示只读说明）；**不改 API 权限/角色/权限点** | `apps/web/src/features/master-data/{contact-drawer.tsx,contact-editor.tsx,party-fields.tsx,copy.ts}`；E2E | operator 无联系人写入口、无点击 403；admin 行为不变；API 权限不变 | **已关闭**（联系人写入口按角色；T8 t22 pass；待用户验收） |
+| **S2** | T3 新增；关联 MC-01/MC-09 | **成立**：列表只投影“默认且启用联系人”（`party-projection.ts`），质量计数与列表/导出/搜索用“默认或最早启用”；无默认联系人时列表“—”、质量条/导出有联系人 | 两处“有联系人”投影口径不同 | **统一为默认启用优先，否则最早启用；缺联系人=无启用联系人**；T2 Wave 1 修后端投影（如需），T3 Wave 2 消费（列表联系人列与质量/导出/搜索一致）；A 方案“待补充”不得仅凭 `contact == null` 判定；不改权限 | `apps/api/src/features/master-data/party-projection.ts`；`apps/web/src/features/master-data/{catalog-table.tsx,product-table.tsx,quality-bar.tsx}`；API/Web 测试 | 列表联系人列与质量条/导出/搜索一致；1 个启用非默认联系人时列表有名字且质量条不计缺；仅有停用/从未建立仍算缺 | **已关闭**（默认启用优先，否则最早启用；缺联系人=无启用联系人；T8 t18 pass；待用户验收） |
+| **S3** | T3 新增；并入 MC-18（不闪 0） | **成立**：商品/分类/仓库/客户/货主/批次等列表 `total: data?.total ?? 0` + `showTotal`，首屏加载/失败显示“共 0 条”；错误时表格空态与 `RequestError` 并存；T6R 确认字典/字段同类 | 加载/失败/空/有数据未互斥，`?? 0` 兜底 | **T3（基础资料列表）、T6R（字典/字段）、T5（目录适用处）**：加载/失败态不显示假 0/空态；四态互斥；错误时不同时出现空表文案 | `apps/web/src/features/master-data/{product-table.tsx,catalog-table.tsx,vehicle-table.tsx,batches/batch-table.tsx}`、`custom-fields/custom-field-table.tsx`、`dictionaries/dictionary-panel.tsx`、catalog 对应组件；E2E/单测 | 加载/失败/空/有数据互斥；加载/失败不闪“共 0 条”；错误时不同时出现空表文案 | **已关闭**（加载/失败不闪 0；T8 t22/t28 pass；待用户验收） |
 
 **既有规格缺口/后续项（不纳入 P23，不写已解决）**
 
@@ -304,7 +304,7 @@
 | 整改方案 | 不改映射机制/权限/迁移/契约（T2 无需改）；**T5 Wave 4**：目录上传/上传预览/候选差异/查码/搜索/管理目录/旧全局目录文案与标注明示“不按条码前缀推断商品；未映射仅参考重量/预填；旧全局只读、不用于新上传/当前归属”；补回归（同码两货主映射不同、前缀 `003` 不自动命中、缺商品编码列不映射、legacy 只读/复制不继承）；未来货主级别名/映射表或按货主解析规则先登记决策另批。 |
 | 涉及文件 | `apps/web/src/features/catalog/{upload.tsx,upload-errors.tsx,candidate.tsx,diff-preview.tsx,lookup.tsx,directory-search.tsx,directory-search-table.tsx,manage-panel.tsx,legacy-panel.tsx,page-copy.ts,query-copy.ts,candidate-copy.ts,export-copy.ts}`；`docs/P23_SPEC.md` §5.5；`docs/CATALOG_PAGE_SPEC.md` §19.6；T5 回归测试（`tests/e2e/catalog-*`/`p5-3-owner-capability-catalog` 及 T5 计划中新增 spec；impact-map 由 T7 唯一登记） |
 | 验收标准 | ①同一完整码在两个货主各自映射到不同商品（互不覆盖，查码/搜索/发布互不影响）；②`003A0001598` 不因前缀 `003` 自动命中/归属（无商品编码列时未映射；有编码列时只有该列值匹配才映射）；③缺商品编码列→全部未映射，只显示参考重量/预填，不猜 `003`；④legacy 只读、不用于新上传/当前归属，复制为货主候选不继承旧全局归属（`product_id`/`source_product_code` 为空）；⑤文案/旧全局标注可见；⑥不改映射机制/权限/迁移/契约；不自动建商品/批次；跨货主商品整版拒绝保持 |
-| 最终结果 | 复核/口径确认已完成（机制符合）；**待 T5 Wave 4 文案/标注/回归；待 T7/T8/T9 验证/评审/审计；不预写通过** |
+| 最终结果 | **已关闭**（T8 t26 pass；见 §2.12）；映射机制不变；新映射/迁移/全量增量/Excel 未实现、待用户/设计确认；**待用户验收（不写验收通过）** |
 
 ### 2.7 Wave 1 T8 评审（t11，needs_revision）登记与处置（2026-12-17；`DECISION_LOG` P23-26）
 
@@ -477,6 +477,39 @@
 
 **其他归属**：T3 的 p5-3 属 T3；impact-map 属 T7；T2 handoff 属 t24（待 t26）；`dictionaryCopy` 保留 T3 使用全部键、仅 `displayOrderHint` 与 `nameLocked` 文案值调整（`nameLocked` 与后端停用同名不可创建一致，纠正旧文案）；无新路由/侧栏/角色/权限点，`useIsAdmin`/API 权限未改。**T8 t28 复核 pass：F-01/F-02/F-03/F-04/F-06 已关闭；F-05 残余不阻断；`CustomFieldEditor` 内部防御记为 Low residual；不写验收/L3 通过。**
 
+### 2.12 18 项最终结果与残余（2026-12-18 收尾，T1 t39）
+
+> 依据：§2 各 MC 复核、T8 t18/t22/t26/t28/t33/t34/t37/t41 复核 pass、T7 L2（t38/t42）、T9 t30/t43 审计（PG=0）、T6R/T3/T5/T2 实现与自测。“已关闭”= 整改/实现/测试/独立复核/视觉审计已过；**用户验收未执行，不写验收通过**。
+
+| MC | 最终结果 | 关闭依据/残余 |
+|---|---|---|
+| MC-01 | 已关闭 | S2 联系人投影统一；K3/K4；T8 t18 pass；T3/T2 实现 |
+| MC-02 | 已关闭 | K2 计数/指纹/显式超限/1,000–1,001/P23-24 bulk 256KB；T6R 映射 B；T8 t22/t28 pass |
+| MC-03 | 已关闭 | 查码状态机/81 字符不截断/慢请求/422；T8 t26 pass；T9 aligned |
+| MC-04 | 已关闭 | 版本守卫/换货主 `key`/`refreshAll`/gate；T8 t26 pass |
+| MC-05 | 已关闭 | 分类精确匹配/补查名称/选择器服务端检索/导出；T8 t22 pass；残余 F-07（05 未加 `categoryName`，T3 按已见编码补查，停用 200/软删 404→分类待核实） |
+| MC-06 | 已关闭 | 批次抽屉 B/商品上下文/空态；T8 t22 pass；T9 aligned |
+| MC-07 | 已关闭 | 搜索字段/`ref` 不展示/导出校验；T8 t18/t22 pass；Low：导出禁用 Tooltip 焦点、owner-capability 标题取 baseline、`refreshLatest` 极端竞态、批次抽屉去默认 X |
+| MC-08 | 已关闭 | 字典 B/受控搜索/排序交后端/二次确认/下拉；T8 t28 pass；PG-1 closed t43 |
+| MC-09 | 已关闭 | 缓存/重名三类/质量口径；T8 t22 pass |
+| MC-10 | 已关闭 | 客户/货主 1280 状态+电话+3 键、列宽 976、无横滚；T8 t22、T9 t30/t43 |
+| MC-11 | 已关闭 | 导出标准列/20,000/后端校验；T8 t18 pass |
+| MC-12 | 已关闭 | 草稿保护/409/1,000 上限/分页/跨页；T8 t18/t22/t28 pass |
+| MC-13 | 已关闭 | 管理目录 B/发布确认/两范围/旧全局；T8 t26 pass；T9 aligned |
+| MC-14 | 已关闭 | 轨迹 v1/v2/版本/ISO 时间/回焦；T8 t26 pass；T9 aligned |
+| MC-15 | 已关闭 | 导入原因列/折叠/摘要/错误行；T8 t22 pass；T9 aligned |
+| MC-16 | 已关闭 | 查码首屏 1280 输入/结果在视口（T9 MC-16 closed）；T8 t26 pass |
+| MC-17 | 已关闭 | 字段 7 列/URL 六参数/编号 `dateKey`/去 B10；T8 t28 pass；AD-7 残余（dateKey 22px，不阻断） |
+| MC-18 | 已关闭 | 空/错/加载/权限/键盘/焦点；S1/S3；T8 t22/t28 pass；Low：`CustomFieldEditor` 内部防御未加（当前唯一调用受门禁）、Tooltip 仅 hover 等 |
+
+- **A-01**：已关闭（overview `gate.allowed`；T5 三入口守卫；T8 t26 pass；A-01 未放宽；`p5-3` 为 test-only 夹具）。
+- **S1**：已关闭（当前范围：联系人抽屉写入口按角色；T3/T8 t22 pass）。**S2**：已关闭（默认启用优先，否则最早启用；缺联系人=无启用联系人；T8 t18 pass）。**S3**：已关闭（加载/失败不闪 0；T8 t22/t28 pass）。
+- **G-01**：**不纳入 P23**（既有规格缺口 + 后续项；最终用户报告单列；不写已解决；不作为上传拒绝条件）。**G-02**：不纳入（既有缺口；不伪造/不冒充）。**G-03**：现状注记（目录关闭查询 422 保留）。
+- **M-01**：已关闭（不按前缀推断；按货主配置编码列→同货主 `external_code`；同码跨货主可映射不同商品；无编码列/未匹配=未映射仅参考重量；legacy 只读；T5 Wave 4 文案/回归；T8 t26 pass）。**映射机制不变；新映射/迁移/全量增量/Excel 方案未实现、待用户/设计确认。**
+- **F 项/评审/R2**：T8 t11 → T2 t17 → T8 t18 pass（F-01 旧幂等结果 ISO、F-02/F-03/F-04/F-05 等）；T8 t20 → T2 t24 + T5 t25 → T8 t26 pass（F-01 handoff ISO、F-02 候选状态、F-03/F-04、F-05、F-06 证据）；T8 t23 → T6R t27 → T8 t28 pass（F-01 operator 字段页、F-02 E2E strict、F-03 dateKey、F-04 tsc 日志、F-06 页脚；组件级防御记为 Low residual）；T3 t21 → T8 t22 pass；T3 t36 → T8 t37 pass；T6R t40 → T8 t41 pass；T9 t43 PG=0。
+- **Waves**：W0–W5 完成；T2/T3/T5/T6R 实现与评审通过；T7 最终 L2 通过（t38 等效 136/136、31/31；t42 39/39）；T9 审计 t43 PG=0；**L3 未执行**。
+- **残余/用户决定项（不阻断本次 L3；送用户知悉）**：AD-1（F-08 1280=7 行 vs 目标 9；硬门槛 ≥8/≥6 达标；如用户坚持 9 行另议，不缩字号/隐藏列）；AD-6（200% 字段/编号 1280 横滚 1088/404；如用户要求零横滚另议）；AD-7（dateKey 不一致 22px）；AD-2…AD-5 可接受偏差；L-1 已关闭（随 PG-1 修复），L-2…L-8 残余；F-07（05 未加 `categoryName`）；`CustomFieldEditor` 内部防御未加；导出禁用 Tooltip 焦点/owner-capability 标题/`refreshLatest` 竞态；**凭据事件待用户**；**用户验收未做**；**合并/推送/预览/迁移需用户批准**；**新映射/迁移/全量增量/Excel 方案未实现**。
+
 ## 3. 页面/组件验收矩阵
 
 > 状态列在 Wave 5 收口按证据回填；当前全部“待实现/待验证”。双宽 = 1440×960 与 1280×800；截图/量测落 `.local/evidence/p23/**`。
@@ -542,7 +575,7 @@
 
 | ID | 验收项 | 判据/方法 | 状态 |
 |---|---|---|---|
-| DOC-01 | 规格/台账同步 | `P23_SPEC`/`P23_ACCEPTANCE`/`DECISION_LOG` P23-1…P23-46/`IMPLEMENTATION_PLAN` P23/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29/`MASTER_DATA_SPEC` §16/`PAGE_REDESIGN_SPEC` P23 段/`MASTER_CONFIG_TEAM_ALIGNMENT` §7/`CATALOG_PAGE_SPEC` §19/`NUMBERING_SPEC` §8/`WEB_UX_SPEC` §14.16 注记/`P11_ACCEPTANCE` P23 注记一致；历史行只增不删 | Wave 0 收口补充已同步（2026-12-17）；后续收口继续维护 |
+| DOC-01 | 规格/台账同步 | `P23_SPEC`/`P23_ACCEPTANCE`/`DECISION_LOG` P23-1…P23-50/`IMPLEMENTATION_PLAN` P23/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29/`MASTER_DATA_SPEC` §16/`PAGE_REDESIGN_SPEC` P23 段/`MASTER_CONFIG_TEAM_ALIGNMENT` §7/`CATALOG_PAGE_SPEC` §19/`NUMBERING_SPEC` §8/`WEB_UX_SPEC` §14.16 注记/`P11_ACCEPTANCE` P23 注记一致；历史行只增不删 | Wave 0 收口补充已同步（2026-12-17）；后续收口继续维护 |
 | DOC-02 | 验收/L3 边界 | 不预写验收/L3 通过；子批只 L0/定向/L1/L2；P22+P23 合并候选一次完整 L3（**T7 唯一执行者**）；`apps/web/tests` 补充定向由 T7 记录（不改 `npm run test`）；impact-map 由 T7 唯一拥有；失败/重跑/FL 例外/候选冻结按 §7；合并/推送/预览/迁移另行批准 | Wave 0 已遵守（未跑测试/构建/E2E/L3；未 commit/push）；Wave 1 进行中 |
 | REL-01 | 不变量实测 | 40/15/23/7；迁移 122/61/最新 061（无新迁移）；无新路由/菜单/权限/角色/写接口/依赖；权限矩阵（含交接动作）零变化；`apps/api/migrations` 零 diff；P22/P21/P20/P12/P11 历史结论未改 | 待 Wave 5（T7/T8 diff 核对） |
 | REL-02 | 契约/OpenAPI 一致 | K1（含 K1b 时间 ISO）/K2/K3/K4 增量字段按 §6（K2–K4 可选字段、K2 指纹/`newOptionCount`/`MASTER_OPTION_PLAN_TOO_LARGE`、`ref` 不展示、车辆不返回 `ref`）；**F-04：`/master/options/legacy/preview` 生成物不得声明仅 apply 的 `expectedFingerprint`（T2 拆 schema 或注明「preview 忽略」）**；`npm run openapi` 生成物与契约一致、随实现提交；无新端点/权限/迁移 | 待 T2 t17 + T8 t18 |
@@ -645,11 +678,30 @@
 - **Low/残余 L-1–L-8（不阻断）**：L-1 operator 字典同受 PG-1 根因（随 PG-1 修复消失）；L-2 发布成功后候选差异头「基准版本待核实 → v2 差异」（发布前 v1 → v2；仅文案/回查基准标签，不影响数据）；L-3「待补充」Tooltip 仅 hover（有 aria-label/焦点环，可后续 `trigger=['hover','focus']`）；L-4 轨迹上传/发布时间在 720 抽屉折三行（ISO→本地，可读）；L-5 1280×800@200% 页头/标题竖排（基线既有、非 P23 引入）；L-6 字段「小数位」未设置：数字字段后端 null 归一 0（0 位）；非数字显示「不适用」；数字字段无「未设置」态（口径确认，非视觉缺陷，如需可留空另立口径/契约）；L-7 长字段键/标签 1280 列表省略（详情可见/Tooltip/可访问名）；L-8 字典「共 N 项」在各分类按钮（5 项/2 项等，operator 与 admin 一致）。
 - **已确认对齐项**：F-08 1440=10/1280=7 行；客户/货主 1280 状态+电话+3 键可见、列宽 976、无横滚（aligned）；查码首屏 1280 输入/结果在 800 视口内（aligned；MC-16 关闭）；A-01 门禁/operator 无写入口/无「新建货主」（aligned）；200% 质量条 `min-height` 不裁切/页面横滚 0；分类按钮键盘可达、焦点环 3px、Enter 切换；轨迹 Esc 回焦；行操作可访问名带业务名称；「待补充」可聚焦/`aria-label`（Tooltip 仅 hover → L-3）；MC-10/16/13/14/15/03/04/18 与 A-01/S1/S2/S3/F-01/F-09/F-10/M-01/K2 已验证或由 E2E 覆盖。
 - **未测/边界**：未跑完整 test/E2E/L3/build/preflight（沿用 T7 t38）；未单拍若干操作员收送货档案/映射 20 行分页/批次导入确认冲突/旧库真实 058/PDA/小程序（行为由 E2E 覆盖）；模拟项（门禁/编号 500/dateKey/映射 409·1001·加载失败/列表 500·延迟）已标注；200% 用 `body.style.zoom` 模拟；未覆盖更大数据量（商品 >20、字段 >7、映射 >20）视觉；未做像素/对比度自动扫描（token 由 `check:design-tokens` 通过）。**审计通过 ≠ L3 通过 ≠ 可合并**；审计不构成合并/推送/预览/迁移/L3 批准。
-- **后续**：T6R t40 修复 PG-1 → T8 t41 复核 → 新 SHA（队长统一提交）→ T7 t42 定向 L2 → T9 t43 复评（重拍业务字典 1440/1280 默认/长备注/长名称短备注/更多停用确认/operator，并回归字段/编号/映射邻接；**PG=0 才可建议 L3**）→ T1 t39 收尾（依赖 t43；更新最终结论/候选/L3 计划）；**不写 L3 通过、不启动 L3**；合并/推送/预览/迁移需用户批准。
+- **后续**：T6R t40 修复 PG-1 → T8 t41 复核 → 新 SHA（队长统一提交）→ T7 t42 定向 L2 → T9 t43 复评（重拍业务字典 1440/1280 默认/长备注/长名称短备注/更多停用确认/operator，并回归字段/编号/映射邻接；**PG=0 才可建议 L3**）→ T1 t39 收尾（依赖 t43；更新最终结论/候选/L3 计划）；**不写 L3 通过、不启动 L3**；合并/推送/预览/迁移需用户批准。**（后续更新：T6R t40/T8 t41 pass、候选 `6514d95f`/`47835497` 见 §6.2；PG-1 最终判定以 T9 t43 复评 PG=0 为准。）**
+
+### 6.2 PG-1 修复登记：T6R t40 + T8 t41 复核（pass）+ 新候选 `6514d95f`/`47835497`（2026-12-18；`DECISION_LOG` P23-47；未关闭，待 T7 t42 + T9 t43）
+
+- 输入：T8 `.local/evidence/p23/t8/review-t6r-pg1.md`（t41；基线 `f9fc102e`；只读；未跑 build/完整 E2E/L3）；T6R `.local/evidence/p23/t6r/pg1-fix.md`；T9 `.local/p23-visual-audit.md` §7。**Verdict：pass（无 blocker/high/medium/low 产品 finding；T9 复评 PG=0 与 T7 新 SHA L2 为剩余门）。**
+- **PG-1 修复（T6R t40；仅 `dictionary-panel.tsx` + `configuration-p23.spec.ts`）**：`Table` 改 `tableLayout="fixed"` + 显式列宽（名称 176/排序 76/使用次数 92/状态 76/备注 210/操作 128，合计 758）+ `scroll.x=758` + `min-width:100%`；操作列 `fixed:'right'`（宽 128，`ant-table-cell-fix-end` sticky）；全部表头 `whiteSpace: nowrap`；名称/备注复用 `OverflowText`（fixed 布局下省略+Tooltip/可聚焦完整全文）；未改搜索/切类型/排序请求/停用确认/operator 分支/可访问名/焦点；无 API/契约/迁移/docs/共享 components/其他 features/configuration/catalog/路由/权限/写链/映射。
+- **实测（T8 核对 T6R geo）**：长名称（32 字）+500 字备注 **1440 表 926/926、1280 766/766**（原 5160），页面/表内容横滚 0；表头高 **47px**（原 113）；排序/使用次数 1440 92.8/112.4、1280 76.8/93（不再竖排）；编辑/更多 x 1440 1250.6–1342.6、1280 1117.6–1209.6 **均在视口**；短备注+长名称 1280 766/766；operator 不渲染操作列、admin 全量；空/错/加载保持 fixed/47px/0 横滚、原空态/错误+重试不变；长名称下「更多→停用」菜单可打开（只开菜单不写入）。
+- **T6R 验证**：`configuration-p23` 13/13（含新 PG-1 用例）+ `numbering` 4/4 = **17/17 passed `EXIT_CODE=0`**（1.9m；`retries=0`/`workers=1`/独占 4313/5176/独立库 `maozhi_test_5a3a723034eb7d06582b0a7a` 已 DROP）；`preflight.log`/`tsc-web.log`/`unit-web.log`（18/18）均 `EXIT_CODE=0`；首跑 16/17（测试断言误用 `fix-right`）与 harness 5/6（mock keyword）已记录/修复，不涉及产品回归/放宽断言；T6R 未跑 build/完整 E2E/L3（如实声明）。
+- **T8 t41**：范围/断言核对通过；无删除/放宽既有断言（PG-1 用例为新增；原配置/编号全绿）；无 retries/sleep/fixme/新键盘 E2E；无产品 finding。**PG-1 最终判定待 T9 t43 复评（PG=0 才可进 L3）。**
+- **候选**：**`6514d95f`（代码：`dictionary-panel.tsx` + `configuration-p23.spec.ts`）+ `47835497`（docs，HEAD）已由队长提交、工作区干净**；**T7 t42 定向 L2 通过**（主 6 spec/39 tests 39/39；见 §6.3）；**T9 t43 复评**（业务字典 1440/1280 默认/长备注/长名称短备注/更多停用确认/operator + 回归字段/编号/映射邻接；**PG=0 才可建议 L3**）；**T1 t39 等待 t43**；**PG-1 未关闭前不得进 L3**；AD-1/AD-6/AD-7 等继续按用户待决/残余；**未写 L3/验收/合并**；T1 只改 docs 与 `.local`、不 commit/push。
+
+### 6.3 T7 t42 PG-1 修复后定向 L2 复验（候选 `6514d95f`/HEAD `47835497`）——**通过**（2026-12-18；`DECISION_LOG` P23-48；不写 L3/验收/合并）
+
+- 输入：T7 `.local/evidence/p23/t7/final-l2-r4.md`、`final-l2-r4/`；HEAD `47835497`（代码 `6514d95f`）；工作区代码/测试/脚本零改动（收尾仅 T1 docs）；未改产品/测试/docs、未 commit/push；未跑完整 test/E2E/L3；独占 E2E（`retries=0`/`workers=1`/独立临时库；未触碰 4311/5174；无 `maozhi_test_*` 残留）。
+- **结论：PG-1 修复后定向 L2 通过。** 主套件 6 spec/39 tests：**39 passed/0 failed exit 0**（`configuration-p23` **13/13** 含新 PG-1 用例、`numbering` 4/4、`custom-fields` 2/2、`custom-field-values` 3/3、`master-numbering` 2/2、`master-p23` 15/15；4.7m；`MAIN_EXIT=0`）；无失败、无需冻结/分类/缩小。
+- **通过项**：map.test 14/14（`MAP_EXIT=0`）；preflight exit 0；build exit 0（dist 164 文件/**8,248,634** 字节，较 r3 +181；index.html SHA-256 同 r3）；迁移 122/61/最新 061（零 diff）；40 path/15 hideInMenu/侧栏 23/报表 7（routes/sidebar/权限/依赖零 diff）；openapi exit 0（零 diff）；单测沿用 T6R `pg1` 18/18 与 t35/r3（同产品代码）Web 148/148、API 45/45。
+- **量测（r4 复跑）**：**业务字典 1280 表内容 766/766**（r3 为 5160/766）、页面横滚 0、5 行、表头「名称/排序/使用次数/状态/备注/操作」单行水平、长名称/备注省略、操作列「编辑/更多」固定在右侧视口内（`dictionaries-1280.png`）；**F-08 1440=10/1280=7 不变**（硬门槛 ≥8/≥6 达标；1280 目标 9 未达，残余延续）；客户/货主 1280、查码首屏 1280/1440、200% 质量条、候选/发布、轨迹/回焦、版本冲突、422、未发布、映射默认、修复探针（编号 `aria-label=刷新预览` 图标 aria-hidden；字典继续编辑 800ms confirm=0）与 r3/t35 一致；**16 张截图** `final-l2-r4/measure/screens/`（含 PG-1 修复后 `dictionaries-1280.png`）；`measure-exit.txt` `MEASURE_EXIT=0`。
+- **F-06 证据**：全部本轮日志 `exit_code` + 关键 `*-exit.txt`（`MAP_EXIT=0`、`PREFLIGHT_EXIT=0`、`BUILD_EXIT=0`、`MAIN_EXIT=0`、`MEASURE_EXIT=0`；`openapi.log` 末行 `exit_code=0`；单测沿用 T6R pg1 18/18 与 t35 exit 证据）。
+- **残余与边界**：商品 1280 首屏 7 行（硬门槛 ≥6 通过；目标 9 未达 → 延续/AD-1，交 T1/T9 判定/用户待决；未改阈值/字号/隐藏列）；**定向 L2 通过 ≠ T9 PG=0 ≠ L3 通过 ≠ FL 关闭 ≠ 可合并**；目录套件未跑（本轮仅字典表格改动；t38 目录 32/32 结论继续有效→目录 31/31 + `catalog-p23` 9/9、`catalog-abandon` 2/2）；其余主 spec 未跑（t38 35/35、t35 27 spec 134/136 结论继续有效）；最终 L3 未执行。
+- **后续**：**T9 t43 复评进行中**（独立复评业务字典 PG-1 与邻页；可复用 16 张 r4 截图与 T6R pg1 harness 或独立重拍；**PG=0 才可建议 L3**）；**T1 t39 等待 t43 结论收尾**（更新最终文档、候选与 L3 计划；不写 L3 通过、不启动 L3）；AD-1/AD-6/AD-7 按残余/用户待决；**L3 前 closeout docs 必须入候选**；合并/推送/预览/迁移需用户批准。
 
 ## 7. 发布单元、L3 与证据边界
 
-- **发布单元**：P22+P23 合并候选。P22 单独 L3 未执行（用户 2026-12-17 暂缓，已在 P22 文档记录）；P23 不单独合并。合并候选须包含 P22+P23 累计代码/测试 + 全部 P22/P23 closeout docs。**候选 `8a21d449`（前一轮，队长提交；T7 t29 L2 **未通过**，见 §7.1）→ 修复候选 `cbe95baa`（代码）+ `be3ecf9f`（docs；T6R t31 T8 t33 pass、T5 t32 T8 t34 pass；T7 t35 L2 严格未通过——仅剩 2 条旧 spec 测试漂移）→ **最新候选 `86dbb1bf`（代码）+ `f9fc102e`（docs，HEAD；T3 t36 两 spec 修复 T8 t37 pass；工作区干净）；T7 t38 最终 L2 定向复验 **通过**（主 5 spec/35 tests 35/35、目录 2 spec/11 tests 11/11；等效主 136/136、目录 31/31）；**T9 t30 审计 needs_revision、principle gap=1（PG-1 blocker：业务字典 B 表格布局；PG-1 未关闭前不得进 L3）**；**T6R t40 → T8 t41 → 新 SHA → T7 t42 定向 L2 → T9 t43 复评（PG=0 才可建议 L3）**；**T1 收尾 t39 等待 t43（依赖已改）**；AD-1…AD-7/L-1…L-8 登记；L3 前 closeout docs 必须入候选；最终 L3 未执行；合并/推送/预览/迁移仍需用户批准）****；含 T2 handoff、T3/T5/T6R 代码+测试+新 spec+impact-map+docs/api；全部 Wave 实现/独立评审已通过（T8 t18/t22/t26/t28，F-01/F-03/F-05 等按各记录关闭）；T7 最终 L2（t29，候选 `8a21d449`）**未通过**（主 60/67=7 failed、目录 30/31=1 failed；隔离 6 failed/2 passed 确定性，不新增 FL；8 失败分类：①图标可访问名→T6R t31；②严格定位/时序→T6R t31；③映射 409 loading 持续待定位→T6R/T8；④`catalog-abandon:40` A-01 旧口径→T5 t32；无业务写链/库存/发布/权限回归、A-01 未放宽；F-08：1440=10/1280=7 行，硬门槛达标、1280 目标 9 未达记残余，客户/货主 1280 状态+电话+3 键可见/列宽 976/无横滚；T6R t31 T8 t33 **pass**（可访问名/关闭守卫/409 非卡死/测试时序；无 finding；5 文件；16/16 exit 0；preflight/tsc/单测 18/18）；T5 t32 T8 t34 **pass**；**候选 `cbe95baa` + docs `be3ecf9f`（HEAD）已由队长提交**；**T7 最终 L2 复验 t35（候选 `cbe95baa`/`be3ecf9f`）严格未通过**（t29 8 失败已全部修复验证通过：configuration-p23 12/12、numbering 4/4、catalog-abandon 2/2、目录 31/31；主 27 spec/136 tests 134 passed/2 failed；仅剩 2 条旧 spec 测试漂移：`boundary.spec.ts:141`「共 605 条」strict 2、`product-code-hidden.spec.ts:53` 外部编码已移入“更多筛选”；非产品、repeat5 0/5 确定性、不新增 FL；F-08 10/7 行，硬门槛达标、1280 目标 9 未达残余；F-06 证据已补齐：全部日志 exit_code+关键 *-exit.txt；Web 148/148、API 45/45；16 截图）；**T3 t36 两 spec 修复 → T8 t37 复核 pass；候选 `86dbb1bf`（代码）+ `f9fc102e`（docs，HEAD）已由队长提交、工作区干净；T7 t38 最终 L2 定向复验 **通过**（主 5 spec/35 tests 35/35、目录 2 spec/11 tests 11/11 exit 0；等效主 136/136、目录 31/31；Web 148/148、API 45/45；F-08 1440=10/1280=7 硬门槛通过、1280 目标 9 残余；16 截图；F-06 日志 exit 齐；无失败、无新增 FL；**L2 通过 ≠ L3/验收/合并**）；**T9 t30 已解锁进行中**；**T1 收尾 t39（依赖 t30）**；L3 前 closeout docs 必须入候选；**L3 未执行、不写 L3/验收/合并**；若 T9 principle gap 非 0 停下报告**；F-06 证据待 T7 最终 L2；L3 未执行）；T1 收尾 docs 待入候选，合并/推送/预览/迁移仍需用户批准。**
+- **发布单元**：P22+P23 合并候选。P22 单独 L3 未执行（用户 2026-12-17 暂缓，已在 P22 文档记录）；P23 不单独合并。合并候选须包含 P22+P23 累计代码/测试 + 全部 P22/P23 closeout docs。**候选 `8a21d449`（前一轮，队长提交；T7 t29 L2 **未通过**，见 §7.1）→ 修复候选 `cbe95baa`（代码）+ `be3ecf9f`（docs；T6R t31 T8 t33 pass、T5 t32 T8 t34 pass；T7 t35 L2 严格未通过——仅剩 2 条旧 spec 测试漂移）→ **最新候选 `86dbb1bf`（代码）+ `f9fc102e`（docs，HEAD；T3 t36 两 spec 修复 T8 t37 pass；工作区干净）；T7 t38 最终 L2 定向复验 **通过**（主 5 spec/35 tests 35/35、目录 2 spec/11 tests 11/11；等效主 136/136、目录 31/31）；**T9 t30 审计 needs_revision、principle gap=1（PG-1 blocker）** → **T6R t40 修复、T8 t41 pass；候选 `6514d95f`（代码）+ `47835497`（docs，HEAD）已由队长提交、工作区干净；T7 t42 定向 L2 通过（39/39）；T9 t43 复评 pass、principle gap=0（PG-1 closed）；T1 t39 收尾完成（本文件等 closeout docs，待队长提交入最终候选）**；AD-1/AD-6/AD-7 待用户知悉/如坚持另议；**最终候选 = 当前候选 `6514d95f`/`47835497` + closeout docs；T7 在该最终候选 SHA 上执行一次完整 P22+P23 L3（主/目录分别、`retries=0`、`workers=1`、独立临时库）；L3 未执行、不写通过；合并/推送/预览/迁移仍需用户批准；P22 单独 L3 未执行；FL 例外不默认继承、不自动第 3 次；L3 后不追加提交（含 docs）**）****；含 T2 handoff、T3/T5/T6R 代码+测试+新 spec+impact-map+docs/api；全部 Wave 实现/独立评审已通过（T8 t18/t22/t26/t28，F-01/F-03/F-05 等按各记录关闭）；T7 最终 L2（t29，候选 `8a21d449`）**未通过**（主 60/67=7 failed、目录 30/31=1 failed；隔离 6 failed/2 passed 确定性，不新增 FL；8 失败分类：①图标可访问名→T6R t31；②严格定位/时序→T6R t31；③映射 409 loading 持续待定位→T6R/T8；④`catalog-abandon:40` A-01 旧口径→T5 t32；无业务写链/库存/发布/权限回归、A-01 未放宽；F-08：1440=10/1280=7 行，硬门槛达标、1280 目标 9 未达记残余，客户/货主 1280 状态+电话+3 键可见/列宽 976/无横滚；T6R t31 T8 t33 **pass**（可访问名/关闭守卫/409 非卡死/测试时序；无 finding；5 文件；16/16 exit 0；preflight/tsc/单测 18/18）；T5 t32 T8 t34 **pass**；**候选 `cbe95baa` + docs `be3ecf9f`（HEAD）已由队长提交**；**T7 最终 L2 复验 t35（候选 `cbe95baa`/`be3ecf9f`）严格未通过**（t29 8 失败已全部修复验证通过：configuration-p23 12/12、numbering 4/4、catalog-abandon 2/2、目录 31/31；主 27 spec/136 tests 134 passed/2 failed；仅剩 2 条旧 spec 测试漂移：`boundary.spec.ts:141`「共 605 条」strict 2、`product-code-hidden.spec.ts:53` 外部编码已移入“更多筛选”；非产品、repeat5 0/5 确定性、不新增 FL；F-08 10/7 行，硬门槛达标、1280 目标 9 未达残余；F-06 证据已补齐：全部日志 exit_code+关键 *-exit.txt；Web 148/148、API 45/45；16 截图）；**T3 t36 两 spec 修复 → T8 t37 复核 pass；候选 `86dbb1bf`（代码）+ `f9fc102e`（docs，HEAD）已由队长提交、工作区干净；T7 t38 最终 L2 定向复验 **通过**（主 5 spec/35 tests 35/35、目录 2 spec/11 tests 11/11 exit 0；等效主 136/136、目录 31/31；Web 148/148、API 45/45；F-08 1440=10/1280=7 硬门槛通过、1280 目标 9 残余；16 截图；F-06 日志 exit 齐；无失败、无新增 FL；**L2 通过 ≠ L3/验收/合并**）；**T9 t30 已解锁进行中**；**T1 收尾 t39（依赖 t30）**；L3 前 closeout docs 必须入候选；**L3 未执行、不写 L3/验收/合并**；若 T9 principle gap 非 0 停下报告**；F-06 证据待 T7 最终 L2；L3 未执行）；T1 收尾 docs 待入候选，合并/推送/预览/迁移仍需用户批准。**
 - **组级 L3（一次）**：Wave 1–5 完成、18 项复核与整改关闭（含 A-01/S1/S2/S3）、T7 独立验证/T8 评审/T9 设计审计通过后，在合并候选 SHA 上执行**一次完整 L3**：完整 `npm run test` + 完整 `npm run test:e2e`（主/目录**分别执行、分别记录、分别判定**；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）；任一失败即 L3 未通过。**L3 执行者 = T7（唯一；本团队无 T10；T7 做 L2 与最终合并候选完整 L3，T1 负责 closeout docs；不双跑/双执行人）**；**`npm run test` 不含 `apps/web/tests`，T7 在 L2/最终候选补充跑 `npx tsx --test apps/web/tests/*.test.ts` 并记录（不改 `package.json`）**；**impact-map 由 T7 唯一拥有**（补 4 处既有缺口、新 spec 显式登记、`catalog-*` 只进目录套件）。
 - **失败/重跑/FL 例外/候选冻结**：按 `P23_SPEC` §8 与 `TEAM_TEST_GOVERNANCE` §29；失败先冻结 `.local/evidence/p23/l3/<轮次>/`，分类产品/测试/环境/共享状态，缩小到单 spec→单用例→`--repeat-each=5`（repeat5 不覆盖首败）；修复落新 SHA 后完整重做；同 SHA 同条件一次；默认每批最多 2 次、第 3 次须批准；**既有 FL 不默认继承**，需用户针对合并候选明确批准（原始数字、不写全绿、FL 保持 OPEN）；L3 后不追加提交（含 docs），确需 docs-only 回写须事先批准并登记。
 - **三个结论分离**：合并候选 L3 是否通过（SHA/命令/原始数字/主目录分别）、失败/FL 是否可归因关闭（`E2E_FLAKE_LEDGER`）、是否可合并（用户批准+验收+证据边界）不得互相替代。
@@ -744,7 +796,7 @@
 - **Wave 2 T3 评审通过（`review-t3-wave2.md`；T8 t22 复核 pass；`DECISION_LOG` P23-28/P23-35/P23-36，详见 §2.8/§2.8.1/§2.8.2）**：T8 评审 T3 Wave 2 初版（基线 `f1319a7a` + 工作区，仅 T3 范围）：范围干净、01/S1/S2/S3、05、06、07/09/11、10、12、15、18、K3、A 主体落地；**F-01 High**（打开/关闭批次抽屉触发 `useLocation().key` 变化重置商品筛选/页码）→ **T3 t21 修复**（导航键剔除 `productId`/`view` 或仅切签/质量/搜索触发；补 E2E；T1 复核 #06 验收）；**F-02–F-06 Medium**（外部编码草稿未纳入导出 pending；商品/批次空态漏自定义字段/生产日期筛选；批次搜索非受控/清除不清显示；新 E2E 表头「客户名称」vs「名称」；作业设置 409 可被窗口焦点刷新绕过）；**F-07–F-13 Low**（商品操作列 170 vs 150 待 T3 证据/选择；密度待 T7/T9 实测；联系人抽屉错误/加载空表；原生 title 不可聚焦；导入未失效 master-options；备注不计 dirty；F-13 untracked/preflight exit 由 T7 最终 L2）；**T3 t21 修复已交；T8 t22 复核 pass：F-01–F-07/F-09–F-13 关闭；F-08 残余（商品 1440≥8/1280≥6、客户/货主双宽同屏、200% 文案缩放/焦点返回/键盘连续切换）留 T7/T9 实测；Low 残余（导出禁用 Tooltip 焦点、owner-capability 标题取 baseline、refreshLatest 极端竞态、批次抽屉去默认 X）记录；E2E `master-p23` 15/15、5 spec 跨轮 40/40；T7 仍需独立最终 L2；新增 untracked 随实现提交（未提交，队长统一提交）**；T6R 两处漂移归 t14；p5-3 route/清活动行夹具记 T5/T7 复核、未放宽 A-01/权限。
 - **Wave 4 T5 评审通过（`review-t5-wave4-r2.md`；T8 t26 复核 pass；F-01 含 T2 t24 复核通过、F-02–F-05 关闭、F-06 Low 证据残余；`DECISION_LOG` P23-29/P23-31/P23-37/P23-38，详见 §2.9/§2.9.1/§2.9.2/§2.9.3）**：T8 结构化字段误填 pass 已更正、任务 failed，以报告/evidence_note 为准；范围干净（仅 `features/catalog/**` + catalog 测试/新 3 文件）；03/04/13/14/16/18/A-01/M-01 主体落地；**F-01 High**（`handoff-clients.tsx` `lastSeen` 无 `Z` UTC 文本直接 `listTime` → 早 8 小时/可能 Invalid Date）→ **T2 t24 已修（后端 `isoDate` 归一 + 契约 `handoff.ts` `z.iso.datetime()`；见 §2.9.1）**；T5 t25 直接 `listTime` 消费待；**F-02 Medium** 管理目录顶部候选状态发布/放弃后失真；**F-03/F-04 Low**（无版本 spec-summary 假 0；baseRevision 未参与基准标签）；**F-05 Low** 新 E2E 未跑/A-01 只验上传未验复制/422·换货主·规格分组缺测/T6R 并行 tsc 不归 T5 → T7 最终 L2/目录套件/T9 量测；T5 t25/T2 t24 修复后 **T8 t26 复核**；均未关闭；T3 的 p5-3 夹具属 T3、impact-map 属 T7。
 - **Wave 3 T6R 评审通过（T8 t28 pass）与 T7 impact-map 收口（t16）**（`DECISION_LOG` P23-30/P23-32/P23-33/P23-34，详见 §2.10/§2.11/§2.11.2）：T6R Wave 3（t14）实现完成（02/08/12/17/18 配置侧 + 草稿保护 + K2 消费；共享 `components/**` 零改动；两处 T3 漂移已同步；`configuration-p23` 已由 T7 登记）；**T8 t28 复核 pass：F-01/F-02/F-03/F-04/F-06 关闭；`CustomFieldEditor` 内部 `useIsAdmin` 防御未加 → Low residual（不阻断/无需另派）；F-05 残余（新 `configuration-p23` 12 例→T7 收口 L1/L2、200%/B 视觉→T9、`dictionaryCopy.displayOrderHint`→T3/T9 回归）；T6R 代码已随候选 `8a21d449` 由队长提交（与 T3/T5/T2 handoff 一并）**；T7 impact-map 收口（t16）完成（169 spec 全部非 `all` 显式引用、14/14 pass；t15 有效缺口保留、configuration 两项保守追加回退、owner-capability 新条目保留、三份 P23 新 spec 全登记；只改 impact-map 与 `.local`）。
-- **下一步**：**T7 t38 最终 L2 定向复验通过**（等效主 136/136、目录 31/31；**L2 通过 ≠ L3/验收/合并**）；**T9 t30 视觉/设计理念审计完成：needs_revision、principle gap=1（PG-1 blocker：业务字典 B 长名称+500 字备注表宽 5160、表头竖排、操作列非 fixed 不可达；短备注+长名称 1280 仍「更多」裁切）**；**PG-1 未关闭前不得进 L3**；**T6R t40** 修复 → **T8 t41** → 新 SHA → **T7 t42** 定向 L2 → **T9 t43** 复评（PG=0 才可建议 L3）；AD-1（1280=7 行 vs 目标 9 残余）、AD-2…AD-7、L-1…L-8 登记（AD-1/AD-6/AD-7 用户如另有要求另议）；**T1 t39 收尾等待 t43（依赖已改）**：更新最终收尾文档（L2、T9 审计、18 项、A-01/S1–S3、G-01/G-02/G-03、M-01、F 项/Low、用户决定、最终候选与 L3 计划）→ **最终 L3**（T7 唯一执行者；在含 P22+P23 累计代码 + closeout docs 的候选 SHA 上执行完整 test + 完整 E2E；**L3 前 closeout docs 必须入候选**）；L3 前需用户批准；合并/推送/预览/迁移应用仍需用户明确批准；P22 单独 L3 未执行；**不写 L3/验收/合并**。
+- **下一步**：**T7 t42 定向 L2 通过；T9 t43 复评 pass、principle gap=0（PG-1 closed）；T1 t39 最终收口完成（P23 closeout docs）**；AD-1/AD-6/AD-7 残余待用户知悉（如坚持另议，不阻断本次 L3）；**最终候选 = 代码 `6514d95f` + docs `47835497` + closeout docs（队长提交后）；T7 在该最终候选 SHA 上执行一次完整 P22+P23 L3**（完整 `npm run test` + 完整 `npm run test:e2e`，主/目录分别、`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）；**L3 未执行、不写 L3 通过；L3 前需用户批准；P22 单独 L3 未执行；默认不自动第 3 次；FL 例外不默认继承；L3 后不追加提交（含 docs）；L3 结果只落 `.local`/用户报告**；合并/推送/预览/迁移/用户验收需用户明确批准；凭据事件待用户；新映射/迁移/全量增量/Excel 未实现待用户/设计确认。
 
 ## 10. 修订记录
 
@@ -779,3 +831,6 @@
 - 2026-12-17（T1，T3 t36 两 spec 修复 + T8 t37 pass + 新候选登记，docs-only；`DECISION_LOG` P23-44）：新增 **§7.5**（T8 t37 pass 结论；T3 t36 两 spec 修复：`boundary` `.ant-pagination` 限定、`product-code-hidden` 先点「更多筛选」+`aria-expanded`；定向 4/4 exit 0；Low `t36-web-tsc.log` 0 字节；候选 `86dbb1bf`+`f9fc102e` HEAD 工作区干净；T7 t38 定向复验进行中；T9 t30 依赖 t38；T7 通过后 T9 审计、T1 收尾、最终 L3；L2 严格通过前不写通过/验收）；§7 发布单元、§9 下一步、§10 修订。**只改 docs 与 `.local`；未改产品/测试；未跑测试/构建/E2E/L3；未 commit/push；不写验收/L3 通过。**
 - 2026-12-17（T1，T7 最终 L2 定向复验 t38 通过登记，docs-only；`DECISION_LOG` P23-45）：新增 **§7.6 T7 最终 L2 定向复验 R3（t38，代码 `86dbb1bf`/HEAD `f9fc102e`）通过**（结论/首跑 35/35+11/11/等效主 136/136、目录 31/31/通过项/单测沿用/16 截图/F-06 日志/残余 1280 目标 9/边界 L2 通过 ≠ L3/后续 T9 t30、T1 t39、最终 L3）；§7 发布单元、§9 下一步、§10 修订。**只改 docs 与 `.local`；未改产品/测试；未跑测试/构建/E2E/L3；未 commit/push；不写验收/L3 通过。**
 - 2026-12-18（T1，T9 t30 审计登记，docs-only；`DECISION_LOG` P23-46）：新增 **§6.1 T9 Wave 5 审计（needs_revision；PG-1=1）**（PG-1 业务字典 B 表宽 5160/表头竖排/操作列非 fixed/短备注+长名称裁切；根因 `dictionary-panel`；修复 T6R t40→T8 t41→新 SHA→T7 t42→T9 t43；PG=0 才可建议 L3；PG-1 未关闭前不得进 L3；AD-1…AD-7/L-1…L-8；aligned 项；未测/边界；T1 t39 等待 t43）；§7 发布单元、§9 下一步、§10 修订。**只改 docs 与 `.local`；未改产品/测试；未跑测试/构建/E2E/L3；未 commit/push；不写验收/L3 通过。**
+- 2026-12-18（T1，PG-1 修复 + T8 t41 pass + 新候选登记，docs-only；`DECISION_LOG` P23-47）：新增 **§6.2**（T6R t40 修复/T8 t41 pass：`tableLayout="fixed"`/列宽 176/76/92/76/210/128 合计 758/`scroll.x=758`/操作列 `fixed:'right'`/表头 nowrap/`OverflowText` 省略+Tooltip；实测 926/926@1440、766/766@1280、表头 47px、编辑/更多在视口；17/17 exit 0、preflight/tsc/unit 18/18；范围仅 2 文件+测试；无产品 finding；候选 `6514d95f`+`47835497` HEAD 工作区干净；T7 t42 定向 L2 进行中；T9 t43 复评 PG=0 才可进 L3；T1 t39 等待 t43；PG-1 未关闭前不得进 L3；AD-1/AD-6/AD-7 待用户/残余）；§6.1 后续指针、§7 发布单元、§9 下一步、§10 修订。**只改 docs 与 `.local`；未改产品/测试；未跑测试/构建/E2E/L3；未 commit/push；不写验收/L3 通过。**
+- 2026-12-18（T1，T7 t42 定向 L2 通过登记，docs-only；`DECISION_LOG` P23-48）：新增 **§6.3 T7 t42 PG-1 修复后定向 L2 通过**（主 6 spec/39 tests 39/39；configuration-p23 13/13 含 PG-1 用例、numbering 4/4、custom-fields 2/2、custom-field-values 3/3、master-numbering 2/2、master-p23 15/15；dist 164/8,248,634；业务字典 1280 766/766、表头单行、操作列 fixed 视口内；F-08 10/7 残余；16 截图；F-06 日志 exit 齐；定向 L2 通过 ≠ T9 PG=0 ≠ L3；T9 t43 复评中；T1 t39 等待 t43）；§6.2 指针、§9 下一步、§10 修订。**只改 docs 与 `.local`；未改产品/测试；未跑测试/构建/E2E/L3；未 commit/push；不写验收/L3 通过。**
+- 2026-12-18（T1，t39 最终收口，docs-only；`DECISION_LOG` P23-49/P23-50）：头注更新为最终收口状态；18 项最终结果回填（`最终结果` 行统一“已整改并关闭；待用户验收（不写验收通过）”；新增 **§2.12 18 项最终结果与残余**（MC-01…18 逐项关闭依据/A-01/S1–S3/G-01–G-03/M-01/F 项/评审/R2/Waves/残余与用户决定项）；§7 发布单元更新为最终候选 `6514d95f`+`47835497`+closeout docs 与 L3 计划；§9 新增 T9 t43 复评与最终收口；§10 修订。**T1 只改 docs 与 `.local`；未改产品/测试/迁移/契约；未跑测试/构建/E2E/L3；未 commit/push；L3 未执行、不写 L3/验收/合并通过。**

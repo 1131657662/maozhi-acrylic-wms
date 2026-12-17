@@ -13,6 +13,17 @@
 
 ---
 
+## P23 收口段（2026-12-18，T1 t39；不新增 FL）
+
+- **P23 全程未用 retries 刷绿**；T7 各轮 `retries=0`、`workers=1`、独立临时库、独占端口。
+- **t29 最终 L2（候选 `8a21d449`）未通过**：主套件 60/67（7 failed）、目录 30/31（1 failed）；8 失败 = 7 条测试漂移/可访问名/严格定位 + 1 条 A-01 旧 spec；隔离 6 failed/2 passed（同断言同点确定性）。**不新增 FL**（均为确定性测试/可访问性问题，非 flaky；后由 T6R t31 / T5 t32 修复并经 T8 t33/t34 pass）。
+- **t35 复验 R2（候选 `cbe95baa`/`be3ecf9f`）**：主 27 spec/136 tests **134 passed/2 failed**、目录 31/31；仅剩 2 条旧 spec 确定性漂移（`boundary.spec.ts:141`、`product-code-hidden.spec.ts:53`）；隔离 `--repeat-each=5` 2 用例×5 → **0/5 通过**（5/5 失败）；**不新增 FL**；T3 t36 修复、T8 t37 pass。
+- **t38 R3 通过**：主 35/35、目录 11/11 exit 0；**t42**（PG-1 修复后）主 39/39 exit 0；均无失败/无 flaky。
+- **t31 / t32 修复轮**：T6R `configuration-p23` 13/13 + `numbering` 4/4 = 17/17 exit 0；T5 `catalog-abandon` 测试同步（T8 t34 pass）；无重试/无放宽断言。
+- **并发/环境**：T3/T5 并行 `.umi` 共享编译冲突（`./core/defineApp`/`testBrowser` 解析失败、2m 超时）与端口占用曾致失败，归环境（不计产品/测试结论；T5 日志保留）；T7 最终轮独占 4313/5176、4312/5175。
+- **FL 状态**：FL-05 关闭；FL-09、FL-20 保持 OPEN；**P23 不默认继承 FL 例外**；P23 未使用任何 FL 例外；最终 L3 结果（如后续执行）只落 `.local`/用户报告，不预写。
+- 证据：T7 `final-l2.md`/`final-l2-r2.md`/`final-l2-r3.md`/`final-l2-r4.md` 与 `.local/evidence/p23/t7/final-l2*/`；`.local/p23-test-ledger.md`。
+
 ## 1. 记录规则
 
 | 字段 | 填写要求 |
