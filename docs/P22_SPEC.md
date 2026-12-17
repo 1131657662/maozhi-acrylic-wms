@@ -1,10 +1,10 @@
 # P22 系统管理组 B + 侧边导航 + 库存查询内边距（规格）
 
-> **状态：requirements 已确认（2026-12-17 用户确认“按建议”）；实现待开始；未实现、未验收、未 L3、未合并、未推送、未重建预览。**
+> **状态（2026-12-17 T10 收口；用户 17:35 新指示 L3 暂缓）：requirements 已确认（用户“按建议”）；实现/独立验证/评审/视觉完成（T2/T3/T6R/T7/T8/T9；候选 `92ef9132`，T1 docs `71fc6ca8`）；G-1 closed、principle gap 0；T10 closeout docs 已更新（只改 docs 与 `.local`）；**P22 组级 L3 暂缓：按用户 2026-12-17 17:35 新指示，与 P23「资料与配置组专项整改」一起在合并候选上执行；P22 单独 L3 未执行**；用户验收未做、未合并/未推送/未重建预览/未应用迁移。**
 > 基线：**`master f3d41f3f`**（P20+P21 已合并）；分支 `codex/p22-system-nav-shell`；主工作区；迁移 **122 文件 / 61 组 / 最新 061**，**本批无新迁移**；计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；角色仅 `admin` / `operator`。
 > 依据：用户 2026-12-17 确认“按建议”；系统管理 B 对照与交接 `.local/evidence/system-management/2026-12-17/REPORT.md`、`DEV_HANDOFF.md`；导航原型 `.local/evidence/navigation-review/prototype.html`；P12 验收与决策 `P12_ACCEPTANCE.md`、`DECISION_LOG` P12D-*；`AUDIT_PAGE_SPEC.md`、`WEB_UX_SPEC` §1、`WEB_SHELL_REVIEW.md`。
 > 范围：**①系统管理组 B（六视图）**；**②侧边导航**；**③库存查询内边距**。三项属**同一个 P22 发布单元**，不按子项各自合并或验收。
-> 配套：验收方案 [P22_ACCEPTANCE.md](P22_ACCEPTANCE.md)；决策 `DECISION_LOG` P22-1…P22-16；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P22；测试治理 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §28。
+> 配套：验收方案 [P22_ACCEPTANCE.md](P22_ACCEPTANCE.md)；决策 `DECISION_LOG` P22-1…P22-22；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P22；测试治理 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §28。
 > **本文件只登记已确认口径与验收目标，不写实现完成、验收通过或 L3 通过；资料与配置组不启动；合并/推送/预览/迁移应用另行批准。**
 
 ---
@@ -170,6 +170,7 @@
 - **语义不变**：待入账类继续**阻断关账**（阻断时关账按钮禁用/不可提交并说明原因）；余量待提**只提示、不阻断**；关账/重开仍需原因 + 二次确认（Modal 保留）；重开/关账后的选中与提示沿用；不改 API/写链/历史单据/库存流水。
 - **状态**：列表加载/失败/空数据与详情加载/失败/重试保留；读取失败不伪装为空；空月份显示空态；切换月份时详情旧数据不跨期间错显。
 - **1280 验证**：两栏均可见、无整页横向滚动、无遮挡、无缩字号；月份列表内部滚动与键盘选择可用（由 T7/T9 以真实页面与键盘 probe 记录，不新增专门键盘 E2E）。
+- **关账/重开确认弹窗（实现补充口径，2026-12-17 T3 t21 / G-1 修复 `92ef9132`）**：关账确认弹窗 `centered`、`className="period-modal"`、宽度 **`min(920px, calc(100vw - 32px))`**（原 520px）；重开弹窗加 `centered`/`period-modal`、宽度保持 520px。弹窗正文：`.period-modal .ant-modal-body { min-width:0; max-height:calc(100vh - 240px); overflow-x:hidden; overflow-y:auto }`（body 内纵向滚动，header/footer 在 body 外、footer 首屏可见）；`.period-modal-content` grid `minmax(0,1fr)`、内部 Space/section/Table 包装 `min-width:0; max-width:100%`；表内容 `overflow-x:auto` 保留表内横向滚动（5 表中 3 表 872→980/1050/920 内滚）。不隐藏字段、不缩字号、不改阈值与确认/阻断/禁用/加载/关闭/重开原因/勾选语义；`.period-detail` 的 F-PROD-02 约束全部保留。920/32/240 为组件级响应式常量、未入设计 token（T9 low 观察、不阻断）；fresh 库 2026-11 默认无待入账、blocked 样本需隔离库播种（夹具注记）。
 
 ### 3.6 系统维护 · 高级 `?tab=advanced`
 
@@ -306,13 +307,13 @@
 
 - **三项同一发布单元**：①系统管理 B（六视图）②导航 ③库存查询内边距；不按子项各自合并 master 或各自验收。
 - **子批**：契约/API、系统管理 Web 五视图、操作记录 Web、导航、库存查询、测试同步、独立验证/评审/设计审计；子批只做 L0/L1/L2。
-- **组级 L3**：三项全部完成、独立验证/评审/设计审计通过后，在**包含 P22 三项累计代码/测试 + 全部 P22 closeout docs** 的最终候选 SHA 上执行**一次完整 L3**（完整 `npm run test` + 完整 `npm run test:e2e`；主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。**用户 2026-12-17 已确认三项一个发布单元、全部完成后一次完整 L3。**
+- **组级 L3**：三项全部完成、独立验证/评审/设计审计通过后，原定在**包含 P22 三项累计代码/测试 + 全部 P22 closeout docs** 的最终候选 SHA 上执行**一次完整 L3**（完整 `npm run test` + 完整 `npm run test:e2e`；主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）。**用户 2026-12-17 已确认三项一个发布单元、全部完成后一次完整 L3。用户 2026-12-17 17:35 新指示：P22 组级 L3 暂缓，与 P23「资料与配置组专项整改」一起在合并候选上执行；P22 单独 L3 未执行；合并/推送/预览/迁移另行批准**（P23 范围/口径以用户对 P23 的指示为准）。
 - **失败与重跑**：失败立即冻结 trace/error-context/截图/JSON/API 日志到 `.local/evidence/p22/l3/<轮次>/` 并分类 产品/测试/环境/共享状态；缩小到单 spec→单用例→`--repeat-each=5`；`repeat5`/重试通过不覆盖首次失败；修复落新提交（新 SHA）后重做**完整** L3；同 SHA 同条件只允许一次常规 L3；默认每批最多 2 次，第 3 次须队长/用户批准并登记；禁止同 SHA 反复全量碰绿。
 - **FL 例外**：既有 FL（FL-09/FL-20 等）不自动沿用；若最终候选仅剩需豁免项，须用户针对 P22 候选另行明确批准，按原始数字记录、不写全绿、FL 保持 OPEN；FL 关闭按台账五列标准。
 - **候选冻结**：L3 启动后不改候选 SHA；**L3 后不追加提交（含 docs）**；如确需 docs-only 回写须用户事先明确批准并登记（不改代码/测试/迁移）。
 - **三个结论分离**：L3 是否通过（SHA/命令/原始数字/主目录分别）、FL 是否可归因/关闭（台账）、是否可合并（用户批准 + 验收 + 证据边界）不得互相替代。
 - **另行批准**：合并、推送、重建预览、应用迁移（本批无新迁移，仍不改现有迁移状态）均需用户另行明确批准；不自动 merge/push/预览；**不启动资料与配置组**。
-- **当前状态（2026-12-17 T1 requirements）**：用户已确认“按建议”；本批 requirements 文档已写；**实现未开始、验收未执行、L3 未执行、未合并/未推送/未预览**；T1 只改 docs 与 `.local` 报告，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
+- **当前状态（2026-12-17 T10 收口；用户 17:35 新指示 L3 暂缓）**：用户已确认“按建议”；**实现/独立验证/评审/视觉完成**——T2 审计后端/契约/OpenAPI（140 动作→business 91/identity 15/configuration 34；列表/统计/时间线对象/导出同谓词；无新迁移、权限不变）；T3 系统管理 Web 六视图；T6R 导航 23 项图标/真实滚动容器提示、库存查询 24px+16px 补偿（净 +4px）；T8 评审 t7/t8/t9/t10/t11 pass（t11 1 medium F-01 经 t12 修复 t13 复评 pass；F-02/F-03 low 已补、F-04 留用户）、t18/t19/t22 pass；T7 t14 L2 首轮未通过（F-PROD-01/02、F-TEST-01/02）→ `78922e50` 修复 → T7 t20 定向重验 134/134、22 spec、`retries=0`/`workers=1`/exit 0；T7 t23 G-1 定向重验 20/20、preflight/build exit 0（dist 163/8,156,391/聚合 `88be19be…`）；T9 t15 审计 principle gap=1（G-1）+7 acceptable deviations+残余，T9 t24 **G-1 closed、principle gap=0、审计门禁通过**。**P22 组级 L3 暂缓：按用户 2026-12-17 17:35 新指示，与 P23「资料与配置组专项整改」一起在合并候选上执行；P22 单独 L3 未执行；用户验收未做、未合并/未推送/未预览/未应用迁移；合并/推送/预览/迁移另行批准**；T10 只改 docs 与 `.local`，未改产品/测试/迁移/契约、未跑测试/构建/L3、未 commit/push；L3 安排与证据边界见 §8/§10；偏差/残余见 `P22_ACCEPTANCE` §11 与 `DECISION_LOG` P22-20。
 
 ---
 
@@ -333,3 +334,4 @@
 ## 10. 修订记录
 
 - 2026-12-17（T1，requirements，docs-only；用户 2026-12-17 确认“按建议”）：新建 P22 规格；登记系统管理 B 六视图（审计服务端分类/操作人 + 布局、账号三态/更多、健康可用性/覆盖度、备份页内子视图无 URL、期间并排、高级仅文案）、导航（23 项图标映射、分组纯文字、折叠保持、1280 滚动/底部折叠固定/可发现性、48px 顶栏保持）、库存查询（24px + 补偿保 7/5 与首行 y 门槛）；同步 DECISION_LOG P22、IMPLEMENTATION_PLAN P22、PRODUCT_MASTER、AUDIT_PAGE_SPEC §17、P12_ACCEPTANCE 处置、SYSTEM_MANAGEMENT_GROUP_REVIEW/SYSTEM_MGMT_DEV_HANDOFF 现状更正、WEB_UX_SPEC §1、WEB_SHELL_REVIEW、TEAM_TEST_GOVERNANCE §28、P19/P20/P21 密度注记。**未改产品/测试/迁移、未跑测试/构建、未 commit/push；实现/验收/L3 未开始；不启动资料与配置组。**
+- 2026-12-17（T10，收口，docs-only）：按实现/验证/视觉证据更新状态（实现/独立验证/评审/视觉完成；G-1 closed、principle gap 0；L3 未执行、用户验收未做、合并待批）；§3.5 补关账/重开弹窗实现口径（920/`min(920px, calc(100vw - 32px))`、重开 520、`calc(100vh - 240px)` body 内滚、表内横滚保留、确认语义不变）；§8 当前状态更新。**未改产品/测试/迁移/契约，未跑测试/构建/L3，未 commit/push；不写 L3/验收/合并通过。**
