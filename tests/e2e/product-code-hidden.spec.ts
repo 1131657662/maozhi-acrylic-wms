@@ -65,6 +65,10 @@ test('P2-1 T2-2 商品筛选栏在 1440/1280 不挤压，关键字与外部编�
   await page.goto('/master-data');
   const keyword = page.getByLabel('搜索基础资料');
   const externalCode = page.getByLabel('外部编码', { exact: true });
+  // P23 A 布局：外部编码筛选在「更多筛选」折叠区；按真实入口先展开，再断言其可见/宽度/过滤。
+  const moreFilters = page.getByRole('button', { name: '更多筛选', exact: true });
+  await moreFilters.click();
+  await expect(moreFilters).toHaveAttribute('aria-expanded', 'true');
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
     await page.evaluate(() => window.scrollTo(0, 0));

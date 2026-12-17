@@ -171,7 +171,10 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
       }
       await panel.getByLabel('搜索基础资料').fill(prefix);
       await panel.getByLabel('搜索基础资料').press('Enter');
-      await expect(panel.getByText('共 605 条', { exact: true })).toBeVisible();
+      // P23 A 布局同时在列表标题与分页 total 显示总数；业务断言限定到分页 total，仍要求显示 605 条。
+      await expect(
+        panel.locator('.ant-pagination').getByText('共 605 条', { exact: true }),
+      ).toBeVisible();
       await panel.getByTitle('2', { exact: true }).click();
       const rowText = (n: number) =>
         catalog === 'owners' || catalog === 'products' ? `翻页验收-${n}` : `${prefix}${String(n).padStart(4, '0')}`;
@@ -180,7 +183,9 @@ test('B4a R2/R3 商品可维护；605条列表及单据选择器分页/搜索/�
       await expect(panel.getByText(rowText(605), { exact: true })).toBeVisible();
       await panel.getByLabel('搜索基础资料').fill('翻页验收-605');
       await panel.getByLabel('搜索基础资料').press('Enter');
-      await expect(panel.getByText('共 1 条', { exact: true })).toBeVisible();
+      await expect(
+        panel.locator('.ant-pagination').getByText('共 1 条', { exact: true }),
+      ).toBeVisible();
       await expect(panel.getByText(rowText(605), { exact: true })).toBeVisible();
     }
     await page.goto('/inbound/new');
