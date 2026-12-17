@@ -1,6 +1,6 @@
 # P21 入出库柜号功能优化 · 验收方案（P21_ACCEPTANCE）
 
-> 状态：**实现完成；T7 L2 pass（t34）/ T9 视觉 pass（t37，F-01/F-02 关闭）/ T8 终审 pass（t39）已记录；§3 A/B 验收矩阵 78 行已按证据更新为「已执行·通过」/「已执行·部分」并注明边界；L3 未执行（待 P20+P21 组合候选，`DECISION_LOG` P21-20；用户 2026-12-17 已提前授权直接跑）；未合并、未推送、未重建预览；未最终验收、不写验收/L3 通过。** 本轮 T10 closeout 只改 docs 与 `.local` 台账/报告，未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；L3 数字/结论只落 `.local/p21-test-ledger.md` 与用户报告。
+> 状态：**实现/独立验证/评审/视觉完成；T7 L2 pass（t34）/ T9 视觉 pass（t37，F-01/F-02 关闭）/ T8 终审 pass（t39）已记录；§3 A/B 验收矩阵 78 行已按证据更新为「已执行·通过」/「已执行·部分」并注明边界；**L3 R1 已执行·未通过（`d2c3340b`；`DECISION_LOG` P21-23；原始数字与 8 失败分类见 §11）；修复提交 `36f7483b`（T8 t42–t45 pass、T7 t51 定向 pass、五项定向关闭）；完整 L3 R2 待新候选（用户 2026-12-17 已提前授权直接跑）**；FL-09/FL-20 保持 OPEN、例外须用户针对组合候选明确批准；未合并、未推送、未重建预览；未最终验收、不写验收/L3 通过。** 本轮 T10 R1 收口只改 docs 与 `.local` 报告/台账，未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；L3 数字/结论只落 `.local/p21-test-ledger.md` 与用户报告。
 >
 > 批次：**P21（入出库柜号功能优化）**；范围 = 用户确认书的 **A+B**，**C 后续**，计费/费用快照/按柜收费/计费预留不做。配套规格：[P21_SPEC.md](P21_SPEC.md)；决策：[DECISION_LOG.md](DECISION_LOG.md) P21；批次：[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P21。
 >
@@ -10,10 +10,10 @@
 
 ## 0. 验收原则
 
-1. **用户确认后再开发、再验收（已确认）**：D1–D7 已于 2026-12-17 全部按建议确认（P21-19）；T7/T8 的评审通过不等于用户确认，不等于实现完成。实现已完成（T7 L2/T9/T8 独立验证/评审已记录，见 §11）；§3 已按证据更新状态；完整 L3 未执行。
+1. **用户确认后再开发、再验收（已确认）**：D1–D7 已于 2026-12-17 全部按建议确认（P21-19）；T7/T8 的评审通过不等于用户确认，不等于实现完成。实现已完成（T7 L2/T9/T8 独立验证/评审已记录，见 §11）；§3 已按证据更新状态；L3 R1 已执行未通过（§11），修复 `36f7483b` 定向复验 pass，完整 L3 R2 待新候选。
 2. **不预写结果**：§3 状态列已按独立验证/评审记录、命令退出码、实际数字、截图/量测、隔离库与数据快照更新为「已执行·通过」/「已执行·部分」，边界与残余（L3、旧 052 Web、报表 spec 回归、operator 专项 E2E、1281–1439 等）逐项注明；未执行、未留证、无法复现的项不得写成通过。
 3. **正向 + 负向**：每项至少覆盖正常业务场景与一个负向/边界场景；列表/搜索的计数与导出要核对数据库与页面/文件结果，不只看页面是否打开。
-4. **证据边界**：代码完成、构建通过、定向测试、完整 L3、视觉/设计复评、用户验收互相独立；一个层级的通过不替代另一个。当前实现完成，L0/L1/L2、独立验证/评审、视觉/设计复评已执行并记录；完整 L3 未执行（待 P20+P21 组合候选），用户验收未进行。
+4. **证据边界**：代码完成、构建通过、定向测试、完整 L3、视觉/设计复评、用户验收互相独立；一个层级的通过不替代另一个。当前实现完成，L0/L1/L2、独立验证/评审、视觉/设计复评已执行并记录；L3 R1 已执行未通过（§11），修复 `36f7483b` 已定向复验；完整 L3 R2 未执行（待新候选），用户验收未进行。
 5. **用户确认书优先**：A+B 同批验收；C（打印、计费/费用快照/按柜收费、完整更正留痕）不在本批，不得按 C 项缺失判 P21 失败，也不得把 C 项写成已完成；计费预留不设计。
 6. **不变量红线**：不改库存计算/流水/桶/有效量/状态机/权限/角色/路由/侧栏/端侧；仅迁移 061 一列；无新写接口/新 UI 库/字体；P20 与既有 FL 例外不自动延续。违反即阻断。
 7. **证据只落 `.local/`**（不进 Git）；数据/脚本/截图/量测/失败冻结/测试台账均放 `.local/evidence/p21-*` 或 `.local/p21-*`；仓库内只写验收记录（实现阶段）与文档同步。
@@ -56,7 +56,7 @@
 
 ## 3. A/B 逐项验收矩阵（正向 + 负向）
 
-> 状态已按 T7 L2（t34）、T9 视觉（t27/t37）、T8 终审（t39）、T2/T3/T6R/T1 证据更新为「已执行·通过」/「已执行·部分」并注明边界；L3 未执行。编号用于验收记录/评审引用；可按派发合同合并场景，但不得漏项。
+> 状态已按 T7 L2（t34）、T9 视觉（t27/t37）、T8 终审（t39）、T2/T3/T6R/T1 证据更新为「已执行·通过」/「已执行·部分」并注明边界；L3 R1 已执行未通过（修复 `36f7483b` 定向复验 pass；R2 待新候选）；78 行执行状态保持既有（77 通过 + 1 部分），L3 状态见 §9/§11。编号用于验收记录/评审引用；可按派发合同合并场景，但不得漏项。
 >
 > **编号说明**：本节 `A-xx`/`B-xx`/…`J-xx` 是**验收分组编号**（A 字段规则与入库、B 出库多趟、C 表单、D 列表、E 预览/详情/记录、F 搜索筛选、G 导出、H 迁移/旧库、I 角色/回归、J 视觉/可访问性），**不是**用户阶段 A（字段/界面）或 B（搜索/筛选）；阶段划分见 §1.1。引用时写 `验收 A-…`/`验收 B-…` 或带组名，避免与阶段 A/B 混淆。
 >
@@ -188,7 +188,7 @@
 | J-02 | （D3 已确认 2026-12-17）表单/首屏几何：入库/出库表单 1440 三列/1280 两列；1280×800 第一行商品输入 top≤520px、bottom≤700px；吸底栏内容可用高度≥720px（栏高≤80px）；出库编辑/入库表单字段/车号柜号同行；详情 `object-facts`≤90、`OUTBOUND_OBJECT` foot/actions 等 P15 既有阈值复核；**详情顶部摘要紧凑策略（T8 review-t35 F-01 / T9 t37）：≤1280 对 >16 字符 `FactValue` 用 `OverflowText`（单行省略+完整 Tooltip+Esc/aria），1440 仍 >40 用 `OverflowText`、≤40 完整换行；仅 ≤1280 媒体查询生效、按字符长度阈值（非可视宽度）；`object-facts` ≤90 不变、不缩字号/不隐藏字段/不改标签项数；实测 1280 入库 76/出库 90、1440 入库 76/出库 90；64 字符 76/76、空 `—` 76、长 CJK 90/90；1280 省略项 focus Tooltip 全文/Esc、1440 20/19 字符无 `.ellipsis`；1281–1439 未单独实测（R-03 边界）**；若超阈值按 D3 处理（先 token/间距/布局，不缩字号/不隐藏；改阈值须用户批准）。 | 真实构建量测 + 截图；记录实际数字/前后对比；失败即 finding；含 1440/1280 双宽、focus/Esc/aria。 | 已执行·通过（T9 t37：1280 入库 76/出库 90、1440 76/90；64 字符 76/76、空 76、长 CJK 90/90；表单商品输入 1440 491–523/出库 487–519、1280 入库 405–437/出库 401–433；吸底 64/可用 736；边界 1281–1439 未测（R-03）） |
 | J-03 | 可访问性 A1–A10（P20_SPEC §2.8 定义，适用项逐项记录）：A1 可见焦点环；A2 Tab 顺序；A3 焦点陷阱/Esc/回焦（Popover/确认/换车/列设置/抽屉）；A4 图标/触发器可访问名（含完整趟次 aria-label）；A5 对比度/token；A6 焦点归还/返回来源；A7 KPI/摘要链接 aria-label（适用处；无 KPI 的 P21 页面记 N/A 并说明）；A8 图表键盘替代（P21 无图表，记 N/A 并说明）；A9 表格/列设置/分页/行内操作/Popover 键盘；A10 证据与结论。负向：不得用「组件存在/单测通过」替代键盘实测；不得删断言、加 retries/fixme/放宽阈值。**验证方式沿用 P20 T12-F-04 裁决②：不新增专门键盘 E2E；一次性只读 probe + 手动键盘步骤 + 独立复验；既有键盘/焦点 E2E 回归。** | 键盘 probe/手动步骤 + DOM/aria/焦点记录 + 截图 + 既有自动化回归；逐项 N/A 须说明理由；报告 `.local/`。 | 已执行·通过（T9 t27/t37 a11y A1–A10 适用项 + T7 t33 运行态 probe；Popover/确认/换车/列设置 Esc/回焦/aria；F-03 BODY 哨兵 low；A7/A8 N/A；P20 T12-F-04 裁决②未新增键盘 E2E） |
 | J-04 | 视觉证据与设计审计：截图须来自真实构建与隔离数据（非设计稿/旧图/伪造）；实现 1440/1280 关键态齐全；设计理念审计（列表/表单/详情/预览/弹窗；菜单/层级/密度/操作主次/组件语言）由非实现者执行，结论 `aligned`/`acceptable deviation`/`principle gap` 逐页记录；`principle gap` 阻断；不引入新 UI 库/字体/缩字号。 | `.local/evidence/p21-*/` 截图/量测；独立审计报告 `.local/p21-visual-audit.md`（如有）；结论只登记指针。 | 已执行·通过（T9 t27 fail → T3 t35 修复 → t37 pass：F-01/F-02 关闭、0 principle gap、无新增 medium+；报告 .local/evidence/p21/t9/visual-audit.md、visual-recheck.md；low 残余 R-01/R-02/R-03/F-03/F-04） |
-| J-05 | 不伪造/L3 不预写：本文及实现验收记录不得出现未执行的通过结论；L3 是否执行、何时执行、在哪个候选 SHA 执行由用户确认；证据/数字只落 `.local`；`L3 通过 ≠ FL 关闭 ≠ 可合并`。 | 文档检索/评审；L3 台账/候选与用户确认记录。 | 已执行·通过（T10 closeout：L3 未执行/待组合候选 P21-20，本轮未跑测试/构建/L3；未验证项未写成通过；L3 结果只落 .local/p21-test-ledger.md 与用户报告） |
+| J-05 | 不伪造/L3 不预写：本文及实现验收记录不得出现未执行的通过结论；L3 是否执行、何时执行、在哪个候选 SHA 执行由用户确认；证据/数字只落 `.local`；`L3 通过 ≠ FL 关闭 ≠ 可合并`。 | 文档检索/评审；L3 台账/候选与用户确认记录。 | 已执行·通过（T10：**L3 R1 已执行未通过**（`d2c3340b`；原始数字/分类见 §11）；修复 `36f7483b` 定向复验 pass；**完整 L3 R2 待新候选**；未写 L3/验收/合并通过；L3 结果只落 `.local/p21-test-ledger.md` 与用户报告） |
 
 ---
 
@@ -290,7 +290,7 @@
 
 ---
 
-## 9. L0/L1/L2/L3 计划与门禁（L3 未执行；L0/L1/L2 已执行）
+## 9. L0/L1/L2/L3 计划与门禁（L3 R1 未通过；修复 `36f7483b`；L3 R2 待新候选；L0/L1/L2 已执行）
 
 ### 9.1 分层
 
@@ -299,7 +299,7 @@
 | L0 静态预检 | 实现后 `npm run check:preflight`（typecheck + 文案扫描 + token + hover tooltip）；新增文案零禁用词/零裸值；迁移 OpenAPI 等按实际 | **已执行·通过**：T7 L2 `check:preflight` exit 0（`t7/l2/preflight.log`）；T3/T6R/T2 各轮 preflight 亦 exit 0；P21 最终日志含显式 `exit_code` |
 | L1 影响 E2E | 按 `tests/e2e/impact-map.json` 与合同定向 spec 集；新增/改名 spec 先同步映射；无映射 fail closed；`contracts`/`pages`/`components` 映射 `all` 时使用用户确认的定向清单并记录，不把子批当 L3 | **已执行·通过**：T7 L2 受影响面 **43 spec / 209 tests 首跑通过**（`retries=0`、`workers=1`；A 57 / B1 48 / B2 40 / C 57 / D 7；`t7/l2/e2e-batch-*.log`）；23 个改动 spec 全部包含 |
 | L2 批次收口/实现门禁 | `npm run build` + 定向 API/单测 + L1 受影响 E2E；迁移加 up/down/再 up、旧库首趟未传/空/null 不套计划默认、仅显式非空 409、历史空值/指纹/结构核对；视觉双宽截图与设计审计（非实现者）；验证/评审 findings 关闭 | **已执行·通过**：T7 L2 pass（t34；最终 HEAD `48397fd8`、产品/测试字节 `a557b326`；`preflight`/`build` exit 0；Web 单测 **112/112**；API **152/152**；E2E **209/209**；dist 163 files / 8,135,149 bytes / index `1a39dfbd…` / 聚合 `15dc8c88…`）；T9 视觉 t37 pass；T8 终审 t39 pass；无失败/无 flaky/无重试 |
-| L3 合并门禁 | P20 未执行组级 L3 与 P21 L3 在 **P21 最终候选（P21-20）** 合并执行；候选 = `master@73dd6d86` + P20 累计代码 + P21 柜号实现/测试 + 全部 P20/P21 closeout docs；用户已提前授权 P21 完成后直接执行、无需再次询问；在候选 SHA 上完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；清端口/`maozhi_test_*`）；通过条件/例外按治理与 P21-20，**不预写通过** | **未执行**（待 P20+P21 组合候选 L3，用户 2026-12-17 已提前授权直接跑；closeout docs 入候选后执行；结果只落 `.local/p21-test-ledger.md` 与用户报告；本文件不预写通过） |
+| L3 合并门禁 | P20 未执行组级 L3 与 P21 L3 在 **P21 最终候选（P21-20）** 合并执行；候选 = `master@73dd6d86` + P20 累计代码 + P21 柜号实现/测试 + 全部 P20/P21 closeout docs；用户已提前授权 P21 完成后直接执行、无需再次询问；在候选 SHA 上完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；清端口/`maozhi_test_*`）；通过条件/例外按治理与 P21-20，**不预写通过** | **R1 已执行·未通过**（`d2c3340b`：完整 `npm run test` 1149/1147 pass/2 fail/exit 1；完整 `npm run test:e2e -- --retries=0 --workers=1` 主 711/6 fail/exit 1 + 目录 22/22/exit 0、总 exit 1；8 失败=产品 2/测试 3 项/FL 族 2；同 SHA 不重跑）；修复 `36f7483b`（T8 t42–t45 pass、T7 t51 定向 pass）；**R2 未执行**（待含本 closeout docs 的新候选 SHA；用户 2026-12-17 已提前授权直接跑；结果只落 `.local/p21-test-ledger.md` 与用户报告；本文件不预写通过） |
 
 ### 9.2 发布单元与例外
 
@@ -333,7 +333,7 @@
 2. 迁移 061 只在隔离/候选环境按流程应用；列/零回填/守卫/旧库首趟未传/空/null 不套计划默认、仅显式非空 409、历史空值/指纹与结构核对通过；其他表/库存/流水不变。
 3. 计数/迁移/路由/权限/写链/无新增依赖与范围不变量实测符合；无 C/计费实现。
 4. L2 的 preflight/build/定向测试/L1/视觉与独立评审完成；若已执行 L3，其候选 SHA/命令/原始数字/主套件/目录套件分别记录且符合用户确认的通过条件；**不得以 L2 代替 L3，不得以 L3 代替独立评审/视觉/验收**。
-5. 验收记录（实现阶段）如实写明代码/构建/测试/视觉/未验证项；未验证项不写成完成；历史验收不改写；合并/推送/预览另需用户批准。**截至 T10 closeout：第 1–4 项的实现/L0–L2/独立评审/视觉已执行并记录；完整 L3 未执行（§9 表），须在 P20+P21 组合候选上执行；未最终验收。**
+5. 验收记录（实现阶段）如实写明代码/构建/测试/视觉/未验证项；未验证项不写成完成；历史验收不改写；合并/推送/预览另需用户批准。**截至 T10 L3 R1 收口：第 1–4 项的实现/L0–L2/独立评审/视觉已执行并记录；L3 R1 已执行未通过（§11），其产品 2 项与测试 3 项已由 `36f7483b` 修复并经 T8/T7 定向确认，FL-09/FL-20 保持 OPEN（例外须用户针对组合候选批准）；完整 L3 R2 未执行（待新候选，§9 表）；未最终验收。**
 
 ### 10.3 停止/阻断条件
 
@@ -348,8 +348,14 @@
   - **T9 视觉（t27 fail → T3 t35 修复 → t37 pass）**：报告 `.local/evidence/p21/t9/visual-audit.md`、`visual-recheck.md`，证据 `t9/`（t27 105 张截图 + t37 32 张）；F-01（1280 详情摘要 >90）与 F-02（旧库 409 迁移提示）**关闭**；1280/1440 入库 76/76、出库 90/90；真实 060 首趟空默认/空提交 200/显式非空 409 迁移原因/输入保留/重试/换车迁移 409；0 principle gap；无新增 medium+；low 残余 **R-01/R-02/R-03/F-03/F-04**（不阻断，见下）。
   - **T8 各评审与终审（t39）pass**：报告 `.local/evidence/p21/t8/final-review.md`、`review-t14/t15/t16/t17(Round 2)/t22/t31/t35.md`；无 open blocker/high/medium；范围/不变量/证据一致性/残余核对通过；可交 T10 closeout 并按 P21-20 在 closeout docs 入最终候选后执行组合 L3。
   - **实现/修复报告**：T2 `t2/backend.md`；T3 `t3/web-forms.md`、`t3/web-lists.md`、`t3/visual-fix.md`；T6R `t6r/columns-autoadd.md`、`preview-extra.md`、`a11y-escape-fix.md`；T1 `t1/container-registry.md`、`spec-shipment-entry.md`、`compact-facts.md`；FL-05 诊断/复验 `t7/fl05-diagnosis.md`、`t7/fl05-f03-recheck.md`。
-  - **残余/边界（不写成已关闭/已通过）**：R-01 真实 060 显式非空 409 时全局 `ErrorNotifications` 仍弹通用「该单据已被修改，请刷新后重试」（模态内迁移原因正确；T9 t37 low）；R-02 出库详情「操作记录」仍显示「车牌」（`apps/api/src/features/audit/changes.ts:48` 共享审计映射；T8 t39 裁决按现有 D7 枚举范围作 low residual，不宣称所有页面零「车牌」，如需合并前解决须另立按动作上下文修复并复验）；R-03 1280 紧凑阈值 16 已由 T1 补记规格，1281–1439 未测边界；F-03（antd Modal Tab BODY 哨兵）/F-04（列表长值单元格省略，完整在 aria/Popover/导出）low；T8 t36 F-02（F-01 自动化未断言 1440 精确 76/90、ChangeVehicleDialog 迁移无独立 E2E）/F-03（`serverMessage /未应用\s*061/` 维护性）/F-04（T3 报告措辞）；T8 t29 R2-F-01 旧 052 Web 未验；T7-T33-O1 outbound 保存视图菜单 Esc 后焦点回触发偶发；T3/T7 low（`ContainerNoField` 失焦 trim 不触发草稿 `onValuesChange`、共享组件位于 `features/inbound`、无独立 PATCH 仅柜号 Web 入口、草稿 PATCH 不带 containerNo、无新增专门键盘 E2E）；P20 既有 F03-05/F03-09。**L3 未执行；061 未应用到任何常驻/预览/开发库**（常驻 `maozhi_preview_ee33f6c8441a55c0` 仍 060、无 `container_no`；061 仅测试临时库且已清理）；C（打印/计费/费用快照/按柜收费/完整更正留痕）不做；资料与配置组/系统管理组未启动；P20-32 不变。
+  - **残余/边界（不写成已关闭/已通过）**：R-01 真实 060 显式非空 409 时全局 `ErrorNotifications` 仍弹通用「该单据已被修改，请刷新后重试」（模态内迁移原因正确；T9 t37 low）；R-02 出库详情「操作记录」仍显示「车牌」（`apps/api/src/features/audit/changes.ts:48` 共享审计映射；T8 t39 裁决按现有 D7 枚举范围作 low residual，不宣称所有页面零「车牌」，如需合并前解决须另立按动作上下文修复并复验）；R-03 1280 紧凑阈值 16 已由 T1 补记规格，1281–1439 未测边界；F-03（antd Modal Tab BODY 哨兵）/F-04（列表长值单元格省略，完整在 aria/Popover/导出）low；T8 t36 F-02（F-01 自动化未断言 1440 精确 76/90、ChangeVehicleDialog 迁移无独立 E2E）/F-03（`serverMessage /未应用\s*061/` 维护性）/F-04（T3 报告措辞）；T8 t29 R2-F-01 旧 052 Web 未验；T7-T33-O1 outbound 保存视图菜单 Esc 后焦点回触发偶发；T3/T7 low（`ContainerNoField` 失焦 trim 不触发草稿 `onValuesChange`、共享组件位于 `features/inbound`、无独立 PATCH 仅柜号 Web 入口、草稿 PATCH 不带 containerNo、无新增专门键盘 E2E）；P20 既有 F03-05/F03-09。**L3 R1 已执行未通过（`d2c3340b`；修复 `36f7483b`；L3 R2 待新候选）；061 未应用到任何常驻/预览/开发库**（常驻 `maozhi_preview_ee33f6c8441a55c0` 仍 060、无 `container_no`；061 仅测试临时库且已清理）；C（打印/计费/费用快照/按柜收费/完整更正留痕）不做；资料与配置组/系统管理组未启动；P20-32 不变。
   - **执行证据边界**：78 行状态依据 T7 L2/T9/T8/T2/T3/T6R 报告与日志（含 `exit_code`）；旧 052 Web、报表既有 spec 回归、P21 operator 专项 E2E、导出期间改柜号 409 注入 E2E、UI 64/65 单独断言为未单列/覆盖边界；1281–1439 未测；L3 主/目录数字与结论只落 `.local/p21-test-ledger.md` 与用户报告。
+- **P21 L3 R1 与修复（2026-12-17；未通过 → 修复 → R2 待新候选）**：
+  - **L3 R1 @ `codex/p20-p21-candidate` / `d2c3340b`**（工作区干净；dist 163/8,135,149/`1a39dfbd…`/`15dc8c88…`）：完整 `npm run test` **1149 tests / 1147 pass / 2 fail / skipped 0 / exit 1**（4097.4s，04:21:54→05:30:11 +08）；完整 `npm run test:e2e -- --retries=0 --workers=1` **主 711 passed / 6 failed（exit 1，5,077,986ms）+ 目录 22 passed / 0 failed（exit 0，419,119ms）、总 exit 1**（5497.8s，05:30:38→07:02:16 +08；flaky 0）。同 SHA 不重跑。
+  - **8 失败分类**（证据 `.local/evidence/p21-l3/r1/`、`.local/evidence/p21/t10/l3-result.md`）：**产品 2**——E3 P21 列序（`mergeColumns` 的 `autoAddOrders` 把未持久化 `action` 插到默认前驱 `deliveryAddress` 后；新上下文右固定组 `action→status→postingState`；隔离 0/5）、E6 P20 报表历史（`useReportState` 挂载归一化 `{movement:''}` 经 `change`→`setSearch` push 新增历史项，`goBack()` 回不到 stock-summary；隔离 0/5）；**测试 3 项（6 条失败）**——U1 P20 单测 monthRange 整月语义漂移（`report-interactions.test.ts:123`，0/5）、U2 P21 impact-map 缺 `p21-container-w2.spec.ts` 显式引用（0/5）、E1+E2 P21 `header-detail-geometry.ts:43` 入库摘要 4→5 漂移（0/10）；**环境/性能 2**——FL-09 `list-ux-a-resize`（R1 主套件 55/54ms；隔离 0/5 54ms）、FL-20 `b6i4-resize-performance`（R1 主套件 55ms；隔离 5/5 通过未复现）。
+  - **修复提交 `36f7483b`**（`d2c3340b` 之上；10 files +289/−52）：T6R t42 列顺序（仅对缺失 order 的 `containerNo` 按默认前驱插入并重编号 active 列；其他缺省列保持 legacy；已有 `containerNo.order` 原样 legacy；`column-config.ts` + `list-column-autoadd` 单测）；T5 t43 报表归一化 replace（`report-params.ts` `normalizedReportWriteTarget` + `use-report-state.ts` `setSearch(...,{replace:true})` + `reports-p20` 单测）；T2 t44 月范围单测（期望改 `2026-01-01`，仅测试）；T3 t45 `header-detail-geometry.ts` 入库 4→5/`impact-map` 显式加入 p21 spec；T1 t50 `P21_SPEC`/`P21_ACCEPTANCE` 列序口径。**T8 评审 t42/t43/t44/t45 pass**（各 3–4 条 low；无 blocker/high/medium）；**T7 t51 定向复验 pass**（preflight/build exit 0；dist 163/8,138,033/`1a39dfbd…`/`97de5ad5…`；API `report-interactions` 5/5、Web 116/116、map 14/14；定向 E2E 19 spec/117 tests 中 17 spec/113 tests 通过（核心 60/60 + 回归 53/53）；E3/E6/U1/U2/E1+E2 五项**定向关闭**）。
+  - **FL 与残余**：FL-09 保持 OPEN（R1 55/54ms；T7 首跑 0/2、repeat5 2/10、52–62ms）；FL-20 保持 OPEN（R1 55ms；T7 12/12 未复现）；FL-05 保持关闭；**FL 例外须用户针对 P20+P21 组合候选明确批准（不自动沿用旧例外）**；R-01/R-02/R-03/F-03/F-04 等 low 不变。
+  - **L3 R2 待新候选**：closeout docs 入新候选 SHA 后执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、`retries=0`、`workers=1`、独立临时库、清端口/`maozhi_test_*`）；用户 2026-12-17 已提前授权直接跑；失败冻结/分类/新 SHA 完整重做；**L3 通过 ≠ FL 关闭 ≠ 可合并**；**本文件不写 L3/验收/合并通过**；未合并/未推送/未预览/061 未应用。
 - 路径：`.local/evidence/p21-*/`（截图、量测、数据脚本、失败冻结、导出回读、迁移演练）与 `.local/p21-test-ledger.md`（已建立）；不进 Git。
 - 验收记录（本文件即执行记录）：`docs/P21_ACCEPTANCE.md` §3 已按证据逐项更新，§11 归集执行结果/残余；本文不写最终验收/L3 通过。不得用「全部 pass」替代逐项证据。
 - 设计理念审计：由非实现者在 L3 前/视觉验收前执行；逐页 `aligned`/`acceptable deviation`/`principle gap`；`principle gap` 阻断；截图/量测不替代功能/API/单测证据。
@@ -384,4 +390,5 @@
 - 2026-12-17（T1，P21 实现期收口 / T8 review-t35 F-01 + F-03/F-04，docs-only）：`P21_SPEC` §6.6 补记详情顶部摘要紧凑策略（仅 ≤1280 媒体查询对 `FactValue` >16 字符用既有 `OverflowText`：单行省略+完整 Tooltip+Esc/aria；1440 仍 >40 用 `OverflowText`、≤40 完整换行；`object-facts` ≤90 不变、不缩字号/不隐藏字段/不改标签项数；按字符长度阈值、非可视宽度；1281–1439 未单独实测）；J-02/E-03/E-04 补双宽实测与边界（1280 入库 76/出库 90、1440 入库 76/出库 90；64 字符 76/76、空 `—` 76、长 CJK 90/90；1280 focus Tooltip 全文/Esc、1440 20/19 字符无 `.ellipsis`）；§11 记录 T8 review-t35 F-03（serverMessage 文案耦合为维护性观察）/F-04（T3 报告措辞观察）及 T9 t37 R-01/R-02 未关闭、R-03 已补记。**验收条目仍全部「待执行」，未写通过；未改产品/测试/迁移、未跑测试/构建、未 commit/push；报告 `.local/evidence/p21/t1/compact-facts.md`。**
 - 2026-12-17（T10，最终 closeout，docs-only）：按 T7 L2（t34）、T9 视觉（t27/t37）、T8 终审（t39）与 T2/T3/T6R/T1 证据更新 §3 验收矩阵 **78 行**为实际执行结果（已执行·通过/已执行·部分）并逐项给证据指针/数字；顶部状态、§0、§1.2（计数/迁移/结构/路由/页面实测）、§9（L0/L1/L2 已执行·通过；**L3 未执行，待 P20+P21 组合候选 P21-20，用户 2026-12-17 已提前授权直接跑**）、§10.1/§10.2、§11（执行结果/残余/边界）、§12 与 §13 同步；记录 T7 L2 pass、T9 视觉 pass（F-01/F-02 关闭；R-01/R-02/R-03/F-03/F-04 low）、T8 终审 pass；**不写最终验收通过、不写 L3 通过、不写合并/推送/预览已批准**；未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；报告 `.local/evidence/p21/t10/closeout.md`、台账 `.local/p21-test-ledger.md`。
 - 2026-12-17（T1，L3 前文档同步 / T8 review-t42 T46-F-01/F-03，docs-only）：`P21_SPEC` §0.8/§6.4/T-10 同步为「`mergeColumns` 仅对入出库缺失 order 的 `containerNo` 按默认前驱（车号）插入并重编号 active 列；其余缺省列（action/option、status/postingState 等）保持 legacy 相对顺序/位置；已有 `containerNo.order` 时整体原样 legacy；`hideInSetting` 不参与重编号」；`P21_ACCEPTANCE` UP-02/L289 同步，§11 记录 T46-F-03（active 与 hideInSetting 默认 order 可能同号的既有边界、不阻断）与 verification 说明（T8 review-t42 单测/repro；最终 E2E 列序与 L3 R2 由 T7/T10 按记录判定，不预写通过）；D-03/D-10/旧视图/默认视图 key/schema/优先级不变。**未改既有验收执行状态，未写 L3/验收通过；L3 仍按 P21-20；未改产品/测试/迁移、未跑测试/构建、未 commit/push；报告 `.local/evidence/p21/t1/l3-column-order-doc.md`。**
+- 2026-12-17（T10，L3 R1 失败与修复收口，docs-only）：记录组合候选 L3 R1（`d2c3340b`）**未通过**——完整 `npm run test` 1149/1147 pass/2 fail/exit 1；完整 `npm run test:e2e -- --retries=0 --workers=1` 主 711/6 fail、目录 22/22、总 exit 1；8 失败分类（产品 2：E3/E6；测试 3 项：U1/U2/E1+E2；环境/性能 2：FL-09/FL-20）；修复提交 `36f7483b`（T6R t42/T5 t43/T2 t44/T3 t45/T1 t50；T8 review-t42–t45 pass、T7 t51 定向 pass、五项定向关闭）；FL-09/FL-20 保持 OPEN、FL 例外须用户针对组合候选明确批准；**完整 L3 R2 待新候选（不写 R2/L3/验收通过；78 行执行状态保持既有）**；顶部/§0/§3 说明/§9/§10.2/§11/J-05/§13 同步；未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；报告 `.local/evidence/p21/t10/l3-r1-closeout.md`、`.local/evidence/p21/t10/l3-result.md`、台账 `.local/p21-test-ledger.md`。
 - 本文件与 `P21_SPEC` 同步修订；任何后续用户确认/评审修订在此追加，不删除历史。
