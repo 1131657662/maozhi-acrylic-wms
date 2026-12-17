@@ -2,7 +2,7 @@
 
 > **2026-12-17 合并与预览状态**：P20+P21 组合候选 `8a6fbf65` 经用户批准以 `--no-ff` 合并 master（merge **`1c05015c`**）并 push；组合 L3 R2 通过（完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky；详见 `.local/p21-test-ledger.md`）；常驻预览已重建于 master `1c05015c`，预览库 `maozhi_preview_ee33f6c8441a55c0` 已应用迁移 061；FL-05 关闭、FL-09/FL-20 保持 OPEN（未使用例外、不关闭）；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动；合并后未改产品/测试/迁移。
 >
-### P23 资料与配置组专项整改与视觉重构（2026-12-18 收尾；18 项全部整改并关闭；T7 最终 L2 通过（t38/t42）；T9 审计 t43 pass/PG=0；最终候选 `6514d95f`/`47835497` + closeout docs；P22+P23 合并 L3 待执行；用户验收未做）
+### P23 资料与配置组专项整改与视觉重构（2026-12-18 收尾；18 项全部整改并关闭；T7 最终 L2 通过（t38/t42）；T9 审计 t43 pass/PG=0；最终候选 `d0b2622a`（P22+P23 合并）L3 R1 未通过（单测 1163/1163；主 743/4 failed [FL-09×2 + 新增 p5-3×2]；目录 31/31）；用户决定：修 p5-3 测试隔离+第 2 次完整 L3、批准 P23 的 FL-09 既有 OPEN 例外（不关闭/不写全绿/不继承 P5-3 旧例外）、接受 AD-1/AD-6；T3 t45→T8 t46 pass→T1 t47→新候选→T7 t48；L3 未通过、不写通过；用户验收未做）
 
 P23 在分支 `codex/p23-master-config`（基线 `5ba47cda`）完成；用户 2026-12-17 委托。提交链：`d4efd733`…`95bd19b1`…`5fad7f31`…`1edf30a6`（Wave 0）→ `f1319a7a`/`54f3edaa`/`7c8703de`（Wave 1）→ `8ac8e395`/`da5f37db`/`04b66783`/`7279e03c`/`eaeda05e`/`8a21d449`（Wave 1–4 修复与实现）→ `cbe95baa`/`be3ecf9f`（L2 修复）→ `86dbb1bf`/`f9fc102e`（两 spec 修复）→ `6514d95f`/`47835497`（PG-1 修复与审计登记）。T7 最终 L2：t29 未通过 → t35 严格未通过（2 条旧 spec 漂移）→ T3 t36 修复 → t38 通过（等效主 136/136、目录 31/31）→ PG-1 修复 → t42 通过（主 6 spec/39 tests 39/39）；Web 148/148、API 45/45；dist 164/8,248,634；迁移 122/61/061；40/15/23/7；openapi 零 diff。T9 审计：t30 needs_revision（PG-1 业务字典 B 表格布局）→ T6R t40 修复 → T8 t41 pass → t43 复评 pass、principle gap=0（PG-1 closed；aligned 16、AD-1…AD-7、L-1 closed、L-2…L-8 残余；after 173 张）。**无未关闭 blocker/high/medium；Low 残余与用户项见下；不写 L3/验收/合并通过。**
 
@@ -19,6 +19,8 @@ P23 在分支 `codex/p23-master-config`（基线 `5ba47cda`）完成；用户 20
 | AF-P23-9 | AD-1/AD-6/AD-7（acceptable deviation/残余，待用户知悉） | F-08 1280=7 行 vs 目标 9（硬门槛 ≥8/≥6 达标）；200% 字段/编号 1280 横滚 1088/404；dateKey 不一致 22px | 不阻断本次 L3；如用户坚持目标 9 行/200% 零横滚另议（不缩字号/隐藏列） |
 | AF-P23-10 | 用户项 | 凭据事件；用户验收；合并/推送/预览/迁移；新映射/迁移/全量增量/Excel 方案 | 待用户/设计确认；未实现；不写批准 |
 
+| AF-P23-11 | L3 R1（未通过；不新增 FL） | P22+P23 合并候选 `d0b2622a` L3 R1：完整单测 1163/1163；主 E2E 743/4 failed、目录 31/31；主未短路目录 | 4 失败：FL-09 既有 OPEN×2（list-ux-a-resize inbound/outbound 54/51ms>50ms；隔离 repeat5 5/10；P23 未改该 spec/路径/components）；新增 p5-3×2（ownerOption 下拉未找到刚建货主；隔离 repeat5 10/10 通过 → 共享状态/测试隔离，非产品缺陷、非确定性）；L3 未通过、不可验收/合并；第 1 次完整 L3（未自动第 2/3 次）；FL-09 保持 OPEN；p5-3 测试隔离修复已交（T3 t45；T8 t46 pass）；不登记新 FL |
+| AF-P23-12 | 用户决定（2026-12-18） | ① 修 p5-3 测试隔离+第 2 次完整 L3；② 批准 P23 的 FL-09 既有 OPEN 例外（不关闭/不写全绿/不继承 P5-3 旧例外；仅剩 FL-09 按原始数字交付候选）；③ 接受 T9 AD-1/AD-6 为可接受偏差/残余 | T3 t45 已修（仅 `tests/e2e/p5-3-owner-capability-catalog.spec.ts` +8/-2：owner 下拉 click+`fill(name)` 服务端搜索再断言/选择、商品建档同；原断言保留；`--repeat-each=5` 35/35 exit 0；产品零改动；报告 `.local/evidence/p23/t3/l3-p5-3-isolation.md`；T8 t46 复核 pass，Low：`t45-web-tsc.log` 0B/`.exit=0`）；计划：T1 t47 → 新候选（`d0b2622a` + p5-3 测试修复 + T1 docs）→ T7 t48 第 2 次完整 L3；L3 后不追加提交（含 docs）；L3 结果只 `.local`/用户报告；用户验收/合并/推送/预览/迁移需用户批准 |
 - 证据：`.local/p23-test-ledger.md`、`.local/evidence/p23/**`、`.local/p23-visual-audit.md`、`.local/evidence/p23/t9/audit.md`、`.local/evidence/p23/t1/final-closeout.md`；T7 `final-l2-r2.md`/`final-l2-r3.md`/`final-l2-r4.md`。P22 历史不改。
 
 

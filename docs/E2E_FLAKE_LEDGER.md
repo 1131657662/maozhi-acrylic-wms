@@ -24,6 +24,12 @@
 - **FL 状态**：FL-05 关闭；FL-09、FL-20 保持 OPEN；**P23 不默认继承 FL 例外**；P23 未使用任何 FL 例外；最终 L3 结果（如后续执行）只落 `.local`/用户报告，不预写。
 - 证据：T7 `final-l2.md`/`final-l2-r2.md`/`final-l2-r3.md`/`final-l2-r4.md` 与 `.local/evidence/p23/t7/final-l2*/`；`.local/p23-test-ledger.md`。
 
+### P23 最终合并 L3 R1（t44，候选 `d0b2622a`，2026-12-18）——未通过（不新增 FL；FL 不关闭）
+
+- 完整 `npm run test` **1163/1163 pass**（75.0m）；完整 E2E 主套件 **743 passed/4 failed**（87.7m，exit 1）、目录 **31 passed/0 failed**（10.1m，exit 0）；主未短路目录；总 exit 1（97m45s）；`retries=0`/`workers=1`/独立临时库/独占。
+- 失败 4：① **FL-09 既有 OPEN ×2**：`list-ux-a-resize.spec.ts:50` inbound/outbound longtask 54/51ms>50ms；隔离 `--repeat-each=5` **5/10** 失败（inbound 3/5、outbound 2/5）；P23 未改该 spec/路径/`components/**`；**FL-09 保持 OPEN**；**用户批准 P23 本次既有 OPEN 例外（不关闭 FL、不写全绿；仅剩 FL-09 按原始数字交付候选；不自动继承 P5-3 旧例外）**。② **p5-3 ×2（新增，非 FL）**：`p5-3-owner-capability-catalog:401/459` ownerOption 未找到刚建货主（全量累计货主+选项窗口）；隔离 repeat5 **10/10 通过** → 共享状态/测试隔离，非产品缺陷、非确定性；**T3 t45 测试修复**（仅 `tests/e2e/p5-3-owner-capability-catalog.spec.ts` +8/-2：owner 下拉 click+`fill(name)` 触发服务端搜索再断言/选择、商品建档同；原断言全保留、无 retries/sleep/fixme；`--repeat-each=5` **35/35 exit 0**（6.8m；7 tests×5；累计 45 个新货主+种子）；产品零改动；报告 `.local/evidence/p23/t3/l3-p5-3-isolation.md`）+ **T8 t46 复核 pass**；测试修复后待 T7 t48 第 2 次 L3 验证；**不登记新 FL**。
+- 纪律：按新增失败停下、未自动第 2 次；同 SHA 同条件只 1 次；第 2 次完整 L3 需新 SHA（用户已批准）→ T7 t48；**L3 后不追加提交（含 docs）**；L3 结果只 `.local`/用户报告；**不写全绿**。
+- 证据：`.local/evidence/p23/t7/final-l3.md`、`.local/evidence/p23/t7/final-l3/`。
 ## 1. 记录规则
 
 | 字段 | 填写要求 |
